@@ -210,21 +210,27 @@ function paint(id,frame,pose,arm){
   const lean=lift*.26+(run?.045*(1+cos(phase)):0)
   ctx.translate(-sway,round(36*lean))
   ctx.scale(1,1-lean)
-  // The crop swings across the saddle on a hit and sideways in an attack.
-  ctx.save()
-  if(arm==='left')ctx.scale(-1,1)
-  ctx.translate(22,33)
-  ctx.rotate(arm==='left'||arm==='right'?1.42:arm==='hit'?1.03:arm==='wind'?.09:.47)
-  r(ink,-1,-25,2,28);r(ink,-2,-27,4,8);r('#a06860',0,-25,1,10)
-  r(gold,-1,-8,2,2)
-  ctx.restore()
+  // The right arm is a separate moving layer during a rhythm stroke.
+  if(arm!=='stroke'){
+    ctx.save()
+    if(arm==='left')ctx.scale(-1,1)
+    ctx.translate(22,33)
+    ctx.rotate(arm==='left'||arm==='right'?1.42:.47)
+    r(ink,-1,-25,2,28);r(ink,-2,-27,4,8);r('#a06860',0,-25,1,10)
+    r(gold,-1,-8,2,2)
+    ctx.restore()
+  }
   halves(sign=>{
-    const up=sign>0&&arm==='wind'?5:0
-    p(ink,0,12,9,13,15,17,21,28-up,25,30-up,25,36-up,19,37-up,13,31,13,39,0,40)
-    p(shade,0,14,8,14,14,18,20,29-up,22,30-up,20,34-up,13,27,11,37,0,37)
-    p(base,11,17,15,20,19,28-up,17,29-up,13,24)
-    p(paper,14,20,16,22,13,25,12,22)
-    r(black,20,31-up,5,5);r('#776385',21,31-up,3,2)
+    if(sign>0&&arm==='stroke'){
+      p(ink,0,12,9,13,15,17,13,39,0,40)
+      p(shade,0,14,8,14,14,18,11,37,0,37)
+    }else{
+      p(ink,0,12,9,13,15,17,21,28,25,30,25,36,19,37,13,31,13,39,0,40)
+      p(shade,0,14,8,14,14,18,20,29,22,30,20,34,13,27,11,37,0,37)
+      p(base,11,17,15,20,19,28,17,29,13,24)
+      p(paper,14,20,16,22,13,25,12,22)
+      r(black,20,31,5,5);r('#776385',21,31,3,2)
+    }
     p(base,0,16,9,15,12,19,10,31,6,34,0,35)
     p(rim,2,17,8,15,13,18,12,20,8,18)
     r(gold,0,36,11,1)
@@ -240,10 +246,10 @@ function paint(id,frame,pose,arm){
   r(silver,-2,2,4,12);r(paper,-2,1,4,9)
   r(ink,-10,10,20,3);r('#585166',-9,10,18,1);r(gold,-2,10,4,3);r(ink,-1,11,2,1)
   ctx.restore()
-  return ctx.canvas
+  return {image:ctx.canvas,top:7+rider+round(36*lean),squash:1-lean}
 }
 
-export function horse(player,now,racing) {
+function horse(player,now,racing,stroke=false) {
   const ago=stamp=>stamp==null?Infinity:now-stamp
   const buck=ago(player.kickAt)
   const jump=ago(player.jumpAt)
@@ -254,8 +260,7 @@ export function horse(player,now,racing) {
     :pose==='jump'?round(jump/760*16)
     :pose==='run'?Math.floor((now/900+player.distance/16+player.lane*.37)*18)%18
     :Math.floor((now/190)+player.lane*3)%12
-  const stroke=Math.min(ago(player.lastHitAt),buck)
-  const arm=ago(player.attackAt)<400?player.attackSide:stroke<80?'wind':stroke<260?'hit':'idle'
+  const arm=stroke?'stroke':ago(player.attackAt)<400?player.attackSide:'idle'
   const id=player.avatar%silks.length
   const key=id+':'+frame+':'+pose+':'+arm
   if(!atlas.has(key)){
@@ -263,6 +268,105 @@ export function horse(player,now,racing) {
     atlas.set(key,paint(id,frame,pose,arm))
   }
   return atlas.get(key)
+}
+
+// Milliseconds, elbow, glove and wrist rotation. The crop follows the wrist
+// through the downswing, bends back on contact and folds up before the next beat.
+const swing=[
+  [  0,17,25,23,29,.38], [ 48,19,17,26,15,.64],
+  [ 74,20,19,28,21,1.37], [103,19,23,27,29,2.38],
+  [132,15,28,21,35,3.15], [163,15,28,20,35,3.25],
+  [198,16,27,22,34,2.97], [263,20,23,28,29,1.88],
+  [350,17,27,22,33,.47]
+]
+function hand(t){
+  let i=1
+  while(i<swing.length-1&&t>swing[i][0])i++
+  const a=swing[i-1], b=swing[i], f=(t-a[0])/(b[0]-a[0])
+  const blend=n=>a[n]+(b[n]-a[n])*f
+  const x=blend(3), y=blend(4), angle=blend(5)
+  return {elbowX:blend(1),elbowY:blend(2),x,y,tipX:x+27*sin(angle),tipY:y-27*cos(angle)}
+}
+function cropStroke(c,id,t,miss,perfect,bonus){
+  const [base,shade,rim]=silks[id]
+  const color=miss?'#ff365e':perfect||bonus?'#ffcf32':'#28ffcd'
+  const tip=hand(t)
+  const {elbowX:ex,elbowY:ey,x,y,tipX:u,tipY:v}=tip
+  c.lineCap=c.lineJoin='round'
+  function line(color,width,...points){
+    c.beginPath()
+    c.moveTo(points[0],points[1])
+    for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1])
+    c.lineWidth=width
+    c.strokeStyle=color
+    c.stroke()
+  }
+  // The illuminated trail follows the same tip positions as the crop. Draw
+  // only the recent downswing so the recovery cannot look like a second hit.
+  if(t>48&&t<248){
+    const trail=[], end=Math.min(t,142)
+    for(let a=Math.max(48,t-110);a<end;a+=8){
+      const p=hand(a)
+      trail.push(p.tipX,p.tipY)
+    }
+    const p=hand(end)
+    trail.push(p.tipX,p.tipY)
+    const alpha=c.globalAlpha
+    c.globalAlpha=alpha*Math.min(1,(248-t)/100)
+    line(ink+'90',bonus?13:10,...trail)
+    line(color,bonus?10:perfect?8:6,...trail)
+    line(paper,bonus?5:3,...trail)
+    c.globalAlpha=alpha
+  }
+  line(ink,9,12,19,ex,ey,x,y)
+  line(shade,6,12,19,ex,ey,x,y)
+  line(base,4,12,18,ex,ey-1,x,y-1)
+  line(paper,4,12+(ex-12)*.42,19+(ey-19)*.42,12+(ex-12)*.51,19+(ey-19)*.51)
+  line(ink,4,x,y,u,v)
+  line('#c57946',1.5,x,y,u,v)
+  line(ink,6,x+(u-x)*.78,y+(v-y)*.78,u,v)
+  line(t<205?color:gold,3,x+(u-x)*.78,y+(v-y)*.78,u,v)
+  c.fillStyle=ink
+  c.fillRect(round(x)-4,round(y)-4,8,8)
+  c.fillStyle=rim
+  c.fillRect(round(x)-2,round(y)-3,4,2)
+  if(t<112)return
+  const f=(t-112)/238, rays=bonus?14:perfect?10:7
+  c.translate(22,61)
+  c.globalAlpha*=Math.min(1,(1-f)*2)
+  if(miss){
+    for(const w of [8,4])for(const side of [-1,1])
+      line(w===8?ink:color,w,-7,side*7,7,-side*7)
+    return
+  }
+  const radius=(bonus?18:perfect?14:10)*(1-f)**2
+  for(let i=0;i<rays;i++){
+    const angle=tau*i/rays+.24,d=7+(20+i%3*5)*(bonus?1.35:1)*f
+    const dx=cos(angle),dy=sin(angle),length=(i%2?7:13)*(1-f)
+    line(i%2?color:paper,3-2*f,d*dx,d*dy,(d+length)*dx,(d+length)*dy)
+  }
+  if(radius>1){
+    for(const size of [radius+2,radius*.7]){
+      c.fillStyle=size>radius?color:paper
+      c.fillRect(-size,-size*.28,size*2,size*.56)
+      c.fillRect(-size*.28,-size,size*.56,size*2)
+    }
+  }
+}
+
+// Keep the gallop atlas independent of the swing time and its scoring colour.
+export function drawHorse(c,p,now,moving,k,perfectWindow){
+  const hit=p.lastHitAt??-Infinity, miss=p.missAt??-Infinity
+  const at=Math.max(hit,miss), age=now-at
+  const stroke=moving&&age>=0&&age<350&&at>=(p.kickAt??-Infinity)&&at>(p.attackAt??-Infinity)
+  const {image,top,squash}=horse(p,now,moving,stroke)
+  c.drawImage(image,round(-56*k),round(-114*k),round(112*k),round(122*k))
+  if(!stroke)return
+  c.save()
+  c.translate(0,round((top-114)*k))
+  c.scale(k,k*squash)
+  cropStroke(c,p.avatar%silks.length,age,at===miss,Math.abs(p.offset)<=perfectWindow,at===p.bonusAt)
+  c.restore()
 }
 
 // Replay the strike from behind both riders even when the neighbour is no
@@ -285,7 +389,7 @@ export function replay(canvas,attacker,target,age){
     c.fillStyle='#ffde71'
     c.fillRect((i*37+side*Math.floor(age*.27))%190,i*7+1,36,1)
   }
-  const draw=(p,x)=>c.drawImage(horse(p,age,true),x-38,1,76,83)
+  const draw=(p,x)=>c.drawImage(horse(p,age,true).image,x-38,1,76,83)
   draw({...attacker,jumpAt:null,kickAt:null,lastHitAt:null,attackAt:pulse>0?age:null},a)
   draw({...target,distance:0,jumpAt:null,lastHitAt:null,kickAt:recoil<0?null:contact,attackAt:null},t)
   if(recoil<165){

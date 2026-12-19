@@ -16,14 +16,13 @@ const BASE = 17, LIMIT = 115000;
 const cruise = level => BASE + level * .36 / (1 + level * .019);
 const arrival = metres => metres * 1000 / BASE;
 
-test('faster start, five opening beats and uninterrupted 120 BPM with no double credit or passive penalty', () => {
+test('faster start and 5, rest, 3, rest, 5 at 120 BPM with no double credit or passive penalty', () => {
   const race = raceFor('ab'), [a, b] = race.players;
   assert.equal(race.trackLength, 1600);
   assert.equal(race.endAt - race.startAt, LIMIT);
   assert.equal(race.window, 95);
   assert.deepEqual(race.beats.slice(0, 5), [500, 1000, 1500, 2000, 2500]);
-  assert.ok(race.beats.at(-1) >= LIMIT - 500);
-  assert.ok(race.beats.every((t, i) => t === (i + 1) * 500));
+  assert.deepEqual(race.beats.slice(5), [4000,4500,5000,6500,7000,7500,8000,8500]);
   assert.deepEqual(race.players.map(p => p.lane), [0, 1]);
   at(race, -10);
   ride(race, a.id, hit);
@@ -45,6 +44,8 @@ test('faster start, five opening beats and uninterrupted 120 BPM with no double 
     near(a.speed, cruise(i + 1));
   }
   const last = a.speed;
+  at(race, 3750);
+  assert.equal(a.combo, 5);
   at(race, race.beats[5] + 240);
   assert.equal(a.speed, last);
   assert.equal(a.level, 5);
@@ -67,10 +68,10 @@ test('signed rhythm error distinguishes perfect, on beat and mistimed hits on bo
   }
 });
 
-test('each eight-hit streak awards one extra level and breaks cleanly after a rest or a penalty', () => {
+test('each eight-hit streak carries across rests and breaks on skipped marks and penalties', () => {
   const race = raceFor('a'), [p] = race.players;
   for (let i = 1; i <= 16; i++) {
-    at(race, i * 500);
+    at(race, p.beats[i-1]);
     ride(race, p.id, hit);
     ride(race, p.id, hit);
     assert.equal(p.combo, i);
@@ -79,18 +80,67 @@ test('each eight-hit streak awards one extra level and breaks cleanly after a re
     if (i % 8 === 0) assert.equal(p.bonusAt, race.now);
   }
   const top = p.speed;
-  at(race, 8800);
+  at(race, p.beats[16]+250);
   assert.equal(p.combo, 0);
   assert.equal(p.bestCombo, 16);
   near(p.speed, top);
-  at(race, 9000);
+  at(race, p.beats[17]);
   ride(race, p.id, hit);
   assert.equal(p.combo, 1);
-  at(race, 9250);
+  at(race, p.beats[17]+250);
   ride(race, p.id, hit);
   assert.equal(p.combo, 0);
   assert.equal(p.level, 18);
   assert.equal(p.bestCombo, 16);
+});
+
+test('pressing on the pulse in a rest is a miss with recoil, but latency-corrected hits stay valid',()=>{
+  const race=raceFor('a'), [p]=race.players;
+  at(race, 2570);
+  ride(race,p.id,hit,70);
+  assert.equal(p.hitCount,1);
+  at(race,3000);
+  ride(race,p.id,hit);
+  assert.equal(p.missAt,race.now);
+  assert.equal(p.kickAt,p.missAt);
+  assert.equal(p.restMiss,true);
+  assert.equal(p.combo,0);
+  assert.equal(p.level,0);
+  at(race,4050);
+  ride(race,p.id,hit,50);
+  assert.equal(p.hitCount,2);
+  assert.equal(p.combo,1);
+  assert.equal(p.perfects,2);
+});
+
+test('fast and slow riders get full phrases before takeoff and ten final strokes before the line',()=>{
+  const race=raceFor('ab');
+  for(let t=0;t<LIMIT;t+=20){
+    if(at(race,t))break;
+    for(const p of race.players){
+      if(p.finishAt!==null)continue;
+      if(p.id==='a'&&p.beats.includes(t))ride(race,p.id,hit);
+      if((race.hurdles[p.nextHurdle]-p.distance)*1000/p.speed<390)ride(race,p.id,jump);
+      if(p.clearAt!=null&&race.now-p.clearAt<20){
+        const crossing=p.clearAt-race.startAt;
+        const last=p.beats.findLastIndex(time=>time<crossing);
+        const n=[3,3,5,3,3,5,3,3][p.cleared-1];
+        assert.ok(crossing-p.beats[last]>race.jump.early);
+        assert.equal(p.beats[last]-p.beats[last-n+1],(n-1)*500);
+        assert.ok(p.beats[last-n+1]-p.beats[last-n]>=1500);
+      }
+    }
+  }
+  for(const p of race.players){
+    assert.ok(p.beats.every((t,i)=>t%500===0&&(!i||t-p.beats[i-1]>=500)));
+    assert.equal(p.cleared,8);
+    assert.equal(p.beats.at(-1)-p.beats.at(-10),4500);
+    assert.ok(p.beats.at(-10)-p.beats.at(-11)>=1500);
+    assert.ok(p.beats.at(-1)<p.finishAt-race.startAt);
+    assert.ok(p.beats.at(-1)>p.finishAt-race.startAt-2000);
+  }
+  assert.equal(race.players[0].combo,race.players[0].beats.length);
+  assert.equal(race.players[1].hitCount,0);
 });
 
 test('only bounded round-trip latency counts, forged beat/time ignored, a wild kick recoils and loses one level', () => {
@@ -127,7 +177,7 @@ test('only bounded round-trip latency counts, forged beat/time ignored, a wild k
 
 test('all eight fences are in the second half and a clean run keeps its exact unimpeded finish time', () => {
   const race = raceFor('a'), [p] = race.players;
-  assert.deepEqual(race.hurdles, [880, 980, 1080, 1180, 1280, 1380, 1480, 1560]);
+  assert.deepEqual(race.hurdles, [880,950,1045,1115,1185,1280,1350,1420]);
   assert.ok(race.hurdles.every(m => m > race.trackLength / 2 && m < race.trackLength));
   assert.equal(race.jump.duration, 760);
   assert.equal(race.jump.early, 640);
@@ -182,22 +232,21 @@ test('latency compensation cannot shorten the jump cooldown', () => {
   near(p.jumpAt, first + 1101);
 });
 
-test('a jump cannot be refreshed by button spam and still allows on-beat taps midair', () => {
+test('a jump cannot be refreshed by button spam and still allows an on-beat stroke in midair', () => {
   const race = raceFor('a'), [p] = race.players;
-  at(race, 51120);
+  at(race, 3620);
   ride(race, p.id, jump);
   const first = p.jumpAt;
-  at(race, 51500);
+  at(race, 4000);
   ride(race, p.id, jump);
   assert.equal(p.jumpAt, first);
   ride(race, p.id, hit);
   assert.equal(p.hitCount, 1);
   assert.equal(p.kickAt, null);
-  at(race, 52000);
-  assert.equal(p.cleared, 1);
+  at(race, 4500);
   ride(race, p.id, jump);
   assert.equal(p.jumpAt, first);
-  at(race, 52230);
+  at(race, 4730);
   ride(race, p.id, jump);
   assert.equal(p.jumpAt, race.now);
 });
@@ -323,7 +372,7 @@ test('a finished rider cannot hit or attack; repeated off-beat taps cannot stall
   let finalKick;
   for (let t = 10; t <= LIMIT + 100; t += 70) {
     at(race, t);
-    if (race.beats.every(beat => Math.abs(beat - t) > race.window)) ride(race, b.id, hit);
+    if (b.beats.every(beat => Math.abs(beat - t) > race.window)) ride(race, b.id, hit);
     if (a.finishAt !== null) {
       if (finalKick === undefined) finalKick = a.kickAt;
       ride(race, a.id, hit);

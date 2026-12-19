@@ -22,18 +22,27 @@ export function createGame({host, session = false, onChange, onResult, clock = (
       count: players.length, max: CAPACITY, names: players.map(p => p.name), spectate: true,
     };
   }
-  function broadcast(frame = false) {
+  function broadcast(frame = false, recipient = null) {
     const state = race ?? makeRace(seats().map(c => ({...c, online: online(c)})), clock(), false);
     let spectators = 0;
     for (const c of clients.values()) {
       if (online(c) && !state.players.some(p => p.id === c.id && !p.dnf)) spectators++;
     }
-    const players = state.players.map(p => ({
-      ...p, leftId: rival(state, p, 'left')?.id ?? null, rightId: rival(state, p, 'right')?.id ?? null,
-    }));
+    const players = state.players.map(rider => {
+      // Share the score as runs, not a second copy of every 500 ms timestamp
+      // for all twelve lanes. A reconnect always gets the complete score.
+      const {beats,planAt,plannedFences,flatRun,...p}=rider;
+      const groups=[];
+      for(const at of beats){
+        const tail=groups.at(-1);
+        if(tail&&at===tail[0]+tail[1]*state.interval)tail[1]++;
+        else groups.push([at,1]);
+      }
+      return {...p, groups, leftId: rival(state, p, 'left')?.id ?? null, rightId: rival(state, p, 'right')?.id ?? null};
+    });
     const data = JSON.stringify({type: 'state', state: {...state, players, hostId: host.id, session: !!session, spectators}});
     for (const c of clients.values()) {
-      if (online(c) && (!frame || c.ws.bufferedAmount < 65536)) c.ws.send(data);
+      if ((!recipient || c===recipient) && online(c) && (!frame || c.ws.bufferedAmount < 65536)) c.ws.send(data);
     }
   }
   function changed() {
@@ -100,6 +109,12 @@ export function createGame({host, session = false, onChange, onResult, clock = (
     if (step(clock())) return;
     const reason = ride(race, client.id, msg, client.rtt);
     if (reason) error(reason);
+    // Let the player hear the server verdict without waiting up to 40 ms
+    // for the next spectator frame. Duplicate inputs never replay the sound.
+    if(msg.type==='hit'){
+      const p=rider(client.id);
+      if(p.lastHitAt===race.now||p.missAt===race.now)broadcast(true,client);
+    }
   }
 
   function probe(client) {

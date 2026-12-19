@@ -1,4 +1,4 @@
-import { horse, silks, tile } from './sprites.js'
+import { drawHorse, silks, tile } from './sprites.js'
 
 const ink='#201835', yellow='#ffdb4b', cream='#fff8ce'
 const rnd=i=>((Math.imul(i,1597334677)>>>0)%1319)/1319
@@ -202,11 +202,22 @@ function stripe(c,x,y,half,k,light){
 
 // A pair of fixed timing brackets frame the moving lightning marks. They
 // contract towards each other on the beat, independent of the speed level.
-function beatTarget(c,center,ground,lane,size,pulse,hot){
-  const col=hot?yellow:'#e9ffff'
+function beatTarget(c,center,ground,lane,size,pulse,hot,flash,color){
+  const col=flash?color:hot?yellow:'#e9ffff'
   for(const sign of [-1,1]){
     const dx=lane*.5*sign, tip=center+dx*(.94-pulse*.06)
-    const x=tip+sign*14*size, h=(12+3*pulse)*size
+    const x=tip+sign*14*size, h=(12+3*pulse+flash*6)*size
+    if(flash){
+      c.save()
+      c.globalAlpha=flash
+      for(const dir of [-1,1]){
+        const y=ground+dir*(h+(1-flash)*18*size)
+        const w=4*size*flash
+        box(c,col,x-w,y-w*2,w*2,w*4)
+        box(c,cream,x-w*2,y-w*.5,w*4,w)
+      }
+      c.restore()
+    }
     box(c,ink,x,ground-4*size,8*size*sign,8*size)
     box(c,col,x,ground-1.5*size,7*size*sign,3*size)
     polygon(c,ink,x+3*sign,ground-h-5,tip-4*sign,ground,x+3*sign,ground+h+5)
@@ -427,6 +438,7 @@ export class Track {
       // Keep the accepted mark on the ground until it visibly crosses the
       // target. The signed time offset also carries missed marks behind us.
       for(let i=Math.min(beat+4,state.beats.length-1);i>=Math.max(0,beat-1);i--){
+        if(state.beats[i]-elapsed>2350)continue
         const t=state.beats[i]-Math.max(0,elapsed)
         const ahead=t*speed/1000
         if(ahead< -5||ahead>trackLength-distance)continue
@@ -490,7 +502,7 @@ export class Track {
       c.translate(round(x),round(body))
       if(stun)c.rotate(sin(now*.036)*.12)
       if(!p.online)c.globalAlpha=.6
-      c.drawImage(horse(p,now,moving),round(-56*k),round(-114*k),round(112*k),round(122*k))
+      drawHorse(c,p,now,moving,k,state.perfect)
       c.restore()
       if(stun||kicking){
         for(let i=0;i<4;i++){
@@ -514,7 +526,10 @@ export class Track {
     }
     if(aimed&&!lobby){
       const pulse=Math.max(0,1-Math.abs(elapsed-(state.beats[beat]??Infinity))/state.window)
-      beatTarget(c,center,ground,lane,size,pulse,hot)
+      const last=Math.max(focus.lastHitAt??-Infinity,focus.missAt??-Infinity)
+      const flash=clamp(1-(now-last)/225,0,1)
+      const color=last===focus.missAt?'#ff365e':last===focus.bonusAt||Math.abs(focus.offset)<=state.perfect?yellow:'#28ffcd'
+      beatTarget(c,center,ground,lane,size,pulse,hot,flash,color)
     }
     if(focus.finishAt!=null&&now-focus.finishAt<2300){
       for(let i=0;i<88;i++){

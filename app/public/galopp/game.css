@@ -98,12 +98,16 @@ footer button,#ready { min-height:46px;padding:10px;text-align:center }
 #actions #crop.now { background:var(--gold);box-shadow:0 4px var(--navy),0 0 22px #fff68e }
 #actions #crop:disabled { background:#e9dfc6;color:#514464 }
 #actions #crop.bad { background:#ff8c70;color:var(--navy) }
+#actions #crop.rest { background:#383553;color:#ddd5f9;border-color:#938bb5 }
 #listen { display:flex;align-items:center;justify-content:space-between;padding:10px 14px;min-height:42px;border:1px solid #554f76;background:#262442;color:var(--light) }
 #listen b { font-size:14px;color:var(--mint) }
 #listen.tick { background:var(--mint);color:var(--navy) }
 #listen.tick b { color:inherit }
 #pulse { display:flex;align-items:center;gap:11px;width:max-content;position:absolute;top:15.5%;left:50%;transform:translateX(-50%) skewX(-9deg);padding:6px 12px;font:800 clamp(14px,2vh,20px)/1 var(--display);text-transform:uppercase;background:#17162eeb;color:var(--mint);border-bottom:2px solid currentColor }
 #pulse.fire { color:var(--gold) }
+#pulse.rest { color:#e1dcfa;background:#282240f2 }
+#phrase { color:var(--light) }
+#pulse.rest #phrase { color:var(--gold) }
 .beats { display:flex;gap:4px;align-items:center }
 .beats i { display:block;width:clamp(12px,1.2vw,18px);height:8px;background:#544e73 }
 .beats .lit { background:currentColor }
@@ -138,6 +142,9 @@ body:has(#impact:not([hidden])) #pulse { visibility:hidden }
   #actions small { font-size:clamp(11px,3.1vw,15px);padding:0 1px }
   #actions button { min-height:clamp(60px,12vh,96px);padding:2px }
   #pulse { top:14%;gap:7px;padding:5px 9px }
+  .beats { gap:3px }
+  .beats i { width:clamp(5px,1.8vw,10px) }
+  .playing #pulse { max-width:76vw;font-size:clamp(11px,3.3vw,15px);white-space:nowrap }
   #cue { top:34% }
   #start { min-height:46px }
   footer { margin-top:10px }
@@ -157,6 +164,7 @@ body:has(#impact:not([hidden])) #pulse { visibility:hidden }
   #actions b { gap:3px }
   #actions kbd { font-size:10px }
   #pulse { top:19%;gap:6px;padding:3px 7px;font-size:12px }
+  .beats i { width:8px }
   #jumpCue { top:37%;font-size:18px }
   #jumpCue.now { font-size:21px }
   #listen { min-height:30px;font-size:14px;padding-block:5px }

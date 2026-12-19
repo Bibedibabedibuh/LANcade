@@ -21,7 +21,7 @@ let id, state, received, socket, stopping=false, retry=0, retryTimer
 let watching=false, focusId, noticeTimer, nextBeat, lastSignal, live=false
 let sound=true,origin=null,practice=null,practiceTimer,practiceBeat=-1
 const music=new RaceMusic()
-const lamps=[...document.querySelectorAll('.beats i')]
+const lamps=Array.from({length:10},()=>document.querySelector('.beats').appendChild(document.createElement('i')))
 try { sound=localStorage.getItem('galopp.mute')!=='1' } catch {}
 music.enabled=sound
 $('audio').setAttribute('aria-pressed',String(sound))
@@ -53,23 +53,32 @@ function stopPractice(){
 function verdict(ms){
   return Math.abs(ms)<=state.perfect?'Perfekt!':Math.abs(ms)<=state.window?'Im Takt!':ms<0?'Zu früh!':'Zu spät!'
 }
+function phraseAt(beats,index){
+  let first=index, last=index
+  while(first>0&&beats[first]-beats[first-1]===state.interval)first--
+  while(last+1<beats.length&&beats[last+1]-beats[last]===state.interval)last++
+  return {first,count:last-first+1,index:index-first}
+}
 function rehearse(){
   if(state?.phase!=='lobby')return
   const now=performance.now()
   if(practice===null){
     audio(true)
-    practice=now+250
-    music.sync(practice,state.interval,0,true)
+    practice=now+120
+    music.sync(practice,state.interval,0,true,state.beats)
     $('listen').setAttribute('aria-pressed','true')
     text($('listen').firstElementChild,'♫ Im Takt tippen')
-    practiceTimer=setTimeout(stopPractice,8500)
+    practiceTimer=setTimeout(stopPractice,state.beats.at(-1)+650)
     return
   }
-  const n=Math.round((now-practice)/state.interval)
-  const ms=now-practice-n*state.interval
-  if(n===practiceBeat&&Math.abs(ms)<=state.window)return
-  practiceBeat=n
-  text($('listen').lastElementChild,verdict(ms))
+  const slot=Math.round((now-practice)/state.interval)*state.interval
+  const i=state.beats.indexOf(slot), ms=now-practice-slot
+  const hit=i>=0&&Math.abs(ms)<=state.window
+  if(hit&&practiceBeat===i)return
+  if(hit)practiceBeat=i
+  music.stroke(!hit?'miss':Math.abs(ms)<=state.perfect?'perfect':'hit',Math.max(0,slot),
+    i<0?0:phraseAt(state.beats,i).index)
+  text($('listen').lastElementChild,i<0?(slot<=0?'Zu früh!':'Pause!'):verdict(ms))
 }
 $('listen').onclick=rehearse
 function notice(message,duration=0){
@@ -177,6 +186,13 @@ function snapshot(next){
   const player=state.players.find(p=>p.id===id&&!p.dnf)
   const playing=state.phase==='countdown'||state.phase==='race'
   if(practice!==null&&state.phase!=='lobby')stopPractice()
+  watching=!player
+  const oldFocus=focusId
+  if(player)focusId=id
+  else if(!state.players.some(p=>p.id===focusId&&!p.dnf)){
+    focusId=state.players.find(p=>!p.dnf)?.id??state.players[0]?.id
+  }
+  if(oldFocus!==focusId)nextBeat=0
   // Estimate gate time in the local performance clock. Prefer prompt packets,
   // slowly absorb clock skew, and keep the music and the rendered track together.
   if(playing){
@@ -184,16 +200,13 @@ function snapshot(next){
     const reset=origin===null||before?.startAt!==state.startAt
     if(reset||Math.abs(estimate-origin)>350)origin=estimate
     else origin+=Math.min(.06,(estimate-origin)*.15)
-    const distance=player?.distance??state.players[0]?.distance??0
-    music.sync(origin,state.interval,distance>=state.trackLength-200?2:distance>=state.trackLength/2?1:0,reset)
+    const focus=state.players.find(p=>p.id===focusId)??state.players[0]
+    state.beats=focus.groups.flatMap(([at,n])=>Array.from({length:n},(_,i)=>at+i*state.interval))
+    const distance=focus.distance
+    music.sync(origin,state.interval,distance>=state.trackLength-200?2:distance>=state.trackLength/2?1:0,reset,state.beats)
   }else if(origin!==null){
     origin=null
     music.stop()
-  }
-  watching=!player
-  if(player)focusId=id
-  else if(!state.players.some(p=>p.id===focusId&&!p.dnf)){
-    focusId=state.players.find(p=>!p.dnf)?.id??state.players[0]?.id
   }
   if(change){
     document.body.classList.toggle('playing',playing)
@@ -221,19 +234,23 @@ function snapshot(next){
   if(!playing)panel()
   if(!player||!playing)return
   const previous=before?.players.find(p=>p.id===id)
-  if(player.bonusAt!=null&&player.bonusAt!==previous?.bonusAt&&age(state.now,player.bonusAt)<150)
-    [880,1109,1320].forEach((hz,i)=>tone(hz,.14,.065,hz,i*.055))
+  if(previous&&player.lastHitAt!==previous.lastHitAt&&age(state.now,player.lastHitAt)<180){
+    const grade=player.bonusAt===player.lastHitAt?'bonus':Math.abs(player.offset)<=state.perfect?'perfect':'hit'
+    music.stroke(grade,state.beats[player.lastBeat],phraseAt(state.beats,player.lastBeat).index)
+  }
+  if(previous&&player.missAt!==previous.missAt&&age(state.now,player.missAt)<180)
+    music.stroke('miss',Math.max(0,player.missAt-state.startAt))
   if(player.jumpAt!=null&&player.jumpAt!==previous?.jumpAt&&age(state.now,player.jumpAt)<180)tone(350,.22,.07,1080)
   if(player.clearAt!=null&&player.clearAt!==previous?.clearAt&&age(state.now,player.clearAt)<180)tone(1568,.22,.07)
   const signal=player.kickAt??-1
-  if(signal>=0&&signal!==lastSignal&&lastSignal!=null&&age(state.now,signal)<200){
+  if(signal>=0&&signal!==player.missAt&&signal!==lastSignal&&lastSignal!=null&&age(state.now,signal)<200){
     tone(220,.35,.12,80)
     tone(105,.22,.11,58,.12)
   }
   lastSignal=signal
 }
 
-function controls(focus,now,hot){
+function controls(focus,now,hot,group){
   const playing=!watching&&focus.finishAt==null&&!focus.dnf
   visible($('actions'),playing)
   visible($('watch'),!playing)
@@ -250,10 +267,10 @@ function controls(focus,now,hot){
   crop.disabled=blocked
   crop.classList.toggle('now',hot&&!blocked)
   crop.classList.toggle('bad',kick||stun)
-  const launch=nextBeat<5&&focus.lastBeat<4
+  crop.classList.toggle('rest',group.rest&&!kick&&!stun)
   const struck=age(now,focus.lastHitAt)<270
-  text(buttons.crop,stun?'Aus dem Takt':kick?'Austritt!':struck?'+'+(focus.bonusAt===focus.lastHitAt?2:1)+' Tempo':launch?
-    'Start '+(nextBeat+1)+' / 5':focus.hitCount+' Treffer')
+  text(buttons.crop,stun?'Aus dem Takt':kick?'Austritt!':struck?'+'+(focus.bonusAt===focus.lastHitAt?2:1)+' Tempo':
+    group.done?'Ausreiten':group.rest?'Pause':(group.index+1)+' / '+group.count)
   const obstacle=state.hurdles[focus.nextHurdle], jump=$('jump')
   const toFence=obstacle-focus.distance, ms=1000*toFence/Math.max(1,focus.speed)
   const available=!blocked&&age(now,focus.jumpAt)>=state.jump.cooldown
@@ -263,7 +280,7 @@ function controls(focus,now,hot){
   jump.disabled=!available
   jump.classList.toggle('now',takeOff)
   jump.classList.toggle('near',ms<1900)
-  const approaching=ms<1850&&ms>state.jump.late&&available
+  const approaching=ms<1650&&ms>state.jump.late&&available&&(takeOff||group.rest)
   text(buttons.jump,cleared?'Geschafft!':crash?'Gerissen!':age(now,focus.jumpAt)<state.jump.duration?'In der Luft':
     takeOff?'Spring!':toFence<80?'In '+Math.ceil(toFence)+' m':focus.distance<state.trackLength/2?'Ab '+state.trackLength/2+' m':focus.cleared+' / '+state.hurdles.length)
   visible($('jumpCue'),approaching)
@@ -299,25 +316,33 @@ function overlay(focus,now,hot){
   const count=countdown?Math.max(1,Math.ceil(-elapsed/1000)):0
   visible($('count'),countdown||elapsed<370)
   text($('count'),countdown?String(count):'Los!')
-  const pulse=Math.round(elapsed/state.interval)
-  const delta=elapsed-pulse*state.interval
+  const beats=state.beats
+  // Keep the last lamp visible for the impact before showing the next run.
+  const showLast=nextBeat>0&&elapsed-beats[nextBeat-1]<310
+  const slot=showLast?nextBeat-1:nextBeat
+  const group=phraseAt(beats,slot)
+  group.done=slot===beats.length
+  group.rest=group.done||slot>0&&group.index===0&&beats[slot]-elapsed>410
   for(let i=0;i<lamps.length;i++){
-    const active=(pulse+7)%4===i
-    lamps[i].classList.toggle('lit',active)
-    lamps[i].classList.toggle('beat',active&&Math.abs(delta)<75)
+    const n=group.first+i
+    visible(lamps[i],!group.done&&i<group.count)
+    lamps[i].classList.toggle('lit',n<=focus.lastBeat&&n>focus.lastBeat-focus.combo)
+    lamps[i].classList.toggle('beat',n===nextBeat&&hot)
   }
-  text($('chain'),focus.combo?'Serie ×'+focus.combo:'120 BPM')
-  $('pulse').classList.toggle('fire',focus.combo>=8)
+  text($('phrase'),group.done?'Zielgerade':group.rest?'Pause':group.count===10?'Finale':group.count+'er')
+  text($('chain'),group.rest&&!group.done?'Dann '+group.count+'×':focus.combo?'Serie ×'+focus.combo:'120 BPM')
+  $('pulse').classList.toggle('fire',focus.combo>=8||group.count===10)
+  $('pulse').classList.toggle('rest',group.rest)
+  controls(focus,now,hot,group)
   const cue=$('cue'),kick=age(now,focus.kickAt)<600,stun=age(now,focus.stunAt)<800
   const hit=age(now,focus.lastHitAt)<285
   const extra=age(now,focus.bonusAt)<390
-  const message=stun?'Getroffen!':kick?focus.crashAt===focus.kickAt?'Hürde gerissen!':verdict(focus.offset):
+  const message=stun?'Getroffen!':kick?focus.crashAt===focus.kickAt?'Hürde gerissen!':focus.restMiss?'Pause verpasst!':verdict(focus.offset):
     extra?'Serie! +2':hit?verdict(focus.offset):''
   visible(cue,!!message&&elapsed>370&&focus.finishAt==null&&$('jumpCue').hidden)
   text(cue,message)
   cue.classList.toggle('bad',stun||kick)
   cue.classList.toggle('ready',!kick&&!stun&&(extra||hit&&Math.abs(focus.offset)<=state.perfect))
-  controls(focus,now,hot)
 
   // Both involved screens get the same side-view action cut-in.
   const victim=state.players.find(q=>q.attackedBy===focus.id&&age(now,q.stunAt)<980)
@@ -337,8 +362,12 @@ function render(t){
   if(!state||document.hidden||!state.players.length)return
   const active=state.phase==='race'||state.phase==='countdown'
   if(practice!==null){
-    const phase=(t-practice)/state.interval
-    $('listen').classList.toggle('tick',Math.abs(phase-Math.round(phase))*state.interval<=state.window)
+    const delta=t-practice
+    const slot=Math.round(delta/state.interval)*state.interval
+    const i=state.beats.indexOf(slot)
+    const label=i<0?(slot<=0?'♫ Bereit':'♫ Pause'):'♫ '+(phraseAt(state.beats,i).index+1)+' / '+phraseAt(state.beats,i).count
+    text($('listen').firstElementChild,label)
+    $('listen').classList.toggle('tick',i>=0&&Math.abs(delta-slot)<=state.window)
   }
   if(!active&&t-lastDraw<50)return
   lastDraw=t

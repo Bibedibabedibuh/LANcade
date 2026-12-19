@@ -1,4 +1,4 @@
-# LANcade 1.6 · Party-Lobby
+# LANcade 1.7 · Party-Lobby
 
 LANcade bringt Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
 
@@ -53,9 +53,11 @@ Mit Kickring oder DAGEBÄM! im Plan gibt es bis zu acht Plätze, sonst zwölf. J
 
 Nach dem Countdown geht es mit 61 km/h aus der Startbox auf die 1.600-Meter-Strecke. Mit „♫ Takt proben“ kannst du vor dem Rennen die Musik hören und dein Timing üben. Die Musik entsteht im Browser und läuft offline. Auf dem Handy schaltest du mit der Probe auch den Ton für den Start frei.
 
-Drück ab der ersten Blitzlinie nach „Los!“ auf jedem Schlag die Leertaste oder tippe auf „Gerte“. Die ersten fünf Schläge helfen dir beim Beschleunigen. Der Puls bleibt bis ins Ziel bei 120 BPM, also einem Schlag alle 0,5 Sekunden. Bis 95 Millisekunden vor oder nach dem Schlag zählt der Treffer, bis 40 Millisekunden ist er perfekt. Jeder achte Treffer in Folge gibt eine Extra-Tempostufe. Auslassen beendet die Serie. Schlägst du daneben, tritt dein Pferd aus, fällt etwas zurück und verliert eine Tempostufe.
+Drück bei jeder Blitzlinie die Leertaste oder tippe auf „Gerte“. Zum Start kommen fünf Schläge, zwei freie Schläge, drei Schläge, zwei freie Schläge und wieder fünf. Danach wechseln sich Dreier- und Fünfergruppen mit Pausen ab. Die Musik läuft bei 120 BPM weiter. Die hellen Holzschläge markieren die spielbaren Blitze. Die Anzeige oben verrät schon in der Pause, wie viele als Nächstes kommen.
 
-In der zweiten Hälfte kommen acht Hürden, die erste bei 880 Metern. Drück bei „Spring!“ W oder ↑ oder tippe auf „Sprung“. Halte auch in der Luft den Takt. Eine gerissene Hürde kostet Tempo. Ab der Hälfte und auf den letzten 200 Metern kommen weitere Instrumente dazu. Im Ziel siehst du deine perfekten Treffer, die längste Serie und die Zahl der geschafften Sprünge.
+Bis 95 Millisekunden vor oder nach dem Blitz zählt der Treffer, bis 40 Millisekunden ist er perfekt. Die Gerte zieht eine leuchtende Spur und du hörst einen Ton aus dem aktuellen Akkord. Jeder achte Treffer in Folge gibt eine Extra-Tempostufe. Pausen erhalten deine Serie, ein ausgelassener Blitz beendet sie. Ein Schlag daneben oder in der Pause löst einen tiefen Fehlerton und einen roten Schwung aus. Dein Pferd tritt aus, fällt etwas zurück und verliert eine Tempostufe.
+
+Ab der zweiten Hälfte folgen auf drei oder fünf Blitze insgesamt acht Hürden. Die erste steht bei 880 Metern. Die Schlagfolgen richten sich nach deinem Tempo und lassen Platz zum Abspringen. Drück bei „Spring!“ W oder ↑ oder tippe auf „Sprung“. Eine gerissene Hürde kostet Tempo. Im Endspurt kommen zehn Blitze am Stück. Im Ziel siehst du deine perfekten Treffer, die längste Serie und die Zahl der geschafften Sprünge.
 
 Einmal pro Rennen kannst du mit A / ← oder D / → links oder rechts den nächsten Jockey treffen. Die Gerte trifft die Reithose oberhalb des Sattels. Das Pferd des getroffenen Jockeys tritt aus und kommt kurz aus dem Takt. Ohne gültiges Ziel bleibt der Seitenhieb verfügbar. Auf dem Handy gibt es dafür zwei eigene Tasten.
 

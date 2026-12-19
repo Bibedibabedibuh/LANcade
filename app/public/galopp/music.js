@@ -22,6 +22,8 @@ export class RaceMusic {
     this.origin=null
     this.enabled=true
     this.section=0
+    this.half=250
+    this.beats=null
   }
   setup(c){
     this.ctx=c
@@ -48,11 +50,12 @@ export class RaceMusic {
   }
   // The audio thread owns note times. Network packets only tune the estimate
   // of the gate opening, never restart an already scheduled quarter note.
-  sync(origin,interval,section,reset=false){
+  sync(origin,interval,section,reset=false,beats=null){
     if(reset||this.origin===null||Math.abs(origin-this.origin)>120)this.stop()
     this.origin=origin
     this.half=interval/2
     this.section=section
+    this.beats=beats
     this.schedule()
   }
   stop(){
@@ -69,7 +72,6 @@ export class RaceMusic {
   schedule(){
     const c=this.ctx
     if(!this.enabled||this.origin===null||c?.state!=='running'||document.hidden)return
-    if(!this.bus){this.bus=c.createGain();this.bus.connect(this.mix)}
     const now=performance.now()
     const stamp=c.getOutputTimestamp?.()
     const delay=stamp?.contextTime>0
@@ -97,7 +99,7 @@ export class RaceMusic {
   }
   // Hold pitched notes through the beat, leaving a short rest for the next
   // attack. A slight detune gives the lead its two-voice arcade character.
-  note(t,type,pitch,duration,volume){
+  note(t,type,pitch,duration,volume,bus=this.bus){
     const c=this.ctx, osc=c.createOscillator(), envelope=c.createGain()
     osc.type=type
     osc.frequency.value=pitch
@@ -105,26 +107,44 @@ export class RaceMusic {
     envelope.gain.linearRampToValueAtTime(volume,t+.008)
     envelope.gain.linearRampToValueAtTime(volume*.52,t+duration*.58)
     envelope.gain.exponentialRampToValueAtTime(.0001,t+duration)
-    osc.connect(envelope).connect(this.bus)
+    osc.connect(envelope).connect(bus)
     osc.start(t);osc.stop(t+duration+.005)
   }
-  drum(t,cutoff,volume,length){
+  drum(t,cutoff,volume,length,bus=this.bus){
     const c=this.ctx, noise=c.createBufferSource(), filter=c.createBiquadFilter(), env=c.createGain()
     noise.buffer=this.noise
     filter.type='highpass';filter.frequency.value=cutoff
     env.gain.setValueAtTime(volume,t)
     env.gain.exponentialRampToValueAtTime(.0001,t+length)
-    noise.connect(filter).connect(env).connect(this.bus)
+    noise.connect(filter).connect(env).connect(bus)
     noise.start(t);noise.stop(t+length+.002)
   }
+  snap(t){
+    const c=this.ctx, noise=c.createBufferSource(), filter=c.createBiquadFilter(), env=c.createGain()
+    noise.buffer=this.noise
+    filter.type='bandpass'
+    filter.frequency.setValueAtTime(4200,t)
+    filter.frequency.exponentialRampToValueAtTime(850,t+.06)
+    env.gain.setValueAtTime(.035,t)
+    env.gain.linearRampToValueAtTime(.19,t+.012)
+    env.gain.exponentialRampToValueAtTime(.0001,t+.098)
+    noise.connect(filter).connect(env).connect(this.mix)
+    noise.start(t);noise.stop(t+.1)
+  }
   step(n,t){
+    if(!this.bus){
+      this.bus=this.ctx.createGain()
+      this.bus.gain.value=.63 // -4 dB for the backing track, independent of hit feedback
+      this.bus.connect(this.mix)
+    }
     const tick=n%2===0,down=n%8===0,bar=Math.floor(n/8)%8,i=n%8,part=this.section
     const play=(...v)=>this.synth(this.bus,t,...v)
-    // A kick and a bright woodblock share each playable stroke. The block
-    // keeps the pulse audible on small speakers with little low end.
+    // Keep the kick steady through rests. Only the count-in and playable
+    // beats get the bright woodblock that carries on small speakers.
     if(tick){
       play('sine',175,44,.205,.28,.002)
-      play('triangle',down?1568:1175,710,.063,down ? .17 : .12,.001)
+      if(n<0||this.beats===null||this.beats.includes(n*this.half))
+        play('triangle',down?1568:1175,710,.07,down ? .245 : .20,.001)
       if(n<0)play('square',n%4===0?494:330,330,.11,.056)
     }
     if(n<0)return
@@ -153,6 +173,37 @@ export class RaceMusic {
     }
     if(part>0&&!tick)this.drum(t+.125,4800,.026,.043)
     if(bar===7&&i===7)for(const d of [.075,.151])this.drum(t+d,1950,.055,.075)
+  }
+  stroke(grade,beatMs,index=0,t){
+    if(!this.enabled||!this.ctx)return
+    if(t==null){
+      if(this.ctx.state!=='running')return
+      t=this.ctx.currentTime
+    }
+    // Pick notes from the chord at the judged beat, even when confirmation
+    // arrives just across a bar line. Never wait for the next music tick.
+    const bar=Math.floor(Math.max(0,beatMs)/(8*this.half))%chords.length
+    const [root,...voicing]=chords[bar]
+    if(grade==='miss'){
+      const pitch=hz(root+12)
+      this.drum(t,850,.074,.09,this.mix)
+      this.synth(this.mix,t,'triangle',pitch*3,pitch,.32,.18,.002)
+      this.synth(this.mix,t+.068,'sawtooth',pitch*1.5,pitch*.5,.34,.12)
+      this.synth(this.mix,t+.135,'triangle',pitch,pitch*.5,.25,.13)
+      return
+    }
+    const high=grade==='perfect'||grade==='bonus'
+    const pitch=hz(voicing[index%3]+24)
+    // The dry crack marks the impact. A bell climbs through the current
+    // triad as the player completes a group.
+    this.snap(t)
+    this.synth(this.mix,t,'triangle',880,165,.082,.14,.001)
+    this.note(t+.008,'triangle',pitch,.14,.109,this.mix)
+    if(high)this.synth(this.mix,t+.024,'sine',pitch*2,pitch*2,.24,.055)
+    if(grade==='bonus'){
+      this.note(t+.069,'triangle',hz(root+43),.132,.087,this.mix)
+      this.note(t+.132,'triangle',hz(root+48),.19,.085,this.mix)
+    }
   }
   effect(hz,duration=.08,volume=.04,to=hz,delay=0){
     if(this.enabled&&this.ctx?.state==='running')

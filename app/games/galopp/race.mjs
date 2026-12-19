@@ -1,11 +1,43 @@
 // Distances in metres, all times on the server's monotonic clock in ms.
 const TRACK = 1600, BASE = 17, DURATION = 115000, BEAT = 500;
 const KICK = 600, RECOIL = 200, STUN = 800, SHIELD = 2000;
-const beats = Object.freeze(Array.from({length: DURATION / BEAT - 1}, (_,i) => (i+1)*BEAT));
-const hurdles = Object.freeze([880,980,1080,1180,1280,1380,1480,1560]);
+// A constant music clock, with two silent quarters between the opening runs.
+const beats = Object.freeze([1,2,3,4,5, 8,9,10, 13,14,15,16,17].map(slot=>slot*BEAT));
+const hurdles = Object.freeze([880,950,1045,1115,1185,1280,1350,1420]);
+const fenceRuns = [3,3,5,3,3,5,3,3];
+const flatRuns = [3,3,5,3,3,3,5,3];
 const jump = Object.freeze({duration:760, early:640, late:125, cooldown:1100});
 // Diminishing returns keep the last quarter playable even with a long streak.
 const cruise = level => BASE + level * .36 / (1 + level * .019);
+
+// Commit whole phrases in advance. Riders reach the same fences at different
+// times, but every lightning mark stays on the common quarter-note grid.
+function plan(p, elapsed) {
+  const tail=p.beats.at(-1), first=tail+3*BEAT;
+  const fence=p.plannedFences;
+  const crossing=elapsed+1000*((hurdles[fence]??TRACK)-p.distance)/p.cruise;
+  let count, start=first;
+  if(fence===0 && crossing-tail>=6000){
+    count=flatRuns[p.flatRun++ % flatRuns.length];
+    if(crossing-tail<7350)count=3;
+  }else if(fence<hurdles.length){
+    count=fenceRuns[fence];
+    // Leave room to switch hands from the last stroke to takeoff.
+    const last=Math.round((crossing-1100)/BEAT)*BEAT;
+    start=Math.max(first,last-(count-1)*BEAT);
+    p.plannedFences++;
+  }else if(crossing-tail>10000){
+    count=3;
+    start=tail+5*BEAT;
+  }else{
+    count=10;
+    // Even an accelerating rider must have time to play the tenth stroke.
+    const finish=elapsed+1000*(TRACK-p.distance)/cruise(p.level+7);
+    start=Math.max(first,Math.floor((finish-350)/BEAT)*BEAT-9*BEAT);
+  }
+  for(let i=0;i<count;i++)p.beats.push(start+i*BEAT);
+  p.planAt=count===10 ? null : p.beats.at(-1)-400;
+}
 
 export function makeRace(roster, now, start = true) {
   const startAt = start ? now + 3000 : null;
@@ -15,7 +47,8 @@ export function makeRace(roster, now, start = true) {
     winners: [], places: [[], [], []],
     players: roster.map(({id, name, avatar, online = true}, lane) => ({
       id, name, avatar, online, lane, distance: 0, speed: 0, level: 0, hitCount: 0,
-      lastBeat: -1, lastHitAt: null, kickAt: null, attackAt: null, stunAt: null,
+      beats: [...beats], planAt: beats.at(-1)-400, plannedFences: 0, flatRun: 0,
+      lastBeat: -1, lastHitAt: null, missAt: null, restMiss: false, kickAt: null, attackAt: null, stunAt: null,
       cruise: BASE, combo: 0, bestCombo: 0, perfects: 0, offset: null, bonusAt: null,
       jumpAt: null, crashAt: null, nextHurdle: 0, cleared: 0, clearAt: null,
       attackUsed: false, attackSide: null, attackedBy: null, finishAt: null, place: null, dnf: false,
@@ -84,8 +117,17 @@ export function advance(race, now) {
   if (race.now < race.startAt) return false;
   race.phase = 'race';
   for (const p of race.players) {
-    move(p, from, Math.min(race.now, race.endAt));
-    if(active(p)&&p.combo&&race.now-race.startAt>(p.lastBeat+2)*BEAT+race.window+80)p.combo=0;
+    const end=Math.min(race.now,race.endAt);
+    let cursor=from;
+    // Split long frames at the same planning instants as short frames.
+    while(active(p)&&p.planAt!==null&&race.startAt+p.planAt<=end){
+      const cut=race.startAt+p.planAt;
+      move(p,cursor,cut);
+      if(active(p))plan(p,p.planAt);
+      cursor=cut;
+    }
+    move(p,cursor,end);
+    if(active(p)&&p.combo&&race.now-race.startAt>p.beats[p.lastBeat+1]+race.window+80)p.combo=0;
     if (active(p) && race.now >= race.endAt) {
       p.dnf = true;
       p.speed = 0;
@@ -130,10 +172,13 @@ export function ride(race, id, action, roundTrip = 0) {
     // A client sees a delayed snapshot and the tap travels back. Trust only
     // measured latency, never a beat number or timestamp provided by a client.
     const at = now - race.startAt - lag;
-    const beat = Math.max(0,Math.round(at/BEAT)-1);
-    const offset = at - (beat+1)*BEAT;
-    if (Math.abs(offset)>race.window || beat>=race.beats.length) {
-      p.offset=offset;
+    const slot = Math.round(at/BEAT)*BEAT;
+    const beat = p.beats.indexOf(slot);
+    const offset = at-slot;
+    if (beat<0 || Math.abs(offset)>race.window) {
+      p.missAt=now;
+      p.restMiss=beat<0&&slot>0;
+      p.offset=slot===0 ? at-BEAT : offset;
       buck(p,now);
     } else if (beat > p.lastBeat) {
       const previous=p.cruise;

@@ -9,8 +9,8 @@ using System.Reflection;
 [assembly:AssemblyCompany("LANcade")]
 [assembly:AssemblyDescription("Party-Session mit Kickring, DAGEBÄM!, Jetoni Wars und Galopp Blitz")]
 [assembly:AssemblyCopyright("LANcade · Node.js contributors (MIT)")]
-[assembly:AssemblyVersion("1.6.0.0")]
-[assembly:AssemblyFileVersion("1.6.0.0")]
+[assembly:AssemblyVersion("1.7.0.0")]
+[assembly:AssemblyFileVersion("1.7.0.0")]
 class Brand {
   delegate bool Each(IntPtr handle,IntPtr type,IntPtr name,IntPtr unused);
   delegate bool EachLanguage(IntPtr handle,IntPtr type,IntPtr name,ushort language,IntPtr unused);
