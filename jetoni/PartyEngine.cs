@@ -1,0 +1,292 @@
+// Jetoni Wars Finale. This private simulation process has no listening socket.
+// LANcade owns identity, authorization, HTTP and WebSocket connections.
+using System;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Linq;
+using System.Diagnostics;
+using System.Reflection;
+using System.Collections.Generic;
+
+[assembly: AssemblyTitle("LANcade – Jetoni Wars")]
+[assembly: AssemblyProduct("LANcade")]
+
+class PartyEngine {
+    class Message {
+        public string op,id,name;
+        public int channel;
+        public long? ack;
+        public Input input;
+    }
+    class Peer {
+        public string id,name;
+        public int channel,since,sent;
+        public bool idle;
+    }
+
+    static readonly Game game=new Game();
+    static readonly JavaScriptSerializer json=new JavaScriptSerializer {RecursionLimit=16};
+    static readonly Dictionary<string,Peer> clients=new Dictionary<string,Peer>();
+    static readonly Dictionary<string,int> offline=new Dictionary<string,int>();
+    static readonly HashSet<string> departed=new HashSet<string>();
+    static string hostId,lastStatus;
+    static Player Seat(string id){return game.players.Find(p=>!p.bot&&!p.left&&p.key==id);}
+
+    // Gameplay commands from the original Finale server. Identity is supplied
+    // by LANcade and each removal also checks the name of the displayed seat.
+    static void Reseat(){
+        for(int i=1;i<game.players.Count;i++)game.players[i].id=i;
+    }
+    static string Act(Player p,Input c){
+        Game h=game;
+        bool boss=p.id==0;
+        if(c.cmd=="state"||c.cmd=="idle")return "";
+        if(c.round.HasValue&&c.round.Value!=h.round)return "Die Runde hat gewechselt.";
+        if(c.cmd!="spin"&&h.MustSpin(p))return "Don Jetoni wartet. Dreh zuerst das Pechrad.";
+        if(c.cmd=="ready"){
+            if(boss||h.mode!="done")return "Die Runde ist noch nicht beendet.";
+            p.ready=true;return "";
+        }
+        if(c.cmd=="quit"){
+            if(h.mode!="done"&&h.mode!="lobby")return "Während der Runde kannst du nicht aussteigen.";
+            if(boss){
+                h.players.RemoveRange(1,h.players.Count-1);h.Reset("closed");
+            }else if(h.mode=="lobby"){
+                h.players.Remove(p);Reseat();
+            }else{
+                // Preserve final standings until the host opens the next lobby.
+                p.left=true;p.ready=false;p.key=Guid.NewGuid().ToString("N");
+            }
+            return "";
+        }
+        if(c.cmd=="drop"||c.cmd=="auto"||c.cmd=="lane"){
+            if(!h.Active)return "Bitte warte auf den Start.";
+            if(c.lane<0||c.lane>4)return "Ungültige Bahn.";
+            if(c.cmd=="lane"){p.lane=c.lane;return "";}
+            if(c.cmd=="auto"){p.auto=!p.auto;p.lane=c.lane;if(!p.auto)return "";}
+            if(p.cash<=0){p.auto=false;return "Pleite? Frag jemanden nach Jetonis.";}
+            if(h.Blocked(p))return c.cmd=="auto"?"":"Die Lady ist noch da.";
+            if(h.FlightCount(p)>=h.Cap(p))return c.cmd=="auto"?"":"Dein Fallraster ist voll.";
+            h.Drop(p,c.lane);
+            return "";
+        }
+        if(c.cmd=="attack"||c.cmd=="spin")return h.Boss(p,c);
+        if(c.cmd=="buy"){
+            if(h.mode=="demo"&&h.end==0){
+                h.end=h.time+h.duration*60000;
+                string problem=h.Buy(p,c);
+                if(problem!="")h.end=0;
+                return problem;
+            }
+            return h.Buy(p,c);
+        }
+        if(c.cmd=="tray"){
+            if(!h.Active||c.tray<0||c.tray>1400)return "Die Schale ist gerade gesperrt.";
+            h.Hold(p,c.tray/100.0);return "";
+        }
+        if(new[]{"loan","beg","give","ok","no","counter"}.Contains(c.cmd))return h.Deal(p,c);
+        if(!boss)return "Nur für den Host.";
+        if(c.cmd=="restart"){
+            if(h.mode!="run"&&h.mode!="demo")return "Starte in der Lobby.";
+            h.Reset(h.mode);return "";
+        }
+        if(c.cmd=="regroup"){
+            if(!h.Active)return "Öffne die Lobby über LAN.";
+            h.players.RemoveAll(x=>x.bot||departed.Contains(x.key));Reseat();h.Reset("lobby");return "";
+        }
+        if(c.cmd=="lobby"||c.cmd=="start"){
+            if(h.mode=="run")return "Runde läuft.";
+            if(c.cmd=="start"&&h.mode!="lobby")return "Bitte zuerst die Lobby öffnen.";
+            if(c.cmd=="start"&&h.players.Count<2)return "Warte auf einen Mitspieler.";
+            if(c.minutes<1||c.minutes>1440)return "Die Rundendauer muss zwischen 1 Minute und 24 Stunden liegen.";
+            decimal startCash=c.startCash??h.startCash;
+            if(startCash<1||startCash>50||startCash!=decimal.Truncate(startCash))return "Bitte 1 bis 50 ganze Jetonis als Startguthaben wählen.";
+            var n=p.name;
+            if(n.Length<1||n.Length>14)return "Bitte 1 bis 14 Zeichen eingeben.";
+            if(h.players.Any(x=>x!=p&&!x.bot&&!x.left&&x.name.Equals(n,StringComparison.OrdinalIgnoreCase)))return "Name schon vergeben.";
+            p.name=n;
+            h.duration=c.minutes;
+            h.startCash=(int)startCash;
+            h.rubberBand=c.rubberBand??h.rubberBand;
+            if(c.cmd=="lobby"){h.players.RemoveAll(x=>x.bot||x.left||departed.Contains(x.key));Reseat();}
+            h.Reset(c.cmd=="lobby"?"lobby":"run");
+            return "";
+        }
+        switch(c.cmd){
+            case "remove":
+                if(h.mode!="lobby"||c.target<=0||c.target>=h.players.Count)return "Nur in der Lobby.";
+                if(c.name!=h.players[c.target].name)return "Die Plätze haben sich geändert.";
+                h.players.RemoveAt(c.target);
+                Reseat();
+                return "";
+            case "demo":
+                if(h.mode=="run")return "Runde läuft.";
+                h.Demo(p);return "";
+        }
+        return "Unbekannte Aktion.";
+    }
+
+    static string Join(Peer peer) {
+        if(Seat(peer.id)!=null)return "";
+        if(game.mode=="demo"){
+            game.players.RemoveAll(p=>p.bot);
+            game.Reset("lobby");
+        }
+        if(game.mode!="lobby")return "Die Runde läuft bereits. Warte auf die nächste Lobby.";
+        if(game.players.Count>=12)return "Alle 12 Plätze sind belegt.";
+        if(game.players.Any(p=>p.name.Equals(peer.name,StringComparison.OrdinalIgnoreCase)))return "Name schon vergeben.";
+        var player=new Player(game.players.Count,peer.name,startCash:game.startCash){key=peer.id};
+        game.players.Add(player);
+        game.events.Add(new Event{seq=++game.seq,type="join",a=player.id});
+        return "";
+    }
+
+    // One recipient-specific frame. Player keys never enter the response.
+    static object Frame(Peer peer,string error,long? ack){
+        var h=game;
+        var p=Seat(peer.id);
+        if(p==null)return new {mode=h.mode,count=h.players.Count,error,ack,h.startCash,h.rubberBand,minutes=h.duration};
+        bool training=h.players.Any(x=>x.bot);
+        int every=h.CatchEvery(p);
+        return new {error,mode=h.mode,me=p.id,ack,round=h.round,training,minutes=h.duration,h.startCash,
+            h.rubberBand,catchEvery=every,catchNext=every==0?0:Math.Max(1,every-p.catchCount),
+            auto=p.auto,lane=p.lane,used=p.used,started=h.end!=0,
+            left=h.end==0?h.duration*60000:Math.Max(0,h.end-h.time),clock=h.time,pot=h.pot,
+            p.bosses,raid=h.CurrentRaid(p),rates=Game.rates,spinMs=Game.SpinMs,occupied=h.FlightCount(p),
+            h.bustEnd,h.survivor,p.trayAnchor,p.holdUntil,catchWidth=Game.TrayWidth,sweep=Game.Sweep,
+            prices=Game.Prices,fx=h.ShopState(p),rest=Math.Max(0,h.Delay(p)+p.lastDrop-h.time),
+            players=h.players.Select(a=>new {a.id,a.name,a.bot,a.cash,a.broke,a.ready,a.left,fx=h.ShopState(a),busy=h.CurrentRaid(a)!=null,score=h.Score(a),online=!a.left&&(a.bot||clients.ContainsKey(a.key))}).ToArray(),
+            notes=h.notes.Where(a=>a.from==p.id||a.to==p.id).ToArray(),loans=h.loans.ToArray(),events=h.events.Where(e=>e.seq>peer.since&&e.type!="pay"&&e.type!="lent"&&
+            ((e.type!="no"&&e.type!="gift")||e.a==p.id||e.b==p.id)&&
+            ((e.type!="drop"&&e.type!="refund"&&e.type!="win"&&e.type!="stack"&&e.type!="miss")||e.a==p.id))
+            .Concat(h.payments.Where(e=>e.seq>peer.since&&(e.a==p.id||e.b==p.id))).OrderBy(e=>e.seq).ToArray(),
+            flights=peer.idle?null:h.flights.Where(f=>f.src==p.id||f.dst==p.id).ToArray(),coins=peer.idle?null:p.field.Select(a=>new[]{(int)Math.Round(a.x*100),(int)Math.Round(a.y*100),a.k,a.id,a.z}).ToArray()
+        };
+    }
+
+    static void Send(Peer peer,string error="",long? ack=null,bool quit=false){
+        object response=quit ? (object)new {quit=true,admin=peer.id==hostId,ack} : Frame(peer,error,ack);
+        Console.WriteLine(peer.channel+" "+json.Serialize(response));
+        peer.since=game.seq;
+        peer.sent=game.time;
+    }
+
+    static void Status(){
+        var names=game.players.Where(p=>!p.bot&&!p.left).Select(p=>p.name).ToArray();
+        string phase=game.mode=="run"?"running":game.mode=="done"?"finished":"lobby";
+        string serialized=json.Serialize(new {phase,count=names.Length,names,max=12,spectate=false,training=game.mode=="demo"});
+        if(lastStatus==serialized)return;
+        lastStatus=serialized;
+        Console.WriteLine("S "+serialized);
+    }
+
+    static void TrimSeats(){
+        if(game.mode!="lobby")return;
+        if(game.players.RemoveAll(p=>p.id!=0&&(departed.Contains(p.key)||
+            (offline.ContainsKey(p.key)&&game.time-offline[p.key]>=30000)))>0)Reseat();
+        departed.Clear();
+        foreach(var id in offline.Keys.Where(id=>Seat(id)==null).ToArray())offline.Remove(id);
+    }
+
+    static void Publish(Peer except=null){
+        Status();
+        foreach(var other in clients.Values)if(other!=except)Send(other);
+    }
+
+    static bool Dispatch(Message m){
+        if(m.op=="init" && hostId==null){
+            hostId=m.id;
+            game.Demo(new Player(0,m.name){key=hostId});
+            Status();
+            return true;
+        }
+        if(hostId==null || string.IsNullOrEmpty(m.id))return false;
+        Peer peer;
+        clients.TryGetValue(m.id,out peer);
+        if(m.op=="profile"){
+            if(peer!=null)peer.name=m.name;
+            var p=Seat(m.id);
+            if(p!=null&&p.name!=m.name&&!game.players.Any(q=>q!=p&&!q.bot&&q.name.Equals(m.name,StringComparison.OrdinalIgnoreCase))){
+                p.name=m.name;
+                Publish();
+            }
+            return true;
+        }
+        if(m.op=="connect"){
+            peer=new Peer{id=m.id,name=m.name,channel=m.channel,since=game.seq};
+            clients[m.id]=peer;
+            offline.Remove(m.id);
+            departed.Remove(m.id);
+            var p=Seat(m.id);
+            if(p!=null&&!game.players.Any(q=>q!=p&&!q.bot&&q.name.Equals(m.name,StringComparison.OrdinalIgnoreCase)))p.name=m.name;
+            string issue=Join(peer);
+            TrimSeats();
+            Send(peer,issue);
+            Publish(peer);
+            return true;
+        }
+        if(m.op=="disconnect"||m.op=="leave"){
+            if(peer!=null && (m.op=="leave"||peer.channel==m.channel))clients.Remove(m.id);
+            if(m.id!=hostId&&Seat(m.id)!=null&&!clients.ContainsKey(m.id)){
+                // Keep fixed neighbours, debts and scores during an active round.
+                // A tab reload can reclaim its lobby seat for 30 seconds.
+                if(m.op=="leave")departed.Add(m.id);
+                offline[m.id]=game.time;
+            }
+            TrimSeats();
+            Publish();
+            return true;
+        }
+        if(peer==null||peer.channel!=m.channel||m.op!="command"||m.input==null)return true;
+        Input c=m.input;
+        peer.idle=c.cmd=="idle";
+        var player=Seat(m.id);
+        string error=c.cmd=="join"?Join(peer):player==null?
+            (c.cmd=="state"||c.cmd=="idle"?"":"Bitte der Runde beitreten."):Act(player,c);
+        bool quit=c.cmd=="quit"&&error=="";
+        if(game.mode=="demo"){departed.Clear();offline.Clear();}
+        TrimSeats();
+        Send(peer,error,m.ack,quit);
+        if(quit&&m.id==hostId){Console.WriteLine("Q");return false;}
+        if(error==""&&!new[]{"idle","state","lane","drop","auto","tray"}.Contains(c.cmd))Publish(peer);
+        return true;
+    }
+
+    static void RunClock(){
+        var clock=Stopwatch.StartNew();
+        try{
+            while(true){
+                lock(game){
+                    string previous=game.mode;
+                    game.Tick((int)clock.ElapsedMilliseconds);
+                    int before=game.players.Count;
+                    TrimSeats();
+                    if(previous!=game.mode||before!=game.players.Count)Publish();
+                    else foreach(var peer in clients.Values){
+                        int interval=peer.idle?3800:game.Active&&game.end!=0?140:950;
+                        if(game.time-peer.sent>=interval)Send(peer);
+                    }
+                }
+                Thread.Sleep(50);
+            }
+        }catch(Exception){Environment.Exit(1);}
+    }
+
+    static int Main(){
+        // EOF immediately ends this worker even if the launcher is killed.
+        Console.InputEncoding=new UTF8Encoding(false);
+        Console.OutputEncoding=new UTF8Encoding(false);
+        new Thread(RunClock){IsBackground=true}.Start();
+        try{
+            string line;
+            while((line=Console.ReadLine())!=null){
+                lock(game){
+                    if(!Dispatch(json.Deserialize<Message>(line)))return 0;
+                }
+            }
+            return 0;
+        }catch(Exception){return 1;}
+    }
+}
+

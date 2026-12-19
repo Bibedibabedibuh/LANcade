@@ -1,0 +1,31 @@
+# Locally built Windows executables and temporary SEA files
+*.exe
+*.dll
+*.pdb
+*.zip
+/build/pack-*/
+/shots/
+/dist/
+/out/
+/coverage/
+*.log
+*.tmp
+
+# The offline build includes the pinned ws source and its license.
+node_modules/
+!/app/node_modules/
+/app/node_modules/*
+!/app/node_modules/ws/
+
+# Local machine configuration
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

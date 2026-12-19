@@ -1,0 +1,129 @@
+// Keep the supplied Finale simulation private. Only the shared LANcade
+// HTTP/WebSocket server has a network endpoint. Every player uses the party
+// session and receives only their own frames through a server-assigned channel.
+import {spawn} from 'node:child_process'
+import {getAsset,isSea} from 'node:sea'
+import {fileURLToPath} from 'node:url'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs'
+import {createInterface} from 'node:readline'
+
+function launch(){
+  let dir,exe
+  const cleanup=()=>{
+    if(!dir)return
+    try{unlinkSync(exe)}catch{}
+    try{rmdirSync(dir)}catch{}
+  }
+  try{
+    if(isSea()){
+      const binary=Buffer.from(getAsset('jetoni/JetoniEngine.exe'))
+      dir=mkdtempSync(join(tmpdir(),'LANcade-Game-'))
+      exe=join(dir,'JetoniEngine.exe')
+      writeFileSync(exe,binary,{flag:'wx'})
+    }else exe=fileURLToPath(new URL('../../../jetoni/JetoniEngine.exe',import.meta.url))
+    const worker=spawn(exe,[],{windowsHide:true,stdio:['pipe','pipe','ignore']})
+    worker.once('close',cleanup)
+    return worker
+  }catch(err){cleanup();throw err}
+}
+
+const allowed=new Set(['idle','state','join','drop','auto','lane','tray','attack','spin','buy','beg','loan','give','ok','no','counter','demo','remove','regroup','lobby','start','ready','restart','quit'])
+const numbers=['round','lane','tray','sum','rate','target','id','minutes','startCash']
+function command(raw){
+  if(raw.length>1024)return
+  let msg
+  try{msg=JSON.parse(raw.toString())}catch{return}
+  if(!msg||!allowed.has(msg.cmd))return
+  const input={cmd:msg.cmd}
+  if((msg.cmd==='start'||msg.cmd==='lobby')&&typeof msg.rubberBand==='boolean')input.rubberBand=msg.rubberBand
+  for(const k of numbers){
+    if(msg[k]===undefined)continue
+    if(!Number.isInteger(msg[k])||msg[k]<-1||msg[k]>2147483647)return
+    input[k]=msg[k]
+  }
+  if(msg.cmd==='buy'&&typeof msg.item==='string'&&/^[a-z]{1,14}$/.test(msg.item))input.item=msg.item
+  if(msg.cmd==='remove'&&typeof msg.name==='string'&&msg.name.length<=14)input.name=msg.name
+  return {input,ack:Number.isSafeInteger(msg.idRequest)?msg.idRequest:null}
+}
+
+export function createGame({host,onEnd,onChange}){
+  const worker=launch()
+  const channels=new Map(),clients=new Map()
+  let serial=0,stopped=false,exited=false,received=false
+  let status={phase:'lobby',count:1,names:[host.name],max:12,spectate:false,training:true}
+  function close(){
+    if(stopped)return
+    stopped=true
+    clearTimeout(deadline)
+    for(const ws of channels.values())ws.close(4001)
+    clients.clear();channels.clear()
+    if(!worker.stdin.destroyed&&!worker.stdin.writableEnded)worker.stdin.end()
+    if(!exited)setTimeout(()=>{if(!exited)worker.kill()},1500).unref()
+  }
+  function finish(error){
+    if(stopped)return
+    close()
+    onEnd?.(error)
+  }
+  const fail=()=>finish('Jetoni Wars wurde unterbrochen. Bitte öffne das Spiel erneut.')
+  const deadline=setTimeout(fail,15000).unref()
+  worker.on('error',fail)
+  worker.stdin.on('error',fail)
+  worker.once('close',()=>{exited=true;fail()})
+  const lines=createInterface({input:worker.stdout,crlfDelay:Infinity})
+  lines.on('error',fail)
+  lines.on('line',line=>{
+    if(stopped)return
+    if(line==='Q')return finish()
+    const space=line.indexOf(' '), key=line.slice(0,space), payload=line.slice(space+1)
+    if(key==='S'){
+      try{status=JSON.parse(payload)}catch{return fail()}
+      if(!received){received=true;clearTimeout(deadline)}
+      onChange?.()
+      return
+    }
+    const ws=channels.get(Number(key))
+    if(ws?.readyState!==1)return
+    // Close slow connections instead of silently losing financial events.
+    if(ws.bufferedAmount>512*1024)return ws.terminate()
+    ws.send(payload)
+  })
+  function post(message){
+    if(stopped||worker.stdin.destroyed)return
+    if(worker.stdin.writableLength>512*1024)return fail()
+    worker.stdin.write(JSON.stringify(message)+'\n')
+  }
+  post({op:'init',id:host.id,name:host.name})
+  function connect(ws,{id,name}){
+    if(stopped||(!clients.has(id)&&clients.size>=32))return ws.close(4001)
+    const old=clients.get(id)
+    if(old){channels.get(old)?.close(4002);channels.delete(old)}
+    const channel=++serial
+    clients.set(id,channel);channels.set(channel,ws)
+    post({op:'connect',id,name,channel})
+    let at=performance.now(),count=0
+    ws.on('message',raw=>{
+      if(clients.get(id)!==channel||ws.readyState!==1)return
+      const now=performance.now()
+      if(now-at>=1000){count=0;at=now}
+      if(++count>100)return ws.terminate()
+      const action=command(raw)
+      if(action)post({op:'command',id,channel,...action})
+    })
+    ws.once('close',()=>{
+      if(clients.get(id)!==channel)return
+      channels.delete(channel);clients.delete(id)
+      post({op:'disconnect',id,channel})
+    })
+  }
+  function leave({id}){
+    const channel=clients.get(id)
+    if(channel){channels.get(channel)?.close(4004);channels.delete(channel);clients.delete(id)}
+    post({op:'leave',id})
+  }
+  function updateUser({id,name}){post({op:'profile',id,name})}
+  return {status:()=>status,connect,leave,close,updateUser}
+}
+

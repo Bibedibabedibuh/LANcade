@@ -1,0 +1,350 @@
+import http from 'node:http';
+import { networkInterfaces } from 'node:os';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { isSea, getAsset, getAssetKeys } from 'node:sea';
+import { extname } from 'node:path';
+import { WebSocketServer } from 'ws';
+import { createPartyWifi,checkHelper } from './party-wifi.mjs';
+import { Brawl } from './brawl.mjs';
+import { createGame as kickring } from './games/kickring/index.mjs';
+import { createGame as dagebaem } from './games/dagebaem/index.mjs';
+import { createGame as jetoni } from './games/jetoni/index.mjs';
+
+const games = new Map(Object.entries({kickring,dagebaem,jetoni}));
+const options = new Set(process.argv.slice(2));
+const test = options.has('--test'), automatic = !test && !options.has('--no-browser');
+const startPort = test ? 18541 : 8787;
+let port = startPort, origins=[], chosen='', cookieName;
+const root = new URL('./public/',import.meta.url);
+const assets = new Map();
+const mime = { '.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
+  '.html':'text/html; charset=utf-8','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp',
+  '.ttf':'font/ttf','.woff2':'font/woff2','.png':'image/png','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8' };
+const files = isSea() ? getAssetKeys().filter(k=>k.startsWith('public/')).map(k=>k.slice(7))
+    : readdirSync(root,{recursive:true}).map(k=>k.replaceAll('\\','/'));
+for (const name of files) {
+  const type=mime[extname(name)];
+  if (!type) continue;
+  const data = isSea() ? Buffer.from(getAsset('public/'+name)) : readFileSync(new URL(name,root));
+  assets.set('/'+name,{data,type,etag:'"'+createHash('sha256').update(data).digest('hex').slice(0,20)+'"'});
+}
+
+function privateIp(ip) {
+  const [a,b]=ip.split('.').map(Number);
+  return a===127 || a===10 || a===172 && b>=16 && b<32 || a===192 && b===168 || a===169 && b===254;
+}
+function networks() {
+  const list=[];
+  for(const [name,addrs] of Object.entries(networkInterfaces())) {
+    for(const {address,family,internal} of addrs) {
+      if(internal || family!=='IPv4' || !privateIp(address))continue;
+      const rank=/^169\.254/.test(address)?4:/vpn|virtual|hyper-v|vmware|vbox|veth|docker|wsl|tailscale|hamachi|zerotier|tunnel|^tun/i.test(name)?3:/wlan|wi-?fi|wireless/i.test(name)?0:/eth/i.test(name)?1:2;
+      list.push({url:'http://'+address+':'+port+'/',name,rank});
+    }
+  }
+  origins=list.sort((a,b)=>a.rank-b.rank);
+  if(!origins.some(x=>x.url===chosen))chosen=origins[0]?.url||'';
+}
+function local(req) {return req.socket.remoteAddress==='127.0.0.1' && req.headers.host==='127.0.0.1:'+port}
+function permitted(req) {
+  const h=req.headers.host;
+  if(!h || !privateIp(req.socket.remoteAddress||''))return false;
+  if(h==='127.0.0.1:'+port || h==='localhost:'+port)return req.socket.remoteAddress==='127.0.0.1';
+  return h===req.socket.localAddress+':'+port && origins.some(n=>n.url==='http://'+h+'/');
+}
+
+const token=()=>randomBytes(24).toString('hex');
+const sessions=new Map(), rooms=new Map();
+function makeUser(host=false){
+  const u={id:randomUUID(),name:host?'Host':'',host,avatar:sessions.size%12, key:token(), party:new Set(),playing:new Map(),seen:Date.now()};
+  sessions.set(u.key,u);
+  return u;
+}
+const boss=makeUser(true);
+const identity=({id,name,host,avatar})=>({id,name,host,avatar});
+function identify(req) {
+  const key=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
+  const u=sessions.get(key);
+  if (u && (!u.host || local(req))) {u.seen=Date.now();return u;}
+}
+function page(req,res){
+  let u=local(req)?boss:identify(req);
+  if(!u) {
+    if(sessions.size>=2048)return false;
+    u=makeUser();
+  }
+  res.setHeader('Set-Cookie',cookieName+'='+u.key+'; Path=/; HttpOnly; SameSite=Lax');
+  return true;
+}
+const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,res)=>{
+  const fail=(n,msg)=>{res.writeHead(n,{'Content-Type':'text/plain; charset=utf-8'});res.end(msg)};
+  if(!permitted(req))return fail(403,'Nur im lokalen Netz verfügbar.');
+  if(req.method!=='GET' && req.method!=='HEAD')return fail(405,'GET erforderlich.');
+  let path=req.url.split('?')[0];
+  if(path==='/__lancade' && local(req))return res.end('LANcade-1.4.0');
+  if(path==='/health')return res.end('OK');
+  if(path.endsWith('/'))path+='index.html';
+  const file=assets.get(path);
+  if(!file)return fail(404,'Nicht gefunden.');
+  const home=path==='/index.html';
+  if(home&&!page(req,res))return fail(503,'Party ist voll.');
+  res.setHeader('X-Frame-Options',home?'DENY':'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' ws://"+req.headers.host+"; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; frame-ancestors "+(home?"'none'":"'self'")+"; object-src 'none'; base-uri 'none'");
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Referrer-Policy','no-referrer');
+  res.setHeader('Cache-Control',home?'no-store':'private, no-cache');
+  if(!home){
+    res.setHeader('ETag',file.etag);
+    if(req.headers['if-none-match']===file.etag){res.writeHead(304);return res.end()}
+  }
+  res.setHeader('Content-Type',file.type);
+  res.setHeader('Content-Length',file.data.length);
+  res.end(req.method==='HEAD'?undefined:file.data);
+});
+server.maxConnections=480;
+const wss=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false});
+function send(ws,data){
+  if(ws.readyState===1&&ws.bufferedAmount<131072)ws.send(JSON.stringify(data));
+}
+const wifiUrl=ip=>'http://'+ip+':'+port+'/';
+let wifiAddress='',beforeWifi='',hostExitTimer;
+const wifi=createPartyWifi({
+  enabled:!test&&process.platform==='win32',
+  port:()=>port,
+  hasAddress:ip=>Object.values(networkInterfaces()).some(entries=>entries.some(a=>a.address===ip&&!a.internal)),
+  notify(status){
+    if(status.phase==='starting'&&!status.stage)beforeWifi=chosen;
+    networks();
+    if(status.phase==='on'){
+      wifiAddress=wifiUrl(status.ip);
+      chosen=wifiAddress;
+    }else if(status.phase!=='starting'){
+      if(wifiAddress)origins=origins.filter(o=>o.url!==wifiAddress);
+      chosen=origins.find(o=>o.url===beforeWifi)?.url||origins[0]?.url||'';
+      if(status.phase!=='stopping')wifiAddress=beforeWifi='';
+    }
+    // A session password never goes into the general party state.
+    for(const ws of boss.party)send(ws,{type:'wifi',...status});
+    refresh();
+  }
+});
+function closeRoom(id) {
+  const room=rooms.get(id);
+  if(!room)return;
+  rooms.delete(id);
+  for(const u of sessions.values()){
+    const s=u.playing.get(id);
+    u.playing.delete(id);
+    if(s)s.close(4001,'Spiel geschlossen');
+  }
+  room.close();
+}
+function leave(u,id){
+  const s=u.playing.get(id);
+  u.playing.delete(id);
+  if(s)s.close(4004,'Lobby');
+  rooms.get(id)?.leave?.(identity(u));
+}
+function snapshot(){
+  const users=[];
+  const ip=wifi.status().ip;
+  let wifiGuests=0;
+  for(const u of sessions.values())if(u.name && (u.party.size || u.playing.size)){
+    users.push({...identity(u),game:[...u.playing.keys()][0]||null});
+    if(ip && u!==boss && [...u.party].some(ws=>ws.localIp===ip&&ws.readyState===1))wifiGuests++;
+  }
+  const active={};
+  for(const [k,g] of rooms)active[k]=g.status();
+  return {type:'state',users,active,origins,chosen,wifiGuests};
+}
+// The lobby shares its existing connection. Keep motion separate from the
+// party snapshot so a punch never refreshes the QR code or the game cards.
+const brawl=new Brawl();
+const missedFrames=new Set();
+function sendArena(ws,json){
+  if(ws.readyState!==1){missedFrames.delete(ws);return}
+  if(ws.bufferedAmount>32768){missedFrames.add(ws);return}
+  missedFrames.delete(ws);
+  ws.send(json);
+}
+setInterval(()=>{
+  const changed=brawl.step(.04,performance.now());
+  if(!changed&&!missedFrames.size)return;
+  const json=JSON.stringify(brawl.frame());
+  for(const u of sessions.values()){
+    if(!u.name||u.playing.size)continue;
+    for(const ws of u.party)if(changed||missedFrames.has(ws))sendArena(ws,json);
+  }
+},40).unref();
+let last='';
+function refresh(force=false) {
+  const state=snapshot(),json=JSON.stringify(state);
+  if(!force && json===last)return;
+  last=json;
+  const guestState={type:'state',users:state.users,active:state.active,origins:[],chosen:''};
+  brawl.sync(state.users);
+  for(const u of sessions.values())for(const ws of u.party)send(ws,u===boss?state:guestState);
+}
+function lobby(ws,u){
+  u.party.add(ws);
+  const welcome=()=>send(ws,{type:'me',...identity(u)});
+  welcome();
+  if(u===boss){
+    clearTimeout(hostExitTimer);
+    send(ws,{type:'wifi',...wifi.status()});
+  }
+  refresh(true);
+  if(u.name&&!u.playing.size)sendArena(ws,JSON.stringify(brawl.frame()));
+  ws.on('close',()=>{
+    missedFrames.delete(ws);
+    u.party.delete(ws);u.seen=Date.now();
+    if(u===boss&&!boss.party.size){
+      clearTimeout(hostExitTimer);
+      hostExitTimer=setTimeout(()=>{if(!boss.party.size)wifi.stop()},5000).unref();
+    }
+    refresh();
+  });
+  ws.on('message',raw=>{
+    let msg;try{msg=JSON.parse(raw)}catch{return}
+    if(!msg || typeof msg!=='object')return;
+    const {type,game}=msg;
+    const error=message=>send(ws,{type:'error',message});
+    if(type==='ping'){send(ws,{type:'pong'});return}
+    if(type==='wifi'){
+      if(u!==boss)return error('Nur am Host-PC verfügbar.');
+      if(msg.action==='start')wifi.start();
+      else if(msg.action==='stop')wifi.stop();
+      else send(ws,{type:'wifi',...wifi.status()});
+      return;
+    }
+    if(type==='name'){
+      const name=typeof msg.name==='string'?msg.name.trim().replace(/ +/g,' ').normalize('NFC'):'';
+      if(!/^[\p{L}\p{Nd}_. -]{1,14}$/u.test(name))return error('Bitte 1 bis 14 Zeichen verwenden. Erlaubt sind Buchstaben, Zahlen, Leerzeichen, Punkt, Strich und Unterstrich.');
+      if([...sessions.values()].some(p=>p!==u && p.name.toLowerCase()===name.toLowerCase() && (p.host || p.party.size || p.playing.size || Date.now()-p.seen<15000)) ||
+        [...rooms.values()].some(g=>g.status().names?.some(n=>n.toLowerCase()===name.toLowerCase() && u.name.toLowerCase()!==n.toLowerCase())))
+        return error('Dieser Name ist schon vergeben.');
+      u.name=name;
+      if(Number.isInteger(msg.avatar)&&msg.avatar>=0&&msg.avatar<12)u.avatar=msg.avatar;
+      for(const room of rooms.values())room.updateUser?.(identity(u));
+      for(const s of u.party)send(s,{type:'me',...identity(u)});
+      refresh();return;
+    }
+    if(!u.name)return error('Gib zuerst deinen Namen ein.');
+    if(type==='brawl'){
+      if(!u.playing.size)brawl.input(u.id,msg,performance.now());
+      return;
+    }
+    if(type==='network' && u.host){
+      if(['off','failed'].includes(wifi.status().phase)&&origins.some(o=>o.url===msg.url))chosen=msg.url;
+      refresh();return;
+    }
+    if(!games.has(game))return;
+    if(type==='leave'){leave(u,game);refresh();return}
+    if(type==='open'){
+      if(!rooms.has(game)){
+        if(!u.host)return error('Der Host hat dieses Spiel noch nicht geöffnet.');
+        try {
+          const room=games.get(game)({host:identity(boss),onChange:()=>refresh(),onEnd:message=>{
+            if(rooms.get(game)!==room)return;
+            closeRoom(game);
+            refresh();
+            if(message)for(const peer of boss.party)send(peer,{type:'error',message});
+          }});
+          rooms.set(game,room);
+        }catch{return error('Dieses Spiel konnte nicht geöffnet werden. Prüfe, ob die EXE vollständig ist.')}
+      }
+      refresh();send(ws,{type:'enter',game});return;
+    }
+    if(type==='close'&&u.host){closeRoom(game);refresh()}
+  });
+}
+server.on('upgrade',(req,socket,head)=>{
+  socket.on('error',()=>{});
+  if(!permitted(req)||req.headers.origin!=='http://'+req.headers.host || wss.clients.size>=256)
+    return socket.destroy();
+  const id=req.url.match(/^\/socket\/([a-z]+)$/)?.[1];
+  if(id!=='party'&&!games.has(id))return socket.destroy();
+  wss.handleUpgrade(req,socket,head,ws=>{
+    ws.on('error',()=>{});
+    ws.localIp=req.socket.localAddress;
+    const u=identify(req);
+    if(!u || (id!=='party'&&!u.name))return ws.close(4003,'Lobby neu öffnen');
+    ws.alive=true;
+    ws.on('pong',()=>ws.alive=true);
+    let at=Date.now(),n=0;
+    ws.on('message',()=>{
+      if(Date.now()-at>1000){at=Date.now();n=0}
+      if(++n>(id==='party'?35:180))ws.terminate();
+    });
+    if(id==='party')return lobby(ws,u);
+    const room=rooms.get(id);
+    if(!room)return ws.close(4001,'Spiel geschlossen');
+    const old=u.playing.get(id);
+    if(old)old.close(4002,'Anderer Tab');
+    u.playing.set(id,ws);
+    for(const tab of u.party)missedFrames.delete(tab);
+    ws.on('close',()=>{
+      if(u.playing.get(id)===ws)u.playing.delete(id);
+      u.seen=Date.now();
+    });
+    room.connect(ws,identity(u));
+    refresh();
+  });
+});
+setInterval(()=>refresh(),500).unref();
+setInterval(()=>{
+  for(const ws of wss.clients){
+    if(!ws.alive || ws.bufferedAmount>1024*1024){ws.terminate();continue}
+    ws.alive=false;
+    if(ws.readyState===1)ws.ping();
+  }
+  for(const [key,u] of sessions)if(!u.host && !u.party.size && !u.playing.size && Date.now()-u.seen>30*3600000)sessions.delete(key);
+  networks();refresh();
+},8000).unref();
+
+function openBrowser(url){
+  if(!automatic)return;
+  const proc=spawn((process.env.SystemRoot||'C:\\Windows')+'\\System32\\rundll32.exe',['url.dll,FileProtocolHandler',url],{windowsHide:true,stdio:'ignore',detached:true});
+  proc.on('error',()=>console.log('Bitte die Host-Adresse im Browser öffnen.'));
+  proc.unref();
+}
+function listen(){
+  cookieName='lancade'+port;
+  server.listen(port,test?'127.0.0.1':'0.0.0.0');
+}
+function failure(err){
+  if(!['EADDRINUSE','EACCES'].includes(err.code)||port>=startPort+29){
+    console.error('Kein freier Anschluss. '+err.message);
+    if(automatic)setTimeout(()=>process.exit(1),20000);
+    else process.exitCode=1;
+    return;
+  }
+  const next=()=>{port++;listen()};
+  if(!automatic)return next();
+  const timeout=AbortSignal.timeout(600);
+  fetch('http://127.0.0.1:'+port+'/__lancade',{signal:timeout,redirect:'error'}).then(r=>r.text()).then(s=>{
+    if(s==='LANcade-1.4.0') {openBrowser('http://127.0.0.1:'+port+'/');setTimeout(()=>process.exit(0),100)}
+    else next();
+  },next);
+}
+server.on('error',failure);
+server.on('listening',()=>{
+  networks();
+  const url='http://127.0.0.1:'+port+'/';
+  process.title='LANcade | Party-Server';
+  console.log('\n  L A N C A D E     /     Party-Server\n\n  Host      '+url);
+  for(const o of origins)console.log('  Gäste     '+o.url+'    ('+o.name+')');
+  if(!origins.length)console.log('  Kein LAN gefunden. Im Browser kannst du das Party-WLAN starten.');
+  console.log('\n  Dieses Fenster und den Host-Tab während der Party offen lassen.\n  Schließen beendet alle Spiele und das Party-WLAN.\n');
+  openBrowser(url);
+});
+if(options.has('--check-wifi')){
+  checkHelper().then(result=>{
+    console.log(result);
+    if(result!=='CHECKED')process.exitCode=1;
+  });
+}else listen();
+
+

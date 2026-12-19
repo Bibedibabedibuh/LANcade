@@ -1,0 +1,259 @@
+'use strict'
+// An inline party activity. The server owns positions, contacts and the single
+// item. This client only animates frames and reports local button presses.
+window.createBrawl=function({keys,send,editName,active}){
+  const stage=$('#brawlStage'),sky=$('#skyline'),people=$('#people'),prize=$('#prize'),sound=$('#brawlSound')
+  const buttons=[...document.querySelectorAll('[data-brawl]')]
+  const byAction=Object.fromEntries(buttons.map(b=>[b.dataset.brawl,b]))
+  const actors=new Map(),held=new Map()
+  const audio=window.BrawlAudio
+  let self,latest,muted=false,noticeTimer,driveTimer,moveTimer,lastMove=0,dir=0
+  let lastAction=-Infinity,lastJump=-Infinity,tabFocus=false
+  const canPlay=()=>active()&&!document.hidden&&!document.querySelector('dialog[open]')&&actors.has(self)
+  const nameOf=id=>actors.get(id)?.user.name||'Jemand'
+  const own=()=>latest?.players.find(p=>p.id===self)
+  // Reuse the game's own pixel drawing, not a second in-world item.
+  prize.append(figure(4))
+  prize.title=prizes[4]
+  function notice(text){
+    const n=$('#brawlNotice')
+    n.textContent=text;n.hidden=false
+    clearTimeout(noticeTimer)
+    noticeTimer=setTimeout(()=>{n.hidden=true},1650)
+  }
+  function volume(){
+    audio.mute(muted)
+    sound.setAttribute('aria-pressed',String(!muted))
+    sound.title=muted?'Lobby-Ton einschalten':'Lobby-Ton ausschalten'
+    sound.querySelector('use').setAttribute('href',muted?'#quiet':'#speaker')
+  }
+  try{muted=localStorage.getItem('lancade.lobby.muted')==='1'}catch{}
+  volume()
+  sound.onclick=()=>{
+    muted=!muted;volume()
+    if(!muted){audio.unlock();audio.play('jump')}
+    try{localStorage.setItem('lancade.lobby.muted',muted?'1':'0')}catch{}
+  }
+  function unlock(){if(!muted&&!$('#home').hidden)audio.unlock()}
+  for(const name of ['pointerdown','keydown','touchend'])window.addEventListener(name,unlock,{capture:true,passive:true})
+
+  function addActor(user){
+    const mine=self===user.id
+    const node=document.createElement(mine?'button':'div')
+    node.className='person'+(mine?' self':'')
+    node.innerHTML='<b>'+(user.host?'<svg><use href="#crown"/></svg>':'')+'<span></span></b>'+
+      '<div class="puppet"><div class="pose"><i class="limb"></i><i class="puff"></i></div></div>'+
+      '<small></small><i class="arenaFX" aria-hidden="true"></i>'
+    node.querySelector('b span').textContent=user.name
+    node.querySelector('small').textContent=mine?'Du':user.host?'Host':'Lobby'
+    node.title=user.name+(mine?' · Profil ändern':'')
+    node.querySelector('.pose').prepend(avatarSprite(user.avatar))
+    node.style.setProperty('--coat',swatches[user.avatar][1])
+    node.style.setProperty('--shade',swatches[user.avatar][2])
+    if(mine)node.onclick=editName
+    node.hidden=true
+    people.append(node)
+    actors.set(user.id,{user,node,fx:node.querySelector('.arenaFX')})
+  }
+  function roster(users,id){
+    self=id
+    const free=users.filter(u=>!u.game)
+    const online=new Map(free.map(u=>[u.id,u]))
+    for(const [key,a] of actors){
+      const u=online.get(key)
+      if(!u||a.user.avatar!==u.avatar||a.user.name!==u.name){
+        a.node.remove();actors.delete(key)
+      }
+    }
+    for(const user of free)if(!actors.has(user.id))addActor(user)
+    const busy=users.length-free.length
+    $('#rosterButton').dataset.busy=busy?busy+' im Spiel':''
+    for(const b of buttons)b.disabled=!actors.has(id)
+    layout()
+  }
+
+  // Phones follow their own fighter. Desktop uses the whole platform.
+  function layout(){
+    const me=own(),w=stage.clientWidth
+    if(!me||!w||!latest||!actors.has(self)){prize.hidden=true;return}
+    const {width,players,item}=latest
+    const scale=Math.max(w<600?.8:.89,Math.min(1.16,(w-32)/width))
+    const offset=width*scale<w?(w-width*scale)/2:Math.min(0,Math.max(w-width*scale,w/2-me.x*scale))
+    const screenX=x=>Math.round(offset+scale*x)
+    // A little scenery movement gives feedback on a narrow phone where
+    // the local avatar stays in the middle as the camera scrolls.
+    const scroll=width*scale>w?-offset/(width*scale-w):.5
+    const slack=Math.max(0,sky.offsetWidth-w)
+    const pan=(.5-scroll)*Math.min(124,slack*.45)
+    sky.style.translate=(pan-Math.min(95,slack*.27))+'px'
+    const size=w<600?49:60
+    const ys=w<600?.84:1
+    for(const p of players){
+      const a=actors.get(p.id)
+      if(!a)continue
+      const x=screenX(p.x)
+      a.node.hidden=x < -70 || x > w+70
+      a.node.style.transform='translate3d('+x+'px,0,0)'
+      a.node.style.setProperty('--lift',-Math.round(p.y*ys)+'px')
+      a.node.style.setProperty('--face',p.face)
+      a.node.style.setProperty('--name-x',Math.max(0,44-x)+Math.min(0,w-44-x)+'px')
+      a.node.style.zIndex=p.id===self?5:p.act||p.hit?4:p.y>0?3:2
+    }
+    if(!item)return
+    const carried=item.owner!==null, mine=item.owner===self
+    const px=screenX(item.x)
+    prize.hidden=false
+    prize.classList.toggle('loose',!carried&&!item.flight)
+    prize.style.transform='translate3d('+px+'px,'+(-Math.round(item.y*ys))+'px,0) rotate('+item.angle+'rad)'
+    const grab=byAction.throw
+    const close=Math.abs(item.x-me.x)<=70
+    const label=mine?'Werfen':carried?'Vergeben':item.flight?'Fliegt …':close?'Aufheben':item.x<me.x?'← Holen':'Holen →'
+    const span=grab.querySelector('span')
+    if(span.textContent!==label)span.textContent=label
+    grab.classList.toggle('ready',mine)
+    grab.title=prizes[4]+' · '+(mine?'Werfen':carried?'Bei '+nameOf(item.owner):'In der Nähe aufheben')
+    for(const side of ['left','right']){
+      const count=players.filter(p=>side==='left'?screenX(p.x)<-size/2:screenX(p.x)>w+size/2).length
+      byAction[side].dataset.out=count?String(count):''
+    }
+  }
+  new ResizeObserver(layout).observe(stage)
+  function animate(a,p){
+    const previous=a.previous,kind=p.hit||p.act||''
+    const changed=!previous||previous.seq!==p.seq
+    if(changed||!kind){
+      a.node.dataset.action=kind
+      if(kind){
+        a.fx.textContent=p.hit?(kind==='push'?'HOPP!':kind==='throw'?'PLONK!':'BÄM!'):
+          ({burp:'RÖÖÖPS!',fart:'PFFFT!',pickup:'MEINS!'})[kind]||''
+        if(previous&&active()){
+          audio.play(p.hit?'hit':kind==='throw'?'push':kind)
+          if(p.id===self&&!p.hit){
+            const ms={push:690,punch:480,throw:520,pickup:240,burp:2000,fart:2000}[kind]
+            const ids=kind==='fart'||kind==='burp'?['fart','burp']:kind==='pickup'?['throw']:[kind]
+            for(const id of ids)byAction[id]?.animate([{opacity:.42},{opacity:1}],{duration:ms})
+          }
+        }
+      }else a.fx.textContent=''
+    }
+    if(previous&&!previous.y&&p.y>0&&!p.hit&&active())audio.play('jump')
+    a.node.classList.toggle('walking',p.walk)
+    a.node.classList.toggle('struck',!!p.hit)
+    a.previous=p
+  }
+  function frame(msg){
+    latest=msg
+    for(const p of msg.players){
+      const a=actors.get(p.id)
+      if(a)animate(a,p)
+    }
+    layout()
+  }
+
+  function transmit(extra={}){
+    if(active()){
+      send({type:'brawl',dir,...extra})
+      lastMove=performance.now()
+    }
+  }
+  function drive(){
+    const actions=[...held.values()]
+    const next=Number(actions.includes('right'))-Number(actions.includes('left'))
+    if(next===dir)return
+    dir=next
+    clearInterval(driveTimer);clearTimeout(moveTimer)
+    const wait=55-(performance.now()-lastMove)
+    if(wait>0)moveTimer=setTimeout(()=>transmit(),wait)
+    else transmit()
+    if(dir)driveTimer=setInterval(()=>canPlay()?transmit():stop(),190)
+  }
+  function stop(){
+    held.clear();clearTimeout(moveTimer);clearInterval(driveTimer)
+    if(dir){dir=0;transmit()}
+    for(const b of buttons)b.classList.remove('pressed')
+  }
+  function press(id,token){
+    if(!canPlay())return
+    if(id==='left'||id==='right'){
+      held.set(token,id);drive()
+      return
+    }
+    if(id==='jump'){
+      if(performance.now()-lastJump<180)return
+      lastJump=performance.now()
+      transmit({jump:true})
+      return
+    }
+    if(performance.now()-lastAction<90)return
+    lastAction=performance.now()
+    if(id==='throw'){
+      const item=latest?.item,p=own()
+      if(!item||!p)return
+      if(item.owner&&item.owner!==self)return notice(nameOf(item.owner)+' hat den Dildo Deluxe.')
+      if(item.flight)return notice('Er fliegt noch!')
+      if(item.owner!==self&&Math.abs(item.x-p.x)>70)
+        return notice(item.x<p.x?'← Weiter nach links zum Aufheben':'Zum Aufheben weiter nach rechts →')
+    }
+    transmit({attack:id})
+  }
+  function release(token){
+    const id=held.get(token)
+    if(!id)return
+    held.delete(token);drive()
+    if(![...held.values()].includes(id))byAction[id].classList.remove('pressed')
+  }
+  function hints(){
+    for(const b of buttons){
+      const key=b.dataset.brawl,label=keys.label('lobby',key)
+      b.querySelector('kbd').textContent=label.split(' / ')[0].replace('Leertaste','Leer')
+      b.title=(b.getAttribute('aria-label')||b.querySelector('span').textContent)+' · '+label
+    }
+  }
+  for(const b of buttons){
+    const id=b.dataset.brawl
+    b.append(document.createElement('kbd'))
+    b.onpointerdown=e=>{
+      if(e.button!==0)return
+      e.preventDefault()
+      b.setPointerCapture(e.pointerId)
+      b.classList.add('pressed')
+      press(id,e.pointerId)
+    }
+    b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{
+      b.classList.remove('pressed');release(e.pointerId)
+    }
+    b.oncontextmenu=e=>e.preventDefault()
+    b.onclick=e=>{
+      if(e.detail!==0)return
+      press(id,'assist')
+      setTimeout(()=>release('assist'),120)
+    }
+  }
+  hints()
+  addEventListener('pointerdown',()=>{tabFocus=false},true)
+  addEventListener('keydown',e=>{
+    if(e.code==='Tab')tabFocus=true
+    if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||!canPlay())return
+    if(e.target.closest?.('input,textarea,select,[contenteditable=true]'))return
+    if(e.target.closest?.('button')&&(e.code==='Enter'||tabFocus&&e.code==='Space'))return
+    if(tabFocus&&e.target.matches?.('.enter')&&['ArrowLeft','ArrowRight'].includes(e.code))return
+    const id=keys.action('lobby',e.code)
+    if(!id)return
+    e.preventDefault()
+    if(e.repeat)return
+    byAction[id].classList.add('pressed')
+    press(id,e.code)
+  },true)
+  addEventListener('keyup',e=>{
+    release(e.code)
+    const id=keys.action('lobby',e.code)
+    if(id)byAction[id].classList.remove('pressed')
+  })
+  addEventListener('blur',stop)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+  addEventListener('lancade-keys',()=>{stop();hints()})
+  const observer=new MutationObserver(()=>{if(document.querySelector('dialog[open]'))stop()})
+  for(const dialog of document.querySelectorAll('dialog'))observer.observe(dialog,{attributes:true,attributeFilter:['open']})
+  return {frame,roster,stop}
+}
+

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090c18">
+<title>LANcade · Party-Lobby</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/dagebaem/fonts.css">
+<link rel="stylesheet" href="/lobby.css">
+<link rel="stylesheet" href="/keys.css">
+<link rel="stylesheet" href="/brawl.css">
+<script src="/qr.js" defer></script>
+<script src="/jetoni/sprites.js" defer></script>
+<script src="/art.js" defer></script>
+<script src="/keys.js" defer></script>
+<script src="/brawl-audio.js" defer></script>
+<script src="/brawl.js" defer></script>
+<script src="/lobby.js" defer></script>
+</head>
+<body>
+<svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="qrI" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v4M14 21h2M20 21h1"/></symbol>
+<symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-6.5 14 0M8.5 15.5q3.5-3 7 0"/><circle cx="12" cy="19" r="1"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5zM8 11l3 3 5-5"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2.5 8"/></symbol>
+<symbol id="crown" viewBox="0 0 24 24"><path d="M3 6l5 4 4-6 4 6 5-4-2 11H5zM6 20h12"/></symbol>
+<symbol id="pencil" viewBox="0 0 24 24"><path d="M3 21l1-5L17 3l4 4-13 13zM14 6l4 4"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 4q6 3.5 0 8M18 14q4 1 4 6"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6"/></symbol>
+<symbol id="keyboard" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5 9h.1M8.5 9h.1M12 9h.1M15.5 9h.1M19 9h.1M5 12h.1M8.5 12h.1M12 12h.1M15.5 12h.1M19 12h.1M8 15h8"/></symbol>
+<symbol id="fist" viewBox="0 0 24 24"><path d="M4 13V7a1.8 1.8 0 0 1 3.6 0v3-5a1.8 1.8 0 0 1 3.6 0v5-6a1.8 1.8 0 0 1 3.6 0v6-4a1.8 1.8 0 0 1 3.6 0v7l-2 5v3H7v-3L3 14q-1-2 1-3l6 1q2 2-1 3"/></symbol>
+<symbol id="palm" viewBox="0 0 24 24"><path d="M7 13 5 10c-1-1-3 0-2 2l4 7c3 5 12 3 12-4V8a1.5 1.5 0 0 0-3 0v3-6a1.5 1.5 0 0 0-3 0v6-8a1.5 1.5 0 0 0-3 0v8-6a1.5 1.5 0 0 0-3 0Z"/></symbol>
+<symbol id="belch" viewBox="0 0 24 24"><path d="M11 20a8 8 0 1 1 3-15M12 10l-1 4h3zM6 9h1M16 9l2-1m-1 4h5m-6 3 3 2"/></symbol>
+<symbol id="cloud" viewBox="0 0 24 24"><path d="M3 19h14a5 5 0 1 0-1-10 5 5 0 1 0-9 4zM7 13c1-3 4-2 4 0M3 6l-1-2m16 0 1-2"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q6 7 0 14"/></symbol>
+<symbol id="quiet" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+</defs></svg>
+<div id="home">
+<header><div class="wrap top">
+<div id="brand"><img src="/logo.svg" alt=""><b>LAN<i>CADE</i></b></div>
+<div class="grow"></div>
+<button class="subtle" id="other" hidden>Party beitreten <svg><use href="#arrow"/></svg></button>
+<span id="status"><svg><use href="#wifi"/></svg><span>Verbinde …</span></span>
+<button id="lobbyKeys" class="soft" title="Tastenbelegung" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
+<button id="profile" class="soft" hidden><span id="icon"></span><span id="username"></span><svg><use href="#pencil"/></svg></button>
+</div></header>
+<main class="wrap">
+<div class="title"><h1>Party-Lobby</h1><span id="role" hidden><svg><use href="#crown"/></svg>Host</span>
+<div class="grow"></div>
+<div id="wifiActions" hidden>
+<button id="wifiStart" class="soft wifiAction" aria-haspopup="dialog"><svg><use href="#wifi"/></svg><span>Party-WLAN starten</span></button>
+<button id="wifiReset" class="soft wifiReset" hidden><svg><use href="#reset"/></svg>WLAN zurücksetzen</button>
+</div>
+<button id="miniInvite" class="soft" title="Einladen"><svg><use href="#qrI"/></svg> Einladen</button></div>
+<section id="scene" aria-label="Leute in der Lobby">
+<div id="brawlStage">
+<canvas id="skyline" aria-hidden="true"></canvas>
+<div class="sceneTop">
+<button id="rosterButton" aria-haspopup="dialog" title="Alle Spieler anzeigen"><i class="dot"></i><b id="total">0 online</b><svg><use href="#users"/></svg></button>
+<button id="brawlSound" aria-label="Lobby-Ton" aria-pressed="true"><svg><use href="#speaker"/></svg></button>
+</div>
+<div id="people"></div>
+<div id="prize" hidden aria-label="Dildo Deluxe"></div>
+<div id="brawlNotice" hidden role="status"></div>
+</div>
+<div id="brawlControls" role="group" aria-label="Lobby-Steuerung">
+<button data-brawl="left" aria-label="Nach links"><svg><use href="#arrow"/></svg></button>
+<button data-brawl="right" aria-label="Nach rechts"><svg><use href="#arrow"/></svg></button>
+<button data-brawl="jump" aria-label="Springen"><svg><use href="#arrow"/></svg><span>Sprung</span></button>
+<button data-brawl="throw"><svg><use href="#arrow"/></svg><span>Aufheben</span></button>
+<button data-brawl="punch"><svg><use href="#fist"/></svg><span>Faust</span></button>
+<button data-brawl="push"><svg><use href="#palm"/></svg><span>Schubsen</span></button>
+<button data-brawl="burp"><svg><use href="#belch"/></svg><span>Rülpsen</span></button>
+<button data-brawl="fart"><svg><use href="#cloud"/></svg><span>Furzen</span></button>
+</div>
+</section>
+<div class="section"><h2 id="pick">Spiel wählen</h2><span id="hint"></span></div>
+<div class="games">
+<article data-game="kickring" class="card">
+<div class="art"><canvas id="kickArt" width="960" height="494"></canvas><h3>KICK<span>RING</span></h3></div>
+<div class="bottom"><div class="facts"><span>Arena-Fußball</span><span><svg><use href="#users"/></svg><b>2–8</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Kickring für alle schließen" aria-label="Kickring schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="dagebaem" class="card">
+<div class="art"><canvas id="fightArt" width="960" height="494"></canvas><h3>DAGE<span>BÄM!</span></h3></div>
+<div class="bottom"><div class="facts"><span>Cage Chaos</span><span><svg><use href="#users"/></svg><b>2–8</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="DAGEBÄM! für alle schließen" aria-label="DAGEBÄM! schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="jetoni" class="card">
+<div class="art"><canvas id="jetoniArt" width="960" height="494"></canvas><h3>JETONI <span>WARS</span></h3></div>
+<div class="bottom"><div class="facts"><span>Münzschieber</span><span><svg><use href="#users"/></svg><b>2–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Jetoni Wars für alle schließen" aria-label="Jetoni Wars schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<aside class="card" id="invites">
+<h2>Mit dem Handy dabei</h2>
+<p>Im selben WLAN den Code scannen.</p>
+<button class="qrBox" title="QR-Code vergrößern" aria-label="QR-Code vergrößern"><img id="miniQr" alt="QR-Code zur Lobby" hidden><span id="noLan">Verbindung wird geprüft …</span></button>
+<button class="address" id="smallCopy" title="Link kopieren"><b></b><svg><use href="#copy"/></svg></button>
+<button class="subtle" id="networks">Netzwerk wählen</button>
+</aside>
+</div>
+<footer><span id="tip"></span><button class="subtle" id="help">Hilfe &amp; Verbindung</button></footer>
+</main></div>
+<section id="stage" hidden>
+<nav><button id="back"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg> Lobby</button>
+<strong id="playing"></strong>
+<button id="gameKeys" title="Tastenbelegung" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
+<button id="share"><svg><use href="#qrI"/></svg> Einladen</button>
+<button id="max" title="Vollbild" aria-label="Vollbild"><svg><use href="#full"/></svg></button></nav>
+<div id="game"></div></section>
+<dialog id="keySettings" aria-labelledby="keyTitle">
+<button class="x" aria-label="Schließen">×</button>
+<h2 id="keyTitle">Deine Tasten</h2>
+<p id="keyOwner"></p>
+<div id="keyGames" role="group" aria-label="Spiel wählen">
+<button data-bind="lobby">Lobby</button>
+<button data-bind="kickring">Kickring</button>
+<button data-bind="dagebaem">DAGEBÄM!</button>
+<button data-bind="jetoni">Jetoni Wars</button>
+</div>
+<div id="keyRows"></div>
+<div id="keyNote" role="status"></div>
+<div id="keyFooter">
+<button id="keyReset" class="subtle"><svg><use href="#reset"/></svg>Standard</button>
+<button id="keyDone">Fertig</button>
+</div>
+</dialog>
+<dialog id="rosterDialog" aria-labelledby="rosterTitle">
+<button class="x" aria-label="Schließen">×</button>
+<h2 id="rosterTitle">Wer ist dabei?</h2>
+<div id="onlinePlayers"></div>
+</dialog>
+<dialog id="who" aria-labelledby="whoTitle">
+<form id="nameForm"><button id="cancelName" class="x" type="button" aria-label="Schließen" hidden>×</button>
+<p class="accent" id="intro">LANCADE</p>
+<h2 id="whoTitle">Wer spielt mit?</h2>
+<label for="nick">Dein Name</label><input id="nick" autocomplete="nickname" autocapitalize="words" maxlength="14" placeholder="Spielername" required>
+<label>Deine Figur</label><div id="avatars" role="group" aria-label="Figur wählen"></div>
+<p class="error" role="alert" id="nameError"></p>
+<button class="primary" id="saveName" type="submit">Lobby betreten</button></form>
+</dialog>
+<dialog id="invite" aria-labelledby="inviteTitle"><button class="x" aria-label="Schließen">×</button>
+<h2 id="inviteTitle">Einladen</h2><p id="inviteText"></p>
+<img id="bigQr" alt="QR-Code für den Beitritt">
+<select id="network" aria-label="Netzwerk"></select>
+<button class="address soft" id="copyLink" title="Link kopieren"><b></b><svg><use href="#copy"/></svg></button>
+<button id="inviteStartWifi" class="soft wifiAction" aria-haspopup="dialog" hidden><svg><use href="#wifi"/></svg>Party-WLAN starten</button></dialog>
+<dialog id="wifiDialog" aria-labelledby="wifiTitle" aria-describedby="wifiStatus">
+<button class="x" aria-label="Schließen">×</button>
+<div class="accent"><svg aria-hidden="true"><use href="#wifi"/></svg>PARTY-WLAN <span id="wifiJoined" role="status" hidden></span></div>
+<h2 id="wifiTitle">Handys verbinden</h2>
+<p id="wifiStatus" role="status"></p>
+<div id="wifiCards" hidden>
+<section>
+<h3><span>1</span> WLAN verbinden</h3>
+<img id="wifiNetworkQr" alt="QR-Code zum Verbinden mit dem Party-WLAN">
+<strong id="wifiName"></strong>
+<details><summary>Passwort anzeigen</summary><code id="wifiPassword"></code></details>
+</section>
+<section>
+<h3><span>2</span> <b id="wifiTarget">Lobby öffnen</b></h3>
+<img id="wifiGameQr" alt="QR-Code zum Beitreten">
+<strong id="wifiLink"></strong>
+</section>
+</div>
+<p id="wifiPrivacy"><svg aria-hidden="true"><use href="#shield"/></svg><span>Der Filter schützt den Host-PC. Handys können einander eventuell erreichen. Kein Internet über LANcade.</span></p>
+<div id="wifiFooter">
+<span>Das WLAN endet mit der EXE oder 5 Sekunden, nachdem du den letzten Host-Tab geschlossen hast.</span>
+<button id="wifiStop" class="soft wifiReset"><svg><use href="#reset"/></svg>WLAN zurücksetzen</button>
+<button id="wifiRetry" class="soft wifiAction" hidden><svg><use href="#wifi"/></svg>Erneut versuchen</button>
+</div></dialog>
+<dialog id="confirm"><button class="x" aria-label="Abbrechen">×</button><h2 id="confirmTitle"></h2><p id="confirmText"></p>
+<div class="actions"><button class="soft" id="cancel">Abbrechen</button><button id="accept">Schließen</button></div></dialog>
+<dialog id="joinParty"><button class="x" aria-label="Schließen">×</button>
+<h2>Party beitreten</h2><p>Gib die Adresse vom Bildschirm des Hosts ein. Du kannst sie auch direkt im Browser öffnen.</p>
+<form id="addressForm"><input required spellcheck="false" id="server" aria-label="LAN-Adresse" placeholder="192.168.0.10:8787">
+<p class="error" id="invalid"></p><button class="primary">Zur Party</button></form></dialog>
+<dialog id="support"><button class="x" aria-label="Schließen">×</button>
+<h2>So geht’s</h2>
+<p><strong>Eine EXE für die ganze Party</strong><br>Der Host lässt das Serverfenster offen und öffnet ein Spiel. Die Runde startet er in den Spieleinstellungen.</p>
+<p><strong>Lobby-Action</strong><br>Lauf auf jemanden zu und schubs ihn oder schwing die Faust. Das rosa Wurfobjekt aus Jetoni Wars gibt es nur einmal. Geh hin, wähle „Aufheben“ und dann „Werfen“. Im Stand zielst du automatisch auf die nächste Person. „Rülpsen“ und „Furzen“ haben zwei Sekunden gemeinsame Pause. Über den Lautsprecher schaltest du den Lobby-Ton für dich aus.</p>
+<p><strong>Deine Tasten</strong><br>Über das Tastatursymbol kannst du für jedes Spiel eigene Tasten wählen. Deine Belegung wird unter deinem Spielernamen im Browser gespeichert.</p>
+<p><strong>Jetoni Wars</strong><br>Du startest im Training mit Bots. Sobald ein Gast beitritt, öffnet sich die Spiel-Lobby. Lege Rundendauer und Start-Jetonis fest und wähle „Runde starten“. Bis zu zwölf Personen können mitspielen.</p>
+<p><strong>Party-WLAN ohne Router</strong><br>Am Host auf „Party-WLAN starten“ klicken und die Windows-Abfrage bestätigen. Der temporäre Netzwerkfilter schützt den Host-PC. Die Handys sind untereinander eventuell erreichbar. LANcade teilt kein Internet.</p>
+<p><strong>Beitreten</strong><br>Mit dem Handy zuerst den WLAN-Code scannen. Auch bei „Kein Internet“ verbunden bleiben. Der zweite Code öffnet die Lobby oder das aktuelle Spiel. Im eigenen LAN reicht der Spielcode. Dort gilt der Party-WLAN-Schutz nicht.</p>
+<p><strong>WLAN beenden</strong><br>„WLAN zurücksetzen“ beendet das Party-WLAN und entfernt den Filter. Das passiert auch beim Schließen der EXE oder fünf Sekunden nach dem Schließen des letzten Host-Tabs.</p>
+<p><strong>Keine Verbindung?</strong><br>Prüft den Netzwerknamen und die Adresse unter dem Code. Wenn ihr im Party-WLAN seid, scannt den zweiten Code erneut.</p>
+<p><strong>Wieder einsteigen</strong><br>Bei einem kurzen Aussetzer denselben Browser und dieselbe Adresse verwenden. Die Spiele halten Plätze für mindestens 15 Sekunden frei.</p>
+<button id="readLicences" class="subtle">Lizenzen ansehen</button></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="offline" role="status" hidden>Verbindung unterbrochen · Neuer Versuch …</div>
+</body></html>

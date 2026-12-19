@@ -1,0 +1,189 @@
+// Headless Chrome. Uses two fresh profiles and a loopback-only --test server.
+// Run with node tests/brawl-browser.cjs [path/to/LANcade.exe].
+const assert = require('node:assert/strict')
+const {spawn} = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
+const {setTimeout: sleep} = require('node:timers/promises')
+const {chromium} = require('playwright')
+
+const exe = process.argv[2] && path.resolve(process.argv[2])
+const source = path.resolve(__dirname, '../app/server.mjs')
+const out = path.resolve(__dirname, '../shots')
+fs.mkdirSync(out, {recursive:true})
+const server = spawn(exe || process.execPath, exe ? ['--test'] : [source,'--test'],
+  {windowsHide:true,cwd:path.dirname(exe || source)})
+const errors = []
+let log = '', browser, host, guest
+server.stdout.on('data',d=>log+=d)
+server.stderr.on('data',d=>errors.push(String(d)))
+server.once('error',e=>errors.push(e.message))
+
+async function until(test, label, timeout=8000) {
+  const end = Date.now()+timeout
+  do {
+    if(errors.length) throw Error(errors.join('\n'))
+    if(test()) return
+    await sleep(20)
+  } while(Date.now()<end)
+  throw Error('Timeout waiting for '+label)
+}
+const control = id=>'#brawlControls [data-brawl="'+id+'"]'
+const snap = (p,name)=>p.page.screenshot({path:path.join(out,'brawl-'+name+'.png'),fullPage:true})
+async function join(url,name,mobile) {
+  const viewport = mobile ? {width:390,height:844} : {width:1366,height:768}
+  const page = await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile})
+  const p = {page,frames:[],sent:[],id:null}
+  p.player = who=>p.frames.at(-1)?.players.find(a=>a.id===who.id)
+  page.setDefaultTimeout(9000)
+  page.on('pageerror',e=>errors.push(name+' '+e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(name+' '+m.text())})
+  page.on('response',r=>{if(r.status()>=400)errors.push(name+' HTTP '+r.status()+' '+r.url())})
+  page.on('websocket',ws=>{
+    if(!ws.url().endsWith('/socket/party'))return
+    ws.on('framereceived',({payload})=>{
+      const msg=JSON.parse(payload)
+      if(msg.type==='brawl')p.frames.push(msg)
+      if(msg.type==='me')p.id=msg.id
+      if(msg.type==='error')errors.push(name+' '+msg.message)
+    })
+    ws.on('framesent',({payload})=>p.sent.push(JSON.parse(payload)))
+  })
+  await page.goto(url)
+  if(!mobile)await page.click('#profile')
+  await page.fill('#nick',name)
+  await page.click('#saveName')
+  await page.waitForSelector('#who',{state:'hidden'})
+  await page.waitForSelector('#people .person.self')
+  await until(()=>p.player(p),'own avatar for '+name)
+  return p
+}
+async function controls(p) {
+  for(const id of ['left','right','jump','punch','push','burp','fart','throw']){
+    const button=p.page.locator(control(id))
+    assert(await button.isVisible(),id+' control missing')
+    const box=await button.boundingBox()
+    assert(box.x>=-1&&box.x+box.width<=p.page.viewportSize().width+1,id+' clipped')
+  }
+  assert(await p.page.isVisible('#brawlSound'))
+  assert(await p.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow')
+}
+// Check what the other browser actually received. A short action might already
+// have finished by the time the browser operation resolves.
+async function observe(viewer, who, act, trigger, target) {
+  const start=viewer.frames.length
+  await trigger()
+  await until(()=>viewer.frames.slice(start).some(frame=>{
+    const player=frame.players.find(a=>a.id===who.id)
+    if(act==='jump')return player?.y>0
+    return player?.act===act&&(!target||frame.players.some(a=>a.id===target.id&&a.hit===act))
+  }),'remote '+act)
+}
+async function run(){
+  await until(()=>/http:\/\/127\.0\.0\.1:\d+\//.test(log),'loopback server',15000)
+  const url=log.match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
+  browser=await chromium.launch({channel:'chrome',headless:true})
+  host=await join(url,'Max',false)
+  // There is exactly one prop in the shared arena. Pick it up via the
+  // keyboard, throw it via the visible control and let it land before joining.
+  const item=()=>host.frames.at(-1)?.item
+  assert(item() && !item().owner && !item().flight)
+  const floor=item().x
+  await host.page.keyboard.press('e')
+  await until(()=>item().owner===host.id,'pickup')
+  await until(()=>!host.player(host).act,'pickup animation')
+  await snap(host,'pickup')
+  await host.page.click(control('throw'))
+  await until(()=>!item().owner&&item().flight,'throw')
+  await until(()=>!item().flight&&Math.abs(item().x-floor)>15,'item landing')
+  guest=await join(url.replace('127.0.0.1','localhost'),'Lena',true)
+  const h=host.page,g=guest.page
+  await until(()=>host.player(guest)&&guest.player(host),'mutual presence')
+  await controls(host)
+  await controls(guest)
+  await snap(host,'desktop')
+  await snap(guest,'phone')
+
+  // Typing in the profile or keyboard editor must not cause a fight.
+  await h.click('#people .person.self')
+  await h.waitForSelector('#who[open]')
+  host.sent.length=0
+  await h.locator('#nick').pressSequentially('jkbfad')
+  await h.click('#cancelName')
+  await h.click('#lobbyKeys')
+  await h.click('#keyGames [data-bind="lobby"]')
+  await h.click('#keyRows [data-action="punch"] [data-slot="0"]')
+  await h.keyboard.press('v')
+  await h.click('#keyDone')
+  assert.equal(await h.evaluate(()=>PARTY.keys.action('lobby','KeyV')),'punch')
+  assert.equal(await g.evaluate(()=>PARTY.keys.action('lobby','KeyJ')),'punch')
+  await h.keyboard.press('j')
+  await sleep(150)
+  assert(!host.sent.some(m=>m.attack||m.jump||m.dir),'modal or old-key input leaked into lobby')
+
+  const before=guest.player(guest).x
+  const other='#people .person:not(.self)'
+  const renderedX=(await h.locator(other).boundingBox()).x
+  await observe(guest,host,'punch',()=>h.keyboard.press('v'),guest)
+  await until(()=>Math.abs(guest.player(guest).x-before)>5,'punch knockback')
+  await until(()=>!host.player(guest).hit&&!host.player(guest).y,'landing')
+  await h.waitForFunction(([selector,x])=>Math.abs(document.querySelector(selector).getBoundingClientRect().x-x)>5,[other,renderedX])
+  const direction=guest.player(guest).x>guest.player(host).x?'d':'a'
+  const startX=guest.player(host).x
+  await h.keyboard.down(direction)
+  try {
+    await until(()=>Math.abs(guest.player(host).x-startX)>5&&
+      Math.abs(guest.player(guest).x-guest.player(host).x)<86,'walk towards guest')
+  } finally {await h.keyboard.up(direction)}
+  await until(()=>!guest.player(host).walk,'movement release')
+  const oldX=host.player(host).x
+  await observe(host,guest,'push',()=>g.tap(control('push')),host)
+  const readyAfterPush=Date.now()+720
+  await until(()=>Math.abs(host.player(host).x-oldX)>5,'push knockback')
+  await observe(host,guest,'jump',()=>g.tap(control('jump')))
+  await until(()=>!host.player(guest).y&&!host.player(host).hit,'landing after push')
+  await sleep(Math.max(0,readyAfterPush-Date.now()))
+  await Promise.all([
+    observe(guest,host,'fart',()=>h.click(control('fart'))),
+    observe(host,guest,'burp',()=>g.tap(control('burp')))
+  ])
+  const nextEmote=Date.now()+2100
+  await snap(guest,'emotes')
+  const audio=await g.getAttribute('#brawlSound','aria-pressed')
+  assert(['true','false'].includes(audio))
+  await g.tap('#brawlSound')
+  assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),String(audio==='false'))
+  await g.tap('#brawlSound')
+  assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),audio)
+  for(const [width,height] of [[320,600],[844,390],[390,844]]){
+    await g.setViewportSize({width,height})
+    await controls(guest)
+  }
+
+  await h.click('[data-game="kickring"] .enter')
+  await h.frameLocator('iframe').locator('#start:enabled').waitFor()
+  await until(()=>!guest.player(host)&&guest.player(guest),'in-game host excluded')
+  host.sent.length=0
+  await h.keyboard.press('v')
+  await h.keyboard.press('b')
+  await sleep(150)
+  assert(!host.sent.some(m=>m.attack||m.jump||m.dir),'game input leaked into lobby')
+  await h.click('#back')
+  await h.waitForSelector('#people .person.self')
+  await until(()=>guest.player(host)&&host.player(guest),'return to lobby')
+  await sleep(Math.max(0,nextEmote-Date.now()))
+  await observe(guest,host,'burp',()=>h.keyboard.press('b'))
+  await g.reload()
+  await g.waitForSelector('#people .person.self')
+  await observe(host,guest,'fart',()=>g.tap(control('fart')))
+  assert.deepEqual(errors,[])
+  console.log('PASS lobby brawl: desktop, phone, pickup and throw, shared hits, walking, jump, emotes, mute, remap, modal isolation, room round-trip, reload')
+}
+
+run().catch(async error=>{
+  console.error(error,errors,host?.frames.at(-1),guest?.frames.at(-1))
+  if(host)await snap(host,'error-host').catch(()=>{})
+  if(guest)await snap(guest,'error-guest').catch(()=>{})
+  process.exitCode=1
+}).finally(async()=>{if(browser)await browser.close();server.kill()})
+

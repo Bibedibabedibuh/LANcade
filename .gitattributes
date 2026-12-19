@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+Start-hier.txt text eol=crlf
+*.ico binary
+*.ttf binary
+*.jpg binary
+*.png binary
+*.webp binary
+app/node_modules/ws/** linguist-vendored

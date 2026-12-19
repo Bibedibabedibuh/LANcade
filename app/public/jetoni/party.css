@@ -1,0 +1,88 @@
+#partyInvite{display:block;width:100%;margin:0;padding:0 6px;background:none;color:var(--a);box-shadow:none;overflow-wrap:anywhere;font-size:14px}
+#partyInvite #qr{width:clamp(128px,21dvh,180px);margin:8px auto 10px}
+#waiting{line-height:1.55;overflow-wrap:anywhere}
+#waiting span{opacity:.6}
+#body h2,#enter{overflow-wrap:anywhere}
+.settings{grid-template-columns:minmax(0,1fr) max-content;align-items:end}
+.settings .time-options{margin:0 0 7px;gap:6px}
+.settings .time-options button{min-height:44px}
+#timeHint{color:var(--a)}
+.settings:has([aria-invalid=true])+#timeHint{color:#ffafcf}
+@media(max-height:700px){
+  .modal:has(#partyInvite){padding:14px}
+  .modal:has(#partyInvite) .card{margin:8px 0;padding:9px}
+  #partyInvite #qr{width:128px}
+}
+@media(max-width:355px){
+  .modal:has(#partyInvite){padding-inline:13px}
+  .settings .time-options button{padding-inline:7px}
+}
+@media(min-width:761px) and (max-height:790px){
+  :root{--w:clamp(304px,calc((100dvh - 201px)*.846),520px)}
+}
+@media(min-width:761px) and (max-height:640px){
+  #app{padding-top:5px}
+  header{height:48px}
+  #score{min-height:145px}
+  #miniQR{max-width:85px}
+  #legend img{height:30px;width:28px}
+  #feed{min-height:32px;padding:6px 5px}
+  .balance{font-size:23px}
+  #drop{font-size:18px;padding-inline:5px}
+  #auto{padding-inline:5px}
+  #bar{gap:5px;padding:8px}
+  .bar-brand{min-height:32px}
+  .bar-brand h2{font-size:24px}
+  #meter{gap:4px;padding-block:6px}
+}
+
+/* Keep the tray and drop controls in view when a phone is held sideways.
+   The scoreboard, invitation and help remain reachable below the controls. */
+@media(orientation:landscape) and (max-width:974px) and (min-width:500px) and (max-height:520px){
+  #app{
+    --cab:min(calc((100dvh - 14px)*.846),calc(98vw - 282px));
+    display:grid;grid-template-columns:var(--cab) minmax(0,1fr);
+    gap:7px 10px;width:min(98vw,calc(var(--cab) + 620px));padding:5px 0 10px
+  }
+  .layout,.machine,aside{display:contents}
+  #stage{grid-area:1/1/10/2;position:sticky;top:6px;align-self:start}
+  header{grid-area:1/2/2/-1;height:auto;min-height:40px;margin:0;gap:4px}
+  #logo{width:38%;max-width:220px;min-width:0}
+  header .row{gap:4px;flex-shrink:0}
+  header button{padding:4px;min-width:34px;min-height:37px;font-size:13px}
+  #mode{font-size:11px;letter-spacing:0}
+  #clock{font-size:17px}
+  .controls,#pocketShop,#feed,#don,#social,#score,#invite,#legend{grid-column:2}
+  .controls{grid-row:2;min-height:57px;padding:5px 3px}
+  .balance{font-size:19px;gap:4px}
+  #drop{min-height:44px;height:44px;padding-inline:4px;font-size:16px}
+  #auto{padding-inline:4px;font-size:15px}
+  #pocketShop{grid-row:3;min-height:42px}
+  #feed{grid-row:4;min-height:32px;padding:6px;font-size:12px}
+  #don{grid-row:5;min-height:45px;padding:2px 6px;justify-content:center}
+  #don img{width:36px}
+  #don strong,#social{font-size:15px}
+  #don small{font-size:11px}
+  #social{grid-row:6;padding:5px}
+  #score{grid-row:7;min-height:180px;padding:10px}
+  #score h2{font-size:14px}
+  #rows{container-type:normal;overflow:auto}
+  #rows .player{min-height:42px;font-size:15px}
+  #invite{grid-row:8;flex-direction:row;padding:7px}
+  #miniQR{width:90px}
+  #legend{grid-row:9}
+}
+@media(orientation:landscape) and (min-width:755px) and (max-width:974px) and (max-height:520px){
+  #app{--cab:min(calc((100dvh - 14px)*.846),calc(98vw - 500px));grid-template-columns:var(--cab) minmax(0,1fr) clamp(196px,25vw,245px)}
+  #score{grid-area:2/3/7/4;max-height:285px}
+  #rows{container-type:size}
+  #invite{grid-area:7/3/8/4}
+  #legend{grid-row:7}
+}
+@media(orientation:landscape) and (min-width:500px) and (max-width:680px) and (max-height:520px){
+  header{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px}
+  header>div:not(.row){display:flex;align-items:center;justify-content:space-between}
+  header #logo{width:100%}
+  header #clock{font-size:13px}
+  header .row{grid-column:2;grid-row:1/3}
+}

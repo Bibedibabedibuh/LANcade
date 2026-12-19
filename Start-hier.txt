@@ -1,0 +1,79 @@
+﻿LANcade 1.4 für Windows 10 oder 11 (x64) mit .NET Framework 4.8
+Kickring, DAGEBÄM! und Jetoni Wars Finale
+
+SO STARTET IHR
+
+1. Nur ein PC braucht die ZIP-Datei. Rechtsklick auf die ZIP-Datei,
+   „Alle extrahieren“ wählen und im entpackten Ordner LANcade.exe starten.
+   Die EXE ist nicht digital signiert. Nur aus vertrauter Quelle öffnen.
+
+2. Die Lobby öffnet sich im Browser. Falls das nicht automatisch klappt,
+   die Host-Adresse aus dem Serverfenster im Browser öffnen.
+   Das Serverfenster und den Host-Tab während der Party offen lassen.
+
+3. Im gleichen privaten Netz scannen Gäste den QR-Code der Lobby mit dem
+   Handy oder geben die angezeigte Adresse samt Port im Browser ein.
+   Name und Figur auswählen. Die Gäste brauchen keine App.
+
+4. Der Host klickt auf „Spiel öffnen“, die anderen auf „Beitreten“.
+   Bei Jetoni Wars endet das Training, sobald der erste Gast beitritt.
+   Wenn alle bereit sind, startet der Host die Runde im Spiel.
+
+SPASS IN DER LOBBY
+
+Nutzt die Buttons unter euren Figuren oder die Tastatur.
+
+• A/D oder Pfeile zum Laufen, Leertaste oder ↑ zum Springen
+• J für die Faust, K zum Schubsen
+• B zum Rülpsen, F zum Furzen. Der Lautsprecher schaltet den Lobby-Ton aus.
+• Mit E oder „Aufheben“ schnappt ihr euch das rosa Wurfobjekt aus Jetoni
+  Wars. Noch einmal drücken zum Werfen. Im Stand zielt ihr auf die nächste
+  Person, beim Laufen in Laufrichtung. Es gibt nur ein Exemplar.
+
+Klickt auf die Online-Anzeige, um zu sehen, wer in welchem Spiel ist.
+Die Rauferei hat keinen Einfluss auf die drei Spiele.
+
+EURE TASTEN
+
+Oben auf „Tasten“ oder das Tastatursymbol klicken, Spiel und Feld wählen
+und die gewünschte Taste drücken. Esc bricht die Eingabe ab. Das Plus
+legt eine zweite Taste fest. Mit Entf könnt ihr die zweite Taste löschen.
+„Standard“ setzt nur das ausgewählte Spiel zurück.
+
+Die Belegung bleibt pro Name in diesem Browser für diese Party-Adresse
+gespeichert. Auf dem Handy könnt ihr weiterhin per Touch spielen.
+
+NEU IN DEN SPIELEN
+
+• Kickring hat einen Feldspieler pro Team. Der Torwart spielt automatisch.
+  Unter „Betäubung nach Grätsche“ wählt der Host vor dem Anpfiff
+  0,82 s (Standard), 1,3 s oder 1,9 s. Die Dauer gilt für alle Teams.
+• In Jetoni Wars bekommt ihr ab 10 Jetonis Rückstand jeden dritten Einsatz
+  zurück, ab 20 jeden zweiten. Der Host kann die Aufholhilfe ausschalten.
+• Pro Person wirken bis zu zwei Buffs und zwei Debuffs gleichzeitig.
+  Zwischen zwei Hilfen liegen 6 Sekunden, zwischen zwei Angriffen 12.
+  Die Pausen gelten für alle Käufer zusammen.
+
+OHNE ROUTER
+
+Der Host kann auf „Party-WLAN starten“ klicken. Dafür braucht der PC
+einen passenden Wi-Fi-Direct-Adapter. Nur bei selbst ausgelöstem Start
+die Windows-Abfrage für den mitgelieferten Helfer PartyWifi.exe bestätigen.
+
+• Code 1 verbindet das Handy mit „LANCADE join“. Bei „Kein Internet“
+  verbunden bleiben. Das Passwort wechselt bei jedem Start.
+• Code 2 öffnet die Lobby oder das Spiel. Wer bereits verbunden ist,
+  braucht nur diesen Code.
+
+Der temporäre Windows-Filter soll am Party-WLAN den Zugriff auf andere
+PC-Dienste sperren. Ohne Filter startet das Party-WLAN nicht. Der Schutz
+gilt nur für dieses Netz. Handys können einander eventuell erreichen.
+Die Codes nur mit euren Gästen teilen. Die Firewall eingeschaltet lassen.
+
+ZURÜCK UND BEENDEN
+
+„Lobby“ bringt euch zur Spielauswahl zurück. „WLAN zurücksetzen“ trennt
+das Party-WLAN. Es endet auch fünf Sekunden nach dem Schließen des letzten
+Host-Tabs. Schließt der Host das Serverfenster, enden alle Spiele und das
+Party-WLAN. Spielstände werden nicht gespeichert.
+

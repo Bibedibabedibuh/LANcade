@@ -1,0 +1,42 @@
+#rows .player{flex:none;gap:8px;border-radius:6px;min-width:0}
+#rows .player:focus-visible{outline:2px solid var(--a);outline-offset:-2px}
+#rows .player strong{font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
+.rankInfo{flex:1;min-width:0}
+.rankName,.rankLevel{display:flex;align-items:center;gap:5px}
+.rankName{line-height:1.04}
+.rankName small:empty{display:none}
+.rankName small{flex:none}
+.rankLevel{--level:0%;margin-top:2px;color:#ffce55;font:700 12px/1 Consolas,monospace}
+.rankLevel em{font-style:normal;white-space:nowrap;min-width:9ch}
+.rankLevel[aria-valuenow="0"]{color:#b4aacb}
+.rankLevel.high{color:#ff8494}
+.rankLevel i{height:6px;isolation:isolate;position:relative;flex:1;max-width:88px;border-radius:2px;overflow:hidden;background:#524667}
+.rankLevel i:before,.rankLevel i:after{content:'';position:absolute;inset:0}
+.rankLevel i:before{background:linear-gradient(90deg,#ffec6e,#ffb537 40%,#ff7146 64%,#ff4875);clip-path:inset(0 calc(100% - var(--level)) 0 0)}
+.rankLevel i:after{background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1.5px),#241b3d calc(10% - 1.5px),#241b3d 10%)}
+@media(prefers-reduced-motion:no-preference){
+  #rows:not(.still) .rankLevel i:before{transition:clip-path .33s ease-out}
+}
+@media(min-width:761px){
+  #rows{min-height:0;container-type:size;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#916dad #241c3d}
+  #rows:has(.player:nth-child(9)) .player{font-size:clamp(13px,4.2cqh,17px);min-height:25px;padding:1px 3px}
+  #rows:has(.player:nth-child(9)) .rankLevel{font-size:clamp(10px,3cqh,12px);margin-top:1px}
+  #score:has(.player:nth-child(9)){padding:7px 10px}
+  #score:has(.player:nth-child(9)) h2{margin-bottom:4px;line-height:1}
+  @container(max-height:330px){
+    #rows:has(.player:nth-child(9)) .player{padding-block:0}
+    .rankName{line-height:1}
+  }
+}
+@media(max-width:760px){
+  #rows .player{gap:5px;min-height:42px;padding:4px 1px}
+  .rankLevel{font-size:11px}
+  .rankLevel i{height:5px}
+  #score{padding:10px}
+}
+@media(max-width:370px){
+  #rows .player{gap:4px;font-size:14px}
+  #rows .player canvas{width:20px;height:17px}
+  #score{padding:8px}
+  .rankLevel{font-size:10px;gap:3px}
+}

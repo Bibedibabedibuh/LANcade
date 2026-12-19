@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101210" />
+    <meta
+      name="description"
+      content="DAGEBÄM! – der 2D Arcade Cage Fighter für bis zu acht Spieler im WLAN."
+    />
+    <title>DAGEBÄM! — Cage Chaos</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="preload" as="image" href="./assets/fighters-atlas.png" />
+    <link rel="preload" as="image" href="./assets/fighters-attacks.png" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#arena" aria-label="DAGEBÄM! Startseite"
+        ><svg viewBox="0 0 40 40" aria-hidden="true">
+          <path
+            d="M13 3h14l10 10v14L27 37H13L3 27V13Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+          />
+          <path d="m14 12 12 0 5 8-5 8H14l-5-8z" fill="currentColor" /></svg
+        ><span>DAGEBÄM!<small>C A G E C H A O S</small></span></a
+      >
+      <nav aria-label="Hauptnavigation">
+        <a href="#arena" class="active">Arena</a><a href="#fighters">Kämpfer</a
+        ><button class="text-nav" id="helpBtn">
+          Spielanleitung <span>↗</span>
+        </button>
+      </nav>
+      <div class="header-actions">
+        <span class="connection"><i></i> LAN MULTIPLAYER</span
+        ><button
+          class="icon-btn"
+          id="soundBtn"
+          title="Sound einschalten"
+          aria-label="Sound einschalten"
+        >
+          ♫<span class="sound-off"></span></button
+        ><button
+          class="icon-btn"
+          id="fullscreenBtn"
+          title="Vollbild"
+          aria-label="Vollbild"
+        >
+          ⛶
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="intro">
+        <div>
+          <div class="eyebrow">
+            <span></span> ARCADE FIGHTING. OHNE KOMPROMISSE.
+          </div>
+          <h1>DAGESTAN? <em>DAGEBÄM!</em></h1>
+        </div>
+        <p>
+          Acht Legenden. Null Zurückhaltung.<br />Alle gegen alle – oder als
+          Team. Am PC und Handy.
+        </p>
+      </section>
+      <div class="game-layout" id="arena">
+        <section class="arena-panel" aria-label="Kampfarena">
+          <div class="panel-top">
+            <div>
+              <span class="live-dot"></span
+              ><span id="arenaLabel">KAUKASUS KÄFIGKLUB</span
+              ><span class="tag" id="modeTag">VERBINDE …</span>
+            </div>
+            <div class="arena-meta">
+              <span id="arenaSizeLabel">MITTLERE ARENA</span
+              ><span class="separator">/</span
+              ><span id="combatantCount">4 FIGHTER</span>
+            </div>
+          </div>
+          <div class="stage" id="stage">
+            <canvas
+              id="gameCanvas"
+              aria-label="Animiertes Oktagon-Kampfspiel"
+            ></canvas>
+            <div class="stage-corner">
+              <span>EST. 1992</span><strong>NO LIMITS.<br />JUST FIGHT.</strong>
+            </div>
+            <a href="#fighters" class="preview-caption">
+              <span class="small-octagon">VIII</span>
+              <div>
+                FIGHTER WÄHLEN ↓<small
+                  >Zum Testen der Spezialmoves</small
+                >
+              </div>
+            </a>
+            <div id="teamLegend" class="team-legend" hidden></div>
+            <div id="matchHud" class="match-hud" hidden>
+              <span id="aliveLabel">4 IM RING</span
+              ><strong id="timer">02:00</strong
+              ><button id="exitBtn" aria-label="Kampf verlassen">
+                VERLASSEN ↗
+              </button>
+            </div>
+            <div id="playerHud" class="player-hud" hidden>
+              <div class="resource-bars">
+                <span
+                  ><b id="hudFighter">McGREGOR</b
+                  ><small id="hpValue">100%</small></span
+                ><i class="hp-track"><i id="hpFill"></i></i
+                ><span class="energy-label"
+                  >ENERGIE <small id="energyValue">100 / 100</small></span
+                ><i class="energy-track"><i id="energyFill"></i></i>
+              </div>
+              <div class="move-status" id="moveStatus">
+                <span id="normalReady"><span data-bind="normal"></span> <b>HIT</b></span
+                ><span id="areaReady"><span data-bind="area"></span> <b>AREA</b></span
+                ><span id="specialReady"><span data-bind="special"></span> <b>SUPER</b></span>
+              </div>
+            </div>
+            <div id="countdown" class="countdown" hidden></div>
+            <div id="result" class="result" hidden>
+              <div class="eyebrow">DER KÄFIG HAT ENTSCHIEDEN</div>
+              <h2 id="winnerLabel">SIEG!</h2>
+              <p id="resultText"></p>
+              <button class="primary" id="rematchBtn">
+                NOCH EINE RUNDE <span>↗</span></button
+              ><button class="text-nav" id="backBtn">Zurück zur Auswahl</button>
+            </div>
+            <div class="touch-controls" id="touchControls" hidden>
+              <div class="dpad">
+                <button data-dir="0,-1" class="up" aria-label="Nach hinten">
+                  ▲</button
+                ><button data-dir="-1,0" class="left" aria-label="Nach links">
+                  &#9664;&#65038;</button
+                ><button data-dir="0,1" class="down" aria-label="Nach vorne">
+                  ▼</button
+                ><button data-dir="1,0" class="right" aria-label="Nach rechts">
+                  &#9654;&#65038;
+                </button>
+              </div>
+              <div class="touch-actions">
+                <button data-action="jump" class="utility">SPRUNG</button
+                ><button data-action="crouch" class="utility">DUCKEN</button
+                ><button data-action="normal">HIT</button
+                ><button data-action="area">AREA</button
+                ><button data-action="special" class="special">SUPER</button>
+              </div>
+            </div>
+          </div>
+          <div class="controls-bar">
+            <span><span class="key-group"
+                ><kbd data-bind="up"></kbd><kbd data-bind="left"></kbd
+                ><kbd data-bind="down"></kbd><kbd data-bind="right"></kbd></span
+              ><span>Bewegen</span></span
+            ><span><kbd data-bind="normal"></kbd> Attacke</span
+            ><span><kbd data-bind="area"></kbd> Fläche</span
+            ><span><kbd data-bind="special"></kbd> Spezial</span
+            ><span><kbd data-bind="jump"></kbd> Springen</span
+            ><span><kbd data-bind="crouch"></kbd> Ducken</span
+            ><button id="controlsHelp" title="Steuerung erklären">?</button>
+          </div>
+        </section>
+        <aside class="setup-panel">
+          <div class="setup-heading">
+            <span class="eyebrow">DEIN NÄCHSTER KAMPF</span
+            ><span class="index-number">01 /</span>
+          </div>
+          <div class="setup-title">
+            <h2>FIGHT SETUP</h2>
+            <span class="tiny-octagon">✦</span>
+          </div>
+          <button class="primary" id="playBtn" disabled>
+            VERBINDE …
+          </button>
+          <p class="start-note" id="startNote" role="status">VERBINDUNG ZUR ARENA</p>
+          <div id="settings">
+            <label class="field-label" for="playerName"
+              >DEIN NAME <span>PARTY-LOBBY</span></label
+            >
+            <div class="input-wrap">
+              <span>◉</span
+              ><input
+                id="playerName" disabled
+                maxlength="16"
+                placeholder="Spieler 1"
+                value=""
+                autocomplete="nickname"
+              />
+            </div>
+            <div class="field-label">
+              SPIELMODUS <span>SOLO ODER CREW</span>
+            </div>
+            <div
+              class="segmented mode-options"
+              role="group"
+              aria-label="Spielmodus"
+            >
+              <button data-mode="ffa" class="selected" aria-pressed="true">
+                JEDER<small>GEGEN JEDEN</small>
+              </button>
+              <button data-mode="2" aria-pressed="false">
+                2ER<small>TEAMS</small>
+              </button>
+              <button data-mode="3" aria-pressed="false">
+                3ER<small>TEAMS</small>
+              </button>
+              <button data-mode="4" aria-pressed="false">
+                4ER<small>TEAMS</small>
+              </button>
+            </div>
+            <p id="teamSummary" class="team-summary" hidden></p>
+            <p id="modeHelp" class="mode-help">
+              Alle gegen alle. Nur einer bleibt stehen.
+            </p>
+            <div class="field-label">
+              ARENAGRÖSSE <span id="sizeHint">AUSGEWOGEN</span>
+            </div>
+            <div class="segmented sizes" role="group" aria-label="Arenagröße">
+              <button data-size="small">
+                <svg viewBox="0 0 28 24">
+                  <path d="m10 5 8 0 5 5v4l-5 5h-8l-5-5v-4z" /></svg
+                >Klein</button
+              ><button data-size="medium" class="selected" aria-pressed="true">
+                <svg viewBox="0 0 28 24">
+                  <path d="m8 3 12 0 6 6v6l-6 6H8l-6-6V9z" /></svg
+                >Mittel</button
+              ><button data-size="large">
+                <svg viewBox="0 0 28 24">
+                  <path d="m7 1 14 0 6 6v10l-6 6H7l-6-6V7z" /></svg
+                >Groß
+              </button>
+            </div>
+            <div class="field-label">
+              FIGHTER IM RING <span>FREIE PLÄTZE: BOTS</span>
+            </div>
+            <div
+              class="segmented players"
+              role="group"
+              aria-label="Anzahl Fighter"
+            >
+              <button data-count="2">2 <small>DUELL</small></button
+              ><button data-count="4" class="selected" aria-pressed="true">
+                4 <small>BRAWL</small></button
+              ><button data-count="6">6 <small>CREW</small></button
+              ><button data-count="8">8 <small>CHAOS</small></button>
+            </div>
+          </div>
+          <div class="selected-fighter">
+            <div class="mini-portrait" id="miniPortrait"></div>
+            <div>
+              <span>DEIN FIGHTER</span
+              ><strong id="selectedName">McGREGOR</strong
+              ><small id="selectedTitle">THE NOTORIOUS</small>
+            </div>
+            <span class="selected-check">✓</span>
+          </div>
+          <div id="roomInfo" class="room-info" hidden>
+            <div class="field-label">
+              TEILNEHMER <button id="inviteBtn">QR-CODE ↗</button>
+            </div>
+            <p id="roomStatus">Warte auf Spieler …</p>
+            <div id="roomPlayers"></div>
+          </div>
+          <div class="room-actions">
+            <a href="#fighters">Fighter wählen ↓</a>
+            <button id="leaveRoomBtn">Zur Party-Lobby ↗</button>
+          </div>
+        </aside>
+      </div>
+      <section class="fighters-section" id="fighters">
+        <div class="section-heading">
+          <div>
+            <span class="section-index">02</span>
+            <h2>WÄHLE DEINEN FIGHTER<span>.</span></h2>
+          </div>
+          <p>Promis. Pranken. Pommes-Power.</p>
+        </div>
+        <div class="fighter-grid" id="fighterGrid"></div>
+        <div class="special-preview">
+          <div>
+            <span class="eyebrow">DEIN SIGNATURE-MOVE</span>
+            <p id="specialDescription"></p>
+          </div>
+          <button id="previewSpecial">SPEZIALMOVE TESTEN <span>✦</span></button>
+        </div>
+        <div class="fighter-details">
+          <div>
+            <span class="yellow-dash"></span
+            ><strong id="fighterMotto">STRAIGHT OUTTA THE STREETS.</strong
+            ><span id="fighterSpecial">Spezial: Rushing Uppercut</span>
+          </div>
+          <div class="stats">
+            <span>POWER <i id="statPower"></i></span
+            ><span>TEMPO <i id="statSpeed"></i></span
+            ><span>REICHWEITE <i id="statRange"></i></span>
+          </div>
+        </div>
+      </section>
+      <footer>
+        <span
+          ><b>DAGEBÄM!</b> CAGE CHAOS <span class="footer-dot">/</span> BUILT
+          FOR THE FIGHT.</span
+        ><span
+          >1–8 SPIELER · FFA + TEAMS <i>•</i> PC + MOBILE <i>•</i> 100%
+          ARCADE</span
+        >
+      </footer>
+    </main>
+    <dialog id="helpDialog">
+      <button class="close-modal" data-close aria-label="Schließen">×</button>
+      <div class="eyebrow">KENNE DEINE MOVES</div>
+      <h2>READY TO FIGHT?</h2>
+      <p>
+        Bewege dich frei im Oktagon. Im Modus Alle gegen alle gewinnt der letzte
+        stehende Fighter. Im Teammodus gewinnt das letzte verbleibende Team;
+        Treffer gegen Teamkameraden verursachen keinen Schaden. Nach Ablauf der
+        Zeit entscheidet die verbleibende Gesundheit.
+      </p>
+      <div class="help-grid">
+        <div>
+          <kbd data-bind="up left down right"></kbd><b>Bewegen</b>
+          <span>Oben, links, unten, rechts.</span>
+        </div>
+        <div>
+          <kbd data-bind="normal"></kbd><b>Normale Attacke</b
+          ><span>Schneller Treffer nach vorne.</span>
+        </div>
+        <div>
+          <kbd data-bind="area"></kbd><b>Flächenattacke</b
+          ><span>Trifft Gegner um dich herum.</span>
+        </div>
+        <div>
+          <kbd data-bind="special"></kbd><b>Spezialattacke</b
+          ><span>Starker Move mit Energieverbrauch.</span>
+        </div>
+        <div>
+          <kbd data-bind="jump"></kbd><b>Springen</b
+          ><span>Weiche Treffern in der Luft aus.</span>
+        </div>
+        <div>
+          <kbd data-bind="crouch"></kbd><b>Ducken</b
+          ><span>Reduziert Schaden, verlangsamt dich.</span>
+        </div>
+      </div>
+      <p class="help-note">
+        Am Handy erscheinen Touch-Tasten. Für mehr Platz spielst du am besten im
+        Querformat. Attacken laden kurz nach; deine Spezialenergie regeneriert
+        sich automatisch.
+      </p>
+      <button class="primary" data-close>VERSTANDEN <span>↗</span></button>
+    </dialog>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script src="/room-qr.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

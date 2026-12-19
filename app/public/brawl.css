@@ -1,0 +1,103 @@
+/* The skyline and the physical platform share one coordinate system. */
+#brawlStage{position:relative;isolation:isolate;height:clamp(174px,14vw,194px);overflow:hidden}
+#brawlStage #skyline{z-index:-1;transition:translate 65ms linear}
+@media(max-width:1040px){
+  #brawlStage #skyline{min-width:max(700px,116%);left:50%;transform:translateX(-50%)}
+}
+#brawlStage .sceneTop{display:flex;align-items:center;justify-content:space-between;right:13px;z-index:10;pointer-events:none}
+.sceneTop button{pointer-events:auto;background:#0d1126dc;border:1px solid #ffffff36;border-radius:10px;height:34px;padding:0 10px;font-size:14px}
+.sceneTop button:hover{background:#242947}
+#rosterButton svg{width:16px}
+#rosterButton:not([data-busy=""]):after{content:attr(data-busy);color:var(--sub)}
+#brawlSound{width:36px;padding:0}
+#brawlSound[aria-pressed=false]{color:#ffb1b8}
+#brawlNotice{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:12;max-width:90%;width:max-content;border-radius:9px;padding:8px 13px;background:#100e26f5;font-weight:650;font-size:14px;text-align:center;pointer-events:none}
+#people{display:block;position:absolute;inset:0;min-height:0;padding:0}
+#people .person{position:absolute;bottom:5px;width:92px;left:-46px;max-width:none;transition:transform 55ms linear;user-select:none;isolation:isolate;outline-offset:-1px}
+#people .person b{max-width:88px;padding:3px 6px;font-size:13px;gap:3px;white-space:nowrap;transform:translate(var(--name-x,0px),var(--lift,0px));transition:transform 55ms linear;pointer-events:none}
+#people .person b svg{width:12px}
+#people .person small{font-size:12px;line-height:16px;padding:0 5px}
+#people .person:after{width:57px;bottom:12px}
+#people .person.self b{background:#09262be8;color:#adffe4}
+#people .person.self:hover b{background:#196359}
+#people .person .avatar{width:100%;display:block}
+.puppet{width:60px;height:60px;position:relative;transform:translateY(var(--lift,0px));transition:transform 55ms linear;pointer-events:none}
+.pose{height:100%;position:relative;transform-origin:50% 95%;transform:scaleX(var(--face,1))}
+#people .walking .pose .avatar{animation:stride .24s steps(2) infinite}
+@keyframes stride{0%,100%{transform:rotate(-8deg)}50%{transform:translateY(-5px) rotate(8deg)}}
+.person[data-action=punch]:not(.struck) .pose,.person[data-action=throw]:not(.struck) .pose{animation:windup .26s ease-out}
+@keyframes windup{0%{transform:scaleX(var(--face)) rotate(-20deg)}45%{transform:scaleX(var(--face)) rotate(23deg)}100%{transform:scaleX(var(--face))}}
+.limb,.puff{display:none;pointer-events:none}
+.person:is([data-action=punch],[data-action=push],[data-action=throw]):not(.struck) .limb{display:block;position:absolute;top:52%;left:72%;width:66%;height:20%;background:var(--shade);box-shadow:inset 0 4px var(--coat),0 0 0 3px #0e122a;transform-origin:left center;animation:swipe .24s ease-out}
+.limb:after{content:'';position:absolute;right:-13px;top:-9px;width:21px;height:21px;background:var(--coat);border:3px solid #10142c;box-shadow:inset 0 4px #ffffff77,inset 0 -7px var(--shade);border-radius:7px}
+.person[data-action=push] .limb:after{width:12px;height:28px;top:-15px}
+@keyframes swipe{0%,100%{transform:scaleX(.2) rotate(30deg)}42%,67%{transform:scaleX(1.13) rotate(-8deg)}}
+.person.struck .pose{animation:reel .26s ease-out}
+@keyframes reel{25%,55%{transform:scaleX(var(--face)) rotate(-35deg);filter:brightness(1.8)}}
+.arenaFX{position:absolute;top:0;left:50%;z-index:6;transform:translate(-50%,calc(-100% + var(--lift))) rotate(-8deg);font:800 italic 19px/1 var(--head);letter-spacing:.5px;color:#ffef77;paint-order:stroke fill;-webkit-text-stroke:4px #141127;white-space:nowrap;pointer-events:none}
+.arenaFX:not(:empty){animation:popWord .28s cubic-bezier(.15,1.8,.4,1)}
+.person[data-action=fart] .arenaFX{color:#c3ff89}
+.person[data-action=burp] .arenaFX{color:#ffe088}
+.person[data-action=pickup] .arenaFX{color:#ffb2e3}
+@keyframes popWord{from{transform:translate(-50%,0) scale(.25) rotate(12deg)}}
+.person[data-action=fart] .puff,.person[data-action=burp] .puff{display:block;width:18px;height:17px;border-radius:7px;position:absolute;left:2%;bottom:14%;background:#c9ff80;box-shadow:-12px -6px #b1ec6c,-5px -13px #d4ff96,6px -9px #96e369,-22px -20px 0 -5px #b9ef85;animation:stink .7s ease-out forwards}
+.person[data-action=burp] .puff{left:86%;bottom:45%;background:transparent;box-shadow:8px 0 #ffda7c,20px 0 0 4px #fff2ae,31px 0 0 7px #ffae67;animation-name:belch;clip-path:polygon(0 -70%,300% -70%,300% 170%,0 170%)}
+@keyframes stink{0%{transform:scale(.3)}100%{opacity:0;transform:translate(-42px,-17px) scale(1.55)}}
+@keyframes belch{0%{transform:scale(.2)}100%{opacity:0;transform:translate(24px,-17px) scale(1.4)}}
+#prize{position:absolute;width:34px;height:36px;bottom:3px;left:-17px;pointer-events:none;z-index:7;transition:transform 48ms linear;filter:drop-shadow(0 1px 3px #370c2b)}
+#prize canvas{width:100%;height:100%;image-rendering:pixelated}
+#prize.loose canvas{filter:drop-shadow(0 0 5px #ff77cc9c);animation:hoverPrize 1.6s ease-in-out infinite}
+@keyframes hoverPrize{50%{transform:translateY(-4px) rotate(-6deg)}}
+#brawlControls{display:flex;justify-content:center;align-items:center;gap:7px;padding:9px 10px;background:linear-gradient(180deg,#1d213e,#14182b);border-top:1px solid #625889}
+#brawlControls button{position:relative;font-size:14px;font-weight:700;gap:7px;min-height:38px;min-width:45px;padding:4px 11px;border:1px solid #404966;border-bottom-width:3px;border-radius:10px;background:#282f4c;user-select:none;touch-action:none;-webkit-touch-callout:none;--tint:#b4c6ff}
+#brawlControls button:hover{border-color:var(--tint)}
+#brawlControls button.pressed,#brawlControls button:active{border-color:var(--tint);background:#414d73;transform:translateY(1px)}
+#brawlControls button:disabled{opacity:.52}
+#brawlControls svg{width:19px;height:19px;color:var(--tint)}
+#brawlControls kbd{font:650 12px Barlow,system-ui,sans-serif;color:#d4dbfb;line-height:18px;min-width:18px;max-width:60px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;border-radius:4px;background:#12182b}
+#brawlControls [data-brawl=left] svg{transform:rotate(180deg)}
+#brawlControls [data-brawl=jump] svg{transform:rotate(-90deg)}
+#brawlControls [data-brawl=throw] svg{transform:rotate(-45deg)}
+#brawlControls [data-brawl=throw]{--tint:#ff93d5;background:#402744;border-color:#774573}
+#brawlControls [data-brawl=throw].ready{background:#ff99d7;color:#310c2a;--tint:#310c2a}
+#brawlControls [data-brawl=punch]{--tint:#ff957f}
+#brawlControls [data-brawl=push]{--tint:#8ce5ff}
+#brawlControls [data-brawl=burp]{--tint:#ffd678}
+#brawlControls [data-brawl=fart]{--tint:#b2fb77}
+#brawlControls button[data-out]:not([data-out=""]):after{content:attr(data-out);font-size:11px;background:#5a487d;border-radius:10px;min-width:16px}
+#onlinePlayers>div{display:flex;gap:10px;align-items:center;margin-top:12px}
+#onlinePlayers svg{color:#ffda69;width:15px;vertical-align:middle;margin-right:4px}
+#onlinePlayers small{margin-left:auto;color:var(--accent)}
+@media(max-height:805px) and (min-width:901px){
+  #brawlStage{height:157px}
+  #brawlControls{padding-block:6px}
+  #brawlControls button{min-height:35px}
+}
+@media(max-width:1150px){
+  #brawlControls{gap:5px}
+  #brawlControls button{padding-inline:7px;gap:5px}
+}
+@media(pointer:coarse),(max-width:1010px){
+  #brawlControls kbd{display:none}
+  #brawlControls button{min-height:41px}
+}
+@media(max-width:800px){
+  #brawlControls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:7px}
+  #brawlControls button{font-size:14px;padding:2px;gap:5px}
+  #brawlControls button svg{width:17px;height:17px}
+}
+@media(max-width:600px){
+  #brawlStage{height:161px}
+  #brawlStage .sceneTop{right:8px}
+  #brawlStage .sceneTop button{font-size:12px;height:29px;padding-inline:8px}
+  #people .person b{font-size:12px;padding:2px 4px;max-width:72px}
+  #people .person small{font-size:11px}
+  .puppet{width:49px;height:49px}
+  .arenaFX{font-size:17px}
+  #brawlControls button{flex-direction:column;gap:1px;font-size:12px;line-height:1.04;min-height:44px}
+  #brawlControls [data-brawl=left],#brawlControls [data-brawl=right]{flex-direction:row}
+  #brawlControls [data-brawl=left] svg,#brawlControls [data-brawl=right] svg{width:22px;height:22px}
+  #brawlNotice{font-size:13px;top:40px}
+  #prize{width:30px;height:32px;left:-15px;bottom:5px}
+}
+

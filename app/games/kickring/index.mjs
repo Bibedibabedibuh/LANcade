@@ -1,0 +1,239 @@
+import { Match, names, clamp, empty, TACKLE_STUN_MS } from '../../public/kickring/game.js'
+
+// Each tab talks directly to the LAN server. A player's numeric ID is private
+// to this match and is never the cookie used to resume a party session.
+export function createGame({ host }) {
+  const peers = new Map()
+  const seats = new Map()
+  let nextId = 0, closed = false, loop = null, retry = null
+  let match = null, paused = false, round = 0, inputs = {}
+  let num = 2, sec = 120, size = 1, obstacles = 0, ballCount = 1, stunMs = TACKLE_STUN_MS[0]
+
+  function register(user) {
+    let peer = peers.get(user.id)
+    if (!peer) {
+      peer = { id: nextId++, uid: user.id, name: user.name, partyName:user.name, ws: null, timer: null, inputAt: 0 }
+      peers.set(user.id, peer)
+    } else if (!match && peer.partyName !== user.name) {
+      peer.partyName = peer.name = user.name
+      if (seats.has(peer.id)) seats.get(peer.id).name = user.name
+    }
+    return peer
+  }
+  register(host) // Host always has ID 0, including before the first browser opens.
+
+  function fillSeats() {
+    if (match) return
+    // Keep colours stable when the roster has not changed. Waiting spectators
+    // receive seats in their original arrival order when the host reopens setup.
+    const active = [...seats.values()].sort((a,b) => a.k - b.k)
+    active.forEach((seat,k) => { seat.k = k })
+    for (const { id, name, ws } of peers.values()) {
+      if (seats.size === 8) break
+      if (!seats.has(id) && (id === 0 || ws)) {
+        seats.set(id, { id, name, k: seats.size })
+      }
+    }
+    num = Math.max(num, seats.size)
+  }
+  fillSeats()
+
+  function roster() {
+    const teams = Array.from({length: num}, (_,k) => ({ name: names[k], id: -1 }))
+    for (const seat of seats.values()) teams[seat.k] = seat
+    return teams
+  }
+
+  function push() {
+    if (closed) return
+    // Older clients read the fixed player count and centre position in the preview.
+    const frame = JSON.stringify({ num, sec, size, obstacles, fields: 1, ballCount, stunMs, round, paused,
+      ...(match ? match.frame() : {teams: roster().map(t => ({...t, f: 0}))}) })
+    // Skip stale frames on a slow phone. Retry even the last paused or final
+    // frame once its connection has caught up.
+    for (const { ws } of peers.values()) {
+      if (ws?.readyState !== 1) continue
+      if (ws.bufferedAmount < 64000) ws.send(frame)
+      else if (!retry) retry = setTimeout(() => { retry = null; push() }, 200)
+    }
+  }
+
+  function stop() {
+    clearInterval(loop)
+    loop = null
+  }
+
+  function play() {
+    stop()
+    let last = performance.now(), acc = 0, seq = 0
+    loop = setInterval(() => {
+      const now = performance.now()
+      acc += Math.min(.12, (now - last) / 1000)
+      last = now
+      // A suspended browser must not leave the joystick stuck. A missing input
+      // means CPU control to the Kickring engine.
+      for (const peer of peers.values()) {
+        if (inputs[peer.id] && now - peer.inputAt > 1500) delete inputs[peer.id]
+      }
+      while (acc >= 1/60) {
+        match.update(1/60, inputs)
+        acc -= 1/60
+        if (++seq % 2 === 0 || match.ended) push()
+        if (match.ended) {
+          stop()
+          for (const peer of peers.values()) if (!peer.ws) expire(peer)
+          break
+        }
+      }
+    }, 8)
+  }
+
+  function resetInput(peer) {
+    if (!seats.has(peer.id)) return
+    if (peer.ws) {
+      inputs[peer.id] = empty()
+      peer.inputAt = performance.now()
+    } else delete inputs[peer.id]
+  }
+
+  const axis = x => Number.isFinite(x) ? clamp(x,-1,1) : 0
+  function handle(peer,m) {
+    const { id } = peer, seat = seats.get(id)
+    if (m.type === 'join' && match) return
+    if (!seat) return
+    if (m.type === 'input') {
+      if (!match || match.ended || paused) return
+      const x = axis(m.x), y = axis(m.y), d = Math.max(1,Math.hypot(x,y))
+      const old = inputs[id] || empty()
+      // Latch taps between the simulation's 60 Hz ticks, even on a touch
+      // screen where press and release arrive in the same packet burst.
+      inputs[id] = { x:x/d, y:y/d, a:!!m.a, run:!!m.run,
+        shoot:!!m.shoot, shotTap:old.shotTap || (!old.shoot && !!m.shoot), tackle:old.tackle || !!m.tackle,
+        tap:old.tap || (!old.a && !!m.a) }
+      peer.inputAt = performance.now()
+      return
+    }
+    if (id !== 0 && ![undefined,'join'].includes(m.type)) return
+    if (!match) {
+      if (typeof m.name === 'string') {
+        seat.name = peer.name = m.name.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,14) || 'Spieler '+(seat.k+1)
+      }
+      if (id === 0) {
+        if (Number.isInteger(m.num)) num = clamp(m.num,Math.max(2,seats.size),8)
+        if ([60,120,180,300].includes(m.sec)) sec = m.sec
+        if ([0,1,2].includes(m.size)) size = m.size
+        if ([0,1,2].includes(m.obstacles)) obstacles = m.obstacles
+        if ([1,2,3].includes(m.ballCount)) ballCount = m.ballCount
+        if (TACKLE_STUN_MS.includes(m.stunMs)) stunMs = m.stunMs
+      }
+    }
+    if (id === 0) {
+      if (m.type === 'lobby') {
+        stop()
+        match = null
+        paused = false
+        inputs = {}
+        for (const peer of peers.values()) if (!peer.ws) expire(peer)
+        fillSeats()
+      }
+      if (m.type === 'start' && (!match || match.ended)) {
+        match = new Match(roster(),sec,size,obstacles,ballCount,stunMs)
+        round++
+        paused = false
+        inputs = {}
+        for (const peer of peers.values()) resetInput(peer)
+        play()
+      }
+      if (m.type === 'pause' && match && !match.ended) {
+        paused = !paused
+        for (const peer of peers.values()) resetInput(peer)
+        for (const t of match.teams) { t.charge = 0; t.old = empty(); t.request = null }
+        if (paused) stop()
+        else play()
+      }
+    }
+    push()
+  }
+
+  function remove(peer) {
+    clearTimeout(peer.timer)
+    delete inputs[peer.id]
+    if (peer.id === 0) return
+    peers.delete(peer.uid)
+    if (seats.delete(peer.id)) {
+      if (match) {
+        for (const t of match.teams) if (t.id === peer.id) t.id = -1
+      } else fillSeats()
+      push()
+    }
+  }
+  function expire(peer) {
+    // Never reassign a disconnected player's team during a live match.
+    if (peer.id === 0 || peer.ws || peer.timer) return
+    if (!seats.has(peer.id)) return remove(peer)
+    if (match && !match.ended) return
+    peer.timer = setTimeout(() => {
+      peer.timer = null
+      if (!peer.ws && (!match || match.ended)) remove(peer)
+    }, 15000)
+  }
+
+  function connect(ws,user) {
+    if (closed) return ws.close(4001)
+    const peer = register(user), previous = peer.ws
+    peer.ws = ws
+    clearTimeout(peer.timer)
+    peer.timer = null
+    if (previous && previous !== ws) previous.close(4002)
+    fillSeats()
+    resetInput(peer)
+    let since = performance.now(), packets = 0, settings = 0
+    ws.on('error', () => {})
+    ws.on('close', () => {
+      if (peer.ws !== ws || closed) return
+      peer.ws = null
+      delete inputs[peer.id]
+      expire(peer)
+    })
+    ws.on('message', raw => {
+      if (peer.ws !== ws || closed || raw.length > 2048) return
+      const now = performance.now()
+      if (now - since > 1000) { packets = settings = 0; since = now }
+      if (++packets > 250) return
+      let data
+      try { data = JSON.parse(raw.toString()) } catch { return }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return
+      if (data.type !== 'input' && ++settings > 30) return
+      handle(peer,data)
+    })
+    ws.send(JSON.stringify({id:peer.id}))
+    push()
+  }
+  function leave(user) {
+    const peer = peers.get(user.id)
+    if (!peer) return
+    const socket = peer.ws
+    peer.ws = null
+    socket?.close(4004)
+    remove(peer)
+  }
+  function status() {
+    return {
+      phase: !match ? 'lobby' : match.ended ? 'finished' : 'running',
+      count: seats.size, max: 8, names: [...seats.values()].map(s => s.name),
+      spectate: !!match || seats.size === 8
+    }
+  }
+  function close() {
+    closed = true
+    stop()
+    clearTimeout(retry)
+    for (const peer of peers.values()) {
+      clearTimeout(peer.timer)
+      peer.ws?.close(4001)
+    }
+    seats.clear()
+    peers.clear()
+  }
+  return { connect, status, leave, close }
+}
