@@ -14,13 +14,18 @@ import { createGame as jetoni } from './games/jetoni/index.mjs';
 import { createGame as galopp } from './games/galopp/index.mjs';
 import { PartySeries } from './series.mjs';
 import { launchDesktop } from './desktop.mjs';
+import { updateGate } from './update.mjs';
 
 const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp}));
 const options = new Set(process.argv.slice(2));
+const version = JSON.parse(isSea() ? getAsset('package.json','utf8') :
+    readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
+const signature = 'LANcade-'+version;
 const test = options.has('--test');
 const desktop = !options.has('--no-browser') && (options.has('--desktop') || (isSea() && !test));
 const automatic = desktop || (!test && !options.has('--no-browser'));
 let activateDesktop;
+let offlineCheck=false;
 const startPort = test ? 18541 : 8787;
 let port = startPort, origins=[], chosen='', cookieName;
 const root = new URL('./public/',import.meta.url);
@@ -95,7 +100,7 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
       activateDesktop();
       res.setHeader('X-LANcade-Desktop','active');
     }
-    return res.end('LANcade-1.7.0');
+    return res.end(signature);
   }
   if(path==='/health')return res.end('OK');
   if(path.endsWith('/'))path+='index.html';
@@ -231,7 +236,7 @@ function snapshot(){
   }
   const active={};
   for(const [k,g] of rooms)active[k]=g.status();
-  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,wifiGuests};
+  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,wifiGuests,version,offlineCheck};
 }
 // The lobby shares its existing connection. Keep motion separate from the
 // party snapshot so a punch never refreshes the QR code or the game cards.
@@ -415,10 +420,10 @@ function failure(err){
   fetch('http://127.0.0.1:'+port+'/__lancade',{headers,signal:timeout,redirect:'error'}).then(async r=>{
     const s=await r.text();
     if(desktop){
-      if(s==='LANcade-1.7.0'&&r.headers.get('X-LANcade-Desktop')==='active')process.exit(0);
+      if(s===signature&&r.headers.get('X-LANcade-Desktop')==='active')process.exit(0);
       return next();
     }
-    if(s==='LANcade-1.7.0') {openBrowser('http://127.0.0.1:'+port+'/');setTimeout(()=>process.exit(0),100)}
+    if(s===signature) {openBrowser('http://127.0.0.1:'+port+'/');setTimeout(()=>process.exit(0),100)}
     else next();
   }).catch(next);
 }
@@ -442,6 +447,13 @@ if(options.has('--check-wifi')){
     console.log(result);
     if(result!=='CHECKED')process.exitCode=1;
   });
+}else if(isSea()){
+  // No HTTP listener (including test mode) or WebView until the gate permits play.
+  Promise.resolve().then(()=>updateGate(options)).then(ready=>{
+    if(!ready)return;
+    offlineCheck=ready==='OFFLINE';
+    listen();
+  }).catch(error=>{console.error(error.message);process.exitCode=1});
 }else listen();
 
 

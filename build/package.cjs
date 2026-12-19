@@ -5,6 +5,7 @@ const temp=fs.mkdtempSync(path.join(__dirname,'pack-'));
 const assets={'windows/PartyWifi.exe':path.join(root,'windows','PartyWifi.exe'),
               'jetoni/JetoniEngine.exe':path.join(root,'jetoni','JetoniEngine.exe')};
 const desktop=path.join(__dirname,'desktop');
+assets['updater/LANcadeUpdate.exe']=path.join(desktop,'LANcadeUpdate.exe');
 for(const name of ['LANcadeHost.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll'])
   assets['desktop/'+name]=path.join(desktop,name);
 for(const name of fs.readdirSync(app,{recursive:true})){

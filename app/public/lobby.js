@@ -198,6 +198,8 @@ function renderServer(){
   bar.hidden=false
   bar.classList.toggle('waiting',!up)
   $('#serverState').textContent=up?'Server läuft':'Verbinde …'
+  $('#serverVersion').textContent=state?.version?'v'+state.version+(state.offlineCheck?' · Offline':''):''
+  $('#serverVersion').title=state?.offlineCheck?'Die Online-Prüfung war beim Start nicht möglich.':'Installierte Version'
   $('#hostAddress b').textContent=location.host
   $('#serverNetwork').textContent=!up?'':ready?'Party-WLAN':wifiRunning()?'WLAN wird umgestellt …':adapter?.name||'Nur lokal'
   $('#serverGuests b').textContent=!up?'–':count===1?'1 Gast':count+' Gäste'

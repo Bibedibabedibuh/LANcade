@@ -1,6 +1,21 @@
-# LANcade 1.7 · Party-Lobby
+# LANcade 1.8 · Party-Lobby
 
 LANcade bringt Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
+
+## Automatische Updates ab 1.8
+
+Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest), bevor sie einen Spielport öffnet. Das gilt auch für PCs, die anschließend einer anderen Party beitreten. Gäste im Browser bekommen die Spieldateien vom Host. Eine laufende Party wird nicht für ein Update unterbrochen.
+
+- Gibt es eine neuere Version, lädt LANcade sie automatisch herunter, prüft die SHA-256-Summe der ZIP-Datei und die Programmversion, ersetzt die EXE und startet sie neu. Das Verzeichnis muss beschreibbar sein. Bei einem Fehler bleibt die Lobby gesperrt. Schließe bei einer Dateisperre weitere laufende Kopien und starte LANcade erneut.
+- Ohne Internet ist Spielen auch beim ersten Start möglich, solange kein neueres Release bekannt ist. Die höchste von GitHub gemeldete Version bleibt unter `%LOCALAPPDATA%\LANcade\Updates\required.txt` gespeichert. Nach einem abgebrochenen Update gilt die Sperre auch offline. Eine manuell installierte, mindestens ebenso aktuelle EXE erfüllt die Anforderung ebenfalls.
+- Für das private Repository braucht jeder PC mit EXE eigenen Lesezugriff auf GitHub. LANcade nutzt die angemeldete GitHub CLI unter `%ProgramFiles%\GitHub CLI\gh.exe`. Alternativ lässt sich bei der Zugriffsabfrage ein persönliches, auf dieses Repository beschränktes GitHub-Token mit **Contents: Read-only** eingeben. Windows schützt es mit DPAPI für das aktuelle Benutzerkonto. Leer speichern entfernt das Token. Ohne Zugriffsrecht kann LANcade keine neuen Releases erkennen. Bei einem Zugriffsfehler ist „Offline spielen“ nur ohne bekanntes Pflichtupdate verfügbar.
+- Die Version 1.7 hat noch keinen Updater. Für den Umstieg die neue EXE einmal manuell installieren. Das Update ersetzt nur die EXE. Eigene Tastenprofile bleiben erhalten.
+
+## Ein Release vorbereiten
+
+1. In `app/package.json` die Version in der Form `1.8.0` erhöhen und die Anleitung aktualisieren. Der Build übernimmt diese Versionsnummer für den Server und die Windows-Dateiinformationen.
+2. Mit `.\Build.ps1` bauen. Die fertige Datei als `LANcade.exe` zusammen mit `Start-hier.txt` direkt ins Stammverzeichnis einer ZIP-Datei wie `LANcade-1.8-Desktop.zip` packen.
+3. Genau eine solche ZIP-Datei an das GitHub-Release mit passendem Tag wie `desktop-1.8.0` oder `v1.8.0` hängen. Erst nach dem Upload als stabiles „Latest“-Release veröffentlichen. Entwürfe und Vorabversionen lösen kein Update aus. Fehlerhafte Releases durch eine höhere Version korrigieren.
 
 ## Gemeinsam entwickeln
 
@@ -130,10 +145,13 @@ In PowerShell aus diesem Verzeichnis starten.
     node --test tests/brawl.test.mjs tests/wifi.test.mjs
     node --test tests/series.test.mjs tests/results.test.mjs tests/galopp.test.mjs
     .\tests\Protection.ps1
+    .\tests\Updates.ps1
     (Start-Process .\LANcade.exe -ArgumentList '--check-wifi' -Wait -PassThru).ExitCode
     node tests/load.cjs .\LANcade.exe
 
 Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jetoni-Helfer. LONG_TEST=1 als Umgebungsvariable verlängert ihn von 20 auf 90 Sekunden. Der Test nutzt 26 Party-Sitzungen mit insgesamt 28 Spielverbindungen. Der Host hat in Kickring, DAGEBÄM! und Jetoni Wars je einen Platz. Der Test verwendet lokale Verbindungen und misst keine Funkreichweite oder WLAN-Kapazität. Der separate Session-Browsertest spielt ein Rennen mit zwei Teilnehmern, prüft die doppelte Wertung und wechselt über eine Wiederholung zu Kickring.
+
+`tests/Updates.ps1` prüft die Sperre und den Austausch einer laufenden Test-EXE in einem isolierten Ordner. Mit `-Live` lädt der Test das echte aktuelle Paket herunter und verifiziert es ohne Ausführung. Die gebaute EXE prüft auch für `--test` und `--no-browser` die Version. Bei `--check-update` erfolgt nur die Prüfung ohne Spielstart oder Installation (Exitcode 0 aktuell, 2 Update nötig, 1 Fehler). Für lokale Entwicklung ohne GitHub-Abfrage direkt `node app/server.mjs --test` verwenden.
 
 Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem PC mit privater Netzwerkadresse.
 
