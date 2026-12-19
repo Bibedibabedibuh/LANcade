@@ -145,7 +145,7 @@ body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 #serverBar #guestAddress b{color:var(--accent)}
 #licences{width:min(90vw,780px)}
 #licences pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60dvh;overflow:auto;font-size:13px}
-@media(max-width:940px){#serverBar #serverNetwork{display:none}#serverBar .wrap{gap:12px}}
+@media(max-width:940px){#serverBar #serverNetwork,#serverVersion{display:none}#serverBar .wrap{gap:12px}}
 @media(max-width:720px){#serverBar #hostAddress,#serverBar #guestAddress span{display:none}}
 @media(max-width:480px){#serverBar #serverGuests{display:none}}
 #support{width:min(570px,94%)}

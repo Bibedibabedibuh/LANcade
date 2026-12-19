@@ -12,7 +12,15 @@ if (-not ((& $NodeExe --help) -match '--build-sea=')) {throw 'Node.js mit --buil
 & "$PSScriptRoot\windows\Compile.ps1" -OutputFile "$PSScriptRoot\windows\PartyWifi.exe"
 & "$PSScriptRoot\jetoni\Compile.ps1" -OutputFile "$PSScriptRoot\jetoni\JetoniEngine.exe"
 & "$build\CompileDesktop.ps1"
-& $compiler /nologo /codepage:65001 /target:exe "/out:$tool" "/win32icon:$build\keyboard.ico" "$build\Brand.cs"
+$version = (Get-Content -Raw -LiteralPath "$PSScriptRoot\app\package.json" | ConvertFrom-Json).version
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a numeric major.minor.patch version.' }
+$metadata = "$build\desktop\Version.cs"
+Set-Content -LiteralPath $metadata -Encoding ascii -Value @"
+[assembly:System.Reflection.AssemblyVersion("$version.0")]
+[assembly:System.Reflection.AssemblyFileVersion("$version.0")]
+"@
+& "$build\CompileUpdater.ps1" -OutputFile "$build\desktop\LANcadeUpdate.exe"
+& $compiler /nologo /codepage:65001 /target:exe "/out:$tool" "/win32icon:$build\keyboard.ico" "$build\Brand.cs" $metadata
 if ($LASTEXITCODE) {throw 'Windows-Icon konnte nicht gebaut werden.'}
 & $NodeExe "$build\package.cjs" $OutputFile
 if ($LASTEXITCODE) {throw 'Fehler beim Paketbau.'}

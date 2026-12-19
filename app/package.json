@@ -1,2 +1,2 @@
-{"name":"lancade","type":"module","version":"1.7.0","private":true,"dependencies":{"ws":"8.23.3"},"scripts":{"start":"node server.mjs"}}
+{"name":"lancade","type":"module","version":"1.8.0","private":true,"dependencies":{"ws":"8.23.3"},"scripts":{"start":"node server.mjs"}}
 
