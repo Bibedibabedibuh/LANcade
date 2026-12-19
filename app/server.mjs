@@ -13,10 +13,14 @@ import { createGame as dagebaem } from './games/dagebaem/index.mjs';
 import { createGame as jetoni } from './games/jetoni/index.mjs';
 import { createGame as galopp } from './games/galopp/index.mjs';
 import { PartySeries } from './series.mjs';
+import { launchDesktop } from './desktop.mjs';
 
 const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp}));
 const options = new Set(process.argv.slice(2));
-const test = options.has('--test'), automatic = !test && !options.has('--no-browser');
+const test = options.has('--test');
+const desktop = !options.has('--no-browser') && (options.has('--desktop') || (isSea() && !test));
+const automatic = desktop || (!test && !options.has('--no-browser'));
+let activateDesktop;
 const startPort = test ? 18541 : 8787;
 let port = startPort, origins=[], chosen='', cookieName;
 const root = new URL('./public/',import.meta.url);
@@ -38,6 +42,7 @@ function privateIp(ip) {
   return a===127 || a===10 || a===172 && b>=16 && b<32 || a===192 && b===168 || a===169 && b===254;
 }
 function networks() {
+  if(test && desktop)return; // A loopback-only desktop must not advertise LAN invitations.
   const list=[];
   for(const [name,addrs] of Object.entries(networkInterfaces())) {
     for(const {address,family,internal} of addrs) {
@@ -85,7 +90,13 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
   if(!permitted(req))return fail(403,'Nur im lokalen Netz verfügbar.');
   if(req.method!=='GET' && req.method!=='HEAD')return fail(405,'GET erforderlich.');
   let path=req.url.split('?')[0];
-  if(path==='/__lancade' && local(req))return res.end('LANcade-1.7.0');
+  if(path==='/__lancade' && local(req)){
+    if(activateDesktop && req.headers['x-lancade-activate']==='desktop'){
+      activateDesktop();
+      res.setHeader('X-LANcade-Desktop','active');
+    }
+    return res.end('LANcade-1.7.0');
+  }
   if(path==='/health')return res.end('OK');
   if(path.endsWith('/'))path+='index.html';
   const file=assets.get(path);
@@ -375,6 +386,16 @@ function openBrowser(url){
   proc.on('error',()=>console.log('Bitte die Host-Adresse im Browser öffnen.'));
   proc.unref();
 }
+function stopDesktop(code){
+  activateDesktop=null;
+  server.close();
+  for(const id of rooms.keys())closeRoom(id);
+  for(const ws of wss.clients)ws.terminate();
+  wifi.stop();
+  // Give the embedded workers time to exit and remove their temporary files.
+  process.exitCode=code;
+  setTimeout(()=>process.exit(code),7000).unref();
+}
 function listen(){
   cookieName='lancade'+port;
   server.listen(port,test?'127.0.0.1':'0.0.0.0');
@@ -382,22 +403,33 @@ function listen(){
 function failure(err){
   if(!['EADDRINUSE','EACCES'].includes(err.code)||port>=startPort+29){
     console.error('Kein freier Anschluss. '+err.message);
-    if(automatic)setTimeout(()=>process.exit(1),20000);
+    if(desktop)launchDesktop(0,test,stopDesktop);
+    else if(automatic)setTimeout(()=>process.exit(1),20000);
     else process.exitCode=1;
     return;
   }
   const next=()=>{port++;listen()};
   if(!automatic)return next();
   const timeout=AbortSignal.timeout(600);
-  fetch('http://127.0.0.1:'+port+'/__lancade',{signal:timeout,redirect:'error'}).then(r=>r.text()).then(s=>{
+  const headers=desktop?{'X-LANcade-Activate':'desktop'}:{};
+  fetch('http://127.0.0.1:'+port+'/__lancade',{headers,signal:timeout,redirect:'error'}).then(async r=>{
+    const s=await r.text();
+    if(desktop){
+      if(s==='LANcade-1.7.0'&&r.headers.get('X-LANcade-Desktop')==='active')process.exit(0);
+      return next();
+    }
     if(s==='LANcade-1.7.0') {openBrowser('http://127.0.0.1:'+port+'/');setTimeout(()=>process.exit(0),100)}
     else next();
-  },next);
+  }).catch(next);
 }
 server.on('error',failure);
 server.on('listening',()=>{
   networks();
   const url='http://127.0.0.1:'+port+'/';
+  if(desktop){
+    activateDesktop=launchDesktop(port,test,stopDesktop);
+    return;
+  }
   process.title='LANcade | Party-Server';
   console.log('\n  L A N C A D E     /     Party-Server\n\n  Host      '+url);
   for(const o of origins)console.log('  Gäste     '+o.url+'    ('+o.name+')');

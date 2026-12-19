@@ -11,6 +11,7 @@ $build=Join-Path $PSScriptRoot 'build'
 if (-not ((& $NodeExe --help) -match '--build-sea=')) {throw 'Node.js mit --build-sea erforderlich. Getestet mit Node 26.15.1 x64.'}
 & "$PSScriptRoot\windows\Compile.ps1" -OutputFile "$PSScriptRoot\windows\PartyWifi.exe"
 & "$PSScriptRoot\jetoni\Compile.ps1" -OutputFile "$PSScriptRoot\jetoni\JetoniEngine.exe"
+& "$build\CompileDesktop.ps1"
 & $compiler /nologo /codepage:65001 /target:exe "/out:$tool" "/win32icon:$build\keyboard.ico" "$build\Brand.cs"
 if ($LASTEXITCODE) {throw 'Windows-Icon konnte nicht gebaut werden.'}
 & $NodeExe "$build\package.cjs" $OutputFile

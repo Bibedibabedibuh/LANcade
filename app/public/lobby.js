@@ -188,7 +188,24 @@ function renderPeople(){
     $('#onlinePlayers').append(node)
   })
 }
+function renderServer(){
+  if(!window.LANcadeDesktop || !me?.host)return
+  const bar=$('#serverBar'),ready=wifiPhase==='on'
+  const url=up?(wifiRunning()?wifiOrigin:state?.chosen):''
+  const adapter=state?.origins?.find(n=>n.url===url)
+  const count=state?.users.filter(u=>!u.host).length||0
+  document.body.classList.add('desktop')
+  bar.hidden=false
+  bar.classList.toggle('waiting',!up)
+  $('#serverState').textContent=up?'Server läuft':'Verbinde …'
+  $('#hostAddress b').textContent=location.host
+  $('#serverNetwork').textContent=!up?'':ready?'Party-WLAN':wifiRunning()?'WLAN wird umgestellt …':adapter?.name||'Nur lokal'
+  $('#serverGuests b').textContent=!up?'–':count===1?'1 Gast':count+' Gäste'
+  $('#guestAddress').hidden=!url
+  $('#guestAddress b').textContent=url?new URL(url).host:''
+}
 function renderQr(){
+  renderServer()
   if(!me||!state)return
   const url=party.url,qr=party.qr()
   const active=me.host&&wifiRunning(), ready=wifiPhase==='on'
@@ -346,8 +363,7 @@ document.addEventListener('keydown',e=>{
   const index=buttons.indexOf(document.activeElement)
   if(buttons.length){e.preventDefault();buttons[index<0?0:(index+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length].focus()}
 })
-async function copy(){
-  const value=party.url
+async function copy(value=party.url){
   try{
     if(navigator.clipboard)await navigator.clipboard.writeText(value)
     else throw Error()
@@ -366,7 +382,11 @@ async function copy(){
   }else toast('Link kopiert!')
 }
 $('#network').onchange=e=>send({type:'network',url:e.target.value})
-$('#copyLink').onclick=$('#smallCopy').onclick=copy
+$('#copyLink').onclick=$('#smallCopy').onclick=()=>copy()
+$('#guestAddress').onclick=()=>{
+  if(party.url)copy(new URL('/',party.url).href)
+  $('iframe')?.focus()
+}
 $('#miniInvite').onclick=$('.qrBox').onclick=$('#networks').onclick=$('#share').onclick=party.invite
 $('#back').onclick=back
 $('#lobbyKeys').onclick=()=>party.keys.open('lobby')
@@ -377,7 +397,13 @@ $('#max').onclick=async()=>{
   $('iframe')?.focus()
 }
 $('#help').onclick=()=>show('support')
-$('#readLicences').onclick=()=>window.open('/lizenzen.txt','_blank','noopener')
+$('#readLicences').onclick=async()=>{
+  if(!window.LANcadeDesktop)return window.open('/lizenzen.txt','_blank','noopener')
+  const text=$('#licences pre')
+  show('licences')
+  try{text.textContent=await (await fetch('/lizenzen.txt')).text()}
+  catch{text.textContent='Lizenzen konnten nicht geladen werden.'}
+}
 $('#other').onclick=()=>show('joinParty')
 $('#addressForm').onsubmit=e=>{
   e.preventDefault()
@@ -435,6 +461,7 @@ function connect(){
     forgetWifi()
     if(e.code===4003){location.reload();return}
     up=false;$('#offline').hidden=false
+    renderServer()
     $('#status span').textContent='Verbinde …'
     for(const c of cards)c.querySelector('.enter').disabled=true
     reconnect=setTimeout(connect,wait);wait=Math.min(wait*1.6,4000)

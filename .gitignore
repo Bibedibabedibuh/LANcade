@@ -4,6 +4,7 @@
 *.pdb
 *.zip
 /build/pack-*/
+/build/desktop/
 /shots/
 /dist/
 /out/
