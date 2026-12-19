@@ -125,6 +125,18 @@
 <button id="share"><svg><use href="#qrI"/></svg> Einladen</button>
 <button id="max" title="Vollbild" aria-label="Vollbild"><svg><use href="#full"/></svg></button></nav>
 <div id="game"></div></section>
+<aside id="serverBar" aria-label="Party-Server" hidden>
+  <div class="wrap">
+    <strong id="serverState" role="status">Server startet</strong>
+    <span id="hostAddress">Host <b></b></span>
+    <span id="serverNetwork"></span>
+    <span class="grow"></span>
+    <span id="serverGuests"><svg aria-hidden="true"><use href="#users"/></svg><b></b></span>
+    <button id="guestAddress" title="Lobby-Adresse für Gäste kopieren">
+      <span>Gästeadresse</span><b></b><svg aria-hidden="true"><use href="#copy"/></svg>
+    </button>
+  </div>
+</aside>
 <dialog id="scoresDialog" aria-labelledby="scoreTitle">
 <button class="x" aria-label="Schließen">×</button>
 <h2 id="scoreTitle">Punktestand</h2>
@@ -200,7 +212,7 @@
 <p class="error" id="invalid"></p><button class="primary">Zur Party</button></form></dialog>
 <dialog id="support"><button class="x" aria-label="Schließen">×</button>
 <h2>So geht’s</h2>
-<p><strong>Eine EXE für die ganze Party</strong><br>Der Host lässt das Serverfenster offen und öffnet ein Spiel. Die Runde startet er in den Spieleinstellungen.</p>
+<p><strong>Eine EXE für die ganze Party</strong><br>Der Host lässt LANcade geöffnet und startet die Runde in den Spieleinstellungen. Schließt er das Programm, endet die Party für alle.</p>
 <p><strong>Party-Session</strong><br>Der Host fügt Spiele in beliebiger Reihenfolge hinzu. Du klickst im Spielplan deine persönliche Prio-Runde an. Die ersten drei Plätze bekommen 5, 3 und 1 Punkt. Deine Prio verdoppelt diese Punkte auf 10, 6 und 2. Nach jeder Runde zeigt die Lobby die Gesamtwertung. Der Host öffnet die nächste Runde.</p>
 <p><strong>Galopp Blitz</strong><br>Übe mit „♫ Takt proben“. Drück bei jedem Blitz die Leertaste oder tippe auf „Gerte“. Los geht’s mit fünf Schlägen, Pause, drei Schlägen, Pause und fünf Schlägen. Acht Treffer in Folge geben extra Tempo. In den Pausen bleibt deine Serie erhalten. Ein Schlag daneben lässt dein Pferd austreten. In der zweiten Hälfte folgen auf Dreier- und Fünfergruppen acht Hürden. Drück bei „Spring!“ W oder ↑ oder tippe auf „Sprung“. Mit A oder D kannst du einmal den Jockey links oder rechts aus dem Takt bringen. Im Endspurt kommen zehn Blitze am Stück.</p>
 <p><strong>Lobby-Action</strong><br>Lauf auf jemanden zu und schubs ihn oder schwing die Faust. Das rosa Wurfobjekt aus Jetoni Wars gibt es nur einmal. Geh hin, wähle „Aufheben“ und dann „Werfen“. Im Stand zielst du automatisch auf die nächste Person. „Rülpsen“ und „Furzen“ haben zwei Sekunden gemeinsame Pause. Über den Lautsprecher schaltest du den Lobby-Ton für dich aus.</p>
@@ -212,6 +224,7 @@
 <p><strong>Keine Verbindung?</strong><br>Prüft den Netzwerknamen und die Adresse unter dem Code. Wenn ihr im Party-WLAN seid, scannt den zweiten Code erneut.</p>
 <p><strong>Wieder einsteigen</strong><br>Bei einem kurzen Aussetzer denselben Browser und dieselbe Adresse verwenden. Die Spiele halten Plätze für mindestens 15 Sekunden frei.</p>
 <button id="readLicences" class="subtle">Lizenzen ansehen</button></dialog>
+<dialog id="licences"><button class="x" aria-label="Schließen">×</button><h2>Lizenzen</h2><pre></pre></dialog>
 <div id="toast" role="status" hidden></div>
 <div id="offline" role="status" hidden>Verbindung unterbrochen · Neuer Versuch …</div>
 </body></html>

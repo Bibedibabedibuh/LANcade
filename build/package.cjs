@@ -4,6 +4,9 @@ const output=path.resolve(process.argv[2]||'LANcade.exe');
 const temp=fs.mkdtempSync(path.join(__dirname,'pack-'));
 const assets={'windows/PartyWifi.exe':path.join(root,'windows','PartyWifi.exe'),
               'jetoni/JetoniEngine.exe':path.join(root,'jetoni','JetoniEngine.exe')};
+const desktop=path.join(__dirname,'desktop');
+for(const name of ['LANcadeHost.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll'])
+  assets['desktop/'+name]=path.join(desktop,name);
 for(const name of fs.readdirSync(app,{recursive:true})){
   const file=path.resolve(app,name);
   if(!fs.statSync(file).isFile())continue;
@@ -11,12 +14,17 @@ for(const name of fs.readdirSync(app,{recursive:true})){
   if(key.startsWith('node_modules/')&&!key.startsWith('node_modules/ws/'))continue;
   assets[key]=file;
 }
+const licences=path.join(temp,'lizenzen.txt');
+fs.writeFileSync(licences,[fs.readFileSync(assets['public/lizenzen.txt'],'utf8'),'Microsoft WebView2 SDK',
+  ...['LICENSE.txt','NOTICE.txt'].map(name=>fs.readFileSync(path.join(desktop,name),'utf8'))].join('\n\n'));
+assets['public/lizenzen.txt']=licences;
 const config={main:path.join(__dirname,'main.cjs'),output,disableExperimentalSEAWarning:true,assets};
 const json=path.resolve(temp,'sea.json');
 fs.writeFileSync(json,JSON.stringify(config));
 try {
   cp.execFileSync(process.execPath,['--build-sea='+json],{stdio:'inherit'});
 }finally{
+  fs.unlinkSync(licences);
   fs.unlinkSync(json);
   fs.rmdirSync(temp);
 }

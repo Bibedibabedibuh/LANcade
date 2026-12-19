@@ -126,6 +126,28 @@ nav strong{margin-right:auto;margin-left:12px;font:700 19px var(--head);letter-s
 #back{color:var(--accent)}
 #game{flex:1;min-height:0}
 iframe{width:100%;height:100%;display:block;border:0}
+body.desktop{--bar:42px;padding-bottom:var(--bar)}
+body.desktop #stage{height:auto;bottom:var(--bar)}
+body.desktop #toast{bottom:calc(var(--bar) + 12px)}
+:root:fullscreen body.desktop{--bar:0px}
+:root:fullscreen #serverBar{display:none}
+#serverBar{position:fixed;inset:auto 0 0;height:var(--bar);background:#101426;border-top:1px solid var(--line);color:var(--sub);font-size:14px;z-index:5}
+#serverBar .wrap,#serverBar strong,#hostAddress,#serverGuests{display:flex;align-items:center;gap:8px;white-space:nowrap}
+#serverBar .wrap{height:100%;gap:20px}
+#serverBar b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+#serverBar svg{width:16px;height:16px}
+#serverState{color:var(--accent)}
+#serverState::before{content:"";width:8px;height:8px;background:currentColor;border-radius:50%;box-shadow:0 0 0 4px #78ffd115}
+#serverBar.waiting #serverState{color:#ffbc74}
+#serverNetwork{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#guestAddress{height:32px;padding:0 9px;border-radius:7px;color:var(--accent);font-weight:600}
+#guestAddress:hover{background:#20323f}
+#serverBar #guestAddress b{color:var(--accent)}
+#licences{width:min(90vw,780px)}
+#licences pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60dvh;overflow:auto;font-size:13px}
+@media(max-width:940px){#serverBar #serverNetwork{display:none}#serverBar .wrap{gap:12px}}
+@media(max-width:720px){#serverBar #hostAddress,#serverBar #guestAddress span{display:none}}
+@media(max-width:480px){#serverBar #serverGuests{display:none}}
 #support{width:min(570px,94%)}
 #wifiActions{display:flex;gap:10px}
 .wifiAction{color:var(--accent);border-color:#3a776c;background:#183338}

@@ -1,16 +1,20 @@
 # LANcade 1.7 · Party-Lobby
 
-LANcade bringt Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
+LANcade bringt Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
 
 ## Gemeinsam entwickeln
 
-Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und mit Node.js 26.15.1 x64 `./Build.ps1` ausführen. Die Spielressourcen und die Bibliothek `ws` sind für den Offline-Betrieb enthalten. Die EXE entsteht beim Build.
+Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und mit Node.js 26.15.1 x64 `./Build.ps1` ausführen. Die Spielressourcen und die Bibliothek `ws` sind für den Offline-Betrieb enthalten. Der Build verwendet Microsoft.Web.WebView2 1.0.3179.45 aus dem lokalen NuGet-Cache oder lädt das SDK einmalig von NuGet herunter. Für einen Offline-Build kann die Datei `microsoft.web.webview2.1.0.3179.45.nupkg` auch unter `build/desktop/` liegen. Das Skript prüft den SHA-256-Wert vor dem Entpacken.
 
 Änderungen an einem eigenen Branch vornehmen und per Pull Request in `main` zusammenführen. Für lokale Tests ohne LAN-Freigabe nach dem Build `node app/server.mjs --test` starten. Die angezeigte Adresse öffnet die Host-Lobby. Für einen Gast dieselbe Adresse mit `localhost` anstelle von `127.0.0.1` in einem zweiten Browserprofil öffnen.
 
 ## Ausführen und bauen
 
-Auf dem Party-PC mit Windows x64 und .NET Framework 4.8 genügt die gebaute EXE. Sie enthält die Node.js-Laufzeit, alle lokalen Spielressourcen und die vier Spielmodule. Das Serverfenster offen lassen. Die Browser-Adresse für den Host nutzt 127.0.0.1. Die Gästeadresse zeigt auf eine private IPv4-Adresse des PCs.
+Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und die vier Spielmodule. Gäste brauchen nur ihren Browser.
+
+Ein Doppelklick öffnet das Spielfenster. Die Leiste unten zeigt den Serverstatus, die Host-Adresse, die gewählte Netzwerkschnittstelle, die Gästezahl und die kopierbare LAN-Adresse. Im Vollbild wird sie ausgeblendet. Beim Minimieren läuft die Party weiter. Ein zweiter Start aktiviert das vorhandene Fenster. Schließen beendet die Party für alle. Nach „Party beitreten“ führt Alt+Pos1 zurück zur eigenen Party.
+
+Das Desktopfenster verwendet ein eigenes WebView2-Profil unter `%LOCALAPPDATA%\LANcade\WebView2`. Die Tastenprofile des bisherigen Browsers werden nicht automatisch übernommen.
 
 Zum Starten aus dem Quellordner Node.js 24 oder 26 mit dem enthaltenen Modul ws verwenden. Die beiden lokalen Helfer einmalig kompilieren. Der vollständige Paketbau unten erledigt diese Schritte ebenfalls.
 
@@ -89,7 +93,7 @@ Die Jetoni-Lobby hält bei einem Verbindungsabbruch einen Platz 30 Sekunden frei
 
 1. LANcade.exe normal starten und am Host „Party-WLAN starten“ wählen. Für den temporären Filter benötigt allein der Windows-Helfer PartyWifi.exe Administratorrechte. Die Windows-Abfrage erscheint erst beim bewussten Start. Die EXE ist lokal gebaut und nicht signiert.
 2. Der erste Code verbindet das Telefon mit dem neuen WLAN. Bei „Kein Internet“ verbunden bleiben. Der zweite öffnet die Lobby oder das aktuelle Spiel. Im laufenden WLAN genügt der zweite Code. Kamera-Apps verarbeiten WLAN-Daten und Weblinks getrennt.
-3. „WLAN zurücksetzen“ trennt die Gäste. Beim letzten Host-Tab wartet der Server nach dem Trennen der Verbindung fünf Sekunden auf ein mögliches Neuladen. Das Schließen des Serverfensters beendet auch den Helfer über das geschlossene Steuerrohr. Bei einer hängenden Browserverbindung kann das Erkennen des Abbruchs länger dauern. Das Schließen des QR-Fensters und der Wechsel zwischen Lobby und Spielen lassen das WLAN aktiv.
+3. „WLAN zurücksetzen“ trennt die Gäste. Beim letzten Host-Tab wartet der Server nach dem Trennen der Verbindung fünf Sekunden auf ein mögliches Neuladen. Das Schließen des LANcade-Fensters beendet auch den Helfer über das geschlossene Steuerrohr. Bei einer hängenden Browserverbindung kann das Erkennen des Abbruchs länger dauern. Das Schließen des QR-Fensters und der Wechsel zwischen Lobby und Spielen lassen das WLAN aktiv.
 
 ### Schutz und Grenzen
 
@@ -108,7 +112,8 @@ Microsoft dokumentiert den [lokalen Zugangspunkt](https://learn.microsoft.com/en
 - Ein Host pro laufender EXE. Je Spiel kann eine Arena offen bleiben. Der Server verwaltet Timer, Spielzustände und Eingaben unabhängig vom aktiven Browser-Tab. Sitzungen verwenden zufällige HttpOnly-Cookies. Die öffentlichen Spieler-IDs sind getrennt davon. Gastgeräte erhalten keine Host-Berechtigung über die Einladungsadresse.
 - app/public/index.html, lobby.js, lobby.css und art.js bilden die Party-Oberfläche. Die Spielseiten laufen in einem gleichursprünglichen Frame. Über window.parent.PARTY erhalten sie Name, Rolle, Adresse, QR-Code und die Aktionen zum Einladen und Zurückkehren. room-qr.js zeigt die Vorschau auf dem Host an.
 - app/games enthält je Spiel ein Modul mit createGame({host}), connect(ws,user), leave(user), status() und close(). Die Simulation nutzt die bestehende Spiellogik aus app/public/kickring/game.js und app/public/dagebaem/engine.js. Der frühere Kickring-Browser-Host wurde auf den gemeinsamen Server verlegt.
-- Der Launcher prüft ab TCP 8787 bis zu 30 Ports. --test bindet nur an die lokale Testadresse ab 18541. --no-browser öffnet den LAN-Port ohne Browserstart.
+- Die Windows-EXE verwendet das GUI-Subsystem. `app/desktop.mjs` entpackt den WinForms-Host aus `windows/Desktop.cs` und die WebView2-Bibliotheken temporär. Das Steuerrohr koppelt die Lebensdauer des Fensters an den Server. Die Serverleiste nutzt die vorhandenen Lobby-Daten.
+- Der Launcher prüft ab TCP 8787 bis zu 30 Ports. `--test` bindet nur an die lokale Testadresse ab 18541. Mit `--test --desktop` öffnet sich dazu das Spielfenster mit einem separaten Testprofil. Ohne `--desktop` starten `--test` und `--no-browser` die EXE ohne sichtbares Fenster. Für den Serverbetrieb mit Konsolenausgabe `node app/server.mjs --no-browser` verwenden.
 - Die Windows-EXE enthält den Helfer als Ressource. Der Server entpackt ihn nur bei Bedarf in ein temporäres Verzeichnis. Der normale Server benötigt keine Administratorrechte. WifiBroker.cs verbindet den Windows-Helfer über eine lokale, zugriffsgeschützte Pipe mit der erhöhten Instanz. Das Ende der Steuerverbindung löst die Bereinigung aus.
 - Die WebP-Vorschaubilder sind bereits enthalten. Optional rendern node build/posters.cjs und node build/jetoni-poster.cjs sie aus dem Spielmaterial erneut. Dazu werden Playwright und Chrome benötigt.
 
@@ -125,7 +130,7 @@ In PowerShell aus diesem Verzeichnis starten.
     node --test tests/brawl.test.mjs tests/wifi.test.mjs
     node --test tests/series.test.mjs tests/results.test.mjs tests/galopp.test.mjs
     .\tests\Protection.ps1
-    .\LANcade.exe --check-wifi
+    (Start-Process .\LANcade.exe -ArgumentList '--check-wifi' -Wait -PassThru).ExitCode
     node tests/load.cjs .\LANcade.exe
 
 Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jetoni-Helfer. LONG_TEST=1 als Umgebungsvariable verlängert ihn von 20 auf 90 Sekunden. Der Test nutzt 26 Party-Sitzungen mit insgesamt 28 Spielverbindungen. Der Host hat in Kickring, DAGEBÄM! und Jetoni Wars je einen Platz. Der Test verwendet lokale Verbindungen und misst keine Funkreichweite oder WLAN-Kapazität. Der separate Session-Browsertest spielt ein Rennen mit zwei Teilnehmern, prüft die doppelte Wertung und wechselt über eine Wiederholung zu Kickring.
@@ -133,6 +138,7 @@ Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jeton
 Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem PC mit privater Netzwerkadresse.
 
     node tests/browser.cjs .\LANcade.exe
+    node tests/desktop.cjs .\LANcade.exe
     node tests/series-browser.cjs .\LANcade.exe
     node tests/galopp-browser.cjs .\LANcade.exe
     node tests/galopp-music.cjs

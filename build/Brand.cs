@@ -1,4 +1,4 @@
-// Copies only our own Windows icon and version information to the SEA output.
+// Apply our Windows icon, version information and GUI subsystem to the SEA output.
 using System;
 using System.IO;
 using System.ComponentModel;
@@ -54,5 +54,20 @@ class Brand {
       Resources(Assembly.GetExecutingAssembly().Location,change,false);
     } catch { EndUpdateResource(change,true);throw; }
     Require(EndUpdateResource(change,false));
+    // IMAGE_OPTIONAL_HEADER64.Subsystem. Windows must never allocate a console,
+    // even briefly. Redirected streams still work for the command-line tests.
+    using (var stream = File.Open(file, FileMode.Open, FileAccess.ReadWrite)) {
+      var r = new BinaryReader(stream);
+      stream.Position = 0x3c;
+      stream.Position = r.ReadUInt32();
+      if (r.ReadUInt32()!=0x4550 || r.ReadUInt16()!=0x8664) throw new InvalidDataException("Expected x64 PE");
+      stream.Position += 18;
+      long optional = stream.Position;
+      if (r.ReadUInt16()!=0x20b) throw new InvalidDataException("Expected PE32+");
+      stream.Position = optional + 68;
+      if (r.ReadUInt16()!=3) throw new InvalidDataException("Expected console subsystem");
+      stream.Position -= 2;
+      new BinaryWriter(stream).Write((ushort)2);
+    }
   }
 }

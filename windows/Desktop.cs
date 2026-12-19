@@ -1,0 +1,141 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+// The Node process owns the server and the write end of our lifetime pipe.
+// No native objects or message handlers are exposed to the game pages.
+sealed class Desktop : Form {
+    readonly WebView2 view = new WebView2();
+    readonly Uri home;
+    readonly string profile;
+    FormWindowState previousState;
+    Rectangle previousBounds;
+
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    [STAThread]
+    static int Main(string[] args) {
+        SetProcessDPIAware();
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        int port;
+        if (args.Length == 0 || !int.TryParse(args[0], out port) || port < 1 || port > 65535) {
+            MessageBox.Show("Kein freier Anschluss für den Party-Server.", "LANcade", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+        using (var window = new Desktop(port, args.Length > 1 && args[1] == "--test")) {
+            Application.Run(window);
+        }
+        return Environment.ExitCode;
+    }
+
+    Desktop(int port, bool test) {
+        home = new Uri("http://127.0.0.1:" + port + "/");
+        profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                               "LANcade", test ? "WebView2-Test" : "WebView2");
+        Text = "LANcade · Server startet …";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        BackColor = Color.FromArgb(9,12,24);
+        StartPosition = FormStartPosition.CenterScreen;
+        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+        float scale;
+        using (var graphics = Graphics.FromHwnd(IntPtr.Zero)) scale = graphics.DpiX / 96f;
+        MinimumSize = new Size(Math.Min(area.Width, (int)(800*scale)), Math.Min(area.Height, (int)(540*scale)));
+        ClientSize = new Size((int)(1440*scale),(int)(920*scale));
+        if (Width >= area.Width || Height >= area.Height) WindowState = FormWindowState.Maximized;
+        view.Dock = DockStyle.Fill;
+        view.DefaultBackgroundColor = BackColor;
+        Controls.Add(view);
+        Shown += Start;
+    }
+
+    void WatchServer() {
+        try {
+            string command;
+            while ((command = Console.ReadLine()) != null) {
+                if (command == "show") BeginInvoke((Action)delegate {
+                    if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                    Activate();
+                });
+            }
+        } catch (IOException) {
+        } catch (InvalidOperationException) { return; }
+        try { BeginInvoke((Action)Close); } catch (InvalidOperationException) {}
+    }
+
+    void FullScreen(bool enter) {
+        if (enter == (FormBorderStyle == FormBorderStyle.None)) return;
+        if (enter) {
+            previousState = WindowState;
+            previousBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            var monitor = Screen.FromControl(this);
+            WindowState = FormWindowState.Normal;
+            FormBorderStyle = FormBorderStyle.None;
+            Bounds = monitor.Bounds;
+        } else {
+            FormBorderStyle = FormBorderStyle.Sizable;
+            Bounds = previousBounds;
+            WindowState = previousState;
+        }
+    }
+
+    // Keep the existing “Party beitreten” flow for other private LAN hosts.
+    bool Allowed(string address) {
+        Uri uri;
+        IPAddress ip;
+        if (!Uri.TryCreate(address, UriKind.Absolute, out uri) || uri.Scheme != "http" ||
+            uri.UserInfo.Length != 0 || uri.AbsolutePath != "/" || !IPAddress.TryParse(uri.Host,out ip)) return false;
+        if (uri.Host == home.Host) return uri.Port == home.Port;
+        var a = ip.GetAddressBytes();
+        return a.Length == 4 && (a[0] == 10 || a[0] == 192 && a[1] == 168 ||
+            a[0] == 172 && a[1] >= 16 && a[1] <= 31 || a[0] == 169 && a[1] == 254);
+    }
+
+    async void Start(object sender, EventArgs args) {
+        int dark = 1;
+        DwmSetWindowAttribute(Handle, 20, ref dark, 4);
+        new Thread(WatchServer) { IsBackground = true }.Start();
+        try {
+            CoreWebView2Environment.SetLoaderDllFolderPath(AppDomain.CurrentDomain.BaseDirectory);
+            var env = await CoreWebView2Environment.CreateAsync(null, profile);
+            if (IsDisposed) return;
+            await view.EnsureCoreWebView2Async(env);
+            if (IsDisposed) return;
+            var web = view.CoreWebView2;
+            web.Settings.IsStatusBarEnabled = false;
+            web.Settings.AreHostObjectsAllowed = false;
+            web.Settings.IsWebMessageEnabled = false;
+            web.Settings.AreDefaultContextMenusEnabled = false;
+            web.Settings.IsZoomControlEnabled = false;
+            web.NavigationStarting += (s,e) => { if (!Allowed(e.Uri)) e.Cancel = true; };
+            web.NewWindowRequested += (s,e) => { e.Handled = true; };
+            web.DownloadStarting += (s,e) => { e.Cancel = true; };
+            web.ContainsFullScreenElementChanged += (s,e) => FullScreen(web.ContainsFullScreenElement);
+            web.DocumentTitleChanged += (s,e) => {
+                Text = view.Source != null && view.Source.Host != home.Host
+                    ? "LANcade · Gast bei " + view.Source.Authority + "  ·  Eigene Party mit Alt+Pos1"
+                    : web.DocumentTitle;
+            };
+            view.KeyDown += (s,e) => {
+                if (e.Alt && e.KeyCode == Keys.Home) { e.Handled = true; web.Navigate(home.AbsoluteUri); }
+            };
+            await web.AddScriptToExecuteOnDocumentCreatedAsync(
+                "if (window === top && location.origin === '" + home.GetLeftPart(UriPartial.Authority) +
+                "') window.LANcadeDesktop = true;");
+            if (!IsDisposed) web.Navigate(home.AbsoluteUri);
+        } catch (Exception ex) {
+            if (IsDisposed) return;
+            Environment.ExitCode = 1;
+            MessageBox.Show(this, "Das Spielfenster konnte nicht starten. Bitte prüfe die Microsoft Edge WebView2-Laufzeit.\n\n" +
+                ex.Message, "LANcade", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Close();
+        }
+    }
+}

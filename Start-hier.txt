@@ -1,4 +1,4 @@
-﻿LANcade 1.7 für Windows 10 oder 11 (x64) mit .NET Framework 4.8
+﻿LANcade 1.7 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz
 
 SO STARTET IHR
@@ -7,9 +7,12 @@ SO STARTET IHR
    „Alle extrahieren“ wählen und im entpackten Ordner LANcade.exe starten.
    Die EXE ist nicht digital signiert. Nur aus vertrauter Quelle öffnen.
 
-2. Die Lobby öffnet sich im Browser. Falls das nicht automatisch klappt,
-   die Host-Adresse aus dem Serverfenster im Browser öffnen.
-   Das Serverfenster und den Host-Tab während der Party offen lassen.
+2. Die Lobby öffnet sich im LANcade-Fenster. Unten seht ihr Serverstatus,
+   Host-Adresse, Netzwerk, Gästezahl und die Adresse für eure Gäste.
+   Klickt auf die Gästeadresse, um den Link zur Lobby zu kopieren.
+   Beim Minimieren läuft die Party weiter. Im Vollbild ist die Leiste
+   ausgeblendet. Fehlt WebView2, installiert auf dem Host-PC die
+   Microsoft Edge WebView2 Runtime.
 
 3. Im gleichen privaten Netz scannen Gäste den QR-Code der Lobby mit dem
    Handy oder geben die angezeigte Adresse samt Port im Browser ein.
@@ -107,6 +110,6 @@ ZURÜCK UND BEENDEN
 
 „Lobby“ bringt euch zur Spielauswahl zurück. „WLAN zurücksetzen“ trennt
 das Party-WLAN. Es endet auch fünf Sekunden nach dem Schließen des letzten
-Host-Tabs. Schließt der Host das Serverfenster, enden alle Spiele und das
+Host-Tabs. Schließt der Host das LANcade-Fenster, enden alle Spiele und das
 Party-WLAN. Spielstände werden nicht gespeichert.
 
