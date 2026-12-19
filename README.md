@@ -1,0 +1,118 @@
+# LANcade 1.4 · Party-Lobby
+
+LANcade bringt Kickring, DAGEBÄM! und Jetoni Wars Finale in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
+
+## Gemeinsam entwickeln
+
+Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und mit Node.js 26.15.1 x64 `./Build.ps1` ausführen. Die Spielressourcen und die Bibliothek `ws` sind für den Offline-Betrieb enthalten. Die EXE entsteht beim Build.
+
+Änderungen an einem eigenen Branch vornehmen und per Pull Request in `main` zusammenführen. Für lokale Tests ohne LAN-Freigabe nach dem Build `node app/server.mjs --test` starten. Die angezeigte Adresse öffnet die Host-Lobby. Für einen Gast dieselbe Adresse mit `localhost` anstelle von `127.0.0.1` in einem zweiten Browserprofil öffnen.
+
+## Ausführen und bauen
+
+Auf dem Party-PC mit Windows x64 und .NET Framework 4.8 genügt die gebaute EXE. Sie enthält die Node.js-Laufzeit, alle lokalen Spielressourcen und die drei Spielmodule. Das Serverfenster offen lassen. Die Browser-Adresse für den Host nutzt 127.0.0.1. Die Gästeadresse zeigt auf eine private IPv4-Adresse des PCs.
+
+Zum Starten aus dem Quellordner Node.js 24 oder 26 mit dem enthaltenen Modul ws verwenden. Die beiden lokalen Helfer einmalig kompilieren. Der vollständige Paketbau unten erledigt diese Schritte ebenfalls.
+
+    .\jetoni\Compile.ps1
+    .\windows\Compile.ps1 -OutputFile .\windows\PartyWifi.exe
+    node app/server.mjs --no-browser
+
+Für die eigenständige Windows-Datei wurde Node.js 26.15.1 x64 mit integriertem --build-sea und der C#-Compiler des Windows .NET Framework verwendet. In PowerShell im entpackten Ordner ausführen.
+
+    .\Build.ps1
+
+Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu node.exe angeben. -OutputFile legt den Zielpfad fest. Das Skript baut die EXE mit den Programmdaten aus app und setzt zum Schluss Tastatur-Icon und Windows-Dateiinformationen. Kein npm install erforderlich. Bei einem Laufzeitwechsel die Versions- und Lizenzinformationen aktualisieren. Die eingebetteten Hinweise stehen in app/public/lizenzen.txt.
+
+## In der Party-Lobby
+
+Auf der Plattform könnt ihr miteinander herumalbern, während ihr auf den Spielstart wartet. Die Buttons funktionieren auch auf dem Handy. Am PC lauft ihr mit A/D oder den Pfeiltasten und springt mit der Leertaste oder ↑. J ist die Faust, K schubst die nächste Figur. Mit B könnt ihr rülpsen, mit F furzen. Beide teilen sich zwei Sekunden Abklingzeit. Der Lautsprecher schaltet den Lobby-Ton nur in eurem Browser aus.
+
+Geht zum rosa „Dildo Deluxe“ aus Jetoni Wars. Mit E oder „Aufheben“ nehmt ihr ihn in die Hand, mit derselben Taste werft ihr ihn. Beim Laufen werft ihr in Laufrichtung, im Stand zur nächsten Person. Es gibt genau ein Exemplar. Wechselt der Träger in ein Spiel oder verlässt er die Lobby, fällt es auf die Plattform zurück.
+
+Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer schon spielt, nimmt an der Rauferei nicht teil. Es gibt keine Lebenspunkte und keinen Einfluss auf die Spiele. Die Lobby überträgt Bewegungen über die bestehende Verbindung. Der Server verwaltet das Wurfobjekt, Treffer und Abklingzeiten.
+
+## Eigene Tasten
+
+Über „Tasten“ in der Lobby oder das Tastatursymbol im Spiel kannst du für jede Aktion zwei Tasten festlegen. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das ausgewählte Spiel zurück. Bei laufender Runde geht das Spiel für alle weiter.
+
+Die Belegung bleibt im Browser pro Spielername und Serveradresse inklusive Port gespeichert. Wer den Browser, die Adresse oder den Namen wechselt, hat ein eigenes Profil. Ist der Browserspeicher gesperrt, gilt die Belegung für diese Sitzung. Touch-Bedienung und Gamepads funktionieren wie bisher.
+
+## Kickring
+
+Jede Person steuert einen Feldspieler. Der Torwart spielt automatisch. Es gibt keine Auswahl der Feldspielerzahl und keinen Spielerwechsel. Die Arena bleibt für zwei bis acht Teams offen. Auch ältere Clients können pro Team nur einen Feldspieler anfordern.
+
+Unter „Betäubung nach Grätsche“ wählt der Host vor dem Anpfiff 0,82 s (Standard), 1,3 s oder 1,9 s. Die Auswahl gilt für alle Feldspieler, auch Bots. Sie bleibt im selben Spielraum für die nächste Runde erhalten. Nach dem Aufstehen sind die Spieler noch 0,63 s vor weiteren Grätschen geschützt. Ein Powerschuss betäubt weiterhin für 0,49 s.
+
+## Jetoni Wars Finale
+
+Der Host wählt „Spiel öffnen“ und kann sofort mit drei Bots trainieren. Gäste können über die Spielkarte oder über den Einladungslink mit ?spiel=jetoni beitreten. Der erste Gast öffnet die Jetoni-Lobby. Der Host wählt die Spielzeit und 1 bis 50 Start-Jetonis für die Gruppe von 2 bis 12 Personen. Alle Beteiligten verwenden ihr LANcade-Profil.
+
+Die Aufholhilfe ist standardmäßig aktiv. Der Host kann sie vor dem Rundenstart abschalten. Ab 10 Jetonis Rückstand auf die Spitze wird jeder dritte gültige Einsatz erstattet, ab 20 jeder zweite. Die Hilfe gilt auch für Auto. Die Anzeige unter dem Guthaben zählt die Einwürfe bis zur nächsten Erstattung. Die Berechnung berücksichtigt offene Kredite. Geschenke allein lösen keine Hilfe aus. Im Training bleibt die Hilfe aus.
+
+Im Shop können höchstens zwei Buffs und zwei Debuffs gleichzeitig auf eine Person wirken. Pro Empfänger müssen zwischen zwei Hilfen mindestens 6 Sekunden vergehen, zwischen zwei Angriffen mindestens 12 Sekunden, auch bei erfolgreicher Abwehr. Aktive Buffs sind nicht verlängerbar. Zwei alkoholische Getränke besetzen zwei Plätze. Kaffee und Energy können bei vollem Buff-Limit den Pegel senken. Für jeden Käufer gilt außerdem eine Pause von zwei Sekunden. Der Server prüft jede Aktion vor dem Abbuchen.
+
+Game.cs und Shop.cs erweitern die Finale-Fassung um die Aufholhilfe und Empfängerlimits. PartyEngine.cs übernimmt die Spielaktionen und die persönlichen Zustände. LANcade startet die eingebettete Simulation ohne eigenes Fenster und ohne zusätzlichen Netzwerkport. app/games/jetoni/index.mjs ordnet die WebSocket-Sitzungen den Plätzen zu. Der Austausch mit der Simulation erfolgt ausschließlich über Prozesskanäle. Der Prozess endet beim Schließen des Spielraums oder der Serververbindung.
+
+Die Jetoni-Lobby hält bei einem Verbindungsabbruch einen Platz 30 Sekunden frei. Während einer laufenden Partie bleiben Sitzreihenfolge und Kredite erhalten. Beim erneuten Beitritt im selben Browser werden keine Käufe, Geschenke oder Anfragen wiederholt. „Neue Runde“ öffnet die Revanche. „Quit“ des Hosts am Ende schließt nur Jetoni Wars. Die Party und andere laufende Spiele bleiben bestehen.
+
+## Party-WLAN ohne Router
+
+1. LANcade.exe normal starten und am Host „Party-WLAN starten“ wählen. Für den temporären Filter benötigt allein der Windows-Helfer PartyWifi.exe Administratorrechte. Die Windows-Abfrage erscheint erst beim bewussten Start. Die EXE ist lokal gebaut und nicht signiert.
+2. Der erste Code verbindet das Telefon mit dem neuen WLAN. Bei „Kein Internet“ verbunden bleiben. Der zweite öffnet die Lobby oder das aktuelle Spiel. Im laufenden WLAN genügt der zweite Code. Kamera-Apps verarbeiten WLAN-Daten und Weblinks getrennt.
+3. „WLAN zurücksetzen“ trennt die Gäste. Beim letzten Host-Tab wartet der Server nach dem Trennen der Verbindung fünf Sekunden auf ein mögliches Neuladen. Das Schließen des Serverfensters beendet auch den Helfer über das geschlossene Steuerrohr. Bei einer hängenden Browserverbindung kann das Erkennen des Abbruchs länger dauern. Das Schließen des QR-Fensters und der Wechsel zwischen Lobby und Spielen lassen das WLAN aktiv.
+
+### Schutz und Grenzen
+
+- Der Zugangspunkt nutzt Windows Wi-Fi Direct mit LegacySettings für gewöhnliche WLAN-Geräte. Er braucht einen passenden Treiber, ein eingeschaltetes WLAN-Funkmodul und einen erkennbaren virtuellen Wi-Fi-Direct-Adapter. Es wird keine Internetfreigabe eingerichtet. Ein bereits aktives Direktnetz wird abgelehnt. Die Zahl der möglichen Handys hängt von Windows und dem Adapter ab.
+- Das WLAN heißt „LANCADE join“. Der Server erzeugt bei jedem Start ein neues Passwort. Er liest keine gespeicherten Kennwörter. Nur eine authentifizierte Host-Verbindung über 127.0.0.1 kann die Steuerung auslösen und erhält die Codes. Zugangsdaten stehen weder in Kommandozeilen noch in LANcade-Protokollen. Bei einem veralteten Schlüssel auf dem Handy „LANCADE join“ entfernen und den neuen WLAN-Code scannen.
+- NetworkGuard.cs richtet vor dem Start eine dynamische Sitzung der Windows Filtering Platform ein. Die Filter betreffen die inaktiven Wi-Fi-Direct-Schnittstellen. LANcade prüft die tatsächliche aktive Schnittstelle und ihre IPv4-Adresse, bevor der Code angezeigt wird. Bei fehlendem Schutz gibt es keinen automatischen Wechsel auf einen gewöhnlichen Hotspot. Die Filter werden während der Sitzung erneut geprüft. Bei einem Fehler wird das WLAN beendet.
+- Auf diesen Schnittstellen erlauben die Filter für IPv4 den gewählten TCP-Spielport und die Adressvergabe über DHCP mit UDP 67/68. Der eingehende Spielverkehr wird zusätzlich auf den Anwendungspfad begrenzt. Andere Dienste wie Windows-Dateifreigaben, Remotedesktop, IPv6 und IP-Weiterleitung werden gesperrt. Die Ausnahmen setzen keine vorhandene Firewall-Sperre außer Kraft. Die dynamischen Filter entfernt Windows bei Sitzungsende, auch bei Prozessabbruch. Die Windows-Firewall und vorhandene Regeln bleiben unverändert.
+- Der Schutz bezieht sich auf den PC im Party-WLAN. Es gibt keine Garantie für die Trennung der Handys auf Funkebene. Geräte im normalen Heimnetz behalten ihren bisherigen Zugriff. LANcade ist ein lokaler HTTP-Dienst ohne TLS. Nur vertrauenswürdigen Gästen Zugang geben. Für eine zwingende Trennung aller Teilnehmer ist ein Zugangspunkt mit Geräteisolation erforderlich.
+- Ein Test mit echten Handys am Ziel-PC sollte den Beitritt, den fehlenden Zugriff auf eine bereits vorhandene Freigabe und den Abbruch nach „WLAN zurücksetzen“ umfassen. Für einen Test keine zusätzlichen Dienste öffnen. Die Firewall eingeschaltet lassen.
+
+Microsoft dokumentiert den [lokalen Zugangspunkt](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/wifi-direct-legacy/), die [dynamischen Filtersitzungen](https://learn.microsoft.com/en-us/windows/win32/fwp/object-management) und die [Filterbedingungen](https://learn.microsoft.com/en-us/windows/win32/fwp/filtering-conditions-available-at-each-filtering-layer).
+
+## Aufbau
+
+- app/server.mjs liefert statische Ressourcen aus einer festen Liste aus. Lobby und Spiele verwenden einen HTTP-Port und WebSockets mit gleicher Origin. Privates IPv4-Netz, keine Cloud, kein Internetdienst. Nur in einem vertrauenswürdigen privaten Netz betreiben. Der Verkehr ist unverschlüsselt.
+- Ein Host pro laufender EXE. Je Spiel kann eine Arena offen bleiben. Der Server verwaltet Timer, Spielzustände und Eingaben unabhängig vom aktiven Browser-Tab. Sitzungen verwenden zufällige HttpOnly-Cookies. Die öffentlichen Spieler-IDs sind getrennt davon. Gastgeräte erhalten keine Host-Berechtigung über die Einladungsadresse.
+- app/public/index.html, lobby.js, lobby.css und art.js bilden die Party-Oberfläche. Die Spielseiten laufen in einem gleichursprünglichen Frame. Über window.parent.PARTY erhalten sie Name, Rolle, Adresse, QR-Code und die Aktionen zum Einladen und Zurückkehren. room-qr.js zeigt die Vorschau auf dem Host an.
+- app/games enthält je Spiel ein Modul mit createGame({host}), connect(ws,user), leave(user), status() und close(). Die Simulation nutzt die bestehende Spiellogik aus app/public/kickring/game.js und app/public/dagebaem/engine.js. Der frühere Kickring-Browser-Host wurde auf den gemeinsamen Server verlegt.
+- Der Launcher prüft ab TCP 8787 bis zu 30 Ports. --test bindet nur an die lokale Testadresse ab 18541. --no-browser öffnet den LAN-Port ohne Browserstart.
+- Die Windows-EXE enthält den Helfer als Ressource. Der Server entpackt ihn nur bei Bedarf in ein temporäres Verzeichnis. Der normale Server benötigt keine Administratorrechte. WifiBroker.cs verbindet den Windows-Helfer über eine lokale, zugriffsgeschützte Pipe mit der erhöhten Instanz. Das Ende der Steuerverbindung löst die Bereinigung aus.
+- Die WebP-Vorschaubilder sind bereits enthalten. Optional rendern node build/posters.cjs und node build/jetoni-poster.cjs sie aus dem Spielmaterial erneut. Dazu werden Playwright und Chrome benötigt.
+
+## Automatische Prüfungen
+
+In PowerShell aus diesem Verzeichnis starten.
+
+    node test-kickring/rules.cjs
+    node test-kickring/arenas.cjs
+    node test-kickring/multiball.cjs
+    node test-kickring/network.mjs
+    node --test test-dagebaem/engine.test.mjs test-dagebaem/party.test.mjs
+    .\test-jetoni-finale\Run.ps1
+    node --test tests/brawl.test.mjs tests/wifi.test.mjs
+    .\tests\Protection.ps1
+    .\LANcade.exe --check-wifi
+    node tests/load.cjs .\LANcade.exe
+
+Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jetoni-Helfer. LONG_TEST=1 als Umgebungsvariable verlängert ihn von 20 auf 90 Sekunden. Der Test nutzt 26 Party-Sitzungen mit insgesamt 28 Spielverbindungen. Der Host hat in allen drei Spielen je einen Platz. Der Test verwendet lokale Verbindungen und misst keine Funkreichweite oder WLAN-Kapazität.
+
+Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem PC mit privater Netzwerkadresse.
+
+    node tests/browser.cjs .\LANcade.exe
+    node tests/brawl-browser.cjs .\LANcade.exe
+    node tests/keys-browser.cjs .\LANcade.exe
+    node tests/jetoni-browser.cjs .\LANcade.exe
+    node tests/wifi-browser.cjs
+
+Protection.ps1 testet das Filtermodell, die Datenstrukturen und die lokale Schnittstellenerkennung ohne Installation von Filtern. --check-wifi lädt die Windows-Schnittstellen ohne Funkstart. wifi-browser.cjs verwendet einen simulierten Zugangspunkt, bindet nur lokal und prüft QR-Codes, Gastrechte, Abbruch, Fehlerfälle, Wiederherstellung und mehrere Host-Tabs. Die dabei angelegten Testbilder und Daten unter shots enthalten ausschließlich simulierte WLAN-Zugangsdaten.
+
+browser.cjs prüft Kickring und DAGEBÄM! mit Host und Gästen in Chrome. jetoni-browser.cjs testet Training, Einladungslinks, Mobilansicht, Tastatur, Shop, Neuladen, Sieg, Revanche und das Schließen des Spielraums. Aufnahmen liegen danach in shots. Das ersetzt keine Probe mit mehreren Handys am Veranstaltungsort.
+
+## Gestaltung
+
+Die Lobby zeigt zwölf wählbare Figuren vor einer Skyline im Pixelstil. Das Tastatur-Logo und die Figuren wurden für LANcade gestaltet. Die Spielgrafiken stammen aus den jeweiligen Originalprojekten.
+
