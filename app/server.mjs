@@ -11,8 +11,10 @@ import { Brawl } from './brawl.mjs';
 import { createGame as kickring } from './games/kickring/index.mjs';
 import { createGame as dagebaem } from './games/dagebaem/index.mjs';
 import { createGame as jetoni } from './games/jetoni/index.mjs';
+import { createGame as galopp } from './games/galopp/index.mjs';
+import { PartySeries } from './series.mjs';
 
-const games = new Map(Object.entries({kickring,dagebaem,jetoni}));
+const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp}));
 const options = new Set(process.argv.slice(2));
 const test = options.has('--test'), automatic = !test && !options.has('--no-browser');
 const startPort = test ? 18541 : 8787;
@@ -83,7 +85,7 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
   if(!permitted(req))return fail(403,'Nur im lokalen Netz verfügbar.');
   if(req.method!=='GET' && req.method!=='HEAD')return fail(405,'GET erforderlich.');
   let path=req.url.split('?')[0];
-  if(path==='/__lancade' && local(req))return res.end('LANcade-1.4.0');
+  if(path==='/__lancade' && local(req))return res.end('LANcade-1.5.0');
   if(path==='/health')return res.end('OK');
   if(path.endsWith('/'))path+='index.html';
   const file=assets.get(path);
@@ -147,6 +149,67 @@ function leave(u,id){
   if(s)s.close(4004,'Lobby');
   rooms.get(id)?.leave?.(identity(u));
 }
+let series=null;
+function settleRound(){
+  const game=series.game;
+  series.settle();
+  closeRoom(game);
+  refresh();
+}
+function openRoom(game,owner=null){
+  let room;
+  // A delayed child-process exit or result from a previous round must never
+  // touch another instance of the same game, even in consecutive rounds.
+  const current=()=>room&&rooms.get(game)===room;
+  room=games.get(game)({
+    host:identity(boss),session:!!owner,onChange:()=>refresh(),
+    onResult:result=>{
+      if(!owner||owner!==series||!current()||!owner.finish(result))return;
+      refresh();
+      setTimeout(()=>{
+        if(current()&&series===owner&&owner.phase==='result')settleRound();
+      },4500).unref();
+    },
+    onEnd:message=>{
+      if(!current())return;
+      if(series&&series===owner)settleRound();
+      else {closeRoom(game);refresh()}
+      if(message)for(const peer of boss.party)send(peer,{type:'error',message});
+    }
+  });
+  rooms.set(game,room);
+}
+function manageSeries(u,msg){
+  if(msg.action==='create'){
+    if(!u.host||series)throw new Error('Nur der Host kann eine neue Session anlegen.');
+    const plan=new PartySeries(msg.list,games,boss.id);
+    if(rooms.size&&!msg.closeOpen)throw new Error('Schließe zuerst die offenen Spiele.');
+    for(const id of rooms.keys())closeRoom(id);
+    series=plan;
+  }else{
+    if(!series||msg.key!==series.key)throw new Error('Die Session hat sich bereits geändert.');
+    if(msg.action==='pick')series.choose(identity(u),msg.priority);
+    else if(!u.host)throw new Error('Nur der Host steuert die Session.');
+    else if(msg.action==='end'){
+      if(series.active)closeRoom(series.game);
+      series=null;
+    }else if(msg.action==='skip'){
+      if(!series.active)series.start([],true);
+      settleRound();
+      return;
+    }else if(msg.action==='start'){
+      const online=new Set([...sessions.values()].filter(p=>p.party.size).map(p=>p.id));
+      const {round,phase}=series;
+      series.start(online);
+      try{openRoom(series.game,series)}
+      catch{
+        Object.assign(series,{round,phase});
+        throw new Error('Spiel konnte nicht geöffnet werden. Versuche es erneut oder überspringe die Runde.');
+      }
+    }else return;
+  }
+  refresh();
+}
 function snapshot(){
   const users=[];
   const ip=wifi.status().ip;
@@ -157,7 +220,7 @@ function snapshot(){
   }
   const active={};
   for(const [k,g] of rooms)active[k]=g.status();
-  return {type:'state',users,active,origins,chosen,wifiGuests};
+  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,wifiGuests};
 }
 // The lobby shares its existing connection. Keep motion separate from the
 // party snapshot so a punch never refreshes the QR code or the game cards.
@@ -183,7 +246,7 @@ function refresh(force=false) {
   const state=snapshot(),json=JSON.stringify(state);
   if(!force && json===last)return;
   last=json;
-  const guestState={type:'state',users:state.users,active:state.active,origins:[],chosen:''};
+  const guestState={type:'state',users:state.users,active:state.active,series:state.series,origins:[],chosen:''};
   brawl.sync(state.users);
   for(const u of sessions.values())for(const ws of u.party)send(ws,u===boss?state:guestState);
 }
@@ -222,16 +285,21 @@ function lobby(ws,u){
     if(type==='name'){
       const name=typeof msg.name==='string'?msg.name.trim().replace(/ +/g,' ').normalize('NFC'):'';
       if(!/^[\p{L}\p{Nd}_. -]{1,14}$/u.test(name))return error('Bitte 1 bis 14 Zeichen verwenden. Erlaubt sind Buchstaben, Zahlen, Leerzeichen, Punkt, Strich und Unterstrich.');
-      if([...sessions.values()].some(p=>p!==u && p.name.toLowerCase()===name.toLowerCase() && (p.host || p.party.size || p.playing.size || Date.now()-p.seen<15000)) ||
+      if([...sessions.values()].some(p=>p!==u && p.name.toLowerCase()===name.toLowerCase() && (p.host || p.party.size || p.playing.size || series?.players.has(p.id) || Date.now()-p.seen<15000)) ||
         [...rooms.values()].some(g=>g.status().names?.some(n=>n.toLowerCase()===name.toLowerCase() && u.name.toLowerCase()!==n.toLowerCase())))
         return error('Dieser Name ist schon vergeben.');
       u.name=name;
       if(Number.isInteger(msg.avatar)&&msg.avatar>=0&&msg.avatar<12)u.avatar=msg.avatar;
+      series?.profile(identity(u));
       for(const room of rooms.values())room.updateUser?.(identity(u));
       for(const s of u.party)send(s,{type:'me',...identity(u)});
       refresh();return;
     }
     if(!u.name)return error('Gib zuerst deinen Namen ein.');
+    if(type==='series'){
+      try{manageSeries(u,msg)}catch(e){error(e.message)}
+      return;
+    }
     if(type==='brawl'){
       if(!u.playing.size)brawl.input(u.id,msg,performance.now());
       return;
@@ -242,18 +310,13 @@ function lobby(ws,u){
     }
     if(!games.has(game))return;
     if(type==='leave'){leave(u,game);refresh();return}
+    if(series&&(type!=='open'||series.phase!=='playing'||series.game!==game||!series.players.has(u.id)))
+      return error('Hier läuft eine Party-Session. Öffne den Spielplan in der Lobby.');
     if(type==='open'){
       if(!rooms.has(game)){
         if(!u.host)return error('Der Host hat dieses Spiel noch nicht geöffnet.');
-        try {
-          const room=games.get(game)({host:identity(boss),onChange:()=>refresh(),onEnd:message=>{
-            if(rooms.get(game)!==room)return;
-            closeRoom(game);
-            refresh();
-            if(message)for(const peer of boss.party)send(peer,{type:'error',message});
-          }});
-          rooms.set(game,room);
-        }catch{return error('Dieses Spiel konnte nicht geöffnet werden. Prüfe, ob die EXE vollständig ist.')}
+        try{openRoom(game)}
+        catch{return error('Dieses Spiel konnte nicht geöffnet werden. Prüfe, ob die EXE vollständig ist.')}
       }
       refresh();send(ws,{type:'enter',game});return;
     }
@@ -279,6 +342,8 @@ server.on('upgrade',(req,socket,head)=>{
       if(++n>(id==='party'?35:180))ws.terminate();
     });
     if(id==='party')return lobby(ws,u);
+    if(series&&(!series.active||series.game!==id||!series.players.has(u.id)))
+      return ws.close(4001,'Party-Session');
     const room=rooms.get(id);
     if(!room)return ws.close(4001,'Spiel geschlossen');
     const old=u.playing.get(id);
@@ -325,7 +390,7 @@ function failure(err){
   if(!automatic)return next();
   const timeout=AbortSignal.timeout(600);
   fetch('http://127.0.0.1:'+port+'/__lancade',{signal:timeout,redirect:'error'}).then(r=>r.text()).then(s=>{
-    if(s==='LANcade-1.4.0') {openBrowser('http://127.0.0.1:'+port+'/');setTimeout(()=>process.exit(0),100)}
+    if(s==='LANcade-1.5.0') {openBrowser('http://127.0.0.1:'+port+'/');setTimeout(()=>process.exit(0),100)}
     else next();
   },next);
 }

@@ -7,10 +7,10 @@ using System.Reflection;
 [assembly:AssemblyTitle("LANcade – Party-Lobby")]
 [assembly:AssemblyProduct("LANcade")]
 [assembly:AssemblyCompany("LANcade")]
-[assembly:AssemblyDescription("Party-Lobby mit Kickring, DAGEBÄM! und Jetoni Wars")]
+[assembly:AssemblyDescription("Party-Session mit Kickring, DAGEBÄM!, Jetoni Wars und Galopp Blitz")]
 [assembly:AssemblyCopyright("LANcade · Node.js contributors (MIT)")]
-[assembly:AssemblyVersion("1.4.0.0")]
-[assembly:AssemblyFileVersion("1.4.0.0")]
+[assembly:AssemblyVersion("1.5.0.0")]
+[assembly:AssemblyFileVersion("1.5.0.0")]
 class Brand {
   delegate bool Each(IntPtr handle,IntPtr type,IntPtr name,IntPtr unused);
   delegate bool EachLanguage(IntPtr handle,IntPtr type,IntPtr name,ushort language,IntPtr unused);

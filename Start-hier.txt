@@ -1,5 +1,5 @@
-﻿LANcade 1.4 für Windows 10 oder 11 (x64) mit .NET Framework 4.8
-Kickring, DAGEBÄM! und Jetoni Wars Finale
+﻿LANcade 1.5 für Windows 10 oder 11 (x64) mit .NET Framework 4.8
+Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz
 
 SO STARTET IHR
 
@@ -19,6 +19,31 @@ SO STARTET IHR
    Bei Jetoni Wars endet das Training, sobald der erste Gast beitritt.
    Wenn alle bereit sind, startet der Host die Runde im Spiel.
 
+PARTY-SESSION
+
+1. Als Host „Party-Session“ wählen. 2 bis 32 Runden hinzufügen.
+   Spiele dürfen mehrfach vorkommen. Mit den Pfeilen sortieren.
+2. „Zur Priowahl“ zeigt allen den Plan. Auf jedem Gerät eine Runde
+   anklicken. Ihr dürft alle dieselbe Runde als Prio wählen.
+3. „Session starten“ öffnet für alle Angemeldeten das erste Spiel.
+   Der Host prüft die Plätze und startet die Runde im Spiel.
+4. Platz 1, 2 und 3 bringen 5, 3 und 1 Punkt. Deine gewählte Runde
+   zählt doppelt, also 10, 6 und 2 Punkte. Das Pokalsymbol zeigt
+   den aktuellen Stand. Nach der Runde kommt ihr zurück in die Lobby.
+5. „Nächste Runde“ öffnet das nächste Spiel. Erst nach dem Ende der
+   Session oder beim Schließen der EXE wird die Gesamtwertung gelöscht.
+
+GALOPP BLITZ
+
+Gerte oder Leertaste drücken, wenn die Blitzlinie die Pfeile erreicht.
+Zum Start kommen fünf Linien im gleichen Takt. Treffer geben Tempo.
+Auslassen kostet nichts. Schlägst du daneben, tritt dein Pferd aus,
+fällt etwas zurück und verliert eine Tempostufe.
+
+Einmal pro Rennen kannst du links (A oder ←) oder rechts (D oder →)
+den anderen Jockey auf die Reithose treffen. Dessen Pferd tritt aus
+und kommt kurz aus dem Takt. Auf dem Handy „Links“ oder „Rechts“ antippen.
+
 SPASS IN DER LOBBY
 
 Nutzt die Buttons unter euren Figuren oder die Tastatur.
@@ -31,7 +56,7 @@ Nutzt die Buttons unter euren Figuren oder die Tastatur.
   Person, beim Laufen in Laufrichtung. Es gibt nur ein Exemplar.
 
 Klickt auf die Online-Anzeige, um zu sehen, wer in welchem Spiel ist.
-Die Rauferei hat keinen Einfluss auf die drei Spiele.
+Die Rauferei hat keinen Einfluss auf die vier Spiele.
 
 EURE TASTEN
 

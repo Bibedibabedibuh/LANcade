@@ -15,6 +15,7 @@ using System.Collections.Generic;
 class PartyEngine {
     class Message {
         public string op,id,name;
+        public bool session;
         public int channel;
         public long? ack;
         public Input input;
@@ -31,6 +32,7 @@ class PartyEngine {
     static readonly Dictionary<string,int> offline=new Dictionary<string,int>();
     static readonly HashSet<string> departed=new HashSet<string>();
     static string hostId,lastStatus;
+    static bool session;
     static Player Seat(string id){return game.players.Find(p=>!p.bot&&!p.left&&p.key==id);}
 
     // Gameplay commands from the original Finale server. Identity is supplied
@@ -42,6 +44,8 @@ class PartyEngine {
         Game h=game;
         bool boss=p.id==0;
         if(c.cmd=="state"||c.cmd=="idle")return "";
+        if(session&&(h.mode=="done"||c.cmd=="demo"||c.cmd=="restart"||c.cmd=="regroup"||(boss&&c.cmd=="quit")))
+            return "Die nächste Runde startet in der Party-Lobby.";
         if(c.round.HasValue&&c.round.Value!=h.round)return "Die Runde hat gewechselt.";
         if(c.cmd!="spin"&&h.MustSpin(p))return "Don Jetoni wartet. Dreh zuerst das Pechrad.";
         if(c.cmd=="ready"){
@@ -181,6 +185,21 @@ class PartyEngine {
         Console.WriteLine("S "+serialized);
     }
 
+    // This message is private to the launcher. Game.Finish has already settled
+    // loans for timed games and kept spendable coins for a knockout.
+    static void Result(){
+        var players=game.players.Where(p=>!p.bot&&!p.left&&!departed.Contains(p.key)).ToArray();
+        var places=new[]{new List<string>(),new List<string>(),new List<string>()};
+        foreach(var p in players){
+            int rank=game.players.Count(other=>other.cash>p.cash);
+            if(rank<places.Length)places[rank].Add(p.key);
+        }
+        Console.WriteLine("R "+json.Serialize(new {
+            places,
+            participants=players.Select(p=>p.key).ToArray()
+        }));
+    }
+
     static void TrimSeats(){
         if(game.mode!="lobby")return;
         if(game.players.RemoveAll(p=>p.id!=0&&(departed.Contains(p.key)||
@@ -197,7 +216,12 @@ class PartyEngine {
     static bool Dispatch(Message m){
         if(m.op=="init" && hostId==null){
             hostId=m.id;
-            game.Demo(new Player(0,m.name){key=hostId});
+            session=m.session;
+            var host=new Player(0,m.name){key=hostId};
+            if(session){
+                game.players.Add(host);
+                game.Reset("lobby");
+            }else game.Demo(host);
             Status();
             return true;
         }
@@ -262,7 +286,10 @@ class PartyEngine {
                     game.Tick((int)clock.ElapsedMilliseconds);
                     int before=game.players.Count;
                     TrimSeats();
-                    if(previous!=game.mode||before!=game.players.Count)Publish();
+                    if(previous!=game.mode||before!=game.players.Count){
+                        Publish();
+                        if(session&&previous=="run"&&game.mode=="done")Result();
+                    }
                     else foreach(var peer in clients.Values){
                         int interval=peer.idle?3800:game.Active&&game.end!=0?140:950;
                         if(game.time-peer.sent>=interval)Send(peer);

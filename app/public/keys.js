@@ -8,6 +8,7 @@
     lobby:{left:['Nach links','KeyA','ArrowLeft'],right:['Nach rechts','KeyD','ArrowRight'],
       jump:['Springen','Space','ArrowUp'],punch:['Faustschlag','KeyJ'],push:['Schubsen','KeyK'],
       throw:['Aufheben / Werfen','KeyE'],burp:['Rülpsen','KeyB'],fart:['Furzen','KeyF']},
+    galopp:{crop:['Gerte im Takt','Space'],left:['Jockey links','KeyA','ArrowLeft'],right:['Jockey rechts','KeyD','ArrowRight']},
     kickring:{...directions,play:['Schuss / Tackling','Space'],sprint:['Sprint','ShiftLeft','ShiftRight'],
       ranks:['Rangliste','KeyR'],pause:['Pause (Host)','KeyP']},
     dagebaem:{...directions,jump:['Springen','Space'],crouch:['Ducken','ShiftLeft','ShiftRight'],

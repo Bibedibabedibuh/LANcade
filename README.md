@@ -1,6 +1,6 @@
-# LANcade 1.4 · Party-Lobby
+# LANcade 1.5 · Party-Lobby
 
-LANcade bringt Kickring, DAGEBÄM! und Jetoni Wars Finale in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
+LANcade bringt Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
 
 ## Gemeinsam entwickeln
 
@@ -10,7 +10,7 @@ Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und m
 
 ## Ausführen und bauen
 
-Auf dem Party-PC mit Windows x64 und .NET Framework 4.8 genügt die gebaute EXE. Sie enthält die Node.js-Laufzeit, alle lokalen Spielressourcen und die drei Spielmodule. Das Serverfenster offen lassen. Die Browser-Adresse für den Host nutzt 127.0.0.1. Die Gästeadresse zeigt auf eine private IPv4-Adresse des PCs.
+Auf dem Party-PC mit Windows x64 und .NET Framework 4.8 genügt die gebaute EXE. Sie enthält die Node.js-Laufzeit, alle lokalen Spielressourcen und die vier Spielmodule. Das Serverfenster offen lassen. Die Browser-Adresse für den Host nutzt 127.0.0.1. Die Gästeadresse zeigt auf eine private IPv4-Adresse des PCs.
 
 Zum Starten aus dem Quellordner Node.js 24 oder 26 mit dem enthaltenen Modul ws verwenden. Die beiden lokalen Helfer einmalig kompilieren. Der vollständige Paketbau unten erledigt diese Schritte ebenfalls.
 
@@ -31,6 +31,29 @@ Auf der Plattform könnt ihr miteinander herumalbern, während ihr auf den Spiel
 Geht zum rosa „Dildo Deluxe“ aus Jetoni Wars. Mit E oder „Aufheben“ nehmt ihr ihn in die Hand, mit derselben Taste werft ihr ihn. Beim Laufen werft ihr in Laufrichtung, im Stand zur nächsten Person. Es gibt genau ein Exemplar. Wechselt der Träger in ein Spiel oder verlässt er die Lobby, fällt es auf die Plattform zurück.
 
 Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer schon spielt, nimmt an der Rauferei nicht teil. Es gibt keine Lebenspunkte und keinen Einfluss auf die Spiele. Die Lobby überträgt Bewegungen über die bestehende Verbindung. Der Server verwaltet das Wurfobjekt, Treffer und Abklingzeiten.
+
+## Party-Session
+
+1. Der Host wählt „Party-Session“ und fügt 2 bis 32 Runden hinzu. Ein Spiel darf beliebig oft vorkommen. Pfeile ändern die Reihenfolge. „Zur Priowahl“ zeigt den Spielplan auf allen Geräten. Offene Einzelspiele werden nach Rückfrage geschlossen.
+2. Wer mitspielt, klickt seine persönliche Prio-Runde an. Alle dürfen dieselbe wählen. Wenn das Spiel dreimal vorkommt, zählt genau der angeklickte Eintrag doppelt. Bis zum Start lässt sich die Wahl ändern.
+3. „Session starten“ öffnet den ersten Spielraum für alle Angemeldeten. Der Host prüft die Plätze und startet im Spiel. Während der Runde zeigt das Pokalsymbol den Punktestand.
+4. Nach dem Ergebnis geht es automatisch in die Lobby. Dort sind die Gesamtpunkte und die einzelnen Rundenergebnisse sichtbar. Der Host öffnet mit „Nächste Runde“ den nächsten Spielraum. Überspringen gibt keine Punkte. Nach dem Finale bleibt die Tabelle bis zur Rückkehr zu den Einzelspielen stehen.
+
+| Platz | Normal | Eigene Prio |
+|---|---:|---:|
+| 1 | 5 | 10 |
+| 2 | 3 | 6 |
+| 3 | 1 | 2 |
+
+Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei DAGEBÄM! zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
+
+Mit Kickring oder DAGEBÄM! im Plan gibt es bis zu acht Plätze, sonst zwölf. Jetoni Wars braucht mindestens zwei aktive Teilnehmer. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
+
+## Galopp Blitz
+
+Das 520-Meter-Rennen startet nach einem Countdown aus den Boxen. Wenn die Blitzlinie die Pfeile erreicht, drück die Leertaste oder tippe auf „Gerte“. Die ersten fünf Linien folgen im Abstand von 0,9 Sekunden. Danach variiert der Rhythmus. Ein Treffer erhöht das Tempo, eine ausgelassene Linie verändert nichts. Bei einem Fehlschlag tritt dein Pferd aus, fällt etwas zurück und verliert eine Tempostufe.
+
+Einmal pro Rennen kannst du mit A / ← oder D / → links oder rechts den nächsten Jockey treffen. Die Gerte trifft die Reithose oberhalb des Sattels. Das Pferd des getroffenen Jockeys tritt aus und kommt kurz aus dem Takt. Ohne gültiges Ziel bleibt der Seitenhieb verfügbar. Auf dem Handy gibt es dafür zwei eigene Tasten.
 
 ## Eigene Tasten
 
@@ -94,15 +117,17 @@ In PowerShell aus diesem Verzeichnis starten.
     node --test test-dagebaem/engine.test.mjs test-dagebaem/party.test.mjs
     .\test-jetoni-finale\Run.ps1
     node --test tests/brawl.test.mjs tests/wifi.test.mjs
+    node --test tests/series.test.mjs tests/results.test.mjs tests/galopp.test.mjs
     .\tests\Protection.ps1
     .\LANcade.exe --check-wifi
     node tests/load.cjs .\LANcade.exe
 
-Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jetoni-Helfer. LONG_TEST=1 als Umgebungsvariable verlängert ihn von 20 auf 90 Sekunden. Der Test nutzt 26 Party-Sitzungen mit insgesamt 28 Spielverbindungen. Der Host hat in allen drei Spielen je einen Platz. Der Test verwendet lokale Verbindungen und misst keine Funkreichweite oder WLAN-Kapazität.
+Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jetoni-Helfer. LONG_TEST=1 als Umgebungsvariable verlängert ihn von 20 auf 90 Sekunden. Der Test nutzt 26 Party-Sitzungen mit insgesamt 28 Spielverbindungen. Der Host hat in Kickring, DAGEBÄM! und Jetoni Wars je einen Platz. Der Test verwendet lokale Verbindungen und misst keine Funkreichweite oder WLAN-Kapazität. Der separate Session-Browsertest spielt ein Rennen mit zwei Teilnehmern, prüft die doppelte Wertung und wechselt über eine Wiederholung zu Kickring.
 
 Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem PC mit privater Netzwerkadresse.
 
     node tests/browser.cjs .\LANcade.exe
+    node tests/series-browser.cjs .\LANcade.exe
     node tests/brawl-browser.cjs .\LANcade.exe
     node tests/keys-browser.cjs .\LANcade.exe
     node tests/jetoni-browser.cjs .\LANcade.exe

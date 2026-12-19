@@ -1,6 +1,6 @@
 'use strict'
-const titles={kickring:'Kickring',dagebaem:'DAGEBÄM!',jetoni:'Jetoni Wars'}
-const genres={kickring:'Arena-Fußball',dagebaem:'Cage Chaos',jetoni:'Münzschieber'}
+const titles={kickring:'Kickring',dagebaem:'DAGEBÄM!',jetoni:'Jetoni Wars',galopp:'Galopp Blitz'}
+const genres={kickring:'Arena-Fußball',dagebaem:'Cage Chaos',jetoni:'Münzschieber',galopp:'Rhythmusrennen'}
 const cards=[...document.querySelectorAll('[data-game]')]
 const requested=()=>new URLSearchParams(location.search).get('spiel')
 let pending=requested(), game='', me, state, socket, qrUrl, qrData, reconnect, wait=400, avatar, toastTimer, lastPong
@@ -14,6 +14,7 @@ function qrImage(value){
 }
 const party=window.PARTY={
   keys:window.LANcadeKeys,
+  get session(){return !!state?.series},
   get name(){return me?.name},get host(){return me?.host},
   get url(){
     const origin=!me?.host?location.origin+'/':wifiRunning()?wifiOrigin:state?.chosen
@@ -165,6 +166,7 @@ const brawler=window.createBrawl({
   keys:party.keys,send,editName,toast,
   active:()=>up&&!game&&!!me?.name&&!pageHidden&&socket?.readyState===1
 })
+const plan=window.createSeriesUI({titles,send,toast,confirmChoice,show,svg,render})
 function renderPeople(){
   const key=JSON.stringify([state.users,me.id])
   if(key===lastPeople)return
@@ -236,14 +238,25 @@ function render(){
   const any=Object.keys(state.active).length
   $('#hint').textContent=me.host?'':any?'Wähle eine offene Runde.':'Der Host wählt gleich ein Spiel.'
   $('#tip').textContent=me.host?'Nach dem Öffnen legst du die Spielregeln fest und startest die Runde.':'Für eine neue Runde einfach in der Lobby bleiben.'
+  const building=plan.render(state,me)
   for(const card of cards){
     const id=card.dataset.game,room=state.active[id]
     const btn=card.querySelector('.enter'),sub=card.querySelector('.facts span')
+    if(building){
+      card.classList.remove('open')
+      card.querySelector('.end').hidden=true
+      btn.disabled=!up||plan.full()
+      btn.setAttribute('aria-label',titles[id]+' hinzufügen')
+      btn.innerHTML=svg('plus')+'<span>Hinzufügen</span>'
+      sub.textContent=genres[id]
+      card.querySelector('.facts b').textContent=plan.count(id)+' ×'
+      continue
+    }
     const running=room?.phase==='running',full=room?.count>=room?.max
     const own=room&&(me.host||room.names.includes(me.name))
     card.classList.toggle('open',!!room)
     sub.textContent=room?running?'Runde läuft':room.phase==='finished'?'Runde beendet':full?'Voll':room.training?'Training · offen':'Offen':genres[id]
-    card.querySelector('.facts b').textContent=room?room.count+' / '+room.max:id==='jetoni'?'2–12':'2–8'
+    card.querySelector('.facts b').textContent=room?room.count+' / '+room.max:id==='jetoni'?'2–12':id==='galopp'?'1–12':'2–8'
     card.querySelector('.end').hidden=!me.host||!room
     const waiting=id==='jetoni'&&room&&!own&&(running||full||room.phase==='finished')
     btn.disabled=!up||!me.name||(!room&&!me.host)||!!waiting
@@ -253,8 +266,17 @@ function render(){
   }
   renderPeople();renderQr()
   if(!me.name){if(!$('#who').open)editName();return}
-  if(game&&!state.active[game]){
-    exit(false);toast('Der Host hat das Spiel geschlossen.')
+  if(game&&(!state.active[game]||plan.stale(state.series))){
+    const shared=!!state.series||plan.inRound()
+    exit(false)
+    if(!shared)toast('Der Host hat das Spiel geschlossen.')
+  }
+  if(state.series){
+    pending=null
+    const target=plan.autoEnter(state.series,me)
+    if(target&&!game)enter(target)
+    else if(!game&&requested())history.replaceState(null,'','/')
+    return
   }
   if(pending&&!game){
     const id=pending;pending=null
@@ -274,7 +296,9 @@ function enter(id){
   brawler.stop()
   clearTimeout(toastTimer);$('#toast').hidden=true
   game=id
-  if(requested()!==id)history.pushState({fromLobby:true},'','/?spiel='+id)
+  plan.play(state.series)
+  if(requested()!==id)history[state.series?'replaceState':'pushState']({fromLobby:true},'','/?spiel='+id)
+  for(const el of document.querySelectorAll('dialog[open]'))el.close()
   const frame=document.createElement('iframe')
   frame.title=titles[id];frame.allowFullscreen=true
   frame.allow='fullscreen; gamepad; autoplay'
@@ -282,12 +306,13 @@ function enter(id){
   $('#home').hidden=true;$('#stage').hidden=false
   $('#playing').textContent=titles[id];document.title=titles[id]+' · LANcade'
   $('#game').replaceChildren(frame)
-  frame.onload=()=>frame.focus()
+  frame.onload=()=>{if(frame.isConnected){plan.frame(frame,id);frame.focus()}}
   renderQr()
 }
 function exit(notify=true){
   if(!game)return
   const id=game;game=''
+  plan.leave()
   if(notify)send({type:'leave',game:id})
   for(const el of document.querySelectorAll('dialog[open]'))el.close()
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
@@ -295,7 +320,8 @@ function exit(notify=true){
   $('#home').hidden=false;$('#stage').hidden=true;document.title='LANcade · Party-Lobby'
   history.replaceState(null,'','/')
   renderQr()
-  document.querySelector('[data-game="'+id+'"] .enter').focus({preventScroll:true})
+  if(state?.series)$('#series').scrollIntoView({block:'nearest'})
+  else document.querySelector('[data-game="'+id+'"] .enter').focus({preventScroll:true})
 }
 function back(){
   if(!game)return
@@ -310,7 +336,7 @@ window.onpopstate=()=>{
 }
 for(const card of cards){
   const id=card.dataset.game
-  card.querySelector('.enter').onclick=()=>send({type:'open',game:id})
+  card.querySelector('.enter').onclick=()=>plan.building()?plan.add(id):send({type:'open',game:id})
   card.querySelector('.art').onclick=()=>card.querySelector('.enter').click()
   card.querySelector('.end').onclick=()=>confirmChoice(titles[id]+' schließen?','Alle kehren zur Party-Lobby zurück. Die Spielstände dieser Runde gehen verloren.','Schließen',()=>send({type:'close',game:id}))
 }

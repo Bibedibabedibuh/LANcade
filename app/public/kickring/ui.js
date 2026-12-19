@@ -162,7 +162,8 @@ function receive(s){
   if(!live||start){setRanks(false);tableKey=''}
   $('rankTitle').textContent=s.end?'Endstand · Punkte':s.paused?'Zwischenstand · Punkte':'Live-Rangliste · Punkte'
   if(!live||s.paused||s.end)releaseControls()
-  $('again').hidden=$('back').hidden=!host
+  $('again').hidden=!host||party.session&&s.end
+  $('back').hidden=!host||party.session
   if(start){window.scrollTo(0,0);tone(850,1650,.29,.12)}
   if(s.end){tone(1530,1740,.21,.08);tone(1680,1480,.56,.08,'sine',.25)}
   if(live&&!s.paused)emit()

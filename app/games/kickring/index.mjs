@@ -2,7 +2,7 @@ import { Match, names, clamp, empty, TACKLE_STUN_MS } from '../../public/kickrin
 
 // Each tab talks directly to the LAN server. A player's numeric ID is private
 // to this match and is never the cookie used to resume a party session.
-export function createGame({ host }) {
+export function createGame({ host, session = false, onResult }) {
   const peers = new Map()
   const seats = new Map()
   let nextId = 0, closed = false, loop = null, retry = null
@@ -82,6 +82,19 @@ export function createGame({ host }) {
         if (match.ended) {
           stop()
           for (const peer of peers.values()) if (!peer.ws) expire(peer)
+          if (session) {
+            // Count higher-scoring teams (including CPUs) to give tied
+            // players the same place and leave the following rank empty.
+            const participants = [], places = [[], [], []]
+            for (const peer of peers.values()) {
+              const team = match.teams.find(t => t.id === peer.id)
+              if (!team) continue
+              participants.push(peer.uid)
+              const rank = match.teams.filter(t => t.pts > team.pts).length
+              places[rank]?.push(peer.uid)
+            }
+            onResult?.({places, participants})
+          }
           break
         }
       }
@@ -99,6 +112,7 @@ export function createGame({ host }) {
   const axis = x => Number.isFinite(x) ? clamp(x,-1,1) : 0
   function handle(peer,m) {
     const { id } = peer, seat = seats.get(id)
+    if (session && match && (match.ended || m.type === 'lobby')) return
     if (m.type === 'join' && match) return
     if (!seat) return
     if (m.type === 'input') {

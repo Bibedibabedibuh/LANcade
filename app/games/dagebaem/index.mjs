@@ -21,12 +21,43 @@ function send(ws, data) {
 const axis = value => Number.isFinite(value) ? Math.min(1, Math.max(-1, value)) : 0;
 const step = 1000 / 30;
 
-export function createGame({ host }) {
+// A team occupies one rank, including its bots and knocked-out members.
+// The engine's timeout criteria apply to surviving contenders. Teams that
+// went out earlier are ranked by the tick of their final knockout.
+export function fightResult(state, eliminated, seats) {
+  const groups = new Map(), participants = [], places = [[], [], []];
+  for (const p of state.players) {
+    const key = state.mode === "teams" ? p.teamId : p.id;
+    if (!groups.has(key)) groups.set(key, { ids: [], size: 0, health: 0, kills: 0, damage: 0, out: 0 });
+    const group = groups.get(key);
+    group.size++;
+    group.health += p.hp / p.maxHp;
+    group.kills += p.kills;
+    group.damage += p.damage;
+    group.out = Math.max(group.out, eliminated.get(p.id) ?? 0);
+    if (!p.bot && seats.has(p.id)) {
+      group.ids.push(p.id);
+      participants.push(p.id);
+    }
+  }
+  const contenders = [...groups.values()];
+  const compare = (a, b) => b.health / b.size - a.health / a.size ||
+    (a.health ? b.kills - a.kills || b.damage - a.damage : b.out - a.out);
+  for (const group of contenders) {
+    const rank = contenders.filter(other => compare(other, group) < 0).length;
+    places[rank]?.push(...group.ids);
+  }
+  return { places, participants };
+}
+
+export function createGame({ host, session = false, onResult }) {
   const players = new Map([[host.id, seat(host)]]);
   const waiting = new Map();
+  const eliminated = new Map();
   let settings = { size: "medium", mode: "ffa", teamSize: 2, bots: 3 };
   let state = null, closed = false, previous = 0, accumulated = 0;
   const running = () => state && state.phase !== "finished";
+  const locked = () => running() || (session && state !== null);
   const capacity = () => settings.mode === "teams" && settings.teamSize === 3 ? 6 : 8;
   function status() {
     return {
@@ -54,7 +85,7 @@ export function createGame({ host }) {
     }
   }
   function announce() {
-    const participants = running() ? state.players : roster();
+    const participants = locked() ? state.players : roster();
     broadcast({ type: "room", room: {
       ...settings,
       phase: running() ? "fight" : state ? "finished" : "lobby",
@@ -71,7 +102,7 @@ export function createGame({ host }) {
   // Spectators may watch immediately. Never change the roster, assignments or
   // bots of a running fight. Refill seats in order between rounds.
   function admit() {
-    if (running()) return;
+    if (locked()) return;
     for (const [id, client] of waiting) {
       if (players.size >= capacity()) break;
       if (client.ws?.readyState !== 1) continue;
@@ -141,7 +172,7 @@ export function createGame({ host }) {
       client.inputAt = performance.now();
       return;
     }
-    if (running()) return;
+    if (locked()) return;
     if (data.type === "select" && typeof data.fighterId === "string") {
       client.fighterId = resolveFighterId(data.fighterId);
       return announce();
@@ -205,7 +236,7 @@ export function createGame({ host }) {
       admit();
     }
     announce();
-    if (running()) send(ws, { type: "state", state });
+    if (locked()) send(ws, { type: "state", state });
   }
   const timer = setInterval(() => {
     if (!running()) return;
@@ -217,12 +248,16 @@ export function createGame({ host }) {
     for (const p of players.values()) if (now - p.inputAt < 500) inputs.set(p.id, p.input);
     while (accumulated >= step && running()) {
       tickMatch(state, inputs, 1 / 30);
+      if (session) for (const p of state.players) {
+        if (p.hp <= 0 && !eliminated.has(p.id)) eliminated.set(p.id, state.tick);
+      }
       accumulated -= step;
     }
     broadcast({ type: "state", state }, running());
     if (!running()) {
       admit();
       announce();
+      if (session) onResult?.(fightResult(state, eliminated, players));
     }
   }, 1000 / 60);
   timer.unref();

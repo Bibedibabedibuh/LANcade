@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Galopp Blitz · LANcade</title>
+  <link rel="stylesheet" href="/dagebaem/fonts.css">
+  <link rel="stylesheet" href="./game.css">
+</head>
+<body>
+  <main>
+    <div id="stage">
+      <canvas id="track" aria-label="Rennbahn aus der Sicht hinter deinem Jockey"></canvas>
+      <header id="banner">
+        <h1>Galopp <span>Blitz</span></h1>
+      </header>
+      <div id="hud" hidden>
+        <div class="instruments">
+          <div class="stat"><label>Platz</label><strong id="rank"></strong><small id="field"></small></div>
+          <div id="progress"><div id="route"><div id="markers"></div></div><b id="metres"></b></div>
+          <div class="stat pace"><label id="level"></label><strong id="speed"></strong><small> km/h</small></div>
+        </div>
+        <div id="count" hidden></div>
+        <div id="cue" hidden></div>
+        <div id="impact" hidden>
+          <canvas width="156" height="82" aria-label="Gertenschlag am Jockey"></canvas>
+          <strong></strong>
+        </div>
+        <div id="watch" hidden></div>
+        <div id="actions" hidden>
+          <button id="left" class="strike">
+            <b><span>◀</span> Links <kbd></kbd></b><small></small>
+          </button>
+          <button id="crop">
+            <b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1H21L14 10H20L5 24 9 14H3Z"/></svg> Gerte <kbd></kbd></b>
+            <small></small>
+          </button>
+          <button id="right" class="strike">
+            <b><kbd></kbd> Rechts <span>▶</span></b><small></small>
+          </button>
+        </div>
+      </div>
+    </div>
+    <aside id="panel" hidden>
+      <section>
+        <div class="eyebrow"><span id="event">520 m · Sprintrennen</span></div>
+        <div class="row"><h2 id="heading">Startboxen</h2><b id="seats"></b></div>
+        <ol id="riders"></ol>
+        <p id="audience" hidden></p>
+        <div id="rules">
+          <p><span>1</span><em><b>Gerte im Takt</b><br>Triff die Blitzlinie zwischen den Pfeilen. Zum Start kommen fünf im gleichen Takt.</em></p>
+          <p><span>2</span><em><b>Treffer geben Tempo</b><br>Auslassen kostet nichts. Schlägst du daneben, tritt dein Pferd aus und verliert eine Stufe.</em></p>
+          <p><span>3</span><em><b>Ein Seitenhieb pro Rennen</b><br>Triff den Jockey links oder rechts, um ihn kurz aus dem Takt zu bringen.</em></p>
+        </div>
+      </section>
+      <footer>
+        <button id="start" disabled>Rennen starten</button>
+        <button id="reset" hidden>Zurück zu den Startboxen</button>
+        <button id="back" hidden>Zur Party-Lobby</button>
+        <div id="ready" hidden></div>
+      </footer>
+    </aside>
+  </main>
+  <button id="audio" aria-label="Rennton" aria-pressed="true" title="Rennton">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 9H7L12 5V19L7 15H3Z"/>
+      <path id="on" d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/>
+      <path id="off" d="M16 10L21 15M21 10L16 15"/>
+    </svg>
+  </button>
+  <div id="notice" role="status">Verbindung zum Rennstall …</div>
+  <script type="module" src="./client.js"></script>
+  <script src="/room-qr.js"></script>
+</body>
+</html>

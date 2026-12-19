@@ -4,7 +4,7 @@
 #keySettings[open]{display:flex;flex-direction:column}
 #keySettings>*{flex-shrink:0}
 #keyOwner{margin:6px 0 16px;font-size:15px}
-#keyGames{display:grid;grid-template-columns:.75fr .96fr 1.1fr 1.2fr;background:#0d1122;gap:4px;padding:4px;border-radius:12px}
+#keyGames{display:grid;grid-template-columns:.76fr .96fr 1.15fr 1.15fr .88fr;background:#0d1122;gap:4px;padding:4px;border-radius:12px}
 #keyGames button{height:38px;border-radius:9px;color:#c5cbe6;font-size:15px}
 #keyGames button:hover{background:#242d4b}
 #keyGames [aria-pressed=true],#keyGames [aria-pressed=true]:hover,#keyDone{background:var(--accent);color:#08241f}
@@ -32,7 +32,7 @@
   #profile{min-width:0}
 }
 @media(max-width:440px){
-  #keyGames{grid-template-columns:1fr 1fr}
+  #keyGames{grid-template-columns:repeat(3,1fr)}
   #keyGames button{height:32px}
   #status{display:none}
   #keyOwner{font-size:13px}

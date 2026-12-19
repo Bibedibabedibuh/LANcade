@@ -10,12 +10,14 @@
 <link rel="stylesheet" href="/lobby.css">
 <link rel="stylesheet" href="/keys.css">
 <link rel="stylesheet" href="/brawl.css">
+<link rel="stylesheet" href="/series.css">
 <script src="/qr.js" defer></script>
 <script src="/jetoni/sprites.js" defer></script>
 <script src="/art.js" defer></script>
 <script src="/keys.js" defer></script>
 <script src="/brawl-audio.js" defer></script>
 <script src="/brawl.js" defer></script>
+<script src="/series.js" defer></script>
 <script src="/lobby.js" defer></script>
 </head>
 <body>
@@ -27,6 +29,9 @@
 <symbol id="crown" viewBox="0 0 24 24"><path d="M3 6l5 4 4-6 4 6 5-4-2 11H5zM6 20h12"/></symbol>
 <symbol id="pencil" viewBox="0 0 24 24"><path d="M3 21l1-5L17 3l4 4-13 13zM14 6l4 4"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2v2q0 5 5 5m11-7h4v2q0 5-5 5m-5 4v5m-5 0h10"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.4 7 1-5 5 1 7-6-3.4-6 3.4 1-7-5-5 7-1z"/></symbol>
 <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 4q6 3.5 0 8M18 14q4 1 4 6"/></symbol>
 <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></symbol>
 <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
@@ -79,8 +84,13 @@
 <button data-brawl="fart"><svg><use href="#cloud"/></svg><span>Furzen</span></button>
 </div>
 </section>
-<div class="section"><h2 id="pick">Spiel wählen</h2><span id="hint"></span></div>
+<div class="section"><h2 id="pick">Spiel wählen</h2><span id="hint"></span>
+<div id="modes" role="group" aria-label="Spielmodus" hidden>
+<button id="soloMode" aria-pressed="true"><svg><use href="#play"/></svg>Einzelspiel</button>
+<button id="seriesMode" aria-pressed="false"><svg><use href="#cup"/></svg>Party-Session</button>
+</div></div>
 <div class="games">
+<section id="series" aria-label="Party-Session" hidden></section>
 <article data-game="kickring" class="card">
 <div class="art"><canvas id="kickArt" width="960" height="494"></canvas><h3>KICK<span>RING</span></h3></div>
 <div class="bottom"><div class="facts"><span>Arena-Fußball</span><span><svg><use href="#users"/></svg><b>2–8</b></span></div>
@@ -93,6 +103,10 @@
 <div class="art"><canvas id="jetoniArt" width="960" height="494"></canvas><h3>JETONI <span>WARS</span></h3></div>
 <div class="bottom"><div class="facts"><span>Münzschieber</span><span><svg><use href="#users"/></svg><b>2–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Jetoni Wars für alle schließen" aria-label="Jetoni Wars schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="galopp" class="card">
+<div class="art"><canvas id="galoppArt" width="960" height="494"></canvas><h3>GALOPP <span>BLITZ</span></h3></div>
+<div class="bottom"><div class="facts"><span>Rhythmusrennen</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Galopp Blitz für alle schließen" aria-label="Galopp Blitz schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <aside class="card" id="invites">
 <h2>Mit dem Handy dabei</h2>
 <p>Im selben WLAN den Code scannen.</p>
@@ -106,10 +120,16 @@
 <section id="stage" hidden>
 <nav><button id="back"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg> Lobby</button>
 <strong id="playing"></strong>
+<button id="scoreButton" hidden title="Session-Punktestand" aria-label="Session-Punktestand"><svg><use href="#cup"/></svg><span></span></button>
 <button id="gameKeys" title="Tastenbelegung" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
 <button id="share"><svg><use href="#qrI"/></svg> Einladen</button>
 <button id="max" title="Vollbild" aria-label="Vollbild"><svg><use href="#full"/></svg></button></nav>
 <div id="game"></div></section>
+<dialog id="scoresDialog" aria-labelledby="scoreTitle">
+<button class="x" aria-label="Schließen">×</button>
+<h2 id="scoreTitle">Punktestand</h2>
+<div id="liveScores"></div>
+</dialog>
 <dialog id="keySettings" aria-labelledby="keyTitle">
 <button class="x" aria-label="Schließen">×</button>
 <h2 id="keyTitle">Deine Tasten</h2>
@@ -119,6 +139,7 @@
 <button data-bind="kickring">Kickring</button>
 <button data-bind="dagebaem">DAGEBÄM!</button>
 <button data-bind="jetoni">Jetoni Wars</button>
+<button data-bind="galopp">Galopp</button>
 </div>
 <div id="keyRows"></div>
 <div id="keyNote" role="status"></div>
@@ -180,6 +201,8 @@
 <dialog id="support"><button class="x" aria-label="Schließen">×</button>
 <h2>So geht’s</h2>
 <p><strong>Eine EXE für die ganze Party</strong><br>Der Host lässt das Serverfenster offen und öffnet ein Spiel. Die Runde startet er in den Spieleinstellungen.</p>
+<p><strong>Party-Session</strong><br>Der Host fügt Spiele in beliebiger Reihenfolge hinzu. Du klickst im Spielplan deine persönliche Prio-Runde an. Die ersten drei Plätze bekommen 5, 3 und 1 Punkt. Deine Prio verdoppelt diese Punkte auf 10, 6 und 2. Nach jeder Runde zeigt die Lobby die Gesamtwertung. Der Host öffnet die nächste Runde.</p>
+<p><strong>Galopp Blitz</strong><br>Drück die Leertaste oder tippe auf „Gerte“, wenn die leuchtende Linie die Treffermarke erreicht. Fünf gleichmäßige Schläge helfen dir beim Start. Auslassen kostet nichts. Ein Schlag daneben lässt dein Pferd austreten und kostet eine Tempostufe. Mit A oder D kannst du einmal pro Rennen den Jockey links oder rechts aus dem Takt bringen.</p>
 <p><strong>Lobby-Action</strong><br>Lauf auf jemanden zu und schubs ihn oder schwing die Faust. Das rosa Wurfobjekt aus Jetoni Wars gibt es nur einmal. Geh hin, wähle „Aufheben“ und dann „Werfen“. Im Stand zielst du automatisch auf die nächste Person. „Rülpsen“ und „Furzen“ haben zwei Sekunden gemeinsame Pause. Über den Lautsprecher schaltest du den Lobby-Ton für dich aus.</p>
 <p><strong>Deine Tasten</strong><br>Über das Tastatursymbol kannst du für jedes Spiel eigene Tasten wählen. Deine Belegung wird unter deinem Spielernamen im Browser gespeichert.</p>
 <p><strong>Jetoni Wars</strong><br>Du startest im Training mit Bots. Sobald ein Gast beitritt, öffnet sich die Spiel-Lobby. Lege Rundendauer und Start-Jetonis fest und wähle „Runde starten“. Bis zu zwölf Personen können mitspielen.</p>

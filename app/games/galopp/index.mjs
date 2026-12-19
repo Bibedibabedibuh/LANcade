@@ -1,0 +1,161 @@
+import { advance, makeRace, ride, rival } from './race.mjs';
+
+const CAPACITY = 12;
+const online = client => client.ws?.readyState === 1;
+const seat = ({id, name, avatar}) => ({id, name, avatar, ws: null, timeout: null, rtt: 0});
+const send = (client, message) => {
+  if (online(client)) client.ws.send(JSON.stringify(message));
+};
+
+// The party server owns identity and access. Only admit new riders between
+// races, otherwise new connections are spectators until the next start.
+export function createGame({host, session = false, onChange, onResult, clock = () => performance.now()}) {
+  const clients = new Map([[host.id, seat(host)]]);
+  let race = null, closed = false;
+  const running = () => race && race.phase !== 'finished';
+  const rider = id => race?.players.find(p => p.id === id);
+  const seats = () => [...clients.values()].slice(0, CAPACITY);
+  function status() {
+    const players = race?.players ?? seats();
+    return {
+      phase: running() ? 'running' : race ? 'finished' : 'lobby',
+      count: players.length, max: CAPACITY, names: players.map(p => p.name), spectate: true,
+    };
+  }
+  function broadcast(frame = false) {
+    const state = race ?? makeRace(seats().map(c => ({...c, online: online(c)})), clock(), false);
+    let spectators = 0;
+    for (const c of clients.values()) {
+      if (online(c) && !state.players.some(p => p.id === c.id && !p.dnf)) spectators++;
+    }
+    const players = state.players.map(p => ({
+      ...p, leftId: rival(state, p, 'left')?.id ?? null, rightId: rival(state, p, 'right')?.id ?? null,
+    }));
+    const data = JSON.stringify({type: 'state', state: {...state, players, hostId: host.id, session: !!session, spectators}});
+    for (const c of clients.values()) {
+      if (online(c) && (!frame || c.ws.bufferedAmount < 65536)) c.ws.send(data);
+    }
+  }
+  function changed() {
+    if (closed) return;
+    broadcast();
+    onChange?.();
+  }
+  function step(now) {
+    if (!running() || !advance(race, now)) return;
+    // Send the photo finish before the party changes rooms. A race cannot
+    // transition to finished a second time on another input, tick or close.
+    broadcast();
+    onResult?.({places: race.places.map(place => [...place]), participants: race.players.map(p => p.id)});
+    if (!closed) onChange?.();
+    return true;
+  }
+  function updateUser({id, name, avatar}) {
+    const client = clients.get(id);
+    if (closed || !client) return;
+    Object.assign(client, {name, avatar});
+    if (rider(id)) Object.assign(rider(id), {name, avatar});
+    changed();
+  }
+  function remove(client) {
+    clearTimeout(client.timeout);
+    if (closed || client.ws || !clients.delete(client.id)) return;
+    const p = rider(client.id);
+    if (running() && p && p.finishAt === null) {
+      p.dnf = true;
+      p.speed = 0;
+      if (step(clock())) return;
+    }
+    changed();
+  }
+  function disconnect(client, explicit) {
+    const p = rider(client.id);
+    client.ws = null;
+    if (p) p.online = false;
+    if (client.id !== host.id) {
+      // Reloading on a phone keeps the same horse and the single attack.
+      if (explicit || (race && !p) || (!race && !seats().includes(client))) return remove(client);
+      client.timeout = setTimeout(() => remove(client), 15000).unref();
+    }
+    changed();
+  }
+  function leave(user) {
+    const client = clients.get(user.id);
+    if (closed || !client) return;
+    const ws = client.ws;
+    disconnect(client, true);
+    ws?.close(4004);
+  }
+  function handle(client, msg) {
+    const error = message => send(client, {type: 'error', message});
+    if (msg.type === 'leave') return leave(client);
+    if (msg.type === 'start' || msg.type === 'lobby') {
+      if (client.id !== host.id) return error('Nur der Host darf das Rennen starten.');
+      if (running() || (session && race)) return;
+      const roster = [...clients.values()].filter(online).slice(0, CAPACITY);
+      race = msg.type === 'start' ? makeRace(roster, clock()) : null;
+      return changed();
+    }
+    if (!running() || (msg.type !== 'hit' && msg.type !== 'attack') || !rider(client.id)) return;
+    if (step(clock())) return;
+    const reason = ride(race, client.id, msg, client.rtt);
+    if (reason) error(reason);
+  }
+
+  function probe(client) {
+    if (!online(client) || !client.ws.ping || client.ws.bufferedAmount > 8192) return;
+    client.sent = clock();
+    client.ws.ping('galopp/' + client.sent);
+  }
+  function connect(ws, user) {
+    if (closed) return ws.close(4001);
+    const client = clients.get(user.id) ?? seat(user);
+    const old = client.ws;
+    clearTimeout(client.timeout);
+    client.ws = ws;
+    client.rtt = 0;
+    clients.set(client.id, client);
+    if (old && old !== ws) old.close(4002);
+    const samples = [];
+    ws.on('pong', raw => {
+      if (closed || client.ws !== ws || raw.toString() !== 'galopp/' + client.sent) return;
+      const delay = clock() - client.sent;
+      client.sent = null;
+      if (delay < 0 || delay > 500) return;
+      samples.push(delay);
+      if (samples.length > 5) samples.shift();
+      client.rtt = Math.min(...samples);
+    });
+    ws.on('error', () => {});
+    ws.on('close', () => {
+      if (!closed && client.ws === ws) disconnect(client, false);
+    });
+    ws.on('message', raw => {
+      if (closed || client.ws !== ws || raw.length > 512) return;
+      let msg;
+      try { msg = JSON.parse(raw); } catch { return; }
+      if (msg && typeof msg === 'object') handle(client, msg);
+    });
+    send(client, {type: 'welcome', id: client.id});
+    probe(client);
+    if (rider(user.id)) rider(user.id).online = true;
+    updateUser(user);
+  }
+  const frames = setInterval(() => {
+    if (running() && !step(clock())) broadcast(true);
+  }, 40).unref();
+  const probes = setInterval(() => {
+    for (const c of clients.values()) probe(c);
+  }, 2500).unref();
+  function close() {
+    closed = true;
+    clearInterval(frames);
+    clearInterval(probes);
+    for (const c of clients.values()) {
+      clearTimeout(c.timeout);
+      c.ws?.close(4001);
+    }
+    clients.clear();
+  }
+  return {connect, status, leave, updateUser, close};
+}

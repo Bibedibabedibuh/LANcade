@@ -48,11 +48,11 @@ function command(raw){
   return {input,ack:Number.isSafeInteger(msg.idRequest)?msg.idRequest:null}
 }
 
-export function createGame({host,onEnd,onChange}){
+export function createGame({host,onEnd,onChange,session=false,onResult}){
   const worker=launch()
   const channels=new Map(),clients=new Map()
-  let serial=0,stopped=false,exited=false,received=false
-  let status={phase:'lobby',count:1,names:[host.name],max:12,spectate:false,training:true}
+  let serial=0,stopped=false,exited=false,received=false,reported=false
+  let status={phase:'lobby',count:1,names:[host.name],max:12,spectate:false,training:!session}
   function close(){
     if(stopped)return
     stopped=true
@@ -84,6 +84,16 @@ export function createGame({host,onEnd,onChange}){
       onChange?.()
       return
     }
+    // The private worker supplies lobby IDs after settling all debts.
+    // Never forward this record to a browser or expose it via status().
+    if(key==='R'){
+      if(!session||reported)return
+      let result
+      try{result=JSON.parse(payload)}catch{return fail()}
+      reported=true
+      onResult?.(result)
+      return
+    }
     const ws=channels.get(Number(key))
     if(ws?.readyState!==1)return
     // Close slow connections instead of silently losing financial events.
@@ -95,7 +105,7 @@ export function createGame({host,onEnd,onChange}){
     if(worker.stdin.writableLength>512*1024)return fail()
     worker.stdin.write(JSON.stringify(message)+'\n')
   }
-  post({op:'init',id:host.id,name:host.name})
+  post({op:'init',id:host.id,name:host.name,session})
   function connect(ws,{id,name}){
     if(stopped||(!clients.has(id)&&clients.size>=32))return ws.close(4001)
     const old=clients.get(id)
