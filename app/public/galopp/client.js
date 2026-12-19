@@ -1,11 +1,12 @@
 import { Track } from './track.js'
 import { replay, silks } from './sprites.js'
+import { RaceMusic } from './music.js'
 
 const $=id=>document.getElementById(id)
 const party=window.parent.PARTY
 if(!party)location.replace('/')
 const track=new Track($('track'))
-const actions=['left','crop','right']
+const actions=['left','crop','jump','right']
 const sideButtons=['left','right']
 const time=ms=>(ms/1000).toFixed(2).replace('.',',')+' s'
 const text=(el,value)=>{ if(el.textContent!==value)el.textContent=value }
@@ -17,40 +18,60 @@ const markerMap=new Map()
 const buttons=Object.fromEntries(actions.map(id=>[id,$(id).querySelector('small')]))
 const impactCanvas=$('impact').querySelector('canvas'), impactLabel=$('impact').querySelector('strong')
 let id, state, received, socket, stopping=false, retry=0, retryTimer
-let watching=false, focusId, noticeTimer, nextBeat, lastSignal, lastBeat, lastCount, live=false
-let ctx, sound=true
+let watching=false, focusId, noticeTimer, nextBeat, lastSignal, live=false
+let sound=true,origin=null,practice=null,practiceTimer,practiceBeat=-1
+const music=new RaceMusic()
+const lamps=[...document.querySelectorAll('.beats i')]
 try { sound=localStorage.getItem('galopp.mute')!=='1' } catch {}
+music.enabled=sound
 $('audio').setAttribute('aria-pressed',String(sound))
-function soundOn(){
-  if(!sound)return
-  try{
-    ctx??=new (window.AudioContext||window.webkitAudioContext)()
-    if(ctx.state==='suspended')ctx.resume().catch(()=>{})
-  } catch {}
-}
-function tone(hz,duration=.08,volume=.04,to=hz,delay=0){
-  if(!sound||ctx?.state!=='running')return
-  const osc=ctx.createOscillator(), envelope=ctx.createGain(), start=ctx.currentTime+delay
-  osc.type='triangle'
-  osc.frequency.setValueAtTime(hz,start)
-  osc.frequency.exponentialRampToValueAtTime(to,start+duration)
-  envelope.gain.setValueAtTime(.0001,start)
-  envelope.gain.exponentialRampToValueAtTime(volume,start+.007)
-  envelope.gain.exponentialRampToValueAtTime(.0001,start+duration)
-  osc.connect(envelope).connect(ctx.destination)
-  osc.start(start)
-  osc.stop(start+duration+.01)
-}
-$('audio').onclick=()=>{
-  sound=!sound
+const soundOn=()=>music.unlock()
+const tone=(...args)=>music.effect(...args)
+function audio(on){
+  sound=on
+  music.mute(!on)
   $('audio').setAttribute('aria-pressed',String(sound))
   try { localStorage.setItem('galopp.mute',sound?'0':'1') } catch {}
-  soundOn()
-  tone(800)
+}
+$('audio').onclick=()=>{
+  audio(!sound)
+  if(!sound&&practice!==null)stopPractice()
   $('audio').blur()
 }
-window.addEventListener('keydown',soundOn,{once:true})
-window.addEventListener('pointerdown',soundOn,{once:true})
+window.addEventListener('keydown',soundOn)
+window.addEventListener('pointerdown',soundOn)
+function stopPractice(){
+  clearTimeout(practiceTimer)
+  practice=null
+  practiceBeat=-1
+  music.stop()
+  $('listen').setAttribute('aria-pressed','false')
+  $('listen').classList.remove('tick')
+  text($('listen').firstElementChild,'♫ Takt proben')
+  text($('listen').lastElementChild,'120 BPM')
+}
+function verdict(ms){
+  return Math.abs(ms)<=state.perfect?'Perfekt!':Math.abs(ms)<=state.window?'Im Takt!':ms<0?'Zu früh!':'Zu spät!'
+}
+function rehearse(){
+  if(state?.phase!=='lobby')return
+  const now=performance.now()
+  if(practice===null){
+    audio(true)
+    practice=now+250
+    music.sync(practice,state.interval,0,true)
+    $('listen').setAttribute('aria-pressed','true')
+    text($('listen').firstElementChild,'♫ Im Takt tippen')
+    practiceTimer=setTimeout(stopPractice,8500)
+    return
+  }
+  const n=Math.round((now-practice)/state.interval)
+  const ms=now-practice-n*state.interval
+  if(n===practiceBeat&&Math.abs(ms)<=state.window)return
+  practiceBeat=n
+  text($('listen').lastElementChild,verdict(ms))
+}
+$('listen').onclick=rehearse
 function notice(message,duration=0){
   clearTimeout(noticeTimer)
   $('notice').textContent=message
@@ -63,22 +84,30 @@ function send(data){
 function act(action){
   const button=$(action)
   if(!live||state?.phase!=='race'||watching||button.disabled)return
-  send(action==='crop'?{type:'hit'}:{type:'attack',side:action})
+  send(action==='crop'?{type:'hit'}:action==='jump'?{type:'jump'}:{type:'attack',side:action})
   button.classList.add('pressed')
   setTimeout(()=>button.classList.remove('pressed'),90)
 }
 function keys(){
   for(const key of actions){
-    const label=party?.keys?.label('galopp',key)||({left:'A',right:'D',crop:'Leertaste'})[key]
+    const label=party?.keys?.label('galopp',key)||({left:'A',right:'D',crop:'Leertaste',jump:'W'})[key]
     $(key).querySelector('kbd').textContent=label.split(' / ')[0]
     $(key).title=label
+    if($(key+'Key'))text($(key+'Key'),label.split(' / ')[0])
   }
 }
 keys()
 window.addEventListener('lancade-keys',keys)
 window.addEventListener('keydown',event=>{
-  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||!document.body.classList.contains('playing'))return
+  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey)return
   const key=party?.keys?.action('galopp',event.code)
+  if(!document.body.classList.contains('playing')){
+    if(state?.phase==='lobby'&&key==='crop'&&(practice!==null||event.target===$('listen'))){
+      event.preventDefault()
+      if(!event.repeat)rehearse()
+    }
+    return
+  }
   if(!actions.includes(key))return
   event.preventDefault()
   if(!event.repeat)act(key)
@@ -103,7 +132,7 @@ function panel(){
   if(finished)riders.sort(order)
   $('heading').textContent=finished?'Zieleinlauf':'Startboxen'
   $('seats').textContent=finished?'Zeit':riders.length+' / 12'
-  $('event').textContent=state.trackLength+' m · '+(finished?'Ergebnis':'Sprintrennen')
+  $('event').textContent=state.trackLength+' m · '+(finished?'Ergebnis':'Rhythmusrennen')
   $('riders').replaceChildren()
   for(const p of riders){
     const row=document.createElement('li')
@@ -121,6 +150,12 @@ function panel(){
   $('audience').hidden=!state.spectators
   $('audience').textContent=state.spectators+' am Zuschauen'
   $('rules').hidden=finished
+  $('listen').hidden=finished
+  const self=riders.find(r=>r.id===id)
+  $('recap').hidden=!finished||!self
+  if(finished&&self){
+    text($('recap'),self.perfects+' perfekt · Beste Serie '+self.bestCombo+' · '+self.cleared+' / '+state.hurdles.length+' Hürden')
+  }
   $('start').disabled=!host||!live
   $('start').hidden=!host||(finished&&state.session)
   $('start').textContent=finished?'Revanche':'Rennen starten'
@@ -141,6 +176,20 @@ function snapshot(next){
   state=next
   const player=state.players.find(p=>p.id===id&&!p.dnf)
   const playing=state.phase==='countdown'||state.phase==='race'
+  if(practice!==null&&state.phase!=='lobby')stopPractice()
+  // Estimate gate time in the local performance clock. Prefer prompt packets,
+  // slowly absorb clock skew, and keep the music and the rendered track together.
+  if(playing){
+    const estimate=received+state.startAt-state.now
+    const reset=origin===null||before?.startAt!==state.startAt
+    if(reset||Math.abs(estimate-origin)>350)origin=estimate
+    else origin+=Math.min(.06,(estimate-origin)*.15)
+    const distance=player?.distance??state.players[0]?.distance??0
+    music.sync(origin,state.interval,distance>=state.trackLength-200?2:distance>=state.trackLength/2?1:0,reset)
+  }else if(origin!==null){
+    origin=null
+    music.stop()
+  }
   watching=!player
   if(player)focusId=id
   else if(!state.players.some(p=>p.id===focusId&&!p.dnf)){
@@ -152,7 +201,7 @@ function snapshot(next){
     $('panel').hidden=playing
     $('hud').hidden=!playing
     $('stage').querySelector('.roomInvite')?.classList.toggle('gone',state.phase!=='lobby')
-    lastSignal=lastCount=lastBeat=null
+    lastSignal=null
     nextBeat=0
     markerMap.clear()
     $('markers').replaceChildren()
@@ -163,7 +212,6 @@ function snapshot(next){
       markerMap.set(p.id,dot)
       $('markers').append(dot)
     }
-    if(state.phase==='race')tone(950,.35,.08)
     if(state.phase==='finished'&&before?.phase==='race'){
       const tune=state.winners.includes(id)?[440,550,660,880,1100]:[660,550,440]
       tune.forEach((v,i)=>tone(v,.28,.085,v,i*.11))
@@ -172,12 +220,13 @@ function snapshot(next){
   }
   if(!playing)panel()
   if(!player||!playing)return
-  if(player.lastHitAt!=null&&player.lastHitAt!==before?.players.find(p=>p.id===id)?.lastHitAt){
-    tone(740,.12,.08,1250)
-    tone(1450,.13,.05,1590,.045)
-  }
+  const previous=before?.players.find(p=>p.id===id)
+  if(player.bonusAt!=null&&player.bonusAt!==previous?.bonusAt&&age(state.now,player.bonusAt)<150)
+    [880,1109,1320].forEach((hz,i)=>tone(hz,.14,.065,hz,i*.055))
+  if(player.jumpAt!=null&&player.jumpAt!==previous?.jumpAt&&age(state.now,player.jumpAt)<180)tone(350,.22,.07,1080)
+  if(player.clearAt!=null&&player.clearAt!==previous?.clearAt&&age(state.now,player.clearAt)<180)tone(1568,.22,.07)
   const signal=player.kickAt??-1
-  if(signal!==lastSignal&&lastSignal!=null&&age(state.now,signal)<200){
+  if(signal>=0&&signal!==lastSignal&&lastSignal!=null&&age(state.now,signal)<200){
     tone(220,.35,.12,80)
     tone(105,.22,.11,58,.12)
   }
@@ -189,6 +238,7 @@ function controls(focus,now,hot){
   visible($('actions'),playing)
   visible($('watch'),!playing)
   if(!playing){
+    $('jumpCue').hidden=true
     const seconds=Math.max(0,Math.ceil((state.endAt-now)/1000))
     text($('watch'),watching?'Zuschauen · '+focus.name:
       'Im Ziel · '+time(focus.finishAt-state.startAt)+' · Noch max. '+seconds+' s')
@@ -201,8 +251,24 @@ function controls(focus,now,hot){
   crop.classList.toggle('now',hot&&!blocked)
   crop.classList.toggle('bad',kick||stun)
   const launch=nextBeat<5&&focus.lastBeat<4
-  text(buttons.crop,stun?'Aus dem Takt':kick?'Austritt!':hot?'Jetzt!':launch?
-    'Starttakt '+(nextBeat+1)+' / 5':focus.hitCount+' Treffer')
+  const struck=age(now,focus.lastHitAt)<270
+  text(buttons.crop,stun?'Aus dem Takt':kick?'Austritt!':struck?'+'+(focus.bonusAt===focus.lastHitAt?2:1)+' Tempo':launch?
+    'Start '+(nextBeat+1)+' / 5':focus.hitCount+' Treffer')
+  const obstacle=state.hurdles[focus.nextHurdle], jump=$('jump')
+  const toFence=obstacle-focus.distance, ms=1000*toFence/Math.max(1,focus.speed)
+  const available=!blocked&&age(now,focus.jumpAt)>=state.jump.cooldown
+  const takeOff=available&&ms>=state.jump.late&&ms<=state.jump.early
+  const cleared=age(now,focus.clearAt)<1100
+  const crash=age(now,focus.crashAt)<800
+  jump.disabled=!available
+  jump.classList.toggle('now',takeOff)
+  jump.classList.toggle('near',ms<1900)
+  const approaching=ms<1850&&ms>state.jump.late&&available
+  text(buttons.jump,cleared?'Geschafft!':crash?'Gerissen!':age(now,focus.jumpAt)<state.jump.duration?'In der Luft':
+    takeOff?'Spring!':toFence<80?'In '+Math.ceil(toFence)+' m':focus.distance<state.trackLength/2?'Ab '+state.trackLength/2+' m':focus.cleared+' / '+state.hurdles.length)
+  visible($('jumpCue'),approaching)
+  text($('jumpCue'),takeOff?'↑ Spring!':'Hürde · '+Math.ceil(toFence)+' m')
+  $('jumpCue').classList.toggle('now',takeOff)
   for(const side of sideButtons){
     const target=state.players.find(p=>p.id===focus[side+'Id'])
     const protectedNow=target&&age(now,target.stunAt)<2000
@@ -233,15 +299,24 @@ function overlay(focus,now,hot){
   const count=countdown?Math.max(1,Math.ceil(-elapsed/1000)):0
   visible($('count'),countdown||elapsed<370)
   text($('count'),countdown?String(count):'Los!')
-  if(countdown&&count!==lastCount){ tone(420,.18,.07); lastCount=count }
-  if(!countdown&&hot&&lastBeat!==nextBeat){ tone(510,.095,.05); lastBeat=nextBeat }
+  const pulse=Math.round(elapsed/state.interval)
+  const delta=elapsed-pulse*state.interval
+  for(let i=0;i<lamps.length;i++){
+    const active=(pulse+7)%4===i
+    lamps[i].classList.toggle('lit',active)
+    lamps[i].classList.toggle('beat',active&&Math.abs(delta)<75)
+  }
+  text($('chain'),focus.combo?'Serie ×'+focus.combo:'120 BPM')
+  $('pulse').classList.toggle('fire',focus.combo>=8)
   const cue=$('cue'),kick=age(now,focus.kickAt)<600,stun=age(now,focus.stunAt)<800
-  const hit=age(now,focus.lastHitAt)<350
-  const message=stun?'Getroffen!':kick?'Daneben!':hit?'Tempo +1':hot?'Jetzt!':''
-  visible(cue,!!message&&elapsed>370&&focus.finishAt==null)
+  const hit=age(now,focus.lastHitAt)<285
+  const extra=age(now,focus.bonusAt)<390
+  const message=stun?'Getroffen!':kick?focus.crashAt===focus.kickAt?'Hürde gerissen!':verdict(focus.offset):
+    extra?'Serie! +2':hit?verdict(focus.offset):''
+  visible(cue,!!message&&elapsed>370&&focus.finishAt==null&&$('jumpCue').hidden)
   text(cue,message)
   cue.classList.toggle('bad',stun||kick)
-  cue.classList.toggle('ready',hot&&!hit)
+  cue.classList.toggle('ready',!kick&&!stun&&(extra||hit&&Math.abs(focus.offset)<=state.perfect))
   controls(focus,now,hot)
 
   // Both involved screens get the same side-view action cut-in.
@@ -261,11 +336,15 @@ function render(t){
   requestAnimationFrame(render)
   if(!state||document.hidden||!state.players.length)return
   const active=state.phase==='race'||state.phase==='countdown'
+  if(practice!==null){
+    const phase=(t-practice)/state.interval
+    $('listen').classList.toggle('tick',Math.abs(phase-Math.round(phase))*state.interval<=state.window)
+  }
   if(!active&&t-lastDraw<50)return
   lastDraw=t
   // Predict only the fraction between snapshots. A connection outage must
   // never create a second, local race or invent a finish.
-  const dt=Math.max(0,Math.min(active?105:Infinity,t-received))
+  const dt=Math.max(0,Math.min(active?105:Infinity,active?t-origin+state.startAt-state.now:t-received))
   const now=state.now+dt, elapsed=state.startAt==null?-3000:now-state.startAt
   const frame={...state,players:state.players.map(p=>({...p,
     distance:Math.max(0,Math.min(state.trackLength,p.distance+p.speed*dt/1000))}))}
@@ -309,6 +388,8 @@ function connect(){
   }
 }
 window.addEventListener('pagehide',()=>{
+  stopPractice()
+  music.close()
   stopping=true
   clearTimeout(retryTimer)
   socket?.close()

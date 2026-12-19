@@ -8,7 +8,8 @@
     lobby:{left:['Nach links','KeyA','ArrowLeft'],right:['Nach rechts','KeyD','ArrowRight'],
       jump:['Springen','Space','ArrowUp'],punch:['Faustschlag','KeyJ'],push:['Schubsen','KeyK'],
       throw:['Aufheben / Werfen','KeyE'],burp:['Rülpsen','KeyB'],fart:['Furzen','KeyF']},
-    galopp:{crop:['Gerte im Takt','Space'],left:['Jockey links','KeyA','ArrowLeft'],right:['Jockey rechts','KeyD','ArrowRight']},
+    galopp:{crop:['Gerte im Takt','Space'],left:['Jockey links','KeyA','ArrowLeft'],right:['Jockey rechts','KeyD','ArrowRight'],
+      jump:['Über die Hürde','KeyW','ArrowUp']},
     kickring:{...directions,play:['Schuss / Tackling','Space'],sprint:['Sprint','ShiftLeft','ShiftRight'],
       ranks:['Rangliste','KeyR'],pause:['Pause (Host)','KeyP']},
     dagebaem:{...directions,jump:['Springen','Space'],crouch:['Ducken','ShiftLeft','ShiftRight'],
@@ -39,6 +40,12 @@
     const base=defaults(game),seen=new Set()
     for(const id of Object.keys(base)){
       const pair=saved?.[id]
+      if(game==='galopp'&&id==='jump'&&!pair){
+        // Keep custom 1.5 controls, even when W or Up is already in use.
+        const free=['KeyW','ArrowUp','KeyJ','KeyK','KeyL','Enter','KeyF','ShiftRight'].filter(code=>!seen.has(code))
+        base.jump=[free[0],free[1]||null]
+        continue
+      }
       if(!Array.isArray(pair)||pair.length!==2||!valid(pair[0])||!(pair[1]===null||valid(pair[1])))return defaults(game)
       for(const code of pair.filter(Boolean)){
         if(seen.has(code))return defaults(game)

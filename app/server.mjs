@@ -85,7 +85,7 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
   if(!permitted(req))return fail(403,'Nur im lokalen Netz verfügbar.');
   if(req.method!=='GET' && req.method!=='HEAD')return fail(405,'GET erforderlich.');
   let path=req.url.split('?')[0];
-  if(path==='/__lancade' && local(req))return res.end('LANcade-1.5.0');
+  if(path==='/__lancade' && local(req))return res.end('LANcade-1.6.0');
   if(path==='/health')return res.end('OK');
   if(path.endsWith('/'))path+='index.html';
   const file=assets.get(path);
@@ -390,7 +390,7 @@ function failure(err){
   if(!automatic)return next();
   const timeout=AbortSignal.timeout(600);
   fetch('http://127.0.0.1:'+port+'/__lancade',{signal:timeout,redirect:'error'}).then(r=>r.text()).then(s=>{
-    if(s==='LANcade-1.5.0') {openBrowser('http://127.0.0.1:'+port+'/');setTimeout(()=>process.exit(0),100)}
+    if(s==='LANcade-1.6.0') {openBrowser('http://127.0.0.1:'+port+'/');setTimeout(()=>process.exit(0),100)}
     else next();
   },next);
 }

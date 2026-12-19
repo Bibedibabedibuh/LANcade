@@ -1,4 +1,4 @@
-﻿LANcade 1.5 für Windows 10 oder 11 (x64) mit .NET Framework 4.8
+﻿LANcade 1.6 für Windows 10 oder 11 (x64) mit .NET Framework 4.8
 Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz
 
 SO STARTET IHR
@@ -35,10 +35,16 @@ PARTY-SESSION
 
 GALOPP BLITZ
 
-Gerte oder Leertaste drücken, wenn die Blitzlinie die Pfeile erreicht.
-Zum Start kommen fünf Linien im gleichen Takt. Treffer geben Tempo.
-Auslassen kostet nichts. Schlägst du daneben, tritt dein Pferd aus,
+Vor dem Start „♫ Takt proben“ antippen, um die Musik zu hören und zu üben.
+Nach dem Countdown geht es mit 61 km/h auf die 1.600-Meter-Strecke.
+Ab dem ersten Blitz nach „Los!“ alle halbe Sekunde die Leertaste drücken
+oder auf „Gerte“ tippen. Die Musik bleibt durchgehend bei 120 BPM.
+Jeder achte Treffer in Folge gibt eine zusätzliche Tempostufe.
+Auslassen beendet die Serie. Schlägst du daneben, tritt dein Pferd aus,
 fällt etwas zurück und verliert eine Tempostufe.
+
+In der zweiten Hälfte warten acht Hürden. Bei „Spring!“ W oder ↑ drücken
+oder „Sprung“ antippen. Auch in der Luft im Takt weiterspielen.
 
 Einmal pro Rennen kannst du links (A oder ←) oder rechts (D oder →)
 den anderen Jockey auf die Reithose treffen. Dessen Pferd tritt aus

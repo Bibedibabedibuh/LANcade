@@ -22,6 +22,11 @@
         </div>
         <div id="count" hidden></div>
         <div id="cue" hidden></div>
+        <div id="pulse" aria-hidden="true">
+          <div class="beats"><i></i><i></i><i></i><i></i></div>
+          <span id="chain">120 BPM</span>
+        </div>
+        <div id="jumpCue" hidden></div>
         <div id="impact" hidden>
           <canvas width="156" height="82" aria-label="Gertenschlag am Jockey"></canvas>
           <strong></strong>
@@ -35,6 +40,10 @@
             <b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1H21L14 10H20L5 24 9 14H3Z"/></svg> Gerte <kbd></kbd></b>
             <small></small>
           </button>
+          <button id="jump">
+            <b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M2 19h20M12 16V4M5 11l7-7 7 7"/></svg> Sprung <kbd></kbd></b>
+            <small></small>
+          </button>
           <button id="right" class="strike">
             <b><kbd></kbd> Rechts <span>▶</span></b><small></small>
           </button>
@@ -43,17 +52,19 @@
     </div>
     <aside id="panel" hidden>
       <section>
-        <div class="eyebrow"><span id="event">520 m · Sprintrennen</span></div>
+        <div class="eyebrow"><span id="event">1.600 m · Rhythmusrennen</span></div>
         <div class="row"><h2 id="heading">Startboxen</h2><b id="seats"></b></div>
         <ol id="riders"></ol>
         <p id="audience" hidden></p>
         <div id="rules">
-          <p><span>1</span><em><b>Gerte im Takt</b><br>Triff die Blitzlinie zwischen den Pfeilen. Zum Start kommen fünf im gleichen Takt.</em></p>
-          <p><span>2</span><em><b>Treffer geben Tempo</b><br>Auslassen kostet nichts. Schlägst du daneben, tritt dein Pferd aus und verliert eine Stufe.</em></p>
-          <p><span>3</span><em><b>Ein Seitenhieb pro Rennen</b><br>Triff den Jockey links oder rechts, um ihn kurz aus dem Takt zu bringen.</em></p>
+          <p><span>1</span><em><b>Drück im Takt der Musik</b><br>Ab dem ersten Blitz nach „Los!“ mit <strong id="cropKey">Leertaste</strong> oder „Gerte“ jeden Schlag treffen. Acht in Folge geben eine Extra-Tempostufe.</em></p>
+          <p><span>2</span><em><b>Acht Hürden ab der zweiten Hälfte</b><br>Bei „Spring!“ <strong id="jumpKey">W</strong> oder „Sprung“ drücken. Auch in der Luft bleibt die Gerte im Takt.</em></p>
+          <p><span>3</span><em><b>Ein Seitenhieb pro Rennen</b><br>Mit „Links“ oder „Rechts“ bringst du den anderen Jockey aus dem Takt.</em></p>
         </div>
+        <div id="recap" hidden></div>
       </section>
       <footer>
+        <button id="listen" aria-pressed="false"><span>♫ Takt proben</span><b>120 BPM</b></button>
         <button id="start" disabled>Rennen starten</button>
         <button id="reset" hidden>Zurück zu den Startboxen</button>
         <button id="back" hidden>Zur Party-Lobby</button>

@@ -53,6 +53,16 @@ async function test(){
   await guest.reload()
   await guest.waitForSelector('[data-priority="0"][aria-pressed=true]')
   await snap(guest,'prio');await snap(host,'prio-host')
+  let guestRider
+  guest.on('websocket',ws=>{
+    if(!ws.url().endsWith('/socket/galopp'))return
+    let id
+    ws.on('framereceived',({payload})=>{
+      const m=JSON.parse(payload)
+      if(m.type==='welcome')id=m.id
+      if(m.type==='state')guestRider=m.state.players.find(p=>p.id===id)
+    })
+  })
   await host.click('#seriesStart')
   const h=host.frameLocator('iframe'),g=guest.frameLocator('iframe')
   await h.locator('#riders li').nth(1).waitFor()
@@ -70,7 +80,22 @@ async function test(){
   await g.locator('#crop').tap()
   await snap(host,'track')
   console.log('PASS playlist, priority, reconnect, gates, opponent hit and mobile controls')
-  await host.locator('#seriesStart').waitFor({timeout:75000})
+  // React to the start of the actual cue. A locator's automatic retry can
+  // otherwise poll as slowly as once per 500 ms and tap on the last frame.
+  const gameFrame=await (await guest.locator('iframe').elementHandle()).contentFrame()
+  await gameFrame.waitForFunction(()=>document.querySelector('#jump.now:enabled'),null,
+    {polling:'raf',timeout:75000})
+  await new Promise(resolve=>setTimeout(resolve,150))
+  assert.equal(guestRider.nextHurdle,0)
+  await g.locator('#jump.now:enabled').tap({timeout:300})
+  console.log('Touch jump at',guestRider.distance.toFixed(2),'m before fence at 880 m')
+  await g.locator('#jump small').filter({hasText:'Geschafft!'}).waitFor()
+  assert.ok(guestRider.cleared>=1)
+  assert.ok(guestRider.distance>800)
+  await snap(guest,'jump')
+  console.log('PASS mobile jump, second-half hurdle and server-confirmed clearance')
+  // Up to 115 seconds for the last rider, plus the results and room transition.
+  await host.locator('#seriesStart').waitFor({timeout:135000})
   await guest.locator('#series .totalScore').nth(1).waitFor()
   const scores=()=>host.locator('#series .totalScore').allTextContents()
   const before=await scores()

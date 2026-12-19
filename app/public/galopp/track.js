@@ -31,23 +31,31 @@ function label(ctx,text,color,x,y,size){
   ctx.fillText(text,round(x),round(y))
 }
 
-function horizon(w,h){
+function horizon(w,h,dusk=false){
   const c=tile(w,h), sky=c.createLinearGradient(0,0,0,h)
   const x=w*.5, y=h*.7, radius=h*.29
-  sky.addColorStop(0,'#5d56b8')
-  sky.addColorStop(.33,'#da779f')
-  sky.addColorStop(.7,'#ffb06a')
-  sky.addColorStop(1,'#ffed97')
+  sky.addColorStop(0,dusk?'#171346':'#5d56b8')
+  sky.addColorStop(.33,dusk?'#433589':'#da779f')
+  sky.addColorStop(.7,dusk?'#a556a1':'#ffb06a')
+  sky.addColorStop(1,dusk?'#ff8b89':'#ffed97')
   box(c,sky,0,0,w,h)
-  const rays=c.createRadialGradient(x,y,0,x,y,1.34*h)
-  rays.addColorStop(0,'#ffffa8')
-  rays.addColorStop(.29,'#ffb94b88')
+  if(dusk)for(let i=0;i<w/7;i++){
+    const sx=round(w*rnd(i*77+4)),sy=round(y*rnd(i*23+26))
+    box(c,i%3?'#ffc9ca':'#fff8df',sx,sy,1,1)
+    if(!(i%6)){
+      box(c,'#ffeebbbb',sx-1,sy,3,1)
+      box(c,'#ffeebbbb',sx,sy-1,1,3)
+    }
+  }
+  const rays=c.createRadialGradient(x,y,0,x,y,(dusk?.95:1.34)*h)
+  rays.addColorStop(0,dusk?'#ffd7af':'#ffffa8')
+  rays.addColorStop(.29,dusk?'#ff8b7188':'#ffb94b88')
   rays.addColorStop(1,'#ff826400')
   box(c,rays,0,0,w,h)
   for(let i=-Math.floor(radius);i<=radius;i++){
     const r=Math.sqrt(radius*radius-i*i)
     if(i>0&&i%5===0)continue
-    box(c,i<radius*.42?'#ffffbd':'#ffe987',x-r,y+i,r*2,1)
+    box(c,dusk?'#ffb091':i<radius*.42?'#ffffbd':'#ffe987',x-r,y+i,r*2,1)
   }
   for(let i=0;i<38;i++){
     const a=round(w*rnd(3*i+14)), b=round(h*(.08+rnd(i*7+123)*.58))
@@ -66,10 +74,12 @@ function horizon(w,h){
       const crest=h*(.84+.058*j-gap*(.23-.05*j))
         +sin(i*.042+j*7)*4+sin(i*.17+.31*j)*2+sin(i*.39)*1
       const lit=sin(i*.042+3.1*j)<0
-      box(c,[lit?'#cd687d':'#e17a7a',lit?'#a45478':'#c36880',lit?'#5c477a':'#825181'][j],i,crest,1,h)
+      const ridge=dusk?[lit?'#a24887':'#cc5b87',lit?'#6c4084':'#844781',lit?'#332766':'#483575']:
+        [lit?'#cd687d':'#e17a7a',lit?'#a45478':'#c36880',lit?'#5c477a':'#825181']
+      box(c,ridge[j],i,crest,1,h)
       if(j===2){
         const tree=round(4*rnd(i*11))+1
-        box(c,'#48365d',i,crest-tree,1,tree+2)
+        box(c,dusk?'#21194e':'#48365d',i,crest-tree,1,tree+2)
       }
     }
   }
@@ -169,17 +179,18 @@ function bolt(c,x,y,k){
 }
 
 function stripe(c,x,y,half,k,light){
-  const col=light?yellow:'#53f8ee'
+  const col=light?'#ffffa0':'#53f8ee'
   c.save()
   c.globalAlpha=.23
   box(c,col,x-half,y-k*.75,half*2,k*1.5)
   c.globalAlpha=.45
   box(c,col,x-half,y-k*.48,half*2,k*.96)
   c.globalAlpha=1
-  box(c,col,x-half,y-k*.3,half*2,k*.6)
+  box(c,'#082c55',x-half,y-k*.37,half*2,Math.max(1,k*.74))
+  box(c,col,x-half,y-k*.26,half*2,Math.max(1,k*.52))
   box(c,'white',x-half,y-k*.1,half*2,Math.max(1,k*.2))
   for(const sign of [-1,1]){
-    const u=x+sign*half*.72
+    const u=x+sign*half*.74
     for(let i=2;i>=0;i--){
       const w=k*(1+i*.16)
       polygon(c,[col,ink,'white'][i],u-w,y,u,y-w,u+w,y,u,y+w)
@@ -187,6 +198,83 @@ function stripe(c,x,y,half,k,light){
     if(k>4)bolt(c,u,y,k*.86)
   }
   c.restore()
+}
+
+// A pair of fixed timing brackets frame the moving lightning marks. They
+// contract towards each other on the beat, independent of the speed level.
+function beatTarget(c,center,ground,lane,size,pulse,hot){
+  const col=hot?yellow:'#e9ffff'
+  for(const sign of [-1,1]){
+    const dx=lane*.5*sign, tip=center+dx*(.94-pulse*.06)
+    const x=tip+sign*14*size, h=(12+3*pulse)*size
+    box(c,ink,x,ground-4*size,8*size*sign,8*size)
+    box(c,col,x,ground-1.5*size,7*size*sign,3*size)
+    polygon(c,ink,x+3*sign,ground-h-5,tip-4*sign,ground,x+3*sign,ground+h+5)
+    polygon(c,col,x+sign,ground-h,tip,ground,x+sign,ground+h)
+    if(pulse>0){
+      c.save()
+      c.globalAlpha=pulse
+      box(c,'#fff',x+11*size*sign,ground-2*size,8*size*sign,4*size)
+      c.restore()
+    }
+  }
+}
+
+// Each lane has its own rail, so a crash only knocks down one section.
+// Pre-paint the three versions once even when twelve riders are in view.
+function buildFence(focus,lit){
+  const c=tile(174,56)
+  const paint=lit?yellow:focus?'#ff3e73':'#c52358'
+  const trim=lit?'#ff8b23':'#9e1d49'
+  for(const x of [7,167]){
+    box(c,ink,x-6,9,13,46)
+    box(c,cream,x-4,9,9,43)
+    box(c,paint,x-4,15,9,8)
+    box(c,paint,x-4,40,9,7)
+    box(c,ink,x-7,50,15,6)
+    box(c,trim,x-5,50,11,4)
+    box(c,ink,x-7,8,15,8)
+    box(c,paint,x-5,9,11,5)
+    box(c,cream,x-4,9,9,2)
+  }
+  box(c,ink,6,43,162,7)
+  box(c,trim,8,45,158,3)
+  box(c,ink,5,30,164,12)
+  box(c,cream,7,32,160,8)
+  for(let i=0;i<8;i++){
+    const x=11+20*i
+    polygon(c,paint,x+5,32,x+15,32,x+10,40,x,40)
+    box(c,trim,x,39,11,1)
+  }
+  if(focus)for(const x of [20,154]){
+    // Two forward arrows are deliberately unlike the round rhythm targets.
+    box(c,ink,x-10,1,21,30)
+    box(c,lit?yellow:'#ff477b',x-8,3,17,26)
+    for(const y of [6,16]){
+      polygon(c,lit?ink:cream,x-6,y+6,x,y,x+6,y+6,x+6,y+11,x,y+5,x-6,y+11)
+    }
+  }
+  return c.canvas
+}
+const fenceTiles=[buildFence(false,false),buildFence(true,false),buildFence(true,true)]
+function hurdle(c,x,y,span,k,mode,crash){
+  box(c,'#3d1c4188',x-span*.48,y-2*k,.96*span,5*k)
+  if(crash>=0&&crash<1350){
+    // A fallen crossbar and flying splinters read even during the recoil.
+    for(const sign of [-1,1]){
+      const end=x+sign*span*.46
+      const dx=sign*span*.10
+      polygon(c,ink,end,y-31*k,end+dx*.2,y-22*k,x+dx,y+4*k,x+dx,y-4*k)
+      polygon(c,'#ff4962',end,y-28*k,end,y-23*k,x+dx,y+2*k,x+dx,y-2*k)
+      for(let j=1;j<=6;j++){
+        const t=Math.min(1,crash/460)
+        const py=y-(1-t)*(10+4*j+110*t)*k
+        box(c,j%2?cream:yellow,x+sign*span*(j*.041+t*.22),py,6*k,3*k)
+      }
+    }
+  }else{
+    c.drawImage(fenceTiles[mode],round(x-span*.5),round(y-56*k),round(span),round(56*k))
+  }
 }
 
 export class Track {
@@ -203,6 +291,7 @@ export class Track {
     this.top=round(this.h*.31)
     this.c.imageSmoothingEnabled=false
     this.bg=horizon(this.w,this.top)
+    this.dusk=horizon(this.w,this.top,true)
   }
   draw(state,focus,now,beat,hot){
     const {w,h,c,top}=this
@@ -221,6 +310,12 @@ export class Track {
     const Z=d=>12/(12+d-distance)
     const start=Z(4)
     c.drawImage(this.bg,0,0)
+    const dusk=clamp((distance/trackLength-.32)*1.6,0,1)
+    if(dusk){
+      c.globalAlpha=dusk
+      c.drawImage(this.dusk,0,0)
+      c.globalAlpha=1
+    }
     box(c,'#3f985a',0,top,w,h-top)
     // Low-res dirt strips and individual lane dashes scroll in world space.
     for(let y=top+1;y<h;y++){
@@ -249,6 +344,11 @@ export class Track {
       const col=dirt?(j%2?'#ffcd866e':'#772f3b69'):(j%2?'#c9ee67':'#5d9040')
       box(c,col,x,y,Math.max(1,4*z),Math.max(1,z))
     }
+    if(dusk){
+      c.globalAlpha=.22*dusk
+      box(c,'#311453',0,top,w,h-top)
+      c.globalAlpha=1
+    }
     // Distant terraces and banks of floodlights.
     for(const sign of [-1,1]){
       const limit=sign>0?right:left
@@ -260,6 +360,13 @@ export class Track {
         const a=sign>0?x:x-134*zoom
         c.drawImage(grandstand,round(a),round(Y(z)-98*zoom),round(134*zoom),round(78*zoom))
         tower(c,x,Y(z)-18*zoom,2.3*zoom)
+        if(trackLength-distance<200&&zoom>.19&&running){
+          const flash=Math.floor(now/150)+sign+d
+          const fx=a+(9+113*rnd(flash*11))*zoom,fy=Y(z)-(43+24*rnd(flash*3))*zoom
+          const length=(2+6*(1-now%150/150))*zoom
+          box(c,cream,fx-length,fy-zoom,length*2,2*zoom)
+          box(c,'white',fx-zoom,fy-length,2*zoom,length*2)
+        }
       }
     }
     // White double rails, stride posts and flags.
@@ -299,25 +406,32 @@ export class Track {
       box(c,yellow,a,Y(fin)-190*z,b-a,20*z)
       label(c,'ZIEL',ink,center,Y(fin)-180*z,20*z)
     }
-    if(!focus.dnf&&focus.finishAt==null&&phase!=='finished'){
-      const speed=10+.55*focus.level
-      for(let i=Math.min(beat+4,state.beats.length-1);i>=beat;i--){
-        const t=state.beats[i]-Math.max(0,elapsed)
-        if(t < -state.window||i<=focus.lastBeat||t>3600||t*speed/1000>trackLength-distance)continue
-        const z=12/(12+Math.max(0,t)*speed/1000)
-        stripe(c,center,Y(z),lane*z*.488,14*size*z,i===beat&&hot)
-      }
-      if(!lobby){
-        const pulse=hot?yellow:'#fff8df'
+    const aimed=!focus.dnf&&focus.finishAt==null&&phase!=='finished'
+    const speed=focus.cruise
+    const next=state.hurdles[focus.nextHurdle]
+    const eta=(next-distance)*1000/speed
+    const canJump=aimed&&focus.speed>=speed&&eta>=state.jump.late&&eta<=state.jump.early&&
+      (focus.jumpAt==null||now-focus.jumpAt>=state.jump.cooldown)
+    if(aimed){
+      if(eta>0&&eta<2800){
+        // The narrow edge bands bracket the actual takeoff window. They meet
+        // the rider at its leading edge and slide past at the last safe jump.
+        const far=Z(next-speed*state.jump.late/1000)
+        const near=Z(Math.max(distance-3,next-speed*state.jump.early/1000))
         for(const sign of [-1,1]){
-          const dx=lane*.5*sign
-          const x=center+dx*1.06,tip=center+dx*.92
-          const k=14*size
-          polygon(c,ink,x+3*sign,ground-k-4,tip-3*sign,ground,x+3*sign,ground+k+4)
-          polygon(c,pulse,x+sign,ground-k,tip,ground,x+sign,ground+k)
-          box(c,ink,x,ground-3,7*size*sign,6)
-          box(c,pulse,x,ground-1,6*size*sign,2)
+          const l=sign*lane
+          polygon(c,canJump?'#ffde30':'#fc4381',center+.42*l*near,Y(near),center+.49*l*near,Y(near),
+            center+.49*l*far,Y(far),center+.42*l*far,Y(far))
         }
+      }
+      // Keep the accepted mark on the ground until it visibly crosses the
+      // target. The signed time offset also carries missed marks behind us.
+      for(let i=Math.min(beat+4,state.beats.length-1);i>=Math.max(0,beat-1);i--){
+        const t=state.beats[i]-Math.max(0,elapsed)
+        const ahead=t*speed/1000
+        if(ahead< -5||ahead>trackLength-distance)continue
+        const z=12/(12+ahead)
+        stripe(c,center,Y(z),lane*z*.488,14*size*z,i===beat&&hot||i===focus.lastBeat)
       }
     }
     if(distance<6.4){
@@ -328,26 +442,52 @@ export class Track {
         gate(c,x,Y(start),size*start,lane/size,open,p.lane+1)
       }
     }
-    const order=players.slice().sort((a,b)=>b.distance-a.distance)
+    const order=players.slice()
+    // A rail occludes anyone who has crossed it, behind the horse otherwise.
+    for(const [index,d] of state.hurdles.entries()){
+      if(d-distance>=-5&&d-distance<=76)order.push({distance:d,fence:index})
+    }
+    order.sort((a,b)=>b.distance-a.distance)
     for(const p of order){
       if(p.dnf||p.distance-distance< -5)continue
       const z=Z(p.distance)
+      if(p.fence!=null){
+        for(const racer of players){
+          const x=X(laneX(racer.lane),z)
+          if(x+lane*z*.5<0||x-lane*z*.5>w)continue
+          const lit=canJump&&focus.nextHurdle===p.fence
+          const mode=racer===focus?(lit?2:1):0
+          const crash=racer.nextHurdle===p.fence+1&&racer.crashAt!=null?now-racer.crashAt:-1
+          hurdle(c,x,Y(z),lane*z,z*size,mode,crash)
+        }
+        continue
+      }
       const k=z*size,x=X(laneX(p.lane),z),y=Y(z)
       if(x+50*k<0||x-50*k>w||y>h+110*k)continue
       const moving=running&&p.finishAt==null
       const kicking=p.kickAt!=null&&now-p.kickAt<600
       const stun=p.stunAt!=null&&now-p.stunAt<800
-      oval(c,'#40223388',x,y-4*k,30*k,8*k)
-      if(moving){
+      const progress=p.jumpAt==null?Infinity:(now-p.jumpAt)/state.jump.duration
+      const height=progress>0&&progress<1?4*progress*(1-progress):0
+      const body=y-50*k*height
+      const landing=progress>=1&&progress<1.38?(progress-1)/.38:0
+      oval(c,height?'#40223355':'#40223388',x,y-4*k,(kicking?29:24-height*5)*k,7*k)
+      if(moving&&!height){
         for(let i=0;i<10;i++){
           const s=(now/420+i/10)%1
           const q=(i%2?-1:1)*k
           const r=(2+s*(kicking?10:4))*k
           box(c,i%3?'#ffc775a1':'#ffeba2ab',x+q*(11+s*24),y+9*s*k-sin(s*3)*(kicking?19:8)*k,r,r*.75)
         }
+        if(landing)for(let i=0;i<18;i++){
+          const dx=(i%2?1:-1)*(10+landing*(12+i*2))
+          const dy=sin(landing*Math.PI)*(5+i%6*3)
+          const s=(1-landing)*8*k
+          box(c,i%3?'#ffd298ca':'#fff0c8ca',x+dx*k,y-dy*k,s,s*.8)
+        }
       }
       c.save()
-      c.translate(round(x),round(y))
+      c.translate(round(x),round(body))
       if(stun)c.rotate(sin(now*.036)*.12)
       if(!p.online)c.globalAlpha=.6
       c.drawImage(horse(p,now,moving),round(-56*k),round(-114*k),round(112*k),round(122*k))
@@ -355,7 +495,7 @@ export class Track {
       if(stun||kicking){
         for(let i=0;i<4;i++){
           const a=now/115+i*Math.PI*.5
-          const xx=x+Math.sin(a)*23*k, yy=y-(113+Math.cos(a)*4)*k
+          const xx=x+Math.sin(a)*23*k, yy=body-(113+Math.cos(a)*4)*k
           const col=stun?yellow:'#ff5d43'
           box(c,col,xx-k,yy-3*k,2*k,7*k)
           box(c,col,xx-3*k,yy-k,7*k,2*k)
@@ -364,13 +504,17 @@ export class Track {
       }
       if(focus!==p&&z>.36&&Math.abs(center-x)>42*size){
         const text=p.name.length>9?p.name.substring(0,8)+'…':p.name
-        const width=7*text.length+10, py=y-123*k
+        const width=7*text.length+10, py=body-123*k
         if(x<0||x>w)continue
         const nx=clamp(x,width/2,w-width/2)
         box(c,ink,nx-width/2,py-7,width,14)
         box(c,silks[p.avatar][0],nx-width/2,py+7,width,2)
         label(c,text,'#fff',nx,py,11)
       }
+    }
+    if(aimed&&!lobby){
+      const pulse=Math.max(0,1-Math.abs(elapsed-(state.beats[beat]??Infinity))/state.window)
+      beatTarget(c,center,ground,lane,size,pulse,hot)
     }
     if(focus.finishAt!=null&&now-focus.finishAt<2300){
       for(let i=0;i<88;i++){

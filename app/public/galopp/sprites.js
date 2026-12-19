@@ -25,17 +25,38 @@ export function tile(width,height) {
   return image.getContext('2d')
 }
 
+// Hock and hoof positions through one stride, viewed along the track.
+// The two hind feet land in sequence, push back together, then fold up
+// behind the horse while the forelegs take its weight. Coordinates are
+// measured from the track, so the planted hoof stays put as the hip rises.
+const stride = [
+  // hock x/y, hoof x/y, exposed sole
+  [10,78,  6, 86,0], [ 8,81, 6, 95,0], [ 9,85, 8,102,0],
+  [10,88, 11,106,0], [12,87,14,104,0], [14,82,17, 94,1],
+  [14,78, 17, 81,1], [13,77,14, 75,1], [12,77, 9, 79,0]
+]
+const hurdle = [
+  [ 9,85, 9,103,0], [11,88,13,106,0], [13,85,15,101,0],
+  [13,80,16, 92,1], [14,76,15, 82,1], [13,76,10, 78,1],
+  [12,78, 7, 85,0], [ 9,81, 6, 96,0], [ 9,85, 9,103,0]
+]
+const {sin,cos,round}=Math
+function sample(keys,t){
+  const i=Math.floor(t), f=t-i
+  return keys[i].map((n,j)=>round(n+(keys[(i+1)%keys.length][j]-n)*f))
+}
 function paint(id,frame,pose,arm){
   const ctx=tile(112,122)
   ctx.translate(56,7)
-  const phase=frame*tau/12
-  const run=pose==='run'
-  const kick=pose==='kick'?Math.sin(frame*Math.PI/8):0
-  const rear=Math.round(12*kick)
-  const sway=run?Math.round(Math.sin(phase)*2):0
-  const bounce=run?Math.round(2*Math.cos(phase)):0
-  const body=bounce-rear
-  const rider=bounce*2-Math.round(4*kick)+(run?1:Math.round(Math.sin(phase)))
+  const run=pose==='run', hop=pose==='jump', buck=pose==='kick'
+  const phase=frame*tau/(run?18:hop?16:12)
+  const kick=buck?Math.max(0,sin(phase/2)):0
+  const lift=hop?Math.max(0,sin(phase/2)):0
+  const sway=run?round(sin(phase-.9)):0
+  const hip=run?round(3.6*sin(phase-.86)+.9*cos(2*phase))
+    :round(2*lift*cos(phase)-10*kick)
+  const rider=run?round(2.8*sin(phase-1.42)-.7)
+    :round((hop?-5*lift:buck?-4*kick:sin(phase)))
   const [chestnut,dark,fur,gloss,shine,black,mane]=coats[id%4]
   const [base,shade,rim]=silks[id]
   const r=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
@@ -55,96 +76,140 @@ function paint(id,frame,pose,arm){
       ctx.restore()
     }
   }
-  // The far legs are seen through the gap between the hocks.
-  halves(sign=>{
-    const toe=run?Math.round(5*Math.sin(phase+sign*1.35)):0
-    r(ink,3,68,6,26+toe)
-    r(chestnut,4,72,3,17+toe)
-    r(dark,4,78,2,7+toe)
-    r(black,2,90+toe,7,4)
-  })
-  halves(sign=>{
-    // Gallop with a brief flight phase. A kick thrusts both hooves towards camera.
-    const cycle=run?phase+sign*1.06:0
-    const lift=run?Math.round(17*(1+Math.sin(cycle))*.5):0
-    const knee=12+(run?Math.round(3*Math.cos(cycle)):0)
-    const ky=88-Math.round(.55*lift)-rear
-    const toe=knee+(run?Math.round(4*Math.sin(cycle+.8)):1)+Math.round(14*kick)
-    const ty=102-lift-Math.round(47*kick)
-    p(ink,7,65+body,20,61+body,knee+5,ky,knee+2,ky+4,knee-4,ky+3,6,75+body)
-    p(chestnut,10,67+body,18,64+body,knee+3,ky,knee-3,ky,8,74+body)
-    p(fur,13,78+body,17,69+body,knee+3,ky-2,knee,ky)
-    p(ink,knee-4,ky,knee+4,ky,toe+4,ty+1,toe-3,ty+2)
-    p(chestnut,knee-2,ky,knee+2,ky,toe+2,ty,toe-1,ty)
-    if(kick<.4) {
-      r(ink,toe-4,ty-1,9,6)
-      r('#53435b',toe-3,ty,6,2)
-      r(silver,toe-2,ty-4,4,3)
-      r(paper,toe+1,ty-4,1,3)
-    }
-  })
-  ctx.save()
-  ctx.translate(sway,body)
-  // Ears, bridle and the raised front of the saddle.
-  halves(()=>{
-    p(ink,0,45,7,27,17,21,17,32,14,39,20,50,24,66,2,74)
-    p(fur,8,39,15,25,15,33,12,39,17,45,18,58,8,56)
-    p(chestnut,11,35,14,28,13,34)
-    r(black,15,39,3,11)
-    r(gold,16,42,2,3)
-    p(ink,10,41,20,43,23,53,24,62,20,72,10,67)
-    p(shade,11,43,19,45,22,55,22,63,18,69,12,67)
-    r(gold,21,57,1,7)
-    r(base,19,50,2,8)
-  })
-  // Chestnut haunches with warm rim lighting.
-  halves(sign=>{
-    p(ink,-1,50,13,47,19,51,23,59,23,71,20,77,15,82,9,82,2,77,-1,78)
-    p(chestnut,-1,51,12,49,18,52,21,59,21,71,17,78,11,80,5,76,0,73)
-    p(dark,0,53,14,50,18,53,21,60,21,69,17,74,9,75,3,69)
-    p(fur,0,54,10,50,17,53,20,59,20,66,16,70,10,71,4,67)
-    p(gloss,5,55,13,52,18,56,19,61,17,64,10,64,6,61)
-    p(shine,9,55,15,54,17,56,12,56,10,59,8,58)
-    if(sign>0)r(shine,20,60,1,8)
-    p(dark,2,58,6,62,7,67,4,64)
-    r(gloss,17,69,2,1)
-    r(fur,16,71,2,1)
-  })
-  p(ink,-18,47,18,47,15,54,8,57,-8,57,-15,54)
-  p('#702b33',-15,47,15,47,11,53,6,55,-6,55,-11,53)
-  r('#c86c43',-9,52,18,1)
-  // Tail is a chain with increasing lateral lag towards the tip.
-  const trail=[]
-  for(let i=0;i<15;i++){
-    const t=i/14
-    const wave=Math.sin(phase-t*3)*(run?10:4)
-    const x=Math.round(t*(wave-3)-kick*24*t)
-    const y=59+Math.round(t*(39-15*kick-(run?4:0)))
-    trail.push([x,y,i===14?1:i<3?4:i<8?6:5])
+  // Draw a tapered bone between two articulated joints.
+  function segment(c,x,y,u,v,a,b){
+    const len=Math.hypot(u-x,v-y)||1
+    const dx=(v-y)/len, dy=(x-u)/len
+    p(c,x-dx*a,y-dy*a,x+dx*a,y+dy*a,u+dx*b,v+dy*b,u-dx*b,v-dy*b)
   }
-  for(const [x,y,w] of trail)r(ink,x-w-1,y-1,w*2+2,6)
-  for(const [x,y,w] of trail){r(black,x-w,y,w*2,4);r(mane,x-w+1,y,2,4)}
-  r(dark,-3,60,5,2)
+  // The farther knees fold underneath the chest during the flight phase.
+  halves(sign=>{
+    const a=phase+sign*.47
+    const bend=hop?Math.max(0,sin(Math.min(Math.PI,frame*Math.PI/12)))
+      :run?(1+cos(a-2.2))/2:0
+    const x=5+(run?round(2*sin(a)):0), y=82-round(10*bend)
+    const toe=4+round(3*bend), foot=94-round(18*bend)
+    segment(ink,6,63,x,y,4,3)
+    segment(chestnut,6,62,x,y,3,1)
+    segment(ink,x,y-2,toe,foot,2.7,1.9)
+    segment(dark,x,y,toe,foot,1.3,1)
+    r('#927a86',toe-1,foot-7,3,4)
+    r(ink,toe-3,foot-4,6,5)
+    r('#60526a',toe-2,foot-3,4,2)
+  })
+  const shoes=[]
+  halves(sign=>{
+    const lead=sign===1?1.35:0
+    let [x,y,toe,foot,sole]=run?sample(stride,(frame/2+stride.length-lead)%stride.length)
+      :hop?sample(hurdle,Math.max(0,frame/2-lead*.46)):[10,85,10,106,0]
+    if(buck){
+      x+=round(7*kick)
+      y-=round(18*kick)
+      toe+=round(15*kick)
+      foot-=round(49*kick)
+      sole=kick>.35
+    }
+    const root=10+sign*sway
+    // Thigh tapers into the hock, narrower cannon, fetlock and pale sock.
+    segment(ink,root,62+hip,x,y,6.7,3.8)
+    segment(chestnut,root,62+hip,x,y,5.6,2.6)
+    segment(dark,root+1,64+hip,x+1,y-1,4,1.7)
+    segment(fur,root+3,64+hip,x+2,y-2,2,1)
+    r(ink,x-3,y-3,7,5)
+    r(chestnut,x-2,y-3,5,4)
+    r(fur,x,y-3,2,2)
+    if(!sole||foot>y+3){
+      segment(ink,x,y,toe,foot-2,3.2,2.45)
+      segment(chestnut,x,y,toe,foot-2,2.1,1.6)
+      segment(dark,x+1,y,toe+1,foot-3,1.2,.7)
+    }else{
+      segment(ink,x,y,toe,foot,3.4,2.8)
+      segment(chestnut,x,y,toe,foot,2,2)
+    }
+    if(!sole){
+      r(ink,toe-3,foot-9,6,7)
+      r(silver,toe-2,foot-8,4,5)
+      r(paper,toe,foot-8,2,4)
+      p(ink,toe-3,foot-4,toe+3,foot-4,toe+4,foot+1,toe-4,foot+1)
+      r('#6b5264',toe-2,foot-3,5,2)
+      r('#d79b72',toe+1,foot-3,2,1)
+    }else shoes.push([toe*sign,foot-2])
+  })
+  // One side of the poll peeks out beyond the rider's shoulder.
+  ctx.save()
+  ctx.translate(-sway,run?round(2*sin(phase+.6)):round(3*kick+lift))
+  p(ink,-7,15,-14,13,-20,5,-20,13,-18,17,-20,20,-17,27,-11,38,8,39,12,24,7,16)
+  p(fur,-7,17,-15,14,-19,9,-18,14,-16,17,-18,21,-12,30,-4,30)
+  p(chestnut,-19,10,-16,14,-17,15)
+  p(gloss,-17,17,-15,15,-11,17,-14,21,-17,23)
+  p(black,-15,15,-10,12,-2,19,-1,36,-11,21,-15,23)
+  r(chestnut,-19,19,6,2)
+  r(gold,-18,19,2,2)
   ctx.restore()
-  if(kick>.35) halves(()=>{
-    ctx.translate(13+Math.round(14*kick),102-Math.round(47*kick))
+  // Athletic croup and long, converging haunches. The saddle and pelvis
+  // follow the hip, with a slight roll between the leading and trailing legs.
+  ctx.save()
+  ctx.translate(sway,hip)
+  halves(sign=>{
+    const roll=run?round(sign*1.5*sin(phase)):0
+    p(ink,-1,38,12,38,16,45,17,56,17,64,15,70,12,75+roll,7,75+roll,2,70,-1,69)
+    p(chestnut,0,45,10,44,15,53,16,62,14,69,11,73+roll,8,73+roll,3,66)
+    p(dark,0,50,12,50,15,55,15,64,12,70+roll,8,69+roll,4,64)
+    p(fur,0,52,10,50,14,55,15,61,12,67+roll,8,66+roll,4,62)
+    p(gloss,3,54,10,52,13,56,12,60,8,63,5,60)
+    p(shine,6,55,10,54,12,56,9,56,7,58,5,58)
+    p(dark,2,56,6,62,5,66,2,63)
+    if(sign>0)r(shine,15,57,1,6)
+    p(gloss,14,63,13,68,11,70,12,67)
+    p(ink,0,40,13,41,16,47,15,52,8,54,0,54)
+    p('#702b33',0,42,12,43,14,49,10,51,0,52)
+    r('#df814b',0,50,10,1)
+  })
+  // A tapered tail streams back, with delayed ripples toward the free end.
+  const trail=[]
+  for(let i=0;i<20;i++){
+    const t=i/19
+    const wave=sin(phase-3.6*t)*(run?8:3)
+    const x=round(t*(wave-1)-t*t*(kick*23+lift*17))
+    const y=55+round(t*(35-kick*15-lift*12-(run?10+4*cos(phase-t*2):0)))
+    const width=i>16?1:i<3?2:i<9?4:i<14?3:2
+    trail.push([x,y,width])
+  }
+  for(const [x,y,w] of trail)r(ink,x-w-1,y-1,w*2+2,5)
+  for(const [x,y,w] of trail){
+    r(black,x-w,y,w*2,3)
+    r(mane,x-w+1,y,1,3)
+    if(w>2)r(mane,x+1,y,1,2)
+  }
+  r(dark,-2,56,4,2)
+  ctx.restore()
+  // Rear-facing soles only appear when the legs fold or kick towards us.
+  for(const [x,y] of shoes){
+    ctx.save()
+    ctx.translate(x,y)
+    const scale=buck?.8+.2*kick:.57
+    ctx.scale(scale,scale)
     r(ink,-7,-6,14,13);r(ink,-5,-8,10,17)
     r('#927b8b',-5,-5,10,11);r('#dab99e',-4,-6,8,2)
     r('#493445',-3,-3,6,7);r(ink,-1,0,2,6)
     r(paper,-5,-4,2,4);r(ink,-5,2,2,2);r(ink,3,2,2,2)
-  })
+    ctx.restore()
+  }
   ctx.save()
-  ctx.translate(-sway,rider)
-  // Jockey seen from behind. Folded knees, dark boots and brass stirrups.
+  ctx.translate(sway,rider)
+  // Narrow racing saddle, breeches, bent knees and brass stirrups.
   halves(()=>{
-    p(ink,-1,35,12,35,20,40,22,47,19,54,17,48,14,47,11,51,-1,51)
-    p('#9485ac',0,37,11,37,18,41,20,46,19,49,15,45,11,49,0,49)
-    p(silver,1,37,10,37,17,41,14,44,12,46,2,47)
-    p(paper,2,37,10,36,14,39,13,42,10,44,3,44)
-    r(ink,18,46,5,12);r('#46324a',20,48,2,8)
-    r(ink,18,55,8,5);r(gold,22,51,2,8);r(gold,19,58,6,1)
+    p(ink,-1,34,10,34,16,39,19,44,17,50,14,46,9,49,-1,49)
+    p('#9485ac',0,36,9,36,15,40,17,45,14,44,9,47,0,47)
+    p(silver,1,36,9,36,14,40,11,44,2,46)
+    p(paper,2,36,9,36,12,39,10,42,3,43)
+    r(ink,15,44,5,11);r('#46324a',17,46,2,7)
+    r(ink,15,53,7,5);r(gold,19,49,2,8);r(gold,16,56,5,1)
   })
-  ctx.translate(-sway,0)
+  // The jockey folds forward over the withers as the horse clears a rail.
+  const lean=lift*.26+(run?.045*(1+cos(phase)):0)
+  ctx.translate(-sway,round(36*lean))
+  ctx.scale(1,1-lean)
   // The crop swings across the saddle on a hit and sideways in an attack.
   ctx.save()
   if(arm==='left')ctx.scale(-1,1)
@@ -181,9 +246,13 @@ function paint(id,frame,pose,arm){
 export function horse(player,now,racing) {
   const ago=stamp=>stamp==null?Infinity:now-stamp
   const buck=ago(player.kickAt)
-  const pose=buck<600?'kick':racing?'run':'idle'
-  const frame=pose==='kick'?Math.min(8,Math.max(0,Math.floor(buck/67)))
-    :pose==='run'?Math.floor(player.distance*2.15+player.lane*5)%12
+  const jump=ago(player.jumpAt)
+  const pose=buck>=0&&buck<600?'kick':jump>=0&&jump<760?'jump':racing?'run':'idle'
+  // Combining elapsed time and distance lets faster horses lengthen their
+  // stride as well as increasing cadence. A boost never skips a whole pose.
+  const frame=pose==='kick'?round(buck/600*12)
+    :pose==='jump'?round(jump/760*16)
+    :pose==='run'?Math.floor((now/900+player.distance/16+player.lane*.37)*18)%18
     :Math.floor((now/190)+player.lane*3)%12
   const stroke=Math.min(ago(player.lastHitAt),buck)
   const arm=ago(player.attackAt)<400?player.attackSide:stroke<80?'wind':stroke<260?'hit':'idle'
@@ -217,8 +286,8 @@ export function replay(canvas,attacker,target,age){
     c.fillRect((i*37+side*Math.floor(age*.27))%190,i*7+1,36,1)
   }
   const draw=(p,x)=>c.drawImage(horse(p,age,true),x-38,1,76,83)
-  draw({...attacker,kickAt:null,lastHitAt:null,attackAt:pulse>0?age:null},a)
-  draw({...target,distance:0,lastHitAt:null,kickAt:recoil<0?null:contact,attackAt:null},t)
+  draw({...attacker,jumpAt:null,kickAt:null,lastHitAt:null,attackAt:pulse>0?age:null},a)
+  draw({...target,distance:0,jumpAt:null,lastHitAt:null,kickAt:recoil<0?null:contact,attackAt:null},t)
   if(recoil<165){
     const p=Math.min(1,age/contact), arc=Math.sin(p*Math.PI/2)*Math.max(0,1-Math.max(0,recoil-65)/100)
     const hand=a+side*15, x=hand+side*50*arc,y=1+(7+43)*scale-29*(1-arc)

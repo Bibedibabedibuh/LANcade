@@ -8,18 +8,31 @@ import { makeRace, advance, ride, rival } from '../app/games/galopp/race.mjs';
 const user = id => ({id, name: id.toUpperCase(), avatar: 3});
 const raceFor = ids => makeRace(ids.split('').map(user), 103.15);
 const hit = {type: 'hit'};
+const jump = {type: 'jump'};
 const swipe = side => ({type: 'attack', side});
 const at = (race, elapsed) => advance(race, race.startAt + elapsed);
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' !== ' + b);
+const BASE = 17, LIMIT = 115000;
+const cruise = level => BASE + level * .36 / (1 + level * .019);
+const arrival = metres => metres * 1000 / BASE;
 
-test('boxes, five even start marks, no extra credit for duplicate inputs, a silent miss costs no speed', () => {
+test('faster start, five opening beats and uninterrupted 120 BPM with no double credit or passive penalty', () => {
   const race = raceFor('ab'), [a, b] = race.players;
-  assert.deepEqual(race.beats.slice(0, 5), [900, 1800, 2700, 3600, 4500]);
+  assert.equal(race.trackLength, 1600);
+  assert.equal(race.endAt - race.startAt, LIMIT);
+  assert.equal(race.window, 95);
+  assert.deepEqual(race.beats.slice(0, 5), [500, 1000, 1500, 2000, 2500]);
+  assert.ok(race.beats.at(-1) >= LIMIT - 500);
+  assert.ok(race.beats.every((t, i) => t === (i + 1) * 500));
   assert.deepEqual(race.players.map(p => p.lane), [0, 1]);
   at(race, -10);
   ride(race, a.id, hit);
+  ride(race, a.id, jump);
   assert.equal(a.speed, 0);
   assert.equal(a.kickAt, null);
+  assert.equal(a.jumpAt, null);
+  at(race, 0);
+  assert.equal(a.speed, BASE);
   for (const [i, beat] of race.beats.slice(0, 5).entries()) {
     at(race, beat);
     ride(race, a.id, hit);
@@ -29,44 +42,192 @@ test('boxes, five even start marks, no extra credit for duplicate inputs, a sile
     assert.equal(a.hitCount, i + 1);
     assert.equal(a.lastHitAt, race.now);
     assert.ok(a.speed > b.speed);
+    near(a.speed, cruise(i + 1));
   }
   const last = a.speed;
   at(race, race.beats[5] + 240);
   assert.equal(a.speed, last);
   assert.equal(a.level, 5);
-  assert.equal(b.speed, 10);
+  assert.equal(a.combo, 0);
+  assert.equal(a.bestCombo, 5);
+  assert.equal(b.speed, BASE);
   assert.ok(a.distance > b.distance);
+});
+
+test('signed rhythm error distinguishes perfect, on beat and mistimed hits on both sides', () => {
+  for (const offset of [-96, -95, -41, -40, 0, 40, 41, 95, 96]) {
+    const race = raceFor('a'), [p] = race.players;
+    at(race, 500 + offset);
+    ride(race, p.id, hit);
+    const valid = Math.abs(offset) <= 95;
+    assert.equal(p.hitCount, Number(valid), 'offset ' + offset);
+    assert.equal(p.perfects, Number(Math.abs(offset) <= 40), 'offset ' + offset);
+    assert.equal(p.kickAt !== null, !valid);
+    if (valid) near(p.offset, offset);
+  }
+});
+
+test('each eight-hit streak awards one extra level and breaks cleanly after a rest or a penalty', () => {
+  const race = raceFor('a'), [p] = race.players;
+  for (let i = 1; i <= 16; i++) {
+    at(race, i * 500);
+    ride(race, p.id, hit);
+    ride(race, p.id, hit);
+    assert.equal(p.combo, i);
+    assert.equal(p.perfects, i);
+    assert.equal(p.level, i + Math.floor(i / 8));
+    if (i % 8 === 0) assert.equal(p.bonusAt, race.now);
+  }
+  const top = p.speed;
+  at(race, 8800);
+  assert.equal(p.combo, 0);
+  assert.equal(p.bestCombo, 16);
+  near(p.speed, top);
+  at(race, 9000);
+  ride(race, p.id, hit);
+  assert.equal(p.combo, 1);
+  at(race, 9250);
+  ride(race, p.id, hit);
+  assert.equal(p.combo, 0);
+  assert.equal(p.level, 18);
+  assert.equal(p.bestCombo, 16);
 });
 
 test('only bounded round-trip latency counts, forged beat/time ignored, a wild kick recoils and loses one level', () => {
   const race = raceFor('ab'), [a, b] = race.players;
-  at(race, 1100);
+  at(race, 635);
   ride(race, a.id, hit, 50);
   assert.equal(a.level, 1);
-  at(race, 1200);
-  ride(race, b.id, {...hit, beat: 0, timestamp: 900}, 999);
+  near(a.offset, 85);
+  at(race, 740);
+  ride(race, b.id, {...hit, beat: 0, timestamp: 500}, 999);
   assert.equal(b.level, 0);
   assert.equal(b.kickAt, race.now);
-  at(race, 1800);
+  at(race, 1000);
   ride(race, a.id, hit);
   assert.equal(a.level, 2);
-  at(race, 2200);
+  at(race, 1250);
   const distance = a.distance;
   ride(race, a.id, hit);
   const kickAt = race.now;
   assert.equal(a.kickAt, kickAt);
   assert.equal(a.level, 1);
   assert.ok(a.speed < 0);
-  at(race, 2400);
+  at(race, 1450);
   assert.ok(a.distance < distance);
-  at(race, 2700);
+  at(race, 1500);
   ride(race, a.id, hit);
   assert.equal(a.kickAt, kickAt);
   assert.equal(a.level, 1);
-  at(race, 2801);
-  near(a.speed, 10.55);
+  at(race, 2000);
+  near(a.speed, cruise(1));
   ride(race, a.id, hit);
   assert.equal(a.level, 2);
+});
+
+test('all eight fences are in the second half and a clean run keeps its exact unimpeded finish time', () => {
+  const race = raceFor('a'), [p] = race.players;
+  assert.deepEqual(race.hurdles, [880, 980, 1080, 1180, 1280, 1380, 1480, 1560]);
+  assert.ok(race.hurdles.every(m => m > race.trackLength / 2 && m < race.trackLength));
+  assert.equal(race.jump.duration, 760);
+  assert.equal(race.jump.early, 640);
+  assert.equal(race.jump.late, 125);
+  at(race, arrival(race.trackLength / 2));
+  assert.equal(p.nextHurdle, 0);
+  assert.equal(p.crashAt, null);
+  for (const [i, metres] of race.hurdles.entries()) {
+    const crossing = arrival(metres);
+    at(race, crossing - 380);
+    ride(race, p.id, jump);
+    assert.equal(p.jumpAt, race.now);
+    at(race, crossing + 1);
+    assert.equal(p.nextHurdle, i + 1);
+    assert.equal(p.cleared, i + 1);
+    assert.equal(p.crashAt, null);
+    assert.equal(p.speed, BASE);
+  }
+  assert.ok(at(race, LIMIT));
+  near(p.finishAt, race.startAt + arrival(race.trackLength));
+});
+
+test('jump timing uses the exact crossing, including both endpoints after many frames', () => {
+  for (const age of [124, 125, 126, 639, 640, 641]) {
+    const race = raceFor('a'), [p] = race.players;
+    const crossing = arrival(race.hurdles[0]);
+    // At 50 and 25 Hz, sub-microsecond position rounding drifts in opposite
+    // directions. Neither should matter for a jump exactly on a boundary.
+    for (let t = 0; t < crossing - age; t += age < 300 ? 20 : 40) at(race,t);
+    at(race, crossing - age);
+    ride(race, p.id, {...jump, jumpAt: race.startAt + crossing - 380});
+    at(race, crossing + 100);
+    const cleared = age >= race.jump.late && age <= race.jump.early;
+    assert.equal(p.cleared, Number(cleared), 'jump age ' + age);
+    assert.equal(p.nextHurdle, 1);
+    assert.equal(p.crashAt === null, cleared);
+  }
+});
+
+test('latency compensation cannot shorten the jump cooldown', () => {
+  const race = raceFor('a'), [p] = race.players;
+  assert.equal(race.jump.cooldown, 1100);
+  at(race, 1000);
+  ride(race, p.id, jump, 80);
+  const first = p.jumpAt;
+  near(first, race.startAt + 920);
+  at(race, 2050);
+  ride(race, p.id, jump, 80);
+  assert.equal(p.jumpAt, first);
+  at(race, 2101);
+  ride(race, p.id, jump, 80);
+  near(p.jumpAt, first + 1101);
+});
+
+test('a jump cannot be refreshed by button spam and still allows on-beat taps midair', () => {
+  const race = raceFor('a'), [p] = race.players;
+  at(race, 51120);
+  ride(race, p.id, jump);
+  const first = p.jumpAt;
+  at(race, 51500);
+  ride(race, p.id, jump);
+  assert.equal(p.jumpAt, first);
+  ride(race, p.id, hit);
+  assert.equal(p.hitCount, 1);
+  assert.equal(p.kickAt, null);
+  at(race, 52000);
+  assert.equal(p.cleared, 1);
+  ride(race, p.id, jump);
+  assert.equal(p.jumpAt, first);
+  at(race, 52230);
+  ride(race, p.id, jump);
+  assert.equal(p.jumpAt, race.now);
+});
+
+test('a hurdle collision removes one level, recoils, blocks inputs and never charges twice', () => {
+  const race = raceFor('a'), [p] = race.players;
+  for (const t of [500, 1000]) {
+    at(race, t);
+    ride(race, p.id, hit);
+  }
+  at(race, 40000);
+  const crossing = 40000 + (race.hurdles[0] - p.distance) / p.speed * 1000;
+  at(race, crossing + 10);
+  near(p.crashAt, race.startAt + crossing);
+  near(p.kickAt, p.crashAt);
+  assert.equal(p.level, 1);
+  assert.ok(p.speed < 0);
+  assert.equal(p.cleared, 0);
+  assert.equal(p.nextHurdle, 1);
+  const original = p.crashAt;
+  ride(race, p.id, jump);
+  assert.equal(p.jumpAt, null);
+  at(race, crossing + 400);
+  assert.ok(p.speed < cruise(1));
+  at(race, crossing + 900);
+  assert.ok(p.distance > race.hurdles[0]);
+  near(p.speed, cruise(1));
+  assert.equal(p.nextHurdle, 1);
+  assert.equal(p.level, 1);
+  assert.equal(p.crashAt, original);
 });
 
 test('a left or right swipe hits the adjacent active jockey and only the victim’s horse bucks', () => {
@@ -98,16 +259,16 @@ test('a left or right swipe hits the adjacent active jockey and only the victim�
   const before = d.distance;
   at(race, 700.01);
   assert.ok(d.distance < before);
-  assert.equal(d.speed, 5);
-  at(race, 900);
+  assert.equal(d.speed, BASE / 2);
+  at(race, 1000);
   ride(race, a.id, hit);
   ride(race, d.id, swipe('left'));
   assert.equal(a.level, 0);
   assert.equal(d.attackUsed, false);
-  at(race, 1800);
+  at(race, 1500);
   ride(race, a.id, hit);
   assert.equal(a.level, 1);
-  assert.equal(a.speed, 10.55);
+  near(a.speed, cruise(1));
 });
 
 test('offline riders, retirements and finishers are skipped, shielded targets retain their lane', () => {
@@ -133,40 +294,47 @@ test('offline riders, retirements and finishers are skipped, shielded targets re
 
 test('frame-independent motion, true crossing times, shared podium ranks and no DNF points', () => {
   const race = raceFor('abcde');
-  at(race, 900);
+  at(race, 500);
   ride(race, 'b', hit);
   ride(race, 'd', hit);
-  at(race, 1460.123);
+  at(race, 1250.123);
   ride(race, 'a', hit);
   race.players[4].dnf = true;
   const manyFrames = structuredClone(race);
-  for (let t = 1500; t < 60000; t += 41) at(manyFrames, t);
-  assert.equal(at(race, 60000), true);
-  assert.equal(at(race, 61000), false);
+  for (let t = 1500; t < LIMIT; t += 41) at(manyFrames, t);
+  assert.equal(at(race, LIMIT), true);
+  assert.equal(at(race, LIMIT + 1000), false);
   assert.deepEqual(race.places, [['b', 'd'], [], ['c']]);
   assert.deepEqual(race.winners, ['b', 'd']);
   assert.deepEqual(race.players.map(p => p.place), [4, 1, 3, 1, null]);
   assert.deepEqual(manyFrames.places, race.places);
   for (const p of race.players.slice(0, 4)) {
     near(p.finishAt, manyFrames.players[p.lane].finishAt);
+    assert.equal(p.nextHurdle, race.hurdles.length);
+    assert.equal(p.cleared, 0);
     assert.equal(p.speed, 0);
     assert.equal(p.distance, race.trackLength);
   }
-  near(race.players[2].finishAt, race.startAt + 52000);
+  assert.ok(race.players[2].finishAt > race.startAt + arrival(race.trackLength));
 });
 
 test('a finished rider cannot hit or attack; repeated off-beat taps cannot stall the round', () => {
   const race = raceFor('ab'), [a, b] = race.players;
-  for (let t = 10; t <= 60100; t += 70) {
+  let finalKick;
+  for (let t = 10; t <= LIMIT + 100; t += 70) {
     at(race, t);
-    if (t <= 52000 && race.beats.every(beat => Math.abs(beat - t) > 160)) ride(race, b.id, hit);
-    if (t > 52000) {
+    if (race.beats.every(beat => Math.abs(beat - t) > race.window)) ride(race, b.id, hit);
+    if (a.finishAt !== null) {
+      if (finalKick === undefined) finalKick = a.kickAt;
       ride(race, a.id, hit);
+      ride(race, a.id, jump);
       ride(race, a.id, swipe('right'));
     }
   }
   assert.equal(a.attackUsed, false);
-  assert.equal(a.kickAt, null);
+  assert.equal(a.jumpAt, null);
+  assert.equal(a.hitCount, 0);
+  assert.equal(a.kickAt, finalKick);
   assert.equal(b.dnf, true);
   assert.deepEqual(race.places, [['a'], [], []]);
 });
@@ -210,7 +378,7 @@ test('room locks a session finish, replaces stale sockets, accepts reconnect, re
   assert.equal(game.status().phase, 'running');
   const viewer = join('viewer');
   assert.equal(viewer.state.spectators, 1);
-  tick(900);
+  tick(500);
   viewer.command('attack', {side: 'left'});
   second.command('attack', {side: 'right'});
   host.command('hit');
@@ -230,7 +398,7 @@ test('room locks a session finish, replaces stale sockets, accepts reconnect, re
   assert.equal(host.state.players[1].leftId, 'host');
   assert.equal(host.state.players[1].rightId, 'b');
   assert.equal(host.state.players[0].leftId, null);
-  tick(61000);
+  tick(LIMIT + 1000);
   host.command('hit');
   assert.equal(host.state.phase, 'finished');
   assert.deepEqual(results, [{participants: ['host', 'a', 'b'], places: [['host'], ['a'], ['b']]}]);
@@ -254,7 +422,7 @@ test('12 seats, lobby queue, voluntary forfeit, solo play, host rematch and a fr
   host.command('attack', {side: 'right'});
   for (let i = 2; i <= 12; i++) game.leave({id: 'p' + i});
   assert.equal(host.state.players[0].attackUsed, true);
-  tick(61000);
+  tick(LIMIT + 1000);
   host.command('hit');
   assert.deepEqual(results[0].places, [['host'], [], []]);
   host.command('lobby');
@@ -262,14 +430,14 @@ test('12 seats, lobby queue, voluntary forfeit, solo play, host rematch and a fr
   host.command('start');
   assert.equal(host.state.players.length, 1);
   assert.equal(host.state.players[0].attackUsed, false);
-  tick(125000);
+  tick(2 * LIMIT + 5000);
   host.command('hit');
   assert.equal(results.length, 2);
   host.command('start');
   assert.equal(host.state.phase, 'countdown');
 });
 
-test('loopback WebSocket clients receive welcome, start state, neighbour IDs and a timed race frame', async t => {
+test('loopback clients see the same start, timed hit, other rider’s jump and their own collision', async t => {
   const server = new WebSocketServer({host: '127.0.0.1', port: 0});
   await once(server, 'listening');
   let now = 0;
@@ -299,8 +467,19 @@ test('loopback WebSocket clients receive welcome, start state, neighbour IDs and
   const state = await waitFor('countdown');
   assert.equal(state.players[0].rightId, 'guest');
   assert.equal(state.players[1].leftId, 'host');
-  now = state.startAt + 900;
+  now = state.startAt + state.beats[0];
   guest.send('{"type":"hit"}');
   const frame = await waitFor('race', s => s.players[1].level > 0);
   assert.equal(frame.players[1].level, 1);
+  const first = state.startAt + arrival(state.hurdles[0]);
+  now = first - 380;
+  host.send('{"type":"jump"}');
+  const jumping = await waitFor('race', s => s.players[0].jumpAt !== null);
+  assert.equal(jumping.players[0].nextHurdle, 0);
+  now = first + 12;
+  const landed = await waitFor('race', s => s.players[0].cleared === 1);
+  near(landed.players[0].clearAt, first);
+  assert.equal(landed.players[0].crashAt, null);
+  assert.ok(landed.players[1].crashAt > state.startAt);
+  assert.equal(landed.players[1].cleared, 0);
 });

@@ -1,24 +1,23 @@
 // Distances in metres, all times on the server's monotonic clock in ms.
-const TRACK = 520, BASE = 10, STEP = 0.55, DURATION = 60000;
+const TRACK = 1600, BASE = 17, DURATION = 115000, BEAT = 500;
 const KICK = 600, RECOIL = 200, STUN = 800, SHIELD = 2000;
-const rhythm = [1350, 900, 900, 900, 1200, 750, 750, 750, 1500, 750, 750, 750,
-  1200, 600, 600, 600, 1200, 600, 600, 600, 1200, 900, 900, 900];
-const beats = [900, 1800, 2700, 3600, 4500];
-for (let i = 0; ; i++) {
-  const next = beats.at(-1) + rhythm[i % rhythm.length];
-  if (next >= DURATION) break;
-  beats.push(next);
-}
-Object.freeze(beats);
+const beats = Object.freeze(Array.from({length: DURATION / BEAT - 1}, (_,i) => (i+1)*BEAT));
+const hurdles = Object.freeze([880,980,1080,1180,1280,1380,1480,1560]);
+const jump = Object.freeze({duration:760, early:640, late:125, cooldown:1100});
+// Diminishing returns keep the last quarter playable even with a long streak.
+const cruise = level => BASE + level * .36 / (1 + level * .019);
 
 export function makeRace(roster, now, start = true) {
   const startAt = start ? now + 3000 : null;
   return {
     phase: start ? 'countdown' : 'lobby', now, startAt, endAt: start ? startAt + DURATION : null,
-    trackLength: TRACK, beats, window: 160, winners: [], places: [[], [], []],
+    trackLength: TRACK, beats, interval: BEAT, window: 95, perfect: 40, hurdles, jump,
+    winners: [], places: [[], [], []],
     players: roster.map(({id, name, avatar, online = true}, lane) => ({
       id, name, avatar, online, lane, distance: 0, speed: 0, level: 0, hitCount: 0,
       lastBeat: -1, lastHitAt: null, kickAt: null, attackAt: null, stunAt: null,
+      cruise: BASE, combo: 0, bestCombo: 0, perfects: 0, offset: null, bonusAt: null,
+      jumpAt: null, crashAt: null, nextHurdle: 0, cleared: 0, clearAt: null,
       attackUsed: false, attackSide: null, attackedBy: null, finishAt: null, place: null, dnf: false,
     })),
   };
@@ -29,7 +28,15 @@ const until = (at, duration) => at === null ? -Infinity : at + duration;
 function pace(p, now) {
   if (!active(p)) return 0;
   if (now < until(p.kickAt, RECOIL)) return -8;
-  return (BASE + STEP * p.level) * (now < until(p.kickAt, KICK) || now < until(p.stunAt, STUN) ? 0.5 : 1);
+  return p.cruise * (now < until(p.kickAt, KICK) || now < until(p.stunAt, STUN) ? 0.5 : 1);
+}
+
+function buck(p,now,penalty=true){
+  p.combo=0;
+  p.kickAt=now;
+  p.jumpAt=null;
+  if(penalty)p.level=Math.max(0,p.level-1);
+  p.cruise=cruise(p.level);
 }
 
 // Split integration at the actual recoil/recovery instants. Finish times are
@@ -41,7 +48,24 @@ function move(p, from, to) {
       from < stun ? stun : Infinity);
     const speed = pace(p, from);
     const next = p.distance + (end - from) * speed / 1000;
-    if (next >= TRACK) {
+    const fence = hurdles[p.nextHurdle];
+    if (speed > 0 && next >= fence) {
+      // Resolve at the interpolated crossing, not at the next network frame.
+      // Consume the fence even on recoil so it cannot strike the same horse twice.
+      from += Math.max(0,fence-p.distance) / speed * 1000;
+      p.distance = fence;
+      p.nextHurdle++;
+      const age = p.jumpAt === null ? Infinity : from - p.jumpAt;
+      // Repeated fractional movement can shift a boundary by a few nanoseconds.
+      if (age >= jump.late-1e-6 && age <= jump.early+1e-6) {
+        p.cleared++;
+        p.clearAt = from;
+      } else {
+        p.crashAt=from;
+        buck(p,from);
+      }
+      continue;
+    } else if (next >= TRACK) {
       p.finishAt = from + (TRACK - p.distance) / speed * 1000;
       p.distance = TRACK;
     } else {
@@ -61,6 +85,7 @@ export function advance(race, now) {
   race.phase = 'race';
   for (const p of race.players) {
     move(p, from, Math.min(race.now, race.endAt));
+    if(active(p)&&p.combo&&race.now-race.startAt>(p.lastBeat+2)*BEAT+race.window+80)p.combo=0;
     if (active(p) && race.now >= race.endAt) {
       p.dnf = true;
       p.speed = 0;
@@ -96,26 +121,34 @@ export function ride(race, id, action, roundTrip = 0) {
   const p = race.players.find(player => player.id === id);
   const now = race.now;
   if (!p?.online || !active(p) || now < until(p.kickAt, KICK) || now < until(p.stunAt, STUN)) return;
-  if (action.type === 'hit') {
+  const lag = Math.max(0, Math.min(80, roundTrip));
+  if (action.type === 'jump') {
+    const launch = Math.max(race.startAt,now-lag);
+    if(launch < until(p.jumpAt,jump.cooldown))return;
+    p.jumpAt = launch;
+  } else if (action.type === 'hit') {
     // A client sees a delayed snapshot and the tap travels back. Trust only
     // measured latency, never a beat number or timestamp provided by a client.
-    const lag = Math.max(0, Math.min(80, roundTrip));
     const at = now - race.startAt - lag;
-    const beat = race.beats.findIndex(t => Math.abs(at - t) <= race.window);
-    if (beat === -1) {
-      p.kickAt = now;
-      p.level = Math.max(0, p.level - 1);
+    const beat = Math.max(0,Math.round(at/BEAT)-1);
+    const offset = at - (beat+1)*BEAT;
+    if (Math.abs(offset)>race.window || beat>=race.beats.length) {
+      p.offset=offset;
+      buck(p,now);
     } else if (beat > p.lastBeat) {
+      const previous=p.cruise;
+      p.offset=offset;
+      if(Math.abs(offset)<=race.perfect)p.perfects++;
+      p.combo = beat===p.lastBeat+1 ? p.combo+1 : 1;
+      p.bestCombo = Math.max(p.bestCombo,p.combo);
+      if(p.combo%8===0){p.bonusAt=now;p.level++}
       p.lastBeat = beat;
       p.lastHitAt = now;
       p.level++;
+      p.cruise=cruise(p.level);
       p.hitCount++;
-      // Credit the small speed increment from when the beat was played.
-      p.distance += lag * STEP / 1000;
-      if (p.distance >= TRACK) {
-        p.distance = TRACK;
-        p.finishAt = now;
-      }
+      // Never skip the next collision or finish by compensating for latency.
+      p.distance=Math.min(hurdles[p.nextHurdle]??TRACK,p.distance+lag*(p.cruise-previous)/1000);
     }
     p.speed = pace(p, now);
   } else if (action.type === 'attack' && !p.attackUsed) {
@@ -128,7 +161,7 @@ export function ride(race, id, action, roundTrip = 0) {
     target.attackedBy = p.id;
     // The struck jockey's mount bucks. Unlike a mistimed personal tap this
     // interrupts the rhythm temporarily without removing a permanent level.
-    target.kickAt = now;
+    buck(target,now,false);
     target.stunAt = now;
     target.speed = pace(target, now);
   }

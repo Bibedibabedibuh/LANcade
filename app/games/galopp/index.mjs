@@ -96,7 +96,7 @@ export function createGame({host, session = false, onChange, onResult, clock = (
       race = msg.type === 'start' ? makeRace(roster, clock()) : null;
       return changed();
     }
-    if (!running() || (msg.type !== 'hit' && msg.type !== 'attack') || !rider(client.id)) return;
+    if (!running() || !['hit','attack','jump'].includes(msg.type) || !rider(client.id)) return;
     if (step(clock())) return;
     const reason = ride(race, client.id, msg, client.rtt);
     if (reason) error(reason);
