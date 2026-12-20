@@ -50,7 +50,7 @@ export function fightResult(state, eliminated, seats) {
   return { places, participants };
 }
 
-export function createGame({ host, session = false, onResult }) {
+export function createGame({beforeStart,onStart, host, session = false, onResult }) {
   const players = new Map([[host.id, seat(host)]]);
   const waiting = new Map();
   const eliminated = new Map();
@@ -196,6 +196,8 @@ export function createGame({ host, session = false, onResult }) {
       const next = roster();
       if (next.length < 2) return error("Mindestens zwei Kämpfer nötig. Füge einen Bot hinzu oder lade jemanden ein.");
       state = createMatch(next, settings);
+      eliminated.clear();
+      onStart?.(next.filter(p=>!p.bot).map(p=>p.id),3000);
       for (const client of players.values()) client.input = {};
       previous = performance.now();
       accumulated = 0;
@@ -225,6 +227,7 @@ export function createGame({ host, session = false, onResult }) {
       if (++messages > 100) return;
       let data;
       try { data = JSON.parse(raw.toString()); } catch { return; }
+      if(client.id===host.id&&data?.type==='start'&&beforeStart)return beforeStart(ws,()=>handle(client, data))
       if (data && typeof data === "object") handle(client, data);
     });
     ws.on("close", () => {
@@ -248,7 +251,7 @@ export function createGame({ host, session = false, onResult }) {
     for (const p of players.values()) if (now - p.inputAt < 500) inputs.set(p.id, p.input);
     while (accumulated >= step && running()) {
       tickMatch(state, inputs, 1 / 30);
-      if (session) for (const p of state.players) {
+      for (const p of state.players) {
         if (p.hp <= 0 && !eliminated.has(p.id)) eliminated.set(p.id, state.tick);
       }
       accumulated -= step;
@@ -257,7 +260,7 @@ export function createGame({ host, session = false, onResult }) {
     if (!running()) {
       admit();
       announce();
-      if (session) onResult?.(fightResult(state, eliminated, players));
+      onResult?.(fightResult(state, eliminated, players));
     }
   }, 1000 / 60);
   timer.unref();

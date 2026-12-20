@@ -2,7 +2,7 @@
 
 Fünf Minispiele für eure LAN-Party. Ein Windows-PC eröffnet die Lobby. Bis zu zwölf Leute spielen am PC oder mit dem Handy im selben Netzwerk.
 
-**[LANcade 1.9.0 mit Aim Gott herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/download/desktop-1.9.0/LANcade-1.9.0-Desktop.zip)** · Windows 10 oder 11 (64 Bit) · ZIP, ca. 53 MB
+**[LANcade 1.9.1 mit LANDashboard herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/download/desktop-1.9.1/LANcade-1.9.1-Desktop.zip)** · Windows 10 oder 11 (64 Bit) · ZIP, ca. 53 MB
 
 [Immer zur neuesten Version](https://github.com/Bibedibabedibuh/LANcade/releases/latest) · [Party-Session](#party-session) · [Ohne Router spielen](#party-wlan-ohne-router) · [Mitentwickeln](#gemeinsam-entwickeln)
 
@@ -15,6 +15,14 @@ Fünf Minispiele für eure LAN-Party. Ein Windows-PC eröffnet die Lobby. Bis zu
 **Ohne Router** könnt ihr auf einem geeigneten Windows-PC ein [Party-WLAN starten](#party-wlan-ohne-router). Scannt zuerst den WLAN-Code für **LANCADE join**, dann den Code für die Lobby.
 
 **Zum Weitergeben** eignet sich der [Link zur neuesten Version](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Dort unter **Assets** die Datei mit der Endung `-Desktop.zip` wählen. Die beiden Einträge „Source code“ enthalten den Quellcode für Entwickler.
+
+## LANDashboard
+
+Über das Spielerprofil öffnest du **LANDashboard verbinden**. Im LANDashboard erzeugst du einen sechsstelligen Code und gibst ihn binnen fünf Minuten einmalig in LANcade ein. Der Host ruft Nickname, Avatar, Lieblingsfarbe und Check-in ab. Für die Spielfigur bleibt die lokale Auswahl erhalten. Die Kopplung gilt am selben Host und im selben Browser. Mit **Lokal trennen** entfernst du den gespeicherten Zugriff. Im Dashboard-Profil kannst du ihn widerrufen.
+
+Nur der Host hinterlegt im gleichen Dialog den Event-Schlüssel der Spielleitung. Damit überträgt LANcade auch die Namen und Ergebnisse nicht gekoppelter Teilnehmer als Gäste. Informiert alle vor dem Spiel. Nutzt die Funktion nur im vertrauten LAN, die lokale Lobby spricht HTTP. Der Host sendet per HTTPS an das LANDashboard. Die Verbindung erfordert die passende Dashboard-Version. Ohne Event-Schlüssel bleiben die Ergebnisse lokal.
+
+Ohne vorherige Freigabe ist jede Partie eine Spaßrunde. Für den Cup wählt die Spielleitung vor dem Start im Dashboard Modus und eingecheckte Teilnehmer. Die nächste passende Einzelpartie oder Party-Session nutzt die Freigabe einmal. Offline gestartete Partien erhalten später keine Freigabe. Bereits erfasste Ergebnisse werden nachgesendet. Die verschlüsselte Warteschlange liegt im Windows-Benutzerprofil unter `%LOCALAPPDATA%\LANcade\Dashboard`. [Schnittstelle und Testdaten](docs/LANDashboard.md)
 
 ## Die fünf Spiele
 

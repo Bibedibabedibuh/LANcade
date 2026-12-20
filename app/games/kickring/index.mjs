@@ -2,7 +2,7 @@ import { Match, names, clamp, empty, TACKLE_STUN_MS } from '../../public/kickrin
 
 // Each tab talks directly to the LAN server. A player's numeric ID is private
 // to this match and is never the cookie used to resume a party session.
-export function createGame({ host, session = false, onResult }) {
+export function createGame({beforeStart,onStart,onPause,onAbort, host, session = false, onResult }) {
   const peers = new Map()
   const seats = new Map()
   let nextId = 0, closed = false, loop = null, retry = null
@@ -82,7 +82,7 @@ export function createGame({ host, session = false, onResult }) {
         if (match.ended) {
           stop()
           for (const peer of peers.values()) if (!peer.ws) expire(peer)
-          if (session) {
+          if (onResult) {
             // Count higher-scoring teams (including CPUs) to give tied
             // players the same place and leave the following rank empty.
             const participants = [], places = [[], [], []]
@@ -144,6 +144,7 @@ export function createGame({ host, session = false, onResult }) {
     if (id === 0) {
       if (m.type === 'lobby') {
         stop()
+        onAbort?.()
         match = null
         paused = false
         inputs = {}
@@ -152,6 +153,7 @@ export function createGame({ host, session = false, onResult }) {
       }
       if (m.type === 'start' && (!match || match.ended)) {
         match = new Match(roster(),sec,size,obstacles,ballCount,stunMs)
+        onStart?.([...peers.values()].filter(p=>seats.has(p.id)).map(p=>p.uid))
         round++
         paused = false
         inputs = {}
@@ -160,6 +162,7 @@ export function createGame({ host, session = false, onResult }) {
       }
       if (m.type === 'pause' && match && !match.ended) {
         paused = !paused
+        onPause?.(paused)
         for (const peer of peers.values()) resetInput(peer)
         for (const t of match.teams) { t.charge = 0; t.old = empty(); t.request = null }
         if (paused) stop()
@@ -218,6 +221,7 @@ export function createGame({ host, session = false, onResult }) {
       try { data = JSON.parse(raw.toString()) } catch { return }
       if (!data || typeof data !== 'object' || Array.isArray(data)) return
       if (data.type !== 'input' && ++settings > 30) return
+      if(peer.uid===host.id&&data?.type==='start'&&beforeStart)return beforeStart(ws,()=>handle(peer,data))
       handle(peer,data)
     })
     ws.send(JSON.stringify({id:peer.id}))

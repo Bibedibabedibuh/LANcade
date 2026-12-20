@@ -30,3 +30,6 @@ $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
   "/reference:$out\Microsoft.Web.WebView2.Core.dll" "/reference:$out\Microsoft.Web.WebView2.WinForms.dll" `
   "$PSScriptRoot\..\windows\Desktop.cs"
 if ($LASTEXITCODE) { throw 'WebView2 host build failed.' }
+& $compiler /nologo /target:exe /platform:x64 /optimize+ /codepage:65001 "/out:$out\DashboardKey.exe" `
+  /reference:System.Security.dll "$PSScriptRoot\..\windows\DashboardKey.cs"
+if ($LASTEXITCODE) { throw 'Dashboard key helper build failed.' }

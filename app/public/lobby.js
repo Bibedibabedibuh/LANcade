@@ -162,6 +162,7 @@ $('#nameForm').onsubmit=e=>{
 }
 $('#who').oncancel=e=>{if(!me?.name)e.preventDefault()}
 $('#profile').onclick=editName
+const dashboardUI=window.createDashboardUI({send,show})
 $('#rosterButton').onclick=()=>show('rosterDialog')
 const brawler=window.createBrawl({
   keys:party.keys,send,editName,toast,
@@ -252,6 +253,7 @@ function render(){
   if(!state||!me)return
   $('#username').textContent=me.name
   $('#icon').replaceChildren(avatarSprite(me.avatar))
+  dashboardUI.decorate()
   $('#profile').hidden=!me.name
   $('#role').hidden=$('#other').hidden=!me.host
   $('#pick').textContent=me.host?'Spiel wählen':'Spiele'
@@ -448,6 +450,8 @@ function connect(){
       if(!me.host)forgetWifi()
       if(me.name&&$('#who').open)$('#who').close()
       if(up)render()
+    }else if(m.type==='dashboard'||m.type==='dashboardError'){
+      dashboardUI.update(m,me)
     }else if(m.type==='wifi'&&me?.host){
       updateWifi(m)
     }else if(m.type==='state'){

@@ -48,7 +48,7 @@ function command(raw){
   return {input,ack:Number.isSafeInteger(msg.idRequest)?msg.idRequest:null}
 }
 
-export function createGame({host,onEnd,onChange,session=false,onResult}){
+export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,session=false,onResult,onSingleResult}){
   const worker=launch()
   const channels=new Map(),clients=new Map()
   let serial=0,stopped=false,exited=false,received=false,reported=false
@@ -78,8 +78,17 @@ export function createGame({host,onEnd,onChange,session=false,onResult}){
     if(stopped)return
     if(line==='Q')return finish()
     const space=line.indexOf(' '), key=line.slice(0,space), payload=line.slice(space+1)
+    if(key==='B'){
+      let ids
+      try{ids=JSON.parse(payload)}catch{return fail()}
+      reported=false
+      onStart?.(ids)
+      return
+    }
     if(key==='S'){
+      const wasRunning=status.phase==='running'
       try{status=JSON.parse(payload)}catch{return fail()}
+      if(wasRunning&&status.phase==='lobby')onAbort?.()
       if(!received){received=true;clearTimeout(deadline)}
       onChange?.()
       return
@@ -87,11 +96,12 @@ export function createGame({host,onEnd,onChange,session=false,onResult}){
     // The private worker supplies lobby IDs after settling all debts.
     // Never forward this record to a browser or expose it via status().
     if(key==='R'){
-      if(!session||reported)return
+      if(reported)return
       let result
       try{result=JSON.parse(payload)}catch{return fail()}
       reported=true
-      onResult?.(result)
+      if(session)onResult?.(result)
+      else onSingleResult?.(result)
       return
     }
     const ws=channels.get(Number(key))
@@ -120,6 +130,7 @@ export function createGame({host,onEnd,onChange,session=false,onResult}){
       if(now-at>=1000){count=0;at=now}
       if(++count>100)return ws.terminate()
       const action=command(raw)
+      if(id===host.id&&['start','restart'].includes(action?.input.cmd)&&beforeStart)return beforeStart(ws,()=>post({op:'command',id,channel,...action}))
       if(action)post({op:'command',id,channel,...action})
     })
     ws.once('close',()=>{
