@@ -1,4 +1,4 @@
-﻿LANcade 1.8 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+﻿LANcade 1.9.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 Kickring, DAGEBÄM!, Jetoni Wars Finale, Galopp Blitz und Aim Gott
 
 AUTOMATISCHE UPDATES
