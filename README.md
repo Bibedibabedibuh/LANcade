@@ -1,51 +1,41 @@
-# LANcade · Party-Lobby
+# <img src="app/public/logo.svg" width="52" alt=""> LANcade · Party-Lobby
 
-LANcade bringt Kickring, DAGEBÄM!, Jetoni Wars Finale, Galopp Blitz und Aim Gott in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
+Fünf Minispiele für eure LAN-Party. Ein Windows-PC eröffnet die Lobby. Bis zu zwölf Leute spielen am PC oder mit dem Handy im selben Netzwerk.
 
-## Automatische Updates ab 1.8
+**[LANcade 1.9.0 mit Aim Gott herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/download/desktop-1.9.0/LANcade-1.9.0-Desktop.zip)** · Windows 10 oder 11 (64 Bit) · ZIP, ca. 53 MB
 
-Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest), bevor sie einen Spielport öffnet. Das gilt auch für PCs, die anschließend einer anderen Party beitreten. Gäste im Browser bekommen die Spieldateien vom Host. Eine laufende Party wird nicht für ein Update unterbrochen.
+[Immer zur neuesten Version](https://github.com/Bibedibabedibuh/LANcade/releases/latest) · [Party-Session](#party-session) · [Ohne Router spielen](#party-wlan-ohne-router) · [Mitentwickeln](#gemeinsam-entwickeln)
 
-- Gibt es eine neuere Version, lädt LANcade sie automatisch herunter, prüft die SHA-256-Summe der ZIP-Datei und die Programmversion, ersetzt die EXE und startet sie neu. Das Verzeichnis muss beschreibbar sein. Bei einem Fehler bleibt die Lobby gesperrt. Schließe bei einer Dateisperre weitere laufende Kopien und starte LANcade erneut.
-- Ohne Internet ist Spielen auch beim ersten Start möglich, solange kein neueres Release bekannt ist. Die höchste von GitHub gemeldete Version bleibt unter `%LOCALAPPDATA%\LANcade\Updates\required.txt` gespeichert. Nach einem abgebrochenen Update gilt die Sperre auch offline. Eine manuell installierte, mindestens ebenso aktuelle EXE erfüllt die Anforderung ebenfalls.
-- Die [öffentlichen Releases](https://github.com/Bibedibabedibuh/LANcade/releases) sind ohne GitHub-Konto abrufbar. Gäste im Browser brauchen keinen eigenen Download.
-- Die Version 1.7 hat noch keinen Updater. Für den Umstieg die neue EXE einmal manuell installieren. Das Update ersetzt nur die EXE. Eigene Tastenprofile bleiben erhalten.
+## So startet ihr
 
-## Eine Windows-Version veröffentlichen
+1. Lade die ZIP **nur auf dem Party-PC** herunter. Klicke mit der rechten Maustaste darauf und wähle **Alle extrahieren**. Öffne im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
+2. Klicke in der Lobby auf **Einladen**. Gäste im selben privaten Netzwerk scannen den QR-Code mit dem Handy oder öffnen die **Gästeadresse** samt Port im Browser. Du kannst die Adresse unten im LANcade-Fenster per Klick kopieren.
+3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Lobby betreten**. Du klickst beim gewünschten Spiel auf **Spiel öffnen**, die anderen auf **Beitreten**. Sobald alle da sind, startest du die Runde im Spiel.
 
-1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen, zum Beispiel von `1.8.0` auf `1.8.1`. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung.
-2. Die Änderung in `main` übernehmen. [GitHub Actions](https://github.com/Bibedibabedibuh/LANcade/actions/workflows/release.yml) baut die Windows-EXE, testet sie und packt `LANcade.exe` und `Start-hier.txt` in eine ZIP-Datei. Der Workflow läuft auch bei Pull Requests gegen `main`. Das Testpaket steht im jeweiligen Lauf 14 Tage lang unter „Artifacts“ bereit.
-3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.8.1`. Der Workflow verwendet das von GitHub bereitgestellte Token.
+**Ohne Router** könnt ihr auf einem geeigneten Windows-PC ein [Party-WLAN starten](#party-wlan-ohne-router). Scannt zuerst den WLAN-Code für **LANCADE join**, dann den Code für die Lobby.
 
-Mit gleicher Versionsnummer bleibt das bisherige Release unverändert. Über „Run workflow“ auf `main` lässt sich der Ablauf erneut starten. Bei einem abgebrochenen Upload den unveröffentlichten Entwurf für diese Version prüfen. Bei einem Konflikt nur den fehlerhaften Entwurf entfernen und den Lauf wiederholen. Bereits veröffentlichte Fehler mit einer höheren Versionsnummer korrigieren.
+**Zum Weitergeben** eignet sich der [Link zur neuesten Version](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Dort unter **Assets** die Datei mit der Endung `-Desktop.zip` wählen. Die beiden Einträge „Source code“ enthalten den Quellcode für Entwickler.
 
-Für einen lokalen Pakettest nach `.\Build.ps1` in PowerShell 7 `.\build\PackageRelease.ps1` ausführen. Die ZIP liegt danach in `dist`.
+## Die fünf Spiele
 
-## Gemeinsam entwickeln
+<a href="#aim-gott"><img src="app/public/aimgottArt.webp" width="19%" alt="Aim Gott"></a> <a href="#galopp-blitz"><img src="app/public/galoppArt.webp" width="19%" alt="Galopp Blitz"></a> <a href="#kickring"><img src="app/public/kickArt.webp" width="19%" alt="Kickring"></a> <a href="#dagebäm"><img src="app/public/fightArt.webp" width="19%" alt="DAGEBÄM!"></a> <a href="#jetoni-wars-finale"><img src="app/public/jetoniArt.webp" width="19%" alt="Jetoni Wars Finale"></a>
 
-Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und mit Node.js 26.15.1 x64 `./Build.ps1` ausführen. Die Spielressourcen und die Bibliothek `ws` sind für den Offline-Betrieb enthalten. Der Build verwendet Microsoft.Web.WebView2 1.0.3179.45 aus dem lokalen NuGet-Cache oder lädt das SDK einmalig von NuGet herunter. Für einen Offline-Build kann die Datei `microsoft.web.webview2.1.0.3179.45.nupkg` auch unter `build/desktop/` liegen. Das Skript prüft den SHA-256-Wert vor dem Entpacken.
+| Spiel | Plätze | Was macht ihr? |
+| --- | :---: | --- |
+| [Aim Gott](#aim-gott) · Neu in 1.9.0 | 1–12 | Trefft die rote Scheibe vor den anderen. Nach jeder Runde mit festen Zielen kommt eine mit beweglichen. |
+| [Galopp Blitz](#galopp-blitz) | 1–12 | Gebt im Takt der Musik Gas und springt im richtigen Moment über die Hürden. |
+| [Kickring](#kickring) | 2–8 | Spielt Arena-Fußball mit einem Feldspieler und einem automatischen Torwart pro Team. |
+| [DAGEBÄM!](#dagebäm) | 2–8 | Kämpft im Oktagon allein oder im Team. Wer zuletzt steht, gewinnt. |
+| [Jetoni Wars Finale](#jetoni-wars-finale) | 2–12 | Schiebt Münzen über die Kante und ärgert euch gegenseitig mit Extras aus dem Shop. |
 
-Änderungen an einem eigenen Branch vornehmen und per Pull Request in `main` zusammenführen. Für lokale Tests ohne LAN-Freigabe nach dem Build `node app/server.mjs --test` starten. Die angezeigte Adresse öffnet die Host-Lobby. Für einen Gast dieselbe Adresse mit `localhost` anstelle von `127.0.0.1` in einem zweiten Browserprofil öffnen.
+**Heute mal ein Turnier?** In der [Party-Session](#party-session) stellt ihr einen Spielplan zusammen. Spiele dürfen mehrfach vorkommen. Alle wählen jeweils eine Runde, in der sie doppelte Punkte bekommen.
 
-## Ausführen und bauen
+## Tipps für den Party-PC
 
-Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und die fünf Spielmodule. Gäste brauchen nur ihren Browser.
-
-Ein Doppelklick öffnet das Spielfenster. Die Leiste unten zeigt den Serverstatus, die Host-Adresse, die gewählte Netzwerkschnittstelle, die Gästezahl und die kopierbare LAN-Adresse. Im Vollbild wird sie ausgeblendet. Beim Minimieren läuft die Party weiter. Ein zweiter Start aktiviert das vorhandene Fenster. Schließen beendet die Party für alle. Nach „Party beitreten“ führt Alt+Pos1 zurück zur eigenen Party.
-
-Das Desktopfenster verwendet ein eigenes WebView2-Profil unter `%LOCALAPPDATA%\LANcade\WebView2`. Die Tastenprofile des bisherigen Browsers werden nicht automatisch übernommen.
-
-Zum Starten aus dem Quellordner Node.js 24 oder 26 mit dem enthaltenen Modul ws verwenden. Die beiden lokalen Helfer einmalig kompilieren. Der vollständige Paketbau unten erledigt diese Schritte ebenfalls.
-
-    .\jetoni\Compile.ps1
-    .\windows\Compile.ps1 -OutputFile .\windows\PartyWifi.exe
-    node app/server.mjs --no-browser
-
-Für die eigenständige Windows-Datei wurde Node.js 26.15.1 x64 mit integriertem --build-sea und der C#-Compiler des Windows .NET Framework verwendet. In PowerShell im entpackten Ordner ausführen.
-
-    .\Build.ps1
-
-Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu node.exe angeben. -OutputFile legt den Zielpfad fest. Das Skript baut die EXE mit den Programmdaten aus app und setzt zum Schluss Tastatur-Icon und Windows-Dateiinformationen. Kein npm install erforderlich. Bei einem Laufzeitwechsel die Versions- und Lizenzinformationen aktualisieren. Die eingebetteten Hinweise stehen in app/public/lizenzen.txt.
+- LANcade braucht .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Die EXE ist nicht digital signiert. Lade sie direkt aus den [LANcade-Releases](https://github.com/Bibedibabedibuh/LANcade/releases) herunter.
+- Lass das Fenster während der Party geöffnet. Du kannst es minimieren. Schließt du es, endet die Party für alle.
+- Falls die Verbindung abbricht, öffne dieselbe Gästeadresse im selben Browser erneut. Prüfe bei Problemen, ob Handy und Host im selben Netz sind. Im Party-WLAN hilft es, den zweiten QR-Code erneut zu scannen.
+- Die Windows-Versionen ab 1.8 prüfen beim Start auf [Updates](#automatische-updates-ab-18). Gäste im Browser bekommen die aktuelle Spielversion direkt vom Host.
 
 ## In der Party-Lobby
 
@@ -54,6 +44,12 @@ Auf der Plattform könnt ihr miteinander herumalbern, während ihr auf den Spiel
 Geht zum rosa „Dildo Deluxe“ aus Jetoni Wars. Mit E oder „Aufheben“ nehmt ihr ihn in die Hand, mit derselben Taste werft ihr ihn. Beim Laufen werft ihr in Laufrichtung, im Stand zur nächsten Person. Es gibt genau ein Exemplar. Wechselt der Träger in ein Spiel oder verlässt er die Lobby, fällt es auf die Plattform zurück.
 
 Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer schon spielt, nimmt an der Rauferei nicht teil. Es gibt keine Lebenspunkte und keinen Einfluss auf die Spiele. Die Lobby überträgt Bewegungen über die bestehende Verbindung. Der Server verwaltet das Wurfobjekt, Treffer und Abklingzeiten.
+
+## Eigene Tasten
+
+Über „Tasten“ in der Lobby oder das Tastatursymbol im Spiel kannst du für jede Aktion zwei Tasten festlegen. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das ausgewählte Spiel zurück. Bei laufender Runde geht das Spiel für alle weiter.
+
+Die Belegung bleibt im Browser pro Spielername und Serveradresse inklusive Port gespeichert. Wer den Browser, die Adresse oder den Namen wechselt, hat ein eigenes Profil. Ist der Browserspeicher gesperrt, gilt die Belegung für diese Sitzung. Touch-Bedienung und Gamepads funktionieren wie bisher.
 
 ## Party-Session
 
@@ -74,7 +70,7 @@ Mit Kickring oder DAGEBÄM! im Plan gibt es bis zu acht Plätze, sonst zwölf. J
 
 ## Aim Gott
 
-Am Trainingsstand treten 1 bis 12 Personen zum Reflexduell an. Wähle im Spiel T oder CT. Deine Wahl bestimmt die zweite Waffe. Alle spielen für sich und sehen dieselbe rote Zielscheibe. Der erste Treffer zählt.
+Alle sehen dieselbe rote Zielscheibe. Wer zuerst trifft, bekommt den Kill. Du spielst für dich und wählst vor dem Start T oder CT. Deine Wahl entscheidet, ob du in Runde 3 und 4 die Kalaschnikow oder die M4 bekommst.
 
 Mit jeder Waffe spielst du zwei Runden. Zuerst stehen die Ziele still, dann bewegen sie sich in wiederkehrenden Bahnen. Es geht abwechselnd seitwärts, im Bogen und auf und ab. Jede Runde endet, sobald jemand in dieser Runde drei Treffer erzielt oder drei Minuten um sind. Nach einem Fehlschuss musst du je nach Waffe unterschiedlich lange warten.
 
@@ -88,7 +84,7 @@ Mit jeder Waffe spielst du zwei Runden. Zuerst stehen die Ziele still, dann bewe
 - **Maustest** · Stell vor dem Start die Empfindlichkeit ein. Halte im Testfeld die linke Maustaste und zieh das grüne Fadenkreuz über die Scheiben. Lass los, um den Regler wieder zu bedienen. Im Test gibt es keine Punkte.
 - **Maus** · Schau dich mit der Maus frei um. Das Fadenkreuz bleibt in der Mitte. Sobald die rote Scheibe im Visier ist, schieß mit der linken Maustaste. Mit Esc gibst du die Maus frei. Über „Maus“ in der unteren Leiste kannst du dann die Empfindlichkeit für dein Profil zwischen 0,1 und 10,0 einstellen. Voreingestellt ist 2,5. Ein Klick ins Spielfeld fängt die Maus wieder ein. Unterstützt dein Browser keine Maussperre, klick direkt auf die Scheibe.
 - **Handy** · Tipp direkt auf die rote Scheibe. Im AWP-Zoom kannst du den Bildausschnitt mit Wischen verschieben und dann tippen.
-- **Tastatur** · Beweg das Fadenkreuz mit WASD oder den Pfeiltasten frei über den Schießstand und schieß mit der Leertaste. Die Tasten kannst du frei belegen.
+- **Tastatur** · Ziele mit WASD oder den Pfeiltasten und schieß mit der Leertaste. Die Tasten kannst du frei belegen.
 - **AWP-Zoom** · Jede Waffenrunde beginnt ohne Zoom. Mit der rechten Maustaste, der frei belegbaren Taste Z oder dem Touchbutton „Zoom“ wechselst du auf Stufe 1, weiter auf Stufe 2 und zurück zur normalen Sicht.
 - **Fernziele** · Beim Gewehr und bei der AWP wechseln Position und Entfernung nach jedem Ziel. Bei der AWP gibt es keinen Richtungspfeil. Such zuerst ohne Zoom zwischen den Hallentoren und Dächern und vergrößere dann den Ausschnitt. Für jedes AWP-Ziel bleiben inklusive Wartezeit neun Sekunden.
 
@@ -106,17 +102,17 @@ Ab der zweiten Hälfte folgen auf drei oder fünf Blitze insgesamt acht Hürden.
 
 Einmal pro Rennen kannst du mit A / ← oder D / → links oder rechts den nächsten Jockey treffen. Die Gerte trifft die Reithose oberhalb des Sattels. Das Pferd des getroffenen Jockeys tritt aus und kommt kurz aus dem Takt. Ohne gültiges Ziel bleibt der Seitenhieb verfügbar. Auf dem Handy gibt es dafür zwei eigene Tasten.
 
-## Eigene Tasten
-
-Über „Tasten“ in der Lobby oder das Tastatursymbol im Spiel kannst du für jede Aktion zwei Tasten festlegen. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das ausgewählte Spiel zurück. Bei laufender Runde geht das Spiel für alle weiter.
-
-Die Belegung bleibt im Browser pro Spielername und Serveradresse inklusive Port gespeichert. Wer den Browser, die Adresse oder den Namen wechselt, hat ein eigenes Profil. Ist der Browserspeicher gesperrt, gilt die Belegung für diese Sitzung. Touch-Bedienung und Gamepads funktionieren wie bisher.
-
 ## Kickring
 
-Jede Person steuert einen Feldspieler. Der Torwart spielt automatisch. Es gibt keine Auswahl der Feldspielerzahl und keinen Spielerwechsel. Die Arena bleibt für zwei bis acht Teams offen. Auch ältere Clients können pro Team nur einen Feldspieler anfordern.
+Jedes der zwei bis acht Teams hat einen Feldspieler und einen automatischen Torwart. Steuere deinen Feldspieler mit WASD oder den Pfeiltasten. Halte Umschalt zum Sprinten. Mit der Leertaste schießt du oder grätschst nach dem Ball. Mit R siehst du die Rangliste.
 
 Unter „Betäubung nach Grätsche“ wählt der Host vor dem Anpfiff 0,82 s (Standard), 1,3 s oder 1,9 s. Die Auswahl gilt für alle Feldspieler, auch Bots. Sie bleibt im selben Spielraum für die nächste Runde erhalten. Nach dem Aufstehen sind die Spieler noch 0,63 s vor weiteren Grätschen geschützt. Ein Powerschuss betäubt weiterhin für 0,49 s.
+
+## DAGEBÄM!
+
+Im Oktagon spielt ihr alle gegen alle oder in Zweier-, Dreier- oder Viererteams. Wer als Letzter steht, gewinnt. Im Teammodus reicht es, wenn eine Person aus deinem Team übrig bleibt. Läuft die Zeit ab, entscheidet die verbleibende Gesundheit. Deine Angriffe schaden deinen Teammitgliedern nicht.
+
+Bewege dich mit WASD oder den Pfeiltasten. Mit der Leertaste springst du, mit Umschalt duckst du dich. Drück J für einen schnellen Angriff nach vorn oder K für einen Flächenangriff. Mit genug Energie löst du mit L deinen Spezialangriff aus.
 
 ## Jetoni Wars Finale
 
@@ -147,6 +143,53 @@ Die Jetoni-Lobby hält bei einem Verbindungsabbruch einen Platz 30 Sekunden frei
 
 Microsoft dokumentiert den [lokalen Zugangspunkt](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/wifi-direct-legacy/), die [dynamischen Filtersitzungen](https://learn.microsoft.com/en-us/windows/win32/fwp/object-management) und die [Filterbedingungen](https://learn.microsoft.com/en-us/windows/win32/fwp/filtering-conditions-available-at-each-filtering-layer).
 
+## Automatische Updates ab 1.8
+
+Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest), bevor sie einen Spielport öffnet. Das gilt auch für PCs, die anschließend einer anderen Party beitreten. Gäste im Browser bekommen die Spieldateien vom Host. Eine laufende Party wird nicht für ein Update unterbrochen.
+
+- Gibt es eine neuere Version, lädt LANcade sie automatisch herunter, prüft die SHA-256-Summe der ZIP-Datei und die Programmversion, ersetzt die EXE und startet sie neu. Das Verzeichnis muss beschreibbar sein. Bei einem Fehler bleibt die Lobby gesperrt. Schließe bei einer Dateisperre weitere laufende Kopien und starte LANcade erneut.
+- Ohne Internet ist Spielen auch beim ersten Start möglich, solange kein neueres Release bekannt ist. Die höchste von GitHub gemeldete Version bleibt unter `%LOCALAPPDATA%\LANcade\Updates\required.txt` gespeichert. Nach einem abgebrochenen Update gilt die Sperre auch offline. Eine manuell installierte, mindestens ebenso aktuelle EXE erfüllt die Anforderung ebenfalls.
+- Die [öffentlichen Releases](https://github.com/Bibedibabedibuh/LANcade/releases) sind ohne GitHub-Konto abrufbar. Gäste im Browser brauchen keinen eigenen Download.
+- Die Version 1.7 hat noch keinen Updater. Für den Umstieg die neue EXE einmal manuell installieren. Das Update ersetzt nur die EXE. Eigene Tastenprofile bleiben erhalten.
+
+---
+
+## Gemeinsam entwickeln
+
+Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und mit Node.js 26.15.1 x64 `./Build.ps1` ausführen. Die Spielressourcen und die Bibliothek `ws` sind für den Offline-Betrieb enthalten. Der Build verwendet Microsoft.Web.WebView2 1.0.3179.45 aus dem lokalen NuGet-Cache oder lädt das SDK einmalig von NuGet herunter. Für einen Offline-Build kann die Datei `microsoft.web.webview2.1.0.3179.45.nupkg` auch unter `build/desktop/` liegen. Das Skript prüft den SHA-256-Wert vor dem Entpacken.
+
+Änderungen an einem eigenen Branch vornehmen und per Pull Request in `main` zusammenführen. Für lokale Tests ohne LAN-Freigabe nach dem Build `node app/server.mjs --test` starten. Die angezeigte Adresse öffnet die Host-Lobby. Für einen Gast dieselbe Adresse mit `localhost` anstelle von `127.0.0.1` in einem zweiten Browserprofil öffnen.
+
+## Ausführen und bauen
+
+Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und die fünf Spielmodule. Gäste brauchen nur ihren Browser.
+
+Ein Doppelklick öffnet das Spielfenster. Die Leiste unten zeigt den Serverstatus, die Host-Adresse, die gewählte Netzwerkschnittstelle, die Gästezahl und die kopierbare LAN-Adresse. Im Vollbild wird sie ausgeblendet. Beim Minimieren läuft die Party weiter. Ein zweiter Start aktiviert das vorhandene Fenster. Schließen beendet die Party für alle. Nach „Party beitreten“ führt Alt+Pos1 zurück zur eigenen Party.
+
+Das Desktopfenster verwendet ein eigenes WebView2-Profil unter `%LOCALAPPDATA%\LANcade\WebView2`. Die Tastenprofile des bisherigen Browsers werden nicht automatisch übernommen.
+
+Zum Starten aus dem Quellordner Node.js 24 oder 26 mit dem enthaltenen Modul ws verwenden. Die beiden lokalen Helfer einmalig kompilieren. Der vollständige Paketbau unten erledigt diese Schritte ebenfalls.
+
+    .\jetoni\Compile.ps1
+    .\windows\Compile.ps1 -OutputFile .\windows\PartyWifi.exe
+    node app/server.mjs --no-browser
+
+Für die eigenständige Windows-Datei wurde Node.js 26.15.1 x64 mit integriertem --build-sea und der C#-Compiler des Windows .NET Framework verwendet. In PowerShell im entpackten Ordner ausführen.
+
+    .\Build.ps1
+
+Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu node.exe angeben. -OutputFile legt den Zielpfad fest. Das Skript baut die EXE mit den Programmdaten aus app und setzt zum Schluss Tastatur-Icon und Windows-Dateiinformationen. Kein npm install erforderlich. Bei einem Laufzeitwechsel die Versions- und Lizenzinformationen aktualisieren. Die eingebetteten Hinweise stehen in app/public/lizenzen.txt.
+
+## Eine Windows-Version veröffentlichen
+
+1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen, zum Beispiel von `1.9.0` auf `1.9.1`. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung.
+2. Die Änderung in `main` übernehmen. [GitHub Actions](https://github.com/Bibedibabedibuh/LANcade/actions/workflows/release.yml) baut die Windows-EXE, testet sie und packt `LANcade.exe` und `Start-hier.txt` in eine ZIP-Datei. Der Workflow läuft auch bei Pull Requests gegen `main`. Das Testpaket steht im jeweiligen Lauf 14 Tage lang unter „Artifacts“ bereit.
+3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.9.1`. Der Workflow verwendet das von GitHub bereitgestellte Token.
+
+Mit gleicher Versionsnummer bleibt das bisherige Release unverändert. Über „Run workflow“ auf `main` lässt sich der Ablauf erneut starten. Bei einem abgebrochenen Upload den unveröffentlichten Entwurf für diese Version prüfen. Bei einem Konflikt nur den fehlerhaften Entwurf entfernen und den Lauf wiederholen. Bereits veröffentlichte Fehler mit einer höheren Versionsnummer korrigieren.
+
+Für einen lokalen Pakettest nach `.\Build.ps1` in PowerShell 7 `.\build\PackageRelease.ps1` ausführen. Die ZIP liegt danach in `dist`.
+
 ## Aufbau
 
 - app/server.mjs liefert statische Ressourcen aus einer festen Liste aus. Lobby und Spiele verwenden einen HTTP-Port und WebSockets mit gleicher Origin. Privates IPv4-Netz, keine Cloud, kein Internetdienst. Nur in einem vertrauenswürdigen privaten Netz betreiben. Der Verkehr ist unverschlüsselt.
@@ -169,7 +212,8 @@ In PowerShell aus diesem Verzeichnis starten.
     node --test test-dagebaem/engine.test.mjs test-dagebaem/party.test.mjs
     .\test-jetoni-finale\Run.ps1
     node --test tests/brawl.test.mjs tests/wifi.test.mjs
-    node --test tests/series.test.mjs tests/results.test.mjs tests/galopp.test.mjs tests/aimgott.test.mjs
+    node --test tests/series.test.mjs tests/results.test.mjs tests/galopp.test.mjs
+    node --test tests/aimgott.test.mjs tests/aimgott-camera.test.mjs tests/release.test.mjs
     .\tests\Protection.ps1
     .\tests\Updates.ps1
     (Start-Process .\LANcade.exe -ArgumentList '--check-wifi' -Wait -PassThru).ExitCode
@@ -186,10 +230,14 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node tests/series-browser.cjs .\LANcade.exe
     node tests/galopp-browser.cjs .\LANcade.exe
     node tests/galopp-music.cjs
+    node tests/aimgott-browser.cjs
+    node tests/aimgott-audio.cjs
     node tests/brawl-browser.cjs .\LANcade.exe
     node tests/keys-browser.cjs .\LANcade.exe
     node tests/jetoni-browser.cjs .\LANcade.exe
     node tests/wifi-browser.cjs
+
+`aimgott-browser.cjs` spielt alle sechs Runden mit Maus und simuliertem Handy durch. Der Test prüft unter anderem die Empfindlichkeit, die beweglichen Ziele und den Zoom beim Rundenwechsel. `aimgott-audio.cjs` prüft die Waffengeräusche im Browser. Mit `node tests/aimgott-audio.cjs soundcheck.wav` lässt sich eine Hörprobe speichern.
 
 Protection.ps1 testet das Filtermodell, die Datenstrukturen und die lokale Schnittstellenerkennung ohne Installation von Filtern. --check-wifi lädt die Windows-Schnittstellen ohne Funkstart. wifi-browser.cjs verwendet einen simulierten Zugangspunkt, bindet nur lokal und prüft QR-Codes, Gastrechte, Abbruch, Fehlerfälle, Wiederherstellung und mehrere Host-Tabs. Die dabei angelegten Testbilder und Daten unter shots enthalten ausschließlich simulierte WLAN-Zugangsdaten.
 
