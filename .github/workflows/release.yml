@@ -1,0 +1,81 @@
+name: LANcade Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows-EXE bauen und testen
+    runs-on: windows-2025
+    timeout-minutes: 15
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: LANcade.exe bauen
+        run: .\Build.ps1 -NodeExe (Get-Command node.exe).Source
+      - name: Spiele, Lobby und Veröffentlichungslogik testen
+        run: node --test tests/*.test.mjs test-dagebaem/*.test.mjs test-kickring/*.cjs test-kickring/network.mjs
+      - name: Windows-Schutz, Updater und Jetoni-Engine testen
+        run: |
+          .\tests\Protection.ps1
+          .\tests\Updates.ps1
+          .\test-jetoni-finale\Run.ps1
+      - name: ZIP packen und prüfen
+        id: package
+        run: |
+          .\build\PackageRelease.ps1
+          $hash = (Get-FileHash -Path 'dist/LANcade-*-Desktop.zip' -Algorithm SHA256).Hash
+          "sha256=$($hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: LANcade-Windows-${{ github.run_attempt }}
+          path: dist/LANcade-*-Desktop.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    name: Neue Version veröffentlichen
+    needs: build
+    if: github.repository == 'Bibedibabedibuh/LANcade' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: lancade-desktop-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: dist
+      - name: Version vergleichen und geprüftes Paket freigeben
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP_SHA256: ${{ needs.build.outputs.sha256 }}
+        run: node build/PublishRelease.mjs
