@@ -1,4 +1,4 @@
-# LANcade 1.8 · Party-Lobby
+# LANcade · Party-Lobby
 
 LANcade bringt Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
 
@@ -8,14 +8,18 @@ Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.c
 
 - Gibt es eine neuere Version, lädt LANcade sie automatisch herunter, prüft die SHA-256-Summe der ZIP-Datei und die Programmversion, ersetzt die EXE und startet sie neu. Das Verzeichnis muss beschreibbar sein. Bei einem Fehler bleibt die Lobby gesperrt. Schließe bei einer Dateisperre weitere laufende Kopien und starte LANcade erneut.
 - Ohne Internet ist Spielen auch beim ersten Start möglich, solange kein neueres Release bekannt ist. Die höchste von GitHub gemeldete Version bleibt unter `%LOCALAPPDATA%\LANcade\Updates\required.txt` gespeichert. Nach einem abgebrochenen Update gilt die Sperre auch offline. Eine manuell installierte, mindestens ebenso aktuelle EXE erfüllt die Anforderung ebenfalls.
-- Für das private Repository braucht jeder PC mit EXE eigenen Lesezugriff auf GitHub. LANcade nutzt die angemeldete GitHub CLI unter `%ProgramFiles%\GitHub CLI\gh.exe`. Alternativ lässt sich bei der Zugriffsabfrage ein persönliches, auf dieses Repository beschränktes GitHub-Token mit **Contents: Read-only** eingeben. Windows schützt es mit DPAPI für das aktuelle Benutzerkonto. Leer speichern entfernt das Token. Ohne Zugriffsrecht kann LANcade keine neuen Releases erkennen. Bei einem Zugriffsfehler ist „Offline spielen“ nur ohne bekanntes Pflichtupdate verfügbar.
+- Die [öffentlichen Releases](https://github.com/Bibedibabedibuh/LANcade/releases) sind ohne GitHub-Konto abrufbar. Gäste im Browser brauchen keinen eigenen Download.
 - Die Version 1.7 hat noch keinen Updater. Für den Umstieg die neue EXE einmal manuell installieren. Das Update ersetzt nur die EXE. Eigene Tastenprofile bleiben erhalten.
 
-## Ein Release vorbereiten
+## Eine Windows-Version veröffentlichen
 
-1. In `app/package.json` die Version in der Form `1.8.0` erhöhen und die Anleitung aktualisieren. Der Build übernimmt diese Versionsnummer für den Server und die Windows-Dateiinformationen.
-2. Mit `.\Build.ps1` bauen. Die fertige Datei als `LANcade.exe` zusammen mit `Start-hier.txt` direkt ins Stammverzeichnis einer ZIP-Datei wie `LANcade-1.8-Desktop.zip` packen.
-3. Genau eine solche ZIP-Datei an das GitHub-Release mit passendem Tag wie `desktop-1.8.0` oder `v1.8.0` hängen. Erst nach dem Upload als stabiles „Latest“-Release veröffentlichen. Entwürfe und Vorabversionen lösen kein Update aus. Fehlerhafte Releases durch eine höhere Version korrigieren.
+1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen, zum Beispiel von `1.8.0` auf `1.8.1`. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung.
+2. Die Änderung in `main` übernehmen. [GitHub Actions](https://github.com/Bibedibabedibuh/LANcade/actions/workflows/release.yml) baut die Windows-EXE, testet sie und packt `LANcade.exe` und `Start-hier.txt` in eine ZIP-Datei. Der Workflow läuft auch bei Pull Requests gegen `main`. Das Testpaket steht im jeweiligen Lauf 14 Tage lang unter „Artifacts“ bereit.
+3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.8.1`. Der Workflow verwendet das von GitHub bereitgestellte Token.
+
+Mit gleicher Versionsnummer bleibt das bisherige Release unverändert. Über „Run workflow“ auf `main` lässt sich der Ablauf erneut starten. Bei einem abgebrochenen Upload den unveröffentlichten Entwurf für diese Version prüfen. Bei einem Konflikt nur den fehlerhaften Entwurf entfernen und den Lauf wiederholen. Bereits veröffentlichte Fehler mit einer höheren Versionsnummer korrigieren.
+
+Für einen lokalen Pakettest nach `.\Build.ps1` in PowerShell 7 `.\build\PackageRelease.ps1` ausführen. Die ZIP liegt danach in `dist`.
 
 ## Gemeinsam entwickeln
 

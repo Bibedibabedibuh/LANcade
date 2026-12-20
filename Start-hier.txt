@@ -4,9 +4,8 @@ Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz
 AUTOMATISCHE UPDATES
 
 Seit Version 1.8 prüft die EXE beim Start die GitHub-Releases. Wer noch
-1.7 hat, installiert 1.8 einmal von Hand. Für private Releases braucht
-jeder PC mit EXE eigenen GitHub-Lesezugriff. Gäste mit Browser oder Handy
-brauchen dafür kein GitHub-Konto.
+1.7 hat, installiert die aktuelle EXE einmal von Hand. Die öffentlichen
+Updates sind ohne GitHub-Konto verfügbar.
 
 Bei einer neuen Version lädt LANcade das Update, prüft es und startet
 automatisch neu. Entpackt die EXE dafür in einen beschreibbaren Ordner.
