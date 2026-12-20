@@ -2,7 +2,7 @@
 window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}){
   let draft=[],editing=false,current,online=[],user,seenKey='',inside='',last='',lastPhase=''
   const root=$('#series')
-  const cover={kickring:'kickArt',dagebaem:'fightArt',jetoni:'jetoniArt',galopp:'galoppArt'}
+  const cover={kickring:'kickArt',dagebaem:'fightArt',jetoni:'jetoniArt',galopp:'galoppArt',aimgott:'aimgottArt'}
   const roundKey=s=>s?s.key.split('/').slice(0,2).join('/'):''
   const next=s=>s.phase==='break'?s.round+1:s.round
   const mine=()=>current.players.find(p=>p.id===user.id)

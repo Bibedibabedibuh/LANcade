@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Aim Gott · LANcade</title>
+  <link rel="stylesheet" href="/dagebaem/fonts.css">
+  <link rel="stylesheet" href="./game.css">
+</head>
+<body>
+  <main>
+    <div id="stage">
+      <div id="poster">
+        <div class="brand">
+          <div class="badge"><i></i> Schießstand &nbsp; / &nbsp; 07</div>
+          <h1>Aim <span>Gott</span></h1>
+          <p>Drei Waffen. Sechs Runden.</p>
+        </div>
+      </div>
+      <div id="gameplay" hidden>
+        <div id="hud">
+          <div class="stat"><label>Runde</label><b id="number">1</b><span>/6</span></div>
+          <div id="mode">Statisch</div>
+          <div class="stat points"><label id="scoreLabel">Kills</label><b id="score">0</b><span>/3</span></div>
+          <div class="stat"><label>Platz</label><b id="rank">1</b><span id="field"></span></div>
+          <div class="stat"><label>Zeit</label><b id="clock">3:00</b></div>
+        </div>
+        <div id="viewport">
+          <div id="world"><div id="camera"></div></div>
+          <canvas id="range" aria-label="Schießstand. Triff die rote Scheibe."></canvas>
+          <button id="zoom" hidden>Zoom</button>
+          <div id="change" hidden></div>
+          <div id="standings"></div>
+          <div id="count" hidden></div>
+          <div id="feedback" role="status"></div>
+        </div>
+        <div id="controls">
+          <div id="weapon"><i></i><strong id="status">Bereit</strong><span id="metres"></span></div>
+          <div id="mouseTools" hidden>
+            <button id="resume">Klick zum Zielen</button>
+            <button id="tune" aria-controls="settings" aria-expanded="false">Maus</button>
+          </div>
+          <div id="hints"><span class="desktop">Linksklick · Schuss &nbsp; <span id="zoomHint"></span> <span id="trigger"></span></span><span class="mobile">Auf die Scheibe tippen</span></div>
+          <div id="best"></div>
+        </div>
+      </div>
+    </div>
+    <aside id="panel">
+      <div class="eyebrow" id="mission">Reflex-Shooter &nbsp; / &nbsp; 1–12 Spieler</div>
+      <div class="row"><h2 id="heading">Am Schießstand</h2><b id="seats"></b></div>
+      <ol id="players"></ol>
+      <div id="audience" hidden></div>
+      <section id="loadout">
+        <h3>Deine Seite</h3>
+        <div class="choice">
+          <button data-side="ct" aria-pressed="true"><b>CT</b> M4</button>
+          <button data-side="t" aria-pressed="false"><b>T</b> Kalaschnikow</button>
+        </div>
+      </section>
+      <div id="settings">
+        <label for="speed">Mausempfindlichkeit</label>
+        <div class="slider"><input id="speed" type="range" min="0.1" max="10" step=".1" value="2.5">
+          <input id="value" aria-label="Empfindlichkeit als Zahl" type="number" min=".1" max="10" step=".1" value="2.5"></div>
+      </div>
+      <section id="practice" aria-label="Mausempfindlichkeit testen">
+        <div class="testHead">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 0v8m0 8v8M0 12h8m8 0h8"/></svg>Maustest <span id="testSpeed"></span></h3>
+          <span id="testHint">Halten und ziehen</span>
+        </div>
+        <canvas id="testField" aria-label="Bewege das Fadenkreuz über die Scheiben. Halte die linke Maustaste für freie Bewegung."></canvas>
+      </section>
+      <ol id="rules">
+        <li><b>01</b><div><strong>Erster Treffer, ein Kill</strong><p>Triff die rote Scheibe vor den anderen. Am Ende zählen alle Kills.</p></div></li>
+        <li><b>02</b><div><strong>Pistole → Gewehr → AWP</strong><p>Je Waffe erst feste, dann bewegliche Ziele. Präg dir die Bahn ein! Jede Runde geht bis 3 Kills oder 3 Minuten.</p></div></li>
+        <li><b>03</b><div><strong>Zielen und schießen</strong><p>Maus und Linksklick oder <span id="moveKeys"></span> und <span id="shootKey"></span>. Esc gibt die Maus frei. AWP-Zoom per Rechtsklick oder <span id="zoomKey"></span>. Am Handy direkt tippen.</p></div></li>
+      </ol>
+      <p id="recap" hidden></p>
+      <footer>
+        <button id="start" disabled>Spiel starten</button>
+        <b id="wait" hidden></b>
+        <button id="back" class="secondary">Zur Party-Lobby</button>
+      </footer>
+    </aside>
+  </main>
+  <button id="audio" aria-pressed="true" aria-label="Musik und Effekte" title="Musik und Effekte">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 9H7L12 5V19L7 15H3Z"/>
+      <path id="on" d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/>
+      <path id="off" d="M16 10L21 15M21 10L16 15"/>
+    </svg>
+  </button>
+  <div id="notice" role="status">Verbindung zum Schießstand …</div>
+  <script type="module" src="./client.js"></script>
+  <script src="/room-qr.js"></script>
+</body>
+</html>

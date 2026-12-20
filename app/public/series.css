@@ -58,8 +58,8 @@ button.roundLine:hover,.roundLine.picked{border-color:var(--gold);background:#34
 #scoresDialog .ranking{max-height:65dvh}
 #scoreButton{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(min-width:1041px){
-  .games{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(192px,.84fr);gap:clamp(10px,1.1vw,17px)}
-  .games.hasSeries #series{grid-column:1/5}
+  .games.hasSeries{grid-template-columns:minmax(0,1fr) minmax(192px,17%)}
+  .games.hasSeries #series{grid-column:1}
   .games.hasSeries #invites{align-self:start}
   .games .art h3{font-size:14cqw;letter-spacing:-.7px;transform:skewX(-11deg) scaleX(1.03)}
   .games .art{min-height:145px}
@@ -73,7 +73,7 @@ button.roundLine:hover,.roundLine.picked{border-color:var(--gold);background:#34
   .games #invites .qrBox{width:min(145px,90%)}
   .games #invites .address{font-size:14px}
 }
-@media(min-width:1041px) and (max-width:1220px){
+@media(min-width:1180px) and (max-width:1310px){
   .games .facts{font-size:14px}
   .games .facts b,.games .enter{font-size:14px}
   .games .facts svg{display:none}
@@ -82,7 +82,7 @@ button.roundLine:hover,.roundLine.picked{border-color:var(--gold);background:#34
   .games .art h3{font-size:14.8cqw}
 }
 @media(max-width:1040px){
-  .games #invites{grid-column:1/-1;order:2}
+  .games.hasSeries #invites{grid-column:1/-1}
   .games.hasSeries #series{gap:16px}
   .games .orderList{grid-template-columns:1fr}
   .roundLine .miniCover{width:49px}
@@ -99,6 +99,7 @@ button.roundLine:hover,.roundLine.picked{border-color:var(--gold);background:#34
   #series .ranking{max-height:none}
 }
 @media(max-width:660px){
+  .games #invites{order:2}
   .section:has(#modes:not([hidden])){gap:9px;margin:16px 0 11px}
   .section:has(#modes:not([hidden])) h2{display:none}
   #modes{width:100%}

@@ -12,11 +12,12 @@ import { createGame as kickring } from './games/kickring/index.mjs';
 import { createGame as dagebaem } from './games/dagebaem/index.mjs';
 import { createGame as jetoni } from './games/jetoni/index.mjs';
 import { createGame as galopp } from './games/galopp/index.mjs';
+import { createGame as aimgott } from './games/aimgott/index.mjs';
 import { PartySeries } from './series.mjs';
 import { launchDesktop } from './desktop.mjs';
 import { updateGate } from './update.mjs';
 
-const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp}));
+const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp,aimgott}));
 const options = new Set(process.argv.slice(2));
 const version = JSON.parse(isSea() ? getAsset('package.json','utf8') :
     readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;

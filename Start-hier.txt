@@ -1,5 +1,5 @@
 ﻿LANcade 1.8 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
-Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz
+Kickring, DAGEBÄM!, Jetoni Wars Finale, Galopp Blitz und Aim Gott
 
 AUTOMATISCHE UPDATES
 
@@ -48,6 +48,31 @@ PARTY-SESSION
 5. „Nächste Runde“ öffnet das nächste Spiel. Erst nach dem Ende der
    Session oder beim Schließen der EXE wird die Gesamtwertung gelöscht.
 
+AIM GOTT
+
+1. Wähle T oder CT. Alle spielen für sich. Zuerst kommt die Pistole,
+   dann die Kalaschnikow (T) oder die M4 (CT), zuletzt die AWP.
+   Pro Waffe stehen die Scheiben erst still. In der zweiten Runde
+   bewegen sie sich seitwärts, im Bogen oder auf und ab.
+   Stell vor dem Start die Mausempfindlichkeit ein. Halte im Maustest
+   die linke Maustaste und zieh das Fadenkreuz über die Scheiben.
+2. Schau dich mit der Maus frei um. Ist das Ziel im festen Fadenkreuz,
+   schieß mit Linksklick. Esc gibt die Maus frei. Ein Klick ins Spielfeld
+   fängt sie wieder ein. Mit Esc und dann „Maus“ in der unteren Leiste
+   stellst du die Empfindlichkeit von 0,1 bis 10,0 ein. Standard ist 2,5.
+   Ohne Maussperre klickst du auf die Scheibe. Am Handy tippst du sie an.
+   Mit WASD oder den Pfeiltasten zielst du frei, mit der Leertaste schießt du.
+   Jede Runde beginnt ohne Zoom. Mit der AWP wechselst du per Rechtsklick,
+   Z oder „Zoom“ auf dem Handy auf Stufe 1, Stufe 2 und zurück.
+   Die Gewehrziele stehen 23 bis 38 Meter weit weg, die AWP-Ziele 46 bis
+   94 Meter. Such bei der AWP erst ohne Zoom. Im Handy-Zoom kannst du
+   den Ausschnitt durch Wischen verschieben.
+3. Der erste Treffer auf der roten Scheibe zählt. Nach einem Fehlschuss
+   hängt die Wartezeit von deiner Waffe ab. Jede Waffenrunde endet,
+   sobald jemand drei Treffer hat oder drei Minuten um sind. Wer über
+   alle sechs Runden die meisten Treffer sammelt, gewinnt. Bei Gleichstand
+   teilt ihr euch den Platz.
+
 GALOPP BLITZ
 
 Vor dem Start „♫ Takt proben“ antippen, um die Musik zu hören und zu üben.
@@ -79,7 +104,7 @@ Nutzt die Buttons unter euren Figuren oder die Tastatur.
   Person, beim Laufen in Laufrichtung. Es gibt nur ein Exemplar.
 
 Klickt auf die Online-Anzeige, um zu sehen, wer in welchem Spiel ist.
-Die Rauferei hat keinen Einfluss auf die vier Spiele.
+Die Rauferei hat keinen Einfluss auf die fünf Spiele.
 
 EURE TASTEN
 

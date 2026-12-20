@@ -1,6 +1,6 @@
 # LANcade · Party-Lobby
 
-LANcade bringt Kickring, DAGEBÄM!, Jetoni Wars Finale und Galopp Blitz in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
+LANcade bringt Kickring, DAGEBÄM!, Jetoni Wars Finale, Galopp Blitz und Aim Gott in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
 
 ## Automatische Updates ab 1.8
 
@@ -29,7 +29,7 @@ Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und m
 
 ## Ausführen und bauen
 
-Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und die vier Spielmodule. Gäste brauchen nur ihren Browser.
+Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und die fünf Spielmodule. Gäste brauchen nur ihren Browser.
 
 Ein Doppelklick öffnet das Spielfenster. Die Leiste unten zeigt den Serverstatus, die Host-Adresse, die gewählte Netzwerkschnittstelle, die Gästezahl und die kopierbare LAN-Adresse. Im Vollbild wird sie ausgeblendet. Beim Minimieren läuft die Party weiter. Ein zweiter Start aktiviert das vorhandene Fenster. Schließen beendet die Party für alle. Nach „Party beitreten“ führt Alt+Pos1 zurück zur eigenen Party.
 
@@ -71,6 +71,28 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei DAGEBÄM! zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
 
 Mit Kickring oder DAGEBÄM! im Plan gibt es bis zu acht Plätze, sonst zwölf. Jetoni Wars braucht mindestens zwei aktive Teilnehmer. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
+
+## Aim Gott
+
+Am Trainingsstand treten 1 bis 12 Personen zum Reflexduell an. Wähle im Spiel T oder CT. Deine Wahl bestimmt die zweite Waffe. Alle spielen für sich und sehen dieselbe rote Zielscheibe. Der erste Treffer zählt.
+
+Mit jeder Waffe spielst du zwei Runden. Zuerst stehen die Ziele still, dann bewegen sie sich in wiederkehrenden Bahnen. Es geht abwechselnd seitwärts, im Bogen und auf und ab. Jede Runde endet, sobald jemand in dieser Runde drei Treffer erzielt oder drei Minuten um sind. Nach einem Fehlschuss musst du je nach Waffe unterschiedlich lange warten.
+
+| Runden | Waffe | Entfernung | Wartezeit |
+|---|---|---|---|
+| 1 und 2 | Pistole | 9–17 m | 0,22 s |
+| 3 und 4 | M4 (CT) | 23–38 m | 0,10 s |
+| 3 und 4 | Kalaschnikow (T) | 23–38 m | 0,115 s |
+| 5 und 6 | AWP | 46–94 m | 1,05 s |
+
+- **Maustest** · Stell vor dem Start die Empfindlichkeit ein. Halte im Testfeld die linke Maustaste und zieh das grüne Fadenkreuz über die Scheiben. Lass los, um den Regler wieder zu bedienen. Im Test gibt es keine Punkte.
+- **Maus** · Schau dich mit der Maus frei um. Das Fadenkreuz bleibt in der Mitte. Sobald die rote Scheibe im Visier ist, schieß mit der linken Maustaste. Mit Esc gibst du die Maus frei. Über „Maus“ in der unteren Leiste kannst du dann die Empfindlichkeit für dein Profil zwischen 0,1 und 10,0 einstellen. Voreingestellt ist 2,5. Ein Klick ins Spielfeld fängt die Maus wieder ein. Unterstützt dein Browser keine Maussperre, klick direkt auf die Scheibe.
+- **Handy** · Tipp direkt auf die rote Scheibe. Im AWP-Zoom kannst du den Bildausschnitt mit Wischen verschieben und dann tippen.
+- **Tastatur** · Beweg das Fadenkreuz mit WASD oder den Pfeiltasten frei über den Schießstand und schieß mit der Leertaste. Die Tasten kannst du frei belegen.
+- **AWP-Zoom** · Jede Waffenrunde beginnt ohne Zoom. Mit der rechten Maustaste, der frei belegbaren Taste Z oder dem Touchbutton „Zoom“ wechselst du auf Stufe 1, weiter auf Stufe 2 und zurück zur normalen Sicht.
+- **Fernziele** · Beim Gewehr und bei der AWP wechseln Position und Entfernung nach jedem Ziel. Bei der AWP gibt es keinen Richtungspfeil. Such zuerst ohne Zoom zwischen den Hallentoren und Dächern und vergrößere dann den Ausschnitt. Für jedes AWP-Ziel bleiben inklusive Wartezeit neun Sekunden.
+
+Wer über alle sechs Runden die meisten Treffer hat, gewinnt. Bei gleicher Trefferzahl teilt ihr euch den Platz. In einer Party-Session zählen alle sechs Runden zusammen als ein Spiel.
 
 ## Galopp Blitz
 
@@ -147,7 +169,7 @@ In PowerShell aus diesem Verzeichnis starten.
     node --test test-dagebaem/engine.test.mjs test-dagebaem/party.test.mjs
     .\test-jetoni-finale\Run.ps1
     node --test tests/brawl.test.mjs tests/wifi.test.mjs
-    node --test tests/series.test.mjs tests/results.test.mjs tests/galopp.test.mjs
+    node --test tests/series.test.mjs tests/results.test.mjs tests/galopp.test.mjs tests/aimgott.test.mjs
     .\tests\Protection.ps1
     .\tests\Updates.ps1
     (Start-Process .\LANcade.exe -ArgumentList '--check-wifi' -Wait -PassThru).ExitCode

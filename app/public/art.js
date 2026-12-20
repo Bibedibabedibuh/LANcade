@@ -111,7 +111,7 @@ function skyline(canvas){
   for(let x=0;x<w;x+=48)r(x+6,82,18,1,'#8dafff')
 }
 function covers(){
-  for(const id of ['kickArt','fightArt','jetoniArt','galoppArt']){
+  for(const id of ['kickArt','fightArt','jetoniArt','galoppArt','aimgottArt']){
     const node=$('#'+id),image=new Image()
     image.onload=()=>node.getContext('2d').drawImage(image,0,0)
     image.src='/'+id+'.webp'

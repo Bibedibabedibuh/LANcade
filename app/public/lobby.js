@@ -1,6 +1,7 @@
 'use strict'
-const titles={kickring:'Kickring',dagebaem:'DAGEBÄM!',jetoni:'Jetoni Wars',galopp:'Galopp Blitz'}
-const genres={kickring:'Arena-Fußball',dagebaem:'Cage Chaos',jetoni:'Münzschieber',galopp:'Rhythmusrennen'}
+const titles={kickring:'Kickring',dagebaem:'DAGEBÄM!',jetoni:'Jetoni Wars',galopp:'Galopp Blitz',aimgott:'Aim Gott'}
+const genres={kickring:'Arena-Fußball',dagebaem:'Cage Chaos',jetoni:'Münzschieber',galopp:'Rhythmusrennen',aimgott:'Reflex-Shooter'}
+const capacity={kickring:'2–8',dagebaem:'2–8',jetoni:'2–12',galopp:'1–12',aimgott:'1–12'}
 const cards=[...document.querySelectorAll('[data-game]')]
 const requested=()=>new URLSearchParams(location.search).get('spiel')
 let pending=requested(), game='', me, state, socket, qrUrl, qrData, reconnect, wait=400, avatar, toastTimer, lastPong
@@ -275,7 +276,7 @@ function render(){
     const own=room&&(me.host||room.names.includes(me.name))
     card.classList.toggle('open',!!room)
     sub.textContent=room?running?'Runde läuft':room.phase==='finished'?'Runde beendet':full?'Voll':room.training?'Training · offen':'Offen':genres[id]
-    card.querySelector('.facts b').textContent=room?room.count+' / '+room.max:id==='jetoni'?'2–12':id==='galopp'?'1–12':'2–8'
+    card.querySelector('.facts b').textContent=room?room.count+' / '+room.max:capacity[id]
     card.querySelector('.end').hidden=!me.host||!room
     const waiting=id==='jetoni'&&room&&!own&&(running||full||room.phase==='finished')
     btn.disabled=!up||!me.name||(!room&&!me.host)||!!waiting
