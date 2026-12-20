@@ -1,0 +1,19 @@
+#dashboardOpen{margin:12px 0 0;max-width:100%;font-size:14px;color:var(--accent)}
+#dashboardOpen span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dashboardBanner{margin:14px 0 0;text-align:left;color:var(--accent);font-size:14px}
+#dashboardDialog{width:min(475px,94%)}
+#dashboardDialog section{background:#101529;border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
+#dashboardDialog h3{font-size:23px}
+#dashboardDialog label,#dashboardDialog p,#dashboardDialog small{font-size:14px;line-height:1.45}
+#dashboardDialog label,#dashboardDialog p{margin:10px 0}
+#dashboardDialog small{display:block;color:var(--sub);margin-top:5px}
+#dashboardDialog form>div,#dashboardIdentity,#linkActions,#eventActions{display:flex;gap:10px;align-items:center}
+#dashboardDialog input{min-width:0}
+#linkActions,#eventActions{margin-top:12px;flex-wrap:wrap}
+#dashboardDialog .soft{font-size:14px;padding:10px 12px}
+#dashboardIdentity img{width:48px;height:48px;border-radius:50%}
+#dashboardIdentity strong{overflow-wrap:anywhere}
+#dashboardFeedback{color:var(--accent)}
+#dashboardFeedback:empty{display:none}
+#icon img.dashboardAvatar{height:32px;width:32px;border-radius:50%;object-fit:cover}
+@media(max-height:500px){#dashboardOpen{grid-column:1;margin:0}}

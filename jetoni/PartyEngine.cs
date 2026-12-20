@@ -269,6 +269,8 @@ class PartyEngine {
         string error=c.cmd=="join"?Join(peer):player==null?
             (c.cmd=="state"||c.cmd=="idle"?"":"Bitte der Runde beitreten."):Act(player,c);
         bool quit=c.cmd=="quit"&&error=="";
+        if(error==""&&game.mode=="run"&&(c.cmd=="start"||c.cmd=="restart"))
+            Console.WriteLine("B "+json.Serialize(game.players.Where(a=>!a.bot&&!a.left).Select(a=>a.key).ToArray()));
         if(game.mode=="demo"){departed.Clear();offline.Clear();}
         TrimSeats();
         Send(peer,error,m.ack,quit);
@@ -288,7 +290,7 @@ class PartyEngine {
                     TrimSeats();
                     if(previous!=game.mode||before!=game.players.Count){
                         Publish();
-                        if(session&&previous=="run"&&game.mode=="done")Result();
+                        if(previous=="run"&&game.mode=="done")Result();
                     }
                     else foreach(var peer in clients.Values){
                         int interval=peer.idle?3800:game.Active&&game.end!=0?140:950;

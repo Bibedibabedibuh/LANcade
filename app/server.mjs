@@ -14,6 +14,8 @@ import { createGame as jetoni } from './games/jetoni/index.mjs';
 import { createGame as galopp } from './games/galopp/index.mjs';
 import { createGame as aimgott } from './games/aimgott/index.mjs';
 import { PartySeries } from './series.mjs';
+import { Dashboard } from './dashboard.mjs';
+import { dashboardStore } from './dashboard-store.mjs';
 import { launchDesktop } from './desktop.mjs';
 import { updateGate } from './update.mjs';
 
@@ -76,6 +78,15 @@ function makeUser(host=false){
   return u;
 }
 const boss=makeUser(true);
+boss.device='host';
+const users=()=>[...sessions.values()];
+const dashboard=new Dashboard({
+  store:test?{load(){},save(){}}:dashboardStore(),
+  request:test?async()=>{throw Error('Offline test')}:undefined,
+  users,notify(user){
+    for(const u of user?[user]:sessions.values())for(const ws of u.party)send(ws,dashboard.state(u));
+  }
+});
 const identity=({id,name,host,avatar})=>({id,name,host,avatar});
 function identify(req) {
   const key=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
@@ -88,7 +99,14 @@ function page(req,res){
     if(sessions.size>=2048)return false;
     u=makeUser();
   }
-  res.setHeader('Set-Cookie',cookieName+'='+u.key+'; Path=/; HttpOnly; SameSite=Lax');
+  const cookies=[cookieName+'='+u.key+'; Path=/; HttpOnly; SameSite=Lax'];
+  if(!u.host&&!u.device){
+    const stored=(req.headers.cookie||'').match(/(?:^|;\s*)lancadeDevice=([0-9a-f]{48})(?:;|$)/)?.[1];
+    const device=stored||token();
+    u.device=createHash('sha256').update(device).digest('hex');
+    if(!stored)cookies.push('lancadeDevice='+device+'; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000');
+  }
+  res.setHeader('Set-Cookie',cookies);
   return true;
 }
 const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,res)=>{
@@ -110,7 +128,7 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
   const home=path==='/index.html';
   if(home&&!page(req,res))return fail(503,'Party ist voll.');
   res.setHeader('X-Frame-Options',home?'DENY':'SAMEORIGIN');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' ws://"+req.headers.host+"; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; frame-ancestors "+(home?"'none'":"'self'")+"; object-src 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' ws://"+req.headers.host+"; img-src 'self' data: blob:"+(home?" https://lanparty.dg-media.com/avatars/":"")+"; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; frame-ancestors "+(home?"'none'":"'self'")+"; object-src 'none'; base-uri 'none'");
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Cache-Control',home?'no-store':'private, no-cache');
@@ -167,21 +185,55 @@ function leave(u,id){
   rooms.get(id)?.leave?.(identity(u));
 }
 let series=null;
+function seriesPlayers(){
+  const live=new Map(users().map(u=>[u.id,u]));
+  return [...series.players.values()].map(p=>{
+    const u=live.get(p.id);
+    return {...p,dashboardProfile:u?.dashboardProfile,validatedAt:u?.validatedAt};
+  });
+}
 function settleRound(){
   const game=series.game;
+  if(series.phase==='playing')series.report?.skip(series.round);
   series.settle();
   closeRoom(game);
   refresh();
 }
 function openRoom(game,owner=null){
-  let room;
+  let room,single,prepared,pending=false;
   // A delayed child-process exit or result from a previous round must never
   // touch another instance of the same game, even in consecutive rounds.
   const current=()=>room&&rooms.get(game)===room;
   room=games.get(game)({
     host:identity(boss),session:!!owner,onChange:()=>refresh(),
+    beforeStart:(ws,start)=>{
+      if(owner||!dashboard.event){start();return}
+      if(pending)return;
+      pending=true;
+      dashboard.prepare().then(ticket=>{
+        pending=false;
+        if(!current()||boss.playing.get(game)!==ws||ws.readyState!==1)return;
+        prepared=ticket;
+        start();
+      }).catch(()=>{pending=false});
+    },
+    onStart:(ids,delay=0)=>{
+      if(!current())return;
+      if(owner){owner.report?.start(owner.round,delay);return}
+      single?.abort();
+      const players=users().filter(p=>ids.includes(p.id));
+      single=dashboard.begin([game],players,prepared);
+      prepared=null;
+      single?.start(0,delay);
+    },
+    onPause:paused=>(owner?.report||single)?.pause(paused),
+    onAbort:()=>single?.abort(),
+    onSingleResult:result=>{if(!owner&&current())single?.finish(result)},
     onResult:result=>{
-      if(!owner||owner!==series||!current()||!owner.finish(result))return;
+      if(!current())return;
+      if(!owner){single?.finish(result);return}
+      if(owner!==series||!owner.finish(result))return;
+      owner.report?.finish(result,owner.history.at(-1).awards);
       refresh();
       setTimeout(()=>{
         if(current()&&series===owner&&owner.phase==='result')settleRound();
@@ -194,9 +246,11 @@ function openRoom(game,owner=null){
       if(message)for(const peer of boss.party)send(peer,{type:'error',message});
     }
   });
+  const close=room.close.bind(room);
+  room.close=()=>{single?.abort();close()};
   rooms.set(game,room);
 }
-function manageSeries(u,msg){
+function manageSeries(u,msg,prepared){
   if(msg.action==='create'){
     if(!u.host||series)throw new Error('Nur der Host kann eine neue Session anlegen.');
     const plan=new PartySeries(msg.list,games,boss.id);
@@ -205,13 +259,19 @@ function manageSeries(u,msg){
     series=plan;
   }else{
     if(!series||msg.key!==series.key)throw new Error('Die Session hat sich bereits geändert.');
-    if(msg.action==='pick')series.choose(identity(u),msg.priority);
+    if(msg.action==='pick'){
+      series.choose(identity(u),msg.priority);
+      if(series.report){series.report.sync(seriesPlayers());series.report.publish()}
+    }
     else if(!u.host)throw new Error('Nur der Host steuert die Session.');
     else if(msg.action==='end'){
+      series.report?.abort();
       if(series.active)closeRoom(series.game);
       series=null;
     }else if(msg.action==='skip'){
+      const first=series.phase==='pick';
       if(!series.active)series.start([],true);
+      if(first)series.report=dashboard.begin(series.list,seriesPlayers(),prepared,series.id);
       settleRound();
       return;
     }else if(msg.action==='start'){
@@ -223,6 +283,8 @@ function manageSeries(u,msg){
         Object.assign(series,{round,phase});
         throw new Error('Spiel konnte nicht geöffnet werden. Versuche es erneut oder überspringe die Runde.');
       }
+      if(phase==='pick')series.report=dashboard.begin(series.list,seriesPlayers(),prepared,series.id);
+      series.report?.open(series.round);
     }else return;
   }
   refresh();
@@ -271,6 +333,41 @@ function lobby(ws,u){
   u.party.add(ws);
   const welcome=()=>send(ws,{type:'me',...identity(u)});
   welcome();
+  send(ws,dashboard.state(u));
+  async function dashboardAction(msg){
+    if(u.dashboardBusy)return;
+    const action=msg.action;
+    if(!u.host&&!['pair','profile','unlink'].includes(action))return;
+    if(action==='pair'&&(typeof msg.code!=='string'||!/^\d{6}$/.test(msg.code)))return;
+    if(['pair','profile','connect','status'].includes(action)){
+      u.nextDashboard??=new Map();
+      if(Date.now()<(u.nextDashboard.get(action)||0))throw Error('Bitte kurz warten.');
+      u.nextDashboard.set(action,Date.now()+1500);
+    }
+    u.dashboardBusy=true;
+    try{
+      if(action==='pair'||action==='profile'){
+        await dashboard.profile(u,action==='pair'?msg.code:undefined);
+        const nickname=u.dashboardProfile?.nickname;
+        if(nickname){
+          const name=[...nickname.normalize('NFC').replace(/[^\p{L}\p{Nd}_. -]/gu,'').trim().replace(/ +/g,' ')].slice(0,14).join('').trim();
+          if(name&&!users().some(p=>p!==u&&p.name.toLowerCase()===name.toLowerCase()&&(p.host||p.party.size||p.playing.size||series?.players.has(p.id)))&&
+            !u.playing.size&&!series?.players.has(u.id)){
+            u.name=name;
+            for(const room of rooms.values())room.updateUser?.(identity(u));
+            for(const s of u.party)send(s,{type:'me',...identity(u)});
+            refresh();
+          }
+        }
+      }else if(action==='unlink')dashboard.unlink(u);
+      else if(action==='connect')await dashboard.connect(msg.token);
+      else if(action==='disconnect')dashboard.disconnect();
+      else if(action==='status'&&dashboard.event)await dashboard.connect(dashboard.event.token);
+    }finally{u.dashboardBusy=false}
+  }
+  const dashboardError=e=>send(ws,{type:'dashboardError',message:e.message});
+  if(dashboard.data.links[u.device]&&Date.now()-(u.validatedAt||0)>30000)
+    dashboardAction({action:'profile'}).catch(dashboardError);
   if(u===boss){
     clearTimeout(hostExitTimer);
     send(ws,{type:'wifi',...wifi.status()});
@@ -292,6 +389,7 @@ function lobby(ws,u){
     const {type,game}=msg;
     const error=message=>send(ws,{type:'error',message});
     if(type==='ping'){send(ws,{type:'pong'});return}
+    if(type==='dashboard'){dashboardAction(msg).catch(dashboardError);return}
     if(type==='wifi'){
       if(u!==boss)return error('Nur am Host-PC verfügbar.');
       if(msg.action==='start')wifi.start();
@@ -308,12 +406,21 @@ function lobby(ws,u){
       u.name=name;
       if(Number.isInteger(msg.avatar)&&msg.avatar>=0&&msg.avatar<12)u.avatar=msg.avatar;
       series?.profile(identity(u));
+      if(series?.report&&series.players.has(u.id)){series.report.sync(seriesPlayers());series.report.publish()}
       for(const room of rooms.values())room.updateUser?.(identity(u));
       for(const s of u.party)send(s,{type:'me',...identity(u)});
       refresh();return;
     }
     if(!u.name)return error('Gib zuerst deinen Namen ein.');
     if(type==='series'){
+      if(u.host&&series?.phase==='pick'&&series.key===msg.key&&dashboard.event&&['start','skip'].includes(msg.action)){
+        if(u.preparing)return;
+        u.preparing=true;
+        dashboard.prepare().then(ticket=>{
+          if(ws.readyState===1)manageSeries(u,msg,ticket);
+        }).catch(e=>error(e.message)).finally(()=>{u.preparing=false});
+        return;
+      }
       try{manageSeries(u,msg)}catch(e){error(e.message)}
       return;
     }
@@ -394,6 +501,7 @@ function openBrowser(url){
 }
 function stopDesktop(code){
   activateDesktop=null;
+  series?.report?.abort();
   server.close();
   for(const id of rooms.keys())closeRoom(id);
   for(const ws of wss.clients)ws.terminate();

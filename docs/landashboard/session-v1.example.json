@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "c0ffeeca-fe00-4dea-8510-000000000001",
+  "revision": 8,
+  "status": "completed",
+  "startedAt": "2026-12-20T18:00:00Z",
+  "endedAt": "2026-12-20T18:10:10Z",
+  "players": [
+    {
+      "playerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "nickname": "Alex",
+      "priorityRound": 1,
+      "totalPoints": 10,
+      "profileId": "11111111111111111111111111111111"
+    },
+    {
+      "playerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "nickname": "Bea",
+      "priorityRound": 3,
+      "totalPoints": 15,
+      "profileId": "22222222222222222222222222222222"
+    },
+    {
+      "playerId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "nickname": "Cem",
+      "priorityRound": 3,
+      "totalPoints": 0,
+      "profileId": null
+    }
+  ],
+  "rounds": [
+    {
+      "index": 1,
+      "gameId": "kickring",
+      "status": "completed",
+      "startedAt": "2026-12-20T18:00:30Z",
+      "endedAt": "2026-12-20T18:03:30Z",
+      "durationSeconds": 180,
+      "participantIds": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ],
+      "awards": [
+        {
+          "playerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "place": 1,
+          "awardedPoints": 10
+        },
+        {
+          "playerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "place": 1,
+          "awardedPoints": 5
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "gameId": "galopp",
+      "status": "skipped",
+      "startedAt": null,
+      "endedAt": "2026-12-20T18:04:00Z",
+      "durationSeconds": 0,
+      "participantIds": [],
+      "awards": []
+    },
+    {
+      "index": 3,
+      "gameId": "kickring",
+      "status": "completed",
+      "startedAt": "2026-12-20T18:05:00Z",
+      "endedAt": "2026-12-20T18:10:00Z",
+      "durationSeconds": 300,
+      "participantIds": [
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+      ],
+      "awards": [
+        {
+          "playerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "place": 1,
+          "awardedPoints": 10
+        }
+      ]
+    }
+  ],
+  "mode": "party",
+  "grantId": null
+}

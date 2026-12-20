@@ -9,7 +9,7 @@ const send = (client, message) => {
 
 // The party server owns identity and access. Only admit new riders between
 // races, otherwise new connections are spectators until the next start.
-export function createGame({host, session = false, onChange, onResult, clock = () => performance.now()}) {
+export function createGame({beforeStart,onStart,host, session = false, onChange, onResult, clock = () => performance.now()}) {
   const clients = new Map([[host.id, seat(host)]]);
   let race = null, closed = false;
   const running = () => race && race.phase !== 'finished';
@@ -103,6 +103,7 @@ export function createGame({host, session = false, onChange, onResult, clock = (
       if (running() || (session && race)) return;
       const roster = [...clients.values()].filter(online).slice(0, CAPACITY);
       race = msg.type === 'start' ? makeRace(roster, clock()) : null;
+      if(race)onStart?.(roster.map(p=>p.id),3000);
       return changed();
     }
     if (!running() || !['hit','attack','jump'].includes(msg.type) || !rider(client.id)) return;
@@ -149,6 +150,7 @@ export function createGame({host, session = false, onChange, onResult, clock = (
       if (closed || client.ws !== ws || raw.length > 512) return;
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
+      if(client.id===host.id&&msg?.type==='start'&&beforeStart)return beforeStart(ws,()=>handle(client, msg))
       if (msg && typeof msg === 'object') handle(client, msg);
     });
     send(client, {type: 'welcome', id: client.id});

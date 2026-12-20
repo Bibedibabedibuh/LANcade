@@ -10,10 +10,10 @@ import { createGame as jetoni } from '../app/games/jetoni/index.mjs'
 
 // Use the same message surface as an authenticated game socket. Identity
 // always arrives from the room, never from a browser-supplied result.
-function setup(t, createGame, session = true) {
+function setup(t, createGame, session = true, callbacks = {}) {
   const host = {id: 'host-id', name: 'Anne', host: true}
   const results = []
-  const game = createGame({host, session, onResult: result => results.push(result)})
+  const game = createGame({host, session, onResult: result => results.push(result), ...callbacks})
   t.after(() => game.close())
   function join(id, name) {
     const ws = new EventEmitter()
@@ -154,7 +154,10 @@ test('Jetoni Wars reports a real knockout and keeps lobby IDs private', needsWor
 })
 
 test('Standalone Jetoni Wars keeps training and rematches without session scoring', needsWorker, async t => {
-  const {results, join, host} = setup(t, jetoni, false)
+  const starts=[],single=[]
+  const {results, join, host} = setup(t, jetoni, false, {
+    onStart:ids=>starts.push(ids),onSingleResult:result=>single.push(result)
+  })
   await until(() => host.view?.mode === 'demo')
   join('guest-id', 'Bruno')
   await until(() => host.view?.mode === 'lobby')
@@ -165,4 +168,6 @@ test('Standalone Jetoni Wars keeps training and rematches without session scorin
   host.command({cmd:'lobby', minutes:1})
   await until(() => host.view?.mode === 'lobby')
   assert.deepEqual(results, [])
+  assert.deepEqual(starts,[['host-id','guest-id']])
+  assert.deepEqual(single,[{participants:['host-id','guest-id'],places:[['guest-id'],['host-id'],[]]}])
 })

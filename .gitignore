@@ -8,6 +8,7 @@
 /shots/
 /dist/
 /out/
+/runtime/
 /coverage/
 *.log
 *.tmp

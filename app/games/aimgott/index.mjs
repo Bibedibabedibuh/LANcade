@@ -6,7 +6,7 @@ const send = (client, data) => {
   if (online(client)) client.ws.send(JSON.stringify(data));
 };
 
-export function createGame({host, session = false, onChange, onResult,
+export function createGame({beforeStart, onStart, onPause, host, session = false, onChange, onResult,
   clock = () => performance.now(), random = Math.random}) {
   const clients = new Map([[host.id, seat(host)]]);
   let round = null, closed = false, lastFrame = 0;
@@ -38,7 +38,9 @@ export function createGame({host, session = false, onChange, onResult,
   }
   function advance() {
     if (!running()) return;
+    const paused = !!round.state.nextStageAt;
     const event = round.advance(clock());
+    if (paused !== !!round.state.nextStageAt && running()) onPause?.(!paused);
     const {now, places, players} = round.state;
     if (event || now - lastFrame >= 100) broadcast();
     if (!running()) {
@@ -93,12 +95,14 @@ export function createGame({host, session = false, onChange, onResult,
       if (running() || (session && round)) return;
       const roster = [...clients.values()].filter(online).slice(0, CAPACITY).map(c => ({...c, online: true}));
       round = msg.type === 'start' ? new ShootingRange(roster, clock(), random) : null;
+      if (round) onStart?.(roster.map(p => p.id), round.state.startAt - round.state.now);
       return changed();
     }
     if (msg.type !== 'shoot' || !running()) return;
     advance();
     if (closed || !running()) return;
     const verdict = round.shoot(client.id, msg);
+    if (verdict === 'hit' && round.state.nextStageAt) onPause?.(true);
     if (verdict === 'hit') broadcast();
     if (verdict === 'miss') send(client, {type: 'miss', until: player(client.id).cooldownUntil});
   }
@@ -118,6 +122,7 @@ export function createGame({host, session = false, onChange, onResult,
       if (closed || client.ws !== ws || !online(client) || raw.length > 512) return;
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
+      if (client.id === host.id && msg?.type === 'start' && beforeStart) return beforeStart(ws, () => handle(client, msg));
       if (msg && typeof msg === 'object' && !Array.isArray(msg)) handle(client, msg);
     });
     send(client, {type: 'welcome', id: client.id});

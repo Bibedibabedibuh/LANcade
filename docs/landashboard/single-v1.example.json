@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "c0ffeeca-fe00-4dea-8510-000000000002",
+  "revision": 2,
+  "status": "completed",
+  "startedAt": "2026-12-20T18:00:30Z",
+  "endedAt": "2026-12-20T18:03:30Z",
+  "players": [
+    {
+      "playerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "nickname": "Alex",
+      "priorityRound": null,
+      "totalPoints": 5,
+      "profileId": "11111111111111111111111111111111"
+    },
+    {
+      "playerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "nickname": "Bea",
+      "priorityRound": null,
+      "totalPoints": 3,
+      "profileId": "22222222222222222222222222222222"
+    }
+  ],
+  "rounds": [
+    {
+      "index": 1,
+      "gameId": "kickring",
+      "status": "completed",
+      "startedAt": "2026-12-20T18:00:30Z",
+      "endedAt": "2026-12-20T18:03:30Z",
+      "durationSeconds": 180,
+      "participantIds": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ],
+      "awards": [
+        {
+          "playerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "place": 1,
+          "awardedPoints": 5
+        },
+        {
+          "playerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "place": 2,
+          "awardedPoints": 3
+        }
+      ]
+    }
+  ],
+  "mode": "single",
+  "grantId": "44444444444444444444444444444444"
+}

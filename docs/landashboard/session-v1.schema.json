@@ -1,0 +1,407 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LANcade → LANDashboard · Party-Session v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "sessionId",
+    "revision",
+    "status",
+    "startedAt",
+    "endedAt",
+    "players",
+    "rounds",
+    "mode",
+    "grantId"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "sessionId": {
+      "$ref": "#/$defs/id"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "status": {
+      "enum": [
+        "running",
+        "completed",
+        "aborted"
+      ]
+    },
+    "startedAt": {
+      "$ref": "#/$defs/utc"
+    },
+    "endedAt": {
+      "$ref": "#/$defs/nullableUtc"
+    },
+    "players": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "$ref": "#/$defs/player"
+      }
+    },
+    "rounds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/round"
+      }
+    },
+    "mode": {
+      "enum": [
+        "party",
+        "single"
+      ]
+    },
+    "grantId": {
+      "$ref": "#/$defs/link"
+    }
+  },
+  "if": {
+    "properties": {
+      "status": {
+        "const": "running"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "endedAt": {
+        "type": "null"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "endedAt": {
+        "$ref": "#/$defs/utc"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "nullableUtc": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/utc"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "position": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32
+    },
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "playerId",
+        "nickname",
+        "priorityRound",
+        "totalPoints",
+        "profileId"
+      ],
+      "properties": {
+        "playerId": {
+          "$ref": "#/$defs/id"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 14
+        },
+        "priorityRound": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/position"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "totalPoints": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 165
+        },
+        "profileId": {
+          "$ref": "#/$defs/link"
+        }
+      }
+    },
+    "award": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "playerId",
+        "place",
+        "awardedPoints"
+      ],
+      "properties": {
+        "playerId": {
+          "$ref": "#/$defs/id"
+        },
+        "place": {
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
+        "awardedPoints": {
+          "enum": [
+            1,
+            2,
+            3,
+            5,
+            6,
+            10
+          ]
+        }
+      }
+    },
+    "round": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "gameId",
+        "status",
+        "startedAt",
+        "endedAt",
+        "durationSeconds",
+        "participantIds",
+        "awards"
+      ],
+      "properties": {
+        "index": {
+          "$ref": "#/$defs/position"
+        },
+        "gameId": {
+          "enum": [
+            "kickring",
+            "dagebaem",
+            "jetoni",
+            "galopp",
+            "galaxy",
+            "panic",
+            "brickstorm",
+            "castle",
+            "thronewars",
+            "aimgott"
+          ]
+        },
+        "status": {
+          "enum": [
+            "planned",
+            "playing",
+            "completed",
+            "skipped",
+            "aborted"
+          ]
+        },
+        "startedAt": {
+          "$ref": "#/$defs/nullableUtc"
+        },
+        "endedAt": {
+          "$ref": "#/$defs/nullableUtc"
+        },
+        "durationSeconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "participantIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "awards": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/award"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "planned",
+                  "playing"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "endedAt": {
+                "type": "null"
+              },
+              "durationSeconds": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "endedAt": {
+                "$ref": "#/$defs/utc"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "planned"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "startedAt": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "skipped",
+                  "aborted"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "durationSeconds": {
+                "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "completed"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "participantIds": {
+                "maxItems": 0
+              },
+              "awards": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "link": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{32}$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "single"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rounds": {
+            "maxItems": 1
+          },
+          "players": {
+            "items": {
+              "properties": {
+                "priorityRound": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "rounds": {
+            "minItems": 2,
+            "items": {
+              "properties": {
+                "gameId": {
+                  "enum": [
+                    "kickring",
+                    "dagebaem",
+                    "jetoni",
+                    "galopp",
+                    "galaxy",
+                    "panic",
+                    "brickstorm",
+                    "aimgott"
+                  ]
+                }
+              }
+            }
+          },
+          "players": {
+            "items": {
+              "properties": {
+                "priorityRound": {
+                  "$ref": "#/$defs/position"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
