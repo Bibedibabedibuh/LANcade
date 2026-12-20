@@ -14,6 +14,15 @@ const swatches=[
  ['Vampir','#9f8ce6','#49418b','#f34385','#fafaff'],
  ['Pixel','#ffe448','#ff8a43','#f7546d','#fff']
 ]
+function avatarFor(player){
+  if(!player.avatarUrl)return avatarSprite(player.avatar)
+  const img=new Image()
+  img.alt=''
+  img.className='avatar dashboardAvatar'
+  img.onerror=()=>img.replaceWith(avatarSprite(player.avatar))
+  img.src=player.avatarUrl
+  return img
+}
 function avatarSprite(index=0){
   const n=index%swatches.length
   const cv=document.createElement('canvas');cv.width=22;cv.height=22

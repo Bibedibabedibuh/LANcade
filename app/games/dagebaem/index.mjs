@@ -260,7 +260,10 @@ export function createGame({beforeStart,onStart, host, session = false, onResult
     if (!running()) {
       admit();
       announce();
-      onResult?.(fightResult(state, eliminated, players));
+      const result=fightResult(state, eliminated, players);
+      const dnfIds=result.participants.filter(id=>!players.get(id)?.ws);
+      if(dnfIds.length)result.dnfIds=dnfIds;
+      onResult?.(result);
     }
   }, 1000 / 60);
   timer.unref();

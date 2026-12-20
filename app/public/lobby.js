@@ -146,14 +146,16 @@ for(const [i,[name]] of swatches.entries()){
   b.append(avatarSprite(i));b.onclick=()=>iconPicker(i);$('#avatars').append(b)
 }
 function editName(){
+  if(me.linked)return dashboardUI.open('account')
   $('#nick').value=me.name
-  $('#whoTitle').textContent=me.name?'Dein Spielerprofil':'Wer spielt mit?'
+  $('#whoTitle').textContent=me.name&&me.name!=='Host'?'Dein Konto':'Anmelden'
   $('#intro').textContent=!me.name&&titles[pending]?'DIREKT ZU '+titles[pending].toUpperCase():'LANCADE'
-  $('#saveName').textContent=me.name?'Speichern':titles[pending]&&state?.active[pending]?'Spiel beitreten':'Lobby betreten'
+  $('#saveName').textContent=me.name?'Gastprofil speichern':'Als Gast spielen'
   $('#cancelName').hidden=!me.name
+  $('#hostSettings').hidden=!me.host
   $('#nameError').textContent=''
   iconPicker(me.avatar);show('who')
-  if(!matchMedia('(pointer:coarse)').matches){$('#nick').focus();$('#nick').select()}
+  $('#dashboardOpen').focus()
 }
 $('#nameForm').onsubmit=e=>{
   e.preventDefault()
@@ -162,7 +164,7 @@ $('#nameForm').onsubmit=e=>{
 }
 $('#who').oncancel=e=>{if(!me?.name)e.preventDefault()}
 $('#profile').onclick=editName
-const dashboardUI=window.createDashboardUI({send,show})
+const dashboardUI=window.createDashboardUI({send,show,qrImage})
 $('#rosterButton').onclick=()=>show('rosterDialog')
 const brawler=window.createBrawl({
   keys:party.keys,send,editName,toast,
@@ -182,7 +184,7 @@ function renderPeople(){
     const label=document.createElement('b'),name=document.createElement('span')
     if(p.host)label.innerHTML=svg('crown')
     name.textContent=p.name;label.append(name)
-    const image=avatarSprite(p.avatar)
+    const image=avatarFor(p)
     const status=document.createElement('small')
     if(self)name.textContent+=' (du)'
     status.textContent=p.game?titles[p.game]:'Lobby'
@@ -251,8 +253,12 @@ function renderQr(){
 }
 function render(){
   if(!state||!me)return
-  $('#username').textContent=me.name
-  $('#icon').replaceChildren(avatarSprite(me.avatar))
+  const signIn=!me.linked&&me.host&&me.name==='Host'
+  $('#accountIcon').toggleAttribute('hidden',!signIn)
+  $('#accountChevron').toggleAttribute('hidden',signIn)
+  $('#icon').hidden=signIn
+  $('#username').textContent=signIn?'Anmelden':me.name
+  $('#icon').replaceChildren(avatarFor(me))
   dashboardUI.decorate()
   $('#profile').hidden=!me.name
   $('#role').hidden=$('#other').hidden=!me.host

@@ -140,3 +140,84 @@ test('requests use fixed HTTPS URL, no redirect and no auth on pair',async t=>{
   assert.equal(called[1].headers.Authorization,'Bearer '+token)
   assert.ok(called.every(r=>r.url==='https://lanparty.dg-media.com/?api&lancade=1'&&r.method==='POST'&&r.redirect==='error'))
 })
+
+test('DNF is preserved without podium points, including a seat removed from the final roster',async t=>{
+  for(const removed of [false,true]){
+    const {api,ids,people,advance}=await setup(t)
+    const report=api.begin(['galopp'],people,await api.prepare())
+    report.start(0,0,ids)
+    advance(30000)
+    report.finish({participants:removed?[ids[0]]:ids,places:[[ids[0]],[ids[1]],[]],
+      dnfIds:removed?[]:[ids[1],ids[1],'spectator']})
+    const [round]=report.body.rounds
+    assert.deepEqual(round.participantIds,ids)
+    assert.deepEqual(round.dnfIds,[ids[1]])
+    assert.deepEqual(round.awards,[{playerId:ids[0],place:1,awardedPoints:5}])
+    assert.deepEqual(report.body.players.map(p=>p.totalPoints),[5,0])
+    api.request=async snapshot=>({...ack(snapshot),result:'review'})
+    await api.flush()
+    assert.match(api.warning,/Prüfung/)
+    assert.deepEqual(api.data.outbox,{})
+  }
+})
+const approval={verificationUrl:'https://lanparty.dg-media.com/?login#lancade='+'a'.repeat(32),
+  deviceToken:'d'.repeat(64),userCode:'A0B1C2D3',expiresIn:300,interval:3}
+test('device approval stays private and only stores the profile credential',async t=>{
+  const {api,people,restart}=await setup(t)
+  const [user,other]=people
+  api.unlink(user)
+  let polls=0
+  api.request=async(data,key)=>{
+    if(data.action==='loginStart')return approval
+    assert.equal(data.action,'loginPoll')
+    assert.equal(key,approval.deviceToken)
+    if(!polls++)return {status:'pending'}
+    return {status:'approved',profileToken:'c'.repeat(64),profile:{profileId:'a'.repeat(32),nickname:'Jo',realName:'Private Name'}}
+  }
+  await api.startLogin(user)
+  assert.equal(api.state(user).login.code,approval.userCode)
+  assert.equal(api.state(other).login,undefined)
+  assert.ok(!JSON.stringify(api.state(user)).includes(approval.deviceToken))
+  await api.pollLogin(user)
+  assert.equal(polls,0)
+  user.login.next=0
+  await api.pollLogin(user)
+  assert.equal(api.state(user).linked,false)
+  user.login.next=0
+  await api.pollLogin(user)
+  assert.equal(api.state(user).profile.realName,'Private Name')
+  assert.equal(api.state(user).login,undefined)
+  assert.equal(restart().data.links[user.device],'c'.repeat(64))
+  const report=api.begin(['galopp'],people,null)
+  for(const obj of [report.body,api.state(other),restart().data]){
+    assert.ok(!JSON.stringify(obj).includes('Private Name'))
+    assert.ok(!JSON.stringify(obj).includes(approval.deviceToken))
+  }
+})
+test('untrusted destinations, cancellation, rejection and expiry cannot link an account',async t=>{
+  const {api,people:[u]}=await setup(t)
+  api.unlink(u)
+  api.request=async()=>({...approval,verificationUrl:approval.verificationUrl.replace('.com/','.com.example/')})
+  await assert.rejects(api.startLogin(u))
+  assert.equal(u.login,undefined)
+  for(const status of [403,410]){
+    api.request=async data=>{
+      if(data.action==='loginStart')return approval
+      throw Object.assign(Error(),{status})
+    }
+    await api.startLogin(u)
+    u.login.next=0
+    await assert.rejects(api.pollLogin(u),status===403?/abgelehnt/:/abgelaufen/)
+    assert.equal(u.login,undefined)
+  }
+  api.request=async()=>approval
+  await api.startLogin(u)
+  u.login.next=0
+  let done
+  api.request=()=>new Promise(resolve=>{done=resolve})
+  const pending=api.pollLogin(u)
+  api.cancelLogin(u)
+  done({status:'approved',profileToken:'1'.repeat(64),profile:{profileId:'1'.repeat(32),nickname:'X'}})
+  await pending
+  assert.equal(api.state(u).linked,false)
+})

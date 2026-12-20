@@ -235,6 +235,13 @@
           ],
           "minimum": 0
         },
+        "dnfIds": {
+          "description": "Ausgestiegene Teilnehmer ohne Platzierung. Teilmenge von participantIds.",
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/id" }
+        },
         "participantIds": {
           "type": "array",
           "uniqueItems": true,

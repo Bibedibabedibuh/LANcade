@@ -8,11 +8,11 @@ LANcade liefert Teilnehmer, Runden und Ergebnisse. LANDashboard verwaltet die Ko
 
 ## Am Spielabend
 
-1. **Spielerprofil koppeln.** Im Dashboard-Profil einen einmaligen sechsstelligen Code erzeugen. Innerhalb von fünf Minuten im LANcade-Spielerprofil unter **LANDashboard verbinden** eingeben. Der Host ruft Nickname, Avatar, Lieblingsfarbe und Anwesenheit ab. Die Kopplung bestätigt keinen Check-in. Wer kein Profil koppelt, bleibt als Gast sichtbar.
+1. **Spielerprofil anmelden.** Wähle **Anmelden → Mit LANDashboard anmelden**. Öffne den Link oder scanne den QR-Code. Melde dich beim [LANDashboard](https://lanparty.dg-media.com/) an und bestätige den achtstelligen Vergleichscode nur bei Übereinstimmung. Das Passwort bleibt beim Dashboard. Der Host empfängt die freigegebenen Profildaten. Nickname und Bild sind in der Lobby sichtbar. Deinen echten Namen kannst du zusätzlich für die eigene Kontoansicht freigeben. Die Anmeldung bleibt auf diesem Host für denselben Browser gespeichert. **Hier abmelden** entfernt den lokalen Zugriff, im Dashboard-Profil kannst du ihn widerrufen. Alternativ funktioniert der sechsstellige Einmalcode aus **Profil → LANcade verbinden**. Ohne Konto wählst du ein Gastprofil.
 2. **LAN verbinden.** Die Spielleitung erzeugt den Event-Schlüssel. Nur am Host-PC im selben Dialog eintragen. Das Banner zeigt die verbundene LAN, Freigaben und ausstehende Meldungen. Bei einem Wechsel zuerst die bisherige LAN trennen. Ohne Schlüssel gibt es keinen Ergebnisversand.
 3. **Wertung vorbereiten.** Im Dashboard unter **Runden** LANcade, Einzelspiel oder Party-Session, Teilnehmer und Wertung wählen. Alle vorgesehenen Spieler müssen eingecheckt und gekoppelt sein. Mit **Aktualisieren** kann der Host die Freigabe vorab prüfen.
 4. **Spielen.** LANcade fragt den Status vor jedem Einzelstart und vor der ersten Runde einer Serie neu ab. Eine Freigabe gilt genau einmal für den passenden Modus und dieselben Profile. Beim nächsten Start wird erneut geprüft. Bei fehlender Verbindung startet das Spiel ohne Cup-Freigabe. Die Spielleitung kann Abweichungen im Dashboard prüfen.
-5. **Verbindung lösen.** Die Profilkopplung bleibt am selben Host und im selben Browser unter derselben Adresse erhalten. **Lokal trennen** löscht die lokale Zuordnung. Der Widerruf im Dashboard entzieht die Profilberechtigung. Der Event-Schlüssel ist davon unabhängig.
+5. **Verbindung lösen.** Die Profilkopplung bleibt am selben Host und im selben Browser unter derselben Adresse erhalten. **Hier abmelden** löscht die lokale Zuordnung. Der Widerruf im Dashboard entzieht die Profilberechtigung. Der Event-Schlüssel ist davon unabhängig.
 
 Nur in einem vertrauten LAN verwenden. Die lokale Lobby verwendet HTTP und WebSockets. Der Kopplungscode läuft über den Host. Er speichert die Profilberechtigung verschlüsselt unter seinem Windows-Konto. Die Verbindung vom Host zum Dashboard verwendet HTTPS. Vor dem Spielen alle Gäste darauf hinweisen, dass auch ungekoppelte Spielnamen, Teilnahmen und Ergebnisse bei verbundener LAN übertragen werden.
 
@@ -27,10 +27,14 @@ Alle Aufrufe gehen als `POST` mit `Content-Type: application/json` an `https://l
 | `{"action":"status"}` | Event-Schlüssel | `{eventId, connectionId, title, grant}` |
 | Vollständiger Spielstand direkt als JSON-Objekt | Event-Schlüssel | `{sessionId, storedRevision, result}` |
 
-- `profile` enthält `profileId`, `nickname`, `avatarUrl`, `color` und `checkedIn`. Die URL zeigt auf den Avatarbereich des Dashboards. Farbe und URL dürfen `null` sein. Das Profil kann einen längeren Namen haben. LANcade übernimmt bis zu 14 zulässige Zeichen, sofern der Name frei ist. Spielfiguren bleiben lokal. Nur serverseitig abgerufene Profil-IDs gelangen in die Meldung. Spieler können ihre ID nicht selbst angeben.
+- `profile` enthält `profileId`, `nickname`, optional `realName`, `avatarUrl`, `color` und `checkedIn`. Die URL zeigt auf den Avatarbereich des Dashboards. Farbe und URL dürfen `null` sein. Das Profil kann einen längeren Namen haben. Die Lobby zeigt bis zu 24 Zeichen des Nicknames und lädt das Profilbild über den Host. Spielfiguren bleiben lokal. Nur serverseitig abgerufene Profil-IDs gelangen in die Meldung. Spieler können ihre ID nicht selbst angeben.
 - `grant` ist `null` oder enthält `grantId`, `mode`, `profileIds` und `fun`. Eine vorab freigegebene Spaßrunde verbraucht ihre Freigabe ebenfalls. Bei anderer Besetzung bleibt die Freigabe für eine passende Partie offen. Ohne passende Freigabe bleibt `grantId` für die gesamte Serie `null`, auch bei späterer Zustellung.
 - `connectionId`, `profileId` und `grantId` sind jeweils 32 kleine Hexadezimalzeichen. Das Profil-Token hat 64 Hexadezimalzeichen. Der Event-Schlüssel hat die Form `connectionId.geheimerTeil` mit 64 Hexadezimalzeichen im geheimen Teil. Die ID muss zur Statusantwort passen.
 - Die Antwort auf die Kopplung bleibt auf dem Host. Der Browser erhält ausschließlich die für die Profilanzeige nötigen Informationen. Der Host speichert die Zugangsdaten, verbrauchten Freigaben und ausstehenden Meldungen unter `%LOCALAPPDATA%\LANcade\Dashboard\state.bin`. Windows DPAPI schützt den Schlüssel der verschlüsselten Datei. Gäste werden über ein separates HttpOnly-Cookie wiedererkannt.
+
+### Anmeldung über das Dashboard
+
+Der Host holt mit `loginStart` die einmalige HTTPS-Adresse, den achtstelligen Vergleichscode und ein 300 Sekunden gültiges Geräte-Token. Nur Adresse und Code gehen an die eigene Oberfläche. Der Host fragt mit `loginPoll` und dem Geräte-Token frühestens alle drei Sekunden nach. Bei `pending` wartet er weiter. Nur `approved` mit gültigem Profil und Profilzugang schließt die Anmeldung ab. Bei Ablehnung oder Ablauf endet der Vorgang. Der optionale echte Name (`realName`) bleibt auf die eigene Kontoansicht beschränkt und wird in keiner Ergebnisnachricht übertragen.
 
 ## Spielstand
 
@@ -61,7 +65,13 @@ Bea und Alex teilen sich Platz eins in der ersten Partie. Alex hat dort die Prio
 | Alex | 10 | übersprungen | – | **10** |
 | Cem | – | übersprungen | 0 | **0** |
 
+Das Feld `players[].nickname` in den Ergebnissen ist auf 14 Zeichen begrenzt. Die Zuordnung läuft über die Profil-ID.
+
 Die Originalwertung bleibt sichtbar. Im Beispiel gab es keine Cup-Freigabe. Das wechselnde Teilnehmerfeld wäre auch bei einer Freigabe ein Prüfgrund.
+
+### Ausstieg und Prüfung
+
+Das optionale Feld `rounds[].dnfIds` enthält eindeutige Spieler-UUIDs der ausgestiegenen Teilnehmer. Sie bleiben in `participantIds` und erhalten in dieser Runde keinen Podiumsplatz. Das Feld fehlt, wenn niemand ausgestiegen ist. Bei einer Cup-Freigabe geht der Stand mit HTTP 202 zur manuellen Prüfung. Eine unveränderte Wiederholung löst keine weitere Buchung aus. Ein später Zuschauer zählt nicht als Teilnehmer. Eine abweichende Besetzung vor Spielstart lässt die Freigabe für die ursprüngliche Besetzung offen.
 
 ## Übernahme im Dashboard
 

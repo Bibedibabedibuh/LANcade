@@ -14,6 +14,7 @@ import { createGame as jetoni } from './games/jetoni/index.mjs';
 import { createGame as galopp } from './games/galopp/index.mjs';
 import { createGame as aimgott } from './games/aimgott/index.mjs';
 import { PartySeries } from './series.mjs';
+import { portrait, servePortrait, uniqueName } from './profile.mjs';
 import { Dashboard } from './dashboard.mjs';
 import { dashboardStore } from './dashboard-store.mjs';
 import { launchDesktop } from './desktop.mjs';
@@ -84,10 +85,51 @@ const dashboard=new Dashboard({
   store:test?{load(){},save(){}}:dashboardStore(),
   request:test?async()=>{throw Error('Offline test')}:undefined,
   users,notify(user){
-    for(const u of user?[user]:sessions.values())for(const ws of u.party)send(ws,dashboard.state(u));
+    if(user)syncProfile(user);
+    for(const u of user?[user]:sessions.values())for(const ws of u.party)send(ws,dashboardState(u));
   }
 });
-const identity=({id,name,host,avatar})=>({id,name,host,avatar});
+function dashboardState(u){
+  const info=dashboard.state(u);
+  if(info.profile)info.profile.avatarUrl=u.picture?.path??null;
+  return info;
+}
+const identity=({id,name,host,avatar,dashboardProfile,picture})=>({id,name,host,avatar,
+  ...(dashboardProfile?{linked:true,avatarUrl:picture?.path}:{}),
+});
+function taken(u,name){
+  const key=name.toLowerCase();
+  return users().some(p=>p!==u&&p.name.toLowerCase()===key&&
+    (p.host||p.party.size||p.playing.size||series?.players.has(p.id)||Date.now()-p.seen<15000))||
+    (u.name.toLowerCase()!==key&&[...rooms.values()].some(g=>g.status().names?.some(n=>n.toLowerCase()===key)));
+}
+function selfIdentity(u){
+  return {type:'me',...identity(u)};
+}
+function publishIdentity(u){
+  const player=identity(u);
+  series?.profile(player);
+  if(series?.report&&series.players.has(u.id)){series.report.sync(seriesPlayers());series.report.publish()}
+  for(const s of u.party)send(s,selfIdentity(u));
+  refresh();
+  for(const room of rooms.values())room.updateUser?.(player);
+}
+function syncProfile(u){
+  const profile=u.dashboardProfile;
+  if(u.activeProfile===profile)return;
+  u.activeProfile=profile;
+  if(profile){
+    u.localName??=u.name;
+    u.name=uniqueName(profile.nickname,name=>taken(u,name),24);
+    u.picture=portrait(profile.avatarUrl);
+  }else{
+    const localName=u.localName||(u.host?'Host':'Gast');
+    u.name=uniqueName(localName,name=>taken(u,name),14);
+    delete u.localName;
+    delete u.picture;
+  }
+  publishIdentity(u);
+}
 function identify(req) {
   const key=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
   const u=sessions.get(key);
@@ -122,6 +164,11 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
     return res.end(signature);
   }
   if(path==='/health')return res.end('OK');
+  if(path.startsWith('/player-avatar/')){
+    const image=identify(req)&&users().find(u=>u.picture?.path===path)?.picture;
+    if(!image)return fail(404,'Nicht gefunden.');
+    return servePortrait(image,req,res);
+  }
   if(path.endsWith('/'))path+='index.html';
   const file=assets.get(path);
   if(!file)return fail(404,'Nicht gefunden.');
@@ -219,12 +266,12 @@ function openRoom(game,owner=null){
     },
     onStart:(ids,delay=0)=>{
       if(!current())return;
-      if(owner){owner.report?.start(owner.round,delay);return}
+      if(owner){owner.report?.start(owner.round,delay,ids);return}
       single?.abort();
       const players=users().filter(p=>ids.includes(p.id));
       single=dashboard.begin([game],players,prepared);
       prepared=null;
-      single?.start(0,delay);
+      single?.start(0,delay,ids);
     },
     onPause:paused=>(owner?.report||single)?.pause(paused),
     onAbort:()=>single?.abort(),
@@ -333,32 +380,25 @@ function lobby(ws,u){
   u.party.add(ws);
   const welcome=()=>send(ws,{type:'me',...identity(u)});
   welcome();
-  send(ws,dashboard.state(u));
+  send(ws,dashboardState(u));
   async function dashboardAction(msg){
-    if(u.dashboardBusy)return;
     const action=msg.action;
-    if(!u.host&&!['pair','profile','unlink'].includes(action))return;
+    if(action==='loginCancel'){dashboard.cancelLogin(u);return}
+    if(u.dashboardBusy)return;
+    if(!u.host&&!['pair','profile','unlink','loginStart','loginPoll'].includes(action))return;
     if(action==='pair'&&(typeof msg.code!=='string'||!/^\d{6}$/.test(msg.code)))return;
-    if(['pair','profile','connect','status'].includes(action)){
+    if(['pair','profile','connect','status','loginStart'].includes(action)){
       u.nextDashboard??=new Map();
       if(Date.now()<(u.nextDashboard.get(action)||0))throw Error('Bitte kurz warten.');
       u.nextDashboard.set(action,Date.now()+1500);
     }
     u.dashboardBusy=true;
     try{
-      if(action==='pair'||action==='profile'){
+      if(action==='loginStart')await dashboard.startLogin(u);
+      else if(action==='loginPoll')await dashboard.pollLogin(u);
+      else if(action==='pair'||action==='profile'){
+        if(action==='pair'&&u.login)dashboard.cancelLogin(u);
         await dashboard.profile(u,action==='pair'?msg.code:undefined);
-        const nickname=u.dashboardProfile?.nickname;
-        if(nickname){
-          const name=[...nickname.normalize('NFC').replace(/[^\p{L}\p{Nd}_. -]/gu,'').trim().replace(/ +/g,' ')].slice(0,14).join('').trim();
-          if(name&&!users().some(p=>p!==u&&p.name.toLowerCase()===name.toLowerCase()&&(p.host||p.party.size||p.playing.size||series?.players.has(p.id)))&&
-            !u.playing.size&&!series?.players.has(u.id)){
-            u.name=name;
-            for(const room of rooms.values())room.updateUser?.(identity(u));
-            for(const s of u.party)send(s,{type:'me',...identity(u)});
-            refresh();
-          }
-        }
       }else if(action==='unlink')dashboard.unlink(u);
       else if(action==='connect')await dashboard.connect(msg.token);
       else if(action==='disconnect')dashboard.disconnect();
@@ -398,6 +438,7 @@ function lobby(ws,u){
       return;
     }
     if(type==='name'){
+      if(u.dashboardProfile)return welcome();
       const name=typeof msg.name==='string'?msg.name.trim().replace(/ +/g,' ').normalize('NFC'):'';
       if(!/^[\p{L}\p{Nd}_. -]{1,14}$/u.test(name))return error('Bitte 1 bis 14 Zeichen verwenden. Erlaubt sind Buchstaben, Zahlen, Leerzeichen, Punkt, Strich und Unterstrich.');
       if([...sessions.values()].some(p=>p!==u && p.name.toLowerCase()===name.toLowerCase() && (p.host || p.party.size || p.playing.size || series?.players.has(p.id) || Date.now()-p.seen<15000)) ||

@@ -18,9 +18,9 @@ export class PartySeries {
   get game(){return this.list[this.round]}
   get active(){return this.phase==='playing'||this.phase==='result'}
   get key(){return this.id+'/'+this.round+'/'+this.phase}
-  profile({id,name,avatar}){
+  profile({id,name,avatar,avatarUrl}){
     const player=this.players.get(id);
-    if(player)Object.assign(player,{name,avatar});
+    if(player)Object.assign(player,{name,avatar,avatarUrl});
   }
   choose(user,priority){
     if(this.phase!=='pick' && (this.phase!=='break'||this.players.has(user.id)))
@@ -35,7 +35,7 @@ export class PartySeries {
     const reserve=user.id!==this.hostId&&!this.players.has(this.hostId)?1:0;
     if(!this.players.has(user.id)&&this.players.size+reserve>=this.limit)
       throw new Error('Die Session ist voll.');
-    this.players.set(user.id,{id:user.id,name:user.name,avatar:user.avatar,points:0,priority});
+    this.players.set(user.id,{id:user.id,name:user.name,avatar:user.avatar,avatarUrl:user.avatarUrl,points:0,priority});
   }
   start(online,skip=false){
     if(this.phase!=='pick'&&this.phase!=='break')throw new Error('Warte auf die nächste Runde.');

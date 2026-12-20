@@ -12,12 +12,24 @@ const source=`
   }
   mock.module('./app/dashboard.mjs',{exports:{Dashboard:LocalDashboard}})
   globalThis.fetch=async (url,{body,headers})=>{
+    if(url.startsWith('https://lanparty.dg-media.com/avatars/')){
+      if(headers?.Authorization)throw Error('auth sent to avatar')
+      const {readFileSync}=await import('node:fs')
+      return new Response(readFileSync('app/public/aimgottArt.webp'),{headers:{'Content-Type':'image/webp'}})
+    }
     if(url!=='https://lanparty.dg-media.com/?api&lancade=1')throw Error('wrong destination')
     const data=JSON.parse(body),secret=headers.Authorization?.slice(7)
+    if(data.action==='loginStart')return Response.json({deviceToken:'f'.repeat(64),userCode:'A123B456',
+      verificationUrl:'https://lanparty.dg-media.com/?login#lancade='+'d'.repeat(32),expiresIn:300,interval:3})
+    if(data.action==='loginPoll'){
+      if(secret!=='f'.repeat(64))throw Error('Missing device credential')
+      return Response.json({status:'approved',profileToken:'1'.repeat(64),profile:{profileId:'1'.repeat(32),nickname:'Alex',
+        realName:'Privater Testname',avatarUrl:'https://lanparty.dg-media.com/avatars/1.webp',color:'#66eecc',checkedIn:true}})
+    }
     if(data.action==='pair'||data.action==='profile'){
       const id=data.code?.slice(-1)||secret[0]
       return Response.json({profileToken:id.repeat(64),profile:{profileId:id.repeat(32),
-        nickname:id==='1'?'Alex':'Bea',avatarUrl:null,color:'#66eecc',checkedIn:true}})
+        nickname:id==='1'?'Alex':'Bea',avatarUrl:'https://lanparty.dg-media.com/avatars/'+id+'.webp',color:'#66eecc',checkedIn:true}})
     }
     if(secret!=='${token}')throw Error('missing auth')
     if(data.action==='status')return Response.json({connectionId:'a'.repeat(32),eventId:1,title:'Test-LAN',
@@ -49,14 +61,33 @@ async function run(){
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
     page.on('response',r=>{if(r.status()>=400)console.error(r.status(),r.url())})
     page.on('websocket',ws=>ws.on('framereceived',({payload})=>{
-      if([token,'1'.repeat(64),'2'.repeat(64)].some(v=>String(payload).includes(v)))errors.push('secret in browser')
+      if([token,'1'.repeat(64),'2'.repeat(64),'f'.repeat(64),...(i?['Privater Testname']:[])].some(v=>String(payload).includes(v)))errors.push('secret in browser')
     }))
     await page.goto(i?url.replace('127.0.0.1','localhost'):url)
-    if(!i)await page.click('#profile')
-    await page.click('#dashboardOpen')
-    assert.equal(await page.isVisible('#dashboardHost'),!i)
-    await page.fill('#pairCode','00000'+(i+1))
-    await page.click('#pairForm button')
+    if(!i){
+      await page.waitForSelector('#profile')
+      assert.equal(await page.textContent('#username'),'Anmelden')
+      await page.click('#profile')
+    }
+    assert.equal(await page.isVisible('#hostSettings'),!i)
+    if(process.env.LC_SHOTS)await page.locator('#who').screenshot({path:process.env.LC_SHOTS+'-'+i+'.png'})
+    if(!i||exe){
+      await page.click('#dashboardOpen')
+      if(exe){
+        await page.locator('#dashboardFeedback').filter({hasText:'Anmeldung nicht verfügbar'}).waitFor()
+        await page.click('#dashboardDialog .x')
+      }else{
+        await page.waitForSelector('#loginBrowser')
+        assert.equal(await page.textContent('#loginCode'),'A123 B456')
+        assert.equal(await page.getAttribute('#loginBrowser','href'),'https://lanparty.dg-media.com/?login#lancade='+'d'.repeat(32))
+        if(process.env.LC_SHOTS)await page.locator('#dashboardDialog').screenshot({path:process.env.LC_SHOTS+'-login.png'})
+      }
+    }
+    if(i||exe){
+      await page.click('#openCode')
+      await page.fill('#pairCode','00000'+(i+1))
+      await page.click('#pairForm button')
+    }
     if(exe){
       await page.locator('#dashboardFeedback').filter({hasText:'Kopplung fehlgeschlagen'}).waitFor()
       assert.equal(await page.inputValue('#pairCode'),'')
@@ -68,6 +99,12 @@ async function run(){
       continue
     }
     await page.waitForSelector('#linkActions')
+    assert.equal(await page.isVisible('#dashboardHost'),!i)
+    if(!i){
+      assert.equal(await page.textContent('#accountName'),'Privater Testname')
+      await page.waitForFunction(()=>document.querySelector('#icon img')?.naturalWidth>0)
+      if(process.env.LC_SHOTS)await page.locator('#dashboardDialog').screenshot({path:process.env.LC_SHOTS+'-me.png'})
+    }
     await page.waitForSelector('#who',{state:'hidden'})
     assert.equal(await page.textContent('#username'),i?'Bea':'Alex')
     assert(await page.locator('#dashboardDialog').evaluate(el=>el.scrollWidth<=el.clientWidth))
@@ -76,7 +113,7 @@ async function run(){
   if(exe){
     await host.getByText('2 online').waitFor()
     assert.deepEqual(errors,[])
-    console.log('PASS packaged dashboard UI, offline pairing, guest restrictions and local play')
+    console.log('PASS packaged dashboard login, offline pairing, guest restrictions and local play')
     return
   }
   await host.fill('#eventToken',token)
@@ -96,10 +133,11 @@ async function run(){
   await h.locator('#sum').fill('1')
   await h.locator('#send').click()
   const last=await until(()=>reports().find(r=>r.status==='completed'))
+  assert.ok(!JSON.stringify(reports()).includes('Privater Testname'))
   assert.equal(last.sessionId,first.sessionId)
   assert.equal(last.rounds[0].participantIds.length,2)
   assert.ok(last.rounds[0].durationSeconds>0)
   assert.deepEqual(errors,[])
-  console.log('PASS profile pairing, host-only access, preflight, actual Jetoni result, receipt and token isolation')
+  console.log('PASS private login, avatar, profile pairing, host-only access, preflight, actual Jetoni result, receipt and token isolation')
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await browser?.close();server.kill()})

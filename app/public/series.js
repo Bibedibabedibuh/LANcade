@@ -97,7 +97,7 @@ window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}
       const label=node('div','scoreName')
       label.append(node('b','',p.name+(user.id===p.id?' · du':'')))
       label.append(node('small','',(!present(p.id)?'Offline · ':'')+'★ '+(p.priority+1)+' · '+titles[s.list[p.priority]]))
-      row.append(avatarSprite(p.avatar),label)
+      row.append(avatarFor(p),label)
       if(!pending){
         const bonus=latest?.awards.find(a=>a.id===p.id)
         if(bonus&&s.phase!=='playing')row.append(node('span',bonus.bonus?'gain double':'gain',(bonus.bonus?'★ ':'')+'+'+bonus.points))
@@ -108,7 +108,7 @@ window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}
     if(pending){
       for(const p of online.filter(u=>!person(u.id))){
         const row=node('div','rankRow waiting')
-        row.append(avatarSprite(p.avatar),node('b','scoreName',p.name+(p.id===user.id?' · du':'')),node('span','',s.players.length>=s.limit?'Kein Platz':'Wählt …'))
+        row.append(avatarFor(p),node('b','scoreName',p.name+(p.id===user.id?' · du':'')),node('span','',s.players.length>=s.limit?'Kein Platz':'Wählt …'))
         ranking.append(row)
       }
     }
@@ -218,7 +218,7 @@ window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}
       $('#hint').textContent=''
       $('#tip').textContent=editing?'Klicke mehrmals auf ein Spiel, um es zu wiederholen.':'Platz 1, 2 und 3 bringen 5, 3 und 1 Punkt. Deine Prio zählt doppelt.'
     }
-    const key=JSON.stringify([current,editing,draft,user.id,online.map(u=>[u.id,u.name,u.avatar])])
+    const key=JSON.stringify([current,editing,draft,user.id,online.map(u=>[u.id,u.name,u.avatar,u.avatarUrl])])
     if(last===key)return editing
     last=key
     const offset=root.querySelector('.schedule')?.scrollTop
