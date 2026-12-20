@@ -27,7 +27,7 @@ Alle Aufrufe gehen als `POST` mit `Content-Type: application/json` an `https://l
 | `{"action":"status"}` | Event-Schlüssel | `{eventId, connectionId, title, grant}` |
 | Vollständiger Spielstand direkt als JSON-Objekt | Event-Schlüssel | `{sessionId, storedRevision, result}` |
 
-- `profile` enthält `profileId`, `nickname`, `avatarUrl`, `color` und `checkedIn`. Die URL zeigt auf den Avatarbereich des Dashboards. Farbe und URL dürfen `null` sein. Das Profil kann einen längeren Namen haben. LANcade übernimmt bis zu 14 zulässige Zeichen, sofern der Name frei ist. Spielfiguren bleiben lokal. Nur serverseitig abgerufene Profil-IDs gelangen in die Meldung. Spieler können ihre ID nicht selbst angeben.
+- `profile` enthält `profileId`, `nickname`, optional `realName`, `avatarUrl`, `color` und `checkedIn`. Die URL zeigt auf den Avatarbereich des Dashboards. Farbe und URL dürfen `null` sein. Das Profil kann einen längeren Namen haben. Die Lobby zeigt bis zu 24 Zeichen des Nicknames und lädt das Profilbild über den Host. Spielfiguren bleiben lokal. Nur serverseitig abgerufene Profil-IDs gelangen in die Meldung. Spieler können ihre ID nicht selbst angeben.
 - `grant` ist `null` oder enthält `grantId`, `mode`, `profileIds` und `fun`. Eine vorab freigegebene Spaßrunde verbraucht ihre Freigabe ebenfalls. Bei anderer Besetzung bleibt die Freigabe für eine passende Partie offen. Ohne passende Freigabe bleibt `grantId` für die gesamte Serie `null`, auch bei späterer Zustellung.
 - `connectionId`, `profileId` und `grantId` sind jeweils 32 kleine Hexadezimalzeichen. Das Profil-Token hat 64 Hexadezimalzeichen. Der Event-Schlüssel hat die Form `connectionId.geheimerTeil` mit 64 Hexadezimalzeichen im geheimen Teil. Die ID muss zur Statusantwort passen.
 - Die Antwort auf die Kopplung bleibt auf dem Host. Der Browser erhält ausschließlich die für die Profilanzeige nötigen Informationen. Der Host speichert die Zugangsdaten, verbrauchten Freigaben und ausstehenden Meldungen unter `%LOCALAPPDATA%\LANcade\Dashboard\state.bin`. Windows DPAPI schützt den Schlüssel der verschlüsselten Datei. Gäste werden über ein separates HttpOnly-Cookie wiedererkannt.
@@ -64,6 +64,8 @@ Bea und Alex teilen sich Platz eins in der ersten Partie. Alex hat dort die Prio
 | Bea | 5 | übersprungen | 10 | **15** |
 | Alex | 10 | übersprungen | – | **10** |
 | Cem | – | übersprungen | 0 | **0** |
+
+Das Feld `players[].nickname` in den Ergebnissen ist auf 14 Zeichen begrenzt. Die Zuordnung läuft über die Profil-ID.
 
 Die Originalwertung bleibt sichtbar. Im Beispiel gab es keine Cup-Freigabe. Das wechselnde Teilnehmerfeld wäre auch bei einer Freigabe ein Prüfgrund.
 

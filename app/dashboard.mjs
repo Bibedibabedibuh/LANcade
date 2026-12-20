@@ -255,8 +255,11 @@ class Report {
   sync(players){
     for(const p of players){
       const current=this.body.players.find(q=>q.playerId===p.id)
-      if(current){current.nickname=p.name;continue}
-      this.body.players.push({playerId:p.id,profileId:p.dashboardProfile?.profileId??null,nickname:p.name,
+      // Only the v1 results API has a 14-character field. Never shorten
+      // the in-game nickname or use this label for account matching.
+      const nickname=Array.from(p.name).slice(0,14).join('').trimEnd()
+      if(current){current.nickname=nickname;continue}
+      this.body.players.push({playerId:p.id,profileId:p.dashboardProfile?.profileId??null,nickname,
         priorityRound:this.body.mode==='party'?p.priority+1:null,totalPoints:0})
     }
   }
