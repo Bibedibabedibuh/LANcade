@@ -55,7 +55,8 @@ export function createGame({beforeStart,onStart,host, session = false, onChange,
     // Send the photo finish before the party changes rooms. A race cannot
     // transition to finished a second time on another input, tick or close.
     broadcast();
-    onResult?.({places: race.places.map(place => [...place]), participants: race.players.map(p => p.id)});
+    const dnfIds = race.players.filter(p => p.dnf && p.botLevel == null).map(p => p.id);
+    onResult?.({...(dnfIds.length ? {dnfIds} : {}), places: race.places.map(place => [...place]), participants: race.players.map(p => p.id)});
     if (!closed) onChange?.();
     return true;
   }

@@ -115,7 +115,16 @@ sealed class Desktop : Form {
             web.Settings.AreDefaultContextMenusEnabled = false;
             web.Settings.IsZoomControlEnabled = false;
             web.NavigationStarting += (s,e) => { if (!Allowed(e.Uri)) e.Cancel = true; };
-            web.NewWindowRequested += (s,e) => { e.Handled = true; };
+            web.NewWindowRequested += (s,e) => {
+                e.Handled = true;
+                if (!e.IsUserInitiated || !System.Text.RegularExpressions.Regex.IsMatch(e.Uri ?? "",
+                    @"\Ahttps://lanparty\.dg-media\.com/\?login#lancade=[a-f0-9]{32}\z")) return;
+                try {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri) { UseShellExecute = true });
+                } catch (System.ComponentModel.Win32Exception) {
+                    MessageBox.Show(this, "Browser konnte nicht starten. Bitte den QR-Code mit dem Handy scannen.", "LANcade");
+                }
+            };
             web.DownloadStarting += (s,e) => { e.Cancel = true; };
             web.ContainsFullScreenElementChanged += (s,e) => FullScreen(web.ContainsFullScreenElement);
             web.DocumentTitleChanged += (s,e) => {

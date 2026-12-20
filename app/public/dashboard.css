@@ -1,5 +1,3 @@
-#dashboardOpen{margin:12px 0 0;max-width:100%;font-size:14px;color:var(--accent)}
-#dashboardOpen span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dashboardBanner{margin:14px 0 0;text-align:left;color:var(--accent);font-size:14px}
 #dashboardDialog{width:min(475px,94%)}
 #dashboardDialog section{background:#101529;border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
@@ -16,4 +14,33 @@
 #dashboardFeedback{color:var(--accent)}
 #dashboardFeedback:empty{display:none}
 #icon img.dashboardAvatar{height:32px;width:32px;border-radius:50%;object-fit:cover}
-@media(max-height:500px){#dashboardOpen{grid-column:1;margin:0}}
+#profile #accountIcon{display:block;color:var(--accent);width:21px;height:21px}
+#profile #accountChevron{width:15px;height:15px}
+#profile #accountIcon[hidden],#profile #accountChevron[hidden]{display:none}
+#who .accountHint{font-size:15px;line-height:1.45;margin:10px 0 16px}
+#who #dashboardOpen,#dashboardDialog #loginBrowser,#loginRetry{display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.25;padding:12px 8px;text-align:center;text-decoration:none;font-size:16px;min-height:48px}
+#dashboardOpen svg,#loginBrowser svg{width:20px;height:20px;flex-shrink:0}
+.accountLinks,.guestDivider{display:flex;align-items:center;gap:12px}
+.accountLinks{justify-content:space-between;margin:10px 0;flex-wrap:wrap}
+.accountLinks button{color:var(--accent);font-size:14px;padding:4px 0}
+.accountLinks button:hover{text-decoration:underline}
+.guestDivider{color:var(--sub);font-size:14px;margin:17px 0 10px}
+.guestDivider:before,.guestDivider:after{content:"";flex:1;height:1px;background:var(--line)}
+#who #saveName{margin-top:16px;width:100%;min-height:43px}
+#loginCheck{display:flex;align-items:center;justify-content:center;gap:18px;margin:17px 0}
+#loginCheck strong{display:block;font:700 clamp(16px,5vw,25px) monospace;letter-spacing:1px;white-space:nowrap;margin:5px 0;color:var(--accent)}
+#loginQr{width:min(34vw,148px);height:auto;aspect-ratio:1;border-radius:10px;background:white}
+#dashboardDialog #dashboardPrivacy{font-size:13px;margin:16px 0 0;color:var(--sub)}
+#dashboardDialog #loginPanel>small{margin-top:12px}
+#dashboardIdentity strong{font-size:21px}
+#dashboardIdentity img{object-fit:cover;flex-shrink:0}
+#accountName{display:block;overflow-wrap:anywhere}
+#accountName:not(:empty){margin-top:4px}
+#loginRetry{margin-top:16px}
+img.dashboardAvatar{object-fit:cover;border-radius:50%;image-rendering:auto}
+@media(max-height:500px){
+  #nameForm .accountHint,#nameForm #dashboardOpen,#nameForm .accountLinks,#nameForm .guestDivider{grid-column:1}
+  #nameForm .accountHint,#nameForm .guestDivider{display:none}
+  #nameForm #avatars{grid-row:2/7}
+}
+@media(max-width:390px){#loginCheck{gap:10px}#who #dashboardOpen{font-size:14px}#who .accountLinks{gap:6px}#who .accountLinks button{font-size:13px}}

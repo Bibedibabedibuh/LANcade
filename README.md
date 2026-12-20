@@ -2,7 +2,7 @@
 
 Fünf Minispiele für eure LAN-Party. Ein Windows-PC eröffnet die Lobby. Bis zu zwölf Leute spielen am PC oder mit dem Handy im selben Netzwerk.
 
-**[LANcade 1.9.1 mit LANDashboard herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/download/desktop-1.9.1/LANcade-1.9.1-Desktop.zip)** · Windows 10 oder 11 (64 Bit) · ZIP, ca. 53 MB
+**[LANcade 1.9.2 mit LANDashboard herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/download/desktop-1.9.2/LANcade-1.9.2-Desktop.zip)** · Windows 10 oder 11 (64 Bit) · ZIP, ca. 53 MB
 
 [Immer zur neuesten Version](https://github.com/Bibedibabedibuh/LANcade/releases/latest) · [Party-Session](#party-session) · [Ohne Router spielen](#party-wlan-ohne-router) · [Mitentwickeln](#gemeinsam-entwickeln)
 
@@ -18,7 +18,9 @@ Fünf Minispiele für eure LAN-Party. Ein Windows-PC eröffnet die Lobby. Bis zu
 
 ## LANDashboard
 
-Über das Spielerprofil öffnest du **LANDashboard verbinden**. Im LANDashboard erzeugst du einen sechsstelligen Code und gibst ihn binnen fünf Minuten einmalig in LANcade ein. Der Host ruft Nickname, Avatar, Lieblingsfarbe und Check-in ab. Für die Spielfigur bleibt die lokale Auswahl erhalten. Die Kopplung gilt am selben Host und im selben Browser. Mit **Lokal trennen** entfernst du den gespeicherten Zugriff. Im Dashboard-Profil kannst du ihn widerrufen.
+Wähle **Anmelden → Mit LANDashboard anmelden**. Öffne den Link oder scanne den QR-Code. Melde dich beim [LANDashboard](https://lanparty.dg-media.com/) an und bestätige den achtstelligen Vergleichscode nur bei Übereinstimmung. Das Passwort bleibt beim Dashboard. Der Host empfängt die freigegebenen Profildaten. Nickname und Bild sind in der Lobby sichtbar. Deinen echten Namen kannst du zusätzlich für die eigene Kontoansicht freigeben. Die Anmeldung bleibt auf diesem Host für denselben Browser gespeichert. **Hier abmelden** entfernt den lokalen Zugriff, im Dashboard-Profil kannst du ihn widerrufen. Alternativ funktioniert der sechsstellige Einmalcode aus **Profil → LANcade verbinden**. Ohne Konto wählst du ein Gastprofil.
+
+Steigt jemand während einer Cup-Partie aus, hält das Dashboard das Ergebnis zur Prüfung durch die Spielleitung zurück. Zuschauer bleiben außen vor.
 
 Nur der Host hinterlegt im gleichen Dialog den Event-Schlüssel der Spielleitung. Damit überträgt LANcade auch die Namen und Ergebnisse nicht gekoppelter Teilnehmer als Gäste. Informiert alle vor dem Spiel. Nutzt die Funktion nur im vertrauten LAN, die lokale Lobby spricht HTTP. Der Host sendet per HTTPS an das LANDashboard. Die Verbindung erfordert die passende Dashboard-Version. Ohne Event-Schlüssel bleiben die Ergebnisse lokal.
 
@@ -190,9 +192,9 @@ Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu no
 
 ## Eine Windows-Version veröffentlichen
 
-1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen, zum Beispiel von `1.9.0` auf `1.9.1`. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung.
+1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen, zum Beispiel von `1.9.0` auf `1.9.2`. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung.
 2. Die Änderung in `main` übernehmen. [GitHub Actions](https://github.com/Bibedibabedibuh/LANcade/actions/workflows/release.yml) baut die Windows-EXE, testet sie und packt `LANcade.exe` und `Start-hier.txt` in eine ZIP-Datei. Der Workflow läuft auch bei Pull Requests gegen `main`. Das Testpaket steht im jeweiligen Lauf 14 Tage lang unter „Artifacts“ bereit.
-3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.9.1`. Der Workflow verwendet das von GitHub bereitgestellte Token.
+3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.9.2`. Der Workflow verwendet das von GitHub bereitgestellte Token.
 
 Mit gleicher Versionsnummer bleibt das bisherige Release unverändert. Über „Run workflow“ auf `main` lässt sich der Ablauf erneut starten. Bei einem abgebrochenen Upload den unveröffentlichten Entwurf für diese Version prüfen. Bei einem Konflikt nur den fehlerhaften Entwurf entfernen und den Lauf wiederholen. Bereits veröffentlichte Fehler mit einer höheren Versionsnummer korrigieren.
 

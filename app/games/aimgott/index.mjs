@@ -45,7 +45,8 @@ export function createGame({beforeStart, onStart, onPause, host, session = false
     if (event || now - lastFrame >= 100) broadcast();
     if (!running()) {
       // The room may be closed synchronously by the party after this callback.
-      onResult?.({participants: players.map(p => p.id), places: places.map(ids => [...ids])});
+      const dnfIds = players.filter(p => p.dnf && p.botLevel == null).map(p => p.id);
+      onResult?.({...(dnfIds.length ? {dnfIds} : {}), participants: players.map(p => p.id), places: places.map(ids => [...ids])});
       if (!closed) onChange?.();
     }
   }

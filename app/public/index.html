@@ -29,6 +29,7 @@
 <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5zM8 11l3 3 5-5"/></symbol>
 <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2.5 8"/></symbol>
 <symbol id="crown" viewBox="0 0 24 24"><path d="M3 6l5 4 4-6 4 6 5-4-2 11H5zM6 20h12"/></symbol>
+<symbol id="account" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z"/></symbol>
 <symbol id="pencil" viewBox="0 0 24 24"><path d="M3 21l1-5L17 3l4 4-13 13zM14 6l4 4"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
 <symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2v2q0 5 5 5m11-7h4v2q0 5-5 5m-5 4v5m-5 0h10"/></symbol>
@@ -54,7 +55,7 @@
 <button class="subtle" id="other" hidden>Party beitreten <svg><use href="#arrow"/></svg></button>
 <span id="status"><svg><use href="#wifi"/></svg><span>Verbinde …</span></span>
 <button id="lobbyKeys" class="soft" title="Tastenbelegung" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
-<button id="profile" class="soft" hidden><span id="icon"></span><span id="username"></span><svg><use href="#pencil"/></svg></button>
+<button id="profile" class="soft" hidden aria-haspopup="dialog"><svg id="accountIcon"><use href="#account"/></svg><span id="icon"></span><span id="username"></span><svg id="accountChevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
 </div></header>
 <main class="wrap">
 <div class="title"><h1>Party-Lobby</h1><span id="role" hidden><svg><use href="#crown"/></svg>Host</span>
@@ -177,25 +178,37 @@
 <dialog id="who" aria-labelledby="whoTitle">
 <form id="nameForm"><button id="cancelName" class="x" type="button" aria-label="Schließen" hidden>×</button>
 <p class="accent" id="intro">LANCADE</p>
-<h2 id="whoTitle">Wer spielt mit?</h2>
-<button type="button" class="soft" id="dashboardOpen" aria-haspopup="dialog"><svg><use href="#cup"/></svg><span>LANDashboard verbinden</span></button>
-<label for="nick">Dein Name</label><input id="nick" autocomplete="nickname" autocapitalize="words" maxlength="14" placeholder="Spielername" required>
-<label>Deine Figur</label><div id="avatars" role="group" aria-label="Figur wählen"></div>
+<h2 id="whoTitle">Anmelden</h2>
+<p class="accountHint">Nutze deinen Nickname und Avatar aus dem LANDashboard. Deinen Namen kannst du zusätzlich freigeben.</p>
+<button type="button" class="primary" id="dashboardOpen" aria-haspopup="dialog"><svg><use href="#account"/></svg>Mit LANDashboard anmelden</button>
+<div class="accountLinks"><button type="button" id="openCode">Kopplungscode eingeben</button><button type="button" id="hostSettings" hidden>LAN einrichten</button></div>
+<div class="guestDivider">oder lokal spielen</div>
+<label for="nick">Gastname</label><input id="nick" autocomplete="nickname" autocapitalize="words" maxlength="14" placeholder="Spielername" required>
+<label>Gastfigur</label><div id="avatars" role="group" aria-label="Figur wählen"></div>
 <p class="error" role="alert" id="nameError"></p>
-<button class="primary" id="saveName" type="submit">Lobby betreten</button></form>
+<button class="soft" id="saveName" type="submit">Als Gast spielen</button></form>
 </dialog>
 <dialog id="dashboardDialog" aria-labelledby="dashboardTitle">
 <button class="x" aria-label="Schließen">×</button>
-<p class="accent">LANCADE</p><h2 id="dashboardTitle">LANDashboard</h2>
-<p id="dashboardPrivacy">Bei verbundener LAN überträgt der Host Spielnamen, Teilnahmen und Ergebnisse. Die Kopplung ordnet sie deinem Profil zu.</p>
-<section>
-<div id="dashboardIdentity"><img alt="" hidden><div><strong></strong><small></small></div></div>
-<form id="pairForm"><label for="pairCode">Code aus deinem Dashboard-Profil</label>
+<p class="accent">LANDASHBOARD</p><h2 id="dashboardTitle">Anmelden</h2>
+<div id="loginPanel" hidden>
+<p>Öffne das Dashboard im Browser oder scanne den QR-Code. Melde dich dort an und bestätige nur, wenn der Code übereinstimmt.</p>
+<div id="loginCheck"><img id="loginQr" alt="QR-Code zur Anmeldung"><div><small>Vergleichscode</small><strong id="loginCode"></strong><small>5 Minuten gültig</small></div></div>
+<a id="loginBrowser" class="primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">LANDashboard öffnen <svg><use href="#arrow"/></svg></a>
+<small>Die Anmeldung bleibt an diesem LANcade-Host gespeichert. Nur im vertrauten LAN verwenden.</small>
+</div>
+<button class="primary" id="loginRetry" hidden>Erneut anmelden</button>
+<section id="profileSection" hidden>
+<div id="dashboardIdentity"><img alt="" hidden><div><strong></strong><span id="accountName"></span><small></small></div></div>
+<div id="linkActions" hidden><button class="soft" id="profileRefresh">Aktualisieren</button><button class="soft" id="profileUnlink">Hier abmelden</button></div>
+<small>Dein Nickname und Bild sind in der Lobby sichtbar. Den Zugriff kannst du im Dashboard-Profil widerrufen.</small>
+</section>
+<form id="pairForm" hidden><label for="pairCode">Dein einmaliger Kopplungscode</label>
 <div><input id="pairCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 Ziffern" autocomplete="off" required>
 <button class="soft">Koppeln</button></div>
-<small>Einmal gültig für fünf Minuten. Nur an einem vertrauten LANcade-Host eingeben.</small></form>
-<div id="linkActions" hidden><button class="soft" id="profileRefresh">Aktualisieren</button><button class="soft" id="profileUnlink">Lokal trennen</button></div>
-</section>
+<small>Im LANDashboard unter „Profil → LANcade verbinden“ erzeugen. Fünf Minuten gültig.</small></form>
+<p id="dashboardFeedback" role="status"></p>
+<p id="dashboardPrivacy"></p>
 <section id="dashboardHost" hidden>
 <h3>LAN der Spielleitung</h3>
 <p id="eventStatus" role="status"></p>
@@ -204,7 +217,6 @@
 <button class="soft">Verbinden</button></div></form>
 <div id="eventActions" hidden><button class="soft" id="eventRefresh">Aktualisieren</button><button class="soft" id="eventUnlink">LAN trennen</button></div>
 </section>
-<p id="dashboardFeedback" role="status"></p>
 </dialog>
 <dialog id="invite" aria-labelledby="inviteTitle"><button class="x" aria-label="Schließen">×</button>
 <h2 id="inviteTitle">Einladen</h2><p id="inviteText"></p>

@@ -93,7 +93,8 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
               const rank = match.teams.filter(t => t.pts > team.pts).length
               places[rank]?.push(peer.uid)
             }
-            onResult?.({places, participants})
+            const dnfIds = participants.filter(id => !peers.get(id)?.ws)
+            onResult?.({places, participants, ...(dnfIds.length ? {dnfIds} : {})})
           }
           break
         }

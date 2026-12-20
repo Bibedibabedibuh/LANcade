@@ -100,6 +100,8 @@ export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,sess
       let result
       try{result=JSON.parse(payload)}catch{return fail()}
       reported=true
+      const dnfIds=result.participants.filter(id=>!clients.has(id))
+      if(dnfIds.length)result.dnfIds=dnfIds
       if(session)onResult?.(result)
       else onSingleResult?.(result)
       return

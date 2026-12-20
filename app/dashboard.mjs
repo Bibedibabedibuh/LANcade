@@ -35,14 +35,67 @@ export class Dashboard {
     const p=u.dashboardProfile
     const event=this.event
     const info={type:'dashboard',connected:!!event&&!event.disabled,profile:p?{
-      nickname:p.nickname,checkedIn:p.checkedIn===true,color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:null,
+      nickname:p.nickname,realName:typeof p.realName==='string'?p.realName.slice(0,128):null,checkedIn:p.checkedIn===true,color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:null,
       avatarUrl:typeof p.avatarUrl==='string'&&p.avatarUrl.startsWith(origin+'/avatars/')?p.avatarUrl:null
     }:null,linked:!!this.data.links[u.device],busy:!!u.linking}
+    if(u.login?.url&&u.login.expires>Date.now()){
+      const {url,code,expires}=u.login
+      info.login={url,code,expires}
+    }
     if(u.host)Object.assign(info,{title:event?.title,waiting:Object.keys(this.data.outbox).length,
       warning:this.locked||this.diskError?'Lokaler Speicher nicht verfügbar.':event?.disabled?'LAN beendet oder Schlüssel ungültig.':this.warning,
       last:this.data.last,grant:this.grant?{mode:this.grant.mode,fun:this.grant.fun,count:this.grant.profileIds.length}:null,
       playing:[...this.active].map(s=>s.grantLabel)})
     return info
+  }
+  cancelLogin(u){
+    delete u.login
+    this.notify(u)
+  }
+  async startLogin(u){
+    if(this.locked||this.data.links[u.device])throw Error('Bitte zuerst die bestehende Verbindung lösen.')
+    const login={}
+    u.login=login
+    try{
+      const data=await this.request({action:'loginStart'})
+      if(login!==u.login)return
+      if(typeof data.verificationUrl!=='string'||!/^https:\/\/lanparty\.dg-media\.com\/\?login#lancade=[0-9a-f]{32}$/.test(data.verificationUrl)||
+         !/^[0-9a-f]{64}$/.test(data.deviceToken)||!/^[A-F0-9]{8}$/.test(data.userCode)||
+         data.expiresIn!==300||data.interval!==3)throw Error()
+      Object.assign(login,{url:data.verificationUrl,code:data.userCode,token:data.deviceToken,
+        expires:Date.now()+300000,next:Date.now()+3000})
+    }catch{
+      if(login!==u.login)return
+      delete u.login
+      throw Error('Anmeldung nicht verfügbar. Prüfe die Internetverbindung oder spiele als Gast.')
+    }finally{this.notify(u)}
+  }
+  async pollLogin(u){
+    const login=u.login
+    if(!login?.token||login.busy)return
+    if(Date.now()>=login.expires){
+      this.cancelLogin(u)
+      throw Error('Anmeldung abgelaufen. Bitte erneut starten.')
+    }
+    if(Date.now()<login.next){this.notify(u);return}
+    login.next=Date.now()+3000
+    login.busy=true
+    try{
+      const answer=await this.request({action:'loginPoll'},login.token)
+      if(login!==u.login||answer.status==='pending')return
+      if(answer.status!=='approved'||!validProfile(answer.profile)||!/^[0-9a-f]{64}$/.test(answer.profileToken)||
+          this.data.links[u.device]||Date.now()>=login.expires)throw Error()
+      this.data.links[u.device]=answer.profileToken
+      if(!this.save()){delete this.data.links[u.device];throw Error()}
+      u.dashboardProfile=answer.profile
+      u.validatedAt=Date.now()
+      delete u.login
+    }catch(e){
+      if(login!==u.login)return
+      delete u.login
+      throw Error(e.status===403?'Anmeldung abgelehnt.':e.status===410?'Anmeldung abgelaufen. Bitte erneut starten.':
+        'Anmeldung fehlgeschlagen. Bitte erneut versuchen.')
+    }finally{login.busy=false;this.notify(u)}
   }
   async profile(u,code){
     const existing=this.data.links[u.device]
@@ -67,6 +120,7 @@ export class Dashboard {
     }finally{u.linking=false;this.notify(u)}
   }
   unlink(u){
+    delete u.login
     delete this.data.links[u.device]
     delete u.dashboardProfile
     this.save()
@@ -217,7 +271,8 @@ class Report {
     this.round.status='playing'
     this.publish()
   }
-  start(index=0,delay=0){
+  start(index=0,delay=0,starters=[]){
+    this.starters=[...starters]
     this.round=this.body.rounds[index]
     this.round.status='playing'
     this.round.startedAt=now()
@@ -231,15 +286,21 @@ class Report {
     if(paused&&this.since!==null){this.elapsed+=Math.max(0,time-this.since);this.since=null}
     if(!paused&&this.since===null)this.since=time
   }
-  finish({participants,places},awards){
+  finish({participants,places,dnfIds=[]},awards){
     if(this.closed||this.round?.status!=='playing')return
     const r=this.round,players=this.body.players
     this.pause(true)
     r.status='completed'
     r.endedAt=now()
     r.durationSeconds=r.startedAt&&this.elapsed<=86400000?Math.round(this.elapsed/1000):null
-    r.participantIds=[...new Set(participants)].filter(id=>players.some(p=>p.playerId===id))
+    // Some rooms drop a departed seat from the final result altogether.
+    const missing=(this.starters||[]).filter(id=>!participants.includes(id))
+    const retired=new Set([...dnfIds,...missing])
+    r.participantIds=[...new Set([...participants,...missing])].filter(id=>players.some(p=>p.playerId===id))
+    const dnf=r.participantIds.filter(id=>retired.has(id))
+    if(dnf.length)r.dnfIds=dnf
     for(const id of r.participantIds){
+      if(retired.has(id))continue
       const award=awards?.find(a=>a.id===id)
       const place=awards?award?.place:places.findIndex(group=>group?.includes(id))+1
       if(!(place>=1&&place<=3))continue

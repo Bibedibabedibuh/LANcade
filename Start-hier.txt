@@ -1,10 +1,18 @@
-﻿LANcade 1.9.1 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+﻿LANcade 1.9.2 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 Kickring, DAGEBÄM!, Jetoni Wars Finale, Galopp Blitz und Aim Gott
 
 LANDASHBOARD · OPTIONAL
 
-Im Spielerprofil „LANDashboard verbinden“ öffnen. Im Dashboard-Profil
-einen Kopplungscode erzeugen und innerhalb von fünf Minuten eingeben.
+Wähle „Anmelden“ und dann „Mit LANDashboard anmelden“. Öffne den
+Link im Browser oder scanne den QR-Code. Melde dich auf
+https://lanparty.dg-media.com/ an. Vergleiche den achtstelligen
+Code auf beiden Geräten und bestätige nur bei Übereinstimmung.
+Nickname und Profilbild erscheinen in der Lobby. Deinen echten Namen
+siehst du nach optionaler Freigabe im eigenen Konto. Der LANcade-Host
+empfängt die freigegebenen Daten. Er speichert den Profilzugang.
+„Hier abmelden“ entfernt ihn. Für Gäste bleibt lokales Spielen möglich.
+Alternativ gibt es im Dashboard unter „Profil → LANcade verbinden“
+einen sechsstelligen Einmalcode, fünf Minuten gültig.
 Nur im vertrauten LAN verwenden. Der Host hinterlegt im selben Dialog
 den Event-Schlüssel. Damit werden Namen, Teilnahme und Ergebnisse aller
 Mitspieler gemeldet. Informiert eure Gäste vor dem Start.
@@ -15,6 +23,9 @@ Freigabe passen. Die Freigabe gilt einmal. Bei einer Unterbrechung
 sendet der Host gespeicherte Ergebnisse nach. Die Verbindung setzt
 die passende Dashboard-Version voraus. Im Dashboard-Profil könnt ihr
 die Kopplung widerrufen.
+
+Bei Ausstieg während einer Cup-Partie prüft die Spielleitung das
+Ergebnis vor der Wertung. Zuschauer zählen nicht mit.
 
 AUTOMATISCHE UPDATES
 
