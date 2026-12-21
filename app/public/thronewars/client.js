@@ -225,6 +225,7 @@ const view=new MapView($('world'),$('mini'),tags,select,cart=>{
   if(p?.owner===side)select(id)
   notice(name(side)+' · '+loads[k]+' '+goods[k]+' unterwegs')
 })
+view.captureError=()=>notice('Mausbindung nicht verfügbar · Bitte im Browser erlauben')
 const sightLabels={open:'Offen',known:'Bekannte Karte',explore:'Erkundung'}
 const sightHints={
   open:'Alle sehen das Gelände, die Orte und Einheiten. Vorräte und Befehle bleiben privat.',

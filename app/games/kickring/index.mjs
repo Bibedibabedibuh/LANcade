@@ -1,5 +1,5 @@
 import {Presentation,honors} from '../../presentation.mjs'
-import { Match, names, clamp, empty, TACKLE_STUN_MS } from '../../public/kickring/game.js'
+import { Match, names, clamp, empty, TACKLE_STUN_MS, MAX_TEAMS } from '../../public/kickring/game.js'
 
 // Each tab talks directly to the LAN server. A player's numeric ID is private
 // to this match and is never the cookie used to resume a party session.
@@ -45,7 +45,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     const active = [...seats.values()].sort((a,b) => a.k - b.k)
     active.forEach((seat,k) => { seat.k = k })
     for (const { id, name, ws } of peers.values()) {
-      if (seats.size === 8) break
+      if (seats.size >= MAX_TEAMS) break
       if (!seats.has(id) && (id === 0 || ws)) {
         seats.set(id, { id, name, k: seats.size })
       }
@@ -160,7 +160,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
         seat.name = peer.name = m.name.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,14) || 'Spieler '+(seat.k+1)
       }
       if (id === 0) {
-        if (Number.isInteger(m.num)) num = clamp(m.num,Math.max(2,seats.size),8)
+        if (Number.isInteger(m.num)) num = clamp(m.num,Math.max(2,seats.size),MAX_TEAMS)
         if ([60,120,180,300].includes(m.sec)) sec = m.sec
         if ([0,1,2].includes(m.size)) size = m.size
         if ([0,1,2].includes(m.obstacles)) obstacles = m.obstacles
@@ -271,9 +271,9 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
   function status() {
     return {
       phase: !match ? 'lobby' : match.ended ? 'finished' : 'running',
-      count: seats.size, max: 8, names: [...seats.values()].map(s => s.name),
+      count: seats.size, max: MAX_TEAMS, names: [...seats.values()].map(s => s.name),
       playerIds: [...peers.values()].filter(p => seats.has(p.id)).map(p => p.uid),
-      spectate: !!match || seats.size === 8
+      spectate: !!match || seats.size >= MAX_TEAMS
     }
   }
   function close() {

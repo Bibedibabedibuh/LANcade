@@ -1734,6 +1734,10 @@ dialog p {
 }
 .team-legend {
   position: absolute;
+  width: max-content;
+  max-width: 96%;
+  flex-wrap: wrap;
+  justify-content: center;
   top: 15px;
   left: 50%;
   transform: translateX(-50%);
@@ -1815,6 +1819,8 @@ dialog p {
 }
 .players button {
   flex-direction: column;
+  min-width: 0;
+  padding-inline: 1px;
   gap: 1px;
   height: 42px;
 }

@@ -1,5 +1,62 @@
-﻿LANcade 1.15.6 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
-Kickring, DAGEBÄM!, Jetoni Wars Finale, Galopp Blitz, Aim Gott, Galaxy Brawl, Panel panic, BRICKSTORM, Castle Carnage und Throne Wars
+﻿LANcade 1.16.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+18 Spiele mit bis zu zwölf Spielern
+
+Aim Gott, BRICKSTORM, Castle Carnage, DAGEBÄM!, Galaxy Brawl, Galopp Blitz,
+Jetoni Wars Finale, Kickring, Panel panic und Throne Wars sind weiter dabei.
+
+Die acht neuen Spiele Cable Clash, Jetpack Jumble, Jump Prix, Minigolf
+Mayhem, Spring Rush, Tank Tantrum, Toybox TNT und Trigger Tails sind
+Testkandidaten und noch nicht fertig entwickelte Prototypen. Regeln,
+Balance und Bedienung können sich ändern.
+
+Tank Tantrum
+Fahre mit A/D, ziele mit Maus oder Pfeiltasten und halte Linksklick oder J
+zum Laden. Loslassen feuert. Rechtsklick oder K aktiviert den Schild.
+Mit der Leertaste springst du. Abschüsse und Vorlagen bringen Punkte.
+
+Trigger Tails
+Laufe mit WASD, ziele mit der Maus und feuere mit Linksklick.
+Q wechselt die Waffe, Umschalt lässt dich rutschen und R lädt nach.
+Am Handy bewegt der linke Stick deine Figur, der rechte zielt und feuert.
+Wie Toybox TNT enthält das Spiel überzeichnete Cartoon-Gewalt.
+
+Jetpack Jumble
+Halte Leertaste, Pfeil hoch, die linke Maustaste, A oder RT am Controller
+oder den Bildschirm zum Steigen. Lass los zum Sinken. Sammle zehn Münzen
+oder fliege kurz in einer Schubspur für zusätzliches Tempo. Wer nach
+120 Sekunden am weitesten gekommen ist, gewinnt. Fehlende Mitspieler
+kann der Host durch Bots ersetzen.
+
+Jump Prix
+Laufe mit A/D oder den Pfeiltasten. Halte die Leertaste für weite Sprünge.
+Drücke in der Luft erneut für einen Doppelsprung. An den roten Wänden
+springst du bei jedem Kontakt mit derselben Taste zur Gegenseite.
+Violette Rauten markieren Geheimwege. Setze bei 2× den Luftsprung ein.
+E setzt dein Item ein. Eine Landung auf der Schiene öffnet auch die Brücke
+darunter. Halte auf dem Handy rechts oder links und tippe auf Sprung.
+Allein startest du mit „+ KI“ oder „Auffüllen“ gegen bis zu elf Bots.
+
+Minigolf Mayhem
+Der Host wählt die kurze Küsten- oder Hindernisrunde oder neun Löcher an der Nordseeküste,
+am Alpenpass oder im Oasentempel und schaltet Ballkontakte an oder aus.
+Bei der Windmühle auf die Lücke achten, Tunnel mittig treffen und Schanzen
+mit Anlauf nehmen. Alle spielen gleichzeitig. Mit A/D zielen, W/S dosieren,
+Shift für Feinschritte halten und mit der Leertaste schlagen. Alternativ mit
+der Maus zielen und klicken oder Stick und Schlagfläche verwenden.
+Für eine Einzelpartie über „+ KI“ mindestens einen Bot hinzufügen.
+
+Spring Rush
+Lenke mit A/D, den Pfeiltasten, Gamepad oder Touch. Du springst automatisch.
+Die goldene Federmitte bringt dich höher, die türkise noch höher.
+Wer zuerst 180 Meter erreicht, gewinnt. Allein spielen kannst du mit „+ KI hinzufügen“.
+
+Cable Clash
+Lenke mit WASD, Pfeilen, Gamepad oder Wischen. Iss Chips und schneide
+den anderen den Weg ab. Leertaste, A oder Schere wirft ab Länge 7 drei
+Glieder ab. Alle 20 Sekunden zählt deine Länge, in 90-Sekunden-Runden
+alle 18 Sekunden. Sammle dafür in jedem Abschnitt einen Chip und bleib
+bis zur Wertung am Leben. R zeigt die Rangliste. Allein spielen
+kannst du mit „+ KI“ oder „Auffüllen“.
 
 Aim Gott
 Vor dem Start wählt der Host eine der sieben Karten oder „Zufall“ für alle.
@@ -150,6 +207,24 @@ PARTY-SESSION
 5. „Nächste Runde“ öffnet das nächste Spiel. Erst nach dem Ende der
    Session oder beim Schließen der EXE wird die Gesamtwertung gelöscht.
 
+TOYBOX TNT
+
+1. Zwei bis zwölf Holztiere spielen drei Durchgänge. Für eine Einzelpartie
+   gegen Bots wähle „+ KI“ oder „Auffüllen“. Der Host stellt die Stärke ein.
+2. Bewege dich mit WASD, Pfeiltasten, linkem Stick, Steuerkreuz oder dem
+   Touchfeld. Du kannst diagonal laufen und zwischen Feldern anhalten.
+   Lege mit Leertaste, A oder dem Bombenknopf eine Bombe. Normale
+   Bomben explodieren nach 2,4 Sekunden.
+3. Laufe gegen eine Bombe zum Schieben. Betritt eine Weiche zum Drehen.
+   E, X oder die Extrataste stoppen, schlagen oder zünden Bomben.
+   „Extras“ erklärt alle 24 Symbole. Vor dem Finale hast du 90 Sekunden,
+   ab sieben Spielern zwei Minuten. Eine Uhr gibt einmal fünf Sekunden
+   dazu. Die letzten zehn Sekunden gehören dem Finale.
+4. Die meisten allein gewonnenen Durchgänge entscheiden, danach die
+   niedrigste Summe der Plätze. Mit Tab öffnest du die Rangliste.
+5. Enthält übertriebene Cartoon-Gewalt. Du kannst Blut, Effekte und Ton
+   an der Werkbank oder im Spiel über das Zahnrad lokal einstellen.
+
 BRICKSTORM
 
 1. Zwei bis zwölf spielen mit. Füge bei Bedarf KI-Spieler hinzu. Kombiniere
@@ -297,7 +372,7 @@ Nutzt die Buttons unter euren Figuren oder die Tastatur.
   Person, beim Laufen in Laufrichtung. Es gibt nur ein Exemplar.
 
 Klickt auf die Online-Anzeige, um zu sehen, wer in welchem Spiel ist.
-Die Rauferei hat keinen Einfluss auf die acht Spiele.
+Die Rauferei hat keinen Einfluss auf die Spiele.
 
 EURE TASTEN
 

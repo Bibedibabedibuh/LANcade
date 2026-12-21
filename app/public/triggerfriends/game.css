@@ -1,0 +1,84 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--lc-page);height:100dvh;overflow:hidden;user-select:none}
+#menu{display:grid;grid-template-columns:1.55fr minmax(355px,1fr);gap:18px;height:100%;max-width:1760px;margin:auto;padding:clamp(10px,2vw,32px)}
+#cover{position:relative;overflow:hidden;border-radius:20px;border:1px solid #deb57555;background:linear-gradient(0deg,#06131b 0%,#193331 33%,#14140b 86%)}
+#cover:before{content:"";position:absolute;inset:0 0 24%;background:url(/triggerArt.webp) 50% 40%/cover;mask-image:linear-gradient(black 60%,transparent)}
+.copy{position:absolute;bottom:5%;left:5%;width:90%;text-shadow:0 3px 4px #210c02}
+.copy small{color:#ffda8b;font-weight:800;letter-spacing:.13em}
+h1{font:900 clamp(33px,5vw,99px)/.93 Georgia,serif;letter-spacing:-.06em;margin:.2em 0;color:#fff4d5}
+h1 em{color:#ffb336}
+.copy p{margin:14px 0 0;max-width:32em;font-size:clamp(15px,1.3vw,23px);font-weight:600}
+#menu aside{min-height:0;display:flex;flex-direction:column;gap:12px;padding:clamp(14px,1.55vw,28px);overflow:auto}
+.bar,#botSetup,#settings,#prefs,#toggles{display:flex;align-items:center;justify-content:space-between;gap:7px}
+h2,#menu aside p{margin:0}
+#menu aside p{font-size:14px;line-height:1.35;color:var(--lc-muted)}
+#menu #warning{color:#ffbdab}
+:is(#menu,#rules,#preferences,#play) button{cursor:pointer;background:#2c3b58;color:white;border:1px solid #526586;border-radius:9px;padding:8px 11px;font-weight:700;font-size:14px;white-space:nowrap}
+:is(#menu,#rules,#preferences) button:enabled:hover{border-color:var(--lc-mint);color:var(--lc-mint)}
+#menu button:disabled{opacity:.5;cursor:default}
+#botSetup select,#prefs button,#toggles button{flex:1}
+#botSetup select{height:36px}
+#players{display:grid;grid-template-columns:1fr;gap:5px;overflow:auto;min-height:100px;align-content:start;flex:1}
+#players .line{display:flex;align-items:center;gap:8px;padding:4px 8px;min-width:0}
+#players .line canvas{width:37px;height:37px}
+#players .line b{flex:1;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#players .line select{font-size:13px;width:119px;height:28px}
+#players .line button{padding:4px 8px}
+#menu #start{background:var(--lc-mint);color:#082522;font-size:19px;border:none;min-height:46px}
+#wait:empty{display:none}
+
+#menu #players{min-height:110px}
+.line.mine{background:#ffe5a112;border-radius:8px;color:#ffe8a6}
+#arena{color:#ffd78b;font-size:14px}
+#toggles{width:100%;flex-wrap:wrap}
+#toggles label{display:flex;align-items:center;gap:8px;font-size:14px}
+#sound{width:clamp(76px,10vw,145px);accent-color:#83f8bc}
+#rules,#preferences{max-width:min(94vw,600px);max-height:90dvh;overflow:auto;color:white;line-height:1.42}
+#arsenal p{margin:8px 0;font-size:14px}
+#arsenal b{color:#ffd78b}
+#inside{margin-bottom:20px}
+#play{height:100%;display:flex;flex-direction:column;touch-action:none;background:repeating-linear-gradient(3deg,#411e1116 0 1px,#ffbb5509 2px 3px,transparent 4px 7px),linear-gradient(#412718,#200f08 20%,#140d0b 70%,#432414)}
+#hud{display:flex;align-items:stretch;justify-content:center;gap:clamp(3px,.6vw,12px);padding:clamp(4px,.7vw,10px);font-size:clamp(12px,1.3vw,23px)}
+#play #hud>*{display:grid;place-items:center;min-height:clamp(35px,5vw,58px);background:linear-gradient(#243333,#0b1718);border:1px solid #87603a;border-radius:9px;color:#fff4d5;padding:3px clamp(4px,1vw,18px);box-shadow:0 2px #100905;line-height:1.15;text-align:center}
+#play #hud #health{color:#a7ffd3;flex:1}
+#play #hud #ammo{display:flex;justify-content:center;gap:8px;font-size:inherit;color:#ffdc94;white-space:normal;flex:1.75}
+#rack{width:clamp(72px,8vw,130px);height:auto}
+@media(max-width:980px){#rack{display:none}}
+#play #hud #clock{font:bold clamp(20px,3vw,38px) monospace;letter-spacing:.04em;background:linear-gradient(#262828 48%,#070b09 50%,#161b18 52%)}
+#play #hud #clock.final{color:#ff8269}
+#hud #leader{flex:1;overflow:hidden;overflow-wrap:anywhere}
+#play #hud #list,#play #hud #options{font-size:clamp(18px,2vw,26px);min-width:36px}
+#field{flex:1;position:relative;display:grid;place-items:center;min-height:0}
+#board{display:block;touch-action:none;cursor:crosshair;outline:3px solid #bc8243;border-radius:7px;box-shadow:0 0 0 7px #27150c}
+#message,#notice,#rankings{position:absolute;z-index:3;top:50%;left:50%;transform:translate(-50%,-50%);background:#091519ee;border:1px solid #d5ab69;border-radius:16px;padding:14px 22px;color:#fff4d5;text-align:center}
+#notice{position:fixed;top:15%;pointer-events:none}
+#message{font-size:clamp(20px,3vw,44px);font-weight:900;pointer-events:none}
+#rankings{width:min(94%,440px);max-height:97%;overflow:auto;cursor:pointer}
+#rankings div{display:flex;align-items:center;gap:10px;font-weight:bold}
+#rankings canvas{width:35px;height:35px}
+#rankings span{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hand{display:none}
+.touch .hand{display:flex;flex-direction:column;gap:clamp(12px,5vh,50px);align-items:center;position:absolute;bottom:9%;width:14%}
+#leftHand{left:0}
+#rightHand{right:0}
+#play .hand button{min-height:44px;width:92%;padding:4px;font-size:clamp(11px,1.65vw,18px);background:#1d302d;border:2px solid #c69451;color:#ffe8ae;touch-action:none}
+.stick{display:grid;place-items:center;width:89%;max-width:180px;aspect-ratio:1;border:3px solid #bc8848;border-radius:100%;background:#102022cc;box-shadow:inset 0 0 0 6px #0007;touch-action:none}
+.stick i{width:45%;aspect-ratio:1;background:radial-gradient(at 32% 28%,#ffeda1,#bc741c);border-radius:100%;border:2px solid #fff3bd;pointer-events:none}
+#aim i{background:radial-gradient(at 32% 28%,#ff895a,#991b0d)}
+@media(max-width:850px),(max-height:520px){
+ #menu{grid-template-columns:1fr;padding:6px;max-width:660px}
+ #cover{display:none}
+ #menu aside{gap:7px;padding:10px}
+ #menu #players{flex:none;min-height:0;max-height:200px}
+ #menu aside>*{flex-shrink:0}
+ #menu aside p{font-size:12px}
+}
+@media(orientation:portrait){
+ #hud{flex-wrap:wrap}
+ #play #hud #ammo{min-width:110px}
+ #play #hud #leader{order:6;flex-basis:100%;min-height:24px}
+ .touch .hand{width:40%;bottom:4%;gap:10px}
+ .touch .stick{max-width:140px;width:min(34vw,21vh)}
+ .touch #field{padding-bottom:min(36vh,224px)}
+}

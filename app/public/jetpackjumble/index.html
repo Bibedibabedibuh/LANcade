@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jetpack Jumble · LANcade</title>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="style.css">
+<script defer src="/ui.js"></script>
+<script type="module" src="client.js"></script>
+</head>
+<body class="lc-ui" data-ui="jetpackjumble">
+<header>
+<button id="audio" aria-pressed="true">♫ Ton</button>
+<button id="options" aria-label="Anzeige und Steuerung">⚙ Optionen</button>
+</header>
+<main id="setup" class="lc-setup" hidden>
+<section class="shell">
+<div class="intro">
+<div class="eyebrow">LANpress &nbsp; / &nbsp; 120 Sekunden</div>
+<h1>JETPACK <span>JUMBLE</span></h1>
+<img id="sample" src="/jetpackjumbleArt.webp" alt="Fuchs, Katze und Roboter im Sortierwerk">
+<h2>Eine Taste. Vier Hallen.</h2>
+<p>Halte gedrückt zum Steigen, lass los zum Sinken. Wer nach zwei Minuten am weitesten kommt, gewinnt!</p>
+<div id="bind"></div>
+<p class="tip"><b>Extraschub</b> · Sammle zehn Münzen oder bleib kurz im Windschatten.</p>
+<button id="help">Spielregeln</button>
+</div>
+<div class="seats">
+<div class="line"><h2 class="lc-heading">Startplätze</h2><b id="count" class="lc-count"></b></div>
+<div id="roster"></div>
+<div id="bots">
+<label><input id="repeat" type="checkbox"> Gleiche Strecke bei Revanche</label>
+<div class="line"><select id="level" aria-label="Stufe neuer Bots"></select><button id="add">+ KI hinzufügen</button></div>
+<div class="line"><button id="fill">Auffüllen</button><button id="clear">Alle KI entfernen</button></div>
+</div>
+<div id="waiting"></div>
+<button id="start" class="lc-start" disabled>Rennen starten</button>
+</div>
+</section>
+</main>
+<section id="play" hidden>
+<div id="surface"><canvas id="race" width="1440" height="810" aria-label="Rennen · zum Steigen gedrückt halten"></canvas></div>
+<aside class="board"><div class="line"><strong>Distanz</strong><button id="closeRanks">×</button></div><div id="ranking"></div><div id="jobs"></div></aside>
+<button id="compact">Ränge</button>
+<div id="watch" class="dial" hidden><button id="prev">◀</button><b id="follow"></b><button id="next">▶</button></div>
+<div id="touch"><span>▲</span><span>▲</span></div>
+</section>
+<dialog id="settings">
+<form method="dialog"><h2>Anzeige und Steuerung</h2><button>Schließen</button></form>
+<label><input type="checkbox" id="music" checked> Musik</label>
+<label><input type="checkbox" id="reduced"> Effekte reduzieren</label>
+<label><input type="checkbox" id="contrast"> Hintergrund abdunkeln</label>
+<label><input type="checkbox" id="large"> Eigene Figur stärker markieren</label>
+<label>Deckkraft der anderen <input type="range" min="25" max="100" id="opacity" value="95"></label>
+<button id="keys">F2 · Tasten ändern</button>
+</dialog>
+<dialog id="guide">
+<form method="dialog"><h2>So fliegst du</h2><button>Schließen</button></form>
+<p>Halte die Schubtaste, die linke Maustaste, A oder RT am Controller oder den Bildschirm gedrückt. Lass los, um zu landen. Am Boden läufst du automatisch.</p>
+<p><b>Zehn Münzen</b> geben zwei Sekunden Schub. Folge dem hellen Band hinter einem Rivalen für 0,3 Sekunden und du bekommst eine Sekunde Schub. Danach braucht der Windschatten fünf Sekunden Pause.</p>
+<p>Rote Bügel, Raketen, Laser und Pressen kosten Tempo. Striche warnen vor dem nächsten Schuss. Luftströme versetzen dich. Der Magnet sammelt sieben Sekunden lang, +5 gibt Münzen und das Luftpolster fängt einen Treffer ab.</p>
+<p><b>Fahrzeuge</b> halten bis zum ersten Treffer oder 15 Sekunden. Mit dem Blitzkarren springst du durch Drücken. Die Federbox spannst du durch Halten und springst beim Loslassen. Tippe beim Luftrochen für Auftrieb und beim Taktbrett zum Wechseln zwischen Boden und Decke.</p>
+<p>Öffne „Ränge“ für die drei Aufgaben. Titel und Aufgaben geben keine Punkte. Bei 0:00 entscheidet die Strecke auf den Zentimeter genau.</p>
+</dialog>
+<div id="notice" role="status" hidden></div>
+</body></html>

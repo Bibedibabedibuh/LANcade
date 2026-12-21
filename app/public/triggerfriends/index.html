@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Trigger Tails · LANcade</title>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="./game.css">
+<script src="/ui.js" defer></script>
+</head>
+<body class="lc-ui" data-ui="triggerfriends">
+<main id="menu" hidden>
+  <div id="cover">
+    <div class="copy">
+      <small>SCHREINERWERKSTATT &nbsp; / &nbsp; 2–12 SPIELER</small>
+      <h1>Trigger <em>Tails</em></h1>
+      <p>Licht aus, Korken los! Folge dem Lichtkegel, rutsch durch die Klapptür und erwische die anderen von der Seite.</p>
+    </div>
+  </div>
+  <aside class="lc-setup lc-card">
+    <div class="bar"><h2 class="lc-heading">An der Werkbank</h2><b class="lc-count" id="count"></b></div>
+    <div id="botSetup"><select id="difficulty" aria-label="Stärke neuer Bots"></select><button id="add">+ KI</button><button id="fill">Auffüllen</button></div>
+    <div id="players"></div>
+
+    <div id="settings"><b id="arena"></b><button id="help">Regeln & Waffen</button></div>
+    <p id="controls"></p>
+    <p id="warning">Cartoon-Gewalt mit Blut und Körperteilen. Darstellung und Ton gelten nur für dein Gerät.</p>
+    <div id="prefs"><div id="toggles"><select id="gore" aria-label="Cartoon-Gewalt"><option value="2">Volle Effekte</option><option value="1">Reduziert</option><option value="0">Blutfrei</option></select>
+    <label>Ton <input id="sound" type="range" min="0" max="100" aria-label="Lautstärke"></label></div></div>
+    <button class="lc-start" id="start" disabled>Partie starten</button><p id="wait"></p>
+  </aside>
+</main>
+<section id="play" hidden>
+  <header id="hud">
+    <strong id="health"></strong><button id="ammo" title="Nachladen"><canvas id="rack" width="184" height="54"></canvas><span id="load"></span></button><time id="clock"></time>
+    <b id="leader"></b><button id="list" aria-label="Rangliste">☰</button><button id="options" aria-label="Darstellung und Ton">⚙</button>
+  </header>
+  <div id="field">
+    <canvas id="board" aria-label="Schreinerwerkstatt"></canvas>
+    <div class="hand" id="leftHand"><button id="slide">Rutschen</button><div class="stick" id="move" aria-label="Laufen"><i></i></div></div>
+    <div class="hand" id="rightHand"><button id="swap">Wechsel</button><div class="stick" id="aim" aria-label="Zielen und feuern"><i></i></div></div>
+    <div id="message" hidden></div><div id="rankings" hidden></div>
+  </div>
+</section>
+<dialog id="rules"><h2>Nachtschicht</h2>
+<p>Jeder gegen jeden. Die Runde endet nach 150 Sekunden oder beim 20. Abschuss. Ein Abschuss bringt einen Punkt, ein tödlicher Selbsttreffer kostet einen. Bei Gleichstand zählen weniger Tode, dann teilt ihr den Platz.</p>
+<p>Die Kamera folgt dir zum Kartenrand. Dein Lichtkegel folgt deinem Ziel. Hinter dir siehst du nur in der Nähe. Wände, Pfeiler, geschlossene Türen und Kisten verdecken Gegner. Kisten splittern nach 40 Schaden. Klapptüren öffnen sich von selbst. Rutschen schützt nicht vor Treffern.</p>
+<p>Hitscan trifft sofort. Ziele direkt auf die Figur. Projektile haben Flugzeit. Halte bei laufenden Gegnern vor und weiche seitlich aus.</p>
+<p>Laufe über die leuchtenden Platten. Zu deiner Pistole passen zwei Spezialwaffen. Ist die Tasche voll, bleib kurz auf der Platte zum Tauschen. Nach 1,5 s kommst du mit der Pistole zurück. Der Schutz endet beim Schießen oder nach 0,9 s.</p>
+<p id="bindings"></p><div id="arsenal"></div>
+<form method="dialog"><button>Verstanden</button></form></dialog>
+<dialog id="preferences"><h2>Darstellung & Ton</h2><p>Enthält übertriebene Cartoon-Gewalt mit Blut und Körperteilen.</p>
+<div id="inside"></div><form method="dialog"><button>Zurück</button></form></dialog>
+<output id="notice" hidden></output>
+<script type="module" src="./client.js"></script>
+</body></html>

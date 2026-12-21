@@ -60,8 +60,11 @@ async function run(){
   browser=await chromium.launch({channel:'chrome',headless:true})
   const host=await join(url,'Host'),player=await join(guest,'Lena'),watch=await join(guest,'Ben',true)
   const ids=await host.locator('.card[data-game]').evaluateAll(nodes=>nodes.map(n=>n.dataset.game))
-  assert.equal(ids.length,10)
-  for(const id of ids){
+  assert.equal(new Set(ids).size,ids.length)
+  for(const game of ['aimgott','brickstorm','castle','dagebaem','galaxy','galopp','jetoni','kickring','panic','thronewars','rtminigolf','toyboxtnt','triggerfriends','jetpackjumble','cableclash','jumpprix','hoehenrausch','rohrkrepierer'])
+    assert(ids.includes(game),'missing game card: '+game)
+  if(process.argv[3])assert(ids.includes(process.argv[3]))
+  for(const id of ids.filter(key=>!process.argv[3]||key===process.argv[3])){
     current=id
     const card='[data-game='+id+'] '
     await host.click(card+'.enter')
@@ -87,7 +90,8 @@ async function run(){
     assert(!snapshot.names.includes('Ben'))
     assert(!snapshot.watchOnly)
     if(id==='thronewars')await h.selectOption('#vision','explore')
-    await h.evaluate(id=>window.wsTest.send(JSON.stringify(id==='jetoni'?
+    if(id!=='aimgott'&&await h.locator('#start.lc-start').count())await h.click('#start')
+    else await h.evaluate(id=>window.wsTest.send(JSON.stringify(id==='jetoni'?
       {cmd:'start',round:window.lastFrame.round,minutes:3,startCash:20}:{type:'start'})),id)
     await watch.waitForFunction(id=>window.rooms[id].phase==='running',id)
     const previous=await w.evaluate(()=>window.numFrames)

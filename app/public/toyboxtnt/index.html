@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Toybox TNT · LANcade</title>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="./game.css">
+<script src="/ui.js" defer></script>
+</head>
+<body class="lc-ui" data-ui="toyboxtnt">
+<main id="menu" hidden>
+  <div id="cover">
+    <div class="copy">
+      <small>KNALLWERKSTATT &nbsp; / &nbsp; 2–12 SPIELER</small>
+      <h1>Toybox <em>TNT</em></h1>
+      <p>Leg Bomben, dreh die Weichen und bring deine Freunde zur Explosion. Lass dir einen Fluchtweg!</p>
+    </div>
+  </div>
+  <aside class="lc-setup lc-card">
+    <div class="bar"><h2 class="lc-heading">An der Werkbank</h2><b class="lc-count" id="count"></b></div>
+    <div id="botSetup"><select id="difficulty" aria-label="Stärke neuer Bots"></select><button id="add">+ KI</button><button id="fill">Auffüllen</button></div>
+    <div id="players"></div>
+    <div id="settings"><label><input id="switches" type="checkbox" checked> Weichen ab 4 Plätzen</label><button id="guide">Extras</button><button id="help">Spielregeln</button></div>
+    <p id="controls"></p>
+    <p id="warning">Enthält übertriebene Cartoon-Gewalt. Du kannst Blut und Effekte jederzeit für dich reduzieren.</p>
+    <div id="prefs"><button id="gore" aria-pressed="true">Blut an</button><button id="fx">Effekte voll</button><button id="sound">Ton an</button></div>
+    <button class="lc-start" id="start" disabled>Partie starten</button>
+    <p id="wait"></p>
+  </aside>
+</main>
+<section id="play" hidden>
+  <header id="hud">
+    <div class="rail left">
+      <div id="player" class="plaque"><span id="portrait"></span><strong id="animal"></strong><span id="gear"></span></div>
+      <div class="plaque" title="Durchgang"><i class="toy flags"></i><span><small>Runde</small><b id="round"></b></span></div>
+      <div class="plaque" title="Noch im Spiel"><i class="toy group"></i><span><small>Dabei</small><b id="alive"></b></span></div>
+    </div>
+    <div class="timer"><i class="toy sand"></i><time id="clock" aria-label="Restzeit"></time></div>
+    <div class="rail right">
+      <div id="stock" class="plaque">
+        <span title="Verfügbare Bomben"><i class="toy fuse"></i><b id="capacity"></b></span>
+        <span title="Reichweite"><i class="toy flame"></i><b id="power"></b></span>
+        <span title="Tempostufe"><i class="toy shoe"></i><b id="speed"></b></span>
+      </div>
+      <b class="plaque" id="place" hidden></b>
+      <button id="list" aria-label="Rangliste" title="Rangliste"><i class="toy cup"></i></button>
+      <button id="options" aria-label="Darstellung und Ton" title="Darstellung und Ton"><i class="toy cog"></i></button>
+    </div>
+  </header>
+  <div id="field">
+    <div id="frame"><canvas id="board" aria-label="Spielbrett"></canvas></div>
+    <div id="dpad" aria-label="Laufen"><i></i><i></i><i></i><i></i></div>
+    <button id="use" hidden></button>
+    <button id="bomb" aria-label="Bombe legen"></button>
+    <div id="message" hidden></div>
+    <div id="rankings" hidden></div>
+  </div>
+</section>
+<dialog id="rules"><h2>So knallt’s</h2>
+<p>Gewinne möglichst viele der drei Durchgänge allein. Bei Gleichstand gewinnt die kleinere Summe der Plätze. Gleichzeitige Treffer teilen sich den Rang.</p>
+<p>Leg eine Bombe und lauf um eine Ecke. Nach 2,4 Sekunden explodiert sie im Kreuz. Beim Verlassen sperrt sie den Rückweg. Eine Kiste hält das Feuer bis zum nächsten Spielschritt auf, eine weitere Bombe zündet sofort.</p>
+<p>Halte gegen eine Bombe, um sie einmal zu schieben. Lass kurz los für den nächsten Schubs.</p>
+<p id="switchHint"><span id="sample"></span>Lauf über eine Weiche, um ihren Pfeil zu drehen. Nur die Flamme, die am Pfeilanfang eintrifft, biegt ab. Der Balken zeigt die 1,5 Sekunden Sperrzeit.</p>
+<p>Du kannst frei laufen und zwei Richtungen kombinieren. Die Bombe landet auf dem Feld unter deiner Mitte. Heb Extras auf, sobald die Flammen verschwinden. Die Extrataste stoppt zuerst gekickte Bomben, schlägt dann eine Nachbarbombe oder zündet deine älteste Funkbombe.</p>
+<p>Du hast 90 Sekunden zum Freisprengen und Sammeln, ab sieben Spielern zwei Minuten. Die Uhr oben zählt das zehnsekündige Finale mit. Sobald sie rot wird, fällt die Deckung und die gestreiften Randfelder schließen sich. Halte dich in der Mitte!</p>
+<form method="dialog"><button>Verstanden</button></form></dialog>
+<dialog id="catalog"><div class="bar"><h2>Die 24 Extras</h2><form method="dialog"><button>Schließen</button></form></div><div id="tiles"></div>
+<p>Naschpunkte zählen nur in der Statistik. Im Finale schützt kein Extra vor dem schrumpfenden Spielfeld.</p></dialog>
+<dialog id="preferences"><h2>Darstellung &amp; Ton</h2><div id="toggles"></div><button id="lookup">Extras ansehen</button><form method="dialog"><button>Zurück</button></form></dialog>
+<output id="notice" hidden></output>
+<script type="module" src="./client.js"></script>
+</body></html>

@@ -1,7 +1,8 @@
 import {Battlefield} from './motion.js'
 import {Fog,drawFrontier} from './fog.js'
 import {roles,scoutRadius} from './heroes.js'
-import {champion,landscape,project,keep,preload,paintLand,courtyard,flag,estateSprite,W,H} from './art.js'
+import {paintFigure} from './models.js'
+import {landscape,project,keep,preload,paintLand,courtyard,flag,estateSprite,W,H} from './art.js'
 import {layout,mapRadius,colors,random} from './world.js'
 await preload()
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
@@ -15,12 +16,37 @@ export class MapView{
     this.waves=Array.from({length:460},()=>[rand(),rand(),rand()*10])
     new ResizeObserver(()=>this.resize()).observe(canvas)
     this.resize()
+    const locked=()=>document.pointerLockElement===canvas
+    const cursor=document.getElementById('mapCursor'),capture=document.getElementById('capture')
+    const hint=document.getElementById('captureHint')
+    let mx=0,my=0,drag
+    const release=()=>{if(locked())document.exitPointerLock()}
+    const place=()=>{if(cursor)cursor.style.transform='translate('+mx+'px,'+my+'px)'}
+    if(capture){
+      capture.onclick=async()=>{
+        if(locked()){release();return}
+        try{await canvas.requestPointerLock()}catch{this.captureError?.()}
+      }
+      document.addEventListener('pointerlockchange',()=>{
+        drag=null;stopEdge()
+        capture.ariaPressed=String(locked())
+        cursor.hidden=hint.hidden=!locked()
+        if(locked()){mx=this.w/2;my=this.h/2;place()}
+      })
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
+      window.addEventListener('keydown',e=>{if(e.key==='Escape')release()},true)
+    }
+    this.captureMode=playing=>{
+      if(!playing)release()
+      if(capture)capture.hidden=!playing||!!parent.LANcadeWindow||!canvas.requestPointerLock||!matchMedia('(pointer:fine)').matches
+    }
     canvas.onwheel=e=>{
       e.preventDefault()
-      this.scale(e.deltaY<0?1.18:1/1.18,e.offsetX,e.offsetY)
+      this.scale(e.deltaY<0?1.18:1/1.18,locked()?mx:e.offsetX,locked()?my:e.offsetY)
     }
     canvas.parentNode.oncontextmenu=e=>{
       e.preventDefault()
+      if(locked()){this.destination(mx,my);return}
       const rect=canvas.getBoundingClientRect()
       const tag=e.target.closest('.tag')
       const i=this.tags.indexOf(tag)
@@ -30,30 +56,33 @@ export class MapView{
     this.edgeX=this.edgeY=0
     const stopEdge=()=>{this.edgeX=this.edgeY=0}
     canvas.onpointerleave=stopEdge
-    window.addEventListener('blur',()=>{stopEdge();this.keys.clear()})
-    let drag
+    window.addEventListener('blur',()=>{release();drag=null;stopEdge();this.keys.clear()})
     canvas.onpointerdown=e=>{
       if(e.button!==0)return
       stopEdge()
-      canvas.setPointerCapture(e.pointerId)
-      drag={x:e.clientX,y:e.clientY,a:this.x,b:this.y}
+      if(!locked())canvas.setPointerCapture(e.pointerId)
+      drag={x:locked()?mx:e.clientX,y:locked()?my:e.clientY,a:this.x,b:this.y}
     }
     canvas.onpointermove=e=>{
+      if(locked()){
+        mx=clamp(mx+e.movementX,0,this.w-1);my=clamp(my+e.movementY,0,this.h-1);place()
+      }
       if(!drag){
         stopEdge()
         if(e.pointerType==='mouse'&&this.state&&!this.overview&&this.w>600&&!e.buttons){
           const edge=(x,n)=>clamp((x-n+22)/22,0,1)-clamp((22-x)/22,0,1)
-          this.edgeX=edge(e.offsetX,this.w)
-          this.edgeY=edge(e.offsetY,this.h)
+          this.edgeX=edge(locked()?mx:e.offsetX,this.w)
+          this.edgeY=edge(locked()?my:e.offsetY,this.h)
         }
         return
       }
-      this.x=drag.a-(e.clientX-drag.x)/this.z
-      this.y=drag.b-(e.clientY-drag.y)/this.z
+      this.x=drag.a-((locked()?mx:e.clientX)-drag.x)/this.z
+      this.y=drag.b-((locked()?my:e.clientY)-drag.y)/this.z
       this.limit()
     }
-    canvas.onpointerup=e=>{
-      if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6){
+    canvas.onpointerup=event=>{
+      const e=locked()?{offsetX:mx,offsetY:my}:event
+      if(drag&&Math.hypot((locked()?mx:e.clientX)-drag.x,(locked()?my:e.clientY)-drag.y)<6){
         drag=null
         if(this.aiming){this.destination(e.offsetX,e.offsetY);return}
         if(!this.state?.scout)for(const [a,b] of this.state?.frontier||[]){
@@ -90,6 +119,12 @@ export class MapView{
       drag=null
     }
     canvas.onpointercancel=()=>drag=null
+    this.mousePan=()=>{
+      if(drag||this.overview||!this.state||this.state.order||this.w<=600)return null
+      const mouse=parent.PARTY?.mouse
+      if(mouse)return mouse.velocity(this.edgeX,this.edgeY,locked())
+      return {x:this.edgeX*660,y:this.edgeY*660}
+    }
     const navigate=e=>{
       const rect=mini.getBoundingClientRect()
       this.moveTo((e.clientX-rect.left)/rect.width*W,(e.clientY-rect.top)/rect.height*H)
@@ -125,6 +160,7 @@ export class MapView{
       this.size=map.n;this.bases=map.starts;this.sites=map.sites
       this.land=landscape(seed,count)
     }
+    this.land.outposts=this.sites.filter(p=>!p.hidden).map(p=>project(p.x,p.y))
     this.points=this.bases.concat(this.sites.map(p=>[p.x,p.y]))
     this.resize();this.fit()
   }
@@ -143,6 +179,11 @@ export class MapView{
         if(p.hidden||!this.sites[i].hidden)return
         this.points[p.id]=[p.x,p.y]
         this.sites[i]={x:p.x,y:p.y,k:p.k}
+        const [x,y]=project(p.x,p.y)
+        this.land.outposts.push([x,y])
+        for(const [key,chunk] of this.land.chunks){
+          if(x>=chunk.x-108&&x<=chunk.x+364&&y>=chunk.y-96&&y<=chunk.y+288)this.land.chunks.delete(key)
+        }
         changed=true
       })
     }
@@ -220,8 +261,8 @@ export class MapView{
   update(state){
     if(state?.order||(!state&&!this.fog?.explore))this.fog=null
     const changed=state&&this.uncover(state)
-    this.prevHeroes=new Map(this.state?.heroes.map(h=>[h.id,h]))
     const entering=state&&!this.state
+    if(entering||!state||state.order)this.captureMode(!!state&&!state.order)
     this.state=state;this.time=performance.now()
     if(entering||!state)this.field=new Battlefield(project)
     if(state)this.field.update(state,this.land,this.time)
@@ -231,7 +272,7 @@ export class MapView{
     }
     return changed
   }
-  drawHeroes(g,ms){
+  drawHeroes(g,ms,layer){
     const state=this.state
     if(!state)return
     const z=this.z
@@ -241,7 +282,6 @@ export class MapView{
       else{g.strokeStyle=color;g.lineWidth=Math.max(1.3,1/z);g.stroke()}
     }
     for(const h of state.heroes){
-      const p=this.prevHeroes.get(h.id)||h
       const pose=this.field.ranks.actors.get(h.id)
       if(pose?.x==null)continue
       const {x,y}=pose
@@ -264,15 +304,11 @@ export class MapView{
         }
         circle(x,y,15*s,'#fff3b1')
       }
+      layer(h.flying?Infinity:y,()=>{
       circle(x,y,11*s,'#101623b9',true)
       circle(x,y,10*s,team)
       const height=h.flying?10+Math.sin(ms/100)*2:0
-      const step=pose.walk?Math.abs(Math.sin(pose.stride*.48))*1.6:0
-      const sprite=champion(h.side,h.role)
-      g.save();g.translate(x,y)
-      if(ms<pose.turnUntil?pose.turn<0:h.x-h.y<p.x-p.y)g.scale(-1,1)
-      g.drawImage(sprite,-(h.attacking?13:16)*s,-(29+step+height)*s,32*s,32*s)
-      g.restore()
+      paintFigure(g,pose,x,y-height)
       const bar=y-(33+height)*s
       g.fillStyle='#131422';g.fillRect(x-11*s,bar,22*s,4*s)
       g.fillStyle=h.hit?'white':team;g.fillRect(x-10*s,bar+s,20*s*h.hp/h.max,2*s)
@@ -282,7 +318,9 @@ export class MapView{
         const title=roles[h.role].name+' · '+h.level
         g.strokeText(title,x,bar-4/z);g.fillText(title,x,bar-4/z)
       }
+      })
     }
+    layer(Infinity,()=>{
     for(const e of state.effects){
       const [x,y]=project(e.x,e.y),age=clamp(1-(e.until-state.t)/.8,0,1)
       const tint=roles[e.kind]?.color||'#ffe589'
@@ -296,13 +334,15 @@ export class MapView{
         if(e.kind===2)g.fillRect(a-1,b+1,4,2)
       }
     }
+    })
   }
   draw(ms,route,target,supplyRoute){
     if(!this.land)return
-    const speed=Math.min(50,ms-(this.last||ms))*.66/this.z
+    const dt=clamp(ms-(this.last??ms),0,50)/1000/this.z
+    const pan=this.mousePan()
     this.last=ms
-    this.x+=speed*(this.keys.has('right')-this.keys.has('left')+this.edgeX)
-    this.y+=speed*(this.keys.has('down')-this.keys.has('up')+this.edgeY)
+    this.x+=dt*(660*(this.keys.has('right')-this.keys.has('left'))+(pan?.x||0))
+    this.y+=dt*(660*(this.keys.has('down')-this.keys.has('up'))+(pan?.y||0))
     this.limit()
     const {w,h,state,z}=this,g=this.canvas.getContext('2d')
     const alpha=clamp((ms-this.time)/100,0,1)
@@ -312,12 +352,14 @@ export class MapView{
     for(const [x,y,t] of this.waves)g.fillRect(x*w+Math.sin(ms/1500+t)*5,y*h,3+t,1)
     g.save()
     g.translate(w/2-this.x*z,h/2-this.y*z);g.scale(z,z)
-    paintLand(g,this)
     const close=z>=1.25,inside=(x,y)=>Math.abs(x-this.x)<w/(2*z)+154&&Math.abs(y-this.y)<h/(2*z)+140
+    const scene=[]
+    const layer=(depth,paint)=>scene.push({depth,paint})
+    paintLand(g,this,layer)
     if(close)for(const [i,[a,b]] of this.bases.entries()){
       if(a==null||state?.forts[i].hp===0)continue
       const [x,y]=project(a,b)
-      if(inside(x,y))courtyard(g,x,y,i,state?.forts[i],ms)
+      if(inside(x,y))courtyard(g,x,y,i,state?.forts[i],ms,state?.forts[i].fog?(_,paint)=>paint():layer)
     }
     this.fog?.draw(g)
     const bases=this.bases
@@ -349,11 +391,13 @@ export class MapView{
       if(target===i||info?.contested){
         g.strokeStyle=info?.contested?'#ff7850':'#fffbc9';g.lineWidth=2;g.stroke()
       }
-      if(info?.fog)g.globalAlpha=.56
       const size=close?50:34
-      g.drawImage(estateSprite(p.k),x-size*.5,y-size*.72,size,size)
-      if(owner>=0)flag(g,x+size*.28,y+1,owner,ms)
-      g.globalAlpha=1
+      if(inside(x,y))layer(y+5,()=>{
+        if(info?.fog)g.globalAlpha=.56
+        g.drawImage(estateSprite(p.k),x-size*.5,y-size*.72,size,size)
+        if(owner>=0)flag(g,x-size*.39,y+1,owner,ms)
+        g.globalAlpha=1
+      })
       const [px,py]=this.screen(p.x,p.y),tag=this.tags[i]
       tag.hidden=px<0||py<0||px>w||py>h
       const offset=selected&&Math.hypot(p.x-selected.x,p.y-selected.y)<3?Math.max(42,38*z):0
@@ -366,9 +410,11 @@ export class MapView{
         g.strokeStyle='#fff2a1';g.lineWidth=1.5
         g.beginPath();g.ellipse(x,y,34+Math.sin(ms/200),16,0,0,7);g.stroke()
       }
-      if(state?.forts[i].fog)g.globalAlpha=.56
-      if((!close||dead)&&inside(x,y))g.drawImage(keep(i,state?.forts[i].level??0,dead),x-37,y-55,74,74)
-      g.globalAlpha=1
+      if((!close||dead)&&inside(x,y))layer(y+4,()=>{
+        if(state?.forts[i].fog)g.globalAlpha=.56
+        g.drawImage(keep(i,state?.forts[i].level??0,dead),x-37,y-55,74,74)
+        g.globalAlpha=1
+      })
       const [px,py]=this.screen(a,b),tag=this.tags[i]
       const tx=clamp(px-(close&&!dead?47*z:0),tag.offsetWidth/2+3,w-tag.offsetWidth/2-3)
       tag.style.left=tx+'px';const below=a+b>=this.size-1
@@ -376,8 +422,10 @@ export class MapView{
       tag.style.top=clamp(ty,tag.offsetHeight+2,h-2)+'px'
       tag.hidden=px<0||py<0||px>w||py>h
     }
-    if(state)this.field.draw(g,ms,alpha,inside)
-    this.drawHeroes(g,ms)
+    const actors=state?this.field.draw(g,ms,alpha,inside,layer,close):[]
+    this.drawHeroes(g,ms,layer)
+    scene.sort((a,b)=>a.depth-b.depth)
+    for(const item of scene)item.paint(actors)
     drawFrontier(g,state?.frontier,state?.scout,z)
     if(state)this.field.effects(g,ms,alpha)
     g.restore()

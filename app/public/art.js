@@ -142,8 +142,14 @@ function skyline(canvas){
   for(let x=0;x<w;x+=48)r(x+6,82,18,1,'#8dafff')
 }
 function covers(){
+  const rohr=new Image()
+  rohr.onload=()=>$('#rohrArt').getContext('2d').drawImage(rohr,0,0)
+  rohr.src='/rohrArt.webp'
+  const golf=new Image()
+  golf.onload=()=>$('#golfArt').getContext('2d').drawImage(golf,0,0)
+  golf.src='/golfArt.webp'
   import('./thronewars/art.js').then(({poster})=>poster($('#throneArt')))
-  for(const id of ['kickArt','fightArt','jetoniArt','galoppArt','aimgottArt','galaxyArt','panicArt','brickArt','castleArt']){
+  for(const id of ['kickArt','fightArt','jetoniArt','galoppArt','aimgottArt','galaxyArt','panicArt','brickArt','castleArt','toyboxtntArt','triggerArt','jetpackjumbleArt','hoehenArt','cableclashArt','jumpprixArt']){
     const node=$('#'+id),image=new Image()
     image.onload=()=>node.getContext('2d').drawImage(image,0,0)
     image.src='/'+id+'.webp'

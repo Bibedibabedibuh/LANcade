@@ -1,6 +1,6 @@
 import {gameReport,statistics} from '../ceremony.js'
 const podium=gameReport('Kickring')
-import { hypot, clamp, sizes, obstacleTypes, TEAM_SIZE, TACKLE_STUN_MS, colors, mult } from './game.js'
+import { hypot, clamp, sizes, obstacleTypes, TEAM_SIZE, TACKLE_STUN_MS, MAX_TEAMS, colors, mult } from './game.js'
 import { $, art, scene, me, setFrame, playEvents } from './render.js'
 import { readPad } from './gamepad.js'
 
@@ -219,7 +219,7 @@ function receive(s){
  }
  if(!live){
   $('lobby').classList.toggle('dense',s.num>5)
-  $('amount').textContent=s.num+' Teams';$('minus').disabled=!host||s.num==2||s.teams.at(-1).id!=-1;$('plus').disabled=!host||s.num==8
+  $('amount').textContent=s.num+' Teams';$('minus').disabled=!host||s.num==2||s.teams.at(-1).id!=-1;$('plus').disabled=!host||s.num>=MAX_TEAMS
   $('humans').textContent=s.teams.filter(t=>t.id>=0).length+' / '+s.num+' besetzt'
   let last=document.activeElement,editing=last?.id=='nick'
   if(!editing)$('roster').replaceChildren(...s.teams.map((t,k)=>row(t,k,false)))

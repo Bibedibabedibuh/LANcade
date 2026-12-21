@@ -73,16 +73,26 @@ let host,guest,other,b
    assert.equal(await page.title(),lobbyTitle)
    assert.equal(await page.textContent('#lobbyVersion'),version)
    assert(await page.isVisible('#lobbyVersion'))
+   const ranges=await page.locator('article[data-game]').evaluateAll(cards=>
+    cards.map(c=>[c.dataset.game,c.querySelector('.facts b').textContent]))
+   for(const [id,range] of ranges)assert.equal(range,'1–12',id)
   }
   assert.equal(await guest.locator('#intro').textContent(),'LANCADE')
   const go=id=>'[data-game='+id+'] .enter'
   await host.click(go('kickring'))
   let h=host.frameLocator('iframe'),g=guest.frameLocator('iframe')
   await h.locator('#start:enabled').waitFor()
+  await guest.locator('[data-game=kickring] .facts b').filter({hasText:'1 / 12'}).waitFor()
   assert.equal(await h.locator('#fields, [name=fields], [data-fields]').count(),0)
   assert.deepEqual(await h.locator('#stunMs button').allTextContents(),['0,82 s','1,3 s','1,9 s'])
   const activeStun=ms=>'#stunMs [data-value="'+ms+'"][aria-pressed=true]'
   await h.locator(activeStun(820)).waitFor()
+  for(let n=3;n<=12;n++){
+   await h.locator('#plus').click()
+   await h.locator('#amount').filter({hasText:n+' Teams'}).waitFor()
+  }
+  assert(await h.locator('#plus').isDisabled())
+  assert.equal(await h.locator('#roster > *').count(),12)
   await h.locator('.roomInvite').waitFor()
   await snap(host,'kickinvite')
   await host.click('#share')
@@ -149,6 +159,7 @@ let host,guest,other,b
   await h.locator('#close').click()
   await h.locator('#start:enabled').click()
   await g.locator('body.playing').waitFor()
+  await h.locator('#table > *').nth(11).waitFor({state:'attached'})
   await snap(guest,'kick');await snap(host,'kickhost')
   await guest.reload();await g.locator('body.playing').waitFor()
   await guest.setViewportSize({width:390,height:844})
@@ -163,11 +174,22 @@ let host,guest,other,b
   await host.locator('#confirmTitle').filter({hasText:'für alle schließen'}).waitFor()
   await host.click('#accept')
   await guest.waitForSelector('#home:visible')
+  await guest.locator('[data-game=kickring] .facts b').filter({hasText:'1–12'}).waitFor()
   await host.click(go('dagebaem'))
   await h.locator('#playBtn:enabled').waitFor()
   assert.equal(await h.locator('.roomInvite').count(),0,'DAGEBÄM! arena stays clear of QR overlays')
   assert.equal(await h.locator('#roomInfo .field-label').innerText(),'TEILNEHMER')
   assert.equal(await h.locator('#roomInfo .field-label button').count(),0)
+  await h.locator('[data-count="12"]').click()
+  await h.locator('.room-player').nth(11).waitFor()
+  for(const size of [2,3,4]){
+   await h.locator('[data-mode="'+size+'"]').click()
+   await h.locator('#teamSummary').filter({hasText:(12/size)+' Teams à '+size}).waitFor()
+   assert.equal(await h.locator('#teamLegend > *').count(),12/size)
+   assert.equal(await h.locator('.room-player .team-badge').count(),12)
+  }
+  await h.locator('[data-mode="ffa"]').click()
+  await h.locator('[data-mode="ffa"].selected').waitFor()
   await snap(host,'fightinvite')
   await host.click('#share')
   await host.waitForSelector('#bigQr')

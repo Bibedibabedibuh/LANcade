@@ -1,0 +1,71 @@
+import {weapons,NUKE,NAPALM} from './rules.js'
+export function audio(prefs){
+  let ctx,bus,noise,beat=0,next=0
+  function unlock(){
+    if(!ctx){
+      ctx=new AudioContext()
+      bus=ctx.createDynamicsCompressor()
+      bus.connect(ctx.destination)
+      noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
+      const a=noise.getChannelData(0)
+      for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
+    }
+    if(ctx.state==='suspended')ctx.resume().catch(()=>{})
+  }
+  function note(f,end,duration,vol,type='sine',pan=0,delay=0){
+    const t=ctx.currentTime+delay,g=ctx.createGain(),p=ctx.createStereoPanner()
+    p.pan.value=pan
+    let o
+    if(type==='noise'){
+      o=ctx.createBufferSource();o.buffer=noise
+      const filter=ctx.createBiquadFilter();filter.frequency.value=f;filter.type='lowpass'
+      o.connect(filter).connect(g)
+    }else{
+      o=ctx.createOscillator();o.type=type;o.frequency.value=f
+      o.frequency.exponentialRampToValueAtTime(end,t+duration);o.connect(g)
+    }
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.006)
+    g.gain.exponentialRampToValueAtTime(.0001,t+duration)
+    g.connect(p).connect(bus);o.start(t);o.stop(t+duration+.01)
+  }
+  function cue(key,pan=0,w=0){
+    if(!ctx||!prefs.sound||document.hidden)return
+    const v=.12-.065*Math.abs(pan)
+    if(key==='fire'){
+      note(175,36,.25,v,'triangle',pan);note(weapons[w].pitch,190,.32,v*.3,'sine',pan)
+    }else if(key==='bounce'){
+      note(280,980,.18,v,'triangle',pan)
+    }else if(key==='signal'){
+      if(w===NUKE)for(let i=0;i<3;i++)note(450,830,.36,v,'triangle',pan,i*.54)
+      else note(1390,275,.95,v,'sine',pan)
+    }else if(key==='loot'){note(490,1250,.4,v,'sine',pan)}else if(key==='impact'||key==='ko'){
+      if(w===3)return note(4300,1,.29,v,'noise',pan)
+      if(w===NAPALM)note(3800,1,.95,v,'noise',pan)
+      if(w===NUKE)note(125,20,1.55,v*1.6,'triangle',pan)
+      note(1750,1,.42,v*1.6,'noise',pan);note(99,28,.48,v,'sine',pan)
+    }else if(key==='drill'||key==='split'){
+      for(let i=0;i<3;i++)note(key==='split'?950:140,80,.11,v*.55,'triangle',pan,i*.072)
+    }else if(key==='end'){
+      for(const [i,n] of [330,392,494,660].entries())note(n,n,.56,.11,'triangle',0,i*.16)
+    }else{
+      const a=({shield:[270,990],jump:[135,410],ready:[950,1200],hit:[330,95],danger:[1200,520],load:[190,700],go:[440,880]})[key]
+      if(a)note(...a,key==='load'?.85:.22,v*.65,'sine',pan)
+    }
+  }
+  function play(map){
+    if(!ctx||!prefs.music||document.hidden||ctx.currentTime<next)return
+    const n=[110,98,123.47][map],i=beat++%32
+    next=ctx.currentTime+[.16,.19,.14][map]
+    const base=n*[1,.75,.891,1.19][i>>3]
+    if(i%4===0){
+      note(base,base,.52,.065,'triangle')
+      note(120,37,.28,.09)
+    }
+    if(i%4===2)note(4500,1,.1,.036,'noise')
+    if(i%3!==2){
+      const f=base*[2,3,4,4.76,3,2,6,3][i%8]
+      note(f,f,.45,.024,'sine',Math.sin(i)*.45)
+    }
+  }
+  return {unlock,cue,play,close:()=>ctx?.close()}
+}

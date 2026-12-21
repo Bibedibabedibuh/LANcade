@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Jump Prix · LANcade</title>
+<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="./game.css">
+<script src="/ui.js" defer></script>
+</head>
+<body class="lc-ui" data-ui="jumpprix">
+<main>
+<section id="stage">
+  <div id="cover"><div class="paper"><strong>JUMP <span>PRIX</span></strong>
+  <div>Renn über die Dächer, stell die Weichen und schnapp dir den goldenen Mehrfachstecker!</div></div></div>
+  <canvas id="world" aria-label="Rennstrecke Dachschaden"></canvas>
+  <div id="hud" hidden>
+    <button id="rank" class="ticket" aria-label="Rangliste"></button>
+    <canvas id="map" class="ticket" aria-label="Positionen auf der Strecke"></canvas>
+    <button class="ticket" id="item" aria-label="Item einsetzen"></button>
+  </div>
+  <div id="center" hidden></div>
+  <div id="hint" hidden></div>
+  <div id="liveRanks" hidden></div>
+  <div id="watch" hidden><button id="prev" aria-label="Zurück">◀</button><b id="watcher"></b><button id="next" aria-label="Weiter">▶</button></div>
+  <div id="touch" hidden><button data-act="left" aria-label="Links">◀</button><button data-act="right" aria-label="Rechts">▶</button>
+    <button data-act="use">Item</button><button data-act="jump">Sprung</button></div>
+  <div id="settings"><button id="audio" aria-pressed="true" title="Musik und Effekte">♫</button><button id="fx" aria-pressed="true" title="Bewegungseffekte">FX</button></div>
+</section>
+<aside id="panel" class="lc-setup">
+  <section>
+    <div class="eyebrow">Dachschaden · 780 m · bis 2:30 min</div>
+    <div class="row"><h2 class="lc-heading">Startfeld</h2><b class="lc-count" id="seats"></b></div>
+    <div id="bots" class="row" hidden><select id="level" aria-label="Stärke für neue KI"><option>Leicht</option><option selected>Mittel</option><option>Schwer</option></select><button id="add">+ KI</button><button id="fill">Auffüllen</button></div>
+    <div id="players"></div>
+    <div id="rules"></div>
+    <details><summary>Tricks &amp; Items</summary>
+      <p>Drei Geheimwege sind im Papier versteckt. Spring bei der ersten violetten Raute ab, folge der Spur und nutze bei 2× deinen Luftsprung. Jede Wand braucht einen eigenen Tastendruck. Schaffst du alle drei Wege?</p>
+      <p>Drücke am höchsten Punkt erneut für einen Doppelsprung aufs Expressband. Spring an die rote Wand und drücke bei jedem Kontakt noch einmal. Die Pfeile zeigen, wohin du abprallst.</p>
+      <p>Spring auf die linke Schienenhälfte. Oben öffnet sich die Dachroute, unten klappt eine Brücke aus. Streifen auf dem Boden geben Schub. Nutze Enter-Tasten und Ventilatoren für hohe Sprünge.</p>
+      <p>☕ Kaffee beschleunigt, die Rolle bremst Gegner, der Schild fängt einen Treffer ab. Die Weiche öffnet die nächste Schiene in Reichweite. Fünf Stecker geben einen kurzen Extraschub über dieselbe Itemtaste.</p>
+      <p>Nach dem ersten Zieleinlauf bleiben höchstens 20 Sekunden. Wer es nicht schafft, erhält in der Session keine Punkte.</p>
+    </details>
+  </section>
+  <footer><button id="start" class="lc-start" disabled>Rennen starten</button><div id="waiting"></div></footer>
+</aside>
+</main>
+<div id="notice" hidden role="status"></div>
+<script src="/room-qr.js"></script><script type="module" src="./client.js"></script>
+</body></html>

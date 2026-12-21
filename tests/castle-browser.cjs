@@ -57,8 +57,16 @@ async function controls(a,b,snap){
  await a.locator('[data-cmd="open build"]').click()
  await a.locator('[data-cmd="build 0"]').click({modifiers:['Shift']})
  const world=a.locator('#world'),box=await world.boundingBox()
- const scale=box.width/1600
- const x=box.x+650*scale,y=box.y+box.height/2+140*scale
+ const scale=Math.max(box.width/2000,box.height/1200,.78)
+ const x=box.x+box.width/2-150*scale,y=box.y+box.height/2+140*scale
+ await world.evaluate(()=>{
+  window.hammers=[]
+  const start=AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start=function(...args){
+   window.hammers.push(Math.round(this.buffer.duration*100))
+   return start.apply(this,args)
+  }
+ })
  await world.click() // Burg bleibt gesperrt
  await a.getByText('Burg und Wege freihalten',{exact:true}).first().waitFor()
  await host.mouse.move(x,y)
@@ -67,24 +75,34 @@ async function controls(a,b,snap){
  await host.mouse.click(x,y)
  await host.mouse.click(x-100*scale*1.65,y)
  await a.locator('#top').filter({hasText:'Gold 280'}).waitFor()
+ assert.equal(state.team.heroes[0].buildQueue.length+state.team.buildings.length,2)
+ await snap('mehrfachbau')
+ await host.waitForFunction(()=>window.frames[0].hammers.filter(v=>v===38).length===2)
  const towers=state.team.buildings
  assert.equal(towers.length,2)
- for(const [i,t] of towers.entries())assert.ok(Math.abs(t.x-(650-i*100))<2&&Math.abs(t.y-620)<2)
- await snap('mehrfachbau')
+ for(const [i,t] of towers.entries())assert.ok(Math.abs(t.x-(850-i*100))<2&&Math.abs(t.y-740)<2)
+ await host.waitForFunction(()=>window.frames[0].hammers.includes(64))
+ assert.ok(await world.evaluate(()=>window.hammers.includes(23)))
  await host.mouse.click(x,y,{button:'right'})
  assert.doesNotMatch(await a.locator('#hint').innerText(),/Mehrfachbau/)
  await host.mouse.wheel(0,1000)
  await host.waitForTimeout(200)
+ await a.locator('[data-cmd="sound"]').click()
+ const before=await world.evaluate(()=>window.hammers.length)
  await host.keyboard.press('b')
  await a.locator('[data-cmd="build 0"]').click()
  await host.keyboard.down('Shift')
  await host.mouse.click(x-200*scale,y)
  await host.keyboard.up('Shift')
  await a.locator('#top').filter({hasText:'Gold 190'}).waitFor()
- assert.ok(Math.abs(state.team.buildings[2].x-450)<2)
+ assert.ok(Math.abs(state.team.heroes[0].buildQueue[0].x-650)<2)
  assert.match(await a.locator('#hint').innerText(),/Bauplatz/)
  await host.keyboard.press('Escape')
- assert.doesNotMatch(await a.locator('#hint').innerText(),/Bauplatz/)
+ await a.locator('#hint').filter({hasText:'Unterwegs'}).waitFor()
+ await host.waitForTimeout(1100)
+ assert.ok(Math.abs(state.team.buildings[2].x-650)<2)
+ assert.equal(await world.evaluate(()=>window.hammers.length),before)
+ await a.locator('[data-cmd="sound"]').click()
  const fade=await world.evaluate(async (el,s)=>{
   const {Field}=await import('./field.js'),{defaults}=await import('./rules.js')
   const canvas=el.cloneNode()
@@ -102,6 +120,36 @@ async function controls(a,b,snap){
   return [opacity,field.stains.length]
  },state)
  assert.deepEqual(fade,[[1,1,.5],0])
+ const overlap=await world.evaluate(async (el,s)=>{
+  const {Field}=await import('./field.js'),{defaults}=await import('./rules.js')
+  const canvas=el.cloneNode()
+  el.parentNode.append(canvas)
+  const field=new Field(canvas,document.createElement('canvas'),defaults)
+  const {x,y}=field.map.end
+  const hero=s.team.heroes[0],c=field.ctx
+  field.zoom=1.6
+  const frame=ms=>{
+   field.draw(hero,null,null,field.time+ms)
+   const px=Math.round((x-field.left)*field.scale),py=Math.round((y-field.top)*field.scale)
+   return c.getImageData(px-10,py-85,20,60).data
+  }
+  s.team.fx=[]
+  field.update(s)
+  const roof=frame(0)
+  s.team.fx=[{type:'blood',r:2.3,x,y:y-70},{type:'blood',r:1.6,x:x+12,y:y-114}]
+  field.update(s)
+  // The WebP has some partially transparent pixels. Measure colour change
+  // on the central tower, including while debris is in flight.
+  const delta=[240,570,1000].map(ms=>{
+   const current=frame(ms)
+   return roof.reduce((sum,v,i)=>sum+Math.abs(v-current[i]),0)/roof.length
+  })
+  const shot=canvas.toDataURL().split(',')[1]
+  canvas.remove()
+  return {delta,shot}
+ },state)
+ require('node:fs').writeFileSync('shots/castle-burg-ebenen.png',Buffer.from(overlap.shot,'base64'))
+ assert.ok(overlap.delta.every(v=>v<2),'Farbabweichung am Burgturm '+overlap.delta)
  await a.locator('[data-cmd="open reset"]').click()
  await a.locator('[data-cmd=reset]').click()
  await a.locator('#roster').waitFor()
@@ -126,7 +174,7 @@ async function expansion(a,b,snap){
  await a.locator('[data-cmd="build 15"]').click()
  const world=a.locator('#world'),box=await world.boundingBox()
  // The camera is clamped at the eastern edge of the large map.
- const scale=Math.max(box.width/2400,box.height/1440,.78)
+ const scale=Math.max(box.width/3000,box.height/1800,.78)
  await world.click({position:{x:box.width-470*scale,y:box.height/2+142*scale}})
  await a.locator('#top').filter({hasText:'Gold 345'}).waitFor()
  await a.locator('[data-cmd="open gear"]').click()

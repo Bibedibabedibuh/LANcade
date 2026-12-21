@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 1200 1600" role="img" aria-labelledby="name description" font-family="Segoe UI, Arial, sans-serif">
+<title id="name">Minigolf Mayhem · 27 Bahnengrundrisse</title>
+<desc id="description">Drei Kurse in Spielreihenfolge von oben nach unten. Ein heller Punkt zeigt den Abschlag, eine rote Flagge das Ziel. Hufeisen und Eisrinne bilden Ausnahmen vom Weg nach rechts.</desc>
+<rect width="1200" height="1600" fill="#101e2b"/>
+<text x="36" y="52" font-weight="700" fill="#fff3d3" font-size="32">Minigolf Mayhem</text>
+<text x="36" y="86" fill="#c6d6e0" font-size="18">27 Grundrisse im selben Maßstab  ·  Reihenfolge von oben nach unten</text>
+<circle cx="776" cy="48" r="6" fill="#fff"/><text x="790" y="54" fill="white" font-size="17">Start</text>
+<path d="M858 53v-16l16 5-16 5" fill="#ff745e" stroke="#ff745e" stroke-width="2"/><text x="881" y="54" fill="white" font-size="17">Ziel</text>
+<path d="M946 49h30" fill="none" stroke="#63d9fa" stroke-width="3" stroke-dasharray="6 4"/><text x="984" y="54" fill="white" font-size="17">Offene Kante</text>
+<g transform="translate(30 112)"><text x="10" y="29" font-size="24" font-weight="bold" fill="#87e6bf">Nordseeküste</text>
+<g transform="translate(0 44)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#87e6bf">01　</tspan>Feierabend</text>
+<g transform="translate(72 17.29) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#87e6bf" d="M200 283L248 298L410 387L488 424L579 455L678 476L765 486L860 488L957 477L1047 459L1138 428L1218 387L1294 335L1364 289L1410 269L1457 264L1513 273L1566 302L1608 355L1627 412L1630 476L1613 541L1577 604L1527 655L1472 695L1410 717L256 717L200 700L140 661L91 606L58 545L41 488L42 430L58 374L88 326L128 296L166 283L200 283"/>
+<circle cx="200" cy="440" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1390 401)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1390" cy="401" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 198)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#87e6bf">02　</tspan>Deichmühle</text>
+<g transform="translate(72 16.68) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#87e6bf" d="M100 425L132 349L207 300L1460 300L1537 349L1575 425L1575 565L1537 641L1460 690L207 690L132 641L100 565L100 425M551 397L546 418L531 433L510 438L490 433L474 418L469 397L474 377L490 361L510 356L531 361L546 377L551 397M1153 605L1148 624L1134 638L1115 643L1096 638L1082 624L1077 605L1082 586L1096 572L1115 567L1134 572L1148 586L1153 605M746 414L864 414L864 463L746 463L746 414M746 547L864 547L864 580L746 580L746 547"/>
+<circle cx="226" cy="505" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1421 484)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1421" cy="484" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 352)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#87e6bf">03　</tspan>Hafentunnel</text>
+<g transform="translate(72 17.29) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#87e6bf" d="M100 520L176 464L715 464L961 267L1499 267L1570 327L1570 457L1499 517L961 517L715 714L176 714L100 660L100 520M645 644L1050 401L1059 416L654 659L645 644M605 578L1010 335L1001 320L596 563L605 578"/>
+<circle cx="215" cy="600" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1448 357)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1448" cy="357" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 506)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#87e6bf">04　</tspan>Kippsteg</text>
+<g transform="translate(72 11.24) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#87e6bf" d="M472 425L459 418L451 404L454 360L443 334L411 313L308 286L267 284L237 292L211 317L187 330L131 340L99 357L71 394L54 444L50 497L62 555L91 598L129 626L181 637L260 633L288 647L337 711L396 758L463 797L540 823L629 842L720 854L825 856L950 845L1053 825L1146 789L1221 741L1276 683L1310 618L1327 621L1366 608L1442 604L1485 592L1524 565L1552 525L1566 476L1567 426L1558 369L1536 304L1507 257L1467 229L1403 215L1322 214L1241 235L1212 254L1180 293L1151 307L1102 322L1070 343L1050 373L1044 410L1034 424M472 472L454 477L448 522L436 546L398 570L392 592L399 622L431 656L477 686L539 710L617 733L707 747L802 750L899 743L984 730L1052 710L1114 680L1160 646L1183 612L1183 584L1167 567L1106 555L1073 537L1055 514L1048 484L1034 472M1212 407L1325 389L1327 415L1215 433L1212 407"/>
+<path stroke="#63d9fa" stroke-dasharray="24 24" d="M472 425L1034 424M472 472L1034 472"/>
+<circle cx="300" cy="448" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1390 332)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1390" cy="332" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 660)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#87e6bf">05　</tspan>Zwillingssteg</text>
+<g transform="translate(72 16.68) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#87e6bf" d="M100 425L132 334L207 280L630 280M980 280L1460 280L1537 334L1575 425L1575 565L1537 656L1460 710L980 710M630 710L207 710L132 656L100 565L100 425"/>
+<path stroke="#63d9fa" stroke-dasharray="24 24" d="M630 280L980 280M980 710L630 710M630 395L980 395L980 547L630 547L630 395"/>
+<circle cx="215" cy="469" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1440 445)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1440" cy="445" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 814)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#87e6bf">06　</tspan>Hufeisen</text>
+<g transform="translate(72 17.22) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#87e6bf" d="M115 580L172 545L1152 545L1230 506L1230 453L1152 425L172 425L115 385L115 313L186 258L1280 258L1442 309L1510 420L1510 554L1438 663L1270 724L184 724L115 672L115 580M751 258L869 258L869 307L751 307L751 258M751 391L869 391L869 424L751 424L751 391"/>
+<circle cx="279" cy="631" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(252 354)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="252" cy="354" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 968)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#87e6bf">07　</tspan>Schleusentor</text>
+<g transform="translate(72 16.27) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#87e6bf" d="M100 428L132 329L207 273L1460 273L1537 329L1575 428L1575 568L1537 667L1460 723L207 723L132 667L100 568L100 428M726 329L772 329L772 490L726 490L726 329M726 570L772 570L772 672L726 672L726 570M1075 538L1165 448L1255 538L1165 628L1075 538"/>
+<circle cx="220" cy="531" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1413 361)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1413" cy="361" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 1122)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#87e6bf">08　</tspan>Möwenflug</text>
+<g transform="translate(72 16.54) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#87e6bf" d="M98 340L184 271L393 290L671 473L824 435M1030 326L1265 321L1450 389L1571 456L1571 628L1450 709L1265 631L1030 550L824 721L671 685M393 544L184 571L98 500L98 340M802 593L797 613L783 627L763 632L744 627L729 613L724 593L729 574L744 559L763 554L783 559L797 574L802 593M1152 474L1211 415L1270 474L1211 533L1152 474"/>
+<path stroke="#63d9fa" stroke-dasharray="24 24" d="M824 435L1030 326M671 685L393 544"/>
+<circle cx="220" cy="408" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1410 565)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1410" cy="565" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 1276)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#87e6bf">09　</tspan>Letzte Rinne</text>
+<g transform="translate(72 21.37) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#87e6bf" d="M974 481L951 452L909 430L860 413L786 395L714 384L660 366L639 350L634 328L644 307L678 284L737 262L809 247L901 235L1008 231L1123 235L1212 245L1264 257L1300 276L1347 315M1383 344L1420 349L1476 347L1545 326L1594 287L1620 239L1630 188L1618 139L1595 103L1556 72L1506 52L1450 45L1387 52L1335 73L1297 104L1269 150L1240 166L1203 174L1072 167L957 168L863 177L757 192L636 218L554 247L492 277L461 304L449 337L454 371L476 398L514 419L591 438L662 455L699 473L712 492L713 511L693 534L656 553L586 573L409 603L378 601L336 574L289 559L227 555L178 562L127 582L87 615L61 660L53 705L58 750L78 794L116 833L158 858L210 873L268 876L335 860L375 833L404 801L423 758L964 553"/>
+<path stroke="#63d9fa" stroke-dasharray="24 24" d="M974 481L1347 315M964 553L1383 344"/>
+<circle cx="234" cy="718" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1507 175)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1507" cy="175" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+</g>
+<g transform="translate(414 112)"><text x="10" y="29" font-size="24" font-weight="bold" fill="#9ed2ff">Alpenpass</text>
+<g transform="translate(0 44)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#9ed2ff">01　</tspan>Almmühle</text>
+<g transform="translate(72 17.63) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#9ed2ff" d="M100 418L132 356L207 312L1460 312L1537 356L1575 418L1575 558L1537 620L1460 664L207 664L132 620L100 558L100 418M840 399L958 399L958 448L840 448L840 399M840 532L958 532L958 565L840 565L840 532"/>
+<circle cx="211" cy="476" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1437 476)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1437" cy="476" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 198)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#9ed2ff">02　</tspan>Doppelwelle</text>
+<g transform="translate(72 16.00) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#9ed2ff" d="M98 426L175 345L430 391L1255 391L1466 326L1574 422L1574 578L1466 674L1255 609L430 609L175 655L98 574L98 426"/>
+<circle cx="210" cy="522" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1436 478)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1436" cy="478" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 352)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#9ed2ff">03　</tspan>Gletschertunnel</text>
+<g transform="translate(72 18.45) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#9ed2ff" d="M100 412L132 329L207 278L1460 278L1537 329L1575 412L1575 552L1537 635L1460 686L207 686L132 635L100 552L100 412M650 352L689 313L728 352L689 391L650 352M963 598L1008 553L1053 598L1008 643L963 598M600 541L1104 488L1106 506L602 559L600 541M592 455L1096 402L1094 384L590 437L592 455"/>
+<circle cx="238" cy="548" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1440 394)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1440" cy="394" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 506)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#9ed2ff">04　</tspan>Steilwand</text>
+<g transform="translate(72 18.04) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#9ed2ff" d="M105 488L178 414L489 383L827 341L1148 254L1455 243L1566 328L1566 480L1455 579L1148 544L827 601L489 727L178 722L105 638L105 488M950 452L1011 391L1072 452L1011 513L950 452"/>
+<circle cx="240" cy="600" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1413 410)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1413" cy="410" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 660)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#9ed2ff">05　</tspan>Kehre</text>
+<g transform="translate(72 16.34) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#9ed2ff" d="M106 306L181 257L693 257L962 503L1470 486L1565 537L1565 687L1470 738L962 725L693 479L181 479L106 430L106 306M1109 566L1105 583L1093 595L1076 599L1060 595L1047 583L1043 566L1047 550L1060 537L1076 533L1093 537L1105 550L1109 566"/>
+<circle cx="224" cy="355" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1443 620)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1443" cy="620" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 814)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#9ed2ff">06　</tspan>Skischanze</text>
+<g transform="translate(72 16.68) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#9ed2ff" d="M100 425L132 331L207 276L1460 276L1537 331L1575 425L1575 565L1537 659L1460 714L207 714L132 659L100 565L100 425M1069 355L1130 294L1191 355L1130 416L1069 355M1069 635L1130 574L1191 635L1130 696L1069 635"/>
+<path stroke="#63d9fa" stroke-dasharray="24 24" d="M608 381L1013 381L1013 609L608 609L608 381"/>
+<circle cx="218" cy="495" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1452 497)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1452" cy="497" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 968)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#9ed2ff">07　</tspan>Eisrinne</text>
+<g transform="translate(72 16.68) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#9ed2ff" d="M115 578L164 543L1060 543L1150 497L1060 451L164 451L134 417L134 318L196 260L1220 260L1510 449L1510 550L1220 730L180 730L115 672L115 578M1021 323L621 314L621 296L1021 305L1021 323M1019 393L619 384L619 402L1019 411L1019 393"/>
+<circle cx="220" cy="634" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(302 349)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="302" cy="349" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 1122)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#9ed2ff">08　</tspan>Gipfelgrat</text>
+<g transform="translate(72 17.09) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#9ed2ff" d="M100 440L170 335L397 346L598 443M1100 443L1291 299L1465 305L1573 409L1573 551L1465 657L1291 663L1100 557M598 557L397 674L170 685L100 580L100 440"/>
+<path stroke="#63d9fa" stroke-dasharray="24 24" d="M598 443L1100 443M1100 557L598 557"/>
+<circle cx="232" cy="521" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1432 466)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1432" cy="466" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 1276)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#9ed2ff">09　</tspan>Talabfahrt</text>
+<g transform="translate(72 17.22) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#9ed2ff" d="M95 489L190 401L425 403L677 265L913 406L1110 449L1310 304L1477 266L1576 348L1576 486L1477 568L1310 546L1110 699L913 654L677 517L425 689L190 717L95 631L95 489M940 565L934 587L919 602L897 608L876 602L860 587L854 565L860 544L876 528L897 522L919 528L934 544L940 565"/>
+<circle cx="215" cy="555" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1411 385)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1411" cy="385" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+</g>
+<g transform="translate(798 112)"><text x="10" y="29" font-size="24" font-weight="bold" fill="#ffca78">Oasentempel</text>
+<g transform="translate(0 44)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#ffca78">01　</tspan>Pyramiden</text>
+<g transform="translate(72 17.63) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#ffca78" d="M100 418L132 325L207 271L1460 271L1537 325L1575 418L1575 558L1537 651L1460 705L207 705L132 651L100 558L100 418M438 440L546 332L654 440L546 548L438 440M742 564L844 462L946 564L844 666L742 564M1042 413L1139 316L1236 413L1139 510L1042 413"/>
+<circle cx="210" cy="508" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1448 471)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1448" cy="471" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 198)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#ffca78">02　</tspan>Sandbank</text>
+<g transform="translate(72 16.68) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#ffca78" d="M100 425L132 353L207 305L1460 305L1537 353L1575 425L1575 565L1537 638L1460 685L207 685L132 638L100 565L100 425M907 375L902 393L889 406L871 411L853 406L840 393L835 375L840 357L853 344L871 339L889 344L902 357L907 375M498 589L1126 547L1128 565L500 607L498 589M494 517L1122 475L1120 457L492 499L494 517"/>
+<circle cx="243" cy="558" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1429 509)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1429" cy="509" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 352)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#ffca78">03　</tspan>Zwillingsmühlen</text>
+<g transform="translate(72 16.68) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#ffca78" d="M95 408L203 289L809 266L1447 293L1574 413L1574 567L1447 687L809 724L203 679L95 560L95 408M882 364L876 385L861 400L840 406L819 400L804 385L798 364L804 343L819 328L840 322L861 328L876 343L882 364M882 622L876 643L861 658L840 664L819 658L804 643L798 622L804 601L819 586L840 580L861 586L876 601L882 622M497 404L615 404L615 453L497 453L497 404M497 537L615 537L615 570L497 570L497 537M1071 394L1189 394L1189 443L1071 443L1071 394M1071 527L1189 527L1189 560L1071 560L1071 527"/>
+<circle cx="233" cy="500" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1424 472)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1424" cy="472" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 506)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#ffca78">04　</tspan>Skorpion</text>
+<g transform="translate(72 17.36) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#ffca78" d="M100 420L132 331L207 278L1460 278L1537 331L1575 420L1575 560L1537 649L1460 702L207 702L132 649L100 560L100 420M578 348L625 348L625 641L578 641L578 348M963 328L1015 328L1015 485L963 485L963 328M963 572L1015 572L1015 647L963 647L963 572"/>
+<circle cx="230" cy="408" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1423 562)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1423" cy="562" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 660)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#ffca78">05　</tspan>Nilsprung</text>
+<g transform="translate(72 17.50) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#ffca78" d="M98 405L206 269L1476 269L1573 390L1573 582L1476 709L206 709L98 571L98 405M1155 395L1230 320L1305 395L1230 470L1155 395"/>
+<path stroke="#63d9fa" stroke-dasharray="24 24" d="M587 389L916 389L916 575L587 575L587 389"/>
+<circle cx="234" cy="461" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1427 549)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1427" cy="549" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 814)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#ffca78">06　</tspan>Obelisk</text>
+<g transform="translate(72 17.22) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#ffca78" d="M100 421L132 322L207 266L1460 266L1537 322L1575 421L1575 561L1537 660L1460 716L207 716L132 660L100 561L100 421M702 477L845 334L988 477L845 620L702 477M1238 394L1232 416L1217 431L1195 437L1174 431L1158 416L1152 394L1158 373L1174 357L1195 351L1217 357L1232 373L1238 394M539 396L534 414L521 427L503 432L485 427L472 414L467 396L472 378L485 365L503 360L521 365L534 378L539 396"/>
+<circle cx="232" cy="545" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1454 496)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1454" cy="496" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 968)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#ffca78">07　</tspan>Sonnentor</text>
+<g transform="translate(72 16.14) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#ffca78" d="M100 429L132 333L207 277L1460 277L1537 333L1575 429L1575 569L1537 666L1460 721L207 721L132 666L100 569L100 429M584 340L639 340L639 459L584 459L584 340M584 570L639 570L639 657L584 657L584 570M1031 425L1081 425L1081 600L1031 600L1031 425"/>
+<circle cx="227" cy="514" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1425 372)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1425" cy="372" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 1122)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#ffca78">08　</tspan>Labyrinth</text>
+<g transform="translate(72 16.54) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#ffca78" d="M104 388L203 264L1523 264L1577 395L1577 622L1471 728L1018 728L1018 426L947 426L947 728L178 728L104 642L104 388M501 305L575 305L575 553L501 553L501 305M1330 493L1325 513L1311 527L1291 532L1272 527L1257 513L1252 493L1257 474L1272 459L1291 454L1311 459L1325 474L1330 493"/>
+<circle cx="229" cy="439" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1421 523)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1421" cy="523" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+<g transform="translate(0 1276)"><rect rx="12" width="372" height="146" fill="#192e40"/>
+<text x="14" y="23" font-size="17" font-weight="600" fill="white"><tspan fill="#ffca78">09　</tspan>Schatzkammer</text>
+<g transform="translate(72 17.36) scale(0.136)" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#ffca78" d="M94 416L180 315L490 265L891 278L1275 260L1481 306L1577 424L1577 562L1481 680L1275 720L891 688L490 699L180 667L94 566L94 416M458 423L564 317L670 423L564 529L458 423M988 560L1092 456L1196 560L1092 664L988 560M1300 345L1344 345L1344 459L1300 459L1300 345"/>
+<circle cx="236" cy="489" r="33" fill="white" stroke="#101e2b"/>
+<path transform="translate(1444 483)" d="M0 0v-99l74 26-74 25" stroke="#ff745e" fill="#ff745e"/><circle cx="1444" cy="483" r="22" fill="#101e2b" stroke="#ff745e"/></g></g>
+</g>
+<text x="36" y="1579" fill="#c6d6e0" font-size="17">Gezeigt sind Kollisionskanten, Abschlag und Loch. Bewegliche Teile, Bodenmaterial und Gefälle sind ausgeblendet.</text></svg>

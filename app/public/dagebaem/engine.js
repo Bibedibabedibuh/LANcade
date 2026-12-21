@@ -207,11 +207,14 @@ export const SPECIALS = {
   },
 };
 
+export const MAX_PLAYERS = 12;
 export const TEAMS = [
   { id: "red", name: "Team Rot", color: "#ff6969" },
   { id: "blue", name: "Team Blau", color: "#68baff" },
   { id: "gold", name: "Team Gold", color: "#f2cd55" },
   { id: "violet", name: "Team Violett", color: "#bc8cff" },
+  { id: "mint", name: "Team Mint", color: "#4be8b6" },
+  { id: "pink", name: "Team Pink", color: "#ff8fcf" },
 ];
 
 export function resolveFighterId(id) {
@@ -233,20 +236,14 @@ export function normalizeRoster(players, { mode = "ffa", teamSize = 2 } = {}) {
   mode = mode === "teams" ? "teams" : "ffa";
   teamSize = [2, 3, 4].includes(Number(teamSize)) ? Number(teamSize) : 2;
   if (mode === "ffa")
-    return players.slice(0, 8).map((p) => ({ ...p, teamId: null }));
+    return players.slice(0, MAX_PLAYERS).map((p) => ({ ...p, teamId: null }));
   const humans = players.filter((p) => !p.bot);
   const availableBots = players.filter((p) => p.bot);
-  const maxTotal = teamSize === 3 ? 6 : 8;
-  if (humans.length > maxTotal)
-    throw new RangeError(
-      `${teamSize}er-Teams erlauben höchstens ${maxTotal} Personen. Wähle eine andere Teamgröße oder Jeder gegen jeden.`,
-    );
-  const wantedTotal = Math.min(
-    maxTotal,
-    Math.max(humans.length, players.length, teamSize * 2),
-  );
+  if (humans.length > MAX_PLAYERS)
+    throw new RangeError(`Es dürfen höchstens ${MAX_PLAYERS} Personen mitspielen.`);
+  const wantedTotal = Math.max(players.length, teamSize * 2);
   const total = Math.min(
-    maxTotal,
+    MAX_PLAYERS,
     Math.ceil(wantedTotal / teamSize) * teamSize,
   );
   const result = [...humans, ...availableBots.slice(0, total - humans.length)];
@@ -261,7 +258,7 @@ export function normalizeRoster(players, { mode = "ffa", teamSize = 2 } = {}) {
     const fighter = FIGHTERS[result.length % FIGHTERS.length];
     result.push({
       id,
-      name: `${fighter.name} · BOT`,
+      name: `${fighter.name} · BOT ${result.length - humans.length + 1}`,
       fighterId: fighter.id,
       bot: true,
     });
@@ -313,7 +310,7 @@ export function createMatch(
     tick: 0,
     effects: [],
     nextEffect: 1,
-    players: players.slice(0, 8).map((player, index) => {
+    players: players.map((player, index) => {
       const fighter =
         FIGHTERS.find((f) => f.id === resolveFighterId(player.fighterId)) ||
         FIGHTERS[0];
@@ -706,7 +703,7 @@ export function tickMatch(state, inputs = {}, dt = 1 / 30) {
     }
     clampToArena(player, state.size);
   }
-  // Gentle body separation keeps eight players readable without trapping them.
+  // Gentle body separation keeps players readable without trapping them.
   for (let i = 0; i < state.players.length; i++)
     for (let j = i + 1; j < state.players.length; j++) {
       const a = state.players[i],

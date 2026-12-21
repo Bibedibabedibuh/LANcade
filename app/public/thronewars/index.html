@@ -36,7 +36,10 @@
     <button id="in" aria-label="Vergrößern">+</button>
     <button id="out" aria-label="Verkleinern">−</button>
     <button id="fit" aria-label="Kartenübersicht">⛶</button>
+    <button id="capture" hidden aria-pressed="false" aria-label="Maus auf der Karte halten" title="Maus auf der Karte halten · Esc zum Freigeben"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8M5 10h14"/></svg></button>
   </div>
+  <div id="mapCursor" hidden></div>
+  <div id="captureHint" hidden>Esc · Maus freigeben</div>
   <div id="overviewHint" hidden>Kartenübersicht · Ort zum Vergrößern wählen</div>
 
   <div id="notice" role="status" hidden></div>

@@ -62,13 +62,23 @@ article[data-game=jetoni]{--tone:#ffda56}
 article[data-game=aimgott]{--tone:#ffbd52}
 article[data-game=aimgott] .art{background:radial-gradient(ellipse at 48% 28%,#885932,transparent 77%),var(--panel)}
 article[data-game=aimgott] .art canvas{width:128%;left:auto;right:0;height:auto;max-height:100%;mask-image:linear-gradient(#000 75%,transparent)}
-article[data-game=aimgott] .art h3{bottom:calc(6% + 15px)}
-#aimHook{position:absolute;bottom:4%;left:5.5%;right:2%;font-size:clamp(11px,6.6cqw,14px);line-height:1.05;font-weight:600;text-shadow:0 1px 3px #010416}
+article[data-game=cableclash]{--tone:#24efd7}
 article[data-game=galaxy]{--tone:#6ce4ff}
+article[data-game=jetpackjumble]{--tone:#ffce49}
+article[data-game=jetpackjumble] .art h3{--title-width:0.90}
+article[data-game=hoehenrausch]{--tone:#ffce72}
+article[data-game=hoehenrausch] .art h3{--title-width:0.88}
 article[data-game=brickstorm]{--tone:#ffc142}
 article[data-game=castle]{--tone:#ff9869}
+article[data-game=rohrkrepierer]{--tone:#6fffe0}
+article[data-game=rohrkrepierer] .art h3{--title-width:0.83}
+article[data-game=rtminigolf]{--tone:#ffd69e}
+article[data-game=rtminigolf] .art h3{--title-width:0.79}
+article[data-game=jumpprix]{--tone:#ffd56e}
 article[data-game=thronewars]{--tone:#ffce67}
 article[data-game=panic]{--tone:#ff7997}
+article[data-game=triggerfriends]{--tone:#ffc45a}
+article[data-game=toyboxtnt]{--tone:#ffcc74}
 article.open{border-color:var(--tone)}
 .art{position:relative;overflow:hidden;aspect-ratio:960/494;background:#1f2351;flex:1;min-height:160px;width:100%;isolation:isolate;container-type:inline-size}
 .art canvas{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;z-index:-2;transition:transform .28s}
@@ -76,7 +86,7 @@ article:has(.enter:not(:disabled)) .art{cursor:pointer}
 .art:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 34%,#0b102127 48%,#0b1021c9 86%,var(--panel))}
 article:has(.enter:not(:disabled):hover){border-color:var(--tone)}
 article:has(.enter:not(:disabled):hover) canvas{transform:scale(1.05)}
-.art h3{color:white;font-size:min(14.5cqw,68px);letter-spacing:-.02em;white-space:nowrap;position:absolute;bottom:3%;left:5.5%;transform:skewX(-11deg);transform-origin:left;text-shadow:0 4px 0 #080c18,0 6px 15px #10102b}
+.art h3{color:white;font-size:min(14.5cqw,68px);letter-spacing:-.02em;white-space:nowrap;position:absolute;bottom:3%;left:5.5%;transform:skewX(-11deg) scaleX(var(--title-width,1));transform-origin:left;text-shadow:0 4px 0 #080c18,0 6px 15px #10102b}
 .art h3 span{color:var(--tone)}
 .bottom{padding:8px 20px 20px}
 .facts{justify-content:space-between;font-size:16px;color:#c1c6df;margin-bottom:18px;gap:7px}

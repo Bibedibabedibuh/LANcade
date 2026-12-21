@@ -24,10 +24,12 @@ test('Alle drei Modi, sechs Landschaften und sichere Einstellungen',()=>{
 test('Turmbau, Eigentum, 50 % Verkauf und Mindestabstand',()=>{
  const b=start(),t=b.teams[0],h=t.heroes[0]
  const build=(x,y,i)=>b.command(h.id,{type:'build',i,x,y})
- assert.ok(build(800,480,0));assert.ok(build(NaN,100,0));assert.ok(build(100,300,0))
- assert.ok(build(650,620,3))
- assert.equal(build(650,620,9),undefined)
- assert.ok(build(720,635,7))
+ assert.ok(build(1000,600,0));assert.ok(build(NaN,100,0));assert.ok(build(100,300,0))
+ assert.ok(build(850,740,3))
+ assert.equal(build(850,740,9),undefined)
+ assert.match(build(920,755,7),/170/)
+ assert.equal(t.buildings.length,0)
+ run(b,4)
  assert.ok(t.buildings[0].time)
  run(b,30)
  const tower=t.buildings[0]
@@ -44,13 +46,13 @@ test('Gemeinsame Forschung, Akademie, Händler und sechs Inventarplätze',()=>{
  const b=start(2,{wait:90}),t=b.teams[0],h=t.heroes[0]
  h.gold=t.heroes[1].gold=5000
  const cmd=(type,i,building)=>b.command('h1',{type,i,b:building})
- for(const [i,x,y] of [[13,650,620],[14,550,630],[15,735,620]])b.command(h.id,{type:'build',i,x,y})
- run(b,50)
+ for(const [i,x,y] of [[13,850,740],[14,750,740],[15,935,740]])assert.equal(b.command(h.id,{type:'build',i,x,y}),undefined)
+ run(b,80)
  assert.ok(cmd('research',1,1))
  cmd('research',0,1);cmd('research',6,2)
  run(b,60)
  assert.ok(t.tech[0]&&t.tech[6]);assert.equal(h.damage,heroes[0][3]+16)
- assert.equal(b.command(h.id,{type:'build',i:3,x:500,y:555}),undefined)
+ assert.equal(b.command(h.id,{type:'build',i:3,x:700,y:675}),undefined)
  for(let i=0;i<6;i++)cmd('buy',i,3)
  assert.ok(cmd('buy',6,3))
  cmd('item',2)
@@ -111,13 +113,13 @@ test('Jede Schlachtfeldoption hat eine Erklärung, KI-Stufen steuern Reaktion un
  for(const [,,,tip] of Object.values(settings))assert.ok(tip?.length>30)
  const b=new Battle({...defaults,mode:1},seats.slice(0,3).map((s,botLevel)=>({...s,bot:true,botLevel})))
  run(b,8)
- assert.deepEqual(b.teams.map(t=>t.buildings.length),[1,1,2])
+ assert.deepEqual(b.teams.map(t=>t.buildings.length+t.heroes[0].buildQueue.length),[1,1,1])
  for(const t of b.teams){
   const h=t.heroes[0]
-  assert.equal(h.gold+t.buildings.reduce((n,a)=>n+a.paid,0),460)
+  assert.equal(h.gold+[...t.buildings,...h.buildQueue].reduce((n,a)=>n+a.paid,0),460)
   h.gold=2500
  }
- run(b,150)
+ run(b,220)
  assert.deepEqual(b.teams.map(t=>t.tech[3]),[false,false,true])
 })
 test('Nur Host ändert Regeln, Teams oder KI, Gast behält Sitz nach Reconnect',()=>{

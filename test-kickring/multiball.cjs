@@ -45,7 +45,7 @@ for(let bc=1;bc<=3;bc++){
 }
 console.log('PASS concurrent scoring, respawn, uninterrupted play, legacy commands, power shots, tackle, keeper clearance')
 let total=0
-for(let n=2;n<=8;n++)for(let bc=1;bc<=3;bc++){
+for(let n=2;n<=12;n++)for(let bc=1;bc<=3;bc++){
  for(let size=0;size<=2;size++)for(let mode=0;mode<=2;mode++){
   let m=make(n,bc,size,mode)
   assert.equal(m.p.length,n*2);assert.equal(m.p.filter(p=>p.keeper).length,n)

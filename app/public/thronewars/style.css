@@ -257,3 +257,9 @@ aside{min-height:0;min-width:0;display:flex;flex-direction:column;position:relat
  #controls{margin-top:2px}
  #unmapped span{font-size:12px}
 }
+#capture svg{width:20px;vertical-align:middle}
+#tools #capture[aria-pressed=true]{background:#805614;color:#fff4bb}
+#mapCursor,#captureHint{position:absolute;pointer-events:none;z-index:9}
+#mapCursor{width:18px;height:24px;top:0;left:0;background:#161625;clip-path:polygon(0 0,100% 63%,60% 66%,79% 96%,56% 100%,38% 70%,0 93%)}
+#mapCursor:before{content:"";position:absolute;inset:3px;background:#ffe295;clip-path:inherit}
+#captureHint{bottom:14px;left:50%;transform:translateX(-50%);background:#05132de6;color:#ffde81;border:1px solid var(--line);padding:4px 10px;border-radius:4px;font-size:13px}

@@ -52,6 +52,55 @@ async function run(){
     if(i===2)await p.screenshot({path:'shots/tw-setup.png'})
   }
   const [host,mobile]=pages,[a,b]=frames
+  await a.locator('#world').evaluate(async()=>{
+    const {figure}=await import('/thronewars/models.js')
+    const {facingSprite}=await import('/thronewars/art.js')
+    // Test actual pixels. Different canvas objects can still contain the
+    // same empty or duplicated frame when a row is missing from the atlas.
+    for(let row=0;row<20;row++){
+      const hashes=new Set()
+      for(let d=0;d<8;d++){
+        const c=facingSprite(row,d,0)
+        const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+        let hash=0,opaque=0
+        for(let i=0;i<data.length;i+=4){
+          if(data[i+3]<128)continue
+          opaque++
+          hash=Math.imul(hash,31)+data[i]+data[i+1]*256+data[i+2]*65536
+        }
+        if(opaque<500||opaque===c.width*c.height)throw Error('Ungültiger Sprite in Reihe '+row+' Richtung '+d)
+        hashes.add(hash)
+      }
+      if(hashes.size!==8)throw Error('Doppelte Perspektive in Reihe '+row)
+    }
+    const {Battlefield}=await import('/thronewars/motion.js')
+    for(let k=0;k<18;k++){
+      const p={k,side:k%12,hero:k>=8&&k<17?{role:k-8}:null,cart:k===17?[1,0]:null}
+      const frames=new Set()
+      for(let d=0;d<8;d++){
+        p.angle=d*Math.PI/4
+        for(const mode of k===17?['walk']:['walk','attack','fall']){
+          frames.add(figure({...p,mode,phase:.35}))
+        }
+      }
+      if(frames.size!==(k===17?8:24))throw Error('Fehlende Animationsbilder bei Typ '+k)
+    }
+    const field=new Battlefield((x,y)=>[(x-y)*8,(x+y)*4])
+    const land={ground:new Uint8Array(10000),crossings:[]}
+    const state={units:[[1,0,0,50,50]],shots:[],impacts:[],posts:[],forts:[],heroes:[],carts:[]}
+    const show=ms=>{
+      field.update(state,land,ms)
+      field.ranks.frame(ms,1,()=>true)
+    }
+    show(0)
+    field.update({...state,units:[]},land,100)
+    if(field.fallen.size)throw Error('Nebel löst Todesanimation aus')
+    show(200)
+    field.update({...state,units:[],impacts:[[2,1,0,true]]},land,300)
+    if(!field.fallen.has(1))throw Error('Todesanimation fehlt')
+    show(400)
+    if(field.fallen.size)throw Error('Wiederbelebung lässt gefallene Figur zurück')
+  })
   await a.getByText('Gast 3',{exact:true}).first().waitFor()
   await host.click('#gameKeys')
   await host.locator('[data-bind=thronewars][aria-pressed=true]').waitFor()

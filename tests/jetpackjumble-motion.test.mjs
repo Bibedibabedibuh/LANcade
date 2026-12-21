@@ -1,0 +1,81 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {displayTick,preview,Motion} from '../app/public/jetpackjumble/motion.js'
+import {runner} from '../app/public/jetpackjumble/rules.js'
+import {signals} from '../app/public/jetpackjumble/audio.js'
+import {collect,collide,race,tick} from '../app/games/jetpackjumble/race.mjs'
+
+test('display clock never rewinds and limits motion during packet loss',()=>{
+  let t=null,last=0
+  for(const [now,tick,arrival] of [[0,0,0],[16,0,0],[32,0,0],[48,2,47],[64,2,47],[80,5,80],[250,5,80],[340,20,339]]){
+    const frame=displayTick(tick,arrival,now,t,last)
+    assert.ok(frame>=t&&frame>=tick&&frame<=tick+6)
+    t=frame;last=now
+  }
+  const p=Object.freeze(runner({id:'a'},0))
+  const half=preview(p,0,.5,true)
+  const next=preview(p,0,1,true)
+  assert.equal(half.x,next.x/2)
+  assert.equal(half.y,next.y/2)
+  assert.equal(p.x,0)
+})
+test('one burst per event, independent histories and no stale events on reconnect',()=>{
+  const m=new Motion(),p=runner({id:'a'},0)
+  m.sample({...p},1)
+  collect(p,{kind:'coin'},2)
+  m.sample({...p},2);m.sample({...p},2.5)
+  assert.deepEqual(m.states.get('a').events.map(e=>e.kind),['coin'])
+  assert.deepEqual(m.sample({...p,id:'b'},2).events,[])
+  assert.deepEqual(m.sample({...p},40).events,[])
+  assert.deepEqual(m.sample({...p},-180).events,[])
+  assert.ok(Number.isFinite(m.states.get('a').flip))
+})
+test('weight transfer follows contact and inversion finishes even with skipped frames',()=>{
+  const m=new Motion(),p=runner({id:'a'},0)
+  m.sample({...p,y:1,vy:-15},10)
+  assert.equal(m.sample({...p},12).contact,12)
+  const board={...p,ride:4}
+  m.sample(board,13)
+  m.sample({...board,invert:true},15)
+  assert.equal(m.sample({...board,invert:true},21).flip,.5)
+  assert.equal(m.sample({...board,invert:true},28).flip,1)
+})
+test('separate audio for coin, bag, shield, wreck, ejection and damage',()=>{
+  const p=runner({id:'a'},0)
+  function change(t,fn,want){
+    const was={...p}
+    fn()
+    assert.deepEqual(signals(was,p,t),want)
+    assert.deepEqual(signals(p,p,t),[])
+  }
+  change(10,()=>collect(p,{kind:'coin'},10),['coin'])
+  change(20,()=>collect(p,{kind:'bag'},20),['bag'])
+  assert.equal(p.streak,6)
+  change(50,()=>collect(p,{kind:'coin'},50),['coin'])
+  assert.equal(p.streak,1)
+  change(60,()=>collect(p,{kind:'shield'},60),['shield'])
+  change(70,()=>collide(p,70),['pop'])
+  change(170,()=>collect(p,{kind:'car',ride:2},170),['car'])
+  change(250,()=>collide(p,250),['wreck'])
+  change(350,()=>collide(p,350),['hit'])
+  const g=race([{id:'b'}],5)
+  g.tick=900;g.items=[];g.hazards=[]
+  const q=g.players[0]
+  collect(q,{kind:'car',ride:1},1)
+  const was={...q}
+  tick(g)
+  assert.deepEqual(signals(was,q,901),['exit'])
+})
+test('near miss only on a tight clean pass, never after impact or in protection',()=>{
+  for(const [y,guard,kind] of [[7,0,'near'],[6,0,'hit'],[9,0,'none'],[7,150,'none']]){
+    const g=race([{id:'a'}],0)
+    g.items=[];g.tick=0
+    g.hazards=[{kind:'bar',x:10,y,slope:0,phase:0}]
+    const p=g.players[0]
+    p.guard=guard
+    for(let n=0;n<75;n++)tick(g)
+    assert.equal(p.nearAt>0,kind==='near')
+    assert.equal(p.hits>0,kind==='hit')
+    assert.equal(p.coins,0)
+  }
+})

@@ -4,6 +4,7 @@ import { playSpecialSound } from "./effects-audio.js";
 import { combatActions, currentPad, menuDirection } from "./gamepad.js";
 import {
   FIGHTERS,
+  MAX_PLAYERS,
   ARENAS,
   TEAMS,
   SPECIALS,
@@ -210,12 +211,12 @@ function updatePreview() {
       id: i ? "preview" + i : "local",
       name: i
         ? fighterRoster[
-            (fighterRoster.findIndex((f) => f.id === selected) + i) % 8
+            (fighterRoster.findIndex((f) => f.id === selected) + i) % fighterRoster.length
           ].name
         : name(),
       fighterId: i
         ? fighterRoster[
-            (fighterRoster.findIndex((f) => f.id === selected) + i) % 8
+            (fighterRoster.findIndex((f) => f.id === selected) + i) % fighterRoster.length
           ].id
         : selected,
       bot: i > 0,
@@ -243,13 +244,8 @@ function updatePreview() {
   updateTeamLegend(preview);
 }
 function allowedCounts(nextMode = mode, nextSize = teamSize) {
-  return nextMode === "ffa"
-    ? [2, 3, 4, 5, 6, 7, 8]
-    : nextSize === 2
-      ? [4, 6, 8]
-      : nextSize === 3
-        ? [6]
-        : [8];
+  const step = nextMode === "ffa" ? 1 : nextSize;
+  return Array.from({ length: MAX_PLAYERS / step - 1 }, (_, i) => (i + 2) * step);
 }
 function humanCount() {
   return room ? room.players.filter((p) => !p.bot).length : 1;
@@ -277,18 +273,14 @@ function refreshModeControls() {
     const current = mode === "ffa" ? "ffa" : String(teamSize);
     button.classList.toggle("selected", value === current);
     button.setAttribute("aria-pressed", value === current);
-    button.disabled = locked || (value === "3" && humanCount() > 6);
-    button.title =
-      value === "3" && humanCount() > 6
-        ? "Dreierteams sind auf sechs Spieler begrenzt."
-        : "";
+    button.disabled = locked;
   });
   document.querySelectorAll("[data-count]").forEach((button) => {
     const value = +button.dataset.count;
     button.classList.toggle("selected", value === count);
     button.setAttribute("aria-pressed", value === count);
-    button.disabled =
-      locked || !allowedCounts().includes(value) || value < humanCount();
+    button.hidden = !allowedCounts().includes(value) || (mode === "ffa" && value % 2 !== 0);
+    button.disabled = locked || button.hidden || value < humanCount();
   });
   document
     .querySelectorAll("[data-size]")
@@ -357,10 +349,6 @@ function setCount(value, notify = true) {
 function setMode(value, notify = true) {
   const nextMode = value === "ffa" ? "ffa" : "teams",
     nextSize = value === "ffa" ? teamSize : Number(value);
-  if (nextMode === "teams" && nextSize === 3 && humanCount() > 6) {
-    toast("Für Dreierteams sind maximal sechs Spieler möglich.");
-    return;
-  }
   const nextCount = normalizedCount(count, nextMode, nextSize);
   if (room && notify) {
     sendSettings({ mode: nextMode, teamSize: nextSize, count: nextCount });
@@ -415,7 +403,7 @@ function setupPad(direction, pressed) {
   if (pressed("prevMode") || pressed("nextMode")) cycleSetting("mode", pressed("prevMode") ? -1 : 1);
   if (pressed("prevSize") || pressed("nextSize")) cycleSetting("size", pressed("prevSize") ? -1 : 1);
   if (direction === "up" || direction === "down") {
-    const choices = allowedCounts().filter(n => n >= humanCount() && n % 2 === 0);
+    const choices = Array.from(document.querySelectorAll("[data-count]:enabled"), b => +b.dataset.count);
     if (direction === "down") choices.reverse();
     setCount(choices.find(n => direction === "up" ? n > count : n < count) ?? choices[0]);
   }
@@ -852,9 +840,8 @@ function refreshRoom() {
     $("padHost").hidden = room.hostId !== localId;
     document.body.classList.add("room-mode");
     $("roomInfo").hidden = false;
-    const max = room.mode === "teams" && room.teamSize === 3 ? 6 : 8;
     const bots = room.players.filter(p => p.bot).length;
-    $("roomStatus").textContent = room.seats.length + " / " + max + " Plätze · " + bots +
+    $("roomStatus").textContent = room.seats.length + " / " + MAX_PLAYERS + " Plätze · " + bots +
       " Bots" + (room.spectators ? " · " + room.spectators + " schauen zu" : "");
     $("roomPlayers").replaceChildren(
       ...room.players.map((p) => {
@@ -894,13 +881,6 @@ function refreshRoom() {
         : watching ? "DU RÜCKST BEIM NÄCHSTEN FREIEN PLATZ NACH" : "DEIN HOST STARTET DEN KAMPF";
     setSize(room.size, false);
     document.querySelectorAll(".fighter-card").forEach(b => b.disabled = watching || (!!match && match.phase !== "finished"));
-    document
-      .querySelectorAll("[data-size],[data-count]")
-      .forEach(
-        (b) =>
-          (b.disabled =
-            room.hostId !== localId || (!!match && match.phase !== "finished")),
-      );
     $("modeTag").textContent = match
       ? mode === "teams"
         ? `${teamSize}ER TEAMS`
