@@ -79,6 +79,18 @@ test('An incorrect GitHub digest prevents publication', async () => {
   assert.deepEqual(writes, ['POST releases', 'POST releases/123/assets?name=LANcade-1.9.0-Desktop.zip'])
 })
 
+test('release notes match the published version and include the actual Windows package', async () => {
+  const current = fixture({version: '1.17.0', previous: '1.16.0'})
+  await publish(current.input)
+  const notes = current.latest().body
+  for (const text of ['LANcade-1.17.0-Desktop.zip', 'Gib ihm Tauziehen', 'Deutsch und Englisch', 'Bereit', 'Dagestan Octagon'])
+    assert.ok(notes.includes(text), text)
+  const later = fixture({version: '1.17.1', previous: '1.17.0'})
+  await publish(later.input)
+  assert.ok(later.latest().body.includes('LANcade-1.17.1-Desktop.zip'))
+  assert.ok(!later.latest().body.includes('Gib ihm Tauziehen'))
+})
+
 test('An incorrect local digest prevents upload', async () => {
   const {input, writes} = fixture()
   await assert.rejects(publish({...input, digest: '0'.repeat(64)}))

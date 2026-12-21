@@ -4,6 +4,18 @@ import { appendFileSync, readFileSync } from 'node:fs';
 const repo = 'Bibedibabedibuh/LANcade';
 const packageName = version => 'LANcade-' + version + '-Desktop.zip';
 
+function releaseBody(version, name) {
+  const file = new URL('../docs/releases/' + version + '.md', import.meta.url);
+  let notes = '';
+  try { notes = readFileSync(file, 'utf8').trim(); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  return [
+    'Lade unter **Assets** die Datei **' + name + '** auf den Party-PC herunter. Wähle **Alle extrahieren** und starte **LANcade.exe**.',
+    notes,
+    'Windows 10 oder 11 (64 Bit) · Ab Version 1.8 prüft LANcade beim Start automatisch auf erforderliche Updates.'
+  ].filter(Boolean).join('\n\n');
+}
+
 // Match the stable release forms accepted by windows/Updates.cs.
 function compare(version, latest) {
   const match = /^(?:desktop-)?v?(\d+)\.(\d+)(?:\.(\d+))?$/i.exec(latest.tag_name);
@@ -33,8 +45,7 @@ export async function publish({ version, sha, zip, digest, api }) {
   const draft = releases.find(r => r.tag_name === tag) ?? await api('releases', 'POST', {
     tag_name: tag, target_commitish: sha, draft: true, prerelease: false,
     name: 'LANcade ' + version + ' für Windows (x64)',
-    body: 'Unter **Assets** die Datei **' + name + '** herunterladen, entpacken und **LANcade.exe** starten.\n\n' +
-          'Ab Version 1.8 prüft LANcade beim Start automatisch auf Updates.'
+    body: releaseBody(version, name)
   });
   const ownDraft = r => r.draft && !r.prerelease && r.tag_name === tag &&
     r.target_commitish === sha && r.author.login === 'github-actions[bot]';

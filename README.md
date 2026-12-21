@@ -1,16 +1,24 @@
-# LANcade 1.16.0 · Party-Lobby
+# LANcade 1.17.0 · 19 Spiele für eure LAN-Party
 
-LANcade bringt die Spiele in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.17.0?](docs/releases/1.17.0.md) · [So startet ihr](#so-startet-ihr)
 
-**Entwicklungsstand nach 1.16.0** · Das veröffentlichte Paket 1.16.0 enthält 18 Spiele. Dieser Quellstand ergänzt „Gib ihm Tauziehen“ als 19. Spiel, die deutsche und englische Oberfläche sowie die Bereitschaft vor dem Start.
+Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Eure Gäste scannen den QR-Code und spielen direkt im Browser auf dem Handy oder PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
-Die acht neuen Spiele Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, Spring Rush, Tank Tantrum, Toybox TNT und Trigger Tails sind Testkandidaten und noch nicht fertig entwickelte Prototypen. Regeln, Balance und Bedienung können sich ändern.
+Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
 
-**[Aktuelle Windows-Version herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · Windows 10 oder 11 (64 Bit) · Unter **Assets** die Datei mit der Endung `-Desktop.zip` wählen. Der lokale Entwicklungsstand kann bereits weitere Spiele enthalten.
+## Neu in 1.17.0
+
+- **Gib ihm Tauziehen** bringt zwei Teams an den Rand einer Schlucht. Hämmert auf die Leertaste oder tippt auf dem Handy um die Wette. Bei ungerader Spielerzahl zieht ein Bot mit.
+- **Deutsch oder Englisch** wählt jeder am eigenen Gerät über **DE / EN**. Die Auswahl bleibt im Browser gespeichert.
+- **Bereit** drücken vor der gemeinsamen Runde alle Mitspieler einschließlich Host. Ihr seht direkt, wer noch fehlt.
+- **Dagestan Octagon – Jeder gegen jeden** ist der neue Name von DAGEBÄM! Eure bisherigen Tastenbelegungen und die Teammodi bleiben erhalten.
+- **Windows-Start** funktioniert nun auch in Profilen, die das Anlegen der ersten Versionsdatei erlauben, aber deren Umbenennen blockieren.
+
+Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, Spring Rush, Tank Tantrum, Toybox TNT und Trigger Tails sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
 
 ## So startet ihr
 
-1. Lade die ZIP **nur auf dem Party-PC** herunter. Klicke mit der rechten Maustaste darauf und wähle **Alle extrahieren**. Öffne im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
+1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** die Datei mit der Endung `-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
 2. Klicke in der Lobby auf **Einladen**. Gäste im selben privaten Netzwerk scannen den QR-Code mit dem Handy oder öffnen die **Gästeadresse** samt Port im Browser. Du kannst die Adresse unten im LANcade-Fenster per Klick kopieren.
 3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Als Gast spielen**. Du klickst beim gewünschten Spiel auf **Spiel öffnen**, die anderen auf **Beitreten**.
 4. Vor der Runde klicken alle Mitspieler einschließlich Host auf **Bereit**. Oben siehst du, wer noch fehlt. Ein zweiter Klick zieht deine Zusage zurück. Sobald alle bereit sind, startet der Host die Runde. Bots und Zuschauer stimmen nicht ab. Wer die Verbindung neu aufbaut, bestätigt vor dem Start erneut. Jetoni Wars startet wie gewohnt im freien Bot-Training. Die Freigabe greift beim Start der gemeinsamen Partie.
@@ -47,7 +55,7 @@ Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.c
 
 ## Eine Windows-Version veröffentlichen
 
-1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen, zum Beispiel von `1.8.0` auf `1.8.1`. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung.
+1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.17.0](docs/releases/1.17.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
 2. Die Änderung in `main` übernehmen. [GitHub Actions](https://github.com/Bibedibabedibuh/LANcade/actions/workflows/release.yml) baut die Windows-EXE, testet sie und packt `LANcade.exe` und `Start-hier.txt` in eine ZIP-Datei. Der Workflow läuft auch bei Pull Requests gegen `main`. Das Testpaket steht im jeweiligen Lauf 14 Tage lang unter „Artifacts“ bereit.
 3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.8.1`. Der Workflow verwendet das von GitHub bereitgestellte Token.
 
@@ -65,7 +73,7 @@ Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und m
 
 ## Ausführen und bauen
 
-Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und die acht Spielmodule. Gäste brauchen nur ihren Browser.
+Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und alle 19 Spielmodule. Gäste brauchen nur ihren Browser.
 
 Ein Doppelklick öffnet das Spielfenster. Die Leiste unten zeigt den Serverstatus, die Host-Adresse, die gewählte Netzwerkschnittstelle, die Gästezahl und die kopierbare LAN-Adresse. Im Vollbild wird sie ausgeblendet. Beim Minimieren läuft die Party weiter. Ein zweiter Start aktiviert das vorhandene Fenster. Schließen beendet die Party für alle. Nach „Party beitreten“ führt Alt+Pos1 zurück zur eigenen Party.
 
@@ -105,7 +113,7 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 
 1. Der Host wählt „Party-Session“ und fügt 2 bis 32 Runden hinzu. Ein Spiel darf beliebig oft vorkommen. Pfeile ändern die Reihenfolge. „Zur Priowahl“ zeigt den Spielplan auf allen Geräten. Offene Einzelspiele werden nach Rückfrage geschlossen.
 2. Wer mitspielt, klickt seine persönliche Prio-Runde an. Alle dürfen dieselbe wählen. Wenn das Spiel dreimal vorkommt, zählt genau der angeklickte Eintrag doppelt. Bis zum Start lässt sich die Wahl ändern.
-3. „Session starten“ öffnet den ersten Spielraum für alle Angemeldeten. Der Host prüft die Plätze und startet im Spiel. Während der Runde zeigt das Pokalsymbol den Punktestand.
+3. „Session starten“ öffnet den ersten Spielraum für alle Angemeldeten. Alle Mitspieler bestätigen mit **Bereit**, dann startet der Host die Runde. Während der Runde zeigt das Pokalsymbol den Punktestand.
 4. Nach dem Ergebnis geht es automatisch in die Lobby. Dort sind die Gesamtpunkte und die einzelnen Rundenergebnisse sichtbar. Der Host öffnet mit „Nächste Runde“ den nächsten Spielraum. Überspringen gibt keine Punkte. Nach dem Finale bleibt die Tabelle bis zur Rückkehr zu den Einzelspielen stehen.
 
 | Platz | Normal | Eigene Prio |
@@ -116,7 +124,7 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 
 Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei Dagestan Octagon zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
 
-Die 16 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und Throne Wars bleiben Einzelspiele. Jetoni Wars braucht mindestens zwei aktive Teilnehmer. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
+Die 17 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und Throne Wars bleiben Einzelspiele. Jetoni Wars und Gib ihm Tauziehen brauchen mindestens zwei aktive Teilnehmer. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
 
 - **Prio ändern.** Wer in der Pause einsteigt, kann die Wahl bis zum Öffnen der nächsten Runde ändern. Überspringt der Host deine Prio, rückt sie automatisch auf die nächste Runde. Du kannst sie in dieser Pause noch verschieben. Nach dem Finale gibt es keine Ersatzrunde.
 - **Platz freigeben.** Bei der Priowahl und in Pausen kann der Host den Platz eines Offline-Gasts freigeben. Bisherige Punkte bleiben in der Tabelle. Im selben Browser ist bei freiem Platz ein Wiedereinstieg mit der bisherigen Wertung möglich. Fehlt vor dem Spielstart jemand im Spielraum, fragt LANcade beim Host nach.
@@ -613,7 +621,7 @@ Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 19 S
 
 Für Controller öffnest du **F2 → Spiel → Gamepad**. Wähle eine Aktion und drücke eine Taste oder bewege einen Stick. Alternativ kannst du die Taste oder Stickrichtung aus der Liste wählen, auch ohne angeschlossenen Controller. LS und RS bezeichnen den linken und rechten Stick. Mit dem Plus ergänzt du eine zweite Eingabe.
 
-Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Throne Wars lässt sich das Menü mit dem Controller bedienen. Die anderen 16 Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
+Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Throne Wars lässt sich das Menü mit dem Controller bedienen. Die anderen 17 Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
 
 Die Belegung wird lokal in diesem Browser pro Serveradresse einschließlich Port gespeichert. Bei gekoppeltem LANDashboard-Profil bleibt sie auch nach einer Umbenennung erhalten. Für Gäste gilt der lokale Spielername. Ist der Browserspeicher gesperrt, gilt die Belegung für diese Sitzung. Die Touch-Bedienung bleibt verfügbar.
 
@@ -625,7 +633,7 @@ Bis zu zwölf Personen kämpfen gleichzeitig. Ihr spielt alle gegen alle oder in
 
 Unter **Tasten → Dagestan Octagon → Gamepad** wählst du **Kampf**, **Menü**, **Zuschauen** oder **Siegerehrung**. Klicke ein Feld an und drücke eine Taste, bewege einen der beiden Sticks oder nutze die Auswahlliste. Pro Aktion sind zwei Eingaben möglich. Dieselbe Taste kann in jedem Bereich eine andere Aufgabe haben. Änderungen gelten sofort für dein Profil. „Standard“ setzt nur den gewählten Bereich zurück.
 
-Drücke im Spielraum eine Taste am Gamepad. Im Menü wechselst du standardmäßig mit dem linken Stick oder Steuerkreuz nach links und rechts durch die Fighter. Y zeigt den Spezialangriff, X öffnet die Hilfe und B schließt sie. Als Host änderst du mit ↑ ↓ die Anzahl der Kämpfer, mit LB/RB den Modus und mit LT/RT die Arenagröße. Start beginnt den Kampf.
+Drücke im Spielraum eine Taste am Gamepad. Im Menü wechselst du standardmäßig mit dem linken Stick oder Steuerkreuz nach links und rechts durch die Fighter. Y zeigt den Spezialangriff, X öffnet die Hilfe und B schließt sie. Als Host änderst du mit ↑ ↓ die Anzahl der Kämpfer, mit LB/RB den Modus und mit LT/RT die Arenagröße. Sobald alle bereit sind, beginnt der Host den Kampf mit Start.
 
 Mit der Standardbelegung bewegst du dich im Kampf mit dem linken Stick oder Steuerkreuz. X (□) greift an, B (○) trifft im Umkreis und Y (△) löst den Spezialangriff aus. Mit A (×) springst du, mit LB oder LT (L1 oder L2) duckst du dich.
 
@@ -717,6 +725,9 @@ In PowerShell aus diesem Verzeichnis starten.
     node --test test-dagebaem/engine.test.mjs test-dagebaem/party.test.mjs
     .\test-jetoni-finale\Run.ps1
     node --test tests/brawl.test.mjs tests/wifi.test.mjs
+    node --test tests/readiness.test.mjs tests/tauziehen.test.mjs tests/release.test.mjs
+    node tests/tauziehen-browser.cjs .\runtime\LANcade.exe
+    node tests/language-browser.cjs .\runtime\LANcade.exe
     node --test tests/brickstorm.test.mjs
     node --test tests/cableclash.test.mjs
     node tests/cableclash-balance.mjs

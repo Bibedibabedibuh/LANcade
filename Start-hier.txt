@@ -1,4 +1,4 @@
-﻿LANcade 1.16.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+﻿LANcade 1.17.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 19 Spiele mit bis zu zwölf Spielern
 
 Aim Gott, BRICKSTORM, Castle Carnage, Dagestan Octagon, Galaxy Brawl, Galopp Blitz,
