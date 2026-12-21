@@ -84,13 +84,36 @@ function menu(){
   }))
   $('players').scrollTop=scroll
 }
+let lastScores
 function table(){
-  if($('table').hidden)return
-  $('table').replaceChildren(...state.players.slice().sort(byRank).map(p=>{
-    const row=create('div','','row'+(id===p.id?' mine':''))
-    row.append(create('span',p.rank||'–'),marker(p),nameOf(p),create('span',p.dnf?'DNF':p.points+' P.'))
-    return row
-  }))
+  const players=state.players.slice().sort(byRank)
+  const list=$('scoreRows'),expanded=$('table')
+  const signature=JSON.stringify([id,state.round,players.map(p=>[p.id,p.name,p.rank,p.points,p.dnf])])
+  if(signature!==lastScores){
+    lastScores=signature
+    list.style.setProperty('--rows',Math.ceil(players.length/2))
+    list.replaceChildren(...players.map(p=>{
+      const row=create('li','','row'+(id===p.id?' mine':''))
+      row.dataset.slot=p.slot
+      row.dataset.place=p.dnf?'':p.rank
+      const name=nameOf(p)
+      name.title=p.name
+      const length=create('span','','cableLength')
+      length.append(create('small','Länge'),create('span','','segments'))
+      row.append(create('span',p.dnf?'–':p.rank,'position'),marker(p),name,
+        length,create('span',p.dnf?'DNF':p.points,'score'))
+      return row
+    }))
+    expanded.replaceChildren(...Array.from(list.children,row=>row.cloneNode(true)))
+  }
+  // Growth and shedding can change the length without affecting rank or points.
+  players.forEach((p,i)=>{
+    const value=p.dnf?'–':String(p.body.length)
+    const cell=list.children[i].querySelector('.segments')
+    if(cell.textContent===value)return
+    cell.textContent=value
+    expanded.children[i].querySelector('.segments').textContent=value
+  })
 }
 function results(){
   const rows=state.players.slice().sort(byRank).map(p=>({...p,own:p.id===id,hint:p.dnf?'Aufgegeben':levels[p.botLevel],
@@ -179,7 +202,6 @@ function action(a){
   if(!active())return
   if(a==='ranks'){
     show('table',$('table').hidden)
-    table()
     return
   }
   if(!me?.body.length||watch)return
@@ -200,7 +222,6 @@ function keyboard(e){
   if(a==='ranks'){
     held=e.type==='keydown'
     show('table',held)
-    table()
   }else if(e.type==='keydown')action(a)
 }
 addEventListener('keydown',keyboard)

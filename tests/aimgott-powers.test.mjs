@@ -206,6 +206,8 @@ test('sabotage excludes shooter, expires, and cannot stack, including against bo
     const [a,b,c]=s.players
     assert.ok(!a.debuff)
     assert.ok(effect(b,kind,s.now)&&effect(c,kind,s.now))
+    assert.equal(b.debuff.sourceId,a.id)
+    assert.equal(c.debuff.sourceId,a.id)
     assert.ok(botSpread(b,s.now)>1)
     const active=b.debuff
     applyItem(s,a,'sway',()=>0)
@@ -218,6 +220,7 @@ test('bonus is positive, mystery can backfire only in sabotage modes, trailing p
   const s=match().state,[a,b]=s.players
   applyItem(s,a,'mystery',()=>0)
   assert.equal(a.debuff.kind,'smoke')
+  assert.equal(a.debuff.sourceId,a.id)
   assert.ok(!b.debuff)
   s.mode='arcade'
   applyItem(s,a,'mystery',()=>0)

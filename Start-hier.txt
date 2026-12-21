@@ -1,11 +1,11 @@
-﻿LANcade 1.18.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+﻿LANcade 1.19.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 19 Spiele mit bis zu zwölf Spielern
 
 Aim Gott, BRICKSTORM, Castle Carnage, Dagestan Octagon, Galaxy Brawl, Galopp Blitz,
 Jetoni Wars Finale, Kickring, Panel panic und Throne Wars sind weiter dabei.
 
 Die acht neuen Spiele Cable Clash, Jetpack Jumble, Jump Prix, Minigolf
-Mayhem, Spring Rush, Tank Tantrum, Toybox TNT und Trigger Tails sind
+Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Tails sind
 Testkandidaten und noch nicht fertig entwickelte Prototypen. Regeln,
 Balance und Bedienung können sich ändern.
 
@@ -57,18 +57,23 @@ Shift für Feinschritte halten und mit der Leertaste schlagen. Alternativ mit
 der Maus zielen und klicken oder Stick und Schlagfläche verwenden.
 Für die übrigen Kurse ohne Gäste über „+ KI“ einen Bot hinzufügen.
 
-Spring Rush
-Lenke mit A/D, den Pfeiltasten, Gamepad oder Touch. Du springst automatisch.
-Die goldene Federmitte bringt dich höher, die türkise noch höher.
-Wer zuerst 180 Meter erreicht, gewinnt. Allein spielen kannst du mit „+ KI hinzufügen“.
+POGO RUSH
+Lenke mit A/D, Pfeiltasten, Gamepad oder Touch. Du hüpfst automatisch.
+Die Feder lädt von selbst. Leertaste oder Gamepad A gibt beim nächsten
+normalen Sprung Schub. Mit E oder Gamepad X feuerst du die Kanone ab
+oder nutzt Jetpack und Taschenportal. Jeder Meter Besthöhe zählt 10 Punkte,
+jedes Uran 25. Ab 120 Sekunden erreichst du das Schiff. Für eine Runde
+allein füge eine KI hinzu.
 
 Cable Clash
 Lenke mit WASD, Pfeilen, Gamepad oder Wischen. Iss Chips und schneide
 den anderen den Weg ab. Leertaste, A oder Schere wirft ab Länge 7 drei
 Glieder ab. Alle 20 Sekunden zählt deine Länge, in 90-Sekunden-Runden
 alle 18 Sekunden. Sammle dafür in jedem Abschnitt einen Chip und bleib
-bis zur Wertung am Leben. R zeigt die Rangliste. Allein spielen
-kannst du mit „+ KI“ oder „Auffüllen“.
+bis zur Wertung am Leben. Die Rangliste zeigt für jeden Spieler Platz,
+aktuelle Kabellänge und Punkte. Halte R gedrückt oder tippe auf deinen
+Platz, um sie zu vergrößern. Allein spielen kannst du mit „+ KI“ oder
+„Auffüllen“.
 
 Aim Gott
 Vor dem Start wählt der Host eine der sieben Karten oder „Zufall“ für alle.
@@ -87,6 +92,8 @@ gewählter Scheibentyp dazu, bis alle aktivierten Typen im Spiel sind.
 Der Totenkopf kostet einen Punkt! Chaos und Eskalation erlauben auch
 Sabotage. Bei Eskalation erscheinen Extras doppelt so oft und die
 Effekte halten länger an.
+Die Meldung am Fadenkreuz erklärt den Effekt. Oben links siehst du die
+Restzeit für eigene Vorteile, erlittene und ausgelöste Sabotage.
 Als Host kannst du am Schießstand Bots hinzufügen. Wähle für jeden Bot
 Leicht, Mittel oder Schwer. Mit × entfernst du ihn wieder.
 Wähle CT oder T und teste die Maus. Linksklick oder Leertaste schießt,

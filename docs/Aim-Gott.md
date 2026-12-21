@@ -62,13 +62,17 @@ Wer alle Extras abwählt, spielt ausschließlich auf rote Scheiben. Sind nur bes
 
 **Sabotage** trifft die anderen aktiven Spieler und Bots. Die Rauchgranate verschleiert die Sicht für 3 Sekunden, die Blendgranate hellt das Bild für 1,55 Sekunden auf und der Promillemodus lässt das Visier für 4 Sekunden schwanken. Ein neuer Vorteil ersetzt den bisherigen. Gegen weitere Sabotage besteht bis 750 ms nach dem Ende eines Nachteils Schutz. Die Restzeiten stehen im Spielbild. Zum Rundenwechsel enden alle Effekte.
 
+Beim Aktivieren erklärt eine kurze Meldung über oder unter dem Fadenkreuz den Effekt. Oben links zeigen farbige Balken und Zehntelsekunden die jeweilige Restzeit. Grün steht für deinen Vorteil, Rot für erlittene Sabotage und Gelb für deine Sabotage bei Gegnern.
+
+Bei Sabotage zeigt die Meldung den Namen des Auslösers in dessen Spielerfarbe. Wer getroffen wurde, sieht den Namen außerdem bis zum Ende des Effekts bei der Restzeit.
+
 Andere Fadenkreuze erscheinen in der Farbe des jeweiligen Spielers. Ein Treffer zeigt für 650 ms einen farbigen Ring und den Namen am Ziel. Die Projektion berücksichtigt Blickrichtung und Zoom. Beim Tippen ohne sichtbaren Zeiger wird die Position mit dem Schuss übertragen.
 
 ## Bots
 
 Der Host kann in der Spielvorbereitung bis zu elf Bots hinzufügen. „Leicht“, „Mittel“ und „Schwer“ lassen sich pro Bot einstellen und mischen. Die Vorgabe ist „Mittel“. Ein Klick auf × entfernt den Bot. Bei voller Besetzung macht der letzte Bot vor dem Start Platz für einen neuen Spieler. Für eine Revanche bleiben die Einstellungen erhalten, sofern genug Plätze frei sind.
 
-Der Server plant Bot-Schüsse erst, wenn die Scheibe sichtbar ist. Die drei Stufen unterscheiden sich in Reaktionszeit, Streuung, Nachführen bei Bewegung und der Zeit zum erneuten Zielen. Die Entfernung beeinflusst Zielzeit und Genauigkeit. Für alle gelten dieselben Trefferflächen, Schusspausen und Waffenregeln.
+Der Server plant Bot-Schüsse erst, wenn die Scheibe sichtbar ist. Die drei Stufen unterscheiden sich in Reaktionszeit, Streuung, Nachführen bei Bewegung und der Zeit zum erneuten Zielen. Die Entfernung beeinflusst Zielzeit und Genauigkeit. Für alle gelten dieselben Trefferflächen, Schusspausen und Waffenregeln. Bot-Fadenkreuze bewegen sich in leichten Bögen mit einer kleinen Zielkorrektur vor dem Schuss. Die Darstellung verändert die Trefferberechnung nicht.
 
 ## Wertung und Siegerehrung
 
@@ -116,6 +120,8 @@ Nur der Host startet. Bei Start zählen die ersten zwölf verbundenen Spieler. S
 ```powershell
 node --test tests/aimgott.test.mjs tests/aimgott-camera.test.mjs tests/aimgott-gamepad.test.mjs tests/aimgott-powers.test.mjs
 node tests/aimgott-browser.cjs --powers
+node tests/aimgott-browser.cjs --effects
+node tests/aimgott-browser.cjs --effects --sabotage
 node tests/aimgott-browser.cjs --custom
 node tests/aimgott-browser.cjs --sights
 node tests/aimgott-browser.cjs

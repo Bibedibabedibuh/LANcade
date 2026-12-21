@@ -29,10 +29,27 @@ function playerColors(roster) {
 const validPoint = (x, y) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1;
 // Times in ms, spread in target radii. Tracking lag matters most on fast passes.
 export const BOT_LEVELS = [
-  {reaction: 1150, variation: 750, retry: 600, spread: 1.65, lag: 115},
+  {reaction: 1275, variation: 775, retry: 660, spread: 1.82, lag: 130},
   {reaction: 650, variation: 500, retry: 370, spread: 1.22, lag: 70},
   {reaction: 340, variation: 330, retry: 220, spread: 1.04, lag: 35},
 ];
+
+// Visual movement only. Vary the arc by seat and attempt, without consuming
+// any of the random draws used for hit accuracy or the next plate.
+function botCursor(path, target, now) {
+  const {from, start, end, bend} = path;
+  const u = Math.min(1, (now - start) / Math.max(1, end - start));
+  const sweep = Math.min(1, u / .8);
+  const correction = Math.max(0, (u - .8) / .2);
+  const overshoot = Math.abs(bend) * .32;
+  const smooth = t => t * t * (3 - 2 * t);
+  const along = smooth(sweep) * (1 + overshoot) - smooth(correction) * overshoot;
+  const across = bend * Math.sin(Math.PI * smooth(u)) * (1 - 1.28 * u);
+  const dx = (target.x - from.x) * 16, dy = (target.y - from.y) * 9;
+  const clamp = n => Math.max(0, Math.min(1, n));
+  return {x: clamp(from.x + (dx * along - dy * across) / 16),
+    y: clamp(from.y + (dy * along + dx * across) / 9), at: now};
+}
 
 export function makeLobby(roster, now) {
   const colors = playerColors(roster);
@@ -128,6 +145,7 @@ export class ShootingRange {
     this.pattern = 0;
     this.bots = this.state.players.filter(p => p.botLevel != null);
     this.botShots = [];
+    this.paths = new Map();
   }
 
   finishLeg(at) {
@@ -139,6 +157,7 @@ export class ShootingRange {
     s.target = null;
     this.pending = null;
     this.extras?.finish(s);
+    this.paths.clear();
     for (const p of s.players) p.aim = null;
     this.nextAt = Infinity;
     this.boundary = s.nextStageAt = at + (s.unlock ? 4600 : BREAK);
@@ -214,7 +233,9 @@ export class ShootingRange {
         this.pending = this.prepareTarget();
         changed = true;
       }
-      return changed || (!!s.target && this.fireBots());
+      const event = changed || (!!s.target && this.fireBots());
+      this.trackBots();
+      return event;
     }
     const previewed = !!this.pending;
     s.target = this.pending ?? this.prepareTarget();
@@ -227,9 +248,31 @@ export class ShootingRange {
       const delay = skill.reaction + this.random() * skill.variation;
       const headStart = previewed && effect(player, 'wall', s.now) ? 400 : 0;
       const aimTime = Math.max(130, delay * (1 + s.target.depth / 160 + (s.target.motion ? .18 : 0)) - headStart);
-      return {player, skill, from: player.aim, start: s.now, at: Math.max(s.now + aimTime, player.cooldownUntil)};
+      return {player, skill, at: Math.max(s.now + aimTime, player.cooldownUntil)};
     }).sort((a, b) => a.at - b.at);
+    this.trackBots();
     return true;
+  }
+
+  trackBots() {
+    const s = this.state;
+    if (!s.target && !s.extra) return;
+    for (const [seat, player] of this.bots.entries()) {
+      const main = s.target && this.botShots.find(a => a.player === player);
+      const extra = s.extra && this.extras.attempts.find(a => a.player === player && !a.done);
+      const shot = extra && (!main || extra.at <= main.at) ? extra : main;
+      if (!shot) continue;
+      const target = shot === extra ? s.extra : s.target;
+      const end = Math.max(shot.at, player.cooldownUntil);
+      let path = this.paths.get(player);
+      if (path?.target !== target || path.end !== end) {
+        const phase = (seat + 1) * 2.4 + s.number * 1.7 + end * .003;
+        const bend = (.1 + .055 * Math.cos(phase)) * (Math.sin(phase) < 0 ? -1 : 1);
+        path = {target, end, start: s.now, from: player.aim ?? {x: .5, y: .5}, bend};
+        this.paths.set(player, path);
+      }
+      player.aim = botCursor(path, targetAt(target, s.now - shot.skill.lag), s.now);
+    }
   }
 
   fireBots() {
@@ -237,16 +280,7 @@ export class ShootingRange {
     let fired = false;
     for (const attempt of this.botShots) {
       const {player, skill} = attempt;
-      if (attempt.at > s.now || player.cooldownUntil > s.now) {
-        // Visual tracking uses the scheduled reaction time, never an extra
-        // random roll that could change the bot's shot or the next target.
-        const from = attempt.from ?? {x: .5, y: .5};
-        const to = targetAt(s.target, s.now - skill.lag);
-        const u = Math.min(1, (s.now - attempt.start) / (attempt.at - attempt.start));
-        const ease = u * u * (3 - 2 * u);
-        player.aim = {x: from.x + (to.x - from.x) * ease, y: from.y + (to.y - from.y) * ease, at: s.now};
-        continue;
-      }
+      if (attempt.at > s.now || player.cooldownUntil > s.now) continue;
       const t = targetAt(s.target, s.now - this.random() * skill.lag);
       const angle = this.random() * 2 * Math.PI;
       const error = this.random() * skill.spread * (1 + t.depth / 450) * botSpread(player,s.now)
@@ -258,8 +292,6 @@ export class ShootingRange {
       });
       if (result === 'hit') return true;
       fired = true;
-      attempt.from = player.aim;
-      attempt.start = s.now;
       attempt.at = Math.max(player.cooldownUntil, s.now + skill.retry * (1 + this.random()));
     }
     if (fired) this.botShots.sort((a, b) => a.at - b.at);

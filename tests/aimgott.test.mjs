@@ -535,6 +535,41 @@ test('only the host manages bots in the lobby, humans replace bots before start'
   assert.deepEqual(host.state.players, current);
 });
 
+test('bot sights arc independently, correct before firing and do not consume shot randomness', () => {
+  for (const botLevel of [0,1,2]) {
+    let rolls=0;
+    const r=new ShootingRange(['a','b'].map(id=>({id,online:true,botLevel})),0,()=>{rolls++;return 0});
+    r.advance(3650);
+    const {target,players:[a,b]}=r.state;
+    const duration=r.botShots[0].at-3650, before=rolls;
+    const dx=target.x-.5,dy=target.y-.5;
+    r.advance(3650+duration*.45);
+    assert.ok(Math.abs((a.aim.x-.5)*dy-(a.aim.y-.5)*dx)>.0001);
+    assert.notDeepEqual(a.aim,b.aim);
+    const remaining=()=>Math.hypot(target.x-a.aim.x,target.y-a.aim.y);
+    r.advance(3650+duration*.8);
+    const overshoot=remaining();
+    r.advance(3650+duration*.98);
+    assert.ok(remaining()<overshoot);
+    assert.equal(rolls,before);
+    assert.equal(a.cooldownUntil,0);
+    r.advance(3650+duration);
+    assert.equal(a.score,1);
+  }
+});
+
+test('easy bot takes longer to line up and misses a marginal shot', () => {
+  let roll=0;
+  const r=new ShootingRange([{id:'bot',online:true,botLevel:0}],0,()=>roll);
+  r.advance(3650);
+  r.advance(4900);
+  assert.equal(r.state.players[0].cooldownUntil,0);
+  roll=.56;
+  r.advance(5000);
+  assert.ok(r.state.players[0].cooldownUntil>5000);
+  assert.equal(r.state.players[0].score,0);
+});
+
 test('bots wait for reveal, respect AWP cooldown after missing and lose stale attempts', () => {
   let roll = 0;
   const range = new ShootingRange([{id:'bot', online:true, botLevel:2}, {id:'a', online:true}], 0, () => roll);

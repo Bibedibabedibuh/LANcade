@@ -1,7 +1,7 @@
 /* The skyline and the physical platform share one coordinate system. */
 #brawlStage{position:relative;isolation:isolate;height:clamp(174px,14vw,194px);overflow:hidden}
 #brawlStage #skyline{z-index:-1;transition:translate 65ms linear}
-@media(max-width:1040px){
+@container party (width < 1041px){
   #brawlStage #skyline{min-width:max(700px,116%);left:50%;transform:translateX(-50%)}
 }
 #brawlStage .sceneTop{display:flex;align-items:center;justify-content:space-between;right:13px;z-index:10;pointer-events:none}
@@ -14,7 +14,7 @@
 #lobbyMusic{margin-left:auto;color:var(--accent);gap:6px}
 #lobbyMusic[aria-pressed=true] .off{display:none}
 #lobbyMusic[aria-pressed=false],#lobbyMusic:disabled{color:var(--sub)}
-@media(max-width:480px){
+@container party (max-width:480px){
   #lobbyMusic b{display:none}
 }
 @media(max-width:360px){
@@ -94,20 +94,24 @@
   #brawlControls{padding-block:6px}
   #brawlControls button{min-height:35px}
 }
-@media(max-width:1150px){
+@container party (max-width:1150px){
   #brawlControls{gap:5px}
   #brawlControls button{padding-inline:7px;gap:5px}
 }
-@media(pointer:coarse),(max-width:1010px){
+@media(pointer:coarse){
   #brawlControls kbd{display:none}
   #brawlControls button{min-height:41px}
 }
-@media(max-width:800px){
+@container party (max-width:1010px){
+  #brawlControls kbd{display:none}
+  #brawlControls button{min-height:41px}
+}
+@container party (max-width:800px){
   #brawlControls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:7px}
   #brawlControls button{font-size:14px;padding:2px;gap:5px}
   #brawlControls button svg{width:17px;height:17px}
 }
-@media(max-width:600px){
+@container party (max-width:600px){
   #brawlStage{height:161px}
   #brawlStage .sceneTop{right:8px}
   #brawlStage .sceneTop button{font-size:12px;height:29px;padding-inline:8px}

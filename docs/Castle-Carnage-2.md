@@ -22,7 +22,7 @@ Alle Wege sind um 25 % länger. Helden, Begleiter und Gegner bewegen sich 20 % l
 Zu Beginn ist nichts ausgewählt. Ein Linksklick zeigt unten die Werte und Aktionen des gewählten Objekts. Am Schloss siehst du die Burgbilanz, am Portal die nächste Bedrohung und an Gegnern ihre Rolle und Widerstände. Ein Klick auf freien Boden hebt die Auswahl auf. Bereits erteilte Aufträge und automatische Angriffe laufen weiter.
 
 - **F1** wählt den eigenen Helden. Ein zweiter Druck zentriert die Kamera.
-- Mit ausgewähltem Helden zeigt der Zeiger den Rechtsklickbefehl an. Auf Boden läuft der Held zum Ziel, beim Schwert verfolgt und bekämpft er den Gegner. Am Leichnam eines Verbündeten versucht er eine Wiederbelebung. Bei Händler, Schmiede und Akademie öffnet er das jeweilige Menü.
+- Mit ausgewähltem Helden zeigt der Zeiger den Rechtsklickbefehl an. Auf freiem Boden läuft der Held zum Ziel. Grüne Pfeile bestätigen kurz den Zielpunkt. Beim Schwert verfolgt und bekämpft er den Gegner. Rote Pfeile folgen kurz dem anvisierten Gegner. Am Leichnam eines Verbündeten versucht er eine Wiederbelebung. Bei Händler, Schmiede und Akademie öffnet er das jeweilige Menü.
 - **Umschalt + Rechtsklick** reiht einen Wegpunkt ein. Auf der Minikarte bewegt Linksklick die Kamera und Rechtsklick schickt den ausgewählten Helden los.
 - **A** und ein Linksklick auf Boden lösen einen Angriffsmarsch aus. **S** stoppt den Befehl, **H** hält die Position und lässt den Helden nur in seiner Reichweite angreifen.
 

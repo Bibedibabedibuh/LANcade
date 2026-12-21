@@ -1,27 +1,32 @@
-#chatToggle,#chatPanel{
+/* The lobby, fixed game frame and desktop status bar share the same right edge. */
+body{--chat-width:clamp(280px,23vw,370px);--dock:0px;--shift:0px}
+body:has(>#chatPanel:not([inert])){--dock:var(--chat-width)}
+#home,#stage,#serverBar{container:party / inline-size}
+#home{margin-inline:var(--shift) var(--dock);transition:margin .22s ease-out}
+#stage,#serverBar{left:var(--shift);right:var(--dock);transition:left .22s ease-out,right .22s ease-out}
+#toast,#offline{left:calc((100% - var(--dock)) / 2)}
+#chatToggle{
   position:fixed;right:0;top:0;bottom:var(--bar,0px);margin-block:auto;z-index:10;
   border:1px solid #465477;border-right:0;box-shadow:-6px 10px 32px #04061780;
   padding-right:env(safe-area-inset-right);
-}
-#chatToggle{
   flex-direction:column;gap:4px;width:calc(46px + env(safe-area-inset-right));height:68px;
   border-radius:15px 0 0 15px;background:#1a253e;font-size:13px;
 }
 #chatToggle svg,.chatHead>svg{width:23px;height:23px;color:var(--accent)}
 #chatToggle:hover,#chatToggle:focus-visible{background:#233653;border-color:var(--accent)}
-#chatToggle[aria-expanded=true]{visibility:hidden}
+#chatToggle[aria-expanded=true]{display:none}
 #chatUnread{
   position:absolute;top:-9px;left:-7px;min-width:22px;padding:0 5px;
   background:var(--accent);color:#082336;border-radius:20px;line-height:22px;box-shadow:0 0 0 3px #0e1529;
 }
 #chatPanel{
-  top:var(--chat-top,0px);bottom:calc(var(--bar,0px) + var(--chat-bottom,0px));
-  display:flex;flex-direction:column;width:min(350px,calc(100vw - 24px));
-  height:min(520px,calc(100% - var(--chat-top,0px) - var(--chat-bottom,0px) - var(--bar,0px) - 32px));
-  background:#10162a;border-radius:19px 0 0 19px;overflow:hidden;
+  position:fixed;inset:var(--chat-top,0px) 0 var(--chat-bottom,0px) auto;z-index:15;
+  display:flex;flex-direction:column;width:var(--chat-width);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+  background:#10162a;border-left:1px solid #465477;overflow:hidden;
   transition:transform .22s ease-out;
 }
-#chatPanel[inert]{transform:translateX(110%);visibility:hidden;transition:transform .22s ease-out,visibility 0s .22s}
+#chatPanel[inert]{transform:translateX(100%);visibility:hidden;transition:transform .22s ease-out,visibility 0s .22s}
 .chatHead,#chatForm{display:flex;align-items:center;gap:10px;background:#19223b;padding:12px}
 .chatHead{padding:10px 12px 10px 18px;border-bottom:1px solid var(--line)}
 #chatTitle{font-size:25px;flex:1}
@@ -33,7 +38,7 @@
 #chatEmpty strong{color:var(--ink);font-size:17px}
 #chatEmpty svg{width:42px;height:42px;margin-bottom:10px;color:var(--accent);stroke-width:1.5}
 #chatLog:empty,#chatLog:not(:empty)+#chatEmpty{display:none}
-#chatLog{padding:16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;outline-offset:-3px}
+#chatLog{padding:16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;outline-offset:-3px;user-select:text}
 .chatLine{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:4px 10px;overflow-wrap:anywhere;font-size:15px}
 .chatLine+.chatLine{margin-top:16px}
 .chatLine .avatar{grid-row:1/3;width:32px}
@@ -50,14 +55,38 @@
 #chatSend:disabled{background:#2c3956;color:#99aacb}
 #chatSend:enabled:hover{background:#b4ffe6}
 @media(max-width:1180px){
-  #chatToggle{position:relative;flex-direction:row;width:auto;height:38px;gap:6px;padding:0 10px;
+  #home #chatToggle{position:relative;flex-direction:row;width:auto;height:38px;gap:6px;padding:0 10px;
     border:1px solid var(--line);border-radius:11px;box-shadow:none;bottom:auto;z-index:auto}
   #chatToggle svg{width:19px;height:19px}
-  #chatUnread{left:auto;right:-6px}
+  #home #chatUnread{left:auto;right:-6px}
 }
 @media(max-width:520px){
-  #chatToggle{height:36px}
+  #home #chatToggle{height:36px}
   #chatToggle span{display:none}
+}
+#stage #chatToggle{
+  width:calc(38px + env(safe-area-inset-right));height:46px;
+  background:#101a32e8;border-radius:13px 0 0 13px;
+}
+#stage #chatToggle:hover{background:#233653}
+#stage #chatToggle span{display:none}
+/* Keep the score column on the right of the Cable Clash arena unobstructed. */
+#stage:has(iframe[src="/cableclash/"]) #chatToggle{
+  left:0;right:auto;border:1px solid #465477;border-left:0;border-radius:0 13px 13px 0;
+  padding:0;width:38px
+}
+#stage:has(iframe[src="/cableclash/"]) #chatUnread{left:auto;right:-7px}
+@media (pointer:coarse),(max-width:950px){
+  #stage:has(iframe[src="/cableclash/"]) #chatToggle{top:116px;bottom:auto;height:36px}
+}
+@media(max-aspect-ratio:1/1){
+  #stage:has(iframe[src="/cableclash/"]) #chatToggle{top:44px;bottom:auto;left:92px;height:34px;border-radius:9px;border-left:1px solid #465477}
+}
+/* On phones slide the full-size view aside instead of squeezing its controls. */
+@media(max-width:719px){
+  body{--chat-width:min(350px,calc(100vw - 44px));--shift:calc(-1 * var(--dock))}
+  body:has(>#chatPanel:not([inert]))::before{content:'';position:fixed;inset:0;z-index:14;background:#03081966}
+  #toast,#offline{left:50%}
 }
 @media(max-width:390px){.title{gap:6px}#miniInvite{padding-inline:8px}}
 @media(max-width:360px){#miniInvite{font-size:0;gap:0}}

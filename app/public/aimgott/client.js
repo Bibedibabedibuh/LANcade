@@ -3,8 +3,8 @@ import { RangeView, lockMouse } from './range-view.js'
 import { practiceField } from './practice.js'
 import { Soundtrack } from './audio.js'
 import { maps, mapChoices } from './maps.js'
-import { MODES, ITEMS, effect, sizeOf, contains } from './perks.js'
-import { modeControls, announceUnlock, effectTimers } from './perk-view.js'
+import { MODES, ITEMS, ATTACKS, effect, sizeOf, contains } from './perks.js'
+import { modeControls, announceUnlock, effectTimers, playerName } from './perk-view.js'
 import { weapon, cooldown, targetAt } from './geometry.js'
 import { createGamepad, defaultPadSensitivity, padDefaults } from './gamepad.js'
 
@@ -328,8 +328,9 @@ window.addEventListener('keyup',e=>{
   range.down.delete(action)
   if(action==='shoot')range.shooting=false
 })
-function feedback(message,kind='',ms=1600){
-  setText($('feedback'),message)
+function feedback(message,kind='',ms=1600,source){
+  if(source)$('feedback').replaceChildren(playerName(source),' · '+message)
+  else setText($('feedback'),message)
   $('feedback').className=kind
   messageUntil=performance.now()+ms
 }
@@ -475,13 +476,15 @@ function snapshot(next){
   if(hit&&prev?.lastHit?.id!==hit.id&&state.now-hit.at<800){
     range.impacts.push(hit)
     const mine=id===hit.playerId
-    const name=state.players.find(p=>p.id===hit.playerId)?.name
+    const shooter=state.players.find(p=>p.id===hit.playerId)
+    const name=shooter?.name
     if(mine)range.lastHit=performance.now()
     music.effect(mine?'hit':'rival')
     if(hit.item){
       const points=hit.points?' '+(hit.points>0?'+':'')+hit.points:''
       const result=ITEMS[hit.kind].name+points+(hit.self?' · Pech!':'')
-      feedback((mine?'Du':name)+' · '+result,hit.points<0||hit.self?'miss':'hit',1250)
+      if(ATTACKS.includes(hit.kind))feedback(result,hit.self?'miss':'',1250,shooter)
+      else feedback((mine?'Du':name)+' · '+result,hit.points<0?'miss':'hit',1250)
     }else feedback((mine?'Treffer!':name+' trifft!')+'  +1  ·  '+best(hit.ms),mine?'hit':'',1200)
   }
   const p=self(), valid=state.players.filter(q=>!q.dnf)
@@ -574,7 +577,6 @@ function render(t){
   const pad=controller(t)
   if(document.hidden||!active(state)||!connected)return
   const p=self(),now=estimate(),countdown=state.phase==='countdown'
-  effectTimers(p,now)
   // Give the winning hit a moment at the centre before showing the round result.
   $('change').hidden=!state.nextStageAt||now-state.lastHit?.at<520
   const lock=Math.max(p?.cooldownUntil??0,missUntil)-now
@@ -597,6 +599,7 @@ function render(t){
   paintedAt=now
   const frame={...state,target:paintedTarget,extra:paintedExtra,now}
   range.draw(frame,gun(),t,lock>0,id,!p,pad)
+  effectTimers(p,frame,range.targetPoint)
   if(p&&!countdown&&!state.nextStageAt)shareAim(t)
   if(pad?.fire||state.stage===2&&range.firstPerson&&(range.shooting||pad?.automatic))shoot()
 }

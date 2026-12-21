@@ -5,6 +5,7 @@ export function createRound(roster,options={},rng=Math.random){
   const s=initial(roster,{...defaults,...options},rng)
   s.end=s.options.duration*1000
   s.nextMove=interval(s)
+  s.places=rank(s.players)
   return s
 }
 export function interval(s){

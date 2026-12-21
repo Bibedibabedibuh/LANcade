@@ -44,7 +44,7 @@
     <div id="board"><canvas id="grid" aria-label="Patchfeld"></canvas>
       <div id="countdown" hidden></div>
       <div id="message" hidden></div>
-      <div id="table" hidden></div>
+      <ol id="table" aria-label="Rangliste" hidden></ol>
     </div>
     <footer class="rail">
       <div id="lengthBox"><small>Länge</small><b id="length"></b><meter id="meter" min="0" max="24"></meter></div>
@@ -52,6 +52,13 @@
       <button id="drop"><kbd id="key"></kbd><strong>✂ Abwerfen</strong><b id="cost"></b></button>
     </footer>
   </div>
+  <section id="highscores" aria-label="Live-Rangliste">
+    <header>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5c0 5-2 8-6 8S6 13 6 8zM6 5H2c0 5 1 7 5 7m11-7h4c0 5-1 7-5 7M12 16v5m-5 0h10"/></svg>
+      <h2>Highscores</h2><small>Länge</small><small>Punkte</small>
+    </header>
+    <ol id="scoreRows"></ol>
+  </section>
   <div id="touch">
     <div id="arrows">
       <button data-dir="3" aria-label="Hoch">↑</button><button data-dir="2" aria-label="Links">←</button>

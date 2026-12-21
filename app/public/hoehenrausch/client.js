@@ -1,4 +1,4 @@
-import {HZ,tower,available,remaining,ranked,fly,bounce,courseCode,decodeCourse,MARKS} from './rules.js'
+import {HZ,tower,score,charged,names,goal,marks,zone,altitude,CHARGE,command,ranked,fly,bounce,courseCode,decodeCourse} from './rules.js'
 import {painter,color,symbols} from './paint.js'
 import {musicBox} from './audio.js'
 import {gameReport,statistics} from '../ceremony.js'
@@ -8,6 +8,7 @@ if(!party)location.replace('/')
 const $=id=>document.getElementById(id)
 const display=(el,str)=>{if(el.textContent!==str)el.textContent=str}
 const element=(tag,str)=>{const el=document.createElement(tag);el.textContent=str;return el}
+const label=k=>party.keys.label('hoehenrausch',k)
 const levels=['Bambus','Bergfloh','Gipfelstürmer']
 // Use the same centimetre precision as the authoritative personal best.
 const meters=(m,d=1)=>{
@@ -17,10 +18,10 @@ const meters=(m,d=1)=>{
 }
 const seconds=t=>t==null?'–':(t/HZ).toFixed(2).replace('.',',')+' s'
 const time=p=>seconds(p.finish)
-const podium=gameReport('Spring Rush'),sound=musicBox()
+const podium=gameReport('POGO RUSH'),sound=musicBox()
 const board=document.querySelector('.board')
 const art=painter($('tower')),demo=painter($('sample'))
-const options={music:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,contrast:false,large:false,opacity:95,audio:true}
+const options={music:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,contrast:false,large:false,opacity:95,audio:true,landing:true}
 try{Object.assign(options,JSON.parse(localStorage.getItem('hoehenrausch.v1')))}catch{}
 function prefs(){
   sound.set(options.audio,options.music)
@@ -28,7 +29,7 @@ function prefs(){
   $('audio').textContent=options.audio?'♫ Ton':'♫ Aus'
   try{localStorage.setItem('hoehenrausch.v1',JSON.stringify(options))}catch{}
 }
-for(const key of ['music','reduced','large','contrast','opacity']){
+for(const key of ['music','reduced','large','contrast','opacity','landing']){
   const prop=key==='opacity'?'value':'checked'
   $(key)[prop]=options[key]
   $(key).oninput=()=>{options[key]=$(key)[prop];prefs()}
@@ -78,8 +79,16 @@ function choices(node,value){
   node.value=value
 }
 choices($('level'),1)
+for(const key of ['seconds','contact','powers','hazards']){
+  $(key).onchange=()=>send({type:'settings',round:state.round,key,value:Number($(key).value)})
+}
 function menu(){
   const host=state.hostId===id,all=state.players,n=all.filter(p=>p.online).length
+  for(const [key,value] of Object.entries(state.settings)){
+    $(key).disabled=!host
+    $(key).value=value
+  }
+  display($('distance'),state.settings.seconds<120?'Kurzrunde bis zum Zeitlimit':'Andocken bei '+goal(state.settings)+' m')
   $('courseRow').hidden=state.session||(!host&&!state.course)
   $('course').readOnly=!host
   $('randomize').hidden=!host
@@ -113,23 +122,24 @@ function menu(){
     return row
   })
   $('roster').replaceChildren(...rows)
-  $('bind').replaceChildren(...['left','right'].map(k=>element('kbd',party.keys.label('hoehenrausch',k))))
+  $('bind').replaceChildren(...['left','right','jump','action'].map(k=>element('kbd',label(k))))
 }
 function report(){
+  const MARKS=marks(state.settings)
   const host=id===state.hostId
   const rows=ranked(state.players).map(p=>({...p,own:p.id===id,
-    hint:p.dnf?'Aufgegeben':levels[p.bot],detail:meters(p.best/100,2)+' · '+p.boosts+' Resonanzen · '+p.falls+' Stürze',
-    values:[p.boosts,meters(p.best/100,2),time(p)]}))
+    hint:p.dnf?'Aufgegeben':levels[p.bot],detail:meters(p.best/100,2)+' · '+p.uranium+' Uran · '+p.falls+' Stürze',
+    values:[p.uranium,meters(p.best/100,2),score(p)]}))
   podium.present({host,rows,session:state.session,report:state.report,canAdvance:!watch,send,
-    columns:['Resonanz','Höhe','Zeit'],meta:'Turm '+courseCode(state.seed),
-    description:'Zielzeit vor Besthöhe. Ehrentitel verändern weder Platz noch Punkte.',
+    columns:['Uran','Höhe','Punkte'],meta:'Turm '+courseCode(state.seed),
+    description:'10 Punkte pro Meter Besthöhe und 25 pro Uran.',
     again:host&&start,againLabel:'Revanche',back:host?()=>send({type:'lobby',round:state.round}):()=>party.back(),
     onStep:({done})=>{rematch.hidden=!done||!host||state.session},
     backLabel:host?'Startplätze':'Zur Lobby',
-    stats:box=>box.append(statistics(['#','Name','Höhe','Zeit','Sprünge','Stürze','Resonanz','Kante','Rettung'],
-      rows.map(p=>({values:[p.rank||'–',p.name,p.values[1],time(p),p.jumps,p.falls,p.boosts,p.edges,p.rescues]}))),
+    stats:box=>box.append(statistics(['#','Name','Höhe','Zeit','Punkte','Uran','Sprünge','Stürze','Boosts','Kopfsprünge','Rettung'],
+      rows.map(p=>({values:[p.rank||'–',p.name,p.values[1],time(p),score(p),p.uranium,p.jumps,p.falls,p.boosts,p.heads,p.rescues]}))),
       element('h3','Zwischenzeiten · Turm '+courseCode(state.seed)),
-      statistics(['Name',...MARKS.map(m=>m+' m'),'180 m'],rows.map(p=>({
+      statistics(['Name',...MARKS.map(m=>m+' m'),'Andocken'],rows.map(p=>({
         values:[p.name,...MARKS.map((_,i)=>seconds(p.splits[i])),time(p)]}))))})
 }
 const own=()=>state?.players.find(p=>p.id===id)
@@ -161,21 +171,31 @@ function receive(next){
     $('setup').hidden=next.phase!=='lobby'
     $('play').hidden=next.phase!=='running'
     document.querySelector('header').hidden=next.phase==='finished'
-    if(next.phase!=='finished')podium.stop()
+    if(next.phase!=='finished'){podium.stop();$('liftOff').hidden=true}
     if(next.phase==='running'){
       notice('')
       $('statistics').close()
-      pads=tower(next.seed)
+      pads=tower(next.seed,next.settings)
+      $('climb').max=next.settings.seconds<120?180:goal(next.settings)
+      display($('target'),next.settings.seconds<120?'Sprint':goal(next.settings)+' m')
       follow=own()?.id
       $('guide').close();$('settings').close()
-      const pixels=Math.ceil(Math.min(2,Math.max(1,$('tower').clientWidth*devicePixelRatio/720)))
-      $('tower').width=720*pixels;$('tower').height=1080*pixels
     }
   }
   if(next.phase==='lobby')return menu()
   if(next.phase==='finished'){
     $('settings').close()
-    if(changed)sound.cue('end')
+    if(changed){
+      sound.cue('end')
+      if(old?.phase==='running'&&!options.reduced&&next.players.some(p=>p.finish!=null)){
+        const fuel=next.players.reduce((sum,p)=>sum+(p.dnf?0:p.uranium),0)
+        const ship=$('liftOff')
+        display($('fuel'),fuel+' Uran')
+        ship.style.setProperty('--burn',Math.min(3,.5+fuel/next.players.length/8))
+        ship.hidden=false
+        ship.onanimationend=e=>{if(e.target===ship)ship.hidden=true}
+      }
+    }
     return report()
   }
   for(const a of next.changes)Object.assign(pads[a.id],a)
@@ -186,14 +206,22 @@ function receive(next){
     const was=old.players.find(p=>p.id===id)
     if(me&&was){
       if(me.finish!=null&&was.finish==null)sound.cue('end')
-      else if(me.jumps>was.jumps)sound.cue(me.boosts>was.boosts?'boost':me.springAt!==was.springAt?'spring':me.rescues>was.rescues||was.reset?'save':pads[me.last]?.kind==='glass'?'crack':'hop')
+      else if(me.jumps>was.jumps){
+        if(me.boosts>was.boosts)sound.cue('boost')
+        else if(me.rescues>was.rescues||was.reset)sound.cue('save')
+        else sound.cue(pads[me.last]?.kind==='crack'?'crack':'hop')
+      }
     }
-    if(old.overload!==next.overload)sound.cue('horn')
+    if(me&&was){
+      if(me.uranium>was.uranium)sound.cue('gem')
+      if(me.reverseAt!==was.reverseAt&&me.bad==='swap')sound.cue('warn')
+      if(charged(me,next.tick)&&!charged(was,old.tick))sound.cue('ready')
+    }
     if(next.tick<0&&Math.ceil(-old.tick/HZ)!==Math.ceil(-next.tick/HZ))sound.cue('count')
     if(next.tick>=0&&old.tick<0)sound.cue('go')
-    if(old.end!==next.end)sound.cue('last')
+    if(old.tick<next.end-600&&next.tick>=next.end-600)sound.cue('last')
   }
-  if(watching()&&(!follow||focus().dnf||focus().finish!=null||changed))cycle(1)
+  if(watching()&&(!follow||focus().dnf||next.tick-(focus().finish??Infinity)>=60||changed))cycle(1)
   $('watch').hidden=!watching()
   $('touch').hidden=!!watching()
   hud()
@@ -203,39 +231,42 @@ function hud(){
   const rank=list.find(p=>p.id===q.id).rank||'–'
   const secs=Math.max(0,Math.ceil((state.end-Math.max(0,state.tick))/HZ))
   const clock=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')
-  const gap=meters(Math.max(0,list[0].best-q.best)/100)
+  const MARKS=marks(state.settings)
   display($('time'),clock)
   display($('position'),rank+' / '+list.length)
   display($('follow'),q.name+(q.finish!=null?' · Ziel':''))
   const me=own()
   $('arrival').hidden=me?.finish==null
   if(me?.finish!=null)display($('arrival'),'Du im Ziel · '+time(me))
-  display($('zone'),q.y>=165?'Glockenturm':q.y>=120?'Federhaus':q.y>=60?'Walzenwerk':'Spielwerk')
+  display($('zone'),zone(altitude(q.y,state.settings)))
   display($('height'),meters(q.y))
   display($('best'),meters(q.best/100))
-  display($('gap'),gap)
-  display($('compact'),rank+'/'+list.length+'  ·  '+meters(q.y)+'  ·  Best '+meters(q.best/100)+'  ·  ↑ '+gap+'  ·  '+clock)
+  display($('gap'),String(q.uranium))
+  display($('compact'),rank+'/'+list.length+'  ·  '+meters(q.y)+'  ·  '+q.uranium+' Uran  ·  '+score(q)+'  ·  '+clock)
   $('climb').value=q.best/100
-  const a=pads.find(a=>available(a,state.tick,q.id)&&a.y>=q.y-3&&a.y<=q.y+5)
-  const launched=state.tick-q.springAt<42
-  const gold=launched&&q.springAt!==q.boostAt
-  $('ready').classList.toggle('gold',gold)
-  if(launched){
-    display($('ready'),gold?'⇈ Federsprung!':'⇈ Resonanz!')
-  }else if(a){
-    if($('ready').hidden)sound.cue('ready')
-    display($('ready'),'⇈ Resonanz  '+(Math.ceil(remaining(a,state.tick)/6)/10).toFixed(1).replace('.',',')+' s')
-  }
-  $('ready').hidden=!a&&!launched
   const t=state.tick
+  const hot=charged(q,t)
+  $('charge').value=hot?CHARGE:CHARGE-q.ready+t
+  const button=matchMedia('(pointer:coarse)').matches?'Aktion':label('action')
+  const spring=matchMedia('(pointer:coarse)').matches?'Super':label('jump')+' · Super'
+  display($('ready'),q.cannon?button+' · Feuer!':q.armed?'Super ✓':hot?spring:'Supersprung')
+  $('jump').classList.toggle('hot',hot&&!q.armed)
+  $('action').classList.toggle('hot',!!(q.cannon||q.stock))
+  const effects=[]
+  if(q.stock&&!q.cannon)effects.push(button+' · '+names[q.stock])
+  for(const key of ['turbo','magnet'])if(q[key]>t)effects.push(names[key]+' '+Math.ceil((q[key]-t)/HZ)+' s')
+  if(q.net)effects.push(names.net)
+  if(q.triple)effects.push(names.triple+' ×'+q.triple)
+  display($('item'),effects.join(' · '))
+  display($('status'),q.until>t?(q.bad==='swap'?'⇄ ':'')+names[q.bad]:'')
   const i=q.splits.length-1,split=q.splits[i]
   $('split').hidden=i<0||t-split>120||q.finish!=null
   if(!$('split').hidden){
     const first=Math.min(...list.map(p=>p.splits[i]??Infinity))
     display($('split'),MARKS[i]+' m   ·   '+seconds(split)+'   ·   '+(first===split?'Bestzeit':'+'+seconds(split-first)))
   }
-  const msg=t<0?Math.ceil(-t/HZ):t<36?'LOS!':q.reset?'Zurück zur Plattform':t-state.overload<70?'ZULADUNG ÜBERSCHRITTEN!':
-    state.end-t<180?secs+' s':t>=state.end-720&&t<state.end-655&&state.end<7200?'Endspurt!':''
+  const msg=t<0?Math.ceil(-t/HZ):t<36?'LOS!':q.reset?'Zurück zur Plattform':q.finish!=null?'Angedockt!':
+    state.end-t<180?secs+' s':''
   $('banner').hidden=!msg
   if(msg)display($('banner'),String(msg))
   const sig=JSON.stringify(list.map(p=>[p.id,p.rank,p.name,p.finish,p.dnf,p.online,color(p)]))+follow
@@ -253,13 +284,14 @@ function hud(){
       return row
     }))
   }
-  list.forEach((p,i)=>display($('ranking').children[i].lastChild,p.dnf?'Aus':p.finish!=null?time(p):!p.online?'Offline':meters(p.best/100)))
+  list.forEach((p,i)=>display($('ranking').children[i].lastChild,p.dnf?'Aus':!p.online?'Offline':(p.finish!=null?'✓ ':'')+score(p)))
 }
 function phase(){
   return 'hoehenrausch'+(state?.phase==='lobby'?'Menu':state?.phase==='finished'?'Report':watching()?'Watch':'')
 }
 function act(key){
   if(!state)return
+  if(state.phase==='running'&&!watching()&&(key==='jump'||key==='action'))return move(true,key)
   if(key==='ranks')return $('compact').click()
   if(watching()&&state.phase==='running')return cycle(key==='left'?-1:1)
   if($('statistics').open){
@@ -269,13 +301,13 @@ function act(key){
   const id={start:'start',add:'add',next:'nextAward',again:'again',stats:'details',back:'reportBack',skip:'skipReport',end:'finishReport'}[key]
   if(id&&$(id).getClientRects().length)$(id).click()
 }
-function move(force=false){
+function move(force=false,key){
   if(state?.phase!=='running'||watching()||ws?.readyState!==1)return
   const down=k=>party.keys.codes('hoehenrausch',k).some(code=>keys.has(code))||pad.has(k)||[...fingers.values()].includes(k)
   const n=Number(down('right'))-Number(down('left'))
   if(!force&&dir===n)return
   dir=n
-  const msg={type:'move',dir,round:state.round,tick:state.tick,seq:++seq}
+  const msg={type:'move',key,dir,round:state.round,tick:state.tick,seq:++seq}
   send(msg);lastSent=performance.now()
   pending.push(msg)
   if(pending.length>32)pending.shift()
@@ -296,6 +328,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{keys.delete(e.code);move()})
 window.addEventListener('blur',clearInput)
 window.addEventListener('lancade-keys',()=>{clearInput();if(state?.phase==='lobby')menu()})
+for(const key of ['jump','action'])$(key).onpointerdown=e=>{e.preventDefault();act(key)}
 for(const el of [$('tower'),$('left'),$('right')]){
   function pointer(e){
     fingers.set(e.pointerId,el.id==='tower'?(e.clientX<innerWidth/2?'left':'right'):el.id)
@@ -323,7 +356,7 @@ function gamepad(){
   pad=next;move()
 }
 // Replay only unacknowledged steering. Remote machines extrapolate at most
-// one snapshot. Shared spring ownership and all ranking stay server-side.
+// one snapshot. Shared platform changes and all ranking stay server-side.
 function draw(now){
   requestAnimationFrame(draw)
   gamepad()
@@ -335,17 +368,21 @@ function draw(now){
   if(lastFrame===state.tick+steps&&!pending.length)return
   lastFrame=state.tick+steps
   const players=state.players.map(src=>{
-    const p={...src,splits:[...src.splits]}
-    if(p.id===id&&pending.length)p.dir=dir
+    const p={...src,taken:[...src.taken],splits:[...src.splits]}
+    if(p.id===id&&pending.length){
+      p.dir=dir
+      for(const m of pending)if(m.key)command(p,pads,state.tick,state.settings,m.key)
+    }
     for(let n=1;n<=steps;n++){
-      const t=state.tick+n,hit=fly(p,pads,t)
+      const t=state.tick+n,hit=fly(p,pads,t,state.settings)
       if(hit)bounce(p,hit.a,t,hit.gap)
     }
     return p
   })
   const q=players.find(p=>p.id===follow)??players[0]
+  options.follow=watching()
   art.draw(state,pads,players,q,lastFrame,options)
-  if(state.tick>=0)sound.play(q.y>158||state.end-state.tick<720)
+  if(state.tick>=0)sound.play(altitude(q.y,state.settings)>158||state.end-state.tick<720)
 }
 function connect(){
   if(stopped||!party)return

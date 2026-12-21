@@ -25,6 +25,7 @@ export function applyItem(s,p,kind,random){
     p.buff=status
   }else{
     // One sabotage at a time, with a short grace period before the next.
+    status.sourceId=p.id
     for(const q of s.players){
       if(q.dnf||!q.online||(unlucky?q!==p:q===p)||q.debuff?.until+750>s.now)continue
       q.debuff=status

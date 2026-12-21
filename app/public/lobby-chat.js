@@ -4,8 +4,9 @@ window.createLobbyChat=({send,connected,player})=>{
   const toggle=$('#chatToggle'),panel=$('#chatPanel')
   const log=$('#chatLog'),input=$('#chatInput'),notice=$('#chatNotice')
   const badge=$('#chatUnread'),submit=$('#chatSend')
+  const narrow=matchMedia('(max-width:719px)')
   const clock=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'})
-  let self,unread=0,lastId
+  let self,unread=0,lastId,frame
 
   // Keep the composer above the on-screen keyboard without resizing the games.
   function fit(){
@@ -29,18 +30,51 @@ window.createLobbyChat=({send,connected,player})=>{
   }
   function close(){
     panel.inert=true
+    lockBackground()
     toggle.setAttribute('aria-expanded','false')
   }
+  function lockBackground(){
+    const locked=narrow.matches&&!panel.inert
+    for(const el of [$('#home'),$('#stage'),$('#serverBar')])el.inert=locked
+  }
+  narrow.addEventListener('change',lockBackground)
   function dismiss(){
     close()
-    toggle.focus({preventScroll:true})
+    const target=frame||toggle
+    target.focus({preventScroll:true})
   }
   toggle.onclick=()=>{
+    if(frame){
+      const doc=frame.contentDocument
+      if(doc?.pointerLockElement)doc.exitPointerLock()
+    }
     panel.inert=false
+    lockBackground()
     fit()
     toggle.setAttribute('aria-expanded','true')
     latest()
     input.focus({preventScroll:true})
+  }
+  function shortcut(e){
+    if(!frame||e.code!=='F3'||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||document.querySelector('dialog[open]'))return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    if(!e.repeat)panel.inert?toggle.click():dismiss()
+  }
+  window.addEventListener('keydown',shortcut,true)
+  function room(next){
+    close()
+    frame=next
+    if(frame){
+      $('#stage').append(toggle)
+      toggle.title='Chat (F3)'
+      toggle.setAttribute('aria-keyshortcuts','F3')
+      frame.contentWindow.addEventListener('keydown',shortcut,true)
+    }else{
+      $('#miniInvite').after(toggle)
+      toggle.removeAttribute('title')
+      toggle.removeAttribute('aria-keyshortcuts')
+    }
   }
   $('#chatClose').onclick=dismiss
   document.addEventListener('keydown',e=>{
@@ -50,7 +84,9 @@ window.createLobbyChat=({send,connected,player})=>{
     }
   })
   document.addEventListener('pointerdown',e=>{
-    if(!panel.inert&&!panel.contains(e.target))close()
+    if(panel.inert||!narrow.matches||panel.contains(e.target)||e.target.closest('dialog'))return
+    e.preventDefault()
+    dismiss()
   },true)
 
   function availability(){
@@ -118,5 +154,5 @@ window.createLobbyChat=({send,connected,player})=>{
       self=me.id
     }
   }
-  return {identify,receive,close,offline:()=>status('Verbindung wird wiederhergestellt …')}
+  return {identify,receive,close,room,offline:()=>status('Verbindung wird wiederhergestellt …')}
 }

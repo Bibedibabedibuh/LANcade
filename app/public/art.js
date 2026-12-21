@@ -149,7 +149,7 @@ function covers(){
   golf.onload=()=>$('#golfArt').getContext('2d').drawImage(golf,0,0)
   golf.src='/golfArt.webp'
   import('./thronewars/art.js').then(({poster})=>poster($('#throneArt')))
-  for(const id of ['kickArt','fightArt','jetoniArt','galoppArt','aimgottArt','galaxyArt','panicArt','brickArt','castleArt','toyboxtntArt','triggerArt','jetpackjumbleArt','hoehenArt','cableclashArt','jumpprixArt','tauziehenArt']){
+  for(const id of ['kickArt','fightArt','jetoniArt','galoppArt','aimgottArt','galaxyArt','panicArt','brickArt','castleArt','toyboxtntArt','triggerArt','jetpackjumbleArt','pogoArt','cableclashArt','jumpprixArt','tauziehenArt']){
     const node=$('#'+id),image=new Image()
     image.onload=()=>node.getContext('2d').drawImage(image,0,0)
     image.src='/'+id+'.webp'

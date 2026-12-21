@@ -12,7 +12,7 @@ global.Image=class extends Image{
 }
 async function run(){
   const {terrain,sprite,bitmap,shadow,hullDamage}=await import('../app/public/galaxy/art.js')
-  const {render,drawBorders,animateGhosts}=await import('../app/public/galaxy/render.js')
+  const {render,drawBorders,animateGhosts,rankLayout,drawRanks}=await import('../app/public/galaxy/render.js')
   const {environment}=await import('../app/public/galaxy/environment.js')
   const {createMatch,tick,standings}=await import('../app/games/galaxy/engine.mjs')
   const {view}=await import('../app/games/galaxy/index.mjs')
@@ -324,6 +324,45 @@ async function run(){
   await sharp(Buffer.concat(arrowFrames),{raw:{width:1280,height:144*arrowFrames.length,channels:4,pageHeight:144}})
     .webp({lossless:true,effort:2,loop:0,delay:arrowFrames.map((_,i)=>i%3===2?16:17)}).toFile(output('arrows.webp'))
   console.log('PASS all arrow colors remain visible through 180 frames of crossings')
+  const slideFrames=[],slideMotion={},demo={...cameraState,rows:standings(race).filter(a=>a.slot<=6)}
+  const me=demo.rows.find(a=>!a.slot)
+  me.x=232
+  for(let i=0;i<120;i++){
+    const t=i*Math.PI/60
+    for(const a of demo.rows)if(a.slot){
+      const upper=a.slot%2
+      const shift=upper?Math.cos(t):Math.cos(t-.9)
+      const x=[92,286-84*shift,286+84*shift][Math.floor((a.slot-1)/2)]
+      a.x=upper?x:464-x
+      a.distance=me.distance+(upper?1:-1)*(a.slot*24+Math.round(6*Math.sin(t)))
+    }
+    drawBorders(rails,demo,slideMotion,i*25)
+    for(const [index,c] of rails.entries())arrowStrip.drawImage(c.canvas,0,index*72)
+    slideFrames.push(Buffer.from(arrowStrip.getImageData(0,0,1280,144).data))
+  }
+  await sharp(Buffer.concat(slideFrames),{raw:{width:1280,height:144*slideFrames.length,channels:4,pageHeight:144}})
+    .webp({lossless:true,effort:2,loop:0,delay:slideFrames.map(()=>25)}).toFile(output('caption-slide.webp'))
+  const rankFrames=[],sidebar={...demo,rows:demo.rows.map(a=>({...a,lock:0}))}
+  let cells=[]
+  for(let i=0;i<160;i++){
+    for(const a of sidebar.rows){
+      const gap=a.slot?26-a.slot*14:-15*Math.cos(i*Math.PI/80)
+      a.distance=5000+i+gap
+      a.value=Math.floor(a.distance)
+    }
+    sidebar.rows.sort((a,b)=>b.value-a.value||a.slot-b.slot)
+    sidebar.rows.forEach((a,j)=>{a.rank=j&&a.value===sidebar.rows[j-1].value?sidebar.rows[j-1].rank:j+1})
+    cells=rankLayout(sidebar,false,i*25,cells)
+    if(!i)render(raceScene,sidebar,'pilot3',false,hud)
+    else drawRanks(hud,sidebar,'pilot3',null,cells)
+    const own=cells.find(c=>c.slot===me.slot)
+    const pixel=hud.getImageData(2*own.x+1,Math.round(2*own.y)+6,1,1).data
+    assert.equal(Buffer.from(pixel.slice(0,3)).toString('hex'),colors[me.color].slice(1).toLowerCase())
+    rankFrames.push(Buffer.from(hud.getImageData(928,262,352,320).data))
+  }
+  await sharp(Buffer.concat(rankFrames),{raw:{width:352,height:320*rankFrames.length,channels:4,pageHeight:320}})
+    .webp({lossless:true,effort:2,loop:0,delay:rankFrames.map(()=>25)}).toFile(output('sidebar-slide.webp'))
+  console.log('PASS sidebar pilot color follows the moving row through each pass')
   for(const layout of ['markers','markers-full','markers-cluster']){
     if(layout==='markers-full')for(const p of race.players.slice(1))p.distance=leader.distance+p.slot*34
     if(layout==='markers-cluster')for(const p of race.players.slice(1)){

@@ -71,17 +71,77 @@ export function announceUnlock(box,kind,mode,custom){
   box.append(title,text)
 }
 
-export function effectTimers(player,now){
-  for(const key of ['buff','debuff']){
-    const node=el(key),status=player?.[key]
-    node.hidden=!status||status.until<=now
-    if(node.hidden)continue
-    const item=ITEMS[status.kind],left=status.until-now
-    node.style.color=item.color
-    node.style.setProperty('--left',Math.ceil(left*100/(status.until-status.start))+'%')
-    const text=item.symbol+' '+item.name+' · '+Math.ceil(left/1000)+' s'
-    if(node.textContent!==text)node.textContent=text
+const messages={
+  eagle:'Deine rote Scheibe ist 30 % größer.',
+  magnet:'Dein Fadenkreuz zieht zum Ziel.',
+  wall:'Du siehst die Kontur 0,5 s früher.',
+  smoke:'Rauch versperrt dir die Sicht.',
+  flash:'Du bist kurz geblendet.',
+  sway:'Dein Fadenkreuz schwankt.'
+}
+const categories={buff:'Power-up',debuff:'Sabotage',attack:'Für Gegner'}
+const seconds=new Intl.NumberFormat(globalThis.document?.documentElement.lang||'de',{minimumFractionDigits:1,maximumFractionDigits:1})
+
+export function playerName(player){
+  const name=document.createElement('bdi')
+  name.translate=false
+  name.textContent=player.name
+  name.style.color=player.ink??player.color
+  return name
+}
+
+// Use the server's actual start and expiry, including catch-up time and
+// sabotage protection. A later hit must not dismiss an active notification.
+export function effectTimers(player,{players,now},point){
+  let attack,latest,category,source,token
+  if(player)for(const other of players){
+    const status=other.debuff
+    if(other!==player&&!other.dnf&&status?.sourceId===player.id&&status.until>now&&
+       (!attack||status.start>attack.start))attack=status
   }
+  for(const key of ['buff','debuff','attack']){
+    const node=el(key),status=key==='attack'?attack:player?.[key]
+    if(!status||status.until<=now||status.start>now){
+      if(!node.hidden)node.hidden=true
+      continue
+    }
+    const owner=key==='buff'?null:players.find(p=>p.id===status.sourceId)
+    const identity=key+':'+status.kind+':'+status.start+':'+(owner?.id??'')+':'+(owner?.name??'')
+    if(!latest||status.start>latest.start){latest=status;category=key;source=owner;token=identity}
+    if(node.hidden||node.dataset.token!==identity){
+      const item=ITEMS[status.kind]
+      node.dataset.kind=status.kind
+      node.dataset.token=identity
+      node.firstElementChild.textContent=key==='attack'?'↗':item.symbol
+      const label=node.querySelector('span')
+      label.textContent=item.name
+      if(owner&&key==='debuff')label.append(playerName(owner))
+      node.hidden=false
+    }
+    const left=status.until-now
+    const value=seconds.format(Math.ceil(left/100)/10)+' s'
+    if(node.lastElementChild.textContent!==value)node.lastElementChild.textContent=value
+    node.style.setProperty('--left',Math.ceil(left*100/(status.until-status.start))+'%')
+  }
+  const box=el('activation')
+  if(!latest||now-latest.start>=1900){
+    if(!box.hidden)box.hidden=true
+    return
+  }
+  if(box.hidden||box.dataset.token!==token){
+    const item=ITEMS[latest.kind]
+    box.dataset.token=token
+    box.dataset.effect=category
+    box.querySelector('b').textContent=item.symbol
+    const heading=box.querySelector('small')
+    if(source)heading.replaceChildren('Sabotage von ',playerName(source))
+    else heading.textContent=categories[category]
+    box.querySelector('strong').textContent=item.name
+    box.querySelector('p').textContent=category==='attack'?item.info:messages[latest.kind]
+    box.classList.toggle('above',!!point&&point.dy>18&&Math.abs(point.dx)<205)
+    box.hidden=false
+  }
+  box.style.opacity=Math.min(1,(latest.until-now)/180,(1900-now+latest.start)/220)
 }
 
 // Gentle angular correction only while already aiming near a live red plate.

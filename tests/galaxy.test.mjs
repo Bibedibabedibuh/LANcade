@@ -6,7 +6,7 @@ import {createGame,view} from '../app/games/galaxy/index.mjs'
 import {recordRanks} from '../app/games/galaxy/race.mjs'
 import {score,playStep} from '../app/public/galaxy/score.js'
 import {attacks,catchup,levels,sabotageTarget,finaleDuration} from '../app/public/galaxy/rules.js'
-import {alongside,animateGhosts,edgeMarkers,cameraOffset,animateArrows,interpolateBots} from '../app/public/galaxy/render.js'
+import {alongside,animateGhosts,edgeMarkers,cameraOffset,animateArrows,interpolateBots,rankLayout,rankAt} from '../app/public/galaxy/render.js'
 import {EventEmitter} from 'node:events'
 import {PartySeries} from '../app/series.mjs'
 
@@ -592,6 +592,79 @@ test('captions change slots when the rendered triangles actually cross',()=>{
     b.x=280;c.x=220
     assert.deepEqual(frame(16),initial)
     assert.deepEqual(frame(100),['Rot 30 m','Blau 70 m','Grün 10 m'])
+  }
+})
+test('sidebar follows pilots through a pass and reversal, including the clickable top layer',()=>{
+  const [a,b,c]=standings(match({},3))
+  const state={rows:[a,b,c],world:{slot:a.slot}}
+  let cells=rankLayout(state,false)
+  const frame=now=>{
+    cells=rankLayout(state,false,now,cells)
+    return cells.find(cell=>cell.slot===a.slot)
+  }
+  const {x,y,height}=frame(0)
+  state.rows=[b,a,c]
+  assert.equal(frame(10).y,y)
+  assert.equal(rankAt(cells,x+40,y+height+6),b.slot)
+  const early=frame(70)
+  assert.ok(early.moving&&early.y>y&&early.y<y+height/2)
+  assert.equal(frame(130).y,y+height/2)
+  assert.equal(rankAt(cells,x+40,y+height),a.slot)
+  state.rows=[a,b,c]
+  assert.equal(frame(130).y,y+height/2)
+  assert.ok(frame(190).y<y+height/2)
+  assert.equal(frame(370).y,y)
+  assert.ok(cells.every(cell=>!cell.moving))
+  assert.equal(rankAt(cells,x+40,y+height+6),b.slot)
+})
+test('compact sidebar slides across columns, handles tied ranks and resets on closing controls',()=>{
+  const rows=standings(match({},12))
+  const state={rows,world:{slot:5}}
+  const first=rankLayout(state,true)
+  const start=first.find(c=>c.slot===5),end=first.find(c=>c.slot===6)
+  ;[rows[5],rows[6]]=[rows[6],rows[5]]
+  const swapped=rankLayout(state,true,20,first)
+  const mid=rankLayout(state,true,140,swapped)
+  assert.equal(rankAt(mid,(start.x+end.x)/2+4,(start.y+end.y)/2+4),5)
+  const last=rankLayout(state,true,260,mid)
+  assert.equal(rankAt(last,start.x+4,start.y+4),6)
+  assert.equal(rankAt(last,end.x+4,end.y+4),5)
+  const full=rankLayout(state,false,160,mid)
+  assert.ok(full.every(c=>!c.moving&&c.x===start.x))
+  assert.equal(new Set(full.map(c=>c.y)).size,12)
+})
+test('names and live gaps slide on both borders and reverse from the current position',()=>{
+  const rows=standings(match({},5)),[pilot,a,b,c,d]=rows
+  for(const reverse of [false,true]){
+    const motion={}
+    pilot.distance=100
+    for(const [i,r] of [a,b,c,d].entries()){
+      Object.assign(r,{x:i%2?280:180,distance:100+(i<2?1:-1)*(i+1)*10})
+    }
+    const frame=now=>{
+      const markers=edgeMarkers(rows,pilot,false,motion.pilots,{now})
+      const moving=animateArrows(motion,markers,now)
+      const cards=[a,b,c,d].map(r=>markers.find(m=>m.a===r))
+      for(const m of cards){
+        assert.ok(m.captionX>=0&&m.captionX+m.width<=464)
+        assert.equal(m.metres,Math.abs(m.a.distance-100)+' m')
+      }
+      return {x:cards.map(m=>m.captionX),moving}
+    }
+    const start=frame(0).x
+    const swap=()=>{for(const r of [a,b,c,d])r.x=460-r.x}
+    swap()
+    assert.deepEqual(frame(100).x,start)
+    a.distance++;d.distance--
+    const early=frame(160).x
+    assert.ok(early[0]>start[0]&&early[1]<start[1]&&early[0]<early[1])
+    assert.deepEqual(early.slice(2),early.slice(0,2))
+    if(reverse)swap()
+    const mid=frame(220)
+    assert.ok(mid.moving)
+    assert.ok(mid.x.every(x=>x===(start[0]+start[1])/2))
+    assert.equal(frame(280).x[0]<mid.x[0],reverse)
+    assert.deepEqual(frame(520),{x:reverse?start:[start[1],start[0],start[3],start[2]],moving:false})
   }
 })
 test('eleven edge markers fit on either edge, ignoring ties and allies',()=>{

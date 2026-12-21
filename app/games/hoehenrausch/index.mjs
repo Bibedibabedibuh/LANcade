@@ -1,5 +1,5 @@
 import {Presentation,honors} from '../../presentation.mjs'
-import {HZ,decodeCourse,ARM,WINDOW} from '../../public/hoehenrausch/rules.js'
+import {HZ,decodeCourse,defaults,durations,command} from '../../public/hoehenrausch/rules.js'
 import {race,tick,result} from './race.mjs'
 
 const online=c=>c.ws?.readyState===1
@@ -7,6 +7,7 @@ const seat=({id,name,avatar})=>({id,name,avatar})
 export function createGame({host,session=false,broadcastView,onChange,beforeStart,onStart,onResult,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
   let game,epoch,closed=false,round=0,course=''
+  const settings={...defaults}
   const rider=id=>game?.players.find(p=>p.id===id)
   const trim=()=>bots.splice(Math.max(0,12-clients.size))
   function lineup(){
@@ -23,12 +24,12 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
   function publish(frame=false){
     if(closed)return
     const changes=[]
-    if(game)for(const {id,hit,crack,charge,owners,pop} of game.pads){
-      if(hit>=game.tick-30||crack>=game.tick-270||charge!=null&&charge>=game.tick-ARM-WINDOW)
-        changes.push({id,hit,crack,charge,owners,pop})
+    if(game)for(const {id,hit,crack,sideUp,open} of game.pads){
+      if(hit>=game.tick-48||crack>=game.tick-267||open>=game.tick-48)
+        changes.push({id,hit,crack,sideUp,open})
     }
-    const state={phase:status().phase,round,session,hostId:host.id,players:game?.players??lineup(),course,
-      seed:game?.seed,tick:game?.tick,end:game?.end,overload:game?.overload,changes,report:show.snapshot()}
+    const state={settings,phase:status().phase,round,session,hostId:host.id,players:game?.players??lineup(),course,
+      seed:game?.seed,tick:game?.tick,end:game?.end,changes,report:show.snapshot()}
     const data=JSON.stringify({type:'state',state})
     broadcastView?.(data)
     for(const c of clients.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
@@ -43,7 +44,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     }
     if(!game.done)return
     const awards=honors(game.players.filter(p=>!p.dnf),[
-      ['boosts','Flummi','Resonanzsprünge'],['edges','Kantengott','Knappe Landungen'],['rescues','Unkaputtbar','Rettungen']])
+      ['heads','Kopfspieler','Kopfsprünge'],['uranium','Geigerzähler','Kristalle'],['rescues','Unkaputtbar','Rettungen']])
     show.begin(game.players.length,awards,()=>publish(true))
     publish()
     onResult?.({...result(game.players),presentationDone:show.finished})
@@ -55,7 +56,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     show.stop()
     const seed=game?.done&&same&&!session?game.seed:game?null:decodeCourse(course)
     course=''
-    game=race(roster,seed??Math.floor(Math.random()*4294967296))
+    game=race(roster,seed??Math.floor(Math.random()*4294967296),settings)
     round++
     epoch=clock()+3000
     onStart?.(roster.filter(p=>p.bot==null).map(p=>p.id),3000)
@@ -68,9 +69,19 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
        [-1,0,1].includes(msg.dir)&&Number.isSafeInteger(msg.seq)&&msg.seq>p.seq&&
        Number.isInteger(msg.tick)&&msg.tick<=game.tick+12&&msg.tick>=game.tick-30){
       advance()
-      if(!game.done&&msg.tick>=game.tick-30){p.dir=msg.dir;p.seq=msg.seq;p.inputAt=game.tick}
+      if(!game.done&&msg.tick>=game.tick-30){
+        p.dir=msg.dir;p.seq=msg.seq;p.inputAt=game.tick
+        command(p,game.pads,game.tick,settings,msg.key)
+      }
     }
     if(!boss)return
+    if(msg.type==='settings'&&!game&&msg.round===round&&Object.hasOwn(defaults,msg.key)){
+      if((msg.key==='seconds'?durations:[0,1,2]).includes(msg.value)){
+        settings[msg.key]=msg.value
+        publish()
+      }
+      return
+    }
     // Scheduled party rounds always get a new course.
     if(msg.type==='course'&&!session&&!game&&msg.round===round){
       if(msg.code!==''&&decodeCourse(msg.code)==null)

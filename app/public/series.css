@@ -69,7 +69,7 @@ button.roundLine:hover,.roundLine.picked{border-color:var(--gold);background:#34
 #scoresDialog .planHeading{display:none}
 #scoresDialog .ranking{max-height:65dvh}
 #scoreButton{font-variant-numeric:tabular-nums;white-space:nowrap}
-@media(min-width:1041px){
+@container party (min-width:1041px){
   .games{grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(10px,1vw,15px)}
   .games.building{grid-template-columns:repeat(4,minmax(0,1fr))}
   .games:not(.hasSeries) #invites{grid-column:1/-1;order:2;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;text-align:left;justify-items:start;gap:4px 20px;padding:12px 24px}
@@ -93,14 +93,14 @@ button.roundLine:hover,.roundLine.picked{border-color:var(--gold);background:#34
   .games #invites .qrBox{width:min(145px,90%)}
   .games #invites .address{font-size:14px}
 }
-@media(max-width:1040px){
+@container party (width < 1041px){
   .games #invites{grid-column:1/-1;order:2}
   .games.hasSeries #series{gap:16px}
   .games .orderList{grid-template-columns:1fr}
   .roundLine .miniCover{width:49px}
   #series{padding:15px}
 }
-@media(max-width:760px){
+@container party (max-width:760px){
   .games.hasSeries #series{display:flex;flex-direction:column;gap:14px}
   #series .roundActions{order:1}
   #series .standings:not(:first-child){order:2}
@@ -110,7 +110,7 @@ button.roundLine:hover,.roundLine.picked{border-color:var(--gold);background:#34
   #series .schedule{max-height:300px}
   #series .ranking{max-height:none}
 }
-@media(max-width:660px){
+@container party (max-width:660px){
   .section:has(#modes:not([hidden])){gap:9px;margin:16px 0 11px}
   .section:has(#modes:not([hidden])) h2{display:none}
   #modes{width:100%}

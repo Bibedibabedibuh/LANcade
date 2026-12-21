@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><script src="/language.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Spring Rush · LANcade</title>
+<title>POGO RUSH · LANcade</title>
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="style.css">
 <script defer src="/ui.js"></script>
@@ -17,18 +17,25 @@
 <main id="setup" class="lc-setup" hidden>
 <section class="shell">
 <div class="intro">
-<div class="eyebrow">Gipfelsprint &nbsp; · &nbsp; 180 m</div>
-<h1>Spring <span>Rush</span></h1>
-<canvas id="sample" width="600" height="310" aria-hidden="true"></canvas>
-<h2>Links, rechts, hoch!</h2>
-<p>Du springst automatisch. Lenke deinen Automaten auf die nächste Kante und erreiche zuerst den Gipfel.</p>
+<div class="eyebrow">Moosmond &nbsp; · &nbsp; 2–12</div>
+<h1>POGO <span>RUSH</span></h1>
+<canvas id="sample" width="600" height="300" aria-hidden="true"></canvas>
+<h2>Zurück zum Schiff!</h2>
+<p>Du hüpfst automatisch. Lenke zum nächsten Tritt und sammle grünes Uran für den Antrieb.</p>
 <div id="bind"></div>
-<p class="tip"><b>Federsprung</b> · Die goldene Mitte bringt dich höher. Leuchtet sie türkis, springst du noch weiter.</p>
+<p class="tip"><b>Supersprung</b> · Bei voller Feder einmal drücken. Die nächste Landung gibt Schub.<br><b>Aktion</b> · Kanone abfeuern, Jetpack oder Portal nutzen.</p>
 <button id="help">Spielregeln</button>
 </div>
 <div class="seats">
 <div class="line"><h2 class="lc-heading">Startplätze</h2><b id="count" class="lc-count"></b></div>
 <div id="roster"></div>
+<div id="rules">
+<label>Spielzeit<select id="seconds"><option value="60">60 s</option><option value="90">90 s</option><option value="120">120 s</option><option value="150">150 s</option><option value="180">180 s</option></select></label>
+<label>Körperkontakt<select id="contact"><option value="0">Aus</option><option value="1">Normal</option><option value="2">Chaos</option></select></label>
+<label>Power-ups<select id="powers"><option value="0">Aus</option><option value="1">Normal</option><option value="2">Viele</option></select></label>
+<label>Störungen<select id="hazards"><option value="0">Aus</option><option value="1">Normal</option><option value="2">Chaos</option></select></label>
+</div>
+<small id="distance"></small>
 <div id="courseRow" class="line" hidden>
 <label for="course">Turmcode</label>
 <input id="course" type="text" autocomplete="off" spellcheck="false" maxlength="7" placeholder="Zufällig" aria-label="Siebenstelliger Turmcode">
@@ -44,34 +51,39 @@
 </section>
 </main>
 <section id="play" hidden>
-<canvas id="tower" aria-label="Spielwerk mit beweglichen Plattformen"></canvas>
-<div class="dial clock"><strong>»</strong><span>GIPFELSPRINT<b>180 m</b></span><b id="time"></b></div>
-<div class="dial alt"><span id="zone">Spielwerk</span><strong id="height"></strong><div>Besthöhe <b id="best"></b></div><div>Zur Spitze <b id="gap"></b></div><progress max="180" id="climb"></progress></div>
-<div class="dial board"><div class="line"><span>BESTHÖHEN</span><b id="position"></b></div><div id="ranking"></div></div>
-<div class="dial spring" id="ready" hidden></div>
+<canvas id="tower" aria-label="Moosmond mit beweglichen Plattformen"></canvas>
+<div class="dial clock"><strong>»</strong><span>POGO RUSH<b id="target">180 m</b></span><b id="time"></b></div>
+<div class="dial alt"><span id="zone">Mooswald</span><strong id="height"></strong><div>Besthöhe <b id="best"></b></div><div><span><img src="art/gem.webp" width="14" alt=""> Uran</span> <b id="gap"></b></div><progress max="180" id="climb"></progress></div>
+<div class="dial board"><div class="line"><span>PUNKTE</span><b id="position"></b></div><div id="ranking"></div></div>
+<div class="dial spring"><div id="ready"></div><progress id="charge" max="144"></progress><div id="item"></div><div id="status"></div></div>
 <button class="mini" id="compact"></button>
 <div id="watch" class="dial" hidden><button id="prev" aria-label="Vorherige Person">◀</button><div><small id="arrival" hidden></small><b id="follow"></b></div><button id="next" aria-label="Nächste Person">▶</button></div>
-<div id="touch"><button id="left" aria-label="Links">⟵</button><button id="right" aria-label="Rechts">⟶</button></div>
+<div id="touch"><button id="left" aria-label="Links">⟵</button><button id="jump">Super</button><button id="action">Aktion</button><button id="right" aria-label="Rechts">⟶</button></div>
 <div id="banner" hidden></div>
 <div id="split" hidden></div>
 </section>
 <dialog id="settings">
 <form method="dialog"><h2>Anzeige und Steuerung</h2><button>Schließen</button></form>
-<label><input type="checkbox" id="music" checked> Spieluhrmusik</label>
+<label><input type="checkbox" id="music" checked> Musik</label>
 <label><input type="checkbox" id="reduced"> Effekte reduzieren</label>
 <label><input type="checkbox" id="contrast"> Landekanten verstärken</label>
+<label><input type="checkbox" id="landing"> Voraussichtliche Landung anzeigen</label>
 <label><input type="checkbox" id="large"> Eigene Figur stärker markieren</label>
 <label>Deckkraft der anderen <input type="range" min="25" max="100" id="opacity" value="95"></label>
 <button id="keys">F2 · Tasten ändern</button>
 </dialog>
 <dialog id="guide">
-<form method="dialog"><h2>Gipfelsprint</h2><button>Schließen</button></form>
-<p>Lenke mit den Richtungstasten, dem Stick oder durch Halten der linken oder rechten Hälfte. Am Seitenrand kommst du gegenüber heraus.</p>
-<p><b>Messing</b> · Jede Landung löst einen Sprung aus. Die Fahne markiert besonders breite Plattformen. Nach vier Metern Absturz startest du am höchsten sicheren Tritt.</p>
-<p><b>Feder</b> · Die goldene Mitte katapultiert dich 3,60 m hoch. Am Rand springst du die üblichen 2,50 m. Deine Landung lädt die Feder nach 0,1 s für eine Sekunde für andere auf. Die türkise Mitte gibt ihnen 4,90 m Sprunghöhe. Gleichzeitige Treffer erhalten den vollen Schub.</p>
-<p><b>Abkürzungen</b> · Pfeile zeigen Gleiter. Rissige Platten brechen nach 0,45 s für vier Sekunden weg.</p>
-<p>Wer zuerst 180 m erreicht, gewinnt. Danach bleiben 12 Sekunden, insgesamt höchstens zwei Minuten. Hinter den Zieleinläufern entscheidet die Besthöhe.</p>
-<p><b>Turmcode</b> · Der Code im Ergebnis stellt den Turm in einem Einzelspiel wieder her. Lass das Feld leer für einen neuen Turm. Die Party-Session lost jede Strecke neu aus.</p>
+<form method="dialog"><h2>POGO RUSH</h2><button>Schließen</button></form>
+<p><b>Ziel</b> · Jeder Meter Besthöhe gibt 10 Punkte, jedes Uran 25. Bei Gleichstand zählen zuerst die Höhe und dann die frühere Ankunft. Bis 90 Sekunden läuft die Jagd bis zum Abpfiff. Ab 120 Sekunden kannst du andocken. Die anderen spielen weiter, bis alle an Bord sind oder die Zeit endet.</p>
+<p><b>Pogo</b> · Lenke mit A/D, Pfeilen, Stick oder durch Halten einer Bildschirmhälfte. Am Rand kommst du gegenüber heraus. Der Pfeil zeigt deine Landung. Nach vier Metern Absturz geht es am höchsten sicheren Tritt weiter.</p>
+<p><b>Feder</b> · Normal springst du 2,5 m. Die Feder lädt in 2,4 Sekunden. Drücke einmal Leertaste oder A für 4 m bei der nächsten normalen Landung. Pilze und Boostplatten geben 5 m. Triff die hochgewippte Pilzseite für 6 m.</p>
+<p><b>Aktion</b> · E oder X feuert die drehende Kanone 10 m hoch. Ziele mit den Punkten. Ohne Kanone nutzt du damit ein Jetpack für bis zu 8 m oder ein Taschenportal zur höchsten sichtbaren festen Plattform.</p>
+<p><b>Abkürzungen</b> · Lande mittig auf dem glitzernden Tunnel. Er bleibt 0,8 Sekunden für andere offen. Risse brechen nach 0,45 Sekunden für 4 Sekunden weg. Violette Brücken tragen 1,6 Sekunden und werden dann 1 Sekunde durchlässig.</p>
+<p><b>Kontakte</b> · Nach drei Sekunden kannst du seitlich schubsen, auf Köpfen federn und andere mit einem Supersprung von unten anstoßen. Danach gelten 0,8 Sekunden Schutz.</p>
+<p><b>Blau</b> · Der Magnet sammelt 10 Sekunden Uran im Umkreis von 1,5 m. Turbo spart 6 Sekunden lang 20 % Flugzeit. Die Dreifachfeder gibt drei Supersprünge auf 5,5 m. Das Netz rettet dich einmal.</p>
+<p><b>Orange</b> · Frost halbiert die Beschleunigung. Gummi blockiert die nächste gespannte Landung. Ein Leck unterbricht den Magneten. Im Chaos vertauscht der Polwechsel kurz links und rechts.</p>
+<p>Gib den siebenstelligen Turmcode ein, um dieselbe Strecke mit gleichen Einstellungen zu wiederholen.</p>
 </dialog>
+<div id="liftOff" hidden><div><img src="art/ship.webp" alt=""><b id="fuel"></b></div></div>
 <div id="notice" role="status" hidden></div>
 </body></html>

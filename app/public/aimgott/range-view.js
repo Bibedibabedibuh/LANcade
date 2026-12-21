@@ -185,9 +185,8 @@ export class RangeView {
       const shooter=state.players.find(p=>p.id===hit.playerId)
       if(shooter)hitBadge(c,shooter.name,shooter.ink,state.now-hit.at,pos.dx,pos.dy,this.w,this.h)
     }
-    const disc=state.target
-    if(!disc)return
-    const point=projectAim(disc,this.yaw+this.driftX,pitch,this.f)
+    this.targetPoint=state.target&&projectAim(state.target,this.yaw+this.driftX,pitch,this.f)
+    const point=this.targetPoint
     if(!point)return
     const {dx,dy}=point
     // In the long lane the player must actually search, even while scoped.

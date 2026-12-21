@@ -32,7 +32,14 @@
           <button id="zoom" hidden>Zoom</button>
           <div id="change" hidden></div>
           <div id="standings"></div>
-          <div id="effects"><div id="buff" hidden></div><div id="debuff" hidden></div></div>
+          <div id="effects">
+            <div id="buff" hidden><b></b><span></span><time></time></div>
+            <div id="debuff" hidden><b></b><span></span><time></time></div>
+            <div id="attack" hidden><b></b><span></span><time></time></div>
+          </div>
+          <div id="activation" role="status" aria-atomic="true" hidden>
+            <b aria-hidden="true"></b><div><small></small><strong></strong><p></p></div>
+          </div>
           <div id="count" hidden></div>
           <div id="feedback" role="status"></div>
         </div>

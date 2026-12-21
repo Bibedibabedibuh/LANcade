@@ -23,7 +23,7 @@ async function until(fn,ms=15000){
 async function run(){
   await until(()=>/http:\/\/127\.0\.0\.1:\d+\//.test(log))
   const url=log.match(/http:\/\/127\.0\.0\.1:\d+\//)[0],invite=url.replace('127.0.0.1','localhost')
-  const {tower,delta}=await import('../app/public/hoehenrausch/rules.js')
+  const {tower,delta,stable,charged}=await import('../app/public/hoehenrausch/rules.js')
   browser=await chromium.launch({channel:'chrome',headless:true})
   const host=await browser.newPage({viewport:{width:1600,height:940}})
   function watch(page,out){
@@ -45,10 +45,10 @@ async function run(){
   const snap=(name,page=host)=>page.screenshot({path:'shots/hoehenrausch-'+name+'.png'})
   fs.mkdirSync('shots',{recursive:true})
   const card=host.locator('[data-game=hoehenrausch]')
-  assert.equal(await card.locator('h3').textContent(),'SPRING RUSH')
-  assert.equal(await card.locator('.end').getAttribute('aria-label'),'Spring Rush schließen')
-  assert.equal(await host.locator('[data-bind=hoehenrausch]').textContent(),'Spring Rush')
-  if(mode==='quick')await card.screenshot({path:'shots/spring-rush-karte.png'})
+  assert.equal(await card.locator('h3').textContent(),'POGO RUSH')
+  assert.equal(await card.locator('.end').getAttribute('aria-label'),'POGO RUSH schließen')
+  assert.equal(await host.locator('[data-bind=hoehenrausch]').textContent(),'POGO RUSH')
+  if(mode==='quick')await card.screenshot({path:'shots/pogo-rush-karte.png'})
   let guest,phone,touch,buttons,pressed=0
   if(mode==='session'){
     guest=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
@@ -66,22 +66,28 @@ async function run(){
     await phone.locator('#setup').waitFor()
   }else await host.click(open)
   await h.locator('#setup').waitFor()
-  assert.equal(await host.locator('#playing').textContent(),'Spring Rush')
-  assert.equal(await h.locator('h1').textContent(),'Spring Rush')
-  assert.equal(await h.locator('title').textContent(),'Spring Rush · LANcade')
-  assert.equal(await h.locator('#results .lc-kicker').textContent(),'Spring Rush')
+  assert.equal(await host.locator('#playing').textContent(),'POGO RUSH')
+  assert.equal(await h.locator('.lc-identity h1').getAttribute('aria-label'),'POGO RUSH')
+  assert.equal(await h.locator('title').textContent(),'POGO RUSH · LANcade')
+  assert.equal(await h.locator('#results .lc-kicker').textContent(),'POGO RUSH')
   if(mode!=='session'){
     await h.locator('#level').selectOption('2')
     await h.locator('#add').click()
     await h.locator('#start:enabled').waitFor()
     await snap('menue')
-    if(mode==='gruppe'){
+    if(mode==='rush'){
+      await h.locator('#course').fill('0012345')
+      await h.locator('#course').press('Tab')
+      await until(()=>state.course==='0012345')
+    }else if(mode==='gruppe'){
       for(let n=3;n<=8;n++){
         await h.locator('#level').selectOption(n%2?'0':'1')
         await h.locator('#add').click()
         await until(()=>state.players.length===n)
       }
     }else if(mode==='full'){
+      await h.locator('#seconds').selectOption('60')
+      await until(()=>state.settings.seconds===60)
       await h.locator('#course').fill('ZZZZZZZ')
       await readyAll(browser)
       await h.locator('#start').click()
@@ -124,8 +130,6 @@ async function run(){
     await until(()=>guestMoves.at(-1)?.dir===0)
   }
   await until(()=>state.tick>64)
-  // Let the bot's first charge expire before hitting the gold centre.
-  if(mode==='feder')await until(()=>state.tick>190)
   if(mode==='session'){
     await snap('handy',guest)
     await snap('duell')
@@ -161,26 +165,23 @@ async function run(){
   }
   // Follow the permanent route using ordinary keyboard events.
   let held='',shot=false,second=false,split=false
-  const pads=tower(state.seed)
+  const zones=new Map([[26,'wald'],[60,'gipfel'],[108,'wolken'],[152,'orbit'],[175,'schiff']])
+  const pads=tower(state.seed,state.settings)
   function steer(p){
-    const a=pads.find(a=>a.y>p.base&&a.y<=p.base+2.5&&!['rail','glass'].includes(a.kind))
-    const dx=a?delta(a.x,p.x)-p.vx*Math.abs(p.vx)/88:0
+    const height=p.y+Math.max(0,p.vy)**2/40
+    const a=pads.findLast(a=>stable(a)&&a.y<=height+.001)
+    const dx=a?delta(a.x,p.x)-p.vx*Math.abs(p.vx)/96:0
     return Math.abs(dx)<.33||p.finish!=null?0:Math.sign(dx)
   }
   while(state.phase==='running'){
     assert.deepEqual(errors,[])
     const p=state.players[0]
-    if(mode==='feder'&&p.springAt!=null&&p.springAt!==p.boostAt){
-      const {springAt,base}=p
-      assert.equal(pads[p.last].kind,'spring')
-      await until(()=>state.tick>=springAt+12)
-      assert.match(await h.locator('#ready.gold').innerText(),/Federsprung/)
-      await snap('feder')
-      await until(()=>state.tick>=springAt+37)
-      assert.equal(state.players[0].best,Math.round((base+3.6)*100))
-      return
+    if(p.finish==null&&charged(p,state.tick)&&!p.armed)await host.keyboard.press('Space')
+    if(p.cannon||p.stock)await host.keyboard.press('KeyE')
+    if(mode==='session')for(const [height,name] of zones)if(p.y>=height){
+      zones.delete(height)
+      await snap(name)
     }
-    if(mode==='feder')assert.ok(state.tick<1800,'Keine goldene Feder erreicht')
     const direction=steer(p)
     const key=direction<0?'ArrowLeft':direction>0?'ArrowRight':''
     if(key!==held){
@@ -189,6 +190,7 @@ async function run(){
       held=key
     }
     if(phone){
+      if(state.players[1].cannon)await phone.locator('#action').tap()
       const next=steer(state.players[1])
       if(next!==pressed){
         if(pressed)await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
@@ -198,6 +200,11 @@ async function run(){
         }
         pressed=next
       }
+    }
+    if(mode==='rush'&&p.type==='super'&&state.tick-p.launch>=10){
+      assert.ok(moves.some(m=>m.key==='jump'))
+      await snap('super')
+      return
     }
     if(!shot&&state.tick>500){await snap(mode);shot=true}
     if(phone&&!split&&state.players[1].splits.length){
@@ -211,7 +218,7 @@ async function run(){
     }
     if(!second&&state.tick>2320){await snap(mode+'-mitte');second=true}
     if(mode==='gruppe'&&state.tick>2530){
-      await snap('spielwerk')
+      await snap('moosmond')
       await host.click('#back')
       await host.click('#accept')
       await host.waitForSelector(open)
@@ -227,9 +234,15 @@ async function run(){
   await h.locator('#results').waitFor()
   if(mode==='session'){
     assert.ok(state.players.every(p=>p.best>12000))
+    assert.equal(zones.size,0)
     assert.ok(guestMoves.length>100)
     await h.locator('#details').waitFor()
-    while(await h.locator('#nextAward').isVisible())await h.locator('#nextAward').click()
+    const awards=state.report.awards.length
+    if(awards)for(let step=0;step<=awards;step++){
+      await h.locator('#nextAward:enabled').click()
+      await until(()=>state.report.step>step)
+      await sleep(500)
+    }
     await host.waitForSelector('#seriesStart:visible')
     await snap('session-punkte')
     await host.click('#seriesStart')

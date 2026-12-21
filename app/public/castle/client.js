@@ -1,6 +1,7 @@
 import {settings,botLevels,heroes,heroColor,mana,cooldown,attributes,aimed,buildings,tech,limit,unlocked,upgrade,goods,curses,nextXP,mobs,distance,blocked,equipment,gearSlots,mastery,counters,waveFor,bossPath,roles,crossroad} from './rules.js'
 import {Field,preview,ready} from './field.js'
 import {builderAudio} from './construction.js'
+import {heroAudio} from './voices.js'
 import {pick,resolve,context,cursors,same} from './selection.js'
 import {spriteRow} from './motion.js'
 import {buildSite,range,mapFor} from './rules.js'
@@ -9,8 +10,18 @@ const $=s=>document.getElementById(s)
 const bindings=parent.PARTY?.keys
 const keyName=code=>(bindings?.label('castle',code)||code.replace(/^Key|^Digit/,'')).split(' / ')[0].replaceAll('&','&amp;').replaceAll('<','&lt;')
 let ws,room,state,h,t,field,tab=0,mode,selected,panel='',toastTimer,drag=false
-let sound,output,construction,muted=false,beat=0
-const send=(type,data={})=>{if(!room?.watch&&ws.readyState===1)ws.send(JSON.stringify({type,...data}))}
+let sound,output,construction,voices,muted=false,beat=0
+function acknowledge(action){
+ if(!muted&&!room.watch&&!state.winners&&t.hp&&!h.dead&&ownSelected())voices?.say(h.k,action)
+}
+const send=(type,data={})=>{
+ if(room?.watch||ws.readyState!==1)return
+ ws.send(JSON.stringify({type,...data}))
+ if(type==='move'||type==='attack'){
+  field.markOrder(type,data)
+  acknowledge(type==='attack'||data.attack?'attack':'move')
+ }
+}
 function toast(msg){
  clearTimeout(toastTimer);$('toast').hidden=false;$('toast').textContent=msg
  toastTimer=setTimeout(()=>$('toast').hidden=true,2800)
@@ -28,6 +39,7 @@ function unlock(){
   output=sound.createGain()
   output.connect(sound.destination)
   construction=builderAudio(sound,output)
+  voices=heroAudio(sound,output)
  }
  if(sound.state==='suspended')sound.resume()
 }
@@ -137,6 +149,7 @@ function connect(){
  if(!parent.PARTY)return location.replace('/?spiel=castle')
  ws=parent.PARTY.gameSocket(window)
  ws.onclose=e=>{
+  voices?.stop()
   if([4001,4002,4003,4004].includes(e.code)){toast(e.reason);return}
   toast('Verbindung unterbrochen …');setTimeout(connect,1100)
  }
@@ -144,6 +157,7 @@ function connect(){
   const m=JSON.parse(e.data)
   if(m.type==='error')return toast(m.message)
   if(m.type==='report'){
+   voices?.stop()
    close()
    return report(m,room,h.slot,send,note)
   }
@@ -153,6 +167,7 @@ function connect(){
    if(!waiting)$('mapPreview').close()
    $('setup').hidden=!waiting;$('match').hidden=waiting
    if(waiting){
+    voices?.stop()
     stopReport()
     if(field){
      for(const id of ['top','actions','status','bag'])html(id,'')
@@ -169,6 +184,7 @@ function connect(){
    if(!muted&&!m.winners)construction?.(t?.buildings,m.team.buildings,room.id)
    state=m;t=m.team;h=t.heroes.find(a=>a.id===room.id)
    if(!h)return
+   if(h.dead||!t.hp||m.winners||room.watch)voices?.stop()
    $('hud').inert=!!room.watch
    if(t.fx.some(f=>f.type==='level'))note(880,.7,.08)
    else if(t.fx.some(f=>f.type==='blood'))note(64,.27,.12,'sawtooth')
@@ -339,6 +355,7 @@ function act(cmd,shift=false){
  if(key==='open')return open(arg)
  if(key==='sound'){
   muted=!muted
+  if(muted)voices?.stop()
   if(output)output.gain.setTargetAtTime(muted?0:1,sound.currentTime,.005)
  }
  if(key==='close'||key==='hero'||key==='reset'||key==='home')close()
@@ -346,6 +363,7 @@ function act(cmd,shift=false){
  if(key==='hero'){
   if(ownSelected())field.center(h)
   selected={kind:'heroes',id:h.id}
+  acknowledge('select')
  }
  if(key==='home')field.center(h)
  if(key==='equip')send(key,{i,b:t.buildings.find(o=>o.k===15)?.id})
@@ -430,6 +448,7 @@ $('world').onmousedown=e=>{
   if(mode.type!=='build'||mode.i>=13||!(mode.repeat||e.shiftKey))close()
  }else{
   close();selected=target
+  if(e.detail!==2)acknowledge('select')
   if(e.detail===2&&target)field.center(resolve(target,t,field.map))
  }
  hud()

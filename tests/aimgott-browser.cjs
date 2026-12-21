@@ -266,7 +266,8 @@ async function mapRun(url,phone){
   // checked deterministically without injecting shots into a multiplayer game.
   const page=await browser.newPage({viewport:{width:1280,height:660}})
   await page.goto(url+'aimgott/game.css')
-  await page.setContent('<link rel="stylesheet" href="/aimgott/game.css"><div id="viewport" style="height:100vh"><div id="world"><div id="camera"></div></div><canvas id="range"></canvas></div>')
+  const hud=await game.locator('#effects,#activation').evaluateAll(nodes=>nodes.map(node=>node.outerHTML).join(''))
+  await page.setContent('<link rel="stylesheet" href="/aimgott/game.css"><div id="viewport" style="height:100vh"><div id="world"><div id="camera"></div></div><canvas id="range"></canvas>'+hud+'</div>')
   const checks=await page.evaluate(async keys=>{
     const {RangeView,projectAim}=await import('/aimgott/range-view.js')
     const {DISTANCES}=await import('/aimgott/geometry.js')
@@ -346,6 +347,27 @@ async function mapRun(url,phone){
     state.now=player.debuff.until
     draw()
     if(view.centerAim.x!==.5||view.centerAim.y!==.5)throw Error('Sway did not end')
+    const {effectTimers}=await import('/aimgott/perk-view.js')
+    const {BUFFS,ATTACKS}=await import('/aimgott/perks.js')
+    const banner=document.getElementById('activation')
+    Object.assign(players[1],{name:'Bot 2',ink:'rgb(130, 212, 255)'})
+    for(const kind of [...BUFFS,...ATTACKS]){
+      player.buff=player.debuff=null
+      if(BUFFS.includes(kind))player.buff=status(kind)
+      else player.debuff={...status(kind),sourceId:players[1].id}
+      effectTimers(player,{players,now})
+      const by=banner.querySelector('bdi')
+      if(player.buff?by:by?.textContent!=='Bot 2'||by.style.color!==players[1].ink)
+        throw Error('Wrong sabotage source for '+kind)
+      if(banner.hidden||banner.querySelector('strong').textContent!==ITEMS[kind].name||!banner.querySelector('p').textContent)
+        throw Error('Effect description missing for '+kind)
+    }
+    player.buff={...status('eagle'),start:900}
+    effectTimers(player,{players,now:3200})
+    if(!banner.hidden||document.querySelectorAll('#effects div:not([hidden])').length!==2)
+      throw Error('Overlapping status timers')
+    effectTimers(undefined,{players,now:3200})
+    if(document.querySelector('#effects div:not([hidden])'))throw Error('Spectator received personal status')
     return tested
   },keys)
   assert.deepEqual(errors,[])
@@ -392,6 +414,7 @@ async function customRun(phone){
   await game.locator('[data-mode=custom]').click()
   await wait(()=>other.custom?.goal===1,'restore custom settings')
   await phone.locator('#openRules').tap()
+  await readyAll(browser)
   await game.locator('#start').click()
   await phone.locator('#customRules').waitFor({state:'hidden'})
   await wait(()=>state.extra?.kind==='magnet'&&other.target,'configured power')
@@ -404,6 +427,51 @@ async function customRun(phone){
   assert.deepEqual(errors,[])
   console.log('PASS custom rules, host editing, guest view, selected powers, score and unlock')
 }
+async function effectRun(phone,kind){
+  await game.locator('[data-mode=custom]').click()
+  await game.locator('#openRules').click()
+  for(const box of await game.locator('#ruleGroups input[type=checkbox]:not([value='+kind+'])').all())await box.uncheck()
+  await game.locator('#applyRules').click()
+  await wait(()=>other.custom?.enabled.length===1,'one selected effect')
+  await readyAll(browser)
+  await game.locator('#start').click()
+  await wait(()=>other.extra?.kind===kind,'selected effect')
+  await phone.locator('#extra:visible').waitFor()
+  const b=await phone.locator('#extra').boundingBox()
+  await guest.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+  const outgoing=kind==='smoke'
+  const recipient=outgoing?game:phone
+  const timer=recipient.locator(outgoing?'#debuff':'#buff')
+  const banner=recipient.locator('#activation')
+  await banner.waitFor()
+  assert.equal(await banner.getAttribute('data-effect'),outgoing?'debuff':'buff')
+  assert.match(await banner.locator('p').textContent(),outgoing?/Rauch/:/30 %/)
+  assert.equal(await timer.getAttribute('data-kind'),kind)
+  const first=await timer.locator('time').textContent()
+  assert.match(first,/\d+,\d s/)
+  if(outgoing){
+    await phone.locator('#activation[data-effect=attack]').waitFor()
+    const shooter=other.players[1]
+    assert.equal(state.players[0].debuff.sourceId,shooter.id)
+    for(const source of [banner.locator('bdi'),timer.locator('bdi'),phone.locator('#activation bdi')]){
+      assert.equal(await source.textContent(),shooter.name)
+      assert.ok(await source.evaluate((el,color)=>!el.translate&&
+        getComputedStyle(el).color.replaceAll(' ','')===parent.PARTY.playerInk(color),shooter.color))
+    }
+    assert.ok(await phone.locator('#attack').isVisible())
+    assert.ok(await phone.locator('#debuff').isHidden())
+  }else assert.ok(await game.locator('#activation').isHidden())
+  await sleep(420)
+  await Promise.all([snap(host,kind+'-host'),snap(guest,kind+'-phone')])
+  assert.notEqual(await timer.locator('time').textContent(),first)
+  await banner.waitFor({state:'hidden',timeout:2400})
+  assert.ok(await timer.isVisible())
+  if(outgoing)assert.equal(await timer.locator('bdi').textContent(),other.players[1].name)
+  await timer.waitFor({state:'hidden'})
+  assert.ok(await phone.locator('#attack').isHidden())
+  assert.deepEqual(errors,[])
+  console.log('PASS activation, recipients, timer and expiry',kind)
+}
 async function powerRun(phone){
   for(const mode of ['arcade','chaos','escalation']){
     await game.locator('[data-mode='+mode+']').click()
@@ -413,6 +481,7 @@ async function powerRun(phone){
   await wait(()=>other.map==='random','random maps')
   await snap(host,'powers')
   await snap(guest,'powers-mobile')
+  await readyAll(browser)
   await game.locator('#start').click()
   await phone.locator('#goal').waitFor()
   await wait(()=>state.goal===5&&other.goal===5,'five point goal')
@@ -488,6 +557,7 @@ async function run(){
   assert.ok(await phone.locator('[data-map=kasbah]').isDisabled())
   if(process.argv.includes('--maps'))return mapRun(url,phone)
   if(process.argv.includes('--custom'))return customRun(phone)
+  if(process.argv.includes('--effects'))return effectRun(phone,process.argv.includes('--sabotage')?'smoke':'eagle')
   if(process.argv.includes('--powers'))return powerRun(phone)
   const shuffle=process.argv.includes('--random')
   if(shuffle){

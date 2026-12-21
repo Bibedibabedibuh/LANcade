@@ -1,4 +1,3 @@
-// A mechanical waltz, with a second tuned partial for the plucked steel tines.
 export function musicBox(){
   let ac,master,enabled=true,melody=true,next=0,i=0
   function unlock(){
@@ -21,12 +20,17 @@ export function musicBox(){
     osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+length+.01)
   }
   function cue(id){
-    const tones={hop:[540],spring:[440,880],ready:[740,988],boost:[390,780,1170],crack:[147,82],save:[220,330,440],
-      end:[523,660,784,1047,1319],horn:[175,165,175],count:[440],go:[880],last:[880,880,1175]}
-    tones[id]?.forEach((f,j)=>note(f,j*.085,id==='hop'?.1:.29,.21,id==='horn'||id==='crack'?'sawtooth':'triangle'))
+    const phrase={gem:[880,1320],warn:[392,294]}[id]
+    if(phrase&&ac&&enabled){
+      next=ac.currentTime+.38+.07*phrase.length
+      phrase.forEach((f,j)=>{note(f,j*.07,.54,.29);note(f*2.01,j*.07,.21,.066)})
+      return
+    }
+    const tones={hop:[440,660],ready:[740,988],boost:[390,780,1170],crack:[147,82],save:[220,330,440],
+      end:[523,660,784,1047,1319],count:[440],go:[880],last:[880,880,1175]}
+    tones[id]?.forEach((f,j)=>note(f,j*.085,id==='hop'?.1:.29,.21,id==='crack'?'sawtooth':'triangle'))
   }
-  const score=[12,19,24,28,26,19,9,16,24,28,31,28,5,12,17,21,24,21,7,14,19,23,26,19,
-               12,19,24,31,28,24,4,11,16,23,28,23,5,12,17,21,19,17,7,14,23,26,19,14]
+  const score=[12,19,21,24,16,19,9,16,19,24,28,21,5,12,17,19,24,26,7,14,19,23,26,19]
   function play(last){
     if(!ac||!enabled||!melody||ac.currentTime<next)return
     const n=score[i%score.length],f=220*2**(n/12)

@@ -227,12 +227,37 @@ function ordnance(c,kind,x,y,time){
   box(c,x,y+h-3,1,3,col+'8c')
   if(kind===8||kind===7)glow(c,x,y,12,col)
 }
+// Retarget from the current position, even halfway through a HUD slide.
+const slideMs=240
+function slideTo(slide,target,now){
+  if(!slide)return {from:target,target,start:now,position:target}
+  const t=(now-slide.start)/slideMs
+  const position=t>=1?slide.target:slide.from+(slide.target-slide.from)*fadeOpacity(t)
+  return target===slide.target?{...slide,position}:{from:position,target,start:now,position}
+}
 // Hit areas and drawing share one layout, including the compact two-column roster.
 export function rankCell(i,open,count){
   const compact=open&&count>5
   const height=open?12:Math.min(20,Math.floor(168/count))
   return {x:W+7+(compact&&i>=6?82:0),y:147+(compact?i%6:i)*height,
     width:compact?80:162,height,compact}
+}
+export function rankLayout({rows,world},open,now=0,previous=[]){
+  const cells=rows.map((a,i)=>{
+    const cell=rankCell(i,open,rows.length)
+    const old=previous.find(c=>c.slot===a.slot)
+    // Opening the controls changes the grid, not the pilots' standings.
+    const prev=old?.height===cell.height&&old.width===cell.width?old:null
+    const horizontal=slideTo(prev?.horizontal,cell.x,now)
+    const vertical=slideTo(prev?.vertical,cell.y,now)
+    const moving=horizontal.position!==cell.x||vertical.position!==cell.y
+    return {...cell,x:horizontal.position,y:vertical.position,horizontal,vertical,moving,slot:a.slot,i}
+  })
+  // Keep the local pilot in front and the other layers stable during reversals.
+  return cells.sort((a,b)=>Number(a.slot===world.slot)-Number(b.slot===world.slot)||a.slot-b.slot)
+}
+export function rankAt(cells,x,y){
+  return cells.findLast(c=>x>=c.x&&x<c.x+c.width&&y>=c.y&&y<c.y+c.height)?.slot
 }
 function ui(c,state,p,target,keys){
   const box=hudBox
@@ -289,37 +314,6 @@ function ui(c,state,p,target,keys){
   label(c,'#  LV PILOT',x,143,frost,9)
   label(c,compact?'#  LV PILOT':({survival:'STRECKE',team:'TEAM',boss:'BOSSE'})[s.mode]||'PUNKTE',
     compact?x+82:630,143,frost,9,compact?'left':'right')
-  const max=Math.max(1,...rows.map(a=>a.distance))
-  rows.forEach((a,i)=>{
-    const {x:l,y,width,height}=rankCell(i,keys,rows.length)
-    const mine=a.id===p.id,focus=a.id===target&&!a.lock&&!a.dead
-    box(c,l,y,width,height-1,mine?'#174158':focus?'#513724':i%2?'#101e2e':'#142536')
-    const color=pilotColor(a)
-    box(c,l,y,2,height-1,color)
-    if(s.mode==='team')box(c,l+width-2,y,2,height-1,a.team?pink:aqua)
-    const baseline=y+(keys?9:height<17?8:10)
-    label(c,a.rank,l+4,baseline,frost,9)
-    const wait=a.lock>0?a.lock+'s':a.lock?'AKT':a.dead?'KO':''
-    box(c,l+17,baseline-8,14,9,'#081220')
-    label(c,levelNumber(a.stage),l+24,baseline,ink,9,'center')
-    if(focus)label(c,'›',l+31,baseline,amber,8)
-    const end=l+(compact?width-4:101)
-    const room=(wait?end-22:compact?end:l+width-10-String(a.value).length*6.3)-(l+36)
-    const chars=Array.from(a.name??'')
-    const limit=Math.max(1,Math.floor(room/5))
-    const name=chars.length>limit&&a.bot>=0?a.name.replace('KI ','K').slice(-limit):chars.slice(0,limit).join('')
-    label(c,name,l+36,baseline,pilotInk(color),keys?9:10,'left',room/Math.max(1,Array.from(name).length))
-    if(wait){
-      box(c,end-20,baseline-8,20,9,'#301e31')
-      label(c,wait,end-1,baseline,pink,9,'right')
-    }
-    if(!compact)label(c,a.value,630,baseline,ink,10,'right')
-    if(!keys){
-      const unit=Math.min(1,(height-9)/9),track=y+height-1-5*unit
-      box(c,l+3,track,156*a.distance/max,1,color+'90')
-      for(const d of state.marks[a.slot])deathMark(c,l+6+Math.min(1,d/max)*150,track,unit)
-    }
-  })
   if(keys){
     const top=329-keys.length*10.8
     box(c,x-3,top-1,162,1,'#597080')
@@ -355,6 +349,43 @@ function ui(c,state,p,target,keys){
     for(let j=0;j<total;j++)box(c,left+4+j*step,354,step-2,2,j<level?color:on?'#bc7931':'#34465a')
     left+=widths[i]
   })
+}
+// Between game snapshots only the standings need to be repainted for a slide.
+export function drawRanks(c,state,target,keys,cells=rankLayout(state,keys)){
+  const {rows,settings:s}=state,box=hudBox
+  const max=Math.max(1,...rows.map(a=>a.distance))
+  box(c,W+7,147,162,keys?72:168,'#10121b')
+  for(const {i,x:l,y,width,height,compact} of cells){
+    const a=rows[i]
+    const mine=a.slot===state.world.slot,focus=a.id===target&&!a.lock&&!a.dead
+    box(c,l,y,width,height-1,mine?'#174158':focus?'#513724':i%2?'#101e2e':'#142536')
+    box(c,l,y+height-1,width,1,'#10121b')
+    const color=pilotColor(a)
+    box(c,l,y,2,height-1,color)
+    if(s.mode==='team')box(c,l+width-2,y,2,height-1,a.team?pink:aqua)
+    const baseline=y+(keys?9:height<17?8:10)
+    label(c,a.rank,l+4,baseline,frost,9)
+    const wait=a.lock>0?a.lock+'s':a.lock?'AKT':a.dead?'KO':''
+    box(c,l+17,baseline-8,14,9,'#081220')
+    label(c,levelNumber(a.stage),l+24,baseline,ink,9,'center')
+    if(focus)label(c,'›',l+31,baseline,amber,8)
+    const end=l+(compact?width-4:101)
+    const room=(wait?end-22:compact?end:l+width-10-String(a.value).length*6.3)-(l+36)
+    const chars=Array.from(a.name??'')
+    const limit=Math.max(1,Math.floor(room/5))
+    const name=chars.length>limit&&a.bot>=0?a.name.replace('KI ','K').slice(-limit):chars.slice(0,limit).join('')
+    label(c,name,l+36,baseline,pilotInk(color),keys?9:10,'left',room/Math.max(1,Array.from(name).length))
+    if(wait){
+      box(c,end-20,baseline-8,20,9,'#301e31')
+      label(c,wait,end-1,baseline,pink,9,'right')
+    }
+    if(!compact)label(c,a.value,630,baseline,ink,10,'right')
+    if(!keys){
+      const unit=Math.min(1,(height-9)/9),track=y+height-1-5*unit
+      box(c,l+3,track,156*a.distance/max,1,color+'90')
+      for(const d of state.marks[a.slot])deathMark(c,l+6+Math.min(1,d/max)*150,track,unit)
+    }
+  }
 }
 function message(c,a,b){
   const box=hudBox
@@ -636,7 +667,7 @@ function ghosts(c,hud,rows,p,target,dx,motion){
     }
   }
 }
-export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null){
+export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,rankCells){
   if(hud!==c)hud.clearRect(0,0,hud.canvas.width,hud.canvas.height)
   const {world:w,rows,time}=state,p=rows.find(a=>a.slot===w.slot)
   const dx=cameraOffset(p.x)
@@ -794,6 +825,7 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null){
   if(hud!==c)hud.restore()
   sideRails(c)
   overlay(hud,state,p,target,keys,dx)
+  drawRanks(hud,state,target,keys,rankCells)
 }
 const debuffText=['Steuerung umgekehrt','Waffen blockiert','Gegner im Anflug','Tempo -52 %','Upgrade verloren','Sicht eingeschränkt','Zielverfolgung','Extras weichen aus','Träge Steuerung']
 const secondsLeft=left=>(Math.ceil(left*10-1e-8)/10).toFixed(1).replace('.',',')+' s'
@@ -924,14 +956,14 @@ function spreadArrows(group,previous){
     m.radius=Math.min(5,Math.floor(Math.min(m.pin-left,right-m.pin)/2)-1)
   }
 }
-// Swap the entire caption at the visible crossing, including the distance.
-// The two borders have independent, fixed horizontal slots.
+// The visible arrow order determines the destination slots on each border.
 function orderCaptions(markers){
   markers.sort((a,b)=>Number(b.ahead)-Number(a.ahead)||a.pin-b.pin||a.a.slot-b.a.slot)
   let index=0
   for(const [i,m] of markers.entries()){
     if(i&&markers[i-1].ahead!==m.ahead)index=0
     m.x=m.left+index++*m.pitch
+    m.captionX=m.x
   }
 }
 export function edgeMarkers(rows,p,team,previous,{elapsed,now,ghostMotion}={}){
@@ -954,7 +986,7 @@ export function edgeMarkers(rows,p,team,previous,{elapsed,now,ghostMotion}={}){
       }
       if(!live&&!level)continue
       const gap=live?Math.abs(delta):old.gap
-      group.push({a,ahead,live,level,alpha:fadeOpacity(level),gap,pin:round(a.x+dx)})
+      group.push({a,ahead,live,level,alpha:fadeOpacity(level),gap,pin:round(a.x+dx),entered:old?.entered??now??0})
     }
     if(!group.length)continue
     // Reserve outgoing labels until fully transparent, even in a full lobby.
@@ -984,6 +1016,14 @@ export function edgeMarkers(rows,p,team,previous,{elapsed,now,ghostMotion}={}){
   orderCaptions(markers)
   return markers
 }
+// Track the centre when the number of labels changes.
+function slideCaption(m,prev,state,now){
+  const target=m.x+m.width/2
+  state.slide=slideTo(prev?.slide,target,now)
+  const center=state.slide.position
+  m.captionX=Math.max(0,Math.min(W-m.width,center-m.width/2))
+  return center!==target
+}
 // Follow the separated positions by pilot, independent of caption order.
 // Two cascaded 32 ms filters give a smooth start and stop at any refresh rate.
 export function animateArrows(motion,markers,now){
@@ -1004,9 +1044,17 @@ export function animateArrows(motion,markers,now){
     if(!live||level<1)moving=true
     next.set(key,{goal,lead,pin:m.pin,level,live,gap})
   }
+  orderCaptions(markers)
+  for(const m of markers){
+    if(!Number.isFinite(m.x))continue
+    const key=edgeKey(m.a.slot,m.ahead)
+    const prev=elapsed>=0&&elapsed<250?motion.pilots?.get(key):null
+    const state=next.get(key)
+    state.entered=m.entered
+    if(slideCaption(m,prev,state,now))moving=true
+  }
   motion.time=now
   motion.pilots=next
-  orderCaptions(markers)
   return moving
 }
 // Rasterize one span per physical scanline to keep shallow lines continuous.
@@ -1026,14 +1074,14 @@ function connector(c,pin,anchor,ahead,color){
 }
 function drawTriangles(c,group,ahead){
   const centers=separatedCenters(group,1)
-  for(const [i,{a,radius,x,name,advance,alpha}] of group.entries()){
+  for(const [i,{a,radius,captionX,name,advance,alpha}] of group.entries()){
     c.save()
     c.globalAlpha=alpha
     const pin=centers[i]
     const color=pilotColor(a)
     const left=i?(centers[i-1]+pin+1)/2:0
     const right=i+1<group.length?(pin+centers[i+1]+1)/2:W
-    const anchor=x+3+Array.from(name).length*advance/2
+    const anchor=captionX+3+Array.from(name).length*advance/2
     connector(c,pin,anchor,ahead,color)
     hudBox(c,anchor-1.5,ahead?17:18,3,1,color)
     for(let j=0;j<=6;j++){
@@ -1067,9 +1115,13 @@ export function drawBorders(borders,state,motion,now,ghostMotion){
     const count=group.filter(m=>m.live).length
     label(c,count,631,23,count?ink:'#506d86',14,'right')
     const y=ahead?1:18
-    for(const {a,x,width,name,metres,size,advance,alpha} of group){
+    // Keep the stacking order stable through a crossing. Newly appearing
+    // cards slide out from behind existing ones as space opens up.
+    const cards=group.slice().sort((a,b)=>b.entered-a.entered||a.a.slot-b.a.slot)
+    for(const {a,captionX:x,width,name,metres,size,advance,alpha} of cards){
       const color=pilotColor(a)
       c.save()
+      hudBox(c,x-1,y,width+2,17,'#08101d')
       c.globalAlpha=alpha*(a.dead?.62:1)
       hudBox(c,x,y,width,17,'#142337')
       hudBox(c,x,y,1,17,color)

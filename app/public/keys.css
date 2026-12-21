@@ -32,18 +32,20 @@
 #keyReset{height:40px}
 #keyDone{margin-left:auto;font-size:16px;border-radius:10px;padding:11px 32px}
 #keyDone:hover{background:#aaffdf}
-@media(max-width:850px){
+@container party (max-width:850px){
   #lobbyKeys span{display:none}
   #lobbyKeys{padding:0 9px;height:40px}
 }
-@media(max-width:660px){
+@container party (max-width:660px){
   #gameKeys span{display:none}
   #gameKeys svg{width:21px}
+  #profile{min-width:0}
+}
+@media(max-width:660px){
   #keySettings{padding:20px 16px 15px}
   #keyGames button{font-size:14px}
   #keyRows>div{gap:5px;font-size:14px}
   #keyRows button{font-size:13px}
-  #profile{min-width:0}
 }
 @media(max-width:540px){
   #keyGames{grid-template-columns:repeat(3,minmax(0,1fr))}

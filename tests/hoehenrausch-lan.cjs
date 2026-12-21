@@ -102,7 +102,7 @@ async function run(n){
   // Drive public inputs from each client's own snapshots, in real time.
   // Stagger the first move to exercise charges and overtaking.
   all[n-1]=resumed
-  const {tower,delta,stable}=await import('../app/public/hoehenrausch/rules.js')
+  const {tower,delta,stable,charged}=await import('../app/public/hoehenrausch/rules.js')
   const route=tower(h.latest.seed).filter(stable)
   all.forEach((c,i)=>{
     let seq=7,last=-1,previous=0
@@ -113,10 +113,12 @@ async function run(n){
       if(p.finish!=null||s.tick<60+i*13)return
       if(p.best<previous)errors.push('Besthöhe gesunken')
       previous=p.best
-      const a=route.find(a=>a.y>p.base)
-      const dx=a?delta(a.x,p.x)-p.vx*Math.abs(p.vx)/88:0
+      const height=p.y+Math.max(0,p.vy)**2/40
+      const a=route.findLast(a=>a.y<=height+.001)
+      const dx=a?delta(a.x,p.x)-p.vx*Math.abs(p.vx)/96:0
+      const key=p.cannon||p.stock?'action':!p.armed&&charged(p,s.tick)?'jump':undefined
       const dir=Math.abs(dx)<.3?0:Math.sign(dx)
-      c.send({type:'move',dir,seq:++seq,round:s.round,tick:s.tick})
+      c.send({type:'move',dir,key,seq:++seq,round:s.round,tick:s.tick})
     }
   })
   await until(()=>all.every(c=>c.latest.phase==='finished'),130000)
@@ -128,7 +130,9 @@ async function run(n){
   }
   assert.ok(final.every(p=>p.online&&!p.dnf&&p.best>12000))
   assert.ok(final.some(p=>p.finish>0))
-  console.log(n+' Plätze · '+final.filter(p=>p.finish).length+' im Ziel · '+final.reduce((s,p)=>s+p.boosts,0)+' Resonanzen · '+(h.latest.tick/60).toFixed(2)+' s · identischer Endstand')
+  assert.ok(final.some(p=>p.boosts>0))
+  assert.ok(final.some(p=>p.uranium>0))
+  console.log(n+' Plätze · '+final.filter(p=>p.finish).length+' im Ziel · '+final.reduce((s,p)=>s+p.uranium,0)+' Uran · '+(h.latest.tick/60).toFixed(2)+' s · identischer Endstand')
 }
 async function test(){
   if(!matrix)return run(12)

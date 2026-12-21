@@ -65,7 +65,9 @@ $('modal').addEventListener('close',()=>{
 $('help').innerHTML=icon('help');$('sound').innerHTML=icon('sound');$('wide').innerHTML=icon('wide')
 $('sound').onclick=()=>{sound=!sound;$('sound').innerHTML=icon(sound?'sound':'mute');tone(540,860,.16,.12)}
 $('wide').hidden=!document.fullscreenEnabled
-$('wide').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>{})}
+$('wide').onclick=party?.toggleFullscreen||(()=>{
+  (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>{})
+})
 const padLayouts={}
 function padDirections(phase,keys,compact){
  const arrows={up:'↑',down:'↓',left:'←',right:'→'}

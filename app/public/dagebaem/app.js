@@ -127,6 +127,7 @@ $("soundBtn").onclick = () => {
   tone(440, 0.15, "triangle");
 };
 $("fullscreenBtn").onclick = async () => {
+  if (party?.toggleFullscreen) return party.toggleFullscreen();
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
     else if ($("stage").requestFullscreen) await $("stage").requestFullscreen();

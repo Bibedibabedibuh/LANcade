@@ -20,8 +20,8 @@ header{border-bottom:1px solid #262940;background:#0b0e1cd9}
 html:lang(en) .language [lang=en],html:lang(de) .language [lang=de]{background:var(--accent);color:#082b2e}
 .accountLanguage{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-right:31px;grid-column:1}
 .accountLanguage #intro{margin:0}
-@media(max-width:540px){.top #status,.top #brand img{display:none}.top #profile{min-width:0;flex-shrink:1}.top .language span{padding:7px 5px}}
-@media(max-width:540px){.top #brand b,.top #lobbyVersion{grid-column:1}.top #brand{grid-template-columns:1fr}}
+@container party (max-width:540px){.top #status,.top #brand img{display:none}.top #profile{min-width:0;flex-shrink:1}.top .language span{padding:7px 5px}}
+@container party (max-width:540px){.top #brand b,.top #lobbyVersion{grid-column:1}.top #brand{grid-template-columns:1fr}}
 @media(max-width:390px){.top #brand b{font-size:24px}.top .grow{display:none}.top #brand{margin-right:auto}.top #profile{padding:4px 6px;font-size:13px}.top #profile .avatar{width:24px}}
 #brand{display:flex;align-items:center;gap:10px}
 #brand img{width:68px}
@@ -180,12 +180,12 @@ nav strong{margin-right:auto;margin-left:12px;font:700 19px var(--head);letter-s
 #audience.watching{background:#153942;color:var(--accent)}
 #audience svg{width:18px}
 #audience b:not(:empty){border-radius:6px;background:#ffffff20;padding:2px 5px;font-variant-numeric:tabular-nums}
-@media(max-width:850px){
+@container party (max-width:850px){
   #audience:not([hidden])~#share{font-size:0;gap:0}
   #audience:not(.watching) span{display:none}
   #playing:has(~#audience:not([hidden])){display:none}
 }
-@media(max-width:520px){
+@container party (max-width:520px){
   #audience{font-size:12px;padding:0 6px;gap:4px}
   #audience:not([hidden])~#gameKeys span,#audience:not([hidden])~#scoreButton span{display:none}
   nav:has(#audience:not([hidden])) button{padding-inline:4px}
@@ -236,9 +236,9 @@ body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 #serverBar #guestAddress b{color:var(--accent)}
 #licences{width:min(90vw,780px)}
 #licences pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60dvh;overflow:auto;font-size:13px}
-@media(max-width:940px){#serverBar #serverNetwork,#serverVersion{display:none}#serverBar .wrap{gap:12px}}
-@media(max-width:720px){#serverBar #hostAddress,#serverBar #guestAddress span{display:none}}
-@media(max-width:480px){#serverBar #serverGuests{display:none}}
+@container party (max-width:940px){#serverBar #serverNetwork,#serverVersion{display:none}#serverBar .wrap{gap:12px}}
+@container party (max-width:720px){#serverBar #hostAddress,#serverBar #guestAddress span{display:none}}
+@container party (max-width:480px){#serverBar #serverGuests{display:none}}
 #support{width:min(570px,94%)}
 #wifiActions{display:flex;gap:10px}
 .wifiAction{color:var(--accent);border-color:#3a776c;background:#183338}
@@ -268,7 +268,7 @@ body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 #wifiFooter{display:flex;align-items:center;gap:16px;border-top:1px solid #3c435f;padding-top:16px}
 #wifiFooter span{font-size:14px;color:var(--sub);line-height:1.35;max-width:380px;margin-right:auto}
 #wifiFooter button{flex-shrink:0}
-@media(max-width:850px){
+@container party (max-width:850px){
 .title{flex-wrap:wrap}
 #wifiActions{order:1;flex-basis:100%}
 #wifiActions button{flex:1}
@@ -277,7 +277,7 @@ body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 .top{height:65px}.title{margin:13px 0}.title h1{font-size:41px}#people{min-height:155px;padding-top:34px;gap:5px}.person .avatar{width:59px}.person b{font-size:13px}.section{margin:15px 0 13px}.section h2{font-size:28px}
 #invites{gap:6px;padding:13px 7px}.qrBox{width:151px}.art{max-height:192px}.bottom{padding:5px 15px 14px}.facts{margin-bottom:13px}footer{margin:13px 0}
 }
-@media(min-width:1041px) and (max-width:1220px){
+@container party (min-width:1041px) and (max-width:1220px){
 .games{gap:12px}
 .facts{font-size:15px}
 .bottom{padding-inline:13px}
@@ -285,7 +285,7 @@ body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 #invites h2{font-size:23px}
 #invites p{font-size:14px}
 }
-@media(max-width:1040px){
+@container party (width < 1041px){
 #brand{display:grid;grid-template-columns:auto auto;row-gap:0}
 #brand img{grid-row:1/3}
 #lobbyVersion{grid-column:2;margin-left:2px;font-size:12px;line-height:1.1}
@@ -306,10 +306,15 @@ body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 .section{flex-wrap:wrap;gap:6px 14px}
 #hint{font-size:14px}
 }
-@media(max-width:660px){
+@container party (max-width:740px){
+.top{gap:8px}
+#brand img{width:48px}
+#brand b{font-size:30px}
+}
+@container party (max-width:660px){
 #brand img{width:48px}#brand{column-gap:5px}#brand b{font-size:30px}
 .top{height:62px;gap:9px}
-#profile{height:40px;padding:4px 8px;gap:5px;max-width:42vw}
+#profile{height:40px;padding:4px 8px;gap:5px;max-width:42cqw}
 #profile svg,#other{display:none}
 #profile .avatar{width:29px}
 #status svg{width:18px}
@@ -348,10 +353,17 @@ article.card{flex-direction:row;border-radius:14px;min-height:130px}
 #invites p,#tip,footer .subtle{font-size:13px}
 .qrBox{width:100px}
 .address,.subtle{font-size:13px;gap:3px}
-dialog{padding:23px}
 #wifiActions{gap:7px}
 #wifiActions .soft{font-size:14px;padding:9px 5px;gap:5px}
 #wifiActions svg{width:16px}
+nav{height:40px;font-size:14px}
+nav button{padding:0 6px;gap:5px}
+nav strong{font-size:16px;margin-left:6px}
+nav svg{width:17px}
+footer{flex-wrap:wrap}
+}
+@media(max-width:660px){
+dialog{padding:23px}
 #wifiDialog{padding:18px}
 #wifiCards{grid-template-columns:1fr;gap:12px}
 #wifiCards img{width:min(100%,240px);margin:10px auto}
@@ -359,11 +371,6 @@ dialog{padding:23px}
 #wifiCards h3{font-size:23px}
 #wifiFooter{flex-direction:column-reverse;gap:10px}
 #wifiFooter button{width:100%}
-nav{height:40px;font-size:14px}
-nav button{padding:0 6px;gap:5px}
-nav strong{font-size:16px;margin-left:6px}
-nav svg{width:17px}
-footer{flex-wrap:wrap}
 }
 @media(max-height:500px){
 nav{height:36px;font-size:14px}

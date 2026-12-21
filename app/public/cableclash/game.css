@@ -62,14 +62,57 @@ meter{width:7cqw;accent-color:var(--signal)}
 #eligible{font-size:.83em;color:var(--signal)}
 #countdown{top:50%;transform:translate(-50%,-50%);font:900 6cqw var(--lc-display);color:var(--signal);border:2px solid}
 #message{top:6%;font-size:clamp(13px,1.25cqw,30px);color:var(--lc-gold)}
-#table{position:absolute;inset:0 auto 0 50%;transform:translateX(-50%);margin:auto;width:min(400px,90%);height:fit-content;max-height:98%;background:#070e20f5;border:1px solid #6987a5;overflow:auto;padding:12px;border-radius:12px;touch-action:pan-y}
+#table{position:absolute;inset:0 auto 0 50%;transform:translateX(-50%);margin:auto;width:min(430px,90%);height:fit-content;max-height:98%;background:#070e20f5;border:1px solid #6987a5;overflow:auto;padding:12px;border-radius:12px;touch-action:pan-y}
 .row{display:flex;align-items:center;gap:12px;padding:4px 8px;font-size:16px}
 .row.mine{color:var(--signal);background:#184048}
+.position,.score,.cableLength{font-variant-numeric:tabular-nums;font-weight:800;text-align:right}
+.cableLength{color:#a6d9fc}
+#table .cableLength small{margin-right:.4em;font-weight:600}
+#table .score{min-width:3.3em}
+@media(max-width:480px){
+ #table{padding:5px;width:98%}
+ #table .row{padding:4px 2px;gap:4px;font-size:13px}
+}
+.position{width:1.35em;color:#a6c8df}
+[data-place="1"] .position{color:#ffcf51}
+[data-place="2"] .position{color:#e6effc}
+[data-place="3"] .position{color:#ff9e68}
+#table .score:after{content:" P."}
+/* Dock on the case next to the playable area, independently of the enlarged list. */
+#highscores{
+  --offset:min(37.6vw,66.84dvh);
+  position:absolute;left:calc(50% + var(--offset));top:50%;transform:translateY(-50%);
+  width:min(270px,49.5vw - var(--offset));container-type:inline-size;
+  background:#0b1525f7;border:2px solid var(--wire);border-radius:10px;
+  box-shadow:0 3px 12px #020711aa;overflow:hidden;font-variant-numeric:tabular-nums
+}
+#highscores header{display:flex;align-items:center;gap:2%;padding:0 2%;height:min(24cqw,7dvh);background:#192d44;border-bottom:1px solid #43627d}
+#highscores svg{width:10cqw;flex:none;max-height:70%;fill:none;stroke:var(--lc-gold);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#highscores h2{margin-right:auto;color:var(--lc-ink);font:800 min(9cqw,3.8dvh)/1 var(--lc-display);text-transform:uppercase}
+#highscores header small{font:700 min(6.2cqw,2.1dvh)/1 var(--lc-display);text-transform:uppercase;color:#a6d9fc}
+#highscores header small:last-child{color:var(--lc-gold)}
+#highscores header small,#scoreRows .cableLength,#scoreRows .score{flex:0 0 17%;text-align:center}
+#scoreRows{display:grid;grid-auto-columns:minmax(0,1fr);margin:0;padding:0;list-style:none}
+#scoreRows .row{gap:2%;height:min(21cqw,5.25dvh);padding:0 2%;font-size:min(8.7cqw,2.52dvh);border-bottom:1px solid #263952}
+#scoreRows b{font:700 .95em var(--lc-display)}
+#scoreRows .cableLength small{display:none}
+#scoreRows .position{width:1.13em}
+#scoreRows .cableLength{background:#1b334d;border-radius:.28em;line-height:1.22}
+#scoreRows .row:last-child{border-bottom:0}
+#scoreRows .marker{width:1.14em;height:1.14em;font-size:1em;border-radius:.28em}
+#scoreRows .score{color:var(--lc-gold);font:800 1.16em/1 var(--lc-display)}
+#scoreRows .mine{box-shadow:inset 3px 0 var(--signal)}
+#scoreRows .mine .score{color:var(--signal)}
+#scoreRows [data-place=""]{opacity:.65}
+@container (max-width:180px){
+  #scoreRows .lc-portrait{display:none!important}
+}
 #touch{display:none}
 @media (pointer:coarse),(max-width:950px){
- #case{width:min(100vw,193dvh);height:100dvh;aspect-ratio:auto;background-size:cover}
- #board{width:70%;height:76%}
- .rail{width:71%;height:9%;font-size:max(13px,1.8cqw)}
+ #case{width:100vw;height:100dvh;aspect-ratio:auto;background-size:cover}
+ #board{height:76%}
+ .rail,#board{width:min(62vw,135dvh);margin-right:7vw}
+ .rail{height:9%;font-size:max(13px,1.8cqw)}
  .rail small{font-size:max(10px,1.2cqw)}
  .badge,#rank{width:auto}
  .badge strong{font-size:2.55cqw}
@@ -80,8 +123,13 @@ meter{width:7cqw;accent-color:var(--signal)}
  #arrows{position:fixed;left:1vw;bottom:7vh;display:grid;grid-template-columns:repeat(2,6.6vw);gap:3px}
  #arrows button,#touchDrop{font-size:24px;background:#132742f5;color:white;min-height:43px;border:2px solid #b2d8ec}
  #arrows button:first-child,#arrows button:last-child{grid-column:span 2;justify-self:center;width:7vw}
- #touchDrop{position:fixed;right:1.2vw;bottom:14vh;width:12vw;aspect-ratio:1;border-radius:50%;background:var(--signal);color:#0b2133;font-size:clamp(15px,2.1vw,30px);white-space:pre-line}
+ #touchDrop{position:fixed;right:calc(11vw - min(6vw,11dvh));bottom:2dvh;width:min(12vw,22dvh);aspect-ratio:1;border-radius:50%;background:var(--signal);color:#0b2133;font-size:clamp(15px,2.1vw,30px);white-space:pre-line}
  #touchDrop:disabled{opacity:.85;background:#283950;color:#fff}
+ #highscores{left:auto;right:.7vw;width:20.6vw;top:2dvh;transform:none;border-width:1px}
+ #highscores header{height:7dvh}
+ #highscores h2{font-size:min(9cqw,5dvh)}
+ #highscores header small{font-size:min(6.2cqw,3.3dvh)}
+ #scoreRows .row{height:min(22cqw,5.25dvh);font-size:min(8.7cqw,4dvh)}
  #drop,#pace{display:none}
  #intro{min-height:0}
 }
@@ -101,14 +149,28 @@ meter{width:7cqw;accent-color:var(--signal)}
  aside{height:auto;min-height:auto;flex:none}
  #players{max-height:32vh}
  #intro{flex:none}
- #case{width:100%;height:auto;background:none;gap:10px}
- #game{align-items:start;padding-top:12dvh}
- #board{width:98%;height:56vw}
- .rail{width:98%;height:38px;font-size:14px}
+ #case{width:100%;height:auto;aspect-ratio:auto;background:none;gap:6px;flex:none}
+ #game{--field:min(56vw,44dvh,97dvh - 421px);display:flex;flex-direction:column;gap:8px;padding-top:44px}
+ #board{width:min(98vw,1.78 * var(--field));height:var(--field);margin:0}
+ #highscores{position:static;width:98vw;transform:none;border-width:1px;flex:none}
+ #highscores header{height:26px;gap:7px;padding:0 10px}
+ #highscores h2{font-size:17px}
+ #highscores svg{width:17px}
+ #highscores header small{font-size:13px;flex-basis:auto}
+ #scoreRows{grid-template-rows:repeat(var(--rows),auto);grid-auto-flow:column}
+ #scoreRows .row{height:clamp(18px,(97dvh - var(--field) - 313px)/6,33px);font-size:clamp(12px,3.6vw,17px);border-right:1px solid #304762}
+ .rail{margin:0;width:98%;height:38px;font-size:14px}
  .rail small{letter-spacing:0}
  .badge strong,#time{font-size:18px}
- #arrows{grid-template-columns:repeat(2,62px);left:6vw}
+ #arrows{grid-template-columns:repeat(2,62px);left:6vw;bottom:3dvh}
  #arrows button:first-child,#arrows button:last-child{width:62px}
- #touchDrop{width:27vw;right:8vw;bottom:9vh}
+ #touchDrop{width:min(27vw,122px);right:8vw;bottom:4dvh}
  #tools{flex-direction:row}
+}
+@media(max-aspect-ratio:1/1) and (max-height:600px){
+ #game{--field:min(56vw,44dvh,97dvh - 370px)}
+ .rail{height:28px;font-size:12px}
+ .badge strong,#time{font-size:15px}
+ #scoreRows .row{height:clamp(17px,(97dvh - var(--field) - 268px)/6,25px)}
+ #arrows button{min-height:34px;font-size:20px}
 }

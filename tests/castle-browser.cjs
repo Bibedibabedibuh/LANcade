@@ -14,6 +14,27 @@ const url=new Promise((resolve,reject)=>{
 })
 let browser,host,state
 const errors=[]
+async function monitorVoices(frame){
+ await frame.locator('#world').evaluate(async()=>{
+  const {voiceFor}=await import('./voices.js')
+  const clips=new Map(),decoded=new WeakMap()
+  for(const k of [0,1])for(const [action,pool] of Object.entries(voiceFor(k))){
+   for(const clip of pool)clips.set(clip,(k?'female':'male')+' '+action)
+  }
+  window.calls=[]
+  const decode=AudioContext.prototype.decodeAudioData,start=AudioBufferSourceNode.prototype.start
+  AudioContext.prototype.decodeAudioData=async function(data){
+   const cue=clips.get(btoa(String.fromCharCode(...new Uint8Array(data))))
+   const buffer=await decode.call(this,data)
+   if(cue&&buffer.getChannelData(0).some(x=>Math.abs(x)>.1))decoded.set(buffer,cue)
+   return buffer
+  }
+  AudioBufferSourceNode.prototype.start=function(...args){
+   if(decoded.has(this.buffer))window.calls.push(decoded.get(this.buffer))
+   return start.apply(this,args)
+  }
+ })
+}
 async function controls(a,b,snap){
  const settings=a.locator('#settings select')
  assert.equal(await settings.count(),13)
@@ -63,6 +84,9 @@ async function controls(a,b,snap){
  const me=state.team.heroes[0]
  await area.click({position:{x:rect.width/2+(me.x-1000)*.78,y:rect.height/2+(me.y-620)*.78}})
  await a.locator('#hud[data-selection=hero]').waitFor()
+ await host.waitForFunction(()=>window.frames[0].calls.length)
+ assert.deepEqual(await area.evaluate(()=>window.calls),['male select'])
+ assert.deepEqual(await b.locator('#world').evaluate(()=>window.calls),[])
  await area.hover({position:{x:125,y:170}})
  assert.equal(await area.getAttribute('data-cursor'),'move')
  await a.locator('#actions .ability').first().waitFor()
@@ -109,6 +133,10 @@ async function controls(a,b,snap){
  await host.waitForTimeout(200)
  await a.locator('[data-cmd="sound"]').click()
  const before=await world.evaluate(()=>window.hammers.length)
+ await world.click({position:{x:140,y:175}})
+ await host.keyboard.press('F1')
+ await host.waitForTimeout(140)
+ assert.deepEqual(await world.evaluate(()=>window.calls),['male select'])
  await host.keyboard.press('b')
  await a.locator('[data-cmd="build 0"]').click()
  await host.keyboard.down('Shift')
@@ -217,6 +245,19 @@ async function expansion(a,b,snap){
  await a.locator('[data-cmd=reset]').click()
  await a.locator('#roster').waitFor()
 }
+// Sample the rendered canvas, including camera scaling, after a real mouse command.
+async function markerVisible(world,position,attack){
+ return world.evaluate((el,{position,attack})=>{
+  const {x,y}=position??{x:el.width/2,y:el.height/2}
+  const pixels=el.getContext('2d').getImageData(x-66,y-66,132,132).data
+  const [r,g,b]=attack?[255,52,41]:[88,255,56]
+  let count=0
+  for(let i=0;i<pixels.length;i+=4){
+   if(pixels[i]===r&&pixels[i+1]===g&&pixels[i+2]===b)count++
+  }
+  return count>25
+ },{position,attack})
+}
 async function valley(a,b,snap){
  await a.locator('#rules').click()
  await b.locator('#rules').click()
@@ -248,9 +289,17 @@ async function valley(a,b,snap){
   await snap(key+'-portale')
   const world=a.locator('#world')
   await world.click({button:'right'})
+  if(id===5){
+   await host.waitForTimeout(140)
+   assert.ok(await markerVisible(world,null,false),'Grüne Zielmarkierung fehlt')
+   await snap('laufziel')
+  }
   await host.waitForTimeout(350)
   assert.ok(state.team.heroes[0].goal.y<500)
   if(id===5){
+   await host.waitForTimeout(220)
+   assert.ok(!await markerVisible(world,null,false),'Laufziel bleibt sichtbar')
+   await host.waitForFunction(()=>window.frames[0].calls.at(-1)==='male move')
    const area=await world.boundingBox(),scale=Math.max(area.width/1750,area.height/1875,.78)
    await world.click({position:{x:185*scale,y:88*scale}})
    await a.locator('#hud[data-selection=portal]').waitFor({timeout:1800})
@@ -267,8 +316,13 @@ async function valley(a,b,snap){
    await a.locator('#world[data-cursor=attack]').waitFor({timeout:1500})
    assert.ok(await world.evaluate(el=>getComputedStyle(el).cursor.startsWith('url')))
    await world.click({button:'right',position:pos()})
-   await host.waitForTimeout(250)
+   await host.waitForTimeout(180)
    assert.equal(state.team.heroes[0].target,mob.id)
+   assert.ok(await markerVisible(world,pos(),true),'Rote Angriffsmarkierung fehlt')
+   await host.waitForFunction(()=>window.frames[0].calls.at(-1)==='male attack')
+   await snap('angriffsziel')
+   await host.waitForTimeout(650)
+   assert.ok(!await markerVisible(world,pos(),true),'Angriffsziel bleibt sichtbar')
    await world.click({position:pos()})
    await a.locator('#hud[data-selection=mobs]').waitFor({timeout:1800})
    await snap('gegner')
@@ -339,6 +393,8 @@ async function run(){
  }
  await host.mouse.move(20,20)
  await snap('wahl')
+ await monitorVoices(a)
+ await monitorVoices(b)
  await controls(a,b,snap)
  await towerFrames(a)
  await a.locator('[data-key=waves]').selectOption('1')
@@ -349,6 +405,7 @@ async function run(){
  await readyAll(browser)
  await a.locator('#start').click()
  await b.locator('[data-cmd=hero]').click()
+ await guest.waitForFunction(()=>window.frames[0].calls[0]==='female select')
  await a.locator('[data-cmd=hero]').click()
  await host.keyboard.press('b')
  await a.locator('[data-cmd="build 0"]').waitFor()

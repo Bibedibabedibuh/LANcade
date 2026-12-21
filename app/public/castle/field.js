@@ -164,6 +164,42 @@ export class Field{
   this.center(this.map.end);this.zoom=1;this.fx=[];this.stains=[];this.keys=new Set()
  }
  center(p){this.x=p.x;this.y=p.y}
+ markOrder(type,data){
+  this.marker={target:type==='attack'?data.i:null,point:data,attack:type==='attack'||data.attack,start:performance.now()}
+ }
+ drawOrder(now){
+  const {target,point,attack,start}=this.marker
+  const p=target===null?point:this.poses.get(target)
+  const u=Math.max(0,now-start)/(attack?780:620)
+  if(!p||u>=1){this.marker=null;return}
+  const c=this.ctx,unit=target!==null
+  // Follow the rendered sprite, including flight and interpolation between ticks.
+  const size=unit?p.size:0,zoom=Math.min(1.25,Math.max(1,this.scale))
+  const radius=unit?size*.45*this.scale/zoom:8
+  const slide=this.reduced.matches?0:19*Math.max(0,1-u*2.6)**2
+  const color=attack?'#ff3429':'#58ff38',light=attack?'#ffdf97':'#eaff94'
+  c.save()
+  c.translate(p.x,p.y-size*.33)
+  c.scale(zoom/this.scale,zoom/this.scale)
+  c.globalAlpha=Math.min(1,(1-u)*2.5)
+  c.lineJoin='round'
+  if(unit)c.rotate(Math.PI/4)
+  else{
+   c.scale(1,.75)
+   oval(c,0,0,5,'#132314',1,5)
+   oval(c,0,0,5,color,1,2.5)
+  }
+  for(let i=0;i<4;i++){
+   const r=radius+slide
+   c.beginPath();c.moveTo(r,0);c.lineTo(r+15,-8);c.lineTo(r+12,0);c.lineTo(r+15,8);c.closePath()
+   c.strokeStyle=attack?'#3e090e':'#102816';c.lineWidth=4;c.stroke()
+   c.fillStyle=color;c.fill()
+   c.beginPath();c.moveTo(r,0);c.lineTo(r+15,-8);c.lineTo(r+12,-2);c.closePath()
+   c.fillStyle=light;c.fill()
+   c.rotate(Math.PI/2)
+  }
+  c.restore()
+ }
  camera(){
   const {W,H}=this.map
   const {canvas}=this,w=canvas.clientWidth,h=canvas.clientHeight
@@ -295,7 +331,6 @@ export class Field{
    c.restore()
   }
   if(same(selected,'heroes',hero.id)){
-   if(hero.goal&&!hero.buildQueue.length)oval(c,hero.goal.x,hero.goal.y,14,'#effe96',.6,3)
    for(const order of hero.waypoints)oval(c,order.goal.x,order.goal.y,10,'#effe96',.6,2)
   }
   for(const a of t.mobs)if(a.aim){
@@ -318,7 +353,7 @@ export class Field{
    const size=player?68:a.boss?98:a.elite?57:46
    const py=y-(enemy&&a.k===4?15+Math.sin(now*.006+a.id)*6:0)
    oval(c,x,y,size*.48,'#150c189e')
-   this.poses.set(a.id,{x,y:py})
+   if(!a.hidden)this.poses.set(a.id,{x,y:py,size})
    if(player||a.boss||a.elite)oval(c,x,y,size*.48,tint,.48,2)
    if(marked)oval(c,x,py,size*.56,enemy?'#ff6249':'#adff66',.5,4)
    if(a.guard||a.stun)oval(c,x,py-15,size*.63,'#9bfbffab',1,3)
@@ -374,6 +409,7 @@ export class Field{
    }
   }
   if(!this.reduced.matches)weather(c,this,now)
+  if(this.marker)this.drawOrder(now)
   const m=this.mini.getContext('2d')
   const sx=this.mini.width/W,sy=this.mini.height/H
   m.drawImage(this.miniBack,0,0)

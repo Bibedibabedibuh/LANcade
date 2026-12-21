@@ -14,7 +14,7 @@ genres.cableclash='Snake · Kabeljagd'
 titles.castle='Castle Carnage'
 titles.jetpackjumble='Jetpack Jumble'
 genres.jetpackjumble='Jetpack-Rennen'
-titles.hoehenrausch='Spring Rush'
+titles.hoehenrausch='POGO RUSH'
 genres.hoehenrausch='Sprungrennen'
 titles.triggerfriends='Trigger Tails'
 genres.triggerfriends='Deathmatch · Cartoon-Gewalt'
@@ -628,6 +628,7 @@ function mountGame(id){
   frame.src='/'+id+'/'
   frame.onload=()=>{
     if(view!==roomView||!frame.contentDocument)return
+    chat.room(frame)
     party.mouse?.attach(frame)
     plan.frame(frame,id)
     view.loaded=true
@@ -637,6 +638,7 @@ function mountGame(id){
 }
 function exit(notify=true,rendering=false){
   if(!game)return
+  chat.room(null)
   const id=game;game=''
   watching=false
   roomView=null
@@ -719,7 +721,7 @@ $('#back').onclick=back
 $('#lobbyKeys').onclick=()=>party.keys.open('lobby')
 $('#gameKeys').onclick=()=>party.keys.open(game)
 $('#max').hidden=!document.fullscreenEnabled
-$('#max').onclick=async()=>{
+$('#max').onclick=party.toggleFullscreen=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('Vollbild auf diesem Gerät nicht verfügbar.')}
   $('iframe')?.focus()
 }

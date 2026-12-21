@@ -1,34 +1,54 @@
-import {HZ,LIMIT,tower,random,jumper,remaining,RESONANCE,fly,bounce,ranked} from '../../public/hoehenrausch/rules.js'
+import {HZ,tower,random,jumper,fly,bounce,ranked,delta,defaults,launch} from '../../public/hoehenrausch/rules.js'
 import {steer} from './bots.mjs'
 
-export function race(roster,seed){
-  const players=roster.map(jumper)
-  return {seed,players,pads:tower(seed),tick:-3*HZ,end:LIMIT,done:false,
+export function race(roster,seed,settings={}){
+  const players=roster.map(jumper),s={...defaults,...settings}
+  return {seed,players,settings:s,pads:tower(seed,s),tick:-3*HZ,end:s.seconds*HZ,done:false,
     brains:players.map((_,i)=>({rnd:random(seed^Math.imul(i+1,9019))}))}
 }
 export function land(g,hits){
   const t=g.tick
-  // Resolve the group against the pre-contact state. Never consume a spring
-  // in socket order or spawn a second charge on the same tick.
   for(const [a,group] of hits){
-    let used=0
+    let tilt=0
     for(const {p,gap} of group){
       bounce(p,a,t,gap)
-      if(p.vy===RESONANCE)used++
+      if(a.kind==='mushroom')tilt-=delta(p.x,a.x)
     }
     a.hit=t
-    if(a.kind==='spring'){
-      if(used){
-        a.charge=null
-        a.cool=t+24
-        a.pop=t
-        if(used>=3)g.overload=t
-      }else if(t>=(a.cool??0)&&!remaining(a,t)){
-        a.charge=t
-        a.owners=group.map(({p})=>p.id)
+    if(a.kind==='mushroom')a.sideUp=Math.sign(tilt)
+    if(a.kind==='log'&&group.some(({p})=>p.pipe))a.open=t
+    if(a.kind==='crack'&&(a.crack==null||t>=a.crack+267))a.crack=t
+  }
+}
+function push(p,t,amount){p.push=amount;p.pushEnd=t+12}
+export function contacts({players,tick:t,settings:s}){
+  if(!s.contact||t<3*HZ)return
+  const active=p=>!p.dnf&&p.finish==null&&!p.reset&&!p.pipe&&!p.cannon&&t>=p.immune
+  for(let i=0;i<players.length;i++){
+    const a=players[i]
+    if(!active(a))continue
+    for(const b of players.slice(i+1)){
+      if(!active(b))continue
+      const [top,low]=a.y>b.y?[a,b]:[b,a]
+      const dx=delta(top.x,low.x),dy=top.y-low.y,side=Math.sign(dx||1)
+      if(Math.abs(dx)>.72||dy>1.3)continue
+      if(dy>.74){
+        if(low.vy>3&&low.type==='super'&&low.vy>top.vy)push(top,t,side*.8)
+        else if(top.vy<0&&top.vy<low.vy){
+          launch(top,t,4.5,'head')
+          top.heads++
+          low.vy=Math.min(low.vy,2)
+        }else continue
+      }else{
+        const speed=(low.vx-top.vx)*side
+        if(speed<.5)continue
+        const d=Math.min(.8,(.25+speed*.04)*(s.contact===2?1.6:1))
+        push(top,t,side*d);push(low,t,-side*d)
       }
+      a.immune=b.immune=t+48
+      a.bump=b.bump=t
+      break
     }
-    if(a.kind==='glass'&&(a.crack==null||t>=a.crack+267))a.crack=t
   }
 }
 export function tick(g){
@@ -39,14 +59,14 @@ export function tick(g){
   for(const p of g.players){
     if(p.dnf||p.finish!=null)continue
     if(p.bot!=null&&p.reset==null)steer(g,p,g.brains[p.slot])
-    const hit=fly(p,g.pads,t)
+    const hit=fly(p,g.pads,t,g.settings)
     if(hit){
       if(!hits.has(hit.a))hits.set(hit.a,[])
       hits.get(hit.a).push(hit)
     }
-    if(p.finish!=null)g.end=Math.min(g.end,t+12*HZ)
   }
   land(g,hits)
+  contacts(g)
   g.done=t>=g.end||g.players.every(p=>p.dnf||p.finish!=null)
 }
 export function result(players){

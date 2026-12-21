@@ -1,6 +1,6 @@
 import {Presentation,honors} from '../../presentation.mjs'
 import {defaults,scoreInterval} from './board.mjs'
-import {createRound,advance,input,interval} from './simulation.mjs'
+import {createRound,advance,input,interval,rank} from './simulation.mjs'
 
 const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar})=>({id,name,avatar})
@@ -122,6 +122,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       p.body=[]
       p.spawn=null
       p.queue=[]
+      game.places=rank(game.players)
     }
     broadcast()
   }

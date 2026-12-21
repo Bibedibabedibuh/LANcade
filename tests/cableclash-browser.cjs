@@ -1,4 +1,4 @@
-// Real time Chrome test. Optional arguments: Windows EXE, mode (session, mixed or bots).
+// Real time Chrome test. Optional arguments: Windows EXE, mode (session, mixed, scores or bots).
 const {chromium}=require('playwright')
 const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process')
@@ -27,7 +27,15 @@ async function page(url,name){
     if(!ws.url().includes('/socket/cableclash'))return
     ws.on('framereceived',({payload})=>{
       const m=JSON.parse(payload)
-      if(m.type==='state')p.state=m.state
+      if(m.type==='state'){
+        p.state=m.state
+        if(m.state.phase==='running'){
+          // Allow a tick to arrive while Playwright reads the two lists.
+          p.recentLengths??=[]
+          p.recentLengths.push(Object.fromEntries(m.state.players.map(q=>[q.slot,q.dnf?'–':String(q.body.length)])))
+          if(p.recentLengths.length>3)p.recentLengths.shift()
+        }
+      }
       if(m.type==='welcome')p.uid=m.id
     })
     ws.on('framesent',({payload})=>{p.last=JSON.parse(payload)})
@@ -57,6 +65,48 @@ async function checkMotion(frame){
   const pauses=moving.slice(1).filter(([,x,y],i)=>x===moving[i][1]&&y===moving[i][2])
   assert.ok(pauses.length<moving.length*.25,'plug should not stop halfway through each tick')
   console.log('Plug frames',moving.length,'stationary',pauses.length)
+}
+async function checkScores(page,count){
+  const live=page.frameLocator('iframe').locator('#highscores')
+  await live.locator('.row').nth(count-1).waitFor()
+  const report=await live.evaluate(el=>{
+    const rect=node=>node.getBoundingClientRect()
+    const bounds=rect(el)
+    const rows=[...el.querySelectorAll('li')]
+    const lengths=list=>Object.fromEntries(list.map(r=>[r.dataset.slot,r.querySelector('.segments').textContent]))
+    const overlap=['grid','arrows','touchDrop'].filter(id=>{
+      const box=rect(document.getElementById(id))
+      return box.width&&box.x<bounds.right&&box.right>bounds.x&&box.y<bounds.bottom&&box.bottom>bounds.y
+    })
+    return {
+      overlap,visible:bounds.x>=0&&bounds.y>=0&&bounds.right<=innerWidth+1&&bounds.bottom<=innerHeight+1&&
+        rows.every(r=>rect(r).bottom<=bounds.bottom+1&&rect(r).right<=bounds.right+1),
+      ranks:rows.map(r=>Number(r.dataset.place)),slots:rows.map(r=>r.dataset.slot),
+      lengths:lengths(rows),expanded:lengths([...document.querySelectorAll('#table li')]),
+      readable:rows.every(r=>{
+        const n=rect(r.querySelector('.segments')),score=rect(r.querySelector('.score'))
+        return n.width>0&&n.left>=rect(r.querySelector('b')).right&&n.right<=score.left
+      }),
+      scores:rows.map(r=>Number(r.querySelector('.score').textContent)),
+      mine:el.querySelectorAll('.mine').length
+    }
+  })
+  assert.deepEqual(report.overlap,[])
+  assert.ok(report.visible)
+  assert.ok(report.readable)
+  assert.deepEqual(report.expanded,report.lengths)
+  assert.ok(page.recentLengths.some(frame=>report.slots.every(slot=>frame[slot]===report.lengths[slot])),
+    'Kabellängen stimmen nicht mit dem Spielstand überein')
+  const chat=await page.locator('#chatToggle').boundingBox()
+  const panel=await live.boundingBox()
+  if(chat)assert.ok(chat.x+chat.width<=panel.x||chat.x>=panel.x+panel.width||
+    chat.y+chat.height<=panel.y||chat.y>=panel.y+panel.height,'Chat verdeckt die Rangliste')
+  assert.equal(new Set(report.slots).size,count)
+  assert.equal(report.ranks[0],1)
+  assert.deepEqual(report.ranks,[...report.ranks].sort((a,b)=>a-b))
+  assert.deepEqual(report.scores,[...report.scores].sort((a,b)=>b-a))
+  assert.equal(report.mine,Number(page.state.players.some(p=>p.id===page.uid)))
+  return report
 }
 async function run(){
   fs.mkdirSync(shots,{recursive:true})
@@ -129,6 +179,8 @@ async function run(){
     assert(host.state.players[0].eaten>0)
     await checkMotion(h)
     await checkMotion(g)
+    await checkScores(host,8)
+    await checkScores(guest,8)
     assert.deepEqual(errors,[])
     console.log('PASS keyboard, gamepad and menu migration, old invite, 8 seats, PC, mobile and 6 bots')
     return
@@ -175,8 +227,32 @@ async function run(){
   assert.equal(host.state.players.length,session?2:12)
   assert.equal(host.state.training,!session)
   assert.equal(host.state.end,60000)
+  if(mode==='scores'){
+    for(const [width,height] of [[1600,960],[1280,720],[1024,768],[844,390],[667,375],[390,844],[375,667],[320,568],[768,1024]]){
+      await host.setViewportSize({width,height})
+      await host.waitForTimeout(140)
+      await shot(host,'scores-'+width)
+      console.log(width,height)
+      await checkScores(host,12)
+    }
+    await host.setViewportSize({width:1600,height:960})
+    await h.locator('#time').filter({hasText:/^00:3\d$/}).waitFor({timeout:26000})
+    const {scores,lengths}=await checkScores(host,12)
+    assert.ok(scores[0]>0)
+    assert.ok(Object.values(lengths).some(n=>Number(n)>=10))
+    await shot(host,'scores-live')
+    await host.keyboard.down('r')
+    await h.locator('#table .segments').nth(11).waitFor()
+    await checkScores(host,12)
+    await shot(host,'scores-expanded')
+    await host.keyboard.up('r')
+    assert.deepEqual(errors,[])
+    console.log('PASS live scores and responsive layouts')
+    return
+  }
   await host.waitForTimeout(710)
   await checkMotion(h)
+  await checkScores(host,session?2:12)
   if(session){
     await host.keyboard.press('Space')
     assert.equal(host.last.type,'drop')
@@ -209,6 +285,7 @@ async function run(){
     await viewer.getByRole('button',{name:'Zuschauen',exact:true}).click()
     await viewer.frameLocator('iframe').locator('#grid').waitFor()
     assert.equal(viewer.state.players.length,2)
+    await checkScores(viewer,2)
     assert(await viewer.frameLocator('iframe').locator('#touchDrop').isHidden())
   }
   await host.waitForTimeout(8900)

@@ -1,18 +1,18 @@
-# LANcade 1.18.0 · 19 Spiele für eure LAN-Party
+# LANcade 1.19.0 · 19 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.18.0?](docs/releases/1.18.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.19.0?](docs/releases/1.19.0.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Eure Gäste scannen den QR-Code und spielen direkt im Browser auf dem Handy oder PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
 
-## Neu in 1.18.0
+## Neu in 1.19.0
 
-- Alle 19 Spiele haben einen gemeinsamen Startbildschirm mit Spielmotiv, Titel, Spielerzahl und Einstellungen.
-- Im Spielraum könnt ihr einzelne Spieler aus der Lobby einladen, einen internen oder externen Link kopieren oder den lokalen QR-Code scannen.
-- Über den Lobby-Chat könnt ihr euch vor der Runde absprechen. Die [Release-Notizen](docs/releases/1.18.0.md) beschreiben die Neuerungen der einzelnen Spiele.
+- **POGO RUSH** löst Spring Rush ab. Springt durch vier Welten, sammelt Uran und erreicht in längeren Runden das Schiff.
+- **F3** öffnet den Party-Chat auch beim Spielen und Zuschauen.
+- **Cable Clash** zeigt die Live-Rangliste, **Castle Carnage** bekommt deutsche Heldenstimmen. Mehr zu diesen und weiteren Änderungen steht in den [Release-Notizen](docs/releases/1.19.0.md).
 
-Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, Spring Rush, Tank Tantrum, Toybox TNT und Trigger Tails sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
+Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Tails sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
 
 ## So startet ihr
 
@@ -23,7 +23,7 @@ Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, Spring Rush, Tank Tantr
 
 Mit **DE / EN** im Hauptmenü oder bei der Anmeldung wählst du die Sprache für deine Lobby und die Spiele. Die Wahl bleibt in diesem Browser gespeichert. Andere Geräte können ihre eigene Sprache wählen. Die Texte liegen lokal im Programm.
 
-**Lobby-Chat** · Öffne rechts den Chat oder tippe auf dem Handy oben auf die Sprechblase. Mit Enter oder dem Sendepfeil schreibst du an alle. Zum Einklappen drückst du Esc oder klickst neben den Chat. Auch später beigetretene Gäste sehen die letzten 50 Nachrichten. Der Host hält sie bis zum Beenden des Servers im Arbeitsspeicher.
+**Lobby-Chat** · Die Sprechblase öffnet rechts eine Seitenleiste über die volle Fensterhöhe. Links kannst du weiterspielen oder zuschauen. Mit Enter oder dem Sendepfeil schreibst du an die ganze Party. Beim Spielen und Zuschauen klappt **F3** den Chat ein und aus, auch wenn das Spiel die Maus festhält. Zum Schließen kannst du auch den Pfeil oben rechts oder im Eingabefeld Esc nutzen. Auf dem Handy findest du die Sprechblase in der Lobby neben „Einladen“. Bei wenig Platz schiebt der Chat die Ansicht zur Seite. Ein Tipp auf den linken Rand holt sie zurück. Auch später beigetretene Gäste sehen die letzten 50 Nachrichten. Der Host hält sie bis zum Beenden des Servers im Arbeitsspeicher.
 
 **Ohne Router** könnt ihr auf einem geeigneten Windows-PC ein [Party-WLAN starten](#party-wlan-ohne-router). Scannt zuerst den WLAN-Code für **LANCADE join**, dann den Code für die Lobby.
 
@@ -71,7 +71,7 @@ Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.c
 
 ## Eine Windows-Version veröffentlichen
 
-1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.18.0](docs/releases/1.18.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
+1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.19.0](docs/releases/1.19.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
 2. Die Änderung in `main` übernehmen. [GitHub Actions](https://github.com/Bibedibabedibuh/LANcade/actions/workflows/release.yml) baut die Windows-EXE, testet sie und packt `LANcade.exe` und `Start-hier.txt` in eine ZIP-Datei. Der Workflow läuft auch bei Pull Requests gegen `main`. Das Testpaket steht im jeweiligen Lauf 14 Tage lang unter „Artifacts“ bereit.
 3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.8.1`. Der Workflow verwendet das von GitHub bereitgestellte Token.
 
@@ -545,17 +545,23 @@ Zwei bis zwölf Panzer spielen gleichzeitig auf Funkstille, Eisbruch oder Glutst
 - Jedes Paket enthält eine Einmalwaffe. Neben Hangroller, Kaskade, Suchfunke und Kesselknall gibt es Napalm mit vier Sekunden Bodenfeuer, eine zweimal abprallende Hüpfgranate, einen Luftangriff mit fünf Bomben und eine seltene Atombombe mit 1,8 Sekunden Vorwarnung.
 - Am Gamepad links fahren, rechts zielen, RT laden, LT springen und X für den Schild drücken. LB und RB wechseln die Waffe. Auf dem Handy links fahren, rechts zum Zielen ziehen und loslassen. Das Spielfeld lässt sich mit dem Finger verschieben.
 
-## Spring Rush · Gipfelsprint
+## POGO RUSH · Vom Moosmond zum Schiff
 
-Zwei bis zwölf Automaten springen durch das Spielwerk. Als Host kannst du einzelne KIs hinzufügen oder freie Plätze auffüllen. Bambus, Bergfloh und Gipfelstürmer planen einen, zwei oder drei Sprünge voraus. Vor dem Start machen Bots Platz für Gäste. Für eine Trainingsrunde reicht ein Mensch mit mindestens einer KI.
+2–12 Spieler hüpfen auf Pogos durch Wald, Abendgipfel, Wolken und Weltall. Jede Person hat ihre eigene Kamera. Die Spielleitung wählt 60, 90, 120, 150 oder 180 Sekunden und stellt Körperkontakt, Power-ups und Störungen separat ein. Freie Plätze lassen sich mit drei KI-Stufen auffüllen. Für ein Training reicht ein Mensch mit einer KI.
 
-Mit A/D, ←/→, Steuerkreuz oder linkem Stick lenkst du in der Luft. Auf dem Handy hältst du die Richtung unten gedrückt. Mit der Maus hältst du die linke oder rechte Hälfte des Spielfelds. Am Rand erscheinst du gegenüber. F2 öffnet die Belegung für Spiel, Menü, Zuschauen und Siegerehrung.
+**Wertung** · Ein Meter Besthöhe zählt 10 Punkte, ein Kristall Uran 25. Die Höhe wird auf Zentimeter gespeichert, die Punkte werden auf ganze Zahlen gerundet. Bei Gleichstand entscheidet die größere Besthöhe, dann die frühere Ankunft. Ansonsten teilen sich die Spieler den Platz. Alle können jeden Kristall einmal einsammeln, auch nach Stürzen bleibt die Ausbeute erhalten.
 
-Die goldene Federmitte katapultiert dich sofort 3,60 Meter hoch. Am Rand springst du die üblichen 2,50 Meter. Die erste Landung lädt die Feder für andere auf. Treffen sie nach 0,1 bis unter 1,1 Sekunden die nun türkise Mitte, springen sie 4,90 Meter hoch. Nur diese Resonanzsprünge zählen für den Titel Flummi. Gleichzeitige Treffer erhalten jeweils den vollen Schub. Gleiter haben Pfeile, Bruchplatten einen Riss. Bei einem Sturz über vier Meter geht es am höchsten sicheren Tritt weiter.
+**Strecke** · In Kurzrunden bis 90 Sekunden zählen Höhe und Uran beim Abpfiff. Das Schiff ist ab 120 Sekunden erreichbar. Bei 120, 150 und 180 Sekunden wartet es auf 180, 225 und 270 Metern. Die vier Welten wachsen gleichmäßig mit. Wer angedockt hat, behält das Ergebnis und schaut zu. Die Runde endet, wenn alle an Bord sind oder die Zeit abläuft. Mit derselben Spielzeit und demselben siebenstelligen Turmcode kannst du eine Strecke wiederholen. In der Party-Session wird sie neu ausgelost.
 
-Bei 60, 120 und 165 Metern siehst du deine Zwischenzeit und den Rückstand auf die schnellste Zeit an dieser Marke. In der Statistik kannst du alle Zeiten vergleichen. Um dieselbe Strecke zu trainieren, wähle vor der Revanche „Diesen Turm wiederholen“ oder gib den siebenstelligen Turmcode aus dem Endstand vor dem nächsten Start ein. Ein leeres Feld und jede Party-Session ergeben einen zufälligen Turm.
+**Steuerung** · A/D, Pfeile, Stick oder Bildschirmhälften lenken. Am Rand erscheinst du gegenüber. Jeder normale Sprung erreicht 2,5 m. Die Feder lädt in 2,4 Sekunden automatisch. Drücke bei voller Ladung einmal Leertaste, A am Gamepad oder Super auf dem Touchscreen für 4 m bei der nächsten normalen Landung. E, X am Gamepad oder Aktion löst die Kanone oder den mitgeführten Gegenstand aus. F2 öffnet die Tastenbelegung.
 
-Zuerst zählt der Zieleinlauf bei 180 Metern. Für alle anderen entscheidet die höchste erreichte Position. Nach dem ersten Zieleinlauf bleiben zwölf Sekunden, insgesamt höchstens zwei Minuten. Gleichstände teilen den Platz. Flummi, Kantengott und Unkaputtbar würdigen außergewöhnliche Sprünge ohne Punktebonus. Nach dem Ziel kannst du anderen folgen. Ein kurzer Verbindungsausfall reserviert den Gastplatz 15 Sekunden.
+**Überholen** · Nach drei Sekunden Startschutz kannst du seitlich schubsen, auf dem Kopf eines Gegners abspringen oder ihn mit einem Supersprung von unten versetzen. Nach einem Treffer hast du 0,8 Sekunden Ruhe. Nach vier Metern Absturz geht es am höchsten sicheren Tritt weiter.
+
+**Nebenwege** · Ein Pilz oder eine Boostplatte bringt dich 5 m hoch, die hochgewippte Pilzseite 6 m. Die drehende Kanone schießt dich 10 m hoch. Die Punkte zeigen die Flugrichtung. Ein Treffer in der Mitte des glitzernden Tunnels öffnet die Abkürzung 0,8 Sekunden für andere. Achte auf horizontale und vertikale Fahrten, Bruchstellen und violette Brücken. Bruchkork fällt nach 0,45 Sekunden für vier Sekunden aus. Die Brücke trägt 1,6 Sekunden und ist dann eine Sekunde durchlässig.
+
+**Blaue Abzeichen** · Die Turbofeder verkürzt die Flugzeit sechs Sekunden lang um 20 %. Die Dreifachfeder liefert drei Supersprünge auf 5,5 m. Das Netz fängt dich einmal drei Meter unter dem sicheren Tritt auf. Der Magnet sammelt zehn Sekunden lang Uran im Umkreis von 1,5 m. Mit der Aktionstaste fliegst du per Jetpack bis zu acht Meter hoch oder nutzt das Taschenportal zur höchsten sichtbaren tragenden Plattform. Das Jetpack lässt die letzten fünf Meter zum Schiff frei.
+
+**Orange Warnzeichen** · Frost halbiert für 2,5 Sekunden die Beschleunigung. Die Gummifeder blockiert den nächsten gespannten Sprung, ein Leck unterbricht den Magneten drei Sekunden lang. Nur bei Chaos kann der Polwechsel nach einer Warnung die Richtung für bis zu zwei Landungen oder zwei Sekunden umkehren.
 
 ## Gib ihm Tauziehen · 2 bis 12 Spieler
 
@@ -591,7 +597,9 @@ Einmal pro Rennen kannst du mit A / ← oder D / → links oder rechts den näch
 
 Auf dem Patchfeld fährt jedes Kabel automatisch. Lenke mit WASD, Pfeiltasten, Steuerkreuz oder linkem Stick. Am Handy kannst du wischen oder die Pfeile antippen. Zwei schnelle Kurven werden nacheinander gefahren. Die weißen Klammern zeigen gerade frei gewordene Felder. Ein Chip lässt die Spitze wachsen und hält das Ende einen Schritt fest. Bei 24 Gliedern ist Schluss mit dem Wachstum.
 
-Mit Leertaste, A am Gamepad oder der Schere wirfst du ab Länge 7 drei Glieder ab. Nach einem Warnschritt werden sie sechs Sekunden lang zu Futter für die anderen. Der nächste Abwurf ist nach zehn Sekunden möglich. R halten oder Platz antippen zeigt die Rangliste. F2 öffnet die Tastenbelegung.
+Mit Leertaste, A am Gamepad oder der Schere wirfst du ab Länge 7 drei Glieder ab. Nach einem Warnschritt werden sie sechs Sekunden lang zu Futter für die anderen. Der nächste Abwurf ist nach zehn Sekunden möglich.
+
+Die Live-Rangliste zeigt für jeden Spieler Platz, aktuelle Kabellänge und Punkte neben dem Spielfeld, im Hochformat darunter. Halte R gedrückt oder tippe auf deinen Platz, um die Liste zu vergrößern. F2 öffnet die Tastenbelegung.
 
 Alle 20 Sekunden bekommst du pro vier Glieder einen Punkt, wenn du in diesem Abschnitt seit deinem letzten Crash einen regulären Chip gefressen hast und noch lebst. In 90-Sekunden-Runden wird alle 18 Sekunden gewertet. Fährt jemand in deine Spur der letzten drei Schritte und du überlebst, bekommst du drei Punkte. Bei Kopfduellen und Platztausch crashen beide. Nach frühestens zwei Sekunden (ab neun Spielern 2,5 Sekunden) steigst du mit vier Gliedern wieder ein, sobald eine sichere Bahn frei ist. Eingesammelte Punkte bleiben erhalten. Bei Gleichstand entscheiden weniger Crashes und dann die höchste Länge.
 
@@ -805,6 +813,7 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node --test tests/hoehenrausch.test.mjs
     node tests/hoehenrausch-lan.cjs --matrix
     node tests/hoehenrausch-lan.cjs .\runtime\LANcade.exe
+    node tests/hoehenrausch-browser.cjs rush .\runtime\LANcade.exe
     node tests/hoehenrausch-browser.cjs full .\runtime\LANcade.exe
     node tests/hoehenrausch-browser.cjs session .\runtime\LANcade.exe
     node tests/galopp-gamepad.cjs .\runtime\LANcade.exe

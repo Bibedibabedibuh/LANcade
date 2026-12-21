@@ -284,6 +284,7 @@ test('12 Menschen, Wiederverbindung, keine fremden Starts, Ergebnis genau einmal
     h.command('start',{serial:0})
     assert.equal(h.state.end,60000)
     assert.equal(h.state.options.drop,false)
+    assert.ok(h.state.players.every(p=>p.rank===1))
     const replacement=new Wire()
     g.close()
     room.connect(replacement,humans[1])
@@ -292,6 +293,7 @@ test('12 Menschen, Wiederverbindung, keine fremden Starts, Ergebnis genau einmal
     replacement.command('turn',{seq:1,dir:1,tick:0,round:1})
     assert.equal(replacement.ack.accepted,true)
     room.leave(humans[2])
+    assert.equal(h.state.players.find(p=>p.id===humans[2].id).rank,null)
     t=63001
     h.command('turn',{seq:1,dir:1,tick:0,round:1})
     h.command('turn',{seq:2,dir:1,tick:0,round:1})

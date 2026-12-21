@@ -36,7 +36,7 @@ export function setupMouse(current){
  open.onclick=()=>{clear();dialog.showModal()}
  dialog.querySelector('button').onclick=()=>dialog.close()
  function allowed(){
-  return !released&&!document.hidden&&document.hasFocus()&&!document.querySelector('dialog[open]')
+  return !released&&!document.hidden&&document.hasFocus()&&!document.querySelector('dialog[open],#chatPanel:focus-within,#chatPanel:hover')
  }
  function listen(win){
   win.addEventListener('keydown',e=>{
@@ -54,7 +54,8 @@ export function setupMouse(current){
    if(e.pointerType!=='mouse'||e.buttons||released||!['castle','thronewars'].includes(current().id))return
    const rect=win.frameElement?.getBoundingClientRect()
    const x=e.clientX+(rect?.left||0),y=e.clientY+(rect?.top||0)
-   dx=x<10?-1:x>=innerWidth-10?1:0
+   const right=rect?.right??document.querySelector('#stage').getBoundingClientRect().right
+   dx=x<10?-1:x>=right-10&&x<right?1:0
    dy=y<10?-1:y>=innerHeight-10?1:0
   },true)
   win.document.addEventListener('pointerleave',clear)
