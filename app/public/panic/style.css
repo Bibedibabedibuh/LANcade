@@ -32,7 +32,6 @@ em{font-style:normal}
 #names .own{background:#134859;color:var(--mint)}
 #guide{margin-top:auto;border-top:1px solid var(--line);padding-top:16px}
 #guide h3{font-size:22px;color:var(--gold);margin-bottom:6px}
-#battleTip{margin-top:7px;color:var(--gold)}
 body.pad-connected :is(button,select):focus{outline:2px solid var(--mint);outline-offset:2px}
 #playSettings{display:flex;gap:12px;padding:10px 12px;border:1px solid #7366bc80;background:#151337;border-radius:12px}
 .lc-ui #menu #playSettings #speedRow{background:transparent}

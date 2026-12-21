@@ -77,15 +77,23 @@ function drawUnit(g,p,ms){
     if(p.walk&&!strike&&!pain)stride(g,sprite,k,phase)
     else g.drawImage(sprite,0,0)
   }
+  if(strike&&k===0){
+    // Pivot the spear down from its guard position on the thrust.
+    g.save();g.translate(82,62);g.rotate(strike*1.35)
+    line(g,'#47280e',4,0,20,0,-55)
+    line(g,'#efbf67',1.7,-1,20,-1,-55)
+    g.fillStyle='#f9ffff';g.beginPath();g.moveTo(0,-69);g.lineTo(-5,-52);g.lineTo(5,-52);g.fill()
+    g.restore()
+  }
   if(pain){
     g.fillStyle='rgba(255,244,198,'+(.9*pain)+')'
     g.fillRect(51,37,8,37);g.fillRect(38,51,34,7)
   }
   g.restore()
   if(u[5]<u[10]||pain){
-    const w=Math.min(size*.82,16),x=p.x-w/2,y=p.y-size
+    const w=Math.min(size*.69,15),x=p.x-w/2,y=p.y-size
     g.fillStyle='#121625';g.fillRect(x-.65,y-.55,w+1.3,2.4)
-    g.fillStyle='#b84826';g.fillRect(x,y,w*mix(u[5],p.before??u[5],unit((p.hit+550-ms)/550)||0)/u[10],1.3)
+    g.fillStyle='#b84826';g.fillRect(x,y,w*mix(u[5],p.before??u[5],unit(((p.hit??0)+550-ms)/550)||0)/u[10],1.3)
     g.fillStyle=pain>.6?'#fff':colors[side];g.fillRect(x,y,w*u[5]/u[10],1.3)
   }
 }
@@ -179,7 +187,7 @@ export class Battlefield{
       }
       const shot=this.shots.get(src)
       if(kind&&shot&&to)next.set('end'+src,{...shot,from:shot.s[4],end:to})
-      if(to)this.hits.push({...to,from:kind?null:from,stone:kind===2,fall,
+      if(to)this.hits.push({...to,from:kind?null:from,stone:kind===2||attacker?.k===5,fall,
         start:ms+85,duration:kind===2?550:fall?470:275})
     }
     this.shots=next

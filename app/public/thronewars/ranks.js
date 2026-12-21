@@ -3,6 +3,7 @@
 const priority=[0,5,2,3,1,4,6,7]
 const sizes=[18,18,23,18,18,26,18,27]
 const clamp=(v,n)=>Math.max(-n,Math.min(n,v))
+const mixGuide=(old,next,t)=>old+(next-old)*t
 const length=Math.hypot
 const order=(a,b)=>priority[a.k]-priority[b.k]||a.id-b.id
 
@@ -79,8 +80,12 @@ function course(group,previous,home){
 function slots(g,home,land){
   const n=g.members.length
   const rest=g.guard&&!g.enemy&&home
-  const bridge=!rest&&land.crossings.find(([x,y,,d])=>
-    Math.abs(x-g.x)<(d+3)*8&&Math.abs(y-g.y)<(d+3)*4)
+  const bridge=!rest&&land.crossings.find(([x,y,down,d])=>{
+    const dx=g.x-x,dy=g.y-y
+    // Include both approaches but ignore a nearby road running parallel to the river.
+    return Math.abs(dx)<(d+5)*8&&Math.abs(dy)<(d+5)*4&&
+      Math.abs(dx+(down?-2:2)*dy)<(d+6)*8
+  })
   const scale=Math.min(1,Math.sqrt(30/n))*(bridge ? .74 : 1)
   const size=Math.max(...g.members.map(p=>sizes[p.k]))*scale
   const wide=size*.94+1,deep=size+1
@@ -102,7 +107,8 @@ function slots(g,home,land){
     const [x,y,down]=bridge
     const foe=x+((g.enemy.x-x)+(g.enemy.y-y)/(down ? .5 : -.5))/2
     sign=Math.sign(foe-cx)||sign
-    cx=(cx+foe-sign*ranks*pitch)/2
+    const offset=Math.max(0,ranks*pitch-Math.abs(foe-cx))/2
+    cx-=sign*offset
   }else if(g.enemy){
     // Leave space for the opposing front rank and keep ranged ranks behind it.
     const delta=vertical?g.dy:g.dx
@@ -130,6 +136,7 @@ function slots(g,home,land){
     p.w=p.size*(p.k===0 ? .81 : .93)+.6
     p.h=p.size*.95+1
     p.face=rest?1:bridge?sign:g.facing
+    p.bridge=!!bridge
     if(rest){
       p.tx=home.x+13+file*wide
       p.ty=home.y+6-file*1.45+(row<2?row:1-row)*deep
@@ -141,7 +148,7 @@ function slots(g,home,land){
       const queue=i-single
       const lane=queue<0?0:queue%files-(Math.min(files,n-i+queue%files)-1)/2
       p.tx=head-sign*wide*(queue<0?i:single+Math.floor(queue/files))
-      p.ty=y+(p.tx-x)*(down ? .5 : -.5)-2+lane*deep
+      p.ty=y+(p.tx-x)*(down ? .5 : -.5)-3+lane*deep
     }else if(vertical){
       p.tx=cx+side*wide+ahead*clamp(g.dx/Math.abs(g.dy),.6)*pitch
       p.ty=cy+ahead*deep
@@ -223,11 +230,19 @@ export class Ranks{
     }
     for(const p of this.ordered){
       const x=p.fromX+(p.tx-p.fromX)*alpha,y=p.fromY+(p.ty-p.fromY)*alpha
-      if(!inside(x,y)){p.x=p.y=null;continue}
+      if(!inside(x,y)){p.x=p.y=p.guideX=p.guideY=null;continue}
       const dx=x-(p.x??x),dy=y-(p.y??y)
       const distance=length(dx,dy)
       const t=Math.min(1,dt*(.04+.003*distance)/(distance||1))
       p.a=x-dx*(1-t);p.b=y-dy*(1-t)
+      if(p.bridge){
+        // Keep the crossing in single file. Give the leading troops priority
+        // over sideways avoidance when passing the stone parapets.
+        const u=Math.min(1,dt/180)
+        p.guideX=mixGuide(p.guideX??p.x??x,x,u)
+        p.guideY=mixGuide(p.guideY??p.y??y,y,u)
+        p.a=p.guideX;p.b=p.guideY
+      }else p.guideX=p.guideY=null
       active.push(p)
     }
     // Distribute crowd pressure across both neighbours before fitting the

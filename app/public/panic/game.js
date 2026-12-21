@@ -9,6 +9,13 @@ const $=id=>document.getElementById(id)
 const party=parent.PARTY,host=party.host
 const modes=[...$('modes').children]
 const titles=Object.fromEntries(modes.map(b=>[b.dataset.mode,b.querySelector('b').textContent]))
+const matchRule='Tausche zwei Steine nebeneinander, um mindestens drei gleiche Symbole waagerecht oder senkrecht abzuräumen.'
+const modeGuides={
+  endless:`Halte den oberen Rand frei, während der Stapel immer schneller steigt. ${matchRule} Mit einer Kette oder mindestens vier Steinen auf einmal stoppst du den Anstieg kurz.`,
+  time:`Sammle in zwei Minuten möglichst viele Punkte. ${matchRule} Bilden nachrutschende Steine eine neue Reihe, startet eine Kette und du erhältst mehr Punkte.`,
+  royale:`Überlebe länger als deine Gegner. ${matchRule} Vierer und Ketten schicken Störblöcke an dein Ziel, drei Blitze schicken Metall. Scheidet dein Ziel aus, greifst du dessen Ziel an.`,
+  training:`Übe ohne Zeitdruck. ${matchRule} Plane den Tausch so, dass beim Nachrutschen eine weitere Reihe entsteht. So löst du eine Kette aus. Der Stapel steigt nur, wenn du ihn anhebst.`
+}
 let state,you,ws,received=0,main,others=[],drag,noticeTimer
 let sound=true,audio,music,lastScore=0,lastCount=0
 const losses=new Map(),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -190,7 +197,8 @@ function menu(){
   $('levelInfo').textContent=d.colors+' Farben'+(mode==='training'?'':' · '+grace+' s Rettung')
   $('speed').value=state.startLevel
   $('pace').textContent=(riseMs(state.startLevel)/1000).toFixed(2).replace('.',',')+' s pro Reihe'
-  $('battleTip').hidden=!battle
+  const guide=$('modeGuide')
+  if(guide.textContent!==modeGuides[mode])guide.textContent=modeGuides[mode]
   botMenu()
   for(const b of modes){
     b.hidden=session&&['training','endless'].includes(b.dataset.mode)
