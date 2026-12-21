@@ -15,7 +15,7 @@ function drawFlights(render,at){
         bumper(...bumps[f.hit],true);
         if(!pings.has(f.id)){if(pings.size>100)pings.clear();pings.add(f.id);tone(1260,.14)}
       }
-      c.translate(x,y);glow(colors[f.src],12);c.rotate(t*.006);c.scale(1,1.3);
+      c.translate(x,y);glow(seatColor(f.src),12);c.rotate(t*.006);c.scale(1,1.3);
       c.drawImage(tex.coins[1],-20,-15,40,37);c.restore()
     })
   }

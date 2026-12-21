@@ -4,12 +4,27 @@ import {randomUUID} from 'node:crypto'
 import {readFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {Dashboard,postDashboard} from '../app/dashboard.mjs'
+import {Dashboard,postDashboard,profileColor} from '../app/dashboard.mjs'
 import {dashboardStore} from '../app/dashboard-store.mjs'
 import {PartySeries} from '../app/series.mjs'
 
 const connectionId='a'.repeat(32),token=connectionId+'.'+'b'.repeat(64)
 const grantId='e'.repeat(32)
+test('only RGB profile colours reach the lobby, independent of the avatar',()=>{
+  assert.equal(profileColor('#A5b6C7'),'#a5b6c7')
+  assert.equal(profileColor('#000000'),'#000000')
+  for(const value of [null,undefined,123,['#00ff00'],'#abc','red','url(x)','#000000;display:none']){
+    assert.equal(profileColor(value),null)
+  }
+  const [user]=users()
+  const party=new PartySeries(['galopp','galopp'],new Set(['galopp']),user.id)
+  party.choose({...user,profileColor:'#110033'},0)
+  assert.equal(party.snapshot().players[0].profileColor,'#110033')
+  party.profile({...user,profileColor:'#a5b6c7'})
+  assert.equal(party.snapshot().players[0].profileColor,'#a5b6c7')
+  party.profile(user)
+  assert.equal(party.snapshot().players[0].profileColor,undefined)
+})
 const users=()=>[1,2].map(n=>({id:randomUUID(),device:'test'+n,host:n===1,name:'P'+n,priority:n-1}))
 const ack=s=>({result:'accepted',storedRevision:s.revision,sessionId:s.sessionId})
 async function setup(t,mode='single'){
@@ -71,6 +86,22 @@ test('unmatched players, wrong mode, missing start permission and revoked links 
   assert.equal(api.state(people[1]).linked,false)
   assert.equal(api.begin(['galopp'],people,rechecked).body.grantId,null)
 })
+test('party keeps dashboard priority and points aligned on skip and DNF',async t=>{
+  const {api,people,ids}=await setup(t,'party')
+  const s=new PartySeries(['kickring','kickring','galopp'],new Set(['kickring','galopp']),ids[0])
+  people.forEach(p=>s.choose(p,p.priority))
+  const r=api.begin(s.list,people,await api.prepare(),s.id)
+  s.start(ids,true);s.settle();r.sync([...s.players.values()]);r.skip(0)
+  assert.equal(r.body.players[0].priorityRound,2)
+  s.choose(people[0],2);r.sync([...s.players.values()])
+  assert.equal(r.body.players[0].priorityRound,3)
+  s.start(ids);r.open(1);r.start(1,0,ids)
+  const result={participants:ids,places:[[ids[1]],[ids[0]]],dnfIds:[ids[1]]}
+  s.finish(result);r.finish(result,s.history[1].awards);s.settle()
+  assert.deepEqual(r.body.players.map(p=>p.totalPoints),[3,0])
+  assert.deepEqual([...s.players.values()].map(p=>p.points),[3,0])
+  assert.deepEqual(r.body.rounds[1].dnfIds,[ids[1]])
+})
 test('party uses PartySeries awards, zero points, late join, repeated game and skip',async t=>{
   const {api,people,ids}=await setup(t,'party')
   const s=new PartySeries(['kickring','kickring','galopp'],new Set(['kickring','galopp']),ids[0])
@@ -91,7 +122,7 @@ test('party uses PartySeries awards, zero points, late join, repeated game and s
 })
 test('a late receipt never clears a newer revision, reconnects stay bound to the event',async t=>{
   const {api,people,request,restart}=await setup(t)
-  const r=api.begin(['aimgott'],people,null)
+  const r=api.begin(['thronewars'],people,null)
   r.start()
   let resolve
   api.request=s=>new Promise(done=>{resolve=()=>done(ack(s))})
@@ -112,7 +143,7 @@ test('a late receipt never clears a newer revision, reconnects stay bound to the
 })
 test('invalid acknowledgement, timeout and conflict preserve pending results',async t=>{
   const {api,people}=await setup(t)
-  api.begin(['jetoni'],people,null).start()
+  api.begin(['castle'],people,null).start()
   for(const result of [async()=>({}),async()=>{throw Error()},async()=>{throw Object.assign(Error(),{status:409})}]){
     api.request=result
     await api.flush()

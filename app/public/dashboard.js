@@ -1,8 +1,58 @@
 'use strict'
-window.createDashboardUI=function({send,show,qrImage}){
+window.createDashboardUI=function({send,show,qrImage,toast,connected}){
   const el=id=>document.getElementById(id)
   const dialog=el('dashboardDialog')
-  let info,me,mode,timer
+  let info,me,mode,popup,launching=false,cancelOnReconnect=false
+  function closePendingTab(){
+    // Only the local waiting page belongs to us. Leave the Dashboard tab alone.
+    try{if(popup?.location.href==='about:blank')popup.close()}catch{}
+    popup=null
+    launching=false
+    dialog.removeAttribute('data-login')
+  }
+  function prepareLogin(){
+    closePendingTab()
+    launching=true
+    dialog.setAttribute('data-login','')
+    el('loginHint').textContent='Melde dich im Browser an und bestätige nur, wenn beide Codes übereinstimmen. LANcade übernimmt dein Profil automatisch.'
+    try{
+      if(window.LANcadeWindow){
+        // The desktop handles this user gesture and opens the verified URL in the default browser.
+        window.open(location.origin+'/#lancade-login','_blank','noopener')
+      }else{
+        // Reserve the tab during the click, before the asynchronous loginStart reply.
+        popup=window.open('about:blank','_blank')
+        if(popup){
+          popup.opener=null
+          popup.document.title='LANDashboard · Anmelden'
+          popup.document.body.textContent='LANDashboard wird geöffnet …'
+        }
+      }
+    }catch{
+      closePendingTab()
+      el('loginHint').textContent='Öffne das LANDashboard unten oder scanne den QR-Code. Bestätige nur, wenn beide Codes übereinstimmen.'
+    }
+  }
+  function offline(){
+    if(mode!=='login'||!dialog.open)return
+    closePendingTab()
+    el('dashboardFeedback').textContent='Verbindung zur Party unterbrochen. Warte auf die Wiederverbindung.'
+    el('loginRetry').hidden=true
+  }
+  function launchLogin(url){
+    if(!launching)return
+    launching=false
+    if(window.LANcadeWindow)return
+    try{
+      if(popup&&!popup.closed&&popup.location.href==='about:blank'){
+        popup.location.replace(url)
+        popup=null
+        return
+      }
+    }catch{}
+    closePendingTab()
+    el('loginHint').textContent='Öffne das LANDashboard unten oder scanne den QR-Code. Vergleiche den Code vor der Freigabe. Dein Profil wird automatisch übernommen.'
+  }
   const request=(action,fields={})=>{
     el('dashboardFeedback').textContent='Wird geprüft …'
     send({type:'dashboard',action,...fields})
@@ -10,7 +60,9 @@ window.createDashboardUI=function({send,show,qrImage}){
   function open(next){
     mode=info?.linked?'account':next
     show('dashboardDialog')
+    if(mode==='login'&&connected())prepareLogin()
     if(info)update(info,me)
+    if(mode==='login'&&!connected())return offline()
     if(mode==='login'&&!info?.login){
       el('loginRetry').hidden=true
       request('loginStart')
@@ -33,9 +85,12 @@ window.createDashboardUI=function({send,show,qrImage}){
     e.target.reset()
   }
   el('dashboardDialog').addEventListener('close',()=>{
-    clearInterval(timer)
-    timer=null
-    if(mode==='login')send({type:'dashboard',action:'loginCancel'})
+    closePendingTab()
+    if(mode==='login'){
+      if(connected())send({type:'dashboard',action:'loginCancel'})
+      else cancelOnReconnect=true
+      if(info)delete info.login
+    }
     mode=null
     el('pairForm').reset()
     el('eventForm').reset()
@@ -44,16 +99,25 @@ window.createDashboardUI=function({send,show,qrImage}){
   for(const [id,action] of Object.entries({profileRefresh:'profile',profileUnlink:'unlink',eventRefresh:'status',eventUnlink:'disconnect'}))
     el(id).onclick=()=>request(action)
   function decorate(){
-    el('username').style.color=info?.profile?.color||''
+    tintPlayer(el('username'),info?.profile?.color)
   }
   function update(m,user){
     if(m.type==='dashboardError'){
+      closePendingTab()
       el('dashboardFeedback').textContent=m.message
       if(mode==='login'&&!info?.login)el('loginRetry').hidden=false
       return
     }
     me=user
+    if(cancelOnReconnect&&connected()){
+      cancelOnReconnect=false
+      if(!m.linked){
+        send({type:'dashboard',action:'loginCancel'})
+        delete m.login
+      }
+    }
     const signedOut=info?.linked&&!m.linked
+    const signedIn=dialog.open&&mode==='login'&&m.linked&&m.profile
     info=m
     if(signedOut&&dialog.open)dialog.close()
     if(m.linked)mode='account'
@@ -62,7 +126,12 @@ window.createDashboardUI=function({send,show,qrImage}){
     el('dashboardTitle').textContent=m.linked?'Dein Konto':mode==='event'?'LAN einrichten':mode==='code'?'Profil koppeln':'Anmelden'
     el('profileSection').hidden=!m.linked
     identity.querySelector('strong').textContent=p?.nickname||(m.linked?'Profil gespeichert':'')
-    identity.querySelector('strong').style.color=p?.color||''
+    tintPlayer(identity.querySelector('strong'),p?.color)
+    tintPlayer(avatar,p?.color)
+    const swatch=el('accountColor')
+    swatch.hidden=!p?.color
+    swatch.style.setProperty('--swatch',p?.color||'')
+    swatch.querySelector('span').textContent=p?.color?.toUpperCase()||''
     el('accountName').textContent=p?.realName||''
     identity.querySelector('small').textContent=p?(p.checkedIn?'Eingecheckt':'Noch nicht eingecheckt'):m.linked?'Profil aktuell nicht erreichbar.':''
     avatar.hidden=!p?.avatarUrl
@@ -71,17 +140,15 @@ window.createDashboardUI=function({send,show,qrImage}){
     else avatar.removeAttribute('src')
     const login=mode==='login'&&dialog.open&&m.login
     el('loginPanel').hidden=!login
-    el('loginRetry').hidden=mode!=='login'||!!login
+    el('loginRetry').hidden=mode!=='login'||!!login||launching
     if(login){
       if(el('loginBrowser').href!==login.url){
         el('loginQr').src=qrImage(login.url)
         el('loginBrowser').href=login.url
         el('loginCode').textContent=login.code.slice(0,4)+' '+login.code.slice(4)
       }
-      timer??=setInterval(()=>send({type:'dashboard',action:'loginPoll'}),3100)
+      launchLogin(login.url)
     }else{
-      clearInterval(timer)
-      timer=null
       el('loginBrowser').removeAttribute('href')
       el('loginQr').removeAttribute('src')
       el('loginCode').textContent=''
@@ -104,6 +171,10 @@ window.createDashboardUI=function({send,show,qrImage}){
     el('dashboardPrivacy').textContent=m.connected?'Der Host meldet Spielnamen, Teilnahme und Ergebnisse an die verbundene LAN. Spiele ohne Freigabe bleiben Spaßrunden.':
       'Ohne verbundene LAN bleiben die Ergebnisse lokal.'
     decorate()
+    if(signedIn){
+      dialog.close()
+      toast('Angemeldet als '+(me?.name||p.nickname))
+    }
   }
-  return {update,decorate,open}
+  return {update,decorate,open,offline}
 }

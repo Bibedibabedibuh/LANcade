@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panel panic</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="game.js"></script>
+<link rel="stylesheet" href="/ui.css">
+<script src="/ui.js" defer></script>
+</head>
+<body class="lc-ui" data-ui="panic">
+<canvas id="sky" aria-hidden="true"></canvas>
+<main class="lc-setup" id="menu" hidden>
+  <div class="shell">
+    <section class="intro">
+      <div class="poster"><h1 class="logo">PANEL <span>PANIC</span></h1></div>
+      <div class="line"><h2 class="lc-heading">Am Start <em class="lc-count" id="count"></em></h2></div>
+      <div id="names"></div>
+      <p id="watch"></p>
+      <div id="playSettings">
+      <label id="speedRow" for="speed">
+        <span>Starttempo <small id="pace"></small></span>
+        <select id="speed" aria-label="Startgeschwindigkeit"></select>
+      </label>
+      <label for="gameLevel">
+        <span>Spielstufe <small id="levelInfo"></small></span>
+        <select id="gameLevel" aria-label="Spielstufe"></select>
+      </label>
+      </div>
+      <div id="guide">
+        <h3>So spielst du</h3>
+        <p id="modeGuide" aria-live="polite" aria-atomic="true"></p>
+      </div>
+    </section>
+    <section class="settings">
+      <div class="line"><h2 class="lc-heading">Spielmodus</h2><button class="sound">Ton an</button></div>
+      <div id="modes">
+        <button data-mode="endless"><svg viewBox="0 0 24 24"><path d="M12 12C-1 -5 -1 29 12 12S25 29 12 12Z"/></svg><span><b>Endless</b>Immer schneller bis zum Überlauf</span><em>Solo</em></button>
+        <button data-mode="time"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m0 4v4l3 2M18 8l2-2"/></svg><span><b>Time Attack</b>In zwei Minuten die meisten Punkte</span><em>1–12</em></button>
+        <button data-mode="royale"><svg viewBox="0 0 24 24"><path d="M5 17 2 6l6 5 4-8 4 8 6-5-3 11zM6 21h12"/></svg><span><b>Battle Royale</b>Duell oder große Runde mit KI und Gästen</span><em>2–12</em></button>
+        <button data-mode="training"><svg viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/></svg><span><b>Training</b>Mit Tipps und ohne Zeitdruck</span><em>Solo</em></button>
+      </div>
+      <section id="cpu" aria-labelledby="cpuTitle" hidden>
+        <div class="line"><h3 id="cpuTitle">Computergegner</h3><button id="clearBots" hidden>Alle entfernen</button></div>
+        <div id="botTools">
+          <select id="difficulty" aria-label="Stufe für neue KI"></select>
+          <button id="addBot">+ KI hinzufügen</button><button id="fillBots">Auffüllen</button>
+        </div>
+        <div id="botList"></div>
+      </section>
+      <button id="start" class="primary lc-start">Runde starten</button>
+      <p id="waiting" role="status"></p>
+    </section>
+  </div>
+</main>
+<section id="play" hidden>
+  <aside id="hud">
+    <div class="logo">PANEL <span>PANIC</span></div>
+    <div class="stats">
+      <h2 id="mode"></h2>
+      <div><small id="clockLabel">Zeit</small><strong id="clock"></strong></div>
+      <div><small>Punkte</small><strong id="score"></strong></div>
+      <div><small>Tempo</small><strong id="level"></strong></div>
+      <div><small>Beste Kette</small><strong id="chain"></strong></div>
+    </div>
+    <div id="links" hidden><div>Ziel <b id="target"></b></div><div>Angreifer <b id="attacker"></b></div></div>
+    <p id="rule"></p>
+    <button id="fast" hidden title="KI-Finale vorspulen oder zum normalen Tempo zurückkehren"></button>
+    <div class="controls">
+      <button id="raise">↑ Anheben<small></small></button>
+      <button id="swap">⇄ Tauschen<small></small></button>
+      <button id="hint">Tipp</button>
+    </div>
+    <div class="options">
+      <button class="sound">Ton an</button>
+      <button id="pause">Pause</button>
+      <button id="reset">Abbruch</button>
+    </div>
+  </aside>
+  <div id="boards"><canvas id="field" aria-label="Spielfeld"></canvas><div id="banner" hidden></div></div>
+  <div id="rivals" hidden></div>
+</section>
+<div id="results" hidden></div>
+<div id="notice" role="status" hidden></div>
+<dialog id="preview"><canvas></canvas><button>Zurück zum Spiel</button></dialog>
+<dialog id="cancel"><h2>Runde beenden?</h2><p>Alle kehren zur Moduswahl zurück. Die Punkte dieser Runde verfallen.</p>
+<button id="resume">Weiterspielen</button> <button id="stop">Beenden</button>
+<button id="trainingResult" class="primary" hidden>Training auswerten</button></dialog>
+</body></html>

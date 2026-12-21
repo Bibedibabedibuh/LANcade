@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Galaxy Brawl · LANcade</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="client.js"></script>
+<link rel="stylesheet" href="/ui.css">
+<script src="/ui.js" defer></script>
+</head>
+<body class="lc-ui" data-ui="galaxy">
+<main>
+<header>
+<h1>GALAXY <em>BRAWL</em></h1>
+<div class="tools">
+<button id="audio" aria-pressed="true" data-tip="Schaltet Musik, Soundeffekte und Sprachmeldungen für dich ein oder aus.">♫ Ton</button>
+<button id="crt" aria-pressed="false" data-tip="Legt feine horizontale Linien über das Spielfeld wie bei einem Röhrenmonitor.">CRT</button>
+<button id="bilinear" aria-pressed="true" aria-label="Sharp Bilinear" title="Sharp Bilinear – reduziert Pixelzittern beim Scrollen"><span>Sharp Bilinear</span><span>Filter</span></button>
+<button id="shake" aria-pressed="true" data-tip="Lässt die Kamera bei Treffern und großen Explosionen kurz beben.">Beben</button>
+<button id="guide" data-tip="Öffnet das Flughandbuch mit Einstellungen, Steuerung, Extras und Auszeichnungen.">Hilfe</button>
+<button id="stop" hidden>Runde beenden</button>
+</div>
+</header>
+<section class="lc-setup" id="hangar" hidden>
+<div class="column">
+<h2 class="lc-heading">Jäger wählen</h2>
+<div id="ships"></div>
+<h2 class="lc-heading">Einsatz</h2>
+<div id="settings"></div>
+<p id="objective"></p>
+<p id="bonusPreview" data-tip="Der erste Titel bringt Punkte. Bei Rückstand können zwei weitere zählen. Der Wert richtet sich nach der tatsächlich gespielten Zeit."></p>
+</div>
+<div class="column">
+<h2 class="lc-heading">Piloten <span class="lc-count" id="count"></span></h2>
+<div id="pilots"></div>
+<button id="bot" data-tip="Fügt einen computergesteuerten Piloten hinzu. Du kannst sein Schiff und seine Spielstärke einzeln wählen.">＋ KI hinzufügen</button>
+<div class="launch">
+<p id="hint"></p>
+<button id="start" class="primary lc-start">Runde starten</button>
+</div>
+</div>
+</section>
+<section id="battle" hidden>
+<div id="viewport">
+<canvas id="ahead" width="640" height="36" aria-label="Gegner vor dir"></canvas>
+<div id="screen">
+<canvas id="game" width="640" height="360" tabindex="0" aria-label="Spielfeld mit Rangliste und Zielauswahl"></canvas>
+<canvas id="hud" width="640" height="360" aria-hidden="true"></canvas>
+<button id="controls" type="button" aria-expanded="false" aria-label="Steuerung" aria-controls="keyList"></button>
+<div id="keyList" hidden></div>
+</div>
+<canvas id="behind" width="640" height="36" aria-label="Gegner hinter dir"></canvas>
+</div>
+<div id="touch">
+<div id="stick"><i></i></div>
+<div id="buttons">
+<button data-key="target">Ziel</button><button data-key="sabotage">Sabotage</button><button data-key="upgrade">Upgrade</button>
+<button data-key="nova">Nova</button><button data-key="special">Spezial</button><button data-key="fire">Feuer</button>
+</div>
+</div>
+<div id="targets" aria-label="Sabotageziel wählen"></div>
+</section>
+<div id="results" hidden></div>
+<section id="race" hidden>
+  <div class="reportHead">
+    <h2>Platzverlauf</h2>
+    <span id="raceTime"></span>
+    <button id="replayRanks" type="button">Wiederholen</button>
+  </div>
+  <canvas id="rankPlot" aria-label="Platzierungen während der Runde und nach den Bonuspunkten"></canvas>
+  <div id="racePilots" aria-label="Piloten hervorheben"></div>
+</section>
+
+<div id="status">Verbindung zum Host …</div>
+</main>
+<dialog id="help">
+<form method="dialog"><button>Schließen</button></form>
+<h2>Flughandbuch</h2>
+<details id="hangarGuide" hidden>
+<summary>Jäger und Einsatzoptionen erklärt</summary>
+<dl></dl>
+</details>
+<p>„Steuerung“ rechts unten zeigt deine aktuellen Tasten. Erneut anklicken, um die Übersicht zu schließen. Über „Tasten“ kannst du die Belegung ändern.</p>
+<p id="bindings"></p>
+<p>Dein Jäger fliegt in deiner Profilfarbe aus dem LANDashboard. Ohne Profilfarbe erhältst du automatisch eine freie Farbe.</p>
+<p>Halte Feuer und lass bei voller Ladung los. Auf dem Handy steuerst du mit dem linken Daumen.</p>
+<p><b>Gamepad</b> · <span id="padGuide"></span></p>
+<p>Oben fliegst du bis zu 20 % schneller, unten bis zu 20 % langsamer. Weiche Minen, Asteroiden und Blockaden aus. Ein Kontakt zerstört dein Schiff. Minen und Asteroiden kannst du sprengen. Rote Energiesperren mit Totenkopf sind unzerstörbar. Fliege durch die Lücke. Asteroiden und Blockaden gibt es nur im freien Weltraum.</p>
+<p>Du kannst Hangars, Depots, Brückenteile, Panzer und Schiffe im Vorbeiflug zerstören. Panzer und Schiffe patrouillieren und richten ihre Geschütze auf dich. Jedes zerstörte Ziel bringt Punkte. Über Trümmer und Feuer kannst du gefahrlos hinwegfliegen.</p>
+<p>Die Railgun visiert dich mit einer dünnen roten Linie an. Weiche seitlich aus, bevor der helle Strahl feuert.</p>
+<p>Rotgoldene Pfeile am linken oder rechten Rand warnen vor Querangriffen. Weiche nach oben oder unten aus. Rote Falcons feuern einen gezielten Schuss, blaue Mantas fliegen Wellenlinien und schießen paarweise. Der gepanzerte Corsair feuert Fächer aus fünf Geschossen. Goldene Talons teilen sich auf oder kreisen um einen Bomber. Auf ihren ersten Schuss folgt ein zweiter in derselben Richtung.</p>
+<p><strong>Formationsbonus</strong> · Schieße eine komplette Staffel aus mindestens drei Schiffen ab und erhalte zusätzlich 50 Punkte pro Schiff. Auch Nova zählt. Entkommt ein Gegner oder rammst du ihn, entfällt der Bonus. Bosse und Hindernisse zählen nicht zur Staffel.</p>
+<p>Nach drei kompletten Staffeln in Folge erhältst du 500 Punkte. Bei der fünften kommen 1.000 Punkte dazu und die Serie beginnt von vorn. Zehn Abschüsse in drei Sekunden bringen 300 Punkte. Hindernisse zählen nicht mit.</p>
+<p>Besiege eine Vorhut oder einen Endboss ohne Treffer am eigenen Schiff für 1.000 Punkte. Je 30 Sekunden Flug ohne Treffer bringen 250 Punkte. Diese Boni werden sofort gutgeschrieben und zählen unabhängig von den Achievements.</p>
+<h3>Sammelobjekte</h3>
+<p>Hinter Sperren und nach Bosskämpfen erscheint jeweils ein zufälliger Bonus. An derselben Stelle finden alle Piloten entweder Nova, Cash oder Teleport.</p>
+<p data-pickup="cell"><span><strong>Upgrade</strong> · Die goldenen Pfeile rücken die Markierung ein Feld weiter. Aktiviere den gewünschten Ausbau, bevor du weitersammelst.</span></p>
+<p data-pickup="repair"><span><strong>Reparatur</strong> · Das grüne Kreuz stellt bis zu 30 Energie wieder her.</span></p>
+<p data-pickup="nova"><span><strong>Nova</strong> · Der Cyanstern gibt dir eine Nova. Du kannst bis zu fünf mitnehmen.</span></p>
+<p data-pickup="cash"><span><strong>Cash</strong> · Das magentafarbene Dollarzeichen bringt 350 Bonuspunkte.</span></p>
+<p data-pickup="teleport"><span><strong>Teleport</strong> · Das lila Portal bringt dich 180 m voran. Du überspringst eine Gegnerwelle. Vorhut und Endboss bleiben im Spiel.</span></p>
+<p>Im zweiten Feld wechselst du den Waffentyp. „Plasma 2/4“ bedeutet Stufe zwei von vier. Die acht Typen teilen sich diese Stufe.</p>
+<p>Spiegelung, Waffenstörung, EMP, Schatten, Magnetstörung und Schwere Fracht dauern je zehn Sekunden. Bei Magnetstörung weichen Extras aus. Fliege direkt auf sie zu. Schwere Fracht verzögert Beschleunigen und Bremsen. Bei Schatten wandern dunkle Flecken über das Spielfeld.</p>
+<p>Wirkung und Restzeit siehst du oben im Bild. Jeder Treffer sperrt das Ziel für alle Angreifer. Die roten Sekunden in der Rangliste zeigen die Restzeit. Die Sperre reicht von 10 Sekunden auf Platz eins bis 30 Sekunden auf dem letzten Platz. Die Sabotage lädt sich je nach Platzierung bis zu 5 % schneller auf. „AKT“ bedeutet, dass die Gefahr noch besteht. Zusätzliche Gegner und Lenkraketen bleiben in der Anzeige, bis die Gefahr vorbei ist.</p>
+<p>Andere Jäger erscheinen nur dann halbtransparent, wenn ihr im selben Sektor exakt gleichauf seid. Die Kamera folgt dir leicht nach links und rechts. In der Leiste über dem Spielfeld siehst du die Gegner vor dir, darunter die Verfolger. Die Dreiecke am Spielfeldrand folgen den seitlichen Bewegungen der Schiffe. Eine Linie in Spielerfarbe führt von der Spitze zum Namen. Wenn sich zwei Dreiecke kreuzen, tauschen auch die Namen mit ihren Meterangaben die Plätze. Die Balken in der Rangliste zeigen die Flugstrecke. Kleine Explosionen markieren die Stellen, an denen die Piloten abgeschossen wurden. Wähle dein Ziel per Klick oder Zieltaste. Bei voller Leiste löst Sabotage einen zufälligen Angriff aus.</p>
+<p>Mit der Aufholhilfe „Sabotage nach Rang“ wählen KI und automatische Zielwahl die vorderen Plätze häufiger aus. Deine eigene Zielwahl hat Vorrang.</p>
+<p>Nach einem Abschuss ruht deine Strecke. Du verlierst die Hälfte der Ausbaustufen und kehrst mit voller Energie zurück.</p>
+<h3>Achievements</h3>
+<p>„LV“ zeigt das aktuelle Level. Nach den Platzierungen kann jeder Pilot mit „Weiter“ das nächste Achievement für alle aufdecken. Nach dem letzten Titel zeigt „Weiter“ den Endstand. Für den ersten Abschuss zählt der Zeitpunkt, für alle anderen Kategorien der höchste Wert am Rundenende. Bei Gleichstand oder ohne Wert bleibt der Bonus frei.</p>
+<p>Jede gewertete Auszeichnung bringt 250 Punkte pro gespielter Minute, mindestens 500 Punkte. Auch bei einem frühen Ende und in Endless zählt die tatsächliche Spielzeit in vollen Sekunden. Der Startcountdown zählt nicht mit.</p>
+<p id="bonusDetails"></p>
+<p>Die erste Auszeichnung zählt immer. Liegt dein Rückstand auf den Median vor der Vergabe bei mindestens einem Titelwert, zählt auch die zweite. Bei zwei Titelwerten Rückstand zählt die dritte. Flug- und Kampferfolge kommen zuerst. Weitere Titel bleiben sichtbar.</p>
+<p>Im Team zählt die Mitte zwischen beiden Teamständen. In Survival liegen die Schwellen bei 180 und 360 m Rückstand auf den Median. In Boss Rush zählt jeder fehlende Boss, bei gleicher Bosszahl der Punkterückstand.</p>
+<div id="goals"></div>
+<p>Die Zielgenauigkeit misst den Anteil der Projektile, die mindestens ein Luft- oder Bodenziel beschädigen. Jeder Schuss zählt höchstens einmal. Nova zählt nicht als Schuss.</p>
+<p>Für Nova-Blitz zählt deine beste einzelne Nova. Nur Gegner und Bodenziele, die sie direkt zerstört, zählen mit. Abgefangene Geschosse und Folgeschäden zählen nicht.</p>
+<p>Für den Ausweichkünstler zählt die aktive Flugzeit zwischen zwei erlittenen Treffern im selben Leben. Die Rote Laterne zählt auch geteilte letzte Plätze, solange jemand vor dir liegt.</p>
+<p>Für den Tastenakrobaten zählen neue Steuerbefehle von Menschen über Tastatur, Maus, Gamepad oder Touch. Gedrückthalten zählt einmal.</p>
+<p>Für Pechvogel zählt pro Wiedereinstieg nur der erste Treffer innerhalb von zwei Sekunden nach dem Startschutz. Für Überlebenskünstler zählt dein längster ununterbrochener Flug unter 15 % Energie. Bei einer Reparatur auf mindestens 15 % endet die Serie.</p>
+<p>Im Team zählen die Boni zur gemeinsamen Punktzahl. Im Boss Rush entscheiden sie bei gleicher Bosszahl mit. In Survival zählt weiterhin die Strecke.</p>
+</dialog>
+</body></html>

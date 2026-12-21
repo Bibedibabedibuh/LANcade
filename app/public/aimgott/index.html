@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Aim Gott · LANcade</title>
-  <link rel="stylesheet" href="/dagebaem/fonts.css">
   <link rel="stylesheet" href="./game.css">
+  <link rel="stylesheet" href="/ui.css">
+  <script src="/ui.js" defer></script>
 </head>
-<body>
+<body class="lc-ui" data-ui="aimgott">
   <main>
     <div id="stage">
       <div id="poster">
@@ -41,14 +42,28 @@
             <button id="tune" aria-controls="settings" aria-expanded="false">Maus</button>
           </div>
           <div id="hints"><span class="desktop">Linksklick · Schuss &nbsp; <span id="zoomHint"></span> <span id="trigger"></span></span><span class="mobile">Auf die Scheibe tippen</span></div>
+          <div id="padHints" hidden><span id="padShoot"></span> Schuss<span id="padZoom" hidden></span> · <span id="padAdjust"></span> Empfindlichkeit <span id="padLive"></span></div>
           <div id="best"></div>
         </div>
       </div>
     </div>
-    <aside id="panel">
+    <aside class="lc-setup" id="panel">
       <div class="eyebrow" id="mission">Reflex-Shooter &nbsp; / &nbsp; 1–12 Spieler</div>
-      <div class="row"><h2 id="heading">Am Schießstand</h2><b id="seats"></b></div>
+      <div class="row"><h2 class="lc-heading" id="heading">Am Schießstand</h2><b class="lc-count" id="seats"></b></div>
+      <section id="maps" aria-labelledby="mapTitle">
+        <div class="row"><h3 id="mapTitle">Karte</h3><span id="mapHint"></span></div>
+        <div class="choice" id="mapChoices"></div>
+        <p id="randomInfo" hidden>Sechs Runden, sechs verschiedene Karten.</p>
+      </section>
       <ol id="players"></ol>
+      <div id="botControls" class="choice" hidden>
+        <select id="botLevel" aria-label="Schwierigkeit für neuen Bot">
+          <option value="0">Leicht</option>
+          <option value="1" selected>Mittel</option>
+          <option value="2">Schwer</option>
+        </select>
+        <button id="addBot">+ KI hinzufügen</button>
+      </div>
       <div id="audience" hidden></div>
       <section id="loadout">
         <h3>Deine Seite</h3>
@@ -62,21 +77,31 @@
         <div class="slider"><input id="speed" type="range" min="0.1" max="10" step=".1" value="2.5">
           <input id="value" aria-label="Empfindlichkeit als Zahl" type="number" min=".1" max="10" step=".1" value="2.5"></div>
       </div>
-      <section id="practice" aria-label="Mausempfindlichkeit testen">
+      <div id="padSettings" hidden>
+        <label for="padSpeed">Gamepad-Empfindlichkeit</label>
+        <span id="padMenuAdjust"></span>
+        <div class="slider"><input id="padSpeed" type="range" min="0.1" max="10" step=".1" value="2.5">
+          <input id="padValue" aria-label="Gamepad-Empfindlichkeit als Zahl" type="number" min=".1" max="10" step=".1" value="2.5"></div>
+      </div>
+      <section id="practice" aria-label="Empfindlichkeit testen">
         <div class="testHead">
-          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 0v8m0 8v8M0 12h8m8 0h8"/></svg>Maustest <span id="testSpeed"></span></h3>
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 0v8m0 8v8M0 12h8m8 0h8"/></svg><span id="testTitle">Maustest</span> <span id="testSpeed"></span></h3>
           <span id="testHint">Halten und ziehen</span>
         </div>
-        <canvas id="testField" aria-label="Bewege das Fadenkreuz über die Scheiben. Halte die linke Maustaste für freie Bewegung."></canvas>
+        <canvas id="testField" aria-label="Bewege das Fadenkreuz mit der Maus oder dem Gamepad über die Scheiben."></canvas>
       </section>
       <ol id="rules">
         <li><b>01</b><div><strong>Erster Treffer, ein Kill</strong><p>Triff die rote Scheibe vor den anderen. Am Ende zählen alle Kills.</p></div></li>
         <li><b>02</b><div><strong>Pistole → Gewehr → AWP</strong><p>Je Waffe erst feste, dann bewegliche Ziele. Präg dir die Bahn ein! Jede Runde geht bis 3 Kills oder 3 Minuten.</p></div></li>
-        <li><b>03</b><div><strong>Zielen und schießen</strong><p>Maus und Linksklick oder <span id="moveKeys"></span> und <span id="shootKey"></span>. Esc gibt die Maus frei. AWP-Zoom per Rechtsklick oder <span id="zoomKey"></span>. Am Handy direkt tippen.</p></div></li>
+        <li><b>03</b><div id="inputHelp"><strong>Zielen und schießen</strong><p>Maus und Linksklick oder <span id="moveKeys"></span> und <span id="shootKey"></span>. Esc gibt die Maus frei. AWP-Zoom per Rechtsklick oder <span id="zoomKey"></span>. Am Handy direkt tippen.</p>
+          <p id="padConnect">Gamepad mit einem Tastendruck aktivieren.</p>
+        </div><div id="padSetup" hidden><strong>Gamepad verbunden</strong><p id="padPlayHelp"></p>
+          <p><span id="padSide"></span><span id="padHost"></span></p>
+          <p id="padTestHelp" hidden></p>
+        </div></li>
       </ol>
-      <p id="recap" hidden></p>
       <footer>
-        <button id="start" disabled>Spiel starten</button>
+        <button class="lc-start" id="start" disabled>Spiel starten</button>
         <b id="wait" hidden></b>
         <button id="back" class="secondary">Zur Party-Lobby</button>
       </footer>

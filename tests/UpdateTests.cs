@@ -65,17 +65,29 @@ class UpdateTests {
 
     [STAThread]
     static int Main(string[] args) {
+        int pid;
+        if (args.Length==2 && Int32.TryParse(args[0],out pid) && args[1]=="--test") {
+            // A real Node parent must exit before the helper can replace its EXE.
+            using (var node=Process.GetProcessById(pid)) {
+                Console.WriteLine("INSTALL");
+                Console.Out.Flush();
+                if (!node.WaitForExit(5000)) return 1;
+                File.WriteAllText(Path.Combine(Root,"handoff.txt"),"OK");
+                return 0;
+            }
+        }
         if (args.Length>0 && args[0]=="--live") {
             // Read-only integration check. Never execute a downloaded binary.
             try {
-                var github=new GitHub(Root);
+                // Use the empty test profile and bypass any signed-in GitHub CLI.
+                var github=new GitHub(Root, useCli:false);
                 var release=github.Latest();
                 var asset=release.Package();
                 using(var zip=new FileStream(Zip,FileMode.CreateNew,FileAccess.ReadWrite)) {
                     github.Download(asset,zip,delegate {});
                     Updates.Extract(zip,asset,release.Number(),Target);
                 }
-                Console.WriteLine("PASS GitHub "+release.tag_name+", "+asset.name+", "+asset.size+" bytes, SHA-256, EXE "+Updates.Installed(Target));
+                Console.WriteLine("PASS anonymous GitHub "+release.tag_name+", "+asset.name+", "+asset.size+" bytes, SHA-256, EXE "+Updates.Installed(Target));
                 return 0;
             } catch(Exception e) { Console.Error.WriteLine(e.GetType().Name); return 1; }
         }
@@ -94,6 +106,8 @@ class UpdateTests {
             }
         }
         try {
+            Assert(AppDomain.CurrentDomain.SetupInformation.TargetFrameworkName==".NETFramework,Version=v4.8",
+                "Updater needs .NET Framework 4.8 defaults for system TLS");
             foreach (var tag in new[]{"desktop-1.10.0","v1.10.0","1.10","1.10.0"})
                 Assert(new Release{tag_name=tag}.Number()==Next && Next>Old,"Numeric version");
             Reject(()=>new Release{tag_name="v1.10.0-beta"}.Number());

@@ -1,13 +1,27 @@
+import {Presentation,honors} from '../../presentation.mjs'
 import { Match, names, clamp, empty, TACKLE_STUN_MS } from '../../public/kickring/game.js'
 
 // Each tab talks directly to the LAN server. A player's numeric ID is private
 // to this match and is never the cookie used to resume a party session.
-export function createGame({beforeStart,onStart,onPause,onAbort, host, session = false, onResult }) {
+export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, host, session = false, onResult }) {
+  const podium=new Presentation(session)
   const peers = new Map()
   const seats = new Map()
   let nextId = 0, closed = false, loop = null, retry = null
   let match = null, paused = false, round = 0, inputs = {}
   let num = 2, sec = 120, size = 1, obstacles = 0, ballCount = 1, stunMs = TACKLE_STUN_MS[0]
+
+  function updateUser(user) {
+    const peer=peers.get(user.id)
+    if(!peer)return
+    peer.linked=!!user.linked
+    peer.partyName=peer.name=user.name
+    const seat=seats.get(peer.id)
+    if(seat)seat.name=user.name
+    const team=match?.teams.find(t=>t.id===peer.id)
+    if(team)team.name=user.name
+    push()
+  }
 
   function register(user) {
     let peer = peers.get(user.id)
@@ -18,6 +32,8 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
       peer.partyName = peer.name = user.name
       if (seats.has(peer.id)) seats.get(peer.id).name = user.name
     }
+    peer.linked=!!user.linked
+    peer.portraitKey=user.portraitKey
     return peer
   }
   register(host) // Host always has ID 0, including before the first browser opens.
@@ -47,8 +63,14 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
   function push() {
     if (closed) return
     // Older clients read the fixed player count and centre position in the preview.
-    const frame = JSON.stringify({ num, sec, size, obstacles, fields: 1, ballCount, stunMs, round, paused,
-      ...(match ? match.frame() : {teams: roster().map(t => ({...t, f: 0}))}) })
+    const data=match?match.frame():{teams:roster().map(t=>({...t,f:0}))}
+    for(const peer of peers.values()){
+      const seat=seats.get(peer.id)
+      if(seat&&data.teams[seat.k]?.id===peer.id)data.teams[seat.k].partyId=peer.portraitKey
+    }
+    const frame = JSON.stringify({ report:podium.snapshot(),num, sec, size, obstacles, fields: 1, ballCount, stunMs, round, paused,
+      ...data })
+    broadcastView?.(frame)
     // Skip stale frames on a slow phone. Retry even the last paused or final
     // frame once its connection has caught up.
     for (const { ws } of peers.values()) {
@@ -78,6 +100,9 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
       while (acc >= 1/60) {
         match.update(1/60, inputs)
         acc -= 1/60
+        if(match.ended)podium.begin(match.teams.length,honors(match.teams.map((t,id)=>({...t,id})),[
+          ['goals','Torjäger','Meiste Tore'],['saves','Sicherer Rückhalt','Meiste Rettungen'],['hits','Abräumer','Meiste Checks']
+        ]),push)
         if (++seq % 2 === 0 || match.ended) push()
         if (match.ended) {
           stop()
@@ -113,6 +138,7 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
   const axis = x => Number.isFinite(x) ? clamp(x,-1,1) : 0
   function handle(peer,m) {
     const { id } = peer, seat = seats.get(id)
+    if(match?.ended)podium.handle(m,id===0,!!seat)
     if (session && match && (match.ended || m.type === 'lobby')) return
     if (m.type === 'join' && match) return
     if (!seat) return
@@ -130,7 +156,7 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
     }
     if (id !== 0 && ![undefined,'join'].includes(m.type)) return
     if (!match) {
-      if (typeof m.name === 'string') {
+      if (!peer.linked && typeof m.name === 'string') {
         seat.name = peer.name = m.name.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,14) || 'Spieler '+(seat.k+1)
       }
       if (id === 0) {
@@ -146,6 +172,7 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
       if (m.type === 'lobby') {
         stop()
         onAbort?.()
+        podium.stop()
         match = null
         paused = false
         inputs = {}
@@ -153,6 +180,7 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
         fillSeats()
       }
       if (m.type === 'start' && (!match || match.ended)) {
+        podium.stop()
         match = new Match(roster(),sec,size,obstacles,ballCount,stunMs)
         onStart?.([...peers.values()].filter(p=>seats.has(p.id)).map(p=>p.uid))
         round++
@@ -196,6 +224,10 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
     }, 15000)
   }
 
+  function watch(ws,user) {
+    ws.send(JSON.stringify({id:-2}))
+    push()
+  }
   function connect(ws,user) {
     if (closed) return ws.close(4001)
     const peer = register(user), previous = peer.ws
@@ -240,10 +272,12 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
     return {
       phase: !match ? 'lobby' : match.ended ? 'finished' : 'running',
       count: seats.size, max: 8, names: [...seats.values()].map(s => s.name),
+      playerIds: [...peers.values()].filter(p => seats.has(p.id)).map(p => p.uid),
       spectate: !!match || seats.size === 8
     }
   }
   function close() {
+    podium.stop()
     closed = true
     stop()
     clearTimeout(retry)
@@ -254,5 +288,5 @@ export function createGame({beforeStart,onStart,onPause,onAbort, host, session =
     seats.clear()
     peers.clear()
   }
-  return { connect, status, leave, close }
+  return {presentationDone:podium.finished, watch, connect, status, leave, close, updateUser }
 }

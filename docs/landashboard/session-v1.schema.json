@@ -205,12 +205,12 @@
             "dagebaem",
             "jetoni",
             "galopp",
+            "aimgott",
             "galaxy",
             "panic",
             "brickstorm",
             "castle",
-            "thronewars",
-            "aimgott"
+            "thronewars"
           ]
         },
         "status": {
@@ -389,10 +389,10 @@
                     "dagebaem",
                     "jetoni",
                     "galopp",
+                    "aimgott",
                     "galaxy",
                     "panic",
-                    "brickstorm",
-                    "aimgott"
+                    "brickstorm"
                   ]
                 }
               }

@@ -7,7 +7,8 @@ const {setTimeout:sleep}=require('node:timers/promises')
 const root=path.resolve(__dirname,'..')
 const shots=path.join(root,'shots')
 fs.mkdirSync(shots,{recursive:true})
-const server=spawn(process.execPath,['app/server.mjs','--test'],{cwd:root,windowsHide:true})
+const exe=process.argv[2]&&!process.argv[2].startsWith('--')&&path.resolve(process.argv[2])
+const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{cwd:root,windowsHide:true})
 let log='',browser,host,guest,game,state,other,errors=[],messages=[]
 server.stdout.on('data',d=>log+=d)
 server.stderr.on('data',d=>errors.push(String(d)))
@@ -39,6 +40,261 @@ function watch(page){
 async function snap(page,name){
   await page.screenshot({path:path.join(shots,'aim-'+name+'.png')})
 }
+function reticleX(preview){
+  return preview.evaluate(canvas=>{
+    const c=canvas.getContext('2d')
+    const {data}=c.getImageData(0,0,canvas.width,canvas.height)
+    let min=Infinity,max=0
+    for(let i=0;i<data.length;i+=4){
+      if(data[i]===109&&data[i+1]===255&&data[i+2]===132){
+        const x=i/4%canvas.width
+        min=Math.min(min,x);max=Math.max(max,x)
+      }
+    }
+    return (min+max+1)/2
+  })
+}
+async function gamepadRun(){
+  const remap=process.argv.includes('--remap')
+  const field=game.locator('#range')
+  const connect=()=>field.evaluate(()=>{
+    window.pad={connected:true,index:1,axes:[0,0,0,0],buttons:[]}
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[null,window.pad]})
+  })
+  await connect()
+  const press=async(index,ms=90)=>field.evaluate(async(el,[index,ms])=>{
+    const pad=window.pad
+    pad.buttons[index]={pressed:true}
+    await new Promise(resolve=>setTimeout(resolve,ms))
+    pad.buttons[index]={pressed:false}
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  },[index,ms])
+  const shots=()=>messages.filter(m=>m.type==='shoot')
+  await game.locator('#padSetup:visible').waitFor()
+  const preview=game.locator('#testField'),value=game.locator('#padValue')
+  const centre=await reticleX(preview)
+  assert.equal(await value.inputValue(),'2.5')
+  const moveStick=async()=>{
+    const elapsed=await field.evaluate(async()=>{
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+      let before=await frame(),dt=0
+      window.pad.axes=[0,0,.45,0]
+      while(dt<.15){
+        const after=await frame()
+        dt+=Math.min(.05,(after-before)/1000)
+        before=after
+      }
+      window.pad.axes=[0,0,0,0]
+      return dt
+    })
+    return (await reticleX(preview)-centre)/elapsed
+  }
+  const normal=await moveStick()
+  assert.ok(normal>100&&normal<240)
+  await press(0)
+  assert.equal(await reticleX(preview),centre)
+  await game.locator('#padSpeed').fill('5')
+  assert.equal(await game.locator('#testSpeed').textContent(),'5,0')
+  assert.ok(Math.abs((await moveStick())/normal-2)<.15)
+  await press(4)
+  assert.equal(await value.inputValue(),'4.9')
+  await press(5)
+  assert.equal(await value.inputValue(),'5.0')
+  await value.fill('3.7')
+  await value.blur()
+  await press(7)
+  assert.equal(await game.locator('#value').inputValue(),'2.5')
+  assert.ok(!messages.some(m=>m.type==='shoot'||m.type==='start'))
+  await field.evaluate(()=>window.pad.connected=false)
+  await game.locator('#padSettings').waitFor({state:'hidden'})
+  assert.equal(await game.locator('#testTitle').textContent(),'Maustest')
+  await host.reload()
+  await game.locator('#start:enabled').waitFor()
+  await connect()
+  await game.locator('#padSetup:visible').waitFor()
+  assert.equal(await value.inputValue(),'3.7')
+  assert.equal(await game.locator('#testTitle').textContent(),'Gamepad-Test')
+  assert.equal(await game.locator('#testSpeed').textContent(),'3,7')
+  if(remap){
+    const bind=async(action,code)=>{
+      await host.click('#keyRows [data-action="'+action+'"] [data-slot="0"]')
+      await host.selectOption('#keyNote select','Pad'+code)
+    }
+    await host.click('#gameKeys')
+    await host.click('#keyGamepad')
+    await bind('shoot',2)
+    await bind('zoom',3)
+    await host.click('#keyPadPhase [data-layout=aimgottMenu]')
+    await bind('shoot',10)
+    await bind('removeBot',11)
+    await bind('start',8)
+    await bind('map',6)
+    await host.click('#keyPadPhase [data-layout=aimgottReport]')
+    await bind('nextAward',3)
+    await bind('details',4)
+    await bind('again',11)
+    await field.evaluate(()=>window.pad.buttons[8]={pressed:true})
+    await sleep(100)
+    await host.click('#keyDone')
+    await sleep(120)
+    assert.equal(state.phase,'lobby')
+    await field.evaluate(()=>window.pad.buttons[8].pressed=false)
+    assert.match(await game.locator('#padHost').textContent(),/R3/)
+    assert.match(await game.locator('#testHint').textContent(),/L3/)
+    assert.equal(await game.locator('#padShoot').textContent(),'X / A')
+    assert.match(await game.locator('#padZoom').textContent(),/Y \/ LB/)
+    await moveStick()
+    await press(0)
+    assert.notEqual(await reticleX(preview),centre)
+    await press(10)
+    assert.equal(await reticleX(preview),centre)
+    await press(9)
+    assert.equal(state.phase,'lobby')
+  }
+  if(remap){
+    await press(1)
+    assert.equal(state.map,'yard')
+  }
+  for(const map of ['kasbah','campanile','reactor','mercato','freight','atrium','random','yard','kasbah','campanile']){
+    await press(remap?6:1)
+    await wait(()=>state.map===map,'gamepad map selection '+map)
+  }
+  await press(15)
+  await wait(()=>state.players[0].side==='t','D-pad side')
+  await press(13)
+  await press(2)
+  await wait(()=>state.players[1]?.botLevel===2,'add hard bot')
+  await press(remap?11:3)
+  await wait(()=>state.players.length===1,'remove bot')
+  await press(2)
+  await wait(()=>state.players.length===2,'restore bot')
+  await snap(host,'gamepad')
+  await press(remap?8:9)
+  await game.locator('#padHints:visible').waitFor()
+  assert.ok(await field.evaluate(()=>!document.pointerLockElement))
+  await field.evaluate(()=>window.pad.axes=[0,0,.7,-.5])
+  await press(remap?2:7,220)
+  await field.evaluate(()=>window.pad.axes=[0,0,0,0])
+  assert.equal(shots().length,0)
+  await wait(()=>state.phase==='running','countdown')
+  await game.locator('#count').waitFor({state:'hidden'})
+  await press(14)
+  assert.equal(await game.locator('#padLive').textContent(),'3,6')
+  if(remap){
+    await press(7)
+    assert.equal(shots().length,0)
+  }
+  await press(remap?2:7,470)
+  assert.equal(shots().length,1)
+  assert.ok(shots()[0].x>.5&&shots()[0].y<.5)
+  await wait(()=>state.leg===3,'rifle',35000)
+  await press(remap?2:7,580)
+  assert.ok(shots().length>=4)
+  const count=shots().length
+  await field.evaluate(()=>window.pad.connected=false)
+  await game.locator('#resume:visible').waitFor()
+  await field.evaluate((el,key)=>{window.pad.connected=true;window.pad.buttons[key]={pressed:true}},remap?2:7)
+  await sleep(350)
+  assert.equal(shots().length,count)
+  await field.evaluate((el,key)=>{window.pad.buttons[key]={pressed:false};window.pad.axes=[-.4,0,0,0]},remap?2:7)
+  await game.locator('#padHints:visible').waitFor()
+  await field.evaluate(()=>window.pad.axes=[0,0,0,0])
+  // The socket observer can see the new leg before the game frame applies it.
+  await game.locator('#padZoom:visible').waitFor({timeout:35000})
+  assert.equal(state.leg,5)
+  for(const label of ['Zoom 1×','Zoom 2×','Zoom']){
+    await press(remap?3:6,230)
+    assert.equal(await game.locator('#zoom').textContent(),label)
+  }
+  await wait(()=>state.phase==='finished','podium',40000)
+  await game.locator('#nextAward:visible').waitFor()
+  for(let i=0;i<=state.report.awards.length;i++){
+    await game.locator('#nextAward:enabled:visible').waitFor()
+    await press(remap?3:0)
+    await wait(()=>state.report.step===i+1,'award step')
+  }
+  await game.locator('#again:visible').waitFor()
+  await press(remap?4:2)
+  await game.locator('#statistics:visible').waitFor()
+  await press(remap?11:9)
+  assert.equal(state.phase,'finished')
+  await press(1)
+  await game.locator('#statistics').waitFor({state:'hidden'})
+  await press(remap?11:9)
+  await wait(()=>state.phase==='countdown','controller rematch')
+  assert.deepEqual(errors,[])
+  console.log('PASS gamepad setup, aim, single shot, burst, disconnect, zoom, awards and rematch')
+}
+async function mapRun(url,phone){
+  const keys=['yard','kasbah','campanile','reactor','mercato','freight','atrium']
+  const choices=[...keys,'random']
+  assert.deepEqual(await game.locator('[data-map]').evaluateAll(list=>list.map(b=>b.dataset.map)),choices)
+  for(const map of choices){
+    await game.locator('[data-map='+map+']').click()
+    await phone.locator('[data-map='+map+'][aria-pressed=true]:disabled').waitFor()
+    assert.equal(other.map,map)
+  }
+  await phone.locator('#randomInfo:visible').waitFor()
+  await snap(host,'maps')
+  await snap(guest,'phone-maps')
+  // Exercise the real renderer in isolation so all angles and depths can be
+  // checked deterministically without injecting shots into a multiplayer game.
+  const page=await browser.newPage({viewport:{width:1280,height:660}})
+  await page.goto(url+'aimgott/game.css')
+  await page.setContent('<link rel="stylesheet" href="/aimgott/game.css"><div id="viewport" style="height:100vh"><div id="world"><div id="camera"></div></div><canvas id="range"></canvas></div>')
+  const checks=await page.evaluate(async keys=>{
+    const {RangeView}=await import('/aimgott/range-view.js')
+    const {DISTANCES}=await import('/aimgott/geometry.js')
+    const view=new RangeView(document.getElementById('range'))
+    view.keyboard=true
+    view.canvas.style.pointerEvents='none'
+    document.getElementById('world').style.pointerEvents='auto'
+    const players=[{id:1,side:'ct'},{id:2,side:'t'}]
+    let tested=0
+    for(const map of keys){
+      for(let stage=1;stage<=3;stage++){
+        const state={map,stage,players}
+        const draw=()=>view.draw(state,'pistol',performance.now(),false,0,true)
+        const box=sprite=>sprite.getBoundingClientRect()
+        view.zoom=view.pitch=view.yaw=0
+        draw()
+        const sprites=[...document.querySelectorAll('#camera .neighbor')]
+        if(sprites.length!==2)throw Error('Missing firing lanes '+map)
+        for(const [i,sprite] of sprites.entries()){
+          const transform=sprite.style.transform
+          const start=box(sprite)
+          const dir=i?1:-1
+          for(const yaw of [.42,.77]){
+            view.yaw=dir*yaw
+            draw()
+            const b=box(sprite)
+            const offset=(b.x+b.width/2-innerWidth/2)*dir
+            if(!(offset<innerWidth*.22&&offset>-innerWidth*.1))throw Error('Lane stayed at edge '+map)
+          }
+          view.pitch=.17
+          view.zoom=1
+          draw()
+          if(!sprite.isConnected||box(sprite).height<1||sprite.style.transform!==transform)throw Error('Lane moved '+map)
+          view.zoom=view.pitch=view.yaw=0
+          draw()
+          if(Math.abs(box(sprite).x-start.x)>.1)throw Error('Lane drift '+map)
+        }
+        for(const depth of DISTANCES[stage])for(const x of [.21,.35,.5,.65,.79]){
+          for(const y of [[0,.31,.32,.25][stage],.46,[0,.587,.52,.495][stage]]){
+            state.target={id:++tested,x,y,depth}
+            draw()
+            const disc=view.yard.disc,b=box(disc)
+            if(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)!==disc)
+              throw Error('Obstructed plate '+[map,depth,x,y])
+          }
+        }
+      }
+    }
+    return tested
+  },keys)
+  assert.deepEqual(errors,[])
+  console.log('PASS maps, synchronized selection, fixed lanes, yaw, pitch, zoom and '+checks+' plate positions')
+}
 async function run(){
   const url=await wait(()=>log.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0],'server')
   browser=await chromium.launch({channel:'chrome',headless:true})
@@ -48,6 +304,16 @@ async function run(){
   await host.click('[data-game=aimgott] .enter')
   game=host.frameLocator('iframe')
   await game.locator('#start:enabled').waitFor()
+  await game.locator('[data-map]').evaluateAll(async buttons=>{
+    for(const button of buttons){
+      const url=getComputedStyle(button).backgroundImage.match(/url\("([^"]+)"\)/)?.[1]
+      if(!url)throw Error('Missing map preview '+button.dataset.map)
+      const preview=new Image()
+      preview.src=url
+      await preview.decode()
+    }
+  })
+  if(process.argv.includes('--gamepad'))return gamepadRun()
   guest=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   watch(guest)
   await guest.goto(url.replace('127.0.0.1','localhost')+'?spiel=aimgott')
@@ -55,8 +321,48 @@ async function run(){
   await guest.click('#saveName')
   const phone=guest.frameLocator('iframe')
   await wait(()=>state?.players.length===2,'phone')
+  assert.equal(state.map,'yard')
+  assert.ok(await phone.locator('[data-map=kasbah]').isDisabled())
+  if(process.argv.includes('--maps'))return mapRun(url,phone)
+  const shuffle=process.argv.includes('--random')
+  if(shuffle){
+    await game.locator('[data-map=random]').click()
+    await phone.locator('[data-map=random][aria-pressed=true]').waitFor()
+  }else if(process.argv.includes('--bots')||process.argv.includes('--kasbah')){
+    await game.locator('[data-map=kasbah]').click()
+    await phone.locator('[data-map=kasbah][aria-pressed=true]').waitFor()
+    assert.equal(other.map,'kasbah')
+  }
   await phone.locator('[data-side=t]').tap()
   await wait(()=>state.players[1].side==='t','side')
+  assert.equal(await phone.locator('#botControls').isVisible(),false)
+  for(const level of [0,1,2]){
+    await game.locator('#botLevel').selectOption(String(level))
+    await game.locator('#addBot').click()
+    await wait(()=>other?.players[2+level]?.botLevel===level,'bot on both screens')
+  }
+  assert.deepEqual(await phone.locator('#players .bot small:last-child').allTextContents(),['Leicht','Mittel','Schwer'])
+  await snap(host,'bots')
+  await snap(guest,'phone-bots')
+  await game.locator('#players .bot select').first().selectOption('1')
+  await wait(()=>other.players[2].botLevel===1,'level change')
+  if(process.argv.includes('--bots')){
+    await game.locator('#start').click()
+    await game.locator('#viewport[data-scene=kasbah] #camera canvas').first().waitFor()
+    await wait(()=>state.target,'first plate')
+    await Promise.all([snap(host,'kasbah'),snap(guest,'phone-kasbah')])
+    await wait(()=>state.lastHit&&state.lastHit.id===other.lastHit?.id,'synchronized bot hit')
+    const winner=state.players.find(p=>p.id===state.lastHit.playerId)
+    assert.ok(winner.botLevel!=null&&winner.score===1)
+    await wait(()=>state.leg===2&&other.leg===2,'bot round win',25000)
+    assert.ok(state.winners[0]&&state.winners[0]===other.winners[0])
+    console.log('PASS synchronized bot hit and round win')
+    return
+  }
+  for(let n=3;n>0;n--){
+    await game.locator('.removeBot').last().click()
+    await wait(()=>other.players.length===n+1,'remove bot')
+  }
   await phone.locator('#value').fill('1.7')
   await phone.locator('#value').blur()
   await game.locator('#value').fill('3.2')
@@ -75,18 +381,7 @@ async function run(){
   // Measure the actual reticle, including the scale of the main game view.
   const preview=game.locator('#testField')
   const fieldBox=await preview.boundingBox()
-  const reticle=()=>preview.evaluate(canvas=>{
-    const c=canvas.getContext('2d')
-    const {data}=c.getImageData(0,0,canvas.width,canvas.height)
-    let min=Infinity,max=0
-    for(let i=0;i<data.length;i+=4){
-      if(data[i]===109&&data[i+1]===255&&data[i+2]===132){
-        const x=i/4%canvas.width
-        min=Math.min(min,x);max=Math.max(max,x)
-      }
-    }
-    return (min+max+1)/2
-  })
+  const reticle=()=>reticleX(preview)
   const middle=await reticle()
   assert.ok(Math.abs(middle-fieldBox.width/2)<=1)
   await host.mouse.move(fieldBox.x+fieldBox.width/2,fieldBox.y+fieldBox.height/2)
@@ -141,9 +436,12 @@ async function run(){
     await wait(()=>other.players[1].score===hit+1,'touch hit',1800)
   }
   await touch()
+  await wait(()=>!state.target,'pistol tap on both screens')
   // Move the real game camera with relative pointer deltas. Only shoot when the
   // projected disc covers the reticle. Never change the game or server state.
-  let yaw=0,pitch=0
+  // Pointer recapture can produce a real mouse delta in Edge. Aim from
+  // the current rendered camera, even after switching focus to the phone.
+  const camera=()=>game.locator('#camera').evaluate(el=>el.style.transform)
   async function hit(zoom=1){
     const target=await wait(()=>state.target,'spawn',8000)
     const kills=state.players[0].score
@@ -152,24 +450,37 @@ async function run(){
     const x=target.x+(target.motion?.dx||0),y=target.y+(target.motion?.dy||0)
     const a=Math.atan((x-.5)*2),b=Math.atan((y-.5)*1.125*Math.cos(a))
     const speed=.022*3.2*Math.PI/180/zoom
-    const dx=Math.round((a-yaw)/speed),dy=Math.round((b-pitch)/speed)
-    await game.locator('#range').evaluate((el,[x,y])=>{
-      document.dispatchEvent(new MouseEvent('mousemove',{movementX:x,movementY:y}))
-    },[dx,dy])
-    yaw+=dx*speed; pitch+=dy*speed
+    await wait(()=>state.now>=state.players[0].cooldownUntil+75,'weapon ready')
     const field=await game.locator('#range').boundingBox()
     await wait(async()=>{
+      const pose=await camera()
+      const yaw=Number(pose.match(/rotateY\(([^r]+)rad/)[1])
+      const pitch=-Number(pose.match(/rotateX\(([^r]+)rad/)[1])
+      const dx=Math.round((a-yaw)/speed),dy=Math.round((b-pitch)/speed)
+      if(dx||dy){
+        await game.locator('#range').evaluate((el,[x,y])=>{
+          document.dispatchEvent(new MouseEvent('mousemove',{movementX:x,movementY:y}))
+        },[dx,dy])
+        return false
+      }
       const disk=await game.locator('#disc').boundingBox()
       return disk&&Math.abs(disk.x+disk.width/2-field.x-field.width/2)<2.5&&Math.abs(disk.y+disk.height/2-field.y-field.height/2)<2.5
     },'crosshair and projected target',target.motion?target.motion.period+750:1800)
-    await wait(()=>state.now>=state.players[0].cooldownUntil+75,'weapon ready')
     await host.mouse.down()
     await host.mouse.up()
     await wait(()=>state.players[0].score===kills+1,'ray hit',2000)
   }
+  const played=new Set()
   for(let leg=1;leg<=6;leg++){
     const stage=Math.ceil(leg/2),moving=leg%2===0
     await wait(()=>state.leg===leg&&state.target,'round '+leg)
+    if(shuffle){
+      assert.notEqual(state.map,'random')
+      assert.ok(!played.has(state.map))
+      played.add(state.map)
+      await phone.locator('#viewport[data-scene='+state.map+']').waitFor()
+      assert.equal(other.map,state.map)
+    }
     assert.equal(state.stage,stage)
     assert.equal(!!state.target.motion,moving)
     await wait(async()=>await game.locator('#number').textContent()===String(leg),'HUD round '+leg)
@@ -179,7 +490,6 @@ async function run(){
     assert.equal(await game.locator('#settings').isVisible(),false)
     assert.equal(await phone.locator('#settings').isVisible(),false)
     await wait(async()=>await game.locator('#metres').textContent()===state.target?.depth+' m','target distance')
-    yaw=pitch=0
     if(leg===2){
       const before=await phone.locator('#disc').boundingBox()
       await sleep(350)
@@ -221,17 +531,34 @@ async function run(){
     if(leg===6)await host.keyboard.press('v')
     for(let i=0;i<3;i++)await hit(stage===3?2.25:1)
     await game.locator('#change:visible').waitFor()
+    if(shuffle&&leg<6){
+      const title=await game.locator('[data-map='+state.nextMap+']').textContent()
+      assert.ok((await game.locator('#change small').textContent()).includes(title))
+    }
     assert.match(await game.locator('#change').textContent(),new RegExp('gewinnt Runde '+leg))
     if(leg===1)await snap(host,'change')
   }
   await wait(()=>state.phase==='finished','result')
   await wait(async()=>!(await locked()),'mouse released')
+  await game.locator('#nextAward').waitFor()
+  assert.equal(state.report.awards[0].name,'Rundensieger')
+  await phone.locator('#nextAward').click()
+  await game.locator('#medals .lc-medal').first().waitFor()
+  for(let i=1;i<=state.report.awards.length;i++)await game.locator('#nextAward').click()
+  await phone.locator('.lc-show[data-stage="2"]').waitFor()
+  assert.equal(await game.locator('#ranks .first span:last-child').textContent(),'18')
+  await game.locator('#details').click()
+  assert.equal(await game.locator('#statTable tbody tr').count(),2)
+  await game.locator('#statistics button').click()
   await snap(host,'result')
+  await snap(guest,'phone-result')
+  await host.bringToFront()
   assert.deepEqual(state.players.map(p=>p.score),[18,3])
   assert.equal(state.winners.length,6)
   assert.equal(messages.filter(m=>m.type==='shoot'&&Number.isFinite(m.aimAt)).length,9)
-  await game.locator('#start').click()
+  await game.locator('#again').click()
   await wait(()=>state.phase==='countdown','replay')
+  await wait(locked,'mouse capture on rematch')
   assert.equal(await game.locator('#zoom').textContent(),'Zoom')
   assert.equal(state.players[0].score,0)
   assert.deepEqual(errors,[])

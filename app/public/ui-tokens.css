@@ -1,0 +1,21 @@
+@import url("/dagebaem/fonts.css");
+
+/* LANcade shell. Accents in the artwork and player colours belong to the game. */
+:root {
+  color-scheme:dark;
+  --lc-body:Barlow,"Segoe UI",sans-serif;
+  --lc-display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --lc-ink:#f6f8ff;
+  --lc-muted:#b2bdd8;
+  --lc-mint:#78ffd1;
+  --lc-gold:#ffda79;
+  --lc-alert:#ff91a4;
+  --lc-edge:#384361;
+  --lc-surface:#151c32;
+  --lc-raised:#222e49;
+  --lc-panel:linear-gradient(145deg,#1b243e,#12182c 75%);
+  --lc-page:radial-gradient(ellipse at 42% -20%,#263359,transparent 65%),#0a0e1e;
+  --lc-shadow:0 12px 32px #02051450,inset 0 1px #ffffff08;
+  --lc-radius:16px;
+  --lc-control:10px;
+}

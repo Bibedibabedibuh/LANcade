@@ -1,0 +1,1228 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createMatch,tick,throttle,standings,flightSpeed,finalScores} from '../app/games/galaxy/engine.mjs'
+import {achievementPoints,scoreAt,showDuration,showStep} from '../app/public/galaxy/results.js'
+import {createGame,view} from '../app/games/galaxy/index.mjs'
+import {recordRanks} from '../app/games/galaxy/race.mjs'
+import {score,playStep} from '../app/public/galaxy/score.js'
+import {attacks,catchup,levels,sabotageTarget,finaleDuration} from '../app/public/galaxy/rules.js'
+import {edgeMarkers,cameraOffset,animateArrows,interpolateBots} from '../app/public/galaxy/render.js'
+import {EventEmitter} from 'node:events'
+import {PartySeries} from '../app/series.mjs'
+
+const roster=Array.from({length:12},(_,i)=>({id:'id'+i,name:'Test '+i,ship:i%3}))
+function match(options={},n=2){
+  const g=createMatch(roster.slice(0,n),options,29)
+  g.time=0
+  return g
+}
+function run(g,frames){for(let i=0;i<frames;i++)tick(g)}
+test('eleven unique 500-point awards compare final statistics, keeping the original first kill',()=>{
+  const g=match({},11)
+  const [a,b,c,d,e,f,h,i,j,k,l]=g.players
+  a.kills=1;b.groundKills=1;c.loot=2
+  tick(g)
+  b.kills=20;c.groundKills=3;d.loot=4
+  b.sabotagesTaken=2;e.lastTicks=125;f.hitsTaken=5
+  h.deaths.push(120,320)
+  i.shotsFired=10;i.shotsHit=7;j.shotsFired=100;j.shotsHit=69;j.longestGap=213
+  k.inputs=9;a.bot=0;a.inputs=100;l.novaBest=7
+  const rows=finalScores(g)
+  assert.deepEqual(g.awards.map(a=>[a.id,a.slot]),[
+    ['first',0],['ground',2],['loot',3],['accuracy',7],['gap',8],['nova',10],
+    ['sabotage',1],['last',4],['hits',5],['deaths',6],['inputs',9]
+  ])
+  assert.equal(g.awards[3].result,'70,00 % (7/10)')
+  assert.equal(g.awards[4].result,'3,55 s')
+  assert.ok(rows.every(p=>p.bonus===500&&p.score===p.base+500))
+  assert.deepEqual(finalScores(g),rows)
+})
+test('unplayed categories, tied records and simultaneous first kills do not pay out',()=>{
+  const g=match({},3),[a,b,c]=g.players
+  assert.deepEqual(finalScores(g).map(p=>p.bonus),[0,0,0])
+  a.kills=b.kills=1
+  tick(g)
+  c.kills=2;c.loot=a.loot=5
+  a.shotsHit=2;a.shotsFired=6;b.shotsHit=1;b.shotsFired=3
+  tick(g)
+  finalScores(g)
+  assert.deepEqual(g.awards,[])
+})
+test('each payout reorders the board without feeding back into the original standings',()=>{
+  const g=match({},3),[a,b,c]=g.players
+  a.score=800;b.score=600;c.score=50
+  c.kills=1
+  tick(g)
+  b.groundKills=1
+  const rows=finalScores(g)
+  assert.deepEqual(rows.map(p=>p.score),[1100,1050,800])
+  for(const [paid,order] of [[0,[0,1,2]],[1,[0,1,2]],[2,[1,0,2]],[3,[1,2,0]]]){
+    assert.deepEqual(scoreAt(rows,'score',g.awards,paid).map(p=>p.slot),order)
+  }
+  assert.deepEqual(scoreAt(rows,'team',g.awards,2).map(p=>p.rank),[1,1,2])
+  assert.deepEqual(scoreAt(rows,'boss',g.awards,2).map(p=>p.slot),[1,0,2])
+  assert.deepEqual(scoreAt(rows,'survival',g.awards,2).map(p=>p.rank),[1,1,1])
+  assert.equal(standings(g)[0].score,800)
+})
+test('one skill bonus for the leader, a second earned bonus for the trailing pilot and all titles retained',()=>{
+  const g=match({},3),[a,b,c]=g.players
+  Object.assign(a,{score:2000,groundKills:12,hitsTaken:7})
+  b.score=1000
+  Object.assign(c,{score:500,longestCritical:90,earlyHits:4,inputs:250})
+  const rows=finalScores(g)
+  assert.deepEqual(g.awards.map(a=>[a.id,a.points,a.catchup]),[
+    ['ground',500,false],['survivor',500,false],['hits',0,false],['inputs',500,true],['unlucky',0,false]
+  ])
+  assert.deepEqual(rows.map(p=>[p.slot,p.bonus]),[[0,500],[2,1000],[1,0]])
+  assert.deepEqual(scoreAt(rows,'score',g.awards,2),scoreAt(rows,'score',g.awards,3))
+  assert.deepEqual(scoreAt(rows,'score',g.awards,4),rows)
+  c.score=501
+  assert.equal(finalScores(g).find(p=>p.slot===2).bonus,500)
+  c.earlyHits=c.inputs=0;c.score=0
+  assert.equal(finalScores(g).find(p=>p.slot===2).bonus,500)
+})
+test('duration scales each award by completed seconds, with a two-minute floor',()=>{
+  for(const [seconds,expected] of [[-3,500],[0,500],[60,500],[120,500],[120.99,500],[121,504],
+    [150,625],[299.99999999,1250],[300,1250],[600,2500],[1200,5000],[3600,15000],[5400,22500]]){
+    assert.equal(achievementPoints(seconds),expected)
+  }
+})
+test('early stops and Endless use actual play time for bonuses, thresholds and score reveals',()=>{
+  for(const mode of ['score','sabotage','endless','boss']){
+    const g=match({minutes:60,mode},3),[leader,mid,rear]=g.players
+    leader.score=20000;mid.score=10000
+    Object.assign(rear,{groundKills:2,loot:4,novaBest:3,earlyHits:1})
+    g.time=600
+    for(const [gap,count] of [[2499,1],[2500,2],[4999,2],[5000,3]]){
+      rear.score=mid.score-gap
+      const rows=finalScores(g)
+      assert.equal(rows.find(p=>p.slot===2).bonus,count*2500)
+      assert.equal(g.awards.filter(a=>a.catchup).length,count-1)
+      assert.deepEqual(scoreAt(rows,mode,g.awards,4),rows)
+      assert.equal(scoreAt(rows,mode,g.awards,1).find(p=>p.slot===2).score,rear.score+2500)
+    }
+  }
+})
+test('scaled team awards use team totals and Survival keeps the original distance thresholds',()=>{
+  const g=match({mode:'team',minutes:20},4),[a,b,c,d]=g.players
+  g.time=1200
+  a.score=15000;c.score=10000;b.score=5000
+  Object.assign(d,{groundKills:1,loot:2,novaBest:1})
+  const rows=finalScores(g)
+  assert.equal(rows.find(p=>p.slot===3).bonus,15000)
+  assert.equal(rows.find(p=>p.slot===1).value,20000)
+  g.mode='survival'
+  a.distance=b.distance=c.distance=1000
+  d.distance=640
+  const last=finalScores(g).at(-1)
+  assert.equal(last.bonus,15000)
+  assert.equal(last.value,640)
+  assert.equal(last.rank,4)
+})
+test('up to three earned titles pay 500 each in short games, using the original median throughout the reveal',()=>{
+  const g=match({},3),[leader,mid,rear]=g.players
+  leader.score=5000;mid.score=3000
+  Object.assign(rear,{groundKills:10,loot:4,novaBest:3,earlyHits:1})
+  for(const [gap,bonus] of [[499,500],[500,1000],[999,1000],[1000,1500],[3000,1500]]){
+    rear.score=mid.score-gap
+    const rows=finalScores(g)
+    assert.equal(rows.find(p=>p.slot===2).bonus,bonus)
+    assert.equal(g.awards.length,4)
+    assert.equal(g.awards.filter(a=>a.catchup).length,bonus/500-1)
+    for(let i=0;i<=4;i++){
+      const step=scoreAt(rows,g.mode,g.awards,i).find(p=>p.slot===2)
+      assert.equal(step.score,rear.score+Math.min(i*500,bonus))
+    }
+  }
+  assert.deepEqual(g.awards.map(a=>[a.points,a.catchup]),[[500,false],[500,true],[500,true],[0,false]])
+})
+test('eligibility follows the original median and mode, independent of unequal team sizes',()=>{
+  const g=match({},4),[a,b,c,d]=g.players
+  a.score=1000;b.score=900;c.score=500;d.score=200
+  d.groundKills=1;d.inputs=3
+  const bonus=mode=>{g.mode=mode;return finalScores(g).find(p=>p.slot===3).bonus}
+  assert.equal(bonus('score'),1000)
+  d.score=201
+  assert.equal(bonus('endless'),500)
+  a.bosses=b.bosses=c.bosses=1
+  assert.equal(bonus('boss'),1000)
+  d.bosses=1
+  assert.equal(bonus('boss'),500)
+  d.score=200
+  assert.equal(bonus('boss'),1000)
+  a.distance=b.distance=c.distance=300
+  d.distance=121
+  assert.equal(bonus('survival'),500)
+  d.distance=120
+  assert.equal(bonus('survival'),1000)
+  b.team=0
+  d.score=1400
+  assert.equal(bonus('team'),1000)
+  d.score++
+  assert.equal(bonus('team'),500)
+  d.loot=2
+  d.score=400
+  assert.equal(bonus('team'),1500)
+  a.bosses=b.bosses=c.bosses=3
+  assert.equal(bonus('boss'),1500)
+  a.distance=b.distance=c.distance=480
+  assert.equal(bonus('survival'),1500)
+})
+test('Pechvogel starts after respawn protection and counts at most one hit per return',()=>{
+  const g=match(),[p]=g.players
+  p.wave=20;p.sites=[]
+  const hit=()=>{p.bullets.push({x:p.x,y:p.y,vx:0,vy:0,t:0});tick(g)}
+  hit()
+  assert.equal(p.earlyHits,0)
+  p.dead=.01;tick(g);hit()
+  assert.equal(p.earlyHits,0)
+  while(p.safe>0)tick(g)
+  hit();run(g,35);hit()
+  assert.equal(p.earlyHits,1)
+  p.dead=.01;tick(g)
+  run(g,230);hit()
+  assert.equal(p.earlyHits,1)
+  p.dead=.01;tick(g)
+  run(g,110);hit()
+  assert.equal(p.earlyHits,2)
+  finalScores(g)
+  assert.equal(g.awards.find(a=>a.id==='unlucky').result,'2')
+})
+test('Überlebenskünstler tracks the longest uninterrupted critical flight by hull, excluding pauses',()=>{
+  const g=match({},3),[a,b,c]=g.players
+  for(const p of g.players){p.wave=20;p.sites=[]}
+  a.hp=15;b.hp=11;c.hp=22
+  run(g,60)
+  assert.deepEqual(g.players.map(p=>p.longestCritical),[0,60,0])
+  b.startIn=.5
+  run(g,29)
+  assert.equal(b.longestCritical,60)
+  b.items.push({type:'repair',x:b.x,y:b.y})
+  tick(g)
+  assert.equal(b.criticalTicks,0)
+  b.hp=11;c.hp=21
+  run(g,30)
+  assert.equal(b.longestCritical,60)
+  b.bullets.push({x:b.x,y:b.y,vx:0,vy:0,t:0})
+  tick(g)
+  assert.equal(b.criticalTicks,0)
+  finalScores(g)
+  assert.equal(g.awards.find(a=>a.id==='survivor').result,'1,00 s')
+  assert.equal(g.awards.find(a=>a.id==='survivor').slot,b.slot)
+})
+test('time at the back is cumulative and ignores an all-way tie',()=>{
+  const g=match({},3),[a,b,c]=g.players
+  run(g,5)
+  a.score=50;run(g,7)
+  b.score=100;run(g,3)
+  c.score=200;run(g,4)
+  assert.deepEqual([a.lastTicks,b.lastTicks,c.lastTicks],[4,7,10])
+  finalScores(g)
+  assert.equal(g.awards.find(a=>a.id==='last').slot,2)
+})
+test('only accepted damage counts and the interval needs two hits in the same life',()=>{
+  const g=match(),[p]=g.players
+  p.wave=20
+  const hit=()=>{p.bullets.push({x:p.x,y:p.y,vx:0,vy:0,t:0});tick(g)}
+  hit();hit()
+  assert.equal(p.hitsTaken,1)
+  assert.equal(p.longestGap,0)
+  run(g,58);hit()
+  assert.equal(p.longestGap,60)
+  p.hp=1;run(g,35);hit()
+  assert.equal(p.deaths.length,1)
+  run(g,300);hit()
+  assert.equal(p.hitsTaken,4)
+  assert.equal(p.longestGap,60)
+})
+test('one piercing projectile may hit several targets but earns only one accuracy hit',()=>{
+  const g=match(),[p]=g.players
+  p.wave=20;p.weapon=1;p.keys.fire=true;p.sites=[]
+  for(const [id,y] of [[1,270],[2,270],[3,248]]){
+    p.enemies.push({id,x:p.x-4,y,hp:3,max:3,type:'dart',w:2,h:4,age:0,vx:0,vy:0,cd:10})
+  }
+  tick(g)
+  p.keys.fire=false
+  run(g,4)
+  assert.ok(p.enemies.every(e=>e.hp<3))
+  assert.equal(p.shotsFired,2)
+  assert.equal(p.shotsHit,1)
+  p.actions.nova=true;tick(g)
+  assert.equal(p.shotsFired,2)
+  assert.equal(p.shotsHit,1)
+})
+test('Nova-Blitz counts direct kills per pulse, excluding boss cleanup and prior wrecks',()=>{
+  const g=match(),[p,q]=g.players
+  p.wave=20;p.nova=4;p.sites=[];p.ground=[]
+  const foe=(type,hp)=>({id:++p.uid,type,x:125,y:82,vx:0,vy:0,w:8,h:8,hp,max:hp,age:0,cd:5})
+  const pulse=(...enemies)=>{
+    p.enemies=enemies
+    p.actions.nova=true
+    tick(g)
+  }
+  p.boss=2
+  pulse(foe('core',28),foe('pod',35),foe('dart',1),foe('dart',0),foe('wall',1),foe('heavy',29))
+  assert.equal(p.novaBest,2)
+  pulse(foe('dart',3))
+  assert.equal(p.novaBest,2)
+  pulse(foe('dart',3),foe('dart',5),foe('heavy',28))
+  assert.equal(p.novaBest,3)
+  q.novaBest=2
+  finalScores(g)
+  assert.equal(g.awards.find(a=>a.id==='nova').result,'3')
+  q.novaBest=3
+  finalScores(g)
+  assert.ok(!g.awards.some(a=>a.id==='nova'))
+})
+test('highscore begins empty, reveals the bottom pilot first and pays bonuses individually',()=>{
+  const at=t=>showStep(3,2,t)
+  assert.deepEqual([0,800,1800,2750].map(t=>at(t).from),[3,2,1,0])
+  assert.equal(at(2750).paid,0)
+  assert.equal(at(3700).paid,0)
+  assert.equal(at(60000).paid,0)
+  assert.equal(showStep(3,2,60000,1).paid,1)
+  assert.equal(showStep(3,2,60000,2).done,false)
+  assert.equal(showStep(3,2,60000,3).done,true)
+  assert.equal(showStep(12,0,showDuration(12)).done,true)
+})
+test('AI eases into a turn, visual interpolation preserves real distances and snaps on jumps',()=>{
+  const g=match(),[p,q]=g.players
+  p.bot=1;p.x=90;p.y=262;p.wave=20;p.think=1;p.aimX=390;p.aimY=262
+  q.keys={right:true}
+  const old=standings(g)
+  tick(g)
+  const dx=p.x-90
+  assert.ok(dx>0&&dx<1)
+  run(g,3)
+  const rows=standings(g)
+  const half=interpolateBots(old,rows,.5)
+  assert.equal(half[0].x,(rows[0].x+90)/2)
+  assert.equal(half[0].distance,rows[0].distance)
+  assert.equal(half[1],rows[1])
+  const pos=p.x;p.aimX=20
+  tick(g)
+  assert.ok(p.x>pos)
+  run(g,10)
+  assert.ok(p.x<pos)
+  for(const extra of [{sector:1},{dead:1},{y:100}]){
+    const next={...rows[0],...extra}
+    assert.equal(interpolateBots(old,[next],.5)[0],next)
+  }
+})
+test('identical formations, independent distance, lack of friendly fire',()=>{
+  const g=match(),[p,q]=g.players
+  assert.deepEqual([throttle(18),throttle(180),throttle(342)],[1.2,1,.8])
+  tick(g)
+  assert.deepEqual(p.enemies,q.enemies)
+  p.keys={fire:true,up:true}
+  run(g,80)
+  assert.ok(p.shots.length>0)
+  assert.equal(q.shots.length,0)
+  assert.ok(p.distance>q.distance)
+  assert.equal(q.hp,75)
+})
+test('fatal terrain pauses only its own instance, halves equipment and permits repeated respawns',()=>{
+  const g=match({mode:'survival',respawn:2}),[p,q]=g.players
+  p.up=[1,2,1,1,1,0]
+  p.enemies.push({type:'wall',x:p.x,y:p.y,hp:3,w:20,h:20,age:0,vy:0,vx:0,cd:0})
+  tick(g)
+  assert.equal(p.dead,2)
+  const before=p.distance
+  run(g,110)
+  assert.equal(p.distance,before)
+  assert.equal(p.up.reduce((a,b)=>a+b),3)
+  assert.equal(standings(g)[0].id,q.id)
+  run(g,20)
+  assert.equal(p.hp,100)
+  assert.ok(p.distance>before)
+})
+test('rankings respect ties, team totals, boss kills and survival distance',()=>{
+  const g=match({},4)
+  g.players.forEach((p,i)=>{p.score=[5,5,0,1][i];p.bosses=i;p.distance=3-i})
+  assert.deepEqual(standings(g).map(a=>a.rank),[1,1,3,4])
+  g.mode='team'
+  assert.deepEqual(standings(g).map(a=>[a.team,a.rank]),[[1,1],[1,1],[0,2],[0,2]])
+  g.mode='boss';assert.equal(standings(g)[0].id,'id3')
+  g.mode='survival';assert.equal(standings(g)[0].id,'id0')
+})
+test('rank-weighted sabotage respects ties, manual targeting, teams and graduated charging',()=>{
+  const g=match({catchup:2},4),[a,b,c,d]=g.players
+  g.players.forEach((p,i)=>{p.score=(4-i)*100})
+  tick(g)
+  assert.ok(a.attack<b.attack&&b.attack<c.attack&&c.attack<d.attack)
+  const counts=[0,0,0,0]
+  for(let i=0;i<1000;i++)counts[sabotageTarget(g.players,(i+.5)/1000).slot]++
+  assert.deepEqual(counts,[400,300,200,100])
+  b.score=a.score
+  tick(g)
+  assert.equal(a.rank,b.rank)
+  d.attack=100;d.actions={sabotage:true,target:c.id}
+  tick(g)
+  assert.ok(c.notice)
+  assert.equal(a.notice,'')
+  g.mode='team'
+  a.attack=100;a.actions={sabotage:true,target:c.id}
+  tick(g)
+  assert.equal(a.attack,100)
+})
+test('arrows follow the camera while captions keep their horizontal slots',()=>{
+  const [pilot,a,b]=standings(match({},3))
+  a.distance=pilot.distance+30
+  b.distance=pilot.distance+10
+  a.x=80;b.x=180
+  for(const [x,dx] of [[15,12],[232,0],[449,-12]]){
+    pilot.x=x
+    assert.equal(cameraOffset(x),dx)
+    const markers=edgeMarkers([pilot,a,b],pilot,false)
+    assert.equal(markers.length,2)
+    for(const m of markers)assert.equal(m.pin,m.a.x+dx)
+    assert.deepEqual(markers.map(m=>m.a),[a,b])
+    assert.ok(markers[0].x+markers[0].width<markers[1].x)
+  }
+})
+test('only touching arrows move, centered and independent on each flight edge',()=>{
+  const [pilot,a,b,c,d,e]=standings(match({},6))
+  const rows=[pilot,b,a,c,e,d]
+  pilot.distance=200
+  Object.assign(a,{distance:230,x:120})
+  Object.assign(b,{distance:210,x:120})
+  Object.assign(c,{distance:220,x:300})
+  Object.assign(d,{distance:190,x:120})
+  Object.assign(e,{distance:180,x:300})
+  const markers=edgeMarkers(rows,pilot,false)
+  assert.deepEqual(markers.map(m=>m.a.slot),[1,2,3,4,5])
+  assert.deepEqual(markers.map(m=>m.pin),[116,124,300,120,300])
+  assert.deepEqual(markers.map(m=>m.ahead),[true,true,true,false,false])
+})
+test('arrows ease through crossings by pilot, independent of caption swaps and refresh rate',()=>{
+  const [pilot,a,b]=standings(match({},3))
+  const sample=hz=>{
+    const motion={}
+    Object.assign(a,{distance:10,x:100})
+    Object.assign(b,{distance:20,x:100})
+    const frame=time=>{
+      const markers=edgeMarkers([pilot,a,b],pilot,false,motion.pilots)
+      const moving=animateArrows(motion,markers,time)
+      return {moving,pin:markers.find(m=>m.a===a).pin}
+    }
+    assert.deepEqual(frame(0),{moving:false,pin:96})
+    a.x=105;b.x=95;a.distance=30
+    let mid
+    for(let i=1;i<=hz/10;i++){
+      const {pin,moving}=frame(1000*i/hz)
+      assert.ok(moving&&pin>96&&pin<105)
+      if(i===1)assert.ok(pin<100)
+      mid=pin
+    }
+    a.x=b.x=100
+    frame(150)
+    frame(300)
+    assert.deepEqual(frame(400),{moving:false,pin:104})
+    return mid
+  }
+  const reference=sample(30)
+  assert.ok(Math.abs(sample(60)-reference)<1e-8)
+  assert.ok(Math.abs(sample(120)-reference)<1e-8)
+})
+test('new arrows, edge changes and resumed frames start at the current position',()=>{
+  const motion={}
+  const frame=(now,pin,ahead)=>{
+    const m={a:{slot:2},pin,ahead}
+    animateArrows(motion,[m],now)
+    return m.pin
+  }
+  assert.equal(frame(0,40,true),40)
+  assert.equal(frame(16,310,false),310)
+  assert.equal(frame(1000,90,false),90)
+  animateArrows(motion,[],1010)
+  assert.equal(frame(1020,220,false),220)
+})
+test('both borders order captions by horizontal position regardless of distance',()=>{
+  const [pilot,a,b,c,d]=standings(match({},5))
+  const rows=[pilot,d,b,c,a]
+  pilot.distance=100
+  Object.assign(a,{distance:105,x:420})
+  Object.assign(b,{distance:120,x:40})
+  Object.assign(c,{distance:90,x:390})
+  Object.assign(d,{distance:85,x:80})
+  const positions=()=>edgeMarkers(rows,pilot,false).map(m=>[m.a.slot,m.x])
+  const initial=positions()
+  assert.deepEqual(initial.map(([slot])=>slot),[2,1,4,3])
+  b.distance=104;d.distance=91
+  assert.deepEqual(positions(),initial)
+  b.distance=105;d.distance=90
+  assert.deepEqual(positions(),initial)
+  a.x=20;b.x=440;c.x=10;d.x=450
+  assert.deepEqual(positions(),[[1,initial[0][1]],[2,initial[1][1]],[3,initial[2][1]],[4,initial[3][1]]])
+})
+test('captions change slots when the rendered triangles actually cross',()=>{
+  const [pilot,a,b,c]=standings(match({},4))
+  for(const sign of [-1,1]){
+    const motion={}
+    Object.assign(a,{distance:sign*30,x:60,name:'Rot'})
+    Object.assign(b,{distance:sign*10,x:220,name:'Grün'})
+    Object.assign(c,{distance:sign*70,x:280,name:'Blau'})
+    const frame=now=>{
+      const markers=edgeMarkers([pilot,c,b,a],pilot,false,motion.pilots)
+      animateArrows(motion,markers,now)
+      for(let i=1;i<markers.length;i++){
+        assert.ok(markers[i-1].pin<=markers[i].pin)
+        assert.ok(markers[i-1].x+markers[i-1].width<markers[i].x)
+      }
+      return markers.map(m=>m.name+' '+m.metres)
+    }
+    const initial=['Rot 30 m','Grün 10 m','Blau 70 m']
+    assert.deepEqual(frame(0),initial)
+    b.x=280;c.x=220
+    assert.deepEqual(frame(16),initial)
+    assert.deepEqual(frame(100),['Rot 30 m','Blau 70 m','Grün 10 m'])
+  }
+})
+test('eleven edge markers fit on either edge, ignoring ties and allies',()=>{
+  const [pilot,...others]=standings(match({},12))
+  for(const delta of [-1,1])for(const x of [1,232,463]){
+    others.forEach((a,i)=>Object.assign(a,{x,name:'LongPilotName'+i,distance:pilot.distance+delta*(i+1)*13000}))
+    const markers=edgeMarkers([pilot,...others],pilot,false)
+    assert.equal(markers.length,11)
+    for(const [i,a] of markers.entries()){
+      assert.equal(a.ahead,delta>0)
+      assert.ok(a.x>=4&&a.x+a.width<=460)
+      assert.ok(a.name.length>0)
+      assert.ok((a.name.length+a.metres.length)*a.advance<=a.width-7)
+      assert.ok(a.pin-a.radius>=0&&a.pin+a.radius<464)
+      if(i)assert.ok(markers[i-1].pin+markers[i-1].radius<a.pin-a.radius)
+      if(i)assert.ok(markers[i-1].x+markers[i-1].width<a.x)
+    }
+  }
+  others.forEach((a,i)=>Object.assign(a,{name:'Nova',distance:pilot.distance+100+i}))
+  assert.ok(edgeMarkers([pilot,...others],pilot,false).every(m=>m.name==='Nova'))
+  others[0].distance=pilot.distance
+  others[2].distance=pilot.distance-.01
+  const team=edgeMarkers([pilot,...others],pilot,true)
+  assert.equal(team.length,5)
+  assert.ok(team.every(m=>m.a.team!==pilot.team&&m.a.distance!==pilot.distance))
+  assert.ok(team.some(m=>!m.ahead&&m.metres==='<1 m'))
+})
+test('sabotage charges up to five percent faster across ranks and all catch-up settings',()=>{
+  for(const catchup of [0,1,2,3])for(const mode of ['score','sabotage']){
+    const g=match({catchup,mode},10)
+    g.players.forEach((p,i)=>{p.score=10-i;p.wave=20})
+    run(g,60)
+    const rate=mode==='sabotage'?12:6
+    g.players.forEach((p,i)=>assert.ok(Math.abs(p.attack-rate*(1+.05*i/9))<1e-8))
+  }
+})
+test('middle rank gets a twenty-second target lock and a ten-second debuff',()=>{
+  const g=match({},3),[p,q]=g.players
+  p.score=200;q.score=100
+  p.seed=900;p.attack=100;p.actions={sabotage:true,target:q.id}
+  tick(g)
+  assert.equal(q.afflicted,10)
+  assert.equal(standings(g)[1].lock,20)
+})
+test('nine simultaneous attacks claim one target once and preserve all other charges',()=>{
+  const g=match({mode:'sabotage'},10),[target,...rivals]=g.players
+  target.score=10000
+  for(const p of rivals){p.attack=100;p.actions={sabotage:true,target:target.id}}
+  tick(g)
+  assert.equal(rivals.filter(p=>p.attack===0).length,1)
+  assert.equal(rivals.filter(p=>p.attack===100).length,8)
+  assert.equal(rivals.reduce((sum,p)=>sum+p.score,0),300)
+  assert.equal(target.sabotagesTaken,1)
+  assert.ok(rivals.every(p=>!p.sabotagesTaken))
+  assert.equal(standings(g)[0].lock,10)
+  assert.ok(new Set(g.players.map(p=>p.seed)).size>1)
+})
+test('cooldown depends on rank at impact and covers all nine attacks',()=>{
+  const cases=new Set()
+  for(let i=0;i<100;i++){
+    const g=match({},10),p=g.players[0],q=g.players.at(-1)
+    g.players.forEach((a,j)=>{a.wave=20;a.score=10-j})
+    p.attack=100;p.seed=i*65537;p.actions={sabotage:true,target:q.id}
+    tick(g)
+    cases.add(q.notice)
+    assert.equal(standings(g).at(-1).lock,30)
+    q.score=100
+    g.time+=29
+    p.attack=100;p.actions={sabotage:true,target:q.id}
+    tick(g)
+    assert.equal(p.attack,100)
+    assert.equal(standings(g)[0].lock,1)
+    g.time+=1
+    tick(g)
+    if(q.enemies.some(e=>e.reinforcement)||q.bullets.some(b=>b.homing))assert.equal(standings(g)[0].lock,-1)
+    q.enemies=[];q.bullets=[]
+    p.actions={sabotage:true,target:q.id}
+    tick(g)
+    assert.equal(p.attack,0)
+    assert.equal(standings(g)[0].lock,10)
+  }
+  assert.equal(cases.size,attacks.length)
+})
+test('space hazards only spawn on empty routes and are removed on sector changes',()=>{
+  for(let stage=0;stage<10;stage++){
+    const g=match({stage}),p=g.players[0],types=new Set()
+    p.mid=true;p.safe=99
+    for(let n=0;n<20;n++){
+      p.enemies=[];p.wave=n;p.scroll=n*180
+      tick(g)
+      for(const e of p.enemies)if(['rock','wall'].includes(e.type))types.add(e.type)
+    }
+    assert.equal(types.size,stage>=8?2:0)
+  }
+  const g=match({stage:8}),p=g.players[0]
+  p.wave=5;p.scroll=900
+  tick(g)
+  assert.ok(p.enemies.some(e=>e.type==='wall'))
+  p.stage=1
+  tick(g)
+  assert.ok(!p.enemies.some(e=>['rock','wall'].includes(e.type)))
+})
+test('all timed attacks expire after ten seconds even during respawn',()=>{
+  const seen=new Set()
+  for(let i=0;i<100&&seen.size<6;i++){
+    const g=match(),[p,q]=g.players
+    p.seed=i*65537;p.attack=100;p.actions={sabotage:true,target:q.id}
+    tick(g)
+    if(q.effect<0||seen.has(q.effect))continue
+    seen.add(q.effect)
+    assert.equal(q.afflicted,10)
+    q.dead=12
+    run(g,599)
+    assert.ok(q.afflicted>0)
+    tick(g)
+    assert.equal(q.effect,-1)
+  }
+  assert.deepEqual([...seen].sort(),[0,1,3,5,7,8])
+})
+test('sabotage spends one full charge and affects only the selected opponent',()=>{
+  const cases=new Set()
+  for(let i=0;i<100;i++){
+    const g=match({mode:'sabotage'},3),[p,q,r]=g.players
+    p.attack=100;p.seed=i*65537
+    p.actions={sabotage:true,target:r.id}
+    tick(g)
+    assert.equal(p.score,300)
+    assert.equal(q.notice,'')
+    assert.equal(p.attack,0)
+    assert.equal(view(p).alert,undefined)
+    assert.equal(view(q).alert,undefined)
+    assert.equal(view(r).alert.from,p.name)
+    assert.equal(view(r).alert.id,1)
+    assert.equal(r.notice,p.name+' · '+attacks[view(r).alert.kind])
+    cases.add(r.notice)
+  }
+  assert.equal(cases.size,attacks.length)
+})
+test('only secondary shots carry headings, including the centre round and piercing beams',()=>{
+  const g=match({},3)
+  for(const p of g.players){
+    p.wave=1 // no tracking targets, so the central missile flies straight
+    p.keys.fire=true
+    p.actions.special=true
+  }
+  tick(g)
+  for(const p of g.players){
+    const w=view(p),launch=w.fx.find(f=>f.type==='special')
+    assert.equal(launch.ship,p.ship)
+    if(p.ship===1)assert.equal(launch.y-launch.endY,80)
+    const salvo=w.shots.filter(row=>row.length===5)
+    assert.equal(salvo.length,p.ship===1?3:9)
+    assert.ok(salvo.every(row=>Number.isFinite(row[4])))
+    assert.ok(salvo.some(row=>row[4]===0))
+    assert.ok(w.shots.some(row=>row.length===4))
+    p.actions.special=true
+  }
+  tick(g)
+  for(const p of g.players)assert.equal(p.fx.filter(f=>f.type==='special').length,1)
+})
+test('boss muzzle flash starts on the salvo tick and breakup keeps the defeated hull',()=>{
+  for(const kind of ['core','guard']){
+    const g=match({mode:kind==='core'?'boss':'score'}),p=g.players[0]
+    if(kind==='guard')p.scroll=1800
+    tick(g)
+    const boss=p.enemies.find(e=>e.type===kind)
+    const packet=()=>view(p).enemies.find(e=>e[0]===boss.id)
+    boss.y=60;boss.cd=.03
+    tick(g)
+    assert.equal(packet()[11],undefined)
+    assert.equal(packet()[10],1)
+    tick(g)
+    assert.ok(p.bullets.length>0)
+    assert.equal(packet()[11],0)
+    run(g,6);assert.equal(packet()[11],6)
+    run(g,7);assert.equal(packet()[11],undefined)
+    boss.hp=0;tick(g)
+    assert.equal(packet(),undefined)
+    assert.equal(view(p).fx.filter(f=>f.hull===kind).length,1)
+    run(g,35)
+    if(kind==='core'){
+      assert.equal(view(p).fx.some(f=>f.hull==='core'),true)
+      run(g,Math.ceil(finaleDuration*60)-34)
+    }
+    assert.equal(view(p).fx.some(f=>f.hull),false)
+  }
+})
+test('all ten sectors spawn their guard and multipart boss and advance linearly',()=>{
+  const g=match({mode:'endless'}),p=g.players[0]
+  for(let i=0;i<10;i++){
+    assert.equal(p.stage,i)
+    p.scroll=1800;tick(g)
+    assert.equal(p.boss,1)
+    p.enemies.find(a=>a.type==='guard').hp=0
+    tick(g)
+    p.slow=0;p.scroll=3600;tick(g)
+    assert.equal(p.enemies.filter(a=>a.type==='pod').length,2)
+    p.enemies.find(a=>a.type==='core').hp=0
+    tick(g)
+    p.slow=0;tick(g)
+    assert.equal(view(p).startIn,3)
+    const frozen=p.distance
+    run(g,179)
+    assert.equal(p.distance,frozen)
+    tick(g)
+    assert.equal(p.startIn,0)
+  }
+  assert.equal(p.stage,0)
+  assert.equal(p.bosses,20)
+})
+test('receiver keeps the real countdown and shadow fades on both edges',()=>{
+  const g=match(),[p,q]=g.players
+  p.seed=900;p.attack=100;p.actions={sabotage:true,target:q.id}
+  tick(g)
+  const start=view(q)
+  assert.equal(start.effect,5)
+  assert.equal(start.alert.kind,5)
+  assert.equal(view(p).effect,-1)
+  assert.equal(start.afflicted,10)
+  assert.ok(start.shade>0&&start.shade<.1)
+  q.notice='BOSS DOWN';q.incoming=false
+  run(g,35)
+  assert.equal(view(q).shade,1)
+  assert.equal(view(q).attacker,p.name)
+  assert.ok(view(q).alert)
+  run(g,70)
+  assert.equal(view(q).alert,undefined)
+  assert.equal(view(q).effect,5)
+  run(g,483)
+  assert.ok(view(q).shade<.5&&view(q).shade>0)
+  run(g,12)
+  assert.equal(q.effect,-1)
+  assert.equal(q.afflicted,0)
+  assert.ok(q.shade<.001)
+})
+test('shadow cannot be refreshed early and moves on the next eligible attack',()=>{
+  const g=match(),[p,q]=g.players
+  for(const pilot of g.players)pilot.wave=20
+  function shade(){
+    p.seed=900;p.attack=100;p.actions={sabotage:true,target:q.id}
+    tick(g)
+  }
+  shade()
+  run(g,60)
+  const phase=view(q).shadePhase
+  assert.ok(Number.isFinite(phase))
+  shade()
+  assert.ok(Math.abs(view(q).shadePhase-phase)<.1)
+  assert.equal(p.attack,100)
+  assert.ok(q.afflicted<9)
+  run(g,539)
+  assert.equal(standings(g).find(row=>row.id===q.id).lock,0)
+  shade()
+  run(g,60)
+  assert.ok(view(q).shadePhase-phase>2)
+  assert.equal(q.shade,1)
+  assert.equal(view(p).shadePhase,undefined)
+})
+test('the railgun fires on its locked line and hits only once per beam',()=>{
+  for(const dodge of [false,true]){
+    const g=match(),[p]=g.players
+    p.scroll=1260;p.wave=7
+    run(g,88)
+    const e=p.enemies.find(a=>a.lock!==undefined)
+    const angle=e.lock
+    assert.equal(p.hp,100)
+    if(dodge)p.x=420
+    run(g,31)
+    assert.equal(e.lock,angle)
+    assert.equal(view(p).enemies.find(row=>row[0]===e.id)[10],0)
+    assert.equal(p.bullets.length,0)
+    assert.equal(p.hp,dodge?100:86)
+    p.safe=0
+    run(g,12)
+    assert.equal(e.lock,undefined)
+    assert.equal(p.hp,dodge?100:86)
+  }
+})
+test('bonus drops are independent even with better loot enabled',()=>{
+  const g=match({catchup:1}),[p,q]=g.players
+  p.hp=45;p.nova=4;q.score=10000
+  for(const [type,score,nova] of [['nova',0,5],['nova',0,5],['cash',350,5],['teleport',350,5]]){
+    p.items.push({type,x:p.x,y:p.y})
+    tick(g)
+    assert.deepEqual([p.score,p.hp,p.nova,p.cursor],[score,45,nova,-1])
+    assert.equal(p.distance-q.distance,type==='teleport'?180:0)
+  }
+})
+test('a teleport skips one wave and updates survival rankings for its pilot only',()=>{
+  const g=match({mode:'survival'}),[p,q]=g.players
+  p.items.push({type:'teleport',x:p.x,y:p.y})
+  tick(g)
+  assert.equal(p.scroll-q.scroll,180)
+  assert.equal(p.wave,2)
+  assert.equal(q.wave,1)
+  assert.equal(standings(g)[0].value,180)
+  tick(g)
+  assert.equal(p.wave,2)
+  assert.deepEqual(p.enemies,q.enemies)
+})
+test('teleport preserves both bosses and carries the unused jump into the next sector',()=>{
+  for(const [scroll,wave,kind] of [[1750,10,1],[3550,20,2]]){
+    const g=match(),[p]=g.players
+    Object.assign(p,{scroll,wave,mid:kind===2})
+    p.items.push({type:'teleport',x:p.x,y:p.y})
+    run(g,2)
+    assert.equal(p.boss,kind)
+    p.enemies.find(e=>e.type===(kind===1?'guard':'core')).hp=0
+    tick(g)
+    assert.equal(p.items.length,1)
+    assert.ok(['nova','cash','teleport'].includes(p.items[0].type))
+    p.slow=0
+    tick(g)
+    assert.equal(p.wave,kind===1?11:1)
+    if(kind===2){
+      assert.equal(p.stage,1)
+      assert.ok(p.scroll>=130&&p.scroll<131)
+    }
+  }
+})
+test('one randomly selected item stays behind the barrier',()=>{
+  const g=match({stage:8}),[p]=g.players
+  p.wave=5;p.scroll=900
+  run(g,160)
+  const items=p.items.filter(i=>i.anchored)
+  assert.equal(items.length,1)
+  assert.ok(['nova','cash','teleport'].includes(items[0].type))
+  assert.ok(p.enemies.filter(e=>e.type==='wall').every(e=>e.y-items[0].y>40))
+})
+test('all pilots receive the same single roll at a given location in each match',()=>{
+  const types=new Set()
+  for(let seed=0;seed<90;seed++){
+    const g=createMatch(roster.slice(0,3),{stage:8},seed)
+    g.time=10
+    for(const p of g.players)Object.assign(p,{wave:5,scroll:900,seed:1234*p.slot})
+    tick(g)
+    const drops=g.players.map(p=>p.items.filter(i=>i.anchored))
+    for(const drop of drops){
+      assert.equal(drop.length,1)
+      assert.deepEqual(drop,drops[0])
+    }
+    types.add(drops[0][0].type)
+  }
+  assert.deepEqual([...types].sort(),['cash','nova','teleport'])
+})
+test('boss entry and exit ease scrolling in both directions',()=>{
+  for(const mode of ['score','boss']){
+    const g=match({mode}),p=g.players[0]
+    if(mode==='score')p.scroll=1800
+    tick(g)
+    const full=flightSpeed(p)
+    run(g,40)
+    assert.ok(flightSpeed(p)>full*.45&&flightSpeed(p)<full*.55)
+    run(g,45)
+    const stop=p.scroll
+    run(g,12)
+    assert.equal(p.scroll,stop)
+    p.enemies.find(a=>['core','guard'].includes(a.type)).hp=0
+    tick(g)
+    if(mode==='boss'){
+      const peer=g.players[1]
+      run(g,Math.ceil(finaleDuration*60)+10)
+      assert.equal(flightSpeed(p),0)
+      const remaining=p.startIn,life=peer.life
+      run(g,120)
+      assert.ok(peer.life>life&&p.startIn<remaining)
+    }
+    run(g,100)
+    assert.ok(flightSpeed(p)>0&&flightSpeed(p)<full)
+    run(g,50)
+    assert.equal(flightSpeed(p),full)
+  }
+})
+test('only the final shot pays the formation bonus once, at the kill position and only to its pilot',()=>{
+  const g=match(),[p,q]=g.players
+  run(g,82)
+  const hit=()=>{
+    const {x,y}=p.enemies[0]
+    p.shots.push({x,y,vx:0,vy:-30,kind:0,power:5,id:++p.uid,t:0})
+    tick(g)
+    return {x,y}
+  }
+  for(let i=0;i<4;i++)hit()
+  assert.equal(p.score,320)
+  assert.ok(!view(p).fx.some(f=>f.type==='formation'))
+  const {x,y}=hit()
+  assert.equal(p.score,650)
+  assert.equal(standings(g).find(row=>row.slot===0).score,650)
+  assert.equal(q.score,0)
+  assert.ok(!view(q).fx.some(f=>f.type==='formation'))
+  const rewards=()=>view(p).fx.filter(f=>f.type==='formation')
+  assert.equal(rewards().length,1)
+  assert.deepEqual(rewards()[0],{id:rewards()[0].id,type:'formation',x,y,points:250,t:0})
+  run(g,60)
+  assert.equal(rewards().length,1)
+  run(g,32)
+  assert.equal(rewards().length,0)
+  assert.equal(p.score,650)
+})
+test('escaping or ramming one ship prevents a bonus on the remaining kills',()=>{
+  for(const escape of [true,false]){
+    const g=match({},1),[p]=g.players
+    p.sites=[];p.ground=[]
+    run(g,82)
+    const first=p.enemies[0]
+    first.x=p.x
+    first.y=escape?401:p.y
+    tick(g)
+    assert.equal(p.enemies.length,4)
+    p.actions.nova=true
+    tick(g)
+    assert.equal(p.kills,4)
+    assert.equal(p.score,320)
+    assert.ok(!p.fx.some(f=>f.type==='formation'))
+  }
+})
+test('Nova rewards formations of at least three ships, never combining separate pairs or carrier escorts',()=>{
+  for(const [wave,ticks,points] of [[2,120,[200]],[4,110,[]],[5,100,[250]],[10,70,[]],[11,120,[150]],[12,70,[]],[15,100,[]]]){
+    const g=match({},1),[p]=g.players
+    Object.assign(p,{wave,scroll:wave*180,mid:true,safe:20,ground:[],sites:[]})
+    run(g,ticks)
+    const base=p.enemies.reduce((score,e)=>score+e.max*10+50,0)
+    p.actions.nova=true
+    tick(g)
+    assert.deepEqual(p.fx.filter(f=>f.type==='formation').map(f=>f.points),points,'wave '+wave)
+    assert.equal(p.streak,points.length)
+    assert.equal(p.score,base+points.reduce((a,b)=>a+b,0))
+  }
+})
+test('all sectors include lateral passes, without bounces or shots outside the viewport',()=>{
+  const directions=new Set()
+  for(let stage=0;stage<10;stage++){
+    let passes=0
+    for(let n=0;n<20;n++){
+      const g=match({stage},1),[p]=g.players
+      Object.assign(p,{mid:true,wave:n,scroll:n*180,y:330,safe:20,sites:[],ground:[]})
+      tick(g)
+      const flight=p.enemies.filter(e=>e.cross)
+      if(!flight.length)continue
+      passes++
+      p.wave=20
+      assert.equal(p.enemies.length,flight.length)
+      for(const e of flight){
+        directions.add(e.type+Math.sign(e.vx))
+        assert.ok(e.vx>0?e.x<-70:e.x>534)
+        assert.equal(Math.sign(e.heading),Math.sign(e.vx))
+      }
+      const shot=new Set(),firstY=new Map(flight.map(e=>[e,e.y]))
+      for(let f=0;f<330;f++){
+        const before=p.enemies.map(e=>[e,e.x,e.cd])
+        tick(g)
+        for(const [e,x,cd] of before){
+          assert.ok((e.x-x)*e.vx>0)
+          if(e.cd>cd){
+            assert.ok(e.x>=42&&e.x<=422)
+            shot.add(e)
+          }
+          if(e.type==='manta'&&Math.abs(e.x-116)<1.5)assert.ok(Math.abs(e.y-firstY.get(e))>34)
+        }
+      }
+      assert.equal(shot.size,flight.length)
+      assert.equal(p.enemies.length,0)
+      assert.ok(flight.every(e=>e.vx>0?e.x>464:e.x<0))
+    }
+    assert.ok(passes>=2,'missing passes in sector '+stage)
+  }
+  assert.equal(directions.size,6)
+})
+test('the same crossing is queued for both pilots and a Nova only hits active ships',()=>{
+  const g=match({stage:0}),[p,q]=g.players
+  for(const a of g.players)Object.assign(a,{wave:2,scroll:360,safe:10})
+  tick(g)
+  assert.deepEqual(view(p).enemies,view(q).enemies)
+  p.actions.nova=true
+  tick(g)
+  assert.equal(p.kills,0)
+  assert.equal(p.enemies.length,4)
+  run(g,60)
+  assert.equal(p.enemies.filter(e=>e.x<464).length,1)
+  p.nova=1;p.actions.nova=true
+  tick(g)
+  assert.equal(p.kills,1)
+  assert.equal(p.enemies.length,3)
+})
+test('Talons open their fan, orbit a bomber in a diamond and repeat a fixed bearing',()=>{
+  for(const [stage,n] of [[0,5],[1,6]]){
+    const g=match({stage},1),[p]=g.players
+    Object.assign(p,{wave:n,scroll:n*180,safe:20,y:325})
+    tick(g)
+    p.wave=20
+    const talons=p.enemies.filter(e=>e.type==='talon')
+    assert.equal(talons.length,stage?4:5)
+    run(g,95)
+    if(stage){
+      const heavy=p.enemies.find(e=>e.type==='heavy')
+      for(const e of talons)assert.ok(Math.abs(Math.hypot((e.x-heavy.x)/76,(e.y-heavy.y)/56)-1)<1e-6)
+    }else{
+      assert.ok(talons.at(-1).x-talons[0].x>330)
+      assert.equal(p.bullets.length,2)
+      assert.equal(p.bullets[0].vx,p.bullets[1].vx)
+    }
+    run(g,375)
+    assert.equal(p.enemies.length,0)
+  }
+})
+test('magnet repels nearby items without preventing pickup, cargo changes acceleration and braking',()=>{
+  for(const [seed,kind] of [[1450,7],[1750,8]]){
+    const g=match(),[p,q]=g.players
+    p.attack=100;p.seed=seed;p.actions={sabotage:true,target:q.id}
+    q.items.push({x:q.x+52,y:q.y-15,type:'cash'},{x:q.x,y:q.y,type:'cash'})
+    q.keys.right=true
+    const start=q.x
+    tick(g)
+    assert.equal(q.effect,kind)
+    assert.equal(q.score,350)
+    if(kind===7){
+      assert.ok(q.items[0].x>start+52)
+      run(g,23)
+      assert.equal(q.loot,2)
+    }else{
+      assert.ok(q.x>start&&q.x-start<.5)
+      run(g,15)
+      q.keys.right=false
+      const before=q.x
+      run(g,8)
+      assert.ok(q.x>before+5)
+      q.effect=-1
+      const end=q.x
+      tick(g)
+      assert.equal(q.x,end)
+    }
+  }
+})
+test('series pays extra at three and five, an escape breaks the next streak',()=>{
+  const g=match({},1),[p]=g.players
+  for(let n=1;n<=9;n++){
+    Object.assign(p,{wave:0,scroll:0,nova:1,items:[],ground:[],sites:[]})
+    tick(g)
+    p.wave=20
+    if(n===8){p.enemies[0].y=410;tick(g)}
+    p.actions.nova=true
+    tick(g)
+    const earned=p.fx.filter(f=>f.type==='arcade'&&f.title.includes('FOLGE'))
+    assert.deepEqual(earned.map(f=>f.points),n===3?[500]:n===5?[1000]:[])
+    run(g,100)
+  }
+  assert.equal(p.streak,1)
+})
+test('ten actual enemy kills in a rolling three-second window pay once',()=>{
+  for(const delay of [180,181]){
+    const g=match({},1),[p]=g.players
+    for(let i=0;i<2;i++){
+      Object.assign(p,{wave:0,scroll:0,nova:1,items:[],sites:[],ground:[]})
+      tick(g)
+      p.wave=20;p.actions.nova=true
+      tick(g)
+      if(!i)run(g,delay-2)
+    }
+    assert.equal(p.kills,10)
+    assert.deepEqual(p.fx.filter(f=>f.type==='arcade').map(f=>f.points),delay===180?[300]:[])
+  }
+})
+test('a hit interrupts the clean flight timer and defeats perfect even after repair',()=>{
+  const g=match(),[p,q]=g.players
+  for(const pilot of g.players)Object.assign(pilot,{wave:20,ground:[],sites:[],cleanTicks:1799})
+  const hit=()=>p.bullets.push({id:++p.uid,x:p.x,y:p.y,vx:0,vy:0,t:0})
+  hit();tick(g)
+  assert.equal(p.score,0)
+  assert.equal(q.score,250)
+  assert.equal(p.cleanTicks,0)
+  for(const pilot of g.players)Object.assign(pilot,{mid:true,scroll:3600,safe:0})
+  hit();tick(g)
+  p.hp=100
+  for(const pilot of g.players)pilot.enemies.find(e=>e.type==='core').hp=0
+  tick(g)
+  assert.equal(q.score-p.score,1250)
+  assert.ok(q.fx.some(f=>f.title==='PERFECT'&&f.points===1000))
+  assert.ok(!p.fx.some(f=>f.title==='PERFECT'))
+  const before=p.x
+  p.keys.right=true
+  run(g,10)
+  assert.ok(p.x>before&&p.x<before+5)
+})
+test('passes require a reversal through any intervening tie, and history keeps both ends',()=>{
+  const g=match(),[a,b]=g.players
+  a.score=20;tick(g)
+  assert.equal(view(a).pass,undefined)
+  b.score=20;tick(g)
+  assert.equal(view(a).pass,undefined)
+  b.score=21;tick(g)
+  assert.deepEqual(view(a).pass,{slot:1,ahead:false,more:0,t:0})
+  assert.deepEqual(view(b).pass,{slot:0,ahead:true,more:0,t:0})
+  assert.deepEqual(g.history.map(row=>row.slice(1)),[[1,1],[1,2],[1,1],[2,1]])
+  run(g,102)
+  assert.equal(view(a).pass,undefined)
+  for(let i=0;i<5000;i++){
+    g.time+=1/60
+    a.score=i%2?100:0
+    recordRanks(g,standings(g))
+  }
+  assert.ok(g.history.length<=640)
+  assert.ok(g.history.filter(([ms])=>ms<20000).length>50)
+  assert.deepEqual(g.history[0],[0,1,1])
+  assert.deepEqual(g.history.at(-1).slice(1),[1,2])
+})
+test('new formations fire, deploy threats, warn of rear approaches and leave the field',()=>{
+  const check=new Set()
+  for(let wave=0;wave<20;wave++){
+    const g=match(),p=g.players[0]
+    p.mid=true;p.wave=wave;p.scroll=wave*180;p.safe=20
+    tick(g)
+    const types=p.enemies.map(a=>a.type)
+    p.wave=20
+    if(types.includes('raider')){
+      assert.ok(p.enemies.some(a=>a.type==='raider'&&a.y>475))
+      run(g,110)
+      assert.ok(p.enemies.some(a=>a.type==='raider'&&a.y<330))
+      check.add('raider')
+    }
+    if(types.includes('sniper')){
+      run(g,89)
+      assert.ok(view(p).enemies.some(a=>Number.isFinite(a[11])))
+      run(g,34)
+      assert.ok(view(p).enemies.some(a=>Number.isFinite(a[11])&&a[10]===0))
+      check.add('sniper')
+    }
+    if(types.includes('layer')||types.includes('carrier')){
+      run(g,100)
+      const layer=types.includes('layer')
+      assert.ok(p.enemies.some(a=>a.type===(layer?'mine':'dart')))
+      check.add(layer?'layer':'carrier')
+    }
+    if(types.includes('spinner')||types.includes('needle')||types.includes('interceptor')){
+      run(g,88)
+      assert.ok(p.bullets.length>0)
+      for(const type of types)check.add(type)
+    }
+    run(g,510)
+    assert.ok(!p.enemies.some(a=>a.type==='raider'))
+  }
+  for(const type of ['raider','sniper','layer','carrier','spinner','needle','interceptor'])assert.ok(check.has(type),type)
+})
+test('each sector has a distinct 16-bar score with valid notes and a boss arrangement',()=>{
+  assert.deepEqual(score.map(s=>s.name),levels.map(s=>s[0]))
+  const themes=new Set()
+  score.forEach((s,i)=>{
+    for(const pattern of [...s.phrases,s.low])assert.match(pattern,/^[0-9a-f.-]{16}$/)
+    assert.match(s.rhythm,/^[KSh.]{16}$/)
+    const events=[]
+    const play=(hz,duration,vol,wave,at)=>{assert.ok(hz>0&&duration>0&&vol>0&&at>=0);events.push(hz)}
+    for(let n=0;n<256;n++)playStep(play,i,n,n)
+    assert.ok(playStep(play,i,0,0,true)<playStep(play,i,0,0))
+    themes.add(JSON.stringify(events))
+  })
+  assert.equal(themes.size,10)
+})
+test('twelve independent AI pilots run all six modes with finite coordinates',()=>{
+  for(const mode of ['score','survival','team','boss','endless','sabotage']){
+    const g=createMatch(roster.map((p,i)=>({...p,bot:i%3})),{minutes:1,mode,difficulty:3},1234)
+    run(g,3800)
+    assert.equal(g.finished,mode!=='endless')
+    for(const a of standings(g)){
+      assert.ok(Number.isFinite(a.x+a.y+a.best+a.score))
+      assert.ok(a.best>0)
+    }
+  }
+})
+test('a lone host can launch without bots except when Team Battle needs a second team',t=>{
+  const host=roster[0]
+  for(const mode of ['score','survival','boss','endless','sabotage','team']){
+    const room=createGame({host})
+    t.after(()=>room.close())
+    const socket=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,close(){},send(m){this.frame=JSON.parse(m)}})
+    room.connect(socket,host)
+    const send=message=>socket.emit('message',Buffer.from(JSON.stringify(message)))
+    send({type:'config',key:'mode',value:mode})
+    send({type:'start'})
+    assert.equal(socket.frame.phase,mode==='team'?'lobby':'running')
+    assert.deepEqual(socket.frame.rows.map(p=>p.id),[host.id])
+    if(mode==='team'){
+      send({type:'bot'})
+      send({type:'start'})
+      assert.equal(socket.frame.phase,'running')
+    }
+  }
+})
+test('only host settings, isolated shots, session settlement exactly once, bots occupy ranks',async t=>{
+  const [host,guest]=roster
+  const series=new PartySeries(['galaxy','galaxy'],new Map([['galaxy',true]]),host.id)
+  series.choose(host,0);series.choose(guest,1);series.start([host.id,guest.id])
+  let now=0,results=0,settled=false
+  const room=createGame({host,session:true,clock:()=>now,onResult:r=>{
+    results++;series.finish(r)
+    r.presentationDone.then(()=>{settled=true})
+  }})
+  t.after(()=>room.close())
+  function join(user){
+    const sock=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,close(){},send(m){this.frame=JSON.parse(m)}})
+    room.connect(sock,user)
+    sock.input=(type,props={})=>sock.emit('message',Buffer.from(JSON.stringify({type,...props})))
+    return sock
+  }
+  const h=join(host),b=join(guest)
+  assert.equal(catchup[h.frame.settings.catchup],'Beides')
+  assert.equal(catchup[b.frame.settings.catchup],'Beides')
+  h.input('config',{key:'catchup',value:0})
+  assert.equal(b.frame.settings.catchup,0)
+  b.input('config',{key:'mode',value:'team'})
+  b.input('start')
+  assert.equal(h.frame.phase,'lobby')
+  h.input('bot')
+  h.input('start')
+  assert.equal(h.frame.settings.mode,'score')
+  assert.equal(h.frame.settings.catchup,0)
+  h.input('stop')
+  assert.equal(room.status().phase,'running')
+  assert.equal(results,0)
+  h.input('input',{keys:['fire']})
+  for(let i=0;i<4;i++){now+=900;await new Promise(r=>setTimeout(r,50))}
+  assert.ok(h.frame.world.shots.length)
+  assert.equal(b.frame.world.shots.length,0)
+  b.input('stop')
+  assert.equal(room.status().phase,'running')
+  h.input('input',{keys:['fire']})
+  h.input('input',{keys:['fire','left','target']})
+  h.input('input',{keys:['fire','left','target']})
+  h.input('input',{keys:[]})
+  h.input('input',{keys:['left']})
+  h.input('stop');h.input('stop');h.input('lobby')
+  assert.equal(h.frame.report.awards.find(a=>a.id==='inputs').result,'3')
+  assert.equal(results,1)
+  assert.equal(h.frame.phase,'finished')
+  assert.equal(series.phase,'result')
+  assert.equal(series.history[0].awards.length,2)
+  h.input('nextAward',{step:0})
+  assert.equal(h.frame.report.step,0)
+  now+=60000
+  for(let step=0;step<=h.frame.report.awards.length;step++){
+    assert.equal(settled,false)
+    b.input('nextAward',{step})
+    h.input('nextAward',{step})
+    h.input('nextAward',{step:step+1})
+    assert.equal(h.frame.report.step,step+1)
+    assert.deepEqual(b.frame.report,h.frame.report)
+    await Promise.resolve()
+    now+=1000
+  }
+  assert.equal(settled,true)
+  assert.equal(results,1)
+})

@@ -13,14 +13,22 @@ import { createGame as dagebaem } from './games/dagebaem/index.mjs';
 import { createGame as jetoni } from './games/jetoni/index.mjs';
 import { createGame as galopp } from './games/galopp/index.mjs';
 import { createGame as aimgott } from './games/aimgott/index.mjs';
+import { createGame as galaxy } from './games/galaxy/index.mjs';
+import { createGame as panic } from './games/panic/index.mjs';
+import { createGame as brickstorm } from './games/brickstorm/index.mjs';
+import { createGame as castle } from './games/castle/index.mjs';
+import { createGame as thronewars } from './games/thronewars/index.mjs';
 import { PartySeries } from './series.mjs';
 import { portrait, servePortrait, uniqueName } from './profile.mjs';
-import { Dashboard } from './dashboard.mjs';
+import { Dashboard, profileColor } from './dashboard.mjs';
 import { dashboardStore } from './dashboard-store.mjs';
 import { launchDesktop } from './desktop.mjs';
 import { updateGate } from './update.mjs';
 
-const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp,aimgott}));
+const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp,aimgott,galaxy,panic,brickstorm}));
+const seriesGames = new Map(games);
+games.set('castle',castle);
+games.set('thronewars',thronewars);
 const options = new Set(process.argv.slice(2));
 const version = JSON.parse(isSea() ? getAsset('package.json','utf8') :
     readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
@@ -74,7 +82,7 @@ function permitted(req) {
 const token=()=>randomBytes(24).toString('hex');
 const sessions=new Map(), rooms=new Map();
 function makeUser(host=false){
-  const u={id:randomUUID(),name:host?'Host':'',host,avatar:sessions.size%12, key:token(), party:new Set(),playing:new Map(),seen:Date.now()};
+  const u={id:randomUUID(),portraitKey:randomUUID(),name:host?'Host':'',host,avatar:sessions.size%12, key:token(), party:new Set(),playing:new Map(),gameTabs:new Map(),seen:Date.now()};
   sessions.set(u.key,u);
   return u;
 }
@@ -94,8 +102,8 @@ function dashboardState(u){
   if(info.profile)info.profile.avatarUrl=u.picture?.path??null;
   return info;
 }
-const identity=({id,name,host,avatar,dashboardProfile,picture})=>({id,name,host,avatar,
-  ...(dashboardProfile?{linked:true,avatarUrl:picture?.path}:{}),
+const identity=({id,name,host,avatar,dashboardProfile,picture,portraitKey})=>({id,name,host,avatar,portraitKey,
+  ...(dashboardProfile?{linked:true,avatarUrl:picture?.path,profileColor:profileColor(dashboardProfile.color)}:{}),
 });
 function taken(u,name){
   const key=name.toLowerCase();
@@ -104,7 +112,8 @@ function taken(u,name){
     (u.name.toLowerCase()!==key&&[...rooms.values()].some(g=>g.status().names?.some(n=>n.toLowerCase()===key)));
 }
 function selfIdentity(u){
-  return {type:'me',...identity(u)};
+  const keyProfile=u.dashboardProfile&&createHash('sha256').update('keys:'+u.dashboardProfile.profileId).digest('hex');
+  return {type:'me',...identity(u),keyProfile,nameConflict:u.nameConflict};
 }
 function publishIdentity(u){
   const player=identity(u);
@@ -133,7 +142,16 @@ function syncProfile(u){
 function identify(req) {
   const key=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
   const u=sessions.get(key);
-  if (u && (!u.host || local(req))) {u.seen=Date.now();return u;}
+  if (u && (!u.host || local(req))) {
+    // A cookie outlives the short name reservation. Recheck before making
+    // this identity visible again, including a direct game reconnect.
+    if(!u.host&&u.name&&!u.party.size&&!u.playing.size&&taken(u,u.name)){
+      if(u.dashboardProfile)u.name=uniqueName(u.dashboardProfile.nickname,name=>taken(u,name),24);
+      else {u.name='';u.nameConflict=true}
+    }
+    u.seen=Date.now();
+    return u;
+  }
 }
 function page(req,res){
   let u=local(req)?boss:identify(req);
@@ -163,19 +181,19 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
     }
     return res.end(signature);
   }
-  if(path==='/health')return res.end('OK');
   if(path.startsWith('/player-avatar/')){
     const image=identify(req)&&users().find(u=>u.picture?.path===path)?.picture;
     if(!image)return fail(404,'Nicht gefunden.');
     return servePortrait(image,req,res);
   }
+  if(path==='/health')return res.end('OK');
   if(path.endsWith('/'))path+='index.html';
   const file=assets.get(path);
   if(!file)return fail(404,'Nicht gefunden.');
   const home=path==='/index.html';
   if(home&&!page(req,res))return fail(503,'Party ist voll.');
   res.setHeader('X-Frame-Options',home?'DENY':'SAMEORIGIN');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' ws://"+req.headers.host+"; img-src 'self' data: blob:"+(home?" https://lanparty.dg-media.com/avatars/":"")+"; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; frame-ancestors "+(home?"'none'":"'self'")+"; object-src 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' ws://"+req.headers.host+"; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; frame-ancestors "+(home?"'none'":"'self'")+"; object-src 'none'; base-uri 'none'");
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Cache-Control',home?'no-store':'private, no-cache');
@@ -219,17 +237,26 @@ function closeRoom(id) {
   if(!room)return;
   rooms.delete(id);
   for(const u of sessions.values()){
+    u.gameTabs.delete(id);
     const s=u.playing.get(id);
     u.playing.delete(id);
     if(s)s.close(4001,'Spiel geschlossen');
   }
   room.close();
 }
-function leave(u,id){
+function leave(u,id,tab){
+  // Keep the owner across a transient game socket disconnect. A stale
+  // lobby tab must never release the replacement tab's seat.
+  const owner=u.gameTabs.get(id);
+  if(!owner||owner.tab!==tab||(!tab&&u.party.size>1))return;
+  const room=rooms.get(id);
+  u.gameTabs.delete(id);
   const s=u.playing.get(id);
   u.playing.delete(id);
-  if(s)s.close(4004,'Lobby');
-  rooms.get(id)?.leave?.(identity(u));
+  if(s){room?.audience.delete(s);s.close(4004,'Lobby')}
+  if(owner.watch)return;
+  room?.left.add(u.id);
+  room?.leave?.(identity(u));
 }
 let series=null;
 function seriesPlayers(){
@@ -241,20 +268,51 @@ function seriesPlayers(){
 }
 function settleRound(){
   const game=series.game;
-  if(series.phase==='playing')series.report?.skip(series.round);
+  const skipping=series.phase==='playing';
   series.settle();
+  if(skipping&&series.report){
+    series.report.sync(seriesPlayers());
+    series.report.skip(series.round);
+  }
   closeRoom(game);
   refresh();
 }
 function openRoom(game,owner=null){
   let room,single,prepared,pending=false;
+  // Read-only connections stay outside every game's player list and scoring.
+  const audience=new Map();
+  function broadcastView(data){
+    if(!audience.size)return;
+    if(typeof data==='function')data=data();
+    for(const ws of audience.keys())if(ws.readyState===1&&ws.bufferedAmount<131072)ws.send(data);
+  }
+  let starters;
+  const left=new Set(),disconnected=new Set();
   // A delayed child-process exit or result from a previous round must never
   // touch another instance of the same game, even in consecutive rounds.
   const current=()=>room&&rooms.get(game)===room;
   room=games.get(game)({
-    host:identity(boss),session:!!owner,onChange:()=>refresh(),
+    host:identity(boss),session:!!owner,onChange:()=>refresh(),broadcastView,
     beforeStart:(ws,start)=>{
-      if(owner||!dashboard.event){start();return}
+      if(owner){
+        if(!current()||owner.phase!=='playing'||boss.playing.get(game)!==ws)return;
+        const missing=users().filter(p=>owner.hasSeat(p.id)&&p.playing.get(game)?.readyState!==1);
+        const tab=[...boss.party].find(peer=>peer.protocol===ws.protocol&&peer.readyState===1);
+        room.confirmStart=null;
+        if(!starters&&missing.length&&tab){
+          const request=randomUUID();
+          room.confirmStart=(peer,id)=>{
+            if(peer!==tab||id!==request||!current()||boss.playing.get(game)!==ws||ws.readyState!==1)return;
+            room.confirmStart=null;
+            start();
+          };
+          send(tab,{type:'confirmStart',key:owner.key,request,missing:missing.map(p=>p.name)});
+          return;
+        }
+        start();
+        return;
+      }
+      if(!dashboard.event){start();return}
       if(pending)return;
       pending=true;
       dashboard.prepare().then(ticket=>{
@@ -266,7 +324,12 @@ function openRoom(game,owner=null){
     },
     onStart:(ids,delay=0)=>{
       if(!current())return;
-      if(owner){owner.report?.start(owner.round,delay,ids);return}
+      if(owner){
+        starters=[...ids];
+        left.clear();
+        owner.report?.start(owner.round,delay,ids);
+        return;
+      }
       single?.abort();
       const players=users().filter(p=>ids.includes(p.id));
       single=dashboard.begin([game],players,prepared);
@@ -279,12 +342,15 @@ function openRoom(game,owner=null){
     onResult:result=>{
       if(!current())return;
       if(!owner){single?.finish(result);return}
-      if(owner!==series||!owner.finish(result))return;
+      if(owner!==series||!owner.finish(result,starters,left,disconnected))return;
       owner.report?.finish(result,owner.history.at(-1).awards);
       refresh();
-      setTimeout(()=>{
+      const afterReport=()=>setTimeout(()=>{
         if(current()&&series===owner&&owner.phase==='result')settleRound();
-      },4500).unref();
+      },4500+(result.presentationMs??0)).unref();
+      const presentation=result.presentationDone??room.presentationDone;
+      if(presentation)presentation.then(afterReport);
+      else afterReport();
     },
     onEnd:message=>{
       if(!current())return;
@@ -293,6 +359,7 @@ function openRoom(game,owner=null){
       if(message)for(const peer of boss.party)send(peer,{type:'error',message});
     }
   });
+  Object.assign(room,{left,disconnected,audience});
   const close=room.close.bind(room);
   room.close=()=>{single?.abort();close()};
   rooms.set(game,room);
@@ -300,22 +367,33 @@ function openRoom(game,owner=null){
 function manageSeries(u,msg,prepared){
   if(msg.action==='create'){
     if(!u.host||series)throw new Error('Nur der Host kann eine neue Session anlegen.');
-    const plan=new PartySeries(msg.list,games,boss.id);
+    const plan=new PartySeries(msg.list,seriesGames,boss.id);
     if(rooms.size&&!msg.closeOpen)throw new Error('Schließe zuerst die offenen Spiele.');
     for(const id of rooms.keys())closeRoom(id);
     series=plan;
   }else{
     if(!series||msg.key!==series.key)throw new Error('Die Session hat sich bereits geändert.');
-    if(msg.action==='pick'){
+    if(msg.action==='rejoin')series.rejoin(u.id);
+    else if(msg.action==='pick'){
       series.choose(identity(u),msg.priority);
       if(series.report){series.report.sync(seriesPlayers());series.report.publish()}
     }
     else if(!u.host)throw new Error('Nur der Host steuert die Session.');
-    else if(msg.action==='end'){
+    else if(msg.action==='release'){
+      const online=new Set(users().filter(p=>p.party.size||p.playing.size).map(p=>p.id));
+      series.release(msg.id,online);
+    }else if(msg.action==='local'&&series.phase==='break'&&series.reportFull&&series.free){
+      series.report.abort();
+      series.report=null;
+    }else if(msg.action==='settle'&&series.canSettle){
+      settleRound();
+      return;
+    }else if(msg.action==='end'){
       series.report?.abort();
       if(series.active)closeRoom(series.game);
       series=null;
     }else if(msg.action==='skip'){
+      if(series.phase==='result')throw new Error('Das Ergebnis steht bereits fest.');
       const first=series.phase==='pick';
       if(!series.active)series.start([],true);
       if(first)series.report=dashboard.begin(series.list,seriesPlayers(),prepared,series.id);
@@ -336,16 +414,27 @@ function manageSeries(u,msg,prepared){
   }
   refresh();
 }
+function roomStatus(room){
+  const status=room.status();
+  const watchOnly=['running','finished'].includes(status.phase)||status.count>=status.max&&!status.replaceable;
+  return {...status,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())]};
+}
+function asViewer(room,u,requested){
+  const status=roomStatus(room);
+  const own=u.host||status.playerIds?.includes(u.id)||status.portraitKeys?.includes(u.portraitKey);
+  return !own&&(requested||!series&&status.watchOnly);
+}
 function snapshot(){
   const users=[];
   const ip=wifi.status().ip;
   let wifiGuests=0;
   for(const u of sessions.values())if(u.name && (u.party.size || u.playing.size)){
-    users.push({...identity(u),game:[...u.playing.keys()][0]||null});
+    const game=[...u.playing.keys()][0]||null;
+    users.push({...identity(u),game,watching:!!u.gameTabs.get(game)?.watch});
     if(ip && u!==boss && [...u.party].some(ws=>ws.localIp===ip&&ws.readyState===1))wifiGuests++;
   }
   const active={};
-  for(const [k,g] of rooms)active[k]=g.status();
+  for(const [k,g] of rooms)active[k]=roomStatus(g);
   return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,wifiGuests,version,offlineCheck};
 }
 // The lobby shares its existing connection. Keep motion separate from the
@@ -372,20 +461,41 @@ function refresh(force=false) {
   const state=snapshot(),json=JSON.stringify(state);
   if(!force && json===last)return;
   last=json;
-  const guestState={type:'state',users:state.users,active:state.active,series:state.series,origins:[],chosen:''};
+  const guestState={type:'state',users:state.users,active:state.active,series:state.series,origins:[],chosen:'',version};
   brawl.sync(state.users);
   for(const u of sessions.values())for(const ws of u.party)send(ws,u===boss?state:guestState);
 }
+// A phone may suspend the lobby tab while the user is approving the login.
+// Only the host holds the device credential and schedules the next check.
+function waitForApproval(u,login){
+  if(!login?.token)return;
+  const check=async()=>{
+    if(u.login!==login)return;
+    if(!u.party.size&&Date.now()>=login.expires){dashboard.cancelLogin(u);return}
+    if(u.party.size&&!u.dashboardBusy){
+      u.dashboardBusy=true;
+      try{await dashboard.pollLogin(u)}
+      catch(e){
+        for(const peer of u.party)send(peer,{type:'dashboardError',message:e.message});
+      }finally{u.dashboardBusy=false}
+    }
+    if(u.login===login)setTimeout(check,3050).unref();
+  };
+  setTimeout(check,3050).unref();
+}
 function lobby(ws,u){
   u.party.add(ws);
-  const welcome=()=>send(ws,{type:'me',...identity(u)});
+  const welcome=()=>send(ws,selfIdentity(u));
   welcome();
   send(ws,dashboardState(u));
   async function dashboardAction(msg){
     const action=msg.action;
     if(action==='loginCancel'){dashboard.cancelLogin(u);return}
-    if(u.dashboardBusy)return;
-    if(!u.host&&!['pair','profile','unlink','loginStart','loginPoll'].includes(action))return;
+    if(u.dashboardBusy){
+      if(action==='loginStart')throw Error('Bitte kurz warten und die Anmeldung erneut starten.');
+      return;
+    }
+    if(!u.host&&!['pair','profile','unlink','loginStart'].includes(action))return;
     if(action==='pair'&&(typeof msg.code!=='string'||!/^\d{6}$/.test(msg.code)))return;
     if(['pair','profile','connect','status','loginStart'].includes(action)){
       u.nextDashboard??=new Map();
@@ -394,9 +504,10 @@ function lobby(ws,u){
     }
     u.dashboardBusy=true;
     try{
-      if(action==='loginStart')await dashboard.startLogin(u);
-      else if(action==='loginPoll')await dashboard.pollLogin(u);
-      else if(action==='pair'||action==='profile'){
+      if(action==='loginStart'){
+        await dashboard.startLogin(u);
+        waitForApproval(u,u.login);
+      }else if(action==='pair'||action==='profile'){
         if(action==='pair'&&u.login)dashboard.cancelLogin(u);
         await dashboard.profile(u,action==='pair'?msg.code:undefined);
       }else if(action==='unlink')dashboard.unlink(u);
@@ -441,19 +552,19 @@ function lobby(ws,u){
       if(u.dashboardProfile)return welcome();
       const name=typeof msg.name==='string'?msg.name.trim().replace(/ +/g,' ').normalize('NFC'):'';
       if(!/^[\p{L}\p{Nd}_. -]{1,14}$/u.test(name))return error('Bitte 1 bis 14 Zeichen verwenden. Erlaubt sind Buchstaben, Zahlen, Leerzeichen, Punkt, Strich und Unterstrich.');
-      if([...sessions.values()].some(p=>p!==u && p.name.toLowerCase()===name.toLowerCase() && (p.host || p.party.size || p.playing.size || series?.players.has(p.id) || Date.now()-p.seen<15000)) ||
-        [...rooms.values()].some(g=>g.status().names?.some(n=>n.toLowerCase()===name.toLowerCase() && u.name.toLowerCase()!==n.toLowerCase())))
+      if(taken(u,name))
         return error('Dieser Name ist schon vergeben.');
       u.name=name;
+      delete u.nameConflict;
       if(Number.isInteger(msg.avatar)&&msg.avatar>=0&&msg.avatar<12)u.avatar=msg.avatar;
-      series?.profile(identity(u));
-      if(series?.report&&series.players.has(u.id)){series.report.sync(seriesPlayers());series.report.publish()}
-      for(const room of rooms.values())room.updateUser?.(identity(u));
-      for(const s of u.party)send(s,{type:'me',...identity(u)});
-      refresh();return;
+      publishIdentity(u);return;
     }
     if(!u.name)return error('Gib zuerst deinen Namen ein.');
     if(type==='series'){
+      if(msg.action==='confirmStart'&&u.host&&series?.phase==='playing'&&series.key===msg.key){
+        rooms.get(series.game)?.confirmStart?.(ws,msg.request);
+        return;
+      }
       if(u.host&&series?.phase==='pick'&&series.key===msg.key&&dashboard.event&&['start','skip'].includes(msg.action)){
         if(u.preparing)return;
         u.preparing=true;
@@ -474,16 +585,22 @@ function lobby(ws,u){
       refresh();return;
     }
     if(!games.has(game))return;
-    if(type==='leave'){leave(u,game);refresh();return}
-    if(series&&(type!=='open'||series.phase!=='playing'||series.game!==game||!series.players.has(u.id)))
-      return error('Hier läuft eine Party-Session. Öffne den Spielplan in der Lobby.');
+    if(type==='leave'){
+      if(msg.round!=null&&msg.round!==series?.round)return;
+      leave(u,game,ws.protocol);refresh();return;
+    }
+    const request=Number.isSafeInteger(msg.request)?msg.request:undefined;
+    const deny=message=>send(ws,{type:'denied',game,request,message});
+    if(series&&(type!=='open'||!series.active||series.game!==game||(!series.hasSeat(u.id)&&msg.watch!==true)))
+      return deny('Hier läuft eine Party-Session. Öffne den Spielplan in der Lobby.');
     if(type==='open'){
       if(!rooms.has(game)){
-        if(!u.host)return error('Der Host hat dieses Spiel noch nicht geöffnet.');
+        if(!u.host||msg.invite||msg.watch)return deny('Dieses Spiel ist geschlossen.');
         try{openRoom(game)}
-        catch{return error('Dieses Spiel konnte nicht geöffnet werden. Prüfe, ob die EXE vollständig ist.')}
+        catch{return deny('Dieses Spiel konnte nicht geöffnet werden. Prüfe, ob die EXE vollständig ist.')}
       }
-      refresh();send(ws,{type:'enter',game});return;
+      const watch=asViewer(rooms.get(game),u,msg.watch===true&&(!series||!series.hasSeat(u.id)));
+      refresh();send(ws,{type:'enter',game,request,watch});return;
     }
     if(type==='close'&&u.host){closeRoom(game);refresh()}
   });
@@ -492,7 +609,7 @@ server.on('upgrade',(req,socket,head)=>{
   socket.on('error',()=>{});
   if(!permitted(req)||req.headers.origin!=='http://'+req.headers.host || wss.clients.size>=256)
     return socket.destroy();
-  const id=req.url.match(/^\/socket\/([a-z]+)$/)?.[1];
+  const id=req.url.match(/^\/socket\/([a-z]+)(?:\?watch=1)?$/)?.[1];
   if(id!=='party'&&!games.has(id))return socket.destroy();
   wss.handleUpgrade(req,socket,head,ws=>{
     ws.on('error',()=>{});
@@ -507,19 +624,33 @@ server.on('upgrade',(req,socket,head)=>{
       if(++n>(id==='party'?35:180))ws.terminate();
     });
     if(id==='party')return lobby(ws,u);
-    if(series&&(!series.active||series.game!==id||!series.players.has(u.id)))
+    const requested=req.url.endsWith('?watch=1')&&(!series||!series.hasSeat(u.id));
+    if(series&&(!series.active||series.game!==id||(!series.hasSeat(u.id)&&!requested)))
       return ws.close(4001,'Party-Session');
     const room=rooms.get(id);
     if(!room)return ws.close(4001,'Spiel geschlossen');
+    // The last seat may have filled while the game frame was loading.
+    const watch=asViewer(room,u,requested);
     const old=u.playing.get(id);
-    if(old)old.close(4002,'Anderer Tab');
+    if(old){room.audience.delete(old);old.close(4002,'Anderer Tab')}
+    u.gameTabs.set(id,{tab:ws.protocol,watch});
+    if(watch){
+      room.audience.set(ws,u.portraitKey);
+    }else{
+      room.disconnected.delete(u.id);
+    }
     u.playing.set(id,ws);
     for(const tab of u.party)missedFrames.delete(tab);
     ws.on('close',()=>{
-      if(u.playing.get(id)===ws)u.playing.delete(id);
+      room.audience.delete(ws);
+      if(u.playing.get(id)===ws){
+        u.playing.delete(id);
+        if(!watch)room.disconnected.add(u.id);
+      }
       u.seen=Date.now();
     });
-    room.connect(ws,identity(u));
+    if(watch)room.watch(ws,identity(u));
+    else room.connect(ws,identity(u));
     refresh();
   });
 });

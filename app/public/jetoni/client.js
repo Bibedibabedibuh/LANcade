@@ -26,12 +26,16 @@ function banner(msg,ms=1400){
   bTimer=setTimeout(()=>$('banner').hidden=true,ms)
 }
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const pname=i=>S.players[i]?.name||'?',me=()=>S.players[S.me],host=()=>S?.me===0;
+const pname=i=>S.players[i]?.name||'?',me=()=>S.players[S.me],host=()=>!S?.watch&&S?.me===0;
 const money=e=>pname(e.b)+' leiht sich '+e.n+' Jetonis von '+pname(e.a)+' zu '+e.k+' % Zins. Rückzahlung '+Math.ceil(e.n*(100+e.k)/100)+' Jetonis.';
+function seatColor(id){
+  const player=S?.players?.find(p=>p.id===id);
+  return parent.PARTY?.playerColor?.(player?.partyId)||colors[id];
+}
 function pix(c,i){
   c.width=36;c.height=30;let h=c.getContext('2d');
   const pat=['0011111100','0111111110','1111111111','1100110011','1100110011','1111111111','1111111111','1011001101'];
-  h.fillStyle=colors[i];
+  h.fillStyle=seatColor(i);
   pat.forEach((s,y)=>[...s].forEach((a,x)=>{if(a==='1')h.fillRect(3+x*3,3+y*3,3,3)}))
 }
 drawTitle($('logo'));
@@ -125,32 +129,39 @@ function frame(t){
   const coins=discs.map(([x,y,k,id,x0,y0,z,z0])=>{
     let u=Math.min(1,Math.max(0,elapsed/132));return [x0+(x-x0)*u,y0+(y-y0)*u,k,id,z0+(z-z0)*u]
   });
-  drawBoard(ctx,{color:colors[S.me],pot:S.pot,coins,...trayState(sceneTime+elapsed,t),push:.72+.68*Math.cos((sceneTime+elapsed)*pi/1150)},t,lane,render,calm)
+  drawBoard(ctx,{color:seatColor(S.me),pot:S.pot,coins,...trayState(sceneTime+elapsed,t),push:.72+.68*Math.cos((sceneTime+elapsed)*pi/1150)},t,lane,render,calm)
   shopFrame(t)
 }
 let drawAt=0;
-function loop(t){if(exited)return;if(t-drawAt>=(calm?98:39)){frame(t);drawAt=t}requestAnimationFrame(loop)}
+function loop(t){
+  if(exited)return;
+  if(!S?.watch)pollJetoniPad(t);
+  if(t-drawAt>=(calm?98:39)){frame(t);drawAt=t}
+  requestAnimationFrame(loop)
+}
 function rank(){
   const rows=$('rows'),sorted=S.players.slice().sort((a,b)=>b.score-a.score);
   // Keep the meters mounted while scores change, including during a gift click.
-  const roster=JSON.stringify([S.me,S.players.map(p=>[p.id,p.name,p.bot])]);
+  const roster=JSON.stringify([S.me,S.players.map(p=>[p.id,p.name,p.bot,seatColor(p.id)])]);
   if(prev!==roster){
     prev=roster;
+    document.documentElement.style.setProperty('--a',seatColor(S.me));
     rows.innerHTML=sorted.map(p=>{
       const mine=p.id===S.me,name=esc(p.name);
-      const gift=mine?'':' role="button" tabindex="0" data-gift="'+p.id+'" title="Jetonis an '+name+' verschenken"';
+      const gift=mine||S.watch?'':' role="button" tabindex="0" data-gift="'+p.id+'" title="Jetonis an '+name+' verschenken"';
       return '<div class="player" id="rankSeat'+p.id+'"'+gift+'><canvas data-p="'+p.id+'"></canvas>'+
         '<div class="rankInfo"><div class="rankName"><span style="color:'+(mine?'var(--a)':'white')+'">'+name+'</span><small></small></div>'+
         '<div class="rankLevel" role="meter" aria-label="Pegel von '+name+'" aria-valuemin="0" aria-valuemax="100"><em></em><i></i></div></div><strong></strong></div>'
     }).join('');
     rows.querySelectorAll('[data-p]').forEach(c=>pix(c,+c.dataset.p))
+    for(const p of S.players)party.portrait($('rankSeat'+p.id).querySelector('.rankName span'),p.partyId)
   }
   rows.classList.toggle('still',calm);
   sorted.forEach((p,i)=>{
     const row=$('rankSeat'+p.id),broke=p.broke&&mode!=='done';
     if(row!==rows.children[i])rows.insertBefore(row,rows.children[i]);
     row.classList.toggle('off',!p.online);row.classList.toggle('bankrupt',broke);
-    const tag=row.querySelector('small'),label=broke?'PLEITE':p.id===S.me?'DU':p.bot?'BOT':'';
+    const tag=row.querySelector('small'),label=broke?'PLEITE':p.id===S.me?(S.watch?'LIVE':'DU'):p.bot?'BOT':'';
     if(tag.textContent!==label)tag.textContent=label;
     const score=row.querySelector('strong');
     if(score.textContent!==String(p.score))score.textContent=p.score;
@@ -173,12 +184,14 @@ function sync(d){
     if(shown!=='join'||old?.mode!==mode||old?.count!==d.count)joinPage();
     return
   }
-  updateInvite();
   if(!old?.players||old.round!==d.round){
     stopVictory();deliveries=[];queue=[];$('toast').hidden=true;
     seen=old?.players?0:d.events.at(-1)?.seq||0;creditSeen=old?.players?0:d.loans.at(-1)?.seq||0;lane=d.lane;active=[];discs=[];latest=0;
-    fixedLane=false;resetBoardFX();resetTray();$('banner').hidden=true;document.documentElement.style.setProperty('--a',colors[d.me]);
+    fixedLane=false;resetBoardFX();resetTray();$('banner').hidden=true;
     closeDialog()
+    if(d.watch){
+      for(const node of document.querySelectorAll('#lan,#bar,#stage,.controls,#pocketShop,#don,#social'))node.inert=true
+    }
   }
   if(d.coins){
     const from=new Map(discs.map(a=>[a[3],a]));
@@ -199,20 +212,25 @@ function sync(d){
   $('mode').textContent=mode==='done'?'Ende':d.training?'Training':mode==='lobby'?'Lobby':'LAN · '+d.players.length;
   $('lan').textContent=mode==='lobby'&&host()?'Start':d.training?'LAN':(d.players.length+'/12');
   $('clock').textContent=clockText(Math.ceil(d.left/1000));
-  if(Date.now()-latest>4800)$('feed').textContent=mode==='lobby'?'Warten auf den Start …':mode==='done'?'Runde beendet · Ergebnis ansehen':me().broke?'Pleite! Betteln, leihen oder den Boss schicken.':innerWidth>=975?jetoniKeyHint:'Fangschale ziehen · Grün zahlt, Rot schluckt!';
+  if(Date.now()-latest>4800)$('feed').textContent=mode==='lobby'?'Warten auf den Start …':mode==='done'?'Runde beendet · Ergebnis ansehen':me().broke?'Pleite! Betteln, leihen oder den Boss schicken.':jetoniPadActive?jetoniPadHint:innerWidth>=975?jetoniKeyHint:'Fangschale ziehen · Grün zahlt, Rot schluckt!';
   const inbox=d.notes.filter(n=>n.type==='offer'?n.from===d.me:n.type!=='debt'&&n.to===d.me);
   $('badge').hidden=!inbox.length;$('badge').textContent=inbox.length;
   let stamp=inbox.map(n=>n.type+n.id).join();
   if(stamp&&stamp!==noticeSeen){tone(835);tone(1110,.13,.04,.14);toast('Neue Anfrage unter „Betteln · Leihen“')}
   noticeSeen=stamp;
   if(mode==='run'||mode==='done'||(mode==='demo'&&old?.mode==='lobby'))lobbyDraft=null;
-  if(mode==='done'&&(old?.mode!=='done'||old.round!==d.round||!old?.players)){
-    result();if(!d.bustEnd||d.players.some(p=>p.score>0))celebrateVictory()
-  }else if(shown==='result')refreshResult();
-  if(mode==='lobby'&&(old?.mode!=='lobby'||!old?.players))invite();
-  if(shown==='invite'&&mode==='lobby'&&$('waiting')){
-    const roster=d.players.map(p=>p.online?esc(p.name):'<span>'+esc(p.name)+' (offline)</span>').join(' · ');
-    if($('waiting').innerHTML!==roster)$('waiting').innerHTML=roster;
+  if(mode==='done')result()
+  else if(finalView&&!finalView.root.hidden){finalView.stop();stopVictory();closeDialog()}
+  if(d.watch){
+    syncShop(d)
+    $('dropText').textContent='Live'
+    $('feed').textContent=mode==='lobby'?'Warten auf den Start …':'Live · '+pname(d.me)
+    lane=d.lane
+    return
+  }
+  if(mode==='lobby'&&(old?.mode!=='lobby'||!old?.players))showLobby();
+  if(shown==='lobby'&&mode==='lobby'&&$('waiting')){
+    renderWaiting(d.players)
     if($('start'))$('start').disabled=d.players.length<2
   }
   if(shown==='bank'&&JSON.stringify(old?.notes)!==JSON.stringify(d.notes))bank();
@@ -225,7 +243,7 @@ function sync(d){
 }
 function drop(auto=false){
   if(!S?.players)return;
-  if(mode==='done')return result();if(mode==='lobby')return invite();
+  if(mode==='done')return result();if(mode==='lobby')return showLobby();
   if(!auto){
     if(me().cash<=0){if(!shown)bank();return}
     if(S.fx.block>0||S.rest>0||S.occupied+pendingDrops()>=S.fx.cap)return
@@ -271,7 +289,8 @@ function refreshJetoniKeys(){
 window.addEventListener('lancade-keys',refreshJetoniKeys);
 refreshJetoniKeys();
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+  if(S?.watch)return;
+  if((e.ctrlKey&&!e.code.startsWith('Control'))||e.altKey||e.metaKey||e.isComposing)return;
   const action=window.parent.PARTY?.keys.action('jetoni',e.code);
   if(mustSpin()){
     // The wheel button has focus. Block its native keys after a remap.

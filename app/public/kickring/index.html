@@ -56,6 +56,15 @@ h1,h2{font-size:clamp(26px,2.2vw,35px);line-height:1.15}
 .tag.me{color:var(--acid)}#lobby{justify-content:space-between}
 #lobby.dense{gap:10px}#lobby.dense .who{min-height:33px}#lobby.dense #roster{gap:3px}
 #bottom{min-height:70px;gap:12px 26px;justify-content:center;flex-wrap:wrap;font-size:13px;color:#c1cde3;font-weight:600;padding:14px 0}
+#bottom>div{display:contents}
+#bottom.gamepad .keyboardHints,#bottom:not(.gamepad) .padHints,
+body:not(.hostMode) #bottom .hostHint,.playing #bottom .setupHint,
+.hostMode:not(.playing) #bottom .matchHint,.paused #bottom .matchHint,.watching #bottom .matchHint,
+body:not(.watching) #bottom .watchHint,.paused #bottom .watchHint,
+body:not(.paused) #bottom .pauseOnly,.playing:not(.paused) #bottom .menuHint{display:none}
+.usingPad button[data-pad-hint]::before{content:attr(data-pad-hint);font:700 12px 'Segoe UI',sans-serif;border:1px solid currentColor;border-radius:5px;padding:2px 6px;margin-right:5px}
+#bottom .padHints b{color:var(--acid)}
+body .padFocus{outline:3px solid #60e7ff;outline-offset:3px;border-radius:9px}
 #bottom span{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}kbd{padding:4px 7px;border-radius:5px;color:white;font:700 12px 'Segoe UI',sans-serif;min-width:24px;text-align:center;background:#202d44;border:1px solid #42506a;box-shadow:0 2px 0 #0c1527}
 #time{font-size:45px;line-height:1.1;font-variant-numeric:tabular-nums}
 #hud{gap:13px}#table{display:grid;gap:6px}.score{font-size:23px;min-width:30px;text-align:right}
@@ -205,15 +214,17 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
  #touch{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
  .playing #wide{top:8px;right:8px}
 }
-</style></head>
-<body>
+</style><link rel="stylesheet" href="/ui.css">
+<script src="/ui.js" defer></script>
+</head>
+<body class="lc-ui" data-ui="kickring">
 <div class="wrap">
 <header><canvas id="brand" width="912" height="114" aria-label="Kickring"></canvas>
 
 <nav><button id="sound" title="Ton"></button><button id="help" title="Regeln und Steuerung"></button></nav>
 </header>
 <main><div class="arena">
-<canvas id="pitch"></canvas>
+<canvas id="pitch" tabindex="-1" aria-label="Kickring-Spielfeld"></canvas>
 <div class="plate" id="mode"></div><button id="wide" title="Vollbild"></button>
 <div id="fieldOptions">
 <div id="countWrap"><div class="label">Teilnehmer</div><div id="count"><button id="minus" aria-label="Team entfernen">−</button><div id="amount"></div><button id="plus" aria-label="Team hinzufügen">+</button></div></div>
@@ -229,11 +240,11 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 <button id="action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="7" cy="5" r="2"/><path d="M3 16l5-7 4 5 9 2M8 9l5-2m-1 7-6 5h10"/></svg>Grätsche</button>
 <button id="shoot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg>Schuss</button>
 </div></div>
-<div class="overlay" id="overlay" hidden><div><h2 id="winner"></h2><p id="result"></p><button id="again" class="primary"></button><button id="back">Kickring einrichten</button></div></div>
+<div class="overlay" id="overlay" hidden><div><h2 id="winner"></h2><p id="result"></p><button id="resumePlay" class="primary"></button><button id="back">Kickring einrichten</button></div></div>
 </div>
 <aside>
-<section id="lobby">
-<div class="row"><h1>Spiel einrichten</h1></div>
+<section id="lobby" class="lc-setup">
+<div class="row"><h1 class="lc-heading">Spiel einrichten</h1></div>
 <div><div class="label row"><span>Teams</span><span id="humans"></span></div><div id="roster"></div></div>
 <div id="roles">
 <svg viewBox="0 0 32 32" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="28" height="24" rx="4"/><path d="M10 28v-6h12v6M11 4a5 5 0 0 0 10 0"/><circle cx="16" cy="15" r="2.8" fill="currentColor"/></svg>
@@ -241,7 +252,7 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 </div>
 <div><div class="label" id="stunLabel">Betäubung nach Grätsche</div><div class="steps" id="stunMs" role="group" aria-labelledby="stunLabel"></div></div>
 <div><div class="label">Spielzeit</div><div class="steps" id="minutes"></div></div>
-<button id="start" class="primary" disabled>Anpfiff</button>
+<button id="start" class="primary lc-start" disabled>Anpfiff</button>
 </section>
 <section id="hud" hidden>
 <div class="row"><div id="time"></div><button class="square" id="pause" title="Pause" aria-label="Pause" hidden></button></div>
@@ -252,11 +263,29 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 </section></aside>
 </main>
 <div id="bottom">
+<div class="keyboardHints">
 <span><kbd data-key="up"></kbd><kbd data-key="left"></kbd><kbd data-key="down"></kbd><kbd data-key="right"></kbd> Laufen</span>
 <span><kbd data-key="play"></kbd> Schuss / Grätsche</span>
+<span><kbd data-key="shoot"></kbd> Schuss</span>
+<span><kbd data-key="tackle"></kbd> Grätsche</span>
 <span><kbd data-key="sprint"></kbd> Sprint</span>
 <span><kbd data-key="ranks"></kbd> Rangliste</span>
 <span id="pauseHint"><kbd data-key="pause"></kbd> Pause</span>
+</div>
+<div class="padHints">
+<b>Gamepad</b>
+<span class="hostHint setupHint"><kbd id="padVertical"></kbd> Einstellung wählen</span>
+<span class="hostHint setupHint"><kbd id="padHorizontal"></kbd> Wert ändern</span>
+<span class="hostHint setupHint" data-pad-phase="kickringMenu"><kbd data-pad="start"></kbd> Anpfiff</span>
+<span class="menuHint" data-pad-phase="kickringMenu"><kbd data-pad="help"></kbd> Hilfe</span>
+<span class="pauseOnly" data-pad-phase="kickringMenu"><kbd data-pad="ranks"></kbd> Rangliste</span>
+<span class="watchHint" data-pad-phase="kickringWatch"><kbd data-pad="ranks"></kbd> Rangliste</span>
+<span class="matchHint"><kbd id="padMove"></kbd> Laufen</span>
+<span class="matchHint"><kbd data-pad="play"></kbd> Schuss / Grätsche</span>
+<span class="matchHint"><kbd data-pad="shoot"></kbd> Schuss</span><span class="matchHint"><kbd data-pad="tackle"></kbd> Grätsche</span>
+<span class="matchHint"><kbd data-pad="sprint"></kbd> Sprint</span><span class="matchHint"><kbd data-pad="ranks"></kbd> Rangliste</span>
+<span class="hostHint matchHint"><kbd data-pad="pause"></kbd> Pause</span>
+</div>
 </div>
 </div>
 <dialog id="modal"><div class="row"><h2 id="title"></h2><button class="square" id="close">✕</button></div><div id="body"></div><button class="primary" id="ok">Alles klar</button></dialog>

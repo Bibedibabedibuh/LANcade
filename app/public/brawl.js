@@ -7,6 +7,8 @@ window.createBrawl=function({keys,send,editName,active}){
   const byAction=Object.fromEntries(buttons.map(b=>[b.dataset.brawl,b]))
   const actors=new Map(),held=new Map()
   const audio=window.BrawlAudio
+  const musicButton=$('#lobbyMusic')
+  let music=true
   let self,latest,muted=false,noticeTimer,driveTimer,moveTimer,lastMove=0,dir=0
   let lastAction=-Infinity,lastJump=-Infinity,tabFocus=false
   const canPlay=()=>active()&&!document.hidden&&!document.querySelector('dialog[open]')&&actors.has(self)
@@ -23,12 +25,24 @@ window.createBrawl=function({keys,send,editName,active}){
   }
   function volume(){
     audio.mute(muted)
+    audio.setMusic(music)
+    musicButton.disabled=muted
+    musicButton.setAttribute('aria-pressed',String(music&&!muted))
+    musicButton.title=muted?'Lobby-Ton ist aus':music?'Jazz ausschalten':'Jazz einschalten'
     sound.setAttribute('aria-pressed',String(!muted))
     sound.title=muted?'Lobby-Ton einschalten':'Lobby-Ton ausschalten'
     sound.querySelector('use').setAttribute('href',muted?'#quiet':'#speaker')
   }
-  try{muted=localStorage.getItem('lancade.lobby.muted')==='1'}catch{}
+  try{
+    muted=localStorage.getItem('lancade.lobby.muted')==='1'
+    music=localStorage.getItem('lancade.lobby.jazz')!=='0'
+  }catch{}
   volume()
+  musicButton.onclick=()=>{
+    music=!music;volume()
+    if(music)audio.unlock()
+    try{localStorage.setItem('lancade.lobby.jazz',music?'1':'0')}catch{}
+  }
   sound.onclick=()=>{
     muted=!muted;volume()
     if(!muted){audio.unlock();audio.play('jump')}
@@ -45,11 +59,12 @@ window.createBrawl=function({keys,send,editName,active}){
       '<div class="puppet"><div class="pose"><i class="limb"></i><i class="puff"></i></div></div>'+
       '<small></small><i class="arenaFX" aria-hidden="true"></i>'
     node.querySelector('b span').textContent=user.name
+    tintPlayer(node.querySelector('b'),user.profileColor)
     node.querySelector('small').textContent=mine?'Du':user.host?'Host':'Lobby'
     node.title=user.name+(mine?' · Profil ändern':'')
-    node.querySelector('.pose').prepend(avatarSprite(user.avatar))
-    node.style.setProperty('--coat',swatches[user.avatar][1])
-    node.style.setProperty('--shade',swatches[user.avatar][2])
+    node.querySelector('.pose').prepend(avatarFor(user))
+    node.style.setProperty('--coat',user.profileColor||swatches[user.avatar][1])
+    node.style.setProperty('--shade',user.profileColor?'color-mix(in srgb,var(--coat) 60%,black)':swatches[user.avatar][2])
     if(mine)node.onclick=editName
     node.hidden=true
     people.append(node)
@@ -61,7 +76,7 @@ window.createBrawl=function({keys,send,editName,active}){
     const online=new Map(free.map(u=>[u.id,u]))
     for(const [key,a] of actors){
       const u=online.get(key)
-      if(!u||a.user.avatar!==u.avatar||a.user.name!==u.name){
+      if(!u||a.user.avatar!==u.avatar||a.user.avatarUrl!==u.avatarUrl||a.user.profileColor!==u.profileColor||a.user.name!==u.name){
         a.node.remove();actors.delete(key)
       }
     }
@@ -118,6 +133,25 @@ window.createBrawl=function({keys,send,editName,active}){
     }
   }
   new ResizeObserver(layout).observe(stage)
+  function gasBurst(actor){
+    const cloud=actor.node.querySelector('.puff')
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    for(let i=0;i<24;i++){
+      const spark=i%3===0,bit=document.createElement('i')
+      bit.className=spark?'gasSpark':'gasCloud'
+      const angle=(i*2.4)%6.28,spread=42+65*(i%7)/6
+      const x=-68+Math.cos(angle)*spread,y=-32+Math.sin(angle)*57
+      cloud.append(bit)
+      const flight=bit.animate([
+        {transform:'scale(.15)',opacity:0},
+        {transform:'translate('+x*.42+'px,'+y*.36+'px) scale(1)',opacity:1,offset:.21},
+        {transform:'translate('+x+'px,'+(y-28)+'px) scale('+(spark ? .5 : 1.75)+')',opacity:0}
+      ],{delay:(i%4)*135,duration:spark?780:1350,easing:'ease-out'})
+      flight.onfinish=()=>bit.remove()
+    }
+    people.animate([{translate:'0'},{translate:'-4px -2px'},{translate:'4px 1px'},{translate:'0'}],
+      {duration:105,iterations:3})
+  }
   function animate(a,p){
     const previous=a.previous,kind=p.hit||p.act||''
     const changed=!previous||previous.seq!==p.seq
@@ -125,12 +159,13 @@ window.createBrawl=function({keys,send,editName,active}){
       a.node.dataset.action=kind
       if(kind){
         a.fx.textContent=p.hit?(kind==='push'?'HOPP!':kind==='throw'?'PLONK!':'BÄM!'):
-          ({burp:'RÖÖÖPS!',fart:'PFFFT!',pickup:'MEINS!'})[kind]||''
+          ({burp:'RÖÖÖPS!',fart:'PFFFT!',megaFart:'BRRRÖÖÖMT!',pickup:'MEINS!'})[kind]||''
         if(previous&&active()){
-          audio.play(p.hit?'hit':kind==='throw'?'push':kind)
+          audio.play(p.hit?'hit':kind)
+          if(kind==='megaFart')gasBurst(a)
           if(p.id===self&&!p.hit){
-            const ms={push:690,punch:480,throw:520,pickup:240,burp:2000,fart:2000}[kind]
-            const ids=kind==='fart'||kind==='burp'?['fart','burp']:kind==='pickup'?['throw']:[kind]
+            const ms={push:690,punch:480,throw:520,pickup:240,burp:2000,fart:2000,megaFart:2000}[kind]
+            const ids=['fart','burp','megaFart'].includes(kind)?['fart','burp']:kind==='pickup'?['throw']:[kind]
             for(const id of ids)byAction[id]?.animate([{opacity:.42},{opacity:1}],{duration:ms})
           }
         }
@@ -184,7 +219,7 @@ window.createBrawl=function({keys,send,editName,active}){
       transmit({jump:true})
       return
     }
-    if(performance.now()-lastAction<90)return
+    if(id!=='fart'&&performance.now()-lastAction<90)return
     lastAction=performance.now()
     if(id==='throw'){
       const item=latest?.item,p=own()
@@ -233,7 +268,7 @@ window.createBrawl=function({keys,send,editName,active}){
   addEventListener('pointerdown',()=>{tabFocus=false},true)
   addEventListener('keydown',e=>{
     if(e.code==='Tab')tabFocus=true
-    if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||!canPlay())return
+    if(e.defaultPrevented||e.isComposing||(e.ctrlKey&&!e.code.startsWith('Control'))||e.altKey||e.metaKey||!canPlay())return
     if(e.target.closest?.('input,textarea,select,[contenteditable=true]'))return
     if(e.target.closest?.('button')&&(e.code==='Enter'||tabFocus&&e.code==='Space'))return
     if(tabFocus&&e.target.matches?.('.enter')&&['ArrowLeft','ArrowRight'].includes(e.code))return

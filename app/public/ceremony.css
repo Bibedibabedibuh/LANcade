@@ -1,0 +1,107 @@
+body:has(.lc-show:not([hidden])) {overflow:hidden}
+body.lc-ui .lc-show[hidden],.lc-show [hidden] {display:none!important}
+body.lc-ui .lc-show {
+  position:fixed;inset:0;isolation:isolate;z-index:10000;overflow:auto;overscroll-behavior:contain;
+  display:flex;align-items:safe center;justify-content:center;box-sizing:border-box;
+  background:var(--lc-page);color:var(--lc-ink);padding:clamp(10px,2.4vw,36px);
+  font:500 16px/1.3 var(--lc-body);font-variant-numeric:tabular-nums;letter-spacing:normal;
+  text-shadow:none;text-transform:none;text-align:left;--shine:var(--lc-mint)
+}
+.lc-show * {box-sizing:border-box}
+.lc-show :is(.lc-medal,.rankLine) :is(b,strong) {font:800 1em/1.2 var(--lc-body);letter-spacing:normal}
+.lc-show .lc-medal :is(b,strong) {text-transform:none}
+.lc-show .lc-actions button:not(.lc-action) {padding:9px 13px;font-size:15px}
+.lc-show .lc-track li[hidden] {display:none}
+body.lc-ui .lc-show[data-stage="1"],body.lc-ui .lc-show[data-stage="2"] {--shine:var(--lc-gold)}
+.lc-sheet {width:min(100%,1040px);display:grid;grid-template-columns:100%;gap:16px;margin-block:auto}
+.lc-top,.lc-caption,.lc-actions,.lc-show form {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lc-kicker,.lc-focus small {display:block;font:800 15px/1.2 var(--lc-display);text-transform:uppercase;letter-spacing:.11em;color:var(--shine)}
+.lc-top strong {font:800 clamp(26px,4vw,42px)/1.1 var(--lc-display);display:block}
+.lc-track {display:flex;align-items:center;gap:8px;list-style:none;padding:0;margin:0}
+.lc-track li {display:flex;align-items:center;gap:7px;color:var(--lc-muted);font:700 15px var(--lc-body)}
+.lc-track li::before {content:"";height:8px;width:8px;border-radius:50%;background:#445372}
+.lc-track li[aria-current=step] {color:var(--shine)}
+.lc-track li[aria-current=step]::before {background:var(--shine);box-shadow:0 0 12px var(--shine)}
+.lc-focus,.lc-block,.lc-actions {
+  background:var(--lc-panel);border:1px solid var(--lc-edge);border-radius:var(--lc-radius);box-shadow:var(--lc-shadow);
+  min-width:0;overflow:hidden
+}
+.lc-focus {
+  display:flex;align-items:center;gap:20px;min-height:136px;padding:20px 26px;
+  background:repeating-linear-gradient(120deg,#ffffff03 0 2px,transparent 2px 12px),
+    linear-gradient(110deg,color-mix(in srgb,var(--shine) 15%,#131c34),#161d35 62%);
+  border-color:color-mix(in srgb,var(--shine) 42%,#1b243d)
+}
+.lc-badge {flex:none;display:grid;place-items:center;width:78px;height:78px;border:1px solid currentColor;border-radius:50%;color:var(--shine);font-size:38px;background:#0d14276e}
+.lc-badge svg {width:57%;height:57%;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.lc-badge :is(img,canvas,.face) {width:75%;height:auto;aspect-ratio:1;image-rendering:pixelated}
+.lc-hero {min-width:0;overflow-wrap:anywhere}
+.lc-value {text-align:right;margin-left:auto}
+.lc-focus strong {display:block;color:var(--lc-ink);font:800 clamp(28px,4.2vw,48px)/1.08 var(--lc-display);margin:3px 0}
+.lc-value strong {color:var(--shine);white-space:nowrap}
+.lc-hero span,.lc-show #reportNote,.lc-show p,.lc-caption small,.lc-name small,.lc-medal span {color:var(--lc-muted);font:500 15px/1.35 var(--lc-body);text-transform:none;letter-spacing:normal}
+.lc-ledger {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(265px,1fr);gap:16px}
+.lc-caption {padding:13px 18px;font:800 20px/1 var(--lc-display);border-bottom:1px solid var(--lc-edge)}
+.lc-caption small {text-align:right;font-size:13px}
+.lc-show #medals,.lc-show #ranks {position:relative;overflow:auto;max-height:clamp(180px,100dvh - 420px,532px);scrollbar-width:thin}
+.lc-show #medals {padding:0 16px}
+.lc-show #medals p {margin:20px 0}
+.lc-show .lc-medal {display:grid;align-items:center;grid-template-columns:1fr auto;padding:10px 0;gap:2px 8px;border-bottom:1px solid #ffffff12}
+.lc-medal span {grid-row:2;overflow-wrap:anywhere}
+.lc-medal strong {grid-area:1/2/3/3;color:var(--lc-gold)}
+.lc-show .rankLine {display:grid;grid-template-columns:50px minmax(0,1fr) repeat(3,minmax(65px,15%));align-items:center;gap:6px;padding:9px 16px;border-bottom:1px solid #ffffff10;font-weight:600;min-height:42px}
+.lc-show .rankLine>:nth-child(n+3){text-align:right;overflow-wrap:anywhere}
+.lc-show .rankLine>:last-child {font-weight:800}
+.lc-show .rankHead {position:sticky;top:0;z-index:1;background:#212d48;color:#c5d3eb;font-size:14px;min-height:32px}
+.lc-show .mine {box-shadow:inset 3px 0 var(--lc-mint)}
+.lc-show .mine .lc-name,.lc-show .up {color:var(--lc-mint)}
+.lc-show .rankLine b small {font-size:11px;margin-left:4px}
+.lc-show .down {color:var(--lc-alert)}
+.lc-show .first,.lc-show .earned {background:#ffcf5315;color:var(--lc-gold)}
+.lc-name {overflow-wrap:anywhere}
+.lc-name small {font-size:12px;display:block}
+.lc-actions {position:sticky;bottom:0;z-index:2;flex-wrap:wrap;padding:12px;scroll-margin-bottom:12px}
+.lc-show #reportNote {flex:1}
+.lc-show button.lc-action {width:auto;min-height:40px;height:auto;margin:0;padding:9px 16px;font-size:16px;line-height:1.15}
+.lc-show .lc-extra:empty,.lc-show .lc-extra:not(:has(>:not([hidden]))){display:none}
+.lc-show #statistics {width:max-content;max-width:min(96vw,1200px);max-height:92dvh;margin:auto;padding:20px}
+.lc-show #statistics form {float:none;margin-bottom:12px;font:800 24px var(--lc-display)}
+.lc-show #statTable,.lc-show .tableWrap {overflow:auto;max-height:64dvh}
+.lc-show #statTable table {width:100%;font:600 15px var(--lc-body);font-variant-numeric:tabular-nums;border-spacing:0}
+.lc-show #statTable :is(th,td) {text-align:right;white-space:nowrap;padding:9px 12px;border-bottom:1px solid var(--lc-edge)}
+.lc-show #statTable th {position:sticky;top:0;color:var(--lc-mint);background:var(--lc-surface)}
+.lc-show #statTable tbody th {top:auto}
+.lc-show #statTable tr>:first-child {position:sticky;left:0;text-align:left;background:var(--lc-surface)}
+.lc-show #statTable thead th:first-child {z-index:1}
+.lc-show #statTable small {display:block;color:var(--lc-muted)}
+.lc-show #statTable .star {color:var(--lc-gold)}
+.lc-show #scoring:not(:empty) {margin:14px 0 0;max-width:72ch}
+@media (prefers-reduced-motion:no-preference) {
+  .lc-show :is(.lc-hero,.lc-badge,.moved) {animation:lc-arrive .3s ease-out}
+  @keyframes lc-arrive {from{opacity:.35;transform:translateY(7px)}}
+}
+@media(max-width:820px) {
+  .lc-ledger {grid-template-columns:100%;gap:10px}
+  .lc-show #medals {max-height:140px}
+  .lc-sheet {gap:10px}
+  .lc-focus {min-height:100px;padding:13px;gap:11px}
+  .lc-badge {width:54px;height:54px;font-size:26px}
+  .lc-show #ranks {max-height:42dvh}
+}
+@media(max-width:580px) {
+  .lc-top {align-items:start;flex-direction:column;gap:8px}
+  .lc-track li {font-size:13px}
+  .lc-track {gap:15px}
+  .lc-badge {display:none}
+  .lc-show .rankLine {padding:8px;grid-template-columns:30px minmax(0,1fr) 16% 15% 19%;font-size:14px;gap:3px}
+  .lc-show .rankLine b small {margin:0;display:block}
+  .lc-show .rankHead {font-size:12px;overflow-wrap:anywhere}
+  .lc-show .rankLine>:nth-child(n+3){font-size:clamp(11px,3.35vw,14px)}
+  .lc-focus strong {font-size:24px}
+  .lc-focus small,.lc-hero span,.lc-caption small {font-size:12px}
+  .lc-caption {padding:10px 12px;font-size:18px}
+  .lc-actions {gap:6px;padding:8px}
+  .lc-show button.lc-action {padding:8px 10px;font-size:14px}
+  .lc-show #reportNote {order:-1;flex-basis:100%;font-size:13px}
+  .lc-show #statistics {padding:12px}
+}

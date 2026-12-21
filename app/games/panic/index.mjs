@@ -1,0 +1,252 @@
+import {advanceReport} from '../../presentation.mjs'
+import {Board,STEP,hint} from './board.mjs'
+import {createCPU} from './cpu.mjs'
+import {MAX_START,LOSS_MS,difficulties,FAST_FORWARD} from '../../public/panic/rules.js'
+import {awardRound,introDuration,standings} from '../../public/panic/standings.js'
+
+const modes={
+  endless:[1,1],time:[1,12],royale:[2,12],training:[1,1]
+}
+// Keep the initial seating order. Removing any number of eliminated players
+// connects each survivor to the next surviving seat, never to themselves.
+function linkTargets(players){
+  const live=players.filter(p=>!p.board.out)
+  for(const p of players){
+    p.target=null
+    if(p.board.out)p.board.preview=[]
+  }
+  if(live.length>1)live.forEach((p,i)=>p.target=live[(i+1)%live.length])
+}
+export function ranking(players,battle,awards=[]){
+  const rows=players.map(p=>({id:p.id,quit:p.quit,score:p.board.score,eliminated:p.eliminated}))
+  const places=[]
+  for(const p of standings(rows,battle,awards))if(p.rank)(places[p.rank-1]??=[]).push(p.id)
+  return places
+}
+export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,host,session,onChange,onResult}){
+  const clients=new Map()
+  const bots=[]
+  let phase='waiting',mode='time',players=[],elapsed=0,places=[],round=0,startLevel=1,gameLevel=1
+  let paused=false,fast=false,closed=false,previous=performance.now(),carry=0
+  let report=null,awards=[]
+  const seats=()=>[...clients.values()].sort((a,b)=>Number(b.host)-Number(a.host))
+  const battle=()=>mode==='royale'
+  const allowsBots=()=>battle()||mode==='time'
+  const playing=()=>phase==='waiting'?seats().concat(allowsBots()?bots:[]).slice(0,modes[mode][1]):players
+  const solo=()=>players.filter(p=>!p.cpu).length===1
+  function trimBots(){
+    const humanCount=clients.size+Number(!clients.has(host.id))
+    bots.splice(Math.max(0,12-humanCount))
+  }
+  function configureBot(msg){
+    const valid=Number.isInteger(msg.level)&&msg.level>=0&&msg.level<=3
+    const i=bots.findIndex(b=>b.id===msg.id)
+    if(msg.action==='clear')bots.length=0
+    if(msg.action==='remove'&&i>=0)bots.splice(i,1)
+    if(!valid)return
+    if(msg.action==='level'&&i>=0)bots[i].level=msg.level
+    if(msg.action==='add'||msg.action==='fill'){
+      const max=msg.action==='fill'?12:Math.min(12,clients.size+bots.length+1)
+      while(clients.size+bots.length<max){
+        let n=1
+        while(bots.some(b=>b.id==='cpu-'+n))n++
+        bots.push({id:'cpu-'+n,name:'KI '+n,level:msg.level,avatar:n%5})
+      }
+    }
+  }
+  function snapshot(){
+    const roster=playing()
+    return JSON.stringify({phase,mode,session,elapsed,paused,fast,round,places,startLevel,gameLevel,
+      awards:report?awards:undefined,
+      report:report&&{step:report.step,elapsed:performance.now()-report.start,unlock:report.unlock},
+      spectators:clients.size-roster.filter(p=>clients.has(p.id)).length,
+      players:roster.map(({id,name,avatar,board,quit,level,target,eliminated})=>({
+        id,name,avatar,cpuLevel:level,target:target?.id,online:level!==undefined||clients.has(id),quit,...board?.view(),
+        ...(report?board.stats:null),eliminated:report?eliminated:undefined
+      }))})
+  }
+  function send(ws,data){
+    if(ws.readyState===1&&(report||ws.bufferedAmount<65536))ws.send(data)
+  }
+  function broadcast(change=false){
+    const data=snapshot()
+    broadcastView?.(data)
+    for(const {ws} of clients.values())send(ws,data)
+    if(change)onChange()
+  }
+  function finish(){
+    if(phase!=='running')return
+    phase='finished';paused=false;fast=false
+    const rows=players.map(p=>({id:p.id,quit:p.quit,eliminated:p.eliminated,
+      score:p.board.score,best:p.board.best,clears:p.board.clears,...p.board.stats}))
+    awards=awardRound(rows,elapsed)
+    places=ranking(players,battle(),awards)
+    const loss=players.some(p=>!p.quit&&p.eliminated===elapsed)||mode==='time'&&!awards.length&&players.length>1
+    const delay=loss?LOSS_MS:0
+    report={step:0,unlock:0,start:performance.now()+delay}
+    if(onResult){
+      const presentationDone=session&&awards.length?new Promise(resolve=>{report.resolve=resolve}):undefined
+      onResult({places,dnfIds:players.filter(p=>p.quit&&!p.cpu).map(p=>p.id),participants:players.filter(p=>!p.cpu).map(p=>p.id),
+        presentationDone,presentationMs:awards.length?0:delay+introDuration(players.length)})
+    }
+    broadcast(true)
+  }
+  function checkEnd(){
+    const alive=players.filter(p=>!p.board.out)
+    if(alive.length<=(battle()?1:0)||mode==='time'&&elapsed>=120000)finish()
+  }
+  function quit(id){
+    const p=players.find(p=>p.id===id)
+    if(p&&phase==='running'){paused=false;onPause?.(false)}
+    if(phase!=='running'||!p||p.board.out)return
+    p.board.out=true;p.quit=true;p.eliminated=Math.max(0,elapsed)
+    if(battle())linkTargets(players)
+    checkEnd()
+  }
+  function start(){
+    const roster=playing()
+    if(phase!=='waiting'||roster.length<modes[mode][0]||session&&clients.size>modes[mode][1])return
+    const seed=Math.floor(Math.random()*4294967296)
+    players=roster.map(({id,name,avatar,level},i)=>({
+      id,name,avatar,level,board:new Board(seed,mode,startLevel,gameLevel),offline:0,
+      cpu:level===undefined?null:createCPU(level,seed^Math.imul(i+1,0x9e3779b9))
+    }))
+    if(battle())linkTargets(players)
+    phase='running';elapsed=mode==='training'?0:-3000;round++
+    if(mode!=='training')onStart?.(players.filter(p=>!p.cpu).map(p=>p.id),-elapsed)
+    previous=performance.now();carry=0
+  }
+  function command(client,msg){
+    if(!msg||typeof msg!=='object')return
+    if(report){
+      const duration=introDuration(players.length)
+      if(advanceReport(report,msg,{duration,awards:awards.length,round,session,host:client.host,
+        participant:players.some(p=>p.id===client.id&&!p.quit)})){
+        broadcast()
+        if(report.step>awards.length)report.resolve?.()
+        return
+      }
+      if(performance.now()-report.start<duration||awards.length&&report.step<=awards.length)return
+    }
+    if(msg.type!=='input'&&msg.type!=='hint'){
+      if(!client.host)return
+      if(msg.type==='mode'&&phase==='waiting'&&typeof msg.mode==='string'&&Object.hasOwn(modes,msg.mode)){
+        if(session&&modes[msg.mode][1]===1)return
+        mode=msg.mode
+      }else if(msg.type==='bot'&&phase==='waiting'&&allowsBots())configureBot(msg)
+      else if(msg.type==='gameLevel'&&phase==='waiting'&&Number.isInteger(msg.level)&&
+        msg.level>=0&&msg.level<difficulties.length)gameLevel=msg.level
+      else if(msg.type==='speed'&&phase==='waiting'&&mode!=='training'&&
+        Number.isInteger(msg.level)&&msg.level>=1&&msg.level<=MAX_START)startLevel=msg.level
+      else if(msg.type==='duel'&&phase==='waiting'&&battle()&&clients.size===1&&!bots.length){
+        configureBot({action:'add',level:msg.level})
+        if(bots.length)start()
+      }
+      else if(msg.type==='start')start()
+      else if(msg.type==='trainingResult'&&mode==='training'&&phase==='running')return finish()
+      else if(msg.type==='reset'&&!session&&phase!=='waiting'){
+        onAbort?.();awards=[];report=null
+        players=[];phase='waiting';places=[];elapsed=0;paused=false;fast=false
+        trimBots()
+      }else if(msg.type==='pause'&&phase==='running'&&solo()&&elapsed>=0){
+        paused=!paused
+        if(paused)for(const p of players)p.board.raising=false
+        onPause?.(paused)
+      }
+      else if(msg.type==='fast'&&phase==='running'&&players.every(p=>p.cpu||p.board.out)){
+        fast=!fast
+        previous=performance.now()
+      }
+      else return
+      return broadcast(true)
+    }
+    if(phase!=='running'||elapsed<0||paused)return
+    const p=players.find(p=>p.id===client.id)
+    if(!p||p.board.out)return
+    if(msg.type==='input')p.board.input(msg)
+    if(mode==='training'&&msg.type==='hint'&&!p.board.motion){
+      const i=hint(p.board.cells,p.board.blocks)
+      if(i>=0)p.board.input({action:'select',x:i%6,y:Math.floor(i/6)})
+      send(client.ws,JSON.stringify({hint:i}))
+    }
+  }
+  function tick(){
+    if(phase!=='running')return
+    for(const p of players){
+      if(p.cpu||p.board.out)continue
+      if(clients.has(p.id))p.offline=0
+      else if((p.offline+=STEP)>=15000)quit(p.id)
+    }
+    if(phase!=='running'||paused)return
+    elapsed+=STEP
+    if(elapsed<0)return
+    let eliminated=false
+    for(const p of players){
+      if(p.board.out)continue
+      p.cpu?.(p.board,elapsed)
+      p.board.tick(elapsed)
+      if(p.board.clears&&p.board.stats.first===null)p.board.stats.first=elapsed
+      if(p.board.out){p.eliminated=elapsed;eliminated=true}
+    }
+    if(eliminated&&battle())linkTargets(players)
+    checkEnd()
+    if(phase!=='running')return
+    if(battle())for(const p of players)if(p.target)p.board.sendTo(p.target.board)
+  }
+  const timer=setInterval(()=>{
+    if(phase!=='running')return
+    const now=performance.now()
+    // Keep every simulation step, but bound catch-up work after a stall so
+    // the host can pause or return to normal speed between batches.
+    carry+=Math.min(now-previous,fast?STEP*2:500)*(fast?FAST_FORWARD:1)
+    previous=now
+    while(carry>=STEP&&phase==='running'){tick();carry-=STEP}
+    if(phase==='running'&&!paused)broadcast()
+  },STEP)
+  function remove(id,explicit){
+    clients.delete(id)
+    const p=players.find(p=>p.id===id)
+    if(p)p.board.raising=false
+    if(explicit)quit(id)
+    broadcast(true)
+  }
+  return {
+    watch(ws,user){
+      send(ws,JSON.stringify({you:user.id}))
+      broadcast()
+    },
+    connect(ws,user){
+      const client={...user,host:user.id===host.id,ws}
+      const player=players.find(p=>p.id===user.id)
+      if(player){player.offline=0;player.board.raising=false;player.board.cursorSeq=0}
+      clients.set(user.id,client)
+      if(phase==='waiting')trimBots()
+      send(ws,JSON.stringify({you:user.id}))
+      broadcast(true)
+      ws.on('message',raw=>{
+        if(closed||clients.get(user.id)!==client)return
+        let msg
+        try{msg=JSON.parse(raw)}catch{return}
+        if(client.id===host.id&&['start','duel'].includes(msg?.type)&&beforeStart)return beforeStart(ws,()=>command(client,msg))
+        command(client,msg)
+      })
+      ws.on('close',()=>{
+        if(!closed&&clients.get(user.id)===client)remove(user.id,false)
+      })
+    },
+    leave(user){remove(user.id,true)},
+    updateUser(user){
+      for(const entry of [clients.get(user.id),players.find(p=>p.id===user.id)])
+        if(entry)Object.assign(entry,user)
+      broadcast(true)
+    },
+    status(){
+      const roster=playing()
+      const humans=roster.filter(p=>p.level===undefined)
+      return {phase,names:humans.map(p=>p.name),playerIds:humans.map(p=>p.id),
+        count:roster.length,max:modes[mode][1],spectate:true,
+        replaceable:phase==='waiting'&&humans.length<roster.length,training:mode==='training'}
+    },
+    close(){closed=true;report?.resolve?.();clearInterval(timer);clients.clear()}
+  }
+}

@@ -327,7 +327,7 @@ export function createMatch(
       const maxHp = 180 + fighter.power * 10;
       return {
         id: player.id,
-        name: String(player.name || fighter.name).slice(0, 18),
+        name: String(player.name || fighter.name).slice(0, 64),
         fighterId: fighter.id,
         bot: !!player.bot,
         teamId: player.teamId,

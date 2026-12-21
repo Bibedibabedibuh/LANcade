@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createGame } from '../app/games/aimgott/index.mjs';
 import { ShootingRange } from '../app/games/aimgott/range.mjs';
+import { maps } from '../app/public/aimgott/maps.js';
 import { weapon, cooldown, DISTANCES, RADIUS, radiusX, radiusY, targetAt } from '../app/public/aimgott/geometry.js';
 import { PartySeries } from '../app/series.mjs';
 
@@ -311,10 +312,12 @@ class Socket extends EventEmitter {
   command(msg) { this.emit('message', Buffer.from(JSON.stringify(msg))); }
 }
 
-function open(t, series) {
+function open(t, series, random = () => 0) {
   let now = 0;
-  const results = [];
-  const room = createGame({host: user('host'), session: !!series, clock: () => now, random: () => 0,
+  const results = [], pauses = [], starts = [];
+  const room = createGame({host: user('host'), session: !!series, clock: () => now, random,
+    onStart: ids => starts.push(ids),
+    onPause: paused => pauses.push([now, paused]),
     onResult: result => {
       results.push(result);
       if (series) assert.equal(series.finish(result), true);
@@ -330,8 +333,167 @@ function open(t, series) {
     now = ms;
     t.mock.timers.tick(20);
   }
-  return {room, results, join, host: join('host'), at};
+  return {room, results, pauses, starts, join, host: join('host'), at};
 }
+
+test('only the host selects a valid map in the lobby, shared through play and rejoin', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const {host, join, at} = open(t);
+  const guest = join('guest');
+  guest.command({type: 'map', map: 'kasbah'});
+  for (const map of [null, 1, 'unknown', 'constructor', '__proto__', ['kasbah']]) host.command({type: 'map', map});
+  assert.equal(host.state.map, 'yard');
+  for (const map of ['campanile', 'reactor', 'mercato', 'freight', 'atrium', 'kasbah']) {
+    host.command({type: 'map', map});
+    assert.equal(guest.state.map, map);
+  }
+  host.command({type: 'start'});
+  host.command({type: 'map', map: 'yard'});
+  at(3650);
+  assert.equal(join('guest').state.map, 'kasbah');
+  assert.equal(join('viewer').state.map, 'kasbah');
+  at(LAST);
+  host.command({type: 'lobby'});
+  assert.equal(host.state.map, 'kasbah');
+  host.command({type: 'map', map: 'yard'});
+  assert.equal(host.state.map, 'yard');
+});
+
+test('random draws six distinct synchronized maps and reshuffles on rematch', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  let draw = 0;
+  const {host, join, at} = open(t, null, () => draw);
+  const guest = join('guest');
+  guest.command({type: 'map', map: 'random'});
+  assert.equal(host.state.map, 'yard');
+  host.command({type: 'map', map: 'random'});
+  assert.equal(guest.state.map, 'random');
+  host.command({type: 'start'});
+  const seen = new Set(), viewer = join('viewer');
+  let announced = host.state.map;
+  for (let leg = 1; leg <= 6; leg++) {
+    at(legStart(leg));
+    const {map} = host.state;
+    assert.ok(Object.hasOwn(maps, map));
+    assert.equal(map, announced);
+    assert.equal(guest.state.map, map);
+    assert.equal(viewer.state.map, map);
+    if (leg === 3) assert.equal(join('late').state.map, map);
+    seen.add(map);
+    at(legStart(leg) + 180000);
+    assert.equal(host.state.map, map);
+    announced = host.state.nextMap;
+  }
+  assert.equal(announced, undefined);
+  assert.equal(seen.size, 6);
+  at(LAST);
+  draw = .9999;
+  host.command({type: 'start'});
+  assert.notEqual(host.state.map, [...seen][0]);
+  at(LAST * 2);
+  host.command({type: 'lobby'});
+  assert.equal(host.state.map, 'random');
+  host.command({type: 'map', map: 'mercato'});
+  host.command({type: 'start'});
+  at(LAST * 2 + legStart(4));
+  assert.equal(host.state.map, 'mercato');
+});
+
+test('only the host manages bots in the lobby, humans replace bots before start', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const {room, host, join, starts} = open(t);
+  const guest = join('guest');
+  guest.command({type: 'bot', level: 1});
+  for (const level of [-1, 3, 1.5, '1', null]) host.command({type: 'bot', level});
+  assert.equal(host.state.players.length, 2);
+  for (let i = 0; i < 12; i++) host.command({type: 'bot', level: i % 3});
+  assert.equal(room.status().count, 12);
+  assert.equal(room.status().replaceable, true);
+  const {id} = guest.state.players[2];
+  guest.command({type: 'remove', id});
+  guest.command({type: 'bot', id, level: 2});
+  host.command({type: 'remove', id: 'guest'});
+  assert.equal(host.state.players[2].botLevel, 0);
+  host.command({type: 'bot', id, level: 2});
+  assert.equal(guest.state.players[2].botLevel, 2);
+  host.command({type: 'remove', id});
+  assert.equal(guest.state.players.length, 11);
+  host.command({type: 'bot', level: 1});
+  join('late');
+  assert.equal(host.state.players.filter(p => p.botLevel != null).length, 9);
+  host.command({type: 'start'});
+  assert.deepEqual(starts, [['host', 'guest', 'late']]);
+  assert.equal(room.status().replaceable, false);
+  const current = host.state.players;
+  host.command({type: 'remove', id: current[3].id});
+  host.command({type: 'bot', id: current[3].id, level: 0});
+  assert.equal(join('watch').state.spectators, 1);
+  assert.deepEqual(host.state.players, current);
+});
+
+test('bots wait for reveal, respect AWP cooldown after missing and lose stale attempts', () => {
+  let roll = 0;
+  const range = new ShootingRange([{id:'bot', online:true, botLevel:2}, {id:'a', online:true}], 0, () => roll);
+  const s = range.state, bot = s.players[0];
+  range.advance(3650);
+  range.advance(3900);
+  assert.equal(bot.cooldownUntil, 0);
+  assert.equal(range.shoot('a', shot(s)), 'hit');
+  range.advance(4600);
+  assert.ok(s.target);
+  assert.equal(bot.score, 0);
+  const reveal = stageStart(3) + 650;
+  range.advance(reveal);
+  roll = .9999;
+  range.advance(reveal + 500);
+  assert.ok(s.target);
+  assert.equal(bot.cooldownUntil, reveal + 1550);
+  roll = 0;
+  range.advance(bot.cooldownUntil - 1);
+  assert.equal(bot.score, 0);
+  range.advance(bot.cooldownUntil);
+  assert.equal(bot.score, 1);
+  assert.equal(s.lastHit.ms, 1550);
+});
+
+test('all three levels finish six legs with distinct reaction times and normal party ranks', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const times = [];
+  for (const level of [0,1,2]) {
+    const series = new PartySeries(['aimgott', 'aimgott'], new Set(['aimgott']), 'host');
+    series.choose(user('host'), 0);
+    series.start(['host']);
+    const {host, at, results, pauses, room} = open(t, series);
+    host.command({type:'bot', level});
+    const bot = host.state.players[1];
+    host.command({type:'start'});
+    for (let now = 3000; now <= 65000 && !results.length; now += 100) at(now);
+    assert.equal(host.state.phase, 'finished');
+    assert.equal(host.state.players[1].score, 18);
+    assert.deepEqual(host.state.winners, Array(6).fill(bot.id));
+    assert.deepEqual(host.state.places, [[bot.id], ['host']]);
+    assert.deepEqual(results, [{participants:['host'], places:[[], ['host']]}]);
+    assert.deepEqual(series.history[0].awards.map(a => a.place), [2]);
+    assert.equal(pauses.filter(([,paused]) => paused).length, 6);
+    times.push(host.state.players[1].bestMs);
+    room.close();
+  }
+  assert.ok(times[0] > times[1] && times[1] > times[2]);
+});
+
+test('Dashboard timing pauses between legs after both hits and timeouts', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const {host, at, pauses} = open(t);
+  host.command({type: 'start'});
+  for (const ms of [4100, 5200, 6300]) {
+    at(ms);
+    host.command(shot(host.state));
+  }
+  at(7800);
+  at(187800);
+  at(189300);
+  assert.deepEqual(pauses, [[6300, true], [7800, false], [187800, true], [189300, false]]);
+});
 
 test('12 seats, queue, spectators, host-only start and synchronized hit on all screens', t => {
   t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});

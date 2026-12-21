@@ -1,0 +1,84 @@
+const {spawn}=require('node:child_process')
+const path=require('node:path')
+const {setTimeout:sleep}=require('node:timers/promises')
+const assert=require('node:assert/strict')
+const WebSocket=require('../app/node_modules/ws')
+const exe=process.argv[2]&&path.resolve(process.argv[2])
+const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{windowsHide:true})
+const sockets=[],errors=[]
+let log=''
+server.stdout.on('data',d=>log+=d)
+server.stderr.on('data',d=>errors.push(String(d)))
+server.on('error',e=>errors.push(e.message))
+async function until(test){
+  for(let i=0;i<500;i++){
+    if(errors.length)throw Error(errors.join('\n'))
+    const v=test()
+    if(v)return v
+    await sleep(20)
+  }
+  throw Error('Timeout '+test)
+}
+async function join(origin,i){
+  const res=await fetch(origin)
+  await res.text()
+  const Cookie=res.headers.get('set-cookie').split(';')[0]
+  function channel(key){
+    const sock=new WebSocket(origin.replace('http','ws')+'/socket/'+key,{origin,headers:{Cookie}})
+    sockets.push(sock)
+    const client={frames:0,send:m=>sock.send(JSON.stringify(m))}
+    sock.on('message',raw=>{
+      const m=JSON.parse(raw)
+      if(m.type==='error')errors.push(m.message)
+      if(m.you)client.id=m.you
+      else if(m.type)client[m.type]=m
+      else {client.latest=m;client.frames++}
+    })
+    sock.on('error',e=>errors.push(e.message))
+    return client
+  }
+  const party=channel('party')
+  await until(()=>party.me)
+  const name='Spieler'+i
+  party.send({type:'name',name})
+  await until(()=>party.me.name===name)
+  party.send({type:'open',game:'brickstorm'})
+  await until(()=>party.enter)
+  const c=channel('brickstorm')
+  await until(()=>c.latest)
+  c.reconnect=()=>channel('brickstorm')
+  return c
+}
+async function run(){
+  const url=await until(()=>log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0])
+  const h=await join(url,0)
+  const guests=await Promise.all(Array.from({length:11},(_,i)=>join(url.replace('127.0.0.1','localhost'),i+1)))
+  const all=[h,...guests]
+  await until(()=>all.every(c=>c.latest.players?.length===12))
+  assert.equal(new Set(all.map(c=>c.id)).size,12)
+  h.send({type:'set',key:'goal',value:'score'})
+  h.send({type:'set',key:'extra',value:true})
+  h.send({type:'start'})
+  await until(()=>all.every(c=>c.latest.phase==='running'&&c.latest.elapsed>=0))
+  assert.equal(new Set(h.latest.players.map(p=>p.target)).size,12)
+  assert.equal(new Set(h.latest.players.map(p=>p.next.join())).size,1)
+  all.forEach((c,i)=>{
+    c.send({type:'input',action:i%2?'left':'right'})
+    c.send({type:'input',action:'drop'})
+  })
+  await until(()=>all.every(c=>c.latest.players.every(p=>p.score>0)))
+  const original=guests[0]
+  const before=h.latest.players.find(p=>p.id===original.id)
+  const back=original.reconnect()
+  await until(()=>back.latest?.players?.length===12)
+  assert.equal(back.id,original.id)
+  assert.equal(back.latest.players.find(p=>p.id===back.id).grid,before.grid)
+  back.send({type:'input',action:'hold'})
+  await until(()=>h.latest.players.find(p=>p.id===back.id).held)
+  assert.deepEqual(errors,[])
+  console.log('PASS 12 clients, target assignment, identical sequence, inputs, reconnect, hold')
+}
+run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{
+  for(const s of sockets)s.terminate()
+  server.kill()
+})

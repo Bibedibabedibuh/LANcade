@@ -4,6 +4,8 @@ import { EventEmitter, once } from 'node:events';
 import { WebSocket, WebSocketServer } from '../app/node_modules/ws/wrapper.mjs';
 import { createGame } from '../app/games/galopp/index.mjs';
 import { makeRace, advance, ride, rival } from '../app/games/galopp/race.mjs';
+import { raceClock } from '../app/games/galopp/bots.mjs';
+import { PartySeries } from '../app/series.mjs';
 
 const user = id => ({id, name: id.toUpperCase(), avatar: 3});
 const raceFor = ids => makeRace(ids.split('').map(user), 103.15);
@@ -404,10 +406,10 @@ class Socket extends EventEmitter {
   }
   command(type, extra = {}) { this.emit('message', JSON.stringify({type, ...extra})); }
 }
-function room(t, session) {
+function room(t, session, onStart) {
   const results = [];
   let now = 0;
-  const game = createGame({host: user('host'), session, clock: () => now, onResult: r => results.push(r)});
+  const game = createGame({host: user('host'), session, onStart, clock: () => now, onResult: r => results.push(r)});
   t.after(() => game.close());
   const join = id => {
     const ws = new Socket();
@@ -416,6 +418,87 @@ function room(t, session) {
   };
   return {game, results, join, host: join('host'), tick: t => now = 3000 + t};
 }
+
+test('only the host can configure bots between races and human players have priority', t => {
+  const {game, join, host, tick} = room(t, false);
+  const add = level => host.command('bot', {action:'add', level});
+  for (const invalid of [-1, 3, 0.1, '1', null, false]) add(invalid);
+  assert.equal(game.status().count, 1);
+  for (let i=0; i<12; i++) add(i%3);
+  assert.equal(game.status().count, 12);
+  assert.equal(game.status().replaceable, true);
+  assert.equal(new Set(host.state.players.map(p=>p.avatar)).size, 12);
+  const guest = join('guest');
+  assert.equal(guest.state.spectators, 0);
+  assert.equal(guest.state.players.filter(p=>p.botLevel!=null).length, 10);
+  const id = guest.state.players[2].id;
+  guest.command('bot', {action:'remove', id});
+  assert.match(guest.error, /Host/);
+  host.command('bot', {action:'level', id, level:2});
+  assert.equal(guest.state.players[2].botLevel, 2);
+  host.command('bot', {action:'remove', id: 'guest'});
+  host.command('bot', {action:'remove', id:guest.state.players.at(-1).id});
+  assert.equal(host.state.players.length, 11);
+  host.command('start');
+  assert.equal(game.status().replaceable, false);
+  host.command('bot', {action:'remove', id});
+  const late = join('late');
+  assert.equal(late.state.spectators, 1);
+  tick(500);
+  guest.command('attack', {side:'right'});
+  game.updateUser(user('guest'));
+  assert.equal(host.state.players[2].attackedBy, 'guest');
+  tick(LIMIT);
+  host.command('hit');
+  assert.equal(host.state.players[2].id, id);
+  host.command('start');
+  assert.equal(host.state.players[2].id, 'late');
+  assert.equal(host.state.players[3].botLevel, 2);
+  assert.equal(host.state.players[3].hitCount, 0);
+  assert.equal(host.state.players[3].attackedBy, null);
+});
+
+test('AI uses the normal race clock and three distinct timing and jumping profiles', () => {
+  function run(seed, interval) {
+    const random = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+    const race = makeRace([0,1,2].map(botLevel=>({...user('bot'+botLevel),botLevel})), 121.25);
+    const step = raceClock(race, random);
+    step(race.startAt-1);
+    assert.ok(race.players.every(p=>!p.hitCount && !p.distance));
+    for(let t=0;t<LIMIT;t+=interval) step(race.startAt+t);
+    step(race.endAt);
+    assert.equal(race.phase, 'finished');
+    return race.players;
+  }
+  const coarse=run(77,LIMIT), fine=run(77,37);
+  coarse.forEach((p,i)=>{
+    near(p.finishAt,fine[i].finishAt);
+    for(const key of ['hitCount','perfects','cleared','attackUsed','place'])assert.equal(p[key],fine[i][key]);
+  });
+  const races=Array.from({length:24},(_,i)=>run(1000+i,LIMIT));
+  for(const key of ['hitCount','perfects','cleared','bestCombo','attackUsed','finishAt']){
+    const totals=[0,1,2].map(i=>races.reduce((sum,r)=>sum+r[i][key],0));
+    if(key==='finishAt')totals.reverse();
+    assert.ok(totals[0]<totals[1] && totals[1]<totals[2], key+' '+totals);
+  }
+});
+
+test('bots take podium places but only humans enter session scoring and dashboard reports', t => {
+  const starts=[];
+  const {host, tick, results}=room(t, true, ids=>starts.push(ids));
+  host.command('bot',{action:'add',level:2});
+  host.command('start');
+  assert.deepEqual(starts,[['host']]);
+  const bot=host.state.players[1].id;
+  tick(LIMIT);
+  host.command('hit');
+  assert.deepEqual(results,[{participants:['host'],places:[[bot],['host'],[]]}]);
+  const series=new PartySeries(['galopp','galopp'],new Set(['galopp']),'host');
+  series.choose(user('host'),0);
+  series.start(['host']);
+  series.finish(results[0]);
+  assert.deepEqual(series.history[0].awards,[{id:'host',place:2,points:6,bonus:true}]);
+});
 
 test('room locks a session finish, replaces stale sockets, accepts reconnect, rejects spectators and reports once', t => {
   const {game, results, join, host, tick} = room(t, true);

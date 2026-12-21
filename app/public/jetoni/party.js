@@ -1,23 +1,9 @@
 'use strict';
 
-// LANcade supplies the identity, room URL and QR code. No second login and
-// no direct connection to a separate network service are needed.
+// Jetoni uses the existing LANcade party session.
 const party=window.parent.PARTY;
-let socket, retry, lastPacket=0, serial=0, suspended=false, currentInvite=null;
+let socket, retry, lastPacket=0, serial=0, suspended=false;
 const pending=new Map();
-
-function updateInvite(force=false){
-  if(!force&&currentInvite===party.url)return;
-  currentInvite=party.url;
-  const qr=party.qr();
-  for(const image of [$('miniQR'),$('qr')]){
-    if(!image)continue;
-    image.hidden=!qr;
-    if(qr)image.src=qr;
-    else image.removeAttribute('src')
-  }
-  if($('partyLink'))$('partyLink').textContent=qr?party.url:'Einladung öffnen'
-}
 
 function pendingDrops(){
   let count=0;
@@ -26,6 +12,7 @@ function pendingDrops(){
 }
 
 function request(cmd='state',data={},after){
+  if(party.watching)return;
   if(exited||suspended||socket?.readyState!==WebSocket.OPEN)return;
   const idRequest=++serial,round=S?.round;
   if(after||cmd==='drop')pending.set(idRequest,{cmd,round,after});
@@ -46,7 +33,7 @@ function openSocket(){
   // gifts, loans, attacks or other commands from the previous connection.
   stopSocket();
   lastPacket=Date.now();
-  const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/socket/jetoni');
+  const ws=socket=party.gameSocket(window);
   ws.onopen=()=>{if(ws===socket&&document.hidden)request('idle')};
   ws.onmessage=e=>{
     if(socket!==ws)return;
@@ -77,7 +64,7 @@ function checkConnection(){
   if(Date.now()-lastPacket>10000){
     $('connect').hidden=false;
     openSocket()
-  }else if(S?.players)updateInvite()
+  }
 }
 if(party){
   document.addEventListener('visibilitychange',()=>{

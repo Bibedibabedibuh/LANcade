@@ -1,4 +1,3 @@
-@import url("./fonts.css");
 :root {
   --bg: #111310;
   --panel: #1a1d18;
@@ -358,6 +357,14 @@ h1 em {
   font-size: 9px;
   color: #909782;
 }
+#padWatch {
+  color: var(--acid);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.controls-bar:has(#padWatch:not([hidden])) > span {
+  display: none;
+}
 .controls-bar > span {
   display: flex;
   align-items: center;
@@ -593,6 +600,22 @@ kbd {
   color: #8b9679;
   letter-spacing: 0.8px;
   margin: 10px 0 18px;
+}
+#padSetup {
+  margin-top: 6px;
+  color: var(--acid);
+  font-size: 11px;
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+#result.pad-hints button[data-pad]::before {
+  content: attr(data-pad);
+  display: inline-block;
+  margin-right: 7px;
+  padding: 2px 5px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  font: 700 11px var(--body);
 }
 .start-note > span {
   width: 4px;
@@ -855,35 +878,6 @@ footer i {
   text-shadow: 5px 5px #000;
   pointer-events: none;
 }
-.result {
-  position: absolute;
-  inset: 0;
-  background: #10150de8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  backdrop-filter: blur(4px);
-  padding: 30px;
-  text-align: center;
-  z-index: 5;
-}
-.result h2 {
-  font: 800 clamp(45px, 6vw, 80px) var(--display);
-  color: var(--acid);
-  margin: 12px 0;
-}
-.result p {
-  color: #afb99e;
-}
-.result .primary {
-  max-width: 250px;
-  margin: 15px 0;
-}
-.result .text-nav {
-  font-size: 12px;
-  padding: 10px;
-}
 .in-match .stage-corner,
 .in-match .preview-caption {
   display: none;
@@ -911,12 +905,6 @@ footer i {
   font-size: 10px;
   color: #9aa68a;
   line-height: 1.5;
-}
-.room-info .field-label button {
-  color: var(--acid);
-  background: none;
-  font-size: 7px;
-  padding: 0;
 }
 .room-player {
   display: flex;
@@ -1061,6 +1049,11 @@ dialog p {
 .help-grid b {
   font-size: 12px;
   margin-top: 3px;
+}
+.help-grid small {
+  color: var(--acid);
+  font-size: 11px;
+  line-height: 1.4;
 }
 .help-grid span {
   font-size: 10px;
@@ -1988,10 +1981,6 @@ dialog p {
 .fighter-details #fighterSpecial {
   font-size: 10px;
 }
-.result h2 {
-  max-width: 90%;
-  overflow-wrap: break-word;
-}
 @media (min-width: 1500px) {
   .fighter-art {
     height: 220px;
@@ -2056,11 +2045,6 @@ dialog p {
   }
 }
 
-/* The invitation and the name are now shared by the party. */
-.room-info .field-label button {
-  font-size: 10px;
-  padding: 5px 0 5px 7px;
-}
 .room-actions a, .room-actions button {
   font-size: 11px;
   color: #b8c2a8;
@@ -2084,7 +2068,6 @@ dialog p {
 }
 @media (max-width: 480px) {
   .room-mode .setup-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .room-info .field-label button { font-size: 8px; }
   .room-actions a, .room-actions button { font-size: 10px; }
   .fighter-card .fighter-label { height: 54px; padding: 4px; }
   .fighter-label strong { font-size: clamp(12px, 3.8vw, 16px); }
@@ -2101,10 +2084,6 @@ dialog p {
   .fighter-art { height: 13vw; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .in-match .result { padding: 8px 20px; }
-  .in-match .result h2 { font-size: 34px; margin: 6px 0; }
-  .in-match .result p { margin: 4px 0; }
-  .in-match .result .primary { margin: 5px 0; }
   .in-match .arena-panel {
     position: static;
     height: 100dvh;

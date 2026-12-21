@@ -127,7 +127,7 @@ sealed class UpdateWindow : Form {
         using (var form=new Form { Text="GitHub-Zugang für LANcade", BackColor=BackColor, ForeColor=ForeColor,
             Font=Font, ClientSize=new Size(510,242), StartPosition=FormStartPosition.CenterParent,
             FormBorderStyle=FormBorderStyle.FixedDialog, MaximizeBox=false, MinimizeBox=false }) {
-            var hint=new Label {Text="Für das private Repository Bibedibabedibuh/LANcade kannst du ein persönliches GitHub-Token mit Leserecht für Contents hinterlegen. Windows verschlüsselt es für dein Benutzerkonto. Leer speichern entfernt es und nutzt wieder die GitHub CLI."};
+            var hint=new Label {Text="Öffentliche Updates benötigen kein GitHub-Konto. Für private Releases kannst du ein GitHub-Token mit Leserecht für Contents hinterlegen. Windows verschlüsselt es für dein Benutzerkonto. Leer speichern entfernt das Token."};
             hint.SetBounds(20,18,470,108);
             var input=new TextBox {UseSystemPasswordChar=true,MaxLength=512};
             input.SetBounds(20,134,470,32);

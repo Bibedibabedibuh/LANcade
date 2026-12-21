@@ -1,0 +1,361 @@
+// Run the actual engine and renderer with staged encounters for visual QA.
+const {createCanvas,Image}=require('@napi-rs/canvas')
+const sharp=require('sharp')
+const {writeFileSync,mkdirSync,readFileSync}=require('node:fs')
+const assert=require('node:assert/strict')
+const path=require('node:path')
+const root=path.join(__dirname,'..')
+const output=name=>path.join(root,'shots','galaxy-'+name)
+global.document={createElement:()=>createCanvas(48,48)}
+global.Image=class extends Image{
+  set src(file){super.src=readFileSync(path.join(root,'app/public',file))}
+}
+async function run(){
+  const {terrain,sprite,bitmap,shadow,hullDamage}=await import('../app/public/galaxy/art.js')
+  const {render,drawBorders}=await import('../app/public/galaxy/render.js')
+  const {environment}=await import('../app/public/galaxy/environment.js')
+  const {createMatch,tick,standings}=await import('../app/games/galaxy/engine.mjs')
+  const {view}=await import('../app/games/galaxy/index.mjs')
+  const {surface}=await import('../app/games/galaxy/ground.mjs')
+  mkdirSync(path.dirname(output('')), {recursive:true})
+  const gallery=bitmap(672,416)
+  const types=['needle','interceptor','sniper','spinner','layer','carrier','raider']
+  const pose=bitmap(144,144)
+  function distinct(type,s,frames){
+    const unique=new Set()
+    for(const frame of frames){
+      pose.clearRect(0,0,144,144)
+      sprite(pose,type,72,72,s,1,frame)
+      unique.add(pose.canvas.toBuffer('image/png').toString('base64'))
+    }
+    assert.ok(unique.size>=3,'missing poses on '+type+' '+s)
+  }
+  for(let stage=0;stage<10;stage++){
+    await terrain(stage).decode()
+    distinct('core',stage,[0,4,8,12])
+  }
+  for(let ship=0;ship<3;ship++)distinct('player',ship,[-4,0,4])
+  const projection=bitmap(464,360)
+  const canyon=createMatch([{id:'p'}],{stage:1}).players[0]
+  canyon.scroll=580
+  surface(canyon,3)
+  environment(projection,view(canyon),3)
+  for(const x of [49,232,415])for(const y of [42,180,318]){
+    for(const type of ['player','wing','core']){
+      const sample={globalAlpha:1,drawImage(mask,u,v){
+        assert.equal(Math.sign(u+mask.width/2-x),Math.sign(232-x))
+        assert.equal(Math.sign(v+mask.height/2-y),Math.sign(180-y))
+      }}
+      shadow(sample,type,x,y,0)
+    }
+    shadow(projection,'player',x,y,0)
+    sprite(projection,'player',x,y,0,1,0,'#68edff',1)
+  }
+  const grid=bitmap(928,720)
+  grid.drawImage(projection.canvas,0,0,928,720)
+  writeFileSync(output('parallax.png'),grid.canvas.toBuffer('image/png'))
+  const lighting=bitmap(464*2,180*5),shades=new Set()
+  for(let s=0;s<10;s++){
+    const scene=bitmap(464,360),p=createMatch([{id:'p'}],{stage:s}).players[0]
+    p.scroll=s===0?0:415
+    surface(p,1)
+    environment(scene,view(p),5)
+    const swatch=bitmap(48,48)
+    sprite(swatch,'player',24,24,0,1,0,'#edf4ff',s)
+    shades.add(swatch.canvas.toBuffer('image/png').toString('base64'))
+    scene.drawImage(swatch.canvas,33,46)
+    sprite(scene,'heavy',129,71,s)
+    sprite(scene,'core',231,82,s)
+    sprite(scene,'core',376,82,s)
+    hullDamage(scene,376,82,s,0,.2,2)
+    lighting.drawImage(scene.canvas,0,0,464,180,464*(s%2),180*Math.floor(s/2),464,180)
+  }
+  assert.equal(shades.size,10,'ten distinct environment lights')
+  writeFileSync(output('lighting.png'),lighting.canvas.toBuffer('image/png'))
+  for(let ship=0;ship<3;ship++){
+    const tinted=bitmap(48,48)
+    sprite(tinted,'ghost',24,24,ship,1,0,'#ff4979')
+    const data=tinted.getImageData(0,0,48,48).data
+    const shades=new Set()
+    for(let i=0;i<data.length;i+=4)if(data[i+3]){
+      assert.ok(data[i]>data[i+2]&&data[i+2]>data[i+1],'full ghost tinted in pilot colour')
+      shades.add(data[i])
+    }
+    assert.ok(shades.size>12,'preserve shading on coloured ghosts')
+  }
+  distinct('wall',8,[0,2,4])
+  gallery.fillStyle='#172436';gallery.fillRect(0,0,672,416)
+  types.forEach((type,i)=>sprite(gallery,type,48+i*96,48,0,type==='carrier'?1.65:2.5))
+  for(let s=0;s<10;s++)sprite(gallery,'core',68+s%5*134,169+153*Math.floor(s/5),s,1,3)
+  writeFileSync(output('fleet.png'),gallery.canvas.toBuffer('image/png'))
+  const check=bitmap(464,360)
+  const old={stage:1,scroll:3600,slot:0,sector:0},fresh={...old,stage:2,scroll:0,sector:1}
+  function contrast(world,time){
+    environment(check,world,time)
+    const data=check.getImageData(0,0,464,360).data
+    let edges=0
+    for(let i=1;i<data.length-1856;i+=4)edges+=Math.abs(data[i]-data[i+1856])
+    return edges
+  }
+  const start=contrast(old,0)
+  assert.equal(contrast(fresh,.1),start)
+  const mid=contrast(fresh,.625),end=contrast(fresh,1.3)
+  assert.ok(mid<Math.min(start,end)*.55,'directional motion blur')
+  const jumped={...fresh,scroll:890,fx:[{pickup:'teleport',t:.275}]}
+  const peak=contrast(jumped,2)
+  const clear=contrast({...jumped,fx:[]},2)
+  assert.ok(peak<clear*.6,'warp softens vertical edges')
+  assert.equal(contrast({...jumped,fx:[{pickup:'teleport',t:.56}]},2),clear)
+  const game=createMatch([{id:'a',name:'Viper'},{id:'b',name:'Mika',ship:2}],{stage:1},29)
+  const [pilot,rival]=game.players
+  game.time=24
+  Object.assign(pilot,{score:23540,distance:3400,scroll:3400,mid:true,wave:20,up:[2,2,1,0,2,1],cursor:1,weapon:4,nova:3})
+  Object.assign(rival,{x:66,y:190,score:22310,distance:2950})
+  const c=bitmap(640,360),hud=bitmap(1280,720),large=bitmap(1280,720)
+  const transition=createMatch([{id:'lead',name:'Viper'},{id:'rival',name:'Mika',ship:2}],{mode:'survival'},42)
+  const lead=transition.players[0],changeFrames=[]
+  transition.time=83
+  Object.assign(lead,{scroll:3600,distance:3600,mid:true,end:true,wave:20,cruise:0,slow:.4,score:8420})
+  surface(lead)
+  for(let i=0;i<78;i++){
+    const state={rows:standings(transition),world:view(lead),time:transition.time,settings:transition,marks:[[],[]]}
+    render(c,state,null,false,hud)
+    if(i===37){
+      assert.equal(state.world.stage,1)
+      assert.equal(Math.ceil(state.world.startIn),2)
+      large.drawImage(c.canvas,0,0,1280,720)
+      large.drawImage(hud.canvas,0,0)
+      writeFileSync(output('next-level.png'),large.canvas.toBuffer('image/png'))
+    }
+    c.drawImage(hud.canvas,0,0,640,360)
+    changeFrames.push(Buffer.from(c.getImageData(0,0,640,360).data))
+    for(let n=0;n<3;n++)tick(transition)
+  }
+  assert.equal(lead.startIn,0)
+  await sharp(Buffer.concat(changeFrames),{raw:{width:640,height:360*changeFrames.length,channels:4,pageHeight:360}})
+    .webp({quality:92,effort:2,loop:0,delay:changeFrames.map(()=>50)}).toFile(output('next-level.webp'))
+  console.log('PASS three-second countdown and level preview')
+  function ghostRegion(distance,sector=0,dead=0){
+    const rows=standings(game)
+    Object.assign(rows[1],{distance,sector,dead})
+    render(c,{rows,world:view(pilot),time:24,settings:{mode:'score',minutes:5},marks:[[],[]]},'b',false,hud)
+    return Buffer.concat([c,hud].map((ctx,i)=>Buffer.from(ctx.getImageData(20<<i,148<<i,90<<i,70<<i).data)))
+  }
+  const alone=ghostRegion(pilot.distance,0,1)
+  assert.deepEqual(ghostRegion(pilot.distance-.01),alone)
+  assert.deepEqual(ghostRegion(pilot.distance+.01),alone)
+  assert.deepEqual(ghostRegion(pilot.distance,1),alone)
+  assert.notDeepEqual(ghostRegion(pilot.distance),alone)
+  // The same strip of terrain and the same ghost must move by exactly 12 px.
+  const sampleCamera=(x,dx)=>{
+    pilot.x=x
+    ghostRegion(pilot.distance)
+    return [c,hud].map((ctx,i)=>Buffer.from(ctx.getImageData((30+dx)<<i,135<<i,370<<i,80<<i).data))
+  }
+  const center=sampleCamera(232,0)
+  for(const [x,dx] of [[15,12],[449,-12]]){
+    const sample=sampleCamera(x,dx)
+    for(let i=0;i<2;i++)assert.ok(center[i].equals(sample[i]),'camera layer '+i)
+  }
+  pilot.x=232
+  const showcase=createMatch([{id:'v',name:'Viper'},{id:'m',name:'Mika',ship:2,color:3},
+    {id:'k',name:'KI 1',ship:1,color:4,bot:1},{id:'s',name:'Sora',color:2}],{stage:2,mode:'survival'},36)
+  showcase.time=18
+  showcase.players.forEach((p,i)=>Object.assign(p,{x:[232,112,328,400][i],y:[279,219,251,181][i],
+    distance:712,scroll:712,wave:20,score:3400-i*350}))
+  const [local]=showcase.players
+  local.items=[{x:232,y:107,type:'cash'}]
+  surface(local,1)
+  const stage=bitmap(640,360)
+  render(stage,{rows:standings(showcase),world:view(local),time:18,settings:{mode:'survival',minutes:5},marks:[[],[],[],[]]},'m',false,hud)
+  large.drawImage(stage.canvas,0,0,1280,720)
+  large.drawImage(hud.canvas,0,0)
+  writeFileSync(output('bonuses.png'),large.canvas.toBuffer('image/png'))
+  const names=['Viper','Mika','Finn','Nova','Rika','KI 1','Komet','KI 2','Jax','Lea','Echo','KI 3']
+  const race=createMatch(names.map((name,i)=>({name,id:'pilot'+i})),{stage:1,mode:'survival'},43)
+  race.time=18
+  const leader=race.players[0]
+  const raceScene=bitmap(640,360)
+  race.players.forEach((p,i)=>{
+    Object.assign(p,{distance:5000+(i%2?1:-1)*i*23,scroll:580,wave:20,x:i?30+(i*69)%395:232})
+    surface(p,1)
+  })
+  race.players[1].seed=900
+  for(const [i,j] of [[1,2],[4,7],[6,9]]){
+    const attacker=race.players[i]
+    attacker.attack=100
+    attacker.actions={sabotage:true,target:race.players[j].id}
+  }
+  tick(race)
+  const rails=[bitmap(1280,72),bitmap(1280,72)]
+  const framed=bitmap(1280,864)
+  const cameraFrames=[],preview=bitmap(640,432),motion={}
+  const cameraState={rows:standings(race).slice(3,10),world:view(leader),settings:{mode:'survival',minutes:5},marks:names.map(()=>[])}
+  const localRow=cameraState.rows.find(a=>a.slot===leader.slot)
+  cameraState.rows.forEach((a,i)=>{a.rank=i+1;a.lock=0})
+  for(let i=0;i<90;i++){
+    const angle=i*Math.PI/45
+    cameraState.time=race.time+i/20
+    localRow.x=Math.round(232+217*Math.sin(angle))
+    for(const a of cameraState.rows)if(a!==localRow){
+      a.x=Math.round(232+175*Math.sin(angle+.93*a.slot))
+      const gap=60+45*Math.sin(angle+a.slot)
+      a.distance=localRow.distance+(a.slot%2?gap:-gap)
+      a.value=Math.floor(a.distance)
+    }
+    cameraState.rows.sort((a,b)=>b.distance-a.distance)
+    cameraState.rows.forEach((a,i)=>{a.rank=i+1})
+    render(raceScene,cameraState,null,false,hud)
+    drawBorders(rails,cameraState,motion,i*50)
+    preview.drawImage(rails[0].canvas,0,0,640,36)
+    preview.drawImage(raceScene.canvas,0,36)
+    preview.drawImage(hud.canvas,0,36,640,360)
+    preview.drawImage(rails[1].canvas,0,396,640,36)
+    cameraFrames.push(Buffer.from(preview.getImageData(0,0,640,432).data))
+  }
+  await sharp(Buffer.concat(cameraFrames),{raw:{width:640,height:432*cameraFrames.length,channels:4,pageHeight:432}})
+    .webp({quality:92,effort:2,loop:0,delay:Array(cameraFrames.length).fill(50)}).toFile(output('camera.webp'))
+  console.log('PASS camera, ghost labels and external indicators')
+  // Two display frames per network update, including exact ties and crossings.
+  const arrowFrames=[],arrowMotion={},arrowStrip=bitmap(1280,144)
+  const crossing={...cameraState,rows:standings(race)}
+  const colors=(await import('../app/public/galaxy/rules.js')).colors
+  for(let i=0;i<180;i++){
+    const t=Math.floor(i/2)/90
+    for(const a of crossing.rows)if(a.slot){
+      const offset=Math.floor((a.slot-1)/2)-(a.slot%2?2.5:2)
+      const sweep=Math.cos(2*Math.PI*t)
+      a.x=232+Math.round(offset*68*(a.slot%2?sweep:Math.max(0,Math.abs(sweep)*1.5-.5)))
+    }
+    drawBorders(rails,crossing,arrowMotion,i*1000/60)
+    for(const [index,c] of rails.entries()){
+      arrowStrip.drawImage(c.canvas,0,index*72)
+      const pixels=c.getImageData(0,index?0:58,928,14).data
+      const seen=new Set()
+      for(let j=0;j<pixels.length;j+=4)seen.add(pixels[j]*65536+pixels[j+1]*256+pixels[j+2])
+      for(const row of crossing.rows)if(row.slot&&row.slot%2!==index){
+        assert.ok(seen.has(parseInt(colors[row.color].slice(1),16)),'missing arrow '+row.slot+' at frame '+i)
+      }
+    }
+    arrowFrames.push(Buffer.from(arrowStrip.getImageData(0,0,1280,144).data))
+  }
+  await sharp(Buffer.concat(arrowFrames),{raw:{width:1280,height:144*arrowFrames.length,channels:4,pageHeight:144}})
+    .webp({lossless:true,effort:2,loop:0,delay:arrowFrames.map((_,i)=>i%3===2?16:17)}).toFile(output('arrows.webp'))
+  console.log('PASS all arrow colors remain visible through 180 frames of crossings')
+  for(const layout of ['markers','markers-full','markers-cluster']){
+    if(layout==='markers-full')for(const p of race.players.slice(1))p.distance=leader.distance+p.slot*34
+    if(layout==='markers-cluster')for(const p of race.players.slice(1)){
+      p.distance=leader.distance+(p.slot%2?1:-1)*p.slot*34
+      p.x=p.slot<5?16:p.slot<9?232:449
+    }
+    const state={rows:standings(race),world:view(leader),time:race.time,settings:{mode:'survival',minutes:5},marks:names.map(()=>[])}
+    render(raceScene,state,'pilot1',false,hud)
+    drawBorders(rails,state)
+    framed.drawImage(rails[0].canvas,0,0)
+    framed.drawImage(raceScene.canvas,0,72,1280,720)
+    framed.drawImage(hud.canvas,0,72)
+    framed.drawImage(rails[1].canvas,0,792)
+    writeFileSync(output(layout+'.png'),framed.canvas.toBuffer('image/png'))
+  }
+  const effects=[]
+  for(const name of ['warp','rail','shade']){
+    const sim=createMatch([{id:'a',name:'Viper'},{id:'b',name:'Mika',ship:2}],{stage:name==='rail'?0:2},36)
+    const [p,q]=sim.players
+    sim.time=24
+    Object.assign(p,{distance:1260,scroll:1260,wave:name==='rail'?7:20})
+    q.wave=20
+    if(name==='warp')p.items.push({x:p.x,y:174,type:'teleport'})
+    for(let frame=0;frame<70;frame++){
+      if(name==='rail')p.keys={right:frame>=33&&frame<48}
+      if(name==='shade'&&(frame===4||frame===34)){
+        q.seed=900;q.attack=100;q.actions={sabotage:true,target:'a'}
+      }
+      for(let j=0;j<3;j++)tick(sim)
+      const state={rows:standings(sim),world:view(p),time:sim.time,settings:{mode:'score',minutes:5},marks:[[],[]]}
+      render(stage,state,'b',false,hud)
+      if(frame===({warp:27,rail:39,shade:24})[name]||name==='shade'&&frame===58){
+        large.drawImage(stage.canvas,0,0,1280,720)
+        large.drawImage(hud.canvas,0,0)
+        writeFileSync(output(name+frame+'.png'),large.canvas.toBuffer('image/png'))
+      }
+      stage.drawImage(hud.canvas,0,0,640,360)
+      effects.push(Buffer.from(stage.getImageData(0,0,464,360).data))
+    }
+  }
+  await sharp(Buffer.concat(effects),{raw:{width:464,height:360*effects.length,channels:4,pageHeight:360}})
+    .webp({quality:92,effort:2,loop:0,delay:Array(effects.length).fill(50)}).toFile(output('effects.webp'))
+  console.log('PASS teleport, railgun and shadow preview')
+  const frames=[]
+  for(let frame=0;frame<138;frame++){
+    if(frame===21)pilot.scroll=3600
+    if(frame===65)pilot.enemies.find(e=>e.type==='core').hp=0
+    if(frame===96){rival.seed=900;rival.attack=100;rival.actions={sabotage:true,target:'a'}}
+    pilot.keys={fire:frame%24<21,left:frame%40>=20,right:frame%40<20,up:frame<20,down:frame>=20&&frame<39}
+    for(let j=0;j<4;j++)tick(game)
+    const state={rows:standings(game),world:view(pilot),time:game.time,settings:{mode:'score',minutes:5},marks:[[850,2300],[1420]]}
+    render(c,state,'b',false,hud)
+    if(frame===110){
+      assert.equal(state.world.alert.kind,5)
+      assert.deepEqual([...hud.getImageData(191,6,1,1).data],[255,102,81,255])
+      const nova=hud.getImageData(1150,150,108,18).data
+      assert.ok(nova.some((v,i)=>i%4===0&&v===86&&nova[i+1]===234&&nova[i+2]===255))
+    }
+    large.drawImage(c.canvas,0,0,1280,720)
+    large.drawImage(hud.canvas,0,0)
+    if([14,57,85,110].includes(frame))writeFileSync(output('sample-'+frame+'.png'),large.canvas.toBuffer('image/png'))
+    c.drawImage(hud.canvas,0,0,640,360)
+    frames.push(Buffer.from(c.getImageData(0,0,640,360).data))
+  }
+  const file=output('motion.webp')
+  await sharp(Buffer.concat(frames),{raw:{width:640,height:360*frames.length,channels:4,pageHeight:360}})
+    .webp({quality:87,effort:2,loop:0,delay:Array(frames.length).fill(67)}).toFile(file)
+  assert.equal((await sharp(file,{animated:true}).metadata()).pages,frames.length)
+  console.log('PASS animated hulls and bosses, sector blur, preview',file)
+  const groundFrames=[],strip=bitmap(928,720)
+  for(const [scene,stage,x,scroll] of [[0,1,232,0],[1,1,128,165],[2,2,148,70]]){
+    const c=bitmap(640,360)
+    const game=createMatch([{id:'a',name:'Viper'}],{stage},5)
+    const [pilot]=game.players
+    game.time=5
+    Object.assign(pilot,{x,scroll,distance:scroll,wave:20,up:[0,1,0,0,0,0]})
+    pilot.items=['cell','repair',['nova','cash','teleport'][scene]].map((type,i)=>({x:278+55*i,y:46,type}))
+    for(let frame=0;frame<52;frame++){
+      pilot.keys={fire:frame>=4&&frame<=(scene===0?10:35),
+        right:scene===0?frame>=12&&frame<21:scene===1&&frame>=14&&frame<18}
+      for(let j=0;j<4;j++)tick(game)
+      const state={rows:standings(game),world:view(pilot),time:game.time,settings:{mode:'score',minutes:5},marks:[[]]}
+      render(c,state,null,false)
+      const pixels=c.getImageData(0,0,464,360)
+      groundFrames.push(Buffer.from(pixels.data))
+      if(scene!==1&&(frame===3||frame===(scene===0?19:37)))strip.putImageData(pixels,frame===3?0:464,scene===0?0:360)
+    }
+    assert.ok(pilot.score>0)
+  }
+  writeFileSync(output('ground.png'),strip.canvas.toBuffer('image/png'))
+  await sharp(Buffer.concat(groundFrames),{raw:{width:464,height:360*groundFrames.length,channels:4,pageHeight:360}})
+    .webp({quality:90,effort:2,loop:0,delay:Array(groundFrames.length).fill(67)}).toFile(output('ground.webp'))
+  console.log('PASS ground attack preview')
+  const patrol=[]
+  for(const [stage,scroll] of [[1,205],[2,100],[8,900]]){
+    const sim=createMatch([{id:'a',name:'Viper'}],{stage},5),p=sim.players[0]
+    sim.time=10
+    Object.assign(p,{x:stage===8?19:290,y:stage===8?124:279,scroll,distance:scroll,wave:stage===8?5:20})
+    for(let frame=0;frame<70;frame++){
+      if(stage!==8)p.keys={left:frame<21,right:frame>=21&&frame<47}
+      for(let j=0;j<4;j++)tick(sim)
+      const state={rows:standings(sim),world:view(p),time:sim.time,settings:{mode:'score',minutes:5},marks:[p.deaths]}
+      render(c,state,null,false,hud)
+      if(stage===8&&(frame===27||frame===48)){
+        large.drawImage(c.canvas,0,0,1280,720)
+        large.drawImage(hud.canvas,0,0)
+        if(frame===48)assert.equal(state.world.cause,'wall')
+        writeFileSync(output(frame===27?'blockade.png':'respawn.png'),large.canvas.toBuffer('image/png'))
+      }
+      if(stage!==8)patrol.push(Buffer.from(c.getImageData(0,0,464,360).data))
+    }
+  }
+  await sharp(Buffer.concat(patrol),{raw:{width:464,height:360*patrol.length,channels:4,pageHeight:360}})
+    .webp({quality:90,effort:2,loop:0,delay:Array(patrol.length).fill(67)}).toFile(output('patrol.webp'))
+  console.log('PASS patrol, blockade and respawn preview')
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

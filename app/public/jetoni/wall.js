@@ -60,7 +60,7 @@ function wallFlow(t,throwAge){
 // The cross-cabinet handoff is a discontinuity; never paint across that gap.
 function flightSpark(f,t,x,y,source){
   if(!now||!tex.halo)return;
-  const col=colors[f.src]||theme;
+  const col=seatColor(f.src)||theme;
   g.save();
   let a=x,b=y;
   const i=Math.floor(t/30);

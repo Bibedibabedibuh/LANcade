@@ -75,6 +75,152 @@ async function player(browser,url,name,width,height,touch=false){
   return p
 }
 
+// Drive the real iframe and WebSocket with a standard pad in the second slot.
+async function controller(p){
+  await p.page.bringToFront()
+  await p.page.locator('#game iframe').focus()
+  const board=p.frame.locator('#board')
+  await board.evaluate(()=>{
+    const pad={index:1,connected:true,mapping:'standard',axes:[0,0,0,0],
+      buttons:Array.from({length:17},()=>({pressed:false}))}
+    for(const device of [navigator,parent.navigator])
+      Object.defineProperty(device,'getGamepads',{configurable:true,value:()=>[null,pad]})
+    window.padStep=async({button,axes,connected,frames})=>{
+      pad.buttons.forEach((b,i)=>b.pressed=i===button)
+      pad.axes=axes
+      pad.connected=connected
+      for(let i=0;i<frames;i++)await new Promise(requestAnimationFrame)
+    }
+  })
+  const step=(button,axes=[0,0,0,0],connected=true,frames=3)=>
+    board.evaluate((_,args)=>window.padStep(args),{button,axes,connected,frames})
+  const tap=async button=>{await step(button);await step()}
+  await step()
+  return {step,tap,remove:()=>board.evaluate(()=>{
+    delete navigator.getGamepads;delete parent.navigator.getGamepads;delete window.padStep
+  })}
+}
+
+async function remapPad(host,{step,tap}){
+  const {page,frame:h}=host
+  const openKeys=async()=>{
+    await page.click('#gameKeys')
+    await page.click('#keyGamepad')
+  }
+  const slot=id=>'#keyRows [data-action="'+id+'"] [data-slot="0"]'
+  const assign=async(id,key)=>{
+    await page.click(slot(id))
+    await page.selectOption('#keyNote select',key)
+  }
+  const count=host.drops.length
+  await openKeys()
+  await page.click(slot('stepLeft'))
+  await step(null,[0,-1,0,0])
+  await page.locator(slot('stepLeft')).filter({hasText:'LS ↑'}).waitFor()
+  await step()
+  await assign('trayRight','Pad10')
+  await page.click('[data-layout="jetoniMenu"]')
+  await assign('confirm','Pad3')
+  await assign('shopDrop','Pad6')
+  await page.click('[data-layout="jetoni"]')
+  await page.click(slot('drop'))
+  await step(6)
+  await page.locator(slot('drop')).filter({hasText:'LT'}).waitFor()
+  await page.click('#keyDone')
+  await step(6)
+  await step()
+  await tap(0)
+  assert.equal(host.drops.length,count,'capture, held trigger and former A must not throw')
+  await step(null,[0,-1,0,0])
+  await step()
+  await tap(6)
+  await until(()=>host.drops.length===count+1,'live trigger reassignment')
+  assert.equal(host.drops.at(-1),1,'remapped stick direction changed the lane once')
+  await step(10)
+  await host.wait(d=>d.holdUntil>d.clock&&d.trayAnchor>9,'button controls the tray')
+  await step()
+  await tap(2)
+  await tap(0)
+  await h.locator('#mobileGoods [data-pad-choice]').waitFor()
+  await tap(3)
+  await h.locator('[data-choice="beer"]').waitFor()
+  assert.equal(await h.locator('#buyDropKey').textContent(),'LT')
+  await tap(1)
+  await tap(1)
+  await tap(9)
+  assert.match(await h.locator('#padGuide').textContent(),/LT \/ RT · Einwerfen/)
+  await openKeys()
+  await page.click('#keyReset')
+  await page.click('[data-layout="jetoniMenu"]')
+  await page.click('#keyReset')
+  await page.click('#keyDone')
+  await step()
+  assert.match(await h.locator('#padGuide').textContent(),/A \/ RT · Einwerfen/)
+  await tap(1)
+}
+
+async function trainingPad(host){
+  const h=host.frame
+  const pad=await controller(host)
+  const {step,tap,remove}=pad
+  await step(null,[.12,0,.1,0])
+  await step(null,[-1,0,0,0])
+  await step()
+  await step(0,undefined,true,12)
+  await until(()=>host.drops.length,'pad launch')
+  assert.deepEqual(host.drops,[1])
+  await step()
+  await step(null,[0,0,1,0])
+  await host.wait(d=>d.holdUntil>d.clock&&d.trayAnchor>9,'analog tray')
+  await step()
+  await tap(3)
+  await host.wait(d=>d.auto,'pad auto on')
+  await tap(5)
+  await host.wait(d=>d.lane===2,'auto lane change')
+  await tap(3)
+  await host.wait(d=>!d.auto,'pad auto off')
+  await tap(2)
+  await h.locator('#mobileGoods [data-product="beer"][data-pad-choice]').waitFor()
+  await tap(13)
+  await step(0,undefined,true,10)
+  await h.locator('[data-choice="whiskey"] [data-send="1"][data-pad-choice]').waitFor()
+  assert.equal(host.d.players[1].fx.alcohol,0)
+  await step()
+  await tap(0)
+  await host.wait(d=>d.players[1].fx.alcohol>0,'pad purchase')
+  await tap(12)
+  await h.locator('#loan[data-pad-choice]').waitFor()
+  await tap(13)
+  await tap(0)
+  await tap(15)
+  await tap(13)
+  await tap(15)
+  assert.equal(await h.locator('#sum').inputValue(),'2')
+  assert.equal(await h.locator('#target').inputValue(),'1')
+  await tap(1)
+  await tap(1)
+  await tap(1)
+  await h.locator('#gotIt').waitFor()
+  await tap(1)
+  await tap(9)
+  await h.locator('#padResume').waitFor()
+  await snap(host.page,'gamepad')
+  await tap(1)
+  await host.page.locator('#share').focus()
+  await step(3)
+  await host.page.locator('#game iframe').focus()
+  await step(3)
+  await step()
+  assert.equal(host.d.auto,false)
+  await step(null,undefined,false)
+  await step(3)
+  await step()
+  assert.equal(host.d.auto,false)
+  await remapPad(host,pad)
+  await remove()
+  host.drops.length=0
+}
+
 async function main(){
   const server=spawn(exe||process.execPath,exe?['--test']:[source,'--test'],{
     cwd:path.dirname(exe||source),windowsHide:true
@@ -91,11 +237,13 @@ async function main(){
     await host.page.click(card+' .enter')
     await host.wait(d=>d.mode==='demo'&&d.training,'training')
     await h.locator('#goods .goods').first().waitFor()
+    assert.equal(await h.locator('#app #invite, #miniQR').count(),0)
     assert.equal(host.d.me,0)
     assert.equal(host.d.players[0].name,'Jörg')
     assert.equal(host.d.players.filter(p=>p.bot).length,3)
     assert.equal(host.d.startCash,50)
     await snap(host.page,'training')
+    await trainingPad(host)
 
     await host.page.click('#share')
     await host.page.waitForSelector('#invite[open]')
@@ -114,13 +262,16 @@ async function main(){
     await g.locator('#waiting').waitFor()
     assert.equal(await g.locator('#start').count(),0)
     assert.deepEqual(guest.d.players.map(p=>p.name),['Jörg','Lena'])
-    if(link){
-      await h.locator('#qr').evaluate(img=>img.decode())
-      assert.equal(await h.locator('#qr').getAttribute('src'),await host.page.evaluate(()=>window.PARTY.qr()))
-      await h.locator('#partyInvite').click()
-      await host.page.waitForSelector('#invite[open] #bigQr')
-      await host.page.click('#invite .x')
+    for(const frame of [h,g]){
+      assert.equal(await frame.locator('#qr, #partyLink, #partyInvite, #miniQR').count(),0)
     }
+    await host.page.click('#share')
+    await host.page.waitForSelector('#invite[open]')
+    if(link){
+      await host.page.locator('#bigQr').evaluate(img=>img.decode())
+      assert.equal(await host.page.evaluate(()=>window.PARTY.url),link)
+    }
+    await host.page.click('#invite .x')
     const direct=guestUrl+(link?new URL(link).search:'?spiel=jetoni')
     const other=await player(browser,direct,'Tobi',800,920,true)
     await other.wait(d=>d.mode==='lobby'&&d.me===2,'direct join')
@@ -129,6 +280,21 @@ async function main(){
     await other.frame.locator('#leave').tap()
     await other.page.waitForSelector('#home:visible')
     await host.wait(d=>d.players.length===2,'guest quit')
+    const pad=await controller(host)
+    await pad.tap(12)
+    await h.locator('#rubberBand[data-pad-choice]').waitFor()
+    await pad.tap(12)
+    await pad.tap(14)
+    assert.equal(await h.locator('#startCash').inputValue(),'49')
+    for(let i=0;i<4;i++)await pad.tap(13)
+    await h.locator('#practice[data-pad-choice]').waitFor()
+    await pad.tap(0)
+    await h.locator('#confirmPractice').waitFor()
+    await pad.tap(1)
+    await h.locator('#start[data-pad-choice]').waitFor()
+    for(let i=0;i<3;i++)await pad.tap(13)
+    await h.locator('#mins[data-pad-choice]').waitFor()
+    await pad.remove()
     await h.locator('#mins').fill('20min')
     assert.equal(await g.locator('#rubberBand').count(),0)
     assert(await h.locator('#rubberBand').isChecked())
@@ -143,10 +309,10 @@ async function main(){
       assert.equal(p.d.players[p.d.me].cash,35)
       await p.frame.locator('#overlay').waitFor({state:'hidden'})
       await p.frame.locator('#board').waitFor()
+      assert.equal(await p.frame.locator('#app #invite, #miniQR').count(),0)
     }
     assert(await g.locator('#restart').isHidden())
-    await other.page.waitForSelector(card+' .enter:disabled')
-    assert.match(await other.page.textContent(card+' .enter'),/Nächste Runde/)
+    await other.page.locator(card+' .enter:enabled').filter({hasText:'Zuschauen'}).waitFor()
     await snap(host.page,'table')
     await snap(guest.page,'handy')
     await h.locator('#drop').press('ArrowLeft')
@@ -194,6 +360,12 @@ async function main(){
     await h.locator('[data-gift="1"]').click()
     await h.locator('#sum').fill('35')
     await h.locator('#send').click()
+    await h.locator('#skipReport').waitFor()
+    const reportPad=await controller(host)
+    await reportPad.tap(0)
+    await g.locator('#nextAward').tap()
+    await h.locator('.lc-medal').filter({hasText:'Lena'}).waitFor()
+    await h.locator('#nextAward').click()
     for(const p of [host,guest]){
       await p.wait(d=>d.mode==='done'&&d.survivor===1,'last player wins')
       await p.frame.locator('.champ').waitFor()
@@ -202,7 +374,9 @@ async function main(){
     await snap(host.page,'finale')
     await g.locator('#again').tap()
     await host.wait(d=>d.players[1].ready,'rematch request')
-    await h.locator('#again').click()
+    await host.page.locator('#game iframe').focus()
+    await reportPad.tap(0)
+    await reportPad.remove()
     await g.locator('#waiting').waitFor()
     await h.locator('#start:enabled').waitFor()
     await other.page.waitForSelector(card+' .enter:enabled')
@@ -210,6 +384,7 @@ async function main(){
     await h.locator('#start').click()
     await guest.wait(d=>d.mode==='run'&&d.rubberBand===true,'re-enable catch-up')
     await host.page.click('#back')
+    await host.page.click('#accept')
     await host.page.waitForSelector('#home:visible')
     await host.page.click(card+' .end')
     await host.page.click('#accept')
@@ -218,7 +393,7 @@ async function main(){
     assert.equal(await guest.page.locator('iframe').count(),0)
     assert.equal(await guest.page.locator('#username').textContent(),'Lena')
     assert.deepEqual(errors,[])
-    console.log('PASS Jetoni Wars Finale: training, invitation, direct join, touch and keyboard, shop, reload, restart, win, rematch, room closure')
+    console.log('PASS Jetoni Wars Finale: training, invitation, direct join, gamepad, touch and keyboard, shop, reload, restart, win, rematch, room closure')
   }catch(error){
     if(host)await snap(host.page,'error-host').catch(()=>{})
     if(guest)await snap(guest.page,'error-guest').catch(()=>{})

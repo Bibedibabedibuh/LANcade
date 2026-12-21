@@ -1,5 +1,7 @@
+import {gameReport,statistics} from '../ceremony.js'
+const podium=gameReport('Galopp Blitz')
 import { Track } from './track.js'
-import { replay, silks } from './sprites.js'
+import { replay, silkColor } from './sprites.js'
 import { RaceMusic } from './music.js'
 
 const $=id=>document.getElementById(id)
@@ -15,10 +17,14 @@ const age=(now,at)=>at==null?Infinity:now-at
 const order=(a,b)=>Number(a.dnf)-Number(b.dnf)||b.distance-a.distance||
   (a.finishAt??Infinity)-(b.finishAt??Infinity)||a.lane-b.lane
 const markerMap=new Map()
+const compactRanks=matchMedia('(max-width:900px),(max-height:540px)')
+const rankRows=new Map()
+let standings=[]
 const buttons=Object.fromEntries(actions.map(id=>[id,$(id).querySelector('small')]))
 const impactCanvas=$('impact').querySelector('canvas'), impactLabel=$('impact').querySelector('strong')
 let id, state, received, socket, stopping=false, retry=0, retryTimer
 let watching=false, focusId, noticeTimer, nextBeat, lastSignal, live=false
+let watchList=[]
 let sound=true,origin=null,practice=null,practiceTimer,practiceBeat=-1
 const music=new RaceMusic()
 const lamps=Array.from({length:10},()=>document.querySelector('.beats').appendChild(document.createElement('i')))
@@ -92,24 +98,142 @@ function send(data){
 }
 function act(action){
   const button=$(action)
-  if(!live||state?.phase!=='race'||watching||button.disabled)return
+  if(!live||state?.phase!=='race'||watchList.length||watching||$('actions').hidden||button.disabled)return
   send(action==='crop'?{type:'hit'}:action==='jump'?{type:'jump'}:{type:'attack',side:action})
   button.classList.add('pressed')
   setTimeout(()=>button.classList.remove('pressed'),90)
 }
+const padDefaults={
+  galopp:{crop:[0],jump:[1,12],left:[4,14],right:[5,15]},
+  galoppMenu:{crop:[0],jump:[1],left:[4,14],right:[5,15],start:[9],addBot:[3]},
+  galoppWatch:{left:[4,14],right:[5,15],ranks:[3],up:[12,34],down:[13,35]},
+  galoppReport:{crop:[0],jump:[1,12],details:[2],start:[9]}
+}
+const defaultLabels={crop:'A',jump:'B',left:'LB',right:'RB',start:'Start',details:'X',addBot:'Y',ranks:'Y',up:'Kreuz ↑',down:'Kreuz ↓'}
+const padLayouts={}
+let padIndex=null,held=null,usingPad=false,previousLayout
+function loadBindings(){
+  for(const [profile,defaults] of Object.entries(padDefaults)){
+    padLayouts[profile]=Object.entries({...defaults,...party?.keys?.padLayout?.(profile)})
+  }
+  held=null
+  keys()
+}
+function showPad(active){
+  if(usingPad===active)return
+  usingPad=active
+  document.body.classList.toggle('gamepad',active)
+  keys()
+}
 function keys(){
+  const padLabel=(profile,key)=>party?.keys?.padLabel?.(profile,key)||defaultLabels[key]
+  const primary=(profile,key)=>padLabel(profile,key).split(' / ')[0]
+  const menu=key=>primary('galoppMenu',key)
+  const race=key=>primary('galopp',key)
   for(const key of actions){
     const label=party?.keys?.label('galopp',key)||({left:'A',right:'D',crop:'Leertaste',jump:'W'})[key]
-    $(key).querySelector('kbd').textContent=label.split(' / ')[0]
-    $(key).title=label
-    if($(key+'Key'))text($(key+'Key'),label.split(' / ')[0])
+    const hint=usingPad?race(key):label.split(' / ')[0]
+    text($(key).querySelector('kbd'),hint)
+    $(key).title=label+' · Gamepad '+padLabel('galopp',key)
+    if($(key+'Key'))text($(key+'Key'),hint)
+  }
+  for(const side of sideButtons){
+    const button=$('watch').querySelector('[data-side="'+side+'"]')
+    const keyboard=party?.keys?.label('galoppWatch',side)||(side==='left'?'A / ←':'D / →')
+    const gamepad=padLabel('galoppWatch',side)
+    text(button.querySelector('kbd'),(usingPad?gamepad:keyboard).split(' / ')[0])
+    button.title=keyboard+' · Gamepad '+gamepad
+  }
+  const watchKey=key=>usingPad?primary('galoppWatch',key):
+    party?.keys?.label('galoppWatch',key)?.split(' / ')[0]||({ranks:'R',up:'↑',down:'↓'})[key]
+  text($('toggleStandings').querySelector('kbd'),watchKey('ranks'))
+  $('toggleStandings').title='Rangliste · '+watchKey('ranks')+' · Reiter wählen mit '+watchKey('up')+' / '+watchKey('down')
+  $('start').dataset.pad=menu('start')
+  $('listen').firstElementChild.dataset.pad=menu('crop')
+  text($('botHint'),menu('left')+'/'+menu('right')+' · Stärke   '+menu('addBot')+' · Hinzufügen   '+menu('jump')+' · Letzte KI entfernen')
+  text($('padHint'),race('crop')+' für Gerte, '+race('jump')+' für Sprung, '+race('left')+'/'+race('right')+
+    ' für Seitenhiebe. Taktprobe mit '+menu('crop')+'.')
+  for(const [button,key] of Object.entries({nextAward:'crop',skipReport:'crop',reportBack:'jump',details:'details',again:'start'})){
+    $(button).dataset.pad=primary('galoppReport',key)
+  }
+  $('statistics').querySelector('button').dataset.pad=primary('galoppReport','jump')
+}
+function padPress(action){
+  soundOn()
+  if(state.phase==='lobby'){
+    if(action==='crop')rehearse()
+    if(state.hostId!==id)return
+    if(action==='start')$('start').click()
+    if(action==='addBot')$('addBot').click()
+    if(action==='left'||action==='right'){
+      const select=$('botLevel')
+      select.selectedIndex=(select.selectedIndex+(action==='left'?-1:1)+select.length)%select.length
+    }
+    if(action==='jump'&&state.players.at(-1)?.botLevel!=null)
+      send({type:'bot',action:'remove',id:state.players.at(-1).id})
+  }else if(watchList.length){
+    watchAction(action)
+  }else if(state.phase==='race'){
+    if(actions.includes(action))act(action)
+  }else if(state.phase==='finished'&&!podium.root.hidden){
+    if($('statistics').open){
+      if(action==='jump'||action==='details')$('statistics').close()
+      return
+    }
+    // The ceremony owns the host, session and timing restrictions.
+    const choices={crop:['nextAward','skipReport'],jump:['reportBack'],details:['details'],start:['again']}
+    choices[action]?.map($).find(button=>!button.hidden&&!button.disabled)?.click()
   }
 }
-keys()
-window.addEventListener('lancade-keys',keys)
+function padDown(pad,code,wasDown){
+  if(code<32)return pad.buttons[code]?.pressed
+  const axis=pad.axes?.[Math.floor((code-32)/2)]??0
+  return (code%2?axis:-axis)>(wasDown ? .35 : .55)
+}
+// Sample even during countdown and dialogs so that a held button never
+// becomes a new stroke when play resumes or a binding changes.
+function pollPad(){
+  let pads
+  try{pads=navigator.getGamepads?.()}catch{}
+  const pad=pads?.[padIndex]?.connected?pads[padIndex]:pads?.find(p=>p&&p.connected!==false)
+  if(!pad){
+    if(padIndex!==null)showPad(false)
+    padIndex=null
+    return
+  }
+  const layout=state.phase==='lobby'?padLayouts.galoppMenu:
+    state.phase==='finished'?padLayouts.galoppReport:watchList.length?padLayouts.galoppWatch:padLayouts.galopp
+  const previous=padIndex===pad.index&&layout===previousLayout?held:null
+  previousLayout=layout
+  held=new Set()
+  if(padIndex!==pad.index)showPad(true)
+  padIndex=pad.index
+  const statsOpen=$('statistics').open
+  for(const [action,buttons] of layout){
+    if(!buttons.some(i=>padDown(pad,i,previous?.has(action))))continue
+    held.add(action)
+    if(!previous||previous.has(action)||!live||!document.hasFocus()||parent.document.querySelector('dialog[open]'))continue
+    if(statsOpen!==$('statistics').open||document.querySelector('dialog[open]:not(#statistics)'))continue
+    showPad(true)
+    padPress(action)
+  }
+}
+loadBindings()
+window.addEventListener('blur',()=>{held=null})
+window.addEventListener('lancade-keys',loadBindings)
 window.addEventListener('keydown',event=>{
-  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey)return
+  if(event.defaultPrevented||(event.ctrlKey&&!event.code.startsWith('Control'))||event.metaKey||event.altKey)return
+  if(watchList.length){
+    if(parent.document.querySelector('dialog[open]'))return
+    const action=party.keys.action('galoppWatch',event.code)
+    if(!action)return
+    event.preventDefault()
+    showPad(false)
+    if(!event.repeat)watchAction(action)
+    return
+  }
   const key=party?.keys?.action('galopp',event.code)
+  if(actions.includes(key))showPad(false)
   if(!document.body.classList.contains('playing')){
     if(state?.phase==='lobby'&&key==='crop'&&(practice!==null||event.target===$('listen'))){
       event.preventDefault()
@@ -121,6 +245,11 @@ window.addEventListener('keydown',event=>{
   event.preventDefault()
   if(!event.repeat)act(key)
 })
+for(const button of $('watch').querySelectorAll('button')){
+  button.onclick=()=>watchAction(button.dataset.side)
+}
+$('toggleStandings').onclick=()=>watchAction('ranks')
+compactRanks.addEventListener('change',()=>showRanks(!compactRanks.matches))
 for(const key of actions){
   const button=$(key)
   button.addEventListener('pointerdown',event=>{
@@ -132,49 +261,157 @@ for(const key of actions){
   button.addEventListener('contextmenu',event=>event.preventDefault())
 }
 $('start').onclick=()=>send({type:'start'})
-$('reset').onclick=()=>send({type:'lobby'})
-$('back').onclick=()=>party.back()
+$('addBot').onclick=()=>send({type:'bot',action:'add',level:Number($('botLevel').value)})
+const difficulty=level=>$('botLevel').options[level]?.text
+function botControls(row,p){
+  const select=$('botLevel').cloneNode(true)
+  select.removeAttribute('id')
+  select.setAttribute('aria-label','Stärke von '+p.name)
+  select.value=String(p.botLevel)
+  select.onchange=()=>send({type:'bot',action:'level',id:p.id,level:Number(select.value)})
+  const remove=document.createElement('button')
+  remove.textContent='×'
+  remove.setAttribute('aria-label',p.name+' entfernen')
+  remove.onclick=()=>send({type:'bot',action:'remove',id:p.id})
+  row.append(select,remove)
+}
 
 function panel(){
-  const host=state.hostId===id, finished=state.phase==='finished'
+  const host=state.hostId===id
   const riders=state.players.slice()
-  if(finished)riders.sort(order)
-  $('heading').textContent=finished?'Zieleinlauf':'Startboxen'
-  $('seats').textContent=finished?'Zeit':riders.length+' / 12'
-  $('event').textContent=state.trackLength+' m · '+(finished?'Ergebnis':'Rhythmusrennen')
+  if(state.phase==='finished'){
+    const rows=riders.sort(order).map(p=>({...p,rank:p.place,own:id===p.id,hint:difficulty(p.botLevel),
+      detail:p.perfects+' perfekt · Beste Serie '+p.bestCombo+' · '+p.cleared+' / '+state.hurdles.length+' Hürden',
+      values:[p.perfects,p.cleared,p.finishAt!=null?time(p.finishAt-state.startAt):'DNF']}))
+    podium.present({rows,report:state.report,host,session:state.session,canAdvance:!watching,send,
+      columns:['Perfekt','Hürden','Zeit'],meta:state.trackLength+' m',again:host&&(()=>send({type:'start'})),
+      back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startboxen':'Zur Lobby',
+      stats:box=>box.append(statistics(['Platz','Name','Perfekt','Serie','Hürden','Zeit'],rows.map(p=>({
+        values:[p.rank||'–',p.name,p.perfects,p.bestCombo,p.cleared,p.values[2]]})))),
+      onStep:({done})=>{if(done)(state.winners.includes(id)?[440,550,660,880,1100]:[660,550,440]).forEach((v,i)=>tone(v,.28,.085,v,i*.11))}
+    })
+    return
+  }
+  $('heading').textContent='Startboxen'
+  $('seats').textContent=riders.length+' / 12'
+  $('botSetup').hidden=!host
+  $('addBot').disabled=!live||riders.length>=12
+  $('event').textContent=state.trackLength+' m · Rhythmusrennen'
   $('riders').replaceChildren()
   for(const p of riders){
     const row=document.createElement('li')
-    row.style.setProperty('--silk',silks[p.avatar][0])
+    row.style.setProperty('--silk',silkColor(p))
     row.classList.toggle('self',id===p.id)
     row.classList.toggle('win',state.winners.includes(p.id))
     const bib=document.createElement('b'),name=document.createElement('span'),more=document.createElement('small')
-    bib.textContent=finished?(p.place?p.place+'.':'–'):String(p.lane+1).padStart(2,'0')
+    bib.textContent=String(p.lane+1).padStart(2,'0')
     name.textContent=p.name+(id===p.id?' (du)':'')
-    more.textContent=finished?(p.finishAt!=null?time(p.finishAt-state.startAt):'Nicht im Ziel')
-      :!p.online?'Offline':p.id===state.hostId?'Host':'Bereit'
-    row.append(bib,name,more)
+    row.append(bib,name)
+    if(p.botLevel!=null){
+      row.classList.add('bot')
+      if(host)botControls(row,p)
+      else{
+        more.textContent=difficulty(p.botLevel)
+        row.append(more)
+      }
+    }else{
+      more.textContent=!p.online?'Offline':p.id===state.hostId?'Host':'Bereit'
+      party.portrait(name,p.id)
+      row.append(more)
+    }
     $('riders').append(row)
   }
   $('audience').hidden=!state.spectators
   $('audience').textContent=state.spectators+' am Zuschauen'
-  $('rules').hidden=finished
-  $('listen').hidden=finished
-  const self=riders.find(r=>r.id===id)
-  $('recap').hidden=!finished||!self
-  if(finished&&self){
-    text($('recap'),self.perfects+' perfekt · Beste Serie '+self.bestCombo+' · '+self.cleared+' / '+state.hurdles.length+' Hürden')
-  }
   $('start').disabled=!host||!live
-  $('start').hidden=!host||(finished&&state.session)
-  $('start').textContent=finished?'Revanche':'Rennen starten'
-  $('reset').hidden=!host||!finished||state.session
-  $('back').hidden=!finished
-  $('ready').hidden=host||finished
+  $('start').hidden=!host
+  $('ready').hidden=host
   $('ready').textContent=watching?'Du schaust zu.':'Bereit · Warten auf den Host'
-  if(finished&&id===focusId){
-    const top=state.winners.includes(id)
-    $('event').textContent=top?'Zielsieg · '+state.trackLength+' m':'Ergebnis · '+state.trackLength+' m'
+}
+
+// Follow a lane locally. Each rider has a different rhythm chart, even
+// though the race clock is shared. Never send camera input to the server.
+function follow(focus,reset=false){
+  if(focusId!==focus.id){
+    markerMap.get(focusId)?.classList.remove('you')
+    rankRows.get(focusId)?.setAttribute('aria-pressed','false')
+    focusId=focus.id
+    markerMap.get(focusId)?.classList.add('you')
+    rankRows.get(focusId)?.setAttribute('aria-pressed','true')
+    nextBeat=0
+  }
+  state.beats=focus.groups.flatMap(([at,n])=>Array.from({length:n},(_,i)=>at+i*state.interval))
+  const distance=focus.distance
+  music.sync(origin,state.interval,distance>=state.trackLength-200?2:distance>=state.trackLength/2?1:0,reset,state.beats)
+}
+function nextRider(side){
+  const lane=state.players.find(p=>p.id===focusId)?.lane??-1
+  return side==='left'
+    ?watchList.findLast(p=>p.lane<lane)??watchList.at(-1)
+    :watchList.find(p=>p.lane>lane)??watchList[0]
+}
+function showRanks(open){
+  $('liveRanks').hidden=!open
+  $('toggleStandings').setAttribute('aria-expanded',String(open))
+  if(open)rankRows.get(focusId)?.scrollIntoView({block:'nearest'})
+}
+function watchAction(action){
+  if(!watchList.length||!live)return
+  if(action==='ranks')return showRanks($('liveRanks').hidden)
+  let rider
+  if(sideButtons.includes(action))rider=nextRider(action)
+  else if(action==='up'||action==='down'){
+    const active=standings.filter(p=>!p.dnf&&p.finishAt==null)
+    const at=active.findIndex(p=>p.id===focusId)
+    const next=action==='up'?(at<=0?active.length-1:at-1):(at+1)%active.length
+    rider=active[next]
+    if($('liveRanks').hidden)showRanks(true)
+  }
+  if(rider&&rider.id!==focusId)follow(rider)
+  if(!$('liveRanks').hidden)rankRows.get(focusId)?.scrollIntoView({block:'nearest'})
+}
+function rankingButton(riderId){
+  const button=document.createElement('button')
+  button.innerHTML='<b></b><i aria-hidden="true"></i><span></span><small></small>'
+  // Keep the rider identity through overtakes between pointer down and click.
+  button.onpointerdown=e=>button.setPointerCapture(e.pointerId)
+  button.onclick=()=>{
+    const rider=watchList.find(p=>p.id===riderId)
+    if(!live||!rider)return
+    follow(rider)
+    if(compactRanks.matches)showRanks(false)
+  }
+  rankRows.set(riderId,button)
+  return button
+}
+function updateRanks(){
+  // Use server distances for both displays. Equal distances share a place,
+  // and a photo finish uses the same one-millisecond groups as race.mjs.
+  standings=state.players.slice().sort(order)
+  const list=$('liveRanks')
+  let first=0
+  for(const [index,p] of standings.entries()){
+    const leader=standings[first]
+    if(p.distance!==leader.distance||p.finishAt!=null&&p.finishAt-leader.finishAt>=1)first=index
+    p.liveRank=first+1
+    if(!watchList.length)continue
+    const button=rankRows.get(p.id)??rankingButton(p.id)
+    const [rank,silk,name,metric]=button.children
+    text(rank,p.dnf?'–':String(p.liveRank))
+    if(silk.style.getPropertyValue('--silk')!==silkColor(p))silk.style.setProperty('--silk',silkColor(p))
+    if(name.textContent!==p.name){
+      text(name,p.name)
+      button.title=p.name+' · Bahn '+(p.lane+1)
+    }
+    text(metric,p.dnf?'Aus':p.finishAt!=null?'✓ '+time(p.finishAt-state.startAt):Math.floor(p.distance)+' m')
+    const disabled=p.dnf||p.finishAt!=null
+    if(button.disabled!==disabled)button.disabled=disabled
+    if(!button.hasAttribute('aria-pressed'))button.setAttribute('aria-pressed',String(p.id===focusId))
+    const current=list.children[index]
+    if(button!==current){
+      if(button.isConnected&&list.moveBefore)list.moveBefore(button,current??null)
+      else list.insertBefore(button,current??null)
+    }
   }
 }
 
@@ -187,12 +424,9 @@ function snapshot(next){
   const playing=state.phase==='countdown'||state.phase==='race'
   if(practice!==null&&state.phase!=='lobby')stopPractice()
   watching=!player
-  const oldFocus=focusId
-  if(player)focusId=id
-  else if(!state.players.some(p=>p.id===focusId&&!p.dnf)){
-    focusId=state.players.find(p=>!p.dnf)?.id??state.players[0]?.id
-  }
-  if(oldFocus!==focusId)nextBeat=0
+  const wasWatching=watchList.length>0
+  watchList=playing&&(watching||player.finishAt!=null)
+    ?state.players.filter(p=>!p.dnf&&p.finishAt==null):[]
   // Estimate gate time in the local performance clock. Prefer prompt packets,
   // slowly absorb clock skew, and keep the music and the rendered track together.
   if(playing){
@@ -200,18 +434,22 @@ function snapshot(next){
     const reset=origin===null||before?.startAt!==state.startAt
     if(reset||Math.abs(estimate-origin)>350)origin=estimate
     else origin+=Math.min(.06,(estimate-origin)*.15)
-    const focus=state.players.find(p=>p.id===focusId)??state.players[0]
-    state.beats=focus.groups.flatMap(([at,n])=>Array.from({length:n},(_,i)=>at+i*state.interval))
-    const distance=focus.distance
-    music.sync(origin,state.interval,distance>=state.trackLength-200?2:distance>=state.trackLength/2?1:0,reset,state.beats)
-  }else if(origin!==null){
-    origin=null
-    music.stop()
+    // Keep the rider's own finish celebration unless they switch sooner.
+    const celebrating=player?.finishAt!=null&&focusId===id&&age(state.now,player.finishAt)<2300
+    const focus=watchList.length&&!celebrating
+      ?watchList.find(p=>p.id===focusId)??nextRider('right'):player
+    follow(focus??state.players[0],reset)
+  }else{
+    focusId=player?.id??state.players[0]?.id
+    if(origin!==null){
+      origin=null
+      music.stop()
+    }
   }
   if(change){
     document.body.classList.toggle('playing',playing)
     $('banner').hidden=state.phase!=='lobby'
-    $('panel').hidden=playing
+    $('panel').hidden=state.phase!=='lobby'
     $('hud').hidden=!playing
     $('stage').querySelector('.roomInvite')?.classList.toggle('gone',state.phase!=='lobby')
     lastSignal=null
@@ -220,19 +458,23 @@ function snapshot(next){
     $('markers').replaceChildren()
     for(const p of state.players){
       const dot=document.createElement('i')
-      dot.style.setProperty('--silk',silks[p.avatar][0])
+      dot.style.setProperty('--silk',silkColor(p))
       dot.className=p.id===focusId?'you':''
       markerMap.set(p.id,dot)
       $('markers').append(dot)
     }
-    if(state.phase==='finished'&&before?.phase==='race'){
-      const tune=state.winners.includes(id)?[440,550,660,880,1100]:[660,550,440]
-      tune.forEach((v,i)=>tone(v,.28,.085,v,i*.11))
-    }
+    podium.stop()
     track.resize()
   }
-  if(!playing)panel()
-  if(!player||!playing)return
+  if(wasWatching!==!!watchList.length){
+    $('standings').hidden=!watchList.length
+    rankRows.clear()
+    $('liveRanks').replaceChildren()
+  }
+  if(playing)updateRanks()
+  else panel()
+  if(!wasWatching&&watchList.length)showRanks(!compactRanks.matches)
+  if(!player||!playing||watchList.length)return
   const previous=before?.players.find(p=>p.id===id)
   if(previous&&player.lastHitAt!==previous.lastHitAt&&age(state.now,player.lastHitAt)<180){
     const grade=player.bonusAt===player.lastHitAt?'bonus':Math.abs(player.offset)<=state.perfect?'perfect':'hit'
@@ -251,14 +493,20 @@ function snapshot(next){
 }
 
 function controls(focus,now,hot,group){
-  const playing=!watching&&focus.finishAt==null&&!focus.dnf
+  const playing=!watchList.length&&!watching&&focus.finishAt==null&&!focus.dnf
   visible($('actions'),playing)
   visible($('watch'),!playing)
   if(!playing){
     $('jumpCue').hidden=true
+    const own=state.players.find(p=>p.id===id)
     const seconds=Math.max(0,Math.ceil((state.endAt-now)/1000))
-    text($('watch'),watching?'Zuschauen · '+focus.name:
-      'Im Ziel · '+time(focus.finishAt-state.startAt)+' · Noch max. '+seconds+' s')
+    visible($('watchTime'),own?.finishAt!=null)
+    if(own?.finishAt!=null)text($('watchTime'),'Im Ziel · '+time(own.finishAt-state.startAt)+' · Noch max. '+seconds+' s')
+    text($('watchTitle'),(focus.id===id?'Im Ziel':'Zuschauen')+' · Bahn '+(focus.lane+1))
+    text($('watchName'),focus.name)
+    $('watch').style.setProperty('--silk',silkColor(focus))
+    const locked=!live||watchList.length<2&&focus.finishAt==null
+    $('watchLeft').disabled=$('watchRight').disabled=locked
     return
   }
   const stun=age(now,focus.stunAt)<800,kick=age(now,focus.kickAt)<600
@@ -284,7 +532,7 @@ function controls(focus,now,hot,group){
   text(buttons.jump,cleared?'Geschafft!':crash?'Gerissen!':age(now,focus.jumpAt)<state.jump.duration?'In der Luft':
     takeOff?'Spring!':toFence<80?'In '+Math.ceil(toFence)+' m':focus.distance<state.trackLength/2?'Ab '+state.trackLength/2+' m':focus.cleared+' / '+state.hurdles.length)
   visible($('jumpCue'),approaching)
-  text($('jumpCue'),takeOff?'↑ Spring!':'Hürde · '+Math.ceil(toFence)+' m')
+  text($('jumpCue'),takeOff?(usingPad?$('jumpKey').textContent+' · Spring!':'↑ Spring!'):'Hürde · '+Math.ceil(toFence)+' m')
   $('jumpCue').classList.toggle('now',takeOff)
   for(const side of sideButtons){
     const target=state.players.find(p=>p.id===focus[side+'Id'])
@@ -295,18 +543,15 @@ function controls(focus,now,hot,group){
 }
 
 function overlay(focus,now,hot){
-  // Compare only server positions. The camera may have moved back a few
-  // centimetres since the latest snapshot when the horse bucks.
-  const rider=state.players.find(p=>p.id===focus.id)
-  const ahead=state.players.filter(p=>p!==rider&&!p.dnf&&(p.distance>rider.distance||
-    (p.finishAt!=null&&rider.finishAt!=null&&p.finishAt<=rider.finishAt-1))).length
-  text($('rank'),String(ahead+1))
+  text($('rank'),String(focus.liveRank))
   text($('field'),' / '+state.players.length)
   text($('speed'),String(Math.round(Math.max(0,focus.speed)*3.6)))
   text($('level'),'Stufe '+focus.level)
-  text($('metres'),Math.floor(focus.distance)+' / '+state.trackLength+' m')
+  const metres=watchList.length?state.players[focus.lane].distance:focus.distance
+  text($('metres'),Math.floor(metres)+' / '+state.trackLength+' m')
   for(const p of state.players){
     const dot=markerMap.get(p.id)
+    if(dot&&dot.style.getPropertyValue('--silk')!==silkColor(p))dot.style.setProperty('--silk',silkColor(p))
     const pct=p.distance/state.trackLength*100+'%'
     if(dot){ dot.style.left=pct; dot.hidden=p.dnf }
     if(focus.id===p.id)$('route').style.setProperty('--position',pct)
@@ -360,6 +605,7 @@ let lastDraw=0
 function render(t){
   requestAnimationFrame(render)
   if(!state||document.hidden||!state.players.length)return
+  pollPad()
   const active=state.phase==='race'||state.phase==='countdown'
   if(practice!==null){
     const delta=t-practice
@@ -388,7 +634,7 @@ requestAnimationFrame(render)
 function connect(){
   if(!party||stopping)return
   clearTimeout(retryTimer)
-  const ws=socket=new WebSocket('ws://'+location.host+'/socket/galopp')
+  const ws=socket=party.gameSocket(window)
   const timeout=setTimeout(()=>ws.close(),7500)
   ws.onmessage=({data})=>{
     if(socket!==ws||stopping)return

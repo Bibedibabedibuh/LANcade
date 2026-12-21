@@ -51,7 +51,7 @@ function chooseTarget(){
     on('gotIt',closeDialog);return
   }
   modal('targets','Boss schicken','<div class="don-intro"><img src="'+face+'" alt=""><p><b>'+S.bosses+' bereit.</b> Tippe ein Ziel an, um den Boss loszuschicken. Die Beute geht an dich.</p></div>'+
-    S.players.filter(p=>p.id!==S.me).map(p=>'<button class="boss-target" data-attack="'+p.id+'"><i style="background:'+colors[p.id]+'"></i><span>'+esc(p.name)+'</span><b></b></button>').join(''));
+    S.players.filter(p=>p.id!==S.me).map(p=>'<button class="boss-target" data-attack="'+p.id+'"><i style="background:'+seatColor(p.id)+'"></i><span>'+esc(p.name)+'</span><b></b></button>').join(''));
   for(const b of document.querySelectorAll('[data-attack]'))b.onclick=()=>{
     b.disabled=true;request('attack',{target:+b.dataset.attack})
   };

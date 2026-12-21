@@ -95,7 +95,13 @@ async function test(){
   await snap(guest,'jump')
   console.log('PASS mobile jump, second-half hurdle and server-confirmed clearance')
   // Up to 115 seconds for the last rider, plus the results and room transition.
-  await host.locator('#seriesStart').waitFor({timeout:135000})
+  await h.locator('.lc-show').waitFor({timeout:135000})
+  await h.locator('.lc-show:not([data-stage="0"])').waitFor()
+  while(await h.locator('#nextAward').isVisible()) {
+    await h.locator('#nextAward').click()
+    await host.waitForTimeout(100)
+  }
+  await host.locator('#seriesStart').waitFor({timeout:10000})
   await guest.locator('#series .totalScore').nth(1).waitFor()
   const scores=()=>host.locator('#series .totalScore').allTextContents()
   const before=await scores()

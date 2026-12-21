@@ -7,7 +7,7 @@ export function practiceField(canvas,range){
   const panel=canvas.parentElement,hint=panel.querySelector('#testHint')
   const readout=panel.querySelector('#testSpeed')
   const locked=()=>document.pointerLockElement===canvas
-  let w,h,f,yaw=0,pitch=0,held=null,entering=false
+  let w,h,f,yaw=0,pitch=0,held=null,entering=false,padMode=false,lastTime=0,padHint=''
   const clamp=(v,max)=>Math.max(-max,Math.min(max,v))
   function draw(){
     if(!w||!h)return
@@ -26,9 +26,13 @@ export function practiceField(canvas,range){
     }
     c.save();c.translate(Math.round(x),Math.round(y));drawCrosshair(c);c.restore()
   }
-  function reset(){
+  function reset(usePad=padMode){
+    padMode=usePad&&!held
     yaw=pitch=0
-    readout.textContent=range.sensitivity.toFixed(1).replace('.',',')
+    panel.classList.toggle('pad',padMode)
+    panel.querySelector('#testTitle').textContent=padMode?'Gamepad-Test':'Maustest'
+    readout.textContent=(padMode?range.padSensitivity:range.sensitivity).toFixed(1).replace('.',',')
+    hint.textContent=padMode?padHint:held?'Loslassen zum Beenden':'Halten und ziehen'
     draw()
   }
   function resize(){
@@ -42,27 +46,41 @@ export function practiceField(canvas,range){
     c.setTransform(dpr,0,0,dpr,0,0)
     reset()
   }
-  function move(dx,dy){
-    const a=radiansPerCount(range.sensitivity)
-    yaw=clamp(yaw+dx*a,Math.atan((w/2-13)/f))
-    pitch=clamp(pitch+dy*a,Math.atan((h/2-13)*Math.cos(yaw)/f))
+  function rotate(dx,dy){
+    yaw=clamp(yaw+dx,Math.atan((w/2-13)/f))
+    pitch=clamp(pitch+dy,Math.atan((h/2-13)*Math.cos(yaw)/f))
     draw()
+  }
+  function move(dx,dy){
+    if(padMode)reset(false)
+    const a=radiansPerCount(range.sensitivity)
+    rotate(dx*a,dy*a)
+  }
+  function stick(pad,t){
+    const dt=Math.max(0,Math.min(.05,(t-lastTime)/1000))
+    lastTime=t
+    if(held||!w||!h)return
+    if(pad.hit('shoot'))return reset(true)
+    if(!pad.x&&!pad.y)return
+    if(!padMode)reset(true)
+    rotate(pad.x*dt,pad.y*dt)
   }
   function stop(){
     held=null
     if(locked())document.exitPointerLock()
     panel.classList.remove('held')
-    hint.textContent='Halten und ziehen'
+    if(!padMode)hint.textContent='Halten und ziehen'
   }
   canvas.addEventListener('pointerenter',()=>{
     if(held)return
     // The first movement delta includes the trip from outside the panel.
     entering=true
-    reset()
+    reset(false)
   })
   canvas.addEventListener('pointerdown',e=>{
     if(!e.isPrimary||e.button!==0)return
     e.preventDefault()
+    if(padMode)reset(false)
     entering=false
     held={id:e.pointerId,x:e.clientX,y:e.clientY}
     panel.classList.add('held')
@@ -91,5 +109,9 @@ export function practiceField(canvas,range){
   window.addEventListener('pagehide',stop)
   new ResizeObserver(resize).observe(canvas)
   window.addEventListener('resize',resize)
-  return {reset,stop}
+  function setPadHint(label){
+    padHint=label+' zentriert'
+    if(padMode)hint.textContent=padHint
+  }
+  return {reset,stop,stick,setPadHint}
 }

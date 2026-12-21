@@ -1,5 +1,8 @@
+import {gameReport,statistics} from '../ceremony.js'
+const podium=gameReport('Kickring')
 import { hypot, clamp, sizes, obstacleTypes, TEAM_SIZE, TACKLE_STUN_MS, colors, mult } from './game.js'
 import { $, art, scene, me, setFrame, playEvents } from './render.js'
+import { readPad } from './gamepad.js'
 
 const party = window.parent.PARTY
 if (!party) location.replace('/')
@@ -58,24 +61,56 @@ function audioFX(type){
 }
 function modal(title,html){releaseControls();$('title').textContent=title;$('body').innerHTML=html;refreshKeyHints();$('modal').showModal()}
 $('close').onclick=$('ok').onclick=()=>$('modal').close()
+$('modal').addEventListener('close',()=>{
+ // Space and Enter should control the player again after closing the help.
+ if(scene?.p&&!scene.end&&!scene.paused&&document.activeElement===$('help'))$('pitch').focus({preventScroll:true})
+})
 $('help').innerHTML=icon('help');$('sound').innerHTML=icon('sound');$('wide').innerHTML=icon('wide')
 $('sound').onclick=()=>{sound=!sound;$('sound').innerHTML=icon(sound?'sound':'mute');tone(540,860,.16,.12)}
 $('wide').hidden=!document.fullscreenEnabled
 $('wide').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>{})}
+const padLayouts={}
+function padDirections(phase,keys,compact){
+ const arrows={up:'↑',down:'↓',left:'←',right:'→'}
+ const defaults={up:'12,34',down:'13,35',left:'14,32',right:'15,33'}
+ if(keys.every(key=>padLayouts[phase][key].join()===defaults[key]))return compact
+ return keys.map(key=>arrows[key]+' '+party.keys.padLabel(phase,key)).join(' · ')
+}
 function refreshKeyHints(){
+ for(const phase of ['kickring','kickringMenu','kickringReport','kickringWatch'])padLayouts[phase]=party.keys.padLayout(phase)
  for(let el of document.querySelectorAll('[data-key]')){
   el.textContent=party?.keys?.label('kickring',el.dataset.key)||'–'
  }
+ for(const el of document.querySelectorAll('[data-pad]')){
+  const phase=el.closest('[data-pad-phase]')?.dataset.padPhase||'kickring'
+  el.textContent=party.keys.padLabel(phase,el.dataset.pad)
+ }
+ $('padMove').textContent=padDirections('kickring',['up','down','left','right'],'Stick / ✚')
+ $('padVertical').textContent=padDirections('kickringMenu',['up','down'],'↑ ↓')
+ $('padHorizontal').textContent=padDirections('kickringMenu',['left','right'],'← →')
+ for(const action of Object.keys(padLayouts.kickringReport)){
+  $(action).dataset.padHint=party.keys.padLabel('kickringReport',action)
+ }
+ $('statistics').querySelector('button').dataset.padHint=party.keys.padLabel('kickringReport','reportBack')
+ for(const [id,action] of [['resumePlay','start'],['back','back'],['ok','close']]){
+  $(id).dataset.padHint=party.keys.padLabel('kickringMenu',action)
+ }
+ $('back').dataset.padHint+=' halten'
  $('pauseHint').hidden=!host
 }
 refreshKeyHints()
 const stunLabel=ms=>(ms/1000).toLocaleString('de-DE')+' s'
 window.addEventListener('lancade-keys',()=>{releaseControls();refreshKeyHints()})
 $('help').onclick=()=>modal('So geht’s',`<p><b>Alle gegen alle.</b> Du steuerst den Feldspieler mit dem grünen Pfeil. Dein Tor hat deine Trikotfarbe. Dein Torwart spielt automatisch.</p>
-<p><b>Tastatur</b> · Laufe mit <b data-key="up"></b> ↑, <b data-key="left"></b> ←, <b data-key="down"></b> ↓ und <b data-key="right"></b> →. Halte <b data-key="sprint"></b> zum Sprinten. Mit <b data-key="play"></b> schießt du aufs Tor. Ohne Ball grätschst du in Laufrichtung.</p>
+<p><b>Tastatur</b> · Laufe mit <b data-key="up"></b> ↑, <b data-key="left"></b> ←, <b data-key="down"></b> ↓ und <b data-key="right"></b> →. Halte <b data-key="sprint"></b> zum Sprinten.</p>
+<p>Mit <b data-key="shoot"></b> schießt du, mit <b data-key="tackle"></b> grätschst du in Laufrichtung. Die Kombitaste <b data-key="play"></b> schießt mit Ball und grätscht ohne Ball. Unter <b>F2 → Tastatur</b> kannst du alle drei Tasten ändern.</p>
 <p><b>Am Handy</b> links ziehen, zum Sprinten weiter nach außen. Rechts hast du eigene Tasten für Schuss und Grätsche.</p>
 <p><b>Grätsche</b> · Wer getroffen wird, bleibt ${stunLabel(scene?.stunMs??TACKLE_STUN_MS[0])} liegen. Der Gastgeber wählt die Dauer vor dem Anpfiff. Nach dem Aufstehen bist du noch 0,63 s vor weiteren Grätschen geschützt.</p>
-<p><b>Gamepad</b> · Laufe mit dem linken Stick, drücke A für Schuss oder Grätsche und RT zum Sprinten.</p>
+<p><b>Gamepad</b> · Unter <b>F2 → Gamepad</b> kannst du Spiel, Menü, Zuschauen und Siegerehrung getrennt belegen. „Standard“ setzt nur den gewählten Bereich zurück. Nach oben läufst du mit <b data-pad="up"></b>, nach links mit <b data-pad="left"></b>, nach unten mit <b data-pad="down"></b> und nach rechts mit <b data-pad="right"></b>.</p>
+<p>Mit <b data-pad="sprint"></b> sprintest du. <b data-pad="play"></b> schießt mit Ball und grätscht ohne Ball. Für einen Schuss drückst du <b data-pad="shoot"></b>, für eine Grätsche <b data-pad="tackle"></b>. <b data-pad="ranks"></b> zeigt die Rangliste.</p>
+<p data-pad-phase="kickringMenu"><b>Menü</b> · ${host?'Mit <b data-pad="up"></b> und <b data-pad="down"></b> wählst du eine Einstellung, mit <b data-pad="left"></b> und <b data-pad="right"></b> änderst du sie. <b data-pad="start"></b> startet die Runde oder setzt sie fort. ':''}Mit <b data-pad="help"></b> öffnest du die Hilfe, mit <b data-pad="close"></b> schließt du sie. In der Pause zeigt <b data-pad="ranks"></b> die Rangliste.${host&&!party.session?' Halte <b data-pad="back"></b> in der Pause 0,9 Sekunden, um die Runde abzubrechen.':''}</p>
+<p data-pad-phase="kickringWatch"><b>Zuschauen</b> · Mit <b data-pad="ranks"></b> öffnest und schließt du die Rangliste.</p>
+<p data-pad-phase="kickringReport"><b>Siegerehrung</b> · Mit <b data-pad="nextAward"></b> geht es weiter. <b data-pad="details"></b> zeigt die Statistik, <b data-pad="reportBack"></b> geht zurück.${host&&!party.session?' Mit <b data-pad="skipReport"></b> überspringst du die Plätze, mit <b data-pad="finishReport"></b> die Auszeichnungen. <b data-pad="again"></b> startet die Revanche.':''}</p>
 <p><b>Powerschuss</b> · Halte die Schusstaste gut eine halbe Sekunde. Lenke zum gewünschten Tor, um es anzuvisieren. Ohne Richtung geht der Schuss aufs nächste fremde Tor.</p>
 <p><b>Rangliste</b> · Mit <b data-key="ranks"></b> siehst du den Spielstand der laufenden Partie. ${host?'Mit <b data-key="pause"></b> pausierst du als Gastgeber.':'Nur der Gastgeber kann pausieren.'}</p>
 <p><b>Mehrere Bälle</b> · Bei zwei oder drei Bällen läuft die Partie nach einem Tor weiter. Nur der versenkte Ball startet nach gut einer Sekunde neu. Jeder Treffer zählt. Du kannst einen Ball gleichzeitig führen.</p>
@@ -104,7 +139,7 @@ $('pause').innerHTML=icon('pause')
 $('pause').onclick=()=>{if(host)send({type:'pause'})}
 $('touchPause').innerHTML=icon('pause')
 $('touchPause').onclick=$('pause').onclick
-$('again').onclick=()=>{if(host)send({type:scene.end?'start':'pause'})}
+$('resumePlay').onclick=()=>{if(host)send({type:scene.end?'start':'pause'})}
 function setRanks(open){
  $('rankPanel').hidden=!open
  $('rankToggle').setAttribute('aria-expanded',String(open))
@@ -125,7 +160,7 @@ function row(t,k,live){
  let mine=t.id==id,d=document.createElement('div')
  d.className='who'+(mine?' mine':'')
  d.innerHTML=icon('shirt',23,colors[k])
- if(mine&&!live){
+ if(mine&&!live&&!party.linked){
   let inp=document.createElement('input');inp.value=t.name;inp.maxLength=14;inp.id='nick';inp.setAttribute('aria-label','Dein Name')
   inp.onfocus=()=>inp.select()
   inp.onblur=()=>{setTimeout(()=>{if(scene&&!scene.p&&document.activeElement?.id!='nick')receive(scene)},0)}
@@ -134,7 +169,7 @@ function row(t,k,live){
   d.append(inp)
   let pen=document.createElement('label');pen.htmlFor='nick';pen.innerHTML=icon('pen',15,'#99aac5');d.append(pen)
  }else{
-  let n=document.createElement('span');n.className='nick';n.textContent=t.name;d.append(n)
+  let n=document.createElement('span');n.className='nick';n.textContent=t.name;party.portrait(n,t.partyId);d.append(n)
  }
  if(live)d.insertAdjacentHTML('beforeend','<span class="times '+(t.c>=2?'hot':'')+'">×'+mult(t)+'</span><span class="score">'+t.pts+'</span>')
  else d.insertAdjacentHTML('beforeend','<span class="tag '+(mine?'me':'')+'">'+(mine?'DU':t.id==-1?'BOT':'LAN')+'</span>')
@@ -146,15 +181,29 @@ function receive(s){
  if(!s.teams)return
  let start=s.p&&scene?.round!=s.round
  setFrame(s,id,start||!s.p)
+ if(s.end){
+  setRanks(false)
+  const rows=s.teams.map((t,k)=>({...t,id:k,own:k===me,hint:t.id===-1?'KI':'',
+    rank:1+s.teams.filter(other=>other.pts>t.pts).length,
+    values:[t.goals,t.saves,t.pts],detail:t.goals+' Tore · '+t.hits+' Checks · '+t.saves+' Rettungen'
+  })).sort((a,b)=>a.rank-b.rank)
+  podium.present({rows,report:s.report,host,session:party.session,send,canAdvance:me>=0,
+    columns:['Tore','Paraden','Punkte'],again:host&&(()=>send({type:'start'})),back:host&&(()=>send({type:'lobby'})),
+    stats:box=>box.append(statistics(['Platz','Team','Tore','Checks','Rettungen','Punkte'],
+      rows.map(t=>({values:[t.rank,t.name,t.goals,t.hits,t.saves,t.pts]}))))})
+ }else if(!podium.root.hidden)podium.stop()
  if(me<0&&!host){
   $('alert').hidden=false;$('alert').textContent=s.p?'Du schaust zu. Freie Plätze gibt es in der nächsten Lobby.':'Alle Plätze sind belegt. Du rückst automatisch nach.'
  }else $('alert').hidden=true
  let live=!!s.p,mine=s.teams[me],key=[s.round,live,s.num,s.end,s.paused,me].join()
  if(key!=infoKey){
+  if(live)highlight(null)
   infoKey=key;prev='';$('hud').classList.toggle('dense',s.num>5)
   $('touch').classList.toggle('off',me<0||s.end||s.paused)
   document.body.classList.toggle('playing',live);$('lobby').hidden=live;$('hud').hidden=!live
-  $('count').hidden=live;$('overlay').hidden=!(s.end||s.paused)
+  document.body.classList.toggle('paused',!!s.paused)
+  document.body.classList.toggle('watching',live&&me<0)
+  $('count').hidden=live;$('overlay').hidden=!s.paused||s.end
   $('mode').innerHTML=icon('flag',17)+'Alle gegen alle'
   for(let button of [$('pause'),$('touchPause')]){
    button.hidden=!host||!live||!!s.end||s.paused;button.disabled=button.hidden
@@ -162,7 +211,7 @@ function receive(s){
   if(!live||start){setRanks(false);tableKey=''}
   $('rankTitle').textContent=s.end?'Endstand · Punkte':s.paused?'Zwischenstand · Punkte':'Live-Rangliste · Punkte'
   if(!live||s.paused||s.end)releaseControls()
-  $('again').hidden=!host||party.session&&s.end
+  $('resumePlay').hidden=!host||party.session&&s.end
   $('back').hidden=!host||party.session
   if(start){window.scrollTo(0,0);tone(850,1650,.29,.12)}
   if(s.end){tone(1530,1740,.21,.08);tone(1680,1480,.56,.08,'sine',.25)}
@@ -200,28 +249,30 @@ function receive(s){
   $('stat').textContent=mine.cd?'Grätsche lädt …':'Grätsche bereit'
   $('tip').textContent=mine.c==4?'×3 aktiv! Jetzt ein Tor schießen, bevor dich jemand umhaut.':s.balls.some(b=>b[4])?'Abpraller! Staube den Schuss eines anderen Teams für einen Extrapunkt ab.':'2 Grätschtreffer für ×2, 4 für ×3. Ein fremdes Tor zu retten zählt wie 2 Treffer.'
  }
- if(s.end||s.paused){
-  let win=sorted.filter(t=>t.pts==sorted[0].pts)
-  $('winner').textContent=s.paused?'Pause':win.length>1?'Gleichstand!':win[0].name+' gewinnt!'
-  $('result').textContent=s.paused?(host?'Bereit für die nächste Attacke?':'Warte auf den Gastgeber'):(mine?mine.goals+' Tore · '+mine.hits+' Checks · '+mine.saves+' Rettungen':'Abpfiff')
-  $('again').textContent=s.end?'Revanche':'Weiter'
+ if(s.paused){
+  $('winner').textContent='Pause'
+  $('result').textContent=host?'Bereit für die nächste Attacke?':'Warte auf den Gastgeber'
+  $('resumePlay').textContent='Weiter'
  }
 }
-let joy=[0,0],gp=null,sprinting=false,stickFinger=null,baseX=0,baseY=0,tackle=false
+let joy=[0,0],gp=null,sprinting=false,stickFinger=null,baseX=0,baseY=0
 const zone=$('stickZone'),stick=$('stick'),padFingers=new Map(),heldCodes=new Map()
-function emit(){
+function emit(tackle=false){
  if(!scene?.p||scene.end||scene.paused||me<0)return
  // Keep both aliases alive until both physical keys have been released.
  const held=new Set(heldCodes.values())
- let a=held.has('play')||!!gp?.buttons[0]?.pressed
+ let a=held.has('play')||!!gp?.play
  let x=held.has('right')-held.has('left')+joy[0],y=held.has('down')-held.has('up')+joy[1]
- if(gp&&hypot(gp.axes[0],gp.axes[1])>.22){x=gp.axes[0];y=gp.axes[1]}
- let run=held.has('sprint')||!!gp?.buttons[7]?.pressed||sprinting
- let m={type:'input',a,x:+x.toFixed(2),y:+y.toFixed(2),run,shoot:padFingers.has('shoot'),tackle},str=JSON.stringify(m)
- if(str!=prev){send(m);prev=str}
+ if(gp?.x||gp?.y){x=gp.x;y=gp.y}
+ let run=held.has('sprint')||!!gp?.sprint||sprinting
+ const shoot=held.has('shoot')||padFingers.has('shoot')||!!gp?.shoot
+ const m={type:'input',a,x:+x.toFixed(2),y:+y.toFixed(2),run,shoot,tackle:false},str=JSON.stringify(m)
+ // Tackles are taps. Keep the held shot and movement intact on both packets.
+ if(tackle)send({...m,tackle:true})
+ if(tackle||str!=prev){send(m);prev=str}
 }
 window.onkeydown=e=>{
- if(!scene?.p||$('modal').open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return
+ if(!scene?.p||$('modal').open||e.defaultPrevented||e.isComposing||(e.ctrlKey&&!e.code.startsWith('Control'))||e.altKey||e.metaKey)return
  if(e.target.isContentEditable||e.target.matches?.('input,textarea,select'))return
  if(e.target.matches?.('button')&&(e.code==='Space'||e.code==='Enter'))return
  const action=party.keys?.action('kickring',e.code)
@@ -234,11 +285,12 @@ window.onkeydown=e=>{
  if(action==='pause'){if(host&&!scene.end)send({type:'pause'});return}
  if(action==='ranks'){setRanks($('rankPanel').hidden);return}
  if(scene.end||scene.paused||me<0)return
+ if(action==='tackle'){emit(true);return}
  heldCodes.set(e.code,action);emit()
 }
 window.onkeyup=e=>{if(heldCodes.delete(e.code))emit()}
 function releaseControls(){
- heldCodes.clear();gp=null;padFingers.clear();tackle=false
+ heldCodes.clear();gp=null;padFingers.clear()
  for(let b of $('pad').children)b.classList.remove('pressed')
  stopStick();emit()
 }
@@ -248,11 +300,99 @@ document.addEventListener('visibilitychange',()=>{
  else resume()
 })
 window.addEventListener('online',resume)
-setInterval(()=>{
- let g=null
- try{g=document.hasFocus()&&!$('modal').open?navigator.getGamepads?.()[0]:null}catch{}
- if(g||gp){gp=g;emit()}
-},25)
+let previousPad=null,selection=null,waitForRelease=false,padPhase,backSince=0
+function highlight(el){
+ selection?.classList.remove('padFocus')
+ selection=el
+ if(!el)return
+ el.classList.add('padFocus')
+ el.scrollIntoView({block:'nearest',inline:'nearest'})
+}
+function showPad(active){
+ $('bottom').classList.toggle('gamepad',active)
+ document.body.classList.toggle('usingPad',active)
+ if(!active)highlight(null)
+}
+window.addEventListener('keydown',()=>showPad(false))
+window.addEventListener('pointerdown',()=>showPad(false))
+function setupPad(dx,dy){
+ const groups=['count','ballCount','size','obstacles','stunMs','minutes'].map($)
+ let index=groups.indexOf(selection)
+ if(index<0)index=dy<0?groups.length-1:0
+ else index=(index+dy+groups.length)%groups.length
+ const group=groups[index]
+ highlight(group)
+ if(!dx)return
+ if(group.id==='count')$(dx>0?'plus':'minus').click()
+ else{
+  const buttons=[...group.children]
+  buttons[buttons.indexOf(group.querySelector('.active'))+dx]?.click()
+ }
+}
+function resultsPad(pressed){
+ // Use the ceremony's own timing, host and session restrictions.
+ if(podium.root.hidden)return
+ for(const key of Object.keys(padLayouts.kickringReport)){
+  if(pressed(key)&&!$(key).hidden&&!$(key).disabled)return $(key).click()
+ }
+}
+function pollPad(){
+ const dialog=document.querySelector('dialog[open]')
+ const phase=scene?.end?'kickringReport':
+  !scene?.p||scene.paused||dialog?'kickringMenu':
+  me<0?'kickringWatch':'kickring'
+ if(padPhase!==phase){
+  // A held button must not trigger its new action on the next screen.
+  waitForRelease=!!previousPad&&Object.values(previousPad).some(Boolean)
+  previousPad=null
+  padPhase=phase
+ }
+ let pad=null
+ try{pad=readPad(navigator.getGamepads?.()||[],previousPad,padLayouts[phase])}catch{/* Browser blocks gamepad access. */}
+ const old=previousPad
+ previousPad=pad
+ if(!pad?.back||!scene?.paused||dialog)backSince=0
+ if(!pad&&!old&&!gp)return
+ if(!pad)showPad(false)
+ const focused=document.hasFocus()&&!document.hidden&&!parent.document.querySelector('dialog[open]')
+ const pressed=key=>!!pad?.[key]&&!old?.[key]
+ const active=!!pad&&Object.values(pad).some(Boolean)
+ const blocked=!scene||!focused||socket?.readyState!==1||document.activeElement?.matches('input,textarea,select')
+ if(!active)waitForRelease=false
+ if(blocked||waitForRelease){
+  backSince=0
+  if(gp){gp=null;emit()}
+  waitForRelease=active
+  return
+ }
+ if(active)showPad(true)
+ if(dialog){
+  if(pressed(dialog.id==='statistics'?'reportBack':'close'))dialog.close()
+  return
+ }
+ const dx=pad&&pad.dx!==old?.dx?pad.dx:0,dy=pad&&pad.dy!==old?.dy?pad.dy:0
+ if(scene.end)return resultsPad(pressed)
+ if(pressed('ranks'))setRanks($('rankPanel').hidden)
+ if(phase==='kickringMenu'){
+  if(pressed('help'))return $('help').click()
+  if(!host)return
+  if(pressed('start'))return $(scene.paused?'resumePlay':'start').click()
+  if(scene.paused){
+   // Avoid losing a match with one accidental tap in the pause menu.
+   if(pressed('back'))backSince=performance.now()
+   if(backSince&&!$('back').hidden&&performance.now()-backSince>=900){
+    backSince=0
+    $('back').click()
+   }
+  }else if(dx||dy)setupPad(dx,dy)
+  return
+ }
+ if(host&&pressed('pause'))send({type:'pause'})
+ if(me<0)return
+ gp=pad
+ emit(pressed('tackle'))
+}
+setInterval(pollPad,16)
 // Refresh held controls so the server can release them on a Wi-Fi interruption.
 setInterval(()=>{if(!document.hidden){prev='';emit()}},350)
 for(let key of ['action','shoot']){
@@ -260,8 +400,7 @@ for(let key of ['action','shoot']){
  b.onpointerdown=e=>{
   if(b.disabled||padFingers.has(key))return
   e.preventDefault();b.setPointerCapture(e.pointerId);padFingers.set(key,e.pointerId)
-  b.classList.add('pressed');tackle=key==='action';emit()
-  if(tackle){tackle=false;emit()}
+  b.classList.add('pressed');emit(key==='action')
  }
  b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
   if(padFingers.get(key)!==e.pointerId)return
@@ -310,7 +449,7 @@ let stopped=false,retry,delay=400
 function resume(){
  if(stopped||!party||socket?.readyState<2)return
  clearTimeout(retry)
- socket=new WebSocket('ws://'+location.host+'/socket/kickring')
+ socket=party.gameSocket(window)
  const current=socket
  socket.onmessage=e=>{
   if(current!==socket)return

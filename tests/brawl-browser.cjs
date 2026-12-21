@@ -49,6 +49,14 @@ async function join(url,name,mobile) {
     })
     ws.on('framesent',({payload})=>p.sent.push(JSON.parse(payload)))
   })
+  await page.addInitScript(()=>{
+    const connect=AudioNode.prototype.connect
+    AudioNode.prototype.connect=function(node,...args){
+      if(node===this.context.destination&&this instanceof GainNode&&this.gain.value===1)
+        window.jazzVolume=this.gain
+      return connect.call(this,node,...args)
+    }
+  })
   await page.goto(url)
   if(!mobile)await page.click('#profile')
   await page.fill('#nick',name)
@@ -56,6 +64,23 @@ async function join(url,name,mobile) {
   await page.waitForSelector('#who',{state:'hidden'})
   await page.waitForSelector('#people .person.self')
   await until(()=>p.player(p),'own avatar for '+name)
+  // Observe real buffer starts, not just calls to play() which may be muted.
+  await page.evaluate(()=>{
+    const play=BrawlAudio.play,start=AudioBufferSourceNode.prototype.start
+    let action
+    window.sounds=[]
+    BrawlAudio.play=name=>{
+      action=name
+      try{play(name)}finally{action=null}
+    }
+    AudioBufferSourceNode.prototype.start=function(...args){
+      start.apply(this,args)
+      if(!action)return
+      const samples=this.buffer.getChannelData(0)
+      const rms=Math.sqrt(samples.reduce((sum,v)=>sum+v*v,0)/samples.length)
+      window.sounds.push({action,rms,duration:this.buffer.duration})
+    }
+  })
   return p
 }
 async function controls(p) {
@@ -66,6 +91,7 @@ async function controls(p) {
     assert(box.x>=-1&&box.x+box.width<=p.page.viewportSize().width+1,id+' clipped')
   }
   assert(await p.page.isVisible('#brawlSound'))
+  assert(await p.page.isVisible('#lobbyMusic'))
   assert(await p.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow')
 }
 // Check what the other browser actually received. A short action might already
@@ -149,19 +175,43 @@ async function run(){
   ])
   const nextEmote=Date.now()+2100
   await snap(guest,'emotes')
+  for(const page of [h,g]){
+    const actions=['punch','push','burp','fart']
+    if(page===h)actions.push('throw')
+    const sounds=await page.evaluate(()=>window.sounds)
+    for(const action of actions){
+      const clips=sounds.filter(s=>s.action===action)
+      assert.equal(clips.length,1,action+' '+JSON.stringify(sounds))
+      assert(clips[0].rms>.05&&clips[0].rms<1)
+    }
+    assert.equal(new Set(sounds.filter(s=>actions.includes(s.action)).map(s=>s.duration)).size,actions.length)
+  }
   const audio=await g.getAttribute('#brawlSound','aria-pressed')
   assert(['true','false'].includes(audio))
   await g.tap('#brawlSound')
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),String(audio==='false'))
+  assert(await g.isDisabled('#lobbyMusic'))
+  await g.waitForFunction(()=>window.jazzVolume?.value<.01)
+  assert(await g.evaluate(()=>{
+    const count=window.sounds.length
+    BrawlAudio.play('throw')
+    return count===window.sounds.length
+  }))
   await g.tap('#brawlSound')
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),audio)
+  await g.waitForFunction(()=>window.jazzVolume?.value>.5)
+  await g.tap('#lobbyMusic')
+  await g.waitForFunction(()=>window.jazzVolume.value<.01)
+  assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),'true')
   for(const [width,height] of [[320,600],[844,390],[390,844]]){
     await g.setViewportSize({width,height})
     await controls(guest)
   }
 
+  await h.waitForFunction(()=>window.jazzVolume?.value>.5)
   await h.click('[data-game="kickring"] .enter')
   await h.frameLocator('iframe').locator('#start:enabled').waitFor()
+  await h.waitForFunction(()=>window.jazzVolume.value<.01)
   await until(()=>!guest.player(host)&&guest.player(guest),'in-game host excluded')
   host.sent.length=0
   await h.keyboard.press('v')
@@ -171,11 +221,27 @@ async function run(){
   await h.click('#back')
   await h.waitForSelector('#people .person.self')
   await until(()=>guest.player(host)&&host.player(guest),'return to lobby')
+  await h.waitForFunction(()=>window.jazzVolume.value>.5)
   await sleep(Math.max(0,nextEmote-Date.now()))
   await observe(guest,host,'burp',()=>h.keyboard.press('b'))
   await g.reload()
   await g.waitForSelector('#people .person.self')
+  assert.equal(await g.getAttribute('#lobbyMusic','aria-pressed'),'false')
   await observe(host,guest,'fart',()=>g.tap(control('fart')))
+  for(let i=0;i<25;i++)await h.keyboard.down('f')
+  await h.keyboard.up('f')
+  for(let i=0;i<18;i++)await h.keyboard.press('f')
+  await until(()=>host.sent.filter(m=>m.attack==='fart').length>=19,'19 key presses')
+  assert.equal(host.sent.filter(m=>m.attack==='fart').length,19)
+  await observe(guest,host,'megaFart',()=>h.keyboard.press('f'))
+  await g.locator('[data-action=megaFart] .gasCloud').first().waitFor({state:'attached'})
+  await h.waitForFunction(()=>window.sounds.some(s=>s.action==='megaFart'))
+  await sleep(280)
+  await h.locator('#brawlStage').screenshot({path:path.join(out,'brawl-gas.png')})
+  const blasts=await h.evaluate(()=>window.sounds.filter(s=>s.action==='megaFart'))
+  assert.equal(blasts.length,1)
+  assert(blasts[0].duration>1.5&&blasts[0].rms>.1)
+  await g.locator('.gasCloud,.gasSpark').first().waitFor({state:'detached'})
   assert.deepEqual(errors,[])
   console.log('PASS lobby brawl: desktop, phone, pickup and throw, shared hits, walking, jump, emotes, mute, remap, modal isolation, room round-trip, reload')
 }

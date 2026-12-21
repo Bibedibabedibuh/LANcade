@@ -2,6 +2,7 @@
 const {chromium}=require('playwright')
 const fs=require('node:fs'),path=require('node:path')
 const assert=require('node:assert/strict')
+if(process.argv[2])assert.equal(path.extname(process.argv[2]).toLowerCase(),'.wav','Expected a WAV output path')
 const rate=44100
 
 async function render(){

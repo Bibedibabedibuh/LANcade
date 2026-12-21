@@ -22,38 +22,40 @@ function restartMenu(){
   on('cancelRestart',closeDialog)
 }
 on('restart',restartMenu);
-function result(){
-  if(!S?.players||mode!=='done')return;
-  const list=S.players.slice().sort((a,b)=>b.score-a.score);
-  const win=S.survivor>=0?[S.players[S.survivor]]:list.filter(p=>p.score===list[0].score);
-  const draw=S.bustEnd&&list[0].score===0;
-  const reason=draw?'Alle pleite':S.survivor>=0?'Sofortsieg':win.length>1?'Geteilter Sieg':'Rundensieg';
-  const names=draw?'Unentschieden':win.map(p=>esc(p.name)).join(' &amp; ');
-  const headline=draw?'Alle Jetonis sind weg.':S.survivor>=0?'Alle anderen sind pleite.':'Endstand nach Verrechnung der Kredite.';
-  const choice=host()?(S.training?'Neue Runde startet ein frisches Training.':'Neue Runde öffnet die Lobby. Quit beendet die Partie für alle.'):'Neue Runde meldet dich beim Host bereit.';
-  modal('result','<span class="winHeading">★ '+reason+' ★</span>',
-    '<div class="podium"><img alt="" src="'+trophyArt().toDataURL()+'"><div class="champ">'+names+'</div>'+
-    (draw?'':'<div class="winnings"><i class="token"></i> '+win[0].score+(win[0].score===1?' Jetoni':' Jetonis')+'</div>')+
-    '<p>'+headline+'</p></div><div class="finalScores">'+list.map((p,i)=>
-      '<div class="finalPlayer"><small>'+(list.findIndex(x=>x.score===p.score)+1)+'.</small><span style="color:'+colors[p.id]+'">'+esc(p.name)+(p.id===S.me?' · DU':'')+'</span><small data-rematch="'+p.id+'"></small><b>'+p.score+'</b></div>').join('')+
-    '</div><div class="actions replay"><button id="again" class="pink">Neue Runde</button><button id="quit">Quit</button></div><small id="rematchInfo">'+choice+'</small>');
-  on('again',()=>{
-    if(!host())return request('ready');
-    if(S.training)return request('demo');
-    request('lobby',{minutes:S.minutes,startCash:S.startCash})
-  });
-  on('quit',()=>request('quit'));
+
+let finalView
+const ceremonyReady=import('../ceremony.js').then(({gameReport})=>{
+  finalView=gameReport('Jetoni Wars')
+})
+async function result(){
+  await ceremonyReady
+  if(!S?.players||mode!=='done'||!S.report)return
+  $('overlay').hidden=true
+  $('app').inert=true
+  shown='result'
+  const draw=S.bustEnd&&S.players.every(p=>p.score===0)
+  const rows=S.players.map(p=>({...p,own:!S.watch&&p.id===S.me,ready:p.id,
+    rank:1+S.players.filter(q=>q.score>p.score).length,detail:S.survivor>=0?'Sofortsieg':'Nach Verrechnung der Kredite',
+    values:[p.inserted,p.netGifts,p.score]})).sort((a,b)=>a.rank-b.rank)
+  finalView.present({rows,report:S.report,host:host(),session:party.session,canAdvance:!S.watch,
+    send:m=>{if(socket?.readyState===1)socket.send(JSON.stringify(m))},
+    columns:['Würfe','Geschenke','Jetonis'],meta:S.training?'Training':'Finale',
+    summary:()=>draw?{label:'Alle pleite',name:'Unentschieden',info:'Alle Jetonis sind weg.'}:null,
+    again:!S.watch&&(()=>!host()?request('ready'):S.training?request('demo'):request('lobby',{minutes:S.minutes,startCash:S.startCash})),
+    back:()=>S.watch?party.back():request('quit'),backLabel:'Verlassen',
+    note:()=>party.session||S.watch?'':host()?'Neue Runde öffnet die Lobby.':'Melde dich für die nächste Runde bereit.',
+    onStep:({done})=>{if(done&&!draw)celebrateVictory();refreshResult()}
+  })
   refreshResult()
 }
 function refreshResult(){
-  if(shown!=='result'||mode!=='done')return;
   for(const node of document.querySelectorAll('[data-rematch]')){
-    const p=S.players[+node.dataset.rematch];
-    const label=p?.left?'Raus':p?.ready?'Bereit ✓':'';
-    if(node.textContent!==label)node.textContent=label
+    const p=S.players[+node.dataset.rematch]
+    node.textContent=p?.left?'Raus':p?.ready?'Bereit ✓':''
   }
-  if(me().ready&&!host()){
-    $('again').disabled=true;$('again').textContent='Bereit ✓';
-    $('rematchInfo').textContent='Du bist dabei. Warte auf die Lobby des Hosts.'
+  $('again').disabled=me().ready&&!host()
+  if($('again').disabled){
+    $('again').textContent='Bereit ✓'
+    $('reportNote').textContent='Du bist dabei. Warte auf die Lobby des Hosts.'
   }
 }

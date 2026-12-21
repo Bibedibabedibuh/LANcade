@@ -45,8 +45,8 @@ export function makeRace(roster, now, start = true) {
     phase: start ? 'countdown' : 'lobby', now, startAt, endAt: start ? startAt + DURATION : null,
     trackLength: TRACK, beats, interval: BEAT, window: 95, perfect: 40, hurdles, jump,
     winners: [], places: [[], [], []],
-    players: roster.map(({id, name, avatar, online = true}, lane) => ({
-      id, name, avatar, online, lane, distance: 0, speed: 0, level: 0, hitCount: 0,
+    players: roster.map(({id, name, avatar, botLevel, online = true}, lane) => ({
+      id, name, avatar, botLevel, online, lane, distance: 0, speed: 0, level: 0, hitCount: 0,
       beats: [...beats], planAt: beats.at(-1)-400, plannedFences: 0, flatRun: 0,
       lastBeat: -1, lastHitAt: null, missAt: null, restMiss: false, kickAt: null, attackAt: null, stunAt: null,
       cruise: BASE, combo: 0, bestCombo: 0, perfects: 0, offset: null, bonusAt: null,

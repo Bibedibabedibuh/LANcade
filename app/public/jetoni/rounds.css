@@ -3,24 +3,5 @@
 #restart b{font-size:14px;text-transform:uppercase;letter-spacing:.5px}
 #wheelBox.clickSpin{cursor:pointer;touch-action:manipulation}
 #spin:focus-visible{outline:2px solid #fff3a4;outline-offset:3px}
-.modal:has(.podium){text-align:center;position:relative;background:radial-gradient(ellipse at 50% 25%,#743051 0,#3b1b44 39%,#201535 85%);border:2px solid #ffc557;box-shadow:0 6px 0 #742750,0 6px 50px #d43f863b;width:448px}
-.modal:has(.podium) h2{color:#ffdc6b;letter-spacing:2px;line-height:30px;text-shadow:0 2px #993d45;margin:0 0 4px;padding-left:34px}
-.podium img{width:94px;image-rendering:pixelated;filter:drop-shadow(0 0 15px #ffbd3c63);margin:2px 0 -3px}
-.champ{font:900 italic clamp(24px,6vw,34px)/1.13 'Arial Black','Segoe UI',sans-serif;color:white;letter-spacing:.3px;overflow-wrap:anywhere;max-height:14dvh;overflow:auto;text-shadow:0 3px #bf2979,0 5px #531b41}
-.winnings{color:#ffe066;font-size:21px;margin-top:8px}
-.winnings i{width:16px;height:16px}
-.podium p{font-size:15px;color:#f7d8f6;margin:4px 0 15px}
-.finalScores{max-height:min(28dvh,318px);overflow:auto;background:#150d28be;border-radius:10px;padding:7px 12px;scrollbar-color:#794881 #201133}
-.finalPlayer{display:grid;grid-template-columns:24px minmax(0,1fr) auto 4ch;align-items:center;text-align:left;gap:3px;font-size:17px;padding:6px 0}
-.finalPlayer+.finalPlayer{border-top:1px solid #845a842e}
-.finalPlayer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.finalPlayer b{text-align:right}
-.finalPlayer small[data-rematch]{color:#86ecda;font-size:12px}
-.replay{margin-top:8px}
-.modal .replay #again{flex:2}
-.modal .replay button{min-height:48px}
-#rematchInfo{display:block;color:#dbcbef;font-size:13px;margin:12px 0 0}
 @media(max-width:930px){#restart b{display:none}#restart{padding-inline:6px}header .row{gap:5px}}
-@media(max-width:760px){header #logo{min-width:0;flex-shrink:1}header .row{flex-shrink:0}header #restart{padding:4px}.modal:has(.podium){padding:16px}.modal:has(.podium) h2{font-size:16px;letter-spacing:1px}}
-@media(max-width:360px){.modal:has(.podium){padding:13px}.modal .replay .pink{font-size:15px}.finalPlayer{font-size:14px}}
-@media(max-height:705px){.podium img{width:64px}.champ{font-size:25px}.podium p{margin-bottom:8px}.finalPlayer{padding:3px 0}.modal:has(.podium){padding:12px 16px}.modal .replay button{margin-top:1px}}
+@media(max-width:760px){header #logo{min-width:0;flex-shrink:1}header .row{flex-shrink:0}header #restart{padding:4px}}

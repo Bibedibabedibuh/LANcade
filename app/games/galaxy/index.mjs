@@ -1,0 +1,217 @@
+import {advanceReport} from '../../presentation.mjs'
+import {createMatch,tick,standings,finalScores,dt,flightSpeed} from './engine.mjs'
+import {showDuration} from '../../public/reveal.js'
+import {groundView} from './ground.mjs'
+import {defaults,modes,trackingTime,colors,canLaunch} from '../../public/galaxy/rules.js'
+
+const safeInt=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
+const position=e=>[e.id,e.type??e.kind??+e.homing,Math.round(e.x),Math.round(e.y)]
+function packShot(b){
+  const row=position(b)
+  // Only secondary rounds carry a heading, including homing corrections.
+  if(b.special)row.push(Math.round(100*b.vx/-b.vy))
+  return row
+}
+function pack(e){
+  const pose=e.heading??Math.round((e.bank||0)*2)/2
+  const row=[...position(e),e.w,e.h,e.hp,e.max,!!e.flash,pose,Math.max(0,Math.min(8,Math.ceil(e.cd*30)))]
+  if(e.lock!==undefined)row.push(e.lock)
+  // Only bosses use the optional tail for recoil. Keep the sniper's angle
+  // and every other enemy packet unchanged.
+  else if(e.firedAt!==undefined&&e.age-e.firedAt<.2)row.push(Math.round((e.age-e.firedAt)/dt))
+  return row
+}
+export function view(p){
+  const {hp,cursor,up,weapon,nova,charge,special,attack,boss,scroll,effect,noticeTime,notice,safe,slow,life,stage,sector}=p
+  return {slot:p.slot,speed:Math.round(flightSpeed(p)*1000)/1000,hp,cursor,up,weapon,nova,charge,special,attack,boss,scroll,effect,notice:noticeTime&&!p.incoming?notice:'',safe,slow,life,stage,sector,
+    startIn:p.startIn,cause:p.dead?p.cause:undefined,afflicted:p.afflicted,attacker:p.effect>=0?p.attacker:'',shade:p.shade,
+    shadePhase:p.shade?p.shadePhase:undefined,
+    theft:p.theft?.text,reinforcements:p.enemies.filter(e=>e.reinforcement&&e.hp>0).length,
+    missiles:p.bullets.filter(b=>b.homing).map(b=>Math.max(0,trackingTime-b.t)),
+    pass:p.pass,alert:p.alert,ground:groundView(p),enemies:p.enemies.map(pack),bullets:p.bullets.map(position),shots:p.shots.map(packShot),
+    trail:[9,18,27].slice(0,up[3]).map(i=>p.trail[i]||{x:p.x,y:p.y}),
+    items:p.items,fx:p.fx}
+}
+export function createGame({broadcastView,beforeStart,onStart,host,session=false,onChange,onResult,clock=()=>performance.now()}){
+  const clients=new Map(),settings={...defaults},bots=[]
+  let game=null,closed=false,stamp=0,serial=0
+  const running=()=>game&&!game.finished
+  const humans=()=>[...clients.values()].slice(0,12)
+  const roster=()=>[...humans(),...bots].slice(0,12)
+  // Only lobby identities carry a verified Dashboard selection. Keep the
+  // original RGB value even when several profiles share a palette entry.
+  function assignColors(seats){
+    const taken=new Set(),pending=[]
+    for(const seat of seats){
+      if(seat.profileColor){
+        seat.color=seat.profileColor
+        taken.add(seat.color)
+      }
+    }
+    for(const seat of seats){
+      if(seat.profileColor)continue
+      if(colors.includes(seat.color)&&!taken.has(seat.color))taken.add(seat.color)
+      else pending.push(seat)
+    }
+    for(const seat of pending){
+      seat.color=colors.find(color=>!taken.has(color))
+      taken.add(seat.color)
+    }
+  }
+  const pilot=id=>game?.players.find(p=>p.id===id)
+  function status(){
+    const list=running()?game.players:roster()
+    return {phase:running()?'running':game?'finished':'lobby',max:12,count:list.length,names:list.map(p=>p.name),
+      playerIds:list.filter(p=>p.bot<0).map(p=>p.id),spectate:true,replaceable:!game&&bots.length>0}
+  }
+  function broadcast(){
+    const rows=game?game.final??standings(game):roster().map(({name,id,bot,ship,team,color},slot)=>({name,id,ship,bot,team,slot,color}))
+    const report=game?.finished?{awards:game.awards,step:game.reveal.step,unlock:game.reveal.unlock,
+      history:game.reveal.step>game.awards.length||!game.awards.length?game.history:undefined,
+      elapsed:Math.max(0,clock()-game.reveal.start)}:undefined
+    const phase=status().phase,marks=game?.players.map(a=>a.deaths.slice(-48))
+    function frame(id){
+      const p=pilot(id)||game?.players[0]
+      return JSON.stringify({id,host:id===host.id,session,settings,rows,phase,
+        time:game?.time,report,world:running()?view(p):null,marks})
+    }
+    broadcastView?.(()=>frame('viewer'))
+    for(const c of clients.values()){
+      if(c.ws?.readyState!==1||running()&&c.ws.bufferedAmount>65536)continue
+      c.ws.send(frame(c.id))
+    }
+  }
+  function change(){if(!game)assignColors(roster());broadcast();onChange?.()}
+  function finish(){
+    game.finished=true
+    game.reveal={start:clock(),step:0,unlock:0}
+    game.final=finalScores(game)
+    const presentationMs=game.awards.length?0:showDuration(game.final.length)
+    const presentationDone=session&&game.awards.length
+      ?new Promise(resolve=>{game.endReport=resolve}):undefined
+    const places=[]
+    for(const p of game.final)(places[p.rank-1]??=[]).push(p.id)
+    change()
+    onResult?.({places,dnfIds:game.players.filter(p=>p.bot<0&&!clients.has(p.id)).map(p=>p.id),presentationMs,presentationDone,participants:game.players.filter(p=>p.bot<0).map(p=>p.id)})
+  }
+  function advance(){
+    if(!running())return
+    const now=clock()
+    stamp=Math.max(stamp,now-1000)
+    while(stamp+dt*1000<=now&&running()){tick(game);stamp+=dt*1000}
+    if(game.finished)finish()
+    else broadcast()
+  }
+  function handle(c,m){
+    const owner=c.id===host.id
+    if(running()){
+      if(m.type==='stop'&&owner&&game.time>0)return finish()
+      const p=pilot(c.id)
+      if(!p||m.type!=='input'||!Array.isArray(m.keys))return
+      p.keys={}
+      for(const key of ['up','down','left','right','fire','special','upgrade','nova','sabotage','target']){
+        if(!m.keys.includes(key))continue
+        p.keys[key]=true
+        if(!c.last?.[key]&&game.time>=0&&!p.startIn&&!p.dead){
+          p.inputs++
+          if(key!=='target')p.actions[key]=true
+        }
+      }
+      p.actions.target=m.target
+      c.last=p.keys
+      return
+    }
+    if(game){
+      const now=clock(),duration=showDuration(game.final.length)
+      const intro=now-game.reveal.start<duration
+      const done=!intro&&(!game.awards.length||game.reveal.step>game.awards.length)
+      if(advanceReport(game.reveal,m,{now,duration,awards:game.awards.length,host:owner,session,participant:pilot(c.id)})){
+        broadcast()
+        if(game.reveal.step>game.awards.length)game.endReport?.()
+      }
+      if(owner&&!session&&m.type==='lobby'&&done){game=null;change()}
+      return
+    }
+    const b=bots.find(b=>b.id===m.id)
+    if(m.type==='ship'&&safeInt(m.value,2)){
+      if(owner&&b)b.ship=m.value
+      else c.ship=m.value
+    }else if(!owner)return
+    else if(m.type==='bot'&&roster().length<12){
+      bots.push({id:'bot'+(++serial),name:'KI '+serial,ship:serial%3,bot:1,team:roster().length%2})
+    }else if(m.type==='remove'&&b)bots.splice(bots.indexOf(b),1)
+    else if(m.type==='ai'&&b&&safeInt(m.value,2))b.bot=m.value
+    else if(m.type==='team'&&safeInt(m.value,1)){
+      const a=roster().find(p=>p.id===m.id)
+      if(a)a.team=m.value
+    }else if(m.type==='config'){
+      const {key,value}=m
+      const max={minutes:60,respawn:15,difficulty:3,catchup:3,stage:9}
+      if(key==='mode'&&Object.hasOwn(modes,value)&&typeof value==='string')settings.mode=value
+      else if(Object.hasOwn(max,key)&&safeInt(value,max[key])&&(!['minutes','respawn'].includes(key)||value>0))settings[key]=value
+      else return
+    }else if(m.type==='start'){
+      const seats=roster().filter(a=>a.bot>=0||a.ws?.readyState===1)
+      if(!canLaunch(seats,settings.mode))return
+      for(const p of seats)p.last={}
+      game=createMatch(seats,settings)
+      onStart?.(game.players.filter(p=>p.bot<0).map(p=>p.id),-game.time*1000)
+      stamp=clock()
+    }else return
+    change()
+  }
+  function leave(user){
+    const c=clients.get(user.id)
+    if(!c)return
+    clearTimeout(c.timer)
+    clients.delete(c.id)
+    c.ws?.close(4004)
+    if(pilot(c.id))pilot(c.id).keys={}
+    change()
+  }
+  function updateProfile(c,name,profileColor){
+    c.name=name
+    c.profileColor=profileColor
+    const p=pilot(c.id)
+    if(!p)return
+    p.name=name
+    p.profileColor=profileColor
+    assignColors(game.players)
+    // Keep the names recorded at the finish even after a profile is unlinked.
+    for(const row of game.final||[])row.color=game.players[row.slot].color
+  }
+  function connect(ws,{id,name,profileColor}){
+    if(closed)return ws.close(4001)
+    const c=clients.get(id)||{id,name,ship:pilot(id)?.ship??0,color:pilot(id)?.color,bot:-1,team:humans().length%2}
+    clearTimeout(c.timer)
+    c.ws?.close(4002)
+    c.ws=ws;clients.set(id,c)
+    updateProfile(c,name,profileColor)
+    if(humans().length+bots.length>12)bots.pop()
+    ws.on('error',()=>{})
+    ws.on('message',raw=>{
+      if(closed||c.ws!==ws||raw.length>1024)return
+      let m
+      try{m=JSON.parse(raw)}catch{return}
+      if(c.id===host.id&&m?.type==='start'&&beforeStart)return beforeStart(ws,()=>handle(c,m))
+      if(m&&typeof m==='object')handle(c,m)
+    })
+    ws.on('close',()=>{
+      if(closed||c.ws!==ws||!clients.has(id))return
+      c.ws=null
+      if(pilot(id))pilot(id).keys={}
+      c.timer=setTimeout(()=>leave(c),15000).unref()
+    })
+    change()
+  }
+  const timer=setInterval(advance,1000/30).unref()
+  return {watch:broadcast,connect,status,leave,updateUser({id,name,profileColor}){
+    if(!clients.has(id))return
+    updateProfile(clients.get(id),name,profileColor)
+    change()
+  },close(){
+    closed=true;clearInterval(timer)
+    for(const c of clients.values()){clearTimeout(c.timer);c.ws?.close(4001)}
+    clients.clear()
+  }}
+}

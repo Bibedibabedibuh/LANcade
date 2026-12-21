@@ -62,7 +62,7 @@ function shopChoice(id){
   modal('purchase',item[1]+' <span class="price"><i class="token"></i>'+price+'</span>',
     '<div class="shopChoice">'+artTag(id)+'<p>'+item[3]+'</p></div><small>Empfänger antippen zum Kaufen</small><p id="shopHint"></p><div class="recipientList" data-choice="'+id+'">'+
     '<div class="shopLimit">'+(index<3?'2 Debuffs · 12 s Pause':'2 Buffs · 6 s Pause')+' pro Person</div>'+
-    options.map(p=>'<button class="shopPerson '+(p.id===S.me?'mine':'')+'" data-send="'+p.id+'"><i style="background:'+colors[p.id]+'"></i><span>'+esc(p.id===S.me?'Für mich':p.name)+'<small></small><small class="slotsTaken"></small></span><b></b></button>').join('')+
+    options.map(p=>'<button class="shopPerson '+(p.id===S.me?'mine':'')+'" data-send="'+p.id+'"><i style="background:'+seatColor(p.id)+'"></i><span>'+esc(p.id===S.me?'Für mich':p.name)+'<small></small><small class="slotsTaken"></small></span><b></b></button>').join('')+
     '</div><div class="buyControls"><span id="laneKeys"></span> Bahn <b id="selectedSlot">'+(lane+1)+'</b> · <span id="buyDropKey"></span> Einwerfen</div><button id="backToShop" class="full">'+(innerWidth<975?'Zum Shop':'Abbrechen')+'</button>');
   shopKeyHints();
   positionPurchase();
@@ -78,8 +78,8 @@ function shopChoice(id){
   syncShop(S)
 }
 function shopKeyHints(){
-  if($('laneKeys'))$('laneKeys').textContent=jetoniKeyLabel('left')+' '+jetoniKeyLabel('right');
-  if($('buyDropKey'))$('buyDropKey').textContent=jetoniKeyLabel('drop');
+  if($('laneKeys'))$('laneKeys').textContent=jetoniPadActive?padLabel('shopLeft')+' / '+padLabel('shopRight'):jetoniKeyLabel('left')+' '+jetoniKeyLabel('right');
+  if($('buyDropKey'))$('buyDropKey').textContent=jetoniPadActive?padLabel('shopDrop'):jetoniKeyLabel('drop');
   if(S?.fx)$('drop').title=jetoniKeyLabel('drop')+' · '+S.occupied+' von '+S.fx.cap+' Plätzen belegt'
 }
 window.addEventListener('lancade-keys',shopKeyHints);

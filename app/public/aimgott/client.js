@@ -1,13 +1,19 @@
+import { gameReport, statistics } from '../ceremony.js'
 import { RangeView, lockMouse } from './range-view.js'
 import { practiceField } from './practice.js'
 import { Soundtrack } from './audio.js'
+import { maps, mapChoices } from './maps.js'
 import { weapon, cooldown, targetAt } from './geometry.js'
+import { createGamepad, defaultPadSensitivity, padDefaults } from './gamepad.js'
 
 const $ = id=>document.getElementById(id)
+const podium=gameReport('Aim Gott')
 const party=window.parent.PARTY
 if(!party)location.replace('/')
 const range=new RangeView($('range'))
 const practice=practiceField($('testField'),range)
+let readPad
+$('padConnect').hidden=!navigator.getGamepads
 let music=new Soundtrack(), muted=false
 let state,id,socket,stopping=false,connected=false,attempts=0,retry,noticeTimer
 let received=0,missUntil=0,lastCount,messageUntil=0,previousList='',direct=false
@@ -22,6 +28,17 @@ const titles={pistol:'Pistole',ak:'Kalaschnikow',m4:'M4',awp:'AWP'}
 const mode=leg=>leg%2?'Statisch':'Bewegt'
 const roundLabel=leg=>titles[weapon(Math.ceil(leg/2),self()?.side)]+' · '+mode(leg)
 const sides=document.querySelectorAll('[data-side]')
+const mapButtons=Object.entries(mapChoices).map(([key,title])=>{
+  const button=document.createElement('button')
+  button.dataset.map=key
+  button.textContent=title
+  button.style.setProperty('--scene',key==='random'?'url(./random.svg)':'url(./'+key+'.jpg)')
+  if(key==='random')button.title=$('randomInfo').textContent
+  button.disabled=true
+  button.onclick=()=>send({type:'map',map:key})
+  $('mapChoices').append(button)
+  return button
+})
 const key=name=>'lancade.aimgott.'+name+'.'+(party?.name||'').toLowerCase()
 function save(name,value){try{localStorage.setItem(key(name),value)}catch{}}
 function read(name){try{return localStorage.getItem(key(name))}catch{return null}}
@@ -47,6 +64,43 @@ $('audio').onclick=()=>{
 window.addEventListener('pointerdown',unlock,{capture:true})
 window.addEventListener('keydown',unlock,{capture:true})
 document.addEventListener('visibilitychange',()=>music.play(active(state)&&connected&&!document.hidden))
+function updatePadKeys(){
+  const keys=party?.keys
+  const layouts={}
+  for(const [id,defaults] of Object.entries(padDefaults)){
+    layouts[id]={...defaults,...keys?.padLayout?.(id)}
+  }
+  // Reset the trigger and repeats when bindings change under held buttons.
+  readPad=createGamepad(layouts)
+  const fallback=['A','B','X','Y','LB','RB','LT','RT','Zurück','Start','L3','R3','↑','↓','←','→']
+  const label=(id,action)=>keys?.padLabel?.(id,action)||
+    layouts[id][action].map(code=>fallback[code]||'Taste '+(code+1)).join(' / ')
+  const menu=k=>label('aimgottMenu',k),play=k=>label('aimgott',k)
+  const directions=(id,actions)=>{
+    if(actions.every(k=>layouts[id][k].join()===padDefaults[id][k].join()))return 'Linker oder rechter Stick'
+    return actions.map((k,i)=>['←','→','↑','↓'][i]+' '+label(id,k)).join(' · ')
+  }
+  const aim=directions('aimgott',['left','right','up','down'])
+  const test=directions('aimgottMenu',['aimLeft','aimRight','aimUp','aimDown'])
+  $('padPlayHelp').textContent='Zielen · '+aim+' · Schuss '+play('shoot')+' · AWP-Zoom '+play('zoom')
+  $('padTestHelp').hidden=aim===test
+  $('padTestHelp').textContent='Testfeld · '+test
+  $('padSide').textContent=menu('left')+' / '+menu('right')+' Seite'
+  $('padHost').textContent=' · '+menu('up')+' / '+menu('down')+' Bot-Stufe · '+menu('addBot')+' Bot hinzufügen · '+
+    menu('removeBot')+' letzten Bot entfernen · '+menu('start')+' Spiel starten'
+  $('padMenuAdjust').textContent='− '+menu('slower')+' · '+menu('faster')+' +'
+  $('mapHint').dataset.button=menu('map')
+  if(state?.phase==='lobby')mapHint()
+  $('padShoot').textContent=play('shoot')
+  $('padZoom').textContent=' · '+play('zoom')+' Zoom'
+  $('padAdjust').textContent=play('slower')+' / '+play('faster')
+  practice.setPadHint(menu('shoot'))
+  for(const action of Object.keys(padDefaults.aimgottReport)){
+    $(action).dataset.pad=label('aimgottReport',action)
+  }
+  $('skipReport').dataset.pad=$('nextAward').dataset.pad
+  $('statistics').querySelector('button').dataset.pad=$('reportBack').dataset.pad
+}
 function updateKeys(){
   const label=k=>party?.keys.label('aimgott',k)||'–'
   $('moveKeys').textContent=['up','left','down','right'].map(k=>label(k).split(' / ')[0]).join(' · ')
@@ -54,6 +108,7 @@ function updateKeys(){
   $('zoomKey').textContent=label('zoom')
   $('trigger').textContent=' / '+label('shoot')+' · Esc für Maus'
   range.down.clear()
+  updatePadKeys()
 }
 updateKeys()
 window.addEventListener('lancade-keys',updateKeys)
@@ -65,18 +120,30 @@ for(const button of sides)button.onclick=()=>{
   save('side',side)
   send({type:'side',side})
 }
-function speed(value,editing=false){
-  if(!Number.isFinite(value))value=range.sensitivity
-  range.sensitivity=Math.round(10*Math.max(.1,Math.min(10,value)))/10
-  $('speed').value=range.sensitivity
-  if(!editing)$('value').value=range.sensitivity.toFixed(1)
-  save('sensitivity',range.sensitivity)
-  practice.reset()
+function mapHint(){
+  const hint=$('mapHint')
+  hint.textContent=id!==state.hostId?'Der Host wählt':$('padSetup').hidden?'':hint.dataset.button+' · Karte wechseln'
 }
-speed(Number(read('sensitivity'))||2.5)
-$('speed').oninput=e=>speed(e.target.valueAsNumber)
-$('value').oninput=e=>{if(e.target.validity.valid)speed(e.target.valueAsNumber,true)}
-$('value').onchange=$('value').onblur=e=>speed(e.target.valueAsNumber)
+$('addBot').onclick=()=>send({type:'bot',level:Number($('botLevel').value)})
+function bindSpeed(key,slider,number,initial){
+  const pad=key==='padSensitivity'
+  function set(value,editing=false){
+    if(!Number.isFinite(value))value=range[key]??initial
+    range[key]=Math.round(10*Math.max(.1,Math.min(10,value)))/10
+    slider.value=range[key]
+    if(!editing)number.value=range[key].toFixed(1)
+    if(pad)setText($('padLive'),range[key].toFixed(1).replace('.',','))
+    save(key,range[key])
+    practice.reset(pad)
+  }
+  set(Number(read(key))||initial)
+  slider.oninput=()=>set(slider.valueAsNumber)
+  number.oninput=()=>{if(number.validity.valid)set(number.valueAsNumber,true)}
+  number.onchange=number.onblur=()=>set(number.valueAsNumber)
+  return set
+}
+const padSpeed=bindSpeed('padSensitivity',$('padSpeed'),$('padValue'),defaultPadSensitivity)
+bindSpeed('sensitivity',$('speed'),$('value'),range.sensitivity)
 
 // Losing pointer lock (Esc, tab switch, reconnect) must never open settings.
 // Only the explicit button can bring the saved slider into the bottom bar.
@@ -84,18 +151,31 @@ function tune(open){
   const slider=$('settings')
   if(open===$('mouseTools').contains(slider))return
   if(open)$('tune').before(slider)
-  else $('practice').before(slider)
+  else $('padSettings').before(slider)
   $('tune').setAttribute('aria-expanded',String(open))
   $('tune').textContent=open?'Fertig':'Maus'
 }
 $('tune').onclick=()=>tune($('tune').getAttribute('aria-expanded')!=='true')
 function settings(){
   const playing=active(state)
-  const mouse=playing&&self()&&!range.locked&&!range.mobile&&!direct&&!range.keyboard
+  const mouse=playing&&self()&&!range.firstPerson&&!range.mobile&&!direct
   tune(false)
   $('mouseTools').hidden=!mouse
   $('audio').hidden=range.locked
-  $('zoom').hidden=!playing||state.stage!==3||!self()||range.locked
+  $('zoom').hidden=!playing||state.stage!==3||!self()||range.locked||range.gamepad
+  $('hints').hidden=!self()||range.gamepad
+  $('padHints').hidden=!playing||!self()||!range.gamepad
+  $('padZoom').hidden=state?.stage!==3
+}
+function padAim(enabled){
+  if(range.gamepad===enabled)return
+  range.gamepad=enabled
+  if(enabled){
+    range.keyboard=false
+    range.shooting=false
+    swipe=null
+  }else if(!range.firstPerson&&!range.zoom)range.yaw=range.pitch=0
+  settings()
 }
 let capturing=false
 async function capture(){
@@ -124,8 +204,13 @@ document.addEventListener('pointerlockchange',()=>{
   if(!range.locked)range.yaw=range.pitch=0
   settings()
 })
-document.addEventListener('mousemove',e=>{if(active(state))range.mouse(e)})
+document.addEventListener('mousemove',e=>{
+  if(!active(state))return
+  if(range.locked&&(e.movementX||e.movementY))padAim(false)
+  range.mouse(e)
+})
 window.addEventListener('blur',()=>{
+  readPad(null,null)
   range.down.clear();range.shooting=false;swipe=null
   tune(false)
 })
@@ -139,7 +224,7 @@ $('resume').onclick=capture
 function zoom(){
   if(!active(state)||!self()||state.stage!==3||state.nextStageAt)return
   range.cycle()
-  if(range.zoom&&range.mobile)feedback('Wischen zum Zielen · Tippen zum Schießen','',1200)
+  if(range.zoom&&range.mobile&&!range.gamepad)feedback('Wischen zum Zielen · Tippen zum Schießen','',1200)
 }
 $('zoom').onclick=zoom
 function shoot(event){
@@ -160,6 +245,7 @@ let swipe
 $('range').addEventListener('pointerdown',e=>{
   if(!e.isPrimary||!active(state)||!self())return
   e.preventDefault()
+  padAim(false)
   if(e.pointerType==='mouse'&&!range.locked&&!direct){capture();return}
   if(e.button===2){zoom();return}
   if(e.button!==0)return
@@ -190,8 +276,9 @@ window.addEventListener('pointerup',e=>{
 window.addEventListener('pointercancel',()=>{range.shooting=false;swipe=null})
 $('range').addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
-  if(!active(state)||!self()||e.defaultPrevented||e.metaKey||e.altKey||e.ctrlKey||e.target.tagName==='INPUT')return
+  if(!active(state)||!self()||e.defaultPrevented||e.metaKey||e.altKey||(e.ctrlKey&&!e.code.startsWith('Control'))||e.target.tagName==='INPUT')return
   if(e.code==='Escape'){
+    padAim(false)
     range.keyboard=false;range.shooting=false;range.down.clear();settings()
     return
   }
@@ -199,6 +286,7 @@ window.addEventListener('keydown',e=>{
   if(!action)return
   e.preventDefault()
   if(e.repeat)return
+  padAim(false)
   if(action==='zoom'){zoom();return}
   range.keyboard=true
   settings()
@@ -217,49 +305,75 @@ function feedback(message,kind='',ms=1600){
   $('feedback').className=kind
   messageUntil=performance.now()+ms
 }
+function results(){
+  const host=id===state.hostId
+  const byId=new Map(state.players.map(p=>[p.id,p]))
+  const rows=state.places.flatMap((group,index)=>group.map(key=>{
+    const p=byId.get(key)
+    const wins=state.winners.filter(winner=>winner===key).length
+    return {id:key,name:p.name,rank:index+1,own:key===id,detail:p.side.toUpperCase()+' · '+wins+' von 6 Runden gewonnen',
+      values:[wins,best(p.bestMs),p.score]}
+  }))
+  podium.present({report:state.report,rows,host,session:state.session,canAdvance:host||!!self(),send,
+    columns:['Siege','Bestzeit','Treffer'],meta:'6 Runden',again:host&&$('start').onclick,
+    back:host&&(()=>send({type:'lobby'})),backLabel:'Zum Schießstand',
+    description:'Alle Treffer aus sechs Runden zählen. Bei Gleichstand wird der Platz geteilt. Ehrentitel geben keine Zusatzpunkte.',
+    stats:box=>box.append(statistics(['Platz','Name','Seite','Rundensiege','Bestzeit','Treffer'],[
+      ...rows.map(r=>({values:[r.rank,r.name,byId.get(r.id).side.toUpperCase(),...r.values]})),
+      ...state.players.filter(p=>p.dnf).map(p=>({values:['–',p.name,p.side.toUpperCase(),'Aufgegeben',best(p.bestMs),p.score]}))
+    ]))})
+}
 function panel(){
-  const done=state.phase==='finished', host=id===state.hostId
-  const players=state.players, viewer=!self()
-  $('loadout').hidden=done&&state.session
+  const players=state.players, viewer=!self(), host=id===state.hostId
+  for(const button of mapButtons){
+    button.disabled=!host
+    button.setAttribute('aria-pressed',String(button.dataset.map===state.map))
+  }
+  $('randomInfo').hidden=state.map!=='random'
+  mapHint()
+  $('padHost').hidden=!host
+  $('botControls').hidden=!host
+  $('addBot').disabled=$('botLevel').disabled=players.length>=12
   for(const button of sides)button.setAttribute('aria-pressed',String((self()?.side??read('side')??'ct')===button.dataset.side))
-  $('players').classList.toggle('results',done)
+  const previousBots=$('players').querySelectorAll('.bot').length
   $('players').replaceChildren()
-  $('rules').hidden=done
-  $('recap').hidden=!done
-  $('mission').textContent=done?'Schießstand · Auswertung':'Reflex-Shooter · 1–12 Spieler'
-  $('heading').textContent=done?'Ergebnis':'Am Schießstand'
-  $('seats').textContent=done?'Kills':players.length+' / 12'
-  const place=p=>state.places.findIndex(group=>group.includes(p.id))+1
-  const sorted=done?players.slice().sort((a,b)=>(place(a)||99)-(place(b)||99)):players
-  for(const p of sorted){
+  $('seats').textContent=players.length+' / 12'
+  for(const p of players){
     const mine=p.id===id
     const li=document.createElement('li')
-    li.className='line'+(mine?' mine':'')+(!p.online||p.dnf?' offline':'')+(place(p)===1?' winner':'')
+    li.className='line'+(mine?' mine':'')+(!p.online||p.dnf?' offline':'')
     const add=(tag,str,name='')=>{
       const el=document.createElement(tag);el.className=name;el.textContent=str
       li.append(el);return el
     }
-    if(done)add('span',p.dnf?'–':place(p)+'.','place')
     add('small',p.side.toUpperCase()).style.color=p.side==='ct'?'#9ddaff':'#ffc257'
-    add('span',p.name,'name')
+    party.portrait(add('span',p.name,'name'),p.id)
+    if(p.botLevel!=null){
+      li.classList.add('bot')
+      if(host){
+        const level=$('botLevel').cloneNode(true)
+        level.removeAttribute('id')
+        level.disabled=false
+        level.setAttribute('aria-label','Schwierigkeit für '+p.name)
+        level.value=p.botLevel
+        level.onchange=()=>send({type:'bot',id:p.id,level:Number(level.value)})
+        li.append(level)
+        const remove=add('button','×','removeBot')
+        remove.setAttribute('aria-label',p.name+' entfernen')
+        remove.onclick=()=>send({type:'remove',id:p.id})
+      }else add('small',$('botLevel').options[p.botLevel].text)
+    }
     if(mine)add('em','DU')
-    if(done){
-      add('small',p.dnf?'Aufgegeben':best(p.bestMs))
-      add('b',p.score)
-    }else if(!p.online)add('small','Offline')
+    if(!p.online)add('small','Offline')
     $('players').append(li)
   }
+  if(host&&players.filter(p=>p.botLevel!=null).length>previousBots)$('players').scrollTop=$('players').scrollHeight
   $('audience').hidden=!state.spectators
   $('audience').textContent=(viewer?'Du schaust zu. ':'')+state.spectators+' Zuschauer'
-  if(done){
-    const fastest=players.filter(p=>p.bestMs!=null&&!p.dnf).sort((a,b)=>a.bestMs-b.bestMs)[0]
-    $('recap').textContent=fastest?'Schnellster Treffer von '+fastest.name+' in '+best(fastest.bestMs)+'.':'Keine Treffer.'
-  }
-  $('start').hidden=!host||done&&state.session
+  $('start').hidden=id!==state.hostId
   $('start').disabled=!connected
-  $('start').textContent=done?'Revanche starten':'Spiel starten'
   $('wait').hidden=!$('start').hidden
-  $('wait').textContent=done&&state.session?'Gleich geht’s zur Sessionwertung …':viewer?'Du schaust zu.':'Der Host startet das Spiel.'
+  $('wait').textContent=viewer?'Du schaust zu.':'Der Host startet das Spiel.'
   $('back').hidden=state.session
 }
 
@@ -276,7 +390,8 @@ function standings(){
     const row=document.createElement('div')
     row.className=p.side+(p.id===id?' me':'')
     const name=document.createElement('span')
-    name.textContent=(p.id===id?'DU':p.name)+' · '+p.side.toUpperCase()
+    name.textContent=p.name+' · '+p.side.toUpperCase()
+    party.portrait(name,p.id)
     const points=document.createElement('b')
     points.textContent=p.kills+'/3'
     row.append(name,points)
@@ -286,6 +401,7 @@ function standings(){
 function snapshot(next){
   const prev=state
   state=next
+  if(state.map!==prev?.map)$('viewport').dataset.scene=state.map
   received=performance.now()
   if(active(state)&&(state.roundId!==prev?.roundId||state.leg!==prev?.leg)){
     practice.stop()
@@ -293,16 +409,19 @@ function snapshot(next){
     missUntil=0;lastCount=null
     swipe=null
     const keepKeyboard=range.keyboard&&prev?.roundId===state.roundId
+    const keepPad=range.gamepad
     range.reset()
     range.keyboard=keepKeyboard
+    range.gamepad=keepPad
     setText($('zoom'),'Zoom')
-    feedback(state.leg===1?'':roundLabel(state.leg),'hit',650)
+    if(state.phase==='countdown')feedback(maps[state.map],'hit',state.startAt-state.now)
+    else feedback(state.leg===1?'':roundLabel(state.leg),'hit',650)
   }
   if(state.phase!==prev?.phase||state.leg!==prev?.leg){
     document.body.classList.toggle('playing',active(state))
     $('poster').hidden=$('panel').hidden=active(state)
     $('gameplay').hidden=!active(state)
-    if(!active(state))release()
+    if(!active(state)){release();range.gamepad=false}
     settings()
     music.play(active(state)&&!document.hidden)
     if(state.phase==='running'&&prev?.phase==='countdown'){
@@ -311,6 +430,8 @@ function snapshot(next){
     if(state.phase==='finished')music.effect('finish')
     window.scrollTo(0,0)
   }
+  if(state.phase==='finished')return results()
+  if(prev?.phase==='finished')podium.stop()
   if(!active(state)){panel();return}
   if(state.target&&state.target.id!==prev?.target?.id){
     if(estimate()>=missUntil)feedback('')
@@ -332,6 +453,7 @@ function snapshot(next){
     const result=winner?winner.name+' gewinnt Runde '+state.leg:'Runde '+state.leg+' vorbei'
     const nextRound=document.createElement('small')
     nextRound.textContent=state.leg<6?roundLabel(state.leg+1):'Zur Auswertung'
+    if(state.nextMap)nextRound.textContent=maps[state.nextMap]+' · '+nextRound.textContent
     $('change').replaceChildren(result,nextRound)
   }
   setText($('number'),state.leg)
@@ -343,12 +465,68 @@ function snapshot(next){
   setText($('field'),'/'+valid.length)
   setText($('best'),p?p.score+' gesamt · '+best(p.bestMs):'')
   setText($('zoomHint'),state.stage===3?' · Rechtsklick oder '+$('zoomKey').textContent+' Zoom':'')
-  $('hints').hidden=!p
+  $('hints').hidden=!p||range.gamepad
   standings()
 }
 
+function controller(t){
+  const focused=connected&&state&&!document.hidden&&document.hasFocus()&&!parent.document.querySelector('dialog[open]')
+  const mode=!focused?'blocked':state.phase==='lobby'?'lobby':
+    state.phase==='finished'?'report':
+    self()&&state.phase==='running'&&!state.nextStageAt?'play':null
+  let pads
+  try{pads=navigator.getGamepads?.()}catch{/* Some browsers block the API in frames. */}
+  const pad=readPad(pads,mode,range.padSensitivity,t)
+  if($('padSetup').hidden!==!pad){
+    document.body.classList.toggle('padConnected',!!pad)
+    $('padSetup').hidden=!pad
+    if(state?.phase==='lobby')mapHint()
+    $('padSettings').hidden=!pad
+    $('inputHelp').hidden=!!pad
+    practice.reset(!!pad)
+    if(!pad)padAim(false)
+  }
+  if(!focused||!pad)return
+  const {hit}=pad
+  if(pad.adjust)padSpeed(range.padSensitivity+pad.adjust/10)
+  if(mode==='lobby'){
+    practice.stick(pad,t)
+    if(hit('left')||hit('right'))sides[hit('right')?1:0].click()
+    if(id!==state.hostId)return
+    if(hit('map')){
+      const current=mapButtons.findIndex(button=>button.dataset.map===state.map)
+      mapButtons[(current+1)%mapButtons.length].click()
+    }
+    const level=$('botLevel')
+    if(!level.disabled&&(hit('up')||hit('down'))){
+      level.selectedIndex=(level.selectedIndex+(hit('up')?-1:1)+level.length)%level.length
+    }
+    if(hit('addBot'))$('addBot').click()
+    if(hit('removeBot'))$('players').querySelector('.bot:last-child .removeBot')?.click()
+    if(hit('start'))startWithPad()
+  }else if(mode==='report'&&!podium.root.hidden){
+    if($('statistics').open){
+      if(hit('reportBack')||hit('details'))$('statistics').close()
+      return
+    }
+    if(hit('nextAward'))podium.root.querySelector('#skipReport:not([hidden]), #nextAward:not([hidden])')?.click()
+    if(hit('details')&&!$('details').hidden)$('details').click()
+    if(hit('reportBack')&&!$('reportBack').hidden)$('reportBack').click()
+    if(hit('again')&&!$('again').hidden)startWithPad()
+  }else if(self()&&active(state)&&!state.nextStageAt){
+    if(pad.x||pad.y||pad.fire||pad.zoom||pad.adjust)padAim(true)
+    if(mode==='play'&&pad.zoom)zoom()
+    if(range.gamepad)return pad
+  }
+}
+function startWithPad(){
+  unlock()
+  padAim(true)
+  send({type:'start'})
+}
 function render(t){
   requestAnimationFrame(render)
+  const pad=controller(t)
   if(document.hidden||!active(state)||!connected)return
   const p=self(),now=estimate(),countdown=state.phase==='countdown'
   const lock=Math.max(p?.cooldownUntil??0,missUntil)-now
@@ -369,13 +547,13 @@ function render(t){
   paintedTarget=targetAt(state.target,now)
   paintedAt=now
   const frame=paintedTarget===state.target?state:{...state,target:paintedTarget}
-  range.draw(frame,gun(),t,lock>0,id,!p)
-  if(range.shooting&&range.firstPerson&&state.stage===2)shoot()
+  range.draw(frame,gun(),t,lock>0,id,!p,pad)
+  if(pad?.fire||state.stage===2&&range.firstPerson&&(range.shooting||pad?.automatic))shoot()
 }
 requestAnimationFrame(render)
 function connect(){
   if(!party||stopping)return
-  const ws=socket=new WebSocket('ws://'+location.host+'/socket/aimgott')
+  const ws=socket=party.gameSocket(window)
   const timer=setTimeout(()=>ws.close(),7500)
   ws.onmessage=({data})=>{
     if(ws!==socket||stopping)return
