@@ -199,6 +199,7 @@ function receive(s){
  if(key!=infoKey){
   if(live)highlight(null)
   infoKey=key;prev='';$('hud').classList.toggle('dense',s.num>5)
+  $('hud').classList.toggle('compact',s.num>8)
   $('touch').classList.toggle('off',me<0||s.end||s.paused)
   document.body.classList.toggle('playing',live);$('lobby').hidden=live;$('hud').hidden=!live
   document.body.classList.toggle('paused',!!s.paused)

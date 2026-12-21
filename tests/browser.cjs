@@ -160,6 +160,8 @@ let host,guest,other,b
   await h.locator('#start:enabled').click()
   await g.locator('body.playing').waitFor()
   await h.locator('#table > *').nth(11).waitFor({state:'attached'})
+  assert(await h.locator('#ready').evaluate(el =>
+   el.getBoundingClientRect().bottom <= el.closest('#hud').getBoundingClientRect().bottom))
   await snap(guest,'kick');await snap(host,'kickhost')
   await guest.reload();await g.locator('body.playing').waitFor()
   await guest.setViewportSize({width:390,height:844})

@@ -247,7 +247,7 @@ function paintBackground(ctx, width, height, size) {
   ctx.fillStyle = "#9da28d";
   ctx.font = `800 ${7 * s}px monospace`;
   ctx.textAlign = "center";
-  ctx.fillText("ACHT KÄMPFER. EIN KÄFIG. DAGEBÄM!", cx, cy + ry + 20 * s);
+  ctx.fillText("ACHT ECKEN. EIN KÄFIG. DAGEBÄM!", cx, cy + ry + 20 * s);
   ctx.restore();
   return { cx, cy, rx, ry, fenceH, points, s };
 }
@@ -277,6 +277,7 @@ export function renderArena(ctx, state = {}, options = {}) {
   const { cx, cy, rx, ry, fenceH, points, s } = geometry;
   const toScreen = (x, y) => [cx + (x / size.rx) * rx, cy + (y / size.ry) * ry];
   const players = [...(state.players || [])].sort((a, b) => a.y - b.y);
+  const fighterScale = players.length > 8 ? s * Math.sqrt(8 / players.length) : s;
   // Floor effects and player markers are behind the sprites.
   for (const player of players) {
     const [x, y] = toScreen(player.x || 0, player.y || 0);
@@ -336,18 +337,19 @@ export function renderArena(ctx, state = {}, options = {}) {
   for (const player of players) {
     const [x, y] = toScreen(player.x || 0, player.y || 0),
       z = (player.z || 0) * 0.65 * s;
-    const spriteScale = s * (options.preview ? 1.05 : 0.94);
+    const spriteScale = fighterScale * (options.preview ? 1.05 : 0.94);
     drawFighter(ctx, player, x, y - z, spriteScale, time);
     if (player.hp <= 0) continue;
     const p = PALETTES[player.fighterId] || PALETTES.mcgregor;
     if (!options.preview) {
-      const yy = y - z - (player.fighterId === "bear" ? 153 : 128) * s;
+      const yy = y - z - (player.fighterId === "bear" ? 153 : 128) * fighterScale;
       const teamColor =
         state.mode === "teams" ? TEAM_COLORS[player.teamId] : null;
       const profileColor = globalThis.parent?.PARTY?.playerColor?.(player.id);
+      const name = player.bot ? player.name?.split(" · ").at(-1) : player.name;
       const label =
         (teamColor ? TEAM_NAMES[player.teamId] + " · " : "") +
-        (player.name || p.name).slice(0, 12);
+        (name || p.name).slice(0, 12);
       ctx.save();
       ctx.font = `700 ${9 * s}px "Arial", sans-serif`;
       ctx.textAlign = "center";
