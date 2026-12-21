@@ -6,7 +6,7 @@ import {createGame,view} from '../app/games/galaxy/index.mjs'
 import {recordRanks} from '../app/games/galaxy/race.mjs'
 import {score,playStep} from '../app/public/galaxy/score.js'
 import {attacks,catchup,levels,sabotageTarget,finaleDuration} from '../app/public/galaxy/rules.js'
-import {edgeMarkers,cameraOffset,animateArrows,interpolateBots} from '../app/public/galaxy/render.js'
+import {alongside,animateGhosts,edgeMarkers,cameraOffset,animateArrows,interpolateBots} from '../app/public/galaxy/render.js'
 import {EventEmitter} from 'node:events'
 import {PartySeries} from '../app/series.mjs'
 
@@ -436,6 +436,122 @@ test('new arrows, edge changes and resumed frames start at the current position'
   assert.equal(frame(1000,90,false),90)
   animateArrows(motion,[],1010)
   assert.equal(frame(1020,220,false),220)
+})
+test('opposite edges fade independently and reverse smoothly even with eleven simultaneous passes',()=>{
+  const rows=standings(match({},12)),[pilot,...others]=rows,motion={}
+  pilot.distance=100
+  function frame(now,gap){
+    for(const a of others)a.distance=pilot.distance+gap
+    const markers=edgeMarkers(rows,pilot,false,motion.pilots,{elapsed:motion.time==null?null:now-motion.time})
+    const moving=animateArrows(motion,markers,now)
+    const alpha=[]
+    for(const ahead of [true,false]){
+      const group=markers.filter(m=>m.ahead===ahead)
+      alpha.push(group[0]?.alpha??0)
+      for(const [i,m] of group.entries()){
+        assert.equal(m.alpha,group[0].alpha)
+        assert.ok(m.x>=0&&m.x+m.width<=464)
+        assert.equal(m.live,ahead?gap>0:gap<0)
+        if(i)assert.ok(group[i-1].x+group[i-1].width<m.x)
+      }
+    }
+    return [...alpha,moving]
+  }
+  assert.deepEqual(frame(0,4),[1,0,false])
+  assert.deepEqual(frame(50,-1),[1,0,true])
+  const [outgoing,incoming]=frame(125,-2)
+  assert.ok(outgoing<1&&outgoing>.5)
+  assert.equal(incoming,.5)
+  assert.deepEqual(frame(125,1),[outgoing,incoming,true])
+  const [back,leaving]=frame(140,1)
+  assert.ok(back>outgoing&&leaving<incoming)
+  assert.deepEqual(frame(400,1),[1,0,false])
+  assert.deepEqual(frame(420,0),[1,0,true])
+  assert.deepEqual(frame(550,0),[.5,0,true])
+  assert.deepEqual(frame(700,0),[0,0,false])
+  assert.equal(motion.pilots.size,0)
+  assert.deepEqual(frame(720,-3),[0,0,true])
+  assert.deepEqual(frame(870,-5),[0,1,false])
+})
+test('a brief split across a metre boundary keeps the ghost without flickering arrows',()=>{
+  const rows=standings(match()),[pilot,rival]=rows,ghostMotion={}
+  const frame=(now,distance)=>{
+    pilot.distance=distance
+    rival.distance=distance+.3
+    animateGhosts(ghostMotion,rows,pilot,now)
+    return edgeMarkers(rows,pilot,false,null,{now,ghostMotion}).length
+  }
+  assert.equal(frame(0,30.5),0)
+  assert.equal(frame(33,31.8),0)
+  assert.equal(frame(66,33.2),0)
+  assert.equal(frame(99,34.9),0)
+  assert.equal(frame(200,40.8),1)
+})
+test('equal HUD metres show living rivals in the same sector instead of border arrows',()=>{
+  const [pilot,rival]=standings(match())
+  pilot.distance=712.5
+  for(const bot of [-1,1]){
+    rival.bot=bot
+    for(const distance of [712,712.5,712.99]){
+      rival.distance=distance
+      assert.ok(alongside(rival,pilot))
+      assert.deepEqual(edgeMarkers([pilot,rival],pilot,false),[])
+    }
+    for(const distance of [711.99,713]){
+      rival.distance=distance
+      assert.ok(!alongside(rival,pilot))
+      assert.equal(edgeMarkers([pilot,rival],pilot,false)[0].ahead,distance>pilot.distance)
+    }
+  }
+  rival.distance=pilot.distance
+  assert.ok(!alongside(pilot,pilot))
+  for(const patch of [{stage:1},{sector:10},{dead:1}])assert.ok(!alongside({...rival,...patch},pilot))
+  assert.ok(!alongside(rival,{...pilot,dead:1}))
+})
+test('ghosts ease through brief ties, reverse from current opacity and clear on discontinuities',()=>{
+  const rows=standings(match({},3)),[pilot,a,b]=rows
+  const motion={}
+  const frame=ms=>animateGhosts(motion,rows,pilot,ms)
+  const alpha=p=>motion.pilots.get(p.slot)?.alpha??0
+  b.distance=2
+  assert.ok(frame(0))
+  assert.equal(alpha(a),0)
+  a.distance=1
+  frame(75)
+  assert.equal(alpha(a),.5)
+  assert.equal(alpha(b),0)
+  frame(100)
+  const peak=alpha(a)
+  assert.ok(peak>.5&&peak<1)
+  b.distance=0
+  frame(150)
+  const falling=alpha(a)
+  assert.ok(falling>0&&falling<peak)
+  a.distance=0
+  frame(151)
+  assert.ok(alpha(a)>falling&&alpha(a)-falling<.02)
+  assert.equal(frame(310),false)
+  assert.equal(alpha(a),1)
+  assert.equal(alpha(b),1)
+  a.distance=1
+  assert.ok(frame(540))
+  assert.equal(alpha(a),.5)
+  assert.equal(frame(670),false)
+  assert.equal(motion.pilots.has(a.slot),false)
+  assert.equal(alpha(b),1)
+  for(const patch of [{dead:1},{distance:180},{sector:1},{stage:1}]){
+    const time=motion.time
+    Object.assign(b,patch)
+    frame(time+20)
+    assert.equal(alpha(b),0)
+    Object.assign(b,{stage:0,sector:0,distance:0,dead:0})
+    frame(time+40)
+    frame(time+200)
+    assert.equal(alpha(b),1)
+  }
+  pilot.dead=1
+  frame(motion.time+20)
+  assert.equal(motion.pilots.size,0)
 })
 test('both borders order captions by horizontal position regardless of distance',()=>{
   const [pilot,a,b,c,d]=standings(match({},5))

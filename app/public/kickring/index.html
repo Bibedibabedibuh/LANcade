@@ -224,11 +224,12 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
  .playing #wide{top:8px;right:8px}
 }
 </style><link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="./anime.css">
 <script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="kickring">
 <div class="wrap">
-<header><canvas id="brand" width="912" height="114" aria-label="Kickring"></canvas>
+<header><div id="brand" aria-label="Kickring">KICK<span>RING</span></div>
 
 <nav><button id="sound" title="Ton"></button><button id="help" title="Regeln und Steuerung"></button></nav>
 </header>
@@ -301,4 +302,3 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 <div id="alert" hidden></div>
 <script src="/room-qr.js"></script>
 <script type="module" src="./ui.js"></script></body></html>
-

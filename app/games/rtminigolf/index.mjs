@@ -1,5 +1,5 @@
 import {Presentation,honors} from '../../presentation.mjs'
-import {match,step,shoot,giveUp,standings,result} from './match.mjs'
+import {match,step,shoot,place,giveUp,standings,result} from './match.mjs'
 import {HZ,tours} from '../../public/rtminigolf/courses.js'
 
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
@@ -74,7 +74,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
   function start(p,ws){
     if(closed||running()||p.ws!==ws||m&&session)return
     const roster=lineup().filter(q=>q.online)
-    if(roster.length<2)return send(ws,{type:'error',message:'Bitte mindestens einen Gast oder eine KI hinzufügen.'})
+    if(roster.length<2&&(session||!tours[tour].solo))return send(ws,{type:'error',message:'Bitte mindestens einen Gast oder eine KI hinzufügen.'})
     podium.stop()
     m=match(roster,++round,seconds,Math.random,{tour,contacts})
     epoch=clock();ticks=0
@@ -122,6 +122,10 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     if(msg.type==='clap'&&ball.done&&m.tick-(ball.clap??-400)>360){
       ball.clap=m.tick
       m.events.push({n:++m.serial,type:'clap',slot:ball.slot,t:m.tick})
+    }
+    if(msg.type==='place'){
+      place(m,ball,msg)
+      return // regular snapshots carry the selected position to the other players
     }
     if(!['shot','giveup'].includes(msg.type)||!Number.isSafeInteger(msg.seq)||msg.seq<=p.seq)return
     p.seq=msg.seq

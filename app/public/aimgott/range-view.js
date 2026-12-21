@@ -1,5 +1,7 @@
 import { Yard, ray } from './yard.js'
 import { drawWeapon } from './weapon.js'
+import { effect, sizeOf } from './perks.js'
+import { assist, itemLabel, vision } from './perk-view.js'
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 export const radiansPerCount=sensitivity=>sensitivity*.022*Math.PI/180
@@ -29,6 +31,59 @@ export function drawCrosshair(c,hit=false,locked=false,zoom=0,recoil=0){
 const el=id=>document.getElementById(id)
 const lv=[1,2.25,4.5]
 
+// Inverse of ray(). Aim coordinates are shared across screen sizes, camera
+// rotations and zoom levels. Never pin a remote sight to the viewport edge.
+export function projectAim(point,yaw,pitch,f){
+  const x=(point.x-.5)*2,y=(point.y-.5)*1.125
+  const z=Math.cos(yaw)+x*Math.sin(yaw)
+  const depth=Math.cos(pitch)*z+Math.sin(pitch)*y
+  if(depth<=0)return null
+  return {dx:f*(Math.cos(yaw)*x-Math.sin(yaw))/depth,
+    dy:f*(Math.cos(pitch)*y-Math.sin(pitch)*z)/depth}
+}
+
+function remoteSight(c,x,y,color){
+  c.save()
+  c.translate(Math.round(x),Math.round(y))
+  c.beginPath()
+  for(let i=0;i<4;i++){
+    c.moveTo(5,0);c.lineTo(11,0)
+    c.rotate(Math.PI/2)
+  }
+  c.lineCap='round'
+  c.lineWidth=4;c.strokeStyle='#081122df';c.stroke()
+  c.lineWidth=2;c.strokeStyle=color;c.stroke()
+  c.restore()
+}
+
+function hitBadge(c,name,color,age,dx,dy,w,h){
+  c.save()
+  c.translate(dx,dy)
+  c.globalAlpha=clamp((650-age)/200,0,1)
+  const spread=Math.min(1,age/300)
+  c.shadowColor='#081222';c.shadowBlur=3
+  c.strokeStyle=color;c.lineWidth=3
+  c.beginPath();c.arc(0,0,13+spread*10,0,2*Math.PI);c.stroke()
+  c.save()
+  c.globalAlpha*=1-spread
+  for(let i=0;i<12;i++){
+    c.rotate(Math.PI/6)
+    c.fillStyle=i%2?color:'#fff'
+    c.fillRect(20+spread*(i%2?38:24),-1,9,2)
+  }
+  c.restore()
+  c.font='800 '+(w<600?16:19)+'px "Barlow Condensed",sans-serif'
+  c.textAlign='center';c.textBaseline='middle'
+  const width=Math.min(w-16,218,Math.ceil(c.measureText(name).width)+28)
+  const left=clamp(-width/2,-w/2-dx+6,w/2-dx-width-6)
+  const top=(dy+h/2<74?32:-62)-spread*4
+  c.fillStyle='#081324f5';c.lineWidth=2
+  c.beginPath();c.roundRect(left,top,width,30,7);c.fill();c.stroke()
+  c.fillStyle=color
+  c.fillText(name,left+width/2,top+15,width-18)
+  c.restore()
+}
+
 export class RangeView {
   constructor(canvas){
     this.canvas=canvas
@@ -39,6 +94,8 @@ export class RangeView {
   }
   reset(){
     this.yaw=this.pitch=this.zoom=this.swayX=this.swayY=this.kick=0
+    this.driftX=this.driftY=this.offsetX=this.offsetY=0
+    this.impacts=[]
     this.lastShot=this.lastHit=-Infinity
     this.down.clear()
     this.lastTime=performance.now()
@@ -47,6 +104,7 @@ export class RangeView {
     this.keyboard=false
     this.gamepad=false
     this.lastCamera=null
+    this.sights=new Map()
     if(!this.yard)this.yard=new Yard(el('camera'))
   }
   get locked(){return document.pointerLockElement===this.canvas}
@@ -89,39 +147,49 @@ export class RangeView {
   }
   point(t,event){
     this.fit()
-    if(this.firstPerson)return ray(this.yaw,this.pitch-this.kick*this.recoil(t))
+    const yaw=this.yaw+this.driftX,pitch=this.pitch+this.driftY
+    if(this.firstPerson)return ray(yaw,pitch-this.kick*this.recoil(t),this.offsetX,this.offsetY)
     const rect=this.canvas.getBoundingClientRect()
     const dx=event.clientX-rect.left-this.w/2,dy=event.clientY-rect.top-this.h/2
     if(this.zoom&&Math.hypot(dx,dy)>this.scopeRadius)return
-    return ray(this.yaw,this.pitch,dx/this.f,dy/this.f)
+    return ray(yaw,pitch,dx/this.f,dy/this.f)
   }
   fire(t,gun){
     this.kick=({pistol:.016,m4:.011,ak:.017,awp:.036})[gun]
     this.lastShot=t
   }
-  marker(c,state,pitch,t){
-    const disc=state.target??state.lastHit
-    if(!disc)return
-    const x=(disc.x-.5)*2,y=(disc.y-.5)*1.125
-    const z=Math.cos(this.yaw)+x*Math.sin(this.yaw)
-    const depth=Math.cos(pitch)*z+Math.sin(pitch)*y
-    const dx=this.f*(Math.cos(this.yaw)*x-Math.sin(this.yaw))/depth
-    const dy=this.f*(Math.cos(pitch)*y-Math.sin(pitch)*z)/depth
-    if(!state.target){
-      if(this.hitID!==disc.id){this.hitID=disc.id;this.hitAt=t}
-      const age=(t-this.hitAt)/340
-      if(age>=1)return
-      c.save();c.translate(dx,dy)
-      c.globalAlpha=1-age
-      for(let i=0;i<15;i++){
-        c.rotate(2.4)
-        const distance=(16+age*55)*(.7+.4*Math.sin(i*8))
-        c.fillStyle=i%2?'#ffbf35':'#fffad1'
-        c.fillRect(distance,0,10*(1-age),3)
+  otherSights(c,state,pitch,id,dt){
+    if(state.phase!=='running'||state.nextStageAt)return
+    const step=1-Math.exp(-dt*30)
+    for(const p of state.players){
+      if(p.id===id)continue
+      if(!p.online||p.dnf||!p.aim||state.now-p.aim.at>850){
+        this.sights.delete(p.id)
+        continue
       }
-      c.restore()
-      return
+      const prev=this.sights.get(p.id)
+      const point=prev?{x:prev.x+(p.aim.x-prev.x)*step,y:prev.y+(p.aim.y-prev.y)*step}:p.aim
+      this.sights.set(p.id,point)
+      const pos=projectAim(point,this.yaw+this.driftX,pitch,this.f)
+      if(!pos||Math.abs(pos.dx)>this.w/2||Math.abs(pos.dy)>this.h/2)continue
+      if(this.zoom&&Math.hypot(pos.dx,pos.dy)>this.scopeRadius)continue
+      remoteSight(c,pos.dx,pos.dy,p.ink)
     }
+  }
+  marker(c,state,pitch){
+    while(this.impacts.length&&state.now-this.impacts[0].at>=650)this.impacts.shift()
+    for(const hit of this.impacts){
+      const pos=projectAim(hit,this.yaw+this.driftX,pitch,this.f)
+      if(!pos||Math.abs(pos.dx)>this.w/2||Math.abs(pos.dy)>this.h/2)continue
+      if(this.zoom&&Math.hypot(pos.dx,pos.dy)>this.scopeRadius)continue
+      const shooter=state.players.find(p=>p.id===hit.playerId)
+      if(shooter)hitBadge(c,shooter.name,shooter.ink,state.now-hit.at,pos.dx,pos.dy,this.w,this.h)
+    }
+    const disc=state.target
+    if(!disc)return
+    const point=projectAim(disc,this.yaw+this.driftX,pitch,this.f)
+    if(!point)return
+    const {dx,dy}=point
     // In the long lane the player must actually search, even while scoped.
     if(state.stage===3)return
     const f=this.zoom?this.scopeRadius/Math.hypot(dx,dy):
@@ -142,18 +210,44 @@ export class RangeView {
     this.fit()
     const {w,h,f,ctx:c}=this
     if(!w||!h)return
+    const player=state.players.find(p=>p.id===id&&!p.dnf)
+    if(this.firstPerson&&state.target&&effect(player,'magnet',state.now))assist(this,state.target,dt)
+    // In free aim, offset the sight and fire along its displayed ray.
+    // For taps and scoped views, move the scene under the point of aim.
+    const sway=effect(player,'sway',state.now)?state.now-player.debuff.start:0
+    const fade=sway?Math.min(1,(player.debuff.until-state.now)/350):0
+    const sx=.038*Math.sin(sway*.0051)*fade,sy=.024*Math.sin(sway*.0073)*fade
+    const free=this.firstPerson&&!this.zoom
+    this.offsetX=free?sx:0
+    this.offsetY=free?sy:0
+    this.driftX=free?0:sx
+    this.driftY=free?0:sy
     const recoil=this.recoil(t)
-    const pitch=this.pitch-(this.firstPerson?this.kick*recoil:0)
-    const transform='translateZ('+f+'px) rotateX('+(-pitch)+'rad) rotateY('+this.yaw+'rad)'
+    const yaw=this.yaw+this.driftX,pitch=this.pitch+this.driftY-(this.firstPerson?this.kick*recoil:0)
+    this.centerAim=ray(yaw,pitch,this.offsetX,this.offsetY)
+    const transform='translateZ('+f+'px) rotateX('+(-pitch)+'rad) rotateY('+yaw+'rad)'
     if(transform!==this.lastCamera){
       el('world').style.perspective=f+'px'
       this.yard.camera.style.transform=transform
       this.lastCamera=transform
     }
-    this.yard.show(state.target,state.stage,state.map)
+    const preview=state.preview?.until>state.now?state.preview:null
+    this.yard.show(state.target,state.stage,state.map,state.extra,sizeOf(state.target,player,state.now),preview)
     this.yard.placePlayers(state.players,id,w/h)
     c.clearRect(0,0,w,h)
     this.scopeRadius=Math.min(w,h)*.475
+    if(state.extra){
+      const pos=projectAim(state.extra,yaw,pitch,f)
+      if(pos&&Math.abs(pos.dx)<w/2&&Math.abs(pos.dy)<h/2){
+        const r=f*.49*sizeOf(state.extra)/state.extra.depth
+        itemLabel(c,state.extra.kind,w/2+pos.dx,h/2+pos.dy,r,w,h)
+      }
+    }
+    c.save()
+    c.translate(w/2,h/2)
+    this.otherSights(c,state,pitch,id,dt)
+    c.restore()
+    vision(c,w,h,player,state.now)
     if(!this.zoom&&!spectator){
       c.save()
       if(!this.firstPerson)c.translate(0,h*.085)
@@ -180,7 +274,8 @@ export class RangeView {
       c.fillStyle='#fff';c.font='700 18px Barlow';c.textAlign='center'
       c.fillText('ZOOM '+this.zoom+'×',0,-r*.77)
     }
-    this.marker(c,state,pitch,t)
+    this.marker(c,state,pitch)
+    c.translate(this.offsetX*f,this.offsetY*f)
     if(this.firstPerson&&!spectator)drawCrosshair(c,t-this.lastHit<210,locked,this.zoom,recoil)
     c.restore()
   }

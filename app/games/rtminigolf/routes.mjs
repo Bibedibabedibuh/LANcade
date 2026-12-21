@@ -36,16 +36,26 @@ function graph(c){
     if(n<.001||inside(c,x+u/n,y+v/n))continue
     nodes.push({x:x-.01*u/n,y:y-.01*v/n,d:Infinity})
   }
+  // Dijkstra runs backwards from the cup. Never link the two docks by line of sight.
+  for(const ch of c.channels??[]){
+    const entry={x:ch.x,y:ch.y,d:Infinity}
+    nodes.push(entry,{...ch.out,d:Infinity,entry})
+  }
   const unseen=new Set(nodes)
   while(unseen.size){
     const p=[...unseen].reduce((a,b)=>a.d<b.d?a:b)
     unseen.delete(p)
+    if(p.entry)p.entry.d=Math.min(p.entry.d,p.d+distance(p,p.entry))
     for(const q of unseen)if(p.d+distance(p,q)<q.d&&visible(c,p,q))q.d=p.d+distance(p,q)
   }
   return nodes.sort((a,b)=>a.d-b.d)
 }
 const paths=courses.map(graph)
 export function remaining(hole,p){
+  if(p.transit){
+    const out=courses[hole].channels[p.transit.index].out
+    return Math.round(distance(p,out)+remaining(hole,out))
+  }
   let best=Infinity
   for(const q of paths[hole]){
     if(q.d>best)break

@@ -18,7 +18,7 @@ export function match(roster,{map=0,duration=180,wind=5}={},seed=123){
   for(const [slot,user] of roster.entries()){
     const x=(slots[slot]+.5)*W/n
     const p={...user,slot,color:user.profileColor||colors[slot],x,y:surface(g,x),vx:0,vy:0,tilt:0,dir:0,
-      hp:100,energy:100,jump:0,shield:0,absorb:0,regen:0,special:null,cd:Array(weapons.length).fill(0),lock:0,safe:0,dead:0,
+      hp:100,energy:100,jump:0,shield:0,absorb:0,regen:0,special:null,reserve:[],cd:Array(weapons.length).fill(0),lock:0,safe:0,dead:0,
       angle:x<W/2?52:128,goal:x<W/2?52:128,power:68,weapon:0,since:null,foam:2,
       kills:0,assists:0,losses:0,self:0,score:0,earth:0,airHits:0,long:0,shots:0,
       seq:0,last:0,think:Math.floor(random()*38),moveUntil:0,damage:new Map()}
@@ -48,7 +48,7 @@ export function act(g,p,key){
   const m=muzzle(p,g.L,p.power)
   if(w===3){if(p.foam===2)p.cd[w]=t+360;p.foam--}
   else p.cd[w]=t+weapons[w].delay
-  if(w>=4){p.special=null;p.weapon=0}
+  if(w>=4){p.special=p.reserve.shift()??null;p.weapon=0}
   p.lock=t+54;p.safe=t;p.shots++
   p.vx-=m.vx*.05
   g.shots.push({...m,id:++g.serial,owner:p.slot,w,born:t,origin:p.x,angle:p.angle,power:p.power})
@@ -261,7 +261,7 @@ export function tick(g){
   for(const b of g.shots)fly(g,b,live,hits)
   g.shots=live
   if(hits.length||g.zones.some(z=>z.w===NAPALM&&(t-z.start)%30===0))resolve(g,hits)
-  settle(g);foamTick(g);supplies(g,event)
+  settle(g);foamTick(g)
   for(const p of g.players){
     if(p.dnf||p.dead)continue
     const old=p.y
@@ -277,6 +277,7 @@ export function tick(g){
       }
     }
   }
+  supplies(g,event)
   if(t>=g.end)g.done=true
 }
 export function result(players){

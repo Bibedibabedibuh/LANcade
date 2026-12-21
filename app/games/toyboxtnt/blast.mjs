@@ -66,7 +66,10 @@ export function hits(s){
       }
       continue
     }
-    if(f&&!p.dnf&&s.grid[k]!=='X'&&protect(s,p))continue
+    if(f&&!p.dnf&&s.grid[k]!=='X'){
+      if(s.t>=p.shield)s.events.push({kind:'hit',slot:p.slot,t:s.t})
+      if(protect(s,p))continue
+    }
     const sources=f?.sources.filter(a=>a.until>s.t)||[]
     const own=sources.some(a=>a.owner===p.slot)
     if(own)p.self++

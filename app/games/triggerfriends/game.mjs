@@ -15,14 +15,14 @@ function spawn(s,p,index,first=false){
     sliding:0,recover:0,collect:null,brain:{next:0},hit:-100,lastShot:-100})
   reset(p)
 }
-export function match(roster,seed){
+export function match(roster,seed,arena=0){
   let bits=seed
   const random=()=>((bits=Math.imul(bits,1664525)+1013904223>>>0)/4294967296)
-  const map=workshop(widthFor(roster.length))
-  const s={map,seed,random,t:-180,phase:'play',shots:[],events:[],serial:0,
+  const map=workshop(widthFor(roster.length),arena)
+  const s={map,arena,seed,random,t:-180,phase:'play',shots:[],events:[],serial:0,
     doors:map.doors.map(()=>0),open:0,broken:0,boxes:map.crates.map(()=>40),blocks:solids(map),
     pads:map.plates.map(([x,y,k])=>({x,y,k,at:0})),used:map.starts.map(()=>0)}
-  const order=(map.starts.length===12?[0,1,2,3,4,5,6,10,11,7,8,9]:map.starts.map((_,i)=>i)).slice(0,roster.length)
+  const order=(!arena&&map.starts.length===12?[0,1,2,3,4,5,6,10,11,7,8,9]:map.starts.map((_,i)=>i)).slice(0,roster.length)
   for(let i=order.length-1;i>0;i--){
     const j=Math.floor(random()*(i+1))
     ;[order[i],order[j]]=[order[j],order[i]]
@@ -304,7 +304,7 @@ export function tick(s){
 const round=n=>Math.round(n*1000)/1000
 // Never send occluded coordinates, aim, inventory, sound cues or a shot's owner.
 export function view(s,viewer){
-  const {t,phase,seed,broken,open}=s,done=phase==='finished'
+  const {t,phase,seed,broken,open,arena}=s,done=phase==='finished'
   const visible=q=>!viewer||viewer.alive&&sees(s.blocks,viewer,q)
   const players=s.players.map(p=>{
     const {id,name,avatar,level,score,kills,deaths,dnf}=p
@@ -319,12 +319,12 @@ export function view(s,viewer){
     return {...row,x:round(p.x),y:round(p.y),a:round(p.a),hp:p.hp,k:p.bag[p.slotGun].k,
       shield:p.shield,hit:p.hit,shot:p.lastShot,loading:p.loading,spin:!!p.spin,slide:p.sliding,walk:!!(p.vx||p.vy)}
   })
-  if(done)return {phase,seed,t,players}
+  if(done)return {phase,seed,t,arena,players}
   const shots=s.shots.filter(visible).map(q=>[round(q.x),round(q.y),q.k,round(Math.atan2(q.dy,q.dx)),q.end,q.id])
   const events=s.events.filter(e=>e.end
     ?visible(e)&&visible(e.end)&&clear(s.blocks,e,e.end)
     :visible(e)||viewer&&e.audience===viewer.slot)
     .map(e=>[e.id,e.t,e.kind,round(e.x),round(e.y),e.k,round(e.a),...e.end?[round(e.len)]:[]])
   const pads=s.pads.map(q=>visible(q)?[q.at-t<=60?q.k:-1,q.at]:null)
-  return {phase,seed,t,broken,open,players,shots,events,pads}
+  return {phase,seed,t,arena,broken,open,players,shots,events,pads}
 }

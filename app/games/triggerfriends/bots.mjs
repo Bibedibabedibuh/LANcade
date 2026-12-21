@@ -3,7 +3,7 @@ import {dist,clear,sees,fits,solids,weapons} from '../../public/triggerfriends/r
 // Half-field navigation grid. The doors open on approach. Rebuild only when a crate breaks.
 export function navigation(s){
   if(s.nav?.broken===s.broken)return s.nav
-  const blocks=solids(s.map,s.broken,3),width=s.map.W*2,n=width*s.map.H*2
+  const blocks=solids(s.map,s.broken,-1),width=s.map.W*2,n=width*s.map.H*2
   const free=new Uint8Array(n),point=k=>({x:(k%width)/2,y:Math.floor(k/width)/2})
   for(let k=0;k<n;k++){
     const {x,y}=point(k)

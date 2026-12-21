@@ -27,9 +27,9 @@ const cards=[...document.querySelectorAll('[data-game]')]
 cards.sort((a,b)=>titles[a.dataset.game].localeCompare(titles[b.dataset.game],'de'))
 document.querySelector('#series').after(...cards)
 function inviteGame(url){
+  if(url.searchParams.get('spiel')==='bombenstimmung')url.searchParams.set('spiel','toyboxtnt')
   if(url.searchParams.get('spiel')==='kabelsalat')url.searchParams.set('spiel','cableclash')
   if(url.searchParams.get('spiel')==='duesenchaos')url.searchParams.set('spiel','jetpackjumble')
-  if(url.searchParams.get('spiel')==='bombenstimmung')url.searchParams.set('spiel','toyboxtnt')
   return url.searchParams.get('spiel')
 }
 function requested(){
@@ -90,6 +90,14 @@ function updatePictures(users){
   }
 }
 const party=window.PARTY={
+  // The room and its lobby card share the same title, capacity and unlettered art.
+  gameInfo(id){
+    const card=cards.find(el=>el.dataset.game===id)
+    if(!card)return
+    const canvas=card.querySelector('.art canvas')
+    return {title:titles[id],genre:genres[id],range:card.dataset.playerRange,
+      wallpaper:id==='thronewars'?'/thronewars/kronland/kronland.webp':'/'+canvas.id+'.webp'}
+  },
   // Match this document's party socket to its game frames, even after
   // reconnects. A second tab shares the cookie, but gets its own tag.
   tabProtocol:'lancade.'+crypto.getRandomValues(new Uint32Array(4)).join('.'),
@@ -111,6 +119,7 @@ const party=window.PARTY={
   get session(){return !!state?.series},
   get name(){return me?.name},get host(){return me?.host},
   get url(){
+    if(location.protocol==='https:')return ''
     const origin=!me?.host?location.origin+'/':wifiRunning()?wifiOrigin:state?.chosen
     return origin?origin+(game?'?spiel='+game:''):''
   },
@@ -123,7 +132,6 @@ const party=window.PARTY={
     return qrData
   },
   invite(){
-    if(me?.host&&wifiRunning())return openWifi()
     renderQr();show('invite')
   },
   back(){back()}
@@ -137,6 +145,8 @@ function send(data){
   if(socket?.readyState!==1){toast('Verbindung wird wiederhergestellt …');return}
   socket.send(JSON.stringify(data))
 }
+const inviteUI=window.createInvites({send,openGame,copy,titles,show})
+const chat=window.createLobbyChat({send,connected:()=>socket?.readyState===1,player:id=>state?.users.find(p=>p.id===id)})
 
 const wifiErrors={
   PROTECTION:'Windows konnte den Zugriff auf den Host-PC nicht ausreichend einschränken. Das Party-WLAN bleibt aus.',
@@ -165,7 +175,6 @@ function updateWifi(message){
   const {phase,ip,error}=message, previous=wifiPhase, dialog=$('#wifiDialog')
   wifiPhase=phase
   wifiOrigin=phase==='on'?'http://'+ip+':'+location.port+'/':''
-  if(wifiRunning()&&$('#invite').open)$('#invite').close()
   const ready=phase==='on', stopping=phase==='stopping', failed=phase==='failed'
   dialog.dataset.phase=phase
   $('#wifiStart span').textContent=ready?'WLAN-Codes':phase==='starting'?'WLAN startet …':stopping?'WLAN endet …':'Party-WLAN starten'
@@ -313,9 +322,11 @@ function renderQr(){
   $('#wifiJoined').hidden=!joined
   $('#wifiJoined').textContent=joined?'✓ '+joined+(joined===1?' Gast':' Gäste')+' in der Lobby':''
   $('#wifiActions').hidden=!me.host||!up
-  $('#inviteStartWifi').hidden=!me.host||!up||active
-  $('#status span').textContent=!up?'Verbinde …':active?'Party-WLAN':!url?'Kein LAN':'Verbunden'
-  $('#status').classList.toggle('bad',!up||!url)
+  $('#inviteStartWifi').hidden=!me.host||!up||(active&&!ready)
+  $('#inviteStartWifi span').textContent=ready?'WLAN-Codes anzeigen':'Party-WLAN starten'
+  const remote=location.protocol==='https:'
+  $('#status span').textContent=!up?'Verbinde …':remote?'HTTPS':active?'Party-WLAN':!url?'Kein LAN':'Verbunden'
+  $('#status').classList.toggle('bad',!up||!url&&!remote)
   for(const id of ['#miniQr','#bigQr']){
     const node=$(id);node.hidden=!qr
     if(qr&&node.getAttribute('src')!==qr)node.src=qr
@@ -327,14 +338,15 @@ function renderQr(){
     $('#wifiLink').textContent=url
   }
   $('#noLan').hidden=!!qr
-  $('#noLan').textContent=active?'Bitte warten …':'Kein privates LAN gefunden'
+  $('#noLan').textContent=remote?'QR-Code nur vor Ort':active?'Bitte warten …':'Kein privates LAN gefunden'
   $('#invites p').textContent=active?ready?'Im Party-WLAN scannen.':'Party-WLAN wird umgestellt …':!qr?'Party-WLAN starten oder LAN verbinden.':me.host?'Eigenes LAN · ohne Party-Schutz':'Im selben WLAN den Code scannen.'
   for(const id of ['#smallCopy','#copyLink']){
     $(id).hidden=!url
     $(id+' b').textContent=url?.replace('http://','').replace(/\/$/,'')||''
   }
-  $('#inviteTitle').textContent=game?titles[game]+' beitreten':'Der Party beitreten'
-  $('#inviteText').textContent=qr?me.host?'Diesen Code nur im vertrauten LAN nutzen. Der Schutz des Party-WLANs gilt dort nicht.':'Im selben WLAN scannen oder die Adresse im Browser öffnen.':'Starte das Party-WLAN oder verbinde den Host-PC mit einem privaten LAN.'
+  $('#inviteText').textContent=qr?'Mit dem Smartphone im selben LAN oder WLAN scannen.':remote?'Der interne QR-Code ist nur vor Ort verfügbar.':'Verbinde den Host-PC mit einem LAN oder starte das Party-WLAN.'
+  if(remote)$('#invites p').textContent='Nutze für weitere Geräte den HTTPS-Link unter „Einladen“.'
+  inviteUI.render({game,state,me,url})
   const select=$('#network')
   const origins=me.host&&!active?state.origins||[]:[]
   select.hidden=$('#networks').hidden=origins.length<2
@@ -591,6 +603,7 @@ $('#readyToggle').onclick=()=>{
 $('#audience').onclick=()=>show('rosterDialog')
 function enter(id,watch=false){
   if(!Object.hasOwn(titles,id)||game)return
+  chat.close()
   brawler.stop()
   window.BrawlAudio.setLobby(false)
   clearTimeout(toastTimer);$('#toast').hidden=true
@@ -692,8 +705,7 @@ async function copy(value=party.url){
     if(!ok){prompt('Link zum Kopieren',value);return}
   }
   if($('#invite').open){
-    $('#inviteText').textContent='Link kopiert!'
-    setTimeout(renderQr,1800)
+    inviteUI.feedback('Link kopiert!')
   }else toast('Link kopiert!')
 }
 $('#network').onchange=e=>send({type:'network',url:e.target.value})
@@ -720,17 +732,17 @@ $('#readLicences').onclick=async()=>{
   catch{text.textContent='Lizenzen konnten nicht geladen werden.'}
 }
 $('#other').onclick=()=>show('joinParty')
-$('#addressForm').onsubmit=e=>{
+$('#addressForm').onsubmit=async e=>{
   e.preventDefault()
   try{
-    const s=$('#server').value.trim().replace(/^http:\/\//i,'')
-    const url=new URL('http://'+s)
-    const h=url.hostname
-    if(!/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)\d+(?:\.\d+){1,2}$/.test(h)||url.username||url.password)throw Error()
-    const to=new URL('http://'+h+':'+(url.port||8787))
-    if(Object.hasOwn(titles,inviteGame(url)))to.search=url.search
+    const {partyAddress}=await import('/invite-address.js')
+    const url=partyAddress($('#server').value)
+    const to=new URL(url.origin)
+    const id=inviteGame(url)
+    if(Object.hasOwn(titles,id))to.searchParams.set('spiel',id)
+    if(url.searchParams.get('zuschauen')==='1')to.searchParams.set('zuschauen','1')
     location.assign(to.href)
-  }catch{$('#invalid').textContent='Bitte eine gültige private IPv4-Adresse eingeben.'}
+  }catch{$('#invalid').textContent='Bitte eine interne IPv4-Adresse oder eine öffentliche HTTPS-Adresse mit IPv4 eingeben.'}
 }
 for(const el of document.querySelectorAll('dialog:not(#roomLoad)')){
   const dismiss=()=>{if(el.id!=='who'||me?.name)el.close()}
@@ -746,7 +758,8 @@ $('#cancel').onclick=()=>$('#confirm').close()
 function connect(){
   if(pageHidden||socket?.readyState<2)return
   clearTimeout(reconnect)
-  const ws=socket=new WebSocket('ws://'+location.host+'/socket/party',party.tabProtocol)
+  const scheme=location.protocol==='https:'?'wss://':'ws://'
+  const ws=socket=new WebSocket(scheme+location.host+'/socket/party',party.tabProtocol)
   ws.onopen=()=>{lastPong=Date.now()}
   ws.onmessage=e=>{
     if(socket!==ws)return
@@ -756,10 +769,13 @@ function connect(){
       brawler.frame(m)
     }else if(m.type==='me'){
       me=m
+      chat.identify(me)
       if(me.name)party.keys.profile(me.name,me.keyProfile)
       if(!me.host)forgetWifi()
       if(me.name&&$('#who').open)$('#who').close()
       if(up)render()
+    }else if(['chat','chatHistory','chatError'].includes(m.type)){
+      chat.receive(m)
     }else if(m.type==='dashboard'||m.type==='dashboardError'){
       dashboardUI.update(m,me)
     }else if(m.type==='wifi'&&me?.host){
@@ -775,6 +791,10 @@ function connect(){
       render()
       // Reissue a lost request once the new party socket has a fresh snapshot.
       if(opening&&opening.socket!==ws)requestEntry()
+    }else if(m.type==='gameInvite'){
+      if(!opening&&!game)inviteUI.receive(m,state)
+    }else if(m.type==='inviteStatus'){
+      inviteUI.status(m)
     }else if(m.type==='confirmStart'&&me.host&&state?.series?.key===m.key){
       confirmChoice('Ohne alle starten?',m.missing.join(', ')+' – noch nicht im Spielraum. Wer zu spät kommt, kann diese Runde verpassen.',
         'Trotzdem starten',()=>send({type:'series',action:'confirmStart',key:m.key,request:m.request}))
@@ -792,6 +812,8 @@ function connect(){
   ws.onclose=e=>{
     if(socket!==ws||pageHidden)return
     dashboardUI.offline()
+    inviteUI.offline()
+    chat.offline()
     brawler.stop()
     forgetWifi()
     if(e.code===4003){location.reload();return}
@@ -820,4 +842,3 @@ import('./mouse.js').then(({setupMouse})=>{
   if(frame?.contentDocument?.readyState==='complete')party.mouse.attach(frame)
 })
 skyline($('#skyline'));covers();connect()
-

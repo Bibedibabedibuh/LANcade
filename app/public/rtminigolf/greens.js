@@ -1,5 +1,5 @@
 import {W,H} from './courses.js'
-import {structures} from './obstacles.js'
+import {structures,quay,moorings} from './obstacles.js'
 
 // One static relief at a time, independent of the animation and camera.
 let cached,layer
@@ -41,9 +41,13 @@ export function green(c){
       g.fillRect(a,b,1+rand()*4,rand()*2)
     }
   }
-  const [light,dark,wood,red,gold]=palettes[c.theme]
+  const [light,dark,wood,red,gold]=c.channels?['#aaca67','#438757','#794029','#c78141','#ffdc99']:palettes[c.theme]
   const paper='#fff0c7',ink='#442b28'
   const outline=path(c.edges[0])
+  if(c.channels){
+    outline.addPath(path(c.edges[1]))
+    moorings(g)
+  }
   if(c.lagoon)outline.addPath(path(c.edges[c.lagoon]))
   g.save()
   g.shadowColor='#182839a0';g.shadowBlur=19;g.shadowOffsetX=6;g.shadowOffsetY=16
@@ -114,8 +118,11 @@ export function green(c){
   stroke(outline,gold,5)
   g.restore()
   const [tx,ty]=c.tee
-  g.setLineDash([7,7]);stroke(path([tx-41,ty-44,tx+41,ty-44,tx+41,ty+44,tx-41,ty+44]),paper+'b5',3);g.setLineDash([])
-  for(let i=1;i<c.structureStart;i++){
+  if(c.channels)quay(g,c,outline)
+  else{
+    g.setLineDash([7,7]);stroke(path([tx-41,ty-44,tx+41,ty-44,tx+41,ty+44,tx-41,ty+44]),paper+'b5',3);g.setLineDash([])
+  }
+  for(let i=c.channels?2:1;i<c.structureStart;i++){
     if(i===c.lagoon)continue
     const points=c.edges[i],base=path(points)
     g.save()
@@ -128,6 +135,16 @@ export function green(c){
       paint(base,gradient(x-r,y,x+r,y,gold,red,wood));stroke(base,ink,3)
       for(const [size,color] of [[.85,paper],[.70,wood],[.62,gold],[.45,red],[.25,gold]]){
         g.beginPath();g.arc(x,y,r*size,0,Math.PI*2);g.fillStyle=color;g.fill()
+      }
+      if(c.channels){
+        // A tarred bollard, braided hawser and sunlit cast-iron cap.
+        g.beginPath();g.arc(x,y,.88*r,0,Math.PI*2)
+        g.lineWidth=r*.16;g.strokeStyle='#e2b974';g.stroke()
+        g.lineWidth=r*.12;g.setLineDash([1.5,4]);g.strokeStyle='#925026';g.stroke();g.setLineDash([])
+        for(const [size,dy,color] of [[.73,0,'#1b2c33'],[.56,-.1,'#774630'],[.64,-.23,'#18272a'],[.58,-.32,'#d79855'],[.56,-.36,'#34444b']]){
+          g.beginPath();g.arc(x,y+r*dy,r*size,0,Math.PI*2);g.fillStyle=color;g.fill()
+        }
+        g.beginPath();g.arc(x,y-.36*r,r*.46,3.35,4.87);g.lineWidth=3;g.strokeStyle='#9eabb0';g.stroke()
       }
       g.restore()
     }else if(points[1]!==points[3]){

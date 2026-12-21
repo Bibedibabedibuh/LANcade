@@ -96,6 +96,7 @@ async function run(){
     else await h.evaluate(id=>window.wsTest.send(JSON.stringify(id==='jetoni'?
       {cmd:'start',round:window.lastFrame.round,minutes:3,startCash:20}:{type:'start'})),id)
     await watch.waitForFunction(id=>window.rooms[id].phase==='running',id)
+    await h.locator('.lc-wall').waitFor({state:'hidden',timeout:7500})
     const previous=await w.evaluate(()=>window.numFrames)
     await w.waitForFunction(n=>window.numFrames>=n+2,previous)
     if(id==='jetoni')assert(await w.evaluate(()=>lastFrame.watch&&!lastFrame.notes.length&&!lastFrame.loans.length))

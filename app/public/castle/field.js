@@ -1,9 +1,13 @@
 import {heroColor,range,mapFor,blocked,distance,radius,buildings,onRoad,crossroad,castRange,roles,settings} from './rules.js'
 import {Motion,towerMotion} from './motion.js'
 import {tileLayer} from './tiles.js'
+import {CELL,buildSite} from './rules.js'
+import {same} from './selection.js'
+import {gate,overview} from './overview.js'
+import {clouds,weather} from './weather.js'
 import {bone,splatter,debris} from './gore.js'
 const palettes=[
- ['#53843c','#7ea64e','#386936','#a6bd60','#654528','#c49355','#e7c480',''],
+ ['#508637','#8eb547','#305b2e','#d1d96c','#654528','#c49355','#e7c480',''],
  ['#a7c7d7','#d6e5ec','#7fa1b8','#f4faff','#546068','#8f9dad','#e1e7e6','saturate(.4) brightness(1.3) hue-rotate(95deg)'],
  ['#414858','#5a556c','#303244','#90799b','#2d2130','#877469','#b8a087','hue-rotate(185deg) saturate(.5) brightness(.65)'],
  ['#483336','#634037','#2c2230','#ff6727','#251c24','#87543c','#d99159','sepia(.7) saturate(3) brightness(.67)'],
@@ -83,7 +87,7 @@ function terrain(map,land){
  decor.sort((a,b)=>a.y-b.y)
  const trees=make(units.width,units.height),tc=trees.getContext('2d')
  tc.filter=filter||'none';tc.drawImage(units,0,0)
- return (c,{left=0,top=0,w=W,h=H}={},groundEffects)=>{
+ return (c,{left=0,top=0,w=W,h=H}={},groundEffects,overviewOnly=false)=>{
   const visible=(x,y,r)=>x+r>=left&&x-r<=left+w&&y+r>=top&&y-r<=top+h
   c.save()
   c.beginPath();c.rect(0,0,W,H);c.clip()
@@ -104,27 +108,23 @@ function terrain(map,land){
     }
    }else if(land===5)bone(c,x,y,.5)
   }
-  for(const {x,y,angle} of arrows){
+  if(!overviewOnly)for(const {x,y,angle} of arrows){
    if(!visible(x,y,24))continue
    c.save();c.translate(x,y);c.rotate(angle)
-   for(const [width,col] of [[10,'#4e1715a1'],[5,map.link?'#a8fff1':'#ff8364']])path(c,[{x:-7,y:-12},{x:7,y:0},{x:-7,y:12}],width,col)
+   for(const [width,col] of [[10,'#352012b0'],[5,'#ffed9a']])path(c,[{x:-7,y:-12},{x:7,y:0},{x:-7,y:12}],width,col)
    c.restore()
   }
   for(const {x,y,k,w:size} of decor){
    if(!visible(x,y,size))continue
    oval(c,x,y,size*.55,'#17101c72');sprite(c,trees,k,x,y,size)
   }
+  if(overviewOnly){c.restore();return}
   for(const line of map.paths){
    const {x,y}=line[0]
    if(!visible(x,y,65))continue
-   if(map.roads){
-    oval(c,x,y,61,'#10173d',1);oval(c,x,y,51,'#155dff',1,10);oval(c,x,y,41,'#77e9ff',1,3)
-    for(let j=0;j<12;j++)oval(c,x+Math.cos(j*Math.PI/6)*52,y+Math.sin(j*Math.PI/6)*52,3,'#daffff',1)
-   }else{
-    oval(c,x,y,56,'#340b26',1);oval(c,x,y,46,'#aa293d',1,7);oval(c,x,y,36,'#ffb233',1,3)
-   }
+   oval(c,x,y+34,56,'#15132688')
+   gate(c,x,y,98)
   }
-  if(map.roads)oval(c,map.end.x,map.end.y,98,'#65ff85',.56,6)
   if(visible(map.end.x,map.end.y,175))fort(c,map.end)
   c.restore()
  }
@@ -136,42 +136,9 @@ function background(config){
  return cached.draw
 }
 export function preview(canvas,config){
- const c=canvas.getContext('2d'),map=mapFor(config.layout)
+ const map=mapFor(config.layout)
  canvas.toggleAttribute('data-route',!!map.roads)
- if(map.roads){
-  const lobby=canvas.id==='preview',height=canvas.height,width=lobby?height*map.W/map.H:canvas.width
-  c.fillStyle='#101828';c.fillRect(0,0,canvas.width,height)
-  c.save();c.scale(width/map.W,height/map.H)
-  background(config)(c)
-  for(const line of map.roads)path(c,line,34,'#e13936')
-  for(const line of map.paths){
-   const {x,y}=line[0]
-   oval(c,x,y,68,'#2364ff',1);oval(c,x,y,68,'#c7eeff',1,12)
-  }
-  oval(c,map.end.x,map.end.y,81,'#21cf56',1);oval(c,map.end.x,map.end.y,81,'#d7ffba',1,12)
-  c.restore()
-  if(lobby){
-   const tall=map.H>map.W*2
-   c.fillStyle='#ffdc96';c.font=tall?'bold 34px Georgia':'bold 25px Georgia'
-   c.fillText(settings.layout[1][config.layout],width+14,49,canvas.width-width-26)
-   c.font='600 24px Segoe UI'
-   for(const [i,[col,name]] of [['#498aff',map.paths.length===1?'Portal':'Portale'],['#ff6458','Weg'],['#41df78','Schloss']].entries()){
-    oval(c,width+26,95+i*45,10,col,1)
-    c.fillStyle='#edeef4';c.fillText(name,width+48,103+i*45)
-   }
-   c.fillStyle='#b8c5d6';c.font='23px Segoe UI';c.fillText(config.layout===6?'Osttor':'Südtor',width+14,253)
-  }
-  return
- }
- c.save();c.scale(canvas.width/map.W,canvas.height/map.H)
- background(config)(c)
- if(canvas.id==='preview'){c.restore();return}
- for(const line of map.paths){
-  path(c,line,35,'#ffd18188')
-  oval(c,line[0].x,line[0].y,57,'#ff6243',1)
- }
- oval(c,map.end.x,map.end.y,97,'#ffe692',1)
- c.restore()
+ overview(canvas,map,background(config),units,settings.layout[1][config.layout])
 }
 function label(c,text,x,y,tint='#fff5cf',font=15){
  c.font='bold '+font+'px Segoe UI';c.textAlign='center';c.lineWidth=3;c.strokeStyle='#120e12'
@@ -186,6 +153,8 @@ export class Field{
   this.canvas=canvas;this.mini=mini;this.ctx=canvas.getContext('2d');this.config=config
   this.map=mapFor(config.layout);this.terrain=background(config)
   this.motion=new Motion()
+  this.poses=new Map()
+  this.reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const tall=this.map.H>this.map.W*2
   mini.height=tall?324:144;mini.width=Math.round(mini.height*this.map.W/this.map.H)
   mini.parentElement?.classList.toggle('tall',tall)
@@ -223,6 +192,28 @@ export class Field{
    }else this.fx.push({...f,start:this.time})
   }
  }
+ grid(c,t,mode){
+  const build=mode?.type==='build'
+  const firstX=Math.floor(this.left/CELL),firstY=Math.floor(this.top/CELL)
+  const xEnd=Math.ceil((this.left+this.w)/CELL),yEnd=Math.ceil((this.top+this.h)/CELL)
+  if(build&&(this.gridTeam!==t||this.gridType!==mode.i)){
+   this.gridTeam=t;this.gridType=mode.i;this.cells=new Map()
+  }
+  for(let row=firstY;row<yEnd;row++)for(let col=firstX;col<xEnd;col++){
+   const x=col*CELL,y=row*CELL,odd=(col+row)%2
+   if(!build){
+    if(odd){c.fillStyle='#1517270d';c.fillRect(x,y,CELL,CELL)}
+    continue
+   }
+   const key=row*256+col
+   if(!this.cells.has(key))this.cells.set(key,!!blocked(this.map,t,{x:x+CELL/2,y:y+CELL/2},mode.i))
+   const bad=this.cells.get(key)
+   c.fillStyle=bad?(odd?'#82253870':'#b3344259'):(odd?'#3cc86644':'#e0ff9a42')
+   c.fillRect(x,y,CELL,CELL)
+   c.lineWidth=1;c.strokeStyle=bad?'#ff8b777d':'#dfffadb0'
+   c.strokeRect(x+.5,y+.5,CELL-1,CELL-1)
+  }
+ }
  drawStains(c,now){
   while(this.stains.length&&now-this.stains[0].start>=15000)this.stains.shift()
   c.save()
@@ -250,13 +241,27 @@ export class Field{
   c.imageSmoothingEnabled=false
   c.setTransform(this.scale,0,0,this.scale,-this.left*this.scale,-this.top*this.scale)
   const {W,H}=this.map
-  this.terrain(c,this,()=>this.drawStains(c,now))
+  this.terrain(c,this,()=>{
+   this.drawStains(c,now)
+   if(!this.reduced.matches)clouds(c,this,now)
+   if(mode?.type!=='build')this.grid(c,t,mode)
+  })
+  if(mode?.type==='build')this.grid(c,t,mode)
+  this.poses.clear()
   const {end}=this.map
+  if(selected?.kind==='castle')oval(c,end.x,end.y,102,'#adff66',.55,4)
+  if(selected?.kind==='portal'){
+   const p=this.map.paths[selected.id][0]
+   oval(c,p.x,p.y,67,'#ffc251',1,4)
+  }
   meter(c,end.x,end.y+47,125,t.hp/this.config.base,'#7ae647')
   for(const b of t.buildings){
    const {x,y}=b,r=range(b,t)
    if(b.boost)oval(c,x,y,40,'#ffb84c',.55,4)
-   if(selected===b.id&&r)oval(c,x,y,r,'#ffe899bb',1,2)
+   if(same(selected,'buildings',b.id)){
+    oval(c,x,y,40,'#adff66',.55,4)
+    if(r)oval(c,x,y,r,'#ffe899bb',1,2)
+   }
    oval(c,x,y,33,'#130d1480')
    const size=67+b.level*2
    if(b.time){
@@ -289,7 +294,10 @@ export class Field{
    }
    c.restore()
   }
-  if(hero.goal&&!hero.buildQueue.length)oval(c,hero.goal.x,hero.goal.y,14,'#effe96',.6,3)
+  if(same(selected,'heroes',hero.id)){
+   if(hero.goal&&!hero.buildQueue.length)oval(c,hero.goal.x,hero.goal.y,14,'#effe96',.6,3)
+   for(const order of hero.waypoints)oval(c,order.goal.x,order.goal.y,10,'#effe96',.6,2)
+  }
   for(const a of t.mobs)if(a.aim){
    const {x,y,time}=a.aim
    oval(c,x,y,105,'#ff36183d',1);oval(c,x,y,105,'#ff9b62',1,3)
@@ -300,16 +308,19 @@ export class Field{
   const drawUnit=(a,kind)=>{
    const old=this.prev.get(a.id)||a,dx=a.x-old.x,dy=a.y-old.y
    const x=old.x+dx*alpha,y=old.y+dy*alpha
-   const player=kind===0,enemy=kind===1,own=a.id===hero.id
+   const player=kind===0,enemy=kind===1,marked=same(selected,['heroes','mobs','pets'][kind],a.id)
    const tint=player?heroColor(a):a.boss?'#ffd633':a.elite?'#ff8b38':'#ff4141'
    if(a.dead){
+    if(marked)oval(c,x,y,30,'#adff66',.5,4)
     label(c,'✝',x,y,'#ffe5c0',35);label(c,a.name+' · '+Math.ceil(a.dead),x,y+16,tint)
     return
    }
    const size=player?68:a.boss?98:a.elite?57:46
    const py=y-(enemy&&a.k===4?15+Math.sin(now*.006+a.id)*6:0)
    oval(c,x,y,size*.48,'#150c189e')
-   if(player||a.boss||a.elite)oval(c,x,y,size*.48,tint,.48,own?4:2)
+   this.poses.set(a.id,{x,y:py})
+   if(player||a.boss||a.elite)oval(c,x,y,size*.48,tint,.48,2)
+   if(marked)oval(c,x,py,size*.56,enemy?'#ff6249':'#adff66',.5,4)
    if(a.guard||a.stun)oval(c,x,py-15,size*.63,'#9bfbffab',1,3)
    c.globalAlpha=a.hidden?.25:1
    this.motion.unit(c,animation,a,kind,x,py,size,alpha,now)
@@ -345,7 +356,7 @@ export class Field{
    }
   }
   if(mode&&this.pointer){
-   const p=this.pointer
+   const p=mode.type==='build'?buildSite(this.pointer):this.pointer
    if(mode.type==='build'){
     const ok=!blocked(this.map,t,p,mode.i)
     if(ok){
@@ -353,13 +364,16 @@ export class Field{
      path(c,[hero.buildQueue.at(-1)??hero,p],2,'#fffac7b0')
      c.setLineDash([])
     }
-    oval(c,p.x,p.y,buildings[mode.i][3]||38,ok?'#dbff86':'#ff4444',1,3)
+    c.strokeStyle=ok?'#dbff86':'#ff4444';c.lineWidth=4
+    c.strokeRect(p.x-CELL/2,p.y-CELL/2,CELL,CELL)
+    if(buildings[mode.i][3])oval(c,p.x,p.y,buildings[mode.i][3],c.strokeStyle,1,2)
     c.globalAlpha=.76;sprite(c,towers,mode.i,p.x,p.y,70);c.globalAlpha=1
    }else if(mode.type==='cast'){
     oval(c,hero.x,hero.y,castRange(hero),'#fffac798',1,2)
     oval(c,p.x,p.y,radius(hero.k,mode.i),distance(hero,p)<=castRange(hero)?'#9aeaff':'#ff4444',1,3)
    }
   }
+  if(!this.reduced.matches)weather(c,this,now)
   const m=this.mini.getContext('2d')
   const sx=this.mini.width/W,sy=this.mini.height/H
   m.drawImage(this.miniBack,0,0)

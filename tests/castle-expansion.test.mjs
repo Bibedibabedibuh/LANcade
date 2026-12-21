@@ -102,7 +102,7 @@ test('Bardin stärkt das Team, Pionier verstärkt Angriffstürme',()=>{
  assert.ok(p.hp>10&&p.mp>15&&a.record.healing>0)
  b.command('0',{type:'cast',i:2});assert.ok(p.beat>0)
  b.command('1',{type:'build',i:0,x:850,y:740})
- for(let i=0;i<35;i++)b.step()
+ for(let i=0;i<38;i++)b.step()
  const tower=t.buildings[0]
  assert.ok(range(tower,t)>220)
  b.command('1',{type:'cast',i:1});assert.equal(tower.boost,5)
@@ -115,7 +115,7 @@ test('Händler prüft Besitz, Tauschpreis, Slots, Tod und Spezialisierung',()=>{
  const equip=i=>b.command('0',{type:'equip',b:1,i})
  equip(1);assert.equal(h.gear[0],null)
  b.command('0',{type:'build',i:15,x:850,y:740})
- for(let i=0;i<55;i++)b.step()
+ for(let i=0;i<58;i++)b.step()
  equip(1);assert.equal(h.gold,155)
  assert.ok(equip(1));assert.ok(equip(6))
  equip(0);assert.equal(h.gold,70)

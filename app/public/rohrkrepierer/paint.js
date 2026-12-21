@@ -1,4 +1,5 @@
-import {W,H,G,ax,rad,clamp,surface,foamY,bed,muzzle,charge,weapons,ground,NAPALM,NUKE,BOUNCE,STRIKE} from './rules.js'
+import {W,H,G,ax,clamp,surface,foamY,bed,muzzle,charge,weapons,ground,NAPALM,NUKE,BOUNCE,STRIKE} from './rules.js'
+import {vehicle} from './vehicle.js'
 const ink='#041221',ice='#ddffff',mint='#73ffde',gold='#ffd27c'
 function shape(c,d,fill,edge,width=1){
   const p=new Path2D(d)
@@ -71,8 +72,8 @@ function land(c,g,texture){
   }
   c.restore()
 }
-export function tank(c,p,L,t,own=false){
-  const color=p.color,scale=L/40
+export function tank(c,p,L,t,own=false,reduced=false,size=L){
+  const scale=L/40
   c.save();c.translate(p.x,p.y-4*scale);c.scale(scale,scale)
   c.lineJoin='round'
   if(t>=0&&(p.shield>t||p.safe>t)){
@@ -86,36 +87,7 @@ export function tank(c,p,L,t,own=false){
     }
     glow(c,-13,-23,18,'#b7ffff88');c.restore()
   }
-  const bounce=Math.max(0,1-(t-(p.fired??-100))/11)
-  const rim=own?'#f0ffff':'#09101e'
-  c.save();c.rotate(p.tilt||0)
-  c.translate(0,bounce*1.6)
-  shape(c,'M-21 -6L-14 -14H9L19 -10 21 -4 16 2H-15Z',color,rim,own?3:2)
-  shape(c,'M-20 -7L-11 -7 -6 -13 8 -12 16 -9 -12 -9Z','#fff8')
-  shape(c,'M-16 -9L-4 -9 -9 -5H-17Z','#0008')
-  box(c,-18,-5,36,9,4.5,'#021021',color)
-  for(let i=-2;i<=2;i++){
-    const x=i*6.7
-    orb(c,x,-.6,2.85,'#38455a','#b1c2d6',.55)
-    orb(c,x,-.6,1.35,ink,color,.5)
-    orb(c,x+Math.sin(p.x/3)*1.8,-.6+Math.cos(p.x/3)*1.8,.46,ice)
-  }
-  box(c,11,-9,6,2,1,ice)
-  glow(c,14,-8,8,color+'99')
-  c.restore()
-  c.translate(0,-11.6)
-  c.save();c.rotate(-rad(p.angle));c.translate(-bounce*5,0)
-  box(c,3,-2.4,25,4.8,1,grad(c,-2,2,ice,'#40526b',ink),rim)
-  box(c,22,-2.8,7,5.6,.7,color,ink)
-  box(c,27,-2.4,2,4.8,.4,ink,ice)
-  box(c,5,-3.3,9,6.6,1,color,ink)
-  if(bounce>0)glow(c,30,0,16*bounce,'#fff4bf')
-  c.restore()
-  shape(c,'M-11 4L-8 -4 2 -7 10 -3 13 4Z',grad(c,-7,4,ice,color,color,'#23304a'),rim,own?1.8:1)
-  shape(c,'M-8 -3L2 -6 -1 -2 -5 2H-10Z','#0005')
-  box(c,-3,-2,9,3.8,1,ink)
-  box(c,-1,-1.5,6,1.6,.5,ice)
-  glow(c,2,0,6,color+'77')
+  vehicle(c,p,t,own,reduced,size)
   c.restore()
 }
 function zone(c,g,z,t,reduced){
@@ -242,6 +214,13 @@ function supply(c,a,t){
   label(c,'?',0,7,14,ink)
   c.restore()
 }
+// Overscan the distant panorama so it moves more slowly than the terrain.
+export function backdrop(view,reduced){
+  const extra=reduced?0:.24*(1-view.w/W)
+  const x=-.24*view.x
+  const height=clamp((view.y+view.h/2)/H,0,1)
+  return {x:reduced?0:x,y:-H*extra*(.06+.38*height),w:W*(1+extra),h:H*(1+extra)}
+}
 export function painter(canvas){
   const c=canvas.getContext('2d')
   const layer=()=>{const el=document.createElement('canvas');el.width=W*1.5;el.height=H*1.5;const ctx=el.getContext('2d');ctx.scale(1.5,1.5);return ctx}
@@ -257,7 +236,10 @@ export function painter(canvas){
       land(rockLayer,g,tex.canvas);lastTerrain=g.rev
     }
     c.fillStyle=ink;c.fillRect(0,0,W,H)
-    if(bg[map].naturalWidth)c.drawImage(bg[map],0,0,W,H)
+    if(bg[map].naturalWidth){
+      const sky=backdrop(view,options.reduced)
+      c.drawImage(bg[map],sky.x,sky.y,sky.w,sky.h)
+    }
     const sx=canvas.width/view.w,sy=canvas.height/view.h
     c.setTransform(sx,0,0,sy,-view.x*sx,-view.y*sy)
     c.drawImage(rockLayer.canvas,0,0,W,H)
@@ -299,10 +281,10 @@ export function painter(canvas){
     const labels=[]
     for(const p of [...g.players.filter(p=>p!==focus),...(focus?[focus]:[])]){
       if(p.dead||p.dnf)continue
-      tank(c,p,L,t,p===focus)
+      tank(c,p,L,t,p===focus,options.reduced,L*sx)
       if(options.poster)continue
       const own=focus===p
-      let y=p.y-L*.85-15
+      let y=Math.min(p.y-L*.85-15,muzzle(p,L,0).y-18)
       while(labels.some(a=>Math.abs(p.x-a.x)<35&&Math.abs(y-a.y)<19))y-=20
       labels.push({x:p.x,y})
       const name=own&&!options.watch?'DU':String(p.slot+1)

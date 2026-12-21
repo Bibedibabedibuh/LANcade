@@ -1,4 +1,4 @@
-// Local host. Check the ten pre-game screens in a desktop window and on a phone.
+// Check the common setup controls in a desktop window and on a phone.
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const path=require('node:path')
@@ -29,7 +29,7 @@ async function run(){
     await host.setViewportSize({width:1366,height:768})
     await host.click('[data-game='+game+'] .enter')
     const frame=host.frameLocator('#game iframe')
-    if(game==='jetoni')await frame.locator('#lan').click()
+    if(game==='jetoni')await frame.locator('#training').waitFor()
     const start=frame.locator(game==='dagebaem'?'#playBtn':game==='jetoni'?'#start,#lobby':'#start')
     await start.first().waitFor()
     for(const [width,height] of [[1366,768],[390,844],[844,390]]){
@@ -48,8 +48,8 @@ async function run(){
           font:style.fontFamily,fill:style.backgroundColor,size:style.fontSize,
           heading:title&&getComputedStyle(title).borderLeftColor}
       })
-      // Throne Wars deliberately overrides the two theme tokens in its setup panel.
-      const [font,accent]=game==='thronewars'?['Georgia','rgb(255, 218, 121)']:['Barlow Condensed','rgb(120, 255, 209)']
+      // The room setup uses common controls even when the match has its own theme.
+      const [font,accent]=['Barlow Condensed','rgb(120, 255, 209)']
       if(info.overflow>1||info.x<0||info.right>width||info.y<0||info.bottom>info.height+1||
          !info.font.includes(font)||info.size!=='19px'||info.fill!==accent||info.heading!==info.fill)
         errors.push({game,width,info})

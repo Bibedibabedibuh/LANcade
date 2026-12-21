@@ -209,13 +209,22 @@ export function onRoad(map,p,r=58){
   return distance(p,{x:a.x+dx*u,y:a.y+dy*u})<r
  }))
 }
+export const CELL=64
+export const buildSite=p=>({x:Math.floor(p.x/CELL)*CELL+CELL/2,y:Math.floor(p.y/CELL)*CELL+CELL/2})
+export const workPoint=(map,p)=>({x:p.x,y:p.y+(p.y+55<map.H?42:-42)})
+export function groundBlock(map,p){
+ if(!inside(p,map)||p.x<CELL/2||p.y<CELL/2||p.x>map.W-CELL/2||p.y>map.H-CELL/2)return 'Zu nah am Kartenrand'
+ if(distance(map.end,p)<120||onRoad(map,p,80)||map.link&&Math.abs(p.x-map.link[0].x)<80&&p.y>=map.link[0].y&&p.y<=map.link[1].y)return 'Burg und Wege freihalten'
+}
 export function blocked(map,t,p,k){
- if(!inside(p,map)||p.x<34||p.y<45||p.x>map.W-34||p.y>map.H-25)return 'Zu nah am Kartenrand'
- if(distance(map.end,p)<105||onRoad(map,p)||crossroad(map,p))return 'Burg und Wege freihalten'
+ if(!inside(p,map))return 'Zu nah am Kartenrand'
+ p=buildSite(p)
+ const unsuitable=groundBlock(map,p)
+ if(unsuitable)return unsuitable
  function conflict(sites){
   for(const b of sites){
    if(k>=13&&b.k===k)return 'Im Team bereits vorhanden'
-   if(distance(b,p)<62)return 'Bauplatz belegt'
+   if(b.x===p.x&&b.y===p.y)return 'Bauplatz belegt'
    if(support(k)&&support(b.k)&&distance(b,p)<170)return 'Unterstützungstürme brauchen 170 Abstand'
   }
  }

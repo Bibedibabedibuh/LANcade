@@ -7,11 +7,66 @@ import {createRound,advance,input,rank,step} from '../app/games/cableclash/simul
 import {createGame} from '../app/games/cableclash/index.mjs'
 import {enqueue,move,canDrop,respawns} from '../app/games/cableclash/board.mjs'
 import {forecast} from '../app/games/cableclash/bots.mjs'
+import {Motion,cablePose} from '../app/public/cableclash/renderer.js'
 import {PartySeries} from '../app/series.mjs'
 import {Dashboard} from '../app/dashboard.mjs'
 
 const random=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const humans=Array.from({length:12},(_,i)=>({id:'person-'+i,name:'Test '+i,avatar:i}))
+test('Kopf, Kabelmuster und Ende bewegen sich über das gesamte Schrittintervall',()=>{
+  const prev={id:1,body:[24,23,22,21],dir:0}
+  const p={id:1,body:[25,24,23,22],dir:0}
+  for(const interval of [121,200,278]){
+    const motion=new Motion()
+    motion.set({round:1,tick:0,interval},0)
+    motion.set({round:1,tick:1,interval},interval)
+    for(let i=0;i<=20;i++){
+      const {t}=motion.sample(interval+interval*i/20)
+      const pose=cablePose(p,prev,20,t)
+      const x=4.5*44+44*i/20
+      assert.ok(Math.abs(pose.points[0][0]-x)<1e-6)
+      assert.ok(Math.abs(pose.marks[0].point[0]-(x-44))<1e-6)
+      assert.ok(Math.abs(pose.points.at(-1)[0]-(x-132))<1e-6)
+    }
+  }
+})
+test('Frühe Pakete, Wertungsupdates, Tempowechsel und Neuanfang',()=>{
+  const m=new Motion()
+  const frame=(tick,interval=200,round=1)=>({tick,interval,round})
+  m.set(frame(0),0)
+  m.set(frame(1),200)
+  m.set(frame(1),310)
+  assert.equal(m.sample(350).t,.75)
+  m.set(frame(2,150),390)
+  assert.equal(m.sample(396).state.tick,1)
+  assert.equal(m.sample(396).t,.98)
+  assert.equal(m.sample(400).t,0)
+  assert.ok(Math.abs(m.sample(475).t-.5)<.02)
+  m.set(frame(3,150),560)
+  assert.ok(m.sample(560).t>0)
+  assert.equal(m.sample(900).t,1)
+  m.set(frame(6),1000)
+  assert.equal(m.sample(1000).old,null)
+  m.set(frame(7,200,2),1200)
+  assert.equal(m.sample(1200).old,null)
+})
+test('Kurven folgen der Spur, Wachstum hält das Ende und der Abwurf trennt genau drei Glieder',()=>{
+  const prev={id:1,body:[26,25,24,23,22,21,20],dir:0}
+  const p={id:1,body:[46,26,25,24,23,22,21],dir:1}
+  const pose=cablePose(p,prev,20,.25)
+  assert.deepEqual(pose.points[0],[6.5*44,1.75*44])
+  assert.equal(pose.headAngle,Math.PI/4)
+  const next=cablePose({...p,body:[66,46,26,25,24,23,22]},p,20,.5)
+  assert.deepEqual(next.marks[0].point,[6.5*44,2*44])
+  const growth=cablePose({...p,body:[...p.body,20]},prev,20,.75)
+  assert.deepEqual(growth.points.at(-1),[22,66])
+  assert.equal(growth.released,undefined)
+  const drop=cablePose({...p,body:p.body.slice(0,4)},{...prev,warn:true},20,.5)
+  assert.equal(drop.released,23)
+  assert.deepEqual(drop.points.at(-1),[4*44,66])
+  const spawn=cablePose(p,{...prev,body:[]},20,.1)
+  assert.deepEqual(spawn.points[0],[6.5*44,2.5*44])
+})
 function board(lines){
   const n=lines.length
   const s=createRound(humans.slice(0,n),{},random(17))

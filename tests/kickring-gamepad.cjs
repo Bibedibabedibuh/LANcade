@@ -216,9 +216,21 @@ async function main(){
  await h.tap(12)
  await h.tap(14)
  await h.el('minutes [data-value="60"].active').waitFor()
- await h.el('bottom.gamepad .padHints b').waitFor()
+ // The shared setup screen hides the footer until kick-off.
+ await h.el('minutes.padFocus').waitFor()
+ await h.el('roster .mine .ace').waitFor()
+ await h.el('pitch').evaluate(async canvas=>{
+  for(const [name,columns,rows] of [['aces',4,3],['volley',1,1]]){
+   const img=new Image()
+   img.src=new URL('./'+name+'.webp',canvas.ownerDocument.baseURI)
+   await img.decode()
+   if(name==='aces'&&(img.naturalWidth!==columns*400||img.naturalHeight!==rows*400))throw Error('Incorrect portrait atlas')
+  }
+ })
  await h.input({buttons:[0]})
  await h.el('hud').waitFor()
+ await h.el('bottom.gamepad .padHints b').waitFor()
+ await h.el('table .mine .ace').waitFor()
  await wait(150)
  assert(!h.sent.some(m=>m.a),'holding Anpfiff must not trigger the combined action')
  await h.input()

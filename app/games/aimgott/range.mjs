@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { Extras, applyItem, botSpread } from './extras.mjs';
+import { contains, defaultRules, effect, sizeOf } from '../../public/aimgott/perks.js';
 import { cooldown, DISTANCES, radiusX, radiusY, targetAt } from '../../public/aimgott/geometry.js';
 
 export const CAPACITY = 12;
@@ -9,6 +11,22 @@ const FIELDS = {
   3: {left: .18, top: .23, width: .64, height: .285, slot: 9000, period: 5700, dx: .026, dy: .042},
 };
 const PATTERNS = ['horizontal', 'arch', 'vertical'];
+const COLORS = ['#52dfff', '#ffbc48', '#ff72bc', '#a990ff', '#44ebbc', '#ff795e',
+  '#d6f661', '#639bff', '#ff97ec', '#fff48a', '#7bff91', '#eeeeff'];
+function playerColors(roster) {
+  const taken = new Set();
+  const colors = roster.map(({profileColor}) => {
+    if (typeof profileColor !== 'string' || !/^#[a-f0-9]{6}$/i.test(profileColor)) return;
+    const color = profileColor.toLowerCase();
+    if (taken.has(color)) return;
+    taken.add(color);
+    return color;
+  });
+  const free = COLORS.filter(color => !taken.has(color));
+  return colors.map(color => color ?? free.shift());
+}
+
+const validPoint = (x, y) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1;
 // Times in ms, spread in target radii. Tracking lag matters most on fast passes.
 export const BOT_LEVELS = [
   {reaction: 1150, variation: 750, retry: 600, spread: 1.65, lag: 115},
@@ -17,11 +35,12 @@ export const BOT_LEVELS = [
 ];
 
 export function makeLobby(roster, now) {
+  const colors = playerColors(roster);
   return {
     phase: 'lobby', roundId: '', now, startAt: 0, endAt: 0,
     leg: 1, stage: 1, nextStageAt: 0, winners: [],
-    players: roster.map(({id, name, avatar, online, side, botLevel}) => ({
-      id, name, avatar, online, botLevel, side: side === 't' ? 't' : 'ct',
+    players: roster.map(({id, name, avatar, online, side, botLevel}, i) => ({
+      id, name, avatar, online, botLevel, color: colors[i], aim: null, side: side === 't' ? 't' : 'ct',
       score: 0, kills: 0, bestMs: null, cooldownUntil: 0, dnf: false,
     })),
     number: 0, target: null, lastHit: null, places: [],
@@ -93,11 +112,16 @@ function nextTarget(stage, remaining, previous, shownAt, random, motion) {
 // Reveal the target and its fresh ID together. An earlier slot's shot
 // cannot be reused, even if the new target appears at the same position.
 export class ShootingRange {
-  constructor(roster, now, random = Math.random) {
+  constructor(roster, now, random = Math.random, mode = 'classic', custom = defaultRules()) {
     this.random = random;
     const startAt = now + COUNTDOWN;
     this.state = {...makeLobby(roster, now), phase: 'countdown', roundId: randomUUID(),
-      startAt, endAt: startAt + LIMIT};
+      mode, goal: mode === 'classic' ? 3 : 5, specials: [], startAt, endAt: startAt + LIMIT};
+    if (mode === 'custom') {
+      this.state.custom = custom;
+      this.state.goal = custom.goal;
+    }
+    if (mode !== 'classic' && (mode !== 'custom' || custom.enabled.length)) this.extras = new Extras(this.state, random);
     this.boundary = startAt;
     this.nextAt = Infinity;
     this.remainingDepths = [];
@@ -113,8 +137,34 @@ export class ShootingRange {
     const leaders = active.filter(p => p.kills === best);
     s.winners.push(best && leaders.length === 1 ? leaders[0].id : null);
     s.target = null;
+    this.pending = null;
+    this.extras?.finish(s);
+    for (const p of s.players) p.aim = null;
     this.nextAt = Infinity;
-    this.boundary = s.nextStageAt = at + BREAK;
+    this.boundary = s.nextStageAt = at + (s.unlock ? 4600 : BREAK);
+  }
+
+  aim(id, {roundId, leg, x, y}, now) {
+    const s = this.state;
+    if (s.phase !== 'running' || s.nextStageAt || roundId !== s.roundId || leg !== s.leg || !validPoint(x, y)) return;
+    const p = s.players.find(p => p.id === id);
+    if (!p?.online || p.dnf || p.botLevel != null || (p.aim && now - p.aim.at < 40)) return;
+    p.aim = {x, y, at: now};
+  }
+
+  prepareTarget() {
+    const s = this.state;
+    const motion = s.leg % 2 === 0 ? movement(s.stage, this.pattern++, this.random) : undefined;
+    const t = nextTarget(s.stage, this.remainingDepths, this.previous, this.nextAt, this.random, motion);
+    if (s.extra && Math.abs(t.x - s.extra.x) < .22) t.x = s.extra.x < .5 ? .68 : .32;
+    return t;
+  }
+
+  preview(id) {
+    const s = this.state;
+    if (!this.pending || !effect(s.players.find(p => p.id === id && !p.dnf), 'wall', s.now)) return;
+    const {x, y, depth} = this.pending;
+    return {x, y, depth, until: this.nextAt};
   }
 
   // Return true for a change that should be broadcast between regular frames.
@@ -122,6 +172,7 @@ export class ShootingRange {
     const s = this.state;
     if (s.phase === 'finished') return false;
     s.now = Math.max(s.now, now);
+    for (const p of s.players) if (p.aim && s.now - p.aim.at > 850) p.aim = null;
     if (s.now < s.startAt) return false;
     let changed = false;
     // Always advance from the scheduled boundary so delayed ticks do not
@@ -138,6 +189,7 @@ export class ShootingRange {
           return true;
         }
         s.leg++;
+        this.extras?.begin(s, at);
         s.stage = Math.ceil(s.leg / 2);
         if (s.leg % 2 === 1) this.remainingDepths = [];
         this.pattern = 0;
@@ -151,19 +203,31 @@ export class ShootingRange {
       s.phase = 'running';
       s.number++;
       s.target = null;
+      this.pending = null;
       this.nextAt = at + 650 + Math.floor(this.random() * 1001);
       this.boundary = Math.min(s.endAt, at + FIELDS[s.stage].slot);
     }
-    if (s.now < this.nextAt) return changed || (!!s.target && this.fireBots());
+    if (this.extras?.tick(this, BOT_LEVELS)) changed = true;
+    if (s.nextStageAt) return changed;
+    if (s.now < this.nextAt) {
+      if (!this.pending && this.nextAt - s.now <= 500 && s.players.some(p => effect(p, 'wall', s.now))) {
+        this.pending = this.prepareTarget();
+        changed = true;
+      }
+      return changed || (!!s.target && this.fireBots());
+    }
+    const previewed = !!this.pending;
+    s.target = this.pending ?? this.prepareTarget();
+    s.target.shownAt = s.now;
+    this.pending = null;
     this.nextAt = Infinity;
-    const motion = s.leg % 2 === 0 ? movement(s.stage, this.pattern++, this.random) : undefined;
-    s.target = nextTarget(s.stage, this.remainingDepths, this.previous, s.now, this.random, motion);
     // Replace all pending attempts on reveal, including retries for the last plate.
     this.botShots = this.bots.map(player => {
       const skill = BOT_LEVELS[player.botLevel];
       const delay = skill.reaction + this.random() * skill.variation;
-      const aimTime = delay * (1 + s.target.depth / 160 + (motion ? .18 : 0));
-      return {player, skill, at: Math.max(s.now + aimTime, player.cooldownUntil)};
+      const headStart = previewed && effect(player, 'wall', s.now) ? 400 : 0;
+      const aimTime = Math.max(130, delay * (1 + s.target.depth / 160 + (s.target.motion ? .18 : 0)) - headStart);
+      return {player, skill, from: player.aim, start: s.now, at: Math.max(s.now + aimTime, player.cooldownUntil)};
     }).sort((a, b) => a.at - b.at);
     return true;
   }
@@ -172,11 +236,21 @@ export class ShootingRange {
     const s = this.state;
     let fired = false;
     for (const attempt of this.botShots) {
-      if (attempt.at > s.now) break;
       const {player, skill} = attempt;
+      if (attempt.at > s.now || player.cooldownUntil > s.now) {
+        // Visual tracking uses the scheduled reaction time, never an extra
+        // random roll that could change the bot's shot or the next target.
+        const from = attempt.from ?? {x: .5, y: .5};
+        const to = targetAt(s.target, s.now - skill.lag);
+        const u = Math.min(1, (s.now - attempt.start) / (attempt.at - attempt.start));
+        const ease = u * u * (3 - 2 * u);
+        player.aim = {x: from.x + (to.x - from.x) * ease, y: from.y + (to.y - from.y) * ease, at: s.now};
+        continue;
+      }
       const t = targetAt(s.target, s.now - this.random() * skill.lag);
       const angle = this.random() * 2 * Math.PI;
-      const error = this.random() * skill.spread * (1 + t.depth / 450);
+      const error = this.random() * skill.spread * (1 + t.depth / 450) * botSpread(player,s.now)
+        * (effect(player,'magnet',s.now) ? .55 : 1);
       const result = this.shoot(player.id, {
         roundId: s.roundId, targetId: t.id,
         x: t.x + Math.cos(angle) * error * radiusX(t.depth),
@@ -184,6 +258,8 @@ export class ShootingRange {
       });
       if (result === 'hit') return true;
       fired = true;
+      attempt.from = player.aim;
+      attempt.start = s.now;
       attempt.at = Math.max(player.cooldownUntil, s.now + skill.retry * (1 + this.random()));
     }
     if (fired) this.botShots.sort((a, b) => a.at - b.at);
@@ -194,26 +270,34 @@ export class ShootingRange {
     const s = this.state;
     if (s.phase !== 'running' || s.nextStageAt || roundId !== s.roundId ||
         (aimAt !== undefined && !Number.isFinite(aimAt)) ||
-        !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return;
+        !validPoint(x, y)) return;
     const p = s.players.find(player => player.id === id);
     if (!p?.online || p.dnf || s.now < p.cooldownUntil) return;
     // Only the visual sample may rewind. Arrival order, score, cooldown
     // and reaction time always use the server clock.
     const at = Math.min(s.now, Math.max(s.now - FRAME_GRACE, aimAt ?? s.now));
-    const t = targetAt(s.target, at);
+    const extra = s.extra && s.extra.id === targetId;
+    const t = targetAt(extra ? s.extra : s.target, at);
     // A null ID is a deliberate shot at an empty range. Late packets for
     // claimed or expired targets are harmless and carry no penalty.
     if (targetId !== null && (!t || targetId !== t.id)) return;
+    p.aim = {x, y, at: s.now};
     p.cooldownUntil = s.now + cooldown(s.stage, p.side);
-    if (!t || targetId === null ||
-        Math.hypot((x - t.x) / radiusX(t.depth), (y - t.y) / radiusY(t.depth)) > 1) return 'miss';
+    if (!t || targetId === null || !contains(t, {x,y}, sizeOf(t,p,s.now))) return 'miss';
     const ms = Math.round(s.now - t.shownAt);
+    if (extra) {
+      const result = applyItem(s, p, t.kind, this.random);
+      s.lastHit = {id:t.id, x:t.x, y:t.y, depth:t.depth, playerId:id, at:s.now, ms, item:t.kind, ...result};
+      s.extra = null;
+      if (p.kills >= s.goal) this.finishLeg(s.now);
+      return 'hit';
+    }
     p.score++;
     p.kills++;
     p.bestMs = Math.min(p.bestMs ?? Infinity, ms);
     this.previous = s.lastHit = {id: t.id, x: t.x, y: t.y, depth: t.depth, playerId: id, at: s.now, ms};
     s.target = null;
-    if (p.kills === 3) this.finishLeg(s.now);
+    if (p.kills >= s.goal) this.finishLeg(s.now);
     else this.boundary = s.now;
     return 'hit';
   }

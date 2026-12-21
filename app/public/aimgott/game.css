@@ -136,6 +136,68 @@ kbd{font:700 14px Barlow,sans-serif;background:#253750;color:white;box-shadow:0 
 #maps #mapChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 #panel #maps button{position:relative;height:clamp(60px,8.5vh,88px);padding:0 2px 4px;display:flex;align-items:end;justify-content:center;background:linear-gradient(transparent 27%,#071220f5),var(--scene) center/cover;text-shadow:0 1px 3px #000;color:white;font-size:clamp(12px,1vw,15px)}
 #randomInfo{margin:5px 0 0;font-size:14px;color:var(--acid)}
+#modes h3{margin:0 0 6px;font-size:16px}
+#modeHint,#modeInfo,#guideItems{font-size:14px;color:var(--muted)}
+#modeInfo,#guideItems{margin-top:5px}
+#panel #modeChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#panel #modeChoices button{font-size:clamp(12px,1vw,15px);padding:8px 1px}
+#modeChoices [data-mode=custom]{grid-column:1/-1}
+#panel #openRules{font-size:15px;width:100%;padding:8px;color:var(--acid);border:1px solid #417572;background:#16323e;border-radius:8px}
+#customRules{width:min(820px,96vw);max-width:96vw;padding:0;max-height:96dvh;overflow:hidden}
+#ruleForm{max-height:95dvh;display:flex;flex-direction:column;font-size:16px}
+#ruleForm header,#ruleForm footer{padding:14px 22px;background:#111b31}
+#ruleForm header{border-bottom:1px solid var(--line)}
+#ruleForm h2{font-size:26px;margin:0 0 12px;border-left:4px solid var(--acid);padding-left:10px}
+#ruleForm header label{font-weight:700}
+#ruleForm button,#roundGoal{height:36px;border:1px solid var(--line);border-radius:8px;background:#202e49;font-size:16px}
+#ruleForm button{padding:0 14px}
+.goalStep{display:flex;gap:6px;align-items:center}
+#ruleForm .goalStep button{width:36px;font-size:21px;padding:0}
+#ruleForm #roundGoal{width:62px;text-align:center;color:var(--acid);font-weight:800;font-size:20px;appearance:textfield}
+#roundGoal::-webkit-inner-spin-button,#roundGoal::-webkit-outer-spin-button{appearance:none}
+#ruleGroups{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:16px 22px;overflow:auto;overscroll-behavior:contain}
+#ruleGroups section+section{margin-top:16px}
+#ruleGroups h3{margin:0;font:700 19px var(--display);text-transform:uppercase;letter-spacing:.04em}
+#ruleGroups .frequency{display:flex;align-items:center;gap:10px;margin:2px 0 6px;font-size:14px;color:var(--muted)}
+#ruleGroups .frequency input{flex:1;min-width:40px;height:28px;margin:0;scroll-margin:38px;touch-action:pan-y}
+#ruleGroups .frequency output{color:var(--acid);min-width:112px;text-align:right;font-variant-numeric:tabular-nums}
+#customRules.pad .frequency input:focus,#customRules .frequency input:focus-visible{outline:2px solid white;outline-offset:0;border-radius:6px}
+#ruleGroups label{display:flex;align-items:center;gap:9px;padding:6px 10px;background:#10182b;border:1px solid #32405b;border-radius:9px;scroll-margin:10px}
+#ruleGroups label+label{margin-top:5px}
+#ruleGroups label:has(:checked){background:#1b2b44;border-color:#446078}
+#ruleGroups label:has(:disabled:checked){border-color:var(--acid)}
+#ruleGroups label:has(:disabled:checked) span{color:var(--acid)}
+#ruleGroups label:has(:enabled){cursor:pointer}
+#ruleGroups label:has(:enabled):hover{border-color:var(--acid)}
+#ruleGroups label:has(:focus-visible),#customRules.pad label:has(:focus),#customRules.pad :is(input[type=number],button):focus{outline:2px solid white;outline-offset:1px}
+#ruleGroups input[type=checkbox]{width:18px;height:18px;margin:0 0 0 auto;flex-shrink:0}
+#ruleGroups b{width:26px;flex-shrink:0;text-align:center;font:800 21px var(--display)}
+#ruleGroups span{display:grid;font-weight:700}
+#ruleGroups small,#customHint{font-size:14px;line-height:1.2;color:var(--muted);font-weight:500}
+#ruleForm footer{border-top:1px solid var(--line)}
+#customHint{margin-bottom:10px}
+#ruleForm #applyRules{background:var(--acid);color:#082336;border:0}
+@media(max-width:670px){
+  #ruleGroups{grid-template-columns:1fr}
+  #ruleForm header,#ruleForm footer,#ruleGroups{padding:12px}
+}
+@media(max-height:460px){
+  #ruleForm header,#ruleForm footer{padding:6px 12px}
+  #ruleForm h2{font-size:19px;margin-bottom:3px}
+  #customHint{margin-bottom:3px}
+}
+#guideItems summary{color:var(--acid);cursor:pointer}
+#guideItems p{margin:5px 0}
+#guideItems b{display:inline-block;margin-right:5px}
+#effects{position:absolute;left:1.6%;top:6%;pointer-events:none;display:grid;gap:4px;font:700 clamp(13px,1.3vw,18px) var(--display)}
+#effects div{border-radius:5px;padding:5px 10px 7px;background:linear-gradient(currentColor,currentColor) left bottom/var(--left) 3px no-repeat,#061327ed;box-shadow:0 2px 6px #0005}
+#extra{display:grid;place-items:center;line-height:1;border-radius:50%;border:4px solid currentColor;background:#101b32;color:var(--item);font:800 38px/1 var(--display);box-shadow:0 0 0 3px #11192e,0 0 20px currentColor,inset 0 0 12px #fff3}
+#extra[data-kind=skull]{background:#150e17}
+#extra[data-kind=gold],#extra[data-kind=jackpot]{background:var(--item);color:#091d32;border-color:white}
+#disc.preview{background:transparent;box-shadow:0 0 0 5px #c6ff70,0 0 16px #b8ff65;opacity:.86}
+#disc.preview:after{display:none}
+#change .unlock{display:block;color:var(--item);font-size:.92em;padding:.35em 0 .1em;margin-top:.3em;border-top:1px solid #ffffff36}
+#change .explain{font:600 clamp(15px,1.35vw,23px)/1.3 Barlow,sans-serif;color:white;max-width:29em;margin:.32em auto}
 #maps .choice button[aria-pressed=true]{border-color:var(--acid);box-shadow:inset 0 0 0 1px var(--acid)}
 #maps .choice button[aria-pressed=true]::after{content:'✓';position:absolute;top:3px;right:3px;border-radius:50%;background:var(--acid);color:#082336;width:17px;line-height:17px;text-shadow:none}
 #maps .choice button:disabled{opacity:.7}

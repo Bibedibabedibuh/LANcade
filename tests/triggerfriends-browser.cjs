@@ -79,6 +79,56 @@ async function loadTest(url,mobile){
   p.on('pageerror',e=>errors.push(e.stack))
   await p.route('**/htf-load',r=>r.fulfill({contentType:'text/html',body:'<body style="margin:0;background:#24170d"><main style="width:100vw;height:100vh;display:grid;place-items:center"><canvas></canvas></main></body>'}))
   await p.goto(url+'htf-load')
+  if(!mobile){
+    const sample=await p.evaluate(async()=>{
+      const {effects,fxReady}=await import('/triggerfriends/effects.js')
+      const {woodReady,wood,gate,pickup}=await import('/triggerfriends/wood.js')
+      await Promise.all([fxReady,woodReady])
+      const canvas=document.createElement('canvas'),c=canvas.getContext('2d',{willReadFrequently:true})
+      canvas.width=960;canvas.height=720
+      c.fillStyle='#192e30';c.fillRect(0,0,960,720)
+      c.fillStyle='#fff0c9';c.font='bold 18px Arial';c.textAlign='center'
+      for(let i=0;i<6;i++)pickup(c,i,80+i*160,82,126)
+      for(let i=0;i<3;i++){
+        c.save();c.translate(160+320*i,268);c.scale(54,54)
+        for(const x of [-2.4,1.7])wood(c,'teal',x,-.4,.7,.8)
+        gate(c,0,0,3.4,i/2);c.restore()
+        c.fillText(['Geschlossen','Öffnet sich','Offen'][i],160+320*i,404)
+      }
+      const fx=effects(),s={broken:0,players:[]},counts=[]
+      for(let i=0;i<3;i++){
+        const prefs={gore:2-i}
+        fx.add([123,0,'out',0,0,3,-.4],[],prefs)
+        c.save();c.beginPath();c.rect(i*320,426,320,244);c.clip()
+        c.translate(160+i*320,568);c.scale(36,36)
+        // Advance on a clean layer without leaving trails.
+        for(let t=0;t<=20;t++){
+          wood(c,'oak',-5,-5,10,10)
+          fx.draw(c,t,s,prefs,[],null,false)
+        }
+        c.restore()
+        c.fillText(['Volle Effekte','Reduziert','Blutfrei'][i],160+320*i,702)
+        const layer=document.createElement('canvas'),g=layer.getContext('2d')
+        layer.width=layer.height=160
+        g.translate(80,80);g.scale(35,35)
+        fx.draw(g,240,s,prefs,[],null,false)
+        const data=g.getImageData(0,0,160,160).data
+        let stain=0
+        for(let j=3;j<data.length;j+=4)stain+=data[j]
+        counts.push(stain)
+      }
+      const layer=document.createElement('canvas'),g=layer.getContext('2d')
+      layer.width=layer.height=160
+      g.translate(80,80);g.scale(35,35)
+      fx.add([35,0,'out',0,0,2,0],[],{gore:2})
+      fx.draw(g,1,s,{gore:0},[],null,false)
+      return {counts,cleared:g.getImageData(0,0,160,160).data.every(v=>v===0),png:canvas.toDataURL()}
+    })
+    fs.writeFileSync(path.join(shots,'Werkbank.png'),Buffer.from(sample.png.split(',')[1],'base64'))
+    assert(sample.cleared)
+    const [full,reduced,clean]=sample.counts
+    assert(full>reduced&&reduced>clean&&clean===0,JSON.stringify(sample.counts))
+  }
   const result=await p.evaluate(async touch=>{
     const {renderer,ready}=await import('/triggerfriends/board.js')
     const {animals}=await import('/triggerfriends/rules.js')
@@ -86,7 +136,7 @@ async function loadTest(url,mobile){
     document.body.classList.toggle('touch',touch)
     const prefs={gore:2,sound:0},board=renderer(document.querySelector('canvas'))
     const positions=[[18,13.4],[24.6,10.6],[13,13.6],[34,6.6],[22,13.2],[17,4],[33,19],[38,12],[13,22],[6,17],[42,3],[40,18]]
-    const players=positions.map(([x,y],i)=>({id:i,name:animals[i],avatar:i,k:i%6,x:x+8,y:y+4,a:i?3:-.23,alive:true,hp:75,hit:-99,shot:-99,shield:0,walk:true}))
+    const players=positions.map(([x,y],i)=>({id:i,name:animals[i],avatar:i,k:i%6,x:x+12,y:y+6,a:i?3:-.23,alive:true,hp:75,hit:-99,shot:-99,shield:0,walk:true}))
     const s={seed:481,t:100,players,broken:0,open:0,events:[],shots:[],pads:[[4,0],[2,0],[1,0],[3,0],[5,0],[1,0],[1,0]]}
     const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
     let first,last,subframes=0
@@ -120,10 +170,10 @@ async function loadTest(url,mobile){
     function render(t,stress){
       const current={...s,t,events:[]}
       if(stress&&t%12===0){
-        for(let i=0;i<6;i++)current.events.push([++serial,t,'out',28+i*1.21,15.4+(i%3)*1.25,i,Math.sin(t+i)])
-        current.events.push([++serial,t,'burst',33,17,4,0])
+        for(let i=0;i<6;i++)current.events.push([++serial,t,'out',32+i*1.21,17.4+(i%3)*1.25,i,Math.sin(t+i)])
+        current.events.push([++serial,t,'burst',37,19,4,0])
       }
-      current.shots=Array.from({length:stress?42:5},(_,i)=>[27.8+(i%6)*1.22,14.2+(i%7)*.7,i===2?4:i%2?3:0,-.17,t+35,i])
+      current.shots=Array.from({length:stress?42:5},(_,i)=>[31.8+(i%6)*1.22,16.2+(i%7)*.7,i===2?4:i%2?3:0,-.17,t+35,i])
       board.accept(current,0,prefs,()=>{})
       board.draw(current,0,board.prepare(current,0,performance.now()),prefs,-.23,false)
     }
@@ -179,7 +229,7 @@ async function test(){
   }else await host.click(enter)
   await h.locator('#help').waitFor()
   assert.equal(await host.locator('#playing').textContent(),'Trigger Tails')
-  assert.equal(await h.locator('h1').textContent(),'Trigger Tails')
+  assert.equal(await h.locator('#cover h1').textContent(),'Trigger Tails')
   assert.equal(await h.locator('title').textContent(),'Trigger Tails · LANcade')
   if(full)await guest.tap(enter)
   if(solo)await h.locator('#fill').click()
@@ -192,7 +242,20 @@ async function test(){
     await frame(watcher).locator('#wait').filter({hasText:'Du schaust zu'}).waitFor()
   }
   await host.bringToFront()
+  const chosen=full?2:solo?1:0
+  if(guest)assert(await frame(guest).locator('#arenaChoice').isDisabled())
+  for(const arena of full?[0,1,2]:[chosen]){
+    await h.locator('#arenaChoice').selectOption(String(arena))
+    await wait(()=>state.arena===arena)
+    const key=(full||solo?72:48)+'-'+arena
+    await h.locator('#preview[data-map="'+key+'"]').waitFor({state:'attached'})
+    if(guest)await frame(guest).locator('#preview[data-map="'+key+'"]').waitFor({state:'attached'})
+    const png=await h.locator('#preview').evaluate(el=>el.toDataURL())
+    fs.writeFileSync(path.join(shots,'Karte-'+key+'.png'),Buffer.from(png.split(',')[1],'base64'))
+  }
   await h.locator('#help').click()
+  assert.equal(await h.locator('#arsenal canvas').count(),6)
+  await h.locator('#arsenal').screenshot({path:path.join(shots,'Waffen.png')})
   await h.locator('#rules button').click()
   await host.keyboard.press('F2')
   await host.click('[data-action="slide"] [data-slot="0"]')
@@ -203,6 +266,7 @@ async function test(){
   await readyAll(browser)
   await h.locator('#start').click()
   await wait(()=>state.phase==='play'&&state.t>=0)
+  assert.equal(state.arena,chosen)
   assert.equal(state.players.filter(p=>p.x!=null).length,1)
   await h.locator('#board').click({position:{x:125,y:96}})
   await host.keyboard.down('d')
@@ -257,6 +321,7 @@ async function test(){
   if(guest){
     await guest.reload()
     await frame(guest).locator('#board').waitFor()
+    assert.equal(await frame(guest).locator('#board').getAttribute('aria-label'),await h.locator('#board').getAttribute('aria-label'))
     assert.equal(await frame(guest).locator('#health').textContent()!=='Zuschauen',true)
   }
   if(solo){

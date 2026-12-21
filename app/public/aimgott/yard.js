@@ -2,6 +2,7 @@
 // Place the 3-D scenery in the browser compositor; keep the HUD screen-aligned.
 import { DISTANCES, RADIUS, weapon } from './geometry.js'
 import { neighbor } from './neighbors.js'
+import { ITEMS, sizeOf } from './perks.js'
 import { kasbah } from './kasbah.js'
 import { buildLocation } from './locations.js'
 
@@ -222,6 +223,9 @@ export class Yard {
   constructor(camera){
     this.camera=camera
     this.disc=document.createElement('div')
+    this.extra=document.createElement('div')
+    this.extra.id='extra'
+    this.extra.hidden=true
     this.disc.id='disc'
     this.disc.hidden=true
     this.disc.style.width=this.disc.style.height=2*RADIUS*U+'px'
@@ -277,7 +281,7 @@ export class Yard {
         else scene=buildLocation(map,face,material)
       }
       scene(stage)
-      camera.append(this.disc)
+      camera.append(this.disc,this.extra)
       this.stage=stage
     }
     function industrial(){
@@ -329,19 +333,46 @@ export class Yard {
       }
     }
   }
-  show(t,stage,map='yard'){
+  show(t,stage,map='yard',extra=null,scale=1,preview=null){
     if(this.stage!==stage||map!==this.map)this.open(stage,map)
-    if(t?.id===this.target?.id&&t?.x===this.target?.x&&t?.y===this.target?.y)return
+    if(extra!==this.item){
+      this.extra.hidden=!extra
+      if(extra){
+        if(extra.id!==this.item?.id){
+          const item=ITEMS[extra.kind]
+          this.extra.dataset.kind=extra.kind
+          this.extra.style.setProperty('--item',item.color)
+          this.extra.textContent=item.symbol
+          this.extra.style.width=this.extra.style.height=2*RADIUS*U*sizeOf(extra)+'px'
+        }
+        this.extra.style.transform=placement(extra)
+      }
+      this.item=extra
+    }
+    if(!t&&preview)t=preview
+    const ghost=!!t&&t===preview
+    if(this.scale===scale&&this.ghost===ghost&&t?.id===this.target?.id&&t?.x===this.target?.x&&t?.y===this.target?.y)return
+    this.ghost=ghost
+    this.disc.classList.toggle('preview',ghost)
+    if(this.scale!==scale){
+      this.scale=scale
+      this.disc.style.width=this.disc.style.height=2*RADIUS*U*scale+'px'
+    }
     this.target=t
     this.disc.hidden=!t
     if(!t)return
-    const x=(t.x-.5)*2*t.depth,y=(t.y-.5)*1.125*t.depth
-    this.disc.style.transform='translate3d('+x*U+'px,'+y*U+'px,'+(-t.depth*U)+'px) translate(-50%,-50%)'
+    const y=(t.y-.5)*1.125*t.depth
+    this.disc.style.transform=placement(t)
     if(y!==this.standY){
       this.disc.style.setProperty('--stand',(2.8-y)*U+'px')
       this.standY=y
     }
   }
+}
+
+function placement(t){
+  const d=t.depth*U
+  return 'translate3d('+(t.x-.5)*2*d+'px,'+(t.y-.5)*1.125*d+'px,'+(-d)+'px) translate(-50%,-50%)'
 }
 
 // The inverse camera rotation yields a ray independent of DPI, zoom and aspect ratio.

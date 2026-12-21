@@ -71,7 +71,65 @@ function weave(g){
   }
   box(g,-22,-13,44,26,0,metal(g,13))
 }
-function line(g,points,slot,own=false){
+const bands=[]
+function bandSprite(slot){
+  if(!bands[slot]){
+    const canvas=document.createElement('canvas')
+    canvas.width=44
+    canvas.height=34
+    const g=canvas.getContext('2d')
+    g.translate(22,17)
+    weave(g)
+    band(g,slot)
+    bands[slot]=canvas
+  }
+  return bands[slot]
+}
+const mix=(a,b,t)=>a+(b-a)*t
+const between=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t)]
+const angleOf=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0])
+function turn(a,b,t){
+  return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t
+}
+
+// Keep the bends on the grid. The plug, tip and markings travel along that path.
+export function cablePose(p,previous,w,t){
+  const at=c=>[(c%w+.5)*44,(Math.floor(c/w)+.5)*44]
+  const route=p.body.map(at),last=route.length-1
+  const old=previous?.body
+  const moving=old?.length&&p.id===previous.id&&p.body[1]===old[0]
+  const offset=moving?1-t:0
+  // A drop removes three cells before the move. Growth holds the remaining tip.
+  const slides=moving&&route.length===old.length-(previous.warn?3:0)
+  const released=slides?old[last]:undefined
+  if(slides)route.push(at(released))
+  const points=route.slice(0,last+1)
+  let headAngle=angleOf(route[1],route[0]),tailAngle=angleOf(route[last],route[last-1])
+  if(offset>0){
+    points[0]=between(route[0],route[1],offset)
+    headAngle=turn(previous.dir*Math.PI/2,headAngle,Math.min(1,t*2))
+    if(slides){
+      points.push(between(route[last],route[last+1],offset))
+      tailAngle=turn(angleOf(route[last+1],route[last]),tailAngle,Math.max(0,2*t-1))
+    }
+  }
+  const marks=[]
+  for(let i=1;i<last;i++){
+    // Sample the quadratic bend between the two adjacent half-cell positions.
+    const j=offset<.5?i:i+1
+    if(j===last&&!slides)continue
+    const u=i+offset-j+.5
+    const a=between(route[j],route[j-1],(1-u)/2)
+    const b=between(route[j],route[j+1],u/2)
+    // Narrow the weave around bends. A new band emerges from the stationary tip.
+    const bend=route[j-1][0]!==route[j+1][0]&&route[j-1][1]!==route[j+1][1]
+    const width=bend?44-22*4*u*(1-u):44
+    const opacity=!slides&&i===last-1?1-2*offset:1
+    marks.push({point:between(a,b,u),angle:angleOf(a,b),width,opacity})
+  }
+  return {points,marks,headAngle,tailAngle,released}
+}
+function line(g,points,slot,own=false,pose){
   const c=colors[slot],last=points.length-1
   const angle=i=>Math.atan2(points[i][1]-points[i-1][1],points[i][0]-points[i-1][0])
   g.lineJoin=g.lineCap='round'
@@ -79,7 +137,11 @@ function line(g,points,slot,own=false){
   g.moveTo(...points[0])
   for(let i=1;i<last;i++){
     const [x,y]=points[i],[a,b]=points[i+1]
-    g.quadraticCurveTo(x,y,(x+a)/2,(y+b)/2)
+    const before=Math.hypot(x-points[i-1][0],y-points[i-1][1]),after=Math.hypot(a-x,b-y)
+    if(!before||!after)continue
+    const radius=Math.min(22,before,after)
+    g.lineTo(...between(points[i],points[i-1],radius/before))
+    g.quadraticCurveTo(x,y,...between(points[i],points[i+1],radius/after))
   }
   g.lineTo(...points[last])
   for(const [width,color] of [[own?42:34,ink],[own?38:29,own?white:ink],[32,ink],[27,c],[17,'#fff3']]){
@@ -87,12 +149,20 @@ function line(g,points,slot,own=false){
     g.lineWidth=width
     g.stroke()
   }
-  for(let i=1;i<last;i++){
+  if(pose){
+    const sprite=bandSprite(slot)
+    for(const {point,angle,width,opacity} of pose.marks){
+      local(g,...point,angle,1,()=>{
+        g.globalAlpha=opacity
+        g.drawImage(sprite,22-width/2,0,width,34,-width/2,-17,width,34)
+      })
+    }
+  }else for(let i=1;i<last;i++){
     if(angle(i)!==angle(i+1))continue
     local(g,...points[i],angle(i),1,()=>{weave(g);band(g,slot)})
   }
-  local(g,...points[last],angle(last)+Math.PI,1,()=>end(g,c))
-  local(g,...points[0],angle(1)+Math.PI,1,()=>plug(g,c,own))
+  local(g,...points[last],pose?.tailAngle??angle(last)+Math.PI,1,()=>end(g,c))
+  local(g,...points[0],pose?.headAngle??angle(1)+Math.PI,1,()=>plug(g,c,own))
 }
 
 function grid(w,h){
@@ -109,15 +179,42 @@ function grid(w,h){
   }
   return canvas
 }
+// Follow the server cadence instead of restarting the animation at packet arrival.
+// Retain the previous step briefly when the next packet arrives early.
+export class Motion{
+  set(s,now){
+    const prev=this.current
+    if(prev?.state.round===s.round&&prev.state.tick===s.tick){
+      prev.state=s
+      return
+    }
+    const old=prev?.state.round===s.round&&prev.state.tick+1===s.tick?prev.state:null
+    const drift=old?now-prev.end:0
+    const onTime=old&&Math.abs(drift)<s.interval*.3
+    const start=onTime?prev.end:now
+    const end=start+s.interval+(onTime?drift*.15:0)
+    this.previous=onTime?prev:null
+    this.current={state:s,old,start,end}
+  }
+  sample(now){
+    const frame=this.previous&&now<this.current.start?this.previous:this.current
+    const {state,old,start,end}=frame
+    const t=old?Math.max(0,Math.min(1,(now-start)/(end-start))):1
+    return {state,old,t}
+  }
+}
 export class Renderer{
   constructor(canvas){
     this.canvas=canvas
     this.g=canvas.getContext('2d')
     this.effects=[]
+    this.motion=new Motion()
   }
   set(s,id,reduced){
-    const previous=this.state
-    this.state=s
+    const previous=this.motion.current?.state
+    const now=performance.now()
+    this.motion.set(s,now)
+    this.dirty=true
     this.id=id
     this.reduced=reduced
     if(!this.base||this.base.width!==s.w*44){
@@ -126,22 +223,14 @@ export class Renderer{
       this.canvas.height=s.h*44
     }
     if(previous?.round!==s.round)this.effects=[]
-    const changed=previous?.round!==s.round||previous.tick!==s.tick
-    if(changed){
-      this.started=performance.now()
-      this.old=previous?.round===s.round&&previous.tick+1===s.tick?previous:null
+    if(previous?.round!==s.round||previous.tick!==s.tick||previous.nextScore!==s.nextScore){
+      for(const e of s.events)if(e.cell!=null)this.effects.push({...e,born:now})
     }
-    if(changed||previous.nextScore!==s.nextScore){
-      this.animatedUntil=performance.now()+(s.events.length?580:120)
-      for(const e of s.events)if(e.cell!=null)this.effects.push({...e,born:performance.now()})
-    }
-    this.draw(performance.now())
   }
   draw(now){
-    const s=this.state,g=this.g
-    if(!s)return
+    if(!this.dirty)return
+    const {state:s,old,t}=this.motion.sample(now),g=this.g
     const at=c=>[(c%s.w+.5)*44,(Math.floor(c/s.w)+.5)*44]
-    const t=this.reduced?1:Math.min(1,Math.max(.01,(now-this.started)/Math.min(100,s.interval*.62)))
     g.drawImage(this.base,0,0)
     for(const c of s.food)local(g,...at(c),0,1,()=>{
       if(!this.reduced){g.shadowBlur=10;g.shadowColor='#ffbf25'}
@@ -167,19 +256,13 @@ export class Renderer{
         label(g,['→','↓','←','↑'][p.spawn.dir],...at(p.spawn.body[0]),30,white)
       }
       if(!p.body.length)continue
-      const points=p.body.map(at),old=this.old?.players[p.slot]?.body
-      if(old?.length&&p.body[1]===old[0]){
-        const last=old.at(-1),[x,y]=at(last)
-        if(!occupied.has(last)&&old.length===points.length&&!s.food.includes(last)){
-          for(let i=0;i<4;i++)local(g,x,y,i*Math.PI/2,1,()=>path(g,[[-16,-8],[-16,-16],[-8,-16]],'#f7fbffb0',2.4))
-        }
-        if(t<1){
-          const [a,b]=points[1]
-          points[0]=[points[0][0]*t+a*(1-t),points[0][1]*t+b*(1-t)]
-          if(old.length===points.length)points.push([x*(1-t)+points.at(-1)[0]*t,y*(1-t)+points.at(-1)[1]*t])
-        }
+      const pose=cablePose(p,old?.players[p.slot],s.w,t)
+      const {points,released}=pose
+      if(released!=null&&!occupied.has(released)&&!s.food.includes(released)){
+        const [x,y]=at(released)
+        for(let i=0;i<4;i++)local(g,x,y,i*Math.PI/2,1,()=>path(g,[[-16,-8],[-16,-16],[-8,-16]],'#f7fbffb0',2.4))
       }
-      line(g,points,p.slot,own)
+      line(g,points,p.slot,own,pose)
       if(p.warn){
         g.setLineDash([7,4])
         for(const c of p.body.slice(-3)){
@@ -213,8 +296,9 @@ export class Renderer{
     }
     tag?.()
     this.effects=this.effects.filter(e=>now-e.born<560)
+    this.dirty=(!!this.motion.current.old&&now<this.motion.current.end)||this.effects.length>0
     for(const e of this.effects){
-      const age=(now-e.born)/560,[x,y]=at(e.cell)
+      const age=Math.max(0,now-e.born)/560,[x,y]=at(e.cell)
       const crash=e.kind==='self'||e.kind==='crash'
       g.save()
       g.globalAlpha=1-age

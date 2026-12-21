@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {randomUUID} from 'node:crypto'
-import {match,step,shoot,standings,result,giveUp} from '../app/games/rtminigolf/match.mjs'
+import {match,step,shoot,place,standings,result,giveUp} from '../app/games/rtminigolf/match.mjs'
 import {createGame} from '../app/games/rtminigolf/index.mjs'
 import {remaining} from '../app/games/rtminigolf/routes.mjs'
 import {courses,HZ,tours} from '../app/public/rtminigolf/courses.js'
@@ -168,8 +168,8 @@ test('reproducible mixed bots and 1 + 11, bounded score and valid rest distance'
   assert.deepEqual(play(111),play(111))
 })
 test('three distinct nine-hole tours, reachable greens, all three bot levels',()=>{
-  assert.equal(courses.length,27)
-  assert.equal(new Set(tours.slice(1).flatMap(t=>t.holes)).size,27)
+  assert.equal(new Set(tours.slice(1,4).flatMap(t=>t.holes)).size,27)
+  assert.equal(new Set(tours.flatMap(t=>t.holes)).size,courses.length)
   for(let tour=1;tour<=3;tour++){
     const holes=tours[tour].holes
     assert.equal(holes.length,9)
@@ -191,6 +191,70 @@ test('three distinct nine-hole tours, reachable greens, all three bot levels',()
       assert(Number.isFinite(p.rest))
     }
     assert.equal(m.players[2].holes,9)
+  }
+})
+test('harbor mat accepts free coordinates only before the first shot and only on this hole',()=>{
+  const m=match(roster(2),7,60,rng(1),{tour:5}),[p,q]=m.players
+  const move={...cmd(m,p,-90,70),tee:{x:1431,y:673}}
+  assert(place(m,p,move))
+  assert.equal(p.x,1431)
+  assert.equal(p.y,673)
+  assert.equal(p.shots,0)
+  assert.equal(q.x,1340)
+  assert(!shoot(m,p,move))
+  tick(m,360)
+  for(const tee of [null,{}, {x:1224,y:665},{x:1300,y:728},{x:NaN,y:680},{x:1350,y:'666'}]){
+    assert(!place(m,p,{...move,tee}))
+    assert(!shoot(m,p,{...move,tee}))
+  }
+  assert(!place(m,p,{...move,round:6}))
+  assert(!place(m,p,{...move,hole:1}))
+  assert(!place(m,p,{...move,version:0}))
+  assert(shoot(m,p,{...move,power:4,tee:{x:1455,y:727}}))
+  tick(m,HZ)
+  assert(!p.rolling)
+  assert.equal(p.x,1455)
+  assert(!place(m,p,{...cmd(m,p),tee:move.tee}))
+  assert(!shoot(m,p,{...cmd(m,p),tee:move.tee}))
+  const other=start()
+  assert(!shoot(other,other.players[0],{...cmd(other,other.players[0]),tee:move.tee}))
+})
+test('both channels carry six balls each under the harbor, even with contacts, with finite distances',()=>{
+  for(const contacts of [true,false]){
+    const m=match(roster(12),4,60,rng(12),{tour:5,contacts})
+    tick(m,360)
+    for(const p of m.players){
+      const b=p.slot%2
+      assert(shoot(m,p,{...cmd(m,p,-90,b?70:60),tee:{x:b?1440:1235,y:688}}))
+    }
+    const seen=new Set()
+    for(let i=0;i<6*HZ;i++){
+      step(m)
+      for(const p of m.players)if(p.transit){
+        seen.add(p.slot)
+        assert(p.inside&&!p.contact)
+        assert.equal(p.transit.index,p.slot%2)
+        assert(Number.isFinite(remaining(m.hole,p)))
+      }
+    }
+    assert.equal(seen.size,12)
+    for(const p of m.players){
+      assert(!p.rolling&&!p.inside&&p.x<590)
+      assert.equal(p.holed,!!(p.slot%2))
+      assert(remaining(m.hole,p)<500)
+      if(!p.holed)assert(shoot(m,p,cmd(m,p,-89.25,37)))
+    }
+    tick(m,4*HZ)
+    assert(m.players.every(p=>p.holed))
+  }
+})
+test('harbor bots finish with bounded scores and a finite rest distance',()=>{
+  for(const contacts of [false,true]){
+    const m=match(roster(12).map((p,i)=>({...p,level:i%3})),1,60,rng(234),{tour:5,contacts})
+    tick(m,64*HZ)
+    assert.equal(m.phase,'finished')
+    assert(m.players.every(p=>p.total<=11&&Number.isFinite(p.rest)))
+    assert(m.players.filter(p=>p.level===2).every(p=>p.holed))
   }
 })
 test('obstacle sampler and theme courses share the same playable obstacles',()=>{
@@ -340,6 +404,26 @@ class Peer extends EventEmitter{
   command(msg){this.emit('message',JSON.stringify(msg))}
   close(){this.readyState=3;this.emit('close')}
 }
+test('solo harbor training stays local and preserves the mat selection on reconnect',()=>{
+  let t=0
+  const [h]=roster(1),a=new Peer(),b=new Peer()
+  const unexpected=()=>assert.fail('practice cannot publish a result')
+  const room=createGame({host:h,clock:()=>t,beforeStart:unexpected,onStart:unexpected,onResult:unexpected})
+  try{
+    room.connect(a,h)
+    a.command({type:'tour',tour:5})
+    a.command({type:'start',round:0})
+    const cmd={round:1,hole:27,version:1}
+    a.command({...cmd,type:'place',tee:{x:1440,y:688}})
+    a.close();room.connect(b,h)
+    assert.equal(b.last.state.players[0].x,1440)
+    t=3100
+    b.command({...cmd,type:'shot',seq:1,angle:-90,power:70})
+    t=11000;b.command({type:'ping'})
+    assert.equal(room.status().phase,'finished')
+    assert.equal(b.last.state.players[0].holes,1)
+  }finally{room.close()}
+})
 test('only host can configure a course before start, single result for nine holes',()=>{
   let t=0,reports=0
   const [h,g]=roster(2),a=new Peer(),b=new Peer()

@@ -229,6 +229,7 @@ function sync(d){
     return
   }
   if(mode==='lobby'&&(old?.mode!=='lobby'||!old?.players))showLobby();
+  if(!old && mode==='demo' && !d.watch && host())showLobby();
   if(shown==='lobby'&&mode==='lobby'&&$('waiting')){
     renderWaiting(d.players)
     if($('start'))$('start').disabled=d.players.length<2
@@ -322,4 +323,3 @@ document.addEventListener('keydown',e=>{
   else return;
   drop()
 },true);
-

@@ -1,10 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ray } from '../app/public/aimgott/yard.js';
-import { RangeView } from '../app/public/aimgott/range-view.js';
+import { projectAim, RangeView } from '../app/public/aimgott/range-view.js';
 import { DISTANCES, RADIUS, radiusX, radiusY } from '../app/public/aimgott/geometry.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-12, a + ' ≠ ' + b);
+
+test('remote sights and hit markers project back onto the same ray after turning and zooming', () => {
+  for (const yaw of [-.77, -.4, 0, .52, .77]) for (const pitch of [-.44, 0, .38]) {
+    for (const f of [266, 700, 3150]) {
+      const point = {x: .43, y: .32};
+      const {dx, dy} = projectAim(point, yaw, pitch, f);
+      const back = ray(yaw, pitch, dx / f, dy / f);
+      near(back.x, point.x);
+      near(back.y, point.y);
+    }
+  }
+  assert.equal(projectAim({x: 0, y: 1}, .77, -.44, 600), null);
+});
 
 test('full plates at every range stay above ground and within camera rotation limits', () => {
   assert.deepEqual(ray(0, 0), {x: .5, y: .5});

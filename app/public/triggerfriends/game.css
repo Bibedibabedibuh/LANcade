@@ -10,7 +10,7 @@ h1{font:900 clamp(33px,5vw,99px)/.93 Georgia,serif;letter-spacing:-.06em;margin:
 h1 em{color:#ffb336}
 .copy p{margin:14px 0 0;max-width:32em;font-size:clamp(15px,1.3vw,23px);font-weight:600}
 #menu aside{min-height:0;display:flex;flex-direction:column;gap:12px;padding:clamp(14px,1.55vw,28px);overflow:auto}
-.bar,#botSetup,#settings,#prefs,#toggles{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.bar,#botSetup,.mapInfo,#prefs,#toggles{display:flex;align-items:center;justify-content:space-between;gap:7px}
 h2,#menu aside p{margin:0}
 #menu aside p{font-size:14px;line-height:1.35;color:var(--lc-muted)}
 #menu #warning{color:#ffbdab}
@@ -30,12 +30,20 @@ h2,#menu aside p{margin:0}
 
 #menu #players{min-height:110px}
 .line.mine{background:#ffe5a112;border-radius:8px;color:#ffe8a6}
+#menu #settings{display:grid;grid-template-columns:1fr;gap:8px}
+#mapChoice{display:flex;align-items:center;gap:12px;padding:8px;background:#0e1728;border:1px solid #48546a;border-radius:12px}
+#mapChoice>div{flex:1;min-width:0}
+#preview{width:37%;max-width:202px;aspect-ratio:2;border-radius:7px;outline:2px solid #b67f42}
+#arenaChoice{font-size:16px;font-weight:800;width:100%;height:34px}
+#arenaChoice:disabled{opacity:1;color:#ffda8b}
+#menu #route{margin-top:5px;font-size:13px}
 #arena{color:#ffd78b;font-size:14px}
 #toggles{width:100%;flex-wrap:wrap}
 #toggles label{display:flex;align-items:center;gap:8px;font-size:14px}
 #sound{width:clamp(76px,10vw,145px);accent-color:#83f8bc}
 #rules,#preferences{max-width:min(94vw,600px);max-height:90dvh;overflow:auto;color:white;line-height:1.42}
-#arsenal p{margin:8px 0;font-size:14px}
+#arsenal p{display:flow-root;margin:12px 0;font-size:14px}
+#arsenal canvas{float:left;width:54px;margin-right:12px}
 #arsenal b{color:#ffd78b}
 #inside{margin-bottom:20px}
 #play{height:100%;display:flex;flex-direction:column;touch-action:none;background:repeating-linear-gradient(3deg,#411e1116 0 1px,#ffbb5509 2px 3px,transparent 4px 7px),linear-gradient(#412718,#200f08 20%,#140d0b 70%,#432414)}

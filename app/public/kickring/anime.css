@@ -1,0 +1,54 @@
+/* The atlas has four columns and three rows. Keep every tile square even
+   where the scoreboard crops it to a strip across the eyes. */
+.ace{
+ display:block;flex:none;width:100%;height:100%;
+ background:url('./aces.webp') no-repeat 0 0/400% 300%;
+}
+.lc-badge .ace{border-radius:50%}
+.who,.who.mine{
+ overflow:hidden;border-radius:4px;padding-left:4px;gap:8px;
+ background:linear-gradient(112deg,var(--team) 0 56px,#1b3156 57px,#10213f 90%);
+}
+.who.mine{border-color:var(--team);box-shadow:inset -4px 0 var(--team)}
+.who .ace{width:64px;height:64px;margin-block:-27px;clip-path:polygon(0 0,100% 0,76% 100%,0 100%)}
+#rankRows .who{background:linear-gradient(110deg,var(--team) 0 4px,#162949 5px,#101a30);padding-left:9px}
+#rankRows .ace{width:46px;height:46px}
+#brand{
+ font:800 clamp(22px,min(5.2vw,7.4dvh),74px)/1 var(--lc-display,Impact);
+ color:white;letter-spacing:.01em;transform:skew(-10deg) rotate(-2deg);
+ -webkit-text-stroke:.08em #061026;paint-order:stroke fill;
+ text-shadow:0 .075em #124cb8,.02em .12em #050d24;
+}
+#brand span{color:#ffdc47;text-shadow:0 .075em #f36012,.02em .12em #050d24}
+.playing{
+ background:repeating-linear-gradient(115deg,transparent 0 44px,#588aff0a 45px 47px,transparent 48px 80px),
+ radial-gradient(ellipse at 33% 0,#1651b1,#081b41 52%,#040c1f);
+}
+.playing header{position:relative;isolation:isolate}
+.playing header::before{
+ content:'';position:absolute;inset:0;z-index:-1;
+ background:linear-gradient(105deg,#0b4cd8a8,transparent 48%,#071b47 86%),
+ url('./volley.webp') left 23%/100% auto no-repeat;
+ mask-image:linear-gradient(90deg,transparent 2%,black 34% 76%,transparent);
+}
+.playing .arena,.playing aside{border:2px solid #4774b1;border-radius:8px;box-shadow:0 4px 0 #02081a}
+.playing #hud{background:linear-gradient(110deg,#133478,#081634 55%)}
+.playing #time{letter-spacing:.02em;text-shadow:2px 3px #0f45bb}
+.playing .score{color:#ffdc47}
+.playing .combo{
+ background:repeating-linear-gradient(112deg,#226cf433 0 6px,transparent 7px 15px),linear-gradient(115deg,#183a90,#111f46);
+ border-left:4px solid #ffdc47;border-radius:3px;
+}
+.watching .combo,.watching #tip{display:none}
+.playing #bottom{color:#dbeaff}
+body.lc-pre[data-ui=kickring] .lc-wall>img{content:url('./volley.webp');object-position:left 30%}
+body.lc-pre[data-ui=kickring] .lc-identity h1 span{
+ width:fit-content;background:linear-gradient(100deg,#fff 49%,#ffdb41 50%);
+ background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;
+ filter:drop-shadow(.012em .042em #0e2592) drop-shadow(.025em .035em #000);
+}
+@media(max-width:600px){
+ body.lc-ui.lc-pre[data-ui=kickring] .lc-wall>img{transform:scaleX(-1);object-position:24% 35%}
+ .who .ace{width:52px;height:52px}
+ #brand{font-size:7vw}
+}

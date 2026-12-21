@@ -2,7 +2,7 @@ import {levels,ships,pilotColor,difficulties,modes,catchup,ai,W,sabotageTarget,l
 import {ceremony,bonus,statistics} from '../ceremony.js'
 import {achievements,achievementPoints,scoreAt} from './results.js'
 import {bitmap,sprite,terrain,prepareBoss} from './art.js'
-import {render,drawBorders,clock,rankCell,interpolateBots} from './render.js'
+import {render,drawBorders,clock,rankCell,interpolateBots,animateGhosts} from './render.js'
 import {sound} from './sound.js'
 import {showRace} from './rank-plot.js'
 import {pickupIcon} from './pickups.js'
@@ -16,6 +16,7 @@ const ctx=bitmap(canvas.width,canvas.height)
 const hud=el('hud').getContext('2d'),controls=el('controls')
 const borders=[el('ahead').getContext('2d'),el('behind').getContext('2d')]
 let arrowMotion={},arrowsMoving=false
+let ghostMotion={},ghostsFading=false
 let botFrame,receivedAt,frameSpan
 function displayedRows(now){
   return interpolateBots(botFrame,state.rows,Math.max(0,(now-receivedAt)/frameSpan))
@@ -292,6 +293,8 @@ function update(next){
       el('battle').classList.toggle('solo',state.rows.length===1)
       arrowMotion={}
       arrowsMoving=false
+      ghostMotion={}
+      ghostsFading=false
       fitHud()
       el('targets').replaceChildren()
       manualTarget=false
@@ -470,13 +473,14 @@ function frame(now){
     pollPad()
     const rows=displayedRows(now),display=rows===state.rows?state:{...state,rows}
     const own=rows.find(p=>p.slot===state.world.slot)
-    const visible=botFrame&&rows.some(p=>p.bot>=0&&p!==own&&!p.dead&&p.distance===own.distance&&p.sector===own.sector)
-    if(dirty||visible){
-      render(ctx,display,target,enabled('shake'),hud,shortcuts)
+    const visible=botFrame&&rows.some(p=>p.bot>=0&&ghostMotion.pilots?.has(p.slot))
+    if(dirty||visible||ghostsFading){
+      ghostsFading=animateGhosts(ghostMotion,rows,own,now)
+      render(ctx,display,target,enabled('shake'),hud,shortcuts,ghostMotion)
       output.drawImage(ctx.canvas,0,0,canvas.width,canvas.height)
     }
     if(dirty)mobileRanking()
-    if(rows.length>1&&(dirty||arrowsMoving||botFrame))arrowsMoving=drawBorders(borders,display,arrowMotion,now)
+    if(rows.length>1&&(dirty||arrowsMoving||botFrame||ghostsFading))arrowsMoving=drawBorders(borders,display,arrowMotion,now,ghostMotion)
     if(rows===state.rows)botFrame=null
     dirty=false
   }

@@ -1,4 +1,4 @@
-import {R,HZ,courses,W,H,clamp,narrow} from './courses.js'
+import {R,HZ,courses,W,H,clamp,narrow,onMat} from './courses.js'
 import {green} from './greens.js'
 import {sails} from './obstacles.js'
 import {deg,preview} from './flight.js'
@@ -6,6 +6,8 @@ import {deg,preview} from './flight.js'
 export const colors=['#fffdf1','#ff615c','#48e6ff','#ffd741','#c092ff','#ff76be','#84f575','#ff934d','#8fb6ff','#ffd0a1','#9eeeda','#fea6bb']
 const ink='#15394f',cream='#fff1cf',gold='#ffd76d',red='#af3d23'
 const images=[0,1,2,"sea0","sea1","sea2"].map(i=>{const a=new Image();a.src=i+'.webp';return a})
+const harbor=new Image()
+harbor.src='harbor.png'
 const canvas=document.querySelector('#course'),ctx=canvas.getContext('2d')
 let screen,scale=1,rotation=0,camera
 function line(points,color,width=2,dash=[]){
@@ -37,10 +39,38 @@ function label(x,y,t,z=22,bg=cream,fg=ink){
 }
 function terrain(s,less,now){
   const c=courses[s.hole]
-  const image=images[c.theme==null?s.hole:3+c.theme]
+  const image=c.channels?harbor:images[c.theme==null?s.hole:3+c.theme]
   if(image.naturalWidth)ctx.drawImage(image,0,0,W,H)
   if(c.theme!=null)ctx.drawImage(green(c),0,0,W,H)
   if(c.mills)sails(ctx,c,s.tick)
+  if(c.channels){
+    if(!less){
+      for(const [x,y] of [[710,573],[936,566],[1084,524],[135,270],[681,377],[1055,677]]){
+        const t=(now/2600+x*.015)%1
+        ctx.beginPath();ctx.ellipse(x,y,18+43*t,5+15*t,-.19,.25,2.1)
+        ctx.strokeStyle='rgba(232,250,255,'+.58*Math.sin(Math.PI*t)+')'
+        ctx.lineWidth=2.6;ctx.stroke()
+      }
+    }
+    for(const ch of c.channels){
+      for(const {x,y} of [ch,ch.out]){
+        ctx.save();ctx.translate(x,y);ctx.rotate(-rotation)
+        ctx.fillStyle=ch.color;ctx.font='900 40px Barlow';ctx.fillText(ch.name,0,1)
+        ctx.restore()
+      }
+    }
+    if(!less)for(const p of s.players){
+      if(!p.transit||p.done)continue
+      const ch=c.channels[p.transit.index],t=p.transit.step/p.transit.duration
+      for(let j=1;j<=9;j++){
+        const f=t-j*.013
+        if(f<=0)break
+        dot(p.transit.x+(ch.out.x-p.transit.x)*f,p.transit.y+(ch.out.y-p.transit.y)*f+4*ch.bend*f*(1-f)+Math.sin(j*4+now*.01)*6,
+          7-j*.56,'#9cebff66','#c4f9ff',1.8)
+      }
+      dot(ch.out.x,ch.out.y,51+Math.sin(now/100)*6,'transparent',ch.color,4)
+    }
+  }
   if(s.hole===2){
     // Wide open ramp overlays the illustrated diagonal. The lower rail continues to the shore.
     ctx.save()
@@ -90,7 +120,7 @@ function terrain(s,less,now){
   line([x,y,x+4,y-87],cream,4)
   const flutter=less?0:Math.sin(now/260)*3
   ctx.beginPath();ctx.moveTo(x+6,y-86);ctx.lineTo(x+52,y-69+flutter);ctx.lineTo(x+5,y-53);ctx.fillStyle='#ff6819';ctx.fill()
-  if(!less){
+  if(!less&&!c.channels){
     // Circular ripples and foam on open sea, away from the putting surface.
     const water=[[[276,186],[1360,209],[1237,130]],[[732,555],[914,632],[838,367]],[[239,392],[1096,318],[1201,592]]]
     for(const [u,v] of water[s.hole]??[[510,230],[1100,760]]){
@@ -142,12 +172,13 @@ function ball(p,s,mine,less,watched){
     dot(0,0,r*1.78,'transparent',ink,7)
     dot(0,0,r*1.78,'transparent',gold,4)
     if(!mine||!p.rolling){
-      ctx.save();ctx.translate(0,(rotation?1:-1)*r*3.3);ctx.rotate(rotation)
+      const offset=rotation||courses[s.hole].mat&&!p.shots?1:-1
+      ctx.save();ctx.translate(0,offset*r*3.3);ctx.rotate(rotation)
       label(0,0,mine?'DU':'#'+(p.slot+1),19,gold)
       ctx.restore()
     }
   }
-  const safe=p.ghost>s.tick||p.shield>s.tick||!p.shots||s.tick-p.launched<96||
+  const safe=p.ghost>s.tick||p.shield>s.tick||!p.shots||s.tick-p.launched<96||onMat(courses[s.hole],p)||
     Math.hypot(p.x-courses[s.hole].tee[0],p.y-courses[s.hole].tee[1])<65||
     (!p.rolling&&s.tick-p.readyAt>=96&&narrow(s.hole,p))
   if(safe&&s.contacts&&!p.inside&&!p.z){
@@ -185,8 +216,9 @@ export function draw(s,hero,follow,aim,less,now,overview){
   if(focus&&(vertical||zoom)&&!(vertical&&overview)){
     const half=(vertical?area:w)/scale/2,radius=(vertical?w:area)/scale/2
     const direction=aim?Math.cos(aim.angle*deg):Math.sign(focus.vx)
-    x=clamp(focus.x+direction*Math.min(half*.29,115),half,W-half)
-    y=clamp(focus.y,radius,H-radius)
+    const mat=courses[s.hole].mat&&!focus.shots
+    x=clamp(mat?courses[s.hole].tee[0]:focus.x+direction*Math.min(half*.29,115),half,W-half)
+    y=clamp(mat?courses[s.hole].tee[1]:focus.y,radius,H-radius)
   }else if(vertical)scale=Math.min(w/H,area/W)
   if(!camera||camera.hole!==s.hole||less||!focus?.rolling)camera={x,y,hole:s.hole}
   else {camera.x+=(x-camera.x)*.24;camera.y+=(y-camera.y)*.24}
@@ -228,7 +260,7 @@ export function draw(s,hero,follow,aim,less,now,overview){
   const groups=[]
   for(const p of alive.sort((a,b)=>Number(b===focus)-Number(a===focus))){
     let x=p.x,y=p.y
-    if(!p.shots&&tee.length>1&&p!==focus){
+    if(!p.shots&&tee.length>1&&p!==focus&&!courses[s.hole].mat){
       const n=tee.indexOf(p),a=n*2*Math.PI/tee.length+Math.PI*.13
       const radius=Math.max(98,43/scale)
       x+=radius*Math.cos(a);y+=radius*Math.sin(a)
@@ -239,7 +271,9 @@ export function draw(s,hero,follow,aim,less,now,overview){
     else groups.push({p,x,y,extra:[]})
   }
   for(const {p,x,y,extra} of groups.reverse()){
-    if(extra.length){
+    if(extra.length&&courses[s.hole].mat&&!p.shots){
+      label(x-48,y,'+'+extra.length,16)
+    }else if(extra.length){
       ctx.save();ctx.translate(x,y);ctx.rotate(-rotation)
       const gap=Math.max(32,26/scale),cols=Math.min(5,extra.length)
       const dy=point(x,y).y<h*.6?1:-1

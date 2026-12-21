@@ -1,5 +1,6 @@
 import { Presentation, honors } from '../../presentation.mjs';
 import { maps, mapChoices } from '../../public/aimgott/maps.js';
+import { MODES, ITEMS, MAX_GOAL, defaultRules, validRates } from '../../public/aimgott/perks.js';
 import { BOT_LEVELS, CAPACITY, makeLobby, ShootingRange } from './range.mjs';
 
 const online = client => client.ws?.readyState === 1;
@@ -12,7 +13,7 @@ function shuffleMaps(random) {
   return order;
 }
 
-const seat = ({id, name, avatar}) => ({id, name, avatar, side: 'ct', ws: null, timeout: null});
+const seat = ({id, name, avatar, profileColor}) => ({id, name, avatar, profileColor, side: 'ct', ws: null, timeout: null});
 const send = (client, data) => {
   if (online(client)) client.ws.send(JSON.stringify(data));
 };
@@ -23,6 +24,8 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
   const clients = new Map([[host.id, seat(host)]]);
   const bots = [];
   let selection = 'yard', rotation = null;
+  let mode = 'classic';
+  let custom = defaultRules();
   let round = null, closed = false, lastFrame = 0;
   const running = () => !!round && round.state.phase !== 'finished';
   const player = id => round?.state.players.find(p => p.id === id);
@@ -45,11 +48,14 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
     const spectators = viewers.filter(c => !state.players.some(p => p.id === c.id && !p.dnf)).length;
     const map = rotation ? rotation[state.leg - 1] : selection;
     const nextMap = rotation && state.nextStageAt && state.leg < 6 ? rotation[state.leg] : undefined;
-    const data = JSON.stringify({type: 'state', state: {...state, map, nextMap, hostId: host.id, session, spectators, report: podium.snapshot()}});
+    const snapshot = {...state, mode, map, nextMap, hostId: host.id, session, spectators, report: podium.snapshot()};
+    if (mode === 'custom') snapshot.custom = custom;
+    const data = JSON.stringify({type: 'state', state: snapshot});
     broadcastView?.(data);
-    for (const {ws} of viewers) {
+    for (const {ws,id} of viewers) {
       if (ws.bufferedAmount > 65536 && running()) continue;
-      ws.send(data);
+      const preview = round?.preview(id);
+      ws.send(preview ? JSON.stringify({type:'state', state:{...snapshot,preview}}) : data);
     }
   }
   function changed() {
@@ -84,10 +90,10 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
     }
   }
 
-  function updateUser({id, name, avatar}) {
+  function updateUser({id, name, avatar, profileColor}) {
     const client = clients.get(id);
     if (closed || !client) return;
-    Object.assign(client, {name, avatar});
+    Object.assign(client, {name, avatar, profileColor});
     if (player(id)) Object.assign(player(id), {name, avatar});
     changed();
   }
@@ -101,7 +107,10 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
   function disconnect(client, explicit) {
     client.ws = null;
     const p = player(client.id);
-    if (p) p.online = false;
+    if (p) {
+      p.online = false;
+      p.aim = null;
+    }
     if (client.id !== host.id) {
       if (explicit || (round ? !p || p.dnf : !seats().includes(client))) return remove(client);
       // A brief phone reconnect preserves the same seat, score and penalty.
@@ -137,9 +146,28 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
   }
   function handle(client, msg) {
     if (msg.type === 'leave') return leave(client);
+    if (msg.type === 'aim') {
+      // Only include the latest sample in the next regular state update.
+      round?.aim(client.id, msg, clock());
+      return;
+    }
     if (msg.type === 'map') {
       if (round || client.id !== host.id || typeof msg.map !== 'string' || !Object.hasOwn(mapChoices, msg.map) || selection === msg.map) return;
       selection = msg.map;
+      return broadcast();
+    }
+    if (msg.type === 'mode') {
+      if (round || client.id !== host.id || typeof msg.mode !== 'string' || !Object.hasOwn(MODES,msg.mode)) return;
+      mode = msg.mode;
+      return broadcast();
+    }
+    if (msg.type === 'custom') {
+      if (round || mode !== 'custom' || client.id !== host.id) return;
+      const {goal, enabled, rates = custom.rates} = msg;
+      if (!validRates(rates) || !Number.isInteger(goal) || goal < 1 || goal > MAX_GOAL || !Array.isArray(enabled) ||
+          enabled.length > Object.keys(ITEMS).length || new Set(enabled).size !== enabled.length ||
+          !enabled.every(k => typeof k === 'string' && Object.hasOwn(ITEMS, k))) return;
+      custom = {goal, enabled, rates};
       return broadcast();
     }
     if (msg.type === 'bot' || msg.type === 'remove') {
@@ -162,7 +190,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
       const humans = [...clients.values()].filter(online).slice(0, CAPACITY).map(c => ({...c, online: true}));
       const roster = humans.concat(bots).slice(0, CAPACITY);
       podium.stop();
-      round = msg.type === 'start' ? new ShootingRange(roster, clock(), random) : null;
+      round = msg.type === 'start' ? new ShootingRange(roster, clock(), random, mode, custom) : null;
       // Draw once per match, independent of broadcasts, reconnects and weapon changes.
       rotation = round && selection === 'random' ? shuffleMaps(random) : null;
       if (round) onStart?.(humans.map(p => p.id), round.state.startAt - round.state.now);

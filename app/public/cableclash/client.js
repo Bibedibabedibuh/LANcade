@@ -269,7 +269,7 @@ function frame(now){
     text('message',wait?'Wiedereinstieg in '+wait+' s':'Suche freie Bahn …')
   }
   show('message',down||now<until)
-  if(now<renderer.animatedUntil)renderer.draw(now)
+  renderer.draw(now)
 }
 requestAnimationFrame(frame)
 function connect(){

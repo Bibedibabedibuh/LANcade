@@ -3,10 +3,8 @@ function covers(){
   const im=new Image()
   im.onload=()=>{
     const c=kick.getContext('2d')
-    c.drawImage(im,14,668,733,348,0,0,960,494)
-    c.fillStyle='#192e4c';c.beginPath();c.moveTo(0,0);c.lineTo(402,0);c.lineTo(0,48);c.fill()
-    for(let x=0;x<270;x+=22){c.fillStyle='#2388ad';c.fillRect(x,0,12,2)}
-  };im.src='/kickring/art.jpg'
+    c.drawImage(im,0,0,kick.width,kick.height)
+  };im.src='/kickring/volley.webp'
   const sheet=new Image()
   sheet.onload=()=>{
     const c=fight.getContext('2d')
@@ -28,5 +26,3 @@ function covers(){
     c.drawImage(sheet,0,0,465,337,-100,8,685,496)
   };sheet.src='/dagebaem/assets/fighters-attacks.png'
 }
-
-

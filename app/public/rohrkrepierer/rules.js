@@ -65,7 +65,7 @@ export function surface(g,x){
 }
 export function steer(g,p){
   const {L}=g,d=p.dir,old=p.x
-  p.vx+=(0.78*L*d-p.vx)*(p.air?.045:.16)
+  p.vx+=(0.702*L*d-p.vx)*(p.air?.045:.16)
   const x=clamp(old+p.vx/HZ,L*.45,W-L*.45)
   const y=surface(g,x),u=L*.35
   const slope=(surface(g,x+u)-surface(g,x-u))/(2*u)

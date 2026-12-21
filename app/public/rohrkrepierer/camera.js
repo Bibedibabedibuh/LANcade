@@ -1,14 +1,34 @@
 import {W,H,clamp,weapons,NAPALM} from './rules.js'
 
+const normal=960,closest=520
+function tankFrame(players,p){
+  const active=players.filter(q=>!q.dead&&!q.dnf)
+  if(!active.length)active.push(p)
+  const xs=active.map(q=>q.x),ys=active.map(q=>q.y)
+  const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
+  // Keep the labels above the turrets and the controls below the tracks.
+  const w=clamp(Math.max(right-left+280,(bottom-top+90)*16/9/.55),closest,W)
+  return {w,x:(left+right)/2,y:(top+bottom-65)/2-w*9/16*.5}
+}
+
 export function camera(canvas){
   const c=canvas.getContext('2d')
-  const view={x:0,y:0,w:960,h:540}
-  let mode='track',manualX,instant=true
+  const view={x:0,y:0,w:normal,h:540}
+  let mode='track',manualX,instant=true,width=normal,zoomed=false
   function pan(x){
-    mode='manual';manualX=clamp(x,480,W-480);instant=true
+    mode='manual';manualX=clamp(x,width/2,W-width/2);instant=true
   }
-  function home(){mode='track';instant=true}
+  function home(){mode='track';width=normal;zoomed=false;instant=true}
+  function respawn(){if(mode==='manual')mode='track';instant=true}
   function fit(){if(mode==='all')home();else{mode='all';instant=true}}
+  function tanks(){mode=mode==='tanks'?'track':'tanks';instant=true}
+  function zoom(delta){
+    if(!delta)return
+    const base=mode==='manual'||mode==='track'&&zoomed?width:view.w
+    width=clamp(base*Math.exp(clamp(delta,-300,300)*.0018),closest,W)
+    if(mode!=='manual')mode='track'
+    zoomed=true;instant=true
+  }
   function scroll(dx){pan((mode==='manual'?manualX:view.x+view.w/2)+dx)}
   function locate(e){
     const r=canvas.getBoundingClientRect()
@@ -18,23 +38,24 @@ export function camera(canvas){
   canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))locate(e)}
   function update(g,p,mark,t,dt,reduced){
     const shot=g.shots.findLast(b=>b.owner===p.slot)||g.zones.findLast(z=>z.owner===p.slot&&z.w!==NAPALM)
-    const target=mode==='track'&&!reduced&&(shot||(mark&&t-mark.t<100&&mark))
-    let w=960,x=p.x+(p.angle<90?155:-155),y=p.y-335
+    const target=mode==='track'&&!zoomed&&!reduced&&(shot||(mark&&t-mark.t<100&&mark))
+    let w=width,x=p.x+(p.angle<90?1:-1)*w*.16,y=p.y-w*.35
     if(mode==='all'){w=W;x=W/2}
-    else if(mode==='manual'){x=manualX;y=g.columns[Math.floor(x/2)][0]-335}
+    else if(mode==='tanks'){({w,x,y}=tankFrame(g.players,p))}
+    else if(mode==='manual'){x=manualX;y=g.columns[Math.floor(x/2)][0]-w*.35}
     else if(target){
       const dx=target.x-p.x,dy=target.y-p.y
-      w=clamp(Math.max(Math.abs(dx)+380,(-dy+190)*16/9),960,W)
+      w=clamp(Math.max(Math.abs(dx)+380,(-dy+190)*16/9),normal,W)
       x=p.x+dx*.5
       y=Math.min(p.y-w*.35,target.y-w*.10)
     }
-    const a=instant?1:1-Math.exp(-dt*8)
+    const a=instant||mode==='tanks'?1:1-Math.exp(-dt*8)
     view.w+=(w-view.w)*a;view.h=view.w*9/16
     view.x+=(clamp(x-view.w/2,0,W-view.w)-view.x)*a
     view.x=clamp(view.x,0,W-view.w)
     if(mode==='all')y=H-.82*view.h
     const nextY=view.y+(y-view.y)*a
-    view.y=mode==='manual'?nextY:clamp(nextY,p.y-.75*view.h,p.y-.28*view.h)
+    view.y=mode==='track'?clamp(nextY,p.y-.75*view.h,p.y-.28*view.h):nextY
     instant=false
     const sx=canvas.width/W,sy=canvas.height/H
     c.clearRect(0,0,canvas.width,canvas.height)
@@ -56,5 +77,5 @@ export function camera(canvas){
     for(const a of g.packs){c.fillStyle='#ffc452';c.fillRect(a.x*sx-5,a.y*sy-5,10,10)}
     for(const b of g.shots){c.fillStyle=b.owner===p.slot?'white':'#ff9676';c.fillRect(b.x*sx-3,Math.max(3,b.y*sy)-3,6,6)}
   }
-  return {view,pan,home,fit,scroll,update}
+  return {view,pan,home,respawn,fit,tanks,zoom,scroll,update}
 }

@@ -135,6 +135,76 @@ function tower(g,m,theme){
   for(const x of [-53,53])for(const y of [-48,48])circle(g,x,y,4,gold,ink,1)
   g.restore()
 }
+// The mooring lines and fenders sit behind the playable edges.
+export function moorings(g){
+  g.save()
+  for(const [x,y,a,b,u,v] of [[271,296,380,259,469,188],[530,296,612,290,651,185],
+    [1345,250,1340,227,1290,178],[1495,250,1451,252,1439,182],
+    [315,768,327,818,353,841],[1230,773,1330,845,1362,814]]){
+    const rope=new Path2D()
+    rope.moveTo(x,y);rope.quadraticCurveTo(a,b,u,v)
+    for(const [color,w,dash,dy] of [['#03222c77',10,[],11],['#452d21',8,[],0],['#e3a15a',5,[],0],['#ffebaf',4,[1,6],-1]]){
+      g.save();g.translate(0,dy);g.lineWidth=w;g.setLineDash(dash);g.strokeStyle=color;g.stroke(rope);g.restore()
+    }
+  }
+  for(const [x,y,angle] of [[616,388,0],[594,659,0],[1124,545,0],[1124,621,0],[1576,406,0],
+    [158,559,0],[158,621,0],[408,801,1.57],[1350,806,1.57]]){
+    g.save();g.translate(x,y);g.rotate(angle)
+    for(const [color,w,dx,dy] of [['#00233377',17,5,9],['#111f28',16,0,0],['#33404a',10,-2,-2],['#222d33',6,-2,-2]]){
+      g.beginPath();g.ellipse(dx,dy,13,22,0,0,2*Math.PI)
+      g.lineWidth=w;g.strokeStyle=color;g.stroke()
+    }
+    g.restore()
+  }
+  g.restore()
+}
+
+// Static fittings share the playing surface's cached layer.
+export function quay(g,c,outline){
+  g.save()
+  g.lineCap='butt'
+  for(const [color,w,dash] of [['#fff4c9',10,[78,170]],['#bc4027',10,[26,26,26,170]],['#ffecb9',2,[1,7]]]){
+    g.strokeStyle=color;g.lineWidth=w;g.setLineDash(dash);g.stroke(outline)
+  }
+  g.setLineDash([])
+  for(const [x,y] of [[169,398],[530,296],[589,427],[315,768],[568,714],[1150,660],[1280,380],[1495,250],[1550,528],[1460,773]]){
+    circle(g,x,y+5,16,'#412c20')
+    circle(g,x,y,15,'#e1af66')
+    circle(g,x,y,11,'#66412c')
+    circle(g,x,y-4,9,'#354346')
+    circle(g,x-2,y-7,4,'#a1a48e',null)
+  }
+  const {x,y,w,h}=c.mat
+  slab(g,x-16,y-16,w+32,h+32,15,'#234e3d88','#ffedb9',3)
+  slab(g,x-12,y-12,w+24,h+24,11,'#faf1cbba',null)
+  for(let j=0;j<=10;j++){
+    const u=x+w*j/10
+    for(const v of [y-10,y+h+10])slab(g,u-1,v-4,2,8,1,'#75563899',null)
+  }
+  for(const ch of c.channels){
+    for(const exit of [false,true]){
+      const {x,y}=exit?ch.out:ch,r=exit?30:ch.r
+      g.save();g.translate(x,y)
+      circle(g,4,6,r+13,'#15342869',null)
+      circle(g,0,0,r+13,paper)
+      circle(g,0,0,r+9,ch.color,'#193d4a',2)
+      for(let j=0;j<8;j++){
+        const a=j*Math.PI/4
+        circle(g,Math.cos(a)*(r+5),Math.sin(a)*(r+5),2,'#183746',null)
+      }
+      const hole=g.createLinearGradient(0,-r,0,r)
+      hole.addColorStop(0,'#030e16');hole.addColorStop(.65,'#14303b');hole.addColorStop(1,'#355361')
+      circle(g,0,0,r,hole,'#092635',2)
+      g.rotate(exit?ch.angle*Math.PI/180:-Math.PI/2)
+      for(const u of exit?[r+19,r+37]:[-r-20,-r-38]){
+        face(g,[u-6,-15,u+6,0,u-6,15,u+2,15,u+14,0,u+2,-15],ch.color,'#173b44',2)
+      }
+      g.restore()
+    }
+  }
+  g.restore()
+}
+
 export function structures(g,c){
   if(c.ramp)ramp(g,c.ramp,c.theme)
   if(c.tunnel)tube(g,c.tunnel,c.theme)

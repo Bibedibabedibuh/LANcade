@@ -114,6 +114,7 @@ async function run() {
     await host.click('#wifiDialog .x')
     await host.click('[data-game=kickring] .enter')
     await host.click('#share')
+    await host.click('#inviteStartWifi')
     await host.waitForSelector('#wifiDialog[open] #wifiGameQr')
     await waitUrl(host,url+'?spiel=kickring')
     assert((await host.textContent('#wifiLink')).includes('?spiel=kickring'))

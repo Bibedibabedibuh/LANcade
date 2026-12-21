@@ -12,14 +12,20 @@ export const weapons=[
   name,damage,delay,mag,stock,reload,speed,range,hint,
   type:speed===Infinity?'Hitscan':speed?'Projektil':'Nahkampf'
 }))
-export const widthFor=n=>n<=4?32:n<=8?48:64
+export const arenas=[
+  ['Dünenmarkt','Zwei Höfe, lange Gassen und kurze Wege durch die Marktstände.'],
+  ['Frachthalle','Die offene Ladezone ist von Werkstätten und Seitengängen umgeben.'],
+  ['Aktenlabyrinth','Kurze Sichtlinien, viele Türen und verschlungene Büroflure.']
+]
+export const widthFor=n=>n<=4?48:n<=8?60:72
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const clamp=(n,min,max)=>Math.max(min,Math.min(n,max))
 // Coordinates are in crate widths. Opposite halves share the same cover.
-export function workshop(width){
+export function workshop(width,arena=0){
+  if(arena)return building(width,arena)
   // Keep the sheltered starting rooms together. Two side aisles and a
   // cross aisle at each end connect them around the outside.
-  const W=width*.75,H=W/2,side=width/8,end=side/2
+  const side=12,end=6,W=width-2*side,H=W/2
   const beams=[],posts=[],crates=[],doors=[],rooms=[],plates=[[W/2,H/2,4]],starts=[];
   function wall(x,y,a,b){beams.push([(x+a)/2,(y+b)/2,Math.abs(a-x)+.8,Math.abs(b-y)+.8])}
   function h(y,x,a){wall(x,y,a,y)}
@@ -54,21 +60,20 @@ export function workshop(width){
    crates.push([4,4],[5.05,4],[4,7.4])
    plates.push([8,5.5,2])
   }
-  if(side===4){
-    v(-1.6,2.4,5.4)
-    posts.push([-1.8,10,.63],[17,-.1,.59])
-  }else{
-    h(2,-side+2,-1);v(-1,2,H*.34)
-    h(H*.72,-side+2,-.4);v(-side+2,H*.72,H*.72+2)
-    h(.1,W*.31,W*.31+4)
-    posts.push([-side+2,H*.42,.72],[W*.70,.3,.76])
-    crates.push([-2,3],[-1.45,H*.72-1],[W*.31+5,.1])
-    if(side===8){
-      h(-.6,2,7);v(2,-.6,.6)
-      h(-.5,37,41);v(-3,H-3,H)
-      posts.push([-5,12,.77],[28,-.5,.75])
-      crates.push([-4,H-2],[40,.5])
-    }
+  // Outer market stalls alternate narrow cuts with open courtyards.
+  h(1,-9,-3);v(-3,-2,1);v(-9,1,4)
+  h(H/2-1,-6,-2);v(-2,H/2-1,H/2+1)
+  h(H-1,-9,-6);v(-6,H-3,H-1)
+  h(H+2,-3,4);v(4,H+2,H+3)
+  h(-2,1,W*.31);v(W*.31,-2,0)
+  h(-1,W*.55,W*.55+4)
+  posts.push([-7,-2,.68],[-9,H/2+2,.75],[W*.45,-2,.7])
+  crates.push([-4,0],[-8,H-2],[2,-3])
+  if(W>24){
+    h(H*.32,-10,-8);v(-8,H*.32,H*.32+2)
+    v(-2,H-5,H-2);h(H-2,-2,.1)
+    h(-2,W-7,W-2);v(W-7,-3.6,-2)
+    crates.push([-3,H-3],[W-3,-3])
   }
   for(let [x,y,w,h] of [...beams])beams.push([W-x,H-y,w,h])
   for(let [x,y,r] of [...posts])posts.push([W-x,H-y,r])
@@ -82,10 +87,68 @@ export function workshop(width){
   48:[[14,17.5],[34,6.5],[5,1.5],[43,22.5],[1.5,9.5],[46.5,14.5],[5,20],[43,4],[21.5,5],[26.5,19],[12.5,7],[35.5,17]]
   })[W])
   plates.push([-side/2,H/2+1,1],[W+side/2,H/2-1,1])
+  plates.push([W*.4,-3.5,5],[W*.6,H+3.5,5])
   for(const list of [beams,posts,crates,doors,rooms,plates,starts]){
     for(const entry of list){entry[0]+=side;entry[1]+=end}
   }
-  return {W:width,H:width/2,beams,posts,crates,doors,rooms,plates,starts}
+  return {arena,W:width,H:width/2,beams,posts,crates,doors,rooms,plates,starts}
+}
+
+// The two buildings use a 24 x 12 drafting grid. Scale the spans with the
+// lobby size, keeping wall thickness, cover and collision radii constant.
+function building(W,arena){
+  const u=W/24,H=W/2
+  const beams=[],doors=[],rooms=[],posts=[],crates=[],plates=[[W/2,H/2,4]]
+  const h=(x,y,r)=>beams.push([(x+r)*u/2,y*u,(r-x)*u+.8,.8])
+  const v=(x,y,b)=>beams.push([x*u,(y+b)*u/2,.8,(b-y)*u+.8])
+  function gate(x,y,r,mid){
+    h(x,y,mid-.85);h(mid+.85,y,r)
+    doors.push([mid*u,y*u,1.7*u-.8])
+  }
+  if(arena===1){
+    // Double loading bays face a long central freight floor.
+    gate(4,2,11,7);v(4,2,5);v(4,7,10);h(4,10,8)
+    h(1.4,4,2.4);v(2.4,4,7.8);h(1.2,9.5,2.5)
+    gate(6,5,9,7.5);v(9,3.8,5)
+    v(6,6.8,8.4);h(6,8.4,8.5)
+    h(10,7.5,11.75);v(10,7.5,10.6)
+    h(11,3.5,12);v(12,1.3,3.5)
+    rooms.push([4,2,6,8,'D1'],[10,3.5,2,4,''])
+    posts.push([5.4,3.3],[8.6,6.8],[11,5.1],[2,1.8])
+    crates.push([4.7,2.6],[5.3,2.6],[8.4,4.4],[6.6,7.8],[7.2,7.8],[2.9,5.4],[10.6,8.1],[11.2,8.1],[8.4,9.4])
+    plates.push([1.2,6,3],[7,3.5,2],[8,7.2,1],[10.8,11,5])
+  }else{
+    // Alternating suites, copy rooms and a staggered central corridor.
+    gate(1.5,4,6,3.7);v(1.5,1.6,4);h(1.5,1.6,4.4)
+    v(6,1.5,5.8);h(6,5.8,8.5)
+    gate(6,1.5,10.5,8);v(10.5,1.5,3.6);h(8.2,3.6,10.5)
+    v(3,5.8,8.5);h(1.2,5.8,3);gate(3,8.5,7.8,5)
+    v(7.8,7.4,10.5);h(4.5,10.5,7.8)
+    h(4.7,7,6);v(1.4,8,10.5);h(1.4,10.5,2.6)
+    gate(9.5,6.6,11.8,10.65);v(9.5,5.2,6.6)
+    v(11.8,6.6,8.6);h(10,8.6,11.8)
+    v(12,1.4,3);h(11,4.7,12.5)
+    rooms.push([1.5,1.6,4.5,2.4,'A1'],[6,1.5,4.5,2.1,'A2'],[3,5.8,4.8,2.7,'A3'],[9.5,6.6,2.3,2,'A4'])
+    posts.push([4.8,2.7],[5.5,9.55],[8.6,4.75])
+    crates.push([2.1,2.2],[2.7,2.2],[7,3],[3.6,7.9],[6.9,9.2],[10.1,8],[6.6,5.2])
+    plates.push([3.6,2.7,1],[9.4,2.5,3],[6.9,7.4,5],[2.2,9.6,2])
+  }
+  for(const [x,y,w,h] of [...beams])beams.push([W-x,H-y,w,h])
+  for(const [x,y,w] of [...doors])doors.push([W-x,H-y,w])
+  for(const list of [rooms,posts,crates,plates.slice(1)]){
+    for(const entry of list){entry[0]*=u;entry[1]*=u}
+  }
+  for(const room of rooms){room[2]*=u;room[3]*=u}
+  for(const [x,y,w,h,id] of [...rooms])rooms.push([W-x-w,H-y-h,w,h,id.replace('A','B').replace('D1','D2')])
+  for(const p of posts)p.push(.65)
+  for(const list of [posts,crates,plates])for(const [x,y,...rest] of [...list]){
+    if(x!==W/2||y!==H/2)list.push([W-x,H-y,...rest])
+  }
+  const sites=arena===1
+    ?[[11,9],[8,3],[5,7],[6.5,11],[1.5,3],[1,8.5]]
+    :[[11,10],[7.5,5],[4.5,9.5],[5,1],[2.5,3],[1,7]]
+  const starts=sites.slice(0,(W-36)/6).flatMap(([x,y])=>[[x*u,y*u],[W-x*u,H-y*u]])
+  return {arena,W,H,beams,posts,crates,doors,rooms,plates,starts}
 }
 
 // Collision, light and shot traces all use these same solids.

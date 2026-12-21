@@ -237,6 +237,7 @@ async function main(){
     assert(await guest.page.locator(card+' .enter').isDisabled())
     await host.page.click(card+' .enter')
     await host.wait(d=>d.mode==='demo'&&d.training,'training')
+    await h.locator('#training').click()
     await h.locator('#goods .goods').first().waitFor()
     assert.equal(await h.locator('#app #invite, #miniQR').count(),0)
     assert.equal(host.d.me,0)

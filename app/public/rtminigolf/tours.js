@@ -4,7 +4,8 @@ export const tours=[
   {name:'Nordseeküste',holes:[0,3,4,1,5,6,7,8,2],art:'sea0',intro:'Triff die Lücke der Deichmühle, nimm den Hafentunnel und spring über das Becken.'},
   {name:'Alpenpass',holes:[9,10,11,12,13,14,15,16,17],art:'sea1',intro:'Vom Gletschertunnel zur Skischanze. Pfeile zeigen das Gefälle, Eis trägt deinen Ball weiter.'},
   {name:'Oasentempel',holes:[18,19,20,21,22,23,24,25,26],art:'sea2',intro:'Unter dem Sand hindurch, zwischen zwei Mühlen vorbei und über den Nil direkt zur Fahne.'},
-  {name:'Hindernisrunde',holes:[3,11,22],art:'sea0',intro:'Drei Klassiker auf drei Plätzen. Spiele durch die Windmühle, durch den Gletschertunnel und über den Nil.'}
+  {name:'Hindernisrunde',holes:[3,11,22],art:'sea0',intro:'Drei Klassiker auf drei Plätzen. Spiele durch die Windmühle, durch den Gletschertunnel und über den Nil.'},
+  {name:'Fischereihafen',holes:[27],art:'harbor',solo:true,intro:'Platziere deinen Ball frei auf der Matte. A führt ins Hafenbecken, B direkt vor die Fahne.'}
 ]
 
 // A lane is specified by vertical sections [x, centre, half width]. Rails,
@@ -142,5 +143,18 @@ export const additions=[
     [236,489],[1444,483],lane([[94,491,75],[180,491,176],[490,482,217],[891,483,205],[1275,490,230],[1481,493,187],[1577,493,69]]),
     [rock(564,423,106),rock(1092,560,104),box(1300,345,44,114)],
     [[546,601],[829,539],[1059,362],[1203,422],[1405,550],[1143,655]],
-    [patch(316,282,150,198,'sand'),patch(949,590,450,144,'sand')],{gate:[840,531]})
+    [patch(316,282,150,198,'sand'),patch(949,590,450,144,'sand')],{gate:[840,531]}),
+  // Two separate quays. The submerged channels are one-way connections.
+  beach('Fischereihafen','Ziehe den Ball auf der Matte. A ist breit, B führt direkt zur Fahne.',
+    [1340,688],[292,375],
+    [1150,660,1150,467,1208,397,1280,380,1345,250,1495,250,1550,305,1550,528,1505,574,1505,728,1460,773,1230,773,1150,693,1150,660],
+    [[169,398,271,296,530,296,589,355,589,427,506,510,568,572,568,714,514,768,315,768,188,641,188,534,249,473,169,398],
+     peg(1360,488,37),peg(365,536,42),peg(479,431,26)],
+    [[1235,474],[1440,327],[263,564],[491,533],[296,443]],[],{
+      art:'harbor',mat:{x:1225,y:649,w:230,h:78},
+      channels:[
+        {name:'A',x:1235,y:474,r:52,out:{x:462,y:681},bend:160,angle:-158,color:'#40d6e5'},
+        {name:'B',x:1440,y:327,r:32,out:{x:512,y:354},bend:-80,angle:174.5,color:'#ffb834'}
+      ]
+    })
 ]

@@ -1,7 +1,7 @@
 import {cell,closing,route,FUSE,walk,finale,next,DX} from './rules.js'
 import {drawItem} from './icons.js'
 import {spill} from './splatter.js'
-import {blast,crack,fxReady} from './effects.js'
+import {blast,crack,illuminate,fxReady} from './effects.js'
 import {gate,woodReady} from './wood.js'
 
 const sheet=new Image(),tiles=new Image()
@@ -134,6 +134,7 @@ export function renderer(canvas){
       if(e.kind==='blast')blast(c,e,s,age,full)
       if(e.kind==='crack'&&full&&age<.45)crack(c,e,s,age)
     }
+    illuminate(c,s,t,full)
     for(const [k,g] of Object.entries(s.gates)){
       c.save();c.translate(k%s.w+.5,Math.floor(k/s.w)+.5);gate(c,g,frozen);c.restore()
     }

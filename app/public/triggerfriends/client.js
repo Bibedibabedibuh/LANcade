@@ -1,6 +1,7 @@
 import {gameReport,statistics} from '../ceremony.js'
-import {levels,animals,weapons,widthFor,LIMIT,GOAL,clamp} from './rules.js'
-import {renderer,face,ready,rack} from './board.js'
+import {arenas,levels,animals,weapons,widthFor,LIMIT,GOAL,clamp} from './rules.js'
+import {icon} from './wood.js'
+import {preview,renderer,face,ready,rack} from './board.js'
 import {sound,unlock} from './sound.js'
 
 const $=id=>document.getElementById(id),game='triggerfriends',party=parent.PARTY
@@ -40,11 +41,15 @@ $('start').onclick=()=>send({type:'start'})
 $('help').onclick=()=>{$('rules').showModal()}
 $('options').onclick=()=>{reset();$('inside').append($('toggles'));$('preferences').showModal()}
 $('preferences').onclose=()=>$('prefs').append($('toggles'))
-for(const w of weapons){
-  const line=document.createElement('p'),title=document.createElement('b')
-  title.textContent=w.name+' · '+w.type+' · '+w.damage+' Schaden · '+w.mag+' + '+(isFinite(w.stock)?w.stock:'∞')
-  line.append(title,document.createElement('br'),w.hint)
-  $('arsenal').append(line)
+arenas.forEach(([name],i)=>$('arenaChoice').add(new Option(name,String(i))))
+$('arenaChoice').onchange=()=>send({type:'arena',arena:+$('arenaChoice').value})
+function guide(){
+  for(const [k,w] of weapons.entries()){
+    const line=document.createElement('p'),title=document.createElement('b')
+    title.textContent=w.name+' · '+w.type+' · '+w.damage+' Schaden · '+w.mag+' + '+(isFinite(w.stock)?w.stock:'∞')
+    line.append(icon(k),title,document.createElement('br'),w.hint)
+    $('arsenal').append(line)
+  }
 }
 function controls(){
   const key=k=>party.keys.label(game,k)
@@ -57,7 +62,16 @@ function lobby(){
   $('botSetup').hidden=!host()
   $('add').disabled=$('fill').disabled=n===12
   const w=widthFor(n)
-  $('arena').textContent='Werkstatt · '+w+' × '+w/2
+  const [name,hint]=arenas[state.arena]
+  $('arenaChoice').value=String(state.arena)
+  $('arenaChoice').disabled=!host()
+  $('route').textContent=hint
+  $('district').textContent=name.toUpperCase()+'   /   2–12 SPIELER'
+  $('arena').textContent=w+' × '+w/2+' Felder'
+  const canvas=$('preview'),key=w+'-'+state.arena
+  if(canvas.dataset.map!==key){
+    preview(canvas,n,state.arena);canvas.dataset.map=key
+  }
   $('start').hidden=!host()
   $('start').disabled=state.players.filter(p=>p.online).length<2
   $('wait').textContent=host()?$('start').disabled?'Füge eine KI hinzu oder warte auf einen Gast.':'':party.watching?'Du schaust zu.':'Der Host startet die Partie.'
@@ -87,7 +101,7 @@ function results(){
     values:[p.score,p.kills,p.deaths],amount:p.score,detail:p.kills+' Abschüsse · '+p.deaths+' Tode',
     icon:()=>face(p.avatar)})).sort((a,b)=>(a.rank??99)-(b.rank??99))
   show.present({rows,report:state.report,host:host(),session:state.session,canAdvance:!party.watching,send,
-    columns:['Punkte','Abschüsse','Tode'],unit:'Punkte',meta:'Schreinerwerkstatt',
+    columns:['Punkte','Abschüsse','Tode'],unit:'Punkte',meta:arenas[state.arena][0],
     again:host()&&(()=>send({type:'start',seed:state.seed})),againLabel:'Revanche',
     back:host()?()=>send({type:'lobby'}):()=>party.back(),backLabel:host()?'Werkbank':'Zur Lobby',
     description:'Abschüsse minus Selbsttreffer mit Todesfolge. Bei Gleichstand gewinnen weniger Tode.',
@@ -123,7 +137,7 @@ function hud(){
     const key=p.index+':'+p.bag.map(g=>g[0]).join()
     if(key!==rackKey){rack($('rack'),p);rackKey=key}
   }
-  setText('load',p?.alive?weapons[k].name+' · '+weapons[k].type+'  '+(p.loading>s.t?'↻ '+((p.loading-s.t)/60).toFixed(1)+' s':n+' / '+(r<0?'∞':r)):'Werkstatt')
+  setText('load',p?.alive?weapons[k].name+' · '+weapons[k].type+'  '+(p.loading>s.t?'↻ '+((p.loading-s.t)/60).toFixed(1)+' s':n+' / '+(r<0?'∞':r)):arenas[s.arena][0])
   const msg=$('message')
   msg.hidden=s.t>=0&&(!p||p.alive)
   if(!msg.hidden)msg.textContent=s.t<0?(p?animals[p.avatar]+' · ':'')+Math.ceil(-s.t/60):'Zurück in '+Math.max(0,(p.revive-s.t)/60).toFixed(1)+' s'
@@ -148,6 +162,7 @@ function snapshot(s){
     if(s.phase!=='finished')show.stop()
     size()
     if(s.phase==='play'){
+      $('board').setAttribute('aria-label',arenas[s.arena][0])
       angle=own()?.a||0;locked=false;reset()
       if(firstPlay&&party.watching&&was?.phase!=='lobby'){
         $('board').style.visibility='hidden'
@@ -336,6 +351,7 @@ function connect(){
 }
 addEventListener('pagehide',()=>{stopped=true;clearTimeout(retry);ws?.close()})
 await ready
+guide()
 controls()
 connect()
 requestAnimationFrame(frame)

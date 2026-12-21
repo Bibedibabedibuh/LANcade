@@ -39,7 +39,7 @@ export class Motion{
   const flying=kind===1&&(a.k===4||a.skin===10)
   const phase=flying?now/135+a.id:(t.walk+t.travel*alpha)/(kind===0?18:12)
   const walking=!a.stun&&(flying||t.travel>0)
-  const age=Math.max(0,now-t.attack),attack=age<265&&!a.stun
+  const age=a.constructing?now%500:Math.max(0,now-t.attack),attack=age<265&&!a.stun
   const frame=attack||a.aim?3:walking?gait[Math.floor(phase)%4]:1
   const column=Math.floor(row/8)*4+frame
   // Plant the feet on the passing pose and shift weight into a strike.

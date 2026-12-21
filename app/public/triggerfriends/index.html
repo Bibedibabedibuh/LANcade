@@ -12,7 +12,7 @@
 <main id="menu" hidden>
   <div id="cover">
     <div class="copy">
-      <small>SCHREINERWERKSTATT &nbsp; / &nbsp; 2–12 SPIELER</small>
+      <small id="district"></small>
       <h1>Trigger <em>Tails</em></h1>
       <p>Licht aus, Korken los! Folge dem Lichtkegel, rutsch durch die Klapptür und erwische die anderen von der Seite.</p>
     </div>
@@ -22,7 +22,13 @@
     <div id="botSetup"><select id="difficulty" aria-label="Stärke neuer Bots"></select><button id="add">+ KI</button><button id="fill">Auffüllen</button></div>
     <div id="players"></div>
 
-    <div id="settings"><b id="arena"></b><button id="help">Regeln & Waffen</button></div>
+    <div id="settings">
+      <div id="mapChoice">
+        <canvas id="preview" width="720" height="360" aria-label="Kartenvorschau"></canvas>
+        <div><select id="arenaChoice" aria-label="Karte"></select><p id="route"></p></div>
+      </div>
+      <div class="mapInfo"><b id="arena"></b><button id="help">Regeln & Waffen</button></div>
+    </div>
     <p id="controls"></p>
     <p id="warning">Cartoon-Gewalt mit Blut und Körperteilen. Darstellung und Ton gelten nur für dein Gerät.</p>
     <div id="prefs"><div id="toggles"><select id="gore" aria-label="Cartoon-Gewalt"><option value="2">Volle Effekte</option><option value="1">Reduziert</option><option value="0">Blutfrei</option></select>
@@ -36,7 +42,7 @@
     <b id="leader"></b><button id="list" aria-label="Rangliste">☰</button><button id="options" aria-label="Darstellung und Ton">⚙</button>
   </header>
   <div id="field">
-    <canvas id="board" aria-label="Schreinerwerkstatt"></canvas>
+    <canvas id="board" aria-label="Arena"></canvas>
     <div class="hand" id="leftHand"><button id="slide">Rutschen</button><div class="stick" id="move" aria-label="Laufen"><i></i></div></div>
     <div class="hand" id="rightHand"><button id="swap">Wechsel</button><div class="stick" id="aim" aria-label="Zielen und feuern"><i></i></div></div>
     <div id="message" hidden></div><div id="rankings" hidden></div>

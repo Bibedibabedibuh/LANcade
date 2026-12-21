@@ -1,6 +1,6 @@
 import {randomInt} from 'node:crypto'
 import {Presentation,honors} from '../../presentation.mjs'
-import {animals,levels,RATE} from '../../public/triggerfriends/rules.js'
+import {animals,levels,RATE,arenas} from '../../public/triggerfriends/rules.js'
 import {match,tick,input,view,reset} from './game.mjs'
 
 const online=c=>c.ws?.readyState===1
@@ -8,7 +8,7 @@ const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
 export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
-  let game,closed=false,started=0,steps=0,serial=0,training=false
+  let game,arena=0,closed=false,started=0,steps=0,serial=0,training=false
   const rider=id=>game?.players.find(p=>p.id===id)
   const humans=()=>[...clients.values()].filter(online)
   function lineup(){
@@ -28,7 +28,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   function broadcast(frame=false){
     if(closed)return
     function packet(p){
-      const state=game?view(game,p):{phase:'lobby',players:lineup()}
+      const state=game?view(game,p):{phase:'lobby',arena,players:lineup()}
       return JSON.stringify({type:'state',state:{...state,session,hostId:host.id,report:show.snapshot()}})
     }
     for(const c of clients.values()){
@@ -56,7 +56,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     if(closed||c.ws!==ws||!online(c)||game&&(session||game.phase!=='finished'))return
     if(humans().length+bots.length<2)return send(ws,{type:'error',message:'Füge eine KI hinzu oder warte auf einen Gast.'})
     show.stop()
-    game=match(lineup().filter(p=>p.online),randomInt(0x7fffffff))
+    game=match(lineup().filter(p=>p.online),randomInt(0x7fffffff),arena)
     training=!session&&humans().length===1
     started=clock();steps=0
     if(!training)onStart?.(humans().map(c=>c.id),3000)
@@ -80,7 +80,8 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       show.stop();game=null;broadcast()
     }else if(!game){
       const idx=bots.findIndex(b=>b.id===m.id)
-      if(m.type==='remove'&&idx>=0)bots.splice(idx,1)
+      if(m.type==='arena'&&Number.isInteger(m.arena)&&arenas[m.arena])arena=m.arena
+      else if(m.type==='remove'&&idx>=0)bots.splice(idx,1)
       else if(Number.isInteger(m.level)&&levels[m.level]){
         if(m.type==='level'&&idx>=0)bots[idx].level=m.level
         else if(m.type==='add'||m.type==='fill'){

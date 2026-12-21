@@ -28,6 +28,8 @@ export const courses=[
 ]
 export const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+export const onMat=(c,p)=>!!c.mat&&Number.isFinite(p?.x)&&Number.isFinite(p.y)&&
+  p.x>=c.mat.x&&p.x<=c.mat.x+c.mat.w&&p.y>=c.mat.y&&p.y<=c.mat.y+c.mat.h
 function segment(x,y,u,v,water){
   const dx=u-x,dy=v-y
   return {x,y,u,v,dx,dy,len:dx*dx+dy*dy,water}

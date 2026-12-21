@@ -1,0 +1,344 @@
+/* The wallpaper and the setup surface belong to the room, never to the match. */
+body.lc-ui.lc-pre[data-ui] {
+  --lc-gap:clamp(14px,1.5vw,28px);
+  --lc-pad:clamp(16px,1.8vw,32px);
+  --lc-top:clamp(16px,4dvh,52px);
+  --lc-left:33.333vw;
+  --lc-right:clamp(16px,3vw,64px);
+  --lc-cols:repeat(2,minmax(0,1fr));
+  --lc-glass:linear-gradient(140deg,#1b263fed,#10172bf7 74%);
+  --lc-accent:#78ffd1;
+  background:#080e1f;isolation:isolate;overflow:hidden;margin:0;padding:0;
+  width:100%;height:100dvh;max-width:none;min-height:0;
+}
+.lc-wall[hidden]{display:none!important}
+.lc-pre .lc-wall {
+  position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1;
+  background:#0a1021;
+}
+.lc-pre .lc-wall>img{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:0 40%;
+  transform:translateX(var(--lc-crop,0%));mask-image:linear-gradient(90deg,black 68%,transparent);
+}
+.lc-pre .lc-wall::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#080d1a0a 14%,#080e2099 44%,#0a1021cc),
+    linear-gradient(0deg,#060b19 1%,#080e20e6 12%,#070d1d99 35%,transparent 69%);
+}
+.lc-pre[data-ui] .lc-identity {
+  position:absolute;z-index:1;bottom:clamp(36px,9dvh,120px);left:3.2vw;width:28vw;
+  font:700 18px/1.2 var(--lc-body);color:#fff;text-align:left;container-type:inline-size;
+  text-shadow:0 3px 14px #000b;letter-spacing:normal;
+}
+.lc-pre[data-ui] .lc-identity h1 {
+  display:block;margin:.17em 0 .23em;padding:0;font:800 min(27cqw,16dvh)/.87 var(--lc-display);
+  letter-spacing:-.02em;color:white;text-shadow:0 .045em 0 #070f23b0,0 .07em .35em #04051277;
+  text-align:left;-webkit-text-stroke:0;transform:skewX(-8deg);transform-origin:left bottom;white-space:nowrap;
+}
+.lc-pre[data-ui] .lc-identity h1 :is(span,strong){
+  display:block;margin:0;padding:0;text-shadow:inherit;font:inherit;letter-spacing:inherit;background:none;-webkit-text-fill-color:currentColor;color:white;
+}
+.lc-pre[data-ui] .lc-identity h1 strong {color:var(--lc-accent)}
+.lc-pre .lc-genre,.lc-pre .lc-capacity{display:flex;align-items:center;gap:10px}
+.lc-pre .lc-genre {font:700 clamp(14px,1.3vw,22px)/1.15 var(--lc-display);text-transform:uppercase;letter-spacing:.1em}
+.lc-pre .lc-genre::before {content:"";height:3px;width:28px;background:var(--lc-accent)}
+.lc-pre .lc-capacity {font:600 clamp(16px,1.45vw,24px)/1.1 var(--lc-body)}
+.lc-pre .lc-capacity svg {width:1.35em;height:1.35em;color:var(--lc-accent)}
+body.lc-pre[data-ui=aimgott]{--lc-crop:-11%}
+body.lc-pre[data-ui=kickring] .lc-identity h1 {font-size:min(24cqw,14dvh)}
+body.lc-pre:is([data-ui=brickstorm],[data-ui=jetoni],[data-ui=jetpackjumble],[data-ui=galaxy],[data-ui=hoehenrausch],[data-ui=cableclash]){--lc-crop:-24%}
+body.lc-pre:is([data-ui=dagebaem],[data-ui=kickring],[data-ui=rtminigolf],[data-ui=triggerfriends]){--lc-crop:-7%}
+body.lc-pre:is([data-ui=panic],[data-ui=jumpprix],[data-ui=galopp]){--lc-crop:-13%}
+/* Keep the river and bridge between the castle label and the resource panel. */
+body.lc-pre[data-ui=thronewars] .lc-wall>img {
+  width:max(130vw,212dvh);max-width:none;transform:translateX(-31%);
+  mask-image:linear-gradient(90deg,black 58%,transparent 75%)
+}
+body.lc-pre[data-ui]:is([data-ui=dagebaem],[data-ui=rtminigolf],[data-ui=jetpackjumble],[data-ui=castle],[data-ui=triggerfriends],[data-ui=toyboxtnt],[data-ui=galopp],[data-ui=jumpprix]){--lc-accent:#ffda79}
+body.lc-pre[data-ui=dagebaem] .lc-identity h1{font-size:min(21cqw,14dvh)}
+body.lc-pre[data-ui]:is([data-ui=rtminigolf],[data-ui=castle],[data-ui=rohrkrepierer],[data-ui=jetpackjumble]) .lc-identity h1{font-size:min(23cqw,15dvh)}
+
+body.lc-pre[data-ui=tauziehen] .lc-identity h1{font-size:min(21cqw,14dvh)}
+body.lc-pre[data-ui=tauziehen] #stage{background:none;position:static}
+body.lc-pre[data-ui=tauziehen] #stage :is(#canyon,#brand){visibility:hidden}
+body.lc-pre[data-ui=tauziehen] #stage header{justify-content:flex-start;background:none}
+body.lc-pre[data-ui=tauziehen] #setup .panel{grid-template-columns:var(--lc-cols);gap:14px;padding:0;min-width:0}
+body.lc-pre[data-ui=tauziehen] #setup .panel>*{grid-column:1;min-width:0}
+body.lc-pre[data-ui=tauziehen] #setup .panel .guide{grid-column:2;grid-row:1/4;padding:0;border:0}
+body.lc-pre[data-ui=tauziehen] #setup .panel #invite{grid-column:2;grid-row:4/6}
+body.lc-pre[data-ui=tauziehen] #setup .panel #start{grid-column:1/-1}
+@media(max-width:1100px){
+  body.lc-pre[data-ui=tauziehen] #setup .panel :is(.guide,#invite){grid-column:1;grid-row:auto}
+}
+
+/* One scroll owner for short screens. Native menus remain in their own game
+   so the host, guest and spectator keep the same permissions and controls. */
+body.lc-ui.lc-pre[data-ui] :is(#menu,#panel,#setup,#hangar,main,.modal).lc-config:not([hidden]){
+  position:fixed;inset:var(--lc-top) var(--lc-right) var(--lc-top) var(--lc-left);
+  box-sizing:border-box;width:auto;height:fit-content;min-width:0;max-width:none;min-height:0;
+  max-height:calc(100dvh - 2 * var(--lc-top));margin:auto 0;overflow:auto;overscroll-behavior:contain;
+  padding:var(--lc-pad);gap:var(--lc-gap);align-content:start;justify-content:normal;align-items:stretch;
+  color:var(--lc-ink);background:var(--lc-glass);border:1px solid #a9c2ff40;
+  border-radius:20px;box-shadow:0 18px 60px #01061366,inset 0 1px #ffffff08;
+  scrollbar-width:thin;scrollbar-color:#506383 transparent;z-index:2;
+}
+body.lc-pre[data-ui] .lc-config * {box-sizing:border-box}
+body.lc-pre[data-ui] .lc-config :is(#botControls,#bots,#botSetup,#botTools) button:disabled{opacity:.52}
+body.lc-pre[data-ui] .lc-config :is(.lc-group,.lc-setup,section,aside,.seats,.column,.intro,.brief,footer){min-width:0}
+body.lc-pre[data-ui] .lc-config .lc-group {display:flex;flex-direction:column;gap:13px;min-width:0}
+body.lc-pre[data-ui] .lc-config .lc-group>* {flex-shrink:0}
+body.lc-pre[data-ui] .lc-config .lc-heading {margin:0;font:800 clamp(21px,1.8vw,30px)/1.08 var(--lc-display);letter-spacing:.025em;color:var(--lc-ink)}
+body.lc-pre[data-ui] .lc-config :is(.lc-start,#playBtn.lc-start,#start.lc-start):not([hidden]) {min-height:46px;width:100%;margin-bottom:3px}
+body.lc-pre[data-ui] .lc-config :is(#botControls,#bots,#botSetup,#botTools) :is(button,select){
+  border-radius:var(--lc-control);font:600 15px var(--lc-body);min-width:0;min-height:36px;
+}
+body.lc-pre[data-ui] .lc-config :is(#add,#addBot,#fill,#fillBots){background:#20364a;color:var(--lc-mint);border:1px solid #417572}
+body.lc-pre[data-ui] .lc-config :is(input,select){accent-color:var(--lc-mint)}
+body.lc-pre[data-ui] .lc-config :is(button,select):enabled:hover {filter:brightness(1.16)}
+body.lc-pre[data-ui] .lc-config :is(button,select,input):focus-visible {outline:3px solid white;outline-offset:2px}
+body.lc-pre[data-ui] .lc-config .lc-count{white-space:nowrap}
+body.lc-pre[data-ui] .lc-config .lc-group + .lc-group {border-left:1px solid #ffffff20;padding-left:var(--lc-gap)}
+body.lc-pre[data-ui] .lc-config:is(#setup,#menu,#panel,#hangar,main),body.lc-pre .lc-config :is(.shell,.hangar,#hall) {
+  grid-template-columns:var(--lc-cols);
+}
+body.lc-pre[data-ui] .lc-config :is(.shell,.hangar,#hall){
+  display:grid;margin:0;width:100%;max-width:none;min-height:0;height:auto;gap:var(--lc-gap);
+  padding:0;background:none;border:0;box-shadow:none;overflow:visible;
+}
+body.lc-pre[data-ui] .lc-config :is(.lc-card,.column,.frame,#setup>section,.seats,.brief,.intro,.shell>.settings,.shell>.intro){
+  background:none;border:0;padding:0;box-shadow:none;outline:0;overflow:visible;
+}
+body.lc-pre[data-ui] .lc-config :is(.lc-card,.column,.seats,.frame,.intro,.brief){min-height:0}
+body.lc-pre[data-ui] .lc-config :is(.seats,.column+.column,.frame+.frame,.shell>.settings,#room,#coast+.lc-card,#intro+.lc-card){
+  padding-left:var(--lc-gap);border-left:1px solid #ffffff20;border-radius:0;
+}
+
+/* Games with the same setup structure share a layout. */
+body.lc-pre[data-ui] :is(#sky,#menu .logo,#menu .poster,#setup>header,#setup .postcard,#setup .intro :is(h1,#sample),.brief h1,#menu #cover,#menu .copy,#mission) {display:none}
+body.lc-pre[data-ui] .lc-config:has(>.shell,>.hangar,>#hall){display:block}
+body.lc-pre[data-ui] .lc-config :is(.shell>.intro,.hangar>.brief){text-align:left;align-items:stretch;justify-content:center}
+body.lc-pre[data-ui] .lc-config .intro .eyebrow {color:var(--lc-mint)}
+body.lc-pre[data-ui] .lc-config .intro h2:not(.lc-heading){font:800 30px var(--lc-display);margin:8px 0}
+body.lc-pre[data-ui] .lc-config .seats {gap:12px}
+body.lc-pre[data-ui] .lc-config .seats #roster {min-height:84px;max-height:34dvh}
+body.lc-pre[data-ui] .lc-config .preview {min-height:0;max-height:22dvh}
+body.lc-pre:is([data-ui=hoehenrausch],[data-ui=jetpackjumble],[data-ui=rohrkrepierer])>header,
+body.lc-pre[data-ui=galaxy] main>header,body.lc-pre[data-ui=kickring] .wrap>header,
+body.lc-pre[data-ui=thronewars]>header,body.lc-pre[data-ui=dagebaem] .site-header {
+  position:fixed;inset:14px auto auto 15px;z-index:3;display:flex;align-items:center;
+  gap:8px;flex-wrap:wrap;width:calc(var(--lc-left) - 25px);height:auto;min-height:0;
+  background:none;border:0;box-shadow:none;padding:0;margin:0;justify-content:flex-start
+}
+body.lc-pre[data-ui=galaxy] main>header h1,body.lc-pre[data-ui=kickring] :is(#brand,#bottom),
+body.lc-pre[data-ui=thronewars]>header h1,body.lc-pre[data-ui=dagebaem] .site-header :is(.brand,nav a,.connection){display:none}
+body.lc-pre[data-ui=galaxy] .tools{flex-wrap:wrap;justify-content:flex-start}
+body.lc-pre[data-ui=galaxy] .tools button{background:#101a31ed}
+body.lc-pre[data-ui=galaxy] #ships{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.lc-pre[data-ui=galaxy] #ships button{min-width:0;padding-inline:3px}
+body.lc-pre[data-ui=brickstorm] #menu {display:flex;flex-direction:column}
+body.lc-pre[data-ui=brickstorm] #menu>*{flex:none}
+body.lc-pre[data-ui=brickstorm] #menu header{justify-content:flex-end;min-height:0;height:auto;margin:0}
+body.lc-pre[data-ui=brickstorm] #menu #setup{grid-template-columns:var(--lc-cols);gap:var(--lc-gap)}
+body.lc-pre[data-ui=brickstorm] #menu footer{padding:0;background:none;border:0;box-shadow:none;gap:12px}
+body.lc-pre[data-ui=brickstorm] #menu footer #start{width:auto;min-width:42%}
+body.lc-pre[data-ui=castle] #setup #hall{width:100%;margin:0;padding:0;gap:var(--lc-gap)}
+body.lc-pre[data-ui=castle] #setup #roster{max-width:min(100%,42vh)}
+body.lc-pre[data-ui=castle] .frame:before,body.lc-pre[data-ui=castle] .frame:after{display:none}
+body.lc-pre[data-ui=rtminigolf] #setup{display:grid}
+body.lc-pre[data-ui=rtminigolf] #coast{justify-content:center}
+body.lc-pre[data-ui=rtminigolf] #coast .choices{flex-wrap:wrap}
+body.lc-pre[data-ui=rtminigolf] #coast .row{flex-wrap:wrap}
+body.lc-pre[data-ui=rtminigolf] #roster{max-height:38dvh}
+body.lc-pre[data-ui=cableclash] #intro{background:none;min-height:0;height:auto;justify-content:center;padding:0}
+body.lc-pre[data-ui=cableclash] .instructions{position:static;inset:auto;max-width:none;padding:0}
+body.lc-pre[data-ui=cableclash] #menu aside{gap:14px}
+body.lc-pre[data-ui=cableclash] #players{max-height:36dvh}
+body.lc-pre:is([data-ui=toyboxtnt],[data-ui=triggerfriends]) #menu {display:block}
+body.lc-pre:is([data-ui=toyboxtnt],[data-ui=triggerfriends]) #menu aside{
+  display:grid;width:auto;max-height:none;grid-template-columns:var(--lc-cols);gap:var(--lc-gap);
+  grid-template-rows:auto auto auto;align-content:start;margin:0;
+}
+body.lc-pre:is([data-ui=toyboxtnt],[data-ui=triggerfriends]) #menu .lc-group {grid-row:1}
+body.lc-pre:is([data-ui=toyboxtnt],[data-ui=triggerfriends]) #menu .lc-group+div {grid-column:2}
+body.lc-pre:is([data-ui=toyboxtnt],[data-ui=triggerfriends]) #menu #players {max-height:36dvh}
+body.lc-pre:is([data-ui=toyboxtnt],[data-ui=triggerfriends]) #menu :is(#start,#wait){grid-column:1/-1;margin:0}
+body.lc-pre:is([data-ui=toyboxtnt],[data-ui=triggerfriends]) #menu #wait:empty{display:none}
+
+/* Shooting and racing games retain their QR invitation and local input tools. */
+body.lc-pre:is([data-ui=aimgott],[data-ui=jumpprix],[data-ui=galopp]) main{display:block;width:100%;height:100dvh;background:none;padding:0}
+body.lc-pre:is([data-ui=aimgott],[data-ui=jumpprix],[data-ui=galopp]) #stage {position:static;width:100%;height:100%;background:none;isolation:auto;overflow:visible}
+body.lc-pre:is([data-ui=aimgott],[data-ui=jumpprix],[data-ui=galopp]) #stage>:not(.roomInvite,#settings){visibility:hidden}
+body.lc-pre:is([data-ui=aimgott],[data-ui=jumpprix],[data-ui=galopp]) #stage::after{display:none}
+body.lc-pre #stage .roomInvite {right:auto;left:calc(var(--lc-left) - 136px);width:116px;top:18px}
+body.lc-pre[data-ui] #panel.lc-config{display:grid;grid-template-columns:var(--lc-cols);grid-template-rows:auto auto}
+body.lc-pre[data-ui] #panel.lc-config>section:not(#maps){display:contents}
+body.lc-pre[data-ui] #panel.lc-config footer{
+  position:static;grid-column:1/-1;display:grid;grid-template-columns:var(--lc-cols);
+  gap:10px;align-items:center;background:none;padding:0;margin:0
+}
+body.lc-pre[data-ui=aimgott] #panel footer #back{order:-1}
+body.lc-pre[data-ui=aimgott] #panel .lc-group{gap:10px}
+body.lc-pre[data-ui=aimgott] #panel #modeInfo{margin:5px 0 0}
+body.lc-pre[data-ui=aimgott] #panel #practice {position:relative;inset:auto;width:auto;height:clamp(128px,20dvh,210px)}
+body.lc-pre[data-ui=aimgott] #panel #rules{gap:8px}
+body.lc-pre[data-ui=aimgott] #panel #rules p{font-size:14px;line-height:1.24}
+body.lc-pre[data-ui=aimgott] #panel #rules strong{font-size:16px}
+body.lc-pre[data-ui=aimgott] #panel #players {max-height:24dvh;overflow:auto}
+body.lc-pre:is([data-ui=galopp],[data-ui=jumpprix]) #panel.lc-config {
+  grid-template-rows:repeat(3,auto) 1fr auto auto;row-gap:12px;
+}
+body.lc-pre:is([data-ui=galopp],[data-ui=jumpprix]) #panel section>:not(.lc-group){grid-column:1}
+body.lc-pre:is([data-ui=galopp],[data-ui=jumpprix]) #panel .lc-group{
+  grid-column:2;grid-row:1/6;border-left:1px solid #ffffff20;padding-left:var(--lc-gap)
+}
+body.lc-pre:is([data-ui=galopp],[data-ui=jumpprix]) #panel #rules{margin:0;border:0;padding:0}
+body.lc-pre:is([data-ui=galopp],[data-ui=jumpprix]) #panel footer{grid-row:6}
+body.lc-pre[data-ui=jumpprix] #panel footer #start{grid-column:1/-1}
+body.lc-pre[data-ui=jumpprix] #panel #waiting:empty{display:none}
+
+/* Keep arena-specific choices and map previews interactive. */
+body.lc-pre[data-ui=kickring] .wrap{position:static;transform:none;width:auto;height:auto;background:none;padding:0}
+body.lc-pre[data-ui=kickring] .arena{display:flex;flex-direction:column;min-width:0;min-height:0;height:auto;background:none;border:0;box-shadow:none}
+body.lc-pre[data-ui=kickring] #pitch{width:100%;height:clamp(180px,36dvh,480px);flex:auto;border-radius:12px}
+body.lc-pre[data-ui=kickring] #fieldOptions{position:static;width:auto;height:auto;grid-template-columns:1fr 1fr;gap:12px;padding:12px 0 0;background:none;border:0}
+body.lc-pre[data-ui=kickring] main aside{overflow:visible;background:none;border:0;box-shadow:none;border-radius:0}
+body.lc-pre[data-ui=kickring] #lobby{height:auto;gap:12px;padding:0;overflow:visible}
+body.lc-pre[data-ui=kickring] .arena .roomInvite{top:52px;width:94px}
+body.lc-pre[data-ui=thronewars] main.lc-config>aside{
+  --lc-mint:inherit;--lc-display:inherit;--lc-ink:inherit;--lc-edge:inherit;
+  --lc-raised:inherit;--lc-control:inherit;--lc-muted:inherit;
+  background:none;border:0;border-radius:0;box-shadow:none
+}
+body.lc-pre[data-ui=thronewars] #scrollPanel{overflow:visible;padding:0}
+body.lc-pre[data-ui=thronewars] #setup{padding:0;gap:9px}
+body.lc-pre[data-ui=thronewars] #field{height:auto;min-height:300px;border-radius:12px}
+body.lc-pre[data-ui=thronewars] #seed{padding:8px 12px;border-radius:8px;background:#0e172ae6}
+body.lc-pre[data-ui=thronewars] #seats {max-height:27dvh;overflow:auto}
+body.lc-pre[data-ui=dagebaem] main.lc-config {display:grid;grid-template-rows:auto 1fr}
+body.lc-pre[data-ui=dagebaem] main>:is(.intro,footer),body.lc-pre[data-ui=dagebaem] :is(.setup-heading,.section-heading p,.controls-bar){display:none}
+body.lc-pre[data-ui=dagebaem] #arena{display:contents}
+body.lc-pre[data-ui=dagebaem] .arena-panel{grid-area:1/1;min-width:0}
+body.lc-pre[data-ui=dagebaem] .setup-panel{grid-area:1/2/3/3}
+body.lc-pre[data-ui=dagebaem] #arena .setup-panel{display:flex;flex-direction:column;gap:8px;width:auto;padding:0;background:none;box-shadow:none;border:0}
+body.lc-pre[data-ui=dagebaem] .setup-panel :is(#playBtn,.start-note){order:1}
+body.lc-pre[data-ui=dagebaem] .setup-panel .room-actions{order:2}
+body.lc-pre[data-ui=dagebaem] #fighters{grid-area:2/1;margin:0;padding:0}
+body.lc-pre[data-ui=dagebaem] #fighterGrid {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+body.lc-pre[data-ui=dagebaem] .fighter-card{min-width:0}
+body.lc-pre[data-ui=dagebaem] #fighters .fighter-art{height:92px}
+body.lc-pre[data-ui=dagebaem] #fighters .fighter-label{height:46px;padding:5px}
+body.lc-pre[data-ui=dagebaem] #fighters .fighter-label strong{font-size:clamp(12px,1vw,17px)}
+body.lc-pre[data-ui=dagebaem] #fighters .fighter-label small{font-size:10px}
+body.lc-pre[data-ui=dagebaem] #arena .stage{flex:none}
+body.lc-pre[data-ui=dagebaem] #arena .arena-panel{align-self:start;margin:0}
+body.lc-pre[data-ui=dagebaem] #arena .panel-top{height:36px;padding:6px}
+body.lc-pre[data-ui=dagebaem] #arena .field-label:first-child,
+body.lc-pre[data-ui=dagebaem] #arena .input-wrap,
+body.lc-pre[data-ui=dagebaem] #arena .selected-fighter,
+body.lc-pre[data-ui=dagebaem] #arena .room-actions a{display:none}
+body.lc-pre[data-ui=dagebaem] #arena .room-info{margin:0}
+body.lc-pre[data-ui=dagebaem] #arena .room-actions{padding:0;border:0}
+body.lc-pre[data-ui=jetoni] .lc-wall{z-index:4}
+body.lc-pre[data-ui=jetoni] #overlay{background:none;backdrop-filter:none;padding:0}
+body.lc-pre[data-ui=jetoni] #body .join-logo{display:none}
+body.lc-pre[data-ui=jetoni] #body>h2:has(.join-logo){display:none}
+body.lc-pre[data-ui=jetoni] #body.lc-setup {display:grid;grid-template-columns:var(--lc-cols);gap:12px;align-items:center}
+body.lc-pre[data-ui=jetoni] #body.lc-setup>*{grid-column:1/-1;margin:0}
+body.lc-pre[data-ui=jetoni] #body.lc-setup :is(.settings,.cash-setting){grid-row:3;grid-column:auto}
+body.lc-pre[data-ui=jetoni] #body.lc-setup #timeHint {grid-row:4}
+body.lc-pre[data-ui=jetoni] #body.lc-setup :is(#manage,#practice){grid-column:auto}
+body.lc-pre[data-ui=jetoni] #body .settings {padding:10px;background:#0e1529}
+
+@media(max-width:1100px){
+  body.lc-ui.lc-pre[data-ui]{--lc-cols:minmax(0,1fr);--lc-pad:18px}
+  body.lc-ui.lc-pre[data-ui] .lc-config {grid-template-columns:var(--lc-cols);grid-template-rows:auto}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.lc-group+.lc-group,.seats,.column+.column,.frame+.frame,.shell>.settings,#room,#coast+.lc-card,#intro+.lc-card,section>.lc-group){
+    padding-left:0;border-left:0;padding-top:14px;border-top:1px solid #ffffff20
+  }
+  body.lc-ui.lc-pre[data-ui] #panel.lc-config {grid-template-rows:auto}
+  body.lc-ui.lc-pre[data-ui] #panel.lc-config section>.lc-group,
+  body.lc-ui.lc-pre[data-ui] #panel.lc-config footer,
+  body.lc-ui.lc-pre[data-ui] #menu.lc-config aside>.lc-group,
+  body.lc-ui.lc-pre[data-ui=dagebaem] main.lc-config :is(#fighters,.arena-panel,.setup-panel),
+  body.lc-ui.lc-pre[data-ui=jetoni] #body.lc-setup :is(.settings,.cash-setting,#timeHint){
+    grid-area:auto
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config:is(#menu,#panel,#setup,#hangar,main):not([hidden]) {
+    display:flex;flex-direction:column;justify-content:flex-start
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config>:not([hidden]),
+  body.lc-pre[data-ui] #panel.lc-config>section>* {flex:none}
+  body.lc-pre[data-ui=kickring] main.lc-config .arena {min-height:max-content}
+  body.lc-pre[data-ui=kickring] .arena #fieldOptions {flex:none}
+  body.lc-pre[data-ui=galaxy] #ships {gap:5px}
+  body.lc-pre[data-ui=galaxy] #ships button {overflow-wrap:anywhere;grid-template-columns:100%}
+  body.lc-pre[data-ui=galaxy] #ships small {font-size:12px}
+  body.lc-pre[data-ui] .lc-config .shell,body.lc-pre[data-ui] .lc-config .hangar,body.lc-pre[data-ui] .lc-config #hall {height:max-content}
+  body.lc-pre[data-ui=cableclash] #menu aside {height:auto;order:-1;border:0;padding:0}
+  body.lc-pre[data-ui=dagebaem] #arena .panel-top {display:none}
+  body.lc-pre[data-ui=dagebaem] #arena .stage {height:clamp(148px,42vw,250px)}
+  body.lc-pre[data-ui=dagebaem] #fighters{order:-1}
+  body.lc-pre[data-ui=thronewars] #field{height:32dvh;min-height:180px}
+  body.lc-pre[data-ui=kickring] #pitch{height:clamp(166px,50vw,280px)}
+  body.lc-pre[data-ui=galaxy] .tools{display:flex;gap:4px;max-width:100%}
+  body.lc-pre[data-ui=galaxy] main>header .tools #audio{position:static;width:auto}
+  body.lc-pre[data-ui=castle] #setup #roster{max-width:min(100%,390px)}
+  body.lc-pre[data-ui] #panel.lc-config footer{grid-template-columns:minmax(0,1fr)}
+  body.lc-pre[data-ui=galaxy] .tools{gap:4px}
+}
+@media(max-width:760px),(max-width:980px) and (orientation:portrait){
+  body.lc-ui.lc-pre[data-ui]{--lc-left:10px;--lc-right:10px;--lc-top:clamp(124px,23dvh,225px);--lc-pad:16px}
+  body.lc-ui.lc-pre[data-ui] :is(#menu,#panel,#setup,#hangar,main,.modal).lc-config:not([hidden]){
+    max-height:calc(100dvh - var(--lc-top) - 10px);inset:var(--lc-top) 10px 10px;
+    margin:0;height:auto;border-radius:16px;align-content:start
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-wall>img{width:100%;height:calc(var(--lc-top) * 1.65);transform:none;mask-image:none;object-position:center 25%}
+  body.lc-ui.lc-pre[data-ui=thronewars] .lc-wall>img{
+    width:max(240vw,calc(var(--lc-top) * 3.6));transform:translateX(-31%);object-position:left center
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-wall::after{background:linear-gradient(90deg,#060b19c9,transparent),linear-gradient(transparent 0,#080e2066 var(--lc-top),#0a1021 calc(var(--lc-top) * 1.6))}
+  body.lc-ui.lc-pre[data-ui] .lc-identity {left:20px;bottom:calc(100% - var(--lc-top) + 13px);width:84vw}
+  body.lc-ui.lc-pre[data-ui] .lc-identity h1 {display:flex;gap:.18em;font-size:min(10.3vw,6.6dvh);line-height:1;margin:4px 0 7px}
+  body.lc-ui.lc-pre[data-ui=brickstorm] .lc-identity h1 {gap:0}
+  .lc-pre .lc-genre{font-size:13px;letter-spacing:.07em}
+  .lc-pre .lc-capacity{font-size:15px;gap:7px}
+  body.lc-ui.lc-pre[data-ui] :is(#stage #settings,#tools:not(#field #tools)),body.lc-ui.lc-pre[data-ui]>#audio,body.lc-ui.lc-pre[data-ui]>header,
+  body.lc-ui.lc-pre[data-ui=kickring] .wrap>header,body.lc-ui.lc-pre[data-ui=galaxy] main>header {
+    position:fixed;inset:7px 10px auto auto;max-width:95vw;width:auto;z-index:3;justify-content:flex-end;
+  }
+  body.lc-ui.lc-pre[data-ui] header #audio{position:static;width:auto}
+  body.lc-ui.lc-pre[data-ui=thronewars] header #audio{width:32px}
+  body.lc-ui.lc-pre[data-ui] header :is(button,#audio),body.lc-ui.lc-pre[data-ui] #stage #settings button {min-height:30px;height:32px;padding:4px 8px;font-size:13px}
+  body.lc-ui.lc-pre[data-ui=galaxy] .tools {display:flex;gap:3px}
+  body.lc-ui.lc-pre[data-ui] :is(#seed,.roomInvite){display:none}
+}
+
+body.lc-pre[data-ui] .lc-identity h1 span::before,body.lc-pre[data-ui=cableclash] #intro:before {display:none}
+body.lc-pre[data-ui=cableclash] #intro{border:0;box-shadow:none}
+body.lc-pre[data-ui=kickring] .arena{overflow:visible}
+body.lc-pre[data-ui=kickring] #fieldOptions{flex:none}
+body.lc-pre[data-ui=kickring] #pitch{min-height:155px}
+body.lc-pre[data-ui=brickstorm] #menu #setup>section{padding:0;background:none;box-shadow:none;border:0}
+body.lc-pre[data-ui=brickstorm] #menu #setup #room{padding-left:var(--lc-gap);border-left:1px solid #ffffff20}
+body.lc-pre[data-ui=dagebaem] #stage{min-height:0;height:clamp(150px,27dvh,350px)}
+body.lc-pre[data-ui=dagebaem] .fighter-card {height:140px;min-height:0}
+body.lc-pre[data-ui=dagebaem] #settings .field-label{margin-top:10px}
+body.lc-pre[data-ui=dagebaem] .setup-title{margin:0;padding:0}
+body.lc-pre[data-ui=dagebaem] #playBtn{margin-top:8px}
+body.lc-pre[data-ui=dagebaem] #fighters .section-heading{margin-bottom:10px}
+body.lc-pre[data-ui=thronewars] #setup p{margin:0}
+body.lc-pre[data-ui=jetoni] #close{position:absolute;right:var(--lc-pad);top:var(--lc-pad)}
+body.lc-pre[data-ui=jetoni] #body>h2{padding-right:36px}
+body.lc-pre[data-ui=jetoni] #body.lc-setup .catch-setting{grid-row:5}
+body.lc-pre[data-ui=jetoni] #body.lc-setup #waiting{grid-row:2}
+body.lc-pre[data-ui=jetoni] #body.lc-setup :is(#lobby,#start,#training,#manage,#practice,p){grid-row:auto;grid-column:1/-1}
+body.lc-pre[data-ui=jetoni] #body.lc-setup:has(.settings)>p{grid-row:6}
+@media(max-width:1100px){
+  body.lc-pre[data-ui=brickstorm] #menu #setup #room{padding-left:0;border-left:0}
+  body.lc-pre[data-ui=jetoni] #body.lc-setup:has(.settings)>p,body.lc-pre[data-ui=jetoni] #body.lc-setup .catch-setting{grid-row:auto}
+  body.lc-pre[data-ui=kickring] .arena {height:auto}
+  body.lc-pre[data-ui=kickring] main.lc-config .arena {flex:0 0 auto;min-height:calc(clamp(166px,50vw,280px) + 134px)}
+  body.lc-pre[data-ui=kickring] main.lc-config aside{flex:0 0 auto}
+  body.lc-pre[data-ui=kickring] #pitch {flex:none}
+  body.lc-pre[data-ui=kickring] #fieldOptions{gap:9px}
+}

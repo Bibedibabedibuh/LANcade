@@ -22,7 +22,7 @@
         <div id="hud">
           <div class="stat"><label>Runde</label><b id="number">1</b><span>/6</span></div>
           <div id="mode">Statisch</div>
-          <div class="stat points"><label id="scoreLabel">Kills</label><b id="score">0</b><span>/3</span></div>
+          <div class="stat points"><label id="scoreLabel">Kills</label><b id="score">0</b><span id="goal">/3</span></div>
           <div class="stat"><label>Platz</label><b id="rank">1</b><span id="field"></span></div>
           <div class="stat"><label>Zeit</label><b id="clock">3:00</b></div>
         </div>
@@ -32,6 +32,7 @@
           <button id="zoom" hidden>Zoom</button>
           <div id="change" hidden></div>
           <div id="standings"></div>
+          <div id="effects"><div id="buff" hidden></div><div id="debuff" hidden></div></div>
           <div id="count" hidden></div>
           <div id="feedback" role="status"></div>
         </div>
@@ -54,6 +55,15 @@
         <div class="row"><h3 id="mapTitle">Karte</h3><span id="mapHint"></span></div>
         <div class="choice" id="mapChoices"></div>
         <p id="randomInfo" hidden>Sechs Runden, sechs verschiedene Karten.</p>
+      </section>
+      <section id="modes" aria-labelledby="modeTitle">
+        <div class="row"><h3 id="modeTitle">Spielmodus</h3><span id="modeHint"></span></div>
+        <div class="choice" id="modeChoices"></div>
+        <p id="modeInfo"></p>
+        <div>
+          <button id="openRules" aria-haspopup="dialog" hidden></button>
+          <details id="guideItems" hidden><summary>Power-ups und Scheiben</summary></details>
+        </div>
       </section>
       <ol id="players"></ol>
       <div id="botControls" class="choice" hidden>
@@ -91,8 +101,8 @@
         <canvas id="testField" aria-label="Bewege das Fadenkreuz mit der Maus oder dem Gamepad über die Scheiben."></canvas>
       </section>
       <ol id="rules">
-        <li><b>01</b><div><strong>Erster Treffer, ein Kill</strong><p>Triff die rote Scheibe vor den anderen. Am Ende zählen alle Kills.</p></div></li>
-        <li><b>02</b><div><strong>Pistole → Gewehr → AWP</strong><p>Je Waffe erst feste, dann bewegliche Ziele. Präg dir die Bahn ein! Jede Runde geht bis 3 Kills oder 3 Minuten.</p></div></li>
+        <li><b>01</b><div><strong id="ruleTitle">Erster Treffer, ein Kill</strong><p id="ruleText">Triff die rote Scheibe vor den anderen. Am Ende zählen alle Kills.</p></div></li>
+        <li><b>02</b><div><strong>Pistole → Gewehr → AWP</strong><p>Je Waffe erst feste, dann bewegliche Ziele. Jede Runde geht bis <span id="ruleLimit">3 Kills</span> oder 3 Minuten.</p></div></li>
         <li><b>03</b><div id="inputHelp"><strong>Zielen und schießen</strong><p>Maus und Linksklick oder <span id="moveKeys"></span> und <span id="shootKey"></span>. Esc gibt die Maus frei. AWP-Zoom per Rechtsklick oder <span id="zoomKey"></span>. Am Handy direkt tippen.</p>
           <p id="padConnect">Gamepad mit einem Tastendruck aktivieren.</p>
         </div><div id="padSetup" hidden><strong>Gamepad verbunden</strong><p id="padPlayHelp"></p>
@@ -107,6 +117,32 @@
       </footer>
     </aside>
   </main>
+  <dialog id="customRules" aria-labelledby="customTitle">
+    <form id="ruleForm">
+      <header>
+        <h2 id="customTitle">Benutzerdefiniert</h2>
+        <div class="row">
+          <label for="roundGoal">Punkte pro Runde</label>
+          <div class="goalStep">
+            <button type="button" id="less" aria-label="Einen Punkt weniger">−</button>
+            <input id="roundGoal" type="number" inputmode="numeric" min="1" step="1" required>
+            <button type="button" id="more" aria-label="Einen Punkt mehr">+</button>
+          </div>
+        </div>
+      </header>
+      <div id="ruleGroups">
+        <div id="effectsGroup"></div>
+        <div id="specialGroup"></div>
+      </div>
+      <footer>
+        <p id="customHint"></p>
+        <div class="row">
+          <button id="closeRules" type="button">Abbrechen</button>
+          <button id="applyRules" type="submit">Übernehmen</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
   <button id="audio" aria-pressed="true" aria-label="Musik und Effekte" title="Musik und Effekte">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 9H7L12 5V19L7 15H3Z"/>

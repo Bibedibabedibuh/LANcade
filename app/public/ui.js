@@ -1,3 +1,5 @@
+if(parent!==window && parent.PARTY?.gameInfo)import('/start-menu.js')
+
 // Delegation also covers controls replaced by a live roster or a new dialog.
 ;(() => {
   window.addEventListener('keydown',async e=>{

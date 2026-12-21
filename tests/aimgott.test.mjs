@@ -336,6 +336,110 @@ function open(t, series, random = () => 0) {
   return {room, results, pauses, starts, join, host: join('host'), at};
 }
 
+test('sights are per seat, bounded, temporary and independent of scoring', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const {room, host, join, at} = open(t);
+  const guest = join('a');
+  room.updateUser({...user('a'), profileColor:'#52DFFF'});
+  host.command({type:'bot',level:0});
+  host.command({type:'start'});
+  const viewer = join('viewer');
+  const {roundId} = host.state;
+  const aim = {type:'aim', roundId, leg:1, x:.12, y:.33, id:'host'};
+  guest.command(aim);
+  at(3100);
+  assert.equal(host.state.players[1].color, '#52dfff');
+  assert.equal(new Set(host.state.players.map(p=>p.color)).size, 3);
+  viewer.command(aim);
+  for (const bad of [{x:-1}, {y:1.1}, {x:'1'}, {leg:2}, {roundId:'old'}]) guest.command({...aim,...bad});
+  at(3300);
+  assert.ok(host.state.players.every(p=>!p.aim));
+  guest.command(aim);
+  guest.command({...aim,x:.9});
+  at(3400);
+  assert.deepEqual(viewer.state.players[1].aim, {x:.12,y:.33,at:3300});
+  assert.equal(host.state.players[0].aim, null);
+  at(3650);
+  const target = host.state.target;
+  guest.command({...aim,x:target.x,y:target.y});
+  at(3850);
+  assert.equal(host.state.lastHit,null);
+  assert.equal(host.state.players[1].cooldownUntil,0);
+  assert.ok(host.state.players[2].aim);
+  at(4600);
+  assert.equal(host.state.players[1].aim,null);
+  guest.command(shot(host.state));
+  assert.equal(viewer.state.lastHit.playerId,'a');
+  assert.equal(viewer.state.players[1].aim.x,target.x);
+  guest.close(1006);
+  assert.equal(host.state.players[1].aim,null);
+});
+
+test('only host can save valid custom rules in setup, and rematches keep the same rules', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const {host, join, at} = open(t);
+  const guest = join('guest');
+  const rates = {buffs:1.5,attacks:.25,specials:2};
+  const save = {type:'custom',goal:9,enabled:['wall','flash','gold'],rates};
+  host.command(save);
+  host.command({type:'mode',mode:'custom'});
+  const before = guest.state.custom;
+  assert.equal(before.goal,5);
+  assert.equal(before.enabled.length,11);
+  assert.deepEqual(before.rates,{buffs:1,attacks:1,specials:1});
+  guest.command(save);
+  for (const goal of [0,-1,'4',1.5,100,null]) host.command({...save,goal});
+  for (const enabled of [null,'wall',['__proto__'],['invalid'],['gold','gold'],[['wall']]]) host.command({...save,enabled});
+  for (const invalid of [null,1,[1,1,1],{}, {buffs:1}, {...rates,other:1}, {...rates,attacks:0},
+    {...rates,buffs:'2'}, {...rates,specials:3}, {...rates,attacks:-1}]) host.command({...save,rates:invalid});
+  assert.deepEqual(join('late').state.custom,before);
+  host.command(save);
+  const expected = {goal:9,enabled:save.enabled,rates};
+  assert.deepEqual(guest.state.custom,expected);
+  host.command({type:'custom',goal:9,enabled:save.enabled});
+  assert.deepEqual(guest.state.custom,expected);
+  host.command({type:'start'});
+  host.command({type:'custom',goal:1,enabled:[],rates:before.rates});
+  at(4200);
+  assert.equal(guest.state.goal,9);
+  assert.deepEqual(guest.state.custom,expected);
+  assert.deepEqual(join('viewer').state.custom,expected);
+  at(LAST+5000);
+  assert.equal(host.state.phase,'finished');
+  host.command({type:'start'});
+  assert.deepEqual(host.state.custom,expected);
+  assert.equal(host.state.goal,9);
+  assert.deepEqual(host.state.specials,[]);
+});
+
+test('only the host chooses a lobby mode and only the owner receives the early outline', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const {host, join, at} = open(t, null, () => .99);
+  const guest = join('guest');
+  guest.command({type:'mode',mode:'chaos'});
+  for (const mode of [null, 1, 'unknown', 'constructor', '__proto__', ['arcade']]) host.command({type:'mode',mode});
+  assert.equal(guest.state.mode,'classic');
+  host.command({type:'mode',mode:'arcade'});
+  host.command({type:'start'});
+  host.command({type:'mode',mode:'classic'});
+  at(4200);
+  assert.equal(guest.state.mode,'arcade');
+  const {extra,roundId} = host.state;
+  assert.equal(extra.kind,'wall');
+  host.command({type:'shoot',roundId,targetId:extra.id,x:extra.x,y:extra.y});
+  at(4300);
+  const viewer = join('viewer');
+  const {preview} = host.state;
+  assert.ok(preview && !preview.id);
+  assert.equal(host.state.target,null);
+  assert.equal(guest.state.preview,undefined);
+  assert.equal(viewer.state.preview,undefined);
+  at(4700);
+  assert.equal(guest.state.target.x,preview.x);
+  assert.equal(guest.state.target.y,preview.y);
+  assert.equal(host.state.preview,undefined);
+});
+
 test('only the host selects a valid map in the lobby, shared through play and rejoin', t => {
   t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
   const {host, join, at} = open(t);

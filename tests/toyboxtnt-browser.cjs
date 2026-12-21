@@ -64,11 +64,10 @@ async function joinGuest(local,index){
   await wait(()=>party.me)
   party.cmd({type:'name',name})
   await wait(()=>party.me.name===name)
-  const moduleId=index===1?'bombenstimmung':'toyboxtnt'
-  party.cmd({type:'open',game:moduleId})
+  party.cmd({type:'open',game:'toyboxtnt'})
   await wait(()=>party.enter)
   assert.equal(party.enter.game,'toyboxtnt')
-  const game=channel(moduleId)
+  const game=channel('toyboxtnt')
   await wait(()=>game.state)
   game.party=party
   return game
@@ -85,30 +84,23 @@ async function test(){
   assert.equal(await card.locator('.end').getAttribute('aria-label'),'Toybox TNT schließen')
   assert.equal(await card.locator('#toyboxtntArt').count(),1)
   if(process.env.TOYBOXTNT_FULL){
-    for(const [old,current] of [['bombenstimmung/','toyboxtnt/'],['bombArt.webp','toyboxtntArt.webp']]){
-      const [legacy,active]=await Promise.all([old,current].map(path=>fetch(url+path)))
-      assert.equal(active.status,200);assert.equal(legacy.status,200)
-      assert.equal(legacy.headers.get('etag'),active.headers.get('etag'))
-      await Promise.all([legacy.arrayBuffer(),active.arrayBuffer()])
-    }
     await host.waitForSelector('#profile')
-    const migrated=await host.evaluate(()=>{
+    const bindings=await host.evaluate(()=>{
       const keys=PARTY.keys
-      const data={bindings:{bombenstimmung:{up:['KeyI',null],left:['KeyA',null],down:['KeyS',null],right:['KeyD',null],
-        bomb:['KeyP',null],ranks:['Tab',null]}},padBindings:{bombenstimmung:{bomb:['Pad7',null]},bombenstimmungMenu:{add:['Pad8',null]}}}
+      const data={bindings:{toyboxtnt:{up:['KeyI',null],left:['KeyA',null],down:['KeyS',null],right:['KeyD',null],
+        bomb:['KeyP',null],use:['KeyE',null],ranks:['Tab',null]}},padBindings:{toyboxtnt:{bomb:['Pad7',null]},toyboxtntMenu:{add:['Pad8',null]}}}
       const local='lancade.keys.v1.testguest',linked='lancade.keys.dashboard.testid'
       localStorage.setItem(local,JSON.stringify(data));keys.profile('TestGuest')
       const bomb=keys.action('toyboxtnt','KeyP'),button=keys.padLayout('toyboxtnt').bomb
-      data.bindings.toyboxtnt={...data.bindings.bombenstimmung,bomb:['KeyU',null]}
+      data.bindings.toyboxtnt.bomb=['KeyU',null]
       localStorage.setItem(linked,JSON.stringify(data));keys.profile('TestGuest','testid')
       const menu=keys.padLayout('toyboxtntMenu').add,preferred=keys.action('toyboxtnt','KeyU')
       keys.profile('Host')
-      localStorage.setItem('hbf.sound','false')
-      localStorage.setItem('hbf.gore','false');localStorage.setItem('toyboxtnt.gore','true')
-      const clean=[local,linked].every(k=>!localStorage.getItem(k).includes('bombenstimmung'))
-      return {bomb,button,menu,preferred,clean}
+      localStorage.setItem('toyboxtnt.sound','false')
+      localStorage.setItem('toyboxtnt.gore','true')
+      return {bomb,button,menu,preferred}
     })
-    assert.deepEqual(migrated,{bomb:'bomb',button:[7],menu:[8],preferred:'bomb',clean:true})
+    assert.deepEqual(bindings,{bomb:'bomb',button:[7],menu:[8],preferred:'bomb'})
     await card.scrollIntoViewIfNeeded()
     await card.screenshot({path:path.join(shots,'Spielkarte.png')})
     await host.click(enter)
@@ -116,12 +108,11 @@ async function test(){
     assert.equal(await h.locator('#sound').getAttribute('aria-pressed'),'false')
     assert.equal(await h.locator('#gore').getAttribute('aria-pressed'),'true')
     assert.equal(await host.evaluate(()=>localStorage.getItem('toyboxtnt.sound')),'false')
-    assert.equal(await host.evaluate(()=>localStorage.getItem('hbf.sound')),null)
     assert.equal(await host.locator('#playing').textContent(),'Toybox TNT')
     assert.equal(await h.locator('#cover h1').textContent(),'Toybox TNT')
     assert.equal(await h.locator('title').textContent(),'Toybox TNT · LANcade')
     await snap(host,'Werkbank')
-    guest=await page(local+'?spiel=bombenstimmung','Mira')
+    guest=await page(local+'?spiel=toyboxtnt','Mira')
     const g=frame(guest)
     await g.locator('#players .line').nth(1).waitFor()
     assert.equal(new URL(guest.url()).searchParams.get('spiel'),'toyboxtnt')
@@ -157,6 +148,8 @@ async function test(){
     await snap(host,'Holz-Rangliste')
     await h.locator('#list').click()
     await guest.setViewportSize({width:375,height:740})
+    await g.locator('#nickname').filter({hasText:'Mira'}).waitFor()
+    await frame(watcher).locator('#nickname').filter({hasText:'Tribüne'}).waitFor()
     await guest.waitForTimeout(140);await snap(guest,'Holz-Hochformat')
     await guest.setViewportSize({width:844,height:390})
     await wait(()=>state.phase==='play'&&state.t>=0)
@@ -252,11 +245,24 @@ async function test(){
     await h.locator('#start').click()
     await g.locator('#bomb').waitFor()
     await h.locator('#clock').filter({hasText:'01:40'}).waitFor()
+    assert.equal(await h.locator('#nickname').textContent(),state.players.find(p=>p.id===state.hostId).name)
+    assert.equal(await g.locator('#nickname').textContent(),'Mira')
+    const field=h.locator('#frame')
+    await field.evaluate(el=>{
+      const animate=el.animate.bind(el)
+      el.shakes=0
+      el.animate=(...args)=>{el.shakes++;return animate(...args)}
+    })
     for(let i=1;i<=3;i++){
       await wait(()=>state.round===i&&state.t>=0&&state.phase==='play')
-      await host.keyboard.press('Space')
-      await g.locator('#bomb').tap()
-      await wait(()=>state.bombs.length===2)
+      if(i===3){
+        await h.locator('#options').click()
+        await h.locator('#fx').click()
+        await h.locator('#preferences form button').click()
+      }
+      if(i===2)await g.locator('#bomb').tap()
+      else await host.keyboard.press('Space')
+      await wait(()=>state.bombs.length===1)
       if(i===1){
         await snap(host,'Duell');await snap(guest,'Handy')
         await guest.reload();await g.locator('#board').waitFor()
@@ -265,6 +271,8 @@ async function test(){
       if(i===1)await snap(host,'Explosion')
       if(i===2){await host.waitForTimeout(420);await snap(host,'Duell-Treffer')}
       if(i===3){await host.waitForTimeout(880);await snap(host,'Duell-Spuren')}
+      await host.waitForTimeout(150)
+      assert.equal(await field.evaluate(el=>el.shakes),1,'Only the first hit should shake the host view, round '+i)
     }
     await wait(()=>state.phase==='finished')
     await h.locator('#results').waitFor()

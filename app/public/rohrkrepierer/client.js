@@ -39,7 +39,7 @@ $('options').onclick=$('settings').onclick=()=>{reset();$('prefs').showModal()}
 $('keys').onclick=$('bind').onclick=()=>{$('prefs').close();party.openKeys()}
 $('help').onclick=$('read').onclick=()=>{
   const key=k=>party.keys.label('rohrkrepierer',k)
-  display('controls',key('left')+' und '+key('right')+' fahren. Mit Maus oder '+key('aimL')+' und '+key('aimR')+' zielen. '+key('fire')+' hält die Ladung bis zum Loslassen. Kurz tippen wiederholt die Stärke. '+key('more')+' und '+key('less')+' für Feinkorrekturen. '+key('jump')+' springt, '+key('shield')+' aktiviert den Schild. Mausrad oder '+key('prev')+' und '+key('next')+' wechseln die Waffe. '+key('w4')+' wählt die Zusatzwaffe. '+key('fit')+' zeigt die ganze Karte, '+key('home')+' deinen Panzer.')
+  display('controls',key('left')+' und '+key('right')+' fahren. Mit Maus oder '+key('aimL')+' und '+key('aimR')+' zielen. '+key('fire')+' hält die Ladung bis zum Loslassen. Kurz tippen wiederholt die Stärke. '+key('more')+' und '+key('less')+' für Feinkorrekturen. '+key('jump')+' springt, '+key('shield')+' aktiviert den Schild. '+key('prev')+' und '+key('next')+' wechseln die Waffe. '+key('w4')+' wählt die Zusatzwaffe. Das Mausrad zoomt. '+key('tanks')+' zeigt alle Panzer, ein zweiter Druck kehrt zurück. '+key('fit')+' zeigt die ganze Karte, '+key('home')+' stellt die automatische Kamera wieder her.')
   $('guide').showModal()
 }
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,sound.unlock)
@@ -157,9 +157,9 @@ function receive(next){
     const self=e.i===me.slot
     if(e.type!=='hit'||self)sound.cue(e.type,clamp((e.x-me.x)/550,-1,1),e.w)
     if((e.type==='impact'||e.type==='signal')&&self)mark=e
-    if(e.type==='spawn'&&self){cam.home();mark=null}
+    if(e.type==='spawn'&&self){cam.respawn();mark=null}
     if(e.type==='loot'&&self){
-      phrase='Nachschub · '+weapons[e.w].name+' × 1'
+      phrase=(e.queued?'In Reserve · ':'Nachschub · ')+weapons[e.w].name
       until=next.tick+165
     }
     if(e.type==='ko'&&(self||e.by===me.slot)){
@@ -201,6 +201,7 @@ function action(k,down){
     return
   }
   if(down&&k==='fit')return cam.fit()
+  if(k==='tanks'){if(down)cam.tanks();return}
   if(down&&k==='home')return cam.home()
   if(k==='ranks'&&down)return $('score').click()
   if(watch){if(down&&['left','right'].includes(k))cycle(k==='left'?-1:1);return}
@@ -265,18 +266,26 @@ field.onpointermove=e=>{
 field.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
 field.onpointerdown=e=>{
   if(blocked())return
+  const code='Mouse'+e.button,k=party.keys.action(context(),code)
+  if(e.pointerType==='mouse'&&k==='tanks'){
+    e.preventDefault();cam.tanks();return
+  }
   field.setPointerCapture(e.pointerId)
-  if(e.pointerType!=='mouse'||e.shiftKey||watch||e.button===1&&!party.keys.action(context(),'Mouse1')){
+  if(e.pointerType!=='mouse'||e.shiftKey||watch){
     drag={id:e.pointerId,x:cam.view.x+cam.view.w/2,start:e.clientX,w:cam.view.w}
     return
   }
   point(e)
-  const code='Mouse'+e.button
-  press(code,party.keys.action(context(),code))
+  press(code,k)
 }
 window.addEventListener('mouseup',e=>release('Mouse'+e.button))
-field.onwheel=e=>{e.preventDefault();if(e.shiftKey||e.deltaX||watch)return cam.scroll(e.deltaX||e.deltaY)
-  action(e.deltaY<0?'prev':'next',true)}
+field.onwheel=e=>{
+  if(blocked()||e.ctrlKey)return
+  e.preventDefault()
+  const unit=e.deltaMode===1?32:e.deltaMode===2?field.clientHeight:1
+  if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))cam.scroll((e.deltaX||e.deltaY)*unit)
+  else cam.zoom(e.deltaY*unit)
+}
 for(const [i,svg] of icons.entries()){
   const b=element('button','')
   b.innerHTML=svg+'<small></small><span class="cool" hidden></span>'
@@ -349,11 +358,12 @@ function hud(p,t){
   meter('pressure',pow);display('power',pow+' %')
   for(const [i,b] of [...$('arsenal').children].entries()){
     const w=i===4?p.special:i
-    if(i===4&&b.dataset.weapon!==String(w)){
+    if(i===4&&(b.dataset.weapon!==String(w)||b.dataset.reserve!==String(p.reserve.length))){
       b.dataset.weapon=String(w)
+      b.dataset.reserve=String(p.reserve.length)
       b.querySelector('svg').innerHTML=specials[w]??specials.null
       b.disabled=w==null
-      b.title=w==null?'Fallschirmpaket einsammeln':weapons[w].name+' × 1'
+      b.title=w==null?'Fallschirmpaket einsammeln':[w,...p.reserve].map(n=>weapons[n].name).join(' → ')
       b.setAttribute('aria-label',b.title)
     }
     b.classList.toggle('chosen',p.weapon===w)
@@ -361,7 +371,7 @@ function hud(p,t){
     const cool=b.lastElementChild
     cool.hidden=!remaining||i===3&&p.foam>0&&p.lock<=t
     if(!cool.hidden)cool.textContent=(remaining/60).toFixed(1).replace('.',',')
-    b.querySelector('small').textContent=i===3?p.foam+'/2':i===4&&w!=null?'×1':i+1
+    b.querySelector('small').textContent=i===3?p.foam+'/2':i===4&&w!=null?(p.reserve.length?'+'+p.reserve.length:'×1'):i+1
   }
   display('caption',weapons[p.weapon].name+'  ·  '+(t>=0&&p.shield>t?'Schild aktiv':Math.floor(p.energy)+' Energie'))
   display('last',mark&&t-mark.t<600?'✕  '+Math.round(mark.angle)+'°  ·  '+mark.power+' %':'')

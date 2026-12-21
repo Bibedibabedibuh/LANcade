@@ -29,12 +29,8 @@ function updatePref(k){
 for(const k of Object.keys(prefs)){
   const name=game+'.'+k
   try{
-    const old='hbf.'+k,legacy=localStorage.getItem(old),saved=localStorage.getItem(name)??legacy
+    const saved=localStorage.getItem(name)
     if(saved!=null)prefs[k]=saved==='true'
-    if(legacy!=null){
-      localStorage.setItem(name,String(prefs[k]))
-      localStorage.removeItem(old)
-    }
   }catch{}
   updatePref(k)
   $(k).onclick=()=>{
@@ -140,10 +136,15 @@ function equipment(s,p){
       {stop:'Stopp',remote:'Zünden',glove:'Schlag'}[mode]
     if($('use').textContent!==label)$('use').replaceChildren(icon(mode==='stop'?'kick':mode),label)
   }
-  if(avatar!==p?.avatar||!$('animal').textContent){
+  if(avatar!==p?.avatar||!$('portrait').childElementCount){
     avatar=p?.avatar
     $('portrait').replaceChildren(face(p?.avatar??1))
-    $('animal').textContent=p?animals[avatar]:'Tribüne'
+  }
+  const nick=p?.name||'Tribüne'
+  if($('nickname').textContent!==nick){
+    $('nickname').textContent=nick
+    $('nickname').title=nick
+    $('nickname').classList.toggle('long',nick.length>12)
   }
   const gear=p?.alive?['roll','kick','glove','remote','pierce','bombPass','wallPass','heart'].filter(id=>p[id]):[]
   if(p?.alive){
@@ -183,7 +184,7 @@ function hud(){
     const winners=s.players.filter(v=>v.place===1)
     const title=count?'Gleich knallt’s!':winners.length>2?winners.length+' teilen Platz 1':winners.map(v=>v.name).join(' & ')||'Runde vorbei'
     const sub=document.createElement('small')
-    sub.textContent=count?(p?animals[p.avatar]+'  ·  ':'')+Math.ceil(-s.t/60):(s.round===3?'Siegerehrung':'Nächster Durchgang')+' in '+Math.ceil((s.end-s.t)/60)
+    sub.textContent=count?(p?p.name+'  ·  ':'')+Math.ceil(-s.t/60):(s.round===3?'Siegerehrung':'Nächster Durchgang')+' in '+Math.ceil((s.end-s.t)/60)
     msg.classList.toggle('winner',pause)
     msg.replaceChildren(title,sub)
   }
@@ -198,6 +199,24 @@ function size(){
   board.resize(state)
 }
 new ResizeObserver(size).observe($('field'))
+let shake
+function hitFeedback(s,was){
+  const p=own()
+  if(!prefs.fx||party.watching||!p||was?.seed!==s.seed||was?.round!==s.round||$('play').hidden){
+    shake?.cancel()
+    shake=null
+    return
+  }
+  // A last hit can arrive in the first pause snapshot. Ignore repeated events
+  // and the historical events sent when reconnecting.
+  if(!s.events.some(e=>e.kind==='hit'&&e.slot===p.slot&&e.t>was.t))return
+  const strength=Math.min(9,$('board').clientWidth/s.w*.19)*(p.alive ? .6 : 1)
+  const offsets=[[0,0],[-1,.5],[.86,-.72],[-.65,-.31],[.6,.56],[-.41,.2],[.29,-.34],[-.18,.12],[.1,0],[0,0]]
+  shake?.cancel()
+  shake=$('frame').animate(offsets.map(([x,y])=>({
+    transform:'translate('+x*strength+'px,'+y*strength+'px)'
+  })),{duration:p.alive?235:320,easing:'ease-out'})
+}
 function snapshot(s){
   const was=state
   if(prefs.sound)audio(s,was)
@@ -205,6 +224,7 @@ function snapshot(s){
   const changed=was?.phase!==s.phase||was?.round!==s.round||was?.seed!==s.seed
   $('menu').hidden=s.phase!=='lobby'
   $('play').hidden=!['play','pause'].includes(s.phase)
+  hitFeedback(s,was)
   if(changed){
     for(const d of [$('catalog'),$('rules'),$('preferences')])d.close()
     $('rankings').hidden=true

@@ -61,6 +61,7 @@ let host,guest,other,b
   const reusable=Date.now()+15200
   guest=await page(390,844,true);await guest.goto(guestUrl+'?spiel=constructor')
   await guest.waitForSelector('#who[open]')
+  assert(await guest.locator('#chatToggle').isHidden())
   await snap(guest,'welcome')
   await guest.fill('#nick','Max');await guest.tap('#saveName')
   await guest.waitForFunction(()=>document.querySelector('#nameError').textContent.includes('vergeben'))
@@ -79,10 +80,29 @@ let host,guest,other,b
    for(const [id,range] of ranges)assert.equal(range,id==='tauziehen'?'2–12':'1–12',id)
   }
   assert.equal(await guest.locator('#intro').textContent(),'LANCADE')
+  await host.click('#chatToggle')
+  assert(await host.locator('#chatInput').evaluate(el=>el===document.activeElement))
+  await host.fill('#chatInput','   ')
+  assert(await host.isDisabled('#chatSend'))
+  await host.fill('#chatInput','  Wer spielt <b>mit</b>?  ')
+  await host.press('#chatInput','Enter')
+  await guest.locator('#chatUnread').filter({hasText:'1'}).waitFor()
+  await guest.tap('#chatToggle')
+  assert(await guest.locator('#chatUnread').isHidden())
+  assert.equal(await guest.textContent('#chatLog b'),'Max')
+  assert.equal(await guest.textContent('#chatLog p'),'Wer spielt <b>mit</b>?')
+  await guest.fill('#chatInput','Ich!')
+  await guest.tap('#chatSend')
+  await host.locator('#chatLog p').filter({hasText:'Ich!'}).waitFor()
+  assert.equal(await host.locator('#chatLog b').last().textContent(),'Lena')
+  await host.press('#chatInput','Escape')
+  assert.equal(await host.getAttribute('#chatToggle','aria-expanded'),'false')
+  await guest.tap('#chatClose')
   const go=id=>'[data-game='+id+'] .enter'
   await host.click(go('kickring'))
   let h=host.frameLocator('iframe'),g=guest.frameLocator('iframe')
   await h.locator('#start:enabled').waitFor()
+  assert(await host.isHidden('#chatToggle'))
   await guest.locator('[data-game=kickring] .facts b').filter({hasText:'1 / 12'}).waitFor()
   assert.equal(await h.locator('#fields, [name=fields], [data-fields]').count(),0)
   assert.deepEqual(await h.locator('#stunMs button').allTextContents(),['0,82 s','1,3 s','1,9 s'])
@@ -178,6 +198,9 @@ let host,guest,other,b
   await host.locator('#confirmTitle').filter({hasText:'für alle schließen'}).waitFor()
   await host.click('#accept')
   await guest.waitForSelector('#home:visible')
+  await guest.tap('#chatToggle')
+  assert.deepEqual(await guest.locator('#chatLog p').allTextContents(),['Wer spielt <b>mit</b>?','Ich!'])
+  await guest.tap('#chatClose')
   await guest.locator('[data-game=kickring] .facts b').filter({hasText:'1–12'}).waitFor()
   await host.click(go('dagebaem'))
   await h.locator('#playBtn:enabled').waitFor()
@@ -253,10 +276,7 @@ let host,guest,other,b
   await guest.tap(go('galaxy'))
   await g.locator('#ships button:enabled').first().waitFor()
   console.log('Errors:',events,log);assert.equal(log.length+events.length,0)
-  console.log('PASS lobby, name checks, QR URL, both games over two joins, spectator, guest reload, party return')
+  console.log('PASS lobby, chat, name checks, QR URL, both games over two joins, spectator, guest reload, party return')
  }catch(e){if(host)await snap(host,'error');if(guest)await snap(guest,'errorG');throw e}
  finally{if(b)await b.close();child.kill()}
 })().catch(err=>{console.error(err);process.exitCode=1})
-
-
-

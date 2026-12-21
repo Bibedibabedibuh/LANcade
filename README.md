@@ -1,18 +1,16 @@
-# LANcade 1.17.0 · 19 Spiele für eure LAN-Party
+# LANcade 1.18.0 · 19 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.17.0?](docs/releases/1.17.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.18.0?](docs/releases/1.18.0.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Eure Gäste scannen den QR-Code und spielen direkt im Browser auf dem Handy oder PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
 
-## Neu in 1.17.0
+## Neu in 1.18.0
 
-- **Gib ihm Tauziehen** bringt zwei Teams an den Rand einer Schlucht. Hämmert auf die Leertaste oder tippt auf dem Handy um die Wette. Bei ungerader Spielerzahl zieht ein Bot mit.
-- **Deutsch oder Englisch** wählt jeder am eigenen Gerät über **DE / EN**. Die Auswahl bleibt im Browser gespeichert.
-- **Bereit** drücken vor der gemeinsamen Runde alle Mitspieler einschließlich Host. Ihr seht direkt, wer noch fehlt.
-- **Dagestan Octagon – Jeder gegen jeden** ist der neue Name von DAGEBÄM! Eure bisherigen Tastenbelegungen und die Teammodi bleiben erhalten.
-- **Windows-Start** funktioniert nun auch in Profilen, die das Anlegen der ersten Versionsdatei erlauben, aber deren Umbenennen blockieren.
+- Alle 19 Spiele haben einen gemeinsamen Startbildschirm mit Spielmotiv, Titel, Spielerzahl und Einstellungen.
+- Im Spielraum könnt ihr einzelne Spieler aus der Lobby einladen, einen internen oder externen Link kopieren oder den lokalen QR-Code scannen.
+- Über den Lobby-Chat könnt ihr euch vor der Runde absprechen. Die [Release-Notizen](docs/releases/1.18.0.md) beschreiben die Neuerungen der einzelnen Spiele.
 
 Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, Spring Rush, Tank Tantrum, Toybox TNT und Trigger Tails sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
 
@@ -25,7 +23,25 @@ Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, Spring Rush, Tank Tantr
 
 Mit **DE / EN** im Hauptmenü oder bei der Anmeldung wählst du die Sprache für deine Lobby und die Spiele. Die Wahl bleibt in diesem Browser gespeichert. Andere Geräte können ihre eigene Sprache wählen. Die Texte liegen lokal im Programm.
 
+**Lobby-Chat** · Öffne rechts den Chat oder tippe auf dem Handy oben auf die Sprechblase. Mit Enter oder dem Sendepfeil schreibst du an alle. Zum Einklappen drückst du Esc oder klickst neben den Chat. Auch später beigetretene Gäste sehen die letzten 50 Nachrichten. Der Host hält sie bis zum Beenden des Servers im Arbeitsspeicher.
+
 **Ohne Router** könnt ihr auf einem geeigneten Windows-PC ein [Party-WLAN starten](#party-wlan-ohne-router). Scannt zuerst den WLAN-Code für **LANCADE join**, dann den Code für die Lobby.
+
+## Spiel einrichten und Mitspieler einladen
+
+Auf dem Startbildschirm jedes Spiels stehen links Titel, Genre und Spielerzahl vor dem Spielmotiv. Rechts findest du die Einstellungen und den Startknopf. Auf schmalen Bildschirmen stehen die Bereiche untereinander.
+
+Mit **Einladen** im Spielraum hast du drei Möglichkeiten.
+
+- **Lobby** · Klicke neben einem wartenden Spieler auf **Einladen**. Die Person kann innerhalb von 30 Sekunden annehmen oder ablehnen. Bei einer laufenden oder vollen Runde können Gäste ohne Platz zuschauen.
+- **IP-Adresse** · Kopiere den internen Link für das gewählte Netz oder den externen HTTPS-Link für Gäste von außerhalb. Der Link öffnet das ausgewählte Spiel. In der Party-Lobby führt er zur Lobby.
+- **QR-Code** · Gäste vor Ort scannen den internen Link mit der Smartphone-Kamera. Der QR-Code bleibt auch bei aktiviertem externem Zugang intern.
+
+### Vorhandenen HTTPS-Zugang verwenden
+
+Der externe Zugang ist beim Start aus. Der Host kann unter **Einladen → Öffentliche IP einrichten** die öffentliche IPv4-Adresse mit optionalem HTTPS-Port hinterlegen. Alle Teilnehmer sehen dann den externen Link. Wer den Zugang erreicht, kann als Gast beitreten. Begrenze den Zugang am Proxy auf eure Gäste. **Zugang deaktivieren** trennt externe Verbindungen. Beim Beenden von LANcade verfällt die Einstellung.
+
+Voraussetzung ist ein bereits eingerichteter HTTPS-Reverse-Proxy auf dem Party-PC mit gültigem Zertifikat für die IP. Er muss alle Pfade einschließlich WebSocket-Upgrades unter `/socket/` an `http://127.0.0.1:<LANcade-Port>` weiterleiten (meist Port 8787), den öffentlichen `Host` inklusive abweichendem Port beibehalten und `X-Forwarded-Proto` selbst auf `https` setzen. LANcade richtet weder Zertifikate noch Router- oder Firewallfreigaben ein.
 
 ## Tipps für den Party-PC
 
@@ -55,7 +71,7 @@ Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.c
 
 ## Eine Windows-Version veröffentlichen
 
-1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.17.0](docs/releases/1.17.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
+1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.18.0](docs/releases/1.18.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
 2. Die Änderung in `main` übernehmen. [GitHub Actions](https://github.com/Bibedibabedibuh/LANcade/actions/workflows/release.yml) baut die Windows-EXE, testet sie und packt `LANcade.exe` und `Start-hier.txt` in eine ZIP-Datei. Der Workflow läuft auch bei Pull Requests gegen `main`. Das Testpaket steht im jeweiligen Lauf 14 Tage lang unter „Artifacts“ bereit.
 3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.8.1`. Der Workflow verwendet das von GitHub bereitgestellte Token.
 
@@ -69,7 +85,7 @@ Der lokale Build aktualisiert auch bei abweichendem `-OutputFile` immer `runtime
 
 Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und mit Node.js 26.15.1 x64 `./Build.ps1` ausführen. Die Spielressourcen und die Bibliothek `ws` sind für den Offline-Betrieb enthalten. Der Build verwendet Microsoft.Web.WebView2 1.0.3179.45 aus dem lokalen NuGet-Cache oder lädt das SDK einmalig von NuGet herunter. Für einen Offline-Build kann die Datei `microsoft.web.webview2.1.0.3179.45.nupkg` auch unter `build/desktop/` liegen. Das Skript prüft den SHA-256-Wert vor dem Entpacken.
 
-Änderungen an einem eigenen Branch vornehmen und per Pull Request in `main` zusammenführen. Für lokale Tests ohne LAN-Freigabe nach dem Build `node app/server.mjs --test` starten. Die angezeigte Adresse öffnet die Host-Lobby. Für einen Gast dieselbe Adresse mit `localhost` anstelle von `127.0.0.1` in einem zweiten Browserprofil öffnen.
+Änderungen zunächst lokal testen. Auf ausdrücklichen Veröffentlichungsauftrag direkt mit einer neuen Versionsnummer auf `main` veröffentlichen. Für lokale Tests ohne LAN-Freigabe nach dem Build `node app/server.mjs --test` starten. Die angezeigte Adresse öffnet die Host-Lobby. Für einen Gast dieselbe Adresse mit `localhost` anstelle von `127.0.0.1` in einem zweiten Browserprofil öffnen.
 
 ## Ausführen und bauen
 
@@ -208,7 +224,9 @@ Nach der Schlacht erscheinen die Plätze vom letzten bis zum ersten. Mit „Weit
 
 ## Trigger Tails
 
-Zwei bis zwölf Holztiere spielen in der abgedunkelten Schreinerwerkstatt jeder gegen jeden. Bis vier Spieler hat die Karte 32 × 16 Felder, bis acht 48 × 24 und ab neun 64 × 32. Die Kamera scrollt mit, sobald deine Figur zum Bildrand läuft. Über die äußeren Gänge kannst du Gegner flankieren und zusätzliche Waffen einsammeln. Der Host kann freie Plätze mit Bots der Stufen Lehrling, Geselle und Meister füllen. Eine Einzelpartie gegen Bots bleibt lokal.
+Zwei bis zwölf Holztiere spielen im Dunkeln jeder gegen jeden. Der Host wählt vor dem Start eine der drei Holzarenen. Im **Dünenmarkt** verbinden lange Gassen zwei Höfe, in der **Frachthalle** führen Seitengänge um die offene Ladezone und im **Aktenlabyrinth** trennen viele Klapptüren die Büros. Die Kartenvorschau ist für alle sichtbar.
+
+Bis vier Spieler hat jede Karte 48 × 24 Felder, bis acht 60 × 30 und ab neun 72 × 36. Die Kamera zeigt ein Viertel der Karte und scrollt mit, sobald deine Figur zum Bildrand läuft. Der Host kann freie Plätze mit Bots der Stufen Lehrling, Geselle und Meister füllen. Eine Einzelpartie gegen Bots bleibt lokal.
 
 WASD bewegt deine Figur. Zieh die Maus zum Ziel und schieße mit Linksklick. Für reines Tastaturspiel geben die Pfeile acht Zielrichtungen vor. F stellt die Richtung fest und die Leertaste feuert. Rechtsklick oder E wechselt im Stand die Waffe und löst beim Laufen eine Rutsche aus. Q wechselt auch im Lauf, Umschalt rutscht, R lädt nach und Tab zeigt die Rangliste. Auf dem Gamepad nutzt du beide Sticks, RT zum Feuern, RB für die Kombiaktion und LB zum Rutschen. F2 ändert die Belegung. Am Handy steuert der linke Stick die Bewegung, der rechte zielt und feuert. Tippe auf die Munition zum Nachladen.
 
@@ -522,8 +540,8 @@ Der Host kann freie Plätze mit drei KI-Stufen besetzen und die Strecke für die
 Zwei bis zwölf Panzer spielen gleichzeitig auf Funkstille, Eisbruch oder Glutstrom. Der Host wählt zwei bis fünf Minuten, die Windstärke und bei Bedarf Bots in drei Stufen. Die Standardrunde dauert drei Minuten. Abschüsse zählen drei Punkte, Vorlagen einen, Selbstunfälle kosten einen. Gleiche Punkte teilen den Rang. Bots belegen Plätze und erhalten keine Session-Punkte.
 
 - Mit A und D fahren, mit Maus oder Pfeiltasten zielen. Linke Maustaste oder J zum Laden halten und zum Feuern loslassen. Kurzes Tippen wiederholt die Stärke. W und S korrigieren sie. Rechtsklick oder K aktiviert den Schild, die Leertaste den Drucksprung.
-- Auf der Minikarte ziehen oder mit Umschalttaste und Maus die Landschaft verschieben. F zeigt die gesamte Karte, C folgt wieder dem eigenen Panzer und dem Schuss. Das gelbe Kreuz markiert den Einschlag für zehn Sekunden. Reduzierte Effekte schalten die automatische Schussverfolgung aus.
-- Mausrad, Q und E oder die Ziffern wechseln zwischen Kesselbolzen, Maulwurf, Drilling und Pfuschfix. Für Platz 5 ein Fallschirmpaket einsammeln. Getroffene Kisten explodieren auch in der Luft.
+- Mit dem Mausrad zoomen. Ein Klick aufs Rad zeigt alle aktiven Panzer, ein weiterer kehrt zum eigenen Panzer zurück. Auf der Minikarte ziehen oder mit Umschalttaste und Maus die Landschaft verschieben. F zeigt die gesamte Karte, C aktiviert die automatische Schussverfolgung mit Standardzoom. Das gelbe Kreuz markiert den Einschlag für zehn Sekunden. Reduzierte Effekte schalten Schussverfolgung und Hintergrundbewegung aus.
+- Q und E oder die Ziffern wechseln die Waffe. Überfahrene Kisten liefern automatisch eine Einmalwaffe für Platz 5. Weitere Funde rücken in der Reihenfolge des Einsammelns nach. Getroffene Kisten explodieren auch in der Luft.
 - Jedes Paket enthält eine Einmalwaffe. Neben Hangroller, Kaskade, Suchfunke und Kesselknall gibt es Napalm mit vier Sekunden Bodenfeuer, eine zweimal abprallende Hüpfgranate, einen Luftangriff mit fünf Bomben und eine seltene Atombombe mit 1,8 Sekunden Vorwarnung.
 - Am Gamepad links fahren, rechts zielen, RT laden, LT springen und X für den Schild drücken. LB und RB wechseln die Waffe. Auf dem Handy links fahren, rechts zum Zielen ziehen und loslassen. Das Spielfeld lässt sich mit dem Finger verschieben.
 
@@ -595,7 +613,11 @@ Alle vier Zeitmarken zählen. Nach der ersten Zielankunft bleiben maximal 20 Sek
 
 Regeltests mit `node --test tests/jumpprix.test.mjs`, Chrome-Tests mit lokalem Playwright über `node tests/jumpprix-browser.cjs series`. Weitere Modi sind `duel`, `full`, `bots` und `secrets`. Als zweites Argument ist der Pfad zur Windows-EXE möglich.
 
-## Minigolf Mayhem · 2 bis 12 Spieler
+## Minigolf Mayhem · 1 bis 12 Spieler
+
+Wähle im Kursmenü **Fischereihafen · 1 Loch** für den neuen Prototyp. Du kannst direkt allein trainieren, Gäste einladen oder Bots hinzufügen. Vor dem ersten Schlag lässt sich der Ball auf der hellen Matte frei versetzen, auch schon im Countdown. Ziehe ihn mit der Maus oder dem Finger, tippe auf die Matte oder halte F und bewege ihn mit den Pfeiltasten. Am Gamepad hältst du die obere Aktionstaste (Y) und bewegst den linken Stick. F2 zeigt deine Belegung.
+
+Vom rechten Kai führen zwei Rohre zur linken Mole. A ist breiter und führt ins untere Becken. B ist schmaler und führt direkt zur Fahne. Eintrittswinkel und Tempo bestimmen, wie der Ball aus dem Rohr rollt. Die Buchstaben zeigen die zusammengehörigen Öffnungen. Unter Wasser ist der Ball vor Stößen geschützt.
 
 Alle spielen gleichzeitig. Lade Gäste ein oder besetze freie Plätze mit KI auf Leicht, Mittel oder Schwer. Als Host wählst du den Kurs, 60, 80 oder 100 Sekunden je Bahn und die Ballkontakte. Schaltest du die Kontakte aus, rollt jede Kugel ungehindert durch die anderen und hat ihren eigenen Torzustand. Eine Einzelpartie gegen Bots bleibt als Training lokal.
 
@@ -676,7 +698,7 @@ Mit „Bahn nach links/rechts“ wechselst du beim Halten mehrfach die Bahn. „
 
 Mit der Standardbelegung wählt A im Shop zuerst den Artikel und bestätigt danach den Empfänger. Mit LB/RB und RT könnt ihr währenddessen weiterspielen.
 
-Der Host wählt „Spiel öffnen“ und kann sofort mit drei Bots trainieren. Gäste können über die Spielkarte oder über den Einladungslink mit ?spiel=jetoni beitreten. Der erste Gast öffnet die Jetoni-Lobby. Der Host wählt die Spielzeit und 1 bis 50 Start-Jetonis für die Gruppe von 2 bis 12 Personen. Alle Beteiligten verwenden ihr LANcade-Profil.
+Der Host wählt „Spiel öffnen“ und kann mit „Training mit Bots“ gegen drei Bots antreten. Gäste können über die Spielkarte oder über den Einladungslink mit ?spiel=jetoni beitreten. Der erste Gast beendet das Training und öffnet die Jetoni-Lobby. Der Host wählt die Spielzeit und 1 bis 50 Start-Jetonis für die Gruppe von 2 bis 12 Personen. Alle Beteiligten verwenden ihr LANcade-Profil.
 
 Die Aufholhilfe ist standardmäßig aktiv. Der Host kann sie vor dem Rundenstart abschalten. Ab 10 Jetonis Rückstand auf die Spitze wird jeder dritte gültige Einsatz erstattet, ab 20 jeder zweite. Die Hilfe gilt auch für Auto. Die Anzeige unter dem Guthaben zählt die Einwürfe bis zur nächsten Erstattung. Die Berechnung berücksichtigt offene Kredite. Geschenke allein lösen keine Hilfe aus. Im Training bleibt die Hilfe aus.
 
@@ -705,7 +727,7 @@ Microsoft dokumentiert den [lokalen Zugangspunkt](https://learn.microsoft.com/en
 
 ## Aufbau
 
-- app/server.mjs liefert statische Ressourcen aus einer festen Liste aus. Lobby und Spiele verwenden einen HTTP-Port und WebSockets mit gleicher Origin. Privates IPv4-Netz, keine Cloud, kein Internetdienst. Nur in einem vertrauenswürdigen privaten Netz betreiben. Der Verkehr ist unverschlüsselt.
+- app/server.mjs liefert statische Ressourcen aus einer festen Liste aus. Lobby und Spiele verwenden einen HTTP-Port und WebSockets mit gleicher Origin. Der lokale Verkehr ist unverschlüsselt. Nur im vertrauenswürdigen privaten Netz betreiben. Für externe Gäste gilt die [gesonderte HTTPS-Konfiguration](#vorhandenen-https-zugang-verwenden).
 - Ein Host pro laufender EXE. Je Spiel kann eine Arena offen bleiben. Der Server verwaltet Timer, Spielzustände und Eingaben unabhängig vom aktiven Browser-Tab. Sitzungen verwenden zufällige HttpOnly-Cookies. Die öffentlichen Spieler-IDs sind getrennt davon. Gastgeräte erhalten keine Host-Berechtigung über die Einladungsadresse.
 - app/public/index.html, lobby.js, lobby.css und art.js bilden die Party-Oberfläche. Die Spielseiten laufen in einem gleichursprünglichen Frame. Über window.parent.PARTY erhalten sie Name, Rolle, Adresse, QR-Code und die Aktionen zum Einladen und Zurückkehren. room-qr.js zeigt die Vorschau auf dem Host an.
 - app/games enthält je Spiel ein Modul mit createGame({host}), connect(ws,user), leave(user), status() und close(). Die Simulation nutzt die bestehende Spiellogik aus app/public/kickring/game.js und app/public/dagebaem/engine.js. Der frühere Kickring-Browser-Host wurde auf den gemeinsamen Server verlegt.
@@ -771,6 +793,8 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --tour=2
     node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --tour=3
     node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --tour=4
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --tour=5
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --tour=5 --solo
     node tests/galopp-browser.cjs .\LANcade.exe
     node --test tests/rohrkrepierer.test.mjs
     node tests/rohrkrepierer-lan.cjs .\runtime\LANcade.exe
@@ -790,8 +814,12 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node tests/keys-browser.cjs .\runtime\LANcade.exe
     node tests/pad-navigation.cjs .\runtime\LANcade.exe
     node tests/start-menus.cjs .\runtime\LANcade.exe
+    node tests/game-launchers.cjs .\runtime\LANcade.exe
+    node tests/invitations.cjs .\runtime\LANcade.exe
     node tests/jetoni-browser.cjs .\LANcade.exe
     node tests/wifi-browser.cjs
+
+Der Test `game-launchers.cjs` prüft alle 19 Startbildschirme in fünf Fenstergrößen. `start-menus.cjs` prüft zusätzlich Schrift und Farben von elf Spielen. `invitations.cjs` prüft Einladungen im Browser. Ist `LANCADE_TEST_OPENSSL` auf den Pfad zur OpenSSL-EXE gesetzt, testet das Skript auch HTTPS und WebSockets mit einem temporären Zertifikat und einem lokalen Testproxy.
 
 Protection.ps1 testet das Filtermodell, die Datenstrukturen und die lokale Schnittstellenerkennung ohne Installation von Filtern. --check-wifi lädt die Windows-Schnittstellen ohne Funkstart. wifi-browser.cjs verwendet einen simulierten Zugangspunkt, bindet nur lokal und prüft QR-Codes, Gastrechte, Abbruch, Fehlerfälle, Wiederherstellung und mehrere Host-Tabs. Die dabei angelegten Testbilder und Daten unter shots enthalten ausschließlich simulierte WLAN-Zugangsdaten.
 

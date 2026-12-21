@@ -1,5 +1,5 @@
 import {gameReport,statistics} from '../ceremony.js'
-import {courses,tours,HZ,clamp} from './courses.js'
+import {courses,tours,HZ,clamp,onMat} from './courses.js'
 import {deg} from './flight.js'
 import {draw,colors,mouse,orient} from './view.js'
 import {sound,unlock} from './sound.js'
@@ -10,11 +10,13 @@ const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
 const open=()=>document.querySelector('dialog[open]')||parent.document.querySelector('dialog[open]')
 let socket,id,watch=false,state,hero,seq=0,pending,follow=null,aim,layout,noticeTimer,previous,received=0,lastEvent=0
 let history=[],replay=0,stopping=false,previousClock,scoreKey
+let tee,drag=null,dirty=false,lastPlace=0
 const host=()=>state?.hostId===id&&!watch
 const send=obj=>{if(socket?.readyState===1)socket.send(JSON.stringify(obj))}
 const active=()=>hero&&!hero.done&&!hero.dnf
 const live=()=>active()&&['countdown','playing'].includes(state.phase)
 const canAim=()=>live()&&!hero.rolling&&!hero.reset&&!pending
+const canPlace=()=>canAim()&&!hero.shots&&courses[state.hole].mat
 const seconds=t=>(t/HZ).toFixed(2).replace('.',',')+' s'
 const metres=n=>(n/100).toFixed(2).replace('.',',')+' m'
 const time=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
@@ -44,6 +46,8 @@ function settings(){
   layout=keys.padLayout('rtminigolf')
   const label=k=>keys.label('rtminigolf',k)
   $('keyShot').textContent=label('shot')
+  $('keyPlace').textContent=label('place')
+  $('placeInfo').textContent='Im Fischereihafen kannst du vor dem ersten Schlag auf die helle Matte tippen oder den Ball ziehen. Halte '+label('place')+' oder am Gamepad die Platzierungstaste und nutze die Richtungen. A führt ins Becken, B zur Fahne. Die Rohre führen nur zum gegenüberliegenden Kai.'
   $('controls').textContent='Drehen mit '+label('left')+' und '+label('right')+', Stärke mit '+label('up')+' und '+label('down')+'. Für Feinschritte '+label('fine')+' halten. Schlag mit '+label('shot')+', Rangliste mit '+label('ranks')+'.'
   held.clear()
 }
@@ -68,7 +72,7 @@ $('seconds').onchange=()=>send({type:'time',seconds:+$('seconds').value})
 for(const [button,action] of [['addBot','add'],['fillBots','fill']]){
   $(button).onclick=()=>send({type:'bot',action,level:$('level').selectedIndex})
 }
-tours.forEach((t,i)=>$('tour').add(new Option(t.name+' · '+t.holes.length+' Löcher',i)))
+tours.forEach((t,i)=>$('tour').add(new Option(t.name+' · '+(t.holes.length===1?'1 Loch':t.holes.length+' Löcher'),i)))
 $('tour').onchange=()=>send({type:'tour',tour:+$('tour').value})
 $('contacts').onchange=()=>send({type:'contacts',enabled:$('contacts').checked})
 function setup(){
@@ -77,7 +81,7 @@ function setup(){
   $('contacts').checked=state.contacts
   $('mode').textContent=state.contacts?'an':'aus'
   $('contacts').disabled=$('tour').disabled=!host()
-  $('coast').style.setProperty('--scene','url('+tour.art+'.webp)')
+  $('coast').style.setProperty('--scene','url('+tour.art+(tour.art==='harbor'?'.png':'.webp')+')')
   document.querySelector('.stamp').textContent=tour.name
   document.querySelector('.postcard p').textContent=tour.intro
   document.querySelector('.itinerary').hidden=!!state.tour
@@ -92,9 +96,11 @@ function setup(){
   $('seconds').value=state.seconds
   $('addBot').disabled=$('fillBots').disabled=all.length>=12
   $('count').textContent=all.length+' / 12'
-  $('start').disabled=all.filter(p=>p.online).length<2
+  const solo=tour.solo&&!state.session&&all.filter(p=>p.online).length===1
+  $('start').disabled=!solo&&all.filter(p=>p.online).length<2
+  $('start').textContent=solo?'Training starten':'Runde starten'
   $('waiting').textContent=watch?'Du schaust zu.':!host()?'Warte auf den Start · '+state.seconds+' Sekunden je Bahn':
-    $('start').disabled?'Lade jemanden ein oder füge eine KI hinzu.':
+    solo?'Einzeltraining · Du kannst auch Gäste oder KI hinzufügen.':$('start').disabled?'Lade jemanden ein oder füge eine KI hinzu.':
     !state.session&&all.filter(p=>p.online&&p.level==null).length===1?'Training gegen KI · Ergebnis bleibt lokal.':'Alle starten gemeinsam. Jede Kugel spielt im eigenen Tempo.'
   $('roster').replaceChildren(...all.map((p,i)=>{
     const row=node('div',null,'who'+(p.id===id?' me':''))
@@ -200,17 +206,22 @@ function receive(s){
     if(s.phase==='break')replay=0
     held.clear();pending=null;scoreKey=null
     if(fresh){
-      overview(false)
+      const course=courses[s.hole]
+      overview(!!course?.mat)
+      tee=null;dirty=false;drag=null
       lastEvent=0;previousClock=null;follow=null;replay=0;history=[]
       aim={angle:courses[s.hole]?.angle??0,power:68}
       $('play').classList.toggle('last',s.hole===2)
-      if(!lobby)$('play').style.setProperty('--land','url('+(s.hole<3?s.hole:'sea'+courses[s.hole].theme)+'.webp)')
+      $('play').classList.toggle('harbor',!!course?.channels)
+      if(!lobby)$('play').style.setProperty('--land',course.art?'url('+course.art+'.png)':'url('+(s.hole<3?s.hole:'sea'+course.theme)+'.webp)')
     }
   }
   if(changed||lobby)$('help').querySelector('h2').textContent=tours[s.tour].name+' · Kontakte '+(s.contacts?'an':'aus')
   if(lobby)return setup()
   if(finished)return present()
   if(pending&&pending.version!==hero?.version)pending=null
+  if(hero?.shots){tee=null;dirty=false;drag=null}
+  $('placeHint').hidden=!canPlace()
   if(hero&&!previous?.players[hero.slot]?.done){
     if(previous?.players[hero.slot]?.shots!==hero.shots)history=[]
     history.push(s)
@@ -253,7 +264,7 @@ function connect(){
   ws.onmessage=({data})=>{
     if(socket!==ws)return
     const msg=JSON.parse(data)
-    if(msg.type==='welcome'){id=msg.id;watch=!!msg.watching;pending=null;$('toast').hidden=true}
+    if(msg.type==='welcome'){id=msg.id;watch=!!msg.watching;pending=null;tee=null;dirty=false;drag=null;$('toast').hidden=true}
     if(msg.type==='state')receive(msg.state)
     if(msg.type==='error')notice(msg.message)
     if(msg.type==='reject'&&pending?.seq===msg.seq){pending=null;notice('Bitte neu zielen.')}
@@ -268,10 +279,11 @@ function connect(){
 }
 function command(type){
   return {type,round:state.round,hole:state.hole,seq:++seq,version:hero.version,
+    tee:hero.shots?undefined:tee??undefined,
     angle:Math.round(aim.angle*4)/4,power:Math.round(aim.power)}
 }
 function hit(){
-  if(!canAim()||state.phase!=='playing'||open()||socket.readyState!==1)return
+  if(!canAim()||drag!=null||state.phase!=='playing'||open()||socket.readyState!==1)return
   pending=command('shot')
   send(pending)
 }
@@ -280,8 +292,22 @@ function abort(){
   aim={angle:courses[state.hole].angle,power:68}
   notice('Schlag abgebrochen',650)
 }
-function adjust(key,fine){
+function setTee(x,y){
+  const m=canPlace()
+  if(!m)return
+  tee={x:clamp(Math.round(x),m.x,m.x+m.w),y:clamp(Math.round(y),m.y,m.y+m.h)}
+  dirty=true
+}
+function nudge(x,y){
+  const p=tee??hero,a=orient()
+  setTee(p.x+x*Math.cos(a)+y*Math.sin(a),p.y+y*Math.cos(a)-x*Math.sin(a))
+}
+function adjust(key,fine,placing=false){
   if(!canAim())return
+  if(placing&&canPlace()){
+    const step=fine?1:6
+    return nudge(key==='left'?-step:key==='right'?step:0,key==='up'?-step:key==='down'?step:0)
+  }
   const turn=fine?.25:2
   aim.angle=(aim.angle+(key==='left'?-turn:key==='right'?turn:0))%360
   aim.power=clamp(aim.power+(key==='up'?1:key==='down'?-1:0)*(fine?1:2),3,100)
@@ -303,7 +329,7 @@ addEventListener('keydown',e=>{
   if(e.repeat)return
   held.add(k)
   action(k)
-  if(['left','right','up','down'].includes(k)){adjust(k,held.has('fine'));repeat=performance.now()+240}
+  if(['left','right','up','down'].includes(k)){adjust(k,held.has('fine'),held.has('place'));repeat=performance.now()+240}
 })
 addEventListener('keyup',e=>held.delete(keys.action('rtminigolf',e.code)))
 addEventListener('blur',()=>held.clear())
@@ -313,12 +339,33 @@ function vector(x,y,span){
   aim={angle:(Math.atan2(y,x)-orient())/deg,power:clamp(Math.round(Math.hypot(x,y)/span*100),3,100)}
 }
 function pointer(e){
+  if(drag===e.pointerId){
+    const p=mouse(e.clientX,e.clientY)
+    if(p)setTee(p.x,p.y)
+    return
+  }
   if(e.pointerType==='touch'||!canAim()||held.has('fine')||open())return
   const p=mouse(e.clientX,e.clientY)
-  if(p)vector(p.x-hero.x,p.y-hero.y,530)
+  if(!p||canPlace()&&overTee(p))return
+  const from=tee??hero
+  aim={angle:Math.atan2(p.y-from.y,p.x-from.x)/deg,power:clamp(Math.round(Math.hypot(p.x-from.x,p.y-from.y)/5.3),3,100)}
+}
+function overTee(p){
+  const c=courses[state.hole],m=c.mat
+  return onMat(c,p)||Math.hypot(p.x-clamp(p.x,m.x,m.x+m.w),p.y-clamp(p.y,m.y,m.y+m.h))<=16
 }
 $('course').onpointermove=pointer
+$('course').onlostpointercapture=e=>{if(drag===e.pointerId)drag=null}
 $('course').onpointerdown=e=>{
+  if(canPlace()&&e.button===0){
+    const p=mouse(e.clientX,e.clientY)
+    if(p&&overTee(p)){
+      drag=e.pointerId
+      $('course').setPointerCapture(drag)
+      setTee(p.x,p.y)
+      return
+    }
+  }
   if(e.pointerType==='touch')return
   if(e.button===2)abort()
   if(e.button===0)hit()
@@ -354,10 +401,14 @@ function poll(now){
   }
   if(!locked){
     const x=analog.right-analog.left,y=analog.down-analog.up
-    if(Math.hypot(x,y)>.16&&!current.has('fine'))vector(x,y,1)
+    if(Math.hypot(x,y)>.16&&!current.has('fine')){
+      if(current.has('place')&&canPlace()){
+        if(now>=repeat){nudge(x*6,y*6);repeat=now+32}
+      }else vector(x,y,1)
+    }
     for(const k of current)if(!down.has(k)){
       unlock();action(k)
-      if(['left','right','up','down'].includes(k)){adjust(k,current.has('fine'));repeat=now+240}
+      if(['left','right','up','down'].includes(k)){adjust(k,current.has('fine'),current.has('place'));repeat=now+240}
     }
   }
   locked=false;down=current
@@ -368,7 +419,7 @@ function render(now){
   poll(now)
   if(now>=repeat&&!open()){
     const pressed=locked?held:new Set([...held,...down])
-    for(const k of ['up','down','left','right'])if(pressed.has(k))adjust(k,pressed.has('fine'))
+    for(const k of ['up','down','left','right'])if(pressed.has(k))adjust(k,pressed.has('fine'),pressed.has('place'))
     repeat=now+32
   }
   let frame=state
@@ -383,6 +434,12 @@ function render(now){
       if(!a||p.reset||a.reset||p.done||!p.rolling)return p
       return {...p,x:a.x+(p.x-a.x)*f,y:a.y+(p.y-a.y)*f,z:a.z+(p.z-a.z)*f}
     })}
+  }
+  if(tee&&live()&&!hero.shots){
+    if(dirty&&now-lastPlace>=40&&!pending){
+      send(command('place'));lastPlace=now;dirty=false
+    }
+    frame={...frame,players:frame.players.map(p=>p.slot===hero.slot?{...p,...tee}:p)}
   }
   const marker=replay?frame.players[hero.slot]:live()?frame.players[hero.slot]:null
   draw(frame,marker,replay?null:follow,canAim()?aim:null,$('reduce').checked,now,$('overview').getAttribute('aria-pressed')==='true')

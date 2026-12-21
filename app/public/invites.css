@@ -1,0 +1,33 @@
+#invite{width:min(1070px,96vw);text-align:left;padding:clamp(16px,2.4vw,32px);overflow:auto}
+#inviteRoom{color:var(--lc-mint);font:700 16px var(--lc-display);text-transform:uppercase;letter-spacing:.1em}
+#inviteTitle{padding:0 30px 0 0;margin:5px 0 22px}
+.inviteOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.inviteOptions section{min-width:0;padding:clamp(13px,1.5vw,22px);background:#10182dcc;border:1px solid #ffffff1f;border-radius:14px}
+.inviteOptions h3{display:flex;align-items:center;gap:10px;font:800 24px/1.1 var(--lc-display)}
+.inviteOptions h3 svg{color:var(--lc-mint);width:24px;height:24px}
+.inviteOptions p{margin:12px 0 15px;color:#bfcae3;font-size:15px}
+.inviteOptions label{display:block;color:#a6badb;font:700 15px var(--lc-display);letter-spacing:.05em;text-transform:uppercase;margin:16px 0 7px}
+.inviteOptions small{display:block;color:#bfcae3;font-size:14px}
+#invite .address{width:100%;font-size:15px;justify-content:space-between;text-align:left;padding:12px}
+#invite .address svg{color:var(--lc-mint)}
+#invitePlayers{display:grid;gap:6px;max-height:min(350px,49dvh);overflow:auto}
+#invitePlayers>div{display:flex;gap:8px;align-items:center;border-bottom:1px solid #ffffff18;padding-block:6px}
+#invitePlayers b{flex:1;min-width:0;overflow-wrap:anywhere}
+#invitePlayers :is(canvas,img){width:34px;height:34px;flex:none;object-fit:cover}
+#invitePlayers button{padding:9px;color:var(--lc-mint)}
+#invitePlayers button:disabled{opacity:.6}
+#externalSettings{margin-top:10px}
+#externalSettings summary{cursor:pointer;font-size:15px;color:var(--lc-mint)}
+#externalForm :is(button,input){width:100%;min-height:40px;margin-bottom:8px;font-size:15px}
+#invite #bigQr{width:min(100%,235px);margin:12px auto 0}
+#invite #inviteStartWifi{margin-top:14px}
+#inviteFeedback{position:sticky;bottom:0;color:var(--lc-mint);background:#131b30;border-radius:10px}
+#inviteFeedback:not(:empty){margin-top:10px;padding:10px 12px}
+#gameOffer .actions{display:flex;gap:10px}
+#gameOffer .actions button{flex:1;min-height:46px}
+@media(max-width:780px){
+  .inviteOptions{grid-template-columns:minmax(0,1fr);gap:10px}
+  .inviteOptions p{margin:8px 0}
+  #inviteTitle{margin-bottom:15px;font-size:30px}
+  #invitePlayers{max-height:180px}
+}

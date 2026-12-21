@@ -18,7 +18,7 @@ Vor dem Start wählt der Host per Vorschaubild eine feste Karte oder **Zufall** 
 
 Die beiden benachbarten Schützen stehen in der 3D-Szene. Beim Schwenken, Neigen und Zoomen folgen sie derselben Perspektive wie der Boden und die Gebäude. Auf schmalen Bildschirmen liegen ihre Plätze unterhalb des Zielbereichs.
 
-Nach drei Sekunden Countdown beginnt die erste Runde. Eine Runde endet beim dritten Treffer **eines Spielers** oder nach drei Minuten. Danach folgen 1,5 Sekunden Pause, auch vor der Siegerehrung. Je Waffenstufe hat die erste Runde feste Ziele, die zweite bewegte. Die Bewegungen wechseln zwischen horizontaler Bahn, Bogen und vertikaler Bahn.
+Nach drei Sekunden Countdown beginnt die erste Runde. Eine Runde endet, sobald jemand das Punkteziel erreicht oder nach drei Minuten. Die Pause dauert 1,5 Sekunden, mit Freischaltung 4,6 Sekunden. Je Waffenstufe hat die erste Runde feste rote Ziele, die zweite bewegte. Die Bewegungen wechseln zwischen horizontaler Bahn, Bogen und vertikaler Bahn.
 
 | Runden | Waffe | Distanzen in Metern | Zeitfenster je Ziel | Schusspause |
 |---|---|---|---|---|
@@ -28,6 +28,42 @@ Nach drei Sekunden Countdown beginnt die erste Runde. Eine Runde endet beim drit
 
 Die Scheibe erscheint erst 650–1.650 ms nach Beginn des Zeitfensters. Der erste gültige Treffer am Server bringt einen Punkt und beendet das laufende Zeitfenster sofort. Bei Gewehr und AWP werden alle Entfernungen einmal pro Durchlauf gezogen. Auch beim Mischen darf sich die letzte Entfernung nicht direkt wiederholen.
 
+## Spielmodi und Extras
+
+Der Host wählt den Modus vor dem Start per Klick oder mit LT/L2. Die Belegung lässt sich unter „Tasten“ ändern. „Power-ups und Scheiben“ erklärt die verfügbaren Effekte.
+
+| Modus | Rundenziel | Regeln |
+|---|---|---|
+| Klassisch | 3 Treffer | Nur rote Scheiben. Das ist die Voreinstellung. |
+| Arcade | 5 Punkte | Positive Power-ups und alle fünf besonderen Scheiben. Mystery gibt immer einen Vorteil. |
+| Chaos | 5 Punkte | Zusätzlich Sabotage und das Risiko, sich über Mystery selbst zu treffen. |
+| Eskalation | 5 Punkte | Wie Chaos, mit doppelt so häufigen Extras und 35 % längeren Effekten. |
+| Benutzerdefiniert | 1–99 Punkte | Der Host bestimmt einzeln, welche Power-ups, Sabotagen und besonderen Zielscheiben vorkommen. |
+
+Wenn Extras verfügbar sind, erscheint nach 1,2 Sekunden eine Zusatzscheibe, danach bei normaler Häufigkeit alle 5–10 Sekunden, bei Eskalation alle 2,5–5 Sekunden. Wer zuerst trifft, löst die Wirkung sofort aus. Die rote Scheibe bleibt dabei im Spiel.
+
+In Runde 1 gibt es nur Power-ups und je nach Modus Sabotage. In jeder Pause kündigt der Server eine neue besondere Scheibe mit kurzer Erklärung an, bis alle gewählten Typen freigeschaltet sind. Sie erscheint als erste Zusatzscheibe der folgenden Runde und kann anschließend bis Spielende wiederkehren. Die Reihenfolge wird pro Durchgang neu gemischt.
+
+Unter **Benutzerdefiniert → Regeln anpassen** sind zunächst alle elf Extras und fünf Punkte ausgewählt. „Übernehmen“ teilt die Regeln mit allen im Raum. Gäste können sie unter „Regeln ansehen“ prüfen. Beim Moduswechsel und bei einer Revanche bleiben die Einstellungen im Raum erhalten. Während des Spiels sind sie gesperrt. Die Zeitgrenze bleibt bei drei Minuten. Am Gamepad öffnet R3 die Regeln, oben und unten wechseln das Feld, links und rechts ändern den Wert. R3 übernimmt die Auswahl, B verwirft sie.
+
+Der Regler **Häufigkeit** gilt jeweils für Power-ups, Sabotage oder besondere Zielscheiben. Zur Wahl stehen 0,25×, 0,5×, 1× (Standard), 1,5× und 2×. Die Faktoren ändern den Anteil der Gruppe an der zufälligen Auswahl und den Abstand zwischen Zusatzscheiben. So erscheinen bei 2× für alle Gruppen alle 2,5–5 Sekunden Extras, bei 0,5× alle 10–20 Sekunden. Neu freigeschaltete Scheiben erscheinen weiter zuerst. Die Wirkungsdauer der Effekte bleibt gleich.
+
+Wer alle Extras abwählt, spielt ausschließlich auf rote Scheiben. Sind nur besondere Scheiben aktiv, kommt die erste ab Runde 2 hinzu. Bonus und Mystery ziehen nur eingeschaltete Effekte. Ohne Power-ups gibt Bonus einen Punkt und Mystery zufällig einen oder zwei Punkte. Bei aktiver Sabotage kann Mystery weiterhin zum eigenen Nachteil ausfallen.
+
+| Scheibe | Wirkung |
+|---|---|
+| Gold | +2 Punkte |
+| Totenkopf | −1 Punkt, auch unter null |
+| Mystery | Zufälliger Vorteil oder eigener Nachteil. In Chaos und Eskalation beträgt das Risiko 50 %, bei Rückstand 25 %. |
+| Jackpot | Kleineres, schnell bewegtes Ziel für +3 Punkte |
+| Bonus | Zufälliger Vorteil |
+
+**Vorteile** gelten nur für den Schützen. Adlerauge vergrößert die rote Scheibe und ihre Trefferfläche für 6,5 Sekunden um 30 %. Aim Bot zieht das Fadenkreuz für 5,5 Sekunden sanft zum nahen Ziel und unterstützt auch direkte Tipps. Wallhack zeigt 7,5 Sekunden lang die Kontur bis zu einer halben Sekunde vor dem Erscheinen. Erst die volle Scheibe zählt. Wer im Gesamtstand zurückliegt, bekommt eine Sekunde mehr.
+
+**Sabotage** trifft die anderen aktiven Spieler und Bots. Die Rauchgranate verschleiert die Sicht für 3 Sekunden, die Blendgranate hellt das Bild für 1,55 Sekunden auf und der Promillemodus lässt das Visier für 4 Sekunden schwanken. Ein neuer Vorteil ersetzt den bisherigen. Gegen weitere Sabotage besteht bis 750 ms nach dem Ende eines Nachteils Schutz. Die Restzeiten stehen im Spielbild. Zum Rundenwechsel enden alle Effekte.
+
+Andere Fadenkreuze erscheinen in der Farbe des jeweiligen Spielers. Ein Treffer zeigt für 650 ms einen farbigen Ring und den Namen am Ziel. Die Projektion berücksichtigt Blickrichtung und Zoom. Beim Tippen ohne sichtbaren Zeiger wird die Position mit dem Schuss übertragen.
+
 ## Bots
 
 Der Host kann in der Spielvorbereitung bis zu elf Bots hinzufügen. „Leicht“, „Mittel“ und „Schwer“ lassen sich pro Bot einstellen und mischen. Die Vorgabe ist „Mittel“. Ein Klick auf × entfernt den Bot. Bei voller Besetzung macht der letzte Bot vor dem Start Platz für einen neuen Spieler. Für eine Revanche bleiben die Einstellungen erhalten, sofern genug Plätze frei sind.
@@ -36,7 +72,7 @@ Der Server plant Bot-Schüsse erst, wenn die Scheibe sichtbar ist. Die drei Stuf
 
 ## Wertung und Siegerehrung
 
-- `kills` zählt Treffer in der aktuellen Runde. `score` zählt alle Treffer des Durchgangs und entscheidet allein über den Endplatz. Die laufende Anzeige sortiert zuerst nach `kills`, danach nach `score`.
+- `kills` zählt die Punkte in der aktuellen Runde. `score` zählt alle Punkte des Durchgangs und entscheidet allein über den Endplatz. Gold und Jackpot zählen auch beim Überschreiten des Rundenziels vollständig. Die laufende Anzeige sortiert zuerst nach `kills`, danach nach `score`. Für die Bestzeit zählen nur rote Scheiben.
 - `winners` hält je Runde die ID des alleinigen Spitzenreiters fest. Bei Gleichstand oder null Treffern steht dort `null`. `bestMs` ist die kürzeste gemessene Trefferzeit. Nur `null` bedeutet, dass es keinen Treffer gab. Weder Rundensiege noch Reaktionszeit noch Ehrentitel brechen einen Gleichstand.
 - Ab zwei gewerteten Spielern zeichnet „Rundensieger“ die meisten Rundensiege aus und „Blitzreaktion“ den schnellsten Treffer. Für jeden Titel muss eine Person den jeweiligen Rekord allein halten. Bei null Rundensiegen entfällt „Rundensieger“. Beide Titel bringen null Zusatzpunkte.
 - Für das Endergebnis gilt die Reihenfolge aus `state.places`. Bei 8, 8 und 5 Treffern ergibt sich `[["a","b"],[],["c"]]`. Beide Ersten bekommen je 5 Partypunkte und der Dritte 1. Die leere Gruppe für Platz zwei muss erhalten bleiben. Auch bei durchgehend null Treffern teilen sich alle Gewerteten den ersten Platz.
@@ -59,6 +95,7 @@ Der Server plant Bot-Schüsse erst, wenn die Scheibe sichtbar ist. Die drei Stuf
 | Runden, Zufall, Uhr, Schussprüfung und Platzierung | [range.mjs](../app/games/aimgott/range.mjs) mit `ShootingRange.advance` und `shoot` |
 | Raum, Sitze, WebSocket, Wiederverbindung und Ergebnis | [index.mjs](../app/games/aimgott/index.mjs) mit `createGame` |
 | Gemeinsame Zielbahn, Radien, Waffen und Schusspausen | [geometry.js](../app/public/aimgott/geometry.js) |
+| Modi, Freischaltungen, Effekte und Darstellung | [extras.mjs](../app/games/aimgott/extras.mjs), [perks.js](../app/public/aimgott/perks.js), [perk-view.js](../app/public/aimgott/perk-view.js) |
 | Kamera, Projektion, Maustest | [range-view.js](../app/public/aimgott/range-view.js), [yard.js](../app/public/aimgott/yard.js), [practice.js](../app/public/aimgott/practice.js) |
 | Kartenauswahl und 3D-Kulissen | [maps.js](../app/public/aimgott/maps.js), [kasbah.js](../app/public/aimgott/kasbah.js), [locations.js](../app/public/aimgott/locations.js), [village.js](../app/public/aimgott/village.js), [works.js](../app/public/aimgott/works.js), [office.js](../app/public/aimgott/office.js) |
 | Gamepad, Stick-Kennlinie und Abzug | [gamepad.js](../app/public/aimgott/gamepad.js) |
@@ -77,7 +114,10 @@ Nur der Host startet. Bei Start zählen die ersten zwölf verbundenen Spieler. S
 ## Prüfungen ab Projektwurzel
 
 ```powershell
-node --test tests/aimgott.test.mjs tests/aimgott-camera.test.mjs tests/aimgott-gamepad.test.mjs
+node --test tests/aimgott.test.mjs tests/aimgott-camera.test.mjs tests/aimgott-gamepad.test.mjs tests/aimgott-powers.test.mjs
+node tests/aimgott-browser.cjs --powers
+node tests/aimgott-browser.cjs --custom
+node tests/aimgott-browser.cjs --sights
 node tests/aimgott-browser.cjs
 node tests/aimgott-browser.cjs --maps
 node tests/aimgott-browser.cjs --random

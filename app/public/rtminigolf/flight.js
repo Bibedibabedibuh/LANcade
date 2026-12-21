@@ -29,6 +29,17 @@ export function launch(p,angle,power){
 // Water uses a centre crossing, rails use the closest point on the segment.
 export function fly(p,hole,gateOpen,tick=0){
   const c=courses[hole],ox=p.x,oy=p.y
+  if(p.transit){
+    const ride=p.transit,t=++ride.step/ride.duration,ch=c.channels[ride.index]
+    p.x=ride.x+(ch.out.x-ride.x)*t
+    p.y=ride.y+(ch.out.y-ride.y)*t+4*ch.bend*t*(1-t)
+    if(t<1)return ''
+    p.inside=false
+    p.transit=null
+    p.vx=ride.v*Math.cos(ride.angle)
+    p.vy=ride.v*Math.sin(ride.angle)
+    return 'exit'
+  }
   let event=''
   const flying=p.z>0
   if(flying){
@@ -96,6 +107,17 @@ export function fly(p,hole,gateOpen,tick=0){
       p.vx=Math.cos(angle)*s
       p.vy=Math.sin(angle)*s
     }
+  }
+  if(c.channels)for(const [index,ch] of c.channels.entries()){
+    const dx=p.x-ch.x,dy=p.y-ch.y
+    if(dx*dx+dy*dy>ch.r*ch.r)continue
+    // Glancing entries produce a wider exit angle. A gentle putt still clears the pipe.
+    const v=speed(p),offset=(dy*p.vx-dx*p.vy)/(ch.r*(v||1))
+    p.transit={index,step:0,duration:Math.round(HZ*(1.55-v/1500)),x:p.x,y:p.y,
+      angle:(ch.angle+offset*16)*deg,v:Math.max(145,v*.65)}
+    p.inside=true
+    p.vx=p.vy=p.slow=0
+    return 'tunnel'
   }
   if(speed(p)<8)p.slow++
   else p.slow=0

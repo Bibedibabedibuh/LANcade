@@ -5,17 +5,28 @@
 1. Öffne in LANcade **Castle Carnage → Schlachtfeld**. Die Schaltfläche **Zwillingspass · Durchbruch** wählt die neue Karte und die passende Torregel. Alle anderen Einstellungen bleiben erhalten. Für eine erste Partie empfehlen sich zehn Wellen auf Normal mit 15 Sekunden Baupause.
 2. Wähle **Gemeinsame Burg** für Koop oder **Teamkampf** für zwei oder mehr Burgen. Unter **Aufstellung** kannst du Plätze mit KI-Helden ergänzen und ihre Klasse, ihr Team und ihre individuelle KI-Stufe wählen.
 3. Teilt euch auf Nord und Süd auf. Die Wege sind jeweils rund 3.108 Einheiten lang. Auf dem hellen Querweg laufen Helden 80 % schneller. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden.
-4. Baue mit **B**. **Umschalt + Klick** auf einen Turm behält den Bauplan für mehrere Standorte. Rechtsklick oder Esc beendet den Mehrfachbau. Die Schmiede verbessert Türme, die Akademie erhöht Attribute. Ein Händler genügt für das ganze Team.
+4. Wähle deinen Helden per Linksklick oder **F1** und öffne mit **B** das Baumenü. **Umschalt + Klick** auf einen Turm behält den Bauplan für mehrere Standorte. Rechtsklick oder Esc beendet den Mehrfachbau. Die Schmiede verbessert Türme, die Akademie erhöht Attribute. Ein Händler genügt für das ganze Team.
 
 Bei **Durchbruch** kostet ein Gegner am Tor sofort 120 Burgleben, ein Elitegegner 240 und ein Boss 600. Er verschwindet ohne Beute. Bei **Belagerung** kämpft er am Tor weiter. Das lässt euch Zeit, ihn abzufangen, kann aber deutlich mehr Burgleben kosten. Beide Regeln sind auf allen sieben Karten verfügbar. Die bisherige Kombination Vier Fronten und Belagerung bleibt voreingestellt.
 
 ## Bauen und Lauftempo
 
-Ein Bauauftrag reserviert Gold und Platz. Die gestrichelte Linie zeigt deinen Laufweg und die nummerierten Gebäude zeigen die Baureihenfolge. Der Held beginnt erst am gewählten Standort mit dem Bau und kann anschließend gleich zur nächsten Baustelle laufen. Hammerschläge begleiten den Bau, ein kurzer Klang meldet den Abschluss. **Ton aus** schaltet auch die Baugeräusche stumm.
+Ein Bauauftrag reserviert Gold und Platz. Die gestrichelte Linie zeigt deinen Laufweg und die nummerierten Gebäude zeigen die Baureihenfolge. Der Held bleibt bis zum letzten Hammerschlag am Gebäude. Erst danach läuft er zum nächsten Auftrag. Die Felder messen 64 × 64 Einheiten. Im Baumodus markiert Grün freie und Rot gesperrte Felder. Hammerschläge begleiten den Bau, ein kurzer Klang meldet den Abschluss. **Ton aus** schaltet auch die Baugeräusche stumm.
 
-**Esc** oder Rechtsklick beendet die Platzierung. Bestehende Aufträge bleiben erhalten. **Stopp** (standardmäßig **S**), ein neuer Lauf- oder Angriffsbefehl oder der Tod des Helden geben die reservierten Plätze und das Gold für noch nicht begonnene Bauten frei.
+**Esc** oder Rechtsklick beendet die Platzierung. Bestehende Aufträge bleiben erhalten. **Stopp** (standardmäßig **S**), ein direkter Lauf- oder Angriffsbefehl, eine Rückkehr zur Burg per Gegenstand, eine Wiederbelebung oder der Tod des Helden brechen angefangene Neubauten und die Bauwarteschlange ab. Das reservierte Gold wird vollständig erstattet. Fertige Gebäude bleiben erhalten.
 
 Alle Wege sind um 25 % länger. Helden, Begleiter und Gegner bewegen sich 20 % langsamer. Eine ungestörte Strecke dauert damit rund 56 % länger. Das Bautempo gilt ab der Ankunft und lässt sich weiterhin im Schlachtfeld einstellen.
+
+## Auswahl und Befehle
+
+Zu Beginn ist nichts ausgewählt. Ein Linksklick zeigt unten die Werte und Aktionen des gewählten Objekts. Am Schloss siehst du die Burgbilanz, am Portal die nächste Bedrohung und an Gegnern ihre Rolle und Widerstände. Ein Klick auf freien Boden hebt die Auswahl auf. Bereits erteilte Aufträge und automatische Angriffe laufen weiter.
+
+- **F1** wählt den eigenen Helden. Ein zweiter Druck zentriert die Kamera.
+- Mit ausgewähltem Helden zeigt der Zeiger den Rechtsklickbefehl an. Auf Boden läuft der Held zum Ziel, beim Schwert verfolgt und bekämpft er den Gegner. Am Leichnam eines Verbündeten versucht er eine Wiederbelebung. Bei Händler, Schmiede und Akademie öffnet er das jeweilige Menü.
+- **Umschalt + Rechtsklick** reiht einen Wegpunkt ein. Auf der Minikarte bewegt Linksklick die Kamera und Rechtsklick schickt den ausgewählten Helden los.
+- **A** und ein Linksklick auf Boden lösen einen Angriffsmarsch aus. **S** stoppt den Befehl, **H** hält die Position und lässt den Helden nur in seiner Reichweite angreifen.
+
+Die Bedienung orientiert sich an Blizzards [Einheitenbefehlen](https://classic.battle.net/war3/basics/unitcommands.shtml) und [Wegpunkten](https://classic.battle.net/war3/basics/specialcommands.shtml). Die Aufgabe des [Bauarbeiters](https://classic.battle.net/war3/human/units/peasant.shtml) übernimmt hier der Held. Wie in [Enfo’s FFB Edition](https://www.hiveworkshop.com/threads/enfos-ffb-edition-v2-68.225458/) verteilt das Team Heldenrollen auf die Zugänge und wehrt zunehmend starke Wellen ab. In Castle Carnage sind Flüche und Gegenzauber über das HUD erreichbar. Die Verteidigung verbindet Helden, Turmbau und Forschung.
 
 ## Kamera und Maus
 
@@ -23,11 +34,13 @@ Unter **F2 → Maus** wählst du die Geschwindigkeit für das Randscrollen oder 
 
 Die Windows-App hält die Maus standardmäßig während der Partie im Fenster. **Im Spielraum** schließt die Vorbereitung und Auswertung ein. Mit **Aus** bleibt die Maus frei. **Esc** gibt sie bis zum nächsten Klick ins Spiel frei. Im Browser funktioniert das Randscrollen ohne Mausbindung. Beide Einstellungen gelten lokal.
 
+Vorbeiziehende Wolken werfen Schatten auf den Boden. Grünwald hat Regen, Frostpass Schnee, Totengrund Nebel, Glutberge Funkenflug, Dünenruinen Staub und Blutreich Asche. Bei reduzierter Bewegung im Betriebssystem entfallen Wetter und Wolkenschatten.
+
 Alle sieben Karten nutzen Kacheln für Boden, Ufer, Wege und Übergänge. Das Spielfeld, die Vorschau und die Minikarte verwenden dasselbe Raster. Die Gegner folgen den eingezeichneten Routen auch zwischen den Kachelgrenzen.
 
 ## Drei weitere Karten unter Schlachtfeld → Wege
 
-Auf diesen Karten zeigen Vorschau und Minikarte die Wege rot, Gegnerportale blau und das eigene Schloss grün. Die roten Pfeile auf dem Spielfeld zeigen die Laufrichtung. Zwischen den Wegen kannst du jeden freien Bauplatz mit ausreichendem Abstand wählen. Der Held erreicht auch weit entfernte Bauplätze automatisch.
+Die Kartenübersicht zeigt goldene Richtungspfeile, Portalbögen und das Schloss. Ein Klick auf die Vorschau unter **Schlachtfeld** öffnet die große Ansicht.
 
 | Karte | Angriff | Tipp |
 |---|---|---|
@@ -84,15 +97,15 @@ Die [Simulation](../tests/castle-balance.mjs) verwendete zehn feste Startwerte j
 
 | Karte | Siege mit KI Mittel bei Belagerung | Mittlere Dauer | Siege mit KI Mittel bei Durchbruch | Mittlere Dauer |
 |---|---:|---:|---:|---:|
-| Schlangenpfad | 10/10 | 11 min 02 s | 10/10 | 11 min 02 s |
-| Drei Pfade | 9/10 | 9 min 12 s | 10/10 | 9 min 11 s |
-| Vier Fronten | 9/10 | 6 min 14 s | 10/10 | 6 min 11 s |
-| Zwillingspass | 10/10 | 12 min 35 s | 10/10 | 12 min 33 s |
-| Schleifental | 10/10 | 23 min 01 s | 10/10 | 23 min 01 s |
-| Spiralwacht | 10/10 | 25 min 07 s | 10/10 | 25 min 07 s |
-| Kreuzpfade | 10/10 | 22 min 09 s | 10/10 | 22 min 09 s |
+| Schlangenpfad | 10/10 | 10 min 57 s | 10/10 | 10 min 57 s |
+| Drei Pfade | 10/10 | 9 min 10 s | 10/10 | 9 min 10 s |
+| Vier Fronten | 9/10 | 6 min 19 s | 10/10 | 6 min 16 s |
+| Zwillingspass | 10/10 | 12 min 41 s | 10/10 | 12 min 40 s |
+| Schleifental | 10/10 | 23 min 05 s | 10/10 | 23 min 04 s |
+| Spiralwacht | 10/10 | 25 min 08 s | 10/10 | 25 min 07 s |
+| Kreuzpfade | 10/10 | 22 min 10 s | 10/10 | 22 min 10 s |
 
-Die Serie umfasst 70 Koop-Partien je Torregel und 20 Duelle mit fünf gegen fünf auf Vier Fronten. Bei Belagerung überlebten in neun der zehn Duelle beide Burgen. Bei Durchbruch überlebten beide Burgen in allen zehn Duellen.
+Die Serie umfasst 70 Koop-Partien je Torregel und 20 Duelle mit fünf gegen fünf auf Vier Fronten.
 
 Diese Messung bewertet feste KI-Aufstellungen. Menschliche Teams, andere Klassen und längere Partien können andere Ergebnisse erzielen. Der [Vergleich mit Enfo’s](Castle-Carnage-Enfos.md) dokumentiert den Stand vor diesem Update.
 

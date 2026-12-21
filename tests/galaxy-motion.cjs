@@ -12,7 +12,7 @@ global.Image=class extends Image{
 }
 async function run(){
   const {terrain,sprite,bitmap,shadow,hullDamage}=await import('../app/public/galaxy/art.js')
-  const {render,drawBorders}=await import('../app/public/galaxy/render.js')
+  const {render,drawBorders,animateGhosts}=await import('../app/public/galaxy/render.js')
   const {environment}=await import('../app/public/galaxy/environment.js')
   const {createMatch,tick,standings}=await import('../app/games/galaxy/engine.mjs')
   const {view}=await import('../app/games/galaxy/index.mjs')
@@ -143,9 +143,11 @@ async function run(){
   }
   const alone=ghostRegion(pilot.distance,0,1)
   assert.deepEqual(ghostRegion(pilot.distance-.01),alone)
-  assert.deepEqual(ghostRegion(pilot.distance+.01),alone)
+  assert.deepEqual(ghostRegion(pilot.distance+1),alone)
   assert.deepEqual(ghostRegion(pilot.distance,1),alone)
-  assert.notDeepEqual(ghostRegion(pilot.distance),alone)
+  const beside=ghostRegion(pilot.distance)
+  assert.notDeepEqual(beside,alone)
+  assert.deepEqual(ghostRegion(pilot.distance+.99),beside)
   // The same strip of terrain and the same ghost must move by exactly 12 px.
   const sampleCamera=(x,dx)=>{
     pilot.x=x
@@ -171,6 +173,86 @@ async function run(){
   large.drawImage(stage.canvas,0,0,1280,720)
   large.drawImage(hud.canvas,0,0)
   writeFileSync(output('bonuses.png'),large.canvas.toBuffer('image/png'))
+  // A real place change, a steady place and the reverse direction, all on
+  // the same viewport. A different score alone must not restart the pulse.
+  const racer=bitmap(1280,720),opponent=showcase.players[1]
+  function position(time,distance,name){
+    opponent.distance=distance
+    render(stage,{rows:standings(showcase),world:view(local),time,settings:showcase,marks:[[],[],[],[]]},'m',false,racer)
+    if(name){
+      large.drawImage(stage.canvas,0,0,1280,720)
+      large.drawImage(racer.canvas,0,0)
+      writeFileSync(output(name+'.png'),large.canvas.toBuffer('image/png'))
+    }
+    return Buffer.from(racer.getImageData(6,6,174,52).data)
+  }
+  const first=position(18,712.1)
+  const down=position(18.1,713,'position-down')
+  assert.ok(down.includes(Buffer.from([255,81,102,255])))
+  assert.ok(!position(18.4,714).equals(down))
+  assert.deepEqual(position(18.6,715),down)
+  const up=position(19,712.9,'position-up')
+  assert.ok(up.includes(Buffer.from([84,255,153,255])))
+  local.score+=100
+  assert.deepEqual(position(20,712.5),first)
+  Object.assign(opponent,{x:local.x,y:local.y,ship:local.ship})
+  position(21,712.5,'position-overlap')
+  const tag=()=>Buffer.from(racer.getImageData(380,490,166,45).data)
+  const overlap=tag()
+  opponent.ship=2
+  position(21,712.5)
+  assert.ok(!tag().equals(overlap),'ship remains recognizable on the callsign even directly behind the player')
+  // Sample the real sprite and its HUD tag separately during a pass.
+  const fading={},samples=[],framesOut=[],crop=bitmap(560,280)
+  const edges=[bitmap(1280,72),bitmap(1280,72)],edgeMotion={},edgeFrames=[],edgeStrip=bitmap(1280,144)
+  function edgeBrightness(c,ahead){
+    // Measure name, distance, connecting line and triangle independently.
+    const peak=(x,y,w,h)=>{
+      const pixels=c.getImageData(x*2,y*2,w*2,h*2).data
+      let red=0
+      for(let i=0;i<pixels.length;i+=4)red=Math.max(red,pixels[i])
+      return red
+    }
+    return [peak(183,ahead?2:19,30,14),peak(245,ahead?2:19,39,14),
+      peak(140,ahead?20:9,70,6),peak(140,ahead?29:0,13,7)]
+  }
+  let background
+  Object.assign(opponent,{x:146,y:238,distance:710})
+  const flight={rows:standings(showcase),world:view(local),time:22,settings:showcase,marks:[[],[],[],[]]}
+  const own=flight.rows.find(a=>a.slot===0),other=flight.rows.find(a=>a.slot===1)
+  for(let ms=0;ms<=1200;ms+=25){
+    other.distance=ms<200?711:ms<625?712:713
+    animateGhosts(fading,flight.rows,own,ms)
+    render(stage,flight,'m',false,racer,null,fading)
+    const tag=racer.getImageData(240,400,104,46).data
+    const hull=stage.getImageData(124,219,44,40).data
+    if(!ms)background=Buffer.from(hull)
+    let opacity=0,delta=0
+    for(let i=3;i<tag.length;i+=4)opacity+=tag[i]
+    for(let i=0;i<hull.length;i++)delta+=Math.abs(hull[i]-background[i])
+    drawBorders(edges,flight,edgeMotion,ms,fading)
+    samples.push([opacity,delta,...edgeBrightness(edges[1],false),...edgeBrightness(edges[0],true)])
+    edges.forEach((c,i)=>edgeStrip.drawImage(c.canvas,0,i*72))
+    edgeFrames.push(Buffer.from(edgeStrip.getImageData(0,0,1280,144).data))
+    crop.drawImage(stage.canvas,90,175,280,140,0,0,560,280)
+    crop.drawImage(racer.canvas,180,350,560,280,0,0,560,280)
+    framesOut.push(Buffer.from(crop.getImageData(0,0,560,280).data))
+  }
+  for(const field of [0,1]){
+    const value=ms=>samples[ms/25][field]
+    assert.ok(value(200)===0&&value(275)>0&&value(275)<value(350))
+    assert.ok(value(700)>value(825)&&value(825)>0&&value(975)===0)
+  }
+  for(let i=0;i<4;i++){
+    const top=ms=>samples[ms/25][6+i],bottom=ms=>samples[ms/25][2+i]
+    assert.ok(bottom(200)>bottom(325)&&bottom(325)>bottom(500),'lower marker fades out '+i)
+    assert.ok(top(625)<top(700)&&top(700)<top(800),'upper marker fades in '+i)
+  }
+  await sharp(Buffer.concat(edgeFrames),{raw:{width:1280,height:144*edgeFrames.length,channels:4,pageHeight:144}})
+    .webp({lossless:true,effort:2,loop:0,delay:edgeFrames.map(()=>25)}).toFile(output('edge-fade.webp'))
+  console.log('PASS border arrows, connectors, names and distances fade together')
+  await sharp(Buffer.concat(framesOut),{raw:{width:560,height:280*framesOut.length,channels:4,pageHeight:280}})
+    .webp({quality:90,effort:2,loop:0,delay:framesOut.map(()=>25)}).toFile(output('ghost-fade.webp'))
   const names=['Viper','Mika','Finn','Nova','Rika','KI 1','Komet','KI 2','Jax','Lea','Echo','KI 3']
   const race=createMatch(names.map((name,i)=>({name,id:'pilot'+i})),{stage:1,mode:'survival'},43)
   race.time=18

@@ -4,6 +4,8 @@ import {EventEmitter} from 'node:events'
 import {match,tick,input,result,act,resolve} from '../app/games/rohrkrepierer/engine.mjs'
 import {build,foamTick,crater,settle} from '../app/games/rohrkrepierer/terrain.mjs'
 import {createGame} from '../app/games/rohrkrepierer/index.mjs'
+import {camera} from '../app/public/rohrkrepierer/camera.js'
+import {backdrop} from '../app/public/rohrkrepierer/paint.js'
 import {W,H,bed,ranked,ground,surface,drops,NAPALM,NUKE,BOUNCE,STRIKE,weapons} from '../app/public/rohrkrepierer/rules.js'
 import {PartySeries} from '../app/series.mjs'
 import {honors} from '../app/presentation.mjs'
@@ -167,6 +169,60 @@ test('Kartenbreite, langsame Fahrt, Aufladung und Korrekturschuss',()=>{
   while(g.tick<p.cd[0])tick(g)
   act(g,p,'down');act(g,p,'up')
   assert.equal(g.shots.at(-1).power,50)
+})
+test('Überfahren sammelt auch bei belegtem Platz 5, Fahrt ist zehn Prozent langsamer',()=>{
+  const g=start(2),p=g.players[0]
+  g.dropAt=Infinity
+  for(const [i,w] of [NAPALM,STRIKE,BOUNCE].entries()){
+    g.packs.push({id:i,x:p.x+65+50*i,y:290,air:false,end:600,w})
+  }
+  for(let i=0;i<240;i++){p.dir=1;p.last=g.tick;tick(g)}
+  assert.ok(Math.abs(p.vx-.78*.9*g.L)<1e-8)
+  assert.equal(g.packs.length,0)
+  assert.equal(p.special,NAPALM)
+  assert.deepEqual(p.reserve,[STRIKE,BOUNCE])
+  p.dir=0
+  for(const w of [NAPALM,STRIKE,BOUNCE]){
+    assert.equal(p.special,w)
+    p.weapon=w
+    act(g,p,'down');act(g,p,'up')
+    assert.equal(g.shots.at(-1).w,w)
+    for(let i=0;i<54;i++)tick(g)
+  }
+  assert.equal(p.special,null)
+  assert.deepEqual(p.reserve,[])
+})
+test('Kamera behält den Zoom, fasst aktive Panzer ein und verschiebt den Himmel langsamer',()=>{
+  const g=start(4),p=g.players[0]
+  const c={clearRect(){},beginPath(){},moveTo(){},lineTo(){},fill(){},fillRect(){},strokeRect(){},arc(){},stroke(){}}
+  const cam=camera({width:600,height:90,getContext:()=>c})
+  const draw=()=>{cam.update(g,p,null,g.tick,1/60,false);return {...cam.view}}
+  const initial=draw()
+  cam.zoom(-120)
+  const near=draw()
+  assert.ok(near.w<initial.w)
+  cam.tanks()
+  const all=draw()
+  for(const q of g.players)assert.ok(q.x>=all.x&&q.x<=all.x+all.w)
+  g.players[1].dead=180
+  g.players[2].dnf=true
+  assert.ok(draw().w<all.w)
+  g.players[3].x=p.x+50;g.players[3].y=630
+  const high=draw()
+  assert.ok(high.y<p.y-70&&high.y+high.h>630)
+  cam.tanks()
+  assert.equal(draw().w,near.w)
+  cam.zoom(240)
+  assert.ok(draw().w>initial.w)
+  cam.home()
+  assert.equal(draw().w,initial.w)
+  cam.pan(0)
+  const left=draw()
+  cam.pan(W)
+  const right=draw(),a=backdrop(left,false),b=backdrop(right,false)
+  assert.ok(b.x<a.x&&a.x-b.x<(right.x-left.x)*W/left.w)
+  assert.ok(a.x<=0&&b.x+b.w>=W-1e-6&&b.y<=0&&b.y+b.h>=H)
+  assert.deepEqual(backdrop(left,true),backdrop(right,true))
 })
 test('Abwürfe, Landung, Platz 5, Verbrauch und gesperrte Waffenwahl',()=>{
   const g=start(2),p=g.players[0]

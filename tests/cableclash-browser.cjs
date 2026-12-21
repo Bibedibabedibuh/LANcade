@@ -20,6 +20,7 @@ const ready=new Promise((resolve,reject)=>{
 const shot=(p,name)=>p.screenshot({path:path.join(shots,'cableclash-'+name+'.png')})
 async function page(url,name){
   const p=await browser.newPage(name?{viewport:{width:844,height:390},isMobile:true,hasTouch:true}:{viewport:{width:1600,height:960}})
+  if(name&&mode==='mixed')await p.emulateMedia({reducedMotion:'reduce'})
   p.setDefaultTimeout(11000)
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
   p.on('websocket',ws=>{
@@ -34,10 +35,28 @@ async function page(url,name){
   await p.addInitScript(()=>{
     window.padButtons=[]
     navigator.getGamepads=()=>[{mapping:'standard',buttons:Array.from({length:16},(_,i)=>({pressed:window.padButtons.includes(i)})),axes:[0,0]}]
+    // Sample the actual drawing transform of the local plug, independently of server ticks.
+    const roundRect=CanvasRenderingContext2D.prototype.roundRect
+    window.plugPositions=[]
+    CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,...rest){
+      if(this.canvas.id==='grid'&&x===-23&&y===-22&&w===46&&h===44&&window.plugPositions.length<120){
+        const {e,f}=this.getTransform()
+        window.plugPositions.push([performance.now(),e,f])
+      }
+      return roundRect.call(this,x,y,w,h,...rest)
+    }
   })
   await p.goto(name?url.replace('127.0.0.1','localhost'):url)
   if(name){await p.fill('#nick',name);await p.tap('#saveName');await p.locator('#who').waitFor({state:'hidden'})}
   return p
+}
+async function checkMotion(frame){
+  const samples=await frame.locator('#grid').evaluate(()=>window.plugPositions)
+  const moving=samples.filter(([,x,y])=>Math.hypot(x-samples[0][1],y-samples[0][2])>1)
+  assert.ok(moving.length>5,'plug should travel between server ticks')
+  const pauses=moving.slice(1).filter(([,x,y],i)=>x===moving[i][1]&&y===moving[i][2])
+  assert.ok(pauses.length<moving.length*.25,'plug should not stop halfway through each tick')
+  console.log('Plug frames',moving.length,'stationary',pauses.length)
 }
 async function run(){
   fs.mkdirSync(shots,{recursive:true})
@@ -108,6 +127,8 @@ async function run(){
       }
     }
     assert(host.state.players[0].eaten>0)
+    await checkMotion(h)
+    await checkMotion(g)
     assert.deepEqual(errors,[])
     console.log('PASS keyboard, gamepad and menu migration, old invite, 8 seats, PC, mobile and 6 bots')
     return
@@ -155,6 +176,7 @@ async function run(){
   assert.equal(host.state.training,!session)
   assert.equal(host.state.end,60000)
   await host.waitForTimeout(710)
+  await checkMotion(h)
   if(session){
     await host.keyboard.press('Space')
     assert.equal(host.last.type,'drop')

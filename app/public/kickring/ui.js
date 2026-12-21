@@ -1,7 +1,7 @@
 import {gameReport,statistics} from '../ceremony.js'
 const podium=gameReport('Kickring')
 import { hypot, clamp, sizes, obstacleTypes, TEAM_SIZE, TACKLE_STUN_MS, MAX_TEAMS, colors, mult } from './game.js'
-import { $, art, scene, me, setFrame, playEvents } from './render.js'
+import { $, scene, me, setFrame, playEvents } from './render.js'
 import { readPad } from './gamepad.js'
 
 const party = window.parent.PARTY
@@ -9,16 +9,13 @@ if (!party) location.replace('/')
 
 const icons={sound:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14',mute:'M3 9h4l5-4v14l-5-4H3z M16 9l6 6m0-6-6 6',wide:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4.1 2.8Q12 12 12 14m0 3v.2',lan:'M2 8q10-9 20 0M5 12q7-6 14 0m-11 4q4-3 8 0m-4 4v.1',play:'M6 4l13 8-13 8z',pause:'M7 4h3v16H7zM14 4h3v16h-3z',pen:'M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4',flag:'M5 22V3h14l-3 5 3 5H5',shirt:'M8 3Q12 8 16 3l6 4-3 5-2-1v10H7V11l-2 1-3-5Z'}
 const icon=(k,size=20,col='currentColor')=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(['play','pause','shirt'].includes(k)?col:'none')+'" stroke="'+col+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'
-function logo(){
- let a=$('brand').getContext('2d')
- a.globalCompositeOperation='source-over'; a.clearRect(0,0,912,114)
- a.drawImage(art,328,0,882,69,0,14,912,84)
- a.globalCompositeOperation='destination-in'
- let grad=a.createLinearGradient(0,0,912,0)
- for(let [x,v] of [[0,0],[.04,1],[.96,1],[1,0]])grad.addColorStop(x,'rgba(0,0,0,'+v+')')
- a.fillStyle=grad;a.fillRect(0,0,912,114)
+function portrait(k){
+ const face=document.createElement('span')
+ face.className='ace'
+ face.setAttribute('aria-hidden','true')
+ face.style.backgroundPosition=(k%4*100/3)+'% '+(Math.floor(k/4)*50)+'%'
+ return face
 }
-art.onload=logo;if(art.naturalWidth)logo()
 let sound=true,audio,host=!!party?.host,id=host?0:null,socket,prev=''
 document.body.classList.toggle('hostMode',host)
 function unlock(){if(!audio&&window.AudioContext)audio=new AudioContext();if(audio?.state=='suspended')audio.resume()}
@@ -159,7 +156,8 @@ function rankLine(t,index,all){
 function row(t,k,live){
  let mine=t.id==id,d=document.createElement('div')
  d.className='who'+(mine?' mine':'')
- d.innerHTML=icon('shirt',23,colors[k])
+ d.style.setProperty('--team',colors[k])
+ d.append(portrait(k))
  if(mine&&!live&&!party.linked){
   let inp=document.createElement('input');inp.value=t.name;inp.maxLength=14;inp.id='nick';inp.setAttribute('aria-label','Dein Name')
   inp.onfocus=()=>inp.select()
@@ -183,7 +181,7 @@ function receive(s){
  setFrame(s,id,start||!s.p)
  if(s.end){
   setRanks(false)
-  const rows=s.teams.map((t,k)=>({...t,id:k,own:k===me,hint:t.id===-1?'KI':'',
+  const rows=s.teams.map((t,k)=>({...t,id:k,icon:()=>portrait(k),own:k===me,hint:t.id===-1?'KI':'',
     rank:1+s.teams.filter(other=>other.pts>t.pts).length,
     values:[t.goals,t.saves,t.pts],detail:t.goals+' Tore · '+t.hits+' Checks · '+t.saves+' Rettungen'
   })).sort((a,b)=>a.rank-b.rank)

@@ -20,6 +20,47 @@ export function prop(c,id,x,y,size,angle=0){
   }else c.drawImage(sheet,...frame,x-w/2,y-h/2,w,h)
 }
 
+// One cached falloff for both the hot core and the light spilling onto the wood.
+const light=document.createElement('canvas')
+light.width=light.height=160
+const lamp=light.getContext('2d')
+const glow=lamp.createRadialGradient(80,80,0,80,80,80)
+glow.addColorStop(0,'#fff4aa')
+glow.addColorStop(.21,'#ffb229c9')
+glow.addColorStop(.43,'#ff720572')
+glow.addColorStop(.72,'#ff4a001e')
+glow.addColorStop(1,'#ff400000')
+lamp.fillStyle=glow
+lamp.fillRect(0,0,160,160)
+
+export function illuminate(c,s,t,full){
+  // Overlapping blasts share a light source per cell, even in a long chain.
+  let lights
+  for(const e of s.events){
+    if(e.kind!=='blast')continue
+    const age=(t-e.t)/FIRE
+    if(age>=1.55)continue
+    lights??=new Map()
+    const intensity=full?Math.min(1,(1.55-age)/.72)*(1-.32*age):.32*Math.max(0,1-age)
+    lights.set(e.k,Math.max(lights.get(e.k)||0,intensity))
+    for(const path of e.paths)for(let i=1;i<path.length;i++){
+      const k=path[i]
+      lights.set(k,Math.max(lights.get(k)||0,intensity*.67))
+    }
+  }
+  if(!lights)return
+  c.save()
+  c.globalCompositeOperation='lighter'
+  for(const [k,power] of lights){
+    const x=k%s.w+.5,y=Math.floor(k/s.w)+.5
+    c.globalAlpha=power*.55
+    c.drawImage(light,x-1.72,y-1.72,3.44,3.44)
+    c.globalAlpha=power*.69
+    c.drawImage(light,x-.64,y-.64,1.28,1.28)
+  }
+  c.restore()
+}
+
 // Place overlapping fireballs on each actual ray segment, including bends.
 // Only pale smoke and a fading char mark remain once the fire stops hurting.
 export function blast(c,e,s,age,full){

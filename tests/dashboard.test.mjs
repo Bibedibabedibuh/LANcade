@@ -1,12 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {EventEmitter} from 'node:events'
 import {readFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {Dashboard,postDashboard,profileColor} from '../app/dashboard.mjs'
 import {dashboardStore} from '../app/dashboard-store.mjs'
 import {PartySeries} from '../app/series.mjs'
+import {createGame as toybox} from '../app/games/toyboxtnt/index.mjs'
 
 const connectionId='a'.repeat(32),token=connectionId+'.'+'b'.repeat(64)
 const grantId='e'.repeat(32)
@@ -85,6 +87,62 @@ test('unmatched players, wrong mode, missing start permission and revoked links 
   const rechecked=await api.prepare()
   assert.equal(api.state(people[1]).linked,false)
   assert.equal(api.begin(['galopp'],people,rechecked).body.grantId,null)
+})
+test('Toybox TNT submits three heats as one party round with the series awards',async t=>{
+  const {api,people,ids,request,advance}=await setup(t,'party')
+  const plan=['toyboxtnt','galopp']
+  const series=new PartySeries(plan,new Set(plan),ids[0])
+  for(const p of people)series.choose(p,p.priority)
+  series.start(ids)
+  const report=api.begin(series.list,people,await api.prepare(),series.id)
+  const sent=[]
+  api.request=(body,token)=>{sent.push(body);return request(body,token)}
+  report.open(series.round)
+  await api.flush()
+  const room=toybox({host:people[0],session:true,clock:api.clock,
+    onStart:(starters,delay)=>report.start(series.round,delay,starters),
+    onResult:result=>{
+      assert.ok(series.finish(result))
+      report.finish(result,series.history.at(-1).awards)
+    }})
+  t.after(()=>room.close())
+  const [host]=people.map(p=>{
+    const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,close(){},
+      send(raw){this.state=JSON.parse(raw).state}})
+    room.connect(ws,p)
+    return ws
+  })
+  host.emit('message','{"type":"start"}')
+  await api.flush()
+  advance(420000)
+  host.emit('message','{"type":"input"}')
+  assert.equal(host.state.round,3)
+  assert.ok(host.state.players.every(p=>p.rounds.length===3))
+  assert.equal(series.history.length,1)
+  await api.flush()
+  const result=sent.at(-1)
+  assert.equal(result.mode,'party')
+  assert.equal(result.grantId,grantId)
+  assert.equal(result.sessionId,series.id)
+  assert.deepEqual(result.rounds.map(r=>r.gameId),plan)
+  assert.deepEqual(result.rounds.map(r=>r.status),['completed','planned'])
+  assert.deepEqual(result.rounds[0].participantIds,ids)
+  assert.equal(result.rounds[0].awards.length,2)
+  for(const a of result.rounds[0].awards){
+    const p=series.players.get(a.playerId)
+    assert.equal(a.awardedPoints,[0,5,3,1][a.place]*(p.priority===0?2:1))
+    assert.equal(a.awardedPoints,p.points)
+  }
+  series.settle()
+  series.start(ids,true)
+  series.settle()
+  report.skip(series.round)
+  await api.flush()
+  assert.deepEqual(sent.map(s=>s.revision),[1,2,3,4])
+  assert.equal(sent.at(-1).status,'completed')
+  assert.deepEqual(sent.at(-1).rounds[0],result.rounds[0])
+  assert.deepEqual(sent.at(-1).players.map(p=>p.totalPoints),ids.map(id=>series.players.get(id).points))
+  assert.deepEqual(api.data.outbox,{})
 })
 test('party keeps dashboard priority and points aligned on skip and DNF',async t=>{
   const {api,people,ids}=await setup(t,'party')

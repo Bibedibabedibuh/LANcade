@@ -21,8 +21,8 @@
 #who #dashboardOpen,#dashboardDialog #loginBrowser,#loginRetry{display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.25;padding:12px 8px;text-align:center;text-decoration:none;font-size:16px;min-height:48px}
 #dashboardOpen svg,#loginBrowser svg{width:20px;height:20px;flex-shrink:0}
 .accountLinks,.guestDivider{display:flex;align-items:center;gap:12px}
-.accountLinks{justify-content:space-between;margin:10px 0;flex-wrap:wrap}
-.accountLinks button{color:var(--accent);font-size:14px;padding:4px 0}
+.accountLinks{margin:12px 0;flex-wrap:wrap}
+.accountLinks button{flex:auto;min-height:40px;color:var(--accent);font-size:14px;padding:10px}
 .accountLinks button:hover{text-decoration:underline}
 .guestDivider{color:var(--sub);font-size:14px;margin:17px 0 10px}
 .guestDivider:before,.guestDivider:after{content:"";flex:1;height:1px;background:var(--line)}
@@ -46,4 +46,4 @@ img.dashboardAvatar{object-fit:cover;border-radius:50%;image-rendering:auto}
   #nameForm .accountHint,#nameForm .guestDivider{display:none}
   #nameForm #avatars{grid-row:2/7}
 }
-@media(max-width:390px){#loginCheck{gap:10px}#who #dashboardOpen{font-size:14px}#who .accountLinks{gap:6px}#who .accountLinks button{font-size:13px}}
+@media(max-width:390px){#loginCheck{gap:10px}#who #dashboardOpen{font-size:14px}#who .accountLinks{gap:8px}#who .accountLinks button{font-size:13px}}

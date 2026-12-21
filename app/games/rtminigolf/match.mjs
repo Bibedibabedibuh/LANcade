@@ -1,4 +1,4 @@
-import {R,HZ,courses,tours,distance,narrow} from '../../public/rtminigolf/courses.js'
+import {R,HZ,courses,tours,distance,narrow,onMat} from '../../public/rtminigolf/courses.js'
 import {launch,fly,cup,speed} from '../../public/rtminigolf/flight.js'
 import {remaining} from './routes.mjs'
 import {botPlan} from './bots.mjs'
@@ -15,7 +15,7 @@ function begin(m){
   for(const p of m.players){
     Object.assign(p,{x,y,vx:0,vy:0,rolling:false,shots:0,launched:null,done:!!p.dnf,holed:false,
       readyAt:0,gate:0,ghost:0,reset:0,shield:0,hits:[],helper:null,contact:false,banks:0,rim:false,z:0,vz:0,inside:false,
-      safe:{x,y},version:p.version+1,botAt:null,waited:false,clap:null})
+      safe:{x,y},version:p.version+1,botAt:null,waited:false,clap:null,transit:null})
   }
 }
 export function match(roster,round,seconds=80,random=Math.random,{tour=0,contacts=true}={}){
@@ -29,9 +29,16 @@ function event(m,p,type,other){
   m.events.push({n:++m.serial,type,slot:p.slot,x:p.x,y:p.y,t:m.tick,other})
 }
 export function ready(p){return !p.done&&!p.dnf&&!p.reset&&!p.rolling}
+export function place(m,p,cmd){
+  if(!['countdown','playing'].includes(m.phase)||!ready(p)||p.shots||cmd.version!==p.version||
+    cmd.round!==m.round||cmd.hole!==m.hole||!onMat(courses[m.hole],cmd.tee))return false
+  p.x=cmd.tee.x;p.y=cmd.tee.y
+  return true
+}
 export function shoot(m,p,cmd){
   if(m.phase!=='playing'||!ready(p)||cmd.version!==p.version||cmd.round!==m.round||cmd.hole!==m.hole||
     !Number.isFinite(cmd.angle)||Math.abs(cmd.angle)>360||!Number.isInteger(cmd.power)||cmd.power<3||cmd.power>100)return false
+  if(cmd.tee!==undefined&&!place(m,p,cmd))return false
   p.version++
   p.shots++
   p.launched??=m.tick
@@ -94,7 +101,7 @@ function solid(m,p){
   if(p.z>0||p.inside)return false
   if(p.done||p.dnf||p.reset||p.ghost>m.tick||p.shield>m.tick||p.launched==null)return false
   const c=courses[m.hole]
-  if(m.tick-p.launched<time(.8)||Math.hypot(p.x-c.tee[0],p.y-c.tee[1])<65)return false
+  if(m.tick-p.launched<time(.8)||onMat(c,p)||Math.hypot(p.x-c.tee[0],p.y-c.tee[1])<65)return false
   if(!p.rolling&&m.tick-p.readyAt>=time(.8)&&narrow(m.hole,p))return false
   return true
 }

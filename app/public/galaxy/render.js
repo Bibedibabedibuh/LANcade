@@ -542,14 +542,59 @@ export function interpolateBots(previous,rows,t){
     return {...a,x:b.x+(a.x-b.x)*t,y:b.y+(a.y-b.y)*t,bank:round(2*(b.bank+(a.bank-b.bank)*t))/2}
   })
 }
-function ghosts(c,hud,rows,p,target,dx){
-  if(p.dead)return
-  const others=rows.filter(a=>a!==p&&!a.dead&&a.stage===p.stage&&a.sector===p.sector&&a.distance===p.distance).sort((a,b)=>
+// Match the whole metre in the HUD and Survival standings. Different flight
+// speeds almost never produce identical fractional distances.
+export function alongside(a,p){
+  return a.slot!==p.slot&&!p.dead&&!a.dead&&a.stage===p.stage&&a.sector===p.sector&&
+    Math.floor(a.distance)===Math.floor(p.distance)
+}
+// Ships, callsigns and edge markers use the same timing in milliseconds.
+const fadeInMs=150,fadeOutMs=260
+const fadeOpacity=level=>level*level*(3-2*level)
+// Keep a short sighting visible across metre boundaries. Travel along the
+// same smooth curve in both directions so a renewed tie never resets opacity.
+export function animateGhosts(motion,rows,p,now){
+  const last=motion.time??now
+  motion.time=now
+  let moving=false
+  const pilots=motion.pilots??=new Map()
+  if(motion.slot!==p.slot||motion.sector!==p.sector||now<last)pilots.clear()
+  motion.slot=p.slot
+  motion.sector=p.sector
+  for(const a of rows){
+    const prev=pilots.get(a.slot)
+    const tied=alongside(a,p)
+    if(!tied&&!prev)continue
+    if(p.dead||a.dead||a.stage!==p.stage||a.sector!==p.sector||
+       Math.abs(a.distance-p.distance)>=waveDistance/2){
+      pilots.delete(a.slot)
+      continue
+    }
+    const fade=prev??{level:0}
+    if(tied)fade.until=now+100
+    const start=prev?last:now
+    const turn=Math.max(start,Math.min(now,fade.until))
+    const peak=Math.min(1,fade.level+(turn-start)/fadeInMs)
+    fade.level=Math.max(0,peak-(now-turn)/fadeOutMs)
+    fade.alpha=fadeOpacity(fade.level)
+    if(!tied&&!fade.level)pilots.delete(a.slot)
+    else{
+      pilots.set(a.slot,fade)
+      if(!tied||fade.level<1)moving=true
+    }
+  }
+  return moving
+}
+function ghosts(c,hud,rows,p,target,dx,motion){
+  const opacity=a=>motion?motion.pilots.get(a.slot)?.alpha??0:Number(alongside(a,p))
+  const others=rows.filter(a=>opacity(a)>0).sort((a,b)=>
     Number(b.id===target)-Number(a.id===target)||a.slot-b.slot)
+  if(!others.length)return
+  const overlaps=(a,b)=>a!==b&&Math.abs(a.x-b.x)<23&&Math.abs(a.y-b.y)<24
   for(let i=others.length-1;i>=0;i--){
     const a=others[i]
-    const density=others.filter(b=>Math.abs(a.x-b.x)<23&&Math.abs(a.y-b.y)<24).length
-    c.globalAlpha=(a.id===target?.58:.49)/density
+    const density=1+others.reduce((sum,b)=>sum+(overlaps(a,b)?opacity(b):0),0)
+    c.globalAlpha=opacity(a)*(a.id===target?.78:.67)/Math.sqrt(density)
     sprite(c,'ghost',a.x,a.y,a.ship,1,a.bank,pilotColor(a),a.stage)
   }
   c.globalAlpha=1
@@ -557,12 +602,13 @@ function ghosts(c,hud,rows,p,target,dx){
   const placed=[]
   for(const a of others){
     const text=a.name.slice(0,16),color=pilotColor(a)
-    const half=Math.ceil(text.length*2.85)+4
+    const stacked=overlaps(a,p)||others.some(b=>overlaps(a,b))
+    const half=Math.ceil(text.length*2.85)+4+(stacked?7:0)
     const min=inset+half+2-dx,max=W-inset-half-2-dx
     const anchor=Math.max(min,Math.min(max,a.x))
     for(let i=0;i<48;i++){
       const y=a.y+(i%2?27:-25)+(i%2?1:-1)*Math.floor(i/2)*13
-      if(y<39||y>335)continue
+      if(y<39||y>335||y<55&&anchor+dx-half<91)continue
       const line=placed.filter(b=>Math.abs(b.y-y)<12)
       const x=[anchor,...line.flatMap(b=>[b.x-b.half-half-2,b.x+b.half+half+2])].find(x=>
         x>=min&&x<=max&&Math.abs(x-anchor)<=84&&
@@ -570,14 +616,27 @@ function ghosts(c,hud,rows,p,target,dx){
         line.every(b=>Math.abs(b.x-x)>=half+b.half+2))
       if(x===undefined)continue
       placed.push({x,y,half})
+      hud.save()
+      hud.globalAlpha=opacity(a)
       hudBox(hud,x-half,y-8,half*2,11,'#08101cd9')
       hudBox(hud,x-half,y-8,1,11,color)
-      label(hud,text,x,y,pilotInk(color),9,'center')
+      // The local hull can completely cover a rival at the same coordinates.
+      // Keep the actual position intact and put a miniature on the callsign.
+      if(stacked){
+        const scale=hud.canvas.width/640
+        hud.save()
+        hud.imageSmoothingEnabled=false
+        hud.globalAlpha*=.88
+        sprite(hud,'ghost',(x-half+8)*scale,(y-3)*scale,a.ship,.32*scale,0,color,a.stage)
+        hud.restore()
+      }
+      label(hud,text,x+(stacked?7:0),y,pilotInk(color),9,'center')
+      hud.restore()
       break
     }
   }
 }
-export function render(c,state,target,shake,hud=c,keys=null){
+export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null){
   if(hud!==c)hud.clearRect(0,0,hud.canvas.width,hud.canvas.height)
   const {world:w,rows,time}=state,p=rows.find(a=>a.slot===w.slot)
   const dx=cameraOffset(p.x)
@@ -613,7 +672,7 @@ export function render(c,state,target,shake,hud=c,keys=null){
     if(!p.dead)shadow(c,'player',p.x,p.y,p.ship,p.bank)
     c.restore()
   }
-  ghosts(c,hud,rows,p,target,dx)
+  ghosts(c,hud,rows,p,target,dx,ghostMotion)
   for(const f of w.fx)if(f.hull)breakup(c,f,w.stage,bossPose(w.stage,time-f.t))
   if(core&&[5,7].includes(w.stage)){
     for(const [,type,x,y] of w.enemies)if(type==='pod'){
@@ -853,8 +912,10 @@ function separatedCenters(sorted,step){
   }
   return centers
 }
+// A pass can leave a fading marker on one edge while the other fades in.
+const edgeKey=(slot,ahead)=>slot*2+Number(ahead)
 function spreadArrows(group,previous){
-  const last=m=>previous?.get(m.a.slot)?.goal??m.pin
+  const last=m=>previous?.get(edgeKey(m.a.slot,m.ahead))?.goal??m.pin
   group.sort((a,b)=>a.pin-b.pin||last(a)-last(b)||a.a.slot-b.a.slot)
   const centers=separatedCenters(group,8)
   group.forEach((m,i)=>{m.pin=round(centers[i])})
@@ -873,20 +934,37 @@ function orderCaptions(markers){
     m.x=m.left+index++*m.pitch
   }
 }
-export function edgeMarkers(rows,p,team,previous){
+export function edgeMarkers(rows,p,team,previous,{elapsed,now,ghostMotion}={}){
   const markers=[],dx=cameraOffset(p.x)
   const rivals=rows.filter(a=>a.slot!==p.slot&&(!team||a.team!==p.team))
   for(const ahead of [true,false]){
-    const side=rivals.filter(a=>ahead?a.distance>p.distance:a.distance<p.distance)
-    if(!side.length)continue
     const group=[]
-    const pitch=Math.min(108,Math.floor((W-5)/side.length))
-    const spacing=side.length>9?2:3
-    const width=pitch-spacing,left=round((W-side.length*pitch+spacing)/2)
+    for(const a of rivals){
+      // Fractional distances can straddle consecutive metre boundaries on
+      // alternating frames. Respect the ship's short hold through those gaps.
+      const delta=a.distance-p.distance
+      const held=Math.abs(delta)<1&&ghostMotion?.pilots?.get(a.slot)?.until>now
+      const live=!held&&!alongside(a,p)&&(ahead?delta>0:delta<0)
+      const old=previous?.get(edgeKey(a.slot,ahead))
+      let level=live?1:0
+      if(elapsed!=null&&elapsed>=0){
+        // Integrate the previous interval before changing direction. Reversing
+        // halfway through a fade continues from the opacity already on screen.
+        level=old?Math.max(0,Math.min(1,old.level+elapsed/(old.live?fadeInMs:-fadeOutMs))):0
+      }
+      if(!live&&!level)continue
+      const gap=live?Math.abs(delta):old.gap
+      group.push({a,ahead,live,level,alpha:fadeOpacity(level),gap,pin:round(a.x+dx)})
+    }
+    if(!group.length)continue
+    // Reserve outgoing labels until fully transparent, even in a full lobby.
+    const pitch=Math.min(108,Math.floor((W-5)/group.length))
+    const spacing=group.length>9?2:3
+    const width=pitch-spacing,left=round((W-group.length*pitch+spacing)/2)
     const size=width<70?9:width<95?10:11
     const limit=Math.floor((width-7)/4)
-    for(const a of side){
-      const gap=Math.abs(a.distance-p.distance)
+    for(const marker of group){
+      const {a,gap}=marker
       let metres=gap<1?'<1 m':round(gap)+' m'
       if(width<76)metres=metres.replace(' ','')
       const chars=Array.from(a.name)
@@ -898,7 +976,7 @@ export function edgeMarkers(rows,p,team,previous){
         name=chars.slice(0,room-suffix.length).join('').trimEnd()+suffix
       }
       const advance=Math.min(size*.626,(width-7)/(Array.from(name).length+metres.length))
-      group.push({a,ahead,left,pitch,width,size,advance,name,metres,pin:round(a.x+dx)})
+      Object.assign(marker,{left,pitch,width,size,advance,name,metres})
     }
     spreadArrows(group,previous)
     markers.push(...group)
@@ -914,15 +992,17 @@ export function animateArrows(motion,markers,now){
   const next=new Map()
   let moving=false
   for(const m of markers){
-    const goal=m.pin,prev=motion.pilots?.get(m.a.slot)
+    const key=edgeKey(m.a.slot,m.ahead),goal=m.pin,prev=motion.pilots?.get(key)
     let lead=goal
-    if(prev&&prev.ahead===m.ahead&&elapsed>=0&&elapsed<250){
+    if(prev&&elapsed>=0&&elapsed<250){
       lead=goal+(prev.lead-goal)*decay
       m.pin=goal+(prev.pin-goal+(prev.lead-goal)*z)*decay
       if(Math.abs(m.pin-goal)<.05&&Math.abs(lead-goal)<.05)m.pin=lead=goal
       else moving=true
     }
-    next.set(m.a.slot,{goal,lead,pin:m.pin,ahead:m.ahead})
+    const {level=1,live=true,gap}=m
+    if(!live||level<1)moving=true
+    next.set(key,{goal,lead,pin:m.pin,level,live,gap})
   }
   motion.time=now
   motion.pilots=next
@@ -946,7 +1026,9 @@ function connector(c,pin,anchor,ahead,color){
 }
 function drawTriangles(c,group,ahead){
   const centers=separatedCenters(group,1)
-  for(const [i,{a,radius,x,name,advance}] of group.entries()){
+  for(const [i,{a,radius,x,name,advance,alpha}] of group.entries()){
+    c.save()
+    c.globalAlpha=alpha
     const pin=centers[i]
     const color=pilotColor(a)
     const left=i?(centers[i-1]+pin+1)/2:0
@@ -958,11 +1040,13 @@ function drawTriangles(c,group,ahead){
       const r=round(radius*j/6),start=Math.max(left,pin-r)
       hudBox(c,start,ahead?band-7+j:6-j,Math.min(right,pin+r+1)-start,1,color)
     }
+    c.restore()
   }
 }
-export function drawBorders(borders,state,motion,now){
+export function drawBorders(borders,state,motion,now,ghostMotion){
   const p=state.rows.find(a=>a.slot===state.world.slot)
-  const markers=edgeMarkers(state.rows,p,state.settings.mode==='team',motion?.pilots)
+  const elapsed=motion?.time==null?null:now-motion.time
+  const markers=edgeMarkers(state.rows,p,state.settings.mode==='team',motion?.pilots,{elapsed,now,ghostMotion})
   const moving=motion&&animateArrows(motion,markers,now)
   for(const [index,c] of borders.entries()){
     c.logicalHeight=band
@@ -980,12 +1064,13 @@ export function drawBorders(borders,state,motion,now){
       hudBox(c,W+12+d*j,17+dir*(j-2),2,2,aqua)
     }
     label(c,ahead?'VORAUS':'HINTER DIR',W+26,22,frost,11)
-    label(c,group.length,631,23,group.length?ink:'#506d86',14,'right')
+    const count=group.filter(m=>m.live).length
+    label(c,count,631,23,count?ink:'#506d86',14,'right')
     const y=ahead?1:18
-    for(const {a,x,width,name,metres,size,advance} of group){
+    for(const {a,x,width,name,metres,size,advance,alpha} of group){
       const color=pilotColor(a)
       c.save()
-      if(a.dead)c.globalAlpha=.62
+      c.globalAlpha=alpha*(a.dead?.62:1)
       hudBox(c,x,y,width,17,'#142337')
       hudBox(c,x,y,1,17,color)
       label(c,name,x+3,y+12,pilotInk(color),size,'left',advance)
@@ -996,16 +1081,51 @@ export function drawBorders(borders,state,motion,now){
   }
   return moving
 }
+// Compare the places actually shown to this pilot. A pass event can involve
+// several pilots or a tie without changing the displayed number.
+const positions=new WeakMap()
+function positionBadge(c,p,count,time){
+  let prev=positions.get(c)
+  if(!prev||prev.slot!==p.slot||time<prev.time||time<0){
+    prev={slot:p.slot,rank:p.rank,changed:-Infinity}
+    positions.set(c,prev)
+  }
+  if(prev.rank!==p.rank){
+    prev.up=p.rank<prev.rank
+    prev.changed=time
+    prev.rank=p.rank
+  }
+  prev.time=time
+  const age=time-prev.changed,active=age<.9
+  const accent=prev.up?'#54ff99':'#ff5166'
+  const flash=active&&age%.45<.27
+  const color=flash?accent:ink
+  hudBox(c,3,3,87,26,'#050d1ce6')
+  if(flash)hudBox(c,3,3,87,26,prev.up?'#13be623d':'#fa273c42')
+  hudBox(c,3,28,87,1,active?accent:'#56748c')
+  if(active){
+    for(let i=0;i<6;i++)hudBox(c,15-i,prev.up?9+i:20-i,2+2*i,1,accent)
+    hudBox(c,14,prev.up?15:10,4,5,accent)
+  }else{
+    for(let j=0;j<3;j++)for(let i=0;i<4;i++)hudBox(c,9+i*3,11+j*3,3,3,(i+j)%2?'#324861':ink)
+  }
+  label(c,p.rank,41,26,'#284259',23,'center')
+  label(c,p.rank,41,24,color,23,'center')
+  label(c,'/ '+count,86,22,frost,11,'right')
+}
 function overlay(c,state,p,target,keys,dx){
   const {world:w,time}=state,box=hudBox
+  const multi=state.rows.length>1
+  if(multi)positionBadge(c,p,state.settings.mode==='team'?2:state.rows.length,time)
   const big=w.enemies.find(a=>a[1]==='guard'||a[1]==='core')
   if(big){
     box(c,95,2,274,20,'#0b1528de')
     label(c,(w.boss===1?'Vorhut · '+vanguard[w.stage]:levels[w.stage][1]).toUpperCase(),232,13,ink,10,'center')
     gauge(c,102,16,260,4,big[6]/big[7],pink)
   }else{
-    box(c,3,3,87,14,'#030815a0')
-    label(c,'S'+levelNumber(w.stage)+'  '+Math.floor(p.distance)+' m',8,14,ink)
+    const y=multi?29:3
+    box(c,3,y,87,14,'#030815b0')
+    label(c,'S'+levelNumber(w.stage)+'  '+Math.floor(p.distance)+' m',8,y+11,ink)
   }
   box(c,372,3,90,25,'#030815c0')
   label(c,'Geschwindigkeit',417,13,ink,9,'center')

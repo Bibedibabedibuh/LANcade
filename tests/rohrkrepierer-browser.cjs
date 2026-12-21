@@ -127,6 +127,34 @@ async function run(){
   await until(()=>state?.phase==='running')
   assert.equal(state.players.length,['duel','session','loot'].includes(mode)?2:12)
   await until(()=>state.tick>=1)
+  if(mode==='duel'){
+    const field=h.locator('#field')
+    const view=()=>field.evaluate(canvas=>{
+      const {a,d,e,f}=canvas.getContext('2d').getTransform()
+      return {x:-e/a,y:-f/d,w:canvas.width/a,h:canvas.height/d}
+    })
+    const initial=await view()
+    await host.mouse.move(620,380)
+    await host.mouse.wheel(0,-120);await sleep(250)
+    const near=await view()
+    assert.ok(near.w<initial.w)
+    await snap('zoom')
+    await host.mouse.wheel(0,240);await sleep(250)
+    const far=await view()
+    assert.ok(far.w>initial.w)
+    await host.mouse.click(620,380,{button:'middle'});await sleep(250)
+    const group=await view()
+    for(const p of state.players){
+      assert.ok(p.x>group.x&&p.x<group.x+group.w)
+      assert.ok(p.y>group.y&&p.y<group.y+group.h)
+    }
+    await snap('tanks')
+    await host.mouse.click(620,380,{button:'middle'});await sleep(250)
+    assert.ok(Math.abs((await view()).w-far.w)<1)
+    assert.equal(state.players[0].weapon,0)
+    assert.equal(state.players[0].shots,0)
+    await host.keyboard.press('KeyC')
+  }
   if(mode==='loot'){
     await until(()=>state.packs.length>0)
     let held

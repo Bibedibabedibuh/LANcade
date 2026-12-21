@@ -38,13 +38,21 @@ function renderWaiting(players){
 function showLobby(){
   if(!S?.players)return;
   const admin=host(),waiting=mode==='lobby',config=admin&&mode!=='run';
-  modal('lobby',waiting?'Jetoni-Lobby':'Jetoni Wars',
+  modal('lobby',waiting?'Spieler & Runde':'Runde einrichten',
     (waiting?'<div class="card" id="waiting"></div>':'')+
     (config?'<div class="settings"><label>Rundendauer<input id="mins" type="text" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="timeHint" placeholder="20min oder 1h" value="'+durationLabel(S.minutes)+'"></label><div class="time-options"><button data-time="20min">20 min</button><button data-time="1h">1 h</button></div></div><small id="timeHint" aria-live="polite"></small>':'')+
     (config?'<div class="cash-setting"><label for="startCash">Start-Jetonis<small>1–50 pro Person</small></label><div><button id="cashLess" aria-label="Ein Jetoni weniger">−</button><input id="startCash" type="number" inputmode="numeric" min="1" max="50" step="1" value="'+S.startCash+'" required><button id="cashMore" aria-label="Ein Jetoni mehr">+</button></div></div>':'<p><b>'+roundTerms()+'</b></p>')+
     (config?'<label class="catch-setting"><input type="checkbox" id="rubberBand" '+(S.rubberBand?'checked':'')+'><span><b>Aufholhilfe</b><small>Ab 10 Jetonis Rückstand bekommst du jeden dritten Einsatz zurück, ab 20 jeden zweiten.</small></span></label>':'')+
     (config?waiting?'<button class="full pink lc-start" id="start" '+(S.players.length<2?'disabled':'')+'>Runde starten</button><button id="manage" class="full">Plätze verwalten</button>':'<p>Der erste Beitritt beendet das Training und öffnet die Lobby.</p><button class="full pink lc-start" id="lobby">Lobby öffnen</button>':waiting?'<p>Der Host startet die Runde.</p>':mode==='run'?'<p>Neue Spieler können in der nächsten Lobby beitreten.</p>':'')+
     (admin&&waiting&&!party.session?'<button id="practice" class="full">Training mit Bots</button>':waiting&&!admin?'<button id="leave" class="full">Zur Party-Lobby</button>':''));
+  if(config && mode==='demo'){
+    const training=document.createElement('button')
+    training.id='training'
+    training.className='full'
+    training.textContent='Training mit Bots'
+    training.onclick=closeDialog
+    $('body').append(training)
+  }
   on('leave',()=>request('quit'));
   if(waiting)renderWaiting(S.players);
   if(config)setupDuration();
@@ -155,5 +163,3 @@ function help(){
 on('lan',showLobby);on('legend',help);on('help',help);
 on('social',()=>{if(!S?.players)return;if(mode==='lobby')return showLobby();if(mode==='done')return result();if(!S.started)return toast('Wirf zuerst eine Münze ein.');bank()});
 on('feed',()=>{if(mode==='done')result()});
-
-

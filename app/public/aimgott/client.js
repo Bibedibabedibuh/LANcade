@@ -3,6 +3,8 @@ import { RangeView, lockMouse } from './range-view.js'
 import { practiceField } from './practice.js'
 import { Soundtrack } from './audio.js'
 import { maps, mapChoices } from './maps.js'
+import { MODES, ITEMS, effect, sizeOf, contains } from './perks.js'
+import { modeControls, announceUnlock, effectTimers } from './perk-view.js'
 import { weapon, cooldown, targetAt } from './geometry.js'
 import { createGamepad, defaultPadSensitivity, padDefaults } from './gamepad.js'
 
@@ -17,7 +19,8 @@ $('padConnect').hidden=!navigator.getGamepads
 let music=new Soundtrack(), muted=false
 let state,id,socket,stopping=false,connected=false,attempts=0,retry,noticeTimer
 let received=0,missUntil=0,lastCount,messageUntil=0,previousList='',direct=false
-let paintedTarget=null,paintedAt=0
+let paintedTarget=null,paintedExtra=null,paintedAt=0
+let cursor,lastAim,aimSentAt=-Infinity
 const active=s=>s?.phase==='countdown'||s?.phase==='running'
 const self=()=>state?.players.find(p=>p.id===id&&!p.dnf)
 const estimate=()=>state.now+Math.min(125,performance.now()-received)
@@ -28,6 +31,7 @@ const titles={pistol:'Pistole',ak:'Kalaschnikow',m4:'M4',awp:'AWP'}
 const mode=leg=>leg%2?'Statisch':'Bewegt'
 const roundLabel=leg=>titles[weapon(Math.ceil(leg/2),self()?.side)]+' · '+mode(leg)
 const sides=document.querySelectorAll('[data-side]')
+const modes=modeControls(send)
 const mapButtons=Object.entries(mapChoices).map(([key,title])=>{
   const button=document.createElement('button')
   button.dataset.map=key
@@ -90,6 +94,8 @@ function updatePadKeys(){
     menu('removeBot')+' letzten Bot entfernen · '+menu('start')+' Spiel starten'
   $('padMenuAdjust').textContent='− '+menu('slower')+' · '+menu('faster')+' +'
   $('mapHint').dataset.button=menu('map')
+  $('modeHint').dataset.button=menu('mode')
+  modes.rules.setPad(menu)
   if(state?.phase==='lobby')mapHint()
   $('padShoot').textContent=play('shoot')
   $('padZoom').textContent=' · '+play('zoom')+' Zoom'
@@ -115,6 +121,16 @@ window.addEventListener('lancade-keys',updateKeys)
 function send(data){
   if(connected&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(data))
 }
+function shareAim(t){
+  if(t-aimSentAt<60||socket.bufferedAmount>16384||!document.hasFocus())return
+  const point=range.firstPerson||swipe?range.centerAim:cursor&&range.point(t,cursor)
+  if(!point)return
+  const x=Math.round(point.x*10000)/10000,y=Math.round(point.y*10000)/10000
+  if(lastAim?.x===x&&lastAim.y===y&&t-aimSentAt<350)return
+  send({type:'aim',roundId:state.roundId,leg:state.leg,x,y})
+  lastAim={x,y}
+  aimSentAt=t
+}
 for(const button of sides)button.onclick=()=>{
   const side=button.dataset.side
   save('side',side)
@@ -123,6 +139,7 @@ for(const button of sides)button.onclick=()=>{
 function mapHint(){
   const hint=$('mapHint')
   hint.textContent=id!==state.hostId?'Der Host wählt':$('padSetup').hidden?'':hint.dataset.button+' · Karte wechseln'
+  $('modeHint').textContent=id!==state.hostId?'Der Host wählt':$('padSetup').hidden?'':$('modeHint').dataset.button+' · Modus wechseln'
 }
 $('addBot').onclick=()=>send({type:'bot',level:Number($('botLevel').value)})
 function bindSpeed(key,slider,number,initial){
@@ -199,6 +216,7 @@ function release(){
   if(range.locked)document.exitPointerLock()
 }
 document.addEventListener('pointerlockchange',()=>{
+  cursor=null
   range.keyboard=false
   range.down.clear();range.shooting=false
   if(!range.locked)range.yaw=range.pitch=0
@@ -210,6 +228,7 @@ document.addEventListener('mousemove',e=>{
   range.mouse(e)
 })
 window.addEventListener('blur',()=>{
+  cursor=null
   readPad(null,null)
   range.down.clear();range.shooting=false;swipe=null
   tune(false)
@@ -231,17 +250,26 @@ function shoot(event){
   if(!connected||state?.phase!=='running'||state.nextStageAt)return
   const p=self(),now=estimate(),t=performance.now()
   if(!p||t<range.nextShot||now<Math.max(missUntil,p.cooldownUntil))return
-  const point=range.point(t,event)
+  let point=range.point(t,event)
   if(!point)return
+  const extra=contains(paintedExtra,point,sizeOf(paintedExtra,p,now))
+  const target=extra?paintedExtra:paintedTarget
+  if(!extra&&!range.firstPerson&&effect(p,'magnet',now)&&contains(target,point,1.55)){
+    point={x:point.x+(target.x-point.x)*.36,y:point.y+(target.y-point.y)*.36}
+  }
   range.nextShot=t+cooldown(state.stage,p.side)
   range.fire(t,gun())
   music.effect('shoot',gun())
   // Match a moving plate to the actual frame the player saw. Never transfer
   // a click to a different target received between two animation frames.
-  send({type:'shoot',roundId:state.roundId,targetId:paintedTarget?.id??null,
-    aimAt:paintedTarget?.motion?paintedAt:undefined,...point})
+  send({type:'shoot',roundId:state.roundId,targetId:target?.id??null,
+    aimAt:target?.motion?paintedAt:undefined,...point})
 }
 let swipe
+$('range').addEventListener('pointermove',e=>{
+  if(e.isPrimary&&e.pointerType!=='touch'&&!range.firstPerson)cursor={clientX:e.clientX,clientY:e.clientY}
+})
+$('range').addEventListener('pointerleave',()=>{cursor=null})
 $('range').addEventListener('pointerdown',e=>{
   if(!e.isPrimary||!active(state)||!self())return
   e.preventDefault()
@@ -307,6 +335,7 @@ function feedback(message,kind='',ms=1600){
 }
 function results(){
   const host=id===state.hostId
+  const unit=state.mode==='classic'?'Treffer':'Punkte'
   const byId=new Map(state.players.map(p=>[p.id,p]))
   const rows=state.places.flatMap((group,index)=>group.map(key=>{
     const p=byId.get(key)
@@ -315,16 +344,17 @@ function results(){
       values:[wins,best(p.bestMs),p.score]}
   }))
   podium.present({report:state.report,rows,host,session:state.session,canAdvance:host||!!self(),send,
-    columns:['Siege','Bestzeit','Treffer'],meta:'6 Runden',again:host&&$('start').onclick,
+    columns:['Siege','Bestzeit',unit],meta:MODES[state.mode].name+' · 6 Runden',again:host&&$('start').onclick,
     back:host&&(()=>send({type:'lobby'})),backLabel:'Zum Schießstand',
-    description:'Alle Treffer aus sechs Runden zählen. Bei Gleichstand wird der Platz geteilt. Ehrentitel geben keine Zusatzpunkte.',
-    stats:box=>box.append(statistics(['Platz','Name','Seite','Rundensiege','Bestzeit','Treffer'],[
+    description:'Alle '+unit+' aus sechs Runden zählen. Bei Gleichstand wird der Platz geteilt. Ehrentitel geben keine Zusatzpunkte.',
+    stats:box=>box.append(statistics(['Platz','Name','Seite','Rundensiege','Bestzeit',unit],[
       ...rows.map(r=>({values:[r.rank,r.name,byId.get(r.id).side.toUpperCase(),...r.values]})),
       ...state.players.filter(p=>p.dnf).map(p=>({values:['–',p.name,p.side.toUpperCase(),'Aufgegeben',best(p.bestMs),p.score]}))
     ]))})
 }
 function panel(){
   const players=state.players, viewer=!self(), host=id===state.hostId
+  modes.show(state.mode,host,state.custom)
   for(const button of mapButtons){
     button.disabled=!host
     button.setAttribute('aria-pressed',String(button.dataset.map===state.map))
@@ -382,18 +412,19 @@ function standings(){
   const sorted=valid.slice().sort((a,b)=>b.kills-a.kills||b.score-a.score)
   const shown=sorted.slice(0,4)
   if(self()&&!shown.includes(self()))shown[3]=self()
-  const key=shown.map(p=>[p.id,p.name,p.kills,p.score,p.side].join('/')).join(',')
+  const key=state.goal+':'+shown.map(p=>[p.id,p.name,p.kills,p.score,p.side,p.ink].join('/')).join(',')
   if(previousList===key)return
   previousList=key
   $('standings').replaceChildren()
   for(const p of shown){
     const row=document.createElement('div')
     row.className=p.side+(p.id===id?' me':'')
+    row.style.borderLeftColor=p.ink
     const name=document.createElement('span')
     name.textContent=p.name+' · '+p.side.toUpperCase()
     party.portrait(name,p.id)
     const points=document.createElement('b')
-    points.textContent=p.kills+'/3'
+    points.textContent=p.kills+'/'+state.goal
     row.append(name,points)
     $('standings').append(row)
   }
@@ -401,11 +432,13 @@ function standings(){
 function snapshot(next){
   const prev=state
   state=next
+  for(const p of state.players)p.ink=party.playerInk?.(p.color)??p.color
   if(state.map!==prev?.map)$('viewport').dataset.scene=state.map
   received=performance.now()
   if(active(state)&&(state.roundId!==prev?.roundId||state.leg!==prev?.leg)){
     practice.stop()
-    paintedTarget=null
+    paintedTarget=paintedExtra=null
+    lastAim=null;aimSentAt=-Infinity
     missUntil=0;lastCount=null
     swipe=null
     const keepKeyboard=range.keyboard&&prev?.roundId===state.roundId
@@ -418,6 +451,7 @@ function snapshot(next){
     else feedback(state.leg===1?'':roundLabel(state.leg),'hit',650)
   }
   if(state.phase!==prev?.phase||state.leg!==prev?.leg){
+    if(state.phase!=='lobby')modes.rules.close()
     document.body.classList.toggle('playing',active(state))
     $('poster').hidden=$('panel').hidden=active(state)
     $('gameplay').hidden=!active(state)
@@ -439,15 +473,19 @@ function snapshot(next){
   }else if(prev?.target&&state.number!==prev.number)feedback('Zeit vorbei', 'miss',640)
   const hit=state.lastHit
   if(hit&&prev?.lastHit?.id!==hit.id&&state.now-hit.at<800){
+    range.impacts.push(hit)
     const mine=id===hit.playerId
     const name=state.players.find(p=>p.id===hit.playerId)?.name
     if(mine)range.lastHit=performance.now()
     music.effect(mine?'hit':'rival')
-    feedback((mine?'Treffer!':name+' trifft!')+'  +1  ·  '+best(hit.ms),mine?'hit':'',1200)
+    if(hit.item){
+      const points=hit.points?' '+(hit.points>0?'+':'')+hit.points:''
+      const result=ITEMS[hit.kind].name+points+(hit.self?' · Pech!':'')
+      feedback((mine?'Du':name)+' · '+result,hit.points<0||hit.self?'miss':'hit',1250)
+    }else feedback((mine?'Treffer!':name+' trifft!')+'  +1  ·  '+best(hit.ms),mine?'hit':'',1200)
   }
   const p=self(), valid=state.players.filter(q=>!q.dnf)
   setText($('metres'),state.target?state.target.depth+' m':'')
-  $('change').hidden=!state.nextStageAt
   if(state.nextStageAt&&state.nextStageAt!==prev?.nextStageAt){
     const winner=state.players.find(q=>q.id===state.winners[state.leg-1])
     const result=winner?winner.name+' gewinnt Runde '+state.leg:'Runde '+state.leg+' vorbei'
@@ -455,11 +493,13 @@ function snapshot(next){
     nextRound.textContent=state.leg<6?roundLabel(state.leg+1):'Zur Auswertung'
     if(state.nextMap)nextRound.textContent=maps[state.nextMap]+' · '+nextRound.textContent
     $('change').replaceChildren(result,nextRound)
+    if(state.unlock)announceUnlock($('change'),state.unlock,state.mode,state.custom)
   }
   setText($('number'),state.leg)
   setText($('mode'),mode(state.leg))
   $('mode').classList.toggle('moving',state.leg%2===0)
-  setText($('scoreLabel'),p?'Kills':'Spitze')
+  setText($('scoreLabel'),p?(state.mode==='classic'?'Kills':'Punkte'):'Spitze')
+  setText($('goal'),'/'+state.goal)
   setText($('score'),p?.kills??Math.max(0,...valid.map(q=>q.kills)))
   setText($('rank'),p?valid.filter(q=>q.score>p.score).length+1:'–')
   setText($('field'),'/'+valid.length)
@@ -480,7 +520,10 @@ function controller(t){
   if($('padSetup').hidden!==!pad){
     document.body.classList.toggle('padConnected',!!pad)
     $('padSetup').hidden=!pad
-    if(state?.phase==='lobby')mapHint()
+    if(state?.phase==='lobby'){
+      mapHint()
+      modes.rules.show(state.custom,id===state.hostId)
+    }
     $('padSettings').hidden=!pad
     $('inputHelp').hidden=!!pad
     practice.reset(!!pad)
@@ -488,11 +531,13 @@ function controller(t){
   }
   if(!focused||!pad)return
   const {hit}=pad
+  if(mode==='lobby'&&modes.rules.controller(hit))return
   if(pad.adjust)padSpeed(range.padSensitivity+pad.adjust/10)
   if(mode==='lobby'){
     practice.stick(pad,t)
     if(hit('left')||hit('right'))sides[hit('right')?1:0].click()
     if(id!==state.hostId)return
+    if(hit('mode'))modes.next(state.mode)
     if(hit('map')){
       const current=mapButtons.findIndex(button=>button.dataset.map===state.map)
       mapButtons[(current+1)%mapButtons.length].click()
@@ -529,6 +574,9 @@ function render(t){
   const pad=controller(t)
   if(document.hidden||!active(state)||!connected)return
   const p=self(),now=estimate(),countdown=state.phase==='countdown'
+  effectTimers(p,now)
+  // Give the winning hit a moment at the centre before showing the round result.
+  $('change').hidden=!state.nextStageAt||now-state.lastHit?.at<520
   const lock=Math.max(p?.cooldownUntil??0,missUntil)-now
   if(t>messageUntil)setText($('feedback'),'')
   const s=Math.ceil(Math.max(0,state.endAt-Math.max(now,state.startAt))/1000)
@@ -545,9 +593,11 @@ function render(t){
   $('weapon').classList.toggle('miss',lock>0)
   setText($('status'),!p?'Zuschauer':titles[gun()]+(lock>0&&state.stage===3?' · Laden':''))
   paintedTarget=targetAt(state.target,now)
+  paintedExtra=state.extra?.until>now?targetAt(state.extra,now):null
   paintedAt=now
-  const frame=paintedTarget===state.target?state:{...state,target:paintedTarget}
+  const frame={...state,target:paintedTarget,extra:paintedExtra,now}
   range.draw(frame,gun(),t,lock>0,id,!p,pad)
+  if(p&&!countdown&&!state.nextStageAt)shareAim(t)
   if(pad?.fire||state.stage===2&&range.firstPerson&&(range.shooting||pad?.automatic))shoot()
 }
 requestAnimationFrame(render)

@@ -27,9 +27,9 @@ test('Turmbau, Eigentum, 50 % Verkauf und Mindestabstand',()=>{
  assert.ok(build(1000,600,0));assert.ok(build(NaN,100,0));assert.ok(build(100,300,0))
  assert.ok(build(850,740,3))
  assert.equal(build(850,740,9),undefined)
- assert.match(build(920,755,7),/170/)
+ assert.match(build(800,755,7),/170/)
  assert.equal(t.buildings.length,0)
- run(b,4)
+ run(b,6)
  assert.ok(t.buildings[0].time)
  run(b,30)
  const tower=t.buildings[0]
@@ -46,8 +46,8 @@ test('Gemeinsame Forschung, Akademie, Händler und sechs Inventarplätze',()=>{
  const b=start(2,{wait:90}),t=b.teams[0],h=t.heroes[0]
  h.gold=t.heroes[1].gold=5000
  const cmd=(type,i,building)=>b.command('h1',{type,i,b:building})
- for(const [i,x,y] of [[13,850,740],[14,750,740],[15,935,740]])assert.equal(b.command(h.id,{type:'build',i,x,y}),undefined)
- run(b,80)
+ for(const [i,x,y] of [[13,850,740],[14,750,740],[15,935,800]])assert.equal(b.command(h.id,{type:'build',i,x,y}),undefined)
+ run(b,185)
  assert.ok(cmd('research',1,1))
  cmd('research',0,1);cmd('research',6,2)
  run(b,60)
@@ -119,7 +119,7 @@ test('Jede Schlachtfeldoption hat eine Erklärung, KI-Stufen steuern Reaktion un
   assert.equal(h.gold+[...t.buildings,...h.buildQueue].reduce((n,a)=>n+a.paid,0),460)
   h.gold=2500
  }
- run(b,220)
+ run(b,400)
  assert.deepEqual(b.teams.map(t=>t.tech[3]),[false,false,true])
 })
 test('Nur Host ändert Regeln, Teams oder KI, Gast behält Sitz nach Reconnect',()=>{

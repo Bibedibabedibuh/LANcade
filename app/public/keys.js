@@ -17,11 +17,12 @@
     rohrkrepierer:{left:['Fahren links','KeyA'],right:['Fahren rechts','KeyD'],aimL:['Rohr gegen Uhrzeigersinn','ArrowLeft'],aimR:['Rohr im Uhrzeigersinn','ArrowRight'],
       more:['Mehr Kraft','KeyW','ArrowUp'],less:['Weniger Kraft','KeyS','ArrowDown'],fire:['Laden und feuern','Mouse0','KeyJ'],shield:['Druckschild','Mouse2','KeyK'],
       jump:['Drucksprung','Space'],prev:['Vorige Waffe','KeyQ'],next:['Nächste Waffe','KeyE'],ranks:['Rangliste','Tab'],
-      home:['Panzer zentrieren','KeyC'],fit:['Gesamte Karte','KeyF'],
+      home:['Panzer zentrieren','KeyC'],fit:['Gesamte Karte','KeyF'],tanks:['Alle Panzer zeigen','Mouse1'],
       ...Object.fromEntries(['Kesselbolzen','Maulwurf','Drilling','Pfuschfix','Zusatzwaffe'].map((name,i)=>['w'+i,[name,'Digit'+(i+1)]]))},
     rohrkrepiererMenu:{start:['Starten / Weiter','KeyS'],add:['KI hinzufügen','KeyB'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
-    rohrkrepiererWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab'],home:['Panzer zentrieren','KeyC'],fit:['Gesamte Karte','KeyF']},
+    rohrkrepiererWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab'],home:['Panzer zentrieren','KeyC'],fit:['Gesamte Karte','KeyF'],tanks:['Alle Panzer zeigen','Mouse1']},
     rtminigolf:{left:['Nach links drehen','KeyA','ArrowLeft'],right:['Nach rechts drehen','KeyD','ArrowRight'],
+      place:['Ball versetzen (halten)','KeyF'],
       up:['Stärker','KeyW','ArrowUp'],down:['Schwächer','KeyS','ArrowDown'],fine:['Feinjustierung','ShiftLeft','ShiftRight'],
       shot:['Schlagen','Space'],cancel:['Abbrechen','KeyX'],ranks:['Rangliste','Tab']},
     tauziehen:{pull:['Ziehen','Space']},
@@ -97,6 +98,7 @@
     rohrkrepiererMenu:{...menuNavigation,add:['KI hinzufügen','Pad3']},
     rohrkrepiererWatch:{left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8'],home:['Panzer zentrieren','Pad1'],fit:['Gesamte Karte','Pad3']},
     rtminigolf:{...padDirections,shot:['Schlagen','Pad0'],cancel:['Abbrechen','Pad1'],
+      place:['Ball versetzen (halten)','Pad3'],
       fine:['Feinjustierung','Pad6'],ranks:['Rangliste','Pad8'],options:['Optionen','Pad9']},
     rtminigolfMenu:menuNavigation,
     tauziehen:{pull:['Ziehen','Pad0']},
@@ -128,7 +130,8 @@
       left:['Team CT','Pad14'],right:['Team T','Pad15'],up:['Vorherige KI-Stufe','Pad12'],down:['Nächste KI-Stufe','Pad13'],
       addBot:['KI hinzufügen','Pad2'],removeBot:['KI entfernen','Pad3'],start:['Spiel starten','Pad9'],
       slower:['Empfindlichkeit senken','Pad4'],faster:['Empfindlichkeit erhöhen','Pad5'],
-      shoot:['Fadenkreuz zentrieren','Pad0','Pad7'],map:['Karte wechseln','Pad1'],
+      shoot:['Fadenkreuz zentrieren','Pad0','Pad7'],map:['Karte wechseln','Pad1'],mode:['Spielmodus wechseln','Pad6'],
+      rules:['Eigene Regeln öffnen oder übernehmen','Pad11'],
       aimLeft:aimDirections.left,aimRight:aimDirections.right,aimUp:aimDirections.up,aimDown:aimDirections.down
     },
     aimgottReport:{
@@ -329,7 +332,7 @@
         for(const code of base[id].filter(Boolean))seen.add(code)
         continue
       }
-      if(table===games&&!pair&&['castle','thronewars','kickring','galoppWatch','toyboxtnt'].includes(game)){
+      if(table===games&&!pair&&['castle','thronewars','kickring','galoppWatch','toyboxtnt','rohrkrepierer','rohrkrepiererWatch'].includes(game)){
         const reserved=new Set(Object.values(saved).flat())
         const free=[...base[id],'KeyG','KeyT','KeyU','KeyV','KeyI','KeyP','KeyO','KeyM','KeyN','KeyJ','KeyL',
           ...Object.keys(names).filter(k=>!k.startsWith('Mouse'))].filter(k=>k&&!seen.has(k)&&!reserved.has(k))
@@ -616,4 +619,3 @@
     notify()
   }}
 })()
-

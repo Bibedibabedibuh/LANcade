@@ -210,11 +210,23 @@ test('protection, reserves, delayed bands and unavoidable closure',()=>{
   grant(s,p,'heart');grant(s,p,'suit');grant(s,p,'life');assert.equal(p.lives,1)
   grant(s,p,'refill');grant(s,p,'time');assert.equal(finale(s),95*RATE)
   s.fire.set(k,{until:300,sources:[]});tick(s)
-  assert(p.heart);run(s,239);assert(!p.heart);assert.equal(p.lives,2)
+  const impacts=()=>s.events.filter(e=>e.kind==='hit').map(e=>[e.slot,e.t])
+  assert(p.heart);run(s,238);assert.deepEqual(impacts(),[])
+  tick(s);assert(!p.heart);assert.equal(p.lives,2)
+  assert.deepEqual(impacts(),[[p.slot,240]])
   run(s,45);assert.equal(p.lives,1);assert.notEqual(cell(s,p),k);assert(p.alive)
+  assert.deepEqual(impacts(),[[p.slot,240],[p.slot,285]])
   p.x=0;p.y=0;s.t=finale(s)+88;grant(s,p,'suit')
   tick(s);assert(p.alive);assert.equal(s.grid[0],'.')
   tick(s);assert.equal(s.grid[0],'X');assert(!p.alive)
+})
+test('one impact per victim for a simultaneous blast, including the last hit',()=>{
+  const s=setup(),[p,q]=s.players
+  Object.assign(p,{x:2,y:2});Object.assign(q,{x:6,y:4})
+  s.bombs=[at(s,1,2),at(s,2,1)].map(k=>({k,at:1,owner:q.slot,range:2}))
+  tick(s)
+  assert.equal(s.phase,'pause')
+  assert.deepEqual(view(s).events.filter(e=>e.kind==='hit'),[{kind:'hit',slot:p.slot,t:1}])
 })
 test('duplicate, late and previous round inputs cannot plant bombs',()=>{
   const s=setup(),p=s.players[0],m={seed:s.seed,round:1,tick:0,seq:4,dir:2,bomb:true}
@@ -259,6 +271,8 @@ test('12 human sockets, read-only viewer, replacement, stale input, exactly one 
   peers[0].input({type:'start'});assert.equal(viewer.state.players.length,12)
   peers[3].close();const back=open(people[3])
   assert.equal(back.value.state.players[3].online,true)
+    room.updateUser({...people[3],name:'Mira vom Dashboard'})
+    assert.equal(back.value.state.players[3].name,'Mira vom Dashboard')
   const msg={type:'input',seq:1,tick:0,round:1,seed:viewer.state.seed,dir:-1,bomb:true}
   now=3000
   peers[3].input(msg);peers[0].input(msg)

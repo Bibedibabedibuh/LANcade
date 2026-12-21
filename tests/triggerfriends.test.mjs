@@ -20,8 +20,8 @@ function give(p,k,ammo=weapons[k].mag,stock=weapons[k].stock){
 }
 test('Alle drei Grundrisse sperren die volle Zielbreite, auch ohne Türen und Kisten',()=>{
   let rays=0
-  for(const w of [32,48,64]){
-    const map=workshop(w),fixed=solids(map,-1,3)
+  for(const arena of [0,1,2])for(const w of [48,60,72]){
+    const map=workshop(w,arena),fixed=solids(map,-1,-1)
     for(const [x,y] of map.starts){
       assert(fits(solids(map),x,y))
       for(const [u,v] of map.starts){
@@ -35,7 +35,7 @@ test('Alle drei Grundrisse sperren die volle Zielbreite, auch ohne Türen und Ki
       }
     }
   }
-  assert.equal(rays,20200)
+  assert.equal(rays,60600)
   for(let n=2;n<=12;n++){
     const s=game(n)
     assert.equal(s.map.W,widthFor(n))
@@ -47,6 +47,7 @@ test('Kamera hält beim Ausweichen, scrollt in beiden Achsen und stoppt an allen
     const {map}=game(n),p={x:map.W/2,y:map.H/2}
     assert.deepEqual(follow(map,null),{x:0,y:0,w:map.W,h:map.H})
     const start=follow(map,p,null,touch)
+    assert.equal(start.w*start.h,map.W*map.H/4)
     assert.deepEqual(follow(map,{x:p.x+1,y:p.y-1},start,touch),start)
     let view=start
     for(const dir of [1,-1]){
@@ -67,8 +68,8 @@ test('Kamera hält beim Ausweichen, scrollt in beiden Achsen und stoppt an allen
   }
 })
 test('Startpunkte, Außenwege und alle Waffenplatten sind miteinander verbunden',()=>{
-  for(const [n,W] of [[2,32],[5,48],[9,64]]){
-    const s=game(n),nav=navigation(s),cost=nav.route(s.pads[0])
+  for(const arena of [0,1,2])for(const [n,W] of [[2,48],[5,60],[9,72]]){
+    const s=match(lineup(n),875,arena),nav=navigation(s),cost=nav.route(s.pads[0])
     assert.deepEqual([s.map.W,s.map.H],[W,W/2])
     assert(s.map.crates.length<=31)
     for(const {x,y} of [...s.pads,...s.map.starts.map(([x,y])=>({x,y})),
@@ -81,7 +82,7 @@ test('Startpunkte, Außenwege und alle Waffenplatten sind miteinander verbunden'
 test('Nahlicht und Kegel enden an Wänden, Ecken, Pfeilern, Kisten und Türen',()=>{
   const s=game(),[a,b]=s.players
   function check(x,y,u,v,expected){
-    x+=4;y+=2;u+=4;v+=2
+    x+=12;y+=6;u+=12;v+=6
     place(a,x,y,Math.atan2(v-y,u-x));place(b,u,v)
     assert.equal(sees(s.blocks,a,b),expected)
     const row=view(s,a).players[1]
@@ -97,12 +98,12 @@ test('Nahlicht und Kegel enden an Wänden, Ecken, Pfeilern, Kisten und Türen',(
   check(6,7.3,6,9.5,false)
   check(6,5.5,9,5.5,true)
   a.a=Math.PI;assert(!sees(s.blocks,a,b))
-  b.x=11.8;assert(sees(s.blocks,a,b))
+  b.x=19.8;assert(sees(s.blocks,a,b))
   place(a,1,1);place(b,13,1);assert(!sees(s.blocks,a,b))
 })
 test('Gegner hinter Wänden senden weder Waffensignale noch Schusspositionen',()=>{
   const s=game(),[a,b]=s.players
-  place(a,6.2,7);place(b,8.4,7,Math.PI)
+  place(a,14.2,11);place(b,16.4,11,Math.PI)
   command(s,b,{fire:true});tick(s)
   assert(view(s).events.length&&view(s).shots.length)
   assert.deepEqual(view(s,a).events,[])
@@ -111,14 +112,14 @@ test('Gegner hinter Wänden senden weder Waffensignale noch Schusspositionen',()
 })
 test('Klapptür stoppt Beschuss, öffnet bei Annäherung und schließt wieder',()=>{
   const s=game(),[a,b]=s.players
-  place(a,10,9.2,Math.PI/2);place(b,10,11.7)
+  place(a,18,13.2,Math.PI/2);place(b,18,15.7)
   command(s,a,{fire:true});tick(s);command(s,a);run(s,10)
   assert.equal(b.hp,100);assert.equal(s.open,0)
-  place(a,10,9.7,Math.PI/2);tick(s)
+  place(a,18,13.7,Math.PI/2);tick(s)
   assert(s.open&1);assert(clear(s.blocks,a,b))
   command(s,a,{fire:true});tick(s);command(s,a);run(s,10)
   assert.equal(b.hp,80)
-  place(a,10,8.75);run(s,37);assert.equal(s.open,0)
+  place(a,18,12.75);run(s,37);assert.equal(s.open,0)
 })
 test('Veraltete, doppelte, ungültige und nach dem Wiedereinstieg verspätete Eingaben',()=>{
   const s=game(),p=s.players[0]
@@ -129,10 +130,10 @@ test('Veraltete, doppelte, ungültige und nach dem Wiedereinstieg verspätete Ei
 })
 test('Rutschen stoppt an Wänden, hat 66 Schritte Erholung und keinen Schutz',()=>{
   const s=game(),[p,b]=s.players
-  place(p,5.3,7);place(b,5.3,8,-Math.PI/2)
+  place(p,13.3,11);place(b,13.3,12,-Math.PI/2)
   command(s,p,{x:1,action:'slide'});tick(s)
   assert.equal(p.recover-p.sliding,66);assert(p.shield<=s.t)
-  run(s,14);assert(p.x<6.26);assert(fits(s.blocks,p.x,p.y))
+  run(s,14);assert(p.x<14.26);assert(fits(s.blocks,p.x,p.y))
   command(s,p,{x:-1,action:'slide'});tick(s)
   assert.equal(p.slides,1);run(s,64)
   command(s,p,{x:-1,action:'slide'});tick(s);assert.equal(p.slides,2)
@@ -148,7 +149,7 @@ test('Zeitgleiche Abschüsse bei 19, Gleichstand und Platzlücke',()=>{
 })
 test('Kapsel, Selbsttreffer, sicherer Spawn, Schutz endet mit erstem Schuss',()=>{
   const s=game(),[a,b]=s.players
-  place(a,6.24,7);place(b,22,6.5)
+  place(a,14.24,11);place(b,30,10.5)
   give(a,4,1,0);command(s,a,{fire:true});tick(s);command(s,a)
   assert.equal(a.slotGun,0);run(s,53);assert(a.alive)
   tick(s);assert(!a.alive);assert.equal(a.score,-1);assert.equal(a.deaths,1)
@@ -181,8 +182,8 @@ test('Hitscan trifft im Schusstakt nur das erste Ziel, Erbsen brauchen Flugzeit'
 test('Hitscan und Leuchtspur enden an Wänden und geschlossenen Türen',()=>{
   for(const k of [1,2])for(const door of [false,true]){
     const s=game(),[a,b]=s.players
-    if(door){place(a,10,9,Math.PI/2);place(b,10,12)}
-    else {place(a,5,7);place(b,9,7)}
+    if(door){place(a,18,13,Math.PI/2);place(b,18,16)}
+    else {place(a,13,11);place(b,17,11)}
     give(a,k);command(s,a,{fire:true});tick(s)
     assert.equal(b.hp,100);assert.equal(s.shots.length,0)
     assert.equal(view(s,b).events.filter(e=>e[2]==='ray').length,0)
@@ -191,7 +192,7 @@ test('Hitscan und Leuchtspur enden an Wänden und geschlossenen Türen',()=>{
 })
 test('Geöffnete Tür lässt Hitscan durch, beide tödlichen Treffer zählen im selben Schritt',()=>{
   const s=game(),[a,b]=s.players
-  place(a,10,9.7,Math.PI/2);place(b,10,11.4,-Math.PI/2)
+  place(a,18,13.7,Math.PI/2);place(b,18,15.4,-Math.PI/2)
   for(const p of [a,b]){
     give(p,2);p.hp=9
     command(s,p,{fire:true})
@@ -205,7 +206,7 @@ test('Geöffnete Tür lässt Hitscan durch, beide tödlichen Treffer zählen im 
 })
 test('Hitscan endet auch beim zerbrechenden Hindernis, der nächste Schuss kommt durch',()=>{
   const s=game(),[p,b]=s.players
-  place(p,11,6,Math.PI);place(b,24,12)
+  place(p,19,10,Math.PI);place(b,32,16)
   give(p,2);s.boxes[1]=9
   command(s,p,{fire:true});tick(s)
   assert(s.broken&2);assert.equal(s.boxes[0],40)
@@ -226,9 +227,9 @@ test('Alle sechs Waffen treffen. Flummi springt nur einmal und kann den Schütze
 })
 test('Kiste zerbricht, Pistole lädt nach, beim Waffenwechsel läuft keine doppelte Ladung',()=>{
   const s=game(),[p,b]=s.players
-  place(p,8,8,-Math.PI/2);place(b,24,12)
+  place(p,16,12,-Math.PI/2);place(b,32,16)
   command(s,p,{fire:true});run(s,24)
-  assert(s.broken&1);assert(fits(s.blocks,8,6))
+  assert(s.broken&1);assert(fits(s.blocks,16,10))
   command(s,p,{action:'reload'});tick(s);assert(p.loading>s.t)
   give(p,2,1,0);command(s,p,{action:'swap'});tick(s);assert.equal(p.loading,0)
   command(s,p,{action:'reload'});run(s,53);assert.equal(p.bag[0].ammo,10)
@@ -251,18 +252,18 @@ test('Inventar behält die Pistole, tauscht erst nach 0,35 s und fällt bei leer
 })
 test('Nahlicht ignoriert die Blickrichtung, aber nie die Wand. Bots halten sich daran.',()=>{
   const s=game(),[p,b]=s.players
-  place(p,6.25,7,0);p.level=2
-  place(b,7.8,7,Math.PI)
+  place(p,14.25,11,0);p.level=2
+  place(b,15.8,11,Math.PI)
   tick(s);assert.equal(p.brain.target,null)
-  place(p,6.25,7,0);place(b,5,7,Math.PI)
+  place(p,14.25,11,0);place(b,13,11,Math.PI)
   p.brain.next=0;tick(s)
   assert.equal(p.brain.target,b.slot);assert.equal(p.lastShot,-100)
 })
 test('Vollständige Partien gegen Bots mit realen Eingabegrenzen und Limit',()=>{
-  for(const n of [2,6,12]){
+  for(const arena of [0,1,2])for(const n of [2,6,12]){
     const roster=lineup(n)
     roster.slice(1).forEach((v,i)=>v.level=i%3)
-    const s=match(roster,54)
+    const s=match(roster,54,arena)
     let bytes=0,count=0
     while(s.phase==='play'){
       tick(s)
@@ -289,9 +290,16 @@ test('Raumwechsel, Wiederverbindung, expliziter Abbruch, keine doppelten Ergebni
   const room=createGame({host,clock:()=>now,onResult:r=>results.push(r)})
   try{
     room.connect(a,host);room.connect(b,user)
+    b.cmd({type:'arena',arena:2});assert.equal(a.last.state.arena,0)
+    a.cmd({type:'arena',arena:1});assert.equal(b.last.state.arena,1)
+    for(const arena of [3,-1,'2',1.2]){
+      a.cmd({type:'arena',arena});assert.equal(b.last.state.arena,1)
+    }
     b.cmd({type:'start'});assert.equal(room.status().phase,'lobby')
     a.cmd({type:'start'});assert.equal(room.status().phase,'running')
+    a.cmd({type:'arena',arena:2})
     b.close();const c=new Socket();room.connect(c,user)
+    assert.equal(c.last.state.arena,1)
     assert.equal(room.status().count,2);assert(c.last.state.players[1].alive)
     room.leave(user);now=5000;a.cmd({type:'input'});a.cmd({type:'input'})
     assert.equal(results.length,1);assert.deepEqual(results[0].dnfIds,[user.id])

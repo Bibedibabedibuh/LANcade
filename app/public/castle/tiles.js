@@ -18,7 +18,7 @@ function samples(lines,cols,rows){
 }
 function river({W,H}){
  return Array.from({length:Math.ceil((H>W?W:H)/19)+2},(_,i)=>{
-  const offset=Math.sin(i*.27)*92+Math.cos(i*.9)*11
+  const offset=Math.sin(i*.205)*106+Math.cos(i*.431)*18
   return H>W?{x:i*19,y:H*.41+offset}:{x:W*.19+offset,y:i*19}
  })
 }
@@ -36,7 +36,7 @@ export function tileMap(map,land){
   const type={variant:Math.floor(rnd()*24)}
   if(Math.min(...road)<52)type.road=Math.max(...road)<=32?[0,0,0,0]:road
   if(link&&Math.min(...link)<50)type.link=link
-  if(water&&Math.min(...water)<34&&(!type.road||type.road.some(Boolean)))type.water=water
+  if(water&&Math.min(...water)<46&&(!type.road||type.road.some(Boolean)))type.water=water
   const edge=type.road?.some(Boolean)||type.link||type.water
   if(edge)type.variant%=2
   const key=[type.variant,type.road,type.link,type.water].join('|')
@@ -60,21 +60,26 @@ function paintTile(data,stride,origin,type,palette,land){
   return ch(16)<<16|ch(8)<<8|ch(0)
  }
  const pixels=new Uint32Array(P*P).fill(grass)
- for(let j=0;j<20;j++){
-  const u=rnd()*P,v=rnd()*P,r=1+rnd()*6,tint=j%2?dark:mid
+ // Low clusters of grass with lit blades, dark roots and occasional flowers.
+ for(let j=0;j<9;j++){
+  const u=rnd()*P,v=rnd()*P,r=3+rnd()*7,tint=j%2?dark:mid
   for(let y=0;y<P;y++)for(let x=0;x<P;x++){
-   const d=((x-u)**2+(y-v)**2*2)/r**2,k=y*P+x
-   if(d<1)pixels[k]=mix(pixels[k],tint,(1-d)*.37)
+   const k=y*P+x,d=((x-u)**2+(y-v)**2*2)/r**2
+   if(d<1)pixels[k]=mix(pixels[k],tint,d<.45?.24:.12)
   }
  }
- for(let j=0;j<21;j++){
-  const x=1+Math.floor(rnd()*12),y=2+Math.floor(rnd()*14),k=y*P+x
-  const col=mix(grass,rnd()<.48?dark:mid,.7)
-  pixels[k]=pixels[k+1]=col
-  if(j<2){
-   pixels[k-P]=pixels[k+2-P]=mid;pixels[k-2*P]=high
-   pixels[k+2]=pixels[k+3]=dark
-  }
+ for(let j=0;j<12;j++){
+  const x=1+Math.floor(rnd()*12),y=3+Math.floor(rnd()*12),k=y*P+x
+  const shade=mix(grass,dark,.72),leaf=mix(grass,mid,.85)
+  pixels[k]=pixels[k+1]=shade
+  if(j<3){
+   pixels[k-1-P]=pixels[k+1-P]=pixels[k+2-P]=leaf
+   pixels[k-P]=pixels[k-2*P]=mid
+   pixels[k+2-2*P]=mix(mid,high,.38)
+   if(land===0&&type.variant%8===0&&j===0){
+    pixels[k-2*P]=0xffdd66;pixels[k-3*P]=pixels[k-2*P+1]=0xfff1b1
+   }
+  }else if(j%2)pixels[k-P]=leaf
  }
  for(let y=0;y<P;y++)for(let x=0;x<P;x++){
   const u=(x+.5)/P,v=(y+.5)/P,noise=rnd()
@@ -91,8 +96,20 @@ function paintTile(data,stride,origin,type,palette,land){
    }else col=mix(road,noise<.49?border:light,Math.abs(noise-.49)*.63)
   }else if(l<49){
    col=l>44?dark:l>38||y%8===0?0x426371:y%8===1?0xb9d1c9:0x71919a
-  }else if(w<32){
-   col=w>28?dark:w>24?border:mix(water,shine,noise>.975?.85:noise*.12+(w<11?.2:0))
+  }else if(w<43){
+   const bank=w+noise*2,foam=land?shine:0x9ee2db
+   const shallow=land?mix(water,shine,.42):0x40b5ae
+   const deep=land?mix(water,0x510f26,.45):0x174579
+   if(bank>41)col=mix(dark,grass,noise*.5)
+   else if(bank>35){
+    const seam=(x+Math.floor(y/3)*3)%7===0||y%4===0
+    col=seam?mix(border,dark,.5):mix(border,light,y%4===1?.83:.35+noise*.2)
+   }else if(bank>32)col=mix(deep,border,.38)
+   else if(bank>29)col=mix(shallow,foam,noise)
+   else{
+    col=bank>20?mix(water,shallow,.77):bank>10?water:mix(deep,water,.52)
+    if((y*7+type.variant)%9<2&&x>3&&x<10&&noise>.22)col=mix(col,foam,.42)
+   }
   }
   const i=4*(origin+y*stride+x)
   data[i]=col>>16;data[i+1]=col>>8&255;data[i+2]=col&255;data[i+3]=255
@@ -108,7 +125,7 @@ export function tileLayer(map,land,palette){
  function wet(x,y){
   if(x<0||y<0||x>=map.W||y>=map.H)return false
   const {water}=types[ids[Math.floor(y/SIZE)*cols+Math.floor(x/SIZE)]]
-  return water&&blend(water,x%SIZE/SIZE,y%SIZE/SIZE)<33
+  return water&&blend(water,x%SIZE/SIZE,y%SIZE/SIZE)<44
  }
  function draw(c,left,top,w,h){
   const x0=Math.max(0,Math.floor(left/SIZE)),x1=Math.min(cols,Math.ceil((left+w)/SIZE))

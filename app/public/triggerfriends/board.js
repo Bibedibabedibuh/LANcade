@@ -1,11 +1,12 @@
 import {aim,follow} from './camera.js'
 import {RATE,workshop,widthFor,weapons,solids,trace,sees,clamp,NEAR,REACH,HALF} from './rules.js'
-import {effects} from './effects.js'
+import {effects,fxReady} from './effects.js'
+import {woodReady,wood,gate,pickup,weapon} from './wood.js'
 
 const sheet=new Image(),tiles=new Image()
 sheet.src='/toyboxtnt/animals.webp'
 tiles.src='/toyboxtnt/tiles.webp'
-export const ready=Promise.all([sheet.decode(),tiles.decode()])
+export const ready=Promise.all([sheet.decode(),tiles.decode(),woodReady,fxReady])
 const tau=Math.PI*2,ink='#101411',cream='#fff5cf',gold='#ffd46b'
 function animal(c,i,x,y,w){
   c.drawImage(sheet,i===10?710:i%4*362,Math.floor(i/4)*362,i===10?383:362,362,x-w/2,y-w/2,w,w)
@@ -31,12 +32,7 @@ function text(c,str,x,y,size,color,limit){
   c.font='900 '+size+'px Arial';c.fillStyle=color;c.textAlign='center';c.textBaseline='middle'
   c.fillText(str,x,y,limit||50)
 }
-function bolt(c,x,y){
-  dot(c,x,y,.144,'#ba722e','#422116')
-  dot(c,x-.02,y-.02,.115,gold)
-  text(c,'×',x,y,.26,ink)
-}
-function beam(c,[x,y,w,h]){
+function beam(c,[x,y,w,h],arena){
   c.save();c.translate(x,y)
   if(h>w){c.rotate(Math.PI/2);[w,h]=[h,w]}
   c.translate(-w/2,-h/2)
@@ -44,12 +40,16 @@ function beam(c,[x,y,w,h]){
   ;['#ffe09c','#b87d3d','#935124','#643213'].forEach((v,i)=>g.addColorStop(i/3,v))
   box(c,.025,.11,w,h,.1,'#29170c')
   box(c,0,0,w,h,.08,g,'#341b0d')
-  box(c,.07,.07,w-.14,h-.15,.05,'#224447','#f6c887',.025)
-  for(let i=0;i<w*5;i++){
-    const u=(i*2.39)%(w-.45)+.17,v=.11+(i*1.41)%.5
-    c.fillStyle=i%3?'#fff5b626':'#56371740';c.fillRect(u,v,.17,.028)
+  c.save()
+  c.beginPath();c.rect(.07,.07,w-.14,h-.15);c.clip()
+  for(let i=0;i<w;i+=3){
+    wood(c,['maple','teal','oak'][arena],i-.4,-.14,3.8,h+.28)
   }
-  for(const u of [.25,w-.25]){box(c,u-.18,.02,.36,.75,.03,g,ink,.02);bolt(c,u,.38)}
+  c.restore()
+  for(const u of [.25,w-.25]){
+    box(c,u-.18,.02,.36,.75,.03,g,ink,.02)
+    wood(c,'bolt',u-.16,.21,.32)
+  }
   c.restore()
 }
 function terrain(canvas,map){
@@ -59,25 +59,51 @@ function terrain(canvas,map){
     c.drawImage(tiles,734,713,405,412,x,y,4.01,3.01)
     c.strokeStyle='#191d1b55';c.lineWidth=.025;c.strokeRect(x,y,4,3)
   }
-  c.fillStyle='#063c3447';c.fillRect(0,0,map.W,map.H)
-  // Painted lanes around the workshop, with brass compass marks at the ends.
+  const {arena,W,H}=map
+  c.fillStyle=['#bc5b15a8','#072f4199','#66422cb0'][arena];c.fillRect(0,0,W,H)
   for(const right of [false,true]){
     c.save()
-    if(right){c.translate(map.W,map.H);c.rotate(Math.PI)}
-    const side=map.W/8
-    c.fillStyle='#15373560';c.fillRect(0,0,side,map.H)
-    c.fillStyle='#f8cb7d66'
-    for(let i=0;i<map.H;i+=1.2)c.fillRect(side-.12,i,.08,.72)
-    for(let i=side;i<map.W-side;i+=1.2)c.fillRect(i,side/2-.12,.72,.08)
-    for(let i=0;i<3;i++){
-      c.beginPath();c.moveTo(.76+i*.5,1.6);c.lineTo(1.02+i*.5,1.2);c.lineTo(.76+i*.5,.8)
-      c.lineWidth=.14;c.strokeStyle='#ffdc8caa';c.stroke()
+    if(right){c.translate(W,H);c.rotate(Math.PI)}
+    if(arena===0){
+      // Painted tile borders and sun inlays along the market streets.
+      c.fillStyle='#ffcb7540';c.fillRect(0,0,12,H)
+      for(let x=.6;x<W;x+=1.2){
+        c.save();c.translate(x,.48);c.rotate(Math.PI/4)
+        c.fillStyle='#55342177';c.fillRect(-.28,-.28,.56,.56)
+        c.fillStyle='#ffdc95bd';c.fillRect(-.16,-.16,.32,.32);c.restore()
+      }
+      const y=H/2
+      for(let i=0;i<12;i++){
+        c.save();c.translate(6,y);c.rotate(i*tau/12)
+        c.fillStyle='#fff0ad75';c.fillRect(-.1,1.9,.2,i%2?.38:.66);c.restore()
+      }
+      ring(c,6,y,1.65,'#fff0ad75',.11)
+    }else if(arena===1){
+      // Loading stripes and arrows in the long bay.
+      c.fillStyle='#1c272f96';c.fillRect(0,0,W/6,H)
+      for(let i=0;i<H;i+=.8){
+        c.save();c.translate(W/6,i);c.rotate(.56)
+        c.fillStyle='#ffbd48b0';c.fillRect(-.52,0,1.04,.34);c.restore()
+      }
+      for(let i=0;i<3;i++){
+        c.beginPath();c.moveTo(1+i*.7,2.4);c.lineTo(1.45+i*.7,1.7);c.lineTo(1+i*.7,1)
+        c.lineWidth=.2;c.strokeStyle='#ffdc8caa';c.stroke()
+      }
+    }else{
+      // Narrow walnut parquet and a green carpet runner.
+      for(let x=0;x<W;x+=.8){
+        c.fillStyle='#240f0859';c.fillRect(x,0,.03,H/2)
+        for(let y=x%3;y<H/2;y+=3)c.fillRect(x,y,.8,.038)
+      }
+      c.fillStyle='#14433fc2';c.fillRect(0,0,W,2.45)
+      c.fillStyle='#f9db9294'
+      for(const y of [.23,.36,2.09,2.22])c.fillRect(0,y,W,.04)
     }
     c.restore()
-    text(c,right?'OST':'WEST',right?map.W-side/2:side/2,right?1.3:map.H-1.3,.68,'#ffe9b695')
+    text(c,right?'OST':'WEST',right?W-2.8:2.8,right?1.3:H-1.3,.68,'#ffe9b695')
   }
   for(const [x,y,w,h,id] of map.rooms){
-    c.fillStyle=['01','03'].includes(id)?'#71421dd1':'#164044c9';c.fillRect(x,y,w,h)
+    c.fillStyle=['#8c3415a8','#183c4dba',id.startsWith('A')?'#275551bb':'#792e2fba'][arena];c.fillRect(x,y,w,h)
     for(let i=.55;i<h;i+=.55){
       c.fillStyle='#100c0857';c.fillRect(x,y+i,w,.04)
       c.fillStyle='#ffd99250';c.fillRect(x,y+i+.04,w,.02)
@@ -94,7 +120,7 @@ function terrain(canvas,map){
     ring(c,x,y,.46,'#ffecaf68',.04)
     text(c,'◇',x,y,.62,'#fff4c475')
   }
-  for(const b of map.beams)beam(c,b)
+  for(const b of map.beams)beam(c,b,map.arena)
   for(const [x,y,r] of map.posts)c.drawImage(tiles,714,85,425,461,x-r,y-r*1.05,r*2,r*2.15)
 }
 function ground(c,base,map,view,broken){
@@ -107,40 +133,24 @@ function ground(c,base,map,view,broken){
 function inside(view,x,y,pad=0){
   return x>=view.x-pad&&x<=view.x+view.w+pad&&y>=view.y-pad&&y<=view.y+view.h+pad
 }
-function drawDoors(c,map,opened,view){
+function drawDoors(c,map,opened,view,own,me,blocks){
   map.doors.forEach(([x,y,w],i)=>{
     if(!inside(view,x,y,w/2))return
-    c.fillStyle=opened[i]>.5?'#98f8ce45':'#421404';c.fillRect(x-w/2,y-.1,w,.2)
-    for(const dir of [-1,1]){
-      c.save();c.translate(x+dir*w/2,y);c.scale(-dir,1);c.rotate(opened[i]*1.21*dir)
-      box(c,0,-.12,w/2,.24,.035,'#c63526',ink)
-      for(let j=.24;j<w/2-.05;j+=.34){
-        c.beginPath();c.moveTo(j-.1,.1);c.lineTo(j+.04,-.1);c.lineWidth=.12;c.strokeStyle=cream;c.stroke()
-      }
-      bolt(c,0,0);c.restore()
-    }
+    // Sample the near face so a closed door can catch the flashlight.
+    const near=me&&{x:clamp(me.x,x-w/2+.1,x+w/2-.1),y:y+Math.sign(me.y-y)*.13}
+    c.save()
+    if(own&&(!me||!sees(blocks,me,near)))c.globalAlpha=.66
+    gate(c,x,y,w,opened[i])
+    c.restore()
   })
 }
-function weapon(c,k){
-  if(k===5){
-    dot(c,0,0,.24,'#c8341d',gold);ring(c,0,0,.14,cream);bolt(c,0,0);return
-  }
-  const color=['#a5e24a','#f04429','#d29242','#60e6ff','#ea5641'][k]
-  const len=[.39,.65,.68,.5,.56][k]
-  box(c,-.16,-.08,.22,.35,.06,'#bf7531',ink)
-  box(c,-.18,-.127,len+.19,.255,.05,'#344e53',ink)
-  box(c,-.17,-.135,.3,.25,.05,color,ink,.025)
-  if(k===1)box(c,.1,-.16,len-.1,.13,.04,color,ink)
-  if(k===2){
-    box(c,.08,.09,.16,.22,.025,gold,ink)
-    for(let i=0;i<4;i++){c.fillStyle=ink;c.fillRect(.22+i*.09,-.13,.05,.22)}
-  }
-  if(k===3){dot(c,.15,0,.21,color,ink);dot(c,.09,-.07,.06,'white')}
-  if(k===4){
-    box(c,-.05,-.19,.6,.38,.04,color,ink)
-    for(let i=0;i<3;i++){c.fillStyle=cream;c.fillRect(.04+i*.17,-.16,.077,.32)}
-  }
-  box(c,len-.04,-.18,.12,.36,.04,gold,ink)
+export function preview(canvas,n,arena){
+  const map=workshop(widthFor(n),arena)
+  terrain(canvas,map)
+  const c=canvas.getContext('2d')
+  for(const [x,y] of map.crates)c.drawImage(tiles,98,90,457,459,x-.51,y-.5,1.02,1.04)
+  for(const [x,y,w] of map.doors)gate(c,x,y,w,0)
+  for(const [x,y,k] of map.plates)pickup(c,k,x,y,2)
 }
 export function rack(canvas,p){
   const c=canvas.getContext('2d')
@@ -149,10 +159,8 @@ export function rack(canvas,p){
   for(let i=0;i<3;i++){
     c.save();c.translate(.78+1.6*i,.7)
     box(c,-.73,-.64,1.46,1.28,.19,i===p.index?'#42645a':'#0c1719',i===p.index?gold:'#495854',.06)
-    if(p.bag[i]){
-      c.rotate(-.43);c.scale(1.34,1.34);c.translate(p.bag[i][0]===5?0:-.19,0)
-      weapon(c,p.bag[i][0])
-    }else text(c,'+',0,0,.62,'#718077')
+    if(i!==p.index)c.globalAlpha=.72
+    pickup(c,p.bag[i]?.[0],0,0,1.19)
     c.restore()
   }
 }
@@ -280,9 +288,9 @@ export function renderer(canvas){
   }
   function accept(s,id,prefs,sound){
     if(seed!==s.seed){
-      seed=s.seed;lastEvent=0;map=workshop(widthFor(s.players.length))
+      seed=s.seed;lastEvent=0;map=workshop(widthFor(s.players.length),s.arena)
       nowState=null;opened=map.doors.map(()=>0);fx.reset();resize()
-      const tile=clamp(Math.round(canvas.width/26),24,56)
+      const tile=clamp(Math.round(canvas.width*2/map.W),24,56)
       base.width=map.W*tile;base.height=map.H*tile
       terrain(base,map)
       focus=view=lastFrame=null;frames=[]
@@ -319,12 +327,12 @@ export function renderer(canvas){
     const p=next.players.find(v=>v.id===id)
     const was=focus
     focus=own?.alive?interpolate(p?.alive?p:own):null
-    if(!own||focus||!view)view=follow(map,focus,was?view:null,touch)
+    if(!own||focus||!view)view=follow(map,focus,was?view:null)
     for(let i=0;i<opened.length;i++)opened[i]+=((s.open>>i&1)-opened[i])*(1-.68**dt)
     return next
   }
   function mouseAngle(cursor,p){
-    return aim(view||follow(map,p,null,touch),focus||p,cursor,canvas.getBoundingClientRect())
+    return aim(view||follow(map,p),focus||p,cursor,canvas.getBoundingClientRect())
   }
   function draw(s,id,next,prefs,angle,locked){
     const own=s.players.find(p=>p.id===id),t=time
@@ -336,20 +344,21 @@ export function renderer(canvas){
     c.fillStyle=own?'#020a1cb5':'#02101b58';c.fillRect(view.x,view.y,view.w,view.h)
     if(me)illuminate(c,base,blocks,me,map,view,s.broken)
     fx.draw(c,t,s,prefs,blocks,me,!!own)
+    const shown=[],reserved=[]
     s.pads.forEach((pad,i)=>{
       const [x,y]=map.plates[i]
       if(!inside(view,x,y,1))return
       c.save();c.translate(x,y)
-      const lit=pad&&pad[0]!==-1
-      dot(c,0,0,.62,lit?'#122322':'#122328a0',lit?gold:'#778076')
-      if(lit){
-        if(pad[1]>t){c.globalAlpha=.5;ring(c,0,0,.68,cream,.055,1-(pad[1]-t)/60)}
-        c.rotate(-.53);c.translate(-.17,0);weapon(c,pad[0])
-      }else text(c,'+',0,0,.64,'#829186')
+      const lit=pad&&pad[0]!==-1&&(!own||me&&sees(blocks,me,{x,y}))
+      if(!lit)c.globalAlpha=.47
+      else if(pad[1]>t){
+        ring(c,0,0,.89,cream,.055,clamp(1-(pad[1]-t)/60,0,1));c.globalAlpha=.55
+      }
+      if(lit)reserved.push({x,y,w:.68,h:.68})
+      pickup(c,lit?pad[0]:-1,0,0,lit?1.52:1.28)
       c.restore()
     })
-    drawDoors(c,map,opened,view)
-    const shown=[],reserved=[]
+    drawDoors(c,map,opened,view,own,me,blocks)
     if(!own||me)for(const e of s.events)if(e[2]==='ray')tracer(c,e,t,me,blocks)
     for(const shot of s.shots){
       const q=next.shots.find(v=>v[5]===shot[5])||shot

@@ -1,6 +1,6 @@
 // Run from the repository root with Playwright and local Chrome.
 const readyAll=require('./ready-all.cjs')
-// node tests/rtminigolf-browser.cjs [runtime/LANcade.exe] [--series|--full|--bots|--play|--tour=1|--tour=2|--tour=3|--tour=4]
+// node tests/rtminigolf-browser.cjs [runtime/LANcade.exe] [--series|--full|--bots|--play|--tour=1|--tour=2|--tour=3|--tour=4|--tour=5 [--solo]]
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const path=require('node:path')
@@ -11,9 +11,10 @@ const exe=process.argv.slice(2).find(a=>!a.startsWith('--'))
 const full=process.argv.includes('--full'), series=process.argv.includes('--series'),bots=process.argv.includes('--bots')
 const server=spawn(exe?path.resolve(exe):process.execPath,exe?['--test']:['app/server.mjs','--test'],{windowsHide:true})
 const tour=Number(process.argv.find(a=>a.startsWith('--tour='))?.split('=')[1])
-const holeCount=tour===4?3:9
+const solo=process.argv.includes('--solo')
+const holeCount=tour===5?1:tour===4?3:9
 const play=process.argv.includes('--play')
-const folder=path.resolve('out/rtminigolf',exe?'runtime':'source',tour?'tour'+tour:full?'full':series?'series':bots?'bots':play?'play':'duel')
+const folder=path.resolve('out/rtminigolf',exe?'runtime':'source',solo?'solo':tour?'tour'+tour:full?'full':series?'series':bots?'bots':play?'play':'duel')
 fs.mkdirSync(folder,{recursive:true})
 let address='',browser,state,host,guest,spectator
 const errors=[],pages=[]
@@ -152,6 +153,57 @@ async function playThrough(){
   assert.equal(state.players[0].holes,3)
   assert.deepEqual(errors,[])
 }
+async function harbor(){
+  const box=await el(host,'#course').boundingBox()
+  const scale=Math.min(box.width/1672,box.height/941)
+  const point=(x,y)=>[box.x+box.width/2+scale*(x-836),box.y+box.height/2+scale*(y-470.5)]
+  await host.bringToFront()
+  await host.mouse.move(...point(1340,688))
+  await host.mouse.down()
+  await host.mouse.move(...point(1440,688),{steps:5})
+  await host.mouse.up()
+  await until(()=>Math.abs(state.players[0].x-1440)<=1,'drag to B')
+  assert.equal(state.players[0].shots,0)
+  await host.keyboard.down('f')
+  await host.keyboard.press('ArrowLeft')
+  await host.keyboard.up('f')
+  await until(()=>state.players[0].x<1437,'keyboard placement')
+  const game=await (await host.locator('iframe').elementHandle()).contentFrame()
+  await game.evaluate(()=>{window.mockPad.buttons[3].pressed=true;window.mockPad.axes[0]=-1})
+  await until(()=>state.players[0].x<1410,'gamepad placement')
+  await game.evaluate(()=>{window.mockPad.buttons[3].pressed=false;window.mockPad.axes[0]=0})
+  await host.mouse.click(...point(1440,688))
+  await until(()=>Math.abs(state.players[0].x-1440)<=1,'return to B')
+  if(guest){
+    const b=await el(guest,'#course').boundingBox()
+    const s=Math.min(b.width/941,(b.height-250)/1672)
+    await guest.touchscreen.tap(b.x+b.width/2+s*(688-470.5),b.y+63+(b.height-250)/2-s*(1235-836))
+    await until(()=>Math.abs(state.players[1].x-1235)<4,'touch placement')
+    await snap(guest,'portrait')
+    assert.equal(state.players[1].shots,0)
+    await guest.setViewportSize({width:844,height:390})
+    await sleep(220)
+    await snap(guest,'landscape')
+  }
+  await host.mouse.move(...point(1440,317))
+  await until(async()=>await el(host,'#percent').textContent()==='70 %','power')
+  await snap(host,'aim')
+  await host.mouse.click(...point(1440,317))
+  await until(()=>state.players[0].transit?.index===1,'B')
+  await snap(host,'passage')
+  await until(()=>state.players[0].holed,'ace')
+  if(guest)await retire(guest)
+  await until(()=>state.phase==='finished','harbor end')
+  assert.equal(state.players[0].total,1)
+  await el(host,'#skipReport').click()
+  await el(host,'#again').waitFor()
+  await snap(host,'result')
+  await el(host,'#again').click()
+  await until(()=>state.round===2&&state.phase==='countdown','harbor rematch')
+  assert.equal(state.players[0].x,1340)
+  assert.deepEqual(errors,[])
+  console.log('PASS harbor, placement, B, ace, results, rematch')
+}
 async function run(){
   await until(()=>address.includes('http://127.0.0.1:'),'server')
   browser=await chromium.launch({channel:'chrome',headless:true})
@@ -172,7 +224,7 @@ async function run(){
     }
     await card.screenshot({path:path.join(folder,'card.png')})
   }
-  if(!bots)guest=await create('Jule',true)
+  if(!bots&&!solo)guest=await create('Jule',true)
   if(series){
     await host.click('#seriesMode')
     await host.click(enter);await host.click(enter)
@@ -198,7 +250,7 @@ async function run(){
     await el(host,'select[data-bot]').first().selectOption({index:0})
     await el(host,'select[data-bot]').nth(1).selectOption({index:1})
   }
-  await until(()=>state?.players.length===(full||bots?12:2),'roster')
+  await until(()=>state?.players.length===(full||bots?12:solo?1:2),'roster')
   if(!series&&!full&&!bots){
     await el(host,'#bindings').click()
     await host.locator('#keySettings[open]').waitFor()
@@ -206,6 +258,9 @@ async function run(){
   }
   if(tour){
     await el(host,'#tour').selectOption(String(tour))
+    await until(()=>state.tour===tour,'host course')
+  }
+  if(tour&&guest){
     await until(()=>guest.golf?.tour===tour,'guest course')
     await el(host,'#contacts').uncheck()
     await until(()=>guest.golf?.contacts===false,'guest contacts')
@@ -217,13 +272,17 @@ async function run(){
   await snap(host,'setup')
   await readyAll(browser)
   await el(host,'#start').click()
-  if(!series&&!bots){
+  if(!series&&!bots&&!solo){
     spectator=await create('Möwe')
     await spectator.click(enter)
     await el(spectator,'#play').waitFor()
     assert(!state.players.some(p=>p.id===spectator.uid))
   }
   await until(()=>state?.phase==='playing','start')
+  if(tour===5){
+    await snap(host,'start')
+    return harbor()
+  }
   if(tour){
     const ids=new Set()
     for(let i=0;i<holeCount;i++){
@@ -283,7 +342,7 @@ async function run(){
   }
   await sleep(850)
   await snap(host,'feierabend')
-  if(!series&&!bots){
+  if(!series&&!bots&&!solo){
     const uid=guest.uid
     guest.golf=null
     await guest.reload()

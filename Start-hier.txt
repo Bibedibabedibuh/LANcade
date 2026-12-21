@@ -1,4 +1,4 @@
-﻿LANcade 1.17.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+﻿LANcade 1.18.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 19 Spiele mit bis zu zwölf Spielern
 
 Aim Gott, BRICKSTORM, Castle Carnage, Dagestan Octagon, Galaxy Brawl, Galopp Blitz,
@@ -45,13 +45,17 @@ darunter. Halte auf dem Handy rechts oder links und tippe auf Sprung.
 Allein startest du mit „+ KI“ oder „Auffüllen“ gegen bis zu elf Bots.
 
 Minigolf Mayhem
+Im Kurs „Fischereihafen · 1 Loch“ kannst du direkt allein trainieren.
+Ziehe die Kugel auf der hellen Matte oder halte F und nutze die Pfeile.
+Am Gamepad Y halten und den linken Stick bewegen. Rohr A führt ins
+untere Becken, das schmale Rohr B zur Fahne auf der anderen Mole.
 Der Host wählt die kurze Küsten- oder Hindernisrunde oder neun Löcher an der Nordseeküste,
 am Alpenpass oder im Oasentempel und schaltet Ballkontakte an oder aus.
 Bei der Windmühle auf die Lücke achten, Tunnel mittig treffen und Schanzen
 mit Anlauf nehmen. Alle spielen gleichzeitig. Mit A/D zielen, W/S dosieren,
 Shift für Feinschritte halten und mit der Leertaste schlagen. Alternativ mit
 der Maus zielen und klicken oder Stick und Schlagfläche verwenden.
-Für eine Einzelpartie über „+ KI“ mindestens einen Bot hinzufügen.
+Für die übrigen Kurse ohne Gäste über „+ KI“ einen Bot hinzufügen.
 
 Spring Rush
 Lenke mit A/D, den Pfeiltasten, Gamepad oder Touch. Du springst automatisch.
@@ -70,6 +74,19 @@ Aim Gott
 Vor dem Start wählt der Host eine der sieben Karten oder „Zufall“ für alle.
 Bei „Zufall“ spielt ihr jede der sechs Runden auf einer anderen Karte.
 Klicke auf das Vorschaubild oder wechsle am Gamepad mit B zur nächsten Karte.
+Mit LT/L2 wechselst du vor dem Start den Modus. Klassisch geht bis drei
+Treffer. Arcade, Chaos und Eskalation gehen bis fünf Punkte pro Runde.
+Unter „Benutzerdefiniert“ öffnet der Host „Regeln anpassen“ und wählt
+1 bis 99 Punkte pro Runde sowie die gewünschten Extras. Für Power-ups,
+Sabotage und besondere Zielscheiben regelst du die Häufigkeit getrennt
+von 0,25× bis 2×. Bei 1× bleibt das gewohnte Tempo erhalten.
+Am Gamepad öffnet R3 die Regeln. Mit dem Steuerkreuz auswählen und
+ändern, mit R3 übernehmen.
+Triff farbige Scheiben für Extras. Nach jeder Runde kommt ein zufällig
+gewählter Scheibentyp dazu, bis alle aktivierten Typen im Spiel sind.
+Der Totenkopf kostet einen Punkt! Chaos und Eskalation erlauben auch
+Sabotage. Bei Eskalation erscheinen Extras doppelt so oft und die
+Effekte halten länger an.
 Als Host kannst du am Schießstand Bots hinzufügen. Wähle für jeden Bot
 Leicht, Mittel oder Schwer. Mit × entfernst du ihn wieder.
 Wähle CT oder T und teste die Maus. Linksklick oder Leertaste schießt,
@@ -80,7 +97,8 @@ schießen und mit LT/L2 zoomen. Der Host startet mit Start/Options.
 Am Schießstand mit dem Stick testen und mit LB/RB (L1/R1) die
 Empfindlichkeit ändern. A (×) zentriert das Fadenkreuz. Im Spiel
 passt du die Empfindlichkeit mit Steuerkreuz links/rechts an.
-Wer in sechs Runden die meisten Treffer sammelt, gewinnt.
+Fadenkreuze und Treffernamen haben die Farbe des jeweiligen Spielers.
+Wer in sechs Runden die meisten Punkte sammelt, gewinnt.
 
 Siegerehrung
 Nach den Plätzen mit „Weiter“ die Titel aufdecken und den Endstand
@@ -198,8 +216,31 @@ SO STARTET IHR
    Name und Figur auswählen. Die Gäste brauchen keine App.
 
 4. Der Host klickt auf „Spiel öffnen“, die anderen auf „Beitreten“.
-   Bei Jetoni Wars endet das Training, sobald der erste Gast beitritt.
+   Links stehen Titel, Genre und Spielerzahl, rechts die Einstellungen.
+   Auf dem Handy findet ihr die Einstellungen unter dem Titel.
+   In Jetoni Wars könnt ihr „Training mit Bots“ wählen. Das Training
+   endet, sobald der erste Gast beitritt.
    Wenn alle bereit sind, startet der Host die Runde im Spiel.
+
+MITSPIELER EINLADEN
+
+Öffnet im Spielraum „Einladen“ und wählt einen der drei Wege.
+
+• Lobby – Einzelne Spieler direkt einladen. Sie haben 30 Sekunden Zeit,
+  um anzunehmen oder abzulehnen. Bei vollen oder laufenden Runden
+  können Gäste ohne Platz zuschauen.
+• IP-Adresse – Den internen oder externen Link zum Spiel kopieren.
+• QR-Code – Im selben Netz mit dem Smartphone scannen. Der Code führt
+  immer zur internen Adresse.
+
+Extern ist beim Start ausgeschaltet. Nur bei vorhandenem HTTPS-Proxy
+auf dem Party-PC unter „Öffentliche IP einrichten“ die öffentliche
+IPv4-Adresse und bei Bedarf den HTTPS-Port eintragen. Der Proxy muss
+WebSockets und HTTP an 127.0.0.1 auf dem LANcade-Port weiterleiten,
+den öffentlichen Host beibehalten und X-Forwarded-Proto auf https setzen.
+Alle Teilnehmer sehen den Link. Begrenzt den Zugang auf eure Gäste.
+„Zugang deaktivieren“ trennt externe Gäste. Die Einstellung gilt bis
+zum Beenden von LANcade.
 
 PARTY-SESSION
 
@@ -447,4 +488,3 @@ ZURÜCK UND BEENDEN
 das Party-WLAN. Es endet auch fünf Sekunden nach dem Schließen des letzten
 Host-Tabs. Schließt der Host das LANcade-Fenster, enden alle Spiele und das
 Party-WLAN. Spielstände werden nicht gespeichert.
-

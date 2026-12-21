@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { isSea, getAsset, getAssetKeys } from 'node:sea';
 import { extname } from 'node:path';
 import { WebSocketServer } from 'ws';
+import { partyAddress } from './public/invite-address.js';
 import { createPartyWifi,checkHelper } from './party-wifi.mjs';
 import { Brawl } from './brawl.mjs';
 import { createGame as kickring } from './games/kickring/index.mjs';
@@ -92,8 +93,21 @@ function networks() {
   origins=list.sort((a,b)=>a.rank-b.rank);
   if(!origins.some(x=>x.url===chosen))chosen=origins[0]?.url||'';
 }
-function local(req) {return req.socket.remoteAddress==='127.0.0.1' && req.headers.host==='127.0.0.1:'+port}
+// External entry is opt-in for this host process. Only a local TLS terminator
+// preserving the configured public Host may forward guests. It cannot confer
+// the loopback host identity or choose a destination for an outgoing request.
+let externalHost='';
+function external(req){
+  return !!externalHost && req.socket.remoteAddress==='127.0.0.1' &&
+    req.headers.host===externalHost && req.headers['x-forwarded-proto']==='https';
+}
+function forwarded(req){
+  return Object.keys(req.headers).some(key=>key==='forwarded'||key.startsWith('x-forwarded-')||key==='x-real-ip');
+}
+function local(req) {return req.socket.remoteAddress==='127.0.0.1' && req.headers.host==='127.0.0.1:'+port && !forwarded(req)}
 function permitted(req) {
+  if(external(req))return true;
+  if(forwarded(req))return false;
   const h=req.headers.host;
   if(!h || !privateIp(req.socket.remoteAddress||''))return false;
   if(h==='127.0.0.1:'+port || h==='localhost:'+port)return req.socket.remoteAddress==='127.0.0.1';
@@ -140,7 +154,10 @@ function publishIdentity(u){
   const player=identity(u);
   series?.profile(player);
   if(series?.report&&series.players.has(u.id)){series.report.sync(seriesPlayers());series.report.publish()}
-  for(const s of u.party)send(s,selfIdentity(u));
+  for(const s of u.party){
+    send(s,selfIdentity(u));
+    welcomeChat(s,u);
+  }
   refresh();
   for(const room of rooms.values())room.updateUser?.(player);
 }
@@ -180,12 +197,13 @@ function page(req,res){
     if(sessions.size>=2048)return false;
     u=makeUser();
   }
-  const cookies=[cookieName+'='+u.key+'; Path=/; HttpOnly; SameSite=Lax'];
+  const attributes='; Path=/; HttpOnly; SameSite=Lax'+(external(req)?'; Secure':'');
+  const cookies=[cookieName+'='+u.key+attributes];
   if(!u.host&&!u.device){
     const stored=(req.headers.cookie||'').match(/(?:^|;\s*)lancadeDevice=([0-9a-f]{48})(?:;|$)/)?.[1];
     const device=stored||token();
     u.device=createHash('sha256').update(device).digest('hex');
-    if(!stored)cookies.push('lancadeDevice='+device+'; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000');
+    if(!stored)cookies.push('lancadeDevice='+device+attributes+'; Max-Age=31536000');
   }
   res.setHeader('Set-Cookie',cookies);
   return true;
@@ -210,15 +228,16 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
   if(path==='/health')return res.end('OK');
   path=path.replace(/^\/([a-z]+)\//,(_,id)=>'/'+gameId(id)+'/');
   if(path==='/kabelArt.webp')path='/cableclashArt.webp';
-  if(path==='/duesenArt.webp')path='/jetpackjumbleArt.webp';
   if(path==='/bombArt.webp')path='/toyboxtntArt.webp';
+  if(path==='/duesenArt.webp')path='/jetpackjumbleArt.webp';
   if(path.endsWith('/'))path+='index.html';
   const file=assets.get(path);
   if(!file)return fail(404,'Nicht gefunden.');
   const home=path==='/index.html';
   if(home&&!page(req,res))return fail(503,'Party ist voll.');
   res.setHeader('X-Frame-Options',home?'DENY':'SAMEORIGIN');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' ws://"+req.headers.host+"; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; frame-ancestors "+(home?"'none'":"'self'")+"; object-src 'none'; base-uri 'none'");
+  const protocol=external(req)?'wss://':'ws://';
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' "+protocol+req.headers.host+"; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; frame-ancestors "+(home?"'none'":"'self'")+"; object-src 'none'; base-uri 'none'");
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Cache-Control',home?'no-store':'private, no-cache');
@@ -481,7 +500,7 @@ function snapshot(){
   }
   const active={};
   for(const [k,g] of rooms)active[k]=roomStatus(g);
-  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,wifiGuests,version,offlineCheck};
+  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,externalHost,wifiGuests,version,offlineCheck};
 }
 // The lobby shares its existing connection. Keep motion separate from the
 // party snapshot so a punch never refreshes the QR code or the game cards.
@@ -507,7 +526,7 @@ function refresh(force=false) {
   const state=snapshot(),json=JSON.stringify(state);
   if(!force && json===last)return;
   last=json;
-  const guestState={type:'state',users:state.users,active:state.active,series:state.series,origins:[],chosen:'',version};
+  const guestState={type:'state',users:state.users,active:state.active,series:state.series,origins:[],chosen:'',externalHost,version};
   brawl.sync(state.users);
   for(const u of sessions.values())for(const ws of u.party)send(ws,u===boss?state:guestState);
 }
@@ -528,6 +547,31 @@ function waitForApproval(u,login){
     if(u.login===login)setTimeout(check,3050).unref();
   };
   setTimeout(check,3050).unref();
+}
+// One in-memory conversation for the whole party, separate from game snapshots.
+const chatHistory=[];
+let chatId=0;
+function welcomeChat(ws,u){
+  if(!u.name||ws.chatReady)return;
+  ws.chatReady=true;
+  send(ws,{type:'chatHistory',messages:chatHistory});
+}
+function postChat(ws,u,value){
+  if(typeof value!=='string')return;
+  const text=value.replace(/[\x00-\x1f\x7f-\x9f\s]+/g,' ').trim();
+  if(!text)return;
+  if(text.length>240)return send(ws,{type:'chatError',message:'Maximal 240 Zeichen pro Nachricht.'});
+  const now=Date.now();
+  u.chatTimes=(u.chatTimes||[]).filter(t=>now-t<3000);
+  if(u.chatTimes.length>=4)return send(ws,{type:'chatError',message:'Bitte kurz warten und erneut senden.',text});
+  u.chatTimes.push(now);
+  const {id,name,avatar,profileColor}=identity(u);
+  const entry={id:++chatId,author:{id,name,avatar,profileColor},time:now,text};
+  chatHistory.push(entry);
+  if(chatHistory.length>50)chatHistory.shift();
+  for(const user of sessions.values())if(user.name){
+    for(const peer of user.party)send(peer,{type:'chat',entry});
+  }
 }
 function lobby(ws,u){
   u.party.add(ws);
@@ -570,6 +614,7 @@ function lobby(ws,u){
     send(ws,{type:'wifi',...wifi.status()});
   }
   refresh(true);
+  welcomeChat(ws,u);
   if(u.name&&!u.playing.size)sendArena(ws,JSON.stringify(brawl.frame()));
   ws.on('close',()=>{
     missedFrames.delete(ws);
@@ -606,6 +651,7 @@ function lobby(ws,u){
       publishIdentity(u);return;
     }
     if(!u.name)return error('Gib zuerst deinen Namen ein.');
+    if(type==='chat')return postChat(ws,u,msg.text);
     if(type==='series'){
       if(msg.action==='confirmStart'&&u.host&&series?.phase==='playing'&&series.key===msg.key){
         rooms.get(series.game)?.confirmStart?.(ws,msg.request);
@@ -630,10 +676,38 @@ function lobby(ws,u){
       if(['off','failed'].includes(wifi.status().phase)&&origins.some(o=>o.url===msg.url))chosen=msg.url;
       refresh();return;
     }
+    if(type==='external' && u===boss){
+      let next;
+      try{next=msg.address===''?'':partyAddress(msg.address,true).host}
+      catch{return send(ws,{type:'inviteStatus',message:'Bitte eine öffentliche IPv4-Adresse mit optionalem HTTPS-Port eingeben.'})}
+      if(next!==externalHost){
+        externalHost=next;
+        for(const peer of wss.clients)if(peer.external)peer.close(4003,'Externer Zugang geändert');
+        refresh();
+      }
+      send(ws,{type:'inviteStatus',message:next?'HTTPS-Adresse übernommen.':'Externer Zugang deaktiviert.'});
+      return;
+    }
     if(!games.has(game))return;
     if(type==='ready'){
       const room=rooms.get(game);
       if(room?.readiness.snapshot(room.status(),sessions.values())&&room.readiness.vote(u,ws,msg))refresh();
+      return;
+    }
+    if(type==='invitePlayer'){
+      const reply=(message,sent=false)=>send(ws,{type:'inviteStatus',message,sent,game,target:msg.target});
+      if(!u.name||u.playing.get(game)?.readyState!==1||!rooms.has(game))return reply('Du bist nicht in diesem Spielraum.');
+      const recipient=users().find(p=>p.id===msg.target);
+      if(!recipient?.name||recipient===u||recipient.playing.size||!recipient.party.size)return reply('Dieser Spieler ist nicht mehr in der Lobby.');
+      const now=Date.now();
+      if(now<recipient.inviteAfter||now<u.nextInvite)return reply('Bitte warte kurz vor der nächsten Einladung.');
+      const peers=[...recipient.party].filter(peer=>peer.readyState===1&&peer.bufferedAmount<131072);
+      if(!peers.length)return reply('Dieser Spieler ist gerade nicht erreichbar.');
+      const watch=asViewer(rooms.get(game),recipient,!!series&&!series.hasSeat(recipient.id));
+      recipient.inviteAfter=now+8000;
+      u.nextInvite=now+500;
+      for(const peer of peers)send(peer,{type:'gameInvite',from:u.id,game,watch});
+      reply('Einladung an '+recipient.name+' gesendet.',true);
       return;
     }
     if(type==='leave'){
@@ -658,13 +732,14 @@ function lobby(ws,u){
 }
 server.on('upgrade',(req,socket,head)=>{
   socket.on('error',()=>{});
-  if(!permitted(req)||req.headers.origin!=='http://'+req.headers.host || wss.clients.size>=256)
+  if(!permitted(req)||req.headers.origin!==(external(req)?'https://':'http://')+req.headers.host || wss.clients.size>=256)
     return socket.destroy();
   const id=gameId(req.url.match(/^\/socket\/([a-z]+)(?:\?watch=1)?$/)?.[1]);
   if(id!=='party'&&!games.has(id))return socket.destroy();
   wss.handleUpgrade(req,socket,head,ws=>{
     ws.on('error',()=>{});
     ws.localIp=req.socket.localAddress;
+    ws.external=external(req);
     const u=identify(req);
     if(!u || (id!=='party'&&!u.name))return ws.close(4003,'Lobby neu öffnen');
     ws.alive=true;
@@ -788,5 +863,3 @@ if(options.has('--check-wifi')){
     listen();
   }).catch(error=>{console.error(error.message);process.exitCode=1});
 }else listen();
-
-

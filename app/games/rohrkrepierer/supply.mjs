@@ -21,10 +21,18 @@ export function supplies(g,event){
     const y=floor(g.columns,g.foam,a.x,t)-10
     a.y=Math.min(y,a.y+(a.air?50:165)/HZ)
     if(a.y>=y)a.air=false
-    const p=g.players.find(p=>!p.dead&&!p.dnf&&p.special==null&&Math.hypot(a.x-p.x,a.y-p.y+g.L*.25)<g.L*.52+10)
+    // Test the whole track against the crate, including contact on slopes.
+    const p=g.players.find(p=>{
+      if(p.dead||p.dnf)return false
+      const dx=a.x-p.x
+      if(Math.abs(dx)>g.L*.5+14)return false
+      const track=p.y+clamp(dx,-g.L*.45,g.L*.45)*Math.tan(p.tilt)
+      return a.y>=track-g.L*.56-10&&a.y<=track+12
+    })
     if(!p)return true
-    p.special=a.w
-    event(g,'loot',p,a.x,a.y,{w:a.w})
+    if(p.special==null)p.special=a.w
+    else p.reserve.push(a.w)
+    event(g,'loot',p,a.x,a.y,{w:a.w,queued:p.reserve.length>0})
     return false
   })
 }

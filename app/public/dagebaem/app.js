@@ -896,7 +896,7 @@ $("previewSpecial").onclick = () => {
   fighter.x = spec.radial ? 0 : -ARENAS[size].rx * 0.36;
   fighter.y = ARENAS[size].ry * 0.12;
   fighter.facing = 1;
-  $("arena").scrollIntoView({ behavior: "instant", block: "start" });
+  $("stage").scrollIntoView({ behavior: "instant", block: "center" });
   previewDemoDuration = Math.max(1.2, spec.life * 1.6);
   previewDemoUntil = performance.now() / 1000 + previewDemoDuration;
   preview.effects = [
