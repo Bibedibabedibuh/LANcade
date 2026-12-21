@@ -4,6 +4,7 @@
   const menus={
     rohrkrepierer:[['setup','header'],['results']],
     rtminigolf:[['results'],['setup'],['watchBar']],
+    tauziehen:[['setup','header']],
     cableclash:[['results'],['menu']],
     jetpackjumble:[['setup','header']],
     hoehenrausch:[['setup','header']],

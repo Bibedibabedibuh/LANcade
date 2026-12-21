@@ -1,5 +1,6 @@
 // Run from the source directory. Use --lan to test the PC's own private IP.
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process'),path=require('node:path')
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const lan=process.argv.includes('--lan')
@@ -75,7 +76,7 @@ let host,guest,other,b
    assert(await page.isVisible('#lobbyVersion'))
    const ranges=await page.locator('article[data-game]').evaluateAll(cards=>
     cards.map(c=>[c.dataset.game,c.querySelector('.facts b').textContent]))
-   for(const [id,range] of ranges)assert.equal(range,'1–12',id)
+   for(const [id,range] of ranges)assert.equal(range,id==='tauziehen'?'2–12':'1–12',id)
   }
   assert.equal(await guest.locator('#intro').textContent(),'LANCADE')
   const go=id=>'[data-game='+id+'] .enter'
@@ -157,6 +158,7 @@ let host,guest,other,b
   await h.locator('#help').click()
   assert.match(await h.locator('#body').textContent(),/1,9 s/)
   await h.locator('#close').click()
+  await readyAll(host,guest,other)
   await h.locator('#start:enabled').click()
   await g.locator('body.playing').waitFor()
   await h.locator('#table > *').nth(11).waitFor({state:'attached'})
@@ -179,7 +181,7 @@ let host,guest,other,b
   await guest.locator('[data-game=kickring] .facts b').filter({hasText:'1–12'}).waitFor()
   await host.click(go('dagebaem'))
   await h.locator('#playBtn:enabled').waitFor()
-  assert.equal(await h.locator('.roomInvite').count(),0,'DAGEBÄM! arena stays clear of QR overlays')
+  assert.equal(await h.locator('.roomInvite').count(),0,'Dagestan Octagon arena stays clear of QR overlays')
   assert.equal(await h.locator('#roomInfo .field-label').innerText(),'TEILNEHMER')
   assert.equal(await h.locator('#roomInfo .field-label button').count(),0)
   await h.locator('[data-count="12"]').click()
@@ -201,6 +203,7 @@ let host,guest,other,b
   await snap(guest,'open')
   await guest.tap(go('dagebaem'));await g.locator('#playBtn:disabled').waitFor()
   await guest.setViewportSize({width:844,height:390})
+  await readyAll(host,guest)
   await h.locator('#playBtn').click();await g.locator('#matchHud').waitFor()
   await snap(guest,'fight');await snap(host,'fighthost')
   await guest.reload();await g.locator('#matchHud').waitFor()
@@ -231,6 +234,7 @@ let host,guest,other,b
     await other.locator('#home:visible').waitFor()
   }
   await observe(false)
+  await readyAll(host,guest)
   await h.locator('#start').click()
   await other.locator('[data-game=thronewars] .facts').filter({hasText:'Runde läuft'}).waitFor()
   await observe(true)

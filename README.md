@@ -1,8 +1,8 @@
 # LANcade 1.16.0 · Party-Lobby
 
-LANcade bringt 18 Spiele in eine gemeinsame Party-Lobby. Seit 1.15.6 sind zu Aim Gott, BRICKSTORM, Castle Carnage, DAGEBÄM!, Galaxy Brawl, Galopp Blitz, Jetoni Wars Finale, Kickring, Panel panic und Throne Wars acht Spiele hinzugekommen. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
+LANcade bringt die Spiele in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
 
-**Entwicklungsstand 1.16.0**
+**Entwicklungsstand nach 1.16.0** · Das veröffentlichte Paket 1.16.0 enthält 18 Spiele. Dieser Quellstand ergänzt „Gib ihm Tauziehen“ als 19. Spiel, die deutsche und englische Oberfläche sowie die Bereitschaft vor dem Start.
 
 Die acht neuen Spiele Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, Spring Rush, Tank Tantrum, Toybox TNT und Trigger Tails sind Testkandidaten und noch nicht fertig entwickelte Prototypen. Regeln, Balance und Bedienung können sich ändern.
 
@@ -12,7 +12,10 @@ Die acht neuen Spiele Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, S
 
 1. Lade die ZIP **nur auf dem Party-PC** herunter. Klicke mit der rechten Maustaste darauf und wähle **Alle extrahieren**. Öffne im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
 2. Klicke in der Lobby auf **Einladen**. Gäste im selben privaten Netzwerk scannen den QR-Code mit dem Handy oder öffnen die **Gästeadresse** samt Port im Browser. Du kannst die Adresse unten im LANcade-Fenster per Klick kopieren.
-3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Lobby betreten**. Du klickst beim gewünschten Spiel auf **Spiel öffnen**, die anderen auf **Beitreten**. Sobald alle da sind, startest du die Runde im Spiel.
+3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Als Gast spielen**. Du klickst beim gewünschten Spiel auf **Spiel öffnen**, die anderen auf **Beitreten**.
+4. Vor der Runde klicken alle Mitspieler einschließlich Host auf **Bereit**. Oben siehst du, wer noch fehlt. Ein zweiter Klick zieht deine Zusage zurück. Sobald alle bereit sind, startet der Host die Runde. Bots und Zuschauer stimmen nicht ab. Wer die Verbindung neu aufbaut, bestätigt vor dem Start erneut. Jetoni Wars startet wie gewohnt im freien Bot-Training. Die Freigabe greift beim Start der gemeinsamen Partie.
+
+Mit **DE / EN** im Hauptmenü oder bei der Anmeldung wählst du die Sprache für deine Lobby und die Spiele. Die Wahl bleibt in diesem Browser gespeichert. Andere Geräte können ihre eigene Sprache wählen. Die Texte liegen lokal im Programm.
 
 **Ohne Router** könnt ihr auf einem geeigneten Windows-PC ein [Party-WLAN starten](#party-wlan-ohne-router). Scannt zuerst den WLAN-Code für **LANCADE join**, dann den Code für die Lobby.
 
@@ -86,7 +89,7 @@ Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu no
 
 Die Spielkarten sind alphabetisch sortiert. Nach der ersten Eingabe spielt die Lobby Jazz mit E-Piano, Vibrafon, Bass und Schlagzeug. Mit der Notentaste schaltest du nur die Musik um. Dein Browser merkt sich die Einstellung. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
 
-**Zuschauen** funktioniert in allen 18 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
+**Zuschauen** funktioniert in allen 19 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
 
 Das Auge oben zeigt die Zuschauerzahl. Tippe darauf, um die Namen und Rollen zu sehen. Zuschauer belegen keinen Platz, erhalten keine Punkte und bleiben beim Neustart im selben Raum Zuschauer. Zum Mitspielen kehrst du in die Lobby zurück und wählst vor dem nächsten Start „Beitreten“. In Throne Wars gilt beim Zuschauen die Kartensicht des Hosts. In Jetoni Wars siehst du die Bahn des Hosts. Private Anfragen und Kreditlisten bleiben ausgeblendet.
 
@@ -111,7 +114,7 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 | 2 | 3 | 6 |
 | 3 | 1 | 2 |
 
-Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei DAGEBÄM! zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
+Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei Dagestan Octagon zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
 
 Die 16 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und Throne Wars bleiben Einzelspiele. Jetoni Wars braucht mindestens zwei aktive Teilnehmer. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
 
@@ -528,6 +531,14 @@ Bei 60, 120 und 165 Metern siehst du deine Zwischenzeit und den Rückstand auf d
 
 Zuerst zählt der Zieleinlauf bei 180 Metern. Für alle anderen entscheidet die höchste erreichte Position. Nach dem ersten Zieleinlauf bleiben zwölf Sekunden, insgesamt höchstens zwei Minuten. Gleichstände teilen den Platz. Flummi, Kantengott und Unkaputtbar würdigen außergewöhnliche Sprünge ohne Punktebonus. Nach dem Ziel kannst du anderen folgen. Ein kurzer Verbindungsausfall reserviert den Gastplatz 15 Sekunden.
 
+## Gib ihm Tauziehen · 2 bis 12 Spieler
+
+„Gib ihm!“ Das wirst du deinem Team gleich im Sekundentakt zurufen. Zwei Teams stehen an einer Schlucht. Bei ungerader Spielerzahl hilft dem kleineren Team ein Bot. Er zieht im Durchschnitt so oft wie eine Person auf der Gegenseite.
+
+Drücke nach dem Countdown immer wieder **Leertaste**, die belegte Gamepad-Taste oder auf dem Handy **Ziehen!**. Halten zählt nur einmal. Zieht das rote Band bis zu eurem Pfosten. Bei 18 Zügen Vorsprung fällt das andere Team in die Schlucht, wenn es das Seil nicht rechtzeitig zurückzieht.
+
+Bei Verbindungsabbruch pausiert das Spiel für bis zu 15 Sekunden. Wer in dieser Zeit zurückkehrt, kann weitermachen. In einer Party-Session teilen alle im Siegerteam Platz eins, die Gegenseite erhält Platz zwei. Nur echte Spieler erhalten Sessionpunkte.
+
 ## Galopp Blitz
 
 **Zuschauen** · Klicke oder tippe in der Live-Rangliste auf einen Reiter, um ihm zu folgen. Auf kleinen Bildschirmen öffnet das Podiumsymbol die Liste. Mit R oder Y am Gamepad blendest du sie ein und aus. Mit ↑/↓, dem Steuerkreuz oder dem linken Stick nach oben und unten wechselst du nach Platzierung. Im Ziel steht die Zeit neben dem Namen. Ausgeschiedene Reiter sind mit „Aus“ markiert.
@@ -598,7 +609,7 @@ Es zählen geschaffte Löcher, dann weniger Schläge, kürzere Restwege und die 
 
 ## Eigene Tasten
 
-Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 18 Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
+Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 19 Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
 
 Für Controller öffnest du **F2 → Spiel → Gamepad**. Wähle eine Aktion und drücke eine Taste oder bewege einen Stick. Alternativ kannst du die Taste oder Stickrichtung aus der Liste wählen, auch ohne angeschlossenen Controller. LS und RS bezeichnen den linken und rechten Stick. Mit dem Plus ergänzt du eine zweite Eingabe.
 
@@ -606,13 +617,13 @@ Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Throne
 
 Die Belegung wird lokal in diesem Browser pro Serveradresse einschließlich Port gespeichert. Bei gekoppeltem LANDashboard-Profil bleibt sie auch nach einer Umbenennung erhalten. Für Gäste gilt der lokale Spielername. Ist der Browserspeicher gesperrt, gilt die Belegung für diese Sitzung. Die Touch-Bedienung bleibt verfügbar.
 
-## DAGEBÄM! · Cage Chaos
+## Dagestan Octagon – Jeder gegen jeden
 
 Bis zu zwölf Personen kämpfen gleichzeitig. Ihr spielt alle gegen alle oder in Zweier-, Dreier- oder Viererteams. Bei voller Besetzung ergeben sich sechs, vier oder drei Teams. Die acht Figuren können mehrfach gewählt werden. Bots füllen freie Teamplätze auf.
 
 ### Gamepad
 
-Unter **Tasten → DAGEBÄM! → Gamepad** wählst du **Kampf**, **Menü**, **Zuschauen** oder **Siegerehrung**. Klicke ein Feld an und drücke eine Taste, bewege einen der beiden Sticks oder nutze die Auswahlliste. Pro Aktion sind zwei Eingaben möglich. Dieselbe Taste kann in jedem Bereich eine andere Aufgabe haben. Änderungen gelten sofort für dein Profil. „Standard“ setzt nur den gewählten Bereich zurück.
+Unter **Tasten → Dagestan Octagon → Gamepad** wählst du **Kampf**, **Menü**, **Zuschauen** oder **Siegerehrung**. Klicke ein Feld an und drücke eine Taste, bewege einen der beiden Sticks oder nutze die Auswahlliste. Pro Aktion sind zwei Eingaben möglich. Dieselbe Taste kann in jedem Bereich eine andere Aufgabe haben. Änderungen gelten sofort für dein Profil. „Standard“ setzt nur den gewählten Bereich zurück.
 
 Drücke im Spielraum eine Taste am Gamepad. Im Menü wechselst du standardmäßig mit dem linken Stick oder Steuerkreuz nach links und rechts durch die Fighter. Y zeigt den Spezialangriff, X öffnet die Hilfe und B schließt sie. Als Host änderst du mit ↑ ↓ die Anzahl der Kämpfer, mit LB/RB den Modus und mit LT/RT die Arenagröße. Start beginnt den Kampf.
 
@@ -722,7 +733,7 @@ In PowerShell aus diesem Verzeichnis starten.
     (Start-Process .\LANcade.exe -ArgumentList '--check-wifi' -Wait -PassThru).ExitCode
     node tests/load.cjs .\LANcade.exe
 
-Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jetoni-Helfer. LONG_TEST=1 als Umgebungsvariable verlängert ihn von 20 auf 90 Sekunden. Der Test nutzt 34 Party-Sitzungen mit insgesamt 36 Spielverbindungen. Der Host hat in Kickring, DAGEBÄM! und Jetoni Wars je einen Platz. Der Test verwendet lokale Verbindungen und misst keine Funkreichweite oder WLAN-Kapazität. Der separate Session-Browsertest spielt ein Rennen mit zwei Teilnehmern, prüft die doppelte Wertung und wechselt über eine Wiederholung zu Kickring.
+Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jetoni-Helfer. LONG_TEST=1 als Umgebungsvariable verlängert ihn von 20 auf 90 Sekunden. Der Test nutzt 34 Party-Sitzungen mit insgesamt 36 Spielverbindungen. Der Host hat in Kickring, Dagestan Octagon und Jetoni Wars je einen Platz. Der Test verwendet lokale Verbindungen und misst keine Funkreichweite oder WLAN-Kapazität. Der separate Session-Browsertest spielt ein Rennen mit zwei Teilnehmern, prüft die doppelte Wertung und wechselt über eine Wiederholung zu Kickring.
 
 `tests/Updates.ps1` prüft die Sperre und den Austausch einer laufenden Test-EXE in einem isolierten Ordner. Mit `-Live` lädt der Test das aktuelle öffentliche Paket ohne GitHub-CLI oder Zugangsdaten herunter und verifiziert es ohne Ausführung. Die gebaute EXE prüft auch für `--test` und `--no-browser` die Version. Bei `--check-update` erfolgt nur die Prüfung ohne Spielstart oder Installation (Exitcode 0 aktuell, 2 Update nötig, 1 Fehler). Für lokale Entwicklung ohne GitHub-Abfrage direkt `node app/server.mjs --test` verwenden.
 
@@ -773,7 +784,7 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
 
 Protection.ps1 testet das Filtermodell, die Datenstrukturen und die lokale Schnittstellenerkennung ohne Installation von Filtern. --check-wifi lädt die Windows-Schnittstellen ohne Funkstart. wifi-browser.cjs verwendet einen simulierten Zugangspunkt, bindet nur lokal und prüft QR-Codes, Gastrechte, Abbruch, Fehlerfälle, Wiederherstellung und mehrere Host-Tabs. Die dabei angelegten Testbilder und Daten unter shots enthalten ausschließlich simulierte WLAN-Zugangsdaten.
 
-browser.cjs prüft Kickring und DAGEBÄM! mit Host und Gästen in Chrome. jetoni-browser.cjs testet Training, Einladungslinks, Mobilansicht, Tastatur, Shop, Neuladen, Sieg, Revanche und das Schließen des Spielraums. Aufnahmen liegen danach in shots. Das ersetzt keine Probe mit mehreren Handys am Veranstaltungsort.
+browser.cjs prüft Kickring und Dagestan Octagon mit Host und Gästen in Chrome. jetoni-browser.cjs testet Training, Einladungslinks, Mobilansicht, Tastatur, Shop, Neuladen, Sieg, Revanche und das Schließen des Spielraums. Aufnahmen liegen danach in shots. Das ersetzt keine Probe mit mehreren Handys am Veranstaltungsort.
 
 ## Gemeinsame Siegerehrung
 

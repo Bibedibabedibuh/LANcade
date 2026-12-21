@@ -8,12 +8,21 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
   cover.hoehenrausch='hoehenArt'
   cover.rohrkrepierer='rohrArt'
   cover.rtminigolf='golfArt'
+  cover.tauziehen='tauziehenArt'
   cover.cableclash='cableclashArt'
   cover.jumpprix='jumpprixArt'
   const roundKey=s=>s?s.key.split('/').slice(0,2).join('/'):''
   const next=s=>s.phase==='break'?s.round+1:s.round
   const mine=()=>current.players.find(p=>p.id===user.id&&!p.inactive)
   const person=id=>current.players.find(p=>p.id===id)
+  function displayName(player,showSelf=true,cls=''){
+    const label=node('b',cls)
+    const text=node('span','',player.name)
+    text.translate=false
+    label.append(text)
+    if(showSelf&&player.id===user.id)label.append(' · du')
+    return tintPlayer(label,player.profileColor)
+  }
   const present=id=>online.some(p=>p.id===id)
   const command=(action,params={})=>send({type:'series',action,key:current?.key,...params})
   function node(tag,cls='',text){
@@ -102,7 +111,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
         row.append(position)
       }
       const label=node('div','scoreName')
-      label.append(tintPlayer(node('b','',p.name+(user.id===p.id?' · du':'')),p.profileColor))
+      label.append(displayName(p))
       const status=p.inactive?'Platz freigegeben':!present(p.id)?'Offline':
         s.phase==='playing'?(online.find(u=>u.id===p.id)?.game===s.list[s.round]?'Im Spielraum':'In der Lobby'):''
       label.append(node('small','',(status?status+' · ':'')+'★ '+(p.priority+1)+' · '+titles[s.list[p.priority]]))
@@ -123,7 +132,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
     if(pending){
       for(const p of online.filter(u=>!person(u.id))){
         const row=node('div','rankRow waiting')
-        row.append(avatarFor(p),tintPlayer(node('b','scoreName',p.name+(p.id===user.id?' · du':'')),p.profileColor),node('span','',!s.free&&!p.host?'Kein Platz':'Wählt …'))
+        row.append(avatarFor(p),displayName(p,true,'scoreName'),node('span','',!s.free&&!p.host?'Kein Platz':'Wählt …'))
         ranking.append(row)
       }
     }
@@ -144,8 +153,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
     details.append(summary,header)
     for(const r of results){
       const row=node('div','roundResult'+(r.id===user.id?' self':''))
-      const name=node('b','',person(r.id).name+(r.id===user.id?' · du':''))
-      tintPlayer(name,person(r.id).profileColor)
+      const name=displayName(person(r.id))
       if(r.bonus)name.append(node('span','double',' ★ Prio'))
       row.append(name,node('span','',r.place?r.place+'. Platz':statuses[r.status]),
         node('strong',r.bonus?'double':'',r.points?'+'+r.points:'0'),node('strong','',r.total))
@@ -177,7 +185,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
         for(const a of result.awards){
           const earned=node('span',a.bonus?'double':'',a.place+'. ')
           const player=person(a.id)
-          earned.append(tintPlayer(node('span','',player.name),player.profileColor),' +'+a.points+(a.bonus?' ★':''))
+          earned.append(displayName(player,false),' +'+a.points+(a.bonus?' ★':''))
           line.append(earned)
         }
         if(!result.awards.length)line.textContent=result.skipped?'Übersprungen':'Keine Punkte'
@@ -211,7 +219,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
       h.replaceChildren()
       for(const p of winners){
         if(h.firstChild)h.append(' & ')
-        h.append(tintPlayer(node('span','',p.name),p.profileColor))
+        h.append(displayName(p,false))
       }
       h.append(' auf Platz 1')
     }
@@ -248,7 +256,9 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
           confirmChoice('Ohne alle starten?',waiting.map(p=>p.name).join(', ')+' – noch keine Prio gewählt. Ein Einstieg ist in der nächsten Pause möglich.','Jetzt starten',go)
         else go()
       },'planPrimary','play')
-      btn.id='seriesStart';btn.disabled=!own
+      const needsGuest=id==='tauziehen'&&!s.players.some(p=>p.id!==user.id&&!p.inactive&&present(p.id))
+      btn.id='seriesStart';btn.disabled=!own||needsGuest
+      if(needsGuest)info.append(node('p','note','Gib ihm Tauziehen braucht mindestens zwei aktive Spieler.'))
       actions.append(btn)
     }else if(!user.host&&own&&(picking||pause))actions.append(node('span','gain','Warte auf den Host …'))
     if(!user.host&&picking&&own)actions.append(button('Aussetzen',()=>command('pick',{priority:null})))

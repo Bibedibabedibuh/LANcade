@@ -2,11 +2,26 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PartySeries } from '../app/series.mjs'
 
-const games=new Set(['jetoni','kickring','dagebaem','galopp'])
+const games=new Set(['jetoni','kickring','dagebaem','galopp','tauziehen'])
 const players=['Anna','Ben','Carla','Dario'].map((name,i)=>({name,id:'seat-'+i,avatar:i}))
 const ids=players.map(p=>p.id), [a,b,c,d]=ids
 const make=(list=['galopp','galopp','jetoni'])=>new PartySeries(list,games,a)
 const totals=s=>ids.map(id=>s.players.get(id)?.points)
+test('tauziehen requires a second active seat at launch and after a break, but can be skipped',()=>{
+  const s=make(['tauziehen','tauziehen'])
+  s.choose(players[0],1)
+  assert.throws(()=>s.start([a,b]),/Tauziehen/)
+  s.choose(players[1],1)
+  assert.throws(()=>s.start([a]),/Tauziehen/)
+  s.start([a,b])
+  s.finish({participants:[a,b],places:[[a],[b]]})
+  s.settle()
+  s.release(b,new Set([a]))
+  assert.throws(()=>s.start([a,b]),/Tauziehen/)
+  s.start([a],true)
+  s.settle()
+  assert.equal(s.phase,'done')
+})
 test('one priority per person and list position, double points for each podium place',()=>{
   const s=make()
   players.forEach(p=>s.choose(p,0))
@@ -38,7 +53,7 @@ test('one priority per person and list position, double points for each podium p
   assert.equal(s.snapshot().players[0].id,a)
   assert.equal(make().players.size,0)
 })
-test('all twelve seats carry from Kickring into DAGEBÄM! team scoring',()=>{
+test('all twelve seats carry from Kickring into Dagestan Octagon team scoring',()=>{
   const s=make(['kickring','dagebaem'])
   const participants=Array.from({length:12},(_,i)=>'seat-'+i)
   for(const id of participants)s.choose({id,name:id},1)

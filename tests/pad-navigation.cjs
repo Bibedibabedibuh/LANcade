@@ -1,4 +1,5 @@
 // Real lobby and game iframes, with a simulated standard controller.
+const readyAll=require('./ready-all.cjs')
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const {spawn}=require('node:child_process')
@@ -82,6 +83,7 @@ async function run(){
     }
     await tap(9)
     assert.ok(await h.locator(setup).isVisible())
+    await readyAll(browser)
     await press(2)
     await h.locator(setup).waitFor({state:'hidden'})
     if(game==='galaxy'){

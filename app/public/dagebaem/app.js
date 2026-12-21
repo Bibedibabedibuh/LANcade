@@ -1,5 +1,5 @@
 import {gameReport,statistics} from '../ceremony.js'
-const podium=gameReport('DAGEBÄM!','result')
+const podium=gameReport('Dagestan Octagon – Jeder gegen jeden','result')
 import { playSpecialSound } from "./effects-audio.js";
 import { combatActions, currentPad, menuDirection } from "./gamepad.js";
 import {

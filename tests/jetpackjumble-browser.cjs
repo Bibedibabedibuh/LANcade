@@ -1,4 +1,5 @@
 // Real browser and real clock. Run with NODE_PATH pointing to Playwright.
+const readyAll=require('./ready-all.cjs')
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const fs=require('node:fs'),assert=require('node:assert/strict')
@@ -123,6 +124,7 @@ async function run(){
       await until(()=>state?.players.length===12)
     }
   }
+  await readyAll(browser)
   await h.locator('#start:enabled').click()
   await until(()=>state?.phase==='running')
   assert.equal(state.players.length,mode==='full'?12:mode==='gruppe'?8:2)
@@ -238,6 +240,7 @@ async function run(){
     await h.locator('#statistics[open]').waitFor()
     await h.locator('#statistics button').click()
     const seed=state.seed
+    await readyAll(browser)
     await h.locator('#again').click()
     await until(()=>state.round===2&&state.phase==='running')
     if(mode==='full')assert.equal(state.seed,seed)

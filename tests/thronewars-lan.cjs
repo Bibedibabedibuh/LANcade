@@ -3,6 +3,7 @@ const path=require('node:path')
 const {setTimeout:sleep}=require('node:timers/promises')
 const assert=require('node:assert/strict')
 const WebSocket=require('../app/node_modules/ws')
+const readyPlayers=require('./ready-players.cjs')
 const exe=process.argv[2]&&path.resolve(process.argv[2])
 const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{windowsHide:true})
 const sockets=[],errors=[]
@@ -45,6 +46,7 @@ async function join(origin,i){
   await until(()=>party.enter)
   const c=channel('thronewars')
   await until(()=>c.room)
+  c.party=party
   c.reconnect=()=>channel('thronewars')
   return c
 }
@@ -57,6 +59,7 @@ async function run(){
   await until(()=>h.room.seats.length===12)
   const guests=await Promise.all(Array.from({length:11},(_,i)=>join(url.replace('127.0.0.1','localhost'),i+1)))
   const all=[h,...guests]
+  await readyPlayers('thronewars',all,until)
   await until(()=>all.every(c=>c.room.seats.filter(Boolean).length===12))
   assert.equal(new Set(all.map(c=>c.room.side)).size,12)
   guests[0].send({type:'size',count:2})
@@ -110,6 +113,7 @@ async function run(){
   h.send({type:'vision',value:'explore'})
   await until(()=>active.every(c=>c.room.options.vision==='explore'))
   back.send({type:'vision',value:'open'})
+  await readyPlayers('thronewars',all,until)
   h.send({type:'start'})
   await until(()=>active.every(c=>c.state.explored>0))
   for(const c of active){

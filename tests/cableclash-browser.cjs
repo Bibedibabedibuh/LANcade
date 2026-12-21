@@ -1,5 +1,6 @@
 // Real time Chrome test. Optional arguments: Windows EXE, mode (session, mixed or bots).
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process')
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict')
 const root=path.resolve(__dirname,'..'),shots=path.join(root,'shots')
@@ -77,6 +78,7 @@ async function run(){
     await g.locator('#players .line').nth(7).waitFor()
     await h.locator('#duration').selectOption('90')
     await g.locator('#period:text-is("18")').waitFor({state:'attached'})
+    await readyAll(browser)
     await h.locator('#start').click()
     await h.locator('#countdown').waitFor({state:'visible'})
     await h.locator('#countdown').waitFor({state:'hidden'})
@@ -144,6 +146,7 @@ async function run(){
   await host.keyboard.press('i')
   await host.click('#keyDone')
   assert.equal(await host.evaluate(()=>PARTY.keys.action('cableclash','KeyI')),'up')
+  await readyAll(browser)
   await h.locator('#start').click()
   await h.locator('#grid').waitFor()
   assert.equal(await h.locator('.badge strong').textContent(),'Cable Clash')
@@ -219,6 +222,7 @@ async function run(){
     await host.click('#seriesStart')
     await h.locator('#start:enabled').waitFor()
   }else{
+    await readyAll(browser)
     await h.locator('#again').click()
     await h.locator('#countdown').waitFor()
     assert.equal(host.state.round,2)

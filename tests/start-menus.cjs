@@ -25,7 +25,7 @@ async function run(){
   host.setDefaultTimeout(7500)
   await host.goto(url)
   await host.waitForSelector('#profile')
-  for(const game of ['kickring','dagebaem','jetoni','galopp','aimgott','galaxy','panic','brickstorm','castle','thronewars']){
+  for(const game of ['kickring','dagebaem','jetoni','galopp','aimgott','galaxy','panic','brickstorm','castle','thronewars','tauziehen']){
     await host.setViewportSize({width:1366,height:768})
     await host.click('[data-game='+game+'] .enter')
     const frame=host.frameLocator('#game iframe')
@@ -48,8 +48,10 @@ async function run(){
           font:style.fontFamily,fill:style.backgroundColor,size:style.fontSize,
           heading:title&&getComputedStyle(title).borderLeftColor}
       })
+      // Throne Wars deliberately overrides the two theme tokens in its setup panel.
+      const [font,accent]=game==='thronewars'?['Georgia','rgb(255, 218, 121)']:['Barlow Condensed','rgb(120, 255, 209)']
       if(info.overflow>1||info.x<0||info.right>width||info.y<0||info.bottom>info.height+1||
-         !info.font.includes('Barlow Condensed')||info.size!=='19px'||info.fill!=='rgb(120, 255, 209)'||info.heading!==info.fill)
+         !info.font.includes(font)||info.size!=='19px'||info.fill!==accent||info.heading!==info.fill)
         errors.push({game,width,info})
     }
     await host.click('#back')
@@ -57,6 +59,6 @@ async function run(){
     await host.waitForSelector('#home')
   }
   assert.deepEqual(errors,[])
-  console.log('PASS start menus, 10 games × 3 viewports, shared headings, typography and reachable start actions')
+  console.log('PASS start menus, 11 games × 3 viewports, themed headings, typography and reachable start actions')
 }
 run().catch(e=>{console.error(e,errors);process.exitCode=1}).finally(async()=>{await browser?.close();server.kill()})

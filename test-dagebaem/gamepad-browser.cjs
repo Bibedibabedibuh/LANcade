@@ -1,4 +1,5 @@
 // Playwright and local Chrome. Optionally pass runtime/LANcade.exe.
+const readyAll = require("../tests/ready-all.cjs");
 const { chromium } = require("playwright");
 const { spawn } = require("node:child_process");
 const { resolve } = require("node:path");
@@ -184,6 +185,7 @@ async function run() {
   await page.bringToFront();
   await press(13, '[data-count="4"].selected');
   await press(13, '[data-count="2"].selected');
+  await readyAll(page, guest);
   await press(0, "#matchHud:not([hidden])");
   assert.equal(messages.filter(m => m.type === "select").length, 1);
   assert.equal(await game.locator("#normalReady [data-bind]").textContent(), "X");
@@ -289,7 +291,7 @@ async function run() {
   await press(2, "#helpDialog[open]");
   await press(1, "#helpDialog:not([open])");
   assert.deepEqual(errors, []);
-  console.log("PASS DAGEBÄM! gamepad profile, capture, swap, sticks, reset, fight, focus, spectator and results");
+  console.log("PASS Dagestan Octagon gamepad profile, capture, swap, sticks, reset, fight, focus, spectator and results");
 }
 run().catch(e => { console.error(e); process.exitCode = 1; })
   .finally(async () => { await browser?.close(); server.kill(); });

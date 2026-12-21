@@ -24,6 +24,9 @@
     rtminigolf:{left:['Nach links drehen','KeyA','ArrowLeft'],right:['Nach rechts drehen','KeyD','ArrowRight'],
       up:['Stärker','KeyW','ArrowUp'],down:['Schwächer','KeyS','ArrowDown'],fine:['Feinjustierung','ShiftLeft','ShiftRight'],
       shot:['Schlagen','Space'],cancel:['Abbrechen','KeyX'],ranks:['Rangliste','Tab']},
+    tauziehen:{pull:['Ziehen','Space']},
+    tauziehenMenu:{start:['Runde starten','KeyS']},
+    tauziehenReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Neue Teams','KeyR'],back:['Zurück','KeyB'],skip:['Plätze überspringen','KeyF'],end:['Endstand','KeyE']},
     jumpprix:{left:directions.left,right:directions.right,jump:['Springen','Space','KeyW'],use:['Item einsetzen','KeyE','KeyJ'],ranks:['Rangliste','Tab']},
     jumpprixMenu:{start:['Rennen starten','KeyS'],add:['KI hinzufügen','KeyB']},
     jumpprixWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab']},
@@ -96,6 +99,9 @@
     rtminigolf:{...padDirections,shot:['Schlagen','Pad0'],cancel:['Abbrechen','Pad1'],
       fine:['Feinjustierung','Pad6'],ranks:['Rangliste','Pad8'],options:['Optionen','Pad9']},
     rtminigolfMenu:menuNavigation,
+    tauziehen:{pull:['Ziehen','Pad0']},
+    tauziehenMenu:menuNavigation,
+    tauziehenReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Neue Teams','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     jumpprix:{left:padDirections.left,right:padDirections.right,jump:['Springen','Pad0'],use:['Item einsetzen','Pad2'],ranks:['Rangliste','Pad3']},
     jumpprixMenu:{...menuNavigation,add:['KI hinzufügen','Pad3']},
     jumpprixWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad3']},
@@ -254,6 +260,7 @@
   const phaseNames={
     rohrkrepierer:{rohrkrepierer:'Spiel',rohrkrepiererMenu:'Menü & Siegerehrung',rohrkrepiererWatch:'Zuschauen'},
     rtminigolf:{rtminigolf:'Spiel',rtminigolfMenu:'Menü & Siegerehrung'},
+    tauziehen:{tauziehen:'Spiel',tauziehenMenu:'Menü',tauziehenReport:'Siegerehrung'},
     jumpprix:{jumpprix:'Rennen',jumpprixMenu:'Menü',jumpprixWatch:'Zuschauen',jumpprixReport:'Siegerehrung'},
     cableclash:{cableclash:'Spiel',cableclashMenu:'Menü & Siegerehrung'},
     jetpackjumble:{jetpackjumble:'Rennen',jetpackjumbleMenu:'Menü',jetpackjumbleWatch:'Zuschauen',jetpackjumbleReport:'Siegerehrung'},
@@ -595,7 +602,7 @@
   el('keyReset').onclick=()=>{
     if(padMode)padBindings[phase]=defaults(phase,padGames)
     else bindings[phase]=defaults(phase)
-    if(!phases.hidden)return save('Standard für „'+phases.querySelector('[aria-pressed=true]').textContent+'“ wiederhergestellt.')
+    if(!phases.hidden)return save('Standard für „'+phaseNames[selected][phase]+'“ wiederhergestellt.')
     save(padMode?'Gamepad-Standard für dieses Spiel wiederhergestellt.':'Standardtasten für dieses Spiel wiederhergestellt.')
   }
   el('keyDone').onclick=()=>dialog.close()

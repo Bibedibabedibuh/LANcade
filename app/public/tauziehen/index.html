@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gib ihm Tauziehen · LANcade</title>
+  <script src="/language.js"></script>
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/ui.js"></script>
+  <script type="module" src="client.js"></script>
+</head>
+<body class="lc-ui" data-ui="tauziehen">
+<main id="game">
+  <section id="stage">
+    <canvas id="canyon" aria-label="Tauziehen über der Schlucht"></canvas>
+    <header>
+      <h1 id="brand"><span>Gib ihm</span> Tauziehen</h1>
+      <button id="sound" aria-label="Ton" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+          <path class="on" d="M16 9a5 5 0 010 6m3-9a9 9 0 010 12"/>
+          <path class="off" d="M16 10l5 5m0-5-5 5"/>
+        </svg>
+      </button>
+    </header>
+    <div id="score" hidden>
+      <div class="blue"><span>Blau</span> <b id="scoreLeft">0</b></div>
+      <div id="track"><i></i></div>
+      <div class="orange"><b id="scoreRight">0</b> <span>Orange</span></div>
+    </div>
+    <div id="call" role="status" hidden></div>
+    <div id="pause" role="status" hidden>
+      <strong>Kurze Pause</strong>
+      <span>Warte auf die Verbindung …</span>
+      <b id="seconds"></b>
+    </div>
+  </section>
+  <section id="setup" class="lc-setup" hidden>
+    <div class="panel">
+      <div class="heading"><h2 class="lc-heading">Am Seil</h2><span id="count" class="lc-count"></span></div>
+      <div id="teams">
+        <section class="blue"><h3>Team Blau</h3><div id="left"></div></section>
+        <section class="orange"><h3>Team Orange</h3><div id="right"></div></section>
+      </div>
+      <p id="bot" hidden>Der Bot zieht so oft wie der Schnitt des anderen Teams.</p>
+      <div class="guide">
+        <h3>„Gib ihm!“</h3>
+        <p>Das wirst du deinem Team gleich im Sekundentakt zurufen.</p>
+        <p>Jeder Druck zieht am Seil. Halten bringt nichts.</p>
+        <p>Zieht das rote Band bis zu eurem Pfosten. Dafür braucht ihr 18 Züge Vorsprung.</p>
+        <button id="bindings"><kbd class="keyboard"></kbd><kbd class="pad"></kbd><span>Tasten ändern</span></button>
+      </div>
+      <button id="invite" hidden>
+        <img id="qr" alt="QR-Code zum Beitreten">
+        <span><b>Mitspielen?</b><span>Mit dem Handy scannen</span></span>
+      </button>
+      <div id="waiting" role="status"></div>
+      <button id="start" class="lc-start" disabled>Runde starten</button>
+    </div>
+  </section>
+  <section id="play" hidden>
+    <div id="yourTeam"></div>
+    <button id="pull" disabled>
+      <kbd class="keyboard"></kbd>
+      <strong>Ziehen!</strong>
+      <kbd class="pad"></kbd>
+    </button>
+    <div id="personal"><span>Deine Züge</span><strong id="hits">0</strong></div>
+    <p id="spectator" hidden>Du schaust zu</p>
+  </section>
+</main>
+<div id="notice" role="status" hidden></div>
+</body>
+</html>

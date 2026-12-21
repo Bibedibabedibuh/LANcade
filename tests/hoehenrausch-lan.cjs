@@ -3,6 +3,7 @@ const path=require('node:path')
 const {setTimeout:sleep}=require('node:timers/promises')
 const assert=require('node:assert/strict')
 const WebSocket=require('../app/node_modules/ws')
+const readyPlayers=require('./ready-players.cjs')
 const matrix=process.argv.includes('--matrix')
 const binary=process.argv.slice(2).find(arg=>arg!=='--matrix')
 const exe=binary&&path.resolve(binary)
@@ -38,7 +39,7 @@ async function join(origin,i){
     sock.on('message',raw=>{
       const m=JSON.parse(raw)
       if(m.type==='error')errors.push(m.message)
-      if(m.type==='state'){client.latest=m.state;client.frames++;client.drive?.(m.state)}
+      if(m.type==='state'&&m.state){client.latest=m.state;client.frames++;client.drive?.(m.state)}
       else if(m.type)client[m.type]=m
       else {client.latest=m;client.frames++}
     })
@@ -54,6 +55,7 @@ async function join(origin,i){
   await until(()=>party.enter)
   const c=channel('hoehenrausch')
   await until(()=>c.latest)
+  c.party=party
   c.reconnect=()=>channel('hoehenrausch')
   return c
 }
@@ -62,6 +64,7 @@ async function run(n){
   const h=await join(url,0)
   const guests=await Promise.all(Array.from({length:n-1},(_,i)=>join(url.replace('127.0.0.1','localhost'),i+1)))
   const all=[h,...guests]
+  await readyPlayers('hoehenrausch',all,until)
 
   await until(()=>all.every(c=>c.latest.players.length===n))
   const ids=all.map(c=>c.welcome.id)

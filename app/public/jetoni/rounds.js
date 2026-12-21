@@ -11,13 +11,13 @@ function restartMenu(){
   if(!host()||mustSpin())return;
   const training=S.training;
   modal('restart','Neu starten?',
-    '<p>'+(training?'Du kannst das Training zurücksetzen oder die Lobby für deine LAN-Runde öffnen.':'Alle '+S.players.length+' Teilnehmer bleiben dabei. Jetonis, Pegel, Kredite, Jackpot und Uhr werden zurückgesetzt.')+
+    '<p>'+(training?'Du kannst das Training zurücksetzen oder die Lobby für deine LAN-Runde öffnen.':'Die Runde endet. Jetonis, Pegel, Kredite, Jackpot und Uhr werden zurückgesetzt.')+
     '</p><div class="card">'+roundTerms()+'</div>'+
-    '<button id="restartNow" class="full pink">'+(training?'Training neu starten':'Jetzt neu starten')+'</button>'+
-    '<button id="regroup" class="full">LAN-Lobby öffnen</button>'+
-    '<p class="muted">In der Lobby können weitere Spieler beitreten. Du startest, sobald alle da sind.</p>'+
+    '<button id="restartNow" class="full pink">'+(training?'Training neu starten':'Zurück in die LAN-Lobby')+'</button>'+
+    (training?'<button id="regroup" class="full">LAN-Lobby öffnen</button>':'')+
+    '<p class="muted">In der Lobby können weitere Spieler beitreten. Wenn alle auf „Bereit“ gedrückt haben, kannst du starten.</p>'+
     '<button id="cancelRestart" class="full">Abbrechen</button>');
-  on('restartNow',()=>request('restart'));
+  on('restartNow',()=>{lobbyDraft=null;request(training?'restart':'regroup')});
   on('regroup',()=>{lobbyDraft=null;request('regroup')});
   on('cancelRestart',closeDialog)
 }

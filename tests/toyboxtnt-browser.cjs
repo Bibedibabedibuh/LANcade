@@ -1,4 +1,5 @@
 // Headless Chrome against the actual game server. No accelerated clock.
+const readyAll=require('./ready-all.cjs')
 const {chromium}=require('playwright')
 const WebSocket=require('../app/node_modules/ws')
 const extraSockets=[]
@@ -69,6 +70,7 @@ async function joinGuest(local,index){
   assert.equal(party.enter.game,'toyboxtnt')
   const game=channel(moduleId)
   await wait(()=>game.state)
+  game.party=party
   return game
 }
 async function test(){
@@ -146,6 +148,8 @@ async function test(){
       window.padInput=[]
       Object.defineProperty(navigator,'getGamepads',{value:()=>[{connected:true,axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:window.padInput.includes(i)}))}]})
     })
+    await readyAll.socketPlayers(host,'toyboxtnt',others)
+    await readyAll(browser)
     await h.locator('#start').click()
     await h.locator('#clock').filter({hasText:'02:10'}).waitFor()
     await snap(host,'Holz-Countdown')
@@ -195,6 +199,7 @@ async function test(){
     await h.locator('#guide').click()
     await snap(host,'Extras')
     await h.locator('#catalog button').click()
+    await readyAll(browser)
     await h.locator('#start').click()
     await wait(()=>state.t>=0)
     await host.keyboard.press('Space')
@@ -227,6 +232,7 @@ async function test(){
     await host.waitForTimeout(600);await snap(host,'Endstand')
     await h.locator('#details').click();await snap(host,'Statistik')
     await h.locator('#statistics button').click()
+    await readyAll(browser)
     await h.locator('#again').click();await wait(()=>state.phase==='play')
     console.log('PASS 1+11, movement, blast, full match, results, stats, rematch')
   }else{
@@ -242,6 +248,7 @@ async function test(){
     await h.locator('#players .line').nth(1).waitFor()
     await g.locator('#players .line').nth(1).waitFor()
     await snap(host,'Duell-Werkbank')
+    await readyAll(browser)
     await h.locator('#start').click()
     await g.locator('#bomb').waitFor()
     await h.locator('#clock').filter({hasText:'01:40'}).waitFor()

@@ -3,6 +3,7 @@ const path=require('node:path')
 const {setTimeout:sleep}=require('node:timers/promises')
 const assert=require('node:assert/strict')
 const WebSocket=require('../app/node_modules/ws')
+const readyPlayers=require('./ready-players.cjs')
 const exe=process.argv[2]&&path.resolve(process.argv[2])
 const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{windowsHide:true})
 const sockets=[],errors=[]
@@ -56,6 +57,7 @@ async function join(origin,i){
   await until(()=>party.enter)
   const c=channel('rohrkrepierer')
   await until(()=>c.latest)
+  c.party=party
   c.reconnect=()=>channel('rohrkrepierer')
   return c
 }
@@ -64,6 +66,7 @@ async function run(){
   const h=await join(url,0)
   const guests=await Promise.all(Array.from({length:11},(_,i)=>join(url.replace('127.0.0.1','localhost'),i+1)))
   const all=[h,...guests]
+  await readyPlayers('rohrkrepierer',all,until)
   await until(()=>all.every(c=>c.latest.players.length===12))
   assert.equal(new Set(all.map(c=>c.welcome.id)).size,12)
   h.send({type:'start',round:0})

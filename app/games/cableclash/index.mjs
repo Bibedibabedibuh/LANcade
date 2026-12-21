@@ -6,7 +6,7 @@ const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,message)=>{if(ws?.readyState===1)ws.send(JSON.stringify(message))}
 const botNames=['Ping','Crimp','Patch','Switch','Proxy','Router','Byte','Port','Modem','Jitter','Loop']
-export function createGame({host,session=false,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
+export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
   const options={...defaults}
   let game,startAt,closed=false,round=0,training=false,lastCountdown
@@ -85,8 +85,9 @@ export function createGame({host,session=false,beforeStart,onStart,onChange,onRe
     if(m.type==='start'){
       if((m.serial??0)!==round||game&&(session||!game.finished))return
       const serial=round
-      if(!beforeStart||!session&&humans().length===1)start(c,ws,serial)
-      else beforeStart(ws,()=>start(c,ws,serial))
+      const gate=!session&&humans().length===1?beforePractice:beforeStart
+      if(gate)gate(ws,()=>start(c,ws,serial))
+      else start(c,ws,serial)
     }else if(m.type==='lobby'&&game?.finished&&!session){
       show.stop()
       game=null

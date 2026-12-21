@@ -1,12 +1,14 @@
 'use strict'
-const titles={kickring:'Kickring',dagebaem:'DAGEBÄM!',jetoni:'Jetoni Wars',galopp:'Galopp Blitz',aimgott:'Aim Gott',galaxy:'Galaxy Brawl',panic:'Panel panic',brickstorm:'BRICKSTORM'}
-const genres={kickring:'Arena-Fußball',dagebaem:'Cage Chaos',jetoni:'Münzschieber',galopp:'Rhythmusrennen',aimgott:'Reflex-Shooter',galaxy:'Arcade-Shooter',panic:'Puzzle-Battle',brickstorm:'Block-Battle'}
+const titles={kickring:'Kickring',dagebaem:'Dagestan Octagon – Jeder gegen jeden',jetoni:'Jetoni Wars',galopp:'Galopp Blitz',aimgott:'Aim Gott',galaxy:'Galaxy Brawl',panic:'Panel panic',brickstorm:'BRICKSTORM'}
+const genres={kickring:'Arena-Fußball',dagebaem:'Jeder gegen jeden',jetoni:'Münzschieber',galopp:'Rhythmusrennen',aimgott:'Reflex-Shooter',galaxy:'Arcade-Shooter',panic:'Puzzle-Battle',brickstorm:'Block-Battle'}
 titles.jumpprix='Jump Prix'
 genres.jumpprix='Plattformrennen'
 titles.rohrkrepierer='Tank Tantrum'
 genres.rohrkrepierer='Echtzeit-Artillerie'
 titles.rtminigolf='Minigolf Mayhem'
 genres.rtminigolf='Echtzeit-Minigolf'
+titles.tauziehen='Gib ihm Tauziehen'
+genres.tauziehen='Teamduell'
 titles.cableclash='Cable Clash'
 genres.cableclash='Snake · Kabeljagd'
 titles.castle='Castle Carnage'
@@ -51,6 +53,7 @@ function qrImage(value){
 // Game frames use public lobby IDs, never Dashboard tokens or display names.
 // Keep portraits for disconnected participants until their match ends.
 const appearances=new Map()
+const playerNames=new Set()
 function portrait(label,id){
   if(!label)return
   if(id)label.dataset.lcPlayer=id
@@ -70,6 +73,8 @@ function portrait(label,id){
   label.prepend(img)
 }
 function updatePictures(users){
+  playerNames.clear()
+  for(const p of users)playerNames.add(p.name)
   const changed=new Set()
   for(const p of users)for(const id of [p.id,p.portraitKey]){
     const prev=appearances.get(id)
@@ -89,6 +94,8 @@ const party=window.PARTY={
   // reconnects. A second tab shares the cookie, but gets its own tag.
   tabProtocol:'lancade.'+crypto.getRandomValues(new Uint32Array(4)).join('.'),
   get watching(){return watching},
+  get ready(){return state?.active?.[game]?.ready??null},
+  isPlayerName(name){return playerNames.has(name)},
   portrait,gameSocket,playerInk,
   playerColor(id){return appearances.get(id)?.profileColor},
   openKeys(){
@@ -269,10 +276,11 @@ function renderPeople(){
     const node=document.createElement('div')
     const label=document.createElement('b'),name=document.createElement('span')
     if(p.host)label.innerHTML=svg('crown')
+    name.translate=false
     name.textContent=p.name;label.append(tintPlayer(name,p.profileColor))
     const image=avatarFor(p)
     const status=document.createElement('small')
-    if(self)name.textContent+=' (du)'
+    if(self)label.append(' (du)')
     status.textContent=p.game?(p.watching?'Zuschauer · ':'')+titles[p.game]:'Lobby'
     node.append(image,label,status)
     $('#onlinePlayers').append(node)
@@ -343,6 +351,7 @@ function render(){
   $('#accountIcon').toggleAttribute('hidden',!signIn)
   $('#accountChevron').toggleAttribute('hidden',signIn)
   $('#icon').hidden=signIn
+  $('#username').translate=signIn
   $('#username').textContent=signIn?'Anmelden':me.name
   $('#icon').replaceChildren(avatarFor(me))
   const profile=$('#gameProfile')
@@ -530,6 +539,7 @@ function gameSocket(source){
 }
 function gameUrl(){return '/?spiel='+game+(watching?'&zuschauen=1':'')}
 function renderAudience(){
+  renderReadiness()
   const keys=state.active[game]?.viewerKeys||[]
   if(roomView?.received&&!watching&&keys.includes(me.portraitKey)){
     watching=true
@@ -542,6 +552,41 @@ function renderAudience(){
   btn.querySelector('b').textContent=keys.length||''
   btn.title=(watching?'Du schaust zu · ':'')+keys.length+' Zuschauer · Alle anzeigen'
   btn.setAttribute('aria-label',btn.title)
+}
+function renderReadiness(){
+  const ready=party.ready, strip=$('#readyStrip'), button=$('#readyToggle')
+  const mine=ready?.players.find(p=>p.id===me.id)
+  strip.hidden=!mine||watching||!!roomView?.displaced
+  const frame=roomView?.frame
+  const marker=JSON.stringify([ready,strip.hidden,me.host])
+  if(roomView?.loaded&&roomView.lastReady!==marker){
+    roomView.lastReady=marker
+    // Each game also has independent conditions (team size, setup, etc.).
+    // Never overwrite its own disabled state when votes change.
+    for(const start of frame.contentDocument.querySelectorAll('.lc-start')){
+      start.inert=!!mine&&!ready.all
+      start.toggleAttribute('data-awaiting-ready',start.inert)
+    }
+    frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('partyreadychange'))
+  }
+  if(strip.hidden)return
+  strip.dataset.all=String(ready.all)
+  const waiting=ready.players.filter(p=>!p.ready)
+  const label=(el,value)=>{if(el.textContent!==value)el.textContent=value}
+  label($('#readyCount'),(ready.players.length-waiting.length)+' / '+ready.players.length)
+  label($('#readyHint'),ready.all?me.host?'Alle bereit · Du kannst starten':'Alle bereit · Warte auf den Host':waiting.length?'Noch nicht bereit':'Warte auf den Host')
+  const names=waiting.map(p=>p.name).join(' · ')
+  label($('#readyNames'),names)
+  $('#readyStatus').title=names
+  button.setAttribute('aria-pressed',String(mine.ready))
+  label(button,mine.ready?'✓ Bereit':'Bereit')
+  button.title=mine.ready?'Bereit zurücknehmen':'Ich bin bereit'
+}
+$('#readyToggle').onclick=()=>{
+  const ready=party.ready, mine=ready?.players.find(p=>p.id===me.id)
+  if(!mine||watching||roomView?.displaced)return
+  send({type:'ready',game,key:ready.key,ready:!mine.ready})
+  roomView?.frame.focus()
 }
 $('#audience').onclick=()=>show('rosterDialog')
 function enter(id,watch=false){

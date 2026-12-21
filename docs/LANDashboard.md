@@ -40,7 +40,7 @@ Der Host holt mit `loginStart` die einmalige HTTPS-Adresse, den achtstelligen Ve
 
 Spieler wählen ihre Farbe im LANDashboard-Profil. Der Host liest den gewählten Farbwert aus `profile.color` und verteilt gültige RGB-Werte im Format `#rrggbb` als `profileColor`. LANcade braucht dafür keine eigene Kopie der Dashboard-Palette. Nach einer Änderung lädt **Aktualisieren** im LANcade-Konto die Farbe neu. Die Ergebnisnachrichten enthalten keine Profilfarben.
 
-Lobby, Spielräume und Wertungen zeigen die Profilfarbe. Bei dunklen Tönen wird die Schrift für bessere Lesbarkeit aufgehellt. Avatarrahmen und Farbmuster zeigen den Originalton. Die Farbe kennzeichnet auch Helden in Castle Carnage, Reiter in Galopp Blitz sowie Spieler in Jetoni und DAGEBÄM. Teamfarben bleiben erhalten.
+Lobby, Spielräume und Wertungen zeigen die Profilfarbe. Bei dunklen Tönen wird die Schrift für bessere Lesbarkeit aufgehellt. Avatarrahmen und Farbmuster zeigen den Originalton. Die Farbe kennzeichnet auch Helden in Castle Carnage, Reiter in Galopp Blitz sowie Spieler in Jetoni und Dagestan Octagon. Teamfarben bleiben erhalten.
 
 Galaxy Brawl nutzt den Originalton für Jäger, Markierungen und Rangverlauf. Der Host vergibt freie Ersatzfarben an Gäste ohne Profilfarbe und an Bots. Die Spielclients können keine Lackierung reservieren oder tauschen.
 

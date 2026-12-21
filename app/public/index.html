@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
+<meta charset="UTF-8"><script src="/english.js"></script><script src="/language.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090c18">
 <title>LANcade · Party-Lobby</title>
@@ -56,6 +56,7 @@
 <header><div class="wrap top">
 <div id="brand"><img src="/logo.svg" alt=""><b>LAN<i>CADE</i></b><small id="lobbyVersion" title="Version der Lobby"></small></div>
 <div class="grow"></div>
+<button id="language" type="button" class="language" translate="no" title="Deutsch / English" aria-label="Deutsch / English"><span lang="de">DE</span><span lang="en">EN</span></button>
 <button class="subtle" id="other" hidden>Party beitreten <svg><use href="#arrow"/></svg></button>
 <span id="status"><svg><use href="#wifi"/></svg><span>Verbinde …</span></span>
 <button id="lobbyKeys" class="soft" title="Tastenbelegung (F2)" aria-keyshortcuts="F2" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
@@ -116,9 +117,9 @@
 <div class="bottom"><div class="facts"><span>Hero Defence · PC</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Castle Carnage für alle schließen" aria-label="Castle Carnage schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="dagebaem" class="card">
-<div class="art"><canvas id="fightArt" width="960" height="494"></canvas><h3>DAGE<span>BÄM!</span></h3></div>
-<div class="bottom"><div class="facts"><span>Cage Chaos</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
-<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="DAGEBÄM! für alle schließen" aria-label="DAGEBÄM! schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<div class="art"><canvas id="fightArt" width="960" height="494"></canvas><h3>DAGESTAN <span>OCTAGON</span></h3></div>
+<div class="bottom"><div class="facts"><span>Jeder gegen jeden</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Dagestan Octagon für alle schließen" aria-label="Dagestan Octagon schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="jetpackjumble" class="card">
 <div class="art"><canvas id="jetpackjumbleArt" width="960" height="494"></canvas><h3>JETPACK <span>JUMBLE</span></h3></div>
 <div class="bottom"><div class="facts"><span>Jetpack-Rennen</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
@@ -131,6 +132,10 @@
 <div class="art"><canvas id="galoppArt" width="960" height="494"></canvas><h3>GALOPP <span>BLITZ</span></h3></div>
 <div class="bottom"><div class="facts"><span>Rhythmusrennen</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Galopp Blitz für alle schließen" aria-label="Galopp Blitz schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="tauziehen" class="card" title="„Gib ihm!“ Das schreist du gleich im Sekundentakt. Zieht das andere Team in die Schlucht!">
+<div class="art"><canvas id="tauziehenArt" width="960" height="494"></canvas><h3>GIB IHM <span>TAUZIEHEN</span></h3></div>
+<div class="bottom"><div class="facts"><span>Teamduell</span><span><svg><use href="#users"/></svg><b>2–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Gib ihm Tauziehen für alle schließen" aria-label="Gib ihm Tauziehen schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="toyboxtnt" class="card">
 <div class="art"><canvas id="toyboxtntArt" width="960" height="494"></canvas><h3>TOYBOX <span>TNT</span></h3></div>
 <div class="bottom"><div class="facts"><span>Bomben &amp; Cartoon-Blut</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
@@ -194,6 +199,11 @@
 <button id="gameKeys" title="Tastenbelegung (F2)" aria-keyshortcuts="F2" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
 <button id="share"><svg><use href="#qrI"/></svg> Einladen</button>
 <button id="max" title="Vollbild" aria-label="Vollbild"><svg><use href="#full"/></svg></button></nav>
+<div id="readyStrip" hidden>
+  <strong id="readyCount" aria-live="polite"></strong>
+  <span id="readyStatus"><span id="readyHint"></span> <b translate="no" id="readyNames"></b></span>
+  <button id="readyToggle" aria-pressed="false">Bereit</button>
+</div>
 <div id="game"></div></section>
 <aside id="serverBar" aria-label="Party-Server" hidden>
   <div class="wrap">
@@ -221,10 +231,11 @@
 <button data-bind="lobby">Lobby</button>
 <button data-bind="cableclash">Cable Clash</button>
 <button data-bind="kickring">Kickring</button>
-<button data-bind="dagebaem">DAGEBÄM!</button>
+<button data-bind="dagebaem" title="Dagestan Octagon – Jeder gegen jeden">Dagestan Octagon</button>
 <button data-bind="jetoni">Jetoni Wars</button>
 <button data-bind="jetpackjumble">Jetpack Jumble</button>
 <button data-bind="galopp">Galopp</button>
+<button data-bind="tauziehen">Gib ihm Tauziehen</button>
 <button data-bind="hoehenrausch">Spring Rush</button>
 <button data-bind="toyboxtnt">Toybox TNT</button>
 <button data-bind="triggerfriends">Trigger Tails</button>
@@ -257,7 +268,8 @@
 </dialog>
 <dialog id="who" aria-labelledby="whoTitle">
 <form id="nameForm"><button id="cancelName" class="x" type="button" aria-label="Schließen" hidden>×</button>
-<p class="accent" id="intro">LANCADE</p>
+<div class="accountLanguage"><p class="accent" id="intro">LANCADE</p>
+<button type="button" class="language" translate="no" title="Deutsch / English" aria-label="Deutsch / English"><span lang="de">DE</span><span lang="en">EN</span></button></div>
 <h2 id="whoTitle">Anmelden</h2>
 <p class="accountHint">Nutze deinen Nickname und Avatar aus dem LANDashboard. Deinen Namen kannst du zusätzlich freigeben.</p>
 <button type="button" class="primary" id="dashboardOpen" aria-haspopup="dialog"><svg><use href="#account"/></svg>Mit LANDashboard anmelden</button>
@@ -349,6 +361,7 @@
 <p><strong>Cable Clash</strong><br>Lenke mit WASD oder den Pfeiltasten. Sammle Chips und schneide den anderen den Weg ab. Mit der Leertaste wirfst du ab Länge 7 drei Segmente ab. Alle 20 Sekunden zählt deine Länge, in 90-Sekunden-Runden alle 18 Sekunden. Sammle dazu in jedem Abschnitt einen Chip und bleib bis zur Wertung am Leben. Ein erfolgreicher Schnitt bringt drei Punkte.</p>
 <p><strong>Eine EXE für die ganze Party</strong><br>Der Host lässt LANcade geöffnet und startet die Runde in den Spieleinstellungen. Schließt er das Programm, endet die Party für alle.</p>
 <p><strong>Spring Rush</strong><br>Du springst automatisch. Lenke mit A/D, den Pfeiltasten oder per Touch und erreiche zuerst den Gipfel auf 180 Metern. Die goldene Federmitte bringt dich höher. Türkis zeigt den zusätzlichen Schub durch Mitspieler. Am Rand springst du normal.</p>
+<p><strong>Gib ihm Tauziehen</strong><br>Alle drücken „Bereit“. Nach dem Countdown hämmert ihr auf die Leertaste oder tippt auf „Ziehen!“. Mit 18 Zügen Vorsprung zieht ihr das andere Team in die Schlucht. Bei ungerader Spielerzahl zieht ein Bot im Tempo des gegnerischen Durchschnitts mit.</p>
 <p><strong>Party-Session</strong><br>Der Host fügt Spiele in beliebiger Reihenfolge hinzu. Du klickst im Spielplan deine persönliche Prio-Runde an. Die ersten drei Plätze bekommen 5, 3 und 1 Punkt. Deine Prio verdoppelt diese Punkte auf 10, 6 und 2. Nach jeder Runde zeigt die Lobby die Gesamtwertung. Der Host öffnet die nächste Runde.</p>
 <p><strong>Galopp Blitz</strong><br>Übe mit „♫ Takt proben“. Drück bei jedem Blitz die Leertaste oder tippe auf „Gerte“. Los geht’s mit fünf Schlägen, Pause, drei Schlägen, Pause und fünf Schlägen. Acht Treffer in Folge geben extra Tempo. In den Pausen bleibt deine Serie erhalten. Ein Schlag daneben lässt dein Pferd austreten. In der zweiten Hälfte folgen auf Dreier- und Fünfergruppen acht Hürden. Drück bei „Spring!“ W oder ↑ oder tippe auf „Sprung“. Mit A oder D kannst du einmal den Jockey links oder rechts aus dem Takt bringen. Im Endspurt kommen zehn Blitze am Stück.</p>
 <p><strong>Aim Gott</strong><br>Teste deine Mausempfindlichkeit am grünen Fadenkreuz. Wähle T oder CT. Erst kommt die Pistole, dann die Kalaschnikow (T) oder M4 (CT), zuletzt die AWP. Pro Waffe spielst du eine Runde auf feste und eine auf bewegliche Scheiben. Nur der erste Treffer zählt. Jede Runde endet nach drei Treffern einer Person oder drei Minuten. Wer über alle sechs Runden die meisten Treffer sammelt, gewinnt. Gleichstand ist möglich.</p>

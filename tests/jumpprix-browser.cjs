@@ -1,4 +1,5 @@
 // Run with local Chrome and Playwright. CLI: [series|duel|full|bots|secrets] [runtime/LANcade.exe]
+const readyAll=require('./ready-all.cjs')
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
@@ -113,6 +114,7 @@ async function run(){
   }
   await sleep(400)
   await snap(host,'start')
+  await readyAll(browser)
   await h.locator('#start').click()
   await until(()=>s.phase==='race')
   if(mode==='full'){
@@ -239,6 +241,7 @@ async function run(){
     await h.locator('#start:enabled').waitFor()
     assert.equal(s.players.length,2)
   }else{
+    await readyAll(browser)
     await h.locator('#again').click()
     await until(()=>s.phase==='race'&&s.round===2)
     assert.equal(s.players.length,12)

@@ -1,5 +1,6 @@
 // Real race with two riders, a bot, and a late spectator on a touch device.
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process')
 const assert=require('node:assert/strict')
 const {setTimeout:sleep}=require('node:timers/promises')
@@ -67,6 +68,7 @@ async function test(){
   await h.locator('#botLevel').selectOption('2')
   await h.locator('#addBot').click()
   await h.locator('#riders .bot').waitFor()
+  await readyAll(host,rider)
   await h.locator('#start').click()
   await viewer.locator(enter).filter({hasText:'Zuschauen'}).click()
   const check=async lane=>{

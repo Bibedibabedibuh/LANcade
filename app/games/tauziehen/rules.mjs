@@ -1,0 +1,115 @@
+export const CAPACITY = 12
+export const COUNTDOWN = 3000
+export const GRACE = 15000
+export const LEAD = 18
+export const COOLDOWN = 50
+const TRAVEL = 160
+const other = team => team === 'left' ? 'right' : 'left'
+
+// Keep the draw visible and stable while people get ready. On an odd roster
+// the last vacancy is filled by a virtual puller, never a new lobby identity.
+export function drawTeams(roster, random = Math.random) {
+  const all = roster.slice()
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[all[i], all[j]] = [all[j], all[i]]
+  }
+  if (all.length > 1 && all.length % 2) {
+    const avatar = Array.from({length: CAPACITY}, (_, i) => i).find(i => !all.some(p => p.avatar === i))
+    all.push({id: 'tauziehen-bot', name: 'Bot', avatar, bot: true, online: true})
+  }
+  const first = random() < .5 ? 'left' : 'right'
+  return all.map((p, i) => ({
+    ...p, team: i % 2 ? other(first) : first, hits: 0, bot: !!p.bot, online: p.online !== false, dnf: false,
+  }))
+}
+
+export function lobby(players, round) {
+  return {phase: 'lobby', round, players, countdown: 0, elapsed: 0, paused: false, reconnect: 0,
+    totals: {left: 0, right: 0}, pull: 0, winner: null, forfeit: false}
+}
+
+export function startRound(players, round, now) {
+  return {
+    state: {...lobby(players.map(p => ({...p})), round), phase: 'running', countdown: COUNTDOWN},
+    clock: now, from: 0, target: 0, changed: 0, nextTap: new Map(), expires: new Map(),
+  }
+}
+
+function finish(game, winner, forfeit) {
+  const s = game.state
+  Object.assign(s, {phase: 'finished', winner, forfeit, paused: false, reconnect: 0, countdown: 0})
+  for (const p of s.players) {
+    p.dnf = !p.online
+    p.rank = p.dnf ? null : !winner || winner === p.team ? 1 : 2
+  }
+}
+
+// The server advances between input events as well as on broadcast ticks.
+// Opponents can still save the round while the rope is moving towards a flag.
+export function advance(game, now) {
+  const s = game.state
+  if (s.phase !== 'running') return
+  const dt = Math.max(0, now - game.clock)
+  game.clock += dt
+  if (s.paused) {
+    s.reconnect = Math.max(0, Math.min(...game.expires.values()) - game.clock)
+    if (!s.reconnect) {
+      const missing = new Set(s.players.filter(p => !p.online).map(p => p.team))
+      finish(game, missing.size === 1 ? other([...missing][0]) : null, true)
+    }
+    return
+  }
+  s.elapsed += Math.max(0, dt - s.countdown)
+  s.countdown = Math.max(0, s.countdown - dt)
+  const progress = Math.min(1, (s.elapsed - game.changed) / TRAVEL)
+  s.pull = game.target + (game.from - game.target) * (1 - progress) ** 2
+  if (progress === 1 && Math.abs(game.target) === 1) finish(game, game.target < 0 ? 'left' : 'right', false)
+}
+
+export function connection(game, id, online, now, quit = false) {
+  advance(game, now)
+  const s = game.state, p = s.players.find(p => p.id === id && !p.bot)
+  if (!p) return
+  p.online = online
+  if (s.phase !== 'running') return
+  if (online) game.expires.delete(id)
+  else game.expires.set(id, quit ? game.clock : game.expires.get(id) ?? game.clock + GRACE)
+  s.paused = game.expires.size > 0
+  s.reconnect = 0
+  if (s.paused) advance(game, now)
+}
+
+export function tap(game, id, now) {
+  advance(game, now)
+  const s = game.state
+  if (s.phase !== 'running' || s.countdown || s.paused || s.elapsed < (game.nextTap.get(id) ?? 0)) return false
+  const p = s.players.find(p => p.id === id && !p.bot && p.online)
+  if (!p) return false
+  game.nextTap.set(id, s.elapsed + COOLDOWN)
+  p.hits++
+  s.totals[p.team]++
+  const bot = s.players.find(q => q.bot)
+  if (bot && p.team !== bot.team) {
+    // Divide the cumulative count so that fractional pulls are carried over
+    // and no rounding error depends on frame rate or input order.
+    const hits = Math.floor(s.totals[p.team] / (s.players.length / 2))
+    s.totals[bot.team] += hits - bot.hits
+    bot.hits = hits
+  }
+  const target = Math.max(-1, Math.min(1, (s.totals.right - s.totals.left) / LEAD))
+  if (target !== game.target) Object.assign(game, {target, from: s.pull, changed: s.elapsed})
+  return true
+}
+
+// Teams share a position, as in Dagestan Octagon. A bot never appears in session data.
+export function result(s) {
+  const places = [[], [], []], participants = [], dnfIds = []
+  for (const p of s.players) {
+    if (p.bot) continue
+    participants.push(p.id)
+    if (p.dnf) dnfIds.push(p.id)
+    else places[p.rank - 1].push(p.id)
+  }
+  return {participants, places, dnfIds}
+}

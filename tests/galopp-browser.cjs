@@ -1,5 +1,6 @@
 // Real-time rhythm check in isolated Chrome. Optional first argument: LANcade.exe.
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process')
 const {setTimeout:sleep}=require('node:timers/promises')
 const assert=require('node:assert/strict')
@@ -55,6 +56,7 @@ async function test(){
   await audio.click()
   assert.equal(await audio.getAttribute('aria-pressed'),'true')
   assert.equal(hits,0)
+  await readyAll(browser)
   await game.locator('#start').click()
   await until(()=>state?.phase==='race','gate')
   assert.equal(state.players.length,1)

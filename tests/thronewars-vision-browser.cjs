@@ -1,4 +1,5 @@
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process')
 const path=require('node:path')
 const assert=require('node:assert/strict')
@@ -66,6 +67,7 @@ async function run(){
   await a.locator('#vision').selectOption('known')
   await a.locator('#speed').click()
   assert.ok(await b.locator('#vision').isDisabled())
+  await readyAll(browser)
   await a.locator('#start').click()
   await a.locator('#chooseTarget').click()
   await a.locator('#targets .stale').nth(2).waitFor()
@@ -82,6 +84,7 @@ async function run(){
   await a.locator('#heroes').click()
   await a.locator('#unmapped').waitFor()
   await host.screenshot({path:'shots/tw-fog-setup.png'})
+  await readyAll(browser)
   await a.locator('#start').click()
   await a.locator('#recon').filter({hasText:'Nebelrand'}).waitFor()
   for(const [i,r] of rooms.entries()){
@@ -98,6 +101,7 @@ async function run(){
   await reset()
 
   await a.locator('#heroes').click()
+  await readyAll(browser)
   await a.locator('#start').click()
   await a.locator('#noTargets').waitFor()
   await a.locator('#court').click()

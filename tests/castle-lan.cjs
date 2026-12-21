@@ -3,6 +3,7 @@ const path=require('node:path')
 const {setTimeout:sleep}=require('node:timers/promises')
 const assert=require('node:assert/strict')
 const WebSocket=require('../app/node_modules/ws')
+const readyPlayers=require('./ready-players.cjs')
 const exe=process.argv[2]&&path.resolve(process.argv[2])
 const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{windowsHide:true})
 const sockets=[],errors=[]
@@ -45,6 +46,7 @@ async function join(origin,i){
   await until(()=>party.enter)
   const c=channel('castle')
   await until(()=>c.room)
+  c.party=party
   c.reconnect=()=>channel('castle')
   return c
 }
@@ -53,6 +55,7 @@ async function run(){
   const h=await join(url,0)
   const guests=await Promise.all(Array.from({length:11},(_,i)=>join(url.replace('127.0.0.1','localhost'),i+1)))
   const all=[h,...guests]
+  await readyPlayers('castle',all,until)
   await until(()=>all.every(c=>c.room.seats.length===12))
   assert.equal(new Set(all.map(c=>c.room.id)).size,12)
   h.send({type:'set',key:'mode',value:2})
@@ -94,6 +97,7 @@ async function run(){
   h.send({type:'reset'})
   await until(()=>back.room.phase==='setup')
   h.send({type:'set',key:'mode',value:1})
+  await readyPlayers('castle',all,until)
   h.send({type:'start'})
   await until(()=>back.state.scores.length===12)
   assert.equal(back.state.team.heroes.length,1)

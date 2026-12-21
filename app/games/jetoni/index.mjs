@@ -170,7 +170,8 @@ export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,sess
         }
       }
       const action=command(raw)
-      if(id===host.id&&['start','restart'].includes(action?.input.cmd)&&beforeStart)return beforeStart(ws,()=>post({op:'command',id,channel,...action}))
+      if(id===host.id&&action?.input.cmd==='start'&&beforeStart)
+        return beforeStart(ws,readyIds=>post({op:'command',id,channel,...action,readyIds}))
       if(action)post({op:'command',id,channel,...action})
     })
     ws.once('close',()=>{

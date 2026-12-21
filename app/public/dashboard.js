@@ -125,6 +125,7 @@ window.createDashboardUI=function({send,show,qrImage,toast,connected}){
     el('dashboardFeedback').textContent=''
     el('dashboardTitle').textContent=m.linked?'Dein Konto':mode==='event'?'LAN einrichten':mode==='code'?'Profil koppeln':'Anmelden'
     el('profileSection').hidden=!m.linked
+    identity.querySelector('strong').translate=!p?.nickname
     identity.querySelector('strong').textContent=p?.nickname||(m.linked?'Profil gespeichert':'')
     tintPlayer(identity.querySelector('strong'),p?.color)
     tintPlayer(avatar,p?.color)
@@ -132,6 +133,7 @@ window.createDashboardUI=function({send,show,qrImage,toast,connected}){
     swatch.hidden=!p?.color
     swatch.style.setProperty('--swatch',p?.color||'')
     swatch.querySelector('span').textContent=p?.color?.toUpperCase()||''
+    el('accountName').translate=false
     el('accountName').textContent=p?.realName||''
     identity.querySelector('small').textContent=p?(p.checkedIn?'Eingecheckt':'Noch nicht eingecheckt'):m.linked?'Profil aktuell nicht erreichbar.':''
     avatar.hidden=!p?.avatarUrl

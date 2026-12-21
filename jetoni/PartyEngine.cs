@@ -19,6 +19,7 @@ class PartyEngine {
         public int channel;
         public long? ack;
         public Input input;
+        public string[] readyIds;
     }
     class Peer {
         public string id,name;
@@ -42,7 +43,7 @@ class PartyEngine {
     static void Reseat(){
         for(int i=1;i<game.players.Count;i++)game.players[i].id=i;
     }
-    static string Act(Player p,Input c){
+    static string Act(Player p,Input c,string[] readyIds){
         Game h=game;
         bool boss=p.id==0;
         if(c.cmd=="state"||c.cmd=="idle")return "";
@@ -93,18 +94,22 @@ class PartyEngine {
         }
         if(new[]{"loan","beg","give","ok","no","counter"}.Contains(c.cmd))return h.Deal(p,c);
         if(!boss)return "Nur für den Host.";
-        if(c.cmd=="restart"){
-            if(h.mode!="run"&&h.mode!="demo")return "Starte in der Lobby.";
-            h.Reset(h.mode);return "";
-        }
-        if(c.cmd=="regroup"){
+        if(c.cmd=="restart"&&h.mode=="demo"){h.Reset("demo");return "";}
+        if(c.cmd=="regroup"||c.cmd=="restart"){
             if(!h.Active)return "Öffne die Lobby über LAN.";
             h.players.RemoveAll(x=>x.bot||departed.Contains(x.key));Reseat();h.Reset("lobby");return "";
         }
         if(c.cmd=="lobby"||c.cmd=="start"){
             if(h.mode=="run")return "Runde läuft.";
             if(c.cmd=="start"&&h.mode!="lobby")return "Bitte zuerst die Lobby öffnen.";
-            if(c.cmd=="start"&&h.players.Count<2)return "Warte auf einen Mitspieler.";
+            if(c.cmd=="start"){
+                // The worker may already have accepted someone whose seat update
+                // hasn't reached Node yet. Only launch the approved live roster.
+                var live=h.players.Where(a=>!a.bot&&!a.left&&clients.ContainsKey(a.key)).ToArray();
+                if(readyIds!=null&&!new HashSet<string>(readyIds).SetEquals(live.Select(a=>a.key)))
+                    return "Die Besetzung hat sich geändert. Starte noch einmal.";
+                if(live.Length<2)return "Warte auf einen Mitspieler.";
+            }
             if(c.minutes<1||c.minutes>1440)return "Die Rundendauer muss zwischen 1 Minute und 24 Stunden liegen.";
             decimal startCash=c.startCash??h.startCash;
             if(startCash<1||startCash>50||startCash!=decimal.Truncate(startCash))return "Bitte 1 bis 50 ganze Jetonis als Startguthaben wählen.";
@@ -116,6 +121,7 @@ class PartyEngine {
             h.startCash=(int)startCash;
             h.rubberBand=c.rubberBand??h.rubberBand;
             if(c.cmd=="lobby"){h.players.RemoveAll(x=>x.bot||x.left||departed.Contains(x.key));Reseat();}
+            else {h.players.RemoveAll(x=>!clients.ContainsKey(x.key));Reseat();}
             h.Reset(c.cmd=="lobby"?"lobby":"run");
             return "";
         }
@@ -284,9 +290,9 @@ class PartyEngine {
         peer.idle=c.cmd=="idle";
         var player=Seat(m.id);
         string error=c.cmd=="join"?Join(peer):player==null?
-            (c.cmd=="state"||c.cmd=="idle"?"":"Bitte der Runde beitreten."):Act(player,c);
+            (c.cmd=="state"||c.cmd=="idle"?"":"Bitte der Runde beitreten."):Act(player,c,m.readyIds);
         bool quit=c.cmd=="quit"&&error=="";
-        if(error==""&&game.mode=="run"&&(c.cmd=="start"||c.cmd=="restart"))
+        if(error==""&&game.mode=="run"&&c.cmd=="start")
             Console.WriteLine("B "+json.Serialize(game.players.Where(a=>!a.bot&&!a.left).Select(a=>a.key).ToArray()));
         if(game.mode=="demo"){departed.Clear();offline.Clear();}
         TrimSeats();

@@ -180,9 +180,23 @@ static class Updates {
         try {
             File.WriteAllText(tmp,latest.ToString());
             if (File.Exists(path)) File.Replace(tmp,path,null);
-            else File.Move(tmp,path);
+            else PublishFirstMinimum(tmp,path,File.Move);
         } finally { File.Delete(tmp); }
         return latest;
+    }
+
+    // Some restricted Windows profiles allow creating files but deny renames.
+    // Only the first installation may fall back to a create-only write. Never
+    // truncate a minimum written by a different launcher, even in a race.
+    internal static void PublishFirstMinimum(string tmp, string path, Action<string,string> move) {
+        try { move(tmp,path); }
+        catch (UnauthorizedAccessException) {
+            var data=File.ReadAllBytes(tmp);
+            using (var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                file.Write(data,0,data.Length);
+                file.Flush(true);
+            }
+        }
     }
 
     public static void Extract(Stream zip, Asset asset, Version expected, string staged) {

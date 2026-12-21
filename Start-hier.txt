@@ -1,13 +1,21 @@
 ﻿LANcade 1.16.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
-18 Spiele mit bis zu zwölf Spielern
+19 Spiele mit bis zu zwölf Spielern
 
-Aim Gott, BRICKSTORM, Castle Carnage, DAGEBÄM!, Galaxy Brawl, Galopp Blitz,
+Aim Gott, BRICKSTORM, Castle Carnage, Dagestan Octagon, Galaxy Brawl, Galopp Blitz,
 Jetoni Wars Finale, Kickring, Panel panic und Throne Wars sind weiter dabei.
 
 Die acht neuen Spiele Cable Clash, Jetpack Jumble, Jump Prix, Minigolf
 Mayhem, Spring Rush, Tank Tantrum, Toybox TNT und Trigger Tails sind
 Testkandidaten und noch nicht fertig entwickelte Prototypen. Regeln,
 Balance und Bedienung können sich ändern.
+
+Mit DE / EN stellst du die Sprache für dein Gerät ein. Alle Mitspieler
+einschließlich Host klicken vor dem Start der gemeinsamen Runde auf Bereit.
+
+Gib ihm Tauziehen
+Drückt nach dem Countdown so schnell wie möglich die Leertaste oder tippt
+auf Ziehen! Das erste Team mit 18 Zügen Vorsprung zieht die anderen in die
+Schlucht. Bei ungerader Spielerzahl hilft dem kleineren Team ein Bot.
 
 Tank Tantrum
 Fahre mit A/D, ziele mit Maus oder Pfeiltasten und halte Linksklick oder J

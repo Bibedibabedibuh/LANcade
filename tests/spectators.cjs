@@ -1,4 +1,5 @@
 // Playwright + Chrome. Run against the local server or pass runtime/LANcade.exe.
+const readyAll=require('./ready-all.cjs')
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const assert=require('node:assert/strict')
@@ -61,7 +62,7 @@ async function run(){
   const host=await join(url,'Host'),player=await join(guest,'Lena'),watch=await join(guest,'Ben',true)
   const ids=await host.locator('.card[data-game]').evaluateAll(nodes=>nodes.map(n=>n.dataset.game))
   assert.equal(new Set(ids).size,ids.length)
-  for(const game of ['aimgott','brickstorm','castle','dagebaem','galaxy','galopp','jetoni','kickring','panic','thronewars','rtminigolf','toyboxtnt','triggerfriends','jetpackjumble','cableclash','jumpprix','hoehenrausch','rohrkrepierer'])
+  for(const game of ['aimgott','brickstorm','castle','dagebaem','galaxy','galopp','jetoni','kickring','panic','thronewars','rtminigolf','toyboxtnt','triggerfriends','jetpackjumble','cableclash','jumpprix','hoehenrausch','rohrkrepierer','tauziehen'])
     assert(ids.includes(game),'missing game card: '+game)
   if(process.argv[3])assert(ids.includes(process.argv[3]))
   for(const id of ids.filter(key=>!process.argv[3]||key===process.argv[3])){
@@ -90,6 +91,7 @@ async function run(){
     assert(!snapshot.names.includes('Ben'))
     assert(!snapshot.watchOnly)
     if(id==='thronewars')await h.selectOption('#vision','explore')
+    await readyAll(browser)
     if(id!=='aimgott'&&await h.locator('#start.lc-start').count())await h.click('#start')
     else await h.evaluate(id=>window.wsTest.send(JSON.stringify(id==='jetoni'?
       {cmd:'start',round:window.lastFrame.round,minutes:3,startCash:20}:{type:'start'})),id)

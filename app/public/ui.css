@@ -127,3 +127,4 @@ body.lc-ui {
   .lc-ui #gameProfile{margin-inline:3px}
   .lc-ui #playing{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+button[data-awaiting-ready]{opacity:.48!important;filter:grayscale(.45)}

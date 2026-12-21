@@ -6,7 +6,7 @@ const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
 const seat=({id,name,avatar})=>({id,name,avatar})
 const validLevel=n=>Number.isInteger(n)&&n>=0&&n<3
 
-export function createGame({host,session=false,onChange,beforeStart,onStart,onResult,broadcastView,clock=()=>performance.now()}){
+export function createGame({host,session=false,beforePractice,onChange,beforeStart,onStart,onResult,broadcastView,clock=()=>performance.now()}){
   const people=new Map([[host.id,seat(host)]]),bots=[],podium=new Presentation(session)
   let m,closed=false,round=0,seconds=80,tour=0,contacts=true,epoch=0,ticks=0,botId=0,training=false
   const running=()=>m&&m.phase!=='finished'
@@ -90,7 +90,8 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
     if(owner&&msg.type==='start'&&msg.round===round&&!running()&&!(m&&session)){
       const previous=m
       const begin=()=>{if(previous===m)start(p,ws)}
-      if(beforeStart&&(session||lineup().filter(q=>q.online&&q.level==null).length>1))beforeStart(ws,begin)
+      const gate=!session&&lineup().filter(q=>q.online&&q.level==null).length===1?beforePractice:beforeStart
+      if(gate)gate(ws,begin)
       else begin()
       return
     }

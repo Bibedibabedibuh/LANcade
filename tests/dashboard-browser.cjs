@@ -1,5 +1,6 @@
 // Run from project root with Playwright and local Chrome. All Dashboard HTTP is mocked.
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process')
 const assert=require('node:assert/strict')
 const {setTimeout:sleep}=require('node:timers/promises')
@@ -280,6 +281,7 @@ async function run(){
     assert.equal(await paint('Bea'),'rgb(16, 0, 41)')
     assert.equal(await frame.locator('#paints,input[type=color]').count(),0)
   }
+  await readyAll(host,guest)
   await h.locator('#start').click()
   const first=await until(()=>reports()[0])
   assert.equal(first.grantId,'e'.repeat(32))

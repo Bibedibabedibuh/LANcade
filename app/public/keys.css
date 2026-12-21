@@ -78,9 +78,9 @@
   #keyNote{margin:3px 0 6px}
   #keyDone{padding-block:8px}
 }
-/* Keep the action list and footer reachable with all 18 games installed. */
+/* Leave room for two action rows and the footer on short phone screens. */
 @media(max-height:680px){
-  #keyGames{max-height:clamp(72px,94dvh - 360px,250px);overflow-y:auto;scrollbar-width:thin}
+  #keyGames{max-height:clamp(72px,94dvh - 374px,250px);overflow-y:auto;scrollbar-width:thin}
   #keyGames button{line-height:1.04}
   #keySettings #keyRows{min-height:64px}
 }

@@ -1,4 +1,5 @@
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process'),fs=require('node:fs'),assert=require('node:assert/strict')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const mode=process.argv[2]||'full',exe=process.argv[3]
@@ -121,6 +122,7 @@ async function run(){
     await until(()=>state?.players.length===12)
   }
   await snap('setup')
+  await readyAll(browser)
   await h.locator('#start:enabled').click()
   await until(()=>state?.phase==='running')
   assert.equal(state.players.length,['duel','session','loot'].includes(mode)?2:12)
@@ -229,6 +231,7 @@ async function run(){
     await sleep(600)
     await snap('end')
     if(mode==='full'){
+      await readyAll(browser)
       await h.locator('#again').click()
       await until(()=>state.round===2&&state.phase==='running')
     }else{

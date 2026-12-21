@@ -1,4 +1,5 @@
 // Playwright + local Chrome. Optional argument points at the built Windows EXE.
+const readyAll=require('./ready-all.cjs')
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const fs=require('node:fs'),path=require('node:path')
@@ -71,6 +72,7 @@ async function test(){
   await guest.locator('#scoresDialog[open] .totalScore').nth(1).waitFor()
   await guest.tap('#scoresDialog .x')
   await snap(host,'gates')
+  await readyAll(browser)
   await h.locator('#start').click()
   await h.locator('#right:enabled').waitFor()
   await h.locator('#right').click()

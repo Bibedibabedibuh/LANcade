@@ -1,4 +1,5 @@
 // Headless Chrome, isolated profiles, loopback only. Optional argument: LANcade.exe.
+const readyAll=require('./ready-all.cjs')
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const path=require('node:path')
@@ -57,6 +58,13 @@ async function main(){
   await guest.goto(url.replace('127.0.0.1','localhost'))
   await name(guest,'Sam')
   await host.click('#lobbyKeys')
+  await choose(host,'tauziehen')
+  assert.equal(await label(host,'tauziehen','pull'),'Leertaste')
+  await bind(host,'pull','g')
+  assert.equal(await label(host,'tauziehen','pull'),'G')
+  await bind(host,'pull','Space')
+  assert.equal(await label(host,'tauziehen','pull'),'Leertaste')
+  assert.equal(await host.evaluate(()=>PARTY.keys.padLayout('tauziehen').pull[0]),0)
   // A changed default must be restorable without resetting the whole game.
   for(const game of ['jetpackjumble','hoehenrausch','jumpprix','rohrkrepierer','rtminigolf','triggerfriends','toyboxtnt']){
     await choose(host,game)
@@ -276,6 +284,7 @@ async function main(){
   const h=host.frameLocator('iframe')
   const start=async(game,target)=>{
     await host.click('[data-game="'+game+'"] .enter')
+    if(game!=='jetoni')await readyAll(host)
     if(game!=='jetoni')await h.locator(game==='kickring'?'#start:enabled':'#playBtn:enabled').click()
     await h.locator(target).first().waitFor()
     await host.click('#gameKeys')
@@ -309,6 +318,7 @@ async function main(){
   await exit('dagebaem')
   await host.click('[data-game=galaxy] .enter')
   await h.locator('#bot').click()
+  await readyAll(browser)
   await h.locator('#start:enabled').click()
   await h.locator('#game').waitFor()
   await host.click('#gameKeys')

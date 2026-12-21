@@ -7,7 +7,7 @@ using System.Reflection;
 [assembly:AssemblyTitle("LANcade – Party-Lobby")]
 [assembly:AssemblyProduct("LANcade")]
 [assembly:AssemblyCompany("LANcade")]
-[assembly:AssemblyDescription("Party-Session mit Kickring, DAGEBÄM!, Jetoni Wars und Galopp Blitz")]
+[assembly:AssemblyDescription("Party-Session mit Dagestan Octagon, Gib ihm Tauziehen, Kickring und weiteren Spielen")]
 [assembly:AssemblyCopyright("LANcade · Node.js contributors (MIT)")]
 // AssemblyVersion and AssemblyFileVersion come from app/package.json at build time.
 class Brand {

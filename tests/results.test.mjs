@@ -77,7 +77,7 @@ for (const [points, places] of [
   })
 }
 
-test('DAGEBÄM! reports the entire winning team and freezes the roster', async t => {
+test('Dagestan Octagon reports the entire winning team and freezes the roster', async t => {
   const {game, results, join, host} = setup(t, dagebaem)
   join('rival1', 'Bruno')
   join('ally', 'Carla')
@@ -97,7 +97,7 @@ test('DAGEBÄM! reports the entire winning team and freezes the roster', async t
   assert.deepEqual(results, [{participants:['host-id','ally'], places:[['host-id','ally'],[],[]]}])
 })
 
-test('DAGEBÄM! ranks survivors by relative health, then KOs, then damage', () => {
+test('Dagestan Octagon ranks survivors by relative health, then KOs, then damage', () => {
   const players = [[50,100,2,50],[100,200,2,100],[50,100,1,120],[60,200,3,400]]
     .map(([hp,maxHp,kills,damage], i) => ({id:'p'+i,hp,maxHp,kills,damage}))
   const seats = new Set(players.map(p => p.id))
@@ -106,7 +106,7 @@ test('DAGEBÄM! ranks survivors by relative health, then KOs, then damage', () =
   assert.deepEqual(fightResult({players}, new Map(), seats).places, [['p0','p1'],[],['p2']])
 })
 
-test('DAGEBÄM! counts whole teams and simultaneous final eliminations, including bot seats', () => {
+test('Dagestan Octagon counts whole teams and simultaneous final eliminations, including bot seats', () => {
   const players = [
     ['A','red',25],['B','red',0],['C','blue',0],['D','blue',0],
     ['E','green',0],['F','green',0],['G','yellow',0],['H','yellow',0],

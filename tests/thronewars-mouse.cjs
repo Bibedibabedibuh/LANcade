@@ -1,4 +1,5 @@
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process')
 const assert=require('node:assert/strict')
 const exe=process.argv[2]&&require('node:path').resolve(process.argv[2])
@@ -26,6 +27,7 @@ async function test(){
   await a.locator('#start').waitFor()
   const bound=()=>p.evaluate(()=>PARTY.mouse.confined)
   assert.equal(await bound(),false)
+  await readyAll(browser)
   await a.locator('#start').click()
   await a.locator('#mini').click()
   await p.mouse.move(480,380)

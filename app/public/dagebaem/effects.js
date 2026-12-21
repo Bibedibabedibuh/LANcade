@@ -1,4 +1,4 @@
-// DAGEBÄM! — procedural comic effects. Character artwork is rendered separately.
+// Dagestan Octagon — procedural comic effects. Character artwork is rendered separately.
 const NAMES = {
   mcgregor: "LINKS!",
   khabib: "AB AUF DIE MATTE!",

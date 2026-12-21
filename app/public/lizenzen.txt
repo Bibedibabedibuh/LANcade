@@ -1,5 +1,5 @@
 LANcade    •    Party-Lobby
-Kickring, DAGEBÄM! und Jetoni Wars mit ihren mitgelieferten Spieldaten.
+Kickring, Dagestan Octagon und Jetoni Wars mit ihren mitgelieferten Spieldaten.
 
 Node.js 26.15.1    |    MIT
 Copyright Node.js contributors

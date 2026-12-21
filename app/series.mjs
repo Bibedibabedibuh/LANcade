@@ -62,8 +62,11 @@ export class PartySeries {
     if(this.phase!=='pick'&&this.phase!=='break')throw new Error('Warte auf die nächste Runde.');
     if(!this.players.has(this.hostId))throw new Error('Wähle zuerst dein Priospiel.');
     const index=this.phase==='pick'?0:this.round+1;
-    if(!skip&&this.list[index]==='jetoni'&&![...online].some(id=>id!==this.hostId&&this.hasSeat(id)))
-      throw new Error('Jetoni Wars braucht mindestens zwei aktive Spieler. Warte auf einen Mitspieler oder gib einen Offline-Platz frei.');
+    const game=this.list[index];
+    if(!skip&&['jetoni','tauziehen'].includes(game)&&![...online].some(id=>id!==this.hostId&&this.hasSeat(id))){
+      const name=game==='jetoni'?'Jetoni Wars':'Gib ihm Tauziehen';
+      throw new Error(name+' braucht mindestens zwei aktive Spieler. Warte auf einen Mitspieler oder gib einen Offline-Platz frei.');
+    }
     this.round=index;
     this.phase='playing';
   }

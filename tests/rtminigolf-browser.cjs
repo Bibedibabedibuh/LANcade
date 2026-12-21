@@ -1,4 +1,5 @@
 // Run from the repository root with Playwright and local Chrome.
+const readyAll=require('./ready-all.cjs')
 // node tests/rtminigolf-browser.cjs [runtime/LANcade.exe] [--series|--full|--bots|--play|--tour=1|--tour=2|--tour=3|--tour=4]
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
@@ -214,6 +215,7 @@ async function run(){
     await sleep(350)
   }
   await snap(host,'setup')
+  await readyAll(browser)
   await el(host,'#start').click()
   if(!series&&!bots){
     spectator=await create('Möwe')
@@ -337,6 +339,7 @@ async function run(){
     await host.click('#seriesStart')
     await el(host,'#start:enabled').waitFor()
   }else{
+    await readyAll(browser)
     await el(host,'#again').click()
     await until(()=>state.round===2&&state.phase==='countdown','rematch')
   }

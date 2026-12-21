@@ -1,5 +1,6 @@
 // Full finish, host handoff and rematch with the real local server.
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process')
 const path=require('node:path')
 const assert=require('node:assert/strict')
@@ -36,6 +37,7 @@ async function test(){
     if(game==='dagebaem'){
       await h.locator('#roomStatus').filter({hasText:'2 /'}).waitFor()
       await h.locator('[data-count="2"]').click()
+      await readyAll(browser)
       await h.locator('#playBtn').click()
       await g.locator('#matchHud').waitFor()
       await guest.tap('#back')
@@ -47,6 +49,7 @@ async function test(){
       await h.locator('#help').hover()
       await h.locator('[role=tooltip]').waitFor()
       await h.locator('#minutes [data-value="60"]').click()
+      await readyAll(browser)
       await h.locator('#start').click()
       await g.locator('body.playing').waitFor()
     }

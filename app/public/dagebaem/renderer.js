@@ -92,7 +92,7 @@ function post(ctx, x, y, h, s = 1, front = false) {
   ctx.fillStyle = "#241e1a";
   ctx.font = `900 ${7 * s}px sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText("DAGEBÄM!", 0, 0);
+  ctx.fillText("OCTAGON", 0, 0);
   ctx.restore();
   rect(ctx, x - p * 1.3, y - h - 2 * s, p * 2.6, 4 * s, "#89908a");
   if (front) {
@@ -221,10 +221,10 @@ function paintBackground(ctx, width, height, size) {
   ctx.fillStyle = "#5e6b5b69";
   ctx.font = `italic 1000 ${56 * s}px Impact, "Arial Black", sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText("DAGEBÄM!", 0, 0);
+  ctx.fillText("DAGESTAN OCTAGON", 0, 0, rx * 1.14);
   ctx.font = `700 ${11 * s}px monospace`;
   ctx.letterSpacing = "5px";
-  ctx.fillText("KAUKASUS KÄFIGKLUB", 0, 23 * s);
+  ctx.fillText("JEDER GEGEN JEDEN", 0, 23 * s);
   ctx.letterSpacing = "0px";
   ctx.restore();
   for (const side of [-1, 1]) {
@@ -235,7 +235,7 @@ function paintBackground(ctx, width, height, size) {
     ctx.fillStyle = "#6b6b576b";
     ctx.font = `900 ${13 * s}px sans-serif`;
     ctx.textAlign = "center";
-    ctx.fillText("DAGEBÄM!", 0, 0);
+    ctx.fillText("OCTAGON", 0, 0);
     ctx.restore();
   }
   ctx.restore();
@@ -247,7 +247,7 @@ function paintBackground(ctx, width, height, size) {
   ctx.fillStyle = "#9da28d";
   ctx.font = `800 ${7 * s}px monospace`;
   ctx.textAlign = "center";
-  ctx.fillText("ACHT ECKEN. EIN KÄFIG. DAGEBÄM!", cx, cy + ry + 20 * s);
+  ctx.fillText("ACHT ECKEN. EIN KÄFIG. JEDER GEGEN JEDEN.", cx, cy + ry + 20 * s);
   ctx.restore();
   return { cx, cy, rx, ry, fenceH, points, s };
 }

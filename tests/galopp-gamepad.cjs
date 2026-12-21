@@ -1,5 +1,6 @@
 // Real room and sockets, virtual standard controllers in two browser contexts.
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process')
 const {setTimeout:sleep}=require('node:timers/promises')
 const assert=require('node:assert/strict')
@@ -119,6 +120,7 @@ async function test(){
   await host.set([])
   if(remap)await host.press(9)
   assert.deepEqual(host.sent,[])
+  await readyAll(browser)
   await host.press(remap?32:9)
   await until(()=>state.phase==='countdown','start')
   const hit=remap?2:0,jump=remap?39:1,right=remap?7:5
@@ -172,6 +174,7 @@ async function test(){
       await until(()=>state.report.step===i+1,'award')
     }
     await host.game.locator('#again:visible').waitFor()
+    await readyAll(browser)
     await host.press(remap?4:9)
     await until(()=>state.phase==='countdown','rematch')
     assert.deepEqual(strengths(),[0,1,2])

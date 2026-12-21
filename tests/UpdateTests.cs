@@ -130,6 +130,19 @@ class UpdateTests {
                 z.CreateEntry("../ignored.txt");
             }
             var profile=Directory.CreateDirectory(Path.Combine(Root,"profile")).FullName;
+            var limited=Directory.CreateDirectory(Path.Combine(Root,"no-rename")).FullName;
+            var draft=Path.Combine(limited,"draft.txt");
+            var minimum=Path.Combine(limited,"required.txt");
+            Action<string,string> deniedMove=(source,target)=>{throw new UnauthorizedAccessException();};
+            File.WriteAllText(draft,Next.ToString());
+            Updates.PublishFirstMinimum(draft,minimum,deniedMove);
+            Assert(Updates.Minimum(limited,null)==Next,"First launch without rename permission");
+            File.WriteAllText(draft,Old.ToString());
+            bool blocked=false;
+            try { Updates.PublishFirstMinimum(draft,minimum,deniedMove); }
+            catch(IOException) { blocked=true; }
+            Assert(blocked && Updates.Minimum(limited,Old)==Next,"Concurrent minimum must not be overwritten");
+            Console.WriteLine("PASS first launch in a restricted profile and concurrent minimum protection");
             Assert(Gate(profile,"offline")==0,"First run without internet");
             Assert(Gate(profile,"current")==0,"No update required");
             Assert(Gate(profile,"interrupted")==1,"Interrupted download must block");

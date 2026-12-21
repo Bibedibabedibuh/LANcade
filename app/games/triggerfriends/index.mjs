@@ -6,7 +6,7 @@ import {match,tick,input,view,reset} from './game.mjs'
 const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
-export function createGame({host,session=false,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
+export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
   let game,closed=false,started=0,steps=0,serial=0,training=false
   const rider=id=>game?.players.find(p=>p.id===id)
@@ -73,8 +73,9 @@ export function createGame({host,session=false,beforeStart,onStart,onChange,onRe
     if(!owner)return
     if(m.type==='start'){
       if(game&&(session||game.phase!=='finished'||m.seed!==game.seed))return
-      if((!session&&humans().length===1)||!beforeStart)start(c,ws)
-      else beforeStart(ws,()=>start(c,ws))
+      const gate=!session&&humans().length===1?beforePractice:beforeStart
+      if(gate)gate(ws,()=>start(c,ws))
+      else start(c,ws)
     }else if(m.type==='lobby'&&!session&&game?.phase==='finished'){
       show.stop();game=null;broadcast()
     }else if(!game){

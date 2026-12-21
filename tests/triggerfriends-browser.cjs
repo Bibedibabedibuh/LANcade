@@ -1,4 +1,5 @@
 // Headless Chrome against the actual game server. No accelerated clock.
+const readyAll=require('./ready-all.cjs')
 const {chromium}=require('playwright')
 const WebSocket=require('../app/node_modules/ws')
 const extraSockets=[]
@@ -69,6 +70,7 @@ async function joinGuest(local,index){
   await wait(()=>party.enter)
   const game=channel('triggerfriends')
   await wait(()=>game.state)
+  game.party=party
   return game
 }
 // Separate canvas so the steady-state frame test never changes the match.
@@ -197,6 +199,8 @@ async function test(){
   await host.keyboard.press('KeyJ')
   await host.click('#keyDone')
   await snap(host,mode+'-Menü')
+  await readyAll.socketPlayers(host,'triggerfriends',others)
+  await readyAll(browser)
   await h.locator('#start').click()
   await wait(()=>state.phase==='play'&&state.t>=0)
   assert.equal(state.players.filter(p=>p.x!=null).length,1)
@@ -264,6 +268,7 @@ async function test(){
     await snap(host,'Endstand')
     await h.locator('#details').click()
     await h.locator('#statistics button').click()
+    await readyAll(browser)
     await h.locator('#again').click()
     await wait(()=>state.phase==='play')
   }else if(!full){

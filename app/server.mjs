@@ -16,6 +16,7 @@ import { createGame as rtminigolf } from './games/rtminigolf/index.mjs';
 import { createGame as galopp } from './games/galopp/index.mjs';
 import { createGame as jumpprix } from './games/jumpprix/index.mjs';
 import { createGame as cableclash } from './games/cableclash/index.mjs';
+import { createGame as tauziehen } from './games/tauziehen/index.mjs';
 import { createGame as hoehenrausch } from './games/hoehenrausch/index.mjs';
 import { createGame as jetpackjumble } from './games/jetpackjumble/index.mjs';
 import { createGame as toyboxtnt } from './games/toyboxtnt/index.mjs';
@@ -27,6 +28,7 @@ import { createGame as brickstorm } from './games/brickstorm/index.mjs';
 import { createGame as castle } from './games/castle/index.mjs';
 import { createGame as thronewars } from './games/thronewars/index.mjs';
 import { PartySeries } from './series.mjs';
+import { createReadiness } from './readiness.mjs';
 import { portrait, servePortrait, uniqueName } from './profile.mjs';
 import { Dashboard, profileColor } from './dashboard.mjs';
 import { dashboardStore } from './dashboard-store.mjs';
@@ -37,6 +39,7 @@ const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp,aimgott,ga
 games.set('hoehenrausch',hoehenrausch);
 games.set('jetpackjumble',jetpackjumble);
 games.set('cableclash',cableclash);
+games.set('tauziehen',tauziehen);
 games.set('jumpprix',jumpprix);
 games.set('rohrkrepierer',rohrkrepierer);
 games.set('rtminigolf',rtminigolf);
@@ -301,6 +304,7 @@ function settleRound(){
 }
 function openRoom(game,owner=null){
   let room,single,prepared,pending=false;
+  const readiness=createReadiness(game,!!owner);
   // Read-only connections stay outside every game's player list and scoring.
   const audience=new Map();
   function broadcastView(data){
@@ -313,9 +317,24 @@ function openRoom(game,owner=null){
   // A delayed child-process exit or result from a previous round must never
   // touch another instance of the same game, even in consecutive rounds.
   const current=()=>room&&rooms.get(game)===room;
+  // Recheck after the missing-player dialog and dashboard round-trip. A new
+  // arrival or a withdrawn vote must not slip through an old start request.
+  function checkReady(ws,key){
+    if(!current()||boss.playing.get(game)!==ws||ws.readyState!==1)return;
+    const ready=readiness.snapshot(room.status(),sessions.values());
+    if(!ready)return;
+    if(ready.all&&(!key||key===ready.key))return ready;
+    const message=ready.all?'Die Besetzung hat sich geändert. Starte noch einmal.':
+      'Noch nicht bereit: '+ready.players.filter(p=>!p.ready).map(p=>p.name).join(', ');
+    for(const tab of boss.party)if(tab.protocol===ws.protocol)send(tab,{type:'error',message});
+  }
   room=games.get(game)({
     host:identity(boss),session:!!owner,onChange:()=>refresh(),broadcastView,
+    beforePractice:(ws,start)=>{if(checkReady(ws))start()},
     beforeStart:(ws,start)=>{
+      const ready=checkReady(ws);
+      if(!ready)return;
+      const launch=()=>start(ready.players.map(p=>p.id));
       if(owner){
         if(!current()||owner.phase!=='playing'||boss.playing.get(game)!==ws)return;
         const missing=users().filter(p=>owner.hasSeat(p.id)&&p.playing.get(game)?.readyState!==1);
@@ -326,26 +345,27 @@ function openRoom(game,owner=null){
           room.confirmStart=(peer,id)=>{
             if(peer!==tab||id!==request||!current()||boss.playing.get(game)!==ws||ws.readyState!==1)return;
             room.confirmStart=null;
-            start();
+            if(checkReady(ws,ready.key))launch();
           };
           send(tab,{type:'confirmStart',key:owner.key,request,missing:missing.map(p=>p.name)});
           return;
         }
-        start();
+        launch();
         return;
       }
-      if(!dashboard.event){start();return}
+      if(!dashboard.event){launch();return}
       if(pending)return;
       pending=true;
       dashboard.prepare().then(ticket=>{
         pending=false;
-        if(!current()||boss.playing.get(game)!==ws||ws.readyState!==1)return;
+        if(!checkReady(ws,ready.key))return;
         prepared=ticket;
-        start();
+        launch();
       }).catch(()=>{pending=false});
     },
     onStart:(ids,delay=0)=>{
       if(!current())return;
+      readiness.reset();
       if(owner){
         starters=[...ids];
         left.clear();
@@ -381,7 +401,7 @@ function openRoom(game,owner=null){
       if(message)for(const peer of boss.party)send(peer,{type:'error',message});
     }
   });
-  Object.assign(room,{left,disconnected,audience});
+  Object.assign(room,{left,disconnected,audience,readiness});
   const close=room.close.bind(room);
   room.close=()=>{single?.abort();close()};
   rooms.set(game,room);
@@ -439,8 +459,9 @@ function manageSeries(u,msg,prepared){
 const rosterLocked=status=>status.phase==='running'||status.phase==='finished';
 function roomStatus(room){
   const status=room.status();
+  const ready=room.readiness.snapshot(status,sessions.values());
   const watchOnly=rosterLocked(status)||status.count>=status.max&&!status.replaceable;
-  return {...status,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())]};
+  return {...status,ready,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())]};
 }
 function asViewer(room,u,requested){
   const status=roomStatus(room);
@@ -610,6 +631,11 @@ function lobby(ws,u){
       refresh();return;
     }
     if(!games.has(game))return;
+    if(type==='ready'){
+      const room=rooms.get(game);
+      if(room?.readiness.snapshot(room.status(),sessions.values())&&room.readiness.vote(u,ws,msg))refresh();
+      return;
+    }
     if(type==='leave'){
       if(msg.round!=null&&msg.round!==series?.round)return;
       leave(u,game,ws.protocol);refresh();return;
@@ -673,6 +699,7 @@ server.on('upgrade',(req,socket,head)=>{
         if(!watch)room.disconnected.add(u.id);
       }
       u.seen=Date.now();
+      if(rooms.get(id)===room)refresh();
     });
     if(watch)room.watch(ws,identity(u));
     else room.connect(ws,identity(u));

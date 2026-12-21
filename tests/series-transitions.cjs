@@ -1,4 +1,5 @@
 // Playwright + Chrome, optional path to the packaged Windows version.
+const readyAll=require('./ready-all.cjs')
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const assert=require('node:assert/strict')
@@ -61,6 +62,7 @@ async function run(){
   await replacement.frameLocator('iframe').locator('#count').getByText('2 / 12').waitFor()
   await guest.click('#back')
   await guest.locator('#series').waitFor()
+  await readyAll(host,replacement)
   await h.locator('#start').click()
   await h.locator('#stop:disabled').waitFor()
   await replacement.frameLocator('iframe').locator('#battle').waitFor()
@@ -102,6 +104,7 @@ async function run(){
   await returning.close()
   await host.locator('#series .releaseSeat').waitFor()
   await host.click('#seriesStart')
+  await readyAll(host)
   await h.locator('#start').click()
   await host.locator('#confirmText').filter({hasText:'Mika'}).waitFor()
   await host.click('#accept')

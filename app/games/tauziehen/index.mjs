@@ -1,0 +1,178 @@
+import {Presentation, honors} from '../../presentation.mjs'
+import {CAPACITY, COUNTDOWN, GRACE, drawTeams, lobby, startRound, advance, connection, tap, result} from './rules.mjs'
+
+const profile = ({id, name, avatar}) => ({id, name, avatar})
+const send = (ws, msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)) }
+
+export function createGame({host, session = false, beforeStart, onStart, onChange, onResult,
+  onPause, broadcastView, clock = () => performance.now(), random = Math.random}) {
+  const seats = new Map([[host.id, profile(host)]])
+  const viewers = new Set()
+  const show = new Presentation(session)
+  let game, round = 0, reported = 0, closed = false, paused = false
+  let waiting = draw()
+
+  function draw() {
+    return drawTeams([...seats.values()].map(p => ({...profile(p), online: p.ws?.readyState === 1})), random)
+  }
+  const rows = () => game?.state.players ?? waiting
+  const player = id => rows().find(p => !p.bot && p.id === id)
+  const running = () => game?.state.phase === 'running'
+  function status() {
+    const humans = rows().filter(p => !p.bot && !p.dnf)
+    return {phase: game?.state.phase ?? 'lobby', count: humans.length, max: CAPACITY, spectate: true,
+      playerIds: humans.map(p => p.id), names: humans.map(p => p.name)}
+  }
+  function broadcast(frame = false) {
+    if (closed) return
+    const state = {...(game?.state ?? lobby(waiting, round)), hostId: host.id, session, report: show.snapshot()}
+    const payload = JSON.stringify({type: 'state', state})
+    broadcastView?.(payload)
+    for (const ws of viewers) if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(payload)
+    for (const {ws} of seats.values()) {
+      if (ws?.readyState === 1 && (!frame || ws.bufferedAmount < 65536)) ws.send(payload)
+    }
+  }
+  // Inputs, reconnects and the ticker can each move the game over the finish line.
+  function publish(frame = false) {
+    const s = game?.state
+    const frozen = s?.paused ?? false
+    if (frozen !== paused) {
+      paused = frozen
+      onPause?.(paused)
+    }
+    if (s?.phase === 'finished' && reported !== round) {
+      reported = round
+      const active = s.players.filter(p => !p.bot && !p.dnf)
+      show.begin(s.players.length, honors(active, [['hits', 'Zugpferd', 'Meiste Züge']]), () => broadcast())
+      broadcast()
+      onResult?.(result(s))
+      onChange?.()
+    } else {
+      broadcast(frame)
+      if (!frame) onChange?.()
+    }
+  }
+  function start(p, ws, requestedRound) {
+    if (closed || game || round !== requestedRound || p.ws !== ws || ws.readyState !== 1) return
+    const online = [...seats.values()].filter(q => q.ws?.readyState === 1)
+    if (online.length < 2) return send(ws, {type: 'error', message: 'Mindestens zwei Spieler nötig.'})
+    // Keep the teams shown during setup unless absent seats have to be dropped.
+    if (online.length !== seats.size) {
+      for (const q of seats.values()) if (!online.includes(q)) seats.delete(q.id)
+      waiting = draw()
+    }
+    game = startRound(waiting, ++round, clock())
+    for (const q of online) q.seq = -1
+    onStart?.(online.map(q => q.id), COUNTDOWN)
+    publish()
+  }
+  function handle(p, ws, msg) {
+    const owner = p.id === host.id
+    if (msg.type === 'leave') return leave(p)
+    if (!game) {
+      if (!owner || msg.type !== 'start' || msg.round !== round) return
+      const begin = () => start(p, ws, msg.round)
+      return beforeStart ? beforeStart(ws, begin) : begin()
+    }
+    if (!running()) {
+      if (owner && !session && msg.type === 'lobby' && msg.round === round) {
+        show.stop()
+        game = null
+        waiting = draw()
+        return publish()
+      }
+      return show.handle(msg, owner, !player(p.id)?.dnf)
+    }
+    if (msg.type !== 'tap' || msg.round !== round || !Number.isSafeInteger(msg.seq) || msg.seq <= p.seq) return
+    p.seq = msg.seq
+    tap(game, p.id, clock())
+    if (!running()) publish()
+  }
+  function disconnect(p, explicit) {
+    const now = clock()
+    p.ws = null
+    const quit = explicit && p.id !== host.id
+    if (quit) seats.delete(p.id)
+    else if (p.id !== host.id) p.expires = now + GRACE
+    if (game) connection(game, p.id, false, now, quit)
+    else if (quit) waiting = draw()
+    else player(p.id).online = false
+    publish()
+  }
+  function leave(user) {
+    const p = seats.get(user.id)
+    if (closed || !p) return
+    const ws = p.ws
+    disconnect(p, true)
+    ws?.close(4004)
+  }
+  function updateUser(user) {
+    const p = seats.get(user.id)
+    if (closed || !p) return
+    Object.assign(p, profile(user))
+    Object.assign(player(p.id), profile(user))
+    publish()
+  }
+  function connect(ws, user) {
+    if (closed) return ws.close(4001)
+    if (game) advance(game, clock())
+    const row = player(user.id)
+    if ((game && (!row || row.dnf && user.id !== host.id)) || (!row && seats.size >= CAPACITY)) {
+      return watch(ws, user, true)
+    }
+    const p = seats.get(user.id) ?? profile(user)
+    const old = p.ws
+    Object.assign(p, profile(user), {ws, seq: -1, expires: undefined})
+    seats.set(p.id, p)
+    if (old && old !== ws) old.close(4002)
+    if (!row) waiting = draw()
+    else {
+      Object.assign(row, profile(user))
+      if (game) connection(game, p.id, true, clock())
+      else row.online = true
+    }
+    const current = () => !closed && seats.get(p.id) === p && p.ws === ws
+    ws.on('error', () => {})
+    ws.on('close', () => { if (current()) disconnect(p, false) })
+    ws.on('message', raw => {
+      if (!current() || ws.readyState !== 1 || raw.length > 512) return
+      let msg
+      try { msg = JSON.parse(raw) } catch { return }
+      if (typeof msg?.type === 'string') handle(p, ws, msg)
+    })
+    send(ws, {type: 'welcome', id: p.id, watch: false, watching: false})
+    publish()
+  }
+  function watch(ws, user, local = false) {
+    if (closed) return ws.close(4001)
+    send(ws, {type: 'welcome', id: user.id, watch: true, watching: true})
+    if (local || !broadcastView) {
+      viewers.add(ws)
+      ws.on('close', () => viewers.delete(ws))
+    }
+    publish(true)
+  }
+  const timer = setInterval(() => {
+    const now = clock()
+    const wasRunning = running()
+    if (wasRunning) advance(game, now)
+    let removed = false
+    for (const p of seats.values()) if (p.expires != null && now >= p.expires) {
+      seats.delete(p.id)
+      removed = true
+    }
+    if (removed && !game) waiting = draw()
+    if (wasRunning || removed) publish(!removed)
+  }, 40).unref()
+  function close() {
+    closed = true
+    clearInterval(timer)
+    show.stop()
+    for (const p of seats.values()) p.ws?.close(4001)
+    for (const ws of viewers) ws.close(4001)
+    seats.clear()
+    viewers.clear()
+  }
+  return {connect, watch, status, leave, updateUser, close, presentationDone: show.finished}
+}

@@ -7,6 +7,7 @@ const path = require('node:path')
 const http = require('node:http')
 const { setTimeout: sleep } = require('node:timers/promises')
 const WebSocket = require('../app/node_modules/ws')
+const readyPlayers = require('./ready-players.cjs')
 
 const sizes = {kickring:12,dagebaem:12,jetoni:12}
 const titles = Object.keys(sizes)
@@ -68,6 +69,7 @@ function socket(user,title) {
     if(msg.type==='error'||msg.error) problems.push(user.name+' '+title+' '+(msg.message||msg.error))
     if(msg.type) c.events[msg.type]=msg
     if(title==='party') {
+      if(msg.type==='state') c.state=msg
       if(msg.type==='enter') c.enter.add(msg.game)
       if(msg.type==='pong' && c.pingAt) {
         pings.push(performance.now()-c.pingAt)
@@ -157,7 +159,8 @@ async function run() {
   const seconds = runtime>40_000?120:60
   k[0].send({num:sizes.kickring,sec:seconds,size:2,obstacles:2,ballCount:3,fields:3,stunMs:1900})
   d[0].send({type:'settings',size:'large',bots:0})
-  await until(()=>d[0].events.room?.room.players.every(p=>!p.bot),'Dagebäm human fighters')
+  await until(()=>d[0].events.room?.room.players.every(p=>!p.bot),'Dagestan Octagon human fighters')
+  for(const game of titles)await readyPlayers(game,room[game].map(c=>c.user),until)
   k[0].send({type:'start'})
   d[0].send({type:'start'})
   j[0].send({cmd:'start',minutes:5,startCash:50,round:j[0].game.round})

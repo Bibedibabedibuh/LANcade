@@ -1,4 +1,5 @@
 // Node 24+, Playwright and local Chrome. Optional first argument: LANcade.exe.
+const readyAll=require('./ready-all.cjs')
 // The server listens only on loopback. QR URLs are checked without contacting
 // a LAN adapter. The test visits their path on localhost in a guest profile.
 const {chromium}=require('playwright')
@@ -300,6 +301,7 @@ async function main(){
     assert(await h.locator('#rubberBand').isChecked())
     await h.locator('#rubberBand').uncheck()
     await h.locator('#startCash').fill('35')
+    await readyAll(browser)
     await h.locator('#start').click()
     for(const p of [host,guest]){
       await p.wait(d=>d.mode==='run'&&d.players.length===2,'round')
@@ -353,6 +355,9 @@ async function main(){
     await g.locator('#board').waitFor()
     await h.locator('#restart').click()
     await h.locator('#restartNow').click()
+    await host.wait(d=>d.mode==='lobby','restart requires confirmation')
+    await readyAll(browser)
+    await h.locator('#start').click()
     await host.wait(d=>d.round!==round&&d.mode==='run'&&d.players.every(p=>p.cash===35),'restart')
     await guest.wait(d=>d.round===host.d.round,'restart broadcast')
     assert.equal(guest.d.fx.debuffWait,0)
@@ -381,6 +386,7 @@ async function main(){
     await h.locator('#start:enabled').waitFor()
     await other.page.waitForSelector(card+' .enter:enabled')
     await h.locator('#rubberBand').check()
+    await readyAll(browser)
     await h.locator('#start').click()
     await guest.wait(d=>d.mode==='run'&&d.rubberBand===true,'re-enable catch-up')
     await host.page.click('#back')

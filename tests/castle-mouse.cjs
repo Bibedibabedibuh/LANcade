@@ -1,5 +1,6 @@
 // Simulate the marker injected by the Windows shell. No real desktop cursor is moved.
 const {chromium}=require('playwright')
+const readyAll=require('./ready-all.cjs')
 const {spawn}=require('node:child_process')
 const assert=require('node:assert/strict')
 const exe=process.argv[2]&&require('node:path').resolve(process.argv[2])
@@ -44,6 +45,7 @@ async function test(){
  await done()
  assert.equal(await isBound(),false)
  await a.locator('[data-key=layout]').selectOption('6')
+ await readyAll(browser)
  await a.locator('#start').click()
  await world.waitFor()
  await p.waitForFunction(()=>PARTY.mouse.confined)
