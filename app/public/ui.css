@@ -1,0 +1,129 @@
+@import url("/start-menu.css");
+@import url("/ceremony.css");
+
+body.lc-ui {
+  font-family:var(--lc-body);
+  color:var(--lc-ink);
+  --head:var(--lc-display);
+  --title:var(--lc-display);
+  --display:var(--lc-display);
+  --body:var(--lc-body);
+  --edge:var(--lc-edge);
+  --text:var(--lc-ink);
+  --accent:var(--lc-mint);
+  --acid:var(--lc-mint);
+  --mint:var(--lc-mint);
+  --sub:var(--lc-muted);
+  --muted:var(--lc-muted);
+  --line:var(--lc-edge);
+  --gold:var(--lc-gold);
+  scrollbar-color:#526084 #0f1526;
+}
+.lc-ui :where(button,select,input,textarea,option) {font-family:var(--lc-body);accent-color:var(--lc-mint)}
+.lc-ui :is(h2,h3,dialog h1,.label,.eyebrow) {font-family:var(--lc-display)}
+.lc-ui.lc-pad-focus :is(button,input,select,summary):focus,
+.lc-ui :is(button,input,select,textarea,summary,[tabindex]):focus-visible {
+  outline:3px solid #fff;outline-offset:3px;
+}
+.lc-ui :where(kbd) {font:700 .88em var(--lc-body);color:var(--lc-ink);background:var(--lc-raised);border:1px solid var(--lc-edge);border-radius:5px;padding:2px 6px}
+.lc-ui :is(dialog,.modal,.card,.setup-panel,.arena-panel,
+  #series,#menu .shell,#menu #setup>section,#menu>footer,#hangar>.column,#setup .frame,#app .panel,
+  .lc-card),.lc-ui:is([data-ui=kickring],[data-ui=thronewars]) main>aside,
+  .lc-ui:is([data-ui=galopp],[data-ui=aimgott]) #panel {
+  background:var(--lc-panel);color:var(--lc-ink);border:1px solid var(--lc-edge);
+  border-radius:var(--lc-radius);box-shadow:var(--lc-shadow);
+}
+.lc-ui #setup .frame::before,.lc-ui #setup .frame::after{display:none}
+.lc-ui dialog::backdrop {background:#040614be;backdrop-filter:blur(5px)}
+.lc-ui :is(select,input:not([type]),input[type=text],input[type=number],input[type=password],textarea) {
+  border-radius:var(--lc-control);border:1px solid var(--lc-edge);background-color:#0e1529;
+  color:var(--lc-ink);font-family:var(--lc-body);font-weight:600;
+}
+.lc-ui select {background-image:none;padding-inline:.65em}
+.lc-ui :is(select,input):enabled:hover {border-color:#8194b8}
+.lc-ui :is(input[type=checkbox],input[type=radio],input[type=range]) {accent-color:var(--lc-mint);cursor:pointer}
+.lc-ui :is(input,select):disabled {cursor:default;opacity:.67}
+.lc-ui .card {transition:border-color .16s,box-shadow .16s}
+.lc-ui .card:is(:hover,:focus-within){border-color:#7892bc;box-shadow:0 12px 32px #02051488}
+.lc-ui :is(#ships button,.fighter-card,#setup #roster button,.roundLine) {border-radius:var(--lc-control)}
+.lc-ui :is(#ships button[aria-pressed=true],.fighter-card.selected,#setup #roster button.on,.roundLine.picked) {
+  border-color:var(--lc-mint);box-shadow:inset 0 0 0 1px var(--lc-mint),0 0 14px #78ffd121
+}
+.lc-ui[data-ui=dagebaem] {--bg:#0b0f1f;--panel:var(--lc-surface);background:var(--lc-page)}
+.lc-ui[data-ui=dagebaem] :is(.site-header,.segmented,.selected-fighter,.room-info) {
+  background:var(--lc-surface);border-color:var(--lc-edge)
+}
+.lc-ui :is(#menu,#hangar,#setup,.setup-panel) :is(h2,.field-label) {
+  font-family:var(--lc-display);font-weight:800;letter-spacing:.035em;color:var(--lc-ink)
+}
+.lc-ui :is(#waiting,#role,#status,.hint,.note,.mode-help,#objective,#description) {font-family:var(--lc-body)}
+.lc-ui :is(#riders li,[data-ui=aimgott] .line,#roster .who,#seats .seat,#targets .target,#roomPlayers>div,#names span,.rankRow) {
+  border-radius:var(--lc-control);font-family:var(--lc-body)
+}
+.lc-ui :is(.steps,.choices,.segmented) {border-color:var(--lc-edge);border-radius:var(--lc-control)}
+.lc-ui #setup .frame :is(#roster b,#identity,#guide,.options) {font-family:var(--lc-body)}
+.lc-ui #menu .settings #speed,.lc-ui #menu #speedRow {background:#0e1529;border-color:var(--lc-edge)}
+/* Keep hit areas, swatches, sprite buttons and analog controls at their native sizes. */
+.lc-ui button:is(.soft,.primary,.enter,.planPrimary,.smallAction,.x,.choices button,.steps button,
+  .tools button,dialog button,.modal button,.lc-action,#tools button,#keyGames button,#menu button,#hangar button,#panel button,
+  #lobby button,#setup button,#app header button,#battle button,#play nav button,.setup-panel button,
+  #gameKeys,#share,#wide,#touchPause,#resume,#tune,#zoom,#sound,#pause,#rankToggle,#rankClose,#replayRanks,#abort,#fast,#helpBtn,#previewSpecial,#fullscreenBtn,#soundBtn,#exitBtn,
+  header nav button,#start,#startBtn,#playBtn,#accept,#back,#max,#scoreButton,#reset,#cancel,#social,#again,
+  #restart,#audio,#guide,#rules,#listen,#full,#march,#mute,.sound,.help,.options button):not(:where(
+  #code,#ships *,#roster *,#avatars *,[data-avatar],.lc-start,.fighter-card,.swatch,.slot,.target,.person,.hero,.item,.keycap,.tile)) {
+  --fill:var(--lc-raised);--edge-color:#445373;--fg:var(--lc-ink);
+  border:1px solid var(--edge-color);border-radius:var(--lc-control);background:var(--fill);color:var(--fg);
+  font-family:var(--lc-body);font-weight:700;letter-spacing:normal;text-shadow:none;
+  box-shadow:inset 0 1px #ffffff0d,0 2px 0 #070b1880;
+  transition:background .15s,border-color .15s,filter .15s;
+  &:is(.primary,.enter,.planPrimary,#accept,#start,#startBtn,#playBtn,#march,#again,.pink,.lc-go) {
+    --fill:var(--lc-mint);--edge-color:var(--lc-mint);--fg:#092431;
+    font:800 clamp(16px,1.3vw,19px)/1.1 var(--lc-display);letter-spacing:.025em;text-transform:uppercase;
+  }
+  &:is(.active,.on,.selected,[aria-pressed=true],.chosen):not(.primary) {
+    --fill:#153e41;--edge-color:var(--lc-mint);--fg:var(--lc-mint);
+  }
+  &:is(.danger,.stopPlan,#stop,#quit){--fill:#432338;--edge-color:#824459;--fg:#ffadba}
+  &:enabled {cursor:pointer}
+  &:enabled:hover {filter:brightness(1.15);border-color:#b9cbeb}
+  &:enabled:active {transform:translateY(1px);filter:brightness(.96)}
+  &:disabled {opacity:.55;cursor:default;box-shadow:none}
+  &:disabled[aria-pressed=true] {opacity:.9}
+}
+.lc-ui .lc-tip {
+  position:fixed;inset:auto;margin:0;pointer-events:none;z-index:2147483647;
+  padding:8px 12px;max-width:min(310px,90vw);border:1px solid #6378a0;border-radius:9px;
+  font:600 14px/1.35 var(--lc-body);background:#0b1125;color:var(--lc-ink);
+  text-align:left;overflow-wrap:anywhere;white-space:pre-line;box-shadow:var(--lc-shadow)
+}
+@media (prefers-reduced-motion:reduce) {
+  .lc-ui :is(button,.card,dialog,.lc-show *) {transition:none!important;animation:none!important}
+}
+
+.lc-ui #series :is(.standings,.roundInfo) {min-width:0}
+
+/* Profile portraits keep the game's team colour and character intact. */
+.lc-ui img.dashboardAvatar,.lc-ui img.lc-portrait {border-radius:50%;object-fit:cover;image-rendering:auto}
+.lc-ui [data-lc-player]>img.lc-portrait {
+  display:inline-block;width:1.26em;height:1.26em;flex:none;margin-right:.32em;vertical-align:middle;
+  border:1px solid #ffffff40;background:var(--lc-surface)
+}
+.lc-ui .lc-portrait:not([hidden])+.lc-fallback {display:none}
+.lc-ui #gameProfile {display:flex;align-items:center;gap:7px;min-width:0;margin-inline:8px;max-width:24vw}
+.lc-ui #gameProfile span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lc-ui #gameProfile img,.lc-ui #gameProfile canvas {width:26px;height:26px}
+.lc-ui [data-lc-player]>.lc-portrait[hidden]{display:none}
+.lc-ui #gameProfile{padding-inline:0}
+.lc-ui #gameProfile[hidden]{display:none}
+.lc-ui #dashboardIdentity strong{overflow-wrap:anywhere}
+/* The profile accent follows the player's name, never a team or score marker. */
+.lc-ui .lc-tint:not(button):not(img):not(canvas){color:var(--lc-player-ink)!important}
+.lc-ui .lc-tint>.lc-portrait,.lc-ui img.lc-tint,.lc-ui canvas.lc-tint{
+  outline:2px solid var(--lc-player-color);outline-offset:1px
+}
+.lc-ui #people .person b.lc-tint{border-color:var(--lc-player-color)}
+@media(max-width:780px){
+  .lc-ui #gameProfile span{display:none}
+  .lc-ui #gameProfile{margin-inline:3px}
+  .lc-ui #playing{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

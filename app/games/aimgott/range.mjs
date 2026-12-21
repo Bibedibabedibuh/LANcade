@@ -9,13 +9,19 @@ const FIELDS = {
   3: {left: .18, top: .23, width: .64, height: .285, slot: 9000, period: 5700, dx: .026, dy: .042},
 };
 const PATTERNS = ['horizontal', 'arch', 'vertical'];
+// Times in ms, spread in target radii. Tracking lag matters most on fast passes.
+export const BOT_LEVELS = [
+  {reaction: 1150, variation: 750, retry: 600, spread: 1.65, lag: 115},
+  {reaction: 650, variation: 500, retry: 370, spread: 1.22, lag: 70},
+  {reaction: 340, variation: 330, retry: 220, spread: 1.04, lag: 35},
+];
 
 export function makeLobby(roster, now) {
   return {
     phase: 'lobby', roundId: '', now, startAt: 0, endAt: 0,
     leg: 1, stage: 1, nextStageAt: 0, winners: [],
-    players: roster.map(({id, name, avatar, online, side}) => ({
-      id, name, avatar, online, side: side === 't' ? 't' : 'ct',
+    players: roster.map(({id, name, avatar, online, side, botLevel}) => ({
+      id, name, avatar, online, botLevel, side: side === 't' ? 't' : 'ct',
       score: 0, kills: 0, bestMs: null, cooldownUntil: 0, dnf: false,
     })),
     number: 0, target: null, lastHit: null, places: [],
@@ -96,6 +102,8 @@ export class ShootingRange {
     this.nextAt = Infinity;
     this.remainingDepths = [];
     this.pattern = 0;
+    this.bots = this.state.players.filter(p => p.botLevel != null);
+    this.botShots = [];
   }
 
   finishLeg(at) {
@@ -146,11 +154,40 @@ export class ShootingRange {
       this.nextAt = at + 650 + Math.floor(this.random() * 1001);
       this.boundary = Math.min(s.endAt, at + FIELDS[s.stage].slot);
     }
-    if (s.now < this.nextAt) return changed;
+    if (s.now < this.nextAt) return changed || (!!s.target && this.fireBots());
     this.nextAt = Infinity;
     const motion = s.leg % 2 === 0 ? movement(s.stage, this.pattern++, this.random) : undefined;
     s.target = nextTarget(s.stage, this.remainingDepths, this.previous, s.now, this.random, motion);
+    // Replace all pending attempts on reveal, including retries for the last plate.
+    this.botShots = this.bots.map(player => {
+      const skill = BOT_LEVELS[player.botLevel];
+      const delay = skill.reaction + this.random() * skill.variation;
+      const aimTime = delay * (1 + s.target.depth / 160 + (motion ? .18 : 0));
+      return {player, skill, at: Math.max(s.now + aimTime, player.cooldownUntil)};
+    }).sort((a, b) => a.at - b.at);
     return true;
+  }
+
+  fireBots() {
+    const s = this.state;
+    let fired = false;
+    for (const attempt of this.botShots) {
+      if (attempt.at > s.now) break;
+      const {player, skill} = attempt;
+      const t = targetAt(s.target, s.now - this.random() * skill.lag);
+      const angle = this.random() * 2 * Math.PI;
+      const error = this.random() * skill.spread * (1 + t.depth / 450);
+      const result = this.shoot(player.id, {
+        roundId: s.roundId, targetId: t.id,
+        x: t.x + Math.cos(angle) * error * radiusX(t.depth),
+        y: t.y + Math.sin(angle) * error * radiusY(t.depth),
+      });
+      if (result === 'hit') return true;
+      fired = true;
+      attempt.at = Math.max(player.cooldownUntil, s.now + skill.retry * (1 + this.random()));
+    }
+    if (fired) this.botShots.sort((a, b) => a.at - b.at);
+    return fired;
   }
 
   shoot(id, {roundId, targetId, x, y, aimAt}) {

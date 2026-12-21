@@ -1,11 +1,11 @@
 'use strict'
-window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}){
+window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,svg,render}){
   let draft=[],editing=false,current,online=[],user,seenKey='',inside='',last='',lastPhase=''
   const root=$('#series')
-  const cover={kickring:'kickArt',dagebaem:'fightArt',jetoni:'jetoniArt',galopp:'galoppArt',aimgott:'aimgottArt'}
+  const cover={kickring:'kickArt',dagebaem:'fightArt',jetoni:'jetoniArt',galopp:'galoppArt',aimgott:'aimgottArt',galaxy:'galaxyArt',panic:'panicArt',brickstorm:'brickArt'}
   const roundKey=s=>s?s.key.split('/').slice(0,2).join('/'):''
   const next=s=>s.phase==='break'?s.round+1:s.round
-  const mine=()=>current.players.find(p=>p.id===user.id)
+  const mine=()=>current.players.find(p=>p.id===user.id&&!p.inactive)
   const person=id=>current.players.find(p=>p.id===id)
   const present=id=>online.some(p=>p.id===id)
   const command=(action,params={})=>send({type:'series',action,key:current?.key,...params})
@@ -95,26 +95,56 @@ window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}
         row.append(position)
       }
       const label=node('div','scoreName')
-      label.append(node('b','',p.name+(user.id===p.id?' · du':'')))
-      label.append(node('small','',(!present(p.id)?'Offline · ':'')+'★ '+(p.priority+1)+' · '+titles[s.list[p.priority]]))
+      label.append(tintPlayer(node('b','',p.name+(user.id===p.id?' · du':'')),p.profileColor))
+      const status=p.inactive?'Platz freigegeben':!present(p.id)?'Offline':
+        s.phase==='playing'?(online.find(u=>u.id===p.id)?.game===s.list[s.round]?'Im Spielraum':'In der Lobby'):''
+      label.append(node('small','',(status?status+' · ':'')+'★ '+(p.priority+1)+' · '+titles[s.list[p.priority]]))
       row.append(avatarFor(p),label)
       if(!pending){
         const bonus=latest?.awards.find(a=>a.id===p.id)
-        if(bonus&&s.phase!=='playing')row.append(node('span',bonus.bonus?'gain double':'gain',(bonus.bonus?'★ ':'')+'+'+bonus.points))
+        if(bonus&&['break','done'].includes(s.phase))row.append(node('span',bonus.bonus?'gain double':'gain',(bonus.bonus?'★ ':'')+'+'+bonus.points))
         row.append(node('strong','totalScore',p.points))
       }else row.append(node('span','gain',present(p.id)?'Bereit':'Offline'))
+      if(user.host&&!p.inactive&&!present(p.id)&&(pending||s.phase==='break')){
+        const release=()=>send({type:'series',action:'release',key:s.key,id:p.id})
+        row.append(button('Freigeben',()=>confirmChoice('Platz von '+p.name+' freigeben?',
+          pending?'Die Anmeldung wird entfernt.':'Die Punkte bleiben erhalten. Bei einem freien Platz ist ein Wiedereinstieg in einer Pause möglich.',
+          'Platz freigeben',release),'soft releaseSeat'))
+      }
       ranking.append(row)
     })
     if(pending){
       for(const p of online.filter(u=>!person(u.id))){
         const row=node('div','rankRow waiting')
-        row.append(avatarFor(p),node('b','scoreName',p.name+(p.id===user.id?' · du':'')),node('span','',s.players.length>=s.limit?'Kein Platz':'Wählt …'))
+        row.append(avatarFor(p),tintPlayer(node('b','scoreName',p.name+(p.id===user.id?' · du':'')),p.profileColor),node('span','',!s.free&&!p.host?'Kein Platz':'Wählt …'))
         ranking.append(row)
       }
     }
     const label=pending?'Mitspieler':s.phase==='done'?'Endstand':'Gesamtpunkte'
     box.append(heading(label,pending?s.players.filter(p=>present(p.id)).length+' BEREIT · '+s.limit+' PLÄTZE':'PARTY-SESSION'),ranking)
     return box
+  }
+  function roundDetails(result,i){
+    const details=node('details','roundDetails')
+    details.dataset.round=i
+    const results=result.results.slice().sort((a,b)=>(a.place??99)-(b.place??99))
+    const statuses={finished:'Ohne Podiumsplatz',absent:'Nicht angetreten',quit:'Aufgegeben',
+      disconnected:'Verbindung verloren',dnf:'Nicht beendet'}
+    const count=results.filter(p=>p.status!=='absent').length
+    const summary=node('summary','', 'Rundenergebnis · '+count+' von '+results.length+' angetreten')
+    const header=node('div','roundResult resultHeader')
+    for(const title of ['Spieler','Ergebnis','Punkte','Gesamt'])header.append(node('span','',title))
+    details.append(summary,header)
+    for(const r of results){
+      const row=node('div','roundResult'+(r.id===user.id?' self':''))
+      const name=node('b','',person(r.id).name+(r.id===user.id?' · du':''))
+      tintPlayer(name,person(r.id).profileColor)
+      if(r.bonus)name.append(node('span','double',' ★ Prio'))
+      row.append(name,node('span','',r.place?r.place+'. Platz':statuses[r.status]),
+        node('strong',r.bonus?'double':'',r.points?'+'+r.points:'0'),node('strong','',r.total))
+      details.append(row)
+    }
+    return details
   }
   function schedule(s,canPick){
     const rows=node('div','schedule')
@@ -138,15 +168,18 @@ window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}
       if(result){
         const line=node('div','earned')
         for(const a of result.awards){
-          const earned=node('span',a.bonus?'double':'',a.place+'. '+person(a.id).name+' +'+a.points+(a.bonus?' ★':''))
+          const earned=node('span',a.bonus?'double':'',a.place+'. ')
+          const player=person(a.id)
+          earned.append(tintPlayer(node('span','',player.name),player.profileColor),' +'+a.points+(a.bonus?' ★':''))
           line.append(earned)
         }
         if(!result.awards.length)line.textContent=result.skipped?'Übersprungen':'Keine Punkte'
         block.append(row,line)
+        if(!result.skipped)block.append(roundDetails(result,i))
       }else{
         if(i===next(s)&&!canPick&&s.phase!=='pick'){
           row.classList.add('currentGame')
-          row.append(node('small','gain',s.phase==='playing'?'Aktiv':'Als Nächstes'))
+          row.append(node('small','gain',s.phase==='playing'?'Aktiv':s.phase==='result'?'Siegerehrung':'Als Nächstes'))
         }
         block.append(row)
       }
@@ -157,29 +190,54 @@ window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}
   function board(s){
     const picking=s.phase==='pick',done=s.phase==='done',pause=s.phase==='break'
     const own=mine()
-    const canPick=picking||pause&&!own
+    const released=person(user.id)?.inactive
+    const canPick=picking?(!!own||user.host||s.free>0):pause&&!released&&
+      (own?own.editableAfter===s.round:s.free>0&&!s.reportFull)
     const round=next(s),id=s.list[round]
     const info=node('div','roundInfo')
-    const winners=s.players.filter(p=>p.points>0&&p.points===s.players[0]?.points).map(p=>p.name)
-    const title=canPick?'Dein Priospiel':done?(winners.length?winners.join(' & ')+' auf Platz 1':'Session beendet'):pause?'Weiter mit '+titles[id]:titles[id]
+    const winners=s.players.filter(p=>p.points>0&&p.points===s.players[0]?.points)
+    const title=canPick?'Dein Priospiel':picking?'Session voll':done?'Session beendet':pause?'Weiter mit '+titles[id]:titles[id]
     const kicker=picking?s.list.length+' RUNDEN':done?'FINALE':(pause?'NÄCHSTE RUNDE ':'RUNDE ')+(round+1)+' / '+s.list.length
     info.append(heading(title,kicker))
+    if(done&&winners.length){
+      const h=info.querySelector('h3')
+      h.replaceChildren()
+      for(const p of winners){
+        if(h.firstChild)h.append(' & ')
+        h.append(tintPlayer(node('span','',p.name),p.profileColor))
+      }
+      h.append(' auf Platz 1')
+    }
     if(canPick){
-      info.append(node('p','note',own?'Du hast Runde '+(own.priority+1)+' gewählt. Bis zum Start kannst du wechseln.':'Tippe auf eine Runde, um mitzuspielen. Alle dürfen dieselbe wählen.'))
+      const prefix=pause&&own?.replacement?'Deine Prio wurde übersprungen. ':''
+      info.append(node('p','note',own?prefix+'Deine Prio ist Runde '+(own.priority+1)+'. Bis zum Start kannst du wechseln.':'Tippe auf eine Runde, um mitzuspielen. Alle dürfen dieselbe wählen.'))
       const rules=node('div','rules')
       rules.append(node('span','','Podium  5 / 3 / 1'),node('span','double','★ Prio  10 / 6 / 2'))
       info.append(rules)
+    }else if((picking||pause)&&!own){
+      info.append(node('p','note',released&&s.free?'Du kannst mit deinem bisherigen Punktestand wieder einsteigen.':
+        s.free&&s.reportFull?'Das LANDashboard ist auf 12 Personen pro Session begrenzt.':'Alle Plätze sind belegt.'))
     }else if(pause||done){
       info.append(node('p','note',s.history.at(-1)?.skipped?'Letzte Runde übersprungen.':done?'Alle Runden sind gewertet.':'Die Punkte der letzten Runde sind eingerechnet.'))
-    }else if(!own)info.append(node('p','note','Du siehst den Punktestand. In der nächsten Pause kannst du bei freien Plätzen einsteigen.'))
+    }else if(!own)info.append(node('p','note',round+1<s.list.length?'Bei freien Plätzen kannst du in der nächsten Pause einsteigen.':'Die letzte Runde läuft.'))
     info.append(schedule(s,canPick))
     const actions=node('div','roundActions')
-    if(s.phase==='playing'&&own)actions.append(button('Zur Runde',()=>send({type:'open',game:id}),'planPrimary','play'))
+    if(pause&&released&&s.free)actions.append(button('Wieder einsteigen',()=>command('rejoin'),'planPrimary'))
+    if(user.host&&pause&&s.free&&s.reportFull){
+      actions.append(button('Lokal fortsetzen',()=>confirmChoice('Dashboard-Wertung beenden?',
+        'Das LANDashboard kann insgesamt 12 Personen speichern. Die Session gilt dort als abgebrochen. Lokal bleiben alle Punkte erhalten und neue Gäste können beitreten.',
+        'Nur lokal weiterspielen',()=>send({type:'series',action:'local',key:s.key}))))
+    }
+    if(user.host&&s.canSettle)actions.append(button('Siegerehrung abschließen',()=>confirmChoice(
+      'Siegerehrung für alle abschließen?','Die Punkte stehen fest und bleiben erhalten.','Abschließen',
+      ()=>send({type:'series',action:'settle',key:s.key}))))
+    if(['playing','result'].includes(s.phase)&&own)actions.append(button(s.phase==='result'?'Zur Siegerehrung':'Zur Runde',()=>openGame(id),'planPrimary','play'))
+    if(['playing','result'].includes(s.phase)&&!own)actions.append(button('Zuschauen',()=>openGame(id,false,true),'planPrimary','eye'))
     if(user.host&&(picking||pause)){
       const btn=button(picking?'Session starten':'Nächste Runde',()=>{
         const waiting=online.filter(p=>!person(p.id))
         const go=()=>send({type:'series',action:'start',key:s.key})
-        if(picking&&waiting.length&&s.players.length<s.limit)
+        if(picking&&waiting.length&&s.free)
           confirmChoice('Ohne alle starten?',waiting.map(p=>p.name).join(', ')+' – noch keine Prio gewählt. Ein Einstieg ist in der nächsten Pause möglich.','Jetzt starten',go)
         else go()
       },'planPrimary','play')
@@ -188,7 +246,9 @@ window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}
     }else if(!user.host&&own&&(picking||pause))actions.append(node('span','gain','Warte auf den Host …'))
     if(!user.host&&picking&&own)actions.append(button('Aussetzen',()=>command('pick',{priority:null})))
     if(user.host&&!done&&s.phase!=='result'&&own){
-      actions.append(button('Überspringen',()=>confirmChoice('Runde überspringen?',titles[id]+' endet für alle ohne Punkte.','Überspringen',()=>send({type:'series',action:'skip',key:s.key})),'subtle'))
+      const prios=s.players.filter(p=>!p.inactive&&p.priority===round).map(p=>p.name)
+      const hint=!prios.length?'':' Prio von '+prios.join(', ')+(round+1<s.list.length?' wechselt zur nächsten Runde und kann geändert werden.':' verfällt im Finale.')
+      actions.append(button('Überspringen',()=>confirmChoice('Runde überspringen?',titles[id]+' endet für alle ohne Punkte.'+hint,'Überspringen',()=>send({type:'series',action:'skip',key:s.key})),'subtle'))
     }
     if(user.host){
       const end=()=>send({type:'series',action:'end',key:s.key})
@@ -212,28 +272,28 @@ window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}
     $('.games').classList.toggle('hasSeries',mode)
     $('.games').classList.toggle('building',editing)
     root.hidden=!mode&&!editing
-    $('#scoreButton').hidden=!mode
+    $('#scoreButton').hidden=!mode||current.phase==='result'
+    if(current?.phase==='result')$('#scoresDialog').close()
     if(mode||editing){
       $('#pick').textContent=mode?'Party-Session':'Spiele hinzufügen'
       $('#hint').textContent=''
       $('#tip').textContent=editing?'Klicke mehrmals auf ein Spiel, um es zu wiederholen.':'Platz 1, 2 und 3 bringen 5, 3 und 1 Punkt. Deine Prio zählt doppelt.'
     }
-    const key=JSON.stringify([current,editing,draft,user.id,online.map(u=>[u.id,u.name,u.avatar,u.avatarUrl])])
+    const key=JSON.stringify([current,editing,draft,user.id,online.map(u=>[u.id,u.name,u.avatar,u.avatarUrl,u.profileColor,u.game])])
     if(last===key)return editing
     last=key
     const offset=root.querySelector('.schedule')?.scrollTop
+    const expanded=new Set([...root.querySelectorAll('details[open]')].map(d=>d.dataset.round))
+    const rankOffset=root.querySelector('.ranking')?.scrollTop
     root.replaceChildren()
     if(mode){
       board(current)
+      for(const d of root.querySelectorAll('details'))d.open=expanded.has(d.dataset.round)
+      if(rankOffset&&current.phase===lastPhase)root.querySelector('.ranking').scrollTop=rankOffset
       if(offset!==undefined&&current.phase===lastPhase)root.querySelector('.schedule').scrollTop=offset
       lastPhase=current.phase
       $('#liveScores').replaceChildren(standings(current))
       $('#scoreButton span').textContent=(current.round+1)+' / '+current.list.length
-      if(current.phase==='result'){
-        const points=current.history.at(-1).awards.find(a=>a.id===me.id)
-        const msg=points?points.place+'. Platz · +'+points.points+(points.bonus?' Punkte (Prio ×2)':' Punkte'):'Runde beendet'
-        toast(msg+' · Gleich zurück zur Session')
-      }
     }else if(editing)builder()
     else {seenKey='';lastPhase='';$('#scoresDialog').close()}
     return editing
@@ -249,8 +309,8 @@ window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}
       if(list)list.scrollTop=list.scrollHeight
     },
     autoEnter(s,me){
-      if(s.phase!=='playing'||!s.players.some(p=>p.id===me.id)||seenKey===s.key)return
-      seenKey=s.key
+      if(!['playing','result'].includes(s.phase)||!s.players.some(p=>p.id===me.id&&!p.inactive)||seenKey===roundKey(s))return
+      seenKey=roundKey(s)
       return s.list[s.round]
     },
     play(s){inside=roundKey(s)},
@@ -259,7 +319,7 @@ window.createSeriesUI=function({titles,send,toast,confirmChoice,show,svg,render}
     inRound:()=>!!inside,
     frame(frame,id){
       if(!inside)return
-      const css={dagebaem:'#rematchBtn,#backBtn',jetoni:'#practice,#restart,#again,#rematchInfo,#quit'}
+      const css={jetoni:'#practice,#restart,#quit'}
       if(!css[id])return
       const style=node('style')
       style.textContent=css[id]+'{display:none!important}'

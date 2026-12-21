@@ -8,6 +8,14 @@ export const silks = [
   ['#08dcb4','#176f8b','#93ffe2'], ['#dc7732','#963a39','#ffd989'],
   ['#ac51db','#462b80','#ffa9eb'], ['#ffe336','#e45f26','#fff99c']
 ]
+export const silkColor=p=>globalThis.parent?.PARTY?.playerColor?.(p.id)||silks[p.avatar%silks.length][0]
+function riderSilks(p){
+  const original=silks[p.avatar%silks.length],base=silkColor(p)
+  if(base===original[0])return original
+  const rgb=base.slice(1).match(/../g).map(hex=>parseInt(hex,16))
+  const blend=target=>'rgb('+rgb.map(n=>Math.round((n+target)/2)).join(',')+')'
+  return [base,blend(0),blend(255)]
+}
 const coats = [
   ['#4b2137','#822d2c','#c64a2f','#ee7843','#ffbd6a','#231934','#492036'],
   ['#342335','#553346','#855155','#aa695c','#e49b78','#1c1930','#352239'],
@@ -45,7 +53,7 @@ function sample(keys,t){
   const i=Math.floor(t), f=t-i
   return keys[i].map((n,j)=>round(n+(keys[(i+1)%keys.length][j]-n)*f))
 }
-function paint(id,frame,pose,arm){
+function paint(id,frame,pose,arm,suit){
   const ctx=tile(112,122)
   ctx.translate(56,7)
   const run=pose==='run', hop=pose==='jump', buck=pose==='kick'
@@ -58,7 +66,7 @@ function paint(id,frame,pose,arm){
   const rider=run?round(2.8*sin(phase-1.42)-.7)
     :round((hop?-5*lift:buck?-4*kick:sin(phase)))
   const [chestnut,dark,fur,gloss,shine,black,mane]=coats[id%4]
-  const [base,shade,rim]=silks[id]
+  const [base,shade,rim]=suit
   const r=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
   function p(c,...v){
     ctx.fillStyle=c
@@ -262,10 +270,10 @@ function horse(player,now,racing,stroke=false) {
     :Math.floor((now/190)+player.lane*3)%12
   const arm=stroke?'stroke':ago(player.attackAt)<400?player.attackSide:'idle'
   const id=player.avatar%silks.length
-  const key=id+':'+frame+':'+pose+':'+arm
+  const key=id+':'+frame+':'+pose+':'+arm+':'+silkColor(player)
   if(!atlas.has(key)){
     if(atlas.size>320)atlas.delete(atlas.keys().next().value)
-    atlas.set(key,paint(id,frame,pose,arm))
+    atlas.set(key,paint(id,frame,pose,arm,riderSilks(player)))
   }
   return atlas.get(key)
 }
@@ -287,8 +295,8 @@ function hand(t){
   const x=blend(3), y=blend(4), angle=blend(5)
   return {elbowX:blend(1),elbowY:blend(2),x,y,tipX:x+27*sin(angle),tipY:y-27*cos(angle)}
 }
-function cropStroke(c,id,t,miss,perfect,bonus){
-  const [base,shade,rim]=silks[id]
+function cropStroke(c,suit,t,miss,perfect,bonus){
+  const [base,shade,rim]=suit
   const color=miss?'#ff365e':perfect||bonus?'#ffcf32':'#28ffcd'
   const tip=hand(t)
   const {elbowX:ex,elbowY:ey,x,y,tipX:u,tipY:v}=tip
@@ -365,7 +373,7 @@ export function drawHorse(c,p,now,moving,k,perfectWindow){
   c.save()
   c.translate(0,round((top-114)*k))
   c.scale(k,k*squash)
-  cropStroke(c,p.avatar%silks.length,age,at===miss,Math.abs(p.offset)<=perfectWindow,at===p.bonusAt)
+  cropStroke(c,riderSilks(p),age,at===miss,Math.abs(p.offset)<=perfectWindow,at===p.bonusAt)
   c.restore()
 }
 

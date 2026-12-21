@@ -1,3 +1,4 @@
+import {Presentation,honors} from '../../presentation.mjs'
 import {
   ARENAS,
   FIGHTERS,
@@ -24,7 +25,7 @@ const step = 1000 / 30;
 // A team occupies one rank, including its bots and knocked-out members.
 // The engine's timeout criteria apply to surviving contenders. Teams that
 // went out earlier are ranked by the tick of their final knockout.
-export function fightResult(state, eliminated, seats) {
+export function fightResult(state, eliminated, seats, ranks = new Map()) {
   const groups = new Map(), participants = [], places = [[], [], []];
   for (const p of state.players) {
     const key = state.mode === "teams" ? p.teamId : p.id;
@@ -43,14 +44,16 @@ export function fightResult(state, eliminated, seats) {
   const contenders = [...groups.values()];
   const compare = (a, b) => b.health / b.size - a.health / a.size ||
     (a.health ? b.kills - a.kills || b.damage - a.damage : b.out - a.out);
-  for (const group of contenders) {
+  for (const [key,group] of groups) {
     const rank = contenders.filter(other => compare(other, group) < 0).length;
+    ranks.set(key,rank+1);
     places[rank]?.push(...group.ids);
   }
   return { places, participants };
 }
 
-export function createGame({beforeStart,onStart, host, session = false, onResult }) {
+export function createGame({broadcastView,beforeStart,onStart, host, session = false, onResult }) {
+  const podium=new Presentation(session)
   const players = new Map([[host.id, seat(host)]]);
   const waiting = new Map();
   const eliminated = new Map();
@@ -64,6 +67,7 @@ export function createGame({beforeStart,onStart, host, session = false, onResult
       phase: running() ? "running" : state ? "finished" : "lobby",
       count: players.size, max: capacity(),
       names: Array.from(players.values(), p => p.name),
+      playerIds: [...players.keys()],
       spectate: true,
     };
   }
@@ -78,6 +82,7 @@ export function createGame({beforeStart,onStart, host, session = false, onResult
   }
   function broadcast(message, droppable = false) {
     const data = JSON.stringify(message);
+    broadcastView?.(data);
     for (const list of [players, waiting]) {
       for (const { ws } of list.values()) {
         if (ws?.readyState === 1 && (!droppable || ws.bufferedAmount < 128 * 1024)) ws.send(data);
@@ -159,6 +164,7 @@ export function createGame({beforeStart,onStart, host, session = false, onResult
     }
   }
   function handle(client, data) {
+    podium.handle(data,client.id===host.id,players.has(client.id));
     const error = message => send(client.ws, { type: "error", message });
     if (data.type === "leave") return leave(client);
     if (!players.has(client.id)) return;
@@ -195,6 +201,7 @@ export function createGame({beforeStart,onStart, host, session = false, onResult
     } else if (data.type === "start") {
       const next = roster();
       if (next.length < 2) return error("Mindestens zwei Kämpfer nötig. Füge einen Bot hinzu oder lade jemanden ein.");
+      podium.stop();
       state = createMatch(next, settings);
       eliminated.clear();
       onStart?.(next.filter(p=>!p.bot).map(p=>p.id),3000);
@@ -204,10 +211,16 @@ export function createGame({beforeStart,onStart, host, session = false, onResult
       announce();
       broadcast({ type: "state", state });
     } else if (data.type === "lobby") {
+      podium.stop();
       state = null;
       admit();
       announce();
     }
+  }
+  function watch(ws,user) {
+    send(ws,{type:'welcome',id:user.id});
+    announce();
+    if(state)send(ws,{type:'state',state:{...state,report:podium.snapshot()}});
   }
   function connect(ws, user) {
     if (closed) return ws.close(4001);
@@ -239,7 +252,7 @@ export function createGame({beforeStart,onStart, host, session = false, onResult
       admit();
     }
     announce();
-    if (locked()) send(ws, { type: "state", state });
+    if (state) send(ws, { type: "state", state: {...state,report:podium.snapshot()} });
   }
   const timer = setInterval(() => {
     if (!running()) return;
@@ -256,11 +269,18 @@ export function createGame({beforeStart,onStart, host, session = false, onResult
       }
       accumulated -= step;
     }
-    broadcast({ type: "state", state }, running());
-    if (!running()) {
+    if (running()) broadcast({ type: "state", state }, true);
+    else {
+      const ranks=new Map();
+      const result=fightResult(state,eliminated,players,ranks);
+      for(const p of state.players)p.rank=ranks.get(state.mode==='teams'?p.teamId:p.id);
+      const publish=()=>broadcast({type:'state',state:{...state,report:podium.snapshot()}});
+      podium.begin(state.players.length,honors(state.players.map(p=>({...p,damage:Math.round(p.damage)})),[
+        ['kills','K.o.-König','Meiste K.o.'],['damage','Schlagkraft','Höchster Schaden']
+      ]),publish);
+      publish();
       admit();
       announce();
-      const result=fightResult(state, eliminated, players);
       const dnfIds=result.participants.filter(id=>!players.get(id)?.ws);
       if(dnfIds.length)result.dnfIds=dnfIds;
       onResult?.(result);
@@ -268,6 +288,7 @@ export function createGame({beforeStart,onStart, host, session = false, onResult
   }, 1000 / 60);
   timer.unref();
   function close() {
+    podium.stop()
     closed = true;
     clearInterval(timer);
     for (const list of [players, waiting]) {
@@ -278,5 +299,14 @@ export function createGame({beforeStart,onStart, host, session = false, onResult
       list.clear();
     }
   }
-  return { connect, status, leave, close };
+  function updateUser({id,name}){
+    const player=players.get(id)||waiting.get(id);
+    if(!player)return;
+    player.name=name;
+    const fighter=state?.players.find(p=>p.id===id);
+    if(fighter)fighter.name=name;
+    announce();
+    if(fighter&&!running())broadcast({type:'state',state:{...state,report:podium.snapshot()}});
+  }
+  return {presentationDone:podium.finished, watch, connect, status, leave, close, updateUser };
 }

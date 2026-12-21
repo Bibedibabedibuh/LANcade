@@ -1,6 +1,9 @@
 // The camera looks down -Z. World units are metres, Y points down.
 // Place the 3-D scenery in the browser compositor; keep the HUD screen-aligned.
-import { DISTANCES, RADIUS } from './geometry.js'
+import { DISTANCES, RADIUS, weapon } from './geometry.js'
+import { neighbor } from './neighbors.js'
+import { kasbah } from './kasbah.js'
+import { buildLocation } from './locations.js'
 
 const U=72
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
@@ -237,57 +240,97 @@ export class Yard {
       face(image(),d,h,dir*(x-w/2),y,z,turn,dir<0?.65:1.04)
       face(image(),w,d,dir*x,y-h/2,z,'rotateX(90deg)',1.17)
     }
-    face(surface(1536,1536,floor),36,36,0,2.8,9,'rotateX(90deg)')
-    for(const dir of [-1,1]){
-      box(dir,11.9,.85,10,3,3.8,7,cargo)
-      box(dir,11.9,-2.96,10,3,3.8,7,cargo)
-      box(dir,8.9,1.56,9,2.45,2.45,2.45,crate)
-      box(dir,7.7,1.95,6.8,1.7,1.7,1.7,crate)
-      if(dir===1)box(dir,8.9,-.9,9,2.45,2.45,2.45,crate)
-    }
-    // Cache the existing heavy textures across rounds. The near wall and
-    // foreground containers never sit between the player and a distant plate.
-    const wall=surface(2304,600,concrete),sky=surface(2400,384,skyline)
-    const sides=[surface(2304,600,concrete),surface(2304,600,concrete)]
-    const fixed=[...camera.children]
-    const depots=new Map()
-    let extension
-    this.open=stage=>{
-      camera.replaceChildren(...fixed)
-      const far=stage===3
-      if(stage===1){
-        face(wall,27,8.5,0,-1.45,22)
-        face(sky,48,7.68,0,-9.2,25)
-      }else{
-        const end=DISTANCES[stage].at(-1)+6
-        const rise=far?40:15
-        extension??=surface(1536,1024,floor)
-        face(extension,end*2,end-23,0,2.82,(end+23)/2,'rotateX(90deg)')
-        if(!depots.has(stage))depots.set(stage,
-          material(far?3072:2048,far?720:480,(c,w,h)=>depot(c,w,h,far),13))
-        face(depots.get(stage),end*1.72,rise,0,2.8-rise/2,end)
-        face(sky,end*2.7,end*.47,0,-end*.26,end*1.2)
-      }
-      for(const [i,dir] of [-1,1].entries()){
-        const turn='rotateY('+(-90*dir)+'deg)'
-        face(sides[i],stage===1?34:29,8.5,dir*13.5,-1.45,stage===1?5:1.5,turn,dir===-1?.8:1)
-        if(stage===1){
-          box(dir,5.3,1.5,19.5,5.9,2.6,2.8,cargo)
-          box(dir,2.1,1.9,20.2,1.8,1.8,1.8,crate)
-        }else{
-          // Both signs are outside the outermost edge of the aiming cone.
-          const d=DISTANCES[stage].at(dir===-1?0:-1)
-          const size=d*.037
-          face(material(180,80,(c,w,h)=>markerBoard(c,w,h,d),9),2.25*size,size,
-            dir*d*.701,2.8-size/2,d)
+    const crateBox=(...args)=>box(...args,crate)
+    // Both lanes share the scenery's projection, including pitch and recoil.
+    // Narrow views place the lanes below the targets instead of beside them.
+    const lanes=[]
+    this.placePlayers=(players,id,aspect)=>{
+      const layout=aspect>=1.74?'wide':aspect<.76?'portrait':'compact'
+      let i=0
+      for(const player of players){
+        if(player.id===id||player.dnf)continue
+        const lane=i++,dir=lane===0?-1:1
+        const gun=weapon(this.stage,player.side)
+        const prev=lanes[lane]
+        if(!prev||prev.side!==player.side||prev.gun!==gun||prev.layout!==layout){
+          prev?.sprite.remove()
+          const sprite=neighbor(player.side,gun,lane)
+          sprite.className='neighbor'
+          const [x,z,height]=layout==='wide'?[5.52,6.6,3.25]:
+            layout==='portrait'?[1.98,3.8,2.18]:[3.65,6.6,1.8]
+          const turn='rotateY('+(-dir*Math.atan2(x,z))+'rad) scaleX('+(-dir)+')'
+          face(sprite,height*sprite.width/sprite.height,height,dir*x,2.8-height/2,z,turn)
+          lanes[lane]={sprite,side:player.side,gun,layout}
         }
+        if(i===2)break
       }
+      while(lanes.length>i)lanes.pop().sprite.remove()
+    }
+    let scene
+    this.open=(stage,map)=>{
+      camera.replaceChildren()
+      lanes.length=0
+      if(map!==this.map){
+        this.map=map
+        if(map==='yard')scene=industrial()
+        else if(map==='kasbah')scene=kasbah(face,material,crateBox)
+        else scene=buildLocation(map,face,material)
+      }
+      scene(stage)
       camera.append(this.disc)
       this.stage=stage
     }
+    function industrial(){
+      face(surface(1536,1536,floor),36,36,0,2.8,9,'rotateX(90deg)')
+      for(const dir of [-1,1]){
+        box(dir,11.9,.85,10,3,3.8,7,cargo)
+        box(dir,11.9,-2.96,10,3,3.8,7,cargo)
+        box(dir,8.9,1.56,9,2.45,2.45,2.45,crate)
+        box(dir,7.7,1.95,6.8,1.7,1.7,1.7,crate)
+        if(dir===1)box(dir,8.9,-.9,9,2.45,2.45,2.45,crate)
+      }
+      // Cache the existing heavy textures across rounds. The near wall and
+      // foreground containers never sit between the player and a distant plate.
+      const wall=surface(2304,600,concrete),sky=surface(2400,384,skyline)
+      const sides=[surface(2304,600,concrete),surface(2304,600,concrete)]
+      const fixed=[...camera.children]
+      const depots=new Map()
+      let extension
+      return stage=>{
+        camera.replaceChildren(...fixed)
+        const far=stage===3
+        if(stage===1){
+          face(wall,27,8.5,0,-1.45,22)
+          face(sky,48,7.68,0,-9.2,25)
+        }else{
+          const end=DISTANCES[stage].at(-1)+6
+          const rise=far?40:15
+          extension??=surface(1536,1024,floor)
+          face(extension,end*2,end-23,0,2.82,(end+23)/2,'rotateX(90deg)')
+          if(!depots.has(stage))depots.set(stage,
+            material(far?3072:2048,far?720:480,(c,w,h)=>depot(c,w,h,far),13))
+          face(depots.get(stage),end*1.72,rise,0,2.8-rise/2,end)
+          face(sky,end*2.7,end*.47,0,-end*.26,end*1.2)
+        }
+        for(const [i,dir] of [-1,1].entries()){
+          const turn='rotateY('+(-90*dir)+'deg)'
+          face(sides[i],stage===1?34:29,8.5,dir*13.5,-1.45,stage===1?5:1.5,turn,dir===-1?.8:1)
+          if(stage===1){
+            box(dir,5.3,1.5,19.5,5.9,2.6,2.8,cargo)
+            box(dir,2.1,1.9,20.2,1.8,1.8,1.8,crate)
+          }else{
+            // Both signs are outside the outermost edge of the aiming cone.
+            const d=DISTANCES[stage].at(dir===-1?0:-1)
+            const size=d*.037
+            face(material(180,80,(c,w,h)=>markerBoard(c,w,h,d),9),2.25*size,size,
+              dir*d*.701,2.8-size/2,d)
+          }
+        }
+      }
+    }
   }
-  show(t,stage){
-    if(this.stage!==stage)this.open(stage)
+  show(t,stage,map='yard'){
+    if(this.stage!==stage||map!==this.map)this.open(stage,map)
     if(t?.id===this.target?.id&&t?.x===this.target?.x&&t?.y===this.target?.y)return
     this.target=t
     this.disc.hidden=!t

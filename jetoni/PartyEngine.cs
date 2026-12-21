@@ -14,7 +14,7 @@ using System.Collections.Generic;
 
 class PartyEngine {
     class Message {
-        public string op,id,name;
+        public string op,id,name,portraitKey;
         public bool session;
         public int channel;
         public long? ack;
@@ -23,13 +23,15 @@ class PartyEngine {
     class Peer {
         public string id,name;
         public int channel,since,sent;
-        public bool idle;
+        public bool idle,watch;
     }
 
     static readonly Game game=new Game();
     static readonly JavaScriptSerializer json=new JavaScriptSerializer {RecursionLimit=16};
     static readonly Dictionary<string,Peer> clients=new Dictionary<string,Peer>();
     static readonly Dictionary<string,int> offline=new Dictionary<string,int>();
+    // Dedicated public image keys keep internal party IDs out of browser frames.
+    static readonly Dictionary<string,string> portraits=new Dictionary<string,string>();
     static readonly HashSet<string> departed=new HashSet<string>();
     static string hostId,lastStatus;
     static bool session;
@@ -107,7 +109,7 @@ class PartyEngine {
             decimal startCash=c.startCash??h.startCash;
             if(startCash<1||startCash>50||startCash!=decimal.Truncate(startCash))return "Bitte 1 bis 50 ganze Jetonis als Startguthaben wählen.";
             var n=p.name;
-            if(n.Length<1||n.Length>14)return "Bitte 1 bis 14 Zeichen eingeben.";
+            if(n.Length<1||n.Length>64)return "Ungültiger Spielername.";
             if(h.players.Any(x=>x!=p&&!x.bot&&!x.left&&x.name.Equals(n,StringComparison.OrdinalIgnoreCase)))return "Name schon vergeben.";
             p.name=n;
             h.duration=c.minutes;
@@ -149,22 +151,23 @@ class PartyEngine {
     // One recipient-specific frame. Player keys never enter the response.
     static object Frame(Peer peer,string error,long? ack){
         var h=game;
-        var p=Seat(peer.id);
+        var p=peer.watch?h.players.FirstOrDefault():Seat(peer.id);
         if(p==null)return new {mode=h.mode,count=h.players.Count,error,ack,h.startCash,h.rubberBand,minutes=h.duration};
         bool training=h.players.Any(x=>x.bot);
         int every=h.CatchEvery(p);
-        return new {error,mode=h.mode,me=p.id,ack,round=h.round,training,minutes=h.duration,h.startCash,
+        return new {error,mode=h.mode,me=p.id,peer.watch,ack,round=h.round,training,minutes=h.duration,h.startCash,
             h.rubberBand,catchEvery=every,catchNext=every==0?0:Math.Max(1,every-p.catchCount),
             auto=p.auto,lane=p.lane,used=p.used,started=h.end!=0,
             left=h.end==0?h.duration*60000:Math.Max(0,h.end-h.time),clock=h.time,pot=h.pot,
-            p.bosses,raid=h.CurrentRaid(p),rates=Game.rates,spinMs=Game.SpinMs,occupied=h.FlightCount(p),
+            p.bosses,raid=peer.watch?null:h.CurrentRaid(p),rates=Game.rates,spinMs=Game.SpinMs,occupied=h.FlightCount(p),
             h.bustEnd,h.survivor,p.trayAnchor,p.holdUntil,catchWidth=Game.TrayWidth,sweep=Game.Sweep,
             prices=Game.Prices,fx=h.ShopState(p),rest=Math.Max(0,h.Delay(p)+p.lastDrop-h.time),
-            players=h.players.Select(a=>new {a.id,a.name,a.bot,a.cash,a.broke,a.ready,a.left,fx=h.ShopState(a),busy=h.CurrentRaid(a)!=null,score=h.Score(a),online=!a.left&&(a.bot||clients.ContainsKey(a.key))}).ToArray(),
-            notes=h.notes.Where(a=>a.from==p.id||a.to==p.id).ToArray(),loans=h.loans.ToArray(),events=h.events.Where(e=>e.seq>peer.since&&e.type!="pay"&&e.type!="lent"&&
+            players=h.players.Select(a=>new {a.id,a.name,a.bot,partyId=!a.bot&&portraits.ContainsKey(a.key)?portraits[a.key]:null,inserted=h.mode=="done"?a.inserted:0,netGifts=h.mode=="done"?a.netGifts:0,a.cash,a.broke,a.ready,a.left,fx=h.ShopState(a),busy=h.CurrentRaid(a)!=null,score=h.Score(a),online=!a.left&&(a.bot||clients.ContainsKey(a.key))}).ToArray(),
+            notes=h.notes.Where(a=>!peer.watch&&(a.from==p.id||a.to==p.id)).ToArray(),loans=h.loans.Where(a=>!peer.watch).ToArray(),events=h.events.Where(e=>e.seq>peer.since&&e.type!="pay"&&e.type!="lent"&&
+            (!peer.watch||(e.type!="no"&&e.type!="gift"))&&
             ((e.type!="no"&&e.type!="gift")||e.a==p.id||e.b==p.id)&&
             ((e.type!="drop"&&e.type!="refund"&&e.type!="win"&&e.type!="stack"&&e.type!="miss")||e.a==p.id))
-            .Concat(h.payments.Where(e=>e.seq>peer.since&&(e.a==p.id||e.b==p.id))).OrderBy(e=>e.seq).ToArray(),
+            .Concat(h.payments.Where(e=>!peer.watch&&e.seq>peer.since&&(e.a==p.id||e.b==p.id))).OrderBy(e=>e.seq).ToArray(),
             flights=peer.idle?null:h.flights.Where(f=>f.src==p.id||f.dst==p.id).ToArray(),coins=peer.idle?null:p.field.Select(a=>new[]{(int)Math.Round(a.x*100),(int)Math.Round(a.y*100),a.k,a.id,a.z}).ToArray()
         };
     }
@@ -177,9 +180,12 @@ class PartyEngine {
     }
 
     static void Status(){
-        var names=game.players.Where(p=>!p.bot&&!p.left).Select(p=>p.name).ToArray();
+        var players=game.players.Where(p=>!p.bot&&!p.left).ToArray();
+        var names=players.Select(p=>p.name).ToArray();
+        // Use the same public aliases as Frame. The worker's seat keys stay private.
+        var portraitKeys=players.Where(p=>portraits.ContainsKey(p.key)).Select(p=>portraits[p.key]).ToArray();
         string phase=game.mode=="run"?"running":game.mode=="done"?"finished":"lobby";
-        string serialized=json.Serialize(new {phase,count=names.Length,names,max=12,spectate=false,training=game.mode=="demo"});
+        string serialized=json.Serialize(new {phase,count=names.Length,names,portraitKeys,max=12,spectate=false,training=game.mode=="demo"});
         if(lastStatus==serialized)return;
         lastStatus=serialized;
         Console.WriteLine("S "+serialized);
@@ -214,6 +220,7 @@ class PartyEngine {
     }
 
     static bool Dispatch(Message m){
+        if(m.portraitKey!=null&&m.id!=null)portraits[m.id]=m.portraitKey;
         if(m.op=="init" && hostId==null){
             hostId=m.id;
             session=m.session;
@@ -235,6 +242,16 @@ class PartyEngine {
                 p.name=m.name;
                 Publish();
             }
+            return true;
+        }
+        if(m.op=="watch"){
+            peer=new Peer{id=m.id,channel=m.channel,since=game.seq,watch=true};
+            clients[m.id]=peer;
+            Send(peer);
+            return true;
+        }
+        if(peer!=null&&peer.watch){
+            if(m.op=="disconnect"&&peer.channel==m.channel)clients.Remove(m.id);
             return true;
         }
         if(m.op=="connect"){

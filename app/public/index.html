@@ -6,7 +6,6 @@
 <meta name="theme-color" content="#090c18">
 <title>LANcade · Party-Lobby</title>
 <link rel="icon" href="/logo.svg">
-<link rel="stylesheet" href="/dagebaem/fonts.css">
 <link rel="stylesheet" href="/lobby.css">
 <link rel="stylesheet" href="/keys.css">
 <link rel="stylesheet" href="/brawl.css">
@@ -16,13 +15,17 @@
 <script src="/jetoni/sprites.js" defer></script>
 <script src="/art.js" defer></script>
 <script src="/keys.js" defer></script>
+<script src="/lobby-jazz.js" defer></script>
 <script src="/brawl-audio.js" defer></script>
 <script src="/brawl.js" defer></script>
 <script src="/series.js" defer></script>
 <script src="/dashboard.js" defer></script>
 <script src="/lobby.js" defer></script>
+<script src="/pad-navigation.js" defer></script>
+<link rel="stylesheet" href="/ui.css">
+<script src="/ui.js" defer></script>
 </head>
-<body>
+<body class="lc-ui" data-ui="lobby">
 <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="qrI" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v4M14 21h2M20 21h1"/></symbol>
 <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-6.5 14 0M8.5 15.5q3.5-3 7 0"/><circle cx="12" cy="19" r="1"/></symbol>
@@ -32,6 +35,7 @@
 <symbol id="account" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z"/></symbol>
 <symbol id="pencil" viewBox="0 0 24 24"><path d="M3 21l1-5L17 3l4 4-13 13zM14 6l4 4"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
 <symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2v2q0 5 5 5m11-7h4v2q0 5-5 5m-5 4v5m-5 0h10"/></symbol>
 <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
 <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.4 7 1-5 5 1 7-6-3.4-6 3.4 1-7-5-5 7-1z"/></symbol>
@@ -50,11 +54,11 @@
 </defs></svg>
 <div id="home">
 <header><div class="wrap top">
-<div id="brand"><img src="/logo.svg" alt=""><b>LAN<i>CADE</i></b></div>
+<div id="brand"><img src="/logo.svg" alt=""><b>LAN<i>CADE</i></b><small id="lobbyVersion" title="Version der Lobby"></small></div>
 <div class="grow"></div>
 <button class="subtle" id="other" hidden>Party beitreten <svg><use href="#arrow"/></svg></button>
 <span id="status"><svg><use href="#wifi"/></svg><span>Verbinde …</span></span>
-<button id="lobbyKeys" class="soft" title="Tastenbelegung" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
+<button id="lobbyKeys" class="soft" title="Tastenbelegung (F2)" aria-keyshortcuts="F2" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
 <button id="profile" class="soft" hidden aria-haspopup="dialog"><svg id="accountIcon"><use href="#account"/></svg><span id="icon"></span><span id="username"></span><svg id="accountChevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
 </div></header>
 <main class="wrap">
@@ -70,6 +74,10 @@
 <canvas id="skyline" aria-hidden="true"></canvas>
 <div class="sceneTop">
 <button id="rosterButton" aria-haspopup="dialog" title="Alle Spieler anzeigen"><i class="dot"></i><b id="total">0 online</b><svg><use href="#users"/></svg></button>
+<button id="lobbyMusic" aria-label="Jazz-Lounge-Musik" aria-pressed="true">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/><path class="off" d="M3 3l18 18"/></svg>
+  <b>Jazz</b>
+</button>
 <button id="brawlSound" aria-label="Lobby-Ton" aria-pressed="true"><svg><use href="#speaker"/></svg></button>
 </div>
 <div id="people"></div>
@@ -95,26 +103,46 @@
 </div></div>
 <div class="games">
 <section id="series" aria-label="Party-Session" hidden></section>
-<article data-game="kickring" class="card">
-<div class="art"><canvas id="kickArt" width="960" height="494"></canvas><h3>KICK<span>RING</span></h3></div>
-<div class="bottom"><div class="facts"><span>Arena-Fußball</span><span><svg><use href="#users"/></svg><b>2–8</b></span></div>
-<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Kickring für alle schließen" aria-label="Kickring schließen"><svg><use href="#cross"/></svg></button></div></div></article>
-<article data-game="dagebaem" class="card">
-<div class="art"><canvas id="fightArt" width="960" height="494"></canvas><h3>DAGE<span>BÄM!</span></h3></div>
-<div class="bottom"><div class="facts"><span>Cage Chaos</span><span><svg><use href="#users"/></svg><b>2–8</b></span></div>
-<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="DAGEBÄM! für alle schließen" aria-label="DAGEBÄM! schließen"><svg><use href="#cross"/></svg></button></div></div></article>
-<article data-game="jetoni" class="card">
-<div class="art"><canvas id="jetoniArt" width="960" height="494"></canvas><h3>JETONI <span>WARS</span></h3></div>
-<div class="bottom"><div class="facts"><span>Münzschieber</span><span><svg><use href="#users"/></svg><b>2–12</b></span></div>
-<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Jetoni Wars für alle schließen" aria-label="Jetoni Wars schließen"><svg><use href="#cross"/></svg></button></div></div></article>
-<article data-game="galopp" class="card">
-<div class="art"><canvas id="galoppArt" width="960" height="494"></canvas><h3>GALOPP <span>BLITZ</span></h3></div>
-<div class="bottom"><div class="facts"><span>Rhythmusrennen</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
-<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Galopp Blitz für alle schließen" aria-label="Galopp Blitz schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="aimgott" class="card">
 <div class="art"><canvas id="aimgottArt" width="960" height="494"></canvas><h3>AIM <span>GOTT</span></h3><p id="aimHook">Triff die rote Scheibe!</p></div>
 <div class="bottom"><div class="facts"><span>Reflex-Shooter</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled aria-describedby="aimHook">Verbinde …</button><button class="end soft" hidden title="Aim Gott für alle schließen" aria-label="Aim Gott schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="brickstorm" class="card">
+<div class="art"><canvas id="brickArt" width="960" height="494"></canvas><h3>BRICK<span>STORM</span></h3></div>
+<div class="bottom"><div class="facts"><span>Block-Battle</span><span><svg><use href="#users"/></svg><b>2–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="BRICKSTORM für alle schließen" aria-label="BRICKSTORM schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="castle" class="card">
+<div class="art"><canvas id="castleArt" width="960" height="494"></canvas><h3>CASTLE <span>CARNAGE</span></h3></div>
+<div class="bottom"><div class="facts"><span>Hero Defence · PC</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Castle Carnage für alle schließen" aria-label="Castle Carnage schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="dagebaem" class="card">
+<div class="art"><canvas id="fightArt" width="960" height="494"></canvas><h3>DAGE<span>BÄM!</span></h3></div>
+<div class="bottom"><div class="facts"><span>Cage Chaos</span><span><svg><use href="#users"/></svg><b>2–8</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="DAGEBÄM! für alle schließen" aria-label="DAGEBÄM! schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="galaxy" class="card">
+<div class="art"><canvas id="galaxyArt" width="960" height="494"></canvas><h3>GALAXY <span>BRAWL</span></h3></div>
+<div class="bottom"><div class="facts"><span>Arcade-Shooter</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Galaxy Brawl für alle schließen" aria-label="Galaxy Brawl schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="galopp" class="card">
+<div class="art"><canvas id="galoppArt" width="960" height="494"></canvas><h3>GALOPP <span>BLITZ</span></h3></div>
+<div class="bottom"><div class="facts"><span>Rhythmusrennen</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Galopp Blitz für alle schließen" aria-label="Galopp Blitz schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="jetoni" class="card">
+<div class="art"><canvas id="jetoniArt" width="960" height="494"></canvas><h3>JETONI <span>WARS</span></h3></div>
+<div class="bottom"><div class="facts"><span>Münzschieber</span><span><svg><use href="#users"/></svg><b>2–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Jetoni Wars für alle schließen" aria-label="Jetoni Wars schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="kickring" class="card">
+<div class="art"><canvas id="kickArt" width="960" height="494"></canvas><h3>KICK<span>RING</span></h3></div>
+<div class="bottom"><div class="facts"><span>Arena-Fußball</span><span><svg><use href="#users"/></svg><b>2–8</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Kickring für alle schließen" aria-label="Kickring schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="panic" class="card">
+<div class="art"><canvas id="panicArt" width="960" height="494"></canvas><h3>PANEL <span>PANIC</span></h3></div>
+<div class="bottom"><div class="facts"><span>Puzzle-Battle</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Panel panic für alle schließen" aria-label="Panel panic schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="thronewars" class="card">
+<div class="art"><canvas id="throneArt" width="960" height="494"></canvas><h3>THRONE <span>WARS</span></h3></div>
+<div class="bottom"><div class="facts"><span>Burgenstrategie · Prototyp</span><span><svg><use href="#users"/></svg><b>2–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Throne Wars für alle schließen" aria-label="Throne Wars schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <aside class="card" id="invites">
 <h2>Mit dem Handy dabei</h2>
 <p>Im selben WLAN den Code scannen.</p>
@@ -128,8 +156,10 @@
 <section id="stage" hidden>
 <nav><button id="back"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg> Lobby</button>
 <strong id="playing"></strong>
+<button id="audience" hidden aria-haspopup="dialog"><svg><use href="#eye"/></svg><span></span><b></b></button>
+<button id="gameProfile" aria-haspopup="dialog" hidden></button>
 <button id="scoreButton" hidden title="Session-Punktestand" aria-label="Session-Punktestand"><svg><use href="#cup"/></svg><span></span></button>
-<button id="gameKeys" title="Tastenbelegung" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
+<button id="gameKeys" title="Tastenbelegung (F2)" aria-keyshortcuts="F2" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
 <button id="share"><svg><use href="#qrI"/></svg> Einladen</button>
 <button id="max" title="Vollbild" aria-label="Vollbild"><svg><use href="#full"/></svg></button></nav>
 <div id="game"></div></section>
@@ -162,7 +192,17 @@
 <button data-bind="jetoni">Jetoni Wars</button>
 <button data-bind="galopp">Galopp</button>
 <button data-bind="aimgott">Aim Gott</button>
+<button data-bind="galaxy">Galaxy</button>
+<button data-bind="brickstorm">Brickstorm</button>
+<button data-bind="panic">Panel panic</button>
+<button data-bind="castle">Castle</button>
+<button data-bind="thronewars">Throne</button>
 </div>
+<div id="keyDevice" role="group" aria-label="Eingabegerät" hidden>
+<button id="keyKeyboard" aria-pressed="true">Tastatur</button>
+<button id="keyGamepad" aria-pressed="false">Gamepad</button>
+</div>
+<div id="keyPadPhase" role="group" aria-label="Spielphase" hidden></div>
 <div id="keyRows"></div>
 <div id="keyNote" role="status"></div>
 <div id="keyFooter">
@@ -192,7 +232,7 @@
 <button class="x" aria-label="Schließen">×</button>
 <p class="accent">LANDASHBOARD</p><h2 id="dashboardTitle">Anmelden</h2>
 <div id="loginPanel" hidden>
-<p>Öffne das Dashboard im Browser oder scanne den QR-Code. Melde dich dort an und bestätige nur, wenn der Code übereinstimmt.</p>
+<p id="loginHint"></p>
 <div id="loginCheck"><img id="loginQr" alt="QR-Code zur Anmeldung"><div><small>Vergleichscode</small><strong id="loginCode"></strong><small>5 Minuten gültig</small></div></div>
 <a id="loginBrowser" class="primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">LANDashboard öffnen <svg><use href="#arrow"/></svg></a>
 <small>Die Anmeldung bleibt an diesem LANcade-Host gespeichert. Nur im vertrauten LAN verwenden.</small>
@@ -200,8 +240,9 @@
 <button class="primary" id="loginRetry" hidden>Erneut anmelden</button>
 <section id="profileSection" hidden>
 <div id="dashboardIdentity"><img alt="" hidden><div><strong></strong><span id="accountName"></span><small></small></div></div>
+<div id="accountColor" hidden>Lieblingsfarbe <span></span></div>
 <div id="linkActions" hidden><button class="soft" id="profileRefresh">Aktualisieren</button><button class="soft" id="profileUnlink">Hier abmelden</button></div>
-<small>Dein Nickname und Bild sind in der Lobby sichtbar. Den Zugriff kannst du im Dashboard-Profil widerrufen.</small>
+<small>Wähle deine Farbe im LANDashboard-Profil. Mit „Aktualisieren“ übernimmst du Änderungen für die Lobby und die Spiele. Im Dashboard kannst du den Zugriff widerrufen.</small>
 </section>
 <form id="pairForm" hidden><label for="pairCode">Dein einmaliger Kopplungscode</label>
 <div><input id="pairCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 Ziffern" autocomplete="off" required>
@@ -248,6 +289,15 @@
 <button id="wifiStop" class="soft wifiReset"><svg><use href="#reset"/></svg>WLAN zurücksetzen</button>
 <button id="wifiRetry" class="soft wifiAction" hidden><svg><use href="#wifi"/></svg>Erneut versuchen</button>
 </div></dialog>
+<dialog id="roomLoad" aria-labelledby="roomTitle" aria-describedby="roomStatus">
+  <div class="roomSignal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <h2 id="roomTitle" tabindex="-1" autofocus></h2>
+  <p id="roomStatus" role="status"></p>
+  <div class="actions">
+    <button class="soft" id="roomBack">Zur Lobby</button>
+    <button class="primary" id="roomRetry" hidden>Erneut versuchen</button>
+  </div>
+</dialog>
 <dialog id="confirm"><button class="x" aria-label="Abbrechen">×</button><h2 id="confirmTitle"></h2><p id="confirmText"></p>
 <div class="actions"><button class="soft" id="cancel">Abbrechen</button><button id="accept">Schließen</button></div></dialog>
 <dialog id="joinParty"><button class="x" aria-label="Schließen">×</button>
@@ -269,6 +319,11 @@
 <p><strong>WLAN beenden</strong><br>„WLAN zurücksetzen“ beendet das Party-WLAN und entfernt den Filter. Das passiert auch beim Schließen der EXE oder fünf Sekunden nach dem Schließen des letzten Host-Tabs.</p>
 <p><strong>Keine Verbindung?</strong><br>Prüft den Netzwerknamen und die Adresse unter dem Code. Wenn ihr im Party-WLAN seid, scannt den zweiten Code erneut.</p>
 <p><strong>Wieder einsteigen</strong><br>Bei einem kurzen Aussetzer denselben Browser und dieselbe Adresse verwenden. Die Spiele halten Plätze für mindestens 15 Sekunden frei.</p>
+<p><strong>Galaxy Brawl</strong><br>Fliege mit WASD oder den Pfeiltasten nach oben. Halte Strg oder die linke Maustaste für Dauerfeuer und lass los für einen geladenen Schuss. Shift oder die rechte Maustaste aktiviert die Spezialwaffe, Leertaste die Nova. Sammle Kapseln und bestätige das markierte Upgrade mit Enter. Wähle dein Ziel in der Rangliste und drücke Backspace für Sabotage.</p>
+<p><strong>Panel panic</strong><br>Der Host wählt Starttempo und Spielstufe unabhängig voneinander. Bewege den Rahmen mit WASD oder den Pfeiltasten. Mit Strg L oder Strg R tauschst du die beiden Steine. Auf dem Handy wischst du seitwärts. Drei gleiche Symbole in einer Reihe oder Spalte verschwinden. Nutze Lücken sofort und fange fallende Steine für Ketten ab. Ab vier Steinen oder einer Kette pausiert der Anstieg. Tippe Shift für eine Reihe an oder halte Shift zum Anheben gedrückt. In Time Attack und Battle Royale kannst du bis zu elf Computergegner hinzufügen. Im Battle Royale schicken Kombinationen und Ketten Störblöcke zu deinem gelb markierten Ziel. Treffer am Block lösen eine Schicht. Drei Blitze schicken einen Metallriegel. Scheidet dein Ziel aus, übernimmst du sein Ziel.</p>
+<p><strong>BRICKSTORM</strong><br>Schließe Reihen mit fallenden Steinen. Bewege mit A/D, drehe mit W oder E, beschleunige mit S und lass den Stein mit ↑ oder der Leertaste sofort fallen (Drop). C parkt einen Stein. In Battle und Power-ups schicken mehrere volle Reihen Störreihen zum markierten Ziel. Mit Q oder Klick wählst du ein anderes Ziel. Nutze Extras mit 1, 2 und 3.</p>
+<p><strong>Castle Carnage · PC</strong><br>Verteidige die Burg mit Held und Türmen. Rechtsklick bewegt und greift an, B öffnet den Bauplan. Mit Q, W und R setzt du Fähigkeiten ein. Die Leertaste zentriert den Helden. Nur als Einzelspiel verfügbar.</p>
+<p><strong>Throne Wars · Prototyp</strong><br>Der Host wählt 2 bis 12 Burgen, 6, 12 oder 20 Minuten und die Kartensicht. Freie Plätze übernimmt die KI. Unter „Heer“ bestellst du 1, 5 oder 10 Einheiten und schickst sie gegen Burgen. Unter „Quellen“ besetzt du Orte oder überfällst Lieferwege. Ab Schloss II kannst du forschen und die Heldenhalle bauen. Ab III liefert der Stall Reiter und die Werkstatt Rammen. Ab IV kommen Armbrüste und Katapulte dazu. Wähle einen Helden und erkunde den Nebel per Rechtsklick oder „Ziel antippen“. Ohne Helden entsendest du Späher über die Fragezeichen. Kämpfe und Fähigkeiten laufen automatisch. F zeigt die Karte, die Leertaste deine Burg.</p>
 <button id="readLicences" class="subtle">Lizenzen ansehen</button></dialog>
 <dialog id="licences"><button class="x" aria-label="Schließen">×</button><h2>Lizenzen</h2><pre></pre></dialog>
 <div id="toast" role="status" hidden></div>

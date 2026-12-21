@@ -1,0 +1,90 @@
+#results{grid-template-columns:minmax(0,1fr)}
+#results section{width:min(770px,100%);padding:22px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;font-variant-numeric:tabular-nums}
+#results header,#results footer{display:flex;align-items:center;gap:10px}
+#results header{justify-content:space-between;padding:1px 5px 6px}
+#results .logo{font-size:30px}
+#roundInfo,#after{font-weight:700;color:var(--muted)}
+#spotlight{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;min-height:120px;padding:18px 22px;background:radial-gradient(circle at 5% 110%,#5747b7,transparent 58%),linear-gradient(115deg,#353374,#222052);border:1px solid #867ce9;border-radius:17px;overflow-wrap:anywhere}
+#spotlight.awarded,#spotlight.final{background:radial-gradient(circle at 10% 110%,#9947a8,transparent 58%),linear-gradient(115deg,#553b9c,#31215b);border-color:#ffda7799}
+#spotlight small{display:block;color:var(--mint);font-size:14px;letter-spacing:.04em;font-weight:800}
+#spotlight p{color:#f3eeff;font-weight:600;margin-top:5px}
+#winner{font-size:clamp(29px,4vw,44px);margin-top:3px}
+#payout{text-align:right}
+#payout strong{display:block;color:var(--gold);font-size:40px}
+#payout small{letter-spacing:0;color:#ffefb4}
+.prize{position:relative;display:grid;place-items:center;width:78px;aspect-ratio:1;border:3px solid #fff9be;border-radius:50%;background:linear-gradient(155deg,#ffdf71,#ff8834);box-shadow:0 4px #b33a60,0 0 22px #ffd26b66}
+.prize:before,.prize:after{content:"✦";position:absolute;top:-9px;right:-8px;color:#fff4ab;font-size:23px}
+.prize:after{top:auto;bottom:-6px;left:-9px;right:auto;font-size:18px}
+.prize img{width:75%;transform:rotate(-9deg)}
+#ranks{position:relative;display:grid;gap:4px;max-height:min(42dvh,470px);overflow:auto;scrollbar-width:thin}
+.scoreRow{display:grid;grid-template-columns:58px minmax(0,1fr) 100px 90px 102px;align-items:center;gap:6px;border:1px solid transparent;padding:8px 12px;text-align:right;font-size:16px;font-weight:700;background:#ffffff0b;border-radius:10px}
+.scoreRow>:nth-child(-n+2){text-align:left}
+.scoreRow b{font-size:22px}
+.scoreRow b:last-child{color:var(--gold)}
+.scoreRow small{font:800 12px Barlow,sans-serif;margin-left:4px}
+.up,.extra{color:var(--mint)}
+.down{color:#ff95ae}
+.scoreRow.mine{background:#21687355;border-color:#76ffdd66}
+.scoreRow.earned{background:#78583066;border-color:var(--gold)}
+.scoreRow .player{display:flex;align-items:center;gap:9px;overflow-wrap:anywhere}
+.scoreRow img{width:26px}
+.scoreHead{background:#211d4b;position:sticky;top:0;z-index:1;font-size:14px;color:var(--muted)}
+#medals{display:flex;flex-wrap:wrap;gap:5px;max-height:82px;overflow:auto;scrollbar-width:thin}
+#medals:empty{display:none}
+#medals span{font-size:13px;font-weight:700;padding:5px 9px;border-radius:8px;background:#ffffff10;color:var(--muted);overflow-wrap:anywhere}
+#medals .paid{color:var(--gold);background:#ffbf311a}
+#results footer{border-top:1px solid var(--line);padding-top:12px;flex-wrap:wrap}
+#after{margin-right:auto;font-size:14px}
+#results footer .primary{width:auto;padding:10px 24px;font-size:21px;margin:0 0 4px}
+#statistics{width:max-content;max-width:min(96vw,1080px);padding:20px;max-height:94dvh}
+#statistics[open]{display:flex;flex-direction:column;gap:14px}
+#statistics .line{gap:20px}
+#statTable{overflow:auto;min-height:110px;max-height:63dvh;border-radius:11px}
+#statTable table{border-spacing:0;font-size:15px;text-align:right;font-variant-numeric:tabular-nums;width:100%}
+#statTable td,#statTable th{padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+#statTable td{min-width:110px}
+#statTable tr:nth-child(even){background:#ffffff09}
+#statTable th{background:#2c275d;position:sticky;left:0;text-align:left}
+#statTable thead th{top:0;z-index:1;left:auto;text-align:right;background:#443a80}
+#statTable thead th:first-child{left:0;z-index:2;text-align:left}
+#statTable .mine{color:var(--mint);font-weight:700}
+#statTable .star{color:var(--gold)}
+#statTable small{display:block;color:var(--muted);font-size:12px}
+#ranks:has(.scoreRow:nth-child(9)) .scoreRow{padding-block:4px}
+#ranks:has(.scoreRow:nth-child(9)) img{width:21px}
+#scoring{margin:0;max-width:min(92vw,780px);font-size:14px}
+@media(max-width:620px){
+  #results section{padding:14px 10px;gap:10px}
+  #results .logo{font-size:23px}
+  #roundInfo{font-size:13px}
+  #spotlight{padding:12px;gap:10px;min-height:100px}
+  .prize{width:45px}
+  #winner{font-size:26px}
+  #payout strong{font-size:27px}
+  #spotlight p{font-size:13px}
+  #spotlight small{font-size:12px;letter-spacing:0}
+  .scoreRow{grid-template-columns:38px minmax(0,1fr) 62px 44px 62px;gap:2px;padding:8px 4px;font-size:13px}
+  .scoreRow b{font-size:16px}
+  .scoreRow small{font-size:10px;margin-left:1px}
+  .scoreHead{font-size:12px}
+  .scoreRow .player{gap:4px}
+  .scoreRow img{width:17px}
+  #results footer{gap:8px}
+  #after{width:100%}
+  #results footer #again,#results footer #nextAward,#skipReport{margin-left:auto}
+  #statistics{padding:12px}
+  #statsTitle{font-size:24px}
+  #statTable td,#statTable th{font-size:13px;padding:7px}
+  #statTable td{min-width:82px}
+  #scoring{font-size:13px}
+}
+@media(max-width:365px){
+  .scoreRow img,.prize{display:none}
+  #spotlight{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-height:500px){
+  #results section{gap:6px;padding:10px}
+  #spotlight{min-height:66px;padding:7px 14px}
+  #ranks{max-height:32dvh}
+  .prize{width:48px}
+}

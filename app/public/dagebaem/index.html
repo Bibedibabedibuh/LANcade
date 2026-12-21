@@ -16,8 +16,10 @@
     <link rel="stylesheet" href="./style.css" />
     <link rel="preload" as="image" href="./assets/fighters-atlas.png" />
     <link rel="preload" as="image" href="./assets/fighters-attacks.png" />
-  </head>
-  <body>
+  <link rel="stylesheet" href="/ui.css">
+<script src="/ui.js" defer></script>
+</head>
+  <body class="lc-ui" data-ui="dagebaem">
     <header class="site-header">
       <a class="brand" href="#arena" aria-label="DAGEBÄM! Startseite"
         ><svg viewBox="0 0 40 40" aria-hidden="true">
@@ -123,14 +125,6 @@
               </div>
             </div>
             <div id="countdown" class="countdown" hidden></div>
-            <div id="result" class="result" hidden>
-              <div class="eyebrow">DER KÄFIG HAT ENTSCHIEDEN</div>
-              <h2 id="winnerLabel">SIEG!</h2>
-              <p id="resultText"></p>
-              <button class="primary" id="rematchBtn">
-                NOCH EINE RUNDE <span>↗</span></button
-              ><button class="text-nav" id="backBtn">Zurück zur Auswahl</button>
-            </div>
             <div class="touch-controls" id="touchControls" hidden>
               <div class="dpad">
                 <button data-dir="0,-1" class="up" aria-label="Nach hinten">
@@ -162,22 +156,26 @@
             ><span><kbd data-bind="special"></kbd> Spezial</span
             ><span><kbd data-bind="jump"></kbd> Springen</span
             ><span><kbd data-bind="crouch"></kbd> Ducken</span
+            ><strong id="padWatch" hidden></strong
             ><button id="controlsHelp" title="Steuerung erklären">?</button>
           </div>
         </section>
-        <aside class="setup-panel">
+        <aside class="setup-panel lc-setup">
           <div class="setup-heading">
             <span class="eyebrow">DEIN NÄCHSTER KAMPF</span
             ><span class="index-number">01 /</span>
           </div>
           <div class="setup-title">
-            <h2>FIGHT SETUP</h2>
+            <h2 class="lc-heading">Kampf einrichten</h2>
             <span class="tiny-octagon">✦</span>
           </div>
-          <button class="primary" id="playBtn" disabled>
+          <button class="primary lc-start" id="playBtn" disabled>
             VERBINDE …
           </button>
-          <p class="start-note" id="startNote" role="status">VERBINDUNG ZUR ARENA</p>
+          <div class="start-note">
+            <div id="startNote" role="status">VERBINDUNG ZUR ARENA</div>
+            <div id="padSetup" hidden><div id="padFighter"></div><div id="padHost"></div></div>
+          </div>
           <div id="settings">
             <label class="field-label" for="playerName"
               >DEIN NAME <span>PARTY-LOBBY</span></label
@@ -260,9 +258,7 @@
             <span class="selected-check">✓</span>
           </div>
           <div id="roomInfo" class="room-info" hidden>
-            <div class="field-label">
-              TEILNEHMER <button id="inviteBtn">QR-CODE ↗</button>
-            </div>
+            <div class="field-label">TEILNEHMER</div>
             <p id="roomStatus">Warte auf Spieler …</p>
             <div id="roomPlayers"></div>
           </div>
@@ -323,30 +319,36 @@
       </p>
       <div class="help-grid">
         <div>
-          <kbd data-bind="up left down right"></kbd><b>Bewegen</b>
+          <kbd data-bind="up left down right"></kbd><small></small><b>Bewegen</b>
           <span>Oben, links, unten, rechts.</span>
         </div>
         <div>
-          <kbd data-bind="normal"></kbd><b>Normale Attacke</b
+          <kbd data-bind="normal"></kbd><small></small><b>Normale Attacke</b
           ><span>Schneller Treffer nach vorne.</span>
         </div>
         <div>
-          <kbd data-bind="area"></kbd><b>Flächenattacke</b
+          <kbd data-bind="area"></kbd><small></small><b>Flächenattacke</b
           ><span>Trifft Gegner um dich herum.</span>
         </div>
         <div>
-          <kbd data-bind="special"></kbd><b>Spezialattacke</b
+          <kbd data-bind="special"></kbd><small></small><b>Spezialattacke</b
           ><span>Starker Move mit Energieverbrauch.</span>
         </div>
         <div>
-          <kbd data-bind="jump"></kbd><b>Springen</b
+          <kbd data-bind="jump"></kbd><small></small><b>Springen</b
           ><span>Weiche Treffern in der Luft aus.</span>
         </div>
         <div>
-          <kbd data-bind="crouch"></kbd><b>Ducken</b
+          <kbd data-bind="crouch"></kbd><small></small><b>Ducken</b
           ><span>Reduziert Schaden, verlangsamt dich.</span>
         </div>
       </div>
+      <p>
+        <strong>Gamepad</strong> · Drücke eine Taste, um das Pad zu aktivieren.
+        Unter <strong>Tasten → Gamepad</strong> kannst du Kampf, Menü,
+        Zuschauen und Siegerehrung getrennt belegen.
+        Mit <kbd id="padHelpClose"></kbd> schließt du die Hilfe.
+      </p>
       <p class="help-note">
         Am Handy erscheinen Touch-Tasten. Für mehr Platz spielst du am besten im
         Querformat. Attacken laden kurz nach; deine Spezialenergie regeneriert
@@ -355,7 +357,6 @@
       <button class="primary" data-close>VERSTANDEN <span>↗</span></button>
     </dialog>
     <div id="toast" class="toast" role="status" hidden></div>
-    <script src="/room-qr.js"></script>
     <script type="module" src="./app.js"></script>
   </body>
 </html>

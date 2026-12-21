@@ -36,6 +36,9 @@
 #dashboardIdentity img{object-fit:cover;flex-shrink:0}
 #accountName{display:block;overflow-wrap:anywhere}
 #accountName:not(:empty){margin-top:4px}
+#accountColor{display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--sub)}
+#accountColor span{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
+#accountColor span::before{content:"";width:15px;height:15px;background:var(--swatch);border-radius:50%;box-shadow:0 0 0 1px #ffffff80}
 #loginRetry{margin-top:16px}
 img.dashboardAvatar{object-fit:cover;border-radius:50%;image-rendering:auto}
 @media(max-height:500px){

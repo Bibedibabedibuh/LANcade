@@ -35,6 +35,10 @@ async function check(){
   await host.addInitScript(()=>{ if(window===top)window.LANcadeDesktop=true })
   await host.goto(url)
   await host.waitForSelector('#serverBar')
+  const version='v'+require('../app/package.json').version
+  const title='LANcade '+version+' · Party-Lobby'
+  assert.equal(await host.title(),title)
+  assert.equal(await host.textContent('#lobbyVersion'),version)
   assert.equal(await host.textContent('#serverState'),'Server läuft')
   assert.equal(await host.textContent('#hostAddress b'),new URL(url).host)
   const invite=await host.evaluate(()=>window.PARTY.url)
@@ -46,6 +50,33 @@ async function check(){
   await host.getByText('1 Gast',{exact:true}).waitFor()
   assert(await guest.isHidden('#serverBar'))
   await host.screenshot({path:path.join(shots,'desktop-lobby.png')})
+  const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(c=>c.dataset.game))
+  await host.evaluate(()=>document.fonts.ready)
+  for(const width of [320,390,660,661,1024,1041,1366,1920]){
+    await host.setViewportSize({width,height:920})
+    const titles=await host.locator('.card[data-game] .art h3').evaluateAll(nodes=>nodes.map(el=>{
+      const box=el.getBoundingClientRect(), art=el.parentElement.getBoundingClientRect()
+      const size=parseFloat(getComputedStyle(el).fontSize)
+      return {name:el.textContent,size,fits:box.left>=art.left&&box.right<=art.right&&box.height<=size+1}
+    }))
+    assert.equal(titles.length,ids.length)
+    for(const t of titles){
+      assert.ok(Math.abs(t.size-titles[0].size)<.01,t.name+' font size at '+width)
+      assert.ok(t.fits,t.name+' title clipped or wrapped at '+width)
+    }
+  }
+  await host.setViewportSize({width:1440,height:920})
+  const bound=await host.locator('#keyGames [data-bind]').evaluateAll(items=>items.map(i=>i.dataset.bind))
+  assert.deepEqual(ids.sort(),bound.filter(id=>id!=='lobby').sort())
+  assert(ids.includes('aimgott'))
+  await host.click('#lobbyKeys')
+  await host.click('[data-bind=aimgott]')
+  await host.locator('#keyRows [data-action=zoom]').first().waitFor()
+  await host.click('#keyDone')
+  await host.click('#seriesMode')
+  await host.click('[data-game=aimgott] .enter')
+  assert.equal(await host.locator('.orderList .gameName').first().textContent(),'Aim Gott')
+  await host.click('#soloMode')
   await host.click('#help')
   await host.click('#readLicences')
   await host.locator('#licences pre').filter({hasText:'Microsoft WebView2 SDK'}).waitFor()
@@ -65,6 +96,9 @@ async function check(){
   await host.locator('#serverBar').waitFor({state:'hidden'})
   await host.click('#max')
   await host.waitForSelector('#serverBar')
+  await host.click('#back')
+  await host.waitForSelector('#lobbyVersion')
+  assert.equal(await host.title(),title)
   await guest.close()
   await host.getByText('0 Gäste',{exact:true}).waitFor()
   assert.deepEqual(errors,[])

@@ -1,0 +1,336 @@
+import {W,H,shapes,powers,FLOOR,LOCK_MS,MAX_RESETS} from '../../public/brickstorm/pieces.js'
+
+export function random(seed){
+  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+}
+function shuffle(values,rng){
+  for(let i=values.length-1;i>0;i--){
+    const j=Math.floor(rng()*(i+1))
+    ;[values[i],values[j]]=[values[j],values[i]]
+  }
+  return values
+}
+export function fits(grid,shape,x,y){
+  return shape.cells.every(([i,j])=>x+i>=0&&x+i<W&&y+j>=0&&y+j<H&&!grid[(y+j)*W+x+i])
+}
+export function landing(grid,shape,x,y){
+  while(fits(grid,shape,x,y+1))y++
+  return y
+}
+export function settle(grid,loose=()=>true){
+  for(let x=0;x<W;x++){
+    let bottom=H-1
+    for(let y=H-1;y>=0;y--){
+      const i=y*W+x
+      if(!grid[i])continue
+      if(!loose(x,y))bottom=y
+      if(bottom!==y){grid[bottom*W+x]=grid[i];grid[i]=0}
+      bottom--
+    }
+  }
+}
+export function collapse(grid,chain){
+  const waves=[]
+  do{
+    const rows=[]
+    for(let y=0;y<H;y++){
+      if(grid[y*W]!==FLOOR&&grid.subarray(y*W,y*W+W).every(Boolean)){
+        rows.push(y)
+        grid.copyWithin(W,0,y*W)
+        grid.fill(0,0,W)
+      }
+    }
+    if(!rows.length)break
+    waves.push(rows)
+    if(chain)settle(grid)
+  }while(chain)
+  return waves
+}
+export class Board{
+  constructor(options,seed,holes=[]){
+    this.options=options
+    this.rng=random(seed)
+    this.grid=new Uint8Array(W*H)
+    holes.forEach((gap,i)=>{
+      const start=(H-1-i)*W
+      this.grid.fill(13,start,start+W)
+      this.grid[start+gap]=0
+    })
+    this.score=this.lines=this.combo=this.hold=this.serial=this.attack=0
+    this.floor=this.pieces=this.bestCombo=this.perfects=this.countered=0
+    this.inputs=this.destroyed=this.clock=this.comboStart=this.comboTime=0
+    this.fullSince=null
+    this.fullTime=this.peak=this.recovery=0
+    this.incoming=this.warning=null
+    this.history=[]
+    this.remember(0)
+    this.anchor=this.reflect=false
+    this.anim={}
+    this.level=options.speed
+    this.queue=[]
+    this.inventory=[null,null,null]
+    this.deck=[]
+    this.effects={}
+    this.out=false
+    this.charge=0
+    this.fill()
+    this.spawn()
+    if(options.rules==='storm')this.reward()
+  }
+  // Store only changed piles and retain the last snapshot at or before the cutoff.
+  remember(ms){
+    if(this.options.rules!=='storm')return
+    const history=this.history,last=history.at(-1)
+    if(!last||this.grid.some((v,i)=>v!==last.grid[i])){
+      history.push({ms,grid:this.grid.slice(),floor:this.floor})
+    }
+    while(history.length>1&&history[1].ms<=ms-5000)history.shift()
+  }
+  rewind(){
+    const past=this.history[0]
+    const first=(this.floor-past.floor)*W
+    // Keep sudden-death rows and translate the old stack upwards with them.
+    this.grid.set(past.grid.subarray(first,(H-past.floor)*W))
+    this.anim.rewind=660
+    this.flash=this.blast=this.beam=this.rise=this.virusCell=null
+    this.refit()
+  }
+  fill(){
+    if(this.queue.length<6){
+      const bag=[1,2,3,4,5,6,7]
+      if(this.options.extra)bag.push(8+Math.floor(this.rng()*4))
+      this.queue.push(...shuffle(bag,this.rng))
+    }
+  }
+  reward(){
+    const slot=this.inventory.indexOf(null)
+    if(slot<0)return
+    if(!this.deck.length)this.deck=shuffle(Object.keys(powers),Math.random)
+    this.inventory[slot]=this.deck.pop()
+    if(!this.inventory.includes(null))this.fullSince??=this.clock
+  }
+  spawn(type){
+    this.fill()
+    this.type=type||this.queue.shift()
+    this.rotation=this.y=this.fall=this.lock=this.resets=0
+    this.deepest=this.shape.h
+    this.x=Math.floor((W-this.shape.w)/2)
+    this.serial++
+    if(!this.fits())this.rescue()
+  }
+  // Timers use simulation time, including in fast-forward. Only extend a
+  // combo on another clear so waiting after the last clear cannot win it.
+  track(){
+    if(this.inventory.includes(null))this.fullSince=null
+    else{
+      this.fullSince??=this.clock
+      this.fullTime=Math.max(this.fullTime,this.clock-this.fullSince)
+    }
+    const first=this.grid.findIndex(Boolean)
+    const height=first<0?0:H-Math.floor(first/W)
+    if(this.critical)this.peak=Math.max(this.peak,height)
+    else if(this.peak)this.recovery=Math.max(this.recovery,this.peak-height)
+  }
+  get limit(){return H-this.floor}
+  get critical(){return this.grid.subarray(0,5*W).some(Boolean)}
+  rescue(){
+    if(this.anchor&&this.limit>=this.shape.h){
+      this.anchor=false
+      const end=Math.min(5,this.limit)*W
+      this.destroyed+=this.grid.subarray(0,end).filter(Boolean).length
+      this.grid.fill(0,0,end)
+      this.y=0
+      this.anim.rescue=900
+      if(this.fits())return true
+    }
+    this.out=true
+    return false
+  }
+  get shape(){return shapes[this.type][this.rotation]}
+  get ghost(){return landing(this.grid,this.shape,this.x,this.y)}
+  fits(dx=0,dy=0){return fits(this.grid,this.shape,this.x+dx,this.y+dy)}
+  place(){
+    this.pieces++
+    for(const [x,y] of this.shape.cells)this.grid[(this.y+y)*W+this.x+x]=this.type
+    this.held=false
+    this.resolve(true)
+    this.spawn()
+  }
+  resolve(placed=false){
+    const waves=collapse(this.grid,this.options.chain)
+    if(waves.length){
+      if(!this.combo)this.comboStart=this.clock
+      else this.comboTime=Math.max(this.comboTime,this.clock-this.comboStart)
+      this.combo++
+      this.bestCombo=Math.max(this.combo,this.bestCombo)
+      let total=0
+      waves.forEach((rows,i)=>{
+        const n=rows.length
+        total+=n
+        this.score+=((n*n+n)*50*(i+1)+50*(this.combo-1))*this.level
+        if(n>1||i>0)this.attack+=n>=4?n:Math.max(1,n-1)
+      })
+      this.lines+=total
+      this.destroyed+=total*W
+      const perfect=placed&&!this.grid.subarray(0,this.limit*W).some(Boolean)
+      const bonus=perfect?1500*this.level:0
+      if(perfect){this.perfects++;this.score+=bonus}
+      if(this.incoming){
+        const n=Math.min(total,this.incoming.rows)
+        this.incoming.rows-=n
+        this.countered+=n
+        this.anim.counter=680
+      }
+      this.flash={rows:waves[0],waves:waves.length,time:520,perfect,bonus,total}
+    }else if(placed)this.combo=0
+    if(this.options.rules==='storm'){
+      this.charge+=Number(placed)+2*waves.flat().length
+      if(this.charge>=6){this.reward();this.charge%=6}
+    }
+  }
+  // An item can move the pile while a piece is in flight.
+  refit(){
+    while(this.y>0&&!this.fits())this.y--
+    if(!this.fits())this.rescue()
+  }
+  garbage(count,solid=false){
+    const hole=Math.floor(Math.random()*W)
+    for(let i=0;i<count;i++){
+      if(this.grid.subarray(0,W).some(Boolean)&&!this.rescue())return
+      const end=this.limit*W
+      this.grid.copyWithin(0,W,end)
+      this.grid.fill(solid?FLOOR:13,end-W,end)
+      if(solid)this.floor++
+      else this.grid[end-W+hole]=0
+    }
+    this.rise={count,time:340}
+    this.refit()
+  }
+  infect(meteor=false){
+    const x=Math.floor(Math.random()*W)
+    let y=0
+    while(y<H&&!this.grid[y*W+x])y++
+    if(!y){this.rescue();return}
+    this.grid[(y-1)*W+x]=13
+    this.virusCell={x,y:y-1,time:270,meteor}
+    this.resolve()
+    this.refit()
+  }
+  transform(item,column){
+    const grid=this.grid
+    const before=grid.filter(Boolean).length
+    if(item==='Bombe'){
+      const x=this.x+Math.floor(this.shape.w/2)
+      const y=Math.min(H-1,this.ghost+this.shape.h)
+      const distance=(i,j)=>(x-i)**2+(y-j)**2
+      for(let k=0;k<this.limit*W;k++)if(distance(k%W,Math.floor(k/W))<=9)grid[k]=0
+      settle(grid,(i,j)=>distance(i,j)<=36)
+      this.blast={x,y,time:420}
+    }else if(item==='Reinigung'){
+      for(let i=0;i<grid.length;i+=W){
+        const row=grid.slice(i,i+W).filter(Boolean)
+        grid.fill(0,i,i+W)
+        grid.set(row,i)
+      }
+    }else if(item==='Magnet')settle(grid)
+    else if(item==='Laser'){
+      for(let y=0;y<this.limit;y++)grid[y*W+column]=0
+      this.beam={column,time:400}
+    }else if(item==='Dynamit'){
+      const n=Math.min(3,this.limit)
+      grid.copyWithin(n*W,0,(this.limit-n)*W)
+      grid.fill(0,0,n*W)
+      this.anim.dynamite=500
+    }
+    // Count only removed cells here. resolve counts full rows separately.
+    this.destroyed+=before-grid.filter(Boolean).length
+    this.resolve()
+    this.refit()
+  }
+  // Track the bottom edge across rotations. Returning from a kick must
+  // not grant a fresh set of moves on the same ledge.
+  trackDepth(){
+    const depth=this.y+this.shape.h
+    if(depth>this.deepest){
+      this.deepest=depth
+      this.resets=this.lock=0
+    }
+  }
+  input(action){
+    if(this.out||this.effects.Frost)return
+    if(action==='hold'){
+      if(this.held)return
+      const old=this.hold
+      this.hold=this.type
+      this.held=true
+      this.spawn(old)
+    }else if(action==='drop'){
+      const end=this.ghost
+      this.score+=2*(end-this.y)
+      this.y=end
+      this.place()
+    }else if(action==='down'){
+      if(!this.fits(0,1))return
+      this.y++;this.score++;this.fall=0
+      this.trackDepth()
+    }else{
+      const grounded=!this.fits(0,1)
+      if(action==='left'||action==='right'){
+        const dx=(action==='left'?-1:1)*(this.effects.Spiegel?-1:1)
+        if(!this.fits(dx))return
+        this.x+=dx
+      }else if(action==='up'||action==='ccw'){
+        const old=this.rotation,{w,h}=this.shape
+        this.rotation=(old+(action==='up'?1:3))%4
+        const dx=Math.floor((w-1)/2)-Math.floor((this.shape.w-1)/2)
+        const dy=Math.max(-this.y,Math.floor((h-1)/2)-Math.floor((this.shape.h-1)/2))
+        const kick=[[0,0],[-1,0],[1,0],[-2,0],[2,0],[0,-1],[0,-2],[0,-3]]
+          .find(([i,j])=>this.fits(dx+i,dy+j))
+        if(!kick){this.rotation=old;return}
+        this.x+=dx+kick[0];this.y+=dy+kick[1]
+      }else return
+      if(grounded&&this.resets<MAX_RESETS){
+        this.resets++
+        this.lock=0
+      }
+      this.trackDepth()
+    }
+    this.inputs++
+  }
+  tick(ms,elapsed){
+    this.clock=elapsed
+    if(this.effects.Meteoritenschauer&&(this.nextRock-=ms)<=0){
+      this.nextRock+=320
+      this.infect(true)
+    }
+    if(!this.out&&this.effects.Virus&&(this.nextVirus-=ms)<=0){
+      this.nextVirus+=1000
+      this.infect()
+    }
+    for(const k of Object.keys(this.effects))if((this.effects[k]-=ms)<=0)delete this.effects[k]
+    for(const k of ['flash','blast','beam','rise','virusCell'])if(this[k]&&(this[k].time-=ms)<=0)this[k]=null
+    for(const k of Object.keys(this.anim))if((this.anim[k]-=ms)<=0)delete this.anim[k]
+    this.level=Math.min(20,this.options.speed+Math.floor(elapsed/30000)+Math.floor(this.lines/10))
+    if(this.effects.Frost||this.out)return
+    const speed=this.effects.Turbo?3:1
+    let groundedMs=ms
+    this.fall+=ms*speed
+    const delay=Math.max(55,900*.84**(this.level-1))
+    while(this.fall>=delay){
+      this.fall-=delay
+      if(this.fits(0,1)){
+        this.y++
+        this.trackDepth()
+        groundedMs=this.fall/speed
+      }
+    }
+    if(!this.fits(0,1)&&(this.lock+=groundedMs)>=LOCK_MS)this.place()
+  }
+  view(){
+    const {type,x,y,rotation,hold,held,score,lines,combo,level,out,effects,inventory,flash,blast,charge}=this
+    const {anim,beam,virusCell,rise,incoming,anchor,reflect,floor,critical}=this
+    return {grid:Buffer.from(this.grid).toString('base64'),type,x,y,rotation,ghost:this.ghost,hold,held,lock:this.lock,
+      anim,beam,virusCell,rise,incoming,warning:this.warning,activation:this.activation,anchor,reflect,floor,critical,
+      score,lines,combo,level,out,effects,inventory,flash,blast,charge,next:this.queue.slice(0,5)}
+  }
+}

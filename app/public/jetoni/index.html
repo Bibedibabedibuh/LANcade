@@ -11,6 +11,7 @@ h1,h2,p{margin:0}h2{font-size:19px;letter-spacing:1px;text-transform:uppercase}
 button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:9px;padding:8px 13px;border:0}
 button{background:#46306e;cursor:pointer;touch-action:manipulation;box-shadow:inset 0 1px #ffffff18,0 3px #100a22;font-weight:900}button:active{transform:translateY(2px);box-shadow:none}button:hover{filter:brightness(1.16)}
 button:focus-visible,input:focus,select:focus{outline:2px solid var(--a);outline-offset:2px}
+body [data-pad-choice]{outline:3px solid #ffdf62!important;outline-offset:2px;scroll-margin:8px}
 button:disabled{opacity:.52;cursor:default}
 input,select{background:#140e29;border:1px solid #6f578d;min-width:0;width:100%}
 label{display:block;color:var(--muted);margin:14px 0 6px}
@@ -51,10 +52,6 @@ aside,.machine{display:flex;flex-direction:column;gap:12px;min-width:0}
 #score>small{text-align:center;margin-top:8px;font-size:12px}
 #social{background:#452866;padding:17px 4px;font-size:17px;position:relative}
 #badge{border-radius:12px;padding:3px 7px;background:var(--pink);position:absolute;right:-5px;top:-9px}
-#invite{display:flex;gap:14px;align-items:center;justify-content:center;text-align:left;padding:14px}
-#miniQR{width:55%;max-width:134px;image-rendering:pixelated;border-radius:4px}
-#invite span{font-size:21px;color:var(--a)}
-#invite small{display:block;font:700 17px Consolas,monospace;color:white}
 #legend{display:flex;justify-content:space-around;align-items:end;padding:10px 6px;font-size:15px;color:var(--gold)}
 #legend span{text-align:center}
 #legend img{display:block;width:42px;height:45px;image-rendering:pixelated;margin-bottom:3px}
@@ -67,11 +64,10 @@ aside,.machine{display:flex;flex-direction:column;gap:12px;min-width:0}
 .modal .actions>*{flex:1}
 #close{float:right;margin:-6px -6px 0 5px;font-size:22px}
 .full{width:100%}
-#qr{width:196px;max-width:100%;display:block;margin:12px auto;border-radius:6px;image-rendering:pixelated}
 .card{margin:12px 0;background:#150f2d;padding:12px;border-radius:9px}
 #toast{width:max-content;position:fixed;z-index:12;top:15px;left:50%;transform:translateX(-50%);border:1px solid var(--a);padding:15px;border-radius:9px;background:#1a102f;max-width:96vw;text-align:center;box-shadow:0 10px 45px #0009}
 #connect{position:fixed;bottom:0;background:#7d194d;text-align:center;padding:7px;left:0;right:0;z-index:10}
-@media(max-height:790px) and (min-width:761px){#app{padding:7px 0}header{margin-bottom:5px}#legend img{width:34px;height:37px}.panel{padding:11px}aside,.machine{gap:9px}#miniQR{max-width:110px}.controls{min-height:65px;padding:8px}#feed{font-size:13px}#score h2{margin-bottom:4px}}
+@media(max-height:790px) and (min-width:761px){#app{padding:7px 0}header{margin-bottom:5px}#legend img{width:34px;height:37px}.panel{padding:11px}aside,.machine{gap:9px}.controls{min-height:65px;padding:8px}#feed{font-size:13px}#score h2{margin-bottom:4px}}
 @media(max-width:760px){
 #app{width:min(96vw,530px);padding-top:6px}header{height:auto;min-height:45px;gap:3px;margin:0 0 8px}
 #logo{width:40vw}header .row{gap:5px}header button{font-size:13px;min-width:33px;padding:5px;min-height:37px}
@@ -79,16 +75,14 @@ aside,.machine{display:flex;flex-direction:column;gap:12px;min-width:0}
 aside,.machine{gap:9px}.controls{padding:7px 3px;min-height:60px}.balance{font-size:22px}.token{width:16px;height:16px}
 #drop{font-size:17px;height:42px;padding:5px}#auto{font-size:15px;padding:4px}
 #feed{font-size:12px;min-height:32px;padding:8px}
-aside{display:grid;grid-template-columns:1.55fr 1fr}
-#social{grid-column:1/3;grid-row:1;padding:10px}
-#score{grid-row:2/4;padding:12px;min-width:0}
+#social{order:-1;padding:10px}
+#score{flex:auto;padding:12px;min-width:0}
 #score h2{font-size:15px;margin-bottom:5px}
 .player{font-size:15px;gap:6px;min-height:30px}
 .player strong{font-size:16px}.player canvas{width:23px;height:20px}.player small{font-size:9px}
-#invite{flex-direction:column;gap:4px;padding:9px}#miniQR{width:88px}#invite span,#invite small{display:inline;font-size:14px}
 #legend{font-size:12px;flex-wrap:wrap}#legend img{width:28px;height:31px}
 }
-@media(min-width:761px){#rows{justify-content:space-evenly}.player{font-size:18px}#miniQR{width:136px}#app{padding-top:10px;padding-bottom:5px}}
+@media(min-width:761px){#rows{justify-content:space-evenly}.player{font-size:18px}#app{padding-top:10px;padding-bottom:5px}}
 @media(min-width:761px) and (max-height:790px){:root{--w:clamp(390px,calc((100dvh - 196px)*.846),520px)}}
 @media(min-width:761px) and (max-height:930px){#rows:has(.player:nth-child(9)) .player{min-height:26px;padding:2px 3px;font-size:15px}#rows:has(.player:nth-child(9)) .player canvas{width:26px;height:22px}}
 .join-logo{display:block;width:94%;max-width:310px;margin:0 auto 20px}
@@ -132,9 +126,8 @@ aside{display:grid;grid-template-columns:1.55fr 1fr}
 .modal:has(#wheelBox){background:radial-gradient(ellipse at 50% 43%,#661934,#291637 63%,#1d1034);border:2px solid #bb7788;box-shadow:0 0 46px #f9509255}
 .modal:has(#wheelBox) h2{color:#ffdc67;letter-spacing:3px;text-shadow:0 3px #a32643;font-size:23px}
 @media(max-width:760px){
-  #don{grid-column:1/3;grid-row:1;justify-content:center;min-height:47px;gap:10px;padding:2px}
+  #don{order:-2;justify-content:center;min-height:47px;gap:10px;padding:2px}
   #don img{width:40px}#don strong{font-size:15px}#don small{font-size:11px}
-  #social{grid-row:2}#score{grid-row:3/5}
   #drop.locked{font-size:14px}
 }
 @media(min-width:761px) and (max-height:840px){#don{min-height:49px}#don img{width:39px}#don strong{font-size:16px}#social{padding:10px}}
@@ -144,8 +137,10 @@ aside{display:grid;grid-template-columns:1.55fr 1fr}
 <link rel="stylesheet" href="ranking.css">
 <link rel="stylesheet" href="rounds.css">
 <link rel="stylesheet" href="party.css">
+<link rel="stylesheet" href="/ui.css">
+<script src="/ui.js" defer></script>
 </head>
-<body><main id="app" inert>
+<body class="lc-ui" data-ui="jetoni"><main id="app" inert>
 <header>
 <canvas id="logo" width="928" height="164" aria-label="Jetoni Wars"></canvas>
 <div><div id="mode">Arcade</div><div id="clock">05:00</div></div>
@@ -165,7 +160,6 @@ aside{display:grid;grid-template-columns:1.55fr 1fr}
 <section id="score" class="panel"><h2>Rangliste</h2><div id="rows"></div><small id="debt" hidden></small></section>
 <button id="don"><img id="bossFace" alt=""><span><strong id="bossTitle">Don Jetoni</strong><small id="bossInfo">Boss im Grünen fangen</small></span></button>
 <button id="social">BETTELN · LEIHEN <span id="badge" hidden></span></button>
-<button id="invite" class="panel"><img id="miniQR" alt="" hidden><span>LAN <small>JOIN</small></span></button>
 <button id="legend" class="panel" aria-label="Figuren und Regeln"></button>
 </aside></div></main>
 <div id="overlay" hidden><section class="modal" role="dialog" aria-modal="true"><button id="close" aria-label="Schließen">×</button><div id="body"></div></section></div>
@@ -186,6 +180,7 @@ aside{display:grid;grid-template-columns:1.55fr 1fr}
 <script src="shop.js" defer></script>
 <script src="victory.js" defer></script>
 <script src="rounds.js" defer></script>
+<script src="gamepad.js" defer></script>
 <script src="party.js" defer></script>
 </body></html>
 

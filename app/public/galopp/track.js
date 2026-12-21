@@ -1,4 +1,4 @@
-import { drawHorse, silks, tile } from './sprites.js'
+import { drawHorse, silkColor, tile } from './sprites.js'
 
 const ink='#201835', yellow='#ffdb4b', cream='#fff8ce'
 const rnd=i=>((Math.imul(i,1597334677)>>>0)%1319)/1319
@@ -520,7 +520,7 @@ export class Track {
         if(x<0||x>w)continue
         const nx=clamp(x,width/2,w-width/2)
         box(c,ink,nx-width/2,py-7,width,14)
-        box(c,silks[p.avatar][0],nx-width/2,py+7,width,2)
+        box(c,silkColor(p),nx-width/2,py+7,width,2)
         label(c,text,'#fff',nx,py,11)
       }
     }

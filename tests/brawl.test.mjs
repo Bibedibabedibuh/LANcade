@@ -17,6 +17,35 @@ function lobby(n=2){
   return {b,p,ticks,input}
 }
 
+test('twenty fast taps trigger a cosmetic blast per player with a cooldown',()=>{
+  const {p,input,ticks}=lobby()
+  const tap=()=>input(0,{attack:'fart'})
+  assert(!input(0,{attack:'megaFart'}))
+  for(let i=0;i<19;i++){tap();ticks(3)}
+  input(1,{attack:'fart'})
+  assert.notEqual(p(0).act,'megaFart')
+  const neighbor=p(1)
+  tap()
+  assert.equal(p(0).act,'megaFart')
+  assert.deepEqual(p(1),neighbor)
+  ticks(45)
+  assert.equal(p(0).act,'')
+  for(let i=0;i<20;i++){tap();ticks(3)}
+  assert.notEqual(p(0).act,'megaFart')
+  ticks(95)
+  for(let i=0;i<20;i++){tap();ticks(3)}
+  assert.equal(p(0).act,'megaFart')
+})
+
+test('slow taps do not build up to a blast',()=>{
+  const {p,input,ticks}=lobby()
+  for(let i=0;i<40;i++){
+    input(0,{attack:'fart'})
+    assert.notEqual(p(0).act,'megaFart')
+    ticks(5)
+  }
+})
+
 test('only named users outside games appear, retaining their positions on roster updates',()=>{
   const {b,p,ticks,input}=lobby(1)
   assert(ticks())

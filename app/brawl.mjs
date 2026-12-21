@@ -7,7 +7,7 @@ const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
 function player(id,x,face){
   return {id,x,y:0,face,walk:false,seq:0,act:'',hit:'',
     dir:0,moveUntil:0,vy:0,actUntil:0,hitUntil:0,safeUntil:0,
-    actionAt:0,emoteAt:0,knock:0}
+    actionAt:0,emoteAt:0,knock:0,fartTaps:[],nextBlast:0}
 }
 
 // Find a free place near the middle without moving existing players.
@@ -92,6 +92,22 @@ export class Brawl {
     if(dir===undefined&&!jump&&!attack)return false
     if(dir!==undefined){p.dir=dir;p.moveUntil=now+450}
     if(now<p.hitUntil)return true
+    // Count individual taps even during the normal two-second emote cooldown.
+    // Only the server can trigger the effect. It never deals damage or knockback.
+    if(attack==='fart'&&now>=p.nextBlast){
+      while(p.fartTaps.length&&now-p.fartTaps[0]>3500)p.fartTaps.shift()
+      p.fartTaps.push(now)
+      if(p.fartTaps.length===20){
+        p.fartTaps.length=0
+        p.nextBlast=now+8000
+        p.act='megaFart'
+        p.actUntil=now+1800
+        p.emoteAt=now+2000
+        p.seq++
+        this.dirty=true
+        return true
+      }
+    }
     if(jump&&!p.y&&!p.vy)p.vy=400
     if(!attack||now<p.actUntil||now<p.actionAt)return true
     const emote=attack==='burp'||attack==='fart'

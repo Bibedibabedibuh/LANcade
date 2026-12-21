@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 
 const origin='https://lanparty.dg-media.com'
+export const profileColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value.toLowerCase():null
 const opaque=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)
 const validProfile=p=>opaque(p?.profileId)&&typeof p.nickname==='string'&&p.nickname.length>0&&p.nickname.length<=64
 const authError=e=>[401,403,410].includes(e.status)
@@ -35,7 +36,7 @@ export class Dashboard {
     const p=u.dashboardProfile
     const event=this.event
     const info={type:'dashboard',connected:!!event&&!event.disabled,profile:p?{
-      nickname:p.nickname,realName:typeof p.realName==='string'?p.realName.slice(0,128):null,checkedIn:p.checkedIn===true,color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:null,
+      nickname:p.nickname,realName:typeof p.realName==='string'?p.realName.slice(0,128):null,checkedIn:p.checkedIn===true,color:profileColor(p.color),
       avatarUrl:typeof p.avatarUrl==='string'&&p.avatarUrl.startsWith(origin+'/avatars/')?p.avatarUrl:null
     }:null,linked:!!this.data.links[u.device],busy:!!u.linking}
     if(u.login?.url&&u.login.expires>Date.now()){
@@ -258,7 +259,11 @@ class Report {
       // Only the v1 results API has a 14-character field. Never shorten
       // the in-game nickname or use this label for account matching.
       const nickname=Array.from(p.name).slice(0,14).join('').trimEnd()
-      if(current){current.nickname=nickname;continue}
+      if(current){
+        current.nickname=nickname
+        if(this.body.mode==='party'&&Number.isInteger(p.priority))current.priorityRound=p.priority+1
+        continue
+      }
       this.body.players.push({playerId:p.id,profileId:p.dashboardProfile?.profileId??null,nickname,
         priorityRound:this.body.mode==='party'?p.priority+1:null,totalPoints:0})
     }

@@ -1,4 +1,6 @@
-import { advance, makeRace, ride, rival } from './race.mjs';
+import {Presentation,honors} from '../../presentation.mjs'
+import { makeRace, ride, rival } from './race.mjs';
+import { raceClock, validLevel } from './bots.mjs';
 
 const CAPACITY = 12;
 const online = client => client.ws?.readyState === 1;
@@ -9,21 +11,44 @@ const send = (client, message) => {
 
 // The party server owns identity and access. Only admit new riders between
 // races, otherwise new connections are spectators until the next start.
-export function createGame({beforeStart,onStart,host, session = false, onChange, onResult, clock = () => performance.now()}) {
+export function createGame({broadcastView,beforeStart,onStart,host, session = false, onChange, onResult, clock = () => performance.now()}) {
+  const podium=new Presentation(session)
   const clients = new Map([[host.id, seat(host)]]);
-  let race = null, closed = false;
+  const bots = [];
+  let race = null, advanceTo, closed = false;
   const running = () => race && race.phase !== 'finished';
   const rider = id => race?.players.find(p => p.id === id);
   const seats = () => [...clients.values()].slice(0, CAPACITY);
+  function trimBots() {
+    bots.splice(Math.max(0, CAPACITY - clients.size));
+  }
+  function configureBot({action, level, id}) {
+    const index = bots.findIndex(b => b.id === id);
+    if (action === 'remove' && index >= 0) bots.splice(index, 1);
+    else if (action === 'level' && index >= 0 && validLevel(level)) bots[index].botLevel = level;
+    else if (action === 'add' && validLevel(level) && clients.size + bots.length < CAPACITY) {
+      let n = 1;
+      while (bots.some(b => b.id === 'galopp-ki-' + n)) n++;
+      bots.push({id: 'galopp-ki-' + n, name: 'KI ' + n, botLevel: level});
+    } else return;
+    changed();
+  }
+  function lineup(humans) {
+    const colors = Array.from({length: CAPACITY}, (_, i) => i).filter(i => !humans.some(p => p.avatar === i));
+    return humans.map(c => ({id:c.id, name:c.name, avatar:c.avatar, online:online(c)}))
+      .concat(bots.map((bot, i) => ({...bot, online:true, avatar:colors[i]})));
+  }
   function status() {
-    const players = race?.players ?? seats();
+    const players = race?.players ?? seats().concat(bots);
     return {
       phase: running() ? 'running' : race ? 'finished' : 'lobby',
       count: players.length, max: CAPACITY, names: players.map(p => p.name), spectate: true,
+      playerIds: players.filter(p => p.botLevel == null).map(p => p.id),
+      replaceable: !race && bots.length > 0,
     };
   }
   function broadcast(frame = false, recipient = null) {
-    const state = race ?? makeRace(seats().map(c => ({...c, online: online(c)})), clock(), false);
+    const state = race ?? makeRace(lineup(seats()), clock(), false);
     let spectators = 0;
     for (const c of clients.values()) {
       if (online(c) && !state.players.some(p => p.id === c.id && !p.dnf)) spectators++;
@@ -40,7 +65,8 @@ export function createGame({beforeStart,onStart,host, session = false, onChange,
       }
       return {...p, groups, leftId: rival(state, p, 'left')?.id ?? null, rightId: rival(state, p, 'right')?.id ?? null};
     });
-    const data = JSON.stringify({type: 'state', state: {...state, players, hostId: host.id, session: !!session, spectators}});
+    const data = JSON.stringify({type: 'state', state: {...state, report:podium.snapshot(),players, hostId: host.id, session: !!session, spectators}});
+    if(!recipient)broadcastView?.(data);
     for (const c of clients.values()) {
       if ((!recipient || c===recipient) && online(c) && (!frame || c.ws.bufferedAmount < 65536)) c.ws.send(data);
     }
@@ -51,12 +77,16 @@ export function createGame({beforeStart,onStart,host, session = false, onChange,
     onChange?.();
   }
   function step(now) {
-    if (!running() || !advance(race, now)) return;
+    if (!running() || !advanceTo(now)) return;
+    podium.begin(race.players.length,honors(race.players.filter(p=>!p.dnf),[
+      ['perfects','Taktgefühl','Perfekte Treffer'],['bestCombo','Im Flow','Beste Serie'],['cleared','Sprungtalent','Übersprungene Hürden']
+    ]),()=>broadcast())
     // Send the photo finish before the party changes rooms. A race cannot
     // transition to finished a second time on another input, tick or close.
     broadcast();
     const dnfIds = race.players.filter(p => p.dnf && p.botLevel == null).map(p => p.id);
-    onResult?.({...(dnfIds.length ? {dnfIds} : {}), places: race.places.map(place => [...place]), participants: race.players.map(p => p.id)});
+    onResult?.({...(dnfIds.length ? {dnfIds} : {}), places: race.places.map(place => [...place]),
+      participants: race.players.filter(p => p.botLevel == null).map(p => p.id)});
     if (!closed) onChange?.();
     return true;
   }
@@ -98,12 +128,21 @@ export function createGame({beforeStart,onStart,host, session = false, onChange,
   }
   function handle(client, msg) {
     const error = message => send(client, {type: 'error', message});
+    podium.handle(msg,client.id===host.id,!!rider(client.id))
     if (msg.type === 'leave') return leave(client);
+    if (msg.type === 'bot') {
+      if (client.id !== host.id) return error('Nur der Host darf die KI-Gegner einstellen.');
+      if (!race) configureBot(msg);
+      return;
+    }
     if (msg.type === 'start' || msg.type === 'lobby') {
       if (client.id !== host.id) return error('Nur der Host darf das Rennen starten.');
       if (running() || (session && race)) return;
       const roster = [...clients.values()].filter(online).slice(0, CAPACITY);
-      race = msg.type === 'start' ? makeRace(roster, clock()) : null;
+      podium.stop()
+      trimBots();
+      race = msg.type === 'start' ? makeRace(lineup(roster), clock()) : null;
+      advanceTo = race && raceClock(race);
       if(race)onStart?.(roster.map(p=>p.id),3000);
       return changed();
     }
@@ -124,6 +163,10 @@ export function createGame({beforeStart,onStart,host, session = false, onChange,
     client.sent = clock();
     client.ws.ping('galopp/' + client.sent);
   }
+  function watch(ws,user) {
+    send({ws},{type:'welcome',id:user.id});
+    broadcast();
+  }
   function connect(ws, user) {
     if (closed) return ws.close(4001);
     const client = clients.get(user.id) ?? seat(user);
@@ -132,6 +175,7 @@ export function createGame({beforeStart,onStart,host, session = false, onChange,
     client.ws = ws;
     client.rtt = 0;
     clients.set(client.id, client);
+    if (!race) trimBots();
     if (old && old !== ws) old.close(4002);
     const samples = [];
     ws.on('pong', raw => {
@@ -166,6 +210,7 @@ export function createGame({beforeStart,onStart,host, session = false, onChange,
     for (const c of clients.values()) probe(c);
   }, 2500).unref();
   function close() {
+    podium.stop()
     closed = true;
     clearInterval(frames);
     clearInterval(probes);
@@ -175,5 +220,5 @@ export function createGame({beforeStart,onStart,host, session = false, onChange,
     }
     clients.clear();
   }
-  return {connect, status, leave, updateUser, close};
+  return {presentationDone:podium.finished,watch, connect, status, leave, updateUser, close};
 }

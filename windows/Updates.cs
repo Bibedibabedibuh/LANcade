@@ -11,6 +11,10 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 
+// This helper is built directly with csc. Opt into the .NET 4.8 defaults
+// so HttpClient can use the operating system's TLS settings.
+[assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+
 // Only GitHub's stable "latest" release in this repository is authoritative.
 // Neither the LAN nor the embedded browser supplies versions, paths or URLs.
 sealed class Release {
@@ -46,11 +50,12 @@ sealed class Asset {
 
 class GitHub {
     const string Repo = "repos/Bibedibabedibuh/LANcade/releases/";
-    readonly string cli = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"GitHub CLI","gh.exe");
+    readonly string cli;
     readonly string keyPath;
     string token;
-    public GitHub(string directory) {
+    public GitHub(string directory, bool useCli = true) {
         ServicePointManager.SecurityProtocol=SecurityProtocolType.SystemDefault;
+        if (useCli) cli = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"GitHub CLI","gh.exe");
         keyPath = Path.Combine(directory,"github.dat");
         if (File.Exists(keyPath)) {
             try { token = Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(keyPath),null,DataProtectionScope.CurrentUser)); }
@@ -83,7 +88,7 @@ class GitHub {
         string media = progress == null ? "application/vnd.github+json" : "application/octet-stream";
         int timeout = progress == null ? 5000 : 180000;
         // Let the official CLI handle its own credentials. Never read or log them.
-        if (token == null && File.Exists(cli)) {
+        if (token == null && cli != null && File.Exists(cli)) {
             var start = new ProcessStartInfo(cli, "api --hostname github.com -H \"Accept: "+media+"\" "+Repo+resource) {
                 UseShellExecute=false, CreateNoWindow=true, RedirectStandardOutput=true, RedirectStandardError=true
             };

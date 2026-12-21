@@ -1,0 +1,530 @@
+import {scenery,draw,levels,LOSS_MS} from './render.js'
+import {createReport} from './report.js'
+import {sprites} from './art.js'
+import {createMusic} from './music.js'
+import {createGamepad} from './gamepad.js'
+import {MAX_START,riseMs,difficulties,cursorStep,popAt,FAST_FORWARD,STEP} from './rules.js'
+
+const $=id=>document.getElementById(id)
+const party=parent.PARTY,host=party.host
+const modes=[...$('modes').children]
+const titles=Object.fromEntries(modes.map(b=>[b.dataset.mode,b.querySelector('b').textContent]))
+let state,you,ws,received=0,main,others=[],drag,noticeTimer
+let sound=true,audio,music,lastScore=0,lastCount=0
+const losses=new Map(),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let showResultsAt=0
+function unlock(){
+  if(!sound||!window.AudioContext)return
+  audio??=new AudioContext()
+  music??=createMusic(audio)
+  if(audio.state==='suspended')audio.resume().catch(()=>{})
+}
+function note(freq,delay=0,duration=.11){
+  if(!sound||audio?.state!=='running')return
+  const t=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain()
+  osc.type='triangle';osc.frequency.value=freq
+  gain.gain.setValueAtTime(.14,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
+  osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+duration)
+}
+// Schedule only the next beat, so a pause or a new round cannot leave a
+// long sequence playing. Concurrent groups each have their own note index.
+const played=new Map()
+const scale=[0,2,4,7,9]
+function popSounds(age){
+  if(state.paused||main.out)return
+  for(const m of main.motions){
+    if(m.kind!=='pop')continue
+    let n=played.get(m.serial)??0
+    while(n<m.count){
+      const delay=popAt(m,n+1)-(m.duration-m.left+age)
+      if(delay>50)break
+      if(delay>=-45){
+        const pitch=scale[n%5]+12*Math.floor(n/5)+2*(m.chain-1)
+        const hz=(m.shock?523.25:329.63)*2**(Math.min(32,pitch)/12)
+        note(hz,Math.max(0,delay)/1000,n===m.count-1 ? .19 : .105)
+      }
+      n++
+    }
+    played.set(m.serial,n)
+  }
+  for(const id of played.keys())if(!main.motions.some(m=>m.serial===id))played.delete(id)
+}
+window.addEventListener('pointerdown',unlock)
+window.addEventListener('keydown',unlock)
+for(const b of document.querySelectorAll('.sound'))b.onclick=()=>{
+  sound=!sound;unlock()
+  if(!sound)music?.(null)
+  for(const button of document.querySelectorAll('.sound'))button.textContent=sound?'Ton an':'Ton aus'
+  note(660)
+}
+function notice(text){
+  clearTimeout(noticeTimer)
+  $('notice').textContent=text;$('notice').hidden=false
+  noticeTimer=setTimeout(()=>$('notice').hidden=true,2400)
+}
+function send(type,data={}){
+  if(ws.readyState===1)ws.send(JSON.stringify({type,...data}))
+}
+function trackLosses(msg,now){
+  const live=state?.phase==='running'&&msg.round===state.round
+  if(msg.round!==state?.round||msg.phase==='waiting')losses.clear()
+  // A player behind at the buzzer can still win on awards.
+  const high=msg.phase==='finished'&&msg.mode==='time'&&!msg.awards.length?
+    Math.max(...msg.players.filter(p=>!p.quit).map(p=>p.score)):null
+  for(const p of msg.players){
+    const beaten=high!==null&&p.score<high
+    if(p.quit||(!p.out&&!beaten)||losses.has(p.id))continue
+    // Joining a running game should show previously eliminated boards empty.
+    losses.set(p.id,live&&!reducedMotion.matches?now:-Infinity)
+    if(live&&p.id===you)[330,220,110].forEach((f,i)=>note(f,i*.105,.25))
+  }
+}
+function showResults(){
+  showResultsAt=0
+  $('preview').close()
+  $('play').hidden=true
+  $('results').hidden=false
+  report.update(state,you,received)
+}
+function connect(){
+  if(!parent.PARTY)return location.replace('/?spiel=panic')
+  ws=parent.PARTY.gameSocket(window)
+  ws.onmessage=e=>{
+    const msg=JSON.parse(e.data)
+    if(msg.you){you=msg.you;return}
+    if(msg.hint!==undefined)return notice(msg.hint<0?'Kein direkter Treffer. Hebe eine Reihe an.':'Tausche das markierte Paar!')
+    const changed=msg.phase!==state?.phase||msg.round!==state?.round
+    received=performance.now()
+    trackLosses(msg,received)
+    state=msg
+    if(changed||state.paused)pendingMoves=[]
+    if(changed){
+      report.stop()
+      showResultsAt=0
+      $('preview').close()
+      $('menu').hidden=state.phase!=='waiting'
+      $('play').hidden=state.phase!=='running'
+      $('results').hidden=state.phase!=='finished'
+      $('cancel').close()
+      $('notice').hidden=true
+      drag=null;releaseControls()
+      if(state.phase==='running')setup()
+      if(state.phase==='finished'){
+        // The server has already settled the round. Only defer its presentation.
+        const end=Math.max(...losses.values())+LOSS_MS
+        if(end>received){
+          showResultsAt=end
+          main=state.players.find(p=>p.id===main.id)
+          $('play').hidden=false
+          $('results').hidden=true
+          $('play').querySelector('.controls').hidden=true
+          $('pause').hidden=$('reset').hidden=$('fast').hidden=true
+          $('banner').hidden=true
+          $('score').textContent=main.score.toLocaleString('de-DE')
+          if(state.mode==='time'&&state.elapsed>=120000)$('clock').textContent='0:00'
+        }else showResults()
+      }
+    }
+    if(state.phase==='waiting')menu()
+    else if(state.phase==='running')update()
+    else if(!changed&&!showResultsAt)report.update(state,you,received)
+  }
+  ws.onclose=e=>{
+    releaseControls()
+    pendingMoves=[]
+    music?.(null)
+    if(e.code===4002)return notice('Das Spiel ist in einem anderen Tab geöffnet.')
+    if(e.code===4001||e.code===4004)return
+    notice('Verbindung wird wiederhergestellt …')
+    setTimeout(connect,900)
+  }
+}
+for(const [i,level] of difficulties.entries())$('gameLevel').add(new Option(level.name,i))
+$('gameLevel').disabled=!host
+$('gameLevel').onchange=()=>send('gameLevel',{level:+$('gameLevel').value})
+for(const [i,title] of levels.entries())$('difficulty').add(new Option(title,i))
+for(let level=1;level<=MAX_START;level++)$('speed').add(new Option('Stufe '+level,level))
+$('speed').disabled=!host
+$('speed').onchange=()=>send('speed',{level:+$('speed').value})
+$('difficulty').value='1'
+const bot=(action,id,level=+$('difficulty').value)=>send('bot',{action,id,level})
+$('addBot').onclick=()=>bot('add')
+$('fillBots').onclick=()=>bot('fill')
+$('clearBots').onclick=()=>bot('clear')
+$('fast').onclick=()=>send('fast')
+const icons=sprites.slice(1).map(sprite=>sprite.toDataURL())
+const report=createReport({$,host,send,icons,titles,note})
+function botMenu(){
+  const bots=state.players.filter(p=>p.cpuLevel!==undefined)
+  $('cpu').hidden=!['time','royale'].includes(state.mode)||(!host&&!bots.length)
+  $('botTools').hidden=!host
+  $('clearBots').hidden=!host||!bots.length
+  $('addBot').disabled=$('fillBots').disabled=state.players.length>=12
+  const list=$('botList')
+  const added=bots.length>list.childElementCount
+  list.replaceChildren(...bots.map(p=>{
+    const row=document.createElement('div')
+    row.append(p.name)
+    if(host){
+      const select=$('difficulty').cloneNode(true)
+      select.removeAttribute('id')
+      select.setAttribute('aria-label','Stufe '+p.name)
+      select.value=p.cpuLevel
+      select.onchange=()=>bot('level',p.id,+select.value)
+      const remove=document.createElement('button')
+      remove.textContent='×';remove.setAttribute('aria-label',p.name+' entfernen')
+      remove.onclick=()=>bot('remove',p.id)
+      row.append(select,remove)
+    }else row.append(' · '+levels[p.cpuLevel])
+    return row
+  }))
+  if(added)list.scrollTop=list.scrollHeight
+}
+function menu(){
+  const {mode,players,spectators,session}=state
+  const battle=mode==='royale'
+  $('speedRow').hidden=mode==='training'
+  $('gameLevel').value=state.gameLevel
+  const d=difficulties[state.gameLevel]
+  const grace=((battle?d.battle:d.solo)/1000).toLocaleString('de-DE')
+  $('levelInfo').textContent=d.colors+' Farben'+(mode==='training'?'':' · '+grace+' s Rettung')
+  $('speed').value=state.startLevel
+  $('pace').textContent=(riseMs(state.startLevel)/1000).toFixed(2).replace('.',',')+' s pro Reihe'
+  $('battleTip').hidden=!battle
+  botMenu()
+  for(const b of modes){
+    b.hidden=session&&['training','endless'].includes(b.dataset.mode)
+    b.disabled=!host
+    b.setAttribute('aria-pressed',mode===b.dataset.mode)
+  }
+  $('count').textContent=players.length+' / '+(['endless','training'].includes(mode)?1:12)
+  $('names').replaceChildren(...players.filter(p=>p.cpuLevel===undefined).map(p=>{
+    const item=document.createElement('span'),icon=new Image()
+    icon.className='lc-fallback'
+    icon.src=icons[p.avatar%5]
+    if(p.id===you)item.className='own'
+    item.append(icon,p.name+(p.id===you?' · du':''))
+    party.portrait(item,p.id)
+    return item
+  }))
+  const count=players.filter(p=>p.cpuLevel!==undefined).length
+  if(count){
+    const tag=document.createElement('span')
+    tag.textContent='+ '+count+' KI'
+    $('names').append(tag)
+  }
+  const watching=!players.some(p=>p.id===you)
+  $('watch').textContent=watching?'Du schaust zu.':spectators?spectators+' schauen zu.':''
+  $('start').hidden=!host
+  const duel=battle&&players.length===1,extra=session&&spectators>0
+  $('start').disabled=extra
+  $('start').textContent=duel?'Gegen KI starten':mode==='training'?'Training starten':'Runde starten'
+  $('start').onclick=duel?()=>send('duel',{level:+$('difficulty').value}):()=>send('start')
+  $('waiting').textContent=!host?'Warte auf den Host …':extra?'Wähle einen Modus für alle.':''
+}
+for(const btn of modes)btn.onclick=()=>{note(473);send('mode',{mode:btn.dataset.mode})}
+$('stop').onclick=()=>send('reset')
+$('pause').onclick=()=>send('pause')
+$('reset').onclick=()=>{releaseControls();$('cancel').showModal()}
+$('trainingResult').onclick=()=>send('trainingResult')
+$('resume').onclick=()=>$('cancel').close()
+$('hint').onclick=()=>send('hint')
+const raise=$('raise')
+raise.onpointerdown=e=>{
+  if(e.button!==0)return
+  raise.setPointerCapture(e.pointerId)
+  beginRaise(e.pointerId)
+}
+raise.onpointerup=e=>endRaise(e.pointerId)
+raise.onpointercancel=raise.onlostpointercapture=e=>endRaise(e.pointerId,true)
+raise.onclick=e=>{if(e.detail===0)input('raise')}
+$('swap').onclick=()=>input('swap')
+
+let padActive=false,padLayout,menuLayout,watchLayout
+function keys(){
+  padLayout=party.keys.padLayout('panic')
+  menuLayout=party.keys.padLayout('panicMenu')
+  watchLayout=party.keys.padLayout('panicWatch')
+  if(!watchLayout.preview)watchLayout=padLayout
+  const padName=action=>party.keys.padLabel('panic',action)
+  for(const action of ['swap','raise']){
+    $(action).querySelector('small').textContent=padActive?padName(action):party.keys.label('panic',action)
+  }
+  if(state?.phase==='running'&&watching())watchHint()
+}
+function watching(){return main.id!==you||main.out}
+function watchHint(){
+  const label=id=>party.keys.padLabel('panicWatch',id)
+  const hints=['Du schaust zu.']
+  if(padActive&&watchLayout.preview){
+    if(others.length>1)hints.push(label('left')+' / '+label('right')+' Feld wählen')
+    if(others.length)hints.push(label('preview')+' vergrößern')
+    if(!$('fast').hidden)hints.push(label('fast')+' KI-Tempo')
+  }
+  $('rule').textContent=hints.join(' · ')
+}
+window.addEventListener('lancade-keys',()=>{keys();releaseControls()})
+keys()
+$('preview').onclick=()=>$('preview').close()
+$('preview').onclose=()=>{
+  if(state.phase==='running'&&watching()&&padActive){
+    others.find(o=>o.id===$('preview').dataset.id)?.c.focus()
+  }else document.activeElement?.blur()
+}
+function setup(){
+  played.clear()
+  main=state.players.find(p=>p.id===you)||state.players[0]
+  lastScore=main.score;lastCount=0
+  others=state.players.filter(p=>p!==main).map(p=>{
+    const c=document.createElement('canvas')
+    c.className='other';c.setAttribute('aria-label',p.name+' vergrößern')
+    c.tabIndex=0;c.setAttribute('role','button')
+    c.onclick=()=>{
+      $('preview').dataset.id=p.id
+      $('preview').showModal()
+      releaseControls()
+    }
+    c.onkeydown=e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();c.click()}
+    }
+    return {id:p.id,c}
+  })
+  $('rivals').replaceChildren(...others.map(o=>o.c))
+  $('rivals').hidden=!others.length
+  $('rivals').style.setProperty('--cols',others.length<=1?1:others.length<=4?2:others.length<=9?3:4)
+  $('play').className=others.length===1?'multi duel':others.length?'multi':''
+  $('mode').textContent=titles[state.mode]
+  $('clockLabel').textContent=state.mode==='time'?'Restzeit':'Zeit'
+  $('trainingResult').hidden=!host||state.mode!=='training'
+  $('hint').hidden=state.mode!=='training'
+  $('reset').hidden=!host||state.session
+  $('pause').hidden=!host||state.players.filter(p=>p.cpuLevel===undefined).length>1
+  $('reset').textContent=state.mode==='training'?'Zurück':'Abbruch'
+  $('rule').textContent=main.id!==you?'Du schaust zu.':
+    state.mode==='training'?'Kein Zeitdruck. „Tipp“ markiert einen Tausch. Mit „Anheben“ holst du neue Steine.':
+    state.mode==='royale'?'Drei Blitze schicken Metall. Löse Störblöcke mit Treffern daneben Schicht für Schicht auf. Vierer und Ketten stoppen den Anstieg.':
+    state.mode==='time'?'Sammle in zwei Minuten möglichst viele Punkte. Vierer und Ketten stoppen den Anstieg. Die Uhr läuft weiter.':
+    'Vierer und Ketten stoppen den Anstieg. Am oberen Rand bleiben dir '+(main.grace/1000).toLocaleString('de-DE')+' s für die Rettung.'
+}
+function updateTargets(){
+  const {players}=state
+  const target=players.find(p=>p.id===main.target)
+  const attacker=players.find(p=>p.target===main.id)
+  $('links').hidden=!target
+  if(target){
+    $('target').textContent=target.name
+    $('attacker').textContent=attacker.name
+  }
+  for(const {id,c} of others){
+    const role=id===target?.id?'target':id===attacker?.id?'attacker':''
+    if(c.dataset.role!==role)c.dataset.role=role
+  }
+  $('fast').hidden=!host||!players.every(p=>p.out||p.cpuLevel!==undefined)
+  $('fast').textContent=state.fast?'Normales Tempo':'KI-Finale vorspulen · '+FAST_FORWARD+'×'
+}
+function update(){
+  const prior=main
+  main=state.players.find(p=>p.id===main.id)
+  const {elapsed,paused,mode}=state
+  if(paused||main.out)releaseControls()
+  pendingMoves=pendingMoves.filter(m=>m.seq>main.cursorSeq)
+  const fastHidden=$('fast').hidden
+  updateTargets()
+  if(watching()&&(prior.out!==main.out||fastHidden!==$('fast').hidden||prior===main))watchHint()
+  const seconds=mode==='time'?Math.ceil((120000-Math.max(0,elapsed))/1000):Math.floor(Math.max(0,elapsed)/1000)
+  $('clock').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+  $('score').textContent=main.score.toLocaleString('de-DE')
+  $('level').textContent=main.level
+  $('chain').textContent='×'+main.best
+  $('pause').textContent=paused?'Weiter':'Pause'
+  $('pause').disabled=elapsed<0
+  $('play').querySelector('.controls').hidden=watching()
+  const count=Math.max(0,Math.ceil(-elapsed/1000))
+  $('banner').hidden=!paused&&!count
+  $('banner').textContent=paused?'Pause':count
+  if(count!==lastCount){note(count?392:784,0,.26);lastCount=count}
+  if(main.incoming>prior.incoming){note(208);note(156,.1)}
+  if(main.danger&&(!prior.danger||Math.floor(main.danger/1000)>Math.floor(prior.danger/1000)))note(246,0,.28)
+  if(main.score!==lastScore){
+    if(mode==='training')$('notice').hidden=true
+    if(main.shock){note(1120,.03,.17);note(1568,.11,.24)}
+    lastScore=main.score
+  }
+}
+const field=$('field')
+function input(action,pos){
+  if(state?.phase!=='running'||main.id!==you||main.out||state.paused||state.elapsed<0||$('cancel').open)return
+  if(directions.includes(action)){
+    pos={seq:++seq}
+    pendingMoves.push({seq,action})
+  }else if(pos?.x!==undefined)pendingMoves=[]
+  send('input',{action,...pos})
+  if(action==='swap')note(286,0,.08)
+}
+let repeat,seq=0,pendingMoves=[]
+const directions=['left','right','up','down'],held=new Map(),lifts=new Set()
+function predicted(){
+  return pendingMoves.length?{...main,...pendingMoves.reduce((p,m)=>cursorStep(p,m.action),main)}:main
+}
+function beginRaise(key){
+  if(!lifts.size)input('raise',{held:true})
+  lifts.add(key)
+}
+function endRaise(key,cancel=false){
+  if(lifts.delete(key)&&!lifts.size)send('input',{action:'raiseEnd',held:!cancel})
+}
+function releaseControls(){
+  clearTimeout(repeat);held.clear()
+  for(const key of lifts)endRaise(key,true)
+}
+function move(delay){
+  clearTimeout(repeat)
+  const action=[...held.values()].at(-1)
+  if(!action)return
+  input(action)
+  repeat=setTimeout(()=>move(45),delay)
+}
+window.addEventListener('blur',releaseControls)
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){releaseControls();music?.(null)}
+})
+window.addEventListener('keyup',e=>{
+  endRaise(e.code)
+  const current=[...held.keys()].at(-1)
+  if(held.delete(e.code)&&current===e.code)move(45)
+})
+window.addEventListener('keydown',e=>{
+  if(padActive){padActive=false;keys()}
+  if(state?.phase!=='running'||e.metaKey||e.altKey||$('cancel').open||$('preview').open)return
+  if(e.ctrlKey&&e.code!=='ControlLeft'&&e.code!=='ControlRight')return
+  const action=party.keys.action('panic',e.code)
+  if(!action)return
+  e.preventDefault()
+  if(e.repeat||state.paused||state.elapsed<0||main.out)return
+  if(action==='raise')beginRaise(e.code)
+  else if(directions.includes(action)){
+    held.set(e.code,action);move(120)
+  }else input(action)
+})
+field.onpointerdown=e=>{
+  if(drag||e.button!==0||main.out||main.id!==you)return
+  const r=field.getBoundingClientRect(),tile=r.width/6.2
+  const x=Math.floor((e.clientX-r.left)/tile-.1),y=Math.floor((e.clientY-r.top)/tile-.7+main.rise)
+  if(x<0||x>=6||y<0||y>=12)return
+  field.setPointerCapture(e.pointerId)
+  drag={x,y,id:e.pointerId,start:e.clientX,tile}
+}
+field.onpointercancel=()=>drag=null
+field.onpointerup=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  const {x,y,start,tile}=drag,dx=e.clientX-start
+  drag=null
+  if(Math.abs(dx)>tile*.23)input('swap',{x:x-(dx<0?1:0),y})
+  else if(main.y===y&&(main.x===x||main.x+1===x))input('swap',{x:main.x,y})
+  else input('select',{x:Math.min(4,x),y})
+}
+function padMenu(action,root){
+  if(root.id==='statistics'){
+    const table=$('statTable')
+    if(directions.includes(action)){
+      const step=action==='left'||action==='up'?-90:90
+      if(action==='left'||action==='right')table.scrollLeft+=step
+      else table.scrollTop+=step
+    }else if(['a','b','back'].includes(action))root.close()
+    return
+  }
+  if(root.open&&(action==='b'||action==='back'))return root.close()
+  if(root.id==='menu'&&action==='start'&&host)return $('start').click()
+  if(root.id==='results'&&action==='x')return $('details').click()
+  const items=[...root.querySelectorAll('button:enabled,select:enabled')].filter(el=>el.getClientRects().length)
+  if(!items.length)return
+  const focus=items.includes(document.activeElement)?document.activeElement:null
+  const current=focus||items.find(el=>el.matches('[aria-pressed=true],#nextAward,#again,#resume'))||items[0]
+  if(action==='a'||action==='start'){
+    if(current.tagName==='BUTTON')current.click()
+    return
+  }
+  if(!directions.includes(action))return
+  const step=action==='left'||action==='up'?-1:1
+  if(focus?.tagName==='SELECT'&&(action==='left'||action==='right')){
+    focus.selectedIndex=Math.max(0,Math.min(focus.options.length-1,focus.selectedIndex+step))
+    focus.dispatchEvent(new Event('change',{bubbles:true}))
+    return
+  }
+  const item=focus?items[(items.indexOf(focus)+step+items.length)%items.length]:current
+  item.focus()
+}
+function padWatch(action){
+  if(!others.length)return
+  const i=others.findIndex(o=>o.c===document.activeElement)
+  if(action==='preview')return others[Math.max(0,i)].c.click()
+  if(action==='left'||action==='right'){
+    const next=action==='left'?Math.max(0,i)-1:i+1
+    others[(next+others.length)%others.length].c.focus()
+  }
+}
+const gamepad=createGamepad({
+  connected(on){
+    document.body.classList.toggle('pad-connected',on)
+    if(!on){padActive=false;keys()}
+  },
+  release(action,cancel){
+    if(action==='raise')endRaise('pad',cancel)
+  },
+  press(action){
+    if(!padActive){padActive=true;keys()}
+    const modal=document.querySelector('dialog[open]')
+    if(modal)return padMenu(action,modal)
+    if(state.phase==='waiting')return padMenu(action,$('menu'))
+    if(state.phase==='finished')return padMenu(action,$('results'))
+    if(action==='pause'&&!$('pause').hidden)return $('pause').click()
+    if(action==='back'&&!$('reset').hidden)return $('reset').click()
+    if(action==='fast'&&!$('fast').hidden)return $('fast').click()
+    if(watching())return padWatch(action)
+    if(state.paused)return
+    if(directions.includes(action))input(action)
+    if(action==='swap')input('swap')
+    if(action==='raise')beginRaise('pad')
+    if(action==='hint'&&state.mode==='training')$('hint').click()
+  }
+})
+function pollPad(now){
+  let pads
+  try{pads=navigator.getGamepads?.()}catch{/* Some browsers block gamepads on LAN origins. */}
+  let mode=''
+  if(pads?.length&&state&&ws.readyState===1&&!document.hidden&&document.hasFocus()&&!showResultsAt&&!parent.document.querySelector('dialog[open]')){
+    const dialog=document.querySelector('dialog[open]')
+    if(dialog)mode=dialog.id
+    else if(state.phase!=='running')mode=state.phase
+    else if(state.elapsed>=0)mode=watching()?'watch':state.paused?'paused':'play'
+  }
+  gamepad(now,pads,mode,mode==='watch'?watchLayout:['play','paused'].includes(mode)?padLayout:menuLayout)
+}
+let lastPreview=0
+function frame(now){
+  pollPad(now)
+  const playing=state?.phase==='running'&&!state.paused&&state.elapsed>=0&&!main.out&&ws.readyState===1
+  music?.(playing&&sound&&!document.hidden&&audio.state==='running'?main:null)
+  if(showResultsAt&&now>=showResultsAt)showResults()
+  if(state?.phase==='running'||showResultsAt){
+    const age=state.paused?0:Math.min(state.fast?STEP:80,Math.max(0,now-received))*(state.fast?FAST_FORWARD:1)
+    const clock=state.elapsed+age
+    if(!showResultsAt)popSounds(age)
+    const loss=p=>losses.has(p.id)?Math.max(0,now-losses.get(p.id)):null
+    draw(field,predicted(),clock,age,true,loss(main))
+    function opponent(canvas,id){
+      const p=state.players.find(p=>p.id===id)
+      draw(canvas,p,clock,age,false,loss(p))
+    }
+    if(others.length===1||now-lastPreview>=65){
+      for(const {id,c} of others)opponent(c,id)
+      lastPreview=now
+    }
+    if($('preview').open)opponent($('preview').firstElementChild,$('preview').dataset.id)
+  }
+  requestAnimationFrame(frame)
+}
+window.addEventListener('resize',()=>scenery($('sky')))
+scenery($('sky'))
+connect()
+requestAnimationFrame(frame)

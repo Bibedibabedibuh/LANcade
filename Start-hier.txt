@@ -1,5 +1,31 @@
-﻿LANcade 1.9.2 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
-Kickring, DAGEBÄM!, Jetoni Wars Finale, Galopp Blitz und Aim Gott
+﻿LANcade 1.15.6 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+Kickring, DAGEBÄM!, Jetoni Wars Finale, Galopp Blitz, Aim Gott, Galaxy Brawl, Panel panic, BRICKSTORM, Castle Carnage und Throne Wars
+
+Aim Gott
+Vor dem Start wählt der Host eine der sieben Karten oder „Zufall“ für alle.
+Bei „Zufall“ spielt ihr jede der sechs Runden auf einer anderen Karte.
+Klicke auf das Vorschaubild oder wechsle am Gamepad mit B zur nächsten Karte.
+Als Host kannst du am Schießstand Bots hinzufügen. Wähle für jeden Bot
+Leicht, Mittel oder Schwer. Mit × entfernst du ihn wieder.
+Wähle CT oder T und teste die Maus. Linksklick oder Leertaste schießt,
+Esc gibt die Maus frei. Auf dem Handy direkt auf die Scheibe tippen.
+Bei der AWP mit Rechtsklick, Z oder „Zoom“ die Vergrößerung wechseln.
+Gamepad per Tastendruck aktivieren. Mit einem Stick zielen, mit RT/R2
+schießen und mit LT/L2 zoomen. Der Host startet mit Start/Options.
+Am Schießstand mit dem Stick testen und mit LB/RB (L1/R1) die
+Empfindlichkeit ändern. A (×) zentriert das Fadenkreuz. Im Spiel
+passt du die Empfindlichkeit mit Steuerkreuz links/rechts an.
+Wer in sechs Runden die meisten Treffer sammelt, gewinnt.
+
+Siegerehrung
+Nach den Plätzen mit „Weiter“ die Titel aufdecken und den Endstand
+ansehen. „Statistik“ zeigt Details. Die Session übernimmt den Endstand
+einschließlich der spielinternen Bonuspunkte.
+
+EIGENE TASTEN
+Mit F2 oder „Tasten“ ein Spiel und dann „Tastatur“ oder „Gamepad“ wählen.
+Auf eine Aktion klicken und eine Taste drücken oder einen Stick bewegen.
+„Standard“ setzt nur den geöffneten Bereich des Geräts in diesem Spiel zurück.
 
 LANDASHBOARD · OPTIONAL
 
@@ -7,9 +33,12 @@ Wähle „Anmelden“ und dann „Mit LANDashboard anmelden“. Öffne den
 Link im Browser oder scanne den QR-Code. Melde dich auf
 https://lanparty.dg-media.com/ an. Vergleiche den achtstelligen
 Code auf beiden Geräten und bestätige nur bei Übereinstimmung.
-Nickname und Profilbild erscheinen in der Lobby. Deinen echten Namen
-siehst du nach optionaler Freigabe im eigenen Konto. Der LANcade-Host
-empfängt die freigegebenen Daten. Er speichert den Profilzugang.
+Wähle deine Farbe im LANDashboard-Profil. In LANcade erscheinen dein
+Nickname, Profilbild und deine Farbe automatisch. Nach einer Änderung
+klickst du in deinem LANcade-Konto auf „Aktualisieren“.
+Teamfarben bleiben erhalten. Deinen echten Namen siehst du nach
+optionaler Freigabe im eigenen Konto. Der LANcade-Host empfängt die
+freigegebenen Daten und speichert den Profilzugang.
 „Hier abmelden“ entfernt ihn. Für Gäste bleibt lokales Spielen möglich.
 Alternativ gibt es im Dashboard unter „Profil → LANcade verbinden“
 einen sechsstelligen Einmalcode, fünf Minuten gültig.
@@ -27,11 +56,58 @@ die Kopplung widerrufen.
 Bei Ausstieg während einer Cup-Partie prüft die Spielleitung das
 Ergebnis vor der Wertung. Zuschauer zählen nicht mit.
 
+THRONE WARS · PROTOTYP
+
+Der Host wählt 2 bis 12 Burgen inklusive KI. Startet das Einzelspiel
+erst, wenn alle Gäste beigetreten sind. Freie Plätze übernimmt die KI.
+Im Burghof baut ihr Schloss, Münzhaus, Sägewerk, Steinbruch und Bauernhof
+aus. Unter „Heer“ könnt ihr Einheiten anwerben und gegen Burgen schicken.
+Wählt 1, 5 oder 10 und dann den Einheitentyp. Mit × storniert ihr
+wartende Aufträge. „Einheiten & Konter“ erklärt alle acht Typen.
+Ab Schloss II gibt es Schwerter, Bögen und drei Forschungsbereiche.
+Ab III baut ihr den Stall für Reiter und die Werkstatt für Rammen.
+Ab IV kommen Armbrüste, Katapulte und die zweite Ausbildungsreihe dazu.
+Rammen und Katapulte sind nur für Angriffe auf Burgen verfügbar.
+Die Schreibstube forscht parallel zu Bau, Ausbildung und Heldenhalle.
+Unter „Quellen“ besetzen bis zu acht Soldaten einen Ort. Alle 20 Sekunden
+startet ein Karren. Seine Ladung zählt erst bei Ankunft. Wählt bei einer
+feindlichen Quelle „Lieferweg überfallen“, um die Hälfte zu erbeuten.
+Ab Schloss II baut ihr unter „Helden“ die Halle und werbt Helden an.
+Porträt oder Figur wählen, dann per Rechtsklick auf Land marschieren.
+Am Handy „Ziel antippen“ verwenden. Helden kämpfen und zaubern selbst.
+Beim Ausmarsch lässt sich ein Held im Hof als Begleitung auswählen.
+Ein neuer Rechtsklick löst die Begleitung. Soldaten marschieren weiter.
+Unter „Kartensicht“ wählt der Host Offen, Bekannte Karte oder Erkundung.
+Im Nebel verschwinden Gegner außerhalb der eigenen Sicht. Die Uhrzeit
+an einem Ort zeigt die letzte Sichtung. Bei Erkundung schickt ihr Helden
+per Rechtsklick ins Dunkel. Ohne Helden markiert ein Fragezeichen die
+Ziele für Späher. Sie kehren nach dem Erkunden selbstständig zurück.
+Ihr startet an der eigenen Burg. Zieht die Karte oder nutzt WASD,
+Pfeiltasten oder den Spielfeldrand. Mit dem Mausrad zoomt ihr.
+Auf der Minikarte könnt ihr klicken und ziehen. F öffnet und schließt
+die Übersicht. Leertaste oder Turmsymbol führen zur eigenen Burg.
+Der Host wählt 6, 12 oder 20 Spielminuten. Die letzte Burg gewinnt.
+Stehen am Ende mehrere Burgen, entscheiden die
+verbleibenden Lebenspunkte und danach der angerichtete Burgschaden.
+
+CASTLE CARNAGE
+
+Als Einzelspiel am PC für 1 bis 12 Spieler mit optionalen KI-Helden.
+Wählt euren Helden. Der Host legt die Regeln und unter „Aufstellung“
+die Teams fest. Rechtsklick bewegt und greift an. B öffnet den Bauplan.
+Mit Q, W und R setzt ihr Fähigkeiten ein. E öffnet den Heldenaufstieg.
+Gegenstände liegen auf 1 bis 6. Die Leertaste zentriert den Helden.
+Unter „?“ findet ihr die Spielhilfe. Die letzte Burg gewinnt.
+Am Ende deckt ihr mit „Weiter“ die Auszeichnungen auf. Bei mehreren
+stehenden Burgen entscheidet das Burgleben plus Boni. Im Koop gibt
+es eine eigene Heldenrangliste. „Statistik“ zeigt alle Rundenwerte.
+
 AUTOMATISCHE UPDATES
 
-Seit Version 1.8 prüft die EXE beim Start die GitHub-Releases. Wer noch
-1.7 hat, installiert die aktuelle EXE einmal von Hand. Die öffentlichen
-Updates sind ohne GitHub-Konto verfügbar.
+LANcade prüft beim Start die öffentlichen GitHub-Releases. Dafür braucht
+ihr kein GitHub-Konto. Bei Version 1.7 fehlt der Updater, bei 1.8.0 und
+1.9.0 kann die Prüfung ohne Anmeldung fehlschlagen. Installiert in diesen
+Fällen die korrigierte EXE einmal von Hand.
 
 Bei einer neuen Version lädt LANcade das Update, prüft es und startet
 automatisch neu. Entpackt die EXE dafür in einen beschreibbaren Ordner.
@@ -74,30 +150,121 @@ PARTY-SESSION
 5. „Nächste Runde“ öffnet das nächste Spiel. Erst nach dem Ende der
    Session oder beim Schließen der EXE wird die Gesamtwertung gelöscht.
 
-AIM GOTT
+BRICKSTORM
 
-1. Wähle T oder CT. Alle spielen für sich. Zuerst kommt die Pistole,
-   dann die Kalaschnikow (T) oder die M4 (CT), zuletzt die AWP.
-   Pro Waffe stehen die Scheiben erst still. In der zweiten Runde
-   bewegen sie sich seitwärts, im Bogen oder auf und ab.
-   Stell vor dem Start die Mausempfindlichkeit ein. Halte im Maustest
-   die linke Maustaste und zieh das Fadenkreuz über die Scheiben.
-2. Schau dich mit der Maus frei um. Ist das Ziel im festen Fadenkreuz,
-   schieß mit Linksklick. Esc gibt die Maus frei. Ein Klick ins Spielfeld
-   fängt sie wieder ein. Mit Esc und dann „Maus“ in der unteren Leiste
-   stellst du die Empfindlichkeit von 0,1 bis 10,0 ein. Standard ist 2,5.
-   Ohne Maussperre klickst du auf die Scheibe. Am Handy tippst du sie an.
-   Mit WASD oder den Pfeiltasten zielst du frei, mit der Leertaste schießt du.
-   Jede Runde beginnt ohne Zoom. Mit der AWP wechselst du per Rechtsklick,
-   Z oder „Zoom“ auf dem Handy auf Stufe 1, Stufe 2 und zurück.
-   Die Gewehrziele stehen 23 bis 38 Meter weit weg, die AWP-Ziele 46 bis
-   94 Meter. Such bei der AWP erst ohne Zoom. Im Handy-Zoom kannst du
-   den Ausschnitt durch Wischen verschieben.
-3. Der erste Treffer auf der roten Scheibe zählt. Nach einem Fehlschuss
-   hängt die Wartezeit von deiner Waffe ab. Jede Waffenrunde endet,
-   sobald jemand drei Treffer hat oder drei Minuten um sind. Wer über
-   alle sechs Runden die meisten Treffer sammelt, gewinnt. Bei Gleichstand
-   teilt ihr euch den Platz.
+1. Zwei bis zwölf spielen mit. Füge bei Bedarf KI-Spieler hinzu. Kombiniere
+   Klassisch, Battle oder Power-ups mit Last Man Standing, Score Attack
+   oder Team Battle. Im Teamspiel teilt der Host Blau und Rot ein.
+   Der Host wählt pro Spieler und KI ein Handicap. Bei 0 startet das Feld
+   leer. Bei 1 bis 15 starten unten so viele Reihen mit je einer Lücke.
+   H3 neben dem Namen steht zum Beispiel für drei Startreihen.
+   „ⓘ Tipps“ erklärt die Einstellungen. Sobald nur noch Bots spielen,
+   kann der Host mit „KI vorspulen“ bis zu 60-faches Tempo einschalten.
+2. A/D bewegt, W und E drehen, S beschleunigt. ↑ lässt den Stein sofort
+   fallen (Drop). Die Leertaste parkt oder tauscht ihn (Hold). Auf dem Handy
+   die Schaltflächen antippen.
+   Beim Aufsetzen pulsiert der Stein. Verschieben oder Drehen gibt dir wieder
+   0,5 Sekunden, bis zu 15-mal. Ein neuer Tiefstpunkt erneuert die 15 Versuche.
+   Unter „Deine Tasten“ → „Brickstorm“ → „Gamepad“ kannst du zwei Tasten
+   oder Stickrichtungen je Aktion speichern. „Spiel“, „Menü“ und „Zuschauen“
+   haben eigene Belegungen. Die Tastatur bleibt unabhängig.
+   Standard (Xbox) · Steuerkreuz oder linker Stick zum Bewegen, A/B zum Drehen,
+   X für Hold, Steuerkreuz hoch oder LT für Drop, Y für den Zielwechsel.
+   LB, RB und RT aktivieren Extras. View zeigt die Rangliste.
+   Im Menü mit ↑/↓ wählen, ←/→ ändern, A bestätigen und B schließen.
+   Start beginnt die Runde oder öffnet im Spiel die Regeln. Beim Zuschauen
+   wechselt ←/→ das Spielfeld, A die Ansicht und X als Host das KI-Tempo.
+3. Mehrere Reihen auf einmal treffen in Battle und Power-ups das gelbe Ziel.
+   Q oder ein Klick wechselt es. Nach einem Treffer gelten drei Sekunden Schutz.
+4. Aktiviere Extras mit 1, 2 und 3. Gold hilft dir, Rot trifft das Ziel.
+   Unter „Regeln“ findest du alle 20 Extras. Für den Laser die Spalte
+   antippen oder mit Links/Rechts wählen und mit Drop bestätigen.
+5. Die Konteranzeige zählt drei Sekunden herunter. Jede volle Reihe
+   wehrt eine Störreihe ab. Ein Perfect Clear bringt 1.500 Punkte pro Level.
+6. Optional erhöht Auto-Handicap nach einem Sieg die Startreihen um eins
+   und senkt sie bei den übrigen Spielern um eins. Bei Sudden Death steigt
+   der Boden nach Zeitablauf alle drei Sekunden, außer in Score Attack.
+7. Tippe auf deinen Platz für die Rangliste. Zuschauer sehen zusätzlich
+   das spannendste Duell. Tippe auf einen Namen für die Einzelansicht.
+8. Mit „Weiter“ deckt ihr gemeinsam die Auszeichnungen auf. Bonuspunkte
+   können noch Plätze ändern. „Statistik“ zeigt alle 17 Titel und die
+   Rundenwerte. Ein Stern markiert den Gewinner eines aufgedeckten Titels.
+9. Unter „Arena“ wählt der Host eine von acht Kulissen mit eigener Musik.
+   „Audio“ regelt Musik, Effekte und optionale lokale Systemstimmen.
+10. Die Angriffsvorschau gibt dir vor Extras 1,2 Sekunden für Schild oder
+    Bumerang. Die Zeitmaschine holt deinen Stapel von vor fünf Sekunden
+    zurück. Ein Meteoritenschauer trifft alle ungeschützten Gegner.
+
+PANEL PANIC
+
+1. Im Training markiert „Tipp“ einen passenden Zug. In Endless steigt
+   das Tempo. Bei Time Attack habt ihr zwei Minuten für den Highscore.
+   In Time Attack und Battle Royale könnt ihr mit „+ KI hinzufügen“
+   Computergegner auswählen oder mit „Auffüllen“ alle zwölf Plätze belegen.
+   Für ein Duell im Battle Royale wählst du Leicht, Mittel, Schwer oder
+   Profi und klickst allein im Raum auf „Gegen KI starten“.
+   Spielen nur noch KIs, kann der Host das Finale mit 64-fachem Tempo
+   vorspulen und jederzeit zum normalen Tempo zurückkehren.
+2. Bewege den Rahmen mit WASD oder den Pfeiltasten. Tausche die beiden
+   Steine mit Strg L oder Strg R. Auf dem Handy wischst du seitwärts.
+   Tippe Shift oder „Anheben“ für eine Reihe an. Halte die Taste
+   gedrückt, um das Feld bis zum Loslassen weiter anzuheben.
+   Am Gamepad bewegst du den Rahmen mit Steuerkreuz oder linkem Stick.
+   A/B tauschen, LB/RB heben an. Start pausiert im Solo-Spiel,
+   X gibt im Training einen Tipp und Y spult das KI-Finale vor.
+   Unter „Tasten“ → „Panel panic“ → „Gamepad“ kannst du die Spieltasten
+   und beide Stickrichtungen je Achse ändern. Wähle ein Feld und drücke
+   die Taste, bewege den Stick oder nutze die Liste.
+3. „Starttempo“ regelt auf 99 Stufen, wie schnell neue Reihen hochsteigen.
+   Die Spielstufe regelt unabhängig davon die Zeit zum Reagieren.
+   Auf Schwer gibt es sechs Farben. Im Training schiebst du selbst nach.
+4. Drei gleiche Symbole in einer Zeile oder Spalte platzen nacheinander.
+   Nutze Lücken sofort und fange fallende Steine mit einem Tausch ab.
+   Wenn nachrückende Steine treffen, verlängert sich deine Kette.
+   Ketten und Gruppen ab vier Steinen stoppen den Anstieg und die Gefahr
+   am oberen Rand für bis zu sechs Sekunden. „Anheben“ beendet den Stopp.
+   Die zwei Minuten in Time Attack laufen weiter.
+5. Im Battle Royale schickst du ab vier normalen Steinen einen Störblock
+   und ab acht mehrere. Ketten erzeugen bis zu zwölf Schichten.
+   Über dem Feld siehst du, wie sich der Angriff aufbaut. Nach dem
+   letzten Kettentreffer fallen die Riegel zeitversetzt ins Feld.
+   Treffer am Block lösen die unterste Schicht. Drei Schocksteine mit
+   Blitz schicken einen Metallriegel, jeder weitere Blitz im selben
+   Treffer einen zusätzlichen. Räume direkt am Riegel eine Gruppe ab,
+   um ihn zu öffnen.
+6. Dein Ziel ist gelb, dein Angreifer rosa markiert. Scheidet dein Ziel
+   aus, übernimmst du dessen Ziel. Zu zweit greift ihr euch gegenseitig an.
+7. Gefährdete Spalten hüpfen und die Musik wird schneller. Je nach
+   Spielstufe und Modus bleiben am Rand 0,4 bis 2,2 Sekunden zur Rettung.
+   Tippe zum Vergrößern auf ein kleines Gegnerfeld.
+   Die Zeit läuft weiter.
+8. Mit „Weiter“ deckt ihr nach der Runde die Auszeichnungen auf.
+   „Statistik“ zeigt eure Werte. In Time Attack zählen die Bonuspunkte
+   für den Sieg. Im Battle Royale bleibt der letzte Überlebende Sieger.
+   Wer ausgeschieden ist, erhält je gewertetem Titel fünf Sekunden
+   für die Platzierung. Die Party-Session übernimmt den Endstand.
+
+GALAXY BRAWL
+
+1. Wähle deinen Jäger. Die Lackierung kommt aus dem LANDashboard.
+   Ohne Profilfarbe wird sie automatisch vergeben.
+   Der Host stellt Modus, Startsektor,
+   Zeit, Gegner und Aufholhilfe ein. Allein? Füge mindestens eine KI hinzu.
+2. Fliege mit WASD oder den Pfeiltasten. Oben fliegst du schneller.
+   Meide Minen, Asteroiden und rote Blockaden. Beim Tod ruht deine
+   Strecke bis zum Neustart. Du hast unbegrenzt viele Leben.
+3. Halte Strg links oder die linke Maustaste für Dauerfeuer. Lass bei
+   voller Ladung los. Shift links oder die rechte Maustaste zündet die
+   Spezialwaffe. Die Leertaste löst eine Nova aus.
+4. Sammle goldene Doppelpfeile und bestätige das gewünschte Upgrade mit Enter.
+   Cyansterne geben je eine Nova, magentafarbene Dollarzeichen 350 Punkte.
+   Ein lila Portal bringt dich 180 m voran und überspringt eine Gegnerwelle.
+   Wähle dein Ziel mit Q oder in der Rangliste. Bei voller Leiste löst
+   Backspace einen zufälligen Störangriff aus.
+5. In Survival zählt die Strecke. Die Explosionen unter den
+   Namen zeigen Todesorte. Endless läuft, bis der Host die Runde beendet.
+   Rechts unten kannst du die aktuelle Tastenbelegung aufklappen.
+   Weitere Tipps findest du im Spiel unter Hilfe.
 
 GALOPP BLITZ
 
@@ -130,14 +297,18 @@ Nutzt die Buttons unter euren Figuren oder die Tastatur.
   Person, beim Laufen in Laufrichtung. Es gibt nur ein Exemplar.
 
 Klickt auf die Online-Anzeige, um zu sehen, wer in welchem Spiel ist.
-Die Rauferei hat keinen Einfluss auf die fünf Spiele.
+Die Rauferei hat keinen Einfluss auf die acht Spiele.
 
 EURE TASTEN
 
 Oben auf „Tasten“ oder das Tastatursymbol klicken, Spiel und Feld wählen
 und die gewünschte Taste drücken. Esc bricht die Eingabe ab. Das Plus
 legt eine zweite Taste fest. Mit Entf könnt ihr die zweite Taste löschen.
-„Standard“ setzt nur das ausgewählte Spiel zurück.
+Beim Gamepad könnt ihr auch ohne Controller aus der Liste wählen.
+LS und RS stehen für den linken und rechten Stick. Je nach Spiel könnt
+ihr Menü, Spiel, Zuschauen und Siegerehrung getrennt belegen.
+Castle Carnage und Throne Wars unterstützen das Gamepad im Menü.
+„Standard“ setzt nur den geöffneten Bereich zurück.
 
 Die Belegung bleibt pro Name in diesem Browser für diese Party-Adresse
 gespeichert. Auf dem Handy könnt ihr weiterhin per Touch spielen.
@@ -145,10 +316,28 @@ gespeichert. Auf dem Handy könnt ihr weiterhin per Touch spielen.
 NEU IN DEN SPIELEN
 
 • Kickring hat einen Feldspieler pro Team. Der Torwart spielt automatisch.
+  J schießt, K grätscht. Die Leertaste kann weiterhin beides.
+  Unter F2 → Kickring → Tastatur kannst du die drei Aktionen frei belegen.
+  Unter F2 → Kickring → Gamepad kannst du pro Aktion zwei Tasten oder
+  Stickrichtungen festlegen. „Standard“ stellt die folgende Belegung wieder her.
+  Am Gamepad läufst du mit linkem Stick oder Steuerkreuz. RT/RB sprintet.
+  A schießt mit Ball und grätscht ohne Ball. X schießt, B grätscht.
+  Für den Powerschuss A oder X gedrückt halten. Y zeigt die Rangliste.
+  Der Host wählt mit ↑/↓ die Einstellung und ändert sie mit ←/→.
+  Start gibt den Anpfiff, pausiert und setzt das Spiel fort.
   Unter „Betäubung nach Grätsche“ wählt der Host vor dem Anpfiff
   0,82 s (Standard), 1,3 s oder 1,9 s. Die Dauer gilt für alle Teams.
 • In Jetoni Wars bekommt ihr ab 10 Jetonis Rückstand jeden dritten Einsatz
   zurück, ab 20 jeden zweiten. Der Host kann die Aufholhilfe ausschalten.
+• Unter „Tasten“ → „Jetoni Wars“ → „Gamepad“ kannst du für Spiel,
+  Pechrad und Menü & Shop getrennt je zwei Eingaben pro Aktion wählen.
+  Taste drücken, Stick bewegen oder aus der Liste wählen. „Standard“
+  setzt nur den aktuellen Reiter zurück.
+• Jetoni Wars mit Gamepad (Xbox-Standardbelegung) im aktiven Spielfenster
+  ←/→ oder LB/RB wählt die Bahn, A oder RT wirft ein oder dreht das Rad.
+  Rechter Stick bewegt die Schale. Y schaltet Auto um, X öffnet den Shop,
+  Steuerkreuz ↑ die Kasse, B den Boss. Start zeigt das Menü.
+  Im Menü mit ↑/↓ wählen, mit ←/→ ändern, A bestätigt, B geht zurück.
 • Pro Person wirken bis zu zwei Buffs und zwei Debuffs gleichzeitig.
   Zwischen zwei Hilfen liegen 6 Sekunden, zwischen zwei Angriffen 12.
   Die Pausen gelten für alle Käufer zusammen.

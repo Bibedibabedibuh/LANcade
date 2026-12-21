@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Castle Carnage</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/ui.css">
+<script src="/ui.js" defer></script>
+</head>
+<body class="lc-ui" data-ui="castle">
+<main id="setup" class="lc-setup">
+ <header><h1>Castle <span>Carnage</span><sup>2.0</sup></h1></header>
+ <div id="hall">
+  <section class="frame"><h2 class="lc-heading">Held wählen</h2><div id="roster"></div><div id="identity"></div><div id="guide"></div></section>
+  <section class="frame options">
+   <nav><button id="rules">Schlachtfeld</button><button id="players">Aufstellung</button></nav>
+   <div id="settings"></div>
+   <footer><button id="add">+ KI</button><button class="primary lc-start" id="start">Schlacht beginnen</button></footer>
+  </section>
+ </div>
+</main>
+<main id="match" hidden>
+ <div id="view"><canvas id="world"></canvas><div id="hint"></div><div id="notice"></div></div>
+ <div id="top"></div>
+ <div id="hud">
+  <div id="mapBox"><canvas width="240" height="144" id="mini"></canvas></div>
+  <div id="status"></div><div id="actions"></div><div id="bag"></div>
+ </div>
+ <section id="panel" class="frame" hidden></section>
+ <div id="result" hidden></div>
+</main>
+<div id="toast" hidden></div>
+<div id="tool" hidden></div>
+<script type="module" src="client.js"></script>
+</body></html>

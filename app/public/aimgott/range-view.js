@@ -1,7 +1,5 @@
 import { Yard, ray } from './yard.js'
 import { drawWeapon } from './weapon.js'
-import { neighbor } from './neighbors.js'
-import { weapon } from './geometry.js'
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 export const radiansPerCount=sensitivity=>sensitivity*.022*Math.PI/180
@@ -47,12 +45,13 @@ export class RangeView {
     this.nextShot=this.lastShot
     this.shooting=false
     this.keyboard=false
+    this.gamepad=false
     this.lastCamera=null
     if(!this.yard)this.yard=new Yard(el('camera'))
   }
   get locked(){return document.pointerLockElement===this.canvas}
   get mobile(){return matchMedia('(pointer:coarse)').matches}
-  get firstPerson(){return this.locked||this.keyboard}
+  get firstPerson(){return this.locked||this.keyboard||this.gamepad}
   rotate(dx,dy){
     const scale=1/lv[this.zoom]
     this.yaw=clamp(this.yaw+dx*scale,-.77,.77)
@@ -133,12 +132,13 @@ export class RangeView {
     c.beginPath();c.moveTo(12,0);c.lineTo(-8,-9);c.lineTo(-4,0);c.lineTo(-8,9)
     c.closePath();c.fill();c.stroke();c.restore()
   }
-  draw(state,gun,t,locked,id,spectator){
+  draw(state,gun,t,locked,id,spectator,stick){
     const dt=clamp((t-this.lastTime)/1000,0,.05)
     this.lastTime=t
     const key=k=>Number(this.down.has(k))
     const speed=dt*1.22
     this.rotate((key('right')-key('left'))*speed,(key('down')-key('up'))*speed)
+    if(stick)this.rotate(stick.x*dt,stick.y*dt)
     this.fit()
     const {w,h,f,ctx:c}=this
     if(!w||!h)return
@@ -150,30 +150,10 @@ export class RangeView {
       this.yard.camera.style.transform=transform
       this.lastCamera=transform
     }
-    this.yard.show(state.target,state.stage)
+    this.yard.show(state.target,state.stage,state.map)
+    this.yard.placePlayers(state.players,id,w/h)
     c.clearRect(0,0,w,h)
     this.scopeRadius=Math.min(w,h)*.475
-    if(!this.zoom){
-      // Nearest occupied firing lanes, outside the central line of fire.
-      const buddies=state.players.filter(p=>p.id!==id&&!p.dnf).slice(0,2)
-      const key=buddies.map(p=>p.id+weapon(state.stage,p.side)).join('/')
-      if(this.lastRow!==key){
-        this.lastRow=key
-        this.others=buddies.map((p,i)=>neighbor(p.side,weapon(state.stage,p.side),i))
-      }
-      this.others.forEach((img,i)=>{
-        c.save()
-        if(i){c.translate(w,0);c.scale(-1,1)}
-        const height=Math.min(h*.60,w*.52)
-        const edge=clamp(.16+this.yaw*(i?1:-1)*.7,-.02,.31)
-        // On narrow screens the two end lanes overlap the aiming area. Keep
-        // their silhouettes below the lowest possible plate in a direct view.
-        const y=this.firstPerson&&w>h*1.55?h*.5-height*.22-this.pitch*f:
-          h*.5+f*(state.stage===1?.18:state.stage===2?.071:.032)
-        c.drawImage(img,w*edge-height*.864,y,height*.864,height)
-        c.restore()
-      })
-    }
     if(!this.zoom&&!spectator){
       c.save()
       if(!this.firstPerson)c.translate(0,h*.085)

@@ -11,11 +11,54 @@ using Microsoft.Web.WebView2.WinForms;
 // The Node process owns the server and the write end of our lifetime pipe.
 // No native objects or message handlers are exposed to the game pages.
 sealed class Desktop : Form {
+    static readonly string AppTitle = "LANcade v" + typeof(Desktop).Assembly.GetName().Version.ToString(3);
     readonly WebView2 view = new WebView2();
     readonly Uri home;
     readonly string profile;
     FormWindowState previousState;
     Rectangle previousBounds;
+    readonly System.Windows.Forms.Timer mouseTimer = new System.Windows.Forms.Timer { Interval = 100 };
+    bool checkingMouse, mouseClipped;
+    int mouseGeneration, waitingTicks;
+
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    void ReleaseMouse() {
+        mouseGeneration++;
+        if (!mouseClipped) return;
+        System.Windows.Forms.Cursor.Clip = Rectangle.Empty;
+        mouseClipped = false;
+    }
+
+    // Read only a boolean. Pages cannot supply screen coordinates or call
+    // native code. Never pull the pointer back from another app or monitor.
+    async void CheckMouse(object sender, EventArgs args) {
+        if (GetForegroundWindow() != Handle || !view.ContainsFocus || WindowState == FormWindowState.Minimized ||
+            view.Source == null || !view.Source.Query.Contains("spiel=")) {
+            ReleaseMouse();
+            return;
+        }
+        if (checkingMouse) {
+            if (++waitingTicks >= 5) ReleaseMouse();
+            return;
+        }
+        checkingMouse = true;
+        waitingTicks = 0;
+        int generation = mouseGeneration;
+        try {
+            string active = await view.CoreWebView2.ExecuteScriptAsync("window.PARTY?.mouse?.confined === true");
+            if (IsDisposed || generation != mouseGeneration) return;
+            Rectangle bounds = Rectangle.Intersect(view.RectangleToScreen(view.ClientRectangle), SystemInformation.VirtualScreen);
+            if (active != "true" || GetForegroundWindow() != Handle || !view.ContainsFocus ||
+                !bounds.Contains(System.Windows.Forms.Cursor.Position)) {
+                ReleaseMouse();
+            } else if (!mouseClipped || System.Windows.Forms.Cursor.Clip != bounds) {
+                System.Windows.Forms.Cursor.Clip = bounds;
+                mouseClipped = true;
+            }
+        } catch (InvalidOperationException) { ReleaseMouse(); }
+          catch (COMException) { ReleaseMouse(); }
+        finally { checkingMouse = false; }
+    }
 
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
@@ -40,7 +83,7 @@ sealed class Desktop : Form {
         home = new Uri("http://127.0.0.1:" + port + "/");
         profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                "LANcade", test ? "WebView2-Test" : "WebView2");
-        Text = "LANcade · Server startet …";
+        Text = AppTitle + " · Server startet …";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(9,12,24);
         StartPosition = FormStartPosition.CenterScreen;
@@ -53,6 +96,11 @@ sealed class Desktop : Form {
         view.Dock = DockStyle.Fill;
         view.DefaultBackgroundColor = BackColor;
         Controls.Add(view);
+        mouseTimer.Tick += CheckMouse;
+        Deactivate += (s,e) => ReleaseMouse();
+        Resize += (s,e) => ReleaseMouse();
+        Move += (s,e) => ReleaseMouse();
+        FormClosed += (s,e) => { mouseTimer.Dispose(); ReleaseMouse(); };
         Shown += Start;
     }
 
@@ -98,6 +146,35 @@ sealed class Desktop : Form {
             a[0] == 172 && a[1] >= 16 && a[1] <= 31 || a[0] == 169 && a[1] == 254);
     }
 
+    int loginRequest;
+    void OpenDashboard(string url) {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(url ?? "",
+            @"\Ahttps://lanparty\.dg-media\.com/\?login#lancade=[a-f0-9]{32}\z")) return;
+        try {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        } catch (System.ComponentModel.Win32Exception) {
+            MessageBox.Show(this, "Browser konnte nicht starten. Bitte den QR-Code mit dem Handy scannen.", "LANcade");
+        }
+    }
+
+    // The click precedes the server's one-time login URL. Only a user-initiated
+    // request can arm this short wait. Closing the dialog or navigating cancels it.
+    async void WaitForDashboard(int request) {
+        try {
+            for (int i = 0; i < 50; i++) {
+                await System.Threading.Tasks.Task.Delay(150);
+                if (IsDisposed || request != loginRequest) return;
+                string result = await view.CoreWebView2.ExecuteScriptAsync(
+                    "document.querySelector('#dashboardDialog[open][data-login]') ? document.getElementById('loginBrowser').getAttribute('href') || '' : null");
+                if (IsDisposed || request != loginRequest || result == "null") return;
+                if (result == "\"\"") continue;
+                OpenDashboard(result.Trim('"'));
+                return;
+            }
+        } catch (InvalidOperationException) {}
+          catch (COMException) {}
+    }
+
     async void Start(object sender, EventArgs args) {
         int dark = 1;
         DwmSetWindowAttribute(Handle, 20, ref dark, 4);
@@ -114,31 +191,33 @@ sealed class Desktop : Form {
             web.Settings.IsWebMessageEnabled = false;
             web.Settings.AreDefaultContextMenusEnabled = false;
             web.Settings.IsZoomControlEnabled = false;
-            web.NavigationStarting += (s,e) => { if (!Allowed(e.Uri)) e.Cancel = true; };
+            web.NavigationStarting += (s,e) => { loginRequest++; ReleaseMouse(); if (!Allowed(e.Uri)) e.Cancel = true; };
             web.NewWindowRequested += (s,e) => {
                 e.Handled = true;
-                if (!e.IsUserInitiated || !System.Text.RegularExpressions.Regex.IsMatch(e.Uri ?? "",
-                    @"\Ahttps://lanparty\.dg-media\.com/\?login#lancade=[a-f0-9]{32}\z")) return;
-                try {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri) { UseShellExecute = true });
-                } catch (System.ComponentModel.Win32Exception) {
-                    MessageBox.Show(this, "Browser konnte nicht starten. Bitte den QR-Code mit dem Handy scannen.", "LANcade");
-                }
+                if (!e.IsUserInitiated) return;
+                loginRequest++;
+                if (view.Source != null && e.Uri == view.Source.GetLeftPart(UriPartial.Authority) + "/#lancade-login")
+                    WaitForDashboard(loginRequest);
+                else OpenDashboard(e.Uri);
             };
             web.DownloadStarting += (s,e) => { e.Cancel = true; };
             web.ContainsFullScreenElementChanged += (s,e) => FullScreen(web.ContainsFullScreenElement);
             web.DocumentTitleChanged += (s,e) => {
-                Text = view.Source != null && view.Source.Host != home.Host
-                    ? "LANcade · Gast bei " + view.Source.Authority + "  ·  Eigene Party mit Alt+Pos1"
-                    : web.DocumentTitle;
+                if (view.Source != null && view.Source.Host != home.Host) {
+                    Text = AppTitle + " · Gast bei " + view.Source.Authority + "  ·  Eigene Party mit Alt+Pos1";
+                } else {
+                    Text = web.DocumentTitle == "LANcade · Party-Lobby" ? AppTitle + " · Party-Lobby" : web.DocumentTitle;
+                }
             };
             view.KeyDown += (s,e) => {
+                if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.F2) ReleaseMouse();
                 if (e.Alt && e.KeyCode == Keys.Home) { e.Handled = true; web.Navigate(home.AbsoluteUri); }
             };
             await web.AddScriptToExecuteOnDocumentCreatedAsync(
+                "if (window === top) window.LANcadeWindow = true;" +
                 "if (window === top && location.origin === '" + home.GetLeftPart(UriPartial.Authority) +
                 "') window.LANcadeDesktop = true;");
-            if (!IsDisposed) web.Navigate(home.AbsoluteUri);
+            if (!IsDisposed) { mouseTimer.Start(); web.Navigate(home.AbsoluteUri); }
         } catch (Exception ex) {
             if (IsDisposed) return;
             Environment.ExitCode = 1;

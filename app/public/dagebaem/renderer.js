@@ -344,6 +344,7 @@ export function renderArena(ctx, state = {}, options = {}) {
       const yy = y - z - (player.fighterId === "bear" ? 153 : 128) * s;
       const teamColor =
         state.mode === "teams" ? TEAM_COLORS[player.teamId] : null;
+      const profileColor = globalThis.parent?.PARTY?.playerColor?.(player.id);
       const label =
         (teamColor ? TEAM_NAMES[player.teamId] + " · " : "") +
         (player.name || p.name).slice(0, 12);
@@ -353,7 +354,7 @@ export function renderArena(ctx, state = {}, options = {}) {
       ctx.fillStyle = "#11191c";
       ctx.fillText(label, x, yy - 4 * s);
       ctx.fillStyle =
-        teamColor || (player.id === options.localId ? "#fff0aa" : "#f2eddb");
+        teamColor || (profileColor && parent.PARTY.playerInk(profileColor)) || (player.id === options.localId ? "#fff0aa" : "#f2eddb");
       ctx.strokeStyle = "#172023";
       ctx.lineWidth = 2.5 * s;
       ctx.strokeText(label, x, yy - 5 * s);
@@ -365,7 +366,7 @@ export function renderArena(ctx, state = {}, options = {}) {
         yy + s,
         42 * s * Math.max(0, player.hp / (player.maxHp || 100)),
         3 * s,
-        teamColor || (player.id === options.localId ? "#edcc67" : p.color),
+        teamColor || profileColor || (player.id === options.localId ? "#edcc67" : p.color),
       );
       if (player.id === options.localId) {
         poly(

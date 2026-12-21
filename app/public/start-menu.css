@@ -1,0 +1,111 @@
+@import url("/ui-tokens.css");
+
+/* Shared pre-game controls. Keep the artwork, preview and playing surface local. */
+.lc-ui[data-ui] .lc-setup {
+  --lc-field-height:36px;
+  --lc-start-height:48px;
+  --lc-heading-size:clamp(23px,2vw,28px);
+  font-family:var(--lc-body);
+  color:var(--lc-ink);
+  scrollbar-color:#526084 #0f1526;
+}
+.lc-ui[data-ui] .lc-setup :is(.lc-heading,#body.lc-setup>h2) {
+  font:800 var(--lc-heading-size)/1.08 var(--lc-display);
+  text-align:left;text-transform:uppercase;letter-spacing:.025em;
+  color:var(--lc-ink);text-shadow:none;
+  padding-inline-start:12px;border-inline-start:4px solid var(--lc-mint);
+}
+.lc-ui[data-ui] .lc-setup :is(.eyebrow,.setup-heading .eyebrow,#setup>.label,.field-label,#lobby .label) {
+  font:700 14px/1.2 var(--lc-display);text-transform:uppercase;letter-spacing:.08em;color:var(--lc-muted)
+}
+.lc-ui[data-ui] .lc-setup :is(.lc-count,#seats.lc-count,#count.lc-count) {
+  display:inline-block;padding:3px 8px;white-space:nowrap;vertical-align:middle;
+  font:700 15px/1.05 var(--lc-body);font-variant-numeric:tabular-nums;letter-spacing:0;
+  color:var(--lc-mint);background:#173740;border:1px solid #326260;border-radius:8px;
+}
+.lc-ui[data-ui] .lc-setup :is(label,#settings label,.hint,.note) {
+  font-family:var(--lc-body);color:var(--lc-muted);text-shadow:none
+}
+.lc-ui[data-ui] .lc-setup :is(select,input[type=text],input[type=number]) {
+  box-sizing:border-box;min-width:0;max-width:100%;
+  color:var(--lc-ink);background:#0e1529;border:1px solid var(--lc-edge);
+  border-radius:var(--lc-control);font:600 15px/1.2 var(--lc-body);
+  padding-inline:8px
+}
+.lc-ui[data-ui] .lc-setup :is(#settings,#visionSettings,#botTools,#botSetup,#botControls,.settings,.cash-setting,#playSettings,#bots) select,
+.lc-ui[data-ui] .lc-setup :is(#addBot,#add,#fillBots,#fill,#bot,#invite,#listen,#manage,#practice.full) {
+  min-height:var(--lc-field-height);font-size:15px
+}
+.lc-ui[data-ui] .lc-setup :is(#players .line,#pilots .person,#roster .who,#riders li,#seats .seat) {
+  border-radius:var(--lc-control);background-color:#1d2943;
+  box-shadow:inset 0 0 0 1px #ffffff12;font:600 15px/1.2 var(--lc-body)
+}
+.lc-ui[data-ui] .lc-setup :is(#players .mine,#riders .self,#roster .me) {
+  background-color:#14383e;box-shadow:inset 0 0 0 1px #42776d
+}
+.lc-ui[data-ui] .lc-setup :is(.choices,.steps,.segmented,#modes,#rules,#ships,#roster,.choice,nav) button:is(.active,.on,.selected,[aria-pressed=true]) {
+  border-color:var(--lc-mint);box-shadow:inset 0 0 0 1px var(--lc-mint)
+}
+.lc-ui[data-ui] .lc-setup button.lc-start:is(#start,#playBtn,#lobby):not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  min-height:var(--lc-start-height);box-sizing:border-box;padding:9px 16px;
+  font:800 19px/1.1 var(--lc-display);letter-spacing:.035em;text-transform:uppercase;
+  color:#092431;background:var(--lc-mint);border:1px solid var(--lc-mint);border-radius:var(--lc-control);
+  text-shadow:none;box-shadow:0 3px 0 #070b1880;
+  &:enabled {cursor:pointer}
+  &:enabled:hover {filter:brightness(1.12)}
+  &:enabled:active {transform:translateY(1px)}
+  &:disabled {opacity:.55;cursor:default;box-shadow:none}
+}
+.lc-ui[data-ui] .lc-setup button.lc-start:enabled::before {
+  content:"";width:.65em;height:.8em;background:currentColor;flex:none;
+  clip-path:polygon(0 0,100% 50%,0 100%)
+}
+.lc-ui[data-ui] .lc-setup button.lc-start::after,
+.lc-ui[data-ui] .lc-setup button.lc-start>svg,
+.lc-ui[data-ui=dagebaem] .lc-setup #playBtn>span:only-child {display:none}
+.lc-ui[data-ui] .lc-setup :is(button,input,select):focus-visible {
+  outline:3px solid white;outline-offset:2px
+}
+.lc-ui[data-ui] .lc-setup :is(#waiting,#hint,#ready,#startNote):not(:empty) {
+  font:600 14px/1.25 var(--lc-body);letter-spacing:0;color:var(--lc-muted)
+}
+
+/* The board and artwork remain game-specific, including Throne Wars during play. */
+.lc-ui[data-ui=thronewars].setup main>aside {
+  background:var(--lc-panel);border:1px solid var(--lc-edge);border-radius:var(--lc-radius);box-shadow:var(--lc-shadow)
+}
+.lc-ui[data-ui=thronewars] .lc-setup button:not(.lc-start) {
+  border:1px solid var(--lc-edge);border-radius:var(--lc-control);background:var(--lc-raised);
+  color:var(--lc-ink);font:700 15px var(--lc-body);text-shadow:none
+}
+.lc-ui[data-ui=thronewars] .lc-setup button:is(.on,[aria-pressed=true]) {border-color:var(--lc-mint);color:var(--lc-mint)}
+.lc-ui[data-ui=thronewars] .lc-setup small {color:var(--lc-muted)}
+.lc-ui[data-ui=castle] #setup.lc-setup .frame {outline:none;min-width:0}
+.lc-ui[data-ui=castle] #setup.lc-setup .grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.lc-ui[data-ui=castle] #setup.lc-setup .grid>* {min-width:0}
+.lc-ui[data-ui=castle] #setup.lc-setup #roster {grid-template-columns:repeat(3,minmax(0,1fr))}
+.lc-ui[data-ui=galaxy] #hangar.lc-setup .launch {flex-direction:column;align-items:stretch}
+.lc-ui[data-ui=galaxy] #hangar.lc-setup .person {padding:6px 8px;margin-block:4px}
+.lc-ui[data-ui=dagebaem] .lc-setup .setup-title {padding-bottom:10px;margin-bottom:12px}
+.lc-ui[data-ui=dagebaem] .lc-setup :is(.index-number,.tiny-octagon) {display:none}
+.lc-ui[data-ui=galopp] .lc-setup .eyebrow::after {display:none}
+.lc-ui[data-ui=thronewars] .lc-setup .lc-start {width:100%}
+.lc-ui[data-ui=panic] .lc-setup #playSettings {border-color:var(--lc-edge);background-color:#10172b}
+.lc-ui[data-ui=panic] .lc-setup #playSettings select {background:var(--lc-raised);color:var(--lc-ink);border-color:#445373}
+.lc-ui[data-ui=jetoni] #body.lc-setup:has(.join-logo)>h2 {padding:0;border:0;text-align:center}
+
+@media(max-height:780px),(max-width:680px){
+  .lc-ui[data-ui] .lc-setup {--lc-field-height:32px;--lc-start-height:44px;--lc-heading-size:23px}
+  .lc-ui[data-ui] .lc-setup :is(#settings,#botTools,#botSetup,#botControls,.settings,#playSettings,#bots) select {font-size:14px}
+}
+@media(max-height:520px){
+  .lc-ui[data-ui] .lc-setup {--lc-field-height:29px;--lc-start-height:36px;--lc-heading-size:21px}
+}
+@media(max-width:800px){
+  .lc-ui[data-ui=castle] #setup.lc-setup #hall {width:calc(100% - 24px);grid-template-columns:minmax(0,1fr);gap:12px}
+  .lc-ui[data-ui=castle] #setup.lc-setup .frame {padding:12px}
+  .lc-ui[data-ui=castle] #setup.lc-setup #roster b {font-size:clamp(11px,3.3vw,15px)}
+  .lc-ui[data-ui=castle] #setup.lc-setup .spells span {min-width:0;overflow-wrap:anywhere}
+  .lc-ui[data-ui=castle] #setup.lc-setup header {flex:none}
+}

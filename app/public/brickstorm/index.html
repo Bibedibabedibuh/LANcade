@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRICKSTORM</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="extras.css">
+<script type="module" src="game.js"></script>
+<link rel="stylesheet" href="/ui.css">
+<script src="/ui.js" defer></script>
+</head>
+<body class="lc-ui" data-ui="brickstorm">
+<canvas id="sky" width="480" height="270"></canvas>
+<main class="lc-setup" id="menu" hidden>
+<header><canvas class="logo" width="384" height="75" aria-label="BRICKSTORM"></canvas>
+<div><button id="chooseArena" title="Arena auswählen"><span>Arena · </span><b id="arenaName"></b></button><button class="help">? Regeln</button><button class="sound">♫ Audio</button></div></header>
+<div id="setup">
+<section>
+<button id="settingTips" aria-haspopup="dialog" aria-controls="settingGuide">ⓘ Tipps</button>
+<h2 class="lc-heading">Spielregeln</h2>
+<div class="choices" id="rules">
+<button value="classic" data-tip="Jeder baut auf dem eigenen Feld. Es gibt keine Angriffe, Störreihen oder Extras.">Klassisch</button>
+<button value="battle" data-tip="Räumst du 2, 3 oder 4 Reihen auf einmal ab, schickst du deinem Ziel bei einfacher Stärke 1, 2 oder 4 Störreihen.">Battle</button>
+<button value="storm" data-tip="Wie Battle, zusätzlich gibt es 20 Extras für Angriff und Abwehr. Du startest mit einem Extra und lädst weitere durch gesetzte Steine und volle Reihen auf.">Power-ups</button>
+</div>
+<p id="description"></p>
+<h2 class="lc-heading">Spielziel</h2>
+<div class="choices" id="goal">
+<button value="last" data-tip="Wer zuletzt übrig bleibt, gewinnt. Ohne Sudden Death entscheidet bei Zeitablauf die Punktzahl unter den Überlebenden.">Last Man Standing</button>
+<button value="score" data-tip="Die höchste Punktzahl gewinnt. Wer ausscheidet, behält seine Punkte. Die Runde endet bei Zeitablauf oder wenn alle ausgeschieden sind.">Score Attack</button>
+<button value="team" data-tip="Blau gegen Rot. Das letzte Team im Spiel gewinnt. Bei Zeitablauf zählen zuerst die Überlebenden pro Team, dann die Teampunkte.">Team Battle</button>
+</div>
+<p id="objective"></p>
+<div id="settings">
+<label data-tip="Je höher die Startstufe, desto schneller fallen die Steine. Alle 30 Sekunden und nach jeweils 10 abgeräumten Reihen steigt das Tempo um eine Stufe.">Starttempo<select id="speed"></select></label>
+<label data-tip="So viele Minuten läuft die Uhr pro Runde. Mit Sudden Death beginnt danach die Verlängerung.">Rundendauer<select id="minutes"></select></label>
+<label data-tip="Legt fest, wie viele Siege für die Partie nötig sind. Bei 3 gewinnt, wer zuerst 3 Runden für sich entscheidet.">Gewinnrunden<select id="wins"></select></label>
+<label data-tip="Multipliziert die Zahl der Störreihen pro Angriff. Bei 2× werden aus 2 Reihen 4, maximal sind es 10. In Klassisch gibt es keine Störreihen.">Störreihen<select id="strength"></select></label>
+</div>
+<div id="options">
+<label data-tip="Alle Spieler und Bots bekommen dieselben Steine in derselben Reihenfolge. Angriffe wie Mutation können einzelne Folgen verändern."><input type="checkbox" id="same">Gleiche Folge</label>
+<label data-tip="Jeder Satz enthält die 7 Standardsteine und eine zufällig gewählte von 4 Sonderformen."><input type="checkbox" id="extra">Extraformen</label>
+<label data-tip="Nach dem Abräumen fallen einzelne Quadrate in die Lücken darunter. Entstehen dabei volle Reihen, werden sie sofort abgeräumt und zählen extra."><input type="checkbox" id="chain">Kettenreaktion</label>
+<label data-tip="Die Rundensieger starten danach mit einer Reihe mehr, alle anderen mit einer weniger. Das Handicap bleibt zwischen 0 und 15. Bei Gleichstand aller bleibt es unverändert."><input type="checkbox" id="auto">Auto-Handicap</label>
+<label data-tip="Nach Zeitablauf steigt der unzerstörbare Boden alle 3 Sekunden um eine Reihe, bis nur noch ein Spieler oder Team übrig ist. Bei Score Attack ist diese Option aus."><input type="checkbox" id="sudden">Sudden Death</label>
+</div>
+</section>
+<section id="room">
+<h2 class="lc-heading">Spieler <span class="lc-count" id="count"></span><span class="handicap-title">Handicap</span></h2>
+<p id="handicapInfo">Bei 0 bleibt das Feld leer. Jede Stufe fügt unten eine Reihe mit einer Lücke hinzu.</p>
+<div id="roster"></div>
+<div id="bots"><select id="difficulty" aria-label="KI-Stärke" data-tip="Die Stufe gilt für neu hinzugefügte Bots. Stärkere Bots reagieren schneller und planen ihre Züge genauer."></select><button id="add" data-tip="Fügt einen Bot der gewählten Stufe hinzu. Du kannst seine Stärke später einzeln ändern.">+ KI</button><button id="fill" data-tip="Besetzt alle freien Plätze bis zur Höchstzahl von 12 Spielern mit Bots der gewählten Stufe.">Auffüllen</button></div>
+<div id="join"><button id="invite">Mitspieler einladen</button></div>
+</section>
+</div>
+<footer><span id="waiting"></span><button class="primary lc-start" id="start">Runde starten</button></footer>
+</main>
+<main id="play" hidden>
+<nav><div class="roundInfo"><strong id="mode"></strong><span id="round"></span><div id="counter" hidden role="status"><span></span><i></i></div></div><b id="timer"></b><button id="showRanks" aria-controls="playingRanks">Rangliste</button><button id="watch" hidden>Live</button><button class="help" aria-label="Regeln">?</button><button class="sound">♫ Audio</button><button id="fast" hidden>KI vorspulen</button><button id="abort">Abbruch</button></nav>
+<div id="spectator" hidden>
+<section id="live"><h2>Live-Rangliste</h2><div id="liveRows"></div></section>
+<section id="duel"><h2>Spannendstes Duell</h2><div id="pair"></div></section>
+</div>
+<div id="arena">
+<aside id="playingRanks" hidden><h2>Rangliste</h2><div id="scoreRows"></div><small>R · Reihen &nbsp; A · Angriffe</small></aside>
+<div class="rivals" id="west"></div>
+<aside id="stats">
+<div class="box"><div id="focusName" class="player-name"></div><small>Punkte</small><b id="score"></b><small>Reihen</small><b id="lines"></b><small>Level</small><b id="level"></b><small>Combo</small><b id="combo"></b></div>
+<button data-key="hold" class="box" id="hold">Hold<canvas width="120" height="72"></canvas><kbd></kbd></button>
+<div id="effects"></div>
+</aside>
+<div id="center"><canvas id="field" width="360" height="720"></canvas><div id="banner"></div><div id="notice"></div>
+<div id="aim" hidden>Laser · Spalte antippen</div><div id="callout" hidden></div></div>
+<aside id="preview">
+<div class="box"><small>Vorschau</small><canvas id="next" width="120" height="360"></canvas></div>
+<button id="target" data-key="target"><small>Ziel</small><b class="player-name"></b><span id="cooldown"></span><kbd></kbd></button>
+</aside>
+<div class="rivals" id="east"></div>
+</div>
+<canvas id="trails" aria-hidden="true"></canvas>
+<div id="belt"><div id="slots"><button data-key="slot1"></button><button data-key="slot2"></button><button data-key="slot3"></button></div><progress id="charge" max="6" value="0"></progress></div>
+<div id="pad">
+<button data-key="left">←<kbd></kbd></button><button data-key="down">↓<kbd></kbd></button><button data-key="right">→<kbd></kbd></button>
+<button data-key="ccw">↶<kbd></kbd></button><button data-key="up">↷<kbd></kbd></button><button data-key="drop">Drop<kbd></kbd></button>
+</div>
+</main>
+<div id="results" hidden></div>
+<dialog id="gallery">
+<form method="dialog"><button>Fertig</button></form>
+<h2>Arenen</h2><p>Der Host wählt Kulisse und Musik für alle. Die Regeln bleiben gleich.</p>
+<div id="scenes"></div>
+</dialog>
+<dialog id="audio">
+<form method="dialog"><button>Fertig</button></form><h2>Audio</h2>
+<label>Musik <input type="range" min="0" max="100" id="musicVolume"><output></output></label>
+<label>Effekte <input type="range" min="0" max="100" id="fxVolume"><output></output></label>
+<label>Soundtrack <select id="track"></select></label>
+<p id="nowPlaying"></p>
+<label>Retro-Sprecher <select id="speaker"><option value="">Aus</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
+<label>Stimme <input type="range" min="0" max="100" id="voiceVolume"><output></output></label>
+<p id="speechStatus" hidden></p>
+<button id="testVoice">Probehören</button> <button id="mute">Stummschalten</button>
+</dialog>
+<dialog id="cancel"><h2>Partie abbrechen?</h2><p>Alle kehren zur Spielauswahl von BRICKSTORM zurück.</p><button id="resume">Weiterspielen</button> <button id="stop">Abbrechen</button></dialog>
+<dialog id="settingGuide" aria-labelledby="settingTitle">
+<form method="dialog"><h2 id="settingTitle">Einstellungen</h2><button>Schließen</button></form>
+<dl tabindex="0"></dl>
+</dialog>
+<dialog id="guide">
+<button id="close">Schließen</button><h2>So spielst du</h2>
+<p>Das H neben einem Namen zeigt das Start-Handicap an. H3 bedeutet drei Startreihen. Bei einem leeren Startfeld entfällt der Hinweis.</p>
+<p>Fülle Reihen ohne Lücken. Links und rechts verschieben, ↓ beschleunigt, ↶ und ↷ drehen. Drop lässt den Stein auf seinen Schatten fallen. Mit Hold kannst du einmal pro Stein tauschen. Das Tempo steigt alle 30 Sekunden und alle zehn Reihen.</p>
+<p><b>Aufsetzen</b> · Der Stein pulsiert und wird vor dem Einrasten heller. Du hast eine halbe Sekunde Zeit. Erfolgreiches Verschieben oder Drehen startet die Zeit bis zu 15-mal neu. Sobald der Stein tiefer als zuvor fällt, bekommst du wieder 15 Versuche. Drop setzt ihn sofort fest.</p>
+<p><b>Gamepad</b> · Unter „Deine Tasten“ kannst du für BRICKSTORM „Gamepad“ auswählen und die Belegung ändern. LS und RS stehen für den linken und rechten Stick. Beim Laser wählst du mit Links und Rechts die Spalte, feuerst mit Drop und brichst mit Links drehen ab.</p>
+<details><summary>Deine Gamepad-Belegung</summary><dl id="padGuide"></dl></details>
+<p><b>Gamepad im Menü</b> · <span id="padNavigation"></span></p>
+<p><b>Gamepad beim Zuschauen</b> · <span id="padSpectator"></span></p>
+<p>Bei Kettenreaktionen fallen nach dem Abräumen alle Quadrate einzeln nach. Extraformen ergänzen jeden Satz aus sieben Steinen um eine Zufallsform.</p>
+<p>In Battle und Power-ups treffen Mehrfachreihen dein gelbes Ziel. Klicke ein Feld für die manuelle Wahl, erneut für Automatik. Ein Ausrufezeichen kennzeichnet Angreifer. Getroffene sind drei Sekunden geschützt. Teams greifen nur Gegner an.</p>
+<p>Die Angriffsvorschau zeigt Symbol, Extra, Absender und Restzeit. Du hast bei Extras 1,2 Sekunden für Schild oder Bumerang. Die Taste mit deinem Platz oben blendet die laufende Wertung ein oder aus. Die Tasten zum Spielen bleiben aktiv.</p>
+<p>Konter · In den drei Sekunden vor einem Einschlag wehrt jede volle Reihe eine Störreihe ab. Für einen Perfect Clear räumst du mit einem Stein das ganze Feld ab. Das bringt 1.500 Punkte pro Level.</p>
+<p>Auto-Handicap erhöht das Handicap nach einem Sieg um eine Reihe und senkt es bei allen anderen um eine. Bei Sudden Death steigt der unzerstörbare Boden nach Ablauf der Uhr alle drei Sekunden. In Score Attack bleibt das Zeitlimit bestehen.</p>
+<p>Am Ende deckt ihr mit „Weiter“ die Titel auf. Jeder eindeutige Bestwert erhält einen Titel. Der erste zählt für die Wertung, bei Rückstand auf den Median können zwei weitere Punkte bringen. Bei Last Man Standing und Team Battle geht Überleben vor Punkten.</p>
+<p>Als Zuschauer siehst du die Live-Rangliste und das spannendste Duell. Tippe auf einen Namen, um das einzelne Feld zu verfolgen. „Live“ bringt dich zurück.</p>
+<details id="titleGuide"><summary>Auszeichnungen und Kriterien</summary>
+<div id="titleList"></div>
+<p>Bei Gleichstand entfällt der jeweilige Titel. Für „Pazifist“ zählen Spieler mit mindestens einer Eingabe und einem gesetzten Stein. Mindestens zwei müssen mitmachen und Angriffe müssen möglich sein. Ein Meteoritenschauer zählt als ein Angriff.</p>
+<p>„Dauerbrenner“ zählt die Zeit vom ersten bis zum letzten Abräumen derselben Combo. „Phönix“ zählt die gewonnene Höhe, sobald die obersten fünf Reihen wieder frei sind. „Fotofinish“ vergleicht Platz eins und zwei vor den Boni, wenn Punkte den Einzelsieg entscheiden.</p>
+</details>
+<h2>Power-ups</h2><p>Du startest mit einem Extra. Nach sechs Ladungen füllt sich ein freier Platz. Jeder Stein bringt eine Ladung, jede Reihe zwei weitere. Goldene Extras wirken bei dir, rote beim Ziel.</p>
+<div id="items"></div>
+</dialog>
+<div id="error" hidden></div>
+</body></html>

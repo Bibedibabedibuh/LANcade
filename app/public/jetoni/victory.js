@@ -62,14 +62,14 @@ function celebrateVictory(){
   const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
   const v=victoryScene={canvas,raf:0,timers:[],started:false};
   canvas.setAttribute('aria-hidden','true');
-  canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:8';
+  canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10001';
   let w,h,scale,box;
   v.resize=()=>{
     w=innerWidth;h=innerHeight;
     scale=Math.min(devicePixelRatio||1,2,1600/Math.max(w,h));
     canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
     g.setTransform(scale,0,0,scale,0,0);
-    box=document.querySelector('#overlay:not([hidden]) .modal')?.getBoundingClientRect()
+    box=document.querySelector('.lc-sheet')?.getBoundingClientRect()
   };
   v.visibility=()=>{
     if(document.hidden){if(v.started)stopVictory()}

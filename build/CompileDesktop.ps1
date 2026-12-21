@@ -28,8 +28,8 @@ $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$out\LANcadeHost.exe" `
   "/win32icon:$PSScriptRoot\keyboard.ico" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll `
   "/reference:$out\Microsoft.Web.WebView2.Core.dll" "/reference:$out\Microsoft.Web.WebView2.WinForms.dll" `
-  "$PSScriptRoot\..\windows\Desktop.cs"
+  "$PSScriptRoot\..\windows\Desktop.cs" "$out\Version.cs"
 if ($LASTEXITCODE) { throw 'WebView2 host build failed.' }
 & $compiler /nologo /target:exe /platform:x64 /optimize+ /codepage:65001 "/out:$out\DashboardKey.exe" `
-  /reference:System.Security.dll "$PSScriptRoot\..\windows\DashboardKey.cs"
+  /reference:System.Security.dll "$PSScriptRoot\..\windows\DashboardKey.cs" "$out\Version.cs"
 if ($LASTEXITCODE) { throw 'Dashboard key helper build failed.' }

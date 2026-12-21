@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Throne Wars · Balance-Rechner</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--sand:#f5c875;--mint:#79d4bb;--ink:#f7f1df;--dim:#b3bfc9;--line:#364552;--deep:#0f1921}
+body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 68% 0,#223846,transparent 58%),var(--deep);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1120px,94%);margin:32px auto}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small,b,label,output,p{font-size:.92rem}p,small,footer{color:var(--dim)}p{margin:6px 0 16px}
+h1,h2,.number{font-family:Georgia,serif;font-weight:normal;margin:0}
+h1{font-size:clamp(34px,6vw,58px);letter-spacing:-.03em;line-height:1.15}
+h2{font-size:1.6rem;line-height:1.2}
+.kicker{font-size:.74rem;letter-spacing:.18em;color:var(--sand);font-weight:700;text-transform:uppercase}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:20px 0}
+article{border:1px solid var(--line);border-top:3px solid var(--sand);padding:20px;display:flex;flex-direction:column;background:#16232def;gap:12px}
+article:nth-child(2){border-top-color:var(--mint)}
+label{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;align-items:center}
+output,b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+input{display:block;width:100%;margin:4px 0 0;min-height:24px;accent-color:var(--sand);cursor:pointer}
+select,button{padding:9px 12px;border:1px solid #687c86;background:#1f313e;border-radius:4px;color:var(--ink);font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:var(--sand)}
+.number{font-size:2.1rem;line-height:1.2;color:var(--sand);font-variant-numeric:tabular-nums}
+.value{border-top:1px solid var(--line);margin-top:auto;padding-top:14px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.8rem;color:var(--dim)}
+.legend span::before{content:'';display:inline-block;width:10px;height:10px;margin-right:6px;background:var(--shade)}
+#squares{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
+#squares i{height:11px;background:var(--mint)}
+#squares .post{background:var(--sand)}#squares .empty{background:#32424f}
+#aids{border-top:1px solid var(--line);padding:12px 0 0}
+#bar{height:12px;display:flex;background:#32424f}
+#full{background:var(--mint)}#half{background:#72a2c6}
+details{padding:10px 0 18px;font-size:.9rem;color:var(--dim)}summary{cursor:pointer;color:var(--ink)}
+footer{font-size:.8rem;border-top:1px solid var(--line);padding-top:16px}
+@media(max-width:900px){.board{grid-template-columns:1fr}main{max-width:580px}article{padding:16px}label,select{font-size:16px}}
+</style>
+<main>
+<header>
+<div><div class="kicker">LANcade &nbsp; / &nbsp; Regeltest 01</div><h1>Throne Wars</h1></div>
+<button id="reset" type="button">Beispiel zurücksetzen</button>
+</header>
+<p>Wie viele Wachen kannst du entbehren? Probiere einen Ausfall nach einer verlorenen Schlacht aus.</p>
+<form id="settings">
+<div class="board">
+<article>
+<div class="kicker">01 &nbsp; Versorgung</div>
+<h2>Gebundene Truppen</h2>
+<small>Schloss V · 120 Plätze · Speerträger ohne Forschung</small>
+<div><label for="army">Eigene Soldaten <output id="armyVal"></output></label><input id="army" type="range" min="0" max="120" value="50"></div>
+<div><label for="posts">Außenposten <output id="postsVal"></output></label><input id="posts" type="range" min="0" max="12" value="4"></div>
+<div><label for="guards">Wachen je Posten <output id="guardsVal"></output></label><input id="guards" type="range" min="1" max="8" value="5"></div>
+<div id="squares" aria-hidden="true"></div>
+<div class="legend"><span style="--shade:var(--mint)">Frei</span><span style="--shade:var(--sand)">Wache</span><span style="--shade:#526472">Unbesetzt</span></div>
+<div class="value"><div class="number" id="available"></div><small id="guardtext"></small></div>
+</article>
+<article>
+<div class="kicker">02 &nbsp; Feldschlacht</div>
+<h2>Begrenzte Front</h2>
+<small>Alle freien Soldaten treffen gemeinsam auf einen Gegner. Jede Figur behält ihre Lebenspunkte.</small>
+<div class="row"><span>Ohne Begrenzung</span><b id="raw"></b></div>
+<div id="bar"><div id="full"></div><div id="half"></div></div>
+<div class="legend"><span style="--shade:var(--mint)">Volle Wirkung</span><span style="--shade:#72a2c6">Halbe Wirkung</span></div>
+<p id="fronttext"></p>
+<div class="value"><div class="number" id="effective"></div><small>Angriffskraft in gleich starken Speerträgern. Der Vergleich gilt für ein Gefecht gegen Truppen.</small></div>
+</article>
+<article>
+<div class="kicker">03 &nbsp; Wiederaufbau</div>
+<h2>Landwehr</h2>
+<small>Duell nach Minute zwei · gleiche Burgpunkte · drei eigene Speerträger gerade gefallen</small>
+<div><label for="enemy">Feindliche Soldaten <output id="enemyVal"></output></label><input id="enemy" type="range" min="1" max="120" value="100"></div>
+<div><label for="income">Relativer Ertrag <output id="incomeVal"></output></label><input id="income" type="range" min="0" max="150" value="60" step="5"></div>
+<label for="mode">Hilfe<select id="mode"><option value="off">Aus</option><option value="light">Leicht</option><option value="normal" selected>Normal</option><option value="strong">Stark</option></select></label>
+<div id="aids" class="row"><span>Eigene Stärke</span><b id="strength"></b></div>
+<div class="value"><div class="number" id="discount"></div><small id="order"></small></div>
+</article>
+</div>
+</form>
+<div role="status" id="summary"></div>
+<details><summary>Wie wird gerechnet?</summary>
+<p>Gold im Lager spielt keine Rolle. Die Landwehr gewichtet alle eigenen Einheiten einschließlich Wachen mit 60 %, die Erträge der letzten Minute mit 25 % und die verbliebenen Burgpunkte mit 15 %. Die Zahl der Wachen verändert den Ertrag hier nicht automatisch. So kannst du beide Effekte getrennt prüfen.</p>
+<p>Unter 90 % relativer Stärke wächst der Rabatt gleichmäßig bis zum Höchstwert bei 40 %. Er gilt nur für verlorene Standardtruppen desselben Typs. Die Einstellung „Aus“ lässt Frontbreite und Besatzungspflicht bestehen. Die Zeitangabe setzt eine freie Ausbildungsreihe voraus. Drei hier gezeigte Ersatzaufträge werden zum selben Zeitpunkt bestellt.</p>
+</details>
+<footer><span>Throne Wars · Konzept 1.0</span><span>Modellrechnung für eine einzelne Situation</span></footer>
+</main>
+<script src="balance.js"></script>
+<script>
+const B = window.ThroneBalance;
+const byId=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
+const put=(id,t)=>byId(id).textContent=t;
+function update(){
+  const n=+byId('army').value;
+  byId('guards').max=Math.max(1,Math.min(n,8));
+  const guard=+byId('guards').value;
+  byId('posts').max=Math.min(12,Math.floor(n/guard));
+  const posts=+byId('posts').value, income=+byId('income').value;
+  for(const key of ['army','enemy','guards','posts','income']) put(key+'Val',byId(key).value+(key==='income'?' %':''));
+  const cap=B.capacity(5), {held,home,vacant}=B.deployment({standing:n,posts:Array(posts).fill(guard),cap});
+  byId('squares').innerHTML=Array.from({length:cap},(_,i)=>'<i class="'+(i<home?'free':i<n?'post':'empty')+'"></i>').join('');
+  put('available',home+' verfügbar');
+  put('guardtext',held+' an Außenposten, '+vacant+' freie Plätze. Die Zahl der Posten ist auf die verfügbaren Wachen begrenzt.');
+  const front=B.frontage(home);
+  put('raw',home);
+  byId('full').style.width=100*Math.min(10,home)/(home||1)+'%';
+  byId('half').style.width=50*Math.max(0,home-10)/(home||1)+'%';
+  put('fronttext',home>10?'Zehn Soldaten kämpfen mit voller Wirkung. Die übrigen '+(home-10)+' tragen die Hälfte bei. Der graue Teil zeigt den entfallenden Schaden.':'Bis zu zehn Soldaten können ihre volle Angriffskraft einsetzen.');
+  put('effective',fmt(front.effective));
+  const result=B.relief({army:n,income,castle:450},[{army:+byId('enemy').value,income:100,castle:450}],byId('mode').value);
+  put('strength',fmt(result.strength*100)+' %');
+  put('discount',fmt(result.discount*100)+' % Rabatt');
+  const aid=new B.Landwehr(), count=Math.min(3,vacant);
+  let gold=0,time=0;
+  for(let i=0;i<count;i++){
+    aid.casualty('spears',150);
+    const order=aid.reserve(i,'spears',151,cap,result.discount);
+    time+=order.seconds;gold+=order.cost[0];
+  }
+  put('order',count?count+' Ersatzaufträge · '+fmt(gold)+' Gold, '+fmt(time)+' s. Regulär '+4*count+' Gold, '+4*count+' s.':'Kein Platz für Ersatz. Die Ansprüche verfallen nach 90 Sekunden.');
+  put('summary',held+' gebunden · '+home+' im Feld · '+fmt(front.effective)+' effektive Angriffsstärke · '+fmt(count*4-time)+' s Zeitgewinn beim Ersatz.');
+}
+byId('settings').addEventListener('input',update);
+byId('reset').addEventListener('click',()=>{byId('guards').max=8;byId('posts').max=12;byId('settings').reset();update()});
+update();
+</script>
+</html>

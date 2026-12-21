@@ -1,3 +1,4 @@
+import {Presentation,honors} from '../../presentation.mjs'
 // Keep the supplied Finale simulation private. Only the shared LANcade
 // HTTP/WebSocket server has a network endpoint. Every player uses the party
 // session and receives only their own frames through a server-assigned channel.
@@ -44,16 +45,22 @@ function command(raw){
     input[k]=msg[k]
   }
   if(msg.cmd==='buy'&&typeof msg.item==='string'&&/^[a-z]{1,14}$/.test(msg.item))input.item=msg.item
-  if(msg.cmd==='remove'&&typeof msg.name==='string'&&msg.name.length<=14)input.name=msg.name
+  if(msg.cmd==='remove'&&typeof msg.name==='string'&&msg.name.length<=64)input.name=msg.name
   return {input,ack:Number.isSafeInteger(msg.idRequest)?msg.idRequest:null}
 }
 
 export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,session=false,onResult,onSingleResult}){
+  const podium=new Presentation(session)
+  const finalFrames=new Map()
+  function publish(){
+    for(const [ws,frame] of finalFrames)if(ws.readyState===1)ws.send(JSON.stringify({...frame,report:podium.snapshot()}))
+  }
   const worker=launch()
   const channels=new Map(),clients=new Map()
   let serial=0,stopped=false,exited=false,received=false,reported=false
-  let status={phase:'lobby',count:1,names:[host.name],max:12,spectate:false,training:!session}
+  let status={phase:'lobby',count:1,names:[host.name],portraitKeys:[host.portraitKey],max:12,spectate:false,training:!session}
   function close(){
+    podium.stop()
     if(stopped)return
     stopped=true
     clearTimeout(deadline)
@@ -81,6 +88,7 @@ export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,sess
     if(key==='B'){
       let ids
       try{ids=JSON.parse(payload)}catch{return fail()}
+      podium.stop();finalFrames.clear()
       reported=false
       onStart?.(ids)
       return
@@ -110,6 +118,17 @@ export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,sess
     if(ws?.readyState!==1)return
     // Close slow connections instead of silently losing financial events.
     if(ws.bufferedAmount>512*1024)return ws.terminate()
+    if(payload.includes('"mode":"done"')){
+      const frame=JSON.parse(payload)
+      if(frame.players){
+        if(!podium.snapshot())podium.begin(frame.players.length,honors(frame.players,[
+          ['inserted','Dauerspieler','Meiste Einwürfe'],['netGifts','Glückspilz','Höchster Geschenküberschuss']
+        ]),publish)
+        finalFrames.set(ws,frame)
+        ws.send(JSON.stringify({...frame,report:podium.snapshot()}))
+        return
+      }
+    }else if(finalFrames.size){podium.stop();finalFrames.clear()}
     ws.send(payload)
   })
   function post(message){
@@ -117,25 +136,45 @@ export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,sess
     if(worker.stdin.writableLength>512*1024)return fail()
     worker.stdin.write(JSON.stringify(message)+'\n')
   }
-  post({op:'init',id:host.id,name:host.name,session})
-  function connect(ws,{id,name}){
+  post({op:'init',id:host.id,name:host.name,portraitKey:host.portraitKey,session})
+  function watch(ws){
+    if(stopped||channels.size>=64)return ws.close(4001)
+    const channel=++serial,id='viewer-'+channel
+    channels.set(channel,ws)
+    post({op:'watch',id,channel})
+    ws.once('close',()=>{
+      finalFrames.delete(ws)
+      channels.delete(channel)
+      post({op:'disconnect',id,channel})
+    })
+  }
+  function connect(ws,{id,name,portraitKey}){
     if(stopped||(!clients.has(id)&&clients.size>=32))return ws.close(4001)
     const old=clients.get(id)
     if(old){channels.get(old)?.close(4002);channels.delete(old)}
     const channel=++serial
     clients.set(id,channel);channels.set(channel,ws)
-    post({op:'connect',id,name,channel})
+    post({op:'connect',id,name,channel,portraitKey})
     let at=performance.now(),count=0
     ws.on('message',raw=>{
       if(clients.get(id)!==channel||ws.readyState!==1)return
       const now=performance.now()
       if(now-at>=1000){count=0;at=now}
       if(++count>100)return ws.terminate()
+      if(finalFrames.has(ws)&&raw.length<=1024){
+        let msg
+        try{msg=JSON.parse(raw.toString())}catch{return}
+        if(['nextAward','skipReport','finishReport'].includes(msg?.type)){
+          podium.handle(msg,id===host.id)
+          return
+        }
+      }
       const action=command(raw)
       if(id===host.id&&['start','restart'].includes(action?.input.cmd)&&beforeStart)return beforeStart(ws,()=>post({op:'command',id,channel,...action}))
       if(action)post({op:'command',id,channel,...action})
     })
     ws.once('close',()=>{
+      finalFrames.delete(ws)
       if(clients.get(id)!==channel)return
       channels.delete(channel);clients.delete(id)
       post({op:'disconnect',id,channel})
@@ -147,6 +186,6 @@ export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,sess
     post({op:'leave',id})
   }
   function updateUser({id,name}){post({op:'profile',id,name})}
-  return {status:()=>status,connect,leave,close,updateUser}
+  return {presentationDone:podium.finished,status:()=>status,watch,connect,leave,close,updateUser}
 }
 

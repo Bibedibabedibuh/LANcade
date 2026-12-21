@@ -1,6 +1,7 @@
 function modal(id,title,html){
   if(mustSpin()&&id!=='duel')return;
   $('app').inert=id!=='purchase';
+  $('body').classList.toggle('lc-setup',id==='lobby'||id==='join');
   shown=id;$('body').innerHTML='<h2>'+title+'</h2>'+html;$('overlay').hidden=false;$('close').hidden=id==='join';
   $('body').parentNode.scrollTop=0
 }
@@ -16,26 +17,43 @@ function joinPage(){
     '<p>'+info+'</p>'+
     (canJoin?'<button id="enter" class="full pink">Als '+esc(party.name)+' beitreten</button>':'')+
     '<button id="returnParty" class="full">Zur Party-Lobby</button>');
+  if(canJoin)party.portrait($('enter'),party.id);
   on('enter',()=>request('join'));
   on('returnParty',()=>party.back())
 }
-function invite(){
+function renderWaiting(players){
+  const el=$('waiting')
+  const key=JSON.stringify(players.map(p=>[p.partyId,p.name,p.online]))
+  if(el.dataset.roster===key)return
+  el.dataset.roster=key
+  el.replaceChildren()
+  players.forEach((p,i)=>{
+    const label=document.createElement('span')
+    label.textContent=p.name+(p.online?'':' (offline)')
+    party.portrait(label,p.partyId)
+    if(i)el.append(' · ')
+    el.append(label)
+  })
+}
+function showLobby(){
   if(!S?.players)return;
   const admin=host(),waiting=mode==='lobby',config=admin&&mode!=='run';
-  const address='<button id="partyInvite" aria-label="Einladung öffnen"><img id="qr" alt="QR-Code zu Jetoni Wars" hidden><span id="partyLink"></span></button>';
-  modal('invite',waiting?'Jetoni-Lobby':'Jetoni Wars',address+
-    (waiting?'<div class="card" id="waiting">'+S.players.map(p=>esc(p.name)).join(' · ')+'</div>':'')+
+  modal('lobby',waiting?'Jetoni-Lobby':'Jetoni Wars',
+    (waiting?'<div class="card" id="waiting"></div>':'')+
     (config?'<div class="settings"><label>Rundendauer<input id="mins" type="text" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="timeHint" placeholder="20min oder 1h" value="'+durationLabel(S.minutes)+'"></label><div class="time-options"><button data-time="20min">20 min</button><button data-time="1h">1 h</button></div></div><small id="timeHint" aria-live="polite"></small>':'')+
     (config?'<div class="cash-setting"><label for="startCash">Start-Jetonis<small>1–50 pro Person</small></label><div><button id="cashLess" aria-label="Ein Jetoni weniger">−</button><input id="startCash" type="number" inputmode="numeric" min="1" max="50" step="1" value="'+S.startCash+'" required><button id="cashMore" aria-label="Ein Jetoni mehr">+</button></div></div>':'<p><b>'+roundTerms()+'</b></p>')+
     (config?'<label class="catch-setting"><input type="checkbox" id="rubberBand" '+(S.rubberBand?'checked':'')+'><span><b>Aufholhilfe</b><small>Ab 10 Jetonis Rückstand bekommst du jeden dritten Einsatz zurück, ab 20 jeden zweiten.</small></span></label>':'')+
-    (config?waiting?'<button class="full pink" id="start" '+(S.players.length<2?'disabled':'')+'>Runde starten</button><button id="manage" class="full">Plätze verwalten</button>':'<p>Der erste Beitritt beendet das Training und öffnet die Lobby.</p><button class="full pink" id="lobby">Lobby öffnen</button>':waiting?'<p>Der Host startet die Runde.</p>':mode==='run'?'<p>Neue Spieler können in der nächsten Lobby beitreten.</p>':'')+
-    (admin&&waiting?'<button id="practice" class="full">Training mit Bots</button>':waiting?'<button id="leave" class="full">Zur Party-Lobby</button>':''));
+    (config?waiting?'<button class="full pink lc-start" id="start" '+(S.players.length<2?'disabled':'')+'>Runde starten</button><button id="manage" class="full">Plätze verwalten</button>':'<p>Der erste Beitritt beendet das Training und öffnet die Lobby.</p><button class="full pink lc-start" id="lobby">Lobby öffnen</button>':waiting?'<p>Der Host startet die Runde.</p>':mode==='run'?'<p>Neue Spieler können in der nächsten Lobby beitreten.</p>':'')+
+    (admin&&waiting&&!party.session?'<button id="practice" class="full">Training mit Bots</button>':waiting&&!admin?'<button id="leave" class="full">Zur Party-Lobby</button>':''));
   on('leave',()=>request('quit'));
-  updateInvite(true);
-  on('partyInvite',()=>party.invite());
+  if(waiting)renderWaiting(S.players);
   if(config)setupDuration();
   on('practice',()=>{
-    if(S.players.length===1||confirm('Training starten? Die anderen Personen verlassen diese Spielrunde.'))request('demo')
+    if(S.players.length===1)return request('demo');
+    modal('practice','Training starten?','<p>Die anderen Personen verlassen diese Spielrunde.</p>'+
+      '<button class="full" id="back">Abbrechen</button><button class="full pink" id="confirmPractice">Training starten</button>');
+    on('back',showLobby);
+    on('confirmPractice',()=>request('demo'))
   });
   on('manage',manage)
 }
@@ -44,9 +62,9 @@ function manage(){
   modal('manage','Plätze freigeben',S.players.slice(1).map(p=>'<button class="full" data-kick="'+p.id+'">'+esc(p.name)+' entfernen</button>').join('')+'<button id="back" class="full">Zurück</button>');
   document.querySelectorAll('[data-kick]').forEach(b=>{
     const target=+b.dataset.kick;
-    b.onclick=()=>request('remove',{target,name:seats[target]},invite)
+    b.onclick=()=>request('remove',{target,name:seats[target]},showLobby)
   });
-  on('back',invite)
+  on('back',showLobby)
 }
 function bank(){
   const li=S.notes.map(n=>{
@@ -125,6 +143,7 @@ function ask(cmd,recipient){
 function help(){
   const key=id=>'<b>'+esc(jetoniKeyLabel(id))+'</b>'
   modal('help','So geht’s','<p>Tippe auf eine Bahn, um einen Jetoni zu werfen. Die Lampen zeigen, wie viele Plätze im Fallraster belegt sind. Normal sind es drei. Auto wirft nüchtern alle 1,85 Sekunden, auch im Hintergrund.</p>'+
+    jetoniPadGuide()+
     '<div class="card">'+key('left')+' und '+key('right')+' · Bahn wählen<br>'+key('drop')+' · einwerfen<br>'+[1,2,3,4,5].map(i=>key('slot'+i)).join(', ')+' · direkt werfen<br>'+key('trayLeft')+' und '+key('trayRight')+' · Fangschale bewegen<br>'+key('spin')+' oder Einwurftaste · Glücksrad</div>'+
     '<p>Die Tasten funktionieren auch beim Einkaufen. Ein Klick auf die Bahn übernimmt wieder die Maussteuerung.</p><p><b>Grün zahlt, Rot schluckt!</b> Ziehe die Fangschale oder tippe unten auf die Kante. Sie bleibt 2,5 Sekunden dort. Münzen können sich übereinander schieben. Beim ersten Bumper-Treffer fliegt ein Jetoni mit 4 % Wahrscheinlichkeit zur Nachbarseite, wenn dort Platz ist.</p>'+
     '<p><b>Aufholhilfe</b> · Bei 10 Jetonis Rückstand auf die Spitze gibt es jeden dritten Einsatz zurück, ab 20 jeden zweiten. Offene Kredite zählen mit. Geschenke lösen keinen künstlichen Rückstand aus. Der Host kann die Hilfe vor der Runde ausschalten. Im Training bleibt sie aus.</p>'+
@@ -133,8 +152,8 @@ function help(){
     '<p><b>Don Jetoni</b> · '+mafiaRules+'</p><p><b>Gemeinsamer Jackpot</b> · Start bei 20. Jeder zehnte Einwurf erhöht ihn um 1. Wer den geheimen Einwurf zwischen 68 und 165 macht, gewinnt den ganzen Topf.</p><p><b>Shop</b> · Artikel wählen, dann Empfänger antippen. Bier und Whiskey bremsen und verkleinern das Raster. Der Pegel sinkt alle 0,9 Sekunden um 1. Kaffee und Energy senken ihn oder geben dir bei Pegel 0 einen vierten Platz. Die Lady stoppt Einwürfe für 4 Sekunden. Der Schild wehrt einen Angriff ab, der Magnet macht die ganze Kante grün.</p><p><b>Pleite?</b> Nur bei 0 Jetonis kannst du betteln. Leihen geht jederzeit in der Runde. Klicke in der Rangliste auf jemanden, um Jetonis zu verschenken. Der Pegel unter jedem Namen zeigt dir, wer gerade langsamer wirft.</p><p><b>'+roundTerms()+'</b></p><p><b>Sofortsieg</b> · Wer als Einziger noch Jetonis hat, gewinnt. Der letzte Schub der anderen und laufende Duelle zählen noch. Beim Zeitlimit gewinnt der höchste Stand nach Abrechnung offener Kredite. Bei Gleichstand teilt ihr euch den Sieg.</p><button class="full" id="calm">Lichteffekte '+(calm?'einschalten':'reduzieren')+'</button>');
   on('calm',()=>{calm=!calm;localStorage.calm=+calm;help()})
 }
-on('invite',()=>party.invite());on('lan',invite);on('legend',help);on('help',help);
-on('social',()=>{if(!S?.players)return;if(mode==='lobby')return invite();if(mode==='done')return result();if(!S.started)return toast('Wirf zuerst eine Münze ein.');bank()});
+on('lan',showLobby);on('legend',help);on('help',help);
+on('social',()=>{if(!S?.players)return;if(mode==='lobby')return showLobby();if(mode==='done')return result();if(!S.started)return toast('Wirf zuerst eine Münze ein.');bank()});
 on('feed',()=>{if(mode==='done')result()});
 
 

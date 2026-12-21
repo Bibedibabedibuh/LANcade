@@ -14,14 +14,36 @@ const swatches=[
  ['Vampir','#9f8ce6','#49418b','#f34385','#fafaff'],
  ['Pixel','#ffe448','#ff8a43','#f7546d','#fff']
 ]
+// Keep the chosen colour on the portrait. Lift only the text on dark panels.
+function playerInk(color){
+  const rgb=color.slice(1).match(/../g).map(pair=>parseInt(pair,16))
+  const linear=n=>n<=10?n/3294.6:((n/255+.055)/1.055)**2.4
+  for(let step=0;step<=10;step++){
+    const [r,g,b]=rgb.map(n=>Math.round(n+(255-n)*step/10))
+    if(.2126*linear(r)+.7152*linear(g)+.0722*linear(b)>=.4)return `rgb(${r},${g},${b})`
+  }
+}
+function tintPlayer(el,color){
+  if(color&&/^#[a-f0-9]{6}$/i.test(color)){
+    el.classList.add('lc-tint')
+    el.style.setProperty('--lc-player-color',color)
+    el.style.setProperty('--lc-player-ink',playerInk(color))
+  }else if(el.classList.contains('lc-tint')){
+    el.classList.remove('lc-tint')
+    el.style.removeProperty('--lc-player-color')
+    el.style.removeProperty('--lc-player-ink')
+  }
+  return el
+}
 function avatarFor(player){
-  if(!player.avatarUrl)return avatarSprite(player.avatar)
+  const fallback=()=>tintPlayer(avatarSprite(player.avatar),player.profileColor)
+  if(!player.avatarUrl)return fallback()
   const img=new Image()
   img.alt=''
   img.className='avatar dashboardAvatar'
-  img.onerror=()=>img.replaceWith(avatarSprite(player.avatar))
+  img.onerror=()=>img.replaceWith(fallback())
   img.src=player.avatarUrl
-  return img
+  return tintPlayer(img,player.profileColor)
 }
 function avatarSprite(index=0){
   const n=index%swatches.length
@@ -120,7 +142,8 @@ function skyline(canvas){
   for(let x=0;x<w;x+=48)r(x+6,82,18,1,'#8dafff')
 }
 function covers(){
-  for(const id of ['kickArt','fightArt','jetoniArt','galoppArt','aimgottArt']){
+  import('./thronewars/art.js').then(({poster})=>poster($('#throneArt')))
+  for(const id of ['kickArt','fightArt','jetoniArt','galoppArt','aimgottArt','galaxyArt','panicArt','brickArt','castleArt']){
     const node=$('#'+id),image=new Image()
     image.onload=()=>node.getContext('2d').drawImage(image,0,0)
     image.src='/'+id+'.webp'

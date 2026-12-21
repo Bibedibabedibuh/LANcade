@@ -1,4 +1,7 @@
+import {gameReport,statistics} from '../ceremony.js'
+const podium=gameReport('DAGEBÄM!','result')
 import { playSpecialSound } from "./effects-audio.js";
+import { combatActions, currentPad, menuDirection } from "./gamepad.js";
 import {
   FIGHTERS,
   ARENAS,
@@ -379,16 +382,127 @@ document
 document
   .querySelectorAll("[data-mode]")
   .forEach((button) => (button.onclick = () => setMode(button.dataset.mode)));
-function input() {
+let usingPad = false, previousPad = {}, padDirection = "", waitForRelease = false;
+let padPhase, padLayouts;
+function loadPadLayouts() {
+  padLayouts = {
+    menu: party.keys.padLayout("dagebaemMenu"),
+    fight: party.keys.padLayout("dagebaem"),
+    watch: party.keys.padLayout("dagebaemWatch"),
+    report: party.keys.padLayout("dagebaemReport"),
+  };
+}
+const padTaps = new Set();
+function showPadHints(active) {
+  if (usingPad === active) return;
+  usingPad = active;
+  updateKeyHints();
+}
+function cycleSetting(name, step) {
+  const choices = [...document.querySelectorAll(`[data-${name}]:enabled`)];
+  const index = choices.findIndex(button => button.classList.contains("selected"));
+  if (index >= 0) choices[(index + step + choices.length) % choices.length].click();
+}
+function setupPad(direction, pressed) {
+  if (direction === "left" || direction === "right") {
+    const index = fighterOrder.indexOf(selected);
+    const step = direction === "left" ? -1 : 1;
+    selectFighter(fighterOrder[(index + step + fighterOrder.length) % fighterOrder.length]);
+  }
+  if (pressed("preview")) $("previewSpecial").click();
+  if (pressed("help")) return $("helpBtn").click();
+  if (room.hostId !== localId) return;
+  if (pressed("prevMode") || pressed("nextMode")) cycleSetting("mode", pressed("prevMode") ? -1 : 1);
+  if (pressed("prevSize") || pressed("nextSize")) cycleSetting("size", pressed("prevSize") ? -1 : 1);
+  if (direction === "up" || direction === "down") {
+    const choices = allowedCounts().filter(n => n >= humanCount() && n % 2 === 0);
+    if (direction === "down") choices.reverse();
+    setCount(choices.find(n => direction === "up" ? n > count : n < count) ?? choices[0]);
+  }
+  if (pressed("start")) $("playBtn").click();
+}
+function pollPad() {
+  const dialog = document.querySelector("dialog[open]");
+  const knockedOut = match?.phase === "fight" && match.players.some(p => p.id === localId && p.hp <= 0);
+  const phase = match?.phase === "finished" && dialog !== $("helpDialog") ? "report"
+    : watching || knockedOut ? "watch" : !match || dialog ? "menu" : "fight";
+  if (phase !== padPhase) {
+    // The same physical button may mean something else on the next screen.
+    if (padPhase) waitForRelease = true;
+    padPhase = phase;
+    padDirection = "";
+    previousPad = {};
+    padTaps.clear();
+    updateKeyHints();
+  }
+  const pad = currentPad(padLayouts[phase], previousPad);
+  if (!pad || !room || socket?.readyState !== WebSocket.OPEN) {
+    showPadHints(false);
+    previousPad = {};
+    padDirection = "";
+    waitForRelease = false;
+    padTaps.clear();
+    return;
+  }
+  const last = previousPad;
+  previousPad = pad;
+  const pressed = key => pad[key] && !last[key];
+  const active = Object.values(pad).some(Boolean);
+  const focused = !document.hidden && document.hasFocus();
+  if (!focused || dialog) {
+    if (focused && !waitForRelease && pressed(phase === "report" ? "reportBack" : "close")) dialog.close();
+    waitForRelease = active;
+    padDirection = "";
+    padTaps.clear();
+    return;
+  }
+  if (waitForRelease && active) return;
+  waitForRelease = false;
+  if (active) showPadHints(true);
+  if (phase === "watch") {
+    // Only the existing local controls are available to spectators.
+    if (pressed("help")) $("helpBtn").click();
+    else if (pressed("sound")) $("soundBtn").click();
+    else if (pressed("fullscreen")) $("fullscreenBtn").click();
+    else if (pressed("leave")) $("leaveRoomBtn").click();
+  } else if (!match && room.phase === "lobby") {
+    const direction = menuDirection(pad, padDirection);
+    setupPad(direction !== padDirection ? direction : "", pressed);
+    padDirection = direction;
+  } else if (match?.phase === "finished" && !podium.root.hidden) {
+    for (const id of Object.keys(padLayouts.report)) {
+      if (watching && id !== "details") continue;
+      if (pressed(id) && !$(id).hidden && !$(id).disabled) {
+        $(id).click();
+        break;
+      }
+    }
+  } else if (match?.phase === "fight") {
+    // Keep short taps between the display frames and the 30 Hz input packets.
+    for (const action of ["jump", "normal", "area", "special"])
+      if (pressed(action)) padTaps.add(action);
+    return pad;
+  }
+}
+function input(pad) {
   if (document.querySelector("dialog[open]")) return {};
   // Keep both physical keys until released, even when they share an action.
   const held = new Set(keys.values());
   for (const action of touchActions) held.add(action);
+  for (const action of padTaps) held.add(action);
+  padTaps.clear();
+  if (pad) {
+    for (const action of combatActions) if (pad[action]) held.add(action);
+  }
   let x = Number(held.has("right")) - Number(held.has("left")),
     y = Number(held.has("down")) - Number(held.has("up"));
   for (const d of directions.values()) {
     x += d[0];
     y += d[1];
+  }
+  if (pad) {
+    x += pad.x;
+    y += pad.y;
   }
   return {
     x: Math.max(-1, Math.min(1, x)),
@@ -402,24 +516,50 @@ function input() {
 }
 function updateKeyHints() {
   if (!party) return;
+  const watch = padPhase === "watch";
+  $("padSetup").hidden = !usingPad || watch;
+  $("padWatch").hidden = !usingPad || !watch;
+  const watchKey = id => party.keys.padLabel("dagebaemWatch", id).split(" / ")[0];
+  $("padWatch").textContent = watchKey("help") + " Hilfe · " + watchKey("sound") + " Ton · " +
+    watchKey("fullscreen") + " Vollbild · " + watchKey("leave") + " Zur Lobby";
+  const menuKey = id => party.keys.padLabel("dagebaemMenu", id).split(" / ")[0];
+  const pair = (a, b) => menuKey(a) + " / " + menuKey(b);
+  $("padFighter").textContent = pair("left", "right") + " Fighter · " +
+    menuKey("preview") + " Vorschau · " + menuKey("help") + " Hilfe";
+  $("padHost").textContent = pair("up", "down") + " Anzahl · " + pair("prevMode", "nextMode") +
+    " Modus · " + pair("prevSize", "nextSize") + " Arena · " + menuKey("start") + " Starten";
+  $("padHelpClose").textContent = party.keys.padLabel(watch ? "dagebaemWatch" : "dagebaemMenu", "close");
+  podium.root.classList.toggle("pad-hints", usingPad);
+  for (const id of Object.keys(padLayouts.report)) {
+    $(id).dataset.pad = party.keys.padLabel("dagebaemReport", id).split(" / ")[0];
+  }
+  $("statistics").querySelector("button").dataset.pad = $("reportBack").dataset.pad;
   document.querySelectorAll("[data-bind]").forEach((el) => {
-    const labels = el.dataset.bind.split(" ").map((action) =>
-      party.keys.label("dagebaem", action),
-    );
-    const full = labels.join(" · ");
-    el.textContent = el.closest("#helpDialog") ? full : full.split(" / ")[0];
-    el.title = full;
+    const actions = el.dataset.bind.split(" ");
+    const full = actions.map(id => party.keys.label("dagebaem", id)).join(" · ");
+    const pad = actions.map(id => party.keys.padLabel("dagebaem", id)).join(" · ");
+    el.title = full + " · Gamepad " + pad;
+    if (el.closest("#helpDialog")) {
+      el.textContent = full;
+      el.nextElementSibling.textContent = "Gamepad · " + pad;
+    } else {
+      const label = usingPad ? pad.replaceAll("Kreuz ", "✚ ") : full;
+      el.textContent = label.split(" / ")[0];
+    }
   });
 }
+loadPadLayouts();
 updateKeyHints();
 window.addEventListener("lancade-keys", () => {
+  loadPadLayouts();
+  waitForRelease = true;
   clearInput();
   updateKeyHints();
 });
 window.addEventListener("keydown", (e) => {
   if (
     !match || watching || match.phase === "finished" ||
-    e.ctrlKey || e.altKey || e.metaKey || e.isComposing ||
+    (e.ctrlKey&&!e.code.startsWith('Control')) || e.altKey || e.metaKey || e.isComposing ||
     e.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) ||
     document.querySelector("dialog[open]")
   )
@@ -427,11 +567,13 @@ window.addEventListener("keydown", (e) => {
   const action = party.keys.action("dagebaem", e.code);
   if (action) {
     e.preventDefault();
+    showPadHints(false);
     if (!e.repeat) keys.set(e.code, action);
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 function clearInput() {
+  padTaps.clear();
   keys.clear();
   touchActions.clear();
   directions.clear();
@@ -450,12 +592,16 @@ function clearInput() {
       special: false,
     });
 }
-window.addEventListener("blur", clearInput);
+window.addEventListener("blur", () => {
+  waitForRelease = true;
+  clearInput();
+});
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) clearInput();
 });
 document.querySelectorAll("[data-action],[data-dir]").forEach((button) => {
   button.addEventListener("pointerdown", (e) => {
+    showPadHints(false);
     e.preventDefault();
     button.setPointerCapture(e.pointerId);
     button.classList.add("pressed");
@@ -481,8 +627,7 @@ function begin(state) {
   clearInput();
   document.body.classList.add("in-match");
   document.body.classList.remove("round-over");
-  $("backBtn").textContent = "Zurück zur Auswahl";
-  $("result").hidden = true;
+  podium.stop();
   $("matchHud").hidden = false;
   $("playerHud").hidden = watching;
   $("touchControls").hidden = !coarse || watching;
@@ -503,7 +648,7 @@ function begin(state) {
   });
   tone(340, 0.2, "sawtooth");
 }
-$("playBtn").onclick = $("rematchBtn").onclick = () => send({ type: "start" });
+$("playBtn").onclick = () => send({ type: "start" });
 function resetView() {
   match = null;
   online = false;
@@ -513,7 +658,7 @@ function resetView() {
   $("matchHud").hidden = true;
   $("playerHud").hidden = true;
   $("countdown").hidden = true;
-  $("result").hidden = true;
+  podium.stop();
   $("touchControls").hidden = true;
   $("modeTag").textContent = watching ? "ZUSCHAUER" : "LAN LOBBY";
 
@@ -539,13 +684,22 @@ $("exitBtn").onclick = $("leaveRoomBtn").onclick = async () => {
   await exitFullscreen();
   party.back();
 };
-$("inviteBtn").onclick = () => party.invite();
-$("backBtn").onclick = async () => {
-  await exitFullscreen();
-  if (room?.hostId === localId) send({ type: "lobby" });
-  resetView();
-  refreshRoom();
-};
+function showResult() {
+  const host=room?.hostId===localId,team=match.mode==='teams'
+  const rows=match.players.map(p=>{
+    const fighter=FIGHTERS.find(f=>f.id===p.fighterId)?.name
+    const group=team?TEAMS.find(t=>t.id===p.teamId)?.name:''
+    return {...p,own:p.id===localId,hint:group||fighter,detail:[group,fighter,p.kills+' K.o.'].filter(Boolean).join(' · '),
+      values:[p.kills,Math.round(p.damage),Math.round(100*p.hp/p.maxHp)+' %']}
+  }).sort((a,b)=>a.rank-b.rank)
+  podium.present({rows,report:match.report,send,host,session:party.session,canAdvance:!watching,
+    columns:['K.o.','Schaden','LP'],again:host&&(()=>send({type:'start'})),back:host&&(()=>send({type:'lobby'})),
+    summary:leaders=>team?{label:new Set(leaders.map(p=>p.teamId)).size===1?'Siegerteam':'Geteilter Sieg',
+      name:[...new Set(leaders.map(p=>p.hint))].join(' & '),info:leaders.map(p=>p.name).join(' · ')}:null,
+    stats:box=>box.append(statistics(['Platz','Name',team?'Team':'Figur','K.o.','Schaden','Gesundheit'],
+      rows.map(p=>({values:[p.rank,p.name,p.hint,...p.values]}))))
+  })
+}
 function updateHud() {
   if (!match) return;
   updateTeamLegend(match);
@@ -600,38 +754,10 @@ function updateHud() {
     document
       .querySelectorAll("[data-size],[data-count]")
       .forEach((b) => (b.disabled = !!room && room.hostId !== localId));
-    const winner = match.players.find((p) => p.id === match.winnerId);
-    $("winnerLabel").textContent = winner
-      ? winner.id === localId
-        ? "DEIN SIEG!"
-        : winner.name + " GEWINNT!"
-      : "UNENTSCHIEDEN";
-    $("resultText").textContent = winner
-      ? `${FIGHTERS.find((f) => f.id === winner.fighterId).name} · ${winner.kills} K.O. · ${Math.round((winner.hp / winner.maxHp) * 100)}% Gesundheit`
-      : "Alle Fighter sind K.O.";
-    if (match.mode === "teams") {
-      const winningTeam = TEAMS.find((t) => t.id === match.winnerTeamId);
-      const members = match.players.filter(
-        (p) => p.teamId === match.winnerTeamId,
-      );
-      $("winnerLabel").textContent = winningTeam
-        ? me?.teamId === winningTeam.id
-          ? "DEIN TEAM GEWINNT!"
-          : `${winningTeam.name.toUpperCase()} GEWINNT!`
-        : "UNENTSCHIEDEN";
-      $("resultText").textContent = winningTeam
-        ? `${winningTeam.name} · ${members.filter((p) => p.hp > 0).length} stehen noch · ${members.reduce((sum, p) => sum + p.kills, 0)} K.O.`
-        : "Kein Team steht mehr.";
-    }
     refreshModeControls();
-    $("result").hidden = false;
+    exitFullscreen();
     $("touchControls").hidden = true;
     $("playerHud").hidden = true;
-    $("rematchBtn").disabled = !!room && room.hostId !== localId;
-    $("rematchBtn").innerHTML =
-      room && room.hostId !== localId
-        ? "WARTE AUF HOST"
-        : "NOCH EINE RUNDE <span>↗</span>";
     tone(600, 0.5, "triangle");
     clearInput();
   }
@@ -659,7 +785,7 @@ let retry = 0, retryTimer, stopping = false;
 function connect() {
   if (stopping || !party) return;
   clearTimeout(retryTimer);
-  const ws = new WebSocket("ws://" + location.host + "/socket/dagebaem");
+  const ws = party.gameSocket(window);
   socket = ws;
   const timeout = setTimeout(() => ws.close(), 7500);
   ws.onmessage = ({ data }) => {
@@ -691,6 +817,7 @@ function connect() {
     } else if (msg.type === "state") {
       if (!match || !online || (match.phase === "finished" && msg.state.phase !== "finished")) begin(msg.state);
       else match = msg.state;
+      if(match.phase==="finished")showResult();
     } else if (msg.type === "error") {
       toast(msg.message);
     }
@@ -700,7 +827,7 @@ function connect() {
     if (socket !== ws || stopping) return;
     clearInput();
     online = false;
-    $("playBtn").disabled = $("rematchBtn").disabled = true;
+    $("playBtn").disabled = true;
     if (code >= 4001 && code <= 4004) {
       stopping = true;
       $("startNote").textContent = code === 4002 ? "IN EINEM ANDEREN TAB AKTIV" : "ZURÜCK ZUR PARTY-LOBBY";
@@ -722,6 +849,7 @@ window.addEventListener("pageshow", ({ persisted }) => {
 });
 function refreshRoom() {
   if (room) {
+    $("padHost").hidden = room.hostId !== localId;
     document.body.classList.add("room-mode");
     $("roomInfo").hidden = false;
     const max = room.mode === "teams" && room.teamSize === 3 ? 6 : 8;
@@ -740,6 +868,7 @@ function refreshRoom() {
           : p.offline ? "OFFLINE" : p.id === room.hostId
             ? "HOST"
             : "BEREIT";
+        party.portrait(label,p.id);
         el.append(label);
         const team = TEAMS.find((t) => t.id === p.teamId);
         if (team) {
@@ -772,11 +901,6 @@ function refreshRoom() {
           (b.disabled =
             room.hostId !== localId || (!!match && match.phase !== "finished")),
       );
-    $("rematchBtn").disabled = room.hostId !== localId;
-    $("rematchBtn").innerHTML =
-      room.hostId !== localId
-        ? "WARTE AUF HOST"
-        : "NOCH EINE RUNDE <span>↗</span>";
     $("modeTag").textContent = match
       ? mode === "teams"
         ? `${teamSize}ER TEAMS`
@@ -818,8 +942,9 @@ function frame(timestamp) {
   const seconds = timestamp / 1000;
   const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
   lastTime = timestamp;
-  if (online && match?.phase === "fight" && !watching && seconds - lastSend > 1 / 30) {
-    send({ type: "input", ...input() });
+  const pad = pollPad();
+  if (online && match?.phase === "fight" && padPhase !== "watch" && !watching && seconds - lastSend > 1 / 30) {
+    send({ type: "input", ...input(pad) });
     lastSend = seconds;
   }
   const rect = canvas.getBoundingClientRect();
