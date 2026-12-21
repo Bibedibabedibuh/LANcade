@@ -57,6 +57,18 @@ async function main(){
   await guest.goto(url.replace('127.0.0.1','localhost'))
   await name(guest,'Sam')
   await host.click('#lobbyKeys')
+  // A changed default must be restorable without resetting the whole game.
+  for(const game of ['jetpackjumble','hoehenrausch','jumpprix','rohrkrepierer','rtminigolf','triggerfriends','toyboxtnt']){
+    await choose(host,game)
+    await bind(host,'ranks','v')
+    assert.equal(await label(host,game,'ranks'),'V',game)
+    await host.keyboard.down('Shift')
+    await bind(host,'ranks','Tab')
+    await host.keyboard.up('Shift')
+    assert.equal(await label(host,game,'ranks'),'V',game)
+    await bind(host,'ranks','Tab')
+    assert.equal(await label(host,game,'ranks'),'Tab',game)
+  }
   await choose(host,'brickstorm')
   assert.equal(await label(host,'brickstorm','hold'),'Leertaste')
   assert.equal(await label(host,'brickstorm','drop'),'↑')
@@ -235,7 +247,7 @@ async function main(){
   assert.equal(await label(guest,'kickring','up'),'W / ↑')
   await bind(guest,'up','u')
   await snap(guest,'keys-guest')
-  for(const [width,height] of [[320,600],[844,390],[390,844]]){
+  for(const [width,height] of [[320,600],[680,320],[844,390],[390,844]]){
     await guest.setViewportSize({width,height})
     await choose(guest,'panic')
     await guest.click('#keyGamepad')
@@ -252,7 +264,7 @@ async function main(){
     await guest.click('#keyGamepad')
     assert(await guest.locator('#keyRows').evaluate(r=>{
       const d=r.closest('dialog')
-      return d.scrollWidth<=d.clientWidth+1&&r.scrollWidth<=r.clientWidth+1&&r.clientHeight>=55
+      return d.scrollWidth<=d.clientWidth+1&&r.scrollWidth<=r.clientWidth+1&&r.clientHeight>=55&&d.scrollHeight<=d.clientHeight+1
     }),'Jetoni gamepad layout '+width)
     if(width===320||width===844)await snap(guest,'keys-jetoni-gamepad-'+width)
     await guest.click('[data-layout="jetoniMenu"]')

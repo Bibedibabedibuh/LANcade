@@ -39,7 +39,7 @@ for(const setting of [820,1300,1900,0,1000,2000,'1300']){
  assert.equal(target.immune,1)
 }
 console.log('PASS adjustable tackle stun, recovery, repeat-hit protection and independent power-shot stun')
-for(let n=2;n<=8;n++){
+for(let n=2;n<=12;n++){
  m=make(n)
  for(let s of m.ar.goals){
   let a=make(n);Object.assign(a.b,at(s,0,-1),{last:(s.t+1)%n});a.wall(a.b,7,true);assert.equal(a.goal.against,s.t)

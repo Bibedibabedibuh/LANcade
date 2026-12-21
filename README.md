@@ -1,6 +1,10 @@
-# LANcade 1.15.6 · Party-Lobby
+# LANcade 1.16.0 · Party-Lobby
 
-LANcade bringt Kickring, DAGEBÄM!, Jetoni Wars Finale, Galopp Blitz, Aim Gott, Galaxy Brawl, Panel panic, BRICKSTORM, Castle Carnage und Throne Wars in eine gemeinsame Party-Lobby. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
+LANcade bringt 18 Spiele in eine gemeinsame Party-Lobby. Seit 1.15.6 sind zu Aim Gott, BRICKSTORM, Castle Carnage, DAGEBÄM!, Galaxy Brawl, Galopp Blitz, Jetoni Wars Finale, Kickring, Panel panic und Throne Wars acht Spiele hinzugekommen. Der Windows-PC hostet die Party im eigenen LANcade-Fenster. Gäste spielen per Browser oder Handy mit. Die QR-Codes entstehen lokal.
+
+**Entwicklungsstand 1.16.0**
+
+Die acht neuen Spiele Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, Spring Rush, Tank Tantrum, Toybox TNT und Trigger Tails sind Testkandidaten und noch nicht fertig entwickelte Prototypen. Regeln, Balance und Bedienung können sich ändern.
 
 **[Aktuelle Windows-Version herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · Windows 10 oder 11 (64 Bit) · Unter **Assets** die Datei mit der Endung `-Desktop.zip` wählen. Der lokale Entwicklungsstand kann bereits weitere Spiele enthalten.
 
@@ -82,7 +86,7 @@ Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu no
 
 Die Spielkarten sind alphabetisch sortiert. Nach der ersten Eingabe spielt die Lobby Jazz mit E-Piano, Vibrafon, Bass und Schlagzeug. Mit der Notentaste schaltest du nur die Musik um. Dein Browser merkt sich die Einstellung. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
 
-**Zuschauen** funktioniert in allen zehn Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
+**Zuschauen** funktioniert in allen 18 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
 
 Das Auge oben zeigt die Zuschauerzahl. Tippe darauf, um die Namen und Rollen zu sehen. Zuschauer belegen keinen Platz, erhalten keine Punkte und bleiben beim Neustart im selben Raum Zuschauer. Zum Mitspielen kehrst du in die Lobby zurück und wählst vor dem nächsten Start „Beitreten“. In Throne Wars gilt beim Zuschauen die Kartensicht des Hosts. In Jetoni Wars siehst du die Bahn des Hosts. Private Anfragen und Kreditlisten bleiben ausgeblendet.
 
@@ -109,7 +113,7 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 
 Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei DAGEBÄM! zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
 
-Mit Kickring oder DAGEBÄM! im Plan gibt es bis zu acht Plätze, sonst zwölf. Jetoni Wars braucht mindestens zwei aktive Teilnehmer. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
+Die 16 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und Throne Wars bleiben Einzelspiele. Jetoni Wars braucht mindestens zwei aktive Teilnehmer. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
 
 - **Prio ändern.** Wer in der Pause einsteigt, kann die Wahl bis zum Öffnen der nächsten Runde ändern. Überspringt der Host deine Prio, rückt sie automatisch auf die nächste Runde. Du kannst sie in dieser Pause noch verschieben. Nach dem Finale gibt es keine Ersatzrunde.
 - **Platz freigeben.** Bei der Priowahl und in Pausen kann der Host den Platz eines Offline-Gasts freigeben. Bisherige Punkte bleiben in der Tabelle. Im selben Browser ist bei freiem Platz ein Wiedereinstieg mit der bisherigen Wertung möglich. Fehlt vor dem Spielstart jemand im Spielraum, fragt LANcade beim Host nach.
@@ -190,6 +194,38 @@ Nach der Schlacht erscheinen die Plätze vom letzten bis zum ersten. Mit „Weit
 - Im Wettkampf zählt jeder übrige Burg-LP einen Punkt. Titel bringen der eigenen Burg zusätzliche Punkte und können bei mehreren stehenden Burgen den Sieg drehen. Die letzte stehende Burg gewinnt immer. Bei gefallenen Burgen zählt zuerst die Überlebenszeit. Gleichstände teilen sich den Platz.
 - Titel belohnen eindeutige Bestwerte über null. „Königsmörder“ zählt Bossabschüsse, „Seelenretter“ Wiederbelebungen und „Blutbad“ direkte Abschüsse mit einem einzigen Zauber. Allein spielst du gegen feste Ziele, die du unter „Statistik“ findest.
 - Wie in Galaxy Brawl und BRICKSTORM ist ein Titel 250 Punkte je gespielter Minute wert, mindestens 500. Der erste Titel je Held im Koop oder je Burg im Wettkampf bringt Punkte. Für jeden vollen Titelwert unter dem Median der Basiswertung zählt ein weiterer verdienter Titel, maximal zwei zusätzlich. Weitere Auszeichnungen bleiben als Titel sichtbar.
+
+## Trigger Tails
+
+Zwei bis zwölf Holztiere spielen in der abgedunkelten Schreinerwerkstatt jeder gegen jeden. Bis vier Spieler hat die Karte 32 × 16 Felder, bis acht 48 × 24 und ab neun 64 × 32. Die Kamera scrollt mit, sobald deine Figur zum Bildrand läuft. Über die äußeren Gänge kannst du Gegner flankieren und zusätzliche Waffen einsammeln. Der Host kann freie Plätze mit Bots der Stufen Lehrling, Geselle und Meister füllen. Eine Einzelpartie gegen Bots bleibt lokal.
+
+WASD bewegt deine Figur. Zieh die Maus zum Ziel und schieße mit Linksklick. Für reines Tastaturspiel geben die Pfeile acht Zielrichtungen vor. F stellt die Richtung fest und die Leertaste feuert. Rechtsklick oder E wechselt im Stand die Waffe und löst beim Laufen eine Rutsche aus. Q wechselt auch im Lauf, Umschalt rutscht, R lädt nach und Tab zeigt die Rangliste. Auf dem Gamepad nutzt du beide Sticks, RT zum Feuern, RB für die Kombiaktion und LB zum Rutschen. F2 ändert die Belegung. Am Handy steuert der linke Stick die Bewegung, der rechte zielt und feuert. Tippe auf die Munition zum Nachladen.
+
+Nur im Licht erkennst du andere Figuren. Dein Licht folgt der Waffe und beleuchtet auch den Nahbereich ringsum. Wände, Pfeiler, geschlossene Klapptüren und intakte Kisten unterbrechen die Sicht und halten Geschosse auf. Die Klapptüren öffnen bei Annäherung. Der Host prüft die Sicht für alle, auch für Bots. Zuschauer sehen die ganze Halle.
+
+Neben der Erbsenpistole ist Platz für zwei Spezialwaffen. Bleib bei voller Tasche kurz auf der Waffenplatte stehen, um zu tauschen. Korkflinte und Reißzwecken-Ratsche treffen sofort per Hitscan. Bei Erbsen, Flummis und Knallbonbons musst du die Flugzeit einplanen. Eigene Flummis können nach einem Abprall treffen, eigene Sprengkapseln nach 0,9 Sekunden explodieren. Der Kreisel wirkt im Nahkampf. Nach 1,5 Sekunden steigst du wieder ein. Dein Schutz hält 0,9 Sekunden oder bis zum ersten Schuss.
+
+Nach 150 Sekunden oder 20 gegnerischen Abschüssen endet die Runde. Jeder Abschuss bringt einen Punkt, jeder tödliche Selbsttreffer kostet einen. Bei Gleichstand zählen weniger eigene Tode, dann wird der Rang geteilt. Die Party-Session übernimmt die echten Plätze einmalig. Bots belegen Plätze und bekommen keine Session-Punkte.
+
+**Inhaltshinweis** · Cartoon-Gewalt mit Blut und Körperteilen. Vor dem Spielen und im Zahnradmenü lassen sich volle, reduzierte oder blutfreie Effekte und die Lautstärke pro Gerät einstellen.
+
+Die Modulkennung ist `triggerfriends`. Simulation und Sichtprüfung mit `node --test tests/triggerfriends.test.mjs` testen. Der Browsertest `node tests/triggerfriends-browser.cjs .\runtime\LANcade.exe` nutzt Playwright und Chrome. Ohne Umgebungsvariable läuft das Session-Duell mit Touch und Rundenwechsel. `HTF=solo` spielt eine Partie mit elf Bots bis zur Revanche, `HTF=full` prüft zwölf LAN-Plätze und einen Zuschauer.
+
+## Toybox TNT
+
+In der Knallwerkstatt spielen zwei bis zwölf Holztiere drei kurze Durchgänge. Der Host kann freie Plätze mit Bots füllen und ihre Stärke einzeln ändern. Eine Einzelpartie gegen Bots bleibt lokal. In der Party-Session zählt die gesamte Partie als eine Runde. Die meisten Alleinsiege gewinnen, bei Gleichstand die niedrigere Summe der Platzierungen. Gleichzeitig ausgeschiedene Spieler teilen sich einen Platz. Bots belegen Plätze und bekommen keine Session-Punkte.
+
+Mit WASD, Pfeiltasten, Steuerkreuz, linkem Stick oder Touchfeld läufst du frei und auch diagonal. Du kannst zwischen zwei Feldmitten stehen bleiben und abbiegen. Leertaste, A oder der Bombenknopf legen eine Bombe unter die Mitte deiner Figur. E, X oder die eingeblendete Extrataste stoppen eine gekickte Bombe, schlagen eine Nachbarbombe weg oder zünden die älteste eigene Funkbombe. Tab oder View öffnen die Rangliste. Unter F2 lassen sich Tastatur und Gamepad anpassen.
+
+Nach 2,4 Sekunden explodiert eine normale Bombe im Kreuz. Beim Verlassen des Felds versperrt sie den Rückweg. Lauf dagegen, um sie ein Feld zu schieben. Lass los und drücke erneut für den nächsten Schubs. Ab vier Plätzen kann der Host Weichen aktivieren. Beim Betreten dreht sich der Pfeil und bleibt 1,5 Sekunden gesperrt. Eine passend eintreffende Druckwelle knickt ab. Der gelbe Balken zeigt die Sperre.
+
+Die Kisten wechseln in jedem Durchgang. Zwei Fluchtwege bleiben am Start frei und eine Kiste in zwei Feldern Entfernung enthält eine zusätzliche Bombe. Die Übersicht „Extras“ an der Werkbank und im Zahnradmenü zeigt alle 24 Symbole. Naschpunkte erscheinen nur in der Statistik.
+
+Vor dem Finale bleiben bei zwei bis sechs Spielern 90 Sekunden zum Freisprengen und Sammeln, ab sieben Spielern zwei Minuten. Die Anzeige zählt die zehn Sekunden des Finales mit. Das Uhr-Extra verschiebt das Finale einmal um fünf Sekunden. Im Finale fällt die Deckung und die Arena schrumpft zur Mitte. Überlebende teilen sich bei Zeitablauf den ersten Platz. Die Ehrentitel Kettenraucher, Weichensteller und Haarscharf sind rein statistisch.
+
+**Inhaltshinweis** · Übertriebene Cartoon-Gewalt mit Blut und Körperteilen. Blut, Effektdichte und Ton sind an der Werkbank und im Spiel über das Zahnrad lokal einstellbar.
+
+Die Modulkennung ist `toyboxtnt`. Für die Tests `node --test tests/toyboxtnt.test.mjs` und mit Playwright und Chrome `node tests/toyboxtnt-browser.cjs .\runtime\LANcade.exe` ausführen. Die Umgebungsvariable `TOYBOXTNT_FULL=1` prüft zwölf LAN-Plätze und einen Zuschauer, `TOYBOXTNT_SOLO=1` eine vollständige Partie gegen elf Bots. Ohne diese Optionen läuft ein Session-Duell mit Touch-Gast und Spielwechsel.
 
 ## BRICKSTORM
 
@@ -460,6 +496,38 @@ Teste beide Sticks am grünen Fadenkreuz. Mit A (×) setzt du es zurück in die 
 
 Mit Steuerkreuz links/rechts wählst du CT oder T. Der Host wählt mit oben/unten die Bot-Stufe, fügt mit X (□) einen Bot hinzu und entfernt mit Y (△) den letzten. Start/Options startet die Partie oder die Revanche. Bei der Siegerehrung geht es mit A weiter, X zeigt die Statistik und B geht zurück. Der Browser muss dem Spielfenster Zugriff auf das Gamepad geben.
 
+## Jetpack Jumble · Jetpack-Rennen
+
+Zwei bis zwölf Piloten fliegen 120 Sekunden durch Rohrpost 77, Spielzeuggießerei, Tiefenpost und Automatenwerk. Alle 30 Sekunden wechselt die Halle. Die gleiche Strecke und die gleiche Sichtweite gelten für alle. Am Ende zählt die Distanz auf den Zentimeter. Bei Gleichstand teilen sich die Piloten einen Platz.
+
+Halte Leertaste, Pfeil hoch, linke Maustaste, A oder RT am Controller oder den Touchscreen zum Steigen. Lass los zum Sinken. Mit F2 änderst du die Belegung. Am Boden läufst du automatisch. Zehn Münzen geben zwei Sekunden lang 3 m/s Extraschub. Bleib 0,3 Sekunden im hellen Band eines Vordermanns, um eine Sekunde Schub zu bekommen. Du kannst dieselbe Spur mit anderen teilen. Bis zum nächsten Windschatten vergehen mindestens fünf Sekunden, beim selben Vordermann acht. Münzen und Fahrzeuge kann jeder für sich einsammeln.
+
+Mit dem Blitzkarren springst du, die Federbox spannst du vor dem Loslassen. Beim Luftrochen tippst du für Auftrieb, beim Taktbrett wechselst du die Schwerkraft. Ein Fahrzeug hält 15 Sekunden oder bis zum ersten Treffer. Ohne Schutz kostet ein Unfall Tempo. Nach einer Sekunde bist du wieder auf Reisegeschwindigkeit.
+
+Der Host kann freie Plätze mit drei KI-Stufen besetzen und die Strecke für die Revanche behalten. Die drei Aufgaben findest du unter „Ränge“. Aufgaben und Ehrentitel bringen keine Punkte. In der Party-Session zählen die üblichen Platzierungen und Prio-Regeln. Bots belegen Plätze, erhalten aber keine Punkte.
+
+## Tank Tantrum · Kesselcup
+
+Zwei bis zwölf Panzer spielen gleichzeitig auf Funkstille, Eisbruch oder Glutstrom. Der Host wählt zwei bis fünf Minuten, die Windstärke und bei Bedarf Bots in drei Stufen. Die Standardrunde dauert drei Minuten. Abschüsse zählen drei Punkte, Vorlagen einen, Selbstunfälle kosten einen. Gleiche Punkte teilen den Rang. Bots belegen Plätze und erhalten keine Session-Punkte.
+
+- Mit A und D fahren, mit Maus oder Pfeiltasten zielen. Linke Maustaste oder J zum Laden halten und zum Feuern loslassen. Kurzes Tippen wiederholt die Stärke. W und S korrigieren sie. Rechtsklick oder K aktiviert den Schild, die Leertaste den Drucksprung.
+- Auf der Minikarte ziehen oder mit Umschalttaste und Maus die Landschaft verschieben. F zeigt die gesamte Karte, C folgt wieder dem eigenen Panzer und dem Schuss. Das gelbe Kreuz markiert den Einschlag für zehn Sekunden. Reduzierte Effekte schalten die automatische Schussverfolgung aus.
+- Mausrad, Q und E oder die Ziffern wechseln zwischen Kesselbolzen, Maulwurf, Drilling und Pfuschfix. Für Platz 5 ein Fallschirmpaket einsammeln. Getroffene Kisten explodieren auch in der Luft.
+- Jedes Paket enthält eine Einmalwaffe. Neben Hangroller, Kaskade, Suchfunke und Kesselknall gibt es Napalm mit vier Sekunden Bodenfeuer, eine zweimal abprallende Hüpfgranate, einen Luftangriff mit fünf Bomben und eine seltene Atombombe mit 1,8 Sekunden Vorwarnung.
+- Am Gamepad links fahren, rechts zielen, RT laden, LT springen und X für den Schild drücken. LB und RB wechseln die Waffe. Auf dem Handy links fahren, rechts zum Zielen ziehen und loslassen. Das Spielfeld lässt sich mit dem Finger verschieben.
+
+## Spring Rush · Gipfelsprint
+
+Zwei bis zwölf Automaten springen durch das Spielwerk. Als Host kannst du einzelne KIs hinzufügen oder freie Plätze auffüllen. Bambus, Bergfloh und Gipfelstürmer planen einen, zwei oder drei Sprünge voraus. Vor dem Start machen Bots Platz für Gäste. Für eine Trainingsrunde reicht ein Mensch mit mindestens einer KI.
+
+Mit A/D, ←/→, Steuerkreuz oder linkem Stick lenkst du in der Luft. Auf dem Handy hältst du die Richtung unten gedrückt. Mit der Maus hältst du die linke oder rechte Hälfte des Spielfelds. Am Rand erscheinst du gegenüber. F2 öffnet die Belegung für Spiel, Menü, Zuschauen und Siegerehrung.
+
+Die goldene Federmitte katapultiert dich sofort 3,60 Meter hoch. Am Rand springst du die üblichen 2,50 Meter. Die erste Landung lädt die Feder für andere auf. Treffen sie nach 0,1 bis unter 1,1 Sekunden die nun türkise Mitte, springen sie 4,90 Meter hoch. Nur diese Resonanzsprünge zählen für den Titel Flummi. Gleichzeitige Treffer erhalten jeweils den vollen Schub. Gleiter haben Pfeile, Bruchplatten einen Riss. Bei einem Sturz über vier Meter geht es am höchsten sicheren Tritt weiter.
+
+Bei 60, 120 und 165 Metern siehst du deine Zwischenzeit und den Rückstand auf die schnellste Zeit an dieser Marke. In der Statistik kannst du alle Zeiten vergleichen. Um dieselbe Strecke zu trainieren, wähle vor der Revanche „Diesen Turm wiederholen“ oder gib den siebenstelligen Turmcode aus dem Endstand vor dem nächsten Start ein. Ein leeres Feld und jede Party-Session ergeben einen zufälligen Turm.
+
+Zuerst zählt der Zieleinlauf bei 180 Metern. Für alle anderen entscheidet die höchste erreichte Position. Nach dem ersten Zieleinlauf bleiben zwölf Sekunden, insgesamt höchstens zwei Minuten. Gleichstände teilen den Platz. Flummi, Kantengott und Unkaputtbar würdigen außergewöhnliche Sprünge ohne Punktebonus. Nach dem Ziel kannst du anderen folgen. Ein kurzer Verbindungsausfall reserviert den Gastplatz 15 Sekunden.
+
 ## Galopp Blitz
 
 **Zuschauen** · Klicke oder tippe in der Live-Rangliste auf einen Reiter, um ihm zu folgen. Auf kleinen Bildschirmen öffnet das Podiumsymbol die Liste. Mit R oder Y am Gamepad blendest du sie ein und aus. Mit ↑/↓, dem Steuerkreuz oder dem linken Stick nach oben und unten wechselst du nach Platzierung. Im Ziel steht die Zeit neben dem Namen. Ausgeschiedene Reiter sind mit „Aus“ markiert.
@@ -482,17 +550,67 @@ Ab der zweiten Hälfte folgen auf drei oder fünf Blitze insgesamt acht Hürden.
 
 Einmal pro Rennen kannst du mit A / ← oder D / → links oder rechts den nächsten Jockey treffen. Die Gerte trifft die Reithose oberhalb des Sattels. Das Pferd des getroffenen Jockeys tritt aus und kommt kurz aus dem Takt. Ohne gültiges Ziel bleibt der Seitenhieb verfügbar. Auf dem Handy gibt es dafür zwei eigene Tasten.
 
+## Cable Clash · 2 bis 12 Spieler
+
+Auf dem Patchfeld fährt jedes Kabel automatisch. Lenke mit WASD, Pfeiltasten, Steuerkreuz oder linkem Stick. Am Handy kannst du wischen oder die Pfeile antippen. Zwei schnelle Kurven werden nacheinander gefahren. Die weißen Klammern zeigen gerade frei gewordene Felder. Ein Chip lässt die Spitze wachsen und hält das Ende einen Schritt fest. Bei 24 Gliedern ist Schluss mit dem Wachstum.
+
+Mit Leertaste, A am Gamepad oder der Schere wirfst du ab Länge 7 drei Glieder ab. Nach einem Warnschritt werden sie sechs Sekunden lang zu Futter für die anderen. Der nächste Abwurf ist nach zehn Sekunden möglich. R halten oder Platz antippen zeigt die Rangliste. F2 öffnet die Tastenbelegung.
+
+Alle 20 Sekunden bekommst du pro vier Glieder einen Punkt, wenn du in diesem Abschnitt seit deinem letzten Crash einen regulären Chip gefressen hast und noch lebst. In 90-Sekunden-Runden wird alle 18 Sekunden gewertet. Fährt jemand in deine Spur der letzten drei Schritte und du überlebst, bekommst du drei Punkte. Bei Kopfduellen und Platztausch crashen beide. Nach frühestens zwei Sekunden (ab neun Spielern 2,5 Sekunden) steigst du mit vier Gliedern wieder ein, sobald eine sichere Bahn frei ist. Eingesammelte Punkte bleiben erhalten. Bei Gleichstand entscheiden weniger Crashes und dann die höchste Länge.
+
+Der Host wählt 60, 90, 120 oder 180 Sekunden, Tempo und Abwurf. Die KI lässt sich pro Platz einstellen. Gäste ersetzen vor dem Start bei Bedarf Bots. Ein Einzelspiel gegen Bots bleibt lokales Training. Die Party-Session übernimmt den Endstand mit den tatsächlichen Plätzen. Die Titel Kabelbinder, Auf den letzten Drücker und Unkaputtbar bringen keine Zusatzpunkte.
+
+## Jump Prix · 2 bis 12 Spieler
+
+Auf **Dachschaden** laufen zwölf Senioren aus Papier um den goldenen Mehrfachstecker. Öffne das Spiel und lade Gäste ein oder besetze freie Plätze mit **+ KI** und **Auffüllen**. Für jeden Bot stehen Leicht, Mittel und Schwer zur Wahl. Vor dem Start kann ein Mensch einen Bot verdrängen. Ein Mensch kann mit bis zu elf Bots starten.
+
+Mit A/D oder ←/→ läufst du, mit Leertaste oder W springst du. Tippe für einen kurzen Sprung an oder halte für die volle Weite. Mit E oder J setzt du dein Item ein. Tab zeigt die Rangliste. Die Maustasten springen links und aktivieren rechts das Item. Am Controller läufst du mit Stick oder Steuerkreuz, springst mit A, nutzt mit X dein Item und öffnest mit Y die Rangliste. F2 ändert die Belegung. Auf dem Handy links laufen und rechts springen oder Items benutzen.
+
+Für einen Doppelsprung lässt du die Sprungtaste kurz los und drückst in der Luft erneut. Der goldene Pfeil unter deinen Füßen zeigt den verfügbaren zweiten Sprung. Er bringt dich ab Meter 30 auf das Expressband und kann einen zu kurzen Sprung über eine Lücke retten. Ab Meter 120 springst du an die rechte rote Wand. Drücke bei jedem Wandkontakt erneut und du erreichst über die linke Wand das obere Band.
+
+Violette Rauten verraten drei geheime Abkürzungen. Spring bei der ersten Raute ab und nutze den Doppelsprung bei **2×**. Im Funkloch brauchst du ihn vor beiden Wänden, beim Zeitsprung nach beiden Wänden und am Blitzableiter zwischen den Wänden. Erst die passende Folge ohne Bodenberührung faltet deinen Weg auf. Die Statistik zählt jeden entdeckten Weg einmal. Auf der normalen Strecke kannst du auch zwei Enter-Tasten verketten, die Unterführung überqueren oder die Kolben als Aufzug nutzen.
+
+Die goldene Schiene öffnet beim Landen oben den Weg und klappt unten eine Abkürzung aus. Probiere die hohen Wege über die Enter-Tasten und Lüfter. Fünf kleine Stecker laden einen kurzen Schub auf. Große Pakete enthalten Kaffee für Tempo, eine rollende Sperre, einen Schild für einen Treffer oder einen Schalter für die nächste Weiche. Mit Linkslauf schickst du die Rolle zurück.
+
+Alle vier Zeitmarken zählen. Nach der ersten Zielankunft bleiben maximal 20 Sekunden, nach 150 Sekunden endet das Rennen. Bei weniger als einer Millisekunde Differenz wird der Rang geteilt. Die Statistik ordnet Nachzügler nach der erreichten Strecke. Bots und Personen ohne Zieleinlauf erhalten keine Session-Punkte. Beim Zuschauen wechselt ein Klick in der Rangliste die Kamera. Im selben Browser kannst du innerhalb von 15 Sekunden wieder einsteigen.
+
+Regeltests mit `node --test tests/jumpprix.test.mjs`, Chrome-Tests mit lokalem Playwright über `node tests/jumpprix-browser.cjs series`. Weitere Modi sind `duel`, `full`, `bots` und `secrets`. Als zweites Argument ist der Pfad zur Windows-EXE möglich.
+
+## Minigolf Mayhem · 2 bis 12 Spieler
+
+Alle spielen gleichzeitig. Lade Gäste ein oder besetze freie Plätze mit KI auf Leicht, Mittel oder Schwer. Als Host wählst du den Kurs, 60, 80 oder 100 Sekunden je Bahn und die Ballkontakte. Schaltest du die Kontakte aus, rollt jede Kugel ungehindert durch die anderen und hat ihren eigenen Torzustand. Eine Einzelpartie gegen Bots bleibt als Training lokal.
+
+Die Küstenrunde bietet drei schnelle Löcher. In der Hindernisrunde spielst du Deichmühle, Gletschertunnel und Nilsprung direkt hintereinander. Die drei Themenkurse haben je neun Löcher.
+
+- Die Nordseeküste verbindet die drei kurzen Küstenbahnen mit Deichmühle, Hafentunnel, Zwillingssteg, Hufeisen, Schleusentor und Möwenflug.
+- Der Alpenpass führt über Doppelwellen, Eis, eine Skischanze und einen schmalen Grat. Pfeile zeigen das Gefälle. Auf hellblauem Eis rollt dein Ball weiter.
+- Im Oasentempel warten Pyramiden, zwei unterschiedlich schnelle Windmühlen, ein Tunnel durch die Sandbank und der Sprung über den Nil.
+
+An der Mühle muss die Mitte frei sein, wenn der Ball sie erreicht. Ein grüner Haken zeigt die Lücke, ein rotes Kreuz den nächsten Flügel im Weg. Tunnel führen die Kugel in beide Richtungen. Spiele Schanzen in Pfeilrichtung mit Anlauf an. Vom Abschlag reichen bei gerader Anfahrt ungefähr 90 Prozent Stärke für den Sprung übers Wasser. Im Flug und im Tunnel ist die Kugel vor Stößen geschützt.
+
+Mit A/D drehst du die Richtung, mit W/S änderst du die Stärke. Halte Shift für Feinschritte. Die Leertaste schlägt, Esc verwirft die Einstellung und Tab zeigt den Zwischenstand. Alternativ mit der Maus zielen, per Rad nachregeln und links klicken. Am Handy mit dem virtuellen Stick zielen und mit „Schlag“ bestätigen. Am Gamepad dienen der linke Stick zum Zielen, LT und Steuerkreuz zur Feinjustierung, A zum Schlagen und B zum Abbrechen. F2 öffnet die Tastenbelegung.
+
+Der Doppelring markiert deine Kugel. Sobald sie ruht, kannst du wieder schlagen. Ein Stoß unterbricht das Zielen und kostet keinen Schlag. Der gestrichelte Ring schützt vor weiteren Kontakten. Langsame Bälle fallen ins Loch, schnelle können am Rand abprallen. Nach einem Bad geht es am letzten sicheren Punkt weiter.
+
+„Feierabend“ belohnt den Bandenschlag. Am „Kippsteg“ schaltet die erste Durchfahrt das Tor für vier Sekunden um. Der durchgezogene Pfeil zeigt den aktuellen Weg, der gestrichelte den nächsten. In der „Letzten Rinne“ weist die Pfeilrichtung bergab. Türkis gestrichelte Ränder sind offen. Nach dem Einlochen kannst du anderen folgen oder den letzten Schlag in Zeitlupe sehen.
+
+Es zählen geschaffte Löcher, dann weniger Schläge, kürzere Restwege und die Gesamtzeit. Eine offene Bahn zählt bei Aufgabe, Zeitablauf oder zehn erfolglosen Schlägen elf Schläge und die volle Bahnzeit. Ein fremder Schubs ins Loch zählt für den Besitzer. Die drei Ehrentitel „Bandenkönig“, „Ehren-Caddie“ und „Kalt wie Eis“ verändern die Plätze nicht. In der Party-Session zählt der gesamte gewählte Kurs als ein Spiel.
+
 ## Eigene Tasten
 
-Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der zehn Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
+Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 18 Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
 
 Für Controller öffnest du **F2 → Spiel → Gamepad**. Wähle eine Aktion und drücke eine Taste oder bewege einen Stick. Alternativ kannst du die Taste oder Stickrichtung aus der Liste wählen, auch ohne angeschlossenen Controller. LS und RS bezeichnen den linken und rechten Stick. Mit dem Plus ergänzt du eine zweite Eingabe.
 
-Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Throne Wars lässt sich das Menü mit dem Controller bedienen. Die anderen acht Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
+Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Throne Wars lässt sich das Menü mit dem Controller bedienen. Die anderen 16 Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
 
 Die Belegung wird lokal in diesem Browser pro Serveradresse einschließlich Port gespeichert. Bei gekoppeltem LANDashboard-Profil bleibt sie auch nach einer Umbenennung erhalten. Für Gäste gilt der lokale Spielername. Ist der Browserspeicher gesperrt, gilt die Belegung für diese Sitzung. Die Touch-Bedienung bleibt verfügbar.
 
-## DAGEBÄM! · Gamepad
+## DAGEBÄM! · Cage Chaos
+
+Bis zu zwölf Personen kämpfen gleichzeitig. Ihr spielt alle gegen alle oder in Zweier-, Dreier- oder Viererteams. Bei voller Besetzung ergeben sich sechs, vier oder drei Teams. Die acht Figuren können mehrfach gewählt werden. Bots füllen freie Teamplätze auf.
+
+### Gamepad
 
 Unter **Tasten → DAGEBÄM! → Gamepad** wählst du **Kampf**, **Menü**, **Zuschauen** oder **Siegerehrung**. Klicke ein Feld an und drücke eine Taste, bewege einen der beiden Sticks oder nutze die Auswahlliste. Pro Aktion sind zwei Eingaben möglich. Dieselbe Taste kann in jedem Bereich eine andere Aufgabe haben. Änderungen gelten sofort für dein Profil. „Standard“ setzt nur den gewählten Bereich zurück.
 
@@ -514,7 +632,7 @@ Pro Gerät steuert das Gamepad den eigenen Platz. Falls der Browser den Gamepad-
 
 Der Host wählt mit ↑ ↓ die Einstellung und ändert den Wert mit ← →. Start (Options) gibt den Anpfiff, pausiert und setzt das Spiel fort. Bei der Siegerehrung geht es mit A weiter. X zeigt die Statistik, B geht zurück und Start beginnt die Revanche, wenn sie verfügbar ist. Pro Browser steuert das Gamepad den eigenen Feldspieler. Falls der Browser über die LAN-Adresse keinen Controller freigibt, bleiben Tastatur und Touch verfügbar.
 
-Jede Person steuert einen Feldspieler. Der Torwart spielt automatisch. Es gibt keine Auswahl der Feldspielerzahl und keinen Spielerwechsel. Die Arena bleibt für zwei bis acht Teams offen. Auch ältere Clients können pro Team nur einen Feldspieler anfordern.
+Jede Person steuert einen Feldspieler. Der Torwart spielt automatisch. Es gibt keine Auswahl der Feldspielerzahl und keinen Spielerwechsel. Die Arena bleibt für zwei bis zwölf Teams offen. Auch ältere Clients können pro Team nur einen Feldspieler anfordern.
 
 Unter „Betäubung nach Grätsche“ wählt der Host vor dem Anpfiff 0,82 s (Standard), 1,3 s oder 1,9 s. Die Auswahl gilt für alle Feldspieler, auch Bots. Sie bleibt im selben Spielraum für die nächste Runde erhalten. Nach dem Aufstehen sind die Spieler noch 0,63 s vor weiteren Grätschen geschützt. Ein Powerschuss betäubt weiterhin für 0,49 s.
 
@@ -589,6 +707,12 @@ In PowerShell aus diesem Verzeichnis starten.
     .\test-jetoni-finale\Run.ps1
     node --test tests/brawl.test.mjs tests/wifi.test.mjs
     node --test tests/brickstorm.test.mjs
+    node --test tests/cableclash.test.mjs
+    node tests/cableclash-balance.mjs
+    node tests/cableclash-report.mjs out/cableclash/balance.json
+    node tests/cableclash-lan.cjs .\runtime\LANcade.exe
+    node tests/cableclash-browser.cjs .\runtime\LANcade.exe session
+    node tests/cableclash-browser.cjs .\runtime\LANcade.exe bots
     node tests/brickstorm-lan.cjs .\LANcade.exe
     node tests/brickstorm-browser.cjs .\LANcade.exe
     node --test tests/panic.test.mjs
@@ -598,7 +722,7 @@ In PowerShell aus diesem Verzeichnis starten.
     (Start-Process .\LANcade.exe -ArgumentList '--check-wifi' -Wait -PassThru).ExitCode
     node tests/load.cjs .\LANcade.exe
 
-Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jetoni-Helfer. LONG_TEST=1 als Umgebungsvariable verlängert ihn von 20 auf 90 Sekunden. Der Test nutzt 26 Party-Sitzungen mit insgesamt 28 Spielverbindungen. Der Host hat in Kickring, DAGEBÄM! und Jetoni Wars je einen Platz. Der Test verwendet lokale Verbindungen und misst keine Funkreichweite oder WLAN-Kapazität. Der separate Session-Browsertest spielt ein Rennen mit zwei Teilnehmern, prüft die doppelte Wertung und wechselt über eine Wiederholung zu Kickring.
+Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jetoni-Helfer. LONG_TEST=1 als Umgebungsvariable verlängert ihn von 20 auf 90 Sekunden. Der Test nutzt 34 Party-Sitzungen mit insgesamt 36 Spielverbindungen. Der Host hat in Kickring, DAGEBÄM! und Jetoni Wars je einen Platz. Der Test verwendet lokale Verbindungen und misst keine Funkreichweite oder WLAN-Kapazität. Der separate Session-Browsertest spielt ein Rennen mit zwei Teilnehmern, prüft die doppelte Wertung und wechselt über eine Wiederholung zu Kickring.
 
 `tests/Updates.ps1` prüft die Sperre und den Austausch einer laufenden Test-EXE in einem isolierten Ordner. Mit `-Live` lädt der Test das aktuelle öffentliche Paket ohne GitHub-CLI oder Zugangsdaten herunter und verifiziert es ohne Ausführung. Die gebaute EXE prüft auch für `--test` und `--no-browser` die Version. Bei `--check-update` erfolgt nur die Prüfung ohne Spielstart oder Installation (Exitcode 0 aktuell, 2 Update nötig, 1 Fehler). Für lokale Entwicklung ohne GitHub-Abfrage direkt `node app/server.mjs --test` verwenden.
 
@@ -615,7 +739,28 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node --test tests/galaxy.test.mjs
     node tests/galaxy-browser.cjs .\LANcade.exe
     node tests/galaxy-lan.cjs .\LANcade.exe
+    node --test tests/rtminigolf.test.mjs
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --play
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --full
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --bots
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --series
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --tour=1
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --tour=2
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --tour=3
+    node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --tour=4
     node tests/galopp-browser.cjs .\LANcade.exe
+    node --test tests/rohrkrepierer.test.mjs
+    node tests/rohrkrepierer-lan.cjs .\runtime\LANcade.exe
+    node tests/rohrkrepierer-browser.cjs duel .\runtime\LANcade.exe
+    node tests/rohrkrepierer-browser.cjs phone .\runtime\LANcade.exe
+    node tests/rohrkrepierer-browser.cjs full .\runtime\LANcade.exe
+    node tests/rohrkrepierer-browser.cjs session .\runtime\LANcade.exe
+    node --test tests/hoehenrausch.test.mjs
+    node tests/hoehenrausch-lan.cjs --matrix
+    node tests/hoehenrausch-lan.cjs .\runtime\LANcade.exe
+    node tests/hoehenrausch-browser.cjs full .\runtime\LANcade.exe
+    node tests/hoehenrausch-browser.cjs session .\runtime\LANcade.exe
     node tests/galopp-gamepad.cjs .\runtime\LANcade.exe
     node tests/galopp-watch.cjs .\runtime\LANcade.exe
     node tests/galopp-music.cjs
@@ -641,4 +786,3 @@ Die gemeinsamen Oberflächen liegen in `app/public/ui.css` und `ui.js`. Die Sieg
 ## Gestaltung
 
 Die Lobby zeigt zwölf wählbare Figuren vor einer Skyline im Pixelstil. Das Tastatur-Logo und die Figuren wurden für LANcade gestaltet. Die Spielgrafiken stammen aus den jeweiligen Originalprojekten.
-

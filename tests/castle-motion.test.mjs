@@ -20,7 +20,7 @@ test('Spiralwacht und Kreuzpfade behalten Laufrichtung und Torseite',()=>{
   if(layout===5)assert.ok(line.some(p=>p.x>1200)&&line.some(p=>p.y>1300))
  }
  const map=mapFor(6),[upper,lower]=map.paths
- const junction=upper.find(p=>p.x===974&&p.y===422)
+ const junction=upper.find(p=>p.x===1217.5&&p.y===527.5)
  const i=upper.indexOf(junction),j=lower.indexOf(junction)
  assert.ok(i>0&&j>0)
  assert.ok(upper[i-1].x<junction.x&&upper[i+1].x>junction.x)

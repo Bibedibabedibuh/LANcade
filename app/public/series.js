@@ -2,7 +2,14 @@
 window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,svg,render}){
   let draft=[],editing=false,current,online=[],user,seenKey='',inside='',last='',lastPhase=''
   const root=$('#series')
-  const cover={kickring:'kickArt',dagebaem:'fightArt',jetoni:'jetoniArt',galopp:'galoppArt',aimgott:'aimgottArt',galaxy:'galaxyArt',panic:'panicArt',brickstorm:'brickArt'}
+  const cover={kickring:'kickArt',dagebaem:'fightArt',jetoni:'jetoniArt',galopp:'galoppArt',aimgott:'aimgottArt',galaxy:'galaxyArt',panic:'panicArt',brickstorm:'brickArt',toyboxtnt:'toyboxtntArt'}
+  cover.triggerfriends='triggerArt'
+  cover.jetpackjumble='jetpackjumbleArt'
+  cover.hoehenrausch='hoehenArt'
+  cover.rohrkrepierer='rohrArt'
+  cover.rtminigolf='golfArt'
+  cover.cableclash='cableclashArt'
+  cover.jumpprix='jumpprixArt'
   const roundKey=s=>s?s.key.split('/').slice(0,2).join('/'):''
   const next=s=>s.phase==='break'?s.round+1:s.round
   const mine=()=>current.players.find(p=>p.id===user.id&&!p.inactive)
@@ -77,7 +84,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
         list.append(row)
       })
       root.append(list)
-      root.append(node('p','note',draft.length<2?'Füge noch ein Spiel hinzu.':'Die Reihenfolge gilt für alle. '+(draft.some(id=>id==='kickring'||id==='dagebaem')?'Bis zu 8':'Bis zu 12')+' Personen können mitspielen.'))
+      root.append(node('p','note',draft.length<2?'Füge noch ein Spiel hinzu.':'Die Reihenfolge gilt für alle. Bis zu 12 Personen können mitspielen.'))
     }
   }
   function standings(s){

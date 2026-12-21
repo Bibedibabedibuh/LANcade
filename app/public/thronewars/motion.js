@@ -1,5 +1,7 @@
-import {soldier,estateSprite,flag,shadow} from './art.js'
-import {colors,troops} from './world.js'
+import {flag,shadow} from './art.js'
+import {paintFigure} from './models.js'
+import {aim,falling} from './pose.js'
+import {colors} from './world.js'
 import {Ranks} from './ranks.js'
 
 const mix=(a,b,t)=>a+(b-a)*t
@@ -10,85 +12,21 @@ function line(g,colour,width,x,y,a,b){
   g.strokeStyle=colour;g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()
 }
 
-// The torso stays rigid. Animate the gait from hip through knee to boot,
-// using the hem of each Kronland uniform as the attachment point.
-function stride(g,sprite,k,phase){
-  const horse=k===2,steel=k===4
-  const hem=horse?94:k===3?89:k===6?91:96
-  const bob=Math.abs(Math.sin(phase))*(horse?4:3)
-  g.lineCap='round'
-  for(let i=0;i<(horse?4:2);i++){
-    const a=phase+i*Math.PI+(i>1?1.35:0)
-    const hip=horse?[31,49,66,79][i]:i?69:48
-    const ankle=hip+(horse?13:11)*Math.cos(a)-2
-    const foot=113-Math.max(0,Math.sin(a))*(horse?11:8)
-    const knee=(hip+ankle)/2+(horse&&i<2?-5:4)
-    const bend=(foot+hem-bob)/2-4
-    for(const [color,width] of [['#211520',11],[steel?'#878997':horse?'#774028':'#744329',8]]){
-      line(g,color,width,hip,hem-6-bob,knee,bend)
-      line(g,color,width-1,knee,bend,ankle,foot-4)
-    }
-    line(g,steel?'#e1e2eb':'#c38951',2,knee-2,bend,ankle-2,foot-4)
-    line(g,'#291c22',7,ankle-1,foot-1,ankle+6,foot)
-    line(g,steel||horse?'#e2cfad':'#ae6730',3,ankle-1,foot-3,ankle+5,foot-2)
-  }
-  g.drawImage(sprite,0,0,120,hem,0,-bob,120,hem)
-}
-
-function engine(g,sprite,k,roll,release){
-  const ram=k===5
-  g.drawImage(sprite,0,0)
-  for(const [x,y,r] of ram?[[18,93,9],[62,95,10]]:[[19,92,9],[65,97,9]]){
-    g.save();g.translate(x,y);g.rotate(roll)
-    for(let i=0;i<4;i++){
-      line(g,'#644022',2.2,-r,0,r,0);g.rotate(Math.PI/4)
-    }
-    g.fillStyle='#bab4a9';g.fillRect(-2,-2,4,4);g.restore()
-  }
-  if(release&&!ram){
-    const x=67-29*Math.cos(2.4*release),y=51-31*Math.sin(2.4*release)
-    line(g,'#472711',8,67,51,x,y);line(g,'#df9f43',4,67,51,x,y)
-    line(g,'#dfcfb1',6,x-5,y,x+5,y)
-  }
-}
-
 function dust(g,p,ms){
   if(!p.walk)return
   for(let j=0;j<3;j++){
     const t=((ms/520+j/3+p.id*.19)%1)
     g.fillStyle='rgba(236,205,150,'+(.45*(1-t))+')'
-    g.beginPath();g.arc(-p.face*(3+t*6),-1-t*3,.6+t*1.6,0,7);g.fill()
+    g.beginPath();g.arc(-Math.cos(p.angle)*(3+t*6),-1-t*3-Math.sin(p.angle)*2,.6+t*1.6,0,7);g.fill()
   }
 }
 function drawUnit(g,p,ms){
-  const {unit:u,size,k,side}=p,sprite=soldier(side,k),machine=troops[k].siege
-  const pain=bash(ms,p.hit,255),strike=bash(ms,p.swing,machine?485:305)
-  const release=bash(ms,p.release,335)
-  const facing=ms<p.turnUntil?p.turn:p.face
-  const phase=p.stride*(k===2?.37:.64)+p.id*.33
+  const {unit:u,size,side}=p
+  const pain=bash(ms,p.hit,255)
   g.save();g.translate(p.x,p.y)
   shadow(g,0,0,size*.35,size*.092)
   dust(g,p,ms)
-  g.scale(facing*size/120,size/120)
-  g.translate(strike*(k===5?13:8)-pain*6-release*4,-115)
-  if(machine)engine(g,sprite,k,p.stride*6/size,release)
-  else{
-    g.translate(60,108);g.rotate(.15*strike-.115*pain-.07*release);g.translate(-60,-108)
-    if(p.walk&&!strike&&!pain)stride(g,sprite,k,phase)
-    else g.drawImage(sprite,0,0)
-  }
-  if(strike&&k===0){
-    // Pivot the spear down from its guard position on the thrust.
-    g.save();g.translate(82,62);g.rotate(strike*1.35)
-    line(g,'#47280e',4,0,20,0,-55)
-    line(g,'#efbf67',1.7,-1,20,-1,-55)
-    g.fillStyle='#f9ffff';g.beginPath();g.moveTo(0,-69);g.lineTo(-5,-52);g.lineTo(5,-52);g.fill()
-    g.restore()
-  }
-  if(pain){
-    g.fillStyle='rgba(255,244,198,'+(.9*pain)+')'
-    g.fillRect(51,37,8,37);g.fillRect(38,51,34,7)
-  }
+  paintFigure(g,p,-Math.cos(p.angle)*pain*1.5,-Math.sin(p.angle)*pain*.75)
   g.restore()
   if(u[5]<u[10]||pain){
     const w=Math.min(size*.69,15),x=p.x-w/2,y=p.y-size
@@ -148,6 +86,7 @@ export class Battlefield{
     this.ranks=new Ranks(project)
     this.shots=new Map()
     this.hits=[]
+    this.fallen=new Map()
   }
   point(id,x,y,launch=false){
     if(id<0){
@@ -168,19 +107,17 @@ export class Battlefield{
       const id=key(s),old=this.shots.get(id)
       if(!old){
         const p=actors.get(s[7])
-        if(p){
-          p.release=ms;p.turnUntil=ms+350
-          p.turn=s[2]-s[3]<s[0]-s[1]?-1:1
-        }
+        const to=this.point(s[8],s[2],s[3])
+        aim(p,to.x,to.y+8,ms)
       }
       next.set(id,{s,from:old?.s[4]??0,start:old?.start??this.point(s[7],s[0],s[1],true)})
     }
     for(const [src,dst,kind,fall] of state.impacts){
       const from=this.point(src),to=this.point(dst)
       const attacker=actors.get(src),target=actors.get(dst)
-      if(!kind&&attacker){
-        attacker.swing=ms;attacker.turnUntil=ms+340
-        attacker.turn=to&&to.x<attacker.x?-1:1
+      if(!kind&&to)aim(attacker,to.x,to.y+8,ms)
+      if(fall&&target?.x!=null&&!this.fallen.has(dst)){
+        this.fallen.set(dst,{...target,fell:ms+60})
       }
       if(target){
         target.hit=ms+85;target.before=target.unit?.[5]
@@ -192,15 +129,31 @@ export class Battlefield{
     }
     this.shots=next
     this.ranks.update(state,land)
+    // A revived soldier retains their id. Disappearance into fog never creates a casualty.
+    for(const id of this.fallen.keys())if(this.ranks.actors.has(id))this.fallen.delete(id)
   }
-  draw(g,ms,alpha,inside){
-    for(const p of this.ranks.frame(ms,alpha,inside)){
+  draw(g,ms,alpha,inside,layer,close){
+    for(const [id,body] of this.fallen){
+      const p=falling(body,ms)
+      if(p.phase>=1){this.fallen.delete(id);continue}
+      if(inside(p.x,p.y))layer(p.y-.5,()=>{
+        g.save()
+        g.globalAlpha=unit((1-p.phase)*4)
+        shadow(g,p.x,p.y,p.size*.37,p.size*.09)
+        paintFigure(g,p,p.x,p.y)
+        g.restore()
+      })
+    }
+    const actors=this.ranks.frame(ms,alpha,inside,close)
+    for(const p of actors)if(!p.hero)layer(p.y,()=>{
       if(p.unit)drawUnit(g,p,ms)
       if(p.cart){
-        g.drawImage(estateSprite(10),p.x-17,p.y-23,34,34)
-        flag(g,p.x-7,p.y-11,p.cart[1],ms)
+        shadow(g,p.x,p.y,13,3)
+        paintFigure(g,p,p.x,p.y)
+        flag(g,p.x-Math.cos(p.angle)*8,p.y-10,p.cart[1],ms)
       }
-    }
+    })
+    return actors
   }
   effects(g,ms,alpha){
     for(const {s,from,start,end} of this.shots.values()){

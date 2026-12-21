@@ -83,11 +83,12 @@ function terrain(map,land){
  decor.sort((a,b)=>a.y-b.y)
  const trees=make(units.width,units.height),tc=trees.getContext('2d')
  tc.filter=filter||'none';tc.drawImage(units,0,0)
- return (c,{left=0,top=0,w=W,h=H}={})=>{
+ return (c,{left=0,top=0,w=W,h=H}={},groundEffects)=>{
   const visible=(x,y,r)=>x+r>=left&&x-r<=left+w&&y+r>=top&&y-r<=top+h
   c.save()
   c.beginPath();c.rect(0,0,W,H);c.clip()
   tiles.draw(c,left,top,w,h)
+  groundEffects?.()
   for(const {x,y,w} of props){
    if(!visible(x,y,52))continue
    if(land===1)oval(c,x,y,w,'#ffffff6b')
@@ -216,12 +217,23 @@ export class Field{
   this.state=state;this.time=performance.now()
   this.motion.update(t,this.prev,this.time)
   for(const f of t.fx){
-   this.fx.push({...f,start:this.time})
    if(f.type==='blood'){
     this.stains.push({...f,start:this.time})
     if(this.stains.length>145)this.stains.shift()
-   }
+   }else this.fx.push({...f,start:this.time})
   }
+ }
+ drawStains(c,now){
+  while(this.stains.length&&now-this.stains[0].start>=15000)this.stains.shift()
+  c.save()
+  for(const s of this.stains){
+   const age=Math.max(0,now-s.start)
+   if(s.x<this.left-90*s.r||s.x>this.left+this.w+90*s.r||s.y<this.top-65*s.r||s.y>this.top+this.h+(age<590?140:65)*s.r)continue
+   c.globalAlpha=Math.min(1,(15000-age)/5000)
+   splatter(c,s,age)
+   if(age<590)debris(c,s,age/590)
+  }
+  c.restore()
  }
  draw(hero,mode,selected,now,pan){
   if(!this.state)return
@@ -238,17 +250,9 @@ export class Field{
   c.imageSmoothingEnabled=false
   c.setTransform(this.scale,0,0,this.scale,-this.left*this.scale,-this.top*this.scale)
   const {W,H}=this.map
-  this.terrain(c,this)
+  this.terrain(c,this,()=>this.drawStains(c,now))
   const {end}=this.map
   meter(c,end.x,end.y+47,125,t.hp/this.config.base,'#7ae647')
-  while(this.stains.length&&now-this.stains[0].start>=15000)this.stains.shift()
-  c.save()
-  for(const s of this.stains){
-   if(s.x<this.left-90*s.r||s.x>this.left+this.w+90*s.r||s.y<this.top-65*s.r||s.y>this.top+this.h+65*s.r)continue
-   c.globalAlpha=Math.min(1,(15000-(now-s.start))/5000)
-   splatter(c,s,now-s.start)
-  }
-  c.restore()
   for(const b of t.buildings){
    const {x,y}=b,r=range(b,t)
    if(b.boost)oval(c,x,y,40,'#ffb84c',.55,4)
@@ -267,7 +271,25 @@ export class Field{
    const owner=t.heroes.find(h=>h.id===b.owner)
    label(c,b.time||b.study?Math.ceil(b.time||b.study.time)+' s':b.k<13?'◆'.repeat(b.level):buildings[b.k][0],x,y+21,heroColor(owner),12)
   }
-  if(hero.goal)oval(c,hero.goal.x,hero.goal.y,14,'#effe96',.6,3)
+  // Only reservations are translucent. They cannot fire or be selected.
+  for(const owner of t.heroes){
+   if(!owner.buildQueue.length)continue
+   const tint=heroColor(owner)
+   c.save()
+   if(owner===hero){
+    c.setLineDash([9,8])
+    path(c,[owner,...owner.buildQueue],2,tint)
+    c.setLineDash([])
+   }
+   for(const [i,plan] of owner.buildQueue.entries()){
+    const {x,y,k}=plan
+    oval(c,x,y,32,tint,.6,3)
+    c.globalAlpha=.55;sprite(c,towers,k,x,y,65);c.globalAlpha=1
+    label(c,'⚒ '+(i+1),x,y+6,tint,16)
+   }
+   c.restore()
+  }
+  if(hero.goal&&!hero.buildQueue.length)oval(c,hero.goal.x,hero.goal.y,14,'#effe96',.6,3)
   for(const a of t.mobs)if(a.aim){
    const {x,y,time}=a.aim
    oval(c,x,y,105,'#ff36183d',1);oval(c,x,y,105,'#ff9b62',1,3)
@@ -311,8 +333,6 @@ export class Field{
     const arc=tower&&f.r===8?4*u*(1-u)*40:0
     const p={x:x+(to.x-x)*u,y:y-25+(to.y-y)*u-(tower?15*(1-u):0)-arc}
     path(c,[{x:p.x-(to.x-x)*.14,y:p.y-(to.y-y)*.14},p],r,color);oval(c,p.x,p.y,r,'#fff8e9',1)
-   }else if(f.type==='blood'){
-    debris(c,f,u)
    }else{
     c.globalAlpha=1-u;oval(c,x,y,r*u,color,.85,6)
     for(let i=0;i<16;i++){
@@ -327,8 +347,12 @@ export class Field{
   if(mode&&this.pointer){
    const p=this.pointer
    if(mode.type==='build'){
-    const ok=!blocked(this.map,t,p,mode.i)&&distance(hero,p)<=315
-    oval(c,hero.x,hero.y,315,'#fffac798',1,2)
+    const ok=!blocked(this.map,t,p,mode.i)
+    if(ok){
+     c.setLineDash([7,7])
+     path(c,[hero.buildQueue.at(-1)??hero,p],2,'#fffac7b0')
+     c.setLineDash([])
+    }
     oval(c,p.x,p.y,buildings[mode.i][3]||38,ok?'#dbff86':'#ff4444',1,3)
     c.globalAlpha=.76;sprite(c,towers,mode.i,p.x,p.y,70);c.globalAlpha=1
    }else if(mode.type==='cast'){
@@ -339,6 +363,10 @@ export class Field{
   const m=this.mini.getContext('2d')
   const sx=this.mini.width/W,sy=this.mini.height/H
   m.drawImage(this.miniBack,0,0)
+  for(const owner of t.heroes)for(const plan of owner.buildQueue){
+   m.strokeStyle=heroColor(owner);m.lineWidth=1
+   m.strokeRect(plan.x*sx-2,plan.y*sy-2,4,4)
+  }
   for(const a of [...t.buildings,...t.mobs,...t.heroes]){
    if(a.hidden)continue
    const r=a===hero?4:a.slot!==undefined?3:2

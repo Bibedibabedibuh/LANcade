@@ -1,13 +1,39 @@
 'use strict'
 const titles={kickring:'Kickring',dagebaem:'DAGEBÄM!',jetoni:'Jetoni Wars',galopp:'Galopp Blitz',aimgott:'Aim Gott',galaxy:'Galaxy Brawl',panic:'Panel panic',brickstorm:'BRICKSTORM'}
 const genres={kickring:'Arena-Fußball',dagebaem:'Cage Chaos',jetoni:'Münzschieber',galopp:'Rhythmusrennen',aimgott:'Reflex-Shooter',galaxy:'Arcade-Shooter',panic:'Puzzle-Battle',brickstorm:'Block-Battle'}
+titles.jumpprix='Jump Prix'
+genres.jumpprix='Plattformrennen'
+titles.rohrkrepierer='Tank Tantrum'
+genres.rohrkrepierer='Echtzeit-Artillerie'
+titles.rtminigolf='Minigolf Mayhem'
+genres.rtminigolf='Echtzeit-Minigolf'
+titles.cableclash='Cable Clash'
+genres.cableclash='Snake · Kabeljagd'
 titles.castle='Castle Carnage'
+titles.jetpackjumble='Jetpack Jumble'
+genres.jetpackjumble='Jetpack-Rennen'
+titles.hoehenrausch='Spring Rush'
+genres.hoehenrausch='Sprungrennen'
+titles.triggerfriends='Trigger Tails'
+genres.triggerfriends='Deathmatch · Cartoon-Gewalt'
+titles.toyboxtnt='Toybox TNT'
+genres.toyboxtnt='Bomben & Cartoon-Blut'
 titles.thronewars='Throne Wars'
 genres.thronewars='Burgenstrategie · Prototyp'
 genres.castle='Hero Defence · PC'
 const cards=[...document.querySelectorAll('[data-game]')]
+cards.sort((a,b)=>titles[a.dataset.game].localeCompare(titles[b.dataset.game],'de'))
+document.querySelector('#series').after(...cards)
+function inviteGame(url){
+  if(url.searchParams.get('spiel')==='kabelsalat')url.searchParams.set('spiel','cableclash')
+  if(url.searchParams.get('spiel')==='duesenchaos')url.searchParams.set('spiel','jetpackjumble')
+  if(url.searchParams.get('spiel')==='bombenstimmung')url.searchParams.set('spiel','toyboxtnt')
+  return url.searchParams.get('spiel')
+}
 function requested(){
-  const id=new URLSearchParams(location.search).get('spiel')
+  const url=new URL(location.href)
+  const id=inviteGame(url)
+  if(url.href!==location.href)history.replaceState(null,'',url)
   if(id===null||Object.hasOwn(titles,id))return id
   history.replaceState(null,'','/')
   return null
@@ -355,7 +381,7 @@ function render(){
     const own=room&&(me.host||hasSeat(room))
     card.classList.toggle('open',!!room)
     sub.textContent=room?running?'Runde läuft':room.phase==='finished'?'Runde beendet':full?'Voll':room.training?'Training · offen':'Offen':genres[id]
-    card.querySelector('.facts b').textContent=room?room.count+' / '+room.max:['thronewars','jetoni','brickstorm'].includes(id)?'2–12':['galopp','aimgott','panic','castle','galaxy'].includes(id)?'1–12':'2–8'
+    card.querySelector('.facts b').textContent=room?room.count+' / '+room.max:card.dataset.playerRange
     card.querySelector('.end').hidden=!me.host||!room
     const viewOnly=room?.watchOnly&&!own
     btn.toggleAttribute('data-watch',!!viewOnly)
@@ -588,6 +614,8 @@ window.onpopstate=()=>{
 }
 for(const card of cards){
   const id=card.dataset.game
+  // Keep the advertised player range when a room or the session planner closes.
+  card.dataset.playerRange=card.querySelector('.facts b').textContent
   const watch=document.createElement('button')
   watch.hidden=true
   watch.className='watch soft'
@@ -655,7 +683,7 @@ $('#addressForm').onsubmit=e=>{
     const h=url.hostname
     if(!/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)\d+(?:\.\d+){1,2}$/.test(h)||url.username||url.password)throw Error()
     const to=new URL('http://'+h+':'+(url.port||8787))
-    if(Object.hasOwn(titles,url.searchParams.get('spiel')))to.search=url.search
+    if(Object.hasOwn(titles,inviteGame(url)))to.search=url.search
     location.assign(to.href)
   }catch{$('#invalid').textContent='Bitte eine gültige private IPv4-Adresse eingeben.'}
 }

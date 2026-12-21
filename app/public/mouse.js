@@ -12,11 +12,11 @@ export function setupMouse(current){
   <label>Maus im Fenster halten<select id="mouseConfine">
    <option value="auto">Automatisch</option><option value="room">Im Spielraum</option><option value="off">Aus</option>
   </select></label>
-  <p>${desktop?'Automatisch bindet die Maus nur während einer Partie. „Im Spielraum“ gilt auch vor und nach der Runde. Esc gibt die Maus frei, ein Klick ins Spiel bindet sie wieder.':'Die Mausbindung ist in der LANcade-Windows-App verfügbar. Im Browser bleibt der Zeiger frei.'}</p>
+  <p>${desktop?'Automatisch bindet die Maus nur während einer Partie. „Im Spielraum“ gilt auch vor und nach der Runde. Esc gibt die Maus frei, ein Klick ins Spiel bindet sie wieder.':'Die automatische Mausbindung ist in der LANcade-Windows-App verfügbar. Im Browser kannst du den Zeiger in Throne Wars über das Maussymbol auf die Karte begrenzen.'}</p>
   <label>Randscrollen<select id="mousePan">
    <option value="0">Aus</option><option value="360">Langsam</option><option value="680">Normal</option><option value="1080">Schnell</option>
   </select></label>
-  <p>In Castle Carnage verschiebst du die Kamera am Fensterrand. In einer Ecke scrollst du diagonal. Das Mausrad zoomt.</p>
+  <p>In Castle Carnage und Throne Wars verschiebst du die Kamera am Fensterrand. In einer Ecke scrollst du diagonal. Das Mausrad zoomt.</p>
   <button class="primary">Fertig</button>`
  document.body.append(dialog)
  const confine=dialog.querySelector('#mouseConfine'),pan=dialog.querySelector('#mousePan')
@@ -51,7 +51,7 @@ export function setupMouse(current){
   },true)
   win.addEventListener('pointermove',e=>{
    clear()
-   if(e.pointerType!=='mouse'||e.buttons||released||current().id!=='castle')return
+   if(e.pointerType!=='mouse'||e.buttons||released||!['castle','thronewars'].includes(current().id))return
    const rect=win.frameElement?.getBoundingClientRect()
    const x=e.clientX+(rect?.left||0),y=e.clientY+(rect?.top||0)
    dx=x<10?-1:x>=innerWidth-10?1:0
@@ -73,10 +73,11 @@ export function setupMouse(current){
    return !!(desktop&&id&&doc&&allowed()&&!doc.pointerLockElement&&!doc.querySelector('dialog[open]')&&
     (confine.value==='room'||confine.value==='auto'&&running))
   },
-  velocity(){
-   if(!(dx||dy)||!allowed())return null
-   const speed=Number(pan.value)/(dx&&dy?Math.SQRT2:1)
-   return speed?{x:dx*speed,y:dy*speed}:null
+  velocity(localX=0,localY=0,locked=false){
+   const x=locked?localX:dx||localX,y=locked?localY:dy||localY
+   if(!(x||y)||!allowed())return null
+   const speed=Number(pan.value)/Math.max(1,Math.hypot(x,y))
+   return speed?{x:x*speed,y:y*speed}:null
   }
  }
 }

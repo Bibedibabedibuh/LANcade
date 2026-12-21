@@ -4,6 +4,7 @@ import {makeReport,record,standings} from '../../public/castle/results.js'
 import {waveFor,bossPath,breachCost,crossroad,equipment,mastery,counters,castRange} from '../../public/castle/rules.js'
 
 const dt=.1
+const pace=.8
 const botProfiles=[
  {interval:22,plan:[0,1],max:5,reach:320,spells:[0],retreat:.15},
  {interval:10,plan:[0,1,2,6,0,1],max:10,reach:490,spells:[2,0,1],retreat:.23,curse:true},
@@ -34,6 +35,11 @@ function move(a,b,speed){
  a.x+=(b.x-a.x)*f;a.y+=(b.y-a.y)*f
  return f===1
 }
+function interrupt(h,order){
+ for(const plan of h.buildQueue)h.gold+=plan.paid
+ h.buildQueue.length=0
+ Object.assign(h,{goal:null,target:null,channel:null,hold:false,attackMove:false},order)
+}
 function stats(h,t){
  const [power,vital,mind]=h.attr.map((v,i)=>v+(t.tech[6+i]?4:0))
  const [,,hp,dmg,r]=heroes[h.k]
@@ -51,7 +57,7 @@ function stand(h,p){
 function makeHero(s,t,end,i){
  const h={...s,level:1,attr:[0,0,0],skills:[1,1,1,1,1],picks:[],points:0,xp:0,gold:460,bag:Array(6).fill(null),
   cd:[0,0,0],shot:0,shots:0,record:record(),deaths:0,power:0,haste:0,armor:0,sabotage:0,counter:0,
-  gear:[null,null,null],mastery:null,beat:0}
+  gear:[null,null,null],mastery:null,beat:0,buildQueue:[]}
  stats(h,t)
  const angle=2.3+i*2.4
  h.home={x:end.x+Math.cos(angle)*158,y:end.y+Math.sin(angle)*150}
@@ -87,7 +93,7 @@ function useItem(t,h,i){
  if(k===3)h.power=15
  if(k===4)h.guard=6
  if(k===5)for(const a of t.heroes.filter(alive))heal(a,a.max*.45,h)
- if(k===6)Object.assign(h,h.home,{goal:null,target:null,channel:null})
+ if(k===6)interrupt(h,h.home)
  if(k===7)revive(t,h)
  if(k===8)companions(t,h,2,30,0)
  h.bag[i]=null
@@ -187,30 +193,30 @@ export class Battle{
    h.mastery=i;stats(h,t);return
   }
   if(type==='move'&&inside(m,this.map)){
-   Object.assign(h,{goal:point(m),target:null,attackMove:!!m.attack,hold:false,channel:null})
+   interrupt(h,{goal:point(m),attackMove:!!m.attack})
   }
-  if(type==='stop')Object.assign(h,{goal:null,target:null,channel:null,hold:!!m.hold})
+  if(type==='stop')interrupt(h,{hold:!!m.hold})
   if(type==='attack'){
    const enemy=t.mobs.find(a=>a.id===i&&visible(t,a))
-   if(enemy)Object.assign(h,{goal:null,target:i,hold:false,channel:null})
+   if(enemy)interrupt(h,{target:i})
   }
   if(type==='revive'){
    const target=t.heroes.find(a=>a.id===i&&a.dead)
    if(!target||!t.crystals)return 'Ein Lebenskristall wird benötigt'
    if(!near(h,target,85))return 'Gehe näher zum Leichnam'
-   Object.assign(h,{goal:null,target:null,channel:{id:i,time:10}})
+   interrupt(h,{channel:{id:i,time:10}})
   }
   if(type==='cast')return cast(t,h,i,m,this.map)
   if(type==='build'&&index(i,buildings.length)){
    if(!unlocked(t,i))return 'Erst in der Schmiede erforschen'
    const error=blocked(this.map,t,m,i)
    if(error)return error
-   if(!near(h,m,315))return 'Held muss näher an den Bauplatz'
    const price=buildings[i][1]
    if(h.gold<price)return 'Zu wenig Gold'
-   if(i>=13&&t.buildings.some(b=>b.k===i))return 'Im Team bereits vorhanden'
+   if(!h.buildQueue.length)interrupt(h,{goal:point(m)})
    h.gold-=price
-   t.buildings.push({...point(m),id:++t.serial,owner:id,k:i,time:(i>=13?5:3)*100/this.c.speed,level:1,paid:price,shot:0})
+   h.buildQueue.push({...point(m),k:i,paid:price})
+   return
   }
   if(type==='counter'&&index(i,counters.length)&&this.teams.length>1){
    if(h.counter||this.pause)return 'Nur im Gefecht und alle 25 s'
@@ -284,7 +290,7 @@ export class Battle{
   const max=Math.round((50+w*12+w*w*2.1)*scale*weight*(boss?7:elite?1.8:source?.55:1))
   const m={...map.paths[path][0],id:++t.serial,k,skin,path,next:1,hp:max,max,boss,elite:!!elite,trait,role,
    hidden:role==='shade',resist:k===2?'Feuer':k===1?'Eis':'',summoned:!!source,
-   speed:(k===3?96:k===4?91:72)*(trait==='Eile'?1.4:1)*(boss?.8:1)/weight,
+   speed:pace*(k===3?96:k===4?91:72)*(trait==='Eile'?1.4:1)*(boss?.8:1)/weight,
    dmg:(9+w*2.7)*(boss?2.75:elite?1.5:1)*[.5,.75,1,1.32,1.6][c.difficulty],
    shot:0,stun:0,slow:0,poison:0,lure:0,silence:0,spell:role==='summoner'?3:0,calls:0}
   if(source)Object.assign(m,point(source),{next:source.next})
@@ -298,7 +304,7 @@ export class Battle{
   h.hp-=damage;h.record.taken+=damage
   if(h.k===3)hurt(m,dmg*bonus(h,4)*.4,h)
   if(h.hp<=0){
-   h.hp=0;h.dead=this.c.revive;h.deaths++;h.channel=null
+   h.hp=0;h.dead=this.c.revive;h.deaths++;interrupt(h)
    fx(t,'blood',h,1.8)
   }
  }
@@ -346,7 +352,16 @@ export class Battle{
    }
    return
   }
-  const speed=(h.haste?335:177)*(1+(h.gear[1]===4?.25:0)+(h.k===7?.08*bonus(h,3):0)+(h.beat?.3:0))*(crossroad(this.map,h)?1.8:1)
+  const speed=pace*(h.haste?335:177)*(1+(h.gear[1]===4?.25:0)+(h.k===7?.08*bonus(h,3):0)+(h.beat?.3:0))*(crossroad(this.map,h)?1.8:1)
+  if(h.buildQueue.length){
+   const site=h.buildQueue[0]
+   if(!move(h,site,speed))return
+   h.buildQueue.shift()
+   t.buildings.push({...site,id:++t.serial,owner:h.id,time:(site.k>=13?5:3)*100/this.c.speed,level:1,shot:0})
+   // Leave the finished footprint clear, or walk straight to the next site.
+   h.goal=h.buildQueue.length?point(h.buildQueue[0]):{x:h.x,y:h.y+(h.y<this.map.H-70?48:-48)}
+   return
+  }
   const reach=h.range*(t.night?.5:1)
   let m=h.target&&t.mobs.find(a=>a.id===h.target&&visible(t,a))
   if(!m){
@@ -468,18 +483,21 @@ export class Battle{
   if(h.level>=3&&h.mastery===null)this.command(h.id,{type:'mastery',i:[0,2,2,1,0,2,2,2,0][h.k]})
   if(profile.curse&&!h.counter&&t.hp&&!this.pause&&(t.portal||t.ban||t.night||t.rush&&profile.research))this.command(h.id,{type:'counter',i:0})
   if(h.picks.length)this.command(h.id,{type:'talent',i:h.picks[0][0]})
+  if(h.hp<h.max*profile.retreat){this.command(h.id,{type:'move',...h.home});return}
+  if(h.buildQueue.length)return
   const own=t.buildings.filter(b=>b.owner===h.id&&b.k<13)
   let i=profile.plan[own.length%profile.plan.length]
   if(profile.research&&own.length>=4){
    const forge=t.buildings.find(b=>b.k===13)
    const shop=t.buildings.find(b=>b.k===15)
-   if(!forge)i=13
-   else if(!shop&&t.tech[0])i=15
+   const planned=k=>t.heroes.some(a=>a.buildQueue.some(b=>b.k===k))
+   if(!forge&&!planned(13))i=13
+   else if(!shop&&t.tech[0]&&!planned(15))i=15
    else if(shop&&!shop.time&&h.gear.includes(null)&&h.gold>=220){
     const gear=[h.mastery===2?1:0,h.mastery===2?5:3,h.mastery===2?7:6]
     this.command(h.id,{type:'equip',b:shop.id,i:gear[h.gear.indexOf(null)]})
    }
-   else if(!forge.time&&!forge.study){
+   else if(forge&&!forge.time&&!forge.study){
     const next=[3,0,5,4,1,2].find(k=>!t.tech[k])
     if(next!==undefined&&h.gold>=tech[next][1])this.command(h.id,{type:'research',i:next,b:forge.id})
    }
@@ -490,12 +508,12 @@ export class Battle{
    for(let j=0;j<(profile.research?40:24);j++){
     const a=j*2.4+h.slot,r=136+j*8
     const x=this.map.end.x+r*Math.cos(a),y=this.map.end.y+r*Math.sin(a)
-    if(!near(h,{x,y},315)||blocked(this.map,t,{x,y},i))continue
+    if(blocked(this.map,t,{x,y},i))continue
     site??={x,y}
    if(!profile.research||onRoad(this.map,{x,y},110)===(i<13)){site={x,y};break}
    }
   }
-  if(site)this.command(h.id,{type:'build',i,...site})
+  if(site)return this.command(h.id,{type:'build',i,...site})
   else if(i<13){
    const b=own.find(b=>b.level<limit(t)&&!b.time)
    if(b)this.command(h.id,{type:'upgrade',b:b.id})
@@ -507,7 +525,6 @@ export class Battle{
     if(i!==undefined)this.command(h.id,{type:'curse',team:rival.id,i})
    }
   }
-  if(h.hp<h.max*profile.retreat){this.command(h.id,{type:'move',...h.home});return}
   const front=[1,3].includes(this.c.layout)&&t.heroes.length>1
   const lane=t.heroes.indexOf(h)%this.map.paths.length
   const m=(front&&nearest(this.map.end,t.mobs,175,a=>visible(t,a)))||
@@ -544,6 +561,7 @@ export class Battle{
      this.spawn(t,j,{...line[next-1],next,path,portal:true})
     }
    }
+   const existing=t.buildings.length
    for(const h of t.heroes){
     if(h.bot){
      const profile=botProfiles[h.botLevel??defaultBotLevel]
@@ -551,13 +569,13 @@ export class Battle{
     }
     this.hero(t,h)
    }
-   for(const b of t.buildings)this.structure(t,b)
+   for(let i=0;i<existing;i++)this.structure(t,t.buildings[i])
    for(const p of t.pets){
     p.life=decay(p.life);p.shot=decay(p.shot)
     const h=t.heroes.find(h=>h.id===p.owner)
     const m=nearest(p,t.mobs,350,a=>visible(t,a))
-    if(!m){if(!near(h,p,60))move(p,h,175)}
-    else if(!near(p,m,68))move(p,m,195)
+    if(!m){if(!near(h,p,60))move(p,h,pace*175)}
+    else if(!near(p,m,68))move(p,m,pace*195)
     else if(!p.shot){
      p.shot=.9;hurt(m,18+h.damage*.3+(h.k===2?bonus(h,4)*5:0),h,'pet')
      fx(t,'shot',p,3,'#b7ff99',m)

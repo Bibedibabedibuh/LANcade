@@ -1,0 +1,41 @@
+// A mechanical waltz, with a second tuned partial for the plucked steel tines.
+export function musicBox(){
+  let ac,master,enabled=true,melody=true,next=0,i=0
+  function unlock(){
+    if(!enabled||!window.AudioContext)return
+    if(!ac){
+      ac=new AudioContext()
+      master=ac.createGain()
+      master.gain.value=.45
+      master.connect(ac.destination)
+    }
+    if(ac.state==='suspended')ac.resume().catch(()=>{})
+  }
+  function note(f,delay,length,volume,wave='sine'){
+    if(!ac||!enabled)return
+    const osc=ac.createOscillator(),gain=ac.createGain(),t=ac.currentTime+delay
+    osc.type=wave;osc.frequency.value=f
+    gain.gain.setValueAtTime(.0001,t)
+    gain.gain.exponentialRampToValueAtTime(volume,t+.007)
+    gain.gain.exponentialRampToValueAtTime(.0001,t+length)
+    osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+length+.01)
+  }
+  function cue(id){
+    const tones={hop:[540],spring:[440,880],ready:[740,988],boost:[390,780,1170],crack:[147,82],save:[220,330,440],
+      end:[523,660,784,1047,1319],horn:[175,165,175],count:[440],go:[880],last:[880,880,1175]}
+    tones[id]?.forEach((f,j)=>note(f,j*.085,id==='hop'?.1:.29,.21,id==='horn'||id==='crack'?'sawtooth':'triangle'))
+  }
+  const score=[12,19,24,28,26,19,9,16,24,28,31,28,5,12,17,21,24,21,7,14,19,23,26,19,
+               12,19,24,31,28,24,4,11,16,23,28,23,5,12,17,21,19,17,7,14,23,26,19,14]
+  function play(last){
+    if(!ac||!enabled||!melody||ac.currentTime<next)return
+    const n=score[i%score.length],f=220*2**(n/12)
+    note(f,0,.62,.088);note(f*2.01,0,.25,.021)
+    if(i%6===0)note(f/4,0,.97,.15,'triangle')
+    i++;next=ac.currentTime+(last?.161:.207)
+  }
+  return {unlock,play,cue,close:()=>ac?.close(),set(on,song){
+    enabled=on;melody=song
+    if(master)master.gain.value=on?.45:0
+  }}
+}

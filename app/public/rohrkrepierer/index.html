@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Tank Tantrum · Kesselcup</title>
+<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="style.css">
+<script defer src="/ui.js"></script><script type="module" src="client.js"></script></head>
+<body class="lc-ui" data-ui="rohrkrepierer">
+<header><button id="audio">♫ Ton</button><button id="settings">Optionen</button></header>
+<main id="setup" class="lc-setup" hidden>
+<section class="hangar">
+<div class="brief">
+<div class="kicker">KESSELCUP &nbsp; / &nbsp; FREIES FEUER</div>
+<h1>TANK <span>TANTRUM</span></h1>
+<p>Richte dein Rohr aus, nutze den Wind und sprenge deinen Gegnern den Berg unter den Ketten weg.</p>
+<div class="preview"><img src="/rohrArt.webp" alt="Druckraupen im Duell"><b id="region"></b></div>
+<div class="fields">
+<label>Schauplatz<select id="map"><option value="0">Funkstille</option><option value="1">Eisbruch</option><option value="2">Glutstrom</option></select></label>
+<label>Dauer<select id="duration"><option value="120">2 min</option><option value="180">3 min</option><option value="240">4 min</option><option value="300">5 min</option></select></label>
+<label>Wind<select id="wind"><option value="0">Aus</option><option value="2">Leicht</option><option value="5">Normal</option><option value="8">Stark</option></select></label>
+</div>
+<div class="tip"><b>Halten</b> lädt die Kanone. <b>Loslassen</b> feuert. Kurz tippen wiederholt die letzte Stärke.</div>
+<div class="line"><button id="help">Spielregeln</button><button id="keys">F2 · Steuerung</button></div>
+</div>
+<div class="seats">
+<div class="line"><h2 class="lc-heading">Besatzung</h2><b id="count" class="lc-count"></b></div>
+<div id="roster"></div>
+<div id="bots"><div class="line"><select id="level" aria-label="Stufe neuer Bots"></select><button id="add">+ KI hinzufügen</button></div>
+<div class="line"><button id="fill">Auffüllen</button><button id="clear">Alle KI entfernen</button></div></div>
+<div id="waiting"></div><button id="start" class="lc-start" disabled>Gefecht starten</button>
+</div>
+</section></main>
+<section id="play" hidden>
+<canvas id="field" width="1920" height="1080" aria-label="Echtzeit-Artillerie"></canvas>
+<canvas id="scope" width="800" height="320" aria-label="Vergrößerung am eigenen Panzer"></canvas>
+<div class="top">
+<div id="vitals" class="plate"><b id="life"></b><div><i id="hp"></i><i id="energy"></i></div></div>
+<div class="plate"><b id="time"></b><span id="weather"></span><small id="forecast"></small></div>
+<button id="score" class="plate" title="Rangliste"></button>
+</div>
+<div id="nav" class="plate"><button id="home" title="Panzer zentrieren" aria-label="Panzer zentrieren">◎</button><canvas id="mapNav" width="600" height="90" aria-label="Karte zum Verschieben"></canvas><button id="fit" title="Gesamte Karte" aria-label="Gesamte Karte">⇔</button></div>
+<div id="hud" class="plate">
+<div class="gauge"><svg viewBox="0 0 64 36"><path d="M3 33A29 29 0 0 1 61 33M32 4v6M12 12l5 5m35-5-5 5" fill="none" stroke="#90eedf" stroke-width="2"/><path id="needle" d="M32 30L61 33L32 36Z" fill="#70ffdb"/></svg><b id="angle"></b></div>
+<div class="load"><i id="pressure"></i><b id="power"></b></div>
+<div id="arsenal"></div>
+</div>
+<div id="caption"></div><div id="last"></div><div id="feedback"></div>
+<div id="touch"><button id="jump">↑ Hopp</button><button id="drive">◀　▶</button><button id="shield">Schild</button><button id="aim">Zielen<br>+ Feuer</button></div>
+<div id="watch" class="plate" hidden><button id="prev">◀</button><b id="follow"></b><button id="next">▶</button></div>
+<div id="banner" hidden></div><div id="ranking" hidden></div>
+<button id="options" aria-label="Optionen">⚙</button>
+</section>
+<dialog id="prefs"><form method="dialog"><h2>Optionen</h2><button>Schließen</button></form>
+<label><input type="checkbox" id="sound"> Soundeffekte</label>
+<label><input type="checkbox" id="music"> Musik</label>
+<label><input type="checkbox" id="reduced"> Effekte reduzieren</label>
+<label><input type="checkbox" id="say"> Panzersprüche</label>
+<label><input type="checkbox" id="mobile"> Touch-Steuerung</label>
+<button id="bind">Tasten ändern</button> <button id="read">Spielregeln</button></dialog>
+<dialog id="guide"><form method="dialog"><h2>Freies Feuer</h2><button>Schließen</button></form>
+<p>Alle schießen gleichzeitig. Ein Abschuss bringt <b>3 Punkte</b>, eine Vorlage <b>1 Punkt</b>. Ein Selbstunfall kostet einen Punkt. Gleiche Punkte teilen den Platz.</p>
+<p id="controls"></p>
+<p>Ziehe auf der Minikarte oder mit gedrückter Umschalttaste auf dem Spielfeld. Am Touchscreen reicht ein Finger. ◎ folgt deinem Panzer und seinen Schüssen, ⇔ zeigt die Übersicht. Bei reduzierten Effekten bleibt die Kamera beim Panzer.</p>
+<p>Am Pad links fahren, rechts zielen, RT halten und loslassen. LT springt, X schützt, LB/RB wechseln die Waffe. Y zeigt die Übersicht, B zentriert. Auf dem Handy links fahren, nach oben wischen für den Sprung. Rechts ziehen zum Ausrichten, halten zum Laden, loslassen zum Schießen.</p>
+<p>Die Punkte zeigen den Anfang der Flugbahn. Das Kreuz zeigt deinen letzten Einschlag. Der Wind beeinflusst auch fliegende Geschosse. Das Dreieck warnt vor Gefahr.</p>
+<p><b>Kesselbolzen</b> · Schnell und präzise, 45 Schaden.<br><b>Maulwurf</b> · Bohrt sich vor dem Knall ein, 32 Schaden.<br><b>Drilling</b> · Teilt sich am Scheitelpunkt, 3 × 24 Schaden.<br><b>Pfuschfix</b> · Schieße auf eine Kante, um eine zwölf Sekunden haltbare Schaumrampe zu bauen.</p>
+<p><b>Fallschirmpakete</b> · Fahre an eine goldene Kiste heran, um eine Einmalwaffe für Platz 5 zu erhalten. Ist der Platz voll, bleibt die Kiste liegen. Ein Treffer lässt sie sogar in der Luft explodieren.</p>
+<p><b>Hangroller</b> rollt nach der Landung bergab. <b>Kaskade</b> setzt beim Aufprall fünf Sprengladungen frei. <b>Suchfunke</b> lenkt im Sinkflug leicht zum nächsten Gegner. <b>Kesselknall</b> schlägt einen besonders großen Krater.</p>
+<p><b>Napalm</b> setzt den Boden vier Sekunden lang in Brand. Fahre aus den Flammen oder springe darüber. Die <b>Hüpfgranate</b> prallt zweimal am Gelände ab und explodiert bei einem Panzertreffer sofort.</p>
+<p>Beim <b>Luftangriff</b> markiert dein Schuss das Ziel für fünf Bomben. Die seltene <b>Atombombe</b> explodiert 1,8 Sekunden nach dem Aufprall. Achte auf den Warnkreis und aktiviere rechtzeitig deinen Schild. Eigene Waffen können dich ebenfalls treffen.</p>
+<p>Der Drucksprung kostet 25 Energie. Der Schild kostet 60 und fängt bis zu 50 Schaden in 1,5 Sekunden ab. Der Boden bleibt verwundbar. Nach zwei Sekunden regeneriert die Energie.</p>
+<p>Ab 25 Schaden oder beim Wegsprengen des Bodens ist eine Vorlage möglich. Nach einem Abschuss kommst du nach zwei Sekunden zurück. Dein Schutz endet nach 1,5 Sekunden oder beim Feuern.</p>
+</dialog><div id="notice" role="status" hidden></div></body></html>

@@ -2,6 +2,7 @@ import {Presentation,honors} from '../../presentation.mjs'
 import {
   ARENAS,
   FIGHTERS,
+  MAX_PLAYERS,
   createMatch,
   normalizeRoster,
   resolveFighterId,
@@ -61,11 +62,10 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
   let state = null, closed = false, previous = 0, accumulated = 0;
   const running = () => state && state.phase !== "finished";
   const locked = () => running() || (session && state !== null);
-  const capacity = () => settings.mode === "teams" && settings.teamSize === 3 ? 6 : 8;
   function status() {
     return {
       phase: running() ? "running" : state ? "finished" : "lobby",
-      count: players.size, max: capacity(),
+      count: players.size, max: MAX_PLAYERS,
       names: Array.from(players.values(), p => p.name),
       playerIds: [...players.keys()],
       spectate: true,
@@ -74,9 +74,9 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
   function roster(s = settings) {
     const humans = Array.from(players.values(), ({ id, name, fighterId }) =>
       ({ id, name, fighterId, bot: false }));
-    const bots = Array.from({ length: Math.min(s.bots, 8 - humans.length) }, (_, i) => {
+    const bots = Array.from({ length: Math.min(s.bots, MAX_PLAYERS - humans.length) }, (_, i) => {
       const fighter = FIGHTERS[(i + 1) % FIGHTERS.length];
-      return { id: "bot-" + i, name: fighter.name + " · BOT", fighterId: fighter.id, bot: true };
+      return { id: "bot-" + i, name: `${fighter.name} · BOT ${i + 1}`, fighterId: fighter.id, bot: true };
     });
     return normalizeRoster([...humans, ...bots], s);
   }
@@ -109,13 +109,13 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
   function admit() {
     if (locked()) return;
     for (const [id, client] of waiting) {
-      if (players.size >= capacity()) break;
+      if (players.size >= MAX_PLAYERS) break;
       if (client.ws?.readyState !== 1) continue;
       const previousTotal = roster().length;
       waiting.delete(id);
       players.set(id, client);
       settings.bots = settings.mode === "teams" ? Math.max(0, previousTotal - players.size)
-        : Math.min(settings.bots, 8 - players.size);
+        : Math.min(settings.bots, MAX_PLAYERS - players.size);
       settings.bots = roster().length - players.size;
     }
   }
@@ -189,7 +189,7 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
       if (typeof data.size === "string" && Object.hasOwn(ARENAS, data.size)) next.size = data.size;
       if (["teams", "ffa"].includes(data.mode)) next.mode = data.mode;
       if ([2, 3, 4].includes(data.teamSize)) next.teamSize = data.teamSize;
-      if (Number.isInteger(data.bots)) next.bots = Math.min(8 - players.size, Math.max(0, data.bots));
+      if (Number.isInteger(data.bots)) next.bots = Math.min(MAX_PLAYERS - players.size, Math.max(0, data.bots));
       try {
         next.bots = roster(next).length - players.size;
       } catch (cause) {

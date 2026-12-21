@@ -29,11 +29,11 @@ function closeMatch(count = 2) {
   return state;
 }
 
-test("eight distinct fighters spawn in all three octagonal arenas", () => {
+test("twelve players using eight fighters spawn in all three octagonal arenas", () => {
   for (const [size, arena] of Object.entries(ARENAS)) {
-    const state = createMatch(players(8), { size });
-    assert.equal(state.players.length, 8);
-    assert.equal(new Set(state.players.map((p) => `${p.x},${p.y}`)).size, 8);
+    const state = createMatch(players(12), { size });
+    assert.equal(state.players.length, 12);
+    assert.equal(new Set(state.players.map((p) => `${p.x},${p.y}`)).size, 12);
     for (const p of state.players) {
       assert.ok(Math.abs(p.x) < arena.rx && Math.abs(p.y) < arena.ry);
       assert.equal(p.hp, p.maxHp);
@@ -124,9 +124,9 @@ test("last survivor wins and match is immutable after finish", () => {
   assert.equal(JSON.stringify(state), frozen);
 });
 
-test("eight bots complete a match with valid health and arena bounds", () => {
+test("twelve bots complete a match with valid health and arena bounds", () => {
   const state = createMatch(
-    players(8).map((p) => ({ ...p, bot: true })),
+    players(12).map((p) => ({ ...p, bot: true })),
     { size: "large" },
   );
   for (let i = 0; i < 4700 && state.phase !== "finished"; i++)
@@ -171,12 +171,12 @@ test("new fighter roster replaces old IDs while accepting old saved selections",
 
 test("team rosters fill complete balanced teams and retain every human", () => {
   for (const teamSize of [2, 3, 4]) {
-    for (let humans = 1; humans <= (teamSize === 3 ? 6 : 8); humans++) {
+    for (let humans = 1; humans <= 12; humans++) {
       const state = createMatch(players(humans), { mode: "teams", teamSize });
       assert.equal(state.mode, "teams");
       assert.equal(state.teamSize, teamSize);
       assert.ok(
-        state.players.length <= 8 && state.players.length >= teamSize * 2,
+        state.players.length <= 12 && state.players.length >= teamSize * 2,
       );
       assert.equal(state.players.length % teamSize, 0);
       assert.equal(state.players.filter((p) => !p.bot).length, humans);
@@ -196,14 +196,14 @@ test("team rosters fill complete balanced teams and retain every human", () => {
     }
   }
   assert.throws(
-    () => createMatch(players(7), { mode: "teams", teamSize: 3 }),
-    /höchstens 6/,
+    () => createMatch(players(13), { mode: "teams", teamSize: 3 }),
+    /höchstens 12/,
   );
   const reduced = createMatch(
-    players(8).map((p, i) => ({ ...p, bot: i > 1 })),
+    players(14).map((p, i) => ({ ...p, bot: i > 1 })),
     { mode: "teams", teamSize: 3 },
   );
-  assert.equal(reduced.players.length, 6);
+  assert.equal(reduced.players.length, 12);
   assert.equal(reduced.players.filter((p) => !p.bot).length, 2);
   assert.ok(createMatch(players(5)).players.every((p) => p.teamId === null));
 });
@@ -305,7 +305,7 @@ test("team timeout uses normalized health over all starting members including KO
 test("full bot team rounds complete and report a surviving winning team", () => {
   for (const teamSize of [2, 3, 4]) {
     const state = createMatch(
-      players(teamSize === 3 ? 6 : 8).map((p) => ({ ...p, bot: true })),
+      players(12).map((p) => ({ ...p, bot: true })),
       { mode: "teams", teamSize, size: "large" },
     );
     for (let i = 0; i < 4700 && state.phase !== "finished"; i++)

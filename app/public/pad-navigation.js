@@ -2,6 +2,11 @@
 ;(()=>{
   // Only these menus use the shared navigator. The game clients own live input.
   const menus={
+    rohrkrepierer:[['setup','header'],['results']],
+    rtminigolf:[['results'],['setup'],['watchBar']],
+    cableclash:[['results'],['menu']],
+    jetpackjumble:[['setup','header']],
+    hoehenrausch:[['setup','header']],
     galaxy:[['results','header .tools,#race'],['hangar','header .tools']],
     castle:[['result'],['panel'],['setup']],
     thronewars:[['result'],['setup'],['controls']]

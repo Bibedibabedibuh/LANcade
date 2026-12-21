@@ -1,6 +1,7 @@
 const TAU=Math.PI*2, hypot=Math.hypot, cos=Math.cos,sin=Math.sin, clamp=(x,l,h)=>Math.max(l,Math.min(x,h))
-const names=['Blitz','Vulkan','Tiger','Phantom','Frost','Kobra','Nova','Orkan']
-const colors=['#3496ff','#ff4348','#ffce21','#c371ff','#36f5de','#ff822e','#ff71b0','#a2ef36']
+const names=['Blitz','Vulkan','Tiger','Phantom','Frost','Kobra','Nova','Orkan','Polar','Komet','Falke','Titan']
+const colors=['#3496ff','#ff4348','#ffce21','#c371ff','#36f5de','#ff822e','#ff71b0','#a2ef36','#f5f8ff','#614dff','#3ed76e','#b57143']
+export const MAX_TEAMS=names.length
 // Fixed wire order: one controllable player, followed by the automatic keeper.
 const TEAM_SIZE=2
 // Use whole milliseconds on the wire and seconds in the simulation.
@@ -25,7 +26,7 @@ function arena(n,size=1,obstacles=0){
   let s={x,y,d,w,scale,t:n==2?[1,-1,0,-1][i]:i}
   sides.push(s); v.push(at(s,-w))
  }
- let factor=[0,0,.65,.52,.44,.64,.72,.74,.75][n]
+ let factor=n>=8 ? .75 : [0,0,.65,.52,.44,.64,.72,.74][n]
  let posts=obstacles?v.map(p=>({x:p.x*(n==2?.33:factor),y:p.y*factor,
   r:(n>=7?18:23)*Math.sqrt(scale),electric:obstacles==2})):[]
  return {sides,v,g,r,scale,posts,goals:Array.from({length:n},(_,i)=>sides.find(s=>s.t==i))}

@@ -46,28 +46,28 @@ async function setup(t) {
   return {game, join};
 }
 
-test("8 active players, 3-player team limit and atomic settings, host checks, spectators", async t => {
+test("12 active players, team size changes, host checks, spectators", async t => {
   const {game, join} = await setup(t);
   assert.deepEqual(game.status().names, ["Anne"]);
   const host = await join("host");
   assert.equal(host.room.bots, 3);
-  host.send({type:"settings", mode:"teams", teamSize:3, bots:7, size:"small"});
+  host.send({type:"settings", mode:"teams", teamSize:3, bots:99, size:"small"});
   const lobby = (await host.next("room", r => r.mode === "teams")).room;
-  assert.equal(lobby.players.length, 6);
-  assert.equal(game.status().max, 6);
+  assert.equal(lobby.players.length, 12);
+  assert.equal(new Set(lobby.players.map(p => p.name)).size, 12);
+  assert.equal(new Set(lobby.players.map(p => p.teamId)).size, 4);
+  assert.equal(game.status().max, 12);
   const guests = [];
-  for (let i=1;i<=8;i++) guests.push(await join("p"+i));
-  assert.equal(game.status().count,6);
-  assert.equal(guests.at(-1).room.spectators,3);
+  for (let i=1;i<=12;i++) guests.push(await join("p"+i));
+  assert.equal(game.status().count,12);
+  assert.equal(guests.at(-1).room.spectators,1);
   guests[0].send({type:"start"});
   assert.match((await guests[0].next("error")).message, /Host/);
   host.send({type:"settings", mode:"teams", teamSize:4, bots:0, size:"large"});
   const expanded = (await host.next("room", r=>r.teamSize===4)).room;
   assert.equal(expanded.spectators,1);
   assert.equal(expanded.bots,0);
-  assert.equal(expanded.seats.length,8);
-  host.send({type:"settings", mode:"teams", teamSize:3, size:"small"});
-  assert.match((await host.next("error")).message,/höchstens 6/);
+  assert.equal(expanded.seats.length,12);
   host.send({type:"select", fighterId:{toString:"no"}});
   host.send({type:"settings", size:{toString:"no"}, teamSize:{}});
   host.send({type:"select", fighterId:"bear"});
@@ -75,20 +75,20 @@ test("8 active players, 3-player team limit and atomic settings, host checks, sp
   assert.equal(latest.teamSize,4);
   assert.equal(latest.size,"large");
   game.leave({id:guests[0].id});
-  const promoted = (await guests.at(-1).next("room", r => r.seats.includes("p8"))).room;
+  const promoted = (await guests.at(-1).next("room", r => r.seats.includes("p12"))).room;
   assert.equal(promoted.spectators,0);
-  assert.equal(promoted.seats.length,8);
+  assert.equal(promoted.seats.length,12);
   assert.equal(promoted.players.filter(p=>p.teamId==="red").length,4);
   host.send({type:"start"});
   const first = (await host.next("state")).state;
   assert.equal(first.phase, "countdown");
-  assert.equal(first.players.length,8);
+  assert.equal(first.players.length,12);
   game.leave({id:"host"});
-  assert.equal(game.status().count,8);
+  assert.equal(game.status().count,12);
   const host2 = await join("host");
   assert.equal(host2.room.hostId,"host");
   assert.equal(host2.room.players[0].fighterId,"bear");
-  assert.equal((await host2.next("state")).state.players.length,8);
+  assert.equal((await host2.next("state")).state.players.length,12);
 });
 
 test("input, temporary loss, replacement socket, KO, promotion, host reset, rematch", async t => {

@@ -9,7 +9,7 @@ export class PartySeries {
     this.id=randomUUID();
     this.hostId=hostId;
     this.list=list.slice();
-    this.limit=list.some(id=>id==='kickring'||id==='dagebaem')?8:12;
+    this.limit=12;
     this.players=new Map();
     this.history=[];
     this.phase='pick';

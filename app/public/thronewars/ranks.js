@@ -1,5 +1,8 @@
+import {animate} from './pose.js'
 // Coordinates are in the isometric drawing plane, before camera zoom.
 // Combat, discovery and travel times use the server positions exclusively.
+export const cottages=[[6,68,46,4],[64,59,48,5],[86,85,42,8]]
+export const hasCottage=(fort,i)=>i<2||fort?.level||fort?.facilities?.[9]
 const priority=[0,5,2,3,1,4,6,7]
 const sizes=[18,18,23,18,18,26,18,27]
 const clamp=(v,n)=>Math.max(-n,Math.min(n,v))
@@ -181,6 +184,8 @@ export class Ranks{
     for(const [side,f] of state.forts.entries())if(f.hp){
       centres.set(-1-side,position(f.x,f.y))
     }
+    this.posts=state.posts.filter(site=>!site.hidden).map(site=>({...position(site.x,site.y),owner:site.owner,id:site.id}))
+    this.forts=state.forts
     for(const h of state.heroes){
       const p=actor(h.id,h.x,h.y)
       Object.assign(p,{hero:h,size:29,w:26,h:31})
@@ -188,6 +193,19 @@ export class Ranks{
     }
     for(const cart of state.carts){
       const p=actor('cart'+cart[0],cart[3],cart[4])
+      // Keep returning wagons on the road to the right of the guard towers.
+      const gate=centres.get(-1-cart[1])
+      const mine=this.posts.find(s=>s.id===cart[5])
+      if(gate&&mine&&Math.abs(mine.x-gate.x)<12&&Math.abs(mine.y-gate.y+80)<12){
+        // The short supply route from above the keep follows the bend around
+        // its towers. Progress still comes from the server's actual journey.
+        const t=Math.max(0,Math.min(1,(p.ty-mine.y)/(gate.y-mine.y)))
+        p.tx=gate.x+15+17*t+34*Math.sin(Math.PI*t)
+        p.ty=mine.y+14+t*(gate.y-mine.y-5)
+      }else if(gate&&p.tx>gate.x-26&&p.tx<gate.x+58&&p.ty<gate.y&&p.ty>gate.y-100){
+        p.tx=Math.max(p.tx,gate.x+28)
+      }
+      if(p.x==null){p.fromX=p.tx;p.fromY=p.ty}
       Object.assign(p,{cart,size:34,w:32,h:23})
     }
     for(const u of state.units){
@@ -209,6 +227,17 @@ export class Ranks{
       if(fighter)g.enemy=centres.get(fighter.unit[12])
       course(g,this.groups.get(key),home)
       slots(g,home,land)
+      const site=!g.enemy&&!g.guard&&this.posts.find(p=>p.owner===g.side&&length(p.x-g.x,p.y-g.y)<16)
+      if(site){
+        // Station the guards beside the mine entrance. Leave the haul road open.
+        const side=home&&site.x<home.x?-1:1
+        g.members.forEach((p,i)=>{
+          const row=Math.floor(i/2)
+          p.tx=site.x+side*(34+(i%2)*19+row*4)
+          p.ty=site.y-19-(i%2)*2+row*23
+          p.face=side
+        })
+      }
       for(const p of g.members)if(p.x==null){p.fromX=p.tx;p.fromY=p.ty}
     }
     this.groups=groups;this.actors=actors;this.centres=centres
@@ -221,12 +250,16 @@ export class Ranks{
       return tile===3||tile===255
     }
   }
-  frame(ms,alpha,inside){
+  frame(ms,alpha,inside,detail=true){
     const dt=Math.max(0,Math.min(80,ms-(this.last??ms)))
     this.last=ms
     const boxes=new Spacing(),active=[]
     for(const [id,p] of this.centres)if(id<0&&inside(p.x,p.y)){
-      boxes.add(p.x-48,p.y+3,110,92)
+      if(!detail){boxes.add(p.x,p.y+6,53,22);continue}
+      boxes.add(p.x-48,p.y+3,115,40)
+      for(const [i,[x,y,w]] of cottages.entries()){
+        if(hasCottage(this.forts[-1-id],i))boxes.add(p.x+x,p.y+y-6,w*.77,w*.36)
+      }
     }
     for(const p of this.ordered){
       const x=p.fromX+(p.tx-p.fromX)*alpha,y=p.fromY+(p.ty-p.fromY)*alpha
@@ -275,12 +308,23 @@ export class Ranks{
       }
       if(free)break
     }
-    for(const p of active){
-      const a=p.x,b=p.y
+    // Let carts emerge directly from the entrance before reserving the
+    // building footprint for the stationed troops.
+    for(const p of active)if(p.cart){
+      p.oldX=p.x;p.oldY=p.y
+      boxes.place(p,p.a,p.b,this.water)
+    }
+    for(const site of this.posts)if(inside(site.x,site.y)){
+      boxes.add(site.x,site.y+6,detail?43:28,detail?21:15)
+    }
+    for(const p of active)if(!p.cart){
+      p.oldX=p.x;p.oldY=p.y
       boxes.place(p,p.a,p.b,p.hero?.flying?()=>false:this.water)
-      const step=a==null?0:length(p.x-a,p.y-b)
-      p.stride=(p.stride??0)+Math.min(step,dt*.07)
-      p.walk=step>.025
+    }
+    for(const p of active){
+      const target=p.unit?.[12]
+      animate(p,ms,dt,p.x-(p.oldX??p.x),p.y-(p.oldY??p.y),
+        target<0?this.centres.get(target):this.actors.get(target))
     }
     return active.sort((a,b)=>a.y-b.y)
   }

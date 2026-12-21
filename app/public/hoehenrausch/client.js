@@ -1,0 +1,370 @@
+import {HZ,tower,available,remaining,ranked,fly,bounce,courseCode,decodeCourse,MARKS} from './rules.js'
+import {painter,color,symbols} from './paint.js'
+import {musicBox} from './audio.js'
+import {gameReport,statistics} from '../ceremony.js'
+
+const party=parent.PARTY
+if(!party)location.replace('/')
+const $=id=>document.getElementById(id)
+const display=(el,str)=>{if(el.textContent!==str)el.textContent=str}
+const element=(tag,str)=>{const el=document.createElement(tag);el.textContent=str;return el}
+const levels=['Bambus','Bergfloh','Gipfelstürmer']
+// Use the same centimetre precision as the authoritative personal best.
+const meters=(m,d=1)=>{
+  const cm=Math.round(m*100)
+  const value=d===1?Math.round(cm/10)/10:cm/100
+  return value.toFixed(d).replace('.',',')+' m'
+}
+const seconds=t=>t==null?'–':(t/HZ).toFixed(2).replace('.',',')+' s'
+const time=p=>seconds(p.finish)
+const podium=gameReport('Spring Rush'),sound=musicBox()
+const board=document.querySelector('.board')
+const art=painter($('tower')),demo=painter($('sample'))
+const options={music:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,contrast:false,large:false,opacity:95,audio:true}
+try{Object.assign(options,JSON.parse(localStorage.getItem('hoehenrausch.v1')))}catch{}
+function prefs(){
+  sound.set(options.audio,options.music)
+  $('audio').setAttribute('aria-pressed',String(options.audio))
+  $('audio').textContent=options.audio?'♫ Ton':'♫ Aus'
+  try{localStorage.setItem('hoehenrausch.v1',JSON.stringify(options))}catch{}
+}
+for(const key of ['music','reduced','large','contrast','opacity']){
+  const prop=key==='opacity'?'value':'checked'
+  $(key)[prop]=options[key]
+  $(key).oninput=()=>{options[key]=$(key)[prop];prefs()}
+}
+prefs()
+$('audio').onclick=()=>{options.audio=!options.audio;prefs();sound.unlock()}
+$('options').onclick=()=>$('settings').showModal()
+$('keys').onclick=()=>{$('settings').close();party.openKeys()}
+$('help').onclick=()=>$('guide').showModal()
+for(const event of ['pointerdown','keydown'])window.addEventListener(event,sound.unlock)
+let ws,state,id,watch,follow,pads,received,seq=0,stopped=false,retry,noticeTimer,lastRank='',lastFrame=0
+let pending=[],dir=0,lastSent=0,keys=new Set(),pad=new Set(),fingers=new Map()
+function notice(str,ms=0){
+  clearTimeout(noticeTimer);$('notice').hidden=!str;display($('notice'),str)
+  if(ms)noticeTimer=setTimeout(()=>notice(''),ms)
+}
+const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
+function applyCourse(){
+  const code=$('course').value.trim().toUpperCase()
+  if(code&&decodeCourse(code)==null){
+    notice('Gib einen gültigen siebenstelligen Turmcode ein oder wähle Zufall.',3000)
+    return false
+  }
+  notice('')
+  if(code!==state.course)send({type:'course',code,round:state.round})
+  return true
+}
+$('course').onchange=applyCourse
+$('randomize').onclick=()=>{$('course').value='';applyCourse()}
+function start(){
+  if(state.phase==='lobby'&&!state.session&&!applyCourse())return
+  send({type:'start',round:state.round,same:state.phase==='finished'&&repeat.checked})
+}
+const repeat=element('input','')
+repeat.type='checkbox'
+const rematch=element('label','')
+rematch.id='rematch'
+rematch.append(repeat,'Diesen Turm wiederholen')
+$('reportBack').before(rematch)
+const bot=(action,id,level=Number($('level').value))=>send({type:'bot',action,id,level})
+$('start').onclick=start
+$('add').onclick=()=>bot('add')
+$('clear').onclick=()=>bot('clear')
+$('fill').onclick=()=>bot('fill')
+function choices(node,value){
+  levels.forEach((name,i)=>node.add(new Option(name,i)))
+  node.value=value
+}
+choices($('level'),1)
+function menu(){
+  const host=state.hostId===id,all=state.players,n=all.filter(p=>p.online).length
+  $('courseRow').hidden=state.session||(!host&&!state.course)
+  $('course').readOnly=!host
+  $('randomize').hidden=!host
+  if(!host||document.activeElement!==$('course'))
+    $('course').value=state.course
+  $('count').textContent=all.length+' / 12'
+  $('bots').hidden=$('start').hidden=!host
+  $('add').disabled=$('fill').disabled=all.length>=12
+  $('clear').disabled=!all.some(p=>p.bot!=null)
+  $('start').disabled=n<2
+  $('waiting').textContent=!host?'Warte auf den Start …':n<2?'Lade jemanden ein oder füge eine KI hinzu.':''
+  const rows=all.map((p,i)=>{
+    const row=element('div',''),name=element('strong',p.name+(p.online?'':' · offline'))
+    row.className='person'+(p.id===id?' me':'')
+    const mark=element('em',symbols[i])
+    mark.style.color=color(p)
+    party.portrait(name,p.id)
+    row.append(mark,name)
+    if(p.bot!=null){
+      if(host){
+        const select=element('select',''),remove=element('button','×')
+        choices(select,p.bot)
+        select.dataset.bot=p.id
+        select.setAttribute('aria-label',p.name+' Stufe')
+        select.onchange=()=>bot('level',p.id,Number(select.value))
+        remove.setAttribute('aria-label',p.name+' entfernen')
+        remove.onclick=()=>bot('remove',p.id)
+        row.append(select,remove)
+      }else row.append(element('small',levels[p.bot]))
+    }else if(p.id===state.hostId)row.append(element('small','Host'))
+    return row
+  })
+  $('roster').replaceChildren(...rows)
+  $('bind').replaceChildren(...['left','right'].map(k=>element('kbd',party.keys.label('hoehenrausch',k))))
+}
+function report(){
+  const host=id===state.hostId
+  const rows=ranked(state.players).map(p=>({...p,own:p.id===id,
+    hint:p.dnf?'Aufgegeben':levels[p.bot],detail:meters(p.best/100,2)+' · '+p.boosts+' Resonanzen · '+p.falls+' Stürze',
+    values:[p.boosts,meters(p.best/100,2),time(p)]}))
+  podium.present({host,rows,session:state.session,report:state.report,canAdvance:!watch,send,
+    columns:['Resonanz','Höhe','Zeit'],meta:'Turm '+courseCode(state.seed),
+    description:'Zielzeit vor Besthöhe. Ehrentitel verändern weder Platz noch Punkte.',
+    again:host&&start,againLabel:'Revanche',back:host?()=>send({type:'lobby',round:state.round}):()=>party.back(),
+    onStep:({done})=>{rematch.hidden=!done||!host||state.session},
+    backLabel:host?'Startplätze':'Zur Lobby',
+    stats:box=>box.append(statistics(['#','Name','Höhe','Zeit','Sprünge','Stürze','Resonanz','Kante','Rettung'],
+      rows.map(p=>({values:[p.rank||'–',p.name,p.values[1],time(p),p.jumps,p.falls,p.boosts,p.edges,p.rescues]}))),
+      element('h3','Zwischenzeiten · Turm '+courseCode(state.seed)),
+      statistics(['Name',...MARKS.map(m=>m+' m'),'180 m'],rows.map(p=>({
+        values:[p.name,...MARKS.map((_,i)=>seconds(p.splits[i])),time(p)]}))))})
+}
+const own=()=>state?.players.find(p=>p.id===id)
+const watching=()=>watch||own()?.finish!=null||own()?.dnf||state?.phase==='running'&&!own()
+const focus=()=>state.players.find(p=>p.id===follow)||own()||state.players[0]
+function cycle(d){
+  const list=ranked(state.players).filter(p=>!p.dnf&&p.finish==null)
+  if(!list.length)return
+  const i=list.findIndex(p=>p.id===follow)
+  follow=list[i<0?(d>0?0:list.length-1):(i+d+list.length)%list.length].id
+  lastRank=''
+  hud()
+}
+$('prev').onclick=()=>cycle(-1)
+$('next').onclick=()=>cycle(1)
+const compactView=matchMedia('(max-aspect-ratio:5/4),(max-height:540px)')
+compactView.onchange=()=>board.classList.remove('open')
+$('compact').onclick=()=>board.classList.toggle('open')
+function receive(next){
+  const old=state,changed=old?.phase!==next.phase||old?.round!==next.round
+  state=next
+  received=performance.now()
+  if(changed){
+    clearInput()
+    pending=[];seq=0;lastRank='';lastFrame=null
+    repeat.checked=false
+    rematch.hidden=true
+    board.classList.remove('open')
+    $('setup').hidden=next.phase!=='lobby'
+    $('play').hidden=next.phase!=='running'
+    document.querySelector('header').hidden=next.phase==='finished'
+    if(next.phase!=='finished')podium.stop()
+    if(next.phase==='running'){
+      notice('')
+      $('statistics').close()
+      pads=tower(next.seed)
+      follow=own()?.id
+      $('guide').close();$('settings').close()
+      const pixels=Math.ceil(Math.min(2,Math.max(1,$('tower').clientWidth*devicePixelRatio/720)))
+      $('tower').width=720*pixels;$('tower').height=1080*pixels
+    }
+  }
+  if(next.phase==='lobby')return menu()
+  if(next.phase==='finished'){
+    $('settings').close()
+    if(changed)sound.cue('end')
+    return report()
+  }
+  for(const a of next.changes)Object.assign(pads[a.id],a)
+  const me=own()
+  seq=Math.max(seq,me?.seq??0)
+  pending=pending.filter(m=>m.seq>(me?.seq??0)&&next.tick-m.tick<20)
+  if(!changed){
+    const was=old.players.find(p=>p.id===id)
+    if(me&&was){
+      if(me.finish!=null&&was.finish==null)sound.cue('end')
+      else if(me.jumps>was.jumps)sound.cue(me.boosts>was.boosts?'boost':me.springAt!==was.springAt?'spring':me.rescues>was.rescues||was.reset?'save':pads[me.last]?.kind==='glass'?'crack':'hop')
+    }
+    if(old.overload!==next.overload)sound.cue('horn')
+    if(next.tick<0&&Math.ceil(-old.tick/HZ)!==Math.ceil(-next.tick/HZ))sound.cue('count')
+    if(next.tick>=0&&old.tick<0)sound.cue('go')
+    if(old.end!==next.end)sound.cue('last')
+  }
+  if(watching()&&(!follow||focus().dnf||focus().finish!=null||changed))cycle(1)
+  $('watch').hidden=!watching()
+  $('touch').hidden=!!watching()
+  hud()
+}
+function hud(){
+  const q=focus(),list=ranked(state.players)
+  const rank=list.find(p=>p.id===q.id).rank||'–'
+  const secs=Math.max(0,Math.ceil((state.end-Math.max(0,state.tick))/HZ))
+  const clock=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')
+  const gap=meters(Math.max(0,list[0].best-q.best)/100)
+  display($('time'),clock)
+  display($('position'),rank+' / '+list.length)
+  display($('follow'),q.name+(q.finish!=null?' · Ziel':''))
+  const me=own()
+  $('arrival').hidden=me?.finish==null
+  if(me?.finish!=null)display($('arrival'),'Du im Ziel · '+time(me))
+  display($('zone'),q.y>=165?'Glockenturm':q.y>=120?'Federhaus':q.y>=60?'Walzenwerk':'Spielwerk')
+  display($('height'),meters(q.y))
+  display($('best'),meters(q.best/100))
+  display($('gap'),gap)
+  display($('compact'),rank+'/'+list.length+'  ·  '+meters(q.y)+'  ·  Best '+meters(q.best/100)+'  ·  ↑ '+gap+'  ·  '+clock)
+  $('climb').value=q.best/100
+  const a=pads.find(a=>available(a,state.tick,q.id)&&a.y>=q.y-3&&a.y<=q.y+5)
+  const launched=state.tick-q.springAt<42
+  const gold=launched&&q.springAt!==q.boostAt
+  $('ready').classList.toggle('gold',gold)
+  if(launched){
+    display($('ready'),gold?'⇈ Federsprung!':'⇈ Resonanz!')
+  }else if(a){
+    if($('ready').hidden)sound.cue('ready')
+    display($('ready'),'⇈ Resonanz  '+(Math.ceil(remaining(a,state.tick)/6)/10).toFixed(1).replace('.',',')+' s')
+  }
+  $('ready').hidden=!a&&!launched
+  const t=state.tick
+  const i=q.splits.length-1,split=q.splits[i]
+  $('split').hidden=i<0||t-split>120||q.finish!=null
+  if(!$('split').hidden){
+    const first=Math.min(...list.map(p=>p.splits[i]??Infinity))
+    display($('split'),MARKS[i]+' m   ·   '+seconds(split)+'   ·   '+(first===split?'Bestzeit':'+'+seconds(split-first)))
+  }
+  const msg=t<0?Math.ceil(-t/HZ):t<36?'LOS!':q.reset?'Zurück zur Plattform':t-state.overload<70?'ZULADUNG ÜBERSCHRITTEN!':
+    state.end-t<180?secs+' s':t>=state.end-720&&t<state.end-655&&state.end<7200?'Endspurt!':''
+  $('banner').hidden=!msg
+  if(msg)display($('banner'),String(msg))
+  const sig=JSON.stringify(list.map(p=>[p.id,p.rank,p.name,p.finish,p.dnf,p.online,color(p)]))+follow
+  if(sig!==lastRank){
+    lastRank=sig
+    $('ranking').replaceChildren(...list.map(p=>{
+      const row=element('div',''),sym=element('em',symbols[p.slot])
+      sym.style.color=color(p)
+      row.className='rank'+(p.id===q.id?' me':'')
+      row.append(element('i',p.rank||'–'),sym,element('b',p.id===id?'Du':p.name),element('small',''))
+      if(watching()&&!p.dnf&&p.finish==null){
+        row.classList.add('selectable')
+        row.onclick=()=>{follow=p.id;board.classList.remove('open');hud()}
+      }
+      return row
+    }))
+  }
+  list.forEach((p,i)=>display($('ranking').children[i].lastChild,p.dnf?'Aus':p.finish!=null?time(p):!p.online?'Offline':meters(p.best/100)))
+}
+function phase(){
+  return 'hoehenrausch'+(state?.phase==='lobby'?'Menu':state?.phase==='finished'?'Report':watching()?'Watch':'')
+}
+function act(key){
+  if(!state)return
+  if(key==='ranks')return $('compact').click()
+  if(watching()&&state.phase==='running')return cycle(key==='left'?-1:1)
+  if($('statistics').open){
+    if(key==='back'||key==='stats')$('statistics').close()
+    return
+  }
+  const id={start:'start',add:'add',next:'nextAward',again:'again',stats:'details',back:'reportBack',skip:'skipReport',end:'finishReport'}[key]
+  if(id&&$(id).getClientRects().length)$(id).click()
+}
+function move(force=false){
+  if(state?.phase!=='running'||watching()||ws?.readyState!==1)return
+  const down=k=>party.keys.codes('hoehenrausch',k).some(code=>keys.has(code))||pad.has(k)||[...fingers.values()].includes(k)
+  const n=Number(down('right'))-Number(down('left'))
+  if(!force&&dir===n)return
+  dir=n
+  const msg={type:'move',dir,round:state.round,tick:state.tick,seq:++seq}
+  send(msg);lastSent=performance.now()
+  pending.push(msg)
+  if(pending.length>32)pending.shift()
+}
+function clearInput(){
+  keys.clear();fingers.clear();pad.clear()
+  move()
+  dir=0
+}
+const blocked=()=>document.hidden||parent.document.querySelector('dialog[open]')||$('settings').open||$('guide').open
+window.addEventListener('keydown',e=>{
+  if(blocked()||e.target.matches('select,input')||e.ctrlKey||e.altKey||e.metaKey)return
+  const key=party.keys.action(phase(),e.code)
+  if(!key)return
+  e.preventDefault()
+  if(!e.repeat){keys.add(e.code);act(key);move()}
+})
+window.addEventListener('keyup',e=>{keys.delete(e.code);move()})
+window.addEventListener('blur',clearInput)
+window.addEventListener('lancade-keys',()=>{clearInput();if(state?.phase==='lobby')menu()})
+for(const el of [$('tower'),$('left'),$('right')]){
+  function pointer(e){
+    fingers.set(e.pointerId,el.id==='tower'?(e.clientX<innerWidth/2?'left':'right'):el.id)
+    move()
+  }
+  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pointer(e)}
+  el.onpointermove=e=>{if(fingers.has(e.pointerId))pointer(e)}
+  el.onlostpointercapture=el.onpointercancel=el.onpointerup=e=>{fingers.delete(e.pointerId);move()}
+}
+function gamepad(){
+  if(!state||blocked()||!document.hasFocus()){
+    if(keys.size||pad.size||fingers.size)clearInput()
+    return
+  }
+  let gp
+  try{gp=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard')}catch{}
+  if(!gp&&!pad.size)return
+  const next=new Set()
+  for(const [key,codes] of Object.entries(party.keys.padLayout(phase()))){
+    if(gp&&codes.some(code=>code<32?gp.buttons[code]?.pressed:gp.axes[(code-32)>>1]*(code%2?1:-1)>(pad.has(key)?.35:.55))){
+      next.add(key)
+      if(!pad.has(key)&&(!phase().endsWith('Menu')||key==='add'))act(key)
+    }
+  }
+  pad=next;move()
+}
+// Replay only unacknowledged steering. Remote machines extrapolate at most
+// one snapshot. Shared spring ownership and all ranking stay server-side.
+function draw(now){
+  requestAnimationFrame(draw)
+  gamepad()
+  if(!state||document.hidden)return
+  if(state.phase==='lobby')return demo.sample(now,options.reduced)
+  if(state.phase!=='running')return
+  if(now-lastSent>200&&(dir||own()?.dir))move(true)
+  const steps=Math.min(6,Math.max(0,Math.floor((now-received)*HZ/1000)))
+  if(lastFrame===state.tick+steps&&!pending.length)return
+  lastFrame=state.tick+steps
+  const players=state.players.map(src=>{
+    const p={...src,splits:[...src.splits]}
+    if(p.id===id&&pending.length)p.dir=dir
+    for(let n=1;n<=steps;n++){
+      const t=state.tick+n,hit=fly(p,pads,t)
+      if(hit)bounce(p,hit.a,t,hit.gap)
+    }
+    return p
+  })
+  const q=players.find(p=>p.id===follow)??players[0]
+  art.draw(state,pads,players,q,lastFrame,options)
+  if(state.tick>=0)sound.play(q.y>158||state.end-state.tick<720)
+}
+function connect(){
+  if(stopped||!party)return
+  const socket=ws=party.gameSocket(window)
+  if(!socket)return
+  socket.onmessage=({data})=>{
+    if(ws!==socket||stopped)return
+    const m=JSON.parse(data)
+    if(m.type==='welcome'){id=m.id;watch=!!m.watch;notice('');clearInput();pending=[]}
+    if(m.type==='error')notice(m.message,3000)
+    if(m.type==='state')receive(m.state)
+  }
+  socket.onclose=({code})=>{
+    if(stopped||ws!==socket)return
+    if(code>=4001&&code<=4004)return notice(code===4002?'In einem anderen Tab aktiv.':'Raum geschlossen.')
+    notice('Verbindung wird wiederhergestellt …')
+    retry=setTimeout(connect,650)
+  }
+}
+window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(retry);ws?.close();sound.close()})
+requestAnimationFrame(draw)
+connect()

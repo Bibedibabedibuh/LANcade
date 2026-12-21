@@ -1,11 +1,12 @@
 import {settings,botLevels,heroes,heroColor,mana,cooldown,attributes,aimed,buildings,tech,limit,unlocked,upgrade,goods,curses,nextXP,mobs,distance,blocked,equipment,gearSlots,mastery,counters,waveFor,bossPath,roles,crossroad} from './rules.js'
 import {Field,preview,ready} from './field.js'
+import {builderAudio} from './construction.js'
 import {report,stopReport} from './report.js'
 const $=s=>document.getElementById(s)
 const bindings=parent.PARTY?.keys
 const keyName=code=>(bindings?.label('castle',code)||code.replace(/^Key|^Digit/,'')).split(' / ')[0].replaceAll('&','&amp;').replaceAll('<','&lt;')
 let ws,room,state,h,t,field,tab=0,mode,selected,panel='',toastTimer,drag=false
-let sound,muted=false,beat=0
+let sound,output,construction,muted=false,beat=0
 const send=(type,data={})=>{if(!room?.watch&&ws.readyState===1)ws.send(JSON.stringify({type,...data}))}
 function toast(msg){
  clearTimeout(toastTimer);$('toast').hidden=false;$('toast').textContent=msg
@@ -16,10 +17,15 @@ function note(freq,dur=.1,vol=.035,wave='triangle'){
  const o=sound.createOscillator(),g=sound.createGain()
  o.type=wave;o.frequency.value=freq;g.gain.value=vol
  g.gain.exponentialRampToValueAtTime(.0001,sound.currentTime+dur)
- o.connect(g);g.connect(sound.destination);o.start();o.stop(sound.currentTime+dur)
+ o.connect(g);g.connect(output);o.start();o.stop(sound.currentTime+dur)
 }
 function unlock(){
- sound??=new AudioContext()
+ if(!sound){
+  sound=new AudioContext()
+  output=sound.createGain()
+  output.connect(sound.destination)
+  construction=builderAudio(sound,output)
+ }
  if(sound.state==='suspended')sound.resume()
 }
 document.addEventListener('pointerdown',unlock)
@@ -86,7 +92,7 @@ function setup(){
  const k=me.k,[name,role,hp,dmg,,skills,tips]=heroes[k]
  html('roster',heroes.map(([n,r],i)=>button('choose '+i,portrait(i)+'<b>'+n+'</b>',r,false,i===k?'on':'')).join(''))
  html('identity','<div class="spread"><h3>'+name+' · '+role+'</h3><span>'+hp+' Leben · '+dmg+' Angriff</span></div><div class="spells">'+skills.slice(0,3).map((s,i)=>'<span data-tip="'+tips[i]+'">'+icon(k,i)+'<em>'+'QWR'[i]+'</em> '+s+'</span>').join('')+'</div><div style="margin-top:.55em"><small>Passiv · '+skills.slice(3).map((s,i)=>'<span data-tip="'+tips[i+3]+'">'+icon(k,i+3)+s+'</span>').join(' &nbsp; / &nbsp; ')+'</small></div>')
- html('guide','<h3>Dein Auftrag</h3><p>'+['Schützt eure gemeinsame Burg vor allen Wellen.','Verteidige deine Burg länger als deine Rivalen.','Verteidigt eure Burg und schwächt andere Teams mit Flüchen.'][c.mode]+'</p><small>Rechtsklick bewegt und greift an. Über den Bauplan errichtest du Türme in der Nähe deines Helden.</small>')
+ html('guide','<h3>Dein Auftrag</h3><p>'+['Schützt eure gemeinsame Burg vor allen Wellen.','Verteidige deine Burg länger als deine Rivalen.','Verteidigt eure Burg und schwächt andere Teams mit Flüchen.'][c.mode]+'</p><small>Rechtsklick bewegt und greift an. Wähle einen Bauplatz. Dein Held läuft dorthin und beginnt vor Ort mit dem Bau.</small>')
  $('players').textContent='Aufstellung · '+seats.length+'/12'
  $('players').classList.toggle('on',!!tab);$('rules').classList.toggle('on',!tab)
  $('add').hidden=!host;$('add').disabled=seats.length>=12
@@ -143,6 +149,7 @@ function connect(){
   }
   if(m.type==='state'){
    if(!state||state.wave!==m.wave)note(147,.8,.08,'sawtooth')
+   if(!muted&&!m.winners)construction?.(t?.buildings,m.team.buildings,room.id)
    state=m;t=m.team;h=t.heroes.find(a=>a.id===room.id)
    if(!h)return
    $('hud').inert=!!room.watch
@@ -171,7 +178,7 @@ function hud(){
  }else{
   action='<div class="row">'+skills.slice(0,3).map((s,i)=>button('cast '+i,actionLabel(h.k,'<em>'+'QWR'[i]+'</em> '+(h.cd[i]?Math.ceil(h.cd[i])+' s':s),i),tips[i]+' · '+mana[i]+' Mana · '+(cooldown[i]*(h.gear[2]===7?.8:1)).toLocaleString('de-DE')+' s · Stufe '+h.skills[i],!!h.dead||!!h.cd[i]||h.mp<mana[i])).join('')+'</div>'
  }
- html('actions',action+'<div class="row">'+button('open build',actionLabel(0,'B · Bauen'),'Nur im Umkreis des Helden',!!h.dead)+button('open hero',actionLabel(1,'E · Aufstieg'+(pending?' ↑':'')),'Attribute und Talente',false,pending?'primary':'')+button('open orders',actionLabel(2,'Befehle'))+'</div>')
+ html('actions',action+'<div class="row">'+button('open build',actionLabel(0,'B · Bauen'),'Dein Held läuft die Bauplätze der Reihe nach an.',!!h.dead)+button('open hero',actionLabel(1,'E · Aufstieg'+(pending?' ↑':'')),'Attribute und Talente',false,pending?'primary':'')+button('open orders',actionLabel(2,'Befehle'))+'</div>')
  html('bag','<div class="spread"><h3>Inventar</h3>'+button('open gear','Ausrüstung · '+h.gear.filter(i=>i!==null).length+'/3','Waffen, Rüstungen und Artefakte')+'</div><div class="items">'+h.bag.map((k,i)=>button('item '+i,'<em>'+(i+1)+'</em> '+(k===null?'–':goods[k][0]),k===null?'Beim Händler einkaufen':goods[k][2],k===null)).join('')+'</div>')
  if(mode?.type==='build'&&(h.dead||!t.hp||h.gold<buildings[mode.i][1]))close()
  if(mode?.type==='build'){
@@ -179,7 +186,7 @@ function hud(){
   const action=mode.repeat?'Mehrfachbau · '+Math.floor(h.gold/price)+' bezahlbar':'Bauplatz mit Linksklick wählen'
   $('hint').textContent=name+' · '+action+' · Esc oder Rechtsklick beendet'
  }else{
-  $('hint').textContent=mode?(mode.type==='cast'?skills[mode.i]+' · Ziel':'Angriffsziel')+' mit Linksklick wählen · Esc bricht ab':h.channel?'Wiederbelebung · '+Math.ceil(h.channel.time)+' s':h.dead?'Gefallen · Rückkehr in '+Math.ceil(h.dead)+' s · kein Gold und keine EP':!t.hp?'Burg gefallen · Tab für die Bilanz':state.tick<95?'Rechtsklick zum Laufen · B zum Bauen · ? für Hilfe':''
+  $('hint').textContent=h.buildQueue.length&&!mode&&t.hp?'Unterwegs · '+buildings[h.buildQueue[0].k][0]+' · '+h.buildQueue.length+' geplant · '+keyName('KeyS')+' bricht ab':mode?(mode.type==='cast'?skills[mode.i]+' · Ziel':'Angriffsziel')+' mit Linksklick wählen · Esc bricht ab':h.channel?'Wiederbelebung · '+Math.ceil(h.channel.time)+' s':h.dead?'Gefallen · Rückkehr in '+Math.ceil(h.dead)+' s · kein Gold und keine EP':!t.hp?'Burg gefallen · Tab für die Bilanz':state.tick<95?'Rechtsklick zum Laufen · B zum Bauen · ? für Hilfe':''
  }
  const w=state.wave+(state.pause?1:0),[name,tip]=waveFor(w)
  const lane=bossPath(w,c,field.map.paths.length)
@@ -201,7 +208,7 @@ function showPanel(){
  let title,body
  if(panel==='build'){
   title='Bauplan · '+h.gold+' Gold'
-  body='<div class="catalog">'+buildings.map(([name,price,tip],i)=>button('build '+i,portrait(i,'tower')+name+'<em>'+(!unlocked(t,i)?'Gesperrt':price)+'</em>',tip+(i>=7&&i<=12?' · Abstand 170':''),h.gold<price||!unlocked(t,i))).join('')+'</div><small><em>Shift + Klick</em> auf einen Turm für Mehrfachbau. Die Schmiede schaltet Türme frei. Unterstützungstürme brauchen Abstand.</small>'
+  body='<div class="catalog">'+buildings.map(([name,price,tip],i)=>button('build '+i,portrait(i,'tower')+name+'<em>'+(!unlocked(t,i)?'Gesperrt':price)+'</em>',tip+(i>=7&&i<=12?' · Abstand 170':''),h.gold<price||!unlocked(t,i))).join('')+'</div><small><em>Shift + Klick</em> für mehrere Türme. Dein Held läuft die Bauplätze der Reihe nach an. Gold und Platz sind bis zum Baubeginn reserviert.</small>'
  }else if(panel==='hero'){
   title=heroes[h.k][0]+' · Stufe '+h.level
   body='<p>Attributpunkte · '+h.points+'</p><div class="row">'+attributes.map((a,i)=>button('attr '+i,a+' '+(h.attr[i]+(t.tech[i+6]?4:0))+' +',['+4 Angriff','+30 Leben','+12 Mana und 6 % Zauberkraft'][i],!h.points)).join('')+'</div>'
@@ -212,9 +219,9 @@ function showPanel(){
   }else body+='<p>'+extraIcon(15+h.mastery)+mastery[h.mastery].join(' · ')+'</p>'
   body+=skills.map((s,i)=>'<p class="skillInfo">'+icon(h.k,i)+'<em>'+(i<3?'QWR'[i]:'Passiv')+' · '+s+' '+h.skills[i]+'</em><small>'+tips[i]+'</small></p>').join('')
  }else if(panel==='gear'){
-  const shop=t.buildings.find(o=>o.k===15)
+  const shop=t.buildings.find(o=>o.k===15),planned=t.heroes.some(a=>a.buildQueue.some(b=>b.k===15))
   title='Ausrüstung · '+h.gold+' Gold'
-  body=shop?shop.time?'<p>Händler bereit in '+Math.ceil(shop.time)+' s</p>':'<small>Bis zum Partieende angelegt. Beim Tausch sind 50 % des alten Kaufpreises schon abgezogen.</small>':'<p>Ein Händler versorgt dein Team mit Ausrüstung für die ganze Partie.</p>'+button('build 15','Händler bauen · 115 Gold','',!!h.dead||h.gold<115)
+  body=shop?shop.time?'<p>Händler bereit in '+Math.ceil(shop.time)+' s</p>':'<small>Bis zum Partieende angelegt. Beim Tausch sind 50 % des alten Kaufpreises schon abgezogen.</small>':planned?'<p>Der Händler ist geplant. Der Held ist unterwegs.</p>':'<p>Ein Händler versorgt dein Team mit Ausrüstung für die ganze Partie.</p>'+button('build 15','Händler bauen · 115 Gold','',!!h.dead||h.gold<115)
   body+=gearSlots.map((slot,j)=>{
    const old=h.gear[j]
    return '<p><em>'+slot+' · '+(old===null?'Leer':equipment[old][0])+'</em></p><div class="choices">'+equipment.slice(j*3,j*3+3).map(([name,price,tip],n)=>{
@@ -245,7 +252,7 @@ function showPanel(){
  else if(panel==='reset'){title='Schlacht beenden?';body='<p>Den bisherigen Stand mit Auszeichnungen auswerten oder ohne Wertung zur Heldenwahl zurückkehren?</p><div class="row">'+button('finish','Jetzt auswerten','',false,'primary')+button('reset','Partie verwerfen')+'</div>'}
  else if(panel==='help'){
   title='Verteidige die Burg'
-  body='<p>Überlebe alle Wellen oder verteidige die letzte Burg. Bei mehreren stehenden Burgen entscheiden Burgleben plus Auszeichnungen. Im Koop erhält jeder Held eine eigene Platzierung. Bei Gleichstand teilen sich die Teams den Sieg.</p><p><em>Linksklick</em> wählt Gebäude. Rechtsklick bewegt, greift an und belebt am Leichnam in 10 s mit einem Bosskristall wieder. Helden greifen automatisch an.</p><p><em>B</em> bauen · <em>E</em> Attribute und Fähigkeiten · <em>Q W R</em> zaubern · <em>1–6</em> Gegenstand · <em>F1</em> Held wählen</p><p><em>A</em> vorrücken und angreifen · <em>S</em> stoppen · <em>H</em> halten · <em>Esc</em> abbrechen · <em>Tab</em> Bilanz</p><p>Leertaste zentriert den Helden. Pfeile, mittlere Maustaste oder Minikarte verschieben die Sicht. Das Mausrad zoomt. Bewege die Maus an den Fensterrand, um zu scrollen. F2 → Maus ändert Tempo und Mausbindung.</p><p>Baue nahe beim Helden. Schmiede, Akademie und Händler dienen dem Team. Schatten werden durch Wachaugen oder Helden sichtbar. Untote widerstehen Eis, Dämonen Feuer.</p>'
+  body='<p>Überlebe alle Wellen oder verteidige die letzte Burg. Bei mehreren stehenden Burgen entscheiden Burgleben plus Auszeichnungen. Im Koop erhält jeder Held eine eigene Platzierung. Bei Gleichstand teilen sich die Teams den Sieg.</p><p><em>Linksklick</em> wählt Gebäude. Rechtsklick bewegt, greift an und belebt am Leichnam in 10 s mit einem Bosskristall wieder. Helden greifen automatisch an.</p><p><em>B</em> bauen · <em>E</em> Attribute und Fähigkeiten · <em>Q W R</em> zaubern · <em>1–6</em> Gegenstand · <em>F1</em> Held wählen</p><p><em>A</em> vorrücken und angreifen · <em>S</em> stoppen · <em>H</em> halten · <em>Esc</em> abbrechen · <em>Tab</em> Bilanz</p><p>Leertaste zentriert den Helden. Pfeile, mittlere Maustaste oder Minikarte verschieben die Sicht. Das Mausrad zoomt. Bewege die Maus an den Fensterrand, um zu scrollen. F2 → Maus ändert Tempo und Mausbindung.</p><p>Dein Held läuft jeden Bauplatz an. Ein neuer Lauf- oder Angriffsbefehl oder Stopp storniert noch offene Bauaufträge und gibt das reservierte Gold zurück. Schmiede, Akademie und Händler dienen dem Team. Schatten werden durch Wachaugen oder Helden sichtbar. Untote widerstehen Eis, Dämonen Feuer.</p>'
  }else return close()
  if(panel==='help'){
   body+='<p><em>'+settings.layout[1][room.config.layout]+' · '+settings.gate[1][room.config.gate]+'</em><br>'+settings.gate[3]+'</p>'
@@ -268,7 +275,10 @@ function act(cmd,shift=false){
  if(key==='remove')return send(key,{id:arg})
  if(!h)return
  if(key==='open')return open(arg)
- if(key==='sound')muted=!muted
+ if(key==='sound'){
+  muted=!muted
+  if(output)output.gain.setTargetAtTime(muted?0:1,sound.currentTime,.005)
+ }
  if(key==='close'||key==='hero'||key==='reset'||key==='home')close()
  if(key==='reset'||key==='finish')send(key)
  if(key==='hero')selected=null
@@ -307,7 +317,7 @@ document.addEventListener('mousemove',e=>{
   if(drag){field.x-=e.movementX/field.scale;field.y-=e.movementY/field.scale}
   const a=t.mobs.find(a=>!a.hidden&&distance(p,{x:a.x,y:a.y-20})<30)
   if(a)msg=[mobs[a.skin],a.hp+' / '+a.max,a.resist?'Resistenz gegen '+a.resist:'',a.trait,...roles[a.role]].filter(Boolean).join(' · ')
-  if(mode?.type==='build')msg=blocked(field.map,t,p,mode.i)||(distance(h,p)>315?'Zu weit entfernt':'')
+  if(mode?.type==='build')msg=blocked(field.map,t,p,mode.i)
  }
  tooltip(e,msg)
 })
@@ -331,6 +341,10 @@ $('world').onmousedown=e=>{
   else if(b&&b.k>=13){selected=b.id;open('service')}
   else send('move',p)
  }else if(mode){
+  if(mode.type==='build'&&!blocked(field.map,t,p,mode.i)){
+   field.cursor=field.pointer=null
+   $('toast').hidden=$('tool').hidden=true
+  }
   if(mode.type==='attack')send('move',{...p,attack:true})
   else send(mode.type,{i:mode.i,...p})
   if(mode.type!=='build'||mode.i>=13||!(mode.repeat||e.shiftKey))close()

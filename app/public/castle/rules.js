@@ -140,7 +140,8 @@ export const waveFor=w=>waves[(Math.max(1,w)-1)%waves.length]
 export const bossPath=(w,c,n)=>(Math.max(1,Math.floor(w/c.boss))-1)%n
 export const breachCost=m=>m.boss?600:m.elite?240:120
 export const crossroad=(map,p)=>map.link&&Math.abs(p.x-map.link[0].x)<48&&p.y>=map.link[0].y&&p.y<=map.link[1].y
-export const W=1600,H=960
+const mapScale=1.25
+export const W=1600*mapScale,H=960*mapScale
 const point=([x,y])=>({x,y})
 // The drawing uses a 1000 × 3000 grid. Shared road sections are painted once
 // and referenced by both routes, including the final turn back north.
@@ -174,7 +175,7 @@ function crossing(){
   end:approach.at(-1),directions:['Nordwest','Nord'],perAlly:.79,
   guide:'Beide Horden laufen an der Kreuzung geradeaus. Die westliche Horde nimmt den kurzen Nordweg, die andere den langen Südbogen. Beide greifen von Osten an.'}
 }
-export function mapFor(layout){
+function blueprint(layout){
  if(layout===4)return loopValley()
  if(layout===5)return spiral()
  if(layout===6)return crossing()
@@ -189,7 +190,15 @@ export function mapFor(layout){
   [165,480,795].map((y,i)=>[[0,y],[400,y],[620,y+(i===1?-55:50)],[900,y],[1110,y],[1280,480]]),
   [[[0,210],[320,210],[495,405],[655,480]],[[550,0],[550,145],[740,250],[800,390]],[[1600,715],[1300,715],[1110,550],[975,480]],[[1030,960],[1030,810],[860,690],[800,570]]]
  ][layout].map(line=>[...line.map(point),end])
- return {paths,end,W,H}
+ return {paths,end,W:1600,H:960}
+}
+export function mapFor(layout){
+ const map=blueprint(layout)
+ // Shared junctions, the castle and common stretches reference the same points.
+ const points=new Set([map.end,...map.paths.flat(),...(map.roads??[]).flat(),...(map.link??[])])
+ for(const p of points){p.x*=mapScale;p.y*=mapScale}
+ map.W*=mapScale;map.H*=mapScale
+ return map
 }
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const inside=(p,map)=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<=(map?.W??W)&&p.y<=(map?.H??H)
@@ -203,9 +212,19 @@ export function onRoad(map,p,r=58){
 export function blocked(map,t,p,k){
  if(!inside(p,map)||p.x<34||p.y<45||p.x>map.W-34||p.y>map.H-25)return 'Zu nah am Kartenrand'
  if(distance(map.end,p)<105||onRoad(map,p)||crossroad(map,p))return 'Burg und Wege freihalten'
- for(const b of t.buildings){
-  if(distance(b,p)<62)return 'Bauplatz belegt'
-  if(support(k)&&support(b.k)&&distance(b,p)<170)return 'Unterstützungstürme brauchen 170 Abstand'
+ function conflict(sites){
+  for(const b of sites){
+   if(k>=13&&b.k===k)return 'Im Team bereits vorhanden'
+   if(distance(b,p)<62)return 'Bauplatz belegt'
+   if(support(k)&&support(b.k)&&distance(b,p)<170)return 'Unterstützungstürme brauchen 170 Abstand'
+  }
+ }
+ const error=conflict(t.buildings)
+ if(error)return error
+ for(const h of t.heroes??[]){
+  if(!h.buildQueue?.length)continue
+  const reserved=conflict(h.buildQueue)
+  if(reserved)return reserved
  }
 }
 export const nextXP=h=>90+35*h.level

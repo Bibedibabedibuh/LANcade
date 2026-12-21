@@ -1,12 +1,16 @@
 const assert=require('node:assert/strict')
-const {names, Match, depth, lineup, dist}=require('../app/public/kickring/game.js')
+const {names, colors, Match, depth, lineup, dist}=require('../app/public/kickring/game.js')
+assert.equal(new Set(names).size,12)
+assert.equal(new Set(colors).size,12)
 let variants=0
-for(let n=2;n<=8;n++){
+for(let n=2;n<=12;n++){
  for(let size=0;size<=2;size++){
   for(let mode=0;mode<=2;mode++){
    let roster=names.slice(0,n).map((name,k)=>({id:k,name}))
    let m=new Match(roster,9,size,mode)
    let a=m.ar
+   assert.equal(a.goals.length,n)
+   assert(a.goals.every(s=>s.w>a.g+7))
    assert.equal(a.posts.length,mode?Math.max(n,3)+(n==2?1:0):0)
    for(let o of a.posts){
     for(let s of a.sides){

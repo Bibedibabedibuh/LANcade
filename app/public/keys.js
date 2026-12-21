@@ -5,6 +5,35 @@
     down:['Nach unten','KeyS','ArrowDown'],right:['Nach rechts','KeyD','ArrowRight']
   }
   const games = {
+    triggerfriends:{
+      up:['Nach oben','KeyW'],left:['Nach links','KeyA'],down:['Nach unten','KeyS'],right:['Nach rechts','KeyD'],
+      aimU:['Nach oben zielen','ArrowUp'],aimL:['Nach links zielen','ArrowLeft'],aimD:['Nach unten zielen','ArrowDown'],aimR:['Nach rechts zielen','ArrowRight'],
+      fire:['Feuern','Mouse0','Space'],combo:['Wechseln / Rutschen','Mouse2','KeyE'],swap:['Waffe wechseln','KeyQ'],slide:['Rutschen','ShiftLeft'],
+      lock:['Zielrichtung feststellen','KeyF'],reload:['Nachladen','KeyR'],ranks:['Rangliste','Tab']},
+    jetpackjumble:{thrust:['Schub halten','Space','ArrowUp'],ranks:['Rangliste','Tab']},
+    jetpackjumbleMenu:{start:['Rennen starten','KeyS'],add:['KI hinzufügen','KeyB']},
+    jetpackjumbleWatch:{left:['Zurück','ArrowLeft','KeyA'],right:['Weiter','ArrowRight','KeyD'],ranks:['Rangliste','Tab']},
+    jetpackjumbleReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
+    rohrkrepierer:{left:['Fahren links','KeyA'],right:['Fahren rechts','KeyD'],aimL:['Rohr gegen Uhrzeigersinn','ArrowLeft'],aimR:['Rohr im Uhrzeigersinn','ArrowRight'],
+      more:['Mehr Kraft','KeyW','ArrowUp'],less:['Weniger Kraft','KeyS','ArrowDown'],fire:['Laden und feuern','Mouse0','KeyJ'],shield:['Druckschild','Mouse2','KeyK'],
+      jump:['Drucksprung','Space'],prev:['Vorige Waffe','KeyQ'],next:['Nächste Waffe','KeyE'],ranks:['Rangliste','Tab'],
+      home:['Panzer zentrieren','KeyC'],fit:['Gesamte Karte','KeyF'],
+      ...Object.fromEntries(['Kesselbolzen','Maulwurf','Drilling','Pfuschfix','Zusatzwaffe'].map((name,i)=>['w'+i,[name,'Digit'+(i+1)]]))},
+    rohrkrepiererMenu:{start:['Starten / Weiter','KeyS'],add:['KI hinzufügen','KeyB'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
+    rohrkrepiererWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab'],home:['Panzer zentrieren','KeyC'],fit:['Gesamte Karte','KeyF']},
+    rtminigolf:{left:['Nach links drehen','KeyA','ArrowLeft'],right:['Nach rechts drehen','KeyD','ArrowRight'],
+      up:['Stärker','KeyW','ArrowUp'],down:['Schwächer','KeyS','ArrowDown'],fine:['Feinjustierung','ShiftLeft','ShiftRight'],
+      shot:['Schlagen','Space'],cancel:['Abbrechen','KeyX'],ranks:['Rangliste','Tab']},
+    jumpprix:{left:directions.left,right:directions.right,jump:['Springen','Space','KeyW'],use:['Item einsetzen','KeyE','KeyJ'],ranks:['Rangliste','Tab']},
+    jumpprixMenu:{start:['Rennen starten','KeyS'],add:['KI hinzufügen','KeyB']},
+    jumpprixWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab']},
+    jumpprixReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
+    cableclash:{...directions,drop:['Abwerfen','Space'],ranks:['Rangliste','KeyR']},
+    hoehenrausch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab']},
+    hoehenrauschMenu:{start:['Rennen starten','KeyS'],add:['KI hinzufügen','KeyB']},
+    hoehenrauschWatch:{left:['Zurück','ArrowLeft','KeyA'],right:['Weiter','ArrowRight','KeyD'],ranks:['Rangliste','Tab']},
+    hoehenrauschReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
+    toyboxtnt:{...directions,bomb:['Bombe legen','Space'],use:['Extra einsetzen','KeyE'],ranks:['Rangliste','Tab']},
     thronewars:{...directions,home:['Eigene Burg','Space'],fit:['Kartenübersicht','KeyF'],zoomIn:['Vergrößern','BracketRight','NumpadAdd'],zoomOut:['Verkleinern','Slash','NumpadSubtract']},
     castle:{KeyQ:['Erste Fähigkeit','KeyQ'],KeyW:['Zweite Fähigkeit','KeyW'],KeyR:['Ultimative Fähigkeit','KeyR'],
       KeyB:['Bauplan','KeyB'],KeyE:['Heldenaufstieg','KeyE'],KeyA:['Angriff bewegen','KeyA'],KeyS:['Stopp','KeyS'],
@@ -49,6 +78,36 @@
     previous:['Vorheriges Feld','Pad4'],next:['Nächstes Feld','Pad5'],start:['Starten / Weiter','Pad9']
   }
   const padGames={
+    triggerfriends:{...padDirections,aimL:['Nach links zielen','Pad36'],aimR:['Nach rechts zielen','Pad37'],aimU:['Nach oben zielen','Pad38'],aimD:['Nach unten zielen','Pad39'],
+      fire:['Feuern','Pad7'],combo:['Wechseln / Rutschen','Pad5'],swap:['Waffe wechseln','Pad3'],slide:['Rutschen','Pad4'],
+      lock:['Zielrichtung feststellen','Pad6'],reload:['Nachladen','Pad2'],ranks:['Rangliste','Pad8']},
+    triggerfriendsMenu:{...menuNavigation,add:['KI hinzufügen','Pad3'],stats:['Statistik','Pad2']},
+    jetpackjumble:{thrust:['Schub halten','Pad0','Pad7'],ranks:['Rangliste','Pad3']},
+    jetpackjumbleMenu:{...menuNavigation,add:['KI hinzufügen','Pad3']},
+    jetpackjumbleWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad3']},
+    jetpackjumbleReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
+    rohrkrepierer:{left:['Fahren links','Pad32','Pad14'],right:['Fahren rechts','Pad33','Pad15'],
+      aimL:['Rohr nach links','Pad36'],aimR:['Rohr nach rechts','Pad37'],aimU:['Rohr nach oben','Pad38'],aimD:['Rohr nach unten','Pad39'],
+      more:['Mehr Kraft','Pad12'],less:['Weniger Kraft','Pad13'],fire:['Laden und feuern','Pad7'],shield:['Druckschild','Pad2'],
+      home:['Panzer zentrieren','Pad1'],fit:['Gesamte Karte','Pad3'],
+      jump:['Drucksprung','Pad6','Pad0'],prev:['Vorige Waffe','Pad4'],next:['Nächste Waffe','Pad5'],ranks:['Rangliste','Pad8']},
+    rohrkrepiererMenu:{...menuNavigation,add:['KI hinzufügen','Pad3']},
+    rohrkrepiererWatch:{left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8'],home:['Panzer zentrieren','Pad1'],fit:['Gesamte Karte','Pad3']},
+    rtminigolf:{...padDirections,shot:['Schlagen','Pad0'],cancel:['Abbrechen','Pad1'],
+      fine:['Feinjustierung','Pad6'],ranks:['Rangliste','Pad8'],options:['Optionen','Pad9']},
+    rtminigolfMenu:menuNavigation,
+    jumpprix:{left:padDirections.left,right:padDirections.right,jump:['Springen','Pad0'],use:['Item einsetzen','Pad2'],ranks:['Rangliste','Pad3']},
+    jumpprixMenu:{...menuNavigation,add:['KI hinzufügen','Pad3']},
+    jumpprixWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad3']},
+    jumpprixReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
+    cableclash:{...padDirections,drop:['Abwerfen','Pad0'],ranks:['Rangliste','Pad3']},
+    cableclashMenu:menuNavigation,
+    hoehenrausch:{left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8']},
+    hoehenrauschMenu:{...menuNavigation,add:['KI hinzufügen','Pad3']},
+    hoehenrauschWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad8']},
+    hoehenrauschReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
+    toyboxtnt:{...padDirections,bomb:['Bombe legen','Pad0'],use:['Extra einsetzen','Pad2'],ranks:['Rangliste','Pad8']},
+    toyboxtntMenu:{...menuNavigation,add:['KI hinzufügen','Pad3'],stats:['Statistik','Pad2']},
     castleMenu:menuNavigation,thronewarsMenu:menuNavigation,galaxyMenu:menuNavigation,
     galaxy:{
       up:['Nach oben','Pad34'],left:['Nach links','Pad32'],down:['Nach unten','Pad35'],right:['Nach rechts','Pad33'],
@@ -193,6 +252,14 @@
   let padMode=false, padBindings={}
   // The main phase keeps the original storage key. Only swap keys within a phase.
   const phaseNames={
+    rohrkrepierer:{rohrkrepierer:'Spiel',rohrkrepiererMenu:'Menü & Siegerehrung',rohrkrepiererWatch:'Zuschauen'},
+    rtminigolf:{rtminigolf:'Spiel',rtminigolfMenu:'Menü & Siegerehrung'},
+    jumpprix:{jumpprix:'Rennen',jumpprixMenu:'Menü',jumpprixWatch:'Zuschauen',jumpprixReport:'Siegerehrung'},
+    cableclash:{cableclash:'Spiel',cableclashMenu:'Menü & Siegerehrung'},
+    jetpackjumble:{jetpackjumble:'Rennen',jetpackjumbleMenu:'Menü',jetpackjumbleWatch:'Zuschauen',jetpackjumbleReport:'Siegerehrung'},
+    hoehenrausch:{hoehenrausch:'Spiel',hoehenrauschMenu:'Menü',hoehenrauschWatch:'Zuschauen',hoehenrauschReport:'Siegerehrung'},
+    triggerfriends:{triggerfriends:'Spiel',triggerfriendsMenu:'Menü & Siegerehrung'},
+    toyboxtnt:{toyboxtnt:'Spiel',toyboxtntMenu:'Menü & Siegerehrung'},
     castle:{castleMenu:'Menü'},
     thronewars:{thronewarsMenu:'Menü'},
     galaxy:{galaxy:'Spiel',galaxyMenu:'Menü'},
@@ -213,7 +280,26 @@
   const storageKey=()=>profileKey?'lancade.keys.dashboard.'+profileKey:'lancade.keys.v1.'+owner.toLowerCase()
   function stored(key){
     if(profiles.has(key))return profiles.get(key)
-    try{return JSON.parse(localStorage.getItem(key))}catch{}
+    let data
+    try{data=JSON.parse(localStorage.getItem(key))}catch{return}
+    // Both guest and linked profiles can store a binding set per game phase.
+    let migrated=false
+    for(const table of [data?.bindings,data?.padBindings]){
+      if(!table)continue
+      for(const [previous,current] of [['kabelsalat','cableclash'],['duesenchaos','jetpackjumble'],['bombenstimmung','toyboxtnt']]){
+        for(const phase of Object.keys(phaseNames[current])){
+          const old=previous+phase.slice(current.length)
+          if(!Object.hasOwn(table,old))continue
+          table[phase]??=table[old]
+          delete table[old]
+          migrated=true
+        }
+      }
+    }
+    if(migrated){
+      try{localStorage.setItem(key,JSON.stringify(data))}catch{}
+    }
+    return data
   }
   function defaults(game,table=games){
     return Object.fromEntries(Object.entries(table[game]).map(([id,[,a,b]])=>[id,[a,b||null]]))
@@ -236,7 +322,7 @@
         for(const code of base[id].filter(Boolean))seen.add(code)
         continue
       }
-      if(table===games&&!pair&&['castle','thronewars','kickring','galoppWatch'].includes(game)){
+      if(table===games&&!pair&&['castle','thronewars','kickring','galoppWatch','toyboxtnt'].includes(game)){
         const reserved=new Set(Object.values(saved).flat())
         const free=[...base[id],'KeyG','KeyT','KeyU','KeyV','KeyI','KeyP','KeyO','KeyM','KeyN','KeyJ','KeyL',
           ...Object.keys(names).filter(k=>!k.startsWith('Mouse'))].filter(k=>k&&!seen.has(k)&&!reserved.has(k))
@@ -437,16 +523,20 @@
     rows.scrollTop=0
   }
   window.addEventListener('mousedown',e=>{
-    if(padMode||selected!=='galaxy'||!capture||!dialog.open||e.button>2||!rows.contains(e.target))return
+    if(padMode||!['galaxy','rohrkrepierer','triggerfriends'].includes(selected)||!capture||!dialog.open||e.button>2||!rows.contains(e.target))return
     e.preventDefault()
     assign(e,'Mouse'+e.button)
   },true)
-  rows.addEventListener('contextmenu',e=>{if(selected==='galaxy')e.preventDefault()})
+  rows.addEventListener('contextmenu',e=>{if(['galaxy','rohrkrepierer','triggerfriends'].includes(selected))e.preventDefault()})
   window.addEventListener('keydown',e=>assign(e,e.code),true)
   function assign(e,code){
     if(!capture||!dialog.open)return
     if(padMode&&e.target.tagName==='SELECT'&&code!=='Escape')return
-    if(e.key==='Tab'&&(selected!=='castle'||e.shiftKey)){cancel();return}
+    // Let players restore Tab in layouts that use it, without resetting
+    // unrelated bindings. Shift+Tab always keeps keyboard navigation.
+    if(e.key==='Tab'&&(padMode||e.shiftKey||!Object.values(commands()).some(([,a,b])=>a==='Tab'||b==='Tab'))){
+      cancel();return
+    }
     e.preventDefault()
     e.stopImmediatePropagation()
     if(e.repeat||e.isComposing)return

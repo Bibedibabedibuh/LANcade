@@ -10,16 +10,16 @@ function game(classes=[0],options={}){
 test('Zwillingspass hat zwei Fronten, schnelle Querverbindung und gültige große Koordinaten',()=>{
  const b=game([6],{layout:3}),t=b.teams[0],h=t.heroes[0],map=mapFor(3)
  assert.equal(map.paths.length,2)
- assert.equal(map.W*map.H,2400*1440)
- assert.ok(blocked(map,t,{x:1280,y:720},0))
+ assert.equal(map.W*map.H,3000*1800)
+ assert.ok(blocked(map,t,{x:1600,y:900},0))
  b.command('0',{type:'move',x:2150,y:1260})
  assert.equal(h.goal.y,1260)
- b.command('0',{type:'move',x:2550,y:1260})
+ b.command('0',{type:'move',x:3150,y:1260})
  assert.equal(h.goal.x,2150)
  assert.equal(b.command('0',{type:'cast',i:0,...map.end}),undefined)
- Object.assign(h,{x:1280,y:320})
- b.command('0',{type:'move',x:1280,y:1160});b.hero(t,h)
- assert.ok(h.y>350)
+ Object.assign(h,{x:1600,y:400})
+ b.command('0',{type:'move',x:1600,y:1450});b.hero(t,h)
+ assert.ok(Math.abs(h.y-425.488)<.001)
  b.wave=5;assert.equal(b.spawn(t,0).path,0)
  b.wave=10;assert.equal(b.spawn(t,0).path,1)
 })
@@ -31,15 +31,15 @@ test('Schleifental führt beide Horden durch die Mitte, um das Schloss und von S
  b.wave=1
  for(const side of [0,1]){
   const m=b.spawn(t,side)
-  assert.ok(m.y<110&&Number.isFinite(m.hp))
+  assert.ok(m.y<map.H*.04&&Number.isFinite(m.hp))
   assert.equal(m.x<map.W/2,!side)
   for(const p of map.paths[side])assert.ok(blocked(map,t,p,0))
   let center=false,loop=false,bottom=false
   for(let i=0;i<2000&&m.hp;i++){
    b.monster(t,m)
-   if(m.y>1400&&m.y<1800&&Math.abs(m.x-600)<50)center=true
-   if(center&&m.y>2800&&m.y<3000&&(side?m.x>950:m.x<250))loop=true
-   if(loop&&m.y>3400)bottom=true
+   if(m.y>1750&&m.y<2250&&Math.abs(m.x-750)<60)center=true
+   if(center&&m.y>3500&&m.y<3750&&(side?m.x>1180:m.x<310))loop=true
+   if(loop&&m.y>4250)bottom=true
   }
   assert.ok(center&&loop&&bottom&&m.escaped)
   assert.ok(m.y>map.end.y&&Math.abs(m.x-map.end.x)<15)
@@ -101,11 +101,12 @@ test('Bardin stärkt das Team, Pionier verstärkt Angriffstürme',()=>{
  b.command('0',{type:'cast',i:1})
  assert.ok(p.hp>10&&p.mp>15&&a.record.healing>0)
  b.command('0',{type:'cast',i:2});assert.ok(p.beat>0)
- b.command('1',{type:'build',i:0,x:650,y:620})
- const tower=t.buildings[0];tower.time=0
+ b.command('1',{type:'build',i:0,x:850,y:740})
+ for(let i=0;i<35;i++)b.step()
+ const tower=t.buildings[0]
  assert.ok(range(tower,t)>220)
  b.command('1',{type:'cast',i:1});assert.equal(tower.boost,5)
- const m=Object.assign(b.spawn(t,0),{x:650,y:600})
+ const m=Object.assign(b.spawn(t,0),{x:850,y:720})
  b.structure(t,tower)
  assert.ok(m.max-m.hp>22&&tower.shot<.5)
 })
@@ -113,7 +114,8 @@ test('Händler prüft Besitz, Tauschpreis, Slots, Tod und Spezialisierung',()=>{
  const b=game([1]),t=b.teams[0],h=t.heroes[0]
  const equip=i=>b.command('0',{type:'equip',b:1,i})
  equip(1);assert.equal(h.gear[0],null)
- b.command('0',{type:'build',i:15,x:650,y:620});t.buildings[0].time=0
+ b.command('0',{type:'build',i:15,x:850,y:740})
+ for(let i=0;i<55;i++)b.step()
  equip(1);assert.equal(h.gold,155)
  assert.ok(equip(1));assert.ok(equip(6))
  equip(0);assert.equal(h.gold,70)

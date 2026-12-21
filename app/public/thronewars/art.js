@@ -1,3 +1,4 @@
+import {cottages,hasCottage} from './ranks.js'
 import {colors,layout,random,terrain} from './world.js'
 export let W=704,H=382
 export const project=(x,y)=>[W/2+(x-y)*8,30+(x+y)*4]
@@ -15,7 +16,7 @@ function load(key){
   return img.decode().then(()=>{sheets[key]=img})
 }
 const cover=load('kronland')
-export const preload=()=>Promise.all([cover,...['army','portraits','heroes','ground','citadels','estates','woods'].map(load)])
+export const preload=()=>Promise.all([cover,...['army','facings','portraits','heroes','ground','citadels','estates','woods'].map(load)])
 export async function poster(canvas){
   await cover
   const g=canvas.getContext('2d')
@@ -38,7 +39,7 @@ export function emblem(key){
   return c
 }
 export const resource=k=>emblem(['gold','wood','stone','food'][k])
-const grids={citadels:[3,2],woods:[3,3],estates:[4,3],army:[4,4],portraits:[4,2],heroes:[4,2]}
+const grids={citadels:[3,2],woods:[3,3],estates:[4,3],army:[4,4],portraits:[4,2],heroes:[4,2],facings:[8,20]}
 
 // The source art uses blue cloth and pennants as a team-colour mask.
 // Limit recolouring to saturated blues so that steel and masonry stay neutral.
@@ -53,12 +54,38 @@ function heraldry(g,side){
   }
   g.putImageData(frame,0,0)
 }
+// Cut out equipment once at atlas resolution. Keep the same heraldry mask
+// as in the unit portraits and the buildings.
+export function equipmentTexture(sheet,points,side,angle=0){
+  const xs=points.filter((_,i)=>!(i%2)),ys=points.filter((_,i)=>i%2)
+  const co=Math.cos(angle),si=Math.sin(angle)
+  const u=xs.map((a,i)=>a*co-ys[i]*si),v=ys.map((b,i)=>xs[i]*si+b*co)
+  const x=Math.min(...u),y=Math.min(...v)
+  const w=Math.max(...u)-x,h=Math.max(...v)-y
+  const c=surface(Math.ceil(w*.62),Math.ceil(h*.62))
+  const g=c.getContext('2d',{willReadFrequently:!!side})
+  g.imageSmoothingQuality='high'
+  g.save()
+  g.scale(c.width/w,c.height/h)
+  g.translate(-x,-y)
+  g.rotate(angle)
+  if(points.length>4){
+    g.beginPath()
+    xs.forEach((a,i)=>g.lineTo(a,ys[i]))
+    g.closePath()
+    g.clip()
+  }
+  g.drawImage(sheets[sheet],0,0)
+  g.restore()
+  if(side)heraldry(g,side)
+  return c
+}
 function sprite(sheet,k,side=0){
   const key=sheet+'/'+k+'/'+side
   if(cache.has(key))return cache.get(key)
   const src=sheets[sheet],[cols,rows]=grids[sheet]
   const w=src.width/cols,h=src.height/rows
-  const size=sheet==='army'?120:sheet==='woods'?176:sheet==='citadels'?512:sheet==='estates'?320:188
+  const size=sheet==='facings'?128:sheet==='army'?120:sheet==='woods'?176:sheet==='citadels'?512:sheet==='estates'?320:188
   const c=surface(size,size),g=c.getContext('2d',{willReadFrequently:side!==0})
   g.imageSmoothingQuality='high'
   g.drawImage(src,k%cols*w,Math.floor(k/cols)*h,w,h,0,0,size,size)
@@ -75,6 +102,9 @@ export const portrait=(side,k,hero=false)=>copy(sprite(hero?'heroes':'portraits'
 export const fortress=(side,fallen=false,level=4)=>copy(sprite('citadels',fallen?5:level,side))
 export const building=(side,k)=>copy(sprite('estates',({6:5,7:6,8:7,9:4,10:9,11:8})[k],side))
 export const soldier=(side,k)=>sprite('army',k,side)
+// Columns start at east and turn clockwise. A separate painted view exists
+// for each direction, including the three views from behind.
+export const facingSprite=(row,direction,side)=>sprite('facings',row*8+direction,side)
 export function champion(side,k){
   if(k!==8)return sprite('army',8+k,side)
   if(cache.has('golem'))return cache.get('golem')
@@ -191,7 +221,7 @@ const terrainChunk=(land,cx,cy)=>{
   // Traverse isometric rows back to front. Stable cell seeds make seams,
   // discovery and camera position independent of the order tiles are drawn.
   let waterEmpty=true
-  const things=[],water=new Path2D(),bridges=[],edges=[]
+  const things=[],props=[],water=new Path2D(),bridges=[],edges=[]
   for(let row=Math.max(0,Math.floor((y-80)/4));row<Math.min(n*2-1,(y+232)/4);row++){
     const first=Math.max(0,row-n+1,Math.floor((x-W/2-56+8*row)/16))
     for(let a=first;a<=Math.min(row,n-1,(x+312-W/2+8*row)/16);a++){
@@ -210,9 +240,13 @@ const terrainChunk=(land,cx,cy)=>{
       if(land.villages.some(([a,b])=>((px-a)/105)**2+((py-b)/78)**2<1))continue
       const r=rnd()
       if(t===1&&r<.33||t===2&&r<.28){
+        if(land.outposts?.some(([a,b])=>((px-a)/86)**2+((py-b+6)/46)**2<1))continue
         const id=t===1?(rnd()<.48?1:Math.floor(rnd()*4)):6+Math.floor(rnd()*3)
         const size=(id===8?11:t===1?22:21)+rnd()*13
-        things.push([id,px+rnd()*5-2.5,py+5,size])
+        // A tree can extend into three neighbouring chunks. Only its root
+        // owns the sprite, so the depth pass can draw it once in full.
+        const a=px+rnd()*5-2.5,b=py+5
+        if(a>=x&&a<x+256&&b>=y&&b<y+192)props.push([id,a,b,size,i])
       }else if(r>.953){
         things.push([rnd()<.43?4:5,px,py,5+rnd()*5])
       }
@@ -255,21 +289,37 @@ const terrainChunk=(land,cx,cy)=>{
     shadow(g,x-w*.07,y-w*.08,w*.34,w*.12)
     g.drawImage(sprite('woods',id),x-w*.5,y-w,w,w)
   }
-  const chunk={x,y,canvas}
+  const chunk={x,y,canvas,props}
   if(land.chunks.size>=32)land.chunks.delete(land.chunks.keys().next().value)
   land.chunks.set(key,chunk)
   return chunk
 }
 
-export function paintLand(g,view){
+export function paintLand(g,view,layer){
   const {land,x,y,w,h,z}=view
   if(view.overview||z<.83||w*h/(z*z)>650000){g.drawImage(land,0,0);return}
   const rx=w/(2*z),ry=h/(2*z)
-  for(let cy=Math.floor((y-ry)/192);cy<=(y+ry)/192;cy++){
-    for(let cx=Math.floor((x-rx)/256);cx<=(x+rx)/256;cx++){
+  const props=[]
+  for(let cy=Math.floor((y-ry)/192);cy<=(y+ry+36)/192;cy++){
+    for(let cx=Math.floor((x-rx-18)/256);cx<=(x+rx+18)/256;cx++){
       const chunk=terrainChunk(land,cx,cy)
       g.drawImage(chunk.canvas,chunk.x,chunk.y,256+.65/z,192+.65/z)
+      for(const tree of chunk.props){
+        if(Math.abs(tree[1]-x)<=rx+18&&Math.abs(tree[2]-y)<=ry+36)props.push(tree)
+      }
     }
+  }
+  for(const [id,a,b,size,i] of props){
+    shadow(g,a-size*.07,b-size*.08,size*.34,size*.12)
+    const paint=()=>g.drawImage(sprite('woods',id),a-size*.5,b-size,size,size)
+    if(view.fog?.image.data[4*i+3])paint()
+    else layer(b-size*.08,actors=>{
+      // Fade just the foreground canopy when it would hide a soldier.
+      const cover=actors.some(p=>!p.hero?.flying&&p.y<b-size*.08&&p.y>b-size&&Math.abs(p.x-a)<size*.42+p.w*.25)
+      if(cover)g.globalAlpha=.43
+      paint()
+      if(cover)g.globalAlpha=1
+    })
   }
   for(const [a,b,vertical,d] of land.crossings){
     const size=53+15*d
@@ -301,7 +351,7 @@ function lane(g,rnd,points){
   }
 }
 let village
-export function courtyard(g,x,y,side,fort,ms){
+export function courtyard(g,x,y,side,fort,ms,layer){
   if(!village){
     village=surface(880,648)
     const v=village.getContext('2d'),rnd=random(33)
@@ -320,16 +370,15 @@ export function courtyard(g,x,y,side,fort,ms){
     v.fillStyle=mask;v.fillRect(-145,-144,294,290)
   }
   g.drawImage(village,x-436/3,y-110,880/3,216)
-  const spots=[[6,68,46,4],[64,59,48,5],[86,85,42,8]]
-  for(const [i,[a,b,width,k]] of spots.entries()){
-    if(i===2&&!fort?.level&&!fort?.facilities?.[9])continue
+  for(const [i,[a,b,width,k]] of cottages.entries()){
+    if(!hasCottage(fort,i))continue
     const built=i===1&&fort?.facilities?.[6]||i===2&&fort?.facilities?.[11]
     shadow(g,x+a,y+b-7,width*.4,width*.1)
-    g.drawImage(sprite('estates',built?k:4,side),x+a-width/2,y+b-width,width,width)
+    layer(y+b-7,()=>g.drawImage(sprite('estates',built?k:4,side),x+a-width/2,y+b-width,width,width))
   }
   const size=150+3*(fort?.level||0)
   shadow(g,x-47,y-6,size*.33,size*.095)
-  g.drawImage(keep(side,fort?.level??0,false),x-47-size/2,y+22-size,size,size)
+  layer(y+3,()=>g.drawImage(keep(side,fort?.level??0,false),x-47-size/2,y+22-size,size,size))
   // Soft chimney smoke rising from the farm.
   for(let i=0;i<5;i++){
     const t=(ms/2400+i/5)%1

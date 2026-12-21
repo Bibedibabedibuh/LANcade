@@ -54,7 +54,13 @@ Galaxy Brawl nutzt den Originalton für Jäger, Markierungen und Rangverlauf. De
 | Start | Erste Runde öffnen oder überspringen | Tatsächliche Partie starten |
 | Persönliche Prio | `priorityRound` ab 1 | `null` |
 | Podium | 5, 3, 1 Punkt, doppelt in der eigenen Prio-Runde | 5, 3, 1 Punkt |
-| Spiele | `kickring`, `dagebaem`, `jetoni`, `galopp`, `aimgott`, `galaxy`, `panic`, `brickstorm` | Dieselben acht sowie `castle` und `thronewars` |
+| Spiele | `kickring`, `dagebaem`, `jetoni`, `galopp`, `aimgott`, `galaxy`, `panic`, `brickstorm`, `toyboxtnt`, `jetpackjumble`, `cableclash`, `rtminigolf`, `rohrkrepierer`, `jumpprix`, `hoehenrausch`, `triggerfriends` | Dieselben sowie `castle` und `thronewars` |
+
+Minigolf Mayhem meldet alle drei oder neun Bahnen eines Kurses als eine Ergebnisrunde. Die Aufgabe einer einzelnen Bahn bleibt eine reguläre Wertung. Nur der Ausstieg aus der ganzen Partie zählt als DNF. Bots belegen Plätze, erscheinen aber nicht als Teilnehmer. Einzeltraining mit nur einem Menschen bleibt lokal.
+
+Cable Clash meldet die gesamte Jagd als eine Runde mit der Kennung `cableclash`. Nur Menschen erscheinen in der Teilnehmerliste. Bots können Plätze belegen. Einzeltraining mit einer Person gegen Bots bleibt lokal. Alte Einladungen und Spielpläne werden beim Öffnen auf die neue Kennung umgestellt. Bereits erzeugte Ergebnismeldungen behalten ihren ursprünglichen Rundenplan und ihre Revision.
+
+Toybox TNT verwendet die Kennung `toyboxtnt`. Die drei Durchgänge bilden eine einzige Ergebnisrunde. Im Einzelspiel bleiben Trainingspartien mit nur einer Person gegen Bots lokal.
 
 Trainings- und Demomodi ohne reguläres Ergebnis bleiben lokal. Das Öffnen eines Einzelspielraums allein erzeugt keine Meldung. Bei einem Abbruch bleiben bereits gespielte Runden erhalten. Automatismen ersetzen keine fehlenden Ergebnisse.
 

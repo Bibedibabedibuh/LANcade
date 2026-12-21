@@ -1,6 +1,6 @@
 // node tests/load.cjs [path/to/LANcade.exe]
 // Local, disposable party. Keep one lobby identity for the host, with one
-// controller in each game, and an individual session for each of 25 guests.
+// controller in each game, and an individual session for each of 33 guests.
 const { spawn } = require('node:child_process')
 const assert = require('node:assert/strict')
 const path = require('node:path')
@@ -8,7 +8,7 @@ const http = require('node:http')
 const { setTimeout: sleep } = require('node:timers/promises')
 const WebSocket = require('../app/node_modules/ws')
 
-const sizes = {kickring:8,dagebaem:8,jetoni:12}
+const sizes = {kickring:12,dagebaem:12,jetoni:12}
 const titles = Object.keys(sizes)
 const controllers = Object.values(sizes).reduce((a,b)=>a+b)
 const users = controllers - titles.length + 1
@@ -153,9 +153,9 @@ async function run() {
   }
   const {kickring:k,dagebaem:d,jetoni:j}=room
   k.forEach((c,i)=>c.send({type:'join',f:i%3}))
-  d.forEach((c,i)=>c.send({type:'select',fighterId:['mcgregor','bruce','khabib','terminator','karate','paddy','bear','chuck'][i]}))
+  d.forEach((c,i)=>c.send({type:'select',fighterId:['mcgregor','bruce','khabib','terminator','karate','paddy','bear','chuck'][i%8]}))
   const seconds = runtime>40_000?120:60
-  k[0].send({num:8,sec:seconds,size:2,obstacles:2,ballCount:3,fields:3,stunMs:1900})
+  k[0].send({num:sizes.kickring,sec:seconds,size:2,obstacles:2,ballCount:3,fields:3,stunMs:1900})
   d[0].send({type:'settings',size:'large',bots:0})
   await until(()=>d[0].events.room?.room.players.every(p=>!p.bot),'Dagebäm human fighters')
   k[0].send({type:'start'})
@@ -165,9 +165,9 @@ async function run() {
   j.forEach((c,i)=>c.send({cmd:'auto',lane:i%5,round:c.game.round}))
   assert.equal(k[0].game.fields,1) // even if an old client requested three
   assert(k.every(c=>c.game.stunMs===1900))
-  assert.equal(k[0].game.p.length,16)
+  assert.equal(k[0].game.p.length,2*sizes.kickring)
   assert.equal(k[0].game.balls.length,3)
-  assert.equal(d[0].game.players.length,8)
+  assert.equal(d[0].game.players.length,sizes.dagebaem)
   k[1].send({type:'pause'}) // A guest cannot pause.
   d[1].user.party.send({type:'close',game:'dagebaem'}) // Or close a game.
   let frame=0, pingAt=0
@@ -181,7 +181,7 @@ async function run() {
       pingAt=host.party.pingAt=now
       host.party.send({type:'ping'})
     }
-    for(let i=0;i<8;i++) {
+    for(let i=0;i<k.length;i++) {
       const step=frame+i*7, x=Math.cos(step/11), y=Math.sin(step/11)
       k[i].send({type:'input',x,y,run:step%9<3,tackle:step%42===0,shoot:step%40<6,q:step%35===0})
       d[i].send({type:'input',x,y,normal:step%23<3,jump:step%71<4})

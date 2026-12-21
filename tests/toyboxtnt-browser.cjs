@@ -1,0 +1,284 @@
+// Headless Chrome against the actual game server. No accelerated clock.
+const {chromium}=require('playwright')
+const WebSocket=require('../app/node_modules/ws')
+const extraSockets=[]
+const {spawn}=require('node:child_process')
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
+const root=path.resolve(__dirname,'..'),shots=path.join(root,'shots','toybox-tnt')
+const exe=process.argv[2]&&path.resolve(process.argv[2])
+const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{cwd:root,windowsHide:true})
+const errors=[]
+let browser,host,guest,state
+const ready=new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error('server timeout')),exe?60000:15000)
+  server.on('error',reject)
+  server.stderr.on('data',d=>errors.push(String(d)))
+  server.stdout.on('data',d=>{
+    const url=String(d).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
+    if(url){clearTimeout(timer);resolve(url)}
+  })
+})
+const frame=p=>p.frameLocator('iframe')
+const snap=(p,name)=>p.screenshot({path:path.join(shots,name+'.png')})
+const wait=async(test,limit=12000)=>{
+  const until=Date.now()+limit
+  while(!test()){
+    if(errors.length||Date.now()>until)throw Error('timeout '+test+' '+state?.phase+' '+state?.t+' '+errors.join(','))
+    await new Promise(resolve=>setTimeout(resolve,25))
+  }
+}
+async function page(url,name){
+  const p=await browser.newPage(name?{viewport:{width:844,height:390},isMobile:true,hasTouch:true}:{viewport:{width:1550,height:940}})
+  p.setDefaultTimeout(9000)
+  p.on('pageerror',e=>errors.push(e.stack))
+  p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
+  if(!name)p.on('websocket',ws=>{
+    if(ws.url().endsWith('/socket/toyboxtnt'))ws.on('framereceived',({payload})=>{
+      const msg=JSON.parse(payload)
+      if(msg.state)state=msg.state
+    })
+  })
+  await p.goto(url)
+  if(name){await p.fill('#nick',name);await p.tap('#saveName');await p.locator('#who').waitFor({state:'hidden'})}
+  return p
+}
+async function joinGuest(local,index){
+  const origin=new URL(local).origin
+  const page=await fetch(origin)
+  await page.text()
+  const Cookie=page.headers.get('set-cookie').split(';')[0]
+  function channel(game){
+    const ws=new WebSocket(origin.replace('http','ws')+'/socket/'+game,{origin,headers:{Cookie}})
+    extraSockets.push(ws)
+    ws.on('error',e=>errors.push(e.message))
+    ws.on('message',raw=>{
+      const m=JSON.parse(raw)
+      ws[m.type]=m
+      if(m.type==='error')errors.push(m.message)
+    })
+    ws.cmd=m=>ws.send(JSON.stringify(m))
+    return ws
+  }
+  const party=channel('party'),name='Holz'+index
+  await wait(()=>party.me)
+  party.cmd({type:'name',name})
+  await wait(()=>party.me.name===name)
+  const moduleId=index===1?'bombenstimmung':'toyboxtnt'
+  party.cmd({type:'open',game:moduleId})
+  await wait(()=>party.enter)
+  assert.equal(party.enter.game,'toyboxtnt')
+  const game=channel(moduleId)
+  await wait(()=>game.state)
+  return game
+}
+async function test(){
+  const url=await ready,local=url.replace('127.0.0.1','localhost')
+  fs.mkdirSync(shots,{recursive:true})
+  browser=await chromium.launch({channel:'chrome',headless:true})
+  host=await page(url)
+  const enter='[data-game=toyboxtnt] .enter',h=frame(host)
+  const card=host.locator('[data-game=toyboxtnt].card')
+  assert.equal(await card.locator('h3').textContent(),'TOYBOX TNT')
+  assert.equal(await host.locator('[data-bind=toyboxtnt]').textContent(),'Toybox TNT')
+  assert.equal(await card.locator('.end').getAttribute('aria-label'),'Toybox TNT schließen')
+  assert.equal(await card.locator('#toyboxtntArt').count(),1)
+  if(process.env.TOYBOXTNT_FULL){
+    for(const [old,current] of [['bombenstimmung/','toyboxtnt/'],['bombArt.webp','toyboxtntArt.webp']]){
+      const [legacy,active]=await Promise.all([old,current].map(path=>fetch(url+path)))
+      assert.equal(active.status,200);assert.equal(legacy.status,200)
+      assert.equal(legacy.headers.get('etag'),active.headers.get('etag'))
+      await Promise.all([legacy.arrayBuffer(),active.arrayBuffer()])
+    }
+    await host.waitForSelector('#profile')
+    const migrated=await host.evaluate(()=>{
+      const keys=PARTY.keys
+      const data={bindings:{bombenstimmung:{up:['KeyI',null],left:['KeyA',null],down:['KeyS',null],right:['KeyD',null],
+        bomb:['KeyP',null],ranks:['Tab',null]}},padBindings:{bombenstimmung:{bomb:['Pad7',null]},bombenstimmungMenu:{add:['Pad8',null]}}}
+      const local='lancade.keys.v1.testguest',linked='lancade.keys.dashboard.testid'
+      localStorage.setItem(local,JSON.stringify(data));keys.profile('TestGuest')
+      const bomb=keys.action('toyboxtnt','KeyP'),button=keys.padLayout('toyboxtnt').bomb
+      data.bindings.toyboxtnt={...data.bindings.bombenstimmung,bomb:['KeyU',null]}
+      localStorage.setItem(linked,JSON.stringify(data));keys.profile('TestGuest','testid')
+      const menu=keys.padLayout('toyboxtntMenu').add,preferred=keys.action('toyboxtnt','KeyU')
+      keys.profile('Host')
+      localStorage.setItem('hbf.sound','false')
+      localStorage.setItem('hbf.gore','false');localStorage.setItem('toyboxtnt.gore','true')
+      const clean=[local,linked].every(k=>!localStorage.getItem(k).includes('bombenstimmung'))
+      return {bomb,button,menu,preferred,clean}
+    })
+    assert.deepEqual(migrated,{bomb:'bomb',button:[7],menu:[8],preferred:'bomb',clean:true})
+    await card.scrollIntoViewIfNeeded()
+    await card.screenshot({path:path.join(shots,'Spielkarte.png')})
+    await host.click(enter)
+    await h.locator('#help').waitFor()
+    assert.equal(await h.locator('#sound').getAttribute('aria-pressed'),'false')
+    assert.equal(await h.locator('#gore').getAttribute('aria-pressed'),'true')
+    assert.equal(await host.evaluate(()=>localStorage.getItem('toyboxtnt.sound')),'false')
+    assert.equal(await host.evaluate(()=>localStorage.getItem('hbf.sound')),null)
+    assert.equal(await host.locator('#playing').textContent(),'Toybox TNT')
+    assert.equal(await h.locator('#cover h1').textContent(),'Toybox TNT')
+    assert.equal(await h.locator('title').textContent(),'Toybox TNT · LANcade')
+    await snap(host,'Werkbank')
+    guest=await page(local+'?spiel=bombenstimmung','Mira')
+    const g=frame(guest)
+    await g.locator('#players .line').nth(1).waitFor()
+    assert.equal(new URL(guest.url()).searchParams.get('spiel'),'toyboxtnt')
+    assert.equal(await guest.locator('#game iframe').getAttribute('src'),'/toyboxtnt/')
+    const others=await Promise.all(Array.from({length:10},(_,i)=>joinGuest(local,i+1)))
+    await wait(()=>state.players.length===12)
+    const watcher=await page(local,'Gast')
+    await watcher.tap(enter)
+    await frame(watcher).locator('#wait').filter({hasText:'Du schaust zu'}).waitFor()
+    await host.bringToFront()
+    await h.locator('#guide').click()
+    assert.equal(await h.locator('#tiles canvas').count(),24)
+    await snap(host,'Extras')
+    await h.locator('#catalog button').click()
+    await h.locator('#help').click()
+    await snap(host,'Weichen')
+    await h.locator('#rules button').click()
+    await host.keyboard.press('F2')
+    await host.click('[data-action="bomb"] [data-slot="0"]')
+    await host.keyboard.press('KeyJ')
+    await host.click('#keyDone')
+    const source=await (await host.locator('iframe').elementHandle()).contentFrame()
+    await source.evaluate(()=>{
+      window.padInput=[]
+      Object.defineProperty(navigator,'getGamepads',{value:()=>[{connected:true,axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:window.padInput.includes(i)}))}]})
+    })
+    await h.locator('#start').click()
+    await h.locator('#clock').filter({hasText:'02:10'}).waitFor()
+    await snap(host,'Holz-Countdown')
+    await h.locator('#list').click()
+    await snap(host,'Holz-Rangliste')
+    await h.locator('#list').click()
+    await guest.setViewportSize({width:375,height:740})
+    await guest.waitForTimeout(140);await snap(guest,'Holz-Hochformat')
+    await guest.setViewportSize({width:844,height:390})
+    await wait(()=>state.phase==='play'&&state.t>=0)
+    assert.equal(state.players.filter(p=>p.level!=null).length,0)
+    await snap(host,'Dichte')
+    await host.keyboard.press('j')
+    await wait(()=>state.bombs.length===1)
+    await g.locator('#bomb').tap()
+    for(const ws of others)ws.cmd({type:'input',seq:1,tick:state.t,round:1,seed:state.seed,dir:-1,bomb:true})
+    await wait(()=>others.every(ws=>ws.state.state.bombs.length===12))
+    assert.equal(new Set(others.map(ws=>ws.welcome.id)).size,10)
+    await snap(guest,'Handy-12');await snap(host,'LAN-12');await snap(watcher,'Zuschauer')
+    await wait(()=>state.phase==='pause')
+    await host.waitForTimeout(550)
+    await snap(host,'LAN-Treffer')
+    await snap(guest,'Handy-Treffer')
+    await wait(()=>state.round===2)
+    await host.bringToFront()
+    await h.locator('#board').click()
+    await source.evaluate(()=>window.padInput=[0,14])
+    await wait(()=>state.bombs.length===1&&state.players[0].dir===3)
+    await source.evaluate(()=>window.padInput=[12,14])
+    await wait(()=>state.players[0].dir===7)
+    await source.evaluate(()=>window.padInput=[])
+    await wait(()=>state.players[0].dir===-1)
+    await host.keyboard.down('ArrowDown');await host.keyboard.down('ArrowRight')
+    await wait(()=>state.players[0].dir===5)
+    await host.keyboard.up('ArrowRight');await host.keyboard.up('ArrowDown')
+    await wait(()=>state.players[0].dir===-1)
+    await h.locator('#options').click()
+    await snap(host,'Holz-Optionen')
+    await h.locator('#gore').click()
+    assert.equal(await h.locator('#gore').getAttribute('aria-pressed'),'false')
+    await h.locator('#preferences form button').click()
+    console.log('PASS 12 independent LAN seats, spectator, mobile, F2 remap, simulated pad, local blood toggle')
+  }else if(process.env.TOYBOXTNT_SOLO||process.env.TOYBOXTNT_ART){
+    await host.click(enter);await h.locator('#fill').click()
+    await wait(()=>state?.players.length===12)
+    await snap(host,'Werkbank')
+    await h.locator('#guide').click()
+    await snap(host,'Extras')
+    await h.locator('#catalog button').click()
+    await h.locator('#start').click()
+    await wait(()=>state.t>=0)
+    await host.keyboard.press('Space')
+    await host.keyboard.down('ArrowLeft');await host.waitForTimeout(216);await host.keyboard.up('ArrowLeft')
+    await host.keyboard.down('ArrowUp');await host.waitForTimeout(229);await host.keyboard.up('ArrowUp')
+    await wait(()=>state.t>65)
+    assert(state.players[0].laid===1)
+    await snap(host,'Zwoelf')
+    await wait(()=>state.events.some(e=>e.kind==='blast'))
+    await snap(host,'Kette')
+    await host.waitForTimeout(600)
+    await snap(host,'Funde')
+    if(process.env.TOYBOXTNT_ART){
+      await wait(()=>state.phase==='play'&&Object.keys(state.items).some(k=>!state.fire.includes(+k)))
+      await snap(host,'Holzkarten')
+      await host.setViewportSize({width:844,height:390})
+      await host.waitForTimeout(120)
+      await snap(host,'Holzkarten-Klein')
+      assert.deepEqual(errors,[])
+      console.log('PASS visible power-ups after blast on large and small screens')
+      return
+    }
+    await wait(()=>state.events.some(e=>e.kind==='out'),140000)
+    await host.waitForTimeout(455);await snap(host,'Treffer')
+    await wait(()=>state.phase==='finished',425000)
+    assert(state.players.every(p=>p.rounds.length===3))
+    await h.locator('#skipReport').click()
+    if(state.report.awards.length)await h.locator('#finishReport').click()
+    await h.locator('#again').waitFor()
+    await host.waitForTimeout(600);await snap(host,'Endstand')
+    await h.locator('#details').click();await snap(host,'Statistik')
+    await h.locator('#statistics button').click()
+    await h.locator('#again').click();await wait(()=>state.phase==='play')
+    console.log('PASS 1+11, movement, blast, full match, results, stats, rematch')
+  }else{
+    guest=await page(local,'Mira')
+    const g=frame(guest)
+    await host.click('#seriesMode')
+    await host.click(enter);await host.click('[data-game=galopp] .enter')
+    await host.click('#publishPlan')
+    await host.locator('#series .gameName').filter({hasText:'Toybox TNT'}).first().waitFor()
+    assert.equal(await host.locator('[data-priority="0"] .miniCover').getAttribute('src'),'/toyboxtntArt.webp')
+    await host.click('[data-priority="0"]');await guest.tap('[data-priority="0"]')
+    await host.click('#seriesStart')
+    await h.locator('#players .line').nth(1).waitFor()
+    await g.locator('#players .line').nth(1).waitFor()
+    await snap(host,'Duell-Werkbank')
+    await h.locator('#start').click()
+    await g.locator('#bomb').waitFor()
+    await h.locator('#clock').filter({hasText:'01:40'}).waitFor()
+    for(let i=1;i<=3;i++){
+      await wait(()=>state.round===i&&state.t>=0&&state.phase==='play')
+      await host.keyboard.press('Space')
+      await g.locator('#bomb').tap()
+      await wait(()=>state.bombs.length===2)
+      if(i===1){
+        await snap(host,'Duell');await snap(guest,'Handy')
+        await guest.reload();await g.locator('#board').waitFor()
+      }
+      await wait(()=>state.phase==='pause')
+      if(i===1)await snap(host,'Explosion')
+      if(i===2){await host.waitForTimeout(420);await snap(host,'Duell-Treffer')}
+      if(i===3){await host.waitForTimeout(880);await snap(host,'Duell-Spuren')}
+    }
+    await wait(()=>state.phase==='finished')
+    await h.locator('#results').waitFor()
+    assert.equal(await h.locator('#results .lc-kicker').first().textContent(),'Toybox TNT')
+    await wait(()=>state.report!=null)
+    while(await host.locator('#seriesStart').isHidden()){
+      if(await h.locator('#nextAward').isVisible()&&await h.locator('#nextAward').isEnabled())await h.locator('#nextAward').click()
+      if(Date.now()>deadline)throw Error('session timeout')
+      await host.waitForTimeout(100)
+    }
+    const scores=await host.locator('#series .totalScore').allTextContents()
+    assert.equal(scores.length,2);assert.equal(scores[0],'10')
+    await host.click('#seriesStart');await h.locator('#riders li').nth(1).waitFor()
+    console.log('PASS host, guest, touch, reconnect, three rounds, session, priorities, next game',scores)
+  }
+  assert.deepEqual(errors,[])
+}
+const deadline=Date.now()+(exe?125000:80000)
+test().catch(async e=>{
+  console.error(e,errors)
+  if(host)await snap(host,'Fehler').catch(()=>{})
+  if(guest)await snap(guest,'FehlerGast').catch(()=>{})
+  process.exitCode=1
+}).finally(async()=>{for(const ws of extraSockets)ws.terminate();await browser?.close();server.kill()})

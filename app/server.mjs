@@ -11,7 +11,15 @@ import { Brawl } from './brawl.mjs';
 import { createGame as kickring } from './games/kickring/index.mjs';
 import { createGame as dagebaem } from './games/dagebaem/index.mjs';
 import { createGame as jetoni } from './games/jetoni/index.mjs';
+import { createGame as rohrkrepierer } from './games/rohrkrepierer/index.mjs';
+import { createGame as rtminigolf } from './games/rtminigolf/index.mjs';
 import { createGame as galopp } from './games/galopp/index.mjs';
+import { createGame as jumpprix } from './games/jumpprix/index.mjs';
+import { createGame as cableclash } from './games/cableclash/index.mjs';
+import { createGame as hoehenrausch } from './games/hoehenrausch/index.mjs';
+import { createGame as jetpackjumble } from './games/jetpackjumble/index.mjs';
+import { createGame as toyboxtnt } from './games/toyboxtnt/index.mjs';
+import { createGame as triggerfriends } from './games/triggerfriends/index.mjs';
 import { createGame as aimgott } from './games/aimgott/index.mjs';
 import { createGame as galaxy } from './games/galaxy/index.mjs';
 import { createGame as panic } from './games/panic/index.mjs';
@@ -25,10 +33,20 @@ import { dashboardStore } from './dashboard-store.mjs';
 import { launchDesktop } from './desktop.mjs';
 import { updateGate } from './update.mjs';
 
-const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp,aimgott,galaxy,panic,brickstorm}));
+const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp,aimgott,galaxy,panic,brickstorm,toyboxtnt}));
+games.set('hoehenrausch',hoehenrausch);
+games.set('jetpackjumble',jetpackjumble);
+games.set('cableclash',cableclash);
+games.set('jumpprix',jumpprix);
+games.set('rohrkrepierer',rohrkrepierer);
+games.set('rtminigolf',rtminigolf);
+games.set('triggerfriends',triggerfriends);
 const seriesGames = new Map(games);
 games.set('castle',castle);
 games.set('thronewars',thronewars);
+// Accept pre-rename clients at the boundary. Rooms, plans and reports share one ID.
+const renamedGames=new Map([['kabelsalat','cableclash'],['duesenchaos','jetpackjumble'],['bombenstimmung','toyboxtnt']]);
+const gameId=id=>renamedGames.get(id)??id;
 const options = new Set(process.argv.slice(2));
 const version = JSON.parse(isSea() ? getAsset('package.json','utf8') :
     readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
@@ -187,6 +205,10 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
     return servePortrait(image,req,res);
   }
   if(path==='/health')return res.end('OK');
+  path=path.replace(/^\/([a-z]+)\//,(_,id)=>'/'+gameId(id)+'/');
+  if(path==='/kabelArt.webp')path='/cableclashArt.webp';
+  if(path==='/duesenArt.webp')path='/jetpackjumbleArt.webp';
+  if(path==='/bombArt.webp')path='/toyboxtntArt.webp';
   if(path.endsWith('/'))path+='index.html';
   const file=assets.get(path);
   if(!file)return fail(404,'Nicht gefunden.');
@@ -367,7 +389,7 @@ function openRoom(game,owner=null){
 function manageSeries(u,msg,prepared){
   if(msg.action==='create'){
     if(!u.host||series)throw new Error('Nur der Host kann eine neue Session anlegen.');
-    const plan=new PartySeries(msg.list,seriesGames,boss.id);
+    const plan=new PartySeries(Array.isArray(msg.list)?msg.list.map(gameId):msg.list,seriesGames,boss.id);
     if(rooms.size&&!msg.closeOpen)throw new Error('Schließe zuerst die offenen Spiele.');
     for(const id of rooms.keys())closeRoom(id);
     series=plan;
@@ -414,15 +436,18 @@ function manageSeries(u,msg,prepared){
   }
   refresh();
 }
+const rosterLocked=status=>status.phase==='running'||status.phase==='finished';
 function roomStatus(room){
   const status=room.status();
-  const watchOnly=['running','finished'].includes(status.phase)||status.count>=status.max&&!status.replaceable;
+  const watchOnly=rosterLocked(status)||status.count>=status.max&&!status.replaceable;
   return {...status,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())]};
 }
 function asViewer(room,u,requested){
   const status=roomStatus(room);
   const own=u.host||status.playerIds?.includes(u.id)||status.portraitKeys?.includes(u.portraitKey);
-  return !own&&(requested||!series&&status.watchOnly);
+  // A reserved session seat only grants entry before the round starts.
+  // After that, reconnect players on the roster and let late arrivals watch.
+  return !own&&(requested||(series?rosterLocked(status):status.watchOnly));
 }
 function snapshot(){
   const users=[];
@@ -537,7 +562,7 @@ function lobby(ws,u){
   ws.on('message',raw=>{
     let msg;try{msg=JSON.parse(raw)}catch{return}
     if(!msg || typeof msg!=='object')return;
-    const {type,game}=msg;
+    const {type}=msg,game=gameId(msg.game);
     const error=message=>send(ws,{type:'error',message});
     if(type==='ping'){send(ws,{type:'pong'});return}
     if(type==='dashboard'){dashboardAction(msg).catch(dashboardError);return}
@@ -609,7 +634,7 @@ server.on('upgrade',(req,socket,head)=>{
   socket.on('error',()=>{});
   if(!permitted(req)||req.headers.origin!=='http://'+req.headers.host || wss.clients.size>=256)
     return socket.destroy();
-  const id=req.url.match(/^\/socket\/([a-z]+)(?:\?watch=1)?$/)?.[1];
+  const id=gameId(req.url.match(/^\/socket\/([a-z]+)(?:\?watch=1)?$/)?.[1]);
   if(id!=='party'&&!games.has(id))return socket.destroy();
   wss.handleUpgrade(req,socket,head,ws=>{
     ws.on('error',()=>{});

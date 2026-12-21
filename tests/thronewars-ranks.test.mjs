@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Battle} from '../app/games/thronewars/battle.mjs'
+import {aim,animate,difference,facingIndex,falling,fallTimes} from '../app/public/thronewars/pose.js'
 import {Ranks} from '../app/public/thronewars/ranks.js'
 
 const project=(x,y)=>[(x-y)*8,(x+y)*4]
@@ -97,4 +98,82 @@ test('Nebel entfernt Angriffsziele und Trefferdaten außerhalb der Sicht',()=>{
   assert.deepEqual(s.impacts,[])
   assert.equal(s.units.find(u=>u[0]===a.id)[12],0)
   assert.equal(raw.units[0][12],b.id)
+})
+
+test('Acht Blickrichtungen, kurzer Drehweg am Winkelübergang und Stillstand',()=>{
+  const p={k:0,angle:Math.PI*2-.08,x:0,y:0}
+  let ms=0
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4
+    for(let j=0;j<90;j++){
+      const before=p.angle
+      animate(p,ms+=16,16,Math.cos(a),Math.sin(a)/2)
+      assert.ok(Math.abs(difference(before,p.angle))<=.16001)
+      if(!i&&j<3)assert.ok(difference(before,p.angle)>=0)
+    }
+    assert.ok(Math.abs(difference(a,p.angle))<.001)
+    assert.equal(p.facingIndex,i)
+    assert.equal(p.mode,'walk')
+    const before=p.angle
+    animate(p,ms+=100,100,0,0)
+    assert.equal(p.mode,'idle')
+    assert.ok(Math.abs(before-p.angle)<.0001)
+  }
+})
+
+test('Blickwechsel bleiben an Sektorgrenzen stabil, auch zwischen Nordost und Ost',()=>{
+  const step=Math.PI/4
+  for(let i=0;i<8;i++){
+    const boundary=(i+.5)*step,next=(i+1)%8
+    assert.equal(facingIndex(boundary+.04,i),i)
+    assert.equal(facingIndex(boundary+.1,i),next)
+    assert.equal(facingIndex(boundary-.04,next),next)
+    assert.equal(facingIndex(boundary-.1,next),i)
+  }
+  const p={k:0,angle:0,x:0,y:0}
+  aim(p,-1,0,0)
+  for(let i=1;i<=4;i++){
+    animate(p,i*80,80,0,0)
+    assert.equal(p.facingIndex,i)
+  }
+})
+
+test('Angriff und Sturz aller Truppen und Helden enden mit ihrer jeweiligen Animation',()=>{
+  for(const [k,duration] of fallTimes.entries()){
+    const p={k,x:8,y:4,fell:1400,hero:k>=8?{role:k-8}:null}
+    aim(p,8,12,100)
+    animate(p,200,16,0,0)
+    assert.equal(p.mode,'attack')
+    assert.ok(p.phase>0&&p.phase<1)
+    assert.ok(Math.abs(p.angle-Math.PI/2)<.0001)
+    animate(p,1200,16,0,0)
+    assert.equal(p.mode,'idle')
+    assert.equal(falling(p,p.fell+duration/2).phase,.5)
+    assert.equal(falling(p,p.fell+duration).phase,1)
+  }
+})
+
+test('Minenwache neben dem Eingang und freie Fahrt des Karrens am Turm vorbei',()=>{
+  const game=new Battle(74),ranks=new Ranks(project)
+  game.command(0,{type:'march',to:4,counts:[4,0,0]})
+  for(let i=0;i<950&&!game.supply.carts.length;i++)game.step()
+  let previous
+  for(let i=0;i<180;i+=2){
+    const state=game.vision[0].project(game.snapshot())
+    ranks.update(state,{ground:game.tiles,crossings:[]})
+    const site=ranks.posts[0],gate=ranks.centres.get(-1)
+    for(let j=1;j<=4;j++){
+      const list=at(ranks,i*50+j*25,j/4)
+      const guards=list.filter(p=>p.side===0&&p.unit[11])
+      assert.equal(guards.length,4)
+      assert.ok(guards.every(p=>p.x>site.x+30))
+      const cart=list.find(p=>p.cart)
+      assert.ok(cart&&cart.y>site.y)
+      if(cart.y>gate.y-45)assert.ok(cart.x>gate.x+27)
+      if(previous)assert.ok(Math.hypot(previous.x-cart.x,previous.y-cart.y)<2)
+      previous={x:cart.x,y:cart.y}
+    }
+    game.step();game.step()
+  }
+  assert.ok(previous.y>ranks.centres.get(-1).y-4)
 })

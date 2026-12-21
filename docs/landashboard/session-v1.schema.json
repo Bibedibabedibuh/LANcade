@@ -209,6 +209,14 @@
             "galaxy",
             "panic",
             "brickstorm",
+            "toyboxtnt",
+            "cableclash",
+            "jetpackjumble",
+            "rtminigolf",
+            "rohrkrepierer",
+            "jumpprix",
+            "hoehenrausch",
+            "triggerfriends",
             "castle",
             "thronewars"
           ]
@@ -392,7 +400,15 @@
                     "aimgott",
                     "galaxy",
                     "panic",
-                    "brickstorm"
+                    "brickstorm",
+                    "toyboxtnt",
+                    "cableclash",
+                    "jetpackjumble",
+                    "rtminigolf",
+                    "rohrkrepierer",
+                    "jumpprix",
+                    "hoehenrausch",
+                    "triggerfriends"
                   ]
                 }
               }

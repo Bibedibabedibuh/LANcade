@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Minigolf Mayhem · LANcade</title>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="golf.css">
+<script defer src="/ui.js"></script>
+<script type="module" src="client.js"></script>
+</head>
+<body class="lc-ui" data-ui="rtminigolf">
+<main id="setup" class="lc-setup">
+  <section id="coast">
+    <div class="postcard"><div class="stamp">Küstenrunde</div><h1>Minigolf <span>Mayhem</span></h1>
+    <p>Alle schlagen gleichzeitig. Wer braucht die wenigsten Schläge über drei Inseln?</p></div>
+    <div class="choices">
+      <label>Kurs <select id="tour"></select></label>
+      <label><input id="contacts" type="checkbox" checked> Ballkontakte <span id="mode"></span></label>
+    </div>
+    <div id="stages" hidden></div>
+    <div class="itinerary">
+      <figure><img src="0.webp" alt=""><figcaption>01 · Feierabend</figcaption></figure>
+      <figure><img src="1.webp" alt=""><figcaption>02 · Kippsteg</figcaption></figure>
+      <figure><img src="2.webp" alt=""><figcaption>03 · Letzte Rinne</figcaption></figure>
+    </div>
+    <div class="row"><button id="guide">Regeln &amp; Ton</button><button id="bindings">F2 · Tasten</button><button id="invite">Einladen</button></div>
+  </section>
+  <section class="lc-card">
+    <div class="row"><h2 class="lc-heading">Am Abschlag</h2><span class="lc-count" id="count"></span></div>
+    <div id="roster"></div>
+    <div id="hostTools">
+      <div id="botTools" class="row">
+        <select id="level" aria-label="KI-Stärke"><option>Leicht</option><option selected>Mittel</option><option>Schwer</option></select>
+        <button id="addBot">+ KI</button><button id="fillBots">Auffüllen</button>
+      </div>
+      <label class="row">Zeit pro Bahn<select id="seconds"><option value="60">60 Sekunden</option><option selected value="80">80 Sekunden</option><option value="100">100 Sekunden</option></select></label>
+    </div>
+    <div id="waiting">Verbindung wird aufgebaut …</div>
+    <button class="lc-start" id="start" disabled>Runde starten</button>
+  </section>
+</main>
+<main id="play" hidden>
+  <canvas id="course" aria-label="Minigolfbahn mit nummerierten Kugeln"></canvas>
+  <div id="top">
+    <div class="paper" id="flag"><svg viewBox="0 0 56 60" aria-hidden="true"><circle cx="28" cy="33" r="24" fill="#ffcf59" stroke="#163952" stroke-width="2"/><path d="M7 25L5 5L27 14L51 3L49 25Z" fill="#fff8e0" stroke="#163952" stroke-width="2"/><path d="M6 17H50V23H6Z" fill="#cf533f"/><path d="M20 30v8m14 -8v8m-11 5q6 7 11 0" fill="none" stroke="#163952" stroke-width="4" stroke-linecap="round"/></svg>
+      <div><small id="number"></small><b id="title"></b></div></div>
+    <div class="row"><button id="overview" class="paper" aria-label="Ganze Bahn zeigen" aria-pressed="false">⊟</button><button class="paper" id="liveRanks" aria-label="Rangliste">≡</button><button class="paper" id="options" aria-label="Regeln und Optionen">⚙</button><strong id="clock" class="paper"></strong></div>
+  </div>
+  <div id="bottom">
+    <div class="paper" id="meters"><div><small>Stärke <b id="percent"></b></small><div id="bar"><i></i></div></div>
+      <div><small>Schläge</small><b id="shots"></b></div></div>
+    <div id="keyboard" class="paper"><kbd id="keyShot"></kbd> Schlag <kbd>Esc</kbd> Abbruch</div>
+  </div>
+  <div id="touch" hidden>
+    <div id="stick" aria-label="Richtung und Kraft"><i></i></div>
+    <div id="fine"><button data-adjust="left" aria-label="Links drehen">↶</button><button data-adjust="right" aria-label="Rechts drehen">↷</button>
+    <button data-adjust="down" aria-label="Schwächer">−</button><button data-adjust="up" aria-label="Stärker">+</button></div>
+    <div><button id="hit">Schlag</button><button id="abortShot">Abbruch</button></div>
+  </div>
+  <div id="watchBar" class="paper" hidden>
+    <button id="prev" aria-label="Vorige Kugel">‹</button><button id="follow">Übersicht</button><button id="next" aria-label="Nächste Kugel">›</button>
+    <button id="replay">Zeitlupe</button><button id="clap">Applaus</button>
+  </div>
+  <div id="callout" hidden></div>
+  <div id="interlude" class="paper" hidden><h2></h2><p></p><div id="midRanks"></div></div>
+</main>
+<dialog id="board"><form method="dialog" class="row"><h2>Rangliste</h2><button>Schließen</button></form><div id="scores"></div></dialog>
+<dialog id="help"><form method="dialog" class="row"><h2>Küstenrunde</h2><button>Schließen</button></form>
+  <p>Du spielst die Kugel mit dem Doppelring. Sobald sie ruht, darfst du schlagen. Die Punkte zeigen den ersten Teil deines Schlags und höchstens eine Bande.</p>
+  <p id="controls"></p>
+  <p>Wähle mit der Maus Richtung und Abstand, klicke zum Schlagen. Mausrad dosiert fein, Rechtsklick oder Esc bricht ab. Am Handy oder Gamepad zielst du mit dem linken Stick und bestätigst separat. Im Hochformat zeigt ⊟ die ganze Bahn.</p>
+  <p>Gestrichelte Stegränder sind offen. Nach einem Bad geht es am Ufer weiter. Der erste Ball schaltet das Tor vier Sekunden lang um. Der volle Pfeil gilt jetzt. Pfeile auf dem Rasen zeigen das Gefälle. Eis verlängert den Rollweg, Sand bremst.</p>
+  <p>Schanzen mit gelben Pfeilen brauchen Tempo. Triff die Kante möglichst gerade. Tunnel führen die Kugel in beide Richtungen. An der Windmühle zeigt ein Haken die freie Durchfahrt. Bei einem Kreuz schlägt der Flügel die Kugel zurück.</p>
+  <p>Bei Ballkontakt kann dir ein Stoß helfen oder dein Zielen unterbrechen. Ohne Kontakt rollen Kugeln durcheinander und schalten Tore einzeln. Ein gestrichelter Ring schützt vor weiteren Treffern. Spiele langsam aufs Loch zu, sonst springt die Kugel heraus.</p>
+  <p>Zuerst zählen geschaffte Löcher, dann Schläge, Restweg und Zeit. Nach zehn Versuchen, Aufgabe oder Zeitablauf zählt ein offenes Loch elf Schläge.</p>
+  <label><input id="audioOn" type="checkbox" checked> Ton</label>
+  <label><input id="reduce" type="checkbox"> Effekte reduzieren</label>
+  <button id="giveup">Bahn aufgeben</button>
+</dialog>
+<dialog id="confirm"><p>Diese Bahn mit elf Schlägen abschließen?</p><form method="dialog" class="row"><button>Zurück</button><button id="yes">Bahn aufgeben</button></form></dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>

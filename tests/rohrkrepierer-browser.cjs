@@ -1,0 +1,244 @@
+const {chromium}=require('playwright')
+const {spawn}=require('node:child_process'),fs=require('node:fs'),assert=require('node:assert/strict')
+const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+const mode=process.argv[2]||'full',exe=process.argv[3]
+const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{windowsHide:true})
+const errors=[],dir='out/rk-tests/'
+fs.mkdirSync(dir,{recursive:true})
+let browser,log='',state,moves=[]
+server.stdout.on('data',d=>log+=d)
+server.stderr.on('data',d=>console.log(String(d)))
+server.on('error',e=>errors.push(e.message))
+async function until(fn,ms=15000){
+  const limit=Date.now()+ms
+  do{
+    assert.deepEqual(errors,[])
+    if(fn())return
+    await sleep(50)
+  }while(Date.now()<limit)
+  throw Error('Timeout '+fn+' '+log)
+}
+async function run(){
+  await until(()=>/http:\/\/127\.0\.0\.1:\d+\//.test(log))
+  const url=log.match(/http:\/\/127\.0\.0\.1:\d+\//)[0],invite=url.replace('127.0.0.1','localhost')
+  browser=await chromium.launch({channel:'chrome',headless:true})
+  const host=await browser.newPage({viewport:{width:1536,height:926}})
+  const open='[data-game=rohrkrepierer] .enter',h=host.frameLocator('iframe')
+  const snap=(name,page=host)=>page.screenshot({path:dir+mode+'-'+name+'.png'})
+  function listen(page){
+    page.setDefaultTimeout(11000)
+    page.on('pageerror',e=>{errors.push(e.message+' '+e.stack);console.error(e.message,e.stack)})
+    page.on('websocket',ws=>{
+      if(!ws.url().includes('/socket/rohrkrepierer'))return
+      ws.on('framesent',({payload})=>{const m=JSON.parse(payload);if(m.type==='input')moves.push(m)})
+      if(page===host)ws.on('framereceived',({payload})=>{const m=JSON.parse(payload);if(m.state)state=m.state})
+    })
+  }
+  listen(host)
+  await host.addInitScript(()=>{
+    window.mockButtons=[]
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[{mapping:'standard',connected:true,buttons:window.mockButtons,axes:[]}]})
+  })
+  await host.goto(url)
+  await host.locator(open+':enabled').waitFor()
+  assert.equal(await host.locator('[data-game=rohrkrepierer] h3').textContent(),'TANK TANTRUM')
+  assert.equal(await host.locator('[data-bind=rohrkrepierer]').textContent(),'Tank Tantrum')
+  if(mode==='effects'){
+    // Keep this deterministic, independent of which weapons the live server drops.
+    const {match,tick}=await import('../app/games/rohrkrepierer/engine.mjs')
+    const {NAPALM,NUKE,STRIKE,BOUNCE,surface}=await import('../app/public/rohrkrepierer/rules.js')
+    const g=match([{id:'a'},{id:'b'}],{wind:0})
+    g.tick=1;g.dropAt=Infinity
+    for(const [w,x] of [[NAPALM,770],[NUKE,1030],[STRIKE,1320],[BOUNCE,889]]){
+      g.shots.push({w,x,y:surface(g,x)-1,vx:0,vy:130,id:++g.serial,born:1,owner:0,origin:600,angle:52,power:60})
+    }
+    await host.evaluate(async()=>{
+      const {painter}=await import('/rohrkrepierer/paint.js')
+      const canvas=document.createElement('canvas')
+      canvas.width=1440;canvas.height=810
+      document.body.replaceChildren(canvas)
+      window.drawTest=painter(canvas)
+      const bg=new Image()
+      bg.src='/rohrkrepierer/0.png'
+      await bg.decode()
+    })
+    for(const time of [24,92,126]){
+      while(g.tick<time)tick(g)
+      const frame=JSON.parse(JSON.stringify({...g,settings:{map:0}}))
+      await host.evaluate(async g=>{
+        const {hazards}=await import('/rohrkrepierer/paint.js')
+        const p=g.players[0]
+        for(const reduced of [true,false])window.drawTest(g,p,g.tick,{reduced},hazards(g,p),null,{x:520,y:100,w:960,h:540})
+      },frame)
+      await host.locator('body > canvas').screenshot({path:dir+'effects-'+time+'.png'})
+    }
+    assert.deepEqual(errors,[])
+    console.log('OK · vier Spezialwaffen im Browser mit simuliertem Spielstand')
+    return
+  }
+  await snap('lobby')
+  let guest,phone
+  if(mode==='session'||mode==='phone'){
+    guest=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1})
+    listen(guest)
+    await guest.goto(invite);await guest.fill('#nick','Mika');await guest.tap('#saveName')
+    await host.getByText('2 online').waitFor()
+    phone=guest.frameLocator('iframe')
+    if(mode==='session'){
+      await host.click('#seriesMode');await host.click(open)
+      await host.click('[data-game=galopp] .enter')
+      await host.click('#publishPlan')
+      await host.click('[data-priority="0"]')
+      await guest.tap('[data-priority="0"]')
+      await host.locator('#series .rankRow:not(.waiting)').nth(1).waitFor()
+      await host.click('#seriesStart')
+    }else{await host.click(open);await guest.tap(open)}
+    await phone.locator('#setup').waitFor()
+  }else await host.click(open)
+  await h.locator('#setup').waitFor()
+  assert.equal(await host.locator('#roomTitle').textContent(),'Tank Tantrum')
+  assert.equal(await h.locator('#setup h1').textContent(),'TANK TANTRUM')
+  assert.equal(await h.locator('title').textContent(),'Tank Tantrum · Kesselcup')
+  if(mode==='phone'){
+    await host.keyboard.press('F2')
+    await host.locator('#keySettings[open]').waitFor()
+    await host.locator('#keyRows [data-action="jump"] [data-slot="0"]').click()
+    await host.keyboard.press('KeyV')
+    await host.keyboard.press('Escape')
+    await host.locator('#keySettings').waitFor({state:'hidden'})
+  }
+  await h.locator('#duration').selectOption('120')
+  if(mode==='duel')await h.locator('#map').selectOption('1')
+  if(mode==='session')await h.locator('#map').selectOption('2')
+  if(!guest)await h.locator('#add').click()
+  if(!['duel','session','loot'].includes(mode)){
+    await h.locator('#level').selectOption('2')
+    await h.locator('#add').click()
+    await h.locator('#level').selectOption('0')
+    await h.locator('#add').click()
+    await h.locator('#level').selectOption('1')
+    await h.locator('#fill').click()
+    await until(()=>state?.players.length===12)
+  }
+  await snap('setup')
+  await h.locator('#start:enabled').click()
+  await until(()=>state?.phase==='running')
+  assert.equal(state.players.length,['duel','session','loot'].includes(mode)?2:12)
+  await until(()=>state.tick>=1)
+  if(mode==='loot'){
+    await until(()=>state.packs.length>0)
+    let held
+    const limit=Date.now()+45000
+    while(state.players[0].special==null&&Date.now()<limit){
+      const p=state.players[0]
+      const target=state.packs.slice().sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0]
+      const dx=target?target.x-p.x:0
+      const key=Math.abs(dx)<9?null:dx<0?'KeyA':'KeyD'
+      if(key!==held){
+        if(held)await host.keyboard.up(held)
+        if(key)await host.keyboard.down(key)
+        held=key
+      }
+      if(key&&Math.abs(p.vx)<2&&!p.air&&p.jump<=state.tick)await host.keyboard.press('Space')
+      await sleep(120)
+    }
+    if(held)await host.keyboard.up(held)
+    const w=state.players[0].special
+    const {drops}=await import('../app/public/rohrkrepierer/rules.js')
+    assert.ok(drops.includes(w))
+    await host.keyboard.press('Digit5')
+    await until(()=>state.players[0].weapon===w)
+    await snap('weapon')
+    await host.keyboard.press('KeyJ')
+    await until(()=>state.players[0].shots===1)
+    assert.equal(state.players[0].special,null)
+    assert.equal(state.players[0].weapon,0)
+    assert.deepEqual(errors,[])
+    console.log('OK · Zusatzwaffe eingesammelt und über Platz 5 abgefeuert',w)
+    return
+  }
+  await host.keyboard.down('KeyD');await until(()=>moves.some(m=>m.dir===1))
+  await host.keyboard.up('KeyD');await until(()=>moves.at(-1)?.dir===0)
+  const frame=host.frames().find(f=>f.url().includes('/rohrkrepierer/'))
+  await frame.evaluate(()=>window.mockButtons[14]={pressed:true})
+  await until(()=>moves.at(-1)?.dir===-1)
+  await frame.evaluate(()=>window.mockButtons[14]={pressed:false})
+  await until(()=>moves.at(-1)?.dir===0)
+  await host.keyboard.down('KeyJ');await sleep(570);await host.keyboard.up('KeyJ')
+  await until(()=>state.players[0].shots>0)
+  await snap('play')
+  if(guest){
+    await phone.locator('#aim').tap()
+    await until(()=>state.players[1].shots>0)
+    await snap('mobile',guest)
+  }
+  await until(()=>state.tick>=110)
+  await host.keyboard.press('Digit2');await host.keyboard.press('KeyJ')
+  await sleep(1300)
+  await snap('live')
+  await until(()=>state.packs.length>0)
+  await host.keyboard.press('KeyF');await sleep(220)
+  await snap('overview')
+  await h.locator('#mapNav').click({position:{x:120,y:12}})
+  await host.keyboard.press('KeyC');await sleep(400)
+  await snap('pack')
+  console.log('live',mode,state.tick,state.players.length,state.rev)
+  if(mode==='phone'){
+    await host.keyboard.press('KeyV')
+    await until(()=>moves.some(m=>m.action==='jump'))
+    await host.mouse.click(545,180,{button:'right'})
+    await until(()=>moves.some(m=>m.action==='shield'))
+    await host.mouse.click(720,236)
+    await until(()=>moves.filter(m=>m.action==='up').length>=4)
+    const viewer=await browser.newPage()
+    listen(viewer)
+    await viewer.goto(invite);await viewer.fill('#nick','Gast');await viewer.click('#saveName')
+    await viewer.locator(open+'[data-watch]').click()
+    const v=viewer.frameLocator('iframe')
+    await v.locator('#watch').waitFor()
+    await v.locator('#next').click()
+    await v.locator('#follow').getByText('Mika').waitFor()
+    assert.equal(state.players.length,12)
+    const me=state.players[1].id
+    const game=guest.frames().find(f=>f.url().includes('/rohrkrepierer/'))
+    await game.goto(game.url())
+    await phone.locator('#aim').waitFor()
+    await until(()=>state.players[1].online)
+    assert.equal(state.players[1].id,me)
+    const seq=state.players[1].seq
+    await until(()=>!state.players[1].dead)
+    await phone.locator('#aim').tap()
+    await until(()=>state.players[1].seq>seq)
+    await guest.setViewportSize({width:390,height:844})
+    await snap('portrait',guest)
+    await snap('watch',viewer)
+  }
+  if(['session','full'].includes(mode)){
+    await until(()=>state.phase==='finished',135000)
+    await snap('places')
+    if(mode==='full')await h.locator('#skipReport').click()
+    await h.locator('#details').click({timeout:30000})
+    await snap('stats')
+    await h.locator('#statistics button').click()
+    if(state.report.awards.length){
+      for(let i=0;i<=state.report.awards.length;i++){
+        await h.locator('#nextAward:enabled').click()
+        await until(()=>state.report.step>i)
+      }
+    }
+    await sleep(600)
+    await snap('end')
+    if(mode==='full'){
+      await h.locator('#again').click()
+      await until(()=>state.round===2&&state.phase==='running')
+    }else{
+      await host.locator('#series').waitFor({timeout:16000})
+      await snap('series')
+      await host.getByRole('button',{name:'Nächste Runde'}).click()
+      await until(()=>host.frames().some(f=>f.url().includes('/galopp/')))
+    }
+  }
+  assert.deepEqual(errors,[])
+  console.log('OK',mode)
+}
+run().catch(e=>{console.error(e,log);process.exitCode=1}).finally(async()=>{await browser?.close();server.kill()})

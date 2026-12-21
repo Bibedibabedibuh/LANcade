@@ -4,10 +4,18 @@
 
 1. Öffne in LANcade **Castle Carnage → Schlachtfeld**. Die Schaltfläche **Zwillingspass · Durchbruch** wählt die neue Karte und die passende Torregel. Alle anderen Einstellungen bleiben erhalten. Für eine erste Partie empfehlen sich zehn Wellen auf Normal mit 15 Sekunden Baupause.
 2. Wähle **Gemeinsame Burg** für Koop oder **Teamkampf** für zwei oder mehr Burgen. Unter **Aufstellung** kannst du Plätze mit KI-Helden ergänzen und ihre Klasse, ihr Team und ihre individuelle KI-Stufe wählen.
-3. Teilt euch auf Nord und Süd auf. Die Wege sind jeweils rund 2.486 Einheiten lang. Auf dem hellen Querweg laufen Helden 80 % schneller. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden.
+3. Teilt euch auf Nord und Süd auf. Die Wege sind jeweils rund 3.108 Einheiten lang. Auf dem hellen Querweg laufen Helden 80 % schneller. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden.
 4. Baue mit **B**. **Umschalt + Klick** auf einen Turm behält den Bauplan für mehrere Standorte. Rechtsklick oder Esc beendet den Mehrfachbau. Die Schmiede verbessert Türme, die Akademie erhöht Attribute. Ein Händler genügt für das ganze Team.
 
 Bei **Durchbruch** kostet ein Gegner am Tor sofort 120 Burgleben, ein Elitegegner 240 und ein Boss 600. Er verschwindet ohne Beute. Bei **Belagerung** kämpft er am Tor weiter. Das lässt euch Zeit, ihn abzufangen, kann aber deutlich mehr Burgleben kosten. Beide Regeln sind auf allen sieben Karten verfügbar. Die bisherige Kombination Vier Fronten und Belagerung bleibt voreingestellt.
+
+## Bauen und Lauftempo
+
+Ein Bauauftrag reserviert Gold und Platz. Die gestrichelte Linie zeigt deinen Laufweg und die nummerierten Gebäude zeigen die Baureihenfolge. Der Held beginnt erst am gewählten Standort mit dem Bau und kann anschließend gleich zur nächsten Baustelle laufen. Hammerschläge begleiten den Bau, ein kurzer Klang meldet den Abschluss. **Ton aus** schaltet auch die Baugeräusche stumm.
+
+**Esc** oder Rechtsklick beendet die Platzierung. Bestehende Aufträge bleiben erhalten. **Stopp** (standardmäßig **S**), ein neuer Lauf- oder Angriffsbefehl oder der Tod des Helden geben die reservierten Plätze und das Gold für noch nicht begonnene Bauten frei.
+
+Alle Wege sind um 25 % länger. Helden, Begleiter und Gegner bewegen sich 20 % langsamer. Eine ungestörte Strecke dauert damit rund 56 % länger. Das Bautempo gilt ab der Ankunft und lässt sich weiterhin im Schlachtfeld einstellen.
 
 ## Kamera und Maus
 
@@ -19,7 +27,7 @@ Alle sieben Karten nutzen Kacheln für Boden, Ufer, Wege und Übergänge. Das Sp
 
 ## Drei weitere Karten unter Schlachtfeld → Wege
 
-Auf diesen Karten zeigen Vorschau und Minikarte die Wege rot, Gegnerportale blau und das eigene Schloss grün. Die roten Pfeile auf dem Spielfeld zeigen die Laufrichtung. Zwischen den Wegen kannst du überall bauen, sofern der Held nah genug ist und der Bauplatz die Abstandsregeln erfüllt.
+Auf diesen Karten zeigen Vorschau und Minikarte die Wege rot, Gegnerportale blau und das eigene Schloss grün. Die roten Pfeile auf dem Spielfeld zeigen die Laufrichtung. Zwischen den Wegen kannst du jeden freien Bauplatz mit ausreichendem Abstand wählen. Der Held erreicht auch weit entfernte Bauplätze automatisch.
 
 | Karte | Angriff | Tipp |
 |---|---|---|
@@ -76,13 +84,16 @@ Die [Simulation](../tests/castle-balance.mjs) verwendete zehn feste Startwerte j
 
 | Karte | Siege mit KI Mittel bei Belagerung | Mittlere Dauer | Siege mit KI Mittel bei Durchbruch | Mittlere Dauer |
 |---|---:|---:|---:|---:|
-| Schlangenpfad | 10/10 | 8 min 13 s | 10/10 | 8 min 13 s |
-| Drei Pfade | 4/10 | 7 min 12 s | 10/10 | 7 min 16 s |
-| Vier Fronten | 6/10 | 5 min 21 s | 10/10 | 5 min 19 s |
-| Zwillingspass | 7/10 | 9 min 26 s | 10/10 | 9 min 22 s |
+| Schlangenpfad | 10/10 | 11 min 02 s | 10/10 | 11 min 02 s |
+| Drei Pfade | 9/10 | 9 min 12 s | 10/10 | 9 min 11 s |
+| Vier Fronten | 9/10 | 6 min 14 s | 10/10 | 6 min 11 s |
+| Zwillingspass | 10/10 | 12 min 35 s | 10/10 | 12 min 33 s |
+| Schleifental | 10/10 | 23 min 01 s | 10/10 | 23 min 01 s |
+| Spiralwacht | 10/10 | 25 min 07 s | 10/10 | 25 min 07 s |
+| Kreuzpfade | 10/10 | 22 min 09 s | 10/10 | 22 min 09 s |
 
-Die vollständige Serie umfasst 120 Koop-Partien mit Belagerung, 40 mit Durchbruch und 20 Duelle mit fünf gegen fünf auf Vier Fronten. Bei Belagerung fiel in allen zehn Duellen mindestens eine Burg. Bei Durchbruch überlebten in sieben Duellen beide Burgen. In einem davon holte ein Team 120 Punkte Rückstand über die Auszeichnungen auf und gewann.
+Die Serie umfasst 70 Koop-Partien je Torregel und 20 Duelle mit fünf gegen fünf auf Vier Fronten. Bei Belagerung überlebten in neun der zehn Duelle beide Burgen. Bei Durchbruch überlebten beide Burgen in allen zehn Duellen.
 
 Diese Messung bewertet feste KI-Aufstellungen. Menschliche Teams, andere Klassen und längere Partien können andere Ergebnisse erzielen. Der [Vergleich mit Enfo’s](Castle-Carnage-Enfos.md) dokumentiert den Stand vor diesem Update.
 
-Die Tabelle beschreibt die vier Karten der ersten 2.0-Testserie. Die Testläufe mit `node tests/castle-balance.mjs` und `node tests/castle-balance.mjs --medium --breach` beziehen inzwischen zusätzlich Schleifental, Spiralwacht und Kreuzpfade ein.
+Die Testläufe lassen sich mit `node tests/castle-balance.mjs --medium` und `node tests/castle-balance.mjs --medium --breach` wiederholen.
