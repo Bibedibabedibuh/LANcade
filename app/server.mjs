@@ -436,15 +436,18 @@ function manageSeries(u,msg,prepared){
   }
   refresh();
 }
+const rosterLocked=status=>status.phase==='running'||status.phase==='finished';
 function roomStatus(room){
   const status=room.status();
-  const watchOnly=['running','finished'].includes(status.phase)||status.count>=status.max&&!status.replaceable;
+  const watchOnly=rosterLocked(status)||status.count>=status.max&&!status.replaceable;
   return {...status,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())]};
 }
 function asViewer(room,u,requested){
   const status=roomStatus(room);
   const own=u.host||status.playerIds?.includes(u.id)||status.portraitKeys?.includes(u.portraitKey);
-  return !own&&(requested||!series&&status.watchOnly);
+  // A reserved session seat only grants entry before the round starts.
+  // After that, reconnect players on the roster and let late arrivals watch.
+  return !own&&(requested||(series?rosterLocked(status):status.watchOnly));
 }
 function snapshot(){
   const users=[];

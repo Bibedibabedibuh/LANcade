@@ -15,22 +15,12 @@
 #keyPadPhase:not([hidden]){display:flex;gap:4px;margin-top:6px;border-bottom:1px solid #485073}
 #keyPadPhase button{flex:1 1 auto;min-width:0;padding:6px 4px;color:#c5cbe6;font-size:14px;border-bottom:2px solid transparent}
 #keyPadPhase button[aria-pressed=true]{color:var(--accent);border-bottom-color:currentColor}
-@media(min-width:700px) and (max-height:500px){
-  #keySettings:has(#keyPadPhase:not([hidden])) #keyDevice{width:45%}
-  #keyPadPhase:not([hidden]){width:53%;align-self:flex-end;margin-top:-34px;height:34px}
-}
 #keyNote:has(select){display:flex;gap:8px;align-items:center}
 #keyNote select{min-width:0;max-width:48%;color:var(--accent);background:#161c32;border:1px solid #556187;border-radius:7px;padding:6px;font:inherit}
 @media(max-height:500px){
   #keySettings:has(#keyDevice:not([hidden])){overflow-y:auto}
   #keyDevice:not([hidden]){margin-top:4px}
   #keyDevice button{height:26px}
-}
-/* Leave room for the device switch and the scrollable controls in landscape. */
-@media(min-width:700px) and (max-height:500px){
-  #keySettings:has(#keyDevice:not([hidden])){width:min(820px,96vw);padding-block:10px}
-  #keySettings:has(#keyDevice:not([hidden])) #keyGames{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:6px}
-  #keySettings:has(#keyDevice:not([hidden])) [data-bind=lobby]{grid-column:auto}
 }
 #keySettings #keyRows{overflow-y:auto;overscroll-behavior:contain;flex:0 1 auto;min-height:84px;margin:10px -6px 2px;padding:0 6px;scrollbar-width:thin;scrollbar-color:#556187 transparent}
 #keyRows>div{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,23%);gap:8px;align-items:center;font-size:16px;font-weight:600;min-height:44px;padding:5px 0;border-bottom:1px solid #ffffff13}
@@ -87,5 +77,26 @@
   #keyRows>div{padding-block:3px;min-height:38px}
   #keyNote{margin:3px 0 6px}
   #keyDone{padding-block:8px}
+}
+/* Keep the action list and footer reachable with all 18 games installed. */
+@media(max-height:680px){
+  #keyGames{max-height:clamp(72px,94dvh - 360px,250px);overflow-y:auto;scrollbar-width:thin}
+  #keyGames button{line-height:1.04}
+  #keySettings #keyRows{min-height:64px}
+}
+@media(min-width:620px) and (max-height:500px){
+  #keySettings[open]{display:grid;width:min(940px,96vw);height:94dvh;padding:10px 16px;
+    grid-template-columns:40% minmax(0,1fr);column-gap:14px;
+    grid-template-rows:40px auto auto minmax(62px,1fr) auto auto}
+  #keyTitle{grid-column:1/-1}
+  #keyGames{grid-column:1;grid-row:2/-1;grid-template-columns:repeat(3,minmax(0,1fr));
+    max-height:none;min-height:0;align-content:start;margin:0}
+  #keyGames [data-bind=lobby]{grid-column:auto}
+  #keyGames button{height:clamp(31px,8.5dvh,39px);font-size:14px}
+  #keyDevice{grid-area:2/2}
+  #keyPadPhase{grid-area:3/2}
+  #keySettings #keyRows{grid-area:4/2;min-height:0}
+  #keyNote{grid-area:5/2;min-height:0;font-size:13px;line-height:1.2}
+  #keyFooter{grid-area:6/2}
 }
 

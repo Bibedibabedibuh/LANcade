@@ -532,7 +532,11 @@
   function assign(e,code){
     if(!capture||!dialog.open)return
     if(padMode&&e.target.tagName==='SELECT'&&code!=='Escape')return
-    if(e.key==='Tab'&&(!['castle','toyboxtnt','triggerfriends'].includes(selected)||e.shiftKey)){cancel();return}
+    // Let players restore Tab in layouts that use it, without resetting
+    // unrelated bindings. Shift+Tab always keeps keyboard navigation.
+    if(e.key==='Tab'&&(padMode||e.shiftKey||!Object.values(commands()).some(([,a,b])=>a==='Tab'||b==='Tab'))){
+      cancel();return
+    }
     e.preventDefault()
     e.stopImmediatePropagation()
     if(e.repeat||e.isComposing)return
