@@ -5,20 +5,35 @@ export const LEAD = 18
 export const COOLDOWN = 50
 const TRAVEL = 160
 const other = team => team === 'left' ? 'right' : 'left'
+const botNames = ['Rocco', 'Mika', 'Pixel', 'Kira', 'Benny', 'Luna', 'Zora', 'Milo', 'Fritz', 'Pia', 'Theo']
 
 // Keep the draw visible and stable while people get ready. On an odd roster
 // the last vacancy is filled by a virtual puller, never a new lobby identity.
-export function drawTeams(roster, random = Math.random) {
+export function drawTeams(roster, random = Math.random, bots = 0) {
   const all = roster.slice()
   for (let i = all.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     ;[all[i], all[j]] = [all[j], all[i]]
   }
-  if (all.length > 1 && all.length % 2) {
-    const avatar = Array.from({length: CAPACITY}, (_, i) => i).find(i => !all.some(p => p.avatar === i))
-    all.push({id: 'tauziehen-bot', name: 'Bot', avatar, bot: true, online: true})
+  return lineUp(all, bots, random() < .5 ? 'left' : 'right')
+}
+
+// Keep the draw (including the first side) when the host only edits bots.
+export function changeBots(players, bots) {
+  const people = players.filter(p => !p.bot)
+  return lineUp(people, bots, people[0].team)
+}
+
+function lineUp(roster, bots, first) {
+  const all = roster.slice()
+  // Alternate people first, then bots so the human players are evenly split.
+  const avatars = Array.from({length: CAPACITY}, (_, i) => i).filter(i => !roster.some(p => p.avatar === i))
+  for (let i = 0; i < bots && all.length < CAPACITY; i++) {
+    all.push({id: 'tauziehen-bot-' + i, name: botNames[i], avatar: avatars.shift(), bot: true, online: true})
   }
-  const first = random() < .5 ? 'left' : 'right'
+  if (all.length > 1 && all.length % 2) {
+    all.push({id: 'tauziehen-bot', name: 'Bot', avatar: avatars.shift(), bot: true, balance: true, online: true})
+  }
   return all.map((p, i) => ({
     ...p, team: i % 2 ? other(first) : first, hits: 0, bot: !!p.bot, online: p.online !== false, dnf: false,
   }))
@@ -29,9 +44,12 @@ export function lobby(players, round) {
     totals: {left: 0, right: 0}, pull: 0, winner: null, forfeit: false}
 }
 
-export function startRound(players, round, now) {
+export function startRound(players, round, now, random = Math.random) {
+  const rows = players.map(p => ({...p}))
   return {
-    state: {...lobby(players.map(p => ({...p})), round), phase: 'running', countdown: COUNTDOWN},
+    state: {...lobby(rows, round), phase: 'running', countdown: COUNTDOWN},
+    bots: rows.filter(p => p.bot && !p.balance).map(player => ({player, next: 120 + Math.floor(random() * 170)})),
+    random,
     clock: now, from: 0, target: 0, changed: 0, nextTap: new Map(), expires: new Map(),
   }
 }
@@ -60,8 +78,24 @@ export function advance(game, now) {
     }
     return
   }
-  s.elapsed += Math.max(0, dt - s.countdown)
+  const until = s.elapsed + Math.max(0, dt - s.countdown)
   s.countdown = Math.max(0, s.countdown - dt)
+  // Process scheduled pulls in play time. They stop during the countdown and
+  // reconnects, and a delayed tick can't rescue a team after the rope landed.
+  while (game.bots.length) {
+    const bot = game.bots.reduce((a, b) => a.next <= b.next ? a : b)
+    if (bot.next > until) break
+    travel(game, bot.next)
+    if (s.phase !== 'running') return
+    pull(game, bot.player)
+    bot.next += 175 + Math.floor(game.random() * 90)
+  }
+  travel(game, until)
+}
+
+function travel(game, elapsed) {
+  const s = game.state
+  s.elapsed = elapsed
   const progress = Math.min(1, (s.elapsed - game.changed) / TRAVEL)
   s.pull = game.target + (game.from - game.target) * (1 - progress) ** 2
   if (progress === 1 && Math.abs(game.target) === 1) finish(game, game.target < 0 ? 'left' : 'right', false)
@@ -87,9 +121,15 @@ export function tap(game, id, now) {
   const p = s.players.find(p => p.id === id && !p.bot && p.online)
   if (!p) return false
   game.nextTap.set(id, s.elapsed + COOLDOWN)
+  pull(game, p)
+  return true
+}
+
+function pull(game, p) {
+  const s = game.state
   p.hits++
   s.totals[p.team]++
-  const bot = s.players.find(q => q.bot)
+  const bot = s.players.find(q => q.balance)
   if (bot && p.team !== bot.team) {
     // Divide the cumulative count so that fractional pulls are carried over
     // and no rounding error depends on frame rate or input order.
@@ -99,7 +139,6 @@ export function tap(game, id, now) {
   }
   const target = Math.max(-1, Math.min(1, (s.totals.right - s.totals.left) / LEAD))
   if (target !== game.target) Object.assign(game, {target, from: s.pull, changed: s.elapsed})
-  return true
 }
 
 // Teams share a position, as in Dagestan Octagon. A bot never appears in session data.

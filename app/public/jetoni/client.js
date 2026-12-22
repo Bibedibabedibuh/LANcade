@@ -232,7 +232,6 @@ function sync(d){
   if(!old && mode==='demo' && !d.watch && host())showLobby();
   if(shown==='lobby'&&mode==='lobby'&&$('waiting')){
     renderWaiting(d.players)
-    if($('start'))$('start').disabled=d.players.length<2
   }
   if(shown==='bank'&&JSON.stringify(old?.notes)!==JSON.stringify(d.notes))bank();
   if(shown==='bank'){

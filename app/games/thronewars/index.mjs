@@ -1,6 +1,7 @@
 import {Presentation,honors} from '../../presentation.mjs'
 import {randomInt} from 'node:crypto'
 import {Battle} from './battle.mjs'
+import {houses} from '../../public/thronewars/world.js'
 
 export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange}){
   const podium=new Presentation()
@@ -45,7 +46,15 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
         announce();return
       }
       if(!battle){
-        if(m.type==='size'&&Number.isInteger(m.count)&&m.count>=2&&m.count<=12){
+        if(m.type==='bot'){
+          // A free castle belongs to the AI until another player joins.
+          const free=seats.lastIndexOf(null)
+          if(m.action==='add'&&seats.length<houses.length)seats.push(null)
+          else if(m.action==='remove'&&seats.length>2&&free>=0)seats.splice(free,1)
+          else if(m.action==='fill'&&seats.length<houses.length)seats.push(...Array(houses.length-seats.length).fill(null))
+          else return
+        }
+        else if(m.type==='size'&&Number.isInteger(m.count)&&m.count>=2&&m.count<=houses.length){
           const humans=seats.filter(Boolean)
           if(m.count<humans.length)return send(ws,{type:'error',message:'Mehr Spieler als Burgen im Raum.'})
           seats.splice(0,seats.length,...humans,...Array(m.count-humans.length).fill(null))

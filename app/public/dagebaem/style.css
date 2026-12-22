@@ -2109,3 +2109,15 @@ dialog p {
 @media (max-width: 380px) {
   .site-header .brand svg { display: none; }
 }
+.lc-setup #roomStatus, .lc-setup .mode-help {
+  font: 600 14px/1.35 var(--lc-body);
+  color: var(--lc-muted);
+}
+.lc-setup .room-player {
+  align-items: center;
+  flex-wrap: nowrap;
+  font: 600 15px/1.25 var(--lc-body);
+}
+.lc-setup .room-player > span { flex: 1; }
+.lc-setup .room-player :is(small, .team-badge) { font-size: 12px; }
+.lc-setup .room-player small { color: var(--lc-muted); }

@@ -1,4 +1,5 @@
 import {drawScene} from './scene.js'
+import {botControls} from '../bot-controls.js'
 import {gameReport} from '../ceremony.js'
 
 const party=window.parent.PARTY
@@ -93,7 +94,7 @@ function seat(p){
   row.append(name)
   if(!p.online||p.id===id||p.bot){
     const tag=document.createElement('small')
-    tag.textContent=!p.online?'Offline':p.bot?'BOT':'Du'
+    tag.textContent=!p.online?'Offline':p.balance?'AUTO':p.bot?'BOT':'Du'
     row.append(tag)
   }
   row.classList.toggle('me',p.id===id)
@@ -102,11 +103,11 @@ function seat(p){
 }
 function readiness(){
   if(state?.phase!=='lobby')return
-  const humans=state.players.filter(p=>!p.bot&&p.online)
-  text($('count'),humans.length+' / 12')
+  const needsBot=state.players.filter(p=>p.online&&!p.balance).length<2
+  text($('count'),state.players.length+' / 12')
   $('start').hidden=!host()
-  $('start').disabled=!host()||humans.length<2||!party.ready?.all||ws?.readyState!==1
-  text($('waiting'),watching()?'Du schaust zu':humans.length<2?'Ihr braucht mindestens zwei Spieler.':
+  $('start').disabled=!host()||needsBot||!party.ready?.all||ws?.readyState!==1
+  text($('waiting'),watching()?'Du schaust zu':needsBot?'Lade jemanden ein oder füge einen Bot hinzu.':
     !party.ready?.all?'Warte, bis alle bereit sind.':host()?'':'Warte auf den Start …')
 }
 window.addEventListener('partyreadychange',readiness)
@@ -118,7 +119,14 @@ function menu(){
   const src=host()&&party.qr()
   $('invite').hidden=!src
   if(src&&$('qr').getAttribute('src')!==src)$('qr').src=src
-  $('bot').hidden=!state.players.some(p=>p.bot)
+  $('bot').hidden=!state.players.some(p=>p.balance)
+  const bots=state.players.filter(p=>p.bot&&!p.balance).length
+  botControls($('botControls'),{
+    host:host(),count:bots,limit:12-state.players.filter(p=>!p.bot).length,
+    onChange(action){
+      if(state?.phase==='lobby'&&host())send({type:'bot',action,round:state.round})
+    }
+  })
   bindings()
   readiness()
 }

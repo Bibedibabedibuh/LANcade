@@ -1,6 +1,7 @@
 import {facilities,branches,researchCosts,researchTime,project,trainingTime,lineLimit,siegeLimit,ramSpeed,life,attack,reloadTime} from './military.js'
 import {roles,slots,xpSteps,hire,hall} from './heroes.js'
 import {gameReport,statistics} from '../ceremony.js'
+import {botControls} from '../bot-controls.js'
 const podium=gameReport('Throne Wars','result')
 import {houses,colors,troops,marchSpeed,capacity,goods,fields,farms,loads,levels,roman,affordable,production,upgrade} from './world.js'
 import {portrait,building,resource,fortress,emblem} from './art.js'
@@ -61,7 +62,7 @@ function makeTags(){
     tag.onclick=()=>view.aiming?view.onOrder(...point):select(i);$('tags').append(tag);tags.push(tag)
   })
 }
-for(let n=2;n<=12;n++)$('size').add(new Option(n+' Spieler',n))
+for(let n=2;n<=houses.length;n++)$('size').add(new Option(n+' Spieler',n))
 $('size').onchange=()=>send({type:'size',count:+$('size').value})
 const priceLine=cost=>cost.flatMap((v,i)=>v?[v+' '+goods[i]]:[]).join(' · ')
 const stock=goods.map((label,k)=>{
@@ -520,7 +521,10 @@ function roomView(){
   text($('title'),size+' Burgen')
   $('size').hidden=!room.host
   $('size').value=String(size)
-  for(const opt of $('size').options)opt.disabled=+opt.value<room.seats.filter(Boolean).length
+  const humans=room.seats.filter(Boolean).length
+  for(const opt of $('size').options)opt.disabled=+opt.value<humans
+  if(setup)botControls($('botControls'),{host:room.host,count:size-humans,limit:houses.length-humans,min:humans===1?1:0,
+    onChange:action=>send({type:'bot',action})})
   $('seats').classList.toggle('many',size>5)
   if(setup){
     batch=1;$('manual').open=false;state=null;view.update(null);target=enemy=-1;selectedPost=0;tab='army';pending=false;counts.fill(0)
@@ -531,7 +535,7 @@ function roomView(){
   $('admin').hidden=!room.host;$('controls').hidden=setup||!room.host
   sightRoom(setup)
   text($('speed'),'Tempo '+room.speed+'×')
-  text($('guide'),room.host?'Freie Plätze übernimmt beim Start die KI.':'Der Host startet die Partie. Freie Plätze übernimmt die KI.')
+  text($('guide'),room.host?'Bots übernehmen beim Start freie Plätze.':'Warte auf den Host')
   if(setup)text($('timer'),'')
   const me=room.side
   $('seats').replaceChildren();$('targets').replaceChildren();$('posts').replaceChildren()
@@ -541,7 +545,7 @@ function roomView(){
     tag.title=label
     text(tag.firstChild,label+(me===i?' · Du':''))
     tag.lastChild.hidden=setup;tag.classList.remove('selected')
-    const seat=badge(i,label,me===i?'Du':room.seats[i]?'Online':'KI')
+    const seat=badge(i,label,me===i?'Du':room.seats[i]?'Online':'Bot')
     parent.PARTY.portrait(seat.children[1],room.seats[i]?.id)
     $('seats').append(seat)
     if(i===me)return

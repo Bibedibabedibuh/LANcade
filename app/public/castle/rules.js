@@ -17,7 +17,7 @@ export const colors=['#63bdff','#ff5555','#69ef83','#ffcd57','#ce81ff','#47efdc'
 export const heroColor=hero=>globalThis.parent?.PARTY?.playerColor?.(hero.id)||colors[hero.slot]
 export const settings={
  mode:['Spielmodus',['Gemeinsame Burg','Jeder für sich','Teamkampf'],1,
-  'Ihr verteidigt eine Burg gemeinsam, jeder eine eigene oder eine Burg pro Team. Die Teams legt der Spielleiter unter „Aufstellung“ fest.'],
+  'Ihr verteidigt eine Burg gemeinsam, jeder eine eigene oder eine Burg pro Team. Die Teams legt der Host unter „Aufstellung“ fest.'],
  layout:['Karte',[...maps.keys()],passLayout,
   'Felsenpass führt durch die Kartenmitte. Zwillingsklamm hat zwei getrennte Brücken. Im Natternhain treffen sich die Gegner früh und laufen durch zwei enge Kehren. Die Vorschau lässt sich anklicken.'],
  land:['Landschaft',['Grünwald','Frostpass','Totengrund','Glutberge','Dünenruinen','Blutreich'],0,
@@ -26,7 +26,7 @@ export const settings={
  fog:['Kriegsnebel',['Aus','An'],0,
   'Vor dem Start für alle Teams festlegen. An zeigt nur die aktuelle Sicht eurer Einheiten und Gebäude. Aus zeigt die gesamte Karte und alle Einheiten, auch Schatten. Die Einstellung gilt für die ganze Partie.'],
  difficulty:['Schwierigkeit',['Übung','Leicht','Normal','Schwer','Alptraum'],2,
-  'Höhere Stufen erhöhen Gegnerzahl, Leben und Angriffskraft. Das Gegnerleben passt sich zusätzlich der Teamgröße bei Spielstart an. Die KI-Stufe unter „Aufstellung“ ändert nur das Verhalten der Helden.'],
+  'Höhere Stufen erhöhen Gegnerzahl, Leben und Angriffskraft. Das Gegnerleben passt sich zusätzlich der Teamgröße bei Spielstart an. Die Bot-Stärke unter „Aufstellung“ ändert nur das Verhalten der Helden.'],
  waves:['Wellen',[1,3,5,10,15,20,25,30,40,50,60,80,100,0],30,
   '30 Wellen dauern rund 25 Minuten plus Restkampf. Alle fünf Sekunden kommt eine geschlossene Gruppe des aktuellen Typs. Endlos läuft bis zum Fall der letzten Burg. Helden können weiterhin zurückkehren.'],
  wait:['Vorbereitung (s)',[5,10,15,20,30,45,60,90],10,

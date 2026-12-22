@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {courses,tours,HZ,clamp,onMat} from './courses.js'
 import {deg} from './flight.js'
@@ -94,14 +95,15 @@ function setup(){
   const all=state.players
   $('hostTools').hidden=$('start').hidden=!host()
   $('seconds').value=state.seconds
-  $('addBot').disabled=$('fillBots').disabled=all.length>=12
+  rosterBots($('addBot'),{host:host(),players:all,isBot:p=>p.level!=null,
+    remove:id=>send({type:'bot',action:'remove',id}),fill:$('fillBots')})
   $('count').textContent=all.length+' / 12'
   const solo=tour.solo&&!state.session&&all.filter(p=>p.online).length===1
   $('start').disabled=!solo&&all.filter(p=>p.online).length<2
   $('start').textContent=solo?'Training starten':'Runde starten'
-  $('waiting').textContent=watch?'Du schaust zu.':!host()?'Warte auf den Start · '+state.seconds+' Sekunden je Bahn':
-    solo?'Einzeltraining · Du kannst auch Gäste oder KI hinzufügen.':$('start').disabled?'Lade jemanden ein oder füge eine KI hinzu.':
-    !state.session&&all.filter(p=>p.online&&p.level==null).length===1?'Training gegen KI · Ergebnis bleibt lokal.':'Alle starten gemeinsam. Jede Kugel spielt im eigenen Tempo.'
+  $('waiting').textContent=watch?'Du schaust zu.':!host()?'Warte auf den Host · '+state.seconds+' Sekunden je Bahn':
+    solo?'Einzeltraining · Du kannst auch Gäste oder Bots hinzufügen.':$('start').disabled?'Lade jemanden ein oder füge einen Bot hinzu.':
+    !state.session&&all.filter(p=>p.online&&p.level==null).length===1?'Training gegen Bots · Ergebnis bleibt lokal.':'Alle starten gemeinsam. Jede Kugel spielt im eigenen Tempo.'
   $('roster').replaceChildren(...all.map((p,i)=>{
     const row=node('div',null,'who'+(p.id===id?' me':''))
     row.append(badge(i),name(p))
@@ -123,7 +125,7 @@ function present(){
   const tour=tours[state.tour]
   const rows=state.ranking.map(({id:pid,rank})=>{
     const p=state.players.find(q=>q.id===pid)
-    return {...p,rank,own:p.id===id,values:[p.holes+'/'+tour.holes.length,seconds(p.elapsed),p.total],hint:p.dnf?'Ausgeschieden':p.rest?'Restweg '+metres(p.rest):p.level!=null?'KI':null,
+    return {...p,rank,own:p.id===id,values:[p.holes+'/'+tour.holes.length,seconds(p.elapsed),p.total],hint:p.dnf?'Ausgeschieden':p.rest?'Restweg '+metres(p.rest):p.level!=null?'Bot':null,
       detail:p.dnf?'Ausgeschieden':p.holes+' von '+tour.holes.length+' eingelocht · '+seconds(p.elapsed)}
   })
   report.present({report:state.report,rows,columns:['Löcher','Zeit','Schläge'],host:host(),session:state.session,canAdvance:!!hero&&!hero.dnf,

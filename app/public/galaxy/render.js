@@ -381,7 +381,7 @@ export function drawRanks(c,state,target,keys,cells=rankLayout(state,keys)){
     const room=(wait?end-22:compact?end:l+width-10-String(a.value).length*6.3)-(l+36)
     const chars=Array.from(a.name??'')
     const limit=Math.max(1,Math.floor(room/5))
-    const name=chars.length>limit&&a.bot>=0?a.name.replace('KI ','K').slice(-limit):chars.slice(0,limit).join('')
+    const name=chars.length>limit&&a.bot>=0?a.name.replace('Bot ','B').slice(-limit):chars.slice(0,limit).join('')
     label(c,name,l+36,baseline,pilotInk(color),keys?9:10,'left',room/Math.max(1,Array.from(name).length))
     if(wait){
       box(c,end-20,baseline-8,20,9,'#301e31')

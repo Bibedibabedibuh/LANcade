@@ -50,14 +50,14 @@
 <h2 class="lc-heading">Spieler <span class="lc-count" id="count"></span><span class="handicap-title">Handicap</span></h2>
 <p id="handicapInfo">Bei 0 bleibt das Feld leer. Jede Stufe fügt unten eine Reihe mit einer Lücke hinzu.</p>
 <div id="roster"></div>
-<div id="bots"><select id="difficulty" aria-label="KI-Stärke" data-tip="Die Stufe gilt für neu hinzugefügte Bots. Stärkere Bots reagieren schneller und planen ihre Züge genauer."></select><button id="add" data-tip="Fügt einen Bot der gewählten Stufe hinzu. Du kannst seine Stärke später einzeln ändern.">+ KI</button><button id="fill" data-tip="Besetzt alle freien Plätze bis zur Höchstzahl von 12 Spielern mit Bots der gewählten Stufe.">Auffüllen</button></div>
+<div id="bots"><select id="difficulty" aria-label="Bot-Stärke" data-tip="Die Stufe gilt für neu hinzugefügte Bots. Stärkere Bots reagieren schneller und planen ihre Züge genauer."></select><button id="add" data-tip="Fügt einen Bot der gewählten Stufe hinzu. Du kannst seine Stärke später einzeln ändern.">+ Bot</button><button id="fill" data-tip="Besetzt alle freien Plätze bis zur Höchstzahl von 12 Spielern mit Bots der gewählten Stufe.">Auffüllen</button></div>
 <div id="join"><button id="invite">Mitspieler einladen</button></div>
 </section>
 </div>
 <footer><span id="waiting"></span><button class="primary lc-start" id="start">Runde starten</button></footer>
 </main>
 <main id="play" hidden>
-<nav><div class="roundInfo"><strong id="mode"></strong><span id="round"></span><div id="counter" hidden role="status"><span></span><i></i></div></div><b id="timer"></b><button id="showRanks" aria-controls="playingRanks">Rangliste</button><button id="watch" hidden>Live</button><button class="help" aria-label="Regeln">?</button><button class="sound">♫ Audio</button><button id="fast" hidden>KI vorspulen</button><button id="abort">Abbruch</button></nav>
+<nav><div class="roundInfo"><strong id="mode"></strong><span id="round"></span><div id="counter" hidden role="status"><span></span><i></i></div></div><b id="timer"></b><button id="showRanks" aria-controls="playingRanks">Rangliste</button><button id="watch" hidden>Live</button><button class="help" aria-label="Regeln">?</button><button class="sound">♫ Audio</button><button id="fast" hidden>Bots vorspulen</button><button id="abort">Abbruch</button></nav>
 <div id="spectator" hidden>
 <section id="live"><h2>Live-Rangliste</h2><div id="liveRows"></div></section>
 <section id="duel"><h2>Spannendstes Duell</h2><div id="pair"></div></section>

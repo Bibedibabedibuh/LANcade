@@ -74,7 +74,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
           while(seats().length<limit){
             let i=1
             while(bots.some(b=>b.id==='bot'+i))i++
-            bots.push({id:'bot'+i,name:'KI '+i,level:m.level,team:balance()})
+            bots.push({id:'bot'+i,name:'Bot '+i,level:m.level,team:balance()})
           }
         }
       }else if(m.type==='start'){

@@ -14,6 +14,8 @@ genres.tauziehen='Teamduell'
 titles.cableclash='Cable Clash'
 genres.cableclash='Snake · Kabeljagd'
 titles.castle='Castle Carnage'
+titles.motocross='Mini Motocross'
+genres.motocross='Stuntrennen'
 titles.jetpackjumble='Jetpack Jumble'
 genres.jetpackjumble='Jetpack-Rennen'
 titles.hoehenrausch='POGO RUSH'
@@ -567,6 +569,8 @@ function renderAudience(){
   btn.title=(watching?'Du schaust zu · ':'')+keys.length+' Zuschauer · Alle anzeigen'
   btn.setAttribute('aria-label',btn.title)
 }
+// These games include bots in their roster and need at least two occupied seats.
+const needsOpponent=new Set(['brickstorm','cableclash','hoehenrausch','jetpackjumble','jumpprix','rohrkrepierer','toyboxtnt','triggerfriends'])
 function renderReadiness(){
   const ready=party.ready, strip=$('#readyStrip'), button=$('#readyToggle')
   const mine=ready?.players.find(p=>p.id===me.id)
@@ -588,8 +592,11 @@ function renderReadiness(){
   const waiting=ready.players.filter(p=>!p.ready)
   const label=(el,value)=>{if(el.textContent!==value)el.textContent=value}
   label($('#readyCount'),(ready.players.length-waiting.length)+' / '+ready.players.length)
-  label($('#readyHint'),ready.all?me.host?'Alle bereit · Du kannst starten':'Alle bereit · Warte auf den Host':waiting.length?'Noch nicht bereit':'Warte auf den Host')
-  const names=waiting.map(p=>p.name).join(' · ')
+  const room=state.active[game]
+  const needsBot=me.host&&(room.needsBot||room.count<2&&needsOpponent.has(game))
+  label($('#readyHint'),needsBot?'Lade jemanden ein oder füge einen Bot hinzu.':
+    ready.all?me.host?'Alle bereit · Du kannst starten':'Alle bereit · Warte auf den Host':waiting.length?'Noch nicht bereit':'Warte auf den Host')
+  const names=needsBot?'':waiting.map(p=>p.name).join(' · ')
   label($('#readyNames'),names)
   $('#readyStatus').title=names
   button.setAttribute('aria-pressed',String(mine.ready))

@@ -63,7 +63,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   function start(c,ws,serial){
     if(closed||c.ws!==ws||!online(c)||serial!==round||game&&(session||!game.finished))return
     const roster=lineup().filter(p=>p.online)
-    if(roster.length<2)return send(ws,{type:'error',message:'Warte auf einen Gast oder füge eine KI hinzu.'})
+    if(roster.length<2)return send(ws,{type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'})
     show.stop()
     game=createRound(roster,options)
     round++
@@ -109,7 +109,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
           do{
             if(clients.size+bots.length>=12)break
             const name=botNames.find(n=>!bots.some(b=>b.id==='cableclash-'+n))
-            bots.push({id:'cableclash-'+name,name:name+' · KI',botLevel:m.level})
+            bots.push({id:'cableclash-'+name,name:name+' · Bot',botLevel:m.level})
           }while(m.type==='fill')
         }else return
       }else return

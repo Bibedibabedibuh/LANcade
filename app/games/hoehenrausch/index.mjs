@@ -52,7 +52,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
   function start(ws,same){
     if(closed||clients.get(host.id)?.ws!==ws||game&&(!game.done||session))return
     const roster=lineup().filter(p=>p.online)
-    if(roster.length<2)return ws.send(JSON.stringify({type:'error',message:'Mindestens zwei Plätze besetzen oder eine KI hinzufügen.'}))
+    if(roster.length<2)return ws.send(JSON.stringify({type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'}))
     show.stop()
     const seed=game?.done&&same&&!session?game.seed:game?null:decodeCourse(course)
     course=''
@@ -109,7 +109,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
         while(bots.length+clients.size<12){
           let n=1
           while(bots.some(b=>b.id==='hr-ki-'+n))n++
-          bots.push({id:'hr-ki-'+n,name:'KI '+n,bot:msg.level})
+          bots.push({id:'hr-ki-'+n,name:'Bot '+n,bot:msg.level})
           if(msg.action==='add')break
         }
       }

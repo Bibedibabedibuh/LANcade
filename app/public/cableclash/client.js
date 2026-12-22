@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {Renderer,colors,symbols,collectible} from './renderer.js'
 import {Sound} from './audio.js'
 import {arenaFlags,move,adjacent} from './arena.js'
@@ -68,7 +69,8 @@ function menu(){
   show('botSetup',host)
   show('start',host)
   $('start').disabled=n<2
-  $('fill').disabled=$('add').disabled=players.length===12
+  rosterBots($('add'),{host,players,isBot:p=>p.botLevel!=null,
+    remove:id=>send({type:'remove',id}),fill:$('fill')})
   $('duration').value=settings.duration
   $('speed').value=settings.speed
   $('mode').value=settings.mode
@@ -79,8 +81,8 @@ function menu(){
     show(key+'Help',settings[key])
   }
   for(const el of $('settings').querySelectorAll('select'))el.disabled=!host
-  text('note',watch?'Du schaust zu.':!host?'Warte auf den Host …':n<2?'Füge eine KI hinzu oder warte auf einen Gast.':
-    !state.session&&players.filter(p=>p.online&&p.botLevel==null).length===1?'Training mit KI · Nur lokale Wertung':'Alle Kabel bereit.')
+  text('note',watch?'Du schaust zu.':!host?'Warte auf den Host':n<2?'Lade jemanden ein oder füge einen Bot hinzu.':
+    !state.session&&players.filter(p=>p.online&&p.botLevel==null).length===1?'Training mit Bots · Nur lokale Wertung':'Alle Kabel bereit.')
   const scroll=$('players').scrollTop
   $('players').replaceChildren(...players.map(p=>{
     const row=create('div','','line'+(id===p.id?' mine':''))

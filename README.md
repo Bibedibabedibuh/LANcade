@@ -1,10 +1,20 @@
-# LANcade 1.22.0 · 20 Spiele für eure LAN-Party
+# LANcade 1.23.0 · 21 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.22.0?](docs/releases/1.22.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.23.0?](docs/releases/1.23.0.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Eure Gäste scannen den QR-Code und spielen direkt im Browser auf dem Handy oder PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
+
+## Neu in 1.23.0
+
+**Mini Motocross** ist das 21. Spiel. Auf dem verschneiten Alpenpass zählen Tempo und Tricks. Ein sauber gelandeter Salto bringt 100 Punkte und spart eine Sekunde.
+
+In allen 21 Startmenüs findet der Host die Bot-Anzahl und dieselben Knöpfe. **+ Bot** fügt einen Bot hinzu, **− Bot** nimmt den letzten heraus und **Auffüllen** besetzt die freien Plätze. Wo es mehrere Stufen gibt, kannst du die Bot-Stärke einstellen. Nur Menschen drücken **Bereit**. Dann wählt der Host **Runde starten**.
+
+**Gib ihm Tauziehen** geht jetzt auch allein. Öffne das Spiel und drücke **+ Bot** → **Bereit** → **Runde starten**. Dein Gegner zieht von selbst. Das klappt auch in einer Party-Session.
+
+In der Lobby könnt ihr jetzt mit **G** Bier ausgeben. Dazu kommen neue Schubser, Rülpser und Furzgeräusche.
 
 ## Neu in 1.22.0
 
@@ -113,11 +123,13 @@ Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu no
 
 Die Spielkarten sind alphabetisch sortiert. Nach der ersten Eingabe spielt die Lobby Jazz mit E-Piano, Vibrafon, Bass und Schlagzeug. Mit der Notentaste schaltest du nur die Musik um. Dein Browser merkt sich die Einstellung. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
 
-**Zuschauen** funktioniert in allen 20 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
+**Zuschauen** funktioniert in allen 21 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
 
 Das Auge oben zeigt die Zuschauerzahl. Tippe darauf, um die Namen und Rollen zu sehen. Zuschauer belegen keinen Platz, erhalten keine Punkte und bleiben beim Neustart im selben Raum Zuschauer. Zum Mitspielen kehrst du in die Lobby zurück und wählst vor dem nächsten Start „Beitreten“. In Throne Wars gilt beim Zuschauen die Kartensicht des Hosts. In Jetoni Wars siehst du die Bahn des Hosts. Private Anfragen und Kreditlisten bleiben ausgeblendet.
 
 Beim Öffnen eines Spiels zeigt die Lobby den Namen des Spielraums an, bis die Spielseite geladen ist und die ersten Spieldaten eintreffen. Nach acht Sekunden kannst du mit „Erneut versuchen“ die Verbindung neu aufbauen. „Zur Lobby“ bringt dich zur Spielkarte oder zum Session-Spielplan zurück. Während einer laufenden Runde erklärt die Rückfrage, was mit deinem Platz passiert. Mit dem × auf der Spielkarte schließt der Host den Raum für alle.
+
+Mit **G** oder **Bier ausgeben** spendierst du allen in der Lobby eine Runde. Jede Runde lässt die Figuren stärker schwanken. Nach sechs Bier robben alle auf dem Bauch und können nicht mehr springen. Nach einer kurzen Pause wird derselbe Knopf zu **Wasser für alle**. Damit stehen alle wieder auf. Die Minispiele bleiben davon unberührt.
 
 Auf der Plattform könnt ihr miteinander herumalbern, während ihr auf den Spielstart wartet. Die Buttons funktionieren auch auf dem Handy. Am PC lauft ihr mit A/D oder den Pfeiltasten und springt mit der Leertaste oder ↑. J ist die Faust, K schubst die nächste Figur. Mit B könnt ihr rülpsen, mit F furzen. Beide teilen sich zwei Sekunden Abklingzeit. Der Lautsprecher schaltet den Lobby-Ton nur in eurem Browser aus.
 
@@ -140,7 +152,7 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 
 Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei Dagestan Octagon zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
 
-Die 18 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und Throne Wars bleiben Einzelspiele. Jetoni Wars und Gib ihm Tauziehen brauchen mindestens zwei aktive Teilnehmer. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
+Die 19 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und Throne Wars bleiben Einzelspiele. Auch allein kannst du eine Session öffnen und vor dem Rundenstart Bots hinzufügen. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
 
 - **Prio ändern.** Wer in der Pause einsteigt, kann die Wahl bis zum Öffnen der nächsten Runde ändern. Überspringt der Host deine Prio, rückt sie automatisch auf die nächste Runde. Du kannst sie in dieser Pause noch verschieben. Nach dem Finale gibt es keine Ersatzrunde.
 - **Platz freigeben.** Bei der Priowahl und in Pausen kann der Host den Platz eines Offline-Gasts freigeben. Bisherige Punkte bleiben in der Tabelle. Im selben Browser ist bei freiem Platz ein Wiedereinstieg mit der bisherigen Wertung möglich. Fehlt vor dem Spielstart jemand im Spielraum, fragt LANcade beim Host nach.
@@ -149,7 +161,7 @@ Die 18 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und T
 
 ## Throne Wars · 2 bis 12 Spieler
 
-Öffne Throne Wars als Einzelspiel. Der Host wählt zwei bis zwölf Burgen, die Karte, 6, 12 oder 20 Spielminuten und einfaches oder doppeltes Tempo. Für den vollen Ausbau empfiehlt sich eine längere Partie. Die KI übernimmt freie Burgen beim Start. Du kannst auch allein gegen Bots spielen. Nach einem Verbindungsabbruch kannst du im selben Browser wieder einsteigen.
+Öffne Throne Wars als Einzelspiel. Der Host wählt zwei bis zwölf Burgen, die Karte, 6, 12 oder 20 Spielminuten und einfaches oder doppeltes Tempo. Für den vollen Ausbau empfiehlt sich eine längere Partie. Ein Bot übernimmt freie Burgen beim Start. Du kannst auch allein gegen Bots spielen. Nach einem Verbindungsabbruch kannst du im selben Browser wieder einsteigen.
 
 **Heer** – Wähle eine Zielburg auf der Karte oder in der Liste. Mit „Hälfte“, „Alle“ oder den einzelnen Zählern bestimmst du die Stärke der Armee. Erst der Ausmarsch schickt sie los. Jeder Soldat sucht sich selbst Gegner. Speere kontern Reiter, Reiter kontern Bögen. Bogenschützen feuern aus der Distanz. Wälder und Berge bremsen, über Wasser führen Brücken.
 
@@ -203,7 +215,7 @@ Der Prototyp ist außerhalb der Party-Session spielbar. Die weiteren Ausbaustufe
 
 ## Castle Carnage · PC
 
-Starte Castle Carnage als Einzelspiel in der Lobby. Bis zu zwölf Menschen und KI-Helden verteidigen eine gemeinsame Burg oder treten einzeln oder in frei eingeteilten Teams an. Der Host wählt unter „Schlachtfeld“ die Karte und die Regeln. „Aufstellung“ zeigt die Spielerfarben und die Teameinteilung. Klassen dürfen mehrfach vorkommen. Für eine erste Partie eignen sich drei Wellen auf „Leicht“ mit 30 Sekunden Baupause.
+Starte Castle Carnage als Einzelspiel in der Lobby. Bis zu zwölf Menschen und Bots verteidigen eine gemeinsame Burg oder treten einzeln oder in frei eingeteilten Teams an. Der Host wählt unter „Schlachtfeld“ die Karte und die Regeln. „Aufstellung“ zeigt die Spielerfarben und die Teameinteilung. Klassen dürfen mehrfach vorkommen. Für eine erste Partie eignen sich drei Wellen auf „Leicht“ mit 30 Sekunden Baupause.
 
 Mit Rechtsklick läuft der Held oder greift ein Ziel an. Er kämpft automatisch, sobald er stehen bleibt. A und Linksklick lassen ihn unterwegs kämpfen. S stoppt, H hält die Position. Q, W und F lösen die drei aktiven Fähigkeiten aus, R die ultimative. Bei einem Zielkreis mit Linksklick bestätigen. Esc bricht ab. Mit E verteilst du pro Aufstieg drei Attributpunkte und vergibst einen Fähigkeitspunkt. Jeder Held hat außerdem zwei passive Fähigkeiten.
 
@@ -258,11 +270,11 @@ Die Modulkennung ist `toyboxtnt`. Für die Tests `node --test tests/toyboxtnt.te
 
 ## BRICKSTORM
 
-Öffne BRICKSTORM für 2 bis 12 Spieler. Der Host fügt mit „+ KI“ einzelne Bots hinzu oder füllt alle freien Plätze auf. Für jede KI stehen Leicht, Mittel und Schwer zur Wahl. Ein Gast kann im Warteraum eine KI ersetzen. Nach dem Start schauen neue Gäste zu. Sobald nur noch Bots spielen, kann der Host mit „KI vorspulen“ auf bis zu 60-faches Tempo schalten. „Normaltempo“ beendet das Vorspulen. Die nächste Runde startet automatisch im normalen Tempo.
+Öffne BRICKSTORM für 2 bis 12 Spieler. Der Host fügt mit „+ Bot“ einzelne Bots hinzu oder füllt alle freien Plätze auf. Für jeden Bot stehen Leicht, Mittel und Schwer zur Wahl. Ein Gast kann im Warteraum einen Bot ersetzen. Nach dem Start schauen neue Gäste zu. Sobald nur noch Bots spielen, kann der Host mit „Bots vorspulen“ auf bis zu 60-faches Tempo schalten. „Normaltempo“ beendet das Vorspulen. Die nächste Runde startet automatisch im normalen Tempo.
 
 Im Warteraum erklärt ein Tooltip die Spielregeln, Ziele und Einstellungen, sobald du mit der Maus darüberfährst oder sie mit der Tabulatortaste auswählst. „ⓘ Tipps“ zeigt alle Erklärungen zusammen, auch auf dem Handy und für Gäste.
 
-**Handicap** legt der Host für jeden Spieler und jede KI einzeln fest. Bei 0 startet das Feld leer. Bei 1 bis 15 beginnt jede Runde mit genau so vielen grauen Reihen am unteren Rand. Jede Reihe hat eine Lücke. Bei gleichem Handicap sind die Lücken in einer Runde gleich verteilt. Die Stärke der Störreihen hat darauf keinen Einfluss. Während der Runde zeigt ein gelbes H mit Zahl neben dem Namen das Handicap an, etwa H3 für drei Startreihen. Bei 0 entfällt die Anzeige.
+**Handicap** legt der Host für jeden Spieler und jeden Bot einzeln fest. Bei 0 startet das Feld leer. Bei 1 bis 15 beginnt jede Runde mit genau so vielen grauen Reihen am unteren Rand. Jede Reihe hat eine Lücke. Bei gleichem Handicap sind die Lücken in einer Runde gleich verteilt. Die Stärke der Störreihen hat darauf keinen Einfluss. Während der Runde zeigt ein gelbes H mit Zahl neben dem Namen das Handicap an, etwa H3 für drei Startreihen. Bei 0 entfällt die Anzeige.
 
 Ist **Auto-Handicap** aktiv, bekommen die Sieger der Runde eine zusätzliche Startreihe. Bei allen anderen entfällt eine Reihe. Das gilt auch für Teams und Bots. Das Handicap bleibt zwischen 0 und 15 und ändert sich bei einem Gleichstand aller Teilnehmer nicht. Der Host kann die Werte vor der nächsten Partie wieder anpassen.
 
@@ -296,7 +308,7 @@ Unter **Deine Tasten → Brickstorm → Gamepad** wählst du **Spiel**, **Menü*
 | Rangliste ein- oder ausblenden | View |
 | Menü und Auswertung | ↑/↓ oder LB/RB navigieren, ←/→ Wert ändern, A auswählen, B Dialog schließen |
 | Runde starten oder im Spiel Regeln öffnen | Start |
-| Zuschauen | ←/→ wechselt das aktive Spielfeld, A wechselt die Ansicht, Start öffnet die Regeln, X schaltet als Host den KI-Vorlauf um |
+| Zuschauen | ←/→ wechselt das aktive Spielfeld, A wechselt die Ansicht, Start öffnet die Regeln, X schaltet als Host den Bot-Vorlauf um |
 
 Die Fallgeschwindigkeit steigt alle 30 Sekunden und alle zehn Reihen. Aufeinanderfolgende Züge mit vollen Reihen bringen Combopunkte. Räumst du mit einem gesetzten Stein alle spielbaren Felder frei, bringt der **Perfect Clear** zusätzlich 1.500 Punkte pro Level. „Gleiche Folge“ verteilt dieselbe Grundfolge an alle. „Extraformen“ mischt in jeden Satz aus sieben Steinen eine von vier Zusatzformen. „Kettenreaktion“ lässt nach jeder Auflösung einzelne Quadrate nach unten fallen und wertet neue volle Reihen erneut.
 
@@ -370,7 +382,7 @@ Die Spielregeln und Bots liegen in `app/games/brickstorm`, die Oberfläche mit e
 
 Auf deinem Feld mit sechs Spalten und zwölf Reihen tauschst du zwei waagerechte Nachbarn. Bewege den Rahmen mit WASD oder den Pfeiltasten und tausche mit Strg L oder Strg R. Mit Shift schiebst du die nächste Reihe nach. Die Belegung lässt sich unter „Tasten“ ändern. Auf dem Handy wischst du einen Stein nach links oder rechts. Du kannst auch ein Paar antippen und „Tauschen“ wählen.
 
-**Gamepad.** Drücke im Spielfenster eine Taste, bis der grüne Punkt im Menü erscheint. Die Standardbelegung folgt dem Xbox-Layout. Steuerkreuz oder linker Stick bewegen den Rahmen. A oder B tauscht, LB oder RB hebt das Feld an. Halte die Schultertaste für mehrere Reihen. Start startet die Runde und pausiert im Solo-Spiel. X gibt im Training einen Tipp und öffnet am Ende die Statistik. Y schaltet im KI-Finale das Vorspulen um. Mit der Zurück-Taste öffnet der Host den Abbruchdialog. Im Menü wechselst du mit oben und unten das Feld, mit links und rechts den Wert. A bestätigt und B schließt Dialoge. Der Browser muss das Gamepad für die Spielseite freigeben.
+**Gamepad.** Drücke im Spielfenster eine Taste, bis der grüne Punkt im Menü erscheint. Die Standardbelegung folgt dem Xbox-Layout. Steuerkreuz oder linker Stick bewegen den Rahmen. A oder B tauscht, LB oder RB hebt das Feld an. Halte die Schultertaste für mehrere Reihen. Start startet die Runde und pausiert im Solo-Spiel. X gibt im Training einen Tipp und öffnet am Ende die Statistik. Y schaltet im Bot-Finale das Vorspulen um. Mit der Zurück-Taste öffnet der Host den Abbruchdialog. Im Menü wechselst du mit oben und unten das Feld, mit links und rechts den Wert. A bestätigt und B schließt Dialoge. Der Browser muss das Gamepad für die Spielseite freigeben.
 
 **Eigene Gamepad-Belegung.** Öffne „Tasten“ → „Panel panic“ → „Gamepad“. Wähle das Feld einer Spielaktion und drücke die gewünschte Taste, bewege einen Stick oder nutze die Auswahlliste. Pro Aktion sind zwei Belegungen möglich. Bereits belegte Tasten tauschen die Plätze. Mit „Zweittaste löschen“ entfernst du eine Alternative. Wähle „Spiel“, „Menü & Ergebnis“ oder „Zuschauen“. „Standard“ setzt nur den gewählten Bereich zurück.
 
@@ -383,17 +395,17 @@ Drei oder mehr gleiche Symbole in einer Reihe oder Spalte platzen. Du kannst auc
 | Battle Royale | 2–12 | Spiele ein Duell oder bleibe in der großen Runde als Letzter übrig. |
 | Training | 1 | Schiebe Reihen selbst nach. „Tipp“ markiert einen Tausch mit direktem Treffer, sofern einer möglich ist. |
 
-**Computergegner** spielen in Time Attack um Punkte und greifen in Battle Royale mit Störsteinen an. Wähle als Host eine Stufe und klicke auf „+ KI hinzufügen“ oder „Auffüllen“. Im Battle Royale kannst du allein mit „Gegen KI starten“ direkt ein Duell auf der gewählten Stufe beginnen. Leicht, Mittel, Schwer und Profi unterscheiden sich in Reaktionszeit, Bewegungstempo und Vorausplanung.
+**Bots** spielen in Time Attack um Punkte und greifen in Battle Royale mit Störsteinen an. Wähle als Host eine Stufe und klicke auf „+ Bot“ oder „Auffüllen“. Im Battle Royale kannst du allein mit „Runde starten“ direkt ein Duell auf der gewählten Stufe beginnen. Leicht, Mittel, Schwer und Profi unterscheiden sich in Reaktionszeit, Bewegungstempo und Vorausplanung.
 
-Du kannst vor dem Start jede KI einzeln umstellen oder entfernen. Beim Moduswechsel bleibt die Auswahl erhalten. „Alle entfernen“ setzt die Gegnerliste zurück. Menschen und KIs teilen sich zwölf Plätze. Wenn die Runde vor dem Start voll ist, macht die letzte KI Platz für einen neu beigetretenen Gast. Spielst du allein gegen KIs, kannst du pausieren. Sobald nur noch KIs im Rennen sind, kann der Host das Finale mit 64-fachem Tempo vorspulen.
+Du kannst vor dem Start jeden Bot einzeln umstellen oder entfernen. Beim Moduswechsel bleibt die Auswahl erhalten. „Alle Bots entfernen“ setzt die Gegnerliste zurück. Menschen und Bots teilen sich zwölf Plätze. Wenn die Runde vor dem Start voll ist, macht der letzte Bot Platz für einen neu beigetretenen Gast. Spielst du allein gegen Bots, kannst du pausieren. Sobald nur noch Bots im Rennen sind, kann der Host das Finale mit 64-fachem Tempo vorspulen.
 
 **Ziel und Angreifer.** Im Battle Royale greift jeder den nächsten aktiven Spieler in der Startreihenfolge an. Der letzte greift den ersten an. Dein Ziel ist gelb, dein Angreifer rosa markiert. Fällt dein Ziel aus, übernimmst du dessen Ziel. Im Duell greift ihr euch gegenseitig an. Tippe auf ein gegnerisches Feld, um es zu vergrößern. Die Partie läuft dabei weiter.
 
 **Starttempo.** Der Host wählt für alle eine Stufe von 1 bis 99. Die Anzeige nennt die Zeit pro neuer Reihe von 5,90 bis 0,30 Sekunden. Das Feld steigt stufenlos schneller, im Battle Royale früher als in Endless und Time Attack. Gefährdete Spalten hüpfen, sobald sie sich dem oberen Rand nähern. Im Training hebst du das Feld selbst an. Halte Shift oder „Anheben“ für einen stufenlosen Vorschub und lass zum Stoppen los. Kurzes Antippen schiebt eine Reihe nach.
 
-**Spielstufe.** Der Host wählt unabhängig von Starttempo und KI zwischen Locker, Normal und Schwer. In Endless und Time Attack bleiben am oberen Rand 1,8 / 0,8 / 0,4 Sekunden, im Battle Royale 2,2 / 1,2 / 0,8 Sekunden. Auf Schwer gibt es sechs statt fünf normale Farben. Eine Dreiergruppe löst sich auf Locker in 0,88 Sekunden auf, auf Normal in 0,70 und auf Schwer in 0,44. In dieser Zeit kannst du den nächsten Treffer vorbereiten. Im Training bleibt die Rettungszeit unbegrenzt. Die Musik wechselt bei Gefahr das Tempo. „Ton“ schaltet Musik und Effekte gemeinsam um.
+**Spielstufe.** Der Host wählt unabhängig von Starttempo und Bot-Stärke zwischen Locker, Normal und Schwer. In Endless und Time Attack bleiben am oberen Rand 1,8 / 0,8 / 0,4 Sekunden, im Battle Royale 2,2 / 1,2 / 0,8 Sekunden. Auf Schwer gibt es sechs statt fünf normale Farben. Eine Dreiergruppe löst sich auf Locker in 0,88 Sekunden auf, auf Normal in 0,70 und auf Schwer in 0,44. In dieser Zeit kannst du den nächsten Treffer vorbereiten. Im Training bleibt die Rettungszeit unbegrenzt. Die Musik wechselt bei Gefahr das Tempo. „Ton“ schaltet Musik und Effekte gemeinsam um.
 
-**Aktive Ketten.** Nach dem Blinken platzen die Steine im Takt aufsteigender Töne. Währenddessen kannst du an anderer Stelle weitere Gruppen auflösen. Lege zum Beispiel zwei gleiche Symbole neben eine Lücke, bevor ein passender Stein von oben nachrückt. Trifft ein durch die Auflösung nachgerückter oder gerade freigelegter Stein, verlängert sich die Kette. Unabhängige Treffer zählen separat. Bereits leere Felder sind sofort frei. Mit zwei schnellen Tauschaktionen kannst du einen Stein über eine Lücke schieben, bevor er absinkt. Du kannst einen fallenden Stein seitlich abfangen, ohne seine Kette zu unterbrechen. Gleichzeitig eintreffende Gruppen bilden eine Kombination, zeitversetzte Folgetreffer erhöhen die Kettenstufe einzeln. Ab Mittel bereitet auch die KI während des Auflösens Ketten vor.
+**Aktive Ketten.** Nach dem Blinken platzen die Steine im Takt aufsteigender Töne. Währenddessen kannst du an anderer Stelle weitere Gruppen auflösen. Lege zum Beispiel zwei gleiche Symbole neben eine Lücke, bevor ein passender Stein von oben nachrückt. Trifft ein durch die Auflösung nachgerückter oder gerade freigelegter Stein, verlängert sich die Kette. Unabhängige Treffer zählen separat. Bereits leere Felder sind sofort frei. Mit zwei schnellen Tauschaktionen kannst du einen Stein über eine Lücke schieben, bevor er absinkt. Du kannst einen fallenden Stein seitlich abfangen, ohne seine Kette zu unterbrechen. Gleichzeitig eintreffende Gruppen bilden eine Kombination, zeitversetzte Folgetreffer erhöhen die Kettenstufe einzeln. Ab Mittel bereitet auch der Bot während des Auflösens Ketten vor.
 
 **Zeitgewinn.** Ab vier gleichzeitig abgeräumten Steinen oder der zweiten Kettenstufe pausieren Anstieg und Gefahr am oberen Rand. Nahe am oberen Rand verdoppelt sich der Bonus. Der Zeitvorrat wächst auf bis zu sechs Sekunden. „Anheben“ beendet den Stopp. Die zwei Minuten in Time Attack laufen weiter.
 
@@ -420,17 +432,17 @@ Ein Titel geht nur an einen eindeutigen Bestwert. Wer aufgibt, fällt aus der We
 
 In Time Attack entscheidet der Punktestand nach allen Boni. Im Battle Royale gewinnt, wer als Letzter übrig bleibt. Unter den Ausgeschiedenen zählt die Überlebenszeit plus fünf Sekunden je gewertetem Titel. Dieser Bonus wirkt nur auf die Platzierung. Bei gleicher Wertung teilt ihr den Platz.
 
-Die Party-Session übernimmt den Endstand von Time Attack und Battle Royale. KIs können Plätze belegen und erhalten keine Session-Punkte. In Einzelspielen dürfen weitere Gäste zuschauen. Ein kurzer Verbindungsabbruch hält deinen Platz 15 Sekunden frei. Wer aktiv aus der laufenden Runde zur Lobby zurückkehrt, gibt auf.
+Die Party-Session übernimmt den Endstand von Time Attack und Battle Royale. Bots können Plätze belegen und erhalten keine Session-Punkte. In Einzelspielen dürfen weitere Gäste zuschauen. Ein kurzer Verbindungsabbruch hält deinen Platz 15 Sekunden frei. Wer aktiv aus der laufenden Runde zur Lobby zurückkehrt, gibt auf.
 
 Die Regeln und Raumverwaltung liegen in `app/games/panic`, die Oberfläche und Steingrafiken in `app/public/panic`. Mit `node build/panic-poster.cjs` lassen sich die Spielsteine in Chrome und Playwright erneut zur Lobbygrafik zusammensetzen.
 
 ## Galaxy Brawl
 
-Der Host öffnet das Spiel für 2 bis 12 Piloten. Für eine Solopartie mindestens eine KI hinzufügen. Für jeden Bot können Schiff und Stufe separat gewählt werden. Gäste wählen ihr eigenes Schiff. Bei Team Battle verteilt der Host die Piloten auf Blau und Rot. Jede Seite braucht mindestens einen Piloten.
+Der Host öffnet das Spiel für 2 bis 12 Piloten. Für eine Solopartie mindestens einen Bot hinzufügen. Für jeden Bot können Schiff und Stufe separat gewählt werden. Gäste wählen ihr eigenes Schiff. Bei Team Battle verteilt der Host die Piloten auf Blau und Rot. Jede Seite braucht mindestens einen Piloten.
 
 Das HUD zeichnet die Pixelzeichen in der Auflösung des Bildschirms. Unten rechts lässt sich „Steuerung“ ein- und ausklappen. Die Übersicht zeigt die aktuellen Tasten und Maustasten. Bei mehr als fünf Piloten wechselt die Rangliste währenddessen in zwei Spalten. Nach dem Einklappen sind die Werte und Todesorte wieder sichtbar.
 
-Der Host wählt den Startsektor, 1 bis 60 Minuten, 1 bis 15 Sekunden Respawn, eine von vier Gegnerstufen und die Aufholhilfe. In neuen Spielräumen ist „Beides“ voreingestellt und aktiviert beide Hilfen. „Bessere Beute“ liefert Rückständigen zusätzliche Reparaturen und Novas. Bei „Sabotage nach Rang“ wählen KI und automatische Zielwahl vordere Plätze häufiger aus. Platz eins bekommt bei der Auslosung bis zu viermal so viel Gewicht wie der letzte Platz. Bei Gleichstand zählt das gleiche Gewicht. Die Einstellung beeinflusst nur die Zielwahl. Manuelles Zielen hat Vorrang.
+Der Host wählt den Startsektor, 1 bis 60 Minuten, 1 bis 15 Sekunden Respawn, eine von vier Gegnerstufen und die Aufholhilfe. In neuen Spielräumen ist „Beides“ voreingestellt und aktiviert beide Hilfen. „Bessere Beute“ liefert Rückständigen zusätzliche Reparaturen und Novas. Bei „Sabotage nach Rang“ wählen Bots und automatische Zielwahl vordere Plätze häufiger aus. Platz eins bekommt bei der Auslosung bis zu viermal so viel Gewicht wie der letzte Platz. Bei Gleichstand zählt das gleiche Gewicht. Die Einstellung beeinflusst nur die Zielwahl. Manuelles Zielen hat Vorrang.
 
 | Modus | Wertung |
 |---|---|
@@ -441,7 +453,7 @@ Der Host wählt den Startsektor, 1 bis 60 Minuten, 1 bis 15 Sekunden Respawn, ei
 | Endless | Punkte bis der Host die Runde beendet |
 | Sabotage | Punkte mit doppelter Laderate und 300 Punkten je ausgelöstem Angriff |
 
-„LV“ vor dem Pilotennamen zeigt das aktuelle Level. Beim Wechsel zeigt der Zoom das nächste Level mit Nummer und Namen. Der dreisekündige Countdown hält nur den eigenen Flug an. Die Matchuhr läuft weiter. KI-Piloten bremsen vor ihrem Ziel ab und lenken weich ein. Zwischen den Netzwerkupdates interpoliert die Anzeige ihre Position.
+„LV“ vor dem Pilotennamen zeigt das aktuelle Level. Beim Wechsel zeigt der Zoom das nächste Level mit Nummer und Namen. Der dreisekündige Countdown hält nur den eigenen Flug an. Die Matchuhr läuft weiter. Bots bremsen vor ihrem Ziel ab und lenken weich ein. Zwischen den Netzwerkupdates interpoliert die Anzeige ihre Position.
 
 Nach dem Spiel erscheint jeder Pilot einzeln, vom letzten Platz bis zum ersten. Danach vergibt das Spiel die Achievements in der folgenden Reihenfolge. Jeder Bonus aktualisiert sofort die Rangliste. In einer freien Runde kann der Host für alle zum Endstand springen.
 
@@ -537,7 +549,7 @@ Halte Leertaste, Pfeil hoch, linke Maustaste, A oder RT am Controller oder den T
 
 Mit dem Blitzkarren springst du, die Federbox spannst du vor dem Loslassen. Beim Luftrochen tippst du für Auftrieb, beim Taktbrett wechselst du die Schwerkraft. Ein Fahrzeug hält 15 Sekunden oder bis zum ersten Treffer. Ohne Schutz kostet ein Unfall Tempo. Nach einer Sekunde bist du wieder auf Reisegeschwindigkeit.
 
-Der Host kann freie Plätze mit drei KI-Stufen besetzen und die Strecke für die Revanche behalten. Die drei Aufgaben findest du unter „Ränge“. Aufgaben und Ehrentitel bringen keine Punkte. In der Party-Session zählen die üblichen Platzierungen und Prio-Regeln. Bots belegen Plätze, erhalten aber keine Punkte.
+Der Host kann freie Plätze mit drei Bot-Stufen besetzen und die Strecke für die Revanche behalten. Die drei Aufgaben findest du unter „Ränge“. Aufgaben und Ehrentitel bringen keine Punkte. In der Party-Session zählen die üblichen Platzierungen und Prio-Regeln. Bots belegen Plätze, erhalten aber keine Punkte.
 
 ## Tank Tantrum · Kesselcup
 
@@ -552,7 +564,7 @@ Zwei bis zwölf Panzer spielen gleichzeitig auf Funkstille, Eisbruch oder Glutst
 
 ## POGO RUSH · Vom Moosmond zum Schiff
 
-2–12 Spieler hüpfen auf Pogos durch Wald, Abendgipfel, Wolken und Weltall. Jede Person hat ihre eigene Kamera. Die Spielleitung wählt 60, 90, 120, 150 oder 180 Sekunden und stellt Körperkontakt, Power-ups, Störungen und Aufholhilfe separat ein. Freie Plätze lassen sich mit drei KI-Stufen auffüllen. Für ein Training reicht ein Mensch mit einer KI.
+2–12 Spieler hüpfen auf Pogos durch Wald, Abendgipfel, Wolken und Weltall. Jede Person hat ihre eigene Kamera. Die Spielleitung wählt 60, 90, 120, 150 oder 180 Sekunden und stellt Körperkontakt, Power-ups, Störungen und Aufholhilfe separat ein. Freie Plätze lassen sich mit drei Bot-Stufen auffüllen. Für ein Training reicht ein Mensch mit einem Bot.
 
 **Aufholhilfe** · Wenn ein Mitspieler sowohl bei der Besthöhe als auch bei den Punkten weit genug vor dir liegt, lädt deine Feder schneller und du kehrst nach einem Absturz früher zurück. Auf neuen Plattformen markieren türkise Pfeile die Aufwindfelder. Triff die markierte Mitte für einen höheren Grundsprung. Supersprünge haben Vorrang. Wiederholte Landungen auf derselben Höhe liefern keinen weiteren Aufwind.
 
@@ -580,9 +592,31 @@ Die Spielregeln zeigen alle Gegenstände mit Bild und Wirkung. Blaue Kreise mark
 
 **Orange Warnzeichen** · Frost halbiert für 2,5 Sekunden die Beschleunigung. Die Gummifeder blockiert den nächsten gespannten Sprung, ein Leck unterbricht den Magneten drei Sekunden lang. Nur bei Chaos kann der Polwechsel nach einer Warnung die Richtung für bis zu zwei Landungen oder zwei Sekunden umkehren.
 
-## Gib ihm Tauziehen · 2 bis 12 Spieler
+## Mini Motocross · 1 bis 12 Spieler
 
-„Gib ihm!“ Das wirst du deinem Team gleich im Sekundentakt zurufen. Zwei Teams stehen an einer Schlucht. Bei ungerader Spielerzahl hilft dem kleineren Team ein Bot. Er zieht im Durchschnitt so oft wie eine Person auf der Gegenseite.
+Auf dem 1.260 Meter langen Alpenpass warten 14 Schanzen, Baumstämme und Felsen. Alle starten gleichzeitig. Die anderen Bikes sind als Geister unterwegs und können dir den Weg nicht versperren. Du kannst allein üben, gegen Bots antreten oder eine Party-Session spielen.
+
+| Aktion | Tastatur | Gamepad |
+| --- | --- | --- |
+| Gas | W oder ↑ | RT oder A |
+| Bremse | S oder ↓ | LT oder X |
+| Rückwärtssalto | A oder ← | Links |
+| Vorwärtssalto | D oder → | Rechts |
+| Rangliste | Tab | Y |
+
+Am Handy hältst du rechts **Gas** und lehnst dich mit dem linken Daumen vor oder zurück. Lass kurz vor der Landung los und richte das Motorrad zum Hang aus. Nach einem Sturz geht es am letzten Kontrollpunkt weiter. Die Uhr läuft weiter.
+
+Jede volle Drehung zählt erst bei einer Landung auf den Rädern. Für einen Salto gibt es 100 Punkte, für zwei am Stück 200. Pro 100 Punkte ziehst du eine Sekunde von der Fahrzeit ab. Mit 65 Sekunden und 400 Punkten schlägst du also einen Lauf von 62 Sekunden ohne Tricks. Die kürzeste Gesamtzeit gewinnt.
+
+Nach der ersten Zielankunft bleiben den anderen bis zu 25 Sekunden. Spätestens nach zwei Minuten endet das Rennen. Wer das Ziel verpasst, wird nach der zurückgelegten Strecke einsortiert und erhält keine Sessionpunkte. In der Siegerehrung siehst du Fahrzeit, Trickpunkte und Gesamtzeit getrennt.
+
+## Gib ihm Tauziehen · 1 bis 12 Spieler
+
+„Gib ihm!“ Das wirst du deinem Team gleich im Sekundentakt zurufen. Zwei Teams stehen an einer Schlucht. Allein am Seil? Hol dir mit **+ Bot** einen Gegner. Drücke **Bereit** und dann **Runde starten**.
+
+Vor der Runde kann der Host mit **+ Bot** und **− Bot** einzelne Bots hinzufügen oder entfernen. **Auffüllen** besetzt alle freien Plätze bis zwölf. Die Teams der Menschen bleiben beim Ändern der Bot-Anzahl bestehen. Wer vor dem Start beitritt, kann einen Bot ersetzen.
+
+Bots ziehen in ihrem eigenen Tempo. Bei ungerader Besetzung ab drei Plätzen hilft zusätzlich ein Ausgleichsbot mit der Markierung **AUTO**. Er zieht im Schnitt so oft wie eine Person auf der Gegenseite. Nur Menschen drücken **Bereit**. Einzeltraining gegen Bots bleibt lokal.
 
 Drücke nach dem Countdown immer wieder **Leertaste**, die belegte Gamepad-Taste oder auf dem Handy **Ziehen!**. Halten zählt nur einmal. Zieht das rote Band bis zu eurem Pfosten. Bei 18 Zügen Vorsprung fällt das andere Team in die Schlucht, wenn es das Seil nicht rechtzeitig zurückzieht.
 
@@ -590,7 +624,7 @@ Bei Verbindungsabbruch pausiert das Spiel für bis zu 15 Sekunden. Wer in dieser
 
 ## Super Kart ’95 · 1 bis 12 Spieler
 
-Unter **Fahrer** stehen die acht Fahrer des gewählten Streckenpakets bereit. Mit den Pfeilen unter der Auswahl blätterst du durch je acht Fahrer. Die Pfeiltasten wechseln den Fahrer, Bild auf und Bild ab wechseln die Seite. Mit beiden lokalen Fahrerpaketen sind es 41 Plätze und insgesamt 53 wählbare Darstellungen. Jede Figur kann nur einmal gewählt werden. Varianten wie Koopa, Aqua-Koopa und Parakoopa teilen sich einen Platz. Belegte Fahrer sind grau und tragen die Spielernummer. Eine KI gibt ihren Fahrer beim Auswählen ab und übernimmt deinen bisherigen Fahrer. Ein **+** markiert Fahrer mit Varianten. Wähle zum Beispiel Yoshi und dann Grün, Rot, Blau oder Gelb. Die Varianten teilen sich ein Fahrprofil. Die Sterne zeigen Tempo, Beschleunigung und Grip. Alle haben eine eigene Vollbildansicht. Die Spielleitung wählt 50, 100, 150 oder 200 cc und eine, drei oder fünf Runden. **Mirror** spiegelt die komplette Strecke inklusive KI und Streckenkarte. Unter **Items** startet der Host mit dem Profil **SNES**. Es enthält die neun klassischen Gegenstände. Mit **Alle an** kommen 13 Extras dazu. Alle 22 lassen sich einzeln schalten. Bei „Alle aus“ bleiben die Münzen auf der Strecke erhalten.
+Unter **Fahrer** stehen die acht Fahrer des gewählten Streckenpakets bereit. Mit den Pfeilen unter der Auswahl blätterst du durch je acht Fahrer. Die Pfeiltasten wechseln den Fahrer, Bild auf und Bild ab wechseln die Seite. Mit beiden lokalen Fahrerpaketen sind es 41 Plätze und insgesamt 53 wählbare Darstellungen. Jede Figur kann nur einmal gewählt werden. Varianten wie Koopa, Aqua-Koopa und Parakoopa teilen sich einen Platz. Belegte Fahrer sind grau und tragen die Spielernummer. Ein Bot gibt seinen Fahrer beim Auswählen ab und übernimmt deinen bisherigen Fahrer. Ein **+** markiert Fahrer mit Varianten. Wähle zum Beispiel Yoshi und dann Grün, Rot, Blau oder Gelb. Die Varianten teilen sich ein Fahrprofil. Die Sterne zeigen Tempo, Beschleunigung und Grip. Alle haben eine eigene Vollbildansicht. Die Spielleitung wählt 50, 100, 150 oder 200 cc und eine, drei oder fünf Runden. **Mirror** spiegelt die komplette Strecke inklusive Bots und Streckenkarte. Unter **Items** startet der Host mit dem Profil **SNES**. Es enthält die neun klassischen Gegenstände. Mit **Alle an** kommen 13 Extras dazu. Alle 22 lassen sich einzeln schalten. Bei „Alle aus“ bleiben die Münzen auf der Strecke erhalten.
 
 Im **Schnellrennen** wählt ihr einen Kurs aus Classic oder Horizons. Diese Variante zählt in der Party-Session. Im freien Raum stehen außerdem **Grand Prix** mit fünf Rennen je Cup und **Zeitfahren** für eine Person zur Auswahl. Der Ghost bleibt lokal im Browser. Klasse, Kurs, Mirror, Rundenzahl und Fahrprofil haben getrennte Bestzeiten. Das Zeitfahren enthält keine Münzen oder Items.
 
@@ -604,7 +638,7 @@ Für **eigene Pakete** kannst du neben der EXE einen Ordner `kart95-packs` anleg
 
 **Drift-Turbo** · Halte beim Einlenken die Leertaste oder LB/RB. Nach der Landung laden die Funken an den Hinterrädern. Lass am Kurvenausgang los. Blau gibt 0,5 Sekunden Schub, Orange 1,5 und Pink 2,5. Gegenlenken lädt langsamer. Ein Treffer oder eine Kollision mit der Bande löscht die Ladung.
 
-Nach dem ersten Zieleinlauf bleiben 20 Sekunden. Wer dann noch fährt, wird nach Streckenfortschritt gewertet. Eine kurze Unterbrechung reserviert das Kart 15 Sekunden. Wer den Raum verlässt, scheidet aus. KI belegt Plätze, bekommt aber keine Session-Punkte.
+Nach dem ersten Zieleinlauf bleiben 20 Sekunden. Wer dann noch fährt, wird nach Streckenfortschritt gewertet. Eine kurze Unterbrechung reserviert das Kart 15 Sekunden. Wer den Raum verlässt, scheidet aus. Bots belegen Plätze, bekommen aber keine Session-Punkte.
 
 ## Galopp Blitz
 
@@ -612,9 +646,9 @@ Nach dem ersten Zieleinlauf bleiben 20 Sekunden. Wer dann noch fährt, wird nach
 
 Mit A/D, ←/→, LB/RB oder den Pfeilen neben dem Namen wechselst du nach Bahn. Die Kamera bleibt beim Überholen am gewählten Reiter. Sobald er das Ziel erreicht oder ausscheidet, folgt sie dem nächsten. Auch nach deinem eigenen Zieleinlauf kannst du wechseln. Unter **F2 → Galopp Blitz → Tastatur oder Gamepad → Zuschauen** passt du die Belegung unabhängig vom Rennen an.
 
-**KI-Gegner** · Wähle als Host in den Startboxen Leicht, Mittel oder Schwer und drücke „+ KI hinzufügen“. Du kannst bis zu elf Gegner hinzufügen, ihre Stärke einzeln ändern und sie mit × entfernen. Am Gamepad wählst du die Stärke mit LB/RB, fügst mit Y eine KI hinzu und entfernst mit B die letzte. Bei einer Revanche bleibt die Auswahl erhalten. Sind alle zwölf Plätze belegt, macht vor dem Start die letzte KI für einen neuen Gast Platz.
+**Bots** · Wähle als Host in den Startboxen Leicht, Mittel oder Schwer und drücke „+ Bot“. Du kannst bis zu elf Gegner hinzufügen, ihre Stärke einzeln ändern und sie mit × entfernen. Am Gamepad wählst du die Stärke mit LB/RB, fügst mit Y einen Bot hinzu und entfernst mit B den letzten. Bei einer Revanche bleibt die Auswahl erhalten. Sind alle zwölf Plätze belegt, macht vor dem Start der letzte Bot für einen neuen Gast Platz.
 
-Stärkere Gegner treffen den Takt genauer, überspringen mehr Hürden und setzen häufiger ihren Seitenhieb ein. Für alle gelten dieselben Temporegeln. Die KI kann in der Party-Session Podiumsplätze belegen, bekommt aber keine Session-Punkte.
+Stärkere Gegner treffen den Takt genauer, überspringen mehr Hürden und setzen häufiger ihren Seitenhieb ein. Für alle gelten dieselben Temporegeln. Ein Bot kann in der Party-Session Podiumsplätze belegen, bekommt aber keine Session-Punkte.
 
 **Gamepad** · Drücke im Spielfenster eine Taste, um den Controller zu aktivieren. Mit A (×) startest du die Taktprobe und schlägst im Takt. B (○) oder Steuerkreuz oben löst den Sprung aus. Für den Seitenhieb nimm LB/RB (L1/R1) oder das Steuerkreuz links/rechts. Jeder Druck zählt einmal. Der Host startet mit Start/Options. Bei der Siegerehrung geht es mit A weiter, X (□) öffnet die Statistik, B geht zurück und Start beginnt die Revanche, sofern die entsprechende Schaltfläche verfügbar ist.
 
@@ -648,7 +682,7 @@ Unter **Spielfeld** kann der Host drei Optionen frei kombinieren. Zu Beginn sind
 
 Bei Gleichstand teilen sich Spieler den Platz. Die Live-Rangliste zeigt für jeden Spieler Platz, aktuelle Kabellänge und Punkte neben dem Spielfeld, im Hochformat darunter. Halte R gedrückt oder tippe auf deinen Platz, um die Liste zu vergrößern. F2 öffnet die Tastenbelegung.
 
-Die KI lässt sich pro Platz einstellen. Gäste ersetzen vor dem Start bei Bedarf Bots. Ein Einzelspiel gegen Bots bleibt lokales Training. Die Party-Session übernimmt den Endstand mit den tatsächlichen Plätzen.
+Die Bot-Stärke lässt sich pro Platz einstellen. Gäste ersetzen vor dem Start bei Bedarf Bots. Ein Einzelspiel gegen Bots bleibt lokales Training. Die Party-Session übernimmt den Endstand mit den tatsächlichen Plätzen.
 
 ## Jump Prix · 2 bis 12 Spieler
 
@@ -658,7 +692,7 @@ Der Host wählt zwischen vier langen Rennen und zwei Kurzsprints. Die Vorschau z
 
 **Rennen über 780 Meter.** Der **Wolkenpass** verbindet die Hügelwiese mit dem Gezeitenhafen und dem Gewitterfirst. Im **Pilzforst** springst du über Pilzkappen und Wipfel. Die **Spukwerft** führt über schwankende Stege und schwebende Geisterbrücken. In der **Glutfestung** wechseln sich Kolben, Lavagräben und Zinnen ab.
 
-Zur Wahl stehen zwölf Figuren. Alle laufen und springen gleich. Lade Gäste ein oder besetze freie Plätze mit **+ KI** und **Auffüllen**. Für jeden Bot stehen Leicht, Mittel und Schwer zur Wahl. Vor dem Start kann ein Mensch einen Bot verdrängen. Ein Mensch kann mit bis zu elf Bots starten.
+Zur Wahl stehen zwölf Figuren. Alle laufen und springen gleich. Lade Gäste ein oder besetze freie Plätze mit **+ Bot** und **Auffüllen**. Für jeden Bot stehen Leicht, Mittel und Schwer zur Wahl. Vor dem Start kann ein Mensch einen Bot verdrängen. Ein Mensch kann mit bis zu elf Bots starten.
 
 Mit A/D oder ←/→ läufst du, mit Leertaste oder W springst du. Halte Umschalt zum Gehen. Spring über Röhren und Kisten, denn ihre Seiten stoppen dich. Tippe für einen kurzen Sprung an oder halte für die volle Weite. Mit E oder J setzt du dein Item ein. Tab zeigt die Rangliste. Die Maustasten springen links und aktivieren rechts das Item. Am Controller läufst du mit Stick oder Steuerkreuz, springst mit A, nutzt mit X dein Item und öffnest mit Y die Rangliste. F2 ändert die Belegung. Auf dem Handy links laufen und rechts springen oder Items benutzen.
 
@@ -701,7 +735,7 @@ Wähle im Kursmenü **Fischereihafen · 1 Loch** für den neuen Prototyp. Du kan
 
 Vom rechten Kai führen zwei Rohre zur linken Mole. A ist breiter und führt ins untere Becken. B ist schmaler und führt direkt zur Fahne. Eintrittswinkel und Tempo bestimmen, wie der Ball aus dem Rohr rollt. Die Buchstaben zeigen die zusammengehörigen Öffnungen. Unter Wasser ist der Ball vor Stößen geschützt.
 
-Alle spielen gleichzeitig. Lade Gäste ein oder besetze freie Plätze mit KI auf Leicht, Mittel oder Schwer. Als Host wählst du den Kurs, 60, 80 oder 100 Sekunden je Bahn und die Ballkontakte. Schaltest du die Kontakte aus, rollt jede Kugel ungehindert durch die anderen und hat ihren eigenen Torzustand. Eine Einzelpartie gegen Bots bleibt als Training lokal.
+Alle spielen gleichzeitig. Lade Gäste ein oder besetze freie Plätze mit Bots auf Leicht, Mittel oder Schwer. Als Host wählst du den Kurs, 60, 80 oder 100 Sekunden je Bahn und die Ballkontakte. Schaltest du die Kontakte aus, rollt jede Kugel ungehindert durch die anderen und hat ihren eigenen Torzustand. Eine Einzelpartie gegen Bots bleibt als Training lokal.
 
 Die Küstenrunde bietet drei schnelle Löcher. In der Hindernisrunde spielst du Deichmühle, Gletschertunnel und Nilsprung direkt hintereinander. Die drei Themenkurse haben je neun Löcher.
 
@@ -721,11 +755,11 @@ Es zählen geschaffte Löcher, dann weniger Schläge, kürzere Restwege und die 
 
 ## Eigene Tasten
 
-Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 20 Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
+Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 21 Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
 
 Für Controller öffnest du **F2 → Spiel → Gamepad**. Wähle eine Aktion und drücke eine Taste oder bewege einen Stick. Alternativ kannst du die Taste oder Stickrichtung aus der Liste wählen, auch ohne angeschlossenen Controller. LS und RS bezeichnen den linken und rechten Stick. Mit dem Plus ergänzt du eine zweite Eingabe.
 
-Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Throne Wars lässt sich das Menü mit dem Controller bedienen. Die anderen 18 Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
+Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Throne Wars lässt sich das Menü mit dem Controller bedienen. Die anderen 19 Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
 
 Die Belegung wird lokal in diesem Browser pro Serveradresse einschließlich Port gespeichert. Bei gekoppeltem LANDashboard-Profil bleibt sie auch nach einer Umbenennung erhalten. Für Gäste gilt der lokale Spielername. Ist der Browserspeicher gesperrt, gilt die Belegung für diese Sitzung. Die Touch-Bedienung bleibt verfügbar.
 
@@ -780,7 +814,7 @@ Mit „Bahn nach links/rechts“ wechselst du beim Halten mehrfach die Bahn. „
 
 Mit der Standardbelegung wählt A im Shop zuerst den Artikel und bestätigt danach den Empfänger. Mit LB/RB und RT könnt ihr währenddessen weiterspielen.
 
-Der Host wählt „Spiel öffnen“ und kann mit „Training mit Bots“ gegen drei Bots antreten. Gäste können über die Spielkarte oder über den Einladungslink mit ?spiel=jetoni beitreten. Der erste Gast beendet das Training und öffnet die Jetoni-Lobby. Der Host wählt die Spielzeit und 1 bis 50 Start-Jetonis für die Gruppe von 2 bis 12 Personen. Alle Beteiligten verwenden ihr LANcade-Profil.
+Der Host wählt „Spiel öffnen“ und kann mit „Training mit Bots“ gegen drei Bots antreten. Mit „+ Bot“ wechselt der Host aus dem freien Training zur Spiel-Lobby. Gäste können über die Spielkarte oder über den Einladungslink mit ?spiel=jetoni beitreten. Der erste Gast beendet das Training und öffnet die Jetoni-Lobby. Der Host wählt die Spielzeit und 1 bis 50 Start-Jetonis für die Gruppe von 2 bis 12 Personen. Alle Beteiligten verwenden ihr LANcade-Profil.
 
 Die Aufholhilfe ist standardmäßig aktiv. Der Host kann sie vor dem Rundenstart abschalten. Ab 10 Jetonis Rückstand auf die Spitze wird jeder dritte gültige Einsatz erstattet, ab 20 jeder zweite. Die Hilfe gilt auch für Auto. Die Anzeige unter dem Guthaben zählt die Einwürfe bis zur nächsten Erstattung. Die Berechnung berücksichtigt offene Kredite. Geschenke allein lösen keine Hilfe aus. Im Training bleibt die Hilfe aus.
 

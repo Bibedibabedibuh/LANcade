@@ -17,6 +17,50 @@ function lobby(n=2){
   return {b,p,ticks,input}
 }
 
+test('one shared drink per round, crawl after six, water restores normal movement',()=>{
+  const {b,p,input,ticks}=lobby()
+  assert.equal(input(9,{attack:'beer'}),false)
+  input(0,{attack:'water',beers:6})
+  assert.equal(b.frame().beers,0)
+  for(let n=1;n<=6;n++){
+    if(n===6){input(1,{jump:true});ticks(2);assert(p(1).y>0)}
+    input(0,{attack:'beer'})
+    input(1,{attack:'beer'})
+    assert.equal(b.frame().beers,n)
+    assert(b.frame().drinkCooling)
+    ticks(40)
+  }
+  const x=p(0).x
+  input(0,{dir:-1,jump:true})
+  ticks(5)
+  assert(p(0).walk)
+  assert.equal(p(0).y,0)
+  assert.equal(p(1).y,0)
+  assert.equal(x-p(0).x,17)
+  input(0,{attack:'water'})
+  assert.equal(b.frame().beers,6)
+  ticks(110)
+  assert(!b.frame().drinkCooling)
+  input(0,{attack:'beer'})
+  assert.equal(b.frame().beers,6)
+  input(1,{attack:'water'})
+  assert.equal(b.frame().beers,0)
+  input(1,{jump:true})
+  ticks(2)
+  assert(p(1).y>0)
+})
+
+test('new arrivals share the lobby round, an empty party clears it',()=>{
+  const {b,input}=lobby(1)
+  input(0,{attack:'beer'})
+  b.sync(users(5))
+  assert.equal(b.frame().beers,1)
+  b.sync([])
+  b.sync(users(2))
+  assert.equal(b.frame().beers,0)
+  assert.equal(b.frame().drinkCooling,false)
+})
+
 test('twenty fast taps trigger a cosmetic blast per player with a cooldown',()=>{
   const {p,input,ticks}=lobby()
   const tap=()=>input(0,{attack:'fart'})
@@ -132,10 +176,14 @@ test('short local punch, stronger shove, individual cooldown and animation expir
     assert.equal(p(1).seq,1)
     assert.equal(p(1).y>0,attack==='punch')
     ticks(5)
-    assert.equal(p(0).act,'')
+    assert.equal(p(0).act,attack==='push'?'push':'')
     assert(ticks())
     assert.equal(p(1).hit,'')
     assert.equal(p(1).x,x+distance)
+    if(attack==='push'){
+      ticks(4)
+      assert.equal(p(0).act,'')
+    }
     assert(!ticks())
     input(0,{attack:'burp'})
     input(0,{attack:'punch'})

@@ -50,6 +50,8 @@ async function run(){
     await page.waitForSelector('#roomLoad',{state:'hidden'})
     const frame=page.frames()[1]
     await frame.waitForSelector('html[lang=en]')
+    await frame.waitForSelector('.lc-bots:not([hidden]) [data-bot-action=add]')
+    assert.deepEqual(await frame.locator('.lc-bots button').allTextContents(),['+ Bot','− Bot','Fill slots'],id)
     await snapshot(frame,id)
     if(id==='dagebaem'){
       assert.equal(await page.textContent('#playing'),'Dagestan Octagon – Free-for-all')

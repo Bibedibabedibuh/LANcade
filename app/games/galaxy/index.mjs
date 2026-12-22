@@ -66,6 +66,7 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
   function status(){
     const list=running()?game.players:roster()
     return {phase:running()?'running':game?'finished':'lobby',max:12,count:list.length,names:list.map(p=>p.name),
+      needsBot:!game&&settings.mode==='team'&&list.length<2,
       playerIds:list.filter(p=>p.bot<0).map(p=>p.id),spectate:true,replaceable:!game&&bots.length>0}
   }
   function broadcast(){
@@ -142,7 +143,9 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
       else c.ship=m.value
     }else if(!owner)return
     else if(m.type==='bot'&&roster().length<12){
-      bots.push({id:'bot'+(++serial),name:'KI '+serial,ship:serial%3,bot:1,team:roster().length%2})
+      do {
+        bots.push({id:'bot'+(++serial),name:'Bot '+serial,ship:serial%3,bot:1,team:roster().length%2})
+      } while(m.fill===true&&roster().length<12)
     }else if(m.type==='remove'&&b)bots.splice(bots.indexOf(b),1)
     else if(m.type==='ai'&&b&&safeInt(m.value,2))b.bot=m.value
     else if(m.type==='team'&&safeInt(m.value,1)){

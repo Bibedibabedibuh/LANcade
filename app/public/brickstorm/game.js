@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {logo,piece} from './art.js'
 import {powers,selfPowers,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,FAST_SPEED} from './pieces.js'
 import {queue,draw} from './render.js'
@@ -165,7 +166,8 @@ function menu(){
   $('count').textContent=players.length+' / 12'
   $('bots').hidden=!host
   $('join').hidden=!host||session
-  $('fill').disabled=$('add').disabled=players.length>=12
+  rosterBots($('add'),{host,players,isBot:p=>p.cpu!==undefined,
+    remove:id=>send('remove',{id}),fill:$('fill')})
   const list=$('roster'),growing=list.childElementCount<players.length
   const focused=padHints&&list.contains(document.activeElement)?document.activeElement.getAttribute('aria-label'):null
   list.replaceChildren(...players.map((p,i)=>{
@@ -219,8 +221,8 @@ function menu(){
   const short=players.length<2,missing=o.goal==='team'&&new Set(players.map(p=>p.team)).size<2
   $('start').hidden=!host
   $('start').disabled=short||missing
-  $('waiting').textContent=!players.some(p=>p.id===you)?'Du schaust zu.':!host?'Warte auf den Host …':
-    short?'Lade jemanden ein oder füge eine KI hinzu.':missing?'Beide Teams brauchen Mitspieler.':rules[o.rules]+' · '+goals[o.goal]
+  $('waiting').textContent=!players.some(p=>p.id===you)?'Du schaust zu.':!host?'Warte auf den Host':
+    short?'Lade jemanden ein oder füge einen Bot hinzu.':missing?'Beide Teams brauchen Mitspieler.':rules[o.rules]+' · '+goals[o.goal]
 }
 const player=id=>state.players.find(p=>p.id===id)
 const controllable=()=>main?.id===you&&!main.out
@@ -297,7 +299,7 @@ function update(){
   playerName($('focusName'),main)
   $('focusName').hidden=main.id===you&&!main.handicap
   $('fast').hidden=!host||players.some(p=>!p.out&&p.cpu===undefined)
-  label($('fast'),state.fast?'Normaltempo':'KI vorspulen · '+FAST_SPEED+'×')
+  label($('fast'),state.fast?'Normaltempo':'Bots vorspulen · '+FAST_SPEED+'×')
   $('fast').setAttribute('aria-pressed',state.fast)
   $('timer').dataset.speed=state.fast?' · '+FAST_SPEED+'×':''
   const incoming=main.warning||main.incoming
@@ -481,7 +483,7 @@ function bindings(){
       ', starten mit '+menu('start')+'.'
     $('padSpectator').textContent='Mit '+watch('left')+' und '+watch('right')+' wechselst du zwischen aktiven Spielfeldern. '+
       watch('up')+' wechselt zwischen Einzelansicht und Live-Rangliste. '+watch('start')+' öffnet die Regeln. '+
-      'Spielen nur noch Bots, schaltet der Host mit '+watch('hold')+' den KI-Vorlauf um.'
+      'Spielen nur noch Bots, schaltet der Host mit '+watch('hold')+' den Bot-Vorlauf um.'
   }
   updateAimHint()
   if(padLayout){

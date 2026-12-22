@@ -66,7 +66,7 @@ async function main(){
   assert.equal(await label(host,'tauziehen','pull'),'Leertaste')
   assert.equal(await host.evaluate(()=>PARTY.keys.padLayout('tauziehen').pull[0]),0)
   // A changed default must be restorable without resetting the whole game.
-  for(const game of ['jetpackjumble','hoehenrausch','jumpprix','rohrkrepierer','rtminigolf','triggerfriends','toyboxtnt']){
+  for(const game of ['motocross','jetpackjumble','hoehenrausch','jumpprix','rohrkrepierer','rtminigolf','triggerfriends','toyboxtnt']){
     await choose(host,game)
     await bind(host,'ranks','v')
     assert.equal(await label(host,game,'ranks'),'V',game)
@@ -284,8 +284,11 @@ async function main(){
   const h=host.frameLocator('iframe')
   const start=async(game,target)=>{
     await host.click('[data-game="'+game+'"] .enter')
-    if(game!=='jetoni')await readyAll(host)
-    if(game!=='jetoni')await h.locator(game==='kickring'?'#start:enabled':'#playBtn:enabled').click()
+    if(game==='jetoni')await h.locator('#training').click()
+    else{
+      await readyAll(host)
+      await h.locator(game==='kickring'?'#start:enabled':'#playBtn:enabled').click()
+    }
     await h.locator(target).first().waitFor()
     await host.click('#gameKeys')
     assert.equal(await host.getAttribute('[data-bind="'+game+'"]','aria-pressed'),'true')

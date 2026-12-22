@@ -72,6 +72,7 @@ partial class Game {
     public List<Note> notes=new List<Note>();
     Random rng=new Random();
     public string mode="demo";
+    public bool training=true;
     public int time,end,pot=20,duration=5,round,seq,nextPrize,spins;
     public bool bustEnd;
     public int survivor=-1;
@@ -85,6 +86,9 @@ partial class Game {
     }
     public void Reset(string kind){
         raids.Clear();survivor=-1;
+        // Keep the type of game through the result screen. LAN matches may
+        // include bots too, but never turn into training on a rematch.
+        training=kind=="demo";
         payments.Clear();flights.Clear();notes.Clear();loans.Clear();events.Clear();mode=kind;end=0;round++;pot=20;spins=0;nextPrize=Goal();bustEnd=false;
         if(kind=="demo")startCash=DefaultStartCash;
         foreach(var p in players)p.Reset(startCash);

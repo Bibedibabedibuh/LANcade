@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 const podium=gameReport('Galopp Blitz')
 import { Track } from './track.js'
@@ -150,7 +151,7 @@ function keys(){
   $('toggleStandings').title='Rangliste · '+watchKey('ranks')+' · Reiter wählen mit '+watchKey('up')+' / '+watchKey('down')
   $('start').dataset.pad=menu('start')
   $('listen').firstElementChild.dataset.pad=menu('crop')
-  text($('botHint'),menu('left')+'/'+menu('right')+' · Stärke   '+menu('addBot')+' · Hinzufügen   '+menu('jump')+' · Letzte KI entfernen')
+  text($('botHint'),menu('left')+'/'+menu('right')+' · Stärke   '+menu('addBot')+' · Hinzufügen   '+menu('jump')+' · Letzten Bot entfernen')
   text($('padHint'),race('crop')+' für Gerte, '+race('jump')+' für Sprung, '+race('left')+'/'+race('right')+
     ' für Seitenhiebe. Taktprobe mit '+menu('crop')+'.')
   for(const [button,key] of Object.entries({nextAward:'crop',skipReport:'crop',reportBack:'jump',details:'details',again:'start'})){
@@ -295,7 +296,8 @@ function panel(){
   $('heading').textContent='Startboxen'
   $('seats').textContent=riders.length+' / 12'
   $('botSetup').hidden=!host
-  $('addBot').disabled=!live||riders.length>=12
+  rosterBots($('addBot'),{host,players:riders,isBot:p=>p.botLevel!=null,disabled:!live,
+    remove:id=>send({type:'bot',action:'remove',id}),fill:()=>send({type:'bot',action:'fill',level:Number($('botLevel').value)})})
   $('event').textContent=state.trackLength+' m · Rhythmusrennen'
   $('riders').replaceChildren()
   for(const p of riders){
@@ -326,7 +328,7 @@ function panel(){
   $('start').disabled=!host||!live
   $('start').hidden=!host
   $('ready').hidden=host
-  $('ready').textContent=watching?'Du schaust zu.':'Bereit · Warten auf den Host'
+  $('ready').textContent=watching?'Du schaust zu.':'Warte auf den Host'
 }
 
 // Follow a lane locally. Each rider has a different rhythm chart, even

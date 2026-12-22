@@ -150,7 +150,7 @@ aside header{justify-content:space-between}
  .copy p{font-size:15px}
  h1{font-size:44px}
  aside{gap:7px;padding:10px;min-height:316px;height:calc(100dvh - 18px)}
- #settings select,#botSetup button,#botSetup select{min-height:32px!important}
+ #settings select,#botSetup select{min-height:32px!important}
  #players{min-height:54px}
  #note{font-size:13px}
 }

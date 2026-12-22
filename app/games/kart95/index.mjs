@@ -173,7 +173,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
         else do{
           if(people.size+bots.length>=max)break
           const n=bots.length+1,driver=freeDriver()
-          bots.push({id:'kart95-ki-'+n,name:'KI '+n,bot:msg.level,driver,profile:driverClass[driver],online:true})
+          bots.push({id:'kart95-ki-'+n,name:'Bot '+n,bot:msg.level,driver,profile:driverClass[driver],online:true})
         }while(msg.action==='fill')
       }
       changed()

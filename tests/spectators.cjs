@@ -62,7 +62,7 @@ async function run(){
   const host=await join(url,'Host'),player=await join(guest,'Lena'),watch=await join(guest,'Ben',true)
   const ids=await host.locator('.card[data-game]').evaluateAll(nodes=>nodes.map(n=>n.dataset.game))
   assert.equal(new Set(ids).size,ids.length)
-  for(const game of ['aimgott','brickstorm','castle','dagebaem','galaxy','galopp','jetoni','kickring','panic','thronewars','rtminigolf','toyboxtnt','triggerfriends','jetpackjumble','cableclash','jumpprix','hoehenrausch','rohrkrepierer','tauziehen'])
+  for(const game of ['aimgott','brickstorm','castle','dagebaem','galaxy','galopp','jetoni','kickring','panic','thronewars','rtminigolf','toyboxtnt','triggerfriends','motocross','jetpackjumble','cableclash','jumpprix','hoehenrausch','rohrkrepierer','tauziehen'])
     assert(ids.includes(game),'missing game card: '+game)
   if(process.argv[3])assert(ids.includes(process.argv[3]))
   for(const id of ids.filter(key=>!process.argv[3]||key===process.argv[3])){

@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {reinforcements,bossName} from './reinforcements.js'
 import {canTarget,settings,botLevels,heroes,heroColor,mana,attributes,aimed,buildings,tech,upgradeLock,mineIncome,unlocked,upgrade,goods,curses,nextXP,enemyLabel,waveLeader,distance,blocked,equipment,equipped,inventoryItem,relicStart,activeSkills,passives,hotkeys,maxLevel,talentLock,spellCapacity,spellSource,raidBoss,finalWave,counters,waveFor,bossPath,roles,mapTitle} from './rules.js'
 import {waveTicks,upgradeSeconds,upgradeBenefits,skillValue,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen,aura,supportPower,researchSeconds} from './rules.js'
@@ -199,12 +200,12 @@ function playerText(name){
 function lineupSlot(a){
  const {id,host,config}=room
  const tip='Leicht baut einfache Türme und nutzt die erste Fähigkeit. Mittel verteidigt das Tor, baut Spezialtürme und nutzt Flüche. Schwer stimmt Forschung und Versorgung ab, verteilt Attribute nach Klasse und setzt Tränke und Zauber gezielt ein.'
- const level=a.bot?`<select aria-label="KI-Stufe für ${playerText(a.name)}" data-bot="${a.id}" data-tip="${tip}" ${host?'':'disabled'}>${opts(botLevels,a.botLevel)}</select>`:''
+ const level=a.bot?`<select aria-label="Bot-Stärke für ${playerText(a.name)}" data-bot="${a.id}" data-tip="${tip}" ${host?'':'disabled'}>${opts(botLevels,a.botLevel)}</select>`:''
  const team=config.mode===2?`<select aria-label="Team" data-team="${a.id}" ${host?'':'disabled'}>${opts(Array.from({length:12},(_,i)=>'Team '+(i+1)),a.team-1)}</select>`:''
  return `<div class="slot">${portrait(a.k)}
   <b style="color:${heroColor(a)}">${playerText(a.name)}${a.id===id?' · Du':''}</b>
   <select aria-label="Held" data-hero="${a.id}" ${a.id===id||a.bot&&host?'':'disabled'}>${opts(heroes.map(v=>v[0]),a.k)}</select>
-  ${level}${team}${host&&a.bot?button('remove '+a.id,'×','KI entfernen'):''}</div>`
+  ${level}${team}${host&&a.bot?button('remove '+a.id,'×','Bot entfernen'):''}</div>`
 }
 function setup(){
  if(!room)return
@@ -229,8 +230,9 @@ function setup(){
  $('rules').setAttribute('aria-pressed',String(!tab))
  $('players').textContent='Aufstellung · '+seats.length+'/12'
  $('players').classList.toggle('on',!!tab);$('rules').classList.toggle('on',!tab)
- $('add').hidden=!host;$('add').disabled=seats.length>=12
- $('start').disabled=!host;$('start').textContent=host?'Schlacht beginnen':'Warte auf den Spielleiter …'
+ rosterBots($('add'),{host,players:seats,isBot:p=>p.bot,
+   remove:id=>send('remove',{id}),fill:()=>{tab=1;send('bot',{fill:true})}})
+ $('start').disabled=!host;$('start').textContent=host?'Runde starten':'Warte auf den Host'
  if(!tab){
   html('settings','<div class="grid"><button id="enlarge" aria-label="'+mapTitle(c.layout)+' vergrößern" data-tip="Karte vergrößern"><canvas id="preview" width="480" height="288"></canvas></button>'+Object.entries(settings).map(battlefieldSetting).join('')+'</div>')
   preview($('preview'),c)
@@ -241,7 +243,7 @@ function setup(){
   }
   if($('mapPreview').open)showMap(c)
  }else{
-  html('settings','<div class="slots">'+seats.map(lineupSlot).join('')+'</div><p style="margin-top:.8em"><small>'+['Alle Helden verteidigen dieselbe Burg.','Jeder verteidigt eine eigene Burg.','Der Spielleiter teilt die Teams ein. Jedes Team hat eine Burg.'][c.mode]+'</small></p>')
+  html('settings','<div class="slots">'+seats.map(lineupSlot).join('')+'</div><p style="margin-top:.8em"><small>'+['Alle Helden verteidigen dieselbe Burg.','Jeder verteidigt eine eigene Burg.','Der Host teilt die Teams ein. Jedes Team hat eine Burg.'][c.mode]+'</small></p>')
   $('settings').querySelectorAll('.slot > b').forEach((el,i)=>parent.PARTY.portrait(el,seats[i].id))
  }
 }

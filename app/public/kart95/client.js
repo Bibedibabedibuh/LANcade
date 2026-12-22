@@ -1,3 +1,4 @@
+import {botControls} from '../bot-controls.js'
 import {raceHud} from './hud.js'
 import {startSignal} from './guide.js'
 import {interpolateCamera} from './camera.js'
@@ -131,8 +132,9 @@ function setup(){
   updateSelections(s,mine(),boss,players)
   $('start').hidden=!boss;$('start').disabled=!boss
   $('waiting').hidden=boss;$('botControls').hidden=!boss||trial
-  for(const a of ['add','fill'])$(a).disabled=players.length>=state.max
-  for(const a of ['clear','remove'])$(a).disabled=!bot
+  botControls($('botBar'),{host:boss&&!trial,count:bot,limit:state.max-players.length+bot,
+    addButton:$('add'),removeButton:$('remove'),fillButton:$('fill')})
+  $('clear').disabled=!bot
   $('count').textContent=players.length+' / '+state.max
   $('players').replaceChildren()
   players.forEach((p,i)=>{

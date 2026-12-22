@@ -30,7 +30,7 @@ function launch(){
   }catch(err){cleanup();throw err}
 }
 
-const allowed=new Set(['idle','state','join','drop','auto','lane','tray','attack','spin','buy','beg','loan','give','ok','no','counter','demo','remove','regroup','lobby','start','ready','restart','quit'])
+const allowed=new Set(['idle','state','join','drop','auto','lane','tray','attack','spin','buy','beg','loan','give','ok','no','counter','demo','remove','regroup','lobby','start','ready','restart','quit','addBot','removeBot','fillBots'])
 const numbers=['round','lane','tray','sum','rate','target','id','minutes','startCash']
 function command(raw){
   if(raw.length>1024)return
@@ -49,7 +49,7 @@ function command(raw){
   return {input,ack:Number.isSafeInteger(msg.idRequest)?msg.idRequest:null}
 }
 
-export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,session=false,onResult,onSingleResult}){
+export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEnd,onChange,session=false,onResult,onSingleResult}){
   const podium=new Presentation(session)
   const finalFrames=new Map()
   function publish(){
@@ -57,8 +57,8 @@ export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,sess
   }
   const worker=launch()
   const channels=new Map(),clients=new Map()
-  let serial=0,stopped=false,exited=false,received=false,reported=false
-  let status={phase:'lobby',count:1,names:[host.name],portraitKeys:[host.portraitKey],max:12,spectate:false,training:!session}
+  let serial=0,stopped=false,exited=false,received=false,reported=false,practice=false
+  let status={phase:'lobby',count:1,names:[host.name],portraitKeys:[host.portraitKey],max:12,spectate:false,training:!session,needsBot:session}
   function close(){
     podium.stop()
     if(stopped)return
@@ -90,13 +90,14 @@ export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,sess
       try{ids=JSON.parse(payload)}catch{return fail()}
       podium.stop();finalFrames.clear()
       reported=false
-      onStart?.(ids)
+      practice=!session&&ids.length===1
+      if(!practice)onStart?.(ids)
       return
     }
     if(key==='S'){
       const wasRunning=status.phase==='running'
       try{status=JSON.parse(payload)}catch{return fail()}
-      if(wasRunning&&status.phase==='lobby')onAbort?.()
+      if(wasRunning&&status.phase==='lobby'&&!practice)onAbort?.()
       if(!received){received=true;clearTimeout(deadline)}
       onChange?.()
       return
@@ -104,7 +105,7 @@ export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,sess
     // The private worker supplies lobby IDs after settling all debts.
     // Never forward this record to a browser or expose it via status().
     if(key==='R'){
-      if(reported)return
+      if(reported||practice)return
       let result
       try{result=JSON.parse(payload)}catch{return fail()}
       reported=true
@@ -170,8 +171,14 @@ export function createGame({beforeStart,onStart,onAbort,host,onEnd,onChange,sess
         }
       }
       const action=command(raw)
-      if(id===host.id&&action?.input.cmd==='start'&&beforeStart)
-        return beforeStart(ws,readyIds=>post({op:'command',id,channel,...action,readyIds}))
+      if(id===host.id&&action?.input.cmd==='start'){
+        const start=readyIds=>post({op:'command',id,channel,...action,readyIds})
+        // Solo games stay local. The worker rechecks that no human joined
+        // between this readiness check and the actual start.
+        if(!session&&status.replaceable&&clients.size===1&&beforePractice)
+          return beforePractice(ws,()=>start([host.id]))
+        if(beforeStart)return beforeStart(ws,start)
+      }
       if(action)post({op:'command',id,channel,...action})
     })
     ws.once('close',()=>{

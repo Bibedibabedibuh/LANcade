@@ -142,6 +142,16 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     if (session && match && (match.ended || m.type === 'lobby')) return
     if (m.type === 'join' && match) return
     if (!seat) return
+    // Apply each tap to the current roster, even if several arrive per frame.
+    // The engine plays every empty team, so keep two teams and every human.
+    if (m.type === 'bot') {
+      if (id !== 0 || match) return
+      if (m.action === 'add' && num < MAX_TEAMS) num++
+      else if (m.action === 'remove' && num > Math.max(2,seats.size)) num--
+      else if (m.action === 'fill' && num < MAX_TEAMS) num = MAX_TEAMS
+      else return
+      return push()
+    }
     if (m.type === 'input') {
       if (!match || match.ended || paused) return
       const x = axis(m.x), y = axis(m.y), d = Math.max(1,Math.hypot(x,y))

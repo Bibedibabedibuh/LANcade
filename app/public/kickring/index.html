@@ -27,9 +27,6 @@ main{display:grid;grid-template-columns:1fr clamp(335px,27vw,400px);gap:18px;hei
 .plate{top:16px;left:16px;border-radius:9px;font-size:13px;font-weight:750;padding:9px 13px;display:flex;align-items:center;gap:9px}
 .plate svg{color:var(--acid)}
 #wide{position:absolute;right:16px;top:16px;background:#080e1bd9;width:38px;height:38px;border-color:#ffffff36}
-#count{display:flex;align-items:center;justify-content:space-between;gap:4px}
-#count button{font-size:23px;width:36px;height:36px;border-radius:8px;background:#27344b;border:0}
-#count button:enabled:hover{background:var(--acid);color:var(--ink)}#amount{width:94px;text-align:center;font-weight:800;font-size:16px}
 aside{display:flex;flex-direction:column;min-height:0}
 section{padding:clamp(16px,1.55vw,26px);display:flex;flex-direction:column;gap:16px;height:100%;overflow:auto;scrollbar-width:thin}
 h1,h2,.big,.primary,#time,.score,.rank{font-family:Impact,Haettenschweiler,'Arial Narrow',sans-serif;font-weight:500;letter-spacing:.7px;font-style:italic;text-transform:uppercase;margin:0}
@@ -147,23 +144,20 @@ header button{width:37px;height:37px}.plate,#wide{top:8px}.plate{left:8px}#wide{
 .playing #touch.off{display:none}
 .arena{container-type:inline-size}
 body:not(.playing) #pitch{height:calc(100% - 85px)}
-#fieldOptions{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:auto .78fr 1.1fr 1.12fr;gap:1.55cqw;height:85px;align-items:center;background:var(--card);border-top:1px solid var(--line);padding:0 1.8%}
+#fieldOptions{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:.78fr 1.1fr 1.12fr;gap:1.55cqw;height:85px;align-items:center;background:var(--card);border-top:1px solid var(--line);padding:0 1.8%}
+.lc-pre #fieldOptions>div:last-child{grid-column:1/-1}
 .playing #fieldOptions{display:none}
 #fieldOptions .label{margin-bottom:6px;font-size:11px}
 #fieldOptions .steps{gap:4px}
 #fieldOptions .steps button{height:36px;font-size:14px;padding:0 3px;border-radius:8px}
 #fieldOptions .active:disabled{opacity:.9}
 @container (max-width:960px){
- #amount{width:68px;font-size:14px}
  #fieldOptions .steps button{font-size:13px;padding:0}
  #fieldOptions .label{font-size:10px;letter-spacing:1px}
- #count button{width:31px}
 }
 @container (max-width:679px){
  body:not(.playing) #pitch{height:calc(100% - 143px)}
  #fieldOptions{grid-template-columns:1fr 1fr;gap:8px 14px;padding:9px 12px;height:143px}
- #count button{height:36px}
- #amount{width:auto;flex:1}
  #fieldOptions .steps button{font-size:clamp(10px,3.35cqw,13px)}
  #fieldOptions .label{font-size:10px}
 }
@@ -237,7 +231,6 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 <canvas id="pitch" tabindex="-1" aria-label="Kickring-Spielfeld"></canvas>
 <div class="plate" id="mode"></div><button id="wide" title="Vollbild"></button>
 <div id="fieldOptions">
-<div id="countWrap"><div class="label">Teilnehmer</div><div id="count"><button id="minus" aria-label="Team entfernen">−</button><div id="amount"></div><button id="plus" aria-label="Team hinzufügen">+</button></div></div>
 <div><div class="label">Bälle</div><div class="steps" id="ballCount" role="group" aria-label="Bälle im Spiel"></div></div>
 <div><div class="label">Spielfeldgröße</div><div class="steps" id="size" role="group" aria-label="Spielfeldgröße"></div></div>
 <div><div class="label">Hindernisse</div><div class="steps" id="obstacles" role="group" aria-label="Hindernisse"></div></div>
@@ -255,14 +248,15 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 <aside>
 <section id="lobby" class="lc-setup">
 <div class="row"><h1 class="lc-heading">Spiel einrichten</h1></div>
-<div><div class="label row"><span>Teams</span><span id="humans"></span></div><div id="roster"></div></div>
+<div id="botControls"></div>
+<div><div class="label row"><span id="amount">Teams</span><span id="humans"></span></div><div id="roster"></div></div>
 <div id="roles">
 <svg viewBox="0 0 32 32" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="28" height="24" rx="4"/><path d="M10 28v-6h12v6M11 4a5 5 0 0 0 10 0"/><circle cx="16" cy="15" r="2.8" fill="currentColor"/></svg>
 <div><b>1 Feldspieler pro Team</b><span class="hint">Der Torwart spielt automatisch.</span></div>
 </div>
 <div><div class="label" id="stunLabel">Betäubung nach Grätsche</div><div class="steps" id="stunMs" role="group" aria-labelledby="stunLabel"></div></div>
 <div><div class="label">Spielzeit</div><div class="steps" id="minutes"></div></div>
-<button id="start" class="primary lc-start" disabled>Anpfiff</button>
+<button id="start" class="primary lc-start" disabled>Runde starten</button>
 </section>
 <section id="hud" hidden>
 <div class="row"><div id="time"></div><button class="square" id="pause" title="Pause" aria-label="Pause" hidden></button></div>
@@ -286,7 +280,7 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 <b>Gamepad</b>
 <span class="hostHint setupHint"><kbd id="padVertical"></kbd> Einstellung wählen</span>
 <span class="hostHint setupHint"><kbd id="padHorizontal"></kbd> Wert ändern</span>
-<span class="hostHint setupHint" data-pad-phase="kickringMenu"><kbd data-pad="start"></kbd> Anpfiff</span>
+<span class="hostHint setupHint" data-pad-phase="kickringMenu"><kbd data-pad="start"></kbd> Runde starten</span>
 <span class="menuHint" data-pad-phase="kickringMenu"><kbd data-pad="help"></kbd> Hilfe</span>
 <span class="pauseOnly" data-pad-phase="kickringMenu"><kbd data-pad="ranks"></kbd> Rangliste</span>
 <span class="watchHint" data-pad-phase="kickringWatch"><kbd data-pad="ranks"></kbd> Rangliste</span>

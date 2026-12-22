@@ -26,10 +26,12 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     const index = bots.findIndex(b => b.id === id);
     if (action === 'remove' && index >= 0) bots.splice(index, 1);
     else if (action === 'level' && index >= 0 && validLevel(level)) bots[index].botLevel = level;
-    else if (action === 'add' && validLevel(level) && clients.size + bots.length < CAPACITY) {
-      let n = 1;
-      while (bots.some(b => b.id === 'galopp-ki-' + n)) n++;
-      bots.push({id: 'galopp-ki-' + n, name: 'KI ' + n, botLevel: level});
+    else if (['add','fill'].includes(action) && validLevel(level) && clients.size + bots.length < CAPACITY) {
+      do {
+        let n = 1;
+        while (bots.some(b => b.id === 'galopp-ki-' + n)) n++;
+        bots.push({id: 'galopp-ki-' + n, name: 'Bot ' + n, botLevel: level});
+      } while (action === 'fill' && clients.size + bots.length < CAPACITY);
     } else return;
     changed();
   }
@@ -131,7 +133,7 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     podium.handle(msg,client.id===host.id,!!rider(client.id))
     if (msg.type === 'leave') return leave(client);
     if (msg.type === 'bot') {
-      if (client.id !== host.id) return error('Nur der Host darf die KI-Gegner einstellen.');
+      if (client.id !== host.id) return error('Nur der Host darf die Bots einstellen.');
       if (!race) configureBot(msg);
       return;
     }

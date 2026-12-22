@@ -16,7 +16,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     return [...clients.values(),...bots].map((c,slot)=>{
       const avatar=available.has(c.avatar)?c.avatar:available.values().next().value
       available.delete(avatar)
-      return {id:c.id,name:c.level==null?c.name:animals[avatar]+' · KI',level:c.level,avatar,slot,online:c.level!=null||online(c)}
+      return {id:c.id,name:c.level==null?c.name:animals[avatar]+' · Bot',level:c.level,avatar,slot,online:c.level!=null||online(c)}
     })
   }
   function status(){
@@ -54,7 +54,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   }
   function start(c,ws){
     if(closed||c.ws!==ws||!online(c)||game&&(session||game.phase!=='finished'))return
-    if(humans().length+bots.length<2)return send(ws,{type:'error',message:'Füge eine KI hinzu oder warte auf einen Gast.'})
+    if(humans().length+bots.length<2)return send(ws,{type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'})
     show.stop()
     game=match(lineup().filter(p=>p.online),randomInt(0x7fffffff),arena)
     training=!session&&humans().length===1

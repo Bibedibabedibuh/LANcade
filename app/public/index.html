@@ -103,6 +103,7 @@
 <button data-brawl="push"><svg><use href="#palm"/></svg><span>Schubsen</span></button>
 <button data-brawl="burp"><svg><use href="#belch"/></svg><span>Rülpsen</span></button>
 <button data-brawl="fart"><svg><use href="#cloud"/></svg><span>Furzen</span></button>
+<button data-brawl="beer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 8v13h12V8m0 2h3q2 0 2 2v3q0 2-2 2h-3M8 11v6m5-6v6"/><path d="M5 8C1 8 2 3 6 4c1-3 6-3 7 0 6-2 7 5 2 4H5Z" fill="currentColor"/></svg><span>Bier ausgeben</span><strong id="beerCount" aria-live="polite">0/6</strong></button>
 </div>
 </section>
 <button id="dashboardBanner" aria-haspopup="dialog" hidden><svg><use href="#cup"/></svg><span></span></button>
@@ -129,6 +130,10 @@
 <div class="art"><canvas id="fightArt" width="960" height="494"></canvas><h3>DAGESTAN <span>OCTAGON</span></h3></div>
 <div class="bottom"><div class="facts"><span>Jeder gegen jeden</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Dagestan Octagon für alle schließen" aria-label="Dagestan Octagon schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="motocross" class="card" title="Spring über Baumstämme und Felsen. Saubere Saltos sparen dir Zeit.">
+<div class="art"><canvas id="motocrossArt" width="960" height="494"></canvas><h3>MINI <span>MOTOCROSS</span></h3></div>
+<div class="bottom"><div class="facts"><span>Stuntrennen</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Mini Motocross für alle schließen" aria-label="Mini Motocross schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="jetpackjumble" class="card">
 <div class="art"><canvas id="jetpackjumbleArt" width="960" height="494"></canvas><h3>JETPACK <span>JUMBLE</span></h3></div>
 <div class="bottom"><div class="facts"><span>Jetpack-Rennen</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
@@ -143,7 +148,7 @@
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Galopp Blitz für alle schließen" aria-label="Galopp Blitz schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="tauziehen" class="card" title="„Gib ihm!“ Das schreist du gleich im Sekundentakt. Zieht das andere Team in die Schlucht!">
 <div class="art"><canvas id="tauziehenArt" width="960" height="494"></canvas><h3>GIB IHM <span>TAUZIEHEN</span></h3></div>
-<div class="bottom"><div class="facts"><span>Teamduell</span><span><svg><use href="#users"/></svg><b>2–12</b></span></div>
+<div class="bottom"><div class="facts"><span>Teamduell</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Gib ihm Tauziehen für alle schließen" aria-label="Gib ihm Tauziehen schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="toyboxtnt" class="card">
 <div class="art"><canvas id="toyboxtntArt" width="960" height="494"></canvas><h3>TOYBOX <span>TNT</span></h3></div>
@@ -263,6 +268,7 @@
 <button data-bind="kickring">Kickring</button>
 <button data-bind="dagebaem" title="Dagestan Octagon – Jeder gegen jeden">Dagestan Octagon</button>
 <button data-bind="jetoni">Jetoni Wars</button>
+<button data-bind="motocross">Mini Motocross</button>
 <button data-bind="jetpackjumble">Jetpack Jumble</button>
 <button data-bind="galopp">Galopp</button>
 <button data-bind="tauziehen">Gib ihm Tauziehen</button>
@@ -426,7 +432,8 @@
 <p><strong>Cable Clash</strong><br>Lenke mit WASD oder den Pfeiltasten. Chips, Kabelrollen und Goldstecker bringen ein, zwei oder drei Glieder. Je nach Spielmodus gewinnt das längste Kabel am Ende, die höchste Sammelsumme oder die Summe aus beiden Werten. Nach einem Crash bleibt die Sammelsumme erhalten.</p>
 <p><strong>Eine EXE für die ganze Party</strong><br>Der Host lässt LANcade geöffnet und startet die Runde in den Spieleinstellungen. Schließt er das Programm, endet die Party für alle.</p>
 <p><strong>POGO RUSH</strong><br>Lenke mit A/D, Pfeilen oder Touch. Du hüpfst automatisch. Leertaste aktiviert den nächsten Supersprung, E die Kanone oder ein Item. Sammle Uran auf dem Weg zum Schiff. Jeder Meter zählt 10 Punkte, jedes Uran 25.</p>
-<p><strong>Gib ihm Tauziehen</strong><br>Alle drücken „Bereit“. Nach dem Countdown hämmert ihr auf die Leertaste oder tippt auf „Ziehen!“. Mit 18 Zügen Vorsprung zieht ihr das andere Team in die Schlucht. Bei ungerader Spielerzahl zieht ein Bot im Tempo des gegnerischen Durchschnitts mit.</p>
+<p><strong>Mini Motocross</strong><br>Gib Gas und flieg über die Rampen. Lehn dich in der Luft vor oder zurück. Lande auf den Rädern. Jeder volle Salto bringt 100 Punkte und spart eine Sekunde. Die kürzeste Gesamtzeit gewinnt.</p>
+<p><strong>Gib ihm Tauziehen</strong><br>Allein am Seil? Hol dir mit „+ Bot“ einen Gegner. Alle drücken „Bereit“. Nach dem Countdown hämmert ihr auf die Leertaste oder tippt auf „Ziehen!“. Mit 18 Zügen Vorsprung zieht ihr das andere Team in die Schlucht. Bei ungerader Besetzung gleicht ein Bot die Teams aus.</p>
 <p><strong>Party-Session</strong><br>Der Host fügt Spiele in beliebiger Reihenfolge hinzu. Du klickst im Spielplan deine persönliche Prio-Runde an. Die ersten drei Plätze bekommen 5, 3 und 1 Punkt. Deine Prio verdoppelt diese Punkte auf 10, 6 und 2. Nach jeder Runde zeigt die Lobby die Gesamtwertung. Der Host öffnet die nächste Runde.</p>
 <p><strong>Super Kart ’95</strong><br>Mit W/S gibst du Gas und bremst. A/D lenkt, Leertaste springt und driftet. E setzt Items ein, Q wirft nach hinten. Mit dem Mausrad zoomst du, C wechselt zwischen Nah und Weit. Der Host wählt Items, Mirror und die Klasse bis 200 cc.</p>
 <p><strong>Galopp Blitz</strong><br>Übe mit „♫ Takt proben“. Drück bei jedem Blitz die Leertaste oder tippe auf „Gerte“. Los geht’s mit fünf Schlägen, Pause, drei Schlägen, Pause und fünf Schlägen. Acht Treffer in Folge geben extra Tempo. In den Pausen bleibt deine Serie erhalten. Ein Schlag daneben lässt dein Pferd austreten. In der zweiten Hälfte folgen auf Dreier- und Fünfergruppen acht Hürden. Drück bei „Spring!“ W oder ↑ oder tippe auf „Sprung“. Mit A oder D kannst du einmal den Jockey links oder rechts aus dem Takt bringen. Im Endspurt kommen zehn Blitze am Stück.</p>
@@ -436,17 +443,17 @@
 <p><strong>Deine Tasten</strong><br>Über das Tastatursymbol kannst du für jedes Spiel eigene Tasten wählen. Deine Belegung wird unter deinem Spielernamen im Browser gespeichert.</p>
 <p><strong>Trigger Tails</strong><br>Jeder gegen jeden im Dunkeln. Mit WASD laufen und mit der Maus zielen. Nur im Licht siehst du Gegner. Wände, Kisten und geschlossene Türen versperren die Sicht. Enthält Cartoon-Gewalt mit Blut und Körperteilen. Die Darstellung lässt sich vor dem Spielen und Zuschauen lokal ändern.</p>
 <p><strong>Toybox TNT</strong><br>Leg Bomben, dreh die Weichen und bring deine Freunde zur Explosion. Mit WASD oder den Pfeiltasten laufen, mit der Leertaste eine Bombe legen. Erst mit dem Kickenden Schuh kannst du Bomben schubsen. Der Host kann bis zu elf Bots hinzufügen. Das Spiel zeigt übertriebene Cartoon-Gewalt. Blut und Effekte kannst du auf deinem Gerät reduzieren.</p>
-<p><strong>Jetoni Wars</strong><br>Du startest im Training mit Bots. Sobald ein Gast beitritt, öffnet sich die Spiel-Lobby. Lege Rundendauer und Start-Jetonis fest und wähle „Runde starten“. Bis zu zwölf Personen können mitspielen.</p>
+<p><strong>Jetoni Wars</strong><br>Mit „+ Bot“ holst du dir einen Gegner in die Lobby. Lege Rundendauer und Start-Jetonis fest. Sobald alle bereit sind, startet der Host die Runde. Du kannst auch mit Bots trainieren.</p>
 <p><strong>Party-WLAN ohne Router</strong><br>Am Host auf „Party-WLAN starten“ klicken und die Windows-Abfrage bestätigen. Der temporäre Netzwerkfilter schützt den Host-PC. Die Handys sind untereinander eventuell erreichbar. LANcade teilt kein Internet.</p>
 <p><strong>Beitreten</strong><br>Mit dem Handy zuerst den WLAN-Code scannen. Auch bei „Kein Internet“ verbunden bleiben. Der zweite Code öffnet die Lobby oder das aktuelle Spiel. Im eigenen LAN reicht der Spielcode. Dort gilt der Party-WLAN-Schutz nicht.</p>
 <p><strong>WLAN beenden</strong><br>„WLAN zurücksetzen“ beendet das Party-WLAN und entfernt den Filter. Das passiert auch beim Schließen der EXE oder fünf Sekunden nach dem Schließen des letzten Host-Tabs.</p>
 <p><strong>Keine Verbindung?</strong><br>Prüft den Netzwerknamen und die Adresse unter dem Code. Wenn ihr im Party-WLAN seid, scannt den zweiten Code erneut.</p>
 <p><strong>Wieder einsteigen</strong><br>Bei einem kurzen Aussetzer denselben Browser und dieselbe Adresse verwenden. Die Spiele halten Plätze für mindestens 15 Sekunden frei.</p>
 <p><strong>Galaxy Brawl</strong><br>Fliege mit WASD oder den Pfeiltasten nach oben. Halte Strg oder die linke Maustaste für Dauerfeuer und lass los für einen geladenen Schuss. Shift oder die rechte Maustaste aktiviert die Spezialwaffe, Leertaste die Nova. Sammle Kapseln und bestätige das markierte Upgrade mit Enter. Wähle dein Ziel in der Rangliste und drücke Backspace für Sabotage.</p>
-<p><strong>Panel panic</strong><br>Der Host wählt Starttempo und Spielstufe unabhängig voneinander. Bewege den Rahmen mit WASD oder den Pfeiltasten. Mit Strg L oder Strg R tauschst du die beiden Steine. Auf dem Handy wischst du seitwärts. Drei gleiche Symbole in einer Reihe oder Spalte verschwinden. Nutze Lücken sofort und fange fallende Steine für Ketten ab. Ab vier Steinen oder einer Kette pausiert der Anstieg. Tippe Shift für eine Reihe an oder halte Shift zum Anheben gedrückt. In Time Attack und Battle Royale kannst du bis zu elf Computergegner hinzufügen. Im Battle Royale schicken Kombinationen und Ketten Störblöcke zu deinem gelb markierten Ziel. Treffer am Block lösen eine Schicht. Drei Blitze schicken einen Metallriegel. Scheidet dein Ziel aus, übernimmst du sein Ziel.</p>
+<p><strong>Panel panic</strong><br>Der Host wählt Starttempo und Spielstufe unabhängig voneinander. Bewege den Rahmen mit WASD oder den Pfeiltasten. Mit Strg L oder Strg R tauschst du die beiden Steine. Auf dem Handy wischst du seitwärts. Drei gleiche Symbole in einer Reihe oder Spalte verschwinden. Nutze Lücken sofort und fange fallende Steine für Ketten ab. Ab vier Steinen oder einer Kette pausiert der Anstieg. Tippe Shift für eine Reihe an oder halte Shift zum Anheben gedrückt. In Time Attack und Battle Royale kannst du bis zu elf Bots hinzufügen. Im Battle Royale schicken Kombinationen und Ketten Störblöcke zu deinem gelb markierten Ziel. Treffer am Block lösen eine Schicht. Drei Blitze schicken einen Metallriegel. Scheidet dein Ziel aus, übernimmst du sein Ziel.</p>
 <p><strong>BRICKSTORM</strong><br>Schließe Reihen mit fallenden Steinen. Bewege mit A/D, drehe mit W oder E, beschleunige mit S und lass den Stein mit ↑ oder der Leertaste sofort fallen (Drop). C parkt einen Stein. In Battle und Power-ups schicken mehrere volle Reihen Störreihen zum markierten Ziel. Mit Q oder Klick wählst du ein anderes Ziel. Nutze Extras mit 1, 2 und 3.</p>
 <p><strong>Castle Carnage · PC</strong><br>Verteidige die Burg mit Held und Türmen. Rechtsklick bewegt und greift an, B öffnet den Bauplan. Mit Q, W und R setzt du Fähigkeiten ein. Die Leertaste zentriert den Helden. Nur als Einzelspiel verfügbar.</p>
-<p><strong>Throne Wars · Prototyp</strong><br>Der Host wählt 2 bis 12 Burgen, 6, 12 oder 20 Minuten und die Kartensicht. Freie Plätze übernimmt die KI. Unter „Heer“ bestellst du 1, 5 oder 10 Einheiten und schickst sie gegen Burgen. Unter „Quellen“ besetzt du Orte oder überfällst Lieferwege. Ab Schloss II kannst du forschen und die Heldenhalle bauen. Ab III liefert der Stall Reiter und die Werkstatt Rammen. Ab IV kommen Armbrüste und Katapulte dazu. Wähle einen Helden und erkunde den Nebel per Rechtsklick oder „Ziel antippen“. Ohne Helden entsendest du Späher über die Fragezeichen. Kämpfe und Fähigkeiten laufen automatisch. F zeigt die Karte, die Leertaste deine Burg.</p>
+<p><strong>Throne Wars · Prototyp</strong><br>Der Host wählt 2 bis 12 Burgen, 6, 12 oder 20 Minuten und die Kartensicht. Bots übernehmen freie Plätze. Unter „Heer“ bestellst du 1, 5 oder 10 Einheiten und schickst sie gegen Burgen. Unter „Quellen“ besetzt du Orte oder überfällst Lieferwege. Ab Schloss II kannst du forschen und die Heldenhalle bauen. Ab III liefert der Stall Reiter und die Werkstatt Rammen. Ab IV kommen Armbrüste und Katapulte dazu. Wähle einen Helden und erkunde den Nebel per Rechtsklick oder „Ziel antippen“. Ohne Helden entsendest du Späher über die Fragezeichen. Kämpfe und Fähigkeiten laufen automatisch. F zeigt die Karte, die Leertaste deine Burg.</p>
 <button id="readLicences" class="subtle">Lizenzen ansehen</button></dialog>
 <dialog id="licences"><button class="x" aria-label="Schließen">×</button><h2>Lizenzen</h2><pre></pre></dialog>
 <div id="toast" role="status" hidden></div>

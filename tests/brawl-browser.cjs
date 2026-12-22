@@ -242,6 +242,24 @@ async function run(){
   assert.equal(blasts.length,1)
   assert(blasts[0].duration>1.5&&blasts[0].rms>.1)
   await g.locator('.gasCloud,.gasSpark').first().waitFor({state:'detached'})
+  for(let n=1;n<=6;n++){
+    if(n===1)await h.keyboard.press('g')
+    else if(n%2)await h.click(control('beer'))
+    else await g.tap(control('beer'))
+    for(const page of [h,g])await page.waitForSelector('#people[data-beers="'+n+'"]')
+  }
+  assert(await h.isDisabled(control('jump')))
+  assert.equal(await g.textContent('#beerCount'),'6/6')
+  const crawlKey=host.player(host).x>560?'ArrowLeft':'ArrowRight'
+  await h.keyboard.down(crawlKey)
+  await h.waitForSelector('.person.self.walking')
+  await sleep(220)
+  await h.keyboard.up(crawlKey)
+  assert.equal(host.player(host).y,0)
+  await h.locator('#brawlStage').screenshot({path:path.join(out,'brawl-crawl.png')})
+  await g.tap(control('beer'))
+  for(const page of [h,g])await page.waitForSelector('#people[data-beers="0"]')
+  assert(await h.isEnabled(control('jump')))
   assert.deepEqual(errors,[])
   console.log('PASS lobby brawl: desktop, phone, pickup and throw, shared hits, walking, jump, emotes, mute, remap, modal isolation, room round-trip, reload')
 }

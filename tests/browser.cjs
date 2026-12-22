@@ -77,7 +77,7 @@ let host,guest,other,b
    assert(await page.isVisible('#lobbyVersion'))
    const ranges=await page.locator('article[data-game]').evaluateAll(cards=>
     cards.map(c=>[c.dataset.game,c.querySelector('.facts b').textContent]))
-   for(const [id,range] of ranges)assert.equal(range,['tauziehen','hoehenrausch'].includes(id)?'2–12':'1–12',id)
+   for(const [id,range] of ranges)assert.equal(range,id==='hoehenrausch'?'2–12':'1–12',id)
   }
   assert.equal(await guest.locator('#intro').textContent(),'LANCADE')
   const checkSidebar=(page,selector)=>page.waitForFunction(selector=>{

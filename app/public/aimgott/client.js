@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import { gameReport, statistics } from '../ceremony.js'
 import { RangeView, lockMouse } from './range-view.js'
 import { practiceField } from './practice.js'
@@ -90,8 +91,8 @@ function updatePadKeys(){
   $('padTestHelp').hidden=aim===test
   $('padTestHelp').textContent='Testfeld · '+test
   $('padSide').textContent=menu('left')+' / '+menu('right')+' Seite'
-  $('padHost').textContent=' · '+menu('up')+' / '+menu('down')+' Bot-Stufe · '+menu('addBot')+' Bot hinzufügen · '+
-    menu('removeBot')+' letzten Bot entfernen · '+menu('teams')+' Teammodus · '+menu('start')+' Spiel starten'
+  $('padHost').textContent=' · '+menu('up')+' / '+menu('down')+' Bot-Stärke · '+menu('addBot')+' Bot hinzufügen · '+
+    menu('removeBot')+' letzten Bot entfernen · '+menu('teams')+' Teammodus · '+menu('start')+' Runde starten'
   $('padMenuAdjust').textContent='− '+menu('slower')+' · '+menu('faster')+' +'
   $('mapHint').dataset.button=menu('map')
   $('modeHint').dataset.button=menu('mode')
@@ -379,7 +380,9 @@ function panel(){
   mapHint()
   $('padHost').hidden=!host
   $('botControls').hidden=!host
-  $('addBot').disabled=$('botLevel').disabled=players.length>=12
+  $('botLevel').disabled=players.length>=12
+  rosterBots($('addBot'),{host,players,isBot:p=>p.botLevel!=null,
+    remove:id=>send({type:'remove',id}),fill:()=>send({type:'bot',fill:true,level:Number($('botLevel').value)})})
   for(const button of sides)button.setAttribute('aria-pressed',String((self()?.side??read('side')??'ct')===button.dataset.side))
   const previousBots=$('players').querySelectorAll('.bot').length
   $('players').replaceChildren()
@@ -419,7 +422,7 @@ function panel(){
   $('start').hidden=id!==state.hostId
   $('start').disabled=!connected||missingSide
   $('wait').hidden=!$('start').hidden
-  $('wait').textContent=viewer?'Du schaust zu.':'Der Host startet das Spiel.'
+  $('wait').textContent=viewer?'Du schaust zu.':'Warte auf den Host'
   $('back').hidden=state.session
 }
 

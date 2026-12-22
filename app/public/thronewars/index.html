@@ -48,8 +48,9 @@
   <div id="scrollPanel">
   <section id="setup" class="lc-setup">
     <div class="label">Kesseltal · Aufstellung</div>
-    <div class="row"><h2 class="lc-heading" id="title">Burgen</h2><select id="size" aria-label="Spieler inklusive KI"></select></div>
+    <div class="row"><h2 class="lc-heading" id="title">Burgen</h2><select id="size" aria-label="Spieler inklusive Bots"></select></div>
     <p>Erforsche Verbesserungen, sichere Rohstoffe und belagere feindliche Burgen. Die letzte Burg gewinnt.</p>
+    <div id="botControls"></div>
     <div id="seats"></div>
     <div id="visionSettings">
       <label for="duration">Spielzeit</label>
@@ -63,10 +64,10 @@
       <small id="visionHint"></small>
     </div>
     <div id="rules" class="row"><button id="heroes">Helden</button><button id="magic">Magie</button></div>
-    <p id="guide">Freie Plätze übernimmt beim Start die KI.</p>
+    <p id="guide">Bots übernehmen beim Start freie Plätze.</p>
     <div id="admin" hidden>
       <div class="row"><button id="reroll">↻ Neue Karte</button><button id="speed">Tempo 1×</button></div>
-      <button id="start" class="lc-start">Schlacht beginnen</button>
+      <button id="start" class="lc-start">Runde starten</button>
     </div>
     <small>Karte ziehen oder mit den Pfeiltasten bewegen. Die Minikarte springt direkt zum Ziel.</small>
     <small>Bei Zeitablauf entscheiden Burgleben, dann angerichteter Burgschaden.</small>

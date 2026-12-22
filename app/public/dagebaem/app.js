@@ -1,3 +1,4 @@
+import {botControls} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 const podium=gameReport('Dagestan Octagon – Jeder gegen jeden','result')
 import { playSpecialSound } from "./effects-audio.js";
@@ -658,10 +659,10 @@ function resetView() {
     .querySelectorAll("[data-size],[data-count]")
     .forEach((b) => (b.disabled = !!room && room.hostId !== localId));
   $("playBtn").disabled = room && room.hostId !== localId;
-  $("playBtn").innerHTML =
+  $("playBtn").textContent =
     room && room.hostId !== localId
-      ? "WARTE AUF HOST"
-      : "KAMPF STARTEN <span>↗</span>";
+      ? "Warte auf den Host"
+      : "Runde starten";
   updatePreview();
 }
 async function exitFullscreen() {
@@ -842,8 +843,14 @@ function refreshRoom() {
     document.body.classList.add("room-mode");
     $("roomInfo").hidden = false;
     const bots = room.players.filter(p => p.bot).length;
-    $("roomStatus").textContent = room.seats.length + " / " + MAX_PLAYERS + " Plätze · " + bots +
-      " Bots" + (room.spectators ? " · " + room.spectators + " schauen zu" : "");
+    const step = mode === "teams" ? teamSize : 1;
+    botControls($("fighterBots"), {
+      host: room.hostId === localId, count: bots, limit: MAX_PLAYERS - humanCount(),
+      min: normalizedCount(2) - humanCount(),
+      onChange: action => setCount(action === "fill" ? MAX_PLAYERS : count + (action === "add" ? step : -step)),
+    });
+    $("roomStatus").textContent = room.players.length + " / " + MAX_PLAYERS + " Plätze · " + bots +
+      (bots === 1 ? " Bot" : " Bots") + (room.spectators ? " · " + room.spectators + " schauen zu" : "");
     $("roomPlayers").replaceChildren(
       ...room.players.map((p) => {
         const el = document.createElement("div");
@@ -855,7 +862,7 @@ function refreshRoom() {
           ? "BOT"
           : p.offline ? "OFFLINE" : p.id === room.hostId
             ? "HOST"
-            : "BEREIT";
+            : "ONLINE";
         party.portrait(label,p.id);
         el.append(label);
         const team = TEAMS.find((t) => t.id === p.teamId);
@@ -871,11 +878,11 @@ function refreshRoom() {
       }),
     );
     $("playBtn").disabled =
-      room.hostId !== localId || (!!match && match.phase !== "finished");
-    $("playBtn").innerHTML =
+      room.hostId !== localId || room.players.length < 2 || (!!match && match.phase !== "finished");
+    $("playBtn").textContent =
       room.hostId !== localId
-        ? watching ? "ZUSCHAUER" : "WARTE AUF HOST"
-        : match && match.phase !== "finished" ? "KAMPF LÄUFT" : "KAMPF STARTEN <span>↗</span>";
+        ? watching ? "ZUSCHAUER" : "Warte auf den Host"
+        : match && match.phase !== "finished" ? "KAMPF LÄUFT" : "Runde starten";
     $("startNote").textContent =
       room.hostId === localId
         ? "DU STARTEST DEN KAMPF FÜR ALLE"

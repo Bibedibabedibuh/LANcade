@@ -36,13 +36,64 @@ async function player(url,name){
   await page.waitForSelector('#roomLoad',{state:'hidden'})
   return page
 }
+async function rematch(host,h){
+  if(await h.isVisible('#skipReport'))await h.click('#skipReport')
+  await h.waitForSelector('#finishReport:visible, #again:visible')
+  if(await h.isVisible('#finishReport'))await h.click('#finishReport')
+  await h.waitForSelector('#again:visible',{timeout:20000})
+  await h.click('#again')
+  await host.waitForSelector('#readyToggle[aria-pressed=false]')
+  await h.waitForSelector('#start:disabled')
+}
+async function solo(host){
+  const h=host.frames()[1],viewport=host.viewportSize()
+  await h.waitForSelector('[data-bot-action=add]:enabled')
+  assert(await h.isDisabled('#start'))
+  await host.setViewportSize({width:390,height:844})
+  await h.click('[data-bot-action=fill]')
+  await h.waitForSelector('[data-bot-action=add]:disabled')
+  assert.equal(await h.locator('.seat:not(.empty)').count(),12)
+  assert(await h.evaluate(()=>document.querySelector('#setup').scrollWidth<=document.querySelector('#setup').clientWidth+1))
+  for(let i=10;i>=0;i--){
+    await h.click('[data-bot-action=remove]')
+    await h.waitForFunction(count=>document.querySelector('.lc-bot-count b').textContent===String(count),i)
+  }
+  assert(await h.isDisabled('[data-bot-action=remove]'))
+  await host.setViewportSize(viewport)
+  await h.click('[data-bot-action=add]')
+  await h.waitForSelector('.seat:not(.me) small')
+  assert.equal(await h.textContent('.seat:not(.me) small'),'BOT')
+  assert(await h.isHidden('#bot'))
+  assert(await h.isDisabled('#start'))
+  await readyAll(host)
+  assert.equal(await host.textContent('#readyCount'),'1 / 1')
+  // The host can be ready alone, but the banner must still say a rival is missing.
+  await h.click('[data-bot-action=remove]')
+  await h.waitForSelector('#start:disabled')
+  await host.locator('#readyHint').filter({hasText:'Bot'}).waitFor()
+  await h.click('[data-bot-action=add]')
+  await host.locator('#readyHint').filter({hasText:'Du kannst starten'}).waitFor()
+  await h.click('#start')
+  await h.waitForSelector('#pull:enabled')
+  // Let the opponent win on its own. The old balancing bot would wait forever.
+  await h.waitForSelector('#results:visible')
+  assert.equal(await h.textContent('#hits'),'0')
+  assert.deepEqual((await h.locator('#scoreLeft,#scoreRight').allTextContents()).map(Number).sort((a,b)=>a-b),[0,18])
+  await rematch(host,h)
+  await h.click('[data-bot-action=remove]')
+  await h.waitForSelector('.seat.empty')
+  assert(await h.isDisabled('#start'))
+  console.log('PASS Tauziehen solo, fill and remove on mobile, independent bot victory and rematch')
+}
 async function run(){
   const url=await address
   browser=await chromium.launch({channel:'chrome',headless:true})
   const host=await player(url)
+  await solo(host)
   const [phone,third]=await Promise.all([player(url,'Blau'),player(url,'Lena')])
   const h=host.frames()[1],m=phone.frames()[1]
   await h.waitForSelector('#bot:visible')
+  assert(await m.isHidden('#botControls'))
   assert.equal(await h.locator('.seat').count(),4)
   assert.equal(await m.locator('.seat.me strong').textContent(),'Blau')
   assert.equal(await phone.textContent('#readyToggle'),'Ready')
@@ -77,13 +128,7 @@ async function run(){
   }
   await h.waitForSelector('#results:visible')
   assert(+await h.textContent('#hits')>=18)
-  if(await h.isVisible('#skipReport'))await h.click('#skipReport')
-  await h.waitForSelector('#finishReport:visible, #again:visible')
-  if(await h.isVisible('#finishReport'))await h.click('#finishReport')
-  await h.waitForSelector('#again:visible',{timeout:20000})
-  await h.click('#again')
-  await host.waitForSelector('#readyToggle[aria-pressed=false]')
-  await h.waitForSelector('#start:disabled')
+  await rematch(host,h)
   assert.equal(await host.textContent('#readyCount'),'0 / 3')
   assert.deepEqual(errors.slice(0,3),[])
   console.log('PASS Tauziehen, English phone, German host, bot, tap, remap, key repeat, win, rematch')

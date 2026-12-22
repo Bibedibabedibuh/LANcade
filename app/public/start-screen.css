@@ -333,6 +333,48 @@ body.lc-pre[data-ui=jetoni] #body.lc-setup .catch-setting{grid-row:5}
 body.lc-pre[data-ui=jetoni] #body.lc-setup #waiting{grid-row:2}
 body.lc-pre[data-ui=jetoni] #body.lc-setup :is(#lobby,#start,#training,#manage,#practice,p){grid-row:auto;grid-column:1/-1}
 body.lc-pre[data-ui=jetoni] #body.lc-setup:has(.settings)>p{grid-row:6}
+
+/* Bot controls live in the room so native difficulty and gamepad bindings
+   continue to work. Give the same three actions a full row, even on touch. */
+body.lc-ui[data-ui] .lc-config :is(#bots,#botTools,#botSetup,#botControls):has(.lc-bots):not([hidden]),
+body.lc-ui[data-ui] .lc-config #bots .line:has(.lc-bots),
+body.lc-ui[data-ui=castle] #hall footer:has(.lc-bots){
+  display:flex;flex-flow:row wrap;align-items:center;gap:7px;min-width:0;height:auto
+}
+body.lc-ui[data-ui] .lc-config #bots:has(.lc-bots)>.line{width:100%;min-width:0}
+body.lc-ui[data-ui] .lc-config :is(#bots,#botTools,#botSetup,#botControls):has(.lc-bots) :is(.lc-bots,select){
+  flex:0 0 auto;width:100%
+}
+body.lc-ui[data-ui] .lc-config .lc-bots[hidden]{display:none}
+body.lc-ui[data-ui] .lc-config .lc-bot-level{
+  color:var(--lc-muted);font:600 15px var(--lc-body);margin:0;white-space:nowrap
+}
+body.lc-ui[data-ui] .lc-config .lc-bot-level+select{
+  flex:1 1 88px;width:auto;min-width:88px
+}
+body.lc-ui[data-ui] .lc-config .lc-bots:not([hidden]){
+  display:flex;flex-flow:row wrap;gap:6px;align-items:center;width:100%;max-width:100%;
+  min-width:0;flex:0 0 auto;grid-column:1/-1;min-height:44px;
+  padding:6px;border:1px solid #7991be52;border-radius:12px;background:#0b1528b8;
+}
+body.lc-ui[data-ui] .lc-config .lc-bot-count{
+  display:flex;align-items:center;gap:5px;padding:0 4px;color:#c5d6ec;
+  font:700 14px var(--lc-body);font-variant-numeric:tabular-nums;white-space:nowrap
+}
+body.lc-ui[data-ui] .lc-config .lc-bot-count b{color:var(--lc-mint);font-size:16px}
+body.lc-ui[data-ui] .lc-config .lc-bots button:is([data-bot-action],#add,#bot){
+  position:static;inset:auto;flex:1 0 auto;min-width:0;width:auto;height:auto;min-height:40px;
+  margin:0;padding:7px 9px;border-radius:8px;white-space:nowrap;letter-spacing:normal;
+  font:700 15px/1.15 var(--lc-body);text-shadow:none;text-transform:none;
+  background:#243453;color:#f1f5ff;border:1px solid #859fc253;box-shadow:none
+}
+body.lc-ui[data-ui] .lc-config .lc-bots button:is([data-bot-action],#add,#bot)[data-bot-action=add]{
+  color:#081c28;background:var(--lc-mint);border-color:var(--lc-mint)
+}
+body.lc-ui[data-ui] .lc-config .lc-bots button:disabled{opacity:.5;cursor:default}
+@media(pointer:coarse){
+  body.lc-ui[data-ui] .lc-config .lc-bots button:is([data-bot-action],#add,#bot){min-height:44px}
+}
 @media(max-width:1100px){
   body.lc-pre[data-ui=brickstorm] #menu #setup #room{padding-left:0;border-left:0}
   body.lc-pre[data-ui=jetoni] #body.lc-setup:has(.settings)>p,body.lc-pre[data-ui=jetoni] #body.lc-setup .catch-setting{grid-row:auto}

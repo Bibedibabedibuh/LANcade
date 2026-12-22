@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 // These games always return to setup before they can start another match.
-const setupFirst=new Set(['brickstorm','castle','galaxy','jetoni','kart95','panic','tauziehen','thronewars']);
+const setupFirst=new Set(['brickstorm','castle','galaxy','jetoni','kart95','motocross','panic','tauziehen','thronewars']);
 
 export function createReadiness(game,session){
   // Votes belong to a particular game connection. Replacing a tab, leaving

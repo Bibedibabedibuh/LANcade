@@ -7,6 +7,7 @@
     rtminigolf:[['results'],['setup'],['watchBar']],
     tauziehen:[['setup','header']],
     cableclash:[['results'],['menu']],
+    motocross:[['setup','header']],
     jetpackjumble:[['setup','header']],
     hoehenrausch:[['setup','header']],
     galaxy:[['results','header .tools,#race'],['hangar','header .tools']],

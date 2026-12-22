@@ -50,7 +50,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       while(clients.size+bots.length<max){
         let n=1
         while(bots.some(b=>b.id==='cpu-'+n))n++
-        bots.push({id:'cpu-'+n,name:'KI '+n,level:msg.level,avatar:n%5})
+        bots.push({id:'cpu-'+n,name:'Bot '+n,level:msg.level,avatar:n%5})
       }
     }
   }

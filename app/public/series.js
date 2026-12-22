@@ -4,6 +4,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
   const root=$('#series')
   const cover={kickring:'kickArt',dagebaem:'fightArt',jetoni:'jetoniArt',galopp:'galoppArt',aimgott:'aimgottArt',galaxy:'galaxyArt',panic:'panicArt',brickstorm:'brickArt',toyboxtnt:'toyboxtntArt'}
   cover.triggerfriends='triggerArt'
+  cover.motocross='motocrossArt'
   cover.jetpackjumble='jetpackjumbleArt'
   cover.hoehenrausch='pogoArt'
   cover.rohrkrepierer='rohrArt'
@@ -257,9 +258,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
           confirmChoice('Ohne alle starten?',waiting.map(p=>p.name).join(', ')+' – noch keine Prio gewählt. Ein Einstieg ist in der nächsten Pause möglich.','Jetzt starten',go)
         else go()
       },'planPrimary','play')
-      const needsGuest=id==='tauziehen'&&!s.players.some(p=>p.id!==user.id&&!p.inactive&&present(p.id))
-      btn.id='seriesStart';btn.disabled=!own||needsGuest
-      if(needsGuest)info.append(node('p','note','Gib ihm Tauziehen braucht mindestens zwei aktive Spieler.'))
+      btn.id='seriesStart';btn.disabled=!own
       actions.append(btn)
     }else if(!user.host&&own&&(picking||pause))actions.append(node('span','gain','Warte auf den Host …'))
     if(!user.host&&picking&&own)actions.append(button('Aussetzen',()=>command('pick',{priority:null})))

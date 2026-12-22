@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {levels,animals,finale,directionOf,DX,DY,timeLabel} from './rules.js'
 import {items,curses,useMode} from './items.js'
@@ -67,12 +68,13 @@ function lobby(){
   const n=state.players.length
   $('count').textContent=n+' / 12'
   $('botSetup').hidden=!host()
-  $('add').disabled=$('fill').disabled=n===12
+  rosterBots($('add'),{host:host(),players:state.players,isBot:p=>p.level!=null,
+    remove:id=>send({type:'remove',id}),fill:$('fill')})
   $('switches').disabled=!host()
   $('switches').checked=state.switches
   $('start').hidden=!host()
   $('start').disabled=state.players.filter(p=>p.online).length<2
-  $('wait').textContent=host()?$('start').disabled?'Füge eine KI hinzu oder warte auf einen Gast.':'':party.watching?'Du schaust zu.':'Der Host startet die Partie.'
+  $('wait').textContent=host()?$('start').disabled?'Lade jemanden ein oder füge einen Bot hinzu.':'':party.watching?'Du schaust zu.':'Warte auf den Host'
   $('players').replaceChildren()
   for(const p of state.players){
     const row=document.createElement('div'),b=document.createElement('b')

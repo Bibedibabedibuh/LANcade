@@ -1,4 +1,5 @@
 import {gameReport,statistics} from '../ceremony.js'
+import {botControls} from '../bot-controls.js'
 const podium=gameReport('Kickring')
 import { hypot, clamp, sizes, obstacleTypes, TEAM_SIZE, TACKLE_STUN_MS, MAX_TEAMS, colors, mult } from './game.js'
 import { $, scene, me, setFrame, playEvents } from './render.js'
@@ -131,7 +132,6 @@ buttonRow($('size'),sizes.map((s,i)=>[i,s]),'size')
 buttonRow($('obstacles'),obstacleTypes.map((s,i)=>[i,s]),'obstacles')
 ;['Freie Laufwege','Feste Hindernisse lenken Schüsse ab','Verstärkte Abpraller für Ball und Spieler'].forEach((v,i)=>$('obstacles').children[i].title=v)
 buttonRow($('ballCount'),[1,2,3].map(n=>[n,n]),'ballCount')
-$('plus').onclick=()=>send({num:scene.num+1});$('minus').onclick=()=>send({num:scene.num-1})
 $('start').onclick=()=>{if(host)send({type:'start'})}
 $('back').onclick=()=>send({type:'lobby'})
 $('pause').innerHTML=icon('pause')
@@ -183,7 +183,7 @@ function receive(s){
  setFrame(s,id,start||!s.p)
  if(s.end){
   setRanks(false)
-  const rows=s.teams.map((t,k)=>({...t,id:k,icon:()=>portrait(k),own:k===me,hint:t.id===-1?'KI':'',
+  const rows=s.teams.map((t,k)=>({...t,id:k,icon:()=>portrait(k),own:k===me,hint:t.id===-1?'Bot':'',
     rank:1+s.teams.filter(other=>other.pts>t.pts).length,
     values:[t.goals,t.saves,t.pts],detail:t.goals+' Tore · '+t.hits+' Checks · '+t.saves+' Rettungen'
   })).sort((a,b)=>a.rank-b.rank)
@@ -204,7 +204,7 @@ function receive(s){
   document.body.classList.toggle('playing',live);$('lobby').hidden=live;$('hud').hidden=!live
   document.body.classList.toggle('paused',!!s.paused)
   document.body.classList.toggle('watching',live&&me<0)
-  $('count').hidden=live;$('overlay').hidden=!s.paused||s.end
+  $('overlay').hidden=!s.paused||s.end
   $('mode').innerHTML=icon('flag',17)+'Alle gegen alle'
   for(let button of [$('pause'),$('touchPause')]){
    button.hidden=!host||!live||!!s.end||s.paused;button.disabled=button.hidden
@@ -220,15 +220,22 @@ function receive(s){
  }
  if(!live){
   $('lobby').classList.toggle('dense',s.num>5)
-  $('amount').textContent=s.num+' Teams';$('minus').disabled=!host||s.num==2||s.teams.at(-1).id!=-1;$('plus').disabled=!host||s.num>=MAX_TEAMS
-  $('humans').textContent=s.teams.filter(t=>t.id>=0).length+' / '+s.num+' besetzt'
+  const humans=s.teams.filter(t=>t.id>=0).length,controls=$('botControls')
+  botControls(controls,{host,count:s.num-humans,limit:MAX_TEAMS-humans,min:humans===1?1:0,
+   onChange:action=>send({type:'bot',action})})
+  if(host){
+   controls.querySelector('[data-bot-action=add]').id='plus'
+   controls.querySelector('[data-bot-action=remove]').id='minus'
+  }
+  $('amount').textContent=s.num+' Teams'
+  $('humans').textContent=humans+' / '+s.num+' besetzt'
   let last=document.activeElement,editing=last?.id=='nick'
   if(!editing)$('roster').replaceChildren(...s.teams.map((t,k)=>row(t,k,false)))
   for(let field of ['size','obstacles','ballCount','minutes','stunMs'])for(let b of $(field).children){
    let active=Number(b.dataset.value)==s[field==='minutes'?'sec':field]
    b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));b.disabled=!host
   }
-  $('start').innerHTML=host?icon('play')+'Anpfiff':'Warte auf Anpfiff';$('start').disabled=!host
+  $('start').textContent=host?'Runde starten':'Warte auf den Host';$('start').disabled=!host
   return
  }
  playEvents(audioFX)
@@ -317,14 +324,14 @@ function showPad(active){
 window.addEventListener('keydown',()=>showPad(false))
 window.addEventListener('pointerdown',()=>showPad(false))
 function setupPad(dx,dy){
- const groups=['count','ballCount','size','obstacles','stunMs','minutes'].map($)
+ const groups=['botControls','ballCount','size','obstacles','stunMs','minutes'].map($)
  let index=groups.indexOf(selection)
  if(index<0)index=dy<0?groups.length-1:0
  else index=(index+dy+groups.length)%groups.length
  const group=groups[index]
  highlight(group)
  if(!dx)return
- if(group.id==='count')$(dx>0?'plus':'minus').click()
+ if(group.id==='botControls')$(dx>0?'plus':'minus').click()
  else{
   const buttons=[...group.children]
   buttons[buttons.indexOf(group.querySelector('.active'))+dx]?.click()

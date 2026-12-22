@@ -1,7 +1,8 @@
 // One server-owned platform per party. Times from the server clock are in
 // milliseconds; integration uses seconds. The client supplies intentions only.
 const EDGE=40, GAP=60, GRAVITY=1650, IMPACT_MS=260
-const actions=new Set(['push','punch','burp','fart','throw'])
+const actions=new Set(['push','punch','burp','fart','throw','beer','water'])
+const CRAWL=6
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
 
 function player(id,x,face){
@@ -53,6 +54,8 @@ export class Brawl {
   width=1120
   actors=new Map()
   dirty=false
+  beers=0
+  nextDrink=0
   item={x:560,y:16,owner:null,flight:false,angle:0}
 
   sync(users){
@@ -67,6 +70,7 @@ export class Brawl {
     }
     const actors=[...this.actors.values()]
     const fresh=!actors.length
+    if(fresh)this.beers=this.nextDrink=0
     for(const id of active)if(!this.actors.has(id)){
       const x=fresh?width/2+(actors.length-(active.size-1)/2)*86:spawnX(actors,width)
       const p=player(id,x,x>width/2?-1:1)
@@ -92,6 +96,20 @@ export class Brawl {
     if(dir===undefined&&!jump&&!attack)return false
     if(dir!==undefined){p.dir=dir;p.moveUntil=now+450}
     if(now<p.hitUntil)return true
+    // One round for the entire platform. A cooldown shared by all players
+    // also prevents two simultaneous taps from buying duplicate rounds.
+    if(attack==='beer'||attack==='water'){
+      const water=attack==='water'
+      if(now<this.nextDrink||water!==(this.beers===CRAWL))return true
+      this.beers=water?0:this.beers+1
+      this.nextDrink=now+(this.beers===CRAWL?6000:1600)
+      if(this.beers===CRAWL){
+        for(const actor of this.actors.values())actor.y=actor.vy=0
+        separate([...this.actors.values()],this.width)
+      }
+      this.dirty=true
+      return true
+    }
     // Count individual taps even during the normal two-second emote cooldown.
     // Only the server can trigger the effect. It never deals damage or knockback.
     if(attack==='fart'&&now>=p.nextBlast){
@@ -108,7 +126,7 @@ export class Brawl {
         return true
       }
     }
-    if(jump&&!p.y&&!p.vy)p.vy=400
+    if(jump&&this.beers<CRAWL&&!p.y&&!p.vy)p.vy=400
     if(!attack||now<p.actUntil||now<p.actionAt)return true
     const emote=attack==='burp'||attack==='fart'
     if(emote&&now<p.emoteAt)return true
@@ -125,7 +143,7 @@ export class Brawl {
     }
     p.face=dirNow||(!emote&&nearest&&Math.sign(nearest.x-p.x))||p.face
     p.act=pickup?'pickup':attack
-    p.actUntil=now+(emote?700:attack==='throw'&&!pickup?280:240)
+    p.actUntil=now+(emote?700:attack==='push'?420:attack==='throw'&&!pickup?280:240)
     p.seq++
     this.dirty=true
     if(emote){
@@ -159,7 +177,8 @@ export class Brawl {
     p.safeUntil=now+850
     p.seq++
     p.knock=p.knockLeft=dir*(kind==='push'?104:kind==='throw'?78:55)
-    if(kind!=='push'&&!p.y)p.vy=190
+    if(kind!=='push'&&!p.y&&this.beers<CRAWL)p.vy=190
+    if(kind==='push')p.face=-dir
     p.walk=false
   }
 
@@ -171,7 +190,7 @@ export class Brawl {
   carry(){
     const p=this.actors.get(this.item.owner)
     this.item.x=p.x+p.face*23
-    this.item.y=p.y+32
+    this.item.y=p.y+(this.beers===CRAWL?20:32)
   }
 
   fly(dt,now){
@@ -194,6 +213,7 @@ export class Brawl {
     this.dirty=false
     if(!this.actors.size)return changed
     if(!Number.isFinite(dt)||dt<=0||!Number.isFinite(now))return changed
+    if(this.nextDrink&&now>=this.nextDrink){this.nextDrink=0;changed=true}
     dt=Math.min(.06,dt)
     const actors=[...this.actors.values()]
     let moving=false
@@ -204,13 +224,16 @@ export class Brawl {
       if(p.hit){
         // Ease the knockback to a stop, independent of how fast inputs arrive.
         const remaining=clamp((p.hitUntil-now)/IMPACT_MS,0,1)
-        const next=p.knock*remaining*remaining
+        // Give the palms time to reach the target before the shove peaks.
+        const t=p.hit==='push'?Math.min(1,remaining*1.24):remaining
+        const next=p.knock*t*t
         p.x+=p.knockLeft-next
         p.knockLeft=next
         if(!remaining){p.hit='';changed=true}
       }else if(dir){
         if(p.face!==dir&&!p.act){p.face=dir;changed=true}
-        p.x+=260*dir*dt
+        const speed=this.beers===CRAWL?83:260+this.beers*(13*Math.sin(now*.008)-9)
+        p.x+=speed*dir*dt
       }
       p.x=clamp(p.x,EDGE,this.width-EDGE)
       if(p.y||p.vy){
@@ -239,7 +262,7 @@ export class Brawl {
 
   frame(){
     const {x,y,owner,flight,angle}=this.item
-    return {type:'brawl',width:this.width,
+    return {type:'brawl',width:this.width,beers:this.beers,drinkCooling:!!this.nextDrink,
       item:{x:Math.round(x),y:Math.round(y),owner,flight,angle:+angle.toFixed(2)},
       players:Array.from(this.actors.values(),p=>({
         id:p.id,x:Math.round(p.x),y:Math.round(p.y),face:p.face,walk:p.walk,act:p.act,seq:p.seq,hit:p.hit

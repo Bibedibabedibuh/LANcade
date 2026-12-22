@@ -12,16 +12,20 @@
       aimU:['Nach oben zielen','ArrowUp'],aimL:['Nach links zielen','ArrowLeft'],aimD:['Nach unten zielen','ArrowDown'],aimR:['Nach rechts zielen','ArrowRight'],
       fire:['Feuern','Mouse0','Space'],combo:['Wechseln / Rutschen','Mouse2','KeyE'],swap:['Waffe wechseln','KeyQ'],slide:['Rutschen','ShiftLeft'],
       lock:['Zielrichtung feststellen','KeyF'],reload:['Nachladen','KeyR'],ranks:['Rangliste','Tab']},
+    motocross:{gas:['Gas','KeyW','ArrowUp'],brake:['Bremse','KeyS','ArrowDown'],back:['Zurücklehnen','KeyA','ArrowLeft'],forward:['Vorlehnen','KeyD','ArrowRight'],ranks:['Rangliste','Tab']},
     jetpackjumble:{thrust:['Schub halten','Space','ArrowUp'],ranks:['Rangliste','Tab']},
-    jetpackjumbleMenu:{start:['Rennen starten','KeyS'],add:['KI hinzufügen','KeyB']},
+    motocrossMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
+    jetpackjumbleMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
+    motocrossWatch:{left:['Zurück','ArrowLeft','KeyA'],right:['Weiter','ArrowRight','KeyD']},
     jetpackjumbleWatch:{left:['Zurück','ArrowLeft','KeyA'],right:['Weiter','ArrowRight','KeyD'],ranks:['Rangliste','Tab']},
+    motocrossReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Startplätze','KeyR'],back:['Zurück','KeyB'],skip:['Plätze überspringen','KeyF'],end:['Endstand','KeyE']},
     jetpackjumbleReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
     rohrkrepierer:{left:['Fahren links','KeyA'],right:['Fahren rechts','KeyD'],aimL:['Rohr gegen Uhrzeigersinn','ArrowLeft'],aimR:['Rohr im Uhrzeigersinn','ArrowRight'],
       more:['Mehr Kraft','KeyW','ArrowUp'],less:['Weniger Kraft','KeyS','ArrowDown'],fire:['Laden und feuern','Mouse0','KeyJ'],shield:['Druckschild','Mouse2','KeyK'],
       prev:['Vorige Waffe','KeyQ'],next:['Nächste Waffe','KeyE'],ranks:['Rangliste','Tab'],
       home:['Panzer zentrieren','KeyC'],fit:['Gesamte Karte','KeyF'],tanks:['Alle Panzer zeigen','Mouse1'],
       ...Object.fromEntries(['Kesselbolzen','Maulwurf','Drilling','Pfuschfix','Zusatzwaffe'].map((name,i)=>['w'+i,[name,'Digit'+(i+1)]]))},
-    rohrkrepiererMenu:{start:['Starten / Weiter','KeyS'],add:['KI hinzufügen','KeyB'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
+    rohrkrepiererMenu:{start:['Starten / Weiter','KeyS'],add:['Bot hinzufügen','KeyB'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
     rohrkrepiererWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab'],home:['Panzer zentrieren','KeyC'],fit:['Gesamte Karte','KeyF'],tanks:['Alle Panzer zeigen','Mouse1']},
     rtminigolf:{left:['Nach links drehen','KeyA','ArrowLeft'],right:['Nach rechts drehen','KeyD','ArrowRight'],
       place:['Ball versetzen (halten)','KeyF'],
@@ -31,12 +35,12 @@
     tauziehenMenu:{start:['Runde starten','KeyS']},
     tauziehenReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Neue Teams','KeyR'],back:['Zurück','KeyB'],skip:['Plätze überspringen','KeyF'],end:['Endstand','KeyE']},
     jumpprix:{left:directions.left,right:directions.right,jump:['Springen','Space','KeyW'],use:['Item einsetzen','KeyE','KeyJ'],ranks:['Rangliste','Tab']},
-    jumpprixMenu:{start:['Rennen starten','KeyS'],add:['KI hinzufügen','KeyB']},
+    jumpprixMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
     jumpprixWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab']},
     jumpprixReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
     cableclash:{...directions,ranks:['Rangliste','KeyR']},
     hoehenrausch:{jump:['Supersprung','Space'],action:['Aktion','KeyE'],left:directions.left,right:directions.right,ranks:['Rangliste','Tab']},
-    hoehenrauschMenu:{start:['Rennen starten','KeyS'],add:['KI hinzufügen','KeyB']},
+    hoehenrauschMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
     hoehenrauschWatch:{left:['Zurück','ArrowLeft','KeyA'],right:['Weiter','ArrowRight','KeyD'],ranks:['Rangliste','Tab']},
     hoehenrauschReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
     toyboxtnt:{...directions,bomb:['Bombe legen','Space'],use:['Extra einsetzen','KeyE'],ranks:['Rangliste','Tab']},
@@ -57,7 +61,7 @@
       nova:['Superwaffe','Space'],upgrade:['Upgrade aktivieren','Enter'],sabotage:['Sabotage','Backspace'],target:['Ziel wechseln','KeyQ']},
     lobby:{left:['Nach links','KeyA','ArrowLeft'],right:['Nach rechts','KeyD','ArrowRight'],
       jump:['Springen','Space','ArrowUp'],punch:['Faustschlag','KeyJ'],push:['Schubsen','KeyK'],
-      throw:['Aufheben / Werfen','KeyE'],burp:['Rülpsen','KeyB'],fart:['Furzen','KeyF']},
+      throw:['Aufheben / Werfen','KeyE'],burp:['Rülpsen','KeyB'],fart:['Furzen','KeyF'],beer:['Bier ausgeben','KeyG']},
     aimgott:{...directions,shoot:['Schießen','Space'],zoom:['AWP-Zoom','KeyZ']},
     galopp:{crop:['Gerte im Takt','Space'],left:['Jockey links','KeyA','ArrowLeft'],right:['Jockey rechts','KeyD','ArrowRight'],
       jump:['Über die Hürde','KeyW','ArrowUp']},
@@ -92,17 +96,21 @@
     triggerfriends:{...padDirections,aimL:['Nach links zielen','Pad36'],aimR:['Nach rechts zielen','Pad37'],aimU:['Nach oben zielen','Pad38'],aimD:['Nach unten zielen','Pad39'],
       fire:['Feuern','Pad7'],combo:['Wechseln / Rutschen','Pad5'],swap:['Waffe wechseln','Pad3'],slide:['Rutschen','Pad4'],
       lock:['Zielrichtung feststellen','Pad6'],reload:['Nachladen','Pad2'],ranks:['Rangliste','Pad8']},
-    triggerfriendsMenu:{...menuNavigation,add:['KI hinzufügen','Pad3'],stats:['Statistik','Pad2']},
+    triggerfriendsMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3'],stats:['Statistik','Pad2']},
+    motocross:{gas:['Gas','Pad7','Pad0'],brake:['Bremse','Pad6','Pad2'],back:['Zurücklehnen','Pad14','Pad32'],forward:['Vorlehnen','Pad15','Pad33'],ranks:['Rangliste','Pad3']},
     jetpackjumble:{thrust:['Schub halten','Pad0','Pad7'],ranks:['Rangliste','Pad3']},
-    jetpackjumbleMenu:{...menuNavigation,add:['KI hinzufügen','Pad3']},
+    motocrossMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
+    jetpackjumbleMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
+    motocrossWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5']},
     jetpackjumbleWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad3']},
+    motocrossReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Startplätze','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     jetpackjumbleReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     rohrkrepierer:{left:['Fahren links','Pad32','Pad14'],right:['Fahren rechts','Pad33','Pad15'],
       aimL:['Rohr nach links','Pad36'],aimR:['Rohr nach rechts','Pad37'],aimU:['Rohr nach oben','Pad38'],aimD:['Rohr nach unten','Pad39'],
       more:['Mehr Kraft','Pad12'],less:['Weniger Kraft','Pad13'],fire:['Laden und feuern','Pad7'],shield:['Druckschild','Pad2'],
       home:['Panzer zentrieren','Pad1'],fit:['Gesamte Karte','Pad3'],
       prev:['Vorige Waffe','Pad4'],next:['Nächste Waffe','Pad5'],ranks:['Rangliste','Pad8']},
-    rohrkrepiererMenu:{...menuNavigation,add:['KI hinzufügen','Pad3']},
+    rohrkrepiererMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     rohrkrepiererWatch:{left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8'],home:['Panzer zentrieren','Pad1'],fit:['Gesamte Karte','Pad3']},
     rtminigolf:{...padDirections,shot:['Schlagen','Pad0'],cancel:['Abbrechen','Pad1'],
       place:['Ball versetzen (halten)','Pad3'],
@@ -112,17 +120,17 @@
     tauziehenMenu:menuNavigation,
     tauziehenReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Neue Teams','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     jumpprix:{left:padDirections.left,right:padDirections.right,jump:['Springen','Pad0'],use:['Item einsetzen','Pad2'],ranks:['Rangliste','Pad3']},
-    jumpprixMenu:{...menuNavigation,add:['KI hinzufügen','Pad3']},
+    jumpprixMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     jumpprixWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad3']},
     jumpprixReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     cableclash:{...padDirections,ranks:['Rangliste','Pad3']},
     cableclashMenu:menuNavigation,
     hoehenrausch:{jump:['Supersprung','Pad0'],action:['Aktion','Pad2'],left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8']},
-    hoehenrauschMenu:{...menuNavigation,add:['KI hinzufügen','Pad3']},
+    hoehenrauschMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     hoehenrauschWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad8']},
     hoehenrauschReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     toyboxtnt:{...padDirections,bomb:['Bombe legen','Pad0'],use:['Extra einsetzen','Pad2'],ranks:['Rangliste','Pad8']},
-    toyboxtntMenu:{...menuNavigation,add:['KI hinzufügen','Pad3'],stats:['Statistik','Pad2']},
+    toyboxtntMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3'],stats:['Statistik','Pad2']},
     castleMenu:menuNavigation,thronewarsMenu:menuNavigation,galaxyMenu:menuNavigation,
     galaxy:{
       up:['Nach oben','Pad34'],left:['Nach links','Pad32'],down:['Nach unten','Pad35'],right:['Nach rechts','Pad33'],
@@ -134,8 +142,8 @@
       slower:['Empfindlichkeit senken','Pad14'],faster:['Empfindlichkeit erhöhen','Pad15']
     },
     aimgottMenu:{
-      left:['Team CT','Pad14'],right:['Team T','Pad15'],up:['Vorherige KI-Stufe','Pad12'],down:['Nächste KI-Stufe','Pad13'],
-      teams:['Teammodus','Pad10'],addBot:['KI hinzufügen','Pad2'],removeBot:['KI entfernen','Pad3'],start:['Spiel starten','Pad9'],
+      left:['Team CT','Pad14'],right:['Team T','Pad15'],up:['Vorherige Bot-Stärke','Pad12'],down:['Nächste Bot-Stärke','Pad13'],
+      teams:['Teammodus','Pad10'],addBot:['Bot hinzufügen','Pad2'],removeBot:['Bot entfernen','Pad3'],start:['Runde starten','Pad9'],
       slower:['Empfindlichkeit senken','Pad4'],faster:['Empfindlichkeit erhöhen','Pad5'],
       shoot:['Fadenkreuz zentrieren','Pad0','Pad7'],map:['Karte wechseln','Pad1'],mode:['Spielmodus wechseln','Pad6'],
       rules:['Eigene Regeln öffnen oder übernehmen','Pad11'],
@@ -150,8 +158,8 @@
       left:['Jockey links','Pad4','Pad14'],right:['Jockey rechts','Pad5','Pad15']
     },
     galoppMenu:{
-      crop:['Taktprobe','Pad0'],jump:['KI entfernen','Pad1'],addBot:['KI hinzufügen','Pad3'],
-      left:['Vorherige KI-Stufe','Pad4','Pad14'],right:['Nächste KI-Stufe','Pad5','Pad15'],start:['Rennen starten','Pad9']
+      crop:['Taktprobe','Pad0'],jump:['Bot entfernen','Pad1'],addBot:['Bot hinzufügen','Pad3'],
+      left:['Vorherige Bot-Stärke','Pad4','Pad14'],right:['Nächste Bot-Stärke','Pad5','Pad15'],start:['Runde starten','Pad9']
     },
     galoppWatch:{left:['Vorheriger Reiter','Pad4','Pad14'],right:['Nächster Reiter','Pad5','Pad15'],
       ranks:['Rangliste ein / aus','Pad3'],up:['Rangliste nach oben','Pad12','Pad34'],down:['Rangliste nach unten','Pad13','Pad35']},
@@ -165,7 +173,7 @@
       up:['Bestätigen','Pad0'],ccw:['Dialog schließen','Pad1'],start:['Runde starten','Pad9']
     },
     brickstormWatch:{
-      up:['Ansicht wechseln','Pad0'],hold:['KI-Vorlauf','Pad2'],start:['Regeln öffnen','Pad9'],
+      up:['Ansicht wechseln','Pad0'],hold:['Bot-Vorlauf','Pad2'],start:['Regeln öffnen','Pad9'],
       left:['Vorheriges Spielfeld','Pad14','Pad32'],right:['Nächstes Spielfeld','Pad15','Pad33']
     },
     kickringWatch:{ranks:['Rangliste','Pad3']},
@@ -179,7 +187,7 @@
     },
     panicWatch:{
       left:['Vorheriges Spielfeld','Pad14','Pad32'],right:['Nächstes Spielfeld','Pad15','Pad33'],
-      preview:['Vergrößern','Pad0'],fast:['KI-Vorlauf','Pad3'],pause:['Pause / Weiter','Pad9'],back:['Abbruchdialog','Pad8']
+      preview:['Vergrößern','Pad0'],fast:['Bot-Vorlauf','Pad3'],pause:['Pause / Weiter','Pad9'],back:['Abbruchdialog','Pad8']
     },
     jetoni:{
       left:['Bahn nach links','Pad14','Pad32'],right:['Bahn nach rechts','Pad15','Pad33'],
@@ -205,7 +213,7 @@
       prevMode:['Vorheriger Modus','Pad4'],nextMode:['Nächster Modus','Pad5'],
       prevSize:['Kleinere Arena','Pad6'],nextSize:['Größere Arena','Pad7'],
       preview:['Spezialvorschau','Pad3'],help:['Hilfe öffnen','Pad2'],
-      close:['Hilfe schließen','Pad1'],start:['Kampf starten','Pad9']
+      close:['Hilfe schließen','Pad1'],start:['Runde starten','Pad9']
     },
     dagebaemReport:{
       nextAward:['Weiter / Endstand','Pad0'],details:['Statistik öffnen','Pad2'],
@@ -225,7 +233,7 @@
     kickringMenu:{
       up:['Vorherige Einstellung','Pad12','Pad34'],down:['Nächste Einstellung','Pad13','Pad35'],
       left:['Vorheriger Wert','Pad14','Pad32'],right:['Nächster Wert','Pad15','Pad33'],
-      start:['Anpfiff / Weiter (Host)','Pad9'],help:['Hilfe öffnen','Pad2'],close:['Hilfe schließen','Pad1'],
+      start:['Runde starten / Weiter (Host)','Pad9'],help:['Hilfe öffnen','Pad2'],close:['Hilfe schließen','Pad1'],
       ranks:['Rangliste in der Pause','Pad3'],back:['Pause · Runde abbrechen (Host)','Pad8']
     },
     kickringReport:{
@@ -244,7 +252,7 @@
       ...padDirections,
       swap:['Steine tauschen','Pad0','Pad1'],raise:['Reihe anheben','Pad4','Pad5'],
       hint:['Trainingstipp','Pad2'],pause:['Pause / Weiter','Pad9'],
-      fast:['KI vorspulen','Pad3'],back:['Abbruchdialog','Pad8']
+      fast:['Bots vorspulen','Pad3'],back:['Abbruchdialog','Pad8']
     }
   }
   const padNames=['A','B','X','Y','LB','RB','LT','RT','Zurück','Start','L3','R3','Kreuz ↑','Kreuz ↓','Kreuz ←','Kreuz →']
@@ -274,6 +282,7 @@
     jumpprix:{jumpprix:'Rennen',jumpprixMenu:'Menü',jumpprixWatch:'Zuschauen',jumpprixReport:'Siegerehrung'},
     kart95:{kart95:'Rennen',kart95Menu:'Menü',kart95Watch:'Zuschauen'},
     cableclash:{cableclash:'Spiel',cableclashMenu:'Menü & Siegerehrung'},
+    motocross:{motocross:'Rennen',motocrossMenu:'Menü',motocrossWatch:'Zuschauen',motocrossReport:'Siegerehrung'},
     jetpackjumble:{jetpackjumble:'Rennen',jetpackjumbleMenu:'Menü',jetpackjumbleWatch:'Zuschauen',jetpackjumbleReport:'Siegerehrung'},
     hoehenrausch:{hoehenrausch:'Spiel',hoehenrauschMenu:'Menü',hoehenrauschWatch:'Zuschauen',hoehenrauschReport:'Siegerehrung'},
     triggerfriends:{triggerfriends:'Spiel',triggerfriendsMenu:'Menü & Siegerehrung'},

@@ -149,7 +149,7 @@ async function test(){
   assert.equal(await list.isVisible(),false)
   await viewer.keyboard.press('l')
   await list.waitFor()
-  await list.locator('button:first-child span').filter({hasText:'KI 1'}).waitFor()
+  await list.locator('button:first-child span').filter({hasText:'Bot 1'}).waitFor()
   await check(2)
   await viewer.keyboard.press('ArrowDown')
   await check(3)

@@ -21,16 +21,31 @@ function joinPage(){
   on('enter',()=>request('join'));
   on('returnParty',()=>party.back())
 }
+const jetoniBotControls=import('../bot-controls.js')
+function renderBots(){
+  const container=$('botControls')
+  if(!container)return
+  const humans=S.players.filter(p=>!p.bot).length
+  const count=mode==='lobby'?S.players.length-humans:0
+  jetoniBotControls.then(({botControls})=>{
+    if(!container.isConnected)return
+    botControls(container,{host:host(),count,limit:12-humans,
+      onChange:action=>request({add:'addBot',remove:'removeBot',fill:'fillBots'}[action])})
+  })
+}
 function renderWaiting(players){
   const el=$('waiting')
-  const key=JSON.stringify(players.map(p=>[p.partyId,p.name,p.online]))
+  const key=JSON.stringify(players.map(p=>[p.partyId,p.name,p.online,p.bot]))
   if(el.dataset.roster===key)return
   el.dataset.roster=key
+  renderBots()
+  if($('start'))$('start').disabled=players.filter(p=>p.online).length<2
+  if($('manage'))$('manage').disabled=!players.some(p=>p.id!==0&&!p.bot)
   el.replaceChildren()
   players.forEach((p,i)=>{
     const label=document.createElement('span')
     label.textContent=p.name+(p.online?'':' (offline)')
-    party.portrait(label,p.partyId)
+    if(!p.bot)party.portrait(label,p.partyId)
     if(i)el.append(' · ')
     el.append(label)
   })
@@ -41,9 +56,10 @@ function showLobby(){
   modal('lobby',waiting?'Spieler & Runde':'Runde einrichten',
     (waiting?'<div class="card" id="waiting"></div>':'')+
     (config?'<div class="settings"><label>Rundendauer<input id="mins" type="text" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="timeHint" placeholder="20min oder 1h" value="'+durationLabel(S.minutes)+'"></label><div class="time-options"><button data-time="20min">20 min</button><button data-time="1h">1 h</button></div></div><small id="timeHint" aria-live="polite"></small>':'')+
+    (admin&&(waiting||mode==='demo'&&!S.started)?'<div id="botControls"></div>':'')+
     (config?'<div class="cash-setting"><label for="startCash">Start-Jetonis<small>1–50 pro Person</small></label><div><button id="cashLess" aria-label="Ein Jetoni weniger">−</button><input id="startCash" type="number" inputmode="numeric" min="1" max="50" step="1" value="'+S.startCash+'" required><button id="cashMore" aria-label="Ein Jetoni mehr">+</button></div></div>':'<p><b>'+roundTerms()+'</b></p>')+
     (config?'<label class="catch-setting"><input type="checkbox" id="rubberBand" '+(S.rubberBand?'checked':'')+'><span><b>Aufholhilfe</b><small>Ab 10 Jetonis Rückstand bekommst du jeden dritten Einsatz zurück, ab 20 jeden zweiten.</small></span></label>':'')+
-    (config?waiting?'<button class="full pink lc-start" id="start" '+(S.players.length<2?'disabled':'')+'>Runde starten</button><button id="manage" class="full">Plätze verwalten</button>':'<p>Der erste Beitritt beendet das Training und öffnet die Lobby.</p><button class="full pink lc-start" id="lobby">Lobby öffnen</button>':waiting?'<p>Der Host startet die Runde.</p>':mode==='run'?'<p>Neue Spieler können in der nächsten Lobby beitreten.</p>':'')+
+    (config?waiting?'<button class="full pink lc-start" id="start" '+(S.players.length<2?'disabled':'')+'>Runde starten</button><button id="manage" class="full">Plätze verwalten</button>':'<p>Der erste Beitritt beendet das Training und öffnet die Lobby.</p><button class="full pink lc-start" id="lobby">Lobby öffnen</button>':waiting?'<p>Warte auf den Host</p>':mode==='run'?'<p>Neue Spieler können in der nächsten Lobby beitreten.</p>':'')+
     (admin&&waiting&&!party.session?'<button id="practice" class="full">Training mit Bots</button>':waiting&&!admin?'<button id="leave" class="full">Zur Party-Lobby</button>':''));
   if(config && mode==='demo'){
     const training=document.createElement('button')
@@ -55,9 +71,10 @@ function showLobby(){
   }
   on('leave',()=>request('quit'));
   if(waiting)renderWaiting(S.players);
+  else renderBots();
   if(config)setupDuration();
   on('practice',()=>{
-    if(S.players.length===1)return request('demo');
+    if(S.players.every(p=>p.id===0||p.bot))return request('demo');
     modal('practice','Training starten?','<p>Die anderen Personen verlassen diese Spielrunde.</p>'+
       '<button class="full" id="back">Abbrechen</button><button class="full pink" id="confirmPractice">Training starten</button>');
     on('back',showLobby);
@@ -67,7 +84,7 @@ function showLobby(){
 }
 function manage(){
   const seats=S.players.map(p=>p.name);
-  modal('manage','Plätze freigeben',S.players.slice(1).map(p=>'<button class="full" data-kick="'+p.id+'">'+esc(p.name)+' entfernen</button>').join('')+'<button id="back" class="full">Zurück</button>');
+  modal('manage','Plätze freigeben',S.players.slice(1).filter(p=>!p.bot).map(p=>'<button class="full" data-kick="'+p.id+'">'+esc(p.name)+' entfernen</button>').join('')+'<button id="back" class="full">Zurück</button>');
   document.querySelectorAll('[data-kick]').forEach(b=>{
     const target=+b.dataset.kick;
     b.onclick=()=>request('remove',{target,name:seats[target]},showLobby)

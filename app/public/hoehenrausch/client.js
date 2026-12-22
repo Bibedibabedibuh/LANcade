@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {HZ,tower,score,charged,names,bad,goal,marks,zone,altitude,CHARGE,aids,command,ranked,fly,bounce,courseCode,decodeCourse} from './rules.js'
 import {painter,color,symbols} from './paint.js'
 import {musicBox} from './audio.js'
@@ -98,10 +99,11 @@ function menu(){
     $('course').value=state.course
   $('count').textContent=all.length+' / 12'
   $('bots').hidden=$('start').hidden=!host
-  $('add').disabled=$('fill').disabled=all.length>=12
+  rosterBots($('add'),{host,players:all,isBot:p=>p.bot!=null,
+    remove:id=>bot('remove',id),fill:$('fill')})
   $('clear').disabled=!all.some(p=>p.bot!=null)
   $('start').disabled=n<2
-  $('waiting').textContent=!host?'Warte auf den Start …':n<2?'Lade jemanden ein oder füge eine KI hinzu.':''
+  $('waiting').textContent=!host?'Warte auf den Host':n<2?'Lade jemanden ein oder füge einen Bot hinzu.':''
   const rows=all.map((p,i)=>{
     const row=element('div',''),name=element('strong',p.name+(p.online?'':' · offline'))
     row.className='person'+(p.id===id?' me':'')

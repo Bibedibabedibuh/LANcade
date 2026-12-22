@@ -51,7 +51,6 @@ body.pad-connected :is(button,select):focus{outline:2px solid var(--mint);outlin
 #cpu{display:grid;gap:8px}
 #cpuTitle{font-size:22px}
 #clearBots{font-size:14px;padding:4px 9px}
-#botTools #addBot{flex:1.35;background:#3d3471;border-color:#8574ce;color:#fff}
 #botTools{display:flex;gap:6px}
 #cpu select{font:700 15px Barlow,sans-serif;background:#191839;color:white;border:1px solid #7366bc;border-radius:9px;padding:7px;min-width:0}
 #botTools>*{flex:1}

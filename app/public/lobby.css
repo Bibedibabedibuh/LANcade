@@ -74,6 +74,8 @@ article[data-game=aimgott] .art{background:radial-gradient(ellipse at 48% 28%,#8
 article[data-game=aimgott] .art canvas{width:128%;left:auto;right:0;height:auto;max-height:100%;mask-image:linear-gradient(#000 75%,transparent)}
 article[data-game=cableclash]{--tone:#24efd7}
 article[data-game=galaxy]{--tone:#6ce4ff}
+article[data-game=motocross]{--tone:#54ffce}
+article[data-game=motocross] .art h3{--title-width:.88}
 article[data-game=jetpackjumble]{--tone:#ffce49}
 article[data-game=jetpackjumble] .art h3{--title-width:0.90}
 article[data-game=hoehenrausch]{--tone:#ffce72}
@@ -207,7 +209,7 @@ nav strong{margin-right:auto;margin-left:12px;font:700 19px var(--head);letter-s
 @media(max-width:600px),(max-height:500px){
  #readyStrip{min-height:40px;padding:3px 8px;gap:7px;font-size:13px}
  #readyToggle{min-width:82px;padding:5px 10px;min-height:34px}
- #readyStatus{flex:1}
+ #readyStatus{flex:1;white-space:normal;line-height:1.15;max-height:2.4em}
  #readyCount{padding:3px 5px}
 }
 #mouseOptions{position:absolute;top:15px;right:60px;border-radius:8px;padding:7px 14px;font-size:15px;background:#282f4e;color:var(--accent);border:1px solid #4d587d}

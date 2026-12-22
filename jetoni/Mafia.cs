@@ -47,7 +47,7 @@ partial class Game {
             target.cash-=r.loot;
             Win(players[r.from],r.loot,"heist",percentage,r.to);
         }
-        if(final||mode!="demo")return;
+        if(final)return;
         foreach(var p in players){
             if(!p.bot||p.bosses==0||p.botAttack>time||CurrentRaid(p)!=null)continue;
             var opponents=players.Where(a=>a!=p&&a.cash>0&&CurrentRaid(a)==null).ToArray();

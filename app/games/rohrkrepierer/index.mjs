@@ -62,7 +62,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
   function start(ws){
     if(closed||clients.get(host.id)?.ws!==ws||game&&(!game.done||session))return
     const roster=lineup().filter(p=>p.online)
-    if(roster.length<2)return ws.send(JSON.stringify({type:'error',message:'Mindestens zwei Plätze besetzen oder eine KI hinzufügen.'}))
+    if(roster.length<2)return ws.send(JSON.stringify({type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'}))
     show.stop()
     game=match(roster,settings,Math.floor(Math.random()*4294967296))
     round++

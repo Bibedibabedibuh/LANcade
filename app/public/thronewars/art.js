@@ -151,19 +151,32 @@ export function landscape(seed,count,patch){
       if(x>=chunk.x-150&&x<=chunk.x+406&&y>=chunk.y-130&&y<=chunk.y+322)c.chunks.delete(key)
     }
   }
-  const regions=Array.from({length:5},()=>new Path2D())
-  for(let j=0;j<(patch?patch.changed.length:n*n);j++){
-    const i=patch?patch.changed[j]:j
-    const [x,y]=project(i%n,Math.floor(i/n))
-    diamond(regions[c.ground[i]],x,y,8.7)
-    if(patch)for(const [key,chunk] of c.chunks){
-      if(x>=chunk.x-45&&x<=chunk.x+301&&y>=chunk.y-45&&y<=chunk.y+237)c.chunks.delete(key)
+  const palette=['#a5c350','#276638','#969273','#259ac1','#dac391']
+  if(!patch){
+    // A 12-castle preview has over 70,000 tiles. Project one pixel per tile
+    // in a single draw instead of tessellating thousands of overlapping paths.
+    const map=surface(n,n),ctx=map.getContext('2d')
+    for(let i=0;i<n*n;i++){
+      ctx.fillStyle=palette[c.ground[i]]
+      ctx.fillRect(i%n,Math.floor(i/n),1,1)
     }
+    g.save()
+    g.setTransform(8,4,-8,4,W/2,30)
+    g.imageSmoothingEnabled=false
+    g.drawImage(map,-.5,-.5)
+    g.restore()
+  }else{
+    // In exploration mode draw only the newly revealed tiles.
+    const regions=palette.map(()=>new Path2D())
+    for(const i of patch.changed){
+      const [x,y]=project(i%n,Math.floor(i/n))
+      diamond(regions[c.ground[i]],x,y,8.7)
+      for(const [key,chunk] of c.chunks){
+        if(x>=chunk.x-45&&x<=chunk.x+301&&y>=chunk.y-45&&y<=chunk.y+237)c.chunks.delete(key)
+      }
+    }
+    regions.forEach((path,k)=>{g.fillStyle=palette[k];g.fill(path)})
   }
-  regions.forEach((path,k)=>{
-    g.fillStyle=['#a5c350','#276638','#969273','#259ac1','#dac391'][k]
-    g.fill(path)
-  })
   // Paint tiny silhouettes once, directly onto the overview and minimap.
   for(let j=0;j<(patch?patch.changed.length:n*n);j++){
     const i=patch?patch.changed[j]:j,k=c.ground[i]

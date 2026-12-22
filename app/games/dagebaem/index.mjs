@@ -66,6 +66,7 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
     return {
       phase: running() ? "running" : state ? "finished" : "lobby",
       count: players.size, max: MAX_PLAYERS,
+      needsBot: !state && settings.mode === "ffa" && players.size + settings.bots < 2,
       names: Array.from(players.values(), p => p.name),
       playerIds: [...players.keys()],
       spectate: true,

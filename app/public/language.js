@@ -16,7 +16,7 @@
   const cache=new Map()
   const own=s=>Object.hasOwn(dict,s)?dict[s]:null
   // Keep the title of each game, player names and input codes intact.
-  const names=new Set(['Dagestan Octagon','Gib ihm Tauziehen','Galopp Blitz','Aim Gott','Kickring',
+  const names=new Set(['Dagestan Octagon','Mini Motocross','Gib ihm Tauziehen','Galopp Blitz','Aim Gott','Kickring',
     'BRICKSTORM','Panel panic','LANcade','Jetoni Wars','Minigolf Mayhem','POGO RUSH',
     'Jetpack Jumble','Galaxy Brawl','Throne Wars','Toybox TNT','Jump Prix','Trigger Tails',
     'Cable Clash','Tank Tantrum','Castle Carnage'])

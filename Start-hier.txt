@@ -1,5 +1,16 @@
-﻿LANcade 1.22.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
-20 Spiele mit bis zu zwölf Spielern
+﻿LANcade 1.23.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+21 Spiele mit bis zu zwölf Spielern
+
+Mini Motocross · Alpenpass
+W oder ↑ gibt Gas, S oder ↓ bremst. Halte in der Luft A oder ← für einen
+Rückwärtssalto und D oder → für einen Vorwärtssalto. Tab zeigt die Ränge.
+Am Handy rechts Gas geben und links drehen. Lande auf den Rädern.
+Jeder Salto bringt 100 Punkte und spart eine Sekunde. Nach einem Sturz
+geht es am Kontrollpunkt weiter. Die kürzeste Gesamtzeit gewinnt.
+
+Bots in allen Spielen
+Mit „+ Bot“ und „− Bot“ ändert der Host die Anzahl. „Auffüllen“ besetzt
+freie Plätze. Alle Menschen drücken „Bereit“, der Host „Runde starten“.
 
 Super Kart ’95 · Kartrennen mit bis zu zwölf Karts
 Wähle Fahrer und Strecke. Der Host stellt Items, Mirror und 50 bis 200 cc ein.
@@ -31,9 +42,13 @@ Mit DE / EN stellst du die Sprache für dein Gerät ein. Alle Mitspieler
 einschließlich Host klicken vor dem Start der gemeinsamen Runde auf Bereit.
 
 Gib ihm Tauziehen
+Allein am Seil? Drück „+ Bot“, dann „Bereit“ und „Runde starten“.
+Mit „− Bot“ entfernt der Host einen Bot. „Auffüllen“ besetzt alle freien
+Plätze bis zwölf. Nur Menschen drücken „Bereit“.
 Drückt nach dem Countdown so schnell wie möglich die Leertaste oder tippt
 auf Ziehen! Das erste Team mit 18 Zügen Vorsprung zieht die anderen in die
-Schlucht. Bei ungerader Spielerzahl hilft dem kleineren Team ein Bot.
+Schlucht. Bei ungerader Besetzung ab drei Plätzen hilft ein AUTO-Bot.
+Er zieht im Durchschnittstempo der Gegenseite mit.
 
 Tank Tantrum
 Fahre mit A/D, ziele mit Maus oder Pfeiltasten und halte Linksklick oder J
@@ -60,7 +75,7 @@ springst du bei jedem Kontakt mit derselben Taste zur Gegenseite.
 Violette Rauten markieren Geheimwege. Setze bei 2× den Luftsprung ein.
 E setzt dein Item ein. Eine Landung auf der Schiene öffnet auch die Brücke
 darunter. Halte auf dem Handy rechts oder links und tippe auf Sprung.
-Allein startest du mit „+ KI“ oder „Auffüllen“ gegen bis zu elf Bots.
+Allein startest du mit „+ Bot“ oder „Auffüllen“ gegen bis zu elf Bots.
 
 Minigolf Mayhem
 Im Kurs „Fischereihafen · 1 Loch“ kannst du direkt allein trainieren.
@@ -73,7 +88,7 @@ Bei der Windmühle auf die Lücke achten, Tunnel mittig treffen und Schanzen
 mit Anlauf nehmen. Alle spielen gleichzeitig. Mit A/D zielen, W/S dosieren,
 Shift für Feinschritte halten und mit der Leertaste schlagen. Alternativ mit
 der Maus zielen und klicken oder Stick und Schlagfläche verwenden.
-Für die übrigen Kurse ohne Gäste über „+ KI“ einen Bot hinzufügen.
+Für die übrigen Kurse ohne Gäste über „+ Bot“ einen Bot hinzufügen.
 
 POGO RUSH
 Lenke mit A/D, Pfeiltasten, Gamepad oder Touch. Du hüpfst automatisch.
@@ -81,7 +96,7 @@ Die Feder lädt von selbst. Leertaste oder Gamepad A gibt beim nächsten
 normalen Sprung Schub. Mit E oder Gamepad X feuerst du die Kanone ab
 oder nutzt Jetpack und Taschenportal. Jeder Meter Besthöhe zählt 10 Punkte,
 jedes Uran 25. Ab 120 Sekunden erreichst du das Schiff. Für eine Runde
-allein füge eine KI hinzu. Bei aktiver Aufholhilfe lädt die Feder schneller.
+allein füge einen Bot hinzu. Bei aktiver Aufholhilfe lädt die Feder schneller.
 Triff die türkisen Pfeile für Aufwind. Die Spielleitung wählt Aus, Normal oder Party.
 
 Cable Clash
@@ -92,7 +107,7 @@ was zählt. Bei „Endlänge“ gewinnt das längste Kabel am Schluss, bei
 addiert beide Werte. Nach einem Crash startest du mit vier Gliedern.
 Deine Sammelsumme bleibt erhalten. Halte R gedrückt oder tippe auf
 deinen Platz, um die Rangliste zu vergrößern. Allein spielen kannst
-du mit „+ KI“ oder „Auffüllen“.
+du mit „+ Bot“ oder „Auffüllen“.
 Unter „Spielfeld“ kann der Host drei Optionen kombinieren. Offene
 Ränder verbinden gegenüberliegende Seiten. Die violetten Öffnungen
 führen durch einen Tunnel. Orange gestreifte Blöcke sind Hindernisse.
@@ -176,8 +191,8 @@ Ergebnis vor der Wertung. Zuschauer zählen nicht mit.
 
 THRONE WARS · PROTOTYP
 
-Der Host wählt 2 bis 12 Burgen inklusive KI. Startet das Einzelspiel
-erst, wenn alle Gäste beigetreten sind. Freie Plätze übernimmt die KI.
+Der Host wählt 2 bis 12 Burgen inklusive Bots. Startet das Einzelspiel
+erst, wenn alle Gäste beigetreten sind. Bots übernehmen freie Plätze.
 Im Burghof baut ihr Schloss, Münzhaus, Sägewerk, Steinbruch und Bauernhof
 aus. Unter „Heer“ könnt ihr Einheiten anwerben und gegen Burgen schicken.
 Wählt 1, 5 oder 10 und dann den Einheitentyp. Mit × storniert ihr
@@ -210,7 +225,7 @@ verbleibenden Lebenspunkte und danach der angerichtete Burgschaden.
 
 CASTLE CARNAGE
 
-Als Einzelspiel am PC für 1 bis 12 Spieler mit optionalen KI-Helden.
+Als Einzelspiel am PC für 1 bis 12 Spieler mit optionalen Bots.
 Unter „Schlachtfeld“ wählt ihr Felsenpass, Zwillingsklamm oder Natternhain.
 Wählt euren Helden. Der Host legt die Regeln und unter „Aufstellung“
 die Teams fest. Rechtsklick bewegt und greift an. Verdient zuerst 20 Gold
@@ -299,7 +314,7 @@ PARTY-SESSION
 TOYBOX TNT
 
 1. Zwei bis zwölf Holztiere spielen drei Durchgänge. Für eine Einzelpartie
-   gegen Bots wähle „+ KI“ oder „Auffüllen“. Der Host stellt die Stärke ein.
+   gegen Bots wähle „+ Bot“ oder „Auffüllen“. Der Host stellt die Stärke ein.
 2. Bewege dich mit WASD, Pfeiltasten, linkem Stick, Steuerkreuz oder dem
    Touchfeld. Du kannst diagonal laufen und zwischen Feldern anhalten.
    Lege mit Leertaste, A oder dem Bombenknopf eine Bombe. Normale
@@ -317,14 +332,14 @@ TOYBOX TNT
 
 BRICKSTORM
 
-1. Zwei bis zwölf spielen mit. Füge bei Bedarf KI-Spieler hinzu. Kombiniere
+1. Zwei bis zwölf spielen mit. Füge bei Bedarf Bots hinzu. Kombiniere
    Klassisch, Battle oder Power-ups mit Last Man Standing, Score Attack
    oder Team Battle. Im Teamspiel teilt der Host Blau und Rot ein.
-   Der Host wählt pro Spieler und KI ein Handicap. Bei 0 startet das Feld
+   Der Host wählt pro Spieler und Bot ein Handicap. Bei 0 startet das Feld
    leer. Bei 1 bis 15 starten unten so viele Reihen mit je einer Lücke.
    H3 neben dem Namen steht zum Beispiel für drei Startreihen.
    „ⓘ Tipps“ erklärt die Einstellungen. Sobald nur noch Bots spielen,
-   kann der Host mit „KI vorspulen“ bis zu 60-faches Tempo einschalten.
+   kann der Host mit „Bots vorspulen“ bis zu 60-faches Tempo einschalten.
 2. A/D bewegt, W und E drehen, S beschleunigt. ↑ lässt den Stein sofort
    fallen (Drop). Die Leertaste parkt oder tauscht ihn (Hold). Auf dem Handy
    die Schaltflächen antippen.
@@ -338,7 +353,7 @@ BRICKSTORM
    LB, RB und RT aktivieren Extras. View zeigt die Rangliste.
    Im Menü mit ↑/↓ wählen, ←/→ ändern, A bestätigen und B schließen.
    Start beginnt die Runde oder öffnet im Spiel die Regeln. Beim Zuschauen
-   wechselt ←/→ das Spielfeld, A die Ansicht und X als Host das KI-Tempo.
+   wechselt ←/→ das Spielfeld, A die Ansicht und X als Host das Bot-Tempo.
 3. Mehrere Reihen auf einmal treffen in Battle und Power-ups das gelbe Ziel.
    Q oder ein Klick wechselt es. Nach einem Treffer gelten drei Sekunden Schutz.
 4. Alle 10 bis 15 Steine erscheint ein magischer Kern. Räume seine Reihe
@@ -367,11 +382,11 @@ PANEL PANIC
 
 1. Im Training markiert „Tipp“ einen passenden Zug. In Endless steigt
    das Tempo. Bei Time Attack habt ihr zwei Minuten für den Highscore.
-   In Time Attack und Battle Royale könnt ihr mit „+ KI hinzufügen“
-   Computergegner auswählen oder mit „Auffüllen“ alle zwölf Plätze belegen.
+   In Time Attack und Battle Royale könnt ihr mit „+ Bot“
+   Bots auswählen oder mit „Auffüllen“ alle zwölf Plätze belegen.
    Für ein Duell im Battle Royale wählst du Leicht, Mittel, Schwer oder
-   Profi und klickst allein im Raum auf „Gegen KI starten“.
-   Spielen nur noch KIs, kann der Host das Finale mit 64-fachem Tempo
+   Profi und klickst allein im Raum auf „Runde starten“.
+   Spielen nur noch Bots, kann der Host das Finale mit 64-fachem Tempo
    vorspulen und jederzeit zum normalen Tempo zurückkehren.
 2. Bewege den Rahmen mit WASD oder den Pfeiltasten. Tausche die beiden
    Steine mit Strg L oder Strg R. Auf dem Handy wischst du seitwärts.
@@ -379,7 +394,7 @@ PANEL PANIC
    gedrückt, um das Feld bis zum Loslassen weiter anzuheben.
    Am Gamepad bewegst du den Rahmen mit Steuerkreuz oder linkem Stick.
    A/B tauschen, LB/RB heben an. Start pausiert im Solo-Spiel,
-   X gibt im Training einen Tipp und Y spult das KI-Finale vor.
+   X gibt im Training einen Tipp und Y spult das Bot-Finale vor.
    Unter „Tasten“ → „Panel panic“ → „Gamepad“ kannst du die Spieltasten
    und beide Stickrichtungen je Achse ändern. Wähle ein Feld und drücke
    die Taste, bewege den Stick oder nutze die Liste.
@@ -417,7 +432,7 @@ GALAXY BRAWL
 1. Wähle deinen Jäger. Die Lackierung kommt aus dem LANDashboard.
    Ohne Profilfarbe wird sie automatisch vergeben.
    Der Host stellt Modus, Startsektor,
-   Zeit, Gegner und Aufholhilfe ein. Allein? Füge mindestens eine KI hinzu.
+   Zeit, Gegner und Aufholhilfe ein. Allein? Füge mindestens einen Bot hinzu.
 2. Fliege mit WASD oder den Pfeiltasten. Oben fliegst du schneller.
    Meide Minen, Asteroiden und rote Blockaden. Beim Tod ruht deine
    Strecke bis zum Neustart. Du hast unbegrenzt viele Leben.
@@ -462,6 +477,8 @@ SPASS IN DER LOBBY
 Nutzt die Buttons unter euren Figuren oder die Tastatur.
 
 • A/D oder Pfeile zum Laufen, Leertaste oder ↑ zum Springen
+• G oder „Bier ausgeben“ lässt alle schwanken. Nach sechs Bier robbt ihr
+  auf dem Bauch. Mit „Wasser für alle“ steht ihr wieder auf.
 • J für die Faust, K zum Schubsen
 • B zum Rülpsen, F zum Furzen. Der Lautsprecher schaltet den Lobby-Ton aus.
 • Mit E oder „Aufheben“ schnappt ihr euch das rosa Wurfobjekt aus Jetoni

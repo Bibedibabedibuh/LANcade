@@ -229,7 +229,7 @@ const heads=[
   ['#9f8ce6','#49418b','#f34385'],['#ffe448','#ff8a43','#f7546d']
 ]
 function head(c,player,effort,fall,win){
-  const n=player.bot?1:Math.abs(player.avatar|0)%heads.length
+  const n=player.balance?1:Math.abs(player.avatar|0)%heads.length
   const [a,b,d]=heads[n]
   const mark=(x,y,w,h,t)=>box(c,x,y,w,h,t)
   const pair=(x,y,w,h,t)=>{mark(x,y,w,h,t);mark(16-x-w,y,w,h,t)}
@@ -515,7 +515,7 @@ function tag(c,scene,a,myId,time,english){
   c.textBaseline='middle'
   c.textAlign='center'
   const max=scale*23-7
-  let name=p.bot?'BOT':local?(english?'YOU':'DU'):p.name||''
+  let name=p.balance?'BOT':local?(english?'YOU':'DU'):p.name||''
   if(c.measureText(name).width>max){
     const letters=Array.from(name)
     const end=max<22?'':'…'

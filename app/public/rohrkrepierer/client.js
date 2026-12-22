@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {maps,levels,colors,ranked,charge,clamp,steer,weapons,available,inventory} from './rules.js'
 import {painter,hazards,muzzlePower} from './paint.js'
 import {camera} from './camera.js'
@@ -58,12 +59,13 @@ function menu(){
   const host=state.hostId===id,all=state.players,n=all.filter(p=>p.online).length
   $('count').textContent=all.length+' / 12'
   $('bots').hidden=$('start').hidden=!host
-  $('add').disabled=$('fill').disabled=all.length>=12
+  rosterBots($('add'),{host,players:all,isBot:p=>p.bot!=null,
+    remove:id=>bot('remove',id),fill:$('fill')})
   $('clear').disabled=!all.some(p=>p.bot!=null)
   $('start').disabled=n<2
-  $('waiting').textContent=!host?'Warte auf den Start …':n<2?'Lade jemanden ein oder füge eine KI hinzu.':''
+  $('waiting').textContent=!host?'Warte auf den Host':n<2?'Lade jemanden ein oder füge einen Bot hinzu.':''
   const rows=all.map((p,i)=>{
-    const row=element('div',''),name=element('strong',p.name+(p.online?'':' · offline'))
+    const row=element('div',''),name=element('strong',p.name+(p.bot!=null?' · Bot':p.online?'':' · offline'))
     row.className='person'+(p.id===id?' me':'')
     const mark=element('em',String(i+1))
     mark.style.background=p.profileColor||colors[i]

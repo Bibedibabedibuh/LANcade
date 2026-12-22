@@ -263,7 +263,7 @@ async function run(){
   await a.locator('#reset').click()
   await a.locator('#start').waitFor()
   for(const guest of pages.slice(1))await guest.click('#back')
-  await a.locator('#seats .seat').nth(3).filter({hasText:'KI'}).waitFor()
+  await a.locator('#seats .seat').nth(3).filter({hasText:'Bot'}).waitFor()
   await a.locator('#size').selectOption('2')
   await a.locator('#title').filter({hasText:'2 Burgen'}).waitFor()
   assert.equal(await a.locator('#seats .seat').count(),2)

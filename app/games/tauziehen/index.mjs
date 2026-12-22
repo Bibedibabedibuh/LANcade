@@ -1,26 +1,30 @@
 import {Presentation, honors} from '../../presentation.mjs'
-import {CAPACITY, COUNTDOWN, GRACE, drawTeams, lobby, startRound, advance, connection, tap, result} from './rules.mjs'
+import {CAPACITY, COUNTDOWN, GRACE, drawTeams, changeBots, lobby, startRound, advance, connection, tap, result} from './rules.mjs'
 
 const profile = ({id, name, avatar}) => ({id, name, avatar})
 const send = (ws, msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)) }
 
-export function createGame({host, session = false, beforeStart, onStart, onChange, onResult,
+export function createGame({host, session = false, beforeStart, beforePractice, onStart, onChange, onResult,
   onPause, broadcastView, clock = () => performance.now(), random = Math.random}) {
   const seats = new Map([[host.id, profile(host)]])
   const viewers = new Set()
   const show = new Presentation(session)
-  let game, round = 0, reported = 0, closed = false, paused = false
+  let game, round = 0, reported = 0, closed = false, paused = false, bots = 0
   let waiting = draw()
 
   function draw() {
-    return drawTeams([...seats.values()].map(p => ({...profile(p), online: p.ws?.readyState === 1})), random)
+    // People take priority over manual bots. A balancing bot only fills the last odd seat.
+    bots = Math.min(bots, CAPACITY - seats.size)
+    return drawTeams([...seats.values()].map(p => ({...profile(p), online: p.ws?.readyState === 1})), random, bots)
   }
   const rows = () => game?.state.players ?? waiting
   const player = id => rows().find(p => !p.bot && p.id === id)
   const running = () => game?.state.phase === 'running'
+  const practice = () => !session && rows().filter(p => !p.bot).length === 1
   function status() {
     const humans = rows().filter(p => !p.bot && !p.dnf)
     return {phase: game?.state.phase ?? 'lobby', count: humans.length, max: CAPACITY, spectate: true,
+      needsBot: !game && humans.filter(p => p.online).length + bots < 2,
       playerIds: humans.map(p => p.id), names: humans.map(p => p.name)}
   }
   function broadcast(frame = false) {
@@ -39,14 +43,14 @@ export function createGame({host, session = false, beforeStart, onStart, onChang
     const frozen = s?.paused ?? false
     if (frozen !== paused) {
       paused = frozen
-      onPause?.(paused)
+      if (!practice()) onPause?.(paused)
     }
     if (s?.phase === 'finished' && reported !== round) {
       reported = round
       const active = s.players.filter(p => !p.bot && !p.dnf)
       show.begin(s.players.length, honors(active, [['hits', 'Zugpferd', 'Meiste Züge']]), () => broadcast())
       broadcast()
-      onResult?.(result(s))
+      if (!practice()) onResult?.(result(s))
       onChange?.()
     } else {
       broadcast(frame)
@@ -56,24 +60,37 @@ export function createGame({host, session = false, beforeStart, onStart, onChang
   function start(p, ws, requestedRound) {
     if (closed || game || round !== requestedRound || p.ws !== ws || ws.readyState !== 1) return
     const online = [...seats.values()].filter(q => q.ws?.readyState === 1)
-    if (online.length < 2) return send(ws, {type: 'error', message: 'Mindestens zwei Spieler nötig.'})
+    if (online.length + bots < 2) return send(ws, {type: 'error', message: 'Lade jemanden ein oder füge einen Bot hinzu.'})
     // Keep the teams shown during setup unless absent seats have to be dropped.
     if (online.length !== seats.size) {
       for (const q of seats.values()) if (!online.includes(q)) seats.delete(q.id)
       waiting = draw()
     }
-    game = startRound(waiting, ++round, clock())
+    game = startRound(waiting, ++round, clock(), random)
     for (const q of online) q.seq = -1
-    onStart?.(online.map(q => q.id), COUNTDOWN)
+    if (!practice()) onStart?.(online.map(q => q.id), COUNTDOWN)
     publish()
   }
   function handle(p, ws, msg) {
     const owner = p.id === host.id
     if (msg.type === 'leave') return leave(p)
     if (!game) {
-      if (!owner || msg.type !== 'start' || msg.round !== round) return
+      if (!owner || msg.round !== round) return
+      if (msg.type === 'bot') {
+        const limit = CAPACITY - seats.size
+        if (msg.action === 'add' && bots < limit) bots++
+        else if (msg.action === 'remove' && bots > 0) bots--
+        else if (msg.action === 'fill' && bots < limit) bots = limit
+        else return
+        waiting = changeBots(waiting, bots)
+        return publish()
+      }
+      if (msg.type !== 'start') return
       const begin = () => start(p, ws, msg.round)
-      return beforeStart ? beforeStart(ws, begin) : begin()
+      // Solo practice still requires a ready vote, but stays off the dashboard.
+      const solo = !session && waiting.filter(q => !q.bot && q.online).length === 1
+      const gate = solo && beforePractice ? beforePractice : beforeStart
+      return gate ? gate(ws, begin) : begin()
     }
     if (!running()) {
       if (owner && !session && msg.type === 'lobby' && msg.round === round) {

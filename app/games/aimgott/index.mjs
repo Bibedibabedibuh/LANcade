@@ -49,6 +49,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
       count: players.length, max: CAPACITY, names: players.map(p => p.name), spectate: true,
       playerIds: players.filter(p => p.botLevel == null).map(p => p.id),
       replaceable: !round && bots.length > 0,
+      needsBot: !round && teams && players.length < 2,
     };
   }
   function broadcast() {
@@ -147,9 +148,11 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
         bots[index].botLevel = msg.level;
       } else {
         if (clients.size + bots.length >= CAPACITY) return;
-        let n = 1;
-        while (bots.some(p => p.id === 'bot-' + n)) n++;
-        bots.push({id: 'bot-' + n, name: 'Bot ' + n, botLevel: msg.level, side: n % 2 ? 't' : 'ct', online: true});
+        do {
+          let n = 1;
+          while (bots.some(p => p.id === 'bot-' + n)) n++;
+          bots.push({id: 'bot-' + n, name: 'Bot ' + n, botLevel: msg.level, side: n % 2 ? 't' : 'ct', online: true});
+        } while (msg.fill === true && clients.size + bots.length < CAPACITY);
       }
     }
     changed();

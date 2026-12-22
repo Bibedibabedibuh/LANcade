@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {scenery,draw,levels,LOSS_MS} from './render.js'
 import {createReport} from './report.js'
 import {sprites} from './art.js'
@@ -166,7 +167,8 @@ function botMenu(){
   $('cpu').hidden=!['time','royale'].includes(state.mode)||(!host&&!bots.length)
   $('botTools').hidden=!host
   $('clearBots').hidden=!host||!bots.length
-  $('addBot').disabled=$('fillBots').disabled=state.players.length>=12
+  rosterBots($('addBot'),{host,players:state.players,isBot:p=>p.cpuLevel!==undefined,
+    remove:id=>bot('remove',id),fill:$('fillBots')})
   const list=$('botList')
   const added=bots.length>list.childElementCount
   list.replaceChildren(...bots.map(p=>{
@@ -218,7 +220,7 @@ function menu(){
   const count=players.filter(p=>p.cpuLevel!==undefined).length
   if(count){
     const tag=document.createElement('span')
-    tag.textContent='+ '+count+' KI'
+    tag.textContent='+ '+count+(count===1?' Bot':' Bots')
     $('names').append(tag)
   }
   const watching=!players.some(p=>p.id===you)
@@ -226,9 +228,9 @@ function menu(){
   $('start').hidden=!host
   const duel=battle&&players.length===1,extra=session&&spectators>0
   $('start').disabled=extra
-  $('start').textContent=duel?'Gegen KI starten':mode==='training'?'Training starten':'Runde starten'
+  $('start').textContent=mode==='training'?'Training starten':'Runde starten'
   $('start').onclick=duel?()=>send('duel',{level:+$('difficulty').value}):()=>send('start')
-  $('waiting').textContent=!host?'Warte auf den Host …':extra?'Wähle einen Modus für alle.':''
+  $('waiting').textContent=!host?'Warte auf den Host':extra?'Wähle einen Modus für alle.':duel?'Beim Start kommt ein Bot dazu.':''
 }
 for(const btn of modes)btn.onclick=()=>{note(473);send('mode',{mode:btn.dataset.mode})}
 $('stop').onclick=()=>send('reset')
@@ -267,7 +269,7 @@ function watchHint(){
   if(padActive&&watchLayout.preview){
     if(others.length>1)hints.push(label('left')+' / '+label('right')+' Feld wählen')
     if(others.length)hints.push(label('preview')+' vergrößern')
-    if(!$('fast').hidden)hints.push(label('fast')+' KI-Tempo')
+    if(!$('fast').hidden)hints.push(label('fast')+' Bot-Tempo')
   }
   $('rule').textContent=hints.join(' · ')
 }
@@ -328,7 +330,7 @@ function updateTargets(){
     if(c.dataset.role!==role)c.dataset.role=role
   }
   $('fast').hidden=!host||!players.every(p=>p.out||p.cpuLevel!==undefined)
-  $('fast').textContent=state.fast?'Normales Tempo':'KI-Finale vorspulen · '+FAST_FORWARD+'×'
+  $('fast').textContent=state.fast?'Normales Tempo':'Bot-Finale vorspulen · '+FAST_FORWARD+'×'
 }
 function update(){
   const prior=main

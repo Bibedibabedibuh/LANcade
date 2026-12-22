@@ -143,10 +143,12 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
     if(m.key==='layout'&&!customLand)config.land=mapLand(m.value)
     config[m.key]=m.value
    }
-   else if(m.type==='bot'&&seats.length<12)add('bot'+(++botNo),'KI '+botNo,true)
+   else if(m.type==='bot'&&seats.length<12){
+    do { add('bot'+(++botNo),'Bot '+botNo,true) } while(m.fill===true&&seats.length<12)
+   }
    else if(m.type==='remove'&&a?.bot)seats.splice(seats.indexOf(a),1)
    else if(m.type==='start'){
-    if(config.mode&&new Set(seats.map(p=>config.mode===1?p.slot:p.team)).size<2)return error('Zwei Parteien erforderlich. Füge eine KI hinzu oder ändere die Teams.')
+    if(config.mode&&new Set(seats.map(p=>config.mode===1?p.slot:p.team)).size<2)return error('Zwei Parteien erforderlich. Füge einen Bot hinzu oder ändere die Teams.')
     battle=new Battle(config,seats);round++
     onStart?.(seats.filter(s=>!s.bot).map(s=>s.id))
    }else return
@@ -159,7 +161,9 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   publish()
  },100)
  return {
-  status:()=>({count:seats.length,max:12,phase:phase(),names:seats.map(s=>s.name),playerIds:seats.map(s=>s.id)}),
+  status:()=>({count:seats.length,max:12,phase:phase(),names:seats.map(s=>s.name),
+   playerIds:seats.filter(s=>!s.bot).map(s=>s.id),replaceable:!battle&&seats.some(s=>s.bot),
+   needsBot:!battle&&!!config.mode&&seats.length<2}),
   watch(ws){
    audience.add(ws)
    ws.on('message',raw=>{
@@ -175,6 +179,10 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   },
   connect(ws,u){
    if(!seat(u.id)){
+    if(!battle&&seats.length>=12){
+     const index=seats.findLastIndex(s=>s.bot)
+     if(index>=0)seats.splice(index,1)
+    }
     if(battle||seats.length>=12)return ws.close(4001,'Kein Platz')
     add(u.id,u.name)
    }else syncName(u)

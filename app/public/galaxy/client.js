@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {levels,ships,pilotColor,difficulties,modes,catchup,ai,W,sabotageTarget,levelNumber,canLaunch} from './rules.js'
 import {ceremony,bonus,statistics} from '../ceremony.js'
 import {achievements,achievementPoints,scoreAt} from './results.js'
@@ -109,7 +110,7 @@ const shipTips=[
   'Die schwer gepanzerte Titan feuert in drei Richtungen. Ihre Breitseite trifft mit neun schweren Geschossen auch seitlich versetzte Ziele.'
 ]
 const lootTip='Bei Rückstand geben Kapseln und Reparaturen zusätzlich eine Nova und 250 Punkte. Kapseln reparieren dann auch dein Schiff.'
-const rankTip='KI und automatische Zielwahl greifen häufiger die vorderen Plätze an. Du kannst dein Ziel weiterhin selbst wählen.'
+const rankTip='Bots und automatische Zielwahl greifen häufiger die vorderen Plätze an. Du kannst dein Ziel weiterhin selbst wählen.'
 function setupTips(s,solo){
   const [sector,boss]=levels[s.stage]
   return {
@@ -119,10 +120,10 @@ function setupTips(s,solo){
     minutes:s.mode==='endless'?'In Endless läuft die Runde, bis der Host sie beendet.':
       'Die Uhr startet nach dem Countdown und läuft auch während des Wiedereinstiegs weiter. Der Host kann die Runde früher beenden.',
     respawn:'So lange pausiert deine Strecke nach einem Abschuss. Du kehrst mit voller Energie zurück und verlierst die Hälfte deiner Ausbaustufen.',
-    difficulty:'Höhere Stufen erhöhen Feuerrate und Schusstempo der Gegner im Level. Die Stärke der KI-Piloten wählst du separat.',
+    difficulty:'Höhere Stufen erhöhen Feuerrate und Schusstempo der Gegner im Level. Die Stärke der Bots wählst du separat.',
     catchup:solo?'Erst mit mehreren Piloten wirksam. Du kannst bessere Beute bei Rückstand, bevorzugte Sabotage gegen die Spitze oder beides wählen.':
       ['Keine zusätzliche Beute bei Rückstand und keine bevorzugte Zielwahl nach Rang.',lootTip,rankTip,
-        'Bei Rückstand bekommst du bessere Beute. KI und automatische Zielwahl greifen häufiger die vorderen Plätze an.'][s.catchup]
+        'Bei Rückstand bekommst du bessere Beute. Bots und automatische Zielwahl greifen häufiger die vorderen Plätze an.'][s.catchup]
   }
 }
 function select(parent,title,choices,value,fn,disabled,description){
@@ -179,7 +180,7 @@ function hangar(){
     if(team)select(line,'Team '+a.name,list(['Blau','Rot']),a.team,update('team'),!host,'Blau gegen Rot. Alle Punkte eines Teams zählen zusammen.')
     if(a.bot>=0){
       select(line,'Schiff '+a.name,list(ships.map(a=>a.name)),a.ship,update('ship'),!host,shipTips[a.ship])
-      select(line,'Stufe '+a.name,list(ai),a.bot,update('ai'),!host,'Je stärker die KI, desto schneller reagiert sie und desto genauer zielt sie. Das gilt nur für diesen Piloten.')
+      select(line,'Stufe '+a.name,list(ai),a.bot,update('ai'),!host,'Je stärker der Bot, desto schneller reagiert er und desto genauer zielt er. Das gilt nur für diesen Piloten.')
       if(host){
         const btn=node('button','×',line)
         btn.setAttribute('aria-label',a.name+' entfernen')
@@ -187,12 +188,13 @@ function hangar(){
       }
     }else node('small',ships[a.ship].name,line)
   }
-  el('bot').hidden=!host||rows.length===12
+  rosterBots(el('bot'),{host,players:rows,isBot:p=>p.bot>=0,
+    remove:id=>send('remove',{id}),fill:()=>send('bot',{fill:true})})
   el('start').hidden=!host
   el('start').disabled=!canLaunch(rows,s.mode)
-  el('hint').textContent=!p?'Alle Plätze belegt. Du schaust zu.':!host?'Warte auf den Host …':
-    el('start').disabled?'Besetze beide Teams mit Spielern oder KI.':solo?'Du kannst allein starten oder weitere Piloten hinzufügen.':'Alle Piloten starten gleichzeitig.'
-  tip(el('start'),el('start').disabled?el('hint').textContent:solo?'Starte einen Soloflug ohne KI-Piloten.':'Der Countdown startet für alle Piloten gleichzeitig.')
+  el('hint').textContent=!p?'Alle Plätze belegt. Du schaust zu.':!host?'Warte auf den Host':
+    el('start').disabled?'Besetze beide Teams mit Spielern oder Bots.':solo?'Du kannst allein starten oder weitere Piloten hinzufügen.':'Alle Piloten starten gleichzeitig.'
+  tip(el('start'),el('start').disabled?el('hint').textContent:solo?'Starte einen Soloflug ohne Bots.':'Der Countdown startet für alle Piloten gleichzeitig.')
 }
 const podium=ceremony('Galaxy Brawl')
 const tools=el('guide').parentNode

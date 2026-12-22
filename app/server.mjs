@@ -22,6 +22,7 @@ import { createGame as kart95 } from './games/kart95/index.mjs';
 import { createGame as cableclash } from './games/cableclash/index.mjs';
 import { createGame as tauziehen } from './games/tauziehen/index.mjs';
 import { createGame as hoehenrausch } from './games/hoehenrausch/index.mjs';
+import { createGame as motocross } from './games/motocross/index.mjs';
 import { createGame as jetpackjumble } from './games/jetpackjumble/index.mjs';
 import { createGame as toyboxtnt } from './games/toyboxtnt/index.mjs';
 import { createGame as triggerfriends } from './games/triggerfriends/index.mjs';
@@ -41,6 +42,7 @@ import { updateGate } from './update.mjs';
 
 const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp,aimgott,galaxy,panic,brickstorm,toyboxtnt}));
 games.set('hoehenrausch',hoehenrausch);
+games.set('motocross',motocross);
 games.set('jetpackjumble',jetpackjumble);
 games.set('cableclash',cableclash);
 games.set('tauziehen',tauziehen);
@@ -473,14 +475,13 @@ function manageSeries(u,msg,prepared){
     }else if(msg.action==='skip'){
       if(series.phase==='result')throw new Error('Das Ergebnis steht bereits fest.');
       const first=series.phase==='pick';
-      if(!series.active)series.start([],true);
+      if(!series.active)series.start();
       if(first)series.report=dashboard.begin(series.list,seriesPlayers(),prepared,series.id);
       settleRound();
       return;
     }else if(msg.action==='start'){
-      const online=new Set([...sessions.values()].filter(p=>p.party.size).map(p=>p.id));
       const {round,phase}=series;
-      series.start(online);
+      series.start();
       try{openRoom(series.game,series)}
       catch{
         Object.assign(series,{round,phase});

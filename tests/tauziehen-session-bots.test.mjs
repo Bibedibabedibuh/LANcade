@@ -1,0 +1,68 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {partyClients} from './party-clients.mjs'
+import readyPlayers from './ready-players.cjs'
+import {PartySeries} from '../app/series.mjs'
+import {COUNTDOWN, drawTeams, startRound, advance, result} from '../app/games/tauziehen/rules.mjs'
+
+const game = 'tauziehen'
+const list = [game, game]
+
+test('a solo session opens both Tauziehen rooms and requires a fresh host vote for each', async t => {
+  const {join, until, blocked} = await partyClients(t)
+  const host = await join('Host', 0), party = host.party
+  const series = () => party.state.series
+  const room = () => party.state.active[game]
+  party.series('create', {list})
+  await until(() => series()?.phase === 'pick')
+  party.series('pick', {priority: 1})
+  await until(() => series().players[0]?.priority === 1)
+
+  for (const index of [0, 1]) {
+    party.series('start')
+    await until(() => room()?.phase === 'lobby')
+    const peer = host.connect(game)
+    const state = () => peer.state?.state
+    await until(() => state()?.session && room().ready?.players.length === 1)
+    assert.equal(series().round, index)
+    assert.equal(series().players[0].priority, 1)
+    assert.equal(room().needsBot, true)
+    const round = state().round
+    peer.send({type: 'bot', action: 'add', round})
+    await until(() => !room().needsBot && state().players.some(p => p.bot && !p.balance))
+    assert.deepEqual(room().ready.players.map(p => p.id), [party.me.id])
+    const start = () => peer.send({type: 'start', round})
+    await blocked(party, start)
+    await readyPlayers(game, [host], until)
+    start()
+    await until(() => room().phase === 'running')
+    assert.equal(room().ready, null)
+    party.series('skip')
+    await until(() => !room())
+    assert.equal(series().phase, index ? 'done' : 'break')
+    assert.equal(series().history[index].skipped, true)
+    assert.equal(series().players[0].points, 0)
+  }
+})
+
+// Use the game clock to score both full rounds without waiting for two ceremonies.
+test('a bot win gives the solo runner-up 3 points and 6 only on the chosen repeat', () => {
+  const host = {id: 'host', name: 'Host', avatar: 0}
+  const series = new PartySeries(list, new Set([game]), host.id)
+  series.choose(host, 1)
+  const random = () => .5
+  for (const index of [0, 1]) {
+    series.start([host.id])
+    const match = startRound(drawTeams([host], random, 1), 1, 0, random)
+    advance(match, COUNTDOWN + 9000)
+    assert.equal(match.state.phase, 'finished')
+    const score = result(match.state)
+    assert.deepEqual(score.participants, [host.id])
+    assert.ok(series.finish(score))
+    series.settle()
+    assert.deepEqual(series.history[index].awards, [
+      {id: host.id, place: 2, points: index ? 6 : 3, bonus: index === 1},
+    ])
+  }
+  assert.equal(series.players.get(host.id).points, 9)
+})

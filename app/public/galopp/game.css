@@ -44,7 +44,6 @@ h2 { font:800 clamp(30px,min(3.2vw,6vh),48px)/1.05 var(--display);text-transform
 body:not(.gamepad) #botSetup small { display:none }
 #panel select { min-width:0;cursor:pointer;font-size:15px;min-height:36px;border-radius:7px }
 #botSetup button { min-height:40px;font-size:15px }
-#panel #addBot { color:var(--mint);border-color:#6affdd60 }
 #riders li.bot { padding-block:4px;padding-right:4px;gap:7px }
 #riders .bot select { width:clamp(92px,9vw,115px) }
 #riders .bot button { width:36px;height:36px;font-size:22px;line-height:1 }

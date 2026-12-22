@@ -1,3 +1,4 @@
+import {rosterBots} from '../bot-controls.js'
 import {move,controls,FLOWER,ITEMS,courseFor,clamp,switched,P_MAX} from './course.js'
 import {tracks} from './tracks.js'
 import {characters} from './characters.js'
@@ -94,9 +95,10 @@ function setup(){
   preview(thumbnail,course,self?.skin??0)
   $('seats').textContent=state.players.length+' / 12'
   $('bots').hidden=$('start').hidden=!boss
-  $('add').disabled=$('fill').disabled=state.players.length>=12
+  rosterBots($('add'),{host:boss,players:state.players,isBot:p=>p.level!=null,
+    remove:id=>send({type:'bot',action:'remove',id}),fill:$('fill')})
   $('start').disabled=state.players.length<2
-  $('waiting').textContent=!boss?(me()?'Bereit · Warte auf den Start':'Du schaust zu'):state.players.length<2?'Füge eine KI hinzu oder warte auf einen Gast.':''
+  $('waiting').textContent=!boss?(me()?'Warte auf den Host':'Du schaust zu'):state.players.length<2?'Lade jemanden ein oder füge einen Bot hinzu.':''
   $('players').replaceChildren(...state.players.map(p=>{
     const row=node('div',null,'player'),pic=portrait(p.skin),name=node('b',p.name+(p.id===id?' · Du':''))
     party.portrait(name,p.id);row.append(pic,name)
@@ -115,7 +117,7 @@ for(const action of ['add','fill'])$(action).onclick=()=>send({type:'bot',action
 $('start').onclick=()=>{unlock();send({type:'start'})}
 function results(){
   const host=state.hostId===id,session=state.session,report=state.report
-  const rows=ranked().map(p=>({...p,own:p.id===id,hint:characters[p.skin]+(p.level!=null?' · KI · '+levels[p.level]:''),
+  const rows=ranked().map(p=>({...p,own:p.id===id,hint:characters[p.skin]+(p.level!=null?' · '+levels[p.level]:''),
     detail:p.out?'Ausgestiegen':p.dnf?'Zeitlimit · '+Math.floor(p.x)+' m':p.shortcuts+' Abkürzungen · '+p.dragons+'/5 Drachenmünzen',
     values:[p.shortcuts,p.falls,p.dnf?'DNF':time(p.finish)]}))
   const finish=rows.filter(p=>!p.dnf)

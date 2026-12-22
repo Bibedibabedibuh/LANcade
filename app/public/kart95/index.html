@@ -13,8 +13,9 @@
     <h2 class="lc-heading">Startaufstellung <span id="count"></span></h2>
     <div id="players"></div>
     <div id="botControls" hidden>
-      <select id="level" aria-label="KI-Stufe"><option value="0">Leicht</option><option value="1" selected>Mittel</option><option value="2">Schwer</option></select>
-      <button id="add">+ KI</button><button id="remove">− KI</button><button id="fill">Auffüllen</button><button id="clear">Alle entfernen</button>
+      <select id="level" aria-label="Bot-Stärke"><option value="0">Leicht</option><option value="1" selected>Mittel</option><option value="2">Schwer</option></select>
+      <div id="botBar"><button id="add">+ Bot</button><button id="remove">− Bot</button><button id="fill">Auffüllen</button></div>
+      <button id="clear">Alle Bots entfernen</button>
     </div>
     <button id="driver">Fahrer wählen</button>
     <p id="controls"></p>
@@ -34,8 +35,8 @@
     <button id="items">Items</button>
     <small id="summary"></small>
   </section>
-  <button class="lc-start" id="start" disabled>Rennen starten</button>
-  <p id="waiting" hidden>Warte auf den Host …</p>
+  <button class="lc-start" id="start" disabled>Runde starten</button>
+  <p id="waiting" hidden>Warte auf den Host</p>
 </main>
 <dialog id="garage" class="retro" aria-labelledby="pickTitle">
   <h2 id="pickTitle"><span>Wähle deinen Fahrer!</span></h2>

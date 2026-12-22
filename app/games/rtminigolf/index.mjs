@@ -19,6 +19,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
   function status(){
     const all=m?.players??lineup()
     return {phase:!m?'lobby':running()?'running':'finished',count:all.length,max:12,
+      needsBot:!m&&(session||!tours[tour].solo)&&all.length<2,
       playerIds:all.filter(p=>p.level==null&&!p.dnf).map(p=>p.id),names:all.map(p=>p.name),
       spectate:true,replaceable:!m&&bots.length>0}
   }
@@ -74,7 +75,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
   function start(p,ws){
     if(closed||running()||p.ws!==ws||m&&session)return
     const roster=lineup().filter(q=>q.online)
-    if(roster.length<2&&(session||!tours[tour].solo))return send(ws,{type:'error',message:'Bitte mindestens einen Gast oder eine KI hinzufügen.'})
+    if(roster.length<2&&(session||!tours[tour].solo))return send(ws,{type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'})
     podium.stop()
     m=match(roster,++round,seconds,Math.random,{tour,contacts})
     epoch=clock();ticks=0
@@ -107,7 +108,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
           if(msg.action==='level'&&i>=0)bots[i].level=msg.level
           if(msg.action==='fill'||msg.action==='add'){
             const n=Math.min(12-people.size-bots.length,msg.action==='fill'?11:1)
-            for(let j=0;j<n;j++)bots.push({id:'rtminigolf-'+(++botId),name:'KI '+botId,level:msg.level})
+            for(let j=0;j<n;j++)bots.push({id:'rtminigolf-'+(++botId),name:'Bot '+botId,level:msg.level})
           }
         }
       }else return

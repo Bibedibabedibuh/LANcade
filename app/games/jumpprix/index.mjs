@@ -91,7 +91,7 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
       while(seats.size+bots.length<12){
         let n=1
         while(bots.some(b=>b.id==='jumpprix-ki-'+n))n++
-        bots.push({id:'jumpprix-ki-'+n,name:'KI '+n,level:m.level})
+        bots.push({id:'jumpprix-ki-'+n,name:'Bot '+n,level:m.level})
         if(m.action==='add')break
       }
     }

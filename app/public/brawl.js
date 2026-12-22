@@ -56,7 +56,7 @@ window.createBrawl=function({keys,send,editName,active}){
     const node=document.createElement(mine?'button':'div')
     node.className='person'+(mine?' self':'')
     node.innerHTML='<b>'+(user.host?'<svg><use href="#crown"/></svg>':'')+'<span></span></b>'+
-      '<div class="puppet"><div class="pose"><i class="limb"></i><i class="puff"></i></div></div>'+
+      '<div class="puppet"><div class="balance"><div class="pose"><i class="limb"></i><i class="puff"></i></div></div></div>'+
       '<small></small><i class="arenaFX" aria-hidden="true"></i>'
     node.querySelector('b span').textContent=user.name
     tintPlayer(node.querySelector('b'),user.profileColor)
@@ -64,6 +64,7 @@ window.createBrawl=function({keys,send,editName,active}){
     node.title=user.name+(mine?' · Profil ändern':'')
     node.querySelector('.pose').prepend(avatarFor(user))
     node.style.setProperty('--coat',user.profileColor||swatches[user.avatar][1])
+    node.style.setProperty('--offset',-(actors.size%9)*.26+'s')
     node.style.setProperty('--shade',user.profileColor?'color-mix(in srgb,var(--coat) 60%,black)':swatches[user.avatar][2])
     if(mine)node.onclick=editName
     node.hidden=true
@@ -176,7 +177,38 @@ window.createBrawl=function({keys,send,editName,active}){
     a.node.classList.toggle('struck',!!p.hit)
     a.previous=p
   }
+  function drinks(msg){
+    const n=msg.beers,was=latest?.beers,down=n===6
+    byAction.beer.disabled=msg.drinkCooling
+    byAction.jump.disabled=down
+    if(n===was)return
+    people.dataset.beers=n
+    people.style.setProperty('--tilt',n*4+'deg')
+    people.style.setProperty('--wobble',2.4-n*.21+'s')
+    byAction.beer.classList.toggle('water',down)
+    byAction.beer.querySelector('span').textContent=down?'Wasser für alle':'Bier ausgeben'
+    $('#beerCount').textContent=n+'/6'
+    hints()
+    if(was==null||!active())return
+    audio.play('beer')
+    notice(down?'Sechs Bier! Jetzt wird gerobbt.':n?'Prost!':'Wasser für alle. Wieder fit!')
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    for(const {node} of actors.values()){
+      if(node.hidden)continue
+      const mug=document.createElement('i')
+      mug.className='toastDrink'
+      mug.setAttribute('aria-hidden','true')
+      mug.textContent=n?'🍺':'💧'
+      node.append(mug)
+      const cheers=mug.animate([{opacity:0,transform:'translate(-8px,16px) rotate(25deg)'},
+        {opacity:1,transform:'translate(2px,-9px) rotate(-24deg)',offset:.32},
+        {opacity:1,transform:'translate(0,-12px) rotate(-32deg)',offset:.7},
+        {opacity:0,transform:'translate(0,-26px) rotate(5deg)'}],{duration:900})
+      cheers.onfinish=()=>mug.remove()
+    }
+  }
   function frame(msg){
+    drinks(msg)
     latest=msg
     for(const p of msg.players){
       const a=actors.get(p.id)
@@ -208,7 +240,7 @@ window.createBrawl=function({keys,send,editName,active}){
     for(const b of buttons)b.classList.remove('pressed')
   }
   function press(id,token){
-    if(!canPlay())return
+    if(!canPlay()||byAction[id]?.disabled)return
     if(id==='left'||id==='right'){
       held.set(token,id);drive()
       return
@@ -229,7 +261,7 @@ window.createBrawl=function({keys,send,editName,active}){
       if(item.owner!==self&&Math.abs(item.x-p.x)>70)
         return notice(item.x<p.x?'← Weiter nach links zum Aufheben':'Zum Aufheben weiter nach rechts →')
     }
-    transmit({attack:id})
+    transmit({attack:id==='beer'&&latest?.beers===6?'water':id})
   }
   function release(token){
     const id=held.get(token)

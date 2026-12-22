@@ -41,7 +41,37 @@ class PartyEngine {
     // Gameplay commands from the original Finale server. Identity is supplied
     // by LANcade and each removal also checks the name of the displayed seat.
     static void Reseat(){
-        for(int i=1;i<game.players.Count;i++)game.players[i].id=i;
+        // Humans sit first. Number the remaining seats without reserving
+        // names that a real player might choose.
+        int bot=0;
+        for(int i=1;i<game.players.Count;i++){
+            Player p=game.players[i];
+            p.id=i;
+            if(!p.bot)continue;
+            do{p.name="Bot "+(++bot);}
+            while(game.players.Any(a=>!a.bot&&a.name.Equals(p.name,StringComparison.OrdinalIgnoreCase)));
+        }
+    }
+    static string Bots(Input c){
+        if(!c.round.HasValue)return "Die Runde hat gewechselt.";
+        // The first setup screen also offers instant training. Those three
+        // practice opponents do not count as selected seats in a LAN match.
+        if(game.mode=="demo"&&game.end==0&&c.cmd!="removeBot"){
+            game.players.RemoveAll(x=>x.bot);
+            game.Reset("lobby");
+        }
+        if(game.mode!="lobby")return "Nur in der Lobby.";
+        if(c.cmd=="removeBot"){
+            int last=game.players.FindLastIndex(p=>p.bot);
+            if(last>=0)game.players.RemoveAt(last);
+        }else{
+            int limit=c.cmd=="fillBots"?12:Math.Min(12,game.players.Count+1);
+            while(game.players.Count<limit){
+                game.players.Add(new Player(game.players.Count,"",true,game.startCash));
+            }
+        }
+        Reseat();
+        return "";
     }
     static string Act(Player p,Input c,string[] readyIds){
         Game h=game;
@@ -94,10 +124,11 @@ class PartyEngine {
         }
         if(new[]{"loan","beg","give","ok","no","counter"}.Contains(c.cmd))return h.Deal(p,c);
         if(!boss)return "Nur für den Host.";
+        if(c.cmd=="addBot"||c.cmd=="removeBot"||c.cmd=="fillBots")return Bots(c);
         if(c.cmd=="restart"&&h.mode=="demo"){h.Reset("demo");return "";}
         if(c.cmd=="regroup"||c.cmd=="restart"){
             if(!h.Active)return "Öffne die Lobby über LAN.";
-            h.players.RemoveAll(x=>x.bot||departed.Contains(x.key));Reseat();h.Reset("lobby");return "";
+            h.players.RemoveAll(x=>(x.bot&&h.training)||departed.Contains(x.key));Reseat();h.Reset("lobby");return "";
         }
         if(c.cmd=="lobby"||c.cmd=="start"){
             if(h.mode=="run")return "Runde läuft.";
@@ -108,7 +139,7 @@ class PartyEngine {
                 var live=h.players.Where(a=>!a.bot&&!a.left&&clients.ContainsKey(a.key)).ToArray();
                 if(readyIds!=null&&!new HashSet<string>(readyIds).SetEquals(live.Select(a=>a.key)))
                     return "Die Besetzung hat sich geändert. Starte noch einmal.";
-                if(live.Length<2)return "Warte auf einen Mitspieler.";
+                if(live.Length+h.players.Count(a=>a.bot)<2)return "Warte auf einen Mitspieler.";
             }
             if(c.minutes<1||c.minutes>1440)return "Die Rundendauer muss zwischen 1 Minute und 24 Stunden liegen.";
             decimal startCash=c.startCash??h.startCash;
@@ -120,15 +151,16 @@ class PartyEngine {
             h.duration=c.minutes;
             h.startCash=(int)startCash;
             h.rubberBand=c.rubberBand??h.rubberBand;
-            if(c.cmd=="lobby"){h.players.RemoveAll(x=>x.bot||x.left||departed.Contains(x.key));Reseat();}
-            else {h.players.RemoveAll(x=>!clients.ContainsKey(x.key));Reseat();}
+            if(c.cmd=="lobby")h.players.RemoveAll(x=>(x.bot&&h.training)||x.left||departed.Contains(x.key));
+            else h.players.RemoveAll(x=>!x.bot&&!clients.ContainsKey(x.key));
+            Reseat();
             h.Reset(c.cmd=="lobby"?"lobby":"run");
             return "";
         }
         switch(c.cmd){
             case "remove":
                 if(h.mode!="lobby"||c.target<=0||c.target>=h.players.Count)return "Nur in der Lobby.";
-                if(c.name!=h.players[c.target].name)return "Die Plätze haben sich geändert.";
+                if(h.players[c.target].bot||c.name!=h.players[c.target].name)return "Die Plätze haben sich geändert.";
                 h.players.RemoveAt(c.target);
                 Reseat();
                 return "";
@@ -146,10 +178,13 @@ class PartyEngine {
             game.Reset("lobby");
         }
         if(game.mode!="lobby")return "Die Runde läuft bereits. Warte auf die nächste Lobby.";
-        if(game.players.Count>=12)return "Alle 12 Plätze sind belegt.";
-        if(game.players.Any(p=>p.name.Equals(peer.name,StringComparison.OrdinalIgnoreCase)))return "Name schon vergeben.";
-        var player=new Player(game.players.Count,peer.name,startCash:game.startCash){key=peer.id};
-        game.players.Add(player);
+        int humans=game.players.Count(p=>!p.bot);
+        if(humans>=12)return "Alle 12 Plätze sind belegt.";
+        if(game.players.Any(p=>!p.bot&&p.name.Equals(peer.name,StringComparison.OrdinalIgnoreCase)))return "Name schon vergeben.";
+        if(game.players.Count>=12)game.players.RemoveAt(game.players.Count-1);
+        var player=new Player(humans,peer.name,startCash:game.startCash){key=peer.id};
+        game.players.Insert(humans,player);
+        Reseat();
         game.events.Add(new Event{seq=++game.seq,type="join",a=player.id});
         return "";
     }
@@ -158,8 +193,10 @@ class PartyEngine {
     static object Frame(Peer peer,string error,long? ack){
         var h=game;
         var p=peer.watch?h.players.FirstOrDefault():Seat(peer.id);
-        if(p==null)return new {mode=h.mode,count=h.players.Count,error,ack,h.startCash,h.rubberBand,minutes=h.duration};
-        bool training=h.players.Any(x=>x.bot);
+        // The join screen uses this count to decide whether a guest can enter.
+        // Lobby bots always yield to a returning player.
+        if(p==null)return new {mode=h.mode,count=h.players.Count(a=>!a.bot),error,ack,h.startCash,h.rubberBand,minutes=h.duration};
+        bool training=h.training;
         int every=h.CatchEvery(p);
         return new {error,mode=h.mode,me=p.id,peer.watch,ack,round=h.round,training,minutes=h.duration,h.startCash,
             h.rubberBand,catchEvery=every,catchNext=every==0?0:Math.Max(1,every-p.catchCount),
@@ -186,12 +223,14 @@ class PartyEngine {
     }
 
     static void Status(){
-        var players=game.players.Where(p=>!p.bot&&!p.left).ToArray();
+        var players=game.players.Where(p=>!p.left&&(!p.bot||!game.training)).ToArray();
         var names=players.Select(p=>p.name).ToArray();
         // Use the same public aliases as Frame. The worker's seat keys stay private.
-        var portraitKeys=players.Where(p=>portraits.ContainsKey(p.key)).Select(p=>portraits[p.key]).ToArray();
+        var portraitKeys=players.Where(p=>!p.bot&&portraits.ContainsKey(p.key)).Select(p=>portraits[p.key]).ToArray();
         string phase=game.mode=="run"?"running":game.mode=="done"?"finished":"lobby";
-        string serialized=json.Serialize(new {phase,count=names.Length,names,portraitKeys,max=12,spectate=false,training=game.mode=="demo"});
+        bool needsBot=game.mode=="lobby"&&players.Count(p=>p.bot||clients.ContainsKey(p.key))<2;
+        bool replaceable=game.mode=="lobby"&&players.Any(p=>p.bot);
+        string serialized=json.Serialize(new {phase,count=names.Length,names,portraitKeys,max=12,spectate=false,training=game.mode=="demo",needsBot,replaceable});
         if(lastStatus==serialized)return;
         lastStatus=serialized;
         Console.WriteLine("S "+serialized);
@@ -246,6 +285,7 @@ class PartyEngine {
             var p=Seat(m.id);
             if(p!=null&&p.name!=m.name&&!game.players.Any(q=>q!=p&&!q.bot&&q.name.Equals(m.name,StringComparison.OrdinalIgnoreCase))){
                 p.name=m.name;
+                if(game.mode=="lobby")Reseat();
                 Publish();
             }
             return true;
@@ -268,6 +308,7 @@ class PartyEngine {
             var p=Seat(m.id);
             if(p!=null&&!game.players.Any(q=>q!=p&&!q.bot&&q.name.Equals(m.name,StringComparison.OrdinalIgnoreCase)))p.name=m.name;
             string issue=Join(peer);
+            if(p!=null&&game.mode=="lobby")Reseat();
             TrimSeats();
             Send(peer,issue);
             Publish(peer);

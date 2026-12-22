@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"><script src="/language.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mini Motocross · LANcade</title>
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/ui.js"></script>
+  <script type="module" src="client.js"></script>
+</head>
+<body class="lc-ui" data-ui="motocross">
+  <header><button id="audio" aria-pressed="true">♫ Ton</button></header>
+  <main class="lc-setup" id="setup" hidden>
+    <section class="grid">
+      <div class="lc-group">
+        <div class="line"><h2 class="lc-heading">Startplätze</h2><b id="count" class="lc-count"></b></div>
+        <div id="roster"></div>
+        <div id="bots" hidden>
+          <label for="level">Bot-Stärke</label>
+          <select id="level"><option value="0">Leicht</option><option value="1" selected>Mittel</option><option value="2">Schwer</option></select>
+          <div id="botBar"></div>
+        </div>
+        <div id="waiting" role="status"></div>
+      </div>
+      <div class="lc-group">
+        <h2 class="lc-heading">Alpenpass</h2>
+        <ol>
+          <li>Gib Gas. Spring über Baumstämme und Felsen.</li>
+          <li>Lehn dich in der Luft vor oder zurück. Lande auf den Rädern.</li>
+          <li>Jeder Salto bringt 100 Punkte und spart eine Sekunde. Die kürzeste Gesamtzeit gewinnt.</li>
+        </ol>
+        <button id="bindings"><span id="controls"></span><small>Tasten ändern</small></button>
+        <div id="invite" hidden><img id="qr" alt="QR-Code"><div><b>Mitspielen?</b><br>Mit dem Handy scannen</div></div>
+      </div>
+      <button class="lc-start" id="start" disabled>Runde starten</button>
+    </section>
+  </main>
+  <main id="play" hidden>
+    <canvas id="race" aria-label="Mini Motocross"></canvas>
+    <div id="hud">
+      <button id="liveRanks" aria-controls="board" aria-expanded="false"><span>Platz</span><strong id="position"></strong></button>
+      <div><span>Fahrzeit</span><strong id="time"></strong></div>
+      <div><span>Trickpunkte</span><strong id="points"></strong></div>
+      <div><span>Gesamtzeit</span><strong id="total"></strong></div>
+      <div id="speed"><strong></strong><span>km/h</span></div>
+      <div id="progress"><div id="distance"></div><div id="dots"></div></div>
+    </div>
+    <div id="remaining" hidden></div>
+    <aside id="board" hidden>
+      <div class="line"><b>Rangliste</b><button id="close" aria-label="Schließen">×</button></div>
+      <div id="rows"></div>
+    </aside>
+    <div id="signal" role="status" hidden></div>
+    <div id="watch" hidden><button id="prev" aria-label="Zurück">◀</button><b id="focus"></b><button id="next" aria-label="Weiter">▶</button></div>
+    <div id="touch">
+      <button data-drive="back"><i>↶</i>Zurücklehnen</button>
+      <button data-drive="forward"><i>↷</i>Vorlehnen</button>
+      <button data-drive="brake"><i>▼</i>Bremse</button>
+      <button data-drive="gas"><i>▲</i>Gas</button>
+    </div>
+  </main>
+  <div id="notice" role="alert" hidden></div>
+</body>
+</html>

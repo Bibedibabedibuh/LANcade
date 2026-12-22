@@ -40,7 +40,41 @@
 .limb,.puff{display:none;pointer-events:none}
 .person:is([data-action=punch],[data-action=push],[data-action=throw]):not(.struck) .limb{display:block;position:absolute;top:52%;left:72%;width:66%;height:20%;background:var(--shade);box-shadow:inset 0 4px var(--coat),0 0 0 3px #0e122a;transform-origin:left center;animation:swipe .24s ease-out}
 .limb:after{content:'';position:absolute;right:-13px;top:-9px;width:21px;height:21px;background:var(--coat);border:3px solid #10142c;box-shadow:inset 0 4px #ffffff77,inset 0 -7px var(--shade);border-radius:7px}
-.person[data-action=push] .limb:after{width:12px;height:28px;top:-15px}
+.balance{position:relative;width:100%;height:100%;transform-origin:50% 95%}
+.person[data-action=push]:not(.struck) .pose{animation:brace .42s ease-out}
+.person[data-action=push]:not(.struck) .limb{
+  top:44%;left:62%;width:61%;height:15%;border-radius:3px;
+  animation:shove .42s ease-out both;
+  filter:drop-shadow(0 11px 0 var(--shade)) drop-shadow(0 2px 0 #111931)
+}
+.person[data-action=push] .limb:after{width:9px;height:17px;top:-11px;right:-7px;border-radius:4px 5px 3px 4px;box-shadow:inset -3px 0 #fff8;background:#ffca91}
+.person[data-action=push]:not(.struck) .puff{
+  display:block;position:absolute;left:121%;top:36%;width:21px;height:26px;
+  background:#acfaff;clip-path:polygon(0 25%,94% 0,24% 40%,100% 50%,22% 60%,94% 100%,0 79%);
+  animation:whoosh .42s ease-out both
+}
+@keyframes brace{
+  0%,100%{transform:scaleX(var(--face))}
+  13%{transform:scaleX(var(--face)) translateX(-6%) rotate(-12deg) scaleY(.93)}
+  30%,48%{transform:scaleX(var(--face)) translateX(13%) rotate(18deg)}
+  72%{transform:scaleX(var(--face)) translateX(-3%) rotate(-5deg)}
+}
+@keyframes shove{
+  0%,12%{transform:scaleX(.22) rotate(32deg)}
+  26%,48%{transform:scaleX(1.08) rotate(-13deg)}
+  100%{transform:scaleX(.12) rotate(72deg)}
+}
+@keyframes whoosh{
+  0%,19%{opacity:0;transform:scale(.3)}
+  32%{opacity:1}
+  65%,100%{opacity:0;transform:translateX(20px) scale(1.2)}
+}
+.person.struck[data-action=push] .pose{animation:stumble .26s ease-out}
+@keyframes stumble{
+  20%{transform:scaleX(var(--face))}
+  48%{transform:scaleX(var(--face)) translateY(-13%) rotate(-35deg);filter:brightness(1.6)}
+  80%{transform:scaleX(var(--face)) rotate(-20deg)}
+}
 @keyframes swipe{0%,100%{transform:scaleX(.2) rotate(30deg)}42%,67%{transform:scaleX(1.13) rotate(-8deg)}}
 .person.struck .pose{animation:reel .26s ease-out}
 @keyframes reel{25%,55%{transform:scaleX(var(--face)) rotate(-35deg);filter:brightness(1.8)}}
@@ -85,6 +119,39 @@
 #brawlControls [data-brawl=push]{--tint:#8ce5ff}
 #brawlControls [data-brawl=burp]{--tint:#ffd678}
 #brawlControls [data-brawl=fart]{--tint:#b2fb77}
+#brawlControls [data-brawl=beer]{--tint:#ffcf61;background:#3c3040;border-color:#956b38}
+#brawlControls [data-brawl=beer].water{--tint:#8ce5ff;background:#183345;border-color:#518da5}
+#beerCount{font-variant-numeric:tabular-nums;color:var(--tint)}
+.toastDrink{position:absolute;pointer-events:none;right:9px;bottom:42px;font:24px/1 "Segoe UI Emoji",sans-serif;z-index:8}
+#people[data-beers]:not([data-beers="0"],[data-beers="6"]) .balance{
+  animation:sway var(--wobble) ease-in-out var(--offset) infinite alternate
+}
+@keyframes sway{
+  0%{transform:rotate(calc(-1 * var(--tilt)))}
+  42%{transform:rotate(calc(.25 * var(--tilt))) translateY(3%)}
+  61%{transform:rotate(calc(.1 * var(--tilt)))}
+  100%{transform:rotate(var(--tilt))}
+}
+#people[data-beers="6"] .balance{transform-origin:50% 50%;transform:translateY(25%) scaleY(.57) rotate(calc(90deg * var(--face)));transition:transform .38s cubic-bezier(.5,0,.7,1.35)}
+#people[data-beers="6"] .person .avatar{animation:none}
+#people[data-beers="6"] .puppet:before,#people[data-beers="6"] .puppet:after{
+  content:"";position:absolute;bottom:1%;width:34%;height:12%;border-radius:5px;
+  left:calc(33% + var(--face) * 25%);background:var(--coat);box-shadow:0 0 0 2px #11142e,inset 0 -3px var(--shade)
+}
+#people[data-beers="6"] .puppet:after{left:calc(33% - var(--face) * 24%);background:var(--shade)}
+#people[data-beers="6"] .walking .balance{animation:crawl .52s ease-in-out infinite}
+#people[data-beers="6"] .walking .puppet:before{animation:reach .52s ease-in-out infinite}
+#people[data-beers="6"] .walking .puppet:after{animation:reach .52s -.26s ease-in-out infinite reverse}
+@keyframes crawl{
+  50%{transform:translate(calc(6% * var(--face)),18%) scale(.91,.67) rotate(calc(85deg * var(--face)))}
+}
+@keyframes reach{
+  45%{transform:translate(calc(56% * var(--face)),-42%) rotate(calc(-16deg * var(--face)))}
+}
+@media(prefers-reduced-motion:reduce){
+  #people .person .balance,#people .puppet:before,#people .puppet:after,#people .person .pose,#people .limb,#people .puff{animation:none!important;transition:none!important}
+}
+@container party (max-width:1220px){#brawlControls kbd{display:none}}
 #brawlControls button[data-out]:not([data-out=""]):after{content:attr(data-out);font-size:11px;background:#5a487d;border-radius:10px;min-width:16px}
 #onlinePlayers>div{display:flex;gap:10px;align-items:center;margin-top:12px}
 #onlinePlayers svg{color:#ffda69;width:15px;vertical-align:middle;margin-right:4px}
@@ -106,10 +173,11 @@
   #brawlControls kbd{display:none}
   #brawlControls button{min-height:41px}
 }
-@container party (max-width:800px){
+@container party (max-width:940px){
   #brawlControls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:7px}
   #brawlControls button{font-size:14px;padding:2px;gap:5px}
   #brawlControls button svg{width:17px;height:17px}
+  #brawlControls button[data-brawl=beer]{grid-column:1/-1;flex-direction:row;gap:8px}
 }
 @container party (max-width:600px){
   #brawlStage{height:161px}
