@@ -103,7 +103,15 @@
 <button data-brawl="push"><svg><use href="#palm"/></svg><span>Schubsen</span></button>
 <button data-brawl="burp"><svg><use href="#belch"/></svg><span>Rülpsen</span></button>
 <button data-brawl="fart"><svg><use href="#cloud"/></svg><span>Furzen</span></button>
-<button data-brawl="beer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 8v13h12V8m0 2h3q2 0 2 2v3q0 2-2 2h-3M8 11v6m5-6v6"/><path d="M5 8C1 8 2 3 6 4c1-3 6-3 7 0 6-2 7 5 2 4H5Z" fill="currentColor"/></svg><span>Bier ausgeben</span><strong id="beerCount" aria-live="polite">0/6</strong></button>
+<button data-brawl="beer">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8v13h12V8m0 2h3q2 0 2 2v3q0 2-2 2h-3M8 11v6m5-6v6"/><path d="M5 8C1 8 2 3 6 4c1-3 6-3 7 0 6-2 7 5 2 4H5Z" fill="currentColor"/></svg>
+  <svg class="pizzaSlice" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 5Q12 0 21 5L12 22Z" fill="#ffda67" stroke="#ffaf48"/>
+    <path d="M3 5Q12 0 21 5" stroke="#e78b38" stroke-width="4"/>
+    <g fill="#ce402d" stroke="none"><circle cx="9" cy="8" r="1.8"/><circle cx="15" cy="9" r="1.7"/><circle cx="12" cy="14" r="1.6"/></g>
+  </svg>
+  <span>Bier ausgeben</span><strong id="beerCount" aria-live="polite">0/6</strong>
+</button>
 </div>
 </section>
 <button id="dashboardBanner" aria-haspopup="dialog" hidden><svg><use href="#cup"/></svg><span></span></button>
@@ -231,13 +239,19 @@
 <button id="audience" hidden aria-haspopup="dialog"><svg><use href="#eye"/></svg><span></span><b></b></button>
 <button id="gameProfile" aria-haspopup="dialog" hidden></button>
 <button id="scoreButton" hidden title="Session-Punktestand" aria-label="Session-Punktestand"><svg><use href="#cup"/></svg><span></span></button>
-<button id="gameKeys" title="Tastenbelegung (F2)" aria-keyshortcuts="F2" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
+<button id="roomOptions" hidden aria-pressed="false" title="Spieloptionen" aria-label="Spieloptionen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.3"/><path d="M10 2h4l.6 2.5 2 .9 2.3-1.3 2.8 3-1.3 2.2.9 2 2.2.6v3.6l-2.5.6-.9 2 .9 2.1-2.8 2.4-2.1-1.2-2 .7-.5 2h-4l-.6-2.3-2-.9-2.1 1-2.8-2.8 1.1-2.1-.9-2-2.3-.6v-4l2.4-.6.8-2-1.2-2.2L5 3l2.2 1.3 2-.7Z" transform="translate(2 1) scale(.83)"/></svg><span>Zurück zum Spiel</span></button>
+<button id="gameKeys" title="Tastenbelegung (F2)" aria-keyshortcuts="F2" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tastenbelegung</span></button>
 <button id="share" aria-label="Mitspieler einladen" title="Mitspieler einladen"><svg><use href="#users"/></svg> Einladen</button>
 <button id="max" title="Vollbild" aria-label="Vollbild"><svg><use href="#full"/></svg></button></nav>
 <div id="readyStrip" hidden>
   <strong id="readyCount" aria-live="polite"></strong>
+  <div id="autoTimer" role="timer" aria-live="off" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.5"/><path d="M12 9v5l3 2M9 2h6m-3 0v3m6 2 2-2"/></svg>
+    <span>Autostart</span> <b id="autoSeconds" translate="no"></b>
+  </div>
   <span id="readyStatus"><span id="readyHint"></span> <b translate="no" id="readyNames"></b></span>
   <button id="readyToggle" aria-pressed="false">Bereit</button>
+  <button id="readyAll" hidden title="Alle Spieler auf bereit stellen">Alle bereitstellen</button>
 </div>
 <div id="game"></div></section>
 <aside id="serverBar" aria-label="Party-Server" hidden>

@@ -202,15 +202,46 @@ nav strong{margin-right:auto;margin-left:12px;font:700 19px var(--head);letter-s
 #readyStrip{display:flex;align-items:center;justify-content:center;gap:14px;min-height:49px;flex-shrink:0;padding:5px 16px;background:#191c33;border-bottom:1px solid #383e61;font-size:15px}
 #readyCount{padding:3px 9px;border-radius:6px;color:#ffda8a;background:#3a3040;white-space:nowrap;font-variant-numeric:tabular-nums}
 #readyStrip[data-all=true] #readyCount{color:var(--accent);background:#163738}
-#readyStatus{white-space:nowrap;overflow:auto;color:var(--sub);scrollbar-width:thin}
+#autoTimer:not([hidden]){display:inline-flex;align-items:center;gap:6px;flex-shrink:0;padding:5px 10px;
+ color:var(--accent);border:1px solid #34716c;border-radius:8px;background:#133538;
+ font-size:14px;font-weight:600;white-space:nowrap}
+#autoTimer svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#autoSeconds{font-size:17px;font-variant-numeric:tabular-nums;line-height:1.15}
+#autoTimer.soon{color:#ffda8a;background:#3a3040;border-color:#956a4d}
+#readyStatus{min-width:0;max-width:48vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub)}
 #readyNames{color:var(--ink);padding-left:4px}
 #readyToggle{padding:7px 18px;min-width:118px;min-height:36px;border-radius:8px;color:#072e2c;background:var(--accent);white-space:nowrap}
 #readyToggle[aria-pressed=true]{color:var(--accent);background:#163738;box-shadow:inset 0 0 0 1px #54ba9a}
+#readyAll{white-space:nowrap;min-height:36px;padding:7px 15px;border-radius:8px;
+ color:#e4eaff;background:#253050;border:1px solid #536287}
+#readyAll:enabled:hover,#roomOptions[aria-pressed=true]{color:var(--accent);background:#19393c}
+#readyAll:disabled{opacity:.56;cursor:default}
+#roomOptions[aria-pressed=false] span{display:none}
+@media(max-width:780px){
+ #roomOptions span,#gameKeys span{display:none}
+}
 @media(max-width:600px),(max-height:500px){
+ #autoTimer:not([hidden]){padding:3px 6px;gap:4px;font-size:13px}
+ #autoSeconds{font-size:15px}
  #readyStrip{min-height:40px;padding:3px 8px;gap:7px;font-size:13px}
  #readyToggle{min-width:82px;padding:5px 10px;min-height:34px}
  #readyStatus{flex:1;white-space:normal;line-height:1.15;max-height:2.4em}
  #readyCount{padding:3px 5px}
+ #readyAll{font-size:13px;min-height:34px;padding:5px 9px}
+}
+@media(max-width:510px){
+ #readyStrip:has(#readyAll:not([hidden])) #readyNames{display:none}
+ #readyStrip:has(#readyAll:not([hidden])){flex-wrap:wrap;column-gap:7px;row-gap:3px;padding:5px 8px}
+ #readyStrip:has(#readyAll:not([hidden])) #readyStatus{flex:1 0 65%;max-width:none;white-space:nowrap}
+ #readyStrip:has(#readyAll:not([hidden])) button{flex:1;min-height:38px}
+ #readyStrip:has(#readyAll:not([hidden])) #autoTimer:not([hidden])~#readyStatus{flex:1 0 calc(100% - 190px);min-width:0}
+}
+@media(max-width:670px){
+ #readyStrip:has(#autoTimer:not([hidden])) #readyNames{display:none}
+}
+@media(max-width:370px){
+ #autoTimer:not([hidden]) span{display:none}
+ #readyStrip:has(#readyAll:not([hidden])) #autoTimer:not([hidden])~#readyStatus{flex-basis:calc(100% - 140px)}
 }
 #mouseOptions{position:absolute;top:15px;right:60px;border-radius:8px;padding:7px 14px;font-size:15px;background:#282f4e;color:var(--accent);border:1px solid #4d587d}
 #mouseOptions:hover{border-color:var(--accent)}

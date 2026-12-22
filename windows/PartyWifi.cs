@@ -28,6 +28,7 @@ internal sealed class PartyWifi : IDisposable {
     private WiFiDirectAdvertisementPublisher publisher;
     private WiFiDirectConnectionListener listener;
     private volatile bool started;
+    private volatile bool stopConfirmed;
     private bool requested;
     private string failure;
 
@@ -60,7 +61,7 @@ internal sealed class PartyWifi : IDisposable {
         finally {
             session.Dispose();
             if (session.failure != null) session.Write("ERROR " + session.failure);
-            if (!check) session.Write("STOPPED");
+            if (!check && (!session.requested || session.stopConfirmed)) session.Write("STOPPED");
             session.finished.Set();
         }
         return session.failure == null ? 0 : 1;
@@ -199,6 +200,7 @@ internal sealed class PartyWifi : IDisposable {
             if (args.Status == WiFiDirectAdvertisementPublisherStatus.Started) { started = true; return; }
             if (args.Status == WiFiDirectAdvertisementPublisherStatus.Stopped ||
                 args.Status == WiFiDirectAdvertisementPublisherStatus.Aborted) {
+                stopConfirmed = args.Status == WiFiDirectAdvertisementPublisherStatus.Stopped;
                 publisherDone.Set();
                 if (stopping.WaitOne(0)) return;
                 if (args.Error == WiFiDirectError.RadioNotAvailable) Fail("RADIO_OFF");
@@ -278,8 +280,9 @@ internal sealed class PartyWifi : IDisposable {
             try { publisher.Stop(); publisherDone.WaitOne(2500); } catch (Exception) { }
             try { publisher.StatusChanged -= OnStatus; } catch (Exception) { }
         }
-        // On driver timeout keep protection until process exit. WFP tears
-        // down dynamic sessions automatically, including on abrupt exits.
-        if (!requested || publisherDone.WaitOne(0)) guard.Dispose();
+        // A timeout or Aborted event is not a positive shutdown acknowledgement.
+        // Keep the dynamic filters until process exit in either case.
+        if (!requested || stopConfirmed) guard.Dispose();
+        else failure = "STOP_UNCONFIRMED";
     }
 }

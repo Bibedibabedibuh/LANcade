@@ -23,9 +23,9 @@ http.Server.prototype.listen = function(requested) {
   })
   // Existing sessions use the prior LAN. New guest sessions during the
   // simulation enter through the mock Wi-Fi interface.
-  if(!this.hasFixtureListener)this.prependListener('upgrade',(req,socket)=>{
-    if(enabled&&req.headers.host==='localhost:'+port)
-      Object.defineProperty(socket,'localAddress',{value:testIp,configurable:true})
+  if(!this.hasFixtureListener)for(const event of ['request','upgrade'])this.prependListener(event,req=>{
+    if(req.headers.host==='localhost:'+port)
+      Object.defineProperty(req.socket,'localAddress',{value:enabled?testIp:'127.0.0.1',configurable:true})
   })
   this.hasFixtureListener = true
   return listen.call(this,port,'127.0.0.1')
@@ -39,7 +39,7 @@ os.networkInterfaces = () => ({
   ...(enabled ? {'Wi-Fi Direct':ipv4(testIp)} : {})
 })
 process.on('message',({mode})=>{
-  assert(['ok','stall','protection'].includes(mode))
+  assert(['ok','stall','protection','unconfirmed','delayed'].includes(mode))
   next = mode
   process.send({event:'mode',mode})
 })
@@ -54,7 +54,7 @@ cp.spawn = exe => {
     if(closed)return
     closed = true
     enabled = false
-    child.stdout.end('STOPPED\n')
+    child.stdout.end(next==='unconfirmed'?'ERROR STOP_UNCONFIRMED\n':'STOPPED\n')
     process.send({event:'closed',reason,time:Date.now()})
     setImmediate(()=>child.emit('close',0))
   }
@@ -75,7 +75,9 @@ cp.spawn = exe => {
       return finish('protection')
     }
     enabled = true
-    child.stdout.write('PROTECTED\nREADY '+testIp+'\nCLIENTS 0\n')
+    child.stdout.write('PROTECTED\n')
+    if(next==='delayed')return
+    child.stdout.write('READY '+testIp+'\nCLIENTS 0\n')
   })
   child.stdin.once('end',()=>finish('eof'))
   return child

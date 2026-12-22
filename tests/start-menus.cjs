@@ -29,7 +29,8 @@ async function run(){
     await host.setViewportSize({width:1366,height:768})
     await host.click('[data-game='+game+'] .enter')
     const frame=host.frameLocator('#game iframe')
-    if(game==='jetoni')await frame.locator('#training').waitFor()
+    await frame.locator('.lc-guide').waitFor()
+    await frame.locator('.lc-bots:visible').waitFor()
     const start=frame.locator(game==='dagebaem'?'#playBtn':game==='jetoni'?'#start,#lobby':'#start')
     await start.first().waitFor()
     for(const [width,height] of [[1366,768],[390,844],[844,390]]){
@@ -42,11 +43,11 @@ async function run(){
       const info=await start.first().evaluate(el=>{
         const doc=el.ownerDocument,root=doc.documentElement,r=el.getBoundingClientRect()
         const style=getComputedStyle(el)
-        const title=el.closest('.lc-setup')?.querySelector('.lc-heading,h2')
+        const title=doc.querySelector('.lc-guide h2 svg')
         return {overflow:root.scrollWidth-root.clientWidth,x:Math.round(r.left),right:Math.round(r.right),
           y:Math.round(r.top),bottom:Math.round(r.bottom),height:root.clientHeight,
           font:style.fontFamily,fill:style.backgroundColor,size:style.fontSize,
-          heading:title&&getComputedStyle(title).borderLeftColor}
+          heading:title&&getComputedStyle(title).color}
       })
       // The room setup uses common controls even when the match has its own theme.
       const [font,accent]=['Barlow Condensed','rgb(120, 255, 209)']

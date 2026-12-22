@@ -61,7 +61,7 @@
       nova:['Superwaffe','Space'],upgrade:['Upgrade aktivieren','Enter'],sabotage:['Sabotage','Backspace'],target:['Ziel wechseln','KeyQ']},
     lobby:{left:['Nach links','KeyA','ArrowLeft'],right:['Nach rechts','KeyD','ArrowRight'],
       jump:['Springen','Space','ArrowUp'],punch:['Faustschlag','KeyJ'],push:['Schubsen','KeyK'],
-      throw:['Aufheben / Werfen','KeyE'],burp:['Rülpsen','KeyB'],fart:['Furzen','KeyF'],beer:['Bier ausgeben','KeyG']},
+      throw:['Aufheben / Werfen','KeyE'],burp:['Rülpsen','KeyB'],fart:['Furzen','KeyF'],beer:['Bier ausgeben / Pizza für alle','KeyG']},
     aimgott:{...directions,shoot:['Schießen','Space'],zoom:['AWP-Zoom','KeyZ']},
     galopp:{crop:['Gerte im Takt','Space'],left:['Jockey links','KeyA','ArrowLeft'],right:['Jockey rechts','KeyD','ArrowRight'],
       jump:['Über die Hürde','KeyW','ArrowUp']},

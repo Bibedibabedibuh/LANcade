@@ -50,7 +50,8 @@ async function rejectGuest(page,action) {
 async function run() {
   let browser
   try{
-    const {port} = await until('listening',0)
+    // Cold start imports all games and indexes the public assets on Windows.
+    const {port} = await until('listening',0,30000)
     const local = 'http://127.0.0.1:'+port+'/'
     const prior = 'http://10.77.0.23:'+port+'/'
     const url = 'http://192.168.221.1:'+port+'/'
@@ -87,7 +88,33 @@ async function run() {
     await waitUrl(host,url)
     await host.waitForSelector('#wifiDialog[open]')
     assert(await host.locator('#wifiJoined').isHidden())
-    await guest.reload()
+    // Keep an ordinary LAN player and a separate, restricted hotspot guest.
+    const phone=await browser.newPage({viewport:{width:390,height:844}})
+    const phoneFrames=[],closed=[]
+    phone.on('websocket',ws=>{
+      ws.on('framereceived',({payload})=>phoneFrames.push(JSON.parse(payload)))
+      ws.on('close',()=>closed.push(ws.url()))
+    })
+    await phone.goto(guestUrl)
+    await phone.waitForSelector('#nick')
+    assert(await phone.isHidden('#dashboardOpen'))
+    assert(!(await phone.context().cookies()).some(c=>c.name==='lancadeDevice'))
+    await phone.fill('#nick','Robin')
+    await phone.click('#saveName')
+    await phone.waitForSelector('#profile')
+    assert(phoneFrames.some(m=>m.type==='me'&&m.playOnly&&!m.host))
+    await phone.evaluate(()=>new Promise((resolve,reject)=>{
+      const ws=new WebSocket('ws://'+location.host+'/socket/party')
+      const timeout=setTimeout(()=>reject(Error('Missing guest pong')),5000)
+      ws.onopen=()=>{
+        ws.send(JSON.stringify({type:'dashboard',action:'profile'}))
+        ws.send(JSON.stringify({type:'ping'}))
+      }
+      ws.onmessage=({data})=>{
+        if(JSON.parse(data).type==='pong'){clearTimeout(timeout);ws.close();resolve()}
+      }
+    }))
+    assert(!phoneFrames.some(m=>m.type==='dashboard'||m.type==='wifi'))
     await host.waitForSelector('#wifiJoined:visible')
     assert((await host.textContent('#wifiJoined')).includes('1 Gast'))
     const {ssid,password} = await until('start',0)
@@ -103,8 +130,9 @@ async function run() {
     fs.writeFileSync(path.join(out,'wifi-expected.json'),JSON.stringify({
       wifi:'WIFI:T:WPA;S:'+ssid+';P:'+password+';;',url
     }))
-    await rejectGuest(guest,'stop')
-    await rejectGuest(guest,'status')
+    await rejectGuest(phone,'stop')
+    await rejectGuest(phone,'status')
+    await expectNoCredentials(phone)
     await expectNoCredentials(guest)
     for(const file of ['server.mjs','party-wifi.mjs','windows/PartyWifi.exe','__lancade']){
       assert.equal((await guest.request.get(guestUrl+file)).status(),404)
@@ -124,6 +152,9 @@ async function run() {
     assert.equal(received('start').length,1)
     await host.click('#wifiStop')
     assert.equal((await until('closed',0)).reason,'stop')
+    for(let i=0;i<60&&!closed.length;i++)await delay(20)
+    assert(closed.some(url=>url.endsWith('/socket/party')))
+    await phone.close()
     await waitUrl(host,prior)
     await expectNoCredentials(host)
     await host.locator('#wifiDialog').waitFor({state:'hidden'})
@@ -179,6 +210,23 @@ async function run() {
     const restored = await open(local)
     await waitUrl(restored,prior)
     await expectNoCredentials(restored)
+    // Windows may expose an adapter before its protection is verified.
+    // It must not be offered as a regular LAN invitation during that gap.
+    await setMode('delayed')
+    await restored.click('#wifiStart')
+    await restored.waitForFunction(()=>document.querySelector('#wifiTitle').textContent.includes('ermittelt'))
+    assert(!(await restored.locator('#network').evaluate((node,url)=>[...node.options].some(o=>o.value===url),url)))
+    await expectNoCredentials(restored)
+    await restored.click('#wifiStop')
+    await restored.locator('#wifiDialog').waitFor({state:'hidden'})
+    await setMode('unconfirmed')
+    await restored.click('#wifiStart')
+    await waitUrl(restored,url)
+    await restored.click('#wifiStop')
+    await restored.waitForSelector('#wifiDialog[open] #wifiRetry')
+    assert.equal(await restored.textContent('#wifiTitle'),'WLAN-Status unklar')
+    await expectNoCredentials(restored)
+    await waitUrl(restored,prior)
     assert(guestFrames.length>0)
     for(const data of guestFrames){
       const m = JSON.parse(data)

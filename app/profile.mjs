@@ -36,7 +36,7 @@ export async function servePortrait(image,req,res){
     const {type,data}=await image.loading
     res.writeHead(200,{'Content-Type':type,'Content-Length':data.length,
       'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",
-      'Cross-Origin-Resource-Policy':'same-origin','Cache-Control':'private, max-age=3600'})
+      'Cross-Origin-Resource-Policy':'same-origin','Cache-Control':'private, no-store'})
     res.end(req.method==='HEAD'?undefined:data)
   }catch{
     res.writeHead(404,{'Cache-Control':'no-store'})

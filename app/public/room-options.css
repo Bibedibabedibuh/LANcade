@@ -1,0 +1,46 @@
+:host{
+  min-width:0;align-self:stretch;font:500 16px/1.35 var(--lc-body);
+  color:var(--lc-ink);text-align:left;text-transform:none;text-shadow:none;
+  letter-spacing:normal;white-space:normal;
+}
+*{box-sizing:border-box}
+details{border:1px solid #485c80;border-radius:11px;background:#111b31;overflow:hidden}
+summary{
+  display:flex;align-items:center;gap:10px;list-style:none;padding:11px 13px;
+  background:#213250;cursor:pointer;min-height:44px;
+}
+summary::-webkit-details-marker{display:none}
+summary:hover{background:#2b4061}
+summary b{font-weight:700;white-space:nowrap}
+summary span{
+  margin-left:auto;color:#d4def2;font-weight:600;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums
+}
+svg{width:20px;height:20px;fill:none;stroke:var(--lc-mint);stroke-linecap:round;stroke-linejoin:round;stroke-width:2;flex:none}
+details[open] summary svg:last-child{transform:rotate(180deg)}
+.list{padding:0 15px}
+.option{display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid #ffffff20}
+.option>div:first-child{flex:1;min-width:0}
+small{display:block;color:#bbcbe3;margin-top:3px;font-size:15px}
+.value{font-size:16px;font-weight:700;max-width:38%;text-align:right;color:var(--lc-mint);overflow-wrap:anywhere}
+.value:empty{display:none}
+button,select{cursor:pointer;max-width:100%;font:600 16px var(--lc-body);border-radius:8px;
+  min-height:40px;padding:7px 10px;color:var(--lc-ink);border:1px solid #52698b;background:#223554}
+select{color-scheme:dark;min-width:110px;text-overflow:ellipsis}
+button:hover,select:hover{border-color:var(--lc-mint)}
+details>button{color:var(--lc-mint);background:transparent;border:none;margin:5px}
+:focus-visible{outline:2px solid white;outline-offset:-3px}
+@media(max-width:780px){
+  summary{font-size:15px;padding:9px 10px;gap:7px}
+  summary svg{width:17px}
+}
+@media(max-width:640px){
+  summary{display:grid;grid-template-columns:18px 1fr 18px;gap:2px 8px}
+  summary span{grid-row:2;grid-column:2/-1;margin:0;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+  summary span:empty{display:none}
+  summary svg:last-child{grid-row:1;grid-column:3}
+  .option{align-items:stretch;flex-direction:column;gap:7px}
+  .value{max-width:100%;text-align:left}
+  button,select{width:100%;min-height:44px}
+  details>button{margin:0}
+}

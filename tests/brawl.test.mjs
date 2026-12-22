@@ -17,10 +17,10 @@ function lobby(n=2){
   return {b,p,ticks,input}
 }
 
-test('one shared drink per round, crawl after six, water restores normal movement',()=>{
+test('one shared drink per round, crawl after six, pizza restores normal movement',()=>{
   const {b,p,input,ticks}=lobby()
   assert.equal(input(9,{attack:'beer'}),false)
-  input(0,{attack:'water',beers:6})
+  input(0,{attack:'pizza',beers:6})
   assert.equal(b.frame().beers,0)
   for(let n=1;n<=6;n++){
     if(n===6){input(1,{jump:true});ticks(2);assert(p(1).y>0)}
@@ -37,13 +37,14 @@ test('one shared drink per round, crawl after six, water restores normal movemen
   assert.equal(p(0).y,0)
   assert.equal(p(1).y,0)
   assert.equal(x-p(0).x,17)
-  input(0,{attack:'water'})
+  input(0,{attack:'pizza'})
   assert.equal(b.frame().beers,6)
   ticks(110)
   assert(!b.frame().drinkCooling)
   input(0,{attack:'beer'})
   assert.equal(b.frame().beers,6)
-  input(1,{attack:'water'})
+  input(1,{attack:'pizza'})
+  input(0,{attack:'beer'})
   assert.equal(b.frame().beers,0)
   input(1,{jump:true})
   ticks(2)

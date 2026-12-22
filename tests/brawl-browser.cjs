@@ -84,7 +84,7 @@ async function join(url,name,mobile) {
   return p
 }
 async function controls(p) {
-  for(const id of ['left','right','jump','punch','push','burp','fart','throw']){
+  for(const id of ['left','right','jump','punch','push','burp','fart','throw','beer']){
     const button=p.page.locator(control(id))
     assert(await button.isVisible(),id+' control missing')
     const box=await button.boundingBox()
@@ -250,6 +250,11 @@ async function run(){
   }
   assert(await h.isDisabled(control('jump')))
   assert.equal(await g.textContent('#beerCount'),'6/6')
+  assert.equal(await h.textContent(control('beer')+' span'),'Pizza für alle')
+  assert(await h.isVisible(control('beer')+' .pizzaSlice'))
+  await g.tap('#language')
+  await g.waitForFunction(()=>document.querySelector('[data-brawl=beer] span').textContent==='Pizza for everyone')
+  await controls(guest)
   const crawlKey=host.player(host).x>560?'ArrowLeft':'ArrowRight'
   await h.keyboard.down(crawlKey)
   await h.waitForSelector('.person.self.walking')
@@ -259,7 +264,16 @@ async function run(){
   await h.locator('#brawlStage').screenshot({path:path.join(out,'brawl-crawl.png')})
   await g.tap(control('beer'))
   for(const page of [h,g])await page.waitForSelector('#people[data-beers="0"]')
+  assert(guest.sent.some(m=>m.attack==='pizza'))
+  assert.equal(await h.textContent('#brawlNotice'),'Pizza für alle! Wieder fit!')
+  await g.waitForFunction(()=>document.querySelector('#brawlNotice').textContent==='Pizza for everyone! Back on your feet!')
+  assert.equal(await h.textContent('.person.self .roundTreat'),'🍕')
+  await h.waitForFunction(()=>window.sounds.some(s=>s.action==='pizza'&&s.rms>0))
+  assert.equal(await g.textContent(control('beer')+' span'),'Buy a round')
+  assert.equal(await h.textContent(control('beer')+' span'),'Bier ausgeben')
+  assert(await h.isHidden(control('beer')+' .pizzaSlice'))
   assert(await h.isEnabled(control('jump')))
+  assert(await g.isEnabled(control('jump')))
   assert.deepEqual(errors,[])
   console.log('PASS lobby brawl: desktop, phone, pickup and throw, shared hits, walking, jump, emotes, mute, remap, modal isolation, room round-trip, reload')
 }

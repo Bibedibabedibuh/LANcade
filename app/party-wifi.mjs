@@ -72,7 +72,9 @@ export function createPartyWifi({notify,hasAddress,port,enabled=true,run=launch,
     if(instance!==ref)return
     reset(ref)
     instance=null
-    const err=code||ref.error
+    // The broker can exit cleanly even if the driver never confirmed STOP.
+    const unconfirmed=ref.unconfirmed||(ref.protected&&!ref.stopped)
+    const err=unconfirmed?'STOP_UNCONFIRMED':code||ref.error
     if(err)publish({phase:'failed',error:err})
     else if(ref.ending)publish({phase:'off'})
     else publish({phase:'failed',error:'ABORTED'})
@@ -101,15 +103,22 @@ export function createPartyWifi({notify,hasAddress,port,enabled=true,run=launch,
     const input=createInterface({input:child.stdout})
     input.on('error',()=>{if(instance===ref)stop('HELPER')})
     input.on('line',line=>{
-      if(instance!==ref||ref.ending)return
+      if(instance!==ref)return
+      // These can still arrive while a user-initiated stop is in flight.
+      if(line==='PROTECTED')ref.protected=true
+      if(line==='ERROR STOP_UNCONFIRMED'){
+        ref.unconfirmed=true
+        return stop('STOP_UNCONFIRMED')
+      }
+      if(line==='STOPPED'){
+        ref.stopped=true
+        return stop('ABORTED')
+      }
+      if(ref.ending)return
       const [type,value]=line.trim().split(' ')
       if(type==='ERROR')return stop(known.has(value)?value:'FAILED')
-      if(type==='STOPPED')return stop('ABORTED')
       if(state.phase==='starting'&&type==='STARTING')return publish({phase:'starting',stage:'filter'})
-      if(state.phase==='starting'&&type==='PROTECTED'){
-        ref.protected=true
-        return publish({phase:'starting',stage:'address'})
-      }
+      if(state.phase==='starting'&&line==='PROTECTED')return publish({phase:'starting',stage:'address'})
       if(type==='CLIENTS'&&state.phase==='on'&&/^\d{1,3}$/.test(value)){
         if(state.clients!==Number(value))publish({...state,clients:Number(value)})
         return

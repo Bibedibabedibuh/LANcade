@@ -284,7 +284,11 @@ async function main(){
   const h=host.frameLocator('iframe')
   const start=async(game,target)=>{
     await host.click('[data-game="'+game+'"] .enter')
-    if(game==='jetoni')await h.locator('#training').click()
+    if(game==='jetoni'){
+      await h.locator('#practice').waitFor({state:'attached'})
+      await host.click('#roomOptions')
+      await h.locator('#practice').click()
+    }
     else{
       await readyAll(host)
       await h.locator(game==='kickring'?'#start:enabled':'#playBtn:enabled').click()

@@ -35,7 +35,7 @@ test('Lobby emotes have varied takes, audible levels and clean buffer edges',()=
   audio.unlock()
   for(const [name,count,min,max] of [
     ['burp',4,.5,.9],['fart',4,.45,.8],['megaFart',3,1.5,1.9],
-    ['beer',3,.6,.9],['push',3,.2,.3],
+    ['beer',3,.6,.9],['pizza',3,.4,.5],['push',3,.2,.3],
   ]){
     const takes=new Set()
     let last

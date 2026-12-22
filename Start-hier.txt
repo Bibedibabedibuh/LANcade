@@ -1,4 +1,4 @@
-﻿LANcade 1.24.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+﻿LANcade 1.25.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 21 Spiele mit bis zu zwölf Spielern
 
 Mini Motocross · Alpenpass
@@ -8,9 +8,25 @@ Am Handy rechts Gas geben und links drehen. Lande auf den Rädern.
 Jeder Salto bringt 100 Punkte und spart eine Sekunde. Nach einem Sturz
 geht es am Kontrollpunkt weiter. Die kürzeste Gesamtzeit gewinnt.
 
-Bots in allen Spielen
+Im Spielraum
+„So spielst du“ und „Ziel“ erklären die Runde. Über das Tastatursymbol
+oder F2 änderst du deine Tasten. In Aim Gott kannst du die Maus einstellen
+und das Fadenkreuz testen. Klapp „Spieloptionen“ auf, um zu erfahren,
+was die Sonderregeln bewirken. Bei Kickring stellt der Host hier etwa
+die Spielzeit und die Anzahl der Bälle ein. Das Zahnrad öffnet alle
+Einstellungen des Spiels.
 Mit „+ Bot“ und „− Bot“ ändert der Host die Anzahl. „Auffüllen“ besetzt
-freie Plätze. Alle Menschen drücken „Bereit“, der Host „Runde starten“.
+freie Plätze. Ihr drückt einzeln „Bereit“ oder der Host wählt „Alle
+bereitstellen“. Bis zum Start kann jeder seine Zusage zurücknehmen.
+Wer neu dazukommt oder sich neu verbindet, braucht eine neue Bestätigung.
+Sind alle bereit, kann der Host mit „Runde starten“ sofort loslegen.
+
+Automatischer Start
+Sobald der Host im Spielraum ist, läuft eine Minute. Nach 30 Sekunden
+erscheint ein lautloser Countdown. Wer später beitritt, sieht dieselbe
+Restzeit. Bei Ablauf werden alle Anwesenden bereitgestellt. Die Runde
+startet mit euren Einstellungen. Fehlt ein Gegner, kann ein Bot einspringen.
+Prüft bei Bedarf die Teams oder bestätigt fehlende Session-Spieler.
 
 Super Kart ’95 · Kartrennen mit bis zu zwölf Karts
 Wähle Fahrer und Strecke. Der Host stellt Items, Mirror und 50 bis 200 cc ein.
@@ -38,8 +54,7 @@ Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Tails sind
 Testkandidaten und noch nicht fertig entwickelte Prototypen. Regeln,
 Balance und Bedienung können sich ändern.
 
-Mit DE / EN stellst du die Sprache für dein Gerät ein. Alle Mitspieler
-einschließlich Host klicken vor dem Start der gemeinsamen Runde auf Bereit.
+Mit DE / EN stellst du die Sprache für dein Gerät ein.
 
 Gib ihm Tauziehen
 Allein am Seil? Drück „+ Bot“, dann „Bereit“ und „Runde starten“.
@@ -273,11 +288,10 @@ SO STARTET IHR
    Name und Figur auswählen. Die Gäste brauchen keine App.
 
 4. Der Host klickt auf „Spiel öffnen“, die anderen auf „Beitreten“.
-   Links stehen Titel, Genre und Spielerzahl, rechts die Einstellungen.
-   Auf dem Handy findet ihr die Einstellungen unter dem Titel.
-   In Jetoni Wars könnt ihr „Training mit Bots“ wählen. Das Training
+   Im Spielraum seht ihr die Regeln und das Ziel. Das Zahnrad öffnet
+   die Optionen. In Jetoni Wars gibt es dort „Training mit Bots“. Das Training
    endet, sobald der erste Gast beitritt.
-   Wenn alle bereit sind, startet der Host die Runde im Spiel.
+   Der Host kann vor Ablauf der Minute starten, sobald alle bereit sind.
 
 MITSPIELER EINLADEN
 
@@ -296,8 +310,8 @@ IPv4-Adresse und bei Bedarf den HTTPS-Port eintragen. Der Proxy muss
 WebSockets und HTTP an 127.0.0.1 auf dem LANcade-Port weiterleiten,
 den öffentlichen Host beibehalten und X-Forwarded-Proto auf https setzen.
 Alle Teilnehmer sehen den Link. Begrenzt den Zugang auf eure Gäste.
-„Zugang deaktivieren“ trennt externe Gäste. Die Einstellung gilt bis
-zum Beenden von LANcade.
+„Zugang deaktivieren“ trennt externe Gäste. LANcade schließt den Zugang
+auch beim Beenden oder fünf Sekunden nach dem letzten Host-Tab.
 
 PARTY-SESSION
 
@@ -480,7 +494,7 @@ Nutzt die Buttons unter euren Figuren oder die Tastatur.
 
 • A/D oder Pfeile zum Laufen, Leertaste oder ↑ zum Springen
 • G oder „Bier ausgeben“ lässt alle schwanken. Nach sechs Bier robbt ihr
-  auf dem Bauch. Mit „Wasser für alle“ steht ihr wieder auf.
+  auf dem Bauch. Mit „Pizza für alle“ steht ihr wieder auf.
 • J für die Faust, K zum Schubsen
 • B zum Rülpsen, F zum Furzen. Der Lautsprecher schaltet den Lobby-Ton aus.
 • Mit E oder „Aufheben“ schnappt ihr euch das rosa Wurfobjekt aus Jetoni
@@ -548,6 +562,10 @@ Der temporäre Windows-Filter soll am Party-WLAN den Zugriff auf andere
 PC-Dienste sperren. Ohne Filter startet das Party-WLAN nicht. Der Schutz
 gilt nur für dieses Netz. Handys können einander eventuell erreichen.
 Die Codes nur mit euren Gästen teilen. Die Firewall eingeschaltet lassen.
+Im normalen LAN gelten die bisherigen Windows-Freigaben. Über Party-WLAN
+und externe HTTPS-Links spielt ihr mit Gastnamen ohne Kontokopplung.
+Bei „WLAN-Status unklar“ hat Windows das Ende nicht bestätigt. Schalte
+WLAN am PC aus und prüfe den Hotspot, bevor du WLAN wieder einschaltest.
 
 ZURÜCK UND BEENDEN
 

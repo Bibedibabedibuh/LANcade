@@ -229,7 +229,12 @@ function sync(d){
     return
   }
   if(mode==='lobby'&&(old?.mode!=='lobby'||!old?.players))showLobby();
-  if(!old && mode==='demo' && !d.watch && host())showLobby();
+  if(!old && mode==='demo' && !d.watch && host()){
+    // Enter the same ready check as every other game. Training is still
+    // available explicitly in the room options, including after a reconnect.
+    showLobby()
+    if(!d.started)$('lobby')?.click()
+  }
   if(shown==='lobby'&&mode==='lobby'&&$('waiting')){
     renderWaiting(d.players)
   }

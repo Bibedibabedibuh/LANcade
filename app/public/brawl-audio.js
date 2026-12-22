@@ -3,7 +3,7 @@
   // Mono clips are generated once, on demand, and reused for the whole party.
   const durations={
     burp:[.72,.84,.59,.79],fart:[.64,.52,.73,.68],megaFart:[1.76,1.71,1.79],
-    beer:[.74,.81,.76],push:[.26,.28,.25],punch:[.16],throw:[.32],hit:[.15],jump:[.17]
+    beer:[.74,.81,.76],pizza:[.44,.48,.42],push:[.26,.28,.25],punch:[.16],throw:[.32],hit:[.15],jump:[.17]
   }
   const buffers=new Map(),lastTake=new Map(),next=new Map(),voices=new Set()
   const rate=24000,tau=2*Math.PI,sin=Math.sin
@@ -105,6 +105,17 @@
     }
     return glass(t,1170+85*take)+.82*glass(t-.016-.004*take,1555-48*take)
   }
+  function bite(t,take,noise,air,rumble){
+    // Two bites: brittle cracks in the crust, then a short, pitched "nom".
+    const gap=.19+take*.017,second=t>=gap,age=second?t-gap:t
+    const crack=Math.exp(-56*age)+.75*Math.exp(-133*Math.abs(age-.036))+
+      .52*Math.exp(-156*Math.abs(age-.069))
+    const crunch=(.58*noise+1.6*air+1.1*rumble)*crack
+    const pitch=(second?255:174)+take*11
+    const u=tau*(pitch*age+1.55*(1-Math.exp(-45*age)))
+    const nom=(.47*sin(u)+.19*sin(2*u)+.14*sin(3*u))*puff(age,.013,.18,.032,.105)
+    return crunch+nom
+  }
   function shove(t,x,take,noise,air,rumble){
     const contact=.057+take*.007
     const age=t-contact
@@ -134,6 +145,9 @@
       }else switch(name){
         case 'beer':
           sample=clink(t,noise,take)
+          break
+        case 'pizza':
+          sample=bite(t,take,noise,air,rumble)
           break
         case 'push':
           sample=shove(t,x,take,noise,air,rumble)

@@ -75,9 +75,19 @@ const mime = { '.js':'text/javascript; charset=utf-8','.css':'text/css; charset=
   '.wav':'audio/wav',
   '.html':'text/html; charset=utf-8','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp',
   '.ttf':'font/ttf','.woff2':'font/woff2','.png':'image/png','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8' };
-const files = isSea() ? getAssetKeys().filter(k=>k.startsWith('public/')).map(k=>k.slice(7))
-    : readdirSync(root,{recursive:true}).map(k=>k.replaceAll('\\','/'));
+// Build the same allowlist in development and in the EXE. Never follow
+// directory junctions or symlinks from the web bundle into other folders.
+function* publicFiles(folder=''){
+  for(const entry of readdirSync(new URL(folder,root),{withFileTypes:true})){
+    if(!/^[\w-][\w.-]*$/.test(entry.name))continue;
+    const name=folder+entry.name;
+    if(entry.isDirectory())yield* publicFiles(name+'/');
+    else if(entry.isFile())yield name;
+  }
+}
+const files = isSea() ? getAssetKeys().filter(k=>k.startsWith('public/')).map(k=>k.slice(7)) : publicFiles();
 for (const name of files) {
+  if(!name.split('/').every(part=>/^[\w-][\w.-]*$/.test(part)))continue;
   const type=mime[extname(name)];
   if (!type) continue;
   const data = isSea() ? Buffer.from(getAsset('public/'+name)) : readFileSync(new URL(name,root));
@@ -98,12 +108,17 @@ function privateIp(ip) {
   const [a,b]=ip.split('.').map(Number);
   return a===127 || a===10 || a===172 && b>=16 && b<32 || a===192 && b===168 || a===169 && b===254;
 }
+const retiredWifi=new Set();
+let beforeAdapters=null;
 function networks() {
   if(test && desktop)return; // A loopback-only desktop must not advertise LAN invitations.
   const list=[];
   for(const [name,addrs] of Object.entries(networkInterfaces())) {
     for(const {address,family,internal} of addrs) {
-      if(internal || family!=='IPv4' || !privateIp(address))continue;
+      if(internal || family!=='IPv4' || !privateIp(address)||retiredWifi.has(address))continue;
+      // A new adapter can appear before Windows reports READY. Don't treat
+      // the unverified interface as a trusted LAN or offer it for invitations.
+      if(beforeAdapters&&!beforeAdapters.has(address)&&address!==wifiScope?.ip)continue;
       const rank=/^169\.254/.test(address)?4:/vpn|virtual|hyper-v|vmware|vbox|veth|docker|wsl|tailscale|hamachi|zerotier|tunnel|^tun/i.test(name)?3:/wlan|wi-?fi|wireless/i.test(name)?0:/eth/i.test(name)?1:2;
       list.push({url:'http://'+address+':'+port+'/',name,rank});
     }
@@ -115,6 +130,19 @@ function networks() {
 // preserving the configured public Host may forward guests. It cannot confer
 // the loopback host identity or choose a destination for an outgoing request.
 let externalHost='';
+let externalScope=null,wifiScope=null;
+function guestScope(req){
+  if(external(req))return externalScope;
+  if(wifiScope&&req.socket.localAddress===wifiScope.ip)return wifiScope;
+  return null;
+}
+function setExternal(next){
+  if(next===externalHost)return;
+  externalHost=next;
+  externalScope=next?{after:chatId}:null;
+  for(const peer of wss.clients)if(peer.external)peer.terminate();
+  refresh();
+}
 function external(req){
   return !!externalHost && req.socket.remoteAddress==='127.0.0.1' &&
     req.headers.host===externalHost && req.headers['x-forwarded-proto']==='https';
@@ -125,7 +153,7 @@ function forwarded(req){
 function local(req) {return req.socket.remoteAddress==='127.0.0.1' && req.headers.host==='127.0.0.1:'+port && !forwarded(req)}
 function permitted(req) {
   if(external(req))return true;
-  if(forwarded(req))return false;
+  if(forwarded(req)||retiredWifi.has(req.socket.localAddress))return false;
   const h=req.headers.host;
   if(!h || !privateIp(req.socket.remoteAddress||''))return false;
   if(h==='127.0.0.1:'+port || h==='localhost:'+port)return req.socket.remoteAddress==='127.0.0.1';
@@ -134,8 +162,9 @@ function permitted(req) {
 
 const token=()=>randomBytes(24).toString('hex');
 const sessions=new Map(), rooms=new Map();
-function makeUser(host=false){
+function makeUser(host=false,scope=null){
   const u={id:randomUUID(),portraitKey:randomUUID(),name:host?'Host':'',host,avatar:sessions.size%12, key:token(), party:new Set(),playing:new Map(),gameTabs:new Map(),seen:Date.now()};
+  u.scope=scope;
   sessions.set(u.key,u);
   return u;
 }
@@ -147,7 +176,7 @@ const dashboard=new Dashboard({
   request:test?async()=>{throw Error('Offline test')}:undefined,
   users,notify(user){
     if(user)syncProfile(user);
-    for(const u of user?[user]:sessions.values())for(const ws of u.party)send(ws,dashboardState(u));
+    for(const u of user?[user]:sessions.values())if(!u.scope)for(const ws of u.party)send(ws,dashboardState(u));
   }
 });
 function dashboardState(u){
@@ -166,7 +195,7 @@ function taken(u,name){
 }
 function selfIdentity(u){
   const keyProfile=u.dashboardProfile&&createHash('sha256').update('keys:'+u.dashboardProfile.profileId).digest('hex');
-  return {type:'me',...identity(u),keyProfile,nameConflict:u.nameConflict};
+  return {type:'me',...identity(u),keyProfile,nameConflict:u.nameConflict,playOnly:!!u.scope};
 }
 function publishIdentity(u){
   const player=identity(u);
@@ -198,7 +227,7 @@ function syncProfile(u){
 function identify(req) {
   const key=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
   const u=sessions.get(key);
-  if (u && (!u.host || local(req))) {
+  if (u && u.scope===guestScope(req) && (!u.host || local(req))) {
     // A cookie outlives the short name reservation. Recheck before making
     // this identity visible again, including a direct game reconnect.
     if(!u.host&&u.name&&!u.party.size&&!u.playing.size&&taken(u,u.name)){
@@ -213,11 +242,11 @@ function page(req,res){
   let u=local(req)?boss:identify(req);
   if(!u) {
     if(sessions.size>=2048)return false;
-    u=makeUser();
+    u=makeUser(false,guestScope(req));
   }
   const attributes='; Path=/; HttpOnly; SameSite=Lax'+(external(req)?'; Secure':'');
   const cookies=[cookieName+'='+u.key+attributes];
-  if(!u.host&&!u.device){
+  if(!u.host&&!u.scope&&!u.device){
     const stored=(req.headers.cookie||'').match(/(?:^|;\s*)lancadeDevice=([0-9a-f]{48})(?:;|$)/)?.[1];
     const device=stored||token();
     u.device=createHash('sha256').update(device).digest('hex');
@@ -239,7 +268,7 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
     return res.end(signature);
   }
   if(path.startsWith('/player-avatar/')){
-    const image=identify(req)&&users().find(u=>u.picture?.path===path)?.picture;
+    const image=identify(req)?.name&&users().find(u=>u.picture?.path===path)?.picture;
     if(!image)return fail(404,'Nicht gefunden.');
     return servePortrait(image,req,res);
   }
@@ -256,7 +285,9 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
   if(home&&!page(req,res))return fail(503,'Party ist voll.');
   res.setHeader('X-Frame-Options',home?'DENY':'SAMEORIGIN');
   const protocol=external(req)?'wss://':'ws://';
-  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' "+protocol+req.headers.host+"; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; frame-ancestors "+(home?"'none'":"'self'")+"; object-src 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' "+protocol+req.headers.host+"; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' data: blob:; frame-ancestors "+(home?"'none'":"'self'")+"; object-src 'none'; base-uri 'none'; form-action 'none'");
+  res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Cache-Control',home?'no-store':'private, no-cache');
@@ -280,7 +311,23 @@ const wifi=createPartyWifi({
   port:()=>port,
   hasAddress:ip=>Object.values(networkInterfaces()).some(entries=>entries.some(a=>a.address===ip&&!a.internal)),
   notify(status){
-    if(status.phase==='starting'&&!status.stage)beforeWifi=chosen;
+    if(status.phase==='starting'&&!status.stage){
+      beforeWifi=chosen;
+      beforeAdapters??=new Set(origins.map(o=>new URL(o.url).hostname));
+    }
+    if(status.phase==='on'){
+      retiredWifi.delete(status.ip);
+      if(!wifiScope){
+        for(const peer of wss.clients)if(peer.localIp===status.ip)peer.terminate();
+        wifiScope={ip:status.ip,after:chatId};
+      }
+    }else if(wifiScope){
+      // Revoke the sessions now, even when the OS is slow to remove the IP.
+      retiredWifi.add(wifiScope.ip);
+      for(const peer of wss.clients)if(peer.localIp===wifiScope.ip)peer.terminate();
+      wifiScope=null;
+    }
+    if(status.phase==='off'||status.phase==='failed'&&status.error!=='STOP_UNCONFIRMED')beforeAdapters=null;
     networks();
     if(status.phase==='on'){
       wifiAddress=wifiUrl(status.ip);
@@ -544,9 +591,13 @@ function refresh(force=false) {
   const state=snapshot(),json=JSON.stringify(state);
   if(!force && json===last)return;
   last=json;
-  const guestState={type:'state',users:state.users,active:state.active,series:state.series,origins:[],chosen:'',externalHost,version};
+  // Stamp only outgoing changes so clients can draw the countdown locally,
+  // without a stream of full lobby snapshots or synchronized device clocks.
+  state.serverNow=performance.now();
+  const guestState={type:'state',serverNow:state.serverNow,users:state.users,active:state.active,series:state.series,origins:[],chosen:'',externalHost,version};
   brawl.sync(state.users);
-  for(const u of sessions.values())for(const ws of u.party)send(ws,u===boss?state:guestState);
+  const pending={type:'state',users:[],active:{},series:null,origins:[],chosen:'',externalHost:'',version};
+  for(const u of sessions.values())for(const ws of u.party)send(ws,u===boss?state:!u.name?pending:guestState);
 }
 // A phone may suspend the lobby tab while the user is approving the login.
 // Only the host holds the device credential and schedules the next check.
@@ -572,7 +623,7 @@ let chatId=0;
 function welcomeChat(ws,u){
   if(!u.name||ws.chatReady)return;
   ws.chatReady=true;
-  send(ws,{type:'chatHistory',messages:chatHistory});
+  send(ws,{type:'chatHistory',messages:u.scope?chatHistory.filter(m=>m.id>u.scope.after):chatHistory});
 }
 function postChat(ws,u,value){
   if(typeof value!=='string')return;
@@ -595,7 +646,7 @@ function lobby(ws,u){
   u.party.add(ws);
   const welcome=()=>send(ws,selfIdentity(u));
   welcome();
-  send(ws,dashboardState(u));
+  if(!u.scope)send(ws,dashboardState(u));
   async function dashboardAction(msg){
     const action=msg.action;
     if(action==='loginCancel'){dashboard.cancelLogin(u);return}
@@ -625,7 +676,7 @@ function lobby(ws,u){
     }finally{u.dashboardBusy=false}
   }
   const dashboardError=e=>send(ws,{type:'dashboardError',message:e.message});
-  if(dashboard.data.links[u.device]&&Date.now()-(u.validatedAt||0)>30000)
+  if(!u.scope&&dashboard.data.links[u.device]&&Date.now()-(u.validatedAt||0)>30000)
     dashboardAction({action:'profile'}).catch(dashboardError);
   if(u===boss){
     clearTimeout(hostExitTimer);
@@ -639,7 +690,7 @@ function lobby(ws,u){
     u.party.delete(ws);u.seen=Date.now();
     if(u===boss&&!boss.party.size){
       clearTimeout(hostExitTimer);
-      hostExitTimer=setTimeout(()=>{if(!boss.party.size)wifi.stop()},5000).unref();
+      hostExitTimer=setTimeout(()=>{if(!boss.party.size){setExternal('');wifi.stop()}},5000).unref();
     }
     refresh();
   });
@@ -649,7 +700,10 @@ function lobby(ws,u){
     const {type}=msg,game=gameId(msg.game);
     const error=message=>send(ws,{type:'error',message});
     if(type==='ping'){send(ws,{type:'pong'});return}
-    if(type==='dashboard'){dashboardAction(msg).catch(dashboardError);return}
+    if(type==='dashboard'){
+      if(!u.scope)dashboardAction(msg).catch(dashboardError);
+      return;
+    }
     if(type==='wifi'){
       if(u!==boss)return error('Nur am Host-PC verfügbar.');
       if(msg.action==='start')wifi.start();
@@ -698,16 +752,13 @@ function lobby(ws,u){
       let next;
       try{next=msg.address===''?'':partyAddress(msg.address,true).host}
       catch{return send(ws,{type:'inviteStatus',message:'Bitte eine öffentliche IPv4-Adresse mit optionalem HTTPS-Port eingeben.'})}
-      if(next!==externalHost){
-        externalHost=next;
-        for(const peer of wss.clients)if(peer.external)peer.close(4003,'Externer Zugang geändert');
-        refresh();
-      }
+      setExternal(next);
       send(ws,{type:'inviteStatus',message:next?'HTTPS-Adresse übernommen.':'Externer Zugang deaktiviert.'});
       return;
     }
     if(!games.has(game))return;
-    if(type==='ready'){
+    if(type==='ready'||type==='readyAll'){
+      if(type==='readyAll'&&u!==boss)return;
       const room=rooms.get(game);
       if(room?.readiness.snapshot(room.status(),sessions.values())&&room.readiness.vote(u,ws,msg))refresh();
       return;

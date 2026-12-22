@@ -90,7 +90,11 @@ async function run(){
     const snapshot=await host.evaluate(id=>window.rooms[id],id)
     assert(!snapshot.names.includes('Ben'))
     assert(!snapshot.watchOnly)
-    if(id==='thronewars')await h.selectOption('#vision','explore')
+    if(id==='thronewars'){
+      await host.click('#roomOptions')
+      await h.selectOption('#vision','explore')
+      await host.click('#roomOptions')
+    }
     await readyAll(browser)
     if(id!=='aimgott'&&await h.locator('#start.lc-start').count())await h.click('#start')
     else await h.evaluate(id=>window.wsTest.send(JSON.stringify(id==='jetoni'?

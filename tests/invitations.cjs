@@ -21,8 +21,21 @@ const ready=new Promise((resolve,reject)=>{
 const ip='203.0.113.8',errors=[]
 let browser,proxy
 async function startProxy(port){
-  const pem=execFileSync(process.env.LANCADE_TEST_OPENSSL,['req','-new','-newkey','rsa:2048','-x509','-nodes',
+  // PowerShell 7 can also create the disposable fixture entirely in memory.
+  // No local certificate store or trust settings are changed.
+  const pem=process.env.LANCADE_TEST_OPENSSL?execFileSync(process.env.LANCADE_TEST_OPENSSL,['req','-new','-newkey','rsa:2048','-x509','-nodes',
     '-keyout','-','-out','-','-days','1','-subj','/CN='+ip],{stdio:['ignore','pipe','ignore'],windowsHide:true})
+    :execFileSync(process.env.LANCADE_TEST_PWSH,['-NoProfile','-NonInteractive','-Command',`
+      $ErrorActionPreference='Stop'
+      $key=[System.Security.Cryptography.RSA]::Create(2048)
+      $req=[System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
+        'CN=${ip}', $key, [System.Security.Cryptography.HashAlgorithmName]::SHA256,
+        [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+      $now=[DateTimeOffset]::UtcNow
+      $cert=$req.CreateSelfSigned($now.AddMinutes(-1),$now.AddMinutes(30))
+      $key.ExportPkcs8PrivateKeyPem()
+      $cert.ExportCertificatePem()
+    `],{windowsHide:true})
   const headers=req=>({...req.headers,'x-forwarded-proto':'https'})
   proxy=https.createServer({key:pem,cert:pem},(req,res)=>{
     const upstream=http.request({hostname:'127.0.0.1',port,path:req.url,headers:headers(req)},r=>{
@@ -83,7 +96,7 @@ async function run(){
   await host.click('#externalForm .primary')
   await host.getByText(/Bitte eine öffentliche IPv4/).waitFor()
   assert(!await host.isVisible('#copyExternal'))
-  if(process.env.LANCADE_TEST_OPENSSL){
+  if(process.env.LANCADE_TEST_OPENSSL||process.env.LANCADE_TEST_PWSH){
     const address=await startProxy(+new URL(url).port)
     const forwarded=async(hostHeader,proto)=>host.request.get(url,{headers:{Host:hostHeader,'X-Forwarded-Proto':proto}})
     assert.equal((await forwarded(address,'https')).status(),403)
@@ -104,7 +117,8 @@ async function run(){
     assert(!await remote.isVisible('#bigQr'))
     assert(!await remote.isVisible('#externalSettings'))
     assert.equal(await remote.textContent('#copyExternal b'),external)
-    assert((await remote.context().cookies()).every(cookie=>cookie.secure))
+    assert((await remote.context().cookies()).every(cookie=>cookie.secure&&cookie.name!=='lancadeDevice'))
+    assert(await remote.isHidden('#dashboardOpen'))
     await remote.close()
     await host.click('#externalSettings summary')
     await host.click('#disableExternal')

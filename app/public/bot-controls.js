@@ -39,6 +39,7 @@ function create(container, add, remove, fill) {
   }
   const view = {number, buttons}
   controls.set(container, view)
+  container.dispatchEvent(new Event('lancadebots',{bubbles:true}))
   return view
 }
 

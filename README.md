@@ -1,16 +1,24 @@
-# LANcade 1.24.0 · 21 Spiele für eure LAN-Party
+# LANcade 1.25.0 · 21 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.24.0?](docs/releases/1.24.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.25.0?](docs/releases/1.25.0.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Eure Gäste scannen den QR-Code und spielen direkt im Browser auf dem Handy oder PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
 
-## Neu in 1.24.0
+## Neu in 1.25.0
 
-**Castle Carnage** zeigt die nächsten drei Wellen und den gemeinsamen Steinvorrat. Neigt die Kamera auf allen drei Karten mit **Umschalt + Mausrad**. **Super Kart ’95** verbessert Cup-Rennen und gleicht verzögert eintreffende Fahrdaten ab.
+Alle 21 Spielräume zeigen **So spielst du** und **Ziel**. Über die Tastatur oben oder **F2** änderst du deine Tastenbelegung. In **Aim Gott** kannst du die Mausgeschwindigkeit direkt am Fadenkreuz testen. Das Zahnrad öffnet zusätzliche Spieloptionen wie Karten, Modi und Bot-Stärke.
 
-[Alle Änderungen in 1.24.0](docs/releases/1.24.0.md) · [Karten und Helden in Castle Carnage](docs/Castle-Carnage-2.md)
+Klapp **Spieloptionen** auf, um die Sonderregeln und ihre Wirkung zu sehen. Bei **Kickring** bestimmt der Host zum Beispiel die Spielzeit und wie viele Bälle gleichzeitig auf dem Feld sind. Über **Alle Einstellungen** öffnet ihr auch die ausführliche Auswahl für Karten, Figuren und andere Extras. Spiele ohne Sonderregeln lassen das Menü weg.
+
+Nur der Host verwaltet Bots. **+ Bot** fügt einen Bot hinzu, **− Bot** nimmt den letzten heraus und **Auffüllen** besetzt freie Plätze. Alle können selbst **Bereit** drücken. Mit **Alle bereitstellen** und **Runde starten** kann der Host sofort loslegen.
+
+**Automatischer Start** · Sobald der Host im Spielraum sitzt, habt ihr eine Minute Zeit. Nach 30 Sekunden erscheint ein lautloser Countdown. Wer später beitritt, sieht dieselbe Restzeit. Bei Ablauf bestätigt LANcade die anwesenden Spieler und startet mit den gewählten Regeln. Fehlt im Duell ein Gegner, springt ein Bot ein. Bei ungültiger Teamaufteilung oder fehlenden Session-Spielern kann noch eine Korrektur oder Bestätigung nötig sein.
+
+Mit **Pizza für alle** bringt ihr die ganze Lobby nach sechs Bier wieder auf die Beine.
+
+[Alle Änderungen in 1.25.0](docs/releases/1.25.0.md) · [Burgwache und Kart-Updates aus 1.24.0](docs/releases/1.24.0.md) · [Karten und Helden in Castle Carnage](docs/Castle-Carnage-2.md)
 
 Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Tails sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
 
@@ -19,7 +27,7 @@ Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, POGO 
 1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** die Datei mit der Endung `-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
 2. Klicke in der Lobby auf **Einladen**. Gäste im selben privaten Netzwerk scannen den QR-Code mit dem Handy oder öffnen die **Gästeadresse** samt Port im Browser. Du kannst die Adresse unten im LANcade-Fenster per Klick kopieren.
 3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Als Gast spielen**. Du klickst beim gewünschten Spiel auf **Spiel öffnen**, die anderen auf **Beitreten**.
-4. Vor der Runde klicken alle Mitspieler einschließlich Host auf **Bereit**. Oben siehst du, wer noch fehlt. Ein zweiter Klick zieht deine Zusage zurück. Sobald alle bereit sind, startet der Host die Runde. Bots und Zuschauer stimmen nicht ab. Wer die Verbindung neu aufbaut, bestätigt vor dem Start erneut. Jetoni Wars startet wie gewohnt im freien Bot-Training. Die Freigabe greift beim Start der gemeinsamen Partie.
+4. Für einen frühen Start bestätigt ihr einzeln mit **Bereit** oder der Host wählt **Alle bereitstellen**. Jeder kann seine Zusage vor dem Start zurücknehmen. Neue und wiederverbundene Spieler brauchen eine neue Bestätigung. Bots und Zuschauer stimmen nicht ab. Sobald alle bereit sind und die Mindestbesetzung stimmt, kann der Host starten. Sonst greift nach einer Minute der automatische Start.
 
 Mit **DE / EN** im Hauptmenü oder bei der Anmeldung wählst du die Sprache für deine Lobby und die Spiele. Die Wahl bleibt in diesem Browser gespeichert. Andere Geräte können ihre eigene Sprache wählen. Die Texte liegen lokal im Programm.
 
@@ -39,7 +47,7 @@ Mit **Einladen** im Spielraum hast du drei Möglichkeiten.
 
 ### Vorhandenen HTTPS-Zugang verwenden
 
-Der externe Zugang ist beim Start aus. Der Host kann unter **Einladen → Öffentliche IP einrichten** die öffentliche IPv4-Adresse mit optionalem HTTPS-Port hinterlegen. Alle Teilnehmer sehen dann den externen Link. Wer den Zugang erreicht, kann als Gast beitreten. Begrenze den Zugang am Proxy auf eure Gäste. **Zugang deaktivieren** trennt externe Verbindungen. Beim Beenden von LANcade verfällt die Einstellung.
+Der externe Zugang ist beim Start aus. Der Host kann unter **Einladen → Öffentliche IP einrichten** die öffentliche IPv4-Adresse mit optionalem HTTPS-Port hinterlegen. Alle Teilnehmer sehen dann den externen Link. Wer den Zugang erreicht, kann als Gast beitreten. Begrenze den Zugang am Proxy auf eure Gäste. **Zugang deaktivieren** trennt externe Verbindungen. LANcade beendet den Zugang beim Schließen des Launchers oder fünf Sekunden nach dem letzten Host-Tab.
 
 Voraussetzung ist ein bereits eingerichteter HTTPS-Reverse-Proxy auf dem Party-PC mit gültigem Zertifikat für die IP. Er muss alle Pfade einschließlich WebSocket-Upgrades unter `/socket/` an `http://127.0.0.1:<LANcade-Port>` weiterleiten (meist Port 8787), den öffentlichen `Host` inklusive abweichendem Port beibehalten und `X-Forwarded-Proto` selbst auf `https` setzen. LANcade richtet weder Zertifikate noch Router- oder Firewallfreigaben ein.
 
@@ -71,7 +79,7 @@ Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.c
 
 ## Eine Windows-Version veröffentlichen
 
-1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.22.0](docs/releases/1.22.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
+1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.25.0](docs/releases/1.25.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
 2. Die Änderung in `main` übernehmen. [GitHub Actions](https://github.com/Bibedibabedibuh/LANcade/actions/workflows/release.yml) baut die Windows-EXE, testet sie und packt `LANcade.exe` und `Start-hier.txt` in eine ZIP-Datei. Der Workflow läuft auch bei Pull Requests gegen `main`. Das Testpaket steht im jeweiligen Lauf 14 Tage lang unter „Artifacts“ bereit.
 3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.8.1`. Der Workflow verwendet das von GitHub bereitgestellte Token.
 
@@ -119,7 +127,7 @@ Das Auge oben zeigt die Zuschauerzahl. Tippe darauf, um die Namen und Rollen zu 
 
 Beim Öffnen eines Spiels zeigt die Lobby den Namen des Spielraums an, bis die Spielseite geladen ist und die ersten Spieldaten eintreffen. Nach acht Sekunden kannst du mit „Erneut versuchen“ die Verbindung neu aufbauen. „Zur Lobby“ bringt dich zur Spielkarte oder zum Session-Spielplan zurück. Während einer laufenden Runde erklärt die Rückfrage, was mit deinem Platz passiert. Mit dem × auf der Spielkarte schließt der Host den Raum für alle.
 
-Mit **G** oder **Bier ausgeben** spendierst du allen in der Lobby eine Runde. Jede Runde lässt die Figuren stärker schwanken. Nach sechs Bier robben alle auf dem Bauch und können nicht mehr springen. Nach einer kurzen Pause wird derselbe Knopf zu **Wasser für alle**. Damit stehen alle wieder auf. Die Minispiele bleiben davon unberührt.
+Mit **G** oder **Bier ausgeben** spendierst du allen in der Lobby eine Runde. Jede Runde lässt die Figuren stärker schwanken. Nach sechs Bier robben alle auf dem Bauch und können nicht mehr springen. Nach sechs Sekunden kannst du mit **G** oder **Pizza für alle** eine Runde Pizza spendieren. Alle stehen wieder auf und der Zähler springt auf 0/6. Die Minispiele bleiben davon unberührt.
 
 Auf der Plattform könnt ihr miteinander herumalbern, während ihr auf den Spielstart wartet. Die Buttons funktionieren auch auf dem Handy. Am PC lauft ihr mit A/D oder den Pfeiltasten und springt mit der Leertaste oder ↑. J ist die Faust, K schubst die nächste Figur. Mit B könnt ihr rülpsen, mit F furzen. Beide teilen sich zwei Sekunden Abklingzeit. Der Lautsprecher schaltet den Lobby-Ton nur in eurem Browser aus.
 
@@ -131,7 +139,7 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 
 1. Der Host wählt „Party-Session“ und fügt 2 bis 32 Runden hinzu. Ein Spiel darf beliebig oft vorkommen. Pfeile ändern die Reihenfolge. „Zur Priowahl“ zeigt den Spielplan auf allen Geräten. Offene Einzelspiele werden nach Rückfrage geschlossen.
 2. Wer mitspielt, klickt seine persönliche Prio-Runde an. Alle dürfen dieselbe wählen. Wenn das Spiel dreimal vorkommt, zählt genau der angeklickte Eintrag doppelt. Bis zum Start lässt sich die Wahl ändern.
-3. „Session starten“ öffnet den ersten Spielraum für alle Angemeldeten. Alle Mitspieler bestätigen mit **Bereit**, dann startet der Host die Runde. Während der Runde zeigt das Pokalsymbol den Punktestand.
+3. „Session starten“ öffnet den ersten Spielraum für alle Angemeldeten. Für einen frühen Start bestätigt ihr einzeln mit **Bereit** oder der Host wählt **Alle bereitstellen** und startet die Runde. Auch hier gilt die Minute bis zum automatischen Start. Während der Runde zeigt das Pokalsymbol den Punktestand.
 4. Nach dem Ergebnis geht es automatisch in die Lobby. Dort sind die Gesamtpunkte und die einzelnen Rundenergebnisse sichtbar. Der Host öffnet mit „Nächste Runde“ den nächsten Spielraum. Überspringen gibt keine Punkte. Nach dem Finale bleibt die Tabelle bis zur Rückkehr zu den Einzelspielen stehen.
 
 | Platz | Normal | Eigene Prio |
@@ -804,7 +812,7 @@ Mit „Bahn nach links/rechts“ wechselst du beim Halten mehrfach die Bahn. „
 
 Mit der Standardbelegung wählt A im Shop zuerst den Artikel und bestätigt danach den Empfänger. Mit LB/RB und RT könnt ihr währenddessen weiterspielen.
 
-Der Host wählt „Spiel öffnen“ und kann mit „Training mit Bots“ gegen drei Bots antreten. Mit „+ Bot“ wechselt der Host aus dem freien Training zur Spiel-Lobby. Gäste können über die Spielkarte oder über den Einladungslink mit ?spiel=jetoni beitreten. Der erste Gast beendet das Training und öffnet die Jetoni-Lobby. Der Host wählt die Spielzeit und 1 bis 50 Start-Jetonis für die Gruppe von 2 bis 12 Personen. Alle Beteiligten verwenden ihr LANcade-Profil.
+„Spiel öffnen“ führt direkt in die Jetoni-Lobby. Dort kannst du Bots hinzufügen. Über das Zahnrad stellt der Host die Spielzeit und 1 bis 50 Start-Jetonis ein oder wählt im Einzelspiel „Training mit Bots“ gegen drei Bots. Gäste können über die Spielkarte oder über den Einladungslink mit ?spiel=jetoni beitreten. Der erste Gast beendet ein laufendes Training und öffnet die Jetoni-Lobby. Alle Beteiligten verwenden ihr LANcade-Profil.
 
 Die Aufholhilfe ist standardmäßig aktiv. Der Host kann sie vor dem Rundenstart abschalten. Ab 10 Jetonis Rückstand auf die Spitze wird jeder dritte gültige Einsatz erstattet, ab 20 jeder zweite. Die Hilfe gilt auch für Auto. Die Anzeige unter dem Guthaben zählt die Einwürfe bis zur nächsten Erstattung. Die Berechnung berücksichtigt offene Kredite. Geschenke allein lösen keine Hilfe aus. Im Training bleibt die Hilfe aus.
 
@@ -822,11 +830,13 @@ Die Jetoni-Lobby hält bei einem Verbindungsabbruch einen Platz 30 Sekunden frei
 
 ### Schutz und Grenzen
 
+- Nutzt für reine Spielgäste das **Party-WLAN**. Gäste über dieses WLAN und über den optionalen HTTPS-Zugang spielen mit einem Gastnamen. Sie können kein LANDashboard-Konto koppeln und erhalten keinen dauerhaften Gerätecookie. Der Chatverlauf beginnt frühestens mit dem Start ihres Zugangs. Wenn der Host ein LAN-Event eingerichtet hat, können Gastnamen und Spielergebnisse weiterhin in dessen Wertung erscheinen.
+- Beim Zurücksetzen trennt LANcade die Verbindungen des Party-WLANs und sperrt die alte Adresse für weitere Anfragen. Meldet der Launcher **WLAN-Status unklar**, hat Windows das Ende nicht bestätigt. Schalte WLAN am PC aus und prüfe den Hotspot, bevor du WLAN wieder einschaltest.
 - Der Zugangspunkt nutzt Windows Wi-Fi Direct mit LegacySettings für gewöhnliche WLAN-Geräte. Er braucht einen passenden Treiber, ein eingeschaltetes WLAN-Funkmodul und einen erkennbaren virtuellen Wi-Fi-Direct-Adapter. Es wird keine Internetfreigabe eingerichtet. Ein bereits aktives Direktnetz wird abgelehnt. Die Zahl der möglichen Handys hängt von Windows und dem Adapter ab.
 - Das WLAN heißt „LANCADE join“. Der Server erzeugt bei jedem Start ein neues Passwort. Er liest keine gespeicherten Kennwörter. Nur eine authentifizierte Host-Verbindung über 127.0.0.1 kann die Steuerung auslösen und erhält die Codes. Zugangsdaten stehen weder in Kommandozeilen noch in LANcade-Protokollen. Bei einem veralteten Schlüssel auf dem Handy „LANCADE join“ entfernen und den neuen WLAN-Code scannen.
 - NetworkGuard.cs richtet vor dem Start eine dynamische Sitzung der Windows Filtering Platform ein. Die Filter betreffen die inaktiven Wi-Fi-Direct-Schnittstellen. LANcade prüft die tatsächliche aktive Schnittstelle und ihre IPv4-Adresse, bevor der Code angezeigt wird. Bei fehlendem Schutz gibt es keinen automatischen Wechsel auf einen gewöhnlichen Hotspot. Die Filter werden während der Sitzung erneut geprüft. Bei einem Fehler wird das WLAN beendet.
 - Auf diesen Schnittstellen erlauben die Filter für IPv4 den gewählten TCP-Spielport und die Adressvergabe über DHCP mit UDP 67/68. Der eingehende Spielverkehr wird zusätzlich auf den Anwendungspfad begrenzt. Andere Dienste wie Windows-Dateifreigaben, Remotedesktop, IPv6 und IP-Weiterleitung werden gesperrt. Die Ausnahmen setzen keine vorhandene Firewall-Sperre außer Kraft. Die dynamischen Filter entfernt Windows bei Sitzungsende, auch bei Prozessabbruch. Die Windows-Firewall und vorhandene Regeln bleiben unverändert.
-- Der Schutz bezieht sich auf den PC im Party-WLAN. Es gibt keine Garantie für die Trennung der Handys auf Funkebene. Geräte im normalen Heimnetz behalten ihren bisherigen Zugriff. LANcade ist ein lokaler HTTP-Dienst ohne TLS. Nur vertrauenswürdigen Gästen Zugang geben. Für eine zwingende Trennung aller Teilnehmer ist ein Zugangspunkt mit Geräteisolation erforderlich.
+- Der Schutz bezieht sich auf den PC im Party-WLAN. Es gibt keine Garantie für die Trennung der Handys auf Funkebene. Geräte im normalen Heimnetz behalten ihren bisherigen Zugriff. Die Auswahl der Gästeadresse ändert den Einladungslink, sie sperrt keine anderen privaten Netzwerkadapter. Windows-Dateifreigaben im Heimnetz bleiben von LANcade unberührt. LANcade ist ein lokaler HTTP-Dienst ohne TLS. Nur vertrauenswürdigen Gästen Zugang geben. Für eine zwingende Trennung aller Teilnehmer ist ein Zugangspunkt mit Geräteisolation erforderlich.
 - Ein Test mit echten Handys am Ziel-PC sollte den Beitritt, den fehlenden Zugriff auf eine bereits vorhandene Freigabe und den Abbruch nach „WLAN zurücksetzen“ umfassen. Für einen Test keine zusätzlichen Dienste öffnen. Die Firewall eingeschaltet lassen.
 
 Microsoft dokumentiert den [lokalen Zugangspunkt](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/wifi-direct-legacy/), die [dynamischen Filtersitzungen](https://learn.microsoft.com/en-us/windows/win32/fwp/object-management) und die [Filterbedingungen](https://learn.microsoft.com/en-us/windows/win32/fwp/filtering-conditions-available-at-each-filtering-layer).
@@ -933,7 +943,11 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node tests/jetoni-browser.cjs .\LANcade.exe
     node tests/wifi-browser.cjs
 
-Der Test `game-launchers.cjs` prüft alle 21 Startbildschirme in fünf Fenstergrößen. `start-menus.cjs` prüft zusätzlich Schrift und Farben von elf Spielen. `invitations.cjs` prüft Einladungen im Browser. Ist `LANCADE_TEST_OPENSSL` auf den Pfad zur OpenSSL-EXE gesetzt, testet das Skript auch HTTPS und WebSockets mit einem temporären Zertifikat und einem lokalen Testproxy.
+    node tests/room-ready-browser.cjs
+    node tests/room-options-browser.cjs
+    node tests/auto-start-browser.cjs
+
+Der Test `game-launchers.cjs` prüft alle 21 Startbildschirme in fünf Fenstergrößen. `start-menus.cjs` prüft zusätzlich Schrift und Farben von elf Spielen. `invitations.cjs` prüft Einladungen im Browser. Ist `LANCADE_TEST_OPENSSL` auf die OpenSSL-EXE oder `LANCADE_TEST_PWSH` auf PowerShell 7 gesetzt, testet das Skript auch HTTPS und WebSockets mit einem temporären Zertifikat und einem lokalen Testproxy. `guest-boundary.test.mjs` testet die Gastrechte im Quellbetrieb oder mit einer per `LANCADE_TEST_EXE` ausgewählten EXE.
 
 Protection.ps1 testet das Filtermodell, die Datenstrukturen und die lokale Schnittstellenerkennung ohne Installation von Filtern. --check-wifi lädt die Windows-Schnittstellen ohne Funkstart. wifi-browser.cjs verwendet einen simulierten Zugangspunkt, bindet nur lokal und prüft QR-Codes, Gastrechte, Abbruch, Fehlerfälle, Wiederherstellung und mehrere Host-Tabs. Die dabei angelegten Testbilder und Daten unter shots enthalten ausschließlich simulierte WLAN-Zugangsdaten.
 

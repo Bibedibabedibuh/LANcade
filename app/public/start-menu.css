@@ -1,5 +1,6 @@
 @import url("/ui-tokens.css");
 @import url("/start-screen.css");
+@import url("/compact-room.css");
 
 /* Shared pre-game controls. Keep the artwork, preview and playing surface local. */
 .lc-ui[data-ui] .lc-setup {

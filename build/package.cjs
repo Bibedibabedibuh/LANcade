@@ -9,9 +9,16 @@ assets['windows/DashboardKey.exe']=path.join(desktop,'DashboardKey.exe');
 assets['updater/LANcadeUpdate.exe']=path.join(desktop,'LANcadeUpdate.exe');
 for(const name of ['LANcadeHost.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll'])
   assets['desktop/'+name]=path.join(desktop,name);
-for(const name of fs.readdirSync(app,{recursive:true})){
+function* bundleFiles(dir){
+  for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+    const file=path.join(dir,entry.name);
+    if(entry.isSymbolicLink())throw Error('Keine Dateiverknüpfungen im Paket: '+file);
+    if(entry.isDirectory())yield* bundleFiles(file);
+    else if(entry.isFile())yield path.relative(app,file);
+  }
+}
+for(const name of bundleFiles(app)){
   const file=path.resolve(app,name);
-  if(!fs.statSync(file).isFile())continue;
   const key=name.replaceAll('\\','/');
   if(key.startsWith('node_modules/')&&!key.startsWith('node_modules/ws/'))continue;
   assets[key]=file;

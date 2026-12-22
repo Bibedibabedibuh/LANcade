@@ -5,7 +5,7 @@ import {once,EventEmitter} from 'node:events'
 import {PassThrough} from 'node:stream'
 import {createPartyWifi} from '../app/party-wifi.mjs'
 
-function setup({accept=true,deadline=2000,enabled=true}={}){
+function setup({accept=true,deadline=2000,enabled=true,stopReply='STOPPED\n'}={}){
   const events=new EventEmitter()
   const fake={runs:0,states:[],accept}
   fake.wifi=createPartyWifi({
@@ -22,7 +22,7 @@ function setup({accept=true,deadline=2000,enabled=true}={}){
         if(line.startsWith('START '))fake.command=line.trim().split(' ')
         if(line==='STOP\n') {
           fake.stopCount=(fake.stopCount||0)+1
-          child.stdout.end('STOPPED\n')
+          child.stdout.end(stopReply)
           setImmediate(()=>child.emit('close',0))
         }
       })
@@ -87,13 +87,44 @@ test('timeout stops an unresponsive startup',async()=>{
   assert.equal((await done).error,'TIMEOUT')
   assert.equal(f.stopCount,1)
 })
-test('loss of the helper invalidates the displayed key',async()=>{
+test('loss of the protected helper invalidates the displayed key without claiming shutdown',()=>{
   const f=setup()
   f.start()
   f.line('PROTECTED')
   f.line('READY 172.24.0.1')
   f.child.emit('close',1)
-  assert.deepEqual(f.wifi.status(),{phase:'failed',error:'ABORTED'})
+  assert.deepEqual(f.wifi.status(),{phase:'failed',error:'STOP_UNCONFIRMED'})
+})
+for(const stopReply of ['', 'STOPPED invalid\n', 'ERROR STOP_UNCONFIRMED\n', 'ERROR STOP_UNCONFIRMED\nSTOPPED\n']){
+  test('a protected reset needs an unambiguous STOPPED reply: '+JSON.stringify(stopReply),async()=>{
+    const f=setup({stopReply}),done=f.wait('failed')
+    f.start()
+    f.line('PROTECTED')
+    f.line('READY 192.168.252.1')
+    f.stop()
+    assert.deepEqual(await done,{phase:'failed',error:'STOP_UNCONFIRMED'})
+    assert(!f.states.some(s=>s.phase==='off'))
+  })
+}
+test('a late PROTECTED after cancellation still requires confirmation and cannot publish a key',async()=>{
+  const f=setup({stopReply:'PROTECTED\nREADY 192.168.252.1\n'}),done=f.wait('failed')
+  f.start()
+  f.stop()
+  assert.deepEqual(await done,{phase:'failed',error:'STOP_UNCONFIRMED'})
+  assert(!f.states.some(s=>s.password||s.phase==='on'))
+})
+test('cancellation before protection requires no driver acknowledgement',async()=>{
+  const f=setup({stopReply:''}),done=f.wait('off')
+  f.start()
+  f.line('STARTING')
+  f.stop()
+  assert.deepEqual(await done,{phase:'off'})
+})
+test('a startup error before protection keeps its reason without STOPPED',async()=>{
+  const f=setup({stopReply:''}),done=f.wait('failed')
+  f.start()
+  f.line('ERROR CANCELLED')
+  assert.deepEqual(await done,{phase:'failed',error:'CANCELLED'})
 })
 test('loss of the assigned IP shuts the AP down',async()=>{
   const f=setup(),done=f.wait('failed')

@@ -227,18 +227,46 @@ async function run(){
   await host.click('#endSeries')
   await host.click('#accept')
   await host.waitForSelector('#endSeries',{state:'detached'})
+  async function checkFace(face,game,color='#66eecc',outline='rgb(102, 238, 204)'){
+    await face.waitFor({state:'attached'})
+    await face.evaluate(img=>img.decode())
+    assert.match(await face.getAttribute('src'),/^\/player-avatar\/[a-f0-9-]{36}$/,game)
+    assert.equal(await accent(face),color,game)
+    assert.equal(await face.evaluate(img=>getComputedStyle(img).outlineColor),outline,game)
+  }
+  async function openOptions(page,id,duel=false){
+    await page.locator('#game iframe').waitFor()
+    await page.locator('#roomLoad').waitFor({state:'hidden',timeout:20000})
+    const frame=page.frameLocator('#game iframe')
+    const lineup=frame.locator('.lc-compact .lc-lineup [data-lc-player]')
+    const alex=lineup.filter({hasText:'Alex'}).locator('img.lc-portrait')
+    await alex.waitFor()
+    await checkFace(alex,id)
+    if(duel){
+      const bea=lineup.filter({hasText:'Bea'}).locator('img.lc-portrait')
+      await bea.waitFor()
+      await checkFace(bea,id,'#100029','rgb(16, 0, 41)')
+    }
+    await page.click('#roomOptions[aria-pressed=false]')
+    await frame.locator('.lc-lineup').waitFor({state:'hidden'})
+    return frame
+  }
   const actions={}
   for(const id of await host.locator('[data-game]').evaluateAll(nodes=>nodes.map(el=>el.dataset.game))){
     console.log('Checking '+id)
     const card=host.locator('[data-game='+id+']')
     await card.locator('.enter').click()
-    const frame=host.frameLocator('iframe')
+    const frame=await openOptions(host,id)
     if(id==='castle')await frame.locator('#players').click()
-    const face=frame.locator('[data-lc-player]').filter({hasText:'Alex'}).locator('img.lc-portrait').first()
-    await face.waitFor({state:'attached'})
-    await face.evaluate(img=>img.decode())
-    assert.equal(await accent(face),'#66eecc',id)
-    assert.equal(await face.evaluate(img=>getComputedStyle(img).outlineColor),'rgb(102, 238, 204)',id)
+    // Kart95 pairs the nickname with its grid number. Its profile photo is in the game bar.
+    if(id==='kart95'){
+      const row=frame.locator('#players > div').filter({hasText:'Alex · Du'})
+      await row.waitFor()
+      assert.equal(await row.locator('b').textContent(),'1')
+    }
+    const face=id==='kart95'?host.locator('#gameProfile img.dashboardAvatar'):
+      frame.locator('[data-lc-player]:not(.lc-lineup *)').filter({hasText:'Alex'}).locator('img.lc-portrait').first()
+    await checkFace(face,id)
     assert.equal(await accent(host.locator('#gameProfile span')),'#66eecc')
     assert.equal(await host.locator('#gameProfile').textContent(),'Alex')
     assert.equal(await frame.locator('input[type=color],#paints,#paintName').count(),0,id)
@@ -271,7 +299,8 @@ async function run(){
   await host.click('#dashboardDialog .x')
   await guest.waitForSelector('#dashboardBanner')
   for(const p of [host,guest])await p.click('[data-game=galaxy] .enter')
-  const h=host.frameLocator('iframe')
+  const h=await openOptions(host,'galaxy',true)
+  await openOptions(guest,'galaxy',true)
   await h.locator('#start:enabled').waitFor()
   await h.locator('#pilots .lc-portrait').nth(1).waitFor()
   await guest.frameLocator('iframe').locator('#pilots .lc-portrait').nth(1).waitFor()

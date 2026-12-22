@@ -41,6 +41,16 @@ function watch(page){
 async function snap(page,name){
   await page.screenshot({path:path.join(shots,'aim-'+name+'.png')})
 }
+async function openOptions(page){
+  const frame=page.frameLocator('#game iframe')
+  await page.locator('#roomLoad').waitFor({state:'hidden'})
+  await frame.locator('.lc-guide').waitFor()
+  await frame.locator('#testField').waitFor()
+  assert.ok(await frame.locator('#maps').isHidden())
+  await page.locator('#roomOptions[aria-pressed=false]').click()
+  await page.locator('#roomOptions[aria-pressed=true]').waitFor()
+  await frame.locator('#maps').waitFor()
+}
 function reticleX(preview){
   return preview.evaluate(canvas=>{
     const c=canvas.getContext('2d')
@@ -110,6 +120,7 @@ async function gamepadRun(){
   await game.locator('#padSettings').waitFor({state:'hidden'})
   assert.equal(await game.locator('#testTitle').textContent(),'Maustest')
   await host.reload()
+  await openOptions(host)
   await game.locator('#start:enabled').waitFor()
   await connect()
   await game.locator('#padSetup:visible').waitFor()
@@ -625,6 +636,7 @@ async function run(){
   await host.goto(url)
   await host.click('[data-game=aimgott] .enter')
   game=host.frameLocator('iframe')
+  await openOptions(host)
   await game.locator('#start:enabled').waitFor()
   await game.locator('[data-map]').evaluateAll(async buttons=>{
     for(const button of buttons){
@@ -643,6 +655,7 @@ async function run(){
   await guest.click('#saveName')
   const phone=guest.frameLocator('iframe')
   await wait(()=>state?.players.length===2,'phone')
+  await openOptions(guest)
   assert.equal(state.map,'yard')
   assert.ok(await phone.locator('[data-map=kasbah]').isDisabled())
   if(process.argv.includes('--maps'))return mapRun(url,phone)
@@ -732,6 +745,7 @@ async function run(){
   await game.locator('#value').blur()
   assert.ok(!messages.some(m=>m.type==='shoot'||m.type==='start'))
   await guest.reload()
+  await openOptions(guest)
   await wait(async()=>await phone.locator('#value').inputValue()==='1.7','local sensitivity')
   assert.equal(await game.locator('#value').inputValue(),'3.2')
   await host.bringToFront()
@@ -739,6 +753,10 @@ async function run(){
   await game.locator('#start').click()
   const locked=()=>game.locator('#range').evaluate(el=>document.pointerLockElement===el)
   await wait(locked,'mouse capture')
+  // The switch from countdown to the live round closes the settings panel.
+  // Keep the following open/close and mouse recapture in a single phase.
+  await wait(()=>state?.phase==='running','live round')
+  await game.locator('#count').waitFor({state:'hidden'})
   // Unlocking the pointer must not cause a settings popup on either client.
   await game.locator('#range').evaluate(()=>document.exitPointerLock())
   await game.locator('#tune:visible').waitFor()

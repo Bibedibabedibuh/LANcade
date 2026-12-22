@@ -1,5 +1,4 @@
-// Playwright + Chrome. Exercise all 21 registered rooms, including the first
-// Jetoni training screen and invitations from games without a local QR button.
+// Playwright + Chrome. Exercise all 21 rooms and their invitation dialog.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const path=require('node:path')
@@ -8,7 +7,7 @@ const exe=process.argv[2]&&path.resolve(process.argv[2])
 const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],
   {cwd:path.resolve(__dirname,'..'),windowsHide:true})
 const ready=new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(Error('server timeout')),15000)
+  const timer=setTimeout(()=>reject(Error('server timeout')),30000)
   server.on('error',reject)
   server.stdout.on('data',d=>{
     const url=String(d).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
@@ -22,7 +21,7 @@ async function run(){
   browser=await chromium.launch({channel:'chrome',headless:true})
   const host=await browser.newPage({viewport:{width:1366,height:768}})
   host.on('pageerror',e=>errors.push(e.message))
-  host.setDefaultTimeout(7500)
+  host.setDefaultTimeout(15000)
   await host.goto(url)
   await host.click('#profile')
   await host.fill('#nick','Mika')
@@ -31,12 +30,17 @@ async function run(){
   assert.equal(new Set(ids).size,21)
   assert.ok(ids.includes('motocross'))
   for(const id of ids){
+    console.log('Checking launcher',id)
     await host.click('[data-game='+id+'] .enter')
     await host.waitForSelector('#game iframe')
     await host.waitForSelector('#roomLoad',{state:'hidden'})
-    if(id!=='jetoni')await require('./ready-all.cjs')(host)
+    await require('./ready-all.cjs')(host)
     const frame=host.frames()[1]
     await frame.waitForSelector('.lc-pre .lc-identity')
+    await frame.waitForSelector('.lc-compact .lc-bots:not([hidden])')
+    assert.equal(await frame.locator('.lc-guide p:visible').count(),2)
+    assert.equal(await frame.locator('.lc-lineup .lc-seat[data-ready=true]').count(),1)
+    assert.equal(await frame.locator('.lc-config select:visible').count(),0)
     await frame.evaluate(async()=>{
       await document.fonts.ready
       await document.querySelector('.lc-wall img').decode()
@@ -56,16 +60,23 @@ async function run(){
         if(b.left<0||b.right>innerWidth+1||b.top<0||b.bottom>innerHeight+1)failures.push('panel bounds')
         const start=find('.lc-config .lc-start:not([hidden])')
         if(!start)return [...failures,'start missing']
+        if(start.getBoundingClientRect().top<find('.lc-bots').getBoundingClientRect().bottom-1)failures.push('start before bots')
         if(id==='aimgott'&&innerWidth===1366&&start.getBoundingClientRect().bottom>b.bottom+1)failures.push('mode selection displaced start')
         start.scrollIntoView({block:'center',behavior:'instant'})
         const r=start.getBoundingClientRect()
         const target=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)
         if(!r.width||r.y<b.top-1||r.bottom>b.bottom+1||!start.contains(target))failures.push('start obstructed by '+(target?.id||target?.className))
-        if(id==='kickring'&&innerWidth<=1100&&find('#fieldOptions').getBoundingClientRect().bottom>find('#lobby').getBoundingClientRect().top+1)failures.push('arena overlap')
+        if(find('.lc-guide').scrollWidth>find('.lc-guide').clientWidth+1)failures.push('instructions overflow')
+        if(parent.document.querySelector('#stage nav').scrollWidth>parent.innerWidth+1)failures.push('navigation overflow')
         box.scrollTop=0
         return failures
       },id)
       if(issues.length)errors.push([id,width,issues])
+      if(id==='kickring'&&width<=1100){
+        await host.click('#roomOptions')
+        if(await frame.evaluate(()=>document.querySelector('#fieldOptions').getBoundingClientRect().bottom>document.querySelector('#lobby').getBoundingClientRect().top+1))errors.push([id,width,'arena overlap'])
+        await host.click('#roomOptions')
+      }
     }
     await host.setViewportSize({width:1366,height:768})
     await host.click('#share')

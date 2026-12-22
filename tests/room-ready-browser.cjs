@@ -1,0 +1,152 @@
+// Playwright + Chrome. Set LC_ALL_ROOMS=1 to also check every setup without starting a match.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const {spawn}=require('node:child_process')
+const path=require('node:path')
+const exe=process.argv[2]&&path.resolve(process.argv[2])
+const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],
+  {cwd:path.resolve(__dirname,'..'),windowsHide:true})
+const errors=[]
+let browser
+const address=new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error('server timeout')),30000)
+  server.on('error',reject)
+  server.stderr.on('data',d=>errors.push(String(d)))
+  server.stdout.on('data',d=>{
+    const url=String(d).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
+    if(url){clearTimeout(timer);resolve(url)}
+  })
+})
+
+async function enter(page,id){
+  await page.click('[data-game='+id+'] .enter')
+  const frame=page.frameLocator('#game iframe')
+  await frame.locator('.lc-guide').waitFor()
+  await page.waitForSelector('#roomLoad',{state:'hidden'})
+  await page.waitForSelector('#readyToggle[aria-pressed=false]')
+  await page.click('#gameKeys')
+  await page.waitForSelector('#keySettings[open] [data-bind='+id+'][aria-pressed=true]')
+  await page.waitForSelector('#keyRows [data-action] [data-slot="0"]')
+  await page.click('#keyDone')
+  return frame
+}
+
+async function options(page,frame){
+  await page.click('#roomOptions[aria-pressed=false]')
+  await page.waitForSelector('#roomOptions[aria-pressed=true]')
+  await frame.locator('.lc-guide').waitFor({state:'hidden'})
+  await page.click('#roomOptions')
+  await page.waitForSelector('#roomOptions[aria-pressed=false]')
+  await frame.locator('.lc-guide').waitFor()
+  await page.waitForSelector('#readyToggle[aria-pressed=false]')
+}
+
+async function allRooms(host,guest,count){
+  const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(c=>c.dataset.game))
+  assert.ok(new Set(ids).size>=21)
+  for(const id of ids){
+    console.log('Checking room',id)
+    const h=await enter(host,id),g=await enter(guest,id)
+    await count(0)
+    await host.waitForSelector('#readyAll:enabled')
+    await h.locator('.lc-bots [data-bot-action=add]').waitFor()
+    await h.locator('.lc-start:visible').waitFor()
+    const guestControls=async()=>{
+      if(await guest.isVisible('#readyAll'))errors.push(id+' guest can see ready-all')
+      const buttons=await g.locator('.lc-start:visible,.lc-bots:visible').allTextContents()
+      if(buttons.length)errors.push(id+' guest sees host actions: '+buttons.join(', '))
+    }
+    await guestControls()
+    await Promise.all([options(host,h),options(guest,g)])
+    await guestControls()
+    for(const page of [guest,host]){
+      await page.click('#back')
+      if(await page.isVisible('#accept'))await page.click('#accept')
+      await page.waitForSelector('#home:visible')
+    }
+    const end=host.locator('[data-game='+id+'] .end')
+    await end.click()
+    await host.click('#accept')
+    await end.waitFor({state:'hidden'})
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS',ids.length,'game rooms, host and guest controls, key menus and setup toggles')
+}
+
+async function sensitivity(frame,value){
+  const speed=frame.locator('#speed'),number=frame.locator('#value'),field=frame.locator('#testField')
+  await speed.waitFor()
+  await number.fill(value)
+  await number.blur()
+  assert.equal(await speed.inputValue(),value)
+  assert.equal(await frame.locator('#testSpeed').textContent(),value.replace('.',','))
+  await field.scrollIntoViewIfNeeded()
+  // Compare rendered frames. A changed label alone should not pass this check.
+  assert.ok(await field.evaluate(canvas=>{
+    const before=canvas.toDataURL()
+    for(let i=0;i<2;i++)canvas.dispatchEvent(new PointerEvent('pointermove',
+      {pointerType:'mouse',isPrimary:true,movementX:25}))
+    return canvas.clientWidth>0&&canvas.clientHeight>0&&canvas.toDataURL()!==before
+  }),'crosshair must move on the practice field')
+}
+
+async function run(){
+  const url=await address
+  browser=await chromium.launch({channel:'chrome',headless:true})
+  const host=await browser.newPage({viewport:{width:1366,height:800}})
+  const guest=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  const pages=[host,guest]
+  for(const page of pages){
+    page.setDefaultTimeout(15000)
+    page.on('pageerror',e=>errors.push(e.message))
+  }
+  await host.goto(url)
+  await guest.goto(url.replace('127.0.0.1','localhost'))
+  await guest.fill('#nick','Mika')
+  await guest.tap('#saveName')
+  await guest.waitForSelector('#who',{state:'hidden'})
+  const count=n=>Promise.all(pages.map(page=>page.locator('#readyCount').filter({hasText:n+' / 2'}).waitFor()))
+  if(process.env.LC_ALL_ROOMS==='1')await allRooms(host,guest,count)
+  for(const id of ['tauziehen','aimgott']){
+    const h=await enter(host,id),g=await enter(guest,id)
+    await count(0)
+    await h.locator('.lc-bots [data-bot-action=add]').waitFor()
+    assert.ok(await guest.isHidden('#readyAll'))
+    assert.equal(await g.locator('.lc-start:visible,.lc-bots:visible').count(),0)
+    if(id==='aimgott'){
+      await sensitivity(h,'3.2')
+      await sensitivity(g,'1.7')
+      assert.equal(await h.locator('#speed').inputValue(),'3.2')
+    }
+    await host.bringToFront()
+    await host.click('#readyAll')
+    await count(2)
+    for(const page of pages)await page.waitForSelector('#readyToggle[aria-pressed=true]')
+    await h.locator('.lc-start:enabled:not([inert])').waitFor()
+    await guest.tap('#readyToggle')
+    await count(1)
+    await h.locator('.lc-start:is(:disabled,[inert])').waitFor()
+    assert.equal(await host.getAttribute('#readyToggle','aria-pressed'),'true')
+    await guest.tap('#readyToggle')
+    await count(2)
+    if(process.env.LC_INSPECT){
+      for(const [index,page] of pages.entries()){
+        await page.mouse.move(1,1)
+        await page.screenshot({path:'shots/lobby-'+id+(index?'-guest':'-host')+'.png',animations:'disabled'})
+      }
+    }
+    await host.bringToFront()
+    await h.locator('.lc-start:enabled:not([inert])').click()
+    for(const page of pages)await page.waitForSelector('#readyStrip',{state:'hidden'})
+    if(id==='aimgott')await h.locator('body').evaluate(()=>document.exitPointerLock())
+    await host.click('#back')
+    await host.click('#accept')
+    await host.click('[data-game='+id+'] .end')
+    await host.click('#accept')
+    for(const page of pages)await page.waitForSelector('#home:visible')
+    console.log('PASS',id,'host ready-all, guest withdrawal, separate start, controls and permissions')
+  }
+  assert.deepEqual(errors,[])
+}
+run().catch(e=>{console.error(e,errors);process.exitCode=1})
+  .finally(async()=>{await browser?.close();server.kill()})

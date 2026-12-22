@@ -50,6 +50,10 @@ function renderWaiting(players){
     el.append(label)
   })
 }
+// Restore the actual start controls if a setup dialog replaced them.
+window.addEventListener('partyreadychange',()=>{
+  if(mode==='lobby'&&host()&&party.ready?.autoDue&&!$('start'))showLobby()
+})
 function showLobby(){
   if(!S?.players)return;
   const admin=host(),waiting=mode==='lobby',config=admin&&mode!=='run';

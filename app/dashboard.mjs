@@ -111,7 +111,11 @@ export class Dashboard {
       if(this.data.links[u.device]!==existing)return
       if(code){
         this.data.links[u.device]=answer.profileToken
-        if(!this.save())throw Error()
+        if(!this.save()){
+          if(existing===undefined)delete this.data.links[u.device]
+          else this.data.links[u.device]=existing
+          throw Error()
+        }
       }
       u.dashboardProfile=p
       u.validatedAt=Date.now()

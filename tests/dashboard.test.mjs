@@ -251,6 +251,24 @@ test('DNF is preserved without podium points, including a seat removed from the 
 })
 const approval={verificationUrl:'https://lanparty.dg-media.com/?login#lancade='+'a'.repeat(32),
   deviceToken:'d'.repeat(64),userCode:'A0B1C2D3',expiresIn:300,interval:3}
+test('failed pairing save restores both unlinked and previously linked devices',async t=>{
+  const {api,people:[linked,guest],restart}=await setup(t)
+  api.unlink(guest)
+  const original=structuredClone(api.data.links)
+  const fail=t.mock.method(api.store,'save',()=>{throw Error('Disk full')})
+  for(const user of [guest,linked]){
+    const before=api.state(user)
+    await assert.rejects(api.profile(user,'000003'),/Kopplung fehlgeschlagen/)
+    assert.deepEqual(api.data.links,original)
+    const after=api.state(user)
+    assert.equal(after.linked,before.linked)
+    assert.deepEqual(after.profile,before.profile)
+    assert.equal(after.busy,false)
+  }
+  fail.mock.restore()
+  assert.ok(api.save())
+  assert.deepEqual(restart().data.links,original)
+})
 test('device approval stays private and only stores the profile credential',async t=>{
   const {api,people,restart}=await setup(t)
   const [user,other]=people

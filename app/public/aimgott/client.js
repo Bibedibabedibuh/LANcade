@@ -236,7 +236,8 @@ window.addEventListener('blur',()=>{
   tune(false)
 })
 $('start').onclick=e=>{
-  if(e.pointerType!=='touch')capture()
+  // A timed start has no user gesture. Wait for the first click to lock.
+  if(e.pointerType!=='touch'&&navigator.userActivation?.isActive!==false)capture()
   send({type:'start'})
   $('start').blur()
 }

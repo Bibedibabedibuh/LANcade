@@ -120,9 +120,10 @@
 #brawlControls [data-brawl=burp]{--tint:#ffd678}
 #brawlControls [data-brawl=fart]{--tint:#b2fb77}
 #brawlControls [data-brawl=beer]{--tint:#ffcf61;background:#3c3040;border-color:#956b38}
-#brawlControls [data-brawl=beer].water{--tint:#8ce5ff;background:#183345;border-color:#518da5}
+#brawlControls [data-brawl=beer].pizza{--tint:#ffb379;background:#472635;border-color:#d17048}
+#brawlControls [data-brawl=beer]:not(.pizza) .pizzaSlice,#brawlControls .pizza svg:first-child{display:none}
 #beerCount{font-variant-numeric:tabular-nums;color:var(--tint)}
-.toastDrink{position:absolute;pointer-events:none;right:9px;bottom:42px;font:24px/1 "Segoe UI Emoji",sans-serif;z-index:8}
+.roundTreat{position:absolute;pointer-events:none;right:9px;bottom:42px;font:24px/1 "Segoe UI Emoji",sans-serif;z-index:8}
 #people[data-beers]:not([data-beers="0"],[data-beers="6"]) .balance{
   animation:sway var(--wobble) ease-in-out var(--offset) infinite alternate
 }

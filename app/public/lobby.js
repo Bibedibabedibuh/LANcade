@@ -107,6 +107,30 @@ const party=window.PARTY={
   tabProtocol:'lancade.'+crypto.getRandomValues(new Uint32Array(4)).join('.'),
   get watching(){return watching},
   get ready(){return state?.active?.[game]?.ready??null},
+  openRoomOptions(source){
+    if(roomView?.frame.contentWindow===source)$('#roomOptions[aria-pressed=false]')?.click()
+  },
+  syncStart(start){
+    // Keep an individual game's own disabled state (e.g. minimum team size).
+    const ready=party.ready
+    start.inert=!!ready&&!ready.all&&ready.players.some(p=>p.id===me.id)
+    start.toggleAttribute('data-awaiting-ready',start.inert)
+  },
+  setupOptions(source,toggle,expanded=false){
+    if(roomView?.frame.contentWindow!==source)return
+    const button=$('#roomOptions')
+    button.hidden=!toggle
+    function label(active){
+      button.setAttribute('aria-pressed',String(active))
+      button.title=active?'Zurück zum Spiel':'Spieloptionen'
+      button.setAttribute('aria-label',button.title)
+    }
+    label(expanded)
+    button.onclick=toggle?()=>{
+      label(toggle())
+      roomView.frame.focus()
+    }:null
+  },
   isPlayerName(name){return playerNames.has(name)},
   portrait,gameSocket,playerInk,
   playerColor(id){return appearances.get(id)?.profileColor},
@@ -153,6 +177,7 @@ const inviteUI=window.createInvites({send,openGame,copy,titles,show})
 const chat=window.createLobbyChat({send,connected:()=>socket?.readyState===1,player:id=>state?.users.find(p=>p.id===id)})
 
 const wifiErrors={
+  STOP_UNCONFIRMED:'Windows hat das Ende des Party-WLANs nicht bestätigt. Schalte WLAN am PC aus und prüfe den Hotspot, bevor du WLAN wieder einschaltest.',
   PROTECTION:'Windows konnte den Zugriff auf den Host-PC nicht ausreichend einschränken. Das Party-WLAN bleibt aus.',
   CANCELLED:'Die Windows-Abfrage wurde abgebrochen. Für den temporären Netzwerkfilter sind Administratorrechte nötig.',
   BUSY:'Windows nutzt bereits ein Direktnetz. Beende gegebenenfalls den mobilen Hotspot oder die drahtlose Anzeige und versuche es erneut.',
@@ -192,9 +217,9 @@ function updateWifi(message){
     dialog.close()
     if(previous==='stopping')toast('Party-WLAN beendet. Die vorherige Netzwerkauswahl gilt wieder.')
   }else if(failed){
-    $('#wifiTitle').textContent='Party-WLAN ist aus'
+    $('#wifiTitle').textContent=error==='STOP_UNCONFIRMED'?'WLAN-Status unklar':'Party-WLAN ist aus'
     $('#wifiStatus').textContent=wifiErrors[error]||wifiErrors.FAILED
-    if(previous!=='off'&&!dialog.open)show('wifiDialog')
+    if((previous!=='off'||error==='STOP_UNCONFIRMED')&&!dialog.open)show('wifiDialog')
   }else if(ready){
     $('#wifiTitle').textContent='Handys verbinden'
     $('#wifiStatus').textContent='Auch bei „Kein Internet“ im WLAN bleiben. Schon verbunden? Nur Code 2 scannen.'
@@ -253,15 +278,16 @@ for(const [i,[name]] of swatches.entries()){
 }
 function editName(){
   if(me.linked)return dashboardUI.open('account')
+  for(const node of document.querySelectorAll('#dashboardOpen,#who .accountLinks,#who .accountHint,#who .guestDivider'))node.hidden=!!me.playOnly
   $('#nick').value=me.name
-  $('#whoTitle').textContent=me.name&&me.name!=='Host'?'Dein Konto':'Anmelden'
+  $('#whoTitle').textContent=me.playOnly?'Gastprofil':me.name&&me.name!=='Host'?'Dein Konto':'Anmelden'
   $('#intro').textContent=!me.name&&titles[pending]?'DIREKT ZU '+titles[pending].toUpperCase():'LANCADE'
   $('#saveName').textContent=me.name?'Gastprofil speichern':'Als Gast spielen'
   $('#cancelName').hidden=!me.name
   $('#hostSettings').hidden=!me.host
   $('#nameError').textContent=me.nameConflict?'Dein bisheriger Name ist inzwischen vergeben. Bitte wähle einen neuen.':''
   iconPicker(me.avatar);show('who')
-  $('#dashboardOpen').focus()
+  $(me.playOnly?'#nick':'#dashboardOpen').focus()
 }
 $('#nameForm').onsubmit=e=>{
   e.preventDefault()
@@ -571,6 +597,55 @@ function renderAudience(){
 }
 // These games include bots in their roster and need at least two occupied seats.
 const needsOpponent=new Set(['brickstorm','cableclash','hoehenrausch','jetpackjumble','jumpprix','rohrkrepierer','toyboxtnt','triggerfriends'])
+const missingOpponent=room=>room.needsBot||room.count<2&&needsOpponent.has(game)
+let serverOffset=0,clockTimer,launchTimer
+function hideClock(){
+  clearTimeout(clockTimer)
+  clearTimeout(launchTimer)
+  $('#autoTimer').hidden=true
+}
+function showClock(end,needsBot){
+  const left=end-performance.now()
+  const seconds=Math.max(1,Math.ceil(left/1000))
+  const badge=$('#autoTimer')
+  badge.hidden=seconds>30
+  if(!badge.hidden){
+    const text='0:'+String(seconds).padStart(2,'0')
+    if($('#autoSeconds').textContent!==text)$('#autoSeconds').textContent=text
+    badge.classList.toggle('soon',seconds<=5)
+    if(needsBot)$('#readyHint').textContent='Beim Start kommt ein Bot dazu.'
+  }
+  // Only draw the clock here. Wait for the server to release the round.
+  if(seconds>1)clockTimer=setTimeout(()=>showClock(end,needsBot),left-Math.min(30,seconds-1)*1000+2)
+}
+function timedStart(view,at,attempt=0){
+  const ready=party.ready
+  if(!me.host||!up||roomView!==view||view.displaced||!view.loaded||!view.received||
+      view.ws?.readyState!==1||watching||!ready?.autoDue||ready.autoAt!==at||
+      !ready.all||view.startedAt===at||!ready.players.some(p=>p.id===me.id))return
+  // Use the normal host commands, including each game's current options,
+  // validation, server checks and any missing-session-player confirmation.
+  const doc=view.frame.contentDocument
+  const start=doc.querySelector('.lc-start:is(#start,#playBtn)')
+  if(missingOpponent(state.active[game])){
+    const add=doc.querySelector('.lc-bots:not([hidden]) [data-bot-action=add]:enabled')
+    if(view.botAt!==at&&add){
+      view.botAt=at
+      add.click()
+    }
+  }else if(start&&!start.hidden&&!start.disabled&&!start.inert){
+    view.startedAt=at
+    start.click()
+    return
+  }
+  // The game socket and the party socket can deliver the extra seat in
+  // either order. Never send a second add/start or wait indefinitely.
+  if(attempt<50)launchTimer=setTimeout(()=>timedStart(view,at,attempt+1),100)
+  else{
+    view.startedAt=at
+    $('#readyHint').textContent='Spieloptionen prüfen.'
+  }
+}
 function renderReadiness(){
   const ready=party.ready, strip=$('#readyStrip'), button=$('#readyToggle')
   const mine=ready?.players.find(p=>p.id===me.id)
@@ -579,21 +654,20 @@ function renderReadiness(){
   const marker=JSON.stringify([ready,strip.hidden,me.host])
   if(roomView?.loaded&&roomView.lastReady!==marker){
     roomView.lastReady=marker
-    // Each game also has independent conditions (team size, setup, etc.).
-    // Never overwrite its own disabled state when votes change.
-    for(const start of frame.contentDocument.querySelectorAll('.lc-start')){
-      start.inert=!!mine&&!ready.all
-      start.toggleAttribute('data-awaiting-ready',start.inert)
-    }
+    frame.contentDocument.querySelectorAll('.lc-start').forEach(party.syncStart)
     frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('partyreadychange'))
   }
+  hideClock()
   if(strip.hidden)return
+  const all=$('#readyAll')
+  all.hidden=!me.host
+  all.disabled=ready.all
   strip.dataset.all=String(ready.all)
   const waiting=ready.players.filter(p=>!p.ready)
   const label=(el,value)=>{if(el.textContent!==value)el.textContent=value}
   label($('#readyCount'),(ready.players.length-waiting.length)+' / '+ready.players.length)
   const room=state.active[game]
-  const needsBot=me.host&&(room.needsBot||room.count<2&&needsOpponent.has(game))
+  const needsBot=me.host&&missingOpponent(room)
   label($('#readyHint'),needsBot?'Lade jemanden ein oder füge einen Bot hinzu.':
     ready.all?me.host?'Alle bereit · Du kannst starten':'Alle bereit · Warte auf den Host':waiting.length?'Noch nicht bereit':'Warte auf den Host')
   const names=needsBot?'':waiting.map(p=>p.name).join(' · ')
@@ -602,11 +676,20 @@ function renderReadiness(){
   button.setAttribute('aria-pressed',String(mine.ready))
   label(button,mine.ready?'✓ Bereit':'Bereit')
   button.title=mine.ready?'Bereit zurücknehmen':'Ich bin bereit'
+  if(!up||!roomView||ready.autoAt==null)return
+  if(!ready.autoDue)showClock(ready.autoAt+serverOffset,needsBot)
+  else if(me.host)timedStart(roomView,ready.autoAt)
 }
 $('#readyToggle').onclick=()=>{
   const ready=party.ready, mine=ready?.players.find(p=>p.id===me.id)
   if(!mine||watching||roomView?.displaced)return
   send({type:'ready',game,key:ready.key,ready:!mine.ready})
+  roomView?.frame.focus()
+}
+$('#readyAll').onclick=()=>{
+  const ready=party.ready
+  if(!me.host||watching||roomView?.displaced||ready?.all||!ready?.players.some(p=>p.id===me.id))return
+  send({type:'readyAll',game,key:ready.key})
   roomView?.frame.focus()
 }
 $('#audience').onclick=()=>show('rosterDialog')
@@ -630,6 +713,8 @@ function enter(id,watch=false){
   renderQr()
 }
 function mountGame(id){
+  $('#roomOptions').hidden=true
+  $('#roomOptions').onclick=null
   const frame=document.createElement('iframe')
   const view=roomView={frame}
   frame.title=titles[id];frame.allowFullscreen=true
@@ -647,6 +732,8 @@ function mountGame(id){
 }
 function exit(notify=true,rendering=false){
   if(!game)return
+  hideClock()
+  $('#roomOptions').onclick=null
   chat.room(null)
   const id=game;game=''
   watching=false
@@ -784,7 +871,9 @@ function connect(){
       if(me.name)party.keys.profile(me.name,me.keyProfile)
       if(!me.host)forgetWifi()
       if(me.name&&$('#who').open)$('#who').close()
-      if(up)render()
+      // The first complete lobby state follows name confirmation. Wait for
+      // it before resolving a direct game invitation from a QR code.
+      if(up&&(!me.name||state.users.some(u=>u.id===me.id)))render()
     }else if(['chat','chatHistory','chatError'].includes(m.type)){
       chat.receive(m)
     }else if(m.type==='dashboard'||m.type==='dashboardError'){
@@ -793,6 +882,14 @@ function connect(){
       updateWifi(m)
     }else if(m.type==='state'){
       const versionChanged=state?.version!==m.version
+      serverOffset=performance.now()-m.serverNow
+      if(game&&state?.active[game]?.ready?.autoDue&&m.active[game]?.phase==='running'){
+        for(const dialog of document.querySelectorAll('dialog[open]:is(#keySettings,#invite,#rosterDialog,#scoresDialog,#mouseSettings)'))dialog.close()
+        // Help and setup dialogs capture input. Leave gameplay confirmations alone.
+        const doc=roomView?.frame.contentDocument
+        const setupDialogs='#helpDialog,#modal,#customRules,#gallery,#audio,#settingGuide,#guide,#help,#settings,#symbolEditor,#mapPreview,#garage,#courses,#inventory,#preview,#prefs,#rules'
+        for(const dialog of doc?.querySelectorAll('dialog[open]:is('+setupDialogs+')')||[])dialog.close()
+      }
       updatePictures(m.users)
       state=m;up=true;wait=400;$('#offline').hidden=true
       if(versionChanged){
@@ -829,6 +926,7 @@ function connect(){
     forgetWifi()
     if(e.code===4003){location.reload();return}
     up=false;$('#offline').hidden=false
+    hideClock()
     renderServer()
     $('#status span').textContent='Verbinde …'
     for(const button of document.querySelectorAll('.card .enter,.card .watch'))button.disabled=true

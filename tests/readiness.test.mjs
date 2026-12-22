@@ -37,6 +37,13 @@ test('every game waits for all human players, including the host',async t=>{
     await until(()=>room().ready.players.every(p=>p.ready===(p.id===h.me.id)))
     await blocked(h,launch)
     assert.match(h.error.message,/Lena/)
+    h.send({type:'readyAll',game,key})
+    await until(()=>room().ready?.all)
+    assert.ok(room().ready.players.every(p=>p.ready))
+    guest.party.send({type:'ready',game,key,ready:false})
+    await until(()=>!room().ready.all)
+    await blocked(h,launch)
+    assert.match(h.error.message,/Lena/)
     guest.party.send({type:'ready',game,key,ready:true})
     await until(()=>room().ready.all)
     launch()
@@ -50,6 +57,72 @@ test('every game waits for all human players, including the host',async t=>{
       await blocked(h,launch)
     }
   })
+})
+
+test('only the seated host tab can ready the current roster, without starting or persisting votes',async t=>{
+  const {join,until}=await partyClients(t)
+  const [host,guest,viewer]=await Promise.all([join('Host',0),join('Lena',1),join('Ben',2)])
+  const game='galopp',h=host.party,room=()=>h.state.active[game]
+  const ready=()=>room()?.ready
+  const all=key=>({type:'readyAll',game,key})
+  const flushed=async peer=>{
+    delete peer.pong
+    peer.send({type:'ping'})
+    await until(()=>peer.pong)
+  }
+  h.send({type:'open',game})
+  await until(room)
+  guest.connect(game)
+  viewer.connect(game+'?watch=1')
+  await until(()=>ready()?.players.length===1&&room().viewerKeys.length===1)
+  h.send(all(ready().key))
+  await flushed(h)
+  assert.equal(ready().players[0].ready,false)
+
+  host.connect(game)
+  const other=host.connect('party','lancade.other')
+  await until(()=>ready()?.players.length===2&&other.me)
+  const {key}=ready()
+  for(const peer of [guest.party,viewer.party,other]){
+    peer.send({...all(key),host:true,id:h.me.id})
+    await flushed(peer)
+  }
+  h.send(all('wrong'))
+  h.send(all(undefined))
+  await flushed(h)
+  assert.ok(ready().players.every(p=>!p.ready))
+  h.send(all(key))
+  await until(()=>ready()?.all&&guest.party.state.active[game]?.ready?.all)
+  assert.deepEqual(new Set(ready().players.map(p=>p.id)),new Set([h.me.id,guest.party.me.id]))
+  assert.equal(room().phase,'lobby')
+
+  // A new game socket using the same identity replaces its own seat.
+  guest.connect(game)
+  await until(()=>ready()?.key!==key&&ready()?.players.length===2)
+  const replacement=ready().key
+  h.send(all(key))
+  await flushed(h)
+  assert.equal(ready().players.find(p=>p.id===guest.party.me.id).ready,false)
+  assert.equal(ready().players.find(p=>p.id===h.me.id).ready,true)
+  h.send(all(replacement))
+  await until(()=>ready()?.all)
+
+  h.send({type:'close',game})
+  await until(()=>!room())
+  h.send({type:'open',game})
+  await until(room)
+  const next=host.connect(game)
+  guest.connect(game)
+  await until(()=>ready()?.players.length===2)
+  assert.notEqual(ready().key,replacement)
+  h.send(all(replacement))
+  await flushed(h)
+  assert.ok(ready().players.every(p=>!p.ready))
+  h.send(all(ready().key))
+  await until(()=>ready()?.all)
+  next.send(start)
+  await until(()=>room().phase==='running')
+  assert.equal(ready(),null)
 })
 
 test('practice with bots still requires the solo player to opt in',async t=>{

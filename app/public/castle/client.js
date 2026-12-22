@@ -201,6 +201,7 @@ function lineupSlot(a){
   ${level}${team}${host&&a.bot?button('remove '+a.id,'×','Bot entfernen'):''}</div>`
 }
 function setup(){
+ if(document.body.classList.contains('lc-compact'))tab=0
  if(!room)return
  const {config:c,seats,host,id}=room, me=seats.find(s=>s.id===id)
  if(!me){$('start').disabled=true;$('add').hidden=true;return}

@@ -1,7 +1,7 @@
 // One server-owned platform per party. Times from the server clock are in
 // milliseconds; integration uses seconds. The client supplies intentions only.
 const EDGE=40, GAP=60, GRAVITY=1650, IMPACT_MS=260
-const actions=new Set(['push','punch','burp','fart','throw','beer','water'])
+const actions=new Set(['push','punch','burp','fart','throw','beer','pizza'])
 const CRAWL=6
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
 
@@ -98,10 +98,10 @@ export class Brawl {
     if(now<p.hitUntil)return true
     // One round for the entire platform. A cooldown shared by all players
     // also prevents two simultaneous taps from buying duplicate rounds.
-    if(attack==='beer'||attack==='water'){
-      const water=attack==='water'
-      if(now<this.nextDrink||water!==(this.beers===CRAWL))return true
-      this.beers=water?0:this.beers+1
+    if(attack==='beer'||attack==='pizza'){
+      const pizza=attack==='pizza'
+      if(now<this.nextDrink||pizza!==(this.beers===CRAWL))return true
+      this.beers=pizza?0:this.beers+1
       this.nextDrink=now+(this.beers===CRAWL?6000:1600)
       if(this.beers===CRAWL){
         for(const actor of this.actors.values())actor.y=actor.vy=0

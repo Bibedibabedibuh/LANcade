@@ -57,9 +57,14 @@ async function run(){
       assert.equal(await page.textContent('#playing'),'Dagestan Octagon – Free-for-all')
       assert.equal(await frame.textContent('h1'),'DAGESTAN OCTAGON')
     }
-    if(id!=='jetoni'){
-      await page.waitForSelector('#readyToggle')
-      assert.equal(await page.textContent('#readyToggle'),'Ready',id)
+    await page.waitForSelector('#readyToggle')
+    assert.equal(await page.textContent('#readyToggle'),'Ready',id)
+    assert.equal(await page.textContent('#readyAll'),'Mark all ready',id)
+    assert.equal(await frame.textContent('.lc-play h2'),'How to play',id)
+    assert.equal(await frame.textContent('.lc-goal h2'),'Goal',id)
+    if(!['galopp','tauziehen','motocross'].includes(id)){
+      assert.equal(await frame.textContent('.lc-options summary b'),'Game options',id)
+      if(id==='kickring')assert.match(await frame.textContent('.lc-options .option small'),/minutes to score points/)
     }
     if(id==='tauziehen'){
       assert.equal(await frame.textContent('#start'),'Start round')
