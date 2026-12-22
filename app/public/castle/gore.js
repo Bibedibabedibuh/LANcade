@@ -84,7 +84,9 @@ export function splatter(c,f,ms){
  }
  if(phase.opacity){
   c.save();c.globalAlpha*=phase.opacity
-  actorFrame(c,art.actors,row,phase.pose,angle,f.x,f.y,46*f.r,f.tint)
+  // The axe fighter replaces a hound with a single death pose. Use all three orc frames.
+  const pose=f.fallen.pack==='axeman'?9+Math.min(2,Math.floor(ms/160)):phase.pose
+  actorFrame(c,art.actors,row,pose,angle,f.x,f.y,46*f.r,f.tint,f.fallen.appearance,f.fallen.pack)
   c.restore()
  }
 }

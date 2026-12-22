@@ -1,4 +1,4 @@
-import {turnUnit,vector,recoilSpeed} from '../../public/kart95/physics.js'
+import {turnUnit,vector,recoilSpeed,scale} from '../../public/kart95/physics.js'
 import {attacks} from '../../public/kart95/rules.js'
 import {draw} from './random.mjs'
 import {projection,project} from './projection.mjs'
@@ -55,7 +55,7 @@ export function hazard(actor,throwing){
 
 export function advanceHazard(o,owner,anchors,clock){
   o.age++
-  if(o.armed)o.armed--
+  if(o.armed&&o.flight==null)o.armed--
   if(o.flight!=null){
     o.flight+=o.vz;o.vz-=8
     o.px+=o.vx;o.py+=o.vy
@@ -123,7 +123,7 @@ function neighbors(r,p,view){
       recoilSpeed(pixel(q.x)-view.origin[0],pixel(q.y*flip)-view.origin[1]):65535
   }
   function entry(q,distance){
-    if(!q||!q.online||q.dnf||q.finish!=null||attacks.ids[q.driver]==null)return
+    if(!q||!q.online||q.dnf||q.finish!=null&&!q.cpuStart||attacks.ids[q.driver]==null)return
     let x=view.cols[q.n]
     if(view.scales[q.n]<512){
       const quarter=v=>Math.floor(v*10+1e-8)
@@ -149,7 +149,11 @@ export function addProjectile(r,o){
       r.objects.splice(r.objects.indexOf(oldest),1)
       o.slot=oldest.slot
     }else o.slot=used[0]?.slot===0?1:0
-    if(o.rival)o.phase=r.rivals.angles[o.slot]
+    if(o.rival){
+      o.phase=r.rivals.angles[o.slot]
+      const prev=r.rivals.positions?.[o.slot]
+      if(prev){o.px=prev[0];o.py=prev[1]}
+    }
   }
   r.objects.push(o)
 }
@@ -164,7 +168,10 @@ export function rivalAttacks(r){
     if(!leader||p.rank<leader.rank){leader=p;near=pair}
   }
   if(!leader)return
-  const a=decide(s,{...near,rank:leader.rank,lap:leader.linePass,speed:leader.inSpeed,
+  // $80:EEF9 tests the previous integer speed word. A fraction
+  // retained while flattened must not advance the attack generator.
+  const speed=Math.floor(leader.inSpeed/scale+1e-8)
+  const a=decide(s,{...near,rank:leader.rank,lap:leader.linePass,speed,
     flags:leader.rescue||leader.water||leader.waterExit?32:0},()=>{
       draw(r.itemRandom)
       return r.itemRandom.seed
@@ -189,9 +196,23 @@ export function moveHazard(r,o,p){
   const angle=Math.round((p.inHeading*flip+Math.PI/2)/turnUnit)
   o.viewX=o.previousX??o.x;o.viewY=o.previousY??o.y;o.viewLift=o.flight??o.z
   o.previousX=o.x;o.previousY=o.y
-  advanceHazard(o,{x:pos(p.x),y:pos(p.y*flip),z:p.inLift||0,angle,zone:p.zone||0},
+  const x=pos(p.x),y=pos(p.y*flip)
+  if(o.age<4){
+    // $80:F3B6 / F3DC. For the first four projections the weapon
+    // starts eight pixels behind the owner. Its old subpixels survive
+    // even when a slot is reused. Movement still uses the normal throw.
+    const facing=Math.round(((p.inDir+(p.inFace||0)*turnUnit)*flip+Math.PI/2)/turnUnit)
+    const offset={heading:(facing+16384)*turnUnit}
+    vector(offset,2048)
+    o.previousX=(((x&-256)+(o.px&255)+offset.dx)/256-512)*.4
+    o.previousY=(((y&-256)+(o.py&255)+offset.dy)/256-512)*.4*flip
+    o.viewLift=0
+  }
+  advanceHazard(o,{x,y,z:p.inLift||0,angle,zone:p.zone||0},
     r.road.art.navigation.anchors,337+r.tick)
   r.rivals.angles[o.slot]=o.phase
+  const positions=r.rivals.positions??=[]
+  positions[o.slot]=[o.px,o.py]
   o.x=(o.px/256-512)*.4
   o.y=(o.py/256-512)*.4*flip
   if(o.flight==null&&!o.carry&&!o.rolling&&(r.road.surface(o.x,o.y-flip*.4)&32)){

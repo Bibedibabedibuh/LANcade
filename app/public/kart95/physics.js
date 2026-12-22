@@ -8,26 +8,32 @@ const wrap16=v=>v<<16>>16
 const slowTurn=speed=>[0,16,32,48,56,60,62,64][speed>>4]
 
 export function clearMotion(p){
+  p.moleTicks=p.moleShakes=0
+  p.holdSpinForce=p.plantHit=p.rampImpact=p.releaseRebound=false
   p.bump=p.contactLock=p.push=p.dx=p.dy=p.force=p.slide=p.lean=p.faceOffset=p.skid=p.slideTime=p.impact=0
   p.snesCharge=p.snesBoost=0;p.snesReady=false
   p.banana=p.bananaWait=p.bananaTicks=p.pendingTrap=p.trapLock=0
+  p.bananaRecover=false
   p.trapLanded=false
   p.shellSpin=p.shellWait=p.shellLock=p.shellRate=0
   p.shockPending=p.lightningSpin=false
   delete p.crush;delete p.growthPose
-  p.repeatImpact=p.keepImpulse=false
+  p.wallDelay=0
+  p.repeatImpact=p.keepImpulse=p.holdRecoil=false
   p.lastSteer=p.lockSteer=0
   p.coinSpin=p.coinSpinStart=false
   p.overrev=false;delete p.revs
   p.mushroom=false;p.pipePush=p.pipeSpin=false;p.kartSpin=p.pendingRecoil=p.coastRecoil=false;p.material=64
-  p.skidSpin=p.fishSpin=p.spinEnd=p.shoreRebound=p.rampZ=p.rampV=0
+  p.skidSpin=p.fishSpin=p.shoreRebound=p.lowRamp=p.rampZ=p.rampV=0
 }
 
 // $80:AA52 through $80:AC35. Slide changes the travel vector and the kart pose
 // in opposite directions. Their response to countersteering is independent.
 function slide(p,steer,strong,tile,speed,base,gripInput){
   if(p.slide==null)p.slide=p.lean=p.slideTime=0
-  let group=strong?7:traction.surface[(tile-64)>>1]??2
+  const surface=traction.surface[(tile-64)>>1]??2
+  // $80:A3C7 bypasses the surface lookup when GP control takes over.
+  let group=p.gpAge!=null?0:strong?7:surface
   if(!strong&&p.profile===3&&group>0)group--
   const [threshold,spin,limit,step,release,counter,leanStep,leanLimit]=traction.rows[group]
   if(p.snesBoost&&!strong)return
@@ -36,6 +42,7 @@ function slide(p,steer,strong,tile,speed,base,gripInput){
   const slip=p.slide*(p.mirror?-1:1)
   const releaseSlip=slip>=release||slip< -release
   if(!p.skid){
+    p.slideTime=0
     if(speed>=256&&(speed>=base||speed>=base+threshold&&Math.abs(p.rack)>=768))p.skid=1
     else{
       p.lean=approach(p.lean||0,leanStep)
@@ -57,14 +64,19 @@ function slide(p,steer,strong,tile,speed,base,gripInput){
     if(releaseSlip)p.slide=approach(p.slide,release)
     else p.skid=0
     p.lean=approach(p.lean,leanStep)
-    p.slideTime=approach(p.slideTime,spin+224)
+    // $80:AB94 subtracts the full amount, even across zero.
+    const sign=p.mirror?-1:1
+    p.slideTime+=(p.slideTime*sign<0?sign:-sign)*(spin+225)
     return
   }
   p.lean+=(target*p.lean<leanLimit?target:-target)*leanStep
   // The SNES tests the sign bit. Zero counts as positive on a right turn.
   const reversing=p.mirror?(target>0)!==(p.slide>0):(target<0)!==(p.slide<0)
   p.slide=bound(p.slide+target*(reversing?counter:step),limit)
-  if(!reversing&&!p.drift)p.slideTime+=target*spin
+  // $80:ABA3 / ABAD read $08, the original material table offset
+  // saved at $A414 before the driver adjustment. Countersteering
+  // therefore reduces the charge even before slip changes sign.
+  if(!p.drift)p.slideTime+=target*(reversing?-(strong?0:surface*16):spin)
   // A held drift must reach the third charge tier before a spin can interrupt it.
   const charge=p.mirror?p.slideTime:-p.slideTime
   if(!p.drift&&(charge>=0x7a00||charge< -0x7a00)){
@@ -76,8 +88,7 @@ function slide(p,steer,strong,tile,speed,base,gripInput){
 
 function steering(p,steer,strong,tile,speed,base,engine,accelerating=false,gripInput=true){
   let rack=p.rack||0
-  if(p.skidSpin&&!p.coinSpin&&speed<128)rack=0
-  else if(speed<128&&!(p.hopping&&p.air<18)){
+  if(speed<128&&!(p.hopping&&p.air<18)){
     // At walking speed the previous input selects a fixed turn, without wind-up.
     const turn=slowTurn(speed)
     p.dir+=(p.lockSteer||p.lastSteer||0)*turn*turnUnit
@@ -92,7 +103,11 @@ function steering(p,steer,strong,tile,speed,base,engine,accelerating=false,gripI
     // independently. The final partial angle unwinds under ordinary recoil.
     const before=p.lean*p.skidSpin
     p.lean=wrap16(p.lean+1152*p.skidSpin)
-    if(before<0&&p.lean*p.skidSpin>=0){
+    // $80:A91E exits on borrow, $A946 on carry. A negative turn
+    // reaching exactly zero needs one more step before the borrow.
+    const negative=p.skidSpin*(p.mirror?-1:1)<0
+    const crossed=negative?before<=0&&p.lean*p.skidSpin>0:before<0&&p.lean*p.skidSpin>=0
+    if(crossed&&speed<384){
       p.coinSpin=false
       p.skidSpin=p.spin=0
       p.push=p.slide||1
@@ -103,12 +118,12 @@ function steering(p,steer,strong,tile,speed,base,engine,accelerating=false,gripI
     if(Math.abs(p.slide)<160||p.slide===(p.mirror?160:-160))p.push=0
     else p.slide=approach(p.slide,160)
     p.lean=approach(p.lean,224)
-  }else if(!p.star&&!p.impact&&!p.banana)slide(p,steer,strong,tile,speed,base,gripInput)
+  }else if(!p.star&&!p.impact&&!p.banana&&!p.fishSpin)slide(p,steer,strong,tile,speed,base,gripInput)
   const [lock,counter,step,centre]=engine.steering[strong?2:0]
   if(!steer)p.rack=approach(rack,centre)
   else if(rack*steer<0)p.rack=rack+steer*counter
   else p.rack=steer*rack>=lock?steer*lock:rack+steer*step
-  if(accelerating&&speed>768){
+  if(accelerating&&!p.coinSpin&&speed>768){
     const reduction=-p.rack*Math.min(7,(speed-768)>>5)/256
     p.rack+=p.mirror?Math.ceil(reduction):Math.floor(reduction)
   }
@@ -131,17 +146,20 @@ export function vector(p,radius){
 
 // $80:B79E splits the speed at DSP-1 angle $0E00. The horizontal
 // component retains its fractional byte. The takeoff vector is already set.
-export function rampMotion(p,theme){
-  if(!p.rampZ){
+export function rampMotion(p,theme,low=false){
+  if(!p.rampZ&&!p.lowRamp){
     const raw=Math.round(p.v/scale*65536)/65536
     // $80:B79E caps the castle tileset at $0400 before applying the
     // shared minimum $02E0. Ordinary-speed jumps keep their entry speed.
     const radius=Math.max(736,Math.min(theme===6?1024:32767,Math.floor(raw)))
-    p.v=((radius*sine[78]>>15)+raw%1)*scale
-    p.rampV=radius*sine[14]>>15
+    // $80:B666 keeps the horizontal speed and uses DSP angle $0D00
+    // for the small bumps on dirt. Only the full ramp enforces a minimum.
+    p.lowRamp=low
+    if(!low)p.v=((radius*sine[78]>>15)+raw%1)*scale
+    p.rampV=low?Math.floor(raw)*sine[13]>>15:radius*sine[14]>>15
     // In flight the integer part of the force is cleared, not its fraction.
     p.rampForce=p.force-Math.floor(p.force)
-    p.rampZ=640
+    p.rampZ=low?0:640
     let z=p.rampZ,v=p.rampV
     p.air=0
     do{p.air++;v-=26;z+=v}while(z>=0)
@@ -150,6 +168,7 @@ export function rampMotion(p,theme){
     p.rampV-=26
     p.rampZ+=p.rampV
     if(p.rampZ<0){
+      p.lowRamp=false
       p.air=p.launch=p.rampZ=p.rampV=0
       return
     }
@@ -159,34 +178,51 @@ export function rampMotion(p,theme){
 
 // Koopa Beach: fast entry skips once before the kart settles into the water.
 // Keep the incoming displacement until the following frame.
-export function enterWater(p,gas){
+export function enterWater(p,gas,dir=p.dir,lastSteer=0,steer=0,strong=false){
   const raw=Math.round(p.v/scale*65536)/65536
   const speed=Math.floor(raw)
   p.banana=p.bananaWait=p.bananaTicks=p.pendingTrap=p.trapLock=0
+  p.bananaRecover=false
   p.trapLanded=false
   p.shellSpin=p.shellWait=p.shellLock=0
   p.coinSpin=p.coinSpinStart=false
   p.lockSteer=0
   p.mushroom=false
-  p.skidSpin=p.skid=p.slide=p.lean=p.slideTime=p.faceOffset=p.boost=p.impact=p.bump=0
+  p.skidSpin=p.skid=p.slideTime=p.boost=p.impact=p.bump=0
   p.waterZ=0
+  if(p.fishSpin)p.spin=p.fishSpin=0
   if(speed>=512){
     // $80:B606 and DSP-1 command 04, angle $0800.
     const radius=speed-(speed<1024?160:704)
     p.v=(Math.floor(radius*32138/32768)+raw%1)*scale
     p.waterV=Math.floor(radius*6393/32768)
     p.water=-1
-    p.force=0
-  }else swim(p,gas)
+    p.force=(p.force??0)-Math.floor(p.force??0)
+  }else{
+    p.dir=dir
+    swim(p,gas)
+    swimTurn(p,steer,lastSteer,strong)
+  }
 }
 function swim(p,gas){
   p.water=1
   p.v=p.waterZ=p.waterV=0
-  p.force=gas?1:0
+  p.slide=p.rack=p.push=p.lean=p.faceOffset=0
+  p.force=gas?1:-1
 }
-export function waterMotion(p,steer,gas,shore,lastSteer){
+function swimTurn(p,steer,lastSteer,strong){
+  p.dir+=lastSteer*128*turnUnit
+  p.heading=p.dir
+  const [lock,counter,step,centre]=(engines[p.profile]||engines[0]).steering[strong?2:0]
+  if(!steer)p.rack=approach(p.rack,centre)
+  else if(p.rack*steer<0)p.rack+=steer*counter
+  else p.rack=steer*p.rack>=lock?steer*lock:p.rack+steer*step
+}
+export function waterMotion(p,steer,gas,shore,lastSteer,strong=false){
   const engine=engines[p.profile]||engines[0]
-  const speed=Math.max(0,Math.floor(p.v/scale+1e-8)+p.force)
+  const raw=Math.max(0,Math.round(p.v/scale*65536)/65536+p.force)
+  const speed=Math.floor(raw)
+  if(p.water<0)p.v=raw*scale
   // The wall impulse keeps moving a submerged kart for eight ticks, even
   // when the tail of the impulse carries it over the bank.
   if(p.waterBump){
@@ -212,16 +248,16 @@ export function waterMotion(p,steer,gas,shore,lastSteer){
     p.waterZ+=p.waterV
     if(p.waterZ<0){
       p.waterV=p.waterZ=p.rack=0
-      if(p.waterExit){
+      if(p.waterExit&&shore){
         p.waterExit=0
-        p.force=gas?engine.acceleration[0]/16:0
-        steering(p,steer,false,64,speed,engine.speed,engine)
+        p.force=gas?engine.acceleration[0]/16:-losses.coast[0]
+        steering(p,steer,strong,64,speed,engine.speed,engine)
         return
       }
-      if(shore){p.water=0;return}
+      p.waterExit=0
       swim(p,gas)
     }
-  }else if(shore){
+  }else if(shore&&p.water>=20){
     p.water=0;p.waterExit=1;p.waterV=255;p.waterZ=0
     p.v=12*scale;p.force=0
   }else{
@@ -232,46 +268,68 @@ export function waterMotion(p,steer,gas,shore,lastSteer){
   if(p.water>0){
     // The swim turn uses the previous steering command. The new input
     // updates the rack now, even when it reverses the direction of travel.
-    p.dir+=lastSteer*128*turnUnit
-    p.heading=p.dir
-    const [lock,counter,step,centre]=engine.steering[0]
-    p.rack=steer?bound(p.rack+steer*(p.rack*steer<0?counter:step),lock):approach(p.rack,centre)
-  }else steering(p,steer,false,64,Math.max(128,speed),engine.speed,engine)
+    swimTurn(p,steer,lastSteer,strong)
+  }else steering(p,steer,strong,64,Math.max(128,speed),engine.speed,engine)
 }
 
 // The next displacement uses the previous velocity. Accelerating and rotating
 // before moving instead shifts a whole turn by one or two console frames.
-export function integrate(p,cc,steer,gas,brake,hop,tile){
+export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false){
   if(p.trapLock){
     p.trapLock--
     lockedTurn(p)
     return
   }
-  if(p.bananaWait){
+  // $80:C546 only consumes the growth request on the rear sprite
+  // and at full size. The camera loses its bias after a shell spin.
+  if(p.bananaRecover&&!p.mini&&Math.abs(wrap16(p.faceOffset*(p.mirror?-1:1)-(p.cameraBias??192)))<2048){
+    p.bananaRecover=false
+    p.bananaWait=28
+  }
+  if(p.bananaWait&&!p.bump){
     p.bananaWait--
     p.rack=0
     p.faceOffset=-p.lean
     return
   }
   if(p.shellLock){p.shellLock--;return lockedTurn(p)}
-  if(p.shellWait){
+  if(p.shellWait&&!p.bump){
     p.shellWait--
-    p.rack=0
-    p.heading=p.dir
+    const speed=Math.floor(p.v/scale+1e-8)
+    // Only the vector is held. The latched rack still turns the kart.
+    if(speed<128){
+      p.dir+=(p.lastSteer||0)*slowTurn(speed)*turnUnit
+      p.rack=0
+    }else lockedTurn(p)
+    p.lastSteer=steer
+    // Preserve a second kart impact during the recovery delay.
+    p.heading=p.dir+(p.slide||0)*turnUnit
     p.faceOffset=p.lightningSpin?-p.lean:0
     return
   }
+  const landedHit=p.plantHit&&!p.rampZ&&!p.lowRamp&&!p.hopping
+  if(landedHit){
+    p.plantHit=false;p.fishSpin=p.mirror?1:-1;p.spin=56+(p.bump||0)
+    p.slide=0
+    if(p.bump)startDeflection(p)
+  }
   if(p.fishSpin){
-    if(p.bump){p.bump--;return}
+    if(p.bump){p.bump--;lockedTurn(p);p.heading=p.dir;return}
     const speed=Math.max(0,Math.round(p.v/scale*65536)/65536+p.force)
     p.v=speed*scale
     vector(p,Math.floor(speed))
-    p.faceOffset=wrap16(p.fishSpin*(56-p.spin)*1152)
-    p.force=p.spin?-16:gas?(engines[p.profile]||engines[0]).acceleration[0]/16:0
-    if(!p.spin){
-      p.spinEnd=128*p.fishSpin
-      p.fishSpin=0
-    }
+    if(landedHit)startDeflection(p)
+    const engine=engines[p.profile]||engines[0]
+    const lean=p.lean||0
+    steering(p,steer,hop||brake,64,speed,engine.speed,engine)
+    p.faceOffset=-lean
+    p.lean=wrap16(lean-p.fishSpin*1152)
+    if(!p.spin||speed<384&&lean*p.fishSpin>0&&p.lean*p.fishSpin<=0){
+      p.spin=0
+      p.force=engine.acceleration[0]/16
+      p.fishSpin=0;p.push=1
+    }else if(!p.holdSpinForce)p.force=p.force-Math.floor(p.force)-16
+    p.holdSpinForce=false
     return
   }
   // The landing frame still uses airborne traction. On the next tick
@@ -287,6 +345,11 @@ export function integrate(p,cc,steer,gas,brake,hop,tile){
     p.heading=p.dir+p.slide*turnUnit
     return
   }
+  // $10DA and $10FE count moving frames and fresh steering presses.
+  if(p.moleTicks){
+    if(steer&&steer!==p.lastSteer)p.moleShakes++
+    if(++p.moleTicks>61||p.moleShakes>=5)p.moleTicks=p.moleShakes=0
+  }
   const engine=engines[p.profile]||engines[0]
   const base=engine.speed+(ccOffsets[cc]??288)
   const old=Math.round(p.v/scale*65536)/65536
@@ -295,6 +358,13 @@ export function integrate(p,cc,steer,gas,brake,hop,tile){
   let speed=Math.floor(raw)
   p.v=raw*scale
   vector(p,Math.min(32767,speed))
+  // Wall contact after submersion leaves the bearing update pending
+  // until the first driven vector after Lakitu releases the kart.
+  if(p.releaseRebound){
+    p.releaseRebound=false
+    p.slide=wrap16(Math.round((reboundBearing(p.dx,p.dy,p.mirror)-p.dir)/turnUnit))
+    p.push=1
+  }
   if(p.feather){
     // $80:B6D1 rotates the body independently of the heading. The carry
     // of the signed step ends the turn one frame earlier in one direction.
@@ -330,17 +400,27 @@ export function integrate(p,cc,steer,gas,brake,hop,tile){
   // or coin retains the preceding surface for grip and speed limits.
   if(p.hopping||landing&&!settle)tile=p.material??64
   else if(tile>=64&&tile<96)p.material=tile
-  else if(tile===20||tile===26)tile=p.material??64
+  else if(tile===20||tile===22||tile===26||tile===30)tile=p.material??64
   if(p.pipePush&&(!p.push||Math.abs(p.slide)<160||p.slide===(p.mirror?160:-160)||p.kartSpin||p.spin))p.pipePush=false
   const powered=p.boost||p.turbo
   const leavingSkid=p.skid&&!hop&&!brake&&traction.surface[(tile-64)>>1]===0
   const dirt=!leavingSkid&&(!p.push||Math.abs(p.slide)<160)&&tile>=84&&tile<=94&&!p.boost&&!p.star
   const limit=dirt?engine.terrain[(tile-84)>>1]*16+(cc>=2?48:0):base+Math.min(10,p.coins)*8
-  const cap=limit*(p.mini&&!p.lightning ? .62 : 1)*(p.turbo&&!p.boost?1.1:1)+(p.boost?420:0)
+  const cap=limit*(p.mini&&!p.lightning&&!p.rivalMini ? .62 : 1)*(p.turbo&&!p.boost?1.1:1)+(p.boost?420:0)
   const band=Math.min(7,speed>>8)
   const fraction=(p.force||0)-Math.floor(p.force||0)
+  const recoveringGrip=p.push&&Math.abs(p.slide)>=160&&p.slide!==(p.mirror?160:-160)
   let accelerating=false
-  if(p.mushroom){
+  const takeoff=tile===16&&!p.air&&p.bot==null
+  if(takeoff){
+    // Full ramp takeoff precedes the engine cap and rack reduction.
+    p.force=fraction
+  }else if(p.gpAge!=null&&(p.skid||recoveringGrip)){
+    // $80:AAFA changes the skid to $1C before $80:A752. In this
+    // state even the automatic brake command uses the engine table.
+    accelerating=true
+    p.force=engine.acceleration[Math.min(15,speed>>6)]/16
+  }else if(p.mushroom){
     // $80:A5E3. The final countdown step keeps the pending acceleration
     // for the next velocity update. Force fractions survive the item.
     if(!p.boost)p.mushroom=false
@@ -351,19 +431,26 @@ export function integrate(p,cc,steer,gas,brake,hop,tile){
   }else if(p.star&&!p.spin&&!powered){
     // $80:A606 uses fixed force bands instead of the driver's engine table.
     p.force=starForce(speed,gas,brake,fraction)
-  }else if(p.spin||!p.pipePush&&(brake||!gas&&!powered)){
+  }else if(p.spin||!p.pipePush&&!leavingSkid&&!recoveringGrip&&(brake||!gas&&!powered)){
     const table=p.spin?losses.brake:brake?losses.combined:losses.coast
     p.force=-table[band]+fraction
-  }else if(p.lightning&&!powered&&!dirt&&speed>=672){
+  }else if((p.moleTicks&&!recoveringGrip&&speed>=512||(p.lightning||p.rivalMini&&p.mini)&&speed>=672)&&!powered&&!dirt){
     // $80:A767 branches at $02A0. The subtraction at $A719 still
     // uses the ordinary speed limit, so underflow selects band seven.
     p.force=fraction-losses.overspeed[speed<limit?7:Math.min(7,(speed-limit)>>6)]
-  }else if(speed>cap||speed===cap&&!dirt){
+  // $80:A752 branches directly into engine acceleration while
+  // unwinding a glancing blow, bypassing the normal speed ceiling.
+  }else if(!p.pipePush&&(speed>cap||speed===cap&&!dirt)){
     p.force=fraction-(dirt?losses.brake[band]:losses.overspeed[Math.min(7,(speed-cap)>>6)])
   }else if(powered)p.force=Math.min((p.boost?50:20),cap-raw)
   else{
     accelerating=true
     p.force=p.overrev ? .75 : engine.acceleration[Math.min(15,speed>>6)]/16*[1,1,1.5,2][cc]
+  }
+  if(p.holdRecoil){
+    p.holdRecoil=false
+    p.force=pending
+    accelerating=false
   }
   if(p.coastRecoil){
     p.coastRecoil=false
@@ -373,14 +460,24 @@ export function integrate(p,cc,steer,gas,brake,hop,tile){
     const incoming=p.slide,delta=approach(incoming,64)
     const lean=p.lean||0
     steering(p,steer,hop||brake,tile,speed,base,engine)
-    p.lean=speed<192?lean:approach(lean,64)
+    // $80:A9CA returns before relaxing either angle when coasting.
+    // Even at zero slip $A588 selects one step of recoil recovery.
+    p.lean=speed<192||p.pipeSpin&&!gas?lean:approach(lean,64)
     if(p.pipeSpin&&!incoming){
+      p.push=1
       if(!gas)p.force=pending
       p.kartSpin=false
     }else if(!gas&&(p.pipeSpin?speed>=16:speed>0&&speed<192)){
       p.slide=incoming
       p.force=fraction-recoilLoss(incoming)
-    }else if(speed<192||(p.pipeSpin?Math.abs(incoming)<64:Math.abs(delta)<128)){
+    }else if(p.pipeSpin&&gas&&speed>=192&&incoming===(p.mirror?-64:64)){
+      // $80:A9FE writes exactly zero without borrowing. $80:A588
+      // releases the spin this step, leaving the last recoil force.
+      // From the next step the engine also scales steering at speed.
+      p.kartSpin=false
+      p.slide=0;p.push=1
+      p.force=fraction-recoilLoss(0)
+    }else if(speed<192||(p.pipeSpin?Math.abs(incoming)<64||incoming===(p.mirror?64:-64):Math.abs(delta)<128)){
       if(!gas)p.force=engine.acceleration[Math.min(15,speed>>6)]/16
       p.kartSpin=false
       p.slide=0;p.push=1
@@ -393,7 +490,8 @@ export function integrate(p,cc,steer,gas,brake,hop,tile){
   }
   const spinning=p.skidSpin,coinSpin=p.coinSpin,pushing=p.push
   const slipping=p.skid
-  steering(p,p.spin&&!spinning?0:steer,hop||brake,tile,speed,base,engine,accelerating,gas||hop&&speed>=448)
+  const scaleRack=accelerating&&(!p.air||!p.rampZ&&!p.lowRamp)&&(!bump||p.lowRamp)
+  steering(p,p.spin&&!spinning?0:steer,hop||brake,takeoff?p.material??64:tile,takeoff?Math.max(128,speed):speed,base,engine,scaleRack,gas||hop&&speed>=448)
   if(p.coinSpinStart){p.coinSpinStart=false;p.force=pending}
   else if(p.skidSpin)p.force=-16+fraction
   else if(spinning)p.force=gas||coinSpin?engine.acceleration[Math.min(15,speed>>6)]/16:0
@@ -410,7 +508,6 @@ export function integrate(p,cc,steer,gas,brake,hop,tile){
     else if(speed>base+192){p.v=(base+192+raw%1)*scale;p.force=fraction}
     else p.force=2+fraction
   }
-  if(p.spinEnd){p.faceOffset=p.spinEnd;p.spinEnd=0}
 }
 
 // $81:9967 and $81:999C. A banana retains the kart's displacement,
@@ -423,7 +520,7 @@ export function trapImpact(p,banana,clock){
   p.rack=p.inRack||0;p.dir=p.inDir
   p.lean=-(p.faceOffset||0)
   p.spin=1;p.boost=p.snesBoost=p.bump=0
-  p.shellLoss=true;p.contactLock=8
+  p.shellLoss=true;p.contactLock=3
   const side=(clock&1?1:-1)*(p.mirror?-1:1)
   if(airborne)p.pendingTrap=banana?2:side
   else{
@@ -459,14 +556,17 @@ function turnBanana(p,speed,steer,strong,engine){
   const before=p.lean*p.banana
   steering(p,steer,strong,64,speed,engine.speed,engine)
   p.force=-8+(p.force-Math.floor(p.force))
-  p.lean=wrap16(p.lean+2560*p.banana)
+  // $80:A969 calls the short negative turn at $A91E. The positive
+  // branch at $A994 still calls the long turn at $A9AF.
+  const short=stopping&&p.banana*(p.mirror?-1:1)<0
+  p.lean=wrap16(p.lean+(short?1152:2560)*p.banana)
   if(p.bananaTicks)p.bananaTicks--
   if(!stopping)return
   // $80:A992 clears the integer word, leaving the low word for one tick.
   p.v=(Math.round(p.v/scale*65536)/65536%1)*scale
   if(before<0&&p.lean*p.banana>=0){
     p.banana=p.spin=0
-    p.bananaWait=28
+    p.bananaRecover=!short
     p.force=engine.acceleration[0]/16
     p.push=1
   }
@@ -496,6 +596,10 @@ export function shellImpact(p,dx,dy,clock){
 }
 
 function turnShell(p,speed,steer,gas,engine){
+  // The slow-turn latch belongs to the contact lock. Acceleration can
+  // already have taken speed beyond the last slow-turn bin on release.
+  p.lockSteer=0
+  p.pipeSpin=false
   if(speed<128){
     p.dir+=(p.lastSteer||0)*slowTurn(speed)*turnUnit
     p.rack=0
@@ -510,8 +614,12 @@ function turnShell(p,speed,steer,gas,engine){
   if(rate>=256){p.shellRate-=64;return}
   if(Math.abs(p.lean)>=384){p.lean=approach(p.lean,384);return}
   p.shellSpin=p.lean=p.slide=p.spin=0
-  p.force=gas?engine.acceleration[0]/16:-losses.coast[0]+(p.force-Math.floor(p.force))
-  p.rack=steer*engine.steering[0][2]
+  // $80:B73B clears the spin before the engine runs. A kart ram
+  // during the spin can leave enough speed to start in a higher band.
+  p.force=gas?engine.acceleration[Math.min(15,speed>>6)]/16:
+    -losses.coast[Math.min(7,speed>>8)]+(p.force-Math.floor(p.force))
+  p.rack=steer*engine.steering[p.gpAge!=null?2:0][2]
+  if(p.gpAge!=null)return
   if(p.lightningSpin){
     p.lightningSpin=false
     if(!p.mini)p.lightning=true
@@ -519,18 +627,57 @@ function turnShell(p,speed,steer,gas,engine){
 }
 
 // $81:9E8C. The eight displacements at 45 degrees precede the spin.
-// The incoming force takes effect once when normal movement resumes.
+// A spin-class impact or a coasting driver enters $10AC = 22,
+// which holds the incoming force for one additional engine update.
+function startDeflection(p){
+  const slip=wrap16(Math.round((reboundBearing(p.dx,p.dy,p.mirror)-p.dir)/turnUnit))*(p.mirror?-1:1)
+  p.holdSpinForce=p.coastingIn||slip< -8192||slip>=8192
+  p.v=(recoilSpeed(p.dx,p.dy)+Math.round(p.v/scale*65536)/65536%1)*scale
+}
+export function moleContact(p){
+  if(p.moleTicks||p.bump||p.spin||p.impact||p.water||p.feather)return
+  p.v=p.inSpeed;p.force=p.inForce||0;p.rack=p.inRack
+  p.lean=-(p.inFace||0);p.dir=p.inDir;p.heading=p.inHeading
+  p.bump=7;p.contactLock=8;p.dx=p.dy=0
+  p.releaseRebound=true;p.moleTicks=1;p.moleShakes=0
+  lockedTurn(p)
+}
+
+export function plantContact(p){
+  if(p.spin||p.water||p.waterExit||p.impact||p.bump||p.plantHit||p.hopZ>=1024||p.rampZ>=1024||p.feather)return
+  const speed=Math.floor(p.inSpeed/scale+1e-8)
+  deflect(p,p.inHeading,-8192,Math.max(384,speed))
+  p.rack=p.inRack||0;p.force=p.inForce||0;p.v=p.inSpeed
+  p.dir=p.inDir
+  p.bump=7
+  if(p.rampZ||p.lowRamp||p.hopping){
+    p.plantHit=true
+    p.heading=p.inHeading
+  }else{
+    startDeflection(p)
+    p.lean=p.inLean||0
+    p.skidSpin=p.skid=p.slide=p.slideTime=p.push=0
+    p.heading=p.dir
+    p.fishSpin=p.mirror?1:-1;p.spin=64
+  }
+  lockedTurn(p)
+}
+
 export function fishImpact(p,side){
   const speed=Math.max(384,Math.floor(p.inSpeed/scale+1e-8))
   const heading=p.inDir
   p.heading=heading+side*Math.PI/4
   vector(p,speed)
-  p.heading=p.dir=heading
+  p.dir=heading
+  p.holdSpinForce=wrap16(Math.round((reboundBearing(p.dx,p.dy,p.mirror)-heading)/turnUnit))*(p.mirror?-1:1)< -8192
+  p.rack=p.inRack||0
+  lockedTurn(p)
+  p.heading=p.dir
   p.v=Math.floor(Math.hypot(p.dx,p.dy))*scale
   p.force=p.inForce||0
   p.coinSpin=p.coinSpinStart=false
   p.skidSpin=0;p.fishSpin=side;p.spin=64;p.bump=7
-  p.rack=p.faceOffset=p.slide=p.lean=p.push=p.skid=p.slideTime=p.boost=0
+  p.faceOffset=p.slide=p.lean=p.push=p.skid=p.slideTime=p.boost=0
 }
 
 // $81:97E1. The two object lists test signed, whole map coordinates
@@ -584,7 +731,7 @@ export function pipeContact(p,group){
       p.dx=pipeKick(p.inX)
       p.dy=pipeKick(p.inY*flip)*flip
     }
-    p.v=p.inSpeed;p.rack=p.inRack;p.lean=-(p.inFace||0)
+    p.v=p.inSpeed;p.rack=p.inRack;p.lean=p.inLean??-(p.inFace||0)
     p.bump=7;p.contactLock=8;p.force=p.inForce||0
     if(p.hopZ||p.rampZ){
       p.pendingRecoil=1
@@ -623,7 +770,9 @@ export function separateVectors(x1,x2,y1){
 // with their own drivers even when both integer vectors are exchanged.
 export function collide(a,b,coins=false,starClock=null,small=null,phase=0){
   const lock=Math.max(a.contactLock||0,b.contactLock||0)
-  if(lock>1||a.impact||b.impact)return false
+  // $81:982A checks the wall contact flag ($5A), not the remaining
+  // wall lock ($5C). A kart can hit a driver already rebounding.
+  if(lock>1||a.impact===1||b.impact===1)return false
   let h=a,l=b
   // $4E bit 3 drops when the last coin is gone. This also changes
   // which kart gets deflected when only one driver has a coin left.
@@ -632,7 +781,7 @@ export function collide(a,b,coins=false,starClock=null,small=null,phase=0){
   // A contact rewinds the drive step. A mushroom that would expire
   // on this tick still affects mass and resumes after the recoil lock.
   const powered=p=>p.mushroom||p.lastBoost&&!p.boost&&!p.spin
-  const mass=p=>weight[p.profile]-(empty(p)?8:0)+(powered(p)?32:0)+(p.star?0x8000:0)
+  const mass=p=>weight[p.profile]-(empty(p)?8:0)-(p.rivalMini&&p.mini?16:0)+(powered(p)?32:0)+(p.star?0x8000:0)
   if(small?h===small:mass(h)<mass(l)){h=b;l=a}
   const gap=mass(h)-mass(l)
   const heavy=Math.floor(h.inSpeed/scale+1e-8),light=Math.floor(l.inSpeed/scale+1e-8)
@@ -646,7 +795,9 @@ export function collide(a,b,coins=false,starClock=null,small=null,phase=0){
     l.dir=l.heading=l.inDir
     l.lean=-(l.faceOffset||0)
     if(l.lightningSpin)l.shellRate=l.inShellRate||4096
-    l.v=l.dx=l.dy=l.rack=l.skid=l.slide=l.push=l.bump=l.boost=l.snesBoost=0
+    l.dx=l.dy=l.rack=l.skid=l.slide=l.push=l.bump=l.boost=l.snesBoost=0
+    // Only the integer speed word is cleared on being flattened.
+    l.v=(Math.round(l.inSpeed/scale*65536)/65536%1)*scale
     l.force=l.inForce||0
     l.contactLock=8
   }else if(lock){
@@ -669,10 +820,7 @@ export function collide(a,b,coins=false,starClock=null,small=null,phase=0){
     // leaves carry clear. Use the same quarter pixels as command 06.
     let left=starClock!=null&&Math.abs(side)<1e-10?false:(side<0)!==!!h.mirror
     if(l.cpuStart&&h.bot==null&&h.n<=2){
-      const flip=h.mirror?-1:1,quarter=x=>Math.floor(x*10+1e-8)
-      const yaw=h.inDir*flip+Math.PI/2+(h.n===1?192*turnUnit:0)
-      const dx=quarter(l.x)-quarter(h.x),dy=quarter(l.y*flip)-quarter(h.y*flip)
-      left=Math.round(dx*Math.cos(yaw)+dy*Math.sin(yaw))<0
+      left=l.screenLeft??left
     }
     // $81:9C1D. A heavier rival uses its own lower-screen column,
     // even when the lighter kart belongs to a player.
@@ -686,14 +834,30 @@ export function collide(a,b,coins=false,starClock=null,small=null,phase=0){
   for(const p of [a,b]){
     if(p.crush)continue
     p.contactLock=8
+    if(p.banana)p.banana=p.bananaTicks=p.spin=0
     if(p.cpuStart){
       p.v=p.inSpeed;p.heading=p.inHeading;p.faceOffset=p.inFace
+      // The collision consumes this tick before the spin update. Resume
+      // from the incoming phase, also on a second hit while miniature.
+      if(p.inCpuSpin){
+        p.cpuSpin=p.inCpuSpin;p.cpuRate=p.inCpuRate;p.cpuYaw=p.inCpuYaw
+      }
       p.cpuLock=7
     }
     if(p.bot!=null)continue
     if(powered(p)){p.mushroom=true;p.boost++}
+    // The impact takes precedence over the pending growth animation.
+    if(p.inShellWait)p.shellWait=p.inShellWait
+    if(p.inBananaWait)p.bananaWait=p.inBananaWait
     p.v=p.inSpeed;p.rack=p.inRack;p.lean=-(p.faceOffset||0)
-    p.bump=7;p.force=p.inForce||0
+    // A GP kart can hit a driver during the spin from an item. The
+    // impulse suspends the angular update for the entire contact lock.
+    if(p.shellSpin&&p.inShellRate)p.shellRate=p.inShellRate
+    // The kart lock ($52) runs before the remaining wall steps.
+    // recover() already consumed this tick, so put that step back.
+    const wallSteps=p.impact?Math.max(0,10-p.impact):0
+    p.bump=7+wallSteps;p.force=p.inForce||0
+    p.impact=p.wallDelay=0
     if(p.hopZ||p.rampZ){
       p.pendingRecoil=1
       p.slide=wrap16(Math.round((p.heading-p.dir)/turnUnit))
@@ -701,7 +865,7 @@ export function collide(a,b,coins=false,starClock=null,small=null,phase=0){
       applyKartRecoil(p,p.inDir)
       // $80:A0F2. With the throttle released, the latched controller
       // word (including the steering bits) becomes the initial slip.
-      if((small||h.cpuStart||l.cpuStart)&&p.coastingIn&&!p.kartSpin){
+      if((small||h.cpuStart||l.cpuStart)&&(p.dx||p.dy)&&p.coastingIn&&!p.kartSpin){
         p.kartSpin=p.pipeSpin=true
         p.slide=p.push=(p.mirror?-1:1)*(p.pipePad||0)
       }
@@ -710,18 +874,23 @@ export function collide(a,b,coins=false,starClock=null,small=null,phase=0){
     // impact, even on the first step after a seven-step GP lock.
     if((h.cpuStart||l.cpuStart)&&p.pipePad!=null){
       p.lastSteer=(p.mirror?-1:1)*((p.pipePad&256?1:0)-(p.pipePad&512?1:0))
+      if(p.v<128*scale){p.lockSteer=p.lastSteer;p.rack=0}
+      if(p.kartSpin)p.pipeSpin=true
     }
-    if(lock&&p.coinSpin){p.coinSpin=p.coinSpinStart=false;p.skidSpin=p.spin=0}
-    if(!lock&&empty(p)&&!p.pendingRecoil){
+    // A coin collected mid-spin restores normal mass on the next hit.
+    if((lock||!empty(p))&&p.coinSpin){p.coinSpin=p.coinSpinStart=false;p.skidSpin=p.spin=0}
+    if(!lock&&empty(p)&&!p.pendingRecoil&&!p.shellSpin){
       // $81:9AF5 sets a spin request alongside the ordinary impulse.
       // A second impact locks displacement without restarting the turn.
-      p.coinSpinStart=true
+      p.coinSpinStart=p.kartSpin||!(a.cpuStart||b.cpuStart)
       p.coinSpin=true
-      p.skidSpin=p.mirror?-1:1
+      // $80:B435 selects the negative turn for negative lean.
+      const flip=p.mirror?-1:1
+      p.skidSpin=p.lean*flip<0?-flip:flip
       p.spin=1
       p.slide=p.push=0
       p.kartSpin=false
-      if(p.v<128*scale){p.lockSteer=Math.sign(p.rack);p.rack=0}
+      if(p.v<128*scale){p.lockSteer=p.lockSteer||Math.sign(p.rack);p.rack=0}
     }
     p.dir=p.inDir
     p.heading=p.dir+p.slide*turnUnit
@@ -730,22 +899,69 @@ export function collide(a,b,coins=false,starClock=null,small=null,phase=0){
   if(starClock!=null&&!lock){
     // A star still deflects both karts. The lighter kart receives the
     // spinning impact after the same eight locked steps as a normal ram.
+    if(l.cpuStart){
+      l.cpuSpin=starClock&1?1:-1
+      l.cpuRate=8192;l.cpuYaw=0
+      return true
+    }
     l.shellSpin=(starClock&1?1:-1)*(l.mirror?-1:1)
     l.shellRate=4096;l.shellLock=l.bump
     l.spin=1;l.shellLoss=coins
-    l.bump=l.push=l.lean=l.skid=l.slideTime=l.boost=0
+    l.bump=l.push=l.skid=l.slideTime=l.boost=0
     l.kartSpin=false
   }
   return !lock
 }
 
+// Restore the incoming state because GP item contacts precede the
+// engine update. Mini mushrooms exchange a half-speed vector. Other
+// CPU hits hold the kart still until the seven-step lock expires.
+export function rivalImpact(p,mini,clock){
+  const flip=p.mirror?-1:1
+  p.contactLock=p.cpuStart?7:8
+  if(mini){
+    if(!p.mini||p.mini>=96)p.mini=p.mini?64:1088
+    p.rivalMini=true;p.lightning=false
+    p.dx=p.inX>>1;p.dy=(p.inY*flip>>1)*flip
+  }else{
+    p.dx=p.dy=0
+    p.cpuSpin=clock&1?1:-1
+    p.cpuRate=8192;p.cpuYaw=0
+  }
+  p.v=p.inSpeed;p.force=p.inForce||0
+  p.heading=p.inHeading;p.faceOffset=p.inFace||0
+  if(p.cpuStart){p.cpuLock=7;return}
+  p.dir=p.inDir;p.rack=p.inRack||0
+  p.lean=p.inLean??-p.faceOffset
+  p.bump=7
+  applyKartRecoil(p,p.dir)
+  if(mini){
+    if(p.coastingIn&&!p.kartSpin){
+      p.kartSpin=true
+      p.slide=p.push=flip*(p.pipePad||0)
+    }
+    p.pipeSpin=p.kartSpin
+    p.heading=p.dir+p.slide*turnUnit
+  }
+  lockedTurn(p)
+}
+
 // A hop accepts the new displacement immediately, but the scalar speed
 // and heading only follow the current vector when the wheels touch down.
 function applyKartRecoil(p,dir){
+  const interrupted=p.inRecoil??p.pipeSpin
   p.pipePush=p.pipeSpin=false
   p.pendingRecoil=false
   const raw=Math.round(p.v/scale*65536)/65536
   p.v=(recoilSpeed(p.dx,p.dy)+raw%1)*scale
+  // $81:F6C5 sets carry for (0,0). $80:A0DB then copies the
+  // body angle to the heading and clears slip without changing $A6.
+  if(!p.dx&&!p.dy){
+    p.heading=dir
+    p.slide=p.push=0
+    p.kartSpin=false
+    return
+  }
   const bearing=reboundBearing(p.dx,p.dy,p.mirror)
   p.push=p.slide=wrap16(Math.round((bearing-dir)/turnUnit))
   p.skid=p.slideTime=0
@@ -756,6 +972,9 @@ function applyKartRecoil(p,dir){
   // A glancing kart hit while accelerating has the same recovery
   // as a pipe. The engaged engine outlasts the steering lock.
   if(!p.kartSpin&&p.push&&!p.coastingIn)p.pipePush=true
+  // $80:A55A. A second impact can replace the angle state ($A6)
+  // while the first engine program ($AC) survives one free step.
+  if(interrupted&&p.pipePush)p.holdRecoil=true
   // $80:A0F2 reads the command already latched when contact began.
   // Lifting before impact replaces the mushroom state ($10) with
   // recoil ($16). The last acceleration survives the first free step
@@ -775,8 +994,8 @@ function lockedTurn(p){
   p.faceOffset=-(p.lean||0)
 }
 
-export function reflectWall(p,vertical,corner=false){
-  const x=vertical||corner?-p.dx:p.dx,y=vertical&&!corner?p.dy:-p.dy
+export function reflectWall(p,vertical,corner=false,embedded=false){
+  const x=vertical||corner?-p.dx:p.dx,y=embedded||vertical&&!corner?p.dy:-p.dy
   p.dx=x;p.dy=y
   // $80:FB90 reverses X then falls through to the horizontal
   // face. Both inside and outside corners use $56 = 4 or 6.
@@ -799,12 +1018,14 @@ export function reflectWall(p,vertical,corner=false){
   }
 }
 
-export function rebound(p,vertical,corner=false){
+export function rebound(p,vertical,corner=false,embedded=false){
   p.pipePush=p.pipeSpin=false
   p.repeatImpact=p.impact>=10
+  p.wallDelay=p.bump||0
   p.bump=p.push=0
   p.kartSpin=p.pendingRecoil=false
-  reflectWall(p,vertical,corner)
+  // Descending inside the wall leaves the vector pointing out of it.
+  reflectWall(p,vertical,corner,embedded)
   // The pending force survives the eight locked ticks, including a second
   // impact before acceleration resumes ($10EE on Bowser Castle 1).
   if(p.v<128*scale){
@@ -815,6 +1036,7 @@ export function rebound(p,vertical,corner=false){
   p.lockSteer=0
   p.heading=p.dir+(p.slide||0)*turnUnit
   p.coinSpin=p.coinSpinStart=false
+  p.rampImpact=!!p.rampZ
   p.impact=1;p.skidSpin=p.skid=p.slideTime=0
 }
 
@@ -834,7 +1056,10 @@ function reboundBearing(dx,dy,mirror){
 // DSP-1 distance command. Normalize the squared vector in powers of four
 // and interpolate the two adjacent Q15 roots using the low nine bits.
 // A 265/195 recoil gives 328 here, whereas a continuous length gives 329.
-const roots=Int16Array.from({length:65},(_,i)=>Math.floor(Math.sqrt(i/64)*32767))
+// The last interior node (63/64) is 32510. Quantizing the radius
+// before squaring it truncates that node to 32509. Keep the four
+// low units of the squared Q15 scale through interpolation setup.
+const roots=Int16Array.from({length:65},(_,i)=>Math.floor(Math.sqrt(i*(32767**2+4)/64)))
 export function recoilSpeed(x,y){
   let square=x*x+y*y
   if(!square)return 0
@@ -860,6 +1085,17 @@ export function recover(p,steer=0,strong=false,gas=true,featherLanding=false,bra
   if(frame===1){
     p.snesBoost=0
     p.dx=p.recoilX;p.dy=p.recoilY
+  }
+  // The wall vector changes in flight, the scalar and heading wait for landing.
+  if(p.rampImpact&&p.rampZ){
+    if(frame<=8)return lockedTurn(p)
+    // If the lock expires first, resume the original airborne vector.
+    p.rampImpact=false
+    p.impact=0
+    return false
+  }
+  if(frame===1||p.rampImpact){
+    p.rampImpact=false
     const incoming=Math.round(p.v/scale*65536)/65536
     p.v=scale*(recoilSpeed(p.dx,p.dy)+incoming%1)
     p.heading=reboundBearing(p.dx,p.dy,p.mirror)
@@ -877,6 +1113,9 @@ export function recover(p,steer=0,strong=false,gas=true,featherLanding=false,bra
       p.heading=p.dir+p.slide*turnUnit
     }
   }
+  // The wall changes the vector immediately. Any remaining kart
+  // lock must also expire before the eight wall steps can finish.
+  if(frame>1&&p.wallDelay){p.wallDelay--;p.impact--;return lockedTurn(p)}
   if(p.shellSpin){
     p.shellLock=0
     if(frame<=8||p.shellRate===4096&&frame<=10)return lockedTurn(p)
@@ -919,7 +1158,7 @@ export function recover(p,steer=0,strong=false,gas=true,featherLanding=false,bra
   p.v=speed*scale
   // $80:A9CA preserves the impact direction while coasting to a stop.
   if(gas&&speed>=192)p.lean=approach(p.lean,64)
-  if(gas?speed<192||Math.abs(current)<64||frame>=26:speed<16){
+  if(gas?speed<192||Math.abs(current)<64:speed<16){
     p.push=1
     p.impact=0;p.slide=0
     p.force=p.star?starForce(speed,gas,brake,fraction):engine.acceleration[Math.min(15,speed>>6)]/16

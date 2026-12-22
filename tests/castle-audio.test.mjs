@@ -5,6 +5,7 @@ import {sampleNames,selection,spells,attacks,towers} from '../app/public/castle/
 import {score,tracks} from '../app/public/castle/music.js'
 import {towerMissiles} from '../app/public/castle/projectiles.js'
 import {attackCue} from '../app/public/castle/combat.js'
+import {castleAudio} from '../app/public/castle/audio.js'
 import {heroes,buildings,defaults} from '../app/public/castle/rules.js'
 import {advanceSwings,Battle} from '../app/games/castle/battle.mjs'
 
@@ -34,6 +35,34 @@ test('Jede aktive Fähigkeit, Heldenklasse und jeder Turm hat einen Ton',()=>{
  assert.deepEqual(arrow,{sound:'bowfire',delay:100})
  assert.deepEqual(attackCue({type:'impact',projectile:'arrow'}),{sound:'bowhit',delay:0})
  assert.deepEqual(attackCue({type:'impact',projectile:'shell'}),{sound:'explode',delay:0})
+})
+test('Trompeten nur bei Partiestart und neuer Welle, auch bei wechselnder Ansicht',async t=>{
+ const cues=[],node=()=>({connect(){},gain:{}})
+ t.mock.method(globalThis,'fetch',async url=>({ok:true,arrayBuffer:()=>url.pathname.split('/').pop()}))
+ const ctx={currentTime:0,createGain:node,createDynamicsCompressor:node,decodeAudioData:id=>id,
+  createBufferSource:()=>({...node(),start(){cues.push(this.buffer)}})}
+ const audio=castleAudio(ctx),field={map:{end:{}},motion:{tracks:new Map()}}
+ let previous
+ async function frame(wave,view){
+  const hero={id:view??'self'}
+  const state={wave,view,team:{heroes:[hero],hp:view?200:3000,buildings:[],fx:[]}}
+  ctx.currentTime++
+  audio.frame(previous,state,hero,field,view!=null)
+  previous=state
+  await new Promise(resolve=>setImmediate(resolve))
+ }
+ await frame(0)
+ await frame(0,'a')
+ await frame(0,'b')
+ await frame(0)
+ assert.deepEqual(cues,['hcapture.wav'])
+ await frame(1)
+ await frame(1,'b')
+ await frame(1,'a')
+ await frame(1)
+ assert.deepEqual(cues,['hcapture.wav','ocapture.wav'])
+ await frame(2,'a')
+ assert.deepEqual(cues,['hcapture.wav','ocapture.wav','ocapture.wav'])
 })
 test('Musik bleibt bei derselben Phase erhalten und spielt den Abschluss nur einmal',()=>{
  let starts=0

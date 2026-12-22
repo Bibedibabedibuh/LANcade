@@ -1,3 +1,4 @@
+import {reinforcements,bossName} from './reinforcements.js'
 import {passMap} from './pass.js'
 import {terrainBlock} from './terrain.js'
 import {knightReach,warriorReach,shotRange,bodyRadius,heroRadius,mobRadius} from './units.js'
@@ -9,17 +10,17 @@ export const settings={
  mode:['Spielmodus',['Gemeinsame Burg','Jeder für sich','Teamkampf'],1,
   'Ihr verteidigt eine Burg gemeinsam, jeder eine eigene oder eine Burg pro Team. Die Teams legt der Spielleiter unter „Aufstellung“ fest.'],
  land:['Landschaft',['Grünwald','Frostpass','Totengrund','Glutberge','Dünenruinen','Blutreich'],0,
-  'Die Landschaft verändert das Aussehen des Felsenpasses. Wege und Bauplätze bleiben gleich. An der Furt könnt ihr den Fluss überqueren.'],
+  'Die Landschaft verändert das Aussehen des Felsenpasses. Wege und Bauplätze bleiben gleich. Bodeneinheiten überqueren das Wasser auf der Brücke.'],
  fog:['Kriegsnebel',['Aus','An'],0,
   'Vor dem Start für alle Teams festlegen. An zeigt nur die aktuelle Sicht eurer Einheiten und Gebäude. Aus zeigt die gesamte Karte und alle Einheiten, auch Schatten. Die Einstellung gilt für die ganze Partie.'],
  difficulty:['Schwierigkeit',['Übung','Leicht','Normal','Schwer','Alptraum'],2,
   'Höhere Stufen erhöhen Gegnerzahl, Leben und Angriffskraft. Das Gegnerleben passt sich zusätzlich der Teamgröße bei Spielstart an. Die KI-Stufe unter „Aufstellung“ ändert nur das Verhalten der Helden.'],
- waves:['Wellen',[1,3,5,10,15,20,25,30,40,50,60,80,100],30,
-  '30 Wellen dauern rund 25 Minuten plus Restkampf. Alle fünf Sekunden kommt eine geschlossene Gruppe des aktuellen Typs. Bonusjagden lohnen sich besonders.'],
+ waves:['Wellen',[1,3,5,10,15,20,25,30,40,50,60,80,100,0],30,
+  '30 Wellen dauern rund 25 Minuten plus Restkampf. Alle fünf Sekunden kommt eine geschlossene Gruppe des aktuellen Typs. Endlos läuft bis zum Fall der letzten Burg. Helden können weiterhin zurückkehren.'],
  wait:['Vorbereitung (s)',[5,10,15,20,30,45,60,90],10,
-  'Zeit zum Bauen vor der ersten Welle. Alle 50 Sekunden wechselt der Gegnertyp. Gegner früherer Wellen marschieren weiter.'],
+  'Zeit zum Positionieren vor der ersten Welle. Verdient zuerst das fehlende Gold für den Vorposten. Alle 50 Sekunden wechselt der Gegnertyp. Gegner früherer Wellen marschieren weiter.'],
  finale:['Endphase',['Burgwertung','Endgegner','Endlosstrom'],0,
-  'Nach der letzten Welle die übrigen Gegner besiegen und werten, einen zusätzlichen Endgegner abwehren oder immer stärkere Wellen überleben. Im Wettbewerb gewinnt die letzte stehende Burg.'],
+  'Nach der letzten Welle die übrigen Gegner besiegen und werten, einen zusätzlichen Endgegner abwehren oder immer stärkere Wellen überleben. Beim Endlosstrom gewinnt im Wettbewerb die letzte stehende Burg. Mit „Endlos“ unter Wellen spielt sie weiter, bis sie ebenfalls fällt.'],
  boss:['Boss alle … Wellen',[1,2,3,4,5,6,8,10,15,20],5,
   'Bei 5 erscheint ein Boss in Welle 5, 10, 15 und so weiter. Bonusjagden ersetzen den Boss dieser Welle. Jeder besiegte Boss hinterlässt einen Lebenskristall für das Team.'],
  gold:['Gold (%)',[50,75,100,125,150,200,300],100,
@@ -140,6 +141,7 @@ export const castRange=h=>shotRange(420)+(h.k===6?shotRange(25)*h.skills[4]:0)
 export const radius=(k,i)=>i===5?[220,105,155,0,120,240,150,185,160][k]:[[135,145,250],[115,150,210],[0,145,0],[190,165,240],[140,120,255],[270,145,0],[125,175,215],[160,280,0],[120,300,245]][k][i]
 export const mana=[18,28,65,0,0,38], cooldown=[5,9,32,0,0,13]
 export const mobs=['Ork','Skelett','Dämon','Spinne','Drache','Schwarzer Ritter','Goblin','Oger','Troll','Zombie','Geist','Lich','Höllenhund','Teufel','Wolf','Kobra','Wyvern','Feuerdrache','Lanzenträger','Kampfmagier','Ratte','Bär']
+for(const [skin,model] of Object.entries(reinforcements))mobs[skin]=model.name
 export const factions=[[0,6,7,8],[1,9,10,11],[2,12,13],[3,14,15,20,21],[4,16,17],[5,18,19]]
 export const buildings=[
  ['Wachturm',90,'Schnelle Pfeile',220,22,.75],
@@ -170,14 +172,15 @@ export const tech=[
  ['Getriebe',170,'+25 % Feuerrate',3],
  ...attributes.map(a=>[a,125,'+4 '+a+' für alle Helden'])
 ]
+export const expansionCooldown=30,spellCooldown=8,curseCooldown=30,counterCooldown=25
 export const castleStages=[
- {name:'Vorposten',wave:0,seconds:0,cost:0,plans:[0,1]},
+ {name:'Vorposten',wave:0,seconds:12,cost:480,plans:[0,1]},
  {name:'Burg',wave:1,seconds:60,cost:260,plans:[2,8,7,15,16]},
  {name:'Festung',wave:2,seconds:90,cost:520,plans:[6,9,12,13,4]},
  {name:'Zitadelle',wave:5,seconds:120,cost:950,plans:[10,11,14,3,5]}
 ]
 export const buildingLevel=buildings.map((_,k)=>castleStages.findIndex(s=>s.plans.includes(k))+1)
-export const limit=(t,k)=>k===7?[0,1,2,3,5][t.castle]:t.castle===1?1:2+t.tech.slice(0,3).filter(Boolean).length
+export const limit=(t,k)=>k===7?[0,1,2,3,5][t.castle]:t.castle<=1?t.castle:2+t.tech.slice(0,3).filter(Boolean).length
 export function upgradeLock(t,b){
  if(b.level>=5)return 'Voll ausgebaut'
  if(b.level<limit(t,b.k))return ''
@@ -185,6 +188,7 @@ export function upgradeLock(t,b){
  return t.castle===1?'Benötigt Schloss 2':'Schmiede · '+tech[b.level-2][0]+' erforderlich'
 }
 export function buildingLock(t,k){
+ if(t.castle===0)return 'Vorposten'
  if(k===16&&!t.competitive)return 'Nur im Wettkampf'
  if(k===8&&!t.fog&&!t.vision)return 'Kriegsnebel'
  if(t.castle<buildingLevel[k])return 'Schloss '+buildingLevel[k]
@@ -311,7 +315,22 @@ export const raidBoss=(w,c)=>w>0&&w%c.boss===0&&!waveFor(w)[4]
 export const fireRadius=105,fireDelay=1.6
 export const waveSize=(wave,difficulty)=>Math.round(Math.min(40,21+wave)*[.68,.84,1,1.18,1.36][difficulty])
 const huntWaves=[9,14,21,26]
-export const waveFor=w=>hunts[huntWaves.indexOf(w%30)]??waves[(Math.max(1,w)-1)%waves.length]
+const cycle=Array.from({length:30},(_,i)=>hunts[huntWaves.indexOf(i+1)]??waves[i%waves.length])
+for(const [skin,{wave,name,title}] of Object.entries(reinforcements)){
+ const entry=cycle[wave-1].slice()
+ entry[0]=title??name
+ entry[3]=Number(skin)
+ cycle[wave-1]=entry
+}
+export const waveFor=w=>cycle[(Math.max(1,w)-1)%cycle.length]
+export function enemyLabel(unit){
+ const name=bossName(unit)
+ return name?'Boss · '+name:(unit.boss?'Boss · ':unit.elite?'Elite · ':'')+mobs[unit.skin]
+}
+export function waveLeader(w){
+ const name=reinforcements[waveFor(w)[3]]?.bossName
+ return name?'Boss '+name:'Boss'
+}
 export const bossPath=(w,c,n)=>(Math.max(1,Math.floor(w/c.boss))-1)%n
 export const breachCost=m=>m.boss?600:m.elite?240:120
 export const W=52*32,H=112*32

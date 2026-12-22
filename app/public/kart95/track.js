@@ -1,6 +1,6 @@
 import {integrate,vector,rebound,recover,clearMotion,turnUnit,unit,enterWater,waterMotion,rampMotion} from './physics.js'
 import {navigation,planRecovery,moveRecovery} from './rescue.js'
-import {engines,ticks} from './rules.js'
+import {engines,ticks,coinGround,losses,trialGroups} from './rules.js'
 import {bufferCamera} from './camera.js'
 import {updateGuide} from './guide.js'
 
@@ -186,6 +186,7 @@ export function course(index=0,mirror=false,mode='race'){
     const a=cell(x),b=cell(y*flip)
     // The void continues beyond the outer row of a suspended track.
     if(a<0||b<0||a>=128||b>=128){
+      if(cfg.fish&&b===-1&&a>=0&&a<128&&cells[127*128+a]===34)return 34
       const edge=cells[cfg.edgeTile??0]
       return edge===32||edge===40?edge:38
     }
@@ -229,21 +230,45 @@ export function course(index=0,mirror=false,mode='race'){
       const t=available?20:64
       cells[cell]=cells[cell+1]=cells[cell+128]=cells[cell+129]=t
     }
-    let previous='1'.repeat(panels.length)
+    // Coin overlays and the base tile can have different grip. Rendering
+    // already uses the clean floor. Only the live collision map changes.
+    const coins=cfg.drops.filter(d=>!d[2]).map(([x,y])=>(y-.5)*128+x-.5)
+    const material=coinGround[cfg.key.startsWith('horizons/')?'horizons':'classic'][cfg.theme]
+    road.setCoin=(cell,available)=>{cells[cell]=available?26:material}
+    let previous='1'.repeat(panels.length+coins.length)
     road.syncPanels=(available,enabled)=>{
-      const current=enabled?available.slice(0,panels.length):''
+      // Disabling items removes the boxes from the wire bit string.
+      const current=enabled?available:'0'.repeat(panels.length)+available.padEnd(coins.length,'1')
       if(previous===current)return
       for(let i=0;i<panels.length;i++){
         if(previous[i]!==current[i])road.setPanel(panels[i],current[i]==='1')
+      }
+      for(const [i,cell] of coins.entries()){
+        const j=i+panels.length
+        if(previous[j]!==current[j])road.setCoin(cell,current[j]==='1')
       }
       previous=current
     }
   }
   // In Time Trial the castle blocks stay suspended at Z=16. Their
   // anchors use tile centres rather than the far corner of each cell.
-  const suspended=mode==='trial'&&cfg.objectType===2
-  road.obstacles=cfg.obstacles.map(([x,y])=>suspended?
-    {...road.world(x+.5,y+.5),lift:16*.4}:cfg.pipeCuts?road.world(x+.5,y+.5):road.world(x+1,y+1))
+  const suspended=mode==='trial'&&(cfg.objectType===2||cfg.objectType===6)
+  const centered=cfg.pipeCuts||mode==='trial'
+  const offset=mode==='trial'&&cfg.theme===2 ? 1.25 : centered ? .5 : 1
+  road.obstacles=cfg.obstacles.map(([x,y])=>{
+    const pos=road.world(x+offset,y+offset)
+    return suspended?{...pos,lift:16*.4}:pos
+  })
+  const groups=mode==='trial'&&trialGroups[cfg.key.startsWith('horizons/')?'horizons':'classic'][Number(cfg.id.slice(4))]
+  if(groups?.zones&&cfg.objectType===1){
+    const {zones,points}=groups
+    road.obstacles=Array.from({length:points.length/2},(_,i)=>road.world(points[2*i]+.5,points[2*i+1]+.5))
+    road.groupAt=zone=>zones[zone]??zones.at(-1)
+  }else if(groups?.cuts&&[3,4].includes(cfg.objectType)){
+    const {cuts}=groups
+    road.groupAt=zone=>4*(cuts.filter(c=>c<=zone).length%cuts.length)
+  }
+  if(road.groupAt)road.groupObjects=i=>road.obstacles.slice(i,i+4)
   if(cfg.pipeCuts){
     road.pipes=cfg.pipeCuts.map((_,i)=>road.obstacles.slice(4*i,4*i+4))
     road.pipeSector=zone=>cfg.pipeCuts.filter(v=>v<=zone).length%road.pipes.length
@@ -342,7 +367,7 @@ function beginRescue(p,road,tile){
   const {dx,dy}=p
   cancelDrift(p);clearMotion(p)
   // $1022/$1024 retain this tick's vector on entry into the void.
-  if(plan?.abyss){p.dx=dx;p.dy=dy}
+  if(plan){p.dx=dx;p.dy=dy}
   p.v=p.boost=p.spin=p.shield=p.rack=p.turn=0
   p.lakituExit=0
   p.rescue=65
@@ -361,13 +386,16 @@ function recoverKart(p,road,keys){
   p.dx=p.dy=0
   if(p.rescue===1){
     const hoisted=p.fall?.duration
+    const reflected=!!p.fall?.rebound||!!p.waterRebound
+    p.waterRebound=false
     resetKart(p,road)
+    p.releaseRebound=reflected
     if(hoisted){p.lakituExit=74;p.exitTop=40}
     const engine=engines[p.profile]||engines[0]
     const direction=Number(!!(keys&RIGHT))-Number(!!(keys&LEFT))
     p.rack=direction*engine.steering[keys&(DRIFT|BRAKE)?2:0][2]
     p.lastSteer=direction
-    if(keys&GAS)p.force=engine.acceleration[0]/16
+    p.force=keys&BRAKE?-losses.combined[0]:keys&GAS?engine.acceleration[0]/16:-losses.coast[0]
     p.rescueCost=2
     return
   }
@@ -444,6 +472,13 @@ export function scatteredCoins(p,delay=1){
 
 // Same integration on host and for short local prediction. Only the host awards hits and laps.
 export function drive(p,keys,road,cc,onCoin){
+  // On the four fish courses in Time Trial $0020 retains the last
+  // controller sample when the new $0038 is divisible by eight.
+  // Use the simulation clock, including through spins and rescues.
+  if(p.trialPad!=null){
+    if((p.guideClock&7)===7)keys=p.trialPad
+    else p.trialPad=keys
+  }
   const {x,y,dir}=p
   // The driver OBJ reads the preceding height. The video displays that
   // list one frame later. Buffer the pose separately from the collision.
@@ -528,7 +563,12 @@ function advanceCrush(p){
   const t=age-delay
   if(t===198){delete p.crush;return false}
   p.crush={age,delay,phase:t<0?0:t<40?2:t<144?4:6}
-  if(!t)p.mini=30
+  if(!t){
+    // After a crush, the two shrinking effects share the same
+    // return to full size, starting after the first free drive step.
+    if(p.rivalMini){p.rivalMini=false;p.lightning=true}
+    p.mini=30
+  }
   if(t===40){
     const heading=p.heading
     p.heading=p.dir+(p.faceOffset||0)*turnUnit+Math.PI
@@ -544,6 +584,7 @@ function advanceKart(p,keys,road,cc,onCoin){
   if(!p.boost)p.mushroom=false
   else if(p.mushroom&&p.bump)p.boost++
   for(const key of ['air','spin','boost','shield','rescue','ink','mini','rocket','horn','ghost','feather','contactLock','lakituExit'])if(p[key]>0)p[key]--
+  if(p.rivalMini&&!p.mini)p.rivalMini=false
   if(p.star&&!p.rivalStar)p.star--
   // $80:C546 only starts the growth pose in the rear-view slot.
   // A spin interrupted by a crush can cross that slot before it ends.
@@ -569,6 +610,7 @@ function advanceKart(p,keys,road,cc,onCoin){
   if(p.mushroom&&p.impact){p.mushroom=false;p.boost=0}
   if(p.rocket){cancelDrift(p);clearMotion(p);p.s+=2.45;Object.assign(p,road.at(p.s));p.heading=p.dir;p.turn=p.rack=0;p.side=0;p.v=44;return}
   if(p.rescue){
+    road.updateZone?.(p)
     recoverKart(p,road,keys)
     return
   }
@@ -578,28 +620,35 @@ function advanceKart(p,keys,road,cc,onCoin){
   if(!p.impact||p.impact>8){
     const turn=(p.mirror?-1:1)*(Number(!!(previous&RIGHT))-Number(!!(previous&LEFT)))
     const pad=(previous&GAS?128:0)|(previous&BRAKE?64:0)|(turn>0?1:turn<0?2:0)
-    p.wallPad=pad<<8|pad&~(p.wallPad>>8)
+    p.wallPad=pad<<8|pad&3&~(p.wallPad>>8)
   }
   p.held=keys
   if(p.water||p.waterExit){
-    const x=p.x,y=p.y,swimming=p.water
+    const x=p.x,y=p.y,swimming=p.water,facing=p.dir
     p.x+=p.dx*unit;p.y+=p.dy*unit
     const probe=p.y-(road.mirror?-.4:.4)
     const t=road.surface(p.x,probe)
-    // Outside the tile map the swimmer stays submerged until the rescue.
-    if(t>=128&&p.water>0&&!p.waterBump){
+    const shore=t<32||t>=64&&t<128
+    // A skip that finishes on dry ground immediately uses the engine
+    // and the accumulated steering rack, without a swimming transition.
+    if(shore&&p.water<0&&p.waterZ+p.waterV-26<0){
+      p.water=p.waterV=p.waterZ=0
+      integrate(p,cc,steer,!!(keys&GAS),!!(keys&BRAKE),!!(keys&DRIFT),t)
+    }else if(t>=128&&p.water>0&&!p.waterBump){
+      const rack=p.rack
       rebound(p,road.surface(p.x,y-(road.mirror?-.4:.4))>=128)
-      p.impact=0;p.waterBump=9;p.water++
+      p.rack=rack;p.impact=0;p.waterBump=9;p.waterRebound=true;p.water++
     }else{
       const lastSteer=Number(!!(previous&RIGHT))-Number(!!(previous&LEFT))
-      waterMotion(p,steer,!!(keys&GAS),t<32||t>=64&&t<128,lastSteer)
+      waterMotion(p,steer,!!(keys&GAS),shore,p.waterBump===1?0:lastSteer,!!(keys&(BRAKE|DRIFT)))
     }
     road.updateZone?.(p)
     if(swimming>0&&p.waterExit){
       p.exitTop=Math.min(32,swimming-183)
       p.lakituExit=Math.max(0,p.exitTop+34)
     }
-    if(p.water>=260)beginRescue(p,road,34)
+    if(p.water>=260){p.heading=p.dir=facing;beginRescue(p,road,34)}
+    else if(!p.water&&!p.waterExit)p.waterRebound=false
     if(!p.water&&!p.waterExit&&!p.rescue){
       const pt=road.locate(p)
       p.s=pt.s;p.side=pt.side
@@ -631,19 +680,24 @@ function advanceKart(p,keys,road,cc,onCoin){
   if(road.surface){
     if(p.launch>0)p.launch--
     if(p.bot!=null&&tile===16&&!p.air&&!p.launch&&p.v>7){p.launch=p.boost?96:52;p.air=35}
-    if(!p.feather&&!featherLanding&&!p.rampZ&&tile!==16&&!road.arena&&p.v>3&&Math.abs(p.side)<12&&road.crossing(p.s)&&Math.abs(angle(p.dir-road.at(p.s).dir))<.8){
+    if(p.bot!=null&&!p.feather&&!featherLanding&&!p.rampZ&&tile!==16&&!road.arena&&p.v>3&&Math.abs(p.side)<12&&road.crossing(p.s)&&Math.abs(angle(p.dir-road.at(p.s).dir))<.8){
       p.launch=Math.max(p.launch,12)
       if(!p.air)p.air=15
     }
-    if(tile===22&&!p.air)p.boost=Math.max(50,p.boost)
+    if(tile===22&&!p.air&&!p.star&&!p.spin){
+      // $80:B47B reloads the boost on each occupied tile.
+      p.mushroom=true
+      p.boost=Math.max(31,p.boost)
+    }
     if(tile===24&&!p.star&&!p.ghost&&!p.shield&&!p.air){p.spin=30;p.shield=75;cancelDrift(p)}
-    if(tile===28&&!p.air&&p.v>5){p.air=10;p.v*=.9}
   }
-  // A crossing can outlast the jump. Once grounded it cannot carry a kart
-  // through the perimeter wall into the strip outside the course.
+  // The landing frame still uses the airborne surface. Low flights can
+  // hit a wall before touching the ground, just like a feather jump.
+  const rampLanding=p.rampZ>0&&!p.air
   const perimeter=!p.air&&Math.max(Math.abs(p.x),Math.abs(p.y))>=192
-  if(p.bot==null&&tile>=128&&(!p.launch||perimeter)){
-    p.launch=0
+  if(p.bot==null&&tile>=128&&(!p.launch||perimeter||p.rampZ>0&&p.rampZ<1024)){
+    if(p.rampZ)rampMotion(p,road.art?.theme)
+    else p.launch=0
     cancelDrift(p)
     if(p.mushroom)p.boost++
     else p.boost=0
@@ -651,30 +705,41 @@ function advanceKart(p,keys,road,cc,onCoin){
     // A diagonal can strike two inside faces on consecutive ticks.
     // Only reflect axes crossed this tick. At a protruding corner both
     // projected axis probes remain clear, so both components reverse.
-    if(!p.feather&&!featherLanding&&road.surface(x,probe)>=128&&p.impact!==1){resetKart(p,road);return}
+    const inside=!p.feather&&!featherLanding&&road.surface(x,probe)>=128&&p.impact!==1
+    if(inside&&!p.rampZ){resetKart(p,road);return}
     const vertical=road.surface(p.x,probe)>=128
     const horizontal=road.surface(x,p.y-(road.mirror?-.4:.4))>=128
-    rebound(p,vertical,vertical===horizontal&&!p.feather&&!featherLanding)
+    rebound(p,inside?false:vertical,!inside&&vertical===horizontal&&!p.feather&&!featherLanding,inside)
     if(tile===130||tile===132)p.breakIndex=road.tileIndex(p.x,p.y-(road.mirror?-.4:.4))
   }else if(!p.impact||recover(p,steer,!!(keys&(DRIFT|BRAKE)),!!(keys&GAS),featherLanding,!!(keys&BRAKE))===false){
     const pending=p.force
     // The landing tick still uses the takeoff material for acceleration.
-    const surface=p.rampZ?64:landed?p.material??64:tile??64
-    integrate(p,cc,steer,!!(keys&GAS),!!(keys&BRAKE),!!(keys&DRIFT),surface)
+    const bump=tile===18||tile===28
+    if(tile===34&&!p.air&&p.skid){p.skid=0;p.push=1}
+    const surface=p.lowRamp||p.rampZ||bump||landed?p.material??64:tile??64
+    integrate(p,cc,steer,!!(keys&GAS),!!(keys&BRAKE),!!(keys&DRIFT),surface,bump)
     // A glancing impact during a previous spin clears the spin control
     // word after the movement update, leaving one last deceleration.
     if(p.keepImpulse){p.force=pending;p.keepImpulse=false}
-    if(p.bot==null&&(p.rampZ||tile===16&&!p.air&&!p.launch))rampMotion(p,road.art?.theme)
+    if(p.bot==null&&(p.lowRamp||p.rampZ||(tile===16||bump)&&!p.air&&!p.launch)){
+      if(p.mushroom){p.mushroom=false;p.boost=0}
+      rampMotion(p,road.art?.theme,bump)
+    }
+  }else if(p.bot==null&&(p.rampZ||tile===16&&!p.air&&!p.launch)){
+    // The ramp still advances while a wall impact locks the steering.
+    const pending=p.force
+    rampMotion(p,road.art?.theme)
+    if(p.impact<=9)p.force=pending
   }
   if(p.feather||featherLanding)p.faceOffset=pose
   if(p.bot!=null)return
   if(tile===34&&!p.air&&!p.launch&&!featherLanding){
-    cancelDrift(p);enterWater(p,!!(keys&GAS))
+    cancelDrift(p);enterWater(p,!!(keys&GAS),dir,Number(!!(previous&RIGHT))-Number(!!(previous&LEFT)),steer,!!(keys&(BRAKE|DRIFT)))
     return
   }
-  if(tile>=32&&tile<64&&!p.air&&!p.launch&&!featherLanding){
+  if(tile>=32&&tile<64&&!p.air&&!p.launch&&!featherLanding&&!rampLanding){
     // Falling cancels this tick's steering, but keeps its displacement.
-    if(tile===32||tile===40)p.heading=p.dir=dir
+    p.heading=p.dir=dir
     beginRescue(p,road,tile)
     return
   }

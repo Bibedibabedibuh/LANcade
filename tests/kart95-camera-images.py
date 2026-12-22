@@ -41,7 +41,7 @@ report = ['# Bildabweichung der Fahransicht', '',
 same = []
 worse = []
 files = [p for p in sorted(pairs.glob('*.png')) if p.with_suffix('.raw').exists()]
-assert len(files) == 563
+assert len(files) == 593
 
 # Mario's 98 opaque pixels, including the eight tyre pixels. The two
 # mirrored halves differ in height by one row during the sideways return.

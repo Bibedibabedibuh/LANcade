@@ -776,6 +776,15 @@ async function run(){
           }
           const tolerance=bothBoost?(world==='classic'?1:1.975):0
           assert.ok(max<=tolerance+Math.SQRT2*.00005/.4+1e-8)
+          for(const client of [frame,other]){
+            const hud=await client.evaluate(()=>{
+              const race=document.querySelector('#race')
+              const canvas=document.querySelector('#raceHud'),rank=document.querySelector('#rankFx')
+              const ink=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((v,i)=>i%4===3&&v).length
+              return [race.classList.contains('rom-hud'),ink(canvas),ink(rank),getComputedStyle(rank).mixBlendMode]
+            })
+            assert.ok(hud[0]&&hud[1]>900&&hud[2]>35&&hud[3]==='plus-lighter',JSON.stringify(hud))
+          }
           await shot(bothBoost?'gp-boost':'gp')
           assert.deepEqual(errors,[])
           console.log('PASS synchronized GP field',world,shared.length,'ROM samples',samples.length,'max deviation',max)

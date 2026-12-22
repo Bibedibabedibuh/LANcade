@@ -121,8 +121,10 @@ node tests/kart95-ramps.mjs
 node tests/kart95-replay.mjs
 node tests/kart95-hops.mjs
 node tests/kart95-water.mjs
+node tests/kart95-water.mjs --mirror
 node tests/kart95-warning.mjs
 node tests/kart95-lava.mjs
+node tests/kart95-lava.mjs --mirror
 node tests/kart95-courses.mjs
 node tests/kart95-fish.mjs
 node tests/kart95-contacts.mjs
@@ -280,6 +282,8 @@ In allen zwölf Trefferläufen stimmen bei der Verlustanimation die 128 Takte, S
 
 ## W01 bis W04, W08 und W09 · Koopa Beach 1
 
+**Mirror-Kontrolle.** Für alle acht Eingabefolgen werden Anfangslage und Steuerung gespiegelt. Die Auswertung rechnet die simulierten Koordinaten zurück und vergleicht jeden der 5.680 Schritte mit der ursprünglichen Messung. Mit den [von der Konsole abgetasteten Tasten](../out/kart95-snes/water-mirror-pad-comparison.json) liegt der größte Positionsfehler unter 2 × 10⁻¹² Kartenpixeln. Übergänge und sichtbare Wolkenhöhen stimmen. Mit den [externen Eingaben](../out/kart95-snes/water-mirror-comparison.json) sank der größte Fehler in beiden Richtungen von 0,856 auf unter 2 × 10⁻¹² Kartenpixel. Mirror ist eine LANcade-Erweiterung, die gespiegelte Sollfahrt wird aus derselben ROM-Messung berechnet.
+
 Classic, Zeitfahren, erster Fahrer, X 176, Y 272, null Münzen. Nach 160 Frames Gas entweder weiter Gas geben und nach rechts oder links lenken, geradeaus Gas geben oder ausrollen lassen. Die ersten beiden Zustandswechsel liegen in allen vier Fahrten in Frame 161 und 167. Auf den kurzen Sprung an der Wasseroberfläche folgt die langsame, lenkbare Fahrt im tiefen Wasser. Vor der Änderung begann die pauschale Rücksetzung in Frame 162 und endete in Frame 226.
 
 | Eingabe | Ereignis in der ROM und im Spiel | Positionsfehler vorher Ø / max. | Positionsfehler jetzt Ø / max. | Erster abweichender Positionsframe jetzt |
@@ -341,7 +345,7 @@ Zehn Zeitfahrten bei 100 cc mit Mario, darunter vier zusätzliche Kontrollfolgen
 | Jungle Ruins 3, kurz lenken | 165 / 229 | 165 / 310 | 111,308 → 0 |
 | Jungle Ruins 3, früh lenken | 165 / 229 | 165 / 311 | 112,316 → 0 |
 
-`lava-before.json` und `lava-comparison.json` enthalten die jeweiligen Messwerte. [Der Test](../tests/kart95-lava.mjs) prüft in jedem Schritt Position, Geschwindigkeit, Lenkrichtung, Höhe, Vertikaltempo und Übergänge. Zusätzlich vergleicht er Spritzerphasen und Wolkenhöhe mit den Sprite-Einträgen. Die Abweichung liegt unter 0,00000001 in den geprüften Größen. Die gespiegelten Abläufe auf Bowser Castle 2 und Jungle Ruins 3 werden separat gegen dieselben Zeitpunkte geprüft. Die Tonbefehle für Abgrund und Lava sind im Paket enthalten. Der genaue Wiedergabezeitpunkt ist noch nicht akustisch abgeglichen.
+`lava-before.json` und `lava-comparison.json` enthalten die jeweiligen Messwerte. [Der Test](../tests/kart95-lava.mjs) prüft in jedem Schritt Position, Geschwindigkeit, Lenkrichtung, Höhe, Vertikaltempo und Übergänge. Zusätzlich vergleicht er Spritzerphasen und Wolkenhöhe mit den Sprite-Einträgen. Die Abweichung liegt unter 0,00000001 in den geprüften Größen. Die [zehn gespiegelten Fahrten](../out/kart95-snes/lava-mirror-comparison.json) auf Bowser Castle 2 und 3 sowie Jungle Ruins 3 ergeben bei umgekehrter Steuerung über alle 4.751 Schritte die gleichen Messwerte wie die normalen Läufe. Der größte Positionsfehler beträgt weniger als 4 × 10⁻¹² Kartenpixel. Die Tonbefehle für Abgrund und Lava sind im Paket enthalten. Der genaue Wiedergabezeitpunkt ist noch nicht akustisch abgeglichen.
 
 ## F02, F03, K01 und R02 · Wandkontakt, Dreher und Richtungswarnung
 
@@ -359,7 +363,7 @@ Auf Koopa Beach 1 mit 160 Frames Gas und anschließend Gas plus rechts beginnt d
 
 Auf Evening Isles 2 begann der Treffer vorher in Frame 184 und endete in 222. Jetzt stimmen 188 und 252 mit der Konsole überein. Der mittlere Positionsfehler über 320 Frames sank von 11,808 auf 0, der größte von 42,631 auf 0. Bei um 24, 40 oder 65 Frames verzögertem Gasgeben entfallen frühere Fehlkontakte mit bis zu 87,199 Kartenpixeln Abweichung.
 
-Bei gleicher externer Tastensequenz stimmen die Kartpositionen in 37 von 39 Fahrten überein. Bei 29 bzw. 93 Frames Startverzögerung auf Evening Isles 2 übernimmt das Spiel auf der Konsole den Tastendruck einen Frame später. Die erste Positionsdifferenz liegt in Frame 32 bzw. 96, der Mittelwert bei 1,221 bzw. 1,108 Kartenpixeln und das Maximum bei 2,582. Mit dem abgetasteten Controllerwort stimmen alle 39 Verläufe überein. Siehe `fish-comparison.json` und `fish-pad-comparison.json`.
+Vor der Korrektur des Abtastrhythmus stimmten bei gleicher externer Tastensequenz die Kartpositionen in 37 von 39 Fahrten überein. Bei 29 bzw. 93 Frames Startverzögerung auf Evening Isles 2 übernimmt das Spiel auf der Konsole den Tastendruck einen Frame später. Die erste Positionsdifferenz liegt in Frame 32 bzw. 96, der Mittelwert bei 1,221 bzw. 1,108 Kartenpixeln und das Maximum bei 2,582. Mit dem abgetasteten Controllerwort und jetzt auch mit den externen Tasten stimmen alle 39 Verläufe überein. Der größte gemessene Positionsfehler liegt unter 6 × 10⁻¹³ Kartenpixeln. Siehe `fish-comparison.json` und `fish-pad-comparison.json`.
 
 ## I01 und I02 · Fragezeichenfelder und Roulette
 
@@ -880,7 +884,7 @@ node tests/kart95-gp-route.mjs --mix
 
 **Fahrfehler und Berührungen.** Bei streifendem Kontakt ohne Gas übernimmt die ROM bei `$80:A0F2` das zuvor gehaltene Steuerwort als Schlupfwinkel. Bei niedrigem Tempo bleibt dessen Lenkrichtung bis zur Freigabe wirksam. Beim Lösen der Lenkung bleibt ein exakt negativer Freigabewert von beispielsweise −96 erhalten. Die Münze von Schritt 225 auf Mario Circuit 1 bei Fahrer 7 und 50 cc erhöht die Geschwindigkeitsgrenze bereits in diesem Schritt. Eine KI auf der ursprünglichen Zonenführung verliert bei wiederholtem Kartkontakt nicht die Gewichtsstufe eines menschlichen Fahrers mit null Münzen.
 
-**Freie Simulation.** [Einzelfahrten und erste Abweichungen](../out/kart95-snes/gp-rivals-report.md) mit [historischem Ausgangslauf](../out/kart95-snes/gp-rivals-before.json) und [aktuellen Ereignislisten](../out/kart95-snes/gp-rivals-comparison.json). Positionen in Kartenpixeln. Das Mittel ist über alle Rennschritte gewichtet. Die Werte nach dem ersten Fehler enthalten auch den weiteren Verlauf mit unveränderter Tastenspur. Ein passender Angriff erfordert dieselbe Fahrerkennung, denselben Befehl und denselben Schritt. Die ursprüngliche Fassung erzeugte keinen dieser KI-Befehle.
+**Freie Simulation vor der Kontaktkorrektur.** [Historischer Ausgangslauf](../out/kart95-snes/gp-rivals-before.json) und [Ereignislisten nach Einführung der KI-Angriffe](../out/kart95-snes/gp-rivals-attack.json). Positionen in Kartenpixeln. Das Mittel ist über alle Rennschritte gewichtet. Die Werte nach dem ersten Fehler enthalten auch den weiteren Verlauf mit unveränderter Tastenspur. Ein passender Angriff erfordert dieselbe Fahrerkennung, denselben Befehl und denselben Schritt. Die ursprüngliche Fassung erzeugte keinen dieser KI-Befehle.
 
 | Kurs und Klasse | Schritte | Erster Positionsfehler vorher → jetzt | Mittel vorher → jetzt | Maximum vorher → jetzt | Befehle jetzt / ROM | Davon passend |
 |---|---:|---|---|---|---:|---:|
@@ -890,28 +894,366 @@ node tests/kart95-gp-route.mjs --mix
 | Alpine Pass 1, 50 cc | 42.400 | 102 → 633 | 368,56 → 277,29 | 1.193,36 → 1.271,46 | 11 / 27 | 3 |
 | Beide Pakete | 168.259 | 67 → 633 | 303,52 → 230,46 | 1.270,97 → 1.271,46 | 51 / 109 | 32 |
 
-**Abweichend.** Drei statt einer Spielerfahrt stimmen über die gesamte Messdauer in der Position. Keine der 32 Fahrten stimmt bei allen sieben Gegnern durchgehend. Bei Fahrer 3 auf Mario Circuit 1, 100 cc, stimmen alle sieben Befehle und die Spielerposition bis zum Ziel. Ein Gegner weicht in Schritt 4.923 von 4.927 ab. Bei Fahrer 2 auf demselben Kurs bleibt die Spielerposition korrekt, die dritte Sternaktivierung kommt aber in Schritt 4.414 statt 4.518. In Horizons bei 50 cc steigt der maximale Fehler. Offen bleiben insbesondere Kontakte der KI untereinander, die Rückkehr zur Zonenführung nach einem Hindernis, Treffer und Abwehr, Bild und Ton der Angriffe, weitere Kurse, 150 cc und zwei menschliche Fahrer. Die gespiegelten Fahrten ergeben dieselben Befehle und ersten Positionsabweichungen wie die normalen.
+**Zwischenstand vor der Kontaktkorrektur.** Drei statt einer Spielerfahrt stimmen über die gesamte Messdauer in der Position. Keine der 32 Fahrten stimmt bei allen sieben Gegnern durchgehend. Bei Fahrer 3 auf Mario Circuit 1, 100 cc, stimmen alle sieben Befehle und die Spielerposition bis zum Ziel. Ein Gegner weicht in Schritt 4.923 von 4.927 ab. Bei Fahrer 2 auf demselben Kurs bleibt die Spielerposition korrekt, die dritte Sternaktivierung kommt aber in Schritt 4.414 statt 4.518. In Horizons bei 50 cc steigt der maximale Fehler. Offen bleiben insbesondere Kontakte der KI untereinander, die Rückkehr zur Zonenführung nach einem Hindernis, Treffer und Abwehr, Bild und Ton der Angriffe, weitere Kurse, 150 cc und zwei menschliche Fahrer. Die gespiegelten Fahrten ergeben dieselben Befehle und ersten Positionsabweichungen wie die normalen.
+
+#### K02, K03, K05, K07 und I13 · Kontakte im laufenden Grand Prix
+
+**Änderung.** Beide Waffenplätze nehmen am Sortieren der sichtbaren Objekte teil. Die Reihenfolge bestimmt, welche Karts und Gegenstände unmittelbar nebeneinander liegen und an welcher Seite der Trefferbereich endet. Der Abstandsvergleich verwendet die Runde des vorausfahrenden Karts. Im Einzelspieler-GP reicht das Zurücksetzen eines Karts allein nicht aus, um den Hintermann aufrücken zu lassen. Im Zweispieler-GP bleibt der Sektorvergleich erhalten. Der Versuch mit der Einzelspielerregel verursachte in Classic 800 falsche Platzierungswerte statt acht in der Serie mit 1.120 Starts.
+
+Bei einem Streifstoß ohne Gas bleibt die letzte Lenkrichtung wirksam. Beim Sternstoß bleibt die vorhandene Schräglage während der Sperre erhalten. Auf Mario Circuit 1 bei 50 cc, Fahrer 2, trifft die KI in Schritt 1.733. Beim Ende des Drehers in Schritt 1.809 und bei der erneuten Beschleunigung in Schritt 1.838 stimmen die Bewegungswerte. Die Spielerposition stimmt bis zum letzten Schritt. Bei Fahrer 6, 100 cc, verhindert die Kontaktsperre des Schrumpfpilzes einen zusätzlichen Treffer. Hier verschiebt sich der erste Positionsfehler von Schritt 1.544 auf 4.364.
+
+Die KI behält bei einem Wandstoß die Zonensteuerung und beschädigt zerbrechliche Blöcke. Ohne den Blocktreffer blieben im Rundentest sechs Fahrer auf Vanilla Lake 1 hängen. Beim Ausweichen vor einem KI-Item hängt die Entscheidung vom Platz des Werfers und der unteren fünf Bits der Rennuhr ab. Der [Grenztest](../tests/kart95-worlds.test.mjs) stellt Nachbarschaft und Phasen vor und nach 16 beziehungsweise 30 gezielt her. Er prüft beide Pakete, beide Richtungen, eine Sperre von sieben Schritten, den halben Bewegungsvektor beim Schrumpfen und einen Sprung über 36 Schritte mit einem Scheitel von 4.195/256 Kartenpixeln. Das ist ein Test der Simulation. Der unabhängige ROM-Vergleich darunter prüft die tatsächlichen Verläufe.
+
+**Gleiche Eingabefolgen nach der Korrektur.** [Ausgangszustand mit KI-Angriffen](../out/kart95-snes/gp-rivals-attack.json), [gesicherte Ereignislisten nach der Kontaktkorrektur](../out/kart95-snes/gp-rivals-contacts.json). Die ersten drei Fehlerspalten betreffen den Spieler. Ein vollständiges Feld erfordert alle acht XY-Verläufe, alle sieben gegnerischen Höhen und Blickrichtungen und alle Angriffsbefehle ohne zusätzlichen Befehl über die gesamte Messdauer. Die Toleranz für Koordinaten beträgt 10⁻⁸ Kartenpixel und liegt deutlich unter der Messauflösung von 1/256 Pixel.
+
+| Kurs und Klasse | Erster Fehler vorher → jetzt | Mittel vorher → jetzt | Maximum vorher → jetzt | Passende Befehle vorher → jetzt / ROM | Spieler exakt | Feld exakt |
+|---|---|---|---|---|---:|---:|
+| Mario Circuit 1, 100 cc | 1.272 → 3.638 | 193,45 → 30,14 | 1.115,69 → 923,20 | 16 → 30 / 32 | 4/8 | 2/8 |
+| Mario Circuit 1, 50 cc | 1.720 → 2.217 | 267,85 → 90,02 | 1.255,09 → 1.126,43 | 11 → 28 / 45 | 4/8 | 4/8 |
+| Alpine Pass 1, 100 cc | 716 → 3.160 | 182,08 → 29,78 | 1.099,06 → 787,64 | 2 → 5 / 5 | 6/8 | 6/8 |
+| Alpine Pass 1, 50 cc | 633 → 1.574 | 277,29 → 60,02 | 1.271,46 → 1.050,37 | 3 → 24 / 27 | 5/8 | 5/8 |
+| 168.259 Schritte | 633 → 1.574 | 230,46 → 52,67 | 1.271,46 → 1.126,43 | 32 → 87 / 109 | 19/32 | 17/32 |
+
+Bei den sieben Gegnern tritt der erste Positionsfehler in Schritt 1.547 auf. Über alle Gegner und Schritte beträgt der mittlere Fehler 26,55, der größte 1.062,46 Kartenpixel. Von 94 erzeugten Befehlen passen sieben nicht zur ROM. 22 der 109 erwarteten Befehle fehlen oder weichen ab.
+
+**Folgetreffer bei gesperrter Lenkung.** Die [erste Kontrolle](../out/kart95-snes/gp-rivals-control-before.json) mit Gas ab −125 deckte ein Problem bei einem zweiten Stoß im letzten gesperrten Schritt auf. In Classic, Fahrer 7 bei 100 cc, bleibt die Eingabe $8200 bei Schritt 226 erhalten, obwohl das Steuerkreuz inzwischen in die Gegenrichtung zeigt. Die Simulation verwendet jetzt für den Motor dasselbe gespeicherte Steuerwort wie für die Lenkung. In dieser Fahrt verschiebt sich der erste Positionsfehler von Schritt 235 auf 1.081 und bei Fahrer 1 von 245 auf 3.970. Damit zählt die [erste Kontrolle](../out/kart95-snes/gp-rivals-control-contacts.json) jetzt zu den zur Abstimmung verwendeten Vergleichsfahrten. Ein wiederholtes Videointervall bei Horizons wurde separat gezählt.
+
+| Paket | Schritte | Erster Spielerfehler vorher → jetzt | Spieler Mittel vorher → jetzt | Spieler Maximum vorher → jetzt | KI Mittel vorher → jetzt | KI Maximum vorher → jetzt | Passende Befehle vorher → jetzt / ROM |
+|---|---:|---|---|---|---|---|---|
+| Classic | 42.358 | 235 → 1.081 | 157,84 → 89,09 | 1.014,37 → 1.023,91 | 55,96 → 16,01 | 420,80 → 420,80 | 23 → 25 / 29 |
+| Horizons | 42.400 | 1.727 → 1.727 | 76,58 → 65,81 | 1.146,99 → 995,46 | 21,50 → 21,98 | 614,68 → 567,64 | 12 → 12 / 19 |
+| Beide | 84.758 | 235 → 1.081 | 117,19 → 77,44 | 1.146,99 → 1.023,91 | 38,72 → 19,00 | 614,68 → 567,64 | 35 → 37 / 48 |
+
+Die acht durchgehend passenden Spielerfahrten und sechs exakten Felder bleiben erhalten. In Classic steigt das Maximum beim Spieler und in Horizons der mittlere Fehler der Gegner leicht. Die KI weicht erstmals bei Schritt 1.089 statt 238 ab.
+
+**Damals unabhängige Kontrolle.** [16 weitere Fahrten](../out/kart95-snes/gp-rivals-holdout-contacts.json) mit Gas ab −126, vertauschten Geschwindigkeitsklassen und anderen Gasgrenzen. Diese Serie diente später zur Untersuchung der Folgetreffer. Die Tabelle zeigt den damaligen Stand. Alle 64 gespiegelten Wiederholungen der drei Serien bestätigen dieselben Fehlerzeitpunkte, Befehle und Positionsstatistiken wie die normalen Läufe.
+
+| Paket | Schritte | Erster Fehler Spieler / KI | Spieler Mittel / Maximum | KI Mittel / Maximum | Passend / erzeugt / ROM | Spieler exakt | Feld exakt |
+|---|---:|---|---|---|---|---:|---:|
+| Classic | 41.227 | 762 / 764 | 133,41 / 1.181,21 | 64,82 / 1.060,11 | 25 / 25 / 37 | 3/8 | 3/8 |
+| Horizons | 42.400 | 241 / 243 | 44,29 / 1.035,21 | 13,36 / 898,95 | 9 / 9 / 11 | 7/8 | 7/8 |
+| Beide | 83.627 | 241 / 243 | 88,23 / 1.181,21 | 38,73 / 1.060,11 | 34 / 34 / 48 | 10/16 | 10/16 |
+
+**Stand vor der nächsten Korrektur.** Die größte damalige Abweichung auf Alpine Pass 1 betrifft Fahrer 2 bei 100 cc. Die erste Abweichung in Schritt 241 liegt vor den beiden ausgebliebenen Angriffen. Die Fehlermittel enthalten auch den gesamten weiteren Verlauf mit unveränderter Eingabe. Ausweichen bei mehreren zeitgleichen Treffern, Plattdrücken nach dem Schrumpfpilz, Bergung nach einem Angriff, Folgerennen, 150 cc und weitere Strecken sind nicht vollständig gegen die ROM geprüft. Die 192 kürzeren GP-Vergleiche mit allen acht Karts stimmen weiterhin in beiden Richtungen. Die Prüfung mit zwei Menschen ergab 1.024 von 1.120 passenden Starts für die Spieler und 702 für die KI. Die 102 automatisierten Tests einschließlich aller 320 Strecken-, Klassen- und Richtungskombinationen bestanden. Gleiches gilt für den Fahrbarkeitstest der 560 KI-Karts und die Erzeugung von 563 Bildpaaren. Letztere belegen keine vollständige grafische Übereinstimmung der KI-Angriffe.
+
+#### K02, K03, B07 und R06 · Folgetreffer und Fahrwerte im GP
+
+Bei gleicher Spielerposition können Motor, Richtung oder Münzstand schon abweichen. Deshalb enthält jeder Rennschritt jetzt zwölf weitere Prüfwerte für den Menschen. Der [Vergleich](../tests/kart95-gp-rivals.mjs) erfasst beide Geschwindigkeitskomponenten, Motorkraft inklusive Nachkommastellen, Kartausrichtung, Bewegungsrichtung, Blickrichtung, Lenkeinschlag, Schlupf, Neigung, Tempo, Münzen und Rang. Jede Spalte hat einen eigenen ersten Fehler mit Ist und Soll, Anzahl, Mittel und Maximum. Der Zielschritt zählt mit. Winkel werden als kürzeste Differenz im 16-Bit-Kreis verglichen.
+
+**Nachgestellte Übergänge**
+
+- Bei einem weiteren Treffer während des Rückstoßes bleiben Eingabe und letzte Motorkraft getrennt gespeichert. Am positiven Restwinkel 64 löst sich der Dreher beim Erreichen der Null. Der Motorschub folgt einen Schritt später. Bei einem Kart ohne Münzen wird zwischen GP- und Duellkontakt unterschieden.
+- Eine aufgenommene Münze hinterlässt den Belag des jeweiligen Streckenthemas. Auf Alpine Pass 1, Fahrer 2 bei 100 cc mit Gas ab −126, lag der erste Positionsfehler zunächst bei 241. Nach dem korrigierten Rückstoß blieb ein Fehler in Schritt 2.557. Der unmittelbar zuvor aufgenommene Münzplatz lieferte noch Material 82 statt 64. Nun stimmen dort alle 5.300 Schritte. [240 Streckentests](../tests/kart95-worlds.test.mjs) prüfen die Oberfläche beim Host, beim Anwenden des Zustands nach Wiedereinstieg und bei einer erneuten Freigabe mit eigener Itemauswahl. Diese Tests prüfen die Implementierung, keine 240 ROM-Fahrten.
+- Bei einer Banane unterscheiden sich die beiden Drehrichtungen beim Anhalten. Die negative Richtung verwendet 1.152 Winkeleinheiten pro Schritt, die positive 2.560. Die Wartezeit von 28 Schritten hängt vom Erreichen der Rückansicht und der Größe des Karts ab. Mirror kehrt die Eingaben und Winkel um.
+- Ein neues KI-Item wird direkt hinter dem Werfer einsortiert. Für die Projektion liegt es zunächst vier Schritte acht Kartenpixel hinter dem Kart. Für Treffer gilt die tatsächliche Weltposition des Items. Diese Unterscheidung beeinflusst auch die Reihenfolge der Kartkontakte.
+- Bei Gas ab −125 trifft in Classic, Fahrer 2, ein Kart in Schritt 2.459 den bereits drehenden Spieler. In Horizons, Fahrer 4, passiert dasselbe in Schritt 1.747. Die neuen Vektoren betragen (−755, −312) und (−608, 60). Während der acht gesperrten Schritte ruht die Drehung. Der Gegner übernimmt den Nullvektor. Danach gleicht er seine Fahrtrichtung in Schritten von 1.536 Winkeleinheiten an die bisherige Blickrichtung an, bevor er zur Streckenführung zurückkehrt. Beide Läufe stimmen jetzt in allen geprüften Werten bis Schritt 5.299 überein.
+- Beim letzten Überqueren der Ziellinie übernimmt die KI bereits die Steuerung des menschlichen Karts. Der alte Schlupf bleibt noch im Register. Die übrigen Karts werden weiterberechnet. Das belegt den Übergang auf der Linie, das weitere Ausrollen im GP ist offen.
+
+**Gleiche Startbedingungen und Tastenfolgen.** Links stehen die Werte vor diesen Änderungen. Die Spalte Feld umfasst die acht Positionen, sieben KI-Höhen und Blickrichtungen sowie die komplette Folge der KI-Befehle. Die letzte Spalte verlangt zusätzlich alle zwölf Fahrwerte des Menschen in jedem Schritt. Hierfür gibt es keinen historischen Vergleich. Mittel und Maximum sind in Kartenpixeln angegeben. Alle Schritte nach dem ersten Fehler bleiben in der Auswertung.
+
+| Messreihe | Schritte | Spieler exakt | Feld exakt | Passende Befehle / ROM | Zusätzliche Befehle | Feld mit Fahrwerten |
+|---|---:|---|---|---|---|---:|
+| [Gas ab −127](../out/kart95-snes/gp-rivals-spin.md) | 168.259 | 19 → 25 / 32 | 17 → 21 / 32 | 87 → 97 / 109 | 7 → 4 | 20/32 |
+| [Gas ab −125](../out/kart95-snes/gp-rivals-control-spin.md) | 84.758 | 8 → 13 / 16 | 6 → 9 / 16 | 37 → 46 / 48 | 2 → 2 | 9/16 |
+| [Gas ab −126](../out/kart95-snes/gp-rivals-holdout-spin.md) | 83.627 | 10 → 15 / 16 | 10 → 13 / 16 | 34 → 47 / 48 | 0 → 0 | 13/16 |
+| Gesamt | 336.644 | 37 → 53 / 64 | 33 → 43 / 64 | 158 → 190 / 205 | 9 → 6 | 42/64 |
+
+| Gas ab | Erster XY-Fehler Spieler | Spieler Mittel | Spieler Maximum | Erster XY-Fehler KI | KI Mittel | KI Maximum |
+|---|---|---|---|---|---|---|
+| −127 | 1.574 → 3.416 | 52,67 → 21,23 | 1.126,43 → 1.062,01 | 1.547 → 2.207 | 26,55 → 8,18 | 1.062,46 → 1.062,46 |
+| −125 | 1.081 → 3.793 | 77,44 → 7,24 | 1.023,91 → 811,58 | 1.089 → 3.806 | 19,00 → 2,34 | 567,64 → 420,80 |
+| −126 | 241 → 2.911 | 88,23 → 11,10 | 1.181,21 → 818,49 | 243 → 2.587 | 38,73 → 2,03 | 1.060,11 → 441,82 |
+
+**Damals separate Kontrolle.** Für [16 weitere Aufnahmen](../out/kart95-snes/gp-rivals-audit-spin.md) beginnt das Gas bei −124, die Klasse wechselt nach jeweils zwei Fahrern. Die Gasgrenzen betragen 785 bzw. 836 plus dreimal Fahrerindex. Diese Reihe wurde zunächst zur Kontrolle mitgeführt und später zur Untersuchung der Rückstöße verwendet. Für die damalige Tabelle fehlt eine Messung des vorigen Entwicklungsstands.
+
+| Paket | Schritte | Erster Fehler Spieler / KI | Spieler Mittel / Maximum | KI Mittel / Maximum | Passend / erzeugt / ROM | Spieler exakt | Feld exakt | Feld mit Fahrwerten |
+|---|---:|---|---|---|---|---:|---:|---:|
+| Classic | 41.672 | 67 / 116 | 122,16 / 1.163,06 | 16,84 / 418,75 | 30 / 30 / 36 | 5/8 | 5/8 | 5/8 |
+| Horizons | 42.400 | keiner / keiner | 0 / 0 | 0 / 0 | 24 / 24 / 24 | 8/8 | 8/8 | 7/8 |
+| Beide | 84.072 | 67 / 116 | 60,55 / 1.163,06 | 8,35 / 418,75 | 54 / 54 / 60 | 13/16 | 13/16 | 12/16 |
+
+**Grenzen.** In Classic weicht bei Fahrer 2 in der Kontrolle das Tempo schon bei Schritt 58 um eine Einheit ab, die Position erst bei 67. In Horizons stimmt bei Fahrer 2 die Position, aber ab Schritt 4.288 unterscheiden sich die Neigung und einen Schritt später die Blickrichtung. Über alle 80 Aufnahmen stimmen 66 Spielerbahnen, 56 Felder und 54 Felder mit allen zwölf Fahrwerten. 244 von 265 erwarteten Angriffsbefehlen stimmen, sechs weitere wurden zusätzlich ausgelöst. Alle 80 Mirror-Wiederholungen bestätigen die Fehlerstatistik und Befehlsfolge. Sie sind aus den normalen Aufnahmen abgeleitet. Die langen Läufe gelten nur für die ersten beiden Paketkurse bei 50 und 100 cc, jeweils bis zur fünften Runde oder der Grenze von 5.300 Schritten. Die Eingaben werden auch bei Abweichungen unverändert weiter abgespielt.
+
+#### Rückstoß und Zusammenstöße zwischen Items
+
+**K02 und K03.** Für den Betrag der Rückstoßgeschwindigkeit prüft eine [eigene Diagnose](../build/kart95_distance.py) den DSP-1-Befehl 28 hex im Emulator Snes9x 1.63 af870e0. Die Diagnose erzeugt ihr Testprogramm im Speicher. Die 32.768 Vektoren enthalten alle 24.576 normalisierten Tabellenindizes von 8.192 bis 32.767. Der [Vergleich](../tests/kart95-distance.mjs) ermittelt mit der alten Rundung 527 Abweichungen, im Mittel 0,01608 und maximal eine Einheit. Der korrigierte Stützpunkt 63 beträgt 32.510 statt 32.509. Alle Vektoren stimmen jetzt. Diese Messung prüft die Rechnung im Emulator. Der unabhängige Abgleich des Tempos mit $10EA bei $105E = 7 in den GP-Aufnahmen umfasst 395 Kontakte in Classic und 606 in Horizons. Davon wich vorher einer ab, jetzt keiner. Bei Classic mit Fahrer 2, 100 cc und Gas ab −124 ergaben −5 und −507 im Schritt 58 vorher 506 statt 507. Der Positionsfehler ab Schritt 67 entfällt.
+
+**F01, B07 und R06.** Beim Ausrollen bleiben die Winkel länger erhalten. Gegenlenken berücksichtigt den Belag und beim Abbau des Schlupfs zählt der Übertritt über Null. Ein Wandtreffer während eines Rückstoßes berücksichtigt nun die restliche Sperrzeit. Während eines Bananendrehers kann das Kart im GP Münzen aufnehmen. Bei einem zweiten Treffer unterscheiden sich die verbliebene Sperre und die anschließende Drehung. Ein geschrumpfter menschlicher Fahrer kann überrollt werden und wächst anschließend in 28 Schritten wieder. Ein geschrumpfter Gegner reagiert beim Kontakt mit geändertem Gewicht und Drehung. Bei den Classic-Fahrern 6 und 7 mit Gas ab −124 erfasst die Messung Überrollvorgänge ab Schritt 1.302 bzw. 2.576. Die Fahrwerte und das Feld stimmen jeweils bis zum Messende. Beim Ausrollen nach dem Ziel bleibt der Gegner in der Abstandsprüfung. Die Schwellwerte stammen aus beiden ROMs, einschließlich des vom Programm nach der fünften Runde angesprochenen Eintrags. Rang und Zielzeit bleiben fest.
+
+**I14.** Bei Classic mit Fahrer 6, 50 cc und Gas ab −125 landet ein zweiter Mini-Pilz auf einem früheren desselben Werfers. Beide sind in der Projektionsliste benachbart. $81:982A vergleicht die ganzen Kartenpixel in Listenrichtung von −4 einschließlich bis +4 ausschließlich. Der Test vergleicht beide Speicherplätze von Schritt 4.191 bis 4.256 in jedem Schritt mit der ROM. Bei 4.192 betragen Höhe und vertikale Geschwindigkeit 256 und 248 in den Rohwerten der Konsole. Die horizontale Geschwindigkeit bleibt null, die Sperre beträgt zehn. Nach 64 Schritten verschwinden beide. Der frühere falsche Treffer bei 4.258 und der Positionsfehler ab 4.259 entfallen. Der Test belegt keine allgemeine Impulsübertragung zwischen bewegten Items.
+
+**Freie Simulation.** Dieselben Eingaben laufen ab Grün bis zum Ziel oder zur Obergrenze von 5.300 Schritten. Die Dateien mit der Endung `-spin.json` enthalten die vorherigen Ergebnisse. Die ersten vier Serien dienten der Fehlersuche. Bei der neuen Kontrollreihe ab −123 ist die Klasse gegenüber −124 vertauscht. Die Gasgrenze beträgt 794 bei 50 cc bzw. 829 bei 100 cc plus zweimal Fahrerindex. Für diese Reihe wurde der vorherige Stand ebenfalls gemessen. Sie floss nicht in die Abstimmung ein.
+
+| Gegenüberstellung | Schritte | Spieler XY | Feld | Feld mit zwölf Fahrwerten | Passende Befehle / ROM | Zusätzliche Befehle |
+|---|---:|---|---|---|---|---|
+| [Gas ab −127](../out/kart95-snes/gp-rivals-impulse.md) | 168.259 | 25 → 29 / 32 | 21 → 27 | 20 → 27 | 97 → 104 / 109 | 4 → 3 |
+| [Gas ab −125](../out/kart95-snes/gp-rivals-control-impulse.md) | 84.758 | 13 → 15 / 16 | 9 → 15 | 9 → 15 | 46 → 48 / 48 | 2 → 0 |
+| [Gas ab −126](../out/kart95-snes/gp-rivals-holdout-impulse.md) | 83.627 | 15 → 16 / 16 | 13 → 14 | 13 → 14 | 47 → 48 / 48 | 0 → 0 |
+| [Gas ab −124](../out/kart95-snes/gp-rivals-audit-impulse.md) | 84.072 | 13 → 16 / 16 | 13 → 16 | 12 → 16 | 54 → 60 / 60 | 0 → 0 |
+| [Kontrolle ab −123](../out/kart95-snes/gp-rivals-margin-impulse.md) | 84.399 | 12 → 12 / 16 | 10 → 12 | 8 → 11 | 41 → 41 / 44 | 6 → 6 |
+| **Gesamt** | **505.115** | **78 → 88 / 96** | **66 → 84** | **62 → 83** | **285 → 301 / 309** | **12 → 9** |
+
+Die Positionsfehler in Kartenpixeln enthalten alle Folgeschritte. Die erste Abweichung ist der früheste Schritt innerhalb einer einzelnen Fahrt, jeweils für Spieler und KI. Die 96 Mirror-Wiederholungen bestätigen dieselben Fehlerzeitpunkte, Messwerte und Befehle. Sie zählen nicht als unabhängige ROM-Fahrten.
+
+| Paket | Erster XY-Fehler Spieler / KI | Spieler Mittel / Maximum | KI Mittel / Maximum | Spieler exakt | Feld mit Fahrwerten | Passend / erzeugt / ROM |
+|---|---|---|---|---:|---:|---|
+| Classic vorher | 67 / 116 | 44,729 / 1.163,055 | 13,222 / 1.062,459 | 34/48 | 21/48 | 193 / 203 / 214 |
+| Classic jetzt | 2.984 / 1.364 | 8,293 / 923,201 | 4,797 / 800,187 | 43/48 | 38/48 | 208 / 216 / 214 |
+| Horizons vorher | 3.793 / 3.517 | 2,457 / 775,653 | 0,763 / 287,351 | 44/48 | 41/48 | 92 / 94 / 95 |
+| Horizons jetzt | 4.131 / 3.517 | 1,850 / 775,653 | 0,439 / 287,351 | 45/48 | 45/48 | 93 / 94 / 95 |
+| Beide vorher | 67 / 116 | 23,439 / 1.163,055 | 6,947 / 1.062,459 | 78/96 | 62/96 | 285 / 297 / 309 |
+| Beide jetzt | 2.984 / 1.364 | 5,048 / 923,201 | 2,602 / 800,187 | 88/96 | 83/96 | 301 / 310 / 309 |
+
+**Offen.** Bei der separaten Kontrolle bleibt die Zahl exakt passender Spielerbahnen gleich. Der mittlere Fehler sinkt von 19,375 auf 13,109 Kartenpixel. In Horizons steigt dort der maximale Spielerfehler von 38,15 auf 91,80 Pixel. Bei Fahrer 2 unterscheidet sich die Bewegungsrichtung ab Schritt 4.352. In Classic, Fahrer 6, weicht die KI ab Schritt 1.364 ab. Bei Fahrer 7 bleibt die Position gleich, die Motorkraft ab 5.205 weicht ab. Die Langstreckenmessung gilt für den ersten Kurs jedes Pakets. Der Nachweis für andere Kurse, Modi und kombinierte Gefahren bleibt offen.
 
 Die Befehle verwenden dieselben lokalen Quelldateien und dieselbe Emulatorumgebung wie die vorangehende Messung.
 
 ```powershell
-foreach ($flag in '--gp-rivals','--gp-rivals-check') {
+foreach ($flag in '--gp-rivals','--gp-rivals-check','--gp-rivals-control','--gp-rivals-holdout','--gp-rivals-audit','--gp-rivals-margin') {
     python build/kart95-snes.py $rom $flag
     python build/kart95-snes.py $rom $flag --patch $patch
 }
 node tests/kart95-rival-items.mjs
 node tests/kart95-gp-rivals.mjs
+node tests/kart95-gp-rivals.mjs --control
+node tests/kart95-gp-rivals.mjs --holdout
+node tests/kart95-gp-rivals.mjs --audit
+node tests/kart95-gp-rivals.mjs --margin
+python build/kart95-snes.py --dsp-distance
+node tests/kart95-distance.mjs
+node --test --test-name-pattern "Original GP" tests/kart95-worlds.test.mjs
+```
+
+#### Kombinierte Treffer und GP-Ziel
+
+**Kollisionen.** Im [Lauf ab −123](../out/kart95-snes/gp-rivals-margin-line.md) traf Fahrer 0 in Classic in Schritt 2981 die Wand und in Schritt 2983 ein Kart. Der zweite Kontakt setzt den ersten Impuls zurück. Die Wartezeit von sieben Schritten bleibt während der Kartsperre stehen. Jetzt stimmt die Bewegung ab Schritt 2984 einschließlich der Wiederaufnahme in Schritt 2998. In Horizons erhielt Fahrer 2 im Stand während eines Treffers in Schritt 4352 einen Stoß ohne Bewegung. Die ROM behält in diesem Fall die Ausrichtung 26070 bei (`$81:F6C5`, `$80:A0DB`). Nach dem Wiederanfahren verschwindet der bisherige Fehler von bis zu 91,796 Kartenpixeln. Beim Zieleinlauf von Fahrer 7 in Classic in Schritt 5205 übernimmt die Automatik noch im Schlupf Lenkung, Bodenklasse und Antrieb. Die Kraft beträgt 1 statt −12, die Neigung 288 statt 512.
+
+**Freie Simulation.** Pro Eingabefolge wird ab Grün ohne Berichtigung aus dem ROM-Speicher gefahren. Jede Spalte verlangt Übereinstimmung in jedem Schritt. Das Feld umfasst alle acht Positionen, Höhe und Blickrichtung der sieben Gegner sowie ihre Angriffsbefehle. Die strengste Spalte prüft zusätzlich beide Geschwindigkeitskomponenten, Motorkraft, Bewegungsrichtung, Ausrichtung, Blickrichtung, Lenkeinschlag, Schlupf, Neigung, Tempo, Münzen und Rang des Spielers. Die Dateien mit der Endung `-impulse.json` halten den Stand vor dieser Änderung fest. Die letzte Serie war bei der Korrektur unbenutzt.
+
+| Serie | Schritte | Spielerposition | Feld | Feld mit zwölf Fahrwerten | Passende Angriffe | Zusätzliche |
+|---|---:|---:|---:|---:|---:|---:|
+| [−127](../out/kart95-snes/gp-rivals-line.md), [−125](../out/kart95-snes/gp-rivals-control-line.md), [−126](../out/kart95-snes/gp-rivals-holdout-line.md), [−124](../out/kart95-snes/gp-rivals-audit-line.md) | 420.716 | 76 / 80 | 72 / 80 | 72 / 80 | 260 / 265 | 3 |
+| [−123](../out/kart95-snes/gp-rivals-margin-line.md) | 84.399 | 12 → 14 / 16 | 12 → 14 / 16 | 11 → 14 / 16 | 41 → 42 / 44 | 6 |
+| [−122](../out/kart95-snes/gp-rivals-contact-line.md) | 84.105 | 13 / 16 | 13 / 16 | 13 / 16 | 44 / 46 | 0 |
+| Gesamt | 589.220 | 101 → 103 / 112 | 97 → 99 / 112 | 96 → 99 / 112 | 345 → 346 / 355 | 9 |
+
+Die strengste Prüfung bestehen 46 von 56 Classic- und 53 von 56 Horizons-Fahrten. Die mittlere Abweichung der Spielerposition sinkt von 7,11523 auf 5,76836 Kartenpixel, die der Gegner von 2,45882 auf 2,21719. Die Maxima bleiben bei 996,23084 und 800,18682. Die erste abweichende Spielerposition verschiebt sich von Schritt 2984 auf 3765. Das erste abweichende KI-Kart bleibt bei Schritt 1364. Die gespiegelten Wiederholungen liefern dieselben Ergebnisse und zählen jeweils nur einmal.
+
+**Ausrollen nach fünf Runden.** Der [Vergleich](../tests/kart95-gp-coast.mjs) umfasst 204.193 Schritte auf Mario Circuit 1 und Alpine Pass 1 bei 50 und 100 cc. Die erste Serie verlängert die Fahrten ab −123, die zweite wechselt die Klasse und setzt Gas ab −121. Beide wurden zur Entwicklung verwendet. Nach der Linie lässt der Spieler in Serie eins los und hält in Serie zwei Gas und lenkt nach rechts. Ausgangspunkt für den Vorher-Wert ist der Stand nach den beiden Kontaktkorrekturen, vor dem Einbau der Zielautomatik.
+
+| Serie | Durchgehend gleiche Anfahrt | Davon vorher über 240 Schritte messbar | Mittlerer / größter XY-Fehler vorher in diesen Läufen | Jetzt komplett gleich ab Grün |
+|---|---:|---:|---:|---:|
+| [Loslassen](../out/kart95-snes/gp-coast-line.md) | 14 / 16 | 9 | 218,15410 / 470,61994 | 14 / 16 |
+| [Gas und rechts](../out/kart95-snes/gp-coast-check-line.md) | 12 / 16 | 10 | 229,14483 / 475,35025 | 12 / 16 |
+
+Bisher blieben die Karts an der Linie stehen. Sieben der 26 passenden Anfahrten endeten vor Ablauf des Messfensters. Keine stimmte bis zum Schluss. Jetzt stimmen in 12 Classic- und 14 Horizons-Läufen die Positionen bis zum Ende. Vom Zielschritt bis einschließlich +240 stimmen an 6.266 Messpunkten auch Fahrwerte, Kontaktsperre und vier HDMA-Werte. Die fünf weiteren Kamerawerte und die Flaggenposition stimmen bei allen 6.240 Vergleichen ab +1. Darunter sind Kontakte bei 0, +124, +166, +196 und +228. Die Zielzeit, Rundenzeiten und Platzierung bleiben fest. Normal und Mirror liefern dasselbe Ergebnis. **Offen** bleiben die Anfahrten der Classic-Fahrer 3 und 6 ab 5182 und 3962 sowie in Serie zwei Classic 1 und 4 ab 1634 und 4638 und Horizons 0 und 1 ab 6030 und 7048. Im letzten Fall wird das Ziel 65 Schritte zu früh erkannt.
+
+Die Siegerkamera dreht ab +2 um 512 Winkeleinheiten je Schritt bis zur halben Drehung. Bei den übrigen qualifizierten Fahrern hält die Kamera an der Linie. Bei den übrigen Plätzen bremst das Kart von +2 bis +81, die Kamera hält nach +84. Die beobachteten Grenzen Platz 4 in Classic und Platz 7 in Horizons steuern nur die Präsentation. LANcade behält seine Punktevergabe und lässt ausgeschiedene Fahrer weiter teilnehmen. Fertige Karts blockieren keine noch fahrenden Menschen. Das Ausrollen dauert höchstens vier Sekunden bis zum Zuschauerwechsel und kann mit dem Rennen früher enden. Diese Dauer ist eine LANcade-Entscheidung.
+
+Der [Tonvergleich](../tests/kart95-gp-coast-media.py) bestätigt die Auswahl von Zielmusik oder Niederlage in allen 32 ROM-Mitschnitten. Der beste Start liegt bei +67 bis +69, die Wiedergabe im Spiel beginnt einheitlich bei +68. Die spektrale Ähnlichkeit liegt dann zwischen 0,8465 und 0,9763. Die [Bildpaare zum Sieg](../out/kart95-snes/pairs/classic-gp-coast-7-5305.png), [Platz fünf](../out/kart95-snes/pairs/horizons-gp-coast-2-7713.png) und [Platz sechs](../out/kart95-snes/pairs/classic-gp-coast-1-5388.png) zeigen verbleibende Unterschiede bei Platznummer, Rangliste, Abdunklung, Kulissen, anderen Karts und Gegenständen. Die Browser-Anzeige wird separat gezeichnet.
+
+Zusätzlich zu den bisherigen Aufnahmen mit denselben Variablen für ROM und Patch ausführen.
+
+```powershell
+foreach ($flag in '--gp-rivals-contact','--gp-coast','--gp-coast-check') {
+    python build/kart95-snes.py $rom $flag
+    python build/kart95-snes.py $rom $flag --patch $patch
+}
+node tests/kart95-gp-rivals.mjs --contact
+node tests/kart95-gp-coast.mjs
+node tests/kart95-gp-coast.mjs --check
+python tests/kart95-gp-coast-media.py
+```
+
+#### Folgekontakte beim Ausrollen
+
+**Fahrphysik und Gegner.** Im Classic-Lauf von Fahrer 1 ab −121 endet in Schritt 1604 eine Drehung bei Restgeschwindigkeit. Die Motorkraft steigt entsprechend `$80:B73B` auf 255/16 statt 4. Die erste Positionsabweichung in Schritt 1634 entfällt. Beim nächsten Treffer bleibt die Richtung während der Pause erhalten. Bei Fahrer 4 löst der Verlust der letzten Münze während des Panzertreffers in Schritt 4637 keine zweite Drehung mehr aus.
+
+Die Projektion des Stoßes zwischen schwerem Spieler und leichtem Gegner verwendet den Kamerawinkel der Konsole (`$81:9C1D`, `$81:9C31`). Beim Treffer in Schritt 1363 in Classic ab −123 erhält der Gegner jetzt die Komponenten −821 und 125. Die vorübergehende Rückansicht nach einem Wurf fließt in die Projektion ein. Beim zweiten Hindernis während eines Sprungs zählt die Höhe des vorigen Schritts (`$81:985A`, `$81:9A8D`). In Schritt 4441 steigt Fahrer 3 von 883 auf 1285 über die Schwelle 1056. Der Gegner merkt sich den Folgesprung bis zur Landung und hebt in Schritt 4475 wieder ab.
+
+**Freie Simulation.** Dieselben sechs Serien mit 589.220 Schritten auf Mario Circuit 1 und Alpine Pass 1, zusätzlich gespiegelt. Die Dateien `-line.json` enthalten die vorherigen Messungen. Für die Zählung gelten die Kriterien im Abschnitt darüber. Der [Lauf ab −123](../out/kart95-snes/gp-rivals-margin-report.md) stimmt jetzt in allen 16 Fällen einschließlich aller 44 Angriffe. Im [Lauf ab −122](../out/kart95-snes/gp-rivals-contact-report.md) bleiben drei Abweichungen.
+
+| Messgröße | Vorher | Jetzt |
+|---|---:|---:|
+| Spielerposition in jedem Schritt | 103 / 112 | 106 / 112 |
+| Ganzes Feld einschließlich zwölf weiterer Fahrwerte | 99 / 112 | 101 / 112 |
+| Richtige Angriffe, zusätzlich ausgelöste Angriffe | 346 / 355, 9 | 349 / 355, 3 |
+| Spielerfehler in Kartenpixeln, Mittel / Maximum | 5,76836 / 996,23084 | 4,70974 / 996,23084 |
+| Gegnerfehler in Kartenpixeln, Mittel / Maximum | 2,21719 / 800,18682 | 0,65415 / 441,81859 |
+| Erster abweichender Schritt Spieler / Gegner | 3765 / 1364 | 3765 / 2587 |
+
+Die Spielerposition stimmt bei beiden Paketen in je 53 von 56 Fahrten. Die strengste Prüfung bestehen 48 Classic- und 53 Horizons-Fahrten. Die verbliebenen Ausreißer sind erheblich.
+
+**Fünf Runden und vier Sekunden nach dem Ziel.** In den beiden Entwicklungsserien steigt die Zahl durchgehend identischer Positionen von 26 auf 30 von 32. Bei [Loslassen](../out/kart95-snes/gp-coast-report.md) sind es 16 statt 14, bei [Gas und rechts](../out/kart95-snes/gp-coast-check-report.md) 14 statt 12. In Horizons weichen Fahrer 0 und 1 ab Schritt 6030 und 7048 ab. Die Gegner weichen bereits früher ab. Ob die Konsole unter Last einzelne KI-Schritte auslässt, ist offen.
+
+Die [unabhängige Serie](../out/kart95-snes/gp-coast-probe-report.md) variiert Klasse und Gasgrenze, startet ab −120 und hält nach der Linie Gas und lenkt nach links. Vor und nach der Korrektur stimmen 11 von 16 Läufen. Die erste Abweichung liegt bei Classic in Schritt 2783 und 3432, bei Horizons in Schritt 5952, 5344 und 2013 für Fahrer 0, 2 und 6. Alle drei Serien zusammen enthalten 307.605 Schritte. In 41 von 48 Läufen stimmen die Positionen durchgehend. In diesen Läufen stimmen ab dem Ziel alle 9.881 Vergleiche der Fahrwerte, Kontaktsperre und vier Projektionswerte sowie ab +1 alle 9.840 Kamera- und Flaggenvergleiche. Mirror ergibt denselben Befund. Der Audiotest prüft alle 48 Mitschnitte auf Zielmusik oder Niederlage.
+
+#### Drehungen und Mehrfachkontakte
+
+Beim ersten Vergleich der [Serie ab −120](../out/kart95-snes/gp-coast-probe-report.md) stimmten 11 von 16 Spielerfahrten bis vier Sekunden nach dem Ziel. Nach der Untersuchung dieser Fälle ist die Serie ein Entwicklungstest. Die Rohwerte vor der Anpassung liegen in [gp-coast-probe-line.json](../out/kart95-snes/gp-coast-probe-line.json).
+
+- Classic 0 verlor in Schritt 2781 den letzten anstehenden Motorimpuls beim Übergang vom Rückstoß zur Münzdrehung. Er bleibt jetzt einen Schritt erhalten. Der erste Positionsfehler in Schritt 2783 entfällt. Acht Schritte nach der Ziellinie trifft ein Gegner das ausgeschiedene Kart. Die Komponenten wechseln auf −194 und −612, der Schlupf auf 16896. Die Verzögerung setzt im folgenden Schritt wieder ein.
+- Bei Classic 3 friert ein Kartkontakt in Schritt 2696 die laufende Drehung des Gegners ein. Der Gegner behält die Winkelphase und bremst. Bei Horizons 2 erneuert ein Treffer gegen den verkleinerten Gegner die Drehrate. Die KI wechselt nach dem langen Stillstand während der Drehung nicht mehr in die vereinfachte Streckenführung. Die alten Spielerabweichungen ab 3432 und 5344 entfallen.
+- Bei Horizons 6 überschreitet das Kart beim Ende der Kontaktsperre die Grenze der langsamen Lenkung. Der vorherige Zugriff außerhalb der Tabelle lieferte einen ungültigen Winkel. In Schritt 2011 stimmen jetzt die Winkel 18411 und 27648. Der alte Positionsfehler ab 2013 entfällt.
+- Bei der [neuen Serie ab −119](../out/kart95-snes/gp-coast-verify-report.md) wechseln 50 und 100 cc nach Fahrer, die Gasgrenze liegt bei 801 bzw. 818 plus Fahrerindex. Nach dem Ziel wird gebremst. Zunächst stimmten 10 von 16 Fahrten. Bei Classic 1 und 5 berühren sich in Schritt 337 drei Karts. Die beiden Gegner tauschen zuerst Impulse aus und sperren den Kontakt mit dem Spieler. Die Einzelansicht mit sieben aktiven GP-Gegnern arbeitet deshalb die Nachbarpaare in Projektionsreihenfolge ab. Die gesonderte Mehrspielerlogik bleibt erhalten. Der Test prüft die drei Vektoren auch in Mirror.
+
+**Stand nach der Korrektur.** Die ersten drei Serien erreichen zusammen 45 statt 41 von 48 Spielerfahrten. Die vierte erreicht 12 von 16. In 57 von 64 Rennen stimmen die Spielerpositionen bei jedem Schritt ab Grün bis vier Sekunden nach dem Ziel. Insgesamt wurden 411.504 Schritte geprüft, zusätzlich Mirror. In den passenden Fällen stimmen 13.737 Stichproben der Fahrwerte und Projektion sowie 13.680 Kamera- und Flaggenvergleiche ab +1. Alle 64 Musikvergleiche bestehen. Die vier Serien dienten inzwischen alle der Entwicklung. Die Langstreckenmessung umfasst nur Mario Circuit 1 und Alpine Pass 1 bei 50 und 100 cc. Sieben Abweichungen bleiben. In der vierten Serie beginnen sie in Classic bei Schritt 2075 und 3372, in Horizons bei 5576 und 1733. In der zweiten und dritten Serie sind die drei Horizons-Abweichungen ab 6030, 7048 und 5952 offen.
+
+In den sechs kürzeren Serien steigt die durchgehend identische Spielerposition von 106 auf 107 von 112 Fahrten. Das Feld einschließlich zwölf weiterer Fahrwerte stimmt in 106 statt 101 Fahrten. Es passen 350 statt 349 von 355 Angriffen, drei sind zusätzlich. Der mittlere und maximale Fehler in Kartenpixeln sinkt beim Spieler von 4,70974 und 996,23084 auf 3,32077 und 923,20124. Für die Gegner sinken die Werte von 0,65415 und 441,81859 auf 0,41996 und 287,35133. Der erste Unterschied liegt beim Spieler in Schritt 3767 statt 3765, bei Gegnern in 3204 statt 2587.
+
+Vor dem Audiotest zusätzlich die vierte Serie erzeugen und prüfen.
+
+```powershell
+python build/kart95-snes.py $rom --gp-coast-verify
+python build/kart95-snes.py $rom --gp-coast-verify --patch $patch
+node tests/kart95-gp-coast.mjs --verify
+```
+
+#### Treffer und KI-Takt
+
+**Freie Fahrt.** In den vier Fünfrundenserien stimmen nun 62 statt 57 von 64 Spielerfahrten vom Start bis vier Sekunden nach dem Ziel. Classic erreicht 32 von 32, Horizons 30 von 32. In den passenden Fällen stimmen 14.942 Messpunkte für Bewegung und Projektion sowie 14.880 Vergleiche von Kamera und Flagge ab +1. Alle vier Serien wurden zur Entwicklung verwendet. Sie decken zwei Kurse bei 50 und 100 cc ab. Die gespiegelten Wiederholungen liefern dieselben Ergebnisse.
+
+| Serie und Fahrer | Erster XY-Fehler vorher | Korrektur und Ergebnis |
+|---|---:|---|
+| [Classic −119, 2](../out/kart95-snes/gp-coast-verify-report.md) | 2075 | Der Fallentreffer sperrt den nächsten Kontakt für drei statt acht Schritte. Beim Stoß in Schritt 2074 bleibt der Lenkeinschlag für langsame Fahrt erhalten. Jetzt durchgehend gleich. |
+| Classic −119, 7 | 3372 | Das Kart nimmt während der Panzerdrehung in Schritt 1437 die zweite Münze auf. Die korrekte Masse beim späteren Kontakt verhindert eine zusätzliche Drehung. Jetzt durchgehend gleich. |
+| Horizons −119, 5 | 1733 | Bei Restgeschwindigkeit unter 128 dreht das Kart während der Erholung mit dem letzten Lenksignal weiter. Der Winkel in Schritt 1704 beträgt −7370. Jetzt durchgehend gleich. |
+| [Horizons −121, 1](../out/kart95-snes/gp-coast-check-report.md) | 7048 | Oberhalb der Schwelle bleibt der Lenkeinschlag erhalten. In Schritt 7019 sind Winkel und Einschlag 10278 und 88. Jetzt durchgehend gleiche Spielerposition, einzelne Gegner weichen ab. |
+| [Horizons −120, 0](../out/kart95-snes/gp-coast-probe-report.md) | 5952 | Ein KI-Kart mit Stern stößt in Schritt 5948 ein anderes KI-Kart an. Der getroffene Gegner bleibt in der GP-Steuerung und übernimmt den Impuls 177 und 18 vor der Drehung. Jetzt durchgehend gleiche Spielerposition. |
+
+**Offene KI-Schritte.** Die beiden verbleibenden Abweichungen liegen in Horizons bei 50 cc. In Serie −121 bei Fahrer 0 setzt die Simulation in Schritt 5542 für Gegner 3 die Kraft auf −4, die ROM bleibt bei 12. Der Gegner weicht ab Schritt 5544 ab, der Spieler ab 6030. In Serie −119 bei Fahrer 4 wechselt die Kraft von Gegner 4 in Schritt 5204 auf −8, die ROM bleibt bei −4. Der Gegner weicht ab 5206 ab, der Spieler ab 5576. Beide Spieler verpassen im Messfenster das Ziel. Die mittleren und maximalen Positionsfehler im Zielabschnitt liegen bei 227,22069 und 432,48804 bzw. 272,41481 und 452,76467 Kartenpixeln.
+
+Der [Diagnosetest](../tests/kart95-gp-jobs.mjs) zeichnet mit einer separaten ROM-Wiederholung Motorkraft, Fahrstil und Lenkziel aller sieben Gegner auf. Er prüft erst die freie Fahrt. Im zweiten Durchgang behält er einen bisherigen Simulationswert bei, wenn er vorher mit der ROM übereinstimmte und die ROM ihn unverändert ließ. Bei einem bzw. neun zurückgestellten Änderungen bleibt die Spielerposition in beiden Fällen bis zum Ende gleich. Der [Vergleich](../out/kart95-snes/gp-jobs-comparison.json) enthält zusätzlich Fahrer 1 aus Serie −121. Diese Diagnose belegt den Einfluss der Aktualisierungen. Ob die Unterbrechung der KI-Berechnung in Bildschirmzeile 211 jede Änderung erklärt, ist offen. Die Diagnose zählt nicht zur freien Fahrt und läuft ausschließlich im Test.
+
+```powershell
+python build/kart95-snes.py $rom --gp-jobs --patch $patch
+node tests/kart95-gp-jobs.mjs
+```
+
+**Sechs kürzere Serien.** Bei 589.220 Schritten steigt die Übereinstimmung der Spielerposition von 107 auf 109 von 112 Fahrten und die des Feldes mit zwölf weiteren Fahrwerten von 106 auf 108. Von 355 Angriffen passen 351 statt 350, drei sind zusätzlich. Beim Spieler sinkt der mittlere Fehler von 3,32077 auf 1,92185 Kartenpixel. Das Maximum bleibt bei 923,20124, der erste Unterschied verschiebt sich von 3767 auf 3924. Bei den Gegnern sinkt der Mittelwert von 0,41996 auf 0,31477. Das Maximum von 287,35133 und der erste Unterschied in Schritt 3204 bleiben gleich.
+
+#### Renn-HUD
+
+Der [Importer](../build/kart95-import.mjs) liest Uhr und Itemrahmen ab `$112F8`, Münzziffern ab `$10000`, Porträts und Ranglistenplätze ab `$30000` sowie Zeilenmasken der Platznummer ab `$5E770` je Paket. Beim Vergleich mit den vorherigen Paketen blieb der übrige Inhalt gleich. Das [Renn-HUD](../app/public/kart95/hud.js) setzt diese Grafiken auf ein eigenes Pixelraster. Die Simulation übermittelt Rang, Maskengröße, Farbphase und Münzstand. Ein Platzwechsel vergrößert die Zahl für elf Anzeigeschritte. Beim Ausscheiden im GP wird die Platzfarbe aus den Münzpixeln ausgespart.
+
+[Classic im Ziel](../out/kart95-snes/pairs/classic-gp-coast-4-5118-hud.png) und [Horizons im Ziel](../out/kart95-snes/pairs/horizons-gp-coast-2-7713-hud.png) zeigen die Umsetzung im Breitbild. Der [Bildtest](../tests/kart95-pairs.mjs) vergleicht zusätzlich auf 256 × 112 die vom Spiel vollständig deckend gezeichneten Pixel mit der ROM. Er toleriert pro Farbkanal bis zu acht Stufen wegen der Farbumrechnung. Die Prüfung deckt keine fehlenden Pixel außerhalb der gezeichneten Maske ab. Die additive Platznummer wird nur an Überlagerungen mitgeprüft.
+
+| Anzeige | Bilder ohne Abweichung | Geprüfte Pixel | Davon abweichend |
+|---|---:|---:|---:|
+| Rennuhr | 105 / 108 | 68.457 | 173 |
+| Itemfenster | 108 / 108 | 47.088 | 0 |
+| Münzen | 58 / 58 | 8.440 | 0 |
+| Rangliste mit Porträts | 30 / 30 | 35.552 | 0 |
+
+Im ersten [Zwischenstand](../out/kart95-snes/pairs/hud-first.json) wichen 9.479 Ranglistenpixel und 1.353 Münzpixel ab. Die [neue Messung](../out/kart95-snes/pairs/hud.json) berücksichtigt die Blinkfolge, den Porträtwechsel und die Verzögerung nach einem Münzverlust. Bei den Horizons-Starts mit zwei Menschen verbleiben Unterschiede der sichtbaren Uhr in `gp-turn` 42 und 45 sowie `gp` 44 bei wiederholten Videobildern. Der [unabhängige Zifferntest](../tests/kart95-clock-hud.py) liest die weiße Schrift aus den Rohbildern mit den Ziffern aus dem Zeitfahren. In Schritt 42 sind 0,64 statt 0,68 Sekunden zu sehen, in den beiden anderen Fällen 0,68 statt 0,71. Die Simulation erhält dafür keine fallbezogenen Zeitkorrekturen.
+
+**Anpassungen und Grenzen.** Ein separater Canvas-Test in beiden Paketen unterscheidet alle zwölf Rangbilder in normaler und großer Darstellung bei 320 × 180 und 224 × 158, prüft den freien Touchbereich und die 13 Zusatzsymbole. Die Vorschau zeigt die Rennanzeigen ohne zusätzliche Browser-Bedienelemente. Im Spiel bleiben Minikarte, Geschwindigkeit, Runde, Zoom, Ton und Touchsteuerung erhalten. Die Karte sitzt links, damit sie den Rang rechts freilässt. Für Platz 9 bis 12 dienen die Ziffern der Uhr. Die linke Rangliste zeigt die ersten vier Zieleinläufe, die LAN-Wertung alle Plätze. Für Gäste und zusätzliche Items werden die vorhandenen Ergänzungen verwendet. Es gibt keine Anzeige fiktiver GP-Leben. Arena, ältere Pakete ohne HUD-Grafik und die Ergebnistafel im Zeitfahren verwenden weiterhin die eigenen Anzeigen. Die vollständige Abnahme aller Phasen, Geräte, Zuschauerwechsel und Farbmasken steht aus.
+
+Zusätzlich zu den obigen Aufnahmen und Tests mit denselben Pfaden ausführen.
+
+```powershell
+python build/kart95-snes.py $rom --gp-coast-probe
+python build/kart95-snes.py $rom --gp-coast-probe --patch $patch
+node tests/kart95-gp-coast.mjs --probe
+python tests/kart95-gp-coast-media.py
+node tests/kart95-pairs.mjs --hud-only
+```
+
+### Gelenkte Streckenfahrten
+
+Für beide Zeitfahrserien startet Mario regulär im Menü. Die Eingaben stammen von der LANcade-Streckensteuerung und werden als Tasten eines menschlichen Spielers abgespielt. Keine Positionskorrekturen während der Fahrt. Die erste Serie endet bei der ersten gewerteten Runde der alten Simulation. Für die zweite Serie wurden vor der letzten Korrektur des Rampenaufpralls neue Eingaben berechnet. 25 von 40 Tastenfolgen änderten sich. Das ist keine unabhängige Stichprobe von 40 weiteren Kursen.
+
+| Messung | Schritte | XY durchgehend gleich | Mittlerer / größter Abstand in Kartenpixeln | Runde SNES / LANcade | Beide im gleichen Schritt |
+|---|---:|---:|---:|---:|---:|
+| Erste Serie vorher | 72.566 | 11/40 | 142,598 / 1.086,507 | 12 / 40 | 11 |
+| Erste Serie nach Rampenkorrektur | 72.566 | 22/40 | 63,651 / 1.007,711 | 12 / 20 | 12 |
+| Zweite Serie nach Rampenkorrektur | 72.507 | 22/40 | 74,216 / 1.181,387 | 23 / 37 | 22 |
+
+Werte pro Richtung, Mirror gegen die gespiegelte Referenz mit vertauschten Lenktasten ergibt dieselben Summen. Abstand je Schritt euklidisch, Gleichheit bis 1e-8. Die zweite Serie stimmt bei 22 Fahrten auch in allen weiteren verglichenen Feldern überein, darunter Tempo, Richtung, Lenkung, Schlupf und Rundenstand. Die restlichen 18 bleiben offen. Bei Jungle Ruins 3 zählt das SNES die Runde bei Schritt 2943, LANcade bei 2955. Auf beiden Bowser-Castle-Kursen 2 und 3 bleibt die Bergung nach dem Sprung in die Lava zu prüfen.
+
+Die Spielphysik nutzt für kleine Bodenwellen den Impuls aus $80:B666 und für Rampen $80:B79E. Sie führt den Rampensprung bei blockierter Lenkung weiter. Ein Streckenkreuz allein hebt menschliche Fahrer nicht mehr an. Korrigiert wurden auch Turbofelder, Kraftreste beim Wassersprung, die Rückkehr aus dem Rutschen und die Treffermitte von Streckenobjekten im Zeitfahren.
+
+Auf Koopa Beach und Evening Isles hält die ROM bei einigen Tastenwechseln im achten Schritt das vorige Controllerwort. Die Hauptmessung behält sämtliche vorgegebenen Eingaben bei. Mit den tatsächlich gelesenen Tasten stimmt je eine von vier Fahrten durchgehend in XY. Die 382 bzw. 389 abweichenden Tastenwörter erklären somit nur einen Teil des Fehlers.
+
+Die Datei `tests/kart95-circuit-inputs.json` speichert pro Schritt eine Tastenmaske zur Basis 32. Die folgenden Befehle verwenden die ROM- und Patchpfade aus der Testeinrichtung. `--plan` erzeugt optional neue Eingaben separat. Die ursprünglichen Vorher-Werte liegen lokal in `out/kart95-snes/circuit-before.json`.
+
+```powershell
+node tests/kart95-circuit.mjs --restore
+node tests/kart95-circuit.mjs --check --restore
+foreach ($series in @('--circuit','--circuit-check')) {
+  & $py -B build/kart95-snes.py $rom $series
+  & $py -B build/kart95-snes.py $rom $series --patch $patch
+}
+node tests/kart95-circuit.mjs
+node tests/kart95-circuit.mjs --check
+```
+
+### Rampenaufprall und Bergung in Lava
+
+Die nächste Korrektur betrifft die Wechselwirkung von Bodenhöhe, Wandimpuls und Bergung. Bei einem Wandtreffer in der Luft ändert sich zunächst der Bewegungsvektor. Bleibt das Kart über die acht gesperrten Schritte hinaus in der Luft, übernimmt anschließend wieder der Flug die Bewegung. Bei früherer Landung wirkt der Rückstoß. Die Lenkung berücksichtigt die Mindestgeschwindigkeit der Rampe schon beim Absprung. Beim Eintauchen bleibt die letzte Bewegung erhalten. Ein Wandkontakt in diesem Schritt kann das Kart noch versetzen und beim Losfahren den ersten Lenkwinkel beeinflussen.
+
+| Serie | Alle geprüften Fahrwerte gleich, vorher → jetzt | Abstand je Schritt vorher → jetzt | Maximum jetzt | Runde SNES / LANcade | Zeitgleich |
+|---|---:|---:|---:|---:|---:|
+| [Erste Serie](../out/kart95-snes/circuit-report.md) | 21 → 26/40 | 63,651 → 58,008 | 1.007,711 | 12 / 20 | 12 |
+| [Zweite Serie](../out/kart95-snes/circuit-check-report.md) | 22 → 26/40 | 74,216 → 67,845 | 1.181,387 | 23 / 37 | 23 |
+| [Später Start](../out/kart95-snes/circuit-slow-report.md) | 27 → 28/40 | 61,726 → 60,505 | 1.119,656 | 27 / 39 | 27 |
+
+Abstände in Kartenpixeln, je Richtung. Der erste XY-Wert der ersten Serie lag vor diesem Schritt bei 22/40. Die strengere Prüfung umfasst auch die beiden Winkel, Tempo, Kraft, Lenkung, Schlupf, Neigung, beide Vektorkomponenten und die Linienwertung. Höhe und Bildausgabe sind hier nicht mitgezählt. Alle sechs Bowser-Castle- und Jungle-Ruins-Kurse bestehen diese Prüfung in allen drei Serien und gespiegelt.
+
+In der ersten Serie verschwindet der erste Positionsfehler auf Bowser Castle 2 bei Schritt 2079, auf Bowser Castle 3 bei 892, auf Jungle Ruins 2 bei 655 und auf Jungle Ruins 3 bei 2374. In der zweiten Serie zählt Jungle Ruins 3 nun bei Schritt 2943 statt 2955. Die dritte Serie verwendet zwölf leere Eingaben und eine niedrigere Zielgeschwindigkeit. Sie umfasst 74.869 Schritte und war zunächst eine neue Kontrolle. Der Wandkontakt auf Jungle Ruins 3 in Schritt 2268 diente anschließend zur Korrektur. Der erste Positionsfehler bei 2278 entfällt. In dieser Folge erreichen beide Versionen die Linie nicht. Für die spätere Bergung nach langem Wandkontakt ist die zusätzliche Wartezeit von vier Schritten bei acht und zehn Bewegungsschritten beobachtet, die Grenze ist noch mit anderen Anfahrten zu prüfen.
+
+```powershell
+node tests/kart95-circuit.mjs --slow --restore
+& $py -B build/kart95-snes.py $rom --circuit-slow
+& $py -B build/kart95-snes.py $rom --circuit-slow --patch $patch
+node tests/kart95-circuit.mjs --slow
+```
+
+### Wasser, Fische und Eingaben im Zeitfahren
+
+Die ROM liest auf den beiden Koopa-Beach- und den beiden Evening-Isles-Kursen in jedem achten Simulationsschritt das bisherige Controllerwort. Eine Kontrollfahrt mit zyklisch wechselndem Gas, Bremse, Links und Rechts bestätigte den Zusammenhang mit dem Zähler $0038 auf allen vier Kursen. Die erste steuerbare Bewegung ist bei Zählerstand 337. Die älteren Menüaufnahmen setzen bei 392, 387, 378 bzw. 378 ein. Für diese Aufnahmen berechnet der Test die Zwischenbewegungen der Fische und prüft Startposition, Höhe, Geschwindigkeit und Zufallszustand gegen den früheren Mitschnitt. Der gemeinsame Code für Host und Vorhersage berücksichtigt den Eingaberhythmus ausschließlich im Zeitfahren auf diesen Kursen. Ein Tastendruck, der nur in einem ausgelassenen Schritt anliegt, kann dadurch entfallen.
+
+Der kurze Sprung über Wasser erhält den Schlupf. Beim Eintauchen beginnt die Schwimmlenkung mit dem vorigen Lenksignal. Bremse und Sprungtaste ändern die Lenkgeschwindigkeit, ein Uferkontakt erlaubt frühestens nach 20 Schwimmschritten den Absprung. Bei einer erneuten Wasserlandung kann der vorherige Wandimpuls bis zur Bergung erhalten bleiben. Die Anfangsphase der Fische ist für jedes Paket relativ zu den vier Abschnittsankern gemessen.
+
+| Serie | Übereinstimmende Fahrten vor → nach | Mittel vorher → jetzt in Kartenpixeln | Maximum jetzt | Runde SNES / LANcade | Zeitgleich |
+|---|---:|---:|---:|---:|---:|
+| [Erste Serie](../out/kart95-snes/circuit-report.md) | 26 → 32 | 58,008 → 19,041 | 785,985 | 12 / 14 | 12 |
+| [Zweite Serie](../out/kart95-snes/circuit-check-report.md) | 26 → 31 | 67,845 → 26,801 | 1.181,387 | 23 / 30 | 23 |
+| [Später Start](../out/kart95-snes/circuit-slow-report.md) | 28 → 33 | 60,505 → 24,433 | 1.119,656 | 27 / 33 | 27 |
+| [Neue Kontrolle](../out/kart95-snes/circuit-coast-report.md) | 33/40 | 25,959 | 1.181,387 | 33 / 40 | 33 |
+
+Alle Werte pro Richtung. Die neue Kontrolle hat 72.012 Schritte mit sieben leeren Eingaben zu Beginn. Nach Abzug dieser sieben Schritte unterscheiden sich 33 von 40 Tastenfolgen von der zweiten Serie. Die Controllerwörter der vier Strandkurse sind in allen vier Serien einzeln geprüft. Die 382, 389, 413 und 387 Abweichungen zwischen Tastenvorgabe und ROM-Abtastung reproduziert die Simulation. Die Vergleichsspalte „Pad“ verwendet zusätzlich die tatsächlich gelesenen Tasten. Keine Tasten werden aus einer späteren Position abgeleitet.
+
+| Kurs | Zweite Serie vor der Korrektur, erster XY-Fehler / Mittel / Maximum | Zweite Serie nachher | Erste Runde der neuen Kontrolle, beide Systeme |
+|---|---:|---:|---:|
+| Koopa Beach 1 | 82 / 316,666 / 907,637 | kein XY-Fehler | 1201 |
+| Koopa Beach 2 | 89 / 558,314 / 954,578 | kein XY-Fehler | 1339 |
+| Evening Isles 1 | 74 / 373,286 / 661,342 | kein XY-Fehler | 1594 |
+| Evening Isles 2 | 106 / 485,127 / 1.007,711 | kein XY-Fehler | 1736 |
+
+**Offen.** Die ersten drei Serien enden auf diesen vier Kursen in der ROM ohne Rundenwertung. In der dritten Serie auf Koopa Beach 1 bleibt nach einem Fischkontakt ab Schritt 1142 die Kraft für einen Schritt verschieden. Erster Positionsfehler bei 1144, Mittel 0,095 und Maximum 1,220 Kartenpixel. In der neuen Kontrolle weichen Choco Island 1, Sparkle Oasis 1 und 3, Frigid Mine 1 und 3 sowie Sunrise Ridge 2 und 3 ab. Die Prüfung umfasst keine Aussage zur Eingabeabtastung im Grand Prix.
+
+```powershell
+node tests/kart95-circuit.mjs --coast --restore
+& $py -B build/kart95-snes.py $rom --circuit-coast
+& $py -B build/kart95-snes.py $rom --circuit-coast --patch $patch
+node tests/kart95-circuit.mjs --coast
+& $py -B build/kart95-snes.py $rom --fish
+& $py -B build/kart95-snes.py $rom --fish --patch $patch
+node tests/kart95-fish.mjs
+node tests/kart95-water.mjs
+node tests/kart95-water.mjs --mirror
 ```
 
 ## Bildvergleich
 
-Die [563 lokalen Bildpaare](../out/kart95-snes/pairs/index.html) zeigen je einen identischen Eingabeframe. Für die Erzeugung werden Playwright und Chrome benötigt. Links ist das obere SNES-Fenster mit 256 × 112 Pixeln zu sehen, rechts der 16∶9-Renderer mit 480 × 270 Pixeln ohne Browser-HUD. 30 Paare zeigen die Startampel, 20 die Rundenübergänge, 30 den Zieleinlauf im Zeitfahren, 40 das Ende des Zweierduells, 28 das Fotofinish, 32 den Kartkontakt im Zielbereich, 113 weitere das Zeitfahren (davon je 18 an zerbrechlichen Blöcken und zum Kameratest mit Originalschub), 14 die Itemaufnahme, acht einen Kartkontakt, zwölf die Reaktion nach Verlust der letzten Münze, sechs einen seitlichen Treffer durch eine schwarze Kugel, 26 Würfe mit Bananen und Panzern, 32 Trefferabläufe auf abgelegten Items, 15 Aufnahmen des Federsprungs und der Bergung, 41 zum Stern, 32 zu Buu Huu, 34 zum Blitz, 22 zum Überfahren, 16 zum gleichzeitigen Startturbo im Grand Prix und zwölf zum Folgekontakt beim Einlenken. Bei den zwölf Bildern zum Münzverlust enthält die rechte Überschrift die Münzstände beider Fahrer. Die **Kartposition auf der Karte** stimmt in allen Stichproben überein. Diese Messung sagt nichts über die Übereinstimmung der Bilder aus.
+Die [593 lokalen Bildpaare](../out/kart95-snes/pairs/index.html) zeigen je einen identischen Eingabeframe. Zu 108 davon gibt es einen zweiten Vergleich mit Renn-HUD. Für die Erzeugung werden Playwright und Chrome benötigt. Links ist das obere SNES-Fenster mit 256 × 112 Pixeln zu sehen, rechts der 16∶9-Renderer mit 480 × 270 Pixeln ohne Browser-HUD. 30 Paare zeigen die Startampel, 20 die Rundenübergänge, 30 den Zieleinlauf im Zeitfahren, 30 die GP-Zieleinfahrt, 40 das Ende des Zweierduells, 28 das Fotofinish, 32 den Kartkontakt im Zielbereich, 113 weitere das Zeitfahren (davon je 18 an zerbrechlichen Blöcken und zum Kameratest mit Originalschub), 14 die Itemaufnahme, acht einen Kartkontakt, zwölf die Reaktion nach Verlust der letzten Münze, sechs einen seitlichen Treffer durch eine schwarze Kugel, 26 Würfe mit Bananen und Panzern, 32 Trefferabläufe auf abgelegten Items, 15 Aufnahmen des Federsprungs und der Bergung, 41 zum Stern, 32 zu Buu Huu, 34 zum Blitz, 22 zum Überfahren, 16 zum gleichzeitigen Startturbo im Grand Prix und zwölf zum Folgekontakt beim Einlenken. Bei den zwölf Bildern zum Münzverlust enthält die rechte Überschrift die Münzstände beider Fahrer. Die **Kartposition auf der Karte** stimmt in allen Stichproben überein. Diese Messung sagt nichts über die Übereinstimmung der Bilder aus.
 
 Die 16 Aufnahmen zum gemeinsamen Startturbo beim Grand Prix verwenden Mario und Luigi bei 100 cc auf der jeweils ersten Strecke. Der Bildtest gleicht die gesamte separat aufgezeichnete Fahrt mit dem entsprechenden Lauf der Hauptserie ab. Bei wiederholten Videointervallen gilt der Zähler der Rennsimulation. Für jeden der acht Zeitpunkte pro Paket nennt die Bildunterschrift zusätzlich den größten Positionsfehler unter den sechs KI-Karts. In [Classic bei Schritt 44](../out/kart95-snes/pairs/classic-gp-44.png) ziehen Lakitu und die Ampel in beiden Bildern nach oben. Rechts überlagern die Fahrernamen Teile der Karts. [Horizons bei Schritt 79](../out/kart95-snes/pairs/horizons-gp-79.png) zeigt das Feld nach dem Start. Die Bilder vergleichen die Fahransicht ohne das externe Browser-HUD.
 
 Die zwölf weiteren GP-Aufnahmen zeigen Koopa und Bowser bei 50 cc. Beim Rechtslenken stimmen die gemessenen Spielerwerte in beiden Testläufen bis Schritt 79. Die Bilder zeigen noch Unterschiede bei der Münzrotation in [Horizons vor dem Treffer](../out/kart95-snes/pairs/horizons-gp-turn-43.png) und beim fehlenden Trefferfunken in [Classic nach dem Kontakt](../out/kart95-snes/pairs/classic-gp-turn-46.png).
 
-Der [Bildtest](../tests/kart95-camera-images.py) benötigt NumPy und Pillow. Für jedes der 563 Bilder vergleicht er die RGB-Werte der SNES-Aufnahme in den Zeilen 30 bis 106 mit der neuen Ansicht an den entsprechenden Pixelmitten. 135 Aufnahmen haben unter `out/kart95-snes/pre-camera` ein Gegenstück der vorherigen Version. Der mittlere absolute Fehler pro Farbkanal sinkt dort von 22,6434 auf 14,1597 auf einer Skala von 0 bis 255. Der Anteil der Pixel, bei denen alle drei Kanäle um weniger als zehn Stufen abweichen, steigt von 52,92 auf 72,07 Prozent. 134 Bilder verbessern sich im mittleren Fehler. Auf [Koopa Beach 1 in Frame 681](../out/kart95-snes/pairs/classic-10-681.png) steigt der Fehler von 23,5075 auf 23,7089. Sichtbar sind Unterschiede an Wasser, Schatten, Fahrer und Angel. Die [Bildmesswerte](../out/kart95-snes/camera-images.md) enthalten auch die 428 Aufnahmen ohne Vorherwert.
+Der [Bildtest](../tests/kart95-camera-images.py) benötigt NumPy und Pillow. Für jedes der 593 Bilder vergleicht er die RGB-Werte der SNES-Aufnahme in den Zeilen 30 bis 106 mit der neuen Ansicht an den entsprechenden Pixelmitten. 135 Aufnahmen haben unter `out/kart95-snes/pre-camera` ein Gegenstück der vorherigen Version. Der mittlere absolute Fehler pro Farbkanal sinkt dort von 22,6434 auf 14,1597 auf einer Skala von 0 bis 255. Der Anteil der Pixel, bei denen alle drei Kanäle um weniger als zehn Stufen abweichen, steigt von 52,92 auf 72,07 Prozent. 134 Bilder verbessern sich im mittleren Fehler. Auf [Koopa Beach 1 in Frame 681](../out/kart95-snes/pairs/classic-10-681.png) steigt der Fehler von 23,5075 auf 23,7089. Sichtbar sind Unterschiede an Wasser, Schatten, Fahrer und Angel. Die [Bildmesswerte](../out/kart95-snes/camera-images.md) enthalten auch die 428 Aufnahmen ohne Vorherwert.
 
 Die mittlere Zoomstufe „SNES“ ist die Voreinstellung. Bei Mario Circuit 1 in Frame 88 nimmt der Fahrer etwa 71 von 270 Bildzeilen ein, vorher etwa 93. Im Original sind es etwa 29 von 112. „Nah“ bleibt die bisherige Nahgrenze. Sichtbare Unterschiede bestehen unter anderem bei Hintergrund, Schatten, Rauch, Wasseroberfläche und Lakitus Animation. Auf [Rice Terrace 2 in Frame 1315](../out/kart95-snes/pairs/horizons-ice-1315.png) fehlen die gelben Funken und links der Fahrbahn ist ein zusätzlicher Pfosten sichtbar. Auf [Mario Circuit 1 in Frame 154](../out/kart95-snes/pairs/classic-0-154.png) fehlen die Funken des Wandkontakts. Auf [Alpine Pass 1 in Frame 300](../out/kart95-snes/pairs/horizons-0-300.png) weichen Rauch und sichtbare Kurvenlinie ab. Weitere Bildbeispiele zeigen den [Sturz auf Ghost Valley 1](../out/kart95-snes/pairs/classic-2-335.png), die [Bergung](../out/kart95-snes/pairs/classic-2-590.png) und die [Richtungswarnung über Wasser](../out/kart95-snes/pairs/classic-10-580.png). Der Nachlauf beim Zieleinlauf, die Bildausgabe auf realen 60- und 120-Hz-Monitoren sowie die Abbildung der Objektgrößen benötigen weitere Prüfungen.
 
@@ -948,8 +1290,40 @@ Nach `./Build.ps1` stimmten die Dateiversion 1.19.0.0 von `runtime/LANcade.exe` 
 | horizons.kart95 vor KI-Angriffen | 590679e5 | `A939B654E98AFF3DA11A37ABB9F89A73ED6334B593FA9FA6B46C4FAA085EE48D` |
 | LANcade.exe mit KI-Angriffen | 1.19.0.0 | `B7E9DF9DEF520C4F6847290B556FFF9B61BD663820166C8E30D2349FF6AD82D5` |
 | LANcade.exe nach weiterem Projektbuild | 1.19.0.0 | `FDA37E14D1A2495416FC26528197A84160213DB4D32E3E3472570D4578BB196E` |
-| classic.kart95 | cd80db86 | `82D7CDDC695A2704EBC0F0A07233F006BA9BF1AA622E6F6A8E3E09AE593496AC` |
-| horizons.kart95 | 590679e5 | `7EE0CA9F13764C153B4088DB195E962D22291ED531AB9086E873011C02C8D543` |
+| LANcade.exe nach Korrektur der GP-Kontakte | 1.20.0.0 | `0850BB494C797AB2A0E1AB7BC8BBACE8E86BE835BEAF477CB63351FE11C20F71` |
+| LANcade.exe nach Korrektur der GP-Folgetreffer | 1.20.0.0 | `E5C76131D43EDB9A469D6242304D30AF2DBEC4385CB9F074D2AB91198EE684A9` |
+| LANcade.exe nach Korrektur von Rückstoß und Itemkollision | 1.20.0.0 | `83D05246CCA72C59631BACF7332CEC96A11D9C612D4D3468D3F71165AC64E452` |
+| LANcade.exe mit GP-Zielautomatik | 1.20.0.0 | `F584B894F5D570A48439A003CC0C6E4E0CC7906E11E83A6BFBB1B8085382B77F` |
+| classic.kart95 vor HUD | cd80db86 | `82D7CDDC695A2704EBC0F0A07233F006BA9BF1AA622E6F6A8E3E09AE593496AC` |
+| horizons.kart95 vor HUD | 590679e5 | `7EE0CA9F13764C153B4088DB195E962D22291ED531AB9086E873011C02C8D543` |
+| LANcade.exe nach Wasserkorrekturen | 1.20.0.0 | `B44C75D0C867847CF4931054A082D50CF555647DBDE0203D4FCD2A178E8F0897` |
+| LANcade.exe nach Lavakorrekturen | 1.20.0.0 | `FD3B200AA869CE6DF3C60F22842B5994F2EF87B7E57D08E055C1FDCA2952752B` |
+| LANcade.exe nach Rampenkorrekturen | 1.20.0.0 | `3FFC1EB461B0323D179CF4866F863A1DC1EEA949C3CFFCBD6BA2CAB7CAE43482` |
+| LANcade.exe nach Trefferkorrekturen | 1.20.0.0 | `FBF052BA6919252B960E7090338F9F7F803353A713FD5085B39E01FBA4E35F20` |
+| LANcade.exe nach Mehrfachkontakten | 1.20.0.0 | `0613DF2E03499DE5B162960115F36C5F9EB56427FBCEE243C0D9589FA12B112D` |
+| LANcade.exe mit Renn-HUD | 1.20.0.0 | `8BF734A2E79642FC61952796030E4DA3A452276511F3BA809D185DA1D2A5EAB5` |
+| classic.kart95 | cd80db86 | `0D5D6160F37FB69730E517DBE42282361117132659E923012D1B07D2D99519EC` |
+| horizons.kart95 | 590679e5 | `B3C597D4CCE56EBF52E84D2D70E46EFA6896C15AF8F35A1E89695E9688762ECB` |
+
+**Windows-Prüfung nach Wasserkorrekturen.** Version, Anleitung und alle 17 geprüften Dateien einschließlich Fischsimulation stimmen. Vier lokale GP-Starts mit zwei Clients und sechs Gegnern bestanden. Beim normalen Start kamen 129 bzw. 130 gemeinsame Meldungen in Classic und Horizons an, mit Schub 131 bzw. 128. Die maximale Abweichung ohne Schub blieb bei 24 bzw. 25 Stichproben unter 0,00018 Kartenpixeln, mit Schub bei je 25 Stichproben unter 0,391 bzw. 1,910 Kartenpixeln. Die EXE behielt ihre Prüfsumme. Die gesonderten 593 Bildpaare zeigen in 105 von 108 geprüften Uhren vollständige Übereinstimmung. Der GP-Test belegt keine vollständige Zeitfahrrunde über mehrere Rechner.
+
+**Windows-Prüfung nach Lavakorrekturen.** Die EXE enthält alle 16 geprüften Dateien einschließlich der Bergungslogik bytegenau. Version und Anleitung stimmen überein. Zwei lokale Clients und sechs Gegner lieferten in Classic und Horizons je 129 gemeinsame Meldungen beim normalen Start und 131 bzw. 129 mit Startschub. In 25 bzw. 24 ROM-Stichproben lag die größte Abweichung ohne Schub unter 0,00018 Kartenpixeln und mit Schub bei 0,547 bzw. 1,783 Kartenpixeln. Die Prüfsumme blieb über alle vier Starts gleich.
+
+**Windows-Prüfung nach Rampenkorrekturen.** Alle 15 geprüften Dateien und die Anleitung stimmen bytegenau. Vier lokale Starts mit zwei Clients und sechs Gegnern bestanden bei unveränderter EXE. Classic und Horizons lieferten beim normalen Start 127 und 131 gemeinsame Meldungen mit 24 und 25 ROM-Stichproben unter 0,00018 Kartenpixeln Abweichung. Mit Startschub waren es 131 und 129 Meldungen, 25 und 23 Stichproben und maximal 0,469 und 1,847 Kartenpixel. Alle 105 Tests bestanden, einschließlich der 320 Kombinationen aus Strecke, Klasse und Richtung. Die lokalen Clients belegen keine Netzqualität über mehrere Rechner.
+
+**Windows-Prüfung nach Trefferkorrekturen.** Die gebaute EXE enthält alle 15 geprüften Dateien bytegenau. Die Anleitung stimmt mit der Projektdatei überein. Bei vier Starts mit zwei lokalen Clients und sechs Gegnern blieb die Prüfsumme der EXE gleich. Beim normalen Start in Classic und Horizons kamen 127 bzw. 130 gemeinsame Meldungen an. In je 24 ROM-Stichproben lag die größte Abweichung unter 0,00018 Kartenpixeln. Beim Startschub waren es 130 bzw. 127 Meldungen und bei 24 bzw. 23 Stichproben maximal 0,46869 bzw. 1,84616 Kartenpixel. Alle 105 Tests und 192 kurzen GP-Vergleiche samt Mirror liefen durch.
+
+**Windows-Prüfung nach Mehrfachkontakten.** Die Datei war beim Ersetzen zunächst gesperrt. Der erneute Build aktualisierte die Runtime erfolgreich. Version, Anleitung, Paketprüfsummen und 15 eingebettete Dateien stimmen. Die EXE blieb in vier Starts mit zwei lokalen Clients und sechs Gegnern unverändert. Normal kamen in Classic und Horizons 129 und 128 gemeinsame Meldungen an. In je 23 ROM-Stichproben lag die größte Abweichung unter 0,00018 Kartenpixeln. Mit Startschub waren es 130 und 125 Meldungen und bei 26 bzw. 23 Stichproben maximal 0,54691 und 1,97419 Kartenpixel. Alle 105 Tests und 192 kurzen GP-Vergleiche samt Mirror liefen durch.
+
+**Windows-Prüfung mit Renn-HUD.** Die EXE enthält alle 15 geprüften Dateien bytegenau. Die Anleitung und beide Pakete stimmen mit den Projektdateien überein. Vier Starts mit zwei lokalen Clients und sechs KI-Karts in [Classic](../shots/kart95-classic-gp.png) und [Horizons](../shots/kart95-horizons-gp.png) prüften die Synchronisation, gezeichnete HUD- und Rangpixel und die additive Mischung. Beim normalen Start kamen je 128 gemeinsame Meldungen an. Bei 23 Classic- und 24 Horizons-Stichproben lag die größte Abweichung zur ROM unter 0,00018 Kartenpixeln. Mit Startschub waren es 128 und 129 Meldungen, bei 22 und 24 Stichproben maximal 0,39059 und 1,78302 Kartenpixel. Die EXE blieb unverändert. Alle 105 Tests, die 192 kurzen GP-Vergleiche samt Mirror und die 593 Bildpaare liefen erneut durch. Zwölf physische Clients stehen aus.
+
+**Windows-Prüfung der Zielautomatik.** Die Version 1.20.0.0 enthält alle elf geprüften Dateien bytegenau. Die Anleitung stimmt mit der Projektdatei überein. Die EXE blieb in vier Starttests unverändert. Zwei lokale Clients mit sechs KI-Gegnern erhielten beim normalen Start je 129 gemeinsame Meldungen in Classic und Horizons. Bei je 24 ROM-Stichproben betrug das Maximum 0,00018 Kartenpixel. Beim gemeinsamen Startschub waren es je 130 Meldungen und bei 24 bzw. 25 Stichproben maximal 0,32813 bzw. 1,97419 Kartenpixel. Das prüft den Start auf einem Rechner. Die Zieleinfahrt mit zwölf menschlichen Plätzen wurde in der Simulation bei 200 cc ohne Items mit drei Vierergruppen auf 40 Kursen in beiden Richtungen geprüft. Ein Lauf mit zwölf physischen Clients steht aus. Alle 104 automatisierten Tests, 192 kurzen GP-Vergleiche samt Mirror und die Erzeugung der 593 Bildpaare liefen erneut durch.
+
+**Windows-Prüfung nach der Korrektur von Rückstoß und Itemkollision.** Die Version 1.20.0.0 enthält alle sieben geprüften Dateien bytegenau. Die Anleitung stimmt mit der Projektdatei überein. Die EXE blieb während der vier Läufe unverändert. Zwei lokale Clients mit sechs KI-Gegnern erhielten beim normalen Start 129 gemeinsame Meldungen in Classic und 131 in Horizons. Bei je 24 ROM-Stichproben betrug das Maximum 0,00018 Kartenpixel. Beim gemeinsamen Startschub waren es 129 bzw. 127 Meldungen und bei 25 bzw. 24 Stichproben maximal 0,54691 bzw. 1,90995 Kartenpixel. Das prüft den Start auf einem Rechner. Die Itemkollision wurde in der gemeinsamen Simulation geprüft. Alle 103 automatisierten Tests, 192 kurzen GP-Vergleiche samt Mirror und die Erzeugung der 563 Bildpaare liefen erneut durch.
+
+**Windows-Prüfung der GP-Folgetreffer.** Nach dem Build stimmen Version, Anleitung sowie die eingebetteten Dateien für Rennen, Projektion, Items, KI-Angriffe, Regeln, Physik und Strecke bytegenau mit dem Projekt überein. Die Prüfsumme der EXE blieb unverändert. Zwei lokale Clients und sechs Gegner lieferten bei normalem Start 129 gemeinsame Meldungen in Classic und 131 in Horizons. Bei 25 bzw. 26 ROM-Stichproben betrug das Maximum jeweils 0,00018 Kartenpixel. Mit gleichzeitigem Startschub stimmten 131 bzw. 130 Meldungen zwischen den Clients überein. Das Maximum gegenüber der ROM betrug in je 24 Stichproben 0,46869 bzw. 1,84616 Kartenpixel. Diese Prüfung erfasst den GP-Start auf einem Rechner. Die späteren Folgetreffer sind über die Simulation geprüft. Alle 103 automatisierten Tests, 192 kurzen GP-Vergleiche mit Mirror und die erneute Erzeugung der 563 Bildpaare liefen durch. Die Bildabweichungen bleiben bestehen.
+
+**Windows-Prüfung der GP-Kontakte.** Die Version 1.20.0.0 stimmt mit `app/package.json` überein. Nach dem Build waren die fünf Dateien für Rennen, Projektion, Items, Physik und Strecke bytegenau in der EXE enthalten. Die beiden Exemplare der Anleitung und die Prüfsumme der EXE vor und nach den Tests stimmen überein. [Zwei lokale Clients](../tests/kart95-browser.cjs) mit je sechs KI-Gegnern wurden mit `KART_CONTACT=1`, `KART_GP=1` und je Paket mit `KART_BOTH_BOOST=0` und `1` geprüft. Ohne gemeinsamen Schub stimmten 129 Meldungen für Classic und 132 für Horizons überein. Der größte Fehler gegenüber der ROM betrug in 24 bzw. 25 Stichproben 0,00018 Kartenpixel. Mit gemeinsamem Schub stimmten 127 bzw. 130 Meldungen überein. Die Maxima der je 24 Stichproben waren 0,46869 bzw. 1,84616 Kartenpixel. Die Messung gilt für den Start auf einem Windows-PC. Ein vollständiges Rennen über mehrere physische Rechner bleibt offen.
 
 Beim Build mit KI-Angriffen stimmen die Dateiversion und die Anleitung. Zwei lokale Clients bestätigten beim normalen GP-Start 130 gemeinsame Meldungen für Classic und 131 für Horizons. In je 25 Stichproben lag die größte Positionsabweichung bei 0,00018 Kartenpixeln. Bei gleichzeitigem Startschub stimmten je 128 Meldungen überein. Das Maximum der je 24 Stichproben lag bei 0,39059 und 1,84616 Kartenpixeln. Diese kurzen Läufe prüfen den Start und die Synchronität auf einem Windows-PC. Die KI-Angriffe später im Rennen sind davon nicht erfasst.
 

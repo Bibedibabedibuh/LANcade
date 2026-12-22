@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="report.css">
+<link rel="stylesheet" href="battle-ui.css">
 <script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="castle">
@@ -15,7 +16,7 @@
  <header><h1>Castle <span>Carnage</span><sup>2.0</sup></h1></header>
  <div id="hall">
   <section class="frame">
-   <div class="spread"><h2 class="lc-heading">Held wählen</h2><button id="nickProfile" hidden aria-haspopup="dialog" translate="no"></button></div>
+   <div class="spread"><h2 class="lc-heading">Held wählen</h2><button id="editSymbols" aria-haspopup="dialog">Symbole</button><button id="nickProfile" hidden aria-haspopup="dialog" translate="no"></button></div>
    <div id="roster"></div><div id="identity"></div><div id="guide"></div>
   </section>
   <section class="frame options">
@@ -42,6 +43,9 @@
 </dialog>
 </main>
 <div id="result" hidden></div>
+<div id="battleEnd" role="status" hidden>
+ <div class="endRibbon"><i aria-hidden="true"></i><strong></strong><small></small></div>
+</div>
 <dialog id="decision" aria-labelledby="outcome" aria-describedby="decisionNote">
  <strong>Castle Carnage</strong>
  <h2 id="outcome"></h2>
@@ -51,9 +55,24 @@
   <button id="discard">Partie verwerfen</button>
  </div>
 </dialog>
+<dialog id="symbolEditor" aria-label="Symbolbelegung"><div id="symbolHost"></div></dialog>
 <dialog id="mapPreview" aria-labelledby="mapName">
- <div class="spread"><h3 id="mapName"></h3><button id="closeMap">Schließen</button></div>
+ <div class="spread"><h3 id="mapName"></h3><button id="galleryToggle" aria-controls="gallery" aria-expanded="false">Grafikgalerie</button><button id="closeMap">Schließen</button></div>
  <canvas id="largeMap"></canvas>
+ <section id="gallery" hidden>
+  <select id="spriteChoice" aria-label="Grafiksatz"></select>
+  <div id="spriteStage">
+   <canvas id="spriteFrame" width="256" height="256"></canvas>
+   <div id="symbolCaption" aria-live="polite" hidden></div>
+  </div>
+  <div id="symbolGrid" role="group" aria-label="Symbole nach Galerienummer" hidden></div>
+  <div class="frameControls">
+   <button id="spritePrev" aria-label="Vorheriges Bild">‹</button>
+   <input id="spriteIndex" type="range" min="1" value="1" aria-label="Einzelbild">
+   <output id="spriteCount" for="spriteIndex"></output>
+   <button id="spriteNext" aria-label="Nächstes Bild">›</button>
+  </div>
+ </section>
 </dialog>
 <div id="toast" hidden></div>
 <div id="tool" hidden></div>

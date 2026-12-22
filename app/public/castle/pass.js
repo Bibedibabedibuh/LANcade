@@ -23,9 +23,12 @@ export function passMap(land){
   relief[i]=height|(ramp?8:0)|(ford?16:0)|((noise<-.95?6:4)<<5)
  }
  const shrine={...point(26,42.5),radius:146,rate:.02}
+ // One shared footprint for the rendered deck and the half-tile walking grid.
+ const bridge={x:26*32,y:55*32,halfWidth:80,halfLength:80}
  function blocked(x,y){
   // Sample the same half-tile on either side, also at exact tile corners.
   x=Math.min(x,cols*2-x)
+  if(Math.abs(y*16-bridge.y)<=48&&Math.abs(x*16-bridge.x)<=176&&Math.abs(x*16-bridge.x)>=bridge.halfWidth)return true
   if(Math.abs(x*16-shrine.x)<=32&&Math.abs(y*16-shrine.y)<=32)return true
   if(x<=0||y<=0||x>=cols*2||y>=rows*2)return true
   const k=Math.floor(y/2)*stride+Math.floor(x/2)
@@ -35,8 +38,8 @@ export function passMap(land){
   }
   return false
  }
- return {land,W:cols*32,H:rows*32,relief,canopy,blocked,shrine,end:ascent.at(-1),
+ return {land,W:cols*32,H:rows*32,relief,canopy,blocked,shrine,bridge,end:ascent.at(-1),
   paths:lanes.map(l=>l.concat(ascent)),roads:[...lanes.map(l=>l.concat(ascent[0])),ascent],
   directions:['Nordwest','Nordost'],perAlly:.58,
-  guide:'Zwei Nordpässe führen zur Furt. Der Schrein davor heilt nahe Helden. Hinter der Engstelle teilt sich der Weg um das Hochplateau. Beide Gruppen kommen über die Südrampe zur Burg.'}
+  guide:'Zwei Nordpässe führen zur Brücke. Der Schrein davor heilt nahe Helden. Nur Flieger können das Wasser abseits der Brücke überqueren. Beide Gruppen kommen über die Südrampe zur Burg.'}
 }

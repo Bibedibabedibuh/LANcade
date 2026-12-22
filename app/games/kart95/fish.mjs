@@ -10,7 +10,14 @@ function drift(s,distance){
   return (v&1?1:-1)*(v>>1)
 }
 
-export function makeSchool(road){
+// Time Trial $0038 = 337, first controllable field. Coordinates relative
+// to the sector's four anchors, in 1/256 map pixels. Both courses of
+// each pack share this phase. Older menu captures start 41-55 ticks later.
+const green=[
+  {seed:29844,offsets:[[5134,-3556,-16,40,10,141],[-7262,-3319,-63,-49,0,-240],[-515,-4820,2764,62,-1,-30],[-3352,-2713,2489,0,-1,-103]]},
+  {seed:5653,offsets:[[4645,-2997,363,54,-30,-107],[-4226,-3035,2586,4,-38,-82],[3728,3655,170,-38,-12,-81],[1225,-8666,1887,0,-35,-106]]}
+]
+export function makeSchool(road,trial=false){
   const data=road.art.fish
   if(!data)return
   const groups=[]
@@ -18,11 +25,18 @@ export function makeSchool(road){
     const anchors=road.art.obstacles.slice(i,i+4).map(([x,y])=>[x*8+4,y*8+4])
     if(anchors.length===4)groups.push(anchors)
   }
+  if(trial){
+    const {seed,offsets}=green[road.art.key.startsWith('horizons/')?1:0]
+    const objects=offsets.map(([x,y,z,dx,dy,dz],i)=>({
+      x:groups[0][i][0]*256+x,y:groups[0][i][1]*256+y,z,dx,dy,dz
+    }))
+    return {seed,sector:data.sector,groups,cuts:data.cuts,objects}
+  }
   return {seed:data.seed,sector:data.sector,groups,cuts:data.cuts,
     objects:data.initial.map(([x,y,z,dx,dy,dz])=>({x,y,z,dx,dy,dz}))}
 }
 
-function advance(s){
+export function advanceSchool(s){
   const anchors=s.groups[s.sector]||s.groups[0]
   for(const i of [0,3,2,1]){
     const o=s.objects[i]
@@ -73,7 +87,7 @@ export function updateSchools(r){
   r.schools=schools
   r.fish=schools.get(r.players[0].sector)
   for(const [k,active] of schools){
-    if(r.tick>0)advance(active)
+    if(r.tick>0)advanceSchool(active)
     r.swimmers[k]=active.objects.map(o=>({
       x:(o.x/256-512)*.4,
       y:(o.y/256-512)*.4*flip,

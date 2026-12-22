@@ -1,0 +1,25 @@
+#match #actions button[data-cmd="open hero"]{position:relative;border-radius:0;text-transform:none}
+#actions .levelBadge{position:absolute;top:2px;right:2px;min-width:1.55em;padding:0 .22em;line-height:1.4;background:#821e12;border:1px solid #ffc44d;box-shadow:0 1px 3px #000;color:#fff4ab;font:bold 14px/1.26 Georgia}
+#match #actions button:has(.levelBadge){border-color:#ffda74 #835429 #835429 #ffda74}
+#match #hud #actions :is([data-cmd=upgrade],[data-cmd=sell]) .ability{width:clamp(23px,3.8vh,38px);margin:0 .16em}
+#match :is(.ability,.resource,.nativeFace):has(.sector){position:relative}
+#match i>.sector{--remaining:360deg;display:grid;place-items:center;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:100%;aspect-ratio:1;border-radius:50%;background:conic-gradient(#020515ed var(--remaining),#06081533 0);box-shadow:0 0 0 1px #e5bf70,inset 0 0 4px #000;color:white;font:700 clamp(12px,1.8vh,19px)/1 "Segoe UI";font-style:normal;text-shadow:0 1px 2px black,1px 0 2px black,-1px 0 2px black}
+#match #panel button:disabled:has(.sector){opacity:.93}
+#match #hud #actions .casts button .ability:has(.sector){filter:none}
+#match .spellWait{color:#ffdc89}
+#battleEnd{position:fixed;inset:0;pointer-events:none;z-index:90;--bright:#fff2b0;--accent:#f4ae38;--cloth:#143873;display:grid;place-items:center;background:radial-gradient(ellipse,#060a1508 15%,#070917ab 92%);animation:endShade .6s both}
+#battleEnd[data-result=lost]{--bright:#ffd5ab;--accent:#ed6639;--cloth:#731d1a}
+#battleEnd[data-result=watch]{--accent:#75e8df;--cloth:#125058}
+#battleEnd .endRibbon{position:relative;display:grid;place-items:center;width:100%;padding:5vh 0;background:linear-gradient(90deg,transparent,var(--cloth) 30%,#100e16 52%,var(--cloth) 70%,transparent),linear-gradient(transparent,#070710d9,transparent);animation:bannerIn .64s cubic-bezier(.15,.83,.3,1.18) both}
+.endRibbon:before,.endRibbon:after{content:"";position:absolute;inset:3px 4% auto;height:3px;background:linear-gradient(90deg,transparent,var(--accent),#fff6cb,var(--accent),transparent);animation:bannerIn 1.1s ease-out}
+.endRibbon:after{top:auto;bottom:3px}
+#battleEnd strong{font:800 clamp(44px,9vw,140px)/1.1 Grenze,Georgia,serif;text-transform:uppercase;letter-spacing:.04em;color:var(--bright);text-shadow:0 4px #351708,0 6px 12px black,0 0 32px var(--accent);animation:titleIn .72s .1s both}
+#battleEnd small{font:600 clamp(14px,2.1vw,27px) Grenze,Georgia,serif;color:#fff4dc;text-shadow:0 2px 3px #000;animation:endShade .7s .52s both}
+.endRibbon i{width:clamp(78px,11vw,138px);aspect-ratio:46/38;background:url(art/crests.png) 0% 57.142857%/500% 800%;image-rendering:pixelated;mix-blend-mode:screen;filter:drop-shadow(0 0 10px var(--accent));animation:crestFloat 1.6s ease-in-out infinite alternate}
+#battleEnd[data-result=won] i{background-position:25% 0}
+#battleEnd[data-result=lost] i{background-position:75% 100%}
+@keyframes bannerIn{from{transform:scaleX(.15);opacity:0}}
+@keyframes titleIn{from{opacity:0;transform:scale(1.7)}}
+@keyframes endShade{from{opacity:0}}
+@keyframes crestFloat{to{transform:translateY(-8px);filter:drop-shadow(0 0 24px var(--accent))}}
+@media(prefers-reduced-motion:reduce){#battleEnd,#battleEnd *,#battleEnd .endRibbon,#battleEnd strong,#battleEnd small,.endRibbon:before,.endRibbon:after{animation:none}}

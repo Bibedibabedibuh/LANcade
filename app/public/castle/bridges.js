@@ -50,6 +50,25 @@ function timber(a,b,len){
 
 export function bridgeTiles(map,grid){
  const cells=new Map()
+ if(map.bridge){
+  const {x,y,halfWidth:w,halfLength:h}=map.bridge
+  for(let row=Math.floor((y-h)/SIZE);row<(y+h)/SIZE;row++)for(let col=Math.floor((x-w)/SIZE);col<(x+w)/SIZE;col++){
+   const cv=document.createElement('canvas')
+   cv.width=cv.height=SIZE
+   const ctx=cv.getContext('2d')
+   for(let j=0;j<SIZE;j++)for(let i=0;i<SIZE;i++){
+    const a=row*SIZE+j-y+h,b=col*SIZE+i-x
+    if(a<0||a>=2*h||b< -w||b>=w)continue
+    const side=Math.min(b+w,w-1-b)
+    const across=side<13?39-side:b%24
+    ctx.fillStyle=timber(a,across,2*h)
+    if(side>12&&a>10&&a<2*h-11&&((b+96+Math.floor(a/8)*24)%56===0))ctx.fillStyle='#522d14'
+    ctx.fillRect(i,j,1,1)
+   }
+   cells.set(row*grid.cols+col,ctx)
+  }
+  return cells
+ }
  for(const points of crossings(map,grid)){
   const start=points[0],end=points.at(-1),dx=end.x-start.x,dy=end.y-start.y
   const length=Math.hypot(dx,dy),u=dx/length,v=dy/length

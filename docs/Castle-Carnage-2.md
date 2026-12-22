@@ -2,7 +2,7 @@
 
 ## Verteidigung am Felsenpass
 
-Jede Partie findet auf **Felsenpass** statt. Pro Burg gibt es eine eigene Arena mit identischen Wegen. Zwei Kolonnen treffen an der Furt zusammen, umgehen das Hochplateau und steigen von Süden zur Burg auf. An der Furt erreicht ein Flächenzauber beide Kolonnen. Auf der Südrampe könnt ihr Ausreißer aufhalten. Die Karte ist ein eigener Entwurf nach der räumlichen Logik von [MT 1.93](Castle-Carnage-MT-193.md).
+Jede Partie findet auf **Felsenpass** statt. Pro Burg gibt es eine eigene Arena mit identischen Wegen. Zwei Kolonnen treffen an der Brücke zusammen, umgehen das Hochplateau und steigen von Süden zur Burg auf. An der Brücke erreicht ein Flächenzauber beide Kolonnen. Auf der Südrampe könnt ihr Ausreißer aufhalten. Die Karte ist ein eigener Entwurf nach der räumlichen Logik von [MT 1.93](Castle-Carnage-MT-193.md).
 
 Die Standardpartie umfasst **30 Wellen in 25 Minuten** zuzüglich Vorbereitung und Restkampf. Auf Normal sollten Teams ihre Rollen verteilen. Plant für Flieger Fernangriffe ein, unterbrecht gegnerische Zauber und stimmt eure Forschung auf die nächsten Wellen ab. Türme sichern einzelne Zugänge. Die KI hält beim Bau Laufwege frei und kauft in Kampfpausen ein.
 
@@ -14,11 +14,40 @@ Die Spielleitung entscheidet vor dem Start über **Torregel** und **Endphase**.
 | Endgegner | Jede noch stehende Burg bekommt einen zusätzlichen Belagerungsfürsten. |
 | Endlosstrom | Alle 50 Sekunden beginnt eine stärkere Welle. Im Wettbewerb gewinnt die letzte stehende Burg. Im Koop geht es um die höchste erreichte Welle. |
 
-Im Wettbewerb endet die Partie auch vorzeitig, sobald nur eine Burg übrig ist.
+Bei einer festen Wellenzahl endet die Partie im Wettbewerb, sobald nur eine Burg übrig ist.
+
+**Schlachtfeld → Wellen → Endlos** setzt die Endphase aus. Alle Burgen spielen bis zu ihrem Fall. Die Partie endet erst mit der letzten Burg, auch wenn bereits alle anderen Teams ausgeschieden sind. Helden können weiterhin zurückkehren. Die Gegner erhalten nach Welle 30 den zusätzlichen Druck des Endlosstroms. In der Konkurrenz entscheidet die Überlebenszeit der Burg vor den Punkten. An einer gemeinsamen Burg bleibt die Einzelwertung der Helden erhalten.
+
+### Gegner des 30-Wellen-Zyklus
+
+Die zusätzlichen Modelle verwenden die Kampfrollen ihrer jeweiligen Welle. Die Balliste feuert gewöhnliche Bolzen gegen Einheiten und Flammenbolzen gegen die Burg. Als Boss oder Elite verwendet sie durchgehend Flammenbolzen. Beide treffen nach ihrer Flugzeit. Gifttürme und die Giftfalle zeigen beim Treffer eine violette Giftwolke.
+
+| Welle | Gegner | Welle | Gegner |
+| ---: | --- | ---: | --- |
+| 5 | Ogermagier | 17 | Axtwerfer |
+| 7 | Berserker | 19 | Axtkrieger |
+| 11 | Gnoll | 20 | Eisenoger |
+| 14 | Skorpion aus Boar als Lebensbote | 22 | Klingenkrieger |
+| 15 | Feuermagier | 27 | Balliste |
+| 16 | Knochenrufer | 30 | Doppelkopfoger |
+
+Die Wellenbezeichnungen stehen für Gegnertypen. Nur wenn die Spielleitung für die jeweilige Welle einen Boss vorgesehen hat, führt ein benannter Gegner die Gruppe an.
+
+| Welle | Gegnertyp | Boss |
+| ---: | --- | --- |
+| 11 | Gnoll | Risszahn |
+| 16 | Knochenrufer | Veyr Aschenmund |
+| 17 | Axtwerfer | Siv Dornwurf |
+| 19 | Axtkrieger | Rauk Rotbeil |
+| 20 | Eisenoger | Dask Eisenhaut |
+| 22 | Klingenkrieger | Keld Beilhand |
+| 30 | Doppelkopfoger | Vorr Zwiegrimm |
+
+Der Zyklus wiederholt sich ab Welle 31. Gegnerstärke und Bossabstand richten sich weiterhin nach der tatsächlichen Wellennummer.
 
 ## Ton und Musik
 
-**Ton an** und **Ton aus** gelten für die Aufstellung, die Partie und die Auswertung auf deinem Gerät. Nach dem ersten Klick oder Tastendruck beginnt die Musik. Die neun Klassen antworten auf Auswahl und Befehle mit englischen Stimmen. Wer denselben Helden mehrmals kurz hintereinander auswählt, hört zusätzliche Sprüche.
+**Ton an** und **Ton aus** gelten für die Aufstellung, die Partie und die Auswertung auf deinem Gerät. Nach dem ersten Klick oder Tastendruck beginnt die Musik. Die neun Klassen antworten auf Auswahl und Befehle mit deutschen Stimmen. Wer denselben Helden mehrmals kurz hintereinander auswählt, hört zusätzliche Sprüche.
 
 Bau und Kampf sind aus der Blickrichtung der Kamera zu hören. Bei Pfeilen, Feuerbällen und Geschossen erklingen Abschuss und Einschlag getrennt. Warnungen vor Angriffen auf die Burg hörst du auch, wenn du gerade am Portal kämpfst. Dein Held behält ein automatisch gewähltes Ziel in Reichweite, bis es fällt, verschwindet oder du einen anderen Befehl gibst.
 
@@ -30,14 +59,14 @@ Die Umsetzung orientiert sich am [untersuchten Tidewater-Stand](https://github.c
 
 - Die [Geländelogik](https://github.com/nlwstein/tidewater/blob/d759f5586e87f07aa13b7b18b1d42649786dc030/crates/editor/src/terrain.rs) beschreibt die Kanten der CV4-Gruppen. `tools/castle-art.cjs` liest aus den vier Kanten die Eckwerte und ermittelt passende Varianten. Die 32-Pixel-Kacheln teilen sich die Eckwerte mit ihren Nachbarn, auch an Flussufern und nach dem Bau.
 - [Bewegung](https://github.com/nlwstein/tidewater/blob/d759f5586e87f07aa13b7b18b1d42649786dc030/crates/sim/src/movement.rs) und [Zielwahl](https://github.com/nlwstein/tidewater/blob/d759f5586e87f07aa13b7b18b1d42649786dc030/crates/sim/src/battle.rs) dienen als Vorbild für die Schrittfolgen und den Zielfokus. Die Clients stimmen Angriffsposen, Geschosse und [Kampftöne](https://github.com/nlwstein/tidewater/blob/d759f5586e87f07aa13b7b18b1d42649786dc030/crates/client/src/sound.rs) aufeinander ab.
-- `node tools/castle-audio.mjs` übernimmt die ausgewählten WAV-Dateien unverändert aus dem lokalen Export von `War2Dat.mpq` unter `out/War2BNE/Audio`. Die Zuordnung steht in `app/public/castle/samples.js`.
+- `node tools/castle-audio.mjs` übernimmt die ausgewählten WAV-Dateien unverändert aus dem lokalen Export von `War2Dat.mpq` unter `out/War2BNE/Audio`. Für die deutsche Fassung gib als zweites Verzeichnis den entpackten Ordner `Deutsche Sounds (Only)/Data` an. Zum Beispiel übernimmt `node tools/castle-audio.mjs out/War2BNE/Audio "out/Deutsche Sounds (Only)/Data"` die deutschen Aufnahmen und ergänzt die drei fehlenden Effekte aus dem Basispaket. Die Zuordnung steht in `app/public/castle/samples.js`.
 - Die [Musiksteuerung](https://github.com/nlwstein/tidewater/blob/d759f5586e87f07aa13b7b18b1d42649786dc030/crates/client/src/music.rs) trennt Vorbereitung, Schlacht und Abschluss. Für die 19 bereitgestellten MIDI-Dateien erzeugt `tools/castle-music.mjs` mit SpessaSynth Core, General MIDI und FFmpeg lokale Ogg-Vorbis-Dateien. Die Instrumentierung kann von der CD-Fassung abweichen. Zum Spielen sind weder diese Werkzeuge noch ein Internetzugang nötig.
 
 ## Erste Partie am Felsenpass
 
 1. Öffne in LANcade **Castle Carnage → Schlachtfeld**. Wähle eine Landschaft und die Torregel. Für eine erste Partie empfehlen sich zehn Wellen auf Normal mit 15 Sekunden Vorbereitung.
 2. **Jeder für sich** ist voreingestellt. Jeder Spieler verteidigt eine eigene Burg. Spielst du allein, füge unter **Aufstellung** eine KI hinzu oder wähle **Gemeinsame Burg**. Für mehrere Teams wähle **Teamkampf**.
-3. Sichert beide Nordpässe oder verteidigt gemeinsam die Furt. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden.
+3. Sichert beide Nordpässe oder verteidigt gemeinsam die Brücke. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden. Verdient mit euren Helden die ersten 20 Gold und startet mit **B** den Wiederaufbau.
 4. Wähle deinen Helden per Linksklick oder **F1** und öffne mit **B** das Baumenü. **Umschalt + Klick** auf einen Turm behält den Bauplan für mehrere Standorte. Rechtsklick oder Esc beendet den Mehrfachbau. Die Schmiede verbessert Türme, die Akademie erhöht Attribute. Im **Burghof** könnt ihr Händler, Schmiede und Akademie je einmal pro Team bauen. Der goldene Kreis reicht fünf Baufelder vom Schloss aus. Die Mitte eines freien Feldes muss darin liegen. Wege, Klippen und die unmittelbare Schlossfläche bleiben gesperrt. Die Bestellung reserviert das Gebäude, bis es fertig ist. Abbruch oder Verkauf geben den Bauplan wieder frei.
 
 Über **Held wählen** öffnest du mit deinem Nickname das LANcade-Profil. Der Name steht auch über dem Helden. Beim unveränderten lokalen Standardnamen „Host“ steht dort für dich „Du“. Über **Nickname festlegen** kannst du ihn ändern.
@@ -50,11 +79,12 @@ Bei **Durchbruch** kostet ein Gegner am Tor sofort 120 Burgleben, ein Elitegegne
 
 ## Gemeinsamer Schlossausbau
 
-Klicke auf das Schloss oder oben links auf die Burganzeige. Nach den genannten Wellen kannst du den Ausbau für das ganze Team starten. Der Spieler, der ihn startet, bezahlt einmalig aus seinem Goldvorrat. Das Bautempo verändert die Dauer. Ein lebender Held kann den Ausbau aus jeder Entfernung starten. Er behält seinen bisherigen Befehl. Der Ausbau geht auch nach seinem Tod weiter. Reine KI-Teams starten den Ausbau automatisch.
+Klicke auf das Schloss oder oben links auf die Burganzeige. Nach den genannten Wellen kannst du den Ausbau für das ganze Team starten. Der Spieler, der ihn startet, bezahlt einmalig aus seinem Goldvorrat. Das Bautempo verändert die Dauer. Ein lebender Held kann den Ausbau aus jeder Entfernung starten. Er behält seinen bisherigen Befehl. Der Ausbau geht auch nach seinem Tod weiter. Reine KI-Teams starten den Ausbau automatisch. Nach jeder abgeschlossenen Stufe vergehen 30 Sekunden bis zum nächsten Ausbau. Das Kreissegment im Symbol zeigt die Restzeit.
 
 | Stufe | Frühester Start | Dauer bei 100 % | Neue Baupläne |
 |---|---|---|---|
-| 1 · Vorposten | Spielbeginn | – | Wachturm und Kanonenturm |
+| 0 · Ruine | Spielbeginn, 460 Startgold pro Held | – | Noch kein Gebäudebau |
+| 1 · Vorposten | 480 Gold | 12 s | Wachturm und Kanonenturm |
 | 2 · Burg | Nach Welle 1, 260 Gold | 60 s | Eisturm, Wachauge bei Kriegsnebel, Goldmine, Händler, Spellbringer im Wettkampf und Turmausbau auf Stufe 2 |
 | 3 · Festung | Nach Welle 2, 520 Gold | 90 s | Flugabwehr, Heiligtum, Manabrunnen, Schmiede und Giftturm mit Mechanik |
 | 4 · Zitadelle | Nach Welle 5, 950 Gold | 120 s | Bastion, Kriegsbanner, Akademie, Blitzturm mit Mechanik und Magierturm mit Runenkunde |
@@ -74,7 +104,7 @@ Ab der Festung gibt es Mechanik und Stahlspitzen. Die Zitadelle öffnet die übr
 | Optik | 140 | 30 s | Stahlspitzen |
 | Getriebe | 170 | 30 s | Stahlspitzen |
 
-Die **Akademie** erforscht jeweils ein Heldenattribut in sechs Sekunden. Das **Heiligtum** heilt automatisch um 7 LP pro Sekunde und Stufe. Der **Manabrunnen** spendet 4 MP pro Sekunde und Stufe. Im grünen oder blauen Wirkungsbereich zählt jeweils die stärkste Aura desselben Typs. Beide Gebäude lassen sich direkt ausbauen.
+Die **Akademie** erforscht jeweils ein Heldenattribut in sechs Sekunden. Das **Heiligtum** heilt automatisch um 7 LP pro Sekunde und Stufe. Der **Manabrunnen** spendet 4 MP pro Sekunde und Stufe. Im grünen oder blauen Wirkungsbereich zählt jeweils die stärkste Aura desselben Typs. Beide Gebäude lassen sich direkt ausbauen. Am Helden steigen grüne Partikel für die Heilung und blaue für die Manaregeneration auf. Überlappen sich die Bereiche, siehst du beide Farben.
 
 Pro Held ist eine **Goldmine** möglich. Für 180 Gold liefert sie bei normalem Ertrag 2 Gold pro Sekunde. Die vier Ausbauschritte kosten 200, 340, 540 und 800 Gold und steigern den Ertrag auf 3, 5, 8 und 12 Gold pro Sekunde. Die Burg erlaubt Stufe 2, die Festung Stufe 3 und die Zitadelle Stufen 4 und 5. Während des Baus, des Ausbaus und nach dem Tod des Besitzers bis zur Wiederbelebung ruht die Förderung.
 
@@ -88,7 +118,7 @@ Gebäude und Begleiter tragen die Farbe ihres Besitzers. Begleiter greifen nur G
 
 ### Wege und Hindernisse
 
-Helden, Begleiter und Bodengegner umgehen Bäume, Fels, Gerüste, Gebäude und die Burg. Den Fluss überqueren sie an der Furt. Bei einem blockierten Ziel sucht der Held einen erreichbaren Platz in der Nähe. Entsteht unterwegs ein neues Gebäude, berechnet der Server den Weg neu. Wird ein Bauplatz inzwischen von einer anderen Bodeneinheit belegt oder ist der Arbeitsbereich unzugänglich, entfällt der Auftrag und der Held erhält sein Gold zurück.
+Helden, Begleiter und Bodengegner umgehen Bäume, Fels, Gerüste, Gebäude und die Burg. Den Fluss überqueren sie auf der breiten Holzbrücke. Nur Flieger können das Wasser direkt überqueren. Helden passen durch den Spalt zwischen direkt benachbarten Gebäuden. Bei einem blockierten Ziel sucht der Held einen erreichbaren Platz in der Nähe. Entsteht unterwegs ein neues Gebäude, berechnet der Server den Weg neu. Wird ein Bauplatz inzwischen von einer anderen Bodeneinheit belegt oder ist der Arbeitsbereich unzugänglich, entfällt der Auftrag und der Held erhält sein Gold zurück.
 
 Einheiten können kurzen Gegenverkehr abwarten oder seitlich ausweichen. Flieger überqueren das Gelände und Bodeneinheiten, halten aber Abstand zu anderen Fliegern.
 
@@ -175,6 +205,8 @@ Unter **F2 → Maus** wählst du die Geschwindigkeit für das Randscrollen oder 
 
 Die Windows-App hält die Maus standardmäßig während der Partie im Fenster. **Im Spielraum** schließt die Vorbereitung und Auswertung ein. Mit **Aus** bleibt die Maus frei. **Esc** gibt sie bis zum nächsten Klick ins Spiel frei. Im Browser funktioniert das Randscrollen ohne Mausbindung. Beide Einstellungen gelten lokal.
 
+Ein Tageslauf dauert 200 Sekunden Spielzeit. Das Tageslicht wechselt über warmes Abendlicht zu einer kühlen Nacht und kehrt über die Morgendämmerung zurück. Beim Pausieren steht der Wechsel still. Die Farben ändern weder Sichtweite noch Manaregeneration.
+
 Wolken werfen wandernde Schatten auf den Boden. Zum Wellenwechsel geht das Wetter innerhalb von 3,2 Sekunden in die nächste Phase über. Im Grünwald folgen auf Regen und Starkregen ein klarer Himmel und Nebel. Schnee fällt ausschließlich im Frostpass. Totengrund und Blutreich wechseln zwischen Nebel, Asche oder Funken, die Glutberge zwischen Funken und Asche. In den Dünenruinen ziehen Staubwolken auf. Alle Landschaften haben klare Phasen. Bei reduzierter Bewegung im Betriebssystem entfallen Wetter und Wolkenschatten.
 
 Alle neun Karten nutzen Kacheln für Boden, Ufer, Wege und Übergänge. Das Spielfeld, die Vorschau und die Minikarte verwenden dasselbe Raster. Die Gegner folgen den eingezeichneten Routen auch zwischen den Kachelgrenzen.
@@ -183,7 +215,7 @@ Alle neun Karten nutzen Kacheln für Boden, Ufer, Wege und Übergänge. Das Spie
 
 Klicke unter **Schlachtfeld** auf die Vorschau, um die Karte zu vergrößern. Pfeile zeigen in der Übersicht die Laufrichtung von den Portalen zum Schloss an. Die sechs Landschaften verwenden dieselben Wege und Bauplätze.
 
-Der Schrein vor der Furt heilt lebende Helden in 146 Einheiten Umkreis um 2 % ihrer maximalen Lebenspunkte pro Sekunde. Links und rechts der Südrampe könnt ihr Türme spiegelgleich bauen.
+Der Runenstein mit den grün leuchtenden Zeichen ist der Heilungsschrein. Er steht vor der Brücke und heilt lebende Helden in 146 Einheiten Umkreis um 2 % ihrer maximalen Lebenspunkte pro Sekunde. Im Radius leuchtet dein Held grün und Lichtpartikel steigen an ihm auf. Links und rechts der Südrampe könnt ihr Türme spiegelgleich bauen.
 
 Die Schrittfolge der Helden, Gegner und Begleiter folgt ihrer Bewegung. Auch Flügelschläge, Zauber und Angriffe sind animiert. Turmsockel bleiben an ihrem Bauplatz. Geschütze richten sich zum Ziel aus und federn beim Schuss zurück. Magische Türme leuchten beim Auslösen auf.
 
@@ -253,7 +285,7 @@ Der [Vergleich mit der gelieferten ENFOS-Karte](Castle-Carnage-TSUV.md) erläute
 
 Mit dem Auge links neben jedem Namen in der Rangliste wechselst du zur Ansicht des jeweiligen Spielers. Ein Rahmen in seiner Spielerfarbe umgibt das Spielfeld, bis du zur eigenen Ansicht zurückkehrst. Du kannst die Kamera frei bewegen. Dabei siehst du die Sicht seines Teams samt Kriegsnebel. Spielbefehle sind währenddessen gesperrt, die Schlacht läuft weiter. Mit **F1** oder **Eigene Ansicht** kehrst du zurück.
 
-Im Wettkampf baut ihr ab Schlossstufe 2 für 190 Gold einmal pro Burg den **Spellbringer** im Burghof. Nach Fertigstellung verfügt er über 100 Mana und regeneriert zwei pro Sekunde bis zum Maximum von 300. Alle Helden der Burg nutzen diesen Vorrat. Zauber kosten weder Gold noch Heldenmana. Blutrausch beschleunigt die Horde, Bann halbiert das Feuertempo der Türme, Finsternis verkürzt die Angriffsreichweite und stoppt die Manaregeneration. Die Höllenpforte bringt nach vier Sekunden drei Elitegegner. Läuterung entfernt aktive Flüche und schließt offene Portale. Runenschutz blockiert neue Flüche zwölf Sekunden lang. Die Abklingzeiten betragen pro Held 30 Sekunden für Angriffe und separat 25 Sekunden für Gegenzauber.
+Im Wettkampf baut ihr ab Schlossstufe 2 für 190 Gold einmal pro Burg den **Spellbringer** im Burghof. Nach Fertigstellung verfügt er über 100 Mana und regeneriert zwei pro Sekunde bis zum Maximum von 300. Alle Helden der Burg nutzen diesen Vorrat. Zauber kosten weder Gold noch Heldenmana. Blutrausch beschleunigt die Horde, Bann halbiert das Feuertempo der Türme, Finsternis verkürzt die Angriffsreichweite und stoppt die Manaregeneration. Die Höllenpforte bringt nach vier Sekunden drei Elitegegner. Läuterung entfernt aktive Flüche und schließt offene Portale. Runenschutz blockiert neue Flüche zwölf Sekunden lang. Die Abklingzeiten betragen pro Held 30 Sekunden für Angriffe und separat 25 Sekunden für Gegenzauber. Nach jedem erfolgreichen Zauber ist der Spellbringer für das ganze Team acht Sekunden gesperrt.
 
 Nach einem regulären Sieg oder einer Niederlage bleibt das Schlachtfeld fünf Sekunden sichtbar. Die Spielleitung wählt dann **Auswertung anzeigen** oder **Partie verwerfen**. Erst die Auswertung übermittelt das Ergebnis. Beim Verwerfen gelangt ihr ohne Wertung zur Heldenwahl.
 
@@ -293,3 +325,25 @@ Die leichte KI erreichte am Felsenpass im Median Welle 17. Lebensboten können f
 Die Simulation verwendet die Serverlogik mit 3.000 Burgleben, 30 Wellen, Belagerung, Burgwertung und 100 % für Gold, EP und Bautempo. Mit `node tests/castle-lineups.mjs --suite` laufen die 153 Felsenpass-Partien in bis zu zwölf parallelen Prozessen. Die Ergebnisse früherer Karten bleiben in den [Vergleichsdaten](Castle-Carnage-Balance.csv) und [KI-Kontrollpartien](Castle-Carnage-KI.csv) archiviert.
 
 Der [MT-Vergleich](Castle-Carnage-MT-Vergleich.md) beschreibt Helden und alle 42 Wellen der Vorlage. Der [frühere Vergleich mit Enfo’s](Castle-Carnage-Enfos.md) dokumentiert einen älteren Entwicklungsstand.
+
+### Eigene Symbole
+
+Unter **Alle Bereiche → Neue Motive** siehst du die aktuell verwendeten neuen Bilder. In der Motivauswahl zeigt **Neue Motive** alle 40 Grafiken, auch wenn sie gerade frei sind. B1 und B2 stehen für Ausbau und Verkauf. Die fünf Auren haben einen gemeinsamen Lichtring. Kreuz, Schild, Schwerter, Tropfen und Altar unterscheiden Heiligtum, Bastion, Kriegsbanner, Manabrunnen und Heilungsschrein.
+
+Vor der Partie öffnet **Symbole** neben **Held wählen** die persönliche Belegung. Die 120 Plätze umfassen Porträts, Fähigkeiten einschließlich Rangvarianten, Gegenstände, Forschung, Befehle, Flüche, Gegenzauber, Auren und Statusanzeigen. Mit **2×** vergrößerst du die Bilder. Über die Suche findest du Namen, Motive oder Nummern. **P** kennzeichnet das Grundset, **#** die Galerieauswahl und **T** die Verbrauchsgüter.
+
+Klicke auf eine Zuordnung und wähle eines der 220 Motive. Goldene Punkte zeigen belegte Motive. **Tauschen** zeigt vor der Bestätigung, welche andere Zuordnung wechselt. **Nur freie** zeigt die 100 unbesetzten Motive. Über **Standardmotiv** kannst du eine einzelne Zuordnung wiederherstellen. **Geändert** filtert alle Abweichungen. **Rückgängig** nimmt den letzten Schritt zurück und **Zurücksetzen** stellt die gesamte Standardbelegung wieder her.
+
+Die Auswahl wird lokal für diese Spielansicht gespeichert. Für einen anderen Rechner oder die separate HTML-Übersicht öffnest du **Code übertragen**, kopierst den Code und fügst ihn im Ziel unter **Code übertragen → Code laden** ein. Der Code ersetzt die persönliche Belegung vollständig. Die Offline-Übersicht zeigt die Waldpalette. Sie lässt sich mit `node tools/castle-symbol-editor.mjs` unter `out/Castle-Carnage-Symbole.html` neu erzeugen.
+
+### Grafikpakete und Galerie
+
+Unter **Schlachtfeld → Kartenvorschau → Grafikgalerie → Symbolbibliothek** stehen die 24 ausgewählten Symbole mit ihren ursprünglichen Galerienummern bereit. Ein Klick zeigt das Motiv dreifach vergrößert und nennt seinen Einsatz im Spiel. Alle 54 Heldenfähigkeiten haben eigene Symbole. In der Heldenwahl, der Befehlsleiste und beim Aufstieg erkennst du dieselbe Fähigkeit am selben Motiv. Beim Pionier werden die goldenen Feuerstöße für **Überladung** und die roten für **Raketensalve** ab Rang 3 und 6 jeweils größer. Die Forschungswarteschlange verwendet die Symbole der zugehörigen Forschung. Die Zuordnungen stehen in `app/public/castle/symbols.js`. Mit `node tools/castle-symbols.mjs` lässt sie sich aus der geprüften lokalen Vergleichsgalerie neu erstellen.
+
+In der Schlachtfeld-Konfiguration die Kartenvorschau vergrößern und **Grafikgalerie** öffnen. Die Galerie liest die 56 Grafiksätze aus War2Patch.mpq mit 1.401 Einzelbildern. Die Ansicht zeigt die Originalabfolge. Für den Kampf verwendet das Spiel einheitliche Richtungs- und Trefferphasen. Ritter, Krieger und Waldläufer wechseln ab Stufe 6 ihre Darstellung. Oger und Axtwerfer verwenden als Elite oder Boss ihre zweite Form. Diese Unterschiede verändern keine Kampfwerte. Die Landschaft bestimmt die Porträtpalette. Schiffe und Gebäude ohne passende Funktion auf Felsenpass sind in der Galerie sichtbar.
+
+Für den lokalen Neuaufbau zuerst `python tools/castle-patch.py PFAD_ZUR_MPQ` ausführen. Die Windows-Version von StormLib kann über `--stormlib` angegeben werden. Danach erzeugt `node tools/castle-art.cjs` mit pngjs, dem lokalen Grundspiel-Export unter `out/War2BNE` und den Patchdaten unter `out/castle-patch` die Atlanten.
+
+Die Galerie enthält zusätzlich 23 Sätze aus QoL und Multiplayer. Diamantenmine und Kaserne sowie Paladin, Waldläufer, Danath, Khadgar, Lothar und Uther sind Reserve. Sie erscheinen in der Galerie. Für diese Grafiken gibt es noch keine neue Ressource, Bauoption oder Klasse. Der lokale Import mit `node tools/castle-packs.cjs` prüft die ausgewählten GRP-Daten unter `out/castle-qol/frames` gegen ihre gespeicherten Prüfsummen.
+
+Der [Vergleich der beiden zusätzlichen Grafikpakete](Castle-Carnage-Grafikpakete.md) dokumentiert mögliche Erweiterungen.

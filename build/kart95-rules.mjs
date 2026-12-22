@@ -1,5 +1,5 @@
 // Offline extraction from the same checked sources as kart95-import.mjs.
-import {sources} from './kart95-import.mjs'
+import {sources,graphics,geometry} from './kart95-import.mjs'
 import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
@@ -102,6 +102,11 @@ function opponents(rom){
   })
 }
 assert.deepEqual(opponents(usa),opponents(horizons))
+// $80:AEFC uses all three low bits of the leading kart's lap.
+// Values 5..7 index beyond the five explicit rows at $AF0F.
+const gapLimits=Array.from({length:8},(_,lap)=>Array.from({length:8},(_,rank)=>
+  usa.readUInt16LE(0xaf0f+16*lap+2*rank)))
+assert.deepEqual(bytes(usa,0xaf0f,128),bytes(horizons,0xaf0f,128))
 const avoidance=Array.from({length:32},(_,i)=>usa.readUInt16LE(0x88cd+i*2))
 assert.deepEqual(bytes(usa,0x88cd,64),bytes(horizons,0x88cd,64))
 const bearings=bytes(usa,0x1a010,256)
@@ -111,8 +116,46 @@ for(const [name,at] of Object.entries({roll:0x1b76c,flash:0x1b3e7,ghost:0xe95f,s
   ticks[name]=usa.readUInt16LE(at)
   assert.equal(ticks[name],horizons.readUInt16LE(at))
 }
+// $81:8EB4 selects the tile in $0D2A. $81:B7A9 writes it to
+// the course after a coin pickup. Its material differs by pack.
+function coinSurface(rom){
+  const values=[]
+  for(let id=0;id<20;id++){
+    const {theme,types}=graphics(rom,id)
+    const material=types[rom[0x18bbd+theme]]
+    if(values[theme]!=null)assert.equal(values[theme],material)
+    values[theme]=material
+  }
+  assert.equal(values.filter(Number.isInteger).length,8)
+  return values
+}
+const coinGround={classic:coinSurface(usa),horizons:coinSurface(horizons)}
+// Ghost Valley uses a sliding four-object window, not the fixed
+// groups in the standard object list. $84:DD15 points to each window
+// table and its map-specific lookup by navigation zone.
+function trialObjects(rom){
+  const tables={}
+  for(let id=0;id<20;id++){
+    const slot=rom[0x18b8c+id]
+    if([16,1,8].includes(id)){
+      const start=0x40000+rom.readUInt16LE(0x4dd15+slot)
+      const zones=bytes(rom,0x40000+rom.readUInt16LE(start),geometry(rom,id).targets.length)
+      const points=bytes(rom,start+2,2*(Math.max(...zones)+4))
+      assert(points.every(x=>x<128))
+      tables[id]={zones,points}
+    }else if([2,10,11,14,18].includes(id)){
+      const table=0x40000+rom.readUInt16LE(0x4db83+rom[0x18b73+id])
+      const offset=rom===horizons?0x80219+10*id:0x40000+rom.readUInt16LE(table+slot)
+      const cuts=bytes(rom,offset,5)
+      assert(cuts.includes(255))
+      tables[id]={cuts:cuts.slice(0,cuts.indexOf(255))}
+    }
+  }
+  return tables
+}
+const trialGroups={classic:trialObjects(usa),horizons:trialObjects(horizons)}
 const lines=['// Generated from the supplied US and Horizons images by build/kart95-rules.mjs.']
-for(const [key,data] of Object.entries({engines:engines(usa),opponents:opponents(usa),rivals:rivals(usa),attacks,avoidance,ccOffsets:cc,losses,traction:traction(usa),bearings,ticks,classic:distribution(usa),horizons:distribution(horizons)})){
+for(const [key,data] of Object.entries({engines:engines(usa),opponents:opponents(usa),rivals:rivals(usa),attacks,avoidance,gapLimits,coinGround,ccOffsets:cc,losses,traction:traction(usa),bearings,ticks,trialGroups,classic:distribution(usa),horizons:distribution(horizons)})){
   const json=JSON.stringify(data,null,2).replace(/\[\s*\d+(?:,\s*\d+)*\s*\]/g,s=>s.replace(/\s/g,''))
   lines.push('export const '+key+'='+json)
 }

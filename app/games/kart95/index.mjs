@@ -27,7 +27,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
   function broadcast(){
     if(closed)return
     const state={phase,session,max,hostId:host.id,round,heat,cup,settings:race?.settings||options,report:podium.snapshot(),
-      players:race?.players||roster(),tick:race?.tick,end:race?.end,starMusic:race?.starMusic,objects:race?.objects,broken:race?.road.broken,blockStages:race?.road.blockStages,swimmers:race?.swimmers,
+      players:race?.players||roster(),tick:race?.tick,end:race?.end,starMusic:race?.starMusic,objects:race?.objects,broken:race?.road.broken,blockStages:race?.road.blockStages,swimmers:race?.swimmers,moles:race?.moles?.slots,
       available:race?.pickups.map(i=>i.wait?0:1).join(''),next:!!next}
     const data=JSON.stringify({type:'state',state},(_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*10000)/10000:v)
     broadcastView?.(data)

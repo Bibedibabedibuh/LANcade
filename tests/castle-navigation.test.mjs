@@ -23,7 +23,7 @@ test('Bäume, Fels, Fluss und Burg sperren die tatsächlichen Kacheln in allen s
    if(code>=3&&code<=6)continue
    found.add(code)
    const p={x:i%stride*32,y:Math.floor(i/stride)*32}
-   if(b.map.relief&&code<=2&&!b.map.blocked(p.x/16,p.y/16))assert.ok(nav.free(p)) // Original ford
+   if(b.map.relief&&code<=2&&!b.map.blocked(p.x/16,p.y/16))assert.ok(nav.free(p)) // Brücke
    else assert.ok(!nav.free(p))
   }
   for(const path of b.map.paths)for(let i=1;i<path.length;i++){
@@ -35,6 +35,33 @@ test('Bäume, Fels, Fluss und Burg sperren die tatsächlichen Kacheln in allen s
   }
  }
  assert.deepEqual([...found].sort(),[1,2,7])
+})
+test('Nur Helden können den engen Durchgang zwischen zwei Türmen nutzen',()=>{
+ const {nav,t,h}=setup()
+ t.buildings.push({x:864,y:736,k:0},{x:928,y:736,k:0})
+ nav.refresh()
+ Object.assign(h,{x:896,y:662})
+ const goal={x:896,y:816}
+ assert.ok(!nav.clear(h,goal))
+ assert.ok(!nav.free(t.buildings[0],false,nav.heroMask))
+ for(let i=0;i<30&&h.y<810;i++){
+  nav.begin()
+  nav.walk(h,goal,150)
+  assert.equal(h.x,896)
+ }
+ assert.ok(h.y>=810)
+})
+test('Die breite Brücke ist begehbar, Wasser daneben nur überfliegbar',()=>{
+ for(const land of settings.land[1].keys()){
+  const {nav,b}=setup(1,{layout:defaults.layout,land})
+  const {x,y}=b.map.bridge
+  for(const dx of [-128,-96,-64,0,64,96,128]){
+   const p={x:x+dx,y}
+   assert.equal(nav.free(p),Math.abs(dx)<80)
+   assert.equal(nav.free(p,false,nav.heroMask),Math.abs(dx)<80)
+   assert.ok(nav.free(p,true))
+  }
+ }
 })
 test('Boden versperrt die direkte Strecke, ein Flugziel bleibt über dem Fluss erreichbar',()=>{
  const {nav,b,t}=setup()

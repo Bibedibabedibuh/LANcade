@@ -1,7 +1,14 @@
+import {packs} from './art/packs.js'
 import {cleanAtlas} from './shadows.js'
-import {mountCannons} from './cannon.js'
 export const biome=land=>[0,1,3,2,2,3][land]
 export const art={}
+const combatPacks=packs.filter(row=>['Welle','Effekt'].includes(row[4])).map(([id])=>'packs/'+id)
+const portraits=['portrait','patch/portrait-s_port','patch/portrait-l_port','patch/portrait-x_port']
+export function setPortraitTheme(land){
+ const name=portraits[biome(land)]
+ document.documentElement.style.setProperty('--portraits','url("art/'+name+'.png")')
+ art.portrait=name==='portrait'?art.forestPortraits:art[name]
+}
 // A lowered iron grate covers only the magic surface inside the stone arch.
 function portcullis(){
  const canvas=document.createElement('canvas')
@@ -19,14 +26,20 @@ function portcullis(){
  document.documentElement.style.setProperty('--gate-grate','url('+canvas.toDataURL()+')')
  return canvas
 }
-export const ready=typeof Image==='undefined'?Promise.resolve():Promise.all(['goods-hd','actors','forts','structures','weapons','effects','forest','iceland','swamp','xswamp','faces','portrait'].map(async name=>{
+export const ready=typeof Image==='undefined'?Promise.resolve():Promise.all(['rock','s_rock','x_rock','symbols','crests','goods-hd','actors','forts','structures','weapons','effects','forest','iceland','swamp','xswamp','faces',...portraits,...combatPacks].map(async name=>{
  const img=new Image()
  img.src=new URL('./art/'+name+'.png',import.meta.url)
  await img.decode()
- art[name]=name==='structures'||name==='forts'?cleanAtlas(img):img
+ art[name]=name==='structures'||name==='forts'||name.endsWith('rock')?cleanAtlas(img):img
  if(name==='forts')art.grate=portcullis()
 })).then(()=>{
- mountCannons(art)
+ art.forestPortraits=art.portrait
+ // Use the windowed, unmounted cannon tower in the map and every preview.
+ const bare=art.structures.getContext('2d')
+ for(let i=0;i<4;i++){
+  bare.clearRect(128,256*i,128,128)
+  bare.drawImage(art.structures,128,(8+i)*128,128,128,128,256*i,128,128)
+ }
  // Add a column for the Spellbringer. Its crystal uses the native pixel grid.
  const atlas=document.createElement('canvas'),source=art.structures
  atlas.width=17*128;atlas.height=source.height
@@ -95,6 +108,7 @@ export function structure(c,img,theme,k,x,y,w,scaffold=false,unmounted=false,tin
 }
 export function effect(c,key,frame,x,y,w,flip=false){
  c.save();c.translate(Math.round(x),Math.round(y))
+ if([5,8,9,19].includes(key))c.globalCompositeOperation='lighter'
  if(flip)c.scale(-1,1)
  c.drawImage(art.effects,frame*72,key*72,72,72,-w/2,-w/2,w,w)
  c.restore()

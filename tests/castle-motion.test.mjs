@@ -25,8 +25,8 @@ test('Beide Routen am Felsenpass führen über die Südrampe',()=>{
  assert.ok(blocked(map,{buildings:[]},west.at(-3),0))
 })
 
-test('Alle neun Helden und alle Gegner nutzen die jeweils passende Sprite-Reihe',()=>{
- const rows=[...heroes.map((_,k)=>spriteRow({k},0)),...mobs.map((_,skin)=>spriteRow({skin},1)),spriteRow({role:'healer'},1)]
+test('Alle neun Helden und alle Basisgegner nutzen die jeweils passende Sprite-Reihe',()=>{
+ const rows=[...heroes.map((_,k)=>spriteRow({k},0)),...mobs.slice(0,22).map((_,skin)=>spriteRow({skin},1)),spriteRow({role:'healer'},1)]
  assert.deepEqual(rows.sort((a,b)=>a-b),Array.from({length:32},(_,i)=>i))
 })
 test('Laufschritt folgt der Strecke, Treffer und Zauber starten die Angriffsposen',()=>{

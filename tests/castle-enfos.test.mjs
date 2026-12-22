@@ -73,7 +73,7 @@ test('Frühere Kartenkennungen führen für beide Teams zum Felsenpass',()=>{
   assert.equal(groundHeight(map,map.end),3)
   const ford={x:832,y:1760}
   assert.ok(t.nav.free(ford))
-  assert.match(buildRestriction(map,ford),/Furt/)
+  assert.match(buildRestriction(map,ford),/Brücke/)
   t.heroes[0].dead=1000
   for(const i of [0,1]){
    const m=b.spawn(t,i),hp=t.hp
@@ -93,6 +93,7 @@ test('Schlossausbau aus der Ferne läuft auch nach dem Tod weiter',()=>{
  b.wave=2
  for(const a of [h,ally])Object.assign(a,{x:end.x+350,y:end.y,hold:true})
  const start=()=>b.command('a',{type:'expand',i:2})
+ t.castle=1
  h.dead=2
  assert.match(start(),/gefallen/)
  h.dead=0

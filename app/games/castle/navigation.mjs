@@ -137,9 +137,20 @@ export class Navigation{
  refresh(){
   this.count=this.team.buildings.length
   this.mask=this.base.slice()
+  const plots=new Set(this.team.buildings.map(b=>this.index(b)))
   for(const b of this.team.buildings){
    const center=this.index(b)
    for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)this.mask[center+j*this.w+i]=1
+  }
+  // Open only the common edges of neighbouring 64px plots. Keep terrain,
+  // buildings' solid cores and melee line-of-sight checks unchanged.
+  this.heroMask=this.mask.slice()
+  for(const center of plots)for(const axis of [1,this.w]){
+   if(!plots.has(center+axis*4))continue
+   for(let j=-2;j<=2;j++){
+    const k=center+axis*2+j*(axis===1?this.w:1)
+    this.heroMask[k]=this.base[k]
+   }
   }
   this.routes=new WeakMap()
   this.wait=new WeakMap()
@@ -152,11 +163,11 @@ export class Navigation{
   this.origins=new WeakMap()
  }
  index(p){return Math.round(p.y/step)*this.w+Math.round(p.x/step)}
- free(p,air=false){
-  return p.x>=0&&p.x<=this.map.W&&p.y>=0&&p.y<=this.map.H&&(air||!this.mask[this.index(p)])
+ free(p,air=false,mask=this.mask){
+  return p.x>=0&&p.x<=this.map.W&&p.y>=0&&p.y<=this.map.H&&(air||!mask[this.index(p)])
  }
- clear(a,b){
-  return this.free(b)&&clear(this.mask,this.w,a,b)
+ clear(a,b,mask=this.mask){
+  return this.free(b,false,mask)&&clear(mask,this.w,a,b)
  }
  wallPoint(a){
   const w=this.wall
@@ -317,7 +328,7 @@ export class Navigation{
   throw Error('Kein freier Startplatz')
  }
  route(a,goal,avoid){
-  let mask=this.mask
+  let mask=a.skills?this.heroMask:this.mask
   const start=this.index(a),end=this.index(goal)
   if(avoid){
    mask=mask.slice()
@@ -350,7 +361,7 @@ export class Navigation{
   let plan=this.routes.get(a)
   if(plan?.end!==end)plan=null
   if(!plan){
-   if(this.clear(a,goal)){
+   if(this.clear(a,goal,a.skills?this.heroMask:this.mask)){
     plan={end,turns:[{x:goal.x,y:goal.y}]}
     this.routes.set(a,plan)
    }else plan=this.route(a,goal,false)
@@ -385,7 +396,7 @@ export class Navigation{
  advance(a,target,amount){
   const d=distance(a,target)
   const p=d<=amount?target:{x:a.x+(target.x-a.x)*amount/d,y:a.y+(target.y-a.y)*amount/d}
-  if(!(flying(a)?this.free(p,true):this.clear(a,p))||this.occupied(a,p))return false
+  if(!(flying(a)?this.free(p,true):this.clear(a,p,a.skills?this.heroMask:this.mask))||this.occupied(a,p))return false
   this.origins.set(a,{x:a.x,y:a.y})
   a.x=p.x;a.y=p.y
   return true

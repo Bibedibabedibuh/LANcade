@@ -45,7 +45,7 @@ export function pick(team,map,p,poses){
   }
   if(target)return {kind,id:target.id}
  }
- if(map.shrine&&distance(p,map.shrine)<46)return {kind:'shrine',id:0}
+ if(map.shrine&&Math.abs(p.x-map.shrine.x)<=41&&Math.abs(p.y-map.shrine.y+17)<=43)return {kind:'shrine',id:0}
  if(Math.abs(p.x-map.end.x)<85&&p.y>=map.end.y-122&&p.y<=map.end.y+42)return {kind:'castle',id:0}
  const id=map.paths.findIndex((line,i)=>distance(p,portalPosition(map,line[0]))<62&&visiblePortal(team,map,i))
  if(id!==-1)return {kind:'portal',id}
@@ -65,7 +65,7 @@ export function context(ref,active,team,map){
 const cursor=(name,x,y)=>'url("art/'+name+'.png") '+x+' '+y+', pointer'
 export const cursors={
  select:cursor('h_arrow',3,2),inspect:cursor('select',11,11),cast:cursor('htarget',15,15),
- build:cursor('cross',8,8),blocked:'not-allowed',move:cursor('h_arrow2',3,2),
+ build:cursor('cross',8,8),blocked:'not-allowed',move:cursor('h_arrow',3,2),
  follow:cursor('select',11,11),patrol:cursor('htarget',15,15),attack:cursor('htarget2',15,15),revive:cursor('htarget3',15,15),service:cursor('watch',11,18)
 }
 export function healthColor(hp,max){

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {parsePack} from '../app/games/kart95/packs.mjs'
 import {setExpansions,GAS,LEFT,RIGHT,DRIFT} from '../app/public/kart95/track.js'
+import {alignTrialStart} from './kart95-trial-start.mjs'
 import {makeRace,step} from '../app/games/kart95/race.mjs'
 import {coefficients,cameraPose,scanline} from '../app/public/kart95/camera.js'
 
@@ -24,6 +25,7 @@ for(const pack of ['classic','horizons']){
     const r=makeRace([{id:0,driver:0,profile:0,online:true}],
       {track:index,mode:'trial',mirror,cc:1,laps:5,enabled:0,driftTurbo:false})
     r.tick=0
+    alignTrialStart(r)
     const p=r.players[0],flip=mirror?-1:1,issues={}
     const buttons={B:GAS,L:mirror?RIGHT:LEFT,R:mirror?LEFT:RIGHT,r:DRIFT}
     const command={keys:0},commands=new Map([[0,command]])

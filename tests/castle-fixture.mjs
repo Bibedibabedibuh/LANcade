@@ -7,5 +7,9 @@ export function testGround(_,land){
  return {W:2000,H:1200,land,end,perAlly:.58,paths:[[{x:0,y:264},{x:1000,y:264},end]]}
 }
 export class FieldBattle extends Battle{
- constructor(config,seats){super(config,seats,testGround)}
+ constructor(config,seats){
+  super(config,seats,testGround)
+  // Isolated mechanics tests begin with a completed outpost.
+  for(const t of this.teams)t.castle=1
+ }
 }

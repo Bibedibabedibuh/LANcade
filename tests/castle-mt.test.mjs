@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Battle,bossLoot,advanceMissiles} from '../app/games/castle/battle.mjs'
 import {defaults,heroes,skillValue,groundBlock,CELL,skillOrder,talentLock,waveFor,waveTicks,spellSource,spellCapacity,relicStart} from '../app/public/castle/rules.js'
+import {regenerationSources} from '../app/public/castle/indicators.js'
 import {portalsClosed} from '../app/public/castle/overview.js'
 
 const start=(opts={},classes=[1])=>new Battle({...defaults,mode:0,layout:8,wait:5,...opts},
@@ -82,6 +83,8 @@ test('Spellbringer im Burghof ist einmalig und gehört der ganzen Mannschaft',()
  const battle=new Battle({...defaults,mode:2,layout:8,wait:5,speed:300},[{id:'a',slot:0,k:0,team:1},{id:'b',slot:1,k:1,team:1},{id:'c',slot:2,k:2,team:2}])
  const [t,rival]=battle.teams
  const plan={type:'build',i:16,x:672,y:2784}
+ assert.match(battle.command('a',plan),/Vorposten/)
+ t.castle=1
  assert.match(battle.command('a',plan),/Schloss 2/)
  t.castle=2
  assert.match(battle.command('a',{...plan,x:130,y:650}),/Burghof/)
@@ -94,6 +97,15 @@ test('Spellbringer im Burghof ist einmalig und gehört der ganzen Mannschaft',()
  assert.equal(battle.command('b',{type:'curse',team:2,i:0}),undefined)
  assert.equal(rival.rush,12)
  assert.equal(spellSource(t).mana,mana-95)
+ spellSource(t).mana=spellCapacity
+ const ward={type:'counter',i:1}
+ assert.equal(t.spellCD,8)
+ assert.match(battle.command('a',ward),/8 s/)
+ assert.equal(spellSource(t).mana,spellCapacity)
+ for(let i=0;i<80;i++)battle.step()
+ assert.equal(battle.command('a',ward),undefined)
+ assert.equal(t.spellCD,8)
+ assert.ok(t.heroes[1].sabotage>0)
  assert.equal(t.heroes[1].gold,460)
  assert.equal(spellSource(rival),undefined)
 })
@@ -168,10 +180,34 @@ test('MT · Heilung am Schrein endet am Radius und belebt niemanden wieder',()=>
  Object.assign(z,{x:s.x-s.radius-1,y:s.y,hp:100,hold:true})
  Object.assign(d,{x:s.x+65,y:s.y+10,hp:0,dead:20})
  for(let i=0;i<10;i++)b.step()
+ assert.deepEqual(regenerationSources(t,a,s),{life:true,mana:false})
+ assert.equal(regenerationSources(t,z,s),null)
+ assert.equal(regenerationSources(t,d,s),null)
  assert.ok(Math.abs(a.hp-101-a.max*s.rate)<.001)
  assert.ok(Math.abs(z.hp-101)<.001)
  assert.equal(d.hp,0)
  assert.ok(groundBlock(b.map,s))
+})
+test('Licht am Helden folgt fertigen Versorgungsgebäuden, Reichweite und Manasperre',()=>{
+ const b=start({},[1,2]),t=b.teams[0],[h,ally]=t.heroes
+ const heal={k:9,owner:h.id,x:h.x-225,y:h.y,level:1,time:3}
+ const well={...heal,owner:ally.id,k:12,x:h.x+225}
+ t.buildings.push(heal,well)
+ const sources=()=>regenerationSources(t,h,b.map.shrine)
+ assert.equal(sources(),null)
+ heal.time=0
+ assert.deepEqual(sources(),{life:true,mana:false})
+ well.time=0
+ assert.deepEqual(sources(),{life:true,mana:true})
+ h.x++
+ assert.deepEqual(sources(),{life:false,mana:true})
+ t.night=5
+ assert.equal(sources(),null)
+ t.night=0
+ t.tech[4]=true
+ assert.deepEqual(sources(),{life:true,mana:true})
+ h.dead=3
+ assert.equal(sources(),null)
 })
 test('Ein toter Held spart seine Punkte bis zum Respawn, auch bei Shift-Klick',()=>{
  const b=start(),t=b.teams[0],h=t.heroes[0]

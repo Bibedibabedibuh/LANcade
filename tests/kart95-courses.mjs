@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {parsePack} from '../app/games/kart95/packs.mjs'
 import {setExpansions,tracks,GAS,angle} from '../app/public/kart95/track.js'
 import {rescueSprites} from '../app/public/kart95/rescue.js'
+import {alignTrialStart} from './kart95-trial-start.mjs'
 import {makeRace,step} from '../app/games/kart95/race.mjs'
 
 const dir='out/kart95-snes'
@@ -20,6 +21,7 @@ for(const pack of ['classic','horizons']){
     assert.deepEqual(actions,[[720,'B']])
     const r=makeRace([{id:0,driver:0,profile,online:true}],{track,cc:1,laps:5,mode:'trial',enabled:0,driftTurbo:false})
     r.tick=0
+    alignTrialStart(r)
     const p=r.players[0]
     const [x,y,v,facing,heading,,,,coins]=initial[0]
     assert.equal(v,0)

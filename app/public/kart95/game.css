@@ -140,6 +140,26 @@ button:hover:enabled,button:focus-visible,select:focus-visible{border-color:whit
 #help{flex:1;font-size:14px;color:#c7d7fa}
 #race,#screen{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #screen,#power{image-rendering:pixelated}
+#race{isolation:isolate}
+#rankFx{mix-blend-mode:plus-lighter}
+#raceHud,#rankFx{inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
+#race.rom-hud :is(#rank,#timing,#badge,#power){clip-path:inset(50%);pointer-events:none}
+#race.rom-hud #slot{background:none;border:none;left:auto;top:calc(22 * var(--hud-px));right:calc(96 * var(--hud-px));transform:none;width:0;height:0;padding:0}
+#race.rom-hud #ammo{top:0;bottom:auto;right:auto;transform:translateX(-50%);font-size:.75em}
+#race.rom-hud #viewOptions{top:3%;left:2%}
+#race.rom-hud #map{bottom:4%;left:2%;right:auto;width:min(15vw,24vh)}
+#race.rom-hud.leaders #map{left:calc(34 * var(--hud-px))}
+#race.rom-hud #speed{bottom:2%;left:50%;transform:translateX(-50%);font-size:.58em;white-space:nowrap;padding:.2em .45em}
+#race.rom-hud #info{top:88%}
+#race.rom-hud #watch{top:68%}
+@media(pointer:coarse),(max-width:740px){
+ #race.rom-hud #map{bottom:calc(38 * var(--hud-px));width:min(14vw,17vh)}
+ #race.rom-hud #speed{bottom:calc(38 * var(--hud-px))}
+ #race.rom-hud #info{top:62%}
+ #race.rom-hud #viewOptions{top:2%;font-size:11px}
+ #race.rom-hud #viewOptions button{font-size:11px}
+ #race.rom-hud #watch{top:47%}
+}
 #race{font:800 clamp(16px,2.6vw,36px)/1 var(--lc-display);text-shadow:2px 3px #10142b}
 #race>*{position:absolute}
 #rank,#timing,#speed,#viewOptions,#info,#slot,#watch{background:#0b1027cc;border-radius:9px;padding:.3em .55em}

@@ -1,8 +1,9 @@
+import {combatSkin} from './reinforcements.js'
 const heroRows=[0,1,2,3,4,5,28,29,30]
 const mobRows=[6,7,24,25,26,27,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]
 export function spriteRow(a,kind){
  if(kind===0)return heroRows[a.k]
- if(kind===1)return a.role==='healer'?31:mobRows[a.skin]
+ if(kind===1)return a.role==='healer'?31:mobRows[combatSkin(a.skin)]
  return a.k // Companions use knight, druid and skeleton poses.
 }
 

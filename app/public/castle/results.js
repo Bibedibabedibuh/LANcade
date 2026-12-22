@@ -93,5 +93,5 @@ export function makeReport(battle,early=false){
   const total=awards.reduce((sum,a)=>sum+a.weight,0)
   for(const a of awards)a.points=Math.floor(pool*a.weight/total)
  }
- return {mode:c.mode,layout:c.layout,gate:c.gate,breaches:teams.map(t=>[t.id,t.breaches]),early,tick,wave,unit,pool,players,entries,awards}
+ return {mode:c.mode,endless:c.waves===0,layout:c.layout,gate:c.gate,breaches:teams.map(t=>[t.id,t.breaches]),early,tick,wave,unit,pool,players,entries,awards}
 }

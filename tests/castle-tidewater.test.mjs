@@ -188,6 +188,8 @@ test('Wiedereinstieg erhält Aufträge und Teamsicht. Nur vor dem Start darf der
   a.cmd('start')
   a.cmd('move',{x:530,y:800})
   a.cmd('build',{x:672,y:2784,append:true,i:0})
+  assert.match(a.error.message,/Vorposten/)
+  a.cmd('move',{x:672,y:2784,append:true})
   a.cmd('move',{x:864,y:830,append:true})
   ctx.mock.timers.tick(1500)
   const back=join(host)

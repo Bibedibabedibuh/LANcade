@@ -65,7 +65,9 @@ export function castleAudio(ctx){
  }
  function frame(old,state,hero,field,watch){
   if(muted)return
-  const prev=old?.team,t=state.team,tracks=field.motion.tracks
+  // Waves are shared across views. Compare local events only within one perspective.
+  const prev=old?.view===state.view?old?.team:null
+  const t=state.team,tracks=field.motion.tracks
   const last=prev?.heroes.find(a=>a.id===hero.id)
   if(hero.dead&&!last?.dead||!t.hp&&prev?.hp||state.winners&&!old?.winners)voices.stop()
   if(state.winners){

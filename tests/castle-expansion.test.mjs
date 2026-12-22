@@ -121,13 +121,17 @@ test('Sabotage meldet Restzeit, Blockade kostet Angreifer kein Gold und Portal i
  assert.equal(t.portal,0)
  assert.equal(t.heroes[0].record.counters,1)
  assert.ok(b.command('1',{type:'counter',i:1}))
- t.heroes[0].counter=0;b.command('1',{type:'counter',i:1})
+ t.heroes[0].counter=0
+ assert.match(b.command('1',{type:'counter',i:1}),/Spellbringer/)
+ for(let i=0;i<80;i++)b.step()
+ b.command('1',{type:'counter',i:1})
  h.sabotage=0;const gold=h.gold
  for(let i=0;i<curses.length;i++)assert.ok(curse(i))
  assert.equal(h.gold,gold)
  t.ward=0;a.buildings[0].mana=300;curse(2)
  for(let i=0;i<40;i++)b.step()
  assert.equal(t.mobs.filter(m=>m.summoned&&m.elite).length,3)
+ for(let i=0;i<40;i++)b.step()
  h.sabotage=0;curse(3)
  assert.equal(t.night,12)
 })

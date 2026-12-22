@@ -1,5 +1,5 @@
 // Fire seals and light sprites are cached. Range boundaries use screen pixels.
-import {fireRadius,fireDelay} from './rules.js'
+import {fireRadius,fireDelay,aura,distance} from './rules.js'
 const tau=2*Math.PI
 const tiles=new Map()
 function tile(key,size,paint){
@@ -169,11 +169,51 @@ export function explosionLight(c,x,y,diameter,u,reduced){
  c.restore()
 }
 
+const healingLight='#39ff71',manaLight='#389aff'
+
+// Use the same team, range, construction and mana-lock rules as regeneration.
+export function regenerationSources(team,hero,shrine){
+ if(hero.dead||!team.hp)return null
+ const life=!!(shrine&&distance(hero,shrine)<=shrine.radius||aura(team,hero,9))
+ const mana=!team.night&&aura(team,hero,12)>0
+ return life||mana?{life,mana}:null
+}
+
+// Keep the centre clear for the hero and the space above for the health bar.
+export function regenerationLight(c,x,y,size,source,slot,now,reduced){
+ const split=source.life&&source.mana
+ const time=reduced?0:now/1550+slot*.37
+ c.save()
+ c.translate(Math.round(x),Math.round(y))
+ for(const life of [true,false]){
+  if(!(life?source.life:source.mana))continue
+  const color=life?healingLight:manaLight,side=life?-1:1
+  const phase=time+(life?0:.47)
+  halo(c,split?side*size*.38:0,-size*.22,size*(split?1.05:1.28),color,.64+.1*Math.sin(phase*tau))
+  const count=split?5:8
+  for(let i=0;i<count;i++){
+   const u=(phase+i/count)%1
+   const dir=split?side:i%2?1:-1
+   const px=Math.round(dir*size*(.52+.19*Math.sin(i*2.4+u*4)))
+   const py=Math.round(size*(.23-u*1.14))
+   c.globalAlpha=Math.sin(u*Math.PI)
+   halo(c,px,py,7,color,.92)
+   c.fillStyle=life?'#b9ffcf':'#bdeaff'
+   if(i%3===0){
+    c.fillRect(px-2,py,5,1)
+    c.fillRect(px,py-2,1,5)
+   }else c.fillRect(px-1,py-1,2,3)
+  }
+  c.globalAlpha=1
+ }
+ c.restore()
+}
+
 // A soft pool of light beneath the active building, independent of player tint.
 export function supportAura(c,b,now,reduced){
  if(b.time||b.k!==9&&b.k!==12)return
  const heal=b.k===9,time=reduced?0:now*.001+b.id
- const color=heal?'#39ff71':'#389aff'
+ const color=heal?healingLight:manaLight
  c.save()
  c.translate(b.x,b.y-3)
  c.scale(1,.54)

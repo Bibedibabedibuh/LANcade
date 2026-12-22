@@ -2,6 +2,8 @@
 // landing are separate events; only the server resolves a hit.
 export const projectiles={
  arrow:{speed:90,sprite:0,impact:'bowhit'},
+ siegeBolt:{speed:90,sprite:6,impact:'bowhit'},
+ flamingBolt:{speed:90,sprite:6,impact:'firehit'},
  bolt:{speed:110,sprite:6,impact:'bowhit'},
  shell:{speed:56,sprite:1,arc:42,impact:'explode'},
  rocket:{speed:72,sprite:1,arc:28,impact:'explode'},

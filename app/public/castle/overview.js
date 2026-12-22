@@ -1,6 +1,7 @@
 import {landmark} from './landmarks.js'
+import {ruinTile} from './ruins.js'
 import {stronghold,art} from './art.js'
-export const portalsClosed=(state,config)=>config.finale!==2&&(state.finalBoss||state.wave===config.waves&&config.finale!==1)&&state.remaining===0
+export const portalsClosed=(state,config)=>config.waves!==0&&config.finale!==2&&(state.finalBoss||state.wave===config.waves&&config.finale!==1)&&state.remaining===0
 // Wayfinding symbols are drawn in overview pixels, independent of world zoom.
 function arrow(c,x,y,angle,size){
  c.save();c.translate(x,y);c.rotate(angle);c.scale(size/24,size/24)
@@ -24,7 +25,7 @@ function arrows(c,points,spacing,size){
   next-=len
  }
 }
-export function overview(canvas,map,draw,theme,name,closed=false,destroyed=false){
+export function overview(canvas,map,draw,theme,name,closed=false,destroyed=false,level=3){
  const c=canvas.getContext('2d'),{width:w,height:h}=canvas
  const legend=!!map.roads&&canvas.id==='preview',mini=!canvas.id
  const width=legend?h*map.W/map.H:w
@@ -37,13 +38,13 @@ export function overview(canvas,map,draw,theme,name,closed=false,destroyed=false
  for(const route of paths)arrows(c,route.map(p=>({x:p.x*sx,y:p.y*sy})),mini?36:Math.min(84,width*.39),mini?12:size*.7)
  const keep=(x,y,r)=>{
   c.save();c.shadowColor='#080509';c.shadowBlur=3;c.shadowOffsetY=2
-  if(destroyed)landmark(c,'ruin',x,y,r*1.4)
-  else stronghold(c,theme,2,x,y,r*1.25)
+  if(destroyed||!level)c.drawImage(ruinTile(theme,level),x-r*.625,y-r*.625,r*1.25,r*1.25)
+  else stronghold(c,theme,level-1,x,y,r*1.25)
   c.restore()
  }
  for(const [p] of map.paths)gate(c,limit(p.x*sx,width),limit(p.y*sy,h),size,theme,closed)
  for(const end of map.keeps??[map.end])keep(limit(end.x*sx,width),limit(end.y*sy,h),size)
- if(map.shrine)landmark(c,'shrine',map.shrine.x*sx,map.shrine.y*sy,mini?15:size)
+ if(map.shrine)landmark(c,'shrine',map.shrine.x*sx,map.shrine.y*sy,mini?15:size,theme)
  if(!legend)return
  c.fillStyle='#ffdc96';c.font='bold 31px Georgia'
  c.fillText(name,width+14,43,w-width-26)

@@ -1,10 +1,18 @@
-import {canTarget,settings,botLevels,heroes,heroColor,mana,attributes,aimed,buildings,tech,upgradeLock,mineIncome,unlocked,upgrade,goods,curses,nextXP,mobs,distance,blocked,equipment,equipped,inventoryItem,relicStart,activeSkills,passives,hotkeys,maxLevel,talentLock,spellCapacity,spellSource,raidBoss,finalWave,counters,waveFor,bossPath,roles,mapName} from './rules.js'
+import {reinforcements,bossName} from './reinforcements.js'
+import {canTarget,settings,botLevels,heroes,heroColor,mana,attributes,aimed,buildings,tech,upgradeLock,mineIncome,unlocked,upgrade,goods,curses,nextXP,enemyLabel,waveLeader,distance,blocked,equipment,equipped,inventoryItem,relicStart,activeSkills,passives,hotkeys,maxLevel,talentLock,spellCapacity,spellSource,raidBoss,finalWave,counters,waveFor,bossPath,roles,mapName} from './rules.js'
 import {waveTicks,upgradeSeconds,upgradeBenefits,skillValue,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen,aura,supportPower,researchSeconds} from './rules.js'
 import {Field,heroName,preview,ready} from './field.js'
-import {art,playerTile} from './art.js'
+import {art,playerTile,setPortraitTheme} from './art.js'
+import {initGallery} from './gallery.js'
+import {entries,choices,assignments,heroFaces,goodsSymbol} from './symbol-catalog.js'
+import {mountEditor} from './symbol-editor.js'
+import {libraryIcon,skillSymbol,equipmentSymbols,researchSymbols,relicSymbols,
+ curseSymbols,counterSymbols,commandSymbols,auraSymbols,resourceSymbols} from './symbols.js'
+import {shrineTile} from './landmarks.js'
 import {portalsClosed} from './overview.js'
 import {score as musicPlayer} from './music.js'
 import {castleAudio} from './audio.js'
+import {expansionCooldown,spellCooldown,curseCooldown,counterCooldown,respawnTime} from './rules.js'
 import {pick,resolve,context,cursors,same,boxHitsHero,healthColor} from './selection.js'
 import {spriteRow} from './motion.js'
 import {castRange,buildSite,range,mapFor,castleStages,completedWaves,buildingLock,researchLock,skillLevels,skillOrder,skillGain,serviceStatus} from './rules.js'
@@ -90,35 +98,51 @@ const position=(k,n,rows)=>k%n*100/(n-1)+'% '+Math.floor(k/n)*100/(rows-1)+'%'
 const picture=(cls,pos)=>'<i class="'+cls+'" aria-hidden="true" style="background-position:'+pos+'"></i>'
 const icons=new WeakMap()
 // Native portrait atlas, in class order. Avoid the intermediate square faces.
-const heroFaces=[12,10,15,2,6,32,8,187,14]
 function devicePixel(){
  document.documentElement.style.setProperty('--pixel',1/window.devicePixelRatio+'px')
 }
 devicePixel()
 window.addEventListener('resize',devicePixel)
 function portrait(k,cls='face',owner=h){
- if(cls!=='tower')return '<i class="face" aria-hidden="true">'+picture('nativeFace',position(heroFaces[k],14,14))+'</i>'
+ if(cls!=='tower')return '<i class="face" aria-hidden="true">'+symbol(heroFaces[k],'nativeFace')+'</i>'
  const theme=field?.theme??0
  const tile=owner&&playerTile(art.structures,k*128,theme*256,128,128,heroColor(owner))
  if(!tile)return picture(cls,position((k===16?12:k)+32*theme,16,12))
+ return structureIcon(tile)
+}
+function structureIcon(tile){
  if(!icons.has(tile))icons.set(tile,tile.toDataURL())
  return '<i class="tower" aria-hidden="true" style="background-image:url('+icons.get(tile)+');background-size:100%"></i>'
 }
-const opts=(list,value,numeric=false)=>list.map((v,i)=>'<option value="'+(numeric?v:i)+'" '+((numeric?v:i)===value?'selected':'')+'>'+v+'</option>').join('')
+const opts=(list,value,numeric=false,format=v=>v)=>list.map((v,i)=>'<option value="'+(numeric?v:i)+'" '+((numeric?v:i)===value?'selected':'')+'>'+format(v)+'</option>').join('')
 const button=(key,text,tip='',off=false,cls='')=>'<button data-cmd="'+key+'" class="'+cls+'" data-tip="'+tip+'" '+(off?'disabled':'')+'>'+text+'</button>'
-// The sixth column is reserved for shared commands. F uses a separate icon.
-const symbols=[
- [116,121,100,155,165,86],[101,105,110,106,108,100],[114,103,113,97,102,83],
- [95,117,166,155,130,116],[105,102,110,134,124,91],[134,139,186,138,109,92],
- [99,115,104,121,111,8],[108,100,126,133,98,187],[142,149,145,86,127,14],
- [116,99,118,155,120,115],[103,106,138,97,91,80],[115,100,173,117,173,8]
-]
-const symbol=(i,cls='ability')=>picture(cls,position(i,14,14))
-const icon=(row,col)=>symbol(col===5?[165,106,105,95,134,138,101,108,149][row]:symbols[row][col??5],row>=6?'ability legend':'ability')
-const itemIcon=i=>i>=relicStart?symbol(i===relicStart?165:138):i>=goods.length?extraIcon(i-goods.length):i===8?symbol(2):picture('ability goods',i*100/7+'% 0')
+function symbol(slot,cls='ability'){
+ return libraryIcon(assignments.current(slot),cls)
+}
+const icon=(hero,i,rank)=>symbol(skillSymbol(hero,i,rank),hero>=6?'ability legend':'ability')
+function itemIcon(i){
+ if(i>=relicStart)return symbol(relicSymbols[i-relicStart])
+ if(i>=goods.length)return symbol(equipmentSymbols[i-goods.length])
+ return symbol(goodsSymbol(i))
+}
 let swapFrom=null
-const extraIcon=i=>icon(9+Math.floor(i/6),i%6)
-const actionLabel=(row,text,col)=>icon(row,col)+'<span>'+text.replace(/^([A-Z]) · /,'<em>$1</em> ')+'</span>'
+// Advance the sector from server time, so pauses and guest views stay in sync.
+function clockFace(image,key,remaining){
+ if(!remaining)return image
+ return image.replace('</i>','<b class="sector" data-clock="'+key+'">'+Math.ceil(remaining)+'</b></i>')
+}
+function syncClocks(){
+ for(const face of $('match').querySelectorAll('[data-clock]')){
+  const k=face.dataset.clock
+  const [left,total]=k==='castle'?[t.expansionCD,expansionCooldown]:k==='spell'?[t.spellCD,spellCooldown]:
+   k==='counter'?[h.counter,counterCooldown]:k==='curse'?[h.sabotage,curseCooldown]:
+   k==='respawn'?[h.dead,respawnTime(h)]:[h.cd[k],recovery(h,+k)]
+  face.style.setProperty('--remaining',Math.min(1,(left||0)/total)*360+'deg')
+ }
+}
+const actionLabel=(id,text,col,casting=false)=>(
+ col==null?symbol(commandSymbols[id]):clockFace(icon(id,col,h.skills[col]),col,casting&&h.cd[col])
+)+'<span>'+text.replace(/^([A-Z]) · /,'<em>$1</em> ')+'</span>'
 // A new snapshot can arrive between pointerdown and click. Keep the same
 // controls (and keyboard focus) while values, ranks and availability change.
 function updateProgressPanel(el,markup){
@@ -160,10 +184,12 @@ function html(id,value){
 }
 function battlefieldSetting([key,[label,list,,tip]]){
  const {host,config}=room
- return `<label data-tip="${tip}" ${host?'':'tabindex="0"'}>
+ const endless=key==='finale'&&config.waves===0
+ if(endless)tip='Die letzte Burg spielt weiter, bis auch sie fällt. Es gibt keinen Endgegner.'
+ return `<label data-tip="${tip}" ${host&&!endless?'':'tabindex="0"'}>
   ${label} <span class="helpMark" aria-hidden="true">?</span>
-  <select data-key="${key}" ${host?'data-tip="'+tip+'"':'disabled'}>
-   ${opts(list,config[key],typeof list[0]==='number')}
+  <select data-key="${key}" ${host&&!endless?'data-tip="'+tip+'"':'disabled'}>
+   ${endless?'<option>Bis zur letzten Burg</option>':opts(list,config[key],typeof list[0]==='number',v=>key==='waves'&&v===0?'Endlos':v)}
   </select>
  </label>`
 }
@@ -225,6 +251,25 @@ function showMap(c){
  large.width=Math.round(map.W*scale);large.height=Math.round(map.H*scale)
  preview(large,c)
 }
+const refreshGallery=initGallery($)
+const editor=$('symbolEditor')
+$('editSymbols').onclick=()=>{
+ if(!$('symbolHost').shadowRoot){
+  const root=$('symbolHost').attachShadow({mode:'open'})
+  mountEditor(root,entries,choices,assignments,()=>{
+   refreshGallery()
+   setup()
+  },()=>editor.close())
+  const css=document.createElement('link')
+  css.rel='stylesheet'
+  css.href=new URL('./symbol-editor.css',import.meta.url)
+  root.prepend(css)
+ }
+ editor.showModal()
+}
+editor.onclose=()=>{
+ for(const dialog of $('symbolHost').shadowRoot?.querySelectorAll('dialog[open]')??[])dialog.close()
+}
 $('closeMap').onclick=()=>$('mapPreview').close()
 $('rules').onclick=()=>{tab=0;setup()}
 $('players').onclick=()=>{tab=1;setup()}
@@ -238,6 +283,14 @@ $('settings').onchange=e=>{
  if(team)send('team',{id:team,team:v+1})
 }
 const decision=$('decision')
+const battleEnd=$('battleEnd')
+function showBattleEnd(){
+ const won=state.winners.includes(t.id)
+ battleEnd.dataset.result=room.watch?'watch':won?'won':'lost'
+ battleEnd.querySelector('strong').textContent=room.watch?'Schlacht beendet':won?'Sieg':'Niederlage'
+ battleEnd.querySelector('small').textContent='Welle '+state.wave+' · '+t.kills+' Abschüsse · '+(t.hp?t.hp+' Burg-LP':'Burg gefallen')
+ battleEnd.hidden=false
+}
 let decisionRound
 decision.oncancel=e=>e.preventDefault()
 decision.onclose=()=>{if(decisionRound&&!decision.open)decision.showModal()}
@@ -247,8 +300,9 @@ function hideDecision(){
  $('match').inert=false
 }
 function chooseReport(round){
+ battleEnd.hidden=true
  decisionRound=round
- $('outcome').textContent=room.watch?'Schlacht beendet':t.hp?'Burg gehalten':'Burg gefallen'
+ $('outcome').textContent=room.config.waves===0?'Letzte Burg gefallen':room.watch?'Schlacht beendet':t.hp?'Burg gehalten':'Burg gefallen'
  $('decisionNote').textContent=room.host?'Beim Verwerfen kehrt ihr ohne Wertung zur Heldenwahl zurück.':'Die Spielleitung entscheidet über die Auswertung.'
  $('decisionActions').hidden=!room.host
  for(const type of ['showReport','discard'])$(type).onclick=()=>send(type,{round})
@@ -268,6 +322,7 @@ function connect(){
   if(m.type==='decision')return chooseReport(m.round)
   if(m.type==='error'){play('error');return toast(m.message)}
   if(m.type==='report'){
+   battleEnd.hidden=true
    syncPause(null)
    hideDecision()
    if(phase==='alliance'||phase==='horde'){
@@ -278,11 +333,13 @@ function connect(){
    return report(m,room,h.slot,send,play,soundtrack)
   }
   if(m.type==='room'){
+   if(room?.config.land!==m.config.land)setPortraitTheme(m.config.land)
    room=m
    const waiting=m.phase==='setup'
-   if(!waiting)$('mapPreview').close()
+   if(!waiting){$('mapPreview').close();editor.close()}
    $('setup').hidden=!waiting;$('match').hidden=waiting
    if(waiting){
+    battleEnd.hidden=true
     syncPause(null)
     hideDecision()
     if(phase!=='setup')audio?.stop()
@@ -319,7 +376,7 @@ function connect(){
    }
    const pickup=m.team.fx.find(f=>f.type==='pickup'&&f.actor===hero?.id)
    if(pickup)toast('Aufgesammelt · '+goods[pickup.item][0])
-   const previous=switching?null:state
+   const previous=state
    state=m;t=m.team;h=hero
    const other=hero&&(room.watch||hero.id!==room.id)
    const view=$('view')
@@ -338,12 +395,13 @@ function connect(){
    audio?.frame(previous,m,h,field,room.watch||m.view!=null)
    hud()
    if(m.winners){
+    if(!decision.open&&!previous?.winners&&room.phase!=='finished')showBattleEnd()
     close()
     cancelBox()
     field.keys.clear()
     drag=false
     $('match').inert=true
-    $('notice').textContent=room.watch?'Schlacht beendet':t.hp?'Burg gehalten':'Burg gefallen'
+    $('notice').textContent=room.config.waves===0?'Letzte Burg gefallen':room.watch?'Schlacht beendet':t.hp?'Burg gehalten':'Burg gefallen'
     $('hint').textContent=''
    }
   }
@@ -368,31 +426,33 @@ function expandButton(){
  const text=t.expansion?'Ausbau · '+Math.ceil(t.expansion)+' s':(wait?'Nach Welle '+next.wave:next.name)+' · '+next.cost+' Gold'
  const missing=Math.max(0,next.cost-h.gold)
  const tip=t.expansion?'Bereits bezahlt':next.name+' · '+seconds+' s · '+next.cost+' Gold'+(missing?' · Es fehlen '+missing+' Gold':'')+(h.dead?' · Held gefallen':'')
- return button('expand '+(t.castle+1),text,tip,!!t.expansion||wait||!!h.dead||!!missing,'primary')
+ const img=clockFace(symbol(commandSymbols.upgrade),'castle',t.expansionCD)
+ return button('expand '+(t.castle+1),img+(t.expansionCD?'Ausbau in '+Math.ceil(t.expansionCD)+' s':text),tip,!!t.expansion||!!t.expansionCD||wait||!!h.dead||!!missing,'primary')
 }
 function passiveAuras(a){
  if(a.dead)return ''
  const effects=[]
  for(const k of [9,10,11,12]){
   const level=aura(t,a,k)
-  if(level)effects.push([buildings[k][0]+' · +'+supportPower(k,level)+[' LP/s',' % Schutz',' % Angriff',' MP/s'][k-9],symbol([138,155,165,101][k-9])])
+  if(level)effects.push([buildings[k][0]+' · +'+supportPower(k,level)+[' LP/s',' % Schutz',' % Angriff',' MP/s'][k-9],symbol(auraSymbols[k])])
  }
  const shrine=field.map.shrine
- if(shrine&&distance(a,shrine)<=shrine.radius)effects.push(['Heilungsschrein · +'+fmt(shrine.rate*100)+' % LP/s',symbol(138)])
+ if(shrine&&distance(a,shrine)<=shrine.radius)effects.push(['Heilungsschrein · +'+fmt(shrine.rate*100)+' % LP/s',symbol(auraSymbols.shrine)])
  return effects.map(([tip,img])=>'<span data-tip="'+tip+'">'+img+'</span>').join('')
 }
 function heroPortrait(a){
  const badges=passives.filter(i=>a.skills[i]).map(i=>{
   const tip='Passiv · '+heroes[a.k][5][i]+' · Rang '+a.skills[i]+' · '+skillValue(a,i)
-  return '<span data-tip="'+tip+'" aria-label="'+tip+'">'+icon(a.k,i)+'<b>'+a.skills[i]+'</b></span>'
+  return '<span data-tip="'+tip+'" aria-label="'+tip+'">'+icon(a.k,i,a.skills[i])+'<b>'+a.skills[i]+'</b></span>'
  })
- return '<section class="heroPortrait">'+focusIcon(portrait(a.k))+'<div class="buffs">'+badges.join('')+'</div></section>'
+ return '<section class="heroPortrait">'+focusIcon(a===h?clockFace(portrait(a.k),'respawn',a.dead):portrait(a.k))+'<div class="buffs">'+badges.join('')+'</div></section>'
 }
 function inspect(c,a){
  const kind=selected?.kind
  let image='',name='',description='',stats='',detail='',actions='',benefits=''
  if(kind==='castle'){
-  image=keep(t.castle-1);name=castleStages[t.castle-1].name+' · Stufe '+t.castle
+  image=t.castle?keep(t.castle-1):symbol(resourceSymbols.ruin)
+  name=t.castle?castleStages[t.castle-1].name+' · Stufe '+t.castle:'Ruine · Vorposten errichten'
   stats=bar(t.hp,c.base,healthColor(t.hp,c.base),t.hp+' / '+c.base)
   if(t.expansion)stats+=progress(t.expansion,castleStages[t.castle].seconds)
   description=settings.gate[1][c.gate]+' · '+t.breaches+' Durchbrüche'
@@ -400,11 +460,11 @@ function inspect(c,a){
   detail=next?'Nächste Stufe · '+next.plans.filter(k=>k!==8||room.config.fog).map(k=>buildings[k][0]).join(', '):'Voll ausgebaut · '+t.kills+' Abschüsse'
   actions=button('open castle','Ausbauplan')+expandButton()
   if(!t.hp){
-   name='Schloss zerstört';image=symbol(1);actions='';detail=t.kills+' Abschüsse'
+   name='Schloss zerstört';image=symbol(resourceSymbols.ruin);actions='';detail=t.kills+' Abschüsse'
    stats=bar(0,c.base,'#952b18','0 / '+c.base)
   }
  }else if(kind==='shrine'){
-  image=symbol(138);name='Heilungsschrein'
+  image=structureIcon(shrineTile(field.theme));name='Heilungsschrein'
   description='Passive Heilung · Radius '+a.radius
   stats='<p>+'+fmt(a.rate*100)+' % der maximalen LP pro Sekunde</p>'
   detail='Heilt alle lebenden Helden im grünen Kreis. Kostenlos und ohne Aktivierung.'
@@ -413,14 +473,15 @@ function inspect(c,a){
   const wave=state.wave+(state.pause?1:0),boss=raidBoss(wave,c)&&bossPath(wave,c,field.map.paths.length)===selected.id
   image=keep(4);name='Gegnerportal '+(selected.id+1)
   const closed=portalsClosed(state,c)
-  description=closed?'Portal geschlossen':'Welle '+wave+' · '+waveFor(wave)[0]+(boss?' · Boss':'')
+  description=closed?'Portal geschlossen':'Welle '+wave+' · '+waveFor(wave)[0]+(boss?' · '+waveLeader(wave):'')
   stats='<p>'+t.mobs.filter(m=>m.path===selected.id&&!m.hidden).length+' sichtbare Gegner auf diesem Weg</p>'
   detail=closed?'Kein weiterer Nachschub':waveFor(wave)[1]
  }else if(kind==='mobs'||kind==='pets'){
   const enemy=kind==='mobs',row=spriteRow(a,enemy?1:2)
-  image=picture('tower unit',position(row,8,4))
-  name=enemy?(a.boss?'Boss · ':a.elite?'Elite · ':'')+mobs[a.skin]:a.k===0?'Söldner':a.k===7?'Skelett':'Wächter'
-  description=enemy?[roles[a.role][0],a.trait,a.resist?'Resistenz gegen '+a.resist:''].filter(Boolean).join(' · '):(a.k===0?'Angeworben von ':'Beschworen von ')+playerText(t.heroes.find(o=>o.id===a.owner).name)
+  const model=enemy&&reinforcements[a.skin]
+  image=model?'<i class="tower unit" aria-hidden="true" style="background-image:url(art/packs/'+model.id+'.png);background-size:500% auto;background-position:75% 0"></i>':picture('tower unit',position(row,8,4))
+  name=enemy?enemyLabel(a):a.k===0?'Söldner':a.k===7?'Skelett':'Wächter'
+  description=enemy?[bossName(a)&&model.name,roles[a.role][0],a.trait,a.resist?'Resistenz gegen '+a.resist:''].filter(Boolean).join(' · '):(a.k===0?'Angeworben von ':'Beschworen von ')+playerText(t.heroes.find(o=>o.id===a.owner).name)
   stats=a.max?bar(a.hp,a.max,enemy?'#ba4033':healthColor(a.hp,a.max),a.hp+' / '+a.max):'<p>Noch '+Math.ceil(a.life)+' s</p>'
   detail=a.hunt?'Bonusjagd · Entkommene Gegner richten keinen Schaden an':enemy?'Angriff '+a.dmg+' · Reichweite '+enemyRange(a)+' · '+roles[a.role][1]+(a.boss?' · Folgezauber innerhalb von 2 s verursachen 55 % Schaden':''):(a.life?'Noch '+Math.ceil(a.life)+' s · ':'')+'Reichweite '+petReach+' · Bewacht den Helden im Umkreis von 185.'
  }else if(kind==='heroes'){
@@ -463,9 +524,9 @@ function inspect(c,a){
     const heading=building?'Ausbau auf Stufe '+a.level:max?'Voll ausgebaut':'Stufe '+(a.level+1)+' · '+Math.ceil(upgradeSeconds*100/c.speed)+' s'
     benefits='<div class="upgradeInfo"><strong>'+heading+'</strong>'+lines.map(v=>'<span>'+v+'</span>').join('')+'</div>'
     if(!busy&&!max&&lock&&a.k!==7)detail+=' · '+lock
-    actions+=button('upgrade',max?'Maximum':'Ausbau · '+price,[heading,...lines,lock].filter(Boolean).join(' · '),!!busy||!!lock)
+    actions+=button('upgrade',actionLabel('upgrade',max?'Maximum':'Ausbau · '+price),[heading,...lines,lock].filter(Boolean).join(' · '),!!busy||!!lock)
    }
-   actions+=button('sell','Verkauf · '+Math.floor(a.paid/2),'50 % zurück',!!busy)
+   actions+=button('sell',actionLabel('sell','Verkauf · '+Math.floor(a.paid/2)),'50 % zurück',!!busy)
   }
  }
  html('status',a?'<div class="row">'+(kind==='heroes'?heroPortrait(a):focusIcon(image))+'<div><h3>'+name+'</h3><small>'+description+'</small>'+stats+'</div></div>':heroButton())
@@ -476,7 +537,7 @@ function waveClock(c){
  if(state.pause)return '<span>Start · '+Math.ceil(state.pause)+' s</span>'
  const seconds=state.waveLeft
  const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
- const count=state.finalBoss?'Endgegner':state.wave>c.waves?'Endlos +'+(state.wave-c.waves):(raidBoss(state.wave,c)?'Boss':waveFor(state.wave)[4]?'Bonus':'Welle')+' '+state.wave+' / '+c.waves
+ const count=c.waves===0?'Endlos · Welle '+state.wave:state.finalBoss?'Endgegner':state.wave>c.waves?'Endlos +'+(state.wave-c.waves):(raidBoss(state.wave,c)?'Boss':waveFor(state.wave)[4]?'Bonus':'Welle')+' '+state.wave+' / '+c.waves
  const label=seconds?'Restzeit der aktuellen Welle':'Portale geschlossen · Verbliebene Gegner besiegen'
  return '<span class="waveClock" data-tip="'+label+'">'+count+' <b id="waveTimer" class="'+(seconds<=10?'urgent':'')+'" style="--left:'+(seconds*1000/waveTicks)+'%">'+(seconds?time:'Restkampf')+'</b></span>'
 }
@@ -485,9 +546,9 @@ function hud(){
  const focus=resolve(selected,t,field.map)
  if(selected&&!focus){selected=null;close()}
  $('hud').dataset.selection=ownSelected()?'hero':selected?.kind??'none'
- const pending=!h.dead&&(h.points||h.talents&&skillOrder.some(i=>!talentLock(h,i)))
- const readyToExpand=t.hp&&castleStages[t.castle]?.wave<=completedWaves(state)&&!t.expansion&&h.gold>=castleStages[t.castle].cost
- html('top',button('open castle',symbol(70,'resource')+(t.hp?t.castle+' · '+t.hp+(readyToExpand?' ↑':t.expansion?' ⚒':''):'Burg gefallen'),'Schlossstufe und Burgleben · Ausbauplan öffnen',!t.hp,(readyToExpand?'primary':'')+(field.alerts.has(null)?' alarm':''))+waveClock(c)+'<span>'+symbol(1,'resource')+'Horde <b>'+t.horde+'</b></span><span>'+symbol(39,'resource')+'Gold <b>'+h.gold+'</b></span><span data-tip="Lebenskristalle im Team">'+symbol(106,'resource')+' '+t.crystals+'</span>'+
+ const pending=h.dead?0:Math.max(Math.ceil(h.points/3),h.talents)
+ const readyToExpand=t.hp&&!h.dead&&!t.expansionCD&&castleStages[t.castle]?.wave<=completedWaves(state)&&!t.expansion&&h.gold>=castleStages[t.castle].cost
+ html('top',button('open castle',clockFace(symbol(t.castle?resourceSymbols.castle:resourceSymbols.ruin,'resource'),'castle',t.expansionCD)+(t.hp?(t.castle||'Ruine')+' · '+t.hp+(readyToExpand?' ↑':t.expansion?' ⚒':''):'Burg gefallen'),'Schlossstufe und Burgleben · Ausbauplan öffnen',!t.hp,(readyToExpand?'primary':'')+(field.alerts.has(null)?' alarm':''))+waveClock(c)+'<span>'+symbol(resourceSymbols.horde,'resource')+'Horde <b>'+t.horde+'</b></span><span>'+symbol(resourceSymbols.gold,'resource')+'Gold <b>'+h.gold+'</b></span><span data-tip="Lebenskristalle im Team">'+symbol(resourceSymbols.crystal,'resource')+' '+t.crystals+'</span>'+
  (c.mode?button('open curse','Spellbringer'+(spellSource(t)?' · '+spellSource(t).mana:'')):'')+button('open score','Tab · Bilanz')+button('open help','?','Steuerung & Hilfe')+button('sound',muted?'Ton aus':'Ton an')+
  (!room.watch&&!state.winners?button('pause','Pause','Für alle pausieren · Jeder Mitspieler kann fortsetzen'):'')+(room.host?button('open reset','Ende'):''))
  if(!ownSelected())inspect(c,focus)
@@ -496,18 +557,18 @@ function hud(){
   '<h3 style="color:'+heroColor(h)+'">'+passiveAuras(h)+heroes[h.k][0]+' · '+h.level+'</h3>'+bar(h.hp,h.max,healthColor(h.hp,h.max),h.hp+' / '+h.max)+bar(h.mp,h.cap,'#225cb2',h.mp+' / '+h.cap)+(h.level===maxLevel?bar(1,1,'#87571b','Maximalstufe'):bar(h.xp,nextXP(h),'#87571b',h.xp+' / '+nextXP(h)+' EP'))+'</div></div>')
   const side=$('match').classList.contains('sidebar')
   const spells='<div class="row casts">'+activeSkills.map(i=>{
-   const s=skills[i],locked=!h.skills[i],info=locked?(side?'Stufe ':'Ab Stufe ')+skillLevels[i]:h.cd[i]?Math.ceil(h.cd[i])+' s':side?mana[i]+' MP':s
-   return button('cast '+i,actionLabel(h.k,'<em>'+hotkeys[i]+'</em> '+info,i),s+' · '+tips[i]+' · '+mana[i]+' Mana · '+recovery(h,i).toLocaleString('de-DE')+' s · '+(locked?info:'Rang '+h.skills[i]),locked||!!h.dead||!!h.cd[i]||h.mp<mana[i],locked?'locked':'')
+   const s=skills[i],locked=!h.skills[i],info=locked?(side?'Stufe ':'Ab Stufe ')+skillLevels[i]:side?mana[i]+' MP':s
+   return button('cast '+i,actionLabel(h.k,'<em>'+hotkeys[i]+'</em> '+info,i,true),s+' · '+tips[i]+' · '+mana[i]+' Mana · '+recovery(h,i).toLocaleString('de-DE')+' s · '+(locked?info:'Rang '+h.skills[i]),locked||!!h.dead||!!h.cd[i]||h.mp<mana[i],locked?'locked':'')
   }).join('')+'</div>'
-  const build=button('open build',actionLabel(0,'B · Bauen'),'Dein Held läuft die Bauplätze der Reihe nach an.',!!h.dead)
-  const level=button('open hero',actionLabel(1,'E · Aufstieg'+(pending?' ↑':'')),'Attribute und Talente',false,pending?'primary':'')
+  const build=button('open build',actionLabel('build','B · Bauen'),!t.castle?'Zuerst die Ruine zum Vorposten ausbauen':'Dein Held läuft die Bauplätze der Reihe nach an.',!!h.dead)
+  const level=button('open hero',actionLabel('level','E · Aufstieg')+(pending?'<b class="levelBadge">'+pending+'</b>':''),'Attribute und Talente · '+pending+' offene Aufstiege')
   if(side){
-   const move=button('move',actionLabel(2,'M · Bewegen'),'Zum Ziel laufen, ohne unterwegs anzugreifen',!!h.dead,mode?.type==='move'?'on':'')
-   const stop=button('stop',actionLabel(4,'S · Stopp'),'Aufträge abbrechen und wieder selbstständig kämpfen',!!h.dead)
-   const attack=button('attack',actionLabel(3,'A · Angriff'),'Einen Gegner angreifen oder kämpfend vorrücken',!!h.dead,mode?.type==='attack'?'on':'')
-   const hold=button('hold',actionLabel(5,'H · Halten'),'Position halten und Gegner in Reichweite angreifen',!!h.dead,h.hold?'on':'')
+   const move=button('move',actionLabel('move','M · Bewegen'),'Zum Ziel laufen, ohne unterwegs anzugreifen',!!h.dead,mode?.type==='move'?'on':'')
+   const stop=button('stop',actionLabel('stop','S · Stopp'),'Aufträge abbrechen und wieder selbstständig kämpfen',!!h.dead)
+   const attack=button('attack',actionLabel('attack','A · Angriff'),'Einen Gegner angreifen oder kämpfend vorrücken',!!h.dead,mode?.type==='attack'?'on':'')
+   const hold=button('hold',actionLabel('hold','H · Halten'),'Position halten und Gegner in Reichweite angreifen',!!h.dead,h.hold?'on':'')
    html('actions','<div class="row">'+move+stop+attack+'</div><div class="row">'+build+hold+level+'</div>'+spells)
-  }else html('actions',spells+'<div class="row">'+build+level+button('open orders',actionLabel(2,'Befehle'))+'</div>')
+  }else html('actions',spells+'<div class="row">'+build+level+button('open orders',actionLabel('move','Befehle'))+'</div>')
  html('bag','<div class="spread">'+(side?patrolButton():'<h3>Gegenstände</h3>')+button('open gear','Inventar · '+h.bag.filter(i=>i!==null).length+'/6','Waffen, Rüstungen und Artefakte')+'</div><div class="items">'+h.bag.map((k,i)=>button('item '+i,'<em>'+(i+1)+'</em> '+(k===null?'':itemIcon(k)+'<span class="srOnly">'+inventoryItem(k)[0]+'</span>'),k===null?'Beim Händler einkaufen':inventoryItem(k)[0]+' · '+inventoryItem(k)[2],k===null)).join('')+'</div>')
  }
  if(mode?.type==='build'&&serviceStatus(t,mode.i,h)){
@@ -527,20 +588,22 @@ function hud(){
   const order=h.patrol?'Patrouille':leader?'Begleitschutz für '+leader.name:h.castOrder!=null?'Unterwegs · '+skills[h.castOrder]:h.hold?'Position halten':''
   if(order)$('hint').textContent=order+' · '+keyName('KeyS')+' beendet den Befehl'
  }
+ if(t.hp&&!t.castle&&!h.dead&&!mode&&!panel&&!h.channel&&!h.orders.length&&!(ownSelected()&&(h.patrol||h.follow!=null||h.castOrder!=null||h.hold)))$('hint').textContent=t.expansion?'Vorposten im Bau · '+Math.ceil(t.expansion)+' s':(readyToExpand?'Vorposten bereit · '+keyName('KeyB')+' drücken und ausbauen':'Ruine · Noch '+Math.max(0,castleStages[0].cost-h.gold)+' Gold durch Abschüsse verdienen')
  if(state.view!=null||room.watch)$('hint').textContent='Zuschauen · '+h.name+' · '+keyName('Space')+' zentrieren'+(room.watch?'':' · '+keyName('F1')+' eigene Ansicht')
  const w=state.wave+(state.pause?1:0),[name,tip,,,hunt]=state.finalBoss?finalWave:waveFor(w)
  const lane=bossPath(w,c,field.map.paths.length)
  const direction=field.map.directions[lane]
- const intro=state.finalBoss?name:(hunt?'Bonusjagd':'Welle')+' '+w+' · '+name+(raidBoss(w,c)?' · Boss aus '+direction:hunt?' · '+tip:'')
+ const intro=state.finalBoss?name:(hunt?'Bonusjagd':'Welle')+' '+w+' · '+name+(raidBoss(w,c)?' · '+waveLeader(w)+' aus '+direction:hunt?' · '+tip:'')
  const effects=curses.filter(a=>t[a[3]]).map(a=>a[0]+' '+Math.ceil(t[a[3]])+' s')
  if(t.ward)effects.push('Runenschutz '+Math.ceil(t.ward)+' s')
  if(h.beat)effects.push('Kriegstrommel '+Math.ceil(h.beat)+' s')
- const upcoming=w<c.waves||c.finale===2?'Danach '+waveFor(w+1)[0]:c.finale===1&&!state.finalBoss?'Danach Endgegner':state.remaining?'Letzte Gegner':'Portale geschlossen'
+ const upcoming=c.waves===0||w<c.waves||c.finale===2?'Danach '+waveFor(w+1)[0]:c.finale===1&&!state.finalBoss?'Danach Endgegner':state.remaining?'Letzte Gegner':'Portale geschlossen'
  const nextWave=state.waveLeft<=10?upcoming:''
  if(hunt)effects.unshift((t.huntKills[w]??0)+' erlegt')
  $('notice').textContent=state.pause?intro+' · '+tip:[intro,nextWave,...effects].filter(Boolean).join(' · ')
  showRank()
  if(panel)showPanel()
+ syncClocks()
 }
 function rankPlayer(slot,name){
  const seat=room.seats.find(p=>p.slot===slot)??{slot,name}
@@ -603,11 +666,11 @@ function showPanel(){
  let title,body
  if(panel==='castle'){
   title='Schlossausbau · Team '+t.id
-  body=expandButton()+(t.expansion?progress(t.expansion,castleStages[t.castle].seconds):'')+'<p>Dein Held kann den Ausbau von überall starten. Du zahlst einmal für das ganze Team.</p>'+castleStages.map(({name,wave,seconds,cost,plans},i)=>{
+  body=expandButton()+(t.expansion?progress(t.expansion,castleStages[t.castle].seconds):'')+'<p>'+(t.castle?'Ausbau von überall möglich.':'Ruine · Verdiene Gold durch Abschüsse. Der Vorposten schaltet die ersten Türme frei.')+' Ein Held zahlt für das Team. Nach Abschluss 30 s bis zum nächsten Ausbau.</p>'+castleStages.map(({name,wave,seconds,cost,plans},i)=>{
    if(!room.config.mode)plans=plans.filter(k=>k!==16)
    if(!room.config.fog)plans=plans.filter(k=>k!==8)
    const stage=i+1
-   const info=stage<t.castle?'Fertig':stage===t.castle?'Aktuell':stage===t.castle+1&&t.expansion?'Bezahlt · im Ausbau':'Nach Welle '+wave+' · '+cost+' Gold · '+Math.ceil(seconds*100/room.config.speed)+' s'
+   const info=stage<t.castle?'Fertig':stage===t.castle?'Aktuell':stage===t.castle+1&&t.expansion?'Bezahlt · im Ausbau':(wave?'Nach Welle '+wave+' · ':'')+cost+' Gold · '+Math.ceil(seconds*100/room.config.speed)+' s'
    return '<div class="stage'+(stage===t.castle?' current':'')+'">'+keep(i)+'<div class="spread"><h3>'+stage+' · '+name+'</h3><em>'+info+'</em></div><div class="row">'+plans.map(k=>portrait(k,'tower')).join('')+'</div><small>'+plans.map(k=>buildings[k][0]).join(' · ')+'</small></div>'
   }).join('')+'<p>Gift und Blitz benötigen zusätzlich Mechanik, der Magierturm benötigt Runenkunde.</p>'
  }else if(panel==='build'){
@@ -636,7 +699,7 @@ function showPanel(){
   }).join('')+'</div>'
   body+=heroStats()
   if(field.map.relief)body+='<p class="heightInfo">Höhenstufe '+groundHeight(field.map,h)+'</p>'
-  body+='<div class="skillList">'+skillOrder.map(i=>'<p class="skillInfo">'+icon(h.k,i)+'<em>'+(hotkeys[i]||'Passiv')+' · '+skills[i]+' · '+(h.skills[i]?'Rang '+h.skills[i]:'Ab Stufe '+skillLevels[i])+'</em><small>'+tips[i]+'</small>'+(hotkeys[i]?'<small class="cost">'+mana[i]+' Mana · '+recovery(h,i).toLocaleString('de-DE')+' s Abklingzeit</small>':'')+'</p>').join('')+'</div>'
+  body+='<div class="skillList">'+skillOrder.map(i=>'<p class="skillInfo">'+icon(h.k,i,h.skills[i])+'<em>'+(hotkeys[i]||'Passiv')+' · '+skills[i]+' · '+(h.skills[i]?'Rang '+h.skills[i]:'Ab Stufe '+skillLevels[i])+'</em><small>'+tips[i]+'</small>'+(hotkeys[i]?'<small class="cost">'+mana[i]+' Mana · '+recovery(h,i).toLocaleString('de-DE')+' s Abklingzeit</small>':'')+'</p>').join('')+'</div>'
  }else if(panel==='gear'){
   const shop=t.buildings.find(o=>o.k===15),planned=serviceStatus(t,15)==='Geplant'
   title='Inventar · '+h.gold+' Gold'
@@ -649,7 +712,7 @@ function showPanel(){
    return '<div class="slotItem">'+select+(item&&ready?button('trade '+i,'Verkauf · '+Math.floor(item[1]/2),'Gegenstand zum halben Preis verkaufen'):'')+'</div>'
   }).join('')+'</div><p>Ausrüstung</p><div class="choices">'+equipment.map(([name,price,tip],i)=>{
    const worn=equipped(h,i)
-   return button('equip '+i,extraIcon(i)+'<span>'+name+'<em> · '+(worn?'Angelegt':price)+'</em><small>'+tip.replace(' · ','<br>')+'</small></span>',tip,!ready||worn||h.gold<price||!h.bag.includes(null),worn?'on':'')
+   return button('equip '+i,itemIcon(goods.length+i)+'<span>'+name+'<em> · '+(worn?'Angelegt':price)+'</em><small>'+tip.replace(' · ','<br>')+'</small></span>',tip,!ready||worn||h.gold<price||!h.bag.includes(null),worn?'on':'')
   }).join('')+'</div>'
  }else if(panel==='service'&&b&&b.k>=13&&b.k<=15){
   title=buildings[b.k][0]
@@ -665,41 +728,45 @@ function showPanel(){
    if(study){
     const duration=researchSeconds(study.i)*100/speed
     body+=bar(duration-study.time,duration,'#a17021',tech[study.i][0]+' · noch '+Math.ceil(study.time)+' s')
-    if(queue.length)body+='<div class="studyQueue">'+queue.map(({i,time},n)=>'<span>'+(n+1)+'. '+tech[i][0]+' · '+Math.ceil(time)+' s</span>').join('')+'</div>'
+    if(queue.length)body+='<div class="studyQueue">'+queue.map(({i,time},n)=>'<span>'+symbol(researchSymbols[i])+(n+1)+'. '+tech[i][0]+' · '+Math.ceil(time)+' s</span>').join('')+'</div>'
    }
    body+='</div><div class="grid research">'+tech.map(([name,price,tip],i)=>{
     if(b.k!==(i<6?13:14))return ''
     const lock=researchLock(t,h,i,b)
     const status=lock||(study?'Einreihen':'Erforschen')+' · '+Math.ceil(researchSeconds(i)*100/speed)+' s'
-    return button('research '+i,symbol([85,80,54,124,134,120,117,162,8][i])+name+' · '+price+' Gold<small>'+tip+'</small><small class="condition">'+status+'</small>',tip+' · '+status,!!lock)
+    return button('research '+i,symbol(researchSymbols[i])+name+' · '+price+' Gold<small>'+tip+'</small><small class="condition">'+status+'</small>',tip+' · '+status,!!lock)
    }).join('')+'</div>'
   }
  }else if(panel==='curse'){
   const source=spellSource(t),mp=source?.mana??0,lock=serviceStatus(t,16)||buildingLock(t,16)
   title='Spellbringer'+(source?' · '+mp+' / '+spellCapacity+' Mana':'')
-  const locked=!source||!!state.pause||!!h.dead
+  const locked=!source||!!state.pause||!!h.dead||!!t.spellCD
+  const magicIcon=(id,key,seconds)=>clockFace(symbol(id),seconds>=t.spellCD?key:'spell',Math.max(seconds,t.spellCD||0))
   body=source?'<p>Mana für das gesamte Team · +2 pro Sekunde</p>':'<p>Errichtet den Spellbringer im Burghof, um Flüche und Gegenzauber zu wirken.</p>'+button('build 16',lock||'Spellbringer bauen · 190 Gold','',!!lock||!!h.dead||h.gold<190)
-  body+='<p>Eigene Burg · Gegenzauber '+(h.counter?Math.ceil(h.counter)+' s':'bereit')+'</p><div class="grid">'+counters.map(([s,c,tip],i)=>button('counter '+i,extraIcon(13+i)+'<span>'+s+' · '+c+' Mana<small>'+tip+'</small></span>',tip,locked||!!h.counter||mp<c||(i?!!t.ward:!curses.some(a=>t[a[3]])))).join('')+'</div>'
-  body+='<p>Flüche wirken 12 s, das Portal öffnet nach 4 s. Nur im Gefecht. Abklingzeit 30 s für Flüche, 25 s für Gegenzauber.</p>'
-  body+=state.scores.filter(a=>a.id!==t.id&&a.hp).map(a=>'<p><em>Burg '+a.id+'</em> · '+a.players.map(p=>playerText(p[0])).join(', ')+(a.ward?' · Geschützt '+Math.ceil(a.ward)+' s':'')+'</p><div class="grid">'+curses.map(([s,c,tip,key],i)=>button('curse '+i+' '+a.id,extraIcon(9+i)+'<span>'+s+' · '+(a[key]?Math.ceil(a[key])+' s':c+' Mana')+'<small>'+tip+'</small></span>',tip,locked||!!a.ward||!!a[key]||!!h.sabotage||mp<c)).join('')+'</div>').join('')
+  if(t.spellCD)body+='<p class="spellWait">Spellbringer · Noch '+Math.ceil(t.spellCD)+' s für das ganze Team</p>'
+  body+='<p>Eigene Burg · Gegenzauber '+(h.counter||t.spellCD?Math.ceil(Math.max(h.counter,t.spellCD))+' s':'bereit')+'</p><div class="grid">'+counters.map(([s,c,tip],i)=>button('counter '+i,magicIcon(counterSymbols[i],'counter',h.counter)+'<span>'+s+' · '+c+' Mana<small>'+tip+'</small></span>',tip,locked||!!h.counter||mp<c||(i?!!t.ward:!curses.some(a=>t[a[3]])))).join('')+'</div>'
+  body+='<p>Flüche wirken 12 s, das Portal öffnet nach 4 s. Nur im Gefecht. Gebäude 8 s · Flüche 30 s · Gegenzauber 25 s.</p>'
+  body+=state.scores.filter(a=>a.id!==t.id&&a.hp).map(a=>'<p><em>Burg '+a.id+'</em> · '+a.players.map(p=>playerText(p[0])).join(', ')+(a.ward?' · Geschützt '+Math.ceil(a.ward)+' s':'')+'</p><div class="grid">'+curses.map(([s,c,tip,key],i)=>button('curse '+i+' '+a.id,magicIcon(curseSymbols[i],'curse',h.sabotage)+'<span>'+s+' · '+(a[key]?Math.ceil(a[key])+' s':c+' Mana')+'<small>'+tip+'</small></span>',tip,locked||!!a.ward||!!a[key]||!!h.sabotage||mp<c)).join('')+'</div>').join('')
  }else if(panel==='orders'){
   title='Befehle'
-  body='<div class="grid">'+button('move','M · Bewegen')+patrolButton()+button('attack',actionLabel(3,'A · Angriffsmarsch'))+button('stop',actionLabel(4,'S · Stopp'))+button('hold',actionLabel(5,'H · Halten'))+button('home',portrait(h.k)+' Leertaste · Zentrieren')+'</div><p>Rechtsklick auf einen gefallenen Verbündeten zum Wiederbeleben. Bleib 10 s am Leichnam. Kostet einen Lebenskristall.</p>'
+  body='<div class="grid">'+button('move','M · Bewegen')+patrolButton()+button('attack',actionLabel('attack','A · Angriffsmarsch'))+button('stop',actionLabel('stop','S · Stopp'))+button('hold',actionLabel('hold','H · Halten'))+button('home',portrait(h.k)+' Leertaste · Zentrieren')+'</div><p>Rechtsklick auf einen gefallenen Verbündeten zum Wiederbeleben. Bleib 10 s am Leichnam. Kostet einen Lebenskristall.</p>'
  }else if(panel==='reset'){title='Schlacht beenden?';body='<p>Den bisherigen Stand mit Auszeichnungen auswerten oder ohne Wertung zur Heldenwahl zurückkehren?</p><div class="row">'+button('finish','Jetzt auswerten','',false,'primary')+button('reset','Partie verwerfen')+'</div>'}
  else if(panel==='help'){
   title='Verteidige die Burg'
-  body='<p>Überlebe alle Wellen oder verteidige die letzte Burg. Bei mehreren stehenden Burgen entscheiden Burgleben plus Auszeichnungen. Im Koop erhält jeder Held eine eigene Platzierung. Bei Gleichstand teilen sich die Teams den Sieg.</p><p><em>Linksklick</em> wählt Helden, Gegner, Gebäude und Portale. Ziehe mit der linken Maustaste ein Rechteck um deinen Helden. F1 wählt ihn, erneut F1 zentriert ihn. Das Schloss oben öffnet den Ausbauplan. Die Fähigkeiten schalten sich von Heldenstufe 2 bis 7 frei. Rechtsklick mit ausgewähltem Helden bewegt, greift an und belebt am Leichnam in 10 s mit einem Bosskristall wieder. Helden greifen automatisch an.</p><p><em>M</em> bewegen · <em>P</em> patrouillieren. Rechtsklick auf einen lebenden Mitspieler gibt Begleitschutz. Ein Klick auf das Porträt zentriert die Auswahl. Alt + Linksklick auf Karte oder Minikarte markiert eine Stelle fünf Sekunden für dein Team. <em>G</em> zeigt die letzte Angriffsmeldung oder Teammarkierung. Zauber mit Ziel lassen den Helden zuerst in Reichweite laufen.</p><p><em>B</em> bauen · <em>E</em> Attribute und Fähigkeiten · <em>Q W F R</em> zaubern · <em>1–6</em> Gegenstand · <em>F1</em> Held wählen</p><p><em>A</em> vorrücken und angreifen · <em>S</em> stoppen · <em>H</em> halten · <em>Esc</em> abbrechen · <em>Tab</em> Bilanz</p><p>Leertaste zentriert den Helden. Pfeile, mittlere Maustaste oder Ziehen auf der Minikarte verschieben die Sicht. Rechtsklick auf die Minikarte schickt deinen Helden dorthin. Das Mausrad zoomt. Bewege die Maus an den Fensterrand, um zu scrollen. F2 → Maus ändert Tempo und Mausbindung.</p><p>Bei Neubauten bleibt dein Held bis zur Fertigstellung am Bauplatz. Ausbauen und Forschen geht von überall. Stopp oder ein neuer Lauf- oder Angriffsbefehl bricht den Bau ab und erstattet offene Aufträge. Halte Umschalt beim Bauen, Laufen oder Angreifen, um Aufträge in dieser Reihenfolge anzuhängen. Türme greifen automatisch das nächste sichtbare Ziel an, das sie treffen können. Schmiede, Akademie und Händler dienen dem Team. Untote widerstehen Eis, Dämonen Feuer.</p>'
+  body='<p>Erkämpfe das fehlende Gold für den Vorposten. Erst danach kannst du bauen. Überlebe alle Wellen oder verteidige die letzte Burg. Bei mehreren stehenden Burgen entscheiden Burgleben plus Auszeichnungen. Im Koop erhält jeder Held eine eigene Platzierung. Bei Gleichstand teilen sich die Teams den Sieg.</p><p><em>Linksklick</em> wählt Helden, Gegner, Gebäude und Portale. Ziehe mit der linken Maustaste ein Rechteck um deinen Helden. F1 wählt ihn, erneut F1 zentriert ihn. Das Schloss oben öffnet den Ausbauplan. Die Fähigkeiten schalten sich von Heldenstufe 2 bis 7 frei. Rechtsklick mit ausgewähltem Helden bewegt, greift an und belebt am Leichnam in 10 s mit einem Bosskristall wieder. Helden greifen automatisch an.</p><p><em>M</em> bewegen · <em>P</em> patrouillieren. Rechtsklick auf einen lebenden Mitspieler gibt Begleitschutz. Ein Klick auf das Porträt zentriert die Auswahl. Alt + Linksklick auf Karte oder Minikarte markiert eine Stelle fünf Sekunden für dein Team. <em>G</em> zeigt die letzte Angriffsmeldung oder Teammarkierung. Zauber mit Ziel lassen den Helden zuerst in Reichweite laufen.</p><p><em>B</em> bauen · <em>E</em> Attribute und Fähigkeiten · <em>Q W F R</em> zaubern · <em>1–6</em> Gegenstand · <em>F1</em> Held wählen</p><p><em>A</em> vorrücken und angreifen · <em>S</em> stoppen · <em>H</em> halten · <em>Esc</em> abbrechen · <em>Tab</em> Bilanz</p><p>Leertaste zentriert den Helden. Pfeile, mittlere Maustaste oder Ziehen auf der Minikarte verschieben die Sicht. Rechtsklick auf die Minikarte schickt deinen Helden dorthin. Das Mausrad zoomt. Bewege die Maus an den Fensterrand, um zu scrollen. F2 → Maus ändert Tempo und Mausbindung.</p><p>Bei Neubauten bleibt dein Held bis zur Fertigstellung am Bauplatz. Ausbauen und Forschen geht von überall. Stopp oder ein neuer Lauf- oder Angriffsbefehl bricht den Bau ab und erstattet offene Aufträge. Halte Umschalt beim Bauen, Laufen oder Angreifen, um Aufträge in dieser Reihenfolge anzuhängen. Türme greifen automatisch das nächste sichtbare Ziel an, das sie treffen können. Schmiede, Akademie und Händler dienen dem Team. Untote widerstehen Eis, Dämonen Feuer.</p>'
  }else return close()
  if(panel==='help'){
   if(sidebarSize.matches)body=button('layout',preferBottom?'Befehlsleiste links anzeigen':'Befehlsleiste unten anzeigen')+body
   body='<p><em>Kriegsnebel · '+settings.fog[1][room.config.fog]+'</em> · '+(room.config.fog?'Nur die aktuelle Sicht eurer Einheiten und Gebäude zählt.':'Die ganze Karte und alle Einheiten sind sichtbar.')+'</p>'+body
-  body+='<p><em>Endphase · '+settings.finale[1][room.config.finale]+'</em> · '+['Verbliebene Gegner besiegen und die Burgen werten.','Nach der letzten Gruppe kommt ein Belagerungsfürst.','Nach der letzten Welle steigt der Gegnerdruck bis zum Fall der Burg oder dem Sieg über die anderen Teams.'][room.config.finale]+'</p>'
+  if(room.config.waves===0)body+='<p><em>Endlos</em> · Alle Burgen spielen bis zu ihrem Fall. Die letzte Burg spielt weiter. Es zählt die Überlebenszeit. Heldentode erlauben weiterhin einen Respawn.</p>'
+  else body+='<p><em>Endphase · '+settings.finale[1][room.config.finale]+'</em> · '+['Verbliebene Gegner besiegen und die Burgen werten.','Nach der letzten Gruppe kommt ein Belagerungsfürst.','Nach der letzten Welle steigt der Gegnerdruck bis zum Fall der Burg oder dem Sieg über die anderen Teams.'][room.config.finale]+'</p>'
   body+='<p><em>'+mapName+' · '+settings.gate[1][room.config.gate]+'</em><br>'+settings.gate[3]+'</p>'
   if(field.map.guide)body+='<p>'+field.map.guide+' Klicke auf die Minikarte, um den Blick zu versetzen.</p>'
   body+='<p>Verlasse rote Feuerkreise oder unterbrich den Magier. Besiege Heiler und Beschwörer zuerst. Die Bossroute wechselt bei jedem Boss. Neben dem Lebenskristall kann Beute fallen. Laufe mit einem freien Inventarplatz innerhalb von 90 Sekunden darüber. Treffen mehrere Schadenszauber innerhalb von zwei Sekunden, erleidet der Boss ab dem zweiten Treffer nur 55 % Zauberschaden. Große Fernzauber verteilen ihren Schaden ab sechs Zielen. Nahkampftreffer geben drei Mana zurück.</p><p>Jeder Aufstieg bis Stufe 100 gibt drei Attributpunkte und einen frei verteilbaren Fähigkeitspunkt. Nur lebende Helden teilen Gold und EP. Hero Respawn nach 30 Sekunden plus Heldenstufe. Im Inventar öffnest du die Ausrüstung. Schmiede, Händler und Akademie baut ihr je einmal im Burghof, bis zu fünf Felder vom Schloss.</p>'
   if(room.config.mode)body+='<p>Am Spellbringer schützt du deine Burg mit Runenschutz. Läuterung entfernt aktive Flüche und schließt offene Höllenpforten.</p>'
  }
  html('panel','<div class="spread"><h2>'+title+'</h2>'+button('close','×')+'</div>'+body)
+ syncClocks()
 }
 function close(){swapFrom=null;mode=null;panel='';$('panel').hidden=true;$('tool').hidden=true;if(field)field.tip=null}
 function open(name){const was=panel;close();if(name!==was){panel=name;showPanel()}}
@@ -735,7 +802,7 @@ function act(cmd,shift=false){
  }
  if(!ownSelected()&&key==='build'&&panel==='curse'&&i===16)selected={kind:'heroes',id:h.id}
  if(!ownSelected()&&(['item','cast','patrol','move','hold','stop','attack','build','attr','talent'].includes(key)||key==='open'&&['hero','build','orders'].includes(arg)))return
- if(key==='open')return open(arg)
+ if(key==='open')return open(arg==='build'&&!t.castle?'castle':arg)
  if(key==='expand')return send('expand',{i})
  if(key==='item'&&h.bag[i]>=goods.length)return open('gear')
  if(key==='cast'&&!h.skills[i])return toast('Ab Heldenstufe '+skillLevels[i])
@@ -816,7 +883,7 @@ function hover(){
  else if(target?.kind==='shrine')msg='Heilungsschrein · +'+fmt(field.map.shrine.rate*100)+' % Leben pro Sekunde'
  else if(target?.kind==='mobs'){
   const a=resolve(target,t,field.map)
-  msg=[mobs[a.skin],a.hp+' / '+a.max,roles[a.role][0],action==='attack'?'Rechtsklick zum Angriff':'Linksklick für Details'].join(' · ')
+  msg=[enemyLabel(a),a.hp+' / '+a.max,bossName(a)?reinforcements[a.skin].name:roles[a.role][0],action==='attack'?'Rechtsklick zum Angriff':'Linksklick für Details'].join(' · ')
  }else if(action==='revive'){
   msg=!t.crystals?'Ein Lebenskristall wird benötigt':distance(h,resolve(target,t,field.map))>85?'Rechtsklick zum Heranlaufen und Wiederbeleben':'Rechtsklick zum Wiederbeleben · 1 Lebenskristall'
  }
@@ -918,7 +985,7 @@ $('world').onwheel=e=>{
  field.camera()
  const p=field.position(e)
  const delta=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?field.canvas.clientHeight:1)
- field.zoom=Math.min(1.65,Math.max(1,field.zoom*Math.exp(-delta*.0011)))
+ field.zoom=Math.min(1.98,Math.max(1,field.zoom*Math.exp(-delta*.0011)))
  field.camera()
  const q=field.position(e);field.x+=p.x-q.x;field.y+=p.y-q.y
  field.camera()

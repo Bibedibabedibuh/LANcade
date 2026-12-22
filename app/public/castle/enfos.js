@@ -13,7 +13,7 @@ export function buildRestriction(map,p){
   const x=p.x/tile+dx,y=p.y/tile+dy
   const cell=map.relief[y*stride+x]
   if(cell&8)return 'Rampen freihalten'
-  if(cell&16)return 'Kein Bau in der Furt'
+  if(cell&16)return 'Brücke und Wasser freihalten'
   if((cell&7)!==level||map.blocked(x*2,y*2))uneven=true
  }
  if(uneven)return 'Ebene Baufläche erforderlich'

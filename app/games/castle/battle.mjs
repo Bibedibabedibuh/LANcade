@@ -1,3 +1,5 @@
+import {combatSkin,reinforcements} from '../../public/castle/reinforcements.js'
+import {expansionCooldown,spellCooldown,curseCooldown,counterCooldown} from '../../public/castle/rules.js'
 import {pickupRadius,spellStrength,spellDamage,upgradeSeconds,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen} from '../../public/castle/rules.js'
 import {Vision} from './vision.mjs'
 import {fireRadius,fireDelay,CELL,courtyardRadius,serviceStatus} from '../../public/castle/rules.js'
@@ -192,6 +194,10 @@ export function advanceSwings(t){
 }
 // Gameplay payloads stay on the server. Reconnecting clients get the
 // current flight phase without replaying the launch animation or sound.
+function enemyMissile(m,siege=false){
+ if(reinforcements[m.skin]?.id==='ballista')return siege||m.boss||m.elite?'flamingBolt':'siegeBolt'
+ return m.role==='archer'?'arrow':'fire'
+}
 function launch(t,from,to,projectile,options,apply){
  const {ground=false,tower=false,chain=false,color,skill,action,r=0}=options
  const windup=tower||chain?0:1
@@ -398,7 +404,8 @@ export class Battle{
    const id=config.mode===0?1:config.mode===1?s.slot+1:s.team
    let t=this.teams.find(a=>a.id===id)
    if(!t){
-    t={id,huntKills:{},competitive:!!config.mode,hp:config.base,castle:1,expansion:0,heroes:[],mobs:[],buildings:[],pets:[],drops:[],fx:[],serial:0,crystals:0,tech:tech.map(()=>false),rush:0,ban:0,night:0,portal:0,ward:0,kills:0,breaches:0}
+    t={id,huntKills:{},competitive:!!config.mode,hp:config.base,castle:0,expansion:0,expansionCD:0,spellCD:0,
+     heroes:[],mobs:[],buildings:[],pets:[],drops:[],fx:[],serial:0,crystals:0,tech:tech.map(()=>false),rush:0,ban:0,night:0,portal:0,ward:0,kills:0,breaches:0}
     const field=arena(passLayout,config.land)
     t.side=0
     if(config.fog)Object.defineProperty(t,'fog',{value:new Vision(field)})
@@ -443,6 +450,7 @@ export class Battle{
   if(type==='expand'){
    const next=castleStages[t.castle]
    if(!next||t.expansion||i!==t.castle+1)return 'Ausbau nicht verfügbar'
+   if(t.expansionCD)return 'Nächster Ausbau in '+Math.ceil(t.expansionCD)+' s'
    if(completedWaves(this)<next.wave)return 'Erst nach Welle '+next.wave
    if(h.gold<next.cost)return 'Zu wenig Gold · '+next.cost+' Gold benötigt'
    h.gold-=next.cost
@@ -503,12 +511,13 @@ export class Battle{
   const magic=type==='counter'||type==='curse'
   const source=magic&&spellSource(t)
   if(magic&&!source)return 'Zuerst einen Spellbringer bauen'
+  if(magic&&t.spellCD)return 'Spellbringer bereit in '+Math.ceil(t.spellCD)+' s'
   if(type==='counter'&&index(i,counters.length)&&this.teams.length>1){
    if(h.counter||this.pause)return 'Nur im Gefecht und alle 25 s'
    if(i===0&&!curses.some(c=>t[c[3]]))return 'Kein Fluch aktiv'
    if(i===1&&t.ward)return 'Runenschutz bereits aktiv'
    if(source.mana<counters[i][1])return 'Zu wenig Spellbringer-Mana'
-   source.mana-=counters[i][1];h.counter=25;h.record.counters++
+   source.mana-=counters[i][1];h.counter=counterCooldown;t.spellCD=spellCooldown;h.record.counters++
    if(i===1)t.ward=12
    else for(const c of curses)t[c[3]]=0
    fx(t,'ring',t.nav.map.end,210,'#8defff',null,null,{action:'counter'})
@@ -519,7 +528,7 @@ export class Battle{
    if(!a||h.sabotage||this.pause)return 'Nur im Gefecht und alle 30 s'
    if(a.ward||a[curses[i][3]])return 'Ziel geschützt oder Fluch bereits aktiv'
    if(source.mana<curses[i][1])return 'Zu wenig Spellbringer-Mana'
-   source.mana-=curses[i][1];h.sabotage=30;a[curses[i][3]]=i===2?4:12;h.record.curses++
+   source.mana-=curses[i][1];h.sabotage=curseCooldown;t.spellCD=spellCooldown;a[curses[i][3]]=i===2?4:12;h.record.curses++
    return
   }
   const b=t.buildings.find(o=>o.id===m.b)
@@ -575,14 +584,14 @@ export class Battle{
   const path=source?.path??(j+bossPath(w,c,map.paths.length))%map.paths.length
   const [,,type,model,hunt]=this.finalBoss?finalWave:waveFor(w)
   const role=source?'grunt':type,skin=source?1:model
-  const k=factions.findIndex(group=>group.includes(skin))
-  const weight=role==='tank'?1.16:role==='healer'||role==='mage'?.8:[7,21].includes(skin)?1.2:[6,12,14,20].includes(skin)?.78:1
+  const base=combatSkin(skin),k=factions.findIndex(group=>group.includes(base))
+  const weight=role==='tank'?1.16:role==='healer'||role==='mage'?.8:[7,21].includes(base)?1.2:[6,12,14,20].includes(base)?.78:1
   const elite=source?.portal||(!source&&!hunt&&!boss&&w%10===9)
   const trait=boss?['Panzer','Regeneration','Eile'][Math.floor(w/c.boss)%3]:role==='tank'?'Panzer':elite?['Eile','Panzer','Regeneration'][w%3]:''
   // Use the starting roster, never the number of survivors, to price a wave.
   const perAlly=map.perAlly
   const allies=t.heroes.length-1
-  const overtime=c.finale===2?Math.max(0,w-c.waves):0
+  const overtime=c.waves===0?Math.max(0,w-30):c.finale===2?Math.max(0,w-c.waves):0
   const pressure=Math.min(24,Math.max(0,w-6))
   const scale=[.48,.75,1,1.3,1.65][c.difficulty]*(.81+perAlly*allies/(1+.15*allies))*1.16**Math.min(50,overtime)
   // The two lanes merge at the ford. Account for overlapping area spells.
@@ -633,7 +642,8 @@ export class Battle{
  }
  reward(t,m){
   t.kills++
-  fx(t,'blood',m,m.boss?2.3:m.elite?1.5:1)
+  if(reinforcements[m.skin]?.id==='ballista')fx(t,'ring',m,36,'#ff9944',null,null,{action:'blast'})
+  else fx(t,'blood',m,m.boss?2.3:m.elite?1.5:1)
   if(m.summoned)return
   if(m.boss){
    t.crystals++
@@ -930,7 +940,7 @@ export class Battle{
     windup(t,m,1,h,reach,'#ff6656',()=>this.strike(t,m,h,m.dmg))
    }else{
     const damage=m.dmg,archer=m.role==='archer'
-    launch(t,m,h,archer?'arrow':'fire',{color:archer?'#ffcd76':'#ff6656'},()=>this.strike(t,m,h,damage))
+    launch(t,m,h,enemyMissile(m),{color:archer?'#ffcd76':'#ff6656'},()=>this.strike(t,m,h,damage))
    }
    return
   }
@@ -956,7 +966,7 @@ export class Battle{
    const damage=Math.ceil(m.dmg*1.6)
    const hit=()=>{t.hp=Math.max(0,t.hp-damage)}
    if(melee)windup(t,m,1,wall,reach,'#ff7547',hit,{wall:true})
-   else launch(t,m,wall,m.role==='archer'?'arrow':'fire',{color:'#ff7547',ground:true,action:'siege'},hit)
+   else launch(t,m,wall,enemyMissile(m,true),{color:'#ff7547',ground:true,action:'siege'},hit)
    return
   }
   if(melee){
@@ -983,7 +993,8 @@ export class Battle{
   const nextStage=castleStages[t.castle]
   // Fund the forge and its first research before hoarding gold for the citadel.
   const forgeFirst=profile.expert&&t.castle===3&&!t.tech[3]
-  const reserve=steward&&!forgeFirst&&!t.expansion&&nextStage?.wave<this.c.waves?nextStage.cost:0
+  const firstTower=t.castle===1&&!t.buildings.some(b=>b.k<7)
+  const reserve=steward&&!firstTower&&!forgeFirst&&!t.expansion&&nextStage?.wave<(this.c.waves||Infinity)?nextStage.cost:0
   let budget=h.gold-reserve
   if(profile.expert){
    const slot=h.bag.findIndex(k=>
@@ -1025,7 +1036,7 @@ export class Battle{
     }
    }
   }
-  if(profile.expert&&i<7&&own.length>=3&&!threat&&t.castle>=2&&this.wave<this.c.waves-4&&!serviceStatus(t,7,h))i=7
+  if(profile.expert&&i<7&&own.length>=3&&!threat&&t.castle>=2&&this.wave<(this.c.waves||Infinity)-4&&!serviceStatus(t,7,h))i=7
   if(profile.curse&&t.competitive&&t.castle>=2&&own.length>=2&&!serviceStatus(t,16))i=16
   if(!unlocked(t,i))i=own.length%2
   budget=h.gold-reserve
@@ -1033,7 +1044,7 @@ export class Battle{
   // Leave room for unlocked towers instead of filling the courtyard with
   // duplicate arrow towers while waiting for the next castle stage.
   const cap=profile.guardRadius&&t.castle<3?t.castle+2:Math.max(4,Math.ceil(profile.max/Math.sqrt(t.heroes.length)))
-  if(!urgent&&i>=13&&budget>=buildings[i][1]){
+  if(t.castle&&!urgent&&i>=13&&budget>=buildings[i][1]){
    // Try every courtyard cell, including narrow corners missed by the tower spiral.
    const map=t.nav.map,center=buildSite(map.end)
    for(let dy=-courtyardRadius;dy<=courtyardRadius;dy+=CELL){
@@ -1043,7 +1054,7 @@ export class Battle{
      if(!blocked(map,t,p,i,h))site=p
     }
    }
-  }else if(!urgent&&i<13&&budget>=buildings[i][1]&&(i>=7||own.length<cap)){
+  }else if(t.castle&&!urgent&&i<13&&budget>=buildings[i][1]&&(i>=7||own.length<cap)){
    for(let j=0;j<(profile.expert?40:24);j++){
     const a=j*2.4+h.slot,r=136+j*8
     const {x,y}=buildSite({x:t.nav.map.end.x+r*Math.cos(a),y:t.nav.map.end.y+r*Math.sin(a)})
@@ -1067,7 +1078,7 @@ export class Battle{
   }
   const valid=a=>canTarget(h,a)&&visible(t,a)
   const m=(urgent&&nearest(t.nav.map.end,t.mobs,265,valid))||nearest(h,t.mobs,Math.min(attackRange(h,t),castRange(h)),valid)||
-   nearest(t.nav.map.end,t.mobs,this.wave===this.c.waves&&!this.remaining?Infinity:profile.reach,valid)
+   nearest(t.nav.map.end,t.mobs,this.wave===(this.c.waves||Infinity)&&!this.remaining?Infinity:profile.reach,valid)
   if(m){
    if(h.target!==m.id)this.command(h.id,{type:'attack',i:m.id})
    if(profile.expert){
@@ -1086,7 +1097,7 @@ export class Battle{
   // One clock for all teams. Surviving units keep marching after the switch.
   if(this.pause)this.pause=decay(this.pause)
   if(!this.pause&&(!this.wave||this.tick===this.waveEnd)){
-   if(this.wave<this.c.waves||this.c.finale===2){
+   if(this.c.waves===0||this.wave<this.c.waves||this.c.finale===2){
     this.wave++
     this.waveLoot=raidBoss(this.wave,this.c)?bossLoot(Math.random()):null
     this.arrivals=spawnTimes(waveSize(this.wave,this.c.difficulty))
@@ -1105,13 +1116,16 @@ export class Battle{
    this.next=this.waveEnd-waveTicks+(this.arrivals[this.count-this.remaining]??waveTicks)
   }
   for(const t of active){
+   if(t.spellCD)t.spellCD=decay(t.spellCD)
+   if(t.expansionCD)t.expansionCD=decay(t.expansionCD)
    if(t.expansion){
     t.expansion=decay(t.expansion)
     if(!t.expansion){
      t.castle++
+     if(castleStages[t.castle])t.expansionCD=expansionCooldown
      fx(t,'level',t.nav.map.end,115,'#ffcb51')
     }
-   }else if(castleStages[t.castle]?.wave<=completedWaves(this)&&t.heroes.every(h=>h.bot)){
+   }else if(!t.expansionCD&&castleStages[t.castle]?.wave<=completedWaves(this)&&t.heroes.every(h=>h.bot)){
     const bot=t.heroes.find(h=>alive(h)&&h.gold>=castleStages[t.castle].cost)
     if(bot)this.command(bot.id,{type:'expand',i:t.castle+1})
    }
@@ -1174,6 +1188,10 @@ export class Battle{
    if(!t.hp){t.fall=this.tick;t.missiles.length=0;t.swings.clear()}
   }
   const live=active.filter(t=>t.hp)
+  if(this.c.waves===0){
+   if(!live.length)this.finish()
+   return
+  }
   if(!live.length||this.teams.length>1&&live.length===1)this.finish()
   else if(this.c.finale!==2&&(this.c.finale!==1||this.finalBoss)&&this.wave===this.c.waves&&this.tick>=(this.waveEnd??0)&&!this.remaining&&live.every(t=>!t.mobs.length&&!t.portal&&!t.missiles.length))this.finish()
  }
@@ -1181,7 +1199,7 @@ export class Battle{
   if(this.report)return
   for(const t of this.teams){t.missiles.length=0;t.swings.clear()}
   this.report=makeReport(this,early)
-  const leaders=standings(this.report).filter(r=>r.alive&&r.rank===1)
+  const leaders=standings(this.report).filter(r=>r.rank===1&&(r.alive||this.report.endless&&this.c.mode))
   this.winners=[...new Set(leaders.map(r=>r.team))]
  }
  snapshot(t){

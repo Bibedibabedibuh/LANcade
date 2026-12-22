@@ -21,3 +21,21 @@ for pack in ('classic','horizons'):
         m,s,cs = row.reshape(3,2) @ [10,1]
         assert text == f'{m}:{s:02}.{cs:02}',(pack,t,text,m,s,cs)
     print(pack,len(decoded),'HUD frames including the held finish',actual[-1])
+    delayed = []
+    # Reuse the independent time-trial glyphs for two-player starts.
+    # A VBlank can repeat while the simulation counter is still unchanged.
+    for run in json.loads((out/f'gp-pictures-{pack}.json').read_text())['runs']:
+        tag = 'gp-turn' if run['name']=='2-right' else 'gp'
+        for t in run['ticks']:
+            data = np.fromfile(out/'pairs'/f'{pack}-{tag}-{t}.raw','<u2',offset=8).reshape(224,256)
+            cells = (data[8:19,176:240]==65535).reshape(11,8,8).transpose(1,0,2)[digits]
+            score = np.stack([np.where(cells[:,g].all(axis=-1),g.sum(),0) for g in glyphs])
+            assert np.all(score.max(axis=0)>0)
+            m,s,cs = score.argmax(axis=0).reshape(3,2) @ [10,1]
+            seen = 6000*m+100*s+cs
+            predicted = max(0,t//2*2-1)*166//100
+            if predicted!=seen:
+                delayed.append((tag,t,int(seen),predicted,run['clocks'][t][0]))
+    expected = [('gp-turn',42,64,68,388),('gp-turn',45,68,71,392),('gp',44,68,71,388)]
+    assert sorted(delayed)==(sorted(expected) if pack=='horizons' else []), (pack,delayed)
+    print(pack,'GP clock exceptions (case, frame, ROM cs, nominal cs, video counter)',delayed)

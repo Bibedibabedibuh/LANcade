@@ -1,15 +1,17 @@
-import {unit,scale,turnUnit,integrate,vector,recoilSpeed,reflectWall,rebound,recover,collide,pipeContact,kartOverlap} from '../../public/kart95/physics.js'
+import {unit,scale,turnUnit,integrate,vector,recoilSpeed,reflectWall,rebound,recover,collide,pipeContact,moleContact,plantContact,kartOverlap} from '../../public/kart95/physics.js'
 import {course,angle,raceTime,pickups,drive,resetKart,LEFT,RIGHT,GAS,BRAKE,FIRE,classicItems} from '../../public/kart95/track.js'
-import {classic,horizons,opponents,avoidance,rivals} from '../../public/kart95/rules.js'
+import {classic,horizons,opponents,avoidance,gapLimits,rivals} from '../../public/kart95/rules.js'
 import {draw} from './random.mjs'
 import {rivalAttacks,starStep} from './rivals.mjs'
 import {project,projection} from './projection.mjs'
 import {distance,hit,interact,collect,updateItemHud,weapons} from './items.mjs'
 import {matchItems,contactOrder} from './match.mjs'
+import {makeMoles,advanceMoles} from './moles.mjs'
 import {makeSchool,updateSchools,fishContact} from './fish.mjs'
 
 export const countdownTicks=art=>art.lightArt?336:180
 export const active=p=>p.finish==null&&p.duelAge==null&&!p.dnf
+const coasting=p=>p.online&&!p.dnf&&p.gpAge!=null&&p.gpAge<240
 // The ROM chooses the first heat's rivals by driver, not by join order.
 // Reorder whole seats so that identity, profile, skin and AI level travel
 // together. Later heats already carry their grid places from the result.
@@ -67,7 +69,7 @@ export function makeRace(roster,settings){
       boost:0,spin:0,air:0,shield:0,rescue:0,rank,gridRank:rank,finish:null,gate:0,linePass:-1,lap:0,last:0,splits:[],best:0,hits:0,seq:0}
   })
   const end=road.arena?5400:Math.ceil(60*(60+road.length*settings.laps/13))
-  const r={road,settings,players,fish:makeSchool(road),pickups:settings.mode==='trial'?[]:pickups(road,settings.enabled),objects:[],tick:-countdownTicks(road.art),end,done:false}
+  const r={road,settings,players,fish:makeSchool(road,settings.mode==='trial'),pickups:settings.mode==='trial'?[]:pickups(road,settings.enabled),objects:[],tick:-countdownTicks(road.art),end,done:false}
   // $10C2 first changes on an odd frame after the grid is set up.
   r.firstRev=road.arena?(rules===classic?-321:-317):settings.mode==='cup'?-335:timeTrial?-323:-317
   r.blockPhase=match&&road.art.matchClock?road.art.matchClock&7:road.art.blockPhase||0
@@ -85,21 +87,56 @@ export function makeRace(roster,settings){
   r.panelPhase=0;r.coinPhase=match&&road.art.matchClock===336?1:0
   if(settings.enabled===0)road.syncPanels?.('',false)
   if(road.pipes)for(const p of players){road.updateZone?.(p);p.pipeSector=road.pipeSector(p.zone)}
-  if(r.fish)updateSchools(r)
+  r.moles=makeMoles(road)
+  if(road.groupAt)for(const p of players){road.updateZone?.(p);p.objectGroup=road.groupAt(p.zone)}
+  if(r.fish){
+    if(settings.mode==='trial')for(const p of players)if(p.bot==null)p.trialPad=0
+    updateSchools(r)
+  }
   return r
 }
 // $81:82E8 / $81:8328 swap just the first inverted pair per list.
 // $81:9751 / $81:9777 then test consecutive sprites in either view.
 // Use the last projected positions even when rendering runs at 120 Hz.
+// The sprite list for the winner uses the pre-orbit angle on the
+// transition field, then follows the preceding camera register.
+function spriteYaw(human,index){
+  if(human.gpAge>=2&&human.rank===1){
+    if(human.gpAge===2)return human.camera[3]+(human.cameraBias??192)
+    return human.camera[2]
+  }
+  return (human.camera?.[3]??192)-(index?192:0)
+}
 function projectGrid(r,view,index,x,y,flip,quarter){
   const human=r.players[index]
-  const axes=projection((human.camera?.[3]??192)-(index?192:0))
-  const scales=view.scales??=new Uint16Array(9)
+  const axes=projection(spriteYaw(human,index))
+  const scales=view.scales??=new Uint16Array(11)
   const rows=view.rows??=new Int16Array(9),cols=view.cols??=new Int16Array(9)
-  const list=view.list??=r.players.map(q=>q.n)
-  const previous=list[list.indexOf(human.n)-1]
+  // Weapons occupy entries in the same list. A swap with a weapon can
+  // delay a kart swap. $81:B20C skips weapons only when choosing a rival.
+  const list=view.order??=r.players.map(q=>q.n)
+  const previous=view.list?.[view.list.indexOf(human.n)-1]
+  const slots=view.slots??=[]
+  if(r.rivals)for(let slot=0;slot<2;slot++){
+    const id=9+slot,o=r.objects.find(obj=>obj.slot===slot&&obj.life)
+    if(slots[slot]!==o){
+      if(slots[slot])list.splice(list.indexOf(id),1)
+      // $80:F1DC passes the owner to $C279 / $C267. Both sprite
+      // lists link the new weapon immediately after its thrower.
+      if(o)list.splice(list.indexOf(o.owner)+1,0,id)
+      slots[slot]=o
+    }
+    if(!o)continue
+    // $80:C7F2 projects the position before the object's own movement.
+    const px=o.previousX??o.x,py=o.previousY??o.y
+    // Only the active viewport clears the slot's scale at spawn.
+    if(o.age)scales[id]=project(axes,quarter(px)-x,quarter(py*flip)-y,(o.viewLift||0)>>6)[0]
+    else if(index)scales[id]=0
+  }
   for(const q of r.players){
-    if(q===human){scales[q.n]=264;continue}
+    // The compressed kart enters the list at $EC instead of $108.
+    // The last compressed projection survives until the first free step.
+    if(q===human&&!human.gpFixed){scales[q.n]=q.crush?.phase?236:264;continue}
     // $80:C70D updates clipped karts once per eight race ticks at
     // integer positions and retains the last on-screen coordinates.
     const clipped=scales[q.n]>=512
@@ -113,11 +150,12 @@ function projectGrid(r,view,index,x,y,flip,quarter){
     const a=list[j-1],b=list[j]
     if(scales[a]<scales[b]){list[j-1]=b;list[j]=a;break}
   }
+  view.list=list.length===8?list:list.filter(n=>n<9)
   const links=view.links??=new Uint8Array(9*9)
   links.fill(0)
   for(let j=1;j<list.length;j++){
     const a=list[j-1],b=list[j]
-    links[Math.min(a,b)*9+Math.max(a,b)]=a<b?1:2
+    if(a<9&&b<9)links[Math.min(a,b)*9+Math.max(a,b)]=a<b?1:2
   }
   return r.players[previous-1]
 }
@@ -131,7 +169,8 @@ function rearOpponent(r){
   for(const [index,view] of r.views.entries()){
     const human=r.players[index],flip=human.mirror?-1:1
     const phase=(r.tick-(index?3:0))&(count===2?7:3)
-    const behind=projectGrid(r,view,index,quarter(human.x),quarter(human.y*flip),flip,quarter)
+    const x=human.gpFixed?human.camera[0]:human.x,y=human.gpFixed?human.camera[1]:human.y
+    const behind=projectGrid(r,view,index,quarter(x),quarter(y*flip),flip,quarter)
     if(phase===0){
       view.x=pixel(human.x);view.y=pixel(human.y*flip)
       view.q=behind
@@ -250,12 +289,11 @@ function planOpponents(r){
 // $80:AD96..AF5F. $DA groups the front rivals, then separates the
 // four slower grid entries. Gap limits at $80:AF0F use whole map pixels.
 const priority=p=>Math.max(0,p.n-4)
-const gapLimits=[[128,128,64,64,64,64,96,128],[160,160,80,80,128,160,192,192],
- [192,192,96,112,128,192,224,1280],[224,224,96,128,160,288,1280,1280],[256,160,128,8,128,1280,1280,1280]]
 function cpuStyle(p,r,sorted){
+  if(p.rivalMini&&p.mini||p.finish!=null)return 24
   const rank=p.rank-1,front=sorted[rank-1],rear=sorted[rank+1],n=priority(p)
   // $80:AE38 leaves X at the kart ahead, including for last place.
-  const threshold=gapLimits[(front??p).linePass]?.[rank]??128
+  const threshold=gapLimits[(front??p).linePass&7][rank]
   const gap=(a,b)=>{
     const x=q=>Math.floor(512+q.x/.4+1e-8),y=q=>Math.floor(512+q.y*(q.mirror?-1:1)/.4+1e-8)
     return recoilSpeed(x(a)-x(b),y(a)-y(b))
@@ -263,6 +301,7 @@ function cpuStyle(p,r,sorted){
   // $80:AECF uses the latched distance of the preceding screen entry.
   const behindHuman=()=>{
     const view=r.views?.[front.n-1]
+    if(view?.back)return (view.back===p?view.rear:gap(front,view.back))>=128?8:0
     const phase=(r.tick-(front.n===2?3:0))&(r.views?.length===2?7:3)
     // After motion the list already exposes the next neighbour.
     // Avoidance at the start of this tick still used the old one.
@@ -305,6 +344,10 @@ function cpuStyle(p,r,sorted){
 // $80:B064..B0B0. The zone selects one of four speeds per style.
 // The deceleration table is indexed by the excess speed in steps of 128.
 function cpuForce(p,spec,pace){
+  if(p.cpuJump)return 0
+  // A second lock suspends rotation but keeps the active spin brake.
+  // The initial lock still uses the engine until the first angular step.
+  if(p.cpuSpin&&(p.cpuLock==null||p.cpuYaw!==0))return -56
   const speed=Math.floor(p.v/scale+1e-8)
   const bias=priority(p)?[0,4,8,16,0][priority(p)]:[0,-2,-4,-8,-12,-16,-20,-24][p.rank-1]
   if(!pace)return spec.acceleration[Math.min(15,speed>>6)]
@@ -312,19 +355,55 @@ function cpuForce(p,spec,pace){
   if(speed<=target)return spec.acceleration[Math.min(15,speed>>6)]
   return [-4,-8,-16,-24][Math.min(3,(speed-target)>>7)]
 }
+// $80:B70A. The initial spin rate is $2000, but the angle step
+// saturates at $1000. CMP leaves carry set on those saturated steps.
+function turnHitOpponent(p,flip,heading){
+  const rate=p.cpuRate
+  let yaw=(p.cpuYaw+p.cpuSpin*Math.min(4096,rate)+Number(rate>=4096))<<16>>16
+  if(rate>=256)p.cpuRate-=64
+  else if(yaw>=-384&&yaw<384){
+    yaw=0
+    p.cpuRate=p.cpuSpin=0
+  }else yaw-=Math.sign(yaw)*384
+  p.cpuYaw=yaw
+  p.faceOffset=flip*((heading+yaw)<<16>>16)
+  p.heading=p.dir+flip*heading*turnUnit
+}
+
+function advanceRivalStar(p,tick){
+  if(!p.rivalStar)return
+  p.star=starStep(p.star,p.n,tick+337)
+  if(!p.star){p.rivalStar=false;p.starView=null}
+  else if(p.cpuStart)p.starView=(tick+337)&7
+}
+
 // $80:A2E3, AD48, AFBE. GP opponents integrate the previous vector
 // every step but take turns sampling the navigation grid and engine table.
 function steerOpponent(p,r){
   const {road}=r,i=p.n-1
   const spec=opponents[Math.min(2,r.settings.cc)],flip=p.mirror?-1:1
   if(p.contactLock)p.contactLock--
+  if(p.rivalMini&&p.mini){
+    p.mini=starStep(p.mini,p.n,r.tick+337)
+    if(!p.mini)p.rivalMini=false
+  }
   const x=p.x,y=p.y,probe=flip*.4
-  if(p.cpuWall==null)passOpponent(r,p)
+  if(p.cpuWall==null&&!p.cpuJump)passOpponent(r,p)
   else if(!p.cpuWall)delete p.cpuWall
+  if(p.cpuJumpPending&&!p.cpuJump){
+    p.cpuJumpPending=false
+    p.rampZ=1;p.cpuJump=454
+  }else if(p.cpuJump){
+    p.rampZ+=p.cpuJump
+    p.cpuJump-=26
+    if(p.rampZ<=0)p.cpuJump=p.rampZ=0
+  }
   p.x+=(p.dx||0)*unit;p.y+=(p.dy||0)*unit
   const previousZone=p.zone
   road.updateZone(p)
-  p.zoneTicks=p.zone===previousZone?(p.zoneTicks||0)+1:0
+  // A rival stopped by an item can spend five seconds in one zone.
+  // Count stalled navigation only while steering is actually available.
+  p.zoneTicks=p.zone===previousZone&&!p.cpuSpin?(p.zoneTicks||0)+1:0
   const {s,side}=road.locate(p)
   p.s=s;p.side=side
   // A wall first reflects the incoming vector, then applies the same
@@ -346,14 +425,26 @@ function steerOpponent(p,r){
     p.cpuWall--
   }else if(p.cpuLock)p.cpuLock--
   else{
+    const stopped=p.cpuLock===0&&!p.dx&&!p.dy
     delete p.cpuLock
     const speed=Math.max(0,Math.round(p.v/scale*65536)/65536+(p.force||0))
     p.v=speed*scale
-    const heading=Math.round((p.heading*flip+Math.PI/2)/turnUnit)
-    const delta=(p.cpuTarget-heading)<<16>>16
-    const change=delta>=-512&&delta<512?delta:Math.sign(delta)*spec.steering[p.cpuStyle+7]
-    p.faceOffset=flip*((heading+change)<<16>>16)
-    p.heading=p.dir+p.faceOffset*turnUnit
+    // $80:A0AF only writes $A2 when the bearing routine returns
+    // carry set (both components zero). The face keeps its own angle.
+    // $80:AF8F takes steps of $600 until within $800 of that angle.
+    const heading=stopped?0:Math.round((p.heading*flip+Math.PI/2)/turnUnit)
+    const face=(p.faceOffset||0)*flip
+    const gap=(face-heading)<<16>>16
+    if(p.cpuSpin)turnHitOpponent(p,flip,heading)
+    else if(gap){
+      const yaw=gap>=-2048&&gap<2048?face:(heading+Math.sign(gap)*1536)<<16>>16
+      p.heading=p.dir+flip*yaw*turnUnit
+    }else{
+      const delta=(p.cpuTarget-face)<<16>>16
+      const change=delta>=-512&&delta<512?delta:Math.sign(delta)*spec.steering[p.cpuStyle+7]
+      p.faceOffset=flip*((face+change)<<16>>16)
+      p.heading=p.dir+p.faceOffset*turnUnit
+    }
     vector(p,Math.floor(speed))
   }
   if(r.queue.mask&1<<i)p.cpuTarget=((road.bearing(p)||0)&0xff00)<<16>>16
@@ -362,7 +453,7 @@ function steerOpponent(p,r){
   const cruising=p.v>=spec.limits[(p.cpuStyle>>1)+3]*scale
   const hazard=tile>=128&&!wall||tile<64&&tile!==20&&tile!==26
   if(hazard||legacy&&(cruising||tile<64)||p.zoneTicks>300||
-     p.item||p.spin||p.rocket||p.mini||p.crush||p.star&&!p.rivalStar||p.air||p.boost||p.lightning){
+     p.item||p.spin||p.rocket||p.mini&&!p.rivalMini||p.crush||p.star&&!p.rivalStar||p.air||p.boost||p.lightning){
     p.cpuStart=false
     p.dir=p.heading;p.faceOffset=0
   }
@@ -426,7 +517,7 @@ export function botKeys(p,r){
 }
 // $81:9820 compares the integer height with four. A normal hop
 // never reaches five pixels. Feather flight uses its separate timer.
-const clearsKart=p=>p.air&&!p.hopping&&!(p.rampZ>0&&p.rampZ<5*256)
+const clearsKart=p=>p.cpuJump&&p.rampZ>=5*256||p.air&&!p.hopping&&!(p.rampZ>0&&p.rampZ<5*256)
 // $81:9751 and $81:9777 use the list order from the last swap,
 // but test the signed scale after movement. Reproject only close pairs.
 function contactView(r,view,index,a,b){
@@ -434,21 +525,34 @@ function contactView(r,view,index,a,b){
   const direction=view.links[pair]
   if(!direction)return 0
   const q=direction===1?b:a,human=r.players[index]
-  if(q===human)return direction
+  if(q===human&&!human.gpFixed)return direction
   const clipped=view.scales[q.n]>=512
   let size=view.scales[q.n]
   if(!clipped||((r.tick+337)&7)===q.n-1){
-    const axes=projection((human.camera?.[3]??192)-(index?192:0))
+    const axes=projection(spriteYaw(human,index))
     const quarter=x=>Math.floor(x*10+1e-8),mask=clipped?-4:-1,flip=q.mirror?-1:1
-    size=project(axes,(quarter(q.x)&mask)-quarter(human.x),(quarter(q.y*flip)&mask)-quarter(human.y*flip))[0]
+    const x=human.gpFixed?human.camera[0]:human.x,y=human.gpFixed?human.camera[1]:human.y
+    size=project(axes,(quarter(q.x)&mask)-quarter(x),(quarter(q.y*flip)&mask)-quarter(y*flip))[0]
   }
   return size>=224&&size<32768?direction:0
 }
 // The solo GP lower screen is the map. $80:CA64 adds -112 to
 // command 06's column. $81:9C1D compares the result with -128.
 // Camera words $7E..$96 are independent of the player's zoom.
-function mapLeft(p,lower){
+function contactLeft(p,human,yaw,rear=false){
+  const flip=p.mirror?-1:1,quarter=x=>Math.floor(x*10+1e-8)
+  const dx=quarter(p.x)-quarter(human.x),dy=quarter(p.y*flip)-quarter(human.y*flip)
+  const col=project(projection(yaw),dx,dy)[1]
+  return rear?col> -128:col< -128
+}
+function mapLeft(p,r){
+  const lower=r.views?.[1],human=r.players[0]
   if(lower)return lower.cols[p.n]<-128
+  // A forward throw from behind switches the map to a rear view.
+  // The lower screen uses the preceding camera angle for the column.
+  const age=r.tick-r.rivals?.tick
+  if(r.rivals?.fired===10&&age>=2&&age<182&&human.camera)
+    return contactLeft(p,human,human.camera[2]+32768,true)
   const x=Math.floor(p.x*10+1e-8),y=Math.floor(p.y*10*(p.mirror?-1:1)+1e-8)
   const depth=8704-Math.sin(0x2a00*turnUnit)*(y+2048-3936)
   return 512*x< -16*depth
@@ -458,20 +562,47 @@ function contacts(r){
   if(order!=null)r.matchOrder=contactOrder(r)
   weapons(r)
   if(r.fish)updateSchools(r)
+  if(r.moles&&r.tick>0)advanceMoles(r.moles)
   if(r.road.obstacles)for(const p of r.players){
+    if(r.road.groupAt&&(r.tick&1))p.objectGroup=r.road.groupAt(p.zone)
     if(r.road.pipes&&(r.tick&1))p.pipeSector=r.road.pipeSector(p.zone)
     if(!active(p)||!p.online||p.bot!=null||p.shield||p.rescue||p.star||p.ghost)continue
     if(r.road.pipes){pipeContact(p,r.road.pipes[p.pipeSector]);continue}
     if(r.fish){fishContact(r,p);continue}
-    for(const obj of r.road.obstacles)if(!obj.lift&&distance(p,obj)<5){hit(p);break}
+    // The four Ghost Valley objects mark the edge without hitting karts.
+    if(r.road.groupAt&&r.road.art.objectType===1)continue
+    const objects=r.road.groupObjects?.(p.objectGroup)||r.road.obstacles
+    for(const [slot,obj] of objects.entries()){
+      if(r.moles&&r.moles.slots[slot].state!==4)continue
+      if(obj.lift)continue
+      const contact=r.settings.mode==='trial'?kartOverlap(p,obj,1):distance(p,obj)<5
+      if(contact){
+        if(r.moles)moleContact(p)
+        else if(r.road.groupAt&&r.road.art.objectType===4)plantContact(p)
+        else hit(p)
+        break
+      }
+    }
   }
   const {players}=r
+  // A single GP viewport tests adjacent links in projection order. When
+  // three karts overlap, the first pair locks out the second contact.
+  // Keep the seat order within each pair for the signed overlap test.
+  const list=r.views?.length===1&&players.slice(1).every(p=>p.cpuStart)?r.views[0].order:null
   // Boo conceals the kart. It still exchanges momentum and loses coins.
-  for(const a of players){
-    if(!active(a)||!a.online||a.rescue||a.water||a.waterExit||clearsKart(a))continue
-    for(let i=a.n;i<players.length;i++){
+  for(let k=0;k<(list?list.length-1:players.length);k++){
+    if(list&&(list[k]>8||list[k+1]>8))continue
+    const a=players[list?Math.min(list[k],list[k+1])-1:k]
+    const afterLine=coasting(a)&&(!a.gpOut||!a.gpFixed)
+    if(!active(a)&&!afterLine)continue
+    if(!a.online||a.rescue||a.water||a.waterExit||clearsKart(a))continue
+    const first=list?Math.max(list[k],list[k+1])-1:a.n
+    for(let i=first;i<(list?first+1:players.length);i++){
       const b=players[i]
-      if(!active(b)||!b.online||b.rescue||b.water||b.waterExit||clearsKart(b))continue
+      // Only a GP rival can still ram a coasting driver. A finished
+      // human cannot impede another LAN player on their final lap.
+      if(afterLine?!b.cpuStart||b.dnf:!active(b))continue
+      if(!b.online||b.rescue||b.water||b.waterExit||clearsKart(b))continue
       if(a.rocket||b.rocket||a.crush||b.crush)continue
       let direction=order
       if(b.cpuStart&&r.views?.[0]?.links){
@@ -480,32 +611,52 @@ function contacts(r){
         if(r.views[1])direction|=contactView(r,r.views[1],1,a,b)
         if(!direction)continue
       }
-      if(!!a.lightning!==!!b.lightning&&!a.star&&!b.star&&(!a.mini||!b.mini)){
-        const small=a.lightning?a:b,large=small===a?b:a
+      if(b.cpuStart&&a.bot==null&&a.n<=2)
+        b.screenLeft=contactLeft(b,a,spriteYaw(a,a.n-1))
+      if((a.rivalMini||b.rivalMini)&&Math.max(a.contactLock||0,b.contactLock||0)>1)continue
+      // A rival's mushroom uses the same signed contact bounds and
+      // flattening as lightning, including the projected list order.
+      const smallA=a.lightning||a.rivalMini&&a.mini&&a.bot==null
+      const smallB=b.lightning||b.rivalMini&&b.mini&&b.bot==null
+      if(!!smallA!==!!smallB&&!a.star&&!b.star&&(!a.mini||!b.mini)){
+        const small=smallA?a:b,large=small===a?b:a
         if(!small.shield&&kartOverlap(a,b,direction)&&collide(a,b,false,null,small,(r.tick+small.n-1)&1))large.hits++
         continue
       }
-      if((a.star||b.star)&&!a.mini&&!b.mini&&a.bot==null&&b.bot==null){
-        if(!kartOverlap(a,b,order)||a.star&&b.star)continue
+      if((a.star||b.star)&&!a.mini&&!b.mini&&(a.cpuStart&&b.cpuStart||a.bot==null&&(b.bot==null||b.cpuStart))){
+        if(!kartOverlap(a,b,direction)||a.star&&b.star)continue
         const winner=a.star?a:b,other=a.star?b:a
         if(other.shield||other.shellSpin||other.shellWait)continue
-        if(collide(a,b,!r.road.arena,(r.starPhase??r.matchClock??r.road.art.matchClock??0)+r.tick))winner.hits++
+        if(a.cpuStart)a.mapLeft=mapLeft(a,r)
+        if(b.cpuStart)b.mapLeft=mapLeft(b,r)
+        if(collide(a,b,!r.road.arena,b.cpuStart?337+r.tick:(r.starPhase??r.matchClock??r.road.art.matchClock??0)+r.tick))winner.hits++
         continue
       }
-      if(a.mini||b.mini||a.star||b.star){
+      // $81:9B2A distinguishes a small CPU from a small player.
+      // The former is deflected and spins without the flattened pose.
+      const cpuMini=b.cpuStart&&(b.rivalMini||a.cpuStart&&a.rivalMini)&&!a.star&&!b.star
+      if(!cpuMini&&(a.mini||b.mini||a.star||b.star)){
         if(a.air||b.air)continue
         if(distance(a,b)>=(a.mini||b.mini?1.6:2.2)**2)continue
       }else if(!kartOverlap(a,b,direction))continue
-      if(a.star||b.star||!!a.mini!==!!b.mini){
+      if(!cpuMini&&(a.star||b.star||!!a.mini!==!!b.mini)){
         const winner=a.star||!b.star&&b.mini?a:b
         hit(winner===a?b:a,winner)
         continue
       }
-      if(a.cpuStart)a.mapLeft=mapLeft(a,r.views?.[1])
-      if(b.cpuStart)b.mapLeft=mapLeft(b,r.views?.[1])
+      if(a.cpuStart)a.mapLeft=mapLeft(a,r)
+      if(b.cpuStart)b.mapLeft=mapLeft(b,r)
       // Equal-mass contacts exchange vectors in projection list order.
       const reverse=direction===2&&b.cpuStart
       if(collide(reverse?b:a,reverse?a:b,!r.road.arena)){
+        if(cpuMini&&!!a.mini!==!!b.mini){
+          const small=a.mini?a:b
+          if(!small.cpuSpin){
+            small.cpuSpin=(337+r.tick)&1?1:-1
+            small.cpuYaw=0
+          }
+          small.cpuRate=8192
+        }
         for(const p of [a,b])if(!p.shield&&!r.road.arena){
           if(!p.cpuStart&&p.coins&&!p.coinLoss)p.lostCoin=true
         }
@@ -538,14 +689,14 @@ function cupOrder(r){
       p.sector=sector
       if(changed)while(p.rank>1){
         const ahead=r.players.find(q=>q.rank===p.rank-1)
-        if(!ahead||ahead.sector==null||ahead.sector>=sector)break
+        if(!ahead||ahead.finish!=null||ahead.sector==null||ahead.sector>=sector)break
         ahead.rank++;p.rank--
       }
     }
   }
   if(r.duel)return (a,b)=>Number(!!a.dnf)-Number(!!b.dnf)||a.rank-b.rank
   return (a,b)=>Number(!!a.dnf)-Number(!!b.dnf)||(a.finish??Infinity)-(b.finish??Infinity)||
-    b.sector-a.sector||(a.rank??Infinity)-(b.rank??Infinity)
+    (r.players[1].bot==null?b.sector-a.sector:0)||(a.rank??Infinity)-(b.rank??Infinity)
 }
 export function order(a,b){
   return Number(!!a.dnf)-Number(!!b.dnf)||(a.finish??Infinity)-(b.finish??Infinity)||b.s-a.s
@@ -588,20 +739,66 @@ function wheels(p,tick){
 // while the velocity follows a separate heading toward the navigation cell.
 function finishStep(p,r){
   const road=r.road,flip=road.mirror?-1:1
-  const age=p.finishAge=(p.finishAge??-1)+1
+  const gp=r.settings.mode==='cup'
+  const ageKey=gp?'gpAge':'finishAge'
+  const age=p[ageKey]=(p[ageKey]??-1)+1
+  if(gp){p.inSlip=p.slide||0;p.inFinishPad=p.finishPad??p.pipePad}
   if(!age){
     p.finishTick=r.tick
-    p.boost=p.turbo=p.spark=p.charge=p.snesBoost=p.slide=p.lean=p.spin=p.bump=p.impact=p.air=0
+    p.boost=p.turbo=p.spark=p.charge=p.snesBoost=p.spin=p.bump=p.impact=p.air=0
+    if(!gp)p.slide=p.lean=0
     p.mushroom=p.snesReady=p.kartSpin=p.skidSpin=p.hopping=p.drift=p.pendingRecoil=false
     delete p.crush
     p.warning=null;p.wrong=false
   }
   const {dir,x,y}=p
   const slip=p.heading-dir
-  if(age>=185){p.finishX=x;p.finishY=y}
+  if(!gp&&age>=185){p.finishX=x;p.finishY=y}
   p.x+=p.dx*unit;p.y+=p.dy*unit
   road.updateZone(p)
-  const target=road.bearing(p)>>8<<8
+  // Finishers outside the advancing places coast with both displacement
+  // components damped for 80 fields. Their camera then stops following.
+  if(gp&&age>=2&&p.gpOut){
+    p.coastingIn=!(p.finishPad&32768)
+    p.pipePad=p.finishPad
+    if(age<=81){
+      const damp=v=>Math.sign(v)*Math.max(0,Math.abs(v)-8)
+      p.dx=damp(p.dx);p.dy=damp(p.dy)
+    }
+    p.v=(Math.round(p.v/scale*65536)/65536%1)*scale
+    p.rack=0;p.faceOffset=-p.lean;p.heading=p.dir+p.slide*turnUnit
+    if(age===84)p.gpFixed=true
+    if(age<=84){
+      const yaw=Math.round((dir*flip+Math.PI/2)/turnUnit)+(p.cameraBias??192)
+      p.camera=[x,y,p.camera[3],yaw]
+    }
+    wheels(p,r.tick)
+    return
+  }
+  if(gp&&age===2&&p.rank!==1)p.gpFixed=true
+  if(gp&&p.gpLock){
+    p.gpLock--
+    p.dir+=(flip*(p.rack*flip>>3))*turnUnit
+    p.faceOffset=(p.faceOffset-flip*(p.rack*flip>>3))<<16>>16
+  }else{
+    autoSteer(p,r,flip,dir)
+  }
+  if(!r.duel)wheels(p,r.tick)
+  if(r.duel)p.coastHeading=p.dir+slip
+  if(road.pipes&&(r.tick&1))p.pipeSector=road.pipeSector(p.zone)
+  // $94 turns on the winner. The other qualified karts drive on
+  // while the camera remains at the line.
+  if(gp?age<=2||p.rank===1:age<=184){
+    const prev=p.camera
+    const orbit=age-(gp?2:3)
+    const yaw=!gp&&age>=183?prev[3]:Math.round((dir*flip+Math.PI/2)/turnUnit)+
+      (orbit<0?p.cameraBias??192:Math.min(32768,orbit*512))
+    p.camera=[x,y,prev?.[3]??yaw,yaw]
+  }
+}
+
+function autoSteer(p,r,flip,dir){
+  const target=r.road.bearing(p)>>8<<8
   const heading=Math.round((p.heading*flip+Math.PI/2)/turnUnit)
   const delta=target-heading<<16>>16
   const change=delta>=-512&&delta<512?delta:Math.sign(delta)*opponents[Math.min(2,r.settings.cc)].steering[7]
@@ -609,27 +806,23 @@ function finishStep(p,r){
   const turn=steer>=256?1:steer< -256?-1:0
   const gas=Math.round(p.v/scale*65536)/65536+p.force<512
   p.finishPad=(gas?32768:16384)|(turn===1?256:turn===-1?512:0)
+  if(p.gpAge!=null)p.lastSteer=0
   integrate(p,r.settings.cc,turn*flip,gas,!gas,true,64)
-  if(!r.duel)wheels(p,r.tick)
-  if(r.duel)p.coastHeading=p.dir+slip
   p.heading=((heading+change<<16>>16)-16384)*turnUnit*flip
   p.faceOffset=Math.round((p.heading-p.dir)/turnUnit)<<16>>16
-  if(road.pipes&&(r.tick&1))p.pipeSector=road.pipeSector(p.zone)
-  // $94 turns half a revolution over 64 steps, then the view stops
-  // following the kart. Retain the last offset for the one-frame latch.
-  if(age<=184){
-    const prev=p.camera
-    const yaw=age>=183?prev[3]:Math.round((dir*flip+Math.PI/2)/turnUnit)+
-      (age<3?p.cameraBias??192:Math.min(32768,(age-3)*512))
-    p.camera=[x,y,prev?.[3]??yaw,yaw]
-  }
 }
 
 function rememberMotion(p){
+  if(p.cpuStart){
+    p.inCpuSpin=p.cpuSpin
+    if(p.cpuSpin){p.inCpuRate=p.cpuRate;p.inCpuYaw=p.cpuYaw}
+  }
   p.inDir=p.dir;p.inFace=p.faceOffset;p.inX=p.dx||0;p.inY=p.dy||0;p.inRack=p.rack||0
   p.inForce=p.force;p.inSpeed=p.v;p.inHeading=p.heading
+  p.inLean=p.lean||0;p.inRecoil=p.pipeSpin
+  p.inShellWait=p.shellWait;p.inBananaWait=p.bananaWait
   if(p.bot!=null)p.inLift=p.rampZ||p.hopZ||0
-  if(p.lightningSpin)p.inShellRate=p.shellRate
+  if(p.shellSpin)p.inShellRate=p.shellRate
 }
 
 // A contact can exchange vectors even on the last step. The kart that
@@ -793,6 +986,37 @@ function advanceLap(r,p,previousY,previousS){
   }
 }
 
+// $84:EF00 holds an enlarged digit for eleven fields on a rank
+// change. The two window tables are submitted one field before display.
+// Keep the clocks on the host so a late spectator sees the same phase.
+function rankWindow(p,laps,cup){
+  if(!p.rank||p.dnf)return
+  p.hudCoins=p.coins
+  const age=p.gpAge??p.duelAge
+  p.hudRank=p.windowRank??p.rank
+  p.rankLarge=p.windowLarge??false
+  p.rankInk=p.windowInk??0x0e0e0e
+  p.windowRank=p.rank
+  if(p.lastPlace==null)p.lastPlace=p.gridRank??p.rank
+  if(!p.rankHold&&p.lastPlace!==p.rank){
+    p.lastPlace=p.rank
+    p.rankHold=11
+  }
+  p.windowLarge=age!=null||!!p.rankHold
+  if(p.rankHold)p.rankHold--
+  // $84:F017..F146. The last lap starts the two-step colour ramps.
+  const ink=p.windowInk??0x0e0e0e
+  if(p.gpOut){
+    const value=Math.min(18,Math.floor(((age??0)+1)/4))
+    p.windowInk=value*0x010101
+  }else if(age!=null&&(!cup||p.rank===1)){
+    const i=Math.floor((age%24)/4)
+    p.windowInk=[0x120000,0x121200,0x001200,0x001212,0x000012,0x120012][i]
+  }else if((p.lap+1>=laps&&age==null)||(age!=null&&p.rank<=4)){
+    p.windowInk=p.rank<=4?(((ink>>8)+2&31)<<8)|31:(((ink>>16)+2&31)<<16)
+  }else p.windowInk=0x0e0e0e
+}
+
 export function step(r,inputs){
   if(r.done)return
   if(++r.tick<0){
@@ -809,6 +1033,8 @@ export function step(r,inputs){
     r.matchClock=337
     r.blockPhase=337&7
   }
+  if(!r.road.arena&&r.settings.mode!=='trial')
+    for(const p of r.players)rankWindow(p,r.settings.laps,r.settings.mode==='cup')
   if(r.tick>0)r.road.advanceBlocks?.(r.blockPhase+r.tick-1)
   if(r.players[0]?.duelAge!=null){
     r.panelPhase^=1
@@ -830,7 +1056,10 @@ export function step(r,inputs){
   r.panelPhase^=1
   r.coinPhase=(r.coinPhase+1)%12
   for(const item of r.pickups){
-    if(item.wait>0&&!--item.wait&&item.box)r.road.setPanel?.(item.cell,true)
+    if(item.wait>0&&!--item.wait){
+      if(item.box)r.road.setPanel?.(item.cell,true)
+      else r.road.setCoin?.(item.cell,true)
+    }
   }
   // Match Race processes the second pad first. In particular a theft
   // on one port and use of that item on the other can share a field.
@@ -851,7 +1080,21 @@ export function step(r,inputs){
     interact(r,p,keys,false)
   }
   for(const p of padOrder){
-    if(!active(p))continue
+    if(!active(p)){
+      // A finished rival keeps rolling under zone control. Its recorded
+      // rank and split stay locked and it takes no further pickups.
+      if(coasting(p)){
+        rememberMotion(p)
+        if(p.contactLock)p.contactLock--
+        finishStep(p,r)
+      }else if(p.cpuStart&&p.finish!=null&&!p.dnf&&p.online){
+        rememberMotion(p)
+        advanceRivalStar(p,r.tick)
+        steerOpponent(p,r)
+        wheels(p,r.tick)
+      }
+      continue
+    }
     if(!p.online){p.v=p.dx=p.dy=p.force=0;continue}
     const input=inputs.get(p.id)
     const keys=early?early.get(p):p.bot!=null?botKeys(p,r):(input?.keys|input?.tap)
@@ -863,17 +1106,19 @@ export function step(r,inputs){
       if(!p.overrev)delete p.revs
     }
     const before=p.s,previousY=p.y
-    if((r.settings.mode==='trial'||r.duel)&&r.road.art.finish&&r.road.bearing&&p.gate&&p.linePass===p.lap&&
+    const gpFinish=r.settings.mode==='cup'&&p.bot==null
+    if((r.settings.mode==='trial'||r.duel||gpFinish)&&r.road.art.finish&&r.road.bearing&&p.gate&&p.linePass===p.lap&&
        p.lap+1===r.settings.laps&&!p.rescue&&!p.water&&!p.waterExit&&
        stripe(r.road,p.x+p.dx*unit,p.y+p.dy*unit,p.y)>0){
+      if(r.duel||gpFinish)rememberMotion(p)
       if(r.duel){
-        rememberMotion(p)
         p.finishBump=p.bump;p.finishAir=clearsKart(p)
         if(p.contactLock)p.contactLock--
       }
       finishStep(p,r)
       advanceLap(r,p,previousY,before)
-      if(r.duel){
+      if(r.duel||gpFinish){
+        // Other GP karts still have their own race to finish.
         delete p.finishAge
         continue
       }
@@ -904,13 +1149,11 @@ export function step(r,inputs){
     }
     if(!early)interact(r,p,keys,false)
     p.lastBoost=!!p.mushroom&&p.boost===1
-    p.coastingIn=!(p.held&GAS)
+    // $10C4 stays latched through the recoil lock. A second hit can
+    // arrive on the final locked tick, after the physical pad changed.
+    p.coastingIn=r.rivals&&p.pipePad!=null?!(p.pipePad&32768):!(p.held&GAS)
     if(p.bot!=null){
-      if(p.rivalStar){
-        p.star=starStep(p.star,p.n,r.tick+337)
-        if(!p.star){p.rivalStar=false;p.starView=null}
-        else if(p.cpuStart)p.starView=(r.tick+337)&7
-      }
+      advanceRivalStar(p,r.tick)
       if(p.cpuStart)steerOpponent(p,r)
       else followRoute(p,r,keys)
       if(r.fish||r.road.pipes)r.road.updateZone?.(p)
@@ -930,6 +1173,25 @@ export function step(r,inputs){
   const decided=r.duel&&!r.players.some(p=>p.dnf)&&r.players.some(p=>p.finish!=null)
   if(decided)finishContact(r)
   else contacts(r)
+  for(const p of r.players)if(p.gpAge!=null&&p.contactLock===8){
+    // After crossing, a collision still exchanges displacement but
+    // stalls the automatic steering and the scalar engine update.
+    // A non-qualifier still takes a full impulse before the next
+    // damping step. Its automatic brake input supplies the slip.
+    if(p.gpOut&&p.gpAge>=2){
+      p.bump=0
+      p.lostCoin=p.shellLoss=false
+      continue
+    }
+    p.gpLock=7
+    p.bump=p.shellLock=0
+    p.v=p.inSpeed;p.force=p.inForce;p.rack=p.inRack
+    p.lean=p.inLean;p.slide=p.inSlip;p.heading=p.inHeading
+    p.finishPad=p.inFinishPad
+    p.faceOffset=(p.inFace-Math.round((p.dir-p.inDir)/turnUnit))<<16>>16
+    p.kartSpin=p.pipeSpin=p.pipePush=false;p.push=0
+    p.lostCoin=p.shellLoss=false
+  }
   for(const p of r.players)if(p.online&&!p.dnf&&p.finish==null)wheels(p,r.tick)
   if(decided)return decideMatch(r)
   if(r.starMusic?.active&&!r.players.some(p=>active(p)&&p.online&&p.star)){
@@ -949,13 +1211,14 @@ export function step(r,inputs){
     const spec=opponents[Math.min(2,r.settings.cc)]
     const pace=r.settings.cc>2?null:r.road.art.navigation.pace
     for(const bot of r.players){
-      if(bot.cpuStart&&active(bot)&&(r.queue.mask&1<<(bot.n-1)))bot.force=cpuForce(bot,spec,pace)
+      if(bot.cpuStart&&!bot.dnf&&(r.queue.mask&1<<(bot.n-1)))bot.force=cpuForce(bot,spec,pace)
     }
     rivalAttacks(r)
     const p=r.players[(337+r.tick)&7]
-    if(p.cpuStart&&active(p)&&r.queue.style)p.cpuStyle=cpuStyle(p,r,sorted)
+    if(p.cpuStart&&!p.dnf&&r.queue.style)p.cpuStyle=cpuStyle(p,r,sorted)
   }
-  r.done=r.tick>=r.end||!sorted.some(active)
+  for(const p of sorted)if(p.gpAge===0)p.gpOut=p.rank>(r.road.art.key.startsWith('horizons/')?7:4)
+  r.done=r.tick>=r.end||!sorted.some(p=>active(p)||coasting(p))
 }
 export function results(players){
   const humans=players.filter(p=>p.bot==null)

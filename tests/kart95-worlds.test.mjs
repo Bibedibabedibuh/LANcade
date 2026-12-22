@@ -10,6 +10,7 @@ import {recoveryAnimation,rescueSprites} from '../app/public/kart95/rescue.js'
 import {botKeys,makeRace,step,cupLineup} from '../app/games/kart95/race.mjs'
 import {addProjectile,hazard} from '../app/games/kart95/rivals.mjs'
 import {collect,equip,weapons} from '../app/games/kart95/items.mjs'
+import {alignTrialStart} from './kart95-trial-start.mjs'
 import {updateSchools} from '../app/games/kart95/fish.mjs'
 
 const dir=process.env.LANCADE_KART95_PACKS||'app/kart95-packs'
@@ -52,6 +53,46 @@ test('Original GP attacks share two slots, preserve orbit phase and reset per ra
       assert.ok(o.flight>0)
       if(kind===16)assert.deepEqual([p.mini,p.dx,p.dy],[1088,64,32*flip])
       else assert.ok(p.spin)
+    }
+  }
+})
+
+test('Original GP dodges are timed by the thrower, with a 36-step jump or a locked hit',()=>{
+  for(const mirror of [false,true])for(const track of [0,24]){
+    const roster=Array.from({length:8},(_,id)=>({id,driver:id,profile:driverClass[id],online:true,bot:id?1:null}))
+    for(const [owner,threshold] of [[4,16],[5,30]])for(const phase of [threshold-1,threshold])for(const id of [6,10]){
+      const r=makeRace(cupLineup(roster,'cup'),{mode:'cup',track,cc:1,mirror,laps:5,enabled:classicItems})
+      const p=r.players[2],flip=mirror?-1:1
+      const o=hazard({id,seat:owner},false)
+      addProjectile(r,o)
+      Object.assign(o,{carry:0,armed:0,px:Math.round((p.x/.4+512)*256),py:Math.round((p.y*flip/.4+512)*256)})
+      Object.assign(p,{inX:129,inY:-63*flip,inSpeed:4,inHeading:p.dir})
+      r.tick=(phase-337)&31
+      r.views=[{order:[p.n,1,9+o.slot]}]
+      weapons(r)
+      assert.equal(o.flight,undefined)
+      assert.equal(p.cpuJump,undefined)
+      r.views[0].order=[p.n,9+o.slot]
+      weapons(r)
+      if(phase<threshold){
+        assert.deepEqual([p.rampZ,p.cpuJump,o.armed,o.flight],[1,454,7,undefined])
+        delete r.views
+        r.objects=[]
+        let peak=0
+        for(let i=1;i<=36;i++){
+          step(r,new Map())
+          peak=Math.max(peak,p.rampZ)
+          assert.equal(p.rampZ,Math.max(0,1+454*i-13*i*(i-1)))
+        }
+        assert.equal(peak,4195)
+        assert.equal(p.cpuJump,0)
+        assert.ok(p.cpuStart)
+      }else{
+        assert.equal(p.cpuLock,7)
+        assert.equal(o.flight,256)
+        if(id===6)assert.deepEqual([p.mini,p.dx,p.dy],[1088,64,-32*flip])
+        else assert.deepEqual([p.cpuRate,p.dx,p.dy],[8192,0,0])
+      }
     }
   }
 })
@@ -203,11 +244,29 @@ test('Dual GP swaps one projected pair per view and resolves a centred CPU defle
   }
 })
 
+test('HUD holds the large rank mask for eleven fields after a place change',()=>{
+  const roster=Array.from({length:8},(_,id)=>({id,driver:id,profile:driverClass[id],online:true}))
+  const r=makeRace(roster,{track:0,mirror:false,mode:'cup',cc:1,laps:5,enabled:0})
+  const inputs=new Map()
+  while(r.tick<1)step(r,inputs)
+  const p=r.players[0]
+  p.lastPlace=p.rank-1
+  const frames=[]
+  for(let i=0;i<13;i++){
+    const coins=p.coins
+    step(r,inputs)
+    assert.equal(p.hudCoins,coins)
+    frames.push(p.rankLarge)
+  }
+  assert.deepEqual(frames,[false,...Array(11).fill(true),false])
+})
+
 test('Eight GP grid places and continued steering work on all 40 tracks in both directions',()=>{
   const roster=Array.from({length:8},(_,id)=>({id,driver:id,profile:id%4,online:true,bot:id?1:null}))
   const inputs=new Map()
   for(const [track,art] of tracks.entries())if(!art.arena)for(const mirror of [false,true]){
     const r=makeRace(roster,{track,mirror,mode:'cup',cc:mirror?3:1,laps:1,enabled:0})
+    assert.ok(r.road.art.hudArt,art.name)
     const slots=new Set()
     for(const [i,p] of r.players.entries()){
       assert.equal(p.gridRank,8-i)
@@ -245,6 +304,45 @@ test('Seven rivals finish one GP lap on each of 40 courses in both directions',(
       assert.ok(p.finish>0&&p.splits.length===1,art.name+' '+mirror+' seat '+p.n)
       if(track===0||track===24)assert.equal(p.cpuStart,true,art.name)
     }
+  }
+})
+
+test('GP finish keeps individual cameras, time and rank with twelve simultaneous LAN drivers',()=>{
+  const roster=Array.from({length:12},(_,id)=>({id,driver:id,profile:driverClass[id],online:true}))
+  for(const [track,art] of tracks.entries())if(!art.arena)for(const mirror of [false,true]){
+    const settings={mode:'cup',track,cc:3,mirror,laps:1,enabled:0}
+    const r=makeRace(roster,settings),flip=mirror?-1:1
+    const [left,y,width]=art.finish
+    const commands=new Map()
+    r.tick=1000
+    // Cross in three groups. The early arrivals keep coasting while
+    // the other eight continue to race under their own input.
+    for(let i=0;i<270;i++){
+      if(i%12===0&&i<36)for(let j=0;j<4;j++){
+        const p=r.players[i/3+j]
+        Object.assign(p,{gate:4,linePass:0,s:r.road.length-.4,x:(left+width*(j+1)/5-512)*.4,
+          y:(y+1-512)*.4*flip,dx:0,dy:-640*flip,dir:-Math.PI/2*flip,
+          heading:-Math.PI/2*flip,v:640*26/912,force:0,rack:0,slide:0,lean:0})
+      }
+      for(const p of r.players)commands.set(p.id,{keys:p.finish==null?0:GAS|LEFT|DRIFT})
+      step(r,commands)
+      const n=Math.min(12,4*(1+Math.floor(i/12)))
+      assert.equal(r.players.filter(p=>p.finish!=null).length,n)
+      assert.equal(r.done,i>=264,art.name+' '+i)
+      for(const p of r.players.slice(0,n)){
+        const start=12*Math.floor(p.id/4)
+        assert.equal(p.finishTick,1001+start)
+        assert.equal(p.gpAge,Math.min(240,i-start))
+        assert.equal(Math.floor(p.finish/10)*10,p.splits[0])
+        assert.equal(p.splits.length,1)
+        // Equal time and approach distance share a rank on the LAN grid.
+        assert.equal(p.rank,1+4*Math.floor(p.id/4))
+        assert.equal(p.gpOut,p.rank>(track>=24?7:4))
+        assert.ok([p.x,p.y,p.v,p.heading,...p.camera].every(Number.isFinite))
+      }
+    }
+    const next=makeRace(roster,settings)
+    assert.ok(next.players.every(p=>p.finish==null&&p.gpAge==null&&!p.gpFixed&&!p.gpOut))
   }
 })
 
@@ -608,6 +706,8 @@ test('Fish move in shared sectors, mirror their impulse and respect player prote
   const input=new Map([[0,{keys:GAS}]])
   const normal=newRace(),mirror=newRace(true)
   normal.tick=mirror.tick=0
+  // This hit was recorded from field 378 on Evening Isles 2.
+  for(const r of [normal,mirror])alignTrialStart(r,378)
   for(let i=1;i<=280;i++){
     step(normal,input);step(mirror,input)
     const a=normal.players[0],b=mirror.players[0]
@@ -619,6 +719,7 @@ test('Fish move in shared sectors, mirror their impulse and respect player prote
   for(const key of ['star','shield','ghost']){
     const r=newRace()
     r.tick=0
+    alignTrialStart(r,378)
     while(r.tick<187)step(r,input)
     r.players[0][key]=20
     step(r,input)
@@ -723,6 +824,44 @@ test('Alternating panel checks and the shared seed reproduce the two Match Race 
     }
   }
 })
+test('All 40 courses restore coin grip for the host, a reconnect and a custom respawn',()=>{
+  const surfaces=[[64,64,70,76,78,74,68,64],[64,64,70,76,72,74,68,64]]
+  let count=0
+  for(const [track,art] of tracks.entries()){
+    if(art.arena)continue
+    for(const mirror of [false,true])for(const enabled of [0,classicItems,1<<6]){
+      const r=makeRace([{id:0,driver:0,profile:0,online:true}],{mode:'race',track,cc:1,laps:5,enabled,mirror})
+      const coin=r.pickups.find(o=>!o.box),p=r.players[0]
+      assert.ok(coin,art.name)
+      const remote=course(track,mirror,'race')
+      const ground=surfaces[Number(art.key.startsWith('horizons/'))][art.theme]
+      const sync=()=>remote.syncPanels(r.pickups.map(o=>o.wait?'0':'1').join(''),enabled)
+      const at=road=>road.surface(coin.x,coin.y)
+      const before=p.coins
+      assert.equal(at(r.road),26)
+      Object.assign(p,{x:coin.x,y:coin.y})
+      r.panelPhase=0
+      collect(r,p,true)
+      collect(r,p,true)
+      assert.equal(p.coins,before+1)
+      sync()
+      assert.equal(at(r.road),ground,art.name)
+      assert.equal(at(remote),ground,art.name)
+      assert.equal(coin.wait,enabled===classicItems?-1:300)
+      if(enabled!==classicItems){
+        p.online=false
+        coin.wait=1;r.tick=0
+        step(r,new Map())
+        sync()
+        assert.equal(at(r.road),26)
+        assert.equal(at(remote),26)
+      }
+      count++
+    }
+  }
+  assert.equal(count,240)
+})
+
 test('A panel only serves one driver, survives occupied slots and restores all its cells after custom cooldown',()=>{
   for(const mirror of [false,true]){
     const r=makeRace(Array.from({length:12},(_,id)=>({id,online:true,profile:id%4})),

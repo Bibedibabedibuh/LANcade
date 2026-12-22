@@ -1,4 +1,4 @@
-import {turnUnit,unit,mapBearing} from './physics.js'
+import {turnUnit,unit,mapBearing,reflectWall} from './physics.js'
 
 const raw=value=>Math.round((512+value/.4)*256)/256
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
@@ -32,7 +32,13 @@ export function navigation(road,nav){
     // belongs to zone zero even when the raster still says final zone.
     const line=road.art.finish
     if(line&&index===nav.anchors.length-1&&px>=line[0]&&px<line[0]+line[2]&&py<line[1])p.zone=0
-    else if(index!==127)p.zone=index
+    else if(index!==127){
+      // A ramp can pass over a remote part of the course. Retain the
+      // approach zone until the flight reaches a neighbouring section.
+      const distance=Math.abs(index-p.zone)
+      if(p.rampZ&&Math.min(distance,nav.anchors.length-distance)>3)return
+      p.zone=index
+    }
   }
   road.anchor=p=>nav.anchors[p.zone]
 }
@@ -65,8 +71,24 @@ export function planRecovery(p,road,tile){
   const [tx,ty,heading]=anchor,flip=road.mirror?-1:1
   // One final movement uses the incoming vector, then the kart stops.
   const abyss=tile===32||tile===40
-  const steps=abyss&&p.impact?Math.max(1,10-p.impact):1
-  const x=raw(p.x+(p.dx||0)*unit*steps),y=raw((p.y+(p.dy||0)*unit*steps)*flip)
+  let lava=tile===36
+  let steps=(abyss||lava)&&p.impact?Math.max(1,10-p.impact):1
+  let x=raw(p.x+(p.dx||0)*unit*steps),y=raw((p.y+(p.dy||0)*unit*steps)*flip)
+  // A wall on the final displacement reflects the incoming vector before
+  // Lakitu starts lifting. Keep both the initial kick and the damped steps.
+  let rebound
+  if(lava&&steps===1&&road.surface((x-512)*.4,(y-513)*.4*flip)>=128){
+    const hit={dx:p.dx,dy:p.dy,v:0,mirror:road.mirror}
+    const vertical=road.surface((x-512)*.4,p.y-.4*flip)>=128
+    const horizontal=road.surface(p.x,(y-513)*.4*flip)>=128
+    reflectWall(hit,vertical,vertical===horizontal)
+    rebound=hit
+    steps=10
+    x+=(hit.dx+8*hit.recoilX)/256
+    y+= (hit.dy+8*hit.recoilY)*flip/256
+  }
+  // A final displacement beyond the map replaces lava with tile $26.
+  if(lava&&(x<0||y<0||x>=1024||y>=1024))lava=false
   const ix=Math.floor(x),iy=Math.floor(y)
   const target={x:(tx+x-ix-512)*.4,y:(ty+y-iy-512)*.4*flip}
   const ground=road.surface(target.x,target.y)
@@ -74,8 +96,15 @@ export function planRecovery(p,road,tile){
   const start=Math.round((p.dir*flip+Math.PI/2)/turnUnit)
   const rotation=(heading-start)<<16>>16
   const {across,negative,travel}=transport(ix,iy,tx,ty,rotation)
-  const lava=tile===36
-  const wait=abyss?60:tile===34?61:lava?76:111
+  // A long wall lock can miss the first four-tick lift window.
+  // A wrong-way warning must fly above Y=-16 before the recovery
+  // guide can take its place. It moves two scanlines per field.
+  const warning=p.warning
+  const exitDelay=warning?Math.max(0,Math.floor((warning.y+warning.vy+warning.ay+4096)/512)):0
+  // At exactly eight remaining steps the measured side-wall and
+  // end-wall cases differ. The exact branch in the ROM is still open.
+  const late=steps>8||steps===8&&Math.abs(p.dx)<Math.abs(p.dy)
+  const wait=abyss?60:tile===34?61:lava?(late?80:76):111+exitDelay
   const height=abyss?48:7
   const duration=wait+travel+height*2+1
   target.dir=p.dir+flip*rotation*turnUnit
@@ -84,15 +113,19 @@ export function planRecovery(p,road,tile){
   const pt=road.locate({...target,s:p.s,side:23})
   target.s=Math.min(pt.s,p.gate*road.length/4-.001)
   target.side=pt.side
-  return {x,y,tx,ty,steps,dx:p.dx,dy:p.dy,dir:p.dir,rotation,flip,across,negative,travel,wait,height,duration,target,water:tile===34,lava,abyss}
+  return {x,y,tx,ty,steps,rebound,dx:p.dx,dy:p.dy,dir:p.dir,rotation,flip,across,negative,travel,wait,height,duration,target,water:tile===34,lava,abyss}
 }
 
 export function moveRecovery(p){
   const f=p.fall
   const tick=f.duration+1-p.rescue
   if(tick<f.steps){
-    p.dx=f.dx;p.dy=f.dy
-    p.x+=p.dx*unit;p.y+=p.dy*unit
+    const hit=f.rebound
+    const incoming=!hit||tick===1?f:tick===2?hit:{dx:hit.recoilX,dy:hit.recoilY}
+    p.x+=incoming.dx*unit
+    p.y+=incoming.dy*unit
+    p.dx=hit?(tick===1?hit.dx:hit.recoilX):f.dx
+    p.dy=hit?(tick===1?hit.dy:hit.recoilY):f.dy
     return
   }
   const frame=clamp(tick-f.wait,0,f.travel)

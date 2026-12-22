@@ -392,6 +392,56 @@ function wheelMask(r){
   const pal=indices.map(index=>{const p=[];p[index]=colour;return p})
   return png(672,256,(x,y)=>x<640?driver(r,pal[y>>5],x,y,true):victoryPixel(r,pal[y>>5],x-640,y))
 }
+// BG3 clock and inventory, OBJ counters and finish portraits, and
+// the two HDMA window spans per row of each translucent position.
+export function raceHud(r,id){
+  const bg=decode(r,0x112f8),objects=decode(r,0x10000)
+  const faces=decode(r,0x30000),windows=decode(r,0x5e770),pal=palette(r,id)
+  assert.equal(windows.length,2688)
+  const tile=(src,t,u,v,base,depth=4)=>{
+    const ink=pixel(src,t*depth*8,u&7,v&7,depth)
+    if(ink)return pal[base+ink]
+  }
+  return png(384,112,(x,y)=>{
+    if(y>=96){
+      if(x>=128)return
+      const slot=[0,3,2,5,1,7,4,6][x>>4]
+      return tile(faces,slot*2+((x>>3)&1)+16*((y-96)>>3),x,y,128+(r[0x848f+slot*2]>>1)*16)
+    }
+    if(y>=32){
+      const large=y-32,rank=x/48|0,u=192+x%48
+      const row=640+rank*256+large*4
+      for(let j=row;j<row+4;j+=2)if(u>=windows[j]&&u<=windows[j+1])return 0xffffff
+      return
+    }
+    if(x<96&&y<16){
+      const n=x>>3
+      if(y>=8&&n>=10)return
+      return tile(bg,n+16*(y>>3),x,y,60,2)
+    }
+    if(x>=96&&x<128&&y<24){
+      const u=x-96,col=u>>3
+      const t=[[0xd0,0xd1,0xd1,0xd0],[0xd2,0xcc,0xcd,0xd2],[0xd3,0xea,0xeb,0xd3]][y>>3][col]
+      return tile(bg,t-128,col===3?31-u:u,y,60,2)
+    }
+    if(x>=128&&x<256&&y<20){
+      const u=224+x%16,row=((x-128)>>4)*80+y*4
+      for(let j=row;j<row+4;j+=2)if(u>=windows[j]&&u<=windows[j+1])return 0xffffff
+      return
+    }
+    if(x>=256&&y<16){
+      const slot=[0,3,2,5,1,7,4,6][(x-256)>>4]
+      return tile(faces,64+slot*2+((x>>3)&1)+16*(y>>3),x,y,128+(r[0x848f+slot*2]>>1)*16)
+    }
+    if(x>=256&&y>=16)
+      return tile(faces,96+((x&31)>>3)+16*((y-16)>>3),x,y,[144,208,224,144][(x-256)>>5])
+    if(y>=24&&x<112){
+      const n=x>>3,t=n<10?(n<5?0xa7:0xb2)+n:[0x4e,0x4f,0x5e,0x5f][n-10]
+      return tile(objects,t-48,x,y,192)
+    }
+  })
+}
+
 // Result characters are assembled in VRAM. Keep their two ink colours
 // and black outline. The lower rows cycle the highlighted time palette.
 function timeFont(data){
@@ -564,6 +614,7 @@ export function generate(r){
     }
     const track={id:'map-'+id,name,music:pack.audio?(arena?'arena':'theme'+g.theme):undefined,sky:[sky,sky,sky],points:arena?arenaRoute(g):line(r,id,g),
       ground:store('floor-'+id,png(1024,1024,g.ground)),background:store('sky-'+id,png(1024,120,g.background)),
+      hudArt:store('hud-'+id,raceHud(r,id)),
       ...drivers.get(hash),sprites:store('sprites-'+id,sprite.image),obstacles:sprite.obstacles,objectType:sprite.type,
       terrain:encodeTerrain(g.terrain),drops,edgeTile:Math.max(0,g.map.indexOf(0))}
     if(!arena){

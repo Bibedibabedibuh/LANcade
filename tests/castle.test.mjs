@@ -132,6 +132,7 @@ test('Jede Schlachtfeldoption hat eine Erklärung, KI-Stufen steuern Reaktion un
  for(const [,,,tip] of Object.values(settings))assert.ok(tip?.length>30)
  // Allow time for the builders to return to the keep between stages.
  const b=new Battle({...defaults,mode:1,speed:300},seats.slice(0,3).map((s,botLevel)=>({...s,bot:true,botLevel})))
+ for(const t of b.teams)t.castle=1
  run(b,8)
  assert.deepEqual(b.teams.map(t=>t.buildings.length+t.heroes[0].buildQueue.length),[1,1,1])
  for(const t of b.teams){

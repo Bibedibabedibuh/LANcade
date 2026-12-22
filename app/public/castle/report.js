@@ -70,7 +70,7 @@ function statistics(box,r,rows,paid,done){
  if(r.gate)ranking.append(node('p','Durchbrüche · '+r.breaches.map(([id,n])=>'Burg '+id+' ('+n+')').join(' · ')))
  const scoring=node('section','','scoreRules')
  scoring.append(node('h3','Punktevergabe'))
- const formula=r.mode?'Jeder übrige Burg-LP ergibt einen Basispunkt. Stehende Burgen haben Vorrang. Bei gefallenen Burgen zählt zuerst die Überlebenszeit.':'Jeder Abschuss zählt 40 Punkte, ein Boss bringt 100 zusätzlich. Dazu kommen 1 Punkt je 10 Schaden oder 4 geheilte LP bei Verbündeten, 150 je Rettung und 50 je Forschung.'
+ const formula=r.endless&&r.mode?'Die am längsten verteidigte Burg gewinnt. Bei gleicher Überlebenszeit entscheiden die Punkte aus Burgleben und Auszeichnungen.':r.mode?'Jeder übrige Burg-LP ergibt einen Basispunkt. Stehende Burgen haben Vorrang. Bei gefallenen Burgen zählt zuerst die Überlebenszeit.':'Jeder Abschuss zählt 40 Punkte, ein Boss bringt 100 zusätzlich. Dazu kommen 1 Punkt je 10 Schaden oder 4 geheilte LP bei Verbündeten, 150 je Rettung und 50 je Forschung.'
  const target=r.players.length===1?'Soloziele · '+titles.filter(([key])=>!['revives','healing','curses','counters'].includes(key)).map(([,name,,n])=>name+' '+num(n)).join(' · '):'Nur eindeutige Bestwerte über null erhalten einen Titel.'
  const rules=r.mode?'Alle Titel teilen sich bis zu '+num(r.pool)+' Punkte (höchstens 20 % des Startlebens). Bossabschüsse, Rettungen, Heilung und Gegenzauber zählen dreifach. Abschüsse, Schaden, Blutbad und Forschung zählen doppelt.':'Ein Titel zählt '+num(r.unit)+' Punkte. Pro Held zählt der erste Titel. Je vollem Titelwert Rückstand auf den Median der Basispunkte zählt ein weiterer, höchstens drei insgesamt.'
  scoring.append(node('p',formula),node('p',target),node('p',rules))
@@ -88,7 +88,7 @@ export function report(r,room,slot,send,play,soundtrack){
  view.root.querySelector('.lc-kicker').textContent='Castle Carnage · '+mapName
  view.update({count:entries.length,timing:r,host:room.host,send,round,
   awards:awards.map(a=>({...a,id:a.key,name:a.title,result:num(a.value),recipient:players.find(p=>p.slot===a.slot).name})),
-  meta:[settings.mode[1][mode],'Welle '+r.wave,clock(r.tick),r.early?'Vorzeitig beendet':''].filter(Boolean).join(' · '),
+  meta:[settings.mode[1][mode],r.endless?'Endlos':'','Welle '+r.wave,clock(r.tick),r.early?'Vorzeitig beendet':''].filter(Boolean).join(' · '),
   finalUnit:!mode&&players.length>1?'Beste Einzelwertung':'Punkte',
   identity:mode===2?'Burg':'Held',columns:[mode?'Burg-LP':'Basis','Bonus','Punkte'],
   again:room.host&&(()=>send('reset',{round,step:r.step})),
@@ -98,13 +98,14 @@ export function report(r,room,slot,send,play,soundtrack){
    return {...row,id:row.key,partyId:mode===2?null:room.seats.find(s=>s.slot===p.slot)?.id,name:name(row),own:group.some(a=>a.slot===slot),icon:()=>portrait(p),detail,
      hint:row.fall?'Gefallen nach '+clock(row.fall):detail,values:[row.base,bonus(row.bonus),row.points]}
   }),
-  summary:([lead])=>!lead.alive?{label:'Niederlage',name:mode?'Alle Burgen gefallen':'Die Burg ist gefallen',info:'Beste Wertung · '+lead.name}:
+  summary:([lead])=>r.endless&&!r.early?{label:'Endlos · Welle '+r.wave,name:mode?lead.name:'Gemeinsame Burg',info:'Durchgehalten · '+clock(r.tick)}:
+    !lead.alive?{label:'Niederlage',name:mode?'Alle Burgen gefallen':'Die Burg ist gefallen',info:'Beste Wertung · '+lead.name}:
     !mode?{label:'Heldenwertung',name:r.early?'Zwischenstand':players.length===1?'Sieg!':'Gemeinsamer Sieg',info:players.map(p=>p.name).join(' · ')}:null,
   stats:(box,rows,paid,done)=>statistics(box,r,rows,paid,done),
   onStep:({done,award})=>{
    if(!done)return play(award?'scorefillend':'rank')
    const rows=standings(r,awards.length)
-   const won=rows.some(row=>row.rank===1&&row.alive&&(!mode||members(row.key).some(p=>p.slot===slot)))
+   const won=rows.some(row=>row.rank===1&&(row.alive||r.endless&&mode)&&(!mode||members(row.key).some(p=>p.slot===slot)))
    play(won?'hrescue':'orescue')
    soundtrack(won?'won':'lost')
   }

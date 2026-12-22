@@ -1,3 +1,4 @@
+import {raceHud} from './hud.js'
 import {startSignal} from './guide.js'
 import {interpolateCamera} from './camera.js'
 import {gameReport,statistics} from '../ceremony.js'
@@ -20,6 +21,7 @@ let record,trace=[],saved=false
 const send=msg=>{if(ws?.readyState===1)ws.send(JSON.stringify(msg))}
 const mine=()=>state?.players.find(p=>p.id===id)
 const spectator=()=>!mine()||mine().dnf||mine().finish!=null||mine().duelAge!=null
+const gpFinish=p=>p?.gpAge!=null&&p.gpAge<240
 const profile=()=>spectator()?'kart95Watch':'kart95'
 const playing=()=>state?.phase==='running'&&!state.next
 function tone(freq,duration=.11,level=.045,type='square'){
@@ -152,7 +154,7 @@ function setup(){
     cupFor(s.track).tracks.map(t=>t.name).join(' → '):'Münzen erhöhen dein Tempo. Halte die Sprungtaste in der Kurve zum Driften.'
 }
 function cycle(dir){
-  if(!spectator()||!playing())return
+  if(!spectator()||!playing()||gpFinish(mine()))return
   const list=state.players.filter(p=>!p.dnf&&p.finish==null)
   follow=list[(Math.max(0,list.findIndex(p=>p.id===follow))+dir+list.length)%list.length]?.id
 }
@@ -254,7 +256,7 @@ function snapshot(s){
   $('setup').hidden=s.phase!=='lobby';$('race').hidden=s.phase==='lobby'
   if(volume&&(!playing()||fresh))volume.gain.value=0
   const rider=mine()
-  const heard=rider&&!rider.dnf&&(rider.finish==null||old?.finish==null||!playing())?rider:
+  const heard=rider&&!rider.dnf&&(rider.finish==null||gpFinish(rider)||old?.finish==null||!playing())?rider:
     s.players.find(p=>p.id===follow&&!p.dnf)||s.players.find(p=>p.rank===1)||s.players[0]
   soundtrack.update(s,heard)
   if(s.phase==='lobby'){
@@ -294,6 +296,7 @@ function snapshot(s){
     for(const t of [-144,-72,0])if(previous?.tick<t&&s.tick>=t)tone(t?440:880,t ? .28 : .9)
   }else if(s.tick<30&&Math.ceil(s.tick/60)!==Math.ceil(previous?.tick/60))tone(s.tick>=0?880:440,.28)
 }
+const compactControls=matchMedia('(pointer:coarse),(max-width:740px)')
 let lastDraw
 function render(now){
   requestAnimationFrame(render)
@@ -324,8 +327,11 @@ function render(now){
     }
     return q
   })
-  const focus=mine()?.duelAge!=null?players.find(p=>p.id===id):watch?players.find(p=>p.id===follow&&!p.dnf&&p.finish==null)||players.filter(p=>!p.dnf&&p.finish==null).sort((a,b)=>a.rank-b.rank)[0]||players[0]:players.find(p=>p.id===id)
-  follow=focus.id;portrait($('badge'),focus.driver,focus.skin)
+  const own=players.find(p=>p.id===id)
+  const spectating=watch&&own?.duelAge==null&&!gpFinish(own)
+  const focus=spectating?(players.find(p=>p.id===follow&&!p.dnf&&p.finish==null)||
+    players.filter(p=>!p.dnf&&p.finish==null).sort((a,b)=>a.rank-b.rank)[0]||players[0]):own
+  follow=focus.id
   let ghost
   if(focus.finishAge==null&&Array.isArray(record?.trace)&&record.trace.length){
     const sample=record.trace.find(v=>v[0]>=state.tick)
@@ -342,12 +348,11 @@ function render(now){
   draw({...state,players,signalTick},focus,zoom,now,ghost)
   mapView($('map').getContext('2d'),road,players,focus)
   music(focus)
-  $('watch').hidden=!watch||focus.finishAge!=null||focus.duelAge!=null;$('touch').hidden=watch
+  $('watch').hidden=!watch||gpFinish(focus)||focus.finishAge!=null||focus.duelAge!=null;$('touch').hidden=watch
   text($('follow'),focus.name)
   const s=state.settings,tick=state.tick
   text($('rank'),(focus.rank||'–')+' / '+players.length)
   text($('timing'),road.arena?focus.hits+' Treffer · '+Math.ceil(Math.max(0,state.end-Math.max(0,tick))/60)+' s':'Runde '+Math.min(focus.lap+1,s.laps)+' / '+s.laps+'\n'+time(displayTime(signalTick,focus.duelTime??focus.finish))+(record?'\nBest '+time(record.time):''))
-  text($('speed'),Math.round(focus.v*3.6)+' km/h · ◉ '+focus.coins)
   const slot=$('power').getContext('2d')
   slot.clearRect(0,0,20,20)
   let shown=focus.item
@@ -361,12 +366,35 @@ function render(now){
   else if(shown)slot.drawImage(itemBadge(shown)||icon(shown),0,0)
   $('slot').hidden=focus.duelAge!=null||s.mode==='trial'||!s.enabled
   text($('ammo'),focus.expiry&&focus.item===11?Math.ceil((focus.expiry-tick)/60)+'s':focus.ammo>1?'×'+focus.ammo:'')
+  const hud=$('raceHud'),race=$('race')
+  const compact=compactControls.matches
+  const factor=Math.max(1,Math.floor(Math.min(race.clientWidth/224,race.clientHeight/(compact?158:112))))
+  const width=Math.max(224,Math.floor(race.clientWidth/factor)),height=Math.max(compact?158:112,Math.floor(race.clientHeight/factor))
+  if(hud.width!==width||hud.height!==height){
+    hud.width=width;hud.height=height
+    race.style.setProperty('--hud-px',100/width+'vw')
+  }
+  const native=raceHud(hud,road,{players,signalTick,settings:s},focus,shown,compact,$('rankFx'))
+  race.classList.toggle('rom-hud',native)
+  race.classList.toggle('leaders',native&&s.mode==='cup'&&players.some(p=>p.finish!=null))
+  if(native){
+    text($('speed'),Math.round(focus.v*3.6)+' km/h · Runde '+Math.min(focus.lap+1,s.laps)+' / '+s.laps+(record?' · Best '+time(record.time):''))
+  }else{
+    portrait($('badge'),focus.driver,focus.skin)
+    text($('speed'),Math.round(focus.v*3.6)+' km/h · ◉ '+focus.coins)
+  }
   const warning=state.objects.some(o=>o.kind===12&&o.lock===focus.n)
   const wrongWay=road.bearing?focus.wrong:!road.arena&&Math.abs(angle(focus.dir-road.at(focus.s).dir))>2.25
   const remaining=Math.ceil((state.end-tick)/60)
   const countdown=road.art.lightArt?'':tick<0?String(Math.ceil(-tick/60)):tick<44?'LOS!':''
   text($('lights'),intro?['Startampel','Rot','Zweimal Rot','Grün'][intro.stage]:'')
   text($('signal'),countdown||(focus.rescue&&!focus.fall?'Bergung':warning?'Achtung!':''))
+  if(gpFinish(focus)){
+    text($('signal'),'')
+    $('info').style.color=''
+    text($('info'),'Ziel · '+focus.rank+'. Platz')
+    return
+  }
   if(focus.duelAge!=null){
     text($('signal'),'')
     $('info').style.color=''

@@ -1,4 +1,4 @@
-// Run build/kart95-snes.py --signal, --clock, --finish, --duel, --photo (with and without --stripe), --gp-pair, --gp-cross, --gp-pictures, --star, --lightning, --crush, --boo, --feather, --traps, --projectiles, --camera, --ice, --panels, --contacts, --empty, --shell (Classic) and --pictures for both packs first.
+// Run build/kart95-snes.py --signal, --clock, --finish, --duel, --photo (with and without --stripe), --gp-pair, --gp-cross, --gp-pictures, --gp-coast, --star, --lightning, --crush, --boo, --feather, --traps, --projectiles, --camera, --ice, --panels, --contacts, --empty, --shell (Classic) and --pictures for both packs first.
 import {waitOnGrid} from './kart95-match-start.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -6,6 +6,7 @@ import {createRequire} from 'node:module'
 import {png} from '../build/kart95-import.mjs'
 import {parsePack} from '../app/games/kart95/packs.mjs'
 import {setExpansions,clockText,displayTime,tracks,drivers,driverClass,FIRE,BACK,GAS,BRAKE,LEFT,RIGHT,DRIFT,classicItems,items} from '../app/public/kart95/track.js'
+import {alignTrialStart} from './kart95-trial-start.mjs'
 import {makeRace,step,cupLineup} from '../app/games/kart95/race.mjs'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
@@ -14,7 +15,8 @@ const input={A:FIRE,Q:BACK,U:0,D:0,B:GAS,Y:BRAKE,L:LEFT,R:RIGHT,r:DRIFT}
 const html=['<!doctype html><html lang="de"><meta charset="utf-8"><title>Super Kart ’95 · Bildvergleich</title>',
   '<style>body{margin:2em auto;max-width:1180px;padding:0 20px;background:#0b1120;color:#e8f4ff;font:16px/1.5 system-ui}a{color:#7edaff;margin-right:2em}h2{margin-top:3em}img{width:100%;image-rendering:pixelated}figure{margin:1em 0 2em}</style>',
   '<h1>Super Kart ’95 · Bildvergleich</h1><p>Links ist das obere SNES-Fahrfenster zu sehen. Rechts steht die neue Standardansicht ohne Browser-HUD. Beide Bilder zeigen denselben Eingabeschritt im Zeitfahren, im Zweierduell oder beim Grand Prix. Bei den Itemfeldern steht das aktuelle Roulette-Symbol über der Fahransicht.</p><nav>']
-const sections=[],summary=[]
+const sections=[],summary=[],hudChecks=[]
+const hudOnly=process.argv.includes('--hud-only')
 function reference(file){
   const raw=readFileSync(folder+file+'.raw')
   assert.equal(raw.readUInt32LE(0),256)
@@ -38,7 +40,7 @@ try{
       const path=new URL(route.request().url()).pathname
       const asset=images.get(path)
       if(asset)return route.fulfill({contentType:asset.type,body:asset.data})
-      if(/^\/(view|track|rules|icons|physics|rescue|guide|camera)\.js$/.test(path))
+      if(/^\/(view|track|rules|icons|physics|rescue|guide|camera|hud)\.js$/.test(path))
         return route.fulfill({contentType:'text/javascript',body:readFileSync('app/public/kart95'+path)})
       if(path!=='/')return route.abort()
       return route.fulfill({contentType:'text/html',body:`<!DOCTYPE html><meta charset="utf-8"><style>
@@ -97,6 +99,16 @@ try{
     const clock=JSON.parse(readFileSync(folder+'../clock-'+id+'.json')).runs.find(row=>row.name==='five'&&!row.driver)
     cases.push({type:'clock',index:0,label:'Zeitfahren · Runden und Ziel',
       inputs:clock.keys.map(key=>[1,key]),shots:clock.ticks.map(frame=>({frame,ref:clock.frames[frame].slice(3,5)}))})
+    const coast=JSON.parse(readFileSync(folder+'../gp-coast-'+id+'.json'))
+    assert.equal(coast.runs.filter(q=>q.shots.length).length,3)
+    for(const run of coast.runs.filter(q=>q.shots.length)){
+      const {driver,cc,initial,frames,pads,shots}=run
+      cases.push({type:'gp-coast-'+driver,index:0,seats:[driver],cc,seed:initial[5],start_clock:coast.first,
+        label:'Grand Prix · Ausrollen · Platz '+frames.at(-1)[10],
+        inputs:[[-coast.first,'B'],...pads.map(k=>[1,k])],
+        shots:shots.map(frame=>({frame,ref:frames[frame].slice(17,19),
+          cpu:frames[frame][22].map(([x,y])=>[x/256,y/256])}))})
+    }
     const gp=JSON.parse(readFileSync(folder+'../gp-pictures-'+id+'.json'))
     assert.equal(gp.runs.length,2)
     for(const {ticks,...start} of gp.runs){
@@ -164,11 +176,13 @@ try{
       cases.push({type:'shell',start_clock:shells.clock,index:3,profiles:[0,0],inputs:[[delay,'/'],[frames.length-delay,'B/']],
         phase:shells.phase,initial:[0,shells.slot],shots:ticks.map(frame=>({frame,ref:frames[frame-1]}))})
     }
-    for(const {index,inputs,shots,start_clock,initial,profiles,phase,type,label,seats,cc=1} of cases){
+    for(const {index,inputs,shots,start_clock,initial,profiles,phase,type,label,seats,seed,cc=1} of cases){
       const cup=!!seats
-      const timed=type==='crush'||type==='lightning'||type==='clock'||type==='finish'||type?.startsWith('duel-')||type?.startsWith('photo-')||type?.startsWith('stripe-')
+      const compareHud=cup||type==='clock'||type==='signal'||type==='panels'
+      if(hudOnly&&!compareHud)continue
+      const timed=seed!=null||type==='crush'||type==='lightning'||type==='clock'||type==='finish'||type?.startsWith('duel-')||type?.startsWith('photo-')||type?.startsWith('stripe-')
       const mode=cup?'cup':tracks[index].arena?'arena':initial?'race':'trial',enabled=initial||cup?classicItems:0
-      const roster=cup?seats.concat([0,1,2,3,4,5,6,7].filter(i=>!seats.includes(i))).map((driver,id)=>({id,driver,name:drivers[driver],profile:driverClass[driver],online:true,bot:id>=2?1:null})):
+      const roster=cup?seats.concat([0,1,2,3,4,5,6,7].filter(i=>!seats.includes(i))).map((driver,id)=>({id,driver,name:drivers[driver],profile:driverClass[driver],online:true,bot:id>=seats.length?1:null})):
         (initial?[0,1]:[0]).map(id=>({id,name:profiles?'P'+(id+1):id?'Luigi':'Mario',driver:id*4+(profiles?.[id]||0),online:true,profile:profiles?.[id]||0}))
       const r=makeRace(cupLineup(roster,mode),
         {mode,cc,laps:5,track:index,enabled,driftTurbo:false})
@@ -178,12 +192,14 @@ try{
         r.coinPhase=phase??0
         if(mode==='arena')r.starPhase=initial[3]
       }
-      if(cup)while(r.tick<gp.first-1)step(r,new Map())
+      if(seed!=null)r.itemRandom.seed=seed
+      if(cup)while(r.tick<(start_clock??gp.first)-1)step(r,new Map())
       else if(timed)while(r.tick< -1)step(r,new Map())
       else if(type!=='signal'){
         r.tick=0
         if(mode==='race'&&start_clock!=null)waitOnGrid(r,start_clock)
         else r.players[0].guideClock=start_clock
+        alignTrialStart(r,start_clock)
       }
       const title=pack.name+(label?' · '+label+' · ':type==='camera'?' · Kamera und Drift · ':type==='ice'?' · Blockbruch · ':type==='shell'?' · Schwarze Kugel · ':type==='empty'?' · Letzte Münze · ':profiles?' · Kartkontakt · ':' · ')+tracks[index].name+' · Frames '+shots[0].frame+'–'+shots.at(-1).frame
       const key=id+'-'+(type??index)
@@ -197,7 +213,46 @@ try{
         const road=course(index,false,mode)
         const draw=view(document.querySelector('canvas'),road,enabled)
         const a=road.art
-        await Promise.all([a.ground,a.background,a.crushArt,a.turns,a.starArt,a.drivers,a.sprites,a.lakitu,a.lightArt,a.blockArt,a.matchArt,a.projectileArt,a.fishArt,a.lavaArt,a.warningArt,a.finishArt,a.victoryArt,a.wheelArt,a.timeFont,a.duelFont,a.panelArt,a.stolenArt,a.coinArt].filter(Boolean).map(u=>artImage(u).decode()))
+        await Promise.all([a.ground,a.background,a.hudArt,a.crushArt,a.turns,a.starArt,a.drivers,a.sprites,a.lakitu,a.lightArt,a.blockArt,a.matchArt,a.projectileArt,a.fishArt,a.lavaArt,a.warningArt,a.finishArt,a.victoryArt,a.wheelArt,a.timeFont,a.duelFont,a.panelArt,a.stolenArt,a.coinArt].filter(Boolean).map(u=>artImage(u).decode()))
+        window.withHud=async(state)=>{
+          const {raceHud}=await import('./hud.js')
+          const focus=state.players[0],hud=document.createElement('canvas')
+          const display=document.querySelector('canvas'),c=display.getContext('2d')
+          const layers={...state,settings:{enabled,mode}}
+          const img=document.querySelector('img')
+          const compare=document.createElement('canvas')
+          compare.width=hud.width=256;compare.height=hud.height=112
+          const a=compare.getContext('2d')
+          a.drawImage(img,0,0)
+          const rank=document.createElement('canvas')
+          if(!raceHud(hud,road,layers,focus,focus.hudItem,false,rank))throw Error('Missing race HUD')
+          const base=hud.getContext('2d')
+          const alpha=base.getImageData(0,0,256,112).data
+          base.globalCompositeOperation='lighter'
+          base.drawImage(rank,0,0)
+          base.globalCompositeOperation='source-over'
+          const rgba=base.getImageData(0,0,256,112).data
+          const raw=a.getImageData(0,0,256,112).data
+          const stats={}
+          for(const [name,x0,y0,x1,y1] of [['time',176,7,240,23],['slot',144,4,176,23],['coins',190,92,222,100],['standing',8,39,30,106]]){
+            let seen=0,errors=0
+            for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+              const i=4*(y*256+x)
+              if(alpha[i+3]!==255)continue
+              seen++
+              if([0,1,2].some(k=>Math.abs(raw[i+k]-rgba[i+k])>8))errors++
+            }
+            stats[name]=[seen,errors]
+          }
+          hud.width=240;hud.height=135
+          raceHud(hud,road,layers,focus,focus.hudItem,false,rank)
+          c.imageSmoothingEnabled=false
+          c.drawImage(hud,0,0,display.width,display.height)
+          c.globalCompositeOperation='lighter'
+          c.drawImage(rank,0,0,display.width,display.height)
+          c.globalCompositeOperation='source-over'
+          return stats
+        }
         window.show=async(state,src)=>{
           for(const [i,cell] of state.broken.entries())road.breakBlock(cell,state.blockStages[i])
           const ref=document.querySelector('img')
@@ -205,7 +260,7 @@ try{
           await ref.decode()
           document.querySelector('#label').textContent='SNES · '+road.name+' · Frame '+state.tick
           if(state.clock)document.querySelector('header b:last-child').textContent='Super Kart ’95 · '+state.clock
-          else if(mode==='race')document.querySelector('header b:last-child').textContent='Super Kart ’95 · '+state.item
+          else document.querySelector('header b:last-child').textContent='Super Kart ’95 · '+(mode==='race'?state.item:'16∶9')
           draw(state,state.players[0],.5,state.tick*1000/60)
         }
       },{pack,index,mode,enabled})
@@ -226,20 +281,76 @@ try{
             item:label?label+' · '+p.coins+' Münzen':type==='shell'?'Schwarze Kugel · '+p.coins+' Münzen':type==='empty'?'Münzen · '+r.players.map(p=>p.coins).join(' / '):profiles?'Kartkontakt · schwer / leicht':items[p.hudItem]||'Kein Item',available:r.pickups.map(o=>o.wait?0:1).join(''),broken:r.road.broken,blockStages:r.road.blockStages},'data:image/png;base64,'+reference(stem).toString('base64')])
           await page.screenshot({path:folder+stem+'.png'})
           const cpu=cup?' · Größte KI-Abweichung '+Math.max(...shot.cpu.map(([x,y],i)=>{
-            const kart=r.players[i+2]
+            const kart=r.players[i+seats.length]
             return Math.hypot(kart.x/.4+512-x,kart.y/.4+512-y)
           })).toFixed(4)+' Kartenpixel':''
           const split=type==='clock'&&p.last===r.tick*166/10?' · Runde '+p.lap+' in '+clockText(p.splits.at(-1))+' · Gesamt '+clockText(p.last):''
           sections.push('<figure><img loading="lazy" src="'+stem+'.png" alt="'+title+' · Frame '+r.tick+'"><figcaption>Frame '+r.tick+' · Positionsabweichung '+delta.toFixed(4)+' Kartenpixel'+cpu+split+'</figcaption></figure>')
           summary.push({stem,delta})
+          if(compareHud){
+            const stats=await page.evaluate(s=>window.withHud(s),{tick:r.tick,signalTick,players:r.players})
+            hudChecks.push({stem,...stats})
+            await page.screenshot({path:folder+stem+'-hud.png'})
+            sections.push('<a href="'+stem+'-hud.png">Mit Renn-HUD · Frame '+r.tick+'</a>')
+          }
         }
       }
     }
+    // LAN-only layouts do not count as ROM comparisons. Exercise the
+    // same renderer across all seats and both control layouts.
+    const extra=await page.evaluate(async()=>{
+      const {raceHud}=await import('./hud.js')
+      const {course}=await import('./track.js')
+      const {artImage}=await import('./view.js')
+      const road=course(0,false,'cup')
+      await artImage(road.art.hudArt).decode()
+      const hud=document.createElement('canvas'),layer=document.createElement('canvas')
+      const state={players:[],settings:{enabled:0x3fffff,mode:'cup'},tick:250}
+      const get=(canvas,x,y,w,h)=>canvas.getContext('2d').getImageData(x,y,w,h).data
+      const patterns=[]
+      for(const compact of [false,true])for(const rankLarge of [false,true]){
+        hud.width=compact?224:320
+        hud.height=compact?158:180
+        const bottom=hud.height-(compact?38:0)
+        const seen=new Set()
+        for(let rank=1;rank<=12;rank++){
+          const focus={rank,rankLarge,coins:99}
+          if(!raceHud(hud,road,state,focus,0,compact,layer))throw Error('Missing LAN HUD')
+          const pixels=get(rank<=8?layer:hud,hud.width-64,bottom-72,64,rank<=8?64:52)
+          if(!pixels.some(v=>v))throw Error('Empty rank '+rank)
+          seen.add(pixels.join(','))
+          if(rank>8&&get(layer,0,0,hud.width,hud.height).some(v=>v))throw Error('Stale rank overlay')
+          if(compact&&get(hud,0,bottom,hud.width,38).some(v=>v))throw Error('Touch area covered')
+        }
+        patterns.push(seen.size)
+      }
+      const icons=new Set()
+      for(let item=4;item<=16;item++){
+        raceHud(hud,road,state,{rank:12},item,true,layer)
+        icons.add(get(hud,hud.width-106,5,20,20).join(','))
+      }
+      return [...patterns,icons.size]
+    })
+    assert.deepEqual(extra,[12,12,12,12,13],id)
     assert.deepEqual(errors,[])
     await page.close()
   }
 }finally{await browser.close()}
-assert.equal(summary.length,563)
+writeFileSync(folder+'hud.json',JSON.stringify(hudChecks,null,2))
+assert.equal(hudChecks.length,108)
+for(const [part,count] of Object.entries({time:108,slot:108,standing:30,coins:58})){
+  const samples=hudChecks.filter(r=>r[part][0])
+  assert.equal(samples.length,count,part)
+  const bad=samples.filter(r=>r[part][1])
+  // A repeated video field can delay the displayed clock in these three
+  // two-player captures. Allow improvements, but no new loss of accuracy.
+  const delayed=['horizons-gp-turn-42','horizons-gp-turn-45','horizons-gp-44']
+  assert.ok(bad.every(r=>part==='time'&&delayed.includes(r.stem)),JSON.stringify(bad))
+  const errors=bad.reduce((n,r)=>n+r[part][1],0)
+  assert.ok(errors<=173)
+  console.log('HUD',part,samples.length-bad.length,'/',count,'matches,',errors,'different opaque pixels')
+}
+if(!hudOnly)assert.equal(summary.length,593)
 assert.ok(summary.every(row=>row.delta<1e-8),JSON.stringify(summary.filter(row=>row.delta>=1e-8)))
-writeFileSync(folder+'index.html',[...html,'</nav>',...sections,'</html>'].join('\n'))
+if(!hudOnly)writeFileSync(folder+'index.html',[...html,'</nav>',...sections,'</html>'].join('\n'))
 console.log(summary.length,'pairs, maximum planar deviation',Math.max(...summary.map(row=>row.delta)))

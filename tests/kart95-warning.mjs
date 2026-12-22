@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {parsePack} from '../app/games/kart95/packs.mjs'
 import {setExpansions,GAS,LEFT,RIGHT} from '../app/public/kart95/track.js'
+import {alignTrialStart} from './kart95-trial-start.mjs'
 import {makeRace,step} from '../app/games/kart95/race.mjs'
 
 const dir='out/kart95-snes',rows=[]
@@ -19,6 +20,7 @@ for(const pack of ['classic','horizons']){
     for(const {name,start_clock,warning,frames,actions,control} of runs){
       const r=makeRace([{id:0,driver:0,profile:0,online:true}],{track:tag==='water'?10:0,cc:1,laps:5,mode:'trial',enabled:0,driftTurbo:false})
       r.tick=0
+      alignTrialStart(r,start_clock)
       const p=r.players[0],events=[],rom=[],errors=[],log=[],flag=[]
       p.guideClock=start_clock
       assert.ok(r.road.bearing&&r.road.art.warningArt)

@@ -204,6 +204,7 @@ export function parsePack(source){
         wheelArt:t.wheelArt?image(t.wheelArt,672,256):null,
         victoryArt:t.victoryArt?image(t.victoryArt,32,256):null,
         duelFont:t.duelFont?image(t.duelFont,320,8):null,
+        hudArt:t.hudArt?image(t.hudArt,384,112):null,
         timeFont:t.timeFont?image(t.timeFont,288,136):null,
         warningArt:t.warningArt?image(t.warningArt,80,32):null,
         lavaArt:t.lavaArt?image(t.lavaArt,192,40):null,

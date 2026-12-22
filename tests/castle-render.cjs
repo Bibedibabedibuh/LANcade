@@ -23,7 +23,44 @@ async function run(){
  await host.click('[data-game=castle] .enter')
  const a=host.frameLocator('iframe')
  const roster=a.locator('#roster')
+ const pictures=selector=>a.locator(selector).evaluateAll(icons=>icons.map(icon=>{
+  const style=getComputedStyle(icon)
+  return style.backgroundImage+' '+style.backgroundPosition
+ }))
  await roster.locator('.nativeFace').first().waitFor()
+ const book=a.locator('#symbolHost')
+ await a.locator('#editSymbols').click()
+ assert.equal(await book.locator('[data-slot]').count(),120)
+ await book.locator('#group').selectOption('crests')
+ assert.equal(await book.locator('[data-slot] .crests').count(),40)
+ await book.locator('#group').selectOption('Auren')
+ assert.equal(await book.locator('[data-slot] .crests').count(),5)
+ await book.locator('#group').selectOption('')
+ assert.match((await pictures('#roster .nativeFace'))[0],/crests[.]png/)
+ await a.locator('#symbolEditor').screenshot({path:'shots/castle-symbol-editor.png'})
+ const shield=book.locator('[data-slot="1043"]')
+ await shield.click()
+ assert.equal(await book.locator('[data-pick]').count(),220)
+ await book.locator('#pool').selectOption('crests')
+ assert.equal(await book.locator('[data-pick]').count(),40)
+ await book.locator('#pool').selectOption('free')
+ assert.equal(await book.locator('[data-pick]').count(),100)
+ await book.locator('[data-pick="0"]').click()
+ await book.locator('#apply').click()
+ assert.match(await shield.innerText(),/P000/)
+ await book.locator('#transfer').click()
+ assert.equal(await book.locator('#code').inputValue(),'CC1 1043=0')
+ await book.locator('#code').fill('CC1 1043=200 200=1043')
+ await book.locator('#load').click()
+ await book.locator('#done').click()
+ assert.equal(await a.locator('#identity .ability.goods').count(),1)
+ await a.locator('#editSymbols').click()
+ await book.locator('[data-slot="200"]').click()
+ await book.locator('[data-pick="200"]').click()
+ assert.equal(await book.locator('#apply').innerText(),'Tauschen')
+ await book.locator('#apply').click()
+ await book.locator('#done').click()
+ assert.equal(await a.locator('#identity .ability.goods').count(),0)
  await roster.screenshot({path:'shots/castle-portraits.png'})
  const ratio=await roster.locator('.nativeFace').first().evaluate(el=>[el.offsetWidth/46,el.offsetHeight/38])
  assert.equal(ratio[0],ratio[1])
@@ -73,7 +110,7 @@ async function run(){
   const {mapFor}=await import('./rules.js')
   const {tileLayer}=await import('./tiles.js')
   const {landmark}=await import('./landmarks.js')
-  const {missile}=await import('./motion.js')
+  const {missile,impactFlash}=await import('./motion.js')
   const {projectiles}=await import('./projectiles.js')
   const {stronghold,structure,art}=await import('./art.js')
   const {fortFire}=await import('./feedback.js')
@@ -86,14 +123,19 @@ async function run(){
    layer.draw(c,452,top,760,height);c.restore()
   }
   rangeMark(c,380,326,146,'jade')
-  landmark(c,'shrine',380,309,98)
+  landmark(c,'shrine',380,309,84)
   for(const [x,k] of [[150,9],[610,12]]){
    supportAura(c,{x,y:300,k,id:k,level:1},700,false)
    structure(c,art.structures,0,k,x,300,72,false,false,'#3399ff')
   }
-  landmark(c,'ruin',623,481,192)
+  const {ruinTile,smoulder}=await import('./ruins.js')
+  c.drawImage(ruinTile(0,3,'#63bdff'),529,387,188,188)
+  smoulder(c,{x:623,y:521},680)
   stronghold(c,0,2,146,481,188)
   fortFire(c,{x:146,y:521},420,3000,350)
+  for(const [i,type] of ['arrow','ice','lightning','bolt'].entries()){
+   if(!impactFlash(c,type,283+i*64,478,.52))throw Error('Treffer fehlt für '+type)
+  }
   let x=32
   for(const projectile of Object.keys(projectiles)){
    missile(c,{x,y:182,sprite:projectiles[projectile].sprite,angle:.5,u:.4},projectile)
@@ -120,7 +162,48 @@ async function run(){
  assert.equal(await a.locator('[data-key=layout], [data-cmd=pass]').count(),0)
  await a.locator('#enlarge').click()
  assert.equal(await a.locator('#mapName').textContent(),'Felsenpass')
+ await a.locator('#galleryToggle').click()
+ const choices=a.locator('#spriteChoice')
+ assert.equal(await choices.locator('option').count(),80)
+ assert.equal(await choices.locator('option[value="gnoll"]').textContent(),'Gegnertyp · Gnoll · Risszahn')
+ assert.ok(!(await choices.textContent()).includes('undefined'))
+ const drawn=()=>a.locator('#spriteFrame').evaluate(el=>el.getContext('2d').getImageData(0,0,256,256).data.some(v=>v))
+ await a.locator('#spriteIndex').fill('74')
+ for(let i=0;i<60&&!await drawn();i++)await host.waitForTimeout(30)
+ assert.ok(await drawn())
+ await a.locator('#mapPreview').screenshot({path:'shots/castle-gallery.png'})
+ await choices.selectOption('orc-transp')
+ await a.locator('#spritePrev').click()
+ assert.equal(await a.locator('#spriteCount').textContent(),'15 / 15')
+ await a.locator('#spriteNext').click()
+ assert.equal(await a.locator('#spriteIndex').inputValue(),'1')
+ await choices.selectOption('portrait-l_port')
+ assert.equal(await a.locator('#spriteCount').textContent(),'1 / 196')
+ await choices.selectOption('symbols')
+ const cells=a.locator('#symbolGrid button')
+ assert.equal(await cells.count(),24)
+ await cells.filter({hasText:'#1041'}).click()
+ assert.match(await a.locator('#symbolCaption').textContent(),/Angriffsaura.*Kriegsbanner/)
+ assert.equal(await cells.locator('.crests').count(),5)
+ assert.ok(await drawn())
+ await cells.filter({hasText:'#1115'}).click()
+ assert.equal(await a.locator('#symbolGrid [aria-pressed=true]').textContent(),'#1115')
+ assert.match(await a.locator('#symbolCaption').textContent(),/^#1115 · .*Pionier · Überladung · ab Rang 6/)
+ for(let i=0;i<60&&!await drawn();i++)await host.waitForTimeout(30)
+ assert.ok(await drawn())
+ await a.locator('#mapPreview').screenshot({path:'shots/castle-symbolbibliothek.png'})
+ await a.locator('#spriteNext').click()
+ assert.equal(await a.locator('#symbolGrid [aria-pressed=true]').textContent(),'#1116')
+ await choices.selectOption('human-knight')
+ assert.ok(await a.locator('#symbolGrid').isHidden())
+ await a.locator('#galleryToggle').click()
+ assert.ok(await a.locator('#largeMap').isVisible())
  await a.locator('#closeMap').click()
+ const waves=a.locator('[data-key=waves]')
+ await waves.selectOption({label:'Endlos'})
+ await a.locator('[data-key=finale]:disabled').waitFor()
+ await waves.selectOption('30')
+ await a.locator('[data-key=finale]:enabled').waitFor()
  await a.locator('[data-key=finale]').selectOption('1')
  await readyAll(browser)
  await a.locator('#start').click()
@@ -131,6 +214,10 @@ async function run(){
  await host.keyboard.press('F1')
  await a.locator('#actions .ability').first().waitFor()
  await host.screenshot({path:'shots/castle-pass.png'})
+ await host.keyboard.press('b')
+ await a.locator('#panel [data-cmd="expand 1"]:disabled').waitFor()
+ assert.match(await a.locator('#panel').innerText(),/Vorposten/i)
+ await host.keyboard.press('Escape')
  // Simulate changing health and a bank of points on the client. The
  // server's own point validation is covered by the progression tests.
  await a.locator('#world').evaluate(()=>{
@@ -143,10 +230,15 @@ async function run(){
     // A cached score frame may still contain the initial host placeholder.
     state.scores[0].players[0][0]='Host'
     const hero=state.team.heroes[0]
+    if(window.engineer)hero.k=8
     state.team.castle=4
+    state.team.spellCD=4.2
+    state.team.buildings.push({id:9998,k:16,owner:hero.id,x:hero.x-160,y:hero.y,level:1,paid:190,shot:0,time:0,mana:250})
+    hero.cd[0]=2.4
     state.team.buildings.push({id:9999,k:13,owner:hero.id,x:hero.x+160,y:hero.y,level:1,paid:170,shot:0,time:0,
      study:{i:0,time:12,owner:hero.id},queue:[{i:1,time:30,owner:hero.id}]})
     Object.assign(hero,{gold:500,level:13,points:12,talents:3,skills:[3,2,1,2,2,1],hp:100+state.tick%40,bag:[0,1,2,3,4,5]})
+    if(window.engineer)hero.skills=[3,3,6,2,2,1]
    }
    return state
   }
@@ -161,6 +253,10 @@ async function run(){
  assert.equal(await a.locator('#scoreTable .mine span').innerText(),nickname)
  await host.keyboard.press('Tab')
  await a.locator('#hud').screenshot({path:'shots/castle-hud.png'})
+ assert.equal(await a.locator('#actions .levelBadge').innerText(),'4')
+ const sector=a.locator('#actions [data-clock="0"]')
+ assert.equal(await sector.innerText(),'3')
+ assert.match(await sector.evaluate(el=>getComputedStyle(el).backgroundImage),/conic-gradient/)
  await a.locator('#actions [data-cmd="open hero"]').click()
  for(const [cmd,modifiers] of [['attr 0',[]],['attr 1',['Shift']],['talent 0',[]]]){
   await a.locator('#panel [data-cmd="'+cmd+'"]').click({delay:320,modifiers})
@@ -169,14 +265,39 @@ async function run(){
  assert.equal(await a.locator('.talents .skillKind').filter({hasText:'Passiv'}).count(),2)
  assert.equal(await a.locator('.talents .improved').count(),6)
  await a.locator('#panel').screenshot({path:'shots/castle-skills.png'})
+ await a.locator('#world').evaluate(()=>window.engineer=true)
+ await a.locator('.talents [data-cmd="talent 2"] .libraryIcon').waitFor()
+ const talents=await pictures('.talents .ability')
+ assert.equal(new Set(talents).size,6)
+ for(const i of [1,2]){
+  const [img]=await pictures('#actions [data-cmd="cast '+i+'"] .ability')
+  assert.match(img,/symbols[.]png/)
+  assert.deepEqual([img],await pictures('.talents [data-cmd="talent '+i+'"] .ability'))
+ }
+ await host.keyboard.press('Escape')
+ await a.locator('#bag [data-cmd="open gear"]').click()
+ await a.locator('[data-cmd="equip 0"] .libraryIcon').waitFor()
+ const gear=await pictures('[data-cmd^="equip "] .ability')
+ assert.equal(new Set(gear).size,9)
+ await a.locator('#world').evaluate(()=>window.engineer=false)
+ await host.keyboard.press('Escape')
+ await a.locator('#top [data-cmd="open curse"]').click()
+ await a.locator('#panel .spellWait').filter({hasText:'5 s'}).waitFor()
+ assert.equal(await a.locator('#panel [data-cmd^="counter "]:disabled [data-clock="spell"]').count(),2)
+ await a.locator('#panel').screenshot({path:'shots/castle-spellbringer.png'})
  await host.keyboard.press('Escape')
  await host.keyboard.press('Space')
  const world=a.locator('#world'),box=await world.boundingBox()
  await world.click({position:{x:box.width/2+125,y:box.height/2-14}})
+ await a.locator('#actions [data-cmd=sell] .ability').waitFor()
  await a.locator('#actions [data-cmd="open service"]').click()
  await a.locator('#panel .studyQueue').waitFor()
  assert.match(await a.locator('#panel .studyQueue').innerText(),/Runenkunde/)
  assert.equal(await a.locator('.research button:enabled').count(),2)
+ const research=await pictures('.research .ability')
+ assert.equal(new Set(research).size,6)
+ assert.match(research[3],/crests[.]png/)
+ assert.deepEqual(await pictures('.studyQueue .ability'),[research[1]])
  assert.match(await a.locator('[data-cmd="research 2"]').innerText(),/Einreihen/)
  await a.locator('#panel').screenshot({path:'shots/castle-forge.png'})
  await a.locator('#world').evaluate(()=>window.restoreHud())
@@ -203,7 +324,9 @@ async function run(){
  assert.equal(await watching.count(),0)
  await host.keyboard.press('F1')
  await a.locator('#hud[data-selection=hero]').waitFor()
- const ownColor=await a.locator('#status h3').evaluate(el=>getComputedStyle(el).color)
+ // The heading is replaced on a HUD update. Read it inside the stable status element.
+ const statusColor=()=>a.locator('#status').evaluate(el=>getComputedStyle(el.querySelector('h3')).color)
+ const ownColor=await statusColor()
  await checkRank(ownColor)
  await a.locator('#liveRank .viewPlayer[aria-pressed=false]').first().click()
  await a.locator('#status[inert]').waitFor()
@@ -212,7 +335,15 @@ async function run(){
    const style=getComputedStyle(el,'::after')
    return [style.borderTopColor,style.borderTopWidth,style.pointerEvents]
   })
-  assert.deepEqual(border,[await a.locator('#status h3').evaluate(el=>getComputedStyle(el).color),'4px','none'])
+  assert.deepEqual(border,[await statusColor(),'4px','none'])
+  const glow=await watching.evaluate(el=>{
+   const style=getComputedStyle(el,'::before')
+   const animation=el.getAnimations({subtree:true}).find(anim=>anim.animationName==='viewGlow')
+   return {shadow:style.boxShadow,events:style.pointerEvents,opacity:animation?.effect.getKeyframes().map(f=>Number(f.opacity))}
+  })
+  assert.ok(glow.shadow.includes('inset')&&glow.shadow.includes(border[0]),glow.shadow)
+  assert.equal(glow.events,'none')
+  assert.ok(glow.opacity[0]<glow.opacity[1]&&glow.opacity[0]===glow.opacity[2])
   await checkRank(border[0])
   return border[0]
  }
@@ -222,6 +353,9 @@ async function run(){
  await a.locator(next).click()
  await a.locator(next+'[aria-pressed=true]').waitFor()
  assert.notEqual(await checkBorder(),firstColor)
+ await host.emulateMedia({reducedMotion:'reduce'})
+ assert.equal(await watching.evaluate(el=>getComputedStyle(el,'::before').animationName),'none')
+ await host.emulateMedia({reducedMotion:'no-preference'})
  await host.keyboard.press('F1')
  await watching.waitFor({state:'detached'})
  await checkRank(ownColor)
@@ -252,6 +386,87 @@ async function run(){
  assert.ok(Math.abs((await camera())[1]-start[1])<10)
  await host.keyboard.press('F1')
  await a.locator('#status:not([inert])').waitFor()
+ const rect=await mini.boundingBox()
+ await mini.click({position:{x:rect.width/2,y:rect.height*42.5/112}})
+ await host.waitForTimeout(200)
+ await world.click({position:{x:box.width/2,y:box.height/2-12}})
+ await a.locator('#hud[data-selection=shrine] #status .tower').waitFor()
+ assert.match(await a.locator('#status').innerText(),/Heilungsschrein/)
+ await host.mouse.move(24,22)
+ await host.screenshot({path:'shots/castle-shrine.png'})
+ // Capture one server frame and exercise the real renderer without changing the match.
+ const preview=await world.evaluate(async()=>{
+  const {Field}=await import('./field.js'),{defaults}=await import('./rules.js')
+  const state=await new Promise(resolve=>{
+   const parse=JSON.parse
+   JSON.parse=function(...args){
+    const packet=parse(...args)
+    if(packet?.team?.heroes){JSON.parse=parse;resolve(structuredClone(packet))}
+    return packet
+   }
+  })
+  const canvas=document.createElement('canvas')
+  canvas.style.cssText='position:fixed;left:-1200px;width:1040px;height:370px'
+  document.body.append(canvas)
+  const field=new Field(canvas,document.createElement('canvas'),defaults)
+  const {x,y}=field.map.shrine,t=state.team,hero=t.heroes[0]
+  field.center({x,y});field.zoom=1.6
+  t.heroes=[-256,75,256].map((dx,slot)=>({...hero,id:slot?'ally'+slot:hero.id,slot,k:slot,
+   name:[hero.name,'Magier','Hexenmeister'][slot],x:x+dx,y:y+30,hp:hero.max-50}))
+  t.buildings=[9,12].map((k,i)=>({id:900+i,owner:hero.id,k,x:x+(i?340:-340),y,level:1,time:0}))
+  field.update(state)
+  const render=ms=>{
+   field.draw(t.heroes[0],null,null,field.time+ms)
+   return canvas.toDataURL().split(',')[1]
+  }
+  const sources=[...field.regeneration.values()]
+  const shot=render(300)
+  for(const a of t.heroes)a.y+=400
+  field.update(state)
+  const {reinforcements}=await import('./reinforcements.js')
+  t.mobs=Object.entries(reinforcements).map(([skin,model],i)=>({
+   id:300+i,skin:+skin,x:x+(i%6-2.5)*125,y:y-32+125*Math.floor(i/6),
+   k:0,hp:100,max:100,boss:true,role:'grunt',trait:['Panzer','Eile','Regeneration'][i%3]
+  }))
+  t.buildings=[];t.fx=[];t.missiles=[]
+  state.tick=200
+  field.zoom=1.38
+  field.update(state)
+  const day=render(300)
+  state.tick=1240
+  field.update(state)
+  const night=render(300)
+  canvas.remove()
+  return {sources,shot,after:field.regeneration.size,day,night}
+ })
+ assert.deepEqual(preview.sources,[{life:true,mana:false},{life:true,mana:false},{life:false,mana:true}])
+ assert.equal(preview.after,0)
+ assert.notEqual(preview.day,preview.night)
+ for(const light of ['day','night'])require('node:fs').writeFileSync('shots/castle-'+light+'.png',Buffer.from(preview[light],'base64'))
+ require('node:fs').writeFileSync('shots/castle-regeneration.png',Buffer.from(preview.shot,'base64'))
+ await world.evaluate(()=>{
+  const parse=JSON.parse
+  JSON.parse=function(...args){
+   const state=parse(...args)
+   if(state?.team?.heroes){
+    if(window.lost){
+     state.team.hp=0
+     state.team.castle=3
+     state.winners=[]
+    }else if(!window.resetResult)state.winners=[state.team.id]
+   }
+   return state
+  }
+ })
+ await a.locator('#battleEnd[data-result=won]:visible').waitFor()
+ await host.waitForTimeout(1250)
+ await host.screenshot({path:'shots/castle-victory.png'})
+ await world.evaluate(()=>window.resetResult=true)
+ await host.waitForTimeout(350)
+ await world.evaluate(()=>window.lost=true)
+ await a.locator('#battleEnd[data-result=lost]:visible').waitFor()
+ await host.waitForTimeout(1250)
+ await host.screenshot({path:'shots/castle-defeat.png'})
  assert.deepEqual(errors,[])
  console.log('Castle Carnage Grafik und Kamera OK')
 }

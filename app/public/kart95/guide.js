@@ -28,7 +28,7 @@ export function finishFlag(age){
 // The first front/celebration swap is latched on an odd display field.
 // At release the SNES clock is 337, so an odd race tick is even there.
 export function victoryPose(p){
-  const elapsed=p.finishAge!=null?p.finishAge-70:p.rank===1?p.duelAge-66:-1
+  const elapsed=p.finishAge!=null?p.finishAge-70:p.rank===1?(p.duelAge??p.gpAge)-66:-1
   return elapsed>=0&&!!((elapsed+(p.finishTick&1))&16)
 }
 

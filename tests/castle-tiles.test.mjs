@@ -6,10 +6,12 @@ import {tileMap,SIZE} from '../app/public/castle/tiles.js'
 import {crossings,bridgeTiles} from '../app/public/castle/bridges.js'
 import {portalsClosed} from '../app/public/castle/overview.js'
 
-test('Die Furt am Felsenpass bleibt ohne künstliche Brücken offen',()=>{
+test('Felsenpass nutzt seine breite Brücke ohne zusätzliche Zufallsbrücken',()=>{
  for(const land of settings.land[1].keys()){
   const map=mapFor(defaults.layout,land),grid=tileMap(map,land)
   assert.equal(crossings(map,grid).length,0)
+  assert.equal(map.bridge.halfWidth*2,160)
+  assert.equal(map.blocked(58,110),true)
   assert.equal(map.blocked(52,110),false)
  }
 })

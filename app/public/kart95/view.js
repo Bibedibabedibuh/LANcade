@@ -63,7 +63,7 @@ export function drawGuest(c,id,skin,frame,x,y,size){
   c.drawImage(guests,frame*32,guestRow(id,skin)*32,32,32,x,y,size,size)
 }
 export function preloadArt(track){
-  if(track.ground)for(const url of [track.ground,track.background,track.crushArt,track.stolenArt,track.drivers,track.turns,track.sprites,track.lakitu,track.lightArt,track.matchArt,track.rivalArt,track.projectileArt,track.blockArt,track.fishArt,track.lavaArt,track.warningArt,track.finishArt,track.victoryArt,track.wheelArt,track.timeFont,track.duelFont,track.panelArt])if(url)artImage(url)
+  if(track.ground)for(const url of [track.ground,track.background,track.hudArt,track.crushArt,track.stolenArt,track.drivers,track.turns,track.sprites,track.lakitu,track.lightArt,track.matchArt,track.rivalArt,track.projectileArt,track.blockArt,track.fishArt,track.lavaArt,track.warningArt,track.finishArt,track.victoryArt,track.wheelArt,track.timeFont,track.duelFont,track.panelArt])if(url)artImage(url)
 }
 // The ROM inventory tiles include a black backdrop and a bottom rule.
 // Cache transparent copies for use on the road, retaining a one-pixel outline.
@@ -382,17 +382,21 @@ export function view(el,road,enabled){
       }
     }
     c.putImageData(plane,0,horizon)
+    if(focus.gpOut&&focus.gpAge>=2){
+      box(c,0,0,w,h,'rgba(0,0,0,'+Math.min(.78,(focus.gpAge-2)/80)+')')
+    }
     const list=[]
     function project(o,kind){
       const centre=o===focus
       const stopped=centre&&o.finishAge>=185
+      const fixed=centre&&o.gpFixed&&!o.gpOut
       const duel=!centre&&kind==='kart'&&o.duelAge!=null&&o.camera&&focus.camera
       const px=duel?o.camera[0]:o.viewX??o.x,py=duel?o.camera[1]:o.viewY??o.y
       const vx=px-x,vy=py-y,z=centre?back:vx*cos+vy*sin
       if(z<1.6||z>145)return
       // Karts behind the camera target must not cover the player's steering pose.
       if(!duel&&(kind==='kart'||kind==='ghost')&&z<back-2.2)return
-      if(stopped||duel){
+      if(stopped||duel||fixed){
         // The OBJ list lags by one field. Use the same projected
         // quarter-pixel coordinates for both karts as the view rotates.
         const q=n=>Math.floor(n*10+.001)
@@ -421,15 +425,20 @@ export function view(el,road,enabled){
       list.push({o,kind,z,u,v:floor?horizon+floor[1]:vanish+height*scale,scale})
     }
     for(const o of objects)project(o,'sign')
-    if(sheet?.naturalWidth)for(const o of state.swimmers?.[focus.sector]||road.pipes?.[focus.pipeSector]||road.obstacles||[])project(o,'obstacle')
+    const obstacles=state.swimmers?.[focus.sector]||road.pipes?.[focus.pipeSector]||road.groupObjects?.(focus.objectGroup)||road.obstacles||[]
+    if(sheet?.naturalWidth)for(const [i,o] of obstacles.entries()){
+      const mole=state.moles?.[i]
+      if(mole&&mole.state<2)continue
+      project(mole?{...o,lift:mole.z*.4/256}:o,'obstacle')
+    }
     for(let i=0;i<state.available.length;i++)if(state.available[i]==='1'&&(!drops[i].box||!paintPanels))project(drops[i],'drop')
     for(const o of state.objects)project(o,'hazard')
     // In Match Race both karts are still on the track while the camera
     // turns. A recorded time ends scoring, not the other kart's motion.
-    for(const p of state.players)if(!p.dnf&&(p===focus||p.finish==null||p.duelAge!=null)){
+    for(const p of state.players)if(!p.dnf&&(p===focus||p.finish==null||p.duelAge!=null||p.gpAge!=null&&p.gpAge<240||p.cpuStart&&focus.gpAge!=null)){
       if(p!==focus&&booHidden(p))continue
       if(p.finishAge==null||p.finishAge<197)project(p,'kart')
-      if(p.duelAge!=null)continue
+      if(p.duelAge!=null||p.gpAge!=null)continue
       if(p.trailing)project({...behind(p),kind:p.item},'hazard')
       if(p.item>=4&&p.item<=7)for(let i=0;i<p.ammo;i++)project({...orbit(p,state.tick,i),kind:p.item,orbit:true},'hazard')
     }
@@ -633,7 +642,7 @@ export function view(el,road,enabled){
           const facing=p===focus&&p.lightningTurn!=null?p.lightningTurn*Math.PI/32768:
             feather?feather[1]*2*Math.PI/65536:
             p===focus&&p.shellView!=null?p.shellTurn:p.dir-yaw+(p.spin&&!p.banana&&!p.fishSpin&&!p.shellSpin&&!p.skidSpin?p.spin*.33:(p.bananaPose??p.faceOffset??0)*2*Math.PI/65536)
-          const frame=p.finishAge>=70?10:wrap(Math.round(facing*10/Math.PI),20)
+          const frame=p.finishAge>=70||p.gpAge>=66&&p.rank===1?10:wrap(Math.round(facing*10/Math.PI),20)
           const celebrate=victoryPose(p)&&victoryArt?.naturalWidth&&p.driver<8
           if(flat){
             const px=scale*24.8/272,dx=px*(1-native+native*(w/256)/ref)
@@ -700,8 +709,8 @@ export function view(el,road,enabled){
         c.drawImage(duelFont,tile*8,0,8,8,left,top,Math.round(w/2+(x-120)*step)-left,Math.round((y+8)*ref)-top)
       })
     }
-    if(focus.finishAge!=null||focus.rank===1&&focus.duelAge!=null){
-      const flag=finishFlag((focus.finishAge??focus.duelAge)-1)
+    if(focus.finishAge!=null||focus.rank===1&&focus.duelAge!=null||focus.gpAge!=null){
+      const flag=finishFlag((focus.finishAge??focus.duelAge??focus.gpAge)-1)
       if(flag&&finishArt?.naturalWidth){
         const x=(flag.x>>8)-16,y=(flag.y>>8)-32
         c.drawImage(finishArt,flag.frame*40,0,40,32,Math.round(w/2+(x-128)*ref),Math.round(y*ref),Math.round(40*ref),Math.round(32*ref))

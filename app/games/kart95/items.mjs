@@ -1,13 +1,15 @@
 import {advanceProjectile,launch,projectileContact,shellContact} from './projectiles.mjs'
-import {trapImpact} from '../../public/kart95/physics.js'
+import {trapImpact,rivalImpact} from '../../public/kart95/physics.js'
 import {addProjectile,moveHazard} from './rivals.mjs'
 import {advancePlaced,touchesPlaced} from './match.mjs'
 import {classic,horizons,ticks} from '../../public/kart95/rules.js'
 import {clamp,orbit,LEFT,RIGHT,FIRE,BACK,items,cancelDrift,angle,behind,classicOrder,classicItems,stolenIcon,explosion} from '../../public/kart95/track.js'
 
 export const distance=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2
-const racing=p=>p.online&&!p.dnf&&p.finish==null&&!p.rescue&&!p.water&&!p.waterExit
-const exposed=p=>racing(p)&&!p.crush&&!p.rocket&&!p.star&&!p.ghost&&!p.shield
+const onCourse=p=>p.online&&!p.dnf&&!p.rescue&&!p.water&&!p.waterExit
+const racing=p=>onCourse(p)&&p.finish==null
+const unprotected=p=>!p.crush&&!p.rocket&&!p.star&&!p.ghost&&!p.shield
+const exposed=p=>racing(p)&&unprotected(p)
 const vulnerable=p=>exposed(p)&&!p.air
 const triple=k=>k>=4&&k<=7
 const defend=p=>p.trailing||p.item>=4&&p.item<=6
@@ -233,7 +235,9 @@ export function updateItemHud(r){
 // $81:B73E samples the ground tile after displacement. The two ports
 // take alternate turns. Assign additional LAN drivers to the same phases.
 export function collect(r,p,coinsOnly=false){
-  if(!r.pickups.length||p.pendingRecoil||p.crush||p.rescue||p.water||p.waterExit||p.spin||p.rocket)return
+  // The GP checks a coin tile during a banana or shell turn, before the
+  // next rotation. The ordinary item draw still waits for control.
+  if(!r.pickups.length||p.pendingRecoil||p.crush||p.rescue||p.water||p.waterExit||p.spin&&!(coinsOnly&&(p.banana||p.shellSpin))||p.rocket)return
   const road=r.road,classicMode=r.settings.enabled===classicItems
   const probe=p.y-(road.mirror?-.4:.4)
   const cell=road.tileIndex?.(p.x,probe)
@@ -268,6 +272,7 @@ export function collect(r,p,coinsOnly=false){
       p.coins=Math.min(99,p.coins+1)
     }
     if(item.box)road.setPanel?.(item.cell,false)
+    else road.setCoin?.(item.cell,false)
     if(item.box&&road.art&&classicMode){
       item.wait=-1
       if(!r.pickups.some(o=>o.box&&!o.wait))for(const o of r.pickups)if(o.box){
@@ -305,6 +310,47 @@ function move(o,road,speed){
     o.dir=road.surface(o.x+Math.cos(o.dir)*speed,o.y)>=128?Math.PI-o.dir:-o.dir
   }
 }
+// $81:982A uses the object and kart in projection order. Reversing
+// their order changes which edge of the eight-pixel interval is open.
+function rivalContact(r,p,o){
+  if(!r.views)return touchesPlaced(p,o)
+  for(const view of r.views){
+    const j=view.order.indexOf(9+o.slot),i=view.order.indexOf(p.n)
+    if(i<0||j<0||Math.abs(i-j)!==1)continue
+    if(i<j){
+      if(touchesPlaced(p,o))return true
+    }else{
+      const flip=p.mirror?-1:1
+      const x=Math.floor(p.x/.4+512+1e-8)-(o.px>>8)
+      const y=Math.floor(p.y*flip/.4+512+1e-8)-(o.py>>8)
+      if(x>=-4&&x<4&&y>=-4&&y<4)return true
+    }
+  }
+  return false
+}
+
+// $81:982A / 98C1. The two GP weapons share the projection list
+// with karts. Even a pair thrown by the same driver can collide.
+function collideRivalItems(r){
+  if(!r.views||r.objects.length<2)return
+  const slots=[]
+  for(const o of r.objects){
+    if(o.rival&&o.life>0&&o.flight==null&&o.armed<2&&o.z<=0x420)slots[o.slot]=o
+  }
+  if(!slots[0]||!slots[1])return
+  for(const {order} of r.views){
+    const i=order.indexOf(9),j=order.indexOf(10)
+    if(i<0||j<0||Math.abs(i-j)!==1)continue
+    const a=slots[+(i>j)],b=slots[+(j>i)]
+    const dx=(b.px>>8)-(a.px>>8),dy=(b.py>>8)-(a.py>>8)
+    if(dx< -4||dx>=4||dy< -4||dy>=4)continue
+    for(const o of slots){
+      o.flight=o.z;o.vz=256;o.armed=10
+    }
+    return
+  }
+}
+
 export function weapons(r){
   const {road,players}=r
   for(const p of players){
@@ -321,6 +367,7 @@ export function weapons(r){
       if(q){hit(q,p);consume(p)}
     }
   }
+  collideRivalItems(r)
   for(const o of r.objects){
     if(o.life<=0)continue
     if(o.rival){
@@ -328,17 +375,24 @@ export function weapons(r){
       // $81:9914 dispatches on the thrower. Bananas spin, the two
       // mushroom users shrink, and the other three stop the victim.
       if(o.flight==null&&o.armed<2&&o.z<=0x420)for(const p of players){
-        if(!exposed(p)||(p.rampZ||p.hopZ||0)>0x420||p.shellSpin||p.banana||p.contactLock>1||!touchesPlaced(p,o))continue
+        // GP opponents can still hit a trap while coasting after
+        // their finish. Their rank and time stay locked.
+        if(!onCourse(p)||p.finish!=null&&!p.cpuStart||!unprotected(p)||(p.cpuStart?p.inLift:(p.rampZ||p.hopZ||0))>0x420||p.shellSpin||p.banana||p.contactLock>1||!rivalContact(r,p,o))continue
+        // $81:9A53 compares the GP clock with the thrower’s grid group.
+        if(p.cpuStart&&((337+r.tick)&31)<(owner.n<=4?16:30)){
+          // $81:985A checks the incoming height. $81:9A8D latches a
+          // jump request even if a previous jump is still in progress.
+          if(p.inLift)p.cpuJumpPending=true
+          else{p.rampZ=1;p.cpuJump=454}
+          o.armed=8
+          break
+        }
         cancelDrift(p)
-        if(o.kind===16){
-          if(!p.mini||p.mini>=96)p.mini=p.mini?64:1088
-          p.lightning=false
-          p.dx>>=1;p.dy=(p.dy*(p.mirror?-1:1)>>1)*(p.mirror?-1:1)
-          p.contactLock=8
-        }else if(p.bot!=null)hit(p,owner)
+        if(p.cpuStart||o.kind===16)rivalImpact(p,o.kind===16,337+r.tick)
+        else if(p.bot!=null)hit(p,owner)
         else trapImpact(p,o.kind===2,337+r.tick)
         if(p!==owner&&p.bot==null)owner.hits++
-        o.vx=o.vy=o.kind===16?0:64;o.flight=o.z;o.vz=256;o.armed=11
+        o.vx=o.vy=o.kind===16?0:64;o.flight=o.z;o.vz=256;o.armed=10
         break
       }
       moveHazard(r,o,owner)

@@ -1,4 +1,4 @@
-﻿LANcade 1.20.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+﻿LANcade 1.21.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 20 Spiele mit bis zu zwölf Spielern
 
 Super Kart ’95 · Kartrennen mit bis zu zwölf Karts
@@ -212,10 +212,13 @@ CASTLE CARNAGE
 
 Als Einzelspiel am PC für 1 bis 12 Spieler mit optionalen KI-Helden.
 Wählt euren Helden. Der Host legt die Regeln und unter „Aufstellung“
-die Teams fest. Rechtsklick bewegt und greift an. B öffnet den Bauplan.
-Mit Q, W und R setzt ihr Fähigkeiten ein. E öffnet den Heldenaufstieg.
+die Teams fest. Rechtsklick bewegt und greift an. Verdient zuerst 20 Gold
+mit euren Helden. Baut mit B für 480 Gold die Ruine zum Vorposten aus.
+Danach öffnet B den Bauplan für die ersten Türme.
+Mit Q, W, F und R setzt ihr Fähigkeiten ein. E öffnet den Heldenaufstieg.
 Gegenstände liegen auf 1 bis 6. Die Leertaste zentriert den Helden.
-Unter „?“ findet ihr die Spielhilfe. Die letzte Burg gewinnt.
+Unter „?“ findet ihr die Spielhilfe. Im Endlosmodus spielt ihr bis
+zum Fall der letzten Burg.
 Am Ende deckt ihr mit „Weiter“ die Auszeichnungen auf. Bei mehreren
 stehenden Burgen entscheidet das Burgleben plus Boni. Im Koop gibt
 es eine eigene Heldenrangliste. „Statistik“ zeigt alle Rundenwerte.

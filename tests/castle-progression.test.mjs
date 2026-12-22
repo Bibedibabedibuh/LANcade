@@ -13,14 +13,26 @@ const battle=()=>new Battle({...defaults,mode:2,wait:90,fog:1},heroes.map((_,k)=
 test('Schlossbau sperrt neue Pläne bis zum Abschluss und gilt nur für die eigene Mannschaft',()=>{
  const b=battle(),[t,rival]=b.teams
  const plans=()=>buildings.flatMap((_,i)=>unlocked(t,i)?[i]:[])
+ assert.equal(t.castle,0)
+ assert.deepEqual(plans(),[])
+ assert.match(b.command('0',{type:'build',i:0,x:672,y:2784}),/Vorposten/)
+ const first={type:'expand',i:1}
+ assert.match(b.command('0',first),/Gold/)
+ b.reward(t,{bounty:160})
+ assert.equal(b.command('0',first),undefined)
+ assert.deepEqual(plans(),[])
+ for(let i=0;i<120;i++)b.step()
+ assert.equal(t.heroes[0].gold,0)
  assert.deepEqual(plans(),[0,1])
  assert.equal(limit(t),1)
  assert.match(b.command('0',{type:'build',i:15,x:850,y:740}),/Schloss 2/)
- assert.equal(t.heroes[0].gold,460)
+ assert.equal(t.heroes[1].gold,480)
  assert.deepEqual(castleStages.flatMap(s=>s.plans).sort((a,b)=>a-b),buildings.map((_,k)=>k))
  Object.assign(t.heroes[0],{x:b.map.end.x+112,y:b.map.end.y,hold:true})
  for(const [i,wave,seconds] of [[2,1,60],[3,2,90],[4,5,120]]){
   const cmd={type:'expand',i}
+  assert.match(b.command('0',cmd),/30 s/)
+  for(let j=0;j<300;j++)b.step()
   assert.ok(b.command('0',{...cmd,i:i+1}))
   b.wave=wave;b.pause=0
   assert.ok(b.command('0',cmd))
@@ -40,7 +52,7 @@ test('Schlossbau sperrt neue Pläne bis zum Abschluss und gilt nur für die eige
   assert.equal(t.castle,i-1)
   b.step()
   assert.equal(b.snapshot(t).team.castle,i)
-  assert.equal(rival.castle,1)
+  assert.equal(rival.castle,0)
   assert.equal(t.expansion,0)
   assert.equal(payer.gold,0)
  }

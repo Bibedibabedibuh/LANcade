@@ -102,6 +102,16 @@ export function kartAudio(){
       }
       return
     }
+    if(p.gpAge!=null&&s.phase==='running'&&!s.next&&bank.checkered){
+      // $0E18 changes on the line. In the 32 GP recordings the trimmed
+      // song matches the console mix best 67–69 steps after that.
+      const key='cupFinish'+s.round+'-'+p.id
+      if(marker!==key){
+        reset();marker=key
+        play('music',p.gpOut?'defeat':'checkered',.72,1,false,s.tick-p.gpAge,(p.gpAge-68)/60)
+      }
+      return
+    }
     if(p.finishAge!=null&&s.phase==='running'&&bank.checkered){
       const markerId='flag'+s.round
       if(marker!==markerId){
@@ -114,9 +124,13 @@ export function kartAudio(){
     if(s.phase==='finished'||s.next){
       const result='result'+s.round
       if(marker===result)return
+      if(s.next&&p.gpOut&&marker==='cupFinish'+s.round+'-'+p.id){
+        marker=result
+        return
+      }
       reset();marker=result
       const rank=p.rank||12
-      const tune=s.settings.mode==='trial'?'trial':rank>4?'defeat':'rank'+soundDriver(p.driver)
+      const tune=s.settings.mode==='trial'?'trial':(p.gpOut??(rank>4))?'defeat':'rank'+soundDriver(p.driver)
       play('music',tune,.72)
       if(!s.next)resultTimer=setTimeout(()=>song(rank<=3?'podium':'loss'),10000)
       return

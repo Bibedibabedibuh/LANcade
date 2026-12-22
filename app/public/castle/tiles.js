@@ -99,10 +99,10 @@ export function tileLayer(map,land){
    for(let x=x0;x<x1;x++){
     const [atlas,u,v]=cells[y*cols+x],dx=Math.round(x*SIZE*a+e),dw=Math.round((x+1)*SIZE*a+e)-dx
     c.drawImage(atlas,u,v,SIZE,SIZE,dx,dy,dw,dh)
-    const deck=bridges.get(y*cols+x)
-    if(deck)c.drawImage(deck.canvas,dx,dy,dw,dh)
     const relief=elevations?.[y*cols+x]
     if(relief)c.drawImage(...relief,SIZE,SIZE,dx,dy,dw,dh)
+    const deck=bridges.get(y*cols+x)
+    if(deck)c.drawImage(deck.canvas,dx,dy,dw,dh)
    }
   }
   c.restore()

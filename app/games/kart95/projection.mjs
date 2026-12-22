@@ -24,19 +24,20 @@ function reciprocal(divisor){
   for(let k=0;k<2;k++)inv=2*(inv+((-inv*(inv*divisor>>15))>>15))
   return inv
 }
-export function project(axes,x,y){
+export function project(axes,x,y,height=0){
   // Normalise both axes to a common exponent. A zero shift on the
   // leading positive mantissa still multiplies it by $7fff.
-  const m=Math.min(13,Math.clz32(magnitude(x)|magnitude(y))-18)
-  let u=x<<m,v=y<<m
+  const m=Math.min(13,Math.clz32(magnitude(x)|magnitude(y)|magnitude(height))-18)
+  let u=x<<m,v=y<<m,z=height<<m
+  if(z>=8192)z--
   if(u>=8192)u--
   if(v>=8192)v--
-  const depth=(-(u*axes[0]>>15)-(v*axes[1]>>15))>>(m-1)
+  const depth=(-(u*axes[0]>>15)-(v*axes[1]>>15)-(z*tilt>>15))>>(m-1)
   const d=256+(depth===-1?0:depth>>1)
   const n=Math.min(15,Math.clz32(magnitude(d))-17)
   const factor=d?Math.sign(d)*reciprocal(Math.abs(d<<n))>>1:32767
   const h=((u*axes[2]>>15)+(v*axes[3]>>15))*factor>>15
-  const vert=((u*axes[4]>>15)+(v*axes[5]>>15))*factor>>15
+  const vert=((u*axes[4]>>15)+(v*axes[5]>>15)+(z*pitch>>15))*factor>>15
   // The game compares the unsigned scale even for karts behind the
   // projection plane. Displacements below the DSP shift range vanish.
   const sc=Math.max(-32767,Math.min(32767,Math.floor(factor*2**(n-12))))

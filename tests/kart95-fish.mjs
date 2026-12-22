@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {parsePack} from '../app/games/kart95/packs.mjs'
 import {setExpansions,tracks,GAS} from '../app/public/kart95/track.js'
+import {alignTrialStart} from './kart95-trial-start.mjs'
 import {makeRace,step} from '../app/games/kart95/race.mjs'
 
 const dir='out/kart95-snes'
@@ -13,10 +14,12 @@ for(const world of ['classic','horizons']){
   setExpansions([pack])
   const data=JSON.parse(readFileSync(dir+'/fish-'+world+'.json'))
   assert.equal(data.crc,'0x'+pack.version)
-  for(const {index,delay,frames,control} of data.runs)for(const usePad of [false,true]){
+  for(const {index,delay,frames,control,start_clock} of data.runs)for(const usePad of [false,true]){
     const r=makeRace([{id:0,driver:0,profile:0,online:true}],{track:index,mode:'trial',cc:1,laps:5,enabled:0,driftTurbo:false})
     r.tick=0
     const p=r.players[0],input={keys:0},commands=new Map([[0,input]])
+    assert.ok(Number.isInteger(start_clock))
+    alignTrialStart(r,start_clock)
     const errors=[],log=[],hits=[],actual=[],inputDifferences=[]
     let firstFish=null,fishMax=0
     for(const [[rx,ry,speed,,,face],seed,sector,objects,state,,pad] of frames){
@@ -54,7 +57,7 @@ assert.equal(results.length,39)
 for(const row of results){
   assert.deepEqual(row.actual,row.hits)
   assert.ok(row.inputDifferences.length<=1)
-  assert.ok(row.max<(row.inputDifferences.length?3:1e-8),JSON.stringify(row))
+  assert.ok(row.max<1e-8&&row.speed<1e-8&&!row.face,JSON.stringify(row))
 }
 for(const row of sampled){
   assert.deepEqual(row.actual,row.hits)

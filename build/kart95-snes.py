@@ -5,8 +5,13 @@ from pathlib import Path
 out=Path('out/kart95-snes').resolve()
 out.mkdir(parents=True,exist_ok=True)
 core=c.CDLL(str(out/'snes9x_libretro.dll'))
-rom=Path(sys.argv[1]).read_bytes()
-assert zlib.crc32(rom)==0xcd80db86
+diagnostic=sys.argv[1:]==['--dsp-distance']
+if diagnostic:
+    from kart95_distance import cartridge,vectors
+    rom=cartridge()
+else:
+    rom=Path(sys.argv[1]).read_bytes()
+    assert zlib.crc32(rom)==0xcd80db86
 duel='--gp-duel' in sys.argv
 control='--gp-control' in sys.argv
 follow='--gp-follow' in sys.argv
@@ -24,7 +29,13 @@ pipe_check='--pipes-check' in sys.argv
 pipes=pipe_check or '--pipes' in sys.argv
 finish_check='--finish-check' in sys.argv
 finish_run=finish_check or '--finish' in sys.argv
-timing=finish_run or pipes or '--clock' in sys.argv
+circuit_check='--circuit-check' in sys.argv
+circuit_slow='--circuit-slow' in sys.argv
+circuit_coast='--circuit-coast' in sys.argv
+circuit_blind='--circuit-blind' in sys.argv
+circuit_objects=circuit_blind or '--circuit-objects' in sys.argv
+circuit=circuit_objects or circuit_check or circuit_slow or circuit_coast or '--circuit' in sys.argv
+timing=circuit or finish_run or pipes or '--clock' in sys.argv
 route_check='--gp-route-check' in sys.argv
 route_holdout='--gp-route-holdout' in sys.argv
 route_wall='--gp-route-wall' in sys.argv
@@ -32,9 +43,20 @@ route_pass='--gp-route-pass' in sys.argv
 route_mix='--gp-route-mix' in sys.argv
 route_modes=(route_check,route_holdout,route_wall,route_pass,route_mix,'--gp-route' in sys.argv)
 assert sum(route_modes)<=1
+gp_coast_verify='--gp-coast-verify' in sys.argv
+gp_coast_probe=gp_coast_verify or '--gp-coast-probe' in sys.argv
+assert not (gp_coast_verify and '--gp-coast-probe' in sys.argv)
+gp_coast_check='--gp-coast-check' in sys.argv
+gp_coast=gp_coast_probe or gp_coast_check or '--gp-coast' in sys.argv
+rival_contact='--gp-rivals-contact' in sys.argv
+rival_margin='--gp-rivals-margin' in sys.argv
+rival_audit='--gp-rivals-audit' in sys.argv
 rival_check='--gp-rivals-check' in sys.argv
-rival_items=rival_check or '--gp-rivals' in sys.argv
-assert sum((*route_modes,rival_check,'--gp-rivals' in sys.argv))<=1
+rival_holdout='--gp-rivals-holdout' in sys.argv
+rival_control='--gp-rivals-control' in sys.argv
+gp_jobs='--gp-jobs' in sys.argv
+rival_items=gp_jobs or gp_coast or rival_contact or rival_margin or rival_audit or rival_holdout or rival_control or rival_check or '--gp-rivals' in sys.argv
+assert sum((*route_modes,gp_jobs,gp_coast_probe,gp_coast_check,'--gp-coast' in sys.argv,rival_contact,rival_margin,rival_check,rival_control,rival_holdout,rival_audit,'--gp-rivals' in sys.argv))<=1
 gp_route=any(route_modes) or rival_items
 signal='--signal' in sys.argv
 assert sum((gp_route,signal,checking,paired,validation,'--launch' in sys.argv))<=1
@@ -140,7 +162,7 @@ info=Info()
 core.retro_get_system_info(c.byref(info))
 core.retro_init()
 buf=c.create_string_buffer(rom)
-game=Game(b'smk.sfc',c.addressof(buf),len(rom),None)
+game=Game(b'distance.sfc' if diagnostic else b'smk.sfc',c.addressof(buf),len(rom),None)
 assert core.retro_load_game(c.byref(game))
 assert core.retro_get_memory_size(2)==131072
 ram=(c.c_ubyte*131072).from_address(core.retro_get_memory_data(2))
@@ -161,6 +183,21 @@ def restore(data):
 def done():
     core.retro_unload_game()
     core.retro_deinit()
+
+if diagnostic:
+    try:
+        for i in range(200):
+            run(1)
+            if ram[4096]==0x42:break
+        else:raise AssertionError('DSP distance program did not finish')
+        results=[[x,y,word(65536+2*j)] for j,(x,y) in enumerate(vectors())]
+        assert len(results)==32768 and results[0][2]==16383 and results[24576][2]==0
+        data=dict(core=info.name.decode()+' '+info.version.decode(),crc=hex(zlib.crc32(rom)),
+                  command=0x28,results=results)
+        (out/'dsp-distance.json').write_text(json.dumps(data,separators=(',',':')))
+        print(data['core'],data['crc'],len(results))
+    finally:done()
+    sys.exit(0)
 
 def tap(key='S',wait=100):
     run(3,key);run(wait)
@@ -344,7 +381,7 @@ if timing:
         (out/f'{name}-{pack}.json').write_text(json.dumps(dict(**meta,runs=runs)))
         done()
         sys.exit(0)
-    prefix='pipes-check' if pipe_check else 'pipes' if pipes else 'clock'
+    prefix='circuit-blind' if circuit_blind else 'circuit-objects' if circuit_objects else 'circuit-coast' if circuit_coast else 'circuit-slow' if circuit_slow else 'circuit-check' if circuit_check else 'circuit' if circuit else 'pipes-check' if pipe_check else 'pipes' if pipes else 'clock'
     for case in json.loads((out/f'{prefix}-input-{pack}.json').read_text()):
         name,index,driver=case['name'],case['index'],case['driver']
         if last!=(driver,index):
@@ -364,6 +401,13 @@ if timing:
             x,y,v,d,h,*_=snapshot(4096)
             frames.append([word(0x38),word(0x34),clock_at(256),x,y,v,d,h,ram[0x10c1]-128,
                            ram[0x10f9]-128,word(0x1020),word(0x10ac),word(0x20)])
+            if circuit:
+                frames[-1].extend([signed(0x1022),signed(0x1024),signed(0x10b2),signed(0x10a8),signed(0x10aa),
+                                   signed(0x10ee)+word(0x10ec)/65536,word(0x1068),word(0x10c0)&127])
+            if circuit_objects:
+                slots=[[word(a+24),word(a+28),signed(a+31),word(a+40),word(a+106),signed(a+102)]
+                       for a in range(0x1800,0x1a00,128)]
+                frames[-1].extend([word(0x1f26),slots])
             if pipes:
                 bank=[(word(i+24),word(i+28)) for i in range(0x1800,0x1a00,128)]
                 frames[-1].extend([bank,signed(0x1022),signed(0x1024),signed(0x10b2),
@@ -469,14 +513,73 @@ if launch:
                     [word(j+134) for j in range(0x1100,0x1800,256)],
                     *snapshot(0x1000)[:3],word(0x10f9)&255,word(0x34),
                     [[word(j+24)*256+ram[j+23],word(j+28)*256+ram[j+27],signed(j+31),
-                      signed(j+42),ram[j+192],word(j+172)] for j in range(0x1100,0x1800,256)]]
+                      signed(j+42),ram[j+192],word(j+172)] for j in range(0x1100,0x1800,256)],
+                    [signed(0x1022),signed(0x1024),signed(0x10ee)+word(0x10ec)/65536,
+                     signed(0x10a4),signed(0x10a2),signed(0x102a),signed(0x10b2),
+                     signed(0x10a8),signed(0x10aa),word(0x10a6),word(0x10ac),
+                     word(0x10c4),word(0x105e),word(0xe00),word(0x1068),signed(0x101f)]]
+        if gp_jobs:
+            # Separate read-only capture, never consumed by race logic.
+            assert pack=='horizons'
+            cases=[]
+            for series,driver in [('check',0),('check',1),('verify',4)]:
+                source=json.loads((out/f'gp-coast-{series}-{pack}.json').read_text())
+                sample=source['runs'][driver]
+                prepare('cup',driver,sample['cc'])
+                run(179+source['first'])
+                run(-source['first'],'B')
+                jobs=[]
+                assert not sample['stalls']
+                for t,key in enumerate(sample['keys']):
+                    run(1,key)
+                    assert word(0x38)==337+t
+                    assert list(snapshot(0x1000)[:3])==sample['frames'][t][17:20]
+                    jobs.append([[signed(j+238),ram[j+200],signed(j+250)] for j in range(0x1100,0x1800,256)])
+                cases.append(dict(series=series,driver=driver,jobs=jobs))
+            (out/'gp-jobs-horizons.json').write_text(json.dumps(cases,separators=(',',':')))
+            done()
+            sys.exit(0)
         for driver in range(8):
-            cc=0 if rival_check else 1
-            cap=770+driver*8 if rival_check else 860
+            if gp_coast:
+                cc=(1 if gp_coast_check else 0)^(1-(driver//2)%2)
+                cap=(829 if cc else 794)+driver*2 if not gp_coast_check else (828 if cc else 782)+driver*4
+                hold=121 if gp_coast_check else 123
+                if gp_coast_probe:
+                    cc=1-((driver^(driver>>1))&1)
+                    cap=(843 if cc else 791)-driver*2
+                    hold=120
+                if gp_coast_verify:
+                    cc=driver%2
+                    cap=(818 if cc else 801)+driver
+                    hold=119
+            elif rival_contact:
+                cc=(driver^(driver>>1))&1
+                cap=(847 if cc else 775)+driver*3
+                hold=122
+            elif rival_margin:
+                cc=1-(driver//2)%2
+                cap=(829 if cc else 794)+driver*2
+                hold=123
+            elif rival_audit:
+                cc=(driver//2)%2
+                cap=(836 if cc else 785)+driver*3
+                hold=124
+            elif rival_holdout:
+                cc=1-driver%2
+                cap=(857 if cc else 797)-driver*4
+                hold=126
+            elif rival_control:
+                cc=driver%2
+                cap=(815 if cc else 746)+driver*5
+                hold=125
+            else:
+                cc=0 if rival_check else 1
+                cap=770+driver*8 if rival_check else 860
+                hold=127
             prepare('cup',driver,cc)
             grid=[word(j+18)//2 for j in range(4096,6144,256)]
-            run(52)
-            run(127,'B')
+            run(179-hold)
+            run(hold,'B')
             assert word(0x38)==336
             initial=rivals_frame()
             keys=[]
@@ -484,9 +587,18 @@ if launch:
             stalls=[]
             frames=[]
             last=0
-            for t in range(5300):
+            finish_tick=None
+            views=(7,4,1) if pack=='classic' else (3,2,4)
+            shots=[5,24,66,100,200] if gp_coast and not gp_coast_probe and not gp_coast_check and driver in views else []
+            if shots:(out/'pairs').mkdir(exist_ok=True)
+            for t in range(11000 if gp_coast else 5300):
                 key,last=steer(last,cap)
+                if gp_coast and finish_tick is None and ram[0x10f9]==132:pcm=bytearray()
+                if finish_tick is not None:key='Y' if gp_coast_verify else 'BL' if gp_coast_probe else 'BR' if gp_coast_check else ''
+                if finish_tick is not None and t-finish_tick in shots:
+                    capture=out/'pairs'/f'{pack}-gp-coast-{driver}-{t}.raw'
                 run(1,key)
+                capture=None
                 while word(0x38)==336+t:
                     assert t>0 and len(stalls)<500
                     frames[-1]=rivals_frame()
@@ -496,13 +608,27 @@ if launch:
                 keys.append(key)
                 pads.append(''.join(k for k,bit in zip('BYLR',[0x8000,0x4000,0x200,0x100]) if word(32)&bit))
                 frames.append(rivals_frame())
-                if ram[0x10f9]>=133:break
+                if gp_coast and (finish_tick is not None or ram[0x10f9]>=133):
+                    frames[-1].append([signed(a) for a in (0x58,0x5e,0x4c,0x52,0x94)]+
+                                      [word(0x644+j*13) for j in range(4)])
+                    frames[-1].append([ram[0xe18],signed(0x1c1e),signed(0x1c20),word(0x1c04)])
+                if finish_tick is None and ram[0x10f9]>=133:
+                    finish_tick=t
+                    if not gp_coast:break
+                if finish_tick is not None and t>=finish_tick+240:break
             runs.append(dict(cc=cc,driver=driver,grid=grid,initial=initial,keys=keys,pads=pads,
                              frames=frames,stalls=stalls,cap=cap))
+            if gp_coast:
+                assert finish_tick is not None and pcm
+                runs[-1]['shots']=[finish_tick+age for age in shots]
+                series='gp-coast-verify' if gp_coast_verify else 'gp-coast-probe' if gp_coast_probe else 'gp-coast-check' if gp_coast_check else 'gp-coast'
+                (out/f'{series}-{pack}-{driver}.pcm').write_bytes(pcm)
+                pcm=None
             print(pack,cc,driver,len(frames),len(stalls),sum(f[3]==180 for f in frames),flush=True)
         data=dict(core=info.name.decode()+' '+info.version.decode(),pack=pack,crc=hex(zlib.crc32(rom)),
-                  mode='cup',index=0,first=-127,runs=runs)
-        prefix='gp-rivals-check' if rival_check else 'gp-rivals'
+                  mode='cup',index=0,first=-hold,runs=runs)
+        prefix='gp-rivals'+('-contact' if rival_contact else '-margin' if rival_margin else '-audit' if rival_audit else '-holdout' if rival_holdout else '-control' if rival_control else '-check' if rival_check else '')
+        if gp_coast:prefix='gp-coast-verify' if gp_coast_verify else 'gp-coast-probe' if gp_coast_probe else 'gp-coast-check' if gp_coast_check else 'gp-coast'
         (out/f'{prefix}-{pack}.json').write_text(json.dumps(data,separators=(',',':')))
         done()
         sys.exit(0)
@@ -1922,6 +2048,7 @@ if fish:
         choose_course(course,index)
         start=save()
         starts[index]=school()
+        start_clock=word(0x38)
         controls=(1,4,6,12,14,16,19,29,55,80,93,112,150,185,2,8,10,75,120) if pack=='horizons' and index==11 else ()
         for delay in (0,9,24,40,65)+controls:
             restore(start)
@@ -1929,7 +2056,7 @@ if fish:
             for f in range(320+max(0,delay-65)):
                 run(1,'B' if f>=delay else '')
                 frames.append([snapshot(4096),*school(),word(0x10a6),word(0x105e),word(0x20)])
-            runs.append(dict(index=index,delay=delay,control=delay in controls,frames=frames))
+            runs.append(dict(index=index,delay=delay,control=delay in controls,frames=frames,start_clock=start_clock))
     meta=dict(core=info.name.decode()+' '+info.version.decode(),pack=pack,crc=hex(zlib.crc32(rom)))
     (out/('fish-start-'+pack+'.json')).write_text(json.dumps(dict(**meta,starts=starts)),encoding='utf8')
     (out/('fish-'+pack+'.json')).write_text(json.dumps(dict(**meta,runs=runs)),encoding='utf8')
