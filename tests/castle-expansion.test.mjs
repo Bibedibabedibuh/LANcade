@@ -52,7 +52,7 @@ test('Alle Rollen erscheinen. Heiler, Beschwörer und Schützen handeln eigenst�
 test('Sturmrufer unterbricht einen angekündigten Feuerkreis, Ausweichen vermeidet Schaden',()=>{
  const b=game([6]),t=b.teams[0],h=t.heroes[0]
  h.guard=0;b.wave=5
- while(h.level<5)b.reward(t,{})
+ while(h.level<9)b.reward(t,{})
  const mage=Object.assign(b.spawn(t,2),{x:h.x-160,y:h.y,hp:5000})
  b.monster(t,mage)
  assert.ok(mage.aim)
@@ -68,7 +68,7 @@ test('Sturmrufer unterbricht einen angekündigten Feuerkreis, Ausweichen vermeid
 })
 test('Bardin stärkt das Team, Pionier verstärkt Angriffstürme',()=>{
  const b=game([7,8],{mode:0}),t=b.teams[0],[a,p]=t.heroes
- while(a.level<6)b.reward(t,{})
+ while(a.level<15)b.reward(t,{})
  // Two distinct positions, both in song range and outside the new tower.
  Object.assign(a,{x:940,y:735})
  Object.assign(p,{x:905,y:777,hp:10,mp:15})

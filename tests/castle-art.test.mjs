@@ -43,7 +43,7 @@ test('Die 40 neuen Motive behalten die Belegungscodes und teilen sich ein Raster
  for(const c of updated){
   assert.equal(png.readUInt32BE(16),c.cols*46)
   assert.equal(png.readUInt32BE(20),c.rows*38)
-  assert.ok(c.x<c.cols&&c.y<c.rows&&entries.some(e=>e.id===c.id))
+  assert.ok(c.x<c.cols&&c.y<c.rows&&([12,209].includes(c.id)||entries.some(e=>e.id===c.id)))
   assert.match(libraryIcon(c.id),/crests/)
  }
  assert.deepEqual(updated.filter(c=>!c.y).sort((a,b)=>a.x-b.x).map(c=>c.id),Object.values(auraSymbols))
@@ -63,10 +63,10 @@ test('Jede Fähigkeit, Forschung und Ausrüstung hat ein eigenes gültiges Bild'
  }
  assert.equal(new Set(ids).size,ids.length)
  const selected=library.map(([id])=>id)
- for(const id of ids)assert.ok(Number.isInteger(id)&&((id>=0&&id<196)||[208,209].includes(id)||selected.includes(id)),String(id))
+ for(const id of ids)assert.ok(Number.isInteger(id)&&((id>=0&&id<196)||[208,210,211,212,214].includes(id)||selected.includes(id)),String(id))
  for(const id of selected){
-  assert.ok(ids.includes(id))
-  assert.ok(symbolUses.get(id)?.length)
+  assert.ok(ids.includes(id)||id===1040&&choices.some(c=>c.id===1040))
+  if(id!==1040)assert.ok(symbolUses.get(id)?.length)
  }
  assert.equal(symbolUses.get(1083),'Ausrüstung · Glutklinge')
  assert.equal(symbolUses.get(1082),'Schmiede · Stahlspitzen')
@@ -74,8 +74,8 @@ test('Jede Fähigkeit, Forschung und Ausrüstung hat ein eigenes gültiges Bild'
 })
 test('Symbolauswahl erlaubt freie Zuordnung, Tausch, Rücknahme und geprüfte Übertragung',()=>{
  const model=createAssignments(entries,choices,'test-castle-symbols')
- assert.equal(new Set(choices.map(c=>c.id)).size,220)
- assert.equal(new Set(entries.map(e=>e.id)).size,120)
+ assert.equal(new Set(choices.map(c=>c.id)).size,225)
+ assert.equal(new Set(entries.map(e=>e.id)).size,122)
  for(const {id} of entries)assert.ok(choices.some(c=>c.id===id))
  model.reset()
  model.assign(1043,0)

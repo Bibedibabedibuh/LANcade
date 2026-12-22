@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {sampleNames} from '../app/public/castle/samples.js'
+import {bakeDeaths} from './castle-deaths.mjs'
 const root=process.argv[2]||'out/War2BNE/Audio',dest='app/public/castle/audio'
 // The optional second directory contains a localized sound set.
 function indexWavs(dir){
@@ -16,8 +17,10 @@ function indexWavs(dir){
 }
 const files=indexWavs(root)
 if(process.argv[3])for(const [id,file] of indexWavs(process.argv[3]))files.set(id,file)
-const missing=sampleNames.filter(key=>!files.has(key))
+const originals=sampleNames.filter(key=>!key.startsWith('fall-'))
+const missing=originals.filter(key=>!files.has(key))
 if(missing.length)throw Error('Missing samples: '+missing.join(', '))
 fs.mkdirSync(dest,{recursive:true})
-for(const key of sampleNames)fs.copyFileSync(files.get(key),path.join(dest,key+'.wav'))
+bakeDeaths(files,dest)
+for(const key of originals)fs.copyFileSync(files.get(key),path.join(dest,key+'.wav'))
 console.log(sampleNames.length+' WAVs')

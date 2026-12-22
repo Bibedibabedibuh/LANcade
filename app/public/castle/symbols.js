@@ -44,6 +44,9 @@ for(const [y,row] of crestRows.entries())for(const [x,id] of row.entries()){
  if(id!==null)crests.set(id,{sheet:'crests',x,y,cols:row.length,rows:crestRows.length})
 }
 export function symbolFrame(id){
+ if(id===213)return {sheet:'warrior',x:0,y:0,cols:1,rows:1}
+ const command=[210,211,212,214,173].indexOf(id)
+ if(command>=0)return {sheet:'commands',x:command,y:0,cols:5,rows:1}
  if(crests.has(id))return crests.get(id)
  if(slots.has(id)){
   const index=slots.get(id)
@@ -57,7 +60,7 @@ export function libraryIcon(id,cls=''){
  if(!tile)return ''
  const {x,y,cols,rows,sheet}=tile
  const kind=sheet==='goods-hd'?'goods':sheet==='portrait'?'':'libraryIcon '+sheet
- return '<i class="'+(kind?kind+' ':'')+cls+'" aria-hidden="true" style="background-position:'+x*100/(cols-1)+'% '+y*100/Math.max(1,rows-1)+'%;background-size:'+cols*100+'% '+rows*100+'%"></i>'
+ return '<i class="'+(kind?kind+' ':'')+cls+'" aria-hidden="true" style="background-position:'+x*100/Math.max(1,cols-1)+'% '+y*100/Math.max(1,rows-1)+'%;background-size:'+cols*100+'% '+rows*100+'%"></i>'
 }
 
 // Columns follow the server's skill indices: Q, W, R, passive, passive, F.
@@ -79,7 +82,7 @@ export const relicSymbols=[136,79]
 export const mercenarySymbol=1017
 export const curseSymbols=[112,93,63,192]
 export const counterSymbols=[34,167]
-export const commandSymbols={build:86,level:165,move:83,attack:1040,stop:91,hold:92,upgrade:208,sell:209}
+export const commandSymbols={build:210,plan:211,shop:212,level:165,move:83,attack:117,stop:91,hold:92,upgrade:208,sell:214}
 export const auraSymbols={9:44,10:60,11:1041,12:41,shrine:40}
 export const resourceSymbols={castle:70,horde:1,gold:39,crystal:64,ruin:57}
 

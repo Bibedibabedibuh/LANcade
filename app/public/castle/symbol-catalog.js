@@ -5,7 +5,7 @@ import {createAssignments} from './symbol-editor.js'
 
 // Each unique default frame also identifies its slot in the saved layout.
 // Never resolve a replacement twice, even if two assignments have been swapped.
-export const heroFaces=[12,10,15,2,6,32,8,187,14]
+export const heroFaces=[2,10,15,213,6,32,8,187,14]
 export const goodsSymbol=i=>i===8?mercenarySymbol:200+i
 export const entries=[]
 function add(id,group,name,note='',detail=''){
@@ -30,7 +30,7 @@ for(const [group,list,ids] of [['Ausrüstung',equipment,equipmentSymbols],['Reli
  for(const [i,[name,,tip]] of list.entries())add(ids[i],group,name,'',tip)
 }
 for(const [i,[name,,tip]] of tech.entries())add(researchSymbols[i],buildings[i<6?13:14][0],name,'Forschung',tip)
-for(const [key,name] of Object.entries({build:'Bauen',level:'Aufstieg',move:'Bewegen',attack:'Angriff',stop:'Stopp',hold:'Halten',upgrade:'Ausbau',sell:'Verkauf'}))
+for(const [key,name] of Object.entries({build:'Bauen',plan:'Ausbauplan',shop:'Shop',level:'Aufstieg',move:'Bewegen',attack:'Angriff',stop:'Stopp',hold:'Halten',upgrade:'Ausbau',sell:'Verkauf'}))
  add(commandSymbols[key],'Befehle',name)
 for(const k of [9,10,11,12])add(auraSymbols[k],'Auren',buildings[k][0],['Heilung','Schutz','Angriff','Mana'][k-9],buildings[k][2])
 add(auraSymbols.shrine,'Auren','Heilungsschrein','Heilung')
@@ -64,7 +64,12 @@ for(const [i,name] of motifs.entries()){
 }
 for(let i=0;i<8;i++)frame(goodsSymbol(i),'T'+(i+1),goods[i][0],'goods-hd')
 frame(commandSymbols.upgrade,'B1','Bauhammer und Aufwärtspfeil','crests')
-frame(commandSymbols.sell,'B2','Goldbeutel und Münzen','crests')
+frame(209,'B2','Goldbeutel und Münzen','crests')
+frame(commandSymbols.sell,'B6','Haus mit Münzen','commands')
+frame(commandSymbols.build,'B3','Bauhammer','commands')
+frame(commandSymbols.plan,'B4','Karte','commands')
+frame(commandSymbols.shop,'B5','Marktstand','commands')
+frame(213,'P213','Krieger mit Stirnband','warrior')
 export const assignments=createAssignments(entries,choices)
 const frames=new Map(choices.map(c=>[c.id,c]))
 export function symbolUses(){

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Battle} from '../app/games/castle/battle.mjs'
-import {defaults,buildings,unlocked,limit,skillOrder,skillGain,castleStages,heroes} from '../app/public/castle/rules.js'
+import {defaults,buildings,unlocked,limit,skillLevels,skillOrder,skillGain,castleStages,heroes} from '../app/public/castle/rules.js'
 
 test('Jede Talentwahl nennt den konkreten Zugewinn, auch vor der Freischaltung',()=>{
  for(const k of heroes.keys())for(const i of skillOrder)assert.match(skillGain(k,i),/\d/)
@@ -64,7 +64,7 @@ test('Schlossbau sperrt neue Pläne bis zum Abschluss und gilt nur für die eige
  assert.equal(plans().length,17)
  assert.ok(b.command('0',{type:'expand',i:5}))
 })
-test('Alle neun Klassen beginnen ohne Spezialfähigkeiten und erhalten genau eine pro Stufe bis 7',()=>{
+test('Alle neun Klassen beginnen ohne Spezialfähigkeiten und schalten ihre Fähigkeiten gestaffelt bis Stufe 15 frei',()=>{
  const b=battle()
  for(const t of b.teams){
   for(const h of t.heroes){
@@ -75,12 +75,12 @@ test('Alle neun Klassen beginnen ohne Spezialfähigkeiten und erhalten genau ein
    assert.deepEqual(h.cd,[0,0,0,0,0,0])
    assert.equal(h.mp,h.cap)
   }
-  for(let level=2;level<=7;level++){
+  for(let level=2;level<=15;level++){
    while(t.heroes[0].level<level)b.reward(t,{experience:t.heroes.length*11})
    for(const h of t.heroes){
     assert.equal(h.points,(level-1)*3)
-    assert.equal(h.skills.filter(Boolean).length,Math.min(6,level-1))
-    if(level<=7)assert.equal(h.skills[skillOrder[level-2]],1)
+    assert.equal(h.skills.filter(Boolean).length,skillLevels.filter(min=>min<=level).length)
+    for(const i of skillOrder)assert.equal(h.skills[i],Number(level>=skillLevels[i]))
     assert.equal(h.talents,level-1)
    }
   }
@@ -92,12 +92,12 @@ test('Freie Rangwahl ohne Vortraining respektiert Stufensperren',()=>{
  b.command(h.id,{type:'talent',i:1})
  assert.equal(h.talents,1)
  assert.equal(h.skills[1],0)
- assert.match(b.command(h.id,{type:'cast',i:1}),/Heldenstufe 4/)
- while(h.level<4)b.reward(t,{})
+ assert.match(b.command(h.id,{type:'cast',i:1}),/Heldenstufe 6/)
+ while(h.level<6)b.reward(t,{})
  assert.equal(h.skills[1],1)
  b.command(h.id,{type:'talent',i:1})
  assert.equal(h.skills[1],2)
- assert.match(b.command(h.id,{type:'talent',i:1}),/Stufe 8/)
+ assert.match(b.command(h.id,{type:'talent',i:1}),/Stufe 10/)
  assert.equal(b.command(h.id,{type:'cast',i:1}),undefined)
  assert.equal(h.record.casts,1)
 })

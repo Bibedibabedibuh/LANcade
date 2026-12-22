@@ -88,6 +88,22 @@ test('Frühere Kartenkennungen führen für beide Teams zum Felsenpass',()=>{
  }
 })
 
+test('Beide Portale erreichen in der Belagerung das richtige Burgtor',()=>{
+ for(const layout of [9,10]){
+  const b=game(0,layout),t=b.teams[0]
+  for(const hero of t.heroes)hero.dead=1000
+  for(const i of [0,1]){
+   const m=b.spawn(t,i),hp=t.hp
+   for(let j=0;j<1750&&t.hp===hp;j++){
+    t.nav.begin();advanceSwings(t);b.monster(t,m)
+   }
+   assert.ok(t.hp<hp)
+   assert.equal(m.y>b.map.end.y,layout===9)
+   t.mobs=[]
+  }
+ }
+})
+
 test('Schlossausbau aus der Ferne läuft auch nach dem Tod weiter',()=>{
  const b=game(),t=b.teams[0],[h,ally]=t.heroes,end=b.map.end
  b.wave=2
@@ -108,7 +124,7 @@ test('Schlossausbau aus der Ferne läuft auch nach dem Tod weiter',()=>{
 
 test('Burghof bietet auf jeder Karte Platz für alle drei Gebäude und lässt außerhalb nur Türme zu',()=>{
  const t={heroes:[],buildings:[]}
- for(const layout of [defaults.layout])for(const land of settings.land[1].keys()){
+ for(const layout of settings.layout[1])for(const land of settings.land[1].keys()){
   const map=mapFor(layout,land)
   assert.ok(inCourtyard(map,{x:map.end.x+5*CELL,y:map.end.y}))
   let free=0

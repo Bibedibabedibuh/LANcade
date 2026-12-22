@@ -12,7 +12,7 @@ export function attackCue(f,actor){
   else if(f.projectile==='rocket')sound='catapult'
   else if(f.skill!=null&&actor)sound=spells[actor.k][f.skill]
   else if(actor?.hero)sound=attacks[actor.k]
-  else sound={siegeBolt:'catapult',flamingBolt:'catapult',arrow:'bowfire',fire:'fireball',heal:'spell',lightning:'thunder'}[f.projectile]
+  else sound={axe:'axe',siegeBolt:'catapult',flamingBolt:'catapult',arrow:'bowfire',fire:'fireball',heal:'spell',lightning:'thunder'}[f.projectile]
   return {sound,delay:f.windup*100}
  }
  let sound

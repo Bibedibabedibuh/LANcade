@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {Battle} from '../app/games/castle/battle.mjs'
 import {defaults,settings,distance} from '../app/public/castle/rules.js'
 const rounds=[]
-for(const fog of [0,1]) for(const layout of [defaults.layout]) for(const land of settings.land[1].keys()){
+for(const fog of [0,1]) for(const layout of settings.layout[1]) for(const land of settings.land[1].keys()){
  const seats=Array.from({length:5},(_,slot)=>({slot,id:'b'+slot,name:'KI '+slot,team:1,k:slot,bot:true,botLevel:1}))
  let seed=9844+layout*10+land
  Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32)

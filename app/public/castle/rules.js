@@ -1,16 +1,28 @@
 import {reinforcements,bossName} from './reinforcements.js'
 import {passMap} from './pass.js'
+import {twinMap,groveMap} from './arenas.js'
 import {terrainBlock} from './terrain.js'
 import {knightReach,warriorReach,shotRange,bodyRadius,heroRadius,mobRadius} from './units.js'
 // Preserve the existing wire ID in rooms and reports.
 export const passLayout=8,mapName='Felsenpass'
+const maps=new Map([
+ [passLayout,{name:mapName,land:0,create:passMap}],
+ [9,{name:'Zwillingsklamm',land:1,create:twinMap}],
+ [10,{name:'Natternhain',land:0,create:groveMap}]
+])
+export const layoutId=id=>maps.has(id)?id:passLayout
+export const mapTitle=id=>maps.get(layoutId(id)).name
+export const mapLand=id=>maps.get(layoutId(id)).land
 export const colors=['#63bdff','#ff5555','#69ef83','#ffcd57','#ce81ff','#47efdc','#ff84be','#ff8a45','#b5e04f','#a19cff','#fff5d5','#ba8961']
 export const heroColor=hero=>globalThis.parent?.PARTY?.playerColor?.(hero.id)||colors[hero.slot]
 export const settings={
  mode:['Spielmodus',['Gemeinsame Burg','Jeder für sich','Teamkampf'],1,
   'Ihr verteidigt eine Burg gemeinsam, jeder eine eigene oder eine Burg pro Team. Die Teams legt der Spielleiter unter „Aufstellung“ fest.'],
+ layout:['Karte',[...maps.keys()],passLayout,
+  'Felsenpass führt durch die Kartenmitte. Zwillingsklamm hat zwei getrennte Brücken. Im Natternhain treffen sich die Gegner früh und laufen durch zwei enge Kehren. Die Vorschau lässt sich anklicken.'],
  land:['Landschaft',['Grünwald','Frostpass','Totengrund','Glutberge','Dünenruinen','Blutreich'],0,
-  'Die Landschaft verändert das Aussehen des Felsenpasses. Wege und Bauplätze bleiben gleich. Bodeneinheiten überqueren das Wasser auf der Brücke.'],
+  'Bestimmt das Aussehen der gewählten Karte. Wege und Bauplätze bleiben gleich. Bodeneinheiten überqueren Wasser nur auf Brücken.'],
+ gore:['Gore',['Normal','Hoch','Lächerlich'],0,'Mehr Blut, Knochen und umherfliegende Teile bei besiegten Gegnern. Die Einstellung gilt für alle Spieler und verändert nur die Darstellung.'],
  fog:['Kriegsnebel',['Aus','An'],0,
   'Vor dem Start für alle Teams festlegen. An zeigt nur die aktuelle Sicht eurer Einheiten und Gebäude. Aus zeigt die gesamte Karte und alle Einheiten, auch Schatten. Die Einstellung gilt für die ganze Partie.'],
  difficulty:['Schwierigkeit',['Übung','Leicht','Normal','Schwer','Alptraum'],2,
@@ -36,7 +48,7 @@ export const settings={
 }
 export const botLevels=['Leicht','Mittel','Schwer']
 export const defaultBotLevel=1
-export const defaults={layout:passLayout,...Object.fromEntries(Object.entries(settings).map(([k,v])=>[k,v[2]]))}
+export const defaults=Object.fromEntries(Object.entries(settings).map(([k,v])=>[k,v[2]]))
 export function valid(k,v){
  const list=Object.hasOwn(settings,k)&&settings[k][1]
  return !!list&&Number.isInteger(v)&&(typeof list[0]==='string'?v>=0&&v<list.length:list.includes(v))
@@ -80,15 +92,15 @@ const third=[
 heroes.forEach((hero,k)=>{hero[5].push(third[k][0]);hero[6].push(third[k][1])})
 export const maxLevel=100
 export const rankLimit=[25,25,12,10,10,25]
-export const rankLevel=(i,rank)=>skillLevels[i]+Math.max(0,rank-2)*(i===2?9:i===3||i===4?10:4)
+export const rankLevel=(i,rank)=>skillLevels[i]+Math.max(0,rank-2)*(i===2?8:i===3||i===4?10:4)
 export function talentLock(h,i){
  const rank=h.skills[i]+1
  if(rank>rankLimit[i])return 'Maximum'
  const level=rankLevel(i,rank)
  return h.level<level?'Stufe '+level:''
 }
-export const skillLevels=[2,4,6,3,5,7]
-export const skillOrder=[0,3,1,4,2,5]
+export const skillLevels=[2,6,15,4,9,12]
+export const skillOrder=[0,3,1,4,5,2]
 // Marginal effects of one additional rank, after unlocking.
 const damageGain='+35 % Grundschaden'
 const stunGain=damageGain+' · +0,1 s Betäubung'
@@ -106,7 +118,7 @@ const skillGains=[
 export const skillGain=(k,i)=>i===5?third[k][2]:skillGains[k][i]
 // Unresisted values at the hero's current spell power, before enemy-specific modifiers.
 export const spellStrength=(h,rank)=>h.spell*(1+.35*(rank-1))
-export const spellDamage=(k,i)=>i===5?[0,145,90,0,45,0,90,0,90][k]:[78,58,210][i]*(k===1?1.16:1)
+export const spellDamage=(k,i)=>i===5?[0,145,90,0,45,0,90,0,90][k]:[78,58,375][i]*(k===1?1.16:1)
 export function skillValue(h,i,l=h.skills[i]){
  if(!l)return 'Inaktiv'
  const k=h.k,n=v=>String(Math.round(v*100)/100).replace('.',',')
@@ -124,22 +136,22 @@ export function skillValue(h,i,l=h.skills[i]){
   if(k===7||k===4)return sec(1.5+l*.1)+' Betäubung'+(k===4?' · '+damage:'')
   return damage
  }
- if(k===2)return i===1?damage+' · '+amount(20)+' LP/Ziel':(i?5:2)+' Skelette · '+sec(15+4*l)
- if(k===5&&i!==1)return amount(i?290:110)+' LP'+(i?' · '+sec(18+3*l)+' Wächter':'')
- if(k===7&&i)return i===2?sec(6+l)+' Teamtempo':amount(55+15*h.skills[4])+' LP · '+(12+4*h.skills[4])+' MP'
+ if(k===2)return i===1?damage+' · '+amount(20)+' LP/Ziel':(i?5:2)+' Skelette · '+sec((i?31:15)+4*l)
+ if(k===5&&i!==1)return amount(i?500:110)+' LP'+(i?' · '+sec(32+3*l)+' Wächter':'')
+ if(k===7&&i)return i===2?sec(12+l)+' Teamtempo':amount(55+15*h.skills[4])+' LP · '+(12+4*h.skills[4])+' MP'
  if(k===8&&i===1)return sec(4+l)+' Turmtempo'
- if(k===0&&i===2)return damage+' · '+amount(160)+' LP'
- if(k===3&&i!==1)return damage+' · '+(i?sec(5+l)+' Schutz':sec(3+l)+' Spott · '+sec(4+l)+' Rüstung')
+ if(k===0&&i===2)return damage+' · '+amount(280)+' LP'
+ if(k===3&&i!==1)return damage+' · '+(i?sec(9+l)+' Schutz':sec(3+l)+' Spott · '+sec(4+l)+' Rüstung')
  if(i===1&&[0,1,3,5].includes(k))return damage+' · '+sec(1.85+l*.1)+' Betäubung'
  if(k===4&&i===1)return damage+' · '+amount(18)+' Gift/s'
- if(k===6&&i)return damage+' · '+(i===1?sec(3+l)+' Stille':sec(2+.25*l)+' Betäubung')
+ if(k===6&&i)return damage+' · '+(i===1?sec(3+l)+' Stille':sec(3+.25*l)+' Betäubung')
  if(k===7)return damage+' · '+sec(2+l)+' Verlangsamung'
  return damage
 }
 export const aimed=(k,i)=>i===5?[1,2,4,6,8].includes(k):k===1||k===4||k===6||k===8&&i!==1||(k===2||k===5)&&i===1
 export const castRange=h=>shotRange(420)+(h.k===6?shotRange(25)*h.skills[4]:0)
 export const radius=(k,i)=>i===5?[220,105,155,0,120,240,150,185,160][k]:[[135,145,250],[115,150,210],[0,145,0],[190,165,240],[140,120,255],[270,145,0],[125,175,215],[160,280,0],[120,300,245]][k][i]
-export const mana=[18,28,65,0,0,38], cooldown=[5,9,32,0,0,13]
+export const mana=[18,28,65,0,0,38], cooldown=[5,9,60,0,0,13]
 export const mobs=['Ork','Skelett','Dämon','Spinne','Drache','Schwarzer Ritter','Goblin','Oger','Troll','Zombie','Geist','Lich','Höllenhund','Teufel','Wolf','Kobra','Wyvern','Feuerdrache','Lanzenträger','Kampfmagier','Ratte','Bär']
 for(const [skin,model] of Object.entries(reinforcements))mobs[skin]=model.name
 export const factions=[[0,6,7,8],[1,9,10,11],[2,12,13],[3,14,15,20,21],[4,16,17],[5,18,19]]
@@ -253,7 +265,7 @@ export function attackRange(h,t,target={}){
  return heroRadius+bodyRadius(target)+Math.round(weapon*(t.night?.5:1))
 }
 export const equipped=(h,i)=>h.bag.includes(goods.length+i)
-export const recovery=(h,i)=>cooldown[i]*(equipped(h,7)?.8:1)
+export const recovery=(h,i)=>cooldown[i]*(i!==2&&equipped(h,7)?.8:1)
 export const defense=(h,t)=>Math.min(.8,(h.k===0?.06:h.k===3?.08:0)*h.skills[3]+supportPower(10,aura(t,h,10))/100+(h.armor?.4:0))
 export const healthRegen=h=>1+(h.k===0?2*h.skills[4]:0)+(equipped(h,8)?9:0)+(h.bag.includes(relicStart+1)?30:0)
 export const manaRegen=(h,t)=>t.night?0:2.5+Math.min(1.5,h.attr[2]*.0225)+(h.k===1?h.skills[3]*.45:0)+supportPower(12,aura(t,h,12))+(equipped(h,5)?3:0)+(h.bag.includes(relicStart+1)?8:0)
@@ -266,7 +278,7 @@ export const goods=[
 export const equipment=[
  ['Glutklinge',180,'+24 Angriff'],['Sternenstab',190,'+35 % Zauberkraft'],['Mondbogen',190,'+10 Angriff, für Fernkämpfer zusätzlich +'+shotRange(65)+' Reichweite'],
  ['Burgpanzer',175,'+180 Leben'],['Läuferweste',145,'+25 % Lauftempo und +60 Leben'],['Seidenrobe',150,'Maximales Mana +60 · Manaregeneration +3 MP/s'],
- ['Blutamulett',220,'Normale Angriffe heilen um 15 % des verursachten Schadens'],['Eiskristall',210,'20 % kürzere Abklingzeiten für Fähigkeiten'],['Smaragdring',165,'+9 Leben pro Sekunde']
+ ['Blutamulett',220,'Normale Angriffe heilen um 15 % des verursachten Schadens'],['Eiskristall',210,'20 % kürzere Abklingzeiten für Q, W und F'],['Smaragdring',165,'+9 Leben pro Sekunde']
 ]
 // Hunt relics share normal inventory slots, but cannot be bought.
 export const relics=[
@@ -334,9 +346,9 @@ export function waveLeader(w){
 export const bossPath=(w,c,n)=>(Math.max(1,Math.floor(w/c.boss))-1)%n
 export const breachCost=m=>m.boss?600:m.elite?240:120
 export const W=52*32,H=112*32
-// Legacy layout numbers always resolve to the same arena.
-export function mapFor(_layout,land=0){
- return passMap(land)
+// Retired layout IDs still resolve to Felsenpass.
+export function mapFor(layout,land=mapLand(layout)){
+ return maps.get(layoutId(layout)).create(land)
 }
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const inside=(p,map)=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<=(map?.W??W)&&p.y<=(map?.H??H)
@@ -348,6 +360,8 @@ export function onRoad(map,p,r=58){
  }))
 }
 export const CELL=64
+export const courtyardOnly=k=>k===7||k>=13
+export const repairKit='repair'
 export const courtyardRadius=5*CELL
 export const inCourtyard=(map,p)=>distance(map.end,p)<=courtyardRadius
 export function serviceStatus(t,k,builder){
@@ -371,7 +385,7 @@ export function groundBlock(map,p){
 }
 export function occupiedSite(t,p,builder){
  for(const list of [t.heroes,t.mobs,t.pets])for(const a of list??[]){
-  if(a===builder||a.dead||a.hp<=0||list===t.mobs&&a.k===4)continue
+  if(a===builder||list===t.pets&&builder&&a.owner===builder.id||a.dead||a.hp<=0||list===t.mobs&&a.k===4)continue
   if(Math.abs(p.x-a.x)<41&&Math.abs(p.y-a.y)<41)return true
  }
  return false
@@ -380,10 +394,8 @@ export function blocked(map,t,p,k,builder){
  if(!inside(p,map))return 'Zu nah am Kartenrand'
  p=buildSite(p)
  if(k===7&&serviceStatus(t,k,builder))return 'Nur eine Goldmine pro Held'
- if(k>=13){
-  if(serviceStatus(t,k))return 'Im Team bereits vorhanden'
-  if(!inCourtyard(map,p))return 'Nur im Burghof · maximal 5 Felder vom Schloss'
- }
+ if(k>=13&&serviceStatus(t,k))return 'Im Team bereits vorhanden'
+ if(courtyardOnly(k)&&!inCourtyard(map,p))return 'Nur im Burghof · maximal 5 Felder vom Schloss'
  const unsuitable=groundBlock(map,p)
  if(unsuitable)return unsuitable
  function conflict(sites){

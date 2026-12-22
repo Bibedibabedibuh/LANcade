@@ -1,8 +1,9 @@
 // One independent arena per castle. Coordinates use 32 px terrain squares.
+export const cols=52,rows=112
+export const point=(x,y)=>({x:x*32,y:y*32})
 export function passMap(land){
- const cols=52,rows=112,stride=cols+1
+ const stride=cols+1
  const relief=new Uint8Array(stride*(rows+1)),canopy=new Set()
- const point=(x,y)=>({x:x*32,y:y*32})
  const ascent=[point(26,102),point(26,95),point(26,84)]
  const lanes=[-1,1].map(side=>[
   [16,5],[16,21],[15,26],[16,33],[16,41],[14,44],[5,44],[1.5,48],
@@ -38,7 +39,7 @@ export function passMap(land){
   }
   return false
  }
- return {land,W:cols*32,H:rows*32,relief,canopy,blocked,shrine,bridge,end:ascent.at(-1),
+ return {land,W:cols*32,H:rows*32,relief,canopy,blocked,shrine,bridge,bridges:[bridge],end:ascent.at(-1),
   paths:lanes.map(l=>l.concat(ascent)),roads:[...lanes.map(l=>l.concat(ascent[0])),ascent],
   directions:['Nordwest','Nordost'],perAlly:.58,
   guide:'Zwei Nordpässe führen zur Brücke. Der Schrein davor heilt nahe Helden. Nur Flieger können das Wasser abseits der Brücke überqueren. Beide Gruppen kommen über die Südrampe zur Burg.'}

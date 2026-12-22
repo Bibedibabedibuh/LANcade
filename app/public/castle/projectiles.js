@@ -1,6 +1,7 @@
 // Speed in world units per 100 ms simulation step. A launch and its
 // landing are separate events; only the server resolves a hit.
 export const projectiles={
+ axe:{speed:76,sprite:'axe',arc:14,impact:'thunk'},
  arrow:{speed:90,sprite:0,impact:'bowhit'},
  siegeBolt:{speed:90,sprite:6,impact:'bowhit'},
  flamingBolt:{speed:90,sprite:6,impact:'firehit'},

@@ -2,6 +2,7 @@ import {heroAudio} from './voices.js'
 import {constructionCue} from './construction.js'
 import {selection,construction} from './samples.js'
 import {attackCue,AttackWarnings} from './combat.js'
+import {deathPicker,deathProfile} from './deaths.js'
 
 export function castleAudio(ctx){
  const cache=new Map(),active=new Set(),again=new Map()
@@ -23,12 +24,13 @@ export function castleAudio(ctx){
   return cache.get(id)
  }
  const voices=heroAudio(ctx,output,load)
+ const pickDeath=deathPicker()
  function allowed(id,gap){
   if((again.get(id)??0)>ctx.currentTime)return false
   again.set(id,ctx.currentTime+gap)
   return true
  }
- function play(id,volume=.42,pos,field,delay=0,gap=.14){
+ function play(id,volume=.42,pos,field,delay=0,gap=.14,profile){
   if(muted||!id||ctx.state==='closed')return
   let pan=0
   if(pos&&field?.w){
@@ -38,12 +40,16 @@ export function castleAudio(ctx){
    volume*=Math.min(1,(1.35-d)*2)
   }
   if(!allowed(id,gap))return
+  // Share the cooldown across alternate clips. Only roll for audible deaths.
+  const death=profile&&pickDeath(profile,pos.boss)
+  if(death)id=death.id
   const token=generation,at=ctx.currentTime+delay/1000
   if(id==='sword')id+='123'[Math.floor(Math.random()*3)]
   load(id).then(buffer=>{
    if(generation!==token||ctx.currentTime-at>.55||active.size>=(pos?9:13))return
    const source=ctx.createBufferSource(),gain=ctx.createGain()
    source.buffer=buffer
+   if(death)source.playbackRate.value=death.rate
    gain.gain.value=volume
    source.connect(gain)
    if(pan&&ctx.createStereoPanner){
@@ -97,11 +103,11 @@ export function castleAudio(ctx){
    const cue=attackCue(f,actor)
    if(cue){
     play(cue.sound,f.type==='impact'?.22:f.skill!=null?.45:.24,f,field,cue.delay)
-   }else if(f.type==='bones'){
-    play('skeleton-death',.34,f,field,0,.32)
-   }else if(f.type==='blood'){
+   }else if(f.type==='bones'||f.type==='blood'||f.deathSkin!=null){
     const victim=field.previousTracks.get(f.victim)
-    if(!victim?.hidden)play(victim?.row===7?'skeleton-death':victim?.hero&&victim.k!==2?'hdead':'odead',.34,f,field,0,.32)
+    if(victim?.hidden)continue
+    const profile=deathProfile(f,victim)
+    if(profile)play(f.boss?'bossDeath':victim?.hero?'heroDeath':'death',f.boss?.39:.34,f,field,0,.32,profile)
    }else if(f.type==='level'){
     if(f.action==='level')play('hrescue',.34,f,field,0,2)
     else if(allowed('work',2))voices.announce('hwrkdone')

@@ -1,16 +1,16 @@
-# LANcade 1.21.0 · 20 Spiele für eure LAN-Party
+# LANcade 1.22.0 · 20 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.21.0?](docs/releases/1.21.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.22.0?](docs/releases/1.22.0.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Eure Gäste scannen den QR-Code und spielen direkt im Browser auf dem Handy oder PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
 
-## Neu in 1.21.0
+## Neu in 1.22.0
 
-- In **Castle Carnage** kämpft ihr zuerst mit euren Helden. Baut die Ruine zum Vorposten aus, um die ersten Türme freizuschalten. Im Endlosmodus spielt ihr bis zum Fall der letzten Burg.
-- **Super Kart ’95** zeigt Zeit, Rang, Münzen und Items in einer neuen Rennanzeige. Die Fahrphysik und die Reaktion auf Treffer wurden überarbeitet.
-- [Alle Änderungen in 1.21.0](docs/releases/1.21.0.md) · [Castle Carnage spielen](docs/Castle-Carnage-2.md)
+In **Castle Carnage** könnt ihr jetzt neben dem Felsenpass auch die Zwillingsklamm und den Natternhain verteidigen. Mit **U** baut ihr aus, mit **V** verkauft ihr Gebäude. Reparaturbeute heilt eure Burg. Der Heldenaufstieg, die Bauwege und die Kampfeffekte wurden überarbeitet.
+
+[Alle Änderungen in 1.22.0](docs/releases/1.22.0.md) · [Karten und Helden in Castle Carnage](docs/Castle-Carnage-2.md)
 
 Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Tails sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
 
@@ -71,7 +71,7 @@ Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.c
 
 ## Eine Windows-Version veröffentlichen
 
-1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.21.0](docs/releases/1.21.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
+1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.22.0](docs/releases/1.22.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
 2. Die Änderung in `main` übernehmen. [GitHub Actions](https://github.com/Bibedibabedibuh/LANcade/actions/workflows/release.yml) baut die Windows-EXE, testet sie und packt `LANcade.exe` und `Start-hier.txt` in eine ZIP-Datei. Der Workflow läuft auch bei Pull Requests gegen `main`. Das Testpaket steht im jeweiligen Lauf 14 Tage lang unter „Artifacts“ bereit.
 3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.8.1`. Der Workflow verwendet das von GitHub bereitgestellte Token.
 
@@ -203,11 +203,11 @@ Der Prototyp ist außerhalb der Party-Session spielbar. Die weiteren Ausbaustufe
 
 ## Castle Carnage · PC
 
-Starte Castle Carnage als Einzelspiel in der Lobby. Bis zu zwölf Menschen und KI-Helden verteidigen eine gemeinsame Burg oder treten einzeln oder in frei eingeteilten Teams an. Der Host wählt unter „Schlachtfeld“ die Regeln. „Aufstellung“ zeigt die Spielerfarben und die Teameinteilung. Klassen dürfen mehrfach vorkommen. Für eine erste Partie eignen sich drei Wellen auf „Leicht“ mit 30 Sekunden Baupause.
+Starte Castle Carnage als Einzelspiel in der Lobby. Bis zu zwölf Menschen und KI-Helden verteidigen eine gemeinsame Burg oder treten einzeln oder in frei eingeteilten Teams an. Der Host wählt unter „Schlachtfeld“ die Karte und die Regeln. „Aufstellung“ zeigt die Spielerfarben und die Teameinteilung. Klassen dürfen mehrfach vorkommen. Für eine erste Partie eignen sich drei Wellen auf „Leicht“ mit 30 Sekunden Baupause.
 
 Mit Rechtsklick läuft der Held oder greift ein Ziel an. Er kämpft automatisch, sobald er stehen bleibt. A und Linksklick lassen ihn unterwegs kämpfen. S stoppt, H hält die Position. Q, W und F lösen die drei aktiven Fähigkeiten aus, R die ultimative. Bei einem Zielkreis mit Linksklick bestätigen. Esc bricht ab. Mit E verteilst du pro Aufstieg drei Attributpunkte und vergibst einen Fähigkeitspunkt. Jeder Held hat außerdem zwei passive Fähigkeiten.
 
-Dein Held beginnt mit 460 Gold. Verdiene im Kampf die fehlenden 20 Gold. Drücke B und baue die Ruine für 480 Gold zum Vorposten aus. Danach kannst du mit B den Bauplan öffnen und mit Linksklick Gebäude abseits der Wege platzieren. Der Held läuft zum Bauplatz. Unterstützungstürme brauchen untereinander 170 Abstand. Durch Anklicken eigener Türme kannst du sie bis Stufe fünf ausbauen oder zum halben Gesamtpreis verkaufen. Schmiede und Akademie erforschen gemeinsam nutzbare Verbesserungen. Beim Händler kaufst du Gegenstände für die Plätze 1 bis 6. F1 wählt wieder den Helden. Die Leertaste zentriert ihn. Kamera mit Pfeiltasten, gedrückter mittlerer Maustaste oder Minikarte bewegen und mit dem Mausrad zoomen.
+Dein Held beginnt mit 460 Gold. Verdiene im Kampf die fehlenden 20 Gold. Drücke B und baue die Ruine für 480 Gold zum Vorposten aus. Danach kannst du mit B den Bauplan öffnen und mit Linksklick Gebäude abseits der Wege platzieren. Der Held läuft zum Bauplatz. Unterstützungstürme brauchen untereinander 170 Abstand. Wähle ein Gebäude aus und drücke U zum Ausbau oder V zum Verkauf. Mit U kannst du auch das Schloss ausbauen. Schmiede und Akademie erforschen gemeinsam nutzbare Verbesserungen. Beim Händler kaufst du Gegenstände für die Plätze 1 bis 6. F1 wählt wieder den Helden. Die Leertaste zentriert ihn. Kamera mit Pfeiltasten, gedrückter mittlerer Maustaste oder Minikarte bewegen und mit dem Mausrad zoomen.
 
 Lebende Teammitglieder erhalten bei jedem Abschuss denselben Gold- und Erfahrungsbetrag. Wer fällt, kehrt nach der eingestellten Zeit an der Burg zurück. Bossgegner hinterlassen einen gemeinsamen Lebenskristall. Rechtsklick am Leichnam eines Mitspielers startet die zehnsekündige Wiederbelebung. Ein gekaufter Seelenstein ermöglicht die eigene sofortige Rückkehr.
 

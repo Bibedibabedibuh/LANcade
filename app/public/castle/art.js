@@ -26,7 +26,7 @@ function portcullis(){
  document.documentElement.style.setProperty('--gate-grate','url('+canvas.toDataURL()+')')
  return canvas
 }
-export const ready=typeof Image==='undefined'?Promise.resolve():Promise.all(['rock','s_rock','x_rock','symbols','crests','goods-hd','actors','forts','structures','weapons','effects','forest','iceland','swamp','xswamp','faces',...portraits,...combatPacks].map(async name=>{
+export const ready=typeof Image==='undefined'?Promise.resolve():Promise.all(['rock','s_rock','x_rock','symbols','crests','commands','warrior','axe','goods-hd','actors','forts','structures','weapons','effects','forest','iceland','swamp','xswamp','faces',...portraits,...combatPacks].map(async name=>{
  const img=new Image()
  img.src=new URL('./art/'+name+'.png',import.meta.url)
  await img.decode()

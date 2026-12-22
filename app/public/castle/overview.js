@@ -52,5 +52,5 @@ export function overview(canvas,map,draw,theme,name,closed=false,destroyed=false
  gate(c,x,93,35,theme);arrow(c,x,148,0,31);keep(x,201,36)
  c.font='600 23px Segoe UI';c.fillStyle='#edeef4'
  for(const [i,label] of ['Portal','Richtung','Schloss'].entries())c.fillText(label,x+28,101+i*54,w-x-39)
- c.fillStyle='#b8c5d6';c.font='22px Segoe UI';c.fillText(map.paths[0].at(-2).x>map.end.x+90?'Osttor':'Südtor',width+16,263)
+ c.fillStyle='#b8c5d6';c.font='22px Segoe UI';c.fillText(map.paths[0].at(-2).y<map.end.y?'Nordtor':'Südtor',width+16,263)
 }

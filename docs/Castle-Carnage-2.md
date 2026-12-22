@@ -1,8 +1,14 @@
 # Castle Carnage 3.0
 
-## Verteidigung am Felsenpass
+## Die drei Schlachtfelder
 
-Jede Partie findet auf **Felsenpass** statt. Pro Burg gibt es eine eigene Arena mit identischen Wegen. Zwei Kolonnen treffen an der Brücke zusammen, umgehen das Hochplateau und steigen von Süden zur Burg auf. An der Brücke erreicht ein Flächenzauber beide Kolonnen. Auf der Südrampe könnt ihr Ausreißer aufhalten. Die Karte ist ein eigener Entwurf nach der räumlichen Logik von [MT 1.93](Castle-Carnage-MT-193.md).
+Unter **Schlachtfeld → Karte** wählt die Spielleitung eine von drei Karten. Alle messen **52 × 112 Kacheln** (1.664 × 3.584 Spielpixel). Jede Burg bekommt ihre eigene Instanz mit derselben Ausrichtung und zwei gleich langen Gegnerwegen.
+
+| Karte | Weg pro Portal | Verteidigung |
+|---|---:|---|
+| Felsenpass | 149,5 Kacheln | Auf der Brücke erreicht ein Flächenzauber beide Kolonnen. Danach teilen sie sich am Hochplateau und kommen an der Südrampe erneut zusammen. Der Standardentwurf orientiert sich an [MT 1.93](Castle-Carnage-MT-193.md). |
+| Zwillingsklamm | 148,8 Kacheln | Am Schrein im Norden könnt ihr die Seite wechseln. Danach führen zwei getrennte Brücken zur letzten Rampe. Nur die letzten acht Kacheln verlaufen gemeinsam. |
+| Natternhain | 149,2 Kacheln | Die Wege treffen sich schon vor der Brücke. Wachtürme in den beiden Innenkurven können jeden Gegner auf zwei Wegstücken erreichen. Die Burg hat einen Nordzugang. |
 
 Die Standardpartie umfasst **30 Wellen in 25 Minuten** zuzüglich Vorbereitung und Restkampf. Auf Normal sollten Teams ihre Rollen verteilen. Plant für Flieger Fernangriffe ein, unterbrecht gegnerische Zauber und stimmt eure Forschung auf die nächsten Wellen ab. Türme sichern einzelne Zugänge. Die KI hält beim Bau Laufwege frei und kauft in Kampfpausen ein.
 
@@ -64,9 +70,9 @@ Die Umsetzung orientiert sich am [untersuchten Tidewater-Stand](https://github.c
 
 ## Erste Partie am Felsenpass
 
-1. Öffne in LANcade **Castle Carnage → Schlachtfeld**. Wähle eine Landschaft und die Torregel. Für eine erste Partie empfehlen sich zehn Wellen auf Normal mit 15 Sekunden Vorbereitung.
+1. Öffne in LANcade **Castle Carnage → Schlachtfeld**. Wähle Karte, Landschaft und Torregel. Für eine erste Partie empfehlen sich zehn Wellen auf Normal mit 15 Sekunden Vorbereitung.
 2. **Jeder für sich** ist voreingestellt. Jeder Spieler verteidigt eine eigene Burg. Spielst du allein, füge unter **Aufstellung** eine KI hinzu oder wähle **Gemeinsame Burg**. Für mehrere Teams wähle **Teamkampf**.
-3. Sichert beide Nordpässe oder verteidigt gemeinsam die Brücke. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden. Verdient mit euren Helden die ersten 20 Gold und startet mit **B** den Wiederaufbau.
+3. Sichert die Zugänge oder fangt beide Kolonnen an einer Engstelle ab. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden. Verdient mit euren Helden die ersten 20 Gold und startet mit **B** den Wiederaufbau.
 4. Wähle deinen Helden per Linksklick oder **F1** und öffne mit **B** das Baumenü. **Umschalt + Klick** auf einen Turm behält den Bauplan für mehrere Standorte. Rechtsklick oder Esc beendet den Mehrfachbau. Die Schmiede verbessert Türme, die Akademie erhöht Attribute. Im **Burghof** könnt ihr Händler, Schmiede und Akademie je einmal pro Team bauen. Der goldene Kreis reicht fünf Baufelder vom Schloss aus. Die Mitte eines freien Feldes muss darin liegen. Wege, Klippen und die unmittelbare Schlossfläche bleiben gesperrt. Die Bestellung reserviert das Gebäude, bis es fertig ist. Abbruch oder Verkauf geben den Bauplan wieder frei.
 
 Über **Held wählen** öffnest du mit deinem Nickname das LANcade-Profil. Der Name steht auch über dem Helden. Beim unveränderten lokalen Standardnamen „Host“ steht dort für dich „Du“. Über **Nickname festlegen** kannst du ihn ändern.
@@ -109,6 +115,8 @@ Die **Akademie** erforscht jeweils ein Heldenattribut in sechs Sekunden. Das **H
 Pro Held ist eine **Goldmine** möglich. Für 180 Gold liefert sie bei normalem Ertrag 2 Gold pro Sekunde. Die vier Ausbauschritte kosten 200, 340, 540 und 800 Gold und steigern den Ertrag auf 3, 5, 8 und 12 Gold pro Sekunde. Die Burg erlaubt Stufe 2, die Festung Stufe 3 und die Zitadelle Stufen 4 und 5. Während des Baus, des Ausbaus und nach dem Tod des Besitzers bis zur Wiederbelebung ruht die Förderung.
 
 ## Bauen und Lauftempo
+
+**U** baut das ausgewählte Gebäude oder Schloss aus. **V** verkauft ein eigenes Gebäude. Über **F2** kannst du beide Tasten ändern.
 
 Ein Bauauftrag reserviert Gold und Platz. Die gestrichelte Linie verbindet bei ausgewähltem Helden Bauplätze, Angriffs- und Laufziele in der Reihenfolge deiner Aufträge. Auf dem Weg dorthin weicht der Held Hindernissen aus. Er bleibt bis zum letzten Hammerschlag am Gebäude. Erst danach läuft er zum nächsten Auftrag. Die Felder messen 64 × 64 Einheiten. Im Baumodus markiert Grün freie und Rot gesperrte Felder. Hammerschläge begleiten den Bau, ein kurzer Klang meldet den Abschluss. **Ton aus** schaltet auch die Baugeräusche stumm.
 
@@ -209,21 +217,21 @@ Ein Tageslauf dauert 200 Sekunden Spielzeit. Das Tageslicht wechselt über warme
 
 Wolken werfen wandernde Schatten auf den Boden. Zum Wellenwechsel geht das Wetter innerhalb von 3,2 Sekunden in die nächste Phase über. Im Grünwald folgen auf Regen und Starkregen ein klarer Himmel und Nebel. Schnee fällt ausschließlich im Frostpass. Totengrund und Blutreich wechseln zwischen Nebel, Asche oder Funken, die Glutberge zwischen Funken und Asche. In den Dünenruinen ziehen Staubwolken auf. Alle Landschaften haben klare Phasen. Bei reduzierter Bewegung im Betriebssystem entfallen Wetter und Wolkenschatten.
 
-Alle neun Karten nutzen Kacheln für Boden, Ufer, Wege und Übergänge. Das Spielfeld, die Vorschau und die Minikarte verwenden dasselbe Raster. Die Gegner folgen den eingezeichneten Routen auch zwischen den Kachelgrenzen.
+Alle drei Karten nutzen Kacheln für Boden, Ufer, Wege und Übergänge. Das Spielfeld, die Vorschau und die Minikarte verwenden dasselbe Raster. Die Gegner folgen den eingezeichneten Routen auch zwischen den Kachelgrenzen.
 
-## Orientierung auf dem Felsenpass
+## Orientierung auf den Karten
 
-Klicke unter **Schlachtfeld** auf die Vorschau, um die Karte zu vergrößern. Pfeile zeigen in der Übersicht die Laufrichtung von den Portalen zum Schloss an. Die sechs Landschaften verwenden dieselben Wege und Bauplätze.
+Klicke unter **Schlachtfeld** auf die Vorschau, um die Karte zu vergrößern. Pfeile zeigen in der Übersicht die Laufrichtung von den Portalen zum Schloss an. Die sechs Landschaften verwenden dieselben Wege und Bauplätze. Die Zwillingsklamm startet im Frostpass, die anderen Karten im Grünwald. Sobald du selbst eine Landschaft auswählst, bleibt sie beim Kartenwechsel erhalten.
 
-Der Runenstein mit den grün leuchtenden Zeichen ist der Heilungsschrein. Er steht vor der Brücke und heilt lebende Helden in 146 Einheiten Umkreis um 2 % ihrer maximalen Lebenspunkte pro Sekunde. Im Radius leuchtet dein Held grün und Lichtpartikel steigen an ihm auf. Links und rechts der Südrampe könnt ihr Türme spiegelgleich bauen.
+Der Runenstein mit den grün leuchtenden Zeichen ist der Heilungsschrein. Er heilt lebende Helden in 146 Einheiten Umkreis um 2 % ihrer maximalen Lebenspunkte pro Sekunde. Im Radius leuchtet dein Held grün und Lichtpartikel steigen an ihm auf. Auf Felsenpass links und rechts der Südrampe könnt ihr Türme spiegelgleich bauen.
 
 Die Schrittfolge der Helden, Gegner und Begleiter folgt ihrer Bewegung. Auch Flügelschläge, Zauber und Angriffe sind animiert. Turmsockel bleiben an ihrem Bauplatz. Geschütze richten sich zum Ziel aus und federn beim Schuss zurück. Magische Türme leuchten beim Auslösen auf.
 
 ## Helden und Aufstieg
 
-Jede Klasse hat drei aktive Fähigkeiten, eine ultimative Fähigkeit und zwei passive Fähigkeiten. Der Grundangriff steht sofort zur Verfügung. Beim Erreichen der Stufen 2 bis 7 erhältst du jeweils den ersten Rang einer Fähigkeit. Die Klasse bestimmt deine Rolle für die ganze Partie.
+Jede Klasse hat drei aktive Fähigkeiten, eine ultimative Fähigkeit und zwei passive Fähigkeiten. Der Grundangriff steht sofort zur Verfügung. Beim Erreichen der Stufen 2, 4, 6, 9, 12 und 15 erhältst du jeweils den ersten Rang einer Fähigkeit. Die Klasse bestimmt deine Rolle für die ganze Partie.
 
-| Held | Q ab 2 | W ab 4 | F ab 7 | R ab 6 | Passiv ab 3 und 5 |
+| Held | Q ab 2 | W ab 6 | F ab 12 | R ab 15 | Passiv ab 4 und 9 |
 |---|---|---|---|---|---|
 | Ritter | Rundumschlag | Schildstoß | Schutzruf | Sonnenklinge | Plattenpanzer, Ehrenschwur |
 | Magier | Feuerball | Eisnova | Arkanblitz | Meteor | Arkaner Fluss, Überladung |
@@ -236,6 +244,8 @@ Jede Klasse hat drei aktive Fähigkeiten, eine ultimative Fähigkeit und zwei pa
 | Pionier | Sprengsatz | Überladung | Splitterbombe | Raketensalve | Feinschliff, Zielfernrohr |
 
 Unter **E · Aufstieg** verteilst du bis Stufe 100 pro Aufstieg drei Attributpunkte und einen Fähigkeitspunkt. Umschalt + Klick verteilt bis zu zehn Attributpunkte auf einmal. Wähle frei unter den verfügbaren Rängen oder spare deine Punkte. Du kannst Punkte nur zu Lebzeiten ausgeben. Die Karten zeigen aktive und passive Fähigkeiten, den bisherigen und den neuen Effekt sowie die nötige Heldenstufe. Die regulären Fähigkeiten reichen bis Rang 25, die passiven bis 10 und die ultimative bis 12.
+
+**Reparaturbeute** stellt beim Aufheben bis zu 10 % der maximalen Burg-Lebenspunkte wieder her. Sie braucht keinen Inventarplatz. Bei voller Burg bleibt sie liegen.
 
 **Gold und Erfahrung** aus einem Abschuss teilen sich die zu diesem Zeitpunkt lebenden Helden der eigenen Burg. Die Beute hängt von der Welle und der Teamgröße ab. Bei unteilbaren Beträgen wechseln sich die Empfänger des Rests ab. Tote Helden bekommen keinen Anteil. Goldminen zahlen nur an ihren lebenden Besitzer.
 

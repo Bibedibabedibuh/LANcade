@@ -1,4 +1,5 @@
 import {halo} from './indicators.js'
+import {smoke} from './ruins.js'
 import {effect} from './art.js'
 import {heroColor} from './rules.js'
 
@@ -25,6 +26,8 @@ export function fortFire(c,end,hp,max,time){
  // at half health and offset its animation at each additional ignition point.
  const heavy=hp*2<max,frame=Math.floor(time/115)
  const blaze=(x,y,r,offset)=>halo(c,end.x+x,end.y+y,r*(1+.08*Math.sin(time*.021+offset)),'#ff630d',.68)
+ smoke(c,end.x-30,end.y-70,time,0)
+ if(heavy){smoke(c,end.x+33,end.y-71,time,1);smoke(c,end.x,end.y-104,time,2)}
  blaze(-30,-61,heavy?49:38,0)
  if(heavy){blaze(33,-62,48,2);blaze(0,-94,56,4)}
  effect(c,19,frame%6,end.x-30,end.y-61,heavy?80:56)

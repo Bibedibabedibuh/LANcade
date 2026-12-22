@@ -42,6 +42,7 @@
     toyboxtnt:{...directions,bomb:['Bombe legen','Space'],use:['Extra einsetzen','KeyE'],ranks:['Rangliste','Tab']},
     thronewars:{...directions,home:['Eigene Burg','Space'],fit:['Kartenübersicht','KeyF'],zoomIn:['Vergrößern','BracketRight','NumpadAdd'],zoomOut:['Verkleinern','Slash','NumpadSubtract']},
     castle:{KeyQ:['Erste Fähigkeit','KeyQ'],KeyW:['Zweite Fähigkeit','KeyW'],KeyF:['Dritte Fähigkeit','KeyF'],KeyR:['Ultimative Fähigkeit','KeyR'],
+      KeyU:['Gebäude oder Schloss ausbauen','KeyU'],KeyV:['Gebäude verkaufen','KeyV'],
       KeyB:['Bauplan','KeyB'],KeyE:['Heldenaufstieg','KeyE'],KeyA:['Angriff bewegen','KeyA'],KeyS:['Stopp','KeyS'],
       KeyH:['Position halten','KeyH'],KeyM:['Bewegen','KeyM'],KeyP:['Patrouille','KeyP'],
       KeyG:['Letzte Meldung zeigen','KeyG'],Space:['Held zentrieren','Space'],

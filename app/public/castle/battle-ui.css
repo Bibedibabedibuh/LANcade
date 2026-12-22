@@ -3,7 +3,21 @@
 #match #actions button:has(.levelBadge){border-color:#ffda74 #835429 #835429 #ffda74}
 #match #hud #actions :is([data-cmd=upgrade],[data-cmd=sell]) .ability{width:clamp(23px,3.8vh,38px);margin:0 .16em}
 #match :is(.ability,.resource,.nativeFace):has(.sector){position:relative}
-#match i>.sector{--remaining:360deg;display:grid;place-items:center;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:100%;aspect-ratio:1;border-radius:50%;background:conic-gradient(#020515ed var(--remaining),#06081533 0);box-shadow:0 0 0 1px #e5bf70,inset 0 0 4px #000;color:white;font:700 clamp(12px,1.8vh,19px)/1 "Segoe UI";font-style:normal;text-shadow:0 1px 2px black,1px 0 2px black,-1px 0 2px black}
+#match i>.sector{--remaining:360deg;position:absolute;inset:0;pointer-events:none;background:conic-gradient(transparent calc(360deg - var(--remaining)),rgb(0 0 0 / 50%) 0)}
+#match #hud #actions .casts button:has(.sector){opacity:1}
+#match #hud #actions .casts button:has(.sector) .ability{filter:none}
+#match #hud #actions .casts button.ultimate:not(.locked){
+ border:2px solid #ffc444;box-shadow:0 0 7px #ffae21b0,inset 0 0 9px #f390215c
+}
+#match #hud #actions .casts button.ultimate:enabled{border-color:#ffe28b;box-shadow:0 0 9px #ffb82d,inset 0 0 11px #ffb22194}
+#match :is(#actions,#panel) button[data-cmd^="expand "]{
+ border-radius:0;font:700 1em/1.1 Grenze,Georgia,serif;text-transform:none;letter-spacing:normal
+}
+#match #actions button:is([data-cmd="open castle"],[data-cmd="open service"],[data-cmd^="expand "]) .ability{width:clamp(23px,3.8vh,38px)}
+#match #actions button[data-cmd="sell"] span{font-size:.87em}
+#match #actions button:has(.ability){position:relative}
+#match #panel .talents .skillTitle .ability{flex:none}
+#match #panel .talents .skillTitle span{min-width:0;overflow-wrap:anywhere}
 #match #panel button:disabled:has(.sector){opacity:.93}
 #match #hud #actions .casts button .ability:has(.sector){filter:none}
 #match .spellWait{color:#ffdc89}
@@ -15,11 +29,12 @@
 .endRibbon:after{top:auto;bottom:3px}
 #battleEnd strong{font:800 clamp(44px,9vw,140px)/1.1 Grenze,Georgia,serif;text-transform:uppercase;letter-spacing:.04em;color:var(--bright);text-shadow:0 4px #351708,0 6px 12px black,0 0 32px var(--accent);animation:titleIn .72s .1s both}
 #battleEnd small{font:600 clamp(14px,2.1vw,27px) Grenze,Georgia,serif;color:#fff4dc;text-shadow:0 2px 3px #000;animation:endShade .7s .52s both}
-.endRibbon i{width:clamp(78px,11vw,138px);aspect-ratio:46/38;background:url(art/crests.png) 0% 57.142857%/500% 800%;image-rendering:pixelated;mix-blend-mode:screen;filter:drop-shadow(0 0 10px var(--accent));animation:crestFloat 1.6s ease-in-out infinite alternate}
+.endRibbon i{display:block;width:clamp(78px,11vw,138px);aspect-ratio:46/38;background:url(art/crests.png) 0% 57.142857%/500% 800%;image-rendering:pixelated;mix-blend-mode:screen;position:relative;animation:crestFloat 1.6s ease-in-out infinite alternate}
+.endRibbon .crestLight{position:relative;mix-blend-mode:screen}.endRibbon .crestLight:before{content:"";position:absolute;inset:-40%;background:radial-gradient(ellipse,color-mix(in srgb,var(--accent) 56%,transparent),transparent 69%)}
 #battleEnd[data-result=won] i{background-position:25% 0}
 #battleEnd[data-result=lost] i{background-position:75% 100%}
 @keyframes bannerIn{from{transform:scaleX(.15);opacity:0}}
 @keyframes titleIn{from{opacity:0;transform:scale(1.7)}}
 @keyframes endShade{from{opacity:0}}
-@keyframes crestFloat{to{transform:translateY(-8px);filter:drop-shadow(0 0 24px var(--accent))}}
+@keyframes crestFloat{to{transform:translateY(-8px)}}
 @media(prefers-reduced-motion:reduce){#battleEnd,#battleEnd *,#battleEnd .endRibbon,#battleEnd strong,#battleEnd small,.endRibbon:before,.endRibbon:after{animation:none}}

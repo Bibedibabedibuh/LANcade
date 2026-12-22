@@ -7,6 +7,7 @@ export function groundHeight(map,p){
 }
 
 export function buildRestriction(map,p){
+ if(map.bridges?.some(b=>Math.abs(p.x-b.x)<b.halfWidth+tile&&Math.abs(p.y-b.y)<b.halfLength+tile))return 'Brücke und Wasser freihalten'
  const stride=map.W/tile+1,level=groundHeight(map,p)
  let uneven=false
  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){

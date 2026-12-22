@@ -6,7 +6,8 @@ import {score,tracks} from '../app/public/castle/music.js'
 import {towerMissiles} from '../app/public/castle/projectiles.js'
 import {attackCue} from '../app/public/castle/combat.js'
 import {castleAudio} from '../app/public/castle/audio.js'
-import {heroes,buildings,defaults} from '../app/public/castle/rules.js'
+import {heroes,buildings,defaults,mobs} from '../app/public/castle/rules.js'
+import {deathPicker,deathProfile} from '../app/public/castle/deaths.js'
 import {advanceSwings,Battle} from '../app/games/castle/battle.mjs'
 
 test('Alle lokalen Stimmen, Effekte und Musikstücke sind im Paket vorhanden',()=>{
@@ -35,6 +36,63 @@ test('Jede aktive Fähigkeit, Heldenklasse und jeder Turm hat einen Ton',()=>{
  assert.deepEqual(arrow,{sound:'bowfire',delay:100})
  assert.deepEqual(attackCue({type:'impact',projectile:'arrow'}),{sound:'bowhit',delay:0})
  assert.deepEqual(attackCue({type:'impact',projectile:'shell'}),{sound:'explode',delay:0})
+})
+test('Jeder Gegnertyp wechselt die Todesgeräusche und variiert um einen Halbton',t=>{
+ const pick=deathPicker()
+ let roll=0
+ t.mock.method(Math,'random',()=>roll)
+ for(const [skin,name] of mobs.entries()){
+  const profile=deathProfile({deathSkin:skin})
+  assert.ok(profile,name)
+  roll=0
+  const low=pick(profile)
+  roll=.999999
+  const high=pick(profile),boss=pick(profile,true)
+  assert.notEqual(low.id,high.id,name)
+  assert.notEqual(high.id,boss.id,name)
+  for(const cue of [low,high,boss])assert.ok(sampleNames.includes(cue.id),name)
+  assert.ok(Math.abs(12*Math.log2(high.rate/low.rate)-2)<.00001,name)
+  assert.ok(Math.abs(12*Math.log2(high.rate/boss.rate)-2)<.00001,name)
+ }
+ assert.equal(pick(deathProfile({type:'blood'},{hero:true,k:0})).id,'hdead')
+ assert.equal(pick(deathProfile({type:'blood'},{hero:true,k:2})).id,'odead')
+ assert.deepEqual(deathProfile({type:'bones'}),deathProfile({deathSkin:1}))
+})
+test('Gegnersterben ohne vorheriges Sichtbild, mit Gruppenlimit und separatem Bossklang',async t=>{
+ const battle=new Battle({...defaults},[{id:'host',name:'Held',slot:0,team:1,k:0}])
+ const team=battle.teams[0],hero=team.heroes[0],cues=[]
+ const node=()=>({connect(){},gain:{}})
+ const ctx={currentTime:0,createGain:node,createDynamicsCompressor:node,decodeAudioData:id=>id,
+  createBufferSource:()=>({...node(),playbackRate:{value:1},start(){cues.push([this.buffer,this.playbackRate.value])}})}
+ t.mock.method(globalThis,'fetch',async url=>({ok:true,arrayBuffer:()=>url.pathname.split('/').pop()}))
+ t.mock.method(Math,'random',()=>.5)
+ const audio=castleAudio(ctx)
+ const field={motion:{tracks:new Map()},previousTracks:new Map(),x:0,y:0,w:800,h:600}
+ function kill(skin,boss=false,x=0){battle.reward(team,{id:20,x,y:0,skin,boss,summoned:true})}
+ async function flush(){
+  const state=battle.snapshot(team)
+  audio.frame(state,state,hero,field,true)
+  await new Promise(resolve=>setImmediate(resolve))
+  team.fx=[]
+  ctx.currentTime+=.4
+ }
+ kill(0,false,900)
+ for(let i=0;i<10;i++)kill(16)
+ kill(7,true)
+ await flush()
+ assert.equal(cues.length,2)
+ assert.match(cues[0][0],/^fall-wing/)
+ assert.match(cues[1][0],/^fall-ogre/)
+ assert.ok(cues[1][1]<1)
+ kill(16)
+ await flush()
+ assert.notEqual(cues[2][0],cues[0][0])
+ kill(32)
+ team.fx.push({type:'ring',action:'blast',x:0,y:0})
+ await flush()
+ assert.equal(cues.length,5)
+ assert.match(cues[3][0],/^fall-siege/)
+ assert.deepEqual(cues[4],['explode.wav',1])
 })
 test('Trompeten nur bei Partiestart und neuer Welle, auch bei wechselnder Ansicht',async t=>{
  const cues=[],node=()=>({connect(){},gain:{}})

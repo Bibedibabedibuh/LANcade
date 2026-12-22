@@ -74,7 +74,8 @@ export function deathPhase(row,ms){
 }
 export function splatter(c,f,ms){
  const size=f.r*(.5+.5*Math.min(1,Math.max(0,ms/180)))
- if(f.type!=='bones')c.drawImage(variant(f),f.x-45*size,f.y-32*size,90*size,64*size)
+ const pool=size*[1,1.35,1.85][f.gore||0]
+ if(f.type!=='bones')c.drawImage(variant(f),f.x-45*pool,f.y-32*pool,90*pool,64*pool)
  const row=f.fallen?.row,angle=f.fallen?.angle??0
  const phase=deathPhase(row,ms)
  if(!phase)return
@@ -100,16 +101,17 @@ const shapes=[
  ['.h.','hff','frd','.d.'],['ff','rd']
 ]
 const bursts=new Map()
-function burst(id){
+function burst(id,gore){
+ id+=gore*24
  if(bursts.has(id))return bursts.get(id)
  const pieces=[],landed=canvas(144,96),g=landed.getContext('2d')
  let seed=5437+id*17371
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
- for(let i=0;i<31;i++){
-  const kind=i<6?[0,1,2,3,0,2][i]:i%3?5:4
+ for(let i=0;i<[31,55,96][gore];i++){
+  const kind=i<[6,12,24][gore]?[0,1,2,3,0,2][i%6]:i%3?5:4
   const angle=id*1.7+i*2.4+rand()*.45,dist=i<6?22+rand()*22:19+rand()*44
   const x=Math.round(Math.cos(angle)*dist),y=Math.round(Math.sin(angle)*dist*.64)
-  const piece={x,y,kind,height:15+rand()*37,time:.54+rand()*.46,spin:(rand()>.5?1:-1)*(1+i%3)}
+  const piece={x,y,kind,height:15+rand()*(37+gore*12),time:.54+rand()*.46,spin:(rand()>.5?1:-1)*(1+i%3)}
   pieces.push(piece)
   paint(g,piece,1)
  }
@@ -141,10 +143,11 @@ export function debris(c,f,u){
   }))
   return img
  })
- const {pieces,landed}=burst(Math.abs(Math.round(f.x*3+f.y))%24)
+ const {pieces,landed}=burst(Math.abs(Math.round(f.x*3+f.y))%24,f.gore||0)
  c.save()
  c.translate(Math.round(f.x),Math.round(f.y))
- c.scale(f.r,f.r);c.translate(-72,-48)
+ const scale=f.r*(1+(f.gore||0)*.24)
+ c.scale(scale,scale);c.translate(-72,-48)
  if(u>=1)c.drawImage(landed,0,0)
  else for(const p of pieces)paint(c,p,Math.min(1,u/p.time))
  c.restore()

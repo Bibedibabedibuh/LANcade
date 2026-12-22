@@ -45,7 +45,7 @@ async function monitorVoices(frame){
 }
 async function controls(a,b,snap){
  const settings=a.locator('#settings select')
- assert.equal(await settings.count(),13)
+ assert.equal(await settings.count(),15)
  assert.equal(await a.locator('#identity .ability').count(),6)
  for(const select of await settings.all()){
   await select.hover()
@@ -409,7 +409,7 @@ async function expansion(a,b,snap){
  await a.locator('#rules').click()
  await a.locator('[data-key=gate]').selectOption('1')
  await b.locator('#rules').click()
- assert.equal(await b.locator('[data-key=layout]').count(),0)
+ assert.ok(await b.locator('[data-key=layout]').isDisabled())
  await b.locator('[data-key=gate] option:checked[value="1"]').waitFor({state:'attached'})
  await a.locator('[data-key=mode]').selectOption('2')
  await a.locator('[data-key=speed]').selectOption('300')
@@ -454,7 +454,7 @@ async function felsenpass(a,b,snap){
  await b.locator('#rules').click()
  await a.locator('[data-key=boss]').selectOption('1')
  const key='felsenpass',ratio=52/112
- assert.equal(await a.locator('[data-key=layout]').count(),0)
+ assert.equal(await a.locator('[data-key=layout]').inputValue(),'8')
  await a.locator('#preview[data-route]').waitFor()
  await snap(key)
  await readyAll(browser)
@@ -584,6 +584,10 @@ async function run(){
  await host.click('#gameKeys')
  await host.locator('[data-bind=castle][aria-pressed=true]').waitFor()
  await host.click('#keyDone')
+ for(const [id,title] of [['9','Zwillingsklamm'],['10','Natternhain'],['8','Felsenpass']]){
+  await a.locator('[data-key=layout]').selectOption(id)
+  await b.locator('[data-key=layout] option:checked').filter({hasText:title}).waitFor({state:'attached'})
+ }
  for(const land of [1,2,3,4,5,0]){
   await a.locator('[data-key=land]').selectOption(String(land))
   await b.locator('[data-key=land] option:checked').filter({hasText:['Grünwald','Frostpass','Totengrund','Glutberge','Dünenruinen','Blutreich'][land]}).waitFor({state:'attached'})

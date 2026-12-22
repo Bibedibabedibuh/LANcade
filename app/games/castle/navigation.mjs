@@ -9,6 +9,7 @@ const dirs=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]
 const flying=a=>a.skin!=null&&a.k===4
 // Movement only. Keep the summon solid for other heroes and melee traces.
 const ownFollower=(h,p)=>h.skills&&p.owner===h.id&&(p.k===0||p.k===7&&h.k===2)
+const friendly=a=>a.skills||a.owner!=null
 const passThrough=(a,b)=>ownFollower(a,b)||ownFollower(b,a)
 const d2=(x,y)=>x*x+y*y
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
@@ -313,9 +314,9 @@ export class Navigation{
   }
   return false
  }
- place(a,origin){
+ place(a,origin,accept){
   const p={...a,x:origin.x,y:origin.y}
-  const valid=()=>this.free(p,flying(a))&&!this.occupied(p,p,a)
+  const valid=()=>(!accept||accept(p))&&this.free(p,flying(a))&&!this.occupied(p,p,a)
   if(valid())return {x:p.x,y:p.y}
   for(let r=16;r<=Math.max(this.map.W,this.map.H);r+=8){
    const count=Math.ceil(2*Math.PI*r/16)
@@ -328,7 +329,7 @@ export class Navigation{
   throw Error('Kein freier Startplatz')
  }
  route(a,goal,avoid){
-  let mask=a.skills?this.heroMask:this.mask
+  let mask=friendly(a)?this.heroMask:this.mask
   const start=this.index(a),end=this.index(goal)
   if(avoid){
    mask=mask.slice()
@@ -361,7 +362,7 @@ export class Navigation{
   let plan=this.routes.get(a)
   if(plan?.end!==end)plan=null
   if(!plan){
-   if(this.clear(a,goal,a.skills?this.heroMask:this.mask)){
+   if(this.clear(a,goal,friendly(a)?this.heroMask:this.mask)){
     plan={end,turns:[{x:goal.x,y:goal.y}]}
     this.routes.set(a,plan)
    }else plan=this.route(a,goal,false)
@@ -396,7 +397,7 @@ export class Navigation{
  advance(a,target,amount){
   const d=distance(a,target)
   const p=d<=amount?target:{x:a.x+(target.x-a.x)*amount/d,y:a.y+(target.y-a.y)*amount/d}
-  if(!(flying(a)?this.free(p,true):this.clear(a,p,a.skills?this.heroMask:this.mask))||this.occupied(a,p))return false
+  if(!(flying(a)?this.free(p,true):this.clear(a,p,friendly(a)?this.heroMask:this.mask))||this.occupied(a,p))return false
   this.origins.set(a,{x:a.x,y:a.y})
   a.x=p.x;a.y=p.y
   return true

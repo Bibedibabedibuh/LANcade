@@ -2,7 +2,7 @@ import {combatSkin,reinforcements} from '../../public/castle/reinforcements.js'
 import {expansionCooldown,spellCooldown,curseCooldown,counterCooldown} from '../../public/castle/rules.js'
 import {pickupRadius,spellStrength,spellDamage,upgradeSeconds,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen} from '../../public/castle/rules.js'
 import {Vision} from './vision.mjs'
-import {fireRadius,fireDelay,CELL,courtyardRadius,serviceStatus} from '../../public/castle/rules.js'
+import {fireRadius,fireDelay,CELL,courtyardRadius,courtyardOnly,repairKit,serviceStatus} from '../../public/castle/rules.js'
 import {torsoHeight,shotRange,enemyRange,petReach} from '../../public/castle/units.js'
 import {spriteRow,windupTicks} from '../../public/castle/melee.js'
 import {projectiles,heroMissiles,towerMissiles,skillMissiles} from '../../public/castle/projectiles.js'
@@ -10,7 +10,7 @@ import {Navigation} from './navigation.mjs'
 import {meleeHero,canTarget,heroes,aimed,radius,mana,buildings,tech,limit,upgradeLock,unlocked,upgrade,range,goods,curses,mapFor,distance,inside,blocked,nextXP,effects,factions,waveTicks,waveSize,aura,mineIncome,towerDamage,supportPower,defaultBotLevel,onRoad} from '../../public/castle/rules.js'
 
 import {makeReport,record,standings} from '../../public/castle/results.js'
-import {buildSite,workPoint,occupiedSite,waveFor,bossPath,breachCost,passLayout,equipment,equipped,inventoryItem,relicStart,relics,counters,castRange} from '../../public/castle/rules.js'
+import {buildSite,workPoint,occupiedSite,waveFor,bossPath,breachCost,layoutId,equipment,equipped,inventoryItem,relicStart,relics,counters,castRange} from '../../public/castle/rules.js'
 
 import {groupTicks,finalWave,raidBoss,maxLevel,activeSkills,talentLock,respawnTime,spellCapacity,spellSource,skillOrder,skillLevels,castleStages,completedWaves,buildingLock,researchLock,researchSeconds} from '../../public/castle/rules.js'
 const dt=.1
@@ -195,6 +195,7 @@ export function advanceSwings(t){
 // Gameplay payloads stay on the server. Reconnecting clients get the
 // current flight phase without replaying the launch animation or sound.
 function enemyMissile(m,siege=false){
+ if(['berserker','thrower'].includes(reinforcements[m.skin]?.id))return 'axe'
  if(reinforcements[m.skin]?.id==='ballista')return siege||m.boss||m.elite?'flamingBolt':'siegeBolt'
  return m.role==='archer'?'arrow':'fire'
 }
@@ -343,7 +344,7 @@ function resolveCast(t,h,i,target,r,L,strength,specialty){
  const element=k===1?(i===1?'Eis':'Feuer'):''
  if(k===7&&i){
   for(const a of t.heroes.filter(alive)){
-   if(i===2){a.beat=Math.max(a.beat,6+L);continue}
+   if(i===2){a.beat=Math.max(a.beat,12+L);continue}
    if(!near(h,a,r))continue
    heal(a,(55+15*bonus(h,4))*strength,h)
    restore(a,12+4*bonus(h,4))
@@ -354,22 +355,22 @@ function resolveCast(t,h,i,target,r,L,strength,specialty){
   for(const b of t.buildings)if(b.k<7&&near(h,b,r))b.boost=Math.max(b.boost||0,4+L)
   return
  }
- if(k===2&&i!==1)return companions(t,h,i?5:2,15+L*4,7)
+ if(k===2&&i!==1)return companions(t,h,i?5:2,(i?31:15)+L*4,7)
  if(k===5&&i!==1){
-  for(const a of t.heroes.filter(alive))if(i||near(h,a,r))heal(a,(i?290:110)*strength,h)
-  if(i)companions(t,h,3,18+L*3,5)
+  for(const a of t.heroes.filter(alive))if(i||near(h,a,r))heal(a,(i?500:110)*strength,h)
+  if(i)companions(t,h,3,32+L*3,5)
   return
  }
- if(k===0&&i===2)heal(h,160*strength)
+ if(k===0&&i===2)heal(h,280*strength)
  if(k===3&&i===0)h.armor=4+L
- if(k===3&&i===2)h.guard=5+L
+ if(k===3&&i===2)h.guard=9+L
  const before=h.record.kills
  for(const m of group){
   if(i===1&&[0,1,3,5].includes(k)&&m.resist!=='Eis')m.stun=(1.85+L*.1)*(m.boss?.35:1)
   if(k===4&&i===1){m.poison=5;m.venom=18*blast;m.slow=5;m.poisoner=h.id;m.poisonSource='hero'}
   if(k===2)heal(h,20*strength)
   if(k===6&&i===1){m.silence=3+L;m.aim=null}
-  if(k===6&&i===2)m.stun=(2+.25*L)*(m.boss?.35:1)
+  if(k===6&&i===2)m.stun=(3+.25*L)*(m.boss?.35:1)
   if(k===7)m.slow=2+L
   const factor=k===6&&['healer','mage','summoner'].includes(m.role)?1+.25*specialty:k===8&&m.trait==='Panzer'?1.65:1
   hurt(m,spellDamage(k,i)*blast*factor*ward(m),h,'hero',element)
@@ -382,15 +383,25 @@ export function bossLoot(roll){
  if(roll<.01)return 7
  if(roll<.06)return 6
  if(roll<.2)return roll<.13?4:5
+ if(roll>=.5&&roll<.62)return repairKit
  return roll<.5?Math.min(3,Math.floor((roll-.2)/.075)):null
 }
-function pickups(t,tick){
+function pickups(t,tick,base){
  if(!t.drops.length)return
  t.drops=t.drops.filter(drop=>{
   if(tick>=drop.until)return false
   if(tick<drop.ready)return true
-  const hero=nearest(drop,t.heroes,pickupRadius,a=>alive(a)&&a.hp>0&&a.bag.includes(null)&&t.nav.clear(a,drop))
+  const repair=drop.item===repairKit
+  if(repair&&(!t.hp||t.hp>=base))return true
+  const hero=nearest(drop,t.heroes,pickupRadius,a=>alive(a)&&a.hp>0&&(repair||a.bag.includes(null))&&t.nav.clear(a,drop))
   if(!hero)return true
+  if(repair){
+   const amount=Math.min(base-t.hp,Math.ceil(base*.1))
+   t.hp+=amount
+   fx(t,'pickup',hero,24,'#8aff80',null,hero,{item:repairKit,amount,action:'item'})
+   fx(t,'ring',t.nav.map.end,96,'#8aff80',null,null,{action:'revive'})
+   return false
+  }
   hero.bag[hero.bag.indexOf(null)]=drop.item
   fx(t,'pickup',hero,24,'#ffde79',null,hero,{item:drop.item,action:'item'})
   return false
@@ -398,7 +409,8 @@ function pickups(t,tick){
 }
 export class Battle{
  constructor(config,seats,arena=mapFor){
-  this.c={...config,layout:passLayout};this.map=arena(passLayout,config.land)
+  const layout=layoutId(config.layout)
+  this.c={...config,layout};this.map=arena(layout,config.land)
   this.teams=[];this.tick=0;this.wave=0;this.pause=config.wait;this.remaining=0;this.winners=null
   for(const s of seats){
    const id=config.mode===0?1:config.mode===1?s.slot+1:s.team
@@ -406,7 +418,7 @@ export class Battle{
    if(!t){
     t={id,huntKills:{},competitive:!!config.mode,hp:config.base,castle:0,expansion:0,expansionCD:0,spellCD:0,
      heroes:[],mobs:[],buildings:[],pets:[],drops:[],fx:[],serial:0,crystals:0,tech:tech.map(()=>false),rush:0,ban:0,night:0,portal:0,ward:0,kills:0,breaches:0}
-    const field=arena(passLayout,config.land)
+    const field=arena(layout,config.land)
     t.side=0
     if(config.fog)Object.defineProperty(t,'fog',{value:new Vision(field)})
     Object.defineProperty(t,'signals',{value:new Map()})
@@ -642,8 +654,10 @@ export class Battle{
  }
  reward(t,m){
   t.kills++
-  if(reinforcements[m.skin]?.id==='ballista')fx(t,'ring',m,36,'#ff9944',null,null,{action:'blast'})
-  else fx(t,'blood',m,m.boss?2.3:m.elite?1.5:1)
+  // The victim can be gone before the first client frame that shows it.
+  const death={deathSkin:m.skin,boss:m.boss||undefined}
+  if(reinforcements[m.skin]?.id==='ballista')fx(t,'ring',m,36,'#ff9944',null,null,{action:'blast',...death})
+  else fx(t,'blood',m,m.boss?2.3:m.elite?1.5:1,null,null,null,death)
   if(m.summoned)return
   if(m.boss){
    t.crystals++
@@ -679,8 +693,8 @@ export class Battle{
    h.xp+=share(xp,i)
    while(h.level<maxLevel&&h.xp>=nextXP(h)){
     h.xp-=nextXP(h);h.level++;h.points+=3;h.talents++
-    const skill=skillOrder[h.level-2]
-    if(skill!==undefined){
+    const skill=skillLevels.indexOf(h.level)
+    if(skill!==-1){
      h.skills[skill]=1
      stats(h,t)
     }
@@ -761,6 +775,11 @@ export class Battle{
    h.constructing=++t.serial
    t.buildings.push({...site,id:h.constructing,owner:h.id,time:(site.k>=13?5:3)*100/this.c.speed,level:1,shot:0})
    t.nav.refresh()
+   for(const p of t.pets){
+    if(p.owner!==h.id||p.hp<=0||Math.abs(p.x-site.x)>=41||Math.abs(p.y-site.y)>=41)continue
+    t.swings.delete(p)
+    Object.assign(p,t.nav.place(p,p,q=>Math.max(Math.abs(q.x-site.x),Math.abs(q.y-site.y))>=44))
+   }
    return
   }
   const scan=attackRange(h,t,{boss:true})
@@ -1044,7 +1063,7 @@ export class Battle{
   // Leave room for unlocked towers instead of filling the courtyard with
   // duplicate arrow towers while waiting for the next castle stage.
   const cap=profile.guardRadius&&t.castle<3?t.castle+2:Math.max(4,Math.ceil(profile.max/Math.sqrt(t.heroes.length)))
-  if(t.castle&&!urgent&&i>=13&&budget>=buildings[i][1]){
+  if(t.castle&&!urgent&&courtyardOnly(i)&&budget>=buildings[i][1]){
    // Try every courtyard cell, including narrow corners missed by the tower spiral.
    const map=t.nav.map,center=buildSite(map.end)
    for(let dy=-courtyardRadius;dy<=courtyardRadius;dy+=CELL){
@@ -1147,7 +1166,7 @@ export class Battle{
     }
     this.hero(t,h)
    }
-   pickups(t,this.tick)
+   pickups(t,this.tick,this.c.base)
    for(let i=0;i<existing;i++)this.structure(t,t.buildings[i])
    for(const p of t.pets){
     if(p.hp<=0)continue

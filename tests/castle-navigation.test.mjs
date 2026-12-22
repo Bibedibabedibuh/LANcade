@@ -2,11 +2,11 @@ import {FieldBattle} from './castle-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Battle} from '../app/games/castle/battle.mjs'
-import {blocked,defaults,distance,settings} from '../app/public/castle/rules.js'
+import {blocked,defaults,distance,settings,groundBlock,range} from '../app/public/castle/rules.js'
 import {terrainFor} from '../app/public/castle/terrain.js'
 
 function setup(n=1,config={}){
- const Match=config.layout===defaults.layout?Battle:FieldBattle
+ const Match=settings.layout[1].includes(config.layout)?Battle:FieldBattle
  const b=new Match({...defaults,mode:0,wait:90,...config},Array.from({length:n},(_,slot)=>({id:String(slot),slot,k:0,team:1})))
  const t=b.teams[0]
  return {b,t,nav:t.nav,h:t.heroes[0]}
@@ -14,7 +14,7 @@ function setup(n=1,config={}){
 
 test('Bäume, Fels, Fluss und Burg sperren die tatsächlichen Kacheln in allen sechs Landschaften',()=>{
  const found=new Set()
- for(const layout of [defaults.layout])for(const land of settings.land[1].keys()){
+ for(const layout of settings.layout[1])for(const land of settings.land[1].keys()){
   const {b,nav}=setup(1,{layout,land})
   const {codes,stride}=terrainFor(b.map)
   assert.ok(!nav.free(b.map.end))
@@ -36,7 +36,48 @@ test('Bäume, Fels, Fluss und Burg sperren die tatsächlichen Kacheln in allen s
  }
  assert.deepEqual([...found].sort(),[1,2,7])
 })
-test('Nur Helden können den engen Durchgang zwischen zwei Türmen nutzen',()=>{
+test('Beide neuen Karten behalten Maße, Wegstrecke und getrennte Teamfelder',()=>{
+ const pass=setup(1,{layout:defaults.layout}).b.map
+ const length=line=>line.slice(1).reduce((sum,p,i)=>sum+distance(line[i],p),0)
+ for(const layout of [9,10]){
+  const {b,nav}=setup(2,{layout,mode:1})
+  const [a,z]=b.teams,map=a.nav.map
+  assert.equal(b.c.layout,layout)
+  assert.deepEqual([map.W,map.H],[pass.W,pass.H])
+  assert.deepEqual(map.paths,z.nav.map.paths)
+  assert.notEqual(map.relief,z.nav.map.relief)
+  const [left,right]=map.paths
+  assert.equal(length(left),length(right))
+  assert.ok(Math.abs(length(pass.paths[0])-length(left))<32)
+  const common=length(left.slice(left.findIndex(p=>right.includes(p))))
+  assert.ok(layout===9?common===8*32:common>112*32)
+  assert.equal(map.bridges.length,layout===9?2:1)
+  for(const bridge of map.bridges){
+   assert.ok(nav.free(bridge))
+   assert.match(groundBlock(map,bridge),/Brücke|Wege/)
+   const water={x:bridge.x+(bridge.x>map.W/2?-128:128),y:bridge.y}
+   assert.ok(!nav.free(water)&&nav.free(water,true))
+  }
+  assert.ok(!nav.free(map.shrine))
+  b.finish()
+  assert.equal(b.report.layout,layout)
+ }
+})
+test('Die Brückenköpfe der Klamm und beide Innenkurven des Hains bieten Turmplätze',()=>{
+ const gorge=setup(1,{layout:9}).b.map
+ for(const x of [9,43])for(const y of [51,63])assert.ok(!groundBlock(gorge,{x:x*32,y:y*32}))
+ const {b,t}=setup(1,{layout:10})
+ for(const [x,y] of [[31,51],[21,63]]){
+  const tower={x:x*32,y:y*32,k:0,level:1}
+  assert.ok(!groundBlock(b.map,tower))
+  for(const dy of [-6,6]){
+   const p={x:tower.x,y:(y+dy)*32}
+   assert.ok(distance(p,tower)<range(tower,t))
+   assert.match(groundBlock(b.map,p),/Wege/)
+  }
+ }
+})
+test('Helden können den engen Durchgang zwischen zwei Türmen nutzen',()=>{
  const {nav,t,h}=setup()
  t.buildings.push({x:864,y:736,k:0},{x:928,y:736,k:0})
  nav.refresh()
@@ -50,6 +91,40 @@ test('Nur Helden können den engen Durchgang zwischen zwei Türmen nutzen',()=>{
   assert.equal(h.x,896)
  }
  assert.ok(h.y>=810)
+})
+test('Auch Begleiter passieren gemischte Gebäude, die Gegner bleiben draußen',()=>{
+ for(const k of [0,5,7]){
+  const {nav,t,h}=setup()
+  t.buildings.push({x:864,y:736,k:13},{x:928,y:736,k:1})
+  Object.assign(h,{x:800,y:800})
+  const pet={owner:h.id,k,x:896,y:662,hp:100}
+  t.pets.push(pet)
+  nav.refresh()
+  const goal={x:896,y:816}
+  assert.ok(!nav.clear(pet,goal))
+  for(let i=0;i<30&&pet.y<810;i++){
+   nav.begin()
+   nav.walk(pet,goal,150)
+   assert.equal(pet.x,896)
+  }
+  assert.ok(pet.y>=810)
+ }
+})
+test('Eigene Diener geben den Bauplatz frei, fremde blockieren ihn',()=>{
+ const {b,t,h,nav}=setup(2)
+ const spot={x:864,y:736}
+ Object.assign(h,{x:864,y:778,gold:1000})
+ const p={owner:'1',id:101,k:5,...spot,hp:90,shot:0}
+ t.pets.push(p)
+ const cmd={type:'build',i:0,...spot}
+ assert.match(b.command(h.id,cmd),/Einheit/)
+ p.owner=h.id
+ assert.equal(b.command(h.id,cmd),undefined)
+ b.step()
+ assert.equal(t.buildings.length,1)
+ assert.equal(p.hp,90)
+ assert.ok(nav.free(p))
+ assert.ok(distance(p,spot)>40)
 })
 test('Die breite Brücke ist begehbar, Wasser daneben nur überfliegbar',()=>{
  for(const land of settings.land[1].keys()){
@@ -153,8 +228,8 @@ test('Einheiten belegen freie Plätze bei Beschwörung, Wiederbelebung und Rück
   for(const other of units.slice(i+1))assert.ok(distance(a,other)>=24)
  }
 })
-test('Dichter Verkehr löst sich nach der Furt und der Südrampe auf',()=>{
- for(const layout of [defaults.layout]){
+test('Dichter Verkehr löst sich auf allen Karten nach den Brücken und Rampen auf',()=>{
+ for(const layout of settings.layout[1]){
   const {b,t,h,nav}=setup(1,{layout,gate:1,base:99999})
   h.dead=9000;b.wave=30
   for(let tick=0;tick<3200;tick++){

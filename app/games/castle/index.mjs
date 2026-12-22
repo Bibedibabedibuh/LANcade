@@ -2,12 +2,13 @@ import {advanceReport} from '../../presentation.mjs'
 import {standings} from '../../public/castle/results.js'
 import {Battle} from './battle.mjs'
 import {showDuration} from '../../public/reveal.js'
-import {defaults,valid,heroes,botLevels,defaultBotLevel} from '../../public/castle/rules.js'
+import {defaults,valid,heroes,botLevels,defaultBotLevel,mapLand} from '../../public/castle/rules.js'
 
 export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,host,onChange}){
  const peers=new Map(), seats=[], config={...defaults}
  const audience=new Set(),views=new Map()
  let closed=false
+ let customLand=false
  let battle,botNo=0,round=0,reveal,ending
  const phase=()=>!battle?'setup':reveal?'finished':'running'
  const seat=id=>seats.find(s=>s.id===id)
@@ -137,7 +138,11 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    else if(!admin)return
    else if(m.type==='botLevel'&&a?.bot&&Number.isInteger(m.level)&&m.level>=0&&m.level<botLevels.length)a.botLevel=m.level
    else if(m.type==='team'&&a&&Number.isInteger(m.team)&&m.team>=1&&m.team<=12)a.team=m.team
-   else if(m.type==='set'&&typeof m.key==='string'&&valid(m.key,m.value))config[m.key]=m.value
+   else if(m.type==='set'&&typeof m.key==='string'&&valid(m.key,m.value)){
+    if(m.key==='land')customLand=true
+    if(m.key==='layout'&&!customLand)config.land=mapLand(m.value)
+    config[m.key]=m.value
+   }
    else if(m.type==='bot'&&seats.length<12)add('bot'+(++botNo),'KI '+botNo,true)
    else if(m.type==='remove'&&a?.bot)seats.splice(seats.indexOf(a),1)
    else if(m.type==='start'){

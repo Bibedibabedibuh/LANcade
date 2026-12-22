@@ -135,6 +135,20 @@ test('Gezielte Geschosszauber bezahlen sofort und treffen erst nach dem Flug',()
  }
 })
 
+test('Berserker und Axtwerfer werfen Äxte, Schaden erst bei Ankunft',()=>{
+ for(const wave of [7,17]){
+  const {b,t,h}=setup()
+  b.wave=wave
+  const archer=Object.assign(b.spawn(t,1),{x:h.x+80,y:h.y,shot:0})
+  h.guard=0
+  const hp=h.hp
+  b.monster(t,archer)
+  assert.equal(t.missiles[0]?.view.projectile,'axe')
+  assert.equal(h.hp,hp)
+  for(let i=0;i<10;i++)advanceMissiles(t)
+  assert.ok(h.hp<hp)
+ }
+})
 test('Der letzte gegnerische Schuss erreicht die Burg vor dem Wellenende, auch nach Tod des Schützen',()=>{
  const {b,t,h,mob}=setup()
  b.pause=0;b.wave=b.c.waves

@@ -9,7 +9,8 @@ export function createAssignments(entries,choices,storageKey='castle.symbols.v1'
   if(version!=='CC1'||pairs.length>entries.length)throw Error('Kein gültiger Castle-Carnage-Code.')
   const map=new Map()
   for(const pair of pairs){
-   const [id,image]=pair.split('=').map(Number)
+   const [old,image]=pair.split('=').map(Number)
+   const id=({86:210,1040:117,12:2,209:214})[old]??old
    if(!/^\d{1,4}=\d{1,4}$/.test(pair)||!defaults.includes(id)||!valid.has(image)||map.has(id)||image===id)
     throw Error('Unbekannte oder ungültige Zuordnung.')
    map.set(id,image)
@@ -52,7 +53,7 @@ export function mountEditor(root,entries,choices,model,onChange,close){
  const matches=(query,...values)=>query.trim().toLowerCase().split(/\s+/).every(q=>values.join(' ').toLowerCase().includes(q))
  function icon({x,y,cols,rows,sheet}){
   return '<i aria-hidden="true" class="'+sheet+'" style="background-size:'+cols*100+'% '+rows*100+
-   '%;background-position:'+x*100/(cols-1)+'% '+y*100/Math.max(1,rows-1)+'%"></i>'
+   '%;background-position:'+x*100/Math.max(1,cols-1)+'% '+y*100/Math.max(1,rows-1)+'%"></i>'
  }
  root.innerHTML=`
  <div class="book">
@@ -61,7 +62,7 @@ export function mountEditor(root,entries,choices,model,onChange,close){
     <button id="reset">Zurücksetzen</button>`+(close?'<button class="mint" id="done">Fertig</button>':'')+`</div>
   </header>
   <div class="filters"><input type="search" id="query" placeholder="Name, Klasse oder Nummer suchen" aria-label="Zuordnung suchen">
-   <select id="group" aria-label="Bereich"><option value="">Alle Bereiche</option><option value="crests">Neue Motive</option>`+groups.map(g=>'<option>'+g+'</option>').join('')+`</select>
+   <select id="group" aria-label="Bereich"><option value="">Alle Bereiche</option><option value="crests">Neue Motive</option><option value="commands">Befehle und Sternenregen</option><option value="warrior">Kriegerporträt</option>`+groups.map(g=>'<option>'+g+'</option>').join('')+`</select>
    <button id="zoom" aria-pressed="false" title="Symbole doppelt so groß anzeigen">2×</button>
    <button id="changed" aria-pressed="false"></button><output id="count"></output></div>
   <div id="list"></div>
@@ -72,7 +73,7 @@ export function mountEditor(root,entries,choices,model,onChange,close){
   <div class="compare"><div id="before"></div><span>→</span><div id="after"></div></div>
   <div class="filters"><input type="search" id="find" placeholder="Motiv, Belegung oder Nummer" aria-label="Ersatz suchen">
    <select id="pool" aria-label="Bildquelle"><option value="">Alle Motive</option><option value="free">Nur freie</option><option value="used">Belegte</option>
-   <option value="crests">Neue Motive</option><option value="symbols">Galerie</option><option value="portrait">Grundset</option><option value="goods-hd">Verbrauchsgüter</option></select>
+   <option value="crests">Neue Motive</option><option value="commands">Befehle und Sternenregen</option><option value="warrior">Kriegerporträt</option><option value="symbols">Galerie</option><option value="portrait">Grundset</option><option value="goods-hd">Verbrauchsgüter</option></select>
    <button id="original">Standardmotiv</button></div>
   <div id="options"></div>
   <footer><span id="conflict" role="status"></span><button class="mint" id="apply">Zuweisen</button></footer>

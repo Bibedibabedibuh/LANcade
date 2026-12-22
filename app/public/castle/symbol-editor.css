@@ -29,6 +29,8 @@ section+section{margin-top:22px}
 i{display:block;flex:none;width:46px;height:38px;image-rendering:pixelated;box-shadow:0 0 0 1px #b59764,0 3px 6px #0308166b}
 .portrait{background-image:var(--portraits,url(art/portrait.png))}
 .symbols{background-image:url(art/symbols.png)}
+.commands{background-image:url(art/commands.png)}
+.warrior{background-image:url(art/warrior.png);aspect-ratio:1}
 .crests{background-image:url(art/crests.png)}
 .goods-hd{background-image:url(art/goods-hd.png);image-rendering:auto}
 footer,output,p{color:var(--dim)}

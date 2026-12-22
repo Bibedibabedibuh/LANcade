@@ -1,3 +1,4 @@
+import {daylight} from './daylight.js'
 import {waveTicks} from './rules.js'
 export const weatherTypes=['rain','snow','mist','embers','dust','ash']
 const mod=(n,d)=>((n%d)+d)%d
@@ -13,8 +14,9 @@ export function forecast(land,wave){
 }
 function front(view){
  const {land,wait}=view.config,{tick,wave}=view.state
- const phase=wave>1?Math.max(0,Math.min(1,(tick-wait*10-(wave-1)*waveTicks)/32)):1
- return [forecast(land,wave-1),forecast(land,wave),phase*phase*(3-2*phase)]
+ const elapsed=wave>1?tick-wait*10-(wave-1)*waveTicks:tick
+ const phase=Math.max(0,Math.min(1,elapsed/50))
+ return [wave>1?forecast(land,wave-1):{kind:'clear',strength:0},forecast(land,wave),phase*phase*(3-2*phase)]
 }
 function random(seed){
  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -29,33 +31,55 @@ function stamp(key,w,h,paint){
  }
  return sprites.get(key)
 }
-// Quantised overlapping lobes, with a two-pixel dither along the palette steps.
-function bank(kind){
- return stamp(kind,152,80,c=>{
-  const rng=random(81),lobes=Array.from({length:15},(_,j)=>[27+j*7,30+rng()*20,12+rng()*15])
-  const color={shadow:'#111937',mist:'#c6cff5',dust:'#f0bc78',ash:'#896078'}[kind]
-  c.fillStyle=color
-  for(let y=0;y<80;y++)for(let x=0;x<152;x++){
-   let f=0
-   for(const [u,v,r] of lobes)f=Math.max(f,1-((x-u)**2+(y-v)**2)/(r*r))
-   if(f<=0)continue
-   c.globalAlpha=Math.floor(6*f+((x+y)%2)*.5)/6
-   c.fillRect(x,y,1,1)
+// Periodic, layered value noise. Both edges share their samples so the cloud
+// banks can drift over the entire map without seams or repeating puff outlines.
+function bank(kind,depth){
+ return stamp(kind+depth,256,256,c=>{
+  const rng=random(8421+depth*207)
+  const field=new Float32Array(256*256)
+  const smooth=t=>t*t*(3-2*t)
+  for(let n=4;n<=128;n*=2){
+   const grid=Float32Array.from({length:n*n},rng),weight=(4/n)**.79
+   for(let y=0;y<256;y++){
+    const v=y*n/256,j=Math.floor(v),t=smooth(v-j)
+    for(let x=0;x<256;x++){
+     const u=x*n/256,i=Math.floor(u),s=smooth(u-i)
+     const at=row=>grid[row*n+i]*(1-s)+grid[row*n+(i+1)%n]*s
+     field[y*256+x]+=(at(j)*(1-t)+at((j+1)%n)*t-.5)*weight
+    }
+   }
   }
+  const pixels=c.createImageData(256,256)
+  const color={shadow:[18,23,43],mist:[198,211,228],night:[89,120,176],dust:[231,178,99],ash:[158,141,148]}[kind]
+  for(const [i,n] of field.entries()){
+   const value=Math.min(1,Math.max(0,(n+.13)*1.6))
+   const shade=.77+.23*value
+   const j=i*4
+   for(let k=0;k<3;k++)pixels.data[j+k]=color[k]*shade
+   pixels.data[j+3]=Math.round(20*smooth(value))*12
+  }
+  c.putImageData(pixels,0,0)
  })
+}
+function drift(c,view,t,kind,depth,alpha){
+ if(alpha<.001)return
+ const {left,top,w,h}=view
+ const size=depth?912:1296,high=depth?536:820
+ const x=mod(t*(depth?31:13)-left*(depth?1.16:1.04),size)-size
+ const y=mod(t*(depth?6:3)-top*(depth?1.16:1.04),high)-high
+ const img=bank(kind,depth)
+ c.globalAlpha=alpha
+ const startX=Math.floor(left+x),startY=Math.floor(top+y)
+ for(let j=startY;j<top+h;j+=high)for(let i=startX;i<left+w;i+=size)c.drawImage(img,i,j,size,high)
 }
 export function clouds(c,view,now){
  const [a,b,u]=front(view)
- const t=now*.001
- c.save();c.imageSmoothingEnabled=false
- c.globalAlpha=.05+.13*(a.strength*(1-u)+b.strength*u)
- const img=bank('shadow')
- for(let row=-1;row<=Math.ceil(view.map.H/500);row++){
-  const y=Math.round(row*500+Math.sin(row*17+t*.09)*68)
-  if(y>view.top+view.h||y+480<view.top)continue
-  const x=Math.round(mod(row*477+t*(19+row%3*3),1290))
-  for(let i=x-1290;i<view.left+view.w;i+=1290)if(i+912>view.left)c.drawImage(img,i,y,912,480)
- }
+ const night=(255-daylight(view.state.tick)[0])/137
+ c.save()
+ c.imageSmoothingEnabled=false
+ const opacity=.06+.14*(a.strength*(1-u)+b.strength*u)
+ drift(c,view,now*.001,'shadow',0,opacity*(1-.45*night))
+ drift(c,view,now*.001,'shadow',1,opacity*.65)
  c.restore()
 }
 const patterns={
@@ -94,12 +118,11 @@ function layer(c,v,t,{kind,strength},alpha){
  const rain=kind==='rain',snow=kind==='snow',fire=kind==='embers',sand=kind==='dust',mist=kind==='mist'
  const opacity=alpha*strength
  if(mist||sand||kind==='ash'){
-  const img=bank(kind)
-  c.globalAlpha=opacity*(mist?.22:.12)
-  for(let j=0;j<Math.ceil(h/175)+1;j++){
-   const row=j+Math.floor(top/175),y=Math.floor(row*175+Math.sin(row*13+t*.45)*33)-86
-   for(let x=Math.floor(left+mod(row*349+t*(sand?105:26)-left,820))-820;x<left+w;x+=820)
-    c.drawImage(img,x,y,608,mist?160:80)
+  const night=(255-daylight(v.state.tick)[0])/137
+  for(const depth of [0,1]){
+   const amount=opacity*(depth?.23:.32)
+   drift(c,v,t,kind,depth,amount*(1-night))
+   drift(c,v,t,'night',depth,amount*night)
   }
  }
  const count=mist?52:fire?110:225

@@ -193,6 +193,14 @@ export function impactFlash(c,type,x,y,u,reduced=false){
  return true
 }
 export function missile(c,{sprite:type,x,y,angle,u},projectile){
+ if(type==='axe'){
+  c.save()
+  c.translate(Math.round(x),Math.round(y))
+  c.rotate(angle+Math.round(u*16)*Math.PI/4)
+  c.drawImage(art.axe,0,0,32,32,-13,-13,26,26)
+  c.restore()
+  return
+ }
  const color=lights[projectile]
  if(color){
   const r=(projectile==='meteor'?46:28)*(1+.12*Math.sin(u*Math.PI))

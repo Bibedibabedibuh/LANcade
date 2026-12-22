@@ -143,14 +143,15 @@ test('Baustellen erzeugen Holz-, Nagel- und Abschlussklänge nur bei Zustandswec
 test('Nur eine Mine pro Held, auch während Anreise, Bau und Upgrade',()=>{
  const {b,t,h}=team()
  t.castle=2
- Object.assign(h,{x:288,y:778,gold:5000})
- assert.equal(b.command('a',build(270,7)),undefined)
+ Object.assign(h,{x:736,y:778,gold:5000})
+ assert.match(b.command('a',build(270,7)),/Burghof/)
+ assert.equal(b.command('a',build(736,7)),undefined)
  assert.match(b.command('a',{...build(840,7),append:true}),/eine Goldmine/)
  assert.equal(h.gold,4820)
  b.step()
  assert.equal(t.buildings.length,1)
  assert.match(b.command('a',build(840,7)),/eine Goldmine/)
- assert.equal(b.command('b',build(840,7)),undefined)
+ assert.equal(b.command('b',build(1248,7)),undefined)
  for(let i=0;i<32;i++)b.step()
  const mine=t.buildings[0],cmd={type:'upgrade',b:mine.id}
  assert.equal(mine.owner,'a')
@@ -172,7 +173,7 @@ test('Nur eine Mine pro Held, auch während Anreise, Bau und Upgrade',()=>{
  assert.equal(h.gold,before-1880)
  assert.match(b.command('a',cmd),/Voll/)
  b.command('a',{type:'sell',b:mine.id})
- assert.equal(b.command('a',build(270,7)),undefined)
+ assert.equal(b.command('a',build(736,7)),undefined)
 })
 test('Persönliche Förderung zahlt jede Sekunde, pausiert im Tod und behält Bruchteile',()=>{
  const {b,t,h}=team(),mine={level:1,owner:h.id,k:7}

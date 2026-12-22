@@ -1,5 +1,5 @@
 import {drawSymbol,goodsSymbol} from './symbol-catalog.js'
-import {skillSymbol} from './symbols.js'
+import {skillSymbol,commandSymbols} from './symbols.js'
 import {reinforcements,bossName} from './reinforcements.js'
 import {illuminate} from './daylight.js'
 import {landmark} from './landmarks.js'
@@ -9,10 +9,10 @@ import {flightPosition} from './projectiles.js'
 import {flightHeight,mobSize,enemyRange,petReach} from './units.js'
 import {halo,supportAura,regenerationSources,regenerationLight,fireMark,rangeMark,explosionLight,burst} from './indicators.js'
 import {attackCue} from './combat.js'
-import {spellCapacity,upgradeSeconds,castleStages,shopRadius,heroColor,range,mapFor,blocked,distance,radius,buildings,castRange,roles,mapName} from './rules.js'
+import {spellCapacity,upgradeSeconds,castleStages,shopRadius,heroColor,range,mapFor,blocked,distance,radius,buildings,castRange,roles,mapTitle} from './rules.js'
 import {Motion,towerMotion,missile,impactFlash} from './motion.js'
 import {tileLayer} from './tiles.js'
-import {CELL,buildSite,attackRange,inCourtyard,courtyardRadius} from './rules.js'
+import {courtyardOnly,repairKit,CELL,buildSite,attackRange,inCourtyard,courtyardRadius} from './rules.js'
 import {updateAlerts,outline,fortFire,drawSignals,siegeWarning} from './feedback.js'
 import {heroSize,unitSize,same,boxHitsHero,portalPosition,healthColor} from './selection.js'
 import {gate,overview,portalsClosed} from './overview.js'
@@ -85,14 +85,14 @@ function terrain(map,land){
 }
 let cached
 function background(config,map){
- const key=config.land
+ const key=config.layout+'/'+config.land
  if(cached?.key!==key)cached={key,draw:terrain(map,config.land)}
  return cached.draw
 }
 export function preview(canvas,config,current,closed=false,destroyed=false,level=3){
  const map=current??mapFor(config.layout,config.land)
  canvas.toggleAttribute('data-route',!!map.roads)
- overview(canvas,map,background(config,map),biome(config.land),mapName,closed,destroyed,level)
+ overview(canvas,map,background(config,map),biome(config.land),mapTitle(config.layout),closed,destroyed,level)
 }
 export function heroName(a,profile=globalThis.parent?.PARTY){
  if(!profile||a.bot||a.id!==profile.id)return a.name
@@ -266,7 +266,7 @@ export class Field{
    if(f.type==='blood'||f.type==='bones'){
     const bones=f.type==='bones',owner=f.owner!=null&&t.heroes.find(h=>h.id===f.owner)
     const fallen=bones?previous.get(f.actor)??{row:7}:previous.get(f.victim)
-    this.stains.push({...f,r:(fallen?.hero?heroSize:f.r*mobSize)/46,start:this.time,fallen,tint:owner&&heroColor(owner)})
+    this.stains.push({...f,gore:!bones&&f.deathSkin!=null?this.config.gore||0:0,r:(fallen?.hero?heroSize:f.r*mobSize)/46,start:this.time,fallen,tint:owner&&heroColor(owner)})
     if(this.stains.length>145)this.stains.shift()
    }else{
     const track=this.motion.tracks.get(f.actor)??previous.get(f.actor)
@@ -291,7 +291,7 @@ export class Field{
     continue
    }
    const key=row*256+col,p={x:x+CELL/2,y:y+CELL/2}
-   if(mode.i>=13&&!inCourtyard(this.map,p)){
+   if(courtyardOnly(mode.i)&&!inCourtyard(this.map,p)){
     c.fillStyle='#100c1e55';c.fillRect(x,y,CELL,CELL)
     continue
    }
@@ -334,10 +334,10 @@ export class Field{
   this.terrain(c,this,()=>{
    this.drawStains(c,now)
    if(!this.reduced.matches)clouds(c,this,now)
+   illuminate(c,this.state.tick)
    if(mode?.type!=='build')this.grid(c,t,mode,hero)
   },false,t.castle,t.buildings,this.closed,t.heroes.length===1?colors.get(t.heroes[0].id):null,this.reduced.matches?0:now,!t.hp)
-  // Grade the land, water and scenery before drawing targeting overlays and units.
-  illuminate(c,this.state.tick)
+
   if(mode?.type==='build')this.grid(c,t,mode,hero)
   for(const [id,p] of this.arrivals){
    const age=now-p.start
@@ -352,7 +352,7 @@ export class Field{
    rangeMark(c,x,y,radius,'jade')
    outline(c,x,y-17,82,86,'#75ff60',this.scale)
   }
-  if(t.hp&&mode?.type==='build'&&mode.i>=13)rangeMark(c,end.x,end.y,courtyardRadius,'gold')
+  if(t.hp&&mode?.type==='build'&&courtyardOnly(mode.i))rangeMark(c,end.x,end.y,courtyardRadius,'gold')
   if(!t.hp)smoulder(c,end,this.reduced.matches?0:now)
   else fortFire(c,end,t.hp,this.config.base,this.reduced.matches?0:now)
   if(selected?.kind==='castle'||mode?.type==='build')outline(c,end.x,end.y-40,170,158,selected?.kind==='castle'?'#75ff60':'#f1e2b3',this.scale)
@@ -412,14 +412,14 @@ export class Field{
    c.fillStyle='#160c05';c.fillRect(-18,-15,36,30)
    c.fillStyle=ink;c.fillRect(-17,-14,34,28)
    c.imageSmoothingEnabled=true
-   drawSymbol(c,art,goodsSymbol(item),-16,-13,32,26)
+   drawSymbol(c,art,item===repairKit?commandSymbols.build:goodsSymbol(item),-16,-13,32,26)
    c.restore()
   }
   const route=orderRoute(hero,t)
   if(same(selected,'heroes',hero.id)&&route.length){
    c.save()
    c.setLineDash([6,6])
-   path(c,[hero,...route],2,'#fff1a1bd')
+   path(c,[hero,...route],2,heroColor(hero))
    c.restore()
   }
   for(const [i,p] of route.entries()){
@@ -427,7 +427,7 @@ export class Field{
     c.globalAlpha=.48;structure(c,art.structures,this.theme,p.k,p.x,p.y,70,false,false,colors.get(hero.id));c.globalAlpha=1
     c.strokeStyle=heroColor(hero);c.lineWidth=2;c.strokeRect(p.x-32,p.y-32,64,64)
    }else if(!same(selected,'heroes',hero.id))continue
-   const tint=p.attack?'#ff8b79':'#ffed97'
+   const tint=heroColor(hero)
    oval(c,p.x,p.y,12,tint,.7,2)
    label(c,i+1,p.x,p.y-15,tint,15)
   }

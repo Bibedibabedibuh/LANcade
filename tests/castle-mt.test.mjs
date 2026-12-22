@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Battle,bossLoot,advanceMissiles} from '../app/games/castle/battle.mjs'
-import {defaults,heroes,skillValue,groundBlock,CELL,skillOrder,talentLock,waveFor,waveTicks,spellSource,spellCapacity,relicStart} from '../app/public/castle/rules.js'
+import {defaults,settings,heroes,skillValue,groundBlock,CELL,skillOrder,talentLock,waveFor,waveTicks,spellSource,spellCapacity,relicStart} from '../app/public/castle/rules.js'
 import {regenerationSources} from '../app/public/castle/indicators.js'
 import {portalsClosed} from '../app/public/castle/overview.js'
 
@@ -255,9 +255,25 @@ test('Vorschau aller 54 Fähigkeiten vergleicht echte Effekte pro Rang',()=>{
 })
 
 test('Bossbeute · genau 1 % Seelenstein und je Boss höchstens eine Zugabe',()=>{
- const counts=Array(9).fill(0)
- for(let i=0;i<10000;i++)counts[bossLoot((i+.5)/10000)??8]++
- assert.deepEqual(counts,[750,750,750,750,700,700,500,100,5000])
+ const counts=Array(10).fill(0)
+ for(let i=0;i<10000;i++){
+  const item=bossLoot((i+.5)/10000)
+  counts[item==='repair'?9:item??8]++
+ }
+ assert.deepEqual(counts,[750,750,750,750,700,700,500,100,3800,1200])
+})
+test('Reparaturwerkzeug wird bei Schäden automatisch verbraucht, auch ohne Inventarplatz',()=>{
+ const b=start({},[1]),t=b.teams[0],h=t.heroes[0]
+ h.bag.fill(1)
+ b.reward(t,{x:h.x,y:h.y,boss:true,loot:'repair'})
+ for(let i=0;i<7;i++)b.step()
+ assert.equal(t.drops.length,1)
+ t.hp-=80
+ b.step()
+ assert.equal(t.hp,b.c.base)
+ assert.equal(t.drops.length,0)
+ assert.ok(t.fx.some(f=>f.type==='pickup'&&f.amount===80))
+ assert.deepEqual(h.bag,Array(6).fill(1))
 })
 test('Bossbeute liegt sichtbar am Boden, volle Taschen und tote Helden überspringen, nur einmal einsammeln',()=>{
  const b=start({},[1,3,7]),t=b.teams[0],[a,z,d]=t.heroes
@@ -283,7 +299,7 @@ test('Bossbeute liegt sichtbar am Boden, volle Taschen und tote Helden überspri
 })
 
 test('Gegnerleben steigt mit der Startbesetzung, unabhängig von Tod und KI',()=>{
- for(const layout of [defaults.layout]){
+ for(const layout of settings.layout[1]){
   const hp=[0,0,0,0]
   for(let size=1;size<=12;size++){
    const battle=start({layout},Array(size).fill(0)),t=battle.teams[0]

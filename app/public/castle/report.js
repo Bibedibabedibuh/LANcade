@@ -1,5 +1,5 @@
 import {spriteRow} from './motion.js'
-import {heroes,heroColor,settings,mapName} from './rules.js'
+import {heroes,heroColor,settings,mapTitle} from './rules.js'
 import {standings,titles} from './results.js'
 import {ceremony,bonus} from '../ceremony.js'
 
@@ -85,7 +85,7 @@ export function report(r,room,slot,send,play,soundtrack){
  const {entries,players,awards,round,mode}=r
  const members=key=>players.filter(p=>p.key===key)
  const name=row=>mode===2?'Burg '+row.team:members(row.key)[0].name
- view.root.querySelector('.lc-kicker').textContent='Castle Carnage · '+mapName
+ view.root.querySelector('.lc-kicker').textContent='Castle Carnage · '+mapTitle(r.layout)
  view.update({count:entries.length,timing:r,host:room.host,send,round,
   awards:awards.map(a=>({...a,id:a.key,name:a.title,result:num(a.value),recipient:players.find(p=>p.slot===a.slot).name})),
   meta:[settings.mode[1][mode],r.endless?'Endlos':'','Welle '+r.wave,clock(r.tick),r.early?'Vorzeitig beendet':''].filter(Boolean).join(' · '),

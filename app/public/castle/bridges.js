@@ -26,32 +26,62 @@ export function crossings(map,grid){
  return spans
 }
 
-function timber(a,b,len){
- const end=Math.min(a,len-1-a),side=Math.abs(b),row=a%8
- if(end<11){
-  // Two capstones and a darker recessed joint at each end.
-  const joint=(b+48)%16
-  if(end===0||end===10||joint===0||side>=39)return '#33231a'
-  if(end===1||joint===1)return '#ccac7e'
-  if(end===9||joint===15)return '#604737'
-  return (a*3+b*7)%13===0?'#ab8661':'#917254'
+const grain=(x,y)=>((Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(x*y,83492791))>>>8)&255
+const wood=['#2c190f','#482819','#60351d','#74411e','#844b22','#975c2c','#ab7036','#bd864c','#d49b5b','#e9b977']
+const iron=['#191519','#332f32','#534b46','#7b7364','#aca58c','#e4d7ae']
+const stone=['#2c2019','#453128','#634c40','#826855','#987d62','#b49a7e','#d1b38c','#efd4a8']
+function timber(a,b,len,width=40){
+ const end=Math.min(a,len-1-a),side=Math.min(b+width,width-1-b),x=b+width
+ const n=grain(x,a),line=Math.floor(a/10)
+ // Recessed stone piers and square iron-capped oak posts at the landings
+ // and along both rails. Sunlight hits the north-west faces.
+ const spacing=(len-21)/Math.max(1,Math.round((len-21)/48))
+ const post=Math.round(Math.abs(a-10-Math.round((a-10)/spacing)*spacing))
+ if(side<15&&post<8){
+  const u=side-7,v=Math.max(Math.abs(u),post)
+  if(v===7)return stone[0]
+  if(v>=5)return stone[v===6?2:4+(n>>7)]
+  if(v===4)return iron[1]
+  if(v===3)return iron[(a<12||u<0)?5:2]
+  return iron[v===0?5:3+(n>>7)]
  }
- if(side>=34){
-  if(side>=39||side===34)return '#2b170a'
-  if(side===35)return '#d49047'
-  return side===38?'#48220c':'#793a12'
+ if(end<13){
+  const q=(x+(end<6?7:0))%15,v=end<6?end:end-7
+  if(end===6||end===12||q===0||side<1)return stone[0]
+  if(v===0||q===1)return stone[5+(n>>7)]
+  if(v===5||q===14)return stone[1+(n>>7)]
+  return stone[3+((grain(x-q,end-v)>>7)+(n>215))]
  }
- if(side>=28&&side<=30&&row>=2&&row<=4)return row===4?'#442710':'#f1d197'
- if(row===0)return '#321a0a'
- if(row===1)return '#df9245'
- if(row===7)return '#592908'
- return (b*7+a*13+333)%31<5?'#784010':a%24<8?'#994d18':'#a45c1c'
+ if(side<11){
+  if(side===0||side===10)return wood[0]
+  if(side===2||side===8)return wood[side===2?8:2]
+  if(post<10)return iron[post===9?1:3]
+  return wood[(side<8?4:1)+(grain(Math.floor(a/5),side)>>6)]
+ }
+ // Split, staggered planking with knots, worn centres, nail heads and
+ // darker occlusion next to the trusses. The grain continues across tiles.
+ const v=(a+7)%10,q=(x+line*29)%74
+ if(v===0||q===0)return wood[0]
+ if(v===9||q===73)return wood[1]
+ if((side===15||side===16||q===4||q===69)&&(v===3||v===4))return iron[v===3?4:0]
+ const knot=(q-35)**2+(v-5)**2*5
+ if(knot<11)return wood[2]
+ const streak=grain(Math.floor(q/9),a)
+ const lit=(v===1?2:0)+(side>24&&side<width*.82?1:0)
+ const shade=(side<14?2:0)+(knot<28?1:0)
+ return wood[Math.min(9,Math.max(1,3+(grain(line,x-q)>>7)+(streak>>7)+(n>215?1:0)+lit-shade))]
 }
 
 export function bridgeTiles(map,grid){
  const cells=new Map()
- if(map.bridge){
-  const {x,y,halfWidth:w,halfLength:h}=map.bridge
+ if(map.bridges?.length){
+  for(const bridge of map.bridges)deckTiles(cells,bridge,grid.cols)
+  return cells
+ }
+ return roadBridges(map,grid,cells)
+}
+
+function deckTiles(cells,{x,y,halfWidth:w,halfLength:h},cols){
   for(let row=Math.floor((y-h)/SIZE);row<(y+h)/SIZE;row++)for(let col=Math.floor((x-w)/SIZE);col<(x+w)/SIZE;col++){
    const cv=document.createElement('canvas')
    cv.width=cv.height=SIZE
@@ -59,16 +89,14 @@ export function bridgeTiles(map,grid){
    for(let j=0;j<SIZE;j++)for(let i=0;i<SIZE;i++){
     const a=row*SIZE+j-y+h,b=col*SIZE+i-x
     if(a<0||a>=2*h||b< -w||b>=w)continue
-    const side=Math.min(b+w,w-1-b)
-    const across=side<13?39-side:b%24
-    ctx.fillStyle=timber(a,across,2*h)
-    if(side>12&&a>10&&a<2*h-11&&((b+96+Math.floor(a/8)*24)%56===0))ctx.fillStyle='#522d14'
+    ctx.fillStyle=timber(a,b,2*h,w)
     ctx.fillRect(i,j,1,1)
    }
-   cells.set(row*grid.cols+col,ctx)
+   cells.set(row*cols+col,ctx)
   }
-  return cells
- }
+}
+
+function roadBridges(map,grid,cells){
  for(const points of crossings(map,grid)){
   const start=points[0],end=points.at(-1),dx=end.x-start.x,dy=end.y-start.y
   const length=Math.hypot(dx,dy),u=dx/length,v=dy/length

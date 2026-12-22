@@ -15,12 +15,14 @@ test('Alle drei Modi, sechs Landschaften und sichere Einstellungen',()=>{
  assert.equal(new Battle(defaults,seats).teams.length,12)
  assert.deepEqual(start(12,{mode:2}).teams.map(t=>t.heroes.length),[4,4,4])
  assert.equal(settings.land[1].length,6)
- for(const [key,value] of Object.entries(defaults).filter(([k])=>k!=='layout'))assert.ok(valid(key,value))
+ for(const [key,value] of Object.entries(defaults))assert.ok(valid(key,value))
  for(const v of [-1,NaN,null,1.3,1e6,'2'])assert.ok(!valid('difficulty',v))
  assert.equal(valid('__proto__',1),false)
- assert.equal(settings.layout,undefined)
+ assert.deepEqual(settings.layout[1],[8,9,10])
+ for(const id of settings.layout[1])assert.ok(valid('layout',id))
+ assert.ok(!valid('layout',11))
  assert.equal(defaults.layout,8)
- for(let i=0;i<=8;i++){
+ for(let i=0;i<8;i++){
   assert.equal(valid('layout',i),false)
   assert.deepEqual(mapFor(i).paths,mapFor(8).paths)
   const map=mapFor(i)
@@ -92,7 +94,7 @@ test('Belohnungen, Aufstieg, Lebenskristalle und 10 Sekunden Wiederbelebung',()=
 })
 test('Fähigkeiten, Beschwörungen, Mana und Abklingzeit',()=>{
  const b=start(6),t=b.teams[0]
- while(t.heroes.some(h=>h.level<6))b.reward(t,{})
+ while(t.heroes.some(h=>h.level<15))b.reward(t,{})
  for(const h of t.heroes){
   for(let i=0;i<3;i++){
    h.mp=100
