@@ -1,4 +1,4 @@
-// Playwright + Chrome. Exercise all 20 registered rooms, including the first
+// Playwright + Chrome. Exercise all 21 registered rooms, including the first
 // Jetoni training screen and invitations from games without a local QR button.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
@@ -28,7 +28,8 @@ async function run(){
   await host.fill('#nick','Mika')
   await host.click('#saveName')
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(e=>e.dataset.game))
-  assert.equal(new Set(ids).size,20)
+  assert.equal(new Set(ids).size,21)
+  assert.ok(ids.includes('motocross'))
   for(const id of ids){
     await host.click('[data-game='+id+'] .enter')
     await host.waitForSelector('#game iframe')

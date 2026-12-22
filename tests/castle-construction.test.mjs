@@ -109,7 +109,7 @@ test('Der Held läuft auch zu entfernten Bauplätzen und beginnt erst bei Ankunf
 test('Abbruch und Tod erstatten nur die offenen Aufträge und geben die Plätze frei',()=>{
  for(const type of ['stop','move','attack','death','recall']){
   const {b,t,h}=team()
-  t.castle=2
+  t.castle=2;t.stone=8
   b.command('a',build(850))
   assert.equal(b.command('a',build(800,15)),undefined)
   for(let i=0;i<10;i++)b.step()
@@ -121,6 +121,7 @@ test('Abbruch und Tod erstatten nur die offenen Aufträge und geben die Plätze 
   assert.equal(h.buildQueue.length,0)
   assert.equal(h.gold,460)
   assert.equal(h.constructing,null)
+  assert.equal(t.stone,8)
   assert.equal(b.command('b',build(800,15)),undefined)
   assert.equal(t.buildings.length,0)
  }

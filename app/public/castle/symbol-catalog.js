@@ -34,7 +34,7 @@ for(const [key,name] of Object.entries({build:'Bauen',plan:'Ausbauplan',shop:'Sh
  add(commandSymbols[key],'Befehle',name)
 for(const k of [9,10,11,12])add(auraSymbols[k],'Auren',buildings[k][0],['Heilung','Schutz','Angriff','Mana'][k-9],buildings[k][2])
 add(auraSymbols.shrine,'Auren','Heilungsschrein','Heilung')
-for(const [key,name] of Object.entries({castle:'Schloss',horde:'Horde',gold:'Gold',crystal:'Lebenskristall',ruin:'Schloss zerstört'}))
+for(const [key,name] of Object.entries({castle:'Schloss',horde:'Horde',gold:'Gold',stone:'Stein',crystal:'Lebenskristall',ruin:'Schloss zerstört'}))
  add(resourceSymbols[key],'Status',name)
 
 // Omit the three identical original frames and the incomplete or corrupt tiles.

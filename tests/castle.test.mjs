@@ -56,7 +56,7 @@ test('Turmbau, Eigentum, 50 % Verkauf und Mindestabstand',()=>{
 })
 test('Gemeinsame Forschung, Akademie, Händler und sechs Inventarplätze',()=>{
  const b=new FieldBattle({...defaults,mode:0,wait:90},seats.slice(0,2)),t=b.teams[0],h=t.heroes[0]
- h.gold=t.heroes[1].gold=5000
+ h.gold=t.heroes[1].gold=5000;t.stone=35
  t.castle=4
  const cmd=(type,i,building)=>b.command('h1',{type,i,b:building})
  for(const [i,x,y] of [[13,850,740],[14,750,740],[15,935,800]])assert.equal(b.command(h.id,{type:'build',i,x,y}),undefined)
@@ -71,11 +71,12 @@ test('Gemeinsame Forschung, Akademie, Händler und sechs Inventarplätze',()=>{
  const shop=t.buildings[2]
  b.command('h1',{type:'move',x:shop.x,y:shop.y})
  run(b,55)
+ t.heroes[1].level=26
  for(let i=0;i<6;i++)cmd('buy',i,3)
  assert.ok(cmd('buy',6,3))
  cmd('item',2)
  assert.equal(t.heroes[1].haste,15)
- assert.equal(goods.length,9);assert.equal(buildings.length,17)
+ assert.equal(goods.length,9);assert.equal(buildings.length,18)
 })
 test('Belohnungen, Aufstieg, Lebenskristalle und 10 Sekunden Wiederbelebung',()=>{
  const b=start(3,{wait:90}),t=b.teams[0],[h,a,d]=t.heroes
@@ -141,7 +142,7 @@ test('Jede Schlachtfeldoption hat eine Erklärung, KI-Stufen steuern Reaktion un
   const h=t.heroes[0]
   assert.equal(h.gold+[...t.buildings,...h.buildQueue].reduce((n,a)=>n+a.paid,0),460)
   // Cover fortifications and research independently of bounty from wave three.
-  h.gold=3000
+  h.gold=3000;t.stone=150
  }
  run(b,2300)
  assert.deepEqual(b.teams.map(t=>t.tech[3]),[false,false,true])

@@ -160,7 +160,7 @@ export function towerMotion(c,img,b,size,track,now,theme=0,tint){
   if(i<6)effect(c,k===9?7:10,i,x+Math.sin(phase*.35)*size*.14,y-size*.58,size*.66)
  }
 }
-const lights={flamingBolt:'#ff7b12',ice:'#50dfff',lightning:'#718aff',venom:'#9fef2c',fire:'#ff6a17',death:'#b152ff',
+export const lights={flamingBolt:'#ff7b12',ice:'#50dfff',lightning:'#718aff',venom:'#9fef2c',fire:'#ff6a17',death:'#b152ff',
  magic:'#57baff',heal:'#53ff93',meteor:'#ff5815',star:'#ffe067',volley:'#aaff48'}
 // Draw only at the server-confirmed impact, independently of the shooter.
 export function impactFlash(c,type,x,y,u,reduced=false){
@@ -204,8 +204,8 @@ export function missile(c,{sprite:type,x,y,angle,u},projectile){
  const color=lights[projectile]
  if(color){
   const r=(projectile==='meteor'?46:28)*(1+.12*Math.sin(u*Math.PI))
-  halo(c,x-10*Math.cos(angle),y-10*Math.sin(angle),r*.78,color,.37)
-  halo(c,x,y,r,color,.88)
+  halo(c,x-10*Math.cos(angle),y-10*Math.sin(angle),r*.78,color,.27)
+  halo(c,x,y,r,color,.63)
  }
  const {dir,flip}=direction(angle)
  if(type===6){

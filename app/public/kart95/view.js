@@ -198,6 +198,44 @@ function sign(c,type,tick){
   }
 }
 
+// Keep the pack image immutable across races. Patch a private copy only
+// after the first change, before the minimap is scaled or mirrored.
+const mapFloors=new WeakMap()
+function mapFloor(road,img){
+  const {art,broken,blockStages,panelState}=road
+  let cache=mapFloors.get(road)
+  if(!cache){
+    if(!broken.length&&!panelState?.includes('0'))return img
+    const ctx=canvas(img.naturalWidth,img.naturalHeight)
+    ctx.drawImage(img,0,0)
+    cache={ctx,stages:[],panels:art.drops.filter(d=>d[2])}
+    mapFloors.set(road,cache)
+  }
+  const {ctx,stages,panels}=cache
+  if(broken.length&&art.blockArt){
+    const tiles=artImage(art.blockArt)
+    if(tiles.naturalWidth)for(let i=0;i<broken.length;i++){
+      const index=broken[i],stage=blockStages[i]
+      if(stages[i]===stage)continue
+      ctx.drawImage(tiles,(stage-1)*8,0,8,8,(index&127)*8,(index>>7)*8,8,8)
+      stages[i]=stage
+    }
+  }
+  if(panelState!==cache.panelState&&art.panelArt){
+    const used=artImage(art.panelArt)
+    if(used.naturalWidth){
+      for(const [i,[col,row]] of panels.entries()){
+        if(panelState[i]===(cache.panelState?.[i]??'1'))continue
+        const x=(col-1)*8,y=(row-1)*8
+        if(panelState[i]==='1')ctx.drawImage(img,x,y,16,16,x,y,16,16)
+        else ctx.drawImage(used,art.panelStyles[i]*16,0,16,16,x,y,16,16)
+      }
+      cache.panelState=panelState
+    }
+  }
+  return ctx.canvas
+}
+
 export function mapView(c,road,players=[],focus){
   c.canvas.pendingRoad=road
   c.clearRect(0,0,c.canvas.width,c.canvas.height)
@@ -206,7 +244,7 @@ export function mapView(c,road,players=[],focus){
   const img=artImage(road.art.ground)
   if(img.naturalWidth){
     c.save();c.scale(1,road.mirror?-1:1)
-    c.drawImage(img,-204.8,-204.8,409.6,409.6)
+    c.drawImage(mapFloor(road,img),-204.8,-204.8,409.6,409.6)
     c.restore()
   }else if(!players.length){
     img.addEventListener('load',()=>{if(c.canvas.pendingRoad===road)mapView(c,road)},{once:true})
@@ -429,7 +467,8 @@ export function view(el,road,enabled){
     if(sheet?.naturalWidth)for(const [i,o] of obstacles.entries()){
       const mole=state.moles?.[i]
       if(mole&&mole.state<2)continue
-      project(mole?{...o,lift:mole.z*.4/256}:o,'obstacle')
+      const moving=mole||state.castle?.[i]
+      project(moving?{...o,lift:moving.z*.4/256}:o,'obstacle')
     }
     for(let i=0;i<state.available.length;i++)if(state.available[i]==='1'&&(!drops[i].box||!paintPanels))project(drops[i],'drop')
     for(const o of state.objects)project(o,'hazard')
@@ -523,19 +562,20 @@ export function view(el,road,enabled){
           c.resetTransform()
           if(lakitu?.naturalWidth&&top!=null&&top> -32){
             const left=Math.round(u-31*px),y=Math.round(v+(top-100)*px),size=Math.round(px*32)
-            if(top> -27){
-              const tip=Math.round(u-px)
-              c.fillStyle='#eee'
-              c.fillRect(tip,y+Math.round(px*5),Math.max(1,Math.round(px*.5)),Math.round(px*22))
-            }
+            // The rod tile already contains the upper part of the line.
+            // Extend that same pixel column through row 31 of the OBJ.
             c.drawImage(lakitu,0,0,32,32,left,y,size,size)
+            const tip=left+Math.round(30*size/32)
+            const start=y+Math.round(4*size/32)
+            const width=Math.max(1,left+Math.round(31*size/32)-tip)
+            c.drawImage(lakitu,30,4,1,1,tip,start,width,y+size-start)
           }
           if(splash>=0&&lavaArt?.naturalWidth){
             c.drawImage(lavaArt,32*splash,0,32,40,Math.round(u-16*px),Math.round(v-31*px),Math.round(px*32),Math.round(px*40))
           }
           c.restore()
           if(hidden){c.restore();continue}
-          if(hoist){
+          if(hoist||p.exitLift!=null){
             if(partial||drop){
               // Hide the sinking half of the kart behind the surface.
               c.beginPath();c.rect(-3,-8,6,8);c.clip()
@@ -582,7 +622,7 @@ export function view(el,road,enabled){
           }
           c.beginPath();c.rect(-5,-10,10,10);c.clip()
           c.translate(0,depth*2.7)
-        }else if(!hoist)oval(c,0,0,1.51,.35,'#0c092a99')
+        }else if(!hoist&&p.exitLift==null)oval(c,0,0,1.51,.35,'#0c092a99')
         if(p.horn){
           const r=(25-p.horn)*.46
           c.strokeStyle='#ffeb69';c.lineWidth=.25;c.beginPath();c.ellipse(0,0,r,r*.36,0,0,Math.PI*2);c.stroke()
@@ -601,7 +641,7 @@ export function view(el,road,enabled){
         }
         const feather=p===focus&&p.featherView
         const lift=feather?Math.min(feather[0]*.0912,Math.max(0,v/scale-2.85)):
-          p.rampZ?p.rampZ*.4/256:p.water||p.waterExit?p.waterZ*.4/256:p.hopping||p.feather?p.hopZ*.4/256:
+          p.rampZ?p.rampZ*.4/256:p.water||p.waterExit?p.waterZ*.4/256:p.hopping||p.feather||p.skipV!=null?p.hopZ*.4/256:
           (p.launch?1.9:.86)*Math.sin(Math.PI*(p.air||0)/(p.launch?35:19))
         c.translate(0,-lift-(p.rescue&&!rescue?2*Math.sin(p.rescue/65*Math.PI):0))
         c.scale(.066,.066)
@@ -631,7 +671,7 @@ export function view(el,road,enabled){
             c.restore()
           }
         }
-        if(p.shield&&Math.floor(time/80)%2)c.globalAlpha*=.68
+        if(p.shield&&p.shield!==p.rescueShield&&Math.floor(time/80)%2)c.globalAlpha*=.68
         if(p.rocket){c.rotate(-.78);c.drawImage(icon(13),-34,-39,65,65)}
         else{
           // Quantise only the final sprite rectangle. A fractional rotation or

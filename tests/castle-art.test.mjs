@@ -63,7 +63,7 @@ test('Jede Fähigkeit, Forschung und Ausrüstung hat ein eigenes gültiges Bild'
  }
  assert.equal(new Set(ids).size,ids.length)
  const selected=library.map(([id])=>id)
- for(const id of ids)assert.ok(Number.isInteger(id)&&((id>=0&&id<196)||[208,210,211,212,214].includes(id)||selected.includes(id)),String(id))
+ for(const id of ids)assert.ok(Number.isInteger(id)&&((id>=0&&id<196)||[208,209,210,211,212,214].includes(id)||selected.includes(id)),String(id))
  for(const id of selected){
   assert.ok(ids.includes(id)||id===1040&&choices.some(c=>c.id===1040))
   if(id!==1040)assert.ok(symbolUses.get(id)?.length)
@@ -75,7 +75,7 @@ test('Jede Fähigkeit, Forschung und Ausrüstung hat ein eigenes gültiges Bild'
 test('Symbolauswahl erlaubt freie Zuordnung, Tausch, Rücknahme und geprüfte Übertragung',()=>{
  const model=createAssignments(entries,choices,'test-castle-symbols')
  assert.equal(new Set(choices.map(c=>c.id)).size,225)
- assert.equal(new Set(entries.map(e=>e.id)).size,122)
+ assert.equal(new Set(entries.map(e=>e.id)).size,127)
  for(const {id} of entries)assert.ok(choices.some(c=>c.id===id))
  model.reset()
  model.assign(1043,0)

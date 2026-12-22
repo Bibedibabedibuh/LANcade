@@ -703,6 +703,9 @@ export function generate(r){
       // the third target byte. High bits can mark branch properties.
       const pace=sectors.map(t=>t[2]&3)
       track.navigation={zones,anchors,angles,pace}
+      // $80:8962 checks the sign bit before adopting an airborne sector.
+      const flyover=sectors.flatMap((t,j)=>t[2]&128?[j]:[])
+      if(flyover.length)track.navigation.flyover=flyover
     }
     pack.cups.at(-1).tracks.push(track)
   }

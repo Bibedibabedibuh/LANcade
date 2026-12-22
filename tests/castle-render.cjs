@@ -30,9 +30,9 @@ async function run(){
  await roster.locator('.nativeFace').first().waitFor()
  const book=a.locator('#symbolHost')
  await a.locator('#editSymbols').click()
- assert.equal(await book.locator('[data-slot]').count(),122)
+ assert.equal(await book.locator('[data-slot]').count(),127)
  await book.locator('#group').selectOption('crests')
- assert.equal(await book.locator('[data-slot] .crests').count(),38)
+ assert.equal(await book.locator('[data-slot] .crests').count(),39)
  await book.locator('#group').selectOption('Auren')
  assert.equal(await book.locator('[data-slot] .crests').count(),5)
  await book.locator('#group').selectOption('')
@@ -45,7 +45,7 @@ async function run(){
  await book.locator('#pool').selectOption('crests')
  assert.equal(await book.locator('[data-pick]').count(),40)
  await book.locator('#pool').selectOption('free')
- assert.equal(await book.locator('[data-pick]').count(),103)
+ assert.equal(await book.locator('[data-pick]').count(),98)
  await book.locator('[data-pick="0"]').click()
  await book.locator('#apply').click()
  assert.match(await shield.innerText(),/P000/)
@@ -80,8 +80,8 @@ async function run(){
   c.fillStyle='#426324';c.fillRect(0,0,960,600)
   const changes=[]
   const colors=['#63bdff','#ff5555','#69ef83','#ffcd57']
-  for(let k=0;k<17;k++){
-   const x=k%8*120+60,y=k===16?545:Math.floor(k/8)*120+95
+  for(let k=0;k<18;k++){
+   const x=k%8*120+60,y=k>=16?545:Math.floor(k/8)*120+95
    castShadow(c,art.structures,k*128,0,128,x,y-80,100)
    structure(c,art.structures,0,k,x,y,100,false,false,colors[k%4])
    const tiles=colors.slice(0,2).map(t=>playerTile(art.structures,k*128,0,128,128,t).toDataURL())
@@ -105,7 +105,7 @@ async function run(){
   return {changes,dots,shot:cv.toDataURL().split(',')[1]}
  })
  require('node:fs').writeFileSync('shots/castle-render.png',Buffer.from(shot,'base64'))
- assert.deepEqual(changes,Array(18).fill(true))
+ assert.deepEqual(changes,Array(19).fill(true))
  assert.ok(dots<4,'Raster im Burgfundament · '+dots)
  const sample=await roster.evaluate(async()=>{
   const {mapFor}=await import('./rules.js')
@@ -399,7 +399,11 @@ async function run(){
  await a.locator('#battlePause').waitFor({state:'hidden'})
  const mini=a.locator('#mini')
  await mini.evaluate(el=>{
-  const ctx=el.getContext('2d'),rect=ctx.strokeRect
+  const ctx=el.getContext('2d'),rect=ctx.strokeRect,line=ctx.lineTo
+  ctx.lineTo=function(...args){
+   if(this.strokeStyle==='#ffffff')el.camera=args
+   return line.apply(this,args)
+  }
   ctx.strokeRect=function(...args){
    if(this.strokeStyle==='#ffffff')el.camera=args
    return rect.apply(this,args)

@@ -83,8 +83,21 @@ for(const [row,key] of fxNames.entries()){
  for(let i=0;i<img.n;i++)stamp(effects,img,i,i*72+(72-img.w)/2,row*72+(72-img.h)/2)
 }
 save('effects',effects)
-const palette=(r,g,b)=>[r,g,b]
-const colors=[[73,192,255],[255,197,54],[105,238,58],[215,105,242],[255,92,28],[99,248,213]]
+// Retain the native stone, thatch, bone and team-colour ramps. Only
+// the spell reservoir and the light it casts use an elemental palette.
+const frost=[[12,28,44],[16,44,68],[24,64,96],[28,92,128],[44,124,164],[64,156,196],[108,192,220],[156,224,240],[212,244,252]]
+const arcane=[[32,16,44],[56,28,72],[72,40,96],[96,48,128],[120,64,160],[148,84,184],[176,116,208],[204,160,232],[232,208,248]]
+function basin(r,g,b,x,y){
+  if(x>37&&x<85&&y>31&&y<75&&r>g*2&&r>b*2)return frost[Math.min(8,Math.floor(r/24))]
+  return [r,g,b]
+}
+function enchant(ramp){
+ return (r,g,b,x,y)=>{
+  if(g>r*1.35&&g>b*1.5)return ramp[Math.min(7,Math.floor((g-36)/22))]
+  if(y<39&&x>39&&x<75&&r>g*2&&r>b*2)return ramp[Math.min(8,Math.floor(r/24))]
+  return [r,g,b]
+ }
+}
 const shade=(color,amount=1)=>(r,g,b)=>{
  const v=(Math.max(r,g,b)+Math.min(r,g,b))/320
  return [r,g,b].map((c,k)=>c*(1-amount)+amount*color[k]*v)
@@ -134,26 +147,15 @@ for(let theme=0;theme<4;theme++){
  }
  for(const [k,id] of sites.entries()){
   const a=building(id),x=k*128,y=theme*256
-  const color=({2:0,3:1,4:2,5:3,8:5,12:0})[k]
-  const recolor=color==null?palette:(r,g,b)=>Math.max(r,g,b)-Math.min(r,g,b)>41?shade(colors[color])(r,g,b):[r,g,b]
+  const recolor=k===2?enchant(frost):k===5?enchant(arcane):k===12?basin:null
   stamp(towers,a,0,x+6,y+10,116,116,recolor)
   stamp(towers,a,1,x+6,y+138,116,116)
   if(k===1||k===6){
    stamp(towers,a,0,x+6,1024+theme*128+10,116,116)
    stamp(towers,mounts[k],2,x+20,y+1,88,88)
   }
-  if(color!=null){
-   const gem=ref(k===8?'o/eyeofkil':'f/bolt')
-   stamp(towers,gem,0,x+40,y+1,48,48,k===8?null:shade(colors[color]))
-  }
-  if(k===11){
-   const flag=['..kkkkkkkkkkkkk','..gwrrrrrrrddk','..gwrrrrrdddk','..gwrryyrrddk','..gwryyyyrdddk','..gwrryyrrddk','..gwrrrdddk','..gwddddkk','..gwkkkk']
-   for(let j=0;j<21;j++)for(const [i,s] of [...(flag[j]||'..gw')].entries()){
-    const color=({k:[28,12,8],g:[140,76,12],w:[255,216,108],r:[201,12,0],d:[108,4,0],y:[255,187,12]})[s]
-    if(color)for(let dy=0;dy<3;dy++)for(let dx=0;dx<3;dx++)towers.data.set([...color,255],4*((y+j*3+dy)*towers.width+x+45+i*3+dx))
-   }
-  }
-  if(k===12)stamp(towers,ref('f/phoon'),2,x+35,y+41,60,60,shade(colors[0],.85))
+  // Elemental fittings and flags are drawn onto the finished tiles in art.js.
+  if(k===12)stamp(towers,ref('f/phoon'),2,x+35,y+41,60,60,(r,g,b)=>frost[Math.min(8,Math.floor((g-28)/21))])
  }
  for(const [k,id] of ['h/thall','h/keep','h/castle','h/castle','f/gate'].entries()){
   const x=k*160,y=theme*160

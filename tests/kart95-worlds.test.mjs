@@ -943,3 +943,39 @@ test('Twelve 200 cc karts complete all mirrored courses and time out in every ar
     }else assert.ok(r.players.every(p=>p.finish&&p.lap===1),r.road.name)
   }
 })
+test('Crossing back over the stripe during a shallow skip or Lakitu carry restores the balance only',()=>{
+  for(const mirror of [false,true])for(const [track,turn,tick] of [[6,RIGHT,297],[25,LEFT,260]]){
+    const r=makeRace([{id:0,driver:1,profile:driverClass[1],online:true}],{track,mode:'trial',cc:1,laps:5,mirror,enabled:0,driftTurbo:false})
+    const p=r.players[0]
+    while(r.tick< -1)step(r,new Map())
+    for(let t=0;t<=tick;t++){
+      const steer=mirror?(turn===LEFT?RIGHT:LEFT):turn
+      const keys=GAS|(t>=10?steer:0)|([81,167,213,268].includes(t)?DRIFT:0)
+      step(r,new Map([[0,{keys}]]))
+      if(t===tick-1)assert.equal(p.linePass,-1)
+    }
+    if(track===6)assert.equal(p.rescue,117)
+    else assert.equal(p.water,-1)
+    assert.equal(p.linePass,0)
+    assert.equal(p.lap,0)
+    assert.deepEqual(p.splits,[])
+    assert.equal(p.finish,null)
+  }
+})
+test('Ghost Valley 2 bump overrides a hop while the wheels are still down',()=>{
+  for(const mirror of [false,true])for(const driver of [2,6]){
+    const r=makeRace([{id:0,driver,profile:driverClass[driver],online:true}],{track:6,mode:'trial',cc:1,laps:5,mirror,enabled:0,driftTurbo:false})
+    const p=r.players[0]
+    while(r.tick< -1)step(r,new Map())
+    const arc=[1,103,179,229,253,251,223,169,89,0]
+    for(let t=0;t<232;t++){
+      const keys=GAS|(t>=14?(mirror?RIGHT:LEFT):0)|([77,155,221].includes(t)?DRIFT:0)
+      step(r,new Map([[0,{keys}]]))
+      if(t>=222){
+        assert.equal(p.hopZ,arc[t-222])
+        assert.equal(p.skipV??0,t===231?0:128-26*(t-222))
+        assert.equal(p.air,0)
+      }
+    }
+  }
+})

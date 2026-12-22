@@ -3,7 +3,7 @@ import {profiles} from './voices.js'
 import {deathSamples} from './deaths.js'
 export const attacks=['sword','fireball','dethcoil','sword','bowfire','spell','thunder','spell','catapult']
 export const towers=['bowfire','catapult','slow','thunder','touchdrk','fireball','bowfire']
-export const selection=['lumbmill','foundry','wzrdtowr','inventor','alchemst','wzrdtowr','aviary','mine','eye-of-killrog','hchant','smith','stables','wzrdtowr','smith','wzrdtowr','shipbell','wzrdtowr']
+export const selection=['lumbmill','foundry','wzrdtowr','inventor','alchemst','wzrdtowr','aviary','mine','eye-of-killrog','hchant','smith','stables','wzrdtowr','smith','wzrdtowr','shipbell','wzrdtowr','mine']
 export const spells=[
  ['sword','punch','exorcism'],['fireball','icestorm','flamshld'],['raise-dead','dethcoil','decay'],
  ['blodlust','thunder','unhlyarm'],['bowfire','runes','icestorm'],['heal','slow','holyvisn'],

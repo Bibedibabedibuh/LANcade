@@ -81,15 +81,26 @@ export function bridgeTiles(map,grid){
  return roadBridges(map,grid,cells)
 }
 
+// A solid sloping stone apron, one half-tile from rail to waterline.
+function abutment(a,b,w){
+ const side=b<0?-b-w-1:b-w,course=Math.floor(side/5)
+ const v=side%5,u=(a+course*8)%17
+ const shade=(b>0?1:0)+course
+ if(side===15||v===4||u===0)return stone[0]
+ if(v===0||u===1)return stone[Math.max(1,6-shade)]
+ return stone[Math.max(1,4-shade+(grain(a,side)>>7))]
+}
 function deckTiles(cells,{x,y,halfWidth:w,halfLength:h},cols){
-  for(let row=Math.floor((y-h)/SIZE);row<(y+h)/SIZE;row++)for(let col=Math.floor((x-w)/SIZE);col<(x+w)/SIZE;col++){
+  for(let row=Math.floor((y-h)/SIZE);row<(y+h)/SIZE;row++)for(let col=Math.floor((x-w-16)/SIZE);col<(x+w+16)/SIZE;col++){
    const cv=document.createElement('canvas')
    cv.width=cv.height=SIZE
    const ctx=cv.getContext('2d')
    for(let j=0;j<SIZE;j++)for(let i=0;i<SIZE;i++){
     const a=row*SIZE+j-y+h,b=col*SIZE+i-x
-    if(a<0||a>=2*h||b< -w||b>=w)continue
-    ctx.fillStyle=timber(a,b,2*h,w)
+    if(a<0||a>=2*h||b< -w-16||b>=w+16)continue
+    const flank=b< -w||b>=w
+    if(flank&&Math.min(a,2*h-1-a)<12+Math.abs(b)-w)continue
+    ctx.fillStyle=flank?abutment(a,b,w):timber(a,b,2*h,w)
     ctx.fillRect(i,j,1,1)
    }
    cells.set(row*cols+col,ctx)

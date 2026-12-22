@@ -1,13 +1,40 @@
-import {turnUnit,unit,mapBearing,reflectWall} from './physics.js'
+import {turnUnit,unit,scale,mapBearing,reflectWall} from './physics.js'
 
 const raw=value=>Math.round((512+value/.4)*256)/256
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
+
+// Top-left cloud OBJ at ground level, in driver selection order.
+const cloudY=[40,39,38,42,39,40,39,40]
+export const cloudAnchor=driver=>cloudY[driver]??40
+
+// $80:CD9C. The entry OBJ is built from the incoming speed and
+// material. Theme 0 has a separate eight-field plank cycle ($1062).
+const plank=[0,0,1,2,2,1,0,0]
+const roadLift=[
+  [0,1,0,1,0,1,0,1],[3,3,3,3,3,3,3,3],
+  [0,1,1,3,1,1,0,0],[0,1,2,2,1,0,1,0],[0,-1,0,-1,0,-1,0,-1]
+]
+const surfaceLift=[0,1,2,0,3,3,3,0,2,0,3,2,2,2,4,4]
+export function approachLift(p,theme){
+  const speed=Math.floor(p.v/scale+1e-8)
+  const tile=p.material??64
+  if(theme===0){
+    if(speed<256)return 0
+    if(p.plankPhase)p.plankPhase=(p.plankPhase+1)&7
+    else if(tile===66)p.plankPhase=1
+    else return roadLift[0][(p.guideClock+1)&7]
+    return plank[p.plankPhase]
+  }
+  if(speed<128||tile<64||tile>=128)return 0
+  return roadLift[surfaceLift[(tile&31)>>1]][(p.guideClock+1)&7]
+}
 
 // 16-pixel navigation cells. Unassigned cells keep the last valid zone.
 // The consoles' coordinates are unmirrored, including the fractional remainder.
 export function navigation(road,nav){
   if(!nav)return
   const grid=atob(nav.zones),flip=road.mirror?-1:1
+  const flyover=new Set(nav.flyover)
   if(nav.angles){
     const bytes=atob(nav.angles)
     const angles=Int16Array.from({length:4096},(_,i)=>bytes.charCodeAt(i)|bytes.charCodeAt(i+1)<<8)
@@ -15,7 +42,10 @@ export function navigation(road,nav){
       const x=Math.floor(raw(p.x)/16),y=Math.floor(raw(p.y*flip)/16)
       if(x<0||y<0||x>=64||y>=64)return
       const cell=y*64+x
-      if((grid.charCodeAt(cell)&127)!==127)return angles[cell]
+      const index=grid.charCodeAt(cell)&127
+      // An airborne rival crossing a different stretch of road keeps
+      // aiming at its own zone's anchor, just as on an unmapped cell.
+      if(index!==127&&!(p.cpuStart&&p.rampZ&&flyover.has(index)))return angles[cell]
       // Off the mapped route the console aims at the previous zone's target.
       const target=nav.anchors[p.zone]
       // $80:B0B1 calls the integer octant lookup $81:F638 here.
@@ -36,7 +66,7 @@ export function navigation(road,nav){
       // A ramp can pass over a remote part of the course. Retain the
       // approach zone until the flight reaches a neighbouring section.
       const distance=Math.abs(index-p.zone)
-      if(p.rampZ&&Math.min(distance,nav.anchors.length-distance)>3)return
+      if(p.rampZ&&(nav.flyover?flyover.has(index):Math.min(distance,nav.anchors.length-distance)>3))return
       p.zone=index
     }
   }
@@ -77,7 +107,7 @@ export function planRecovery(p,road,tile){
   // A wall on the final displacement reflects the incoming vector before
   // Lakitu starts lifting. Keep both the initial kick and the damped steps.
   let rebound
-  if(lava&&steps===1&&road.surface((x-512)*.4,(y-513)*.4*flip)>=128){
+  if((lava||abyss)&&steps===1&&road.surface((x-512)*.4,(y-513)*.4*flip)>=128){
     const hit={dx:p.dx,dy:p.dy,v:0,mirror:road.mirror}
     const vertical=road.surface((x-512)*.4,p.y-.4*flip)>=128
     const horizontal=road.surface(p.x,(y-513)*.4*flip)>=128
@@ -101,10 +131,11 @@ export function planRecovery(p,road,tile){
   // guide can take its place. It moves two scanlines per field.
   const warning=p.warning
   const exitDelay=warning?Math.max(0,Math.floor((warning.y+warning.vy+warning.ay+4096)/512)):0
-  // At exactly eight remaining steps the measured side-wall and
-  // end-wall cases differ. The exact branch in the ROM is still open.
-  const late=steps>8||steps===8&&Math.abs(p.dx)<Math.abs(p.dy)
-  const wait=abyss?60:tile===34?61:lava?(late?80:76):111+exitDelay
+  // At eight remaining steps only the measured X reflection missed
+  // the first lift window. Damped vector lengths lose the wall axis.
+  const late=steps>8||steps===8&&p.verticalRecoil
+  // A CPU lava fall starts directly at transport height on the next field.
+  const wait=abyss?60:tile===34?61:lava?(p.cpuStart?1:late?80:76):111+exitDelay
   const height=abyss?48:7
   const duration=wait+travel+height*2+1
   target.dir=p.dir+flip*rotation*turnUnit
@@ -116,9 +147,9 @@ export function planRecovery(p,road,tile){
   return {x,y,tx,ty,steps,rebound,dx:p.dx,dy:p.dy,dir:p.dir,rotation,flip,across,negative,travel,wait,height,duration,target,water:tile===34,lava,abyss}
 }
 
-export function moveRecovery(p){
+export function moveRecovery(p,remaining=p.rescue){
   const f=p.fall
-  const tick=f.duration+1-p.rescue
+  const tick=f.duration+1-remaining
   if(tick<f.steps){
     const hit=f.rebound
     const incoming=!hit||tick===1?f:tick===2?hit:{dx:hit.recoilX,dy:hit.recoilY}
@@ -152,6 +183,7 @@ function heightAt(f,tick){
 // cloud slows down during approach, then follows the hoist. After
 // release it rises independently of the kart, one scanline per tick.
 export function rescueSprites(p,delay=0){
+  if(delay===1&&p.exitLift!=null)return {top:p.exitTop-p.exitLift,shift:p.exitLift,splash:-1}
   if(p.lakituExit)return {top:Math.min(p.exitTop??40,p.lakituExit-33+delay),splash:-1}
   const f=p.fall
   if(!f?.duration)return {top:p.water>0&&!p.warning?Math.min(32,p.water-184-delay-(p.waterDelay||0)):null,splash:-1}
@@ -160,8 +192,8 @@ export function rescueSprites(p,delay=0){
   // drop is a screen offset, independent of the stored 1/256 height.
   const shift=Math.floor(heightAt(f,tick-1)*33/8)
   if(f.abyss){
-    if(tick<=f.wait)return {top:null,splash:-1,shift:-4*clamp(tick,0,15),drop:true,hidden:tick>=15}
-    return {top:40-shift,splash:-1,shift,hidden:shift>=134}
+    if(tick<=f.wait)return {top:null,splash:-1,shift:tick===0?f.entryLift||0:-4*clamp(tick,0,15),drop:true,hidden:tick>=15}
+    return {top:cloudAnchor(p.driver)-shift,splash:-1,shift,hidden:shift>=134}
   }
   if(f.water){
     const submerged=tick<=f.wait-27

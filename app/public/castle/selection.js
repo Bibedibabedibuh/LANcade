@@ -23,31 +23,49 @@ export function resolve(ref,team,map){
 function hitDistance(pos,size,p){
  return ((p.x-pos.x)/(.48*size))**2+((p.y-pos.y+.31*size)/(.56*size))**2
 }
-export function boxHitsHero(hero,poses,{origin,end}){
- const pos=poses.get(hero.id)??hero
+export function boxHitsHero(hero,poses,{origin,end},depth){
+ let pos=poses.get(hero.id)??hero
+ if(depth){
+  pos=depth.project(pos.x,pos.y)
+  origin=depth.project(origin.x,origin.y)
+  end=depth.project(end.x,end.y)
+ }
+ const extent=heroSize*(depth?pos.k:1)
  const clamp=(v,a,b)=>Math.max(Math.min(a,b),Math.min(v,Math.max(a,b)))
- return hitDistance(pos,heroSize,{
+ return hitDistance(pos,extent,{
   x:clamp(pos.x,origin.x,end.x),
-  y:clamp(pos.y-.31*heroSize,origin.y,end.y)
+  y:clamp(pos.y-.31*extent,origin.y,end.y)
  })<=1
 }
 
 // Hit test from foreground to background, using interpolated screen poses.
-export function pick(team,map,p,poses){
+export function pick(team,map,p,poses,depth){
+ const mouse=depth?.project(p.x,p.y)
+ // Invert the sprite's billboard at its foot, independently of the slope
+ // below its roof, banner or head.
+ const local=pos=>{
+  if(!depth)return p
+  const projected=depth.project(pos.x,pos.y)
+  return {x:pos.x+(mouse.x-projected.x)/projected.k,y:pos.y+(mouse.y-projected.y)/projected.k}
+ }
  for(const kind of ['heroes','mobs','pets','buildings']){
   let target,best=Infinity
   for(const a of team[kind]){
    if(a.hidden)continue
    const pos=poses?.get(a.id)??a
    const size=kind==='buildings'?70:Math.max(30,pos.size??unitSize(a,kind==='heroes'?0:1))
-   const d=hitDistance(pos,size,p)
+   const d=hitDistance(pos,size,local(pos))
    if(d<=1&&d<best){best=d;target=a}
   }
   if(target)return {kind,id:target.id}
  }
- if(map.shrine&&Math.abs(p.x-map.shrine.x)<=41&&Math.abs(p.y-map.shrine.y+17)<=43)return {kind:'shrine',id:0}
- if(Math.abs(p.x-map.end.x)<85&&p.y>=map.end.y-122&&p.y<=map.end.y+42)return {kind:'castle',id:0}
- const id=map.paths.findIndex((line,i)=>distance(p,portalPosition(map,line[0]))<62&&visiblePortal(team,map,i))
+ const shrine=map.shrine&&local(map.shrine),keep=local(map.end)
+ if(shrine&&Math.abs(shrine.x-map.shrine.x)<=41&&Math.abs(shrine.y-map.shrine.y+17)<=43)return {kind:'shrine',id:0}
+ if(Math.abs(keep.x-map.end.x)<85&&keep.y>=map.end.y-122&&keep.y<=map.end.y+42)return {kind:'castle',id:0}
+ const id=map.paths.findIndex((line,i)=>{
+  const portal=visiblePortal(team,map,i)
+  return portal&&distance(local(portal),portal)<62
+ })
  if(id!==-1)return {kind:'portal',id}
  return null
 }
@@ -57,7 +75,7 @@ export function context(ref,active,team,map){
  const target=resolve(ref,team,map)
  if(ref?.kind==='mobs')return 'attack'
  if(ref?.kind==='heroes'&&target)return target.dead?'revive':'follow'
- if(ref?.kind==='buildings'&&target.k>=13)return 'service'
+ if(ref?.kind==='buildings'&&target.k>=13&&target.k<=16)return 'service'
  return 'move'
 }
 

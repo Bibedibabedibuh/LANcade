@@ -112,7 +112,7 @@ function neighbors(r,p,view){
   const flip=p.mirror?-1:1,idx=p.n-1
   const phase=(r.tick+1-(idx?3:0))&(r.views.length===2?7:3)
   if(!phase){
-    view.origin=[pixel(p.x),pixel(p.y*flip)]
+    view.origin=[pixel(p.camera?.[4]??p.x),pixel((p.camera?.[5]??p.y)*flip)]
     const at=view.list.indexOf(p.n)
     view.front=r.players[view.list[at+1]-1]
     view.back=r.players[view.list[at-1]-1]
@@ -172,7 +172,9 @@ export function rivalAttacks(r){
   // retained while flattened must not advance the attack generator.
   const speed=Math.floor(leader.inSpeed/scale+1e-8)
   const a=decide(s,{...near,rank:leader.rank,lap:leader.linePass,speed,
-    flags:leader.rescue||leader.water||leader.waterExit?32:0},()=>{
+    // $1010 bit 5 marks rescue. A skip or swim sets bit 11 and
+    // keeps the attack timer running, including the first zero speed.
+    flags:leader.rescue?32:0},()=>{
       draw(r.itemRandom)
       return r.itemRandom.seed
     })
@@ -191,6 +193,7 @@ export function rivalAttacks(r){
 }
 
 export function moveHazard(r,o,p){
+  if(o.lostAtEdge){o.life=0;return}
   const flip=r.road.mirror?-1:1
   const pos=x=>Math.round((512+x/.4)*256)
   const angle=Math.round((p.inHeading*flip+Math.PI/2)/turnUnit)
@@ -207,6 +210,19 @@ export function moveHazard(r,o,p){
     o.previousX=(((x&-256)+(o.px&255)+offset.dx)/256-512)*.4
     o.previousY=(((y&-256)+(o.py&255)+offset.dy)/256-512)*.4*flip
     o.viewLift=0
+  }
+  // $80:F3B6 positions both throws and drops behind the kart before
+  // testing the ground. A ramp can carry the owner over a lava gap.
+  const ground=o.carry&&o.age<4&&o.flight==null?r.road.surface(o.previousX,o.previousY-flip*.4):null
+  if(ground===32||ground===36){
+    o.x=o.previousX;o.y=o.previousY
+    o.px=pos(o.x);o.py=pos(o.y*flip)
+    o.z=o.flight=0;o.vz=128;o.armed--
+    o.lostAtEdge=true
+    o.age++
+    const positions=r.rivals.positions??=[]
+    positions[o.slot]=[o.px,o.py]
+    return
   }
   advanceHazard(o,{x,y,z:p.inLift||0,angle,zone:p.zone||0},
     r.road.art.navigation.anchors,337+r.tick)

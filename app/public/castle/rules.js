@@ -30,11 +30,11 @@ export const settings={
  waves:['Wellen',[1,3,5,10,15,20,25,30,40,50,60,80,100,0],30,
   '30 Wellen dauern rund 25 Minuten plus Restkampf. Alle fünf Sekunden kommt eine geschlossene Gruppe des aktuellen Typs. Endlos läuft bis zum Fall der letzten Burg. Helden können weiterhin zurückkehren.'],
  wait:['Vorbereitung (s)',[5,10,15,20,30,45,60,90],10,
-  'Zeit zum Positionieren vor der ersten Welle. Verdient zuerst das fehlende Gold für den Vorposten. Alle 50 Sekunden wechselt der Gegnertyp. Gegner früherer Wellen marschieren weiter.'],
+  'Zeit zum Positionieren vor der ersten Welle. Sammelt mit zwölf regulären Abschüssen vier Stein für den Vorposten. Alle 50 Sekunden wechselt der Gegnertyp. Gegner früherer Wellen marschieren weiter.'],
  finale:['Endphase',['Burgwertung','Endgegner','Endlosstrom'],0,
   'Nach der letzten Welle die übrigen Gegner besiegen und werten, einen zusätzlichen Endgegner abwehren oder immer stärkere Wellen überleben. Beim Endlosstrom gewinnt im Wettbewerb die letzte stehende Burg. Mit „Endlos“ unter Wellen spielt sie weiter, bis sie ebenfalls fällt.'],
  boss:['Boss alle … Wellen',[1,2,3,4,5,6,8,10,15,20],5,
-  'Bei 5 erscheint ein Boss in Welle 5, 10, 15 und so weiter. Bonusjagden ersetzen den Boss dieser Welle. Jeder besiegte Boss hinterlässt einen Lebenskristall für das Team.'],
+  'Bei 5 erscheint ein Boss in Welle 5, 10, 15 und so weiter. Bonusjagden ersetzen den Boss dieser Welle. Jeder besiegte Boss hinterlässt einen Lebenskristall, Beute auf der Karte und eine persönliche Belohnung zur Wahl.'],
  gold:['Gold (%)',[50,75,100,125,150,200,300],100,
   'Bestimmt, wie viel Gold Abschüsse und Goldminen einbringen. Nur lebende Helden teilen sich die Beute. 200 % verdoppelt die Erträge. Das Startgold bleibt gleich.'],
  xp:['Erfahrung (%)',[50,75,100,125,150,200,300],100,
@@ -128,7 +128,9 @@ export function skillValue(h,i,l=h.skills[i]){
  if(i===4)return [2*l+' LP/s',pct(13)+' Zauberkraft','+'+5*l+' Dienerschaden',pct(40)+' Reflexion',
   '3. Schuss ×'+(1+l),'+'+50*l+' LP','+'+shotRange(25)*l+' Reichweite',
   '+'+15*l+' Basis-LP, +'+4*l+' MP',pct(6)+' Turmreichweite'][k]
- const strength=spellStrength(h,l),amount=v=>Math.round(v*strength),damage=amount(spellDamage(k,i))+' Schaden'
+ const q=i===0?h.paths?.[0]:null
+ const mult=k===1&&q===1?1.35:k===6&&q===2?1.35:(k===7||k===8)&&q===2||k===5&&q===0?1.4:1
+ const strength=spellStrength(h,l)*mult,amount=v=>Math.round(v*strength),damage=amount(spellDamage(k,i))+' Schaden'
  if(i===5){
   if(k===0)return sec(1+l*.1)+' Schutz'
   if(k===3)return amount(95)+' LP'
@@ -136,7 +138,7 @@ export function skillValue(h,i,l=h.skills[i]){
   if(k===7||k===4)return sec(1.5+l*.1)+' Betäubung'+(k===4?' · '+damage:'')
   return damage
  }
- if(k===2)return i===1?damage+' · '+amount(20)+' LP/Ziel':(i?5:2)+' Skelette · '+sec((i?31:15)+4*l)
+ if(k===2)return i===1?damage+' · '+amount(20)+' LP/Ziel':(i?h.level>=75?7:5:h.paths?.[0]===0?4:2)+' Skelette · '+sec((i?31:15)+4*l)
  if(k===5&&i!==1)return amount(i?500:110)+' LP'+(i?' · '+sec(32+3*l)+' Wächter':'')
  if(k===7&&i)return i===2?sec(12+l)+' Teamtempo':amount(55+15*h.skills[4])+' LP · '+(12+4*h.skills[4])+' MP'
  if(k===8&&i===1)return sec(4+l)+' Turmtempo'
@@ -169,11 +171,18 @@ export const buildings=[
  ['Bastion',125,'Senkt erlittenen Schaden',225],
  ['Kriegsbanner',150,'Stärkt Helden und Türme',225],
  ['Manabrunnen',110,'Regeneriert Mana',225],
- ['Schmiede',170,'Turmforschung für das Team',0],
- ['Akademie',165,'Erhöht Attribute des Teams',0],
- ['Händler',115,'Verkauft Ausrüstung und Verbrauchsgüter',0],
- ['Spellbringer',190,'Flüche und Gegenzauber mit eigenem Mana',0]
+ ['Schmiede',12,'Turmforschung für das Team',0],
+ ['Akademie',15,'Erhöht Attribute des Teams',0],
+ ['Händler',8,'Verkauft Ausrüstung und Verbrauchsgüter',0],
+ ['Spellbringer',20,'Flüche und Gegenzauber mit eigenem Mana',0],
+ ['Steinbruch',6,'Fördert Stein für die ganze Burg · 3 Stufen · alle 15, 10 oder 6 Sekunden',0]
 ]
+export const quarry=17
+export const quarrySeconds=level=>[0,15,10,6][level]
+export const buildingCurrency=k=>k>=13?'Stein':'Gold'
+export const buildingFunds=(t,h,k)=>k>=13?t.stone:h.gold
+export const repairCost=20,repairCooldown=90
+export const repairAmount=(t,c)=>Math.min(c.base-t.hp,Math.ceil(c.base*.05))
 export const support=k=>k>=7&&k<=12
 export const tech=[
  ['Mechanik',110,'Turmstufe 2 → 3 · Giftturm, ab Zitadelle auch Blitzturm'],
@@ -186,17 +195,17 @@ export const tech=[
 ]
 export const expansionCooldown=30,spellCooldown=8,curseCooldown=30,counterCooldown=25
 export const castleStages=[
- {name:'Vorposten',wave:0,seconds:12,cost:480,plans:[0,1]},
- {name:'Burg',wave:1,seconds:60,cost:260,plans:[2,8,7,15,16]},
- {name:'Festung',wave:2,seconds:90,cost:520,plans:[6,9,12,13,4]},
- {name:'Zitadelle',wave:5,seconds:120,cost:950,plans:[10,11,14,3,5]}
+ {name:'Vorposten',wave:0,seconds:12,cost:4,plans:[0,1]},
+ {name:'Burg',wave:1,seconds:60,cost:12,plans:[2,8,7,17,15,16]},
+ {name:'Festung',wave:2,seconds:90,cost:28,plans:[6,9,12,13,4]},
+ {name:'Zitadelle',wave:5,seconds:120,cost:50,plans:[10,11,14,3,5]}
 ]
 export const buildingLevel=buildings.map((_,k)=>castleStages.findIndex(s=>s.plans.includes(k))+1)
-export const limit=(t,k)=>k===7?[0,1,2,3,5][t.castle]:t.castle<=1?t.castle:2+t.tech.slice(0,3).filter(Boolean).length
+export const limit=(t,k)=>k===quarry?t.castle-1:k===7?[0,1,2,3,5][t.castle]:t.castle<=1?t.castle:2+t.tech.slice(0,3).filter(Boolean).length
 export function upgradeLock(t,b){
- if(b.level>=5)return 'Voll ausgebaut'
+ if(b.level>=(b.k===quarry?3:5))return 'Voll ausgebaut'
  if(b.level<limit(t,b.k))return ''
- if(b.k===7)return 'Benötigt Schloss '+(t.castle+1)
+ if(b.k===7||b.k===quarry)return 'Benötigt Schloss '+(t.castle+1)
  return t.castle===1?'Benötigt Schloss 2':'Schmiede · '+tech[b.level-2][0]+' erforderlich'
 }
 export function buildingLock(t,k){
@@ -229,7 +238,7 @@ export function researchLock(t,h,i,b){
 export const completedWaves=s=>Math.max(0,s.wave-1)
 export const upgradeSeconds=20
 const mineCost=[0,200,340,540,800,0]
-export const upgrade=b=>b.k===7?mineCost[b.level]:Math.ceil(buildings[b.k][1]*(.5+b.level*.22))
+export const upgrade=b=>b.k===quarry?[0,8,14,0][b.level]:b.k===7?mineCost[b.level]:Math.ceil(buildings[b.k][1]*(.5+b.level*.22))
 export const range=(b,t)=>{
  const owner=b.k<7&&t.heroes.find(h=>h.id===b.owner)
  return buildings[b.k][3]*(1+.045*(b.level-1)+(t.tech[4]?.2:0)+(owner?.k===8?.06*owner.skills[4]:0))
@@ -248,6 +257,7 @@ export function towerDamage(b,t){
 export function upgradeBenefits(b,t,config){
  const next={...b,level:b.level+1}
  const compare=fn=>Math.round(fn(b))+' → '+Math.round(fn(next))
+ if(b.k===quarry)return ['Sekunden pro Stein '+compare(o=>quarrySeconds(o.level))]
  if(b.k===7)return ['Gold/s '+[b,next].map(o=>mineIncome(o,config).toLocaleString('de-DE')).join(' → ')]
  if(b.k===8)return ['Sichtweite '+compare(o=>range(o,t))]
  const benefit=b.k<7?'Schaden '+compare(o=>towerDamage(o,t)):
@@ -257,7 +267,7 @@ export function upgradeBenefits(b,t,config){
 export const shopRadius=96
 
 export const canShop=(h,b)=>!!b&&b.k===15&&!b.time&&!h.dead&&distance(h,b)<=shopRadius
-export const heroAttack=(h,t)=>h.damage*(h.power?2:1)*(h.bag.includes(relicStart)?1.2:1)*(1+supportPower(11,aura(t,h,11))/100)
+export const heroAttack=(h,t)=>h.damage*(h.armor&&h.rage?1+.06*h.rage:1)*(h.power?2:1)*(h.bag.includes(relicStart)?1.2:1)*(1+supportPower(11,aura(t,h,11))/100)
 export const attackInterval=h=>h.beat?.5:.8
 export function attackRange(h,t,target={}){
  if(!meleeHero(h))return Math.round(h.range*(t.night?.5:1))
@@ -265,10 +275,10 @@ export function attackRange(h,t,target={}){
  return heroRadius+bodyRadius(target)+Math.round(weapon*(t.night?.5:1))
 }
 export const equipped=(h,i)=>h.bag.includes(goods.length+i)
-export const recovery=(h,i)=>cooldown[i]*(i!==2&&equipped(h,7)?.8:1)
+export const recovery=(h,i)=>cooldown[i]*(i===2&&h.level>=40||i<2&&h.paths?.[2]===0?.8:1)*(i!==2&&equipped(h,7)?.8:1)
 export const defense=(h,t)=>Math.min(.8,(h.k===0?.06:h.k===3?.08:0)*h.skills[3]+supportPower(10,aura(t,h,10))/100+(h.armor?.4:0))
 export const healthRegen=h=>1+(h.k===0?2*h.skills[4]:0)+(equipped(h,8)?9:0)+(h.bag.includes(relicStart+1)?30:0)
-export const manaRegen=(h,t)=>t.night?0:2.5+Math.min(1.5,h.attr[2]*.0225)+(h.k===1?h.skills[3]*.45:0)+supportPower(12,aura(t,h,12))+(equipped(h,5)?3:0)+(h.bag.includes(relicStart+1)?8:0)
+export const manaRegen=(h,t)=>t.night?0:2.5+(h.paths?.[2]===2?3:0)+Math.min(1.5,h.attr[2]*.0225)+(h.k===1?h.skills[3]*.45:0)+supportPower(12,aura(t,h,12))+(equipped(h,5)?3:0)+(h.bag.includes(relicStart+1)?8:0)
 export const pickupRadius=54
 export const goods=[
  ['Heiltrank',35,'+60 % Leben'],['Manatrank',25,'+80 Mana'],['Eiltrank',35,'15 s doppeltes Lauftempo'],
@@ -291,9 +301,13 @@ export const spellCapacity=300
 export const spellSource=t=>t.buildings.find(b=>b.k===16&&!b.time)
 export const respawnTime=h=>30+h.level
 export const curses=[
- ['Blutrausch',95,'+55 % Lauftempo für die Horde','rush'],['Bann',120,'Halbes Feuertempo für Türme','ban'],
+ ['Blutrausch',95,'+55 % Lauftempo für die Horde','rush'],['Zeitkrümmung',120,'30 s halbes Feuertempo für Türme','ban'],
  ['Höllenpforte',155,'Nach 4 s kommen drei Elitegegner. Läuterung schließt das Portal vorher.','portal'],
- ['Finsternis',110,'Halbiert Schussweite und Waffenreichweite ab Körperkontakt und blockiert Manaregeneration','night']
+ ['Finsternis',110,'Halbiert Schussweite und Waffenreichweite ab Körperkontakt und blockiert Manaregeneration','night'],
+ ['Doppelgänger',135,'30 s doppelte Truppen mit halben LP und halbem Schaden','echo'],
+ ['Werkbann',125,'30 s Stillstand bei Ausbauten und Forschung','delay'],
+ ['Goldfluch',120,'30 s keine Goldproduktion in Minen. Abschüsse und Beute zählen weiter.','goldCurse'],
+ ['Knochenregen',145,'30 s lang erscheinen alle 5 s zwei Skelette auf dem Weg zur Burg. Läuterung stoppt den Nachschub.','boneRain']
 ]
 export const counters=[['Läuterung',85,'Hebt alle aktiven Flüche auf und schließt offene Portale'],['Runenschutz',120,'Blockiert neue Flüche für 12 Sekunden']]
 export const roles={

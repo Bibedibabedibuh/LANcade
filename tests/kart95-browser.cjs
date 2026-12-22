@@ -16,6 +16,132 @@ const contact=process.env.KART_CONTACT==='1'&&!fish&&!panels&&!arena
 const duel=process.env.KART_DUEL==='1'&&contact
 const decisions=[new Map(),new Map()]
 const gp=process.env.KART_GP==='1'&&contact
+const sync=(contact||star)&&process.env.KART_SYNC==='1'
+const rescue=sync&&contact&&!gp&&process.env.KART_SYNC_LIFT==='1'
+const scenario=rescue?'rescue':gp?'start':star?'star':'contact'
+const wire=[new Map(),new Map()]
+async function traceCorrections(page,stall=false){
+  if(stall)await page.addInitScript(scenario=>{
+    // Simulate head-of-line blocking without changing WebSocket ordering.
+    window.WebSocket=class extends WebSocket{
+      constructor(...args){
+        super(...args)
+        if(!this.url.endsWith('/socket/kart95'))return
+        const queue=[]
+        const stalls=window.stalls=[]
+        this.addEventListener('message',e=>{
+          if(!e.isTrusted)return
+          const s=JSON.parse(e.data).state
+          if(!s||s.phase!=='running'||stalls.length>=(scenario==='rescue'?3:1))return
+          if(!queue.length){
+            const guest=s.players[1]
+            const trigger=scenario==='rescue'?[s.broken.length,guest.fall?.abyss,
+              guest.rescue>0&&guest.rescue<=9][stalls.length]:scenario==='start'?s.tick>=18:scenario==='star'?
+              s.players[0].hits===1&&s.players[1].shellSpin:s.players.every(p=>p.coinLoss>0)
+            if(!trigger)return
+            window.stallTick=s.tick
+          }
+          e.stopImmediatePropagation()
+          queue.push(e.data)
+          if(s.tick>=window.stallTick+15){
+            stalls.push({start:window.stallTick,end:s.tick,count:queue.length})
+            const send=data=>this.dispatchEvent(new MessageEvent('message',{data}))
+            for(const data of queue){send(data);send(data)}
+            send(queue[0])
+            queue.length=0
+          }
+        })
+      }
+    }
+  },scenario)
+  if(rescue)await page.route('**/kart95/view.js',async route=>{
+    const response=await route.fetch()
+    const source=await response.text()
+    const line='c.drawImage(lakitu,30,4,1,1,tip,start,width,y+size-start)'
+    await route.fulfill({response,body:source.replace(line,line+`
+      if(p===focus&&hoist&&!hidden&&y>=0&&y+size<c.canvas.height&&left>=0&&left+size<c.canvas.width){
+        window.liftDraws=(window.liftDraws||0)+1
+      }`)})
+  })
+  // Observe the actual closure used by render(), including the previous
+  // interpolation endpoint. Do not start a second prediction timeline.
+  await page.route('**/kart95/prediction.js',async route=>{
+    const response=await route.fetch()
+    const source=await response.text()
+    const probe=`
+      if(current.tick>=0&&current.tick<=${gp?80:2000}){
+        const log=window.corrections??=new Map()
+        const row=log.get(current.revision)??{samples:0,advanced:0}
+        row.samples++
+        if(frames>=1)row.advanced++
+        row.max=Math.max(row.max||0,frames)
+        if(JSON.stringify(road.broken)!==JSON.stringify(current.broken)||
+           JSON.stringify(road.blockStages)!==JSON.stringify(current.blockStages))row.badBlocks=true
+        if(road.art.blockTypes)for(const [i,index] of current.broken.entries()){
+          const point=road.world(index%128+.5,(index>>7)+.5)
+          if(road.surface(point.x,point.y)!==road.art.blockTypes[current.blockStages[i]-1])row.badBlocks=true
+        }
+        for(const endpoint of [current,previous]){
+          if(!endpoint)continue
+          const value=JSON.stringify(endpoint)
+          const key=endpoint===current?'current':'previous'
+          if(row[key]&&row[key]!==value)row.changed=true
+          row[key]=value
+        }
+        log.set(current.revision,row)
+      }
+    `
+    const acceptProbe=`
+      if(state.phase==='running'&&state.tick>=0){
+        (window.applied??=[]).push(state.revision)
+      }
+    `
+    await route.fulfill({response,body:source
+      .replace('function accept(state,now){','function accept(state,now){'+acceptProbe)
+      .replace('return {players,signalTick:',probe+'return {players,signalTick:')})
+  })
+}
+async function checkCorrections(clients){
+  const seen=[]
+  for(const [i,client] of clients.entries()){
+    const rows=await client.evaluate(()=>Array.from(window.corrections||[]))
+    const applied=await client.evaluate(()=>window.applied)
+    assert.ok(applied.every((r,j)=>!j||r>applied[j-1]),'duplicate or stale correction applied')
+    assert.ok(rows.length>=10,'too few rendered revisions: '+rows.length)
+    if(i){
+      const stalls=await client.evaluate(()=>window.stalls)
+      assert.equal(stalls.length,rescue?3:1,JSON.stringify(stalls))
+      for(const {start,end,count} of stalls){
+        const delayed=[...wire[i].values()].filter(s=>s.tick>=start&&s.tick<=end)
+        assert.ok(count>=3)
+        assert.equal(delayed.length,count)
+        for(const s of delayed)assert.ok(applied.includes(s.revision))
+        assert.ok(rows.some(([,row])=>row.max===6&&JSON.parse(row.current).tick<start&&JSON.parse(row.current).tick>=start-9))
+        assert.ok(rows.some(([,row])=>row.max<6&&JSON.parse(row.current).tick>=end&&JSON.parse(row.current).tick<end+18))
+        console.log('PASS delayed and duplicate packets',scenario,start,end,count)
+      }
+    }
+    let advanced=0
+    for(const [revision,row] of rows){
+      assert.ok(!row.changed)
+      assert.ok(!row.badBlocks,'block mismatch at revision '+revision)
+      assert.ok(row.max<=6)
+      advanced+=row.advanced
+      assert.equal(JSON.parse(row.current).revision,revision)
+      for(const value of [row.current,row.previous]){
+        const endpoint=JSON.parse(value)
+        assert.deepEqual(endpoint,wire[i].get(endpoint.revision))
+      }
+    }
+    assert.ok(advanced>0,'no predicted step rendered')
+    seen.push(new Set(rows.map(([revision])=>revision)))
+  }
+  const shared=[...seen[0]].filter(n=>seen[1].has(n))
+  assert.ok(shared.length>=8)
+  for(const n of shared)assert.deepEqual(wire[0].get(n),wire[1].get(n))
+  console.log('PASS confirmed browser states',world,shared.length,'paired revisions')
+}
+const gpClass=gp&&process.env.KART_FAST==='1'?2:1
 const bothBoost=gp&&process.env.KART_BOTH_BOOST==='1'
 const launch=process.env.KART_LAUNCH==='1'&&contact&&!gp
 const starts=[new Map(),new Map()]
@@ -26,6 +152,7 @@ function watchPanel(page,i){
   page.on('websocket',ws=>{
     if(ws.url().endsWith('/socket/kart95'))ws.on('framereceived',({payload})=>{
       const {state:s}=JSON.parse(payload)
+      if(sync&&s?.phase==='running'&&s.tick<=(gp?80:2000))wire[i].set(s.revision,s)
       if(bothBoost&&!i&&s?.phase==='running'&&s.tick<0)countdown={tick:s.tick,at:performance.now()}
       if(duel&&s?.players[0]?.duelAge!=null)decisions[i].set(s.tick,s.players.map(
         ({rank,duelAge,duelTime,finish,winnerDriver,x,y,camera})=>({rank,duelAge,duelTime,finish,winnerDriver,x,y,camera})))
@@ -72,6 +199,7 @@ async function run(){
   const url=await until(()=>log.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0])
   browser=await chromium.launch({channel:'chrome',headless:true})
   const host=await browser.newPage({viewport:{width:1280,height:800}})
+  if(sync)await traceCorrections(host)
   const monitorAudio=()=>{
     window.audioLog=[]
     const start=AudioBufferSourceNode.prototype.start
@@ -83,6 +211,21 @@ async function run(){
     }
   }
   if(world)await host.addInitScript(monitorAudio)
+  if(gp)await host.addInitScript(()=>{
+    window.WebSocket=class extends WebSocket{
+      constructor(...args){
+        super(...args)
+        if(!this.url.endsWith('/socket/kart95'))return
+        window.kartSocket=this
+        this.addEventListener('message',e=>{
+          const m=JSON.parse(e.data)
+          if(m.type!=='state'||!e.isTrusted)return
+          if(m.state.phase==='lobby')window.waitingRoom=e.data
+          window.lastRevision=m.state.revision
+        })
+      }
+    }
+  })
   if(panels||contact)watchPanel(host,0)
   host.setDefaultTimeout(6000)
   host.on('pageerror',err=>errors.push(err.stack))
@@ -304,6 +447,82 @@ async function run(){
     assert.equal(timings.length,24)
     console.log('PASS camera 60/120 Hz sample sequences',timings.length)
   }
+  if(process.env.KART_MAP_SYNC==='1'){
+    const counts=await frame.evaluate(async()=>{
+      const {tracks,course}=await import('./track.js')
+      const {mapView,artImage}=await import('./view.js')
+      const ctx=(w,h)=>{
+        const c=document.createElement('canvas')
+        c.width=w;c.height=h
+        const g=c.getContext('2d',{willReadFrequently:true})
+        g.imageSmoothingEnabled=false
+        return g
+      }
+      const c=ctx(350,270),ref=ctx(16,16)
+      const counts={blocks:0,panels:0,rejoined:0}
+      for(const [index,t] of tracks.entries()){
+        if(!t.blockArt&&!t.panelArt)continue
+        await Promise.all([t.ground,t.blockArt,t.panelArt].filter(Boolean).map(url=>artImage(url).decode()))
+        for(const mirror of [false,true]){
+          const road=course(index,mirror)
+          const clear=(x,y)=>Math.hypot((x-64)*3.2-road.nodes[0].x,(y-64)*3.2*(mirror?-1:1)-road.nodes[0].y)>17
+          // Crop the displayed minimap at one physical pixel per source pixel.
+          function check(col,row,size,src,sx,sy,label,shown=road){
+            const k=2.5/.62
+            const left=(col-64)*8,top=(row-64)*8
+            c.resetTransform()
+            c.clearRect(0,0,350,270)
+            c.setTransform(k,0,0,k,100-k*175-left,100-k*135+(mirror?top+size:-top))
+            mapView(c,shown)
+            ref.resetTransform()
+            if(mirror)ref.setTransform(1,0,0,-1,0,size)
+            ref.drawImage(artImage(src),sx,sy,size,size,0,0,size,size)
+            const a=c.getImageData(100,100,size,size).data,b=ref.getImageData(0,0,size,size).data
+            if(a.some((v,i)=>v!==b[i]))throw Error([index,t.name,mirror,label,col,row].join(' '))
+          }
+          if(t.blockArt){
+            let found=false
+            for(let i=0;i<16384;i++){
+              const x=i%128,y=i>>7,p=road.world(x+.5,y+.5)
+              if(![130,132].includes(road.surface(p.x,p.y))||!clear(x,y))continue
+              for(const stage of [1,2,3,4]){
+                road.breakBlock(i,stage)
+                check(x,y,8,t.blockArt,(stage-1)*8,0,'stage '+stage)
+                if(road.surface(p.x,p.y)!==t.blockTypes[stage-1])throw Error('wrong material')
+              }
+              const rejoined=course(index,mirror)
+              rejoined.breakBlock(i,4)
+              rejoined.breakBlock(i,2)
+              check(x,y,8,t.blockArt,24,0,'rejoined',rejoined)
+              if(rejoined.surface(p.x,p.y)!==t.blockTypes[3])throw Error('rejoined material')
+              const next=course(index,mirror)
+              check(x,y,8,t.ground,x*8,y*8,'fresh race',next)
+              counts.rejoined++
+              found=true;counts.blocks++;break
+            }
+            if(!found)throw Error('missing block '+t.name)
+          }
+          const panels=t.drops.filter(d=>d[2]),n=panels.findIndex(([x,y])=>clear(x,y))
+          if(t.panelArt&&n>=0){
+            const [x,y]=panels[n],bits=Array(t.drops.length).fill(1)
+            bits[n]=0
+            road.syncPanels(bits.join(''),true)
+            check(x-1,y-1,16,t.panelArt,t.panelStyles[n]*16,0,'used')
+            bits[n]=1
+            road.syncPanels(bits.join(''),true)
+            check(x-1,y-1,16,t.ground,(x-1)*8,(y-1)*8,'restored')
+            counts.panels++
+          }
+        }
+      }
+      return counts
+    })
+    assert.equal(counts.blocks,22)
+    assert.equal(counts.rejoined,22)
+    assert.equal(counts.panels,96)
+    console.log('PASS minimap',counts)
+    if(process.env.KART_RESCUE!=='1')return
+  }
   if(process.env.KART_RESCUE==='1'){
     const levels=await frame.evaluate(async()=>{
       const {tracks,course}=await import('./track.js')
@@ -512,7 +731,8 @@ async function run(){
     await frame.selectOption('#pack',world)
     assert.equal(await frame.locator('#stages button').count(),arena?4:5)
     if(fish)await frame.locator('#cupList button').nth(2).click()
-    await frame.locator('#stages button').nth(panels||fish&&world==='horizons'?1:0).click()
+    if(rescue&&world==='horizons')await frame.locator('#cupList button').nth(2).click()
+    await frame.locator('#stages button').nth(rescue?(world==='classic'?2:4):panels||fish&&world==='horizons'?1:0).click()
     await wait(300)
     await shot('packs')
   }else if(packs){
@@ -525,7 +745,7 @@ async function run(){
     await shot('packs')
   }else await frame.locator('#cupList button').first().click()
   await frame.click('#confirmTrack')
-  await until(()=>state.settings.track===(world?(world==='classic'?0:24)+(star?21:panels?1:arena?20:fish?world==='classic'?10:11:0):packs?39:0))
+  await until(()=>state.settings.track===(rescue?(world==='classic'?2:38):world?(world==='classic'?0:24)+(star?21:panels?1:arena?20:fish?world==='classic'?10:11:0):packs?39:0))
   if(guest){
     await frame.click('#driver')
     await frame.locator('#grid > button[data-driver="21"]').waitFor()
@@ -620,6 +840,7 @@ async function run(){
   }
   if(world){
     const second=await browser.newPage({viewport:{width:1280,height:800}})
+    if(sync)await traceCorrections(second,true)
     if(star||contact)await second.addInitScript(monitorAudio)
     if(panels||contact)watchPanel(second,1)
     if(fish)watchFish(second,secondSchool)
@@ -639,7 +860,7 @@ async function run(){
       await frame.click('#driver')
       await frame.click('#grid [data-driver="0"]')
       await frame.click('#confirmDriver')
-      await frame.selectOption('#cc','1')
+      await frame.selectOption('#cc',String(gpClass))
       await frame.check('#automatic')
       if(projectile||feather||star){
         await frame.click('#items')
@@ -661,7 +882,7 @@ async function run(){
         await other.uncheck('#automatic')
         await until(()=>state.settings.laps===1)
       }
-      await until(()=>state.players[0].driver===0&&state.settings.cc===1)
+      await until(()=>state.players[0].driver===0&&state.settings.cc===gpClass)
       if(gp){
         await frame.selectOption('#mode','cup')
         await until(()=>state.settings.mode==='cup')
@@ -687,7 +908,9 @@ async function run(){
           assert.equal(await client.locator('#watch').isVisible(),false)
           assert.equal(await client.locator('#slot').isVisible(),false)
           assert.equal(await client.locator('#rank').textContent(),(i+1)+' / 2')
-          assert.ok((await client.locator('#timing').textContent()).includes(clockText(time)))
+          const frozen=(Math.round(time*10/166)+1)*166/10
+          assert.equal(state.players[i].duelClock,frozen)
+          assert.ok((await client.locator('#timing').textContent()).includes(clockText(frozen)))
         }
         await until(()=>state.phase==='finished')
         assert.deepEqual(state.players.map(p=>[p.rank,p.duelAge,p.duelTime,p.finish]),[[1,390,time,time],[2,390,time,null]])
@@ -729,6 +952,25 @@ async function run(){
           await Promise.all([host.keyboard.down('w'),second.keyboard.down('w')])
         }
         await until(()=>state.phase==='running'&&state.tick>=86)
+        if(rescue){
+          await until(()=>state.broken.length>0)
+          await until(()=>state.players.every(p=>p.fall?.abyss))
+          await until(()=>state.players[1].rescue<150)
+          assert.deepEqual([...state.broken].sort((a,b)=>a-b),world==='classic'?[503,504,505,506]:[4,5,6,7])
+          assert.deepEqual(state.blockStages,[4,4,4,4])
+          await until(()=>state.players[1].rescue<=16)
+          for(const client of [frame,other])assert.ok(await client.evaluate(()=>window.liftDraws>0),'visible Lakitu and line')
+          await second.screenshot({path:'shots/kart95-'+world+'-sync-lift.png'})
+          await until(()=>state.players.every(p=>!p.rescue&&p.v>1))
+          const release=state.tick
+          await until(()=>state.tick>=release+24)
+          assert.ok(state.players.every(p=>p.shield>0&&!p.rescue))
+          await checkCorrections([frame,other])
+          assert.deepEqual(errors,[])
+          console.log('PASS synchronized blocks, fall and release',world,release)
+          return
+        }
+        if(sync&&gp)await checkCorrections([frame,other])
         for(const client of [frame,other]){
           const played=await client.evaluate(()=>window.audioLog.filter(e=>e.audible&&!e.loop).map(e=>e.duration))
           const duration=gp?6.835:3.294
@@ -747,8 +989,8 @@ async function run(){
           assert.ok(shared.some(t=>t>=24&&t<30&&starts[0].get(t).slice(0,2).every(p=>p.coins===4)))
         }else assert.ok(during.every(t=>starts[0].get(t).every(p=>!p.boost)))
         if(gp){
-          const data=JSON.parse(require('node:fs').readFileSync('out/kart95-snes/gp-pair-'+world+'.json','utf8'))
-          const run=data.runs.find(r=>r.driver===0&&r.cc===1&&r.name===(bothBoost?'4-both':'4-zero'))
+          const data=JSON.parse(require('node:fs').readFileSync('out/kart95-snes/gp-pair-'+(gpClass===2?'fast-':'')+world+'.json','utf8'))
+          const run=data.runs.find(r=>r.driver===0&&r.cc===gpClass&&r.name===(bothBoost?'4-both':'4-zero'))
           const samples=shared.filter(t=>t>=0&&t<80)
           assert.ok(samples.length>=10&&samples.some(t=>t>70))
           let max=0
@@ -785,9 +1027,75 @@ async function run(){
             })
             assert.ok(hud[0]&&hud[1]>900&&hud[2]>35&&hud[3]==='plus-lighter',JSON.stringify(hud))
           }
-          await shot(bothBoost?'gp-boost':'gp')
+          await shot((bothBoost?'gp-boost':'gp')+(gpClass===2?'-150':''))
+          const rejected=await frame.evaluate(()=>{
+            const old=JSON.parse(window.waitingRoom)
+            if(!(old.state.revision<window.lastRevision))return false
+            for(const revision of [old.state.revision,window.lastRevision]){
+              old.state.revision=revision
+              window.kartSocket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(old)}))
+              if(document.querySelector('#race').hidden)return false
+            }
+            return true
+          })
+          assert.ok(rejected,'stale or duplicate snapshot replaced the race')
+          // Feed a local solo rank-out snapshot. Intercept confirmation
+          // so this UI check never changes the running two-player race.
+          const prompt=await frame.evaluate(s=>{
+            const socket=window.kartSocket,send=socket.send,events=[]
+            socket.send=raw=>events.push(JSON.parse(raw))
+            const p=s.players.find(q=>q.id===s.hostId)
+            p.finish=12345;p.gpAge=500;p.gpOut=true
+            p.gpDecision={start:3,remaining:3,ready:false}
+            s.revision=window.lastRevision+100
+            const show=()=>socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:s})}))
+            const button=document.querySelector('#rankOutConfirm')
+            show()
+            const early=button.hidden
+            p.gpDecision.ready=true
+            s.revision++;show()
+            const visible=button.getBoundingClientRect().width>0
+            window.dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',repeat:true}))
+            window.dispatchEvent(new KeyboardEvent('keydown',{code:'Enter'}))
+            button.click()
+            socket.send=send
+            return {early,visible,events,label:button.textContent}
+          },state)
+          assert.ok(prompt.early&&prompt.visible&&prompt.label.includes('Erneut starten'))
+          assert.deepEqual(prompt.events,Array.from({length:2},()=>({type:'confirmRankOut',round:state.round})))
+          // Feed a controlled tie to the actual intermission UI after
+          // the live driving comparison. Never send it to the server.
+          const standings=await frame.evaluate(s=>{
+            s.next=true
+            s.attempts=null
+            s.retry=false
+            s.revision=window.lastRevision+1000
+            const points=[43,30,30,30,36,24,17,0]
+            const last=[null,4,3,7,1,2,5,6]
+            s.cup=s.players.map((p,i)=>{
+              p.name='Seat'+i
+              p.points=points[i]
+              p.dnf=i===0
+              p.rank=last[i]
+              return {id:p.id,points:p.points,last:last[i],wins:Number(i===3)}
+            })
+            function show(){
+              window.kartSocket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'state',state:s})}))
+              const box=document.querySelector('#between')
+              if(box.hidden)return []
+              return box.textContent.split('\n').filter(line=>line.startsWith('Seat'))
+            }
+            const lan=show()
+            s.revision++
+            s.attempts=3
+            s.cup.reverse()
+            return [lan,show()]
+          },state)
+          assert.deepEqual(standings[0],['Seat4   36','Seat3   30','Seat2   30','Seat1   30',
+            'Seat5   24','Seat6   17','Seat7   0','Seat0   43 · DNF'])
+          assert.deepEqual(standings[1].map(line=>line.slice(0,5)),[7,6,5,4,3,2,1,0].map(i=>'Seat'+i))
           assert.deepEqual(errors,[])
-          console.log('PASS synchronized GP field',world,shared.length,'ROM samples',samples.length,'max deviation',max)
+          console.log('PASS synchronized GP field',world,gpClass,shared.length,'ROM samples',samples.length,'max deviation',max)
           return
         }
         if(launch){
@@ -809,6 +1117,7 @@ async function run(){
         await until(()=>state.players[0].coinLoss<39)
         await shot('collision')
         await until(()=>state.players.every(p=>!p.coinLoss))
+        if(sync)await checkCorrections([frame,other])
         const common=[...observed[0].keys()].filter(t=>observed[1].has(t))
         for(const tick of common)assert.deepEqual(observed[0].get(tick),observed[1].get(tick))
         const frames=common.map(t=>observed[0].get(t))
@@ -837,6 +1146,7 @@ async function run(){
         await other.click('#sound')
         assert.equal(await other.textContent('#sound'),'Ton an')
         await until(()=>!state.players[0].star)
+        if(sync)await checkCorrections([frame,other])
         await until(()=>[...placed[0].keys()].some(t=>placed[0].get(t)[0].star===0&&placed[1].has(t)))
         const common=[...placed[0].keys()].filter(t=>placed[1].has(t)&&placed[0].get(t)[0].star!=null)
         for(const t of common)assert.deepEqual(placed[0].get(t),placed[1].get(t))

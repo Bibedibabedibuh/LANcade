@@ -384,3 +384,10 @@ body.lc-ui[data-ui] .lc-config .lc-bots button:disabled{opacity:.5;cursor:defaul
   body.lc-pre[data-ui=kickring] #pitch {flex:none}
   body.lc-pre[data-ui=kickring] #fieldOptions{gap:9px}
 }
+
+/* Keep the start controls in view with the shared bot menu on laptops. */
+@media(min-width:1101px) and (max-height:740px){
+  body.lc-ui.lc-pre[data-ui=aimgott] #panel.lc-config{padding-block:14px!important;row-gap:8px!important}
+  body.lc-ui.lc-pre[data-ui=aimgott] #panel .lc-group{gap:6px}
+  body.lc-ui.lc-pre[data-ui=aimgott] #panel #maps button{height:48px}
+}

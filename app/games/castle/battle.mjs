@@ -1,5 +1,5 @@
 import {combatSkin,reinforcements} from '../../public/castle/reinforcements.js'
-import {expansionCooldown,spellCooldown,curseCooldown,counterCooldown} from '../../public/castle/rules.js'
+import {quarry,quarrySeconds,buildingCurrency,buildingFunds,repairCost,repairCooldown,repairAmount,expansionCooldown,spellCooldown,curseCooldown,counterCooldown} from '../../public/castle/rules.js'
 import {pickupRadius,spellStrength,spellDamage,upgradeSeconds,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen} from '../../public/castle/rules.js'
 import {Vision} from './vision.mjs'
 import {fireRadius,fireDelay,CELL,courtyardRadius,courtyardOnly,repairKit,serviceStatus} from '../../public/castle/rules.js'
@@ -13,6 +13,7 @@ import {makeReport,record,standings} from '../../public/castle/results.js'
 import {buildSite,workPoint,occupiedSite,waveFor,bossPath,breachCost,layoutId,equipment,equipped,inventoryItem,relicStart,relics,counters,castRange} from '../../public/castle/rules.js'
 
 import {groupTicks,finalWave,raidBoss,maxLevel,activeSkills,talentLock,respawnTime,spellCapacity,spellSource,skillOrder,skillLevels,castleStages,completedWaves,buildingLock,researchLock,researchSeconds} from '../../public/castle/rules.js'
+import {capacity,freeSlot,available,bosses} from '../../public/castle/advancement.js'
 const dt=.1
 // All castles receive the same ten batches, including any extra units.
 export function spawnTimes(base,random=Math.random){
@@ -21,6 +22,9 @@ export function spawnTimes(base,random=Math.random){
  return Array.from({length:count},(_,i)=>Math.floor(i*groups/count)*groupTicks)
 }
 const pace=.8
+// Solo endurance per class in roster order. Group healing and haste have fewer
+// targets in solo, particularly once siege damage ramps up after wave 16.
+const soloPressure=[.74,.93,.91,.84,.93,.75,.93,.83,.97]
 const botProfiles=[
  {interval:22,plan:[0,1],max:5,reach:320,spells:[0],retreat:.15},
  {interval:10,plan:[0,1,2,6,0,1],max:10,reach:490,spells:[2,5,0,1],retreat:.23,guardRadius:185,curse:true},
@@ -78,16 +82,24 @@ function nearest(a,list,max,check=()=>true){
 function towerTarget(t,b){
  return nearest(b,t.mobs,range(b,t),m=>visible(t,m)&&(b.k!==6||m.k===4)&&(b.k!==1||m.k!==4))
 }
+// A reservation and its refund always draw on the same purse.
+function payBuilding(t,h,k,amount){
+ if(k>=13)t.stone-=amount
+ else h.gold-=amount
+}
+function refund(t,h,site,share=1){
+ payBuilding(t,h,site.k,-Math.floor(site.paid*share))
+}
 function interrupt(t,h,order){
  t.swings.delete(h)
  t.nav.routes.delete(h)
  if(h.constructing){
   const i=t.buildings.findIndex(b=>b.id===h.constructing&&b.time&&b.level===1)
-  if(i>=0)h.gold+=t.buildings.splice(i,1)[0].paid
+  if(i>=0)refund(t,h,t.buildings.splice(i,1)[0])
   t.nav.refresh()
   h.constructing=null
  }
- for(const plan of h.buildQueue)h.gold+=plan.paid
+ for(const plan of h.buildQueue)refund(t,h,plan)
  h.site=null;h.orders.length=0
  Object.assign(h,{goal:null,target:null,autoTarget:null,channel:null,hold:false,attackMove:false,patrol:null,follow:null,castOrder:null},order)
 }
@@ -126,9 +138,12 @@ function stats(h,t){
  const [,,hp,dmg,r]=heroes[h.k]
  const has=i=>equipped(h,i)
  h.max=hp+vital*30+(h.k===5?50*bonus(h,4):0)+(has(3)?180:0)+(has(4)?60:0)
+ h.max=Math.round(h.max*(1+(h.level>=50?.1:0)+(h.paths[2]===1?.15:0)))
  h.cap=110+mind*12+(has(5)?60:0)
  h.damage=dmg+power*4+(has(0)?24:0)+(has(2)?10:0)
  h.spell=(1+.06*mind+(h.k===1?.13*bonus(h,4):0)+(has(1)?.35:0))*(h.bag.includes(relicStart)?1.2:1)
+ h.damage=Math.round((h.damage+20*h.prizes[0])*(1+(h.paths[2]===1?.1:0)+(h.level===100?.1:0)))
+ h.spell=(h.spell+.15*h.prizes[1]+(h.paths[2]===2?.2:0))*(h.level===100?1.1:1)
  h.range=r+(h.k===4?shotRange(30)*bonus(h,3):h.k===6?shotRange(25)*bonus(h,4):0)+(has(2)&&!meleeHero(h)?shotRange(65):0)
  if(h.hp!==undefined){h.hp=Math.min(h.hp,h.max);h.mp=Math.min(h.mp,h.cap)}
 }
@@ -136,7 +151,7 @@ function stand(h,p){
  Object.assign(h,point(p),{dead:0,hp:h.max,mp:h.cap,guard:3,goal:null,target:null,channel:null,hold:false})
 }
 function makeHero(s,t,end,i){
- const h={...s,level:1,attr:[0,0,0],skills:skillLevels.map(()=>0),talents:0,points:0,xp:0,gold:460,bag:Array(6).fill(null),
+ const h={...s,level:1,paths:[],prizes:[0,0,0],chests:[],attr:[0,0,0],skills:skillLevels.map(()=>0),talents:0,points:0,xp:0,gold:460,bag:Array(6).fill(null),
   cd:skillLevels.map(()=>0),shot:0,shots:0,record:record(),deaths:0,power:0,haste:0,armor:0,sabotage:0,counter:0,
   beat:0,orders:[],site:null,constructing:null,
   get buildQueue(){const sites=this.orders.filter(o=>o.site).map(o=>o.site);if(this.site)sites.unshift(this.site);return sites},
@@ -234,17 +249,17 @@ function revive(t,h){
  fx(t,'ring',h,85,'#91ff97',null,null,{action:'revive'})
 }
 function companions(t,h,n,duration,sprite){
- const room=10-t.pets.filter(p=>p.owner===h.id).length
+ const room=10-t.pets.filter(p=>!p.royal&&p.owner===h.id).length
  if(!sprite&&room<n)return false
  for(let j=0;j<Math.min(n,room);j++){
-  const hp=sprite===0?180:(sprite===7?105:185)+h.level*(sprite===7?8:12)
+  const hp=sprite===0?180:((sprite===7?105:185)+h.level*(sprite===7?8:12))*(sprite===7&&h.paths[0]===1?2:1)
   const health={hp,max:hp,life:sprite===0?undefined:duration}
   t.pets.push({owner:h.id,id:++t.serial,k:sprite,...t.nav.place({k:sprite},h),...health,shot:0})
  }
  return true
 }
 function useItem(t,h,i){
- if(!index(i,6)||h.bag[i]===null)return
+ if(!index(i,capacity(h))||h.bag[i]===null)return
  const k=h.bag[i]
  if(k>=goods.length)return 'Ausrüstung wirkt automatisch'
  if((k===7)!==!!h.dead)return k===7?'Seelenstein erst im Tod einsetzen':'Du bist gefallen'
@@ -303,6 +318,10 @@ function cast(t,h,i,p,map,pending=false){
  const strength=spellStrength(h,L)
  const color=['#ffe580',i===1?'#7eeaff':'#ff793d','#d879ff','#ffc199','#acff5c','#52ffaf','#65ceff','#ffe291','#ff9b53'][k]
  const projectile=skillMissiles[k]?.[i],specialty=bonus(h,3)
+ if(k===1&&!i&&h.paths[0]===1){
+  for(const dx of [-38,0,38])launch(t,h,{x:target.x+dx,y:target.y},'fire',{ground:true,color,skill:i,r,pending},at=>resolveCast(t,h,i,at,r,L,strength*.45,specialty))
+  return
+ }
  const resolve=at=>resolveCast(t,h,i,at,r,L,strength,specialty)
  if(physicalSkill(k,i))return windup(t,h,0,h,r,color,resolve,{skill:i,pending})
  if(projectile)return launch(t,h,target,projectile,{ground:true,color,skill:i,r,pending},resolve)
@@ -310,12 +329,12 @@ function cast(t,h,i,p,map,pending=false){
  resolve(target)
 }
 function resolveCast(t,h,i,target,r,L,strength,specialty){
- const k=h.k
+ const k=h.k,q=i===0?h.paths[0]:null,legend=i===2&&h.level>=75
  // Resolve the whole sweep against one formation, before removing casualties.
  const physical=physicalSkill(k,i)
  const nearby=t.mobs.filter(m=>m.hp>0&&near(target,m,r))
  // Taunt can draw attention through cover, but cannot deal a free hit.
- if(k===3&&i===0)for(const m of nearby){m.taunt=h.id;m.lure=3+L}
+ if(k===3&&i===0)for(const m of nearby){m.taunt=h.id;m.lure=3+L;m.weaken=q===1}
  const group=physical?nearby.filter(m=>t.nav.strikeClear(h,m)):nearby
  // Large ranged blasts spread their energy across dense packs. Healing is unaffected.
  // Repeated offensive spells on a boss within the same two seconds lose impact.
@@ -341,6 +360,17 @@ function resolveCast(t,h,i,target,r,L,strength,specialty){
   h.record.burst=Math.max(h.record.burst,h.record.kills-before)
   return
  }
+ if(k===0&&q===0)h.armor=Math.max(3,h.armor)
+ if(k===0&&q===1)heal(h,h.max*.04*Math.min(group.length,5))
+ if(k===7&&q===1&&group.length)restore(h,20)
+ if(k===1&&(q===0||legend)||k===8&&q===1)t.zones.push({...point(target),owner:h.id,time:4,r,damage:spellDamage(k,i)*blast*.13})
+ if(legend){
+  if(k===0)for(const a of t.heroes.filter(alive))a.guard=Math.max(3,a.guard)
+  if(k===3)heal(h,h.max*.4)
+  if(k===5)for(const a of t.heroes.filter(alive))restore(a,a.cap)
+  if(k===7)for(const a of t.heroes.filter(alive))heal(a,a.max*.3,h)
+  if(k===8)for(const b of t.buildings)if(b.k<7)b.boost=Math.max(8,b.boost||0)
+ }
  const element=k===1?(i===1?'Eis':'Feuer'):''
  if(k===7&&i){
   for(const a of t.heroes.filter(alive)){
@@ -355,17 +385,28 @@ function resolveCast(t,h,i,target,r,L,strength,specialty){
   for(const b of t.buildings)if(b.k<7&&near(h,b,r))b.boost=Math.max(b.boost||0,4+L)
   return
  }
- if(k===2&&i!==1)return companions(t,h,i?5:2,(i?31:15)+L*4,7)
+ if(k===2&&i!==1)return companions(t,h,i?(legend?7:5):q===0?4:2,(i?31:15)+L*4,7)
  if(k===5&&i!==1){
-  for(const a of t.heroes.filter(alive))if(i||near(h,a,r))heal(a,(i?500:110)*strength,h)
+  for(const a of t.heroes.filter(alive))if(i||near(h,a,r)){
+   heal(a,(i?500:q===0?154:110)*strength,h)
+   if(q===1)restore(a,28)
+   if(q===2)a.armor=Math.max(a.armor,3)
+  }
   if(i)companions(t,h,3,32+L*3,5)
   return
  }
  if(k===0&&i===2)heal(h,280*strength)
- if(k===3&&i===0)h.armor=4+L
+ if(k===3&&i===0){h.armor=4+L;h.rage=0}
  if(k===3&&i===2)h.guard=9+L
  const before=h.record.kills
  for(const m of group){
+  if(k===1&&q===2&&!m.boss)t.nav.walk(m,target,Math.min(420,distance(m,target)*10))
+  if(k===0&&q===2||k===6&&q===0)m.stun=Math.max(m.stun,(k===0?.8:1)*(m.boss?.35:1))
+  if(k===4&&q===0||k===8&&q===0)m.slow=Math.max(m.slow,k===8?5:4)
+  if(k===4&&(q===2||legend)){
+   m.poison=legend?6:3;m.venom=spellDamage(k,i)*blast*.1;m.poisoner=h.id;m.poisonSource='hero'
+  }
+  if(k===6&&(legend||q===1)||k===7&&q===0){m.silence=legend?6:3;m.aim=null}
   if(i===1&&[0,1,3,5].includes(k)&&m.resist!=='Eis')m.stun=(1.85+L*.1)*(m.boss?.35:1)
   if(k===4&&i===1){m.poison=5;m.venom=18*blast;m.slow=5;m.poisoner=h.id;m.poisonSource='hero'}
   if(k===2)heal(h,20*strength)
@@ -373,7 +414,8 @@ function resolveCast(t,h,i,target,r,L,strength,specialty){
   if(k===6&&i===2)m.stun=(3+.25*L)*(m.boss?.35:1)
   if(k===7)m.slow=2+L
   const factor=k===6&&['healer','mage','summoner'].includes(m.role)?1+.25*specialty:k===8&&m.trait==='Panzer'?1.65:1
-  hurt(m,spellDamage(k,i)*blast*factor*ward(m),h,'hero',element)
+  const mod=k===4&&q===1&&m.hp<m.max*.4?1.5:k===6&&q===2?1.35:(k===7||k===8)&&q===2?1.4:1
+  hurt(m,spellDamage(k,i)*blast*factor*mod*ward(m),h,'hero',element)
  }
  h.record.burst=Math.max(h.record.burst,h.record.kills-before)
 }
@@ -393,8 +435,13 @@ function pickups(t,tick,base){
   if(tick<drop.ready)return true
   const repair=drop.item===repairKit
   if(repair&&(!t.hp||t.hp>=base))return true
-  const hero=nearest(drop,t.heroes,pickupRadius,a=>alive(a)&&a.hp>0&&(repair||a.bag.includes(null))&&t.nav.clear(a,drop))
+  const hero=nearest(drop,t.heroes,pickupRadius,a=>alive(a)&&a.hp>0&&(repair||drop.gold||freeSlot(a)>=0)&&t.nav.clear(a,drop))
   if(!hero)return true
+  if(drop.gold){
+   hero.gold+=drop.gold;hero.record.goldEarned+=drop.gold
+   fx(t,'pickup',hero,24,'#ffde79',null,hero,{gold:drop.gold,action:'item'})
+   return false
+  }
   if(repair){
    const amount=Math.min(base-t.hp,Math.ceil(base*.1))
    t.hp+=amount
@@ -402,7 +449,7 @@ function pickups(t,tick,base){
    fx(t,'ring',t.nav.map.end,96,'#8aff80',null,null,{action:'revive'})
    return false
   }
-  hero.bag[hero.bag.indexOf(null)]=drop.item
+  hero.bag[freeSlot(hero)]=drop.item
   fx(t,'pickup',hero,24,'#ffde79',null,hero,{item:drop.item,action:'item'})
   return false
  })
@@ -416,11 +463,11 @@ export class Battle{
    const id=config.mode===0?1:config.mode===1?s.slot+1:s.team
    let t=this.teams.find(a=>a.id===id)
    if(!t){
-    t={id,huntKills:{},competitive:!!config.mode,hp:config.base,castle:0,expansion:0,expansionCD:0,spellCD:0,
+    t={id,stone:0,stoneProgress:0,repairCD:0,boneRain:0,goldCurse:0,huntKills:{},zones:[],rescue:null,shield:0,warcry:0,echo:0,delay:0,protection:0,competitive:!!config.mode,hp:config.base,castle:0,expansion:0,expansionCD:0,spellCD:0,
      heroes:[],mobs:[],buildings:[],pets:[],drops:[],fx:[],serial:0,crystals:0,tech:tech.map(()=>false),rush:0,ban:0,night:0,portal:0,ward:0,kills:0,breaches:0}
     const field=arena(layout,config.land)
     t.side=0
-    if(config.fog)Object.defineProperty(t,'fog',{value:new Vision(field)})
+    Object.defineProperty(t,'fog',{value:config.fog?new Vision(field):null,writable:true})
     Object.defineProperty(t,'signals',{value:new Map()})
     Object.defineProperty(t,'nav',{value:new Navigation(field,t)})
     Object.defineProperty(t,'swings',{value:new Map()})
@@ -443,13 +490,40 @@ export class Battle{
    t.signals.set(id,{...point(m),slot:h.slot,tick:this.tick})
    return
   }
+  if(type==='rescue'&&index(i,4)){
+   if(t.rescue!=null||t.hp>this.c.base*.2)return 'Letzte Verteidigung nicht verfügbar'
+   t.rescue=i
+   const p=t.nav.map.end
+   if(i===0)for(let j=0;j<4;j++){
+    const hp=400+this.wave*60
+    t.pets.push({owner:h.id,id:++t.serial,k:0,royal:true,...t.nav.place({k:0},{x:p.x+(j-1.5)*55,y:p.y+105}),hp,max:hp,life:30,shot:0})
+   }
+   if(i===1)t.shield=15
+   if(i===2)t.warcry=15
+   if(i===3)for(const m of t.mobs)if(near(m,p,340))hurt(m,m.max*(m.boss?.28:1),h,'hero','arcane')
+   fx(t,'ring',p,i===3?340:152,i===3?'#ffc573':'#80cfff',null,h,{action:i===3?'blast':'revive'})
+   return
+  }
   if(type==='item')return useItem(t,h,i)
-  if(type==='swap'&&index(i,h.bag.length)&&index(m.to,h.bag.length)){
+  if(type==='swap'&&index(i,capacity(h))&&index(m.to,capacity(h))){
    const old=h.bag[i]
    h.bag[i]=h.bag[m.to];h.bag[m.to]=old
    return
   }
   if(h.dead||h.hp<=0)return 'Du bist gefallen'
+  if(type==='prize'&&index(i,3)){
+   if(!h.chests.length||h.chests[0]!==m.b)return 'Truhe bereits geöffnet'
+   h.chests.shift();h.prizes[i]++
+   if(i===2){h.gold+=250;h.record.goldEarned+=250}
+   stats(h,t);fx(t,'level',h,55,'#ffdd72');return
+  }
+  if(type==='path'&&index(i,3)){
+   const stage=available(h)
+   if(stage<0||m.b!==stage)return 'Auswahl nicht verfügbar'
+   h.paths[stage]=i
+   if(stage===1)h.attr[i]+=4
+   stats(h,t);fx(t,'level',h,55,'#ffdd72');return
+  }
   if(type==='attr'&&index(i,3)&&h.points){
    const n=m.bulk?Math.min(10,h.points):1
    h.attr[i]+=n;h.points-=n;stats(h,t);return
@@ -459,13 +533,21 @@ export class Battle{
    if(lock||!h.talents)return lock||'Keine Fähigkeitspunkte'
    h.skills[i]++;h.talents--;stats(h,t);return
   }
+  if(type==='repair'){
+   if(t.castle<3||t.repairCD||!repairAmount(t,this.c))return 'Reparatur nicht verfügbar'
+   if(t.stone<repairCost)return 'Zu wenig Stein'
+   t.stone-=repairCost;t.repairCD=repairCooldown
+   t.hp+=repairAmount(t,this.c)
+   fx(t,'ring',t.nav.map.end,120,'#98f8b4',null,h,{action:'revive'})
+   return
+  }
   if(type==='expand'){
    const next=castleStages[t.castle]
    if(!next||t.expansion||i!==t.castle+1)return 'Ausbau nicht verfügbar'
    if(t.expansionCD)return 'Nächster Ausbau in '+Math.ceil(t.expansionCD)+' s'
    if(completedWaves(this)<next.wave)return 'Erst nach Welle '+next.wave
-   if(h.gold<next.cost)return 'Zu wenig Gold · '+next.cost+' Gold benötigt'
-   h.gold-=next.cost
+   if(t.stone<next.cost)return 'Zu wenig Stein · '+next.cost+' Stein benötigt'
+   t.stone-=next.cost
    t.expansion=next.seconds*100/this.c.speed
    return
   }
@@ -513,11 +595,11 @@ export class Battle{
    const error=blocked(t.nav.map,t,m,i,h)
    if(error)return error
    const price=buildings[i][1]
-   if(h.gold<price)return 'Zu wenig Gold'
+   if(buildingFunds(t,h,i)<price)return 'Zu wenig '+buildingCurrency(i)
    const site={...buildSite(m),k:i,paid:price}
    const failure=issue(t,h,t.nav.map,{site},m.append||h.site||h.constructing)
    if(failure)return failure
-   h.gold-=price
+   payBuilding(t,h,i,price)
    return
   }
   const magic=type==='counter'||type==='curse'
@@ -538,16 +620,19 @@ export class Battle{
   if(type==='curse'&&index(i,curses.length)){
    const a=this.teams.find(a=>a.id===m.team&&a!==t&&a.hp)
    if(!a||h.sabotage||this.pause)return 'Nur im Gefecht und alle 30 s'
-   if(a.ward||a[curses[i][3]])return 'Ziel geschützt oder Fluch bereits aktiv'
+   if(a.ward||a.protection||a[curses[i][3]])return 'Ziel geschützt oder Fluch bereits aktiv'
    if(source.mana<curses[i][1])return 'Zu wenig Spellbringer-Mana'
-   source.mana-=curses[i][1];h.sabotage=curseCooldown;t.spellCD=spellCooldown;a[curses[i][3]]=i===2?4:12;h.record.curses++
+   source.mana-=curses[i][1];h.sabotage=curseCooldown;t.spellCD=spellCooldown;h.record.curses++
+   const long=i===1||i>=4
+   a[curses[i][3]]=long?30:i===2?4:12
+   if(long)a.protection=90
    return
   }
   const b=t.buildings.find(o=>o.id===m.b)
   if(!b||b.time||(b.study&&type!=='research'))return
   if(['buy','equip','trade'].includes(type)){
    if(!canShop(h,b))return 'Dein Held muss beim Händler stehen'
-   if(type==='trade'&&index(i,h.bag.length)&&h.bag[i]!=null){
+   if(type==='trade'&&index(i,capacity(h))&&h.bag[i]!=null){
     const k=h.bag[i]
     h.gold+=Math.floor(inventoryItem(k)[1]/2)
     h.bag[i]=null
@@ -557,7 +642,7 @@ export class Battle{
    const gear=type==='equip',catalog=gear?equipment:goods
    if(!index(i,catalog.length))return
    if(gear&&equipped(h,i))return 'Bereits angelegt'
-   const slot=h.bag.indexOf(null)
+   const slot=freeSlot(h)
    if(slot<0)return 'Inventar voll'
    const price=catalog[i][1]
    if(h.gold<price)return 'Zu wenig Gold'
@@ -576,18 +661,18 @@ export class Battle{
    h.gold-=price
    return
   }
-  if(b.owner!==id)return
+  if(b.owner!==id&&!(b.k===quarry&&type==='upgrade'))return
   if(type==='sell'){
-   h.gold+=Math.floor(b.paid/2)
+   refund(t,h,b,.5)
    t.buildings.splice(t.buildings.indexOf(b),1)
    t.nav.refresh()
   }
-  if(type==='upgrade'&&b.k<13){
+  if(type==='upgrade'&&(b.k<13||b.k===quarry)){
    const lock=upgradeLock(t,b)
    if(lock)return lock
    const price=upgrade(b)
-   if(h.gold<price)return 'Zu wenig Gold'
-   h.gold-=price;b.paid+=price;b.level++;b.time=upgradeSeconds*100/this.c.speed
+   if(buildingFunds(t,h,b.k)<price)return 'Zu wenig '+buildingCurrency(b.k)
+   payBuilding(t,h,b.k,price);b.paid+=price;b.upgrader=id;b.level++;b.time=upgradeSeconds*100/this.c.speed
   }
  }
  spawn(t,j,source=null){
@@ -605,13 +690,22 @@ export class Battle{
   const allies=t.heroes.length-1
   const overtime=c.waves===0?Math.max(0,w-30):c.finale===2?Math.max(0,w-c.waves):0
   const pressure=Math.min(24,Math.max(0,w-6))
-  const scale=[.48,.75,1,1.3,1.65][c.difficulty]*(.81+perAlly*allies/(1+.15*allies))*1.16**Math.min(50,overtime)
+  // Lone melee heroes rely on their first towers against early flying groups.
+  const solo=t.heroes[0].k,late=Math.min(1,Math.max(0,w-16)/14)
+  const support=allies===0?soloPressure[solo]-late*(solo===5?.25:solo===7?.23:0)
+   :1+.022*Math.min(allies,6)+Math.min(.4,Math.max(0,allies-1)*.075)*late
+  // Melee-only parties rely on towers against flyers, even during overlapping waves.
+  const airFactor=role==='air'&&t.heroes.every(meleeHero)?.76:1
+  const scale=support*airFactor*[.48,.75,1,1.3,1.65][c.difficulty]*(.81+perAlly*allies/(1+.15*allies))*1.16**Math.min(50,overtime)
   // The two lanes merge at the ford. Account for overlapping area spells.
   const overlap=1+Math.min(18,Math.max(0,w-12))*.05*Math.min(1,allies*.31)
   const siege=1+Math.max(0,w-16)/14*(.36+Math.min(.85,allies*.15))
   const extraRanks=Math.max(0,allies-6)*.055
   const formation=1+(Math.max(0,allies-4)*.085+extraRanks)*pressure/24
-  const endurance=(1+pressure*(.01+.015*Math.min(1,allies/2)))*overlap*siege*formation
+  // Ramp up only after the economy is established. Larger groups can rotate
+  // their ultimates across an entire boss phase.
+  const rotation=1+Math.min(1,Math.max(0,allies-1)/3)*Math.min(1,Math.max(0,w-10)/14)*(boss?.5:.23)
+  const endurance=(1+pressure*(.01+.015*Math.min(1,allies/2)))*overlap*siege*formation*rotation
   // Bosses outlive the opening volley. Sustained attacks keep their full damage.
   const tenacity=boss?1+pressure*.018:1
   const max=Math.round((46+w*10+w*w*1.45)*endurance*scale*weight*tenacity*(boss?(this.finalBoss?32:7):elite?1.22:source?.45:hunt?.55:1))
@@ -627,13 +721,32 @@ export class Battle{
   if(hunt&&!source){m.hunt=hunt;m.wave=w;m.dmg=0}
   if(overtime)m.dmg*=1+.15*overtime
   if(source)Object.assign(m,point(source),{next:source.next})
-  if(!source||source.portal)m.arrived=this.tick
+  if(boss){
+   m.crown=(Math.max(1,Math.floor(w/c.boss))-1)%bosses.length
+   m.pulse=m.crown===1?4:8;m.meals=0
+   if(m.crown===1){
+    m.speed=Math.max(m.speed,pace*160)
+    m.hp=m.max=Math.round(m.max*.68)
+   }
+   if(m.crown===3){
+    t.fog??=new Vision(map);t.fog.refresh(t);t.dark=true
+   }
+  }
+  if(!source||source.portal||source.rain)m.arrived=this.tick
   Object.assign(m,t.nav.place(m,m))
   t.mobs.push(m)
+  // Only rank-and-file portal arrivals split. No extra boss, bounty or hunt credit.
+  if(t.echo&&!source&&!boss){
+   m.hp=m.max=m.max/2;m.dmg/=2;m.split=true
+   const twin={...m,id:++t.serial,copy:true}
+   Object.assign(twin,t.nav.place(twin,m))
+   t.mobs.push(twin)
+  }
   return m
  }
  strike(t,m,h,dmg){
   if(h.guard||h.dead)return
+  if(m.lure&&m.weaken)dmg*=.75
   if(h.owner!=null){
    if(h.hp>0){
     h.hp=Math.max(0,h.hp-dmg)
@@ -646,7 +759,10 @@ export class Battle{
   }
   const damage=Math.min(h.hp,dmg*(1-defense(h,t)))
   h.hp-=damage;h.record.taken+=damage
-  if(h.k===3)hurt(m,dmg*bonus(h,4)*.4,h)
+  if(h.k===3){
+   if(h.armor&&h.paths[0]===2)h.rage=Math.min(5,(h.rage||0)+1)
+   hurt(m,dmg*(bonus(h,4)*.4+(h.armor&&h.paths[0]===0?.65:0)),h)
+  }
   if(h.hp<=0){
    h.hp=0;h.dead=respawnTime(h);h.deaths++;interrupt(t,h)
    fx(t,'blood',h,1.8)
@@ -656,10 +772,27 @@ export class Battle{
   t.kills++
   // The victim can be gone before the first client frame that shows it.
   const death={deathSkin:m.skin,boss:m.boss||undefined}
-  if(reinforcements[m.skin]?.id==='ballista')fx(t,'ring',m,36,'#ff9944',null,null,{action:'blast',...death})
+  if(!m.boss&&reinforcements[m.skin]?.id==='ballista')fx(t,'ring',m,36,'#ff9944',null,null,{action:'blast',...death})
   else fx(t,'blood',m,m.boss?2.3:m.elite?1.5:1,null,null,null,death)
-  if(m.summoned)return
+  if(m.summoned||m.copy)return
+  if(m.boss)t.stone+=10
+  else if(!m.hunt&&++t.stoneProgress===3){t.stone++;t.stoneProgress=0}
+  if(!m.boss&&!m.hunt){
+   for(const king of t.mobs)if(king.crown===0&&king.hp>0&&near(king,m,260)){
+    king.graves=Math.min(3,(king.graves||0)+1);break
+   }
+  }
   if(m.boss){
+   if(m.crown!=null){
+    for(const a of t.heroes)a.chests.push(m.id)
+    fx(t,'nova',m,106,'#ff182b')
+    const treasure=(offset,data)=>{
+     const p=t.nav.place({}, {x:m.x+offset,y:m.y+32})
+     t.drops.push({...p,...data,ready:this.tick+6,until:this.tick+900})
+    }
+    treasure(-50,{gold:35+Math.min(65,this.wave*2)})
+    if(!index(m.loot,4))treasure(50,{item:this.wave%4})
+   }
    t.crystals++
    if(m.loot!=null){
     const p=t.nav.free(m)?point(m):t.nav.place({},m)
@@ -674,9 +807,9 @@ export class Battle{
    if(m.hunt==='crystal'&&kills%5===0)t.crystals++
    if(m.hunt==='relic'&&kills%10===0){
     const item=relicStart+(kills/10-1)%relics.length
-    const hero=living.filter(a=>!a.bag.includes(item)&&a.bag.includes(null))
+    const hero=living.filter(a=>!a.bag.includes(item)&&freeSlot(a)>=0)
      .sort((a,b)=>a.bag.filter(k=>k>=relicStart).length-b.bag.filter(k=>k>=relicStart).length)[0]
-    if(hero){hero.bag[hero.bag.indexOf(null)]=item;stats(hero,t)}
+    if(hero){hero.bag[freeSlot(hero)]=item;stats(hero,t)}
     else t.crystals++
    }
   }
@@ -698,6 +831,8 @@ export class Battle{
      h.skills[skill]=1
      stats(h,t)
     }
+    if(h.level===20)h.skills[3]++
+    if([20,50,maxLevel].includes(h.level))stats(h,t)
     if(h.level===maxLevel)h.xp=0
     fx(t,'level',h,70,'#ffe175',null,null,{action:'level'})
    }
@@ -766,7 +901,7 @@ export class Battle{
    const work=t.nav.work(h,site)
    if(work&&!t.nav.walk(h,work,speed))return
    if(!work||!near(h,work,.01)||occupiedSite(t,site,h)){
-    h.gold+=site.paid
+    refund(t,h,site)
     h.site=h.goal=null
     nextOrder(t,h,t.nav.map)
     return
@@ -818,7 +953,7 @@ export class Battle{
    return
   }
   if(h.shot)return
-  h.shot=attackInterval(h);h.shots++
+  h.shot=attackInterval(h)/(t.warcry?1.5:1);h.shots++
   const double=h.k===4&&h.shots%3===0?1+bonus(h,4):1
   const damage=heroAttack(h,t)*double
   const color=effects[[0,2,5,1,4,3,2,0,1][h.k]]
@@ -835,10 +970,12 @@ export class Battle{
  structure(t,b){
   if(b.boost)b.boost=decay(b.boost)
   if(b.time){
+   if(t.delay&&b.level>1)return
    b.time=decay(b.time)
    if(!b.time){
     if(b.k===16)b.mana=100
-    const owner=t.heroes.find(h=>h.id===b.owner)
+    const owner=t.heroes.find(h=>h.id===(b.upgrader??b.owner))
+    delete b.upgrader
     owner.record[b.level===1?'built':'upgrades']++
     if(owner.constructing===b.id){
      owner.constructing=null
@@ -848,6 +985,7 @@ export class Battle{
    return
   }
   if(b.study){
+   if(t.delay)return
    if(!(b.study.time=decay(b.study.time))){
     t.heroes.find(h=>h.id===b.study.owner).record.research++
     t.tech[b.study.i]=true;b.study=b.queue?.shift()??null
@@ -860,7 +998,13 @@ export class Battle{
    b.mana=Math.min(spellCapacity,(b.mana??0)+(this.tick%10===0?2:0))
    return
   }
-  if(b.k===7&&this.tick%10===0){
+  if(b.k===quarry){
+   // Track work in 300 units per cycle so upgrades keep partial progress.
+   b.work=(b.work??0)+30/quarrySeconds(b.level)
+   if(b.work>=300){b.work-=300;t.stone++}
+   return
+  }
+  if(b.k===7&&!t.goldCurse&&this.tick%10===0){
    const owner=t.heroes.find(h=>h.id===b.owner)
    if(alive(owner)){
     // Keep fractional yields (75 %, 125 %, etc.) without ever paying a dead hero.
@@ -870,14 +1014,14 @@ export class Battle{
     owner.gold+=amount;owner.record.goldEarned+=amount
    }
   }
-  if(b.k>=7|| (b.shot=decay(b.shot)))return
+  if(b.k>=7|| (b.shot=Math.max(0,Math.round((b.shot-(t.ban?.05:.1))*100)/100)))return
   const k=b.k
   const m=towerTarget(t,b)
   if(!m)return
   const interval=buildings[k][5]
   const owner=t.heroes.find(h=>h.id===b.owner)
   const dmg=towerDamage(b,t)
-  b.shot=interval*(t.ban?2:1)/(t.tech[5]?1.25:1)/(b.boost?1.7:1)
+  b.shot=interval/(t.warcry?1.5:1)/(t.tech[5]?1.25:1)/(b.boost?1.7:1)
   const color=effects[k]
   launch(t,b,m,towerMissiles[k],{color,tower:true,ground:k===1,r:k===1?90:0},at=>{
    if(k===1){
@@ -901,7 +1045,7 @@ export class Battle{
   if(near(m,t.nav.map.end,82)||t.nav.atGate(m)){
    if(m.hunt){m.escaped=true;m.hp=0;return}
    if(this.c.gate===1){
-    t.hp=Math.max(0,t.hp-breachCost(m));t.breaches++
+    if(!t.shield)t.hp=Math.max(0,t.hp-breachCost(m)/(m.split?2:1));t.breaches++
     m.escaped=true;m.hp=0
     fx(t,'ring',m,80,'#ff4535',null,null,{action:'breach'})
     return
@@ -913,6 +1057,30 @@ export class Battle{
    // A blocked bonus runner leaves the arena after three minutes.
    if(this.tick-m.arrived>=1800){m.escaped=true;m.hp=0;return}
    t.nav.march(m,t.nav.map.paths[m.path],m.speed*(m.slow?.5:1));return
+  }
+  if(m.crown===0&&!(m.pulse=decay(m.pulse))){
+   m.pulse=8
+   for(let j=0;j<m.graves;j++)this.spawn(t,j,m)
+   if(m.graves)fx(t,'ring',m,85,'#ae88ff',null,m,{action:'summon'})
+   m.graves=0
+  }
+  if(m.crown===1&&m.meals<6&&!(m.pulse=decay(m.pulse))){
+   const snack=nearest(m,t.mobs,120,a=>!a.boss&&!a.hunt&&!a.summoned&&a.hp>0)
+   m.pulse=snack?3:.5
+   if(snack){
+    snack.hp=0;snack.escaped=true;t.swings.delete(snack)
+    m.meals++;m.max=Math.round(m.max*1.095);heal(m,m.max*.12);m.dmg*=1.06
+    fx(t,'blood',snack,1.3);fx(t,'ring',m,52,'#ff5454')
+   }
+  }
+  if(m.crown===2&&!m.lure&&!m.silence&&near(m,t.nav.map.end,410)){
+   if(!m.shot){
+    m.shot=2.8
+    launch(t,m,t.nav.map.end,'shell',{ground:true,color:'#ff5930',action:'siege',r:88},()=>{
+     if(!t.shield)t.hp=Math.max(0,t.hp-Math.ceil(m.dmg*1.25))
+    })
+   }
+   return
   }
   if(m.trait==='Regeneration')heal(m,Math.min(m.max*.009,35)*dt)
   if(t.swings.has(m))return
@@ -983,7 +1151,7 @@ export class Battle{
    if(melee&&!inReach(t,m,wall,reach,true))return
    m.shot=1.15
    const damage=Math.ceil(m.dmg*1.6)
-   const hit=()=>{t.hp=Math.max(0,t.hp-damage)}
+   const hit=()=>{if(!t.shield)t.hp=Math.max(0,t.hp-damage)}
    if(melee)windup(t,m,1,wall,reach,'#ff7547',hit,{wall:true})
    else launch(t,m,wall,enemyMissile(m,true),{color:'#ff7547',ground:true,action:'siege'},hit)
    return
@@ -1001,20 +1169,20 @@ export class Battle{
    if(stone>=0)this.command(h.id,{type:'item',i:stone})
    return
   }
+  if(t.hp<=this.c.base*.2&&t.rescue==null&&t.heroes.every(a=>a.bot))this.command(h.id,{type:'rescue',i:t.mobs.some(m=>near(m,t.nav.map.end,330))?3:1})
+  if(h.chests.length)this.command(h.id,{type:'prize',i:h.gold<200?2:meleeHero(h)||h.k===5||h.k===7?0:1,b:h.chests[0]})
+  const stage=available(h)
+  if(stage>=0)this.command(h.id,{type:'path',b:stage,i:stage===0?[1,1,2,0,1,2,0,2,2][h.k]:meleeHero(h)?1:2})
   if(h.points)this.command(h.id,{type:'attr',i:botAttribute(h,profile)})
-  if(profile.curse&&!h.counter&&t.hp&&!this.pause&&(t.portal||t.ban||t.night||t.rush&&profile.expert))this.command(h.id,{type:'counter',i:0})
+  if(profile.curse&&!h.counter&&t.hp&&!this.pause&&(t.portal||t.ban||t.delay||t.echo||t.boneRain||t.goldCurse&&t.buildings.some(b=>b.k===7)||t.night||t.rush&&profile.expert))this.command(h.id,{type:'counter',i:0})
   if(h.talents){
    const i=skillOrder.filter(i=>!talentLock(h,i)).sort((a,b)=>h.skills[a]-h.skills[b])[0]
    if(i!=null)this.command(h.id,{type:'talent',i})
   }
   if(h.constructing)return
   const steward=h===t.heroes.find(alive)&&t.heroes.every(a=>a.bot)
-  const nextStage=castleStages[t.castle]
-  // Fund the forge and its first research before hoarding gold for the citadel.
-  const forgeFirst=profile.expert&&t.castle===3&&!t.tech[3]
-  const firstTower=t.castle===1&&!t.buildings.some(b=>b.k<7)
-  const reserve=steward&&!firstTower&&!forgeFirst&&!t.expansion&&nextStage?.wave<(this.c.waves||Infinity)?nextStage.cost:0
-  let budget=h.gold-reserve
+  if(steward&&t.castle>=3&&t.hp<this.c.base*.7&&!t.repairCD&&t.stone>=repairCost)this.command(h.id,{type:'repair'})
+  let budget=h.gold
   if(profile.expert){
    const slot=h.bag.findIndex(k=>
     k===0&&h.hp<h.max*.45||k===1&&h.mp<30||
@@ -1038,13 +1206,13 @@ export class Battle{
    if(forge&&!forge.time){
     const next=[3,0,5,4,1,2].find(k=>!researchLock(t,h,k,forge))
     if(next!==undefined&&budget>=tech[next][1])this.command(h.id,{type:'research',i:next,b:forge.id})
-    budget=h.gold-reserve
+    budget=h.gold
    }
    if(!serviceStatus(t,13))i=13
    else if(t.tech[0]&&!serviceStatus(t,15))i=15
    else if(!planned(12))i=12
    else if(!planned(9))i=9
-   else if(shop&&!shop.time&&!threat&&this.tick%300<80&&h.bag.includes(null)){
+   else if(shop&&!shop.time&&!threat&&this.tick%300<80&&freeSlot(h)>=0){
     const item=(meleeHero(h)?[0,6,3]:[1,5,7]).find(k=>!equipped(h,k))
     if(item!=null&&budget>=equipment[item][1]){
      if(!canShop(h,shop)){
@@ -1055,15 +1223,23 @@ export class Battle{
     }
    }
   }
+  if(profile.expert&&t.castle>=3&&t.heroes.every(meleeHero)&&!t.buildings.some(b=>b.k===6)&&own.length>=3)i=6
   if(profile.expert&&i<7&&own.length>=3&&!threat&&t.castle>=2&&this.wave<(this.c.waves||Infinity)-4&&!serviceStatus(t,7,h))i=7
   if(profile.curse&&t.competitive&&t.castle>=2&&own.length>=2&&!serviceStatus(t,16))i=16
-  if(!unlocked(t,i))i=own.length%2
-  budget=h.gold-reserve
+  if(steward&&profile.expert&&t.castle>=2&&this.wave+5<(this.c.waves||Infinity)){
+   const pit=t.buildings.find(b=>b.k===quarry)
+   if(!serviceStatus(t,quarry)&&own.length>=2)i=quarry
+   else if(pit&&!pit.time&&!upgradeLock(t,pit)&&t.stone>=upgrade(pit)+12)this.command(h.id,{type:'upgrade',b:pit.id})
+  }
+  // Mixed parties let human players allocate their shared budget.
+  if(!unlocked(t,i)||i>=13&&(!steward||t.stone<buildings[i][1]+(t.castle===2&&i!==quarry?castleStages[2].cost:0)))i=own.length%2
+  if(meleeHero(h)&&this.wave<=5&&own.length<3)i=0
+  budget=h.gold
   let site
   // Leave room for unlocked towers instead of filling the courtyard with
   // duplicate arrow towers while waiting for the next castle stage.
   const cap=profile.guardRadius&&t.castle<3?t.castle+2:Math.max(4,Math.ceil(profile.max/Math.sqrt(t.heroes.length)))
-  if(t.castle&&!urgent&&courtyardOnly(i)&&budget>=buildings[i][1]){
+  if(t.castle&&!urgent&&courtyardOnly(i)&&buildingFunds(t,h,i)>=buildings[i][1]){
    // Try every courtyard cell, including narrow corners missed by the tower spiral.
    const map=t.nav.map,center=buildSite(map.end)
    for(let dy=-courtyardRadius;dy<=courtyardRadius;dy+=CELL){
@@ -1090,8 +1266,8 @@ export class Battle{
   }
   if(profile.curse&&this.teams.length>1&&!h.sabotage&&spellSource(t)?.mana>=95&&!this.pause){
    const rival=this.teams.filter(a=>a!==t&&a.hp).sort((a,b)=>b.hp-a.hp)[0]
-   if(rival&&!rival.ward){
-    const i=Array.from({length:4},(_,j)=>(h.slot+this.wave+j)%4).find(k=>!rival[curses[k][3]])
+   if(rival&&!rival.ward&&!rival.protection){
+    const i=Array.from({length:curses.length},(_,j)=>(h.slot+this.wave+j)%curses.length).find(k=>(k!==6||rival.buildings.some(b=>b.k===7&&!b.time))&&!rival[curses[k][3]]&&curses[k][1]<=spellSource(t).mana)
     if(i!==undefined)this.command(h.id,{type:'curse',team:rival.id,i})
    }
   }
@@ -1138,17 +1314,29 @@ export class Battle{
    if(t.spellCD)t.spellCD=decay(t.spellCD)
    if(t.expansionCD)t.expansionCD=decay(t.expansionCD)
    if(t.expansion){
-    t.expansion=decay(t.expansion)
+    if(!t.delay)t.expansion=decay(t.expansion)
     if(!t.expansion){
      t.castle++
      if(castleStages[t.castle])t.expansionCD=expansionCooldown
      fx(t,'level',t.nav.map.end,115,'#ffcb51')
     }
    }else if(!t.expansionCD&&castleStages[t.castle]?.wave<=completedWaves(this)&&t.heroes.every(h=>h.bot)){
-    const bot=t.heroes.find(h=>alive(h)&&h.gold>=castleStages[t.castle].cost)
+    const bot=t.heroes.find(h=>alive(h)&&t.stone>=castleStages[t.castle].cost)
     if(bot)this.command(bot.id,{type:'expand',i:t.castle+1})
    }
-   for(const key of ['rush','ban','night','ward'])t[key]=decay(t[key])
+   if(t.repairCD)t.repairCD=decay(t.repairCD)
+   if(t.boneRain){
+    t.boneRain=decay(t.boneRain)
+    if(t.boneRain%5===0){
+     const paths=t.nav.map.paths
+     for(let j=0;j<2;j++){
+      const path=(this.wave+j+t.boneRain/5)%paths.length,line=paths[path],next=Math.max(1,line.length-2)
+      const m=this.spawn(t,j,{...line[next-1],next,path,rain:true})
+      fx(t,'boneRain',m,46,'#b5a2ff',null,m,{action:'summon'})
+     }
+    }
+   }
+   for(const key of ['rush','ban','night','ward','echo','delay','protection','shield','warcry'])t[key]=decay(t[key])
    if(t.portal&&!(t.portal=decay(t.portal))){
     for(let j=0;j<3;j++){
      const path=(this.wave+j)%t.nav.map.paths.length,line=t.nav.map.paths[path],next=line.length-2
@@ -1168,6 +1356,7 @@ export class Battle{
    }
    pickups(t,this.tick,this.c.base)
    for(let i=0;i<existing;i++)this.structure(t,t.buildings[i])
+   if(t.goldCurse)t.goldCurse=decay(t.goldCurse)
    for(const p of t.pets){
     if(p.hp<=0)continue
     p.shot=decay(p.shot)
@@ -1177,6 +1366,16 @@ export class Battle{
      continue
     }
     const h=t.heroes.find(h=>h.id===p.owner)
+    if(p.royal){
+     const target=nearest(t.nav.map.end,t.mobs,320,m=>visible(t,m)&&m.k!==4)
+     if(!target)continue
+     if(!inReach(t,p,target,petReach,true))t.nav.approach(p,target,pace*238,petReach)
+     else if(!p.shot&&!t.swings.has(p)){
+      p.shot=.8
+      windup(t,p,2,target,petReach,'#ffdf69',()=>hurt(target,80+this.wave*15,h,'pet'))
+     }
+     continue
+    }
     // Keep the search anchored to the owner, not to the last chase target.
     // Rejoin the inner formation before acquiring another target.
     if(!near(h,p,185))p.returning=true
@@ -1197,12 +1396,29 @@ export class Battle{
      windup(t,p,2,m,petReach,'#b7ff99',()=>hurt(m,damage,h,'pet'))
     }
    }
+   for(const p of t.pets)if(p.k===7&&(p.life===0||p.hp<=0)){
+    const owner=t.heroes.find(a=>a.id===p.owner)
+    if(owner.paths[0]===2){
+     for(const m of t.mobs)if(near(m,p,95))hurt(m,owner.damage*.85,owner,'pet')
+     fx(t,'ring',p,95,'#db6eff')
+    }
+   }
+   for(const zone of t.zones){
+    zone.time=decay(zone.time)
+    const owner=t.heroes.find(a=>a.id===zone.owner)
+    for(const m of t.mobs)if(near(zone,m,zone.r))hurt(m,zone.damage*dt,owner,'hero','Feuer')
+   }
+   if(t.zones.length)t.zones=t.zones.filter(z=>z.time>0)
    t.pets=t.pets.filter(p=>p.life!==0&&!(p.hp<=0))
    for(const m of t.mobs){
     this.monster(t,m)
     if(m.hp<=0&&!m.escaped)this.reward(t,m)
    }
    t.mobs=t.mobs.filter(m=>m.hp>0)
+   if(t.dark&&!t.mobs.some(m=>m.crown===3)){
+    t.dark=false
+    if(!this.c.fog)t.fog=null
+   }
    t.fog?.refresh(t)
    if(!t.hp){t.fall=this.tick;t.missiles.length=0;t.swings.clear()}
   }
@@ -1212,7 +1428,7 @@ export class Battle{
    return
   }
   if(!live.length||this.teams.length>1&&live.length===1)this.finish()
-  else if(this.c.finale!==2&&(this.c.finale!==1||this.finalBoss)&&this.wave===this.c.waves&&this.tick>=(this.waveEnd??0)&&!this.remaining&&live.every(t=>!t.mobs.length&&!t.portal&&!t.missiles.length))this.finish()
+  else if(this.c.finale!==2&&(this.c.finale!==1||this.finalBoss)&&this.wave===this.c.waves&&this.tick>=(this.waveEnd??0)&&!this.remaining&&live.every(t=>!t.mobs.length&&!t.portal&&!t.boneRain&&!t.missiles.length))this.finish()
  }
  finish(early=false){
   if(this.report)return
@@ -1231,11 +1447,11 @@ export class Battle{
   const missiles=t.missiles.filter(s=>!hidden.has(s.target?.id)).map(flightView).filter(disclosed)
   const swings=swingViews(t).filter(s=>!hidden.has(s.actor)&&within(s.to))
   return {tick:this.tick,wave:this.wave,finalBoss:!!this.finalBoss,pause:this.pause,pausedBy:this.pausedBy,waveLeft:Math.max(0,Math.ceil(((this.waveEnd??0)-this.tick)/10)),remaining:this.remaining,winners:this.winners,
-   scores:this.teams.map(a=>({id:a.id,hp:a.hp,fall:a.fall||0,kills:a.kills,breaches:a.breaches,rush:a.rush,ban:a.ban,night:a.night,portal:a.portal,ward:a.ward,players:a.heroes.map(h=>[h.name,h.level,h.deaths,h.slot,h.record.kills])})),
-   team:{...t,drops:t.drops.filter(within),signals:[...t.signals.values()].filter(p=>this.tick-p.tick<50),vision,horde:t.mobs.length,fx,swings,missiles,heroes:t.heroes.map(h=>({...h,record:undefined,x:round(h.x),y:round(h.y),hp:round(h.hp),mp:round(h.mp)})),
-    mobs:mobs.map(m=>({id:m.id,k:m.k,skin:m.skin,role:m.role,hunt:m.hunt,dmg:round(m.dmg),path:m.path,aim:m.aim,silence:m.silence,x:round(m.x),y:round(m.y),hp:round(m.hp),max:m.max,boss:m.boss,elite:m.elite,trait:m.trait,
+   scores:this.teams.map(a=>({id:a.id,hp:a.hp,fall:a.fall||0,kills:a.kills,breaches:a.breaches,rush:a.rush,ban:a.ban,night:a.night,portal:a.portal,ward:a.ward,goldCurse:a.goldCurse,boneRain:a.boneRain,echo:a.echo,delay:a.delay,protection:a.protection,players:a.heroes.map(h=>[h.name,h.level,h.deaths,h.slot,h.record.kills])})),
+   team:{...t,bosses:t.mobs.filter(m=>m.boss&&m.hp>0).map(({id,skin,k,hp,max,trait,crown,role,meals})=>({id,skin,k,hp:round(hp),max,trait,crown,role,meals,boss:true})),drops:t.drops.filter(within),signals:[...t.signals.values()].filter(p=>this.tick-p.tick<50),vision,horde:t.mobs.length,fx,swings,missiles,heroes:t.heroes.map(h=>({...h,record:undefined,x:round(h.x),y:round(h.y),hp:round(h.hp),mp:round(h.mp)})),
+    mobs:mobs.map(m=>({id:m.id,k:m.k,skin:m.skin,role:m.role,hunt:m.hunt,dmg:round(m.dmg),path:m.path,aim:m.aim,silence:m.silence,x:round(m.x),y:round(m.y),hp:round(m.hp),max:m.max,boss:m.boss,crown:m.crown,elite:m.elite,trait:m.trait,
      arrival:m.arrived===this.tick?(m.summoned?'rift':'gate'):undefined,
      resist:m.resist,hidden:false,slow:!!m.slow,stun:!!m.stun,poison:!!m.poison})),
-    pets:t.pets.map(p=>({id:p.id,k:p.k,life:p.life,hp:p.hp==null?undefined:Math.ceil(p.hp),max:p.max,owner:p.owner,x:round(p.x),y:round(p.y)}))}}
+    pets:t.pets.map(p=>({id:p.id,k:p.k,life:p.life,royal:p.royal,hp:p.hp==null?undefined:Math.ceil(p.hp),max:p.max,owner:p.owner,x:round(p.x),y:round(p.y)}))}}
  }
 }

@@ -86,11 +86,11 @@ test('Spellbringer im Burghof ist einmalig und gehört der ganzen Mannschaft',()
  assert.match(battle.command('a',plan),/Vorposten/)
  t.castle=1
  assert.match(battle.command('a',plan),/Schloss 2/)
- t.castle=2
+ t.castle=2;t.stone=20
  assert.match(battle.command('a',{...plan,x:130,y:650}),/Burghof/)
  assert.equal(battle.command('a',plan),undefined)
  assert.match(battle.command('b',plan),/vorhanden/)
- assert.equal(t.heroes[0].gold,270)
+ assert.equal(t.heroes[0].gold,460);assert.equal(t.stone,0)
  for(let i=0;i<50;i++)battle.step()
  assert.ok(spellSource(t))
  const mana=spellSource(t).mana
@@ -127,6 +127,7 @@ test('Bonusjagden geben Gold, Burgleben, Kristalle und Gegenstände, Durchbrüch
   if(w===21)assert.equal(t.crystals,2)
   if(w===26){
    assert.ok(h.bag.includes(relicStart))
+   h.level=26
    b.command('0',{type:'swap',i:0,to:5})
    assert.equal(h.bag[5],relicStart)
    b.command('0',{type:'swap',i:5,to:-1})

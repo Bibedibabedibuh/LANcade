@@ -13,11 +13,12 @@ const follow=process.argv.includes('--gp-follow')
 const viewCheck=process.argv.includes('--gp-view')
 const cross=viewCheck||follow||process.argv.includes('--gp-cross')
 const holdout=cross||control||process.argv.includes('--gp-holdout')
-const paired=holdout||duel||process.argv.includes('--gp-pair')
+const fastPair=process.argv.includes('--gp-pair-fast-all')
+const paired=fastPair||holdout||duel||process.argv.includes('--gp-pair')
 const checking=process.argv.includes('--gp-check')
 const validation=process.argv.includes('--gp-validation')
 assert.ok(Number(validation)+Number(paired)+Number(checking)<=1)
-const prefix=viewCheck?'gp-view-':follow?'gp-follow-':cross?'gp-cross-':control?'gp-control-':holdout?'gp-holdout-':duel?'gp-duel-':paired?'gp-pair-':checking?'gp-check-':validation?'gp-validation-':'launch-'
+const prefix=fastPair?'gp-pair-fast-all-':viewCheck?'gp-view-':follow?'gp-follow-':cross?'gp-cross-':control?'gp-control-':holdout?'gp-holdout-':duel?'gp-duel-':paired?'gp-pair-':checking?'gp-check-':validation?'gp-validation-':'launch-'
 const external=!!process.env.KART_EXTERNAL
 const romId=[0,3,2,5,1,7,4,6]
 for(const pack of ['classic','horizons']){
@@ -42,7 +43,7 @@ for(const pack of ['classic','horizons']){
   const file=(process.env.LANCADE_KART95_PACKS||'runtime/kart95-packs')+'/'+pack+'.kart95'
   setExpansions([parsePack(readFileSync(file,'utf8')).pack])
   if(paired)assert.equal(data.settled,true)
-  assert.equal(data.runs.length,viewCheck?96:follow?128:cross?64:holdout?96:duel?128:paired?560:checking||validation?64:250)
+  assert.equal(data.runs.length,fastPair?280:viewCheck?96:follow?128:cross?64:holdout?96:duel?128:paired?560:checking||validation?64:250)
   assert.equal(data.first,-179)
   for(const {mode,driver,cc,name,frames,keys,pads,grid,rivals,rank,repeats,views} of data.runs)for(const mirror of [false,true]){
     assert.equal(frames.length,mode==='arena'?207:259)
@@ -156,6 +157,22 @@ for(const mirror of [false,true]){
   assert.ok(runs.every(r=>!r.gridError&&!r.wrongOrder))
   assert.equal(new Set(runs.map(r=>[r.pack,r.mode,r.cc,r.driver,r.name].join('/'))).size,runs.length)
   if(paired){
+    if(fastPair){
+      assert.equal(gp.length,560)
+      assert.ok(gp.every(q=>q.cc===2))
+      assert.ok(mismatch.length<=100 && exact.length>=227)
+      for(const q of gp)assert.equal(q.placeCount,0,`${q.pack} ${q.driver}/${q.name} ${q.places}`)
+      assert.ok(Math.max(...gp.map(q=>q.pos[1]))<5.17 && max<29.28)
+      const pair=gp.filter(q=>q.driver===0&&['4-both','4-zero'].includes(q.name))
+      assert.equal(pair.length,4)
+      for(const q of pair){
+        assert.deepEqual(q.issues,{})
+        assert.equal(q.placeCount,0)
+        assert.ok(q.cpuPos[1]<(q.name==='4-both' ? .62 : 1e-8))
+      }
+      console.log('Rank errors',gp.reduce((n,q)=>n+q.placeCount,0),'human max',Math.max(...gp.map(q=>q.pos[1])))
+      continue
+    }
     // The full first impact, seven locked steps and subsequent
     // acceleration must match before the next possible GP contact.
     assert.ok(gp.every(r=>Object.values(r.issues).every(([t])=>t>=43)))

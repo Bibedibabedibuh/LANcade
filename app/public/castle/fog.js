@@ -1,7 +1,7 @@
 // The playfield and minimap use the same opaque mask, rebuilt from current sight only.
 export class Fog{
- update({width,height,circles}){
-  const key=JSON.stringify(circles)
+ update({width,height,circles},dark=false){
+  const key=dark+JSON.stringify(circles)
   if(this.key===key)return
   this.key=key
   if(!this.canvas){
@@ -11,7 +11,7 @@ export class Fog{
   }
   const c=this.canvas.getContext('2d')
   c.globalCompositeOperation='copy'
-  c.fillStyle='#080d1a'
+  c.fillStyle=dark?'#000':'#080d1a'
   c.fillRect(0,0,this.canvas.width,this.canvas.height)
   c.globalCompositeOperation='destination-out'
   for(const [x,y,r] of circles){

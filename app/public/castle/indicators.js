@@ -2,12 +2,12 @@
 import {fireRadius,fireDelay,aura,distance} from './rules.js'
 const tau=2*Math.PI
 const tiles=new Map()
-function tile(key,size,paint){
+function tile(key,size,paint,height=size){
  if(!tiles.has(key)){
   const image=document.createElement('canvas')
-  image.width=image.height=size
+  image.width=size;image.height=height
   const g=image.getContext('2d')
-  g.translate(size>>1,size>>1)
+  g.translate(size>>1,height>>1)
   paint(g)
   if(tiles.size>=48)tiles.delete(tiles.keys().next().value)
   tiles.set(key,image)
@@ -29,6 +29,38 @@ function gem(g,x,y,[edge,shade,base,light],r){
   if(n){g.fillStyle=i>0?shade:base;g.fillRect(x-n+1,y+i,n*2-1,1)}
  }
  g.fillStyle=light;g.fillRect(x,y-1,1,2)
+}
+// Draw at the projected pixel size so the facets stay sharp even on a tilted map.
+const bronze=['#1b1110','#84532b','#edbe68','#fff1bb']
+const emptySocket=['#0e0b0c','#292526','#514942','#83796b']
+export function gemBar(c,x,y,level,tint,slots=5){
+ if(level<1)return
+ const {a,d,e,f}=c.getTransform()
+ const r=Math.max(3,Math.min(10,Math.floor(5*a))),half=(slots+1)*r
+ const bar=tile(['ranks',slots,r,level,tint].join('/'),half*2+1,g=>{
+  const end=slots*r,cap=Math.ceil(r/2)
+  g.fillStyle=bronze[0];g.fillRect(-end-1,-r+1,2*end+3,2*r-1)
+  g.fillStyle=bronze[2];g.fillRect(-end,-r+2,2*end+1,1)
+  g.fillStyle=bronze[1];g.fillRect(-end,r-2,2*end+1,1)
+  for(const side of [-1,1])gem(g,side*(half-cap),0,bronze,cap)
+  for(let i=0;i<slots;i++){
+   const u=(2*i+1-slots)*r
+   gem(g,u,0,i<level?bronze:emptySocket,r)
+   if(i>=level)continue
+   const cut=r>=5?r-2:r-1
+   gem(g,u,0,['#160f13',tint,tint,tint],cut)
+   for(let j=1-cut;j<cut;j++){
+    const w=cut-Math.abs(j)
+    g.fillStyle=j<0?'#ffffff66':'#10091c38';g.fillRect(u-w+1,j,w,1)
+    g.fillStyle=j<0?'#120c2422':'#10091c80';g.fillRect(u+1,j,w-1,1)
+   }
+   const glint=Math.max(1,Math.floor(cut/2))
+   g.fillStyle='#fffae3';g.fillRect(u-glint,-glint,glint,glint)
+  }
+ },2*r+1)
+ c.save();c.resetTransform()
+ c.drawImage(bar,Math.round(x*a+e)-half,Math.round(y*d+f))
+ c.restore()
 }
 function border(g,r,ink){
  const R=r/2,steps=Math.ceil(R*tau*2)
@@ -164,7 +196,7 @@ export function explosionLight(c,x,y,diameter,u,reduced){
  const r=diameter*(.85+.22*Math.min(1,u*5))
  c.save()
  c.globalCompositeOperation='lighter'
- c.globalAlpha=.72*(1-u)**2
+ c.globalAlpha=.46*(1-u)**2
  c.drawImage(tile('light',96,glow),x-r,y-r,2*r,2*r)
  c.restore()
 }

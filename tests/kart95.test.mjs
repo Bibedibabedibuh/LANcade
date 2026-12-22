@@ -10,7 +10,7 @@ import {png} from '../build/kart95-import.mjs'
 import {fixture,writeFixtures} from './kart95-fixture.mjs'
 import assert from 'node:assert/strict'
 import {makeRace,step,results} from '../app/games/kart95/race.mjs'
-import {kartOverlap} from '../app/public/kart95/physics.js'
+import {kartOverlap,integrate,scale,rivalRamp,clearMotion,waterMotion} from '../app/public/kart95/physics.js'
 import {classic,horizons} from '../app/public/kart95/rules.js'
 import {equip,interact,weapons,hit,weights,itemPool,updateItemHud} from '../app/games/kart95/items.mjs'
 import {classicItems,explosion,items,course,tracks,drive,FIRE,GAS,BRAKE,BACK,LEFT,RIGHT,DRIFT,orbit,courseInCup,setExpansions,driverName,guestRow,driverClass,ryu} from '../app/public/kart95/track.js'
@@ -52,6 +52,66 @@ test('All fixture routes finish at 200 cc with 12 karts, normal and mirrored',()
     assert.ok(r.players.every(p=>p.finish&&p.lap===1),'finish '+track+' '+mirror+' '+r.players.map(p=>Math.round(p.s)))
     assert.equal(r.players.filter(p=>p.rank===1).length,1)
   }
+})
+test('Koopa Beach keeps the steering rack and fractional engine on the second water skip',()=>{
+  const kart={profile:2,v:668*scale,force:.75,water:-1,waterV:-103,waterZ:9,
+    dir:0,heading:0,slide:-1952,lean:-3488,rack:2304,push:1,material:92}
+  waterMotion(kart,1,true,false,1,false,2)
+  assert.deepEqual([kart.water,kart.waterZ,kart.waterV,kart.rack,kart.slide],[-1,0,99,2304,-1792])
+  assert.ok(Math.abs(kart.v/scale-498.75)<1e-8)
+  for(const z of [73,120,141,136,105,48]){
+    waterMotion(kart,1,true,false,1,false,2)
+    assert.equal(kart.waterZ,z)
+  }
+  waterMotion(kart,1,true,false,1,false,2)
+  assert.equal(kart.water,1)
+  assert.equal(kart.v,0)
+})
+
+test('GP rivals split ramp velocity and retain a separate vertical arc on bumps and water',()=>{
+  const kart={v:693.5*scale}
+  rivalRamp(kart,16)
+  assert.deepEqual([kart.rampZ,kart.cpuRamp,Math.round(kart.v/scale*2)],[640,247,1385])
+  for(const z of [861,1056,1225]){
+    rivalRamp(kart,16)
+    assert.equal(kart.rampZ,z)
+  }
+  clearMotion(kart)
+  assert.equal(kart.cpuRamp,undefined)
+  kart.v=967.5*scale
+  rivalRamp(kart,28)
+  rivalRamp(kart,28)
+  assert.equal(kart.rampZ,277)
+  assert.equal(kart.v,967.5*scale)
+  for(let i=0;i<30&&kart.cpuRamp!=null;i++)rivalRamp(kart,70)
+  assert.equal(kart.rampZ,0)
+  rivalRamp(kart,34)
+  rivalRamp(kart,34)
+  assert.equal(kart.rampZ,230)
+})
+
+test('150 cc lowers the slip threshold without lowering the engine ceiling',()=>{
+  for(const mirror of [false,true])for(const cc of [1,2,3]){
+    const sign=mirror?-1:1
+    const p={profile:0,dir:0,heading:0,mirror,rack:-808*sign,v:800*scale,coins:5}
+    integrate(p,cc,-sign,true,false,false,64)
+    assert.equal(!!p.skid,cc===2)
+    assert.ok(p.force>0)
+    integrate(p,cc,-sign,true,false,false,64)
+    assert.equal(p.slide,cc===2?64*sign:0)
+    assert.equal(p.lean,cc===2?288*sign:0)
+  }
+})
+test('Finishing bots give the remaining GP driver time to finish',()=>{
+  const r=field(8,{mode:'cup',cc:2,enabled:0}),startEnd=r.end
+  r.players[0].bot=null
+  while(!r.done&&!r.players.some(p=>p.finish!=null))step(r,new Map())
+  assert.ok(r.players.slice(1).some(p=>p.finish!=null))
+  assert.equal(r.players[0].finish,null)
+  assert.equal(r.end,startEnd)
+  const first=r.tick
+  while(!r.done&&r.tick<=first+1200)step(r,new Map())
+  assert.ok(!r.done)
 })
 test('Classes accelerate to different maximum speeds',()=>{
   const speeds=[0,1,2,3].map(cc=>{

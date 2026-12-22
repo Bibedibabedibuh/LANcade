@@ -1,11 +1,69 @@
+import {classic,horizons} from '../../public/kart95/rules.js'
 import {Presentation,honors} from '../../presentation.mjs'
-import {makeRace,cupLineup,countdownTicks,step,active,results,resetKart} from './race.mjs'
-import {classicItems,allItems,DRIFT,FIRE,BACK,drivers,driverClass,availableDriver,variants,tracks,courseInCup,cupFor,packs} from '../../public/kart95/track.js'
+import {makeRace,cupLineup,countdownTicks,step,active,results} from './race.mjs'
+import {classicItems,allItems,DRIFT,FIRE,BACK,drivers,driverClass,availableDriver,variants,tracks,courseInCup,cupFor,lanCupOrder,packs} from '../../public/kart95/track.js'
 import {guestSheet,itemSheet,catalogSheet} from './packs.mjs'
 
 const online=c=>c.ws?.readyState===1
 const seat=({name,id,avatar},driver,skin)=>({name,id,avatar,driver,skin,profile:driverClass[driver]})
-const awards=[15,12,10,9,8,7,6,5,4,3,2,1]
+const lanAwards=[15,12,10,9,8,7,6,5,4,3,2,1]
+export function scoreHeat(players,cup,attempts,pack){
+  const rules=pack==='horizons'?horizons:classic
+  const awards=players.length===8?rules.gpPoints:lanAwards
+  const solo=attempts!=null&&players.find(p=>p.bot==null)
+  const failed=solo&&!solo.dnf&&(solo.finish==null||solo.rank>rules.gpQualifiers)
+  if(failed){
+    solo.gpOut=true
+    attempts--
+  }
+  for(const p of players){
+    const row=cup.find(c=>c.id===p.id)
+    if(!failed){
+      row.points+=p.dnf?0:awards[p.rank-1]
+      row.wins+=Number(!p.dnf&&p.rank===1)
+      row.last=p.rank
+    }
+    p.points=row.points
+  }
+  // ROM offsets $5C496 and $5C512. Stable sort by points, then
+  // swap the human with the first equally scoring kart.
+  if(solo&&!failed&&!solo.dnf){
+    // $84:D50D counts equal ranks across completed heats, even when
+    // separated by another result. Failed runs reuse the same heat.
+    const row=cup.find(entry=>entry.id===solo.id)
+    row.places??=[]
+    row.places.push(solo.rank)
+    if(row.places.filter(place=>place===solo.rank).length===3){
+      attempts++
+      solo.gpBonus=true
+    }
+    cup.sort((a,b)=>b.points-a.points)
+    const from=cup.findIndex(row=>row.id===solo.id)
+    const to=cup.findIndex(row=>row.points===solo.points)
+    ;[cup[to],cup[from]]=[cup[from],cup[to]]
+  }
+  return {solo,failed:!!failed,attempts}
+}
+export function nextGrid(players,soloStandings){
+  // A player can retire after crossing the line, while other
+  // karts are still racing. Retain the completed heat's points.
+  for(const p of players)if(p.retired)p.dnf=true
+  const grid=p=>p.dnf?Infinity:p.rank
+  const order=players.slice().sort((a,b)=>grid(a)-grid(b))
+  // $81:EF17 assigns $DA in Cup order, skipping the human. A failed
+  // attempt changes the starting grid but retains the Cup order.
+  const priorities=new Map()
+  if(soloStandings){
+    for(const row of soloStandings){
+      if(players.find(p=>p.id===row.id)?.bot!=null)
+        priorities.set(row.id,Math.max(0,4-priorities.size))
+    }
+  }
+  return players.map(({id,name,avatar,driver,skin,bot,profile,dnf,online},i)=>({
+    ...(priorities.has(id)?{cpuPriority:priorities.get(id)}:{}),
+    id,name,avatar,driver,skin,bot,profile,dnf,online,gridRank:order.indexOf(players[i])+1
+  }))
+}
 export function createGame({host,session=false,beforeStart,beforePractice,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const pool=drivers.map((_,i)=>i).filter(i=>availableDriver(i,catalogSheet,guestSheet))
   const max=Math.min(12,pool.length)
@@ -17,6 +75,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
   const podium=new Presentation(session)
   const options={track:0,cc:1,laps:3,mirror:false,enabled:classicItems,mode:'race'}
   let race,closed=false,phase='lobby',startTime,startTick,round=0,heat=0,cup=[],next,frameAt=0
+  let attempts=null,retry=false,revision=0
   const rider=id=>race?.players.find(p=>p.id===id)
   const roster=()=>cupLineup([...people.values()].map(({name,id,avatar,driver,skin,profile,ws})=>({name,id,avatar,driver,skin,profile,online:online({ws})})).concat(bots),options.mode)
   function status(){
@@ -24,44 +83,48 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     return {phase,count:players.length,max,names:players.map(p=>p.name),playerIds:players.filter(p=>p.bot==null).map(p=>p.id),
       spectate:true,replaceable:phase==='lobby'&&!!bots.length}
   }
-  function broadcast(){
+  function broadcast(transition=false){
     if(closed)return
-    const state={phase,session,max,hostId:host.id,round,heat,cup,settings:race?.settings||options,report:podium.snapshot(),
-      players:race?.players||roster(),tick:race?.tick,end:race?.end,starMusic:race?.starMusic,objects:race?.objects,broken:race?.road.broken,blockStages:race?.road.blockStages,swimmers:race?.swimmers,moles:race?.moles?.slots,
+    const remaining=phase==='running'&&!next?race?.players.find(p=>p.gpDecision)?.gpDecision.remaining:null
+    const state={revision:++revision,phase,session,max,hostId:host.id,round,heat,cup,attempts:remaining??attempts,retry,settings:race?.settings||options,report:podium.snapshot(),
+      players:race?.players||roster(),tick:race?.tick,end:race?.end,starMusic:race?.starMusic,objects:race?.objects,broken:race?.road.broken,blockStages:race?.road.blockStages,swimmers:race?.swimmers,moles:race?.moles?.slots,castle:race?.castle,
       available:race?.pickups.map(i=>i.wait?0:1).join(''),next:!!next}
     const data=JSON.stringify({type:'state',state},(_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*10000)/10000:v)
     broadcastView?.(data)
-    for(const c of people.values())if(online(c)&&(phase!=='running'||c.ws.bufferedAmount<65536))c.ws.send(data)
+    for(const c of people.values())if(online(c)&&(phase!=='running'||transition||c.ws.bufferedAmount<65536))c.ws.send(data)
   }
   function changed(){broadcast();onChange?.()}
-  function launch(players){
-    round++;inputs.clear()
-    race=makeRace(players,{...options,track:courseInCup(options.track,heat)})
+  function launch(players,transitionSeed){
+    retry=false;round++;inputs.clear()
+    race=makeRace(players,{...options,track:courseInCup(options.track,heat)},transitionSeed)
+    race.gpAttempts=attempts
     phase='running';startTime=clock();startTick=race.tick;frameAt=0
     changed()
   }
   function finish(){
     const players=race.players
     if(options.mode==='cup'){
-      for(const p of players){
-        const row=cup.find(c=>c.id===p.id)
-        row.points+=p.dnf?0:awards[p.rank-1]
-        row.wins+=Number(p.rank===1)
-        row.last=p.rank
-        p.points=row.points
-      }
-      if(heat+1<cupFor(options.track).tracks.length&&players.some(p=>p.bot==null&&!p.dnf)){
+      const result=scoreHeat(players,cup,attempts,cupFor(options.track).pack)
+      const {solo,failed}=result
+      attempts=result.attempts
+      // Leaving a waiting solo prompt must not launch a bots-only retry.
+      retry=failed&&attempts>0&&!solo.retired
+      if(retry||!failed&&heat+1<cupFor(options.track).tracks.length&&players.some(p=>p.bot==null&&!p.dnf)){
         next=setTimeout(()=>{
-          next=null;heat++
-          const order=players.slice().sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity))
-          launch(players.map(({id,name,avatar,driver,skin,bot,profile,dnf,online},i)=>({
-            id,name,avatar,driver,skin,bot,profile,dnf,online,gridRank:order.indexOf(players[i])+1
-          })))
-        },6500).unref()
-        broadcast();return
+          next=null
+          if(!retry)heat++
+          launch(nextGrid(players,solo?cup:null),solo&&!retry?race.itemRandom.seed:undefined)
+        },retry?(cupFor(options.track).pack==='horizons'?43:33)*1000/60:6500).unref()
+        // No periodic snapshots during intermission. Queue this result once
+        // even for a slow peer so it cannot miss a whole heat's standings.
+        broadcast(true);return
       }
-      const standing=p=>cup.find(c=>c.id===p.id)
-      const compare=(a,b)=>Number(!!a.dnf)-Number(!!b.dnf)||b.points-a.points||standing(b).wins-standing(a).wins||a.rank-b.rank
+      if(solo&&!failed&&!solo.dnf){
+        for(const p of players)p.rank=1+cup.findIndex(row=>row.id===p.id)
+      }else if(!failed)rankCup(players)
+    }
+    function rankCup(players){
+      const compare=lanCupOrder(cup)
       const ranks=players.slice().sort(compare).map((p,i,list)=>[p,i&&!compare(list[i-1],p)?0:i+1])
       let rank
       for(const [p,n] of ranks){if(n)rank=n;if(!p.dnf)p.rank=rank}
@@ -94,7 +157,10 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       if(closed||online(c)||people.get(c.id)!==c)return
       if(c.id!==host.id)people.delete(c.id)
       const current=rider(c.id)
-      if(current&&phase==='running'&&(active(current)||next))current.dnf=true
+      if(current&&phase==='running'){
+        if(active(current)||next)current.dnf=true
+        else if(options.mode==='cup')current.retired=true
+      }
       changed()
     }
     clearTimeout(c.timeout)
@@ -109,20 +175,27 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     if(!msg||typeof msg.type!=='string')return
     const boss=c.id===host.id
     if(msg.type==='leave')return leave(c)
+    if(msg.type==='confirmRankOut'){
+      const p=rider(c.id)
+      if(phase==='running'&&!next&&msg.round===round&&p?.online&&!p.dnf&&p.gpDecision?.ready)
+        race.confirmRankOut=true
+      return
+    }
     if(msg.type==='input'){
       const {seq,keys}=msg
       if(phase!=='running'||next||msg.round!==round||!Number.isSafeInteger(seq)||seq<0||
         !Number.isInteger(keys)||keys<0||keys>127||!rider(c.id))return
       const old=inputs.get(c.id)
-      if(old&&old.seq>=seq)return
-      // Preserve very short taps that press and release between two host ticks.
-      const tap=(old?.tap||0)|(keys&~(old?.keys||0)&(FIRE|BACK|DRIFT))
+      if(old&&!old.resuming&&old.seq>=seq)return
+      // Only buffer taps for a playable step. The tick after -1 is green.
+      // Held buttons and countdown engine revs still use the live keys.
+      const tap=race.tick < -1 ? 0 : (old?.tap||0)|(keys&~(old?.keys||0)&(FIRE|BACK|DRIFT))
       inputs.set(c.id,{seq,keys,tap,time:clock()})
       return
     }
     if(phase==='finished'){
       if(boss&&!session&&msg.type==='lobby'){
-        podium.stop();race=null;phase='lobby';cup=[];heat=0;changed()
+        podium.stop();race=null;phase='lobby';cup=[];heat=0;attempts=null;retry=false;changed()
       }else podium.handle(msg,boss,!!rider(c.id))
       return
     }
@@ -184,7 +257,10 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
         if(phase!=='lobby'||closed||mode!==options.mode||!online(c))return
         const players=roster().filter(p=>p.online)
         if(mode==='trial'&&players.length!==1)return
+        attempts=mode==='cup'&&players.length===8&&players.filter(p=>p.bot==null).length===1?
+          (cupFor(options.track).pack==='horizons'?horizons:classic).gpAttempts:null
         heat=0;cup=mode==='cup'?players.map(p=>({id:p.id,points:0,wins:0})):[]
+        if(attempts!=null)cup.reverse()
         if(mode!=='trial')onStart?.(players.filter(p=>p.bot==null).map(p=>p.id),countdownTicks(tracks[options.track])*1000/60)
         launch(players)
       }
@@ -208,8 +284,13 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     old?.close(4002)
     const p=rider(user.id)
     if(p&&!p.dnf){
-      if(!p.online&&active(p)&&race.tick>0)resetKart(p,race.road)
+      // Reattach to the authoritative kart. Respawning here skips jumps, hits and Lakitu.
       p.online=true;inputs.delete(c.id)
+      // Until the first fresh packet, avoid a false release/press pair.
+      // Retain only already applied action buttons, never queued taps or gas.
+      // The normal input timeout bounds the wait. Sequence zero is valid.
+      const held=p.held&(FIRE|BACK|DRIFT)
+      if(held&&active(p)&&!next)inputs.set(c.id,{seq:p.seq,resuming:true,keys:held,tap:0,time:clock()})
     }
     ws.on('error',()=>{})
     ws.on('message',raw=>{

@@ -17,16 +17,16 @@ test('Schlossbau sperrt neue Pläne bis zum Abschluss und gilt nur für die eige
  assert.deepEqual(plans(),[])
  assert.match(b.command('0',{type:'build',i:0,x:672,y:2784}),/Vorposten/)
  const first={type:'expand',i:1}
- assert.match(b.command('0',first),/Gold/)
- b.reward(t,{bounty:160})
+ assert.match(b.command('0',first),/Stein/)
+ for(let i=0;i<12;i++)b.reward(t,{bounty:8})
  assert.equal(b.command('0',first),undefined)
  assert.deepEqual(plans(),[])
  for(let i=0;i<120;i++)b.step()
- assert.equal(t.heroes[0].gold,0)
+ assert.equal(t.heroes[0].gold,472)
  assert.deepEqual(plans(),[0,1])
  assert.equal(limit(t),1)
  assert.match(b.command('0',{type:'build',i:15,x:850,y:740}),/Schloss 2/)
- assert.equal(t.heroes[1].gold,480)
+ assert.equal(t.heroes[1].gold,472)
  assert.deepEqual(castleStages.flatMap(s=>s.plans).sort((a,b)=>a-b),buildings.map((_,k)=>k))
  Object.assign(t.heroes[0],{x:b.map.end.x+112,y:b.map.end.y,hold:true})
  for(const [i,wave,seconds] of [[2,1,60],[3,2,90],[4,5,120]]){
@@ -37,15 +37,15 @@ test('Schlossbau sperrt neue Pläne bis zum Abschluss und gilt nur für die eige
   b.wave=wave;b.pause=0
   assert.ok(b.command('0',cmd))
   b.wave=wave+1
-  const cost=[0,0,260,520,950][i]
-  const payer=t.heroes[0],ally=t.heroes[1],balance=ally.gold
-  payer.gold=cost-1
-  assert.match(b.command('0',cmd),/Gold/)
-  assert.equal(payer.gold,cost-1)
+  const cost=[0,0,12,28,50][i]
+  const ally=t.heroes[1],balance=ally.gold
+  t.stone=cost-1
+  assert.match(b.command('0',cmd),/Stein/)
+  assert.equal(t.stone,cost-1)
   assert.equal(t.expansion,0)
-  payer.gold=cost
+  t.stone=cost
   assert.equal(b.command('0',cmd),undefined)
-  assert.equal(payer.gold,0)
+  assert.equal(t.stone,0)
   assert.ok(b.command('1',cmd))
   assert.equal(ally.gold,balance)
   for(let j=1;j<seconds*10;j++)b.step()
@@ -54,14 +54,14 @@ test('Schlossbau sperrt neue Pläne bis zum Abschluss und gilt nur für die eige
   assert.equal(b.snapshot(t).team.castle,i)
   assert.equal(rival.castle,0)
   assert.equal(t.expansion,0)
-  assert.equal(payer.gold,0)
+  assert.equal(t.stone,0)
  }
- assert.equal(plans().length,14)
+ assert.equal(plans().length,15)
  t.tech[0]=true
- assert.equal(plans().length,16)
+ assert.equal(plans().length,17)
  assert.ok(!unlocked(t,5))
  t.tech[1]=true
- assert.equal(plans().length,17)
+ assert.equal(plans().length,18)
  assert.ok(b.command('0',{type:'expand',i:5}))
 })
 test('Alle neun Klassen beginnen ohne Spezialfähigkeiten und schalten ihre Fähigkeiten gestaffelt bis Stufe 15 frei',()=>{

@@ -5,7 +5,9 @@ import {draw} from './random.mjs'
 
 function drift(s,distance){
   const v=draw(s)&127
-  if(distance<= -32)return v
+  // Keep the measured Time Trial boundary. In the shared GP stream
+  // an offset of exactly -32 still uses the half-speed draw.
+  if(distance< -32||distance===-32&&!s.shared)return v
   if(distance>=32)return -v
   return (v&1?1:-1)*(v>>1)
 }
@@ -17,7 +19,14 @@ const green=[
   {seed:29844,offsets:[[5134,-3556,-16,40,10,141],[-7262,-3319,-63,-49,0,-240],[-515,-4820,2764,62,-1,-30],[-3352,-2713,2489,0,-1,-103]]},
   {seed:5653,offsets:[[4645,-2997,363,54,-30,-107],[-4226,-3035,2586,4,-38,-82],[3728,3655,170,-38,-12,-81],[1225,-8666,1887,0,-35,-106]]}
 ]
-export function makeSchool(road,trial=false){
+// Fresh Classic Star Cup grid. The seed precedes the ordinary draw
+// at green, positions are the first controllable field relative to anchors.
+const gpGreen=[
+  {seed:46451,offsets:[[-4607,-1653,419,13,36,156],[345,-6562,842,-15,-56,-49],[54,-5598,1452,10,-5,-37],[-5182,-5239,1676,-11,-12,-169]]},
+  {seed:18665,offsets:[[-1210,1992,1349,-37,-28,-28],[5014,-1891,483,-9,-59,11],[-120,7964,732,17,9,96],[1400,-1469,1749,21,24,97]]},
+  {seed:12539,offsets:[[-3908,-1748,1126,32,-27,116],[-5240,-6287,408,-11,55,29],[204,-3215,2123,62,-34,-105],[7615,-2596,460,40,-43,22]]}
+]
+export function makeSchool(road,trial=false,gpClass,transitionSeed){
   const data=road.art.fish
   if(!data)return
   const groups=[]
@@ -25,12 +34,29 @@ export function makeSchool(road,trial=false){
     const anchors=road.art.obstacles.slice(i,i+4).map(([x,y])=>[x*8+4,y*8+4])
     if(anchors.length===4)groups.push(anchors)
   }
-  if(trial){
-    const {seed,offsets}=green[road.art.key.startsWith('horizons/')?1:0]
+  const start=road.art.id==='map-13'&&road.art.key.startsWith('classic/')?gpGreen[gpClass]:null
+  if(gpClass===0&&road.art.id==='map-13'&&road.art.key.startsWith('horizons/')){
+    // The 50 cc Cup transition starts the shared random stream before
+    // the camera pan. Advance the four fish through the pan and countdown.
+    const s={seed:transitionSeed??63933,sector:data.sector,groups,cuts:data.cuts,shared:true,
+      objects:groups[0].map(([x,y])=>({x:x*256,y:y*256,z:0,dx:0,dy:0,dz:0}))}
+    for(let i=0;i<505;i++)advanceSchool(s)
+    const seed=s.seed
+    advanceSchool(s)
+    // The GP reads jump offsets from the second viewport ($1840),
+    // which initially has the same displacement as the visible one.
+    for(const [i,o] of s.objects.entries()){
+      o.jumpX=o.x-groups[0][i][0]*256
+      o.jumpY=o.y-groups[0][i][1]*256
+    }
+    return {...s,seed,jumpGroup:1}
+  }
+  if(trial||start){
+    const {seed,offsets}=start??green[road.art.key.startsWith('horizons/')?1:0]
     const objects=offsets.map(([x,y,z,dx,dy,dz],i)=>({
       x:groups[0][i][0]*256+x,y:groups[0][i][1]*256+y,z,dx,dy,dz
     }))
-    return {seed,sector:data.sector,groups,cuts:data.cuts,objects}
+    return {seed,sector:data.sector,groups,cuts:data.cuts,objects,shared:!!start}
   }
   return {seed:data.seed,sector:data.sector,groups,cuts:data.cuts,
     objects:data.initial.map(([x,y,z,dx,dy,dz])=>({x,y,z,dx,dy,dz}))}
@@ -38,16 +64,17 @@ export function makeSchool(road,trial=false){
 
 export function advanceSchool(s){
   const anchors=s.groups[s.sector]||s.groups[0]
-  for(const i of [0,3,2,1]){
+  for(const i of s.order??[0,3,2,1]){
     const o=s.objects[i]
     o.dz-=18
     if(o.z<0){
       const [x,y]=anchors[i]
       o.dz=draw(s)+64
-      o.dx=drift(s,(o.x>>8)-x)
-      o.dy=drift(s,(o.y>>8)-y)
+      o.dx=drift(s,o.jumpX==null?(o.x>>8)-x:o.jumpX>>8)
+      o.dy=drift(s,o.jumpY==null?(o.y>>8)-y:o.jumpY>>8)
     }
     o.x+=o.dx;o.y+=o.dy;o.z+=o.dz
+    if(o.jumpX!=null){o.jumpX+=o.dx;o.jumpY+=o.dy}
   }
   draw(s)
 }
@@ -69,7 +96,7 @@ export function updateSchools(r){
   const sectors=new Set()
   for(const p of r.players){
     if(p.sector==null)p.sector=s.sector
-    if(!(r.tick&1)&&p.zone!=null)p.sector=s.cuts.filter(c=>c<=p.zone).length
+    if((s.shared?r.tick&1:!(r.tick&1))&&p.zone!=null)p.sector=s.cuts.filter(c=>c<=p.zone).length
     sectors.add(p.sector)
   }
   // Keep occupied sectors running when a different driver arrives or
@@ -78,6 +105,12 @@ export function updateSchools(r){
   r.swimmers={}
   for(const k of sectors){
     let active=r.schools?.get(k)
+    // The original GP only follows the human. An opponent entering
+    // the next sector early must not substitute a different jump phase.
+    if(s.shared&&k===r.players[0].sector&&s.sector!==k){
+      active={...s,objects:s.objects.map(o=>({...o}))}
+      moveSector(active,k)
+    }
     if(!active){
       active={...s,objects:s.objects.map(o=>({...o}))}
       if(k!==s.sector)moveSector(active,k)
@@ -87,7 +120,22 @@ export function updateSchools(r){
   r.schools=schools
   r.fish=schools.get(r.players[0].sector)
   for(const [k,active] of schools){
-    if(r.tick>0)advanceSchool(active)
+    if(r.tick>0){
+      // Only the leading viewport's school consumes the race stream.
+      // Other LAN sectors keep their own animation state.
+      if(active.shared&&active===r.fish)active.seed=r.itemRandom.seed
+      // The second viewport changes anchors on even ticks at zone
+      // 17 and the lap boundary. Keep subpixels across both transitions.
+      if(active.jumpGroup!=null&&active===r.fish&&!(r.tick&1)){
+        const group=Number(r.players[0].zone>active.cuts[0])
+        if(group!==active.jumpGroup){
+          active.jumpGroup=group
+          for(const o of active.objects){o.jumpX&=255;o.jumpY&=255}
+        }
+      }
+      advanceSchool(active)
+      if(active.shared&&active===r.fish)r.itemRandom.seed=active.seed
+    }
     r.swimmers[k]=active.objects.map(o=>({
       x:(o.x/256-512)*.4,
       y:(o.y/256-512)*.4*flip,

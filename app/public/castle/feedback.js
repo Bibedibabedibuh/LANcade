@@ -57,7 +57,11 @@ export function drawSignals(c,t,tick,small,sx,sy,reduced){
 }
 
 // Pulses point towards the keep and follow the camera while the alarm lasts.
-export function dangerEdges({left,top,w,h},end){
+export function dangerEdges({left,top,w,h,depth},end){
+ if(depth){
+  const {x,y,k}=depth.project(end.x,end.y)
+  return dangerEdges({left:0,top:0,w:depth.w*depth.scale/k,h:depth.h*depth.scale/k},{x:x/k,y:y/k})
+ }
  const sides=[]
  if(end.x+85<left)sides.push(3)
  if(end.x-85>left+w)sides.push(1)

@@ -63,14 +63,16 @@ for(const pack of ['classic','horizons'])for(const mirror of [false,true])for(co
    }
    if(offline&&j>=lost&&j<lost+5)continue
    if(j===lost+(offline?5:0)){
-    // A real disconnect invokes LANcade's safe respawn. A replacement
-    // socket while connected must not move the kart.
+    // Neither handover nor reconnect grants an extra shield or resets
+    // the stolen item timer. Snapshot the exact kart before reattaching.
+    game.watch({send(){}},{id:'spectator'})
+    const detached=state().players[1-owner]
     const queued=frames[lost][3-owner][7]
     peers[1-owner]=connect(1-owner)
     const p=state().players[1-owner]
     assert.equal(p.online,true)
     assert.equal(p.stolen,queued)
-    if(offline)assert.equal(p.shield,100)
+    assert.deepEqual(p,{...detached,online:true})
    }
    if(j<0)continue
    const s=state()

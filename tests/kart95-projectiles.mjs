@@ -1,11 +1,13 @@
 // Natural Match Race pickups. Generate both references with --projectiles.
+import {raceTimeline} from '../app/public/kart95/prediction.js'
 import {waitOnGrid} from './kart95-match-start.mjs'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {parsePack} from '../app/games/kart95/packs.mjs'
-import {setExpansions,classicItems,GAS,BRAKE,FIRE,BACK,LEFT,RIGHT} from '../app/public/kart95/track.js'
+import {setExpansions,course,scatteredCoins,classicItems,GAS,BRAKE,FIRE,BACK,LEFT,RIGHT} from '../app/public/kart95/track.js'
 import {makeRace,step} from '../app/games/kart95/race.mjs'
 
+let samples=0,sprays=0
 const dir='out/kart95-snes',rows=[]
 const buttons={B:GAS,Y:BRAKE,A:FIRE,L:LEFT,R:RIGHT,D:0,U:0}
 for(const pack of ['classic','horizons']){
@@ -28,6 +30,31 @@ for(const pack of ['classic','horizons']){
     const check=(field,a,b)=>{
       if(!(Math.abs(a-b)<1e-8))issues[field]??=[r.tick-button+1,a,b]
     }
+    const timeline=raceTimeline(),local=course(1,mirror,'race')
+    let previous,seen=false
+    const correction=(target,input)=>{
+      // Simulate one missing broadcast, then compare the first six steps
+      // after a received coin spray. The guest sees rounded wire values.
+      if(target.scatterAge===19){
+        const snap=JSON.parse(JSON.stringify({round:1,tick:r.tick,phase:'running',settings:r.settings,players:r.players},
+          (_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*10000)/10000:v))
+        local.syncPanels(r.pickups.map(o=>o.wait?0:1).join(''),true)
+        timeline.accept(snap,0)
+        previous={snap,id:target.id,copy:structuredClone(snap)}
+        seen=true
+      }
+      if(!previous||previous.id!==target.id||r.tick-previous.snap.tick>6)return
+      const now=(r.tick-previous.snap.tick)*1000/60
+      for(const driver of [target.id,null]){
+        const sample=timeline.sample(now,local,driver,driver===0?input:0)
+        const predicted=sample.players[target.id]
+        assert.equal(sample.signalTick,r.tick)
+        assert.equal(predicted.coins,target.coins)
+        assert.deepEqual(scatteredCoins(predicted),scatteredCoins(target),name+' coin spray '+target.scatterAge)
+        assert.deepEqual(previous.snap,previous.copy)
+        samples++
+      }
+    }
     const log=[]
     assert.equal(frames.length,button+239)
     assert.equal(frames[button-2][6],0xc000+({green:4,banana:3,red:5})[name.split('-')[0]])
@@ -35,6 +62,7 @@ for(const pack of ['classic','horizons']){
       const age=index-button+2
       const input=[...keys[index]].reduce((n,k)=>n|(k==='A'&&age>0&&back?BACK:mirror&&k==='L'?RIGHT:mirror&&k==='R'?LEFT:buttons[k]),0)
       step(r,new Map([[0,{keys:input}]]))
+      correction(p,input);correction(q,input)
       const [x,y,v,dir,heading,face,status,mode,coins,dx,dy,target,obj]=ref
       const o=r.objects.find(o=>o.owner===1)
       for(const [i,t,a] of [[1,p,[x,y,v,coins,dx,dy]],[2,q,target]]){
@@ -56,6 +84,7 @@ for(const pack of ['classic','horizons']){
       errors.push(Math.hypot(obj[0]-actual[0],obj[1]-actual[1],obj[2]-actual[2])/256)
       log.push([age,...obj.slice(0,7),obj[8],...actual,o.tile,o.bearing])
     }
+    if(seen)sprays++
     const row={pack,name,mirror,frames:frames.length,issues,missing,unexpected,compared:errors.length,
       mean:errors.reduce((a,b)=>a+b,0)/errors.length,max:Math.max(...errors)}
     check('compared',frames.filter(f=>f.at(-1)).length,errors.length)
@@ -82,5 +111,8 @@ for(const r of rows){
 }
 writeFileSync(dir+'/projectile-report.md',report.join('\n')+'\n')
 for(const row of rows)if(!row.mirror&&Object.keys(row.issues).length)console.log(row.pack,row.name,JSON.stringify(row.issues))
+assert.equal(sprays,22)
+assert.equal(samples,sprays*7*2)
+console.log({sprays,samples})
 console.log(rows.length,'runs',rows.reduce((s,r)=>s+r.compared,0),'object frames')
 assert.deepEqual(rows.filter(r=>Object.keys(r.issues).length),[])

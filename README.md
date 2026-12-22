@@ -1,26 +1,16 @@
-# LANcade 1.23.0 · 21 Spiele für eure LAN-Party
+# LANcade 1.24.0 · 21 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.23.0?](docs/releases/1.23.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.24.0?](docs/releases/1.24.0.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Eure Gäste scannen den QR-Code und spielen direkt im Browser auf dem Handy oder PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
 
-## Neu in 1.23.0
+## Neu in 1.24.0
 
-**Mini Motocross** ist das 21. Spiel. Auf dem verschneiten Alpenpass zählen Tempo und Tricks. Ein sauber gelandeter Salto bringt 100 Punkte und spart eine Sekunde.
+**Castle Carnage** zeigt die nächsten drei Wellen und den gemeinsamen Steinvorrat. Neigt die Kamera auf allen drei Karten mit **Umschalt + Mausrad**. **Super Kart ’95** verbessert Cup-Rennen und gleicht verzögert eintreffende Fahrdaten ab.
 
-In allen 21 Startmenüs findet der Host die Bot-Anzahl und dieselben Knöpfe. **+ Bot** fügt einen Bot hinzu, **− Bot** nimmt den letzten heraus und **Auffüllen** besetzt die freien Plätze. Wo es mehrere Stufen gibt, kannst du die Bot-Stärke einstellen. Nur Menschen drücken **Bereit**. Dann wählt der Host **Runde starten**.
-
-**Gib ihm Tauziehen** geht jetzt auch allein. Öffne das Spiel und drücke **+ Bot** → **Bereit** → **Runde starten**. Dein Gegner zieht von selbst. Das klappt auch in einer Party-Session.
-
-In der Lobby könnt ihr jetzt mit **G** Bier ausgeben. Dazu kommen neue Schubser, Rülpser und Furzgeräusche.
-
-## Neu in 1.22.0
-
-In **Castle Carnage** könnt ihr jetzt neben dem Felsenpass auch die Zwillingsklamm und den Natternhain verteidigen. Mit **U** baut ihr aus, mit **V** verkauft ihr Gebäude. Reparaturbeute heilt eure Burg. Der Heldenaufstieg, die Bauwege und die Kampfeffekte wurden überarbeitet.
-
-[Alle Änderungen in 1.22.0](docs/releases/1.22.0.md) · [Karten und Helden in Castle Carnage](docs/Castle-Carnage-2.md)
+[Alle Änderungen in 1.24.0](docs/releases/1.24.0.md) · [Karten und Helden in Castle Carnage](docs/Castle-Carnage-2.md)
 
 Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Tails sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
 
@@ -99,7 +89,7 @@ Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und m
 
 ## Ausführen und bauen
 
-Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und alle 20 Spielmodule. Gäste brauchen nur ihren Browser.
+Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und alle 21 Spielmodule. Gäste brauchen nur ihren Browser.
 
 Ein Doppelklick öffnet das Spielfenster. Die Leiste unten zeigt den Serverstatus, die Host-Adresse, die gewählte Netzwerkschnittstelle, die Gästezahl und die kopierbare LAN-Adresse. Im Vollbild wird sie ausgeblendet. Beim Minimieren läuft die Party weiter. Ein zweiter Start aktiviert das vorhandene Fenster. Schließen beendet die Party für alle. Nach „Party beitreten“ führt Alt+Pos1 zurück zur eigenen Party.
 
@@ -219,7 +209,7 @@ Starte Castle Carnage als Einzelspiel in der Lobby. Bis zu zwölf Menschen und B
 
 Mit Rechtsklick läuft der Held oder greift ein Ziel an. Er kämpft automatisch, sobald er stehen bleibt. A und Linksklick lassen ihn unterwegs kämpfen. S stoppt, H hält die Position. Q, W und F lösen die drei aktiven Fähigkeiten aus, R die ultimative. Bei einem Zielkreis mit Linksklick bestätigen. Esc bricht ab. Mit E verteilst du pro Aufstieg drei Attributpunkte und vergibst einen Fähigkeitspunkt. Jeder Held hat außerdem zwei passive Fähigkeiten.
 
-Dein Held beginnt mit 460 Gold. Verdiene im Kampf die fehlenden 20 Gold. Drücke B und baue die Ruine für 480 Gold zum Vorposten aus. Danach kannst du mit B den Bauplan öffnen und mit Linksklick Gebäude abseits der Wege platzieren. Der Held läuft zum Bauplatz. Unterstützungstürme brauchen untereinander 170 Abstand. Wähle ein Gebäude aus und drücke U zum Ausbau oder V zum Verkauf. Mit U kannst du auch das Schloss ausbauen. Schmiede und Akademie erforschen gemeinsam nutzbare Verbesserungen. Beim Händler kaufst du Gegenstände für die Plätze 1 bis 6. F1 wählt wieder den Helden. Die Leertaste zentriert ihn. Kamera mit Pfeiltasten, gedrückter mittlerer Maustaste oder Minikarte bewegen und mit dem Mausrad zoomen.
+Dein Held beginnt mit 460 Gold. Für je drei reguläre Abschüsse erhält das Team einen Stein. Drücke B und baue die Ruine für vier Stein zum Vorposten aus. Danach kannst du mit B den Bauplan öffnen und mit Linksklick Gebäude abseits der Wege platzieren. Der Held läuft zum Bauplatz. Unterstützungstürme brauchen untereinander 170 Abstand. Wähle ein Gebäude aus und drücke U zum Ausbau oder V zum Verkauf. Mit U kannst du auch das Schloss ausbauen. Schmiede und Akademie erforschen gemeinsam nutzbare Verbesserungen. Beim Händler kaufst du Gegenstände für die Plätze 1 bis 6. F1 wählt wieder den Helden. Die Leertaste zentriert ihn. Kamera mit Pfeiltasten, gedrückter mittlerer Maustaste oder Minikarte bewegen und mit dem Mausrad zoomen. Mit Umschalt + Mausrad neigst du die Kamera. In der Spielhilfe setzt du sie auf Draufsicht zurück.
 
 Lebende Teammitglieder erhalten bei jedem Abschuss denselben Gold- und Erfahrungsbetrag. Wer fällt, kehrt nach der eingestellten Zeit an der Burg zurück. Bossgegner hinterlassen einen gemeinsamen Lebenskristall. Rechtsklick am Leichnam eines Mitspielers startet die zehnsekündige Wiederbelebung. Ein gekaufter Seelenstein ermöglicht die eigene sofortige Rückkehr.
 
@@ -943,7 +933,7 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node tests/jetoni-browser.cjs .\LANcade.exe
     node tests/wifi-browser.cjs
 
-Der Test `game-launchers.cjs` prüft alle 20 Startbildschirme in fünf Fenstergrößen. `start-menus.cjs` prüft zusätzlich Schrift und Farben von elf Spielen. `invitations.cjs` prüft Einladungen im Browser. Ist `LANCADE_TEST_OPENSSL` auf den Pfad zur OpenSSL-EXE gesetzt, testet das Skript auch HTTPS und WebSockets mit einem temporären Zertifikat und einem lokalen Testproxy.
+Der Test `game-launchers.cjs` prüft alle 21 Startbildschirme in fünf Fenstergrößen. `start-menus.cjs` prüft zusätzlich Schrift und Farben von elf Spielen. `invitations.cjs` prüft Einladungen im Browser. Ist `LANCADE_TEST_OPENSSL` auf den Pfad zur OpenSSL-EXE gesetzt, testet das Skript auch HTTPS und WebSockets mit einem temporären Zertifikat und einem lokalen Testproxy.
 
 Protection.ps1 testet das Filtermodell, die Datenstrukturen und die lokale Schnittstellenerkennung ohne Installation von Filtern. --check-wifi lädt die Windows-Schnittstellen ohne Funkstart. wifi-browser.cjs verwendet einen simulierten Zugangspunkt, bindet nur lokal und prüft QR-Codes, Gastrechte, Abbruch, Fehlerfälle, Wiederherstellung und mehrere Host-Tabs. Die dabei angelegten Testbilder und Daten unter shots enthalten ausschließlich simulierte WLAN-Zugangsdaten.
 

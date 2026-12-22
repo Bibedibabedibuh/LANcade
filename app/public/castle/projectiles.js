@@ -2,7 +2,7 @@
 // landing are separate events; only the server resolves a hit.
 export const projectiles={
  axe:{speed:76,sprite:'axe',arc:14,impact:'thunk'},
- arrow:{speed:90,sprite:0,impact:'bowhit'},
+ arrow:{speed:90,sprite:0,arc:17,impact:'bowhit'},
  siegeBolt:{speed:90,sprite:6,impact:'bowhit'},
  flamingBolt:{speed:90,sprite:6,impact:'firehit'},
  bolt:{speed:110,sprite:6,impact:'bowhit'},
@@ -26,12 +26,14 @@ export const skillMissiles={
  4:['volley',null,'star',null,null,'volley'],6:['lightning',null,null,null,null,'lightning'],
  8:['rocket',null,'rocket',null,null,'shell']
 }
-export function flightPosition(f,alpha){
- const u=Math.min(1,(f.age+alpha-f.windup)/f.steps)
+export function flightPosition(f,alpha,lag=0){
+ const u=Math.min(1,(f.age+alpha-f.windup)/f.steps)-lag
  if(u<0)return null
  const {arc=0,sprite}=projectiles[f.projectile]
  const start=f.previous??f.to
  const dx=start.x+(f.to.x-start.x)*alpha-f.x,dy=start.y+(f.to.y-start.y)*alpha-f.y
- return {x:f.x+dx*u,y:f.y+dy*u-f.height*(1-u)-f.endHeight*u-4*arc*u*(1-u),
-  angle:Math.atan2(dy,dx),sprite,u}
+ const peak=arc*Math.min(1,Math.hypot(dx,dy)/175)
+ const height=f.height*(1-u)+f.endHeight*u+4*peak*u*(1-u),groundY=f.y+dy*u
+ return {x:f.x+dx*u,y:groundY-height,groundY,height,
+  angle:Math.atan2(dy+f.height-f.endHeight-4*peak*(1-2*u),dx),sprite,u}
 }

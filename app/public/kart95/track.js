@@ -1,13 +1,14 @@
-import {integrate,vector,rebound,recover,clearMotion,turnUnit,unit,enterWater,waterMotion,rampMotion} from './physics.js'
-import {navigation,planRecovery,moveRecovery} from './rescue.js'
-import {engines,ticks,coinGround,losses,trialGroups} from './rules.js'
+import {engineFor,integrate,vector,reflectWall,rebound,recover,clearMotion,turnUnit,unit,scale,enterWater,waterMotion,rampMotion} from './physics.js'
+import {navigation,planRecovery,moveRecovery,cloudAnchor,approachLift,rescueSprites} from './rescue.js'
+import {ticks,coinGround,losses,trialGroups} from './rules.js'
 import {bufferCamera} from './camera.js'
 import {updateGuide} from './guide.js'
 
 // $80:A06C adds BCD $0166 in 1/10000 s and caps at 9:59.9999.
 // Callers use milliseconds. The upper HUD latches every second field.
 export const raceTime=steps=>Math.min(5999999,166*Math.max(0,steps))/10
-export const displayTime=(tick,finish)=>Math.min(finish??Infinity,raceTime(Math.floor(tick/2)*2-1))
+// Match Race sends the second port's clock on alternating fields.
+export const displayTime=(tick,finish,port=0)=>Math.min(finish??Infinity,raceTime(Math.floor((tick-port)/2)*2+port-1))
 export function clockText(ms){
   const cs=Math.floor(ms/10)
   const two=n=>String(n).padStart(2,'0')
@@ -39,6 +40,16 @@ export const cupFor=i=>cups[tracks[i].cup]
 export function courseInCup(first,heat){
   const cup=cupFor(first)
   return cup.first+(first-cup.first+heat)%cup.tracks.length
+}
+// Shared by the LAN intermission and final podium. The solo GP keeps
+// the ROM's separate ordering of equally scoring championship rows.
+export function lanCupOrder(cup){
+  const rows=new Map(cup.map(row=>[row.id,row]))
+  return (a,b)=>{
+    const left=rows.get(a.id),right=rows.get(b.id)
+    return Number(!!a.dnf)-Number(!!b.dnf)||right.points-left.points||
+      right.wins-left.wins||left.last-right.last
+  }
 }
 // Stable lobby IDs. The two optional driver sheets may be installed independently.
 export const guestStart=16, kirby=17, ryu=21, catalogStart=22
@@ -240,6 +251,7 @@ export function course(index=0,mirror=false,mode='race'){
       // Disabling items removes the boxes from the wire bit string.
       const current=enabled?available:'0'.repeat(panels.length)+available.padEnd(coins.length,'1')
       if(previous===current)return
+      road.panelState=current.slice(0,panels.length)
       for(let i=0;i<panels.length;i++){
         if(previous[i]!==current[i])road.setPanel(panels[i],current[i]==='1')
       }
@@ -253,20 +265,25 @@ export function course(index=0,mirror=false,mode='race'){
   // In Time Trial the castle blocks stay suspended at Z=16. Their
   // anchors use tile centres rather than the far corner of each cell.
   const suspended=mode==='trial'&&(cfg.objectType===2||cfg.objectType===6)
-  const centered=cfg.pipeCuts||mode==='trial'
-  const offset=mode==='trial'&&cfg.theme===2 ? 1.25 : centered ? .5 : 1
+  // GP plants share the trial's four active slots at tile centres.
+  road.moleGrid=mode==='cup'&&cfg.objectType===3
+  const plantGrid=mode==='cup'&&cfg.objectType===4
+  road.castle=mode==='cup'&&cfg.objectType===2&&cfg.obstacles.length===16
+  const centered=cfg.pipeCuts||mode==='trial'||plantGrid||road.moleGrid||road.castle
+  const offset=(mode==='trial'||mode==='cup')&&cfg.theme===2 ? 1.25 : centered ? .5 : 1
   road.obstacles=cfg.obstacles.map(([x,y])=>{
     const pos=road.world(x+offset,y+offset)
     return suspended?{...pos,lift:16*.4}:pos
   })
-  const groups=mode==='trial'&&trialGroups[cfg.key.startsWith('horizons/')?'horizons':'classic'][Number(cfg.id.slice(4))]
+  const groups=(mode==='trial'||mode==='cup'&&cfg.objectType===1||plantGrid||road.moleGrid||road.castle)&&trialGroups[cfg.key.startsWith('horizons/')?'horizons':'classic'][Number(cfg.id.slice(4))]
   if(groups?.zones&&cfg.objectType===1){
     const {zones,points}=groups
     road.obstacles=Array.from({length:points.length/2},(_,i)=>road.world(points[2*i]+.5,points[2*i+1]+.5))
     road.groupAt=zone=>zones[zone]??zones.at(-1)
-  }else if(groups?.cuts&&[3,4].includes(cfg.objectType)){
+  }else if(groups?.cuts&&(road.castle||[3,4].includes(cfg.objectType))){
     const {cuts}=groups
     road.groupAt=zone=>4*(cuts.filter(c=>c<=zone).length%cuts.length)
+    if(road.castle)road.rearGroupAt=zone=>4*groups.rearCuts.filter(c=>c<=zone).length
   }
   if(road.groupAt)road.groupObjects=i=>road.obstacles.slice(i,i+4)
   if(cfg.pipeCuts){
@@ -345,6 +362,7 @@ export function resetKart(p,road){
   const pos=p.fall?.target||landing(p,road)
   cancelDrift(p);clearMotion(p)
   p.featherTurn=p.featherSpin=p.hopZ=p.hopV=p.hopping=0
+  p.skipWall=false;p.rescueShield=0
   p.water=p.waterZ=p.waterV=p.waterExit=p.waterBump=0
   Object.assign(p,{...pos,heading:pos.dir,v:0,turn:0,rack:0,feather:0,side:pos.side??0,shield:100,air:0,launch:0,drift:false,spin:0,boost:0,fall:null,rescue:0,rescueZ:0})
   road.updateZone?.(p)
@@ -382,16 +400,25 @@ function beginRescue(p,road,tile){
     p.water=p.waterZ=p.waterV=p.waterExit=0
   }
 }
-function recoverKart(p,road,keys){
+function recoverKart(p,road,keys,cc){
   p.dx=p.dy=0
   if(p.rescue===1){
     const hoisted=p.fall?.duration
+    const top=p.fall?.abyss?cloudAnchor(p.driver):40
+    // Keep the last buffered OBJ pose across resetKart for one frame.
+    if(p.fall?.abyss)p.exitLift=rescueSprites(p,1).shift
+    const abyssHit=p.fall?.abyss&&!!p.fall.rebound
     const reflected=!!p.fall?.rebound||!!p.waterRebound
     p.waterRebound=false
     resetKart(p,road)
+    p.rescueShield=p.shield
     p.releaseRebound=reflected
-    if(hoisted){p.lakituExit=74;p.exitTop=40}
-    const engine=engines[p.profile]||engines[0]
+    if(abyssHit)p.shoreRebound=true
+    if(hoisted){p.lakituExit=top+34;p.exitTop=top}
+    // The release step already samples a new hop, before the next
+    // movement step applies the upward impulse and turning input.
+    if(hoisted&&(keys&~p.held&DRIFT))advanceHop(p,true)
+    const engine=engineFor(p.profile,cc)
     const direction=Number(!!(keys&RIGHT))-Number(!!(keys&LEFT))
     p.rack=direction*engine.steering[keys&(DRIFT|BRAKE)?2:0][2]
     p.lastSteer=direction
@@ -422,7 +449,9 @@ function advanceHop(p,pressed){
   }
   const landed=!!p.hopping&&!p.air
   if(landed)p.hopping=p.hopZ=p.hopV=0
-  if(pressed&&!p.air&&!p.spin&&!p.shellWait&&!p.bananaWait&&!p.launch){
+  // A new button edge can latch on the last tick of a small bump.
+  const touchingDown=p.skipV!=null&&p.hopZ+p.skipV-26<0
+  if(pressed&&(p.skipV==null||touchingDown)&&!(p.impact&&p.impact<=8)&&!p.air&&!p.spin&&!p.shellWait&&!p.bananaWait&&!p.launch){
     p.hopping=1;p.air=18;p.hopZ=p.hopV=0
   }else if(p.hopping){
     if(p.air===17)p.hopV=224
@@ -431,6 +460,13 @@ function advanceHop(p,pressed){
   return landed
 }
 // $85:E4AF / $85:E6B3. 8.8 coordinates in the 256 x 112 driver viewport.
+// Animate only losses already confirmed by the server. The coin balance
+// and the start phase of a new loss remain authoritative.
+export function advanceCoinPose(p,steps=1){
+  if(p.scatterAge!=null&&(p.scatterAge+=steps)>128)delete p.scatterAge
+  if(p.coinLoss!=null&&(p.coinLoss-=steps)<0)delete p.coinLoss
+}
+
 // The first four ticks delay the launch. At y >= 112 the DSP reverses
 // the vertical velocity with a negative half-gain and one rounding unit.
 export function lostCoinPose(p,delay=1){
@@ -496,11 +532,13 @@ export function drive(p,keys,road,cc,onCoin){
   p.bananaPose=p.bananaBuffer
   p.bananaBuffer=p.banana?p.faceOffset:undefined
   const carried=p.fall?.duration&&p.rescue<=p.fall.duration
+  const lift=road.art?.finish&&!p.rescue?approachLift(p,road.art.theme):0
   p.shellTurn=p.shellView!=null&&p.shellYaw!=null?p.shellView-p.shellYaw:0
   p.shellView=p.shellYaw
   const charging=(keys&GAS)&&(keys&DRIFT)&&(keys&(LEFT|RIGHT))
   const airborne=p.hopping&&p.air<18
   advanceKart(p,keys,road,cc,onCoin)
+  if(p.fall?.abyss&&p.rescue===p.fall.duration+1)p.fall.entryLift=lift
   // $80:B0EE drains the false-start revs after applying this tick's
   // acceleration. The driver recovers on the following tick.
   if(p.overrev){
@@ -566,7 +604,7 @@ function advanceCrush(p){
   if(!t){
     // After a crush, the two shrinking effects share the same
     // return to full size, starting after the first free drive step.
-    if(p.rivalMini){p.rivalMini=false;p.lightning=true}
+    p.rivalMini=false;p.lightning=true
     p.mini=30
   }
   if(t===40){
@@ -580,10 +618,12 @@ function advanceCrush(p){
 }
 
 function advanceKart(p,keys,road,cc,onCoin){
+  if(p.exitLift!=null)delete p.exitLift
   if(p.rescueCost&&!--p.rescueCost)p.coins=Math.max(0,p.coins-2)
   if(!p.boost)p.mushroom=false
   else if(p.mushroom&&p.bump)p.boost++
-  for(const key of ['air','spin','boost','shield','rescue','ink','mini','rocket','horn','ghost','feather','contactLock','lakituExit'])if(p[key]>0)p[key]--
+  if(p.rescueShield!==p.shield)p.rescueShield=0
+  for(const key of ['air','spin','boost','shield','rescueShield','rescue','ink','mini','rocket','horn','ghost','feather','contactLock','lakituExit'])if(p[key]>0)p[key]--
   if(p.rivalMini&&!p.mini)p.rivalMini=false
   if(p.star&&!p.rivalStar)p.star--
   // $80:C546 only starts the growth pose in the rear-view slot.
@@ -611,7 +651,8 @@ function advanceKart(p,keys,road,cc,onCoin){
   if(p.rocket){cancelDrift(p);clearMotion(p);p.s+=2.45;Object.assign(p,road.at(p.s));p.heading=p.dir;p.turn=p.rack=0;p.side=0;p.v=44;return}
   if(p.rescue){
     road.updateZone?.(p)
-    recoverKart(p,road,keys)
+    recoverKart(p,road,keys,cc)
+    p.held=keys
     return
   }
   const steer=Number(!!(keys&RIGHT))-Number(!!(keys&LEFT))
@@ -633,20 +674,31 @@ function advanceKart(p,keys,road,cc,onCoin){
     // and the accumulated steering rack, without a swimming transition.
     if(shore&&p.water<0&&p.waterZ+p.waterV-26<0){
       p.water=p.waterV=p.waterZ=0
-      integrate(p,cc,steer,!!(keys&GAS),!!(keys&BRAKE),!!(keys&DRIFT),t)
+      integrate(p,cc,steer,!!(keys&GAS),!!(keys&BRAKE),!!(keys&DRIFT),t,false,road.art?.theme,false,p.material)
     }else if(t>=128&&p.water>0&&!p.waterBump){
       const rack=p.rack
       rebound(p,road.surface(p.x,y-(road.mirror?-.4:.4))>=128)
+      p.swimSteer=Number(!!(previous&RIGHT))-Number(!!(previous&LEFT))
+      p.heading=p.dir=facing+p.swimSteer*128*turnUnit
       p.rack=rack;p.impact=0;p.waterBump=9;p.waterRebound=true;p.water++
     }else{
       const lastSteer=Number(!!(previous&RIGHT))-Number(!!(previous&LEFT))
-      waterMotion(p,steer,!!(keys&GAS),shore,p.waterBump===1?0:lastSteer,!!(keys&(BRAKE|DRIFT)))
+      if(t>=128&&p.water<0&&p.waterZ<1024&&!p.waterBump){
+        // A low skip can reach a projecting corner from open water.
+        // As on land, test both axes before choosing the rebound.
+        const vertical=road.surface(p.x,y-(road.mirror?-.4:.4))>=128
+        const horizontal=road.surface(x,probe)>=128
+        reflectWall(p,vertical,vertical===horizontal)
+        p.waterBump=10;p.skipWall=true
+      }
+      waterMotion(p,steer,!!(keys&GAS),shore,p.waterBump===1&&!p.skipWall?(p.swimSteer||0):lastSteer,!!(keys&(BRAKE|DRIFT)),cc)
     }
     road.updateZone?.(p)
     if(swimming>0&&p.waterExit){
       p.exitTop=Math.min(32,swimming-183)
       p.lakituExit=Math.max(0,p.exitTop+34)
     }
+    if(!p.waterBump)p.swimSteer=0
     if(p.water>=260){p.heading=p.dir=facing;beginRescue(p,road,34)}
     else if(!p.water&&!p.waterExit)p.waterRebound=false
     if(!p.water&&!p.waterExit&&!p.rescue){
@@ -672,7 +724,23 @@ function advanceKart(p,keys,road,cc,onCoin){
     p.s=pt.s;p.side=pt.side
     return
   }
-  const tile=overWall?64:road.surface?.(p.x,p.y-(road.mirror?-.4:.4))
+  let tile=overWall?64:road.surface?.(p.x,p.y-(road.mirror?-.4:.4))
+  // $80:B69E. A shallow-water skip retains the entry material through
+  // landing. The motor still runs, unlike a launch from a ramp.
+  p.skipLanding=false
+  if(p.skipV!=null){
+    if(p.feather||p.hopping)delete p.skipV
+    else{
+      p.skipV-=26
+      p.hopZ+=p.skipV
+      if(tile<128||p.impact)tile=p.material??64
+      if(p.hopZ<0){p.hopZ=0;p.skipLanding=true;delete p.skipV}
+    }
+  }else if(tile===30&&p.bot==null&&!landed&&(!p.air||p.hopping&&p.air>=17)&&!p.rampZ&&!p.lowRamp&&p.v>=256*scale){
+    // $80:B69D overrides a requested hop until it has gained height.
+    if(p.hopping)p.air=p.hopping=p.hopV=0
+    p.hopZ=1;p.skipV=128
+  }
   // $81:B7C1 updates the GP coin count before the engine reads its cap.
   if(tile===26)onCoin?.()
   // $80:EA10 consumes an extra unit on material $52 and above.
@@ -689,13 +757,56 @@ function advanceKart(p,keys,road,cc,onCoin){
       p.mushroom=true
       p.boost=Math.max(31,p.boost)
     }
-    if(tile===24&&!p.star&&!p.ghost&&!p.shield&&!p.air){p.spin=30;p.shield=75;cancelDrift(p)}
+    // $80:B425 checks the incoming speed word before oil starts a spin.
+    if(tile===24&&p.v>=768*scale&&!p.star&&!p.ghost&&!p.shield&&!p.air&&!p.skidSpin){
+      cancelDrift(p)
+      if(p.bot!=null){p.spin=30;p.shield=75}
+      else{
+        const flip=p.mirror?-1:1
+        p.skidSpin=p.lean*flip<0?-flip:flip
+        p.spin=1
+        p.slide=p.skid=p.slideTime=0
+      }
+    }
   }
   // The landing frame still uses the airborne surface. Low flights can
   // hit a wall before touching the ground, just like a feather jump.
   const rampLanding=p.rampZ>0&&!p.air
   const perimeter=!p.air&&Math.max(Math.abs(p.x),Math.abs(p.y))>=192
+  // $80:FA5A skips the wall probe above four pixels. When the first
+  // low probe is already in a wall there is no entry face. $FAEA
+  // reflects only subsequent changes of tile until the kart escapes.
+  if(p.embeddedLanding&&tile<128){
+    p.embeddedLanding=false
+    if((tile===36||tile===32||tile===40)&&!p.air&&!p.rampZ){
+      // The first field outside the wall consumes the first lock
+      // step. Recovery carries the reflected vector for eight more.
+      p.impact=2
+      beginRescue(p,road,tile)
+      return
+    }
+  }
   if(p.bot==null&&tile>=128&&(!p.launch||perimeter||p.rampZ>0&&p.rampZ<1024)){
+    const buried=p.embeddedLanding||p.rampZ>0&&p.rampZ<1024&&p.rampZ-p.rampV>=1024
+    if(buried){
+      const flip=road.mirror?-1:1
+      const cell=v=>Math.floor((v/.4+512+1e-8)/8)
+      if(p.embeddedLanding){
+        p.verticalRecoil=cell(x)!==cell(p.x)
+        if(p.verticalRecoil)p.dx=-p.dx
+        if(cell(y*flip-.4)!==cell(p.y*flip-.4))p.dy=-p.dy
+      }
+      p.embeddedLanding=(p.embeddedLanding||0)+1
+      // $80:F95F switches to a one-pixel diagonal escape after
+      // eight consecutive probes inside the wall.
+      if(p.embeddedLanding>8){
+        const quadrant=(Math.round(p.dir*flip/turnUnit)+16384)>>14&3
+        p.dx=quadrant<2?256:-256
+        p.dy=(quadrant===1||quadrant===2?256:-256)*flip
+      }
+      if(p.rampZ)rampMotion(p,road.art?.theme)
+      return
+    }
     if(p.rampZ)rampMotion(p,road.art?.theme)
     else p.launch=0
     cancelDrift(p)
@@ -711,19 +822,24 @@ function advanceKart(p,keys,road,cc,onCoin){
     const horizontal=road.surface(x,p.y-(road.mirror?-.4:.4))>=128
     rebound(p,inside?false:vertical,!inside&&vertical===horizontal&&!p.feather&&!featherLanding,inside)
     if(tile===130||tile===132)p.breakIndex=road.tileIndex(p.x,p.y-(road.mirror?-.4:.4))
-  }else if(!p.impact||recover(p,steer,!!(keys&(DRIFT|BRAKE)),!!(keys&GAS),featherLanding,!!(keys&BRAKE))===false){
+  }else if(!p.impact||recover(p,steer,!!(keys&(DRIFT|BRAKE)),!!(keys&GAS),featherLanding,!!(keys&BRAKE),cc,landed)===false){
     const pending=p.force
     // The landing tick still uses the takeoff material for acceleration.
+    const kartLocked=p.bump>0
     const bump=tile===18||tile===28
-    if(tile===34&&!p.air&&p.skid){p.skid=0;p.push=1}
+    // A skip unwinds body lean by $E0 even if skid has already ended.
+    if(tile===34&&!landed&&!p.air&&!p.rampZ&&(p.skid||p.lean&&p.v/scale+(p.force||0)>=512)){p.skid=0;p.push=1}
     const surface=p.lowRamp||p.rampZ||bump||landed?p.material??64:tile??64
-    integrate(p,cc,steer,!!(keys&GAS),!!(keys&BRAKE),!!(keys&DRIFT),surface,bump)
+    integrate(p,cc,steer,!!(keys&GAS),!!(keys&BRAKE),!!(keys&DRIFT),surface,bump,road.art?.theme,rampLanding&&tile===34)
+    if(landed&&p.rampImpact){p.rampImpact=false;p.releaseRebound=2}
     // A glancing impact during a previous spin clears the spin control
     // word after the movement update, leaving one last deceleration.
     if(p.keepImpulse){p.force=pending;p.keepImpulse=false}
     if(p.bot==null&&(p.lowRamp||p.rampZ||(tile===16||bump)&&!p.air&&!p.launch)){
       if(p.mushroom){p.mushroom=false;p.boost=0}
       rampMotion(p,road.art?.theme,bump)
+      // A kart lock delays consumption of the full pending thrust.
+      if(kartLocked)p.force=pending
     }
   }else if(p.bot==null&&(p.rampZ||tile===16&&!p.air&&!p.launch)){
     // The ramp still advances while a wall impact locks the steering.
@@ -734,10 +850,20 @@ function advanceKart(p,keys,road,cc,onCoin){
   if(p.feather||featherLanding)p.faceOffset=pose
   if(p.bot!=null)return
   if(tile===34&&!p.air&&!p.launch&&!featherLanding){
+    // A landing straight into water keeps the ramp force fraction and skid.
+    const rampSkid=(rampLanding||landed)&&p.skid
+    if(rampLanding&&p.rampForce!=null)p.force=p.rampForce
     cancelDrift(p);enterWater(p,!!(keys&GAS),dir,Number(!!(previous&RIGHT))-Number(!!(previous&LEFT)),steer,!!(keys&(BRAKE|DRIFT)))
+    if(rampSkid&&p.water<0)p.skid=rampSkid
     return
   }
-  if(tile>=32&&tile<64&&!p.air&&!p.launch&&!featherLanding&&!rampLanding){
+  // On the last hop step over a gap the kart still steers. Sample
+  // the void on the next step, using the new movement vector.
+  // The two takeoff steps still have zero height, even after the
+  // upward impulse has been set. A gap can interrupt that hop.
+  const gap=tile===32||tile===40
+  const grounded=gap?!landed&&(!p.air||p.hopping&&p.air>=17):!p.air
+  if(tile>=32&&tile<64&&grounded&&!p.launch&&!featherLanding&&!rampLanding){
     // Falling cancels this tick's steering, but keeps its displacement.
     p.heading=p.dir=dir
     beginRescue(p,road,tile)

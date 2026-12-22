@@ -1,10 +1,10 @@
 import {botControls} from '../bot-controls.js'
 import {raceHud} from './hud.js'
 import {startSignal} from './guide.js'
-import {interpolateCamera} from './camera.js'
+import {raceTimeline} from './prediction.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {selections,portrait} from './selection.js'
-import {clockText as time,displayTime,allItems,classicItems,classicOrder,stolenIcon,course,tracks,turboColors,turboLabels,cupFor,courseInCup,setExpansions,packs,items,colors,drive,angle,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,DRIFT} from './track.js'
+import {clockText as time,displayTime,allItems,classicItems,classicOrder,stolenIcon,course,tracks,turboColors,turboLabels,cupFor,courseInCup,lanCupOrder,setExpansions,packs,items,colors,angle,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,DRIFT} from './track.js'
 import {mapView,view,preloadArt,itemSprite} from './view.js'
 import {icon,itemBadge,loadItemSheet} from './icons.js'
 import {kartAudio} from './audio.js'
@@ -14,7 +14,7 @@ const $=id=>document.getElementById(id)
 const podium=gameReport('Super Kart ’95')
 const flags={left:LEFT,right:RIGHT,gas:GAS,brake:BRAKE,drift:DRIFT,fire:FIRE,back:BACK}
 const keys=new Set(),touch=new Map()
-let ws,id,state,road,draw,previous,received=0,stopped=false,seq=0,lastKeys=0,lastSent=0
+let ws,id,state,road,draw,previous,stopped=false,seq=0,lastKeys=0,lastSent=0
 let follow,zoom=.5,zoomTarget=.5,gamepad=new Set(),bindings,noticeTimer,mask=classicItems
 let audio,motor,volume,muted=false,beat=-1
 const soundtrack=kartAudio()
@@ -22,8 +22,8 @@ let record,trace=[],saved=false
 const send=msg=>{if(ws?.readyState===1)ws.send(JSON.stringify(msg))}
 const mine=()=>state?.players.find(p=>p.id===id)
 const spectator=()=>!mine()||mine().dnf||mine().finish!=null||mine().duelAge!=null
-const gpFinish=p=>p?.gpAge!=null&&p.gpAge<240
-const profile=()=>spectator()?'kart95Watch':'kart95'
+const gpFinish=p=>p?.gpAge!=null&&(p.gpAge<240||!!p.gpDecision)
+const profile=()=>spectator()&&!mine()?.gpDecision?'kart95Watch':'kart95'
 const playing=()=>state?.phase==='running'&&!state.next
 function tone(freq,duration=.11,level=.045,type='square'){
   if(!audio||muted)return
@@ -174,7 +174,12 @@ $('race').addEventListener('wheel',e=>{
   setZoom(Math.round((zoomTarget+delta*.1)*1000)/1000)
 },{passive:false})
 $('prev').onclick=()=>cycle(-1);$('next').onclick=()=>cycle(1)
+function confirmRankOut(){
+  if(playing()&&mine()?.gpDecision?.ready)send({type:'confirmRankOut',round:state.round})
+}
+$('rankOutConfirm').onclick=confirmRankOut
 function press(action){
+  if(action==='gas'&&mine()?.gpDecision?.ready)return confirmRankOut()
   if(action==='camera')$('camera').click()
   if(action==='left')cycle(-1)
   if(action==='right')cycle(1)
@@ -182,6 +187,11 @@ function press(action){
 addEventListener('keydown',e=>{
   unlock()
   if(!playing())return
+  if(e.code==='Enter'&&mine()?.gpDecision?.ready){
+    e.preventDefault()
+    if(!e.repeat)confirmRankOut()
+    return
+  }
   const key=party.keys.action(profile(),e.code)
   if(!key)return
   e.preventDefault()
@@ -239,7 +249,7 @@ function report(){
     detail:p.dnf?'DNF':road.arena?p.hits+' Treffer':p.best?'Beste Runde '+time(p.best):p.lap+' Runden',
     values:[p.hits,p.coins,p.dnf?'DNF':cup?p.points:road.arena?p.rank:p.finish?time(p.finish):p.duelAge!=null?'2. Platz':'Limit']}))
   podium.present({rows,report:state.report,host:boss,session:state.session,canAdvance:!party.watching,send,
-    columns:['Treffer','Münzen',cup?'Punkte':road.arena?'Platz':'Zeit'],meta:cup?cupFor(state.settings.track).name:road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':''),
+    columns:['Treffer','Münzen',cup?'Punkte':road.arena?'Platz':'Zeit'],meta:cup?cupFor(state.settings.track).name+(state.attempts===0?' · Ausgeschieden':''):road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':''),
     back:boss?()=>send({type:'lobby'}):()=>party.back(),backLabel:boss?'Startaufstellung':'Zur Lobby',
     stats:box=>{
       box.append(statistics(['Platz','Name','Runden','Beste Runde','Treffer'],rows.map(p=>({values:[p.rank||'–',p.name,p.lap,p.best?time(p.best):'–',p.hits]}))))
@@ -251,13 +261,24 @@ function report(){
       }
     }})
 }
+const timeline=raceTimeline()
 function snapshot(s){
   const fresh=!state||s.round!==state.round
   const old=mine()
-  previous=fresh?null:state;state=s;received=performance.now()
+  previous=fresh?null:state;state=s;timeline.accept(s,performance.now())
   $('setup').hidden=s.phase!=='lobby';$('race').hidden=s.phase==='lobby'
   if(volume&&(!playing()||fresh))volume.gain.value=0
   const rider=mine()
+  const out=s.players.find(p=>p.gpDecision)
+  $('rankOut').hidden=!playing()||!out||out.gpAge<264
+  if(!$('rankOut').hidden){
+    const {start,ready}=out.gpDecision
+    text($('rankOutTitle'),start===1?'Ausgeschieden':'Nicht qualifiziert')
+    const count=start-1
+    text($('rankOutCount'),out.rank+'. Platz · '+(count?count+(count===1?' weiterer Versuch':' weitere Versuche'):'Keine Versuche mehr'))
+    $('rankOutConfirm').hidden=!ready||rider!==out
+    text($('rankOutConfirm'),(count?'Erneut starten':'Zur Wertung')+' · Enter / Gas')
+  }
   const heard=rider&&!rider.dnf&&(rider.finish==null||gpFinish(rider)||old?.finish==null||!playing())?rider:
     s.players.find(p=>p.id===follow&&!p.dnf)||s.players.find(p=>p.rank===1)||s.players[0]
   soundtrack.update(s,heard)
@@ -280,8 +301,19 @@ function snapshot(s){
   if(s.phase==='finished'){report();return}
   $('between').hidden=!s.next
   if(s.next){
-    preloadArt(tracks[courseInCup(s.settings.track,1)])
-    $('between').textContent=cupFor(s.settings.track).name+' · '+(s.heat+1)+' / '+cupFor(s.settings.track).tracks.length+'\n'+s.players.slice().sort((a,b)=>b.points-a.points).map(p=>p.name+'   '+p.points).join('\n')+'\nWeiter auf '+tracks[courseInCup(s.settings.track,1)].name
+    const nextTrack=tracks[courseInCup(s.settings.track,s.retry?0:1)]
+    preloadArt(nextTrack)
+    if(s.retry){
+      $('between').textContent=nextTrack.name+'\nNicht qualifiziert\n'+s.attempts+(s.attempts===1?' Versuch übrig':' Versuche übrig')+'\nErneuter Start'
+      return
+    }
+    const cup=cupFor(s.settings.track)
+    const leaders=s.attempts==null?s.players.slice().sort(lanCupOrder(s.cup)):
+      s.cup.map(row=>s.players.find(p=>p.id===row.id))
+    $('between').textContent=cup.name+' · '+(s.heat+1)+' / '+cup.tracks.length+'\n'+
+      leaders.map(p=>p.name+'   '+p.points+(p.dnf?' · DNF':'')).join('\n')+
+      (leaders.some(p=>p.gpBonus)?'\n+1 Bonusversuch · '+s.attempts+' Versuche übrig':'')+
+      '\nWeiter auf '+nextTrack.name
     return
   }
   if(soundtrack.active)return
@@ -305,30 +337,7 @@ function render(now){
   if(!playing())return
   poll();transmit()
   const watch=spectator()
-  const elapsed=Math.max(0,Math.min(100,now-received))
-  const players=state.players.map((p,i)=>{
-    const q={...p},last=previous?.players[i]
-    if(!watch&&p.id===id){
-      if(state.tick>=0){
-        const frames=elapsed*.06
-        for(let j=0;j<Math.floor(frames);j++)drive(q,lastKeys,road,state.settings.cc)
-        const f=frames%1
-        if(f){
-          const next={...q}
-          drive(next,lastKeys,road,state.settings.cc)
-          q.camera=interpolateCamera(q.camera,next.camera,f)
-          if(q.shellView!=null&&next.shellView!=null)q.shellView+=angle(next.shellView-q.shellView)*f
-          q.x+=(next.x-q.x)*f;q.y+=(next.y-q.y)*f;q.dir+=angle(next.dir-q.dir)*f
-        }
-      }
-    }else if(last&&last.id===p.id){
-      const f=Math.min(1,elapsed*.06/Math.max(1,state.tick-previous.tick))
-      q.camera=interpolateCamera(last.camera,p.camera,f)
-      if(last.shellView!=null&&p.shellView!=null)q.shellView=last.shellView+angle(p.shellView-last.shellView)*f
-      q.x=last.x+(p.x-last.x)*f;q.y=last.y+(p.y-last.y)*f;q.dir=last.dir+angle(p.dir-last.dir)*f
-    }
-    return q
-  })
+  const {players,signalTick}=timeline.sample(now,road,watch?null:id,lastKeys)
   const own=players.find(p=>p.id===id)
   const spectating=watch&&own?.duelAge==null&&!gpFinish(own)
   const focus=spectating?(players.find(p=>p.id===follow&&!p.dnf&&p.finish==null)||
@@ -343,7 +352,7 @@ function render(now){
   lastDraw=now
   zoom+=(1-.76**elapsedTicks)*(zoomTarget-zoom)
   if(Math.abs(zoomTarget-zoom)<.001)zoom=zoomTarget
-  const signalTick=state.tick+Math.floor(elapsed*.06)
+
   const intro=road.art.lightArt&&startSignal(signalTick)
   $('race').classList.toggle('trial-result',focus.finishAge>=244)
   $('race').classList.toggle('starting',!!road.art.lightArt&&signalTick<=103)
@@ -354,7 +363,7 @@ function render(now){
   text($('follow'),focus.name)
   const s=state.settings,tick=state.tick
   text($('rank'),(focus.rank||'–')+' / '+players.length)
-  text($('timing'),road.arena?focus.hits+' Treffer · '+Math.ceil(Math.max(0,state.end-Math.max(0,tick))/60)+' s':'Runde '+Math.min(focus.lap+1,s.laps)+' / '+s.laps+'\n'+time(displayTime(signalTick,focus.duelTime??focus.finish))+(record?'\nBest '+time(record.time):''))
+  text($('timing'),road.arena?focus.hits+' Treffer · '+Math.ceil(Math.max(0,state.end-Math.max(0,tick))/60)+' s':'Runde '+Math.min(focus.lap+1,s.laps)+' / '+s.laps+'\n'+time(displayTime(signalTick,focus.duelClock??focus.duelTime??focus.finish,focus.hudPort))+(record?'\nBest '+time(record.time):''))
   const slot=$('power').getContext('2d')
   slot.clearRect(0,0,20,20)
   let shown=focus.item
@@ -412,6 +421,7 @@ function connect(){
   if(stopped||!party)return
   const current=ws=party.gameSocket(window)
   if(!current)return
+  let revision=0
   ws.onmessage=e=>{
     if(current!==ws)return
     const msg=JSON.parse(e.data)
@@ -433,6 +443,9 @@ function connect(){
         clearTimeout(noticeTimer)
         return
       }
+      // Lobby changes, reconnects and results can share the same race tick.
+      if(msg.state.revision<=revision)return
+      revision=msg.state.revision
       snapshot(msg.state)
     }
     if(msg.type==='error')notice(msg.message)

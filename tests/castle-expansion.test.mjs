@@ -86,16 +86,16 @@ test('Bardin stärkt das Team, Pionier verstärkt Angriffstürme',()=>{
  advanceMissiles(t)
  assert.ok(m.max-m.hp>22&&tower.shot<.5)
 })
-test('Händler bietet sechs freie Plätze, Ausrüstung bleibt beim Tod und bringt beim Verkauf halben Preis',()=>{
+test('Händler bietet ab Stufe 26 sechs freie Plätze, Ausrüstung bleibt beim Tod und bringt beim Verkauf halben Preis',()=>{
  const b=game([1]),t=b.teams[0],h=t.heroes[0]
  const equip=i=>b.command('0',{type:'equip',b:1,i})
- t.castle=2
+ t.castle=2;t.stone=8
  equip(1);assert.equal(h.bag[0],null)
  b.command('0',{type:'build',i:15,x:850,y:740})
  for(let i=0;i<58;i++)b.step()
- equip(1);assert.equal(h.gold,155)
- assert.ok(equip(1));assert.ok(equip(6))
- h.gold=5000
+ equip(1);assert.equal(h.gold,270);assert.equal(t.stone,0)
+ assert.ok(equip(1));h.gold=0;assert.ok(equip(6))
+ h.gold=5000;h.level=26
  for(const i of [0,2,3,4,5])assert.equal(equip(i),undefined)
  assert.deepEqual(h.bag,[10,9,11,12,13,14])
  assert.match(equip(6),/voll/)

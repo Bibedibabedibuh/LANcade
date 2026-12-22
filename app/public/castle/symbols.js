@@ -80,11 +80,11 @@ export const equipmentSymbols=[1083,100,132,152,130,193,168,80,65]
 export const researchSymbols=[46,82,54,1082,30,47,1042,1018,195]
 export const relicSymbols=[136,79]
 export const mercenarySymbol=1017
-export const curseSymbols=[112,93,63,192]
+export const curseSymbols=[112,93,63,192,113,129,209,169]
 export const counterSymbols=[34,167]
 export const commandSymbols={build:210,plan:211,shop:212,level:165,move:83,attack:117,stop:91,hold:92,upgrade:208,sell:214}
 export const auraSymbols={9:44,10:60,11:1041,12:41,shrine:40}
-export const resourceSymbols={castle:70,horde:1,gold:39,crystal:64,ruin:57}
+export const resourceSymbols={castle:70,horde:1,gold:39,stone:88,crystal:64,ruin:57}
 
 export function skillSymbol(hero,index,rank=0){
  const base=skillSymbols[hero][index]

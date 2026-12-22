@@ -2,6 +2,49 @@ import {classicOrder,stolenIcon,displayTime,clockText} from './track.js'
 import {artImage,drawGuest,hasDriverArt} from './view.js'
 import {itemBadge,icon} from './icons.js'
 
+// Upper and lower Match Race slots use distinct BG3 tiles. The existing
+// pack atlas carries P1. These 16-bit rows are the P2 ink masks from the
+// two supplied versions (lower viewport, x=152..167, y=121..130).
+const portTwo={
+  classic:[0x0ff0,0x1ff8,0x1e78,0x0078,0x03f8,0x0ff0,0x1f00,0x1e00,0x1ff8,0x1ff8],
+  horizons:[0xfc3e,0xfe7f,0xee77,0xee77,0xee0f,0xfe1e,0xfc3c,0xe078,0xe07f,0xe07f]
+}
+
+const portBadges=new WeakMap()
+function secondBadge(font,rows){
+  if(portBadges.has(font))return portBadges.get(font)
+  const badge=document.createElement('canvas')
+  badge.width=16;badge.height=14
+  const c=badge.getContext('2d')
+  c.fillStyle='#000'
+  c.fillRect(0,0,16,14)
+  // Both digit masks share the course-specific BG3 ink at (110,10).
+  for(let y=0;y<10;y++)for(let x=0;x<16;x++)
+    if(rows[y]&(0x8000>>x))c.drawImage(font,110,10,1,1,x,y+2,1,1)
+  portBadges.set(font,badge)
+  return badge
+}
+
+// Zero coins alternate between the regular OBJ palette and a red digit
+// with a white outline. Reuse the current pack's original glyph mask.
+const zeroWarnings=new WeakMap()
+function warningDigit(font){
+  if(zeroWarnings.has(font))return zeroWarnings.get(font)
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=8
+  const c=tile.getContext('2d')
+  c.drawImage(font,0,24,8,8,0,0,8,8)
+  const pixels=c.getImageData(0,0,8,8),data=pixels.data
+  for(let i=0;i<data.length;i+=4)if(data[i+3]){
+    const red=data[i]
+    data[i]=red===0||red===255?255:165
+    data[i+1]=data[i+2]=red===0?255:0
+  }
+  c.putImageData(pixels,0,0)
+  zeroWarnings.set(font,tile)
+  return tile
+}
+
 // Keep the console pixel grid independent of road resolution and zoom.
 // The top strip is BG3. The lower digits use the OBJ palette. Place
 // masks come from two HDMA window intervals per scanline.
@@ -31,17 +74,25 @@ export function raceHud(canvas,road,state,focus,shown,compact=false,rankLayer){
     }
   }
   const origin=w-112
-  const ms=displayTime(tick,focus.duelTime??focus.finish)
+  const ms=displayTime(tick,focus.duelClock??focus.duelTime??focus.finish,focus.hudPort)
   const str=clockText(ms).padStart(8,'0')
   for(let i=0;i<8;i++){
     const digit=str[i]===':'?10:str[i]==='.'?11:+str[i]
     stamp(8*digit,0,8,16,origin+32+8*i,7)
   }
   stamp(96,5,32,19,origin,4)
+  // The first icon replaces the initial placeholder tiles. Once used,
+  // the empty slot stays black, including during roulette flashes.
+  if(focus.hudPort===1&&!shown&&!focus.hudUsed){
+    const rows=portTwo[art.key.split('/')[0]]
+    if(rows)ctx.drawImage(secondBadge(font,rows),origin+8,7)
+  }else if((shown||focus.hudUsed)&&mode!=='trial'&&state.settings.enabled){
+    ctx.fillStyle='#000'
+    ctx.fillRect(origin+8,7,16,14)
+  }
   if(shown&&mode!=='trial'&&state.settings.enabled){
     const x=origin+8
-    ctx.fillStyle='#000'
-    ctx.fillRect(x,7,16,14)
+
     const col=classicOrder.indexOf(shown)
     if(col>=0||shown===stolenIcon){
       const sheet=artImage(col<0?art.stolenArt:art.sprites)
@@ -68,10 +119,16 @@ export function raceHud(canvas,road,state,focus,shown,compact=false,rankLayer){
   const y=bottom-20
   stamp(88,24,8,8,w-66,y)
   stamp(80,24,8,8,w-58,y)
-  stamp(Math.floor(coins/10)*8,24,8,8,w-50,y)
-  stamp(coins%10*8,24,8,8,w-42,y)
+  if(!coins&&(tick&8)){
+    const zero=warningDigit(font)
+    ctx.drawImage(zero,w-50,y)
+    ctx.drawImage(zero,w-42,y)
+  }else{
+    stamp(Math.floor(coins/10)*8,24,8,8,w-50,y)
+    stamp(coins%10*8,24,8,8,w-42,y)
+  }
   // $84:EF5B excludes OBJ pixels from colour addition on a failed GP.
-  if(rankLayer&&focus.gpOut){
+  if(rankLayer&&(focus.gpOut||focus.duelAge>=2&&focus.rank===2)){
     const c=rankLayer.getContext('2d')
     c.globalCompositeOperation='destination-out'
     c.drawImage(canvas,0,0)

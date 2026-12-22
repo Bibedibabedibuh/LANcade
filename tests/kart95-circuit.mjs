@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {parsePack} from '../app/games/kart95/packs.mjs'
-import {setExpansions,tracks,GAS,BRAKE,LEFT,RIGHT,DRIFT} from '../app/public/kart95/track.js'
+import {setExpansions,tracks,raceTime,GAS,BRAKE,LEFT,RIGHT,DRIFT} from '../app/public/kart95/track.js'
 import {makeRace,botKeys,step} from '../app/games/kart95/race.mjs'
 const out='out/kart95-snes/'
 const pad={B:GAS,Y:BRAKE,L:LEFT,R:RIGHT,r:DRIFT}
@@ -56,7 +56,7 @@ function compare(pack,source,fixed,decode){
   assert.equal(data.pack,pack)
   assert.equal(data.crc,'0x'+source.version)
   assert.deepEqual(data.runs.map(q=>q.index),Array.from({length:20},(_,i)=>i))
-  for(const {index,keys,frames,initial,map,laps,line} of data.runs)for(const mirror of [false,true])for(const sampled of [false,true]){
+  for(const {index,keys,frames,initial,map,laps,line,times} of data.runs)for(const mirror of [false,true])for(const sampled of [false,true]){
     const r=make(index,mirror),p=r.players[0],flip=mirror?-1:1
     if(sampled&&!r.road.art.fish)continue
     assert.deepEqual([r.road.art.id,line],['map-'+map,r.road.art.finish[1]])
@@ -83,6 +83,13 @@ function compare(pack,source,fixed,decode){
         assert.equal(p.trialPad,expected,pack+' '+index+' controller '+t)
       }
       if(!prev&&p.gate||lap!==p.lap)row.actual.push(t)
+      // The race clock advances after the crossing stamps the lap.
+      assert.equal(Math.round(raceTime(r.tick+1)*10),time)
+      if(lap!==p.lap){
+        assert.equal(Math.round(p.last*10),times[lap])
+        row.stamps??=[]
+        row.stamps.push(Math.round(p.last*10))
+      }
       if(objects){
         const [seed,slots]=f.slice(21)
         const group=r.road.pipes?.[p.pipeSector]||r.road.groupObjects?.(p.objectGroup)
@@ -116,6 +123,11 @@ function compare(pack,source,fixed,decode){
         rack:[(p.rack||0)*flip,rack],slide:[(p.slide||0)*flip,slide],lean:[(p.lean||0)*flip,lean],force:[p.force||0,force]}
       for(const [k,[a,b]] of Object.entries(fields))if(Math.abs(a-b)>1e-8)row.errors[k]??=[t,a,b,tile,state,zone]
     }
+    const splits=times.map((stamp,i)=>(Math.floor(stamp/100)-Math.floor((times[i-1]??0)/100))*10)
+    assert.deepEqual(row.stamps??[],times)
+    assert.deepEqual(p.splits,splits)
+    assert.equal(p.best,splits.length?Math.min(...splits):0)
+    assert.equal(p.splits.reduce((a,b)=>a+b,0),Math.floor((times.at(-1)??0)/100)*10)
     results.push(row)
     if(!mirror)console.log(pack,index,sampled?"pad":"raw",row.name,row.first,row.peak.toFixed(2),laps.join(','),row.actual.join(','),Object.entries(row.errors).map(([k,v])=>k+'='+v[0]).join(' '))
   }

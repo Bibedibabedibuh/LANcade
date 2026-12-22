@@ -87,7 +87,7 @@ async function run(){
   assert.equal(all[1].state.team.rush,0)
   assert.equal(h.state.team.castle,0)
   const payer=all[3]
-  for(let i=0;i<1250&&payer.state.team.heroes.find(hero=>hero.id===payer.room.id).gold<480;i++)await sleep(100)
+  for(let i=0;i<1250&&payer.state.team.stone<4;i++)await sleep(100)
   payer.send({type:'expand',i:1})
   await until(()=>all.every((c,i)=>i%3||c.state.team.castle===1&&c.state.team.expansionCD>0))
   assert.equal(all[1].state.team.castle,0)

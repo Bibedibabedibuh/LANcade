@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="report.css">
 <link rel="stylesheet" href="battle-ui.css">
+<link rel="stylesheet" href="command.css">
 <script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="castle">
@@ -26,9 +27,12 @@
   </section>
  </div>
 </main>
-<main id="match" hidden>
+<main id="match" class="sidebar" hidden>
  <div id="view"><canvas id="world"></canvas><div id="hint"></div>
-  <div id="battleInfo"><div id="notice"></div><aside id="liveRank" aria-label="Aktueller Rang nach Burgleben und Abschüssen"></aside></div>
+  <div id="battleInfo"><div id="notice"></div><aside id="liveRank" aria-label="Aktueller Rang nach Burgleben und Abschüssen"></aside>
+  <section id="forecast" aria-label="Wellenvorschau"></section>
+  <section id="bossCards" aria-label="Aktive Bosse"></section>
+  <nav id="decisions" aria-label="Entscheidungen und Beobachter"></nav></div>
  </div>
  <div id="top"></div>
  <div id="hud">

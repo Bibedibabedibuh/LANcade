@@ -16,14 +16,16 @@ const html=['<!doctype html><html lang="de"><meta charset="utf-8"><title>Super K
   '<style>body{margin:2em auto;max-width:1180px;padding:0 20px;background:#0b1120;color:#e8f4ff;font:16px/1.5 system-ui}a{color:#7edaff;margin-right:2em}h2{margin-top:3em}img{width:100%;image-rendering:pixelated}figure{margin:1em 0 2em}</style>',
   '<h1>Super Kart ’95 · Bildvergleich</h1><p>Links ist das obere SNES-Fahrfenster zu sehen. Rechts steht die neue Standardansicht ohne Browser-HUD. Beide Bilder zeigen denselben Eingabeschritt im Zeitfahren, im Zweierduell oder beim Grand Prix. Bei den Itemfeldern steht das aktuelle Roulette-Symbol über der Fahransicht.</p><nav>']
 const sections=[],summary=[],hudChecks=[]
-const hudOnly=process.argv.includes('--hud-only')
-function reference(file){
+const matchHud=process.argv.includes('--match-hud')
+const rescueOnly=process.argv.includes('--rescue')
+const hudOnly=matchHud||process.argv.includes('--hud-only')
+function reference(file,port=0){
   const raw=readFileSync(folder+file+'.raw')
   assert.equal(raw.readUInt32LE(0),256)
   assert.equal(raw.readUInt32LE(4),224)
   // Keep the entire upper viewport, excluding the map on the lower half.
   return png(256,112,(x,y)=>{
-    const v=raw.readUInt16LE(8+(y*256+x)*2)
+    const v=raw.readUInt16LE(8+((y+port*112)*256+x)*2)
     return ((v>>11)<<19)|((v>>5&63)<<10)|((v&31)<<3)
   })
 }
@@ -52,7 +54,21 @@ try{
         <main><img><canvas></canvas></main>`})
     })
     await page.goto('http://kart95.test/')
-    const cases=JSON.parse(readFileSync(folder+id+'.json'))
+    let gp,cases
+    if(rescueOnly){
+      const capture=JSON.parse(readFileSync(folder+'../release-pictures-'+id+'.json'))
+      assert.equal(capture.crc,'0x'+pack.version)
+      cases=capture.runs.map(({index,keys,ticks,frames,driver})=>{
+        assert.equal(driver,0)
+        assert.equal(ticks.length,16)
+        return {index,type:'rescue-'+index,label:'Lakitu',inputs:keys.map(k=>[1,k]),
+          shots:ticks.map(frame=>{
+            assert.equal(frames[frame][0],337+frame)
+            return {frame,ref:frames[frame].slice(3,5)}
+          })}
+      })
+    }else{
+    cases=JSON.parse(readFileSync(folder+id+'.json'))
     const signal=JSON.parse(readFileSync(folder+'../signal-'+id+'.json'))
     const idle=signal.runs.find(r=>r.mode==='trial'&&r.throttle==='idle')
     cases.push({type:'signal',index:0,label:'Startampel',inputs:[[idle.frames.length,'']],
@@ -109,7 +125,7 @@ try{
         shots:shots.map(frame=>({frame,ref:frames[frame].slice(17,19),
           cpu:frames[frame][22].map(([x,y])=>[x/256,y/256])}))})
     }
-    const gp=JSON.parse(readFileSync(folder+'../gp-pictures-'+id+'.json'))
+    gp=JSON.parse(readFileSync(folder+'../gp-pictures-'+id+'.json'))
     assert.equal(gp.runs.length,2)
     for(const {ticks,...start} of gp.runs){
       const turn=start.name==='2-right'
@@ -161,7 +177,7 @@ try{
     }
     const panels=JSON.parse(readFileSync(folder+'../panels-'+id+'.json'))
     const both=panels.runs.find(a=>a.name==='both')
-    cases.push({index:1,inputs:[[170,'B'],[10,'Y']],initial:both.initial,
+    cases.push({index:1,inputs:[[170,'B'],[10,'Y']],initial:both.initial,start_clock:projectiles.clock,
       shots:panels.ticks.map(frame=>({frame,ref:both.frames[frame-1][4]}))})
     for(const type of ['contact','empty']){
       const file=type==='contact'?'contacts':'empty'
@@ -176,9 +192,10 @@ try{
       cases.push({type:'shell',start_clock:shells.clock,index:3,profiles:[0,0],inputs:[[delay,'/'],[frames.length-delay,'B/']],
         phase:shells.phase,initial:[0,shells.slot],shots:ticks.map(frame=>({frame,ref:frames[frame-1]}))})
     }
+    }
     for(const {index,inputs,shots,start_clock,initial,profiles,phase,type,label,seats,seed,cc=1} of cases){
       const cup=!!seats
-      const compareHud=cup||type==='clock'||type==='signal'||type==='panels'
+      const compareHud=rescueOnly||(matchHud?!!initial&&!cup&&!tracks[index].arena:cup||type==='clock'||type==='signal'||type==='panels')
       if(hudOnly&&!compareHud)continue
       const timed=seed!=null||type==='crush'||type==='lightning'||type==='clock'||type==='finish'||type?.startsWith('duel-')||type?.startsWith('photo-')||type?.startsWith('stripe-')
       const mode=cup?'cup':tracks[index].arena?'arena':initial?'race':'trial',enabled=initial||cup?classicItems:0
@@ -194,7 +211,7 @@ try{
       }
       if(seed!=null)r.itemRandom.seed=seed
       if(cup)while(r.tick<(start_clock??gp.first)-1)step(r,new Map())
-      else if(timed)while(r.tick< -1)step(r,new Map())
+      else if(timed||rescueOnly)while(r.tick< -1)step(r,new Map())
       else if(type!=='signal'){
         r.tick=0
         if(mode==='race'&&start_clock!=null)waitOnGrid(r,start_clock)
@@ -216,7 +233,7 @@ try{
         await Promise.all([a.ground,a.background,a.hudArt,a.crushArt,a.turns,a.starArt,a.drivers,a.sprites,a.lakitu,a.lightArt,a.blockArt,a.matchArt,a.projectileArt,a.fishArt,a.lavaArt,a.warningArt,a.finishArt,a.victoryArt,a.wheelArt,a.timeFont,a.duelFont,a.panelArt,a.stolenArt,a.coinArt].filter(Boolean).map(u=>artImage(u).decode()))
         window.withHud=async(state)=>{
           const {raceHud}=await import('./hud.js')
-          const focus=state.players[0],hud=document.createElement('canvas')
+          const focus=state.players[state.port??0],hud=document.createElement('canvas')
           const display=document.querySelector('canvas'),c=display.getContext('2d')
           const layers={...state,settings:{enabled,mode}}
           const img=document.querySelector('img')
@@ -233,14 +250,18 @@ try{
           base.globalCompositeOperation='source-over'
           const rgba=base.getImageData(0,0,256,112).data
           const raw=a.getImageData(0,0,256,112).data
-          const stats={}
+          const stats={coinsValue:focus.hudCoins,shown:focus.hudItem,rank:focus.rank,age:focus.duelAge,stamp:state.signalTick,diffs:{}}
           for(const [name,x0,y0,x1,y1] of [['time',176,7,240,23],['slot',144,4,176,23],['coins',190,92,222,100],['standing',8,39,30,106]]){
             let seen=0,errors=0
             for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
               const i=4*(y*256+x)
               if(alpha[i+3]!==255)continue
               seen++
-              if([0,1,2].some(k=>Math.abs(raw[i+k]-rgba[i+k])>8))errors++
+              if([0,1,2].some(k=>Math.abs(raw[i+k]-rgba[i+k])>8)){
+                errors++
+                const key=name+' '+raw.slice(i,i+3).join(',')+' vs '+rgba.slice(i,i+3).join(',')
+                stats.diffs[key]=(stats.diffs[key]||0)+1
+              }
             }
             stats[name]=[seen,errors]
           }
@@ -276,10 +297,10 @@ try{
             p.y/.4+512-(shot.ref[1]>=32768?shot.ref[1]-65536:shot.ref[1]))
           // Earlier time trials wait on the line before the first input.
           // Their frame 1 is not launch +1. Match the absolute OBJ clock.
-          const signalTick=cup||type==='signal'||timed?r.tick:start_clock==null?104:start_clock-337+r.tick
-          await page.evaluate(args=>window.show(...args),[{tick:r.tick,signalTick,clock:timed?clockText(displayTime(r.tick,p.duelTime??p.finish)):null,players:r.players,objects:r.objects,swimmers:r.swimmers,
+          const signalTick=cup||type==='signal'||timed||rescueOnly?r.tick:start_clock==null?104:start_clock-337+r.tick
+          await page.evaluate(args=>window.show(...args),[{tick:r.tick,signalTick,clock:timed?clockText(displayTime(r.tick,p.duelClock??p.duelTime??p.finish)):null,players:r.players,objects:r.objects,swimmers:r.swimmers,
             item:label?label+' · '+p.coins+' Münzen':type==='shell'?'Schwarze Kugel · '+p.coins+' Münzen':type==='empty'?'Münzen · '+r.players.map(p=>p.coins).join(' / '):profiles?'Kartkontakt · schwer / leicht':items[p.hudItem]||'Kein Item',available:r.pickups.map(o=>o.wait?0:1).join(''),broken:r.road.broken,blockStages:r.road.blockStages},'data:image/png;base64,'+reference(stem).toString('base64')])
-          await page.screenshot({path:folder+stem+'.png'})
+          if(!matchHud)await page.screenshot({path:folder+stem+'.png'})
           const cpu=cup?' · Größte KI-Abweichung '+Math.max(...shot.cpu.map(([x,y],i)=>{
             const kart=r.players[i+seats.length]
             return Math.hypot(kart.x/.4+512-x,kart.y/.4+512-y)
@@ -290,11 +311,28 @@ try{
           if(compareHud){
             const stats=await page.evaluate(s=>window.withHud(s),{tick:r.tick,signalTick,players:r.players})
             hudChecks.push({stem,...stats})
-            await page.screenshot({path:folder+stem+'-hud.png'})
+            if(matchHud&&/-(?:empty-257|duel-0-0-32|duel-0-1-32|feather-5|boo-0-3|contact-110|lightning-32)$/.test(stem)){
+              await page.screenshot({path:folder+stem+'-match-hud.png'})
+            }
+            if(matchHud){
+              const lower=await page.evaluate(async({state,src})=>{
+                const ref=document.querySelector('img')
+                ref.src=src
+                await ref.decode()
+                return window.withHud(state)
+              },{state:{tick:r.tick,signalTick,players:r.players,port:1},src:'data:image/png;base64,'+reference(stem,1).toString('base64')})
+              hudChecks.push({stem:stem+'-p2',...lower})
+            }
+            if(!matchHud)await page.screenshot({path:folder+stem+'-hud.png'})
             sections.push('<a href="'+stem+'-hud.png">Mit Renn-HUD · Frame '+r.tick+'</a>')
           }
         }
       }
+    }
+    if(rescueOnly){
+      assert.deepEqual(errors,[])
+      await page.close()
+      continue
     }
     // LAN-only layouts do not count as ROM comparisons. Exercise the
     // same renderer across all seats and both control layouts.
@@ -336,6 +374,30 @@ try{
     await page.close()
   }
 }finally{await browser.close()}
+if(rescueOnly){
+  assert.equal(summary.length,64)
+  assert.ok(summary.every(row=>row.delta<1e-8),JSON.stringify(summary.filter(row=>row.delta>=1e-8)))
+  writeFileSync(folder+'rescue.json',JSON.stringify({summary,hudChecks},null,2))
+  writeFileSync(folder+'rescue.html',[...html,'</nav>',...sections,'</html>'].join('\n'))
+  console.log(summary.length,'rescue pairs')
+}else if(matchHud){
+  writeFileSync(folder+'match-hud.json',JSON.stringify(hudChecks,null,2))
+  for(const name of ['time','slot','coins']){
+    const bad=hudChecks.filter(s=>s[name][1])
+    console.log(name,hudChecks.length-bad.length,'/',hudChecks.length)
+    assert.ok(hudChecks.every(s=>s[name][0]>0),name)
+    if(name!=='coins')assert.equal(bad.length,0,JSON.stringify(bad.slice(0,2)))
+    else{
+      // Keep outstanding colour effects visible. Any loss outside those
+      // groups or a higher mismatch count must fail the regression test.
+      assert.ok(bad.every(s=>/-(lightning|photo|stripe)-|-contact-122-p2$/.test(s.stem)))
+      assert.ok(bad.filter(s=>s.stem.startsWith('classic')).length<=30)
+      assert.ok(bad.filter(s=>s.stem.startsWith('horizons')).length<=39)
+    }
+  }
+  assert.equal(new Set(hudChecks.map(s=>s.stem)).size,602)
+  assert.ok(summary.every(row=>row.delta<1e-8))
+}else{
 writeFileSync(folder+'hud.json',JSON.stringify(hudChecks,null,2))
 assert.equal(hudChecks.length,108)
 for(const [part,count] of Object.entries({time:108,slot:108,standing:30,coins:58})){
@@ -354,3 +416,4 @@ if(!hudOnly)assert.equal(summary.length,593)
 assert.ok(summary.every(row=>row.delta<1e-8),JSON.stringify(summary.filter(row=>row.delta>=1e-8)))
 if(!hudOnly)writeFileSync(folder+'index.html',[...html,'</nav>',...sections,'</html>'].join('\n'))
 console.log(summary.length,'pairs, maximum planar deviation',Math.max(...summary.map(row=>row.delta)))
+}

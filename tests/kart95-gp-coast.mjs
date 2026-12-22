@@ -11,9 +11,9 @@ import {setExpansions,driverClass,GAS,BRAKE,LEFT,RIGHT,classicItems} from '../ap
 const out='out/kart95-snes/'
 const comparison=[]
 const probe=process.argv.includes('--probe'),check=process.argv.includes('--check')
-const verify=process.argv.includes('--verify')
-assert.ok(Number(probe)+Number(check)+Number(verify)<=1)
-const prefix='gp-coast'+(verify?'-verify':probe?'-probe':check?'-check':'')
+const verify=process.argv.includes('--verify'),fast=process.argv.includes('--fast')
+assert.ok(Number(probe)+Number(check)+Number(verify)+Number(fast)<=1)
+const prefix='gp-coast'+(fast?'-fast':verify?'-verify':probe?'-probe':check?'-check':'')
 for(const pack of ['classic','horizons']){
  const source=parsePack(fs.readFileSync((process.env.LANCADE_KART95_PACKS||'runtime/kart95-packs')+'/'+pack+'.kart95','utf8')).pack
  setExpansions([source])
@@ -21,7 +21,12 @@ for(const pack of ['classic','horizons']){
  assert.equal(data.pack,pack)
  assert.equal(data.crc,'0x'+source.version)
  assert.equal(data.runs.length,8)
- for(const {cc,driver,grid,pads,frames,initial} of data.runs)for(const mirror of [false,true]){
+ for(const {cc,driver,grid,pads,frames,initial,keys:requested,stalls} of data.runs)for(const mirror of [false,true]){
+   if(fast){
+     assert.equal(cc,2)
+     assert.deepEqual(requested,pads)
+     assert.deepEqual(stalls,[])
+   }
    const ids=[driver,...[0,1,2,3,4,5,6,7].filter(i=>i!==driver)]
    const seats=ids.map((d,id)=>({id,driver:d,profile:driverClass[d],online:true,bot:id?1:null}))
    const r=makeRace(cupLineup(seats,'cup'),{mode:'cup',track:0,cc,mirror,laps:5,enabled:classicItems,driftTurbo:false})
@@ -135,7 +140,7 @@ const report=['# Grand Prix · Zieleinfahrt und Ausrollen','',
   '|---|---:|---:|---|---|---|---|---|---|---|']
 for(const mirror of [false,true]){
   const rows=comparison.filter(r=>r.mirror===mirror)
-  assert.equal(rows.reduce((n,r)=>n+r.count,0),verify?103899:probe?103412:check?102090:102103)
+  assert.equal(rows.reduce((n,r)=>n+r.count,0),fast?103879:verify?103899:probe?103412:check?102090:102103)
   const clean=rows.filter(q=>q.approach===null)
   assert.ok(clean.length>=(verify||check?15:16))
   for(const q of clean){
@@ -144,6 +149,7 @@ for(const mirror of [false,true]){
     assert.deepEqual(q.errors,{})
     assert.deepEqual(q.camera,{})
   }
+  if(fast)assert.deepEqual(clean.flatMap(q=>q.contacts),[12])
   if(check)assert.deepEqual(clean.flatMap(q=>q.contacts).sort((a,b)=>a-b),[0,124,166,196,228])
   console.log(prefix,mirror?'Mirror':'Normal',clean.length+'/16',clean.length*241,'samples')
 }
@@ -154,7 +160,7 @@ for(const row of comparison.filter(r=>!r.mirror)){
   const old=before.find(q=>!q.mirror&&q.pack===row.pack&&q.driver===row.driver)
   const prior=!old?'–':old.stopped!=null?'Abbruch +'+(old.stopped-old.line):'voll / '+fmt(old.mean)+' / '+fmt(old.peak)
   const first=v=>Object.keys(v).length?Math.min(...Object.values(v).map(q=>q[0])):'gleich'
-  report.push('| '+[row.pack,row.driver,row.cc?100:50,row.approach??'gleich',row.line+' / '+(row.crossing??'–'),prior,
+  report.push('| '+[row.pack,row.driver,[50,100,150][row.cc],row.approach??'gleich',row.line+' / '+(row.crossing??'–'),prior,
     (row.first??'gleich')+' / '+fmt(row.mean)+' / '+fmt(row.peak),first(row.errors),first(row.camera),row.contacts.join(', ')||'–'].join(' | ')+' |')
 }
 fs.writeFileSync(out+prefix+'-report.md',report.join('\n')+'\n')

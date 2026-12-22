@@ -52,7 +52,15 @@ function distribution(rom){
     const coords=Array.from({length:4},(_,j)=>rom.readUInt16LE(at+2*j))
     return rom===usa?coords.slice(2).concat(coords.slice(0,2)):coords
   })
-  return {battleGrid,cycles,gpCycle:selectors(0x1b471),matchCycle:selectors(0x1b481),arenaCycle:rom[ptr(rom,0x1b47f)+8]&15,
+  // File offset $5C16A compares the points tallied per place with this word table.
+  const gpPoints=Array.from({length:8},(_,i)=>rom.readUInt16LE(0x5beb4+2*i))
+  // Initial reserve at $81:EE1E, rank checks use twice the zero-based place.
+  assert.equal(rom[0x1ee1e],0xa9)
+  const gpAttempts=rom.readUInt16LE(0x1ee1f)
+  const gpQualifiers=rom.readUInt16LE(0x1a6b0)/2
+  assert.equal(rom.readUInt16LE(0x9832),2*gpQualifiers)
+  assert.equal(rom[0x9beb],2*gpQualifiers)
+  return {battleGrid,gpPoints,gpAttempts,gpQualifiers,cycles,gpCycle:selectors(0x1b471),matchCycle:selectors(0x1b481),arenaCycle:rom[ptr(rom,0x1b47f)+8]&15,
     maps:bytes(rom,0x18b73,20).map(n=>n/2),gp:groups(0x1b471),match:groups(0x1b481),arena:row(ptr(rom,0x1b47f))}
 }
 // Signed changes in the integer half of the speed accumulator.
@@ -143,12 +151,15 @@ function trialObjects(rom){
       const points=bytes(rom,start+2,2*(Math.max(...zones)+4))
       assert(points.every(x=>x<128))
       tables[id]={zones,points}
-    }else if([2,10,11,14,18].includes(id)){
+    }else if([2,3,9,10,11,14,17,18].includes(id)){
       const table=0x40000+rom.readUInt16LE(0x4db83+rom[0x18b73+id])
       const offset=rom===horizons?0x80219+10*id:0x40000+rom.readUInt16LE(table+slot)
       const cuts=bytes(rom,offset,5)
       assert(cuts.includes(255))
       tables[id]={cuts:cuts.slice(0,cuts.indexOf(255))}
+      const rear=bytes(rom,offset+5,5)
+      assert(rear.includes(255))
+      tables[id].rearCuts=rear.slice(0,rear.indexOf(255))
     }
   }
   return tables

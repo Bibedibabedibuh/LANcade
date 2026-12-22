@@ -42,7 +42,10 @@ function navigationData(nav){
   const pace=nav.pace
   if(pace!=null)check(Array.isArray(pace)&&pace.length===anchors.length&&
     pace.every(n=>Number.isInteger(n)&&n>=0&&n<=3),'Ungültige KI-Tempostufe')
-  return {anchors,zones:cells.toString('base64'),angles:nav.angles,pace}
+  const flyover=nav.flyover
+  if(flyover!=null)check(Array.isArray(flyover)&&flyover.length<=anchors.length&&
+    flyover.every(n=>Number.isInteger(n)&&n>=0&&n<anchors.length),'Ungültige Überflugzone')
+  return {anchors,zones:cells.toString('base64'),angles:nav.angles,pace,flyover}
 }
 function fishData(t,obstacles){
   if(!t.fish)return null

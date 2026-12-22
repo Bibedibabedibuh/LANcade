@@ -109,7 +109,7 @@ test('Schlossausbau aus der Ferne läuft auch nach dem Tod weiter',()=>{
  b.wave=2
  for(const a of [h,ally])Object.assign(a,{x:end.x+350,y:end.y,hold:true})
  const start=()=>b.command('a',{type:'expand',i:2})
- t.castle=1
+ t.castle=1;t.stone=12
  h.dead=2
  assert.match(start(),/gefallen/)
  h.dead=0
@@ -122,7 +122,7 @@ test('Schlossausbau aus der Ferne läuft auch nach dem Tod weiter',()=>{
  assert.equal(t.expansion,59.8)
 })
 
-test('Burghof bietet auf jeder Karte Platz für alle drei Gebäude und lässt außerhalb nur Türme zu',()=>{
+test('Burghof bietet auf jeder Karte Platz für alle fünf Gemeinschaftsgebäude und lässt außerhalb nur Türme zu',()=>{
  const t={heroes:[],buildings:[]}
  for(const layout of settings.layout[1])for(const land of settings.land[1].keys()){
   const map=mapFor(layout,land)
@@ -131,11 +131,11 @@ test('Burghof bietet auf jeder Karte Platz für alle drei Gebäude und lässt au
   for(let y=CELL/2;y<map.H;y+=CELL)for(let x=CELL/2;x<map.W;x+=CELL){
    if(inCourtyard(map,{x,y})&&!blocked(map,t,{x,y},13))free++
   }
-  assert.ok(free>=3,JSON.stringify({layout,land,free}))
+  assert.ok(free>=5,JSON.stringify({layout,land,free}))
  }
- for(const i of [13,14,15]){
+ for(const i of [13,14,15,16,17]){
   const b=game(),team=b.teams[0],h=team.heroes[0]
-  team.castle=4
+  team.castle=4;team.stone=40;team.competitive=true
   const build=(id,x)=>b.command(id,{type:'build',i,x,y:2784})
   const gold=h.gold
   assert.match(build('a',416),/Burghof/)

@@ -1,0 +1,54 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mapFor,settings} from '../app/public/castle/rules.js'
+import {pick,boxHitsHero,portalPosition} from '../app/public/castle/selection.js'
+import {dangerEdges} from '../app/public/castle/feedback.js'
+import {Perspective,maxPitch} from '../app/public/castle/perspective.js'
+
+for(const layout of settings.layout[1]){
+ const map=mapFor(layout),{W,H}=map
+ test('Auswahl und Burgwarnung bei maximaler Neigung auf Karte '+layout,()=>{
+  const depth=new Perspective(map)
+  const view={x:map.end.x,y:map.end.y,scale:1,canvas:{width:950,height:600},depth}
+  const team={heroes:[],pets:[],mobs:[],buildings:[]}
+  const select=(point,y)=>{
+   view.x=point.x;view.y=point.y
+   depth.configure(view,maxPitch)
+   const pos=depth.project(point.x,point.y)
+   return pick(team,map,depth.unproject(pos.x,pos.y+y*pos.k),new Map(),depth)
+  }
+  assert.equal(select(map.end,-110)?.kind,'castle')
+  assert.deepEqual(dangerEdges(view,map.end),[])
+  const portal=portalPosition(map,map.paths[0][0])
+  assert.equal(select(portal,55)?.kind,'portal')
+  assert.ok(dangerEdges(view,map.end).length)
+  const hero={id:123,x:W/2,y:H/2}
+  team.heroes.push(hero)
+  assert.equal(select(hero,-6)?.kind,'heroes')
+  const {x,y}=depth.project(hero.x,hero.y)
+  assert.ok(boxHitsHero(hero,new Map(),{origin:depth.unproject(x-4,y-8),end:depth.unproject(x+4,y)},depth))
+ })
+ test('Kameraneigung und Mausklicks auf Karte '+layout,()=>{
+  const cam=new Perspective(map)
+  assert.equal(cam.mesh.indices.length,6*(W/16)*(H/16))
+  for(const bridge of map.bridges)assert.equal(cam.mesh.height(bridge.x,bridge.y),6)
+  for(const [width,height] of [[1100,720],[3440,1440],[780,2030]]){
+   for(const pitch of [0,1,10,maxPitch])for(const scale of [.78,1.54]){
+    for(const [x,y] of [[0,0],[W,H],[W/2,H/2],[W/2,H*.25],[W/2,H*.75]]){
+     cam.configure({x,y,scale,canvas:{width,height}},pitch)
+     assert.ok(cam.left>=-1e-6&&cam.top>=-1e-6&&cam.left+cam.width<=W+1e-6&&cam.top+cam.height<=H+1e-6)
+     const back=cam.project(cam.x,cam.y-200,0),front=cam.project(cam.x,cam.y+200,0)
+     if(pitch)assert.ok(front.k>back.k)
+     else assert.equal(front.k,back.k)
+     for(let i=0;i<=24;i++)for(let j=0;j<=32;j++){
+      const u=i*width/24,v=j*height/32
+      const p=cam.unproject(u,v)
+      const q=cam.project(p.x,p.y)
+      const error=Math.hypot(u-q.x,v-q.y)
+      assert.ok(error<.5,'Trefferabweichung '+error+' px bei '+pitch+'°')
+     }
+    }
+   }
+  }
+ })
+}

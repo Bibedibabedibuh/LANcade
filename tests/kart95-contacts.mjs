@@ -1,4 +1,5 @@
 // Record both cartridges with build/kart95-snes.py --contacts, --empty or --order.
+import {raceTimeline} from '../app/public/kart95/prediction.js'
 import {waitOnGrid} from './kart95-match-start.mjs'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
@@ -9,6 +10,7 @@ import {scale,turnUnit} from '../app/public/kart95/physics.js'
 
 const empty=process.argv.includes('--empty'),order=process.argv.includes('--order')
 const test=order?'order':empty?'empty':'contacts'
+let projected=0,interrupted=0
 const dir='out/kart95-snes',rows=[]
 const bearing=dir=>Math.round((dir+Math.PI/2)/turnUnit)<<16>>16
 function measure(p){
@@ -41,7 +43,7 @@ for(const mirror of [false,true])for(const pack of ['classic','horizons']){
       assert.deepEqual(measure(p).slice(0,7),initial[i].slice(0,7))
       assert.equal(p.coins,initial[i][8])
     }
-    const candidates=[]
+    const candidates=[],views=[]
     for(const [index,ref] of frames.entries()){
       const mask=r.matchOrder
       const input=new Map(keys[index].map((s,id)=>[id,{keys:[...s].reduce((n,k)=>n|buttons[k],0)}]))
@@ -70,6 +72,30 @@ for(const mirror of [false,true])for(const pack of ['classic','horizons']){
           if(spinning!==!!(spins[i].length%2))spins[i].push(r.tick)
         }
         check('animation',v[23]?.[0]??0,r.players[i].coinLoss||0)
+        // During the gap only extrapolate an existing loss. A new
+        // pickup can cancel it. Verify correction upon receipt as well.
+        const kart=r.players[i]
+        if(kart.coinLoss===42){
+          const timeline=raceTimeline()
+          timeline.accept({round:1,tick:r.tick,phase:'running',settings:r.settings,players:structuredClone(r.players)},0)
+          views[i]={timeline,start:r.tick}
+        }
+        if(views[i]){
+          const {timeline,start}=views[i],dt=r.tick-start
+          const changed=v[23]?.[0]!==42-dt
+          const now=dt*1000/60
+          if(changed){
+            timeline.accept({round:1,tick:r.tick,phase:'running',settings:r.settings,players:structuredClone(r.players)},now)
+            interrupted++
+          }
+          for(const driver of [null,i]){
+            const sample=timeline.sample(now,r.road,driver,0)
+            const displayed=lostCoinPose(sample.players[i],0)
+            assert.deepEqual(displayed&&[displayed[0],displayed[1],[96,134,162][displayed[2]]],v[23]?.[5]??null)
+            projected++
+          }
+          if(changed||dt===6)views[i]=null
+        }
         const pose=lostCoinPose(r.players[i],0)
         const sprite=v[23]?.[5]??null
         if(JSON.stringify(sprite)!==JSON.stringify(pose&&[pose[0],pose[1],[96,134,162][pose[2]]])){
@@ -107,6 +133,7 @@ if(empty){
   writeFileSync(dir+'/empty-report.md',table.join('\n')+'\n')
 }
 const differences=rows.filter(r=>Object.keys(r.issues).length||r.rom.join()!==r.events.join())
+console.log({projected,interrupted})
 console.log(rows.length,'runs,',differences.length,'differences')
 assert.equal(rows.length,order?32:empty?52:464)
 for(const row of differences){

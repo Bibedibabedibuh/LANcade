@@ -188,6 +188,10 @@ button:hover:enabled,button:focus-visible,select:focus-visible{border-color:whit
 #viewOptions button{font-size:13px;border:0;background:#ffffff16;padding:5px;min-height:26px}
 #watch{top:77%;display:flex;gap:9px;align-items:center;font-size:.72em}
 #touch{display:none}
+#rankOut{left:50%;top:54%;transform:translate(-50%,-50%);z-index:5;width:min(90%,20em);text-align:center;background:#090e22f5;color:#fff;border:.13em solid #bec7dc;box-shadow:.24em .24em #050714;padding:.75em 1em;line-height:1.35}
+#rankOut strong{color:#ffdc54;text-transform:uppercase}
+#rankOutCount{font-size:.76em;margin:.32em 0}
+#rankOut button{font:inherit;font-size:.73em;padding:.45em 1.15em;color:#091127;background:#ffdc54;border:.12em solid #fff;border-radius:0}
 #between{inset:10% 12%;background:#10162eed;border-radius:16px;text-align:center;padding:24px;line-height:1.4;overflow:auto;white-space:pre-line;font-size:.86em}
 #notice{position:fixed;bottom:2%;left:50%;transform:translateX(-50%);padding:10px;background:#171d33;border-radius:7px;z-index:6}
 @media(pointer:coarse),(max-width:740px){

@@ -5,6 +5,12 @@ import {draw} from './random.mjs'
 export function makeMoles(road){
   if(!road.groupAt||road.art.objectType!==3)return
   const extra=road.art.key.startsWith('horizons/')
+  // GP state at $0038 = 336, before the first active field.
+  if(road.moleGrid&&extra)return {shared:true,seed:62281,slots:[
+    [1,26],[2,25],[4,160,1656,16],[4,160,720,-128]
+  ].map(([state,timer,z=0,v=0])=>({state,timer,z,v}))}
+  if(road.moleGrid)return {shared:true,seed:42313,
+    slots:[21,28,1,15].map(timer=>({state:1,timer,z:0,v:0}))}
   // Time Trial at $0038 = 337. States, timers and vertical motion
   // are shared between the two courses of the same pack.
   const start=extra?

@@ -72,7 +72,7 @@ Die Umsetzung orientiert sich am [untersuchten Tidewater-Stand](https://github.c
 
 1. Öffne in LANcade **Castle Carnage → Schlachtfeld**. Wähle Karte, Landschaft und Torregel. Für eine erste Partie empfehlen sich zehn Wellen auf Normal mit 15 Sekunden Vorbereitung.
 2. **Jeder für sich** ist voreingestellt. Jeder Spieler verteidigt eine eigene Burg. Spielst du allein, füge unter **Aufstellung** eine KI hinzu oder wähle **Gemeinsame Burg**. Für mehrere Teams wähle **Teamkampf**.
-3. Sichert die Zugänge oder fangt beide Kolonnen an einer Engstelle ab. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden. Verdient mit euren Helden die ersten 20 Gold und startet mit **B** den Wiederaufbau.
+3. Sichert die Zugänge oder fangt beide Kolonnen an einer Engstelle ab. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden. Sammelt mit zwölf regulären Abschüssen vier Stein und startet mit **B** den Wiederaufbau.
 4. Wähle deinen Helden per Linksklick oder **F1** und öffne mit **B** das Baumenü. **Umschalt + Klick** auf einen Turm behält den Bauplan für mehrere Standorte. Rechtsklick oder Esc beendet den Mehrfachbau. Die Schmiede verbessert Türme, die Akademie erhöht Attribute. Im **Burghof** könnt ihr Händler, Schmiede und Akademie je einmal pro Team bauen. Der goldene Kreis reicht fünf Baufelder vom Schloss aus. Die Mitte eines freien Feldes muss darin liegen. Wege, Klippen und die unmittelbare Schlossfläche bleiben gesperrt. Die Bestellung reserviert das Gebäude, bis es fertig ist. Abbruch oder Verkauf geben den Bauplan wieder frei.
 
 Über **Held wählen** öffnest du mit deinem Nickname das LANcade-Profil. Der Name steht auch über dem Helden. Beim unveränderten lokalen Standardnamen „Host“ steht dort für dich „Du“. Über **Nickname festlegen** kannst du ihn ändern.
@@ -85,15 +85,15 @@ Bei **Durchbruch** kostet ein Gegner am Tor sofort 120 Burgleben, ein Elitegegne
 
 ## Gemeinsamer Schlossausbau
 
-Klicke auf das Schloss oder oben links auf die Burganzeige. Nach den genannten Wellen kannst du den Ausbau für das ganze Team starten. Der Spieler, der ihn startet, bezahlt einmalig aus seinem Goldvorrat. Das Bautempo verändert die Dauer. Ein lebender Held kann den Ausbau aus jeder Entfernung starten. Er behält seinen bisherigen Befehl. Der Ausbau geht auch nach seinem Tod weiter. Reine KI-Teams starten den Ausbau automatisch. Nach jeder abgeschlossenen Stufe vergehen 30 Sekunden bis zum nächsten Ausbau. Das Kreissegment im Symbol zeigt die Restzeit.
+Klicke auf das Schloss oder oben links auf die Burganzeige. Nach den genannten Wellen kannst du den Ausbau für das ganze Team starten. Die Burg bezahlt mit dem gemeinsamen Steinvorrat. Je drei reguläre Abschüsse bringen einen Stein, ein Boss bringt zehn. Der Steinbruch liefert je nach Stufe alle 15, 10 oder 6 Sekunden einen weiteren Stein. Das Bautempo verändert die Dauer. Ein lebender Held kann den Ausbau aus jeder Entfernung starten. Er behält seinen bisherigen Befehl. Der Ausbau geht auch nach seinem Tod weiter. Reine KI-Teams starten den Ausbau automatisch. Nach jeder abgeschlossenen Stufe vergehen 30 Sekunden bis zum nächsten Ausbau. Das Kreissegment im Symbol zeigt die Restzeit.
 
 | Stufe | Frühester Start | Dauer bei 100 % | Neue Baupläne |
 |---|---|---|---|
 | 0 · Ruine | Spielbeginn, 460 Startgold pro Held | – | Noch kein Gebäudebau |
-| 1 · Vorposten | 480 Gold | 12 s | Wachturm und Kanonenturm |
-| 2 · Burg | Nach Welle 1, 260 Gold | 60 s | Eisturm, Wachauge bei Kriegsnebel, Goldmine, Händler, Spellbringer im Wettkampf und Turmausbau auf Stufe 2 |
-| 3 · Festung | Nach Welle 2, 520 Gold | 90 s | Flugabwehr, Heiligtum, Manabrunnen, Schmiede und Giftturm mit Mechanik |
-| 4 · Zitadelle | Nach Welle 5, 950 Gold | 120 s | Bastion, Kriegsbanner, Akademie, Blitzturm mit Mechanik und Magierturm mit Runenkunde |
+| 1 · Vorposten | 4 Stein | 12 s | Wachturm und Kanonenturm |
+| 2 · Burg | Nach Welle 1, 12 Stein | 60 s | Eisturm, Wachauge bei Kriegsnebel, Goldmine, Steinbruch, Händler, Spellbringer im Wettkampf und Turmausbau auf Stufe 2 |
+| 3 · Festung | Nach Welle 2, 28 Stein | 90 s | Flugabwehr, Heiligtum, Manabrunnen, Schmiede und Giftturm mit Mechanik |
+| 4 · Zitadelle | Nach Welle 5, 50 Stein | 120 s | Bastion, Kriegsbanner, Akademie, Blitzturm mit Mechanik und Magierturm mit Runenkunde |
 
 Ab der Festung gibt es Mechanik und Stahlspitzen. Die Zitadelle öffnet die übrige Forschung. In kurzen Partien sind die späten Stufen nicht erreichbar.
 
@@ -221,6 +221,10 @@ Alle drei Karten nutzen Kacheln für Boden, Ufer, Wege und Übergänge. Das Spie
 
 ## Orientierung auf den Karten
 
+Die Burgwache zeigt den gemeinsamen Steinvorrat und eine Vorschau auf bis zu drei kommende Wellen. Achtet auf die Kennzeichnungen für Bosse, Elitegegner und Bonuswellen. Die Inventarplätze werden auf den Heldenstufen 1, 4, 8, 13, 19 und 26 freigeschaltet.
+
+Mit **Umschalt + Mausrad** neigst du die Kamera auf allen drei Karten zwischen 0 und 28 Grad. Das Mausrad allein zoomt. In der Spielhilfe unter **?** kannst du den Regler **Kameraneigung** verwenden. **Draufsicht** setzt ihn auf 0 Grad zurück. Die geneigte Ansicht benötigt WebGL 2. Ohne WebGL 2 bleibt das Spiel in der Draufsicht spielbar. Die Neigung ändert weder die Laufwege noch die Minikarte.
+
 Klicke unter **Schlachtfeld** auf die Vorschau, um die Karte zu vergrößern. Pfeile zeigen in der Übersicht die Laufrichtung von den Portalen zum Schloss an. Die sechs Landschaften verwenden dieselben Wege und Bauplätze. Die Zwillingsklamm startet im Frostpass, die anderen Karten im Grünwald. Sobald du selbst eine Landschaft auswählst, bleibt sie beim Kartenwechsel erhalten.
 
 Der Runenstein mit den grün leuchtenden Zeichen ist der Heilungsschrein. Er heilt lebende Helden in 146 Einheiten Umkreis um 2 % ihrer maximalen Lebenspunkte pro Sekunde. Im Radius leuchtet dein Held grün und Lichtpartikel steigen an ihm auf. Auf Felsenpass links und rechts der Südrampe könnt ihr Türme spiegelgleich bauen.
@@ -295,7 +299,7 @@ Der [Vergleich mit der gelieferten ENFOS-Karte](Castle-Carnage-TSUV.md) erläute
 
 Mit dem Auge links neben jedem Namen in der Rangliste wechselst du zur Ansicht des jeweiligen Spielers. Ein Rahmen in seiner Spielerfarbe umgibt das Spielfeld, bis du zur eigenen Ansicht zurückkehrst. Du kannst die Kamera frei bewegen. Dabei siehst du die Sicht seines Teams samt Kriegsnebel. Spielbefehle sind währenddessen gesperrt, die Schlacht läuft weiter. Mit **F1** oder **Eigene Ansicht** kehrst du zurück.
 
-Im Wettkampf baut ihr ab Schlossstufe 2 für 190 Gold einmal pro Burg den **Spellbringer** im Burghof. Nach Fertigstellung verfügt er über 100 Mana und regeneriert zwei pro Sekunde bis zum Maximum von 300. Alle Helden der Burg nutzen diesen Vorrat. Zauber kosten weder Gold noch Heldenmana. Blutrausch beschleunigt die Horde, Bann halbiert das Feuertempo der Türme, Finsternis verkürzt die Angriffsreichweite und stoppt die Manaregeneration. Die Höllenpforte bringt nach vier Sekunden drei Elitegegner. Läuterung entfernt aktive Flüche und schließt offene Portale. Runenschutz blockiert neue Flüche zwölf Sekunden lang. Die Abklingzeiten betragen pro Held 30 Sekunden für Angriffe und separat 25 Sekunden für Gegenzauber. Nach jedem erfolgreichen Zauber ist der Spellbringer für das ganze Team acht Sekunden gesperrt.
+Im Wettkampf baut ihr ab Schlossstufe 2 für 20 Stein einmal pro Burg den **Spellbringer** im Burghof. Nach Fertigstellung verfügt er über 100 Mana und regeneriert zwei pro Sekunde bis zum Maximum von 300. Alle Helden der Burg nutzen diesen Vorrat. Zauber kosten weder Gold noch Heldenmana. Blutrausch beschleunigt die Horde, Bann halbiert das Feuertempo der Türme, Finsternis verkürzt die Angriffsreichweite und stoppt die Manaregeneration. Die Höllenpforte bringt nach vier Sekunden drei Elitegegner. Läuterung entfernt aktive Flüche und schließt offene Portale. Runenschutz blockiert neue Flüche zwölf Sekunden lang. Die Abklingzeiten betragen pro Held 30 Sekunden für Angriffe und separat 25 Sekunden für Gegenzauber. Nach jedem erfolgreichen Zauber ist der Spellbringer für das ganze Team acht Sekunden gesperrt.
 
 Nach einem regulären Sieg oder einer Niederlage bleibt das Schlachtfeld fünf Sekunden sichtbar. Die Spielleitung wählt dann **Auswertung anzeigen** oder **Partie verwerfen**. Erst die Auswertung übermittelt das Ergebnis. Beim Verwerfen gelangt ihr ohne Wertung zur Heldenwahl.
 

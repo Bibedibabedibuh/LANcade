@@ -1,4 +1,4 @@
-﻿LANcade 1.23.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+﻿LANcade 1.24.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 21 Spiele mit bis zu zwölf Spielern
 
 Mini Motocross · Alpenpass
@@ -228,8 +228,10 @@ CASTLE CARNAGE
 Als Einzelspiel am PC für 1 bis 12 Spieler mit optionalen Bots.
 Unter „Schlachtfeld“ wählt ihr Felsenpass, Zwillingsklamm oder Natternhain.
 Wählt euren Helden. Der Host legt die Regeln und unter „Aufstellung“
-die Teams fest. Rechtsklick bewegt und greift an. Verdient zuerst 20 Gold
-mit euren Helden. Baut mit B für 480 Gold die Ruine zum Vorposten aus.
+die Teams fest. Rechtsklick bewegt und greift an. Je drei reguläre Abschüsse
+bringen dem Team einen Stein. Baut mit B für vier Stein den Vorposten.
+Das Mausrad zoomt. Umschalt + Mausrad neigt die Kamera. Unter „?“ könnt
+ihr die Draufsicht wiederherstellen. Die Vorschau zeigt kommende Wellen.
 Danach öffnet B den Bauplan für die ersten Türme. Mit U baut ihr das
 ausgewählte Gebäude oder Schloss aus, mit V verkauft ihr ein Gebäude.
 Mit Q, W, F und R setzt ihr Fähigkeiten ein. E öffnet den Heldenaufstieg.

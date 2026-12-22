@@ -112,11 +112,38 @@ function mote(type){
 // Repeat world-space cells instead of redistributing particles on zoom or scroll.
 const period=1024,rng=random(359)
 const seeds=Array.from({length:225},()=>[rng()*period,rng()*period,rng()*6.28,rng()])
+// Drops and flakes have a fixed landing point per cycle. A small oblique
+// component keeps precipitation visible looking directly down.
+function precipitation(c,v,t,rain,opacity){
+ const {depth,left,top,w,h,scale}=v
+ const wind=Math.sin(t*.59)*18
+ c.save();c.resetTransform()
+ for(const [x0,y0,phase,layer] of seeds){
+  const cycle=t*(rain?1.08+layer*.6:.16+layer*.14)+phase
+  const n=Math.floor(cycle),age=cycle-n
+  const fall=rain ? .84 : .96,progress=Math.max(0,1-age/fall)
+  const height=progress*(135+layer*175)
+  const x=x0+n*391+height*(rain ? .22 : .29)+(!rain?progress*(wind+Math.sin(phase+t*2)*28):0)
+  const y=y0+n*147-height*.55
+  const type=rain?(age>.91?'splash':age>fall?'drop':'rain'):layer>.74?'snow':'flake'
+  const img=mote(type)
+  const size=(.81+layer*.35+progress*(rain ? .35 : .68))*(type==='flake'?1.24:1)
+  c.globalAlpha=opacity*(rain ? .68 : .88)*(.52+.48*layer)*Math.min(1,age*10,(1-age)*14)
+  const startX=left-32+mod(x-left+32,period),startY=top-40+mod(y-top+40,period)
+  for(let a=startX;a<left+w+36;a+=period)for(let b=startY;b<top+h+height+40;b+=period){
+   const p=depth?depth.project(a,b,depth.mesh.height(a,b)+height):{x:(a-left)*scale,y:(b-top)*scale,k:scale}
+   const k=p.k*size
+   c.drawImage(img,Math.round(p.x),Math.round(p.y),Math.max(1,Math.round(img.width*k)),Math.max(1,Math.round(img.height*k)))
+  }
+ }
+ c.restore()
+}
 function layer(c,v,t,{kind,strength},alpha){
  if(!strength||alpha<=0)return
  const {left,top,w,h}=v,wind=Math.sin(t*.59)*18
  const rain=kind==='rain',snow=kind==='snow',fire=kind==='embers',sand=kind==='dust',mist=kind==='mist'
  const opacity=alpha*strength
+ if(rain||snow)return precipitation(c,v,t,rain,opacity)
  if(mist||sand||kind==='ash'){
   const night=(255-daylight(v.state.tick)[0])/137
   for(const depth of [0,1]){
@@ -129,21 +156,10 @@ function layer(c,v,t,{kind,strength},alpha){
  for(let i=0;i<count;i++){
   const [x0,y0,phase,depth]=seeds[i]
   let x,y,type=kind,scale=depth>.8?2:1,fade=.44+.5*depth
-  if(rain){
-   const age=mod(t*(.7+depth*.45)+phase,1)
-   const hit=Math.floor(t*(.7+depth*.45)+phase)
-   const height=Math.max(0,.84-age)*(470+depth*224)
-   x=x0+hit*391+height*.31;y=y0+hit*147-height
-   if(age>.84){type=age<.91?'drop':'splash';fade*=.8}
-   else fade*=.68
-  }else{
-   const drift=Math.sin(t*(.68+depth)+phase)
-   x=x0+t*(sand?120+depth*105:mist?31:fire?19:24+depth*22)+wind+drift*(sand?6:23)
-   y=y0+(sand||mist?drift*9:t*(30+depth*50)*(fire?-1:1))
-   fade*=.7+.3*Math.sin(t*(fire?4:1.55)+phase)
-   if(snow&&depth<.72)type='flake'
-   if(snow&&type==='snow'&&depth<.97)scale=1
-  }
+  const sway=Math.sin(t*(.68+depth)+phase)
+  x=x0+t*(sand?120+depth*105:mist?31:fire?19:24+depth*22)+wind+sway*(sand?6:23)
+  y=y0+(sand||mist?sway*9:t*(30+depth*50)*(fire?-1:1))
+  fade*=.7+.3*Math.sin(t*(fire?4:1.55)+phase)
   const img=mote(type),nx=Math.round(left+mod(x-left+16,period))-16,ny=Math.round(top+mod(y-top+24,period))-24
   c.globalAlpha=fade*opacity
   for(let u=nx;u<left+w;u+=period)for(let p=ny;p<top+h;p+=period)c.drawImage(img,u,p,img.width*scale,img.height*scale)

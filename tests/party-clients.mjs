@@ -3,8 +3,8 @@ import {setTimeout as wait} from 'node:timers/promises'
 import WebSocket from '../app/node_modules/ws/wrapper.mjs'
 import assert from 'node:assert/strict'
 
-export async function partyClients(t){
-  const server=spawn(process.execPath,['app/server.mjs','--test'],{
+export async function partyClients(t,{exe}={}){
+  const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{
     cwd:new URL('../',import.meta.url),windowsHide:true
   })
   const sockets=[],errors=[]

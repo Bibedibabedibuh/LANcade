@@ -45,7 +45,7 @@ async function test(){
  await done()
  assert.equal(await isBound(),false)
  await a.locator('[data-key=mode]').selectOption('0')
- assert.equal(await a.locator('[data-key=layout]').count(),0)
+ assert.deepEqual(await a.locator('[data-key=layout] option').allTextContents(),['Felsenpass','Zwillingsklamm','Natternhain'])
  await readyAll(browser)
  await a.locator('#start').click()
  await world.waitFor()

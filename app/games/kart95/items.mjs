@@ -8,7 +8,7 @@ import {clamp,orbit,LEFT,RIGHT,FIRE,BACK,items,cancelDrift,angle,behind,classicO
 export const distance=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2
 const onCourse=p=>p.online&&!p.dnf&&!p.rescue&&!p.water&&!p.waterExit
 const racing=p=>onCourse(p)&&p.finish==null
-const unprotected=p=>!p.crush&&!p.rocket&&!p.star&&!p.ghost&&!p.shield
+const unprotected=(p,rival=false)=>!p.crush&&!p.rocket&&!p.star&&!p.ghost&&(!p.shield||rival&&p.rescueShield===p.shield)
 const exposed=p=>racing(p)&&unprotected(p)
 const vulnerable=p=>exposed(p)&&!p.air
 const triple=k=>k>=4&&k<=7
@@ -227,6 +227,7 @@ export function updateItemHud(r){
   r.hudQueue??=[]
   for(const p of r.players){
     p.hudItem=r.hudQueue[p.n]||0
+    if(p.hudItem)p.hudUsed=true
     if(((p.n-1)&1)!==r.panelPhase)continue
     r.hudQueue[p.n]=slotIcon(p)
   }
@@ -242,7 +243,7 @@ export function collect(r,p,coinsOnly=false){
   const probe=p.y-(road.mirror?-.4:.4)
   const cell=road.tileIndex?.(p.x,probe)
   if(road.art?.panelArt&&cell!=null){
-    if(((p.n-1)&1)!==r.panelPhase||p.air&&p.feather!==36&&!(p.hopping&&!p.hopZ))return
+    if(((p.n-1)&1)!==r.panelPhase||p.rampIn||p.air&&p.feather!==36&&!(p.hopping&&!p.hopZ))return
     const type=road.surface(p.x,probe)
     if(type!==20&&type!==26)return
   }
@@ -313,7 +314,7 @@ function move(o,road,speed){
 // $81:982A uses the object and kart in projection order. Reversing
 // their order changes which edge of the eight-pixel interval is open.
 function rivalContact(r,p,o){
-  if(!r.views)return touchesPlaced(p,o)
+  if(!r.views||r.tick<0)return touchesPlaced(p,o)
   for(const view of r.views){
     const j=view.order.indexOf(9+o.slot),i=view.order.indexOf(p.n)
     if(i<0||j<0||Math.abs(i-j)!==1)continue
@@ -377,7 +378,7 @@ export function weapons(r){
       if(o.flight==null&&o.armed<2&&o.z<=0x420)for(const p of players){
         // GP opponents can still hit a trap while coasting after
         // their finish. Their rank and time stay locked.
-        if(!onCourse(p)||p.finish!=null&&!p.cpuStart||!unprotected(p)||(p.cpuStart?p.inLift:(p.rampZ||p.hopZ||0))>0x420||p.shellSpin||p.banana||p.contactLock>1||!rivalContact(r,p,o))continue
+        if(!onCourse(p)||p.finish!=null&&!p.cpuStart||!unprotected(p,true)||(p.cpuStart?p.inLift:(p.rampZ||p.hopZ||0))>0x420||p.shellSpin||p.banana||p.contactLock>1||!rivalContact(r,p,o))continue
         // $81:9A53 compares the GP clock with the thrower’s grid group.
         if(p.cpuStart&&((337+r.tick)&31)<(owner.n<=4?16:30)){
           // $81:985A checks the incoming height. $81:9A8D latches a
@@ -388,6 +389,7 @@ export function weapons(r){
           break
         }
         cancelDrift(p)
+        delete p.lastBlock
         if(p.cpuStart||o.kind===16)rivalImpact(p,o.kind===16,337+r.tick)
         else if(p.bot!=null)hit(p,owner)
         else trapImpact(p,o.kind===2,337+r.tick)

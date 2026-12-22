@@ -74,6 +74,8 @@ test('Nur am fertigen Händler lassen sich Ausrüstung und Verbrauchsgüter kauf
  assert.equal(h.gold,460)
  shop.x--
  assert.equal(buy('buy'),undefined)
+ assert.match(buy('equip'),/Inventar voll/)
+ h.level=4
  assert.equal(buy('equip'),undefined)
  assert.equal(h.bag[0],0)
  assert.equal(h.bag[1],9)

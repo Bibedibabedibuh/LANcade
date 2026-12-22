@@ -93,6 +93,7 @@ export function splatter(c,f,ms){
 }
 // Draw fragments once at native resolution. Reuse the same landing positions
 // for the moving pieces and the flattened ground layer after impact.
+import {airborne,bounce} from './air.js'
 const shapes=[
  ['..ddd...ddd..','.dpppmddmpmd.','dpmssmpmsdmmd','dmsd.dmmd.dsd','dsmpmddsd..d.','.dssmppmd....','..dddssd.....','.....dd......'],
  ['.dd.....dd.','dwwd...dwwd','dbbwwwwwbbd','.dobbbbboo.','dbbdddddord','dod.....dd.','.d.........'],
@@ -134,8 +135,7 @@ function paint(c,p,t){
  c.restore()
 }
 let sprites
-export function debris(c,f,u){
- if(f.fallen?.hero||f.type==='bones')return
+function prepareFragments(){
  sprites??=shapes.map(rows=>{
   const img=canvas(rows[0].length,rows.length),g=img.getContext('2d')
   rows.forEach((line,y)=>[...line].forEach((p,x)=>{
@@ -143,12 +143,47 @@ export function debris(c,f,u){
   }))
   return img
  })
+}
+export function boneRain(c,view,f,u){
+ prepareFragments()
+ c.save()
+ c.resetTransform()
+ for(let j=0;j<7;j++){
+  const t=(u-j*.045)/.73
+  if(t<0||t>=1)continue
+  const a=f.actor+j*2.4,r=12+j*3
+  const pos=airborne(view,f.x+Math.cos(a)*r,f.y+Math.sin(a)*r*.58,(1-t*t)*(94+j*7))
+  const img=sprites[j%3?1:3]
+  c.globalAlpha=Math.min(1,t*6,(1-t)*6)
+  c.setTransform(pos.k,0,0,pos.k,pos.x,pos.y)
+  c.rotate(a+t*(j%2?5:-5))
+  c.drawImage(img,-Math.floor(img.width/2),-Math.floor(img.height/2))
+ }
+ c.restore()
+}
+export function debris(c,f,u,view={scale:1,left:0,top:0}){
+ if(f.fallen?.hero)return
+ prepareFragments()
  const {pieces,landed}=burst(Math.abs(Math.round(f.x*3+f.y))%24,f.gore||0)
  c.save()
- c.translate(Math.round(f.x),Math.round(f.y))
  const scale=f.r*(1+(f.gore||0)*.24)
- c.scale(scale,scale);c.translate(-72,-48)
- if(u>=1)c.drawImage(landed,0,0)
- else for(const p of pieces)paint(c,p,Math.min(1,u/p.time))
+ if(u>=1){
+  c.translate(Math.round(f.x),Math.round(f.y))
+  c.scale(scale,scale);c.translate(-72,-48)
+  if(f.type!=='bones')c.drawImage(landed,0,0)
+  else for(const p of pieces.slice(0,6))paint(c,{...p,kind:p.kind%2?1:3},1)
+ }else{
+  c.resetTransform()
+  for(const p of f.type==='bones'?pieces.slice(0,6):pieces){
+   const kind=f.type==='bones'?p.kind%2?1:3:p.kind
+   const t=Math.min(1,u/p.time),img=sprites[kind]
+   if(t===1&&kind>=4)continue
+   const b=bounce(view.depth?.mesh,f.x,f.y,p.x*scale,p.y*scale,p.height*scale,t)
+   const pos=airborne(view,b.x,b.y,b.lift)
+   c.setTransform(pos.k*scale,0,0,pos.k*scale,pos.x,pos.y)
+   c.rotate(Math.round(t*p.spin*2)*Math.PI/4)
+   c.drawImage(img,-Math.floor(img.width/2),-Math.floor(img.height/2))
+  }
+ }
  c.restore()
 }

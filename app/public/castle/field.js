@@ -1,16 +1,21 @@
+import {bosses} from './advancement.js'
+import {cameraMotion,glide,shakeOffset} from './camera-motion.js'
+import {Perspective,terrainRenderer} from './perspective.js'
 import {drawSymbol,goodsSymbol} from './symbol-catalog.js'
-import {skillSymbol,commandSymbols} from './symbols.js'
+import {skillSymbol,commandSymbols,resourceSymbols} from './symbols.js'
 import {reinforcements,bossName} from './reinforcements.js'
 import {illuminate} from './daylight.js'
 import {landmark} from './landmarks.js'
 import {ruinTile,smoulder} from './ruins.js'
 import {Fog} from './fog.js'
-import {flightPosition} from './projectiles.js'
+import {flyingShots,drawShot,explosion,explosive,heavy} from './air.js'
+import {lamps,lightsFor,groundLight,lightSpill,dusk} from './lighting.js'
+import {waterSurface} from './water.js'
 import {flightHeight,mobSize,enemyRange,petReach} from './units.js'
-import {halo,supportAura,regenerationSources,regenerationLight,fireMark,rangeMark,explosionLight,burst} from './indicators.js'
+import {halo,gemBar,supportAura,regenerationSources,regenerationLight,fireMark,rangeMark,explosionLight,burst} from './indicators.js'
 import {attackCue} from './combat.js'
 import {spellCapacity,upgradeSeconds,castleStages,shopRadius,heroColor,range,mapFor,blocked,distance,radius,buildings,castRange,roles,mapTitle} from './rules.js'
-import {Motion,towerMotion,missile,impactFlash} from './motion.js'
+import {Motion,towerMotion,impactFlash} from './motion.js'
 import {tileLayer} from './tiles.js'
 import {courtyardOnly,repairKit,CELL,buildSite,attackRange,inCourtyard,courtyardRadius} from './rules.js'
 import {updateAlerts,outline,fortFire,drawSignals,siegeWarning} from './feedback.js'
@@ -21,7 +26,7 @@ import {castShadow} from './shadows.js'
 import {bossAura} from './aura.js'
 export {ready} from './art.js'
 import {clouds,weather} from './weather.js'
-import {splatter,debris} from './gore.js'
+import {splatter,debris,boneRain} from './gore.js'
 import {arrival,drawMist,emerging,mistDuration} from './spawn.js'
 const make=(w,h)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a}
 export function orderRoute(hero,t){
@@ -56,7 +61,7 @@ function oval(c,x,y,r,color,f=.5,stroke=0){
 function terrain(map,land){
  const {W,H}=map
  const tiles=tileLayer(map,land),theme=biome(land)
- return (c,{left=0,top=0,w=W,h=H}={},groundEffects,overviewOnly=false,level=1,sites=[],closed=false,castleTint,time=0,destroyed=false)=>{
+ return (c,{left=0,top=0,w=W,h=H}={},groundEffects,overviewOnly=false,level=1,sites=[],closed=false,castleTint,time=0,destroyed=false,groundOnly=false)=>{
   const visible=(x,y,r)=>x+r>=left&&x-r<=left+w&&y+r>=top&&y-r<=top+h
   c.save()
   c.beginPath();c.rect(0,0,W,H);c.clip()
@@ -73,8 +78,9 @@ function terrain(map,land){
    const {x,y}=portalPosition(map,line[0])
    if(!visible(x,y,65))continue
    castShadow(c,art.forts,640,theme*160,160,x,y-66,132)
-   gate(c,x,y,116,theme,closed)
+   if(!groundOnly)gate(c,x,y,116,theme,closed)
   }
+  if(groundOnly){c.restore();return}
   if(visible(map.end.x,map.end.y,175)){
    if(level&&!destroyed)stronghold(c,theme,level-1,map.end.x,map.end.y-40,188,castleTint)
    else c.drawImage(ruinTile(theme,level,castleTint),map.end.x-94,map.end.y-134,188,188)
@@ -106,26 +112,6 @@ function label(c,text,x,y,tint='#fff5cf',font=16){
  c.strokeText(text,x,y);c.fillStyle=tint;c.fillText(text,x,y)
  c.restore()
 }
-// A nine-pixel escutcheon. Cache the shaded enamel once per player colour.
-const shields=new Map()
-function rankShields(c,x,y,level,tint,scale){
- if(!shields.has(tint)){
-  const tile=document.createElement('canvas')
-  tile.width=9;tile.height=10
-  const g=tile.getContext('2d')
-  const palette={'#':'#160f13','+':'#ffeba0','o':'#d99a37','-':'#894221','*':'#ffffff88','s':'#210f255e'}
-  const rows=['#########','#+ooooo+#','#+*****o#','#+*cccs-#','#o*ccss-#','#occcss-#',' #ocss-# ',' #+os--# ','  #+o-#  ','   ###   ']
-  rows.forEach((row,j)=>[...row].forEach((p,i)=>{
-   if(p===' ')return
-   g.fillStyle=tint;g.fillRect(i,j,1,1)
-   if(palette[p]){g.fillStyle=palette[p];g.fillRect(i,j,1,1)}
-  }))
-  shields.set(tint,tile)
- }
- const tile=shields.get(tint),pixel=Math.max(1,Math.round(scale))/scale
- const step=10*pixel
- for(let i=0;i<level;i++)c.drawImage(tile,x+(i-(level-1)/2)*step-4.5*pixel,y,9*pixel,10*pixel)
-}
 function meter(c,x,y,w,f,color){
  if(w<40){
   c.fillStyle='#140d10';c.fillRect(x-w/2-1,y-1,w+2,4)
@@ -139,12 +125,14 @@ export class Field{
  constructor(canvas,mini,config){
   this.canvas=canvas;this.mini=mini;this.ctx=canvas.getContext('2d');this.config=config
   this.map=mapFor(config.layout,config.land);this.terrain=background(config,this.map)
+  this.reflect=waterSurface(this.map)
   this.theme=biome(config.land);this.motion=new Motion()
   this.alerts=new Map()
   this.poses=new Map()
   this.arrivals=new Map()
   this.regeneration=new Map()
   this.reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  this.pitch=0
   const tall=this.map.H>this.map.W*2
   mini.height=tall?324:144;mini.width=Math.round(mini.height*this.map.W/this.map.H)
   mini.parentElement?.classList.toggle('tall',tall)
@@ -154,20 +142,26 @@ export class Field{
   this.miniBack=make(mini.width,mini.height);preview(this.miniBack,config,this.map)
   this.center(this.map.end);this.zoom=1;this.fx=[];this.stains=[];this.keys=new Set()
  }
- center(p){this.x=p.x;this.y=p.y}
+ center(p){this.travel=null;this.vx=this.vy=0;this.x=p.x;this.y=p.y}
+ intro(p){glide(this,p,true)}
+ focus(p){glide(this,p);if(this.travel)this.travel.duration=.52}
  drawSelection(hero){
-  const c=this.ctx,{origin,end}=this.box
+  const c=this.ctx
+  const screen=p=>this.depth?this.depth.project(p.x,p.y):p
+  const origin=screen(this.box.origin),end=screen(this.box.end)
   const x=Math.min(origin.x,end.x),y=Math.min(origin.y,end.y)
   const w=Math.abs(end.x-origin.x),h=Math.abs(end.y-origin.y)
   c.save()
+  if(this.depth)c.resetTransform()
   c.fillStyle='#73ff7225'
   c.fillRect(x,y,w,h)
   c.strokeStyle='#10220fc9';c.lineWidth=3.5/this.scale
   c.strokeRect(x,y,w,h)
   c.strokeStyle='#9bff6c';c.lineWidth=1.5/this.scale
   c.strokeRect(x,y,w,h)
-  if(boxHitsHero(hero,this.poses,this.box)){
+  if(boxHitsHero(hero,this.poses,this.box,this.depth)){
    const p=this.poses.get(hero.id)??hero
+   this.depth?.anchor(c,p.x,p.y)
    outline(c,p.x,p.y-heroSize*.31,heroSize,heroSize,'#75ff60',this.scale)
   }
   c.restore()
@@ -187,6 +181,7 @@ export class Field{
   const slide=this.reduced.matches?0:19*Math.max(0,1-u*2.6)**2
   const color=attack?'#ff3429':'#58ff38',light=attack?'#ffdf97':'#eaff94'
   c.save()
+  this.depth?.anchor(c,p.x,p.y)
   c.translate(p.x,p.y-size*.33)
   c.scale(zoom/this.scale,zoom/this.scale)
   c.globalAlpha=Math.min(1,(1-u)*2.5)
@@ -208,12 +203,29 @@ export class Field{
   }
   c.restore()
  }
+ dispose(){this.renderer?.release()}
  camera(){
   const {W,H}=this.map
   const {canvas}=this,w=canvas.clientWidth,h=canvas.clientHeight
   if(canvas.width!==w)canvas.width=w
   if(canvas.height!==h)canvas.height=h
   this.scale=Math.max(w/W,h/H,.78)*this.zoom
+  this.depth=null
+  if(this.pitch&&w&&h){
+   if(!this.renderer){
+    this.projection=new Perspective(this.map)
+    try{this.renderer=terrainRenderer(this.projection)}catch(e){console.warn('3D-Kamera',e)}
+   }
+   if(this.renderer&&!this.renderer.lost()){
+    const depth=this.depth=this.projection
+    depth.configure(this,this.pitch)
+    this.w=depth.width;this.h=depth.height;this.left=depth.left;this.top=depth.top
+    return
+   }
+   this.pitch=0
+   this.targetPitch=null
+   this.noDepth=true
+  }
   this.w=w/this.scale;this.h=h/this.scale
   this.x=Math.max(this.w/2,Math.min(W-this.w/2,this.x))
   this.y=Math.max(this.h/2,Math.min(H-this.h/2,this.y))
@@ -221,6 +233,7 @@ export class Field{
  }
  position(e){
   const box=this.canvas.getBoundingClientRect()
+  if(this.depth)return this.depth.unproject(e.clientX-box.left,e.clientY-box.top)
   return {x:(e.clientX-box.left)/this.scale+this.left,y:(e.clientY-box.top)/this.scale+this.top}
  }
  update(state){
@@ -232,6 +245,7 @@ export class Field{
    this.closed=closed
    preview(this.miniBack,this.config,this.map,closed,this.destroyed,t.castle)
   }
+  if(before?.hp&&!t.hp)glide(this,this.map.end)
   updateAlerts(this.alerts,before,t,state.tick)
   // Store the location at the instant of the event, never a live unit reference.
   if(before){
@@ -240,7 +254,7 @@ export class Field{
    const where=ping??(t.hp<before.hp?this.map.end:attacked)
    if(where)this.eventPoint={x:where.x,y:where.y}
   }
-  if(t.vision)(this.fog??=new Fog()).update(t.vision)
+  if(t.vision)(this.fog??=new Fog()).update(t.vision,t.dark)
   else this.fog=null
   this.prev=new Map()
   if(this.state)for(const group of ['heroes','pets','mobs'])for(const a of this.state.team[group])this.prev.set(a.id,a)
@@ -273,7 +287,13 @@ export class Field{
     const cue=attackCue(f,track)
     const cloud=f.projectile==='venom'&&f.type==='impact'||track?.hero&&track.k===4&&f.skill===1
     const duration=cloud?680:f.type==='impact'?(f.projectile==='ice'?490:f.r?400:f.projectile==='lightning'?285:210):cue?.duration??590
-    this.fx.push({...f,cloud,start:this.time+(cue?.delay??0),duration})
+    const start=this.time+(cue?.delay??0)
+    this.fx.push({...f,cloud,start,duration})
+    if(heavy(f)&&!this.reduced.matches&&(!this.shake||start-this.shake.start>360)){
+     const d=Math.hypot(f.x-this.x,f.y-this.y)*(this.scale||1)
+     const size=Math.max(0,1-d/750)*(f.action==='breach'?3.8:2.6)
+     if(size>.35)this.shake={start,size}
+    }
    }
   }
  }
@@ -303,40 +323,114 @@ export class Field{
    c.strokeRect(x+.5,y+.5,CELL-1,CELL-1)
   }
  }
+ aim(c,t,mode,hero){
+  if(mode&&this.pointer){
+   const p=mode.type==='build'?buildSite(this.pointer):this.pointer
+   if(mode.type==='build'){
+    const ok=!blocked(this.map,t,p,mode.i,hero)
+    if(ok){
+     const route=orderRoute(hero,t)
+     c.setLineDash([7,7])
+     path(c,[route.at(-1)??hero,p],2,heroColor(hero))
+     c.setLineDash([])
+    }
+    c.strokeStyle=ok?'#dbff86':'#ff4444';c.lineWidth=4
+    c.strokeRect(p.x-CELL/2,p.y-CELL/2,CELL,CELL)
+    if(buildings[mode.i][3])rangeMark(c,p.x,p.y,range({k:mode.i,level:1,owner:hero.id},t),ok?'jade':'amber')
+
+   }else if(mode.type==='cast'){
+    rangeMark(c,hero.x,hero.y,castRange(hero),'gold')
+    rangeMark(c,p.x,p.y,radius(hero.k,mode.i),distance(hero,p)<=castRange(hero)?'ice':'amber')
+   }else if(mode.type==='attack'){
+    rangeMark(c,hero.x,hero.y,attackRange(hero,t),'gold')
+   }
+  }
+ }
+ // These markings belong on the ground, including when they cross slopes.
+ groundHints(c,t,mode,hero,selected,route){
+  const {end,shrine}=this.map
+  if(shrine&&selected?.kind==='shrine')rangeMark(c,shrine.x,shrine.y,shrine.radius,'jade')
+  if(t.hp&&mode?.type==='build'&&courtyardOnly(mode.i))rangeMark(c,end.x,end.y,courtyardRadius,'gold')
+  if(selected?.kind==='buildings'){
+   const b=t.buildings.find(o=>o.id===selected.id)
+   if(b){
+    if(b.k===15)rangeMark(c,b.x,b.y,shopRadius,'jade')
+    const r=range(b,t)
+    if(r)rangeMark(c,b.x,b.y,r,b.k===9?'jade':b.k===12?'mana':'gold')
+   }
+  }
+  if(!mode&&['mobs','pets'].includes(selected?.kind)){
+   const a=t[selected.kind].find(o=>o.id===selected.id)
+   const enemy=selected.kind==='mobs'
+   if(a)rangeMark(c,a.x,a.y,enemy?enemyRange(a):petReach,enemy?'amber':'jade')
+  }
+  if(same(selected,'heroes',hero.id)&&route.length){
+   c.save();c.setLineDash([6,6]);path(c,[hero,...route],2,heroColor(hero));c.restore()
+  }
+  this.aim(c,t,mode,hero)
+  drawSignals(c,t,this.state.tick,false,1,1,this.reduced.matches)
+ }
+ scenery(c,t,colors,now){
+  const {map,depth,theme}=this
+  const visible=p=>!t.vision||t.vision.circles.some(([x,y,r])=>Math.hypot(p.x-x,p.y-y)<=r)
+  for(const path of map.paths){
+   const portal=portalPosition(map,path[0])
+   if(!visible(portal))continue
+   depth.anchor(c,portal.x,portal.y)
+   gate(c,portal.x,portal.y,116,theme,this.closed)
+  }
+  const {x,y}=map.end,tint=t.heroes.length===1?colors.get(t.heroes[0].id):null
+  depth.anchor(c,x,y)
+  if(t.castle&&t.hp)stronghold(c,theme,t.castle-1,x,y-40,188,tint)
+  else c.drawImage(ruinTile(theme,t.castle,tint),x-94,y-134,188,188)
+  const p=map.shrine
+  if(p&&visible(p)){
+   depth.anchor(c,p.x,p.y)
+   landmark(c,'shrine',p.x,p.y-17,84,theme,this.reduced.matches?0:now)
+  }
+ }
  drawStains(c,now){
   while(this.stains.length&&now-this.stains[0].start>=15000)this.stains.shift()
   c.save()
   for(const s of this.stains){
    const age=Math.max(0,now-s.start)
-   if(s.x<this.left-90*s.r||s.x>this.left+this.w+90*s.r||s.y<this.top-65*s.r||s.y>this.top+this.h+(age<590?140:65)*s.r)continue
+   if(s.x<this.left-90*s.r||s.x>this.left+this.w+90*s.r||s.y<this.top-65*s.r||s.y>this.top+this.h+65*s.r)continue
    c.globalAlpha=Math.min(1,(15000-age)/5000)
    splatter(c,s,age)
-   debris(c,s,this.reduced.matches?1:age/590)
+   if(this.reduced.matches||age>=760)debris(c,s,1,this)
   }
   c.restore()
  }
  draw(hero,mode,selected,now,pan){
   if(!this.state)return
-  const t=this.state.team,c=this.ctx
-  const dt=Math.min(.06,(now-(this.last||now))/1000);this.last=now
-  if(pan&&this.scale){
-   this.x+=pan.x*dt/this.scale
-   this.y+=pan.y*dt/this.scale
-  }
-  this.x+=((+this.keys.has('ArrowRight'))-this.keys.has('ArrowLeft'))*dt*630
-  this.y+=((+this.keys.has('ArrowDown'))-this.keys.has('ArrowUp'))*dt*630
+  const t=this.state.team
+  let c=this.ctx
+  const dt=Math.min(this.travel ? .18 : .06,(now-(this.last||now))/1000);this.last=now
+  cameraMotion(this,Math.max(0,dt),pan)
+  const offset=shakeOffset(this,now)
+  const {x:cx,y:cy}=this
+  if(offset){this.x+=offset.x;this.y+=offset.y}
   this.camera()
+  if(offset){this.x=cx;this.y=cy}
   if(this.cursor&&mode)this.pointer=this.position(this.cursor)
   c.imageSmoothingEnabled=false
   c.setTransform(this.scale,0,0,this.scale,-this.left*this.scale,-this.top*this.scale)
+  const depth=this.depth
+  if(depth)c=this.renderer.begin(this.canvas)
   const {W,H}=this.map
   const colors=new Map(t.heroes.map(h=>[h.id,heroColor(h)]))
+  const alpha=Math.max(0,Math.min(1,(now-this.time)/100)),night=dusk(this.state.tick)
+  this.shots=flyingShots(this,t,alpha)
+  this.fx=this.fx.filter(f=>now-f.start<(explosive(f)?Math.max(900,f.duration):f.duration))
+  this.lights=lightsFor(this,t,now)
   this.terrain(c,this,()=>{
+   this.reflect(c,this,t,now,alpha,colors)
    this.drawStains(c,now)
    if(!this.reduced.matches)clouds(c,this,now)
    illuminate(c,this.state.tick)
+   groundLight(c,this)
    if(mode?.type!=='build')this.grid(c,t,mode,hero)
-  },false,t.castle,t.buildings,this.closed,t.heroes.length===1?colors.get(t.heroes[0].id):null,this.reduced.matches?0:now,!t.hp)
+  },false,t.castle,t.buildings,this.closed,t.heroes.length===1?colors.get(t.heroes[0].id):null,this.reduced.matches?0:now,!t.hp,!!depth)
 
   if(mode?.type==='build')this.grid(c,t,mode,hero)
   for(const [id,p] of this.arrivals){
@@ -345,22 +439,39 @@ export class Field{
    else drawMist(c,p,age,id)
   }
   this.fog?.draw(c,W,H)
+  const route=orderRoute(hero,t)
+  if(depth){
+   this.groundHints(c,t,mode,hero,selected,route)
+   c=this.ctx
+   this.renderer.finish(c)
+   this.scenery(c,t,colors,now)
+  }
   this.poses.clear()
   const {end}=this.map
   if(this.map.shrine&&selected?.kind==='shrine'){
+   depth?.anchor(c,this.map.shrine.x,this.map.shrine.y)
    const {x,y,radius}=this.map.shrine
-   rangeMark(c,x,y,radius,'jade')
+   if(!depth)rangeMark(c,x,y,radius,'jade')
    outline(c,x,y-17,82,86,'#75ff60',this.scale)
   }
-  if(t.hp&&mode?.type==='build'&&courtyardOnly(mode.i))rangeMark(c,end.x,end.y,courtyardRadius,'gold')
+  depth?.anchor(c,end.x,end.y)
+  if(!depth&&t.hp&&mode?.type==='build'&&courtyardOnly(mode.i))rangeMark(c,end.x,end.y,courtyardRadius,'gold')
+  if(t.castle&&t.hp)lamps(c,end,t.castle,this.reduced.matches?0:now,night,this.theme)
   if(!t.hp)smoulder(c,end,this.reduced.matches?0:now)
   else fortFire(c,end,t.hp,this.config.base,this.reduced.matches?0:now)
   if(selected?.kind==='castle'||mode?.type==='build')outline(c,end.x,end.y-40,170,158,selected?.kind==='castle'?'#75ff60':'#f1e2b3',this.scale)
   if(selected?.kind==='portal'){
    const p=portalPosition(this.map,this.map.paths[selected.id][0])
+   depth?.anchor(c,p.x,p.y)
    outline(c,p.x,p.y,102,108,'#ff553f',this.scale)
   }
-  if(t.hp)meter(c,end.x,end.y+47,125,t.hp/this.config.base,healthColor(t.hp,this.config.base))
+  depth?.anchor(c,end.x,end.y)
+  if(t.hp){
+   if(t.shield||t.warcry)halo(c,end.x,end.y-32,148,t.shield?'#76cbff':'#ffb030',.58)
+   meter(c,end.x,end.y+47,125,t.hp/this.config.base,healthColor(t.hp,this.config.base))
+   const tint=t.heroes.length===1?colors.get(t.heroes[0].id):'#ffcd57'
+   gemBar(c,end.x,end.y+58,t.castle,tint,castleStages.length)
+  }
   if(t.hp&&t.expansion){
    const progress=1-t.expansion*this.config.speed/(100*castleStages[t.castle].seconds)
    meter(c,end.x,end.y-127,124,progress,'#ffc450')
@@ -368,13 +479,14 @@ export class Field{
   }
   for(const b of t.buildings){
    const {x,y}=b,r=range(b,t)
+   depth?.anchor(c,x,y)
    supportAura(c,b,now,this.reduced.matches)
    if(b.boost)oval(c,x,y,40,'#ffb84c',.55,4)
    if(mode?.type==='build'&&b.owner===hero.id)outline(c,x,y,CELL,CELL,'#f1e2b3',this.scale)
    if(same(selected,'buildings',b.id)){
     outline(c,x,y-19,66,72,b.owner===hero.id?'#75ff60':'#ffdd45',this.scale)
-    if(b.k===15)rangeMark(c,x,y,shopRadius,'jade')
-    if(r)rangeMark(c,x,y,r,b.k===9?'jade':b.k===12?'mana':'gold')
+    if(!depth&&b.k===15)rangeMark(c,x,y,shopRadius,'jade')
+    if(!depth&&r)rangeMark(c,x,y,r,b.k===9?'jade':b.k===12?'mana':'gold')
    }
    const size=67+b.level*2,tint=colors.get(b.owner)
    if(b.time){
@@ -385,10 +497,24 @@ export class Field{
     effect(c,10,Math.floor(now/85)%6,x,y-30,65)
     meter(c,x,y-60,54,progress,'#ffc450')
    }else towerMotion(c,art.structures,b,size,this.motion.tracks.get(b.id),now,this.theme,tint)
-   if(b.k===16&&!b.time)meter(c,x,y-60,54,b.mana/spellCapacity,'#75bfff')
-   if(b.time||b.study)label(c,Math.ceil(b.time||b.study.time)+' s',x,y+24,tint)
-   else if(b.k<13)rankShields(c,x,y+14,b.level,tint,this.scale)
-   else label(c,buildings[b.k][0],x,y+24,tint)
+   lamps(c,b,null,this.reduced.matches?0:now,night,this.theme)
+   if(b.k===16&&!b.time){
+    // Leave the crystal unobstructed. A blue track also identifies an empty pool.
+    const mp=Math.min(1,Math.max(0,b.mana/spellCapacity))
+    c.save()
+    c.lineCap='round'
+    path(c,[{x:x-22,y:y-64},{x:x+22,y:y-64}],4,'#405c99b3')
+    if(mp)path(c,[{x:x-22,y:y-64},{x:x-22+44*mp,y:y-64}],3,'#75caff')
+    c.restore()
+   }
+  }
+  // Draw over neighbouring roofs. The server counts the new level at upgrade start.
+  for(const b of t.buildings){
+   const {x,y}=b,tint=colors.get(b.owner)
+   depth?.anchor(c,x,y)
+   if(b.k<13||b.k===17)gemBar(c,x,y+17,b.level-(b.time?1:0),tint,b.k===17?3:5)
+   if(b.time||b.study)label(c,Math.ceil(b.time||b.study.time)+' s',x,b.time&&b.level>1?y-34:y+24,tint)
+   else if(b.k>=13&&b.k<=16)label(c,buildings[b.k][0],x,y+24,tint)
   }
   // Only reservations are translucent. They cannot fire or be selected.
   for(const owner of t.heroes){
@@ -397,32 +523,45 @@ export class Field{
    c.save()
    for(const [i,plan] of owner.buildQueue.entries()){
     const {x,y,k}=plan
+    depth?.anchor(c,x,y)
     oval(c,x,y,32,tint,.6,3)
     c.globalAlpha=.55;structure(c,art.structures,this.theme,k,x,y,65,false,false,tint);c.globalAlpha=1
     label(c,'⚒ '+(i+1),x,y+6,tint,16)
    }
    c.restore()
   }
+  for(const z of t.zones??[]){
+   depth?.anchor(c,z.x,z.y)
+   halo(c,z.x,z.y,z.r,'#fb370d',.54)
+   for(let i=0;i<13;i++){
+    const r=z.r*Math.sqrt(i/14),a=i*2.4
+    effect(c,10,(i+Math.floor(now/95))%6,z.x+Math.cos(a)*r,z.y+Math.sin(a)*r,32)
+   }
+  }
   for(const drop of t.drops??[]){
    const {x,y,item}=drop
-   const pulse=this.reduced.matches?0:Math.sin(now*.004)
+   depth?.anchor(c,x,y)
+   const pulse=this.reduced.matches?0:Math.sin(now*.004+x)
+   const rise=this.reduced.matches?0:Math.max(0,(drop.ready??0)-this.state.tick-alpha)/6
    const ink=item===7?'#ff3e32':'#ffc255'
    halo(c,x,y,32+pulse*3,ink,.68)
-   c.save();c.translate(x,y-6+pulse*2)
+   oval(c,x,y,14,'#170909',.5,2)
+   c.save();c.translate(x,y-14+pulse*4+14*rise*rise)
    c.fillStyle='#160c05';c.fillRect(-18,-15,36,30)
    c.fillStyle=ink;c.fillRect(-17,-14,34,28)
    c.imageSmoothingEnabled=true
-   drawSymbol(c,art,item===repairKit?commandSymbols.build:goodsSymbol(item),-16,-13,32,26)
+   drawSymbol(c,art,drop.gold?(drop.gold>=75?53:resourceSymbols.gold):item===repairKit?commandSymbols.build:goodsSymbol(item),-16,-13,32,26)
+   if(drop.gold)label(c,'+'+drop.gold,0,24,'#ffd966',15)
    c.restore()
   }
-  const route=orderRoute(hero,t)
-  if(same(selected,'heroes',hero.id)&&route.length){
+  if(!depth&&same(selected,'heroes',hero.id)&&route.length){
    c.save()
    c.setLineDash([6,6])
    path(c,[hero,...route],2,heroColor(hero))
    c.restore()
   }
   for(const [i,p] of route.entries()){
+   depth?.anchor(c,p.x,p.y)
    if(p.k!=null){
     c.globalAlpha=.48;structure(c,art.structures,this.theme,p.k,p.x,p.y,70,false,false,colors.get(hero.id));c.globalAlpha=1
     c.strokeStyle=heroColor(hero);c.lineWidth=2;c.strokeRect(p.x-32,p.y-32,64,64)
@@ -433,13 +572,14 @@ export class Field{
   }
   for(const a of t.mobs)if(a.aim){
    const {x,y,time}=a.aim
+   depth?.anchor(c,x,y)
    fireMark(c,x,y,time,now,this.reduced.matches)
    label(c,'Feuer · '+time.toFixed(1).replace('.',',')+' s',x,y+11,'#ffdd9b')
   }
-  const alpha=Math.max(0,Math.min(1,(now-this.time)/100))
   const drawUnit=(a,kind)=>{
    const old=this.prev.get(a.id)||a,dx=a.x-old.x,dy=a.y-old.y
    const x=old.x+dx*alpha,y=old.y+dy*alpha
+   depth?.anchor(c,x,y)
    const player=kind===0,enemy=kind===1,marked=same(selected,['heroes','mobs','pets'][kind],a.id)
    const tint=player?heroColor(a):a.boss?'#ffd633':a.hunt?'#7ceccc':a.elite?'#ff8b38':'#ff4141'
    if(a.dead){
@@ -449,7 +589,7 @@ export class Field{
     return
    }
    const size=unitSize(a,kind)
-   if(marked&&!mode&&(enemy||kind===2))rangeMark(c,x,y,enemy?enemyRange(a):petReach,enemy?'amber':'jade')
+   if(!depth&&marked&&!mode&&(enemy||kind===2))rangeMark(c,x,y,enemy?enemyRange(a):petReach,enemy?'amber':'jade')
    const py=y-(enemy&&a.k===4?flightHeight+Math.sin(now*.006+a.id)*3:0)
    const entry=enemy&&this.arrivals.get(a.id)
    if(entry)c.globalAlpha=emerging(now-entry.start)
@@ -457,6 +597,8 @@ export class Field{
    const sources=player&&!a.hidden&&this.regeneration.get(a.id)
    if(sources)regenerationLight(c,x,py,size,sources,a.slot,now,this.reduced.matches)
    if(!a.hidden)this.poses.set(a.id,{x,y:py,size})
+   if(player&&a.level>=50&&!a.dead)halo(c,x,y-6,32,'#ffd350',.55)
+   if(player&&a.guard>0&&!a.dead)halo(c,x,y-12,31,'#70ddff',.65)
    if(a.boss&&!a.hidden)bossAura(c,x,y,size,now,this.reduced.matches)
    else if(!marked&&a.elite&&!a.hidden)oval(c,x,y,size*.48,tint,.48,2)
    if(marked)outline(c,x,py-size*.29,size*.93,size,enemy?'#ff473b':(player?a.id:a.owner)===hero.id?'#75ff60':'#ffdd45',this.scale)
@@ -468,7 +610,7 @@ export class Field{
     if(enemy&&(marked||a.boss)){
      const leader=bossName(a)
      if(leader)label(c,leader,x,py-size-22,tint,15)
-     const name=a.hunt?'Bonusjagd':a.boss?'Boss · '+a.trait:(a.silence?'Stille · ':'')+(reinforcements[a.skin]?.name??roles[a.role][0])+(a.elite?' ◆':'')
+     const name=a.hunt?'Bonusjagd':a.boss?bosses[a.crown]?.[0]??'Boss · '+a.trait:(a.silence?'Stille · ':'')+(reinforcements[a.skin]?.name??roles[a.role][0])+(a.elite?' ◆':'')
      label(c,name,x,py-size-6,a.silence?'#93dfff':a.role==='healer'?'#86ffaf':tint,15)
     }
     if(player&&marked){
@@ -491,18 +633,37 @@ export class Field{
   }
   units.sort((a,b)=>a.depth-b.depth)
   for(const {a,kind} of units)drawUnit(a,kind)
-  for(const shot of t.missiles??[]){
-   const p=flightPosition(shot,alpha)
-   if(p)missile(c,p,shot.projectile)
+  lightSpill(c,this)
+  if(!this.reduced.matches)for(const s of this.stains){
+   const age=now-s.start
+   if(age>=0&&age<760&&s.x>=this.left-150&&s.x<=this.left+this.w+150&&s.y>=this.top-150&&s.y<=this.top+this.h+200)debris(c,s,age/760,this)
   }
-  this.fx=this.fx.filter(f=>now-f.start<f.duration)
+  for(const shot of this.shots)drawShot(c,shot)
   for(const f of this.fx){
    if(now<f.start)continue
    const u=(now-f.start)/f.duration
    const {x,y,r,color,to}=f
-   const explosive=['shell','rocket','meteor','fire'].includes(f.projectile)||f.action==='blast'||f.action==='breach'
-   const diameter=Math.min(154,72+r*.58)
-   if(explosive)explosionLight(c,x,y-(f.height??12),diameter,u,this.reduced.matches)
+   depth?.anchor(c,to?.x??x,to?.y??y)
+   const blast=explosive(f)
+   if(blast)explosion(c,this,f,now-f.start)
+   if(u>=1)continue
+   const diameter=Math.min(154,72+(r||0)*.58)
+   if(blast)explosionLight(c,x,y-(f.height??12),diameter,u,this.reduced.matches)
+   if(f.type==='boneRain'){
+    halo(c,x,y,40,color,1-u)
+    if(!this.reduced.matches)boneRain(c,this,f,u)
+    continue
+   }
+   if(f.type==='nova'){
+    halo(c,x,y-15,100+u*48,'#ff0816',1-u)
+    if(!this.reduced.matches){
+     c.save();c.globalAlpha=1-u
+     burst(c,x,y-15,r,Math.sqrt(u),'#fd1424')
+     burst(c,x,y-15,r*.73,u,'#ff907a')
+     c.restore()
+    }
+    continue
+   }
    if(f.cloud){
     const width=r?Math.min(r*1.6,180):54
     c.save()
@@ -515,39 +676,26 @@ export class Field{
    }else if(f.type==='impact'&&!r){
     const heal=f.projectile==='heal'
     if(!impactFlash(c,f.projectile,x,y-f.height,u,this.reduced.matches))
-     effect(c,explosive?8:heal?7:10,Math.floor(u*(explosive?16:6)),x,y-f.height,explosive?78:48)
+     effect(c,blast?8:heal?7:10,Math.floor(u*(blast?16:6)),x,y-f.height,blast?78:48)
    }else{
     c.globalAlpha=1-u
     if(r)burst(c,x,y,r,u,color)
-    const spell=f.type==='level'||f.action==='revive'?7:explosive?8:15
+    const spell=f.type==='level'||f.action==='revive'?7:blast?8:15
     effect(c,spell,Math.floor(u*(spell===8?16:6)),x,y-(f.height??24),diameter)
     if(f.type==='level')label(c,'Aufstieg!',x,y-50*u,color,20)
     c.globalAlpha=1
    }
   }
-  if(mode&&this.pointer){
-   const p=mode.type==='build'?buildSite(this.pointer):this.pointer
-   if(mode.type==='build'){
-    const ok=!blocked(this.map,t,p,mode.i,hero)
-    if(ok){
-     c.setLineDash([7,7])
-     path(c,[route.at(-1)??hero,p],2,'#fffac7b0')
-     c.setLineDash([])
-    }
-    c.strokeStyle=ok?'#dbff86':'#ff4444';c.lineWidth=4
-    c.strokeRect(p.x-CELL/2,p.y-CELL/2,CELL,CELL)
-    if(buildings[mode.i][3])rangeMark(c,p.x,p.y,range({k:mode.i,level:1,owner:hero.id},t),ok?'jade':'amber')
-    c.globalAlpha=.76;structure(c,art.structures,this.theme,mode.i,p.x,p.y,70,false,false,colors.get(hero.id));c.globalAlpha=1
-   }else if(mode.type==='cast'){
-    rangeMark(c,hero.x,hero.y,castRange(hero),'gold')
-    rangeMark(c,p.x,p.y,radius(hero.k,mode.i),distance(hero,p)<=castRange(hero)?'ice':'amber')
-   }else if(mode.type==='attack'){
-    rangeMark(c,hero.x,hero.y,attackRange(hero,t),'gold')
-   }
+  if(mode?.type==='build'&&this.pointer){
+   const p=buildSite(this.pointer)
+   depth?.anchor(c,p.x,p.y)
+   c.globalAlpha=.76;structure(c,art.structures,this.theme,mode.i,p.x,p.y,70,false,false,colors.get(hero.id));c.globalAlpha=1
   }
+  if(!depth)this.aim(c,t,mode,hero)
+  if(depth)c.setTransform(this.scale,0,0,this.scale,-this.left*this.scale,-this.top*this.scale)
   if(!this.reduced.matches)weather(c,this,now)
   const tick=this.state.tick
-  drawSignals(c,t,tick,false,1,1,this.reduced.matches)
+  if(!depth)drawSignals(c,t,tick,false,1,1,this.reduced.matches)
   if(this.marker)this.drawOrder(now)
   if(this.box?.active){
    if(this.cursor)this.box.end=this.position(this.cursor)
@@ -574,6 +722,8 @@ export class Field{
    for(const a of t.heroes)if(this.alerts.has(a.id))flash(a)
   }
   drawSignals(m,t,tick,true,sx,sy,this.reduced.matches)
-  m.strokeStyle='white';m.strokeRect(this.left*sx,this.top*sy,this.w*sx,this.h*sy)
+  m.strokeStyle='white'
+  if(depth)depth.outline(m,sx,sy)
+  else m.strokeRect(this.left*sx,this.top*sy,this.w*sx,this.h*sy)
  }
 }
