@@ -15,11 +15,49 @@ export function tile(g,id,x,y,s){
   r(4,8,5,1,'#00003c36');r(8,6,1,2,'#00003c36')
   if(id>=12){r(4,4,4,4,'#19132b');r(5,5,3,2,'#ffffff62')}
 }
-export function piece(g,type,x,y,s,angle=0){
+// The dark rim keeps the light readable even on cyan pieces.
+const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+export function magicCore(g,x,y,s){
+  const t=reduced?.matches?0:performance.now()/1000
+  const pulse=.5+.5*Math.sin(5.5*t)
+  g.save()
+  g.translate(x+s/2,y+s/2)
+  g.scale(s/16,s/16)
+  const glow=g.createRadialGradient(0,0,1,0,0,13+4*pulse)
+  glow.addColorStop(0,'#aaffff')
+  glow.addColorStop(.38,'#00edffbf')
+  glow.addColorStop(.66,'#0077ff55')
+  glow.addColorStop(1,'#003bff00')
+  g.fillStyle=glow
+  g.fillRect(-17,-17,34,34)
+  const diamond=(r,color)=>{
+    g.fillStyle=color
+    for(let i=0;i<r;i++)g.fillRect(-1-i,i-r,2+i*2,2*(r-i))
+  }
+  diamond(8,'#03124e')
+  diamond(7,'#77ffff')
+  diamond(6,'#0860ff')
+  diamond(5,'#09239d')
+  diamond(3,'#00edff')
+  g.fillStyle='#f3ffff'
+  g.fillRect(-1,-4-pulse*2,2,8+pulse*4)
+  g.fillRect(-4-pulse*2,-1,8+pulse*4,2)
+  g.fillRect(-2,-2,4,4)
+  for(let i=0;i<2;i++){
+    const angle=t*3+i*Math.PI
+    g.fillRect(Math.round(7*Math.cos(angle))-1,Math.round(7*Math.sin(angle))-1,2,2)
+  }
+  g.restore()
+}
+export function piece(g,type,x,y,s,angle=0,core=-1){
   if(!type)return
   const {w,h,cells}=shapes[type][0]
   g.save();g.translate(x,y);g.rotate(angle)
   for(const [i,j] of cells)tile(g,type,(i-w/2)*s,(j-h/2)*s,s)
+  if(core>=0){
+    const [i,j]=cells[core]
+    magicCore(g,(i-w/2)*s,(j-h/2)*s,s)
+  }
   g.restore()
 }
 const letters={

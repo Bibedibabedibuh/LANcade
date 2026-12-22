@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Extras, applyItem, botSpread } from './extras.mjs';
-import { contains, defaultRules, effect, sizeOf } from '../../public/aimgott/perks.js';
+import { contains, defaultRules, effect, sizeOf, teamScores } from '../../public/aimgott/perks.js';
 import { cooldown, DISTANCES, radiusX, radiusY, targetAt } from '../../public/aimgott/geometry.js';
 
 export const CAPACITY = 12;
@@ -31,7 +31,7 @@ const validPoint = (x, y) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 
 export const BOT_LEVELS = [
   {reaction: 1275, variation: 775, retry: 660, spread: 1.82, lag: 130},
   {reaction: 650, variation: 500, retry: 370, spread: 1.22, lag: 70},
-  {reaction: 340, variation: 330, retry: 220, spread: 1.04, lag: 35},
+  {reaction: 340, variation: 330, retry: 220, spread: 1.12, lag: 35},
 ];
 
 // Visual movement only. Vary the arc by seat and attempt, without consuming
@@ -58,7 +58,7 @@ export function makeLobby(roster, now) {
     leg: 1, stage: 1, nextStageAt: 0, winners: [],
     players: roster.map(({id, name, avatar, online, side, botLevel}, i) => ({
       id, name, avatar, online, botLevel, color: colors[i], aim: null, side: side === 't' ? 't' : 'ct',
-      score: 0, kills: 0, bestMs: null, cooldownUntil: 0, dnf: false,
+      score: 0, kills: 0, misses: 0, bestMs: null, cooldownUntil: 0, dnf: false,
     })),
     number: 0, target: null, lastHit: null, places: [],
   };
@@ -73,6 +73,17 @@ function rank(players) {
     places[place].push(p.id);
   });
   return places;
+}
+
+function teamPlaces(players) {
+  const active = players.filter(p => !p.dnf);
+  const teams = teamScores(players).filter(team => active.some(p => p.side === team.id));
+  return rank(teams).map(sides => active.filter(p => sides.includes(p.side)).map(p => p.id));
+}
+
+function reachedGoal(s, p) {
+  const tally = s.teams ? teamScores(s.players).find(team => team.id === p.side) : p;
+  return tally.kills >= s.goal;
 }
 
 function nearby(a, b) {
@@ -129,11 +140,11 @@ function nextTarget(stage, remaining, previous, shownAt, random, motion) {
 // Reveal the target and its fresh ID together. An earlier slot's shot
 // cannot be reused, even if the new target appears at the same position.
 export class ShootingRange {
-  constructor(roster, now, random = Math.random, mode = 'classic', custom = defaultRules()) {
+  constructor(roster, now, random = Math.random, mode = 'classic', custom = defaultRules(), teams = false) {
     this.random = random;
     const startAt = now + COUNTDOWN;
     this.state = {...makeLobby(roster, now), phase: 'countdown', roundId: randomUUID(),
-      mode, goal: mode === 'classic' ? 3 : 5, specials: [], startAt, endAt: startAt + LIMIT};
+      mode, teams, goal: mode === 'classic' ? 3 : 5, specials: [], startAt, endAt: startAt + LIMIT};
     if (mode === 'custom') {
       this.state.custom = custom;
       this.state.goal = custom.goal;
@@ -150,7 +161,7 @@ export class ShootingRange {
 
   finishLeg(at) {
     const s = this.state;
-    const active = s.players.filter(p => !p.dnf);
+    const active = s.teams ? teamScores(s.players) : s.players.filter(p => !p.dnf);
     const best = Math.max(0, ...active.map(p => p.kills));
     const leaders = active.filter(p => p.kills === best);
     s.winners.push(best && leaders.length === 1 ? leaders[0].id : null);
@@ -191,7 +202,10 @@ export class ShootingRange {
     const s = this.state;
     if (s.phase === 'finished') return false;
     s.now = Math.max(s.now, now);
-    for (const p of s.players) if (p.aim && s.now - p.aim.at > 850) p.aim = null;
+    for (const p of s.players) {
+      if (p.aim && s.now - p.aim.at > 850) p.aim = null;
+      if (p.lastMiss && s.now - p.lastMiss.at >= 450) delete p.lastMiss;
+    }
     if (s.now < s.startAt) return false;
     let changed = false;
     // Always advance from the scheduled boundary so delayed ticks do not
@@ -204,7 +218,7 @@ export class ShootingRange {
         s.nextStageAt = 0;
         if (s.leg === 6) {
           s.phase = 'finished';
-          s.places = rank(s.players);
+          s.places = s.teams ? teamPlaces(s.players) : rank(s.players);
           return true;
         }
         s.leg++;
@@ -287,8 +301,8 @@ export class ShootingRange {
         * (effect(player,'magnet',s.now) ? .55 : 1);
       const result = this.shoot(player.id, {
         roundId: s.roundId, targetId: t.id,
-        x: t.x + Math.cos(angle) * error * radiusX(t.depth),
-        y: t.y + Math.sin(angle) * error * radiusY(t.depth),
+        x: Math.max(0, Math.min(1, t.x + Math.cos(angle) * error * radiusX(t.depth))),
+        y: Math.max(0, Math.min(1, t.y + Math.sin(angle) * error * radiusY(t.depth))),
       });
       if (result === 'hit') return true;
       fired = true;
@@ -315,13 +329,17 @@ export class ShootingRange {
     if (targetId !== null && (!t || targetId !== t.id)) return;
     p.aim = {x, y, at: s.now};
     p.cooldownUntil = s.now + cooldown(s.stage, p.side);
-    if (!t || targetId === null || !contains(t, {x,y}, sizeOf(t,p,s.now))) return 'miss';
+    if (!t || targetId === null || !contains(t, {x,y}, sizeOf(t,p,s.now))) {
+      p.misses++;
+      if (p.botLevel != null) p.lastMiss = p.aim;
+      return 'miss';
+    }
     const ms = Math.round(s.now - t.shownAt);
     if (extra) {
       const result = applyItem(s, p, t.kind, this.random);
       s.lastHit = {id:t.id, x:t.x, y:t.y, depth:t.depth, playerId:id, at:s.now, ms, item:t.kind, ...result};
       s.extra = null;
-      if (p.kills >= s.goal) this.finishLeg(s.now);
+      if (reachedGoal(s, p)) this.finishLeg(s.now);
       return 'hit';
     }
     p.score++;
@@ -329,7 +347,7 @@ export class ShootingRange {
     p.bestMs = Math.min(p.bestMs ?? Infinity, ms);
     this.previous = s.lastHit = {id: t.id, x: t.x, y: t.y, depth: t.depth, playerId: id, at: s.now, ms};
     s.target = null;
-    if (p.kills >= s.goal) this.finishLeg(s.now);
+    if (reachedGoal(s, p)) this.finishLeg(s.now);
     else this.boundary = s.now;
     return 'hit';
   }

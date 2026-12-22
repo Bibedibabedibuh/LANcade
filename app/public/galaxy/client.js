@@ -104,9 +104,9 @@ function tip(control,text){
   control.setAttribute('aria-description',text)
 }
 const shipTips=[
-  'Die Viper verbindet Tempo und Panzerung. Ihr Spezialangriff feuert neun Raketen in einem breiten Fächer.',
-  'Die Phantom ist am schnellsten, hält aber wenige Treffer aus. Beim Impulssprung schnellt sie nach vorn und feuert drei Laserstrahlen.',
-  'Die Titan hat die meiste Energie und fliegt langsamer. Ihre Breitseite trifft mit neun schweren Geschossen auch seitlich versetzte Ziele.'
+  'Die Viper feuert schnelle Plasma-Doppelschüsse. Ihr Spezialangriff feuert neun Raketen in einem breiten Fächer.',
+  'Die schnelle Phantom durchschlägt mit ihren Lasern mehrere Ziele. Beim Impulssprung schnellt sie nach vorn und feuert drei Laserstrahlen.',
+  'Die schwer gepanzerte Titan feuert in drei Richtungen. Ihre Breitseite trifft mit neun schweren Geschossen auch seitlich versetzte Ziele.'
 ]
 const lootTip='Bei Rückstand geben Kapseln und Reparaturen zusätzlich eine Nova und 250 Punkte. Kapseln reparieren dann auch dein Schiff.'
 const rankTip='KI und automatische Zielwahl greifen häufiger die vorderen Plätze an. Du kannst dein Ziel weiterhin selbst wählen.'
@@ -143,7 +143,7 @@ function hangar(){
   el('ships').replaceChildren()
   ships.forEach((a,i)=>{
     const btn=node('button','',el('ships')),c=node('canvas','',btn)
-    tip(btn,shipTips[i]+' Die Spezialwaffe lädt 4,5 Sekunden nach.')
+    tip(btn,shipTips[i]+' Die Spezialwaffe lädt 4,5 Sekunden nach. In Slot 2 baust du die Hauptwaffe bis Stufe 5 aus.')
     c.width=c.height=48
     sprite(c.getContext('2d'),'player',24,26,i,1,0,pilotColor(p))
     node('b',a.name,btn);node('small',a.info,btn);node('small',a.skill,btn)

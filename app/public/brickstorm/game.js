@@ -2,14 +2,14 @@ import {logo,piece} from './art.js'
 import {powers,selfPowers,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,FAST_SPEED} from './pieces.js'
 import {queue,draw} from './render.js'
 import {watchPad,menuAction} from './gamepad.js'
-import {play,tone,intensity,powerSound,say} from './music.js'
+import {play,tone,intensity,powerSound,coreSound,say} from './music.js'
 import {arenaPicker,showArena} from './arenas.js'
 import {ranking} from './rank.js'
 import {titles} from './standings.js'
 import {$,node,playerName,label} from './ui.js'
 import {watch,resetWatch} from './watch.js'
 import {report,stopReport} from './report.js'
-import {launch,clearFlights} from './effects.js'
+import {launch,collectLight,clearFlights} from './effects.js'
 
 const icons={Müll:'▤',Störreihen:'▲',Frost:'❄',Turbo:'»',Tausch:'⇄',Spiegel:'↔',Brocken:'▣',Mutation:'✦',Virus:'✹',Nebel:'≋',Meteoritenschauer:'☄'}
 const party=parent.PARTY,host=party.host
@@ -18,7 +18,7 @@ const rules={classic:'Klassisch',battle:'Battle',storm:'Power-ups'}
 const teamName=['Blau','Rot'],levels=['Leicht','Mittel','Schwer']
 const hints={classic:'Alle bauen für sich. Das Tempo steigt mit Zeit und Reihen.',
   battle:'Mehrere Reihen auf einmal schicken Störreihen zum Ziel.',
-  storm:'Sammle Extras, greife gezielt an und verteidige deinen Stapel.'}
+  storm:'Räume magische Kerne ✦ ab und sammle Extras für Angriff und Abwehr.'}
 const objectives={last:'Bleib als Letzter im Spiel. Bei Zeitablauf entscheiden die Punkte.',
   score:'Hol die meisten Punkte. Ein volles Feld beendet deinen Versuch.',
   team:'Das letzte Team gewinnt. Bei Zeitablauf zählen Überlebende, dann Punkte.'}
@@ -291,6 +291,7 @@ function update(){
   label($('watch'),watching?'Einzelansicht':'Live')
   $('arena').hidden=watching
   $('spectator').hidden=!watching
+  $('feedback').hidden=watching
   $('belt').hidden=watching||o.rules!=='storm'
   $('pad').hidden=!me
   playerName($('focusName'),main)
@@ -320,11 +321,18 @@ function update(){
   if(main.anim.revenge&&!prior.anim.revenge)say('revenge')
   $('banner').hidden=!count&&!main.out
   label($('banner'),count||'Ausgeschieden')
-  $('notice').hidden=!main.message&&!main.flash
-  label($('notice'),main.message||(main.flash?.waves>1?'Kette ×'+main.flash.waves:'+'+main.flash?.rows.length+(main.flash?.rows.length===1?' Reihe':' Reihen')))
+  const found=main.pickup?.items
+  const released=main.pickup&&main.pickup.n!==prior.pickup?.n
+  const notice=found?(!found.length?'Inventar voll':'✦ + '+(found.length===1?found[0]:found.length+' Extras')):
+    main.message||(main.flash?'+'+main.flash.total+(main.flash.total===1?' Reihe':' Reihen'):'')
+  $('notice').hidden=!notice
+  $('notice').classList.toggle('pickup',!!found)
+  label($('notice'),notice)
+  $('coreHint').hidden=o.rules!=='storm'
+  if(o.rules==='storm')label($('coreHint'),main.core>=0?'Magischer Kern · Reihe abräumen':
+    main.untilCore===1?'Kern im nächsten Stein':'Kern in '+main.untilCore+' Steinen')
   for(const k of ['score','lines','level','combo'])label($(k),main[k].toLocaleString('de-DE'))
   $('hold').disabled=!me||main.held
-  $('charge').value=main.charge
   $('target').hidden=!target
   if(target){
     const cooldown=seconds(target.effects.Schutz||0)
@@ -343,11 +351,17 @@ function update(){
     const b=$('slots').children[i]
     b.disabled=!me||!v
     b.classList.toggle('attack',!!v&&!selfPowers.includes(v))
+    const earned=main.pickup?.slots.indexOf(i)
+    b.classList.toggle('charged',earned>=0&&found[earned]===v)
     b.title=powers[v]||'Platz frei'
     label(b,keys('slot'+(i+1)).split(' / ')[0]+' · '+(v||'—'))
   })
+  if(released){
+    coreSound(found.length>0)
+    collectLight(main.pickup,$('field'),$('slots'))
+  }
   if(main.lines>prior.lines){
-    tone(76);tone(83,.06);tone(88,.12,.25)
+    if(!released){tone(76);tone(83,.06);tone(88,.12,.25)}
     if(main.flash?.perfect){announce('PERFECT CLEAR! +'+main.flash.bonus);say('perfect')}
     else if(main.combo>1)announce('COMBO ×'+main.combo)
     else if(main.flash?.total>=4)announce('STORM ×'+main.flash.total)
@@ -357,14 +371,15 @@ function update(){
       else if(main.flash?.total>=4)say('storm')
     }
   }
-  else if(main.score>prior.score+1)tone(47)
+  else if(!released&&main.score>prior.score+1)tone(47)
   if(main.anim.rewind&&!prior.anim.rewind)announce('ZEITSPRUNG!')
   if(main.anim.rescue&&!prior.anim.rescue)announce('GERETTET!')
   if(main.countered>prior.countered&&!main.incoming)say('counter')
   if(main.countered>prior.countered&&!main.flash?.perfect)announce('KONTER −'+(main.countered-prior.countered))
   if(main.anim.block&&!prior.anim.block)tone(82,0,.24,.05,'square')
   draw($('field'),main,true,column)
-  queue($('next'),main.next);queue($('hold').querySelector('canvas'),[main.hold])
+  queue($('next'),main.next,main.untilCore,main.nextCore)
+  queue($('hold').querySelector('canvas'),[main.hold],1,main.holdCore)
   for(const {id,b,c,name,score} of others){
     const p=player(id),enemy=!team||p.team!==main.team,chosen=id===main.target
     const usable=!me||enemy&&!p.out&&o.rules!=='classic'
@@ -420,7 +435,7 @@ function announce(text){
 }
 function animateCallout(){
   $('callout').getAnimations().forEach(a=>a.cancel())
-  $('callout').animate([{transform:'scale(.55) rotate(-8deg)'},{transform:'scale(1.13) rotate(3deg)',offset:.3},{transform:'scale(1)'}],{duration:420})
+  $('callout').animate([{transform:'scale(.85)',filter:'brightness(1.7)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:240})
 }
 function input(action,id){
   if(state?.phase!=='running'||!controllable()||state.elapsed<0||document.querySelector('dialog[open]'))return

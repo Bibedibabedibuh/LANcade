@@ -73,6 +73,68 @@ async function joinGuest(local,index){
   game.party=party
   return game
 }
+async function checkHeadings(page){
+  const png=await page.evaluate(async()=>{
+    const {renderer,ready,face}=await import('/triggerfriends/board.js')
+    const {animals}=await import('/triggerfriends/rules.js')
+    await ready
+    const canvas=document.querySelector('canvas'),board=renderer(canvas)
+    const ctx=canvas.getContext('2d'),draw=ctx.drawImage.bind(ctx),prefs={gore:0,sound:0}
+    // Observe the actual image, source cell and mirroring sent to Canvas.
+    const seen=[]
+    ctx.drawImage=(img,...args)=>{
+      if(img.src?.includes('/toyboxtnt/animals')||img.src?.includes('/triggerfriends/animals-')){
+        const m=ctx.getTransform()
+        const dir=img.src.endsWith('-back.webp')?0:
+          img.src.endsWith('-ne.webp')?(m.a<0?7:1):
+          img.src.endsWith('-side.webp')?(m.a<0?6:2):
+          img.src.endsWith('-se.webp')?(m.a<0?5:3):4
+        seen.push([Math.round(args[0]/362)+4*args[1]/362,dir])
+      }
+      draw(img,...args)
+    }
+    const poster=document.createElement('canvas'),c=poster.getContext('2d')
+    poster.width=1060;poster.height=1560
+    c.fillStyle='#101d22';c.fillRect(0,0,poster.width,poster.height)
+    c.textAlign='center';c.font='bold 17px Arial';c.fillStyle='#ffd182'
+    const titles=['Oben','Rechts oben','Rechts','Rechts unten','Unten','Links unten','Links','Links oben']
+    for(const [i,title] of titles.entries())c.fillText(title,157+120*i,33)
+    const state={seed:37,arena:0,t:100,broken:0,open:0,events:[],shots:[],pads:[]}
+    const p={id:'a',hp:100,alive:true,x:24,y:12,a:0,k:0,hit:-99,shot:-99,shield:0,slide:0}
+    for(let i=0;i<12;i++){
+      const top=48+i*126
+      c.fillStyle='#fff3d4';c.fillText(animals[i],48,top+77)
+      c.drawImage(face(i),24,top+9,48,48)
+      for(let dir=0;dir<8;dir++){
+        const a=(dir-2)*Math.PI/4
+        const s={...state,players:[{...p,avatar:i,name:animals[i],a:a+Math.PI,k:i%6}]}
+        board.accept(s,'a',prefs,()=>{})
+        const next=board.prepare(s,'a',0)
+        seen.length=0
+        board.draw(s,'a',next,prefs,a,false)
+        if(seen.length!==1||seen[0][0]!==i||seen[0][1]!==dir)throw Error('Local '+i+'/'+dir+' '+seen)
+        const size=canvas.width/24*2.95
+        c.drawImage(canvas,(canvas.width-size)/2,(canvas.height-size)/2,size,size,99+dir*120,top,116,116)
+      }
+    }
+    // Spectators use rounded server angles. Include strafing, slides,
+    // hit reactions and the four exact keyboard diagonals.
+    for(let dir=0;dir<8;dir++)for(const delta of [-22,0,22]){
+      const deg=((dir*45+90+delta)%360)-180
+      const a=Math.round(deg*Math.PI/180*1000)/1000
+      const players=animals.map((name,i)=>({...p,name,avatar:i,id:i,x:6+i%4*18,y:6+Math.floor(i/4)*12,
+        a,walk:true,slide:i%2?108:0,hit:i%3===0?99:-99}))
+      const s={...state,seed:38,players}
+      board.accept(s,null,prefs,()=>{})
+      seen.length=0
+      board.draw(s,null,board.prepare(s,null,0),prefs,0,false)
+      if(seen.length!==12||seen.some(([avatar,d],i)=>avatar!==i||d!==dir))throw Error('Remote '+deg+' '+JSON.stringify(seen))
+    }
+    return poster.toDataURL()
+  })
+  fs.writeFileSync(path.join(shots,'Blickrichtungen.png'),Buffer.from(png.split(',')[1],'base64'))
+  console.log('PASS 12 Tiere × 8 lokale Ansichten und je 24 übertragene Zielwinkel')
+}
 // Separate canvas so the steady-state frame test never changes the match.
 async function loadTest(url,mobile){
   const p=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:1550,height:940},hasTouch:mobile})
@@ -80,6 +142,7 @@ async function loadTest(url,mobile){
   await p.route('**/htf-load',r=>r.fulfill({contentType:'text/html',body:'<body style="margin:0;background:#24170d"><main style="width:100vw;height:100vh;display:grid;place-items:center"><canvas></canvas></main></body>'}))
   await p.goto(url+'htf-load')
   if(!mobile){
+    await checkHeadings(p)
     const sample=await p.evaluate(async()=>{
       const {effects,fxReady}=await import('/triggerfriends/effects.js')
       const {woodReady,wood,gate,pickup}=await import('/triggerfriends/wood.js')
@@ -122,7 +185,22 @@ async function loadTest(url,mobile){
       g.translate(80,80);g.scale(35,35)
       fx.add([35,0,'out',0,0,2,0],[],{gore:2})
       fx.draw(g,1,s,{gore:0},[],null,false)
-      return {counts,cleared:g.getImageData(0,0,160,160).data.every(v=>v===0),png:canvas.toDataURL()}
+      const clear=()=>g.getImageData(0,0,160,160).data.every(v=>v===0)
+      const cleared=clear()
+      // Only full effects leave splashes from non-lethal hits. All marks expire.
+      for(const gore of [2,1,0]){
+        const prefs={gore}
+        fx.reset()
+        fx.add([44,0,'hit',0,0,1,0],[],prefs)
+        g.clearRect(-3,-3,6,6)
+        fx.draw(g,180,s,prefs,[],null,false)
+        if(clear()!==(gore!==2))throw Error('Trefferspuren Stufe '+gore)
+        fx.add([45,181,'out',0,0,4,.7],[],prefs)
+        g.clearRect(-3,-3,6,6)
+        fx.draw(g,1300,s,prefs,[],null,false)
+        if(!clear())throw Error('Veraltete Spuren Stufe '+gore)
+      }
+      return {counts,cleared,png:canvas.toDataURL()}
     })
     fs.writeFileSync(path.join(shots,'Werkbank.png'),Buffer.from(sample.png.split(',')[1],'base64'))
     assert(sample.cleared)
@@ -269,7 +347,19 @@ async function test(){
   assert.equal(state.arena,chosen)
   assert.equal(state.players.filter(p=>p.x!=null).length,1)
   await h.locator('#board').click({position:{x:125,y:96}})
-  await host.keyboard.down('d')
+  if(full){
+    await host.keyboard.press('ArrowLeft')
+    await wait(()=>Math.abs(state.players[0].a-Math.PI)<.001)
+    const before=state.players[0].x
+    await host.keyboard.down('d')
+    await wait(()=>state.players[0].x>before+.15)
+    assert(Math.abs(state.players[0].a-Math.PI)<.001,'Rückwärtslaufen hat das Ziel verändert')
+    await host.keyboard.press('ArrowUp')
+    await wait(()=>Math.abs(state.players[0].a+Math.PI/2)<.001)
+    const t=state.t
+    await wait(()=>state.t>=t+5)
+    assert(Math.abs(state.players[0].a+Math.PI/2)<.001,'Seitwärtslaufen hat das Ziel verändert')
+  }else await host.keyboard.down('d')
   await host.keyboard.press('j')
   await wait(()=>state.players[0].recover>state.t)
   await host.keyboard.up('d')

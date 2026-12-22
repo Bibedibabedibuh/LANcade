@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><script src="/language.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Super Kart ’95 · LANcade</title>
+<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="./game.css">
+<script defer src="/ui.js"></script>
+</head>
+<body class="lc-ui" data-ui="kart95">
+<main id="setup">
+  <section class="lc-group">
+    <h2 class="lc-heading">Startaufstellung <span id="count"></span></h2>
+    <div id="players"></div>
+    <div id="botControls" hidden>
+      <select id="level" aria-label="KI-Stufe"><option value="0">Leicht</option><option value="1" selected>Mittel</option><option value="2">Schwer</option></select>
+      <button id="add">+ KI</button><button id="remove">− KI</button><button id="fill">Auffüllen</button><button id="clear">Alle entfernen</button>
+    </div>
+    <button id="driver">Fahrer wählen</button>
+    <p id="controls"></p>
+    <div class="setting"><label><input type="checkbox" id="automatic"> Dauer-Gas</label><button id="setupSound">Ton an</button></div>
+  </section>
+  <section class="lc-group">
+    <div class="preview"><canvas id="preview" width="350" height="270"></canvas>
+      <div><small id="distance"></small><strong id="course"></strong><small id="variant"></small></div>
+    </div>
+    <label class="setting">Modus<select id="mode"><option value="race">Schnellrennen</option><option value="cup">Grand Prix</option><option value="trial">Zeitfahren</option><option value="arena" hidden>Arena</option></select></label>
+    <button id="track">Strecke wählen</button>
+    <div class="pair">
+      <select id="cc" aria-label="Klasse"><option value="0">50 cc</option><option value="1">100 cc</option><option value="2">150 cc</option><option value="3">200 cc</option></select>
+      <select id="laps" aria-label="Runden"><option value="1">1 Runde</option><option value="3">3 Runden</option><option value="5">5 Runden</option></select>
+    </div>
+    <label class="setting"><span>Mirror · Strecke spiegeln</span><input id="mirror" type="checkbox"></label>
+    <button id="items">Items</button>
+    <small id="summary"></small>
+  </section>
+  <button class="lc-start" id="start" disabled>Rennen starten</button>
+  <p id="waiting" hidden>Warte auf den Host …</p>
+</main>
+<dialog id="garage" class="retro" aria-labelledby="pickTitle">
+  <h2 id="pickTitle"><span>Wähle deinen Fahrer!</span></h2>
+  <div class="selectBody">
+    <div id="grid"></div>
+    <aside><canvas width="44" height="40" id="portrait"></canvas><h3 id="driverName"></h3><div id="skins" role="group" aria-label="Variante" hidden></div><div id="stats"></div></aside>
+  </div>
+  <footer><button data-cmd="close">Zurück</button><div class="pager"><button id="prevDrivers" aria-label="Vorherige Fahrer">◀</button><span id="driverPage"></span><button id="nextDrivers" aria-label="Weitere Fahrer">▶</button></div><button id="confirmDriver" aria-label="Bestätigen">OK?</button></footer>
+</dialog>
+<dialog id="courses" class="retro" aria-labelledby="pickCup">
+  <h2 id="pickCup">Cup wählen</h2>
+  <div class="selectBody"><section><select id="pack" aria-label="Streckenpaket" hidden></select><div id="cupList"></div><canvas id="route" width="350" height="270"></canvas></section><div id="stages"></div></div>
+  <footer><button data-cmd="close">Zurück</button><strong id="spec"></strong><button id="confirmTrack">Bestätigen</button></footer>
+</dialog>
+<dialog id="inventory" aria-labelledby="invTitle">
+  <header><h2 id="invTitle">Items</h2><strong id="active"></strong><button id="done">Fertig</button></header>
+  <div id="tiles"></div>
+  <footer><button id="classicItems">SNES</button><button id="all">Alle an</button><button id="none">Alle aus</button><span id="help"></span></footer>
+    <small id="itemCredit" hidden>SMW-Items · Striker212</small>
+</dialog>
+<section id="race" hidden>
+  <canvas id="screen" aria-label="Rennstrecke"></canvas>
+  <div id="rank"></div>
+  <canvas id="badge" width="186" height="132"></canvas>
+  <div id="timing"></div>
+  <div id="slot"><canvas id="power" width="20" height="20"></canvas><b id="ammo"></b></div>
+  <div id="speed"></div>
+  <canvas id="map" width="350" height="270"></canvas>
+  <span id="lights" role="status"></span><strong id="signal"></strong><div id="info"></div>
+  <div id="viewOptions"><button id="camera">Kamera</button><button id="sound">Ton an</button></div>
+  <div id="watch" hidden><button id="prev">◀</button><b id="follow"></b><button id="next">▶</button></div>
+  <div id="touch">
+    <div><button data-key="left">◀</button><button data-key="right">▶</button></div>
+    <div><button data-key="brake">Bremse</button><button data-key="back">Rück</button><button data-key="fire">Item</button><button data-key="drift">Drift</button><button data-key="gas">Gas</button></div>
+  </div>
+  <div id="between" hidden></div>
+</section>
+<div id="notice" role="status">Verbinde …</div>
+<script type="module" src="./client.js"></script>
+</body></html>

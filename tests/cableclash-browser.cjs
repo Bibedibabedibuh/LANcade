@@ -32,7 +32,7 @@ async function page(url,name){
         if(m.state.phase==='running'){
           // Allow a tick to arrive while Playwright reads the two lists.
           p.recentLengths??=[]
-          p.recentLengths.push(Object.fromEntries(m.state.players.map(q=>[q.slot,q.dnf?'–':String(q.body.length)])))
+          p.recentLengths.push(Object.fromEntries(m.state.players.map(q=>[q.slot,q.dnf?'–':String(q.length)])))
           if(p.recentLengths.length>3)p.recentLengths.shift()
         }
       }
@@ -74,7 +74,7 @@ async function checkScores(page,count){
     const bounds=rect(el)
     const rows=[...el.querySelectorAll('li')]
     const lengths=list=>Object.fromEntries(list.map(r=>[r.dataset.slot,r.querySelector('.segments').textContent]))
-    const overlap=['grid','arrows','touchDrop'].filter(id=>{
+    const overlap=['grid','arrows'].filter(id=>{
       const box=rect(document.getElementById(id))
       return box.width&&box.x<bounds.right&&box.right>bounds.x&&box.y<bounds.bottom&&box.bottom>bounds.y
     })
@@ -106,6 +106,10 @@ async function checkScores(page,count){
   assert.deepEqual(report.ranks,[...report.ranks].sort((a,b)=>a-b))
   assert.deepEqual(report.scores,[...report.scores].sort((a,b)=>b-a))
   assert.equal(report.mine,Number(page.state.players.some(p=>p.id===page.uid)))
+  for(const p of page.state.players){
+    const expected=({length:p.length,collected:p.collected,combined:p.collected+p.length})[page.state.options.mode]
+    assert.equal(p.points,expected)
+  }
   return report
 }
 async function run(){
@@ -135,7 +139,7 @@ async function run(){
       const clean=[local,linked].every(k=>!localStorage.getItem(k).includes('kabelsalat'))
       return {up,drop,menu,preferred,clean}
     })
-    assert.deepEqual(migrated,{up:'up',drop:[7],menu:[8],preferred:'up',clean:true})
+    assert.deepEqual(migrated,{up:'up',drop:undefined,menu:[8],preferred:'up',clean:true})
     await host.click(card)
     await h.locator('#players .line').first().waitFor()
     guest=await page(url+'?spiel=kabelsalat','Mika')
@@ -146,14 +150,27 @@ async function run(){
     for(let i=0;i<6;i++)await h.locator('#add').click()
     await g.locator('#players .line').nth(7).waitFor()
     await h.locator('#duration').selectOption('90')
-    await g.locator('#period:text-is("18")').waitFor({state:'attached'})
+    await h.locator('#mode').selectOption('collected')
+    for(const key of ['wrap','tunnels','obstacles']){
+      const box=g.locator('#'+key)
+      assert.ok(await box.isDisabled())
+      await h.locator('#'+key).check()
+      await g.locator('#'+key+':checked').waitFor({state:'attached'})
+    }
+    await shot(guest,'arena-setup-mobile')
+    await g.locator('#rule').filter({hasText:'die meisten Glieder'}).waitFor()
+    assert.equal(await g.locator('#mode').inputValue(),'collected')
+    assert.ok(await g.locator('#mode').isDisabled())
     await readyAll(browser)
     await h.locator('#start').click()
     await h.locator('#countdown').waitFor({state:'visible'})
     await h.locator('#countdown').waitFor({state:'hidden'})
     assert.equal(host.state.players.length,8)
     assert.equal(host.state.end,90000)
-    assert.equal(host.state.nextScore,18000)
+    assert.equal(host.state.options.mode,'collected')
+    assert.ok(host.state.options.wrap&&host.state.blocks.length&&host.state.portals.length===2)
+    assert.deepEqual(guest.state.portals,host.state.portals)
+    assert.deepEqual(guest.state.blocks,host.state.blocks)
     assert.equal(host.state.training,false)
     const issued=new Map()
     for(let i=0;i<75;i++){
@@ -176,7 +193,7 @@ async function run(){
         await shot(guest,'acht-mobil-'+i)
       }
     }
-    assert(host.state.players[0].eaten>0)
+    assert(host.state.players[0].collected>0)
     await checkMotion(h)
     await checkMotion(g)
     await checkScores(host,8)
@@ -205,6 +222,13 @@ async function run(){
     await h.locator('#players select').first().selectOption('2')
     await h.locator('#players select').nth(1).selectOption('0')
   }
+  assert.deepEqual(await h.locator('#mode option').evaluateAll(opts=>opts.map(o=>o.value)),['length','collected','combined'])
+  assert.equal(await h.locator('#mode').inputValue(),'length')
+  assert.equal(await h.locator('#arena input:checked').count(),0)
+  if(mode==='scores'||mode==='bots'){
+    for(const key of ['wrap','tunnels','obstacles'])await h.locator('#'+key).check()
+  }
+  if(mode==='scores'||mode==='bots')await h.locator('#mode').selectOption('combined')
   await h.locator('#duration').selectOption('60')
   assert.equal(new URL(host.url()).searchParams.get('spiel'),'cableclash')
   assert.equal(await host.locator('#playing').textContent(),'Cable Clash')
@@ -228,6 +252,7 @@ async function run(){
   assert.equal(host.state.training,!session)
   assert.equal(host.state.end,60000)
   if(mode==='scores'){
+    assert.ok(host.state.options.wrap&&host.state.portals.length===2&&host.state.blocks.length>0)
     for(const [width,height] of [[1600,960],[1280,720],[1024,768],[844,390],[667,375],[390,844],[375,667],[320,568],[768,1024]]){
       await host.setViewportSize({width,height})
       await host.waitForTimeout(140)
@@ -255,7 +280,8 @@ async function run(){
   await checkScores(host,session?2:12)
   if(session){
     await host.keyboard.press('Space')
-    assert.equal(host.last.type,'drop')
+    assert.notEqual(host.last?.type,'drop')
+    assert.equal(await h.locator('#touchDrop,#drop,#allow').count(),0)
     const g=guest.frameLocator('iframe')
     await g.locator('[data-dir="1"]').tap()
     assert.equal(guest.last.type,'turn')
@@ -286,7 +312,7 @@ async function run(){
     await viewer.frameLocator('iframe').locator('#grid').waitFor()
     assert.equal(viewer.state.players.length,2)
     await checkScores(viewer,2)
-    assert(await viewer.frameLocator('iframe').locator('#touchDrop').isHidden())
+    assert(await viewer.frameLocator('iframe').locator('#arrows').isHidden())
   }
   await host.waitForTimeout(8900)
   await shot(host,'arena-'+mode)
@@ -294,8 +320,8 @@ async function run(){
     await host.setViewportSize({width:844,height:390})
     await host.waitForTimeout(400)
     await shot(host,'mobil-voll')
-    const [field,arrows,drop]=await Promise.all(['#grid','#arrows','#touchDrop'].map(id=>h.locator(id).boundingBox()))
-    assert.ok(arrows.x+arrows.width<field.x&&field.x+field.width<drop.x)
+    const [field,arrows,scores]=await Promise.all(['#grid','#arrows','#highscores'].map(id=>h.locator(id).boundingBox()))
+    assert.ok(arrows.x+arrows.width<field.x&&field.x+field.width<scores.x)
     await host.setViewportSize({width:1600,height:960})
   }
   await h.locator('#results:not([hidden])').waitFor({timeout:75000})
@@ -325,6 +351,7 @@ async function run(){
     await h.locator('#again').click()
     await h.locator('#countdown').waitFor()
     assert.equal(host.state.round,2)
+    assert.ok(host.state.options.wrap&&host.state.portals.length===2&&host.state.blocks.length>0)
     await host.click('#back')
     if(await host.locator('#accept').isVisible())await host.click('#accept')
     await host.waitForSelector('#home:visible')

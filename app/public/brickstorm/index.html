@@ -22,7 +22,7 @@
 <div class="choices" id="rules">
 <button value="classic" data-tip="Jeder baut auf dem eigenen Feld. Es gibt keine Angriffe, Störreihen oder Extras.">Klassisch</button>
 <button value="battle" data-tip="Räumst du 2, 3 oder 4 Reihen auf einmal ab, schickst du deinem Ziel bei einfacher Stärke 1, 2 oder 4 Störreihen.">Battle</button>
-<button value="storm" data-tip="Wie Battle, zusätzlich gibt es 20 Extras für Angriff und Abwehr. Du startest mit einem Extra und lädst weitere durch gesetzte Steine und volle Reihen auf.">Power-ups</button>
+<button value="storm" data-tip="Wie Battle, dazu 20 Extras für Angriff und Abwehr. Alle 10 bis 15 Steine erscheint ein magischer Kern. Räume das markierte Quadrat ab, um ein Extra zu erhalten.">Power-ups</button>
 </div>
 <p id="description"></p>
 <h2 class="lc-heading">Spielziel</h2>
@@ -70,8 +70,7 @@
 <button data-key="hold" class="box" id="hold">Hold<canvas width="120" height="72"></canvas><kbd></kbd></button>
 <div id="effects"></div>
 </aside>
-<div id="center"><canvas id="field" width="360" height="720"></canvas><div id="banner"></div><div id="notice"></div>
-<div id="aim" hidden>Laser · Spalte antippen</div><div id="callout" hidden></div></div>
+<div id="center"><canvas id="field" width="360" height="720"></canvas><div id="banner"></div></div>
 <aside id="preview">
 <div class="box"><small>Vorschau</small><canvas id="next" width="120" height="360"></canvas></div>
 <button id="target" data-key="target"><small>Ziel</small><b class="player-name"></b><span id="cooldown"></span><kbd></kbd></button>
@@ -79,7 +78,11 @@
 <div class="rivals" id="east"></div>
 </div>
 <canvas id="trails" aria-hidden="true"></canvas>
-<div id="belt"><div id="slots"><button data-key="slot1"></button><button data-key="slot2"></button><button data-key="slot3"></button></div><progress id="charge" max="6" value="0"></progress></div>
+<div id="feedback" role="status">
+<span id="aim" hidden>Laser · Spalte antippen</span><strong id="callout" hidden></strong>
+<span id="notice" hidden></span><span id="coreHint" hidden></span>
+</div>
+<div id="belt"><div id="slots"><button data-key="slot1"></button><button data-key="slot2"></button><button data-key="slot3"></button></div></div>
 <div id="pad">
 <button data-key="left">←<kbd></kbd></button><button data-key="down">↓<kbd></kbd></button><button data-key="right">→<kbd></kbd></button>
 <button data-key="ccw">↶<kbd></kbd></button><button data-key="up">↷<kbd></kbd></button><button data-key="drop">Drop<kbd></kbd></button>
@@ -128,7 +131,7 @@
 <p>Bei Gleichstand entfällt der jeweilige Titel. Für „Pazifist“ zählen Spieler mit mindestens einer Eingabe und einem gesetzten Stein. Mindestens zwei müssen mitmachen und Angriffe müssen möglich sein. Ein Meteoritenschauer zählt als ein Angriff.</p>
 <p>„Dauerbrenner“ zählt die Zeit vom ersten bis zum letzten Abräumen derselben Combo. „Phönix“ zählt die gewonnene Höhe, sobald die obersten fünf Reihen wieder frei sind. „Fotofinish“ vergleicht Platz eins und zwei vor den Boni, wenn Punkte den Einzelsieg entscheiden.</p>
 </details>
-<h2>Power-ups</h2><p>Du startest mit einem Extra. Nach sechs Ladungen füllt sich ein freier Platz. Jeder Stein bringt eine Ladung, jede Reihe zwei weitere. Goldene Extras wirken bei dir, rote beim Ziel.</p>
+<h2>Power-ups</h2><p>Du startest mit drei leeren Plätzen. Alle 10 bis 15 Steine trägt ein Quadrat einen magischen Kern ✦. Räume seine Reihe ab oder zerstöre das Quadrat mit einem Extra. Jeder aufgelöste Kern füllt einen freien Platz. Ist das Inventar voll, verfällt die Belohnung. Goldene Extras wirken bei dir, rote beim Ziel.</p>
 <div id="items"></div>
 </dialog>
 <div id="error" hidden></div>

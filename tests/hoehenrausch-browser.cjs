@@ -25,7 +25,8 @@ async function run(){
   const url=log.match(/http:\/\/127\.0\.0\.1:\d+\//)[0],invite=url.replace('127.0.0.1','localhost')
   const {tower,delta,stable,charged}=await import('../app/public/hoehenrausch/rules.js')
   browser=await chromium.launch({channel:'chrome',headless:true})
-  const host=await browser.newPage({viewport:{width:1600,height:940}})
+  const mobile=mode==='pickups-mobile'
+  const host=await browser.newPage(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{viewport:{width:1600,height:940}})
   function watch(page,out){
     page.setDefaultTimeout(13000)
     page.on('pageerror',e=>errors.push(e.message+' '+e.stack))
@@ -74,6 +75,23 @@ async function run(){
     await h.locator('#level').selectOption('2')
     await h.locator('#add').click()
     await h.locator('#start:enabled').waitFor()
+    if(mode==='assist'){
+      for(const value of [0,2]){
+        await h.locator('#assist').selectOption(String(value))
+        await until(()=>state.settings.assist===value)
+      }
+    }
+    if(mode==='pickups'||mobile){
+      await h.locator('#course').fill('0000003')
+      await h.locator('#course').press('Tab')
+      await until(()=>state.course==='0000003')
+      await h.locator('#help').click()
+      const icons=h.locator('#legend img')
+      assert.equal(await icons.count(),10)
+      await icons.evaluateAll(list=>Promise.all(list.map(img=>img.decode())))
+      await snap(mobile?'legende-mobil':'legende')
+      await h.locator('#guide button').click()
+    }
     await snap('menue')
     if(mode==='rush'){
       await h.locator('#course').fill('0012345')
@@ -163,6 +181,13 @@ async function run(){
     await host.click('#keyDone')
     await h.locator('#tower').click()
   }
+  if(mode==='assist'){
+    await until(()=>state.players[0].assist===2)
+    await h.locator('#wind').waitFor()
+    assert.match(await h.locator('#wind').innerText(),/60 %/)
+    await snap('aufholhilfe')
+    return
+  }
   // Follow the permanent route using ordinary keyboard events.
   let held='',shot=false,second=false,split=false
   const zones=new Map([[26,'wald'],[60,'gipfel'],[108,'wolken'],[152,'orbit'],[175,'schiff']])
@@ -176,7 +201,20 @@ async function run(){
   while(state.phase==='running'){
     assert.deepEqual(errors,[])
     const p=state.players[0]
-    if(p.finish==null&&charged(p,state.tick)&&!p.armed)await host.keyboard.press('Space')
+    if(mode==='pickups'||mobile){
+      assert.ok(state.tick<1200,'Fangnetz nicht erreicht')
+      if(p.net){
+        await h.locator('#pickups .power').waitFor()
+        assert.match(await h.locator('#pickups .power').innerText(),/Fangnetz/)
+        assert.ok(p.uranium>0)
+        await sleep(270)
+        await snap(mobile?'aufnahme-mobil':'aufnahme')
+        await sleep(2200)
+        assert.equal(await h.locator('#pickups .power').count(),0)
+        return
+      }
+    }
+    if(mode!=='pickups'&&!mobile&&p.finish==null&&charged(p,state.tick)&&!p.armed)await host.keyboard.press('Space')
     if(p.cannon||p.stock)await host.keyboard.press('KeyE')
     if(mode==='session')for(const [height,name] of zones)if(p.y>=height){
       zones.delete(height)

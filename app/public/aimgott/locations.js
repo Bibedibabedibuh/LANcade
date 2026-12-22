@@ -5,7 +5,7 @@ import { office } from './office.js'
 
 // Distances in metres, heights measured up from the paving. Only the far
 // architecture recedes with each weapon. Floor and near props stay put.
-export function buildLocation(map,face,material){
+export function buildLocation(map,face,material,stage){
   const layers=[]
   const texture=(paint,w,h)=>material(Math.round(48*w),Math.round(48*h),paint,15)
   function wall(paint,x,z,w,h,base=0,angle=0,light=1,fixed=false){
@@ -30,7 +30,7 @@ export function buildLocation(map,face,material){
     wall(side,x-dir*w/2,z,d,h,base,-90*dir,dir>0?.76:.91,fixed)
     if(top)horizontal(top,w,d,base+h,x,z,fixed)
   }
-  const builders={wall,horizontal,block}
+  const builders={wall,horizontal,block,stage}
   let paving
   if(map==='campanile'||map==='mercato')paving=village(builders,map==='mercato')
   else if(map==='atrium')paving=office(builders)

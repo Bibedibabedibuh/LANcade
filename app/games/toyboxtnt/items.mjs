@@ -33,7 +33,6 @@ export function take(s,p,k){
     case 'full':p.range=4;break
     case 'kick':p.bombPass=false;p.kick=true;break
     case 'bombPass':p.kick=false;p.roll=false;p.bombPass=true;break
-    case 'roll':p.roll=true;p.bombPass=false;break
     case 'suit':p.shield=s.t+240;break
     case 'life':p.lives=Math.min(2,p.lives+1);break
     case 'refill':p.lives=2;break
@@ -81,7 +80,7 @@ export function protect(s,p){
   return true
 }
 export function kick(s,b,p){
-  if(!route(s,b.k,p.dir,1).length)return false
+  if(!p.kick||!route(s,b.k,p.dir,1).length)return false
   b.slide=p.dir;b.kicker=p.slot;b.step=s.t
   return true
 }

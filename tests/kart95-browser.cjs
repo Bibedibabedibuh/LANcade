@@ -1,0 +1,1037 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const {spawn}=require('node:child_process')
+const path=require('node:path')
+const {setTimeout:wait}=require('node:timers/promises')
+const ready=require('./ready-all.cjs')
+const exe=process.argv[2]&&path.resolve(process.argv[2])
+const packs=process.env.KART_FIXTURES==='1'
+const world=process.env.KART_WORLD,arena=process.env.KART_ARENA==='1'
+const fish=process.env.KART_FISH==='1'&&!arena
+const projectile=process.env.KART_PROJECTILE==='1'&&!fish&&!arena
+const feather=process.env.KART_FEATHER==='1'&&!fish&&!arena
+const star=process.env.KART_STAR==='1'&&arena
+const panels=star||feather||projectile||process.env.KART_PANELS==='1'&&!fish&&!arena
+const contact=process.env.KART_CONTACT==='1'&&!fish&&!panels&&!arena
+const duel=process.env.KART_DUEL==='1'&&contact
+const decisions=[new Map(),new Map()]
+const gp=process.env.KART_GP==='1'&&contact
+const bothBoost=gp&&process.env.KART_BOTH_BOOST==='1'
+const launch=process.env.KART_LAUNCH==='1'&&contact&&!gp
+const starts=[new Map(),new Map()]
+let countdown
+const observed=[new Map(),new Map()]
+const placed=[new Map(),new Map()]
+function watchPanel(page,i){
+  page.on('websocket',ws=>{
+    if(ws.url().endsWith('/socket/kart95'))ws.on('framereceived',({payload})=>{
+      const {state:s}=JSON.parse(payload)
+      if(bothBoost&&!i&&s?.phase==='running'&&s.tick<0)countdown={tick:s.tick,at:performance.now()}
+      if(duel&&s?.players[0]?.duelAge!=null)decisions[i].set(s.tick,s.players.map(
+        ({rank,duelAge,duelTime,finish,winnerDriver,x,y,camera})=>({rank,duelAge,duelTime,finish,winnerDriver,x,y,camera})))
+      if(contact&&s?.phase==='running'&&s.tick<=80)starts[i].set(s.tick,s.players.map(
+        ({revs,startReady,overrev,boost,v,force,x,y,driver,rank,gridRank,zone,dx,dy,coins})=>
+          ({revs,startReady,overrev,boost,v,force,x,y,driver,rank,gridRank,zone,dx,dy,coins})))
+      if(s?.tick>0){
+        if(feather){
+          const {x,y,v,dir,air,feather,hopZ,hopV,faceOffset,featherView,camera}=s.players[0]
+          placed[i].set(s.tick,{x,y,v,dir,air,feather,hopZ,hopV,faceOffset,featherView,camera})
+        }
+        if(star)placed[i].set(s.tick,s.players.map(({x,y,v,dir,dx,dy,star,starPalette,starView,shellSpin,hits})=>
+          ({x,y,v,dir,dx,dy,star,starPalette,starView,shellSpin,hits})))
+        if(projectile)placed[i].set(s.tick,s.objects.filter(o=>o.projectile))
+        if(contact)placed[i].set(s.tick,s.objects.filter(o=>o.placed).map(({kind,slot,x,y,vx,vy})=>({kind,slot,x,y,vx,vy})))
+        const {roll,shown,flash,item,hudItem}=s.players[0]
+        observed[i].set(s.tick,contact?s.players.map(({x,y,dx,dy,bump,coins,coinLoss,coinStart,coinLeft,camera})=>
+          ({x,y,dx,dy,bump,coins,coinLoss,coinStart,coinLeft,camera})):{available:s.available,roll,shown,flash,item,hudItem})
+      }
+    })
+  })
+}
+const guest=process.env.KART_DRIVER
+if(packs){
+  const {writeFixtures}=require('./kart95-fixture.mjs')
+  process.env.LANCADE_KART95_PACKS=path.resolve('out/kart95-test-'+process.pid)
+  writeFixtures(process.env.LANCADE_KART95_PACKS)
+}
+const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{cwd:path.resolve(__dirname,'..'),windowsHide:true})
+let browser,log='',state
+const errors=[]
+server.stdout.on('data',d=>log+=d)
+server.stderr.on('data',d=>errors.push(String(d)))
+server.on('error',e=>errors.push(e.message))
+async function until(fn){
+  for(let i=0;i<500;i++){
+    assert.deepEqual(errors,[])
+    if(fn())return fn()
+    await wait(25)
+  }
+  throw Error('Timeout '+fn+' '+log.slice(-300))
+}
+async function run(){
+  const url=await until(()=>log.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0])
+  browser=await chromium.launch({channel:'chrome',headless:true})
+  const host=await browser.newPage({viewport:{width:1280,height:800}})
+  const monitorAudio=()=>{
+    window.audioLog=[]
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      const sample=this.buffer.getChannelData(0)
+      const audible=sample.some(v=>Math.abs(v)>.001)
+      window.audioLog.push({duration:this.buffer.duration,loop:this.loop,end:this.loopEnd,offset:args[1]||0,audible})
+      return start.apply(this,args)
+    }
+  }
+  if(world)await host.addInitScript(monitorAudio)
+  if(panels||contact)watchPanel(host,0)
+  host.setDefaultTimeout(6000)
+  host.on('pageerror',err=>errors.push(err.stack))
+  const firstSchool=new Map(),secondSchool=new Map()
+  host.on('websocket',ws=>{
+    if(ws.url().endsWith('/socket/kart95'))ws.on('framereceived',({payload})=>{
+      const msg=JSON.parse(payload)
+      if(msg.type==='state')state=msg.state
+      if(fish&&state?.tick>0&&state.swimmers&&firstSchool.size<30)firstSchool.set(state.tick,state.swimmers)
+    })
+  })
+  const shot=async n=>host.screenshot({path:'shots/kart95-'+(guest?guest+'-':'')+(packs?'fixture-':world?world+(arena?'-arena-':'-'):'')+n+'.png'})
+  await host.goto(url)
+  await host.click('#profile')
+  await host.fill('#nick','Mika')
+  await host.click('#saveName')
+  const card=host.locator('[data-game=kart95].card')
+  assert.match(await card.locator('h3').textContent(),/SUPER KART ’95/)
+  await host.waitForFunction(()=>document.querySelector('#kart95Art').getContext('2d').getImageData(480,240,1,1).data[3])
+  await card.screenshot({path:'shots/kart95-card.png'})
+  await host.click('[data-game=kart95] .enter')
+  await until(()=>state)
+  const frame=host.frames()[1]
+  function watchFish(page,cache){
+    page.on('websocket',ws=>{
+      if(ws.url().endsWith('/socket/kart95'))ws.on('framereceived',({payload})=>{
+        const {state:s}=JSON.parse(payload)
+        if(s?.tick>0&&s.swimmers&&cache.size<30)cache.set(s.tick,s.swimmers)
+      })
+    })
+  }
+  if(world==='classic'){
+    // Look outwards from Rainbow Road's northern edge. Everything beyond
+    // that edge must be empty, even when zoomed out or turning.
+    const result=await frame.evaluate(async()=>{
+      const {tracks,course}=await import('./track.js')
+      const {view,artImage}=await import('./view.js')
+      const level=tracks.findIndex(t=>t.name==='Rainbow Road')
+      const el=document.createElement('canvas')
+      el.style.cssText='position:fixed;left:0;top:0;width:960px;height:540px;visibility:hidden'
+      document.body.append(el)
+      const road=course(level),draw=view(el,road,0)
+      await Promise.all([road.art.ground,road.art.background,road.art.turns,road.art.panelArt].filter(Boolean).map(url=>artImage(url).decode()))
+      const state={players:[],available:'',objects:[],tick:1}
+      const focus={x:120,y:-204,dir:-Math.PI/2,driver:0,turn:0,online:true}
+      const c=el.getContext('2d')
+      const counts=[]
+      for(const zoom of [0,.5,1]){
+        draw(state,focus,zoom,0)
+        const data=c.getImageData(0,110,el.width,36)
+        counts.push(new Set(new Uint32Array(data.data.buffer)).size)
+      }
+      state.players=[focus]
+      const samples=[]
+      for(let i=0;i<8;i++){
+        focus.dir+=.001
+        focus.turn+=.1
+        draw(state,focus,0,0)
+        samples.push(c.getImageData(255,131,30,17).data.join())
+      }
+      el.remove()
+      return [counts,new Set(samples).size]
+    })
+    assert.deepEqual(result,[[1,1,1],1])
+  }
+  if(process.env.KART_LIGHTNING==='1'){
+    const sprites=await frame.evaluate(async index=>{
+      const {course}=await import('./track.js')
+      const {artImage}=await import('./view.js')
+      const sheet=artImage(course(index,false,'race').art.crushArt)
+      await sheet.decode()
+      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+      canvas.width=32;canvas.height=128
+      ctx.drawImage(sheet,0,0)
+      const bytes=ctx.getImageData(0,0,32,128).data
+      const sizes=Array(8).fill(0),driver=[]
+      for(let j=0;j<bytes.length;j+=4){
+        if(!bytes[j+3])continue
+        sizes[j>>11]++
+        if(j<2048)driver.push([j>>2&31,j>>7,(bytes[j]>>3)<<11|(bytes[j+1]>>3)<<6|bytes[j+2]>>3])
+      }
+      return {sizes,driver}
+    },world==='classic'?0:24)
+    assert.ok(sprites.sizes.every(n=>n>0))
+    assert.equal(sprites.driver.length,98)
+    for(const [tick,x0,y0] of [[31,112,86],[43,112,85],[78,96,72],[146,122,84]]){
+      const raw=require('node:fs').readFileSync('out/kart95-snes/pairs/'+world+'-crush-'+tick+'.raw')
+      for(const [x,y,value] of sprites.driver){
+        const row=y0+y+(tick===78&&x>=16?1:0)
+        assert.equal(value,raw.readUInt16LE(8+2*(row*256+x+x0))&0xffdf,world+' pose '+tick+' '+x+','+y)
+      }
+    }
+    console.log('PASS crush art',world,sprites.sizes)
+    // Exercise the prediction path delivered by the built executable.
+    // The effect arrives in a host snapshot. The client must continue
+    // both the spin and the 28-step growth without further corrections.
+    const ref=JSON.parse(require('node:fs').readFileSync('out/kart95-snes/lightning-'+world+'.json'))
+    const records=ref.cases.find(c=>c.name==='still').frames.map(frame=>frame[0])
+    const check=await frame.evaluate(async({index,k})=>{
+      const {drive,course,lightningSize}=await import('./track.js')
+      const {turnUnit}=await import('./physics.js')
+      const road=course(index,false,'race'),dir=k[3]*turnUnit-Math.PI/2
+      const p={driver:0,profile:0,x:(k[0]-512)*.4,y:(k[1]-512)*.4,
+        v:0,dx:0,dy:0,force:k[12],dir,heading:dir,rack:0,held:0,online:true,
+        coins:k[8],air:0,mini:1088,lightning:true,shockPending:true,shellLoss:true,
+        spin:1,driftTurbo:false,side:0,s:0}
+      return Array.from({length:1125},()=>{
+        drive(p,0,road,1)
+        return [p.mini,p.coins,p.lean,p.force,p.shellWait||0,lightningSize(p.lightningView||0)]
+      })
+    },{index:world==='classic'?0:24,k:ref.frames.at(-1)[0]})
+    for(const [t,row] of check.entries()){
+      const k=records[t],size=t<3?0:records[t-3][31]&0x7fc0
+      assert.deepEqual(row,[k[26],k[8],k[27],k[12],k[32],size===64 ? .75 : size===128 ? .625 : 1])
+    }
+    console.log('PASS lightning prediction',world,check.length)
+  }
+  if(process.env.KART_BOO==='1'){
+    // Use the packaged renderer and decoded track images. Compare the
+    // stolen icon with the recorded 16 x 14 upper SNES item window.
+    const result=await frame.evaluate(async index=>{
+      const {course,stolenIcon,classicItems}=await import('./track.js')
+      const {artImage,itemSprite,mapView,view}=await import('./view.js')
+      const road=course(index,false,'race'),art=road.art
+      const el=document.createElement('canvas')
+      el.style.cssText='position:fixed;left:0;top:0;width:960px;height:540px;visibility:hidden'
+      document.body.append(el)
+      const draw=view(el,road,classicItems)
+      await Promise.all([art.ground,art.background,art.turns,art.drivers,art.sprites,art.lakitu,art.blockArt,art.panelArt,art.matchArt,art.projectileArt,art.fishArt,art.warningArt,art.lavaArt,art.stolenArt].filter(Boolean).map(url=>artImage(url).decode()))
+      const icon=document.createElement('canvas'),c=icon.getContext('2d')
+      icon.width=16;icon.height=14
+      c.fillStyle='#000';c.fillRect(0,0,16,14)
+      itemSprite(c,road,stolenIcon,0,0,16)
+      const raw=c.getImageData(0,0,16,14).data,words=[]
+      for(let i=0;i<raw.length;i+=4)words.push((raw[i]>>3)<<11|(raw[i+1]>>2)<<5|(raw[i+2]>>3))
+      const q=road.world(art.start[0]/8,art.start[1]/8)
+      const focus={...q,n:1,driver:0,dir:-Math.PI/2,turn:0,online:true}
+      const other={...focus,n:2,driver:4,x:focus.x-6,y:focus.y-2,name:'P2'}
+      const snap=(show,ghost)=>{
+        const players=show?[focus,{...other,ghost}]:[focus]
+        draw({players,available:'',objects:[],tick:1},focus,.5,0)
+        mapView(c,road,players,focus)
+        return [el.toDataURL(),icon.toDataURL()]
+      }
+      icon.width=350;icon.height=270
+      const empty=snap(false,0),hidden=snap(true,1022),fade=snap(true,126),visible=snap(true,0)
+      el.remove()
+      return {words,road:hidden[0]===empty[0]&&fade[0]!==empty[0]&&visible[0]!==fade[0],
+        map:hidden[1]===empty[1]&&visible[1]!==empty[1]&&fade[1]===visible[1]}
+    },world==='classic'?1:25)
+    const raw=require('node:fs').readFileSync('out/kart95-snes/pairs/'+world+'-boo-1-3.raw')
+    const expected=Array.from({length:224},(_,j)=>raw.readUInt16LE(8+2*((7+(j>>4))*256+152+(j&15))))
+    assert.deepEqual(result.words,expected)
+    assert.ok(result.road&&result.map,'Boo visibility on road and map')
+    console.log('PASS Boo icon and both visibility phases',world)
+  }
+  if(process.env.KART_CAMERA==='1'){
+    // Render the same five full ticks at 60 and 120 samples/s. Compare
+    // raw pixels at the common timestamps, including after a half-step.
+    const timings=await frame.evaluate(async()=>{
+      const {tracks,course,drive,GAS,LEFT,RIGHT,DRIFT}=await import('./track.js')
+      const {view,artImage}=await import('./view.js')
+      const {interpolateCamera}=await import('./camera.js')
+      const el=document.createElement('canvas'),result=[]
+      el.style.cssText='position:fixed;left:0;top:0;visibility:hidden'
+      document.body.append(el)
+      // Isolate readback so Chrome does not change rendering backends
+      // between runs in response to repeated getImageData on the game.
+      const copy=document.createElement('canvas'),c=copy.getContext('2d',{alpha:false,willReadFrequently:true})
+      copy.width=720;copy.height=270
+      for(const mirror of [false,true]){
+        const road=course(0,mirror,'trial'),draw=view(el,road,0)
+        const art=road.art
+        await Promise.all([art.ground,art.background,art.turns,art.drivers,art.sprites,art.lakitu,art.blockArt,art.panelArt,art.matchArt,art.projectileArt,art.fishArt,art.warningArt,art.lavaArt].filter(Boolean).map(url=>artImage(url).decode()))
+        const p={...road.world(art.start[0]/8,art.start[1]/8),profile:0,driver:0,dir:(mirror?1:-1)*Math.PI/2,
+          v:0,coins:0,online:true,air:0,spin:0,s:0,side:0,driftTurbo:false,mirror}
+        p.heading=p.dir
+        const states=[]
+        for(let i=1;i<=116;i++){
+          drive(p,GAS|(i<=94?0:(mirror?RIGHT:LEFT)|DRIFT),road,1)
+          if(i>=112)states.push({...p})
+        }
+        for(const [w,h] of [[800,600],[1280,720],[1920,1080],[2520,1080]])for(const zoom of [0,.5,1]){
+          el.style.width=w+'px';el.style.height=h+'px'
+          function paint(p,tick){
+            draw({players:[p],tick,available:'',objects:[]},p,zoom,tick*1000/60)
+            c.drawImage(el,0,0)
+            return new Uint32Array(c.getImageData(0,0,el.width,el.height).data.buffer)
+          }
+          function equal(a,b){return a.length===b.length&&a.every((n,i)=>n===b[i])}
+          const frames=states.map((p,i)=>paint(p,i+112))
+          let common=0,between=0,first
+          for(const [i,p] of states.entries()){
+            if(i){
+              const prev=states[i-1]
+              const half=paint({...prev,camera:interpolateCamera(prev.camera,p.camera,.5)},111.5+i)
+              if(!equal(half,frames[i-1])&&!equal(half,frames[i]))between++
+            }
+            const replay=paint(p,112+i)
+            if(equal(replay,frames[i]))common++
+            else if(!first){
+              const j=replay.findIndex((v,k)=>v!==frames[i][k])
+              first=[j%el.width,Math.floor(j/el.width),replay[j],frames[i][j],replay.filter((v,k)=>v!==frames[i][k]).length]
+            }
+          }
+          result.push([w,h,zoom,mirror,el.width,el.height,common,between,first])
+        }
+      }
+      el.remove()
+      return result
+    })
+    for(const row of timings){
+      const [w,h,zoom,mirror,width,height,common,between]=row
+      assert.equal(width,Math.round(270*w/h))
+      assert.equal(height,270)
+      assert.equal(common,5,JSON.stringify(row))
+      assert.equal(between,4,JSON.stringify(row))
+    }
+    assert.equal(timings.length,24)
+    console.log('PASS camera 60/120 Hz sample sequences',timings.length)
+  }
+  if(process.env.KART_RESCUE==='1'){
+    const levels=await frame.evaluate(async()=>{
+      const {tracks,course}=await import('./track.js')
+      const {view,artImage}=await import('./view.js')
+      const el=document.createElement('canvas')
+      el.style.cssText='position:fixed;left:0;top:0;width:960px;height:540px;visibility:hidden'
+      document.body.append(el)
+      const checked=[]
+      for(const [index,t] of tracks.entries()){
+        if(!t.blockArt)continue
+        await Promise.all([t.blockArt,t.ground,t.background,t.panelArt].filter(Boolean).map(url=>artImage(url).decode()))
+        for(const mirror of [false,true]){
+          const road=course(index,mirror),draw=view(el,road,0)
+          let i=0,point
+          for(;i<16384;i++){
+            point=road.world(i%128+.5,(i>>7)+.5)
+            if(road.surface(point.x,point.y)>=130)break
+          }
+          if(i===16384)throw Error('No breakable tile in '+t.name)
+          const state={players:[],available:'',objects:[],tick:1}
+          const focus={x:point.x-4,y:point.y,dir:0,turn:0,online:true}
+          const c=el.getContext('2d')
+          const samples=[]
+          for(let stage=0;stage<=4;stage++){
+            if(stage)road.breakBlock(i,stage)
+            draw(state,focus,.5,0)
+            samples.push(c.getImageData(190,156,100,98).data.join())
+          }
+          if(new Set(samples).size<4||samples[0]===samples[4])throw Error('Block display '+t.name+' '+mirror+' '+new Set(samples).size)
+          checked.push([t.name,mirror])
+        }
+      }
+      el.remove()
+      return checked
+    })
+    assert.equal(levels.length,22)
+    console.log('PASS rendered breakable tiles',levels.length)
+
+    await frame.selectOption('#mode','trial')
+    await until(()=>state.settings.mode==='trial')
+    await frame.click('#track')
+    await frame.locator('#stages button').nth(2).click()
+    await frame.click('#confirmTrack')
+    await until(()=>state.settings.track===2)
+    await frame.check('#automatic')
+    await ready(host)
+    await frame.click('#start')
+    const kart=()=>state.players[0]
+    await until(()=>kart().fall&&kart().rescue<245)
+    await shot('fall')
+    await until(()=>kart().rescue<152)
+    await shot('lakitu')
+    await until(()=>kart().rescue<54)
+    await shot('lower')
+    await until(()=>!kart().rescue&&kart().v>1)
+    const romGrid=await frame.evaluate(async()=>!!(await import('./track.js')).tracks[2].start)
+    if(romGrid){
+      assert.deepEqual(state.broken,[504,503])
+      assert.deepEqual(state.blockStages,[4,4])
+    }
+    else assert.equal(state.broken.length,1)
+    assert.ok(kart().shield)
+    console.log('PASS Ghost Valley fall and recovery')
+    return
+  }
+  if(world&&process.env.KART_AUDIO_CHECK==='1'){
+    const checked=await frame.evaluate(async id=>{
+      const {packs}=await import('./track.js')
+      const clips=packs.find(p=>p.id===id).audio
+      const ctx=new OfflineAudioContext(2,1,32000)
+      for(const [name,clip] of Object.entries(clips)){
+        const res=await fetch(clip.url)
+        const b=await ctx.decodeAudioData(await res.arrayBuffer())
+        if(!b.getChannelData(0).some(v=>Math.abs(v)>.001)||clip.loopEnd>b.duration)
+          throw Error('Invalid audio '+id+'/'+name)
+      }
+      return Object.keys(clips).length
+    },world)
+    assert.equal(checked,50)
+    console.log('Decoded',world,checked)
+  }
+  async function driveLap(mode){
+    const {parsePack}=await import('../app/games/kart95/packs.mjs')
+    const {setExpansions,course,LEFT,RIGHT,GAS,BRAKE}=await import('../app/public/kart95/track.js')
+    const {botKeys}=await import('../app/games/kart95/race.mjs')
+    const source=path.join(process.env.LANCADE_KART95_PACKS||'app/kart95-packs',world+'.kart95')
+    setExpansions([parsePack(require('node:fs').readFileSync(source,'utf8')).pack])
+    const road=course(0,false,mode)
+    let last=-1,mask=0
+    const kart=()=>state.players[0]
+    const press=async keys=>{
+      for(const [key,flag] of [['w',GAS],['s',BRAKE],['a',LEFT],['d',RIGHT]]){
+        if((mask^keys)&flag)await host.keyboard[keys&flag?'down':'up'](key)
+      }
+      mask=keys
+    }
+    const timeout=Date.now()+65000
+    while(kart().finish==null&&Date.now()<timeout){
+      if(state.tick!==last){
+        const p=kart()
+        await press(botKeys({...p,bot:2,n:2},{road,tick:state.tick,settings:state.settings}))
+        last=state.tick
+      }
+      await wait(6)
+    }
+    assert.ok(kart().finish,'finish line not reached '+JSON.stringify(kart()))
+    const time=kart().finish
+    await press(GAS|RIGHT)
+    return {kart,time,press}
+  }
+  if(world&&process.env.KART_RUNOUT==='1'){
+    // One real time trial. Steer from received snapshots through the
+    // browser's normal keyboard input, including a held key after the line.
+    const {clockText}=await import('../app/public/kart95/track.js')
+    await frame.selectOption('#mode','trial')
+    await until(()=>state.settings.mode==='trial')
+    await frame.selectOption('#cc','1')
+    await frame.selectOption('#laps','1')
+    await frame.click('#track')
+    await frame.selectOption('#pack',world)
+    await frame.locator('#stages button').first().click()
+    await frame.click('#confirmTrack')
+    await until(()=>state.settings.track===(world==='classic'?0:24)&&state.settings.laps===1)
+    await frame.uncheck('#automatic')
+    await ready(host)
+    await frame.click('#start')
+    await until(()=>state.phase==='running'&&state.tick>=-2)
+    const {kart,time,press}=await driveLap('trial')
+    await until(()=>kart().finishAge>=90)
+    await shot('finish-flag')
+    await until(()=>kart().finishAge>=330)
+    await shot('finish-table')
+    const played=await frame.evaluate(()=>window.audioLog.filter(e=>e.audible&&!e.loop).map(e=>e.duration))
+    const duration=world==='classic'?4.405:3.793
+    assert.equal(played.filter(d=>Math.abs(d-duration)<.02).length,1,JSON.stringify(played))
+    assert.equal(state.phase,'running')
+    assert.equal(await frame.locator('#watch').isVisible(),false)
+    await press(0)
+    await until(()=>state.phase==='finished')
+    assert.equal(kart().finishAge,390)
+    assert.equal(kart().finish,time)
+    assert.equal(clockText(kart().splits[0]),clockText(time))
+    await frame.click('#skipReport')
+    if(state.report.awards.length)await frame.click('#finishReport')
+    await frame.click('#details')
+    assert.equal(await frame.locator('#statistics table:last-child tbody td:last-child').textContent(),clockText(time))
+    await frame.click('#statistics form button')
+    await frame.click('#reportBack')
+    await until(()=>state.phase==='lobby')
+    assert.deepEqual(errors,[])
+    console.log('PASS time trial, flag, splits, final time, lobby',world,clockText(time))
+    return
+  }
+  await frame.click('#driver')
+  const mario=frame.locator('#grid [data-driver="0"] canvas')
+  const pose=()=>mario.evaluate(c=>c.toDataURL())
+  await frame.waitForFunction(()=>document.querySelector('#grid canvas').getContext('2d').getImageData(0,0,44,40).data.some(v=>v))
+  await wait(350)
+  const front=await pose()
+  await frame.locator('#grid [data-driver="1"]').focus()
+  await wait(350)
+  if(!packs)assert.notEqual(await pose(),front)
+  await frame.locator('#grid [data-driver="0"]').click()
+  await wait(350)
+  assert.equal(await pose(),front)
+  if(packs)assert.equal(await frame.locator('#grid > button').count(),8)
+  await frame.locator('#grid button').nth(7).click()
+  const checkGarage=async()=>{
+    const result=await frame.waitForFunction(()=>{
+      const grid=document.querySelector('#grid')
+      const bounds=grid.getBoundingClientRect()
+      const visible=[...grid.querySelectorAll('canvas')].filter(c=>{
+        const rect=c.getBoundingClientRect()
+        return rect.top>=bounds.top-1&&rect.bottom<=bounds.bottom+1
+      })
+      const pixels=visible.length&&visible.every(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v))
+      return pixels&&{count:visible.length,animation:getComputedStyle(visible[0]).animationName,pixels}
+    })
+    return result.jsonValue()
+  }
+  assert.deepEqual(await checkGarage(),{count:8,animation:'kartSky',pixels:true})
+  if(guest){
+  await frame.click('#nextDrivers')
+  assert.match(await frame.textContent('#driverPage'),/^2 /)
+  await shot('second')
+  assert.equal((await checkGarage()).count,8)
+  await frame.click('#prevDrivers')
+  }
+  await frame.locator('#grid button').nth(7).click()
+  await shot('drivers')
+  await frame.click('#confirmDriver')
+  await until(()=>state.players[0].driver===7)
+  await frame.selectOption('#cc','3')
+  await frame.selectOption('#mode','cup')
+  await frame.check('#mirror')
+  await frame.click('#track')
+  await frame.locator('#cupList button').nth(1).click()
+  await shot('cups')
+  await frame.click('#confirmTrack')
+  await until(()=>state.settings.track===5&&state.settings.cc===3)
+  await frame.selectOption('#mode',arena?'arena':'race')
+  await until(()=>state.settings.mode===(arena?'arena':'race'))
+  await frame.click('#track')
+  assert.deepEqual(await frame.locator('#pack option').allTextContents(),['Classic','Horizons'])
+  if(world){
+    await frame.selectOption('#pack',world)
+    assert.equal(await frame.locator('#stages button').count(),arena?4:5)
+    if(fish)await frame.locator('#cupList button').nth(2).click()
+    await frame.locator('#stages button').nth(panels||fish&&world==='horizons'?1:0).click()
+    await wait(300)
+    await shot('packs')
+  }else if(packs){
+    await frame.selectOption('#pack','classic')
+    assert.equal(await frame.locator('#cupList button').count(),4)
+    await frame.selectOption('#pack','horizons')
+    await frame.locator('#cupList button').last().click()
+    assert.equal(await frame.locator('#stages button').count(),5)
+    await frame.locator('#stages button').last().click()
+    await shot('packs')
+  }else await frame.locator('#cupList button').first().click()
+  await frame.click('#confirmTrack')
+  await until(()=>state.settings.track===(world?(world==='classic'?0:24)+(star?21:panels?1:arena?20:fish?world==='classic'?10:11:0):packs?39:0))
+  if(guest){
+    await frame.click('#driver')
+    await frame.locator('#grid > button[data-driver="21"]').waitFor()
+    const catalog=guest==='catalog'||guest==='baby'
+    if(catalog)await frame.locator('#grid > button[data-driver="42"]').waitFor()
+    assert.ok([14,41].includes(await frame.locator('#grid > button').count()))
+    const sprites=await frame.evaluate(async()=>{
+      const {drawGuest}=await import('./view.js')
+      const c=document.createElement('canvas').getContext('2d')
+      const seen=new Set()
+      for(let row=0;row<7;row++)for(let turn=0;turn<20;turn++){
+        c.clearRect(0,0,32,32)
+        drawGuest(c,16+Math.min(row,5),row===6?'ken':undefined,turn,0,0,32)
+        const colors=new Uint32Array(c.getImageData(0,0,32,32).data.buffer)
+        if(colors.filter(n=>n!==0).length<120)throw Error('Missing kart '+row+' / '+turn)
+        if(row===1&&colors.filter(n=>n===0xff000000).length<20)throw Error('Kirby outline '+turn)
+        if(turn===10)seen.add(c.canvas.toDataURL())
+      }
+      return seen.size
+    })
+    assert.equal(sprites,7)
+    for(const [j,label] of ['Bomberman','Kirby','M. Bison','Blanka','Chun-Li','Ryu'].entries()){
+      await frame.locator('#grid [data-driver="'+(16+j)+'"]').click()
+      assert.equal(await frame.textContent('#driverName'),label)
+    }
+    await frame.click('[data-skin=ken]')
+    assert.equal(await frame.textContent('#driverName'),'Ken')
+    await frame.click('#confirmDriver')
+    await until(()=>state.players[0].skin==='ken')
+    await frame.click('#driver')
+    assert.equal(await frame.textContent('#driverName'),'Ken')
+    await shot('ken')
+    if(guest==='ken'){
+      await host.setViewportSize({width:390,height:844})
+      await wait(250)
+      await shot('mobile')
+      assert.ok(await frame.locator('#garage').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await host.setViewportSize({width:1280,height:800})
+    }
+    await frame.locator('[data-skin=""]').click()
+    assert.equal(await frame.textContent('#driverName'),'Ryu')
+    await frame.click('[data-cmd=close]:visible')
+    await frame.click('#driver')
+    assert.equal(await frame.textContent('#driverName'),'Ken')
+    if(guest==='kirby')await frame.locator('#grid [data-driver="17"]').click()
+    if(catalog){
+      const count=await frame.evaluate(async()=>{
+        const {catalogRows}=await import('./track.js')
+        const {drawGuest}=await import('./view.js')
+        const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+        const fronts=new Set()
+        for(const [id,skin,code] of catalogRows)for(let f=0;f<20;f++){
+          c.clearRect(0,0,40,40)
+          drawGuest(c,id,skin,f,4,8,32)
+          const pixels=new Uint32Array(c.getImageData(0,0,40,40).data.buffer)
+          if(pixels.filter(v=>v).length<120||pixels[0]||!pixels.slice(-120).some(v=>v))throw Error(code+' / '+f)
+          if(f===10)fronts.add(c.canvas.toDataURL())
+        }
+        return fronts.size
+      })
+      assert.equal(count,39)
+      for(const driver of [8,9,10,11,12,13,15]){
+        await frame.click('#grid [data-driver="'+driver+'"]')
+        assert.equal(await frame.isHidden('#skins'),true)
+      }
+      for(const [id,skin,label] of [[0,'fire','Feuer-Mario'],[0,'hammer','Hammer-Mario'],[0,'metal','Metallmario'],
+        [4,'fire','Feuer-Luigi'],[3,'aqua','Aqua-Koopa'],[3,'wings','Parakoopa'],[5,'red','Yoshi · Rot'],[5,'blue','Yoshi · Blau'],
+        [5,'yellow','Yoshi · Gelb'],[41,'','Baby Luigi'],[42,'','Baby Mario'],[25,'','Samus · Blau'],
+        [25,'red','Samus · Rot'],[25,'helmet','Samus · Helm']]){
+        await frame.click('#grid [data-driver="'+id+'"]')
+        if(skin)await frame.click('#skins [data-skin="'+skin+'"]')
+        assert.equal(await frame.textContent('#driverName'),label)
+        if(skin==='yellow')await shot('yoshi')
+      }
+      await host.setViewportSize({width:390,height:844})
+      await wait(250)
+      await shot('mobile')
+      assert.ok(await frame.locator('#garage').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await host.setViewportSize({width:1280,height:800})
+      if(guest==='baby')await frame.click('#grid [data-driver="42"]')
+    }
+    await shot('guest')
+    await frame.click('#confirmDriver')
+    const [driver,skin]=({catalog:[25,'helmet'],baby:[42],kirby:[17]})[guest]||[21,'ken']
+    await until(()=>state.players[0].driver===driver)
+    assert.equal(state.players[0].skin,skin)
+  }else if(world){
+    await frame.click('#driver')
+    await wait(350)
+    await shot('drivers')
+    await frame.click('#confirmDriver')
+  }
+  if(world){
+    const second=await browser.newPage({viewport:{width:1280,height:800}})
+    if(star||contact)await second.addInitScript(monitorAudio)
+    if(panels||contact)watchPanel(second,1)
+    if(fish)watchFish(second,secondSchool)
+    second.setDefaultTimeout(6000)
+    second.on('pageerror',err=>errors.push(err.stack))
+    await second.goto(url.replace('127.0.0.1','localhost'))
+    await second.fill('#nick','Alex')
+    await second.click('#saveName')
+    await second.click('[data-game=kart95] .enter')
+    await until(()=>state.players.length===2)
+    const other=second.frames()[1]
+    if(panels||contact){
+      await other.click('#driver')
+      await other.click('#grid [data-driver="4"]')
+      await other.click('#confirmDriver')
+      await until(()=>state.players[1].driver===4)
+      await frame.click('#driver')
+      await frame.click('#grid [data-driver="0"]')
+      await frame.click('#confirmDriver')
+      await frame.selectOption('#cc','1')
+      await frame.check('#automatic')
+      if(projectile||feather||star){
+        await frame.click('#items')
+        await frame.click('#none')
+        await until(()=>state.settings.enabled===0)
+        const slot=star?18:feather?17:2
+        await frame.locator('#tiles button').nth(slot).click()
+        await until(()=>state.settings.enabled===(1<<slot))
+        await frame.click('#done')
+      }
+      if(contact){
+        await other.check('#automatic')
+        await frame.uncheck('#mirror')
+        await until(()=>!state.settings.mirror)
+      }
+      if(duel){
+        await frame.selectOption('#laps','1')
+        await frame.uncheck('#automatic')
+        await other.uncheck('#automatic')
+        await until(()=>state.settings.laps===1)
+      }
+      await until(()=>state.players[0].driver===0&&state.settings.cc===1)
+      if(gp){
+        await frame.selectOption('#mode','cup')
+        await until(()=>state.settings.mode==='cup')
+        for(let i=3;i<=8;i++){
+          await frame.click('#add')
+          await until(()=>state.players.length===i)
+        }
+        assert.deepEqual(state.players.map(p=>p.driver),[0,4,7,6,1,3,2,5])
+        assert.equal(state.settings.track,world==='classic'?0:24)
+      }
+      await ready(browser)
+      await host.bringToFront()
+      await frame.click('#start')
+      if(duel){
+        const {clockText}=await import('../app/public/kart95/track.js')
+        await until(()=>state.phase==='running'&&state.tick>=-2)
+        const {kart,time,press}=await driveLap('race')
+        await until(()=>kart().duelAge>=95)
+        await shot('duel-win')
+        await second.screenshot({path:'shots/kart95-'+world+'-duel-loss.png'})
+        await press(0)
+        for(const [i,client] of [frame,other].entries()){
+          assert.equal(await client.locator('#watch').isVisible(),false)
+          assert.equal(await client.locator('#slot').isVisible(),false)
+          assert.equal(await client.locator('#rank').textContent(),(i+1)+' / 2')
+          assert.ok((await client.locator('#timing').textContent()).includes(clockText(time)))
+        }
+        await until(()=>state.phase==='finished')
+        assert.deepEqual(state.players.map(p=>[p.rank,p.duelAge,p.duelTime,p.finish]),[[1,390,time,time],[2,390,time,null]])
+        for(const client of [frame,other]){
+          const played=await client.evaluate(()=>window.audioLog.filter(e=>e.audible&&!e.loop).map(e=>e.duration))
+          assert.equal(played.filter(d=>Math.abs(d-10.842)<.02).length,1,JSON.stringify(played))
+        }
+        const shared=[...decisions[0].keys()].filter(t=>decisions[1].has(t))
+        assert.ok(shared.length>30)
+        for(const t of shared)assert.deepEqual(decisions[0].get(t),decisions[1].get(t))
+        await frame.click('#skipReport')
+        if(state.report.awards.length)await frame.click('#finishReport')
+        await frame.click('#details')
+        assert.deepEqual(await frame.locator('#statistics table:last-child tbody td:last-child').allTextContents(),[clockText(time),'–'])
+        await frame.click('#statistics form button')
+        await frame.click('#reportBack')
+        await until(()=>state.phase==='lobby')
+        assert.deepEqual(errors,[])
+        console.log('PASS two-client finish',world,clockText(time),shared.length,'paired snapshots and audio')
+        return
+      }
+      if(contact){
+        if(launch){
+          await until(()=>state.phase==='running')
+          await host.keyboard.down('w')
+        }
+        if(gp){
+          await until(()=>state.phase==='running'&&state.tick>=-215)
+          assert.equal(await frame.locator('#lights').textContent(),'Startampel')
+          assert.equal(await frame.locator('#signal').textContent(),'')
+          await shot('signal')
+        }
+        if(bothBoost){
+          // Aim inside the -128..-121 window. A 49 ms broadcast followed
+          // by a polling delay can otherwise miss either end of it.
+          await until(()=>countdown?.tick>=-148)
+          const target=countdown.at+(-126-countdown.tick)*1000/60
+          await wait(Math.max(0,target-performance.now()))
+          await Promise.all([host.keyboard.down('w'),second.keyboard.down('w')])
+        }
+        await until(()=>state.phase==='running'&&state.tick>=86)
+        for(const client of [frame,other]){
+          const played=await client.evaluate(()=>window.audioLog.filter(e=>e.audible&&!e.loop).map(e=>e.duration))
+          const duration=gp?6.835:3.294
+          assert.equal(played.filter(d=>Math.abs(d-duration)<.02).length,1,JSON.stringify(played))
+        }
+        const shared=[...starts[0].keys()].filter(t=>starts[1].has(t))
+        for(const t of shared)assert.deepEqual(starts[0].get(t),starts[1].get(t))
+        const during=shared.filter(t=>t>=0&&t<37)
+        assert.ok(during.length>=3&&shared.some(t=>t< -60))
+        if(bothBoost){
+          await Promise.all([host.keyboard.up('w'),second.keyboard.up('w')])
+          const revs=shared.filter(t=>t<0&&t>=-140).map(t=>[t,...starts[0].get(t).slice(0,2).map(p=>p.revs)])
+          const first=revs.find(([t,a,b])=>a>256||b>256)
+          console.log('GP throttle',world,first,revs.at(-1))
+          assert.ok(during.some(t=>starts[0].get(t).slice(0,2).every(p=>p.boost>0)),JSON.stringify(revs))
+          assert.ok(shared.some(t=>t>=24&&t<30&&starts[0].get(t).slice(0,2).every(p=>p.coins===4)))
+        }else assert.ok(during.every(t=>starts[0].get(t).every(p=>!p.boost)))
+        if(gp){
+          const data=JSON.parse(require('node:fs').readFileSync('out/kart95-snes/gp-pair-'+world+'.json','utf8'))
+          const run=data.runs.find(r=>r.driver===0&&r.cc===1&&r.name===(bothBoost?'4-both':'4-zero'))
+          const samples=shared.filter(t=>t>=0&&t<80)
+          assert.ok(samples.length>=10&&samples.some(t=>t>70))
+          let max=0
+          for(const t of samples){
+            const field=starts[0].get(t)
+            assert.deepEqual(field.map(p=>p.driver),[0,4,7,6,1,3,2,5])
+            assert.deepEqual(field.map(p=>p.gridRank),[8,7,6,5,4,3,2,1])
+            assert.deepEqual(field.map(p=>p.rank),run.rank[t].map(v=>v[0]))
+            for(const [i,[x,y]] of [...run.frames[t-data.first],...run.rivals[t]].entries()){
+              const p=field[i],e=Math.hypot(p.x/.4+512-x,p.y/.4+512-y)
+              // Broadcast rounds each world coordinate to 0.0001.
+              // Recover the 1/256 map-pixel grid from the wire value.
+              const map=v=>Math.round((v/.4+512)*256)/256
+              if(i<2||!bothBoost){
+                assert.deepEqual([map(p.x),map(p.y)],[x,y],JSON.stringify({t,i,e}))
+              }
+              if(i<2){
+                const record=run.frames[t-data.first][i]
+                assert.equal(p.coins,record[15])
+                assert.equal(p.boost,record[13]===16?record[14]:0)
+                assert.ok(Math.abs(p.v-record[2]*26/912)<.000051)
+              }
+              max=Math.max(max,e)
+            }
+          }
+          const tolerance=bothBoost?(world==='classic'?1:1.975):0
+          assert.ok(max<=tolerance+Math.SQRT2*.00005/.4+1e-8)
+          await shot(bothBoost?'gp-boost':'gp')
+          assert.deepEqual(errors,[])
+          console.log('PASS synchronized GP field',world,shared.length,'ROM samples',samples.length,'max deviation',max)
+          return
+        }
+        if(launch){
+          await host.keyboard.up('w')
+          assert.ok(shared.some(t=>t<0&&starts[0].get(t)[0].overrev))
+          assert.ok(during.every(t=>{
+            const [a,b]=starts[0].get(t)
+            return a.overrev&&a.force===.75&&!b.overrev&&(t===0||b.v>a.v)
+          }))
+          assert.ok(shared.some(t=>t>38&&!starts[0].get(t)[0].overrev))
+          assert.deepEqual(errors,[])
+          console.log('PASS synchronized early and automatic starts',world,shared.length)
+          return
+        }
+        assert.ok(during.every(t=>starts[0].get(t).every(p=>!p.overrev)))
+        await Promise.all([host.keyboard.down('d'),second.keyboard.down('a')])
+        await until(()=>state.players.every(p=>p.coinLoss>0))
+        await Promise.all([host.keyboard.up('d'),second.keyboard.up('a')])
+        await until(()=>state.players[0].coinLoss<39)
+        await shot('collision')
+        await until(()=>state.players.every(p=>!p.coinLoss))
+        const common=[...observed[0].keys()].filter(t=>observed[1].has(t))
+        for(const tick of common)assert.deepEqual(observed[0].get(tick),observed[1].get(tick))
+        const frames=common.map(t=>observed[0].get(t))
+        for(const tick of common)assert.deepEqual(placed[0].get(tick),placed[1].get(tick))
+        const objects=common.map(t=>placed[0].get(t))
+        assert.ok(objects.every(os=>os.length===(world==='classic'?1:2)&&os.every(o=>o.kind===3)))
+        assert.ok(new Set(objects.map(os=>os[0].x+','+os[0].y)).size>10)
+        assert.ok(frames.every(ps=>ps.every(p=>p.camera?.length>=4&&p.camera.every(Number.isFinite))))
+        assert.ok(frames.some(ps=>ps.every(p=>p.bump>0)))
+        assert.ok(frames.some(ps=>ps.every(p=>p.coins===2&&p.coinLoss>0)))
+        assert.ok(frames.some(ps=>ps.every(p=>p.coins===2&&!p.coinLoss)))
+        assert.deepEqual(errors,[])
+        console.log('PASS synchronized contact, coin arc and recovery',world,common.length)
+        return
+      }
+      if(star){
+        await until(()=>state.phase==='running'&&state.players[0].item===19)
+        await host.keyboard.press('e')
+        await until(()=>state.players[0].star>0)
+        await shot('star')
+        await until(()=>state.players[0].hits===1&&state.players[1].shellSpin)
+        await until(()=>state.tick-state.starMusic?.tick>=85)
+        // The listener who did not pick up the star unmutes midway.
+        await other.click('#sound')
+        assert.equal(await other.textContent('#sound'),'Ton aus')
+        await other.click('#sound')
+        assert.equal(await other.textContent('#sound'),'Ton an')
+        await until(()=>!state.players[0].star)
+        await until(()=>[...placed[0].keys()].some(t=>placed[0].get(t)[0].star===0&&placed[1].has(t)))
+        const common=[...placed[0].keys()].filter(t=>placed[1].has(t)&&placed[0].get(t)[0].star!=null)
+        for(const t of common)assert.deepEqual(placed[0].get(t),placed[1].get(t))
+        const frames=common.map(t=>placed[0].get(t))
+        assert.ok(frames.some(([a,b])=>a.star&&a.hits===1&&b.shellSpin))
+        assert.ok(frames.some(([a,b])=>!a.star&&a.hits===1&&!b.shellSpin))
+        assert.equal(new Set(frames.filter(([p])=>p.star).map(([p])=>p.starPalette)).size,8)
+        assert.deepEqual(errors,[])
+        for(const view of [frame,other]){
+          const changes=await view.evaluate(async id=>{
+            const {packs}=await import('./track.js')
+            const {arena,star}=packs.find(p=>p.id===id).audio
+            return window.audioLog.filter(c=>c.loop&&c.audible&&[arena.loopEnd,star.loopEnd].includes(c.end))
+              .map(c=>[c.end===arena.loopEnd?'arena':'star',c.offset])
+          },world)
+          console.log('Music',world,JSON.stringify(changes))
+          assert.deepEqual(changes.map(c=>c[0]),view===frame?['arena','star','arena']:['arena','star','star','arena'])
+          assert.ok(changes[1][1]<.3)
+          if(view===other)assert.ok(changes[2][1]>=1.2)
+          assert.ok(changes.at(-1)[1]<.3)
+        }
+        console.log('PASS synchronized star, ram, spin and expiry',world,common.length)
+        return
+      }
+      if(feather){
+        await until(()=>state.phase==='running'&&state.players[0].item===18)
+        await host.keyboard.press('e')
+        await until(()=>state.players[0].hopZ>3000)
+        await shot('feather')
+        await until(()=>!state.players[0].air&&!state.players[0].featherView)
+        const common=[...placed[0].keys()].filter(t=>placed[1].has(t)&&placed[0].get(t).feather!=null)
+        const frames=common.map(t=>placed[0].get(t))
+        for(const t of common)assert.deepEqual(placed[0].get(t),placed[1].get(t))
+        assert.ok(frames.some(f=>f.hopV>0&&f.air===f.feather))
+        assert.ok(frames.some(f=>f.hopZ>3900&&f.featherView?.[0]>50&&f.faceOffset))
+        assert.ok(frames.some(f=>f.hopV<0&&f.air===f.feather))
+        assert.ok(frames.some(f=>!f.air&&!f.hopZ&&!f.hopV))
+        assert.deepEqual(errors,[])
+        console.log('PASS synchronized feather and landing',world,common.length)
+        return
+      }
+      if(projectile){
+        await until(()=>state.phase==='running'&&state.players[0].item===3)
+        await host.keyboard.down('e')
+        await until(()=>state.players[0].trailing)
+        await host.keyboard.up('e')
+        await until(()=>state.objects.some(o=>o.projectile&&o.age>=8))
+        await shot('projectile')
+        const common=()=>[...placed[0].keys()].filter(t=>placed[0].get(t).length&&placed[1].has(t))
+        await until(()=>common().length>=5)
+        for(const tick of common())assert.deepEqual(placed[0].get(tick),placed[1].get(tick))
+        const shots=common().map(t=>placed[0].get(t)[0])
+        assert.ok(shots.every(o=>o.kind===3&&o.owner===1&&Number.isFinite(o.viewY)))
+        assert.ok(new Set(shots.map(o=>o.py)).size>=4)
+        assert.deepEqual(errors,[])
+        console.log('PASS synchronized green shell',world,common().length)
+        return
+      }
+      await until(()=>state.phase==='running'&&state.players[0].pending)
+      await shot('roulette')
+      await until(()=>state.players[0].item)
+      await shot('panel')
+      await until(()=>[...observed[0].keys()].some(t=>observed[1].has(t)&&observed[0].get(t).item))
+      const common=[...observed[0].keys()].filter(t=>observed[1].has(t))
+      const samples=common.map(t=>observed[0].get(t))
+      for(const tick of common)assert.deepEqual(observed[0].get(tick),observed[1].get(tick))
+      assert.ok(samples.some(a=>a.roll>0&&a.shown&&a.hudItem))
+      assert.ok(samples.some(a=>a.flash>0&&a.shown))
+      assert.ok(samples.some(a=>a.item&&a.item===a.hudItem&&a.available.includes('0')))
+      assert.ok(await frame.locator('#power').evaluate(el=>el.getContext('2d').getImageData(0,0,20,20).data.some(v=>v)))
+      assert.deepEqual(errors,[])
+      console.log('PASS synchronized panel, roulette, flash and ready item',world,common.length)
+      return
+    }
+    await other.click('#driver')
+    await frame.click('#driver')
+    const yoshi='#grid [data-driver="5"]'
+    await frame.click(yoshi)
+    await other.click(yoshi)
+    await other.click('#confirmDriver')
+    await frame.waitForSelector(yoshi+':disabled')
+    assert.equal(await frame.isDisabled('#confirmDriver'),true)
+    assert.match(await frame.textContent('#driverName'),/Alex/)
+    await shot('taken')
+    await other.click('#driver')
+    await other.click('#grid [data-driver="1"]')
+    await other.click('#confirmDriver')
+    await frame.waitForSelector(yoshi+':enabled')
+    assert.equal(await frame.isDisabled('#confirmDriver'),false)
+    await frame.click('#garage [data-cmd=close]')
+  }
+  await frame.click('#fill')
+  await until(()=>state.players.length===state.max)
+  assert.equal(state.max,packs?8:12)
+  assert.equal(new Set(state.players.map(p=>p.driver)).size,state.max)
+  await frame.check('#mirror')
+  await until(()=>state.settings.mirror)
+  if(!arena)await frame.selectOption('#laps','1')
+  await frame.click('#items')
+  if(guest){
+    await frame.locator('#itemCredit').waitFor()
+    await shot('smw')
+  }
+  const snes=state.settings.enabled
+  assert.equal(await frame.textContent('#active'),'9 / 22')
+  await frame.click('#all')
+  await until(()=>state.settings.enabled===2**22-1)
+  await frame.click('#classicItems')
+  await until(()=>state.settings.enabled===snes)
+  await frame.click('#none')
+  await until(()=>state.settings.enabled===0)
+  await frame.locator('#tiles button').nth(6).click()
+  await until(()=>state.settings.enabled===64)
+  await shot('items')
+  await frame.click('#done')
+  await ready(browser)
+  await shot('setup')
+  await frame.click('#start')
+  await until(()=>state.phase==='running')
+  await shot('start')
+  await host.keyboard.down('w')
+  await until(()=>state.players[0].v>14)
+  if(fish){
+    await until(()=>[...firstSchool.keys()].filter(k=>secondSchool.has(k)).length>=2)
+    const shared=[...firstSchool.keys()].filter(k=>secondSchool.has(k))
+    for(const k of shared)assert.deepEqual(firstSchool.get(k),secondSchool.get(k))
+    assert.notDeepEqual(firstSchool.get(shared[0]),firstSchool.get(shared.at(-1)))
+    assert.ok(Object.values(state.swimmers).every(group=>group.length===4))
+    console.log('PASS synchronized fish',world,shared.length)
+  }
+  await shot('race')
+  if(world){
+    const {clips,menu,theme}=await frame.evaluate(async index=>{
+      const {packs,tracks,cupFor}=await import('./track.js')
+      const bank=packs.find(pack=>pack.id===cupFor(index).pack).audio
+      return {clips:window.audioLog,menu:bank.menu.loopEnd,theme:bank[tracks[index].music].loopEnd}
+    },state.settings.track)
+    assert.ok(clips.some(c=>c.loop&&c.end===menu&&c.audible),'menu audio')
+    assert.ok(clips.some(c=>c.loop&&c.end===theme&&c.audible),'track audio')
+    assert.ok(clips.some(c=>c.loop&&c.duration<2&&c.audible),'engine audio')
+    assert.ok(clips.some(c=>!c.loop&&c.audible),'sound effect')
+    assert.ok(clips.every(c=>c.end<=c.duration))
+    console.log('Audio',world,clips.map(c=>c.duration.toFixed(2)).join(','))
+    await frame.click('#sound')
+    assert.equal(await frame.textContent('#sound'),'Ton aus')
+    await frame.click('#sound')
+  }
+  if(packs){
+    const color=await frame.locator('#screen').evaluate(el=>Array.from(el.getContext('2d').getImageData(7,220,1,1).data))
+    assert.deepEqual(color,[93,125,133,255])
+  }
+  const wheel=deltaY=>frame.locator('#screen').dispatchEvent('wheel',{deltaY})
+  assert.equal(await frame.textContent('#camera'),'SNES')
+  for(let i=0;i<6;i++)await wheel(-100)
+  assert.equal(await frame.textContent('#camera'),'Nah')
+  await wheel(100)
+  assert.equal(await frame.textContent('#camera'),'95 %')
+  for(let i=0;i<11;i++)await wheel(100)
+  assert.equal(await frame.textContent('#camera'),'Weit')
+  await wait(400)
+  await shot('zoom')
+  await host.keyboard.press('c')
+  await until(()=>frame&&!errors.length)
+  assert.equal(await frame.textContent('#camera'),'Nah')
+  await host.keyboard.down('Space')
+  await host.keyboard.down('a')
+  await until(()=>state.players[0].drift&&state.players[0].turn<-.3)
+  if(process.env.KART_DRIFT==='1'){
+    for(const level of [1,2,3]){
+      await until(()=>state.players[0].spark===level)
+      await shot('drift-'+level)
+    }
+  }
+  await host.keyboard.up('a');await host.keyboard.up('Space')
+  if(process.env.KART_DRIFT==='1'){
+    await until(()=>state.players[0].turboLevel===3&&state.players[0].turbo>0)
+    console.log('Ultra Mini-Turbo',state.players[0].turbo)
+  }
+  await shot('turn')
+  await host.keyboard.up('w')
+  if(process.env.KART_FINISH){
+    for(let i=0;i<95&&state.phase!=='finished';i++)await wait(1000)
+    assert.equal(state.phase,'finished')
+    await frame.click('#skipReport')
+    if(state.report.awards.length)await frame.click('#finishReport')
+    if(!arena){
+      await frame.click('#details')
+      const tables=frame.locator('#statistics table')
+      assert.equal(await tables.count(),2)
+      const splits=await tables.last().locator('tbody tr').evaluateAll(rows=>rows.map(row=>Array.from(row.cells,c=>c.textContent)))
+      const time=ms=>ms==null?'–':Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(Math.floor(ms/10)%100).padStart(2,'0')
+      const expected=state.players.slice().sort((a,b)=>(a.rank||99)-(b.rank||99)).map(p=>[
+        p.name,...Array.from({length:state.settings.laps},(_,i)=>time(p.splits[i])),time(p.finish)])
+      assert.ok(state.players.some(p=>p.finish>0))
+      assert.deepEqual(splits,expected)
+      console.log('Rundenzeiten',splits.length,'Karts',state.players.filter(p=>p.finish>0).length,'im Ziel')
+      await tables.last().evaluate(table=>table.scrollIntoView({block:'end'}))
+      await shot('splits')
+      await frame.click('#statistics form button')
+    }
+    await frame.click('#reportBack')
+    await until(()=>state.phase==='lobby')
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS Kart95',exe||'source',state.phase)
+}
+run().catch(e=>{console.error(e,errors);process.exitCode=1}).finally(async()=>{await browser?.close();server.kill()})

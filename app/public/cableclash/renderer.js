@@ -42,6 +42,24 @@ function chip(g,scale=1){
   path(g,[[-6,0],[6,0]],'#663004',3.3)
   path(g,[[0,-6],[0,6]],'#663004',3.3)
 }
+// Shapes and numerals match the legend in the room.
+export function collectible(g,value){
+  if(value===1)return chip(g)
+  if(value===2){
+    box(g,-14,-13,28,26,4,'#1485bd',ink,3)
+    for(let i=-9;i<=9;i+=6)path(g,[[i,-10],[i+3,10]],'#83edff',3)
+    for(const y of [-17,11])box(g,-18,y,36,6,3,'#7df7ff',ink,2)
+    box(g,-10,-11,20,22,6,'#072242')
+    label(g,'2',0,1,21,white)
+  }else{
+    box(g,-12,-19,24,12,2,'#ffb427',ink,3)
+    for(let x=-8;x<=8;x+=4)box(g,x,-18,2,7,0,white)
+    box(g,-8,9,16,11,2,'#ffaf29',ink,3)
+    box(g,-16,-11,32,26,5,'#ffba22',ink,3)
+    box(g,-14,-9,28,22,4,metal(g,12),'#fff4a8',2)
+    label(g,'3',0,3,23,ink)
+  }
+}
 function plug(g,c,own){
   if(own)box(g,-23,-22,46,44,9,white,ink,2)
   box(g,-22,-14,18,28,4,c,ink,3)
@@ -92,20 +110,67 @@ function turn(a,b,t){
   return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t
 }
 
+// Draw a discontinuous edge as two local paths. Never interpolate a plug,
+// a mark or the tip across the intervening board.
+function passages(route,start,finish,portals){
+  const runs=[[]],angles=[],gaps=new Set()
+  const add=point=>runs.at(-1).push(point)
+  for(let i=0;i<finish;i++){
+    const a=route[i],b=route[i+1],lo=Math.max(0,start-i),hi=Math.min(1,finish-i)
+    if(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])===44){
+      angles.push(angleOf(b,a))
+      if(i===0)add(between(a,b,lo))
+      add(between(a,b,hi))
+      continue
+    }
+    gaps.add(i)
+    const exit=portals.find(p=>p[0]===a[0]&&p[1]===a[1])
+    const entry=exit&&portals.find(p=>p!==exit)
+    const dx=entry?entry[0]-b[0]:Math.sign(b[0]-a[0])*44
+    const dy=entry?entry[1]-b[1]:Math.sign(b[1]-a[1])*44
+    angles.push(Math.atan2(dy,dx))
+    // At a wall both halves meet at the canvas edge. A tunnel spans
+    // the two socket centres, with the head reappearing at the far end.
+    const near=u=>entry?a:[a[0]-dx*u,a[1]-dy*u]
+    const far=u=>entry?between(entry,b,2*u-1):[b[0]+dx*(1-u),b[1]+dy*(1-u)]
+    if(lo<=.5){
+      if(i===0)add(near(lo))
+      add(near(Math.min(.5,hi)))
+    }
+    if(hi>.5){
+      if(lo<=.5)runs.push([])
+      add(far(Math.max(lo,.5)))
+      add(far(hi))
+    }
+  }
+  return {runs,angles,gaps}
+}
+
 // Keep the bends on the grid. The plug, tip and markings travel along that path.
-export function cablePose(p,previous,w,t){
+export function cablePose(p,previous,w,t,portals=[]){
   const at=c=>[(c%w+.5)*44,(Math.floor(c/w)+.5)*44]
   const route=p.body.map(at),last=route.length-1
   const old=previous?.body
   const moving=old?.length&&p.id===previous.id&&p.body[1]===old[0]
   const offset=moving?1-t:0
-  // A drop removes three cells before the move. Growth holds the remaining tip.
-  const slides=moving&&route.length===old.length-(previous.warn?3:0)
+  // Growth holds the tip in place.
+  const slides=moving&&route.length===old.length
   const released=slides?old[last]:undefined
   if(slides)route.push(at(released))
-  const points=route.slice(0,last+1)
+  let points=route.slice(0,last+1),runs,gaps
   let headAngle=angleOf(route[1],route[0]),tailAngle=angleOf(route[last],route[last-1])
-  if(offset>0){
+  if(route.some(([x,y],i)=>i&&Math.abs(x-route[i-1][0])+Math.abs(y-route[i-1][1])!==44)){
+    const split=passages(route,offset,last+(slides?offset:0),portals.map(at))
+    runs=split.runs
+    gaps=split.gaps
+    points=[runs[0][0],runs.at(-1).at(-1)]
+    headAngle=split.angles[0]
+    tailAngle=split.angles[last-1]
+    if(offset>0){
+      headAngle=turn(previous.dir*Math.PI/2,headAngle,Math.min(1,t*2))
+      if(slides)tailAngle=turn(split.angles[last],tailAngle,Math.max(0,2*t-1))
+    }
+  }else if(offset>0){
     points[0]=between(route[0],route[1],offset)
     headAngle=turn(previous.dir*Math.PI/2,headAngle,Math.min(1,t*2))
     if(slides){
@@ -118,6 +183,7 @@ export function cablePose(p,previous,w,t){
     // Sample the quadratic bend between the two adjacent half-cell positions.
     const j=offset<.5?i:i+1
     if(j===last&&!slides)continue
+    if(gaps?.has(j)||gaps?.has(j-1))continue
     const u=i+offset-j+.5
     const a=between(route[j],route[j-1],(1-u)/2)
     const b=between(route[j],route[j+1],u/2)
@@ -127,13 +193,10 @@ export function cablePose(p,previous,w,t){
     const opacity=!slides&&i===last-1?1-2*offset:1
     marks.push({point:between(a,b,u),angle:angleOf(a,b),width,opacity})
   }
-  return {points,marks,headAngle,tailAngle,released}
+  return {points,runs,marks,headAngle,tailAngle,released}
 }
-function line(g,points,slot,own=false,pose){
-  const c=colors[slot],last=points.length-1
-  const angle=i=>Math.atan2(points[i][1]-points[i-1][1],points[i][0]-points[i-1][0])
-  g.lineJoin=g.lineCap='round'
-  g.beginPath()
+function trace(g,points){
+  const last=points.length-1
   g.moveTo(...points[0])
   for(let i=1;i<last;i++){
     const [x,y]=points[i],[a,b]=points[i+1]
@@ -144,6 +207,14 @@ function line(g,points,slot,own=false,pose){
     g.quadraticCurveTo(x,y,...between(points[i],points[i+1],radius/after))
   }
   g.lineTo(...points[last])
+}
+function line(g,points,slot,own=false,pose){
+  const c=colors[slot],last=points.length-1
+  const angle=i=>Math.atan2(points[i][1]-points[i-1][1],points[i][0]-points[i-1][0])
+  g.lineJoin=g.lineCap='round'
+  g.beginPath()
+  if(pose?.runs)for(const run of pose.runs)trace(g,run)
+  else trace(g,points)
   for(const [width,color] of [[own?42:34,ink],[own?38:29,own?white:ink],[32,ink],[27,c],[17,'#fff3']]){
     g.strokeStyle=color
     g.lineWidth=width
@@ -161,11 +232,45 @@ function line(g,points,slot,own=false,pose){
     if(angle(i)!==angle(i+1))continue
     local(g,...points[i],angle(i),1,()=>{weave(g);band(g,slot)})
   }
-  local(g,...points[last],pose?.tailAngle??angle(last)+Math.PI,1,()=>end(g,c))
-  local(g,...points[0],pose?.headAngle??angle(1)+Math.PI,1,()=>plug(g,c,own))
+  function cap([x,y],angle,draw){
+    local(g,x,y,angle,1,draw)
+    if(!pose?.runs)return
+    // Both halves of a crossing plug are visible at the same time.
+    const {width,height}=g.canvas
+    if(x<22||x>width-22)local(g,x+(x<22?width:-width),y,angle,1,draw)
+    if(y<22||y>height-22)local(g,x,y+(y<22?height:-height),angle,1,draw)
+  }
+  cap(points[last],pose?.tailAngle??angle(last)+Math.PI,()=>end(g,c))
+  cap(points[0],pose?.headAngle??angle(1)+Math.PI,()=>plug(g,c,own))
 }
 
-function grid(w,h){
+function socket(g){
+  g.beginPath()
+  g.arc(0,0,18,0,Math.PI*2)
+  g.fillStyle='#10072a'
+  g.fill()
+  g.strokeStyle='#c386ff'
+  g.lineWidth=4
+  g.stroke()
+  for(let i=0;i<4;i++)local(g,0,0,i*Math.PI/2,1,()=>{
+    path(g,[[6,-13],[0,-8],[-6,-13]],'#f6defe',3)
+  })
+  g.beginPath()
+  g.arc(0,0,5,0,Math.PI*2)
+  g.fillStyle='#8439dc'
+  g.fill()
+}
+function barrier(g){
+  box(g,-20,-20,40,40,5,'#182230','#f28051',2)
+  box(g,-17,-17,34,34,3,'#493538',ink,2)
+  g.save()
+  g.clip()
+  for(let x=-32;x<30;x+=14)path(g,[[x,18],[x+21,-18]],'#ff9949',7)
+  g.restore()
+  box(g,-17,-17,34,34,3,metal(g,17))
+  for(const x of [-14,14])for(const y of [-14,14])box(g,x-2,y-2,4,4,1,white,ink,1)
+}
+function grid(w,h,arena){
   const canvas=document.createElement('canvas')
   canvas.width=w*44
   canvas.height=h*44
@@ -176,6 +281,21 @@ function grid(w,h){
     const x=i%w*44,y=Math.floor(i/w)*44
     box(g,x+1,y+1,42,42,5,'#132134','#29394e',1.3)
     box(g,x+18,y+19,8,6,1,'#09111e','#26354a')
+  }
+  if(arena){
+    for(const c of arena.blocks)local(g,(c%w+.5)*44,(Math.floor(c/w)+.5)*44,0,1,()=>barrier(g))
+    for(const c of arena.portals)local(g,(c%w+.5)*44,(Math.floor(c/w)+.5)*44,0,1,()=>{
+      g.shadowColor='#ad61ff'
+      g.shadowBlur=8
+      socket(g)
+    })
+    if(arena.options.wrap)for(let side=0;side<4;side++){
+      const span=(side%2?h:w)*44
+      local(g,[0,w*44,w*44,0][side],[0,0,h*44,h*44][side],side*Math.PI/2,1,()=>{
+        path(g,[[0,2],[span,2]],'#64e7fa',4)
+        for(let x=66;x<span;x+=132)path(g,[[x-9,11],[x,4],[x+9,11]],'#64e7fa',4)
+      })
+    }
   }
   return canvas
 }
@@ -217,13 +337,13 @@ export class Renderer{
     this.dirty=true
     this.id=id
     this.reduced=reduced
-    if(!this.base||this.base.width!==s.w*44){
-      this.base=grid(s.w,s.h)
+    if(!this.base||previous?.round!==s.round||this.base.width!==s.w*44){
+      this.base=grid(s.w,s.h,s)
       this.canvas.width=s.w*44
       this.canvas.height=s.h*44
     }
     if(previous?.round!==s.round)this.effects=[]
-    if(previous?.round!==s.round||previous.tick!==s.tick||previous.nextScore!==s.nextScore){
+    if(previous?.round!==s.round||previous.tick!==s.tick){
       for(const e of s.events)if(e.cell!=null)this.effects.push({...e,born:now})
     }
   }
@@ -233,16 +353,11 @@ export class Renderer{
     const at=c=>[(c%s.w+.5)*44,(Math.floor(c/s.w)+.5)*44]
     g.drawImage(this.base,0,0)
     for(const c of s.food)local(g,...at(c),0,1,()=>{
-      if(!this.reduced){g.shadowBlur=10;g.shadowColor='#ffbf25'}
-      chip(g)
+      const value=s.values[c]??1
+      if(!this.reduced){g.shadowBlur=10;g.shadowColor=value===2?'#36cdff':'#ffbf25'}
+      collectible(g,value)
     })
     const occupied=new Set(s.players.flatMap(p=>p.body))
-    for(const {cell,owner} of s.scraps)if(!occupied.has(cell))local(g,...at(cell),0,1,()=>{
-      g.setLineDash([12,5])
-      box(g,-15,-15,30,30,5,ink,white,2)
-      box(g,-10,-10,20,20,3,colors[owner])
-      label(g,symbols[owner],0,0,18,ink)
-    })
     let tag
     for(const p of s.players){
       const own=this.id===p.id
@@ -256,21 +371,13 @@ export class Renderer{
         label(g,['→','↓','←','↑'][p.spawn.dir],...at(p.spawn.body[0]),30,white)
       }
       if(!p.body.length)continue
-      const pose=cablePose(p,old?.players[p.slot],s.w,t)
+      const pose=cablePose(p,old?.players[p.slot],s.w,t,s.portals)
       const {points,released}=pose
       if(released!=null&&!occupied.has(released)&&!s.food.includes(released)){
         const [x,y]=at(released)
         for(let i=0;i<4;i++)local(g,x,y,i*Math.PI/2,1,()=>path(g,[[-16,-8],[-16,-16],[-8,-16]],'#f7fbffb0',2.4))
       }
       line(g,points,p.slot,own,pose)
-      if(p.warn){
-        g.setLineDash([7,4])
-        for(const c of p.body.slice(-3)){
-          const [x,y]=at(c)
-          box(g,x-19,y-19,38,38,5,'#ff942c66',white,3)
-        }
-        g.setLineDash([])
-      }
       if(own){
         const [x,y]=points[0]
         // Keep the label out of a contested gap or a nearby player's face.
@@ -282,7 +389,7 @@ export class Renderer{
           for(let row=Math.floor((ty-14)/44);row<=Math.floor((ty+14)/44);row++){
             for(let col=Math.floor((tx-32)/44);col<=Math.floor((tx+32)/44);col++){
               const c=row*s.w+col
-              if(occupied.has(c)||s.food.includes(c)||s.scraps.some(a=>a.cell===c))clear=false
+              if(occupied.has(c)||s.food.includes(c)||s.blocks.includes(c)||s.portals.includes(c))clear=false
             }
           }
           if(!clear)continue
@@ -293,6 +400,15 @@ export class Renderer{
           break
         }
       }
+    }
+    if(s.portals.some(c=>occupied.has(c))){
+      for(const c of s.portals)local(g,...at(c),0,1,()=>{
+        for(let i=0;i<4;i++)local(g,0,0,i*Math.PI/2,1,()=>{
+          const rim=[[-10,-19],[-19,-19],[-19,-10]]
+          path(g,rim,ink,7)
+          path(g,rim,'#fa9cff',4)
+        })
+      })
     }
     tag?.()
     this.effects=this.effects.filter(e=>now-e.born<560)

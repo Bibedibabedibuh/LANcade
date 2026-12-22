@@ -52,13 +52,13 @@ function plant(s,p){
 }
 function move(s,p,pushed){
   const before=cell(s,p),wall=walk(s,p,p.dir),k=cell(s,p)
-  if(wall>=0&&p.dir<4&&!p.locked){
+  if(p.kick&&wall>=0&&p.dir<4&&!p.locked){
     const b=s.bombs.find(v=>v.k===wall)
     if(!b||b.slide!=null||pushed.has(b))p.push=0
-    else if(p.kick&&!p.roll){
+    else if(!p.roll){
       if(kick(s,b,p)){pushed.add(b);p.locked=true}
     }else if(++p.push>=11){
-      const path=route(s,wall,p.dir,p.roll?4:1)
+      const path=route(s,wall,p.dir,4)
       if(path.length){
         pushed.add(b);b.k=path.at(-1)
         s.events.push({kind:'push',k:b.k,from:wall,t:s.t})

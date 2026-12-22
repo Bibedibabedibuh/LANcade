@@ -29,14 +29,21 @@ function oval(c,x,y,w,h,col){
 }
 function paint(c,kind,age,k){
   if(kind==='drop')prop(c,kind,.21)
+  else if(kind==='jet'){
+    // Stretch a bright bead into a taper during the initial burst.
+    c.scale(1+2.6*Math.max(0,1-age*2.7),1)
+    oval(c,-.11,0,.2,.047,'#a30017')
+    oval(c,-.06,-.015,.13,.025,'#ff3341')
+    c.rotate(Math.PI/2);prop(c,'drop',.34)
+  }
   else if(kind==='eye'){
     if(age>1.8&&age<1.9)c.scale(1,.12)
-    prop(c,kind,.36)
-  }else if(kind==='bone')prop(c,kind,.49)
-  else if(kind==='heart')prop(c,kind,.58)
+    prop(c,kind,.43)
+  }else if(kind==='bone')prop(c,kind,.57)
+  else if(kind==='heart')prop(c,kind,.74)
   else if(kind==='chip'||kind==='plank')prop(c,kind,.34)
   else if(kind==='coil'&&k!==5){
-    prop(c,kind,.85)
+    prop(c,kind,1.02)
   }else if(kind==='nose'){
     oval(c,0,0,.26,.23,'#d98942')
     for(const x of [-.096,.096]){
@@ -75,7 +82,7 @@ function paint(c,kind,age,k){
   }
 }
 // Clip each expanding stain to the cover in place at impact.
-function spill(blocks,x,y,id,full){
+function spill(blocks,x,y,id,full,angle,k){
   const tile=document.createElement('canvas')
   tile.width=tile.height=192
   const c=tile.getContext('2d')
@@ -85,14 +92,24 @@ function spill(blocks,x,y,id,full){
   prop(c,'spray',3.55)
   c.rotate(id*.7);prop(c,'pool',1.93)
   if(full){
-    for(let i=0;i<15;i++){
-      c.rotate(2.4);c.save();c.translate(.85+(i*7%13)/13,0);prop(c,'drop',.1+i%4*.048);c.restore()
+    c.setTransform(48,0,0,48,96,96)
+    c.rotate(angle)
+    // A fan follows the shot. Explosions and the spinning top scatter
+    // around the whole target instead.
+    for(let i=0;i<32;i++){
+      c.save()
+      c.rotate(k>=4||i%4===0?i*2.4:Math.sin(i*2.4+id)*.72)
+      c.translate(.68+(i*7%19)/17,0)
+      c.scale(1.38,.83)
+      c.rotate(Math.PI/2)
+      prop(c,i%5?'drop':'spray',i%5?.15+i%4*.06:.63)
+      c.restore()
     }
   }
   const clip=new Path2D()
   for(let i=0;i<96;i++){
     const dx=Math.cos(i*tau/96),dy=Math.sin(i*tau/96)
-    const d=trace(blocks,x,y,dx,dy,2.1)
+    const d=trace(blocks,x,y,dx,dy,full?3.2:2.1)
     clip.lineTo(dx*d,dy*d)
   }
   clip.closePath()
@@ -100,8 +117,11 @@ function spill(blocks,x,y,id,full){
 }
 export function effects(){
   const feet=new Map()
-  let parts=[],marks=[],mode,last=0
-  function reset(){parts=[];marks=[];feet.clear();last=0}
+  let parts=[],marks=[],pools=[],mode,last=0
+  function reset(){parts=[];marks=[];pools=[];feet.clear();last=0}
+  function splat(x,y,t,size,a,wall=false,box){
+    marks.push({x,y,t,size,a,wall,box})
+  }
   function add([id,t,kind,x,y,k,a],blocks,prefs){
     if(mode!==prefs.gore){reset();mode=prefs.gore}
     const full=mode===2
@@ -114,18 +134,28 @@ export function effects(){
     if(kind==='out'||kind==='hit'){
       push('bolt',2,a+1.4,1.4,4)
       const dead=kind==='out'
-      const count=dead?(full?128:9):(full?7:3)
+      if(full){
+        const radial=k===4||k===5
+        const jets=dead?(radial?24:16):k===1?6:3
+        for(let i=0;i<jets;i++){
+          const angle=radial?a+tau*i/jets:a+(random()-.5)*(k===1?1.95:1.32)
+          push('jet',(dead?4:2)+random()*5,angle,.8,1+random()*(dead?4:2),.24)
+        }
+        if(!dead)splat(x,y,t,.45+random()*.32,a)
+      }
+      const count=dead?(full?144:9):(full?11:3)
       for(let j=0;j<count;j++){
         const angle=a+(random()-.5)*(j%3?2.45:tau)
         const type=mode&&j%6?'drop':j%2?'plank':'chip'
         push(type,2+random()*(dead?8:4),angle,.46+random()*.54,random()*4)
       }
       if(dead&&mode){
-        marks.push({x,y,t,pool:spill(blocks,x,y,id,full)})
+        pools.push({x,y,t,pool:spill(blocks,x,y,id,full,a,k)})
+        if(pools.length>24)pools.shift()
         if(full){
           if(k===0)push('nose',2,a,2,4)
           if(k===2)push('bow',7,a,3,3)
-          for(const type of ['bone','heart','eye','eye','coil','bone','bone','bone']){
+          for(const type of ['bone','heart','eye','eye','coil','bone','bone','bone','coil']){
             const paired=k===3&&type==='eye'
             push(type,paired?9:3+random()*3,paired?a+(parts.length%2?.09:-.09):a+(random()-.5)*3.5,3,paired?5:4+random()*3)
           }
@@ -145,7 +175,7 @@ export function effects(){
         push('flash',0,0,.09)
       }
     }
-    const cap=full?240:48
+    const cap=full?300:48
     if(parts.length>cap){
       // Keep the distinctive pieces of simultaneous eliminations visible.
       let excess=parts.length-cap
@@ -159,31 +189,39 @@ export function effects(){
     if(mode!==prefs.gore){reset();mode=prefs.gore}
     const dt=Math.max(0,Math.min(.045,(t-last)/60));last=t
     const visible=o=>!player||!me||sees(blocks,me,o)
-    marks=marks.filter(m=>t-m.t<720&&(m.box==null||!(s.broken>>m.box&1))).slice(-160)
+    pools=pools.filter(m=>t-m.t<(mode===2?1080:720))
+    marks=marks.filter(m=>t-m.t<720&&(m.box==null||!(s.broken>>m.box&1))).slice(-192)
     if(mode===2)for(const p of s.players){
       if(p.x==null)continue
-      if(marks.some(m=>m.pool&&dist(p,m)<.89))feet.set(p.id,{x:p.x,y:p.y,n:6})
+      if(pools.some(m=>dist(p,m)<1.25))feet.set(p.id,{x:p.x,y:p.y,n:9})
       const f=feet.get(p.id)
       if(f&&f.n&&dist(f,p)>.39){
+        if(dist(f,p)>1.5){feet.delete(p.id);continue}
+        const a=Math.atan2(p.y-f.y,p.x-f.x)+Math.PI/2,offset=f.n%2?.14:-.14
         f.x=p.x;f.y=p.y
-        marks.push({x:p.x+(f.n--%2?.11:-.11),y:p.y,t,foot:true})
+        marks.push({x:p.x+Math.cos(a)*offset,y:p.y+Math.sin(a)*offset,t,a,foot:f.n--})
       }
     }
-    for(const m of marks)if(visible(m)){
+    for(const list of [pools,marks])for(const m of list)if(visible(m)){
       const age=Math.max(0,(t-m.t)/60)
       c.save();c.translate(m.x,m.y)
-      c.globalAlpha=Math.min(1,(12-age)*.55)*(mode===1?.4:1)
+      c.globalAlpha=Math.min(1,((m.pool&&mode===2?18:12)-age)*.55)*(mode===1?.4:1)
       if(m.pool){
-        const r=(mode===1?.74:2)*Math.min(1,.17+age*2.15)
+        const r=(mode===1?.74:2.9)*Math.min(1,.17+age*2.15)
         c.clip(m.pool.clip)
         c.drawImage(m.pool.tile,-r,-r,r*2,r*2)
       }else if(m.foot){
-        oval(c,0,0,.084,.063,'#990420')
-        for(let i=-1;i<=1;i++)oval(c,i*.065,-.079,.03,.038,'#a60212')
+        c.rotate(m.a);c.globalAlpha*=.25+.08*m.foot
+        oval(c,0,0,.102,.084,'#a40313')
+        for(let i=-1;i<=1;i++)oval(c,i*.08,-.102,.035,.045,'#c40417')
+      }else if(m.wall){
+        prop(c,'spray',m.size)
+        c.scale(1,Math.min(1,.2+age*1.65));c.translate(0,.1+Math.min(.21,age*.07))
+        prop(c,'drip',m.size*.79)
       }else{
-        prop(c,'spray',.55)
-        c.scale(1,Math.min(1,.22+age*2));c.translate(0,.1)
-        prop(c,'drip',.44)
+        c.rotate(m.a)
+        c.scale(1.2,.82)
+        prop(c,'spray',m.size)
       }
       c.restore()
     }
@@ -199,18 +237,25 @@ export function effects(){
           const f=2*(p.vx*h.nx+p.vy*h.ny)
           p.vx=(p.vx-f*h.nx)*.74;p.vy=(p.vy-f*h.ny)*.74
           if(p.type==='bow'){p.vx=p.vy=p.z=p.spin=0;p.a=0}
-          if(p.type==='drop'){
-            if(mode===2&&h.o.door==null&&!marks.some(m=>m.box===h.o.crate&&dist(m,p)<.32))marks.push({x:p.x,y:p.y,t,box:h.o.crate})
+          if(p.type==='drop'||p.type==='jet'){
+            if(mode===2&&h.o.door==null&&!marks.some(m=>m.wall&&m.box===h.o.crate&&dist(m,p)<.3)){
+              splat(p.x,p.y,t,p.type==='jet'?1.06:.68,p.a,true,h.o.crate)
+            }
             p.life=0;continue
           }
         }
         p.z+=p.up*dt;p.up-=15*dt
         if(p.z<=0){
+          if(p.type==='jet'){
+            splat(p.x,p.y,t,.64,p.a)
+            p.life=0;continue
+          }
+          if(mode===2&&p.up<-1.8&&['heart','coil','eye'].includes(p.type))splat(p.x,p.y,t,.46,p.a)
           p.z=0;p.up=Math.abs(p.up)*(p.type==='heart'?.66:.43)
           const friction=p.type==='eye'?.87:.62
           p.vx*=friction;p.vy*=friction;p.spin*=friction
         }
-        p.a+=dt*p.spin
+        if(p.type!=='jet')p.a+=dt*p.spin
       }
       if(!visible(p))continue
       if(p.type==='eye'||p.type==='heart'||p.type==='coil'||p.type==='bone'){

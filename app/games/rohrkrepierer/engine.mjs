@@ -1,7 +1,9 @@
-import {W,bed,col,floor,G,HZ,clamp,ax,muzzle,charge,weapons,lengthFor,colors,ground,surface,steer,ranked,onFoam,NAPALM,NUKE,BOUNCE,STRIKE} from '../../public/rohrkrepierer/rules.js'
+import {W,bed,col,floor,G,HZ,clamp,ax,muzzle,charge,weapons,lengthFor,colors,ground,surface,steer,ranked,onFoam,
+  available,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD} from '../../public/rohrkrepierer/rules.js'
 import {terrain,crater,build,settle,foamTick} from './terrain.mjs'
 import {supplies,detonate} from './supply.mjs'
 import {bot} from './bots.mjs'
+import {deploy,advanceSquads} from './squads.mjs'
 
 export function match(roster,{map=0,duration=180,wind=5}={},seed=123){
   let s=seed>>>0
@@ -10,7 +12,7 @@ export function match(roster,{map=0,duration=180,wind=5}={},seed=123){
   const columns=terrain(map,random,n)
   const g={tick:-180,end:duration*HZ,wind:wind?Math.min(3,wind):0,maxWind:wind,change:1440,nextWind:0,
     map,seed,random,L:lengthFor(n),rev:0,changes:[],unstable:new Set(),columns,original:columns.map(a=>a[0]),
-    packs:[],zones:[],dropAt:60,players:[],foam:[],shots:[],events:[],serial:0}
+    packs:[],zones:[],squads:[],dropAt:60,players:[],foam:[],shots:[],events:[],serial:0}
   const slots=Array.from({length:n},(_,i)=>i)
   // Spread neighbouring lobby seats across the landscape.
   for(let i=1;i<n;i+=2)slots[i]=n-1-(i>>1)
@@ -18,7 +20,7 @@ export function match(roster,{map=0,duration=180,wind=5}={},seed=123){
   for(const [slot,user] of roster.entries()){
     const x=(slots[slot]+.5)*W/n
     const p={...user,slot,color:user.profileColor||colors[slot],x,y:surface(g,x),vx:0,vy:0,tilt:0,dir:0,
-      hp:100,energy:100,jump:0,shield:0,absorb:0,regen:0,special:null,reserve:[],cd:Array(weapons.length).fill(0),lock:0,safe:0,dead:0,
+      hp:100,energy:100,shield:0,absorb:0,regen:0,special:null,reserve:[],cd:Array(weapons.length).fill(0),lock:0,safe:0,dead:0,
       angle:x<W/2?52:128,goal:x<W/2?52:128,power:68,weapon:0,since:null,foam:2,
       kills:0,assists:0,losses:0,self:0,score:0,earth:0,airHits:0,long:0,shots:0,
       seq:0,last:0,think:Math.floor(random()*38),moveUntil:0,damage:new Map()}
@@ -32,10 +34,6 @@ function event(g,type,p,x=p.x,y=p.y,extra={}){
 export function act(g,p,key){
   const t=g.tick
   if(t<0||p.dead||p.dnf||g.done)return
-  if(key==='jump'&&!p.air&&p.energy>=25&&p.jump<=t){
-    p.energy-=25;p.jump=t+300;p.regen=t+120;p.air=true;p.vy=-Math.sqrt(1.96*G*g.L)
-    event(g,'jump',p)
-  }
   if(key==='shield'&&p.energy>=60&&p.shield<=t){
     p.energy-=60;p.shield=t+90;p.regen=t+120;p.absorb=50;event(g,'shield',p)
   }
@@ -44,11 +42,15 @@ export function act(g,p,key){
   if(key!=='up'||p.since==null)return
   const w=p.weapon
   p.power=charge(p,t);p.since=null
-  if((w>=4&&w!==p.special)||p.lock>t||(w===3?!p.foam:t<p.cd[w]))return
+  if((w>=4&&!available(p,w))||p.lock>t||(w===3?!p.foam:t<p.cd[w]))return
   const m=muzzle(p,g.L,p.power)
   if(w===3){if(p.foam===2)p.cd[w]=t+360;p.foam--}
   else p.cd[w]=t+weapons[w].delay
-  if(w>=4){p.special=p.reserve.shift()??null;p.weapon=0}
+  if(w>=4){
+    if(w===p.special)p.special=p.reserve.shift()??null
+    else p.reserve.splice(p.reserve.indexOf(w),1)
+    if(!available(p,w))p.weapon=0
+  }
   p.lock=t+54;p.safe=t;p.shots++
   p.vx-=m.vx*.05
   g.shots.push({...m,id:++g.serial,owner:p.slot,w,born:t,origin:p.x,angle:p.angle,power:p.power})
@@ -57,7 +59,7 @@ export function act(g,p,key){
 export function input(g,p,m){
   if(g.done||p.dnf||!Number.isSafeInteger(m.seq)||m.seq<=p.seq||!Number.isInteger(m.tick)||
     m.tick<g.tick-30||m.tick>g.tick+8||![-1,0,1].includes(m.dir)||!Number.isFinite(m.angle)||
-    !Number.isInteger(m.weapon)||!weapons[m.weapon]||(m.weapon>=4&&m.weapon!==p.special)||!Number.isFinite(m.power))return
+    !Number.isInteger(m.weapon)||!weapons[m.weapon]||(m.weapon>=4&&!available(p,m.weapon))||!Number.isFinite(m.power))return
   p.last=g.tick;p.seq=m.seq
   if(p.dead)return
   p.dir=m.dir;p.goal=clamp(m.angle,-12,192);p.weapon=m.weapon
@@ -104,6 +106,7 @@ function respawn(g,p){
 function fly(g,b,live,impacts){
   const t=g.tick
   const level=x=>floor(g.columns,g.foam,x,t)
+  if(b.fuse&&t>=b.fuse){impacts.push(b);return}
   if(b.rolling){
     const slope=clamp((level(b.x+12)-level(b.x-12))/24,-1,1)
     b.vx=clamp(b.vx*.98+slope*9,-120,120)
@@ -136,12 +139,26 @@ function fly(g,b,live,impacts){
     }
     b.vx+=ax(g.wind)*dt;b.vy+=G*dt
     b.x+=b.vx*dt;b.y+=b.vy*dt
-    if(b.x<0||b.x>=W||t-b.born>480)return
+    if(b.fuse&&(b.x<0||b.x>=W)){b.x=clamp(b.x,1,W-1);b.vx=-b.vx}
+    if(b.x<0||b.x>=W||(!b.fuse&&t-b.born>480))return
     if(detonate(g,b,impacts))return
     const hit=b.w!==3&&g.players.find(p=>!p.dead&&!p.dnf&&p.safe<=t&&(p.slot!==b.owner||t-b.born>9)&&
       Math.hypot(b.x-p.x,(b.y-p.y+g.L*.27)*1.32)<g.L*(p.shield>t?.91:.48))
     if(hit||ground(g.columns,g.foam,b.x,b.y,t)){
-      if(b.w===BOUNCE&&!hit&&(b.bounces||0)<2){
+      if(b.w===SQUAD){
+        deploy(g,b)
+        event(g,'deploy',g.players[b.owner],b.x,b.y,{w:b.w,angle:b.angle,power:b.power})
+        return
+      }
+      if(b.w===SHEEP&&!hit){
+        b.fuse??=t+300
+        b.vx=(Math.sign(b.vx)||1)*112
+        b.vy=-145
+        b.y=level(b.x)-8
+        event(g,'bleat',g.players[b.owner],b.x,b.y)
+        live.push(b);return
+      }
+      if((b.w===BOUNCE||b.w===BANANA)&&!hit&&(b.bounces||0)<(b.w===BANANA?1:2)){
         const slope=clamp((level(b.x+6)-level(b.x-6))/12,-1,1)
         const normal=(b.vy-slope*b.vx)/(1+slope*slope)
         b.vx=clamp((b.vx+2*slope*normal)*.52,-150,150)
@@ -150,6 +167,12 @@ function fly(g,b,live,impacts){
         b.bounces=(b.bounces||0)+1
         event(g,'bounce',g.players[b.owner],b.x,b.y)
         live.push(b);return
+      }
+      if(b.w===BANANA&&!b.split){
+        for(let i=-2;i<=2;i++){
+          live.push({...b,id:++g.serial,born:t,split:true,bounces:0,vx:i*59,vy:-142+Math.abs(i)*14,y:b.y-7})
+        }
+        event(g,'split',g.players[b.owner],b.x,b.y)
       }
       if(b.w===4&&!hit){
         b.rolling=t+105;b.vy=0;b.vx=Math.sign(b.vx)*54;b.y=level(b.x)-4
@@ -200,11 +223,15 @@ export function resolve(g,impacts){
     for(const p of g.players){
       if(p.dead||p.dnf||p.safe>t||Math.abs(p.x-z.x)>weapons[z.w].zone)continue
       if(surface(g,p.x)-p.y>18)continue
-      hits[p.slot].push({o:g.players[z.owner],n:8,broken:false,dx:0,burn:true})
+      hits[p.slot].push({o:g.players[z.owner],n:8,broken:false,dx:0,noImpulse:true})
     }
   }
   for(const b of impacts.sort((a,b)=>a.id-b.id)){
     const o=g.players[b.owner],{r,damage}=weapons[b.w]
+    if(b.w===SQUAD){
+      hits[b.target].push({o,n:damage,broken:false,dx:0,noImpulse:true})
+      continue
+    }
     event(g,'impact',o,b.x,b.y,{w:b.w,angle:b.angle,power:b.power})
     if(b.w===3){build(g,b);continue}
     const before=g.players.map(p=>surface(g,p.x))
@@ -231,7 +258,7 @@ export function resolve(g,impacts){
       const n=h.n-absorbed
       if(!n&&!h.broken)continue
       p.hp-=n
-      if(!h.burn){p.vx+=Math.sign(h.dx)*n*2.2;p.vy-=n*1.45}
+      if(!h.noImpulse){p.vx+=Math.sign(h.dx)*n*2.2;p.vy-=n*1.45}
       credit(p,h.o.slot,t,n,h.broken)
       if(h.o!==p)p.hit={slot:h.o.slot,t}
       if(n>best){killer=h.o;best=n}
@@ -258,6 +285,7 @@ export function tick(g){
   }
   const live=[],hits=[]
   advanceZones(g,live,hits)
+  advanceSquads(g,hits,event)
   for(const b of g.shots)fly(g,b,live,hits)
   g.shots=live
   if(hits.length||g.zones.some(z=>z.w===NAPALM&&(t-z.start)%30===0))resolve(g,hits)

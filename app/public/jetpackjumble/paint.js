@@ -1,17 +1,19 @@
 import {actors} from './actors.js'
-import {Motion} from './motion.js'
+import {Motion,hallTransition,blend} from './motion.js'
 import {effects} from './effects.js'
 import {frames} from './sprites.js'
-import {level,shape,ranked,rides,tips,worlds,missions,END,HZ,TOP} from './rules.js'
+import {level,hallTicks,shape,ranked,rides,tips,worlds,missions,END,HZ,TOP} from './rules.js'
 const texture=src=>{const img=new Image();img.src=src+'.png';return img}
 const halls=[0,1,2,3].map(i=>texture('hall'+i))
 export const color=p=>parent.PARTY.playerColor(p.id)||['#ff7155','#65e8ff','#ff9cca','#b8a2ff','#ffda4c','#a8f663','#ff995c','#fcfbf2','#51efcb','#deb583','#c2b9ff','#ebff83'][p.avatar]||'#fff'
 const cream='#fff0c8',white='#fff'
-let c,L,A,B,C,D,now,floor,ac,shade,fx,actor,reduced,history,lastTrack
+let c,L,transition,now,floor,ac,shade,fx,actor,reduced,history,lastTrack
 function at(x,y,ang,cb,z=1){c.save();c.translate(x,y);c.rotate(ang);c.scale(z,z);cb();c.restore()}
 function t(s,x,y,size,color=white,al='center',font='Barlow Condensed'){c.textAlign=al;c.fillStyle=color;c.font="800 "+size+'px "'+font+'"';c.textBaseline='middle';c.fillText(s,x,y)}
 
 const W='#fffefa',K='#090d21',F='#ff8132',G='#ffd12c',BL='#3ed0fb',M='#78ffd1',T='#344467',H='#bfe5f6',R='#ff394d'
+const floors=[227,223,230,232],shades=['#3268a2','#ad5d32','#398689','#a428b2'],accents=[BL,'#ffb14d',M,'#ff79f7']
+const tint=colors=>blend(colors[transition.from],colors[transition.to],transition.progress)
 function q(x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
 function px(x,y,col){q(x,y,1,1,col)}
 function box(x,y,w,h,col,th=1){q(x+th,y,w-th*2,h,col);q(x,y+th,w,h-th*2,col)}
@@ -48,9 +50,8 @@ function hub(x,y,active=true){
   if(active&&!reduced)fx.glow(x,y,5+Math.sin(now*.23)*2,'#ffec9f')
 }
 function wire(x,y,xx,yy,laser){
-  const tint=[R,'#ff383b','#ff4e70','#ff2a60'][L]
   fx.line(x,y,xx,yy,9,'#fe224948')
-  fx.line(x,y,xx,yy,5,tint)
+  fx.line(x,y,xx,yy,5,tint([R,'#ff383b','#ff4e70','#ff2a60']))
   if(reduced||laser)fx.line(x,y,xx,yy,1.8,W)
   else{
     // Fixed endpoints match the two live contacts even while the bar rotates.
@@ -114,27 +115,57 @@ nums[+ch].split('').forEach((a,i)=>{if(a==='1')q(x+(i%3)*size,y+Math.floor(i/3)*
 x+=4*size
 }}
 function panel(x,y,w,h,acc){
-let z=D?1:C?5:3
+let z=L===3?1:L===2?5:3
 box(x,y,w,h,K,z);box(x+1,y+1,w-2,h-2,shade,z);box(x+2,y+2,w-4,h-4,'#0c142b',z)
 q(x+6,y+1,w-12,1,acc)
-if(B)for(let j of [x+3,x+w-5])for(let i of [y+3,y+h-5])q(j,i,2,2,ac)
+if(L===1)for(let j of [x+3,x+w-5])for(let i of [y+3,y+h-5])q(j,i,2,2,ac)
 }
 
 
 // Leave space for the tallest vehicle and its pilot below the top instruments.
 const Y=h=>floor-16-h*(floor-16-56)/TOP
-function scenery(p,options){
-  const bg=halls[L],scroll=(p.x*(options.reduced ? .25 : 1.55))%480
-  q(0,0,480,270,K)
-  if(bg.naturalWidth){
-    c.imageSmoothingEnabled=true
-    for(const x of [-scroll,480-scroll]){
-      c.drawImage(bg,x,0,480,270)
-      // Service columns hide the joins between adjacent halls.
-      box(x-5,0,11,floor-1,K);q(x-3,0,7,floor-1,shade)
-      for(let j=40;j<floor;j+=52)q(x-2,j,5,12,ac)
+function hall(index,scroll){
+  const bg=halls[index]
+  if(!bg.naturalWidth)return
+  for(const x of [-scroll,480-scroll]){
+    if(floor===floors[index])c.drawImage(bg,x,0,480,270)
+    else{
+      // Both paintings must meet the same moving runway under the pilots.
+      const w=bg.naturalWidth,h=bg.naturalHeight,cut=h*floors[index]/270
+      c.drawImage(bg,0,0,w,cut,x,0,480,floor)
+      c.drawImage(bg,0,cut,w,h-cut,x,floor,480,270-floor)
     }
-    c.imageSmoothingEnabled=false
+  }
+}
+function scenery(p,options){
+  const {from,to,progress}=transition
+  const scroll=(p.x*(reduced ? .25 : 1.55))%480
+  q(0,0,480,270,K)
+  c.imageSmoothingEnabled=true
+  hall(from,scroll)
+  if(progress&&halls[to].naturalWidth){
+    c.save()
+    if(reduced)c.globalAlpha=progress
+    else{
+      // Feathered diagonal wipe. Fill the erased area from behind, before
+      // drawing anything interactive, so there is no flash or double image.
+      const x=600-720*progress
+      const mask=c.createLinearGradient(x-72,119,x+72,151)
+      mask.addColorStop(0,'#0000');mask.addColorStop(.25,'#0002')
+      mask.addColorStop(.75,'#000d');mask.addColorStop(1,'#000')
+      c.globalCompositeOperation='destination-out'
+      q(0,0,480,270,mask)
+      c.globalCompositeOperation='destination-over'
+    }
+    hall(to,scroll)
+    if(!reduced)q(0,0,480,270,K)
+    c.restore()
+  }
+  c.imageSmoothingEnabled=false
+  for(const x of [-scroll,480-scroll]){
+    // Service columns hide the joins between adjacent halls.
+    box(x-5,0,11,floor-1,K);q(x-3,0,7,floor-1,shade)
+    for(let j=40;j<floor;j+=52)q(x-2,j,5,12,ac)
   }
   q(0,0,480,270,options.contrast?'#050d23ac':'#030c2430')
   for(let i=0;i<4;i++){
@@ -154,14 +185,20 @@ function scenery(p,options){
       })
     }
   }
+  particles(from,scroll,1-progress)
+  if(progress)particles(to,scroll,progress)
+}
+function particles(world,scroll,opacity){
+  c.globalAlpha=opacity
   for(let i=0;i<22;i++){
     const x=(i*89+4800-scroll*2)%480
     const y=floor-((now*.48+i*39)%175)
-    if(B)q(x,y,1,2,i%2?F:G)
-    if(C){circle(x,y,2,'#67faff77');px(x-1,y-1,W)}
-    if(D)q(x,42+i*7,2,2,i%2?'#fe72cc':BL)
-    if(A&&i%5===0)q((x+now*.7)%480,127,7,2,'#b4eeff88')
+    if(world===1)q(x,y,1,2,i%2?F:G)
+    if(world===2){circle(x,y,2,'#67faff77');px(x-1,y-1,W)}
+    if(world===3)q(x,42+i*7,2,2,i%2?'#fe72cc':BL)
+    if(world===0&&i%5===0)q((x+now*.7)%480,127,7,2,'#b4eeff88')
   }
+  c.globalAlpha=1
 }
 function hazard(a,X){
   const s=shape(a,now),x=X(a.x),y=Y(a.y)
@@ -317,10 +354,13 @@ function hud(p,list,options){
   digits('0'+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),214,10,3,seconds<=10?G:W)
   coin(409,17);if(!reduced&&now-p.coinAt<10)fx.arc(409,17,7+(now-p.coinAt)*.4,1,G);digits(String(p.coins).padStart(2,'0'),418,12,2,G)
   for(let j=0;j<10;j++)q(445+j%5*5,12+Math.floor(j/5)*6,4,4,j<p.coins%10?G:T)
-  panel(5,242,135,22,ac);t(worlds[L].toUpperCase(),72,253,11,W)
+  panel(5,242,135,22,ac)
+  c.globalAlpha=Math.min(1,Math.abs(transition.progress-.5)*5)
+  t(worlds[L].toUpperCase(),72,253,11,W)
+  c.globalAlpha=1
   for(let j=0;j<4;j++){
     q(11+31*j,261,29,2,T)
-    q(11+31*j,261,29*Math.max(0,Math.min(1,now/1800-j)),2,j<L?W:ac)
+    q(11+31*j,261,29*Math.max(0,Math.min(1,now/hallTicks-j)),2,j<L?W:ac)
   }
   const gap=(list[0].x-p.x).toFixed(1).replace('.',',')
   panel(376,242,99,22,ac);t(rank===1?'SPITZE':'−'+gap+' m',425,253,12,G)
@@ -341,11 +381,13 @@ export function draw(canvas,track,players,p,tick,options){
   c=canvas.getContext('2d');c.setTransform(3,0,0,3,0,0);now=tick;L=level(tick)
   reduced=options.reduced
   if(lastTrack!==track){history=new Motion();lastTrack=track}
-  fx=effects(c,now,L,reduced)
+  transition=hallTransition(tick)
+  fx=effects(c,now,transition,reduced)
   actor=actors(c,atlas,sprite,fx,now,reduced)
   for(const a of players)history.sample(a,now)
-  A=L===0;B=L===1;C=L===2;D=L===3
-  floor=[227,223,230,232][L];shade=['#3268a2','#ad5d32','#398689','#a428b2'][L];ac=[BL,'#ffb14d',M,'#ff79f7'][L]
+  const {from,to,progress}=transition
+  floor=Math.round(3*(floors[from]+(floors[to]-floors[from])*progress))/3
+  shade=tint(shades);ac=tint(accents)
   const X=x=>124+(x-p.x)*7.5
   scenery(p,options)
   for(let i=p.next;track.items[i]?.x<p.x+52;i++){

@@ -6,7 +6,7 @@ import {build,foamTick,crater,settle} from '../app/games/rohrkrepierer/terrain.m
 import {createGame} from '../app/games/rohrkrepierer/index.mjs'
 import {camera} from '../app/public/rohrkrepierer/camera.js'
 import {backdrop} from '../app/public/rohrkrepierer/paint.js'
-import {W,H,bed,ranked,ground,surface,drops,NAPALM,NUKE,BOUNCE,STRIKE,weapons} from '../app/public/rohrkrepierer/rules.js'
+import {W,H,bed,ranked,ground,surface,drops,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,weapons,inventory} from '../app/public/rohrkrepierer/rules.js'
 import {PartySeries} from '../app/series.mjs'
 import {honors} from '../app/presentation.mjs'
 
@@ -285,8 +285,8 @@ function impactScene(w,x=1200){
 }
 function advance(g,n){for(let i=0;i<n;i++)tick(g)}
 
-test('Alle acht Paketinhalte können genau einmal benutzt werden',()=>{
-  assert.deepEqual([...new Set(drops)],[4,5,6,7,NAPALM,NUKE,BOUNCE,STRIKE])
+test('Alle elf Paketinhalte können genau einmal benutzt werden',()=>{
+  assert.deepEqual([...new Set(drops)],[4,5,6,7,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD])
   assert.equal(drops.filter(w=>w===NUKE).length,1)
   for(const w of new Set(drops)){
     const g=start(2),p=g.players[0]
@@ -305,13 +305,13 @@ test('Alle acht Paketinhalte können genau einmal benutzt werden',()=>{
   }
 })
 
-test('Napalm folgt dem Boden, respektiert Schild und Sprung und erlischt',()=>{
+test('Napalm folgt dem Boden, respektiert Schild und Bodenabstand und erlischt',()=>{
   const g=impactScene(NAPALM),p=g.players[1]
   p.x=1250
   const rev=g.rev
   advance(g,30)
   assert.equal(p.hp,92)
-  act(g,p,'jump')
+  Object.assign(p,{air:true,y:250})
   advance(g,30)
   assert.equal(p.hp,92)
   act(g,p,'shield')
@@ -323,6 +323,86 @@ test('Napalm folgt dem Boden, respektiert Schild und Sprung und erlischt',()=>{
   const hp=p.hp
   advance(g,60)
   assert.equal(p.hp,hp)
+})
+
+test('Kein Panzersprung, freie Waffenwahl mit Duplikaten und gesperrtem Fremdbestand',()=>{
+  const g=start(2),p=g.players[0]
+  p.special=SHEEP;p.reserve=[STRIKE,BANANA,STRIKE]
+  let seq=0
+  const send=(weapon,action)=>input(g,p,{seq:++seq,tick:g.tick,weapon,angle:52,dir:0,power:60,action})
+  send(0,'jump');tick(g)
+  assert.ok(!p.air&&p.energy===100&&p.y===300)
+  send(NUKE,'down')
+  assert.equal(p.since,null)
+  send(SHEEP);send(BANANA);send(STRIKE,'down');send(STRIKE,'up')
+  assert.equal(g.shots[0].w,STRIKE)
+  assert.equal(p.weapon,STRIKE)
+  assert.deepEqual(inventory(p),[SHEEP,BANANA,STRIKE])
+  send(BANANA,'down');send(BANANA,'up')
+  assert.deepEqual(inventory(p),[SHEEP,BANANA,STRIKE])
+  advance(g,54)
+  send(BANANA,'down');send(BANANA,'up')
+  assert.deepEqual(inventory(p),[SHEEP,STRIKE])
+  send(BANANA,'down')
+  assert.equal(p.since,null)
+})
+
+test('Sprengschaf hüpft, trifft einen Panzer oder endet mit dem Zeitzünder',()=>{
+  const g=impactScene(SHEEP)
+  assert.equal(g.shots[0].fuse,g.tick+300)
+  advance(g,35)
+  assert.ok(g.shots[0].y<270&&g.shots[0].x>1250)
+  advance(g,264)
+  assert.equal(g.shots.length,1)
+  tick(g)
+  assert.equal(g.shots.length,0)
+  assert.ok(g.events.some(e=>e.type==='impact'&&e.w===SHEEP))
+  const contact=impactScene(SHEEP,1800)
+  assert.equal(contact.players[1].hp,28)
+})
+
+test('Bananenbombe springt und zerlegt sich einmal in fünf Mini-Bananen',()=>{
+  const g=impactScene(BANANA)
+  assert.equal(g.shots[0].bounces,1)
+  advance(g,42)
+  assert.equal(g.shots.length,5)
+  assert.ok(g.shots.every(b=>b.split&&b.owner===0))
+  const impacts=new Set()
+  for(let i=0;i<270;i++){
+    tick(g)
+    for(const e of g.events)if(e.type==='impact'&&e.w===BANANA)impacts.add(e.id)
+  }
+  assert.equal(impacts.size,6)
+  assert.equal(g.shots.length,0)
+})
+
+test('Fünfertrupp läuft geschlossen zum nächsten Gegner und nutzt reguläre Schilde',()=>{
+  for(const shield of [true,false]){
+    const g=impactScene(SQUAD,850),[a,p]=g.players
+    const s=g.squads[0]
+    assert.equal(s.units.length,5)
+    advance(g,40)
+    assert.ok(s.units.every(u=>u.x>880))
+    assert.equal(s.target,1)
+    assert.equal(p.hp,100)
+    if(shield){p.x=1010;act(g,p,'shield')}
+    advance(g,720)
+    assert.equal(g.squads.length,0)
+    assert.equal(a.hp,100)
+    assert.equal(p.hp,shield?75:25)
+  }
+})
+
+test('Bodentruppen wechseln nach dem Abschuss das Ziel und verschwinden ohne Gegner',()=>{
+  const g=impactScene(SQUAD,1150),[a,b]=g.players
+  const c={...b,slot:2,id:'troopTarget',x:1200,hp:5,damage:new Map()}
+  g.players.push(c)
+  advance(g,40)
+  assert.equal(a.score,3)
+  assert.equal(g.squads[0].target,1)
+  c.dnf=b.dnf=true
+  advance(g,1080)
+  assert.equal(g.squads.length,0)
 })
 
 test('Atomwarnung bleibt bis zur Detonation, Schild und Urheber zählen',()=>{

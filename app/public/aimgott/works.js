@@ -127,9 +127,29 @@ function freight(color){
     wash(c,w,h,'#17233800','#0a122d78')
   }
 }
-export function works({wall,block},reactor){
+export function works({wall,block,stage},reactor){
   const shed=factory(reactor)
-  if(reactor){
+  if(stage===3){
+    // Outer perimeter, across the tank farm or the loading docks.
+    wall(city,0,40,58,14,2)
+    if(reactor)for(const x of [6,12])wall(cooling,x,34,6,14)
+    for(const x of [-14,-7,0,7,14]){
+      wall(shed,x,25+Math.abs(x)/4,7.1,4.6+Math.abs(x)*.13)
+      if(reactor&&x<=0)wall(vessel,x-2,21,3.4,7.5-x*.17)
+      if(!reactor)wall(freight(x%2?'#176172':'#92352a'),x,21,6.8,2.5)
+    }
+    if(!reactor)wall(bridge,0,23,35,2.2,6)
+  }else if(stage===2){
+    if(reactor)wall(cooling,10,33,12,19)
+    else wall(city,0,36,54,14,4)
+    wall(shed,0,30,40,8)
+    for(const dir of [-1,1]){
+      if(reactor)wall(vessel,dir*9,22,6,11)
+      else block(shed,shed,null,dir*11,24,10,dir>0?9:12,7)
+    }
+    if(reactor)wall(bridge,0,23,22,2,6)
+    else for(const x of [-6,0,6])wall(freight(x?'#a84432':'#1f6075'),x,22,5.9,3)
+  }else if(reactor){
     wall(cooling,-9.6,34,11,20)
     wall(cooling,-.6,37,9.7,17.5)
     wall(shed,0,26,38,9)
@@ -152,8 +172,11 @@ export function works({wall,block},reactor){
   for(const dir of [-1,1]){
     wall(shed,14.6*dir,7,28,12,0,-dir*90,dir>0?.81:1)
     const container=freight(reactor?(dir>0?'#226ea0':'#e5a331'):(dir>0?'#91392f':'#16606d'))
-    block(container,container,container,dir*10.4,10,3.8,3.3,4.8,0,true)
-    if(!reactor&&dir<0)block(container,container,container,dir*10.4,10,3.8,3.3,4.8,3.3,true)
+    if(stage>1)for(const z of (stage===2?[23]:[22,39,65])){
+      block(container,container,container,dir*(z*.78+3.8),z,4,3.4,5,0,true)
+    }
+    block(container,container,container,dir*11.4,10,3.8,3.3,4.8,0,true)
+    if(!reactor&&dir<0)block(container,container,container,dir*11.4,10,3.8,3.3,4.8,3.3,true)
   }
   return (c,w,h)=>{
     wash(c,w,h,...reactor?['#a9b5b4','#6c8088']:['#5d4850','#192637'])

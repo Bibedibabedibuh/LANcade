@@ -58,6 +58,12 @@ function choices(node,value){
   levels.forEach((name,i)=>node.add(new Option(name,i)))
   node.value=value
 }
+function pilotIcon(p){
+  const icon=element('span','')
+  icon.className='pilot'
+  icon.style.backgroundPosition=(-32*(p.avatar%4))+'px '+(-32*Math.floor(p.avatar%12/4))+'px'
+  return icon
+}
 choices($('level'),1)
 function menu(){
   const host=state.hostId===id,all=state.players,n=all.filter(p=>p.online).length
@@ -73,10 +79,7 @@ function menu(){
     const mark=element('em',symbols[i])
     mark.style.color=color(p)
     party.portrait(name,p.id)
-    const icon=element('span','')
-    icon.className='pilot'
-    icon.style.backgroundPosition=(-32*(p.avatar%4))+'px '+(-32*Math.floor(p.avatar%12/4))+'px'
-    row.append(icon,mark,name)
+    row.append(pilotIcon(p),mark,name)
     if(p.bot!=null){
       if(host){
         const select=element('select',''),remove=element('button','×')
@@ -121,8 +124,12 @@ function cycle(d){
 }
 $('prev').onclick=()=>cycle(-1)
 $('next').onclick=()=>cycle(1)
-$('compact').onclick=()=>board.classList.toggle('open')
-$('closeRanks').onclick=()=>$('compact').click()
+function showDetails(open){
+  board.classList.toggle('open',open)
+  $('compact').setAttribute('aria-expanded',String(open))
+}
+$('compact').onclick=()=>showDetails(!board.classList.contains('open'))
+$('closeRanks').onclick=()=>showDetails(false)
 function receive(next){
   const old=state,changed=old?.phase!==next.phase||old?.round!==next.round
   state=next
@@ -130,7 +137,7 @@ function receive(next){
   if(changed){
     clearInput()
     pending=[];seq=0;lastRank='';lastFrame=null
-    board.classList.remove('open')
+    showDetails(false)
     document.body.classList.toggle('running',next.phase==='running')
     $('setup').hidden=next.phase!=='lobby'
     $('play').hidden=next.phase!=='running'
@@ -169,18 +176,29 @@ function hud(){
   if(sig!==lastRank){
     lastRank=sig
     $('ranking').replaceChildren(...list.map(p=>{
-      const row=element('div',''),sym=element('em',symbols[p.slot])
-      sym.style.color=color(p)
-      row.className='rank'+(p.id===q.id?' me':'')
-      row.append(element('i',p.rank||'–'),sym,element('b',p.id===id?'Du':p.name),element('small',''))
+      const row=element('div',''),name=element('b',p.id===id?'Du':p.name)
+      if(p.id!==id)name.translate=false
+      name.title=p.name
+      row.style.setProperty('--pilot',color(p))
+      row.className='rank'+(p.id===q.id?' me':'')+(p.rank===1?' leader':'')+(p.dnf?' out':'')
+      const gap=element('small',p.dnf?'Aufgegeben':!p.online?'Offline':p.rank===1?'Spitze':'')
+      row.append(element('i',p.rank||'–'),pilotIcon(p),name,element('strong',''),element('span',''),gap)
       if(watching()&&!p.dnf){
         row.classList.add('selectable')
-        row.onclick=()=>{follow=p.id;board.classList.remove('open');hud()}
+        row.onclick=()=>{follow=p.id;showDetails(false);hud()}
       }
       return row
     }))
   }
-  list.forEach((p,i)=>display($('ranking').children[i].lastChild,p.dnf?'Aus':!p.online?'Offline':meters(p.x)))
+  // Compare the active field on a shared scale, excluding retired racers.
+  const lead=cm(list[0]),spread=Math.max(2000,lead-cm(list.findLast(p=>!p.dnf)??list[0]))
+  list.forEach((p,i)=>{
+    const row=$('ranking').children[i],gap=lead-cm(p)
+    display(row.querySelector('strong'),meters(cm(p)/100))
+    if(p.dnf)return
+    if(p.online&&p.rank!==1)display(row.lastChild,'−'+meters(gap/100))
+    row.style.setProperty('--extent',(100-95*gap/spread).toFixed(1)+'%')
+  })
 }
 function phase(){
   return 'jetpackjumble'+(state?.phase==='lobby'?'Menu':state?.phase==='finished'?'Report':watching()?'Watch':'')
@@ -225,7 +243,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('lancade-keys',()=>{clearInput();if(state?.phase==='lobby')menu()})
 const surface=$('surface')
 surface.onpointerdown=e=>{
-  if(e.button!==0||watching())return
+  if(e.button!==0||watching()||e.target.closest('.board.open'))return
   surface.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId,'thrust')
   move()

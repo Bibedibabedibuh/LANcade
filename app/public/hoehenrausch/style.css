@@ -137,6 +137,9 @@ progress{width:100%;height:.65em;accent-color:var(--honey)}
 .alt span,.alt strong{font-family:var(--lc-display)}
 #gap{color:#b4ff61}
 #ready{color:#ffe49e}
+#wind{font-size:.87em;color:#82fff4;font-weight:800}
+.spring:has(#wind:not([hidden])) #charge{accent-color:#69f3e5}
+@media(max-aspect-ratio:5/4){.spring{flex-wrap:wrap;row-gap:2px}}
 #charge{accent-color:#ffb432}
 #item,#status{font-size:.89em}
 #status{color:#ffb184}
@@ -164,3 +167,26 @@ progress{width:100%;height:.65em;accent-color:var(--honey)}
 @keyframes takeoff{0%{transform:translateY(12vh)}45%{transform:translateY(2vh)}100%{transform:translateY(-110vh)}}
 
 #touch .hot{box-shadow:inset 0 0 0 3px #ffd873,0 0 15px #ffd66da8}
+
+/* Keep pickup notices outside the landing lane. */
+#pickups{position:absolute;left:1.25%;top:19%;width:15.5%;display:grid;gap:.45em;pointer-events:none;font-size:clamp(12px,min(2dvh,1.15vw),25px)}
+.pickup{--accent:#8be4ff;display:grid;grid-template-columns:2.55em 1fr;grid-template-rows:auto auto;align-items:center;column-gap:.6em;text-align:left;line-height:1.15}
+.pickup.hazard{--accent:#ffb564}
+.pickup.ore{--accent:#b9ff6c}
+.pickup img{width:100%;height:2.55em;object-fit:contain;grid-row:span 2;filter:drop-shadow(0 2px 2px #100f21aa)}
+.pickup strong{color:var(--accent);align-self:end;font-weight:800}
+.pickup small{color:#fff7e8;align-self:start;font-size:.85em;margin-top:.18em}
+#pickups .pickup{padding:.75em .65em;background:linear-gradient(125deg,#432c30f7,#251925f7);border:2px solid var(--accent);box-shadow:0 4px 12px #10051466;border-radius:1em}
+.pickup.pop{animation:pickup-pop .24s ease-out}
+@keyframes pickup-pop{0%{opacity:0;transform:translateY(.6em) scale(.92)}65%{transform:scale(1.035)}100%{opacity:1;transform:none}}
+#legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1em .75em;margin:1.1em 0;padding-bottom:1em;border-bottom:1px solid #ffdf9338;font-size:16px}
+@media(max-aspect-ratio:5/4),(max-height:540px){
+  #pickups{top:82px;left:50%;transform:translateX(-50%);width:max-content;max-width:92%;font-size:14px}
+  #pickups .pickup{padding:.38em .8em;grid-template-columns:2.1em 1fr}
+  #pickups img{height:2.1em}
+  #play:has(#split:not([hidden])) #pickups{top:124px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #play #pickups,#play:has(#split:not([hidden])) #pickups{top:18%;left:auto;right:1%;transform:none;width:21%;font-size:12px}
+}
+@media(max-width:550px){#legend{grid-template-columns:1fr}}

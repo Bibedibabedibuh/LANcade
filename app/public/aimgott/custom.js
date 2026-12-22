@@ -38,7 +38,7 @@ export function customRules(send){
       symbol.textContent=item.symbol
       symbol.style.color=item.color
       symbol.setAttribute('aria-hidden','true')
-      text.append(item.name,hint)
+      text.append(item.name+(item.ms?' · '+item.ms/1000+' s':''),hint)
       box.type='checkbox'
       box.value=kind
       box.setAttribute('aria-label',item.name)

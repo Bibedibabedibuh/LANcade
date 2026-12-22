@@ -8,22 +8,19 @@ function setup(){
  const ctx={
   currentTime:0,
   createGain:()=>({gain:{},connect(){}}),
-  decodeAudioData:async data=>Buffer.from(data).toString('base64'),
   createBufferSource:()=>({
    connect(){},
    start(){played.push(this)},
    stop(){this.stopped=true}
   })
  }
- return {ctx,played,audio:heroAudio(ctx,{})}
+ return {ctx,played,audio:heroAudio(ctx,{},async id=>id)}
 }
-test('Die neun Porträts teilen sich zwei Stimmen mit je vier Varianten pro Aktion',()=>{
- assert.deepEqual(heroes.flatMap((h,k)=>voiceFor(k)===voiceFor(1)?[k]:[]),[1,4,7])
- const clips=new Set()
- for(const k of [0,1])for(const action of ['select','move','attack']){
-  for(const clip of voiceFor(k)[action])clips.add(clip)
+test('Jede der neun Klassen hat ein eigenes Profil mit Befehlen und Wiederholungssprüchen',()=>{
+ assert.equal(new Set(heroes.map((_,k)=>voiceFor(k))).size,9)
+ for(const k of heroes.keys())for(const action of ['select','move','attack','annoyed']){
+  assert.ok(voiceFor(k)[action].length)
  }
- assert.equal(clips.size,24)
 })
 test('Klickfolgen spielen nur den jüngsten Folgebefehl und wechseln den Spruch',async()=>{
  const {ctx,played,audio}=setup()
@@ -65,4 +62,15 @@ test('Stummschalten verwirft auch noch nicht dekodierte und vorgemerkte Rufe',as
  assert.equal(played[0].onended,null)
  await Promise.resolve()
  assert.equal(played.length,1)
+})
+test('Wiederholte Auswahl ärgert den Helden, ein Befehl setzt die Auswahlfolge zurück',async()=>{
+ const {ctx,played,audio}=setup()
+ for(const action of ['select','select','select','select','move','select']){
+  audio.say(0,action)
+  await Promise.resolve()
+  played.at(-1).onended()
+  ctx.currentTime+=2
+ }
+ assert.ok(voiceFor(0).annoyed.includes(played[3].buffer))
+ assert.ok(voiceFor(0).select.includes(played[5].buffer))
 })

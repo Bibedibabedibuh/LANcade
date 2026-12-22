@@ -28,6 +28,22 @@ export function merit(p){
  return Math.round(p.damage/10+p.healing/4+40*p.kills+100*p.bosses+150*p.revives+50*p.research)
 }
 
+// Rank the current snapshot without changing the order used by commands.
+export function liveStandings(scores){
+ const compare=(a,b)=>b.hp-a.hp||b.fall-a.fall||b.kills-a.kills
+ const rows=scores.map(s=>({...s,players:[...s.players].sort((a,b)=>b[4]-a[4]||a[3]-b[3])}))
+ rows.sort((a,b)=>compare(a,b)||a.id-b.id)
+ rows.forEach((s,i)=>{
+  s.rank=i&&!compare(s,rows[i-1])?rows[i-1].rank:i+1
+  let rank=0
+  s.players=s.players.map((p,j)=>{
+   if(!j||p[4]!==s.players[j-1][4])rank=j+1
+   return [...p,rank]
+  })
+ })
+ return rows
+}
+
 // One entry per castle in competitive play, one per hero in co-op.
 // Recompute from the frozen values, never from a previous reveal.
 export function standings(report,paid=report.awards.length){

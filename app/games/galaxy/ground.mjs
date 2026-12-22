@@ -1,5 +1,5 @@
 import {layout,mapTop,structures,batteries,stations,fleet} from '../../public/galaxy/sites.js'
-import {H,openSpace} from '../../public/galaxy/rules.js'
+import {H,openSpace,seekerKind} from '../../public/galaxy/rules.js'
 
 const maps=Array.from({length:10},(_,i)=>layout(i))
 // Sweep the obstacle's whole visible path against the slower background.
@@ -106,11 +106,10 @@ export function groundBlast(p,time,power,origin,radius){
 }
 export function strafe(p,b,time){
   if(b.used||b.strafed||b.y<0||b.y>=H)return
-  const piercing=b.kind===1||b.kind===8
-  const margin=b.kind===8?8:1
   for(const a of p.ground){
+    if(b.kind===seekerKind&&a!==b.target)continue
     if(!a.visible||a.hp<=0||b.hit?.includes(a.id))continue
-    if(Math.abs(b.x-a.x)>=a.w+margin||Math.abs(b.y-a.y)>=a.h+margin)continue
+    if(Math.abs(b.x-a.x)>=a.w+1||Math.abs(b.y-a.y)>=a.h+1)continue
     strike(p,a,b.power,time)
     b.onTarget=true
     if(b.kind===4||b.kind===6){
@@ -119,11 +118,11 @@ export function strafe(p,b,time){
         if(other!==a&&Math.hypot(other.x-a.x,other.y-a.y)<radius)strike(p,other,b.power*.8,time)
       }
     }
-    if(piercing)(b.hit??=[]).push(a.id)
+    if(b.kind===1)(b.hit??=[]).push(a.id)
     else{
       // Ordinary shots still cover the air lane above a building.
       b.strafed=true
-      if(b.kind===4)b.used=true
+      if(b.kind===4||b.kind===seekerKind)b.used=true
       break
     }
   }

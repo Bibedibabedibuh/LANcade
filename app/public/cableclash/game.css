@@ -22,9 +22,26 @@ h1 span,.badge span{color:var(--signal)}
 aside{padding:clamp(14px,1.6vw,32px);display:flex;flex-direction:column;gap:14px;min-height:440px;overflow:auto}
 aside header,#botSetup,#settings,.line{display:flex;align-items:center;gap:8px}
 aside header{justify-content:space-between}
-#settings label{flex:1;font-size:14px;font-weight:600}
+#settings label{flex:1;min-width:0;font-size:14px;font-weight:600}
 #settings select{display:block;width:100%;margin-top:4px}
-#settings label:nth-child(2){flex:1.4}
+#settings label:nth-child(2){flex:1.45}
+#settings label:last-child{flex:1.65}
+#rule{color:var(--signal);font-size:15px;line-height:1.3}
+#arena{display:flex;flex-wrap:wrap;gap:6px;min-width:0;margin:0;padding:0;border:0}
+#arena legend{padding:0 0 5px;color:var(--lc-muted);font-size:14px;font-weight:600}
+#arena label{display:flex;align-items:center;justify-content:center;flex:1 0 auto;gap:6px;padding:8px 6px;border:1px solid #465b7b;border-radius:8px;background:#101b30;font:600 14px var(--lc-body);cursor:pointer}
+#arena input{width:16px;height:16px;margin:0;accent-color:var(--signal)}
+#arena label:has(:checked){background:#14383e;border-color:var(--signal);color:var(--signal)}
+#arena label:has(:disabled){cursor:default}
+#arena label:focus-within{outline:2px solid white;outline-offset:2px}
+#arenaHelp span span{display:block;margin-top:5px;border-left:3px solid #64e7fa;padding-left:9px}
+#arenaHelp #tunnelsHelp{border-color:#c386ff}
+#arenaHelp #obstaclesHelp{border-color:#ff9949}
+.loot,.loot>span{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.loot{gap:4px 14px;margin-top:6px}
+.loot canvas{width:30px;height:30px}
+#goal{color:var(--signal);font-family:var(--lc-display);text-transform:uppercase}
+#length,#collected{color:#a6d9fc}
 #botSetup select{flex:1;width:90px}
 #botSetup button{padding:0 13px}
 #players{overflow:auto;min-height:90px;flex:1}
@@ -49,17 +66,11 @@ aside header{justify-content:space-between}
 .badge,#rank{width:25cqw}
 #time{font:700 2.36cqw Consolas,monospace;border-color:#ffda79}
 #time.late{color:#ff8795;border-color:#ff8795}
-#points,#pulse{color:var(--lc-gold)}
+#points{color:var(--lc-gold)}
 #board{position:relative;width:73.333%;height:73.333%;display:grid;place-items:center;grid-template:100% / 100%;min-height:0}
 #grid{display:block;width:100%;height:100%;min-height:0;min-width:0;border-radius:6px;outline:3px solid #55748b}
 #lengthBox.danger{border-color:#ff6478;color:#ff8795}
-meter{width:7cqw;accent-color:var(--signal)}
-#drop{color:var(--signal);border-color:currentColor}
-#drop:disabled{opacity:1;color:#acc1cb;border-color:var(--wire)}
-#drop:disabled kbd{color:#acc1cb}
 #lengthBox.danger small:before{content:'⚠ ';color:#ff8795}
-#drop kbd{font-size:.77em;color:var(--signal)}
-#eligible{font-size:.83em;color:var(--signal)}
 #countdown{top:50%;transform:translate(-50%,-50%);font:900 6cqw var(--lc-display);color:var(--signal);border:2px solid}
 #message{top:6%;font-size:clamp(13px,1.25cqw,30px);color:var(--lc-gold)}
 #table{position:absolute;inset:0 auto 0 50%;transform:translateX(-50%);margin:auto;width:min(430px,90%);height:fit-content;max-height:98%;background:#070e20f5;border:1px solid #6987a5;overflow:auto;padding:12px;border-radius:12px;touch-action:pan-y}
@@ -101,6 +112,7 @@ meter{width:7cqw;accent-color:var(--signal)}
 #scoreRows .row:last-child{border-bottom:0}
 #scoreRows .marker{width:1.14em;height:1.14em;font-size:1em;border-radius:.28em}
 #scoreRows .score{color:var(--lc-gold);font:800 1.16em/1 var(--lc-display)}
+#scoreRows .segments{font-family:var(--lc-display)}
 #scoreRows .mine{box-shadow:inset 3px 0 var(--signal)}
 #scoreRows .mine .score{color:var(--signal)}
 #scoreRows [data-place=""]{opacity:.65}
@@ -121,16 +133,14 @@ meter{width:7cqw;accent-color:var(--signal)}
  #tools button{width:31px;height:31px}
  #touch{display:contents}
  #arrows{position:fixed;left:1vw;bottom:7vh;display:grid;grid-template-columns:repeat(2,6.6vw);gap:3px}
- #arrows button,#touchDrop{font-size:24px;background:#132742f5;color:white;min-height:43px;border:2px solid #b2d8ec}
+ #arrows button{font-size:24px;background:#132742f5;color:white;min-height:43px;border:2px solid #b2d8ec}
  #arrows button:first-child,#arrows button:last-child{grid-column:span 2;justify-self:center;width:7vw}
- #touchDrop{position:fixed;right:calc(11vw - min(6vw,11dvh));bottom:2dvh;width:min(12vw,22dvh);aspect-ratio:1;border-radius:50%;background:var(--signal);color:#0b2133;font-size:clamp(15px,2.1vw,30px);white-space:pre-line}
- #touchDrop:disabled{opacity:.85;background:#283950;color:#fff}
  #highscores{left:auto;right:.7vw;width:20.6vw;top:2dvh;transform:none;border-width:1px}
- #highscores header{height:7dvh}
+ #highscores header{height:8dvh}
  #highscores h2{font-size:min(9cqw,5dvh)}
  #highscores header small{font-size:min(6.2cqw,3.3dvh)}
- #scoreRows .row{height:min(22cqw,5.25dvh);font-size:min(8.7cqw,4dvh)}
- #drop,#pace{display:none}
+ #scoreRows .row{height:min(24cqw,7.2dvh);font-size:min(8.7cqw,4dvh)}
+ #pace{display:none}
  #intro{min-height:0}
 }
 @media(max-height:600px),(max-width:790px){
@@ -161,10 +171,10 @@ meter{width:7cqw;accent-color:var(--signal)}
  #scoreRows .row{height:clamp(18px,(97dvh - var(--field) - 313px)/6,33px);font-size:clamp(12px,3.6vw,17px);border-right:1px solid #304762}
  .rail{margin:0;width:98%;height:38px;font-size:14px}
  .rail small{letter-spacing:0}
+ #goal{font-size:clamp(10px,3.2vw,17px)}
  .badge strong,#time{font-size:18px}
- #arrows{grid-template-columns:repeat(2,62px);left:6vw;bottom:3dvh}
+ #arrows{grid-template-columns:repeat(2,62px);left:50%;transform:translateX(-50%);bottom:3dvh}
  #arrows button:first-child,#arrows button:last-child{width:62px}
- #touchDrop{width:min(27vw,122px);right:8vw;bottom:4dvh}
  #tools{flex-direction:row}
 }
 @media(max-aspect-ratio:1/1) and (max-height:600px){

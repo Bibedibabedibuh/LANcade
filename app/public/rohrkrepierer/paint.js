@@ -1,4 +1,4 @@
-import {W,H,G,ax,clamp,surface,foamY,bed,muzzle,charge,weapons,ground,NAPALM,NUKE,BOUNCE,STRIKE} from './rules.js'
+import {W,H,G,ax,clamp,surface,foamY,bed,muzzle,charge,weapons,ground,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD} from './rules.js'
 import {vehicle} from './vehicle.js'
 const ink='#041221',ice='#ddffff',mint='#73ffde',gold='#ffd27c'
 function shape(c,d,fill,edge,width=1){
@@ -26,6 +26,28 @@ function grad(c,y,end,...cols){
 }
 function label(c,text,x,y,size,color=ice){
   c.fillStyle=color;c.textAlign='center';c.font='bold '+size+'px Barlow, sans-serif';c.fillText(text,x,y)
+}
+// Draw in screen pixels so the percentage remains small and upright at any zoom.
+export function muzzlePower(canvas,view,p,L,power){
+  if(p.dead||p.dnf)return
+  const tip=muzzle(p,L,power)
+  const w=canvas.clientWidth,h=canvas.clientHeight
+  const x=(tip.x-view.x)*w/view.w,y=(tip.y-view.y)*h/view.h
+  if(x<0||x>w||y<0||y>h||!w||!h)return
+  const c=canvas.getContext('2d'),size=clamp(w/115,11,15)
+  const half=size*1.55,side=tip.vx<0?-1:1
+  // Keep the first trajectory dots clear. At steep angles sit beside the barrel.
+  const steep=Math.abs(tip.vy)>.66*Math.abs(tip.vx)
+  let cx=x+side*(steep?half+size*.7:size*.65)
+  if(steep&&(cx<half+2||cx>w-half-2))cx=x-side*(half+size*.7)
+  cx=clamp(cx,half+2,w-half-2)
+  const cy=clamp(y+(steep?size*.25:-size*1.55),size,h-size)
+  const accent=power===100?gold:p.since!=null?mint:ice
+  c.save()
+  c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
+  box(c,cx-half,cy-size*.72,half*2,size*1.44,4,'#041221ed',accent)
+  label(c,power+'%',cx,cy+size*.35,size,accent)
+  c.restore()
 }
 function hash(n){const k=Math.sin(n*23.63)*42861;return k-Math.floor(k)}
 
@@ -156,7 +178,56 @@ function burst(c,e,age,reduced){
   orb(c,x,y,r*k*.7,'#ffffe3')
   c.restore()
 }
-function shot(c,b,wind,hot,short){
+function infantry(c,g,t,reduced){
+  for(const s of g.squads){
+    const color=g.players[s.owner].color
+    for(const [i,u] of s.units.entries()){
+      const step=u.moving&&!reduced?Math.sin(t*.38+i*2):0
+      c.save();c.translate(u.x,u.y);c.scale(s.dir,1)
+      for(const d of [-1,1]){
+        const x=d*(2+step*2.7)
+        shape(c,'M0 -6L'+x+' -1h1.7',null,ink,2.7)
+        orb(c,x,-2,1,color)
+      }
+      c.translate(0,-Math.abs(step))
+      box(c,-3.6,-11,7,6,1.3,color,ink)
+      box(c,-4,-17,8,7.5,2.5,color,ink)
+      box(c,-1.8,-14.5,6,3,1,ink)
+      box(c,-.7,-14,4.4,1.4,.4,ice)
+      box(c,0,-10,9,2.7,.6,'#526884',ink)
+      orb(c,2,-8,1.8,color,ink)
+      if(u.ready-t>46)glow(c,10,-9,7,'#fff180')
+      c.restore()
+    }
+  }
+  for(const e of g.events)if(e.type==='pulse'&&t-e.t<7){
+    c.save();c.globalAlpha=clamp(1-(t-e.t)/7,0,1)
+    const line='M'+e.x+' '+e.y+'L'+e.tx+' '+e.ty
+    shape(c,line,null,g.players[e.i].color,2.5)
+    shape(c,line,null,ice,.9)
+    orb(c,e.tx,e.ty,2,gold)
+    c.restore()
+  }
+}
+function sheep(c,b,t,reduced){
+  c.save();c.translate(b.x,b.y);c.scale(b.vx<0?-1:1,1)
+  c.rotate(clamp(b.vy*.001,-.28,.28))
+  const stride=reduced?0:Math.sin(t*.32)*3
+  for(const d of [-1,1]){
+    shape(c,'M'+4*d+' 2l'+(stride*d)+' 6h2',null,ink,3)
+    orb(c,d*(4+stride),7,1.6,mint)
+  }
+  orb(c,-10,-1,3,ice,ink)
+  for(const [x,y] of [[-5,0],[0,-4],[4,0],[0,2]])orb(c,x,y,5.3,ice,'#b1d3e2',.7)
+  shape(c,'M4 -7L9 -8 14 -3 13 3 6 4 3 -2Z','#304565',ink,1.3)
+  box(c,7,-4,6,2.6,.6,mint)
+  orb(c,-2,0,3.8,ink)
+  orb(c,-2,0,2.5,'#ff5532')
+  if(b.fuse)label(c,Math.max(1,Math.ceil((b.fuse-t)/60)),-2,2,6)
+  c.restore()
+}
+function shot(c,b,wind,hot,short,t,reduced){
+  if(b.w===SHEEP)return sheep(c,b,t,reduced)
   const color=weapons[b.w].color
   const len=short?.085:hot?.27:.21
   const tail=c.createLinearGradient(b.x,b.y,b.x-b.vx*len,b.y-b.vy*len)
@@ -170,7 +241,18 @@ function shot(c,b,wind,hot,short){
   c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.vy,b.vx))
   glow(c,-4,0,hot?14:8,color+'ab')
   if(hot)orb(c,0,0,8,'#ff76092e',gold,1)
-  if(b.w===BOUNCE)orb(c,0,0,5,color,ink,1.5)
+  if(b.w===BANANA){
+    if(b.split)c.scale(.65,.65)
+    if(!reduced)c.rotate((t-b.born)*.12)
+    shape(c,'M-11 0Q4 6 7 -8L10 -7Q9 12 -7 6Z',color,ink,1.5)
+    shape(c,'M-8 2Q5 7 8 -6',null,'#fffbae',1.8)
+    shape(c,'M8 -7L7 -10',null,'#a1f546',3)
+    c.restore();return
+  }
+  if(b.w===SQUAD){
+    box(c,-7,-5,14,10,3,color,ink)
+    box(c,-3,-5,5,10,1,ink)
+  }else if(b.w===BOUNCE)orb(c,0,0,5,color,ink,1.5)
   else{
     if(b.bomb||b.w===NUKE){
       c.scale(1.7,1.7)
@@ -255,9 +337,10 @@ export function painter(canvas){
     }
     for(const z of g.zones)zone(c,g,z,t,options.reduced)
     for(const a of g.packs)supply(c,a,t)
+    infantry(c,g,t,options.reduced)
     const hot=new Set(alerts.map(a=>a.b.id))
     for(const b of g.shots){
-      shot(c,b,g.wind,hot.has(b.id),options.reduced||g.shots.length>7&&!hot.has(b.id))
+      shot(c,b,g.wind,hot.has(b.id),options.reduced||g.shots.length>7&&!hot.has(b.id),t,options.reduced)
       if(b.y<view.y&&b.owner===focus?.slot)shape(c,'M'+clamp(b.x,view.x+9,view.x+view.w-9)+' '+(view.y+view.h*.12)+'l-6 7h12Z',gold,ink)
     }
     for(const e of g.events)if(e.type==='impact'||e.type==='ko')burst(c,e,t-e.t,options.reduced)

@@ -127,6 +127,7 @@ async function gamepadRun(){
     await bind('zoom',3)
     await host.click('#keyPadPhase [data-layout=aimgottMenu]')
     await bind('shoot',10)
+    await bind('teams',7)
     await bind('removeBot',11)
     await bind('start',8)
     await bind('rules',9)
@@ -147,8 +148,11 @@ async function gamepadRun(){
     assert.equal(await game.locator('#padShoot').textContent(),'X / A')
     assert.match(await game.locator('#padZoom').textContent(),/Y \/ LB/)
     await moveStick()
-    await press(0)
+    await press(7)
+    await wait(()=>state.teams,'old trigger now switches teams')
     assert.notEqual(await reticleX(preview),centre)
+    await press(7)
+    await wait(()=>!state.teams,'reset teams')
     await press(10)
     assert.equal(await reticleX(preview),centre)
     await press(9)
@@ -158,6 +162,10 @@ async function gamepadRun(){
     await press(1)
     assert.equal(state.map,'yard')
   }
+  await press(remap?7:10)
+  await wait(()=>state.teams,'enable teams on pad')
+  await press(remap?7:10)
+  await wait(()=>!state.teams,'disable teams on pad')
   for(const mode of ['arcade','chaos','escalation','custom','classic']){
     await press(remap?3:6)
     await wait(()=>state.mode===mode,'gamepad mode selection '+mode)
@@ -268,6 +276,8 @@ async function mapRun(url,phone){
   await page.goto(url+'aimgott/game.css')
   const hud=await game.locator('#effects,#activation').evaluateAll(nodes=>nodes.map(node=>node.outerHTML).join(''))
   await page.setContent('<link rel="stylesheet" href="/aimgott/game.css"><div id="viewport" style="height:100vh"><div id="world"><div id="camera"></div></div><canvas id="range"></canvas>'+hud+'</div>')
+  if(process.argv.includes('--lanes'))await page.exposeFunction('saveLane',name=>snap(page,'lane-'+name))
+  await page.exposeFunction('lanePixels',async clip=>(await page.screenshot({clip})).toString('base64'))
   const checks=await page.evaluate(async keys=>{
     const {RangeView,projectAim}=await import('/aimgott/range-view.js')
     const {DISTANCES}=await import('/aimgott/geometry.js')
@@ -280,11 +290,29 @@ async function mapRun(url,phone){
     let tested=0
     for(const map of keys){
       for(let stage=1;stage<=3;stage++){
-        const state={map,stage,players}
+        const state={map,stage,players,target:{id:0,x:.5,y:.38,depth:DISTANCES[stage].at(-1)}}
         const draw=()=>view.draw(state,'pistol',performance.now(),false,0,true)
         const box=sprite=>sprite.getBoundingClientRect()
         view.zoom=view.pitch=view.yaw=0
         draw()
+        if(window.saveLane)await window.saveLane(map+stage)
+        const boards=[...document.querySelectorAll('.distanceBoard')]
+        if(boards.length!==(stage===1?0:2))throw Error('Missing distance boards')
+        for(const board of boards){
+          // Inspect the painted sign, including occlusion by nearer 3-D props.
+          const {x,y,width,height}=box(board)
+          const img=new Image()
+          img.src='data:image/png;base64,'+await window.lanePixels({x,y,width,height})
+          await img.decode()
+          const ctx=document.createElement('canvas').getContext('2d')
+          ctx.drawImage(img,0,0)
+          const data=ctx.getImageData(0,0,img.width,img.height).data
+          let dark=0
+          for(let i=0;i<data.length;i+=4){
+            if(Math.abs(data[i]-35)+Math.abs(data[i+1]-49)+Math.abs(data[i+2]-58)<30)dark++
+          }
+          if(dark<img.width*img.height*.48)throw Error('Obstructed board '+[map,stage,x,dark])
+        }
         const sprites=[...document.querySelectorAll('#camera .neighbor')]
         if(sprites.length!==2)throw Error('Missing firing lanes '+map)
         for(const [i,sprite] of sprites.entries()){
@@ -324,6 +352,18 @@ async function mapRun(url,phone){
     draw()
     const size=()=>view.yard.disc.getBoundingClientRect().width
     const normal=size()
+    for(const kind of Object.keys(ITEMS)){
+      state.extra={id:kind,kind,x:.31,y:.5,depth:13}
+      draw()
+      const extra=view.yard.extra
+      if(extra.hidden||getComputedStyle(extra,':after').height==='0px')throw Error('Missing stand '+kind)
+      if(kind==='skull'){
+        if(Math.abs(size()-extra.getBoundingClientRect().width)>.01||!getComputedStyle(extra,':before').backgroundImage.includes('skull.svg'))
+          throw Error('Skull must match regular size and have a skull centre '+[size(),extra.getBoundingClientRect().width,getComputedStyle(extra,':before').backgroundImage])
+        if(window.saveLane)await window.saveLane(kind)
+      }
+    }
+    state.extra=null
     player.buff=status('eagle')
     draw()
     if(Math.abs(size()/normal-1.3)>.01)throw Error('Adlerauge scale')
@@ -366,12 +406,58 @@ async function mapRun(url,phone){
     effectTimers(player,{players,now:3200})
     if(!banner.hidden||document.querySelectorAll('#effects div:not([hidden])').length!==2)
       throw Error('Overlapping status timers')
+    player.otherBuffs=[status('wall'),status('magnet')]
+    effectTimers(player,{players,now:3200})
+    if(document.querySelectorAll('#effects div:not([hidden])').length!==4)throw Error('Missing parallel power timers')
     effectTimers(undefined,{players,now:3200})
     if(document.querySelector('#effects div:not([hidden])'))throw Error('Spectator received personal status')
     return tested
   },keys)
   assert.deepEqual(errors,[])
   console.log('PASS maps, synchronized selection, fixed lanes, yaw, pitch, zoom and '+checks+' plate positions')
+}
+async function teamRun(phone){
+  await game.locator('#teams').check()
+  await wait(()=>state.teams&&other.teams,'team switch')
+  assert.ok(await phone.locator('#teams').isDisabled())
+  await phone.locator('[data-side=ct]').click()
+  await wait(()=>state.players.every(p=>p.side==='ct'),'both CT')
+  assert.ok(await game.locator('#start').isDisabled())
+  await phone.locator('[data-side=t]').click()
+  await game.locator('[data-mode=custom]').click()
+  await game.locator('#openRules').click()
+  await game.locator('#roundGoal').fill('1')
+  await game.locator('#applyRules').click()
+  await wait(()=>other.custom?.goal===1,'team goal')
+  await readyAll(browser)
+  await game.locator('#start').click()
+  await wait(()=>other.target,'team target')
+  assert.equal(await phone.locator('#scoreLabel').textContent(),'Team T')
+  assert.equal(await game.locator('#standings div').count(),2)
+  const b=await phone.locator('#disc').boundingBox()
+  await guest.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+  await wait(()=>state.winners[0]==='t'&&other.nextStageAt,'team victory')
+  await game.locator('#change:visible').waitFor()
+  assert.match(await game.locator('#change').textContent(),/Team T gewinnt/)
+  await snap(host,'team-win')
+  for(let leg=2;leg<=6;leg++){
+    await wait(()=>other.leg===leg&&other.target,'team leg '+leg)
+    await phone.locator('#disc:visible').waitFor()
+    const plate=await phone.locator('#disc').boundingBox()
+    await guest.touchscreen.tap(plate.x+plate.width/2,plate.y+plate.height/2)
+    await wait(()=>other.winners.length===leg,'phone team winner')
+  }
+  await wait(()=>state.phase==='finished','teams finished')
+  assert.deepEqual(state.places,[[state.players[1].id],[state.players[0].id]])
+  await game.locator('#finishReport:visible').click()
+  await game.locator('#reportTitle:text("Endstand")').waitFor()
+  assert.equal(await game.locator('.lc-hero .champ').textContent(),'Team T')
+  await game.locator('#details').click()
+  assert.match(await game.locator('#statistics').textContent(),/Fehlschüsse/)
+  await game.locator('#statistics button').first().click()
+  await snap(host,'team-final')
+  assert.deepEqual(errors,[])
+  console.log('PASS team lobby, side selection, scoring, synchronized victories and team ceremony')
 }
 async function customRun(phone){
   await game.locator('[data-mode=custom]').click()
@@ -448,7 +534,7 @@ async function effectRun(phone,kind){
   assert.match(await banner.locator('p').textContent(),outgoing?/Rauch/:/30 %/)
   assert.equal(await timer.getAttribute('data-kind'),kind)
   const first=await timer.locator('time').textContent()
-  assert.match(first,/\d+,\d s/)
+  assert.match(first,/^(10,0|9,\d) s$/)
   if(outgoing){
     await phone.locator('#activation[data-effect=attack]').waitFor()
     const shooter=other.players[1]
@@ -467,12 +553,16 @@ async function effectRun(phone,kind){
   await banner.waitFor({state:'hidden',timeout:2400})
   assert.ok(await timer.isVisible())
   if(outgoing)assert.equal(await timer.locator('bdi').textContent(),other.players[1].name)
-  await timer.waitFor({state:'hidden'})
+  await timer.waitFor({state:'hidden',timeout:11000})
   assert.ok(await phone.locator('#attack').isHidden())
   assert.deepEqual(errors,[])
   console.log('PASS activation, recipients, timer and expiry',kind)
 }
 async function powerRun(phone){
+  await press(remap?7:10)
+  await wait(()=>state.teams,'enable teams on pad')
+  await press(remap?7:10)
+  await wait(()=>!state.teams,'disable teams on pad')
   for(const mode of ['arcade','chaos','escalation']){
     await game.locator('[data-mode='+mode+']').click()
     await phone.locator('[data-mode='+mode+'][aria-pressed=true]:disabled').waitFor()
@@ -556,6 +646,7 @@ async function run(){
   assert.equal(state.map,'yard')
   assert.ok(await phone.locator('[data-map=kasbah]').isDisabled())
   if(process.argv.includes('--maps'))return mapRun(url,phone)
+  if(process.argv.includes('--teams'))return teamRun(phone)
   if(process.argv.includes('--custom'))return customRun(phone)
   if(process.argv.includes('--effects'))return effectRun(phone,process.argv.includes('--sabotage')?'smoke':'eagle')
   if(process.argv.includes('--powers'))return powerRun(phone)

@@ -20,7 +20,7 @@ export function musicBox(){
     osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+length+.01)
   }
   function cue(id){
-    const phrase={gem:[880,1320],warn:[392,294]}[id]
+    const phrase={draft:[494,740,988],gem:[880,1320],pickup:[659,988,1318],warn:[392,294]}[id]
     if(phrase&&ac&&enabled){
       next=ac.currentTime+.38+.07*phrase.length
       phrase.forEach((f,j)=>{note(f,j*.07,.54,.29);note(f*2.01,j*.07,.21,.066)})

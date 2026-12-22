@@ -179,7 +179,7 @@ function paving(c,w,h){
   polygon(c,'#50354255',0,420,360,600,490,889,0,1008)
 }
 
-export function kasbah(face,material,crateBox){
+export function kasbah(face,material,crateBox,stage){
   const planes=[]
   function wall(paint,x,z,w,h,base=0,turn='',shade=1){
     const tile=material(Math.round(w*64),Math.round(h*64),paint,19)
@@ -187,13 +187,38 @@ export function kasbah(face,material,crateBox){
   }
   const floor=material(1536,1536,paving,16)
   let extension
-  wall(skyline,0,33,32,12,6)
-  wall(facade,0,26,34,8)
-  wall(doors,0,24,9,8.4)
-  wall(gate,0,22,12,10)
+  if(stage===3){
+    wall(skyline,0,36,47,12,3)
+    wall(stone,0,27,40,4)
+    for(const x of [-14,-7,0,7,14]){
+      wall(facade,x,23+Math.abs(x)*.2,7,5.6+Math.abs(x)*.12)
+      wall(palm,x+2,21,4,6+Math.abs(x)*.18)
+    }
+  }else if(stage===2){
+    wall(skyline,0,35,42,13,5)
+    wall(facade,0,29,39,8)
+    wall(doors,-5,24,9,8.4)
+    wall(gate,-5,22,12,10)
+    wall(facade,9,21,14,7)
+    wall(palm,5,20,6,12)
+  }else{
+    wall(skyline,0,33,32,12,6)
+    wall(facade,0,26,34,8)
+    wall(doors,0,24,9,8.4)
+    wall(gate,0,22,12,10)
+  }
   for(const dir of [-1,1]){
     const turn='rotateY('+(-90*dir)+'deg)'
+    if(stage===3){
+      wall(stone,dir*14.5,9,24,5,0,turn)
+      continue
+    }
     const height=dir===1?9.5:8.5
+    if(stage===2){
+      wall(facade,dir*14.5,8,25,9,0,turn)
+      wall(palm,dir*13,20,6,10)
+      continue
+    }
     wall(facade,dir*11.5,20,6,height)
     wall(stone,dir*8.5,23,6,height,0,turn,dir===1?.68:1.04)
     wall(palm,dir*7.7,21,7,dir===1?12.4:10.4)
@@ -201,7 +226,7 @@ export function kasbah(face,material,crateBox){
     wall(facade,dir*12.5,7.5,19,10.5,0,turn,dir===1?.65:1.05)
     wall(facade,dir*21.6,17,19,12)
   }
-  wall((c,w)=>{
+  if(stage===1)wall((c,w)=>{
     for(let i=0;i<3;i++){
       c.beginPath();c.moveTo(0,12+i*24);c.quadraticCurveTo(w*.44,256+i*45,w,15)
       c.lineWidth=3;c.strokeStyle='#3e3430';c.stroke()
@@ -219,10 +244,11 @@ export function kasbah(face,material,crateBox){
     }
     for(const place of planes)place(s)
     for(const dir of [-1,1]){
-      crateBox(dir,10.8,1.5,12,2.6,2.6,2.6)
+      if(stage===3)for(const z of [19,35,58])crateBox(dir,z*.78+3.4,1.1,z,3.4,3.4,3.4)
+      crateBox(dir,11.6,1.5,12,2.6,2.6,2.6)
       crateBox(dir,8.6,1.8,9,2,2,2)
       crateBox(dir,7.2,1.9,6.8,1.8,1.8,1.8)
-      if(dir===1)crateBox(dir,10.8,-1.1,12,2.6,2.6,2.6)
+      if(dir===1)crateBox(dir,11.6,-1.1,12,2.6,2.6,2.6)
     }
   }
 }

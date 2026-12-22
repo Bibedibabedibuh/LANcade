@@ -216,7 +216,7 @@ test('sabotage excludes shooter, expires, and cannot stack, including against bo
   }
 })
 
-test('bonus is positive, mystery can backfire only in sabotage modes, trailing players get longer buffs',()=>{
+test('bonus is positive, mystery can backfire only in sabotage modes, trailing players get the same duration',()=>{
   const s=match().state,[a,b]=s.players
   applyItem(s,a,'mystery',()=>0)
   assert.equal(a.debuff.kind,'smoke')
@@ -227,7 +227,48 @@ test('bonus is positive, mystery can backfire only in sabotage modes, trailing p
   assert.equal(a.buff.kind,'eagle')
   a.score=3
   applyItem(s,b,'bonus',()=>0)
-  assert.equal(b.buff.until-a.buff.until,1000)
+  assert.equal(b.buff.until,a.buff.until)
+})
+
+test('all effects last ten seconds even in escalation and while behind',()=>{
+  for(const mode of ['chaos','custom','escalation'])for(const kind of [...BUFFS,...ATTACKS]){
+    const s=match(mode).state,[a,b]=s.players
+    b.score=3
+    applyItem(s,a,kind,()=>0)
+    const recipient=BUFFS.includes(kind)?a:b
+    assert.ok(effect(recipient,kind,s.now+9999))
+    assert.ok(!effect(recipient,kind,s.now+10000))
+  }
+})
+
+test('distinct powers keep separate countdowns, duplicate pickups refresh only their own timer',()=>{
+  const s=match().state,p=s.players[0]
+  for(const [i,kind] of ['eagle','wall','magnet','wall'].entries()){
+    s.now=i*1500
+    applyItem(s,p,kind,()=>0)
+  }
+  assert.equal(p.otherBuffs.length,2)
+  assert.ok(effect(p,'eagle',9999)&&effect(p,'magnet',9999)&&effect(p,'wall',9999))
+  assert.ok(!effect(p,'eagle',10000)&&effect(p,'magnet',10000))
+  assert.ok(!effect(p,'magnet',13000)&&effect(p,'wall',14499)&&!effect(p,'wall',14500))
+})
+
+test('team contributions combine, friendly sabotage is blocked and Mystery can still backfire',()=>{
+  const r=new ShootingRange(roster.map((p,i)=>({...p,side:i===2?'t':'ct'})),0,()=>0,'chaos',undefined,true)
+  const s=r.state,[a,b,c]=s.players
+  r.advance(4200)
+  applyItem(s,a,'smoke',()=>0)
+  assert.ok(!a.debuff&&!b.debuff)
+  assert.equal(c.debuff.sourceId,a.id)
+  applyItem(s,b,'mystery',()=>0)
+  assert.equal(b.debuff.sourceId,b.id)
+  applyItem(s,b,'gold',()=>0)
+  s.extra.kind='jackpot'
+  assert.equal(shoot(r,'a',s.extra),'hit')
+  assert.deepEqual(s.winners,['ct'])
+  assert.deepEqual([a.score,b.score,c.score],[3,2,0])
+  r.advance(2000000)
+  assert.deepEqual(s.places,[['a','b'],['c']])
 })
 
 test('bot picks up a power automatically and can finish a six-leg escalation match',()=>{

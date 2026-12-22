@@ -102,6 +102,9 @@ export const sound={
         }
       }else if(f.type==='formation'){
         for(const [i,hz] of [659,988,1319].entries())tone(hz,.2,.08,'triangle',ctx.currentTime+.06+i*.07)
+      }else if(f.type==='seekers'){
+        tone(1480,.09,.045,'triangle',ctx.currentTime,2180)
+        tone(340,.32,.068,'sawtooth',ctx.currentTime+.035,56)
       }else if(f.type==='special'){
         tone(f.ship===1?450:182,.26,.12,f.ship===1?'square':'sawtooth',ctx.currentTime,f.ship===1?1520:36)
       }else if(f.type==='impact'){

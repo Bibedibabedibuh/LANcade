@@ -73,6 +73,26 @@ for(const [stage,type,x,scroll] of [[1,'bridge',232,0],[1,'hangar',171,190],[1,'
     assert.equal(p.sites.filter(e=>e.id===target.id).length,1)
   })
 }
+for(const [stage,type,scroll] of [[1,'tank',190],[2,'ship',100]]){
+  test('automatic missiles track a moving '+type+' and score the kill once',()=>{
+    const game=setup(stage,scroll),[p,q]=game.players
+    const a=p.ground.find(e=>e.type===type&&e.visible)
+    p.sites=[a]
+    p.x=338;p.up[4]=3
+    const start=[a.x,a.y]
+    tick(game)
+    assert.equal(p.shots.length,3)
+    assert.ok(p.shots.every(b=>b.target===a))
+    run(game,100)
+    assert.notDeepEqual([a.x,a.y],start)
+    assert.equal(a.hp,0)
+    assert.equal(p.shotsHit,Math.ceil(structures[type].hp/5))
+    assert.equal(p.score,structures[type].points)
+    assert.equal(p.groundKills,1)
+    assert.equal(q.sites.find(e=>e.id===a.id).hp,structures[type].hp)
+    assert.equal(q.shotsFired,0)
+  })
+}
 test('Nova hits the visible targets once, wrecks survive respawn and reset next lap',()=>{
   const game=setup(1),[p]=game.players
   const visible=p.ground.filter(a=>a.visible)

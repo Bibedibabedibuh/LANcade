@@ -15,7 +15,7 @@ async function run(){
   const {terrain,sprite,shadow,explosion}=await import('../app/public/galaxy/art.js')
   const {render}=await import('../app/public/galaxy/render.js')
   const {bossFrames}=await import('../app/public/galaxy/bosses.js')
-  const {levels,mount,openSpace}=await import('../app/public/galaxy/rules.js')
+  const {levels,mount,openSpace,seekerKind}=await import('../app/public/galaxy/rules.js')
   const {createMatch}=await import('../app/games/galaxy/engine.mjs')
   const {surface,groundView}=await import('../app/games/galaxy/ground.mjs')
   const overview=createCanvas(928,1800)
@@ -50,12 +50,13 @@ async function run(){
     const parts=[[232,72],...[-1,1].map(side=>mount(stage,side,.75).map((v,j)=>v+(j?72:232)))]
     const enemies=['core','pod','pod','wing','sweeper','dart','heavy','guard',openSpace(stage)?'rock':'mine',openSpace(stage)?'wall':'needle','turret','mine']
       .map((type,i)=>[i,type,...(parts[i]||[50+(i-3)%5*90,i>=8?205:145]),12,12,100,100,false])
-    const shots=Array.from({length:9},(_,i)=>[i,i,52+i*42,174])
+    const shots=Array.from({length:8},(_,i)=>[i,i,52+i*42,174])
+    shots.push([8,seekerKind,388,174,-118,410,145,12,12])
     const [pilot]=createMatch([{id:'pilot'}],{stage}).players
     pilot.scroll=370
     surface(pilot)
     const world={stage,ground:groundView(pilot),slot:0,hp:70,scroll:370,boss:2,up:[1,1,1,1,1,1],weapon:0,nova:1,attack:100,
-      special:0,charge:0,effect:-1,enemies,shots,items:[],trail:[],bullets:[],
+      special:0,rocketReload:.5,effect:-1,enemies,shots,items:[],trail:[],bullets:[],
       fx:[{x:112,y:280,type:'boom',t:.16,size:30}]}
     // Track the actual mask sprites used by the renderer, separately from
     // hull lighting and the sabotage overlay.

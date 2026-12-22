@@ -1,11 +1,11 @@
-import {W,H,levels,vanguard,ships,pilotColor,upgrades,guns,attacks,maxUpgrade,maxNova,debuffDuration,trackingTime,throttle,cashPoints,waveDistance,railMuzzle,openSpace,levelNumber,countdown} from './rules.js'
+import {W,H,levels,vanguard,ships,pilotColor,upgrades,guns,attacks,upgradeLimit,weaponLevels,maxNova,debuffDuration,trackingTime,throttle,cashPoints,waveDistance,railMuzzle,openSpace,levelNumber,countdown,seekerKind,seekerInterval} from './rules.js'
 import {sprite,glow,shadow,explosion,hullDamage,ellipse,breakup} from './art.js'
 import {environment} from './environment.js'
 import {structures} from './sites.js'
 import {pickup,pickupColor} from './pickups.js'
 import {jets,lateralJets} from './hulls.js'
 import {controls,exhaust,wake,fittings} from './flight.js'
-import {launch,specialRound} from './special.js'
+import {launch,specialRound,seekerLock,seekerRound,lockColor} from './special.js'
 import {bossFrames} from './bosses.js'
 import {detonation} from './finale.js'
 import {label,hudBox} from './pixels.js'
@@ -183,16 +183,20 @@ function rocketTrails(c,w,time){
   }
   if(time-trail.time>=.03){
     trail.time=time
-    for(const [id,k,x,y] of w.shots)if(k===3||k===4)
-      trail.points.push({x,y:y-w.scroll,t:time,id})
+    for(const [id,k,x,y,heading] of w.shots){
+      if(k===seekerKind){
+        const angle=heading/100
+        for(const d of [6,11])trail.points.push({x:x-d*Math.cos(angle),y:y-w.scroll-d*Math.sin(angle),t:time,id,seeker:true})
+      }else if(k===3||k===4)trail.points.push({x,y:y-w.scroll+6,t:time,id})
+    }
   }
   let keep=0
   for(const point of trail.points){
-    const t=(time-point.t)/.22
+    const t=(time-point.t)/(point.seeker?.32:.22)
     if(t>=1)continue
     trail.points[keep++]=point
-    if(t<.11)continue
-    const x=point.x+t*Math.sin(point.id+point.t*17)*3,y=point.y+w.scroll+6
+    if(t<(point.seeker?.045:.11))continue
+    const x=point.x+t*Math.sin(point.id+point.t*17)*3,y=point.y+w.scroll
     const radius=round(1+3*t)
     if(t>.55){
       for(let j=0;j<6;j++){
@@ -218,14 +222,14 @@ function ordnance(c,kind,x,y,time){
     box(c,x,y+3,1,3,'#56aaffaf')
     return
   }
-  const col=['#7e99ed','#64a3ff',amber,pink,'#fadb8d','#bb9bff',aqua,'#ff632b',aqua][kind]
-  const b=kind===8?6:kind===7?3:1
+  const col=['#7e99ed','#64a3ff',amber,pink,'#fadb8d','#bb9bff',aqua,'#ff632b'][kind]
+  const b=kind===7?3:1
   const h=kind===1?21:8
   box(c,x-b,y-3,b*2+1,h,col)
   box(c,x,y-3,1,h-1,'#ffffff')
   box(c,x-1,y-4,3,2,'#eaf6ff')
   box(c,x,y+h-3,1,3,col+'8c')
-  if(kind===8||kind===7)glow(c,x,y,12,col)
+  if(kind===7)glow(c,x,y,12,col)
 }
 // Retarget from the current position, even halfway through a HUD slide.
 const slideMs=240
@@ -296,10 +300,14 @@ function ui(c,state,p,target,keys){
   label(c,energy,630,61,critical?'#ff6468':ink,10,'right')
   gauge(c,x,65,156,6,hp,critical?'#ff3547':'#64e5ac')
   for(let j=1;j<26;j++)box(c,x+6*j,65,.65,6,'#131720')
-  label(c,guns[w.weapon]+' '+(w.up[1]+1)+'/'+(maxUpgrade+1),x,84,ink,9)
+  label(c,guns[w.weapon]+' '+(w.up[1]+1)+'/'+weaponLevels,x,84,ink,9)
   label(c,'NOVA '+w.nova+'/'+maxNova,630,84,pickupColor('nova'),9,'right')
-  gauge(c,x,89,74,3,w.charge,aqua);gauge(c,x+82,89,74,3,1-w.special/4.5,amber)
-  label(c,w.charge>=1?'LOSLASSEN':'LADUNG',x,103,w.charge>=1?aqua:frost,9)
+  const rockets=w.up[4],reload=w.rocketReload??0
+  const status=!rockets?'RAKETEN AUS':w.effect===1?'RAKETEN STOP':reload?
+    'RAKETEN '+secondsLeft(reload*seekerInterval[rockets]):'RAKETEN OK'
+  gauge(c,x,89,74,3,rockets?1-reload:0,lockColor)
+  gauge(c,x+82,89,74,3,1-w.special/4.5,amber)
+  label(c,status,x,103,rockets&&w.effect!==1?lockColor:frost,9)
   label(c,w.special?'SPEZ. '+w.special.toFixed(1):'SPEZIAL OK',x+82,103,frost,9)
   if(rows.length===1){
     label(c,'ABSCHÜSSE '+p.kills,x,122,aqua,9)
@@ -336,10 +344,10 @@ function ui(c,state,p,target,keys){
   label(c,'STEUERUNG',x+6,350,aqua,11)
   label(c,keys?'▼':'▲',624,350,aqua,13,'right')
   let left=5
-  const widths=[68,102,62,76,78,70]
+  const widths=[63,96,56,70,102,69]
   upgrades.forEach((name,i)=>{
     const on=w.cursor===i,width=widths[i]-2,base=i===1?1:0
-    const level=w.up[i]+base,total=maxUpgrade+base
+    const level=w.up[i]+base,total=upgradeLimit(i)+base
     const color=on?'#102136':level===total?'#64e5ac':level?aqua:frost
     box(c,left,341,width,17,on?amber:'#081422ed')
     box(c,left,341,width,.5,on?'#fff5b9':'#54647b')
@@ -755,9 +763,17 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
   }
   for(const f of w.fx)if(f.type==='special')launch(c,f,p,w.stage)
   rocketTrails(c,w,time)
-  let clusters
-  for(const [,kind,x,y,heading] of w.shots){
-    if(heading===undefined)ordnance(c,kind,x,y,time)
+  let clusters,locks
+  for(const [,kind,x,y,heading,tx,ty,tw,th] of w.shots){
+    if(kind===seekerKind){
+      locks??=new Set()
+      const key=ty*1024+tx
+      if(tx!==undefined&&!locks.has(key)){
+        locks.add(key)
+        seekerLock(c,tx,ty,tw,th,time)
+      }
+      seekerRound(c,x,y,heading,time)
+    }else if(heading===undefined)ordnance(c,kind,x,y,time)
     else if(kind===3){
       clusters??=new Map()
       const key=y*1024+x,group=clusters.get(key)
@@ -779,7 +795,6 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
       if(kind!==w.weapon||v>y-7||v<y-25||Math.abs(u-x)>13)continue
       glow(c,u,v,6,kind===1?'#81d6ffda':'#ffce87d6')
     }
-    if(w.charge===1)glow(c,x,y-19,9,aqua)
   }
   for(const [,homing,x,y] of w.bullets){
     if(homing){
@@ -793,6 +808,10 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
     box(c,x,y-3,1,7,'#fff0ab');box(c,x-3,y,7,1,'#fff0ab')
   }
   for(const f of w.fx){
+    if(f.type==='seekers'){
+      if(f.t<.15)glow(c,f.x,f.y-7,18*(1-f.t/.15),lockColor)
+      continue
+    }
     if(f===final||f.type==='ground'||f.type==='special'||f.type==='formation'||f.type==='arcade')continue
     blast(c,f)
     if(f.pickup==='teleport'||f.pickup==='cash'){

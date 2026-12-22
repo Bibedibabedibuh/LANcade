@@ -1,17 +1,28 @@
+import {FieldBattle} from './castle-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Battle} from '../app/games/castle/battle.mjs'
-import {defaults,distance,mapFor} from '../app/public/castle/rules.js'
-import {constructionCue,makeSound} from '../app/public/castle/construction.js'
-import {context,pick} from '../app/public/castle/selection.js'
+import {defaults,distance,mapFor,upgrade,mineIncome} from '../app/public/castle/rules.js'
+import {construction} from '../app/public/castle/samples.js'
+import {constructionCue} from '../app/public/castle/construction.js'
+import {context,pick,boxHitsHero} from '../app/public/castle/selection.js'
 import {weatherTypes} from '../app/public/castle/weather.js'
 
 function team(){
- const b=new Battle({...defaults,wait:90},['a','b'].map((id,slot)=>({id,slot,k:0,team:1})))
+ const b=new FieldBattle({...defaults,mode:0,wait:90},['a','b'].map((id,slot)=>({id,slot,k:0,team:1})))
  const t=b.teams[0]
  return {b,t,h:t.heroes[0]}
 }
 const build=(x,i=0)=>({type:'build',i,x,y:740})
+
+test('Auswahlrechteck trifft auch einen Teil der sichtbaren Heldenfigur in allen Zugrichtungen',()=>{
+ const hero={id:'a',x:400,y:400},poses=new Map([['a',{x:120,y:140}]])
+ for(const [x,x2] of [[126,220],[220,126]])for(const [y,y2] of [[90,135],[135,90]]){
+  assert.ok(boxHitsHero(hero,poses,{origin:{x,y},end:{x:x2,y:y2}}))
+ }
+ assert.equal(boxHitsHero(hero,poses,{origin:{x:350,y:330},end:{x:450,y:415}}),false)
+ assert.equal(boxHitsHero(hero,poses,{origin:{x:150,y:150},end:{x:200,y:210}}),false)
+})
 
 test('Nur der Frostpass hat Schnee und die Auswahl entscheidet über den Rechtsklick',()=>{
  assert.deepEqual(weatherTypes.flatMap((w,i)=>w==='snow'?[i]:[]),[1])
@@ -47,12 +58,10 @@ test('Angehängte Wegpunkte warten auf den Bauabschluss und Stopp leert die Rout
  assert.equal(t.buildings.length,1)
 })
 
-test('Längere Routen und reduziertes Tempo gelten auch für Beschworene',()=>{
- const lengths=[3154,1960,1130,3108,5956,8278,3936]
- lengths.forEach((total,layout)=>{
-  const path=mapFor(layout).paths[0]
-  assert.equal(Math.round(path.slice(1).reduce((sum,p,i)=>sum+distance(path[i],p),0)),total)
- })
+test('Begleiter folgen etwas schneller als der Held auf den längeren Routen',()=>{
+ for(const path of mapFor(defaults.layout).paths){
+  assert.equal(Math.round(path.slice(1).reduce((sum,p,i)=>sum+distance(path[i],p),0)),4785)
+ }
  const {b,t,h}=team(),mob=b.spawn(t,0)
  const p={owner:h.id,x:h.x-150,y:h.y,life:5,shot:0}
  t.pets.push(p)
@@ -60,7 +69,7 @@ test('Längere Routen und reduziertes Tempo gelten auch für Beschworene',()=>{
  b.command(h.id,{type:'move',x:200,y:740})
  b.step()
  assert.ok(Math.abs(distance(h,hero)-14.16)<.001)
- assert.ok(Math.abs(distance(p,first)-14)<.001)
+ assert.ok(Math.abs(distance(p,first)-16.8)<.001)
  assert.ok(Math.abs(distance(mob,enemy)-5.76)<.001)
 })
 test('Der Held läuft auch zu entfernten Bauplätzen und beginnt erst bei Ankunft',()=>{
@@ -72,7 +81,13 @@ test('Der Held läuft auch zu entfernten Bauplätzen und beginnt erst bei Ankunf
  for(let i=0;i<40;i++)b.step()
  assert.equal(t.buildings.length,0)
  assert.equal(b.snapshot(t).team.heroes[0].buildQueue.length,2)
- for(let i=0;i<10&&!t.buildings.length;i++)b.step()
+ // The river separates this site from the castle. The hero must use the bridge.
+ let crossed=false
+ for(let i=0;i<90&&!t.buildings.length;i++){
+  b.step()
+  if(h.y<335&&h.x<430)crossed=true
+ }
+ assert.ok(crossed)
  assert.deepEqual([h.x,h.y,t.buildings[0].time],[288,778,3])
  assert.equal(h.goal,null)
  assert.equal(b.command('b',build(270)),'Bauplatz belegt')
@@ -94,18 +109,19 @@ test('Der Held läuft auch zu entfernten Bauplätzen und beginnt erst bei Ankunf
 test('Abbruch und Tod erstatten nur die offenen Aufträge und geben die Plätze frei',()=>{
  for(const type of ['stop','move','attack','death','recall']){
   const {b,t,h}=team()
+  t.castle=2
   b.command('a',build(850))
-  b.command('a',build(300,15))
+  assert.equal(b.command('a',build(800,15)),undefined)
   for(let i=0;i<10;i++)b.step()
   assert.equal(t.buildings.length,1)
-  assert.equal(b.command('b',build(150,15)),'Im Team bereits vorhanden')
+  assert.equal(b.command('b',build(1120,15)),'Im Team bereits vorhanden')
   if(type==='death'){h.guard=0;b.strike(t,{},h,9999)}
   else if(type==='recall'){h.bag[0]=6;b.command('a',{type:'item',i:0})}
   else b.command('a',{type,i:b.spawn(t,0).id,x:1000,y:600})
   assert.equal(h.buildQueue.length,0)
   assert.equal(h.gold,460)
   assert.equal(h.constructing,null)
-  assert.equal(b.command('b',build(300,15)),undefined)
+  assert.equal(b.command('b',build(800,15)),undefined)
   assert.equal(t.buildings.length,0)
  }
 })
@@ -119,13 +135,58 @@ test('Baustellen erzeugen Holz-, Nagel- und Abschlussklänge nur bei Zustandswec
   const cue=constructionCue(prev,[site(time),site(3,'b',2)],'a')
   assert.equal(cue.kind,kind)
   assert.ok(cue.own)
-  const buffer=makeSound({sampleRate:44100,createBuffer:(n,size)=>{
-   const data=new Float32Array(size)
-   return {getChannelData:()=>data}
-  }},kind)
-  const data=buffer.getChannelData(0)
-  assert.ok(data.every(v=>Number.isFinite(v)&&Math.abs(v)<=1))
-  assert.ok(data.some(v=>Math.abs(v)>.15))
-  assert.ok(Math.abs(data.at(-1))<.001)
+  assert.equal(cue.site.time,time)
+  assert.equal(construction[cue.kind],{start:'constrct',wood:'peonatak',nail:'thunk',done:'pswrkdon'}[kind])
  }
+})
+
+test('Nur eine Mine pro Held, auch während Anreise, Bau und Upgrade',()=>{
+ const {b,t,h}=team()
+ t.castle=2
+ Object.assign(h,{x:288,y:778,gold:5000})
+ assert.equal(b.command('a',build(270,7)),undefined)
+ assert.match(b.command('a',{...build(840,7),append:true}),/eine Goldmine/)
+ assert.equal(h.gold,4820)
+ b.step()
+ assert.equal(t.buildings.length,1)
+ assert.match(b.command('a',build(840,7)),/eine Goldmine/)
+ assert.equal(b.command('b',build(840,7)),undefined)
+ for(let i=0;i<32;i++)b.step()
+ const mine=t.buildings[0],cmd={type:'upgrade',b:mine.id}
+ assert.equal(mine.owner,'a')
+ assert.equal(mine.time,0)
+ const before=h.gold
+ for(let level=1;level<5;level++){
+  const price=upgrade(mine),gold=h.gold
+  assert.ok(price>0)
+  assert.equal(b.command('a',cmd),undefined)
+  assert.equal(h.gold,gold-price)
+  assert.match(b.command('a',build(480,7)),/eine Goldmine/)
+  for(let i=0;i<200;i++)b.structure(t,mine)
+  assert.equal(mine.level,level+1)
+  if(level<3){
+   assert.match(b.command('a',cmd),/Schloss/)
+   t.castle++
+  }
+ }
+ assert.equal(h.gold,before-1880)
+ assert.match(b.command('a',cmd),/Voll/)
+ b.command('a',{type:'sell',b:mine.id})
+ assert.equal(b.command('a',build(270,7)),undefined)
+})
+test('Persönliche Förderung zahlt jede Sekunde, pausiert im Tod und behält Bruchteile',()=>{
+ const {b,t,h}=team(),mine={level:1,owner:h.id,k:7}
+ const pay=()=>{for(let i=0;i<10;i++){b.tick++;b.structure(t,mine)}}
+ for(let level=1;level<=5;level++){
+  mine.level=level
+  const gold=h.gold
+  pay()
+  assert.equal(h.gold-gold,[0,2,3,5,8,12][level])
+ }
+ mine.level=2;b.c.gold=75
+ assert.equal(mineIncome(mine,b.c),2.25)
+ const gold=h.gold
+ pay();h.dead=2;pay();h.dead=0;pay();pay();pay()
+ assert.equal(h.gold-gold,9)
+ assert.equal(t.heroes[1].gold,460)
 })

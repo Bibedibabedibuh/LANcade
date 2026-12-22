@@ -33,6 +33,7 @@
 <label>Spielzeit<select id="seconds"><option value="60">60 s</option><option value="90">90 s</option><option value="120">120 s</option><option value="150">150 s</option><option value="180">180 s</option></select></label>
 <label>Körperkontakt<select id="contact"><option value="0">Aus</option><option value="1">Normal</option><option value="2">Chaos</option></select></label>
 <label>Power-ups<select id="powers"><option value="0">Aus</option><option value="1">Normal</option><option value="2">Viele</option></select></label>
+<label>Aufholhilfe<select id="assist"><option value="0">Aus</option><option value="1">Normal</option><option value="2">Party</option></select></label>
 <label>Störungen<select id="hazards"><option value="0">Aus</option><option value="1">Normal</option><option value="2">Chaos</option></select></label>
 </div>
 <small id="distance"></small>
@@ -52,10 +53,11 @@
 </main>
 <section id="play" hidden>
 <canvas id="tower" aria-label="Moosmond mit beweglichen Plattformen"></canvas>
+<div id="pickups" role="status" aria-live="polite"></div>
 <div class="dial clock"><strong>»</strong><span>POGO RUSH<b id="target">180 m</b></span><b id="time"></b></div>
 <div class="dial alt"><span id="zone">Mooswald</span><strong id="height"></strong><div>Besthöhe <b id="best"></b></div><div><span><img src="art/gem.webp" width="14" alt=""> Uran</span> <b id="gap"></b></div><progress max="180" id="climb"></progress></div>
 <div class="dial board"><div class="line"><span>PUNKTE</span><b id="position"></b></div><div id="ranking"></div></div>
-<div class="dial spring"><div id="ready"></div><progress id="charge" max="144"></progress><div id="item"></div><div id="status"></div></div>
+<div class="dial spring"><div id="wind" hidden></div><div id="ready"></div><progress id="charge" max="144"></progress><div id="item"></div><div id="status"></div></div>
 <button class="mini" id="compact"></button>
 <div id="watch" class="dial" hidden><button id="prev" aria-label="Vorherige Person">◀</button><div><small id="arrival" hidden></small><b id="follow"></b></div><button id="next" aria-label="Nächste Person">▶</button></div>
 <div id="touch"><button id="left" aria-label="Links">⟵</button><button id="jump">Super</button><button id="action">Aktion</button><button id="right" aria-label="Rechts">⟶</button></div>
@@ -74,7 +76,10 @@
 </dialog>
 <dialog id="guide">
 <form method="dialog"><h2>POGO RUSH</h2><button>Schließen</button></form>
+<div id="legend"></div>
 <p><b>Ziel</b> · Jeder Meter Besthöhe gibt 10 Punkte, jedes Uran 25. Bei Gleichstand zählen zuerst die Höhe und dann die frühere Ankunft. Bis 90 Sekunden läuft die Jagd bis zum Abpfiff. Ab 120 Sekunden kannst du andocken. Die anderen spielen weiter, bis alle an Bord sind oder die Zeit endet.</p>
+<p><b>Aufholhilfe</b> · Liegt jemand mindestens 10 m und 100 Punkte vor dir, lädt deine Feder 33 % schneller und du kehrst nach einem Sturz früher zurück. Triff die türkise Mitte eines neuen Tritts für 3,4 m Aufwind. Ein ausgelöster Supersprung hat Vorrang.</p>
+<p><b>Party</b> · Ab 6 m und 60 Punkten Rückstand lädt die Feder 60 % schneller. Öfter gibt es breitere Aufwindfelder für 3,8 m. In beiden Modi endet die Hilfe auf den letzten 10 m oder in den letzten 5 Sekunden.</p>
 <p><b>Pogo</b> · Lenke mit A/D, Pfeilen, Stick oder durch Halten einer Bildschirmhälfte. Am Rand kommst du gegenüber heraus. Der Pfeil zeigt deine Landung. Nach vier Metern Absturz geht es am höchsten sicheren Tritt weiter.</p>
 <p><b>Feder</b> · Normal springst du 2,5 m. Die Feder lädt in 2,4 Sekunden. Drücke einmal Leertaste oder A für 4 m bei der nächsten normalen Landung. Pilze und Boostplatten geben 5 m. Triff die hochgewippte Pilzseite für 6 m.</p>
 <p><b>Aktion</b> · E oder X feuert die drehende Kanone 10 m hoch. Ziele mit den Punkten. Ohne Kanone nutzt du damit ein Jetpack für bis zu 8 m oder ein Taschenportal zur höchsten sichtbaren festen Plattform.</p>

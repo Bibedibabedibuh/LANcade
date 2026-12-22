@@ -1,28 +1,33 @@
+import {passMap} from './pass.js'
+import {terrainBlock} from './terrain.js'
+import {knightReach,warriorReach,shotRange,bodyRadius,heroRadius,mobRadius} from './units.js'
+// Preserve the existing wire ID in rooms and reports.
+export const passLayout=8,mapName='Felsenpass'
 export const colors=['#63bdff','#ff5555','#69ef83','#ffcd57','#ce81ff','#47efdc','#ff84be','#ff8a45','#b5e04f','#a19cff','#fff5d5','#ba8961']
 export const heroColor=hero=>globalThis.parent?.PARTY?.playerColor?.(hero.id)||colors[hero.slot]
 export const settings={
- mode:['Spielmodus',['Gemeinsame Burg','Jeder für sich','Teamkampf'],0,
+ mode:['Spielmodus',['Gemeinsame Burg','Jeder für sich','Teamkampf'],1,
   'Ihr verteidigt eine Burg gemeinsam, jeder eine eigene oder eine Burg pro Team. Die Teams legt der Spielleiter unter „Aufstellung“ fest.'],
- layout:['Wege',['Schlangenpfad','Drei Pfade','Vier Fronten','Zwillingspass · groß','Schleifental','Spiralwacht','Kreuzpfade'],2,
-  'Wählt die Angriffswege. Im Schleifental teilen sich die Horden den Engpass, in Spiralwacht umrunden sie das Schloss. Auf Kreuzpfade folgen beide Horden an der Kreuzung ihrem eigenen Weg. Alle Wege bleiben frei.'],
  land:['Landschaft',['Grünwald','Frostpass','Totengrund','Glutberge','Dünenruinen','Blutreich'],0,
-  'Ändert das Aussehen der Karte. Wege, Gegner und Spielregeln bleiben gleich.'],
+  'Die Landschaft verändert das Aussehen des Felsenpasses. Wege und Bauplätze bleiben gleich. An der Furt könnt ihr den Fluss überqueren.'],
+ fog:['Kriegsnebel',['Aus','An'],0,
+  'Vor dem Start für alle Teams festlegen. An zeigt nur die aktuelle Sicht eurer Einheiten und Gebäude. Aus zeigt die gesamte Karte und alle Einheiten, auch Schatten. Die Einstellung gilt für die ganze Partie.'],
  difficulty:['Schwierigkeit',['Übung','Leicht','Normal','Schwer','Alptraum'],2,
-  'Je höher die Stufe, desto mehr Gegner kommen pro Welle und desto mehr Leben und Angriffskraft haben sie. KI-Helden stellst du unter „Aufstellung“ ein.'],
- waves:['Wellen',[1,3,5,10,15,20,25,30,40,50,60,80,100],10,
-  'So viele Angriffswellen gibt es höchstens. Mehr Wellen verlängern die Partie. Jede Welle bringt stärkere Gegner.'],
- wait:['Baupause (s)',[5,10,15,20,30,45,60,90],10,
-  'So viele Sekunden habt ihr vor der ersten Welle und zwischen den Wellen zum Bauen, Forschen und Einkaufen.'],
- revive:['Hero Respawn (s)',[5,10,15,30,45,60,90,120],60,
-  'Nach dieser Zeit kehrt dein gefallener Held automatisch an der Burg zurück. Bis dahin bekommst du weder Gold noch Erfahrung.'],
+  'Höhere Stufen erhöhen Gegnerzahl, Leben und Angriffskraft. Das Gegnerleben passt sich zusätzlich der Teamgröße bei Spielstart an. Die KI-Stufe unter „Aufstellung“ ändert nur das Verhalten der Helden.'],
+ waves:['Wellen',[1,3,5,10,15,20,25,30,40,50,60,80,100],30,
+  '30 Wellen dauern rund 25 Minuten plus Restkampf. Alle fünf Sekunden kommt eine geschlossene Gruppe des aktuellen Typs. Bonusjagden lohnen sich besonders.'],
+ wait:['Vorbereitung (s)',[5,10,15,20,30,45,60,90],10,
+  'Zeit zum Bauen vor der ersten Welle. Alle 50 Sekunden wechselt der Gegnertyp. Gegner früherer Wellen marschieren weiter.'],
+ finale:['Endphase',['Burgwertung','Endgegner','Endlosstrom'],0,
+  'Nach der letzten Welle die übrigen Gegner besiegen und werten, einen zusätzlichen Endgegner abwehren oder immer stärkere Wellen überleben. Im Wettbewerb gewinnt die letzte stehende Burg.'],
  boss:['Boss alle … Wellen',[1,2,3,4,5,6,8,10,15,20],5,
-  'Bei 5 erscheint ein Boss in Welle 5, 10, 15 und so weiter. Jeder besiegte Boss hinterlässt einen Lebenskristall für das Team.'],
+  'Bei 5 erscheint ein Boss in Welle 5, 10, 15 und so weiter. Bonusjagden ersetzen den Boss dieser Welle. Jeder besiegte Boss hinterlässt einen Lebenskristall für das Team.'],
  gold:['Gold (%)',[50,75,100,125,150,200,300],100,
-  'Bestimmt, wie viel Gold Abschüsse und Goldminen einbringen. 200 % verdoppelt die Erträge. Das Startgold bleibt gleich.'],
+  'Bestimmt, wie viel Gold Abschüsse und Goldminen einbringen. Nur lebende Helden teilen sich die Beute. 200 % verdoppelt die Erträge. Das Startgold bleibt gleich.'],
  xp:['Erfahrung (%)',[50,75,100,125,150,200,300],100,
   'Bestimmt die Erfahrung pro besiegtem Gegner. Bei 200 % erhalten lebende Helden doppelt so viele Erfahrungspunkte und steigen schneller auf.'],
  speed:['Bautempo (%)',[50,75,100,125,150,200,300],100,
-  'Gilt für Neubauten, Turmausbauten und Forschung. Bei 200 % dauert alles halb so lange, bei 50 % doppelt so lange.'],
+  'Gilt für Neubauten, Turm- und Schlossausbau sowie Forschung. Bei 200 % dauert alles halb so lange, bei 50 % doppelt so lange.'],
  gate:['Torregel',['Belagerung','Durchbruch'],0,
   'Bei Belagerung greifen Gegner am Tor weiter an. Bei Durchbruch verschwinden sie sofort und kosten 120 Burgleben, Elite 240, Bosse 600. Dafür gibt es keine Beute.'],
  base:['Burgleben',[500,1000,2000,3000,5000,10000,20000],3000,
@@ -30,36 +35,110 @@ export const settings={
 }
 export const botLevels=['Leicht','Mittel','Schwer']
 export const defaultBotLevel=1
-export const defaults=Object.fromEntries(Object.entries(settings).map(([k,v])=>[k,v[2]]))
+export const defaults={layout:passLayout,...Object.fromEntries(Object.entries(settings).map(([k,v])=>[k,v[2]]))}
 export function valid(k,v){
  const list=Object.hasOwn(settings,k)&&settings[k][1]
  return !!list&&Number.isInteger(v)&&(typeof list[0]==='string'?v>=0&&v<list.length:list.includes(v))
 }
 export const heroes=[
- ['Ritter','Allrounder',420,34,84,['Rundumschlag','Schildstoß','Sonnenklinge','Plattenpanzer','Ehrenschwur'],
- ['Trifft alle nahen Gegner','Betäubt Gegner im Umkreis','Heilung und heiliger Flächenschaden','Weniger erlittener Schaden','Regeneration im Kampf']],
- ['Magier','Flächenschaden',255,28,260,['Feuerball','Eisnova','Meteor','Arkaner Fluss','Überladung'],
+ ['Ritter','Allrounder',420,34,knightReach,['Rundumschlag','Schildstoß','Sonnenklinge','Plattenpanzer','Ehrenschwur'],
+ ['Trifft nahe Bodengegner bei freier Schlaglinie','Betäubt Bodengegner bei freier Schlaglinie','Heilung und heiliger Flächenschaden','Weniger erlittener Schaden','Regeneration im Kampf']],
+ ['Magier','Flächenschaden',255,28,shotRange(260),['Feuerball','Eisnova','Meteor','Arkaner Fluss','Überladung'],
  ['Feuer im Zielgebiet','Friert Gegner im Zielgebiet ein','Verheerender Feuerregen','Schnellere Manaregeneration','Höherer Zauberschaden']],
- ['Hexenmeister','Beschwörer',285,22,225,['Knochenruf','Seelensog','Totenheer','Blutpakt','Grabesmacht'],
+ ['Hexenmeister','Beschwörer',285,22,shotRange(225),['Knochenruf','Seelensog','Totenheer','Blutpakt','Grabesmacht'],
  ['Ruft zwei Skelette','Entzieht Gegnern im Zielgebiet Leben','Beschwört fünf Skelettkrieger','Heilung bei Treffern','Stärkere Diener']],
- ['Krieger','Frontkämpfer',610,25,78,['Spott','Erdbeben','Bollwerk','Eisenhaut','Vergeltung'],
+ ['Krieger','Frontkämpfer',610,25,warriorReach,['Spott','Erdbeben','Bollwerk','Eisenhaut','Vergeltung'],
  ['Bindet nahe Feinde und stärkt Rüstung','Betäubt im Umkreis','Unverwundbarkeit und Schockwelle','Weniger erlittener Schaden','Wirft Schaden zurück']],
- ['Waldläufer','Fernkampf',305,32,325,['Pfeilhagel','Giftfalle','Sternenregen','Adlerauge','Doppelschuss'],
+ ['Waldläufer','Fernkampf',305,32,shotRange(325),['Pfeilhagel','Giftfalle','Sternenregen','Adlerauge','Doppelschuss'],
  ['Pfeile im Zielgebiet','Vergiftet und verlangsamt im Zielgebiet','Trifft ein riesiges Gebiet','Größere Reichweite','Jeder dritte Schuss trifft doppelt']],
- ['Druide','Heilung',345,26,225,['Blütensegen','Wurzelgriff','Weltenbaum','Lebensaura','Wildwuchs'],
+ ['Druide','Heilung',345,26,shotRange(225),['Blütensegen','Wurzelgriff','Weltenbaum','Lebensaura','Wildwuchs'],
  ['Heilt nahe Verbündete','Fesselt Gegner im Zielgebiet','Heilt alle Helden und ruft Wächter','Heilt Verbündete in der Nähe','Mehr maximale Lebenspunkte']],
- ['Sturmrufer','Unterbrecher',275,23,245,['Donnerkeil','Stille','Windhose','Leitfähigkeit','Sturmauge'],
+ ['Sturmrufer','Unterbrecher',275,23,shotRange(245),['Donnerkeil','Stille','Windhose','Leitfähigkeit','Sturmauge'],
  ['Blitzschaden im Zielgebiet','Bricht Zauber ab und blockiert Heiler, Beschwörer und Magier','Wirbelt Gegner auf und betäubt sie','Mehr Schaden gegen Spezialisten','Mehr Reichweite für Angriffe und Zauber']],
- ['Bardin','Teamverstärkung',325,21,210,['Klangwelle','Harfenlied','Kriegstrommel','Flügelschritt','Resonanz'],
+ ['Bardin','Teamverstärkung',325,21,shotRange(210),['Klangwelle','Harfenlied','Kriegstrommel','Flügelschritt','Resonanz'],
  ['Schallstoß verlangsamt Gegner','Heilt und spendet Mana im Umkreis','Alle lebenden Helden greifen schneller an und laufen schneller','Höheres Lauftempo','Stärkere Heilung und Manaspende']],
- ['Pionier','Turmmeister',380,30,190,['Sprengsatz','Überladung','Raketensalve','Feinschliff','Zielfernrohr'],
+ ['Pionier','Turmmeister',380,30,shotRange(190),['Sprengsatz','Überladung','Raketensalve','Feinschliff','Zielfernrohr'],
  ['Flächenschaden, besonders gegen Panzer','Beschleunigt nahe Angriffstürme des Teams','Großes Bombardement im Zielgebiet','Eigene Türme verursachen mehr Schaden','Erhöht die Reichweite eigener Türme']]
 ]
+export const meleeHero=h=>h.k===0||h.k===3
+export const canTarget=(h,m)=>!meleeHero(h)||m.k!==4
 export const attributes=['Kraft','Vitalität','Geist']
-export const aimed=(k,i)=>k===1||k===4||k===6||k===8&&i!==1||(k===2||k===5)&&i===1
-export const castRange=h=>420+(h.k===6?25*h.skills[4]:0)
-export const radius=(k,i)=>[[135,145,250],[115,150,210],[0,145,0],[190,165,240],[140,120,255],[270,145,0],[125,175,215],[160,280,0],[120,300,245]][k][i]
-export const mana=[18,28,65], cooldown=[5,9,32]
+// Keep Q, W, R and the two passive indices stable across commands and effects.
+export const activeSkills=[0,1,5,2],passives=[3,4],hotkeys=['Q','W','R','','','F']
+const third=[
+ ['Schutzruf','Gewährt nahen Helden kurz Unverwundbarkeit','+0,1 s Schutz'],
+ ['Arkanblitz','Durchschlägt die Rüstung im Zielgebiet','+35 % Grundschaden'],
+ ['Grabfrost','Verlangsamt und schädigt Gegner im Zielgebiet','+35 % Grundschaden'],
+ ['Kampfschrei','Stärkt den eigenen Angriff und heilt Wunden','+35 % Grundheilung'],
+ ['Fesselschuss','Hält die Gruppe am Ziel kurz fest','+0,1 s Fessel'],
+ ['Quellgeist','Gibt nahen Helden Mana zurück','+5 Mana'],
+ ['Sturmfront','Schädigt Gegner und löscht laufende Feuerzauber','+35 % Grundschaden'],
+ ['Wiegenlied','Betäubt nahe Gegner','+0,1 s Betäubung'],
+ ['Splitterbombe','Verlangsamt die Horde im Explosionsgebiet','+35 % Grundschaden']
+]
+heroes.forEach((hero,k)=>{hero[5].push(third[k][0]);hero[6].push(third[k][1])})
+export const maxLevel=100
+export const rankLimit=[25,25,12,10,10,25]
+export const rankLevel=(i,rank)=>skillLevels[i]+Math.max(0,rank-2)*(i===2?9:i===3||i===4?10:4)
+export function talentLock(h,i){
+ const rank=h.skills[i]+1
+ if(rank>rankLimit[i])return 'Maximum'
+ const level=rankLevel(i,rank)
+ return h.level<level?'Stufe '+level:''
+}
+export const skillLevels=[2,4,6,3,5,7]
+export const skillOrder=[0,3,1,4,2,5]
+// Marginal effects of one additional rank, after unlocking.
+const damageGain='+35 % Grundschaden'
+const stunGain=damageGain+' · +0,1 s Betäubung'
+const skillGains=[
+ [damageGain,stunGain,'+35 % Grundschaden und Heilung','+6 % Schadensreduktion (max. 80 %)','+2 Leben pro Sekunde'],
+ [damageGain,damageGain+' · +0,1 s Frost',damageGain,'+0,45 Mana pro Sekunde','+13 % Zauberkraft'],
+ ['Beide Skelette bleiben 4 s länger',damageGain+' · +35 % Grundheilung je Ziel','Alle fünf Skelette bleiben 4 s länger','Heilt pro Treffer um weitere 12 % des Angriffswerts','+5 Schaden je Dienertreffer'],
+ ['+1 s Spott und Rüstung · '+damageGain,stunGain,'+1 s Schutz · '+damageGain,'+8 % Schadensreduktion (max. 80 %)','Wirft weitere 40 % des Angriffs zurück'],
+ [damageGain,'+35 % Grundschaden und Giftschaden',damageGain,'+'+shotRange(30)+' Angriffsreichweite','Jeder dritte Schuss erhält +100 % Grundschaden'],
+ ['+35 % Grundheilung',stunGain,'+35 % Grundheilung · +3 s Wächter','+3 Leben pro Sekunde für nahe Helden','+50 maximales Leben'],
+ [damageGain,'+1 s Stille · '+damageGain,'+0,25 s Betäubung · '+damageGain,'+25 % Zauberschaden gegen Spezialisten','+'+shotRange(25)+' Angriffs- und Zauberreichweite'],
+ ['+1 s Verlangsamung · '+damageGain,'+35 % Grundheilung','+1 s Teamtempo','+8 % Lauftempo','Harfenlied heilt 15 Basis-LP mehr und gibt +4 Mana'],
+ [damageGain,'+1 s Turmbeschleunigung',damageGain,'+10 % Schaden eigener Türme','+6 % Reichweite eigener Angriffstürme']
+]
+export const skillGain=(k,i)=>i===5?third[k][2]:skillGains[k][i]
+// Unresisted values at the hero's current spell power, before enemy-specific modifiers.
+export const spellStrength=(h,rank)=>h.spell*(1+.35*(rank-1))
+export const spellDamage=(k,i)=>i===5?[0,145,90,0,45,0,90,0,90][k]:[78,58,210][i]*(k===1?1.16:1)
+export function skillValue(h,i,l=h.skills[i]){
+ if(!l)return 'Inaktiv'
+ const k=h.k,n=v=>String(Math.round(v*100)/100).replace('.',',')
+ const pct=v=>n(v*l)+' %',sec=v=>n(v)+' s'
+ if(i===3)return [pct(6)+' Schutz',n(.45*l)+' MP/s',pct(12)+' Heilung',pct(8)+' Schutz',
+  '+'+shotRange(30)*l+' Reichweite',3*l+' LP/s',pct(25)+' gegen Zauberer',pct(8)+' Tempo',pct(10)+' Turmschaden'][k]
+ if(i===4)return [2*l+' LP/s',pct(13)+' Zauberkraft','+'+5*l+' Dienerschaden',pct(40)+' Reflexion',
+  '3. Schuss ×'+(1+l),'+'+50*l+' LP','+'+shotRange(25)*l+' Reichweite',
+  '+'+15*l+' Basis-LP, +'+4*l+' MP',pct(6)+' Turmreichweite'][k]
+ const strength=spellStrength(h,l),amount=v=>Math.round(v*strength),damage=amount(spellDamage(k,i))+' Schaden'
+ if(i===5){
+  if(k===0)return sec(1+l*.1)+' Schutz'
+  if(k===3)return amount(95)+' LP'
+  if(k===5)return 30+5*l+' MP'
+  if(k===7||k===4)return sec(1.5+l*.1)+' Betäubung'+(k===4?' · '+damage:'')
+  return damage
+ }
+ if(k===2)return i===1?damage+' · '+amount(20)+' LP/Ziel':(i?5:2)+' Skelette · '+sec(15+4*l)
+ if(k===5&&i!==1)return amount(i?290:110)+' LP'+(i?' · '+sec(18+3*l)+' Wächter':'')
+ if(k===7&&i)return i===2?sec(6+l)+' Teamtempo':amount(55+15*h.skills[4])+' LP · '+(12+4*h.skills[4])+' MP'
+ if(k===8&&i===1)return sec(4+l)+' Turmtempo'
+ if(k===0&&i===2)return damage+' · '+amount(160)+' LP'
+ if(k===3&&i!==1)return damage+' · '+(i?sec(5+l)+' Schutz':sec(3+l)+' Spott · '+sec(4+l)+' Rüstung')
+ if(i===1&&[0,1,3,5].includes(k))return damage+' · '+sec(1.85+l*.1)+' Betäubung'
+ if(k===4&&i===1)return damage+' · '+amount(18)+' Gift/s'
+ if(k===6&&i)return damage+' · '+(i===1?sec(3+l)+' Stille':sec(2+.25*l)+' Betäubung')
+ if(k===7)return damage+' · '+sec(2+l)+' Verlangsamung'
+ return damage
+}
+export const aimed=(k,i)=>i===5?[1,2,4,6,8].includes(k):k===1||k===4||k===6||k===8&&i!==1||(k===2||k===5)&&i===1
+export const castRange=h=>shotRange(420)+(h.k===6?shotRange(25)*h.skills[4]:0)
+export const radius=(k,i)=>i===5?[220,105,155,0,120,240,150,185,160][k]:[[135,145,250],[115,150,210],[0,145,0],[190,165,240],[140,120,255],[270,145,0],[125,175,215],[160,280,0],[120,300,245]][k][i]
+export const mana=[18,28,65,0,0,38], cooldown=[5,9,32,0,0,13]
 export const mobs=['Ork','Skelett','Dämon','Spinne','Drache','Schwarzer Ritter','Goblin','Oger','Troll','Zombie','Geist','Lich','Höllenhund','Teufel','Wolf','Kobra','Wyvern','Feuerdrache','Lanzenträger','Kampfmagier','Ratte','Bär']
 export const factions=[[0,6,7,8],[1,9,10,11],[2,12,13],[3,14,15,20,21],[4,16,17],[5,18,19]]
 export const buildings=[
@@ -70,135 +149,175 @@ export const buildings=[
  ['Giftturm',145,'Vergiftet vier Sekunden',215,17,.95],
  ['Magierturm',210,'Starkes magisches Feuer',252,61,1.15],
  ['Flugabwehr',100,'Nur gegen Flugeinheiten',350,72,.72],
- ['Goldmine',180,'Alle 5 s Gold für den Besitzer',0],
- ['Wachauge',80,'Enttarnt Schatten',285],
- ['Heiligtum',120,'Heilt Helden in der Nähe',225],
+ ['Goldmine',180,'Eine Mine pro Held · 5 Stufen · Einkommen pro Sekunde, solange du lebst',0],
+ ['Wachauge',80,'Vergrößert die Teamsicht im Kriegsnebel',380],
+ ['Heiligtum',120,'Passive Heilung · 7 LP/s je Stufe für alle Helden im Radius',225],
  ['Bastion',125,'Senkt erlittenen Schaden',225],
  ['Kriegsbanner',150,'Stärkt Helden und Türme',225],
  ['Manabrunnen',110,'Regeneriert Mana',225],
  ['Schmiede',170,'Turmforschung für das Team',0],
  ['Akademie',165,'Erhöht Attribute des Teams',0],
- ['Händler',115,'Verkauft Ausrüstung und Verbrauchsgüter',0]
+ ['Händler',115,'Verkauft Ausrüstung und Verbrauchsgüter',0],
+ ['Spellbringer',190,'Flüche und Gegenzauber mit eigenem Mana',0]
 ]
 export const support=k=>k>=7&&k<=12
 export const tech=[
- ['Mechanik',110,'Blitz- und Gifttürme, Stufe 3'],
- ['Runenkunde',180,'Magiertürme, Stufe 4',0],
- ['Meisterbau',250,'Maximale Turmstufe 5',1],
+ ['Mechanik',110,'Turmstufe 2 → 3 · Giftturm, ab Zitadelle auch Blitzturm'],
+ ['Runenkunde',180,'Turmstufe 3 → 4 · Magierturm freischalten',0],
+ ['Meisterbau',250,'Turmstufe 4 → 5 · auch für Unterstützungsgebäude',1],
  ['Stahlspitzen',120,'+25 % Turmschaden'],
  ['Optik',140,'+20 % Reichweite',3],
  ['Getriebe',170,'+25 % Feuerrate',3],
  ...attributes.map(a=>[a,125,'+4 '+a+' für alle Helden'])
 ]
-export const limit=t=>2+t.tech.slice(0,3).filter(Boolean).length
-export const unlocked=(t,k)=>k===5?t.tech[1]:k===3||k===4?t.tech[0]:true
-export const upgrade=b=>Math.ceil(buildings[b.k][1]*(.5+b.level*.22))
+export const castleStages=[
+ {name:'Vorposten',wave:0,seconds:0,cost:0,plans:[0,1]},
+ {name:'Burg',wave:1,seconds:60,cost:260,plans:[2,8,7,15,16]},
+ {name:'Festung',wave:2,seconds:90,cost:520,plans:[6,9,12,13,4]},
+ {name:'Zitadelle',wave:5,seconds:120,cost:950,plans:[10,11,14,3,5]}
+]
+export const buildingLevel=buildings.map((_,k)=>castleStages.findIndex(s=>s.plans.includes(k))+1)
+export const limit=(t,k)=>k===7?[0,1,2,3,5][t.castle]:t.castle===1?1:2+t.tech.slice(0,3).filter(Boolean).length
+export function upgradeLock(t,b){
+ if(b.level>=5)return 'Voll ausgebaut'
+ if(b.level<limit(t,b.k))return ''
+ if(b.k===7)return 'Benötigt Schloss '+(t.castle+1)
+ return t.castle===1?'Benötigt Schloss 2':'Schmiede · '+tech[b.level-2][0]+' erforderlich'
+}
+export function buildingLock(t,k){
+ if(k===16&&!t.competitive)return 'Nur im Wettkampf'
+ if(k===8&&!t.fog&&!t.vision)return 'Kriegsnebel'
+ if(t.castle<buildingLevel[k])return 'Schloss '+buildingLevel[k]
+ if(k===5&&!t.tech[1])return tech[1][0]
+ if((k===3||k===4)&&!t.tech[0])return tech[0][0]
+ return ''
+}
+export const unlocked=(t,k)=>!buildingLock(t,k)
+export const researchLevel=i=>[1,2,4,5].includes(i)?4:3
+// The forge works through paid orders in sequence. The academy has one slot.
+export const researchSeconds=i=>[20,30,40,20,30,30][i]??6
+export function researchLock(t,h,i,b){
+ const queue=b?.queue??[]
+ const scheduled=k=>b?.study?.i===k||queue.some(order=>order.i===k)
+ if(b?.study?.i===i)return 'Wird erforscht'
+ if(scheduled(i))return 'Warteschlange · Platz '+(queue.findIndex(order=>order.i===i)+1)
+ if(b?.study&&b.k!==13)return 'Forschung läuft'
+ const [,price,,pre]=tech[i]
+ if(t.tech[i])return 'Bereits erforscht'
+ if(t.castle<researchLevel(i))return 'Benötigt Schloss '+researchLevel(i)+' · '+castleStages[researchLevel(i)-1].name
+ if(pre!==undefined&&!t.tech[pre]&&!scheduled(pre))return 'Benötigt '+tech[pre][0]
+ if(h.dead)return 'Held gefallen'
+ if(h.gold<price)return 'Es fehlen '+(price-h.gold)+' Gold'
+ return ''
+}
+export const completedWaves=s=>Math.max(0,s.wave-1)
+export const upgradeSeconds=20
+const mineCost=[0,200,340,540,800,0]
+export const upgrade=b=>b.k===7?mineCost[b.level]:Math.ceil(buildings[b.k][1]*(.5+b.level*.22))
 export const range=(b,t)=>{
  const owner=b.k<7&&t.heroes.find(h=>h.id===b.owner)
  return buildings[b.k][3]*(1+.045*(b.level-1)+(t.tech[4]?.2:0)+(owner?.k===8?.06*owner.skills[4]:0))
 }
+export function aura(t,a,k){
+ let level=0
+ for(const b of t.buildings)if(b.k===k&&!b.time&&distance(a,b)<=range(b,t))level=Math.max(level,b.level)
+ return level
+}
+export const supportPower=(k,level)=>[7,9,15,4][k-9]*level
+export const mineIncome=(b,config)=>[0,2,3,5,8,12][b.level]*config.gold/100
+export function towerDamage(b,t){
+ const owner=t.heroes.find(h=>h.id===b.owner)
+ return buildings[b.k][4]*(1+.62*(b.level-1))*(t.tech[3]?1.25:1)*(1+supportPower(11,aura(t,b,11))/100)*(owner?.k===8?1+.1*owner.skills[3]:1)
+}
+export function upgradeBenefits(b,t,config){
+ const next={...b,level:b.level+1}
+ const compare=fn=>Math.round(fn(b))+' → '+Math.round(fn(next))
+ if(b.k===7)return ['Gold/s '+[b,next].map(o=>mineIncome(o,config).toLocaleString('de-DE')).join(' → ')]
+ if(b.k===8)return ['Sichtweite '+compare(o=>range(o,t))]
+ const benefit=b.k<7?'Schaden '+compare(o=>towerDamage(o,t)):
+   ['Heilung ','Schadensreduktion ','Angriffsbonus ','Mana '][b.k-9]+compare(o=>supportPower(o.k,o.level))+[' LP/s',' %',' %',' MP/s'][b.k-9]
+ return [benefit,'Reichweite '+compare(o=>range(o,t))]
+}
+export const shopRadius=96
+
+export const canShop=(h,b)=>!!b&&b.k===15&&!b.time&&!h.dead&&distance(h,b)<=shopRadius
+export const heroAttack=(h,t)=>h.damage*(h.power?2:1)*(h.bag.includes(relicStart)?1.2:1)*(1+supportPower(11,aura(t,h,11))/100)
+export const attackInterval=h=>h.beat?.5:.8
+export function attackRange(h,t,target={}){
+ if(!meleeHero(h))return Math.round(h.range*(t.night?.5:1))
+ const weapon=h.range-heroRadius-mobRadius
+ return heroRadius+bodyRadius(target)+Math.round(weapon*(t.night?.5:1))
+}
+export const equipped=(h,i)=>h.bag.includes(goods.length+i)
+export const recovery=(h,i)=>cooldown[i]*(equipped(h,7)?.8:1)
+export const defense=(h,t)=>Math.min(.8,(h.k===0?.06:h.k===3?.08:0)*h.skills[3]+supportPower(10,aura(t,h,10))/100+(h.armor?.4:0))
+export const healthRegen=h=>1+(h.k===0?2*h.skills[4]:0)+(equipped(h,8)?9:0)+(h.bag.includes(relicStart+1)?30:0)
+export const manaRegen=(h,t)=>t.night?0:2.5+Math.min(1.5,h.attr[2]*.0225)+(h.k===1?h.skills[3]*.45:0)+supportPower(12,aura(t,h,12))+(equipped(h,5)?3:0)+(h.bag.includes(relicStart+1)?8:0)
+export const pickupRadius=54
 export const goods=[
  ['Heiltrank',35,'+60 % Leben'],['Manatrank',25,'+80 Mana'],['Eiltrank',35,'15 s doppeltes Lauftempo'],
  ['Stärketrank',45,'15 s doppelter Angriff'],['Unverwundbarkeit',90,'6 s Schutz'],['Gruppenheilung',80,'+45 % Leben im Team'],
- ['Heimkehr',20,'Sofort zur Burg'],['Seelenstein',180,'Im Tod selbst wiederbeleben'],['Söldner',90,'Zwei Kämpfer für 30 s']
+ ['Heimkehr',20,'Sofort zur Burg. Anfliegende Geschosse verfehlen dich.'],['Seelenstein',180,'Im Tod selbst wiederbeleben'],['Söldner',90,'Zwei Kämpfer mit je 180 Leben bleiben bis zum Tod']
 ]
 export const equipment=[
- ['Glutklinge',180,'+24 Angriff'],['Sternenstab',190,'+35 % Zauberkraft'],['Mondbogen',190,'+65 Reichweite und +10 Angriff'],
- ['Burgpanzer',175,'+180 Leben'],['Läuferweste',145,'+25 % Lauftempo und +60 Leben'],['Seidenrobe',150,'+60 Mana und +3 Mana pro Sekunde'],
+ ['Glutklinge',180,'+24 Angriff'],['Sternenstab',190,'+35 % Zauberkraft'],['Mondbogen',190,'+10 Angriff, für Fernkämpfer zusätzlich +'+shotRange(65)+' Reichweite'],
+ ['Burgpanzer',175,'+180 Leben'],['Läuferweste',145,'+25 % Lauftempo und +60 Leben'],['Seidenrobe',150,'Maximales Mana +60 · Manaregeneration +3 MP/s'],
  ['Blutamulett',220,'Normale Angriffe heilen um 15 % des verursachten Schadens'],['Eiskristall',210,'20 % kürzere Abklingzeiten für Fähigkeiten'],['Smaragdring',165,'+9 Leben pro Sekunde']
 ]
-export const gearSlots=['Waffe','Rüstung','Artefakt']
-export const mastery=[
- ['Duellant','+30 % Angriffsschaden'],['Burgwacht','+120 Leben und 15 % weniger erlittener Schaden'],['Arkanist','+25 % Zauberkraft und +2 Mana pro Sekunde']
+// Hunt relics share normal inventory slots, but cannot be bought.
+export const relics=[
+ ['Sonnenherz',400,'+20 % Angriff und Zauberkraft'],
+ ['Mondträne',400,'+30 Leben und +8 Mana pro Sekunde']
 ]
+export const relicStart=goods.length+equipment.length
+export const inventoryItem=k=>goods[k]??equipment[k-goods.length]??relics[k-relicStart]
+export const spellCapacity=300
+export const spellSource=t=>t.buildings.find(b=>b.k===16&&!b.time)
+export const respawnTime=h=>30+h.level
 export const curses=[
  ['Blutrausch',95,'+55 % Lauftempo für die Horde','rush'],['Bann',120,'Halbes Feuertempo für Türme','ban'],
  ['Höllenpforte',155,'Nach 4 s kommen drei Elitegegner. Läuterung schließt das Portal vorher.','portal'],
- ['Finsternis',110,'Halbiert die Reichweite von Heldenangriffen und blockiert Manaregeneration','night']
+ ['Finsternis',110,'Halbiert Schussweite und Waffenreichweite ab Körperkontakt und blockiert Manaregeneration','night']
 ]
 export const counters=[['Läuterung',85,'Hebt alle aktiven Flüche auf und schließt offene Portale'],['Runenschutz',120,'Blockiert neue Flüche für 12 Sekunden']]
 export const roles={
   grunt:['Kämpfer','Greift im Nahkampf an'],tank:['Schildträger','Rüstung reduziert Schaden'],
-  archer:['Schütze','Feuert aus 235 Entfernung auf Helden'],healer:['Heiler','Heilt verwundete Gegner im Umkreis'],
+  archer:['Schütze','Feuert aus der Entfernung auf Helden'],healer:['Heiler','Heilt verwundete Gegner im Umkreis'],
   summoner:['Beschwörer','Ruft zweimal Verstärkung'],mage:['Kampfmagier','Wirkt einen verzögerten Feuerkreis. Ausweichen oder unterbrechen!'],
-  air:['Flieger','Immun gegen Kanonentürme'],shade:['Schatten','Wird von Helden und Wachaugen enttarnt']
+  air:['Flieger','Nur mit Fernangriffen oder Magie zu treffen · Immun gegen Kanonentürme'],shade:['Schatten','Nahkämpfer mit Eisresistenz']
 }
-// Formation order repeats within each wave. Later cycles add extra specialists.
+// One unit profile per portal wave. Bosses lead their own kind.
 export const waves=[
- ['Vorhut','Kämpfer und Schützen',['grunt','grunt','grunt','archer']],
- ['Schildwall','Schildträger mit Heilern',['tank','grunt','archer','healer','grunt']],
- ['Nachtjagd','Schatten enttarnen',['shade','grunt','shade','archer','grunt']],
- ['Flügelsturm','Flugabwehr aufbauen',['air','air','archer','air','grunt']],
- ['Ascheregen','Feuerkreisen ausweichen',['tank','grunt','mage','healer','grunt','archer']],
- ['Knochenpakt','Beschwörer zuerst töten',['summoner','grunt','grunt','tank','archer','healer']],
- ['Todesstoß','Schützen hinter dem Schildwall',['tank','archer','archer','healer','shade']],
- ['Himmelsbrand','Flieger und Magier',['air','mage','air','archer','air','healer']],
- ['Geisterheer','Schatten und Verstärkung',['shade','summoner','grunt','healer','shade','mage']],
- ['Letztes Aufgebot','Heiler und Beschwörer unterbrechen',['tank','mage','summoner','archer','air','healer','shade']]
+ ['Orks','Nahkämpfer früh abfangen','grunt',0],
+ ['Schwarze Ritter','Panzerung mit Magie überwinden','tank',5],
+ ['Geister','Eisresistenz · Feuer einsetzen','shade',10],
+ ['Wyvern','Flugabwehr aufbauen','air',16],
+ ['Kampfmagier','Feuerkreisen ausweichen','mage',19],
+ ['Liche','Beschwörungen unterbrechen','summoner',11],
+ ['Trolle','Fernkämpfer in den Nahkampf zwingen','archer',8],
+ ['Zombieheiler','Ziele einzeln ausschalten','healer',9],
+ ['Höllenhunde','Elite · Den Weg mit Eis sichern','grunt',12],
+ ['Oger','Schwer gepanzerte Nahkämpfer','tank',7]
 ]
-export const waveFor=w=>waves[(Math.max(1,w)-1)%waves.length]
+export const groupTicks=50,waveTicks=groupTicks*10
+const hunts=[
+ ['Goldläufer','Jeder Abschuss bringt dreifaches Gold','grunt',6,'gold'],
+ ['Lebensboten','Jeder Abschuss heilt die Burg um 60 LP','grunt',14,'life'],
+ ['Kristallträger','Je fünf Abschüsse ergeben einen Lebenskristall','grunt',20,'crystal'],
+ ['Reliquienjäger','Je zehn Abschüsse bringen eine seltene Reliquie','grunt',21,'relic']
+]
+export const finalWave=['Belagerungsfürst','Besiegt den Endgegner vor dem Burgtor','tank',5]
+export const raidBoss=(w,c)=>w>0&&w%c.boss===0&&!waveFor(w)[4]
+export const fireRadius=105,fireDelay=1.6
+export const waveSize=(wave,difficulty)=>Math.round(Math.min(40,21+wave)*[.68,.84,1,1.18,1.36][difficulty])
+const huntWaves=[9,14,21,26]
+export const waveFor=w=>hunts[huntWaves.indexOf(w%30)]??waves[(Math.max(1,w)-1)%waves.length]
 export const bossPath=(w,c,n)=>(Math.max(1,Math.floor(w/c.boss))-1)%n
 export const breachCost=m=>m.boss?600:m.elite?240:120
-export const crossroad=(map,p)=>map.link&&Math.abs(p.x-map.link[0].x)<48&&p.y>=map.link[0].y&&p.y<=map.link[1].y
-const mapScale=1.25
-export const W=1600*mapScale,H=960*mapScale
-const point=([x,y])=>({x,y})
-// The drawing uses a 1000 × 3000 grid. Shared road sections are painted once
-// and referenced by both routes, including the final turn back north.
-function loopValley(){
- const line=points=>points.map(([x,y])=>({x:x*1.2,y:y*1.2}))
- const west=line([[177,76],[179,390],[173,470],[173,580],[166,620],[166,700],[186,740],[215,770],[290,827],[412,875],[454,906]])
- const east=line([[766,58],[778,142],[805,291],[820,390],[819,490],[788,630],[757,730],[742,795],[731,824],[704,834],[616,850],[535,878],[516,891]])
- const middle=line([[482,940],[494,982],[507,1040],[509,1120],[523,1205],[523,1575]])
- const left=line([[501,1633],[460,1686],[430,1734],[373,1775],[302,1784],[224,1812],[184,1859],[167,1948],[164,2190],[139,2440],[137,2802],[151,2816],[283,2864],[383,2890],[500,2890],[521,2874]])
- const right=line([[547,1610],[650,1683],[690,1708],[782,1795],[858,1883],[883,1930],[883,2090],[867,2250],[867,2590],[886,2688],[929,2765],[934,2845],[920,2901],[777,2899],[706,2888],[660,2869],[570,2850]])
- const approach=line([[551,2811],[551,2685],[530,2612],[530,2510],[535,2410]])
- const paths=[[...west,...middle,...left,...approach],[...east,...middle,...right,...approach]]
- const roads=[[...west,middle[0]],[...east,middle[0]],middle,[middle.at(-1),...left,approach[0]],[middle.at(-1),...right,approach[0]],approach]
- return {W:1200,H:3600,paths,roads,end:approach.at(-1),directions:['Nordwest','Nordost'],perAlly:.84,
-  guide:'Beide Nordportale führen durch den Engpass. Danach nimmt die linke Horde den Westbogen, die rechte den Ostbogen. Beide greifen das Schloss von Süden an.'}
-}
-const doubled=points=>points.map(([x,y])=>({x:x*2,y:y*2}))
-function spiral(){
- const line=doubled([[74,35],[74,87],[78,98],[103,104],[362,104],[492,101],[586,101],[601,109],[622,141],[636,176],[642,202],[642,233],[633,269],[633,419],[645,513],[640,572],[640,668],[520,669],[382,680],[61,680],[61,568],[66,510],[62,402],[52,318],[62,261],[63,226],[211,226],[309,217],[465,211],[491,215],[495,243],[490,283],[498,322],[498,530],[444,535],[277,536],[281,480],[277,387]])
- return {W:1400,H:1500,paths:[line],roads:[line],end:line.at(-1),directions:['Nordwest'],perAlly:.84,
-  guide:'Die Horde kommt aus dem Nordwesten. Sie läuft im Uhrzeigersinn um das Schloss und folgt der Spirale bis zum Südtor.'}
-}
-function crossing(){
- // No turn at the intersection. The two routes only merge on the eastern side.
- const junction={x:974,y:422}
- const upper=[...doubled([[99,38],[100,116],[91,191],[91,222],[99,228],[245,224],[393,213]]),junction,...doubled([[694,209],[797,214],[795,269],[771,361],[772,424],[785,502]])]
- const lower=[...doubled([[489,43],[485,78],[490,127]]),junction,...doubled([[484,244],[484,287],[279,287],[155,302],[99,304],[124,468],[124,570],[110,667],[108,759],[99,802],[503,798],[746,792],[792,800],[791,764],[777,675],[777,584]])]
- const approach=doubled([[791,549],[723,556],[627,552],[499,552],[450,554]])
- const paths=[upper,lower].map(line=>line.concat(approach))
- return {W:1876,H:1736,paths,roads:[upper.concat(approach[0]),lower.concat(approach[0]),approach],
-  end:approach.at(-1),directions:['Nordwest','Nord'],perAlly:.79,
-  guide:'Beide Horden laufen an der Kreuzung geradeaus. Die westliche Horde nimmt den kurzen Nordweg, die andere den langen Südbogen. Beide greifen von Osten an.'}
-}
-function blueprint(layout){
- if(layout===4)return loopValley()
- if(layout===5)return spiral()
- if(layout===6)return crossing()
- if(layout===3){
-  const end={x:2100,y:720},link=[{x:1280,y:280},{x:1280,y:1160}]
-  const paths=[0,1].map(i=>[[0,375],[380,375],[640,165],[990,165],[1150,280],[1490,280],[1680,405],[1970,405],[2100,540]].map(([x,y])=>({x,y:i?1440-y:y})).concat(end))
-  return {paths,end,link,W:2400,H:1440}
- }
- const end=point(layout===2?[800,480]:[1370,480])
- const paths=[
-  [[[0,220],[370,220],[470,345],[470,690],[600,790],[890,790],[990,660],[990,270],[1110,180],[1260,180],[1370,310]]],
-  [165,480,795].map((y,i)=>[[0,y],[400,y],[620,y+(i===1?-55:50)],[900,y],[1110,y],[1280,480]]),
-  [[[0,210],[320,210],[495,405],[655,480]],[[550,0],[550,145],[740,250],[800,390]],[[1600,715],[1300,715],[1110,550],[975,480]],[[1030,960],[1030,810],[860,690],[800,570]]]
- ][layout].map(line=>[...line.map(point),end])
- return {paths,end,W:1600,H:960}
-}
-export function mapFor(layout){
- const map=blueprint(layout)
- // Shared junctions, the castle and common stretches reference the same points.
- const points=new Set([map.end,...map.paths.flat(),...(map.roads??[]).flat(),...(map.link??[])])
- for(const p of points){p.x*=mapScale;p.y*=mapScale}
- map.W*=mapScale;map.H*=mapScale
- return map
+export const W=52*32,H=112*32
+// Legacy layout numbers always resolve to the same arena.
+export function mapFor(_layout,land=0){
+ return passMap(land)
 }
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const inside=(p,map)=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<=(map?.W??W)&&p.y<=(map?.H??H)
@@ -210,20 +329,46 @@ export function onRoad(map,p,r=58){
  }))
 }
 export const CELL=64
+export const courtyardRadius=5*CELL
+export const inCourtyard=(map,p)=>distance(map.end,p)<=courtyardRadius
+export function serviceStatus(t,k,builder){
+ if(k===7&&builder){
+  const mine=t.buildings.find(o=>o.k===7&&o.owner===builder.id)
+  if(mine)return mine.time?'Im Bau':'Vorhanden'
+  if(builder.buildQueue?.some(o=>o.k===7))return 'Geplant'
+ }
+ if(k<13)return ''
+ const site=t.buildings.find(b=>b.k===k)
+ if(site)return site.time?'Im Bau':'Vorhanden'
+ return t.heroes?.some(h=>h.buildQueue?.some(b=>b.k===k))?'Geplant':''
+}
 export const buildSite=p=>({x:Math.floor(p.x/CELL)*CELL+CELL/2,y:Math.floor(p.y/CELL)*CELL+CELL/2})
 export const workPoint=(map,p)=>({x:p.x,y:p.y+(p.y+55<map.H?42:-42)})
 export function groundBlock(map,p){
  if(!inside(p,map)||p.x<CELL/2||p.y<CELL/2||p.x>map.W-CELL/2||p.y>map.H-CELL/2)return 'Zu nah am Kartenrand'
- if(distance(map.end,p)<120||onRoad(map,p,80)||map.link&&Math.abs(p.x-map.link[0].x)<80&&p.y>=map.link[0].y&&p.y<=map.link[1].y)return 'Burg und Wege freihalten'
+ if(map.shrine&&distance(map.shrine,p)<88)return 'Heilungsschrein freihalten'
+ if(distance(map.end,p)<120||onRoad(map,p,80))return 'Burg und Wege freihalten'
+ return terrainBlock(map,p)
 }
-export function blocked(map,t,p,k){
+export function occupiedSite(t,p,builder){
+ for(const list of [t.heroes,t.mobs,t.pets])for(const a of list??[]){
+  if(a===builder||a.dead||a.hp<=0||list===t.mobs&&a.k===4)continue
+  if(Math.abs(p.x-a.x)<41&&Math.abs(p.y-a.y)<41)return true
+ }
+ return false
+}
+export function blocked(map,t,p,k,builder){
  if(!inside(p,map))return 'Zu nah am Kartenrand'
  p=buildSite(p)
+ if(k===7&&serviceStatus(t,k,builder))return 'Nur eine Goldmine pro Held'
+ if(k>=13){
+  if(serviceStatus(t,k))return 'Im Team bereits vorhanden'
+  if(!inCourtyard(map,p))return 'Nur im Burghof · maximal 5 Felder vom Schloss'
+ }
  const unsuitable=groundBlock(map,p)
  if(unsuitable)return unsuitable
  function conflict(sites){
   for(const b of sites){
-   if(k>=13&&b.k===k)return 'Im Team bereits vorhanden'
    if(b.x===p.x&&b.y===p.y)return 'Bauplatz belegt'
    if(support(k)&&support(b.k)&&distance(b,p)<170)return 'Unterstützungstürme brauchen 170 Abstand'
   }
@@ -235,6 +380,7 @@ export function blocked(map,t,p,k){
   const reserved=conflict(h.buildQueue)
   if(reserved)return reserved
  }
+ if(occupiedSite(t,p,builder))return 'Einheit auf dem Bauplatz'
 }
-export const nextXP=h=>90+35*h.level
+export const nextXP=h=>90+5*h.level
 export const effects=['#fff2a1','#ff7039','#6beaff','#ffe965','#9bf237','#ce77ff','#ffce84']

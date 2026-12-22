@@ -1,4 +1,12 @@
-import {W,H,shapes,powers,FLOOR,LOCK_MS,MAX_RESETS} from '../../public/brickstorm/pieces.js'
+import {W,H,shapes,powers,FLOOR,CORE,PICKUP_MS,LOCK_MS,MAX_RESETS} from '../../public/brickstorm/pieces.js'
+
+// Keep a unique identity above the wire byte, even when two players swap piles.
+let coreSerial=0
+function locateCores(grid){
+  const cores=[]
+  for(let i=0;i<grid.length;i++)if(grid[i]&CORE)cores.push({cell:grid[i],at:i})
+  return cores
+}
 
 export function random(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -50,7 +58,7 @@ export class Board{
   constructor(options,seed,holes=[]){
     this.options=options
     this.rng=random(seed)
-    this.grid=new Uint8Array(W*H)
+    this.grid=new Uint32Array(W*H)
     holes.forEach((gap,i)=>{
       const start=(H-1-i)*W
       this.grid.fill(13,start,start+W)
@@ -72,10 +80,15 @@ export class Board{
     this.deck=[]
     this.effects={}
     this.out=false
-    this.charge=0
+    this.core=this.holdCore=-1
+    this.pickupId=0
+    if(options.rules==='storm'){
+      // Separate stream so enabling power-ups never changes the piece bags.
+      this.coreRng=random(seed^0x73bd8a21)
+      this.scheduleCore()
+    }
     this.fill()
     this.spawn()
-    if(options.rules==='storm')this.reward()
   }
   // Store only changed piles and retain the last snapshot at or before the cutoff.
   remember(ms){
@@ -90,7 +103,12 @@ export class Board{
     const past=this.history[0]
     const first=(this.floor-past.floor)*W
     // Keep sudden-death rows and translate the old stack upwards with them.
-    this.grid.set(past.grid.subarray(first,(H-past.floor)*W))
+    const restored=past.grid.slice(first,(H-past.floor)*W)
+    // Rewind the pile but never duplicate a collected or traded core.
+    for(let i=0;i<restored.length;i++){
+      if((restored[i]&CORE)&&!this.grid.includes(restored[i]))restored[i]&=CORE-1
+    }
+    this.grid.set(restored)
     this.anim.rewind=660
     this.flash=this.blast=this.beam=this.rise=this.virusCell=null
     this.refit()
@@ -102,16 +120,43 @@ export class Board{
       this.queue.push(...shuffle(bag,this.rng))
     }
   }
-  reward(){
-    const slot=this.inventory.indexOf(null)
+  reward(slot=this.inventory.indexOf(null)){
     if(slot<0)return
     if(!this.deck.length)this.deck=shuffle(Object.keys(powers),Math.random)
     this.inventory[slot]=this.deck.pop()
     if(!this.inventory.includes(null))this.fullSince??=this.clock
+    return this.inventory[slot]
   }
-  spawn(type){
+  collect(cores){
+    // Animate from the last visible positions, including on cascades and blasts.
+    const cells=cores.filter(c=>!this.grid.includes(c.cell)).map(c=>c.at)
+    if(!cells.length)return
+    const items=[],slots=[]
+    for(let i=0;i<cells.length;i++){
+      const slot=this.inventory.indexOf(null)
+      const item=this.reward(slot)
+      if(!item)break
+      items.push(item)
+      slots.push(slot)
+    }
+    this.pickup={n:++this.pickupId,cells,items,slots,time:PICKUP_MS}
+    return true
+  }
+  scheduleCore(){
+    this.untilCore=10+Math.floor(this.coreRng()*6)
+    this.corePosition=this.coreRng()
+  }
+  coreIndex(type){
+    return Math.floor(this.corePosition*shapes[type][0].cells.length)
+  }
+  spawn(type,core=-1){
     this.fill()
     this.type=type||this.queue.shift()
+    this.core=core
+    if(!type&&this.coreRng&&--this.untilCore===0){
+      this.core=this.coreIndex(this.type)
+      this.scheduleCore()
+    }
     this.rotation=this.y=this.fall=this.lock=this.resets=0
     this.deepest=this.shape.h
     this.x=Math.floor((W-this.shape.w)/2)
@@ -138,7 +183,9 @@ export class Board{
       this.anchor=false
       const end=Math.min(5,this.limit)*W
       this.destroyed+=this.grid.subarray(0,end).filter(Boolean).length
+      const cores=locateCores(this.grid.subarray(0,end))
       this.grid.fill(0,0,end)
+      this.collect(cores)
       this.y=0
       this.anim.rescue=900
       if(this.fits())return true
@@ -151,12 +198,15 @@ export class Board{
   fits(dx=0,dy=0){return fits(this.grid,this.shape,this.x+dx,this.y+dy)}
   place(){
     this.pieces++
-    for(const [x,y] of this.shape.cells)this.grid[(this.y+y)*W+this.x+x]=this.type
+    for(const [i,[x,y]] of this.shape.cells.entries()){
+      this.grid[(this.y+y)*W+this.x+x]=i===this.core?(++coreSerial*256)|CORE|this.type:this.type
+    }
     this.held=false
     this.resolve(true)
     this.spawn()
   }
-  resolve(placed=false){
+  resolve(placed=false,coresBefore){
+    const before=coresBefore??(this.coreRng?locateCores(this.grid):null)
     const waves=collapse(this.grid,this.options.chain)
     if(waves.length){
       if(!this.combo)this.comboStart=this.clock
@@ -183,9 +233,9 @@ export class Board{
       }
       this.flash={rows:waves[0],waves:waves.length,time:520,perfect,bonus,total}
     }else if(placed)this.combo=0
-    if(this.options.rules==='storm'){
-      this.charge+=Number(placed)+2*waves.flat().length
-      if(this.charge>=6){this.reward();this.charge%=6}
+    if(before?.length&&(waves.length||coresBefore)){
+      const released=this.collect(before)
+      if(released&&waves.length)this.flash.magic=true
     }
   }
   // An item can move the pile while a piece is in flight.
@@ -219,6 +269,7 @@ export class Board{
   transform(item,column){
     const grid=this.grid
     const before=grid.filter(Boolean).length
+    const cores=locateCores(grid)
     if(item==='Bombe'){
       const x=this.x+Math.floor(this.shape.w/2)
       const y=Math.min(H-1,this.ghost+this.shape.h)
@@ -244,7 +295,7 @@ export class Board{
     }
     // Count only removed cells here. resolve counts full rows separately.
     this.destroyed+=before-grid.filter(Boolean).length
-    this.resolve()
+    this.resolve(false,cores)
     this.refit()
   }
   // Track the bottom edge across rotations. Returning from a kick must
@@ -260,10 +311,11 @@ export class Board{
     if(this.out||this.effects.Frost)return
     if(action==='hold'){
       if(this.held)return
-      const old=this.hold
+      const old=this.hold,core=this.holdCore
       this.hold=this.type
+      this.holdCore=this.core
       this.held=true
-      this.spawn(old)
+      this.spawn(old,core)
     }else if(action==='drop'){
       const end=this.ghost
       this.score+=2*(end-this.y)
@@ -308,7 +360,7 @@ export class Board{
       this.infect()
     }
     for(const k of Object.keys(this.effects))if((this.effects[k]-=ms)<=0)delete this.effects[k]
-    for(const k of ['flash','blast','beam','rise','virusCell'])if(this[k]&&(this[k].time-=ms)<=0)this[k]=null
+    for(const k of ['flash','blast','beam','rise','virusCell','pickup'])if(this[k]&&(this[k].time-=ms)<=0)this[k]=null
     for(const k of Object.keys(this.anim))if((this.anim[k]-=ms)<=0)delete this.anim[k]
     this.level=Math.min(20,this.options.speed+Math.floor(elapsed/30000)+Math.floor(this.lines/10))
     if(this.effects.Frost||this.out)return
@@ -327,10 +379,13 @@ export class Board{
     if(!this.fits(0,1)&&(this.lock+=groundedMs)>=LOCK_MS)this.place()
   }
   view(){
-    const {type,x,y,rotation,hold,held,score,lines,combo,level,out,effects,inventory,flash,blast,charge}=this
+    const {type,x,y,rotation,hold,held,score,lines,combo,level,out,effects,inventory,flash,blast}=this
     const {anim,beam,virusCell,rise,incoming,anchor,reflect,floor,critical}=this
+    const {core,holdCore,untilCore,pickup}=this
+    const nextCore=untilCore<=5?this.coreIndex(this.queue[untilCore-1]):-1
+    // Buffer.from(typedArray) sends just the low byte of each cell.
     return {grid:Buffer.from(this.grid).toString('base64'),type,x,y,rotation,ghost:this.ghost,hold,held,lock:this.lock,
       anim,beam,virusCell,rise,incoming,warning:this.warning,activation:this.activation,anchor,reflect,floor,critical,
-      score,lines,combo,level,out,effects,inventory,flash,blast,charge,next:this.queue.slice(0,5)}
+      score,lines,combo,level,out,effects,inventory,flash,blast,core,holdCore,untilCore,nextCore,pickup,next:this.queue.slice(0,5)}
   }
 }

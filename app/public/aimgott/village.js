@@ -166,10 +166,36 @@ function flags(c,w){
     }
   }
 }
-export function village({wall,block},market){
+export function village({wall,block,stage},market){
   const yellow=house('#ffcc71','#35635a',market),coral=house('#e78b65','#345755',market)
   const cream=house('#ffe3a2','#845142',market)
-  if(market){
+  if(stage===3){
+    // Long avenue overlooking the hillside, with trees or stalls along its edges.
+    wall(tower,market?-9:7,36,3.8,16)
+    for(let i=-3;i<=3;i++){
+      const paint=[coral,cream,yellow][(i+3)%3]
+      const x=i*6,z=23+Math.abs(i)*1.7,h=5+((i+3)*5%4)
+      block(paint,paint,null,x,z,6,h,3)
+      if(market)wall(awning(i%2?'#aa3636':'#287869'),x,z-1.6,6,1,1.8)
+      else wall(cypress,x+2,20,1.1,4+Math.abs(i))
+    }
+    if(market)wall(flags,0,24,34,4,8)
+    else wall(church,-5,21,10,5.8)
+  }else if(stage===2){
+    // Side street with an offset square.
+    wall(cream,0,32,41,9)
+    wall(market?yellow:tower,market?6:-9,28,market?11:4,market?13:16)
+    for(const dir of [-1,1]){
+      const paint=dir>0?coral:yellow
+      block(paint,cream,null,dir*10,24,11,dir>0?9:7,7)
+      if(market){
+        wall(awning(dir>0?'#ab3534':'#237959'),dir*10,20.3,11,1.6,3)
+        wall(produce,dir*10,20,10,1.6)
+      }else wall(cypress,dir*4.5,20,2.1,10)
+    }
+    if(market)wall(flags,0,23,32,4,8)
+    else wall(church,4,28,14,9)
+  }else if(market){
     wall(cream,0,30,42,13)
     for(const [x,z,w,h,paint] of [[-10,23,11,11,coral],[.5,26,10,9,yellow],[11,22,11,13,cream]]){
       block(paint,paint,null,x,z+2,w,h,4)
@@ -185,12 +211,17 @@ export function village({wall,block},market){
   }
   for(const dir of [-1,1]){
     wall(dir>0?coral:yellow,14.4*dir,7,28,market?13:11,0,-dir*90,dir>0?.77:1)
+    if(stage===3)for(const z of [21,38,61]){
+      const x=dir*(z*.77+3)
+      if(market)block(produce,produce,fruit,x,z,3.5,2.4,3,0,true)
+      else wall(cypress,x,z,3,13,0,0,1,true)
+    }
     if(market){
       wall(awning(dir>0?'#c73e38':'#237959'),dir*11.8,9,15,2,3.8,-90*dir)
-      for(let i=0;i<3;i++)block(produce,produce,fruit,dir*(8.6+1.9*i),9.2+2.6*i,2.9,1.8,2.4,0,true)
+      for(let i=0;i<3;i++)block(produce,produce,fruit,dir*(9.5+2*i),9.2+2.6*i,2.9,1.8,2.4,0,true)
     }else{
-      block(church,cream,null,dir*12.8,11,5.6,6.6,6)
-      wall(cypress,dir*9.5,11,2.4,9.8)
+      block(church,cream,null,dir*13.6,11,5.6,6.6,6)
+      wall(cypress,dir*10,11,2.4,9.8)
     }
   }
   return (c,w,h)=>{

@@ -11,6 +11,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
   cover.tauziehen='tauziehenArt'
   cover.cableclash='cableclashArt'
   cover.jumpprix='jumpprixArt'
+  cover.kart95='kart95Art'
   const roundKey=s=>s?s.key.split('/').slice(0,2).join('/'):''
   const next=s=>s.phase==='break'?s.round+1:s.round
   const mine=()=>current.players.find(p=>p.id===user.id&&!p.inactive)

@@ -1,6 +1,17 @@
 // Distances in metres, simulation time in ticks. Client and server share all trajectories.
 export const HZ=60,W=14,V=13,SPEED=7,CHARGE=144
-export const defaults={seconds:120,contact:1,powers:1,hazards:1}
+export const defaults={seconds:120,contact:1,powers:1,hazards:1,assist:1}
+// All three aids use the same tier. A saved best and the points earned so far
+// keep an intentional fall from unlocking a shortcut.
+export const aids=[
+  {rate:1,reset:48},
+  {start:10,stop:6,rate:4/3,reset:30,every:4,half:.6,rise:3.4},
+  {start:6,stop:3,rate:1.6,reset:18,every:3,half:.85,rise:3.8}
+]
+export function updraft(p,a){
+  const aid=aids[p.assist]
+  if(p.assist&&a.kind==='step'&&a.y>p.safeY&&a.y%(1.5*aid.every)===0)return aid
+}
 export const durations=[60,90,120,150,180]
 export const scale=s=>Math.max(1,s.seconds/120)
 export const goal=s=>s.seconds<120?Infinity:180*scale(s)
@@ -28,7 +39,6 @@ export function random(seed){
 }
 export const names={turbo:'Turbofeder',triple:'Dreifachfeder',jet:'Jetpack',net:'Fangnetz',magnet:'Uranmagnet',portal:'Taschenportal',
   frost:'Frost',swap:'Polwechsel',rubber:'Gummifeder',leak:'Leck im Beutel'}
-export const icons={turbo:'»',triple:'3×',jet:'↑',net:'#',magnet:'∪',portal:'◎',frost:'❄',swap:'⇄',rubber:'≈',leak:'∅'}
 const powers=['turbo','magnet','triple','net','portal','jet'],hazards=['frost','rubber','leak','swap']
 export function tower(seed,s=defaults){
   const next=random(seed),pads=[]
@@ -69,7 +79,7 @@ export function safePath(pads){
 export function jumper(person,slot){
   return {...person,slot,x:W/2,y:0,vx:0,vy:10,dir:0,best:0,safe:0,safeY:0,launch:0,base:0,
     jumps:0,falls:0,boosts:0,rescues:0,heads:0,online:true,finish:null,seq:0,splits:[],
-    uranium:0,taken:[],ready:CHARGE,immune:3*HZ}
+    uranium:0,taken:[],ready:CHARGE,immune:3*HZ,assist:0,drafts:0}
 }
 export const taken=(p,a)=>!!(p.taken[a.id>>>5]&(1<<(a.id%32)))
 export const bad=a=>hazards.includes(a.item)
@@ -101,7 +111,8 @@ export function launch(p,t,height,type){
   p.jumps++
   if(height>2.5)p.boosts++
 }
-export function bounce(p,a,t,gap=0){
+export function bounce(p,a,t,gap){
+  const draft=gap!=null&&updraft(p,a)
   p.y=high(a,t)
   p.last=a.id
   if(effect(p,t,'swap')&&t>=p.reverseAt&&--p.reverseLeft<=0)p.until=t
@@ -110,7 +121,7 @@ export function bounce(p,a,t,gap=0){
     p.x=a.x;p.vx=p.vy=0;p.cannon=a.id;p.enter=t
     return
   }
-  if(a.kind==='log'&&(gap<.65||t-a.open<48)){
+  if(a.kind==='log'&&(gap==null||gap<.65||t-a.open<48)){
     p.pipe=a.exit;p.enter=t;p.x=a.x;p.vx=p.vy=0
     return
   }
@@ -125,6 +136,9 @@ export function bounce(p,a,t,gap=0){
     if(triple)p.triple--
     p.ready=t+CHARGE
     return launch(p,t,triple?5.5:4,'super')
+  }else if(draft&&gap<=draft.half){
+    p.drafts++
+    return launch(p,t,draft.rise,'draft')
   }
   launch(p,t,2.5,'hop')
 }
@@ -173,6 +187,12 @@ function horizontal(p,t,dt){
 const index=y=>Math.max(0,Math.floor(y/1.5)*1.5|0)
 export function fly(p,pads,t,s=defaults){
   if(p.dnf||p.finish!=null||t<=0||p.cannon)return
+  // Only award the extra fraction of each tick spent catching up. Keep
+  // earned charge when the aid ends. Fifteenths represent both rates exactly.
+  if(p.assist&&p.ready>t&&!p.triple){
+    const earlier=p.ready-(aids[p.assist].rate-1)
+    p.ready=Math.max(t,Math.round(earlier*15)/15)
+  }
   if(p.pipe){
     if(t-p.enter<20)return
     const a=pads[p.pipe]
@@ -222,7 +242,7 @@ export function fly(p,pads,t,s=defaults){
     p.net=false;p.y=floor+1;p.rescues++
     launch(p,t,5,'net')
   }else if(p.y<floor){
-    p.falls++;p.reset=t+48;p.vx=p.vy=0
+    p.falls++;p.reset=t+aids[p.assist].reset;p.vx=p.vy=0
   }
 }
 export function landing(p,pads,t,s){

@@ -2,18 +2,16 @@ import {aim,follow} from './camera.js'
 import {RATE,workshop,widthFor,weapons,solids,trace,sees,clamp,NEAR,REACH,HALF} from './rules.js'
 import {effects,fxReady} from './effects.js'
 import {woodReady,wood,gate,pickup,weapon} from './wood.js'
+import {animal} from '../toyboxtnt/animals.js'
+import {animal8,animals8Ready} from './animals-eight.js'
 
-const sheet=new Image(),tiles=new Image()
-sheet.src='/toyboxtnt/animals.webp'
+const tiles=new Image()
 tiles.src='/toyboxtnt/tiles.webp'
-export const ready=Promise.all([sheet.decode(),tiles.decode(),woodReady,fxReady])
+export const ready=Promise.all([animals8Ready,tiles.decode(),woodReady,fxReady])
 const tau=Math.PI*2,ink='#101411',cream='#fff5cf',gold='#ffd46b'
-function animal(c,i,x,y,w){
-  c.drawImage(sheet,i===10?710:i%4*362,Math.floor(i/4)*362,i===10?383:362,362,x-w/2,y-w/2,w,w)
-}
 export function face(i){
   const el=document.createElement('canvas')
-  el.width=el.height=90;animal(el.getContext('2d'),i,45,45,90)
+  el.width=el.height=90;animal(el.getContext('2d'),i,45,45,i===10?82:90)
   return el
 }
 function box(c,x,y,w,h,r,color,edge,n=.035){
@@ -187,8 +185,21 @@ function tracer(c,[,at,,x,y,k,a,len],t,me,blocks){
   c.fillStyle=k===1?'#ffeaba':'#fffedb';c.fillRect(.55,-.016,len-.55,.032)
   c.restore()
 }
+function armedPaw(c,p,t){
+  const a=p.spin?t*.24:p.a
+  const left=Math.cos(a)<-.001
+  c.save();c.rotate(a)
+  c.translate((p.spin?.93:.54)-.13*clamp(1-(t-p.shot)/6,0,1),left?-.14:.14)
+  if(left)c.scale(1,-1)
+  weapon(c,p.k)
+  dot(c,-.15,.12,.107,'#e6a651','#744524')
+  c.restore()
+}
 function figure(c,p,mine,t,scale,locked){
   const a=p.a,k=p.k,walking=p.walk?Math.sin(t*.51):0
+  // Quantize only the body. The barrel and light still follow the exact aim.
+  const heading=(Math.round(Math.round(a*1000)/1000*4/Math.PI)+2)&7
+  const behind=(heading===0||heading===1||heading===7)&&!p.spin
   c.save();c.translate(p.x,p.y);c.scale(scale,scale)
   c.beginPath();c.ellipse(.03,.31,.52,.2,0,0,tau);c.fillStyle='#110a06a3';c.fill()
   if(p.shield>t){
@@ -202,6 +213,7 @@ function figure(c,p,mine,t,scale,locked){
     c.save();c.rotate(a);c.beginPath();c.moveTo(.61,-.32);c.lineTo(.97,-.21);c.lineTo(.71,-.07)
     c.fillStyle=locked?gold:'white';c.fill();c.restore()
   }
+  if(behind)armedPaw(c,p,t)
   c.save();c.translate(0,-Math.abs(walking)*.07)
   c.rotate(p.slide>t?.38:walking*.072)
   const hit=t-p.hit<6
@@ -209,18 +221,13 @@ function figure(c,p,mine,t,scale,locked){
   if(p.walk&&p.slide<=t)for(const side of [-1,1]){
     dot(c,side*.18,.41+walking*.075*side,.106,'#bd7136','#502e17')
   }
-  animal(c,p.avatar,0,0,1.26)
+  animal8(c,p.avatar,0,0,1.26,heading)
   if(hit){
-    for(const x of [-.135,.135]){dot(c,x,-.016,.087,cream);dot(c,x,-.016,.033,ink)}
+    if(heading===4)for(const x of [-.135,.135]){dot(c,x,-.016,.087,cream);dot(c,x,-.016,.033,ink)}
     c.strokeStyle='#57220e';c.lineWidth=.024;c.beginPath();c.moveTo(0,-.4);c.lineTo(-.06,-.27);c.lineTo(.03,-.19);c.stroke()
   }
   c.restore()
-  c.save();c.rotate(p.spin?t*.24:a)
-  c.translate((p.spin?.93:.54)-.13*clamp(1-(t-p.shot)/6,0,1),Math.cos(a)<0?-.14:.14)
-  if(Math.cos(a)<0)c.scale(1,-1)
-  weapon(c,k)
-  dot(c,-.15,.12,.107,'#e6a651','#744524')
-  c.restore()
+  if(!behind)armedPaw(c,p,t)
   if(p.shield>t)dot(c,-.43,-.15+Math.sin(t*.45)*.13,.12,'#fcbd76',ink)
   if(p.loading>t)ring(c,0,0,.72,'#ffb744',.085,1-(p.loading-t)/(weapons[k].reload*60))
   c.restore()
@@ -230,9 +237,11 @@ function label(c,p,mine,z,view,px,reserved){
   const name=mine?'DU':p.name.replace(/ · KI$/,'').slice(0,11)
   const f=Math.max(.31*z,12/px),w=Math.max(1.1*z,Math.min(3.1*z,f*(.63*name.length+.52)))
   const x=clamp(p.x,view.x+w/2,view.x+view.w-w/2),offset=.84*z+f*.65
-  const options=[-offset,offset,-offset-f*1.6,offset+f*1.6].map(d=>p.y+d)
+  // Keep the muzzle and aim marker clear when the weapon points up.
+  const side=Math.sin(p.a)<-.65?1:-1
+  const options=[offset,-offset,offset+f*1.6,-offset-f*1.6].map(d=>p.y+d*side)
   const free=y=>y>view.y+f*.7&&y<view.y+view.h-f*.9&&reserved.every(r=>Math.abs(x-r.x)>w/2+r.w||Math.abs(y-r.y)>f*.86+r.h)
-  const y=options.find(free)??(options[0]>view.y+f*.7?options[0]:options[1])
+  const y=options.find(free)??options.find(y=>y>view.y+f*.7&&y<view.y+view.h-f*.9)??p.y
   reserved.push({x,y,w:w/2,h:f*.86})
   c.translate(x,y)
   box(c,-w/2,-f*.61,w,f*1.25,f*.5,mine?cream:'#05100ff5',mine?ink:'#baaa7a',.023)

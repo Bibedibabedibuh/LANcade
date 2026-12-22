@@ -1,5 +1,6 @@
 import {Presentation,honors} from '../../presentation.mjs'
-import {defaults,scoreInterval} from './board.mjs'
+import {defaults,modes} from './board.mjs'
+import {arenaFlags} from '../../public/cableclash/arena.js'
 import {createRound,advance,input,interval,rank} from './simulation.mjs'
 
 const online=c=>c.ws?.readyState===1
@@ -23,13 +24,14 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   }
   function broadcast(frame=false){
     if(closed)return
-    const state={phase:status().phase,options,scorePeriod:scoreInterval(options.duration),
+    const state={phase:status().phase,options,
       session,round,training,hostId:host.id,report:show.snapshot()}
     if(game){
-      const {time,w,h,tick,nextScore,end,players}=game
-      Object.assign(state,{time,w,h,tick,nextScore,end,interval:interval(game),countdown:Math.max(0,startAt-clock()),
-        players:players.map(({queue,request,...p})=>p),food:[...game.food.keys()],
-        scraps:[...game.scraps].map(([cell,v])=>({cell,owner:v.owner})),events:game.events})
+      const {time,w,h,tick,end,players,portals,blocks}=game
+      Object.assign(state,{time,w,h,portals,blocks,tick,end,interval:interval(game),countdown:Math.max(0,startAt-clock()),
+        players:players.map(({queue,pending,...p})=>p),food:[...game.food.keys()],
+        values:Object.fromEntries([...game.food].filter(([,item])=>item.value>1).map(([c,item])=>[c,item.value])),
+        events:game.events})
     }else state.players=lineup()
     const data=JSON.stringify({type:'state',state})
     for(const c of clients.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
@@ -44,13 +46,13 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(count!==lastCountdown){lastCountdown=count;broadcast(true)}
       return
     }
-    if(!lastCountdown&&elapsed<Math.min(game.nextMove,game.nextScore))return
+    if(!lastCountdown&&elapsed<Math.min(game.nextMove,game.end))return
     lastCountdown=0
     advance(game,elapsed)
     if(!game.finished)return broadcast(true)
     const people=game.players.filter(p=>p.botLevel==null)
     const awards=honors(game.players.filter(p=>!p.dnf),[
-      ['cuts','Kabelbinder','Erfolgreiche Schnitte'],['gaps','Auf den letzten Drücker','Gerade geöffnete Lücken'],
+      ['gaps','Auf den letzten Drücker','Gerade geöffnete Lücken'],
       ['longest','Unkaputtbar','Längste Fahrt ohne Crash']
     ])
     for(const a of awards)if(a.name==='Unkaputtbar')a.result=(Number(a.result)/1000).toFixed(2).replace('.',',')+' s'
@@ -73,7 +75,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   }
   function handle(c,ws,m){
     const owner=c.id===host.id,p=player(c.id)
-    if(m.type==='turn'||m.type==='drop'){
+    if(m.type==='turn'){
       if(!game||game.finished||m.round!==round||!p||p.dnf)return
       update()
       const accepted=input(game,p,m)
@@ -98,7 +100,8 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(m.type==='config'){
         if([60,90,120,180].includes(m.duration))options.duration=m.duration
         if([0,1,2].includes(m.speed))options.speed=m.speed
-        if(typeof m.drop==='boolean')options.drop=m.drop
+        if(modes.includes(m.mode))options.mode=m.mode
+        for(const key of arenaFlags)if(typeof m[key]==='boolean')options[key]=m[key]
       }else if(m.type==='remove'&&i>=0)bots.splice(i,1)
       else if([0,1,2].includes(m.level)){
         if(m.type==='level'&&i>=0)bots[i].botLevel=m.level
@@ -120,9 +123,10 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     if(p&&!game.finished){
       p.dnf=true
       p.body=[]
+      p.pending=0
       p.spawn=null
       p.queue=[]
-      game.places=rank(game.players)
+      game.places=rank(game.players,options.mode)
     }
     broadcast()
   }

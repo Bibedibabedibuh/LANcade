@@ -14,7 +14,7 @@ export const padDefaults={
   aimgott:{shoot:[7,0],zoom:[6,4],slower:[14],faster:[15],
     left:[32,36],right:[33,37],up:[34,38],down:[35,39]},
   aimgottMenu:{left:[14],right:[15],up:[12],down:[13],slower:[4],faster:[5],
-    addBot:[2],removeBot:[3],start:[9],shoot:[0,7],map:[1],mode:[6],rules:[11],
+    teams:[10],addBot:[2],removeBot:[3],start:[9],shoot:[0,7],map:[1],mode:[6],rules:[11],
     aimLeft:[32,36],aimRight:[33,37],aimUp:[34,38],aimDown:[35,39]},
   aimgottReport:{nextAward:[0],details:[2],reportBack:[1],again:[9]}
 }

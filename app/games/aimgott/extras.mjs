@@ -1,9 +1,13 @@
 import { radiusX, radiusY, targetAt } from '../../public/aimgott/geometry.js'
-import { BUFFS, ITEMS, NORMAL_RATES, effect, pools } from '../../public/aimgott/perks.js'
+import { BUFFS, ITEMS, NORMAL_RATES, effect, pools, teamScores } from '../../public/aimgott/perks.js'
 import { randomUUID } from 'node:crypto'
 
 const pick=(list,random)=>list[Math.floor(random()*list.length)]
-const behind=(s,p)=>s.players.some(q=>!q.dnf&&q.score>p.score)
+function behind(s,p){
+  if(!s.teams)return s.players.some(q=>!q.dnf&&q.score>p.score)
+  const [ct,t]=teamScores(s.players)
+  return p.side==='ct'?ct.score<t.score:t.score<ct.score
+}
 
 export function applyItem(s,p,kind,random){
   const {buffs,attacks}=pools(s.mode,s.custom)
@@ -18,16 +22,20 @@ export function applyItem(s,p,kind,random){
     p.score+=points
     return {points,kind}
   }
-  const duration=Math.round(item.ms*(s.mode==='escalation'?1.35:1))
-  const status={kind,start:s.now,until:s.now+duration}
+  const status={kind,start:s.now,until:s.now+item.ms}
   if(BUFFS.includes(kind)){
-    if(behind(s,p))status.until+=1000
+    // Keep distinct powers for their full duration. A repeat refreshes its timer.
+    if(p.buff){
+      p.otherBuffs=[p.buff,...(p.otherBuffs??[])].filter(b=>b.kind!==kind&&b.until>s.now)
+    }
     p.buff=status
   }else{
     // One sabotage at a time, with a short grace period before the next.
     status.sourceId=p.id
     for(const q of s.players){
-      if(q.dnf||!q.online||(unlucky?q!==p:q===p)||q.debuff?.until+750>s.now)continue
+      const enemy=q!==p&&(!s.teams||p.side!==q.side)
+      if(q.dnf||!q.online||q.debuff?.until+750>s.now)continue
+      if(unlucky?q!==p:!enemy)continue
       q.debuff=status
     }
   }
@@ -54,12 +62,15 @@ export class Extras {
     s.extra=null
     s.unlock=this.order[s.leg-1]??null
     this.attempts=[]
-    for(const p of s.players)p.buff=p.debuff=null
+    for(const p of s.players){
+      p.buff=p.debuff=null
+      delete p.otherBuffs
+    }
   }
   spawn(s,bots,levels,pending){
     const random=this.random
     const {buffs,attacks}=this.pools
-    const hostile=attacks.length&&s.players.filter(p=>!p.dnf&&p.online).length>1
+    const hostile=attacks.length&&new Set(s.players.filter(p=>!p.dnf&&p.online).map(p=>s.teams?p.side:p.id)).size>1
     const powers=hostile||buffs.length
     if(!powers&&!s.specials.length){
       this.next=s.now+1000
@@ -123,7 +134,7 @@ export class Extras {
 }
 
 export function botSpread(player,now){
-  if(effect(player,'flash',now))return 5
+  if(effect(player,'flash',now))return 1.4+3.6*Math.exp(-(now-player.debuff.start)/2000)
   if(effect(player,'smoke',now)||effect(player,'sway',now))return 2.4
   return 1
 }

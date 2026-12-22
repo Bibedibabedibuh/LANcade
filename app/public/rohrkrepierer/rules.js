@@ -4,6 +4,7 @@ export const maps=['Funkstille','Eisbruch','Glutstrom']
 export const levels=['Rekrut','Richtschütze','Alter Hase']
 export const colors=['#48ffe3','#ff6056','#ffd54d','#c487ff','#8dff54','#52b2ff','#ff9230','#ff73ce','#faf5db','#7c87ff','#43df82','#d9be86']
 export const CRATE=8,NAPALM=9,NUKE=10,BOUNCE=11,STRIKE=12
+export const SHEEP=13,BANANA=14,SQUAD=15
 export const weapons=[
   {name:'Kesselbolzen',delay:156,damage:45,r:29,speed:1,color:'#ffbf68',pitch:840},
   {name:'Maulwurf',delay:294,damage:32,r:56,speed:.92,color:'#ff7636',pitch:300},
@@ -17,8 +18,13 @@ export const weapons=[
   {name:'Napalm',delay:0,damage:22,r:34,speed:.94,color:'#ff702b',pitch:485,weight:3,zone:74,duration:240},
   {name:'Atombombe',delay:0,damage:110,r:146,speed:.86,color:'#ddff52',pitch:90,weight:1,zone:146,duration:108},
   {name:'Hüpfgranate',delay:0,damage:62,r:53,speed:.91,color:'#9dff68',pitch:670,weight:3},
-  {name:'Luftangriff',delay:0,damage:38,r:44,speed:1,color:'#71dfff',pitch:1230,weight:3,zone:128,duration:108}
+  {name:'Luftangriff',delay:0,damage:38,r:44,speed:1,color:'#71dfff',pitch:1230,weight:3,zone:128,duration:108},
+  {name:'Sprengschaf',delay:0,damage:72,r:65,speed:.83,color:'#f9fff4',pitch:520,weight:3},
+  {name:'Bananenbombe',delay:0,damage:32,r:42,speed:.9,color:'#ffe344',pitch:830,weight:3},
+  {name:'Bodentruppen',delay:0,damage:5,r:0,speed:.96,color:'#b6ff78',pitch:385,weight:3}
 ]
+export const inventory=p=>p.special==null?[]:[p.special,...p.reserve]
+export const available=(p,w)=>w===p.special||p.reserve.includes(w)
 // Repeated entries are the draw weights. The crate blast is never ammunition.
 export const drops=weapons.flatMap((w,i)=>Array(w.weight||0).fill(i))
 export function ranked(players){

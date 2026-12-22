@@ -3,7 +3,7 @@ import { RangeView, lockMouse } from './range-view.js'
 import { practiceField } from './practice.js'
 import { Soundtrack } from './audio.js'
 import { maps, mapChoices } from './maps.js'
-import { MODES, ITEMS, ATTACKS, effect, sizeOf, contains } from './perks.js'
+import { MODES, ITEMS, ATTACKS, teamScores, effect, sizeOf, contains } from './perks.js'
 import { modeControls, announceUnlock, effectTimers, playerName } from './perk-view.js'
 import { weapon, cooldown, targetAt } from './geometry.js'
 import { createGamepad, defaultPadSensitivity, padDefaults } from './gamepad.js'
@@ -91,7 +91,7 @@ function updatePadKeys(){
   $('padTestHelp').textContent='Testfeld · '+test
   $('padSide').textContent=menu('left')+' / '+menu('right')+' Seite'
   $('padHost').textContent=' · '+menu('up')+' / '+menu('down')+' Bot-Stufe · '+menu('addBot')+' Bot hinzufügen · '+
-    menu('removeBot')+' letzten Bot entfernen · '+menu('start')+' Spiel starten'
+    menu('removeBot')+' letzten Bot entfernen · '+menu('teams')+' Teammodus · '+menu('start')+' Spiel starten'
   $('padMenuAdjust').textContent='− '+menu('slower')+' · '+menu('faster')+' +'
   $('mapHint').dataset.button=menu('map')
   $('modeHint').dataset.button=menu('mode')
@@ -131,6 +131,7 @@ function shareAim(t){
   lastAim={x,y}
   aimSentAt=t
 }
+$('teams').onchange=()=>send({type:'teams',teams:$('teams').checked})
 for(const button of sides)button.onclick=()=>{
   const side=button.dataset.side
   save('side',side)
@@ -338,24 +339,38 @@ function results(){
   const host=id===state.hostId
   const unit=state.mode==='classic'?'Treffer':'Punkte'
   const byId=new Map(state.players.map(p=>[p.id,p]))
+  const teams=state.teams&&teamScores(state.players)
   const rows=state.places.flatMap((group,index)=>group.map(key=>{
     const p=byId.get(key)
-    const wins=state.winners.filter(winner=>winner===key).length
-    return {id:key,name:p.name,rank:index+1,own:key===id,detail:p.side.toUpperCase()+' · '+wins+' von 6 Runden gewonnen',
+    const wins=state.winners.filter(winner=>winner===(teams?p.side:key)).length
+    return {id:key,name:p.name,hint:teams?p.side.toUpperCase():undefined,rank:index+1,own:key===id,detail:p.side.toUpperCase()+' · '+wins+' von 6 Runden gewonnen',
+      amount:teams?teams.find(team=>team.id===p.side).score:p.score,
       values:[wins,best(p.bestMs),p.score]}
   }))
   podium.present({report:state.report,rows,host,session:state.session,canAdvance:host||!!self(),send,
-    columns:['Siege','Bestzeit',unit],meta:MODES[state.mode].name+' · 6 Runden',again:host&&$('start').onclick,
+    columns:['Siege','Bestzeit',unit],meta:MODES[state.mode].name+(teams?' · CT gegen T':'')+' · 6 Runden',
+    finalUnit:teams?'Teampunkte':unit,
+    summary:teams?(leaders=>{
+      const sides=new Set(leaders.map(row=>byId.get(row.id).side))
+      return {label:sides.size===1?'Teamsieg':'Unentschieden',name:sides.size===1?'Team '+byId.get(leaders[0].id).side.toUpperCase():'CT und T',
+        info:teams.map(team=>team.name+' · '+team.score).join('   /   ')}
+    }):undefined,again:host&&$('start').onclick,
     back:host&&(()=>send({type:'lobby'})),backLabel:'Zum Schießstand',
-    description:'Alle '+unit+' aus sechs Runden zählen. Bei Gleichstand wird der Platz geteilt. Ehrentitel geben keine Zusatzpunkte.',
-    stats:box=>box.append(statistics(['Platz','Name','Seite','Rundensiege','Bestzeit',unit],[
-      ...rows.map(r=>({values:[r.rank,r.name,byId.get(r.id).side.toUpperCase(),...r.values]})),
-      ...state.players.filter(p=>p.dnf).map(p=>({values:['–',p.name,p.side.toUpperCase(),'Aufgegeben',best(p.bestMs),p.score]}))
+    description:teams?'Die Teamwertung zählt alle Punkte aus sechs Runden. Die Tabelle zeigt den Beitrag jedes Spielers.':'Alle '+unit+' aus sechs Runden zählen. Bei Gleichstand wird der Platz geteilt. Ehrentitel geben keine Zusatzpunkte.',
+    stats:box=>box.append(statistics(['Platz','Name','Seite','Fehlschüsse','Rundensiege','Bestzeit',unit],[
+      ...rows.map(r=>({values:[r.rank,r.name,byId.get(r.id).side.toUpperCase(),byId.get(r.id).misses,...r.values]})),
+      ...state.players.filter(p=>p.dnf).map(p=>({values:['–',p.name,p.side.toUpperCase(),p.misses,'Aufgegeben',best(p.bestMs),p.score]}))
     ]))})
 }
 function panel(){
   const players=state.players, viewer=!self(), host=id===state.hostId
   modes.show(state.mode,host,state.custom)
+  $('teams').checked=state.teams
+  $('teams').disabled=!host
+  const missingSide=state.teams&&new Set(players.filter(p=>p.online).map(p=>p.side)).size<2
+  $('teamInfo').hidden=!state.teams
+  $('teamInfo').textContent=missingSide?'Beide Teams brauchen mindestens einen Spieler oder Bot.':
+    'CT gegen T · Punkte zählen gemeinsam. Sabotage trifft nur das andere Team.'
   for(const button of mapButtons){
     button.disabled=!host
     button.setAttribute('aria-pressed',String(button.dataset.map===state.map))
@@ -402,28 +417,27 @@ function panel(){
   $('audience').hidden=!state.spectators
   $('audience').textContent=(viewer?'Du schaust zu. ':'')+state.spectators+' Zuschauer'
   $('start').hidden=id!==state.hostId
-  $('start').disabled=!connected
+  $('start').disabled=!connected||missingSide
   $('wait').hidden=!$('start').hidden
   $('wait').textContent=viewer?'Du schaust zu.':'Der Host startet das Spiel.'
   $('back').hidden=state.session
 }
 
-function standings(){
-  const valid=state.players.filter(p=>!p.dnf)
+function standings(valid){
   const sorted=valid.slice().sort((a,b)=>b.kills-a.kills||b.score-a.score)
   const shown=sorted.slice(0,4)
-  if(self()&&!shown.includes(self()))shown[3]=self()
-  const key=state.goal+':'+shown.map(p=>[p.id,p.name,p.kills,p.score,p.side,p.ink].join('/')).join(',')
+  if(!state.teams&&self()&&!shown.includes(self()))shown[3]=self()
+  const key=state.teams+':'+self()?.side+':'+state.goal+':'+shown.map(p=>[p.id,p.name,p.kills,p.score,p.side,p.ink].join('/')).join(',')
   if(previousList===key)return
   previousList=key
   $('standings').replaceChildren()
   for(const p of shown){
     const row=document.createElement('div')
-    row.className=p.side+(p.id===id?' me':'')
-    row.style.borderLeftColor=p.ink
+    row.className=p.side+(p.id===(state.teams?self()?.side:id)?' me':'')
+    row.style.borderLeftColor=p.ink??(p.id==='ct'?'#9ddaff':'#ffc257')
     const name=document.createElement('span')
-    name.textContent=p.name+' · '+p.side.toUpperCase()
-    party.portrait(name,p.id)
+    name.textContent=state.teams?p.name+' · '+p.score+' gesamt':p.name+' · '+p.side.toUpperCase()
+    if(!state.teams)party.portrait(name,p.id)
     const points=document.createElement('b')
     points.textContent=p.kills+'/'+state.goal
     row.append(name,points)
@@ -487,10 +501,11 @@ function snapshot(next){
       else feedback((mine?'Du':name)+' · '+result,hit.points<0?'miss':'hit',1250)
     }else feedback((mine?'Treffer!':name+' trifft!')+'  +1  ·  '+best(hit.ms),mine?'hit':'',1200)
   }
-  const p=self(), valid=state.players.filter(q=>!q.dnf)
+  const p=self(), valid=state.teams?teamScores(state.players):state.players.filter(q=>!q.dnf)
+  const tally=state.teams?valid.find(team=>team.id===p?.side):p
   setText($('metres'),state.target?state.target.depth+' m':'')
   if(state.nextStageAt&&state.nextStageAt!==prev?.nextStageAt){
-    const winner=state.players.find(q=>q.id===state.winners[state.leg-1])
+    const winner=valid.find(q=>q.id===state.winners[state.leg-1])
     const result=winner?winner.name+' gewinnt Runde '+state.leg:'Runde '+state.leg+' vorbei'
     const nextRound=document.createElement('small')
     nextRound.textContent=state.leg<6?roundLabel(state.leg+1):'Zur Auswertung'
@@ -501,15 +516,15 @@ function snapshot(next){
   setText($('number'),state.leg)
   setText($('mode'),mode(state.leg))
   $('mode').classList.toggle('moving',state.leg%2===0)
-  setText($('scoreLabel'),p?(state.mode==='classic'?'Kills':'Punkte'):'Spitze')
+  setText($('scoreLabel'),p?state.teams?'Team '+p.side.toUpperCase():(state.mode==='classic'?'Kills':'Punkte'):'Spitze')
   setText($('goal'),'/'+state.goal)
-  setText($('score'),p?.kills??Math.max(0,...valid.map(q=>q.kills)))
-  setText($('rank'),p?valid.filter(q=>q.score>p.score).length+1:'–')
+  setText($('score'),tally?.kills??Math.max(0,...valid.map(q=>q.kills)))
+  setText($('rank'),tally?valid.filter(q=>q.score>tally.score).length+1:'–')
   setText($('field'),'/'+valid.length)
   setText($('best'),p?p.score+' gesamt · '+best(p.bestMs):'')
   setText($('zoomHint'),state.stage===3?' · Rechtsklick oder '+$('zoomKey').textContent+' Zoom':'')
   $('hints').hidden=!p||range.gamepad
-  standings()
+  standings(valid)
 }
 
 function controller(t){
@@ -540,6 +555,7 @@ function controller(t){
     practice.stick(pad,t)
     if(hit('left')||hit('right'))sides[hit('right')?1:0].click()
     if(id!==state.hostId)return
+    if(hit('teams'))$('teams').click()
     if(hit('mode'))modes.next(state.mode)
     if(hit('map')){
       const current=mapButtons.findIndex(button=>button.dataset.map===state.map)
@@ -568,6 +584,7 @@ function controller(t){
   }
 }
 function startWithPad(){
+  if(state.phase==='lobby'&&$('start').disabled)return
   unlock()
   padAim(true)
   send({type:'start'})
@@ -615,7 +632,7 @@ function connect(){
       clearTimeout(timer)
       connected=true;attempts=0;id=msg.id;notice('')
       const side=read('side')
-      if(side==='t'||side==='ct')send({type:'side',side})
+      if(!msg.teams&&(side==='t'||side==='ct'))send({type:'side',side})
     }else if(msg.type==='state'){
       snapshot(msg.state)
       if(active(state))music.play(!document.hidden)

@@ -91,8 +91,8 @@ async function run(){
   const automatic=new Map(h.latest.rows.map(p=>[p.id,p.color]))
   h.send({type:'color',value:8})
   guests[0].send({type:'color',value:'#ffbd27'})
-  h.send({type:'ship',value:2})
-  await until(()=>h.latest.rows.find(a=>a.id===h.latest.id).ship===2)
+  all.forEach((c,i)=>c.send({type:'ship',value:(i+2)%3}))
+  await until(()=>all.every((c,i)=>h.latest.rows.find(a=>a.id===c.latest.id).ship===(i+2)%3))
   for(const p of h.latest.rows){
     assert.equal(p.color,automatic.get(p.id))
     assert.equal('chosen' in p,false)
@@ -108,6 +108,8 @@ async function run(){
   for(const [i,c] of all.entries()){
     const m=c.latest
     assert.equal(m.world.slot,m.rows.find(a=>a.id===m.id).slot)
+    assert.equal(m.world.weapon,(i+2)%3)
+    assert.ok(m.world.shots.every(s=>s[1]===m.world.weapon))
     assert.equal(m.world.shots.length>0,!!i)
     assert.ok(c.frames>90)
   }

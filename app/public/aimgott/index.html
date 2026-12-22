@@ -34,6 +34,8 @@
           <div id="standings"></div>
           <div id="effects">
             <div id="buff" hidden><b></b><span></span><time></time></div>
+            <div data-type="buff" hidden><b></b><span></span><time></time></div>
+            <div data-type="buff" hidden><b></b><span></span><time></time></div>
             <div id="debuff" hidden><b></b><span></span><time></time></div>
             <div id="attack" hidden><b></b><span></span><time></time></div>
           </div>
@@ -83,7 +85,10 @@
       </div>
       <div id="audience" hidden></div>
       <section id="loadout">
-        <h3>Deine Seite</h3>
+        <div class="row"><h3>Deine Seite</h3>
+          <label id="teamToggle"><input type="checkbox" id="teams" disabled> Teammodus</label>
+        </div>
+        <p id="teamInfo" hidden></p>
         <div class="choice">
           <button data-side="ct" aria-pressed="true"><b>CT</b> M4</button>
           <button data-side="t" aria-pressed="false"><b>T</b> Kalaschnikow</button>

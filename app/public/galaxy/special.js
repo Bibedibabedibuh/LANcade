@@ -2,6 +2,34 @@ import {rect,glow,sprite} from './art.js'
 import {pilotColor} from './rules.js'
 const round=Math.round
 const cold='#98f9ff',hot='#ffbe54',white='#ffffff'
+export const lockColor='#70ffb2'
+
+// Keep the lock clear of the target silhouette, even on large installations.
+export function seekerLock(c,x,y,w,h,time){
+  const pad=4+round(1.5*Math.cos(time*14))
+  for(const d of [-1,1])for(const e of [-1,1]){
+    const u=x+d*(w+pad),v=y+e*(h+pad)
+    const l=d>0?u-5:u,t=e>0?v-5:v
+    rect(c,l-1,v-1,8,3,'#071b21c0')
+    rect(c,u-1,t-1,3,8,'#071b21c0')
+    rect(c,l,v,6,1,lockColor)
+    rect(c,u,t,1,6,lockColor)
+    rect(c,u,v,1,1,white)
+  }
+}
+export function seekerRound(c,x,y,heading,time){
+  const dx=Math.cos(heading/100),dy=Math.sin(heading/100)
+  glow(c,x-dx*7,y-dy*7,9,'#52dfffa0')
+  // Rasterize the fins, hull and plume along the full flight direction.
+  for(let i=-12-round(2*Math.sin(time*47));i<=5;i++){
+    const span=i< -8||i===5?0:i===-4||i===-3?3:1
+    for(let j=-span;j<=span;j++){
+      const col=i< -5?(j?'#22bce8':'#dfffff'):i>2?lockColor:
+        Math.abs(j)>1?'#459f9b':j<0?'#677992':j?'#aabed2':white
+      rect(c,x+dx*i-dy*j,y+dy*i+dx*j,1,1,col)
+    }
+  }
+}
 
 // Draw the launch before the pilot and incoming bullets. Only the real
 // projectiles get travelling cores, all other light stays at the muzzle.

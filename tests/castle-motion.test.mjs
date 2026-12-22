@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Battle} from '../app/games/castle/battle.mjs'
+import {advanceSwings,Battle} from '../app/games/castle/battle.mjs'
 import {defaults,heroes,mobs,blocked,mapFor} from '../app/public/castle/rules.js'
+import {attackCue} from '../app/public/castle/combat.js'
 import {Motion,spriteRow} from '../app/public/castle/motion.js'
 
 const start=layout=>new Battle({...defaults,layout,gate:1},[{id:'host',name:'Held',slot:0,team:1,k:0}])
-test('Spiralwacht und Kreuzpfade behalten Laufrichtung und Torseite',()=>{
- for(const [layout,path] of [[5,0],[6,0],[6,1]]){
-  const b=start(layout),t=b.teams[0]
+test('Beide Routen am Felsenpass führen über die Südrampe',()=>{
+ for(const path of [0,1]){
+  const b=start(defaults.layout),t=b.teams[0]
   t.heroes[0].dead=1000
   const m=b.spawn(t,path),line=b.map.paths[path]
   assert.equal(m.path,path)
@@ -15,19 +16,15 @@ test('Spiralwacht und Kreuzpfade behalten Laufrichtung und Torseite',()=>{
   while(!m.escaped&&steps++<2400)b.monster(t,m)
   assert.ok(m.escaped)
   assert.equal(m.next,line.length-1)
-  assert.ok(layout===5?m.y>b.map.end.y:m.x>b.map.end.x)
+  assert.ok(m.y>b.map.end.y)
   assert.ok(Math.hypot(m.x-b.map.end.x,m.y-b.map.end.y)<=82)
-  if(layout===5)assert.ok(line.some(p=>p.x>1200)&&line.some(p=>p.y>1300))
+  assert.ok(line.some(p=>p.y>3200))
  }
- const map=mapFor(6),[upper,lower]=map.paths
- const junction=upper.find(p=>p.x===1217.5&&p.y===527.5)
- const i=upper.indexOf(junction),j=lower.indexOf(junction)
- assert.ok(i>0&&j>0)
- assert.ok(upper[i-1].x<junction.x&&upper[i+1].x>junction.x)
- assert.ok(lower[j-1].y<junction.y&&lower[j+1].y>junction.y)
- assert.ok(blocked(map,{buildings:[]},junction,0))
- assert.deepEqual(upper.slice(-5),lower.slice(-5))
+ const map=mapFor(defaults.layout),[west,east]=map.paths
+ assert.deepEqual(west.slice(-3),east.slice(-3))
+ assert.ok(blocked(map,{buildings:[]},west.at(-3),0))
 })
+
 test('Alle neun Helden und alle Gegner nutzen die jeweils passende Sprite-Reihe',()=>{
  const rows=[...heroes.map((_,k)=>spriteRow({k},0)),...mobs.map((_,skin)=>spriteRow({skin},1)),spriteRow({role:'healer'},1)]
  assert.deepEqual(rows.sort((a,b)=>a-b),Array.from({length:32},(_,i)=>i))
@@ -37,23 +34,58 @@ test('Laufschritt folgt der Strecke, Treffer und Zauber starten die Angriffspose
  const prev=new Map([[h.id,{x:h.x-36,y:h.y}]])
  motion.update(t,prev,0)
  const frames=[]
- const c={save(){},restore(){},translate(){},scale(){},drawImage(img,x){frames.push(x/128)}}
+ const c={save(){},restore(){},translate(){},scale(){},drawImage(img,x,y){frames.push(y/80)}}
  for(const a of [0,.5,1])motion.unit(c,null,h,0,h.x,h.y,60,a,100)
- assert.deepEqual(frames,[0,1,2])
- const m=Object.assign(b.spawn(t,0),{x:h.x-50,y:h.y,hp:5000})
- const tower={x:h.x,y:h.y,k:1,owner:h.id,id:++t.serial,level:1,shot:0}
+ assert.deepEqual(frames,[1,2,3])
+ const m=Object.assign(b.spawn(t,0),{x:h.x-34,y:h.y,hp:5000})
+ const tower={x:h.x-32,y:h.y+100,k:1,owner:h.id,id:++t.serial,level:1,shot:0}
  t.buildings.push(tower)
  b.hero(t,h);b.structure(t,tower);b.monster(t,m)
- assert.deepEqual(t.fx.filter(f=>f.type==='shot').map(f=>f.actor),[h.id,tower.id,m.id])
- motion.update(t,new Map(),200)
- for(const a of [h,m,tower])assert.equal(motion.tracks.get(a.id).attack,200)
+ assert.deepEqual(t.fx.filter(f=>f.type==='shot').map(f=>f.actor),[tower.id])
+ const view=b.snapshot(t).team
+ assert.deepEqual(view.swings.map(s=>s.actor),[h.id,m.id])
+ motion.update(view,new Map(),200)
+ assert.equal(motion.tracks.get(tower.id).attack,200)
  assert.equal(motion.tracks.get(h.id).facing,-1)
  assert.equal(motion.tracks.get(tower.id).tower,true)
- for(const now of [250,490])motion.unit(c,null,h,0,h.x,h.y,60,1,now)
- assert.deepEqual(frames.slice(-2),[3,1])
+ t.fx=[]
+ for(let i=0;i<3;i++){
+  motion.unit(c,null,h,0,h.x,h.y,60,.5,250+i*100)
+  assert.equal(m.hp,5000)
+  advanceSwings(t)
+  motion.update(b.snapshot(t).team,new Map(),300+i*100)
+ }
+ assert.ok(m.hp<5000)
+ motion.unit(c,null,h,0,h.x,h.y,60,0,500)
+ motion.unit(c,null,h,0,h.x,h.y,60,1,700)
+ assert.deepEqual(frames.slice(-5),[5,6,7,8,0])
  t.fx=[];t.mobs=[]
+ h.skills[0]=1
  b.command(h.id,{type:'cast',i:0})
- motion.update(t,new Map(),500)
- assert.equal(motion.tracks.get(h.id).attack,500)
+ motion.update(b.snapshot(t).team,new Map(),800)
+ assert.equal(motion.tracks.get(h.id).swing.age,0)
  assert.equal(motion.tracks.has(m.id),false)
+})
+
+test('Skelett holt ohne Todesbild aus. Erst die bestätigte Kontaktpose spielt den Trefferton',()=>{
+ const b=start(0),t=b.teams[0],h=t.heroes[0],motion=new Motion()
+ Object.assign(h,{x:800,y:2900,guard:0})
+ const m=Object.assign(b.spawn(t,0),{x:834,y:2900,skin:1,k:1,role:'grunt'})
+ b.monster(t,m)
+ const frames=[]
+ const c={save(){},restore(){},translate(){},scale(){},drawImage(img,x,y){frames.push(y/80)}}
+ for(let i=0;i<2;i++){
+  const view=JSON.parse(JSON.stringify(b.snapshot(t))).team
+  assert.deepEqual(view.fx,[])
+  assert.equal(view.swings[0].age,i)
+  motion.update(view,new Map(),100*i)
+  motion.unit(c,null,m,1,m.x,m.y,46,.5,i*100+50)
+  assert.equal(h.hp,h.max)
+  advanceSwings(t)
+ }
+ assert.ok(h.hp<h.max)
+ motion.update(b.snapshot(t).team,new Map(),200)
+ motion.unit(c,null,m,1,m.x,m.y,46,0,200)
+ assert.deepEqual(frames,[5,6,9])
+ assert.deepEqual(attackCue(t.fx[0],motion.tracks.get(m.id)),{sound:'sword',delay:0,duration:125})
 })

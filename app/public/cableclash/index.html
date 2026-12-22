@@ -18,8 +18,15 @@
     </div>
     <div class="instructions">
       <p><b>01</b><span><strong>Lenken</strong><br><span id="controls"></span> · Wischen oder Steuerkreuz. Keine Kehrtwende.</span></p>
-      <p><b>02</b><span><strong>Chips sammeln</strong><br>Alle <span id="period">20</span> s ein Punkt je 4 Glieder. Sammle dafür in diesem Abschnitt einen Chip und bleib am Leben. Ein Schnitt in deiner Spur der letzten 3 Schritte bringt 3 Punkte.</span></p>
-      <p id="shedHelp"><b>03</b><span><strong>Kabel ab!</strong><br><span id="binding"></span> trennt ab Länge 7 drei Glieder ab. Andere können sie fressen. Danach 10 s Pause.</span></p>
+      <p><b>02</b><span><strong>Glieder sammeln</strong>
+        <span class="loot"><span><canvas width="44" height="44"></canvas>Chip +1</span><span><canvas width="44" height="44"></canvas>Kabelrolle +2</span><span><canvas width="44" height="44"></canvas>Goldstecker +3</span></span>
+      </span></p>
+      <p><b>03</b><span><strong>Wiedereinstieg</strong><br>Nach einem Crash startest du mit vier Gliedern. Alles Gesammelte bleibt erhalten.</span></p>
+      <p id="arenaHelp" hidden><b>04</b><span><strong>Spielfeld</strong>
+        <span id="wrapHelp">An blauen Rändern fährst du auf der Gegenseite weiter.</span>
+        <span id="tunnelsHelp">Die violetten Öffnungen sind verbunden. Bei Gegenverkehr crashen beide.</span>
+        <span id="obstaclesHelp">Weiche den orange gestreiften Blöcken aus.</span>
+      </span></p>
     </div>
   </section>
   <aside class="lc-setup lc-card">
@@ -27,8 +34,19 @@
     <div id="settings">
       <label>Dauer<select id="duration"><option value="60">60 s</option><option value="90">90 s</option><option value="120" selected>120 s</option><option value="180">180 s</option></select></label>
       <label>Tempo<select id="speed"><option value="0">Gemütlich</option><option value="1" selected>Normal</option><option value="2">Schnell</option></select></label>
-      <label>Abwurf<select id="allow"><option value="1">An</option><option value="0">Aus</option></select></label>
+      <label>Spielmodus<select id="mode">
+        <option value="length">Endlänge</option>
+        <option value="collected">Gesammelt</option>
+        <option value="combined">Kombination</option>
+      </select></label>
     </div>
+    <p id="rule"></p>
+    <fieldset id="arena">
+      <legend>Spielfeld</legend>
+      <label><input id="wrap" type="checkbox"><span>Offene Ränder</span></label>
+      <label><input id="tunnels" type="checkbox"><span>Tunnel</span></label>
+      <label><input id="obstacles" type="checkbox"><span>Hindernisse</span></label>
+    </fieldset>
     <div id="botSetup"><select id="level" aria-label="Neue KI"></select><button id="add">+ KI</button><button id="fill">Auffüllen</button></div>
     <div id="players"></div>
     <footer><span id="note"></span><button id="start" class="lc-start">Jagd starten</button></footer>
@@ -47,9 +65,9 @@
       <ol id="table" aria-label="Rangliste" hidden></ol>
     </div>
     <footer class="rail">
-      <div id="lengthBox"><small>Länge</small><b id="length"></b><meter id="meter" min="0" max="24"></meter></div>
-      <div id="scoringBox"><small>Wertung</small><b id="pulse"></b><span id="eligible"></span></div>
-      <button id="drop"><kbd id="key"></kbd><strong>✂ Abwerfen</strong><b id="cost"></b></button>
+      <div id="lengthBox"><small>Länge</small><b id="length"></b></div>
+      <div id="scoringBox"><strong id="goal"></strong></div>
+      <div id="collectedBox"><small>Gesammelt</small><b id="collected"></b></div>
     </footer>
   </div>
   <section id="highscores" aria-label="Live-Rangliste">
@@ -64,7 +82,6 @@
       <button data-dir="3" aria-label="Hoch">↑</button><button data-dir="2" aria-label="Links">←</button>
       <button data-dir="0" aria-label="Rechts">→</button><button data-dir="1" aria-label="Runter">↓</button>
     </div>
-    <button id="touchDrop" aria-label="Abwerfen"></button>
   </div>
 </section>
 <div id="tools"><button id="fx" aria-label="Effekte reduzieren" title="Effekte reduzieren">✦</button><button id="sound" aria-label="Ton" title="Musik und Effekte">♫</button></div>

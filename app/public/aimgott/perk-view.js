@@ -33,7 +33,7 @@ export function modeControls(send){
       el('modeInfo').textContent=MODES[mode].info
       el('ruleTitle').textContent=classic?'Erster Treffer, ein Kill':'Zusatzscheiben treffen'
       el('ruleText').textContent=classic?'Triff die rote Scheibe vor den anderen. Am Ende zählen alle Kills.':
-        'Rot gibt einen Punkt. Triff farbige Scheiben für Extras, meide den Totenkopf. Nach jeder Runde kommt ein neuer Scheibentyp dazu.'
+        'Triff die rote Scheibe mit dem weißen Punkt. Triff farbige Scheiben für Extras, meide den Totenkopf. Nach jeder Runde kommt ein neuer Scheibentyp dazu.'
       el('ruleLimit').textContent=classic?'3 Kills':'5 Punkte'
       const guide=el('guideItems')
       if(custom){
@@ -42,7 +42,7 @@ export function modeControls(send){
         el('modeInfo').textContent=points+' pro Runde · '+count+' von '+Object.keys(ITEMS).length+' Extras aktiv'
         el('ruleLimit').textContent=points
         el('ruleTitle').textContent=count?'Eigene Regeln':'Nur rote Scheiben'
-        el('ruleText').textContent='Rot gibt einen Punkt. '+(count?'Es gelten nur die ausgewählten Extras. ':'')+'Am Ende zählen alle Punkte.'
+        el('ruleText').textContent='Triff die rote Scheibe mit dem weißen Punkt. '+(count?'Es gelten nur die ausgewählten Extras. ':'')+'Am Ende zählen alle Punkte.'
         guide.hidden=true
         return
       }
@@ -52,7 +52,7 @@ export function modeControls(send){
         if(mode==='arcade'&&ATTACKS.includes(kind))continue
         const row=document.createElement('p'),title=document.createElement('b')
         title.style.color=item.color
-        title.textContent=item.symbol+' '+item.name
+        title.textContent=item.symbol+' '+item.name+(item.ms?' · '+item.ms/1000+' s':'')
         row.append(title,description(kind,mode))
         guide.append(row)
       }
@@ -76,7 +76,7 @@ const messages={
   magnet:'Dein Fadenkreuz zieht zum Ziel.',
   wall:'Du siehst die Kontur 0,5 s früher.',
   smoke:'Rauch versperrt dir die Sicht.',
-  flash:'Du bist kurz geblendet.',
+  flash:'Der Lichtschleier klingt langsam ab.',
   sway:'Dein Fadenkreuz schwankt.'
 }
 const categories={buff:'Power-up',debuff:'Sabotage',attack:'Für Gegner'}
@@ -90,8 +90,8 @@ export function playerName(player){
   return name
 }
 
-// Use the server's actual start and expiry, including catch-up time and
-// sabotage protection. A later hit must not dismiss an active notification.
+// Use the server clock for both the countdown and progress bar.
+// A later hit must not dismiss an active notification.
 export function effectTimers(player,{players,now},point){
   let attack,latest,category,source,token
   if(player)for(const other of players){
@@ -99,8 +99,10 @@ export function effectTimers(player,{players,now},point){
     if(other!==player&&!other.dnf&&status?.sourceId===player.id&&status.until>now&&
        (!attack||status.start>attack.start))attack=status
   }
-  for(const key of ['buff','debuff','attack']){
-    const node=el(key),status=key==='attack'?attack:player?.[key]
+  const statuses=[player?.buff,player?.otherBuffs?.[0],player?.otherBuffs?.[1],player?.debuff,attack]
+  const slots=el('effects').children
+  for(const [index,status] of statuses.entries()){
+    const node=slots[index],key=node.dataset.type??node.id
     if(!status||status.until<=now||status.start>now){
       if(!node.hidden)node.hidden=true
       continue
@@ -173,14 +175,14 @@ export function vision(c,w,h,player,now){
   if(!status||status.until<=now)return
   const age=now-status.start,remaining=status.until-now
   if(effect(player,'flash',now)){
-    c.fillStyle='rgba(255,244,208,'+(.91*Math.min(1,age/120,remaining/1050))+')'
+    c.fillStyle='rgba(255,244,208,'+((.25+.66*Math.exp(-age/2000))*Math.min(1,age/120,remaining/1400))+')'
     c.fillRect(0,0,w,h)
   }
   if(effect(player,'smoke',now)){
     clouds??=[puff('#9ca8b7dd'),puff('#606d7ce6')]
     const radius=Math.max(w,h)*.43
     c.save()
-    c.globalAlpha=Math.min(1,age/330,remaining/650)
+    c.globalAlpha=Math.min(.78,age/330,remaining/850)
     for(let i=0;i<14;i++){
       const x=w*(.5+.49*Math.sin(i*2.39+age*.00044)),y=h*(.55+.41*Math.cos(i*4.11+age*.00068))
       c.drawImage(clouds[i%2],x-radius,y-radius,2*radius,2*radius)

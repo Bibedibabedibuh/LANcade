@@ -1,0 +1,162 @@
+import {turnUnit,unit,mapBearing} from './physics.js'
+
+const raw=value=>Math.round((512+value/.4)*256)/256
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
+
+// 16-pixel navigation cells. Unassigned cells keep the last valid zone.
+// The consoles' coordinates are unmirrored, including the fractional remainder.
+export function navigation(road,nav){
+  if(!nav)return
+  const grid=atob(nav.zones),flip=road.mirror?-1:1
+  if(nav.angles){
+    const bytes=atob(nav.angles)
+    const angles=Int16Array.from({length:4096},(_,i)=>bytes.charCodeAt(i)|bytes.charCodeAt(i+1)<<8)
+    road.bearing=p=>{
+      const x=Math.floor(raw(p.x)/16),y=Math.floor(raw(p.y*flip)/16)
+      if(x<0||y<0||x>=64||y>=64)return
+      const cell=y*64+x
+      if((grid.charCodeAt(cell)&127)!==127)return angles[cell]
+      // Off the mapped route the console aims at the previous zone's target.
+      const target=nav.anchors[p.zone]
+      // $80:B0B1 calls the integer octant lookup $81:F638 here.
+      if(target&&p.cpuStart)return mapBearing(target[0]-Math.floor(raw(p.x)),target[1]-Math.floor(raw(p.y*flip)))
+      if(target)return Math.round(Math.atan2(target[0]-Math.floor(raw(p.x)),Math.floor(raw(p.y*flip))-target[1])/turnUnit)
+    }
+  }
+  road.updateZone=p=>{
+    const px=raw(p.x),py=raw(p.y*flip)
+    const x=Math.floor(px/16),y=Math.floor(py/16)
+    if(x<0||y<0||x>=64||y>=64)return
+    const index=grid.charCodeAt(y*64+x)&127
+    // The finish stripe can split a 16 px cell. Its upper part already
+    // belongs to zone zero even when the raster still says final zone.
+    const line=road.art.finish
+    if(line&&index===nav.anchors.length-1&&px>=line[0]&&px<line[0]+line[2]&&py<line[1])p.zone=0
+    else if(index!==127)p.zone=index
+  }
+  road.anchor=p=>nav.anchors[p.zone]
+}
+
+// $80:B2B6. Move X first. On a positive X step the sign of the preceding
+// comparison can cause a one-pixel overshoot. Y retains carry above the map.
+function transport(x,y,tx,ty,rotation){
+  let frames=0
+  while(x!==tx){
+    x=x<tx?x+2:Math.max(tx,x-2)
+    frames++
+  }
+  const across=frames
+  let negative=0
+  while(y<0){y+=3;negative++}
+  frames+=negative
+  for(;;){
+    frames++
+    if(y>=ty-3&&y<=ty+2)break
+    y+=y<ty?2:-2
+  }
+  // The descent also waits for the facing angle to settle ($80:B346).
+  const turning=Math.max(0,Math.ceil((Math.abs(rotation)-511)/320)+1)
+  return {across,negative,travel:Math.max(frames,turning)}
+}
+
+export function planRecovery(p,road,tile){
+  const anchor=road.anchor?.(p)
+  if(!anchor)return null
+  const [tx,ty,heading]=anchor,flip=road.mirror?-1:1
+  // One final movement uses the incoming vector, then the kart stops.
+  const abyss=tile===32||tile===40
+  const steps=abyss&&p.impact?Math.max(1,10-p.impact):1
+  const x=raw(p.x+(p.dx||0)*unit*steps),y=raw((p.y+(p.dy||0)*unit*steps)*flip)
+  const ix=Math.floor(x),iy=Math.floor(y)
+  const target={x:(tx+x-ix-512)*.4,y:(ty+y-iy-512)*.4*flip}
+  const ground=road.surface(target.x,target.y)
+  if(ground>=128||ground>=32&&ground<64)return null
+  const start=Math.round((p.dir*flip+Math.PI/2)/turnUnit)
+  const rotation=(heading-start)<<16>>16
+  const {across,negative,travel}=transport(ix,iy,tx,ty,rotation)
+  const lava=tile===36
+  const wait=abyss?60:tile===34?61:lava?76:111
+  const height=abyss?48:7
+  const duration=wait+travel+height*2+1
+  target.dir=p.dir+flip*rotation*turnUnit
+  // Project only onto the current part of the unwrapped lap. A rescue cannot
+  // take a checkpoint without the next real crossing.
+  const pt=road.locate({...target,s:p.s,side:23})
+  target.s=Math.min(pt.s,p.gate*road.length/4-.001)
+  target.side=pt.side
+  return {x,y,tx,ty,steps,dx:p.dx,dy:p.dy,dir:p.dir,rotation,flip,across,negative,travel,wait,height,duration,target,water:tile===34,lava,abyss}
+}
+
+export function moveRecovery(p){
+  const f=p.fall
+  const tick=f.duration+1-p.rescue
+  if(tick<f.steps){
+    p.dx=f.dx;p.dy=f.dy
+    p.x+=p.dx*unit;p.y+=p.dy*unit
+    return
+  }
+  const frame=clamp(tick-f.wait,0,f.travel)
+  const x=Math.floor(f.x),y=Math.floor(f.y)
+  const dx=frame>=f.across?f.tx-x:Math.sign(f.tx-x)*frame*2
+  const ny=Math.max(0,frame-f.across)
+  const start=y+3*f.negative
+  const delta=f.ty-start
+  const dy=ny<=f.negative?ny*3:3*f.negative+
+    (delta>0&&delta<=2*(ny-f.negative)+1?delta:clamp(delta,-2*(ny-f.negative),2*(ny-f.negative)))
+  p.x=(f.x+dx-512)*.4
+  p.y=(f.y+dy-512)*.4*f.flip
+  const amount=frame&&Math.abs(f.rotation)-320*(frame-1)<=511?f.rotation:Math.sign(f.rotation)*320*frame
+  p.heading=p.dir=f.dir+amount*turnUnit*f.flip
+  p.rescueZ=heightAt(f,tick)
+}
+
+function heightAt(f,tick){
+  if(tick<f.wait)return f.abyss?1/256:clamp(7-(f.wait-tick)*.25,0,7)
+  return Math.max(0,f.height-Math.max(0,tick-f.wait-f.travel)*.5)
+}
+
+// Position of the top-left 16px OBJ in the 112-line viewport. The
+// cloud slows down during approach, then follows the hoist. After
+// release it rises independently of the kart, one scanline per tick.
+export function rescueSprites(p,delay=0){
+  if(p.lakituExit)return {top:Math.min(p.exitTop??40,p.lakituExit-33+delay),splash:-1}
+  const f=p.fall
+  if(!f?.duration)return {top:p.water>0&&!p.warning?Math.min(32,p.water-184-delay-(p.waterDelay||0)):null,splash:-1}
+  const tick=f.duration+1-p.rescue-delay
+  // The driver OBJ reads the preceding simulation height. The chasm
+  // drop is a screen offset, independent of the stored 1/256 height.
+  const shift=Math.floor(heightAt(f,tick-1)*33/8)
+  if(f.abyss){
+    if(tick<=f.wait)return {top:null,splash:-1,shift:-4*clamp(tick,0,15),drop:true,hidden:tick>=15}
+    return {top:40-shift,splash:-1,shift,hidden:shift>=134}
+  }
+  if(f.water){
+    const submerged=tick<=f.wait-27
+    return {top:tick<f.wait-27?clamp(31+tick,32,64):40-shift,splash:-1,shift,hidden:submerged}
+  }
+  if(!f.lava){
+    return {top:tick<2?null:tick<=f.wait-28?Math.max(-40,tick-43):40-shift,splash:-1,shift}
+  }
+  const t=Math.max(0,tick-3)
+  const top=tick<2?null:tick<49?-40+Math.floor((776*t-4*t*(t-1))/256):40-shift
+  let splash=-1
+  if(tick>0&&tick<50){
+    if(tick<4)splash=0
+    else if(tick>=5&&tick<10)splash=1
+    else if(tick>=11&&tick<14)splash=2
+    else if(tick>=15&&tick<17)splash=3
+    else splash=tick>=40||tick>=18&&tick<23?5:4
+  }
+  return {top,splash,partial:tick>=1&&tick<=4,shift,hidden:splash>=0&&tick>4}
+}
+
+export function recoveryAnimation(f,remaining){
+  const tick=f.duration+1-remaining
+  const phase=(first,last)=>clamp((tick-first)/(last-first),0,1)
+  const lift=heightAt(f,tick)
+  return {
+    sink:f.abyss?phase(0,23)**2*(1-phase(42,60)):1-phase(f.wait-28,f.wait),
+    lift:lift/7,arrive:phase(f.wait-55,f.wait-26),depart:phase(f.duration-12,f.duration),
+    carry:phase(f.wait,f.wait+f.travel)
+  }
+}

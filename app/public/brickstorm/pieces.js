@@ -1,6 +1,9 @@
 export const W=10,H=20,FAST_SPEED=60
 export const LOCK_MS=500,MAX_RESETS=15
 export const FLOOR=14,COUNTER_MS=3000,FLIGHT_MS=1200
+// The low nibble is the tile type. The next bit marks a magic core.
+export const CORE=16
+export const PICKUP_MS=1600
 export const arenas=['Neon City','Volcano Core','Frozen Peak','Deep Space','Cyber Grid','Haunted Castle','Tropical Storm','Arcade Heaven']
 // Leave space to rotate the longest optional piece at spawn.
 export const MAX_HANDICAP=H-5

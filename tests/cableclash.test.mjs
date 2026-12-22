@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {createRound,advance,input,rank,step} from '../app/games/cableclash/simulation.mjs'
 import {createGame} from '../app/games/cableclash/index.mjs'
-import {enqueue,move,canDrop,respawns} from '../app/games/cableclash/board.mjs'
+import {enqueue,move,modes,respawns} from '../app/games/cableclash/board.mjs'
 import {forecast} from '../app/games/cableclash/bots.mjs'
 import {Motion,cablePose} from '../app/public/cableclash/renderer.js'
 import {PartySeries} from '../app/series.mjs'
@@ -50,7 +50,7 @@ test('Frühe Pakete, Wertungsupdates, Tempowechsel und Neuanfang',()=>{
   m.set(frame(7,200,2),1200)
   assert.equal(m.sample(1200).old,null)
 })
-test('Kurven folgen der Spur, Wachstum hält das Ende und der Abwurf trennt genau drei Glieder',()=>{
+test('Kurven folgen der Spur, Wachstum hält das Ende',()=>{
   const prev={id:1,body:[26,25,24,23,22,21,20],dir:0}
   const p={id:1,body:[46,26,25,24,23,22,21],dir:1}
   const pose=cablePose(p,prev,20,.25)
@@ -61,9 +61,6 @@ test('Kurven folgen der Spur, Wachstum hält das Ende und der Abwurf trennt gena
   const growth=cablePose({...p,body:[...p.body,20]},prev,20,.75)
   assert.deepEqual(growth.points.at(-1),[22,66])
   assert.equal(growth.released,undefined)
-  const drop=cablePose({...p,body:p.body.slice(0,4)},{...prev,warn:true},20,.5)
-  assert.equal(drop.released,23)
-  assert.deepEqual(drop.points.at(-1),[4*44,66])
   const spawn=cablePose(p,{...prev,body:[]},20,.1)
   assert.deepEqual(spawn.points[0],[6.5*44,2.5*44])
 })
@@ -76,12 +73,94 @@ function board(lines){
   for(const [i,[dir,...body]] of lines.entries())Object.assign(s.players[i],{dir,body})
   return s
 }
+test('Offene Ränder verbinden alle vier Seiten und prüfen Zusammenstöße am Ziel',()=>{
+  const s=board([[0,39,38,37,36],[0,85,84,83,82]])
+  for(const [a,d,b] of [[39,0,20],[20,2,39],[3,3,203],[203,1,3]]){
+    s.options.wrap=false
+    assert.equal(move(s,a,d),-1)
+    s.options.wrap=true
+    assert.equal(move(s,a,d),b)
+  }
+  step(s)
+  assert.deepEqual(s.players[0].body,[20,39,38,37])
+  const hit=board([[0,39,38,37,36],[2,21,22,23,24]])
+  hit.options.wrap=true
+  step(hit)
+  assert.ok(hit.players.every(p=>p.crashes===1))
+})
+test('Tunnel verbinden beide Richtungen, Gegenverkehr und besetzte Öffnungen kollidieren',()=>{
+  const s=board([[0,43,42,41,40],[0,85,84,83,82]])
+  s.portals=[44,155]
+  assert.equal(move(s,156,2),44)
+  step(s)
+  assert.deepEqual(s.players[0].body,[155,43,42,41])
+  step(s)
+  assert.equal(s.players[0].body[0],156)
+  const opposing=board([[0,43,42,41,40],[2,156,157,158,159]])
+  opposing.portals=[44,155]
+  step(opposing)
+  assert.ok(opposing.players.every(p=>p.crashes===1))
+  for(const c of [44,155]){
+    const blocked=board([[0,43,42,41,40],[1,c,c-20,c-40,c-39]])
+    blocked.portals=[44,155]
+    assert.ok(forecast(blocked).opens[155]>1)
+    step(blocked)
+    assert.equal(blocked.players[0].crashes,1)
+  }
+})
+test('Kabel bleiben an Rändern und Tunnelöffnungen in getrennten Abschnitten',()=>{
+  for(const [body,portals] of [[[20,39,38,37],[]],[[155,43,42,41],[44,155]]]){
+    let p={id:1,body,dir:0}
+    for(let i=0;i<4;i++){
+      const prev={id:1,dir:0,body:[...p.body.slice(1),body[1]-3+i]}
+      for(const t of [0,.25,.5,.75,1]){
+        const pose=cablePose(p,prev,20,t,portals)
+        assert.ok(Number.isFinite(pose.headAngle)&&Number.isFinite(pose.tailAngle))
+        for(const run of pose.runs)for(let k=1;k<run.length;k++){
+          assert.ok(Math.hypot(run[k][0]-run[k-1][0],run[k][1]-run[k-1][1])<=44)
+        }
+      }
+      p={...p,body:[p.body[0]+1,...p.body.slice(0,3)]}
+    }
+  }
+})
+test('Hindernisse sperren die Fahrt und die Suche der Bots',()=>{
+  const s=board([[0,43,42,41,40],[0,85,84,83,82]])
+  s.blocks=[44,86]
+  s.players[1].botLevel=2
+  step(s)
+  assert.equal(s.players[0].crashes,1)
+  assert.ok([65,105].includes(s.players[1].body[0]))
+})
+test('Acht Spielfeldvarianten halten Startbahnen, Fundstücke und Wiedereinstiege frei',()=>{
+  for(let n=2;n<=12;n++)for(let flags=0;flags<8;flags++){
+    const options={wrap:!!(flags&1),tunnels:!!(flags&2),obstacles:!!(flags&4),duration:60}
+    const roster=humans.slice(0,n).map((p,i)=>({...p,botLevel:i%3}))
+    const s=createRound(roster,options,random(100*n+flags))
+    assert.equal(s.portals.length,options.tunnels?2:0)
+    assert.equal(s.blocks.length>0,options.obstacles)
+    const reserved=[...s.portals,...s.blocks]
+    assert.equal(new Set(reserved).size,reserved.length)
+    for(const p of s.players){
+      assert.ok(p.body.every(c=>!reserved.includes(c)))
+      for(let j=1;j<=5;j++)assert.ok(!reserved.includes(p.body[0]+(p.dir===0?j:-j)))
+    }
+    while(!s.finished){
+      advance(s,Math.min(s.nextMove,s.end))
+      assert.ok(reserved.every(c=>!s.food.has(c)))
+      const cells=s.players.flatMap(p=>p.body)
+      assert.ok(s.blocks.every(c=>!cells.includes(c)))
+      assert.equal(cells.length,new Set(cells).size)
+      for(const p of s.players)if(p.spawn)assert.ok(p.spawn.area.every(c=>!reserved.includes(c)))
+    }
+  }
+})
 test('Zwei Köpfe am Chip, dritter folgt wachsendem Schwanz, beide Reihenfolgen',()=>{
   for(const growth of [true,false])for(const reverse of [true,false]){
     const s=board([[0,23,22,21,20],[2,25,26,27,28],[3,84,104,103,102],[0,67,66,65,64]])
     const [a,b,c,d]=s.players
-    s.food.set(24,12000)
-    if(growth)s.food.set(68,12000)
+    s.food.set(24,{value:1,until:12000})
+    if(growth)s.food.set(68,{value:1,until:12000})
     if(reverse)s.players.reverse()
     for(const p of s.players)input(s,p,{type:'turn',dir:p.dir,tick:0,seq:1})
     step(s)
@@ -103,7 +182,7 @@ test('Platztausch, Selbstkollision, eigene Schwanzlücke, Wand und Schnitt',()=>
   assert.equal(s.players[1].gaps,1)
   const hit=board([[0,24,23,22,21],[3,44,64,84,104],[2,40,41,42,43]])
   step(hit)
-  assert.equal(hit.players[0].points,3)
+  assert.equal(hit.players[0].points,4)
   assert.equal(hit.players[1].crashes,1)
   assert.equal(hit.players[2].crashes,1)
 })
@@ -119,85 +198,99 @@ test('Zwei geplante Kurven, Eingabereihenfolge, verspätete Nachrichten',()=>{
   step(s);assert.equal(input(s,p,{seq:3,tick:0,dir:3}),false)
   assert.equal(input(s,p,{seq:4,tick:9,dir:3}),false)
 })
-test('Abwurf nach einem Warnschritt, Gegner wächst, Sperre und Mindestlänge',()=>{
-  const s=board([[0,49,48,47,46,45,44,43],[3,85,105,125,145]])
-  const [a,b]=s.players
-  assert.ok(input(s,a,{type:'drop',seq:1,tick:0}))
-  assert.equal(canDrop(s,b),false)
-  step(s)
-  assert.equal(a.warn,true)
-  assert.equal(s.scraps.size,0)
-  step(s)
-  assert.equal(a.body.length,4)
-  assert.equal(b.body.length,5)
-  assert.equal(s.scraps.size,2)
-  assert.equal(b.fed,false)
-  assert.equal(a.cool,10000)
-  a.body.push(47,46,45)
-  assert.equal(canDrop(s,a),false)
-  s.time=10000
-  assert.equal(canDrop(s,a),true)
-  s.options.drop=false
-  assert.equal(canDrop(s,a),false)
+test('Nur die drei Spielmodi bestimmen die Reihenfolge, auch bei gleicher Summe',()=>{
+  const s=board([[0,25,24,23,22,21],[0,65,64,63,62],[0,84,83,82,81]])
+  const [a,b,c]=s.players
+  a.collected=5
+  b.collected=6
+  c.collected=4
+  b.crashes=2
+  c.dnf=true
+  assert.deepEqual(modes,['length','collected','combined'])
+  assert.deepEqual(rank(s.players,'length'),[[a.id],[b.id]])
+  assert.deepEqual(rank(s.players,'collected'),[[b.id],[a.id]])
+  assert.deepEqual(rank(s.players,'combined'),[[a.id,b.id]])
+  assert.equal(c.rank,null)
+  assert.equal(a.points,10)
+  assert.throws(()=>createRound(humans,{mode:'other'}),RangeError)
+  assert.equal(input(s,a,{type:'drop',seq:1,tick:0}),false)
 })
-test('Nur die letzten drei gefahrenen Felder geben Schnittpunkte, keine frisch platzierten Glieder',()=>{
-  for(const [age,index,points] of [[4,2,3],[4,3,0],[0,2,0],[0,0,3]]){
-    const s=board([[0,25,24,23,22,21],[3,45-index,65-index,85-index,105-index]])
-    s.tick=10
-    s.players[0].bornTick=s.tick-age
-    step(s)
-    assert.equal(s.players[1].crashes,1)
-    assert.equal(s.players[0].points,points)
-  }
-})
-test('Alle Zeitvorgaben werten gleich lange Abschnitte bis zur letzten Millisekunde',()=>{
-  for(const [duration,windows] of [[60,3],[90,5],[120,6],[180,9]]){
-    const s=createRound(humans.slice(0,2),{duration},random(42))
-    s.nextMove=s.end+1
-    for(let i=1;i<=windows;i++){
-      const t=i*s.end/windows
-      advance(s,t-1)
-      assert.equal(s.players[0].points,i-1)
-      s.players[0].fed=true
-      advance(s,t)
-      assert.equal(s.players[0].points,i)
-      assert.equal(s.finished,i===windows)
-    }
-  }
-})
-test('Bot plant den Warnschritt vor der Sackgasse und nutzt das geöffnete Feld',()=>{
-  for(const drop of [true,false]){
-    const s=board([[2,1,2,22,42,41,21,20,40,60,80],[0,144,143,142,141]])
+test('Alle drei Fundstücke zählen sofort, auch direkt vor Rundenende',()=>{
+  for(const mode of modes)for(const value of [1,2,3]){
+    const s=board([[0,44,43,42,41],[2,96,97,98,99]])
     const p=s.players[0]
-    s.options.drop=drop
-    p.botLevel=1
-    step(s)
-    assert.equal(p.body[0],0)
-    assert.equal(p.warn,drop)
-    assert.equal(forecast(s).opens[20],drop?0:3)
-    step(s)
-    assert.equal(p.drops,Number(drop))
-    if(drop)assert.equal(p.body[0],20)
-    else assert.equal(p.crashes,1)
+    s.options.mode=mode
+    s.food.set(45,{value,until:12000})
+    s.end=s.nextMove
+    advance(s,s.end)
+    assert.equal(p.collected,value)
+    assert.equal(p.length,4+value)
+    assert.equal(p.points,({length:4+value,collected:value,combined:4+2*value})[mode])
+    assert.equal(s.events[0].amount,value)
+    assert.equal(s.finished,true)
   }
 })
-test('Bei Maximallänge blockiert ein erreichbarer Chip das Schwanzfeld nicht mehr',()=>{
-  const s=board([[0,38,...Array.from({length:18},(_,i)=>37-i),0,1,2,3,4],[0,144,143,142,141]])
-  s.food.set(39,12000)
-  assert.equal(forecast(s).opens[4],1)
-  step(s)
-  assert.equal(s.players[0].body.length,24)
-  assert.ok(!s.players[0].body.includes(4))
-})
-test('Bot wirft bei bereits versperrtem ersten Schritt kein Kabel ab',()=>{
-  const s=board([[2,0,1,2,22,21,20,40,60,80],[0,144,143,142,141]])
+test('Mehrere Fundstücke verlängern das Kabel ohne Lücke und ohne doppelte Gutschrift',()=>{
+  const s=board([[0,44,43,42,41],[2,96,97,98,99]])
   const p=s.players[0]
-  p.botLevel=2
-  assert.ok(canDrop(s,p))
+  s.food.set(45,{value:3,until:12000})
+  s.food.set(46,{value:2,until:12000})
+  for(let i=1;i<=5;i++){
+    step(s)
+    assert.equal(p.body.length,4+i)
+    assert.equal(p.body.at(-1),41)
+    assert.equal(p.collected,i===1?3:5)
+    assert.equal(p.length,4+p.collected)
+  }
   step(s)
-  assert.equal(p.crashes,1)
-  assert.equal(p.drops,0)
-  assert.equal(p.warn,false)
+  assert.equal(p.body.at(-1),42)
+  assert.equal(p.length,9)
+})
+test('Crash löscht nur die aktive Länge, Wiedereinstieg gibt keine Sammelglieder',()=>{
+  for(const mode of modes){
+    const s=board([[0,38,37,36,35],[0,144,143,142,141]])
+    const p=s.players[0]
+    s.options.mode=mode
+    s.food.set(39,{value:3,until:12000})
+    step(s)
+    step(s)
+    assert.equal(p.length,0)
+    assert.equal(p.collected,3)
+    assert.equal(p.points,mode==='length'?0:3)
+    s.time=p.back
+    step(s)
+    s.time=p.back
+    step(s)
+    assert.equal(p.length,4)
+    assert.equal(p.collected,3)
+    assert.equal(p.points,({length:4,collected:3,combined:7})[mode])
+  }
+})
+test('Wachstum über 24 Glieder hält das Schwanzfeld auch für die KI besetzt',()=>{
+  const s=board([[0,38,...Array.from({length:18},(_,i)=>37-i),0,1,2,3,4],[0,144,143,142,141]])
+  s.food.set(39,{value:1,until:12000})
+  assert.equal(forecast(s).opens[4],2)
+  step(s)
+  assert.equal(s.players[0].body.length,25)
+  assert.ok(s.players[0].body.includes(4))
+})
+test('Überfälliger Wiedereinstieg nutzt bei Platzmangel eine Bahn mit einem freien Seitenausgang',()=>{
+  const s=board([[0],[2,199,198,197,196]])
+  const p=s.players[0],free=new Set([41,42,43,44,45,46,47,64])
+  for(let i=0;i<s.w*s.h;i++)if(!free.has(i))s.food.set(i,{value:1,until:12000})
+  p.back=2000
+  s.time=p.back
+  respawns(s)
+  assert.equal(p.spawn,null)
+  s.time+=800
+  respawns(s)
+  assert.ok(p.spawn.compact)
+  const preview=p.spawn.body
+  assert.equal(preview[0],44)
+  assert.deepEqual(new Set(p.spawn.area),free)
+  s.time=p.back
+  respawns(s)
+  assert.deepEqual(p.body,preview)
 })
 test('Ein entgegenkommender Kopf vor der Einflugbahn erzwingt eine neue Platzsuche',()=>{
   const s=board([[0],[2,56,57,58,59]])
@@ -221,25 +314,20 @@ test('Wiedereinstieg prüft auch den Abstand zum Kabelende unmittelbar vor der R
   assert.equal(p.body.length,4)
   assert.equal(p.bornTick,s.tick)
 })
-test('Aktiver Chip nur einmal, Gleichstände und DNF',()=>{
-  const s=board([[0,44,43,42,41],[2,96,97,98,99]])
-  s.players[0].fed=true
-  s.nextMove=130000
-  advance(s,120000)
-  assert.equal(s.players[0].points,1)
-  assert.equal(s.players[1].points,0)
-  const rows=humans.slice(0,5).map((p,i)=>({...p,points:9,crashes:i===3?1:0,record:i===2?5:6,dnf:i===4}))
-  const places=rank(rows)
-  assert.deepEqual(places[0],['person-0','person-1'])
-  assert.equal(places[1],undefined)
-  assert.deepEqual(places[2],['person-2'])
-  assert.equal(rows[3].rank,4)
-  assert.equal(rows[4].rank,null)
+test('Kein Zeitbonus bei einer der vier Rundendauern',()=>{
+  for(const duration of [60,90,120,180]){
+    const s=createRound(humans.slice(0,2),{duration,mode:'collected'},random(42))
+    s.nextMove=s.end+1
+    advance(s,s.end-1)
+    assert.equal(s.finished,false)
+    advance(s,s.end)
+    assert.ok(s.finished&&s.players.every(p=>p.points===0))
+  }
 })
 test('2–12 Plätze, Startkorridore, reproduzierbare vollständige Runden und keine Überlappungen',()=>{
-  for(let n=2;n<=12;n++){
+  for(const mode of modes)for(let n=2;n<=12;n++){
     const roster=humans.slice(0,n).map((p,i)=>({...p,botLevel:i%3}))
-    const a=createRound(roster,{},random(n)),b=createRound(roster,{},random(n))
+    const a=createRound(roster,{mode},random(n)),b=createRound(roster,{mode},random(n))
     const blocked=new Set(a.players.flatMap(p=>p.body))
     for(const p of a.players){
       let c=p.body[0]
@@ -253,12 +341,15 @@ test('2–12 Plätze, Startkorridore, reproduzierbare vollständige Runden und k
       const cells=a.players.flatMap(p=>p.body)
       assert.equal(cells.length,new Set(cells).size)
       assert.ok(cells.every(c=>c>=0&&c<a.w*a.h&&!a.food.has(c)))
-      assert.ok(a.players.every(p=>p.body.length<=24&&p.queue.length<=2))
+      assert.ok(a.players.every(p=>p.length===p.body.length+p.pending&&p.queue.length<=2))
     }
     advance(b,120000)
     assert.deepEqual(a.players,b.players)
     assert.ok(a.finished&&a.players.every(p=>p.rank>0))
-    assert.equal(a.nextScore,140000)
+    for(const p of a.players){
+      assert.equal(p.points,({length:p.length,collected:p.collected,combined:p.collected+p.length})[mode])
+      assert.equal(p.rank,1+a.players.filter(q=>q.points>p.points).length)
+    }
   }
 })
 class Wire extends EventEmitter{
@@ -277,17 +368,23 @@ test('12 Menschen, Wiederverbindung, keine fremden Starts, Ergebnis genau einmal
     const [h,g]=wires
     g.command('start',{serial:0})
     assert.equal(room.status().phase,'lobby')
-    h.command('config',{duration:90})
-    assert.equal(g.state.scorePeriod,18000)
-    h.command('config',{duration:60,speed:2,drop:false})
-    assert.equal(g.state.scorePeriod,20000)
+    g.command('config',{mode:'combined',wrap:true})
+    assert.equal(g.state.options.mode,'length')
+    assert.equal(g.state.options.wrap,false)
+    h.command('config',{duration:60,speed:2,mode:'collected',wrap:true,tunnels:true,obstacles:true})
+    h.command('config',{mode:'other',wrap:'false',tunnels:0})
+    assert.equal(g.state.options.mode,'collected')
     h.command('start',{serial:0})
+    h.command('config',{mode:'combined',wrap:false,tunnels:false,obstacles:false})
     assert.equal(h.state.end,60000)
-    assert.equal(h.state.options.drop,false)
+    assert.equal(h.state.options.mode,'collected')
     assert.ok(h.state.players.every(p=>p.rank===1))
     const replacement=new Wire()
     g.close()
     room.connect(replacement,humans[1])
+    assert.ok(replacement.state.options.wrap&&replacement.state.portals.length===2&&replacement.state.blocks.length)
+    assert.deepEqual(replacement.state.portals,h.state.portals)
+    assert.deepEqual(replacement.state.blocks,h.state.blocks)
     replacement.command('turn',{seq:1,dir:1,tick:0,round:0})
     assert.equal(replacement.ack,undefined)
     replacement.command('turn',{seq:1,dir:1,tick:0,round:1})

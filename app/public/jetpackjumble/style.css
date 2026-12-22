@@ -20,7 +20,7 @@ p{line-height:1.38;margin:.65em 0;font-weight:500}
 .tip{font-size:15px;color:#d4eeee}
 #bind{display:flex;justify-content:center;gap:8px}
 .seats{display:flex;flex-direction:column;gap:14px;background:#101b2af5;border-left:1px solid #ba915547}
-.line,.person,.rank{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.line,.person{display:flex;align-items:center;justify-content:space-between;gap:9px}
 .person{padding:6px 9px;border-radius:9px;background:#243047;min-height:42px}
 .person.me{background:#164541}
 .person strong,.rank b,#follow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
@@ -37,20 +37,40 @@ dialog form{justify-content:space-between}
 input[type=checkbox]{width:19px;height:19px}
 
 #play,#surface{position:absolute;inset:0;touch-action:none;user-select:none;background:#070e1f}
-#surface{display:grid;place-items:center;top:42px}
-#race{display:block;width:min(100vw,calc((100dvh - 42px)*16/9));height:auto}
+/* Leave the shell's chat tab and unread badge outside the distance column. */
+#surface{--rail:clamp(222px,18vw,315px);--dock:calc(48px + env(safe-area-inset-right));
+  --track:min(100vw - var(--rail) - var(--dock),(100dvh - 42px)*16/9);
+  display:flex;align-items:center;justify-content:center;top:42px;padding-right:var(--dock)}
+#race{display:block;width:var(--track);height:auto}
 body.running header{top:4px;right:5px}
 #compact{position:absolute;top:4px;left:5px;min-height:34px;font-size:14px}
 .board,#notice,#watch{position:absolute;z-index:5;background:#0d192ff7;border:1px solid #48668e;border-radius:12px;padding:12px;font-size:16px}
-.board{display:none;left:6px;top:42px;width:min(315px,98vw);max-height:calc(100% - 48px);overflow:auto}
-.board.open{display:block}
-.rank{padding:5px;gap:7px;border-radius:5px}
-.rank.me{color:var(--honey);background:#243450}
+.rail{width:var(--rail);padding:0 7px;max-height:100%}
+.board{position:static;background:var(--lc-panel);padding:7px;box-shadow:var(--lc-shadow);font-variant-numeric:tabular-nums}
+.board .line{height:34px;padding:0 6px 6px;font:800 19px var(--lc-display);text-transform:uppercase;letter-spacing:.04em}
+.board .line span{font-size:14px;color:var(--sub)}
+.board:not(.open) :is(#closeRanks,#jobs),.board.open .line span{display:none}
+.board.open{position:absolute;top:0;right:var(--dock);width:min(320px,100vw - var(--dock));max-height:100%;overflow:auto;touch-action:pan-y}
+#closeRanks{padding:0 9px}
+#jobs{margin:0 6px 8px;padding:6px 0;border-block:1px solid #34517c;white-space:pre-line;line-height:1.4;color:var(--aqua)}
+#ranking{display:grid;gap:3px}
+.rank{display:grid;grid-template-columns:22px 32px minmax(0,1fr) auto;grid-template-rows:1fr .8fr;align-items:center;
+  column-gap:5px;height:clamp(39px,(var(--track)*9/16 - 83px)/12,59px);padding:3px 7px 3px 3px;
+  border:1px solid transparent;border-radius:7px;background:#0c162b;font-size:clamp(14px,1.1vw,18px);line-height:1}
+.rank i,.rank .pilot{grid-row:1/3}
+.rank i{font:800 1.15em var(--lc-display);color:#bfcee6;text-align:center}
+.rank.leader i,.rank.leader small{color:var(--gold)}
+.rank.leader{background:linear-gradient(100deg,#4b361e,#201f29)}
+.rank.me{border-color:var(--mint);background:linear-gradient(100deg,#144944,#123046)}
+.rank.me b{color:var(--mint)}
+.rank.out{opacity:.6}
+.rank strong,.rank small{text-align:right;white-space:nowrap}
+.rank strong{font-family:var(--lc-display);font-size:1.08em}
+.rank small{color:var(--sub);font-weight:600;font-size:.81em}
+.rank span:not(.pilot){height:4px;border-radius:2px;background:linear-gradient(90deg,var(--pilot) var(--extent,0%),#304361 var(--extent,0%))}
 .rank.selectable{cursor:pointer}
 .rank.selectable:hover{outline:1px solid white}
-.rank i{font-style:normal;width:18px}
-.rank em,.person em{font-family:'Segoe UI Symbol';font-style:normal}
-#jobs{margin-top:8px;padding-top:8px;border-top:1px solid #34517c;white-space:pre-line;line-height:1.55;color:var(--aqua)}
+.person em{font-family:'Segoe UI Symbol';font-style:normal}
 #watch,#notice{left:50%;transform:translateX(-50%);text-align:center;max-width:90%}
 #watch{top:0;display:flex;align-items:center;padding:1px;gap:8px;max-width:42%}
 #notice{position:fixed;top:15%}
@@ -58,11 +78,31 @@ body.running header{top:4px;right:5px}
 #guide{max-height:86dvh;overflow:auto}
 #guide p{line-height:1.5}
 .pilot{flex:0 0 32px;height:32px;background:url(sprites.png) no-repeat;background-size:128px auto}
-@media(pointer:coarse) and (min-aspect-ratio:2/1),(orientation:portrait){
- #touch{display:flex;position:absolute;top:50%;width:100%;padding:0 6px;justify-content:space-between}
+@media(max-width:1100px),(max-height:610px),(max-aspect-ratio:1/1){
+ #surface{--rail:clamp(148px,21vw,205px)}
+ .rail{padding:0 3px}
+ .board:not(.open){padding:3px;border-radius:7px}
+ .board:not(.open) .line{height:22px;font-size:14px;padding:0 3px 3px}
+ .board:not(.open) .line span{font-size:11px}
+ .board:not(.open) #ranking{gap:1px}
+ .board:not(.open) .rank{grid-template-columns:16px minmax(0,1fr) auto;grid-template-rows:1fr;
+   height:clamp(14px,(100dvh - 84px)/12,32px);padding:0 4px 0 0;column-gap:4px;border-radius:4px;
+   font-size:clamp(11px,1.65vw,14px);border-left:3px solid var(--pilot)}
+ .board:not(.open) .rank i{grid-row:auto;font-size:1em}
+ .board:not(.open) .rank :is(span,small){display:none}
+ .board:not(.open) .rank.me{border-color:var(--mint)}
+}
+@media(max-aspect-ratio:1/1){
+ #surface{flex-direction:column;justify-content:flex-start;gap:8px;padding-right:0}
+ #race{width:100vw}
+ .rail{width:100%;padding:0 var(--dock) 0 6px;min-height:0}
+ .board:not(.open) #ranking{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+ .board:not(.open) .rank{height:clamp(16px,(100dvh - 56.25vw - 98px)/6,40px);font-size:clamp(12px,3.5vw,16px)}
+}
+@media(max-aspect-ratio:2/3) and (min-height:600px){
+ #touch{display:flex;position:absolute;width:100%;bottom:2%;padding:0 15%;justify-content:space-between}
  #touch span{padding:9px;border-radius:50%;background:#133259;border:1px solid #76f3ec;color:var(--aqua)}
 }
-@media(orientation:portrait){#touch{top:75%;padding:0 15%}#touch span{padding:22px}}
 @media(max-width:700px){
  .shell{grid-template-columns:1fr}
  #setup{padding:45px 8px 10px}
@@ -74,7 +114,8 @@ body.running header{top:4px;right:5px}
  .seats{gap:9px}
  #roster{max-height:180px}
  header button,#compact{padding:4px;font-size:12px}
- #watch{top:auto;bottom:15%;max-width:88%}
+ #watch{max-width:calc(100% - 190px);left:calc(50% - 30px);gap:2px;font-size:13px}
+ #watch button{padding:6px}
 }
 @media(max-height:540px){
  #setup{padding:43px 8px 6px}

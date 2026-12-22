@@ -1,6 +1,6 @@
 // Reproduce the comparison in docs/Castle-Carnage-Enfos.md with a fixed series of talent draws.
 import {Battle} from '../app/games/castle/battle.mjs'
-import {defaults,mapFor,distance,settings} from '../app/public/castle/rules.js'
+import {defaults,mapFor,distance} from '../app/public/castle/rules.js'
 import {standings} from '../app/public/castle/results.js'
 
 function play(layout,botLevel,seed,duel=false){
@@ -25,9 +25,9 @@ function play(layout,botLevel,seed,duel=false){
  return {seconds:battle.tick/10,wave:battle.wave,hp:t.hp,kills:t.kills,peak,
   towers:t.heroes.reduce((n,h)=>n+h.record.towerKills,0),deaths:t.heroes.reduce((n,h)=>n+h.deaths,0)}
 }
-for(const layout of process.argv.includes('--duels-only')?[]:settings.layout[1].keys()){
+for(const layout of process.argv.includes('--duels-only')?[]:[defaults.layout]){
  const paths=mapFor(layout).paths.map(line=>Math.round(line.slice(1).reduce((n,p,i)=>n+distance(line[i],p),0)))
- console.log(settings.layout[1][layout],paths)
+ console.log('Felsenpass',paths)
  for(const botLevel of process.argv.includes('--medium')?[1]:[0,1,2]){
   const runs=Array.from({length:10},(_,i)=>play(layout,botLevel,i+1))
   const mean=key=>runs.reduce((n,r)=>n+r[key],0)/runs.length
@@ -36,5 +36,5 @@ for(const layout of process.argv.includes('--duels-only')?[]:settings.layout[1].
    towerPercent:Math.round(100*mean('towers')/mean('kills'))})
  }
 }
-const duels=Array.from({length:10},(_,i)=>play(2,1,i+1,true))
+const duels=Array.from({length:10},(_,i)=>play(defaults.layout,1,i+1,true))
 console.table(duels)

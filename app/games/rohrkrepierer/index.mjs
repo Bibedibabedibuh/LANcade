@@ -32,8 +32,8 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     const players=game?game.players.map(({damage,hit,think,moveUntil,want,goal,regen,last,profileColor,...p})=>p):lineup()
     const state={phase:status().phase,round,session,hostId:host.id,players,settings,report:show.snapshot()}
     if(game){
-      const {tick,end,wind,change,nextWind,rev,foam,shots,packs,zones,events,L}=game
-      Object.assign(state,{tick,end,wind,change,nextWind,rev,foam,shots,packs,zones,events,L,base:version,changes,columns:full?game.columns:undefined})
+      const {tick,end,wind,change,nextWind,rev,foam,shots,packs,zones,squads,events,L}=game
+      Object.assign(state,{tick,end,wind,change,nextWind,rev,foam,shots,packs,zones,squads,events,L,base:version,changes,columns:full?game.columns:undefined})
       if(full)fullAt=tick
       version=rev
     }

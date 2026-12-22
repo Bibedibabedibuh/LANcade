@@ -4,19 +4,20 @@ export const MODES={
   classic:{name:'Klassisch',info:'3 Treffer pro Runde. Nur rote Scheiben.'},
   arcade:{name:'Arcade',info:'5 Punkte. Positive Power-ups und besondere Scheiben ohne Sabotage.'},
   chaos:{name:'Chaos',info:'5 Punkte. Alle Power-ups, Sabotage und besondere Scheiben.'},
-  escalation:{name:'Eskalation',info:'5 Punkte. Doppelte Frequenz und länger anhaltende Effekte.'},
+  escalation:{name:'Eskalation',info:'5 Punkte. Extras erscheinen doppelt so oft.'},
   custom:{name:'Benutzerdefiniert',info:'Punkte und Extras selbst festlegen.'}
 }
 export const BUFFS=['eagle','magnet','wall']
 export const ATTACKS=['smoke','flash','sway']
 export const SPECIALS=['gold','skull','mystery','jackpot','bonus']
+export const EFFECT_MS=10000
 export const ITEMS={
-  eagle:{name:'Adlerauge',symbol:'◎',color:'#64ffc7',ms:6500,info:'Die rote Scheibe wird für dich 30 % größer.'},
-  magnet:{name:'Aim Bot',symbol:'⊕',color:'#62dcff',ms:5500,info:'Dein Fadenkreuz wird in der Nähe der roten Scheibe sanft angezogen.'},
-  wall:{name:'Wallhack',symbol:'◈',color:'#b8ff65',ms:7500,info:'Du siehst die Kontur 0,5 Sekunden vor dem Erscheinen.'},
-  smoke:{name:'Rauchgranate',symbol:'☁',color:'#c6d6ed',ms:3000,info:'Rauch trübt die Sicht der Gegner.'},
-  flash:{name:'Blendgranate',symbol:'☀',color:'#fff8af',ms:1550,info:'Helles Licht blendet die Gegner kurz.'},
-  sway:{name:'Promillemodus',symbol:'≈',color:'#ff958a',ms:4000,info:'Die Gegner zielen mit schwankendem Fadenkreuz.'},
+  eagle:{name:'Adlerauge',symbol:'◎',color:'#64ffc7',ms:EFFECT_MS,info:'Die rote Scheibe wird für dich 30 % größer.'},
+  magnet:{name:'Aim Bot',symbol:'⊕',color:'#62dcff',ms:EFFECT_MS,info:'Dein Fadenkreuz wird in der Nähe der roten Scheibe sanft angezogen.'},
+  wall:{name:'Wallhack',symbol:'◈',color:'#b8ff65',ms:EFFECT_MS,info:'Du siehst die Kontur 0,5 Sekunden vor dem Erscheinen.'},
+  smoke:{name:'Rauchgranate',symbol:'☁',color:'#c6d6ed',ms:EFFECT_MS,info:'Rauch trübt die Sicht der Gegner.'},
+  flash:{name:'Blendgranate',symbol:'☀',color:'#fff8af',ms:EFFECT_MS,info:'Ein heller Lichtschleier klingt langsam ab.'},
+  sway:{name:'Promillemodus',symbol:'≈',color:'#ff958a',ms:EFFECT_MS,info:'Die Gegner zielen mit schwankendem Fadenkreuz.'},
   gold:{name:'Gold',symbol:'+2',color:'#ffcb31',points:2,info:'Ein Treffer bringt dir zwei Punkte.'},
   skull:{name:'Totenkopf',symbol:'☠',color:'#ff7588',points:-1,info:'Nicht schießen! Ein Treffer kostet dich einen Punkt.'},
   mystery:{name:'Mystery',symbol:'?',color:'#d692ff',info:'Du bekommst zufällig einen Vorteil oder einen Nachteil.'},
@@ -48,12 +49,25 @@ export function description(kind,mode,custom){
   }
   return ITEMS[kind].info
 }
+// A contribution stays with the side that earned it, even after a disconnect.
+export function teamScores(players){
+  return ['ct','t'].map(side=>{
+    const team={id:side,side,name:'Team '+side.toUpperCase(),score:0,kills:0}
+    for(const p of players)if(p.side===side){
+      team.score+=p.score
+      team.kills+=p.kills
+    }
+    return team
+  })
+}
 export function effect(p,kind,now){
-  const e=BUFFS.includes(kind)?p?.buff:p?.debuff
+  const e=BUFFS.includes(kind)
+    ?(p?.buff?.kind===kind?p.buff:p?.otherBuffs?.find(b=>b.kind===kind))
+    :p?.debuff
   return e?.kind===kind&&now>=e.start&&now<e.until
 }
 export function sizeOf(t,p,now){
-  if(t?.kind)return t.kind==='jackpot'?.68:1.04
+  if(t?.kind)return t.kind==='jackpot'?.68:1
   return effect(p,'eagle',now)?1.3:1
 }
 export function contains(t,point,scale){

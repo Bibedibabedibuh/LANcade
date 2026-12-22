@@ -93,19 +93,44 @@ function drawers(c,w,h){
     rect(c,w/2-14,y+11,28,2,'#e7eae9')
   }
 }
-export function office({wall,block,horizontal}){
-  wall(glass,0,26,34,12.5)
-  wall(reception,0,24,12,12)
-  wall(desk,0,20,11,2.7)
-  wall(screens,0,20.5,10,1.8,2.7)
+export function office({wall,block,horizontal,stage}){
+  if(stage===3){
+    // Gallery with two floors of windows and a distant skybridge.
+    for(const level of [0,6])wall(glass,0,27,42,6,level)
+    wall(wood,0,26.8,42,.65,5.8)
+    for(const x of [-12,-4,4,12])block(wood,wood,null,x,25,1.3,12,3)
+    for(const x of [-8,8]){
+      wall(desk,x,21,7,1.6)
+      wall(screens,x,21.1,6,1.2,1.6)
+    }
+  }else if(stage===2){
+    wall(glass,0,27,38,12)
+    wall(reception,-9,24,10,11)
+    for(const x of [-7,6]){
+      wall(desk,x,20,10,2.2)
+      wall(screens,x,20.5,9,1.5,2.2)
+    }
+  }else{
+    wall(glass,0,26,34,12.5)
+    wall(reception,0,24,12,12)
+    wall(desk,0,20,11,2.7)
+    wall(screens,0,20.5,10,1.8,2.7)
+  }
   horizontal(ceiling,32,34,12,0,9)
   for(const dir of [-1,1]){
     wall(glass,dir*14.6,7,28,12,-.01,-90*dir)
-    block(wood,wood,null,dir*8.2,22,2.4,12,4)
-    wall(plant,dir*6.4,20,3.8,5.5)
-    block(drawers,desk,wood,dir*10,10,3.2,3.1,3.6,0,true)
-    wall(plant,dir*8.3,9.3,3.6,4.7,0,0,1,true)
-    block(wood,desk,wood,dir*12.7,14,2.8,6,3)
+    if(stage===1){
+      block(wood,wood,null,dir*8.2,22,2.4,12,4)
+      wall(plant,dir*6.4,20,3.8,5.5)
+    }else{
+      wall(plant,dir*(stage===2?2:11),20,2.7,4.5)
+      for(const z of (stage===2?[21]:[19,34,55,80])){
+        block(wood,wood,null,dir*(z*.75+2),z,2.4,14,2.4,0,true)
+      }
+    }
+    block(drawers,desk,wood,dir*10.7,10,3.2,3.1,3.6,0,true)
+    wall(plant,dir*9.1,9.3,3.6,4.7,0,0,1,true)
+    block(wood,desk,wood,dir*13.3,14,2.8,6,3)
   }
   return (c,w,h)=>{
     wash(c,w,h,'#8ca8ba','#384e66')

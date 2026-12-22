@@ -6,4 +6,7 @@ Start-hier.txt text eol=crlf
 *.jpg binary
 *.png binary
 *.webp binary
+*.ogg binary
+*.wav binary
+*.kart95 binary
 app/node_modules/ws/** linguist-vendored

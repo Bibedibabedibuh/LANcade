@@ -1,20 +1,27 @@
 import { Presentation, honors } from '../../presentation.mjs'
-import { controls, idle, HZ, chips } from '../../public/jumpprix/course.js'
+import { controls, idle, HZ, courseFor } from '../../public/jumpprix/course.js'
 import { race, result, tick, live } from './race.mjs'
 
-const chipPositions=chips.map(a=>a.x)
+import {validTrack} from '../../public/jumpprix/tracks.js'
 const online=c=>c.ws?.readyState===1
 const profile=({id,name,avatar,profileColor})=>({id,name,avatar,profileColor})
 const valid=l=>Number.isInteger(l)&&l>=0&&l<=2
 export function createGame({host,session=false,onChange,beforeStart,onStart,onResult,broadcastView,clock=()=>performance.now()}){
   const seats=new Map([[host.id,profile(host)]]),bots=[],report=new Presentation(session)
-  let state,closed=false,epoch=0,round=0
+  let state,closed=false,epoch=0,round=0,track='cloud'
   const running=()=>state?.phase==='race'
   const find=id=>state?.players.find(p=>p.id===id)
   function lineup(){
     const humans=[...seats.values()].filter(online).map(c=>({...profile(c),online:true}))
     const free=Array.from({length:12},(_,i)=>i).filter(i=>!humans.some(p=>p.avatar===i))
-    return humans.concat(bots.slice(0,12-humans.length).map((b,i)=>({...b,avatar:free[i],online:true})))
+    const team=humans.concat(bots.slice(0,12-humans.length).map((b,i)=>({...b,avatar:free[i],online:true})))
+    const used=new Set([...seats.values()].map(p=>p.choice).filter(Number.isInteger))
+    return team.map((p,i)=>{
+      const choice=seats.get(p.id)?.choice
+      const skin=choice??Array.from({length:12},(_,j)=>(i+j)%12).find(k=>!used.has(k))
+      used.add(skin)
+      return {...p,skin}
+    })
   }
   function status(){
     const roster=state?.players??[...seats.values(),...bots]
@@ -24,9 +31,21 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
   }
   function broadcast(frame=false){
     if(closed)return
+    const {chips,packs}=courseFor({track})
     const players=state?state.players.map(({seen,routes,decision,hold,failed,...p})=>({...p,
-      taken:[...seen].filter(n=>typeof n==='number'&&Math.abs(chipPositions[n]-p.x)<18)})):lineup()
-    const data=JSON.stringify({type:'state',state:{phase:'lobby',...state,players,report:report.snapshot(),hostId:host.id,session}})
+      spent:packs.filter(a=>Math.abs(a.x-p.x)<18&&seen.has('p'+a.id)).map(a=>a.id),
+      taken:[...seen].filter(n=>typeof n==='number'&&Math.abs(chips[n].x-p.x)<18)})):lineup()
+    const reserved=state?undefined:[...seats.values()].filter(c=>c.choice!=null)
+      .map(c=>({id:c.id,name:c.name,skin:c.choice}))
+    // Keep the slot stable for interpolation. Only active sprites need a
+    // network pose; attack timers and target selection stay on the host.
+    const actors=state?.actors?.map(a=>{
+      if(!a.age||state.t-state.dead[a.id]>=26)return null
+      const {id,kind,red,blue,dir,pose,hidden,emerged,wait}=a
+      return {id,kind,red,blue,dir,pose,hidden,emerged,wait,age:a.age,
+        x:Math.round(a.x*1000)/1000,y:Math.round(a.y*1000)/1000}
+    })
+    const data=JSON.stringify({type:'state',state:{phase:'lobby',track,...state,actors,players,reserved,report:report.snapshot(),hostId:host.id,session}})
     for(const c of seats.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
     broadcastView?.(data)
     if(!frame)onChange?.()
@@ -37,8 +56,8 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
     while(state.t<until&&running())tick(state)
     if(!running()){
       report.begin(state.players.length,honors(state.players.filter(p=>!p.dnf),[
-        ['shortcuts','Abkürzungsakrobat','Abgeschlossene Abkürzungen'],['gain','Anschluss gefunden','Aufgeholte Plätze'],
-        ['defends','Firewall','Abgewehrte Treffer']]),()=>broadcast())
+        ['shortcuts','Abkürzungsakrobat','Abgeschlossene Abkürzungen'],['gain','Aufholjagd','Aufgeholte Plätze'],
+        ['defends','Schildmeister','Abgewehrte Treffer']]),()=>broadcast())
       broadcast()
       onResult?.(result(state))
     }
@@ -80,6 +99,12 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
   }
   function receive(c,m){
     const boss=c.id===host.id
+    if(!state&&m.type==='skin'&&Number.isInteger(m.skin)&&m.skin>=0&&m.skin<12){
+      // An explicit choice takes priority over an automatic seat or bot.
+      // Serialize simultaneous claims and preserve the first one on reconnect.
+      if(![...seats.values()].some(other=>other!==c&&other.choice===m.skin))c.choice=m.skin
+      return broadcast()
+    }
     if(m.type==='leave')return leave(c)
     if(m.type==='input'){
       if(!running()||m.round!==round||!Number.isSafeInteger(m.seq)||![-1,0,1].includes(m.dir))return
@@ -87,11 +112,15 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
       const p=find(c.id)
       if(!running()||!p||!live(p)||m.seq<=p.ack)return
       p.ack=m.seq
-      controls(p,{dir:m.dir,jump:m.jump===true,use:m.use===true},state.t)
+      controls(p,{dir:m.dir,walk:m.walk===true,jump:m.jump===true,use:m.use===true},state.t)
       return
     }
     if(state?.phase==='finished')report.handle(m,boss,!!find(c.id))
     if(!boss||running()||state&&session)return
+    if(!state&&m.type==='track'&&validTrack(m.track)){
+      track=m.track
+      return broadcast()
+    }
     if(!state&&m.type==='bot')return configure(m)
     if(m.type==='lobby'){report.stop();state=null;return broadcast()}
     if(m.type!=='start'||lineup().length<2)return
@@ -100,7 +129,7 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
       if(closed||running()||c.ws!==ws||!online(c))return
       const team=lineup()
       if(team.length<2)return
-      report.stop();state=race(team,++round);epoch=clock()
+      report.stop();state=race(team,++round,track);epoch=clock()
       onStart?.(team.filter(p=>p.level==null).map(p=>p.id),3000)
       broadcast()
     }

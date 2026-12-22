@@ -1,9 +1,27 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {displayTick,preview,Motion} from '../app/public/jetpackjumble/motion.js'
+import {displayTick,preview,Motion,hallTransition,blend} from '../app/public/jetpackjumble/motion.js'
 import {runner} from '../app/public/jetpackjumble/rules.js'
 import {signals} from '../app/public/jetpackjumble/audio.js'
 import {collect,collide,race,tick} from '../app/games/jetpackjumble/race.mjs'
+
+test('all three hall wipes follow race time and never wrap at the finish',()=>{
+  assert.deepEqual(hallTransition(-180),{from:0,to:0,progress:0})
+  for(const to of [1,2,3]){
+    const t=1800*to
+    assert.deepEqual(hallTransition(t),{from:to-1,to,progress:.5})
+    let last=to-1
+    for(let n=t-60;n<=t+60;n+=.5){
+      const {from,to:next,progress}=hallTransition(n)
+      const position=from+(next-from)*progress
+      assert.ok(position>=last&&position-last<.01)
+      last=position
+    }
+    assert.equal(last,to)
+  }
+  assert.deepEqual(hallTransition(7200),{from:3,to:3,progress:0})
+  assert.equal(blend('#ff0000','#00ffff',.5),'#808080')
+})
 
 test('display clock never rewinds and limits motion during packet loss',()=>{
   let t=null,last=0

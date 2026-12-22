@@ -109,9 +109,35 @@ async function run(){
   const game=createMatch([{id:'a',name:'Viper'},{id:'b',name:'Mika',ship:2}],{stage:1},29)
   const [pilot,rival]=game.players
   game.time=24
-  Object.assign(pilot,{score:23540,distance:3400,scroll:3400,mid:true,wave:20,up:[2,2,1,0,2,1],cursor:1,weapon:4,nova:3})
+  Object.assign(pilot,{score:23540,distance:3400,scroll:3400,mid:true,wave:20,up:[2,2,1,0,2,1],cursor:1,nova:3})
   Object.assign(rival,{x:66,y:190,score:22310,distance:2950})
   const c=bitmap(640,360),hud=bitmap(1280,720),large=bitmap(1280,720)
+  const seekers=createMatch([{id:'a',name:'Viper'}],{stage:2},87)
+  const launcher=seekers.players[0],salvoFrames=[]
+  seekers.time=20
+  Object.assign(launcher,{scroll:60,distance:60,wave:20,y:296,rocketReload:.18,up:[1,3,0,0,3,0]})
+  for(const [x,y,vx] of [[342,90,-32],[220,66,21]]){
+    launcher.enemies.push({id:++launcher.uid,type:'dart',x,y,vx,vy:5,w:10,h:10,hp:3,max:3,age:0,cd:3})
+  }
+  for(let i=0;i<102;i++){
+    tick(seekers);tick(seekers)
+    const state={rows:standings(seekers),world:view(launcher),time:seekers.time,settings:seekers,marks:[[]]}
+    render(c,state,null,false,hud)
+    if(i===18){
+      assert.equal(state.world.shots.length,3)
+      assert.equal(new Set(launcher.shots.map(b=>b.target)).size,3)
+      large.drawImage(c.canvas,0,0,1280,720)
+      large.drawImage(hud.canvas,0,0)
+      writeFileSync(output('seekers.png'),large.canvas.toBuffer('image/png'))
+    }
+    c.drawImage(hud.canvas,0,0,640,360)
+    salvoFrames.push(Buffer.from(c.getImageData(0,0,640,360).data))
+  }
+  assert.equal(launcher.shotsFired,6)
+  assert.equal(launcher.kills,2)
+  await sharp(Buffer.concat(salvoFrames),{raw:{width:640,height:360*salvoFrames.length,channels:4,pageHeight:360}})
+    .webp({quality:95,effort:2,loop:0,delay:salvoFrames.map((_,i)=>i%3===2?34:33)}).toFile(output('seekers.webp'))
+  console.log('PASS automatic seeker volleys and lock markers')
   const transition=createMatch([{id:'lead',name:'Viper'},{id:'rival',name:'Mika',ship:2}],{mode:'survival'},42)
   const lead=transition.players[0],changeFrames=[]
   transition.time=83

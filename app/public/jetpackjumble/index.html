@@ -40,9 +40,17 @@
 </section>
 </main>
 <section id="play" hidden>
-<div id="surface"><canvas id="race" width="1440" height="810" aria-label="Rennen · zum Steigen gedrückt halten"></canvas></div>
-<aside class="board"><div class="line"><strong>Distanz</strong><button id="closeRanks">×</button></div><div id="ranking"></div><div id="jobs"></div></aside>
-<button id="compact">Ränge</button>
+<div id="surface">
+<canvas id="race" width="1440" height="810" aria-label="Rennen · zum Steigen gedrückt halten"></canvas>
+<div class="rail">
+<aside class="board">
+<div class="line"><strong>Rangliste</strong><span>Distanz</span><button id="closeRanks" aria-label="Schließen">×</button></div>
+<div id="jobs"></div>
+<div id="ranking"></div>
+</aside>
+</div>
+</div>
+<button id="compact" aria-expanded="false" aria-controls="jobs">Ränge</button>
 <div id="watch" class="dial" hidden><button id="prev">◀</button><b id="follow"></b><button id="next">▶</button></div>
 <div id="touch"><span>▲</span><span>▲</span></div>
 </section>

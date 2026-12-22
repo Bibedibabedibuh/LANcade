@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
-import {tower,safePath,stable,HZ,delta,absent,fly,bounce,jumper,ranked,command,courseCode,decodeCourse,landing,defaults,charged,score,marks,goal,high,at,portalTarget,aim} from '../app/public/hoehenrausch/rules.js'
-import {race,tick,land,result,contacts} from '../app/games/hoehenrausch/race.mjs'
+import {tower,safePath,stable,HZ,delta,absent,fly,bounce,jumper,ranked,command,courseCode,decodeCourse,landing,defaults,charged,score,marks,goal,high,at,portalTarget,aim,updraft,names} from '../app/public/hoehenrausch/rules.js'
+import {newPickups,hints} from '../app/public/hoehenrausch/pickups.js'
+import {race,tick,land,result,contacts,updateAssists} from '../app/games/hoehenrausch/race.mjs'
 import {createGame} from '../app/games/hoehenrausch/index.mjs'
 import {PartySeries} from '../app/series.mjs'
 const roster=n=>Array.from({length:n},(_,i)=>({id:'s'+i,name:'Test '+i,avatar:i}))
@@ -151,11 +152,18 @@ test('Nur der Host ändert gültige Einstellungen vor dem Start',t=>{
   const [host,user]=roster(2),h=new Socket(),u=new Socket(),room=createGame({host})
   t.after(()=>room.close());room.connect(h,host);room.connect(u,user)
   const m={type:'settings',round:0,key:'seconds',value:150}
+  const assist={...m,key:'assist',value:2}
+  u.msg(assist);h.msg({...assist,value:3})
+  assert.equal(h.state.settings.assist,1)
+  h.msg(assist)
+  assert.equal(u.state.settings.assist,2)
   u.msg(m);h.msg({...m,value:10})
   assert.equal(h.state.settings.seconds,120)
   h.msg(m);assert.equal(u.state.settings.seconds,150)
   h.msg({type:'start',round:0})
   h.msg({...m,round:1,value:90})
+  h.msg({...assist,round:1,value:0})
+  assert.equal(h.state.settings.assist,2)
   assert.equal(h.state.end,150*HZ)
 })
 test('Geteilte Plätze, Bots und Prio laufen über PartySeries',()=>{
@@ -311,4 +319,107 @@ test('Nach dem Andocken bleibt der erste Punktestand fest und die anderen spiele
   assert.deepEqual(p,before)
   assert.equal(q.finish,null)
   assert.equal(g.tick,7200)
+})
+
+test('Aufholhilfe braucht beide Rückstände zum selben Gegner, wahrt Besthöhe und schaltet mit Abstand ab',()=>{
+  const g=race(roster(3),34),[p,a,b]=g.players
+  g.tick=5*HZ
+  const check=level=>{updateAssists(g);assert.equal(p.assist,level)}
+  p.best=1000;p.uranium=5;p.y=-3
+  a.best=2000;b.best=1200;b.uranium=12
+  check(0)
+  a.uranium=5
+  g.tick--;check(0);g.tick++;check(1)
+  assert.equal(a.assist,0)
+  p.best=1400;check(1)
+  p.best=1410;check(0)
+  g.settings.assist=2;check(0)
+  a.best=2010;check(2)
+  p.uranium=10;check(0)
+  g.settings.assist=0;a.best=9000;check(0)
+})
+test('Kein Gummiband durch Ausfälle, vor dem Ziel, in den letzten fünf Sekunden oder nach dem Ziel',()=>{
+  const g=race(roster(2),22),[p,a]=g.players
+  g.tick=600;a.best=18000
+  const check=level=>{updateAssists(g);assert.equal(p.assist,level)}
+  a.dnf=true;check(0)
+  a.dnf=false;a.online=false;check(0)
+  a.finish=590;check(1)
+  p.best=17000;check(0)
+  p.best=1000;g.tick=g.end-5*HZ;check(0)
+  const short=race(roster(2),22,{seconds:60})
+  short.tick=800
+  short.players[0].best=18000;short.players[1].best=20000
+  updateAssists(short)
+  assert.equal(short.players[0].assist,1)
+})
+test('Aufwind belohnt eine neue präzise Landung, ohne Zusatzpunkte oder Stapeln',()=>{
+  const p=person(),a={id:6,x:p.x,y:6,kind:'step'}
+  p.assist=1
+  assert.ok(updraft(p,a))
+  bounce(p,a,400,.59)
+  assert.equal(p.type,'draft')
+  assert.equal(p.drafts,1)
+  assert.equal(score(p),0)
+  assert.ok(Math.abs(p.vy**2/40-3.4)<1e-8)
+  bounce(p,a,410,0)
+  assert.equal(p.type,'hop')
+  bounce(p,{...a,y:12},430,.61)
+  assert.equal(p.type,'hop')
+  p.assist=2
+  bounce(p,{...a,y:13.5},450,.75)
+  assert.ok(Math.abs(p.vy**2/40-3.8)<1e-8)
+  p.armed=true
+  bounce(p,{...a,y:18},480,0)
+  assert.equal(p.type,'super')
+  p.bad='rubber';p.until=620
+  bounce(p,{...a,y:22.5},500,0)
+  assert.equal(p.type,'hop')
+  bounce(p,{...a,y:27},510)
+  assert.equal(p.type,'hop')
+  assert.equal(p.drafts,2)
+})
+test('Nur aktive Ticks beschleunigen das Nachladen, das Fangnetz hat Vorrang vor der verkürzten Rückkehr',()=>{
+  const ground=tower(4).slice(0,1)
+  for(const [assist,ready,delay] of [[0,144,48],[1,108,30],[2,90,18]]){
+    const p=person()
+    p.assist=assist
+    for(let t=1;t<=ready;t++){
+      const hit=fly(p,ground,t)
+      if(hit)bounce(p,hit.a,t,hit.gap)
+      assert.equal(charged(p,t),t===ready)
+    }
+    p.net=true;p.y=-3.1;p.vy=-4
+    fly(p,ground,150)
+    assert.equal(p.type,'net')
+    p.y=-4.1;p.vy=-4
+    fly(p,ground,200)
+    assert.equal(p.reset,200+delay)
+  }
+  const p=person()
+  p.assist=2
+  for(let t=1;t<=20;t++)fly(p,ground,t)
+  p.assist=0
+  fly(p,ground,21)
+  assert.equal(p.ready,132)
+})
+
+test('Aufnahmefeedback berücksichtigt gleichzeitig eingesammelte Items und das Vorzeichenbit',()=>{
+  const pads=tower(4)
+  const before=[1],after=[(1<<31)|1,5]
+  assert.deepEqual(newPickups(before,after,pads),[pads[31],pads[32],pads[34]])
+  assert.deepEqual(newPickups(after,after,pads),[])
+  assert.deepEqual(newPickups([],JSON.parse(JSON.stringify([,,2])),pads),[pads[65]])
+  assert.deepEqual(Object.keys(hints).sort(),Object.keys(names).sort())
+})
+test('Blockierte Items und vorhergesagte Landungen erzeugen kein Aufnahmefeedback',()=>{
+  const pads=tower(3),p=person(),a=pads[0]
+  a.item='jet';p.stock='portal'
+  fly(p,pads,20)
+  assert.deepEqual(newPickups([],p.taken,pads),[])
+  p.stock=null;p.vy=-1
+  landing(p,pads,21,defaults)
+  assert.deepEqual(newPickups([],p.taken,pads),[])
+  fly(p,pads,22)
+  assert.deepEqual(newPickups([],p.taken,pads),[a])
 })

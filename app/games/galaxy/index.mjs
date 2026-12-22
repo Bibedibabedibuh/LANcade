@@ -2,14 +2,18 @@ import {advanceReport} from '../../presentation.mjs'
 import {createMatch,tick,standings,finalScores,dt,flightSpeed} from './engine.mjs'
 import {showDuration} from '../../public/reveal.js'
 import {groundView} from './ground.mjs'
-import {defaults,modes,trackingTime,colors,canLaunch} from '../../public/galaxy/rules.js'
+import {defaults,modes,trackingTime,colors,canLaunch,seekerKind} from '../../public/galaxy/rules.js'
 
 const safeInt=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
 const position=e=>[e.id,e.type??e.kind??+e.homing,Math.round(e.x),Math.round(e.y)]
 function packShot(b){
   const row=position(b)
-  // Only secondary rounds carry a heading, including homing corrections.
-  if(b.special)row.push(Math.round(100*b.vx/-b.vy))
+  // Seekers turn through 360 degrees, while the special only needs a slope.
+  if(b.kind===seekerKind){
+    const a=b.target
+    row.push(Math.round(100*Math.atan2(b.vy,b.vx)))
+    if(a.hp>0)row.push(Math.round(a.x),Math.round(a.y),a.w,a.h)
+  }else if(b.special)row.push(Math.round(100*b.vx/-b.vy))
   return row
 }
 function pack(e){
@@ -22,8 +26,8 @@ function pack(e){
   return row
 }
 export function view(p){
-  const {hp,cursor,up,weapon,nova,charge,special,attack,boss,scroll,effect,noticeTime,notice,safe,slow,life,stage,sector}=p
-  return {slot:p.slot,speed:Math.round(flightSpeed(p)*1000)/1000,hp,cursor,up,weapon,nova,charge,special,attack,boss,scroll,effect,notice:noticeTime&&!p.incoming?notice:'',safe,slow,life,stage,sector,
+  const {hp,cursor,up,weapon,nova,rocketReload,special,attack,boss,scroll,effect,noticeTime,notice,safe,slow,life,stage,sector}=p
+  return {slot:p.slot,speed:Math.round(flightSpeed(p)*1000)/1000,hp,cursor,up,weapon,nova,rocketReload,special,attack,boss,scroll,effect,notice:noticeTime&&!p.incoming?notice:'',safe,slow,life,stage,sector,
     startIn:p.startIn,cause:p.dead?p.cause:undefined,afflicted:p.afflicted,attacker:p.effect>=0?p.attacker:'',shade:p.shade,
     shadePhase:p.shade?p.shadePhase:undefined,
     theft:p.theft?.text,reinforcements:p.enemies.filter(e=>e.reinforcement&&e.hp>0).length,

@@ -15,9 +15,9 @@ function batch(){
   const jobs=[]
   for(let n=2;n<=12;n++){
     if(process.env.DUEL_ONLY&&n!==2)continue
-    for(const mode of ['mixed','easy','medium','hard','off','short','long','ninety']){
+    for(const mode of ['mixed','easy','medium','hard','short','long','ninety']){
       if(process.env.MIXED_ONLY&&mode!=='mixed')continue
-      const count=mode==='mixed'?(n===2?360:108):mode==='off'?48:mode==='ninety'?12:18
+      const count=mode==='mixed'?(n===2?360:108):mode==='ninety'?12:18
       for(let i=0;i<Math.max(1,Math.round(count*Number(scale)));i++){
         const level=['easy','medium','hard'].indexOf(mode)
         const seed=(Number(base)*100000+n*1000+i%1000+Math.floor(i/1000)*100000)>>>0
@@ -27,66 +27,46 @@ function batch(){
           const k=Math.floor(rng()*(j+1))
           ;[levels[j],levels[k]]=[levels[k],levels[j]]
         }
-        jobs.push({n,seed,levels,mode})
+        for(const goal of ['length','collected','combined'])jobs.push({n,seed,levels,mode,goal})
       }
     }
   }
   return jobs
 }
-function simulate({n,seed,levels,mode}){
-  const options=({short:{duration:60,speed:2},long:{duration:180,speed:0},off:{drop:false},ninety:{duration:90}})[mode]
-  const s=createRound(levels.map((botLevel,id)=>({id,botLevel})),options,random(seed))
+function simulate({n,seed,levels,mode,goal}){
+  const options=({short:{duration:60,speed:2},long:{duration:180,speed:0},ninety:{duration:90}})[mode]
+  const s=createRound(levels.map((botLevel,id)=>({id,botLevel})),{...options,mode:goal},random(seed))
   const rows=s.players.map(p=>({level:p.botLevel,wait:[],returns:0,quick:0,first:0,spawnDirs:[0,0,0,0],
-    observed:0,failed:0,used:0,steps:0,capped:0,checks:0,full:0,mid:0}))
-  const lost=[],lastDrop=[],tail=[],lastSpawn=[]
-  let lastScore=0
+    items:[0,0,0]}))
+  const lost=[],lastSpawn=[]
   while(!s.finished){
-    for(const p of s.players)if(p.warn)tail[p.slot]=p.body.slice(-4)
-    const tick=s.tick
-    advance(s,Math.min(s.nextMove,s.nextScore,s.end))
+    advance(s,Math.min(s.nextMove,s.end))
     for(const {kind,slot:i,amount} of s.events){
       const p=s.players[i],r=rows[i]
-      if(kind==='drop'){
-        if(s.time<=s.end-2000){r.observed++;lastDrop[i]=s.time}
-        tail[i].tick=s.tick
-      }
+      if(kind==='eat')r.items[amount-1]++
       if(kind==='crash'||kind==='self'){
         if(s.time<=2000)r.first++
         if(s.time-lastSpawn[i]<=2000)r.quick++
-        if(s.time-lastDrop[i]<=2000)r.failed++
         lost[i]=s.time
-        lastDrop[i]=lastSpawn[i]=tail[i]=undefined
+        lastSpawn[i]=undefined
       }
       if(kind==='return'){
         r.wait.push(s.time-lost[i])
         r.spawnDirs[p.dir]++
         if(s.time<=s.end-2000){r.returns++;lastSpawn[i]=s.time}
       }
-      if(kind==='score'){
-        lastScore=s.time
-        r.checks++
-        if(amount===6)r.full++
-        if(s.time<=s.end/2)r.mid=p.points
-      }
-    }
-    for(const p of s.players){
-      const i=p.slot,r=rows[i]
-      if(!p.body.length||s.tick===tick)continue
-      r.steps++
-      if(p.body.length===24)r.capped++
-      // Entry into one of the three additionally opened fields, assuming no further growth.
-      if(tail[i]?.tick!=null){
-        const index=tail[i].indexOf(p.body[0])
-        if(index>=0&&index<3-(s.tick-tail[i].tick)){r.used++;tail[i]=undefined}
-        else if(s.tick-tail[i].tick>=2)tail[i]=undefined
-      }
     }
   }
   for(const p of s.players){
-    const {points,crashes,cuts,drops,eaten,rank,lengthPoints,record}=p
-    Object.assign(rows[p.slot],{points,crashes,cuts,drops,eaten,rank,lengthPoints,record})
+    const {points,crashes,collected,length,rank,record}=p
+    const row=rows[p.slot]
+    const total=row.items.reduce((v,n,i)=>v+n*(i+1),0)
+    const expected=({length,collected,combined:length+collected})[goal]
+    if(total!==collected||expected!==points||rank!==1+s.players.filter(q=>q.points>points).length)
+      throw Error('Invalid result '+[seed,n,goal,p.slot])
+    Object.assign(row,{points,crashes,collected,length,rank,record})
   }
-  return {n,seed,mode,rows,lastScore,w:s.w,h:s.h}
+  return {n,seed,mode,goal,rows,w:s.w,h:s.h}
 }
 if(isMainThread){
   const jobs=batch(),count=Math.min(8,availableParallelism(),jobs.length)

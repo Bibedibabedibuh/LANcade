@@ -3,7 +3,8 @@ export const HZ=60, END=120*HZ, TOP=23, MAX=25
 export const worlds=['Rohrpost 77','Spielzeuggießerei','Tiefenpost','Automatenwerk']
 export const rides=['Jetpack','Blitzkarren','Federbox','Luftrochen','Taktbrett']
 export const tips=['Halten zum Steigen','Halten zum Springen','Halten zum Spannen · loslassen zum Springen','Tippen für Auftrieb','Tippen zum Umdrehen']
-export const level=t=>Math.max(0,Math.min(3,Math.floor(t/1800)))
+export const hallTicks=END/worlds.length
+export const level=t=>Math.max(0,Math.min(worlds.length-1,Math.floor(t/hallTicks)))
 export function random(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 }

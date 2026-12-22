@@ -167,6 +167,20 @@ export class RangeView {
         this.sights.delete(p.id)
         continue
       }
+      if(p.lastMiss){
+        const miss=projectAim(p.lastMiss,this.yaw+this.driftX,pitch,this.f)
+        if(miss&&(!this.zoom||Math.hypot(miss.dx,miss.dy)<this.scopeRadius)){
+          const age=Math.max(0,(state.now-p.lastMiss.at)/450)
+          c.save()
+          c.translate(miss.dx,miss.dy)
+          c.globalAlpha=Math.max(0,1-age)
+          c.beginPath()
+          c.arc(0,0,3+age*10,0,2*Math.PI)
+          c.lineWidth=4;c.strokeStyle='#141621';c.stroke()
+          c.lineWidth=2;c.strokeStyle=p.ink;c.stroke()
+          c.restore()
+        }
+      }
       const prev=this.sights.get(p.id)
       const point=prev?{x:prev.x+(p.aim.x-prev.x)*step,y:prev.y+(p.aim.y-prev.y)*step}:p.aim
       this.sights.set(p.id,point)
@@ -235,7 +249,7 @@ export class RangeView {
     this.yard.placePlayers(state.players,id,w/h)
     c.clearRect(0,0,w,h)
     this.scopeRadius=Math.min(w,h)*.475
-    if(state.extra){
+    if(state.extra&&state.extra.kind!=='skull'){
       const pos=projectAim(state.extra,yaw,pitch,f)
       if(pos&&Math.abs(pos.dx)<w/2&&Math.abs(pos.dy)<h/2){
         const r=f*.49*sizeOf(state.extra)/state.extra.depth

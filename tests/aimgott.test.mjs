@@ -326,7 +326,9 @@ function open(t, series, random = () => 0) {
   function join(id) {
     const ws = new Socket();
     room.connect(ws, user(id));
-    assert.deepEqual(ws.events.shift(), {type: 'welcome', id});
+    const welcome = ws.events.shift();
+    assert.equal(welcome.type, 'welcome');
+    assert.equal(welcome.id, id);
     return ws;
   }
   function at(ms) {
@@ -335,6 +337,48 @@ function open(t, series, random = () => 0) {
   }
   return {room, results, pauses, starts, join, host: join('host'), at};
 }
+
+test('teammates share the goal on standard targets and tied teams share first place', () => {
+  const people = ['a','b','c','d'].map((id,i)=>({...user(id),online:true,side:i<2?'ct':'t'}));
+  const game = new ShootingRange(people,0,()=>0,'classic',undefined,true);
+  const s = game.state;
+  let start=s.startAt;
+  for(const ids of [['a','b','a'],['c','d','c']]){
+    for(const [index,id] of ids.entries()){
+      game.advance(start+(index+1)*650);
+      assert.equal(game.shoot(id,shot(s)),'hit');
+      assert.equal(!!s.nextStageAt,index===2);
+    }
+    start=s.nextStageAt;
+  }
+  game.advance(LAST);
+  assert.deepEqual(s.winners,['ct','t',null,null,null,null]);
+  assert.deepEqual(s.places,[['a','b','c','d'],[]]);
+});
+
+test('team mode requires both sides and locks sides during play', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const {host, join, at, results} = open(t);
+  const a = join('a');
+  a.command({type:'teams',teams:true});
+  assert.equal(host.state.teams,false);
+  host.command({type:'teams',teams:true});
+  assert.deepEqual(host.state.players.map(p=>p.side), ['ct','t']);
+  a.command({type:'side',side:'ct'});
+  host.command({type:'start'});
+  assert.equal(host.state.phase,'lobby');
+  host.command({type:'bot',level:2});
+  assert.deepEqual(host.state.players.map(p=>p.side), ['ct','ct','t']);
+  host.command({type:'start'});
+  host.command({type:'teams',teams:false});
+  a.command({type:'side',side:'t'});
+  assert.equal(host.state.teams,true);
+  assert.equal(host.state.players[1].side,'ct');
+  for(let now=3000;now<65000&&!results.length;now+=100)at(now);
+  assert.deepEqual(host.state.winners,Array(6).fill('t'));
+  assert.deepEqual(results[0].places,[[],['host','a']]);
+  assert.equal(host.state.report.awards.some(award=>award.name==='Rundensieger'),false);
+});
 
 test('sights are per seat, bounded, temporary and independent of scoring', t => {
   t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
@@ -558,6 +602,26 @@ test('bot sights arc independently, correct before firing and do not consume sho
   }
 });
 
+test('all three levels miss real shots even at close range and then recover', () => {
+  for(const botLevel of [0,1,2]){
+    let roll=0;
+    const r=new ShootingRange([{id:'bot',online:true,botLevel}],0,()=>roll);
+    const p=r.state.players[0];
+    r.advance(3650);
+    const target=r.state.target;
+    roll=.999;
+    r.advance(5200);
+    assert.equal(r.state.target,target);
+    assert.equal(p.misses,1);
+    assert.ok(p.lastMiss&&p.cooldownUntil>5200);
+    roll=0;
+    r.advance(6700);
+    assert.equal(p.lastMiss,undefined);
+    assert.equal(p.misses,1);
+    assert.equal(p.score,1);
+  }
+});
+
 test('easy bot takes longer to line up and misses a marginal shot', () => {
   let roll=0;
   const r=new ShootingRange([{id:'bot',online:true,botLevel:0}],0,()=>roll);
@@ -587,12 +651,17 @@ test('bots wait for reveal, respect AWP cooldown after missing and lose stale at
   range.advance(reveal + 500);
   assert.ok(s.target);
   assert.equal(bot.cooldownUntil, reveal + 1550);
+  assert.equal(bot.misses,1);
+  assert.equal(bot.lastMiss.at,reveal+500);
+  assert.ok(Math.abs(bot.lastMiss.x-s.target.x)>radiusX(s.target.depth));
   roll = 0;
   range.advance(bot.cooldownUntil - 1);
   assert.equal(bot.score, 0);
   range.advance(bot.cooldownUntil);
   assert.equal(bot.score, 1);
   assert.equal(s.lastHit.ms, 1550);
+  assert.equal(bot.lastMiss,undefined);
+  assert.equal(bot.misses,1);
 });
 
 test('all three levels finish six legs with distinct reaction times and normal party ranks', t => {

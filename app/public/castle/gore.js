@@ -1,41 +1,12 @@
-// Small inked sprites in the same two-world-unit pixel grid as the ground.
-const inks={k:'#281623',s:'#733842',o:'#b8825b',b:'#f5cf90',w:'#fff4cf',d:'#5d0b26',r:'#a31129',f:'#e52a32',h:'#ff7770'}
+import {direction,actorFrame} from './motion.js'
+import {effect,art} from './art.js'
+// Composite War2 corpse frames on a stain at native pixel density.
+const inks={d:'#340400',r:'#800000',f:'#ac0800',h:'#e03810',p:'#fa9182',m:'#be4144',s:'#71212d',w:'#fff3cb',b:'#d8ba91',o:'#90604b'}
 function canvas(w,h){
  const img=document.createElement('canvas')
  img.width=w;img.height=h
  return img
 }
-function art(lines){
- const img=canvas(Math.max(...lines.map(s=>s.length)),lines.length),c=img.getContext('2d')
- lines.forEach((s,y)=>[...s].forEach((ch,x)=>{
-  if(inks[ch]){c.fillStyle=inks[ch];c.fillRect(x,y,1,1)}
- }))
- return img
-}
-const skull=art([
- '...kkkkkk...','..kowwwbbk..','.kbwwwbbbok.','.kwbbbbbbok.',
- 'kbbbbbobbosk','kbkkkbbkkkok','kokkkbokkkok','.ksobkkbbsk.',
- '..kbbkkbbk..','..ksobobsk..','...kbkbkk...','....kkkk....'
-])
-const femur=art([
- '.kk........kk.','kwwk......kwbk','kwbwkkkkkkbwok','.kbbwwwwbbbok.',
- 'kbbbooooobbbok','kbokkkkkkkkbsk','.kk........kk.'
-])
-const chunk=art([
- '...kkk.......','..kfhfk...kk.','.kfhrffkkkwwk','kfrdfrrrfbwok',
- 'krdrfrdfrookk','kdrsrrrddkbok','.kkddrdkk.kk.','...kkkk......'
-])
-const ribs=art([
- '...kkk......','..kbwbkkkk..','.kbbobwwbbk.','kbrfrrkkobk.',
- 'kwobbbwbkok.','kbfrrrrok.k.','kobwwbbokk..','kbrdrroko...','.kbbbok.....','..kook......','...kk.......'
-])
-const drop=art(['..d..','.dfd.','dhffd','dfrdd','.ddd.'])
-function stamp(c,img,x,y,a,size=2){
- c.save();c.translate(x,y);c.rotate(a)
- c.drawImage(img,-img.width*size/2,-img.height*size/2,img.width*size,img.height*size)
- c.restore()
-}
-export function bone(c,x,y,angle){stamp(c,femur,x,y,angle)}
 function puddle(seed){
  const img=canvas(90,64),c=img.getContext('2d')
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
@@ -64,37 +35,115 @@ function puddle(seed){
  }
  return img
 }
-function parts(c,f,u,phase){
- for(let i=0;i<5;i++){
-  const a=phase+i*2.4,dx=Math.sin(a)*(i?54:31),dy=Math.cos(a)*(i?34:22)
-  const arc=(45+i*9)*4*u*(1-u)
-  const img=i===0?skull:i===1?ribs:i===2||i===4?chunk:femur
-  const x=f.x+dx*u*f.r,y=f.y+dy*u*f.r
-  c.fillStyle='#240f2296';c.beginPath();c.ellipse(x,y+3*f.r,11*f.r,4*f.r,0,0,Math.PI*2);c.fill()
-  stamp(c,img,x,y-(arc+3)*f.r,a+(i%2?-1:1)*u*9,1.55*f.r)
+const pools=new Map()
+function variant(f){
+ const id=Math.abs(Math.round(f.x+f.y*7))%24
+ if(!pools.has(id)){
+  pools.set(id,puddle(1313+id*2731))
  }
+ return pools.get(id)
 }
-// Cache the resting pose together with the stain. A crowded wave then
-// needs just one sprite draw per kill until the common fade expires.
-const pools=Array.from({length:24},(_,i)=>{
- const img=puddle(1313+i*2731),rest=canvas(90,64),c=rest.getContext('2d')
- c.imageSmoothingEnabled=false;c.drawImage(img,0,0)
- const phase=i*Math.PI/12
- parts(c,{x:45,y:32,r:.5},1,phase)
- return {img,rest,phase}
-})
-const variant=f=>pools[Math.abs(Math.round(f.x+f.y*7))%pools.length]
+// Frame numbers in the actor atlas, not a contiguous range in every sheet.
+// Some units disintegrate, others leave bones without a flesh stage.
+const deaths=new Map()
+function death(rows,poses,step,remains,settle){
+ for(const row of rows)deaths.set(row,{poses,step,remains,settle})
+}
+death([0],[9,10,11],205,'human',2250)
+death([3,4,29],[9,10,11],160,'human',2050)
+death([1,5,12,13,21,28,31],[9,10,11],145,'ash',900)
+death([2,8,15,19,24,26,27],[9,10,11],115,'ash',620)
+death([6,10,11],[9,10,11],180,'orc',2050)
+death([7],[1,4,7,11],85,'bones',700)
+death([9],[10,11],225,'orc',2450)
+death([14],[9],140,'bones',1050)
+death([16,17,22],[9,10,11],140,'bones',2250)
+death([23],[9,10,11],220,'bones',2750)
+death([25],[9,10,11],125,'ash',1600)
+death([18],[9,10,11],165,'bones',1100)
+death([20,30],[10,11],180,'human',1450)
+export function deathPhase(row,ms){
+ const d=deaths.get(row)
+ if(!d)return
+ const {poses,step,remains,settle}=d
+ const pose=poses[Math.min(poses.length-1,Math.floor(ms/step))]
+ const bones=remains==='bones'?settle:4500
+ const body=ms<settle||remains==='ash'?null:ms<bones?(remains==='human'?0:5):
+  10+5*Math.min(3,Math.floor((ms-bones)/2300))
+ return {pose,opacity:Math.min(1,Math.max(0,(settle+200-ms)/400)),body}
+}
 export function splatter(c,f,ms){
- const {img,rest}=variant(f)
  const size=f.r*(.5+.5*Math.min(1,Math.max(0,ms/180)))
- c.drawImage(ms>=590?rest:img,f.x-90*size,f.y-64*size,180*size,128*size)
-}
-export function debris(c,f,u){
- parts(c,f,u,variant(f).phase)
- c.save();c.globalAlpha*=Math.min(1,(1-u)*4)
- for(let i=0;i<17;i++){
-  const a=i*2.4+f.y,x=Math.sin(a)*u*(45+i*3),y=Math.cos(a)*u*42-4*u*(1-u)*(34+i*3)
-  stamp(c,drop,f.x+x*f.r,f.y+y*f.r,a+u*5,(.85+i%3*.42)*f.r)
+ if(f.type!=='bones')c.drawImage(variant(f),f.x-45*size,f.y-32*size,90*size,64*size)
+ const row=f.fallen?.row,angle=f.fallen?.angle??0
+ const phase=deathPhase(row,ms)
+ if(!phase)return
+ if(phase.body!==null){
+  const {dir,flip}=direction(angle)
+  effect(c,16,phase.body+dir,f.x,f.y,72*size,flip)
  }
+ if(phase.opacity){
+  c.save();c.globalAlpha*=phase.opacity
+  actorFrame(c,art.actors,row,phase.pose,angle,f.x,f.y,46*f.r,f.tint)
+  c.restore()
+ }
+}
+// Draw fragments once at native resolution. Reuse the same landing positions
+// for the moving pieces and the flattened ground layer after impact.
+const shapes=[
+ ['..ddd...ddd..','.dpppmddmpmd.','dpmssmpmsdmmd','dmsd.dmmd.dsd','dsmpmddsd..d.','.dssmppmd....','..dddssd.....','.....dd......'],
+ ['.dd.....dd.','dwwd...dwwd','dbbwwwwwbbd','.dobbbbboo.','dbbdddddord','dod.....dd.','.d.........'],
+ ['..ddd...','.dhphdd.','dhffrfhd','dfrfffrd','.drrsrd.','..dddd..'],
+ ['..ddd.','.dwbbd','dwodod','dbd.d.','dbd...','.od...','..d...'],
+ ['.h.','hff','frd','.d.'],['ff','rd']
+]
+const bursts=new Map()
+function burst(id){
+ if(bursts.has(id))return bursts.get(id)
+ const pieces=[],landed=canvas(144,96),g=landed.getContext('2d')
+ let seed=5437+id*17371
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+ for(let i=0;i<31;i++){
+  const kind=i<6?[0,1,2,3,0,2][i]:i%3?5:4
+  const angle=id*1.7+i*2.4+rand()*.45,dist=i<6?22+rand()*22:19+rand()*44
+  const x=Math.round(Math.cos(angle)*dist),y=Math.round(Math.sin(angle)*dist*.64)
+  const piece={x,y,kind,height:15+rand()*37,time:.54+rand()*.46,spin:(rand()>.5?1:-1)*(1+i%3)}
+  pieces.push(piece)
+  paint(g,piece,1)
+ }
+ const result={pieces,landed}
+ bursts.set(id,result)
+ return result
+}
+function paint(c,p,t){
+ const {x,y,height,kind,spin}=p,rows=shapes[kind]
+ const dx=Math.round(72+x*t),dy=Math.round(48+y*t)
+ if(t===1){
+  c.fillStyle=inks.d;c.fillRect(dx-2,dy,5,2)
+  c.fillStyle=inks.r;c.fillRect(dx-1,dy-1,4,2)
+  if(kind>=4)return
+ }
+ c.save()
+ c.translate(dx,dy-Math.round((1-t)*(10+4*t*height)))
+ c.rotate(Math.round(t*spin*2)*Math.PI/4)
+ c.drawImage(sprites[kind],-Math.floor(rows[0].length/2),-Math.floor(rows.length/2))
+ c.restore()
+}
+let sprites
+export function debris(c,f,u){
+ if(f.fallen?.hero||f.type==='bones')return
+ sprites??=shapes.map(rows=>{
+  const img=canvas(rows[0].length,rows.length),g=img.getContext('2d')
+  rows.forEach((line,y)=>[...line].forEach((p,x)=>{
+   if(inks[p]){g.fillStyle=inks[p];g.fillRect(x,y,1,1)}
+  }))
+  return img
+ })
+ const {pieces,landed}=burst(Math.abs(Math.round(f.x*3+f.y))%24)
+ c.save()
+ c.translate(Math.round(f.x),Math.round(f.y))
+ c.scale(f.r,f.r);c.translate(-72,-48)
+ if(u>=1)c.drawImage(landed,0,0)
+ else for(const p of pieces)paint(c,p,Math.min(1,u/p.time))
  c.restore()
 }

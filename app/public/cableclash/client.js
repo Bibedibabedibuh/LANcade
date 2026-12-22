@@ -1,10 +1,21 @@
-import {Renderer,colors,symbols} from './renderer.js'
+import {Renderer,colors,symbols,collectible} from './renderer.js'
 import {Sound} from './audio.js'
+import {arenaFlags,move,adjacent} from './arena.js'
 import {gameReport,statistics} from '../ceremony.js'
 
 const $=id=>document.getElementById(id)
 const party=parent.PARTY,game='cableclash',keys=party.keys
 const podium=gameReport('Cable Clash'),renderer=new Renderer($('grid')),sound=new Sound()
+const rules={
+  length:['Endlänge','Das längste Kabel bei Ablauf der Zeit gewinnt.'],
+  collected:['Gesammelt','Wer in der ganzen Runde die meisten Glieder sammelt, gewinnt.'],
+  combined:['Länge + Gesammelt','Endlänge und alle gesammelten Glieder werden addiert. Die größte Summe gewinnt.']
+}
+document.querySelectorAll('.loot canvas').forEach((canvas,i)=>{
+  const g=canvas.getContext('2d')
+  g.translate(22,22)
+  collectible(g,i+1)
+})
 const levels=['Leicht','Mittel','Schwer'],dirs=['right','down','left','up']
 const create=(tag,text,cls)=>{
   const el=document.createElement(tag)
@@ -25,8 +36,6 @@ const start=()=>send({type:'start',serial:state.round})
 const active=()=>state?.phase==='running'
 function setupControls(){
   text('controls',['up','left','down','right'].map(d=>keys.label(game,d)).join(' · '))
-  text('binding',keys.label(game,'drop')+' / '+keys.padLabel(game,'drop'))
-  text('key',keys.label(game,'drop'))
   $('rank').title='Rangliste · '+keys.label(game,'ranks')
   padLayout=Object.entries(keys.padLayout(game))
 }
@@ -39,7 +48,8 @@ function options(node,value){
 options($('level'),1)
 $('start').onclick=start
 for(const type of ['add','fill'])$(type).onclick=()=>send({type,level:+$('level').value})
-for(const el of $('settings').querySelectorAll('select'))el.onchange=()=>send({type:'config',duration:+$('duration').value,speed:+$('speed').value,drop:$('allow').value==='1'})
+for(const el of $('settings').querySelectorAll('select'))el.onchange=()=>send({type:'config',[el.id]:el.id==='mode'?el.value:+el.value})
+for(const key of arenaFlags)$(key).onchange=()=>send({type:'config',[key]:$(key).checked})
 function marker(p){
   const el=create('span',symbols[p.slot],'marker')
   el.style.background=colors[p.slot]
@@ -54,15 +64,20 @@ function menu(){
   const {players,options:settings}=state
   const n=players.filter(p=>p.online).length
   text('count',players.length+' / 12')
-  text('period',state.scorePeriod/1000)
+  text('rule',rules[settings.mode][1])
   show('botSetup',host)
   show('start',host)
-  show('shedHelp',settings.drop)
   $('start').disabled=n<2
   $('fill').disabled=$('add').disabled=players.length===12
   $('duration').value=settings.duration
   $('speed').value=settings.speed
-  $('allow').value=+settings.drop
+  $('mode').value=settings.mode
+  show('arenaHelp',arenaFlags.some(key=>settings[key]))
+  for(const key of arenaFlags){
+    $(key).checked=settings[key]
+    $(key).disabled=!host
+    show(key+'Help',settings[key])
+  }
   for(const el of $('settings').querySelectorAll('select'))el.disabled=!host
   text('note',watch?'Du schaust zu.':!host?'Warte auf den Host …':n<2?'Füge eine KI hinzu oder warte auf einen Gast.':
     !state.session&&players.filter(p=>p.online&&p.botLevel==null).length===1?'Training mit KI · Nur lokale Wertung':'Alle Kabel bereit.')
@@ -88,7 +103,7 @@ let lastScores
 function table(){
   const players=state.players.slice().sort(byRank)
   const list=$('scoreRows'),expanded=$('table')
-  const signature=JSON.stringify([id,state.round,players.map(p=>[p.id,p.name,p.rank,p.points,p.dnf])])
+  const signature=JSON.stringify([id,state.round,players.map(p=>[p.id,p.name,p.rank,p.points,p.length,p.dnf])])
   if(signature!==lastScores){
     lastScores=signature
     list.style.setProperty('--rows',Math.ceil(players.length/2))
@@ -99,31 +114,24 @@ function table(){
       const name=nameOf(p)
       name.title=p.name
       const length=create('span','','cableLength')
-      length.append(create('small','Länge'),create('span','','segments'))
+      length.append(create('small','Länge'),create('span',p.dnf?'–':p.length,'segments'))
       row.append(create('span',p.dnf?'–':p.rank,'position'),marker(p),name,
         length,create('span',p.dnf?'DNF':p.points,'score'))
       return row
     }))
     expanded.replaceChildren(...Array.from(list.children,row=>row.cloneNode(true)))
   }
-  // Growth and shedding can change the length without affecting rank or points.
-  players.forEach((p,i)=>{
-    const value=p.dnf?'–':String(p.body.length)
-    const cell=list.children[i].querySelector('.segments')
-    if(cell.textContent===value)return
-    cell.textContent=value
-    expanded.children[i].querySelector('.segments').textContent=value
-  })
 }
 function results(){
+  const [goal,description]=rules[state.options.mode]
   const rows=state.players.slice().sort(byRank).map(p=>({...p,own:p.id===id,hint:p.dnf?'Aufgegeben':levels[p.botLevel],
-    detail:p.cuts+(p.cuts===1?' Schnitt':' Schnitte')+' · '+p.crashes+(p.crashes===1?' Crash':' Crashes')+' · Rekordlänge '+p.record,values:[p.cuts,p.crashes,p.points]}))
+    detail:goal,values:[p.length,p.collected,p.points]}))
   podium.present({rows,report:state.report,host,session:state.session,canAdvance:!!me&&!me.dnf,send,
-    columns:['Schnitte','Crashes','Punkte'],meta:state.training?'KI-Training':state.options.duration+' Sekunden',
+    columns:['Endlänge','Gesammelt','Punkte'],meta:goal,
     again:host&&start,back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Zum Switch':'Zur Lobby',
-    description:'Alle '+state.scorePeriod/1000+' s zählt je ein Punkt pro vier Glieder mit aktivem Chip. Jeder Schnitt bringt drei Punkte. Bei Gleichstand entscheiden weniger Crashes und dann die höchste Länge.',
-    stats:box=>box.append(statistics(['Platz','Name','Futter','Rekord','Länge-Pkt.','Schnitte','Abwürfe','Lücken','Crashes','Am Stück','Gesamt'],
-      rows.map(p=>({values:[p.rank||'–',p.name,p.eaten,p.record,p.lengthPoints,p.cuts,p.drops,p.gaps,p.crashes,format(p.longest),p.points]})))),
+    description,
+    stats:box=>box.append(statistics(['Platz','Name','Endlänge','Gesammelt','Rekord','Crashes','Am Stück','Punkte'],
+      rows.map(p=>({values:[p.rank||'–',p.name,p.length,p.collected,p.record,p.crashes,format(p.longest),p.points]})))),
     onStep:({done})=>{if(done)sound.play('win')}
   })
 }
@@ -136,7 +144,7 @@ function directionHint(){
   text('pace',arrows||(1000/state.interval).toFixed(1).replace('.',',')+' / s')
 }
 function update(s){
-  const last=state,old=me
+  const last=state
   state=s
   stamp=performance.now()
   host=id===s.hostId
@@ -154,8 +162,9 @@ function update(s){
     show('table',false)
     show('touch',!!me)
     show('lengthBox',!!me)
-    show('drop',!!me&&s.options.drop)
-    show('touchDrop',!!me&&s.options.drop)
+    show('collectedBox',!!me)
+    text('goal',rules[s.options.mode][0])
+    $('game').dataset.mode=s.options.mode
     $('grid').style.aspectRatio=s.w+'/'+s.h
     document.activeElement?.blur()
   }
@@ -169,26 +178,17 @@ function update(s){
   if(!fresh&&last.countdown>0&&!s.countdown)sound.play('start')
   if(me){
     const length=me.body.length
-    text('length',length)
-    $('meter').value=length
-    text('eligible',me.fed?'✓ +'+Math.floor(length/4):'◇ Chip fehlt')
-    const wait=seconds(me.cool-s.time)
-    const cost=me.warn?'!':wait?wait+' s':length<7?'ab 7':'−3'
-    text('cost',cost)
-    text('touchDrop',cost+'\n✂')
-    $('drop').disabled=$('touchDrop').disabled=!!wait||length<7||me.warn
-    if(old?.cool>last?.time&&!wait)sound.play('ready')
-    if(fresh||s.tick!==last.tick||s.nextScore!==last.nextScore)for(const e of s.events){
+    text('length',me.length)
+    text('collected',me.collected)
+    if(fresh||s.tick!==last.tick)for(const e of s.events){
       if(e.slot!==me.slot)continue
       sound.play(e.kind)
       if(e.kind==='self')note('Netzwerkkabel wurde entfernt.',1050)
-      if(e.kind==='cut')note('Weg abgeschnitten!  +3')
-      if(e.kind==='score')note(e.amount?'Längenwertung  +'+e.amount:'Wertung · Kein aktiver Chip')
     }
-    const head=me.body[0],x=head%s.w,y=Math.floor(head/s.w)
-    const target=head+[1,s.w,-1,-s.w][me.dir]
-    const hazard=length&&([x===s.w-1,y===s.h-1,x===0,y===0][me.dir]||
-      s.players.some(p=>p.body.slice(0,-1).includes(target)))
+    const target=move(s,me.body[0],me.dir)
+    const entry=adjacent(s,me.body[0],me.dir,s.options.wrap)
+    const hazard=length&&(target<0||s.players.some(p=>p.body.some((c,i)=>
+      (c===target||c===entry)&&i<p.length-1)))
     $('lengthBox').classList.toggle('danger',!!hazard)
     if(hazard&&!fresh&&s.tick!==last.tick)sound.play('danger')
     if(!fresh&&s.interval!==last.interval)note('Tempo erhöht!')
@@ -206,12 +206,12 @@ function action(a){
   }
   if(!me?.body.length||watch)return
   const dir=dirs.indexOf(a)
-  if(dir<0&&a!=='drop')return
-  if(dir>=0&&turns.length<2&&(turns.at(-1)??me.dir)%2!==dir%2){
+  if(dir<0)return
+  if(turns.length<2&&(turns.at(-1)??me.dir)%2!==dir%2){
     turns.push(dir)
     directionHint()
   }
-  send({type:dir<0?'drop':'turn',dir,seq:++seq,tick:state.tick,round:state.round})
+  send({type:'turn',dir,seq:++seq,tick:state.tick,round:state.round})
 }
 function keyboard(e){
   if(!active()||e.altKey||e.ctrlKey||e.metaKey)return
@@ -233,9 +233,9 @@ addEventListener('mousedown',e=>{
 $('game').oncontextmenu=e=>e.preventDefault()
 $('rank').onclick=()=>action('ranks')
 $('table').onclick=()=>show('table',false)
-for(const el of document.querySelectorAll('[data-dir],#touchDrop,#drop')){
-  el.onpointerdown=e=>{e.preventDefault();action(dirs[el.dataset.dir]??'drop')}
-  el.onclick=e=>{if(e.detail===0)action(dirs[el.dataset.dir]??'drop')}
+for(const el of document.querySelectorAll('[data-dir]')){
+  el.onpointerdown=e=>{e.preventDefault();action(dirs[el.dataset.dir])}
+  el.onclick=e=>{if(e.detail===0)action(dirs[el.dataset.dir])}
 }
 let gesture
 $('grid').onpointerdown=e=>{
@@ -280,7 +280,6 @@ function frame(now){
   const left=state.end-state.time-(state.countdown?0:delta)
   text('time',format(left))
   $('time').classList.toggle('late',left<=15000)
-  text('pulse',seconds(state.nextScore-state.time-(state.countdown?0:delta))+' s')
   show('countdown',state.countdown>0)
   if(state.countdown)text('countdown',Math.max(1,seconds(state.countdown-delta)))
   else sound.music(state.end-left,state.end)

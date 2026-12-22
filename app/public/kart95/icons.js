@@ -1,0 +1,124 @@
+// 20 px inventory tiles shared between the garage, HUD, orbit and on-track objects.
+const cache=new Map()
+// Striker212's supplied SMW sheet. The quantity belongs to the inventory art,
+// never to a single projectile or to the kart during autopilot.
+const badges={4:[12,49],5:[41,49],6:[70,49],7:[99,49],8:[99,70],
+  11:[70,70],12:[41,70],13:[12,91],14:[308,49],15:[279,49]}
+const inventory=new Map()
+export function loadItemSheet(url,ready){
+  if(!url)return
+  const sheet=new Image()
+  sheet.onload=()=>{
+    for(const [id,[x,y]] of Object.entries(badges)){
+      const el=document.createElement('canvas')
+      el.width=el.height=20
+      const c=el.getContext('2d')
+      c.drawImage(sheet,x,y,20,12,0,4,20,12)
+      const pixels=c.getImageData(0,0,20,20)
+      const data=pixels.data
+      for(let j=0;j<data.length;j+=4)if(!(data[j]|data[j+1]|data[j+2]))data[j+3]=0
+      c.putImageData(pixels,0,0)
+      inventory.set(+id,el)
+    }
+    ready()
+  }
+  sheet.src=url
+}
+export const itemBadge=id=>inventory.get(id)
+const sprites=new Image()
+sprites.src='./items.png'
+// Source rectangles on the supplied inventory sheet. Missing effects use the garage art.
+const frames={1:[353,240,76,60],2:[945,240,78,59],3:[347,311,86,64],
+  17:[548,309,83,66],18:[554,239,77,64],19:[749,239,78,64],20:[949,309,72,65],
+  21:[354,381,67,62],22:[749,309,80,65],4:[946,451,83,60],5:[547,523,86,62],6:[745,523,83,62],7:[744,451,88,67],
+  8:[350,590,80,62],9:[954,519,69,62],10:[744,587,91,67],11:[950,380,70,62],12:[546,451,82,66]}
+function sprite(el,id,badge){
+  if(!sprites.naturalWidth||!frames[id])return
+  const c=el.getContext('2d')
+  const small=!badge&&id>=4&&id<=7
+  const region=small?[[945,240,78,59],[347,311,86,64],[548,309,83,66],[353,240,76,60]][id-4]:
+    !badge&&id===9?[753,380,72,61]:frames[id]
+  c.imageSmoothingEnabled=false
+  c.drawImage(sprites,...region,0,1,20,18)
+  const pixels=c.getImageData(0,0,20,20)
+  for(let i=0;i<pixels.data.length;i+=4){
+    if(pixels.data[i]+pixels.data[i+1]+pixels.data[i+2]<65)pixels.data[i+3]=0
+  }
+  c.putImageData(pixels,0,0)
+}
+sprites.onload=()=>{for(const [k,c] of cache)sprite(c,k>>1,k%2)}
+export function icon(id,badge=true){
+  const key=id*2+Number(badge)
+  if(cache.has(key))return cache.get(key)
+  const el=document.createElement('canvas')
+  el.width=el.height=20
+  const c=el.getContext('2d'),ink='#14142e',white='#fffee7',gold='#ffd833',orange='#ff7726',cyan='#47f8fd'
+  const r=(x,y,w,h,t)=>{c.fillStyle=t;c.fillRect(x,y,w,h)}
+  function disk(x,y,radius,t){
+    for(let i=-radius;i<=radius;i++){
+      const n=Math.round(Math.sqrt(radius*radius-i*i))
+      r(x-n,y+i,n*2+1,1,t)
+    }
+  }
+  function gem(x,y,n,t){
+    disk(x,y,n,ink);disk(x,y,n-1,t);r(x-n+2,y-n+3,3,2,white)
+  }
+  if(id===1){
+    for(let y=1;y<19;y++){const x=15-Math.floor(y*.61);r(x,y,5,1,orange);r(x,y,3,1,gold)}
+    r(3,8,14,4,orange);r(3,8,13,2,gold)
+  }else if(id===2||id===8){
+    const t=id===2?'#8f5cff':'#35d9e3'
+    for(let i=0;i<6;i++)disk(9+Math.round(6*Math.cos(i*2)),11+Math.round(5*Math.sin(i*2)),2,t)
+    gem(9,10,7,t);disk(9,11,4,'#291459')
+    if(id===8)for(let i=0;i<3;i++)r(5+i*4,13,2,5-i,cyan)
+  }else if(id===3){
+    gem(9,10,9,'#5d6a86');disk(9,10,6,ink);disk(9,10,4,orange);disk(9,10,2,ink)
+  }else if(id===4){
+    r(9,2,3,10,gold);r(9,1,3,2,'#9b6418')
+    for(let i=0;i<8;i++){
+      const y=Math.round(9+i*.95-i*i*.15)
+      r(9-i,y,2,4,orange);r(9-i,y,2,3,gold);r(10+i,y,2,4,orange);r(10+i,y,2,3,gold)
+      r(9-i*.5|0,10+i,3,1,gold)
+    }
+    r(9,5,1,7,white)
+  }else if([5,6,12].includes(id)){
+    const t=id===5?'#56e04c':id===6?'#ff3e36':'#3585ff'
+    if(id===12)for(const x of [3,9,15])r(x,2,2,8,white)
+    gem(9,10,8,t);r(2,11,15,4,ink);r(1,13,17,3,white);r(3,16,13,1,'#93b7dd')
+    r(6,5,8,1,ink);r(6,6,1,4,ink);r(13,6,1,4,ink);r(7,10,6,1,ink);r(8,6,3,1,white)
+  }else if([7,11,16].includes(id)){
+    const t=id===11?gold:id===16?cyan:'#fd4d38'
+    gem(9,9,8,t);r(2,11,15,4,t);r(2,14,15,1,ink);r(6,14,7,4,white)
+    r(11,15,2,3,'#bba593');disk(9,7,3,white);r(3,9,2,3,white);r(14,9,2,3,white)
+    if(id===11){r(4,2,11,2,orange);for(const x of [4,9,13])r(x,0,2,3,gold)}
+    if(id===16)r(7,7,5,1,ink)
+  }else if(id===9){
+    for(let i=0;i<8;i++)disk(9+Math.round(6*Math.cos(i*.785)),9+Math.round(6*Math.sin(i*.785)),3,orange)
+    gem(9,9,6,gold);disk(9,10,3,'#ff4323');r(9,5,2,6,white)
+  }else if(id===10){
+    r(9,3,5,3,'#bda875');r(12,1,2,4,gold);r(15,1,3,2,orange)
+    gem(9,11,8,'#465079');disk(10,12,5,'#272344');r(4,8,4,2,white);r(9,9,2,6,orange)
+  }else if(id===13){
+    for(let j=0;j<7;j++)r(1+j,16-j,3,3,j%2?gold:orange)
+    for(let j=0;j<9;j++)r(6+j,8-j,6,6,'#a4b7df')
+    disk(15,4,3,'#ff5337');gem(11,8,3,cyan);r(4,9,3,6,'#ff5b29');r(6,13,6,3,'#ff5b29')
+  }else if(id===14){
+    for(let j=0;j<15;j++){
+      const x=14-Math.abs(7-j)
+      r(x-3,j+2,6,1,'#275def');r(x-3,j+2,4,1,cyan)
+    }
+    r(4,2,5,2,white);r(4,15,5,2,white)
+  }else if(id===15){
+    r(4,9,4,9,orange);r(2,6,12,6,'#ed4325')
+    for(let i=0;i<7;i++)r(7+i,6-Math.floor(i/2),1,6+Math.floor(i/2)*2,gold)
+    r(13,2,2,14,orange);r(16,6,2,6,white);r(4,7,5,2,white)
+  }
+  if(badge&&id>=4&&id<=7){
+    r(11,10,9,10,ink)
+    for(const y of [11,14,17])r(13,y,6,2,white)
+    r(17,11,2,8,white)
+  }
+  sprite(el,id,badge)
+  cache.set(key,el)
+  return el
+}

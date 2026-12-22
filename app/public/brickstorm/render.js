@@ -1,5 +1,5 @@
-import {tile,piece} from './art.js'
-import {shapes,W,H,FLOOR,LOCK_MS} from './pieces.js'
+import {tile,piece,magicCore} from './art.js'
+import {shapes,W,H,FLOOR,CORE,LOCK_MS,PICKUP_MS} from './pieces.js'
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
 
 // Pre-render the bevels once for all twelve boards.
@@ -35,7 +35,11 @@ export function draw(c,p,main=false,aim=-1){
       if(i<W)g.fillRect(i*s,0,1,c.height)
     }
   }
-  const block=(id,x,y)=>g.drawImage(sprites[id],x*s,y*s,s,s)
+  const cores=[]
+  const block=(id,x,y)=>{
+    g.drawImage(sprites[id&(CORE-1)],x*s,y*s,s,s)
+    if(id&CORE)cores.push([x,y])
+  }
   const rise=p.rise&&motion?p.rise.count*(p.rise.time/340)**2:0
   const loss=motion?p.loss??0:0
   const seed=p.id.charCodeAt(0)+p.id.charCodeAt(p.id.length-1)
@@ -66,10 +70,11 @@ export function draw(c,p,main=false,aim=-1){
     const t=Math.min(1,(p.lock||0)/LOCK_MS)
     const pulse=motion ? .17*Math.sin(Math.PI*Math.min(1,t*1.65))**2:0
     const glow=.09+pulse+.48*t**3
-    for(const [x,y] of shapes[p.type][p.rotation].cells){
+    for(const [i,[x,y]] of shapes[p.type][p.rotation].cells.entries()){
       if(main){
         g.strokeStyle='#c1e8ff99';g.lineWidth=2
         g.strokeRect((p.x+x)*s+2,(p.ghost+y)*s+2,s-4,s-4)
+        if(i===p.core&&p.y!==p.ghost)magicCore(g,(p.x+x+.2)*s,(p.ghost+y+.2)*s,s*.6)
       }
       block(p.type,p.x+x,p.y+y)
       if(grounded){
@@ -80,12 +85,15 @@ export function draw(c,p,main=false,aim=-1){
         g.strokeStyle='rgba(255,255,255,'+(.35+.65*t)+')'
         g.strokeRect(left+1,top+1,s-2,s-2)
       }
+      if(i===p.core)cores.push([p.x+x,p.y+y])
     }
   }
+  for(const [x,y] of cores)magicCore(g,x*s,y*s,s)
   if(p.flash){
-    g.fillStyle='rgba(255,255,190,'+(p.flash.time/520)**5+')'
+    const magic=p.flash.magic
+    g.fillStyle=(magic?'rgba(26,212,255,':'rgba(255,255,190,')+.34*(p.flash.time/520)**5+')'
     for(const y of p.flash.rows)g.fillRect(0,y*s,W*s,s)
-    if(motion)for(const y of p.flash.rows)debris(g,s,5,y+.5,1-p.flash.time/520,5)
+    if(motion)for(const y of p.flash.rows)debris(g,s,5,y+.5,1-p.flash.time/520,5,magic)
   }
   if(p.blast){
     const {x,y,time}=p.blast
@@ -103,6 +111,10 @@ export function draw(c,p,main=false,aim=-1){
     g.fillStyle='rgba(62,252,236,'+t*.26+')'
     g.fillRect(0,0,c.width,c.height)
     if(motion)for(let k=0;k<8;k++)g.fillRect(0,(t*H+k*2.5)%H*s,c.width,s*.13)
+  }
+  if(p.pickup&&motion){
+    const t=(PICKUP_MS-p.pickup.time)/720
+    if(t<1)for(const at of p.pickup.cells)coreBurst(g,s,at,t)
   }
   if(p.effects.Nebel){
     const drift=p.effects.Nebel/800
@@ -170,18 +182,52 @@ export function draw(c,p,main=false,aim=-1){
     if(loss>0&&loss<1)debris(g,s,5,9,loss,4)
   }
 }
-function debris(g,s,x,y,t,width){
+function coreBurst(g,s,at,t){
+  g.save()
+  g.translate((at%W+.5)*s,(Math.floor(at/W)+.5)*s)
+  g.scale(s,s)
+  const spread=1-(1-t)**3
+  g.globalAlpha=1-t
+  const aura=g.createRadialGradient(0,0,0,0,0,.7+spread)
+  aura.addColorStop(0,'#defeffc0')
+  aura.addColorStop(.4,'#00dcff66')
+  aura.addColorStop(1,'#1744ff00')
+  g.fillStyle=aura
+  g.fillRect(-2,-2,4,4)
+  g.strokeStyle='#55faff'
+  g.lineWidth=.09*(1-t)
+  g.beginPath();g.arc(0,0,.26+1.23*spread,0,2*Math.PI);g.stroke()
+  const rays=1.1*(1-t)**3
+  g.fillStyle='#e3ffff'
+  g.fillRect(-rays,-.048,2*rays,.096)
+  g.fillRect(-.048,-rays,.096,2*rays)
+  for(let i=0;i<16;i++){
+    const angle=i*2.4+t*.9,r=(.32+spread*(.64+(i%5)*.24))
+    const x=r*Math.cos(angle),y=r*Math.sin(angle)-t*t*1.6
+    const size=.055+.035*Math.sin(i+12*t)
+    g.fillStyle=['#aaffff','#009aff','#33ffff','#ffffff'][i%4]
+    g.fillRect(x-size,y-size,size*2,size*2)
+    if(i%3===0){
+      g.fillRect(x-size*2,y-size*.5,size*4,size)
+      g.fillRect(x-size*.5,y-size*2,size,size*4)
+    }
+  }
+  g.restore()
+}
+const fragments=['#7afaff','#ffd94a','#ff8741','#fff','#ed80ff']
+const sparks=['#99fdff','#00baff','#688eff','#fff','#00ffff']
+function debris(g,s,x,y,t,width,magic=false){
   g.save();g.globalAlpha=Math.max(0,1-t*t)
   for(let i=0;i<54;i++){
     const u=Math.sin(i*17),v=Math.cos(i*43)
-    g.fillStyle=['#7afaff','#ffd94a','#ff8741','#fff','#ed80ff'][i%5]
+    g.fillStyle=(magic?sparks:fragments)[i%5]
     const dx=x+width*u+v*t*4,dy=y+t*(u*4-7)+9*t*t
     g.fillRect(Math.floor(dx*s),Math.floor(dy*s),s*.13,s*.13)
   }
   g.restore()
 }
-export function queue(c,types){
+export function queue(c,types,position=1,core=-1){
   const g=c.getContext('2d')
   g.clearRect(0,0,c.width,c.height)
-  types.forEach((type,i)=>piece(g,type,60,36+i*72,type===11?22:24))
+  types.forEach((type,i)=>piece(g,type,60,36+i*72,type===11?22:24,0,i+1===position?core:-1))
 }

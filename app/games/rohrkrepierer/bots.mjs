@@ -44,7 +44,6 @@ export function bot(g,p,act){
       if(p.x<45)p.dir=1
       if(p.x>W-45)p.dir=-1
       p.moveUntil=t+30+Math.round(g.random()*63)
-      if((p.dir&&Math.abs(p.vx)<4||danger)&&g.random()<.45)act(g,p,'jump')
     }
     if(p.since==null&&t>=p.lock&&t>=(p.observe??0)){
       const candidates=g.players.filter(q=>q!==p&&!q.dnf&&!q.dead&&q.safe<=t)
@@ -52,7 +51,8 @@ export function bot(g,p,act){
       if(!q)return
       const choices=[0,0,1,2].filter(w=>p.cd[w]<=t)
       if(!choices.length)return
-      p.weapon=p.special??choices[Math.floor(g.random()*choices.length)]
+      const arsenal=p.special==null?choices:[p.special,...p.reserve]
+      p.weapon=arsenal[Math.floor(g.random()*arsenal.length)]
       if(p.foam>0&&l>0&&(danger||surface(g,p.x+p.dir*26)<p.y-22)&&g.random()<.4){
         p.weapon=3;p.goal=p.dir<0?172:8;p.want=22
       }else plan(g,p,q,p.weapon)

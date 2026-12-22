@@ -82,13 +82,12 @@ export function think(s,p){
       if(escape>=0){p.action=true;dir=escape}
     }
   }
-  // A strong bot can turn a blocked lane into a shot. Include the delay
-  // required to push and verify that an escape still exists afterwards.
-  if(dir==null&&p.level===2&&!p.locked){
+  // Check for a safe escape from the predicted end of a kick.
+  if(dir==null&&p.level===2&&p.kick&&!p.locked){
     for(let i=0;i<4;i++){
       const b=s.bombs.find(v=>v.k===next(s,k,i))
-      if(!b||b.at-s.t<32)continue
-      const target=route(s,b.k,i,p.roll?4:1).at(-1)
+      if(!b||b.slide!=null||b.at-s.t<32)continue
+      const target=route(s,b.k,i,p.roll?4:Math.max(s.w,s.h)).at(-1)
       if(target==null)continue
       const shifted={...b,k:target},test={...s,bombs:s.bombs.map(v=>v===b?shifted:v)}
       if(!rays(test,shifted).cells.some(c=>s.players.some(v=>visible(p,v)&&cell(s,v)===c.k)))continue

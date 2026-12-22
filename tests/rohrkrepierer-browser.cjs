@@ -39,6 +39,11 @@ async function run(){
   await host.addInitScript(()=>{
     window.mockButtons=[]
     Object.defineProperty(navigator,'getGamepads',{value:()=>[{mapping:'standard',connected:true,buttons:window.mockButtons,axes:[]}]})
+    const draw=CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+      if(this.canvas.id==='field'&&/^\d+%$/.test(text))this.canvas.dataset.power=text
+      return draw.call(this,text,...args)
+    }
   })
   await host.goto(url)
   await host.locator(open+':enabled').waitFor()
@@ -78,6 +83,65 @@ async function run(){
     return
   }
   await snap('lobby')
+  if(mode==='reserve'){
+    // Keep the new weapons on screen together, using the real engine and client.
+    const {match,tick,input}=await import('../app/games/rohrkrepierer/engine.mjs')
+    const {SHEEP,BANANA,SQUAD,NAPALM,surface,drops}=await import('../app/public/rohrkrepierer/rules.js')
+    const g=match([{id:'a',name:'Pilot'},{id:'b',name:'Blitz'}],{wind:0})
+    g.tick=60;g.dropAt=Infinity
+    g.columns=g.columns.map((_,i)=>[Math.round(420+30*Math.cos(i*.024))])
+    const [me,enemy]=g.players
+    Object.assign(me,{x:160,special:SHEEP,reserve:[BANANA,SQUAD,NAPALM,BANANA]})
+    enemy.x=850
+    for(const p of g.players)p.y=surface(g,p.x)
+    for(const [w,x] of [[SHEEP,220],[BANANA,470],[SQUAD,550]]){
+      g.shots.push({w,x,y:surface(g,x)-1,vx:10,vy:130,id:++g.serial,born:1,owner:0,origin:160,angle:52,power:60})
+    }
+    for(let i=0;i<64;i++)tick(g)
+    await host.routeWebSocket('**/socket/rohrkrepierer*',ws=>{
+      const publish=()=>ws.send(JSON.stringify({type:'state',state:{...g,phase:'running',round:1,settings:{map:0},hostId:me.id}}))
+      ws.onMessage(raw=>{
+        const m=JSON.parse(raw)
+        if(m.type==='input'){input(g,me,m);publish()}
+      })
+      ws.send(JSON.stringify({type:'welcome',id:me.id}))
+      publish()
+    })
+    await host.click(open)
+    const item=w=>h.locator('#reserve button[data-id="'+w+'"]')
+    await item(BANANA).click()
+    await until(()=>me.weapon===BANANA)
+    assert.equal(await item(BANANA).locator('b').textContent(),'×2')
+    await host.keyboard.press('KeyE')
+    await until(()=>me.weapon===SQUAD)
+    await host.keyboard.press('Digit5')
+    await until(()=>me.weapon===NAPALM)
+    await item(SHEEP).click()
+    await until(()=>me.weapon===SHEEP)
+    await snap('hud')
+    await host.keyboard.press('KeyJ')
+    await until(()=>me.shots===1)
+    await item(SHEEP).waitFor({state:'detached'})
+    assert.equal(me.special,BANANA)
+    await h.locator('#options').click()
+    await h.locator('#mobile').check()
+    await h.locator('#prefs form button').click()
+    await host.setViewportSize({width:390,height:844})
+    await item(SQUAD).click()
+    await until(()=>me.weapon===SQUAD)
+    await snap('portrait')
+    me.reserve=[...new Set(drops)].filter(w=>w!==me.special)
+    await host.keyboard.press('KeyQ')
+    await h.locator('#reserve button').nth(10).waitFor()
+    await snap('all')
+    await host.setViewportSize({width:844,height:390})
+    await item(BANANA).click()
+    await until(()=>me.weapon===BANANA)
+    await snap('landscape')
+    assert.deepEqual(errors,[])
+    console.log('OK · Reserve mit Duplikaten, Direktwahl, E, Platz 5 und Einzelverbrauch')
+    return
+  }
   let guest,phone
   if(mode==='session'||mode==='phone'){
     guest=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1})
@@ -103,7 +167,8 @@ async function run(){
   if(mode==='phone'){
     await host.keyboard.press('F2')
     await host.locator('#keySettings[open]').waitFor()
-    await host.locator('#keyRows [data-action="jump"] [data-slot="0"]').click()
+    assert.equal(await host.locator('#keyRows [data-action="jump"]').count(),0)
+    await host.locator('#keyRows [data-action="next"] [data-slot="0"]').click()
     await host.keyboard.press('KeyV')
     await host.keyboard.press('Escape')
     await host.locator('#keySettings').waitFor({state:'hidden'})
@@ -169,20 +234,20 @@ async function run(){
         if(key)await host.keyboard.down(key)
         held=key
       }
-      if(key&&Math.abs(p.vx)<2&&!p.air&&p.jump<=state.tick)await host.keyboard.press('Space')
       await sleep(120)
     }
     if(held)await host.keyboard.up(held)
     const w=state.players[0].special
-    const {drops}=await import('../app/public/rohrkrepierer/rules.js')
+    const {drops,inventory}=await import('../app/public/rohrkrepierer/rules.js')
+    const stock=inventory(state.players[0])
     assert.ok(drops.includes(w))
     await host.keyboard.press('Digit5')
     await until(()=>state.players[0].weapon===w)
     await snap('weapon')
     await host.keyboard.press('KeyJ')
     await until(()=>state.players[0].shots===1)
-    assert.equal(state.players[0].special,null)
-    assert.equal(state.players[0].weapon,0)
+    assert.deepEqual(inventory(state.players[0]),stock.slice(1))
+    assert.equal(state.players[0].weapon,stock.slice(1).includes(w)?w:0)
     assert.deepEqual(errors,[])
     console.log('OK · Zusatzwaffe eingesammelt und über Platz 5 abgefeuert',w)
     return
@@ -194,7 +259,12 @@ async function run(){
   await until(()=>moves.at(-1)?.dir===-1)
   await frame.evaluate(()=>window.mockButtons[14]={pressed:false})
   await until(()=>moves.at(-1)?.dir===0)
-  await host.keyboard.down('KeyJ');await sleep(570);await host.keyboard.up('KeyJ')
+  await host.keyboard.down('KeyJ');await sleep(570)
+  const [tip,hud]=await frame.evaluate(()=>[document.querySelector('#field').dataset.power,document.querySelector('#power').textContent.replace(' ','')])
+  assert.equal(tip,hud)
+  assert.match(tip,/^\d{2,3}%$/)
+  if(mode==='duel')await snap('charging')
+  await host.keyboard.up('KeyJ')
   await until(()=>state.players[0].shots>0)
   await snap('play')
   if(guest){
@@ -214,8 +284,12 @@ async function run(){
   await snap('pack')
   console.log('live',mode,state.tick,state.players.length,state.rev)
   if(mode==='phone'){
+    await host.keyboard.press('Space')
+    assert.ok(!moves.some(m=>m.action==='jump'))
+    assert.equal(await phone.locator('#jump').count(),0)
+    const before=moves.length
     await host.keyboard.press('KeyV')
-    await until(()=>moves.some(m=>m.action==='jump'))
+    await until(()=>moves.slice(before).some(m=>m.weapon===2))
     await host.mouse.click(545,180,{button:'right'})
     await until(()=>moves.some(m=>m.action==='shield'))
     await host.mouse.click(720,236)

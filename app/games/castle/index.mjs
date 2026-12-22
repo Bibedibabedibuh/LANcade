@@ -6,11 +6,19 @@ import {defaults,valid,heroes,botLevels,defaultBotLevel} from '../../public/cast
 
 export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,host,onChange}){
  const peers=new Map(), seats=[], config={...defaults}
+ const audience=new Set(),views=new Map()
  let closed=false
- let battle,botNo=0,round=0,reveal
- const phase=()=>!battle?'setup':battle.winners?'finished':'running'
+ let battle,botNo=0,round=0,reveal,ending
+ const phase=()=>!battle?'setup':reveal?'finished':'running'
  const seat=id=>seats.find(s=>s.id===id)
- const send=(ws,data)=>{if(ws.readyState===1&&ws.bufferedAmount<131072)ws.send(typeof data==='string'?data:JSON.stringify(data))}
+ function syncName(u){
+  const s=seat(u.id)
+  if(!s||!u.name||s.name===u.name)return false
+  s.name=u.name
+  if(battle)battle.team(u.id).heroes.find(h=>h.id===u.id).name=u.name
+  return true
+ }
+ const send=(ws,data,force=false)=>{if(ws.readyState===1&&(force||ws.bufferedAmount<131072))ws.send(typeof data==='string'?data:JSON.stringify(data))}
  function viewerRoom(){
   return {type:'room',watch:true,id:seats[0]?.id,host:false,phase:phase(),config,seats}
  }
@@ -34,8 +42,23 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   broadcastView?.(json)
   for(const ws of peers.values())send(ws,json)
  }
+ function requestDecision(){
+  ending.ready=true
+  const json=JSON.stringify({type:'decision',round})
+  broadcastView?.(json)
+  for(const ws of peers.values())send(ws,json)
+ }
+ function changeView(ws,m,id){
+  if(!battle||battle.report||!Number.isInteger(m.slot))return
+  const target=seats.find(s=>s.slot===m.slot)
+  if(!target)return
+  if(target.id===id)views.delete(ws)
+  else views.set(ws,target.id)
+ }
  function publish(){
-  if(battle.report&&!reveal){
+  if(battle.report&&!reveal&&!ending){
+   views.clear()
+   // Freeze participation at the final tick, even if a player reconnects later.
    const places=[],participants=[]
    const ranks=new Map(standings(battle.report).map(row=>[row.key,row.rank]))
    for(const p of battle.report.players){
@@ -44,17 +67,27 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
     participants.push(s.id)
     ;(places[ranks.get(p.key)-1]??=[]).push(s.id)
    }
-   if(battle.report.early)onAbort?.()
-   else onResult?.({places,dnfIds:participants.filter(id=>!peers.has(id)),participants})
-   reveal={start:performance.now(),step:0,unlock:0}
-   announce()
+   if(battle.report.early){
+    onAbort?.()
+    reveal={start:performance.now(),step:0,unlock:0}
+    announce()
+   }else{
+    ending={result:{places,dnfIds:participants.filter(id=>!peers.has(id)),participants},
+     ready:false,timer:setTimeout(requestDecision,5000)}
+   }
   }
-  for(const t of battle.teams){
-   const json=JSON.stringify({type:'state',...battle.snapshot(t)})
-   if(t.heroes.some(h=>h.id===seats[0].id))broadcastView?.(json)
-   for(const h of t.heroes)if(peers.has(h.id))send(peers.get(h.id),json)
-   t.fx=[]
+  // One filtered team snapshot per perspective, including that team's fog.
+  const frames=new Map()
+  function sendView(ws,id){
+   const view=views.get(ws),team=battle.team(view??id)
+   const key=view??team
+   if(!frames.has(key))frames.set(key,JSON.stringify({type:'state',view,...battle.snapshot(team)}))
+   // The pause frame is the last one before the timer stops publishing.
+   send(ws,frames.get(key),!!battle.pausedBy)
   }
+  for(const [id,ws] of peers)sendView(ws,id)
+  for(const ws of audience)sendView(ws,seats[0].id)
+  for(const t of battle.teams)t.fx=[]
   if(reveal){
    const json=JSON.stringify(reportFrame())
    broadcastView?.(json)
@@ -65,11 +98,35 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   const s=seat(id),admin=id===host.id
   if(!s||!m||typeof m!=='object')return
   const error=message=>send(ws,{type:'error',message})
-  if(admin&&m.type==='reset'){
-   onAbort?.();battle=null;reveal=null
+  if(ending){
+   if(!admin||!ending.ready||m.round!==round||!['showReport','discard'].includes(m.type))return
+   const {result}=ending
+   ending=null
+   if(m.type==='showReport'){
+    reveal={start:performance.now(),step:0,unlock:0}
+    onResult?.(result)
+    announce()
+    publish()
+    return
+   }
+  }else if(m.type==='discard'||m.type==='showReport')return
+  if(admin&&(m.type==='reset'||m.type==='discard')){
+   if(!reveal)onAbort?.()
+   views.clear();battle=null;reveal=null
    for(const a of [...seats])if(!a.bot&&!peers.has(a.id))seats.splice(seats.indexOf(a),1)
   }else if(battle){
    if(reveal)return advance(admin,m)
+   // Separate pause and resume commands make simultaneous clicks idempotent.
+   // Only seated players reach this handler, even while viewing a rival.
+   if(m.type==='pause'||m.type==='resume'){
+    if(battle.winners||!!battle.pausedBy===(m.type==='pause'))return
+    battle.pausedBy=m.type==='pause'?s.name||'Spieler '+(s.slot+1):null
+    publish()
+    return
+   }
+   if(battle.pausedBy)return
+   if(m.type==='view')return changeView(ws,m,id)
+   if(views.has(ws))return
    if(admin&&m.type==='finish'){battle.finish(true);publish();return}
    const reason=battle.command(id,m)
    if(reason)error(reason)
@@ -92,22 +149,30 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   announce()
  }
  const timer=setInterval(()=>{
-  if(!battle||battle.winners)return
+  if(!battle||battle.winners||battle.pausedBy)return
   battle.step()
   publish()
  },100)
  return {
   status:()=>({count:seats.length,max:12,phase:phase(),names:seats.map(s=>s.name),playerIds:seats.map(s=>s.id)}),
   watch(ws){
+   audience.add(ws)
+   ws.on('message',raw=>{
+    let m
+    try{m=JSON.parse(raw)}catch{return}
+    if(m?.type==='view')changeView(ws,m,seats[0]?.id)
+   })
+   ws.on('close',()=>{audience.delete(ws);views.delete(ws)})
    send(ws,viewerRoom())
    if(battle)send(ws,{type:'state',...battle.snapshot(battle.team(seats[0].id))})
    if(reveal)send(ws,reportFrame())
+   if(ending?.ready)send(ws,{type:'decision',round})
   },
   connect(ws,u){
    if(!seat(u.id)){
     if(battle||seats.length>=12)return ws.close(4001,'Kein Platz')
     add(u.id,u.name)
-   }
+   }else syncName(u)
    peers.set(u.id,ws)
    ws.on('message',raw=>{
     if(peers.get(u.id)!==ws)return
@@ -117,6 +182,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
     handle(u.id,m,ws)
    })
    ws.on('close',()=>{
+    views.delete(ws)
     if(peers.get(u.id)!==ws)return
     peers.delete(u.id)
     const s=seat(u.id)
@@ -127,18 +193,15 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    announce()
    if(battle)send(ws,{type:'state',...battle.snapshot(battle.team(u.id))})
    if(reveal)send(ws,reportFrame())
+   if(ending?.ready)send(ws,{type:'decision',round})
   },
   leave(u){
    const s=seat(u.id)
    if(!battle&&s&&!u.host){seats.splice(seats.indexOf(s),1);announce()}
   },
   updateUser(u){
-   const s=seat(u.id)
-   if(!s)return
-   s.name=u.name
-   if(battle)battle.team(u.id).heroes.find(h=>h.id===u.id).name=u.name
-   announce()
+   if(syncName(u))announce()
   },
-  close(){closed=true;clearInterval(timer);peers.clear()}
+  close(){closed=true;clearInterval(timer);clearTimeout(ending?.timer);peers.clear();views.clear();audience.clear()}
  }
 }

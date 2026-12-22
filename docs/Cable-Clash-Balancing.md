@@ -1,8 +1,43 @@
 # Cable Clash · Balancing für 2 bis 12 Spieler
 
-Für die Standardrunde empfehle ich weiterhin **120 Sekunden, normales Tempo und Kabelabwurf**. Im direkten Vergleich mit abgeschaltetem Abwurf sanken die Crashs pro Bot von 3,60 auf 3,38. Die mittlere Punktzahl stieg dabei von 24,74 auf 25,04. Das spricht für einen nützlichen Fluchtweg bei überschaubarem Einfluss auf die Wertung.
+## Drei Spielmodi
 
-## Vergleich der Spielstände
+Voreingestellt sind **Endlänge**, 120 Sekunden und normales Tempo. Chip, Kabelrolle und Goldstecker bringen ein, zwei oder drei Glieder. Beim Nachfüllen liegen die Wahrscheinlichkeiten bei 75 %, 20 % und 5 %. Auf jeder Startbahn liegt zunächst ein normaler Chip. Start- und Wiedereinstiegsglieder erhöhen nur die Länge. Beim Crash fällt die Länge auf null, der Sammelstand bleibt erhalten. Bei identischer Wertung teilen sich die Spieler ihren Platz.
+
+### Ergebnisse der Simulation
+
+Je Modus liefen 2.562 vollständige Bot-Runden mit 2 bis 12 Plätzen, insgesamt 7.686 Partien. Der Test zählt die Glieder aus allen Sammelereignissen unabhängig nach und prüft je Spieler zusätzlich Wertung und Platzierung.
+
+| Spielmodus | Punkte je Bot | Geteilter Sieg pro Runde | Ø Platz leicht | Ø Platz mittel | Ø Platz schwer |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Endlänge | 18,53 | 4,53 % | 5,02 | 4,45 | 3,68 |
+| Gesammelt | 121,94 | 4,92 % | 5,88 | 4,01 | 3,48 |
+| Kombination | 139,83 | 2,89 % | 5,74 | 4,19 | 3,52 |
+
+Punkte und geteilte Siege beziehen sich auf alle Partien. Die mittleren Plätze stammen aus gemischten Standardrunden mit je 2.940 Bot-Einsätzen pro Stärke und Modus. In der Kombination zählt die Summe aus Endlänge und gesammelten Gliedern. Dadurch hat die Sammelsumme im Schnitt den größeren Anteil.
+
+### Wiedereinstieg
+
+Ohne die frühere Längenbegrenzung können große Kabel freie Startbahnen versperren. Dauert die Suche nach der regulären Wartezeit weitere 0,8 Sekunden, genügt eine Bahn mit drei freien Schritten und einem Seitenausgang. Abstand und freie Felder werden beim Einsetzen erneut geprüft.
+
+In zwei Serien mit identischen Startwerten sank die längste beobachtete Wartezeit von 14,458 auf 5,824 Sekunden. Von 245.592 abgeschlossenen Wiedereinstiegen dauerten 95 % höchstens 2,961 Sekunden. Vier dauerten länger als fünf Sekunden. Diese Werte betreffen simulierte Bot-Runden und sind keine garantierten Zeitgrenzen.
+
+### Wiederholung
+
+```powershell
+node tests/cableclash-balance.mjs out/cableclash/modes-compact.json 1 2601
+node tests/cableclash-report.mjs out/cableclash/modes-compact.json
+```
+
+---
+
+## Archiv der früheren Spielregeln
+
+Die folgenden Messungen stammen aus der Version mit Abwurf, Zeitwertung und Schnittpunkten. Sie sind nur zum historischen Vergleich erhalten.
+
+Die damalige Standardrunde lief mit 120 Sekunden, normalem Tempo und Kabelabwurf. Im direkten Vergleich mit abgeschaltetem Abwurf sanken die Crashs pro Bot von 3,60 auf 3,38. Die mittlere Punktzahl stieg dabei von 24,74 auf 25,04.
+
+### Vergleich der Spielstände
 
 Die Abschlussserie umfasst 18.540 vollständige Serverpartien mit Bots. Pro Stand wurden dieselben 9.270 Kombinationen aus Startwert, Besetzung und Regeln simuliert. Der Zufallsverlauf kann ab der ersten abweichenden Entscheidung auseinanderlaufen. Für diese Serie wurden neue Startwerte verwendet. Die Versuche zur Abstimmung sind separat ausgewertet.
 
@@ -19,7 +54,7 @@ Die Abschlussserie umfasst 18.540 vollständige Serverpartien mit Bots. Pro Stan
 | Durch Schnitte erzielte Punkte | 9,92 % | 7,69 % |
 | Partien mit geteiltem ersten Platz | 2,04 % | 2,87 % |
 
-## Unterschiede nach Spielerzahl
+### Unterschiede nach Spielerzahl
 
 Je Stand wurden 1.080 Duelle und 324 Standardpartien je weiterer Spielerzahl simuliert. Punkte, Crashs, Schnitte und Abwürfe sind Mittelwerte pro Bot und Partie. Die beiden rechten Spalten zeigen die Crashquote innerhalb von zwei Sekunden nach dem jeweiligen Ereignis im neuen Stand.
 
@@ -39,7 +74,7 @@ Je Stand wurden 1.080 Duelle und 324 Standardpartien je weiterer Spielerzahl sim
 
 Das Duellfeld misst jetzt 18 × 11 Felder. Im Vorversuch mit je 360 gemischten Duellen und identischer KI stiegen die Schnitte pro Bot beim Wechsel von 20 × 12 auf 18 × 11 von 0,29 auf 0,48. Auf 16 × 10 gab es 0,50 Schnitte, die Crashs stiegen aber von 2,70 auf 3,59. Für drei bis zwölf Plätze bleiben die bisherigen Größen erhalten. Zu dritt läuft die Partie am ruhigsten.
 
-## Bot-Stärken
+### Bot-Stärken
 
 | Stufe | Punkte vorher → jetzt | Crashs vorher → jetzt | Schnitte jetzt |
 | --- | ---: | ---: | ---: |
@@ -57,14 +92,14 @@ Leichte Bots prüfen vor jeder Bewegung den verfügbaren Raum und schauen vier S
 
 Jedes Paar der jeweiligen Stufen innerhalb einer Partie zählt einmal, Gleichstände zählen halb. Im Duell gab es je 360 Partien pro Paarung. Zuvor gewann Mittel alle Duelle gegen Leicht. Der Abstand zwischen Mittel und Schwer ist in großen Gruppen kleiner. Wie anspruchsvoll die Stufen für Einsteiger sind, bleibt in menschlichen Spielrunden zu prüfen.
 
-## Wertung
+### Wertung
 
 * In den 396 Runden über 90 Sekunden fiel die letzte Längenwertung vorher immer auf Sekunde 80. Nun zählt die Länge bei 18, 36, 54, 72 und 90 Sekunden. Die anderen Rundendauern behalten den 20-Sekunden-Takt. Die Punkte pro Bot über 90 Sekunden stiegen von 15,13 auf 20,44. Dazu trägt auch die geänderte KI bei.
 * Ein Schnitt zählt bis zum dritten zurückliegenden Kopffeld, wenn der Verursacher selbst überlebt. Neu platzierte Körperteile geben keine kostenlosen Schnittpunkte. Die Länge bleibt die wichtigste Punktequelle.
 * Bei sieben bis zwölf Plätzen hätten ohne Schnittpunkte 34,36 % der Partien andere Erstplatzierte. Sechs statt drei Punkte hätten die Erstplatzierten in 25,72 % verändert. Diese Nachrechnung verwendet dieselben Fahrten und berücksichtigt geteilte Siege. Drei Punkte geben dem Abschneiden bereits Einfluss, ohne den Wert einer ganzen Längenwertung bei maximaler Länge zu erreichen.
 * Geteilte Siege kommen bei 60 Sekunden mit hohem Tempo in 6,23 % und bei 90 Sekunden in 7,58 % der Runden vor. Bei 120 Sekunden sind es 2,87 %. Die Entscheidung über weniger Crashs und danach die Rekordlänge sowie die Session-Wertung bleiben unverändert.
 
-## Abwurf und Wiedereinstieg
+### Abwurf und Wiedereinstieg
 
 Die Bots vergleichen die erreichbaren Wege mit und ohne Abwurf. Der erste Schritt muss auch mit dem ungekürzten Kabel gelingen. Kurz vor der Wertung verzichten sie auf einen vermeidbaren Punktverlust, sofern ein Ausweg bleibt. Mindestlänge 7, Kosten von drei Gliedern, ein Warnschritt, zehn Sekunden Sperre und sechs Sekunden Futter für andere bleiben erhalten.
 
@@ -74,13 +109,13 @@ Wiedereinstiege prüfen vier freie Schritte, zwei seitliche Ausgänge und Abstan
 
 Ein separater Vergleich mit je 2.880 gemischten Runden grenzt den Effekt ein. Mit neuer KI und alter Platzsuche lag die schnelle Folgecrashquote bei 0,73 %. Mit zusätzlichem Abstand zum Kabelende und wechselnden Richtungen lag sie bei 0,76 %, mit der zusätzlichen Prüfung drei Felder voraus bei 0,67 %. Der große Rückgang gegenüber dem ursprünglichen Spiel hängt überwiegend mit der Fahrweise zusammen. Die kleinen Unterschiede zwischen den Platzierungen allein sind kein belastbarer Nachweis eines großen Sicherheitsgewinns.
 
-## Prüfumfang und Wiederholung
+### Prüfumfang und Wiederholung
 
 Pro Version liefen 4.320 gemischte Standardpartien, 594 je reiner Bot-Stufe, 1.584 mit deaktiviertem Abwurf, 594 über 60 Sekunden bei hohem Tempo, 396 über 90 Sekunden bei normalem Tempo und 594 über 180 Sekunden bei niedrigem Tempo. Alle elf Spielerzahlen kommen in jeder Gruppe vor. Bei den kurzen und langen Runden ändern sich Dauer und Tempo gemeinsam.
 
 Die Mittelwerte der Standardrunden gewichten jeden Bot gleich. Die Folgecrashquoten verwenden nur Ereignisse mit zwei vollen Sekunden bis zum Rundenende. Vorher wurden 30.893 Crashs nach 38.656 Abwürfen sowie 4.410 nach 122.427 Wiedereinstiegen beobachtet. Jetzt waren es 2.281 nach 30.856 Abwürfen sowie 543 nach 84.549 Wiedereinstiegen.
 
-Die folgenden Befehle starten die Abschlussserie für den aktuellen Spielstand und die Auswertung im Projektverzeichnis.
+Die folgenden Befehle beziehen sich auf die damalige Version der Simulation und Auswertung.
 
 ```powershell
 node tests/cableclash-balance.mjs out/cableclash/wiederholung.json 3 9319

@@ -1,58 +1,118 @@
-#result{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(#0b09105e,#0a0813df);z-index:3;font-size:clamp(13px,min(1.3vw,2.1vh),18px);font-variant-numeric:tabular-nums}
-#result>section{width:min(94vw,1120px);height:min(92vh,780px);display:grid;grid-template-rows:auto auto 1fr auto;gap:.9em}
-#result h2{font-size:1.75em}
-#reportMeta{font-weight:bold;letter-spacing:.04em}
-#honor{display:flex;align-items:center;gap:1.2em;min-height:8.2em;padding:.8em 1.2em;border:1px solid #ac7843;background:linear-gradient(90deg,#1d1312e8,#331e18eb 38%,#26172cb3 65%,#110f1ce6),url('../castleArt.webp') center 40%/cover;box-shadow:inset 0 0 20px #08080bb3;text-shadow:1px 2px 3px #000}
-#honor .face{width:6.25em;flex:none;border:2px solid #e6af5c;box-shadow:0 0 0 3px #271712,0 6px 12px #080709}
-#honor strong{display:block;font:bold 1.9em Georgia,serif;line-height:1.25;color:#fff4db}
-#honor .recipient{min-width:0;overflow-wrap:anywhere}
-#honor .amount{margin-left:auto;text-align:right;white-space:nowrap}
-#honor .amount strong{color:var(--gold);font-size:2.2em}
-#honor small,#honor span{color:#ffe7c2;font-size:.95em}
-.ledger{display:grid;grid-template-columns:1.9fr 1fr;min-height:0;gap:.9em}
-.ledger aside,#ranks{min-height:0;background:#100f18;border:1px solid #554331;overflow:auto;scrollbar-color:#a78250 #201c20}
-.ledger aside{display:flex;flex-direction:column}
-.ledger h3,.rankHead{background:var(--wood);font:bold 1em Georgia,serif;color:#ffdd96;line-height:2.7em;padding:0 .9em}
-#medals{overflow:auto;padding:0 .8em;scrollbar-color:inherit}
-.medal{display:flex;justify-content:space-between;align-items:center;padding:.7em 0;gap:.55em;border-bottom:1px solid #ffffff1a}
-.medal:before{content:'✦';color:#ffd47c;font-size:1.45em}
-.medal div{flex:1}
-.medal small,.army small{display:block}
-#medals p{margin:1em .2em;color:#d4c7b1;line-height:1.6}
-.rankLine{display:grid;grid-template-columns:4em minmax(0,1fr) 5em 5em 5.2em;align-items:center;text-align:right;gap:.25em;padding:0 .8em}
-.rankLine>:nth-child(-n+2){text-align:left}
-.rankHead{position:sticky;top:0;z-index:1}
-.rankLine:not(.rankHead){padding-block:.48em;border-bottom:1px solid #ffffff14}
-.rankLine:nth-child(odd):not(.rankHead){background-color:#ffffff05}
-.rankLine.own{box-shadow:inset 3px 0 #f5cb78}
-#ranks .earned,#ranks .first{background:linear-gradient(100deg,#623817,#372622 78%,#503117)}
-.army{display:flex;align-items:center;gap:.65em}
-.army .face{width:2.35em;flex:none;border:1px solid var(--rim)}
-.army span{min-width:0}
-.army small,.army b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rise{color:#8ce4a0}
-.drop{color:#ff8974}
-.bonus{color:var(--gold)}
-#result footer{margin:0;flex-wrap:wrap}
-#result footer button{flex:none;padding:.55em 1.15em}
-#reportNote{font-size:.92em;color:#d4c7b1;flex:1}
-#statistics{width:min(96vw,1280px);max-height:92vh;color:#f6e8ca;overflow:auto}
-#statistics::backdrop{background:#050509cf}
-#statTable h3{margin:1.1em 0 .45em}
-#statTable p{line-height:1.5;margin:.8em 0;color:#d6cbb9}
-.tableWrap{overflow:auto}
-#statTable table{border-collapse:collapse;width:100%;font-size:.89em;background-color:#100f18}
-#statTable th,#statTable td{padding:.52em;text-align:right;white-space:nowrap;border-bottom:1px solid #403a38}
-#statTable th{color:#ffdf9a;background:var(--wood)}
-#statTable :is(th,td):first-child{text-align:left;position:sticky;left:0;background-color:#100f18}
-@media(prefers-reduced-motion:no-preference){
- #honor .recipient,#honor .amount,.earned,.medal:first-child{animation:salute .36s ease-out}
- @keyframes salute{from{transform:translateY(.4em);opacity:.2}}
+/* Keep the shared LANcade ceremony in control of stages, actions and ranks. */
+#result.lc-show::before{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+ background:linear-gradient(105deg,#0a0e1e9c,#0a0e1efa 65%),url(art/splash.webp) left center/cover;
+ opacity:.46
 }
-@media(max-height:600px),(max-width:900px){
- #result>section{width:97vw;height:96vh;gap:.5em;padding:.8em}
- #honor{min-height:5.7em;padding:.45em 1em}
- #honor .face{width:4.7em}
- .rankLine{grid-template-columns:3em minmax(0,1fr) 4.8em 4em 4.5em}
- #result footer button{padding:.4em .6em}
+#result .lc-badge .face{border-radius:50%}
+#result :is(#ranks,#medals,#statTable,.tableWrap){scrollbar-color:var(--lc-edge) var(--lc-surface);scrollbar-width:thin}
+#result .lc-medal b{overflow-wrap:anywhere}
+#result .lc-caption{flex-wrap:wrap;gap:6px 12px}
+#result .lc-caption small{margin-left:auto}
+#result .rankLine:not(.rankHead):hover{background-color:#ffffff0b}
+#result .lc-name small{margin-top:3px;font-size:13px}
+#result.lc-show{padding-block:clamp(10px,2vh,28px)}
+#result #statsTitle small{font:600 14px var(--lc-body);color:var(--lc-gold);margin-left:14px;white-space:nowrap}
+#result #statistics{width:min(96vw,1200px);font:500 15px/1.35 var(--lc-body)}
+#result #statistics form{margin-bottom:16px}
+#result #statsTitle{font:800 28px/1.1 var(--lc-display)}
+#result #statTable{max-height:calc(90dvh - 106px);padding-right:5px}
+#result #statTable h3{
+ border-left:4px solid var(--lc-mint);padding-left:10px;margin:0 0 10px;
+ color:var(--lc-ink);text-shadow:none;font:800 21px/1.1 var(--lc-display)
+}
+#result .tableWrap{
+ border:1px solid var(--lc-edge);border-radius:var(--lc-control);margin-bottom:14px;
+ max-height:none;background:var(--lc-surface)
+}
+#result #statTable :is(th,td){padding:7px clamp(5px,.65vw,10px)}
+#result #statTable thead th{background:var(--lc-raised);font-size:14px}
+#result #statTable tbody th{
+ color:var(--lc-ink);box-shadow:inset 3px 0 var(--player);padding-left:13px;
+ white-space:normal;overflow-wrap:anywhere;min-width:132px;max-width:230px
+}
+#result #statTable tbody small{font-weight:500;line-height:1.1}
+#result #statTable tbody tr:last-child>*{border-bottom:0}
+#result #statTable tbody tr:hover>*{background-color:var(--lc-raised)}
+#result #statTable .star{font-weight:800}
+#result #statTable .star span{font-size:.83em}
+#result .scoreDetails{display:grid;grid-template-columns:2fr 3fr;gap:16px}
+#result .scoreDetails section{min-width:0;background:var(--lc-surface);border:1px solid var(--lc-edge);border-radius:var(--lc-radius);padding:16px}
+#result .scoreDetails p+p,#result .placement p{margin-top:8px}
+#result .placementRow{
+ display:grid;grid-template-columns:1fr auto minmax(6em,auto);align-items:center;
+ gap:8px;padding:8px 0;border-top:1px solid var(--lc-edge);font-variant-numeric:tabular-nums
+}
+#result .placementRow b{overflow-wrap:anywhere}
+#result .placementRow strong{text-align:right;color:var(--lc-gold)}
+@media(min-width:1050px){
+ #result #statTable tbody small{display:inline-block;margin-left:7px}
+}
+@media(max-width:1049px){
+ #result #statTable :is(th,td){padding-inline:4px}
+ #result #statTable thead th{white-space:normal}
+ #result #statTable tbody th{min-width:110px;max-width:145px}
+}
+@media(max-width:600px){
+ #result #statsTitle small{display:block;margin:4px 0 0}
+}
+@media(max-width:840px){
+ #result .scoreDetails{grid-template-columns:100%}
+ #result #statsTitle{font-size:23px}
+ #result #statTable tbody th{min-width:105px;max-width:132px}
+ #result .scoreDetails section{padding:12px}
+}
+@media(max-height:700px){
+ #result.lc-show{padding-block:12px}
+ #result .lc-sheet{gap:10px}
+ #result .lc-focus{padding:12px 18px;min-height:100px}
+ #result .lc-focus strong{font-size:clamp(23px,3.8vw,38px)}
+}
+
+/* Live match table. Each castle spans the rows of its defenders. */
+#match #panel.scorePanel{
+ inset:52px 0 calc(var(--dock) + 10px) var(--side,0px);margin:auto;height:fit-content;
+ width:min(820px,100% - var(--side,0px) - 36px);padding:16px;display:flex;flex-direction:column;
+ color:var(--lc-ink);background:var(--lc-panel);box-shadow:var(--lc-shadow),0 12px 40px #02051480;
+ border:1px solid var(--lc-edge);border-radius:var(--lc-radius);outline:none;overflow:hidden;
+ font:600 16px/1.3 var(--lc-body);font-variant-numeric:tabular-nums;container-type:inline-size
+}
+#panel.scorePanel .spread{margin-bottom:14px}
+#scoreTitle{
+ color:var(--lc-ink);font:800 26px/1.1 var(--lc-display);text-shadow:none;
+ padding-left:11px;border-left:4px solid var(--lc-mint)
+}
+#match #panel.scorePanel button.lc-action{
+ background:var(--lc-raised);color:var(--lc-ink);border:1px solid var(--lc-edge);
+ text-shadow:none;border-radius:var(--lc-control);font:700 15px var(--lc-body);padding:8px 14px
+}
+#match #panel.scorePanel button.lc-action:hover{border-color:var(--lc-mint)}
+#scoreScroll{
+ overflow:auto;scrollbar-width:thin;scrollbar-color:var(--lc-edge) var(--lc-surface);
+ background:var(--lc-surface);border:1px solid var(--lc-edge);border-radius:var(--lc-control)
+}
+#scoreTable{width:100%;border-spacing:0;text-align:center}
+#scoreTable :is(th,td){padding:10px clamp(5px,1.4cqw,14px)}
+#scoreTable thead th{position:sticky;top:0;z-index:1;background:var(--lc-raised);color:var(--lc-mint);font-size:14px}
+#scoreTable tbody+tbody tr:first-child>*,#scoreTable tbody tr+tr>*{border-top:1px solid var(--lc-edge)}
+#scoreTable tbody:nth-child(odd){background:#ffffff04}
+#scoreTable [scope=rowgroup] span{display:inline-block;min-width:28px;padding:3px;background:var(--lc-raised);border-radius:7px}
+#scoreTable .scoreHp{min-width:76px}
+#scoreTable .scoreHp i{display:block;height:4px;margin-top:4px;background:var(--lc-mint);border-radius:3px}
+#scoreTable :is(.scorePlayer,thead th:nth-child(5)){text-align:left;border-left:1px solid var(--lc-edge)}
+#scoreTable .scorePlayer{overflow-wrap:anywhere;width:26%}
+#scoreTable .scorePlayer div{font-size:13px;font-weight:500;color:var(--lc-muted)}
+#scoreTable .scorePlayer span:before{content:"";display:inline-block;width:9px;height:9px;background:var(--player);border-radius:50%;margin-right:8px}
+#scoreTable .mine{color:var(--lc-mint)}
+#scoreTable .mine small{display:inline-block;margin-left:8px;padding:1px 5px;background:#153e41;color:inherit;border-radius:5px;font-size:12px}
+@container (max-width:620px){
+ #scoreTable,#scoreTable tbody{display:block}
+ #scoreTable thead{display:none}
+ #scoreTable tr{display:grid;grid-template-columns:repeat(4,1fr);align-items:center}
+ #scoreTable tr>*{min-width:0;padding:6px 2px;font-size:14px}
+ #scoreTable td:before,#scoreTable [scope=rowgroup]:before{display:block;content:attr(data-label);font-size:12px;color:var(--lc-mint)}
+ #scoreTable [scope=rowgroup]:before{content:"Rang"}
+ #scoreTable [scope=rowgroup] span{padding:0}
+ #scoreTable .scorePlayer{grid-column:span 2;width:auto;border:0;padding-left:9px}
+ #scoreTable .scoreHp{min-width:0}
 }

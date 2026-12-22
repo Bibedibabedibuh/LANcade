@@ -24,12 +24,22 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
   const clients = new Map([[host.id, seat(host)]]);
   const bots = [];
   let selection = 'yard', rotation = null;
-  let mode = 'classic';
+  let mode = 'classic', teams = false;
   let custom = defaultRules();
   let round = null, closed = false, lastFrame = 0;
   const running = () => !!round && round.state.phase !== 'finished';
   const player = id => round?.state.players.find(p => p.id === id);
-  const seats = () => [...clients.values(), ...bots].slice(0, CAPACITY);
+  function smallerSide(roster) {
+    return roster.filter(p => p.side === 'ct').length * 2 <= roster.length ? 'ct' : 't';
+  }
+  function seats(humans = [...clients.values()]) {
+    const roster = humans.slice(0, CAPACITY);
+    for (const bot of bots) {
+      if (roster.length >= CAPACITY) break;
+      roster.push(teams ? {...bot, side: smallerSide(roster)} : bot);
+    }
+    return roster;
+  }
   const trimBots = () => bots.splice(Math.max(0, CAPACITY - clients.size));
 
   function status() {
@@ -48,7 +58,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
     const spectators = viewers.filter(c => !state.players.some(p => p.id === c.id && !p.dnf)).length;
     const map = rotation ? rotation[state.leg - 1] : selection;
     const nextMap = rotation && state.nextStageAt && state.leg < 6 ? rotation[state.leg] : undefined;
-    const snapshot = {...state, mode, map, nextMap, hostId: host.id, session, spectators, report: podium.snapshot()};
+    const snapshot = {...state, mode, teams, map, nextMap, hostId: host.id, session, spectators, report: podium.snapshot()};
     if (mode === 'custom') snapshot.custom = custom;
     const data = JSON.stringify({type: 'state', state: snapshot});
     broadcastView?.(data);
@@ -72,7 +82,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
       const finalists = players.filter(p => !p.dnf).map(p => ({
         ...p, wins: round.state.winners.filter(id => id === p.id).length,
       }));
-      const awards = honors(finalists, [['wins', 'Rundensieger', 'Meiste gewonnene Runden']]);
+      const awards = teams ? [] : honors(finalists, [['wins', 'Rundensieger', 'Meiste gewonnene Runden']]);
       const fastest = finalists.filter(p => p.bestMs != null).sort((a,b) => a.bestMs - b.bestMs);
       if (finalists.length > 1 && fastest.length && fastest[0].bestMs !== fastest[1]?.bestMs) {
         awards.push({id: fastest[0].id, name: 'Blitzreaktion', goal: 'Schnellster Treffer',
@@ -156,6 +166,16 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
       selection = msg.map;
       return broadcast();
     }
+    if (msg.type === 'teams') {
+      if (round || client.id !== host.id || typeof msg.teams !== 'boolean' || teams === msg.teams) return;
+      teams = msg.teams;
+      const people = [...clients.values()].slice(0, CAPACITY);
+      if (teams && people.every(p => p.side === people[0].side)) {
+        const opposite = people[0].side === 'ct' ? 't' : 'ct';
+        people.forEach((p, i) => { if (i % 2) p.side = opposite; });
+      }
+      return broadcast();
+    }
     if (msg.type === 'mode') {
       if (round || client.id !== host.id || typeof msg.mode !== 'string' || !Object.hasOwn(MODES,msg.mode)) return;
       mode = msg.mode;
@@ -179,7 +199,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
       podium.handle(msg, client.id === host.id, !!p && !p.dnf);
     }
     if (msg.type === 'side') {
-      if (running() || (session && round) || (msg.side !== 'ct' && msg.side !== 't') || client.side === msg.side) return;
+      if (running() || ((session || teams) && round) || (msg.side !== 'ct' && msg.side !== 't') || client.side === msg.side) return;
       client.side = msg.side;
       if (player(client.id)) player(client.id).side = msg.side;
       return broadcast();
@@ -188,9 +208,12 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
       if (client.id !== host.id) return send(client, {type: 'error', message: 'Nur der Host steuert die Runde.'});
       if (running() || (session && round)) return;
       const humans = [...clients.values()].filter(online).slice(0, CAPACITY).map(c => ({...c, online: true}));
-      const roster = humans.concat(bots).slice(0, CAPACITY);
+      const roster = seats(humans);
+      if (teams && msg.type === 'start' && new Set(roster.map(p => p.side)).size < 2) {
+        return send(client, {type: 'error', message: 'Beide Teams brauchen mindestens einen Spieler oder Bot.'});
+      }
       podium.stop();
-      round = msg.type === 'start' ? new ShootingRange(roster, clock(), random, mode, custom) : null;
+      round = msg.type === 'start' ? new ShootingRange(roster, clock(), random, mode, custom, teams) : null;
       // Draw once per match, independent of broadcasts, reconnects and weapon changes.
       rotation = round && selection === 'random' ? shuffleMaps(random) : null;
       if (round) onStart?.(humans.map(p => p.id), round.state.startAt - round.state.now);
@@ -212,6 +235,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
   function connect(ws, user) {
     if (closed) return ws.close(4001);
     const client = clients.get(user.id) ?? seat(user);
+    if (teams && !clients.has(user.id)) client.side = smallerSide([...clients.values()]);
     const old = client.ws;
     clearTimeout(client.timeout);
     client.ws = ws;
@@ -233,7 +257,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
       }
       if (msg && typeof msg === 'object' && !Array.isArray(msg)) handle(client, msg);
     });
-    send(client, {type: 'welcome', id: client.id});
+    send(client, {type: 'welcome', id: client.id, teams: teams || undefined});
     if (player(user.id)) player(user.id).online = true;
     updateUser(user);
   }

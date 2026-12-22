@@ -9,9 +9,13 @@ export const ships=[
   {name:'Phantom',hp:75,speed:221,gun:1,skill:'Impulssprung',info:'Abfangjäger · Laser'},
   {name:'Titan',hp:145,speed:142,gun:2,skill:'Breitseite',info:'Panzerjäger · Streufeuer'}
 ]
-export const guns=['Plasma','Laser','Streuung','Suchrakete','Bodenrakete','Prisma','Blitz','Flamme']
-export const maxUpgrade=3,maxNova=5
-export const upgrades=['Tempo','Waffe','Heck','Drohne','Ladung','Nova']
+export const guns=['Plasma','Laser','Streufeuer']
+export const weaponLevels=5,maxNova=5
+// Slot 2 already fires at level one. Only earned upgrades can be lost or stolen.
+export const upgradeLimit=slot=>slot===1?weaponLevels-1:3
+export const upgrades=['Tempo','Waffe','Heck','Drohne','Lenkraketen','Nova']
+export const seekerKind=9
+export const seekerInterval=[0,3,2.5,2]
 export const attacks=['Spiegelung','Waffenstörung','Verstärkung','EMP','Diebstahl','Schatten','Lenkrakete','Magnetstörung','Schwere Fracht']
 export const debuffDuration=[10,10,0,10,0,10,0,10,10]
 export const finaleDuration=1.65

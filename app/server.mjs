@@ -2,9 +2,11 @@ import http from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { isSea, getAsset, getAssetKeys } from 'node:sea';
-import { extname } from 'node:path';
+import { dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { installPacks } from './games/kart95/packs.mjs';
 import { WebSocketServer } from 'ws';
 import { partyAddress } from './public/invite-address.js';
 import { createPartyWifi,checkHelper } from './party-wifi.mjs';
@@ -16,6 +18,7 @@ import { createGame as rohrkrepierer } from './games/rohrkrepierer/index.mjs';
 import { createGame as rtminigolf } from './games/rtminigolf/index.mjs';
 import { createGame as galopp } from './games/galopp/index.mjs';
 import { createGame as jumpprix } from './games/jumpprix/index.mjs';
+import { createGame as kart95 } from './games/kart95/index.mjs';
 import { createGame as cableclash } from './games/cableclash/index.mjs';
 import { createGame as tauziehen } from './games/tauziehen/index.mjs';
 import { createGame as hoehenrausch } from './games/hoehenrausch/index.mjs';
@@ -42,6 +45,7 @@ games.set('jetpackjumble',jetpackjumble);
 games.set('cableclash',cableclash);
 games.set('tauziehen',tauziehen);
 games.set('jumpprix',jumpprix);
+games.set('kart95',kart95);
 games.set('rohrkrepierer',rohrkrepierer);
 games.set('rtminigolf',rtminigolf);
 games.set('triggerfriends',triggerfriends);
@@ -65,6 +69,8 @@ let port = startPort, origins=[], chosen='', cookieName;
 const root = new URL('./public/',import.meta.url);
 const assets = new Map();
 const mime = { '.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
+  '.ogg':'audio/ogg',
+  '.wav':'audio/wav',
   '.html':'text/html; charset=utf-8','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp',
   '.ttf':'font/ttf','.woff2':'font/woff2','.png':'image/png','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8' };
 const files = isSea() ? getAssetKeys().filter(k=>k.startsWith('public/')).map(k=>k.slice(7))
@@ -75,6 +81,16 @@ for (const name of files) {
   const data = isSea() ? Buffer.from(getAsset('public/'+name)) : readFileSync(new URL(name,root));
   assets.set('/'+name,{data,type,etag:'"'+createHash('sha256').update(data).digest('hex').slice(0,20)+'"'});
 }
+
+const kartRoot=isSea()?dirname(process.execPath):process.cwd();
+const kartFolder=join(kartRoot,'kart95-packs');
+const customPacks=process.env.LANCADE_KART95_PACKS || (existsSync(kartFolder)?kartFolder:null);
+function bundledPacks(){
+  if(!isSea())return fileURLToPath(new URL('./kart95-packs/',import.meta.url));
+  const prefix='kart95-packs/';
+  return new Map(getAssetKeys().filter(k=>k.startsWith(prefix)).map(k=>[k.slice(prefix.length),Buffer.from(getAsset(k))]));
+}
+installPacks(customPacks || bundledPacks(),assets);
 
 function privateIp(ip) {
   const [a,b]=ip.split('.').map(Number);
@@ -226,11 +242,12 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
     return servePortrait(image,req,res);
   }
   if(path==='/health')return res.end('OK');
-  path=path.replace(/^\/([a-z]+)\//,(_,id)=>'/'+gameId(id)+'/');
+  path=path.replace(/^\/([a-z][a-z0-9]*)\//,(_,id)=>'/'+gameId(id)+'/');
   if(path==='/kabelArt.webp')path='/cableclashArt.webp';
   if(path==='/bombArt.webp')path='/toyboxtntArt.webp';
   if(path==='/duesenArt.webp')path='/jetpackjumbleArt.webp';
   if(path.endsWith('/'))path+='index.html';
+  if(path.startsWith('/kart95/packs/') && !identify(req))return fail(404,'Nicht gefunden.');
   const file=assets.get(path);
   if(!file)return fail(404,'Nicht gefunden.');
   const home=path==='/index.html';
@@ -734,7 +751,7 @@ server.on('upgrade',(req,socket,head)=>{
   socket.on('error',()=>{});
   if(!permitted(req)||req.headers.origin!==(external(req)?'https://':'http://')+req.headers.host || wss.clients.size>=256)
     return socket.destroy();
-  const id=gameId(req.url.match(/^\/socket\/([a-z]+)(?:\?watch=1)?$/)?.[1]);
+  const id=gameId(req.url.match(/^\/socket\/([a-z][a-z0-9]*)(?:\?watch=1)?$/)?.[1]);
   if(id!=='party'&&!games.has(id))return socket.destroy();
   wss.handleUpgrade(req,socket,head,ws=>{
     ws.on('error',()=>{});

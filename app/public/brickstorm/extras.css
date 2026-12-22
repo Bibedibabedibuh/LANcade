@@ -80,13 +80,29 @@ canvas.shield{box-shadow:0 0 13px #18efffb0}
 @keyframes alarm{from{outline:2px solid #ff757780}to{outline:4px solid #ff394e}}
 #timer.sudden{color:#ff858e}
 #timer.sudden::before{content:'SUDDEN DEATH  ';font-size:.77em}
-#aim,#callout{position:absolute;text-align:center;left:2%;right:2%;font:800 clamp(16px,3.8cqh,26px)/1 var(--head);text-transform:uppercase;text-shadow:0 2px var(--ink)}
 #counter i{position:absolute;bottom:0;left:0;height:5px;background:#ffdd4d}
-#callout{top:36%;color:#fff9b7;background:#61209dde;box-shadow:0 4px var(--ink);border-block:3px solid #ffc736;padding:9px 3px;font-size:clamp(18px,5cqh,39px)}
-#aim{top:12%;background:#a71943dc;padding:6px}
+/* Reserve the same space for every event, even with no message. */
+#feedback{width:min(100%,546px);flex:0 0 clamp(20px,3.4dvh,28px);display:flex;align-items:center;justify-content:center;gap:8px;overflow:hidden;white-space:nowrap;margin-bottom:-4px;font:700 clamp(14px,2.4dvh,19px)/1 var(--head)}
+#feedback>*{overflow:hidden;text-overflow:ellipsis;padding:2px 9px;border-radius:4px;background:var(--panel)}
+#feedback:has(#aim:not([hidden])) :is(#callout,#notice,#coreHint),#feedback:has(:is(#callout,#notice):not([hidden])) #coreHint{display:none}
+#feedback #callout{flex:none;color:#fff9b7;background:#61209d;border-inline:3px solid var(--gold);letter-spacing:.5px}
+#feedback #aim{background:#a71943}
+#notice{color:var(--blue)}
+#feedback .pickup,#coreHint::before{color:#8fffff;text-shadow:0 0 6px #00bbff}
+#feedback .pickup{background:#0b2859;border-inline:2px solid #45ebff}
+#coreHint{color:#d6defd}
+#coreHint::before{content:'✦  '}
 .aiming{cursor:crosshair}
 #belt{width:min(100%,546px)}
 #slots button{font-size:clamp(10px,3vw,15px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+#slots .charged{border-color:#59efff;box-shadow:0 0 8px #009dff,inset 0 0 8px #008cff66}
+@media(prefers-reduced-motion:no-preference){
+ #slots .charged{animation:coreArrival 1.15s ease-out}
+ @keyframes coreArrival{
+  0%,35%{box-shadow:0 0 3px #009dff}
+  45%{box-shadow:0 0 15px #00ecff,inset 0 0 13px #00cfffaa;border-color:white}
+ }
+}
 @media(max-height:520px) and (orientation:landscape){
  .roundInfo{height:24px}
  #counter{font-size:15px}

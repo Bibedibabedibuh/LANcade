@@ -33,8 +33,6 @@ $staged = Join-Path $runtime ("LANcade-" + [guid]::NewGuid().ToString('N') + ".e
 try {
   & $NodeExe "$build\package.cjs" $staged
   if ($LASTEXITCODE) {throw 'Fehler beim Paketbau.'}
-  & $tool $staged
-  if ($LASTEXITCODE) {throw 'Fehler beim Einbetten des Icons.'}
   $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($staged)
   if ($info.ProductName -ne 'LANcade' -or $info.FileVersion -ne "$version.0") {
     throw "Erwartet wurde LANcade $version.0."

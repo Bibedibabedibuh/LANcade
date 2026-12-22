@@ -5,7 +5,7 @@ import {achievementPoints,scoreAt,showDuration,showStep} from '../app/public/gal
 import {createGame,view} from '../app/games/galaxy/index.mjs'
 import {recordRanks} from '../app/games/galaxy/race.mjs'
 import {score,playStep} from '../app/public/galaxy/score.js'
-import {attacks,catchup,levels,sabotageTarget,finaleDuration} from '../app/public/galaxy/rules.js'
+import {attacks,catchup,levels,sabotageTarget,finaleDuration,seekerKind} from '../app/public/galaxy/rules.js'
 import {alongside,animateGhosts,edgeMarkers,cameraOffset,animateArrows,interpolateBots,rankLayout,rankAt} from '../app/public/galaxy/render.js'
 import {EventEmitter} from 'node:events'
 import {PartySeries} from '../app/series.mjs'
@@ -235,9 +235,64 @@ test('only accepted damage counts and the interval needs two hits in the same li
   assert.equal(p.hitsTaken,4)
   assert.equal(p.longestGap,60)
 })
+test('slot two upgrades the three fixed primary salvos from 1/5 through 5/5',()=>{
+  const g=match({catchup:0},3)
+  const profiles=[[1,1],[1.35,1.35],[1,1,1.75]]
+  for(const p of g.players){p.wave=20;p.keys.fire=true}
+  for(let level=1;level<=5;level++){
+    if(level>1){
+      for(const p of g.players){
+        p.keys.fire=false
+        for(let i=0;i<2;i++)p.items.push({type:'cell',x:p.x,y:p.y})
+      }
+      tick(g)
+      for(const p of g.players){
+        assert.equal(p.cursor,1)
+        p.actions.upgrade=true
+        p.keys.fire=true;p.shots=[];p.cd=0
+      }
+    }
+    tick(g)
+    for(const p of g.players){
+      const w=view(p)
+      assert.equal(w.weapon,p.ship)
+      assert.equal(w.up[1]+1,level)
+      assert.equal(w.cursor,-1)
+      assert.deepEqual(p.shots.map(b=>b.kind),profiles[p.ship].map(()=>p.ship))
+      assert.deepEqual(p.shots.map(b=>b.power),profiles[p.ship].map(n=>n*(1+.35*(level-1))))
+    }
+  }
+  for(const p of g.players){p.cursor=1;p.actions.upgrade=true}
+  tick(g)
+  for(const p of g.players){
+    assert.equal(p.cursor,1)
+    assert.equal(p.up[1],4)
+    p.items.push({type:'cell',x:p.x,y:p.y})
+  }
+  tick(g)
+  assert.ok(g.players.every(p=>p.cursor===2))
+})
+test('theft and death change upgrade levels without transferring another ship’s weapon',()=>{
+  for(const level of [3,4]){
+    const g=match({},3),[,phantom,titan]=g.players
+    phantom.up[1]=level;titan.up[1]=4
+    phantom.seed=5636182;phantom.attack=100
+    phantom.actions={sabotage:true,target:titan.id}
+    tick(g)
+    assert.equal(view(titan).theft,'Streufeuer -1')
+    assert.deepEqual([phantom.up[1],titan.up[1]],[4,3])
+    for(const p of [phantom,titan]){
+      p.hp=1
+      p.bullets.push({x:p.x,y:p.y,vx:0,vy:0,t:0})
+    }
+    tick(g)
+    assert.deepEqual([phantom.up[1],titan.up[1]],[2,1])
+    assert.deepEqual([view(phantom).weapon,view(titan).weapon],[1,2])
+  }
+})
 test('one piercing projectile may hit several targets but earns only one accuracy hit',()=>{
-  const g=match(),[p]=g.players
-  p.wave=20;p.weapon=1;p.keys.fire=true;p.sites=[]
+  const g=match(),[,p]=g.players
+  p.wave=20;p.keys.fire=true;p.sites=[]
   for(const [id,y] of [[1,270],[2,270],[3,248]]){
     p.enemies.push({id,x:p.x-4,y,hp:3,max:3,type:'dart',w:2,h:4,age:0,vx:0,vy:0,cd:10})
   }
@@ -803,7 +858,94 @@ test('sabotage spends one full charge and affects only the selected opponent',()
   }
   assert.equal(cases.size,attacks.length)
 })
-test('only secondary shots carry headings, including the centre round and piercing beams',()=>{
+function seekerFixture(){
+  const game=match({},1),[p]=game.players
+  p.wave=20;p.sites=[];p.ground=[]
+  const add=(x,y,type='dart')=>{
+    const e={id:++p.uid,type,x,y,w:8,h:8,hp:100,max:100,age:0,vx:0,vy:-55,cd:99}
+    p.enemies.push(e)
+    return e
+  }
+  return {game,p,add}
+}
+test('slot five automatically fires 1, 2 or 3 missiles every 180, 150 or 120 ticks',()=>{
+  for(const [level,period] of [[1,180],[2,150],[3,120]]){
+    const {game,p,add}=seekerFixture()
+    const enemy=add(156,65)
+    p.up[4]=level-1;p.cursor=4;p.actions.upgrade=true
+    tick(game)
+    assert.equal(p.up[4],level)
+    assert.equal(p.shots.length,level)
+    assert.ok(view(p).shots.every(s=>s[1]===seekerKind&&s.length===9&&s.every(Number.isFinite)))
+    assert.equal(view(p).rocketReload,1)
+    run(game,period/2)
+    assert.ok(Math.abs(view(p).rocketReload-.5)<1e-8)
+    run(game,period/2-1)
+    assert.equal(p.shotsFired,level)
+    assert.equal(p.shotsHit,level)
+    assert.equal(enemy.hp,100-level*5)
+    tick(game)
+    assert.equal(p.shotsFired,level*2)
+  }
+})
+test('all three seekers can turn back from a corner and intercept a target behind the pilot',()=>{
+  for(const x of [15,449]){
+    const {game,p,add}=seekerFixture()
+    p.x=x;p.y=18;p.up[4]=3
+    const rear=add(464-x,320)
+    rear.vy=-66
+    run(game,118)
+    assert.equal(p.shotsHit,3)
+    assert.equal(rear.hp,85)
+  }
+})
+test('seekers wait for visible targets and respect weapon lock, death and sector transitions',()=>{
+  const {game,p,add}=seekerFixture()
+  p.up[4]=2
+  add(60,40,'wall')
+  add(110,-80)
+  tick(game)
+  assert.equal(p.shotsFired,0)
+  const a=add(80,90),b=add(366,290)
+  p.effect=1;p.debuffUntil=game.time+.5
+  run(game,29)
+  assert.equal(p.shotsFired,0)
+  tick(game)
+  assert.deepEqual(p.shots.map(s=>s.target),[a,b])
+  const heading=view(p).shots[0][4]
+  a.hp=0
+  run(game,5)
+  assert.ok(p.shots.every(s=>s.target===b))
+  assert.notEqual(view(p).shots[0][4],heading)
+  p.hp=1;p.bullets.push({x:p.x,y:p.y,vx:0,vy:0,t:0})
+  tick(game)
+  assert.ok(p.dead)
+  assert.equal(p.shots.length,0)
+  run(game,30)
+  assert.equal(p.shotsFired,2)
+  p.dead=0;p.rocketReload=0
+  tick(game)
+  assert.equal(p.shots.length,1)
+  p.sector++
+  tick(game)
+  assert.equal(p.shots.length,0)
+})
+test('releasing sustained fire no longer creates a charged shot and the Viper special stays independent',()=>{
+  const {game,p,add}=seekerFixture()
+  add(68,70)
+  p.keys.fire=true
+  run(game,110)
+  const before=p.shotsFired
+  p.keys.fire=false
+  tick(game)
+  assert.equal(p.shotsFired,before)
+  assert.equal('charge' in view(p),false)
+  p.up[4]=3;p.actions.special=true
+  tick(game)
+  assert.equal(p.shots.filter(b=>b.special&&b.kind===3).length,9)
+  assert.equal(p.shots.filter(b=>b.kind===seekerKind).length,3)
+})
+test('secondary shots carry headings, including the centre round and piercing beams',()=>{
   const g=match({},3)
   for(const p of g.players){
     p.wave=1 // no tracking targets, so the central missile flies straight

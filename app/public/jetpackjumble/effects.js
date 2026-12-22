@@ -1,4 +1,4 @@
-import {ease} from './motion.js'
+import {ease,blend} from './motion.js'
 
 const tau=Math.PI*2
 const gold='#ffcb39',mint='#62ffe2',ice='#53ceff',rose='#ff5685',hot='#ff6725',white='#fffeed'
@@ -6,8 +6,8 @@ const palette=[[hot,gold],['#ff374a','#ffbd42'],['#158eff',mint],['#aa38fc','#ff
 
 // All emitters use simulation time and stable phase offsets. No random numbers
 // are consumed during painting and no particles survive a change of race.
-export function effects(c,now,world,reduced){
-  const [outer,inner]=palette[world]
+export function effects(c,now,{from,to,progress},reduced){
+  const [outer,inner]=palette[from].map((col,i)=>blend(col,palette[to][i],progress))
   function line(a,b,x,y,width,color){
     c.strokeStyle=color;c.lineWidth=width
     c.beginPath();c.moveTo(a,b);c.lineTo(x,y);c.stroke()

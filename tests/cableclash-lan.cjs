@@ -68,8 +68,15 @@ async function run(){
   await readyPlayers('cableclash',all,until)
   await until(()=>all.every(c=>c.state.players.length===12))
   assert.equal(new Set(all.map(c=>c.welcome.id)).size,12)
+  h.send({type:'config',wrap:true,tunnels:true,obstacles:true})
+  await until(()=>all.every(c=>c.state.options.wrap&&c.state.options.tunnels&&c.state.options.obstacles))
   h.send({type:'start',serial:0})
   await until(()=>all.every(c=>c.state.phase==='running'))
+  assert.ok(h.state.portals.length===2&&h.state.blocks.length>0)
+  for(const c of all){
+    assert.deepEqual(c.state.portals,h.state.portals)
+    assert.deepEqual(c.state.blocks,h.state.blocks)
+  }
   const turn={type:'turn',round:1,tick:0,dir:1,seq:1}
   all.forEach(c=>c.send(turn))
   await until(()=>all.every(c=>c.ack?.accepted))
@@ -83,6 +90,8 @@ async function run(){
   const back=g.reconnect()
   await until(()=>back.state?.players.length===12)
   assert.equal(back.welcome.id,g.welcome.id)
+  assert.deepEqual(back.state.portals,h.state.portals)
+  assert.deepEqual(back.state.blocks,h.state.blocks)
   assert(back.state.players.every(p=>p.online))
   h.party.send({type:'series',action:'create',list:['kabelsalat','cableclash'],closeOpen:true})
   const plan=await until(()=>h.party.state?.series)

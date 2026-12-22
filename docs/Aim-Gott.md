@@ -1,10 +1,16 @@
 # Aim Gott
 
-Aim Gott ist ein gemeinsamer Schießstand für 1–12 Spieler. Der interne Spielschlüssel lautet `aimgott`. Ein Durchgang mit sechs Runden zählt in der Party-Session als **ein einziges Spiel**. CT und T bestimmen die Gewehrwahl. Jeder spielt für sich.
+Aim Gott ist ein gemeinsamer Schießstand für 1–12 Spieler. Der interne Spielschlüssel lautet `aimgott`. Ein Durchgang mit sechs Runden zählt in der Party-Session als **ein einziges Spiel**. CT und T bestimmen die Gewehrwahl. Standardmäßig spielt jeder für sich.
+
+## Teammodus
+
+Der Host kann unter **Deine Seite** den **Teammodus** für jeden Spielmodus einschalten (am Gamepad L3). Falls alle dieselbe Seite gewählt haben, verteilt das Spiel die Spieler zunächst abwechselnd auf CT und T. Bis zum Start kann jeder die Seite wechseln. Bots füllen die kleinere Seite auf. Beide Seiten brauchen mindestens einen Spieler oder Bot.
+
+Treffer und Abzüge zählen gemeinsam zum Rundenziel. Nach sechs Runden entscheidet die Summe aller Teampunkte. Bei Gleichstand teilen sich beide Teams Platz eins. Die Statistik zeigt den individuellen Beitrag und die Fehlschüsse. Wer aussteigt, erhält selbst keinen Platz. Schon erzielte Punkte bleiben beim Team. Sabotage trifft nur die Gegenseite, ein Fehlschlag bei Mystery weiterhin nur den Schützen.
 
 ## Spielablauf
 
-Vor dem Start wählt der Host per Vorschaubild eine feste Karte oder **Zufall** für alle im Raum. Am Gamepad wechselt standardmäßig B zur nächsten Option. Bei Zufall lost der Server für die sechs Runden sechs verschiedene Karten aus. Die nächste Karte wird in der Rundenpause angekündigt. Die Reihenfolge bleibt bei einer erneuten Verbindung erhalten und wird bei einer Revanche neu ausgelost. Alle Karten verwenden dieselben Zielbahnen, Entfernungen und Trefferflächen.
+Vor dem Start wählt der Host per Vorschaubild eine feste Karte oder **Zufall** für alle im Raum. Am Gamepad wechselt standardmäßig B zur nächsten Option. Bei Zufall lost der Server für die sechs Runden sechs verschiedene Karten aus. Die nächste Karte wird in der Rundenpause angekündigt. Die Reihenfolge bleibt bei einer erneuten Verbindung erhalten und wird bei einer Revanche neu ausgelost. Jede Karte hat drei Ansichten für Pistole, Gewehr und AWP. Die Entfernungsschilder markieren bei Gewehr und AWP die kürzeste und die längste Distanz. Alle Karten verwenden dieselben Zielbahnen, Entfernungen und Trefferflächen.
 
 | Karte | Schauplatz |
 |---|---|
@@ -37,7 +43,7 @@ Der Host wählt den Modus vor dem Start per Klick oder mit LT/L2. Die Belegung l
 | Klassisch | 3 Treffer | Nur rote Scheiben. Das ist die Voreinstellung. |
 | Arcade | 5 Punkte | Positive Power-ups und alle fünf besonderen Scheiben. Mystery gibt immer einen Vorteil. |
 | Chaos | 5 Punkte | Zusätzlich Sabotage und das Risiko, sich über Mystery selbst zu treffen. |
-| Eskalation | 5 Punkte | Wie Chaos, mit doppelt so häufigen Extras und 35 % längeren Effekten. |
+| Eskalation | 5 Punkte | Wie Chaos, mit doppelt so häufigen Extras. |
 | Benutzerdefiniert | 1–99 Punkte | Der Host bestimmt einzeln, welche Power-ups, Sabotagen und besonderen Zielscheiben vorkommen. |
 
 Wenn Extras verfügbar sind, erscheint nach 1,2 Sekunden eine Zusatzscheibe, danach bei normaler Häufigkeit alle 5–10 Sekunden, bei Eskalation alle 2,5–5 Sekunden. Wer zuerst trifft, löst die Wirkung sofort aus. Die rote Scheibe bleibt dabei im Spiel.
@@ -53,14 +59,16 @@ Wer alle Extras abwählt, spielt ausschließlich auf rote Scheiben. Sind nur bes
 | Scheibe | Wirkung |
 |---|---|
 | Gold | +2 Punkte |
-| Totenkopf | −1 Punkt, auch unter null |
+| Totenkopf | Rote Scheibe mit Totenkopf statt weißem Punkt. −1 Punkt, auch unter null |
 | Mystery | Zufälliger Vorteil oder eigener Nachteil. In Chaos und Eskalation beträgt das Risiko 50 %, bei Rückstand 25 %. |
 | Jackpot | Kleineres, schnell bewegtes Ziel für +3 Punkte |
 | Bonus | Zufälliger Vorteil |
 
-**Vorteile** gelten nur für den Schützen. Adlerauge vergrößert die rote Scheibe und ihre Trefferfläche für 6,5 Sekunden um 30 %. Aim Bot zieht das Fadenkreuz für 5,5 Sekunden sanft zum nahen Ziel und unterstützt auch direkte Tipps. Wallhack zeigt 7,5 Sekunden lang die Kontur bis zu einer halben Sekunde vor dem Erscheinen. Erst die volle Scheibe zählt. Wer im Gesamtstand zurückliegt, bekommt eine Sekunde mehr.
+**Vorteile und Sabotage dauern in allen Modi jeweils zehn Sekunden.** Beim Rundenwechsel enden alle Effekte. Verschiedene Vorteile wirken gleichzeitig, ein erneuter Treffer auf denselben Vorteil startet dessen Timer neu.
 
-**Sabotage** trifft die anderen aktiven Spieler und Bots. Die Rauchgranate verschleiert die Sicht für 3 Sekunden, die Blendgranate hellt das Bild für 1,55 Sekunden auf und der Promillemodus lässt das Visier für 4 Sekunden schwanken. Ein neuer Vorteil ersetzt den bisherigen. Gegen weitere Sabotage besteht bis 750 ms nach dem Ende eines Nachteils Schutz. Die Restzeiten stehen im Spielbild. Zum Rundenwechsel enden alle Effekte.
+**Vorteile** gelten nur für den Schützen. Adlerauge vergrößert die reguläre Scheibe und ihre Trefferfläche um 30 %. Aim Bot zieht das Fadenkreuz sanft zum nahen Ziel und unterstützt auch direkte Tipps. Wallhack zeigt die Kontur bis zu einer halben Sekunde vor dem Erscheinen. Erst die volle Scheibe zählt.
+
+**Sabotage** trifft aktive Gegner einschließlich Bots. Die Rauchgranate verschleiert die Sicht, bei der Blendgranate klingt die Helligkeit nach dem ersten Aufblitzen langsam ab und im Promillemodus schwankt das Visier. Gegen weitere Sabotage besteht bis 750 ms nach dem Ende eines Nachteils Schutz.
 
 Beim Aktivieren erklärt eine kurze Meldung über oder unter dem Fadenkreuz den Effekt. Oben links zeigen farbige Balken und Zehntelsekunden die jeweilige Restzeit. Grün steht für deinen Vorteil, Rot für erlittene Sabotage und Gelb für deine Sabotage bei Gegnern.
 
@@ -72,13 +80,13 @@ Andere Fadenkreuze erscheinen in der Farbe des jeweiligen Spielers. Ein Treffer 
 
 Der Host kann in der Spielvorbereitung bis zu elf Bots hinzufügen. „Leicht“, „Mittel“ und „Schwer“ lassen sich pro Bot einstellen und mischen. Die Vorgabe ist „Mittel“. Ein Klick auf × entfernt den Bot. Bei voller Besetzung macht der letzte Bot vor dem Start Platz für einen neuen Spieler. Für eine Revanche bleiben die Einstellungen erhalten, sofern genug Plätze frei sind.
 
-Der Server plant Bot-Schüsse erst, wenn die Scheibe sichtbar ist. Die drei Stufen unterscheiden sich in Reaktionszeit, Streuung, Nachführen bei Bewegung und der Zeit zum erneuten Zielen. Die Entfernung beeinflusst Zielzeit und Genauigkeit. Für alle gelten dieselben Trefferflächen, Schusspausen und Waffenregeln. Bot-Fadenkreuze bewegen sich in leichten Bögen mit einer kleinen Zielkorrektur vor dem Schuss. Die Darstellung verändert die Trefferberechnung nicht.
+Der Server plant Bot-Schüsse erst, wenn die Scheibe sichtbar ist. Die drei Stufen unterscheiden sich in Reaktionszeit, Streuung, Nachführen bei Bewegung und der Zeit zum erneuten Zielen. Die Entfernung beeinflusst Zielzeit und Genauigkeit. Für alle gelten dieselben Trefferflächen, Schusspausen und Waffenregeln. Bot-Fadenkreuze bewegen sich in leichten Bögen mit einer kleinen Zielkorrektur vor dem Schuss. Ein kurzer Ring in Spielerfarbe markiert die Stelle eines Bot-Fehlschusses. Die Statistik zählt Fehlschüsse von Menschen und Bots.
 
 ## Wertung und Siegerehrung
 
-- `kills` zählt die Punkte in der aktuellen Runde. `score` zählt alle Punkte des Durchgangs und entscheidet allein über den Endplatz. Gold und Jackpot zählen auch beim Überschreiten des Rundenziels vollständig. Die laufende Anzeige sortiert zuerst nach `kills`, danach nach `score`. Für die Bestzeit zählen nur rote Scheiben.
-- `winners` hält je Runde die ID des alleinigen Spitzenreiters fest. Bei Gleichstand oder null Treffern steht dort `null`. `bestMs` ist die kürzeste gemessene Trefferzeit. Nur `null` bedeutet, dass es keinen Treffer gab. Weder Rundensiege noch Reaktionszeit noch Ehrentitel brechen einen Gleichstand.
-- Ab zwei gewerteten Spielern zeichnet „Rundensieger“ die meisten Rundensiege aus und „Blitzreaktion“ den schnellsten Treffer. Für jeden Titel muss eine Person den jeweiligen Rekord allein halten. Bei null Rundensiegen entfällt „Rundensieger“. Beide Titel bringen null Zusatzpunkte.
+- `kills` zählt die Punkte in der aktuellen Runde. `score` zählt alle Punkte des Durchgangs. Im Teammodus entscheidet die Summe der Punkte einer Seite über den Endplatz, sonst der eigene Punktestand. Gold und Jackpot zählen auch beim Überschreiten des Rundenziels vollständig. Die laufende Anzeige sortiert zuerst nach `kills`, danach nach `score`. Für die Bestzeit zählen nur rote Scheiben.
+- `winners` hält je Runde die ID des alleinigen Spitzenreiters fest, im Teammodus die Seite (`ct` oder `t`). Bei Gleichstand oder null Treffern steht dort `null`. `bestMs` ist die kürzeste gemessene Trefferzeit. Nur `null` bedeutet, dass es keinen Treffer gab. Weder Rundensiege noch Reaktionszeit noch Ehrentitel brechen einen Gleichstand.
+- Ab zwei gewerteten Spielern zeichnet „Rundensieger“ die meisten Rundensiege aus und „Blitzreaktion“ den schnellsten Treffer. Für jeden Titel muss eine Person den jeweiligen Rekord allein halten. Im Teammodus und bei null Rundensiegen entfällt „Rundensieger“. Beide Titel bringen null Zusatzpunkte.
 - Für das Endergebnis gilt die Reihenfolge aus `state.places`. Bei 8, 8 und 5 Treffern ergibt sich `[["a","b"],[],["c"]]`. Beide Ersten bekommen je 5 Partypunkte und der Dritte 1. Die leere Gruppe für Platz zwei muss erhalten bleiben. Auch bei durchgehend null Treffern teilen sich alle Gewerteten den ersten Platz.
 - `participants` enthält nur die menschlichen Spieler der Startaufstellung. Bots können Runden, Plätze und Ehrentitel gewinnen. Bei der Übergabe an Party und Dashboard bleiben reine Bot-Plätze leer, sodass niemand nachrückt. Ausgeschiedene Spieler (`dnf`) bekommen keinen Platz. Zuschauer gehören nicht zur Startaufstellung. Immer mit der Lobby-ID arbeiten, auch wenn sich der Anzeigename ändert.
 - Der Raum meldet das Ergebnis genau einmal per `onResult`. [PartySeries](../app/series.mjs) vergibt 5, 3 und 1 Punkt, beim persönlichen Priospiel das Doppelte. Während der Siegerehrung bleibt der neue Punktestand im Lobby-Snapshot verborgen. [Der Server](../app/server.mjs) wartet auf `presentationDone` und zeigt den Endstand noch 4,5 Sekunden vor dem Wechsel.
@@ -122,6 +130,7 @@ node --test tests/aimgott.test.mjs tests/aimgott-camera.test.mjs tests/aimgott-g
 node tests/aimgott-browser.cjs --powers
 node tests/aimgott-browser.cjs --effects
 node tests/aimgott-browser.cjs --effects --sabotage
+node tests/aimgott-browser.cjs --teams
 node tests/aimgott-browser.cjs --custom
 node tests/aimgott-browser.cjs --sights
 node tests/aimgott-browser.cjs

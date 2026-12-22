@@ -19,6 +19,7 @@ const snap=(p,name)=>p.screenshot({path:'shots/brickstorm-'+name+'.png',fullPage
 // Replay real simulation frames at a fixed moment to check the otherwise random attacks.
 async function preview(url){
   const {Match,defaults}=await import('../app/games/brickstorm/match.mjs')
+  const {CORE}=await import('../app/public/brickstorm/pieces.js')
   const m=new Match(['Ada','Mika','Bo'].map((name,i)=>({name,id:'p'+i,handicap:2+i})),
     {...defaults,arena:3,sudden:true,minutes:1})
   m.elapsed=3000
@@ -33,8 +34,12 @@ async function preview(url){
       keys:{label:(_,action)=>keys[action],action:()=>null}}
     const connect=AudioNode.prototype.connect
     window.meters=[]
+    window.fxNotes=0
+    const buses=[]
     AudioNode.prototype.connect=function(node,...args){
+      if(node===buses[1])window.fxNotes++
       if(node===this.context.destination){
+        buses.push(this)
         const meter=this.context.createAnalyser()
         window.meters.push(meter)
         connect.call(this,meter)
@@ -60,6 +65,9 @@ async function preview(url){
       const box=await page.locator('#center').boundingBox()
       const nav=await page.locator('nav').boundingBox()
       assert.ok(box.y>=nav.y+nav.height,'Board overlaps header at '+width)
+      const feedback=await page.locator('#feedback').boundingBox()
+      assert.ok(feedback.y>=box.y+box.height,'Feedback covers blocks at '+width)
+      assert.ok(feedback.y+feedback.height<=(await page.locator('#slots').boundingBox()).y,'Feedback overlaps inventory at '+width)
       boxes.push([width,box.x,box.y,box.width,box.height])
     }
     await page.setViewportSize({width:1280,height:760})
@@ -128,6 +136,59 @@ async function preview(url){
   assert.deepEqual(await measure(),fieldBefore)
   await page.locator('nav .sound').click()
   await page.locator('#nowPlaying').filter({hasText:'Alarmstufe Rot'}).waitFor()
+  await page.locator('#audio form button').click()
+  const board=a.board
+  a.message=''
+  board.inventory.fill(null)
+  board.effects={}
+  board.anim={}
+  board.blast=board.flash=null
+  board.grid.fill(0)
+  board.grid.fill(6,190,193)
+  board.grid.fill(3,197)
+  board.grid[190]|=CORE
+  board.grid[181]=6
+  board.spawn(1,1)
+  board.y=9
+  board.combo=1
+  board.untilCore=2
+  send()
+  await page.locator('#coreHint').filter({hasText:'Magischer Kern'}).waitFor()
+  await snap(page,'core')
+  await page.evaluate(()=>window.fxNotes=0)
+  board.input('drop')
+  send()
+  await page.locator('#callout').filter({hasText:'COMBO ×2'}).waitFor()
+  await page.locator('#notice').filter({hasText:'2 Extras'}).waitFor()
+  assert.equal(await page.locator('#slots .charged').count(),2)
+  await page.waitForFunction(()=>{
+    const meter=window.meters[1],data=new Float32Array(meter.fftSize)
+    meter.getFloatTimeDomainData(data)
+    return data.some(n=>Math.abs(n)>.001)
+  })
+  const notes=await page.evaluate(()=>window.fxNotes)
+  assert.ok(notes>3,'unique core chime replaces the regular row sound')
+  board.tick(160,m.elapsed+160)
+  send()
+  await page.waitForFunction(()=>document.querySelector('#trails').getContext('2d').getImageData(0,0,innerWidth,innerHeight).data.some(n=>n>0))
+  await snap(page,'combo')
+  assert.equal(await page.evaluate(()=>window.fxNotes),notes,'pickup plays once per event')
+  assert.deepEqual(await measure(),fieldBefore)
+  board.tick(1500,m.elapsed+1660)
+  send()
+  await page.locator('#slots .charged').waitFor({state:'hidden'})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.locator('nav .sound').click()
+  await page.locator('#mute').click()
+  await page.locator('#audio form button').click()
+  board.grid.fill(1,190)
+  board.grid[194]|=CORE
+  board.resolve()
+  send()
+  await page.locator('#slots button.charged').last().waitFor()
+  assert.equal(await page.evaluate(()=>window.fxNotes),notes,'muted pickup')
+  assert.equal(await page.locator('#slots .charged').evaluate(el=>el.getAnimations().length),0)
+  assert.equal(await page.locator('#center :is(#callout,#notice,#aim)').count(),0)
   console.log('BRICKSTORM preview, rewind, audio signal and Sudden Death OK')
   await page.close()
 }

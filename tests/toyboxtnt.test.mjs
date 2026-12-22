@@ -89,16 +89,43 @@ test('same tick chain, turn costs one tile and AI forecasts early second ignitio
   s.t=1;explode(s)
   assert.equal(s.players[0].chain,3);assert.equal(s.bombs.length,0);assert(s.fire.has(k(7,2)))
 })
-test('leaving a bomb blocks return, push once per press, fuse keeps burning',()=>{
+test('walking into a bomb never pushes it without the Kick Boot, even with a Roller Skate',()=>{
   const s=setup(),p=s.players[0]
   Object.assign(p,{x:6,y:3,dir:1,action:true})
+  Object.assign(s.players[1],{x:2,y:1})
   run(s,14);assert.equal(cell(s,p),at(s,7,3))
   p.dir=3;run(s,8)
   assert.equal(cell(s,p),at(s,7,3))
-  run(s,20);assert.equal(s.bombs[0].k,at(s,5,3));assert.equal(s.bombs[0].at,FUSE+1)
-  run(s,24);assert.equal(s.bombs[0].k,at(s,5,3))
-  p.roll=true;p.locked=false;p.push=0;s.grid[at(s,2,3)]='#'
-  run(s,13);assert.equal(s.bombs[0].k,at(s,3,3));assert(!p.roll)
+  const b=s.bombs[0]
+  run(s,36);assert.equal(b.k,at(s,6,3))
+  grant(s,p,'roll');run(s,32)
+  assert.equal(b.k,at(s,6,3));assert(p.roll)
+  assert(!s.events.some(e=>e.kind==='push'))
+  grant(s,p,'kick');run(s,13)
+  assert.equal(b.k,at(s,2,3));assert(!p.roll);assert(p.kick)
+  assert.equal(b.at,FUSE+1)
+})
+test('only the player who collected the Kick Boot can kick, and only for this round',()=>{
+  const s=setup(),[p,q]=s.players
+  Object.assign(p,{x:2,y:3,dir:1})
+  const b={k:at(s,3,3),owner:q.slot,at:400,range:1}
+  s.bombs.push(b)
+  grant(s,q,'kick');run(s,36)
+  assert.equal(b.k,at(s,3,3))
+  s.items[cell(s,p)]='kick';run(s,2)
+  assert.equal(b.kicker,p.slot);assert.equal(b.k,at(s,4,3))
+  s.phase='pause';s.end=s.t+1;tick(s)
+  assert(!p.kick&&!q.kick)
+})
+test('all eight movement directions retain the last facing in idle multiplayer snapshots',()=>{
+  const s=setup(),p=s.players[0]
+  Object.assign(p,{x:4,y:3})
+  for(const [dir,heading] of [0,1,2,3,1,1,3,3].entries()){
+    p.dir=dir;tick(s)
+    assert.equal(view(s).players[0].heading,heading)
+    p.dir=-1;tick(s)
+    assert.equal(view(s).players[0].heading,heading)
+  }
 })
 test('corner buffering, timed gate lock, caps, final band and timeout tie',()=>{
   const s=setup(),p=s.players[0],q=s.players[1]

@@ -3,20 +3,15 @@ import {drawItem} from './icons.js'
 import {spill} from './splatter.js'
 import {blast,crack,illuminate,fxReady} from './effects.js'
 import {gate,woodReady} from './wood.js'
+import {animal,animalsReady} from './animals.js'
 
-const sheet=new Image(),tiles=new Image()
-sheet.src='./animals.webp';tiles.src='./tiles.webp'
-export const ready=Promise.all([sheet.decode(),tiles.decode(),fxReady,woodReady])
+const tiles=new Image()
+tiles.src='./tiles.webp'
+export const ready=Promise.all([animalsReady,tiles.decode(),fxReady,woodReady])
 const crops=[[98,90,457,459],[714,85,425,461],[109,625,418,563],[734,713,405,412]]
 const tau=Math.PI*2
 function sprite(c,i,x,y,w,h=w){
   c.drawImage(tiles,...crops[i],x-w/2,y-h/2,w,h)
-}
-function animal(c,i,x,y,size){
-  const row=Math.floor(i/4),col=i%4
-  const sx=row===2&&col===2?710:col*362
-  const width=row===2&&col===2?383:362
-  c.drawImage(sheet,sx,row*362,width,362,x-size/2,y-size/2,size,size)
 }
 export function face(i){
   const el=document.createElement('canvas')
@@ -160,7 +155,7 @@ export function renderer(canvas){
       }
       positions.set(p.slot,v)
       const x=v.x+.5,y=v.y+.5
-      if(mine&&p.roll&&dir>=0&&dir<4){
+      if(mine&&p.kick&&p.roll&&dir>=0&&dir<4){
         const b=s.bombs.find(b=>b.k===next(s,cell(s,v),dir))
         if(b)for(const k of route(s,b.k,dir,4))circle(c,k%s.w+.5,Math.floor(k/s.w)+.5,.088,'#fff39c')
       }
@@ -185,7 +180,7 @@ export function renderer(canvas){
         c.rotate(.1*Math.sin(t*.22)+DX[p.dir]*.13)
       }
       if(!p.online||p.curse==='ghost')c.globalAlpha=.54
-      animal(c,p.avatar,0,-.035,.88)
+      animal(c,p.avatar,0,-.035,.88,v.heading)
       c.restore()
       const under=s.bombs.find(b=>b.k===cell(s,p))
       if(under?.remote)drawItem(c,'remote',x+.28,y+.21,.43)

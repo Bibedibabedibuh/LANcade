@@ -65,6 +65,8 @@ async function run(){
   await until(()=>all.every(c=>c.latest.phase==='running'&&c.latest.elapsed>=0))
   assert.equal(new Set(h.latest.players.map(p=>p.target)).size,12)
   assert.equal(new Set(h.latest.players.map(p=>p.next.join())).size,1)
+  assert.equal(new Set(h.latest.players.map(p=>p.untilCore)).size,1)
+  assert.ok(h.latest.players.every(p=>p.untilCore>=9&&p.untilCore<=14&&p.inventory.every(v=>v===null)))
   all.forEach((c,i)=>{
     c.send({type:'input',action:i%2?'left':'right'})
     c.send({type:'input',action:'drop'})

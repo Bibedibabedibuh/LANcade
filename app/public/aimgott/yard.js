@@ -274,13 +274,22 @@ export class Yard {
     this.open=(stage,map)=>{
       camera.replaceChildren()
       lanes.length=0
-      if(map!==this.map){
+      if(map!==this.map||map!=='yard'&&stage!==this.stage){
         this.map=map
         if(map==='yard')scene=industrial()
-        else if(map==='kasbah')scene=kasbah(face,material,crateBox)
-        else scene=buildLocation(map,face,material)
+        else if(map==='kasbah')scene=kasbah(face,material,crateBox,stage)
+        else scene=buildLocation(map,face,material,stage)
       }
       scene(stage)
+      // Keep the near distance board outside the entire target envelope.
+      if(stage>1)for(const dir of [-1,1]){
+        const d=DISTANCES[stage].at(dir===-1?0:-1)
+        const size=d*.037
+        const board=material(180,80,(c,w,h)=>markerBoard(c,w,h,d),9)
+        board.className='distanceBoard'
+        // The end board can sit inside the lane just behind the last plate.
+        face(board,2.25*size,size,dir*d*(dir<0?.701:.61),2.8-size/2,dir<0?d:d+.8)
+      }
       camera.append(this.disc,this.extra)
       this.stage=stage
     }
@@ -322,12 +331,6 @@ export class Yard {
           if(stage===1){
             box(dir,5.3,1.5,19.5,5.9,2.6,2.8,cargo)
             box(dir,2.1,1.9,20.2,1.8,1.8,1.8,crate)
-          }else{
-            // Both signs are outside the outermost edge of the aiming cone.
-            const d=DISTANCES[stage].at(dir===-1?0:-1)
-            const size=d*.037
-            face(material(180,80,(c,w,h)=>markerBoard(c,w,h,d),9),2.25*size,size,
-              dir*d*.701,2.8-size/2,d)
           }
         }
       }
@@ -342,7 +345,8 @@ export class Yard {
           const item=ITEMS[extra.kind]
           this.extra.dataset.kind=extra.kind
           this.extra.style.setProperty('--item',item.color)
-          this.extra.textContent=item.symbol
+          this.extra.textContent=extra.kind==='skull'?'':item.symbol
+          this.extra.style.setProperty('--stand',(2.8-(extra.y-.5)*1.125*extra.depth)*U+'px')
           this.extra.style.width=this.extra.style.height=2*RADIUS*U*sizeOf(extra)+'px'
         }
         this.extra.style.transform=placement(extra)

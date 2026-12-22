@@ -58,6 +58,16 @@ export function powerSound(item){
   const [type,...notes]=cues[item]||cues.Störreihen
   notes.forEach((note,i)=>tone(note,i*.052,.16,type==='sawtooth'?.042:.065,type))
 }
+export function coreSound(rewarded){
+  // Two glassy notes for the release, then a higher bell as the light lands.
+  tone(64,0,.36,.065,'triangle')
+  tone(83,0,.46,.072,'sine')
+  tone(90,.085,.38,.052,'sine')
+  if(!rewarded)return
+  tone(95,.17,.42,.045,'sine')
+  tone(88,.5,.68,.064,'sine')
+  tone(100,.5,.33,.018,'sine')
+}
 const $=id=>document.getElementById(id)
 const settings={musicVolume:58,fxVolume:75,track:-2,mute:false,speaker:'',voiceVolume:70}
 const storage='brickstorm.audio.v1'

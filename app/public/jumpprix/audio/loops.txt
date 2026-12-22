@@ -1,0 +1,1 @@
+{"athletic":1.768,"overworld":2.044,"riding":2.044,"underwater":3.02,"underground":6.22,"ghost":0.246,"castle":69.948}

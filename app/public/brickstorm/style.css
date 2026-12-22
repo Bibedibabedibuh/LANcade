@@ -67,8 +67,7 @@ nav button{font-size:14px;padding:4px 9px}
 #arena{width:100%;flex:1;min-height:0;display:grid;grid-template-columns:1fr min(12vw,128px) auto min(12vw,128px) 1fr;gap:14px;container-type:size}
 #center{position:relative;width:min(49cqh,45vw);aspect-ratio:1/2;align-self:center;box-shadow:0 0 0 3px #98dcff,0 0 0 6px #181433,0 6px 0 6px #241846}
 #field{width:100%;height:100%;display:block}
-#banner,#notice{position:absolute;inset:42% 0 auto;background:#120d30ed;text-align:center;padding:8px 0;font:800 clamp(18px,4vw,36px) var(--head);color:var(--gold);overflow-wrap:anywhere}
-#notice{top:22%;font-size:19px}
+#banner{position:absolute;inset:42% 0 auto;background:#120d30ed;text-align:center;padding:8px 0;font:800 clamp(18px,4vw,36px) var(--head);color:var(--gold);overflow-wrap:anywhere}
 #stats,#preview{align-self:center;position:relative;display:flex;flex-direction:column;gap:12px;min-width:0;align-items:center}
 .box,#target{width:100%;padding:6px;text-align:center}
 .box{max-width:min(100%,24cqh)}
@@ -107,7 +106,6 @@ nav button{font-size:14px;padding:4px 9px}
 #slots,#pad{display:flex;gap:6px;justify-content:center}
 #slots button{flex:1;padding:4px;font-size:15px;color:var(--gold)}
 #slots .attack{color:#ff9daf}
-#charge{display:block;width:100%;height:6px;accent-color:var(--gold);margin-top:3px}
 #pad button{font-size:21px;padding:4px 12px;min-width:55px;touch-action:none}
 kbd{font:600 13px Barlow,sans-serif;color:#c7d0f7;margin-left:4px}
 @media(min-width:901px) and (max-height:695px){

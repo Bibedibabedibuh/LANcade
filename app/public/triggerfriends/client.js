@@ -182,7 +182,7 @@ function snapshot(s){
 }
 
 const keys=new Map(),sticks={move:[0,0],aim:[0,0]}
-let angle=0,locked=false,cursor=null,mode='keys',held=new Set(),axes={},combo=false,touchFire=false,last='',sent=0
+let angle=0,locked=false,cursor=null,held=new Set(),axes={},combo=false,touchFire=false,last='',sent=0
 function modal(){return document.querySelector('dialog[open]')||parent.document.querySelector('dialog[open]')}
 function value(key){return Math.max(axes[key]||0,[...keys.values()].includes(key)?1:0)}
 function command(action='',force=false){
@@ -190,10 +190,8 @@ function command(action='',force=false){
   let x=sticks.move[0]||value('right')-value('left'),y=sticks.move[1]||value('down')-value('up')
   const ax=sticks.aim[0]||value('aimR')-value('aimL'),ay=sticks.aim[1]||value('aimD')-value('aimU')
   if(!locked){
-    if(ax||ay){angle=Math.atan2(ay,ax);mode=sticks.aim[0]||sticks.aim[1]||Object.keys(axes).some(k=>k.startsWith('aim'))?'aim':'keys'}
-    else if(mode==='mouse'&&cursor){
-      angle=board.mouseAngle(cursor,own())
-    }else if(mode==='keys'&&(x||y))angle=Math.atan2(y,x)
+    if(ax||ay){angle=Math.atan2(ay,ax);cursor=null}
+    else if(cursor)angle=board.mouseAngle(cursor,own())
   }
   if(combo&&(x||y)){action='slide';combo=false}
   const fire=!!(value('fire')||touchFire)
@@ -214,7 +212,6 @@ function press(key){
   if(key==='ranks')return toggle()
   if(key==='lock')locked=!locked
   if(key==='combo')combo=true
-  if(key.startsWith('aim'))mode='keys'
   command(['swap','slide','reload'].includes(key)?key:'',true)
 }
 function release(key){
@@ -240,7 +237,7 @@ addEventListener('lancade-keys',()=>{reset();controls();layout=null})
 addEventListener('pointerdown',unlock)
 function mouse(e){
   if(e.pointerType==='touch'||modal())return
-  cursor={x:e.clientX,y:e.clientY};mode='mouse'
+  cursor={x:e.clientX,y:e.clientY}
 }
 $('board').onpointermove=mouse
 $('board').onpointerdown=e=>{
@@ -260,7 +257,7 @@ for(const name of ['move','aim']){
     const r=pad.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1
     const len=Math.hypot(x,y),n=Math.max(1,len)
     sticks[name]=len<.15?[0,0]:[x/n,y/n]
-    if(name==='aim'){touchFire=len>(touchFire?.4:.55);mode='aim'}
+    if(name==='aim')touchFire=len>(touchFire?.4:.55)
     pad.firstElementChild.style.transform='translate('+x/n*60+'%,'+y/n*60+'%)'
     command()
   }

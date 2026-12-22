@@ -1,6 +1,6 @@
 # Castle Carnage im Vergleich mit Enfo’s Team Survival
 
-Dieser Vergleich beschreibt die Ausgangslage vor dem Update. Die [Spielanleitung für Castle Carnage 2.0](Castle-Carnage-2.md) enthält die umgesetzten Änderungen und die neuen Messungen.
+Die separat gelieferte Karte ist in der [Analyse von Enfo’s TS Ultimate Version](Castle-Carnage-TSUV.md) dokumentiert. Der folgende Vergleich mit der MT Edition beschreibt die Ausgangslage vor dem Update. Die [Spielanleitung für Castle Carnage 2.0](Castle-Carnage-2.md) enthält die umgesetzten Änderungen und die neuen Messungen.
 
 Stand 20. Dezember 2026 · LANcade 1.15.1 · Referenz **Enfo’s TS:MT Edition 2.01** für Warcraft III
 

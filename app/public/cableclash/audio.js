@@ -1,5 +1,5 @@
-const patterns={eat:[740,1110],cut:[494,660,988],gap:[1160],crash:[190,80,42],self:[240,160,80,39],
-  drop:[560,385,270,180],return:[330,660],score:[440,554,660],ready:[1350],danger:[277,277],start:[880],win:[330,494,660,831,988]}
+const patterns={eat:[740,1110],gap:[1160],crash:[190,80,42],self:[240,160,80,39],
+  return:[330,660],danger:[277,277],start:[880],win:[330,494,660,831,988]}
 export class Sound{
   enabled=true
   beat=-1

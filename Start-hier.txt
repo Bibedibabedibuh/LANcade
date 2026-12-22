@@ -1,10 +1,28 @@
-﻿LANcade 1.19.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
-19 Spiele mit bis zu zwölf Spielern
+﻿LANcade 1.20.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+20 Spiele mit bis zu zwölf Spielern
+
+Super Kart ’95 · Kartrennen mit bis zu zwölf Karts
+Wähle Fahrer und Strecke. Der Host stellt Items, Mirror und 50 bis 200 cc ein.
+Mit beiden Fahrerpaketen gibt es 41 Plätze. Ein + zeigt Varianten an.
+Jeder Fahrer ist nur einmal verfügbar. Varianten teilen sich einen Platz.
+W/S für Gas und Bremse, A/D zum Lenken, Leertaste für Sprung und Drift,
+E für Items, Q für Rückwurf, Mausrad für Zoom, C für Nah/Weit. F2 öffnet die Belegung.
+Unter Items sind neun SNES-Gegenstände voreingestellt. Alle an aktiviert 22.
+Halte E oder Q für eine einzelne Banane oder einen Panzer als Schutz.
+Lass E zum Werfen los. Q legt Bananen und grüne Panzer hinter dir ab.
+Halte die Leertaste beim Einlenken und lass sie für den Turbo los.
+Blau gibt 0,5 Sekunden Schub, Orange 1,5 und Pink 2,5.
+Im freien Spiel gibt es auch Grand Prix und Zeitfahren.
+Mit Classic oder Horizons wählst du oben unter Strecke oder Cup das Paket.
+Im Modus Arena gewinnt nach 90 Sekunden das Kart mit den meisten Treffern.
+Classic und Horizons sind enthalten. Wähle das Paket unter Strecke oder Cup.
+Strecken, Grafiken und Ton der Zusatzpakete werden mit den Gästen geteilt.
+Über „Ton“ schaltest du Musik und Effekte auf deinem Gerät um.
 
 Aim Gott, BRICKSTORM, Castle Carnage, Dagestan Octagon, Galaxy Brawl, Galopp Blitz,
 Jetoni Wars Finale, Kickring, Panel panic und Throne Wars sind weiter dabei.
 
-Die acht neuen Spiele Cable Clash, Jetpack Jumble, Jump Prix, Minigolf
+Die neun Spiele Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Prix, Minigolf
 Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Tails sind
 Testkandidaten und noch nicht fertig entwickelte Prototypen. Regeln,
 Balance und Bedienung können sich ändern.
@@ -63,22 +81,30 @@ Die Feder lädt von selbst. Leertaste oder Gamepad A gibt beim nächsten
 normalen Sprung Schub. Mit E oder Gamepad X feuerst du die Kanone ab
 oder nutzt Jetpack und Taschenportal. Jeder Meter Besthöhe zählt 10 Punkte,
 jedes Uran 25. Ab 120 Sekunden erreichst du das Schiff. Für eine Runde
-allein füge eine KI hinzu.
+allein füge eine KI hinzu. Bei aktiver Aufholhilfe lädt die Feder schneller.
+Triff die türkisen Pfeile für Aufwind. Die Spielleitung wählt Aus, Normal oder Party.
 
 Cable Clash
-Lenke mit WASD, Pfeilen, Gamepad oder Wischen. Iss Chips und schneide
-den anderen den Weg ab. Leertaste, A oder Schere wirft ab Länge 7 drei
-Glieder ab. Alle 20 Sekunden zählt deine Länge, in 90-Sekunden-Runden
-alle 18 Sekunden. Sammle dafür in jedem Abschnitt einen Chip und bleib
-bis zur Wertung am Leben. Die Rangliste zeigt für jeden Spieler Platz,
-aktuelle Kabellänge und Punkte. Halte R gedrückt oder tippe auf deinen
-Platz, um sie zu vergrößern. Allein spielen kannst du mit „+ KI“ oder
-„Auffüllen“.
+Lenke mit WASD, Pfeilen, Gamepad oder Wischen. Ein Chip bringt ein
+Glied, eine Kabelrolle zwei und ein Goldstecker drei. Der Host wählt,
+was zählt. Bei „Endlänge“ gewinnt das längste Kabel am Schluss, bei
+„Gesammelt“ zählt die Summe aller gesammelten Glieder. „Kombination“
+addiert beide Werte. Nach einem Crash startest du mit vier Gliedern.
+Deine Sammelsumme bleibt erhalten. Halte R gedrückt oder tippe auf
+deinen Platz, um die Rangliste zu vergrößern. Allein spielen kannst
+du mit „+ KI“ oder „Auffüllen“.
+Unter „Spielfeld“ kann der Host drei Optionen kombinieren. Offene
+Ränder verbinden gegenüberliegende Seiten. Die violetten Öffnungen
+führen durch einen Tunnel. Orange gestreifte Blöcke sind Hindernisse.
 
 Aim Gott
 Vor dem Start wählt der Host eine der sieben Karten oder „Zufall“ für alle.
 Bei „Zufall“ spielt ihr jede der sechs Runden auf einer anderen Karte.
 Klicke auf das Vorschaubild oder wechsle am Gamepad mit B zur nächsten Karte.
+Jede Karte hat eigene Ansichten für Pistole, Gewehr und AWP.
+Unter „Deine Seite“ schaltet der Host den Teammodus ein (Gamepad L3).
+CT und T sammeln jeweils gemeinsam Punkte. Bots füllen die kleinere Seite
+auf. Beide Seiten müssen besetzt sein. Sabotage trifft nur Gegner.
 Mit LT/L2 wechselst du vor dem Start den Modus. Klassisch geht bis drei
 Treffer. Arcade, Chaos und Eskalation gehen bis fünf Punkte pro Runde.
 Unter „Benutzerdefiniert“ öffnet der Host „Regeln anpassen“ und wählt
@@ -89,13 +115,15 @@ Am Gamepad öffnet R3 die Regeln. Mit dem Steuerkreuz auswählen und
 ändern, mit R3 übernehmen.
 Triff farbige Scheiben für Extras. Nach jeder Runde kommt ein zufällig
 gewählter Scheibentyp dazu, bis alle aktivierten Typen im Spiel sind.
-Der Totenkopf kostet einen Punkt! Chaos und Eskalation erlauben auch
-Sabotage. Bei Eskalation erscheinen Extras doppelt so oft und die
-Effekte halten länger an.
+Achte auf die Mitte der roten Scheibe. Ein Totenkopf statt des weißen
+Punkts kostet einen Punkt! Chaos und Eskalation erlauben auch Sabotage.
+Bei Eskalation erscheinen Extras doppelt so oft. Vorteile und Sabotage
+wirken je zehn Sekunden, höchstens bis zum Rundenende.
 Die Meldung am Fadenkreuz erklärt den Effekt. Oben links siehst du die
 Restzeit für eigene Vorteile, erlittene und ausgelöste Sabotage.
 Als Host kannst du am Schießstand Bots hinzufügen. Wähle für jeden Bot
-Leicht, Mittel oder Schwer. Mit × entfernst du ihn wieder.
+Leicht, Mittel oder Schwer. Mit × entfernst du ihn wieder. Ein Ring in
+Spielerfarbe markiert Fehlschüsse der Bots. Die Statistik zählt sie mit.
 Wähle CT oder T und teste die Maus. Linksklick oder Leertaste schießt,
 Esc gibt die Maus frei. Auf dem Handy direkt auf die Scheibe tippen.
 Bei der AWP mit Rechtsklick, Z oder „Zoom“ die Vergrößerung wechseln.
@@ -271,7 +299,8 @@ TOYBOX TNT
    Touchfeld. Du kannst diagonal laufen und zwischen Feldern anhalten.
    Lege mit Leertaste, A oder dem Bombenknopf eine Bombe. Normale
    Bomben explodieren nach 2,4 Sekunden.
-3. Laufe gegen eine Bombe zum Schieben. Betritt eine Weiche zum Drehen.
+3. Erst mit dem Kickenden Schuh kannst du Bomben schubsen. Lauf dafür
+   gegen eine Bombe. Betritt eine Weiche, um sie zu drehen.
    E, X oder die Extrataste stoppen, schlagen oder zünden Bomben.
    „Extras“ erklärt alle 24 Symbole. Vor dem Finale hast du 90 Sekunden,
    ab sieben Spielern zwei Minuten. Eine Uhr gibt einmal fünf Sekunden
@@ -307,7 +336,10 @@ BRICKSTORM
    wechselt ←/→ das Spielfeld, A die Ansicht und X als Host das KI-Tempo.
 3. Mehrere Reihen auf einmal treffen in Battle und Power-ups das gelbe Ziel.
    Q oder ein Klick wechselt es. Nach einem Treffer gelten drei Sekunden Schutz.
-4. Aktiviere Extras mit 1, 2 und 3. Gold hilft dir, Rot trifft das Ziel.
+4. Alle 10 bis 15 Steine erscheint ein magischer Kern. Räume seine Reihe
+   ab oder zerstöre sein Quadrat, um ein Extra zu erhalten. Halte dafür
+   einen Platz frei. Mit 1, 2 und 3 aktivierst du die Extras.
+   Gold hilft dir, Rot trifft das Ziel.
    Unter „Regeln“ findest du alle 20 Extras. Für den Laser die Spalte
    antippen oder mit Links/Rechts wählen und mit Drop bestätigen.
 5. Die Konteranzeige zählt drei Sekunden herunter. Jede volle Reihe
@@ -384,10 +416,14 @@ GALAXY BRAWL
 2. Fliege mit WASD oder den Pfeiltasten. Oben fliegst du schneller.
    Meide Minen, Asteroiden und rote Blockaden. Beim Tod ruht deine
    Strecke bis zum Neustart. Du hast unbegrenzt viele Leben.
-3. Halte Strg links oder die linke Maustaste für Dauerfeuer. Lass bei
-   voller Ladung los. Shift links oder die rechte Maustaste zündet die
+3. Halte Strg links oder die linke Maustaste für Dauerfeuer.
+   Shift links oder die rechte Maustaste zündet die
    Spezialwaffe. Die Leertaste löst eine Nova aus.
 4. Sammle goldene Doppelpfeile und bestätige das gewünschte Upgrade mit Enter.
+   In Slot 2 verstärkst du die feste Hauptwaffe von Stufe 1 bis 5.
+   Die Viper feuert Plasma, die Phantom Laser und die Titan Streufeuer.
+   Slot 5 aktiviert automatische Lenkraketen gegen Luft- und Bodenziele.
+   Je nach Stufe starten 1, 2 oder 3 Raketen alle 3, 2,5 oder 2 Sekunden.
    Cyansterne geben je eine Nova, magentafarbene Dollarzeichen 350 Punkte.
    Ein lila Portal bringt dich 180 m voran und überspringt eine Gegnerwelle.
    Wähle dein Ziel mit Q oder in der Rangliste. Bei voller Leiste löst

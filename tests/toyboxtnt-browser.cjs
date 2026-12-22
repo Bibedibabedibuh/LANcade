@@ -83,6 +83,30 @@ async function test(){
   assert.equal(await host.locator('[data-bind=toyboxtnt]').textContent(),'Toybox TNT')
   assert.equal(await card.locator('.end').getAttribute('aria-label'),'Toybox TNT schließen')
   assert.equal(await card.locator('#toyboxtntArt').count(),1)
+  if(process.env.TOYBOXTNT_VIEWS){
+    const preview=await host.evaluate(async()=>{
+      const {animal,animalsReady}=await import('/toyboxtnt/animals.js')
+      await animalsReady
+      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+      canvas.width=1120;canvas.height=840
+      ctx.fillStyle='#192e31';ctx.fillRect(0,0,1120,840)
+      for(let i=0;i<12;i++){
+        const x=i%2*554+10,y=Math.floor(i/2)*138+10
+        ctx.fillStyle='#345053';ctx.beginPath();ctx.roundRect(x,y,546,130,18);ctx.fill()
+        const views=new Set()
+        for(const [j,h] of [2,1,0,3].entries()){
+          animal(ctx,i,x+69+j*136,y+65,130,h)
+          views.add(ctx.getImageData(x+14+j*136,y+10,110,110).data.join(','))
+        }
+        if(views.size!==4)throw Error('Missing direction for animal '+i)
+      }
+      return canvas.toDataURL()
+    })
+    fs.writeFileSync(path.join(shots,'Blickrichtungen.png'),Buffer.from(preview.split(',')[1],'base64'))
+    assert.deepEqual(errors,[])
+    console.log('PASS 12 animals x 4 directions')
+    return
+  }
   if(process.env.TOYBOXTNT_FULL){
     await host.waitForSelector('#profile')
     const bindings=await host.evaluate(()=>{
@@ -125,9 +149,11 @@ async function test(){
     await host.bringToFront()
     await h.locator('#guide').click()
     assert.equal(await h.locator('#tiles canvas').count(),24)
+    assert.match(await h.locator('#tiles').innerText(),/Kickender Schuh/i)
     await snap(host,'Extras')
     await h.locator('#catalog button').click()
     await h.locator('#help').click()
+    assert.match(await h.locator('#rules').textContent(),/Erst mit dem Kickenden Schuh/)
     await snap(host,'Weichen')
     await h.locator('#rules button').click()
     await host.keyboard.press('F2')
@@ -175,6 +201,13 @@ async function test(){
     await wait(()=>state.players[0].dir===7)
     await source.evaluate(()=>window.padInput=[])
     await wait(()=>state.players[0].dir===-1)
+    assert.equal(state.players[0].heading,3)
+    await host.keyboard.down('ArrowUp')
+    await wait(()=>state.players[0].heading===0)
+    await host.keyboard.up('ArrowUp')
+    await wait(()=>state.players[0].dir===-1)
+    assert.equal(state.players[0].heading,0)
+    await snap(host,'Ruecken')
     await host.keyboard.down('ArrowDown');await host.keyboard.down('ArrowRight')
     await wait(()=>state.players[0].dir===5)
     await host.keyboard.up('ArrowRight');await host.keyboard.up('ArrowDown')

@@ -1,18 +1,18 @@
-# LANcade 1.19.0 · 19 Spiele für eure LAN-Party
+# LANcade 1.20.0 · 20 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.19.0?](docs/releases/1.19.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.20.0?](docs/releases/1.20.0.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Eure Gäste scannen den QR-Code und spielen direkt im Browser auf dem Handy oder PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
 
-## Neu in 1.19.0
+## Neu in 1.20.0
 
-- **POGO RUSH** löst Spring Rush ab. Springt durch vier Welten, sammelt Uran und erreicht in längeren Runden das Schiff.
-- **F3** öffnet den Party-Chat auch beim Spielen und Zuschauen.
-- **Cable Clash** zeigt die Live-Rangliste, **Castle Carnage** bekommt deutsche Heldenstimmen. Mehr zu diesen und weiteren Änderungen steht in den [Release-Notizen](docs/releases/1.19.0.md).
+- **Super Kart ’95** bringt 40 Rennstrecken und acht Arenen mit. Classic und Horizons sind in der EXE enthalten.
+- **Jump Prix** bietet vier lange Rennen und zwei Kurzsprints. In **Castle Carnage 3.0** verteidigt ihr den Felsenpass gegen 30 Wellen.
+- Spielt in **Aim Gott** im Team, kombiniert Wertungen in **Cable Clash** und nutzt den Aufwind in **POGO RUSH**. [Alle Änderungen seit der letzten Version](docs/releases/1.20.0.md)
 
-Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Tails sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
+Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Tails sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
 
 ## So startet ihr
 
@@ -71,7 +71,7 @@ Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.c
 
 ## Eine Windows-Version veröffentlichen
 
-1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.19.0](docs/releases/1.19.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
+1. Wenn alle Änderungen bereit sind, in [app/package.json](app/package.json) die `version` erhöhen. Das löst nach der Veröffentlichung ein **Pflichtupdate** aus. Die Versionsnummer gilt für Server, EXE, ZIP und die erste Zeile der beigepackten Anleitung. Für die Release-Notizen eine passende Datei unter `docs/releases/<Version>.md` anlegen, wie bei [1.20.0](docs/releases/1.20.0.md). Die Download-Anleitung ergänzt der Workflow automatisch.
 2. Die Änderung in `main` übernehmen. [GitHub Actions](https://github.com/Bibedibabedibuh/LANcade/actions/workflows/release.yml) baut die Windows-EXE, testet sie und packt `LANcade.exe` und `Start-hier.txt` in eine ZIP-Datei. Der Workflow läuft auch bei Pull Requests gegen `main`. Das Testpaket steht im jeweiligen Lauf 14 Tage lang unter „Artifacts“ bereit.
 3. Nur der aktuelle Stand auf `main` mit höherer Versionsnummer wird veröffentlicht. GitHub Actions legt einen Entwurf an, lädt die ZIP hoch und prüft Dateiname, Größe und SHA-256. Erst dann erscheint das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest) mit einem Tag wie `desktop-1.8.1`. Der Workflow verwendet das von GitHub bereitgestellte Token.
 
@@ -89,7 +89,7 @@ Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und m
 
 ## Ausführen und bauen
 
-Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und alle 19 Spielmodule. Gäste brauchen nur ihren Browser.
+Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und alle 20 Spielmodule. Gäste brauchen nur ihren Browser.
 
 Ein Doppelklick öffnet das Spielfenster. Die Leiste unten zeigt den Serverstatus, die Host-Adresse, die gewählte Netzwerkschnittstelle, die Gästezahl und die kopierbare LAN-Adresse. Im Vollbild wird sie ausgeblendet. Beim Minimieren läuft die Party weiter. Ein zweiter Start aktiviert das vorhandene Fenster. Schließen beendet die Party für alle. Nach „Party beitreten“ führt Alt+Pos1 zurück zur eigenen Party.
 
@@ -113,7 +113,7 @@ Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu no
 
 Die Spielkarten sind alphabetisch sortiert. Nach der ersten Eingabe spielt die Lobby Jazz mit E-Piano, Vibrafon, Bass und Schlagzeug. Mit der Notentaste schaltest du nur die Musik um. Dein Browser merkt sich die Einstellung. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
 
-**Zuschauen** funktioniert in allen 19 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
+**Zuschauen** funktioniert in allen 20 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
 
 Das Auge oben zeigt die Zuschauerzahl. Tippe darauf, um die Namen und Rollen zu sehen. Zuschauer belegen keinen Platz, erhalten keine Punkte und bleiben beim Neustart im selben Raum Zuschauer. Zum Mitspielen kehrst du in die Lobby zurück und wählst vor dem nächsten Start „Beitreten“. In Throne Wars gilt beim Zuschauen die Kartensicht des Hosts. In Jetoni Wars siehst du die Bahn des Hosts. Private Anfragen und Kreditlisten bleiben ausgeblendet.
 
@@ -140,7 +140,7 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 
 Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei Dagestan Octagon zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
 
-Die 17 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und Throne Wars bleiben Einzelspiele. Jetoni Wars und Gib ihm Tauziehen brauchen mindestens zwei aktive Teilnehmer. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
+Die 18 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und Throne Wars bleiben Einzelspiele. Jetoni Wars und Gib ihm Tauziehen brauchen mindestens zwei aktive Teilnehmer. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
 
 - **Prio ändern.** Wer in der Pause einsteigt, kann die Wahl bis zum Öffnen der nächsten Runde ändern. Überspringt der Host deine Prio, rückt sie automatisch auf die nächste Runde. Du kannst sie in dieser Pause noch verschieben. Nach dem Finale gibt es keine Ersatzrunde.
 - **Platz freigeben.** Bei der Priowahl und in Pausen kann der Host den Platz eines Offline-Gasts freigeben. Bisherige Punkte bleiben in der Tabelle. Im selben Browser ist bei freiem Platz ein Wiedereinstieg mit der bisherigen Wertung möglich. Fehlt vor dem Spielstart jemand im Spielraum, fragt LANcade beim Host nach.
@@ -308,7 +308,9 @@ Die **Angriffsvorschau** zeigt dir das anfliegende Extra, den Absender und die R
 
 **Konter** gibt dir vor dem Einschlag von Störreihen drei Sekunden Zeit. Jede abgeräumte Reihe wehrt eine Störreihe ab. Oben siehst du die verbleibende Zeit und Zahl der Reihen, am Rand des Feldes die drohende Höhe. Erst wenn etwas durchkommt, zählt der Angriff als Treffer.
 
-In Power-ups startest du mit einem Extra. Pro gesetztem Stein gibt es eine Ladung und pro Reihe zwei weitere. Sechs Ladungen füllen einen freien Platz. Aktiviere die drei Plätze mit 1, 2 und 3 oder per Touch.
+Im Modus **Power-ups** startest du mit leerem Inventar. Alle 10 bis 15 neuen Steine trägt ein Quadrat einen magischen Kern ✦. Du siehst ihn schon in der Vorschau. Beim Drehen und in Hold bleibt er am selben Quadrat. Mit „Gleiche Folge“ erscheinen die Kerne für alle an denselben Stellen der Steinfolge.
+
+Räume die Reihe mit dem Kern ab oder zerstöre das markierte Quadrat mit einem Extra. Jeder aufgelöste Kern füllt einen freien Platz. Ist das Inventar voll, verfällt die Belohnung. Aktiviere die drei Plätze mit 1, 2 und 3 oder per Touch. Die Zeile unter dem Spielfeld zeigt Combos, eingesammelte Extras und den Abstand zum nächsten Kern.
 
 | Extra | Wirkung |
 |---|---|
@@ -482,14 +484,16 @@ Das Umgebungslicht färbt Rümpfe in jedem Sektor leicht ein. Über dem Boden ve
 | Aktion | Standard | Gamepad |
 |---|---|---|
 | Flug | WASD oder Pfeiltasten | Linker Stick |
-| Dauerfeuer, für Ladungsschuss loslassen | Strg links oder linke Maustaste | A |
+| Dauerfeuer | Strg links oder linke Maustaste | A |
 | Schiffsspezial | Shift links oder rechte Maustaste | B |
 | Nova | Leertaste | X |
 | Markiertes Upgrade aktivieren | Enter | Y |
 | Ziel wählen | Q oder auf Rangliste klicken | LB |
 | Zufällige Sabotage auslösen | Backspace | RB |
 
-Die untere Leiste zeigt die erreichte und die maximale Stufe je Ausbau. Die acht Hauptwaffen teilen sich die Stufe 1 bis 4. Die anderen Ausbauten haben jeweils drei Stufen. Der Nova-Vorrat rechts ist separat auf fünf begrenzt. Goldene Doppelpfeile rücken die Markierung ein Feld weiter. Das grüne Kreuz repariert bis zu 30 Energie. Hinter Sperren und nach jedem Bosskampf erscheint genau ein zufälliger Bonus. An derselben Stelle erhalten alle Piloten derselben Runde die gleiche Auswahl. Der Cyanstern gibt eine Nova. Das magentafarbene Dollarzeichen bringt 350 Punkte. Das lila Portal versetzt dich um 180 m nach vorn und überspringt eine reguläre Gegnerwelle. Vorhut und Endboss bleiben erhalten. Reicht der Sprung über das Sektorende hinaus, zählt der Rest für den nächsten Sektor. Im Boss Rush zählt nur der Streckengewinn. Beim Sprung zieht der Hintergrund mit lila Lichtspuren und Bewegungsunschärfe vorbei. Schiffe, Projektile und HUD bleiben scharf.
+Slot 5 aktiviert automatische Lenkraketen. Sie erfassen Luft- und Bodenziele unabhängig von der Feuertaste. Grüne Rahmen zeigen die Ziele, der grüne Balken rechts den Nachladefortschritt. Ohne Ziel bleibt die Salve bereit. Stufe 1 feuert eine Rakete alle 3 Sekunden, Stufe 2 zwei alle 2,5 Sekunden und Stufe 3 drei alle 2 Sekunden. Jede Rakete verursacht fünf Schadenspunkte.
+
+Die untere Leiste zeigt die erreichte und die maximale Stufe je Ausbau. Slot 2 verstärkt die feste Hauptwaffe deines Jägers von Stufe 1 bis 5. Die Viper feuert Plasma, die Phantom durchschlagende Laser und die Titan Streufeuer. Jede der vier Verbesserungen erhöht den Schaden um 35 % des Grundschadens. Bei einem Abschuss oder Diebstahl bleibt die Grundstufe erhalten. Die anderen Ausbauten haben jeweils drei Stufen. Der Nova-Vorrat rechts ist separat auf fünf begrenzt. Goldene Doppelpfeile rücken die Markierung ein Feld weiter. Das grüne Kreuz repariert bis zu 30 Energie. Hinter Sperren und nach jedem Bosskampf erscheint genau ein zufälliger Bonus. An derselben Stelle erhalten alle Piloten derselben Runde die gleiche Auswahl. Der Cyanstern gibt eine Nova. Das magentafarbene Dollarzeichen bringt 350 Punkte. Das lila Portal versetzt dich um 180 m nach vorn und überspringt eine reguläre Gegnerwelle. Vorhut und Endboss bleiben erhalten. Reicht der Sprung über das Sektorende hinaus, zählt der Rest für den nächsten Sektor. Im Boss Rush zählt nur der Streckengewinn. Beim Sprung zieht der Hintergrund mit lila Lichtspuren und Bewegungsunschärfe vorbei. Schiffe, Projektile und HUD bleiben scharf.
 
 Asteroiden und unzerstörbare Blockaden erscheinen nur auf freien Bahnen in The Armada und Event Horizon. Rote Energiesperren mit Totenkopf warnen vor tödlichem Kontakt. Vier Hangarformen und sechs Industrieanlagen zeigen je nach Schaden intakte Dächer, aufgerissene Flächen oder ausgebrannte Ruinen. Panzer und Schiffe patrouillieren, drehen ihre Geschütze zum Spieler und eröffnen gezielt das Feuer. Im Überflug bringt ein Panzer 150 Punkte, ein Brückenabschnitt oder ein Nest 200, ein Hangar oder eine Relaisstation 300, ein Depot 400 und ein Schiff 450. Hauptwaffen, Spezialgeschosse und Novas treffen die Ziele. Wracks und Brandspuren bleiben auch nach dem Respawn auf deiner Karte. Die Bodenziele zählen für den Punktestand und ändern weder die Abschussserie noch die Häufigkeit von Kapseln.
 
@@ -507,7 +511,7 @@ Jeder Sektor hat ein eigenes Chiptune-Stück. Bei Bossen läuft sein Thema schne
 | Minenleger | 18 | Legen auf dem Querflug Minen und feuern im Nahbereich direkt. |
 | Träger | 28 | Starten Jägerpaare und feuern im Vorbeiflug aus zwei Kanonen. |
 
-Die Waffenauswahl wechselt zwischen Plasma, Laser, Streuung, Suchraketen, Bodenraketen, Prisma, Blitz und Flamme. Im Tastenmenü ein Feld anklicken und die gewünschte Taste drücken. Für eine Mausbelegung im selben Bereich mit der gewünschten Maustaste klicken. Auf Touchgeräten links lenken und rechts die Aktionen antippen. Englische Ansagen nutzen eine lokale englische Systemstimme, sofern verfügbar.
+Im Tastenmenü ein Feld anklicken und die gewünschte Taste drücken. Für eine Mausbelegung im selben Bereich mit der gewünschten Maustaste klicken. Auf Touchgeräten links lenken und rechts die Aktionen antippen. Englische Ansagen nutzen eine lokale englische Systemstimme, sofern verfügbar.
 
 Die Simulation liegt in `app/games/galaxy`, der Client mit Pixelgrafik, Synthesizer und gemeinsamen Spieldaten in `app/public/galaxy`. Die zehn Sektorkarten sind als WebP enthalten. Mit `node build/galaxy-terrain.cjs` lassen sie sich neu berechnen. `node tests/galaxy-art.cjs` rendert eine Prüfansicht aller zehn Sektoren unter `shots/galaxy-sectors.png`. Für diese beiden optionalen Werkzeuge wird `@napi-rs/canvas` benötigt. Mit `node build/galaxy-poster.cjs` lässt sich die Spielkarte aus den Sprites neu erzeugen.
 
@@ -539,15 +543,26 @@ Der Host kann freie Plätze mit drei KI-Stufen besetzen und die Strecke für die
 
 Zwei bis zwölf Panzer spielen gleichzeitig auf Funkstille, Eisbruch oder Glutstrom. Der Host wählt zwei bis fünf Minuten, die Windstärke und bei Bedarf Bots in drei Stufen. Die Standardrunde dauert drei Minuten. Abschüsse zählen drei Punkte, Vorlagen einen, Selbstunfälle kosten einen. Gleiche Punkte teilen den Rang. Bots belegen Plätze und erhalten keine Session-Punkte.
 
-- Mit A und D fahren, mit Maus oder Pfeiltasten zielen. Linke Maustaste oder J zum Laden halten und zum Feuern loslassen. Kurzes Tippen wiederholt die Stärke. W und S korrigieren sie. Rechtsklick oder K aktiviert den Schild, die Leertaste den Drucksprung.
+- Mit A und D fahren, mit Maus oder Pfeiltasten zielen. Linke Maustaste oder J zum Laden halten und zum Feuern loslassen. Kurzes Tippen wiederholt die Stärke. W und S korrigieren sie. Rechtsklick oder K aktiviert den Schild.
 - Mit dem Mausrad zoomen. Ein Klick aufs Rad zeigt alle aktiven Panzer, ein weiterer kehrt zum eigenen Panzer zurück. Auf der Minikarte ziehen oder mit Umschalttaste und Maus die Landschaft verschieben. F zeigt die gesamte Karte, C aktiviert die automatische Schussverfolgung mit Standardzoom. Das gelbe Kreuz markiert den Einschlag für zehn Sekunden. Reduzierte Effekte schalten Schussverfolgung und Hintergrundbewegung aus.
-- Q und E oder die Ziffern wechseln die Waffe. Überfahrene Kisten liefern automatisch eine Einmalwaffe für Platz 5. Weitere Funde rücken in der Reihenfolge des Einsammelns nach. Getroffene Kisten explodieren auch in der Luft.
+- Q und E wechseln zwischen allen Waffen. Überfahrene Kisten liefern automatisch eine Einmalwaffe. Die Reserve zeigt jede gesammelte Sorte mit Stückzahl. Klicke oder tippe darauf, um direkt zu wählen, oder schalte mit 5 durch die Superwaffen. Getroffene Kisten explodieren auch in der Luft.
 - Jedes Paket enthält eine Einmalwaffe. Neben Hangroller, Kaskade, Suchfunke und Kesselknall gibt es Napalm mit vier Sekunden Bodenfeuer, eine zweimal abprallende Hüpfgranate, einen Luftangriff mit fünf Bomben und eine seltene Atombombe mit 1,8 Sekunden Vorwarnung.
-- Am Gamepad links fahren, rechts zielen, RT laden, LT springen und X für den Schild drücken. LB und RB wechseln die Waffe. Auf dem Handy links fahren, rechts zum Zielen ziehen und loslassen. Das Spielfeld lässt sich mit dem Finger verschieben.
+- Das Sprengschaf hüpft bis zum Panzerkontakt oder fünf Sekunden nach der Landung. Die Bananenbombe setzt nach einem Aufprall und einem Sprung fünf explosive Mini-Bananen frei. Die Bodentruppen setzen am Einschlagort fünf Soldaten ab, die gemeinsam den nächsten gegnerischen Panzer angreifen. Jeder hat drei Schüsse. Nach spätestens 18 Sekunden endet der Einsatz.
+- Am Gamepad links fahren, rechts zielen, RT laden und X für den Schild drücken. LB und RB wechseln die Waffe. Auf dem Handy links fahren, rechts zum Zielen ziehen und loslassen. Das Spielfeld lässt sich mit dem Finger verschieben.
 
 ## POGO RUSH · Vom Moosmond zum Schiff
 
-2–12 Spieler hüpfen auf Pogos durch Wald, Abendgipfel, Wolken und Weltall. Jede Person hat ihre eigene Kamera. Die Spielleitung wählt 60, 90, 120, 150 oder 180 Sekunden und stellt Körperkontakt, Power-ups und Störungen separat ein. Freie Plätze lassen sich mit drei KI-Stufen auffüllen. Für ein Training reicht ein Mensch mit einer KI.
+2–12 Spieler hüpfen auf Pogos durch Wald, Abendgipfel, Wolken und Weltall. Jede Person hat ihre eigene Kamera. Die Spielleitung wählt 60, 90, 120, 150 oder 180 Sekunden und stellt Körperkontakt, Power-ups, Störungen und Aufholhilfe separat ein. Freie Plätze lassen sich mit drei KI-Stufen auffüllen. Für ein Training reicht ein Mensch mit einer KI.
+
+**Aufholhilfe** · Wenn ein Mitspieler sowohl bei der Besthöhe als auch bei den Punkten weit genug vor dir liegt, lädt deine Feder schneller und du kehrst nach einem Absturz früher zurück. Auf neuen Plattformen markieren türkise Pfeile die Aufwindfelder. Triff die markierte Mitte für einen höheren Grundsprung. Supersprünge haben Vorrang. Wiederholte Landungen auf derselben Höhe liefern keinen weiteren Aufwind.
+
+| Modus | Rückstand zum selben Spieler | Volle Feder bei durchgehender Hilfe | Aufwind | Rückkehr nach Sturz |
+|---|---|---|---|---|
+| Aus | – | 2,4 s | – | 0,8 s |
+| Normal (Standard) | 10 m und 100 Punkte | 1,8 s | 3,4 m | 0,5 s |
+| Party | 6 m und 60 Punkte | 1,5 s | 3,8 m, größere und häufigere Felder | 0,3 s |
+
+Die Hilfe greift frühestens nach fünf Sekunden. Sie klingt aus, sobald der Rückstand unter 6 m oder 60 Punkte sinkt, im Party-Modus unter 3 m oder 30 Punkte. Auf den letzten zehn Metern zum Schiff und in den letzten fünf Sekunden gibt es keine neue Hilfe. Menschen und Bots spielen mit denselben Regeln.
 
 **Wertung** · Ein Meter Besthöhe zählt 10 Punkte, ein Kristall Uran 25. Die Höhe wird auf Zentimeter gespeichert, die Punkte werden auf ganze Zahlen gerundet. Bei Gleichstand entscheidet die größere Besthöhe, dann die frühere Ankunft. Ansonsten teilen sich die Spieler den Platz. Alle können jeden Kristall einmal einsammeln, auch nach Stürzen bleibt die Ausbeute erhalten.
 
@@ -558,6 +573,8 @@ Zwei bis zwölf Panzer spielen gleichzeitig auf Funkstille, Eisbruch oder Glutst
 **Überholen** · Nach drei Sekunden Startschutz kannst du seitlich schubsen, auf dem Kopf eines Gegners abspringen oder ihn mit einem Supersprung von unten versetzen. Nach einem Treffer hast du 0,8 Sekunden Ruhe. Nach vier Metern Absturz geht es am höchsten sicheren Tritt weiter.
 
 **Nebenwege** · Ein Pilz oder eine Boostplatte bringt dich 5 m hoch, die hochgewippte Pilzseite 6 m. Die drehende Kanone schießt dich 10 m hoch. Die Punkte zeigen die Flugrichtung. Ein Treffer in der Mitte des glitzernden Tunnels öffnet die Abkürzung 0,8 Sekunden für andere. Achte auf horizontale und vertikale Fahrten, Bruchstellen und violette Brücken. Bruchkork fällt nach 0,45 Sekunden für vier Sekunden aus. Die Brücke trägt 1,6 Sekunden und ist dann eine Sekunde durchlässig.
+
+Die Spielregeln zeigen alle Gegenstände mit Bild und Wirkung. Blaue Kreise markieren Power-ups, orange Rauten warnen vor Störungen. Beim Einsammeln siehst du kurz die Wirkung oder die gewonnenen Uranpunkte. Mit „Effekte reduzieren“ entfallen dabei die Funken und die Animation der Meldung.
 
 **Blaue Abzeichen** · Die Turbofeder verkürzt die Flugzeit sechs Sekunden lang um 20 %. Die Dreifachfeder liefert drei Supersprünge auf 5,5 m. Das Netz fängt dich einmal drei Meter unter dem sicheren Tritt auf. Der Magnet sammelt zehn Sekunden lang Uran im Umkreis von 1,5 m. Mit der Aktionstaste fliegst du per Jetpack bis zu acht Meter hoch oder nutzt das Taschenportal zur höchsten sichtbaren tragenden Plattform. Das Jetpack lässt die letzten fünf Meter zum Schiff frei.
 
@@ -570,6 +587,24 @@ Zwei bis zwölf Panzer spielen gleichzeitig auf Funkstille, Eisbruch oder Glutst
 Drücke nach dem Countdown immer wieder **Leertaste**, die belegte Gamepad-Taste oder auf dem Handy **Ziehen!**. Halten zählt nur einmal. Zieht das rote Band bis zu eurem Pfosten. Bei 18 Zügen Vorsprung fällt das andere Team in die Schlucht, wenn es das Seil nicht rechtzeitig zurückzieht.
 
 Bei Verbindungsabbruch pausiert das Spiel für bis zu 15 Sekunden. Wer in dieser Zeit zurückkehrt, kann weitermachen. In einer Party-Session teilen alle im Siegerteam Platz eins, die Gegenseite erhält Platz zwei. Nur echte Spieler erhalten Sessionpunkte.
+
+## Super Kart ’95 · 1 bis 12 Spieler
+
+Unter **Fahrer** stehen die acht Fahrer des gewählten Streckenpakets bereit. Mit den Pfeilen unter der Auswahl blätterst du durch je acht Fahrer. Die Pfeiltasten wechseln den Fahrer, Bild auf und Bild ab wechseln die Seite. Mit beiden lokalen Fahrerpaketen sind es 41 Plätze und insgesamt 53 wählbare Darstellungen. Jede Figur kann nur einmal gewählt werden. Varianten wie Koopa, Aqua-Koopa und Parakoopa teilen sich einen Platz. Belegte Fahrer sind grau und tragen die Spielernummer. Eine KI gibt ihren Fahrer beim Auswählen ab und übernimmt deinen bisherigen Fahrer. Ein **+** markiert Fahrer mit Varianten. Wähle zum Beispiel Yoshi und dann Grün, Rot, Blau oder Gelb. Die Varianten teilen sich ein Fahrprofil. Die Sterne zeigen Tempo, Beschleunigung und Grip. Alle haben eine eigene Vollbildansicht. Die Spielleitung wählt 50, 100, 150 oder 200 cc und eine, drei oder fünf Runden. **Mirror** spiegelt die komplette Strecke inklusive KI und Streckenkarte. Unter **Items** startet der Host mit dem Profil **SNES**. Es enthält die neun klassischen Gegenstände. Mit **Alle an** kommen 13 Extras dazu. Alle 22 lassen sich einzeln schalten. Bei „Alle aus“ bleiben die Münzen auf der Strecke erhalten.
+
+Im **Schnellrennen** wählt ihr einen Kurs aus Classic oder Horizons. Diese Variante zählt in der Party-Session. Im freien Raum stehen außerdem **Grand Prix** mit fünf Rennen je Cup und **Zeitfahren** für eine Person zur Auswahl. Der Ghost bleibt lokal im Browser. Klasse, Kurs, Mirror, Rundenzahl und Fahrprofil haben getrennte Bestzeiten. Das Zeitfahren enthält keine Münzen oder Items.
+
+**Classic** und **Horizons** sind bereits enthalten. Wähle im freien Spiel zuerst Schnellrennen, Grand Prix, Zeitfahren oder Arena und öffne dann die Kursauswahl. Oben wechselst du zwischen den verfügbaren Paketen. Jedes der beiden Pakete hat vier Cups mit jeweils fünf Rennstrecken und vier Arenen. In der Arena zählt, wer in 90 Sekunden die meisten Treffer erzielt. Die frei wählbare Rundenzahl gilt dort nicht.
+
+Für **eigene Pakete** kannst du neben der EXE einen Ordner `kart95-packs` anlegen. Er ersetzt beim nächsten Start die integrierte Auswahl. Die Gäste erhalten die Kursdaten, Grafiken und Audiodateien vom Host. Classic und Horizons spielen ihre eigene Menü-, Renn- und Ergebnismusik. Über **Ton** schaltest du Musik und Geräusche auf deinem Gerät um. Verwende nur Inhalte, die du mit allen Gästen teilen darfst. Die [Formatbeschreibung](docs/Kartkrawall-95.md#lokale-streckenpakete) erläutert den Aufbau einer `.kart95`-Datei.
+
+**W/S** oder **↑/↓** geben Gas und bremsen. Lenke mit **A/D** oder **←/→**. Mit **Leertaste** hüpfst du, gehalten driftest du. **E** setzt dein Item ein, **Q** wirft geeignete Gegenstände nach hinten. Mit dem **Mausrad** zoomst du vom bisherigen Nahbild bis zur doppelten Entfernung. **C** schaltet zwischen Nah und Weit um. Nach dem Zieleinlauf wechselst du mit **A/D** zwischen den Karts. Auf dem Touchscreen ist Dauer-Gas voreingestellt. Auf dem Gamepad funktionieren Steuerkreuz und Stick, A/RT für Gas, X/LT zum Bremsen, LB/RB für Drift, B fürs Item und Y für die Kamera. F2 öffnet die Tastenbelegung.
+
+**Klassische Items** · Im Profil **SNES** wirft E sofort nach vorn. Q legt Bananen und grüne Panzer hinter dem Kart ab. Grüne Panzer können dich nach einem Abpraller selbst treffen. Bei einer eigenen Item-Mischung kannst du E oder Q halten, um eine einzelne Banane oder einen einzelnen Panzer als Schutz hinter dem Kart zu ziehen. Der Wurf erfolgt dann beim Loslassen. Rote Panzer fliegen immer vorwärts und zerbrechen an Wänden. Die Feder überspringt Hindernisse. Buu Huu kann im Zweier-Schnellrennen und in der Arena ein Item stehlen. Die ersten zehn Münzen erhöhen das Höchsttempo.
+
+**Drift-Turbo** · Halte beim Einlenken die Leertaste oder LB/RB. Nach der Landung laden die Funken an den Hinterrädern. Lass am Kurvenausgang los. Blau gibt 0,5 Sekunden Schub, Orange 1,5 und Pink 2,5. Gegenlenken lädt langsamer. Ein Treffer oder eine Kollision mit der Bande löscht die Ladung.
+
+Nach dem ersten Zieleinlauf bleiben 20 Sekunden. Wer dann noch fährt, wird nach Streckenfortschritt gewertet. Eine kurze Unterbrechung reserviert das Kart 15 Sekunden. Wer den Raum verlässt, scheidet aus. KI belegt Plätze, bekommt aber keine Session-Punkte.
 
 ## Galopp Blitz
 
@@ -595,31 +630,70 @@ Einmal pro Rennen kannst du mit A / ← oder D / → links oder rechts den näch
 
 ## Cable Clash · 2 bis 12 Spieler
 
-Auf dem Patchfeld fährt jedes Kabel automatisch. Lenke mit WASD, Pfeiltasten, Steuerkreuz oder linkem Stick. Am Handy kannst du wischen oder die Pfeile antippen. Zwei schnelle Kurven werden nacheinander gefahren. Die weißen Klammern zeigen gerade frei gewordene Felder. Ein Chip lässt die Spitze wachsen und hält das Ende einen Schritt fest. Bei 24 Gliedern ist Schluss mit dem Wachstum.
+Auf dem Patchfeld fährt jedes Kabel automatisch. Lenke mit WASD, Pfeiltasten, Steuerkreuz oder linkem Stick. Am Handy kannst du wischen oder die Pfeile antippen. Zwei schnelle Kurven werden nacheinander gefahren. Die weißen Klammern zeigen gerade frei gewordene Felder.
 
-Mit Leertaste, A am Gamepad oder der Schere wirfst du ab Länge 7 drei Glieder ab. Nach einem Warnschritt werden sie sechs Sekunden lang zu Futter für die anderen. Der nächste Abwurf ist nach zehn Sekunden möglich.
+Jeder Chip bringt ein Glied, die blaue Kabelrolle zwei und der seltene Goldstecker drei. Die Glieder zählen sofort. Bei einer Kollision verlierst du dein Kabel. Nach frühestens zwei Sekunden (ab neun Spielern 2,5 Sekunden) steigst du mit vier Gliedern wieder ein, sobald eine sichere Bahn frei ist. Deine Sammelsumme bleibt erhalten. Start und Wiedereinstieg erhöhen sie nicht.
 
-Die Live-Rangliste zeigt für jeden Spieler Platz, aktuelle Kabellänge und Punkte neben dem Spielfeld, im Hochformat darunter. Halte R gedrückt oder tippe auf deinen Platz, um die Liste zu vergrößern. F2 öffnet die Tastenbelegung.
+Der Host wählt vor dem Start Dauer, Tempo und einen von drei Spielmodi.
 
-Alle 20 Sekunden bekommst du pro vier Glieder einen Punkt, wenn du in diesem Abschnitt seit deinem letzten Crash einen regulären Chip gefressen hast und noch lebst. In 90-Sekunden-Runden wird alle 18 Sekunden gewertet. Fährt jemand in deine Spur der letzten drei Schritte und du überlebst, bekommst du drei Punkte. Bei Kopfduellen und Platztausch crashen beide. Nach frühestens zwei Sekunden (ab neun Spielern 2,5 Sekunden) steigst du mit vier Gliedern wieder ein, sobald eine sichere Bahn frei ist. Eingesammelte Punkte bleiben erhalten. Bei Gleichstand entscheiden weniger Crashes und dann die höchste Länge.
+- Bei **Endlänge** gewinnt das längste Kabel bei Ablauf der Zeit. Während des Wiedereinstiegs beträgt die Länge null.
+- **Gesammelt** zählt alle in dieser Runde eingesammelten Glieder.
+- **Kombination** addiert Endlänge und gesammelte Glieder. Bei 12 Gliedern am Ende und 35 gesammelten Gliedern sind das 47 Punkte.
 
-Der Host wählt 60, 90, 120 oder 180 Sekunden, Tempo und Abwurf. Die KI lässt sich pro Platz einstellen. Gäste ersetzen vor dem Start bei Bedarf Bots. Ein Einzelspiel gegen Bots bleibt lokales Training. Die Party-Session übernimmt den Endstand mit den tatsächlichen Plätzen. Die Titel Kabelbinder, Auf den letzten Drücker und Unkaputtbar bringen keine Zusatzpunkte.
+Unter **Spielfeld** kann der Host drei Optionen frei kombinieren. Zu Beginn sind alle ausgeschaltet.
+
+- **Offene Ränder** verbinden links mit rechts und oben mit unten. Blaue Pfeile markieren die Übergänge.
+- **Tunnel** verbindet zwei violette Öffnungen in beiden Richtungen. Die Fahrtrichtung bleibt erhalten. Ist eine Öffnung mit einem Kabel besetzt, ist die Durchfahrt blockiert. Bei gleichzeitigem Gegenverkehr crashen beide.
+- **Hindernisse** platzieren feste, orange gestreifte Blöcke. Wer dagegen fährt, crasht.
+
+Bei Gleichstand teilen sich Spieler den Platz. Die Live-Rangliste zeigt für jeden Spieler Platz, aktuelle Kabellänge und Punkte neben dem Spielfeld, im Hochformat darunter. Halte R gedrückt oder tippe auf deinen Platz, um die Liste zu vergrößern. F2 öffnet die Tastenbelegung.
+
+Die KI lässt sich pro Platz einstellen. Gäste ersetzen vor dem Start bei Bedarf Bots. Ein Einzelspiel gegen Bots bleibt lokales Training. Die Party-Session übernimmt den Endstand mit den tatsächlichen Plätzen.
 
 ## Jump Prix · 2 bis 12 Spieler
 
-Auf **Dachschaden** laufen zwölf Senioren aus Papier um den goldenen Mehrfachstecker. Öffne das Spiel und lade Gäste ein oder besetze freie Plätze mit **+ KI** und **Auffüllen**. Für jeden Bot stehen Leicht, Mittel und Schwer zur Wahl. Vor dem Start kann ein Mensch einen Bot verdrängen. Ein Mensch kann mit bis zu elf Bots starten.
+Der Host wählt zwischen vier langen Rennen und zwei Kurzsprints. Die Vorschau zeigt einen Ausschnitt der gewählten Strecke.
 
-Mit A/D oder ←/→ läufst du, mit Leertaste oder W springst du. Tippe für einen kurzen Sprung an oder halte für die volle Weite. Mit E oder J setzt du dein Item ein. Tab zeigt die Rangliste. Die Maustasten springen links und aktivieren rechts das Item. Am Controller läufst du mit Stick oder Steuerkreuz, springst mit A, nutzt mit X dein Item und öffnest mit Y die Rangliste. F2 ändert die Belegung. Auf dem Handy links laufen und rechts springen oder Items benutzen.
+**Kurzsprints über rund 213 Meter.** In **Yoshi’s Island 2** kannst du mit einem Panzer die rote Koopa-Reihe abräumen. **Donut Plains 1** hat zwei Wege zum Ziel. Lauf mit Anlauf über das violette Dreieck, um die obere Bahn zu erreichen, oder spring über das Dreieck und bleib unten. Auf beiden Strecken führen alle Wege ohne Raumwechsel zum gestreiften Ziel. Spring von den Notenblöcken ab und nutze den Doppelsprung für die schnellen Wolkenwege mit blauen Fahnen. Vier gelbe Fahnen markieren die Zwischenzeiten.
 
-Für einen Doppelsprung lässt du die Sprungtaste kurz los und drückst in der Luft erneut. Der goldene Pfeil unter deinen Füßen zeigt den verfügbaren zweiten Sprung. Er bringt dich ab Meter 30 auf das Expressband und kann einen zu kurzen Sprung über eine Lücke retten. Ab Meter 120 springst du an die rechte rote Wand. Drücke bei jedem Wandkontakt erneut und du erreichst über die linke Wand das obere Band.
+**Rennen über 780 Meter.** Der **Wolkenpass** verbindet die Hügelwiese mit dem Gezeitenhafen und dem Gewitterfirst. Im **Pilzforst** springst du über Pilzkappen und Wipfel. Die **Spukwerft** führt über schwankende Stege und schwebende Geisterbrücken. In der **Glutfestung** wechseln sich Kolben, Lavagräben und Zinnen ab.
 
-Violette Rauten verraten drei geheime Abkürzungen. Spring bei der ersten Raute ab und nutze den Doppelsprung bei **2×**. Im Funkloch brauchst du ihn vor beiden Wänden, beim Zeitsprung nach beiden Wänden und am Blitzableiter zwischen den Wänden. Erst die passende Folge ohne Bodenberührung faltet deinen Weg auf. Die Statistik zählt jeden entdeckten Weg einmal. Auf der normalen Strecke kannst du auch zwei Enter-Tasten verketten, die Unterführung überqueren oder die Kolben als Aufzug nutzen.
+Zur Wahl stehen zwölf Figuren. Alle laufen und springen gleich. Lade Gäste ein oder besetze freie Plätze mit **+ KI** und **Auffüllen**. Für jeden Bot stehen Leicht, Mittel und Schwer zur Wahl. Vor dem Start kann ein Mensch einen Bot verdrängen. Ein Mensch kann mit bis zu elf Bots starten.
 
-Die goldene Schiene öffnet beim Landen oben den Weg und klappt unten eine Abkürzung aus. Probiere die hohen Wege über die Enter-Tasten und Lüfter. Fünf kleine Stecker laden einen kurzen Schub auf. Große Pakete enthalten Kaffee für Tempo, eine rollende Sperre, einen Schild für einen Treffer oder einen Schalter für die nächste Weiche. Mit Linkslauf schickst du die Rolle zurück.
+Mit A/D oder ←/→ läufst du, mit Leertaste oder W springst du. Halte Umschalt zum Gehen. Spring über Röhren und Kisten, denn ihre Seiten stoppen dich. Tippe für einen kurzen Sprung an oder halte für die volle Weite. Mit E oder J setzt du dein Item ein. Tab zeigt die Rangliste. Die Maustasten springen links und aktivieren rechts das Item. Am Controller läufst du mit Stick oder Steuerkreuz, springst mit A, nutzt mit X dein Item und öffnest mit Y die Rangliste. F2 ändert die Belegung. Auf dem Handy links laufen und rechts springen oder Items benutzen.
+
+**Anlauf und Bremsen.** Halte die Richtung beim Laufen am Boden, bis sich die gelbe Leiste unter dem Rang füllt. Dann sprintest du automatisch. Je schneller du beim Absprung bist, desto höher springst du. Hältst du die Richtung beim Sprintabsprung, behältst du die volle Leiste. Ohne Richtungseingabe rollst du am Boden aus und behältst in der Luft deinen Schwung. Zum schnellen Bremsen steuerst du gegen. Lass die Sprungtaste los, um den Aufstieg abzukürzen oder schneller zu landen.
+
+Für einen Doppelsprung lässt du die Sprungtaste kurz los und drückst in der Luft erneut. Der goldene Pfeil unter deinen Füßen zeigt den verfügbaren zweiten Sprung. Auf dem Wolkenpass bringt er dich ab Meter 30 auf das Expressband und kann einen zu kurzen Sprung über eine Lücke retten. Ab Meter 120 springst du an die rechte rote Wand. Drücke bei jedem Wandkontakt erneut und du erreichst über die linke Wand das obere Band.
+
+Violette Rauten verraten drei geheime Abkürzungen. Spring am violetten Pfeil ab und nutze den Doppelsprung bei **2×**. Auf dem Wolkenpass brauchst du den zweiten Sprung im Funkloch ab Meter 240 vor beiden Wänden, beim Zeitsprung ab Meter 420 nach beiden Wänden und am Blitzableiter ab Meter 660 zwischen den Wänden. Erst die passende Folge ohne Bodenberührung öffnet deinen Weg. Die Statistik zählt jeden entdeckten Weg einmal. Drei gelbe Segmente unter dem Rang zeigen den Anlauf. Bei voller Geschwindigkeit springst du höher. Halte die Sprungtaste beim Landen auf einem Gumba, um höher abzuprallen. Zwei Notenblöcke hintereinander, Seilplattformen und Kolben bringen dich ebenfalls nach oben.
+
+Die goldene Kippschiene öffnet beim Landen oben den Weg und klappt unten für 2,2 Sekunden eine Brücke aus. Wer darauf steht, behält den Boden bis zum Absprung oder Verlassen. Der blaue P-Schalter schaltet die nächste erreichbare Weiche und vertauscht für acht Sekunden Münzen und braune Blöcke. Noch vorhandene Münzen werden dabei zu begehbaren Plattformen.
+
+**Strecke und Drachenmünzen.** Münzbögen zeigen die Flugbahn über einen Graben, waagerechte Reihen markieren Landeflächen. Auf jeder Strecke gibt es fünf große Drachenmünzen. Auf dem Wolkenpass warten sie auf dem Expressband, über den Röhren, nach den beiden Notenblöcken, über dem Wasser und auf den letzten Pilzkappen. Jede füllt deinen Münzvorrat auf fünf auf. Alle können sie einmal pro Rennen einsammeln. Die Statistik zeigt den persönlichen Stand, die Platzierung richtet sich nach der Zielzeit.
+
+**Blöcke und Items.** Spring von unten gegen einen hohen Fragezeichenblock oder triff ihn seitlich mit einem Panzer. Die gelben Drehblöcke daneben werden nach einem Treffer für alle drei Sekunden lang durchlässig. Fang den laufenden Superpilz oder den hüpfenden Superstern ein. Der Pilz lässt dich wachsen und fängt einen Treffer ab. Der Stern gibt fünf Sekunden Tempo und Unverwundbarkeit gegen Gegner und Panzer. Lücken bleiben gefährlich. Schwebende Items sammelst du im Vorbeilaufen ein. Der blaue Stern schützt kurz vor einem Treffer. Fünf Münzen laden einen kurzen Temposchub für die Itemtaste auf.
+
+**Feuerblume.** Alle zwölf Figuren finden sie auf allen sechs Strecken. Auf Yoshi’s Island 2 und Donut Plains 1 gibt es dafür zwei zusätzliche Blöcke bei etwa 8 und 106 Metern. Auf den langen Strecken wechseln sich feste Blumenblöcke und Pilzblöcke ab. Wer schon groß ist, bekommt auch aus den Pilzblöcken eine Blume.
+
+Mit der Itemtaste wirfst du einen Feuerball. Pro Figur können zwei gleichzeitig unterwegs sein. Sie springen am Boden ab und verwandeln viele Gegner in Münzen, die alle einsammeln können. Käfer und Vulkanlotus halten Feuer stand. Chucks fallen nach fünf Treffern. Andere Spieler bleiben unversehrt. Beim Drehsprung schießt du abwechselnd nach rechts und links. Halte die Itemtaste für die Reserve, den Münzschub oder ein anderes Item. Gehen + Item nutzt diese Aktionen ohne Schuss. Auf Yoshi gelten die Reitaktionen.
+
+**Cape und Yoshi auf den Kurzstrecken.** Mit einer Feder und vollem Anlauf hebst du ab, wenn du beim Absprung die Sprungtaste hältst. Drücke im Flug in Laufrichtung, um abzutauchen. Steuere dann gegen, um wieder Höhe zu gewinnen. Je tiefer der Sturzflug, desto kräftiger kannst du hochziehen. Bei einer harten Landung räumst du Gegner am Boden ab. Zum Gleiten bei einem normalen Sprung hältst du die Sprungtaste.
+
+Spring auf den geschlüpften Yoshi. Mit der Itemtaste holst du einen Panzer oder Schlüssel heran. Sobald die Zunge wieder eingezogen ist, kannst du mit derselben Taste ausspucken. Ein grüner Panzer rollt davon, ein roter wird zu drei Feuerbällen. Gehen und Item zusammen lassen dich absteigen. In der Luft springst du dabei von Yoshi ab. Wenn du bereits fünf Münzen hast und Yoshis Maul leer ist, löst die Itemtaste zuerst den Münzschub aus.
+
+**Gegner und Panzer.** Spring auf einen Koopa, um seinen Panzer zu bekommen. Galoombas und Käfer bleiben gut vier Sekunden betäubt liegen. Mit dem Drehsprung beim Doppelsprung kannst du von Stachis abprallen und Panzer zerlegen. Ein normaler Sprung stoppt rote und grüne Panzer. Lauf gegen einen ruhenden Panzer zum Kicken oder halte die Itemtaste zum Tragen. Das funktioniert auch mit betäubten Gegnern. Beim Loslassen wirfst du in Blickrichtung. Panzer prallen an Hindernissen und gestreiften Pfosten ab und können auch den Werfer treffen.
 
 Alle vier Zeitmarken zählen. Nach der ersten Zielankunft bleiben maximal 20 Sekunden, nach 150 Sekunden endet das Rennen. Bei weniger als einer Millisekunde Differenz wird der Rang geteilt. Die Statistik ordnet Nachzügler nach der erreichten Strecke. Bots und Personen ohne Zieleinlauf erhalten keine Session-Punkte. Beim Zuschauen wechselt ein Klick in der Rangliste die Kamera. Im selben Browser kannst du innerhalb von 15 Sekunden wieder einsteigen.
 
-Regeltests mit `node --test tests/jumpprix.test.mjs`, Chrome-Tests mit lokalem Playwright über `node tests/jumpprix-browser.cjs series`. Weitere Modi sind `duel`, `full`, `bots` und `secrets`. Als zweites Argument ist der Pfad zur Windows-EXE möglich.
+Regeltests mit `node --test tests/jumpprix.test.mjs`, Chrome-Tests mit lokalem Playwright über `node tests/jumpprix-browser.cjs series`. Weitere Modi sind `duel`, `full`, `bots`, `secrets`, `bonus`, `fire`, `objects` und `audio`. Als zweites Argument ist der Pfad zur Windows-EXE möglich. Mit `node tests/jumpprix-browser.cjs objects runtime/LANcade.exe` lassen sich die Objektanimationen und Inventarsymbole im Windows-Paket prüfen. Der Modus `bonus` prüft das Anspringen des ersten Blocks und das Einsammeln des Pilzes. Der Modus `fire` prüft das Freischalten der Blume, die Verwandlung und beide Schüsse im Rennen. Der Modus `audio` prüft alle 37 Aufnahmen, den Wechsel zur Yoshi-Begleitung, die Musik des P-Schalters, die Schleifen, die Wiedergabe und die Stummschaltung.
+
+**Grafik und Ton für Jump Prix** sind im Repository und in der EXE enthalten. Die folgenden Schritte sind nur für eine erneute Aufbereitung der Ressourcen gedacht.
+
+1. `node build/jumpprix-sprites.cjs "C:/Temp/Super Mario World (USA).sfc" "C:/Temp/supermariowar_2026-05-25_windows/supermariowar/data"` erzeugt mit dem Node-Modul `pngjs` die Grafiken `native.png`, `fire.png`, `flight.png`, `foes.png`, `items.png`, `classic-bg.png`, `classic-fg.png`, `racers.png`, `objects.png` und `worlds.png`. Mario und Luigi verwenden im Rennen kleine und große Posen aus GFX32 mit den Spielerpaletten der US-ROM. Für die übrigen zehn Figuren kombiniert `build/jumpprix-poses.cjs` die Gesichtspartien aus `gfx/skins` mit eigenen Pixelzeichnungen. Für jede Figur enthält `native.png` in beiden Größen 18 Grundposen und drei Reitposen auf Yoshi. Die Standhöhe beträgt 20 oder 28 Pixel. `fire.png` enthält für alle zwölf Figuren die Feuerform mit den 21 großen Posen sowie eigenen Wurfposen am Boden und in der Luft. Die sechs Flugphasen pro Figur liegen in `flight.png`. Für die zehn weiteren Figuren kombiniert der Generator die Capes aus der US-ROM mit eigenen Körperhaltungen und Falten am Rücken. Porträts und Spielkarte verwenden dieselben Figuren wie das Rennen. Die Gegner, Items und Effekte aus `gfx/packs/Classic` behalten ihre eigenen Farben. Die US-ROM liefert unter anderem Landschaften, Galoombas, Schalter, Blöcke und Münzen.
+2. `node build/jumpprix-poster.cjs` erstellt mit Playwright und Chrome die Spielkarte.
+3. `node build/jumpprix-audio.cjs "C:/Temp/Super Mario World (USA).sfc"` rendert die Stücke und Effekte mit FFmpeg (libgme und libvorbis) in `app/public/jumpprix/audio/`. Bei Bedarf den Pfad zu `ffmpeg.exe` als weiteres Argument übergeben.
+4. `./Build.ps1` übernimmt das lokale Paket in die Windows-Version. Die ROM bleibt außerhalb von `app/`. Zum Spielen werden weder ROM noch FFmpeg benötigt. Die Taste ♫ im Spiel schaltet Musik und Effekte zusammen um.
 
 ## Minigolf Mayhem · 1 bis 12 Spieler
 
@@ -647,11 +721,11 @@ Es zählen geschaffte Löcher, dann weniger Schläge, kürzere Restwege und die 
 
 ## Eigene Tasten
 
-Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 19 Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
+Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 20 Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
 
 Für Controller öffnest du **F2 → Spiel → Gamepad**. Wähle eine Aktion und drücke eine Taste oder bewege einen Stick. Alternativ kannst du die Taste oder Stickrichtung aus der Liste wählen, auch ohne angeschlossenen Controller. LS und RS bezeichnen den linken und rechten Stick. Mit dem Plus ergänzt du eine zweite Eingabe.
 
-Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Throne Wars lässt sich das Menü mit dem Controller bedienen. Die anderen 17 Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
+Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Throne Wars lässt sich das Menü mit dem Controller bedienen. Die anderen 18 Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
 
 Die Belegung wird lokal in diesem Browser pro Serveradresse einschließlich Port gespeichert. Bei gekoppeltem LANDashboard-Profil bleibt sie auch nach einer Umbenennung erhalten. Für Gäste gilt der lokale Spielername. Ist der Browserspeicher gesperrt, gilt die Belegung für diese Sitzung. Die Touch-Bedienung bleibt verfügbar.
 
@@ -807,10 +881,15 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node --test tests/rohrkrepierer.test.mjs
     node tests/rohrkrepierer-lan.cjs .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs duel .\runtime\LANcade.exe
+    node tests/rohrkrepierer-browser.cjs reserve .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs phone .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs full .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs session .\runtime\LANcade.exe
     node --test tests/hoehenrausch.test.mjs
+    node tests/hoehenrausch-balance.mjs
+    node tests/hoehenrausch-browser.cjs pickups .\runtime\LANcade.exe
+    node tests/hoehenrausch-browser.cjs pickups-mobile .\runtime\LANcade.exe
+    node tests/hoehenrausch-browser.cjs assist .\runtime\LANcade.exe
     node tests/hoehenrausch-lan.cjs --matrix
     node tests/hoehenrausch-lan.cjs .\runtime\LANcade.exe
     node tests/hoehenrausch-browser.cjs rush .\runtime\LANcade.exe
@@ -823,12 +902,14 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node tests/keys-browser.cjs .\runtime\LANcade.exe
     node tests/pad-navigation.cjs .\runtime\LANcade.exe
     node tests/start-menus.cjs .\runtime\LANcade.exe
+    node --test tests/kart95.test.mjs
+    node tests/kart95-browser.cjs .\runtime\LANcade.exe
     node tests/game-launchers.cjs .\runtime\LANcade.exe
     node tests/invitations.cjs .\runtime\LANcade.exe
     node tests/jetoni-browser.cjs .\LANcade.exe
     node tests/wifi-browser.cjs
 
-Der Test `game-launchers.cjs` prüft alle 19 Startbildschirme in fünf Fenstergrößen. `start-menus.cjs` prüft zusätzlich Schrift und Farben von elf Spielen. `invitations.cjs` prüft Einladungen im Browser. Ist `LANCADE_TEST_OPENSSL` auf den Pfad zur OpenSSL-EXE gesetzt, testet das Skript auch HTTPS und WebSockets mit einem temporären Zertifikat und einem lokalen Testproxy.
+Der Test `game-launchers.cjs` prüft alle 20 Startbildschirme in fünf Fenstergrößen. `start-menus.cjs` prüft zusätzlich Schrift und Farben von elf Spielen. `invitations.cjs` prüft Einladungen im Browser. Ist `LANCADE_TEST_OPENSSL` auf den Pfad zur OpenSSL-EXE gesetzt, testet das Skript auch HTTPS und WebSockets mit einem temporären Zertifikat und einem lokalen Testproxy.
 
 Protection.ps1 testet das Filtermodell, die Datenstrukturen und die lokale Schnittstellenerkennung ohne Installation von Filtern. --check-wifi lädt die Windows-Schnittstellen ohne Funkstart. wifi-browser.cjs verwendet einen simulierten Zugangspunkt, bindet nur lokal und prüft QR-Codes, Gastrechte, Abbruch, Fehlerfälle, Wiederherstellung und mehrere Host-Tabs. Die dabei angelegten Testbilder und Daten unter shots enthalten ausschließlich simulierte WLAN-Zugangsdaten.
 

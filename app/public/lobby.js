@@ -2,6 +2,8 @@
 const titles={kickring:'Kickring',dagebaem:'Dagestan Octagon – Jeder gegen jeden',jetoni:'Jetoni Wars',galopp:'Galopp Blitz',aimgott:'Aim Gott',galaxy:'Galaxy Brawl',panic:'Panel panic',brickstorm:'BRICKSTORM'}
 const genres={kickring:'Arena-Fußball',dagebaem:'Jeder gegen jeden',jetoni:'Münzschieber',galopp:'Rhythmusrennen',aimgott:'Reflex-Shooter',galaxy:'Arcade-Shooter',panic:'Puzzle-Battle',brickstorm:'Block-Battle'}
 titles.jumpprix='Jump Prix'
+titles.kart95='Super Kart ’95'
+genres.kart95='Kartrennen'
 genres.jumpprix='Plattformrennen'
 titles.rohrkrepierer='Tank Tantrum'
 genres.rohrkrepierer='Echtzeit-Artillerie'

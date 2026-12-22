@@ -1,4 +1,4 @@
-import {HZ,tower,random,jumper,fly,bounce,ranked,delta,defaults,launch} from '../../public/hoehenrausch/rules.js'
+import {HZ,tower,random,jumper,fly,bounce,ranked,delta,defaults,launch,goal,score,aids} from '../../public/hoehenrausch/rules.js'
 import {steer} from './bots.mjs'
 
 export function race(roster,seed,settings={}){
@@ -51,10 +51,29 @@ export function contacts({players,tick:t,settings:s}){
     }
   }
 }
+// Compare both gaps against the SAME rival, before anyone moves this tick.
+// The lower exit threshold prevents flicker near the start of the aid.
+export function updateAssists({settings,players,tick,end}){
+  const tier=settings.assist
+  const enabled=tier&&tick>=5*HZ&&end-tick>5*HZ
+  const cutoff=(goal(settings)-10)*100
+  for(const p of players){
+    if(!enabled||p.dnf||!p.online||p.finish!=null||p.best>=cutoff){
+      p.assist=0
+      continue
+    }
+    const gap=p.assist?aids[tier].stop:aids[tier].start
+    const target=score(p)+gap*10
+    const behind=players.some(r=>!r.dnf&&(r.online||r.finish!=null)&&
+      r.best-p.best>=gap*100&&score(r)>=target)
+    p.assist=behind?tier:0
+  }
+}
 export function tick(g){
   if(g.done)return
   const t=++g.tick
   if(t<=0)return
+  updateAssists(g)
   const hits=new Map()
   for(const p of g.players){
     if(p.dnf||p.finish!=null)continue

@@ -142,6 +142,9 @@ function skyline(canvas){
   for(let x=0;x<w;x+=48)r(x+6,82,18,1,'#8dafff')
 }
 function covers(){
+  const kart=new Image()
+  kart.onload=()=>$('#kart95Art').getContext('2d').drawImage(kart,0,0)
+  kart.src='/kart95Art.webp'
   const rohr=new Image()
   rohr.onload=()=>$('#rohrArt').getContext('2d').drawImage(rohr,0,0)
   rohr.src='/rohrArt.webp'

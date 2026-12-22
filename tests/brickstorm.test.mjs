@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {padActions} from '../app/public/brickstorm/gamepad.js'
 import {Board,collapse} from '../app/games/brickstorm/board.mjs'
+import {CORE} from '../app/public/brickstorm/pieces.js'
 import {Match,defaults,configure} from '../app/games/brickstorm/match.mjs'
 import {createGame} from '../app/games/brickstorm/index.mjs'
 import {PartySeries} from '../app/series.mjs'
@@ -109,6 +110,139 @@ test('custom pad actions replace defaults and leave menu navigation intact',()=>
   pad.buttons[0].pressed=false
   pad.axes=[0,0,0,.9]
   assert.deepEqual([...padActions(pad,new Set(),false,custom)],['drop'])
+})
+test('one magic square every 10–15 fresh pieces, same sequence, no starting or passive rewards',()=>{
+  const b=new Board(defaults,52),other=new Board(defaults,52)
+  const classic=new Board({...defaults,rules:'classic'},52)
+  const battle=new Board({...defaults,rules:'battle'},52)
+  let last=0
+  const intervals=new Set()
+  for(let n=1;n<=400;n++){
+    assert.equal(b.type,classic.type)
+    assert.equal(b.core,other.core)
+    assert.equal(b.untilCore,other.untilCore)
+    assert.equal(classic.core,-1)
+    assert.equal(battle.core,-1)
+    if(b.core>=0){
+      assert.ok(b.core<b.shape.cells.length)
+      assert.ok(n-last>=10&&n-last<=15)
+      intervals.add(n-last)
+      last=n
+    }
+    const preview=b.view()
+    b.input('drop')
+    assert.equal(b.grid.filter(v=>v&CORE).length,Number(last===n))
+    assert.ok(b.inventory.every(v=>v===null))
+    if(preview.untilCore===1)assert.equal(preview.nextCore,b.core)
+    b.grid.fill(0)
+    for(const board of [other,classic,battle])board.spawn()
+  }
+  assert.equal(intervals.size,6)
+  for(let i=0;i<8;i++){b.grid.fill(2,190);b.resolve()}
+  assert.ok(b.inventory.every(v=>v===null))
+})
+test('core stays with one cell through mutation, hold and rotation, and pays only when removed',()=>{
+  const b=new Board(defaults,135)
+  while(b.untilCore>1)b.spawn()
+  b.queue[0]=8
+  const next=b.view().nextCore
+  b.spawn()
+  assert.equal(b.core,next)
+  b.input('hold')
+  assert.equal(b.view().holdCore,next)
+  assert.equal(b.core,-1)
+  b.input('drop')
+  b.grid.fill(0)
+  const left=b.untilCore
+  b.input('hold')
+  assert.equal(b.untilCore,left)
+  assert.equal(b.core,next)
+  b.input('up')
+  const [x,y]=b.shape.cells[next]
+  const offset=(b.ghost+y)*10+b.x+x
+  b.input('drop')
+  const wire=Buffer.from(b.view().grid,'base64')
+  assert.equal(wire.length,200)
+  assert.equal(wire[offset],8|CORE)
+  assert.ok(b.inventory.every(v=>v===null))
+  const start=offset-offset%10
+  for(let i=start;i<start+10;i++)b.grid[i]||=1
+  b.resolve()
+  assert.ok(b.inventory[0])
+  assert.deepEqual(b.pickup.items,[b.inventory[0]])
+  assert.deepEqual(b.pickup.cells,[offset])
+  assert.deepEqual(b.pickup.slots,[0])
+  b.resolve()
+  assert.equal(b.inventory[1],null)
+})
+test('chain reactions pay per core and a full inventory is preserved',()=>{
+  const b=new Board({...defaults,chain:true},12)
+  b.grid.fill(1,190)
+  for(let x=0;x<10;x++)b.grid[180+x-10*(x%2)]=2
+  b.grid[190]|=CORE
+  b.grid[171]|=CORE
+  b.resolve()
+  assert.equal(b.flash.waves,2)
+  assert.deepEqual(b.pickup.cells,[171,190])
+  assert.equal(b.flash.magic,true)
+  assert.deepEqual(b.pickup.slots,[0,1])
+  const first=b.pickup.n
+  assert.equal(b.inventory.filter(Boolean).length,2)
+  b.inventory[2]='Schild'
+  const full=b.inventory.slice()
+  b.grid.fill(1,190)
+  b.grid[190]|=CORE
+  b.resolve()
+  assert.deepEqual(b.inventory,full)
+  assert.deepEqual(b.pickup.items,[])
+  assert.deepEqual(b.pickup.slots,[])
+  assert.deepEqual(b.pickup.cells,[190])
+  assert.equal(b.pickup.n,first+1)
+})
+test('moving and trading cores gives no reward, destruction pays once even after rewind',()=>{
+  const m=match(),[p,q]=m.players
+  const a=p.board,b=q.board
+  a.spawn(2,0)
+  a.input('drop')
+  a.transform('Reinigung')
+  a.transform('Magnet')
+  assert.ok(a.grid[180]&CORE)
+  assert.ok(a.inventory.every(v=>v===null))
+  a.remember(40);a.remember(5080)
+  m.impact(p,q,'Tausch')
+  a.rewind()
+  assert.ok(!a.grid.some(v=>v&CORE))
+  assert.ok(b.grid[180]&CORE)
+  b.remember(40);b.remember(5080)
+  b.rewind()
+  assert.ok(b.grid[180]&CORE)
+  b.transform('Laser',0)
+  assert.ok(b.inventory[0])
+  assert.deepEqual(b.pickup.cells,[180])
+  b.rewind()
+  assert.equal(b.grid[180],2)
+  b.transform('Dynamit')
+  assert.equal(b.inventory[1],null)
+})
+test('only destroyed cores emit a pickup, using the actual free slot and original cell',()=>{
+  const b=new Board(defaults,34)
+  b.inventory=['Schild',null,'Bombe']
+  b.spawn(2,0)
+  b.input('drop')
+  b.spawn(2,1)
+  b.input('drop')
+  assert.equal(b.pickup,undefined)
+  b.transform('Laser',4)
+  assert.deepEqual(b.pickup.cells,[184])
+  assert.deepEqual(b.pickup.slots,[1])
+  assert.equal(b.pickup.items[0],b.inventory[1])
+  b.tick(1600,1600)
+  assert.equal(b.pickup,null)
+  b.anchor=true
+  b.grid[24]=CORE|3
+  b.rescue()
+  assert.deepEqual(b.pickup.cells,[24])
+  assert.deepEqual(b.pickup.slots,[])
 })
 test('wall rotation, shadow, line score, combo and reset',()=>{
   const b=new Board(defaults,10)
@@ -264,7 +398,8 @@ test('handicap rows start at the bottom with one gap each and reset every round'
       const standard=m.players[0].board
       for(const {board:b,handicap} of m.players){
         assert.equal(b.out,false)
-        assert.equal(b.score+b.lines+b.attack+b.charge,0)
+        assert.equal(b.score+b.lines+b.attack,0)
+        assert.ok(b.inventory.every(v=>v===null))
         assert.equal(b.type,standard.type)
         assert.deepEqual(b.queue,standard.queue)
         let last

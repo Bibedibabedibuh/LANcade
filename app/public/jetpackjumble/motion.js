@@ -1,4 +1,4 @@
-import {HZ,END,TOP,fly,clamp} from './rules.js'
+import {HZ,END,TOP,fly,clamp,level,hallTicks} from './rules.js'
 
 // Ease the display clock towards each 25 Hz snapshot. Keep the agreed six-tick
 // prediction limit during packet loss. Only the local drawing copy advances.
@@ -26,6 +26,20 @@ const unit=x=>clamp(x,0,1)
 export function ease(x){
   const t=unit(x)
   return t*t*(3-2*t)
+}
+
+// Centre the wipe on the shared race clock, including for late spectators.
+export function hallTransition(tick){
+  const half=.9*HZ
+  const from=level(tick-half),to=level(tick+half)
+  const progress=from===to?0:ease(.5+(tick-to*hallTicks)/(2*half))
+  return {from,to,progress}
+}
+
+export function blend(a,b,t){
+  if(!t||a===b)return a
+  const channel=i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t)
+  return '#'+[1,3,5].map(i=>channel(i).toString(16).padStart(2,'0')).join('')
 }
 
 // Per-runner visual history. Events are anchored in metres, so the camera

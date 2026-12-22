@@ -23,9 +23,15 @@ assets['public/lizenzen.txt']=licences;
 const config={main:path.join(__dirname,'main.cjs'),output,disableExperimentalSEAWarning:true,assets};
 const json=path.resolve(temp,'sea.json');
 fs.writeFileSync(json,JSON.stringify(config));
+// Updating the Windows resources after SEA generation duplicates the entire
+// asset section. Brand a disposable runtime before adding the game data.
+const runtime=path.join(temp,'node.exe');
 try {
-  cp.execFileSync(process.execPath,['--build-sea='+json],{stdio:'inherit'});
+  fs.copyFileSync(process.execPath,runtime);
+  cp.execFileSync(path.join(__dirname,'Brand.exe'),[runtime],{stdio:'inherit',windowsHide:true});
+  cp.execFileSync(runtime,['--build-sea='+json],{stdio:'inherit',windowsHide:true});
 }finally{
+  if(fs.existsSync(runtime))fs.unlinkSync(runtime);
   fs.unlinkSync(licences);
   fs.unlinkSync(json);
   fs.rmdirSync(temp);

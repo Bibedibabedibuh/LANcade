@@ -35,11 +35,12 @@ async function run(){
         if(i>=14&&i<66&&i%2===0)w.shots=[[i,0,232,140]]
         if(i>=31&&i<64)w.alert={id:1}
         else delete w.alert
-        if(i===48)w.fx=[{id:1,type:'boom',size:24}]
-        if(i===55)w.fx=[{id:2,type:'formation',points:250}]
+        if(i===11)w.fx=[{id:1,type:'seekers',size:3}]
+        if(i===48)w.fx=[{id:2,type:'boom',size:24}]
+        if(i===55)w.fx=[{id:3,type:'formation',points:250}]
         const start=notes
         update()
-        if([31,33,55,57].includes(i))added.push(notes-start)
+        if([11,13,31,33,55,57].includes(i))added.push(notes-start)
         music()
       }
       const result=await ctx.startRendering()
@@ -55,7 +56,7 @@ async function run(){
       return {audio:btoa(raw),levels,peak,added}
     },files)
     assert.deepEqual(sample.levels.map(n=>+n.toFixed(2)),[.46,.60,1.20])
-    assert.deepEqual(sample.added,[5,0,3,0])
+    assert.deepEqual(sample.added,[2,0,5,0,3,0])
     assert.ok(sample.peak>.04&&sample.peak<1)
     const pcm=Buffer.from(sample.audio,'base64'),header=Buffer.alloc(44)
     header.write('RIFF');header.writeUInt32LE(pcm.length+36,4);header.write('WAVEfmt ',8)

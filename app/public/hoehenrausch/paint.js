@@ -1,10 +1,16 @@
-import {W,V,at,high,taken,bad,icons,aim,absent,pulse,charged,landing,altitude,bottom,goal,delta} from './rules.js'
+import {W,V,at,high,taken,bad,names,aim,absent,pulse,charged,updraft,landing,altitude,bottom,goal,delta} from './rules.js'
 
 export const symbols=['●','▲','◆','✦','♣','♥','★','◉','■','⬟','✿','✚']
 const colors=['#8bffec','#e5aaff','#ffdf49','#94bfff','#ffad64','#ffddd2','#ff775c','#61e8fc','#ebb8ff','#fff8d2','#bcff79','#ff8eb2']
 export const color=p=>colors[p.slot??p.avatar]||'#fff'
+// Centre of feet and midpoint of the handle (fractions of the rider sprite).
+const anchors=[
+  [.62,.67,.65],[.67,.70,.65],[.64,.73,.73],[.55,.72,.70],
+  [.55,.70,.69],[.63,.70,.74],[.52,.62,.68],[.54,.70,.70],
+  [.57,.72,.73],[.55,.68,.71],[.55,.69,.68],[.56,.68,.70]
+]
 const images={}
-for(const id of ['moss','crack','mushroom','wood','ice','rock','metal','boost','log','cannon','gem','jet','ship','planet','satellite','balloon','fern','peak','cloud','stones',
+for(const id of ['moss','crack','mushroom','wood','ice','rock','metal','boost','log','cannon','gem',...Object.keys(names),'pogo','ship','planet','satellite','balloon','fern','peak','cloud','stones',
   ...Array.from({length:12},(_,i)=>'rider'+i),...Array.from({length:4},(_,i)=>'world'+i),'poster']){
   const img=images[id]=new Image()
   img.src=id==='poster'?'/pogoArt.webp':'art/'+id+'.webp'
@@ -14,6 +20,7 @@ function smooth(v){v=clamp(v);return v*v*(3-2*v)}
 export function painter(canvas){
   const c=canvas.getContext('2d')
   let u,b,l,r,t,q,options,s
+  const sparks=[]
   // Local coordinates are in metres, with Y pointing down from the viewport top.
   function sprite(id,x,y,w,h,alpha=1){
     const img=images[id]
@@ -78,6 +85,49 @@ export function painter(canvas){
       if(i%5===0&&i>=0&&l<-.6)text(i,x+(x?.45:-.45),y,.25)
     }
   }
+  function medal(a,y){
+    const danger=bad(a),img=images[a.item]
+    c.save()
+    c.translate(0,y)
+    const fill=c.createLinearGradient(0,-.52,0,.52)
+    fill.addColorStop(0,danger?'#ffb34b':'#54caff')
+    fill.addColorStop(.6,danger?'#dd510c':'#0968bb')
+    fill.addColorStop(1,danger?'#86200c':'#132d77')
+    c.beginPath()
+    if(danger){
+      c.rotate(Math.PI/4)
+      c.roundRect(-.46,-.46,.92,.92,.18)
+      c.rotate(-Math.PI/4)
+    }else c.arc(0,0,.52,0,Math.PI*2)
+    c.fillStyle=fill;c.fill()
+    c.strokeStyle=danger?'#60200d':'#172549';c.lineWidth=.095;c.stroke()
+    c.strokeStyle=danger?'#ffde87':'#e0faff';c.lineWidth=.05;c.stroke()
+    if(img.naturalWidth){
+      const size=(danger?.79:.87)/Math.max(img.naturalWidth,img.naturalHeight)
+      sprite(a.item,0,0,img.naturalWidth*size,img.naturalHeight*size)
+    }
+    c.restore()
+  }
+  function collect(pads,tick){
+    for(const a of pads)sparks.push({x:at(a,tick),y:high(a,tick)+(a.item?.68:.46),
+      start:tick,ink:a.gems?'#cbff4c':bad(a)?'#ffae50':'#7beeff'})
+  }
+  function pickupBursts(){
+    while(sparks.length&&t-sparks[0].start>=25)sparks.shift()
+    if(options.reduced||options.follow)return
+    for(const {x,y,start,ink} of sparks){
+      const f=clamp((t-start)/25),cy=V+b-y
+      c.save()
+      c.globalAlpha=1-f
+      glow(x,cy,.95,ink)
+      for(let i=0;i<10;i++){
+        const angle=i*Math.PI/5,dx=Math.cos(angle),dy=Math.sin(angle)
+        const r=.33+(1-(1-f)**2)*(i%2?.54:.86)
+        line(x+r*dx,cy+r*dy,x+(r+.16)*dx,cy+(r+.16)*dy,.067,ink)
+      }
+      c.restore()
+    }
+  }
   function deck(a,x,y){
     const w=a.w,h=altitude(a.y,s),age=t-a.hit
     const off=absent(a,t),k=a.kind
@@ -107,6 +157,20 @@ export function painter(canvas){
       c.setLineDash([])
       for(let j=0;j<3;j++)line(j*.32-.4,.19,j*.32-.24,.19,.1,left>j*9?'#fff5ff':'#4b236d')
     }
+    const draft=updraft(q,a)
+    if(draft){
+      const span=draft.half
+      line(-span,0,span,0,.16,'#103a54')
+      line(-span,0,span,0,.085,'#72fff4')
+      const lift=options.reduced?0:.055*Math.sin(t*.12)
+      for(const pos of [-.68,.68]){
+        const mid=pos*span
+        for(const y of [-.18,-.34]){
+          line(mid-.087,y+lift,mid,y-.08+lift,.052,'#82fff4')
+          line(mid,y-.08+lift,mid+.087,y+lift,.052,'#82fff4')
+        }
+      }
+    }
     if(options.contrast&&!off)line(.06-w/2,0,w/2-.06,0,.055,'#fffddd')
     if(k==='rail'||k==='lift')text(k==='rail'?'↔':'↕',0,.23,.4)
     if(k==='log'){
@@ -135,13 +199,7 @@ export function painter(canvas){
         glow(dx,bob-.48,.6,'#a1ff12')
         sprite('gem',dx,bob-.46,.44,.61)
       }
-      if(a.item){
-        c.beginPath();c.arc(0,bob-.55,.415,0,Math.PI*2)
-        c.fillStyle=bad(a)?'#ff7427':'#1786d9';c.fill()
-        c.strokeStyle='#fff9d8';c.lineWidth=.052;c.stroke()
-        if(a.item==='jet')sprite('jet',0,bob-.55,.6)
-        else text(icons[a.item],0,bob-.58,.47)
-      }
+      if(a.item)medal(a,bob-.68)
     }
     c.restore()
   }
@@ -150,11 +208,11 @@ export function painter(canvas){
     c.save();c.translate(x,y)
     const close=Math.abs(delta(p.x,q.x))<1.6&&Math.abs(q.y-p.y)<1.9
     if(!own)c.globalAlpha=options.opacity/100*(close?.25:.84)
-    const age=t-p.launch,fast=['shot','super','jet','boost','head','mushroom'].includes(p.type)
+    const age=t-p.launch,fast=['draft','shot','super','jet','boost','head','mushroom'].includes(p.type)
     if(!options.reduced&&age>0&&p.vy>1){
       for(let j=-1;j<=1;j++){
         const d=fast?1:.45
-        line(j*.21,.04,j*.32-p.vx*.028,d*(j?.8:1.3),fast?.054:.027,fast?'#ffde81dd':'#fff9e6bb')
+        line(j*.21,.04,j*.32-p.vx*.028,d*(j?.8:1.3),fast?.054:.027,p.type==='draft'?'#72fff4':fast?'#ffde81dd':'#fff9e6bb')
       }
     }
     if(t-p.bump<16||t-p.warp<18||t-p.gemAt<12)glow(0,-.8,1.3,t-p.gemAt<12?'#adff4c':'#ffce87')
@@ -168,22 +226,27 @@ export function painter(canvas){
     }else if(!close)text(symbols[p.slot],0,-1.85,.32,color(p))
     c.rotate(p.vx*.019)
     if(p.vx<-.1)c.scale(-1,1)
-    const squash=age>=0&&age<9?(9-age)/9*.22:0
-    const shaft=.61-squash
-    line(0,0,0,-shaft-.3,.14,'#291622');line(0,0,0,-shaft-.3,.074,'#dcd7c9')
-    for(let i=1;i<=5;i++){
-      const d=-i*shaft/6
-      line(-.122,d,.122,d+.032,.107,'#431e16')
-      line(-.11,d-.014,.11,d+.02,.05,p.armed?'#fff968':'#ffbd68')
+    // Only the coil shortens on impact. The leather tread and bumper stay rigid.
+    const impact=age>=0&&age<11?(1-age/11)**2:0
+    const shaft=.69-(options.reduced?0:impact*.23)
+    const stick=images.pogo
+    if(stick.naturalWidth){
+      const w=stick.naturalWidth,h=stick.naturalHeight,top=Math.round(h*.23),tip=Math.round(h*.78)
+      const width=.76
+      c.drawImage(stick,0,0,w,top,-width/2,-shaft,width,.15)
+      c.drawImage(stick,0,top,w,tip-top,-width/2,-shaft+.145,width,shaft-.28)
+      c.drawImage(stick,0,tip,w,h-tip,-width/2,-.14,width,.14)
     }
-    line(-.29,-shaft,.29,-shaft,.108,'#34202c')
-    line(-.28,-shaft-.018,.28,-shaft-.018,.042,'#ffd7a1')
     const pic=images['rider'+p.slot]
+    const [feet,hand,row]=anchors[p.slot]
+    const width=Math.min(1.48,1.1*(pic.naturalWidth/pic.naturalHeight||1))
     if(own){c.shadowColor='#fff4c4';c.shadowBlur=options.large?13:5}
-    sprite('rider'+p.slot,0,-shaft-.52,Math.min(1.48,1.1*(pic.naturalWidth/pic.naturalHeight||1)),1.12)
+    sprite('rider'+p.slot,(.5-feet)*width,-shaft-.515,width,1.12)
     c.shadowBlur=0
-    line(-.24,-shaft-.32,.26,-shaft-.32,.083,'#3c1e19')
-    line(-.16,-shaft-.334,.19,-shaft-.334,.04,'#ffdd9e')
+    const gripX=(hand-feet)*width,gripY=-shaft+.045-(1-row)*1.12
+    line(0,-shaft+.035,gripX,gripY,.092,'#49241a')
+    line(0,-shaft+.035,gripX,gripY,.063,p.armed?'#fff567':'#bd7134')
+    line(-.014,-shaft+.02,gripX-.014,gripY,.02,'#ffecb3')
     if(p.type==='jet'&&p.vy>0)sprite('jet',-.45,-.91,.54,.56)
     c.restore()
   }
@@ -225,6 +288,7 @@ export function painter(canvas){
       if(x<a.w/2)deck(a,x+W,y)
       if(x>W-a.w/2)deck(a,x-W,y)
     }
+    pickupBursts()
     if(options.landing){
       const mark=landing(q,pads,t,s)
       if(mark)text('▼',mark.x,V+b-mark.y-.2,.37)
@@ -240,5 +304,5 @@ export function painter(canvas){
   function sample(){
     if(canvas.clientWidth&&images.poster.naturalWidth)c.drawImage(images.poster,0,0,canvas.width,canvas.height)
   }
-  return {draw,sample}
+  return {draw,sample,collect,clearPickups(){sparks.length=0}}
 }

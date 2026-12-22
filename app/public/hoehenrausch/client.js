@@ -1,6 +1,7 @@
-import {HZ,tower,score,charged,names,goal,marks,zone,altitude,CHARGE,command,ranked,fly,bounce,courseCode,decodeCourse} from './rules.js'
+import {HZ,tower,score,charged,names,bad,goal,marks,zone,altitude,CHARGE,aids,command,ranked,fly,bounce,courseCode,decodeCourse} from './rules.js'
 import {painter,color,symbols} from './paint.js'
 import {musicBox} from './audio.js'
+import {newPickups,pickupPanel} from './pickups.js'
 import {gameReport,statistics} from '../ceremony.js'
 
 const party=parent.PARTY
@@ -21,6 +22,7 @@ const time=p=>seconds(p.finish)
 const podium=gameReport('POGO RUSH'),sound=musicBox()
 const board=document.querySelector('.board')
 const art=painter($('tower')),demo=painter($('sample'))
+const pickups=pickupPanel($('pickups'),$('legend'))
 const options={music:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,contrast:false,large:false,opacity:95,audio:true,landing:true}
 try{Object.assign(options,JSON.parse(localStorage.getItem('hoehenrausch.v1')))}catch{}
 function prefs(){
@@ -79,7 +81,7 @@ function choices(node,value){
   node.value=value
 }
 choices($('level'),1)
-for(const key of ['seconds','contact','powers','hazards']){
+for(const key of ['seconds','contact','powers','hazards','assist']){
   $(key).onchange=()=>send({type:'settings',round:state.round,key,value:Number($(key).value)})
 }
 function menu(){
@@ -136,8 +138,8 @@ function report(){
     again:host&&start,againLabel:'Revanche',back:host?()=>send({type:'lobby',round:state.round}):()=>party.back(),
     onStep:({done})=>{rematch.hidden=!done||!host||state.session},
     backLabel:host?'Startplätze':'Zur Lobby',
-    stats:box=>box.append(statistics(['#','Name','Höhe','Zeit','Punkte','Uran','Sprünge','Stürze','Boosts','Kopfsprünge','Rettung'],
-      rows.map(p=>({values:[p.rank||'–',p.name,p.values[1],time(p),score(p),p.uranium,p.jumps,p.falls,p.boosts,p.heads,p.rescues]}))),
+    stats:box=>box.append(statistics(['#','Name','Höhe','Zeit','Punkte','Uran','Sprünge','Stürze','Boosts','Aufwind','Kopfsprünge','Rettung'],
+      rows.map(p=>({values:[p.rank||'–',p.name,p.values[1],time(p),score(p),p.uranium,p.jumps,p.falls,p.boosts,p.drafts,p.heads,p.rescues]}))),
       element('h3','Zwischenzeiten · Turm '+courseCode(state.seed)),
       statistics(['Name',...MARKS.map(m=>m+' m'),'Andocken'],rows.map(p=>({
         values:[p.name,...MARKS.map((_,i)=>seconds(p.splits[i])),time(p)]}))))})
@@ -163,6 +165,8 @@ function receive(next){
   state=next
   received=performance.now()
   if(changed){
+    pickups.clear()
+    art.clearPickups()
     clearInput()
     pending=[];seq=0;lastRank='';lastFrame=null
     repeat.checked=false
@@ -207,14 +211,20 @@ function receive(next){
     if(me&&was){
       if(me.finish!=null&&was.finish==null)sound.cue('end')
       else if(me.jumps>was.jumps){
-        if(me.boosts>was.boosts)sound.cue('boost')
+        if(me.drafts>was.drafts)sound.cue('draft')
+        else if(me.boosts>was.boosts)sound.cue('boost')
         else if(me.rescues>was.rescues||was.reset)sound.cue('save')
         else sound.cue(pads[me.last]?.kind==='crack'?'crack':'hop')
       }
     }
-    if(me&&was){
-      if(me.uranium>was.uranium)sound.cue('gem')
-      if(me.reverseAt!==was.reverseAt&&me.bad==='swap')sound.cue('warn')
+    if(me&&was&&was.online&&next.tick-old.tick<=HZ){
+      const found=newPickups(was.taken,me.taken,pads)
+      if(found.length){
+        pickups.announce(found,options.reduced)
+        art.collect(found,next.tick)
+        if(found.some(a=>a.gems))sound.cue('gem')
+        for(const a of found)if(a.item)sound.cue(bad(a)?'warn':'pickup')
+      }
       if(charged(me,next.tick)&&!charged(was,old.tick))sound.cue('ready')
     }
     if(next.tick<0&&Math.ceil(-old.tick/HZ)!==Math.ceil(-next.tick/HZ))sound.cue('count')
@@ -252,6 +262,11 @@ function hud(){
   display($('ready'),q.cannon?button+' · Feuer!':q.armed?'Super ✓':hot?spring:'Supersprung')
   $('jump').classList.toggle('hot',hot&&!q.armed)
   $('action').classList.toggle('hot',!!(q.cannon||q.stock))
+  $('wind').hidden=!q.assist
+  if(q.assist){
+    const percent=Math.round((aids[q.assist].rate-1)*100)
+    display($('wind'),q.type==='draft'&&t-q.launch<38?'⇈ Aufwind!':'⇈ Feder +'+percent+' %')
+  }
   const effects=[]
   if(q.stock&&!q.cannon)effects.push(button+' · '+names[q.stock])
   for(const key of ['turbo','magnet'])if(q[key]>t)effects.push(names[key]+' '+Math.ceil((q[key]-t)/HZ)+' s')

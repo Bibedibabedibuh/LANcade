@@ -1,29 +1,36 @@
+import {FieldBattle} from './castle-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Battle} from '../app/games/castle/battle.mjs'
+import {advanceSwings,Battle} from '../app/games/castle/battle.mjs'
 import {defaults,settings,blocked,mapFor,valid,heroes,buildings,goods} from '../app/public/castle/rules.js'
 import {createGame} from '../app/games/castle/index.mjs'
 import {EventEmitter} from 'node:events'
 
 const seats=Array.from({length:12},(_,i)=>({id:'h'+i,k:i%6,slot:i,team:i%3+1,name:'Held'+i}))
-const start=(n=2,c={})=>new Battle({...defaults,...c},seats.slice(0,n))
+const start=(n=2,c={})=>new Battle({...defaults,mode:0,...c},seats.slice(0,n))
 function run(b,n){for(let i=0;i<n;i++){b.step();for(const t of b.teams)t.fx=[]}}
 test('Alle drei Modi, sechs Landschaften und sichere Einstellungen',()=>{
  assert.equal(start(12).teams.length,1)
- assert.equal(start(12,{mode:1}).teams.length,12)
+ assert.equal(settings.mode[1][defaults.mode],'Jeder für sich')
+ assert.equal(new Battle(defaults,seats).teams.length,12)
  assert.deepEqual(start(12,{mode:2}).teams.map(t=>t.heroes.length),[4,4,4])
  assert.equal(settings.land[1].length,6)
- for(const [key,value] of Object.entries(defaults))assert.ok(valid(key,value))
+ for(const [key,value] of Object.entries(defaults).filter(([k])=>k!=='layout'))assert.ok(valid(key,value))
  for(const v of [-1,NaN,null,1.3,1e6,'2'])assert.ok(!valid('difficulty',v))
  assert.equal(valid('__proto__',1),false)
- for(let i=0;i<settings.layout[1].length;i++){
+ assert.equal(settings.layout,undefined)
+ assert.equal(defaults.layout,8)
+ for(let i=0;i<=8;i++){
+  assert.equal(valid('layout',i),false)
+  assert.deepEqual(mapFor(i).paths,mapFor(8).paths)
   const map=mapFor(i)
   for(const path of map.paths)for(const p of path)assert.ok(blocked(map,{buildings:[]},p,0))
  }
 })
 test('Turmbau, Eigentum, 50 % Verkauf und Mindestabstand',()=>{
- const b=start(),t=b.teams[0],h=t.heroes[0]
+ const b=new FieldBattle({...defaults,mode:0,wait:90},seats.slice(0,2)),t=b.teams[0],h=t.heroes[0]
  const build=(x,y,i)=>b.command(h.id,{type:'build',i,x,y})
+ t.castle=3
  assert.ok(build(1000,600,0));assert.ok(build(NaN,100,0));assert.ok(build(100,300,0))
  assert.ok(build(850,740,3))
  assert.equal(build(850,740,9),undefined)
@@ -37,37 +44,46 @@ test('Turmbau, Eigentum, 50 % Verkauf und Mindestabstand',()=>{
  assert.equal(t.buildings.length,1)
  b.command('h0',{type:'upgrade',b:tower.id})
  assert.equal(tower.level,2)
- run(b,20)
+ assert.equal(tower.time,20)
+ run(b,199)
+ assert.ok(tower.time>0)
+ run(b,1)
  b.command('h0',{type:'sell',b:tower.id})
  assert.equal(h.gold,460-Math.ceil(tower.paid/2))
  assert.equal(t.buildings.length,0)
 })
 test('Gemeinsame Forschung, Akademie, Händler und sechs Inventarplätze',()=>{
- const b=start(2,{wait:90}),t=b.teams[0],h=t.heroes[0]
+ const b=new FieldBattle({...defaults,mode:0,wait:90},seats.slice(0,2)),t=b.teams[0],h=t.heroes[0]
  h.gold=t.heroes[1].gold=5000
+ t.castle=4
  const cmd=(type,i,building)=>b.command('h1',{type,i,b:building})
  for(const [i,x,y] of [[13,850,740],[14,750,740],[15,935,800]])assert.equal(b.command(h.id,{type:'build',i,x,y}),undefined)
  run(b,185)
  assert.ok(cmd('research',1,1))
  cmd('research',0,1);cmd('research',6,2)
- run(b,60)
+ run(b,200)
  assert.ok(t.tech[0]&&t.tech[6]);assert.equal(h.damage,heroes[0][3]+16)
  assert.equal(b.command(h.id,{type:'build',i:3,x:700,y:675}),undefined)
+ assert.match(cmd('buy',0,3),/Händler/)
+ assert.match(cmd('equip',0,3),/Händler/)
+ const shop=t.buildings[2]
+ b.command('h1',{type:'move',x:shop.x,y:shop.y})
+ run(b,55)
  for(let i=0;i<6;i++)cmd('buy',i,3)
  assert.ok(cmd('buy',6,3))
  cmd('item',2)
  assert.equal(t.heroes[1].haste,15)
- assert.equal(goods.length,9);assert.equal(buildings.length,16)
+ assert.equal(goods.length,9);assert.equal(buildings.length,17)
 })
 test('Belohnungen, Aufstieg, Lebenskristalle und 10 Sekunden Wiederbelebung',()=>{
  const b=start(3,{wait:90}),t=b.teams[0],[h,a,d]=t.heroes
  Object.assign(d,{dead:60,hp:0,x:h.x,y:h.y})
- b.reward(t,{boss:true});b.reward(t,{boss:true})
+ b.reward(t,{boss:true,experience:22});b.reward(t,{boss:true,experience:22})
  assert.equal(h.gold,a.gold);assert.equal(d.gold,460);assert.equal(d.xp,0)
- assert.equal(h.points,3);assert.equal(new Set(h.picks[0]).size,3)
- const i=h.picks[0][0]
+ assert.equal(h.points,3);assert.equal(h.talents,1)
+ const i=0
  b.command(h.id,{type:'talent',i})
- assert.equal(h.skills[i],2);assert.equal(h.picks.length,0)
+ assert.equal(h.skills[i],2);assert.equal(h.talents,0)
  b.command(h.id,{type:'revive',i:d.id})
  run(b,99)
  assert.ok(d.dead);run(b,1)
@@ -76,6 +92,7 @@ test('Belohnungen, Aufstieg, Lebenskristalle und 10 Sekunden Wiederbelebung',()=
 })
 test('Fähigkeiten, Beschwörungen, Mana und Abklingzeit',()=>{
  const b=start(6),t=b.teams[0]
+ while(t.heroes.some(h=>h.level<6))b.reward(t,{})
  for(const h of t.heroes){
   for(let i=0;i<3;i++){
    h.mp=100
@@ -83,6 +100,7 @@ test('Fähigkeiten, Beschwörungen, Mana und Abklingzeit',()=>{
    b.command(h.id,cmd)
    assert.ok(h.mp<100&&h.cd[i]>0)
    assert.ok(b.command(h.id,cmd))
+   for(let j=0;j<4;j++)advanceSwings(t)
   }
  }
  assert.equal(t.pets.length,10)
@@ -90,6 +108,7 @@ test('Fähigkeiten, Beschwörungen, Mana und Abklingzeit',()=>{
 test('Sabotage trifft nur die Zielburg und hat Abklingzeit',()=>{
  const b=start(3,{mode:1})
  run(b,100)
+ b.teams[0].buildings.push({id:99,k:16,mana:300,owner:'h0'})
  b.command('h0',{type:'curse',team:2,i:0})
  assert.deepEqual(b.teams.map(t=>t.rush),[0,12,0])
  b.command('h0',{type:'curse',team:3,i:1})
@@ -97,8 +116,8 @@ test('Sabotage trifft nur die Zielburg und hat Abklingzeit',()=>{
  b.teams[0].hp=b.teams[2].hp=0
  b.step();assert.deepEqual(b.winners,[2])
 })
-test('Vollständige KI-Partien mit zwölf Plätzen auf jeder Wegeführung',()=>{
- for(const layout of settings.layout[1].keys()){
+test('Vollständige KI-Partien mit zwölf Plätzen am Felsenpass',()=>{
+ for(const layout of [defaults.layout]){
   const b=new Battle({...defaults,layout,mode:2,waves:3,boss:2},seats.map(s=>({...s,bot:true})))
   run(b,6500)
   assert.ok(b.winners?.length)
@@ -111,16 +130,53 @@ test('Vollständige KI-Partien mit zwölf Plätzen auf jeder Wegeführung',()=>{
 })
 test('Jede Schlachtfeldoption hat eine Erklärung, KI-Stufen steuern Reaktion und Forschung',()=>{
  for(const [,,,tip] of Object.values(settings))assert.ok(tip?.length>30)
- const b=new Battle({...defaults,mode:1},seats.slice(0,3).map((s,botLevel)=>({...s,bot:true,botLevel})))
+ // Allow time for the builders to return to the keep between stages.
+ const b=new Battle({...defaults,mode:1,speed:300},seats.slice(0,3).map((s,botLevel)=>({...s,bot:true,botLevel})))
  run(b,8)
  assert.deepEqual(b.teams.map(t=>t.buildings.length+t.heroes[0].buildQueue.length),[1,1,1])
  for(const t of b.teams){
   const h=t.heroes[0]
   assert.equal(h.gold+[...t.buildings,...h.buildQueue].reduce((n,a)=>n+a.paid,0),460)
-  h.gold=2500
+  // Cover fortifications and research independently of bounty from wave three.
+  h.gold=3000
  }
- run(b,400)
+ run(b,2300)
  assert.deepEqual(b.teams.map(t=>t.tech[3]),[false,false,true])
+})
+test('Gemeinsame Pause bleibt nach Reconnect bestehen und lässt sich auch aus einer fremden Ansicht beenden',async()=>{
+ const room=createGame({host:seats[0],onChange(){}})
+ const client=i=>{
+  const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,send(data){
+   const m=JSON.parse(data)
+   if(m.type==='state')this.frame=m
+  },msg(type,args={}){this.emit('message',JSON.stringify({type,...args}))}})
+  if(i==null)room.watch(ws)
+  else room.connect(ws,seats[i])
+  return ws
+ }
+ try{
+  const host=client(0),guest=client(1),watcher=client()
+  host.msg('start')
+  guest.msg('view',{slot:0})
+  host.msg('pause')
+  const tick=host.frame.tick
+  assert.equal(guest.frame.pausedBy,'Held0')
+  assert.equal(guest.frame.view,'h0')
+  watcher.msg('resume')
+  host.msg('move',{x:830,y:720})
+  const rejoined=client(0)
+  assert.equal(rejoined.frame.pausedBy,'Held0')
+  assert.ok(!rejoined.frame.team.heroes[0].goal)
+  await new Promise(resolve=>setTimeout(resolve,240))
+  guest.msg('resume')
+  assert.equal(rejoined.frame.tick,tick)
+  assert.equal(rejoined.frame.pausedBy,null)
+  guest.msg('pause')
+  assert.equal(watcher.frame.pausedBy,'Held1')
+  rejoined.msg('resume')
+  await new Promise(resolve=>setTimeout(resolve,155))
+  assert.ok(rejoined.frame.tick>tick)
+ }finally{room.close()}
 })
 test('Nur Host ändert Regeln, Teams oder KI, Gast behält Sitz nach Reconnect',()=>{
  const room=createGame({host:seats[0],onChange(){}})
@@ -131,8 +187,10 @@ test('Nur Host ändert Regeln, Teams oder KI, Gast behält Sitz nach Reconnect',
  }
  try{
   const a=connect(seats[0]),b=connect(seats[1])
+  assert.equal(a.last.config.mode,1)
+  a.msg({type:'set',key:'mode',value:0})
   b.msg({type:'set',key:'waves',value:1});b.msg({type:'bot'});b.msg({type:'start'})
-  assert.equal(room.status().count,2);assert.equal(a.last.config.waves,10)
+  assert.equal(room.status().count,2);assert.equal(a.last.config.waves,30)
   a.msg({type:'bot'})
   const bot=a.last.seats[2]
   assert.equal(bot.botLevel,1)
@@ -156,4 +214,40 @@ test('Nur Host ändert Regeln, Teams oder KI, Gast behält Sitz nach Reconnect',
   a.msg({type:'reset'})
   assert.equal(c.last.phase,'setup')
  }finally{room.close()}
+})
+
+test('Schmiede verarbeitet bezahlte Teamaufträge nacheinander und nur einmal',()=>{
+ const b=start(2,{wait:90,speed:200}),t=b.teams[0],[a,h]=t.heroes
+ t.castle=4
+ a.gold=h.gold=1000
+ const forge={id:1,k:13,owner:a.id,paid:180,time:0,level:1,x:800,y:800}
+ t.buildings.push(forge)
+ const order=(hero,i)=>b.command(hero.id,{type:'research',i,b:1})
+ assert.match(order(a,2),/Runenkunde/)
+ order(a,0)
+ assert.match(order(h,0),/Wird erforscht/)
+ order(h,1)
+ assert.match(order(a,1),/Warteschlange/)
+ h.gold=0
+ assert.match(order(h,2),/Gold/)
+ order(a,2)
+ assert.equal(a.gold,640)
+ assert.equal(forge.study.time,10)
+ assert.deepEqual(b.snapshot(t).team.buildings[0].queue.map(q=>q.i),[1,2])
+ b.command(a.id,{type:'sell',b:1})
+ assert.equal(t.buildings.length,1)
+ run(b,99)
+ assert.ok(!t.tech[0])
+ run(b,1)
+ assert.ok(t.tech[0]&&!t.tech[1])
+ assert.equal(forge.study.time,15)
+ run(b,150)
+ assert.equal(forge.study.time,20)
+ assert.equal(h.record.research,1)
+ run(b,200)
+ assert.equal(forge.study,null)
+ assert.equal(a.record.research,2)
+ assert.ok(t.tech.slice(0,3).every(Boolean))
+ b.command(a.id,{type:'sell',b:1})
+ assert.equal(t.buildings.length,0)
 })

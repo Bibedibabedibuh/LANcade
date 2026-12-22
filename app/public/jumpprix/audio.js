@@ -1,57 +1,182 @@
-// All effects and the syncopated backing track are local Web Audio voices.
-let ctx,master,lastBeat,enabled=true,last={},round
+import {courseFor} from './course.js'
+// The race uses locally rendered SPC recordings. Cache effects and at most
+// one upcoming music buffer in addition to the track currently playing.
+const files=name=>new URL('./audio/'+name,import.meta.url)
+const standard=[[0,'overworld'],[150,'athletic'],[240,'underground'],[300,'castle'],
+  [390,'ghost'],[450,'underwater'],[630,'athletic'],[750,'overworld']]
+const effects=['beep','whistle','jump','spin','kick','life','spring','coin','block',
+  'mushroom','shatter','stomp','bonk','cape','midway','switch','fireball','gulp','feather','flyhit','spit',
+  'pound','hatch','reserve','yoshiHurt','flames','mount','tongue']
+let ctx,master,loops,enabled=true,round,focus,last={},current,pending,wanted,finished
+const clips=new Map()
+let riding=false,powActive=false
+function mix(){
+  if(!current?.drums)return
+  const t=ctx.currentTime
+  for(const [gain,on] of [[current.base,!riding&&!powActive],[current.drums,riding&&!powActive],[current.pow,powActive]]){
+    gain.gain.cancelAndHoldAtTime(t)
+    gain.gain.linearRampToValueAtTime(on?1:0,t+.055)
+  }
+}
+async function load(name){
+  const res=await fetch(files(name+'.ogg'))
+  if(!res.ok)throw Error('Missing audio: '+name)
+  return ctx.decodeAudioData(await res.arrayBuffer())
+}
+function preload(name){
+  if(pending?.name!==name&&current?.name!==name)
+    pending={name,ready:load(name).catch(err=>{console.warn(err);return null})}
+}
 export function unlock(){
   if(!enabled||!window.AudioContext)return
   if(!ctx){
-    ctx=new AudioContext()
-    master=ctx.createGain();master.gain.value=.65;master.connect(ctx.destination)
+    ctx=new AudioContext({sampleRate:32000})
+    master=ctx.createGain();master.gain.value=.72;master.connect(ctx.destination)
+    loops=fetch(files('loops.txt')).then(r=>r.json()).catch(()=>({}))
+    for(const name of effects)load(name).then(buf=>clips.set(name,buf)).catch(console.warn)
+    preload('overworld')
   }
   if(ctx.state==='suspended')ctx.resume().catch(()=>{})
 }
+function fadeOut(){
+  if(!current)return
+  const {src,volume}=current,t=ctx.currentTime
+  volume.gain.cancelAndHoldAtTime(t)
+  volume.gain.linearRampToValueAtTime(0,t+.28)
+  src.stop(t+.3)
+  current.layer?.stop(t+.3)
+  current.jingle?.stop(t+.3)
+  current=null
+}
+export function stop(){
+  wanted=pending=null
+  powActive=riding=false
+  fadeOut()
+}
 export function audio(on){
   enabled=on
-  if(master)master.gain.value=on?.65:0
+  if(master)master.gain.value=on?.72:0
   if(on)unlock()
+  else stop()
 }
-function tone(hz,end,len=.13,gain=.08,delay=0,kind='sine'){
-  if(!enabled||!ctx||ctx.state!=='running')return
-  const o=ctx.createOscillator(),v=ctx.createGain(),t=ctx.currentTime+delay
-  o.type=kind;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+len)
-  v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(gain,t+.008);v.gain.exponentialRampToValueAtTime(.0001,t+len)
-  o.connect(v);v.connect(master);o.start(t);o.stop(t+len)
+function sound(name){
+  const buf=clips.get(name)
+  if(!enabled||ctx?.state!=='running'||!buf)return
+  const src=ctx.createBufferSource()
+  src.buffer=buf;src.connect(master);src.start()
 }
-export function sounds(s,p){
-  if(round!==s.round){last={};lastBeat=null;round=s.round}
-  const beat=Math.floor(s.t/60*145/30)
-  if(beat!==lastBeat){
-    if(s.t<0){
-      if(last.count!==Math.ceil(-s.t/60)){tone(440,440,.17);last.count=Math.ceil(-s.t/60)}
-    }else{
-      if(!beat)for(const h of [392,494,587])tone(h,h,.46)
-      const root=[98,123.47,130.81,110][(beat>>3)%4]
-      if(beat%4!==2)tone(root*(beat%2?2:1),root,.15,.058,0,'triangle')
-      if(beat%4===0)tone(130,38,.14,.12)
-      if([2,5,7].includes(beat%8))for(const n of [4,5,6])tone(n*root,n*root,.1,.017)
-      if(p.x>630)tone(root*[8,10,9,12][beat%4],root*8,.11,.027)
-    }
-    lastBeat=beat
+let backing
+function classicMusic(s,p){
+  if(!backing)backing=Promise.all(['riding','pow'].map(load)).catch(err=>{console.warn(err);return null})
+  const active=s.pStart<=s.t&&s.pUntil>s.t
+  if(current?.drums&&active&&current.switchAt!==s.pStart){
+    const src=ctx.createBufferSource()
+    src.buffer=current.switchMusic;src.connect(current.pow)
+    src.start(0,(s.t-s.pStart)/60)
+    current.jingle=src;current.switchAt=s.pStart
   }
-  const played=(id,key=p[id])=>{
-    if(key==null||last[id]===key)return false
-    last[id]=key;return true
+  if(riding!==!!p.riding||powActive!==active){
+    riding=!!p.riding;powActive=active;mix()
   }
-  if(played('jumpAt'))tone(245,710,.18,.07,0,'triangle')
-  if(played('doubleAt'))tone(710,1380,.15,.058,.06)
-  if(played('discovery'))[659,831,988,1319].forEach((hz,i)=>tone(hz,hz,.26,.08,i*.065,'triangle'))
-  if(played('wallAt')){tone(172,65,.11,.11);tone(485,970,.12,.065,.045,'triangle')}
-  if(played('chip'))tone(1050,1580,.1,.044)
-  if(played('pick')){tone(670,670);tone(950,950,.14,.08,.08)}
-  if(played('used'))tone(300,1200,.26)
-  if(played('saved'))tone(1500,440,.23)
-  if(played('hit'))tone(180,48,.24,.08,0,'sawtooth')
-  if(played('bump')&&p.boost>s.t)tone(105,33,.36,.13,0,'sawtooth')
-  if(played('split',p.split.at(-1))){tone(880,880);tone(880,880,.13,.06,.13)}
-  if(played('finish'))[392,494,587,784].forEach((h,i)=>tone(h,h,.34,.12,i*.11))
-  for(const [i,k] of Object.entries(s.switches))if(Math.abs(i*30+6-p.x)<14&&s.t<k.open+8&&played('rail'+i,k.open))tone(230,70,.15,.11,0,'triangle')
-  for(const r of s.rolls)if(Math.abs(r.x-p.x)<9&&played('roll'+r.owner,r.at))for(let i=0;i<5;i++)tone(155,62,.08,.09,i*.09,'triangle')
+}
+async function music(name,classic=false){
+  if(!enabled||!ctx||name===wanted)return
+  wanted=name
+  if(current?.name===name)return
+  preload(name)
+  const job=pending
+  const [buf,points,pair]=await Promise.all([job.ready,loops,classic?backing:null])
+  if(!buf||wanted!==name||job!==pending)return
+  pending=null
+  fadeOut()
+  const src=ctx.createBufferSource(),volume=ctx.createGain(),t=ctx.currentTime
+  src.buffer=buf;src.loop=name!=='clear';src.loopStart=points[name]||0
+  volume.gain.value=0
+  volume.gain.linearRampToValueAtTime(src.loop ? .56 : .78,t+(src.loop ? .3 : .04))
+  volume.connect(master)
+  current={src,volume,name}
+  if(pair){
+    // Both SPC renders start at sample zero on the same audio clock.
+    // Switching mounts only changes the mix, including across loop seams.
+    const layer=ctx.createBufferSource(),base=ctx.createGain(),drums=ctx.createGain(),pow=ctx.createGain()
+    layer.buffer=pair[0];layer.loop=true;layer.loopStart=src.loopStart
+    drums.gain.value=pow.gain.value=0
+    src.connect(base);layer.connect(drums)
+    for(const gain of [base,drums,pow])gain.connect(volume)
+    Object.assign(current,{layer,base,drums,pow,switchMusic:pair[1]})
+    mix();layer.start(t)
+  }else src.connect(volume)
+  src.start(t)
+}
+export function finish(){
+  if(!finished){finished=true;music('clear')}
+}
+export function sounds(s,p,own){
+  if(round!==s.round){
+    round=s.round;focus=null;finished=false;last={}
+    if(current)stop()
+  }
+  if(own?.finish!=null)finish()
+  if(!enabled||!ctx||finished)return
+  if(focus!==p.id){focus=p.id;last={split:p.split.length}}
+  const classic=courseFor(s).classic!=null
+  if(classic)classicMusic(s,p)
+  const themes=courseFor(s).music||standard
+  if(s.t<0){
+    preload(themes[0][1])
+    const count=Math.ceil(-s.t/60)
+    if(last.count!==count){last.count=count;sound('beep')}
+    return
+  }
+  if(last.count){last.count=0;sound('whistle')}
+  const index=themes.findLastIndex(([m])=>m<=p.x)
+  const name=themes[Math.max(0,index)][1],next=themes[index+1]||[courseFor(s).length,'clear']
+  music(name,classic)
+  if(current?.name===name&&next[0]-p.x<14)preload(next[1])
+  // A new spectator focus or reconnect must not replay old pickups.
+  function event(id,clip,t=p[id]){
+    if(t==null||s.t<t||s.t-t>10||last[id]===t)return
+    last[id]=t;sound(clip)
+  }
+  event('jumpAt',p.wallAt===p.jumpAt?'kick':p.doubleAt===p.jumpAt?'spin':p.spring?'spring':'jump')
+  event('discovery','life')
+  event('bounce',p.stomp===p.bounce?'stomp':'spring')
+  event('bonk','block')
+  event('turnAt','block')
+  event('grab','block')
+  if(p.grow!==p.feather&&p.grow!==p.midway&&p.grow!==p.ignite)event('grow','mushroom')
+  event('feather','feather')
+  event('ignite','mushroom')
+  event('shot','fireball')
+  event('fireImpact','bonk')
+  event('swipe','cape')
+  event('flap','cape')
+  event('pound','pound')
+  event('flyhit','flyhit')
+  event('mounted','mount')
+  event('lost','yoshiHurt')
+  event('tongue','tongue')
+  event('gulp','gulp')
+  event('spit','spit')
+  event('flames','flames')
+  event('stored','reserve')
+  if(classic)for(const r of s.mounts)if(Math.abs(r.x-p.x)<12)event('hatch'+r.x,'hatch',r.hatch)
+  event('life','life')
+  event('midway','midway')
+  event('keyAt','switch')
+  event('released','block')
+  event('smashed','kick')
+  event('swap','switch',s.pStart)
+  if(p.touch)event('touch','stomp')
+  event('chip','coin')
+  event('pick','block')
+  if(p.saved!==p.lost)event('saved','shatter')
+  event('hit','bonk')
+  event('bump','bonk')
+  if(p.boost>s.t&&p.boost!==last.boost){last.boost=p.boost;sound('cape')}
+  if(p.usedItem===3)event('used','mushroom')
+  if(last.split!==p.split.length){last.split=p.split.length;if(!classic)sound('midway')}
+  for(const [i,k] of Object.entries(s.switches))
+    if(k.open!==s.pStart&&Math.abs(i*30+6-p.x)<14)event('rail'+i,'switch',k.open)
+  for(const r of s.rolls)if(Math.abs(r.x-p.x)<9)event('roll'+r.owner,'kick',r.at)
 }

@@ -33,6 +33,12 @@ export function audio(prefs){
     const v=.12-.065*Math.abs(pan)
     if(key==='fire'){
       note(175,36,.25,v,'triangle',pan);note(weapons[w].pitch,190,.32,v*.3,'sine',pan)
+    }else if(key==='pulse'){
+      note(1400,320,.1,v*.42,'triangle',pan)
+    }else if(key==='deploy'){
+      note(230,68,.22,v,'triangle',pan)
+    }else if(key==='bleat'){
+      for(let i=0;i<3;i++)note(380-i*28,285,.12,v*.42,'sawtooth',pan,i*.07)
     }else if(key==='bounce'){
       note(280,980,.18,v,'triangle',pan)
     }else if(key==='signal'){
@@ -48,7 +54,7 @@ export function audio(prefs){
     }else if(key==='end'){
       for(const [i,n] of [330,392,494,660].entries())note(n,n,.56,.11,'triangle',0,i*.16)
     }else{
-      const a=({shield:[270,990],jump:[135,410],ready:[950,1200],hit:[330,95],danger:[1200,520],load:[190,700],go:[440,880]})[key]
+      const a=({shield:[270,990],ready:[950,1200],hit:[330,95],danger:[1200,520],load:[190,700],go:[440,880]})[key]
       if(a)note(...a,key==='load'?.85:.22,v*.65,'sine',pan)
     }
   }
