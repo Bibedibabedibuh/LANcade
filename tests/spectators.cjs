@@ -91,9 +91,7 @@ async function run(){
     assert(!snapshot.names.includes('Ben'))
     assert(!snapshot.watchOnly)
     if(id==='thronewars'){
-      await host.click('#roomOptions')
       await h.selectOption('#vision','explore')
-      await host.click('#roomOptions')
     }
     await readyAll(browser)
     if(id!=='aimgott'&&await h.locator('#start.lc-start').count())await h.click('#start')

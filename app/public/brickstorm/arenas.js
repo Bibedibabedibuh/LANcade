@@ -200,7 +200,7 @@ export function arenaPicker(host,select){
     if(!box.childElementCount)arenas.forEach((name,i)=>{
       const b=document.createElement('button')
       b.append(cache[i]??=landscape(i),name)
-      b.disabled=!host
+      b.disabled=!host()
       b.setAttribute('aria-pressed',i===selected)
       b.onclick=()=>{select(i);dialog.close()}
       box.append(b)

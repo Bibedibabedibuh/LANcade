@@ -44,11 +44,8 @@ async function snap(page,name){
 async function openOptions(page){
   const frame=page.frameLocator('#game iframe')
   await page.locator('#roomLoad').waitFor({state:'hidden'})
-  await frame.locator('.lc-guide').waitFor()
+  await frame.locator('.lc-pre .lc-config').waitFor()
   await frame.locator('#testField').waitFor()
-  assert.ok(await frame.locator('#maps').isHidden())
-  await page.locator('#roomOptions[aria-pressed=false]').click()
-  await page.locator('#roomOptions[aria-pressed=true]').waitFor()
   await frame.locator('#maps').waitFor()
 }
 function reticleX(preview){
@@ -674,6 +671,7 @@ async function run(){
   }
   await phone.locator('[data-side=t]').tap()
   await wait(()=>state.players[1].side==='t','side')
+  for(const frame of [game,phone])await frame.locator('.room-tab').nth(2).click()
   assert.equal(await phone.locator('#botControls').isVisible(),false)
   for(const level of [0,1,2]){
     await game.locator('#botLevel').selectOption(String(level))
@@ -705,6 +703,7 @@ async function run(){
     await game.locator('.removeBot').last().click()
     await wait(()=>other.players.length===n+1,'remove bot')
   }
+  for(const frame of [game,phone])await frame.locator('.room-tab').first().click()
   await phone.locator('#value').fill('1.7')
   await phone.locator('#value').blur()
   await game.locator('#value').fill('3.2')

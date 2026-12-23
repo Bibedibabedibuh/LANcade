@@ -2,13 +2,38 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {installPacks} from '../app/games/kart95/packs.mjs'
 import {scoreHeat,nextGrid} from '../app/games/kart95/index.mjs'
-import {makeRace,results,step} from '../app/games/kart95/race.mjs'
+import {makeRace,results,step,order} from '../app/games/kart95/race.mjs'
 import {allItems,driverClass,lanCupOrder,tracks} from '../app/public/kart95/track.js'
 
 installPacks('app/kart95-packs',new Map())
 const seats=n=>Array.from({length:n},(_,id)=>({id,driver:id,profile:driverClass[id],online:true}))
 const arenas=tracks.flatMap((t,i)=>t.arena?[i]:[])
-assert.equal(arenas.length,8)
+assert.equal(arenas.length,12)
+for(const mode of ['race','cup'])test('Unique LAN places on a staggered grid and at a dead heat: '+mode,()=>{
+  const roster=seats(12)
+  if(mode==='cup')for(const p of roster)p.gridRank=12-p.id
+  const r=makeRace(roster,{track:0,mode,preset:'custom',cc:1,laps:8,enabled:allItems})
+  r.tick=-1
+  const grid=r.players.map(p=>p.gridRank)
+  for(let i=0;i<30;i++){
+    step(r,new Map())
+    assert.deepEqual(r.players.map(p=>p.rank),grid)
+  }
+  const [a,b]=r.players.slice().sort((a,b)=>a.rank-b.rank)
+  assert.ok(a.s>b.s)
+  b.s=a.s
+  assert.ok(order(a,b)<0)
+  b.s+=.01
+  assert.ok(order(a,b)>0)
+  b.s=a.s
+  a.rank=2;b.rank=1
+  assert.ok(order(a,b)>0)
+  for(const p of r.players)Object.assign(p,{finish:11000,finishTick:660,s:r.road.length*8})
+  step(r,new Map())
+  const expected=roster.slice().sort((a,b)=>(a.gridRank??a.id+1)-(b.gridRank??b.id+1)).map(p=>[p.id])
+  ;[expected[0],expected[1]]=[expected[1],expected[0]]
+  assert.deepEqual(results(r.players).places,expected)
+})
 function battle(track,mirror,n=3){
   const r=makeRace(seats(n),{track,mirror,mode:'arena',cc:1,laps:3,enabled:allItems})
   const inputs=new Map()

@@ -16,10 +16,14 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
     ws.send(JSON.stringify(m))
     return true
   }
+  function viewSide(id){
+    const i=side(id)
+    return i<0?Math.max(0,side(host.id)):i
+  }
   function announce(){
     const secret=options.vision==='explore'&&!battle?.order
     for(const [id,ws] of peers){
-      const i=Math.max(0,side(id))
+      const i=viewSide(id)
       const map=secret?{}:{seed,lengths:battle?.lengths[i],routes:battle?.routes[i],roads:battle?.roads}
       send(ws,{type:'room',watch:side(id)<0,host:id===host.id,side:i,seats,phase:phase(),speed,options,round,...map})
       revisions.delete(ws)
@@ -31,7 +35,7 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
     for(const [id,ws] of peers){
       if(!raw.order&&ws.bufferedAmount>131072)continue
       // Observers follow the host through the same fog-of-war projection.
-      const m=battle.vision[Math.max(0,side(id))].project(raw,revisions.get(ws))
+      const m=battle.vision[viewSide(id)].project(raw,revisions.get(ws))
       if(send(ws,{...m,report}))revisions.set(ws,m.revision)
     }
   }
@@ -102,9 +106,10 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
   function release(id){
     if(closed||battle||id===host.id||peers.has(id))return
     const i=side(id)
-    if(i>0){seats[i]=null;announce()}
+    if(i>=0){seats[i]=null;announce()}
   }
   return {
+    leaderChanged:announce,
     status(){
       const players=seats.filter(Boolean)
       return {count:players.length,max:seats.length,phase:phase(),names:players.map(s=>s.name),playerIds:players.map(s=>s.id)}

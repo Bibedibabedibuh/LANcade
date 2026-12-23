@@ -69,7 +69,6 @@ async function run(){
   await snap(host,'lobby')
   const h=host.frameLocator('iframe'),g=guest.frameLocator('iframe')
   const options=async(page=host)=>{
-    await page.locator('#roomOptions[aria-pressed=false]').click()
     await page.frameLocator('iframe').locator('#modeGuide').waitFor()
   }
   const add=()=>host.click('[data-game=panic] .enter')

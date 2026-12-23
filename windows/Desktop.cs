@@ -15,6 +15,8 @@ sealed class Desktop : Form {
     readonly WebView2 view = new WebView2();
     readonly Uri home;
     readonly string profile;
+    readonly bool guest, testMode;
+    Desktop guestWindow;
     FormWindowState previousState;
     Rectangle previousBounds;
     readonly System.Windows.Forms.Timer mouseTimer = new System.Windows.Forms.Timer { Interval = 100 };
@@ -79,11 +81,14 @@ sealed class Desktop : Form {
         return Environment.ExitCode;
     }
 
-    Desktop(int port, bool test) {
-        home = new Uri("http://127.0.0.1:" + port + "/");
+    Desktop(int port, bool test, bool asGuest = false) {
+        guest = asGuest;
+        testMode = test;
+        // The server grants host rights only to the numeric loopback origin.
+        home = new Uri((guest ? "http://localhost:" : "http://127.0.0.1:") + port + "/");
         profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                               "LANcade", test ? "WebView2-Test" : "WebView2");
-        Text = AppTitle + " · Server startet …";
+                               "LANcade", (test ? "WebView2-Test" : "WebView2") + (guest ? "-Gast" : ""));
+        Text = AppTitle + (guest ? " · Gast am selben PC" : " · Server startet …");
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(9,12,24);
         StartPosition = FormStartPosition.CenterScreen;
@@ -102,6 +107,22 @@ sealed class Desktop : Form {
         Move += (s,e) => ReleaseMouse();
         FormClosed += (s,e) => { mouseTimer.Dispose(); ReleaseMouse(); };
         Shown += Start;
+    }
+
+    void ShowGuest() {
+        if (guestWindow == null || guestWindow.IsDisposed) {
+            guestWindow = new Desktop(home.Port, testMode, true);
+            // Independent top-level windows so minimizing the host keeps the guest playable.
+            guestWindow.Show();
+        }
+        if (guestWindow.WindowState == FormWindowState.Minimized)
+            guestWindow.WindowState = FormWindowState.Normal;
+        guestWindow.Activate();
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e) {
+        if (guestWindow != null && !guestWindow.IsDisposed) guestWindow.Close();
+        base.OnFormClosed(e);
     }
 
     void WatchServer() {
@@ -139,8 +160,9 @@ sealed class Desktop : Form {
         Uri uri;
         IPAddress ip;
         if (!Uri.TryCreate(address, UriKind.Absolute, out uri) || uri.Scheme != "http" ||
-            uri.UserInfo.Length != 0 || uri.AbsolutePath != "/" || !IPAddress.TryParse(uri.Host,out ip)) return false;
+            uri.UserInfo.Length != 0 || uri.AbsolutePath != "/") return false;
         if (uri.Host == home.Host) return uri.Port == home.Port;
+        if (guest || !IPAddress.TryParse(uri.Host,out ip)) return false;
         var a = ip.GetAddressBytes();
         return a.Length == 4 && (a[0] == 10 || a[0] == 192 && a[1] == 168 ||
             a[0] == 172 && a[1] >= 16 && a[1] <= 31 || a[0] == 169 && a[1] == 254);
@@ -178,9 +200,10 @@ sealed class Desktop : Form {
     async void Start(object sender, EventArgs args) {
         int dark = 1;
         DwmSetWindowAttribute(Handle, 20, ref dark, 4);
-        new Thread(WatchServer) { IsBackground = true }.Start();
+        if (!guest) new Thread(WatchServer) { IsBackground = true }.Start();
         try {
-            CoreWebView2Environment.SetLoaderDllFolderPath(AppDomain.CurrentDomain.BaseDirectory);
+            // WebView2 permits setting the loader path only before the first environment.
+            if (!guest) CoreWebView2Environment.SetLoaderDllFolderPath(AppDomain.CurrentDomain.BaseDirectory);
             var env = await CoreWebView2Environment.CreateAsync(null, profile);
             if (IsDisposed) return;
             await view.EnsureCoreWebView2Async(env);
@@ -196,6 +219,11 @@ sealed class Desktop : Form {
                 e.Handled = true;
                 if (!e.IsUserInitiated) return;
                 loginRequest++;
+                if (!guest && view.Source != null && view.Source.Authority == home.Authority &&
+                    e.Uri == home.AbsoluteUri + "#lancade-guest") {
+                    ShowGuest();
+                    return;
+                }
                 if (view.Source != null && e.Uri == view.Source.GetLeftPart(UriPartial.Authority) + "/#lancade-login")
                     WaitForDashboard(loginRequest);
                 else OpenDashboard(e.Uri);
@@ -203,7 +231,9 @@ sealed class Desktop : Form {
             web.DownloadStarting += (s,e) => { e.Cancel = true; };
             web.ContainsFullScreenElementChanged += (s,e) => FullScreen(web.ContainsFullScreenElement);
             web.DocumentTitleChanged += (s,e) => {
-                if (view.Source != null && view.Source.Host != home.Host) {
+                if (guest) {
+                    Text = AppTitle + " · Gast am selben PC";
+                } else if (view.Source != null && view.Source.Host != home.Host) {
                     Text = AppTitle + " · Gast bei " + view.Source.Authority + "  ·  Eigene Party mit Alt+Pos1";
                 } else {
                     Text = web.DocumentTitle == "LANcade · Party-Lobby" ? AppTitle + " · Party-Lobby" : web.DocumentTitle;
@@ -216,11 +246,11 @@ sealed class Desktop : Form {
             await web.AddScriptToExecuteOnDocumentCreatedAsync(
                 "if (window === top) window.LANcadeWindow = true;" +
                 "if (window === top && location.origin === '" + home.GetLeftPart(UriPartial.Authority) +
-                "') window.LANcadeDesktop = true;");
+                "') window.LANcadeDesktop = " + (guest ? "false" : "true") + ";");
             if (!IsDisposed) { mouseTimer.Start(); web.Navigate(home.AbsoluteUri); }
         } catch (Exception ex) {
             if (IsDisposed) return;
-            Environment.ExitCode = 1;
+            if (!guest) Environment.ExitCode = 1;
             MessageBox.Show(this, "Das Spielfenster konnte nicht starten. Bitte prüfe die Microsoft Edge WebView2-Laufzeit.\n\n" +
                 ex.Message, "LANcade", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();

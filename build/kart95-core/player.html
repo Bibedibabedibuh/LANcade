@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Super Kart ’95 · Classic</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111426;color:#fff;font:700 16px/1.35 Consolas,monospace}
+main{width:min(920px,96vw);margin:auto}canvas{image-rendering:pixelated}button,select{cursor:pointer;background:#161c32;color:#fff;border:2px solid #495675;padding:10px;font:inherit}
+button:hover,select:hover{border-color:#a2e8ff}button:focus-visible,select:focus-visible{outline:3px solid white;outline-offset:3px}
+h1{font:italic 1000 clamp(28px,6vw,56px)/1 Arial,sans-serif;letter-spacing:-.05em;text-transform:uppercase;margin:0;text-shadow:0 4px #b92529}
+h1 em{color:#fed249}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin:4vh 0 16px}header b{color:#92dcff;letter-spacing:.15em}
+.flag{height:20px;background:repeating-conic-gradient(#fff 0 25%,#101420 0 50%) 0 0/20px 20px;border-block:2px solid #e53a36}
+#menu{background:#242d47;padding:18px 22px}
+form{display:flex;gap:12px;flex-wrap:wrap}form label{flex:1 1 124px}form label:nth-child(2){flex-grow:3}select{display:block;width:100%;margin-top:5px}
+label,footer,small{font-size:14px;color:#b1c6e4}h2{font-size:18px;margin:18px 0 10px}
+#drivers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#drivers button{position:relative;padding:5px;font-size:clamp(11px,2vw,16px);border:3px solid #101420}
+#drivers canvas{display:block;width:100%;background:repeating-linear-gradient(135deg,#fff2 0 2px,transparent 2px 18px),linear-gradient(#6fcbf0 74%,#14b83f 74%);margin-bottom:5px}
+@media(prefers-reduced-motion:no-preference){#drivers canvas{animation:roll 1.4s linear infinite}@keyframes roll{to{background-position:-25.46px 0,0 0}}}
+#drivers button[aria-pressed=true]{border-color:#fed249;color:#fed249}
+#drivers button[data-seat]::before{content:attr(data-seat);background:#fed249;color:#151c32;position:absolute;left:5px;top:5px;padding:2px 5px}
+#drivers button[data-seat="2P"]::before{background:#83f3ff}
+#drivers button[data-seat="2P"]{border-color:#83f3ff;color:#83f3ff}
+#start,#continue{background:#ffcb33;border:0;border-bottom:5px solid #d7801b;color:#161c32;padding:10px 24px;text-transform:uppercase}
+#start:disabled{opacity:.55}footer,.row{margin:16px 0}
+#run{position:relative;background:black;margin:auto;width:min(100vw,185vh);max-width:100%;aspect-ratio:16/7}
+#run canvas{position:absolute;width:100%;height:100%;inset:0}#rank{mix-blend-mode:plus-lighter}
+#trackMap{width:min(25vw,30vh);display:block;margin:auto}
+#status{font-size:clamp(13px,2vw,18px)}#pause{margin-left:auto}
+dialog{background:#202a47;color:#fff;border:3px solid #fed249;width:min(90vw,480px)}
+dialog::backdrop{background:#090d1dbf}dialog h2{color:#fed249;margin-top:0}#table{white-space:pre-wrap;line-height:1.75}#result .row{margin-bottom:0}
+[hidden]{display:none!important}@media(max-height:730px){header{margin:10px 0}#menu{padding:10px 18px}#drivers canvas{max-height:13vh;object-fit:contain}}
+@media(max-width:600px){#menu{padding:10px}#drivers{gap:4px}#drivers button{padding:2px}#drivers button[data-seat]::before{font-size:10px;left:0;top:0}}
+</style>
+<main id="setup">
+<header><h1>Super Kart <em>’95</em></h1><b>CLASSIC / SNES CORE</b></header>
+<div class="flag"></div>
+<section id="menu">
+<form>
+<label>Modus<select id="mode"><option value="cup">Grand Prix</option><option value="trial">Zeitfahren</option><option value="race">Match Race</option><option value="arena">Battle</option></select></label>
+<label><span id="kind">Cup</span><select id="track"></select></label>
+<label>Klasse<select id="cc"><option value="0">50 cc</option><option value="1" selected>100 cc</option><option value="2">150 cc</option></select></label>
+<label>Spieler<select id="human"><option value="1">1 Spieler</option><option value="2">2 Spieler</option></select></label>
+</form>
+<h2 id="who">Fahrer wählen</h2><div id="drivers"></div>
+<div class="row"><span id="preview"></span><button id="start" disabled>Start ▶</button></div>
+<small id="hint"></small>
+</section>
+<div class="flag"></div>
+<footer><span>1P · Pfeile fahren · Leertaste springen und driften · E / Q Item</span><button id="sound">Ton an</button></footer>
+</main>
+<section id="game" hidden>
+<div id="run"><canvas id="screen"></canvas><canvas id="hud" width="256" height="112"></canvas><canvas id="rank" width="256" height="112"></canvas></div>
+<main><div class="row"><span id="status"></span><button id="pause">Pause</button><button id="exit">Menü</button></div>
+<canvas id="trackMap" width="350" height="270"></canvas></main>
+</section>
+<dialog id="result"><h2 id="title"></h2><div id="table"></div><div class="row"><button id="menuBack">Menü</button><button id="continue">Weiter</button></div></dialog>
+<!--game-->
+</html>

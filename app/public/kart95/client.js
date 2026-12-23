@@ -1,29 +1,41 @@
+import {celebratePodium} from './festivities.js'
+import {roomMenu} from '../room-menu.js'
 import {botControls} from '../bot-controls.js'
-import {raceHud} from './hud.js'
-import {battleRequirement} from './track.js'
+import {weatherNames,climates,paintWeather} from './weather.js'
+import {raceHud,statusStrip} from './hud.js'
+import {raceExtras,battleRequirement} from './track.js'
 import {startSignal} from './guide.js'
+import {threats,closestDuel,liveDriver} from './race-feedback.js'
+import {spectatorCamera,victoryCamera} from './spectator-camera.js'
 import {raceTimeline} from './prediction.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {selections,portrait} from './selection.js'
-import {clockText as time,displayTime,clockLimit,raceTime,allItems,classicItems,classicOrder,stolenIcon,course,tracks,turboColors,turboLabels,cupFor,courseInCup,lanCupOrder,setExpansions,packs,items,colors,angle,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,DRIFT} from './track.js'
-import {mapView,view,preloadArt,itemSprite} from './view.js'
-import {icon,itemBadge,loadItemSheet} from './icons.js'
+import {clockText as time,displayTime,clockLimit,raceTime,allItems,classicItems,classicOrder,stolenIcon,course,tracks,turboColors,turboLabels,cupFor,courseInCup,lanCupOrder,setExpansions,packs,items,colors,angle,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,REVERSE,DRIFT} from './track.js'
+import {mapView,view,preloadArt,itemSprite,artImage} from './view.js'
+import {icon,itemBadge,loadItemSheet,loadInventoryArt} from './icons.js'
+loadInventoryArt()
 import {kartAudio} from './audio.js'
 const party=parent.PARTY
 if(!party)location.replace('/')
 const $=id=>document.getElementById(id)
 const podium=gameReport('Super Kart ’95')
-const flags={left:LEFT,right:RIGHT,gas:GAS,brake:BRAKE,drift:DRIFT,fire:FIRE,back:BACK}
+const graphics=$('graphics')
+try{
+  const saved=localStorage.getItem('kart95.graphics')
+  if(['classic','enhanced','deluxe'].includes(saved))graphics.value=saved
+}catch{}
+graphics.onchange=()=>{try{localStorage.setItem('kart95.graphics',graphics.value)}catch{}}
+const flags={left:LEFT,right:RIGHT,gas:GAS,brake:BRAKE,reverse:REVERSE,forward:256,down:512,drift:DRIFT,fire:FIRE,back:BACK}
 const keys=new Set(),touch=new Map()
 let ws,id,state,road,draw,previous,stopped=false,seq=0,lastKeys=0,lastSent=0
-let follow,zoom=.5,zoomTarget=.5,gamepad=new Set(),bindings,noticeTimer,mask=classicItems
+let manual=false,cutAt=0,opponent,watchList,intermission,follow,zoom=.5,zoomTarget=.5,gamepad=new Set(),bindings,noticeTimer,mask=classicItems
 let audio,motor,volume,muted=false,beat=-1
 const soundtrack=kartAudio()
 let record,trace=[],saved=false
 const send=msg=>{if(ws?.readyState===1)ws.send(JSON.stringify(msg))}
 const mine=()=>state?.players.find(p=>p.id===id)
-const spectator=()=>!mine()||mine().dnf||mine().finish!=null||mine().duelAge!=null
-const gpFinish=p=>p?.gpAge!=null&&(p.gpAge<240||!!p.gpDecision)
+const spectator=()=>!mine()||mine().eliminated||mine().dnf||mine().finish!=null||mine().duelAge!=null
+const gpFinish=p=>p?.winAge<180||p?.gpAge!=null&&(p.gpAge<240||!!p.gpDecision)
 const profile=()=>spectator()&&!mine()?.gpDecision?'kart95Watch':'kart95'
 const playing=()=>state?.phase==='running'&&!state.next
 function tone(freq,duration=.11,level=.045,type='square'){
@@ -70,7 +82,7 @@ function text(el,value){if(el.textContent!==value)el.textContent=value}
 function loadKeys(){
   bindings={kart95:party.keys.padLayout('kart95'),kart95Watch:party.keys.padLayout('kart95Watch')}
   const key=k=>party.keys.label('kart95',k).split(' / ')[0]
-  $('controls').textContent=key('gas')+' Gas · '+key('brake')+' Bremse · '+key('left')+' / '+key('right')+' Lenken · '+key('drift')+' Sprung und Drift · '+key('fire')+' Item · '+key('back')+' Rückwurf · '+key('camera')+' Kamera · Mausrad Zoom'
+  $('controls').textContent=key('gas')+' Gas · '+key('brake')+' Bremse · '+key('reverse')+' Rückwärts · '+key('left')+' / '+key('right')+' Lenken · '+key('drift')+' Sprung und Drift · '+key('fire')+' Item · '+key('forward')+' / '+key('down')+' Wurfrichtung · '+key('back')+' Rückwurf · '+key('camera')+' Kamera · Mausrad Zoom'
 }
 addEventListener('lancade-keys',loadKeys)
 const option=(key,value)=>send({type:'option',key,value})
@@ -78,10 +90,32 @@ const tips=['','Kurzer Temposchub.','Halten schützt hinten. Loslassen wirft vor
   'Halten schützt hinten. Loslassen zielt auf das nächste Kart. Zerbricht an Wänden.',
   'Hoch über Hindernisse und Lücken springen.','Vorübergehend schneller und unverwundbar.',
   'Zwei Münzen. Bis zur zehnten Münze steigt dein Höchsttempo.','Lässt ungeschützte Rivalen schleudern und schrumpfen.',
-  'Stiehlt ein Item und macht dich vorübergehend unsichtbar. Karts können dich weiterhin rammen.']
+  'Stiehlt ein Item und macht dich vorübergehend unsichtbar. Karts können dich weiterhin rammen.',
+  'Wachse für 7 Sekunden, werde schneller und drücke Gegner bei Kontakt platt.',
+  'Lege ein falsches Fragezeichenfeld hinter dir ab. Wer darüberfährt, schleudert.',
+  'Nach drei Impulsen schleudern Gegner vor dir. Im richtigen Moment springen schützt.',
+  '8 Sekunden schneller. Gib die Wolke durch Rammen weiter, bevor sie dich schrumpft.']
 const quickTips={2:'Sofort vorwärts werfen oder mit Rück nach hinten ablegen.',
   3:'Sofort schießen oder mit Rück ablegen. Abpraller können dich treffen.',
-  17:'Zielt sofort auf den Gegner. Zerbricht an der Wand.'}
+  17:'Folgt dem Streckenverlauf und zerbricht an Wänden.'}
+let inventorySource
+function inventoryArt(road){
+  const url=road.art.sprites
+  if(!url||url===inventorySource)return
+  inventorySource=url
+  const sheet=artImage(url)
+  const paint=()=>{
+    if(inventorySource!==url)return
+    for(const k of classicOrder){
+      const tile=document.createElement('canvas')
+      tile.width=tile.height=20
+      itemSprite(tile.getContext('2d'),road,k,2,3,16)
+      $('tiles').children[k-1].firstChild.replaceWith(tile)
+    }
+  }
+  if(sheet.naturalWidth)paint()
+  else sheet.addEventListener('load',paint,{once:true})
+}
 function showItems(){
   let count=0
   for(const [i,b] of [...$('tiles').children].entries()){
@@ -110,26 +144,102 @@ $('all').onclick=()=>selectItems(allItems)
 $('classicItems').onclick=()=>selectItems(classicItems)
 $('none').onclick=()=>selectItems(0)
 $('balloons').onchange=e=>option('balloons',e.target.value==='true')
+$('world').onchange=e=>option('pack',e.target.value)
+$('field').onchange=e=>option('extendedDrivers',e.target.value==='extended')
+$('preset').onchange=e=>option('preset',e.target.value)
+const weatherOptions=list=>list.map(key=>new Option(weatherNames[key],key))
+$('weather').replaceChildren(...weatherOptions(Object.keys(weatherNames).filter(k=>k!=='inherit')))
+$('weather').onchange=e=>option('weather',e.target.value)
+$('localSky').onchange=e=>option('localSky',{track:Number($('skyTrack').value),sky:e.target.value})
+let skyCourse
+function weatherMenu(){
+  const s=state.settings,select=$('skyTrack'),local=$('localSky')
+  if(select.options.length!==tracks.length||skyCourse!==s.track){
+    select.replaceChildren(...tracks.map((t,i)=>new Option(t.name+(t.arena||t.name==='Rainbow Road'?' · '+cupFor(i).pack:''),i)))
+    select.value=skyCourse=s.track
+  }
+  const i=Number(select.value),allowed=climates(tracks[i]?.name)
+  if(local.dataset.course!==select.value){
+    local.replaceChildren(...weatherOptions(['inherit',...allowed,...(allowed.length>1?['random','progressive']:[])]))
+    local.dataset.course=select.value
+  }
+  local.value=s.skies?.[i]??'inherit'
+  $('weather').value=s.weather||'clear'
+  local.disabled=$('weather').disabled=id!==state.hostId
+}
+$('skyTrack').onchange=weatherMenu
+const switches=Object.keys(raceExtras)
+const extraRules=document.createElement('div')
+extraRules.className='extraRules'
+$('driftTurbo').parentNode.after(extraRules)
+extraRules.append(...switches.map(k=>$(k).parentNode))
 const {updateSelections,installGuests}=selections(send)
-for(const key of ['mode','cc','laps','mirror']){
-  $(key).onchange=e=>option(key,key==='mirror'?e.target.checked:key==='mode'?e.target.value:Number(e.target.value))
+for(const key of ['mode','format','cc','laps','mirror','coinLine','driftTurbo',...switches]){
+  $(key).onchange=e=>option(key,e.target.type==='checkbox'?e.target.checked:key==='mode'?e.target.value:Number(e.target.value))
 }
 for(const action of ['add','remove','fill','clear','level']){
   $(action)[action==='level'?'onchange':'onclick']=()=>send({type:'bot',action,level:Number($('level').value)})
 }
 
 $('start').onclick=()=>send({type:'start'})
+const kartDefaults={...raceExtras,format:0,mode:'race',track:0,extendedDrivers:true,preset:'custom',cc:1,laps:3,
+  enabled:classicItems,mirror:false,coinLine:false,driftTurbo:true,balloons:false,weather:'clear'}
+$('driver').parentNode.after($('preview').parentNode,$('summary'))
+const kartMenu=roomMenu({
+  side:$('mode').closest('section'),
+  game:[$('mode').parentNode,$('format').parentNode,$('world').parentNode,$('track'),$('cc').parentNode,$('weather').parentNode],
+  rules:[$('preset').parentNode,$('mirror').parentNode,$('coinLine').parentNode,$('driftTurbo').parentNode,extraRules,$('skyTrack').parentNode,$('items')],
+  players:[$('botControls'),$('count').parentNode,$('players'),$('field').parentNode,$('fieldHint'),$('clear')],
+  defaults:kartDefaults,
+  help:['Wähle deinen Fahrer und die Strecke. Die Klasse in cc bestimmt das Tempo. Im Grand Prix zählen alle Rennen eines Cups.',
+    'Gib beim zweiten roten Licht Gas. Bleib zum Überholen eine Sekunde dicht hinter einem Kart. Luftwirbel zeigen den Windschatten an.',
+    'Unter Regeln kannst du zwei Items aktivieren. Erst wenn das große Item verbraucht ist, rückt die Reserve nach. Pro Rennen gibt es bis zu sechs Auszeichnungen mit je einem Punkt, höchstens zwei je Fahrer.',
+    'Beim roten Warnpfeil die Itemtaste mit Banane oder Panzer halten. Die Super-Hupe wehrt auch den blauen Stachi ab, sobald er in Reichweite ist.',
+    'Leicht reagiert später und nimmt die Münzlinie nur bei einfacher Anfahrt. Mittel verteidigt früher. Schwer prüft mehrere Anfahrten und spart die Hupe länger auf. Für alle gelten dieselben Fahrregeln.',
+    'Aktiviere unter Regeln die Münzlinie. Innen ist der Weg kürzer. Außen bringen drei markierte Münzen mit aktivem Drift-Turbo einen blauen Schub.',
+    'Drifte in Kurven und sammle Münzen für mehr Tempo. Unter Regeln bestimmst du die Items, Spiegelung und das Wetter je Strecke.'],
+  apply(values,now){
+    for(const key of Object.keys(kartDefaults)){
+      if(state.session&&['mode','format'].includes(key)||values.preset!=='custom'&&['cc','laps','enabled','mirror','coinLine','driftTurbo','balloons',...switches].includes(key))continue
+      const value=values[key]??kartDefaults[key]
+      if(value!==now[key]||key==='track'||values.preset!==now.preset)option(key,value)
+    }
+    for(const track of new Set([...Object.keys(now.skies||{}),...Object.keys(values.skies||{})])){
+      option('localSky',{track:+track,sky:values.skies?.[track]||'inherit'})
+    }
+  }
+})
+$('skyTrack').parentNode.dataset.tip='Wähle eine Strecke und lege nur für sie das Wetter fest.'
+$('cc').parentNode.dataset.tip='Klasse und Rundenzahl oder Wertung der Arena.'
+$('preset').parentNode.dataset.tip='Ein Regelpaket stellt Klasse, Runden, Turbo und Items gemeinsam ein.'
 function setup(){
   const {settings:s,players}=state,boss=id===state.hostId,trial=s.mode==='trial'
+  weatherMenu()
   const bot=players.filter(p=>p.bot!=null).length
-  for(const key of ['mode','cc','laps','mirror']){
+  const field=$('field'),world=$('world')
+  const pack=cupFor(s.track).pack
+  field.disabled=!boss||field.options[1].hidden
+  field.options[0].disabled=players.length-bot>8
+  field.value=s.extendedDrivers?'extended':'original'
+  $('fieldHint').textContent=field.options[0].disabled?'Für Original dürfen höchstens acht Menschen im Raum sein.':
+    s.extendedDrivers?'„Original“ ersetzt Gastfahrer und Varianten durch Stammfahrer und begrenzt das Feld auf acht Karts.':
+    'Die acht Stammfahrer stehen jeweils einmal zur Verfügung.'
+  $('preset').disabled=!boss
+  $('preset').value=s.preset
+  for(const opt of world.options)opt.disabled=!packs.find(p=>p.id===opt.value).cups.some(c=>!!c.arena===(s.mode==='arena'))
+  world.value=pack
+  world.disabled=!boss||world.options.length<2
+  for(const key of ['mode','format','cc','laps','mirror','coinLine','driftTurbo',...switches]){
     const el=$(key)
     el.disabled=!boss||key==='mode'&&state.session
-    if(key==='mirror')el.checked=s.mirror
-    else el.value=s[key]
+    if(el.type==='checkbox')el.checked=s[key]
+    else el.value=s[key]??0
   }
   $('mode').options[3].hidden=state.session||!tracks.some(t=>t.arena)
-  $('laps').hidden=s.mode==='arena'
+  $('coinLine').parentNode.hidden=trial||s.mode==='arena'
+  $('format').parentNode.hidden=s.mode!=='race'||state.session
+  for(const key of switches)$(key).parentNode.hidden=trial&&!['driftSounds','speedFx'].includes(key)||s.mode==='arena'&&['slipstream','gapItems','bonusAwards'].includes(key)
+  $('laps').hidden=s.mode==='arena'||s.mode==='race'&&s.format===1
   $('balloons').hidden=s.mode!=='arena'
   $('balloons').value=String(!!s.balloons)
   $('balloons').disabled=!boss
@@ -137,16 +247,20 @@ function setup(){
   $('mode').options[2].disabled=players.length-bot>1
   updateSelections(s,mine(),boss,players)
   $('start').hidden=!boss;$('start').disabled=!boss||!!requirement
-  $('waiting').hidden=boss;$('botControls').hidden=!boss||trial
+  kartMenu(boss,{coinLine:false,format:0,...Object.fromEntries(switches.map(k=>[k,false])),...s},players.length+'/'+state.max,requirement)
+  const driver=mine()
+  if(driver)portrait($('driverPic'),driver.driver,driver.skin)
+  $('botControls').hidden=!boss||trial
   botControls($('botBar'),{host:boss&&!trial,count:bot,limit:state.max-players.length+bot,
     addButton:$('add'),removeButton:$('remove'),fillButton:$('fill')})
+  $('clear').hidden=!boss||trial
   $('clear').disabled=!bot
   $('count').textContent=players.length+' / '+state.max
   $('players').replaceChildren()
   players.forEach((p,i)=>{
     const row=document.createElement('div'),num=document.createElement('b'),name=document.createElement('span')
-    num.textContent=i+1;num.style.background=colors[i]
-    name.textContent=p.name+(p.bot!=null?' · '+['L','M','S'][p.bot]:p.id===id?' · Du':'')
+    num.textContent=i+1;num.style.background=p.team?['','#ff635c','#53caff','#7af356'][p.team]:colors[i]
+    name.textContent=(p.team?'Team '+p.team+' · ':'')+p.name+(p.bot!=null?' · '+['L','M','S'][p.bot]:p.id===id?' · Du':'')
     name.translate=false;row.append(num,name);$('players').append(row)
   })
   mask=s.enabled;showItems()
@@ -154,20 +268,66 @@ function setup(){
   for(const el of [...$('tiles').children,$('all'),$('classicItems'),$('none')])el.disabled=!boss
   const preview=course(s.track,s.mirror,s.mode)
   preloadArt(preview.art)
+  inventoryArt(preview)
   mapView($('preview').getContext('2d'),preview)
   const balloons=preview.arena&&s.balloons
   $('distance').textContent=balloons?'3 Ballons':preview.arena?'90 Sekunden':Math.round(preview.length)+' m'
   $('course').textContent=preview.name
-  $('variant').textContent=(packs.length>0?packs.find(p=>p.id===cupFor(s.track).pack).name+' · ':'')+(s.mirror?'Mirror':'Normal')
-  $('summary').textContent=balloons?requirement||'Jeder Treffer kostet einen Ballon. Das letzte Kart mit Ballons gewinnt.':preview.arena?'90 Sekunden · Jeder Treffer zählt. Sammle Items und triff die anderen Karts.':trial?'Solo mit persönlichem Ghost · ohne Items und Punkte':s.mode==='cup'?
+  $('variant').textContent=packs.find(p=>p.id===pack).name+' · '+(s.mirror?'Mirror':'Normal')
+  $('summary').textContent=s.mode==='race'&&s.format?(requirement||(s.format===1?
+    'Nach 20 Sekunden scheidet das letzte Kart aus, danach alle 15 Sekunden. Wer übrig bleibt, gewinnt.':
+    s.format+' Teams · Reihum zugeteilt. Platzierungs- und Bonuspunkte zählen gemeinsam. Kein Eigenbeschuss oder Itemtausch.')):balloons?requirement||'Jeder Treffer kostet einen Ballon. Das letzte Kart mit Ballons gewinnt.':preview.arena?'90 Sekunden · Jeder Treffer zählt. Sammle Items und triff die anderen Karts.':trial?'Solo mit persönlichem Ghost · ohne Items und Punkte':s.mode==='cup'?
     cupFor(s.track).tracks.map(t=>t.name).join(' → '):'Münzen erhöhen dein Tempo. Halte die Sprungtaste in der Kurve zum Driften.'
 }
 function cycle(dir){
   if(!spectator()||!playing()||gpFinish(mine()))return
-  const list=state.players.filter(p=>!p.dnf&&p.finish==null)
+  const list=state.players.filter(liveDriver)
+  manual=true
   follow=list[(Math.max(0,list.findIndex(p=>p.id===follow))+dir+list.length)%list.length]?.id
 }
+$('follow').onchange=()=>{
+  const driver=state.players.find(p=>p.n===Number($('follow').value)&&liveDriver(p))
+  if(driver){manual=true;follow=driver.id}
+  $('follow').blur()
+}
+$('autoDuel').onclick=()=>{manual=false;cutAt=0;director.reset()}
+const director=spectatorCamera()
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let tvEnabled=!reducedMotion.matches
+function setTV(enabled){
+  tvEnabled=enabled
+  director.reset()
+  $('tvCamera').setAttribute('aria-pressed',String(enabled))
+}
+setTV(tvEnabled)
+$('tvCamera').onclick=()=>setTV(!tvEnabled)
+function watchDriver(players,now,cinema,tick){
+  const active=players.filter(liveDriver)
+  const current=active.find(p=>p.id===follow)
+  if(current&&manual)return current
+  manual=false
+  if(current&&(cinema?!director.due(tick):now<cutAt)&&(!opponent||active.some(p=>p.id===opponent)))return current
+  if(!state.settings.preset||road.arena)return current||active.sort((a,b)=>a.rank-b.rank)[0]||players[0]
+  const {driver,rival}=closestDuel(active)
+  opponent=rival?.id
+  cutAt=now+3600
+  return driver||players[0]
+}
+function updateWatch(players,focus){
+  const list=players.filter(liveDriver)
+  const marker=JSON.stringify(list.map(p=>[p.n,p.name]))
+  if(marker!==watchList){
+    watchList=marker
+    $('follow').replaceChildren(...list.map(p=>new Option(p.name,p.n)))
+  }
+  $('follow').value=focus.n
+  $('autoDuel').setAttribute('aria-pressed',String(!manual))
+  const rival=!manual&&list.find(p=>p.id===opponent)
+  const seconds=state.end==null?'':' · max. '+Math.max(0,Math.ceil((state.end-state.tick)/60))+' s'
+  text($('watchTime'),(mine()?.eliminated?'Ausgeschieden · ':'')+(rival?'vs. '+rival.name:'Zuschauen')+seconds)
+}
 function setZoom(value){
+  if(!$('tvCamera').hidden)setTV(false)
   zoomTarget=Math.max(0,Math.min(1,value))
   $('camera').textContent=zoomTarget===0?'Nah':zoomTarget===.5?'SNES':zoomTarget===1?'Weit':Math.round(100-zoomTarget*50)+' %'
 }
@@ -230,6 +390,12 @@ function transmit(stop=false){
   let bits=$('automatic').checked&&state.tick>=-60?GAS:0
   for(const key of keys)bits|=flags[party.keys.action('kart95',key)]
   for(const action of [...gamepad,...touch.values()])bits|=flags[action]
+  if(bits&REVERSE)bits&=~GAS
+  if(bits&(FIRE|BACK)){
+    if(bits&256)bits=(bits&~BACK)|FIRE
+    else if(bits&512)bits=(bits&~FIRE)|BACK
+  }
+  bits&=255
   if(stop||!document.hasFocus())bits=0
   const now=performance.now()
   if(lastKeys===bits&&now-lastSent<120)return
@@ -239,7 +405,8 @@ function transmit(stop=false){
 function recordKey(){
   const {track,mirror,laps,cc}=state.settings
   // Keep old traces in storage. Their interpolated 60 Hz times use a different clock.
-  return ['kart95.v3',mine()?.name,tracks[track].key,+mirror,laps,cc,mine()?.profile].join('.')
+  const prefix='kart95.v4'
+  return [state.settings.driftTurbo===false?prefix+'.classicDrift':prefix,mine()?.name,tracks[track].key,+mirror,laps,cc,mine()?.profile].join('.')
 }
 function ghostSample(){
   if(state.settings.mode!=='trial'||!mine()||state.tick<0)return
@@ -253,15 +420,83 @@ function ghostSample(){
     try{localStorage.setItem(recordKey(),JSON.stringify({time:p.finish,trace}))}catch{}
   }
 }
+let pending
+const mirrorRace=document.createElement('button')
+mirrorRace.className='lc-action'
+mirrorRace.id='mirrorRace'
+mirrorRace.hidden=true
+$('again').before(mirrorRace)
+function checkRematch(){
+  if(!pending)return
+  const ready=party.ready,seat=ready?.players.find(p=>p.id===id)
+  if(state.phase!=='finished'||state.round!==pending.round||ready?.key!==pending.key||!seat||pending.confirmed&&!seat.ready){
+    pending=null
+  }else if(ready.all){
+    send({type:'rematch',round:pending.round,mirror:pending.mirror})
+    pending=null
+  }else if(seat.ready)pending.confirmed=true
+  $('again').textContent=pending?'Abbrechen · warte auf Fahrer':'Revanche'
+  mirrorRace.disabled=!!pending
+}
+function rematch(mirror){
+  if(pending){
+    pending=null
+    $('again').textContent='Revanche'
+    mirrorRace.disabled=false
+    return
+  }
+  const ready=party.ready
+  if(!ready||state.session||party.watching||state.phase!=='finished')return
+  pending={round:state.round,key:ready.key,mirror}
+  party.confirmReady()
+  checkRematch()
+}
+addEventListener('partyreadychange',checkRematch)
+mirrorRace.onclick=()=>rematch(true)
+function finishPhoto(rows){
+  podium.extra.replaceChildren()
+  const finishers=rows.filter(p=>!p.dnf&&p.finish!=null)
+  let pair,delta=Infinity
+  for(let i=1;i<finishers.length;i++){
+    const a=finishers[i-1],b=finishers[i],gap=Math.abs(b.finish-a.finish)
+    if(gap<=100&&gap<delta){pair=[a,b];delta=gap}
+  }
+  if(!pair)return
+  const strip=document.createElement('div')
+  strip.className='finishPhoto'
+  for(const p of pair){
+    const pic=document.createElement('canvas')
+    pic.width=pic.height=40
+    portrait(pic,p.driver,p.skin,0)
+    strip.append(pic,p.name)
+  }
+  strip.append(delta?' · Abstand '+(delta/1000).toFixed(3).replace('.',',')+' s':' · Zeitgleich')
+  podium.extra.append(strip)
+}
 function report(){
   const boss=id===state.hostId,cup=state.settings.mode==='cup'
+  const teams=state.teams?.map(t=>'Team '+t.team+' · '+t.points+' P.').join('   /   ')
   const rows=state.players.slice().sort((a,b)=>(a.rank||99)-(b.rank||99)).map(p=>({...p,own:p.id===id,
-    detail:p.dnf?'DNF':road.arena?p.hits+' Treffer':p.best?'Beste Runde '+time(p.best):p.lap+' Runden',
-    values:[p.hits,p.balloons??p.coins,p.dnf?'DNF':cup?p.points:road.arena?p.rank:p.finish?time(p.finish):p.duelAge!=null?'2. Platz':'Limit']}))
+    detail:p.dnf?'DNF':p.team?'Team '+p.team+' · '+p.points+' P.':p.survived?'Letztes Kart im Rennen':p.eliminated?'Aus nach '+(p.eliminated/60)+' s':road.arena?p.hits+' Treffer':p.best?'Beste Runde '+time(p.best):p.lap+' Runden',
+    values:[p.hits,p.balloons??p.coins,p.dnf?'DNF':p.points!=null?p.points:road.arena?p.rank:state.cutAt?(p.eliminated||p.survived)/60+' s':p.finish?time(p.finish):p.duelAge!=null?'2. Platz':'Limit']}))
+  const repeat=boss&&!state.session&&!party.watching&&state.settings.mode==='race'
+  mirrorRace.hidden=!repeat||$('again').hidden
+  mirrorRace.textContent=state.settings.mirror?'Normal':'Mirror'
+  if(state.settings.mode!=='race')podium.extra.replaceChildren()
   podium.present({rows,report:state.report,host:boss,session:state.session,canAdvance:!party.watching,send,
-    columns:['Treffer',road.arena&&state.settings.balloons?'Ballons':'Münzen',cup?'Punkte':road.arena?'Platz':'Zeit'],meta:cup?cupFor(state.settings.track).name+(state.attempts===0?' · Ausgeschieden':''):road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':''),
-    back:boss?()=>send({type:'lobby'}):()=>party.back(),backLabel:boss?'Startaufstellung':'Zur Lobby',
+    summary:teams?()=>({label:'Teamsieg',name:'Team '+state.teams[0].team,info:teams}):null,
+    columns:['Treffer',road.arena&&state.settings.balloons?'Ballons':'Münzen',rows.some(p=>p.points!=null)?'Punkte':road.arena?'Platz':state.cutAt?'Dauer':'Zeit'],meta:teams||(state.cutAt?'Last Kart Driving':cup?cupFor(state.settings.track).name+(state.attempts===0?' · Ausgeschieden':''):road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':'')),
+    again:repeat?()=>rematch(false):null,againLabel:pending?'Abbrechen · warte auf Fahrer':'Revanche',
+    onStep:({done})=>{
+      if(done&&graphics.value==='deluxe'&&!reducedMotion.matches)celebratePodium(podium.root,state.round)
+      if(!done)podium.extra.replaceChildren()
+      mirrorRace.hidden=!done||!repeat
+      if(done&&state.settings.mode==='race')finishPhoto(rows)
+    },
+    back:boss?()=>send({type:'lobby'}):()=>party.back(),backLabel:repeat?'Andere Strecke':boss?'Startaufstellung':'Zur Lobby',
     stats:box=>{
+      if(state.teams)box.append(statistics(['Team','Karts','Punkte'],state.teams.map(t=>({values:[t.team,rows.filter(p=>p.team===t.team).map(p=>p.name).join(', '),t.points]}))))
+      if(rows.some(p=>p.bonus))box.append(statistics(['Name','Bonus','Punkte'],rows.map(p=>({values:[p.name,'+'+(p.bonus||0),p.points]}))))
       box.append(statistics(['Platz','Name','Runden','Beste Runde','Treffer'],rows.map(p=>({values:[p.rank||'–',p.name,p.lap,p.best?time(p.best):'–',p.hits]}))))
       if(!road.arena&&rows.some(p=>p.splits?.length)){
         const laps=Array.from({length:state.settings.laps},(_,i)=>i)
@@ -272,8 +507,52 @@ function report(){
     }})
 }
 const timeline=raceTimeline()
+let reel
+function clearReel(){
+  reel=null
+  $('race').classList.remove('reel')
+  $('curtain').hidden=$('finishReel').hidden=true
+}
+function startReel(s){
+  const team=s.teams?.[0]
+  const winner=s.players.find(p=>!p.dnf&&p.rank===(team?.best??1))
+  if(!winner)return false
+  const label=team?'Teamsieg':s.cutAt?'Last Kart Driving':s.settings.mode==='cup'?'Cupsieg':road.arena?'Arena-Sieg':'Zieleinlauf'
+  text($('reelTitle'),label)
+  text($('reelWinner'),team?'Team '+team.team:winner.name)
+  const score=team?team.points+' Punkte':s.settings.mode==='cup'?winner.points+' Punkte':
+    road.arena?winner.hits+' Treffer':s.cutAt?'Letztes Kart im Rennen':winner.finish!=null?time(winner.finish):'1. Platz'
+  text($('reelResult'),(s.settings.mode==='cup'?cupFor(s.settings.track).name:road.name)+' · '+score)
+  const {id,n,name,driver,skin,profile,dir,x,y}=winner
+  const kart={id,n,name,driver,skin,profile,dir,x,y,v:0,rank:1,online:true,finishTick:s.tick}
+  reel={end:performance.now()-s.report.elapsed,kart}
+  $('curtain').hidden=false
+  return true
+}
+function renderReel(now){
+  const left=reel.end-now,elapsed=3200-left
+  if(left<=0){
+    clearReel()
+    state.report.elapsed=-left
+    soundtrack.update(state,mine()||state.players[0])
+    report()
+    podium.root.animate([{opacity:0},{opacity:1}],{duration:380,easing:'ease-out'})
+    return
+  }
+  $('curtain').style.opacity=Math.max(0,1-Math.abs(elapsed-260)/260,1-left/410)
+  if(elapsed<260)return
+  $('race').classList.add('reel')
+  $('finishReel').hidden=false
+  const kart=reel.kart,t=(elapsed-260)/2940
+  kart.winAge=reducedMotion.matches?88:Math.floor(120*t)
+  const shot=victoryCamera(kart,t,reducedMotion.matches)
+  draw({...state,players:[kart],objects:[],available:'',looseCoins:[],line:null,labels:false,
+    graphics:graphics.value,reduced:reducedMotion.matches,shot,renderTick:state.tick+elapsed*.06},kart,.5,now)
+}
+
 function snapshot(s){
   const fresh=!state||s.round!==state.round
+  if(reel&&(fresh||s.phase!=='finished'||!(s.report?.elapsed<0)))clearReel()
   const old=mine()
   previous=fresh?null:state;state=s;timeline.accept(s,performance.now())
   $('setup').hidden=s.phase!=='lobby';$('race').hidden=s.phase==='lobby'
@@ -289,11 +568,11 @@ function snapshot(s){
     $('rankOutConfirm').hidden=!ready||rider!==out
     text($('rankOutConfirm'),(count?'Erneut starten':'Zur Wertung')+' · Enter / Gas')
   }
-  const heard=rider&&!rider.dnf&&(rider.finish==null||gpFinish(rider)||old?.finish==null||!playing())?rider:
-    s.players.find(p=>p.id===follow&&!p.dnf)||s.players.find(p=>p.rank===1)||s.players[0]
+  const heard=rider&&!rider.eliminated&&!rider.dnf&&(rider.finish==null||gpFinish(rider)||old?.finish==null||!playing())?rider:
+    s.players.find(p=>p.id===follow&&!p.dnf&&!p.eliminated)||s.players.find(p=>p.rank===1)||s.players[0]
   soundtrack.update(s,heard)
+  if(s.phase!=='finished'&&!podium.root.hidden){pending=null;podium.stop()}
   if(s.phase==='lobby'){
-    if(previous?.phase==='finished')podium.stop()
     setup();return
   }
   for(const dialog of document.querySelectorAll('dialog[open]:not(#statistics)'))dialog.close()
@@ -301,16 +580,20 @@ function snapshot(s){
     keys.clear();touch.clear();gamepad.clear();lastKeys=0;lastSent=0
     road=course(s.settings.track,s.settings.mirror,s.settings.mode)
     draw=view($('screen'),road,s.settings.enabled)
-    trace=[];record=null;saved=false;beat=-1;follow=null
+    director.reset();pullback=0;trace=[];record=null;saved=false;beat=-1;follow=null;manual=false;cutAt=0;lastPulse=-Infinity
     if(s.settings.mode==='trial')try{record=JSON.parse(localStorage.getItem(recordKey()))}catch{}
     window.focus()
   }
-  for(const [i,index] of (s.broken||[]).entries())road.breakBlock(index,s.blockStages?.[i])
+  for(const [i,index] of (s.broken||[]).entries())road.breakBlock(index,s.blockStages?.[i],s.blockTimes?.[i])
   road.syncPanels?.(s.available,s.settings.enabled)
   ghostSample()
-  if(s.phase==='finished'){report();return}
+  if(s.phase==='finished'){
+    if(s.report?.elapsed<0&&startReel(s))return
+    report();return
+  }
   $('between').hidden=!s.next
   if(s.next){
+    intermission=performance.now()+s.nextMs
     const nextTrack=tracks[courseInCup(s.settings.track,s.retry?0:1)]
     preloadArt(nextTrack)
     if(s.retry){
@@ -321,10 +604,19 @@ function snapshot(s){
     const leaders=s.attempts==null?s.players.slice().sort(lanCupOrder(s.cup)):
       s.cup.map(row=>s.players.find(p=>p.id===row.id))
     $('between').textContent=cup.name+' · '+(s.heat+1)+' / '+cup.tracks.length+'\n'+
-      leaders.map(p=>p.name+'   '+p.points+(p.dnf?' · DNF':'')).join('\n')+
+      leaders.map(p=>p.name+'   '+p.points+(p.bonus?' (+'+p.bonus+' · '+s.awards.filter(a=>a.id===p.id).map(a=>a.name).join(', ')+')':'')+(p.dnf?' · DNF':'')).join('\n')+
       (leaders.some(p=>p.gpBonus)?'\n+1 Bonusversuch · '+s.attempts+' Versuche übrig':'')+
       '\nWeiter auf '+nextTrack.name
     return
+  }
+  if(rider?.parryTick!=null&&old&&rider.parryTick!==old.parryTick&&s.tick-rider.parryTick<10){
+    tone(1175,.18,.05);tone(1760,.28,.05,'triangle')
+  }
+  if(old&&mine()){
+    const p=mine()
+    if(p.pow&&Math.ceil(p.pow/30)!==Math.ceil((old.pow||0)/30))tone(175+60*(3-Math.ceil(p.pow/30)),.14,.055,'square')
+    if(p.cloud&&Math.ceil(p.cloud/60)!==Math.ceil((old.cloud||0)/60))tone(p.cloud<=120?930:620,.09,.04)
+    if(p.mega&&!old.mega)tone(155,.32,.08,'triangle')
   }
   if(soundtrack.active)return
   if(old&&mine()){
@@ -341,17 +633,32 @@ function snapshot(s){
   }else if(s.tick<30&&Math.ceil(s.tick/60)!==Math.ceil(previous?.tick/60))tone(s.tick>=0?880:440,.28)
 }
 const compactControls=matchMedia('(pointer:coarse),(max-width:740px)')
-let lastDraw
+let pullback=0,lastDraw,lastPulse=-Infinity
 function render(now){
   requestAnimationFrame(render)
+  if(reel)return renderReel(now)
+  if(state?.next){
+    let timer=$('heatTimer')
+    if(!timer){
+      timer=document.createElement('b');timer.id='heatTimer'
+      $('between').prepend(timer)
+    }
+    text(timer,'Nächster Start in '+Math.max(0,Math.ceil((intermission-now)/1000))+' s')
+  }
   if(!playing())return
   poll();transmit()
   const watch=spectator()
-  const {players,signalTick}=timeline.sample(now,road,watch?null:id,lastKeys)
+  const {players,objects,renderTick,signalTick}=timeline.sample(now,road,watch?null:id,lastKeys)
   const own=players.find(p=>p.id===id)
   const spectating=watch&&own?.duelAge==null&&!gpFinish(own)
-  const focus=spectating?(players.find(p=>p.id===follow&&!p.dnf&&p.finish==null)||
-    players.filter(p=>!p.dnf&&p.finish==null).sort((a,b)=>a.rank-b.rank)[0]||players[0]):own
+  const showTV=spectating&&!road.arena&&state.settings.mode!=='trial'&&renderTick>=0
+  $('tvCamera').hidden=!showTV
+  const cinema=showTV&&tvEnabled
+  const focus=spectating?watchDriver(players,now,cinema,renderTick):own
+  const screen=$('screen')
+  const sceneWidth=Math.min(720,Math.max(164,Math.round(270*screen.clientWidth/Math.max(1,screen.clientHeight))))
+  const shot=cinema&&liveDriver(focus)?director.sample(focus,road,renderTick,sceneWidth):null
+  if(!shot)director.reset()
   follow=focus.id
   let ghost
   if(focus.finishAge==null&&Array.isArray(record?.trace)&&record.trace.length){
@@ -366,19 +673,25 @@ function render(now){
   const intro=road.art.lightArt&&startSignal(signalTick)
   $('race').classList.toggle('trial-result',focus.finishAge>=244)
   $('race').classList.toggle('starting',!!road.art.lightArt&&signalTick<=103)
-  draw({...state,players,signalTick},focus,zoom,now,ghost)
-  mapView($('map').getContext('2d'),road,players,focus)
+  const deluxe=graphics.value==='deluxe'&&!reducedMotion.matches
+  const speedFx=state.settings.speedFx&&graphics.value!=='classic'&&!reducedMotion.matches?Math.max(0,Math.min(1,(focus.v-14)/20)):0
+  const boost=focus.turbo||focus.boost||focus.draftBoost||focus.rocket
+  const target=speedFx*(deluxe?.095:.085)+(deluxe&&state.settings.speedFx&&boost?.052:0)
+  pullback+=(target-pullback)*(1-(target>pullback?.84:.925)**elapsedTicks)
+  draw({...state,players,objects,renderTick,signalTick,shot,graphics:graphics.value,reduced:reducedMotion.matches},focus,Math.min(1,zoom+pullback),now,ghost)
+  paintWeather($('screen'),$('skyFx'),state,renderTick,road,shot?{v:shot.name==='trackside'?0:focus.v*Math.cos(shot.yaw-focus.dir)}:focus)
+  mapView($('map').getContext('2d'),road,players,focus,graphics.value!=='classic')
   music(focus)
   $('watch').hidden=!watch||gpFinish(focus)||focus.finishAge!=null||focus.duelAge!=null;$('touch').hidden=watch
-  text($('follow'),focus.name)
+  if(!$('watch').hidden)updateWatch(players,focus)
   const s=state.settings,tick=state.tick
   text($('rank'),(focus.rank||'–')+' / '+players.length)
   const battleTime=focus.balloons!=null?focus.balloons+(focus.balloons===1?' Ballon':' Ballons'):Math.ceil(Math.max(0,state.end-Math.max(0,tick))/60)+' s'
-  text($('timing'),road.arena?focus.hits+' Treffer · '+battleTime:'Runde '+Math.min(focus.lap+1,s.laps)+' / '+s.laps+'\n'+time(displayTime(signalTick,focus.duelClock??focus.duelTime??focus.finish,focus.hudPort))+(record?'\nBest '+time(record.time):''))
+  text($('timing'),state.cutAt?'Last Kart Driving':road.arena?focus.hits+' Treffer · '+battleTime:'Runde '+Math.min(focus.lap+1,s.laps)+' / '+s.laps+'\n'+time(displayTime(focus.hudClockTick??signalTick,focus.duelClock??focus.duelTime??focus.finish,focus.hudPort))+(record?'\nBest '+time(record.time):''))
   const slot=$('power').getContext('2d')
   slot.clearRect(0,0,20,20)
   let shown=focus.item
-  if(focus.hudItem!=null)shown=focus.hudItem
+  if(focus.hudItem!=null&&!(s.doubleItems&&(tick-focus.promoted<15||focus.roll&&focus.cycle==null)))shown=focus.hudItem
   else if(focus.shown)shown=focus.flash&8?0:focus.shown
   else if(focus.roll){
     const pool=items.map((_,i)=>i).filter(i=>i&&s.enabled&(1<<(i-1)))
@@ -392,43 +705,67 @@ function render(now){
     focus.expiry&&focus.item===11?seconds+'s':focus.ammo>1?'×'+focus.ammo:'')
   const hud=$('raceHud'),race=$('race')
   const compact=compactControls.matches
-  const factor=Math.max(1,Math.floor(Math.min(race.clientWidth/224,race.clientHeight/(compact?158:112))))
-  const width=Math.max(224,Math.floor(race.clientWidth/factor)),height=Math.max(compact?158:112,Math.floor(race.clientHeight/factor))
+  // One HUD texel covers an integer number of display pixels, including
+  // on a monitor with Windows scaling. Keep the centre on the grid.
+  const dpr=window.devicePixelRatio||1
+  const factor=Math.max(1,Math.floor(Math.min(race.clientWidth/448,race.clientHeight/(compact?316:224))*dpr))
+  const width=2*Math.max(224,Math.floor(race.clientWidth*dpr/(2*factor)))
+  const height=Math.max(compact?316:224,Math.floor(race.clientHeight*dpr/factor))
+  const display=Math.min(factor/dpr,race.clientWidth/width,race.clientHeight/height)
+  for(const layer of [hud,$('rankFx')]){
+    layer.style.width=width*display+'px'
+    layer.style.height=height*display+'px'
+  }
   if(hud.width!==width||hud.height!==height){
     hud.width=width;hud.height=height
-    race.style.setProperty('--hud-px',100/width+'vw')
+    race.style.setProperty('--hud-px',200/width+'vw')
   }
-  const native=raceHud(hud,road,{players,signalTick,settings:s},focus,shown,compact,$('rankFx'))
+  const alerts=threats(state.objects,state.players.find(p=>p.id===focus.id),road)
+  const alert=alerts[0]
+  if(!alert)lastPulse=-Infinity
+  else if(!watch&&tick-lastPulse>=5+alert.eta*.25){
+    lastPulse=tick
+    tone((alert.blue?600:820)+(50-alert.eta)*12,.12,.055,'triangle')
+  }
+  // The spectator controls can wrap on small screens. Reserve their
+  // measured height in HUD pixels for countdown and finish messages.
+  const watchBottom=$('watch').hidden?0:Math.ceil(($('watch').getBoundingClientRect().bottom-hud.getBoundingClientRect().top)/display)
+  const native=raceHud(hud,road,{players,own,graphics:graphics.value,reduced:reducedMotion.matches,watchBottom,cutAt:state.cutAt,signalTick,settings:s,battleTime,alerts,line:state.line,spectating},focus,shown,compact,$('rankFx'))
   race.classList.toggle('rom-hud',native)
   race.classList.toggle('leaders',native&&s.mode==='cup'&&players.some(p=>p.finish!=null))
   if(native){
-    text($('speed'),Math.round(focus.v*3.6)+' km/h · Runde '+Math.min(focus.lap+1,s.laps)+' / '+s.laps+(record?' · Best '+time(record.time):''))
+    if(road.arena)text($('speed'),Math.round(focus.v*3.6)+' km/h · '+battleTime)
+    else text($('speed'),(focus.reverseSpeed?'R ':'')+Math.round(focus.v*3.6)+' km/h · '+(state.cutAt?'Noch '+players.filter(liveDriver).length+' Karts':'Runde '+Math.min(focus.lap+1,s.laps)+' / '+s.laps)+(record?' · Best '+time(record.time):''))
   }else{
     portrait($('badge'),focus.driver,focus.skin)
-    text($('speed'),Math.round(focus.v*3.6)+' km/h · ◉ '+focus.coins)
+    text($('speed'),(focus.reverseSpeed?'R ':'')+Math.round(focus.v*3.6)+' km/h · ◉ '+focus.coins)
   }
-  const warning=state.objects.some(o=>o.kind===12&&o.lock===focus.n)
+  const warning=(!s.preset||!native)&&alert
   const wrongWay=road.bearing?focus.wrong:!road.arena&&Math.abs(angle(focus.dir-road.at(focus.s).dir))>2.25
   const remaining=state.end==null?Infinity:Math.ceil((state.end-tick)/60)
   const countdown=road.art.lightArt?'':tick<0?String(Math.ceil(-tick/60)):tick<44?'LOS!':''
   text($('lights'),intro?['Startampel','Rot','Zweimal Rot','Grün'][intro.stage]:'')
   text($('signal'),countdown||(focus.rescue&&!focus.fall?'Bergung':warning?'Achtung!':''))
+  const showStrip=()=>{if(native)statusStrip(hud,$('speed').textContent,$('info').textContent,$('info').style.color,compact)}
   if(gpFinish(focus)){
     text($('signal'),'')
     $('info').style.color=''
     text($('info'),'Ziel · '+focus.rank+'. Platz')
+    showStrip()
     return
   }
   if(focus.duelAge!=null){
     text($('signal'),'')
     $('info').style.color=''
     text($('info'),road.art.duelFont?'':focus.rank===1?'Gewonnen!':'2. Platz')
+    showStrip()
     return
   }
   const turbo=focus.spark||focus.turboLevel
-  const notice=focus.finishAge!=null?(saved?'Neuer Rekord':'Ziel'):tick<0?road.name+(s.mirror?' · Mirror':''):wrongWay?'Falsche Richtung':remaining<=20?'Noch '+remaining+' s':focus.star?'Stern · '+Math.ceil(focus.star/60)+' s':focus.ghost?'Buu Huu · '+Math.ceil(focus.ghost/60)+' s':focus.mini?'Mini · '+Math.ceil(focus.mini/60)+' s':focus.rocket?'Autopilot':''
+  const notice=focus.draftBoost?'Windschatten!':focus.finishAge!=null?(saved?'Neuer Rekord':'Ziel'):tick<0?road.name+(s.mirror?' · Mirror':''):wrongWay?'Falsche Richtung':remaining<=20?'Noch '+remaining+' s':focus.star?'Stern · '+Math.ceil(focus.star/60)+' s':focus.ghost?'Buu Huu · '+Math.ceil(focus.ghost/60)+' s':focus.mini?'Mini · '+Math.ceil(focus.mini/60)+' s':focus.rocket?'Autopilot':''
   $('info').style.color=!notice&&turbo?turboColors[turbo]:''
   text($('info'),notice||(turbo?turboLabels[turbo]:focus.item?items[focus.item]:focus.drift?'Drift':''))
+  showStrip()
 }
 function connect(){
   if(stopped||!party)return
@@ -440,6 +777,8 @@ function connect(){
     const msg=JSON.parse(e.data)
     if(msg.type==='welcome'){
       setExpansions(msg.packs||[]);id=msg.id;notice('')
+      $('world').replaceChildren(...packs.map(p=>new Option(p.name,p.id)))
+      $('field').options[1].hidden=!msg.catalogSheet&&!msg.guestSheet
       installGuests(msg.guestSheet,msg.catalogSheet)
       loadItemSheet(msg.itemSheet,()=>{
         for(const [i,b] of [...$('tiles').children].entries()){
@@ -452,7 +791,7 @@ function connect(){
     if(msg.type==='state'){
       if(!packs.length){
         $('setup').hidden=true
-        notice('Classic oder Horizons fehlt. Bitte beim Host in kart95-packs installieren und LANcade neu starten.')
+        notice('Kein Streckenset gefunden. Bitte beim Host in kart95-packs installieren und LANcade neu starten.')
         clearTimeout(noticeTimer)
         return
       }

@@ -50,22 +50,16 @@ async function run(){
     await page.waitForSelector('#roomLoad',{state:'hidden'})
     const frame=page.frames()[1]
     await frame.waitForSelector('html[lang=en]')
-    await frame.waitForSelector('.lc-bots:not([hidden]) [data-bot-action=add]')
+    await frame.waitForSelector('#room-page-2 .lc-bots:not([hidden]) [data-bot-action=add]',{state:'attached'})
     assert.deepEqual(await frame.locator('.lc-bots button').allTextContents(),['+ Bot','− Bot','Fill slots'],id)
     await snapshot(frame,id)
     if(id==='dagebaem'){
       assert.equal(await page.textContent('#playing'),'Dagestan Octagon – Free-for-all')
       assert.equal(await frame.textContent('h1'),'DAGESTAN OCTAGON')
     }
-    await page.waitForSelector('#readyToggle')
-    assert.equal(await page.textContent('#readyToggle'),'Ready',id)
-    assert.equal(await page.textContent('#readyAll'),'Mark all ready',id)
-    assert.equal(await frame.textContent('.lc-play h2'),'How to play',id)
-    assert.equal(await frame.textContent('.lc-goal h2'),'Goal',id)
-    if(!['galopp','tauziehen','motocross'].includes(id)){
-      assert.equal(await frame.textContent('.lc-options summary b'),'Game options',id)
-      if(id==='kickring')assert.match(await frame.textContent('.lc-options .option small'),/minutes to score points/)
-    }
+    await page.frameLocator('#game iframe').locator('#readyToggle').waitFor()
+    assert.equal(await page.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Ready',id)
+    assert.equal(await page.frameLocator('#game iframe').locator('#readyAll').textContent(),'Mark all ready',id)
     if(id==='tauziehen'){
       assert.equal(await frame.textContent('#start'),'Start round')
       assert.equal(await frame.textContent('#pull strong'),'Pull!')

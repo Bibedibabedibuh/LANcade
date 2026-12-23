@@ -1,0 +1,274 @@
+/* Shared room tabs and start area. */
+body.lc-ui.lc-pre[data-ui] .room-menu:is(#setup,#hangar) .room-side {
+  display:flex;flex-direction:column;align-items:stretch;gap:12px;
+  min-width:0;min-height:0;overflow:visible;
+}
+.room-menu .room-tabs,.room-menu .room-actions,.room-menu .room-dock {
+  display:flex;gap:6px;flex:none;align-items:stretch
+}
+.room-menu .room-dock{flex-direction:column;border-top:1px solid var(--lc-edge);padding-top:10px}
+.room-menu .room-content{flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#506383 transparent}
+.room-menu .room-page:not([hidden]){display:flex;flex-direction:column;gap:12px}
+.room-menu .room-page[hidden],.room-menu [hidden]{display:none!important}
+.room-menu .room-page>*{flex:none;min-width:0}
+body.lc-ui .room-side .room-tabs button,
+body.lc-ui .room-side .room-actions button {
+  flex:1;min-width:0;letter-spacing:normal;text-transform:none;
+  color:#d5e0f6;background:#202e49;border:1px solid #425575;
+  border-radius:9px;font:700 16px/1.1 var(--lc-body);padding:10px 4px;margin:0
+}
+body.lc-ui .room-side .room-tabs button:last-child{flex:1.55}
+body.lc-ui .room-side .room-tabs button[aria-pressed=true]{
+  color:var(--lc-mint);background:#143d40;border-color:var(--lc-mint);
+  box-shadow:inset 0 0 0 1px var(--lc-mint)
+}
+body.lc-ui .room-side .room-actions button{
+  font-size:14px;background:#17233b;padding:7px 3px;color:#c5d6ef;border-color:#334561
+}
+body.lc-ui .room-side .room-actions button:first-child{color:var(--lc-mint)}
+.room-menu .room-status{color:#ffdc91;text-align:center;font:600 14px/1.25 var(--lc-body)}
+.room-menu .room-choice{scrollbar-color:#506383 transparent;scrollbar-width:thin}
+:is([data-ui=castle],[data-ui=galaxy]) .room-menu :is(#flightRules,#settings):not(:has(.grid)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+:is([data-ui=castle],[data-ui=galaxy]) .room-menu :is(#settings,#flightRules,#advancedSettings) label {
+  display:block;min-width:0;font:500 15px/1.3 var(--lc-body);color:#bfceea
+}
+:is([data-ui=castle],[data-ui=galaxy]) .room-menu :is(#settings,#flightRules,#advancedSettings) select{display:block;width:100%;margin-top:5px}
+body.lc-ui .room-menu .room-page select {
+  min-width:0;max-width:100%;border-radius:8px;background:#0e172c;color:#f5f8ff;
+  font:650 15px/1.2 var(--lc-body);padding:6px;border:1px solid #3b4d70;min-height:36px
+}
+body.lc-ui .room-menu .room-page select:disabled{opacity:1;color:#cadaef;background:#172139}
+.room-menu .room-page .helpMark{color:var(--lc-mint)}
+.room-menu .room-page :is(.grid,#pilots,.slots){max-height:none;overflow:visible}
+.room-menu .room-page .grid{gap:12px}
+#setup.room-menu #setupSound{float:right;margin:14px 0 4px 8px;padding:5px 10px}
+.room-menu .driver-choice{display:flex;align-items:center;gap:12px}
+.room-menu #driverPic{width:80px;height:80px;background:radial-gradient(#284970,#10192f);border-radius:12px;image-rendering:pixelated}
+.room-menu #driver{flex:1;min-width:0}
+.room-menu #botControls{gap:6px}
+.room-menu .room-page .pair{display:flex;flex-wrap:wrap}
+.room-menu .room-page .pair select{flex:1 1 105px}
+.room-menu .room-page .setting select{max-width:62%}
+body.lc-ui .room-side #start:not([hidden]){margin:0;min-height:44px}
+body.lc-ui .room-side #start:disabled{filter:grayscale(.45);opacity:.5}
+body.lc-ui dialog.room-help{
+  width:min(440px,90vw);border:1px solid #496085;border-radius:18px;background:#121d34;
+  color:#d7e4ff;padding:24px;font:500 17px/1.5 var(--lc-body);text-align:left;margin:auto
+}
+.room-help::backdrop{background:#050a18c9}
+.room-help strong{display:block;color:var(--lc-mint);margin:14px 0}
+.room-help p{margin:12px 0}
+.room-help button{width:100%;margin-top:10px}
+@media(min-width:1101px) and (min-height:580px){
+  body.lc-ui.lc-pre[data-ui] .lc-config.room-menu:is(#setup,#hangar):not([hidden]){
+    height:calc(100dvh - 2 * var(--lc-top));grid-template-rows:minmax(0,1fr);overflow:hidden
+  }
+  body.lc-ui.lc-pre[data-ui] #setup.room-menu #hall{height:100%;grid-template-rows:minmax(0,1fr)}
+  body.lc-ui.lc-pre[data-ui] .room-menu:is(#setup,#hangar) .room-choice,
+  body.lc-ui.lc-pre[data-ui] .room-menu .room-content{
+    overflow:auto;overscroll-behavior:contain;min-height:0;padding:3px 6px 3px 3px
+  }
+  body.lc-ui.lc-pre[data-ui] .room-menu .room-choice>*{flex-shrink:0}
+}
+@media(max-width:1100px),(max-height:579px){
+  body.lc-ui.lc-pre[data-ui] :is(#setup,#hangar).room-menu .room-side{gap:10px}
+  .room-menu .room-content{flex:none}
+  .room-menu .room-dock{position:sticky;bottom:0;background:#111b30;z-index:3}
+  .room-menu .room-page{scroll-margin-block:10px 160px}
+}
+@media(max-height:500px){
+  .room-menu .room-dock{padding-top:4px;gap:4px}
+  .room-menu .room-dock:not(:has(#readyStrip:not([hidden]))){position:static}
+}
+@media(max-width:600px){
+  body.lc-ui .room-side .room-tabs button{font-size:14px}
+  .room-menu .room-page .grid{gap:9px}
+  body.lc-ui .room-side .room-actions button{font-size:13px}
+  .room-menu .room-page .setting select{max-width:100%}
+  .room-menu #lineup .slot,.room-menu #pilots .person{flex-wrap:wrap}
+}
+body.lc-ui.lc-pre[data-ui=galaxy] #hangar.room-menu .column:is(.room-choice,.room-side):has(#ships,#start){
+  border:none;box-shadow:none;border-radius:0;background:none
+}
+@media(min-width:1101px){
+  body.lc-ui.lc-pre[data-ui=galaxy] #hangar.room-menu .column.room-side:has(#start){border-left:1px solid var(--lc-edge)}
+}
+#hangar.room-menu #ships{margin-block:14px 18px}
+#fighterName{font:700 21px var(--lc-display);border-top:1px solid var(--lc-edge);padding-top:14px;color:var(--lc-mint)}
+#fighterInfo{font:500 16px/1.5 var(--lc-body);color:#c3d2ee;margin:8px 0}
+#setup.room-menu #advancedSettings .helpMark{font-size:.9em;color:var(--lc-mint)}
+
+.lc-identity .room-goal{font:500 clamp(15px,1.15vw,19px)/1.32 var(--lc-body);margin:12px 0 0;color:#e3edff;max-width:30ch}
+@media(min-width:1101px) and (min-height:580px){
+  body.lc-ui.lc-pre[data-ui] .lc-identity:has(.room-goal){bottom:6vh}
+}
+@media(max-width:1100px),(max-height:579px){
+  .lc-identity .room-goal{display:none}
+}
+
+/* Original boards and live game controls stay outside this setup grid. */
+body.lc-ui.lc-pre[data-ui] .room-split.room-menu:not([hidden]):is(#panel,#menu,#setup,#body,.shell,.hangar,.grid,.panel,aside){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;
+  align-items:stretch;gap:var(--lc-gap);min-width:0;min-height:0
+}
+body.lc-pre .room-split>.room-leftover{display:none!important}
+body.lc-ui.lc-pre[data-ui] .room-split.room-menu>.room-choice,
+body.lc-ui.lc-pre[data-ui] .room-split.room-menu>.room-side,
+body.lc-ui.lc-pre[data-ui] :is(#lobby,#setup,.setup-panel).room-side.room-menu:not([hidden]){
+  display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;
+  gap:12px;min-width:0;min-height:0;text-align:left;overflow:visible
+}
+body.lc-ui.lc-pre[data-ui] .room-split.room-menu>.room-side{
+  padding-left:var(--lc-gap);border-left:1px solid var(--lc-edge)
+}
+body.lc-ui.lc-pre[data-ui] .room-split.room-menu>.room-side>*,
+body.lc-ui.lc-pre[data-ui] .room-split.room-menu>.room-choice>*{min-width:0;max-width:100%}
+body.lc-ui.lc-pre[data-ui] .room-split .room-page>*,
+body.lc-ui.lc-pre[data-ui] .room-menu.room-side .room-page>*{
+  min-width:0;max-width:100%;margin-block:0;overflow-wrap:anywhere
+}
+body.lc-ui.lc-pre[data-ui] .room-menu .room-copy{
+  font:500 16px/1.5 var(--lc-body);color:#c7d7ef;margin:0;text-align:left;white-space:normal
+}
+body.lc-pre .room-menu .room-dock>:empty:not(button){display:none}
+body.lc-pre .room-menu .room-dock .lc-start{order:10;min-width:0;width:100%;flex:none}
+body.lc-pre .room-menu .room-page .lc-bots{flex-shrink:0}
+body.lc-pre .room-menu .room-actions{order:0}
+body.lc-pre .room-split #room-page-2 :is(#players,#names,#roster,#riders,#botList){max-height:none;overflow:visible}
+body.lc-pre .room-split #room-page-2 :is(.line,.row,.person,.player){min-width:0}
+body.lc-pre .room-split .room-page :is(.line,.row,.choice,fieldset){max-width:100%;min-width:0}
+body.lc-pre .room-split .room-page :is(#settings,.fields,#rules):not([hidden]){min-width:0}
+body.lc-pre .room-split .room-page :is(#settings,.fields,#rules) label{min-width:0}
+body.lc-pre .room-split .room-page #room{padding:0;border:0}
+body.lc-pre .room-split .room-choice :is(.intro,.brief,#coast){
+  width:100%;min-width:0;max-height:none;overflow:visible;flex:none
+}
+body.lc-pre .room-split .room-choice :is(#bindings,#listen,#back,#invite){max-width:100%}
+body.lc-pre .room-split .room-choice #preview{max-width:100%;height:auto}
+body.lc-pre[data-ui=kickring] #lobby.room-menu #roles{display:flex}
+body.lc-pre[data-ui=dagebaem] #arena .setup-panel.room-menu .room-actions{display:flex;order:0;margin:0}
+body.lc-pre[data-ui=dagebaem] #arena .room-dock #leaveRoomBtn{width:100%;height:auto;padding:6px}
+body.lc-pre[data-ui=dagebaem] #arena .room-page .field-label{display:block}
+body.lc-pre[data-ui=dagebaem] #arena .room-page #settings>.field-label:first-child{display:none}
+body.lc-pre[data-ui=dagebaem] #arena .room-page #controlsHelp{display:block}
+body.lc-pre[data-ui=thronewars] #setup.room-side #admin>.row{flex-wrap:wrap}
+body.lc-pre[data-ui=thronewars] #setup.room-side #room-page-2 #seats{max-height:none}
+body.lc-pre[data-ui=jetoni] #body.room-menu>.room-side{grid-column:auto}
+body.lc-pre[data-ui=jetoni] #body.room-menu .room-page :is(.settings,.cash-setting){width:100%}
+body.lc-pre[data-ui=jetoni] #body.room-menu #waiting{overflow-wrap:anywhere}
+body.lc-pre[data-ui=tauziehen] #setup .panel.room-menu>.room-side{grid-column:2}
+body.lc-pre[data-ui=tauziehen] #setup .panel.room-menu .guide{grid-area:auto;padding:0;border:none}
+body.lc-pre[data-ui=brickstorm] #menu:has(.room-split){display:block}
+body.lc-pre[data-ui=brickstorm] #menu #setup .room-choice header{display:flex;flex-wrap:wrap}
+body.lc-pre[data-ui=brickstorm] #menu #setup .room-choice header>div{flex-wrap:wrap}
+body.lc-pre[data-ui=brickstorm] #menu #setup .room-side #settingTips{position:static}
+body.lc-pre[data-ui=motocross] #setup .room-split #room-page-1 ol{margin:0;padding-left:22px}
+body.lc-pre[data-ui=motocross] #setup .room-split #room-page-1 li{margin-bottom:10px}
+body.lc-pre .room-menu .room-dock :is(#waiting,#wait,#note,#ready){width:100%;margin:0;text-align:center;white-space:normal}
+body.lc-pre .room-menu .room-dock .room-status:has(~.lc-start[hidden]){display:none}
+@media(min-width:1101px) and (min-height:580px){
+  body.lc-ui.lc-pre[data-ui] .lc-config.room-split.room-menu:not([hidden]),
+  body.lc-ui.lc-pre[data-ui] .lc-config:not([hidden]):has(.room-split){
+    height:calc(100dvh - 2 * var(--lc-top));overflow:hidden;grid-template-rows:minmax(0,1fr)
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-split.room-menu:not([hidden]){
+    height:100%;max-height:100%;grid-template-rows:minmax(0,1fr)
+  }
+  body.lc-ui.lc-pre[data-ui] .room-split.room-menu>.room-choice,
+  body.lc-ui.lc-pre[data-ui] .room-split.room-menu>.room-side>.room-content{
+    overflow:auto;scrollbar-width:thin;padding:3px 6px 3px 3px
+  }
+  body.lc-ui.lc-pre[data-ui] .room-menu.room-side .room-content{flex:1 0 auto;overflow:visible}
+}
+@media(max-width:1100px){
+  body.lc-ui.lc-pre[data-ui] .room-split.room-menu:not([hidden]):is(#panel,#menu,#setup,#body,.shell,.hangar,.grid,.panel,aside){
+    display:flex;flex-direction:column;height:auto;max-height:none
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config.room-split.room-menu:not([hidden]){
+    max-height:calc(100dvh - var(--lc-top) - 12px)
+  }
+  body.lc-ui.lc-pre[data-ui] .room-split.room-menu>.room-side{
+    padding:14px 0 0;border:0;border-top:1px solid var(--lc-edge);flex:none
+  }
+  body.lc-ui.lc-pre[data-ui] .room-split.room-menu>.room-choice{flex:none}
+}
+
+/* Menus sharing a live arena use the existing sidebar as the tab root. */
+body.lc-pre .room-side.room-guest .room-dock>.lc-start{display:none!important}
+body.lc-ui .room-side.room-guest .room-dock .room-status:not([hidden]){display:block}
+body.lc-ui .room-menu.room-side .room-tabs,
+body.lc-ui .room-menu.room-side .room-actions{width:100%;align-items:stretch}
+body.lc-ui .room-menu.room-side .room-tabs button{font:700 16px/1.1 var(--lc-body)}
+body.lc-pre .room-split.room-menu #room-page-2>:is(#botSetup,#botControls,#bots,#botTools,#cpu,.lc-bots),
+body.lc-pre .room-side.room-menu #room-page-2>:is(#fighterBots,#botControls){order:-1}
+body.lc-ui dialog.room-help{max-height:88dvh;overflow:auto;scrollbar-width:thin}
+body.lc-ui dialog.room-help button{position:sticky;bottom:0;background:#234059;color:#fff}
+body.lc-pre[data-ui=jetoni] .modal #body.room-menu.room-split>.room-choice{grid-column:auto}
+body.lc-pre[data-ui=jetoni] .modal #body.room-menu.room-split>.room-side{grid-column:auto}
+body.lc-pre[data-ui=panic] #menu .room-choice #guide{margin:0;padding:12px 0}
+body.lc-pre[data-ui=panic] #menu .room-choice .sound{align-self:start}
+body.lc-pre[data-ui=brickstorm] #menu>footer[hidden]{display:none}
+body.lc-pre[data-ui=cableclash] #maps>.lc-heading{display:none}
+body.lc-pre[data-ui=triggerfriends] #menu .room-choice #preview{width:100%;height:auto}
+body.lc-pre[data-ui=dagebaem] #arena .setup-panel.room-menu .room-actions button{min-height:36px}
+body.lc-pre[data-ui=dagebaem] #arena .room-dock #leaveRoomBtn{font-size:14px}
+@media(min-width:1101px) and (min-height:580px){
+  body.lc-ui.lc-pre[data-ui] .lc-config.room-split.room-menu:not([hidden]):is(#panel,#menu,#setup),
+  body.lc-ui.lc-pre[data-ui] .lc-config:is(#setup,#menu):not([hidden]):has(.room-split){
+    height:calc(100dvh - 2 * var(--lc-top));grid-template-rows:minmax(0,1fr);align-items:stretch
+  }
+  body.lc-pre[data-ui=dagebaem] #arena .setup-panel.room-menu{position:sticky;top:0;align-self:start;max-height:calc(100dvh - 2 * var(--lc-top) - 2 * var(--lc-pad) - 4px)}
+  body.lc-pre[data-ui=dagebaem] #arena .setup-panel.room-menu .room-content{flex:1 1 auto;min-height:0;overflow:auto}
+}
+
+body.lc-pre[data-ui=jetoni] .modal #body.room-split>.room-side>.room-tabs{padding-right:36px}
+body.lc-pre[data-ui=panic] #menu .room-choice #guide{border-top:none}
+body.lc-pre[data-ui=panic] #menu .room-page #modes{flex:none}
+body.lc-pre[data-ui=panic] #menu .room-page #modes button{min-height:54px;padding:7px 10px}
+body.lc-pre[data-ui=panic] #menu .room-page #modes button b{font-size:20px;margin-bottom:1px}
+body.lc-pre[data-ui=panic] #menu .room-page #playSettings{order:1}
+@media(min-width:1101px) and (min-height:580px){
+  body.lc-ui.lc-pre[data-ui=panic] #menu.lc-config .shell.room-split.room-menu:not([hidden]){
+    grid-template-rows:minmax(0,1fr);height:100%;min-height:0
+  }
+  body.lc-ui.lc-pre[data-ui=panic] #menu .shell.room-split>.room-side{height:100%;min-height:0}
+}
+
+.room-menu .room-management{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;order:5;font:600 14px var(--lc-body);color:#bfcee6}
+.room-management span{overflow-wrap:anywhere}
+body.lc-ui .room-management button.soft{min-height:36px;width:auto;padding:5px 10px;font:700 14px var(--lc-body);color:#ffb6bf}
+
+/* The same controls move back to the party shell for direct rematches. */
+.room-dock{container:readyDock / inline-size}
+.room-dock #readyStrip{
+  display:flex;align-items:center;gap:8px;order:9;width:100%;min-width:0;
+  font:600 14px/1.2 var(--lc-body);text-align:left;color:#c5d3e8
+}
+#readyStrip #readyCount{padding:4px 7px;background:#3a3040;color:#ffda8a;border-radius:7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#readyStrip[data-all=true] #readyCount{color:var(--lc-mint);background:#163738}
+#readyStrip #readyStatus{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#readyStrip #readyNames{color:white}
+body.lc-ui #readyStrip :is(#readyToggle,#readyAll){
+  display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;height:auto;
+  padding:7px 12px;min-height:36px;border:1px solid #495a79;border-radius:9px;
+  background:#24314c;color:#f5f8ff;font:700 14px/1.15 var(--lc-body);
+  white-space:nowrap;letter-spacing:normal;text-transform:none;cursor:pointer
+}
+body.lc-ui #readyStrip button#readyToggle{min-width:88px;background:var(--lc-mint);color:#082636;border-color:var(--lc-mint)}
+body.lc-ui #readyStrip button#readyToggle[aria-pressed=true]{background:#153e41;color:var(--lc-mint)}
+body.lc-ui #readyStrip button#readyAll:disabled{opacity:.55;cursor:default}
+body.lc-ui #readyStrip button:enabled:hover{filter:brightness(1.13)}
+body.lc-ui #readyStrip[hidden],body.lc-ui #readyStrip #readyAll[hidden]{display:none}
+@container readyDock (max-width:410px){
+  .room-dock #readyStrip{flex-wrap:wrap;gap:5px;font-size:13px}
+  .room-dock #readyStrip:has(#readyAll:not([hidden])){display:grid;grid-template-columns:1fr 1.4fr}
+  .room-dock #readyStrip:has(#readyAll:not([hidden])) #readyCount{grid-row:1;grid-column:1;justify-self:start}
+  .room-dock #readyStrip:has(#readyAll:not([hidden])) #readyStatus{grid-row:1;grid-column:1/-1;margin-left:56px}
+  body.lc-ui #readyStrip :is(#readyToggle,#readyAll){padding:6px;min-height:34px;font-size:13px}
+}
+
+body.lc-pre .room-dock:has(#readyStrip:not([hidden])) #ready{display:none!important}
+@media(max-height:500px) and (max-width:1100px){
+  body.lc-ui.lc-pre[data-ui] .room-split.room-menu>.room-side{display:contents}
+  .room-menu .room-dock{order:10}
+}

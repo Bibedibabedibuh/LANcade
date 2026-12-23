@@ -21,7 +21,6 @@ for pack in ('classic','horizons'):
         m,s,cs = row.reshape(3,2) @ [10,1]
         assert text == f'{m}:{s:02}.{cs:02}',(pack,t,text,m,s,cs)
     print(pack,len(decoded),'HUD frames including the held finish',actual[-1])
-    delayed = []
     # Reuse the independent time-trial glyphs for two-player starts.
     # A VBlank can repeat while the simulation counter is still unchanged.
     for run in json.loads((out/f'gp-pictures-{pack}.json').read_text())['runs']:
@@ -36,11 +35,13 @@ for pack in ('classic','horizons'):
         minutes,seconds,hundredths = (match.argmax(axis=0).reshape(-1,3,2) @ [10,1]).T
         nominal = np.array([int(s.split(':')[0])*6000+int(s.split(':')[1].replace('.',''))
                             for s in actual[:len(raw)]])
-        lag = nominal-(minutes*6000+seconds*100+hundredths)
-        count,limit = {'classic':{'gp':(4,4),'gp-turn':(2,4)},
-                       'horizons':{'gp':(11,6),'gp-turn':(23,13)}}[pack][tag]
-        print(pack,tag,'delayed ticks',np.flatnonzero(lag).tolist(),'max cs',lag.max())
-        assert lag.min()>=0 and lag.max()<=limit and np.count_nonzero(lag)<=count
+        transfer = 0
+        for t, (nmi, _) in enumerate(run['clocks']):
+            if nmi & 1:
+                transfer = t
+            seen = minutes[t]*6000+seconds[t]*100+hundredths[t]
+            assert seen == nominal[transfer], (pack, tag, t, nmi, seen, nominal[transfer])
+        print(pack, tag, len(raw), 'upper clock transfers verified against digits')
         for t in run['ticks']:
             data = np.fromfile(out/'pairs'/f'{pack}-{tag}-{t}.raw','<u2',offset=8).reshape(224,256)
             assert np.array_equal(data[8:19,176:240],raw[t])
@@ -49,9 +50,4 @@ for pack in ('classic','horizons'):
             assert np.all(score.max(axis=0)>0)
             m,s,cs = score.argmax(axis=0).reshape(3,2) @ [10,1]
             seen = 6000*m+100*s+cs
-            predicted = max(0,t//2*2-1)*166//100
-            if predicted!=seen:
-                delayed.append((tag,t,int(seen),predicted,run['clocks'][t][0]))
-    expected = [('gp-turn',42,64,68,388),('gp-turn',45,68,71,392),('gp',44,68,71,388)]
-    assert sorted(delayed)==(sorted(expected) if pack=='horizons' else []), (pack,delayed)
-    print(pack,'GP clock exceptions (case, frame, ROM cs, nominal cs, video counter)',delayed)
+            assert seen == minutes[t]*6000+seconds[t]*100+hundredths[t]

@@ -1,10 +1,16 @@
-# LANcade 1.26.0 · 21 Spiele für eure LAN-Party
+# LANcade 1.27.0 · 21 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.26.0?](docs/releases/1.26.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.27.0?](docs/releases/1.27.0.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Eure Gäste scannen den QR-Code und spielen direkt im Browser auf dem Handy oder PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
+
+## Neu in 1.27.0
+
+Öffnet ein **Gastfenster** für einen zweiten Spieler am selben PC. Beim Einladen zeigt der Host getrennte Links für Heimnetzwerk und Party-WLAN. Im freien Spiel können mehrere Gruppen parallel ihre eigenen Räume leiten und darin chatten. Die Raumleitung startet die Runde von Hand. Super Kart ’95 bringt das dritte Streckenpaket **Super Circuit** mit.
+
+[Alle Änderungen in 1.27.0](docs/releases/1.27.0.md)
 
 ## Neu in 1.26.0
 
@@ -12,15 +18,13 @@ Beim Einladen wählt ihr zwischen LAN, Internet und beiden Zugängen. Tank Tantr
 
 [Alle Änderungen in 1.26.0](docs/releases/1.26.0.md)
 
-## Spielräume seit 1.25.0
+## Spielräume
 
-Alle 21 Spielräume zeigen **So spielst du** und **Ziel**. Über die Tastatur oben oder **F2** änderst du deine Tastenbelegung. In **Aim Gott** kannst du die Mausgeschwindigkeit direkt am Fadenkreuz testen. Das Zahnrad öffnet zusätzliche Spieloptionen wie Karten, Modi und Bot-Stärke.
+Jedes Spiel öffnet direkt sein vollständiges Hauptmenü mit den jeweiligen Einstellungen. Über das Tastatursymbol oder **F2** änderst du deine Tastenbelegung.
 
-Klapp **Spieloptionen** auf, um die Sonderregeln und ihre Wirkung zu sehen. Bei **Kickring** bestimmt der Host zum Beispiel die Spielzeit und wie viele Bälle gleichzeitig auf dem Feld sind. Über **Alle Einstellungen** öffnet ihr auch die ausführliche Auswahl für Karten, Figuren und andere Extras. Spiele ohne Sonderregeln lassen das Menü weg.
+Alle 21 Spiele nutzen die Reiter **Spiel**, **Regeln** und **Spieler**. **Spiel** öffnet sich zuerst und zeigt die Grundeinstellungen. **Regeln** enthält Spielhinweise oder Sonderregeln. Unter **Spieler** findest du die Aufstellung und als Host die gesamte Bot-Verwaltung einschließlich der verfügbaren Stärkeeinstellungen. Der Startknopf bleibt außerhalb der Reiter. Bei konfigurierbaren Spielen setzt **Standard** die Einstellungen zurück. **Letzte Runde** lädt die gespeicherten Regeln des letzten Starts in diesem Browser, ohne Spieler oder Bots zu übernehmen.
 
 Nur der Host verwaltet Bots. **+ Bot** fügt einen Bot hinzu, **− Bot** nimmt den letzten heraus und **Auffüllen** besetzt freie Plätze. Alle können selbst **Bereit** drücken. Mit **Alle bereitstellen** und **Runde starten** kann der Host sofort loslegen.
-
-**Automatischer Start** · Sobald der Host im Spielraum sitzt, habt ihr eine Minute Zeit. Nach 30 Sekunden erscheint ein lautloser Countdown. Wer später beitritt, sieht dieselbe Restzeit. Bei Ablauf bestätigt LANcade die anwesenden Spieler und startet mit den gewählten Regeln. Fehlt im Duell ein Gegner, springt ein Bot ein. Bei ungültiger Teamaufteilung oder fehlenden Session-Spielern kann noch eine Korrektur oder Bestätigung nötig sein.
 
 Mit **Pizza für alle** bringt ihr die ganze Lobby nach sechs Bier wieder auf die Beine.
 
@@ -30,14 +34,16 @@ Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, POGO 
 
 ## So startet ihr
 
+**Zweiter Spieler am selben Windows-PC** · Klicke als Host unten auf **Gastfenster**. Wähle im zweiten Fenster einen eigenen Namen oder ein anderes Profil und tritt demselben Spiel bei. Dafür reicht **LAN** oder **LAN + Internet**. Du brauchst keine IP-Adresse einzugeben. Ein weiterer Klick aktiviert das vorhandene Gastfenster. Tastatureingaben gehen an das aktive Fenster. Du kannst den Gast separat schließen. Beim Beenden des Hauptfensters endet die Party für beide.
+
 1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** die Datei mit der Endung `-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
 2. Klicke in der Lobby auf **Einladen**. Gäste im selben privaten Netzwerk scannen den QR-Code mit dem Handy oder öffnen die **Gästeadresse** samt Port im Browser. Du kannst die Adresse unten im LANcade-Fenster per Klick kopieren.
-3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Als Gast spielen**. Du klickst beim gewünschten Spiel auf **Spiel öffnen**, die anderen auf **Beitreten**.
-4. Für einen frühen Start bestätigt ihr einzeln mit **Bereit** oder der Host wählt **Alle bereitstellen**. Jeder kann seine Zusage vor dem Start zurücknehmen. Neue und wiederverbundene Spieler brauchen eine neue Bestätigung. Bots und Zuschauer stimmen nicht ab. Sobald alle bereit sind und die Mindestbesetzung stimmt, kann der Host starten. Sonst greift nach einer Minute der automatische Start.
+3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Als Gast spielen**. Im freien Spiel kann jeder mit **Spiel öffnen** einen Raum leiten. Weitere Spieler wählen **Beitreten** oder **Zuschauen**.
+4. Direkt über dem Startknopf bestätigt ihr einzeln mit **Bereit** oder die Raumleitung wählt **Alle bereitstellen**. Jeder kann seine Zusage vor dem Start zurücknehmen. Neue und wiederverbundene Spieler brauchen eine neue Bestätigung. Bots und Zuschauer stimmen nicht ab. Sobald alle bereit sind und die Mindestbesetzung stimmt, kann die Raumleitung starten.
 
 Mit **DE / EN** im Hauptmenü oder bei der Anmeldung wählst du die Sprache für deine Lobby und die Spiele. Die Wahl bleibt in diesem Browser gespeichert. Andere Geräte können ihre eigene Sprache wählen. Die Texte liegen lokal im Programm.
 
-**Lobby-Chat** · Die Sprechblase öffnet rechts eine Seitenleiste über die volle Fensterhöhe. Links kannst du weiterspielen oder zuschauen. Mit Enter oder dem Sendepfeil schreibst du an die ganze Party. Beim Spielen und Zuschauen klappt **F3** den Chat ein und aus, auch wenn das Spiel die Maus festhält. Zum Schließen kannst du auch den Pfeil oben rechts oder im Eingabefeld Esc nutzen. Auf dem Handy findest du die Sprechblase in der Lobby neben „Einladen“. Bei wenig Platz schiebt der Chat die Ansicht zur Seite. Ein Tipp auf den linken Rand holt sie zurück. Auch später beigetretene Gäste sehen die letzten 50 Nachrichten. Der Host hält sie bis zum Beenden des Servers im Arbeitsspeicher.
+**Lobby-Chat** · Die Sprechblase öffnet rechts eine Seitenleiste über die volle Fensterhöhe. Links kannst du weiterspielen oder zuschauen. Im Reiter **Lobby** schreibst du an die ganze Party. Im Spielraum und während der Runde ist bei jedem Öffnen der Reiter mit dem Spielnamen vorausgewählt. Dort lesen und schreiben nur die Spieler und Zuschauer dieses Raums. Beide Chats haben eigene Entwürfe und Zähler für ungelesene Nachrichten. Enter oder der Sendepfeil sendet an den gewählten Chat. Beim Spielen und Zuschauen klappt **F3** den Chat ein und aus, auch wenn das Spiel die Maus festhält. Zum Schließen kannst du auch den Pfeil oben rechts oder im Eingabefeld Esc nutzen. Auf dem Handy findest du die Sprechblase in der Lobby neben „Einladen“. Bei wenig Platz schiebt der Chat die Ansicht zur Seite. Ein Tipp auf den linken Rand holt sie zurück. Der Server speichert die letzten 50 Nachrichten je Chat im Arbeitsspeicher. Der Raumverlauf endet beim Schließen des Spielraums, der Lobbyverlauf beim Beenden des Servers.
 
 **Ohne Router** könnt ihr auf einem geeigneten Windows-PC ein [Party-WLAN starten](#party-wlan-ohne-router). Scannt zuerst den WLAN-Code für **LANCADE join**, dann den Code für die Lobby.
 
@@ -53,7 +59,7 @@ Mit **Einladen** im Spielraum hast du drei Möglichkeiten.
 
 ### Hosting-Modus und Ping
 
-Klicke als Host neben dem Party-WLAN auf den aktuellen Modus oder öffne **Einladen → Hosting-Modus**. Die Auswahl wird erst mit **Übernehmen** aktiv.
+Öffne als Host **Netzwerk & Hosting**. Unter **Hosting** siehst du den aktiven Modus. Die Auswahl wird erst mit **Übernehmen** aktiv.
 
 Der externe Zugang ist beim Start aus. LANcade beendet ihn fünf Sekunden nach dem letzten Host-Tab.
 
@@ -151,13 +157,15 @@ Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu no
 
 ## In der Party-Lobby
 
-Die Spielkarten sind alphabetisch sortiert. Nach der ersten Eingabe spielt die Lobby Jazz mit E-Piano, Vibrafon, Bass und Schlagzeug. Mit der Notentaste schaltest du nur die Musik um. Dein Browser merkt sich die Einstellung. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
+Im freien Spiel kann pro Spiel ein Raum geöffnet sein. Verschiedene Gruppen können parallel spielen. Wer den Raum öffnet, verwaltet Regeln, Bots und Rundenstart. Verlässt diese Person den Raum, übernimmt die am längsten anwesende verbundene Person mit Spielplatz. Bei einem Verbindungsabbruch wartet LANcade dafür fünf Sekunden. Zuschauer übernehmen nie die Leitung. Ein leerer Raum bleibt eine Minute für die Rückkehr offen. Die Party-Session und Servereinstellungen steuert weiterhin nur der Server-Host.
+
+Die Spielkarten bleiben alphabetisch sortiert. Mint zeigt offene Räume, Gold laufende Runden, Rot volle Räume, Blau den eigenen Raum und Violett Einladungen. Die ersten drei Avatare zeigen Mitspieler, die Raumleitung steht vorne. Auf schmalen Karten öffnet das Auge die Zuschaueransicht. Nach der ersten Eingabe spielt die Lobby Jazz mit E-Piano, Vibrafon, Bass und Schlagzeug. Mit der Notentaste schaltest du nur die Musik um. Dein Browser merkt sich die Einstellung. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
 
 **Zuschauen** funktioniert in allen 21 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
 
 Das Auge oben zeigt die Zuschauerzahl. Tippe darauf, um die Namen und Rollen zu sehen. Zuschauer belegen keinen Platz, erhalten keine Punkte und bleiben beim Neustart im selben Raum Zuschauer. Zum Mitspielen kehrst du in die Lobby zurück und wählst vor dem nächsten Start „Beitreten“. In Throne Wars gilt beim Zuschauen die Kartensicht des Hosts. In Jetoni Wars siehst du die Bahn des Hosts. Private Anfragen und Kreditlisten bleiben ausgeblendet.
 
-Beim Öffnen eines Spiels zeigt die Lobby den Namen des Spielraums an, bis die Spielseite geladen ist und die ersten Spieldaten eintreffen. Nach acht Sekunden kannst du mit „Erneut versuchen“ die Verbindung neu aufbauen. „Zur Lobby“ bringt dich zur Spielkarte oder zum Session-Spielplan zurück. Während einer laufenden Runde erklärt die Rückfrage, was mit deinem Platz passiert. Mit dem × auf der Spielkarte schließt der Host den Raum für alle.
+Beim Öffnen eines Spiels zeigt die Lobby den Namen des Spielraums an, bis die Spielseite geladen ist und die ersten Spieldaten eintreffen. Nach acht Sekunden kannst du mit „Erneut versuchen“ die Verbindung neu aufbauen. „Zur Lobby“ bringt dich zur Spielkarte oder zum Session-Spielplan zurück. Während einer laufenden Runde erklärt die Rückfrage, was mit deinem Platz passiert. Über das × auf der Spielkarte können die Raumleitung und der Server-Host den Raum für alle schließen.
 
 Mit **G** oder **Bier ausgeben** spendierst du allen in der Lobby eine Runde. Jede Runde lässt die Figuren stärker schwanken. Nach sechs Bier robben alle auf dem Bauch und können nicht mehr springen. Nach sechs Sekunden kannst du mit **G** oder **Pizza für alle** eine Runde Pizza spendieren. Alle stehen wieder auf und der Zähler springt auf 0/6. Die Minispiele bleiben davon unberührt.
 
@@ -171,7 +179,7 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 
 1. Der Host wählt „Party-Session“ und fügt 2 bis 32 Runden hinzu. Ein Spiel darf beliebig oft vorkommen. Pfeile ändern die Reihenfolge. „Zur Priowahl“ zeigt den Spielplan auf allen Geräten. Offene Einzelspiele werden nach Rückfrage geschlossen.
 2. Wer mitspielt, klickt seine persönliche Prio-Runde an. Alle dürfen dieselbe wählen. Wenn das Spiel dreimal vorkommt, zählt genau der angeklickte Eintrag doppelt. Bis zum Start lässt sich die Wahl ändern.
-3. „Session starten“ öffnet den ersten Spielraum für alle Angemeldeten. Für einen frühen Start bestätigt ihr einzeln mit **Bereit** oder der Host wählt **Alle bereitstellen** und startet die Runde. Auch hier gilt die Minute bis zum automatischen Start. Während der Runde zeigt das Pokalsymbol den Punktestand.
+3. „Session starten“ öffnet den ersten Spielraum für alle Angemeldeten. Ihr bestätigt einzeln mit **Bereit** oder der Host wählt **Alle bereitstellen** und startet die Runde. Während der Runde zeigt das Pokalsymbol den Punktestand.
 4. Nach dem Ergebnis geht es automatisch in die Lobby. Dort sind die Gesamtpunkte und die einzelnen Rundenergebnisse sichtbar. Der Host öffnet mit „Nächste Runde“ den nächsten Spielraum. Überspringen gibt keine Punkte. Nach dem Finale bleibt die Tabelle bis zur Rückkehr zu den Einzelspielen stehen.
 
 | Platz | Normal | Eigene Prio |
@@ -738,9 +746,9 @@ Bei Verbindungsabbruch pausiert das Spiel für bis zu 15 Sekunden. Wer in dieser
 
 Unter **Fahrer** stehen die acht Fahrer des gewählten Streckenpakets bereit. Mit den Pfeilen unter der Auswahl blätterst du durch je acht Fahrer. Die Pfeiltasten wechseln den Fahrer, Bild auf und Bild ab wechseln die Seite. Mit beiden lokalen Fahrerpaketen sind es 41 Plätze und insgesamt 53 wählbare Darstellungen. Jede Figur kann nur einmal gewählt werden. Varianten wie Koopa, Aqua-Koopa und Parakoopa teilen sich einen Platz. Belegte Fahrer sind grau und tragen die Spielernummer. Ein Bot gibt seinen Fahrer beim Auswählen ab und übernimmt deinen bisherigen Fahrer. Ein **+** markiert Fahrer mit Varianten. Wähle zum Beispiel Yoshi und dann Grün, Rot, Blau oder Gelb. Die Varianten teilen sich ein Fahrprofil. Die Sterne zeigen Tempo, Beschleunigung und Grip. Alle haben eine eigene Vollbildansicht. Die Spielleitung wählt 50, 100, 150 oder 200 cc und eine, drei oder fünf Runden. **Mirror** spiegelt die komplette Strecke inklusive Bots und Streckenkarte. Unter **Items** startet der Host mit dem Profil **SNES**. Es enthält die neun klassischen Gegenstände. Mit **Alle an** kommen 13 Extras dazu. Alle 22 lassen sich einzeln schalten. Bei „Alle aus“ bleiben die Münzen auf der Strecke erhalten.
 
-Im **Schnellrennen** wählt ihr einen Kurs aus Classic oder Horizons. Diese Variante zählt in der Party-Session. Im freien Raum stehen außerdem **Grand Prix** mit fünf Rennen je Cup und **Zeitfahren** für eine Person zur Auswahl. Der Ghost bleibt lokal im Browser. Klasse, Kurs, Mirror, Rundenzahl und Fahrprofil haben getrennte Bestzeiten. Das Zeitfahren enthält keine Münzen oder Items.
+Im **Schnellrennen** wählt ihr einen Kurs aus Classic, Horizons oder Super Circuit. Diese Variante zählt in der Party-Session. Im freien Raum stehen außerdem **Grand Prix** mit vier oder fünf Rennen je Cup und **Zeitfahren** für eine Person zur Auswahl. Der Ghost bleibt lokal im Browser. Klasse, Kurs, Mirror, Rundenzahl und Fahrprofil haben getrennte Bestzeiten. Das Zeitfahren enthält keine Münzen oder Items.
 
-**Classic** und **Horizons** sind bereits enthalten. Wähle im freien Spiel zuerst Schnellrennen, Grand Prix, Zeitfahren oder Arena und öffne dann die Kursauswahl. Oben wechselst du zwischen den verfügbaren Paketen. Jedes der beiden Pakete hat vier Cups mit jeweils fünf Rennstrecken und vier Arenen. In der Arena zählt, wer in 90 Sekunden die meisten Treffer erzielt. Die frei wählbare Rundenzahl gilt dort nicht.
+**Classic**, **Horizons** und **Super Circuit** sind bereits enthalten. Wähle im freien Spiel zuerst Schnellrennen, Grand Prix, Zeitfahren oder Arena und öffne dann die Kursauswahl. Oben wechselst du zwischen den verfügbaren Paketen. Classic und Horizons haben jeweils vier Cups mit je fünf Rennstrecken. Super Circuit enthält zehn Cups mit je vier Rennstrecken. Jedes Paket bietet vier Arenen. In der Arena zählt, wer in 90 Sekunden die meisten Treffer erzielt. Die frei wählbare Rundenzahl gilt dort nicht.
 
 Für **eigene Pakete** kannst du neben der EXE einen Ordner `kart95-packs` anlegen. Er ersetzt beim nächsten Start die integrierte Auswahl. Die Gäste erhalten die Kursdaten, Grafiken und Audiodateien vom Host. Classic und Horizons spielen ihre eigene Menü-, Renn- und Ergebnismusik. Über **Ton** schaltest du Musik und Geräusche auf deinem Gerät um. Verwende nur Inhalte, die du mit allen Gästen teilen darfst. Die [Formatbeschreibung](docs/Kartkrawall-95.md#lokale-streckenpakete) erläutert den Aufbau einer `.kart95`-Datei.
 
@@ -930,7 +938,7 @@ Mit „Bahn nach links/rechts“ wechselst du beim Halten mehrfach die Bahn. „
 
 Mit der Standardbelegung wählt A im Shop zuerst den Artikel und bestätigt danach den Empfänger. Mit LB/RB und RT könnt ihr währenddessen weiterspielen.
 
-„Spiel öffnen“ führt direkt in die Jetoni-Lobby. Dort kannst du Bots hinzufügen. Über das Zahnrad stellt der Host die Spielzeit und 1 bis 50 Start-Jetonis ein oder wählt im Einzelspiel „Training mit Bots“ gegen drei Bots. Gäste können über die Spielkarte oder über den Einladungslink mit ?spiel=jetoni beitreten. Der erste Gast beendet ein laufendes Training und öffnet die Jetoni-Lobby. Alle Beteiligten verwenden ihr LANcade-Profil.
+„Spiel öffnen“ führt direkt in die Jetoni-Lobby. Dort kannst du Bots hinzufügen. Im Spielmenü stellt der Host die Spielzeit und 1 bis 50 Start-Jetonis ein oder wählt im Einzelspiel „Training mit Bots“ gegen drei Bots. Gäste können über die Spielkarte oder über den Einladungslink mit ?spiel=jetoni beitreten. Der erste Gast beendet ein laufendes Training und öffnet die Jetoni-Lobby. Alle Beteiligten verwenden ihr LANcade-Profil.
 
 Die Aufholhilfe ist standardmäßig aktiv. Der Host kann sie vor dem Rundenstart abschalten. Ab 10 Jetonis Rückstand auf die Spitze wird jeder dritte gültige Einsatz erstattet, ab 20 jeder zweite. Die Hilfe gilt auch für Auto. Die Anzeige unter dem Guthaben zählt die Einwürfe bis zur nächsten Erstattung. Die Berechnung berücksichtigt offene Kredite. Geschenke allein lösen keine Hilfe aus. Im Training bleibt die Hilfe aus.
 
@@ -942,7 +950,7 @@ Die Jetoni-Lobby hält bei einem Verbindungsabbruch einen Platz 30 Sekunden frei
 
 ## Party-WLAN ohne Router
 
-1. LANcade.exe normal starten und am Host „Party-WLAN starten“ wählen. Für den temporären Filter benötigt allein der Windows-Helfer PartyWifi.exe Administratorrechte. Die Windows-Abfrage erscheint erst beim bewussten Start. Die EXE ist lokal gebaut und nicht signiert.
+1. LANcade.exe normal starten und am Host „Netzwerk & Hosting“ → „WLAN-Hotspot starten“ wählen. Für den temporären Filter benötigt allein der Windows-Helfer PartyWifi.exe Administratorrechte. Die Windows-Abfrage erscheint erst beim bewussten Start. Die EXE ist lokal gebaut und nicht signiert.
 2. Der erste Code verbindet das Telefon mit dem neuen WLAN. Bei „Kein Internet“ verbunden bleiben. Der zweite öffnet die Lobby oder das aktuelle Spiel. Im laufenden WLAN genügt der zweite Code. Kamera-Apps verarbeiten WLAN-Daten und Weblinks getrennt.
 3. „WLAN zurücksetzen“ trennt die Gäste. Beim letzten Host-Tab wartet der Server nach dem Trennen der Verbindung fünf Sekunden auf ein mögliches Neuladen. Das Schließen des LANcade-Fensters beendet auch den Helfer über das geschlossene Steuerrohr. Bei einer hängenden Browserverbindung kann das Erkennen des Abbruchs länger dauern. Das Schließen des QR-Fensters und der Wechsel zwischen Lobby und Spielen lassen das WLAN aktiv.
 
@@ -1059,14 +1067,14 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node tests/start-menus.cjs .\runtime\LANcade.exe
     node --test tests/kart95.test.mjs
     node tests/kart95-browser.cjs .\runtime\LANcade.exe
+    node tests/room-menu.cjs
     node tests/game-launchers.cjs .\runtime\LANcade.exe
     node tests/invitations.cjs .\runtime\LANcade.exe
     node tests/jetoni-browser.cjs .\LANcade.exe
     node tests/wifi-browser.cjs
 
     node tests/room-ready-browser.cjs
-    node tests/room-options-browser.cjs
-    node tests/auto-start-browser.cjs
+    node tests/manual-start-browser.cjs
 
 Der Test `game-launchers.cjs` prüft alle 21 Startbildschirme in fünf Fenstergrößen. `start-menus.cjs` prüft zusätzlich Schrift und Farben von elf Spielen. `invitations.cjs` prüft Einladungen im Browser. Ist `LANCADE_TEST_OPENSSL` auf die OpenSSL-EXE oder `LANCADE_TEST_PWSH` auf PowerShell 7 gesetzt, testet das Skript auch HTTPS und WebSockets mit einem temporären Zertifikat und einem lokalen Testproxy. `guest-boundary.test.mjs` testet die Gastrechte im Quellbetrieb oder mit einer per `LANCADE_TEST_EXE` ausgewählten EXE.
 

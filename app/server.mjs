@@ -424,7 +424,10 @@ function leave(u,id,tab){
   if(s){room?.audience.delete(s);s.close(4004,'Lobby')}
   if(owner.watch)return;
   room?.left.add(u.id);
-  room?.leave?.(identity(u));
+  const previous=room?.leaderId;
+  room?.depart(u);
+  // A transfer already released the outgoing seat after changing its role.
+  if(previous!==u.id||room?.leaderId===u.id)room?.leave?.({...identity(u),host:room.leaderId===u.id});
 }
 let series=null;
 function seriesPlayers(){
@@ -445,9 +448,46 @@ function settleRound(){
   closeRoom(game);
   refresh();
 }
-function openRoom(game,owner=null){
+function openRoom(game,owner=null,leader=boss){
   let room,single,prepared,pending=false;
-  const readiness=createReadiness(game,!!owner);
+  // Games read host.id at command time. Never modify a session's server privileges.
+  const host={...identity(leader),host:true};
+  const readiness=createReadiness(game,!!owner,u=>u===leader);
+  const members=new Set();
+  let handover,expiry,vacant=false;
+  function elect(){
+    if(owner||!current())return;
+    const status=room.status();
+    const next=[...members].find(u=>u.playing.get(game)?.readyState===1&&
+      (status.playerIds?.includes(u.id)||status.portraitKeys?.includes(u.portraitKey)));
+    if(!next){
+      vacant=true;
+      expiry??=setTimeout(()=>{if(current()&&vacant){closeRoom(game);refresh()}},60000).unref();
+      return;
+    }
+    clearTimeout(expiry);expiry=null;vacant=false;
+    if(next===leader)return;
+    const old=leader;
+    leader=next;
+    Object.assign(host,identity(next),{host:true});
+    room.leaderId=leader.id;
+    room.leaderChanged?.();
+    if(!members.has(old))room.leave?.({...identity(old),host:false});
+    refresh();
+  }
+  function depart(u,grace=false){
+    members.delete(u);
+    if(owner||leader!==u)return;
+    clearTimeout(handover);
+    if(grace)handover=setTimeout(elect,5000).unref();
+    else elect();
+  }
+  function joined(u){
+    members.add(u);
+    if(u===leader){
+      clearTimeout(handover);clearTimeout(expiry);expiry=null;vacant=false;
+    }else if(vacant)elect();
+  }
   // Read-only connections stay outside every game's player list and scoring.
   const audience=new Map();
   function broadcastView(data){
@@ -463,16 +503,16 @@ function openRoom(game,owner=null){
   // Recheck after the missing-player dialog and dashboard round-trip. A new
   // arrival or a withdrawn vote must not slip through an old start request.
   function checkReady(ws,key){
-    if(!current()||boss.playing.get(game)!==ws||ws.readyState!==1)return;
+    if(!current()||leader.playing.get(game)!==ws||ws.readyState!==1)return;
     const ready=readiness.snapshot(room.status(),sessions.values());
     if(!ready)return;
     if(ready.all&&(!key||key===ready.key))return ready;
     const message=ready.all?'Die Besetzung hat sich geändert. Starte noch einmal.':
       'Noch nicht bereit: '+ready.players.filter(p=>!p.ready).map(p=>p.name).join(', ');
-    for(const tab of boss.party)if(tab.protocol===ws.protocol)send(tab,{type:'error',message});
+    for(const tab of leader.party)if(tab.protocol===ws.protocol)send(tab,{type:'error',message});
   }
   room=games.get(game)({
-    host:identity(boss),session:!!owner,onChange:()=>refresh(),broadcastView,
+    host,session:!!owner,onChange:()=>{if(vacant)elect();refresh()},broadcastView,
     beforePractice:(ws,start)=>{if(checkReady(ws))start()},
     beforeStart:(ws,start)=>{
       const ready=checkReady(ws);
@@ -541,13 +581,14 @@ function openRoom(game,owner=null){
       if(!current())return;
       if(series&&series===owner)settleRound();
       else {closeRoom(game);refresh()}
-      if(message)for(const peer of boss.party)send(peer,{type:'error',message});
+      if(message)for(const peer of leader.party)send(peer,{type:'error',message});
     }
   });
-  Object.assign(room,{left,disconnected,audience,readiness});
+  Object.assign(room,{left,disconnected,audience,readiness,leaderId:leader.id,depart,joined,chat:[]});
   const close=room.close.bind(room);
-  room.close=()=>{single?.abort();close()};
+  room.close=()=>{clearTimeout(handover);clearTimeout(expiry);single?.abort();close()};
   rooms.set(game,room);
+  if(!owner)handover=setTimeout(elect,15000).unref();
 }
 function manageSeries(u,msg,prepared){
   if(msg.action==='create'){
@@ -603,11 +644,11 @@ function roomStatus(room){
   const status=room.status();
   const ready=room.readiness.snapshot(status,sessions.values());
   const watchOnly=rosterLocked(status)||status.count>=status.max&&!status.replaceable;
-  return {...status,ready,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())]};
+  return {...status,leaderId:room.leaderId,ready,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())]};
 }
 function asViewer(room,u,requested){
   const status=roomStatus(room);
-  const own=u.host||status.playerIds?.includes(u.id)||status.portraitKeys?.includes(u.portraitKey);
+  const own=u.id===room.leaderId||status.playerIds?.includes(u.id)||status.portraitKeys?.includes(u.portraitKey);
   // A reserved session seat only grants entry before the round starts.
   // After that, reconnect players on the roster and let late arrivals watch.
   return !own&&(requested||(series?rosterLocked(status):status.watchOnly));
@@ -623,7 +664,12 @@ function snapshot(){
   }
   const active={};
   for(const [k,g] of rooms)active[k]=roomStatus(g);
-  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,hostingMode,externalHost,proxy:proxyStatus(),wifiGuests,version,offlineCheck};
+  // The hotspot takes over the QR code, but the host can still invite LAN players.
+  const homeOrigin=wifiAddress
+    ? (origins.find(o=>o.url===beforeWifi&&o.url!==wifiAddress)||
+       origins.find(o=>o.url!==wifiAddress&&o.rank<3))?.url||''
+    : chosen;
+  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,homeOrigin,hostingMode,externalHost,proxy:proxyStatus(),wifiGuests,version,offlineCheck};
 }
 // The lobby shares its existing connection. Keep motion separate from the
 // party snapshot so a punch never refreshes the QR code or the game cards.
@@ -651,8 +697,7 @@ function refresh(force=false) {
   last=json;
   // Stamp only outgoing changes so clients can draw the countdown locally,
   // without a stream of full lobby snapshots or synchronized device clocks.
-  state.serverNow=performance.now();
-  const guestState={type:'state',serverNow:state.serverNow,users:state.users,active:state.active,series:state.series,origins:[],chosen:'',hostingMode,externalHost,version};
+  const guestState={type:'state',users:state.users,active:state.active,series:state.series,origins:[],chosen:'',hostingMode,externalHost,version};
   brawl.sync(state.users);
   const pending={type:'state',users:[],active:{},series:null,origins:[],chosen:'',externalHost:'',version};
   for(const u of sessions.values())for(const ws of u.party)send(ws,u===boss?state:!u.name?pending:guestState);
@@ -681,23 +726,36 @@ let chatId=0;
 function welcomeChat(ws,u){
   if(!u.name||ws.chatReady)return;
   ws.chatReady=true;
-  send(ws,{type:'chatHistory',messages:u.scope?chatHistory.filter(m=>m.id>u.scope.after):chatHistory});
+  sendHistory(ws,u,chatHistory);
+  for(const game of u.playing.keys())if(inRoom(ws,u,game))sendHistory(ws,u,rooms.get(game).chat,game);
 }
-function postChat(ws,u,value){
+function inRoom(ws,u,game){
+  const socket=u.playing.get(game);
+  return rooms.has(game)&&socket?.readyState===1&&socket.protocol===ws.protocol;
+}
+function sendHistory(ws,u,history,game){
+  send(ws,{type:'chatHistory',game,messages:u.scope?history.filter(m=>m.id>u.scope.after):history});
+}
+function postChat(ws,u,value,game){
+  if(!u.name)return;
+  if(game!==undefined&&!inRoom(ws,u,game)){
+    return send(ws,{type:'chatError',game,message:'Du bist nicht in diesem Spielraum.'});
+  }
+  const history=game===undefined?chatHistory:rooms.get(game).chat;
   if(typeof value!=='string')return;
   const text=value.replace(/[\x00-\x1f\x7f-\x9f\s]+/g,' ').trim();
   if(!text)return;
-  if(text.length>240)return send(ws,{type:'chatError',message:'Maximal 240 Zeichen pro Nachricht.'});
+  if(text.length>240)return send(ws,{type:'chatError',game,message:'Maximal 240 Zeichen pro Nachricht.'});
   const now=Date.now();
   u.chatTimes=(u.chatTimes||[]).filter(t=>now-t<3000);
-  if(u.chatTimes.length>=4)return send(ws,{type:'chatError',message:'Bitte kurz warten und erneut senden.',text});
+  if(u.chatTimes.length>=4)return send(ws,{type:'chatError',game,message:'Bitte kurz warten und erneut senden.',text});
   u.chatTimes.push(now);
   const {id,name,avatar,profileColor}=identity(u);
   const entry={id:++chatId,author:{id,name,avatar,profileColor},time:now,text};
-  chatHistory.push(entry);
-  if(chatHistory.length>50)chatHistory.shift();
+  history.push(entry);
+  if(history.length>50)history.shift();
   for(const user of sessions.values())if(user.name){
-    for(const peer of user.party)send(peer,{type:'chat',entry});
+    for(const peer of user.party)if(game===undefined||inRoom(peer,user,game))send(peer,{type:'chat',game,entry});
   }
 }
 function lobby(ws,u){
@@ -794,7 +852,7 @@ function lobby(ws,u){
       publishIdentity(u);return;
     }
     if(!u.name)return error('Gib zuerst deinen Namen ein.');
-    if(type==='chat')return postChat(ws,u,msg.text);
+    if(type==='chat')return postChat(ws,u,msg.text,msg.game);
     if(type==='series'){
       if(msg.action==='confirmStart'&&u.host&&series?.phase==='playing'&&series.key===msg.key){
         rooms.get(series.game)?.confirmStart?.(ws,msg.request);
@@ -830,7 +888,7 @@ function lobby(ws,u){
     if(type==='external' && u===boss)return configureHosting(ws,msg);
     if(!games.has(game))return;
     if(type==='ready'||type==='readyAll'){
-      if(type==='readyAll'&&u!==boss)return;
+      if(type==='readyAll'&&u.id!==rooms.get(game)?.leaderId)return;
       const room=rooms.get(game);
       if(room?.readiness.snapshot(room.status(),sessions.values())&&room.readiness.vote(u,ws,msg))refresh();
       return;
@@ -861,14 +919,14 @@ function lobby(ws,u){
       return deny('Hier läuft eine Party-Session. Öffne den Spielplan in der Lobby.');
     if(type==='open'){
       if(!rooms.has(game)){
-        if(!u.host||msg.invite||msg.watch)return deny('Dieses Spiel ist geschlossen.');
-        try{openRoom(game)}
+        if(!u.name||msg.invite||msg.watch)return deny('Dieses Spiel ist geschlossen.');
+        try{openRoom(game,null,u)}
         catch{return deny('Dieses Spiel konnte nicht geöffnet werden. Prüfe, ob die EXE vollständig ist.')}
       }
       const watch=asViewer(rooms.get(game),u,msg.watch===true&&(!series||!series.hasSeat(u.id)));
       refresh();send(ws,{type:'enter',game,request,watch});return;
     }
-    if(type==='close'&&u.host){closeRoom(game);refresh()}
+    if(type==='close'&&(u.host||u.id===rooms.get(game)?.leaderId)){closeRoom(game);refresh()}
   });
 }
 server.on('upgrade',(req,socket,head)=>{
@@ -913,18 +971,19 @@ server.on('upgrade',(req,socket,head)=>{
       room.disconnected.delete(u.id);
     }
     u.playing.set(id,ws);
+    for(const tab of u.party)if(inRoom(tab,u,id))sendHistory(tab,u,room.chat,id);
     for(const tab of u.party)missedFrames.delete(tab);
     ws.on('close',()=>{
       room.audience.delete(ws);
       if(u.playing.get(id)===ws){
         u.playing.delete(id);
-        if(!watch)room.disconnected.add(u.id);
+        if(!watch){room.disconnected.add(u.id);room.depart(u,true)}
       }
       u.seen=Date.now();
       if(rooms.get(id)===room)refresh();
     });
     if(watch)room.watch(ws,identity(u));
-    else room.connect(ws,identity(u));
+    else {room.connect(ws,{...identity(u),host:room.leaderId===u.id});room.joined(u)}
     refresh();
   });
 });

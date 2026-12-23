@@ -1,7 +1,16 @@
-import {crushPose,lightningSize,scatteredCoins,lostCoinPose,rescuePose,behind,classicOrder,booHidden,stolenIcon,explosion,colors,pickups,wrap,orbit,turboColors,guestStart,guestRow,kirby,catalogStart,catalogRow,catalogCell} from './track.js'
+import {pixelText} from './pixel-type.js'
+import {shadow,spray,shellPose,prizeCoins,explosionFrame,panorama} from './race-art.js'
+import {tyreSurface,tyreSlip,crushPose,lightningSize,scatteredCoins,lostCoinPose,rescuePose,behind,classicOrder,booHidden,stolenIcon,explosion,pickups,wrap,orbit} from './track-core.js'
+import {layeredSky,scenery} from './scenery.js'
+import {raceEffects,paintParticle,sparkleCoin,smoke,kartFloor,kartAura,driftProgress,protectionAlpha,suspension,pointLights} from './race-effects.js'
+import {terrainMask,surfacePixel} from './scene3d.js'
+import {colors,turboColors,teamColors} from './item-catalog.js'
+import {guestStart,guestRow,kirby,catalogStart,catalogRow,catalogCell} from './drivers.js'
 import {startSignal,finishFlag,finishTiles,duelTiles,victoryPose} from './guide.js'
-import {cameraPose,scanline,floorPoint} from './camera.js'
-import {icon} from './icons.js'
+import {cameraPose} from './camera.js'
+import {terrain,screenPoint,wallTop,softwareBorders} from './scene3d.js'
+import {icon,itemBadge} from './icons.js'
+import {atmosphere} from './weather.js'
 import {recoveryAnimation,rescueSprites} from './rescue.js'
 
 function canvas(w,h){
@@ -63,7 +72,7 @@ export function drawGuest(c,id,skin,frame,x,y,size){
   c.drawImage(guests,frame*32,guestRow(id,skin)*32,32,32,x,y,size,size)
 }
 export function preloadArt(track){
-  if(track.ground)for(const url of [track.ground,track.background,track.hudArt,track.crushArt,track.stolenArt,track.drivers,track.turns,track.sprites,track.lakitu,track.lightArt,track.matchArt,track.rivalArt,track.projectileArt,track.blockArt,track.fishArt,track.lavaArt,track.warningArt,track.finishArt,track.victoryArt,track.wheelArt,track.timeFont,track.duelFont,track.panelArt])if(url)artImage(url)
+  if(track.ground)for(const url of [track.ground,track.background,track.propArt,track.hudArt,track.crushArt,track.stolenArt,track.drivers,track.turns,track.sprites,track.pipeArt,track.lakitu,track.lightArt,track.matchArt,track.rivalArt,track.projectileArt,track.blockArt,track.fishArt,track.lavaArt,track.warningArt,track.finishArt,track.victoryArt,track.wheelArt,track.timeFont,track.duelFont,track.panelArt])if(url)artImage(url)
 }
 // The ROM inventory tiles include a black backdrop and a bottom rule.
 // Cache transparent copies for use on the road, retaining a one-pixel outline.
@@ -106,6 +115,28 @@ export function itemSprite(c,road,id,x,y,size){
     c.drawImage(worldItems(sheet),index*16,0,16,16,x,y,size,size)
   }else c.drawImage(icon(id,false),x,y,size,size)
 }
+// OBJ page 2, tiles $00, $02, $04 captured during a road drift on
+// Mario Circuit 1. Only palette entries 0, 5, 6 and 7 occur in the tiles.
+const smokeSheets=[]
+function slipSprites(dirt){
+  const key=Number(dirt)
+  if(!smokeSheets[key]){
+    const ctx=canvas(48,16)
+    const colors=dirt?['','#d6bd8c','#8c7931','#ad9c52']:['','#fff','#7b797b','#cecfce']
+    const tiles=['AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAADcAAAAMAAAAHANAABcNQAAXDUAAHw/AAD8PwAA8A8AAAAAAA==',
+      'AAAAAAAAAAAAAAAAAAAAAAgAAAAuAAAACAAAAAC+AgCA/wsA4P8rAOD/LwCg/y8AoOovAKCqKgCAqgoAAKoAAA==',
+      'oAAAAPgCAAD4AgoAoKCvAAD6/wKA//8LgP//C+D//y/gq/8v4KrqL6CqqiqAqqoKgKqqCgCqqgIAoCoAAAAAAA==']
+    for(const [i,tile] of tiles.entries()){
+      const data=atob(tile)
+      for(let j=0;j<256;j++){
+        const color=colors[(data.charCodeAt(j>>2)>>(j%4*2))&3]
+        if(color)box(ctx,i*16+j%16,j>>4,1,1,color)
+      }
+    }
+    smokeSheets[key]=ctx.canvas
+  }
+  return smokeSheets[key]
+}
 function oval(c,x,y,w,h,color){
   c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill()
 }
@@ -138,35 +169,41 @@ function panelPainter(road,levels,enabled){
   const atlas=canvas(256,32)
   atlas.imageSmoothingEnabled=false
   if(road.mirror){atlas.translate(0,32);atlas.scale(1,-1)}
-  atlas.drawImage(source,0,0,128,32)
+  atlas.drawImage(source,0,0,art.grid?256:128,32)
   // Use matching road tiles for the active half, including each pack's palette.
   const floor=artImage(art.ground)
   const seen=new Set()
   for(const [i,[x,y]] of cells.entries()){
     const style=art.panelStyles[i]
+    if(art.grid)break
     if(seen.has(style))continue
     atlas.drawImage(floor,(x-1)*8,(y-1)*8,16,16,128+32*style,0,32,32)
     seen.add(style)
   }
+  const span=32/(art.resolution??1)
   let image=atlas.canvas
   const strips=levels.map((_,level)=>{
-    if(level){
-      const scaled=canvas(256>>level,32>>level)
+    if(level||span!==32){
+      const scaled=canvas((span*8)>>level,span>>level)
+      if(!level)scaled.imageSmoothingEnabled=false
       scaled.drawImage(image,0,0,scaled.canvas.width,scaled.canvas.height)
       image=scaled.canvas
     }
     return new Uint32Array(image.getContext('2d').getImageData(0,0,image.width,image.height).data.buffer)
   })
-  let last='1'.repeat(cells.length)
-  return available=>{
+  // GBA floors are bare, including when items are disabled.
+  let last=art.grid?'':'1'.repeat(cells.length)
+  return (available,dirty)=>{
     const current=enabled?available.slice(0,cells.length):''
     if(last===current)return
     for(let i=0;i<cells.length;i++){
       if(current[i]===last[i])continue
       const [x,y]=cells[i],style=art.panelStyles[i]+(current[i]==='1'?4:0)
+      const left=x*16-span/2,top=(road.mirror?128-y:y)*16-span/2
+      dirty.push([left,top,span])
       for(let level=0;level<levels.length;level++){
-        const size=32>>level,stride=2048>>level,src=strips[level]
-        const to=((road.mirror?127-y:y-1)*stride+x-1)*(16>>level)
+        const size=span>>level,stride=2048>>level,src=strips[level]
+        const to=(top>>level)*stride+(left>>level)
         for(let j=0;j<size;j++){
           const from=(j*8+style)*size
           levels[level].set(src.subarray(from,from+size),to+j*stride)
@@ -198,42 +235,29 @@ function sign(c,type,tick){
   }
 }
 
-// Keep the pack image immutable across races. Patch a private copy only
-// after the first change, before the minimap is scaled or mirrored.
-const mapFloors=new WeakMap()
-function mapFloor(road,img){
-  const {art,broken,blockStages,panelState}=road
-  let cache=mapFloors.get(road)
-  if(!cache){
-    if(!broken.length&&!panelState?.includes('0'))return img
-    const ctx=canvas(img.naturalWidth,img.naturalHeight)
-    ctx.drawImage(img,0,0)
-    cache={ctx,stages:[],panels:art.drops.filter(d=>d[2])}
-    mapFloors.set(road,cache)
-  }
-  const {ctx,stages,panels}=cache
-  if(broken.length&&art.blockArt){
-    const tiles=artImage(art.blockArt)
-    if(tiles.naturalWidth)for(let i=0;i<broken.length;i++){
-      const index=broken[i],stage=blockStages[i]
-      if(stages[i]===stage)continue
-      ctx.drawImage(tiles,(stage-1)*8,0,8,8,(index&127)*8,(index>>7)*8,8,8)
-      stages[i]=stage
+const layouts=new WeakMap()
+function schematic(road){
+  if(layouts.has(road))return layouts.get(road)
+  const c=canvas(128,128)
+  c.fillStyle='#fff'
+  if(road.arena){
+    for(let i=0;i<128;i++)for(let j=0;j<128;j++){
+      const t=road.arenaLayout[(road.mirror?127-i:i)*128+j]
+      if(t<32||t>=64&&t<128)c.fillRect(j,i,1,1)
     }
-  }
-  if(panelState!==cache.panelState&&art.panelArt){
-    const used=artImage(art.panelArt)
-    if(used.naturalWidth){
-      for(const [i,[col,row]] of panels.entries()){
-        if(panelState[i]===(cache.panelState?.[i]??'1'))continue
-        const x=(col-1)*8,y=(row-1)*8
-        if(panelState[i]==='1')ctx.drawImage(img,x,y,16,16,x,y,16,16)
-        else ctx.drawImage(used,art.panelStyles[i]*16,0,16,16,x,y,16,16)
+  }else{
+    for(let i=0;i<road.nodes.length;i++){
+      const a=road.nodes[i],b=road.nodes[(i+1)%road.nodes.length]
+      const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/1.6))
+      for(let j=0;j<n;j++){
+        const x=64+Math.floor((a.x+(b.x-a.x)*j/n)/road.mapUnit)
+        const y=64+Math.floor((a.y+(b.y-a.y)*j/n)/road.mapUnit)
+        c.fillRect(x-1,y-1,3,3)
       }
-      cache.panelState=panelState
     }
   }
-  return ctx.canvas
+  layouts.set(road,c.canvas)
+  return c.canvas
 }
 
 // 16-pixel balloon reconstructed from the two unobstructed sides of the
@@ -263,34 +287,56 @@ function balloonTile(horizons,port){
   return tile
 }
 
-export function mapView(c,road,players=[],focus){
+let splat
+function inkStamp(){
+  if(splat)return splat
+  const c=canvas(32,32)
+  function blob(x,y,r){
+    for(let i=-r;i<=r;i++){
+      const a=Math.round(Math.sqrt(r*r-i*i))
+      box(c,x-a,y+i,2*a+1,1,'#0b0920')
+    }
+  }
+  blob(16,16,10)
+  for(const [x,y,r] of [[9,11,5],[20,10,5],[22,20,5],[10,20,5],[15,24,3],[15,28,1],
+    [4,5,2],[8,3,1],[29,7,2],[27,11,1],[3,18,2],[5,26,1],[26,27,2],[19,2,1],[29,17,1]])blob(x,y,r)
+  for(const [x,y,l] of [[7,9,3],[9,8,4],[12,7,2],[5,13,2],[19,7,3],[8,11,1],[3,4,2],[28,6,2]])
+    box(c,x,y,l,1,'#39305a')
+  return splat=c.canvas
+}
+
+export function mapView(c,road,players=[],focus,teams=false){
   c.canvas.pendingRoad=road
   c.clearRect(0,0,c.canvas.width,c.canvas.height)
-  c.save();c.scale(c.canvas.width/350,c.canvas.height/270)
-  c.translate(175,135);c.scale(.62,.62)
-  const img=artImage(road.art.ground)
-  if(img.naturalWidth){
-    c.save();c.scale(1,road.mirror?-1:1)
-    c.drawImage(mapFloor(road,img),-204.8,-204.8,409.6,409.6)
-    c.restore()
-  }else if(!players.length){
-    img.addEventListener('load',()=>{if(c.canvas.pendingRoad===road)mapView(c,road)},{once:true})
-  }
-  if(!road.arena){
-    const start=road.nodes[0]
-    c.save();c.translate(start.x,start.y);c.rotate(start.dir)
-    box(c,-2,-10,5,20,'#ff5e39')
-    c.restore()
-  }
+  c.save();c.imageSmoothingEnabled=false
+  c.translate(c.canvas.width/2,c.canvas.height/2)
+  const scale=Math.min(c.canvas.width,c.canvas.height)/135
+  c.scale(scale,scale)
+  c.drawImage(schematic(road),-64,-64)
   for(const p of [...players.filter(p=>p!==focus),focus]){
-    if(!p||p.dnf||p.balloons===0||p!==focus&&booHidden(p))continue
-    const radius=p===focus?13:8
-    oval(c,p.x,p.y,radius+4,radius+4,p===focus?'#fff':'#151835')
-    oval(c,p.x,p.y,radius,radius,colors[p.n-1])
-    if(p===focus){
-      c.save();c.translate(p.x,p.y);c.rotate(p.dir)
-      c.beginPath();c.moveTo(10,0);c.lineTo(-6,-7);c.lineTo(-6,7);c.fillStyle='#10142a';c.fill();c.restore()
+    if(!p||p.eliminated||p.dnf||p.balloons===0||p!==focus&&booHidden(p))continue
+    const x=Math.round(p.x/road.mapUnit),y=Math.round(p.y/road.mapUnit)
+    const face=road.art.hudArt&&artImage(road.art.hudArt)
+    const me=p===focus
+    c.save();c.translate(x,y);c.scale(me?.75:.5,me?.75:.5)
+    if(me){
+      const dx=Math.cos(p.dir),dy=Math.sin(p.dir)
+      for(let i=8;i<14;i++)box(c,Math.round(dx*i)-1,Math.round(dy*i)-1,3,3,'#ffec35')
     }
+    const ring=teams&&p.team?teamColors[p.team]:me?'#ffec35':'#10142a'
+    if(teams&&p.team)for(let i=-11;i<=11;i++){
+      const n=Math.floor(Math.sqrt(130-i*i))
+      box(c,-n,i,n*2+1,1,me&&Math.abs(i)>9?'#ffec35':ring)
+    }
+    for(let i=-9;i<=9;i++){
+      const n=Math.floor(Math.sqrt(90-i*i))
+      box(c,-n,i,n*2+1,1,ring)
+      if(Math.abs(i)<8)box(c,1-n,i,n*2-1,1,'#12233b')
+    }
+    if(hasDriverArt(p.driver,p.skin))drawGuest(c,p.driver,p.skin,10,-8,-8,16)
+    else if(face?.naturalWidth&&p.driver<8)c.drawImage(face,256+16*p.driver,0,16,16,-8,-8,16,16)
+    else pixelText(c,String(p.n),-3,-3,colors[p.n-1]||'#fff')
+    c.restore()
   }
   c.restore()
 }
@@ -308,12 +354,13 @@ function blockPainter(road,levels,edgeX,edgeY){
     atlas.drawImage(art,0,0,size*4,size)
     return new Uint32Array(atlas.getImageData(0,0,size*4,size).data.buffer)
   })
-  return ()=>{
+  return dirty=>{
     for(const [i,index] of road.broken.entries()){
       const stage=road.blockStages[i]
       if(painted[i]===stage)continue
       painted[i]=stage
       const x=index&127,y=road.mirror?127-(index>>7):index>>7
+      dirty.push([x*16,y*16,16])
       for(const [level,tex] of levels.entries()){
         const size=16>>level,stride=2048>>level,src=strips[level]
         for(let j=0;j<size;j++){
@@ -355,11 +402,31 @@ function starStrips(image){
   }
 }
 
+// Software plane equivalent of the terrain shader, in world coordinates.
+const fade=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
+function nightPixel(rgb,x,y,lamps,night){
+  let light=0
+  for(let i=0;i<lamps.length;i+=4){
+    const dx=x-lamps[i],dy=y-lamps[i+1],cos=lamps[i+2],sin=lamps[i+3]
+    const d=dx*cos+dy*sin
+    if(d<=.3||d>=52)continue
+    const side=Math.abs(dy*cos-dx*sin)/(1.35+d*.38)
+    light=Math.max(light,fade((1-side)/.58)*fade((d-.3)/1.7)*fade((52-d)/42))
+  }
+  const r=rgb&255,g=rgb>>8&255,b=rgb>>16&255
+  const gray=(.2126*r+.7152*g+.0722*b)*.48
+  const lit=night*light,dark=night-lit
+  return 0xff000000|Math.min(255,r*(1-night)+dark*.38*(gray+.52*r)+lit*(r*1.45+33))|
+    Math.min(255,g*(1-night)+dark*.54*(gray+.52*g)+lit*(g*1.35+28))<<8|
+    Math.min(255,b*(1-night)+dark*.90*(gray+.52*b)+lit*(b*1.08+13))<<16
+}
 export function view(el,road,enabled){
   const c=el.getContext('2d',{alpha:false})
   const edge=road.art.edgeTile||0
   const edgeX=(edge%128)*16,edgeY=(road.mirror?127-(edge>>7):edge>>7)*16
   const pending=road.art?[road.art.ground,road.art.background].map(artImage):[]
+  const props=road.art.propArt&&artImage(road.art.propArt)
+  if(props)pending.push(props)
   const drivers=road.art?.drivers?artImage(road.art.drivers):null
   const turns=road.art?.turns?artImage(road.art.turns):null
   const starStrip=starStrips(road.art?.starArt&&artImage(road.art.starArt))
@@ -368,9 +435,13 @@ export function view(el,road,enabled){
   let ground,sky,paintPanels,paintBlocks
   const lights=road.art.lightArt&&artImage(road.art.lightArt)
   const lakitu=road.art.lakitu&&artImage(road.art.lakitu)
-  const objects=road.arena||road.art.start?[]:[{...road.at(0),type:'gate'}],drops=pickups(road,enabled)
+  const objects=road.arena||road.art.start||road.art.grid?[]:[{...road.at(0),type:'gate'}],drops=pickups(road,enabled)
   const sheet=road.art?.sprites?artImage(road.art.sprites):null
   const coinArt=road.art?.coinArt?artImage(road.art.coinArt):null
+  const pipe=road.art.pipeArt&&artImage(road.art.pipeArt)
+  if(pipe)pending.push(pipe)
+  if(sheet)pending.push(sheet)
+  if(coinArt)pending.push(coinArt)
   const finishArt=road.art.finishArt&&artImage(road.art.finishArt)
   const wheelArt=road.art.wheelArt&&artImage(road.art.wheelArt)
   const crushArt=road.art.crushArt&&artImage(road.art.crushArt)
@@ -383,18 +454,29 @@ export function view(el,road,enabled){
   const projectileArt=road.art?.projectileArt?artImage(road.art.projectileArt):null
   const matchArt=road.art?.matchArt?artImage(road.art.matchArt):null
   const fishArt=road.art?.fishArt?artImage(road.art.fishArt):null
-  let plane,pixels,rows
+  const effects=raceEffects()
+  let imprint
+  let plane,pixels,software,borderCells,skyLayers
   return function draw(state,focus,zoom,time,ghost){
     const h=270,w=Math.min(720,Math.max(164,Math.round(h*el.clientWidth/Math.max(1,el.clientHeight))))
     // HDMA starts on line 24 of the upper 112-line viewport.
     const ref=h/112,near=Math.max(0,1-2*zoom),far=Math.max(0,2*zoom-1)
-    const horizon=Math.round(24*ref+near*(86-24*ref)+far*(6*ref-2))
-    const vanish=(22.6*ref)*(1-near)+86*near-10*far
-    if(el.width!==w||el.height!==h||!plane||plane.height!==h-horizon){
-      el.width=w;el.height=h;c.imageSmoothingEnabled=false
-      rows=new Float64Array(4*(h-horizon))
-      plane=c.createImageData(w,h-horizon);pixels=new Uint32Array(plane.data.buffer)
+    const shot=state.shot
+    const enhanced=state.graphics==='enhanced'||state.graphics==='deluxe'
+    const deluxe=state.graphics==='deluxe'
+    const clock=state.renderTick??state.tick
+    // Finish the flyover before the first red lamp. Blend into the selected zoom.
+    const fly=deluxe&&!state.reduced&&!shot&&!road.arena&&state.settings?.mode!=='trial'&&road.art.lightArt?
+      fade((-clock-176)/157):0
+    const horizon=shot?.horizon??Math.round(24*ref+near*(86-24*ref)+far*(6*ref-2))
+    const vanish=shot?.vanish??((22.6*ref)*(1-near)+86*near-10*far)
+    const density=Math.min(4,Math.max(2,Math.ceil(el.clientHeight*(devicePixelRatio||1)/h)))
+    const reset=()=>c.setTransform(density,0,0,density,0,0)
+    if(el.width!==w*density||el.height!==h*density){
+      el.width=w*density;el.height=h*density
     }
+    c.imageSmoothingEnabled=false
+    reset()
     if(!ground){
       if(pending.some(img=>!img.naturalWidth)){
         box(c,0,0,w,h,'#10142d');c.fillStyle='#fff';c.textAlign='center';c.font='bold 14px Arial'
@@ -405,48 +487,94 @@ export function view(el,road,enabled){
       paintPanels=panelPainter(road,ground,enabled)
       paintBlocks=blockPainter(road,ground,edgeX,edgeY)
     }
-    paintPanels?.(state.available)
-    paintBlocks()
+    const dirty=[]
+    paintPanels?.(state.available,dirty)
+    if(road.art.objectType!==1)paintBlocks(dirty)
     const oldF=Math.min(330,Math.max(185,w*.63))
-    const f=272*ref*(1-near)+oldF*near
+    const f=shot?.f??(272*ref*(1-near)+oldF*near)
     // Fit the 256-pixel field at 16:9. Extra width reveals more road.
-    const fx=272*(480/256)*(1-near)+oldF*near
-    const back=62*.4*(1-near)+8.7*near+far*13
-    const foot=100*ref*(1-near)+h*.795*near-far*18
-    const height=(foot-vanish)*back/f
+    const fx=shot?.fx??(272*(480/256)*(1-near)+oldF*near)
     const pose=cameraPose(focus,road.mirror)
-    const yaw=pose.yaw
-    const cos=Math.cos(yaw),sin=Math.sin(yaw),x=pose.x-back*cos,y=pose.y-back*sin
-    const skyWidth=1920
-    const offset=-wrap((yaw+Math.PI/2)*skyWidth/(Math.PI*2)+131*skyWidth/1024-w/2,skyWidth)
-    for(let j=offset;j<w;j+=skyWidth)c.drawImage(sky,0,60,1024,48,Math.floor(j),0,skyWidth,horizon)
-    // Interpolate between console scanlines for the larger canvas. Blend
-    // continuously to the two custom zoom limits, preserving the near cap.
-    const native=1-near-far,flip=pose.flip
-    const line=[],next=[]
-    for(let i=0,k=0;i<plane.height;i++){
-      const depth=f*height/(i+1+horizon-vanish)
-      const row=Math.max(24,(i+horizon+.5)/ref-.5),j=Math.floor(row),t=row-j
-      scanline(pose,j,line)
-      scanline(pose,j+1,next)
-      const sx=(line[0]+t*(next[0]-line[0]))*2
-      const sy=(line[1]+t*(next[1]-line[1]))*2
-      const dx=(line[2]+t*(next[2]-line[2]))*2*256/480*flip*native-sin*depth/fx*5*(1-native)
-      const dy=(line[3]+t*(next[3]-line[3]))*2*256/480*native+cos*depth/fx*5*(1-native)
-      const centerX=sx*native+(1024+(x+depth*cos)*5)*(1-native)
-      const centerY=(flip<0?2048-sy:sy)*native+(1024+(y+depth*sin)*5)*(1-native)
-      rows[4*i]=centerX;rows[4*i+1]=centerY;rows[4*i+2]=dx;rows[4*i+3]=dy
-      let tx=centerX-dx*w*.5,ty=centerY-dy*w*.5
-      const footprint=5*depth/Math.max(1,i+1+horizon-vanish)
-      const level=footprint>15?3:footprint>6?2:0
-      const tex=ground[level]
-      // Only the panorama loops. Beyond the map use the course's outer terrain.
-      for(let j=0;j<w;j++,tx+=dx,ty+=dy){
-        pixels[k++]=tx>=0&&tx<2048&&ty>=0&&ty<2048?tex[((ty>>level)<<(11-level))+(tx>>level)]:
-          tex[(((edgeY+(ty&15))>>level)<<(11-level))+((edgeX+(tx&15))>>level)]
+    let targetX=pose.x,targetY=pose.y,spread=0
+    if(fly){
+      const field=state.players.filter(p=>!p.dnf)
+      if(field.length){
+        const cx=field.reduce((n,p)=>n+p.x,0)/field.length,cy=field.reduce((n,p)=>n+p.y,0)/field.length
+        targetX+=(cx-targetX)*fly;targetY+=(cy-targetY)*fly
+        spread=Math.max(...field.map(p=>Math.hypot(p.x-cx,p.y-cy)))
       }
     }
-    c.putImageData(plane,0,horizon)
+    const back=(62*.4*(1-near)+8.7*near+far*13)*(1-fly)+(54+spread*1.85)*fly
+    const foot=(100*ref*(1-near)+h*.795*near-far*18)*(1-fly)+143*fly
+    const height=shot?.height??((foot-vanish)*back/f)
+    // Camera.asm Winner_camera advances $0200 per field to $8000.
+    // In a LAN race the winner's time and position stay frozen.
+    const orbitAge=focus.winAge==null?0:Math.min(64,Math.max(0,(state.renderTick??state.tick)-focus.finishTick-2))
+    const yaw=shot?.yaw??(focus.winAge==null?pose.yaw+fly*(road.mirror?-.32:.32):focus.dir+(road.mirror?-1:1)*orbitAge*Math.PI/64)
+    const cos=Math.cos(yaw),sin=Math.sin(yaw),x=shot?.x??(targetX-back*cos),y=shot?.y??(targetY-back*sin)
+    const native=1-near-far
+    const weather=atmosphere(state.settings?.sky,road.name,state.skyProgress||0)
+    const night=weather.night,rain=weather.kind==='rain'?weather.intensity:0
+    const lamps=[]
+    if(night)for(const p of state.players){
+      if(p.eliminated||p.dnf||p.rescue||p.water||p.rocket||p!==focus&&booHidden(p)||lamps.length>=48)continue
+      const px=p===focus&&!shot?pose.x:p.viewX??p.x,py=p===focus&&!shot?pose.y:p.viewY??p.y
+      lamps.push(px,py,Math.cos(p.dir),Math.sin(p.dir))
+    }
+    const cam={cos,sin,x,y,w,h,fx,f,vanish,height,night,lamps,tick:state.renderTick??state.tick}
+    cam.deluxe=deluxe
+    if(enhanced)effects.update(state,focus,road,cam)
+    if(deluxe){
+      skyLayers??=layeredSky(sky,road)
+      cam.mask=terrainMask(road)
+      cam.clock=Math.floor(clock/3)*.22
+      cam.glows=pointLights(state,focus,cam)
+    }
+    const edgeColor=ground[0][edgeY*2048+edgeX]
+    box(c,0,0,w,h,'rgb('+(edgeColor&255)+','+(edgeColor>>8&255)+','+(edgeColor>>16&255)+')')
+    panorama(c,deluxe&&!state.reduced?skyLayers(cam,yaw):sky,cam,yaw,horizon)
+    if(deluxe)scenery(c,road,cam,yaw,horizon)
+    // Keep an explicitly selected night or progressive sky in charge.
+    if(road.art.id==='gba-6'&&!night&&state.settings?.sky!=='progressive'){
+      const laps=state.settings?.laps||3
+      const lap=Math.max(0,...state.players.map(p=>p.lap||0))
+      const phase=Math.min(1,lap/Math.max(1,laps-1))
+      if(phase)box(c,0,0,w,horizon,'rgba(49,17,85,'+phase*.55+')')
+    }
+    if(night)box(c,0,0,w,h,'rgba(5,14,57,'+night*.74+')')
+    const gpu=terrain(c,road,cam,ground[0],sheet,dirty)
+    if(el.dataset.camera!==(shot?.name||(fly?'grid':'drive')))el.dataset.camera=shot?.name||(fly?'grid':'drive')
+    el.dataset.renderer=gpu?'webgl2':'software'
+    if(!gpu){
+      // Perspective plane fallback for machines without a WebGL context.
+      if(road.art.objectType===1&&!borderCells){
+        borderCells=new Set()
+        for(let i=0;i<16384;i++)if(road.surface((i%128-63.5)*3.2,((i>>7)-63.5)*3.2)===130)borderCells.add(i)
+        for(const i of road.broken)borderCells.add(road.mirror?i^0x3f80:i)
+      }
+      if(!plane||plane.width!==w||plane.height!==h-horizon){
+        software=canvas(w,h-horizon)
+        plane=software.createImageData(w,h-horizon)
+        pixels=new Uint32Array(plane.data.buffer)
+      }
+      const density=5/(road.art.resolution??1)
+      for(let i=0,k=0;i<plane.height;i++){
+        const depth=f*height/(i+1+horizon-vanish)
+        const dx=-sin*depth/fx*density,dy=cos*depth/fx*density
+        let tx=1024+(x+depth*cos)*density-dx*w*.5,ty=1024+(y+depth*sin)*density-dy*w*.5
+        const level=depth>130?3:depth>72?2:depth>40?1:0
+        for(let j=0;j<w;j++,tx+=dx,ty+=dy){
+          const gap=road.art.objectType===1&&borderCells?.has((ty>>4)*128+(tx>>4))
+          const rgb=!gap&&tx>=0&&tx<2048&&ty>=0&&ty<2048?ground[level][((ty>>level)<<(11-level))+(tx>>level)]:edgeColor
+          const shaded=night?nightPixel(rgb,(tx-1024)/density,(ty-1024)/density,lamps,night):rgb
+          pixels[k++]=deluxe&&tx>=0&&tx<2048&&ty>=0&&ty<2048?surfacePixel(shaded,tx,ty,cam):shaded
+        }
+      }
+      software.putImageData(plane,0,0)
+      c.drawImage(software.canvas,0,horizon)
+      if(borderCells)softwareBorders(c,cam,road,borderCells,ground[0])
+    }
+    if(enhanced)effects.groundPass(c,cam,state,focus)
     if(focus.gpOut&&focus.gpAge>=2){
       box(c,0,0,w,h,'rgba(0,0,0,'+Math.min(.78,(focus.gpAge-2)/80)+')')
     }
@@ -457,59 +585,68 @@ export function view(el,road,enabled){
       const fixed=centre&&o.gpFixed&&!o.gpOut
       const duel=!centre&&kind==='kart'&&o.duelAge!=null&&o.camera&&focus.camera
       const px=duel?o.camera[0]:o.viewX??o.x,py=duel?o.camera[1]:o.viewY??o.y
-      const vx=px-x,vy=py-y,z=centre?back:vx*cos+vy*sin
-      if(z<1.6||z>145)return
-      // Karts behind the camera target must not cover the player's steering pose.
-      if(!duel&&(kind==='kart'||kind==='ghost')&&z<back-2.2)return
-      if(stopped||duel||fixed){
-        // The OBJ list lags by one field. Use the same projected
-        // quarter-pixel coordinates for both karts as the view rotates.
-        const q=n=>Math.floor(n*10+.001)
-        const dx=q(stopped?o.finishX:px)-q(pose.x)
-        const dy=q((stopped?o.finishY:py)*flip)-q(pose.y*flip)
-        const d=focus.camera[2]*Math.PI/32768
-        const reach=dx*Math.sin(d)-dy*Math.cos(d)
-        const k=256/(256+Math.sin(0x3400*Math.PI/32768)*reach)
-        const sx=flip*(dx*Math.cos(d)+dy*Math.sin(d))*k
-        const sy=-reach*Math.cos(0x3400*Math.PI/32768)*k
-        if(stopped){
-          if(k>0&&sy<42)list.push({o,kind,z:back,u:w/2+sx*ref,v:foot+sy*ref,scale:f/back})
-          return
-        }
-        if(k<=0||sy>42)return
-        const u=w/2+sx*480/256*native+(-vx*sin+vy*cos)*fx/z*(1-native)
-        const v=foot+sy*ref*native+(vanish+height*f/z-foot)*(1-native)
-        const scale=f*(Math.min(1,k)/back*native+(1-native)/z)
-        list.push({o,kind,z,u,v,scale})
-        return
-      }
-      const floor=centre?null:floorPoint(rows,px,py)
-      const scale=f/z,u=centre?w/2:w/2+(floor?.[0]??(-vx*sin+vy*cos)*fx/z)
+      // Upright world-space sprite planes, sorted by camera depth. In the
+      // chase view the local kart is anchored to the buffered camera target.
+      const pinned=!shot&&!fly&&centre&&!stopped&&!fixed
+      const pt=screenPoint(cam,pinned?pose.x:stopped?o.finishX:px,pinned?pose.y:stopped?o.finishY:py)
+      if(!pt)return
+      const {z,u,v,scale}=pt
+      if(!duel&&(kind==='kart'||kind==='ghost')&&z<(fly?3:shot?12:back-2.2))return
+      if(shot&&!centre&&z<8)return
       const pad=(o.type==='gate'?12:3)*scale
-      if(u<-pad||u>w+pad)return
-      list.push({o,kind,z,u,v:floor?horizon+floor[1]:vanish+height*scale,scale})
+      if(u<-pad||u>w+pad||v>h+pad*2)return
+      list.push({o,kind,z,u,v,scale})
     }
+    if(props?.naturalWidth)for(const obj of road.propsAt(state.tick,state.actorEvents,state.players))if(!obj.hidden)project(obj,'scenery')
+    if(enhanced)effects.particles(project,cam)
     for(const o of objects)project(o,'sign')
     const obstacles=state.swimmers?.[focus.sector]||road.pipes?.[focus.pipeSector]||road.groupObjects?.(focus.objectGroup)||road.obstacles||[]
-    if(sheet?.naturalWidth)for(const [i,o] of obstacles.entries()){
+    if(sheet?.naturalWidth&&road.art.objectType!==1)for(const [i,o] of obstacles.entries()){
       const mole=state.moles?.[i]
       if(mole&&mole.state<2)continue
       const moving=mole||state.castle?.[i]
       project(moving?{...o,lift:moving.z*.4/256}:o,'obstacle')
     }
     for(let i=0;i<state.available.length;i++)if(state.available[i]==='1'&&(!drops[i].box||!paintPanels))project(drops[i],'drop')
-    for(const o of state.objects)project(o,'hazard')
+    for(const coin of state.looseCoins||[]){
+      const tick=state.renderTick??state.tick
+      if(tick>coin.land+540&&Math.floor(tick/5)%2)continue
+      const t=Math.max(0,Math.min(1,(tick-coin.born)/(coin.land-coin.born)))
+      const bounce=Math.max(0,Math.min(1,(tick-coin.land)/10))
+      project({...coin,x:coin.fromX+(coin.x-coin.fromX)*t,y:coin.fromY+(coin.y-coin.fromY)*t,
+        lift:16*t*(1-t)+3*bounce*(1-bounce)},'drop')
+    }
+    if(state.line)for(const [i,coin] of state.line.coins.entries()){
+      if(focus.lineLap!==focus.lap||!(focus.lineMask&(1<<i)))project(coin,'line')
+    }
+    for(const o of state.objects){
+      if(o.kind!==24){project(o,'hazard');continue}
+      // Map the false tile onto the road in perspective, one texel row at a time.
+      const pt=screenPoint(cam,o.x,o.y)
+      if(!pt||pt.z>155||pt.v>h+3*pt.scale)continue
+      c.save()
+      const sprite=icon(24)
+      const point=(x,y)=>screenPoint(cam,o.x+x*cam.sin-y*cam.cos,o.y-x*cam.cos-y*cam.sin)
+      for(let j=0;j<20;j++){
+        const y=(j-10)*.22
+        const a=point(2.2,y),b=point(-2.2,y),d=point(2.2,y+.22)
+        if(!a||!b||!d)continue
+        reset();c.transform((b.u-a.u)/20,0,d.u-a.u,d.v-a.v,a.u,a.v)
+        c.drawImage(sprite,0,j,20,1,0,0,20,1.1)
+      }
+      c.restore()
+    }
     // In Match Race both karts are still on the track while the camera
     // turns. A recorded time ends scoring, not the other kart's motion.
-    for(const p of state.players)if(!p.dnf&&(p===focus||p.finish==null||p.duelAge!=null||p.gpAge!=null&&p.gpAge<240||p.cpuStart&&focus.gpAge!=null)){
-      if(p!==focus&&booHidden(p))continue
+    for(const p of state.players)if(!p.eliminated&&!p.dnf&&(p===focus||p.finish==null||p.duelAge!=null||p.gpAge!=null&&p.gpAge<240||p.cpuStart&&focus.gpAge!=null)){
+      if(p!==focus&&booHidden(p)||p.grabTicks>0&&p.grabTicks<=59)continue
       if(p.finishAge==null||p.finishAge<197)project(p,'kart')
       if(p.duelAge!=null||p.gpAge!=null)continue
       if(p.trailing)project({...behind(p),kind:p.item},'hazard')
       if(p.item>=4&&p.item<=7)for(let i=0;i<p.ammo;i++)project({...orbit(p,p.orbitTick??state.tick,i),kind:p.item,orbit:true},'hazard')
     }
     if(ghost)project(ghost,'ghost')
-    if(focus.duelAge!=null&&focus.rank===2){
+    if(focus.duelAge!=null&&!(focus.duelLead??(focus.rank===1))){
       c.save()
       c.globalAlpha=Math.min(15,Math.floor(focus.duelAge/4))/20
       c.fillStyle='#000'
@@ -518,31 +655,59 @@ export function view(el,road,enabled){
     }
     list.sort((a,b)=>b.z-a.z)
     for(const {o,kind,z,u,v,scale} of list){
-      c.save();c.translate(Math.round(u),Math.round(v));c.scale(scale,scale)
-      c.globalAlpha=Math.min(1,(145-z)/38)
-      if(kind==='sign')sign(c,o.type,state.tick)
-      else if(kind==='obstacle'&&fishArt?.naturalWidth){
-        // Same discrete sizes as the ROM, capped for passes near the camera.
-        const depth=256*back/z
-        const level=depth>=224?0:depth>=160?1:depth>=128?2:depth>=112?3:depth>=96?4:
-          depth>=80?5:depth>=64?6:depth>=48?7:8
-        const size=Math.round(16*ref*(1+near*.3-far*.34))
-        c.resetTransform()
-        c.drawImage(fishArt,16*level,state.tick&16?16:0,16,16,
-          Math.round(u-size/2),Math.round(v-(o.lift||0)*scale-size),size,size)
+      c.save()
+      if(gpu&&kind!=='sign'&&z>2&&!(o===focus&&(shot||focus.winAge!=null))){
+        // Keep airborne items and the top of a driver visible above
+        // a wall. Only clip where a wall intersects the billboard.
+        const radius=scale*(kind==='kart'||kind==='ghost'?3:2)
+        const left=Math.max(0,u-radius),right=Math.min(w,u+radius)
+        const step=Math.max(1/density,(right-left)/32)
+        let path
+        for(let x=left;x<right;x+=step){
+          const y=wallTop(road,cam,x+step/2,z)
+          if(y>=h)continue
+          if(!path){path=new Path2D();path.rect(0,0,w,h)}
+          path.rect(x,y,step,h-y)
+        }
+        if(path)c.clip(path,'evenodd')
+      }
+      c.translate(u,v);c.scale(scale,scale)
+      c.globalAlpha=1
+      if(shot&&o!==focus&&kind==='kart'&&z<28&&Math.abs(u-w/2)<scale*2)c.globalAlpha=.52
+      if(kind==='blueTrail'||kind==='shards')paintParticle(c,kind,o)
+      else if(kind==='sign')sign(c,o.type,state.tick)
+      else if(kind==='scenery'){
+        const size=(o.type===12?8:o.type===129?5.2:o.type===143?9:8.4)*(o.zoom??1)
+        if(o.solid||o.shadow)shadow(c,o.type===129?2.1:1.15)
+        if(z<11)c.globalAlpha=.35
+        if(o.flip)c.scale(-1,1)
+        const jitter=o.shake?((state.tick&2) ? .12 : -.12):0
+        c.drawImage(props,(o.frame%8)*64,(o.frame>>3)*64,64,64,jitter-size/2,-size-o.lift,size,size)
+      }else if(kind==='obstacle'&&fishArt?.naturalWidth){
+        c.drawImage(fishArt,0,state.tick&16?16:0,16,16,-.8,-1.6-(o.lift||0),1.6,1.6)
       }else if(kind==='obstacle'){
         const type=road.art.objectType
         const lift=o.lift??([2,6].includes(type)?Math.max(0,Math.sin(state.tick/31+o.y))*2.1:0)
-        oval(c,0,0,1.8,.46,'#10082888')
-        c.drawImage(sheet,144,0,16,16,-1.85,-3.7-lift,3.7,3.7)
+        shadow(c,1.8)
+        if(pipe&&type===0&&3.7*scale>=20)c.drawImage(pipe,-1.85,-3.7-lift,3.7,3.7)
+        else c.drawImage(sheet,144,0,16,16,-1.85,-3.7-lift,3.7,3.7)
       }
-      else if(kind==='drop'){
-        oval(c,0,0,.68,.16,'#17132a88');c.translate(0,-1.14+.15*Math.sin(time/180+o.x))
+      else if(kind==='drop'||kind==='line'){
+        if(kind==='line'){
+          box(c,-1.1,-.28,2.2,.26,'#062844')
+          box(c,-1,-.25,2,.14,'#41fcff')
+          for(let i=0;i<4;i++)box(c,-.16*(4-i),-2.65+i*.15,.32*(4-i),.15,'#41fcff')
+        }
+        shadow(c,.68,true);c.translate(0,-1.14-(o.lift||0)+.15*Math.sin(time/180+o.x))
+        if(enhanced&&o.land!=null)sparkleCoin(c,clock,o.x)
         if(o.box){
           c.rotate(Math.sin(time/320)*.2)
           box(c,-.81,-.81,1.62,1.62,'#fff');box(c,-.73,-.73,1.46,1.46,'#24ede5')
           box(c,-.6,-.6,1.2,1.2,'#5331c4')
           c.scale(.05,.05);c.font='bold 26px monospace';c.textAlign='center';c.fillStyle='#fff';c.fillText('?',0,9)
+        }else if(coinArt?.naturalWidth){
+          const tile=Math.floor((state.renderTick??state.tick)/4+o.x)%3
+          c.drawImage(coinArt,wrap(tile,3)*16,0,16,16,-.8,-.8,1.6,1.6)
         }else if(sheet?.naturalWidth){
           c.drawImage(worldItems(sheet),112,0,16,16,-.8,-.8,1.6,1.6)
         }else{
@@ -551,23 +716,21 @@ export function view(el,road,enabled){
           box(c,-.12,-.4,.22,.69,'#fff79a')
         }
       }else if(kind==='hazard'){
-        const art=o.rival?rivalArt:o.projectile?projectileArt:o.placed?matchArt:null
+        const shell=!o.placed&&!o.orbit&&[3,5,6,17].includes(o.kind)&&o.age!=null
+        const art=shell?projectileArt:o.rival?rivalArt:o.projectile?projectileArt:o.placed?matchArt:null
         if(art?.naturalWidth){
-          const depth=256*back/z
-          const level=depth>=224?0:depth>=160?1:depth>=144?2:depth>=128?3:
-            depth>=96?4:depth>=80?5:depth>=64?6:7
-          const size=Math.round(16*ref*(1+near*.3-far*.34))
+          const size=1.6
           const lift=o.viewLift||0,flying=o.flight!=null&&lift>0
-          const spin=o.back?4:Math.max(0,o.age-2)%12
-          const row=o.rival?({2:0,3:1,16:2,9:3,4:4})[o.kind]:o.kind===2?0:o.placed?1:(o.kind===17?3:1)+(spin>=4?1:0)
-          const reflect=o.rival?o.kind===3&&!!(state.tick&16):o.placed?o.kind===3&&((state.tick-1)&16):o.kind!==2&&spin>=8
-          c.resetTransform()
-          c.translate(Math.round(u),Math.round(v-lift*.4*scale/256))
+          const pose=shellPose(o.kind,o.back&&o.kind===3?6:o.age||0)
+          const row=shell?pose.row:o.rival?({2:0,3:1,16:2,9:3,4:4})[o.kind]:o.kind===2?0:1
+          const reflect=shell?pose.flip:o.kind===3&&!!((state.tick-1)&16)
+          c.translate(0,-lift*.4/256)
           c.scale(reflect?-1:1,flying?-1:1)
-          c.drawImage(art,16*level,row*16,16,16,-Math.floor(size/2),flying?0:-size,size,size)
+          c.drawImage(art,0,row*16,16,16,-size/2,flying?0:-size,size,size)
         }else if(o.kind===explosion){
-          const r=o.radius*(1-o.life/25)
-          c.globalAlpha*=o.life/25;oval(c,0,-1,r,r*.75,'#ff7227');oval(c,0,-1,r*.7,r*.55,'#ffec68')
+          if(enhanced)smoke(c,o)
+          const size=Math.max(3,o.radius*1.65)
+          c.drawImage(explosionFrame(o.life),-size/2,-size*.64,size,size)
         }else{
           const up=o.projectile||o.rival?(o.viewLift||0)*.4/256:o.flight!=null?o.flight*.4/256:(o.kind===2||o.kind===4)&&!o.back&&o.age<31?Math.sin(o.age/31*Math.PI)*4:o.kind===12?3.4:o.kind===9?Math.abs(Math.sin(o.age/6)):o.kind===10&&o.age<35?Math.sin(o.age/35*Math.PI)*3:0
           c.translate(0,-up-.75)
@@ -578,7 +741,6 @@ export function view(el,road,enabled){
         const p=o
         if(kind==='ghost'||!p.online)c.globalAlpha=.4
         else if(p.ghost)c.globalAlpha*=.5
-        if(p!==focus&&z<back&&p.duelAge==null)c.globalAlpha*=Math.max(0,1-(back-z)/2.2)
         const rescue=p.fall&&(p.fall.duration?recoveryAnimation(p.fall,p.rescue):rescuePose(p.rescue))
         const hoist=p.fall?.duration
         if(hoist||p.crush?.hoist||p.lakituExit||p.water>0){
@@ -586,7 +748,7 @@ export function view(el,road,enabled){
           const {top,splash,partial,shift,drop,hidden}=rescueSprites(p,1)
           const px=scale*.0912
           c.save()
-          c.resetTransform()
+          reset()
           if(lakitu?.naturalWidth&&top!=null&&top> -32){
             const left=Math.round(u-31*px),y=Math.round(v+(top-100)*px),size=Math.round(px*32)
             // The rod tile already contains the upper part of the line.
@@ -608,7 +770,7 @@ export function view(el,road,enabled){
               c.beginPath();c.rect(-3,-8,6,8);c.clip()
               c.translate(0,(partial?16:-shift)*.0912)
             }else{
-              if(shift<100)oval(c,0,0,1.51,.35,'#0c092a99')
+              if(shift<100)shadow(c,1.51)
               c.translate(0,-shift*.0912)
             }
           }
@@ -629,12 +791,12 @@ export function view(el,road,enabled){
             c.strokeStyle='#ffc637';c.lineWidth=2/scale
             c.beginPath();c.arc(tip-.10,bottom,.10,0,Math.PI);c.stroke()
             const size=Math.round(2.55*scale)
-            c.resetTransform()
+            reset()
             c.drawImage(lakitu,Math.floor(p.rescue/12)%2*32,0,32,32,Math.round(u+dx*scale-size/2),Math.round(v+dy*scale)-size,size,size)
             c.restore()
           }
           if(sink>=1){c.restore();continue}
-          if(rescue.carry>.85)oval(c,0,0,1.35,.27,'#0c092a99')
+          if(rescue.carry>.85)shadow(c,1.35)
           c.translate(0,sink*5.6-raise)
           c.scale(1-sink*.7,1-sink*.7)
         }else if(p.water){
@@ -649,11 +811,19 @@ export function view(el,road,enabled){
           }
           c.beginPath();c.rect(-5,-10,10,10);c.clip()
           c.translate(0,depth*2.7)
-        }else if(!hoist&&p.exitLift==null)oval(c,0,0,1.51,.35,'#0c092a99')
-        if(p.horn){
+        }else if(!hoist&&p.exitLift==null){
+          const small=p.mini||p.lightning&&lightningSize(p.lightningView||0)<.75
+          shadow(c,p.mega?2.36:small?.755:1.51,!!small)
+        }
+        const surfaceTile=road.surface(p.x,p.y)
+        const wet=surfaceTile===92||surfaceTile===34||p.puddle
+        if(enhanced&&kind==='kart'&&!p.rescue&&!p.water)kartFloor(c,p,clock,deluxe?rain:0,deluxe&&wet)
+        if(p.horn&&!enhanced){
           const r=(25-p.horn)*.46
           c.strokeStyle='#ffeb69';c.lineWidth=.25;c.beginPath();c.ellipse(0,0,r,r*.36,0,0,Math.PI*2);c.stroke()
         }
+        if(p.cloud)c.drawImage(icon(26),-1.6,-7.2+.22*Math.sin(clock/6),3.2,3.2)
+        if(p.mega)c.scale(1.55,1.55)
         const flat=crushPose(p)
         if(!flat&&(p.lightning||p.lightningView)){
           const size=lightningSize(p.lightningView||0)
@@ -661,17 +831,38 @@ export function view(el,road,enabled){
         }else if(!flat&&p.mini)c.scale(.58,.58)
         const guest=hasDriverArt(p.driver,p.skin)
         const star=!guest&&p.driver<8?starStrip(p.driver,p.starView):null
+        if(enhanced&&kind==='kart')kartAura(c,p,clock)
         if(p.star&&(guest||!road.art.starArt)){
           const color=['#ffdc22','#ff6890','#74ffdd','#faffff'][Math.floor(time/75)%4]
           oval(c,0,0,1.6,.38,color)
           for(let i=0;i<6;i++)box(c,1.6*Math.cos(time/160+i),-((time/280+i*.53)%3),.2,.2,color)
         }
-        const feather=p===focus&&p.featherView
+        const feather=!shot&&p===focus&&p.featherView
         const lift=feather?Math.min(feather[0]*.0912,Math.max(0,v/scale-2.85)):
           p.crush&&p.rescueZ?p.rescueZ*.4:p.rampZ?p.rampZ*.4/256:p.water||p.waterExit?p.waterZ*.4/256:p.hopping||p.feather||p.skipV!=null?p.hopZ*.4/256:
           (p.launch?1.9:.86)*Math.sin(Math.PI*(p.air||0)/(p.launch?35:19))
-        c.translate(0,-lift-(p.rescue&&!rescue?2*Math.sin(p.rescue/65*Math.PI):0))
+        const history=effects.karts.get(p.n)
+        const spring=deluxe&&!state.reduced?suspension(p,history,clock,surfaceTile):0
+        c.translate(0,spring-lift-(p.rescue&&!rescue?2*Math.sin(p.rescue/65*Math.PI):0))
         c.scale(.066,.066)
+        const surface=tyreSurface(p)
+        if(surface&&!(deluxe&&wet))spray(c,surface,Math.floor(state.renderTick??state.tick))
+        if(enhanced&&!p.air)driftProgress(c,p,clock)
+        if(tyreSlip(p)){
+          // Car.asm AN_5. Two mirrored groups of three 16x16 objects,
+          // progressing from the rear wheels towards the camera.
+          const smoke=slipSprites(p.material>=84)
+          const phase=Math.floor(state.renderTick??state.tick)&3
+          const sway=[0,1,-1,0][phase]
+          for(const side of [-1,1]){
+            c.save();c.scale(side*1.375,1.375)
+            for(let i=0;i<3;i++){
+              const x=8+i*2+sway-8,y=-15+i*5+(phase&1)
+              c.drawImage(smoke,16*i,0,16,16,x,y,16,16)
+            }
+            c.restore()
+          }
+        }
         if(p.turbo||p.drift&&!p.air){
           const level=p.spark||p.turboLevel||0,color=turboColors[level],frame=Math.floor(time/28)
           for(const side of [-1,1]){
@@ -698,19 +889,72 @@ export function view(el,road,enabled){
             c.restore()
           }
         }
-        if(p.shield&&p.shield!==p.rescueShield&&Math.floor(time/80)%2)c.globalAlpha*=.68
+        if(enhanced)c.globalAlpha*=protectionAlpha(p,clock,state.reduced)
+        else if((p.itemGuard||p.shield&&p.shield!==p.rescueShield)&&Math.floor(time/80)%2)c.globalAlpha*=p.itemGuard?.48:.68
         if(p.rocket){c.rotate(-.78);c.drawImage(icon(13),-34,-39,65,65)}
         else{
           // Quantise only the final sprite rectangle. A fractional rotation or
           // moving the origin by half a pixel resamples the whole sprite.
-          const t=c.getTransform(),size=Math.max(2,Math.round(t.a*22)*2)
-          const left=Math.round(t.e)-size/2,top=Math.round(t.f+t.a)-size
-          c.resetTransform()
-          const facing=p===focus&&p.lightningTurn!=null?p.lightningTurn*Math.PI/32768:
+          const t=c.getTransform(),size=Math.max(2,Math.round(t.a*22)*2)/density
+          const left=Math.round(t.e)/density-size/2,top=Math.round(t.f+t.a)/density-size
+          reset()
+          const facing=!shot&&p===focus&&p.lightningTurn!=null?p.lightningTurn*Math.PI/32768:
             feather?feather[1]*2*Math.PI/65536:
-            p===focus&&p.shellView!=null?p.shellTurn:p.dir-yaw+(p.spin&&!p.banana&&!p.fishSpin&&!p.shellSpin&&!p.skidSpin?p.spin*.33:(p.bananaPose??p.faceOffset??0)*2*Math.PI/65536)
-          const frame=p.finishAge>=70||p.gpAge>=66&&p.rank===1?10:wrap(Math.round(facing*10/Math.PI),20)
-          const celebrate=victoryPose(p)&&victoryArt?.naturalWidth&&p.driver<8
+            !shot&&p===focus&&p.shellView!=null?p.shellTurn:p.dir-yaw+(p.spin&&!p.banana&&!p.fishSpin&&!p.shellSpin&&!p.skidSpin?p.spin*.33:(p.bananaPose??p.faceOffset??0)*2*Math.PI/65536)
+          const pose=wrap(Math.round(facing*10/Math.PI),20)
+          // The local kart switches from a symmetric rear to a mirrored
+          // turning pose even when the chase camera follows the steering.
+          const steering=!shot&&p===focus&&p.v>2&&Math.abs(p.rack)>=256&&!flat&&!p.spin&&!p.rescue&&!p.air&&!p.water&&p.shellView==null&&p.lightningTurn==null
+          const frame=p.finishAge>=70||(p.gpAge??p.duelAge??p.winAge)>=66&&p.rank===1?10:!pose&&steering?(p.rack<0?19:1):pose
+          // Car.asm test_drift offsets the whole OBJ in integer pixels.
+          // Keep the 20 source views rigid and let the simulated face angle
+          // select the turn sprite, without resampling the driver's head.
+          if(!flat&&!p.spin&&!p.rescue&&!p.air&&!p.water&&p.v>2){
+            const shake=p.drift||tyreSlip(p)?[0,1,2,1,0,-1,-2,-1][Math.floor(state.renderTick??state.tick)&7]:0
+            c.translate(Math.round(shake*size*density/32)/density,0)
+          }
+          if(state.tick<0&&state.settings?.preset&&state.settings.preset!=='snes'){
+            const phase=(state.renderTick??state.tick)*(p.gasAt!=null?.65:.27)+p.n
+            c.translate(0,-Math.round((1+Math.sin(phase))*size*(p.gasAt!=null?.014:.006)*density)/density)
+          }
+          const wave=victoryPose(p)&&!p.lightning
+          const celebrate=wave&&victoryArt?.naturalWidth&&p.driver<8
+          if(wave&&guest)c.translate(0,-Math.round(size*.08))
+          const reflect=deluxe&&(wet||surfaceTile===78&&road.art.theme===4||rain>.05&&surfaceTile>=64&&surfaceTile<80)
+          const echo=deluxe&&!state.reduced&&p.turbo&&history?.images.length
+          if((reflect||echo)&&!flat&&kind==='kart'&&!p.rescue&&!p.water&&size>8){
+            // Reflect the actual driver frame, including alternate guest outfits.
+            imprint??=canvas(32,32)
+            imprint.imageSmoothingEnabled=false
+            imprint.clearRect(0,0,32,32)
+            if(guest)drawGuest(imprint,p.driver,p.skin,frame,0,0,32,32)
+            else if(turns?.naturalWidth&&p.driver<8)imprint.drawImage(turns,frame*32,p.driver*32,32,32,0,0,32,32)
+            c.save()
+            if(reflect&&!p.air&&!p.rampZ){
+              c.save();c.translate(left,top+size);c.scale(1,-.48)
+              const opacity=wet?.22:surfaceTile===78?.17:.14*rain
+              for(let i=0;i<8;i++){
+                c.globalAlpha=opacity*(i+1)/8
+                const shift=wet?Math.round(Math.sin(i+clock*.18)*size/38):0
+                c.drawImage(imprint.canvas,0,i*4,32,4,shift,(i-8)*size/8,size,size/8)
+              }
+              c.restore()
+            }
+            if(echo){
+              imprint.globalCompositeOperation='source-atop'
+              imprint.fillStyle=turboColors[p.turboLevel||1]+'b0'
+              imprint.fillRect(0,0,32,32)
+              imprint.globalCompositeOperation='source-over'
+              for(const image of history.images){
+                const past=screenPoint(cam,image.x,image.y)
+                if(!past||past.z<4||past.v>h+size*.7)continue
+                const d=Math.round(size*Math.min(1.25,past.scale/scale))
+                c.globalAlpha=.25*Math.max(0,1-(clock-image.time)/12)
+                c.drawImage(imprint.canvas,Math.round(past.u-d/2),Math.round(past.v-d),d,d)
+              }
+            }
+            c.restore()
+          }
           if(flat){
             const px=scale*24.8/272,dx=px*(1-native+native*(w/256)/ref)
             const centre=Math.round(u+flat.x*dx),base=Math.round(v+2*px)
@@ -727,7 +971,7 @@ export function view(el,road,enabled){
               if(guest)drawGuest(c,p.driver,p.skin,0,-half,-2*half,2*half)
               else if(turns?.naturalWidth)c.drawImage(turns,0,p.driver*32,32,32,-half,-2*half,2*half,2*half)
               else if(drivers?.naturalWidth)c.drawImage(drivers,0,p.driver*64,64,64,-half,-2*half,2*half,2*half)
-              c.resetTransform()
+              reset()
             }
           }else if(guest)drawGuest(c,p.driver,p.skin,frame,left,top,size)
           else if(celebrate)
@@ -748,21 +992,82 @@ export function view(el,road,enabled){
           }
         }
 
-        if(p!==focus&&z<46&&kind!=='ghost'){
+        const now=state.renderTick??state.tick
+        const age=now-Math.max(p.kartHit??-Infinity,p.itemHit??-Infinity)
+        if(age>=0&&age<16&&kind!=='ghost'){
+          c.save();reset()
+          const x=u+(p.kartHit>=now-16?p.hitSide:0)*scale*.78,y=v-scale*.86
+          const n=Math.max(1,Math.round(scale*(16-age)/120))
+          for(let j=0;j<8;j++){
+            const a=j*Math.PI/4+.2,d=scale*(.2+age*.092)*(j%2?.82:1)
+            const px=Math.round(x+Math.cos(a)*d),py=Math.round(y+Math.sin(a)*d)
+            box(c,px-n,py,3*n,n,'#ffae00')
+            box(c,px,py-n,n,3*n,'#fff167')
+            box(c,px,py,n,n,'#fff')
+          }
+          c.restore()
+        }
+        if(state.labels!==false&&p!==focus&&z<46&&kind!=='ghost'){
           c.restore();c.save()
-          c.font='bold 9px Arial';c.textAlign='center'
-          const y=Math.round(v-2.5*scale)-12,l=c.measureText(p.name).width
-          box(c,u-l/2-3,y,l+6,11,'#11172ada');c.fillStyle='#fff';c.fillText(p.name,u,y+9)
+          const y=Math.round(v-2.5*scale)-12,l=Math.min(90,String(p.name).length*6)
+          box(c,Math.round(u-l/2)-3,y,l+6,11,['#002929','#9c252d','#10488f','#146839'][p.team||0])
+          pixelText(c,p.name,u-l/2,y+2,'#fff',l)
         }
       }
       c.restore()
+    }
+    const now=state.renderTick??state.tick
+    // External cameras do not inherit effects attached to the driver's visor.
+    if(shot)return
+    const wind=state.settings?.speedFx&&state.graphics!=='classic'&&!state.reduced?Math.max(0,Math.min(1,(focus.v-19)/16)):0
+    if(wind){
+      c.save();c.globalAlpha=.32*wind
+      for(let i=0;i<20;i++){
+        const d=((now*1.1+i*31)%89)/89,side=i%2?1:-1
+        const x=Math.round(w*(.5+side*(.29+d*.22))),y=Math.round(85+(i*47%124)*(.8+d*.55))
+        box(c,x,y,side*Math.round(3+wind*8),1,'#e3faff')
+      }
+      c.restore()
+    }
+    if(focus.wake||focus.draftBoost){
+      const power=focus.draftBoost?1:focus.wake/60
+      for(const sign of [-1,1])for(let i=0;i<3;i++)for(let j=0;j<13;j++){
+        const t=(now*.044+i/3)%1,a=j*.41+now*.14
+        const x=w/2+sign*(25+47*t+(4+j*.44)*Math.cos(a))
+        const y=foot-62+t*55+6*Math.sin(a)
+        box(c,Math.round(x),Math.round(y),2,1,power>.8?'#dfffff':'#a2e8ff99')
+      }
+    }
+    const pickup=Math.floor(now-focus.coinPickup)
+    if(coinArt?.naturalWidth&&pickup>=0&&pickup<33){
+      const t=pickup+1,y=Math.round(foot+(-28+(-1536*t+48*t*(t-1))/256)*ref)
+      const size=16*Math.round(ref),x=Math.round(w/2)
+      c.drawImage(coinArt,(t>>2)%3*16,0,16,16,x-size/2,y,size,size)
+      for(let i=0;i<5;i++){
+        const a=t*.1+i*1.257,dx=Math.round(x+(13+t*.2)*ref*Math.cos(a)),dy=Math.round(y+size/2+12*ref*Math.sin(a))
+        const b=(i+t)%6<3?2:1
+        box(c,dx-b,dy,3*b,b,'#ffdb26');box(c,dx,dy-b,b,3*b,'#ffffbc')
+      }
+    }
+    const flight=now-focus.blooperLaunch
+    if(flight>=0&&flight<42){
+      const t=flight/42,size=20*Math.max(1,Math.ceil(3*(1-t)))
+      const x=Math.round(w/2+Math.sin(t*5)*22-size/2)
+      const y=Math.round(foot-42-(foot+18)*(t*.62+t*t*.38)-size/2)
+      c.drawImage(itemBadge(8)||icon(8),x,y,size,size)
+    }
+    if(coinArt?.naturalWidth&&focus.coinPrize!=null){
+      for(const {y,tile} of prizeCoins((state.renderTick??state.tick)-focus.coinPrize)){
+        const size=Math.round(16*ref)
+        c.drawImage(coinArt,tile*16,0,16,16,Math.round((w-size)/2),Math.round(foot+(y-100)*ref),size,size)
+      }
     }
     const coin=lostCoinPose(focus)
     if(coin&&coinArt?.naturalWidth){
       const [x,y,tile]=coin,size=Math.round(16*ref)
       c.drawImage(coinArt,tile*16,0,16,16,Math.round(w/2+(x-128)*ref),Math.round(y*ref),size,size)
     }
-    if(coinArt?.naturalWidth)for(const [x,y,,,wait,tile] of scatteredCoins(focus)){
+    if(!state.looseCoins&&coinArt?.naturalWidth)for(const [x,y,,,wait,tile] of scatteredCoins(focus)){
       if(wait)continue
       const size=Math.round(16*ref)
       c.drawImage(coinArt,tile*16,0,16,16,Math.round(w/2+((x>>8)-128)*ref),Math.round((y>>8)*ref),size,size)
@@ -785,8 +1090,8 @@ export function view(el,road,enabled){
         c.drawImage(duelFont,tile*8,0,8,8,left,top,Math.round(w/2+(x-120)*step)-left,Math.round((y+8)*ref)-top)
       })
     }
-    if(focus.finishAge!=null||focus.rank===1&&focus.duelAge!=null||focus.gpAge!=null){
-      const flag=finishFlag((focus.finishAge??focus.duelAge??focus.gpAge)-1)
+    if(focus.winAge!=null||focus.finishAge!=null||(focus.duelLead??(focus.rank===1))&&focus.duelAge!=null||focus.gpAge!=null){
+      const flag=finishFlag((focus.finishAge??focus.duelAge??focus.gpAge??focus.winAge)-1)
       if(flag&&finishArt?.naturalWidth){
         const x=(flag.x>>8)-16,y=(flag.y>>8)-32
         c.drawImage(finishArt,flag.frame*40,0,40,32,Math.round(w/2+(x-128)*ref),Math.round(y*ref),Math.round(40*ref),Math.round(32*ref))
@@ -805,8 +1110,7 @@ export function view(el,road,enabled){
     if(focus.ink&&focus.finish==null&&focus.duelAge==null&&focus.gpAge==null){
       c.save();c.globalAlpha=.91*Math.min(1,focus.ink/45)
       for(const [x,y] of [[.23,80],[.74,141],[.4,194]]){
-        oval(c,x*w,y,41,38,'#0d0920')
-        for(let i=0;i<14;i++)oval(c,x*w+Math.sin(i*17)*48,y+Math.cos(i*13)*41,7+i%8,8+i%6,'#0d0920')
+        c.drawImage(inkStamp(),Math.round(x*w)-64,y-64,128,128)
       }
       c.restore()
     }

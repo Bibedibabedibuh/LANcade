@@ -17,6 +17,24 @@ const dir=process.env.LANCADE_KART95_PACKS||'app/kart95-packs'
 const files=['classic','horizons'].map(name=>join(dir,name+'.kart95'))
 const worlds=files.map(file=>parsePack(readFileSync(file,'utf8')).pack)
 setExpansions(worlds)
+test('GP last-lap rank colours follow the pack qualification table',()=>{
+  for(const [track,limit] of [[0,4],[24,7]])for(const mirror of [false,true]){
+    const seats=Array.from({length:8},(_,id)=>({id,driver:id,profile:driverClass[id],online:true,bot:id?1:null}))
+    const r=makeRace(cupLineup(seats,'cup'),{mode:'cup',track,cc:1,mirror,laps:5,enabled:classicItems})
+    while(r.tick<0)step(r,new Map())
+    const order=r.players.slice()
+    for(const [i,p] of order.entries()){
+      p.lap=4
+      p.rank=i+1
+      p.windowInk=0x0e0e0e
+    }
+    step(r,new Map())
+    for(const [i,p] of order.entries()){
+      assert.equal(p.rankInk,0x0e0e0e)
+      assert.equal(p.windowInk,i<limit?0x101f:0x100000)
+    }
+  }
+})
 test('Original GP attacks share two slots, preserve orbit phase and reset per race',()=>{
   for(const mirror of [false,true])for(const track of [0,24]){
     const roster=Array.from({length:8},(_,id)=>({id,driver:id,profile:driverClass[id],online:true,bot:id?1:null}))
@@ -315,6 +333,7 @@ test('GP finish keeps individual cameras, time and rank with twelve simultaneous
     const [left,y,width]=art.finish
     const commands=new Map()
     r.tick=1000
+    const arrivals=new Map()
     // Cross in three groups. The early arrivals keep coasting while
     // the other eight continue to race under their own input.
     for(let i=0;i<270;i++){
@@ -329,14 +348,17 @@ test('GP finish keeps individual cameras, time and rank with twelve simultaneous
       const n=Math.min(12,4*(1+Math.floor(i/12)))
       assert.equal(r.players.filter(p=>p.finish!=null).length,n)
       assert.equal(r.done,i>=264,art.name+' '+i)
+      assert.equal(new Set(r.players.map(p=>p.rank)).size,12)
       for(const p of r.players.slice(0,n)){
         const start=12*Math.floor(p.id/4)
         assert.equal(p.finishTick,1001+start)
         assert.equal(p.gpAge,Math.min(240,i-start))
         assert.equal(Math.floor(p.finish/10)*10,p.splits[0])
         assert.equal(p.splits.length,1)
-        // Equal time and approach distance share a rank on the LAN grid.
-        assert.equal(p.rank,1+4*Math.floor(p.id/4))
+        // Each group takes four consecutive places, frozen at the line.
+        if(!arrivals.has(p.id))arrivals.set(p.id,p.rank)
+        assert.equal(p.rank,arrivals.get(p.id))
+        assert.equal(Math.floor((p.rank-1)/4),Math.floor(p.id/4))
         assert.equal(p.gpOut,p.rank>(track>=24?7:4))
         assert.ok([p.x,p.y,p.v,p.heading,...p.camera].every(Number.isFinite))
       }
@@ -526,7 +548,9 @@ test('All 40 courses include the lost coin frames and distinguish jumps from hig
 test('Music is assigned per course and package, with separate menu and arena loops',()=>{
   const themes=['12061302615346125047','12065231064531062437']
   for(const [i,world] of worlds.entries()){
-    assert.equal(Object.keys(world.audio).length,50)
+    assert.equal(Object.keys(world.audio).length,60)
+    for(const key of ['grass','gravel','snow','roulette'])assert.ok(world.audio[key].loopEnd>.05)
+    assert.ok(world.audio.slotend.url.endsWith('.ogg'))
     assert.ok(world.audio.checkered.url.endsWith('.ogg'))
     assert.notEqual(world.audio.star.url,world.audio.arena.url)
     assert.ok(world.audio.star.loopEnd>512/60)

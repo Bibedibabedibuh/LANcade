@@ -234,21 +234,10 @@ async function run(){
     assert.equal(await accent(face),color,game)
     assert.equal(await face.evaluate(img=>getComputedStyle(img).outlineColor),outline,game)
   }
-  async function openOptions(page,id,duel=false){
+  async function openOptions(page){
     await page.locator('#game iframe').waitFor()
     await page.locator('#roomLoad').waitFor({state:'hidden',timeout:20000})
     const frame=page.frameLocator('#game iframe')
-    const lineup=frame.locator('.lc-compact .lc-lineup [data-lc-player]')
-    const alex=lineup.filter({hasText:'Alex'}).locator('img.lc-portrait')
-    await alex.waitFor()
-    await checkFace(alex,id)
-    if(duel){
-      const bea=lineup.filter({hasText:'Bea'}).locator('img.lc-portrait')
-      await bea.waitFor()
-      await checkFace(bea,id,'#100029','rgb(16, 0, 41)')
-    }
-    await page.click('#roomOptions[aria-pressed=false]')
-    await frame.locator('.lc-lineup').waitFor({state:'hidden'})
     return frame
   }
   const actions={}
@@ -256,8 +245,8 @@ async function run(){
     console.log('Checking '+id)
     const card=host.locator('[data-game='+id+']')
     await card.locator('.enter').click()
-    const frame=await openOptions(host,id)
-    if(id==='castle')await frame.locator('#players').click()
+    const frame=await openOptions(host)
+    await frame.locator('.room-tab').last().click()
     // Kart95 pairs the nickname with its grid number. Its profile photo is in the game bar.
     if(id==='kart95'){
       const row=frame.locator('#players > div').filter({hasText:'Alex · Du'})
@@ -265,7 +254,7 @@ async function run(){
       assert.equal(await row.locator('b').textContent(),'1')
     }
     const face=id==='kart95'?host.locator('#gameProfile img.dashboardAvatar'):
-      frame.locator('[data-lc-player]:not(.lc-lineup *)').filter({hasText:'Alex'}).locator('img.lc-portrait').first()
+      frame.locator('[data-lc-player]').filter({hasText:'Alex'}).locator('img.lc-portrait').first()
     await checkFace(face,id)
     assert.equal(await accent(host.locator('#gameProfile span')),'#66eecc')
     assert.equal(await host.locator('#gameProfile').textContent(),'Alex')
@@ -299,8 +288,9 @@ async function run(){
   await host.click('#dashboardDialog .x')
   await guest.waitForSelector('#dashboardBanner')
   for(const p of [host,guest])await p.click('[data-game=galaxy] .enter')
-  const h=await openOptions(host,'galaxy',true)
-  await openOptions(guest,'galaxy',true)
+  const h=await openOptions(host)
+  const flightGuest=await openOptions(guest)
+  for(const frame of [h,flightGuest])await frame.locator('.room-tab').last().click()
   await h.locator('#start:enabled').waitFor()
   await h.locator('#pilots .lc-portrait').nth(1).waitFor()
   await guest.frameLocator('iframe').locator('#pilots .lc-portrait').nth(1).waitFor()

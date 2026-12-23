@@ -1,4 +1,5 @@
-import {engines,ccOffsets,losses,traction,bearings} from './rules.js'
+import {engineClasses} from './engine-classes.js'
+import {engines,losses,traction,bearings} from './rules.js'
 
 // Imported maps: one 8 px tile spans 3.2 world units. The DSP vector has 8 fractional bits.
 export const unit=.4/256,turnUnit=2*Math.PI/65536,scale=26/912
@@ -149,8 +150,9 @@ function steering(p,steer,strong,tile,speed,base,engine,accelerating=false,gripI
   // skid cannot begin until recoil and its $1C recovery have ended.
   }else if(!p.kartSpin&&!p.impact&&!p.banana&&!p.fishSpin)slide(p,steer,strong,tile,speed,base,gripInput,engine.fastClass)
   const [lock,counter,step,centre]=engine.steering[strong?2:0]
-  // An airborne trap keeps the steering lock while slip still changes.
-  if(p.pendingTrap&&p.rampZ)p.rack=rack
+  // A banana releases the rack with the contact timer. A stationary
+  // shell keeps the lock through touchdown even as slip changes.
+  if(p.pendingTrap&&p.rampZ&&(p.pendingTrap!==2||p.contactLock))p.rack=rack
   else if(!steer)p.rack=approach(rack,centre)
   else if(rack*steer<0)p.rack=rack+steer*counter
   else p.rack=steer*rack>=lock?steer*lock:rack+steer*step
@@ -227,7 +229,7 @@ export function rivalRamp(p,tile,theme){
 // component retains its fractional byte. The takeoff vector is already set.
 const rampRadius=(speed,theme)=>Math.max(736,Math.min(theme===6?1024:32767,Math.floor(speed)))
 const rampHorizontal=radius=>radius*sine[78]>>15
-export function rampMotion(p,theme,low=false){
+export function rampMotion(p,theme,low=false,minRise=0){
   if(!p.rampZ&&!p.lowRamp){
     const raw=Math.round(p.v/scale*65536)/65536
     // $80:B79E caps the castle tileset at $0400 before applying the
@@ -237,7 +239,7 @@ export function rampMotion(p,theme,low=false){
     // for the small bumps on dirt. Only the full ramp enforces a minimum.
     p.lowRamp=low
     if(!low)p.v=(rampHorizontal(radius)+raw%1)*scale
-    p.rampV=low?Math.floor(raw)*sine[13]>>15:radius*sine[14]>>15
+    p.rampV=low?Math.floor(raw)*sine[13]>>15:Math.max(minRise,radius*sine[14]>>15)
     // In flight the integer part of the force is cleared, not its fraction.
     p.rampForce=p.force-Math.floor(p.force)
     p.rampZ=low?0:640
@@ -266,7 +268,7 @@ export function rampMotion(p,theme,low=false){
   if(p.rampForce!=null&&!p.inShellWait)p.force=p.rampForce
 }
 
-const slipThreshold=(engine,cc)=>engine.speed+(ccOffsets[cc]??288)-(cc===2?0x120:0)
+const slipThreshold=(engine,cc)=>engine.speed+engineClasses[cc].offset-engineClasses[cc].slip
 const skipRadius=speed=>speed-(speed<1024?160:704)
 const skipSpeed=speed=>Math.floor(skipRadius(speed)*32138/32768)
 // DSP-1 sine table at $0800. Rounding the coefficient up changes the
@@ -369,6 +371,7 @@ export function waterMotion(p,steer,gas,shore,lastSteer,strong=false,cc=1,hop=fa
       // not reinterpret the swimming velocity as another collision.
       p.force=0;p.releaseRebound=false
       if(p.skipWall)p.waterRebound=true
+      if(!p.skipWall&&p.waterBump===1)p.swimSteer=p.lastSteer||0
       swimTurn(p,0,p.skipWall?lastSteer:p.swimSteer||0,strong)
     }else{
       lockedTurn(p)
@@ -547,7 +550,7 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
     }else if(p.moleShakes>=5)p.moleTicks=p.moleShakes=0
   }
   const engine=engineFor(p.profile,cc)
-  const base=engine.speed+(ccOffsets[cc]??288)
+  const base=engine.speed+engineClasses[cc].offset
   // $80:AA54 adds $0120 to the comparison speed only at 150 cc.
   // The actual engine ceiling and the release threshold are unchanged.
   const skidBase=slipThreshold(engine,cc)
@@ -625,21 +628,22 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
     p.v=(raw-64)*scale
   }
   if(p.pipePush&&(!p.push||Math.abs(p.slide)<=160||p.kartSpin||p.spin))p.pipePush=false
-  const powered=p.boost||p.turbo
+  const powered=p.boost||p.turbo||p.draftBoost
   // $80:AAFA switches to grip recovery before the engine runs, also
   // when braking through $0100 on a surface that still allows slip.
   const leavingSkid=p.skid&&(speed<256||!p.ink&&!hop&&!brake&&traction.surface[(tile-64)>>1]===0)
   const dirt=!leavingSkid&&(!p.push||Math.abs(p.slide)<=160)&&tile>=84&&tile<=94&&!p.boost&&!p.star
-  const limit=dirt?engine.terrain[(tile-84)>>1]*16+(cc>=2?48:0):base+Math.min(10,p.coins)*8
-  const cap=limit*(p.mini&&!p.lightning&&!p.rivalMini ? .62 : 1)*(p.turbo&&!p.boost?1.1:1)+(p.boost?420:0)
+  const limit=dirt?engine.terrain[(tile-84)>>1]*16+engineClasses[cc].terrain:p.coinLimit===10?base*(1+.006*Math.min(10,p.coins)):base+Math.min(10,p.coins)*8
+  const pulse=!powered&&!dirt&&!p.star&&!p.mini&&!p.spin&&!p.impact&&!p.bump&&gas&&!brake?(p.coinPulse||0)/12:0
+  const cap=base*.015*pulse+limit*(p.mega?1.16:p.cloud?1.12:1)*(p.mini&&!p.lightning&&!p.rivalMini ? .62 : 1)*(p.draftBoost&&!p.boost?1.14:p.turbo&&!p.boost?1.1:1)+(p.boost?420:0)
   // $80:A74A masks the high byte to three bits. A final panel
   // impulse can carry speed past $07ff before the throttle is released.
   const band=(speed>>8)&7
   const fraction=(p.force||0)-Math.floor(p.force||0)
   const recoveringGrip=p.push&&Math.abs(p.slide)>160
   let accelerating=false
-  const takeoff=(tile===16||tile===34&&speed>=512)&&!p.air&&p.bot==null
-  if(takeoff||bump&&!p.air&&!p.launch&&!p.lowRamp&&!p.rampZ&&p.bot==null){
+  const takeoff=(tile===16||tile===34&&speed>=512)&&!p.air&&(p.bot==null||p.padBot)
+  if(takeoff||bump&&!p.air&&!p.launch&&!p.lowRamp&&!p.rampZ&&(p.bot==null||p.padBot)){
     // Ramp takeoff precedes the engine cap and rack reduction.
     p.force=fraction
   }else if(p.gpAge!=null&&(p.skid||recoveringGrip)){
@@ -672,7 +676,8 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
   }else if(powered)p.force=Math.min((p.boost?50:20),cap-raw)
   else{
     accelerating=true
-    p.force=p.overrev ? .75 : engine.acceleration[Math.min(15,speed>>6)]/16*(cc===3?2:1)
+    p.force=p.overrev ? .75 : engine.acceleration[Math.min(15,speed>>6)]/16*engineClasses[cc].throttle
+    if(pulse&&!p.overrev)p.force+=Math.min(2*pulse,Math.max(0,cap-raw-p.force))
   }
   if(p.holdRecoil){
     p.holdRecoil=false
@@ -1059,7 +1064,7 @@ export function flatten(l,phase){
   l.contactLock=8
 }
 
-export function collide(a,b,coins=false,starClock=null,small=null,phase=0,theme){
+export function collide(a,b,coins=false,starClock=null,small=null,phase=0,theme,lan=false){
   const lock=Math.max(a.contactLock||0,b.contactLock||0)
   // $81:982A checks the wall contact flag ($5A), not the remaining
   // wall lock ($5C). A kart can hit a driver already rebounding.
@@ -1108,7 +1113,7 @@ export function collide(a,b,coins=false,starClock=null,small=null,phase=0,theme)
     }
     // $81:9C1D. A heavier rival uses its own lower-screen column,
     // even when the lighter kart belongs to a player.
-    const angle=h.cpuStart?(h.mapLeft?0xe00:-0xe00):(left?-1:1)*(l.bot!=null?0x1800:0xe00)
+    const angle=h.cpuStart?(h.mapLeft?0xe00:-0xe00):(left?-1:1)*(l.bot!=null&&!l.padBot?0x1800:0xe00)
     deflect(h,h.inHeading,0,heavy-((heavy-light)>>1))
     // $81:9C57 keeps the addition's carry for the radius.
     const facing=Math.round((h.inHeading*(h.mirror?-1:1)+Math.PI/2)/turnUnit)&65535
@@ -1137,7 +1142,7 @@ export function collide(a,b,coins=false,starClock=null,small=null,phase=0,theme)
       }
       p.cpuLock=7
     }
-    if(p.bot!=null)continue
+    if(p.bot!=null&&(!lan||p.cpuStart))continue
     if(powered(p)){p.mushroom=true;p.boost++}
     // The impact takes precedence over the pending growth animation.
     if(p.inShellWait)p.shellWait=p.inShellWait
@@ -1306,7 +1311,11 @@ function applyKartRecoil(p,dir){
 // Even while the rebound fixes velocity, the steering rack continues
 // turning the body. The locked frames keep the incoming rack value.
 function lockedTurn(p){
-  const turn=p.lockSteer?p.lockSteer*slowTurn(Math.floor(p.v/scale+1e-8)):p.mirror?-(-p.rack>>3):p.rack>>3
+  // A second impact can lift a crawling kart above the slow-turn table
+  // while the first contact still holds the previous steering input.
+  const speed=Math.floor(p.v/scale+1e-8)
+  if(speed>=128)p.lockSteer=0
+  const turn=p.lockSteer?p.lockSteer*slowTurn(speed):p.mirror?-(-p.rack>>3):p.rack>>3
   p.dir+=turn*turnUnit
   p.heading+=turn*turnUnit
   p.faceOffset=-(p.lean||0)

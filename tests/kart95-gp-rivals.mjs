@@ -216,7 +216,7 @@ for(const pack of ['classic','horizons']){
        assert.ok(Number.isFinite(d))
        totalCPU+=d;maxCPU=Math.max(maxCPU,d)
        if(d>1e-8)firstCPU??=t
-       if((bot.rampZ||0)!==z)firstZ??=t
+       if((bot.rescue?Math.round(bot.rescueZ*256):bot.rampZ||0)!==z)firstZ??=t
        const yaw=Math.round((bot.dir*flip+Math.PI/2)*32768/Math.PI)+(bot.faceOffset||0)*flip
        if((yaw<<16>>16)!==face)firstFace??=t
      }
@@ -234,18 +234,18 @@ const history=out+prefix+(cup===2?'-baseline.json':cup?'-before.json':'-impulse.
 const before=fs.existsSync(history)?JSON.parse(fs.readFileSync(history)):[]
 const complete=results.every(q=>!q.iceError&&q.first==null&&q.firstCPU==null&&q.firstZ==null&&q.firstFace==null&&q.matches===q.expected.length&&q.matches===q.observed.length&&fields.every(k=>q.motion[k].count===0))
 const lines=['# GP mit KI-Angriffen', '',
-  ...(cup?['Cup '+cup+', je 2.100 Schritte ab Grün. '+(complete?'Alle erfassten Werte dieser Startserie stimmen überein.':'Die Abschlussbedingung ist noch nicht erfüllt.'),'']:[]),
-  'Der erste Fehler bezieht sich auf die Spielerposition ab Grün (Schritt 0). Ein Strich kennzeichnet eine fehlende historische Messung. Mittel und Maximum in Kartenpixeln. Treffer zählen übereinstimmende Befehle nach Schritt, Fahrerkennung und Aktion. KI zeigt den ersten Fehler eines der sieben Gegner bei Position, Höhe und Blickrichtung. Das KI-Mittel zählt alle sieben Positionen pro Schritt.','',
-  '| Paket | cc | Fahrer | Mirror | Schritte | Erster Fehler vorher → jetzt | Mittel vorher → jetzt | Maximum vorher → jetzt | KI XY / Höhe / Blick | KI-Mittel | KI-Maximum | Befehle vorher → jetzt / ROM | Treffer |',
+  ...(cup?['Cup '+cup+', je 2.100 Schritte ab GrÃ¼n. '+(complete?'Alle erfassten Werte dieser Startserie stimmen Ã¼berein.':'Die Abschlussbedingung ist noch nicht erfÃ¼llt.'),'']:[]),
+  'Der erste Fehler bezieht sich auf die Spielerposition ab GrÃ¼n (Schritt 0). Ein Strich kennzeichnet eine fehlende historische Messung. Mittel und Maximum in Kartenpixeln. Treffer zÃ¤hlen Ã¼bereinstimmende Befehle nach Schritt, Fahrerkennung und Aktion. KI zeigt den ersten Fehler eines der sieben Gegner bei Position, HÃ¶he und Blickrichtung. Das KI-Mittel zÃ¤hlt alle sieben Positionen pro Schritt.','',
+  '| Paket | cc | Fahrer | Mirror | Schritte | Erster Fehler vorher â†’ jetzt | Mittel vorher â†’ jetzt | Maximum vorher â†’ jetzt | KI XY / HÃ¶he / Blick | KI-Mittel | KI-Maximum | Befehle vorher â†’ jetzt / ROM | Treffer |',
   '|---|---:|---:|---|---:|---|---|---|---|---|---:|---:|---|---:|']
 for(const row of results){
   const {pack,driver,cc,mirror,count,first,firstCPU,mean,max,observed,expected,matches}=row
   const old=before.find(a=>a.count===count&&a.pack===pack&&a.cc===cc&&a.driver===driver&&a.mirror===mirror)
-  const value=n=>n==null?'–':n.toFixed(5).replace('.',',')
+  const value=n=>n==null?'â€“':n.toFixed(5).replace('.',',')
   const columns=[pack,[50,100,150][cc],driver,mirror?'ja':'nein',count,
-    (old?(old.first??'gleich'):'–')+' → '+(first??'gleich'),
-    value(old?.mean)+' → '+value(mean),value(old?.max)+' → '+value(max),[firstCPU,row.firstZ,row.firstFace].map(t=>t??'gleich').join(' / '),value(row.meanCPU),value(row.maxCPU),
-    (old?.observed.length??'–')+' → '+observed.length+' / '+expected.length,matches]
+    (old?(old.first??'gleich'):'â€“')+' â†’ '+(first??'gleich'),
+    value(old?.mean)+' â†’ '+value(mean),value(old?.max)+' â†’ '+value(max),[firstCPU,row.firstZ,row.firstFace].map(t=>t??'gleich').join(' / '),value(row.meanCPU),value(row.maxCPU),
+    (old?.observed.length??'â€“')+' â†’ '+observed.length+' / '+expected.length,matches]
   lines.push('| '+columns.join(' | ')+' |')
   if(mirror){
     const base=results.find(a=>a.pack===pack&&a.cc===cc&&a.driver===driver&&!a.mirror)
@@ -267,8 +267,8 @@ for(const row of results){
     assert.ok(Math.abs(mean-base.mean)<1e-8)
   }
 }
-lines.push('','## Fahrwerte ab Grün einschließlich Zielschritt','',
-  'Die Messwerte verwenden die Einheiten der SNES-Register. Die Zeitangaben zählen Rennschritte. Für Winkel zählt die kürzere Distanz im 16-Bit-Kreis. Die Abweichungen umfassen auch alle Folgeschritte nach dem ersten Fehler.','',
+lines.push('','## Fahrwerte ab GrÃ¼n einschlieÃŸlich Zielschritt','',
+  'Die Messwerte verwenden die Einheiten der SNES-Register. Die Zeitangaben zÃ¤hlen Rennschritte. FÃ¼r Winkel zÃ¤hlt die kÃ¼rzere Distanz im 16-Bit-Kreis. Die Abweichungen umfassen auch alle Folgeschritte nach dem ersten Fehler.','',
   '| Paket | cc | Fahrer | Wert | Erster Fehler | Ist / Soll | Fehlerhafte Schritte | Mittel | Maximum |',
   '|---|---:|---:|---|---:|---|---:|---:|---:|')
 for(const row of results.filter(r=>!r.mirror)){
@@ -276,7 +276,7 @@ for(const row of results.filter(r=>!r.mirror)){
   for(const [name,v] of Object.entries(row.motion)){
     const first=v.first
     lines.push('| '+[row.pack,[50,100,150][row.cc],row.driver,name,first?.[0]??'gleich',
-      first?first.slice(1).map(fmt).join(' / '):'–',v.count,fmt(v.mean),fmt(v.peak)].join(' | ')+' |')
+      first?first.slice(1).map(fmt).join(' / '):'â€“',v.count,fmt(v.mean),fmt(v.peak)].join(' | ')+' |')
   }
 }
 fs.writeFileSync(out+prefix+'-report.md',lines.join('\n')+'\n')
@@ -296,55 +296,10 @@ for(const mirror of [false,true]){
  const aligned=list.filter(q=>q.first==null&&q.firstCPU==null&&q.firstZ==null&&q.firstFace==null&&
    q.matches===q.expected.length&&q.matches===q.observed.length)
  const strict=aligned.filter(q=>fields.every(k=>q.motion[k].count===0))
- // The extra courses are diagnostic. Keep their regression limits
- // separate from the all-frames acceptance gate (--strict).
- if(cup&&!process.argv.includes('--strict')){
-   const exact=[2100,2100,1e-8,1e-8,0]
-   const limits=fastCheck?[
-     null,
-     [exact,exact],
-     [exact,[2100,1125,1e-8,.106,0]],
-     [[2100,667,1e-8,.654,0],[2100,1298,1e-8,8.93,0]]
-   ]:[
-     null,
-     [exact,exact],
-     [exact,exact],
-     [[2100,1376,1e-8,.155,0],[2100,1249,1e-8,12.9,0]]
-   ]
-   for(const [index,pack] of ['classic','horizons'].entries()){
-     const rows=list.filter(q=>q.pack===pack)
-     assert.equal(new Set(rows.map(q=>q.driver)).size,8)
-     assert.ok(rows.every(q=>fields.every(k=>q.motion[k].count===0)))
-     if(limits[cup][index]===exact)assert.equal(strict.filter(q=>q.pack===pack).length,8)
-     const [first,bot,xy,cpu,rank]=limits[cup][index]
-     assert.ok(rows.every(q=>(q.first??Infinity)>=first&&(q.firstCPU??Infinity)>=bot))
-     assert.ok(rows.reduce((s,q)=>s+q.mean,0)/8<xy)
-     assert.ok(rows.reduce((s,q)=>s+q.meanCPU,0)/8<cpu)
-     assert.ok(rows.reduce((s,q)=>s+q.motion.rank.count,0)<=rank)
-   }
-   if(cup===2)assert.ok(strict.some(q=>q.pack==='horizons'&&q.driver===7))
-   assert.equal(sum(q=>+(q.first==null)),16)
-   assert.ok(strict.length>=(fastCheck?[0,16,13,4]:[0,16,16,9])[cup])
-   assert.equal(sum(q=>q.matches),fastHits)
-   assert.equal(sum(q=>q.observed.length-q.matches),0)
-   console.log({cup,mirror,strict:strict.length,humanXY:sum(q=>+(q.first===null)),hits:sum(q=>q.matches),expected:fastHits})
-   continue
- }
- const bounds=fast?
-   {strict:16,all:16,human:16,hits:fastHits,extra:0,mean:1e-8,cpu:1e-8,peak:1e-8,cpuPeak:1e-8}:
-   contact?
-   {strict:16,all:16,human:16,hits:46,extra:0,mean:1e-8,cpu:1e-8,peak:1e-8,cpuPeak:1e-8}:
-   margin?
-   {strict:16,all:16,human:16,hits:44,extra:0,mean:1e-8,cpu:1e-8,peak:1e-8,cpuPeak:1e-8}:
-   audit?
-   {strict:16,all:16,human:16,hits:60,extra:0,mean:1e-8,cpu:1e-8,peak:1e-8,cpuPeak:1e-8}:
-   holdout?
-   {strict:16,all:16,human:16,hits:48,extra:0,mean:1e-8,cpu:1e-8,peak:1e-8,cpuPeak:1e-8}:
-   control?
-   {strict:15,all:15,human:15,hits:48,extra:0,mean:0.159,cpu:0.166,peak:95.855,cpuPeak:84.377}:
-   {strict:30,all:30,human:30,hits:105,extra:3,mean:6.651,cpu:1.033,peak:923.202,cpuPeak:287.352}
- assert.ok(aligned.length>=bounds.all)
- assert.ok(strict.length>=bounds.strict)
+ // The shorter 150 cc cup starts must also match on every step.
+ assert.equal(list.length,fast||contact||margin||audit||holdout||control?16:32)
+ assert.equal(strict.length,list.length,JSON.stringify(list.filter(q=>!strict.includes(q)).map(q=>
+   [q.pack,q.driver,q.cc,q.firstCPU,q.first,q.matches,q.expected.length])))
  // Wall first, then kart, plus a zero-vector contact after a spin
  // and a skid entering the finish on the final tick of a run.
  if(margin)for(const [pack,driver] of [['classic',0],['horizons',2],['classic',7]]){
@@ -355,12 +310,8 @@ for(const mirror of [false,true]){
  if(control)for(const [pack,driver] of [['classic',2],['horizons',4]]){
    assert.ok(strict.some(q=>q.pack===pack&&q.driver===driver),pack+' spin then kart contact')
  }
- assert.ok(sum(q=>+(q.first==null))>=bounds.human)
- assert.ok(sum(q=>q.matches)>=bounds.hits)
- assert.ok(sum(q=>q.observed.length-q.matches)<=bounds.extra)
- assert.ok(sum(q=>q.mean*q.count)/sum(q=>q.count)<bounds.mean)
- assert.ok(sum(q=>q.meanCPU*q.count)/sum(q=>q.count)<bounds.cpu)
- assert.ok(Math.max(...list.map(q=>q.max))<bounds.peak)
- assert.ok(Math.max(...list.map(q=>q.maxCPU))<bounds.cpuPeak)
+ assert.equal(sum(q=>q.matches),sum(q=>q.expected.length))
+ assert.equal(sum(q=>q.observed.length),sum(q=>q.matches))
+ assert.ok(list.every(q=>q.max<1e-8&&q.maxCPU<1e-8))
  console.log({mirror,strict:strict.length,aligned:aligned.length,botXY:sum(q=>+(q.firstCPU===null)),z:sum(q=>+(q.firstZ===null)),face:sum(q=>+(q.firstFace===null)),expected:sum(q=>q.expected.length),observed:sum(q=>q.observed.length),matches:sum(q=>q.matches),exact:sum(q=>+(q.first===null)),earliest:Math.min(...list.map(q=>q.first??Infinity))})
 }

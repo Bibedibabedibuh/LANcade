@@ -8,7 +8,7 @@ import {classicItems,battleRequirement,driverClass,tracks} from '../app/public/k
 installPacks('app/kart95-packs',new Map())
 const settings={mode:'arena',cc:1,laps:3,enabled:classicItems,balloons:true}
 const arenas=tracks.flatMap((t,i)=>t.arena?[i]:[])
-assert.equal(arenas.length,8)
+assert.equal(arenas.length,12)
 const advance=r=>step(r,new Map())
 function start(track,mirror,n){
   const seats=Array.from({length:n},(_,id)=>({id,online:true,driver:id,profile:driverClass[id]}))

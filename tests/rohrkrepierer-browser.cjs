@@ -264,7 +264,6 @@ async function run(){
     await host.keyboard.press('Escape')
     await host.locator('#keySettings').waitFor({state:'hidden'})
   }
-  await host.click('#roomOptions[aria-pressed=false]')
   await h.locator('#duration').selectOption('120')
   await until(()=>state?.settings.duration===120)
   const variant={lives:1,team:2,roulette:3,full:2}[mode]??0
@@ -291,7 +290,6 @@ async function run(){
     await h.locator('#fill').click()
     await until(()=>state?.players.length===12)
   }
-  await host.click('#roomOptions[aria-pressed=true]')
   await snap('setup')
   await readyAll(browser)
   await h.locator('#start:enabled').click()

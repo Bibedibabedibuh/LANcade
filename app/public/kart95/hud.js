@@ -1,4 +1,6 @@
-import {classicOrder,stolenIcon,displayTime,clockText} from './track.js'
+import {teamColors,items} from './item-catalog.js'
+import {pixelText} from './pixel-type.js'
+import {classicOrder,stolenIcon,displayTime,clockText} from './track-core.js'
 import {artImage,drawGuest,hasDriverArt} from './view.js'
 import {itemBadge,icon} from './icons.js'
 
@@ -70,6 +72,42 @@ function tintCoins(canvas,ctx,x,y,age,port){
 // Keep the console pixel grid independent of road resolution and zoom.
 // The top strip is BG3. The lower digits use the OBJ palette. Place
 // masks come from two HDMA window intervals per scanline.
+function itemWindow(ctx,art,font,origin,focus,shown,enabled){
+  ctx.drawImage(font,96,5,32,19,origin,4,32,19)
+  // The first icon replaces the initial placeholder tiles. Once used,
+  // the empty slot stays black, including during roulette flashes.
+  if(focus.hudPort===1&&!shown&&!focus.hudUsed){
+    const rows=portTwo[art.key.split('/')[0]]
+    if(rows)ctx.drawImage(secondBadge(font,rows),origin+8,7)
+  }else if((shown||focus.hudUsed)&&enabled){
+    ctx.fillStyle='#000'
+    ctx.fillRect(origin+8,7,16,14)
+  }
+  if(shown&&enabled){
+    const x=origin+8
+
+    const triple=shown>=4&&shown<=7&&focus.item===shown&&focus.ammo>0
+    const col=classicOrder.indexOf(triple?[2,3,17,1][shown-4]:shown)
+    if(col>=0||shown===stolenIcon){
+      const sheet=artImage(col<0?art.stolenArt:art.sprites)
+      if(sheet.naturalWidth)ctx.drawImage(sheet,Math.max(0,col)*16,0,16,14,x,7,16,14)
+    }else ctx.drawImage(itemBadge(shown)||icon(shown),x-2,5,20,20)
+    if(triple){
+      ctx.fillStyle='#000';ctx.fillRect(x+7,12,10,9)
+      ctx.drawImage(font,8*focus.ammo,24,8,8,x+9,13,8,8)
+    }
+  }
+}
+
+export function battleHud(canvas,art,focus,port){
+  const ctx=canvas.getContext('2d')
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+  const font=artImage(art.hudArt)
+  if(!font?.naturalWidth)return
+  ctx.imageSmoothingEnabled=false
+  itemWindow(ctx,art,font,canvas.width-48,{hudUsed:focus.hudUsed,hudPort:port},focus.hudItem,true)
+}
+
 export function raceHud(canvas,road,state,focus,shown,compact=false,rankLayer){
   if(rankLayer){
     if(rankLayer.width!==canvas.width)rankLayer.width=canvas.width
@@ -79,6 +117,10 @@ export function raceHud(canvas,road,state,focus,shown,compact=false,rankLayer){
   const ctx=canvas.getContext('2d')
   const art=road.art
   const font=art.hudArt&&artImage(art.hudArt)
+  if(state.settings.preset&&font?.naturalWidth&&!(focus.finishAge>=244)){
+    lanHud(ctx,art,font,road,state,focus,shown,compact)
+    return true
+  }
   if(road.arena||!font?.naturalWidth||focus.finishAge>=244){
     ctx.clearRect(0,0,canvas.width,canvas.height)
     return false
@@ -96,47 +138,30 @@ export function raceHud(canvas,road,state,focus,shown,compact=false,rankLayer){
     }
   }
   const origin=w-112
-  const ms=displayTime(tick,focus.duelClock??focus.duelTime??focus.finish,focus.hudPort)
+  const ms=displayTime(focus.hudClockTick??tick,focus.duelClock??focus.duelTime??focus.finish,focus.hudPort)
   const str=clockText(ms).padStart(8,'0')
   for(let i=0;i<8;i++){
     const digit=str[i]===':'?10:str[i]==='.'?11:+str[i]
     stamp(8*digit,0,8,16,origin+32+8*i,7)
   }
-  stamp(96,5,32,19,origin,4)
-  // The first icon replaces the initial placeholder tiles. Once used,
-  // the empty slot stays black, including during roulette flashes.
-  if(focus.hudPort===1&&!shown&&!focus.hudUsed){
-    const rows=portTwo[art.key.split('/')[0]]
-    if(rows)ctx.drawImage(secondBadge(font,rows),origin+8,7)
-  }else if((shown||focus.hudUsed)&&mode!=='trial'&&state.settings.enabled){
-    ctx.fillStyle='#000'
-    ctx.fillRect(origin+8,7,16,14)
-  }
-  if(shown&&mode!=='trial'&&state.settings.enabled){
-    const x=origin+8
-
-    const col=classicOrder.indexOf(shown)
-    if(col>=0||shown===stolenIcon){
-      const sheet=artImage(col<0?art.stolenArt:art.sprites)
-      if(sheet.naturalWidth)ctx.drawImage(sheet,Math.max(0,col)*16,0,16,14,x,7,16,14)
-    }else ctx.drawImage(itemBadge(shown)||icon(shown),x-2,5,20,20)
-  }
+  itemWindow(ctx,art,font,origin,focus,shown,mode!=='trial'&&state.settings.enabled)
   if(mode==='trial')return true
   const bottom=compact?h-38:h
-  const rank=focus.hudRank??focus.rank
+  // The rank window latches its digit and blend before photo correction.
+  const rank=focus.duelAge>=2&&focus.duelLead!=null?(focus.duelLead?1:2):focus.hudRank??focus.rank
   const large=focus.rankLarge
-  if(rank>0&&rank<=8&&rankLayer){
+  function drawRank(digit){
     const c=rankLayer.getContext('2d')
     const ink=focus.rankInk??0x0e0e0e
     const rgb=[16,8,0].map(shift=>Math.round((ink>>shift&31)*255/31))
     c.imageSmoothingEnabled=false
-    if(large)c.drawImage(font,(rank-1)*48,32,48,64,w-64,bottom-71,48,64)
-    else c.drawImage(font,128+(rank-1)*16,0,16,20,w-32,bottom-32,16,20)
+    if(large)c.drawImage(font,(digit-1)*48,32,48,64,w-64,bottom-71,48,64)
+    else c.drawImage(font,128+(digit-1)*16,0,16,20,w-32,bottom-32,16,20)
     c.globalCompositeOperation='source-in'
     c.fillStyle='rgb('+rgb.join(',')+')'
     c.fillRect(0,0,w,h)
     c.globalCompositeOperation='source-over'
-  }else if(rank>0)number(rank,w-(large?55:32),bottom-(large?60:32),large?2:1)
+  }
   const coins=Math.min(99,Math.max(0,focus.hudCoins??focus.coins??0))
   const y=bottom-20
   stamp(88,24,8,8,w-66,y)
@@ -150,13 +175,32 @@ export function raceHud(canvas,road,state,focus,shown,compact=false,rankLayer){
     stamp(coins%10*8,24,8,8,w-42,y)
   }
   if(focus.boltTick!=null)tintCoins(canvas,ctx,w-66,y,Math.floor(tick)-focus.boltTick,focus.hudPort)
-  // $84:EF5B excludes OBJ pixels from colour addition on a failed GP.
-  if(rankLayer&&(focus.gpOut||focus.duelAge>=2&&focus.rank===2)){
+  if(rank>0&&rank<=8&&rankLayer){
     const c=rankLayer.getContext('2d')
-    c.globalCompositeOperation='destination-out'
-    c.drawImage(canvas,0,0)
-    c.globalCompositeOperation='source-over'
-  }
+    const result=focus.duelAge>=2
+    const blend=result&&(focus.duelWindow??focus.duelLead??(rank===1))
+    // The SNES has already latched the window used for OBJ colour math
+    // when Goalin_control swaps the two places. LAN may draw a corrected
+    // digit, but that overlay must not change the underlying OBJ colours.
+    const corrected=blend&&rank!==1
+    if(corrected){
+      drawRank(1)
+      c.globalCompositeOperation='destination-in'
+      c.drawImage(canvas,0,0)
+      c.globalCompositeOperation='source-over'
+      ctx.globalCompositeOperation='lighter'
+      ctx.drawImage(rankLayer,0,0)
+      ctx.globalCompositeOperation='source-over'
+      c.clearRect(0,0,w,h)
+    }
+    drawRank(rank)
+    // $84:EF5B excludes OBJ pixels from colour addition on a failed GP.
+    if(focus.gpOut||result&&(!blend||corrected)){
+      c.globalCompositeOperation='destination-out'
+      c.drawImage(canvas,0,0)
+      c.globalCompositeOperation='source-over'
+    }
+  }else if(rank>0)number(rank,w-(large?55:32),bottom-(large?60:32),large?2:1)
   if(mode==='cup'){
     // The four left-hand rows fill as the leaders finish. The full
     // twelve-seat result remains available in the LAN standings.
@@ -176,4 +220,234 @@ export function raceHud(canvas,road,state,focus,shown,compact=false,rankLayer){
     }
   }
   return true
+}
+
+function readyPulse(c,x,y,w,h,age){
+  if(!(age>=0&&age<24))return
+  c.save()
+  c.globalAlpha=1-age/24
+  c.fillStyle='#ffed60'
+  for(const a of [0,1])for(const b of [0,1]){
+    c.fillRect(x+a*(w-10),y+b*(h-2),10,2)
+    c.fillRect(x+a*(w-2),y+b*(h-8),2,8)
+    c.fillStyle='#fff9b4'
+  }
+  c.restore()
+}
+function edgeWarning(c,a,tick,reduced){
+  const {width:w,height:h}=c.canvas
+  const side=a.side||0
+  const pulse=reduced?0:Math.round(2*Math.sin(tick*(a.eta<16?.56:.32)))
+  c.save()
+  c.translate(side?(side<0?16:w-16):a.blue?(w>>1)+48:w>>1,side?Math.round(h*.31):a.blue?12:h-44)
+  c.rotate(side?-side*Math.PI/2:a.blue?Math.PI:0)
+  c.translate(0,pulse)
+  for(const y of [-7,0]){
+    for(let i=-8;i<=8;i++){
+      const v=y+6-Math.abs(i)
+      c.fillStyle='#10142a';c.fillRect(i-1,v-2,3,8)
+    }
+    for(let i=-8;i<=8;i++){
+      const v=y+6-Math.abs(i)
+      c.fillStyle=a.blue?'#46c7ff':'#ff4635';c.fillRect(i,v,1,4)
+      c.fillStyle='#fff';c.fillRect(i,v,1,1)
+    }
+  }
+  c.restore()
+}
+
+// The LAN canvas uses twice the console grid. Clock and standings keep
+// their native 1x tiles while the item slot stays at its former size.
+function lanHud(c,art,font,road,state,focus,shown,compact){
+  const {width:w,height:h}=c.canvas,mid=Math.floor(w/2),tick=state.signalTick
+  const enhanced=state.graphics&&state.graphics!=='classic'
+  const s=state.settings,trial=s.mode==='trial'
+  c.clearRect(0,0,w,h);c.imageSmoothingEnabled=false
+  const tile=(sx,sy,dx,dy,a=8,b=16,scale=1)=>c.drawImage(font,sx,sy,a,b,dx,dy,a*scale,b*scale)
+  const digits=(text,x,y,scale=1)=>{
+    for(const ch of text){
+      tile((ch===':'?10:ch==='.'?11:Number(ch))*8,0,x,y,8,16,scale)
+      x+=8*scale
+    }
+  }
+  if(!road.arena){
+    const time=displayTime(focus.hudClockTick??tick,focus.duelClock??focus.duelTime??focus.finish,focus.hudPort)
+    digits(clockText(time).padStart(8,'0'),w-75,10)
+  }else{
+    const label=focus.hits+' TREFFER'
+    pixelText(c,label,w-78,12)
+    pixelText(c,state.battleTime,w-78,22,'#ffec68')
+  }
+  if(!trial&&s.enabled&&focus.duelAge==null){
+    if(s.doubleItems){
+      let backup=focus.reserve||0
+      if(focus.reserveRoll){
+        const enabled=Array.from({length:items.length-1},(_,i)=>i+1).filter(k=>s.enabled&(1<<(k-1)))
+        backup=enabled[Math.floor(tick/4)%enabled.length]
+      }
+      itemWindow(c,art,font,mid-67,{hudUsed:true},backup,true)
+    }
+    const slide=s.doubleItems&&shown?Math.max(0,Math.min(1,1-(tick-(focus.promoted??-20))/12)):0
+    c.save();c.translate(mid-32,s.doubleItems?6:0);c.scale(2,2)
+    itemWindow(c,art,font,0,focus,slide?0:shown,true)
+    c.restore()
+    if(slide){
+      // Move only the incoming badge, keeping both inventory frames fixed.
+      const size=slide>.55?1:2
+      c.save();c.translate(mid-Math.round(51*slide)-16*size,33-Math.round(19*slide)-14*size)
+      c.scale(size,size)
+      c.beginPath();c.rect(6,5,20,19);c.clip()
+      itemWindow(c,art,font,0,focus,shown,true)
+      c.restore()
+    }
+    if(enhanced&&focus.item)readyPulse(c,mid-33,s.doubleItems?13:7,66,40,tick-focus.itemReady)
+    if(enhanced&&s.doubleItems&&focus.reserve)readyPulse(c,mid-68,3,34,21,tick-focus.reserveReady)
+    const power=focus.pow?25:focus.cloud?26:focus.mega?23:0
+    if(power){
+      const time=focus.pow||focus.cloud||focus.mega
+      const label=power===25?(time<16?'SPRUNG!':String(Math.ceil(time/30))):Math.ceil(time/60)+'S'
+      c.fillStyle='#061d24';c.fillRect(mid+34,8,27+6*label.length,22)
+      c.drawImage(icon(power),mid+35,9)
+      pixelText(c,label,mid+56,15,power===25?'#ff8250':'#ffea5e')
+    }else if(focus.expiry||focus.item===14){
+      const seconds=Math.max(0,Math.ceil((focus.expiry-tick)/60))
+      const label=focus.item===9?'×'+focus.ammo+' · '+seconds+'S':focus.item===11?seconds+'S':'×'+focus.ammo
+      c.fillStyle='#061d24';c.fillRect(mid+34,19,label.length*6+5,14)
+      pixelText(c,label,mid+37,22,'#ffea5e')
+    }
+  }
+  if(!trial&&!road.arena){
+    const coins=Math.min(10,Math.max(0,focus.hudCoins??focus.coins??0))
+    const x=mid-(s.doubleItems?139:106)
+    c.fillStyle='#002929';c.fillRect(x-2,17,68,20)
+    tile(88,24,x,19,8,8,2);tile(80,24,x+16,19,8,8,2)
+    for(const [i,d] of [Math.floor(coins/10),coins%10].entries()){
+      if(!coins&&(tick&8))c.drawImage(warningDigit(font),x+32+16*i,19,16,16)
+      else tile(8*d,24,x+32+16*i,19,8,8,2)
+    }
+    const age=tick-focus.coinChanged
+    if(enhanced&&age>=0&&age<48&&focus.coinDelta){
+      const label=(focus.coinDelta>0?'+':'')+focus.coinDelta
+      const y=39+(state.reduced?0:Math.round(4*Math.max(0,1-age/12)))
+      c.fillStyle='#061524';c.fillRect(x+48-label.length*3,y,label.length*6+5,11)
+      pixelText(c,label,x+51-label.length*3,y+2,focus.coinDelta>0?'#ffe75c':'#ff7365')
+    }
+  }
+  if(trial)return
+  const mine=state.own||focus
+  let label='',color='#fff468'
+  if(state.cutAt&&tick>=0&&!(tick<58&&focus.startLevel)){
+    const time=Math.max(0,Math.ceil((state.cutAt-tick)/60))
+    label=mine.eliminated&&tick-mine.eliminated<100?'AUSGESCHIEDEN · '+mine.rank+'. PLATZ':'LETZTES KART RAUS IN '+time+' S'
+    if(time<=5)color='#ff8661'
+  }else if(mine.finishTick!=null&&tick-mine.finishTick<150){
+    const rival=state.players.find(q=>q!==mine&&q.finish!=null&&Math.abs(q.finish-mine.finish)<=100)
+    label=(rival?'FOTOFINISH':mine.rank===1?'SIEG!':'ZIEL')+' · '+mine.rank+'. PLATZ'
+  }else if(s.startTurbo&&tick>=-92&&tick< -71)label='GAS!'
+  else if(tick>=0&&tick<58&&focus.startLevel){
+    label=['','GUTER START','SUPERSTART','PERFEKTER START'][focus.startLevel]
+    color=['','#54ddff','#ffa33d','#ff80d9'][focus.startLevel]
+  }else if(s.laps>1&&tick-focus.finalAt<90)label='LETZTE RUNDE!'
+  if(label){
+    const x=mid-label.length*3,y=Math.max((state.watchBottom||0)+8,state.alerts?.length?84:60)
+    c.fillStyle='#061524';c.fillRect(x-7,y-4,label.length*6+14,16)
+    c.fillStyle=color;c.fillRect(x-7,y-4,2,16);c.fillRect(x+5+label.length*6,y-4,2,16)
+    pixelText(c,label,x,y,color)
+  }
+  if(!state.spectating&&(!label||state.alerts?.length))feedback(c,art,state,focus,road,mid,tick)
+  const ranks=[...state.players].sort((a,b)=>Number(!!a.dnf)-Number(!!b.dnf)||(a.rank||99)-(b.rank||99)||a.n-b.n)
+  const row=17,nameWidth=33
+  const width=nameWidth+36
+  const top=compact?43:31,below=compact?63:6
+  const scale=Math.min(1,(h-top-below)/(ranks.length*row+26))
+  const block=(ranks.length*row+26)*scale
+  const y=Math.max(top,Math.min(h-below-block,(h-block)/2))
+  c.save();c.translate(w-(compact?14:19)-Math.ceil(width*scale),Math.floor(y));c.scale(scale,scale)
+  const place=String(focus.rank||focus.n)
+  c.fillStyle='#002929';c.fillRect(width-50,0,50,24)
+  digits(place,width-22-place.length*12,0,1.5)
+  pixelText(c,'/'+ranks.length,width-20,13,'#ffdf31',18)
+  for(const [i,p] of ranks.entries()){
+    const dy=26+i*row
+    const changing=tick-p.swapAt<30&&!p.eliminated
+    c.fillStyle=p.eliminated?'#293240':changing?p.gained>0?'#128251':'#953339':p.id===focus.id?'#ffd334':'#002929';c.fillRect(0,dy,width,16)
+    c.fillStyle='#002929';c.fillRect(0,dy,32,16)
+    if(p.dnf)pixelText(c,'-',6,dy+5,'#869a9a')
+    else{
+      const n=String(p.rank||i+1)
+      digits(n,16-8*n.length,dy)
+    }
+    if(p.driver<8&&!p.skin)tile(256+p.driver*16,0,16,dy,16,16)
+    else if(hasDriverArt(p.driver,p.skin))drawGuest(c,p.driver,p.skin,10,16,dy,16)
+    else if(p.driver<8)tile(256+p.driver*16,0,16,dy,16,16)
+    if(p.team||changing){
+      c.fillStyle=p.team?teamColors[p.team]:p.gained>0?'#76ffab':'#ff7162'
+      c.fillRect(-4,dy,4,16)
+    }
+    if(enhanced&&changing&&p.gained){
+      const up=p.gained>0,label=(up?'+':'')+p.gained
+      const x=-16-label.length*6
+      c.fillStyle='#071823';c.fillRect(x-2,dy+1,-x-3,14)
+      c.fillStyle=up?'#72ffac':'#ff8073'
+      for(let j=0;j<4;j++)c.fillRect(x+3-j,dy+(up?4+j:11-j),1+j*2,1)
+      c.fillRect(x+2,dy+6,3,4)
+      pixelText(c,label,x+9,dy+5,c.fillStyle)
+    }
+    if(p.eliminated){c.fillStyle='#040a1099';c.fillRect(0,dy,width,16)}
+    const name=p.bot!=null&&/^bot [0-9]{2}$/i.test(p.name)?p.name.replace(' ',''):p.name||'CPU'
+    pixelText(c,Array.from(name).slice(0,5).join(''),35,dy+5,p.eliminated?'#899199':p.id===focus.id&&!changing?'#111522':p.dnf?'#869a9a':'white',nameWidth-2)
+  }
+  c.restore()
+}
+
+export function statusStrip(canvas,speed,info,ink,compact){
+  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height
+  function strip(label,y,color){
+    if(!label)return
+    const width=Math.min(w*.59,label.length*6+8)|0,x=(w-width)>>1
+    c.fillStyle='#001214';c.fillRect(x,y,width,14)
+    c.fillStyle='#326369';c.fillRect(x+1,y,width-2,1)
+    pixelText(c,label,x+4,y+4,color,width-8)
+  }
+  const base=h-(compact?70:19)
+  strip(speed,base,'#fff')
+  strip(info,compact?48:base-16,ink||'#ffe041')
+}
+
+// Draw at native HUD resolution, below the inventory. Keep simultaneous
+// threats distinct, without covering the road with a full-width message.
+function feedback(c,art,state,p,road,mid,tick){
+  const red=state.alerts?.find(a=>!a.blue),blue=state.alerts?.find(a=>a.blue)
+  const alerts=[red,blue].filter(Boolean)
+  for(const [i,a] of alerts.entries()){
+    const x=mid-46+(alerts.length===2?i*96-48:0),y=56
+    const color=a.blue?'#50ccff':'#ff5741'
+    c.fillStyle='#061524';c.fillRect(x,y,92,22)
+    c.fillStyle=color;c.fillRect(x,y+19,Math.max(2,Math.round(92*(1-a.eta/52))),3)
+    if(a.blue)c.drawImage(itemBadge(12)||icon(12),x+1,y,20,20)
+    else {
+      const sheet=artImage(art.sprites)
+      if(sheet.naturalWidth)c.drawImage(sheet,classicOrder.indexOf(17)*16,0,16,14,x+3,y+2,16,14)
+    }
+    const hold=!a.blue&&[2,3,17].includes(p.item)&&state.settings.preset!=='snes'
+    const label=a.horn?'HUPE!':hold?p.trailing?'SCHUTZ':'HALTEN':a.blue?'STACHI':'PANZER'
+    pixelText(c,label,x+24,y+6,a.horn?'#ffeb52':'#fff')
+    for(let j=0;j<5;j++){
+      if(a.side)c.fillRect(x+80+a.side*(4-j),y+9-j,1,j*2+1)
+      else c.fillRect(x+80-j,y+(a.blue?6+j:12-j),j*2+1,1)
+    }
+  }
+  if(state.graphics&&state.graphics!=='classic'){
+    for(const a of alerts)edgeWarning(c,a,tick,state.reduced)
+  }
+  if(alerts.length)return
+  const gap=state.line&&state.line.s+p.lap*road.length-p.s
+  const prize=tick-p.linePrize<55
+  if(tick-p.parryTick<44||prize||state.line&&gap<68&&gap>-14){
+    const count=p.lineLap===p.lap?[1,2,4].filter(bit=>p.lineMask&bit).length:0
+    const label=tick-p.parryTick<44?'ABGEWEHRT!':prize?p.driftTurbo?'LINIEN-TURBO':'3 MUENZEN':
+      (state.line.side<0?'LINKS ':'RECHTS ')+count+'/3'
+    c.fillStyle='#061524';c.fillRect(mid-43,56,86,15)
+    pixelText(c,label,mid-label.length*3,60,'#61ffff')
+  }
 }

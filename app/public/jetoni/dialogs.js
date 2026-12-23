@@ -40,7 +40,7 @@ function renderWaiting(players){
   el.dataset.roster=key
   renderBots()
   if($('start'))$('start').disabled=players.filter(p=>p.online).length<2
-  if($('manage'))$('manage').disabled=!players.some(p=>p.id!==0&&!p.bot)
+  if($('manage'))$('manage').disabled=!players.some(p=>p.id!==S.me&&!p.bot)
   el.replaceChildren()
   players.forEach((p,i)=>{
     const label=document.createElement('span')
@@ -50,10 +50,6 @@ function renderWaiting(players){
     el.append(label)
   })
 }
-// Restore the actual start controls if a setup dialog replaced them.
-window.addEventListener('partyreadychange',()=>{
-  if(mode==='lobby'&&host()&&party.ready?.autoDue&&!$('start'))showLobby()
-})
 function showLobby(){
   if(!S?.players)return;
   const admin=host(),waiting=mode==='lobby',config=admin&&mode!=='run';
@@ -78,7 +74,7 @@ function showLobby(){
   else renderBots();
   if(config)setupDuration();
   on('practice',()=>{
-    if(S.players.every(p=>p.id===0||p.bot))return request('demo');
+    if(S.players.every(p=>p.id===S.me||p.bot))return request('demo');
     modal('practice','Training starten?','<p>Die anderen Personen verlassen diese Spielrunde.</p>'+
       '<button class="full" id="back">Abbrechen</button><button class="full pink" id="confirmPractice">Training starten</button>');
     on('back',showLobby);
@@ -88,7 +84,7 @@ function showLobby(){
 }
 function manage(){
   const seats=S.players.map(p=>p.name);
-  modal('manage','Plätze freigeben',S.players.slice(1).filter(p=>!p.bot).map(p=>'<button class="full" data-kick="'+p.id+'">'+esc(p.name)+' entfernen</button>').join('')+'<button id="back" class="full">Zurück</button>');
+  modal('manage','Plätze freigeben',S.players.filter(p=>p.id!==S.me&&!p.bot).map(p=>'<button class="full" data-kick="'+p.id+'">'+esc(p.name)+' entfernen</button>').join('')+'<button id="back" class="full">Zurück</button>');
   document.querySelectorAll('[data-kick]').forEach(b=>{
     const target=+b.dataset.kick;
     b.onclick=()=>request('remove',{target,name:seats[target]},showLobby)

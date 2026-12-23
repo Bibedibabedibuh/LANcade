@@ -92,6 +92,8 @@ for(const cup of special?[3]:[1,2])for(const pack of ['classic','horizons']){
       for(const [id,p] of race.players.entries()){
         const [x,y]=id?f[22][id-1]:[f[17]*256,f[18]*256]
         const error=Math.hypot(Math.round((p.x/.4+512)*256)-signed(x),Math.round((p.y*flip/.4+512)*256)-signed(y))/256
+        if(track===39&&n===0&&!id&&t>=5962&&t<=6145)
+          assert.equal(error,0,'Jungle Ruins 3 wrong-way to lava rescue, step '+t)
         assert.ok(Number.isFinite(error))
         if(!id){row.mean+=error/ref.frames.length;row.max=Math.max(row.max,error)}
         if(error)row.first[id?'cpu':'human']??=[t,id]
@@ -124,7 +126,7 @@ if(special){
   const exact=report.filter(r=>!Object.keys(r.first).length&&r.times&&r.line&&r.result)
   assert.equal(exact.filter(r=>r.track===15).length,4,'Donut Plains 3 with all retries')
   console.log('Special Cup exact races',exact.length,'/',report.length)
-  if(process.argv.includes('--strict'))assert.equal(exact.length,report.length)
+  assert.equal(exact.length,report.length,'Special Cup including Jungle Ruins 3 landings')
 }else{
 const choco=report.filter(r=>r.track===11),isles=report.filter(r=>r.track===35)
 assert.equal(choco.length,4)

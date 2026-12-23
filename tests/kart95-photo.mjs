@@ -1,7 +1,11 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {parsePack} from '../app/games/kart95/packs.mjs'
-import {makeRace,step,botKeys,results} from '../app/games/kart95/race.mjs'
+import * as lan from '../app/games/kart95/race.mjs'
+import * as native from '../app/games/kart95/simulation.mjs'
+const core=process.argv.includes('--core')
+const {step,botKeys,results}=core?native:lan
+const makeRace=core?native.createRace:lan.makeRace
 import {setExpansions,GAS,BRAKE,LEFT,RIGHT,DRIFT,classicItems,drive} from '../app/public/kart95/track.js'
 import {scale,turnUnit,kartOverlap} from '../app/public/kart95/physics.js'
 const out='out/kart95-snes/'
@@ -231,7 +235,7 @@ for(const pack of ['classic','horizons']){
     assert.deepEqual(results(r.players).places,[[first],[1-first]])
     for(const p of r.players){
       assert.equal(p.duelTime,winner.finish)
-      assert.equal(p.winnerDriver,winner.driver)
+      assert.equal(p.winnerDriver,core?song:winner.driver)
       assert.equal(p.finish,p.last)
       assert.equal(p.best,Math.min(...p.splits))
       assert.equal(p.splits.length,5)
@@ -241,7 +245,10 @@ for(const pack of ['classic','horizons']){
     const gap=frames.findIndex(f=>f[1-first][15]!=null)-end
     assert.ok(both?gap===0:gap===1||stripe&&gap===2)
     assert.equal(Math.round((loser.finish-winner.finish)*10),both?100:166*gap)
-    if(both&&first===1){
+    if(core){
+      assert.equal(song,winner.winnerDriver)
+      assert.equal(visual.length,0,name)
+    }else if(both&&first===1){
       // The ROM had already selected port one's victory camera and
       // song. The LAN clients must show the driver who received rank 1.
       assert.equal(song,r.players[0].driver)
@@ -257,6 +264,10 @@ for(const pack of ['classic','horizons']){
    }
   }
  }
+}
+if(core){
+ console.log('PASS SNES photo camera, rank and song',prefix,rows.length,'including mirrors')
+ process.exit(0)
 }
 const target=out+prefix+'-'+(before?'before':'comparison')+'.json'
 if(before)assert.ok(!fs.existsSync(target))

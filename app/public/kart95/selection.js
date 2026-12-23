@@ -1,6 +1,5 @@
 import {drivers,ranks,driverClass,packs,cupFor,tracks,course,profiles,availableDriver,variants,driverName} from './track.js'
 import {mapView,artImage,preloadArt,drawGuest,loadGuestArt,loadCatalogArt,hasDriverArt} from './view.js'
-import {icon} from './icons.js'
 const $=id=>document.getElementById(id)
 let selectedArt,selectedTurns
 // Keep the driver layer stationary while the double-width sky strip scrolls.
@@ -42,31 +41,69 @@ export function selections(send){
   const occupied=new Map()
   let playerLabel='P1'
   const buttons=new Map(),styles=$('skins'),picks=new Map()
-  const options=i=>variants(i,catalog?.naturalWidth,guests?.naturalWidth)
+  const options=i=>s?.extendedDrivers===false?[]:variants(i,catalog?.naturalWidth,guests?.naturalWidth)
   const skinFor=i=>picks.get(i)
-  const pages=()=>Math.ceil(grid.childElementCount/8)
+  const columns=4,aside=garage.querySelector('aside')
+  let pageSize=2*columns
+  const ordered=()=>Array.from(grid.children).sort((a,b)=>a.style.order-b.style.order)
+  const pages=()=>Math.ceil(grid.childElementCount/pageSize)
   const page=()=>Math.round(grid.scrollTop/grid.clientHeight)||0
   function pageLabel(){
     $('driverPage').textContent=(page()+1)+' / '+pages()
   }
-  function jump(index){
+  function fitGarage(){
+    if(!garage.open)return
+    // On narrow screens the profile sits below the grid and needs its own space.
+    const stacked=matchMedia('(max-width:650px)').matches
+    const content=stacked?grid.offsetHeight:Math.max(grid.offsetHeight,aside.offsetHeight)
+    const fixed=garage.scrollHeight+garage.offsetHeight-garage.clientHeight-content
+    const available=Math.floor(parseFloat(getComputedStyle(garage).maxHeight)-fixed)-2
+    const first=grid.firstElementChild,marker=getComputedStyle(first,'::before')
+    const normal=Math.ceil(grid.clientWidth/3.48)
+    const minimum=Math.ceil(Math.max(normal*.91,first.firstChild.offsetHeight+
+      parseFloat(marker.height)+2*parseFloat(marker.borderTopWidth)+parseFloat(getComputedStyle(first).marginBottom)+10))
+    const rows=Math.max(2,Math.min(4,Math.ceil(grid.childElementCount/columns),Math.floor(available/minimum)))
+    const height=Math.max(minimum,Math.min(normal,Math.floor(available/rows)))
+    pageSize=rows*columns
+    grid.style.setProperty('--driver-row',height+'px')
+    grid.style.height=height*rows+'px'
+    const ids=ordered()
+    ids.forEach((b,i)=>b.toggleAttribute('data-page-start',i%pageSize===0))
+    // Pad the final page so it can snap to the same origin as a full page.
+    const pad=pages()*rows-Math.ceil(ids.length/columns)
+    grid.toggleAttribute('data-pad',pad>0)
+    grid.style.setProperty('--pad',pad)
+    const index=Math.max(0,ids.indexOf(buttons.get(selected)))
+    grid.scrollTop=Math.floor(index/pageSize)*grid.clientHeight
+    pageLabel()
+  }
+  window.addEventListener('resize',fitGarage)
+  new ResizeObserver(fitGarage).observe(aside)
+  function jump(index,offset=0){
     const i=(index+pages())%pages()
+    const group=ordered().slice(i*pageSize,(i+1)*pageSize)
     grid.scrollTop=i*grid.clientHeight
-    Array.from(grid.children).slice(i*8,i*8+8).find(b=>!b.disabled)?.focus({preventScroll:true})
+    const next=group[offset]
+    ;(next&&!next.disabled?next:group.find(b=>!b.disabled))?.focus({preventScroll:true})
     pageLabel()
   }
   $('prevDrivers').onclick=()=>jump(page()-1)
   $('nextDrivers').onclick=()=>jump(page()+1)
   grid.onscroll=pageLabel
   grid.onkeydown=e=>{
-    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4,PageUp:-8,PageDown:8}[e.key]
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns,PageUp:-pageSize,PageDown:pageSize}[e.key]
     if(!delta)return
     e.preventDefault()
-    const ids=Array.from(grid.children).sort((a,b)=>a.offsetTop-b.offsetTop||a.offsetLeft-b.offsetLeft)
-    let i=ids.indexOf(e.target)+delta
-    while(ids[i]?.disabled)i+=Math.abs(delta)===4?delta:Math.sign(delta)
+    const ids=ordered(),current=ids.indexOf(e.target)
+    if(Math.abs(delta)===pageSize){
+      const target=Math.floor((current+delta)/pageSize)
+      if(target>=0&&target<pages())jump(target,current%pageSize)
+      return
+    }
+    let i=current+delta
+    while(ids[i]?.disabled)i+=delta
     if(ids[i]){
-      grid.scrollTop=Math.floor(i/8)*grid.clientHeight
+      grid.scrollTop=Math.floor(i/pageSize)*grid.clientHeight
       ids[i].focus({preventScroll:true})
     }
   }
@@ -147,22 +184,23 @@ export function selections(send){
     }
     display(selected)
   }
+  function showDrivers(){
+    portrait($('driverPic'),chosen,chosenSkin)
+    for(let i=8;i<drivers.length;i++){
+      const available=s?.extendedDrivers!==false&&availableDriver(i,catalog?.naturalWidth,guests?.naturalWidth)
+      if(available&&!buttons.has(i))addDriver(i)
+      if(!available&&buttons.has(i)){buttons.get(i).remove();buttons.delete(i)}
+    }
+    // Loading order on LAN clients must not change the order in the garage.
+    for(let i=8;i<drivers.length;i++)if(buttons.has(i))grid.append(buttons.get(i))
+    paint()
+    fitGarage()
+  }
   function installGuests(url,catalogUrl){
     guests=loadGuestArt(url)
     catalog=loadCatalogArt(catalogUrl)
-    const show=()=>{
-      for(let i=8;i<drivers.length;i++){
-        const available=availableDriver(i,catalog?.naturalWidth,guests?.naturalWidth)
-        if(available&&!buttons.has(i))addDriver(i)
-        if(!available&&buttons.has(i)){buttons.get(i).remove();buttons.delete(i)}
-      }
-      // Loading order on LAN clients must not change the order in the garage.
-      for(let i=8;i<drivers.length;i++)if(buttons.has(i))grid.append(buttons.get(i))
-      pageLabel()
-      paint()
-    }
-    for(const img of [guests,catalog])if(img&&!img.complete)img.addEventListener('load',show,{once:true})
-    show()
+    for(const img of [guests,catalog])if(img&&!img.complete)img.addEventListener('load',showDrivers,{once:true})
+    showDrivers()
   }
   paint()
   $('driver').onclick=()=>{
@@ -170,7 +208,7 @@ export function selections(send){
     selected=chosen;picks.clear();picks.set(chosen,chosenSkin)
     paint()
     const button=buttons.get(chosen)
-    grid.scrollTop=Math.floor(Array.from(grid.children).indexOf(button)/8)*grid.clientHeight
+    fitGarage()
     button?.focus({preventScroll:true});pageLabel()
   }
   $('confirmDriver').onclick=()=>{send({type:'driver',value:selected,skin:skinFor(selected)});garage.close()}
@@ -207,6 +245,18 @@ export function selections(send){
   }
   const picker=$('pack')
   const visible=cup=>!!cup.arena===(s.mode==='arena')
+  function cupBadge(pack,index){
+    const gba=pack.id==='super-circuit',size=gba?32:16,columns=gba?5:4
+    const sheet=artImage('./cups-'+pack.id+'.png')
+    const badge=document.createElement('canvas')
+    badge.width=badge.height=size
+    badge.setAttribute('aria-hidden','true')
+    const paint=()=>badge.getContext('2d').drawImage(sheet,index%columns*size,
+      Math.floor(index/columns)*size,size,size,0,0,size,size)
+    if(sheet.naturalWidth)paint()
+    else sheet.addEventListener('load',paint,{once:true})
+    return badge
+  }
   function showPack(pack,first=pack.cups.find(visible).first){
     picker.hidden=packs.length===1
     picker.replaceChildren(...packs.filter(p=>p.cups.some(visible)).map(p=>new Option(p.name,p.id)))
@@ -214,9 +264,8 @@ export function selections(send){
     $('cupList').replaceChildren()
     for(const [i,cup] of pack.cups.filter(visible).entries()){
       const b=document.createElement('button')
-      const img=icon([15,11,7,9,12,10][i])
-      b.append(img.cloneNode(),cup.name)
-      b.firstChild.getContext('2d').drawImage(img,0,0)
+      if(!cup.arena)b.append(cupBadge(pack,i))
+      b.append(cup.name)
       b.onclick=()=>series(cup)
       $('cupList').append(b)
     }
@@ -234,6 +283,7 @@ export function selections(send){
   $('confirmTrack').onclick=()=>{send({type:'option',key:'track',value:track});courses.close()}
   for(const b of document.querySelectorAll('[data-cmd=close]'))b.onclick=()=>b.closest('dialog').close()
   function updateSelections(settings,p,isHost,players){
+    const fieldChanged=s?.extendedDrivers!==settings.extendedDrivers
     s=settings;host=isHost
     occupied.clear()
     players.forEach((racer,index)=>{
@@ -241,13 +291,18 @@ export function selections(send){
       if(racer===p)playerLabel=label
       else if(racer.bot==null)occupied.set(racer.driver,{label,name:racer.name})
     })
+    chosen=p?.driver||0;chosenSkin=p?.skin
+    if(fieldChanged){
+      selected=chosen
+      picks.clear();picks.set(chosen,chosenSkin)
+      showDrivers()
+    }
     if(selectedArt!==tracks[s.track]){
       selectedArt=tracks[s.track]
       selectedTurns=selectedArt.turns&&artImage(selectedArt.turns)
-      if(selectedTurns&&!selectedTurns.complete)selectedTurns.addEventListener('load',paint,{once:true})
+      if(selectedTurns&&!selectedTurns.complete)selectedTurns.addEventListener('load',()=>{paint();portrait($('driverPic'),chosen,chosenSkin)},{once:true})
       paint()
     }
-    chosen=p?.driver||0;chosenSkin=p?.skin
     if(!garage.open)selected=chosen
     else display(selected)
     $('driver').textContent='Fahrer · '+driverName(chosen,chosenSkin)+' ›'

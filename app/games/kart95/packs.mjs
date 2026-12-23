@@ -56,18 +56,18 @@ function fishData(t,obstacles){
   list(initial,4,4).forEach(a=>check(list(a,6,6).every((v,i)=>Number.isInteger(v)&&Math.abs(v)<[300000,300000,4096,128,128,320][i]),'Ungültiger Fischzustand'))
   return {seed,sector,cuts,initial}
 }
-function validateMap(terrain){
-  check(typeof terrain==='string'&&terrain.length<44000,'Ungültige Bodenkarte')
+function validateMap(terrain,resolution=1){
+  check(typeof terrain==='string'&&terrain.length<44000*resolution**2,'Ungültige Bodenkarte')
   const runs=Buffer.from(terrain,'base64')
   let count=0
   for(let i=0;i<runs.length;i+=2){
     check(runs[i]>0&&runs[i+1]!==undefined,'Unvollständige Bodenkarte')
     count+=runs[i]
   }
-  check(count===16384,'Falsche Größe der Bodenkarte')
+  check(count===16384*resolution**2,'Falsche Größe der Bodenkarte')
   return terrain
 }
-function terrainData(t,arena){
+function terrainData(t,arena,resolution,gba){
   check((t.trialTerrain==null)===(t.trialGround==null),'Zeitfahrkarte unvollständig')
   const trialTerrain=t.trialTerrain==null?null:validateMap(t.trialTerrain)
   const point=([x,y])=>{
@@ -79,8 +79,8 @@ function terrainData(t,arena){
   const panelStyles=t.panelArt?list(t.panelStyles,count,count):null
   if(panelStyles){
     check(panelStyles.every(n=>Number.isInteger(n)&&n>=0&&n<=3),'Ungültige Variante des Itemfelds')
-    check(drops.every(([x,y,box],i)=>box?(i<count&&[x,y].every(n=>Number.isInteger(n)&&n>0&&n<128)):
-      [x,y].every(n=>n%1===.5)),'Ungültiges Feldraster')
+    check(drops.every(([x,y,box],i)=>box?(i<count&&[x,y].every(n=>Number.isInteger(n*resolution)&&n>0&&n<128)):
+      gba||[x,y].every(n=>n%1===.5)),'Ungültiges Feldraster')
   }
   const obstacles=list(t.obstacles,0,32).map(point)
   const pipeCuts=t.pipeCuts
@@ -111,7 +111,14 @@ function terrainData(t,arena){
   check(Number.isInteger(edgeTile)&&edgeTile>=0&&edgeTile<16384,'Ungültiges Randfeld')
   if(t.theme!=null)check(Number.isInteger(t.theme)&&t.theme>=0&&t.theme<8,'Ungültiger Streckentyp')
   const theme=t.theme??(t.music==='theme6'?6:null)
-  return {arena,theme,panelStyles,terrain:validateMap(t.terrain),trialTerrain,drops,obstacles,pipeCuts,blockPhase,blockTypes,matchClock,matchStart,objectType:t.objectType,start,finish,fish:fishData(t,obstacles),edgeTile,navigation:navigationData(t.navigation)}
+  const animationCells={3:5,128:4,130:2,132:7,134:2,135:3,138:5,141:2,142:2,143:72,146:2,151:5,156:6,160:2,161:4,162:5}
+  const props=gba&&t.propArt?list(t.props,0,32).map(record=>{
+    const [x,y,frame,type,variant=0]=list(record,4,5)
+    check(Number.isInteger(frame)&&frame>=0&&frame+(record.length===4?1:animationCells[type]??1)<=8*(t.propRows??1)&&Number.isInteger(variant)&&variant>=0&&variant<=65535&&Number.isInteger(type)&&type>=0&&type<256,'Ungültiges GBA-Objekt')
+    return [...point([x,y]),frame,type,variant,record.length===5]
+  }):undefined
+  const grid=gba?list(t.grid,arena?12:8,arena?12:8).map(point):undefined
+  return {arena,theme,grid,props,panelStyles,resolution,terrain:validateMap(t.terrain,resolution),trialTerrain,drops,obstacles,pipeCuts,blockPhase,blockTypes,matchClock,matchStart,objectType:t.objectType,start,finish,fish:fishData(t,obstacles),edgeTile,navigation:navigationData(t.navigation)}
 }
 // Only accept bounded, non-interlaced, 8-bit RGB(A) PNG images, never paths or scripts.
 function png(source,w,h){
@@ -140,11 +147,11 @@ function png(source,w,h){
 }
 export function parsePack(source){
   const input=JSON.parse(source),images=new Map(),seen=new Set(),cache=new Map()
-  check(input.format===1&&packNames.has(input.id),'Nur Classic und Horizons werden unterstützt')
+  check(input.format===1&&packNames.has(input.id),'Nur Classic, Horizons und Super Circuit werden unterstützt')
   const pack={id:id(input.id),name:packNames.get(input.id),version:id(input.version)}
   if(input.audio){
     pack.audio={}
-    const entries=list(Object.entries(input.audio),1,80)
+    const entries=list(Object.entries(input.audio),1,input.id==='super-circuit'?100:80)
     for(const [name,clip] of entries){
       id(name)
       check(typeof clip.data==='string'&&clip.data.length<5000000,'Ungültige Audiodatei')
@@ -171,10 +178,12 @@ export function parsePack(source){
   }
   const lakitu=input.lakitu?image(input.lakitu,64,32):null
   const drivers=input.drivers?image(input.drivers,512,512):null
-  pack.cups=list(input.cups,1,6).map(cup=>({
+  const gba=input.id==='super-circuit'
+  pack.cups=list(input.cups,1,gba?11:6).map(cup=>({
     name:label(cup.name),arena:cup.arena===true,
     tracks:list(cup.tracks,1,5).map(t=>{
-      const key=id(t.id)
+      const key=id(t.id),resolution=gba&&t.resolution===2?2:1
+      if(gba&&t.propArt)check(Number.isInteger(t.propRows??1)&&(t.propRows??1)>=1&&(t.propRows??1)<=10,'Ungültige GBA-Animation')
       check(!seen.has(key),'Doppelte Strecke')
       seen.add(key)
       const points=list(t.points,6,128).map(pair=>{
@@ -198,10 +207,12 @@ export function parsePack(source){
         lakitu:t.lakitu?image(t.lakitu,64,32):lakitu,drivers:t.drivers?image(t.drivers,512,512):drivers,
         starArt:t.starArt?image(t.starArt,640,257):null,
         turns:t.turns?image(t.turns,640,256):null,sprites:t.sprites?image(t.sprites,160,16):null,
+        propArt:gba&&t.propArt?image(t.propArt,512,64*(t.propRows??1)):null,
+        pipeArt:t.pipeArt?image(t.pipeArt,32,32):null,
         blockArt:t.blockArt?image(t.blockArt,32,8):null,
         crushArt:t.crushArt?image(t.crushArt,32,128):null,
         stolenArt:t.stolenArt?image(t.stolenArt,16,14):null,
-        panelArt:t.panelArt?image(t.panelArt,64,16):null,
+        panelArt:t.panelArt?image(t.panelArt,gba?128:64,16):null,
         coinArt:t.coinArt?image(t.coinArt,48,16):null,
         finishArt:t.finishArt?image(t.finishArt,120,32):null,
         wheelArt:t.wheelArt?image(t.wheelArt,672,256):null,
@@ -214,10 +225,10 @@ export function parsePack(source){
         rivalArt:t.rivalArt?image(t.rivalArt,128,80):null,
         projectileArt:t.projectileArt?image(t.projectileArt,128,80):null,
         matchArt:t.matchArt?image(t.matchArt,128,32):null,
-        fishArt:t.fishArt?image(t.fishArt,144,32):null,...terrainData(t,cup.arena===true),
+        fishArt:t.fishArt?image(t.fishArt,144,32):null,...terrainData(t,cup.arena===true,resolution,gba),
         slip:ranges(t.slip),gaps:ranges(t.gaps),
         trialGround:t.trialGround?image(t.trialGround,1024,1024):null,
-        ground:image(t.ground,1024,1024),background:image(t.background,1024,120)}
+        ground:image(t.ground,1024*resolution,1024*resolution),background:image(t.background,1024,120)}
     })
   }))
   return {pack,images}
@@ -252,7 +263,7 @@ export function installPacks(dir,assets,warn=console.warn){
   for(const name of files.filter(name=>name.endsWith('.kart95')).sort()){
     try{
       const size=sizeOf(name)
-      check(installed.length<2&&size<=64*1024**2&&total+size<=160*1024**2,'Paketgrenze erreicht')
+      check(installed.length<packNames.size&&size<=64*1024**2&&total+size<=160*1024**2,'Paketgrenze erreicht')
       const {pack,images}=parsePack(read(name,'utf8'))
       check(!installed.some(p=>p.id===pack.id),'Paketkennung bereits vergeben')
       for(const [url,asset] of images)assets.set(url,asset)

@@ -1,5 +1,6 @@
+import {roadProfile} from './pack-rules.mjs'
 import {fishImpact} from '../../public/kart95/physics.js'
-import {cancelDrift} from '../../public/kart95/track.js'
+import {cancelDrift} from '../../public/kart95/track-core.js'
 
 import {draw} from './random.mjs'
 
@@ -34,8 +35,8 @@ export function makeSchool(road,trial=false,gpClass,transitionSeed,retry=false){
     const anchors=road.art.obstacles.slice(i,i+4).map(([x,y])=>[x*8+4,y*8+4])
     if(anchors.length===4)groups.push(anchors)
   }
-  const start=road.art.id==='map-13'&&road.art.key.startsWith('classic/')?gpGreen[gpClass]:null
-  if(gpClass===0&&['map-6','map-13'].includes(road.art.id)&&road.art.key.startsWith('horizons/')){
+  const start=road.art.id==='map-13'&&!roadProfile(road).extra?gpGreen[gpClass]:null
+  if(gpClass===0&&['map-6','map-13'].includes(road.art.id)&&roadProfile(road).extra){
     // The 50 cc Cup transition starts the shared random stream before
     // the camera pan. Advance the four fish through the pan and countdown.
     const s={seed:transitionSeed??63933,sector:data.sector,groups,cuts:data.cuts,shared:true,
@@ -62,7 +63,7 @@ export function makeSchool(road,trial=false,gpClass,transitionSeed,retry=false){
     return isles?{...s,seed,greenSeed:s.seed,jumpGroup:4,jumpCuts:[7,15,27,36]}:{...s,seed,jumpGroup:1}
   }
   if(trial||start){
-    const {seed,offsets}=start??green[road.art.key.startsWith('horizons/')?1:0]
+    const {seed,offsets}=start??green[roadProfile(road).extra?1:0]
     const objects=offsets.map(([x,y,z,dx,dy,dz],i)=>({
       x:groups[0][i][0]*256+x,y:groups[0][i][1]*256+y,z,dx,dy,dz
     }))

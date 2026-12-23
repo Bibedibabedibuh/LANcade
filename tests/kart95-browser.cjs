@@ -33,11 +33,11 @@ async function checkInk(frame){
       window.inkPacket=packet
       window.splat=()=>{
         const el=document.querySelector('#screen')
-        return el.getContext('2d').getImageData(Math.round(.23*el.width),80,1,1).data.slice(0,3)
+        return el.getContext('2d').getImageData(Math.round(.23*el.width),Math.round(80*el.height/270),1,1).data.slice(0,3)
       }
     },packet)
     await frame.waitForFunction(()=>document.querySelector('#ammo').textContent.replace(/\s/g,'')==='×9·10s'&&
-      document.querySelector('#screen').height===270&&window.splat().every(v=>v<60))
+      document.querySelector('#screen').height>=540&&window.splat().every(v=>v<60))
     await frame.page().screenshot({path:'shots/kart95-ink-'+track+'-'+Number(mirror)+'.png'})
     await frame.evaluate(()=>{
       const s=window.inkPacket.state
@@ -349,7 +349,7 @@ async function run(){
   const url=await until(()=>log.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0])
   browser=await chromium.launch({channel:'chrome',headless:true})
   const host=await browser.newPage({viewport:{width:1280,height:800}})
-  if(standings||attack||inkTest)await host.addInitScript(recordLobby)
+  if(standings||attack||inkTest||process.env.KART_FEEDBACK==='1')await host.addInitScript(recordLobby)
   if(sync)await traceCorrections(host)
   const monitorAudio=()=>{
     window.audioLog=[]
@@ -361,7 +361,7 @@ async function run(){
       return start.apply(this,args)
     }
   }
-  if(world)await host.addInitScript(monitorAudio)
+  if(world||process.env.KART_CIRCUIT==='1')await host.addInitScript(monitorAudio)
   if(gp)await host.addInitScript(()=>{
     window.WebSocket=class extends WebSocket{
       constructor(...args){
@@ -400,6 +400,599 @@ async function run(){
   await host.click('[data-game=kart95] .enter')
   await until(()=>state)
   const frame=host.frames()[1]
+  if(process.env.KART_GARAGE==='1'){
+    await frame.click('#driver')
+    await frame.waitForFunction(()=>document.querySelector('#grid').childElementCount>32)
+    const check=async(width,height,rows)=>{
+      await host.setViewportSize({width,height})
+      await host.waitForTimeout(160)
+      const info=await frame.evaluate(()=>{
+        const grid=document.querySelector('#grid'),dialog=document.querySelector('#garage')
+        const bounds=grid.getBoundingClientRect()
+        const buttons=[...grid.children].sort((a,b)=>a.style.order-b.style.order)
+        const size=buttons.findIndex((b,i)=>i>0&&b.hasAttribute('data-page-start'))
+        const selected=buttons.findIndex(b=>b.ariaPressed==='true')
+        const visible=buttons.filter(b=>{
+          const rect=b.firstChild.getBoundingClientRect()
+          return rect.top>=bounds.top-1&&rect.bottom<=bounds.bottom+1
+        })
+        return {size,selected,visible:visible.length,count:buttons.length,shown:visible.includes(buttons[selected]),
+          label:document.querySelector('#driverPage').textContent,overflow:dialog.scrollHeight-dialog.clientHeight,
+          height:innerHeight,pages:grid.scrollHeight/grid.clientHeight}
+      })
+      console.log(width,height,info)
+      const {size,selected,count}=info,page=Math.floor(selected/size)
+      if(rows)assert.equal(size,rows*4)
+      assert.equal(info.overflow,0)
+      assert.equal(info.pages,Math.ceil(count/size))
+      assert.equal(info.label,(page+1)+' / '+info.pages)
+      assert.equal(info.visible,Math.min(size,count-page*size))
+      assert.ok(info.shown)
+      return selected
+    }
+    await frame.click('#nextDrivers')
+    await frame.press('#grid [aria-pressed=true]','PageDown')
+    const selected=await check(1280,800,2)
+    assert.equal(selected,16)
+    assert.equal(await check(1330,965,3),selected)
+    await shot('garage-3')
+    assert.equal(await check(1600,1200,4),selected)
+    await frame.click('#nextDrivers')
+    await check(1600,1200,4)
+    await frame.click('#nextDrivers')
+    assert.equal(await check(1600,1200,4),0)
+    await frame.click('#prevDrivers')
+    const last=await check(1600,1200,4)
+    assert.equal(await check(390,844,4),last)
+    assert.equal(await check(1280,800,2),last)
+    assert.deepEqual(errors,[])
+    return
+  }
+  if(process.env.KART_LOOSE_COINS==='1'){
+    const {installPacks}=await import('../app/games/kart95/packs.mjs')
+    const {makeRace}=await import('../app/games/kart95/race.mjs')
+    const {spillCoins}=await import('../app/games/kart95/loose-coins.mjs')
+    const {raceFrame}=await import('../app/games/kart95/frame.mjs')
+    installPacks('app/kart95-packs',new Map())
+    for(const track of [0,24]){
+      const r=makeRace([0,1].map(id=>({id,driver:id,profile:0,online:true})),
+        {track,mode:'race',preset:'custom',enabled:0,cc:1,laps:3})
+      const [p]=r.players
+      p.coins=4
+      r.tick=100
+      spillCoins(r,p)
+      const seen=await frame.evaluate(async({state,track})=>{
+        const {course}=await import('./track.js')
+        const {view,artImage}=await import('./view.js')
+        const road=course(track,false,'race'),art=road.art
+        const el=document.createElement('canvas')
+        el.style.cssText='width:820px;height:460px;position:fixed;inset:0;z-index:5000'
+        el.id='looseTest'
+        document.querySelector('#looseTest')?.remove()
+        document.body.append(el)
+        const draw=view(el,road,0)
+        await Promise.all(['ground','background','sprites','pipeArt','panelArt','coinArt','blockArt'].filter(k=>art[k]).map(k=>artImage(art[k]).decode()))
+        const ctx=el.getContext('2d'),paint=ctx.drawImage.bind(ctx)
+        const counts=[]
+        ctx.drawImage=(img,...args)=>{
+          if(img===artImage(art.coinArt))counts[counts.length-1]++
+          return paint(img,...args)
+        }
+        const {x,y,dir}=state.players[0]
+        const focus={x,y:y+15,dir,scatterAge:42,scatterCount:4,scatterStart:0}
+        for(const tick of [115,145,146]){
+          counts.push(0)
+          draw({...state,players:[],available:'',tick,looseCoins:tick===145?[]:state.looseCoins},focus,.5,tick*1000/60)
+        }
+        return counts
+      },{state:raceFrame(r),track})
+      assert.deepEqual(seen,[4,0,4])
+      await frame.locator('#looseTest').screenshot({path:'shots/kart95-loose-'+track+'.png'})
+    }
+    assert.deepEqual(errors,[])
+    console.log('PASS dropped coin sprites on Classic and Horizons')
+    return
+  }
+  if(process.env.KART_PIPES==='1'){
+    const result=await frame.evaluate(async()=>{
+      const {course,tracks}=await import('./track.js')
+      const {view,artImage}=await import('./view.js')
+      const grid=document.createElement('div')
+      grid.id='pipeTest'
+      grid.style.cssText='display:flex;position:fixed;left:0;top:0;z-index:5000'
+      document.body.append(grid)
+      const sizes=[]
+      for(const index of [0,1,24]){
+        const road=course(index,false,'race'),art=road.art
+        const el=document.createElement('canvas')
+        el.style.cssText='width:360px;height:340px'
+        grid.append(el)
+        const draw=view(el,road,0)
+        await Promise.all(['ground','background','sprites','pipeArt','panelArt','coinArt','blockArt'].filter(k=>art[k]).map(k=>artImage(art[k]).decode()))
+        const o=road.obstacles[0],driver={x:o.x,y:o.y,dir:-Math.PI/2,pipeSector:0}
+        const ctx=el.getContext('2d'),paint=ctx.drawImage.bind(ctx)
+        const seen=new Set()
+        ctx.drawImage=(img,...args)=>{
+          if(img===artImage(art.pipeArt))seen.add(img.naturalWidth)
+          if(img===artImage(art.sprites)&&args[0]===144)seen.add(args[2])
+          return paint(img,...args)
+        }
+        road.pipes=[[o]]
+        const state={tick:300,players:[],available:'',objects:[]}
+        for(const y of [125,1]){
+          driver.y=o.y+y
+          draw(state,driver,.5,5000)
+        }
+        sizes.push([...seen])
+      }
+      return sizes
+    })
+    assert.deepEqual(result,[[16,32],[16,32],[16,32]])
+    await frame.locator('#pipeTest').screenshot({path:'shots/kart95-pipes.png'})
+    assert.deepEqual(errors,[])
+    console.log('PASS near and distant pipes in both packs')
+    return
+  }
+  if(process.env.KART_FORMAT==='1'){
+    await frame.selectOption('#format','3')
+    await until(()=>state.settings.format===3)
+    assert.ok(await frame.isDisabled('#start'))
+    await frame.locator('.room-tab').nth(1).click()
+    const boxes=await frame.evaluate(()=>['mirror','coinLine','driftTurbo'].map(id=>{
+      const {width,height,right}=document.getElementById(id).getBoundingClientRect()
+      return [width,height,right]
+    }))
+    assert.deepEqual(boxes[1],boxes[0])
+    assert.deepEqual(boxes[1],boxes[2])
+    assert.ok(boxes[1][0]>=24&&boxes[1][1]>=24)
+    await frame.click('label:has(#coinLine) span')
+    await until(()=>state.settings.coinLine)
+    await frame.check('#doubleItems')
+    await until(()=>state.settings.doubleItems)
+    await shot('rules')
+    await frame.locator('.room-tab').nth(2).click()
+    await frame.click('#fill')
+    await until(()=>state.players.length===12)
+    assert.deepEqual(state.players.map(p=>p.team),[1,2,3,1,2,3,1,2,3,1,2,3])
+    await frame.locator('.room-tab').nth(0).click()
+    await frame.selectOption('#format','1')
+    await until(()=>state.settings.format===1)
+    assert.ok(await frame.isHidden('#laps'))
+    await shot('last-kart')
+    await ready(host)
+    await frame.click('#start')
+    await until(()=>state.phase==='running'&&state.cutAt===1200)
+    await frame.waitForFunction(()=>document.querySelector('#speed').textContent.includes('Karts'),null,{timeout:10000})
+    await shot('grid')
+    await host.waitForTimeout(7400)
+    assert.ok(state.tick>0)
+    await shot('knockout')
+    await frame.waitForFunction(()=>document.querySelector('#speed').textContent.includes('11 Karts'),null,{timeout:26000})
+    assert.equal(state.players.filter(p=>p.eliminated).length,1)
+    assert.equal(state.cutAt,2100)
+    assert.equal(new Set(state.players.map(p=>p.rank)).size,12)
+    await shot('elimination')
+    assert.deepEqual(errors,[])
+    console.log('PASS team assignment, reserve switch, 12-driver elimination grid, HUD and launch')
+    return
+  }
+  if(process.env.KART_FEEDBACK==='1'){
+    const {installPacks}=await import('../app/games/kart95/packs.mjs')
+    const {finishAttack}=await import('./kart95-finish-attack.mjs')
+    installPacks('app/kart95-packs',new Map())
+    await frame.waitForFunction(()=>window.reportLobby&&window.viewerId!=null)
+    const [packet]=finishAttack(0,false,40)
+    const s=packet.state
+    s.settings.preset='custom'
+    s.revision=100000
+    s.players[1].item=15
+    s.objects.push({...s.objects[0],x:s.players[1].x+3,y:s.players[1].y+28,kind:17,lock:0,target:2,vx:0,vy:-1800})
+    const update=async()=>{
+      s.revision++
+      await frame.evaluate(m=>{
+        m.state.players[1].id=m.state.hostId=window.viewerId
+        if(m.state.next)m.state.cup=m.state.players.map(p=>({id:p.id,points:0,wins:0,last:p.n}))
+        window.reportSocket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(m)}))
+      },packet)
+    }
+    await update()
+    await frame.waitForFunction(()=>{
+      const c=document.querySelector('#raceHud')
+      const pixels=c.getContext('2d').getImageData(0,75,c.width,1).data
+      const color=x=>Array.from(pixels.slice(x*4,x*4+3)).join()
+      return color(c.width/2-94)==='255,87,65'&&color(c.width/2+2)==='80,204,255'
+    })
+    await shot('warnings')
+    Object.assign(s.settings,{doubleItems:true,speedFx:true})
+    Object.assign(s.players[1],{reserve:1,wake:54,team:1})
+    await update()
+    await frame.waitForFunction(()=>{
+      const c=document.querySelector('#raceHud'),ctx=c.getContext('2d')
+      return ctx.getImageData(c.width/2-67,4,32,19).data.some((v,i)=>i%4===0&&v>150)
+    })
+    await shot('reserve')
+    Object.assign(s.players[1],{coinChanged:s.tick,coinDelta:-3,gained:2,swapAt:s.tick,itemReady:s.tick,
+      horn:18,drift:true,spark:1,charge:510,star:120,reserveReady:s.tick})
+    await update()
+    await host.waitForTimeout(180)
+    await shot('effects')
+    Object.assign(s.players[1],{horn:0,drift:false,spark:0,star:0})
+    s.objects=[]
+    Object.assign(s.players[1],{winAge:180,finishTick:s.tick-180,finish:15000})
+    s.players[0].s=90;s.players[2].s=42;s.players[3].s=43
+    await update()
+    await frame.waitForFunction(()=>document.querySelector('#follow').value==='3')
+    assert.match(await frame.textContent('#watchTime'),/Kart3.*max\./)
+    await frame.waitForSelector('#screen[data-camera=front]')
+    await shot('tv-front')
+    await frame.click('#tvCamera')
+    await frame.waitForSelector('#screen[data-camera=drive]')
+    await frame.click('#tvCamera')
+    await frame.waitForSelector('#screen[data-camera=front]')
+    await frame.selectOption('#follow','1')
+    await frame.waitForSelector('#screen[data-camera=side]')
+    await shot('duel-view')
+    assert.equal(await frame.inputValue('#follow'),'1')
+    await frame.click('#autoDuel')
+    await frame.waitForFunction(()=>document.querySelector('#follow').value==='3')
+    s.settings.mode='cup';s.next=true;s.nextMs=6500;s.attempts=null;s.cup=[]
+    await update()
+    await frame.waitForSelector('#heatTimer')
+    assert.match(await frame.textContent('#heatTimer'),/Start in [67] s/)
+    s.settings.mode='race';s.next=false;s.phase='finished'
+    s.report={round:1,elapsed:-3200,step:0,unlock:0,awards:[]}
+    for(const p of s.players)p.finish=15000+p.rank*500
+    s.players.find(p=>p.rank===2).finish=15533
+    await update()
+    await frame.waitForSelector('#screen[data-camera=victory]')
+    await host.waitForTimeout(1380)
+    await shot('finish-reel')
+    assert.ok(await frame.isVisible('#finishReel'))
+    await frame.waitForSelector('#skipReport')
+    assert.ok(await frame.isHidden('#finishReel'))
+    s.report.elapsed=90000
+    await update()
+    await frame.waitForSelector('.finishPhoto')
+    await frame.waitForSelector('#kartFestivities')
+    await host.waitForTimeout(800)
+    await shot('festivities')
+    assert.match(await frame.textContent('.finishPhoto'),/0,033 s/)
+    assert.equal(await frame.locator('.finishPhoto canvas').count(),2)
+    assert.deepEqual(errors,[])
+    console.log('PASS dual threat HUD, spectator camera, driver selection, cup countdown and finish photo')
+    return
+  }
+  if(process.env.KART_REMATCH==='1'){
+    await frame.selectOption('#laps','1')
+    await frame.selectOption('#cc','3')
+    await frame.locator('.room-tab').nth(1).click()
+    await frame.check('#coinLine')
+    await until(()=>state.settings.coinLine&&state.settings.cc===3&&state.settings.laps===1)
+    await frame.locator('.room-tab').nth(2).click()
+    await frame.click('#add')
+    await until(()=>state.players.length>=2)
+    await ready(host)
+    await frame.click('#start')
+    await until(()=>state.phase==='running'&&state.line)
+    const {round,settings,players}=state
+    await frame.waitForSelector('#skipReport',{timeout:175000})
+    await frame.click('#skipReport')
+    if(state.report.awards.length)await frame.click('#finishReport')
+    await frame.waitForSelector('#again')
+    await shot('rematch')
+    await frame.click('#again')
+    await until(()=>state.phase==='running'&&state.round>round)
+    assert.deepEqual(state.settings,settings)
+    assert.deepEqual(state.players.map(p=>p.driver),players.map(p=>p.driver))
+    assert.ok(await frame.isHidden('#results'))
+    assert.deepEqual(errors,[])
+    console.log('PASS coin line and one-click rematch with real readiness')
+    return
+  }
+  if(process.env.KART_CIRCUIT==='1'){
+    const panel=await frame.evaluate(async()=>{
+      const {course,allItems,pickups}=await import('./track.js')
+      const {view,artImage}=await import('./view.js')
+      const el=document.createElement('canvas')
+      el.style.cssText='position:fixed;width:960px;height:540px;visibility:hidden'
+      document.body.append(el)
+      let sample
+      for(const index of [48,68,88])for(const mirror of [false,true]){
+        const road=course(index,mirror),art=road.art,draw=view(el,road,allItems)
+        await Promise.all(['ground','background','turns','drivers','sprites','coinArt','propArt','panelArt','pipeArt'].filter(key=>art[key]).map(key=>artImage(art[key]).decode()))
+        const item=pickups(road,allItems)[0]
+        const pos=index===48?{x:item.x+25,y:item.y+(mirror?17:-17),dir:(mirror?-1:1)*Math.PI*.75}:
+          {x:item.x,y:item.y+(mirror?-20:20),dir:mirror?Math.PI/2:-Math.PI/2}
+        const p={...pos,n:1,driver:0,turn:0,online:true}
+        const capture=available=>{
+          draw({players:[p],available,objects:[],tick:200,signalTick:100},p,.5,0)
+          return el.toDataURL()
+        }
+        capture('111')
+        const on=capture('111'),off=capture('000'),again=capture('111')
+        if(on===off||on!==again)throw Error('Floor panel state '+index+' '+mirror+' sizes='+[on.length,off.length,again.length])
+        sample??=on
+      }
+      el.remove()
+      return sample
+    })
+    require('node:fs').writeFileSync('shots/kart95-circuit-panel.png',Buffer.from(panel.split(',')[1],'base64'))
+    await frame.selectOption('#world','super-circuit')
+    await until(()=>state.settings.track===48)
+    await frame.click('#track')
+    for(const [pack,count,size] of [['classic',4,16],['horizons',4,16],['super-circuit',10,32]]){
+      await frame.selectOption('#pack',pack)
+      await frame.waitForFunction(({count,size})=>{
+        const faces=[...document.querySelectorAll('#cupList button canvas')]
+        return faces.length===count&&faces.every(c=>c.width===size&&c.height===size&&
+          c.getContext('2d').getImageData(0,0,size,size).data.some((v,i)=>i%4===3&&v))&&
+          new Set(faces.map(c=>c.toDataURL())).size===count
+      },{count,size})
+      assert.ok(await frame.locator('#cupList canvas').evaluateAll(faces=>faces.every(c=>{
+        const row=c.parentElement.getBoundingClientRect(),icon=c.getBoundingClientRect()
+        return icon.top>=row.top&&icon.bottom<=row.bottom
+      })))
+      await frame.locator('#cupList').screenshot({path:'shots/kart95-cups-'+pack+'.png'})
+    }
+    assert.equal(await frame.locator('#cupList button').count(),10)
+    await frame.locator('#cupList button').nth(9).click()
+    assert.equal(await frame.locator('#stages button').count(),4)
+    await frame.locator('#cupList button').first().click()
+    await frame.waitForTimeout(300)
+    await shot('circuit')
+    await frame.evaluate(()=>document.querySelector('#courses').close())
+    await frame.locator('.room-tab').nth(1).click()
+    await frame.click('#items')
+    assert.equal(await frame.locator('#tiles button').count(),26)
+    await frame.click('#none')
+    await until(()=>!state.settings.enabled)
+    for(let i=22;i<26;i++)await frame.locator('#tiles button').nth(i).click()
+    await until(()=>state.settings.enabled===15*2**22)
+    await shot('new-items')
+    await frame.click('#done')
+    await frame.locator('.room-tab').nth(2).click()
+    await frame.click('#fill')
+    await until(()=>state.players.length===12)
+    await ready(host)
+    await frame.click('#start')
+    await until(()=>state.phase==='running'&&state.tick>=-120)
+    await shot('circuit-grid')
+    await until(()=>state.tick>0)
+    await host.keyboard.down('ShiftLeft')
+    await until(()=>state.players[0].v>10)
+    await shot('circuit-race')
+    await until(()=>state.tick>=100)
+    const end=await frame.evaluate(async()=>{
+      const {packs}=await import('./track.js')
+      return packs.find(p=>p.id==='super-circuit').audio['gba-25'].loopEnd
+    })
+    await frame.waitForFunction(end=>window.audioLog.some(e=>e.audible&&e.loop&&Math.abs(e.end-end)<.001),end)
+    await host.keyboard.up('ShiftLeft')
+    assert.deepEqual(errors,[])
+    console.log('PASS Super Circuit, 10 cups, four extra items and 12 karts')
+    return
+  }
+  if(process.env.KART_GRAPHICS==='1'){
+    assert.equal(await frame.inputValue('#graphics'),'deluxe')
+    for(const profile of ['classic','enhanced','deluxe']){
+      await frame.selectOption('#graphics',profile)
+      assert.equal(await frame.evaluate(()=>localStorage.getItem('kart95.graphics')),profile)
+      assert.equal(state.settings.graphics,undefined)
+    }
+    await shot('graphics')
+    await frame.locator('.room-tab').nth(2).click()
+    await frame.click('#fill')
+    await until(()=>state.players.length===12)
+    await ready(host)
+    await frame.click('#start')
+    await until(()=>state.phase==='running'&&state.tick>=-300)
+    await frame.waitForSelector('#screen[data-camera=grid]')
+    await shot('flyover')
+    await until(()=>state.tick>=-147)
+    await frame.waitForSelector('#screen[data-camera=drive]')
+    await shot('startlamps')
+    await until(()=>state.tick>0)
+    await host.keyboard.down('ShiftLeft')
+    await until(()=>state.tick>=107)
+    await shot('deluxe')
+    await host.keyboard.up('ShiftLeft')
+    assert.deepEqual(errors,[])
+    console.log('PASS graphics, countdown and driving',await frame.getAttribute('#screen','data-renderer'))
+    return
+  }
+  if(process.env.KART_WEATHER==='1'){
+    await frame.locator('.room-tab').nth(1).click()
+    await frame.click('#items')
+    await frame.waitForFunction(()=>[...document.querySelectorAll('#tiles canvas')].every(c=>c.clientWidth%c.width===0))
+    await shot('item-grid')
+    await frame.click('#done')
+    await frame.locator('.room-tab').nth(0).click()
+    await frame.selectOption('#laps','8')
+    await until(()=>state.settings.laps===8)
+    await frame.selectOption('#weather','progressive')
+    await until(()=>state.settings.weather==='progressive')
+    for(const [index,sky] of [[12,'snow'],[25,'sand'],[2,'clear'],[19,'clear'],[0,'rain']]){
+      await frame.locator('.room-tab').nth(1).click()
+      await frame.selectOption('#skyTrack',String(index))
+      if(index===2||index===19)assert.deepEqual(await frame.locator('#localSky option').evaluateAll(a=>a.map(o=>o.value)),['inherit','clear'])
+      await frame.selectOption('#localSky',sky)
+      await until(()=>state.settings.skies?.[index]===sky)
+    }
+    await frame.locator('.room-tab').nth(2).click()
+    await frame.click('#fill')
+    await until(()=>state.players.length===12)
+    await ready(host)
+    await frame.click('#start')
+    await until(()=>state.phase==='running'&&state.tick>12)
+    assert.equal(state.settings.sky,'rain')
+    assert.deepEqual(state.players.map(p=>p.rank).sort((a,b)=>a-b),[1,2,3,4,5,6,7,8,9,10,11,12])
+    await frame.waitForFunction(()=>!document.querySelector('#skyFx').hidden&&document.querySelector('#race').classList.contains('rom-hud'))
+    await shot('rain')
+    const checks=await frame.evaluate(async snapshot=>{
+      const {paintWeather}=await import('./weather.js')
+      const {course}=await import('./track.js')
+      const {raceHud}=await import('./hud.js')
+      const {artImage,view}=await import('./view.js')
+      const {icon}=await import('./icons.js')
+      const {explosionFrame}=await import('./race-art.js')
+      const el=document.createElement('canvas'),layer=document.createElement('canvas')
+      el.width=960;el.height=540
+      el.style.cssText='position:fixed;left:0;top:0;width:960px;height:540px;visibility:hidden'
+      document.body.append(el)
+      const road=course(0,false),art=road.art
+      const draw=view(el,road,0)
+      await Promise.all(['ground','background','turns','sprites','coinArt','hudArt','projectileArt','panelArt'].map(k=>artImage(art[k]).decode()))
+      await Promise.all(['victoryArt','finishArt'].map(k=>artImage(art[k]).decode()))
+      const winner={...snapshot.players[0],driver:0,skin:null,rank:1,finish:4000,finishTick:240,winAge:0}
+      const victory=age=>{
+        winner.winAge=age
+        draw({...snapshot,players:[winner],objects:[],available:'',tick:240+age,signalTick:240+age},winner,.5,5100)
+        return el.getContext('2d').getImageData(365,320,230,177).data.join()
+      }
+      if(new Set([0,32,70,86].map(victory)).size!==4)throw Error('Missing orbit or victory sprite')
+      const podium=el.cloneNode()
+      podium.id='victoryTest'
+      podium.style.visibility='visible';podium.style.zIndex='10000'
+      podium.getContext('2d').drawImage(el,0,0)
+      document.body.append(podium)
+      const night={...snapshot,available:'',settings:{...snapshot.settings,sky:'night'},tick:340,signalTick:340}
+      const driver=night.players[0]
+      driver.camera=undefined
+      const capture=()=>{
+        draw(night,driver,.5,5100)
+        return el.getContext('2d').getImageData(300,170,360,235).data.join()
+      }
+      const lit=capture()
+      driver.dir+=Math.PI/2
+      if(capture()===lit)throw Error('Headlights do not follow the driver')
+      driver.dir-=Math.PI/2
+      Object.assign(driver,{coinPickup:337,blooperLaunch:322,kartHit:334,hitSide:1})
+      if(capture()===lit)throw Error('Missing race feedback')
+      paintWeather(el,layer,night,340,road,driver)
+      el.getContext('2d').drawImage(layer,0,0,el.width,el.height)
+      el.id='nightTest'
+      el.style.cssText='position:fixed;left:0;top:0;width:960px;height:540px;z-index:9999;filter:'+el.style.filter
+      const preview=el.cloneNode()
+      el.removeAttribute('id')
+      preview.getContext('2d').drawImage(el,0,0)
+      document.body.append(preview)
+      el.style.visibility='hidden'
+      const unique=new Set()
+      for(const [sky,index] of [['sand',25],['snow',12],['night',0],['rain',0]]){
+        paintWeather(el,layer,{settings:{sky}},321,course(index,false))
+        unique.add(layer.toDataURL())
+      }
+      paintWeather(el,layer,{settings:{sky:'clear'}},321,road)
+      if(!layer.hidden||el.style.filter)throw Error('Weather did not reset')
+      const hud=document.createElement('canvas')
+      hud.width=512;hud.height=280
+      const p=snapshot.players[0]
+      let boxes=0
+      for(const item of [4,5,6,7]){
+        const icons=new Set()
+        for(const ammo of [1,2,3]){
+          Object.assign(p,{item,ammo})
+          raceHud(hud,road,{...snapshot,signalTick:111},p,item)
+          icons.add(hud.getContext('2d').getImageData(224,8,64,40).data.join())
+        }
+        boxes+=icons.size
+      }
+      const focus={x:0,y:0,turn:0,dir:0,online:true,driver:0,profile:0}
+      const render={tick:300,players:[],available:'',objects:[]}
+      function sample(objects){
+        draw({...render,objects},focus,.5,5000)
+        return el.getContext('2d').getImageData(436,268,88,140).data.join()
+      }
+      let shells=0
+      for(const kind of [3,5,6,17])shells+=new Set([2,6,10].map(age=>sample([{projectile:kind===3||kind===17,age,kind,x:10,y:0}]))).size
+      function kartVisible(){
+        draw(render,focus,.5,5000)
+        const c=el.getContext('2d')
+        const before=c.getImageData(390,412,180,90).data
+        draw({...render,players:[focus]},focus,.5,5000)
+        return c.getImageData(390,412,180,90).data.reduce((n,v,i)=>n+(v!==before[i]),0)
+      }
+      road.surface=()=>64
+      const visible=kartVisible()
+      road.surface=x=>x<0&&x> -3.2?128:64
+      const covered=kartVisible()
+      const spiny=icon(12,false).getContext('2d').getImageData(0,0,20,20).data
+      const outline=new Uint32Array(spiny.buffer).filter(x=>x===0xff000000).length
+      const blasts=new Set(Array.from({length:8},(_,i)=>explosionFrame(24-i*3).toDataURL()))
+      el.remove()
+      return [unique.size,boxes,shells,visible>0&&covered<visible/3,outline>10,blasts.size]
+    },state)
+    await frame.locator('#victoryTest').screenshot({path:'shots/kart95-victory.png'})
+    await frame.locator('#victoryTest').evaluate(el=>el.remove())
+    await frame.locator('#nightTest').screenshot({path:'shots/kart95-night-light.png'})
+    assert.deepEqual(checks,[4,12,12,true,true,8])
+    assert.deepEqual(errors,[])
+    console.log('PASS 8 laps, course-specific weather and twelve-driver HUD')
+    return
+  }
+  if(process.env.KART_3D==='1'){
+    await frame.selectOption('#mode','trial')
+    await until(()=>state.settings.mode==='trial')
+    await ready(host)
+    await frame.click('#start')
+    await until(()=>state.phase==='running'&&state.tick>=0)
+    const display=await frame.evaluate(()=>{
+      const el=document.querySelector('#screen')
+      return [el.dataset.renderer,el.width,el.height]
+    })
+    assert.equal(display[0],'webgl2')
+    assert.ok(display[2]>=540)
+    await host.keyboard.down('w')
+    const start=state.tick
+    await until(()=>state.tick>=start+15)
+    assert.equal(state.players[0].v,0)
+    await host.keyboard.up('w')
+    await host.keyboard.down('r')
+    await until(()=>state.players[0].reverseSpeed>=96)
+    await host.keyboard.up('r')
+    await host.keyboard.down('ShiftLeft')
+    await until(()=>state.players[0].v>14)
+    await shot('gpu')
+    await host.keyboard.up('ShiftLeft')
+    assert.deepEqual(errors,[])
+    console.log('PASS 3D, aim, reverse and throttle',display)
+    return
+  }
+  if(process.env.KART_MODULES==='1'){
+    await frame.selectOption('#world',{label:'Horizons'})
+    await until(()=>state.settings.track===24)
+    await frame.locator('.room-tab').nth(1).click()
+    await frame.selectOption('#preset',{label:'Erweitert · 200 cc'})
+    await until(()=>state.settings.preset==='extended')
+    await frame.locator('.room-tab').nth(2).click()
+    await frame.selectOption('#field',{label:'Original · bis 8'})
+    await until(()=>state.max===8)
+    await frame.click('#driver')
+    assert.equal(await frame.locator('#grid button').count(),8)
+    assert.ok(await frame.isHidden('#skins'))
+    await frame.click('#confirmDriver')
+    await frame.selectOption('#field','extended')
+    await frame.waitForFunction(()=>document.querySelectorAll('#grid button').length===41)
+    await frame.locator('.room-tab').nth(1).click()
+    await frame.selectOption('#preset','snes')
+    await until(()=>state.settings.preset==='snes')
+    await frame.waitForFunction(()=>document.querySelector('#items').textContent.includes('9 / 26'))
+    assert.equal(await frame.inputValue('#laps'),'5')
+    assert.equal(await frame.inputValue('#world'),'horizons')
+    assert.equal(await frame.isChecked('#driftTurbo'),false)
+    await frame.check('#mirror')
+    await until(()=>state.settings.preset==='custom'&&state.settings.mirror)
+    await frame.locator('.room-tab').nth(0).click()
+    await frame.selectOption('#mode','arena')
+    await until(()=>state.settings.track===44)
+    await frame.selectOption('#world','classic')
+    await until(()=>state.settings.track===20)
+    await frame.waitForFunction(()=>document.querySelector('#balloons').value==='true')
+    await shot('modules')
+    assert.deepEqual(errors,[])
+    console.log('PASS room options, packs, roster and gameplay presets')
+    return
+  }
   if(inkTest){
     await checkInk(frame)
     assert.deepEqual(errors,[])
@@ -510,14 +1103,6 @@ async function run(){
     assert.deepEqual(errors,[])
     return
   }
-  // The compact room hides the full setup after closing a picker.
-  async function showOptions(page){
-    const button=page.locator('#roomOptions')
-    if(!await button.count())return
-    await button.waitFor({state:'visible'})
-    if(await button.getAttribute('aria-pressed')==='false')await button.click()
-  }
-  await showOptions(host)
   function watchFish(page,cache){
     page.on('websocket',ws=>{
       if(ws.url().endsWith('/socket/kart95'))ws.on('framereceived',({payload})=>{
@@ -537,14 +1122,14 @@ async function run(){
       el.style.cssText='position:fixed;left:0;top:0;width:960px;height:540px;visibility:hidden'
       document.body.append(el)
       const road=course(level),draw=view(el,road,0)
-      await Promise.all([road.art.ground,road.art.background,road.art.turns,road.art.panelArt].filter(Boolean).map(url=>artImage(url).decode()))
+      await Promise.all([road.art.ground,road.art.background,road.art.turns,road.art.panelArt,road.art.sprites,road.art.coinArt].filter(Boolean).map(url=>artImage(url).decode()))
       const state={players:[],available:'',objects:[],tick:1}
       const focus={x:120,y:-204,dir:-Math.PI/2,driver:0,turn:0,online:true}
       const c=el.getContext('2d')
       const counts=[]
       for(const zoom of [0,.5,1]){
         draw(state,focus,zoom,0)
-        const data=c.getImageData(0,110,el.width,36)
+        const data=c.getImageData(0,220,el.width,72)
         counts.push(new Set(new Uint32Array(data.data.buffer)).size)
       }
       state.players=[focus]
@@ -553,7 +1138,7 @@ async function run(){
         focus.dir+=.001
         focus.turn+=.1
         draw(state,focus,0,0)
-        samples.push(c.getImageData(255,131,30,17).data.join())
+        samples.push(c.getImageData(510,262,60,34).data.join())
       }
       el.remove()
       return [counts,new Set(samples).size]
@@ -623,7 +1208,7 @@ async function run(){
       el.style.cssText='position:fixed;left:0;top:0;width:960px;height:540px;visibility:hidden'
       document.body.append(el)
       const draw=view(el,road,classicItems)
-      await Promise.all([art.ground,art.background,art.turns,art.drivers,art.sprites,art.lakitu,art.blockArt,art.panelArt,art.matchArt,art.projectileArt,art.fishArt,art.warningArt,art.lavaArt,art.stolenArt].filter(Boolean).map(url=>artImage(url).decode()))
+      await Promise.all([art.ground,art.background,art.turns,art.drivers,art.sprites,art.lakitu,art.blockArt,art.panelArt,art.matchArt,art.projectileArt,art.fishArt,art.warningArt,art.lavaArt,art.coinArt,art.stolenArt].filter(Boolean).map(url=>artImage(url).decode()))
       const icon=document.createElement('canvas'),c=icon.getContext('2d')
       icon.width=16;icon.height=14
       c.fillStyle='#000';c.fillRect(0,0,16,14)
@@ -664,11 +1249,11 @@ async function run(){
       // Isolate readback so Chrome does not change rendering backends
       // between runs in response to repeated getImageData on the game.
       const copy=document.createElement('canvas'),c=copy.getContext('2d',{alpha:false,willReadFrequently:true})
-      copy.width=720;copy.height=270
+
       for(const mirror of [false,true]){
         const road=course(0,mirror,'trial'),draw=view(el,road,0)
         const art=road.art
-        await Promise.all([art.ground,art.background,art.turns,art.drivers,art.sprites,art.lakitu,art.blockArt,art.panelArt,art.matchArt,art.projectileArt,art.fishArt,art.warningArt,art.lavaArt].filter(Boolean).map(url=>artImage(url).decode()))
+        await Promise.all([art.ground,art.background,art.turns,art.drivers,art.sprites,art.lakitu,art.blockArt,art.panelArt,art.matchArt,art.projectileArt,art.fishArt,art.warningArt,art.lavaArt,art.coinArt].filter(Boolean).map(url=>artImage(url).decode()))
         const p={...road.world(art.start[0]/8,art.start[1]/8),profile:0,driver:0,dir:(mirror?1:-1)*Math.PI/2,
           v:0,coins:0,online:true,air:0,spin:0,s:0,side:0,driftTurbo:false,mirror}
         p.heading=p.dir
@@ -681,6 +1266,7 @@ async function run(){
           el.style.width=w+'px';el.style.height=h+'px'
           function paint(p,tick){
             draw({players:[p],tick,available:'',objects:[]},p,zoom,tick*1000/60)
+            if(copy.width!==el.width||copy.height!==el.height){copy.width=el.width;copy.height=el.height}
             c.drawImage(el,0,0)
             return new Uint32Array(c.getImageData(0,0,el.width,el.height).data.buffer)
           }
@@ -708,8 +1294,9 @@ async function run(){
     })
     for(const row of timings){
       const [w,h,zoom,mirror,width,height,common,between]=row
-      assert.equal(width,Math.round(270*w/h))
-      assert.equal(height,270)
+      const density=Math.min(4,Math.max(2,Math.ceil(h/270)))
+      assert.equal(width,Math.round(270*w/h)*density)
+      assert.equal(height,270*density)
       assert.equal(common,5,JSON.stringify(row))
       assert.equal(between,4,JSON.stringify(row))
     }
@@ -727,7 +1314,7 @@ async function run(){
         g.imageSmoothingEnabled=false
         return g
       }
-      const c=ctx(350,270),ref=ctx(16,16)
+      const c=ctx(350,270)
       const counts={blocks:0,panels:0,rejoined:0}
       for(const [index,t] of tracks.entries()){
         if(!t.blockArt&&!t.panelArt)continue
@@ -735,19 +1322,16 @@ async function run(){
         for(const mirror of [false,true]){
           const road=course(index,mirror)
           const clear=(x,y)=>Math.hypot((x-64)*3.2-road.nodes[0].x,(y-64)*3.2*(mirror?-1:1)-road.nodes[0].y)>17
-          // Crop the displayed minimap at one physical pixel per source pixel.
-          function check(col,row,size,src,sx,sy,label,shown=road){
-            const k=2.5/.62
-            const left=(col-64)*8,top=(row-64)*8
-            c.resetTransform()
-            c.clearRect(0,0,350,270)
-            c.setTransform(k,0,0,k,100-k*175-left,100-k*135+(mirror?top+size:-top))
+          // The layout stays legible when blocks break or a panel is spent.
+          const render=shown=>{
             mapView(c,shown)
-            ref.resetTransform()
-            if(mirror)ref.setTransform(1,0,0,-1,0,size)
-            ref.drawImage(artImage(src),sx,sy,size,size,0,0,size,size)
-            const a=c.getImageData(100,100,size,size).data,b=ref.getImageData(0,0,size,size).data
-            if(a.some((v,i)=>v!==b[i]))throw Error([index,t.name,mirror,label,col,row].join(' '))
+            return new Uint32Array(c.getImageData(0,0,350,270).data.buffer)
+          }
+          const base=render(road),ink=base.filter(n=>n>>>24)
+          if(ink.length<500||ink.length>67000||new Set(ink.filter(n=>n>>>24===255)).size>500)
+            throw Error('Invalid schematic '+t.name+' '+ink.length)
+          function check(col,row,size,src,sx,sy,label,shown=road){
+            if(render(shown).some((n,i)=>base[i]!==n))throw Error([index,t.name,mirror,label,col,row].join(' '))
           }
           if(t.blockArt){
             let found=false
@@ -802,7 +1386,7 @@ async function run(){
       const checked=[]
       for(const [index,t] of tracks.entries()){
         if(!t.blockArt)continue
-        await Promise.all([t.blockArt,t.ground,t.background,t.panelArt].filter(Boolean).map(url=>artImage(url).decode()))
+        await Promise.all([t.blockArt,t.ground,t.background,t.panelArt,t.sprites,t.coinArt].filter(Boolean).map(url=>artImage(url).decode()))
         for(const mirror of [false,true]){
           const road=course(index,mirror),draw=view(el,road,0)
           let i=0,point
@@ -812,13 +1396,19 @@ async function run(){
           }
           if(i===16384)throw Error('No breakable tile in '+t.name)
           const state={players:[],available:'',objects:[],tick:1}
-          const focus={x:point.x-4,y:point.y,dir:0,turn:0,online:true}
+          // Sample from the unobstructed side of the block. Raised
+          // walls otherwise hide the tile on Battle 3 and Rice Terrace 2.
+          const inner=[1,2].some(n=>road.surface(point.x-3.2*n,point.y)===128)
+          const focus={x:point.x+(inner?4:-4),y:point.y,dir:inner?Math.PI:0,turn:0,online:true}
           const c=el.getContext('2d')
           const samples=[]
-          for(let stage=0;stage<=4;stage++){
-            if(stage)road.breakBlock(i,stage)
+          // Bridge cubes now fall continuously between the server's
+          // 8-field tile updates. Sample the descent before it leaves view.
+          for(const age of t.objectType===1?[-1,3,6,9,24]:[-1,0,8,16,24]){
+            if(age>=0)road.breakBlock(i,1+(age>>3),100)
+            state.tick=100+age
             draw(state,focus,.5,0)
-            samples.push(c.getImageData(190,156,100,98).data.join())
+            samples.push(c.getImageData(380,312,200,228).data.join())
           }
           if(new Set(samples).size<4||samples[0]===samples[4])throw Error('Block display '+t.name+' '+mirror+' '+new Set(samples).size)
           checked.push([t.name,mirror])
@@ -842,9 +1432,11 @@ async function run(){
     const kart=()=>state.players[0]
     await until(()=>kart().fall&&kart().rescue<245)
     await shot('fall')
-    await until(()=>kart().rescue<152)
+    // The original abyss hoist starts above the viewport. The cloud
+    // crosses the top of the visible frame in the last 34 steps.
+    await until(()=>kart().rescue<29)
     await shot('lakitu')
-    await until(()=>kart().rescue<54)
+    await until(()=>kart().rescue<12)
     await shot('lower')
     await until(()=>!kart().rescue&&kart().v>1)
     const romGrid=await frame.evaluate(async()=>!!(await import('./track.js')).tracks[2].start)
@@ -860,7 +1452,7 @@ async function run(){
   if(world&&process.env.KART_AUDIO_CHECK==='1'){
     const checked=await frame.evaluate(async id=>{
       const {packs}=await import('./track.js')
-      const clips=packs.find(p=>p.id===id).audio
+      const clips={...packs.find(p=>p.id===id).audio,fireball:{url:"./fire-flower.ogg"},horn:{url:"./super-horn.wav"}}
       const ctx=new OfflineAudioContext(2,1,32000)
       for(const [name,clip] of Object.entries(clips)){
         const res=await fetch(clip.url)
@@ -870,8 +1462,9 @@ async function run(){
       }
       return Object.keys(clips).length
     },world)
-    assert.equal(checked,50)
+    assert.equal(checked,world==='super-circuit'?98:62)
     console.log('Decoded',world,checked)
+    if(process.env.KART_AUDIO_ONLY==='1')return
   }
   async function driveLap(mode){
     const {parsePack}=await import('../app/games/kart95/packs.mjs')
@@ -984,16 +1577,16 @@ async function run(){
   await shot('drivers')
   await frame.click('#confirmDriver')
   await until(()=>state.players[0].driver===7)
-  await showOptions(host)
   await frame.selectOption('#cc','3')
   await frame.selectOption('#mode','cup')
+  await frame.locator('.room-tab').nth(1).click()
   await frame.check('#mirror')
+  await frame.locator('.room-tab').nth(0).click()
   await frame.click('#track')
   await frame.locator('#cupList button').nth(1).click()
   await shot('cups')
   await frame.click('#confirmTrack')
   await until(()=>state.settings.track===5&&state.settings.cc===3)
-  await showOptions(host)
   await frame.selectOption('#mode',arena?'arena':'race')
   await until(()=>state.settings.mode===(arena?'arena':'race'))
   await frame.click('#track')
@@ -1016,12 +1609,12 @@ async function run(){
     await shot('packs')
   }else await frame.locator('#cupList button').first().click()
   await frame.click('#confirmTrack')
-  await showOptions(host)
   await until(()=>state.settings.track===(rescue?(world==='classic'?2:38):world?(world==='classic'?0:24)+(star?21:panels?1:arena?20:fish?world==='classic'?10:11:0):packs?39:0))
   if(arena&&process.env.KART_BALLOONS==='1'){
     await frame.selectOption('#balloons','true')
     await until(()=>state.settings.balloons)
     await frame.waitForFunction(()=>document.querySelector('#start').disabled)
+    await frame.locator('.room-tab').nth(2).click()
     await frame.click('#fill')
     await until(()=>state.players.length===12)
     await ready(browser)
@@ -1064,7 +1657,6 @@ async function run(){
     assert.equal(await frame.textContent('#driverName'),'Ken')
     await frame.click('#confirmDriver')
     await until(()=>state.players[0].skin==='ken')
-    await showOptions(host)
     await frame.click('#driver')
     assert.equal(await frame.textContent('#driverName'),'Ken')
     await shot('ken')
@@ -1078,7 +1670,6 @@ async function run(){
     await frame.locator('[data-skin=""]').click()
     assert.equal(await frame.textContent('#driverName'),'Ryu')
     await frame.click('[data-cmd=close]:visible')
-    await showOptions(host)
     await frame.click('#driver')
     assert.equal(await frame.textContent('#driverName'),'Ken')
     if(guest==='kirby')await frame.locator('#grid [data-driver="17"]').click()
@@ -1143,8 +1734,6 @@ async function run(){
     await second.click('[data-game=kart95] .enter')
     await until(()=>state.players.length===2)
     const other=second.frames()[1]
-    await showOptions(second)
-    await showOptions(host)
     if(panels||contact){
       await other.click('#driver')
       await other.click('#grid [data-driver="4"]')
@@ -1153,11 +1742,20 @@ async function run(){
       await frame.click('#driver')
       await frame.click('#grid [data-driver="0"]')
       await frame.click('#confirmDriver')
-      await showOptions(host)
-      await showOptions(second)
+      assert.equal(await frame.locator('#model').count(),0)
+      assert.ok(await other.isDisabled('#driftTurbo'))
+      assert.ok(await frame.isChecked('#driftTurbo'))
+      await frame.locator('.room-tab').nth(1).click()
+      await frame.uncheck('#driftTurbo')
+      await until(()=>state.settings.driftTurbo===false)
+      await other.waitForSelector('#driftTurbo:not(:checked)',{state:'attached'})
+      await frame.check('#driftTurbo')
+      await until(()=>state.settings.driftTurbo===true)
+      await frame.locator('.room-tab').nth(0).click()
       await frame.selectOption('#cc',String(gpClass))
       await frame.check('#automatic')
       if(projectile||feather||star){
+        await frame.locator('.room-tab').nth(1).click()
         await frame.click('#items')
         await frame.click('#none')
         await until(()=>state.settings.enabled===0)
@@ -1165,14 +1763,15 @@ async function run(){
         await frame.locator('#tiles button').nth(slot).click()
         await until(()=>state.settings.enabled===(1<<slot))
         await frame.click('#done')
-        await showOptions(host)
       }
       if(contact){
         await other.check('#automatic')
+        await frame.locator('.room-tab').nth(1).click()
         await frame.uncheck('#mirror')
         await until(()=>!state.settings.mirror)
       }
       if(duel){
+        await frame.locator('.room-tab').nth(0).click()
         await frame.selectOption('#laps','1')
         await frame.uncheck('#automatic')
         await other.uncheck('#automatic')
@@ -1180,8 +1779,10 @@ async function run(){
       }
       await until(()=>state.players[0].driver===0&&state.settings.cc===gpClass)
       if(gp){
+        await frame.locator('.room-tab').nth(0).click()
         await frame.selectOption('#mode','cup')
         await until(()=>state.settings.mode==='cup')
+        await frame.locator('.room-tab').nth(2).click()
         for(let i=3;i<=8;i++){
           await frame.click('#add')
           await until(()=>state.players.length===i)
@@ -1231,7 +1832,7 @@ async function run(){
       if(contact){
         if(launch){
           await until(()=>state.phase==='running')
-          await host.keyboard.down('w')
+          await host.keyboard.down('ShiftLeft')
         }
         if(gp){
           await until(()=>state.phase==='running'&&state.tick>=-215)
@@ -1245,7 +1846,7 @@ async function run(){
           await until(()=>countdown?.tick>=-148)
           const target=countdown.at+(-126-countdown.tick)*1000/60
           await wait(Math.max(0,target-performance.now()))
-          await Promise.all([host.keyboard.down('w'),second.keyboard.down('w')])
+          await Promise.all([host.keyboard.down('ShiftLeft'),second.keyboard.down('ShiftLeft')])
         }
         await until(()=>state.phase==='running'&&state.tick>=86)
         if(rescue){
@@ -1277,7 +1878,7 @@ async function run(){
         const during=shared.filter(t=>t>=0&&t<37)
         assert.ok(during.length>=3&&shared.some(t=>t< -60))
         if(bothBoost){
-          await Promise.all([host.keyboard.up('w'),second.keyboard.up('w')])
+          await Promise.all([host.keyboard.up('ShiftLeft'),second.keyboard.up('ShiftLeft')])
           const revs=shared.filter(t=>t<0&&t>=-140).map(t=>[t,...starts[0].get(t).slice(0,2).map(p=>p.revs)])
           const first=revs.find(([t,a,b])=>a>256||b>256)
           console.log('GP throttle',world,first,revs.at(-1))
@@ -1300,9 +1901,7 @@ async function run(){
               // Broadcast rounds each world coordinate to 0.0001.
               // Recover the 1/256 map-pixel grid from the wire value.
               const map=v=>Math.round((v/.4+512)*256)/256
-              if(i<2||!bothBoost){
-                assert.deepEqual([map(p.x),map(p.y)],[x,y],JSON.stringify({t,i,e}))
-              }
+              assert.deepEqual([map(p.x),map(p.y)],[x,y],JSON.stringify({t,i,e}))
               if(i<2){
                 const record=run.frames[t-data.first][i]
                 assert.equal(p.coins,record[15])
@@ -1312,8 +1911,7 @@ async function run(){
               max=Math.max(max,e)
             }
           }
-          const tolerance=bothBoost?(world==='classic'?1:1.975):0
-          assert.ok(max<=tolerance+Math.SQRT2*.00005/.4+1e-8)
+          assert.ok(max<=Math.SQRT2*.00005/.4+1e-8)
           for(const client of [frame,other]){
             const hud=await client.evaluate(()=>{
               const race=document.querySelector('#race')
@@ -1395,7 +1993,7 @@ async function run(){
           return
         }
         if(launch){
-          await host.keyboard.up('w')
+          await host.keyboard.up('ShiftLeft')
           assert.ok(shared.some(t=>t<0&&starts[0].get(t)[0].overrev))
           assert.ok(during.every(t=>{
             const [a,b]=starts[0].get(t)
@@ -1527,7 +2125,6 @@ async function run(){
     assert.equal(await frame.isDisabled('#confirmDriver'),true)
     assert.match(await frame.textContent('#driverName'),/Alex/)
     await shot('taken')
-    await showOptions(second)
     await other.click('#driver')
     await other.click('#grid [data-driver="1"]')
     await other.click('#confirmDriver')
@@ -1535,23 +2132,26 @@ async function run(){
     assert.equal(await frame.isDisabled('#confirmDriver'),false)
     await frame.click('#garage [data-cmd=close]')
   }
-  await showOptions(host)
+  await frame.locator('.room-tab').nth(2).click()
   await frame.click('#fill')
   await until(()=>state.players.length===state.max)
   assert.equal(state.max,packs?8:12)
   assert.equal(new Set(state.players.map(p=>p.driver)).size,state.max)
+  await frame.locator('.room-tab').nth(1).click()
   await frame.check('#mirror')
   await until(()=>state.settings.mirror)
+  await frame.locator('.room-tab').nth(0).click()
   if(!arena)await frame.selectOption('#laps','1')
+  await frame.locator('.room-tab').nth(1).click()
   await frame.click('#items')
   if(guest){
     await frame.locator('#itemCredit').waitFor()
     await shot('smw')
   }
   const snes=state.settings.enabled
-  assert.equal(await frame.textContent('#active'),'9 / 22')
+  assert.equal(await frame.textContent('#active'),'9 / 26')
   await frame.click('#all')
-  await until(()=>state.settings.enabled===2**22-1)
+  await until(()=>state.settings.enabled===2**26-1)
   await frame.click('#classicItems')
   await until(()=>state.settings.enabled===snes)
   await frame.click('#none')
@@ -1565,7 +2165,7 @@ async function run(){
   await frame.click('#start')
   await until(()=>state.phase==='running')
   await shot('start')
-  await host.keyboard.down('w')
+  await host.keyboard.down('ShiftLeft')
   await until(()=>state.players[0].v>14)
   if(fish){
     await until(()=>[...firstSchool.keys()].filter(k=>secondSchool.has(k)).length>=2)
@@ -1624,7 +2224,7 @@ async function run(){
     console.log('Ultra Mini-Turbo',state.players[0].turbo)
   }
   await shot('turn')
-  await host.keyboard.up('w')
+  await host.keyboard.up('ShiftLeft')
   if(process.env.KART_FINISH){
     for(let i=0;i<95&&state.phase!=='finished';i++)await wait(1000)
     assert.equal(state.phase,'finished')

@@ -44,7 +44,7 @@ class PartyEngine {
         // Humans sit first. Number the remaining seats without reserving
         // names that a real player might choose.
         int bot=0;
-        for(int i=1;i<game.players.Count;i++){
+        for(int i=0;i<game.players.Count;i++){
             Player p=game.players[i];
             p.id=i;
             if(!p.bot)continue;
@@ -75,7 +75,7 @@ class PartyEngine {
     }
     static string Act(Player p,Input c,string[] readyIds){
         Game h=game;
-        bool boss=p.id==0;
+        bool boss=p.key==hostId;
         if(c.cmd=="state"||c.cmd=="idle")return "";
         if(session&&(h.mode=="done"||c.cmd=="demo"||c.cmd=="restart"||c.cmd=="regroup"||(boss&&c.cmd=="quit")))
             return "Die nächste Runde startet in der Party-Lobby.";
@@ -159,7 +159,7 @@ class PartyEngine {
         }
         switch(c.cmd){
             case "remove":
-                if(h.mode!="lobby"||c.target<=0||c.target>=h.players.Count)return "Nur in der Lobby.";
+                if(h.mode!="lobby"||c.target<0||c.target==p.id||c.target>=h.players.Count)return "Nur in der Lobby.";
                 if(h.players[c.target].bot||c.name!=h.players[c.target].name)return "Die Plätze haben sich geändert.";
                 h.players.RemoveAt(c.target);
                 Reseat();
@@ -198,7 +198,7 @@ class PartyEngine {
         if(p==null)return new {mode=h.mode,count=h.players.Count(a=>!a.bot),error,ack,h.startCash,h.rubberBand,minutes=h.duration};
         bool training=h.training;
         int every=h.CatchEvery(p);
-        return new {error,mode=h.mode,me=p.id,peer.watch,ack,round=h.round,training,minutes=h.duration,h.startCash,
+        return new {error,mode=h.mode,me=p.id,admin=peer.id==hostId,peer.watch,ack,round=h.round,training,minutes=h.duration,h.startCash,
             h.rubberBand,catchEvery=every,catchNext=every==0?0:Math.Max(1,every-p.catchCount),
             auto=p.auto,lane=p.lane,used=p.used,started=h.end!=0,
             left=h.end==0?h.duration*60000:Math.Max(0,h.end-h.time),clock=h.time,pot=h.pot,
@@ -253,7 +253,7 @@ class PartyEngine {
 
     static void TrimSeats(){
         if(game.mode!="lobby")return;
-        if(game.players.RemoveAll(p=>p.id!=0&&(departed.Contains(p.key)||
+        if(game.players.RemoveAll(p=>p.key!=hostId&&(departed.Contains(p.key)||
             (offline.ContainsKey(p.key)&&game.time-offline[p.key]>=30000)))>0)Reseat();
         departed.Clear();
         foreach(var id in offline.Keys.Where(id=>Seat(id)==null).ToArray())offline.Remove(id);
@@ -280,6 +280,13 @@ class PartyEngine {
         if(hostId==null || string.IsNullOrEmpty(m.id))return false;
         Peer peer;
         clients.TryGetValue(m.id,out peer);
+        if(m.op=="leader"){
+            if(Seat(m.id)!=null){
+                hostId=m.id;
+                Publish();
+            }
+            return true;
+        }
         if(m.op=="profile"){
             if(peer!=null)peer.name=m.name;
             var p=Seat(m.id);
@@ -382,4 +389,3 @@ class PartyEngine {
         }catch(Exception){return 1;}
     }
 }
-

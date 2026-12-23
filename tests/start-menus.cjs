@@ -29,8 +29,8 @@ async function run(){
     await host.setViewportSize({width:1366,height:768})
     await host.click('[data-game='+game+'] .enter')
     const frame=host.frameLocator('#game iframe')
-    await frame.locator('.lc-guide').waitFor()
-    await frame.locator('.lc-bots:visible').waitFor()
+    await frame.locator('.lc-pre .lc-config').waitFor()
+    await frame.locator('#room-page-2 .lc-bots').waitFor({state:'attached'})
     const start=frame.locator(game==='dagebaem'?'#playBtn':game==='jetoni'?'#start,#lobby':'#start')
     await start.first().waitFor()
     for(const [width,height] of [[1366,768],[390,844],[844,390]]){
@@ -43,16 +43,14 @@ async function run(){
       const info=await start.first().evaluate(el=>{
         const doc=el.ownerDocument,root=doc.documentElement,r=el.getBoundingClientRect()
         const style=getComputedStyle(el)
-        const title=doc.querySelector('.lc-guide h2 svg')
         return {overflow:root.scrollWidth-root.clientWidth,x:Math.round(r.left),right:Math.round(r.right),
           y:Math.round(r.top),bottom:Math.round(r.bottom),height:root.clientHeight,
-          font:style.fontFamily,fill:style.backgroundColor,size:style.fontSize,
-          heading:title&&getComputedStyle(title).color}
+          font:style.fontFamily,fill:style.backgroundColor,size:style.fontSize}
       })
       // The room setup uses common controls even when the match has its own theme.
       const [font,accent]=['Barlow Condensed','rgb(120, 255, 209)']
       if(info.overflow>1||info.x<0||info.right>width||info.y<0||info.bottom>info.height+1||
-         !info.font.includes(font)||info.size!=='19px'||info.fill!==accent||info.heading!==info.fill)
+         !info.font.includes(font)||info.size!=='19px'||info.fill!==accent)
         errors.push({game,width,info})
     }
     await host.click('#back')
@@ -60,6 +58,6 @@ async function run(){
     await host.waitForSelector('#home')
   }
   assert.deepEqual(errors,[])
-  console.log('PASS start menus, 11 games × 3 viewports, themed headings, typography and reachable start actions')
+  console.log('PASS start menus, 11 games × 3 viewports, typography and reachable start actions')
 }
 run().catch(e=>{console.error(e,errors);process.exitCode=1}).finally(async()=>{await browser?.close();server.kill()})

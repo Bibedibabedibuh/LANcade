@@ -10,7 +10,8 @@ const dir='out/kart95-snes/',rows=[]
 const duel=process.argv.includes('--gp-duel')
 const control=process.argv.includes('--gp-control')
 const follow=process.argv.includes('--gp-follow')
-const viewCheck=process.argv.includes('--gp-view')
+const independent=process.argv.includes('--gp-new-two')
+const viewCheck=independent||process.argv.includes('--gp-view')
 const cross=viewCheck||follow||process.argv.includes('--gp-cross')
 const holdout=cross||control||process.argv.includes('--gp-holdout')
 const fastPair=process.argv.includes('--gp-pair-fast-all')
@@ -18,7 +19,7 @@ const paired=fastPair||holdout||duel||process.argv.includes('--gp-pair')
 const checking=process.argv.includes('--gp-check')
 const validation=process.argv.includes('--gp-validation')
 assert.ok(Number(validation)+Number(paired)+Number(checking)<=1)
-const prefix=fastPair?'gp-pair-fast-all-':viewCheck?'gp-view-':follow?'gp-follow-':cross?'gp-cross-':control?'gp-control-':holdout?'gp-holdout-':duel?'gp-duel-':paired?'gp-pair-':checking?'gp-check-':validation?'gp-validation-':'launch-'
+const prefix=fastPair?'gp-pair-fast-all-':independent?'gp-new-two-':viewCheck?'gp-view-':follow?'gp-follow-':cross?'gp-cross-':control?'gp-control-':holdout?'gp-holdout-':duel?'gp-duel-':paired?'gp-pair-':checking?'gp-check-':validation?'gp-validation-':'launch-'
 const external=!!process.env.KART_EXTERNAL
 const romId=[0,3,2,5,1,7,4,6]
 for(const pack of ['classic','horizons']){
@@ -45,7 +46,7 @@ for(const pack of ['classic','horizons']){
   if(paired)assert.equal(data.settled,true)
   assert.equal(data.runs.length,fastPair?280:viewCheck?96:follow?128:cross?64:holdout?96:duel?128:paired?560:checking||validation?64:250)
   assert.equal(data.first,-179)
-  for(const {mode,driver,cc,name,frames,keys,pads,grid,rivals,rank,repeats,views} of data.runs)for(const mirror of [false,true]){
+  for(const {mode,driver,cc,name,frames,keys,pads,grid,rivals,rank,repeats,views,clocks} of data.runs)for(const mirror of [false,true]){
     assert.equal(frames.length,mode==='arena'?207:259)
     assert.equal(rivals.length,mode==='cup'?80:0)
     assert.equal(rank.length,rivals.length)
@@ -80,6 +81,9 @@ for(const pack of ['classic','horizons']){
       })
       step(r,inputs)
       assert.equal(r.tick,t)
+      if(paired&&t>=0&&!independent&&!external){
+        assert.equal(337+t+r.queue.meter.fields,clocks[t][0],'display clock '+name+' '+t)
+      }
       if(cross&&t>=0){
         assert.equal(views[t].length,2)
         for(const [seat,view] of r.views.entries()){
@@ -109,6 +113,7 @@ for(const pack of ['classic','horizons']){
       })
       if(rivals[t])rivals[t].forEach(([x,y,v,heading,dx,dy,force,target,style],i)=>{
         const q=r.players[i+humans.length],e=Math.hypot(mapX(q)-x,mapY(q)-y)
+        if(paired&&!external&&!independent)assert.equal(q.cpuTarget,target,pack+' target '+name+' '+t+' '+q.n)
         if(style!==q.cpuStyle)styles.push([t,q.n-1,style,q.cpuStyle])
         cpuErrors.push(e)
         const check=(field,a,b)=>{if(Math.abs(a-b)>1e-8)cpu[i+humans.length]??=[t,field,a,b]}
@@ -156,7 +161,21 @@ for(const mirror of [false,true]){
   console.log('wrong order',runs.filter(q=>q.wrongOrder).length)
   assert.ok(runs.every(r=>!r.gridError&&!r.wrongOrder))
   assert.equal(new Set(runs.map(r=>[r.pack,r.mode,r.cc,r.driver,r.name].join('/'))).size,runs.length)
+  if(independent){
+    assert.equal(gp.length,192)
+    // New input timings, deliberately excluded from timing calibration.
+    const wrongRanks=gp.filter(r=>r.placeCount).length
+    console.log('independent grids with a rank error',wrongRanks)
+    assert.ok(exact.length>=56&&mismatch.length<=60&&wrongRanks<=10)
+    continue
+  }
   if(paired){
+    if(!external){
+      assert.equal(mismatch.length,0)
+      assert.equal(exact.length,gp.length)
+      assert.ok(gp.every(q=>!q.placeCount&&!q.zoneCount&&!q.styleCount))
+      if(cross)assert.ok(gp.every(({projection:v})=>!v.mismatches&&!v.scaleErrors&&!v.rear&&!v.range))
+    }
     if(fastPair){
       assert.equal(gp.length,560)
       assert.ok(gp.every(q=>q.cc===2))

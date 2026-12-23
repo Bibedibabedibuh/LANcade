@@ -14,7 +14,7 @@ import {waterSurface} from './water.js'
 import {flightHeight,mobSize,enemyRange,petReach} from './units.js'
 import {halo,gemBar,supportAura,regenerationSources,regenerationLight,fireMark,rangeMark,explosionLight,burst} from './indicators.js'
 import {attackCue} from './combat.js'
-import {spellCapacity,upgradeSeconds,castleStages,shopRadius,heroColor,range,mapFor,blocked,distance,radius,buildings,castRange,roles,mapTitle} from './rules.js'
+import {spellCapacity,upgradeSeconds,castleStages,shopRadius,heroColor,range,mapFor,blocked,distance,radius,buildings,castRange,roles} from './rules.js'
 import {Motion,towerMotion,impactFlash} from './motion.js'
 import {tileLayer} from './tiles.js'
 import {cameraX,landscape,margin} from './landscape.js'
@@ -106,7 +106,7 @@ function background(config,map){
 export function preview(canvas,config,current,closed=false,destroyed=false,level=3){
  const map=current??mapFor(config.layout,config.land)
  canvas.toggleAttribute('data-route',!!map.roads)
- overview(canvas,map,background(config,map),biome(config.land),mapTitle(config.layout),closed,destroyed,level)
+ overview(canvas,map,background(config,map),biome(config.land),closed,destroyed,level)
 }
 export function heroName(a,profile=globalThis.parent?.PARTY){
  if(!profile||a.bot||a.id!==profile.id)return a.name

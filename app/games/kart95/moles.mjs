@@ -1,10 +1,11 @@
+import {roadProfile} from './pack-rules.mjs'
 import {draw} from './random.mjs'
 
 // Four slots cycle independently. Moving to a new group replaces the
 // map anchors, while the jump clock and the generator keep running.
 export function makeMoles(road,cc,restartSeed){
   if(!road.groupAt||road.art.objectType!==3)return
-  const extra=road.art.key.startsWith('horizons/')
+  const extra=roadProfile(road).extra
   // GP state at $0038 = 336, before the first active field.
   if(road.moleGrid&&extra)return {shared:true,seed:62281,slots:[
     [1,26],[2,25],[4,160,1656,16],[4,160,720,-128]

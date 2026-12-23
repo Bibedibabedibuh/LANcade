@@ -350,14 +350,18 @@ Klicke auf eine Zuordnung und wähle eines der 220 Motive. Goldene Punkte zeigen
 
 Die Auswahl wird lokal für diese Spielansicht gespeichert. Für einen anderen Rechner oder die separate HTML-Übersicht öffnest du **Code übertragen**, kopierst den Code und fügst ihn im Ziel unter **Code übertragen → Code laden** ein. Der Code ersetzt die persönliche Belegung vollständig. Die Offline-Übersicht zeigt die Waldpalette. Sie lässt sich mit `node tools/castle-symbol-editor.mjs` unter `out/Castle-Carnage-Symbole.html` neu erzeugen.
 
-### Grafikpakete und Galerie
+### Kartenvorschau und Spieler
 
-Unter **Schlachtfeld → Kartenvorschau → Grafikgalerie → Symbolbibliothek** stehen die 24 ausgewählten Symbole mit ihren ursprünglichen Galerienummern bereit. Ein Klick zeigt das Motiv dreifach vergrößert und nennt seinen Einsatz im Spiel. Alle 54 Heldenfähigkeiten haben eigene Symbole. In der Heldenwahl, der Befehlsleiste und beim Aufstieg erkennst du dieselbe Fähigkeit am selben Motiv. Beim Pionier werden die goldenen Feuerstöße für **Überladung** und die roten für **Raketensalve** ab Rang 3 und 6 jeweils größer. Die Forschungswarteschlange verwendet die Symbole der zugehörigen Forschung. Die Zuordnungen stehen in `app/public/castle/symbols.js`. Mit `node tools/castle-symbols.mjs` lässt sie sich aus der geprüften lokalen Vergleichsgalerie neu erstellen.
+Unter **Spiel** stehen die Einstellungen links und die Karte rechts. Klicke auf die Karte, um sie zu vergrößern. Unter **Spieler** kann der Host Bots hinzufügen, den letzten Bot entfernen und alle freien Plätze auffüllen.
 
-In der Schlachtfeld-Konfiguration die Kartenvorschau vergrößern und **Grafikgalerie** öffnen. Die Galerie liest die 56 Grafiksätze aus War2Patch.mpq mit 1.401 Einzelbildern. Die Ansicht zeigt die Originalabfolge. Für den Kampf verwendet das Spiel einheitliche Richtungs- und Trefferphasen. Ritter, Krieger und Waldläufer wechseln ab Stufe 6 ihre Darstellung. Oger und Axtwerfer verwenden als Elite oder Boss ihre zweite Form. Diese Unterschiede verändern keine Kampfwerte. Die Landschaft bestimmt die Porträtpalette. Schiffe und Gebäude ohne passende Funktion auf Felsenpass sind in der Galerie sichtbar.
+### Grafikpakete
+
+Alle 54 Heldenfähigkeiten haben eigene Symbole. In der Heldenwahl, der Befehlsleiste und beim Aufstieg erkennst du dieselbe Fähigkeit am selben Motiv. Beim Pionier werden die goldenen Feuerstöße für **Überladung** und die roten für **Raketensalve** ab Rang 3 und 6 jeweils größer. Die Forschungswarteschlange verwendet die Symbole der zugehörigen Forschung. Die Zuordnungen stehen in `app/public/castle/symbols.js`. Mit `node tools/castle-symbols.mjs` lässt sie sich aus der geprüften lokalen Vergleichsgalerie neu erstellen.
+
+Für den Kampf verwendet das Spiel einheitliche Richtungs- und Trefferphasen. Ritter, Krieger und Waldläufer wechseln ab Stufe 6 ihre Darstellung. Oger und Axtwerfer verwenden als Elite oder Boss ihre zweite Form. Diese Unterschiede verändern keine Kampfwerte. Die Landschaft bestimmt die Porträtpalette.
 
 Für den lokalen Neuaufbau zuerst `python tools/castle-patch.py PFAD_ZUR_MPQ` ausführen. Die Windows-Version von StormLib kann über `--stormlib` angegeben werden. Danach erzeugt `node tools/castle-art.cjs` mit pngjs, dem lokalen Grundspiel-Export unter `out/War2BNE` und den Patchdaten unter `out/castle-patch` die Atlanten.
 
-Die Galerie enthält zusätzlich 23 Sätze aus QoL und Multiplayer. Diamantenmine und Kaserne sowie Paladin, Waldläufer, Danath, Khadgar, Lothar und Uther sind Reserve. Sie erscheinen in der Galerie. Für diese Grafiken gibt es noch keine neue Ressource, Bauoption oder Klasse. Der lokale Import mit `node tools/castle-packs.cjs` prüft die ausgewählten GRP-Daten unter `out/castle-qol/frames` gegen ihre gespeicherten Prüfsummen.
+Das Spiel enthält zusätzlich 23 Sätze aus QoL und Multiplayer. Diamantenmine und Kaserne sowie Paladin, Waldläufer, Danath, Khadgar, Lothar und Uther sind Reserve. Für diese Grafiken gibt es noch keine neue Ressource, Bauoption oder Klasse. Der lokale Import mit `node tools/castle-packs.cjs` prüft die ausgewählten GRP-Daten unter `out/castle-qol/frames` gegen ihre gespeicherten Prüfsummen.
 
 Der [Vergleich der beiden zusätzlichen Grafikpakete](Castle-Carnage-Grafikpakete.md) dokumentiert mögliche Erweiterungen.

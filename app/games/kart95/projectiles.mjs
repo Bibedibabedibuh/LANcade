@@ -34,6 +34,18 @@ function attach(o,p,flip){
 
 // $81:9F5C divides the smaller distance shifted left by four by the
 // high byte of the larger one. A zero divisor saturates the table index.
+// Aim ahead on the current stretch, blending into direct pursuit
+// in the last metres. Only change the bearing, never snap to a node.
+export function shellAim(road,o,target){
+  if(road.arena)return target
+  const pos=road.locate(o)
+  o.s=pos.s
+  const remaining=target.s-pos.s
+  if(remaining<=9)return target
+  const waypoint=road.at(pos.s+Math.min(16,remaining),pos.side*.28)
+  const t=Math.min(1,(remaining-9)/13)
+  return {x:target.x+(waypoint.x-target.x)*t,y:target.y+(waypoint.y-target.y)*t}
+}
 function guide(o,p,flip){
   const dx=whole(p.x)-(o.px>>8),dy=whole(p.y*flip)-(o.py>>8)
   const x=Math.abs(dx),y=Math.abs(dy),den=Math.max(x,y)>>4
@@ -131,7 +143,12 @@ export function advanceProjectile(r,o,owner){
     }
     const p=players[o.target-1]
     // An evaded shell flies straight for its eight-field rearm interval.
-    if(o.age>8&&!o.armed&&p?.online&&!p.ghost&&!p.rescue)guide(o,p,flip)
+    if(o.age>8&&!o.armed&&p?.online&&!p.eliminated&&!p.ghost&&!p.rescue){
+      if(r.settings.preset&&!road.arena){
+        o.s??=owner.s
+        guide(o,shellAim(road,o,p),flip)
+      }else guide(o,p,flip)
+    }
   }
   o.px+=o.vx;o.py+=o.vy
   if(o.kind===2&&o.flight==null&&(o.vz||o.z)){

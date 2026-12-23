@@ -72,9 +72,7 @@
 <div class="title"><h1>Party-Lobby</h1><span id="role" hidden><svg><use href="#crown"/></svg>Host</span>
 <div class="grow"></div>
 <div id="wifiActions" hidden>
-<button id="hosting" class="soft" aria-haspopup="dialog" title="Hosting-Modus"><svg><use href="#linkIcon"/></svg><span>LAN</span></button>
-<button id="wifiStart" class="soft wifiAction" aria-haspopup="dialog"><svg><use href="#wifi"/></svg><span>Party-WLAN starten</span></button>
-<button id="wifiReset" class="soft wifiReset" hidden><svg><use href="#reset"/></svg>WLAN zurücksetzen</button>
+<button id="hosting" class="soft" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20M4 6.5h16M4 17.5h16"/></svg><span>Netzwerk &amp; Hosting</span></button>
 </div>
 <button id="miniInvite" class="soft" title="Einladen"><svg><use href="#qrI"/></svg> Einladen</button>
 <button id="chatToggle" aria-controls="chatPanel" aria-expanded="false" aria-label="Chat öffnen" hidden>
@@ -122,7 +120,7 @@
 <button id="soloMode" aria-pressed="true"><svg><use href="#play"/></svg>Einzelspiel</button>
 <button id="seriesMode" aria-pressed="false"><svg><use href="#cup"/></svg>Party-Session</button>
 </div></div>
-<div class="games">
+<div class="games" id="gameCards">
 <section id="series" aria-label="Party-Session" hidden></section>
 <article data-game="aimgott" class="card">
 <div class="art"><canvas id="aimgottArt" width="960" height="494"></canvas><h3>AIM <span>GOTT</span></h3></div>
@@ -225,6 +223,10 @@
       <h2 id="chatTitle">Lobby-Chat</h2>
       <button id="chatClose" aria-label="Chat einklappen"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
     </div>
+    <div id="chatChannels" role="group" aria-label="Chat wählen" hidden>
+      <button id="chatLobby" aria-pressed="true">Lobby<b hidden></b></button>
+      <button id="chatRoom" aria-pressed="false"><span translate="no"></span><b hidden></b></button>
+    </div>
     <div id="chatLog" role="log" aria-label="Nachrichten" tabindex="0"></div>
     <div id="chatEmpty"><svg aria-hidden="true"><use href="#speech"/></svg><strong>Noch keine Nachrichten</strong>Schreib der Runde ein Hallo!</div>
     <form id="chatForm">
@@ -242,16 +244,11 @@
 <button id="audience" hidden aria-haspopup="dialog"><svg><use href="#eye"/></svg><span></span><b></b></button>
 <button id="gameProfile" aria-haspopup="dialog" hidden></button>
 <button id="scoreButton" hidden title="Session-Punktestand" aria-label="Session-Punktestand"><svg><use href="#cup"/></svg><span></span></button>
-<button id="roomOptions" hidden aria-pressed="false" title="Spieloptionen" aria-label="Spieloptionen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.3"/><path d="M10 2h4l.6 2.5 2 .9 2.3-1.3 2.8 3-1.3 2.2.9 2 2.2.6v3.6l-2.5.6-.9 2 .9 2.1-2.8 2.4-2.1-1.2-2 .7-.5 2h-4l-.6-2.3-2-.9-2.1 1-2.8-2.8 1.1-2.1-.9-2-2.3-.6v-4l2.4-.6.8-2-1.2-2.2L5 3l2.2 1.3 2-.7Z" transform="translate(2 1) scale(.83)"/></svg><span>Zurück zum Spiel</span></button>
 <button id="gameKeys" title="Tastenbelegung (F2)" aria-keyshortcuts="F2" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tastenbelegung</span></button>
 <button id="share" aria-label="Mitspieler einladen" title="Mitspieler einladen"><svg><use href="#users"/></svg> Einladen</button>
 <button id="max" title="Vollbild" aria-label="Vollbild"><svg><use href="#full"/></svg></button></nav>
 <div id="readyStrip" hidden>
   <strong id="readyCount" aria-live="polite"></strong>
-  <div id="autoTimer" role="timer" aria-live="off" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.5"/><path d="M12 9v5l3 2M9 2h6m-3 0v3m6 2 2-2"/></svg>
-    <span>Autostart</span> <b id="autoSeconds" translate="no"></b>
-  </div>
   <span id="readyStatus"><span id="readyHint"></span> <b translate="no" id="readyNames"></b></span>
   <button id="readyToggle" aria-pressed="false">Bereit</button>
   <button id="readyAll" hidden title="Alle Spieler auf bereit stellen">Alle bereitstellen</button>
@@ -265,6 +262,7 @@
     <span id="serverNetwork"></span>
     <span class="grow"></span>
     <span id="serverGuests"><svg aria-hidden="true"><use href="#users"/></svg><b></b></span>
+    <button id="localGuest" title="Als zweiter Spieler an diesem PC beitreten"><svg aria-hidden="true"><use href="#users"/></svg> Gastfenster</button>
     <button id="guestAddress" title="Lobby-Adresse für Gäste kopieren">
       <span>Gästeadresse</span><b></b><svg aria-hidden="true"><use href="#copy"/></svg>
     </button>
@@ -367,8 +365,13 @@
 </dialog>
 <dialog id="invite" aria-labelledby="inviteTitle"><button class="x" aria-label="Schließen">×</button>
 <div id="inviteRoom"></div><h2 id="inviteTitle">Mitspieler einladen</h2>
+<section id="hotspotSettings" hidden>
+  <div><h3>WLAN-Hotspot</h3><p>Erstellt ein eigenes WLAN für die Party. Ein Router ist dafür nicht nötig.</p></div>
+  <button id="wifiStart" class="soft wifiAction" aria-haspopup="dialog"><svg><use href="#wifi"/></svg><span>WLAN-Hotspot starten</span></button>
+  <button id="wifiReset" class="soft wifiReset" hidden><svg><use href="#reset"/></svg>WLAN zurücksetzen</button>
+</section>
 <details id="externalSettings" hidden>
-  <summary><span>Hosting-Modus</span> · <b id="currentMode">LAN</b></summary>
+  <summary><span>Hosting:</span> <b id="currentMode">LAN</b></summary>
   <form id="externalForm">
     <small>Bei Auswahl eines Internet-Modus ermittelt ipify die öffentliche IPv4.</small>
     <div id="modeOptions" role="group" aria-label="Hosting-Modus">
@@ -416,10 +419,13 @@
   <section>
     <h3><svg><use href="#linkIcon"/></svg>Über IP-Adresse</h3>
     <p>Link kopieren und im Browser öffnen.</p>
-    <label for="network" id="lanLabel">Intern · LAN</label>
+    <label for="copyLink" id="lanLabel">Heimnetzwerk</label>
     <select id="network" aria-label="Netzwerk"></select>
-    <button class="address soft" id="copyLink" title="Internen Link kopieren"><b></b><svg><use href="#copy"/></svg></button>
+    <button class="address soft" id="copyLink" title="Link fürs Heimnetzwerk kopieren"><b></b><svg><use href="#copy"/></svg></button>
     <small id="missingLan">Keine interne Adresse verfügbar.</small>
+    <label for="copyWifi" id="wifiLabel" hidden>Party-WLAN · LANCADE join</label>
+    <button class="address soft" id="copyWifi" title="Link fürs Party-WLAN kopieren" hidden><b></b><svg><use href="#copy"/></svg></button>
+    <small id="missingWifi" hidden>Party-WLAN ist nicht aktiv.</small>
     <label id="httpsLabel" for="copyExternal">Extern · HTTPS</label>
     <button class="address soft" id="copyExternal" title="Externen Link kopieren" hidden><b></b><svg><use href="#copy"/></svg></button>
     <small id="missingExternal">Der Host hat keinen externen Zugang eingerichtet.</small>
@@ -428,7 +434,7 @@
     <h3><svg><use href="#qrI"/></svg>Per QR-Code</h3>
     <p id="inviteText"></p>
     <img id="bigQr" alt="Interner QR-Code für den Beitritt">
-    <button id="inviteStartWifi" class="soft wifiAction" aria-haspopup="dialog" hidden><svg><use href="#wifi"/></svg><span>Party-WLAN starten</span></button>
+    <button id="inviteStartWifi" class="soft wifiAction" aria-haspopup="dialog" hidden><svg><use href="#wifi"/></svg><span>WLAN-Hotspot starten</span></button>
   </section>
 </div>
 <div id="inviteFeedback" role="status"></div>
@@ -494,7 +500,7 @@
 <p><strong>Trigger Tails</strong><br>Jeder gegen jeden im Dunkeln. Mit WASD laufen und mit der Maus zielen. Nur im Licht siehst du Gegner. Wände, Kisten und geschlossene Türen versperren die Sicht. Enthält Cartoon-Gewalt mit Blut und Körperteilen. Die Darstellung lässt sich vor dem Spielen und Zuschauen lokal ändern.</p>
 <p><strong>Toybox TNT</strong><br>Leg Bomben, dreh die Weichen und bring deine Freunde zur Explosion. Mit WASD oder den Pfeiltasten laufen, mit der Leertaste eine Bombe legen. Erst mit dem Kickenden Schuh kannst du Bomben schubsen. Der Host kann bis zu elf Bots hinzufügen. Das Spiel zeigt übertriebene Cartoon-Gewalt. Blut und Effekte kannst du auf deinem Gerät reduzieren.</p>
 <p><strong>Jetoni Wars</strong><br>Mit „+ Bot“ holst du dir einen Gegner in die Lobby. Lege Rundendauer und Start-Jetonis fest. Sobald alle bereit sind, startet der Host die Runde. Du kannst auch mit Bots trainieren.</p>
-<p><strong>Party-WLAN ohne Router</strong><br>Am Host auf „Party-WLAN starten“ klicken und die Windows-Abfrage bestätigen. Der temporäre Netzwerkfilter schützt den Host-PC. Die Handys sind untereinander eventuell erreichbar. LANcade teilt kein Internet.</p>
+<p><strong>Party-WLAN ohne Router</strong><br>Am Host auf „Netzwerk &amp; Hosting“ und dann auf „WLAN-Hotspot starten“ klicken und die Windows-Abfrage bestätigen. Der temporäre Netzwerkfilter schützt den Host-PC. Die Handys sind untereinander eventuell erreichbar. LANcade teilt kein Internet.</p>
 <p><strong>Beitreten</strong><br>Mit dem Handy zuerst den WLAN-Code scannen. Auch bei „Kein Internet“ verbunden bleiben. Der zweite Code öffnet die Lobby oder das aktuelle Spiel. Im eigenen LAN reicht der Spielcode. Dort gilt der Party-WLAN-Schutz nicht.</p>
 <p><strong>WLAN beenden</strong><br>„WLAN zurücksetzen“ beendet das Party-WLAN und entfernt den Filter. Das passiert auch beim Schließen der EXE oder fünf Sekunden nach dem Schließen des letzten Host-Tabs.</p>
 <p><strong>Keine Verbindung?</strong><br>Prüft den Netzwerknamen und die Adresse unter dem Code. Wenn ihr im Party-WLAN seid, scannt den zweiten Code erneut.</p>

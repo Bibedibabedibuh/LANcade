@@ -93,7 +93,20 @@ function updatePictures(users){
     if(changed.has(label.dataset.lcPlayer))portrait(label,label.dataset.lcPlayer)
   }
 }
+const readyStrip=$('#readyStrip')
+const readyPart=id=>readyStrip.querySelector('#'+id)
+function parkReady(){
+  readyStrip.hidden=true
+  $('#game').before(readyStrip)
+}
 const party=window.PARTY={
+  placeReady(source,dock){
+    if(source!==roomView?.frame.contentWindow)return
+    if(dock){
+      if(readyStrip.parentElement!==dock)dock.insertBefore(readyStrip,dock.querySelector('.lc-start'))
+    }else if(readyStrip.ownerDocument!==document)parkReady()
+    renderReadiness()
+  },
   // The room and its lobby card share the same title, capacity and unlettered art.
   gameInfo(id){
     const card=cards.find(el=>el.dataset.game===id)
@@ -106,30 +119,19 @@ const party=window.PARTY={
   // reconnects. A second tab shares the cookie, but gets its own tag.
   tabProtocol:'lancade.'+crypto.getRandomValues(new Uint32Array(4)).join('.'),
   get watching(){return watching},
+  get roomLeader(){return state?.users.find(p=>p.id===state.active[game]?.leaderId)?.name},
+  get canCloseRoom(){return !!game&&!state?.series&&(party.host||me.host)},
+  closeRoom(){if(party.canCloseRoom)confirmClose(game)},
   get ready(){return state?.active?.[game]?.ready??null},
-  openRoomOptions(source){
-    if(roomView?.frame.contentWindow===source)$('#roomOptions[aria-pressed=false]')?.click()
+  confirmReady(){
+    const ready=party.ready, mine=ready?.players.find(p=>p.id===me.id)
+    if(mine&&!mine.ready&&!watching&&!roomView?.displaced)send({type:'ready',game,key:ready.key,ready:true})
   },
   syncStart(start){
     // Keep an individual game's own disabled state (e.g. minimum team size).
     const ready=party.ready
     start.inert=!!ready&&!ready.all&&ready.players.some(p=>p.id===me.id)
     start.toggleAttribute('data-awaiting-ready',start.inert)
-  },
-  setupOptions(source,toggle,expanded=false){
-    if(roomView?.frame.contentWindow!==source)return
-    const button=$('#roomOptions')
-    button.hidden=!toggle
-    function label(active){
-      button.setAttribute('aria-pressed',String(active))
-      button.title=active?'Zurück zum Spiel':'Spieloptionen'
-      button.setAttribute('aria-label',button.title)
-    }
-    label(expanded)
-    button.onclick=toggle?()=>{
-      label(toggle())
-      roomView.frame.focus()
-    }:null
   },
   isPlayerName(name){return playerNames.has(name)},
   portrait,gameSocket,playerInk,
@@ -145,7 +147,7 @@ const party=window.PARTY={
   },
   keys:window.LANcadeKeys,
   get session(){return !!state?.series},
-  get name(){return me?.name},get host(){return me?.host},
+  get name(){return me?.name},get host(){return game?!!me&&!watching&&state?.active[game]?.leaderId===me.id:me?.host},
   get url(){
     if(state?.hostingMode==='internet')return 'https://'+state.externalHost+'/'+(game?'?spiel='+game:'')
     if(location.protocol==='https:')return ''
@@ -160,7 +162,10 @@ const party=window.PARTY={
     }
     return qrData
   },
-  invite(){
+  invite(network=false){
+    const settings=network===true&&me?.host
+    $('#invite').classList.toggle('networkView',settings)
+    $('#inviteTitle').textContent=settings?'Netzwerk & Hosting':'Mitspieler einladen'
     renderQr();show('invite')
   },
   back(){back()}
@@ -207,7 +212,7 @@ function updateWifi(message){
   wifiOrigin=phase==='on'?'http://'+ip+':'+location.port+'/':''
   const ready=phase==='on', stopping=phase==='stopping', failed=phase==='failed'
   dialog.dataset.phase=phase
-  $('#wifiStart span').textContent=ready?'WLAN-Codes':phase==='starting'?'WLAN startet …':stopping?'WLAN endet …':'Party-WLAN starten'
+  $('#wifiStart span').textContent=ready?'WLAN-Codes anzeigen':phase==='starting'?'WLAN startet …':stopping?'WLAN endet …':'WLAN-Hotspot starten'
   $('#wifiReset').hidden=!wifiRunning()
   $('#wifiReset').disabled=$('#wifiStop').disabled=stopping
   $('#wifiRetry').hidden=!failed
@@ -267,6 +272,7 @@ function forgetWifi(){
 $('#wifiDialog').addEventListener('close',()=>{if(!$('#wifiDialog').open)clearWifiCodes()})
 $('#wifiStart').onclick=$('#inviteStartWifi').onclick=$('#wifiRetry').onclick=openWifi
 $('#wifiReset').onclick=$('#wifiStop').onclick=()=>{
+  $('#invite').close()
   if(me?.host&&wifiRunning())send({type:'wifi',action:'stop'})
 }
 function iconPicker(i){
@@ -328,7 +334,7 @@ function renderPeople(){
     const image=avatarFor(p)
     const status=document.createElement('small')
     if(self)label.append(' (du)')
-    status.textContent=p.game?(p.watching?'Zuschauer · ':'')+titles[p.game]:'Lobby'
+    status.textContent=p.game?(p.watching?'Zuschauer · ':state.active[p.game]?.leaderId===p.id?'Raumleitung · ':'')+titles[p.game]:'Lobby'
     const latency=document.createElement('span')
     latency.className='ping'
     latency.dataset.id=p.id
@@ -353,6 +359,8 @@ function renderServer(){
   $('#hostAddress b').textContent=location.host
   $('#serverNetwork').textContent=!up?'':internet?'Internet':state.hostingMode==='both'?'LAN + Internet':ready?'Party-WLAN':wifiRunning()?'WLAN wird umgestellt …':adapter?.name||'Nur lokal'
   $('#serverGuests b').textContent=!up?'–':count===1?'1 Gast':count+' Gäste'
+  $('#localGuest').disabled=!up||internet
+  $('#localGuest').title=internet?'Für das Gastfenster LAN oder LAN + Internet wählen':'Als zweiter Spieler an diesem PC beitreten'
   $('#guestAddress').hidden=!url
   $('#guestAddress b').textContent=url?new URL(url).host:''
 }
@@ -366,9 +374,9 @@ function renderQr(){
   $('#wifiJoined').hidden=!joined
   $('#wifiJoined').textContent=joined?'✓ '+joined+(joined===1?' Gast':' Gäste')+' in der Lobby':''
   $('#wifiActions').hidden=!me.host||!up
-  $('#wifiStart').hidden=internet
+  $('#hotspotSettings').hidden=internet||!me.host||!up||!$('#invite').classList.contains('networkView')
   $('#inviteStartWifi').hidden=internet||!me.host||!up||(active&&!ready)
-  $('#inviteStartWifi span').textContent=ready?'WLAN-Codes anzeigen':'Party-WLAN starten'
+  $('#inviteStartWifi span').textContent=ready?'WLAN-Codes anzeigen':'WLAN-Hotspot starten'
   const remote=location.protocol==='https:'
   $('#status span').textContent=!up?'Verbinde …':internet?'Internet':remote?'HTTPS':active?'Party-WLAN':!url?'Kein LAN':'Verbunden'
   $('#status').classList.toggle('bad',!up||!url&&!remote)
@@ -384,16 +392,15 @@ function renderQr(){
   }
   $('#noLan').hidden=!!qr
   $('#noLan').textContent=remote?'QR-Code nur vor Ort':active?'Bitte warten …':'Kein privates LAN gefunden'
-  $('#invites p').textContent=active?ready?'Im Party-WLAN scannen.':'Party-WLAN wird umgestellt …':!qr?'Party-WLAN starten oder LAN verbinden.':me.host?'Eigenes LAN · ohne Party-Schutz':'Im selben WLAN den Code scannen.'
-  for(const id of ['#smallCopy','#copyLink']){
-    $(id).hidden=!url||internet&&id==='#copyLink'
-    $(id+' b').textContent=url?.replace('http://','').replace(/\/$/,'')||''
-  }
+  $('#invites p').textContent=active?ready?'Im Party-WLAN scannen.':'Party-WLAN wird umgestellt …':!qr?'WLAN-Hotspot starten oder LAN verbinden.':me.host?'Eigenes LAN · ohne Party-Schutz':'Im selben WLAN den Code scannen.'
+  $('#smallCopy').hidden=!url
+  $('#smallCopy b').textContent=url?.replace('http://','').replace(/\/$/,'')||''
   $('#inviteText').textContent=qr?'Mit dem Smartphone im selben LAN oder WLAN scannen.':remote?'Der interne QR-Code ist nur vor Ort verfügbar.':'Verbinde den Host-PC mit einem LAN oder starte das Party-WLAN.'
   if(remote)$('#invites p').textContent='Nutze für weitere Geräte den HTTPS-Link unter „Einladen“.'
   $('#bigQr').alt=internet?'HTTPS-QR-Code für den Beitritt':'Interner QR-Code für den Beitritt'
   if(internet)$('#invites p').textContent=$('#inviteText').textContent='Der QR-Code öffnet den öffentlichen HTTPS-Link.'
-  inviteUI.render({game,state,me,url})
+  if(me.host&&ready)$('#inviteText').textContent='Im Party-WLAN „LANCADE join“ scannen.'
+  inviteUI.render({game,state,me,url,wifiOrigin})
   const select=$('#network')
   const origins=me.host&&!active&&!internet?state.origins||[]:[]
   select.hidden=$('#networks').hidden=origins.length<2
@@ -425,8 +432,8 @@ function render(){
   $('#role').hidden=$('#other').hidden=!me.host
   $('#pick').textContent=me.host?'Spiel wählen':'Spiele'
   const any=Object.keys(state.active).length
-  $('#hint').textContent=me.host?'':any?'Wähle eine offene Runde.':'Der Host wählt gleich ein Spiel.'
-  $('#tip').textContent=me.host?'Nach dem Öffnen legst du die Spielregeln fest und startest die Runde.':'Für eine neue Runde einfach in der Lobby bleiben.'
+  $('#hint').textContent=any?'Wähle eine offene Runde oder öffne ein Spiel.':''
+  $('#tip').textContent='Wer einen Raum öffnet, legt die Regeln fest und startet die Runde.'
   if(opening&&(!me.name||opening.seriesKey!==state.series?.key))stopLoading()
   const building=plan.render(state,me)
   for(const card of cards){
@@ -435,6 +442,7 @@ function render(){
     if(card.hidden)continue
     const btn=card.querySelector('.enter'),sub=card.querySelector('.facts span'),watch=card.querySelector('.watch')
     watch.hidden=true
+    styleRoom(card,building?null:room)
     if(building){
       card.classList.remove('open')
       card.querySelector('.end').hidden=true
@@ -446,16 +454,16 @@ function render(){
       continue
     }
     const running=room?.phase==='running',full=room?.count>=room?.max&&!room?.replaceable
-    const own=room&&(me.host||hasSeat(room))
+    const own=room&&ownsSeat(room)
     card.classList.toggle('open',!!room)
     sub.textContent=room?running?'Runde läuft':room.phase==='finished'?'Runde beendet':full?'Voll':room.training?'Training · offen':'Offen':genres[id]
     card.querySelector('.facts b').textContent=room?room.count+' / '+room.max:card.dataset.playerRange
-    card.querySelector('.end').hidden=!me.host||!room
+    card.querySelector('.end').hidden=!room||!(me.host||room.leaderId===me.id)
     const viewOnly=room?.watchOnly&&!own
     btn.toggleAttribute('data-watch',!!viewOnly)
     watch.hidden=!room||!!own||viewOnly
-    watch.disabled=btn.disabled=!up||!!opening||!me.name||(!room&&!me.host)
-    const label=!up?'Verbinde …':!room?(me.host?'Spiel öffnen':'Warte auf Host'):own?'Zum Spiel':viewOnly?'Zuschauen':'Beitreten'
+    watch.disabled=btn.disabled=!up||!!opening||!me.name
+    const label=!up?'Verbinde …':!room?'Spiel öffnen':own?'Zum Spiel':viewOnly?'Zuschauen':'Beitreten'
     btn.innerHTML=(btn.disabled?'':svg(viewOnly?'eye':'play'))+'<span>'+label+'</span>'
     btn.setAttribute('aria-label',titles[id]+' · '+label)
   }
@@ -465,7 +473,7 @@ function render(){
   if(game&&(!state.active[game]||plan.stale(state.series))){
     const shared=!!state.series||plan.inRound()
     exit(false,true)
-    if(!shared)toast('Der Host hat das Spiel geschlossen.')
+    if(!shared)toast('Der Spielraum wurde geschlossen.')
   }
   if(state.series){
     const watchInvite=pending&&state.active[pending]&&new URLSearchParams(location.search).get('zuschauen')==='1'
@@ -496,6 +504,7 @@ function updateTitle(){
 }
 const loadDialog=$('#roomLoad')
 let opening,roomView,loadTimer,showTimer,requestNumber=0
+function ownsSeat(room){return room.leaderId===me.id||hasSeat(room)}
 function hasSeat(room){
   return room.playerIds?.includes(me.id)||room.portraitKeys?.includes(me.portraitKey)
 }
@@ -586,6 +595,8 @@ function gameSocket(source){
     view.received=false
     if(code===4002){
       view.displaced=true
+      chat.channel(null)
+      renderReadiness()
       stopLoading()
       toast('Du spielst in einem anderen Tab.')
       return
@@ -615,97 +626,83 @@ function renderAudience(){
 // These games include bots in their roster and need at least two occupied seats.
 const needsOpponent=new Set(['brickstorm','cableclash','hoehenrausch','jetpackjumble','jumpprix','rohrkrepierer','toyboxtnt','triggerfriends'])
 const missingOpponent=room=>room.needsBot||room.count<2&&needsOpponent.has(game)
-let serverOffset=0,clockTimer,launchTimer
-function hideClock(){
-  clearTimeout(clockTimer)
-  clearTimeout(launchTimer)
-  $('#autoTimer').hidden=true
-}
-function showClock(end,needsBot){
-  const left=end-performance.now()
-  const seconds=Math.max(1,Math.ceil(left/1000))
-  const badge=$('#autoTimer')
-  badge.hidden=seconds>30
-  if(!badge.hidden){
-    const text='0:'+String(seconds).padStart(2,'0')
-    if($('#autoSeconds').textContent!==text)$('#autoSeconds').textContent=text
-    badge.classList.toggle('soon',seconds<=5)
-    if(needsBot)$('#readyHint').textContent='Beim Start kommt ein Bot dazu.'
-  }
-  // Only draw the clock here. Wait for the server to release the round.
-  if(seconds>1)clockTimer=setTimeout(()=>showClock(end,needsBot),left-Math.min(30,seconds-1)*1000+2)
-}
-function timedStart(view,at,attempt=0){
-  const ready=party.ready
-  if(!me.host||!up||roomView!==view||view.displaced||!view.loaded||!view.received||
-      view.ws?.readyState!==1||watching||!ready?.autoDue||ready.autoAt!==at||
-      !ready.all||view.startedAt===at||!ready.players.some(p=>p.id===me.id))return
-  // Use the normal host commands, including each game's current options,
-  // validation, server checks and any missing-session-player confirmation.
-  const doc=view.frame.contentDocument
-  const start=doc.querySelector('.lc-start:is(#start,#playBtn)')
-  if(missingOpponent(state.active[game])){
-    const add=doc.querySelector('.lc-bots:not([hidden]) [data-bot-action=add]:enabled')
-    if(view.botAt!==at&&add){
-      view.botAt=at
-      add.click()
-    }
-  }else if(start&&!start.hidden&&!start.disabled&&!start.inert){
-    view.startedAt=at
-    start.click()
+let invitedRoom=''
+$('#gameOffer').addEventListener('close',()=>{invitedRoom='';if(state&&me)render()})
+function styleRoom(card,room){
+  const badge=card.querySelector('.roomBadge'),faces=card.querySelector('.roomFaces')
+  if(!room){
+    delete card.dataset.room
+    badge.hidden=faces.hidden=true
+    faces.replaceChildren()
     return
   }
-  // The game socket and the party socket can deliver the extra seat in
-  // either order. Never send a second add/start or wait indefinitely.
-  if(attempt<50)launchTimer=setTimeout(()=>timedStart(view,at,attempt+1),100)
-  else{
-    view.startedAt=at
-    $('#readyHint').textContent='Spieloptionen prüfen.'
+  const own=ownsSeat(room)
+  const kind=invitedRoom===card.dataset.game?'invite':own?'mine':room.phase==='running'?'live':
+    room.phase==='finished'?'done':room.count>=room.max&&!room.replaceable?'full':'open'
+  card.dataset.room=kind
+  badge.textContent={invite:'Einladung',mine:'Dein Raum',live:'Live',done:'Beendet',full:'Voll',open:'Offen'}[kind]
+  badge.hidden=false
+  const players=state.users.filter(p=>room.playerIds?.includes(p.id)||room.portraitKeys?.includes(p.portraitKey))
+  const leader=players.find(p=>p.id===room.leaderId)
+  if(leader){players.splice(players.indexOf(leader),1);players.unshift(leader)}
+  faces.replaceChildren()
+  faces.hidden=!players.length
+  for(const p of players.slice(0,3)){
+    const face=avatarFor(p)
+    face.title=p===leader?'Raumleitung · '+p.name:p.name
+    faces.append(face)
+  }
+  if(players.length>3){
+    const more=document.createElement('small')
+    more.textContent='+'+(players.length-3)
+    more.title=players.slice(3).map(p=>p.name).join(', ')
+    faces.append(more)
   }
 }
 function renderReadiness(){
-  const ready=party.ready, strip=$('#readyStrip'), button=$('#readyToggle')
+  const leader=state.active[game]?.leaderId
+  const name=party.roomLeader
+  $('#playing').title=name?'Raumleitung · '+name:''
+  const ready=party.ready, strip=readyStrip, button=readyPart('readyToggle')
   const mine=ready?.players.find(p=>p.id===me.id)
-  strip.hidden=!mine||watching||!!roomView?.displaced
+  // A few games offer a direct rematch from the results, outside the menu.
+  const rematch=state.active[game]?.phase==='finished'
+  strip.hidden=!mine||watching||!!roomView?.displaced||(!rematch&&strip.ownerDocument===document)
   const frame=roomView?.frame
-  const marker=JSON.stringify([ready,strip.hidden,me.host])
+  const marker=JSON.stringify([ready,strip.hidden,party.host,leader,name])
   if(roomView?.loaded&&roomView.lastReady!==marker){
     roomView.lastReady=marker
     frame.contentDocument.querySelectorAll('.lc-start').forEach(party.syncStart)
     frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('partyreadychange'))
   }
-  hideClock()
   if(strip.hidden)return
-  const all=$('#readyAll')
-  all.hidden=!me.host
+  const all=readyPart('readyAll')
+  all.hidden=!party.host
   all.disabled=ready.all
   strip.dataset.all=String(ready.all)
   const waiting=ready.players.filter(p=>!p.ready)
   const label=(el,value)=>{if(el.textContent!==value)el.textContent=value}
-  label($('#readyCount'),(ready.players.length-waiting.length)+' / '+ready.players.length)
+  label(readyPart('readyCount'),(ready.players.length-waiting.length)+' / '+ready.players.length)
   const room=state.active[game]
-  const needsBot=me.host&&missingOpponent(room)
-  label($('#readyHint'),needsBot?'Lade jemanden ein oder füge einen Bot hinzu.':
-    ready.all?me.host?'Alle bereit · Du kannst starten':'Alle bereit · Warte auf den Host':waiting.length?'Noch nicht bereit':'Warte auf den Host')
-  const names=needsBot?'':waiting.map(p=>p.name).join(' · ')
-  label($('#readyNames'),names)
-  $('#readyStatus').title=names
+  const needsBot=party.host&&missingOpponent(room)
+  label(readyPart('readyHint'),needsBot?'Lade jemanden ein oder füge einen Bot hinzu.':
+    ready.all?party.host?'Alle bereit · Du kannst starten':'Alle bereit · Warte auf den Host':waiting.length?'Noch nicht bereit':'Warte auf den Host')
+  const names=needsBot?'':waiting.length?waiting.map(p=>p.name).join(' · '):name&&!party.host?'Raumleitung · '+name:''
+  label(readyPart('readyNames'),names)
+  readyPart('readyStatus').title=names
   button.setAttribute('aria-pressed',String(mine.ready))
   label(button,mine.ready?'✓ Bereit':'Bereit')
   button.title=mine.ready?'Bereit zurücknehmen':'Ich bin bereit'
-  if(!up||!roomView||ready.autoAt==null)return
-  if(!ready.autoDue)showClock(ready.autoAt+serverOffset,needsBot)
-  else if(me.host)timedStart(roomView,ready.autoAt)
 }
-$('#readyToggle').onclick=()=>{
+readyPart('readyToggle').onclick=()=>{
   const ready=party.ready, mine=ready?.players.find(p=>p.id===me.id)
   if(!mine||watching||roomView?.displaced)return
   send({type:'ready',game,key:ready.key,ready:!mine.ready})
   roomView?.frame.focus()
 }
-$('#readyAll').onclick=()=>{
+readyPart('readyAll').onclick=()=>{
   const ready=party.ready
-  if(!me.host||watching||roomView?.displaced||ready?.all||!ready?.players.some(p=>p.id===me.id))return
+  if(!party.host||watching||roomView?.displaced||ready?.all||!ready?.players.some(p=>p.id===me.id))return
   send({type:'readyAll',game,key:ready.key})
   roomView?.frame.focus()
 }
@@ -717,6 +714,7 @@ function enter(id,watch=false){
   window.BrawlAudio.setLobby(false)
   clearTimeout(toastTimer);$('#toast').hidden=true
   game=id
+  chat.channel(id,titles[id])
   watching=watch
   plan.play(state.series)
   history[state.series||requested()===id?'replaceState':'pushState']({fromLobby:true},'',gameUrl())
@@ -730,8 +728,7 @@ function enter(id,watch=false){
   renderQr()
 }
 function mountGame(id){
-  $('#roomOptions').hidden=true
-  $('#roomOptions').onclick=null
+  parkReady()
   const frame=document.createElement('iframe')
   const view=roomView={frame}
   frame.title=titles[id];frame.allowFullscreen=true
@@ -749,8 +746,8 @@ function mountGame(id){
 }
 function exit(notify=true,rendering=false){
   if(!game)return
-  hideClock()
-  $('#roomOptions').onclick=null
+  parkReady()
+  chat.channel(null)
   chat.room(null)
   const id=game;game=''
   watching=false
@@ -774,7 +771,7 @@ function back(){
   const room=state?.active[game]
   if(room?.phase!=='running')return exit()
   const keepsSeat=['jetoni','castle','thronewars','galaxy'].includes(game)||
-    (me.host&&!['panic','brickstorm'].includes(game))
+    (party.host&&state.series&&!['panic','brickstorm'].includes(game))
   const info=watching||!hasSeat(room)?'Du beendest das Zuschauen. Die Runde läuft für die anderen weiter.':
     keepsSeat?'Die Runde läuft weiter. Dein Platz bleibt erhalten und du kannst im selben Browser wieder einsteigen.':
     'Du gibst deinen Platz für diese Runde auf. Du kannst erst in der nächsten Runde wieder mitspielen.'
@@ -796,9 +793,17 @@ for(const card of cards){
   watch.setAttribute('aria-label',titles[id]+' · Zuschauen')
   watch.onclick=()=>openGame(id,false,true)
   card.querySelector('.enter').after(watch)
+  const badge=document.createElement('span'),faces=document.createElement('div')
+  badge.className='roomBadge';faces.className='roomFaces'
+  badge.hidden=faces.hidden=true
+  card.querySelector('.art').append(badge)
+  card.querySelector('.facts span:last-child').prepend(faces)
   card.querySelector('.enter').onclick=e=>plan.building()?plan.add(id):openGame(id,false,e.currentTarget.hasAttribute('data-watch'))
   card.querySelector('.art').onclick=()=>card.querySelector('.enter').click()
-  card.querySelector('.end').onclick=()=>confirmChoice(titles[id]+' für alle schließen?','Der Spielraum wird geschlossen. Alle kehren zur Party-Lobby zurück und der aktuelle Spielstand geht verloren.','Für alle schließen',()=>send({type:'close',game:id}))
+  card.querySelector('.end').onclick=()=>confirmClose(id)
+}
+function confirmClose(id){
+  confirmChoice(titles[id]+' für alle schließen?','Der Spielraum wird geschlossen. Alle kehren zur Party-Lobby zurück und der aktuelle Spielstand geht verloren.','Für alle schließen',()=>send({type:'close',game:id}))
 }
 document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||game||!document.activeElement?.matches('.enter')||document.querySelector('dialog[open]')||!['ArrowLeft','ArrowRight'].includes(e.key))return
@@ -824,7 +829,8 @@ async function copy(value=party.url){
   }else toast('Link kopiert!')
 }
 $('#network').onchange=e=>send({type:'network',url:e.target.value})
-$('#copyLink').onclick=$('#smallCopy').onclick=()=>copy()
+$('#smallCopy').onclick=()=>copy()
+$('#localGuest').onclick=()=>window.open(location.origin+'/#lancade-guest','_blank','noopener')
 $('#guestAddress').onclick=()=>{
   if(party.url)copy(new URL('/',party.url).href)
   $('iframe')?.focus()
@@ -837,7 +843,7 @@ $('#hostingNotice').onclick=()=>{
   $('#testAccess').click()
 }
 $('#hosting').onclick=()=>{
-  party.invite()
+  party.invite(true)
   $('#externalSettings').open=true
   $('#invite').scrollTop=0
   $('#modeOptions [aria-pressed=true]').focus({preventScroll:true})
@@ -852,7 +858,7 @@ $('#max').onclick=party.toggleFullscreen=async()=>{
 }
 $('#help').onclick=()=>show('support')
 $('#readLicences').onclick=async()=>{
-  if(!window.LANcadeDesktop)return window.open('/lizenzen.txt','_blank','noopener')
+  if(!window.LANcadeWindow&&!window.LANcadeDesktop)return window.open('/lizenzen.txt','_blank','noopener')
   const text=$('#licences pre')
   show('licences')
   try{text.textContent=await (await fetch('/lizenzen.txt')).text()}
@@ -924,25 +930,21 @@ function connect(){
       updateWifi(m)
     }else if(m.type==='state'){
       const versionChanged=state?.version!==m.version
-      serverOffset=performance.now()-m.serverNow
-      if(game&&state?.active[game]?.ready?.autoDue&&m.active[game]?.phase==='running'){
-        for(const dialog of document.querySelectorAll('dialog[open]:is(#keySettings,#invite,#rosterDialog,#scoresDialog,#mouseSettings)'))dialog.close()
-        // Help and setup dialogs capture input. Leave gameplay confirmations alone.
-        const doc=roomView?.frame.contentDocument
-        const setupDialogs='#helpDialog,#modal,#customRules,#gallery,#audio,#settingGuide,#guide,#help,#settings,#symbolEditor,#mapPreview,#garage,#courses,#inventory,#preview,#prefs,#rules'
-        for(const dialog of doc?.querySelectorAll('dialog[open]:is('+setupDialogs+')')||[])dialog.close()
-      }
       updatePictures(m.users)
+      const oldLeader=game&&state?.active[game]?.leaderId
       state=m;up=true;wait=400;$('#offline').hidden=true
       if(versionChanged){
         $('#lobbyVersion').textContent='v'+state.version
         updateTitle()
       }
       render()
+      if(game&&oldLeader&&state.active[game]?.leaderId!==oldLeader&&party.host)toast('Du leitest jetzt den Spielraum.')
       // Reissue a lost request once the new party socket has a fresh snapshot.
       if(opening&&opening.socket!==ws)requestEntry()
     }else if(m.type==='gameInvite'){
-      if(!opening&&!game)inviteUI.receive(m,state)
+      if(!opening&&!game&&inviteUI.receive(m,state)){
+        invitedRoom=m.game;render()
+      }
     }else if(m.type==='inviteStatus'){
       inviteUI.status(m)
     }else if(m.type==='confirmStart'&&me.host&&state?.series?.key===m.key){
@@ -969,7 +971,6 @@ function connect(){
     if(e.code===4003){location.reload();return}
     up=false;$('#offline').hidden=false
     if(me)renderPings({})
-    hideClock()
     renderServer()
     $('#status span').textContent='Verbinde …'
     for(const button of document.querySelectorAll('.card .enter,.card .watch'))button.disabled=true

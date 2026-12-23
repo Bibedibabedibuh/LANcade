@@ -6,9 +6,10 @@
 <title>Super Kart ’95 · LANcade</title>
 <link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="./game.css">
 <script defer src="/ui.js"></script>
+<link rel="stylesheet" href="/room-menu.css">
 </head>
-<body class="lc-ui" data-ui="kart95">
-<main id="setup">
+<body class="lc-ui" data-ui="kart95" data-goal="Fahre die schnellste Linie und halte deine Rivalen auf Abstand.">
+<main id="setup" class="lc-setup">
   <section class="lc-group">
     <h2 class="lc-heading">Startaufstellung <span id="count"></span></h2>
     <div id="players"></div>
@@ -17,8 +18,16 @@
       <div id="botBar"><button id="add">+ Bot</button><button id="remove">− Bot</button><button id="fill">Auffüllen</button></div>
       <button id="clear">Alle Bots entfernen</button>
     </div>
-    <button id="driver">Fahrer wählen</button>
+    <label class="setting">Fahrerfeld<select id="field">
+      <option value="original">Original · bis 8</option><option value="extended">Mit Gästen · bis 12</option>
+    </select></label>
+    <small id="fieldHint"></small>
+    <h2 class="lc-heading">Fahrer wählen</h2>
+    <div class="driver-choice"><canvas width="96" height="96" id="driverPic"></canvas><button id="driver">Fahrer wählen</button></div>
     <p id="controls"></p>
+    <label class="setting" data-tip="Nur auf diesem Gerät. Enhanced ergänzt Rennhinweise und Partikel. Deluxe erweitert auch Licht, Umgebung und Kamera.">Grafikprofil
+      <select id="graphics"><option value="classic">Classic</option><option value="enhanced">Enhanced</option><option value="deluxe" selected>Deluxe</option></select>
+    </label>
     <div class="setting"><label><input type="checkbox" id="automatic"> Dauer-Gas</label><button id="setupSound">Ton an</button></div>
   </section>
   <section class="lc-group">
@@ -26,18 +35,34 @@
       <div><small id="distance"></small><strong id="course"></strong><small id="variant"></small></div>
     </div>
     <label class="setting">Modus<select id="mode"><option value="race">Schnellrennen</option><option value="cup">Grand Prix</option><option value="trial">Zeitfahren</option><option value="arena" hidden>Arena</option></select></label>
+    <label class="setting">Streckenpaket<select id="world"></select></label>
     <button id="track">Strecke wählen</button>
+    <label class="setting" data-tip="Teams werden reihum verteilt. Bei Last Kart Driving scheidet nach 20 Sekunden und dann alle 15 Sekunden das letzte Kart aus.">Rennformat<select id="format"><option value="0">Einzelrennen</option><option value="2">Teamrennen · 2 Teams</option><option value="3">Teamrennen · 3 Teams</option><option value="1">Last Kart Driving</option></select></label>
+    <label class="setting">Rennregeln<select id="preset">
+      <option value="custom">Eigene</option><option value="snes">SNES · 100 cc</option><option value="extended">Erweitert · 200 cc</option>
+    </select></label>
     <div class="pair">
       <select id="cc" aria-label="Klasse"><option value="0">50 cc</option><option value="1">100 cc</option><option value="2">150 cc</option><option value="3">200 cc</option></select>
-      <select id="laps" aria-label="Runden"><option value="1">1 Runde</option><option value="3">3 Runden</option><option value="5">5 Runden</option></select>
+      <select id="laps" aria-label="Runden"><option value="1">1 Runde</option><option value="3">3 Runden</option><option value="5">5 Runden</option><option value="8">8 Runden</option></select>
       <select id="balloons" aria-label="Arena-Regel" hidden><option value="false">90 Sekunden</option><option value="true">3 Ballons</option></select>
     </div>
+    <label class="setting">Wetter<select id="weather" aria-label="Wetter"></select></label>
+    <div class="pair"><select id="skyTrack" aria-label="Wetterstrecke"></select><select id="localSky" aria-label="Streckenwetter"></select></div>
     <label class="setting"><span>Mirror · Strecke spiegeln</span><input id="mirror" type="checkbox"></label>
+    <label class="setting" data-tip="Pro Runde eine breite Kurve mit drei markierten Münzen. Sammle alle drei für einen blauen Turbo bei aktivem Drift-Turbo."><span>Münzlinie außen</span><input id="coinLine" type="checkbox"></label>
+    <label class="setting" data-tip="Das kleine Reserve-Item rückt nach, wenn das große verbraucht ist."><span>Zwei Items</span><input id="doubleItems" type="checkbox"></label>
+    <label class="setting" data-tip="Bei größerem Abstand zur Spitze steigt die Chance auf Aufholitems."><span>Items nach Rückstand</span><input id="gapItems" type="checkbox"></label>
+    <label class="setting" data-tip="Dasselbe Item wird bei der nächsten Auslosung seltener."><span>Wiederholungsschutz</span><input id="repeatGuard" type="checkbox"></label>
+    <label class="setting" data-tip="Gib beim zweiten roten Licht Gas und halte es bis zum Start. Je genauer, desto stärker der Schub."><span>Start-Turbo</span><input id="startTurbo" type="checkbox"></label>
+    <label class="setting" data-tip="Bleib eine Sekunde dicht hinter einem Kart, dann schere mit Schub aus."><span>Windschatten</span><input id="slipstream" type="checkbox"></label>
+    <label class="setting" data-tip="Jede Funkenfarbe hat ihren eigenen Ton."><span>Drift-Signale</span><input id="driftSounds" type="checkbox"></label>
+    <label class="setting" data-tip="Fahrtwind, Motor und Kamera reagieren auf das Tempo."><span>Tempoeffekte</span><input id="speedFx" type="checkbox"></label>
+    <label class="setting" data-tip="Bis zu sechs Auszeichnungen bringen je einen Rennpunkt."><span>Bonuspunkte</span><input id="bonusAwards" type="checkbox"></label>
+    <label class="setting"><span>3-Stufen-Drift-Turbo</span><input id="driftTurbo" type="checkbox" checked></label>
     <button id="items">Items</button>
     <small id="summary"></small>
   </section>
   <button class="lc-start" id="start" disabled>Runde starten</button>
-  <p id="waiting" hidden>Warte auf den Host</p>
 </main>
 <dialog id="garage" class="retro" aria-labelledby="pickTitle">
   <h2 id="pickTitle"><span>Wähle deinen Fahrer!</span></h2>
@@ -60,6 +85,7 @@
 </dialog>
 <section id="race" hidden>
   <canvas id="screen" aria-label="Rennstrecke"></canvas>
+  <canvas id="skyFx" hidden aria-hidden="true"></canvas>
   <canvas id="raceHud" aria-hidden="true"></canvas>
   <canvas id="rankFx" aria-hidden="true"></canvas>
   <div id="rank"></div>
@@ -67,13 +93,13 @@
   <div id="timing"></div>
   <div id="slot"><canvas id="power" width="20" height="20"></canvas><b id="ammo"></b></div>
   <div id="speed"></div>
-  <canvas id="map" width="350" height="270"></canvas>
+  <canvas id="map" width="700" height="540"></canvas>
   <span id="lights" role="status"></span><strong id="signal"></strong><div id="info"></div>
-  <div id="viewOptions"><button id="camera">Kamera</button><button id="sound">Ton an</button></div>
-  <div id="watch" hidden><button id="prev">◀</button><b id="follow"></b><button id="next">▶</button></div>
+  <div id="viewOptions"><button id="tvCamera" title="Automatische Kamerafahrten" aria-pressed="false" hidden>TV</button><button id="camera">Kamera</button><button id="sound">Ton an</button></div>
+  <div id="watch" hidden><button id="prev">◀</button><select id="follow" aria-label="Fahrer verfolgen"></select><button id="next">▶</button><button id="autoDuel">Auto</button><span id="watchTime"></span></div>
   <div id="touch">
     <div><button data-key="left">◀</button><button data-key="right">▶</button></div>
-    <div><button data-key="brake">Bremse</button><button data-key="back">Rück</button><button data-key="fire">Item</button><button data-key="drift">Drift</button><button data-key="gas">Gas</button></div>
+    <div><button data-key="reverse">R-Gang</button><button data-key="brake">Bremse</button><button data-key="back">Rück</button><button data-key="fire">Item</button><button data-key="drift">Drift</button><button data-key="gas">Gas</button></div>
   </div>
   <div id="rankOut" hidden>
     <strong id="rankOutTitle"></strong>
@@ -81,6 +107,11 @@
     <button id="rankOutConfirm" type="button"></button>
   </div>
   <div id="between" hidden></div>
+  <div id="finishReel" hidden role="status">
+    <strong id="reelTitle"></strong>
+    <div><b id="reelWinner"></b><span id="reelResult"></span></div>
+  </div>
+  <div id="curtain" hidden></div>
 </section>
 <div id="notice" role="status">Verbinde …</div>
 <script type="module" src="./client.js"></script>

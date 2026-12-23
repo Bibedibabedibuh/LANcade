@@ -141,19 +141,23 @@ export function starStep(remaining,seat,clock){
   return (clock&7)===seat-1?Math.max(0,remaining-8):remaining
 }
 
-// $80:F174..F1FB chains two GP slots. Use the first free one, or
-// recycle the oldest occupied slot after it has moved for this field.
+// Mount_fire scans the slot list in address-table order. The oldest
+// still active object is the tail of the SNES list, first in our array.
 export function addProjectile(r,o){
-  if(r.rivals){
-    const used=r.objects.filter(v=>v.life>0&&(v.projectile||v.rival))
-    if(used.length===2){
+  const pool=r.rivals||r.itemSlots
+  if(pool){
+    const used=r.objects.filter(v=>v.life>0&&(v.projectile||v.rival||v.placed))
+    if(used.length===(pool.capacity??2)){
       const oldest=used[0]
       r.objects.splice(r.objects.indexOf(oldest),1)
       o.slot=oldest.slot
-    }else o.slot=used[0]?.slot===0?1:0
+    }else{
+      o.slot=0
+      while(used.some(v=>v.slot===o.slot))o.slot++
+    }
     if(o.rival)o.phase=r.rivals.angles[o.slot]
-    // Both human and rival throws reuse the same two coordinate slots.
-    const prev=r.rivals.positions?.[o.slot]
+    // The first attachment overwrites only the integer coordinates.
+    const prev=pool.positions?.[o.slot]
     if(prev){o.px=prev[0];o.py=prev[1]}
   }
   r.objects.push(o)

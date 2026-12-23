@@ -286,7 +286,7 @@ async function main(){
     await host.click('[data-game="'+game+'"] .enter')
     if(game==='jetoni'){
       await h.locator('#practice').waitFor({state:'attached'})
-      await host.click('#roomOptions')
+      await h.locator('.room-tab').last().click()
       await h.locator('#practice').click()
     }
     else{
@@ -324,6 +324,7 @@ async function main(){
   await check('j','g',m=>m.type==='input'&&m.normal)
   await exit('dagebaem')
   await host.click('[data-game=galaxy] .enter')
+  await h.locator('.room-tab').nth(2).click()
   await h.locator('#bot').click()
   await readyAll(browser)
   await h.locator('#start:enabled').click()
@@ -381,4 +382,3 @@ main().catch(async e=>{
   if(host)await snap(host,'keys-error').catch(()=>{})
   process.exitCode=1
 }).finally(async()=>{if(browser)await browser.close();server.kill()})
-

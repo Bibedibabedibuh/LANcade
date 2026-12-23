@@ -41,6 +41,10 @@ async function check(){
   assert.equal(await host.textContent('#lobbyVersion'),version)
   assert.equal(await host.textContent('#serverState'),'Server läuft')
   assert.equal(await host.textContent('#hostAddress b'),new URL(url).host)
+  await host.evaluate(()=>{window.open=(...args)=>{window.guestRequest=args}})
+  await host.click('#localGuest')
+  assert.deepEqual(await host.evaluate(()=>window.guestRequest),[url+'#lancade-guest','_blank','noopener'])
+  await host.evaluate(()=>{delete window.open})
   const invite=await host.evaluate(()=>window.PARTY.url)
   if(invite)assert.equal(await host.textContent('#guestAddress b'),new URL(invite).host)
   else assert(await host.isHidden('#guestAddress'))
@@ -49,6 +53,9 @@ async function check(){
   await guest.click('#saveName')
   await host.getByText('1 Gast',{exact:true}).waitFor()
   assert(await guest.isHidden('#serverBar'))
+  assert(await guest.isHidden('#localGuest'))
+  assert.equal(await guest.evaluate(()=>window.PARTY.host),false)
+  assert.equal(await host.evaluate(()=>window.PARTY.host),true)
   await host.screenshot({path:path.join(shots,'desktop-lobby.png')})
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(c=>c.dataset.game))
   await host.evaluate(()=>document.fonts.ready)
@@ -57,11 +64,16 @@ async function check(){
     const titles=await host.locator('.card[data-game] .art h3').evaluateAll(nodes=>nodes.map(el=>{
       const box=el.getBoundingClientRect(), art=el.parentElement.getBoundingClientRect()
       const size=parseFloat(getComputedStyle(el).fontSize)
-      return {name:el.textContent,size,fits:box.left>=art.left&&box.right<=art.right&&box.height<=size+1}
+      const natural=[el,...el.querySelectorAll('span')].every(part=>{
+        const style=getComputedStyle(part)
+        return style.transform==='none'&&style.scale==='none'
+      })
+      return {name:el.textContent,size,natural,fits:box.left>=art.left&&box.right<=art.right&&box.height<=size+1}
     }))
     assert.equal(titles.length,ids.length)
     for(const t of titles){
       assert.ok(Math.abs(t.size-titles[0].size)<.01,t.name+' font size at '+width)
+      assert.ok(t.natural,t.name+' title distorted at '+width)
       assert.ok(t.fits,t.name+' title clipped or wrapped at '+width)
     }
   }

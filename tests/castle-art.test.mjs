@@ -8,8 +8,7 @@ import {biome} from '../app/public/castle/art.js'
 import {groups,pairs} from '../app/public/castle/art/terrain.js'
 import {portalPosition,pick} from '../app/public/castle/selection.js'
 import {sprites} from '../app/public/castle/art/patch.js'
-import {symbolUses} from '../app/public/castle/gallery.js'
-import {entries,choices,drawSymbol,assignments} from '../app/public/castle/symbol-catalog.js'
+import {entries,choices,drawSymbol,assignments,symbolUses as uses} from '../app/public/castle/symbol-catalog.js'
 import {createAssignments} from '../app/public/castle/symbol-editor.js'
 import {columns,library,libraryIcon,skillSymbols,skillSymbol,equipmentSymbols,researchSymbols,
  relicSymbols,mercenarySymbol,curseSymbols,counterSymbols,commandSymbols,auraSymbols,resourceSymbols} from '../app/public/castle/symbols.js'
@@ -62,6 +61,7 @@ test('Jede Fähigkeit, Forschung und Ausrüstung hat ein eigenes gültiges Bild'
   ids.push(base+1,base+2)
  }
  assert.equal(new Set(ids).size,ids.length)
+ const symbolUses=uses()
  const selected=library.map(([id])=>id)
  for(const id of ids)assert.ok(Number.isInteger(id)&&((id>=0&&id<196)||[208,209,210,211,212,214].includes(id)||selected.includes(id)),String(id))
  for(const id of selected){

@@ -691,7 +691,7 @@ for(const expansion of [false,true])test('200 cc, cup transitions and separate t
     }
     assert.equal(state.phase,'finished')
   }
-  option('mode','cup');option('track',expansion?24:5);option('cc',3);option('mirror',true)
+  option('mode','cup');option('bonusAwards',false);option('track',expansion?24:5);option('cc',3);option('mirror',true)
   option('laps',1);option('enabled',0)
   send({type:'bot',action:'add',level:2})
   send({type:'start'})

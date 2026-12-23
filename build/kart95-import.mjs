@@ -518,7 +518,15 @@ function sprites(r,id,g){
     const c=pixel(obj,tile*32,u%8,v%8)
     if(c)return g.pal[128+color*16+c]
   }):null
-  return {type,image,obstacles,fish,stolen}
+  // Pole.asm, tire_char0. The near pipe is four 16x16 objects.
+  // C0 and C2 supply the left halves. The right pair flips bit 14.
+  const pipe=type===0&&id<20?png(32,32,(x,y)=>{
+    const u=Math.min(x,31-x)
+    const tile=(y>>4)*2+(u>>3)+16*((y>>3)&1)
+    const c=pixel(obj,tile*32,u&7,y&7)
+    if(c)return g.pal[128+color*16+c]
+  }):null
+  return {type,image,obstacles,fish,stolen,pipe}
 }
 function arenaRoute(g){
   const spots=g.overlays.filter(o=>o.kind===20).map(o=>[(o.x+1)*8,(o.y+1)*8])
@@ -569,7 +577,7 @@ export function generate(r){
   const musicFolder=join('out','kart-audio-tools',pack.id)
   if(existsSync(musicFolder)){
     const clips=readdirSync(musicFolder).filter(name=>name.endsWith('.json'))
-    assert.equal(clips.length,50,'Audioimport unvollständig. Bitte effects() in kart95-sound.mjs erneut ausführen.')
+    assert.equal(clips.length,60,'Audioimport unvollständig. Bitte effects() in kart95-sound.mjs erneut ausführen.')
     assert(clips.includes('startcup.json')&&clips.includes('start.json'),'Startsignale fehlen')
     assert(clips.includes('star.json'),'Sternmusik fehlt')
     pack.audio=Object.fromEntries(clips.map(file=>[file.slice(0,-5),JSON.parse(readFileSync(join(musicFolder,file),'utf8'))]))
@@ -617,6 +625,7 @@ export function generate(r){
       hudArt:store('hud-'+id,raceHud(r,id)),
       ...drivers.get(hash),sprites:store('sprites-'+id,sprite.image),obstacles:sprite.obstacles,objectType:sprite.type,
       terrain:encodeTerrain(g.terrain),drops,edgeTile:Math.max(0,g.map.indexOf(0))}
+    if(sprite.pipe)track.pipeArt=store('pipe-'+id,sprite.pipe)
     if(!arena){
       // Time Trial uses the decompressed map before any racing overlays.
       track.theme=g.theme

@@ -15,7 +15,8 @@ else:
 duel='--gp-duel' in sys.argv
 control='--gp-control' in sys.argv
 follow='--gp-follow' in sys.argv
-gp_view='--gp-view' in sys.argv
+independent='--gp-new-two' in sys.argv
+gp_view=independent or '--gp-view' in sys.argv
 cross=follow or gp_view or '--gp-cross' in sys.argv
 assert sum((follow,gp_view,'--gp-cross' in sys.argv))<=1
 assert not (cross and control)
@@ -123,7 +124,7 @@ assert sum((match_end,timing,launch,star,feather,boo,coin_item,traps,projectiles
 pack='classic'
 if '--patch' in sys.argv:
     import subprocess
-    assert match_end or timing or launch or star or feather or boo or coin_item or traps or projectiles or camera or hops or navigation or pictures or fish or lava or warning or panels or contacts or empty or hazards or order or ice, 'Use --patch with --crush, --lightning, --photo, --duel, --duel-check, --clock, --launch, --star, --feather, --boo, --coins, --traps, --projectiles, --camera, --ice, --hops, --pictures, --fish, --lava, --warning, --contacts, --empty, --hazards, --order, --panels or --navigation'
+    assert '--cup-icons' in sys.argv or match_end or timing or launch or star or feather or boo or coin_item or traps or projectiles or camera or hops or navigation or pictures or fish or lava or warning or panels or contacts or empty or hazards or order or ice, 'Use --patch with --crush, --lightning, --photo, --duel, --duel-check, --clock, --launch, --star, --feather, --boo, --coins, --traps, --projectiles, --camera, --ice, --hops, --pictures, --fish, --lava, --warning, --contacts, --empty, --hazards, --order, --panels or --navigation'
     patch=sys.argv[sys.argv.index('--patch')+1]
     script="import {sources} from './build/kart95-import.mjs';process.stdout.write(sources(...process.argv.slice(1))[1])"
     rom=subprocess.check_output(['node','--input-type=module','-e',script,sys.argv[1],patch])
@@ -291,6 +292,35 @@ def record(name,profile,state,actions,pair=False):
 core.retro_set_controller_port_device(0,1)
 core.retro_set_controller_port_device(1,1)
 run(420)
+if '--cup-icons' in sys.argv:
+    # Capture the moving border of the supplied GP selectors, not the
+    # inventory icons. The fourth cup combines motifs, use its gold trophy.
+    import numpy as np
+    from PIL import Image
+    try:
+        sram=(c.c_ubyte*2048).from_address(core.retro_get_memory_data(0))
+        sram[0x7f2:0x7f6]=[1]*4
+        sram[0x7f0:0x7f2]=[2,2]
+        tap();tap();tap();tap('D',22);tap();tap();tap();tap();tap()
+        strip=Image.new('RGBA',(64,16))
+        starts={'classic':[69,67,65],'horizons':[67,65,64]}
+        for index in range(4):
+            capture=out/(pack+'-cup.raw')
+            run(1)
+            raw=capture.read_bytes()
+            capture=None
+            pixels=np.frombuffer(raw,'<u2',offset=8).reshape(224,256)
+            x,y=(43,143) if index==3 else (starts[pack][index],40)
+            region=pixels[y:y+16,x:x+16]
+            rgb=[((region>>shift)&31)*255//31 for shift in (11,6,0)]
+            alpha=(region!=pixels[40,100])*255
+            if not 35<np.count_nonzero(alpha)<244:raise ValueError('Missing GP icon')
+            strip.paste(Image.fromarray(np.stack(rgb+[alpha],axis=-1).astype('uint8')),(index*16,0))
+            tap('D',25)
+        strip.save(Path(__file__).resolve().parents[1]/'app/public/kart95'/('cups-'+pack+'.png'))
+    finally:
+        done()
+    sys.exit(0)
 title=save()
 tap();tap();tap('D',20);tap();tap()
 menu=save()
@@ -1860,7 +1890,7 @@ if launch:
                 if pair_fast and not pair_all and (driver,second)!=(0,4):continue
                 if gp_pictures and (cc,driver,second) not in ((1,0,4),(0,3,2)):continue
                 if duel and (second-driver)%8 not in (1,4):continue
-                if holdout and (second-driver)%8 not in ((3,) if gp_view else (1,5) if follow else (7,) if cross else (3,6) if control else (2,5)):continue
+                if holdout and (second-driver)%8 not in ((1,) if independent else (3,) if gp_view else (1,5) if follow else (7,) if cross else (3,6) if control else (2,5)):continue
                 restore(select)
                 for port,key in path:
                     run(3,'' if port else key,key if port else '');run(20)
@@ -1879,6 +1909,12 @@ if launch:
                     continue
                 if holdout:
                     cases=[
+                        ('start',-125,-124,'B','B',0,9),
+                        ('ease',-122,-124,'B','',14,30),
+                        ('coast',-124,-125,'','B',20,39),
+                        ('in',-123,-125,'BL','BR',1,5),
+                        ('out',-123,-126,'BR','BL',2,5),
+                        ('left',-127,-122,'BL','BL',28,34)] if independent else [
                         ('inside',-126,-124,'BL','BR',0,6),
                         ('outside',-127,-122,'BR','BL',0,4),
                         ('late',-124,-127,'BL','BR',2,6),
@@ -1958,7 +1994,7 @@ if launch:
                 case('check-brake',-125,after='Y')
     result=dict(core=info.name.decode()+' '+info.version.decode(),pack=pack,crc=hex(zlib.crc32(rom)),
                 first=-179,clock=337,settled=paired,runs=runs)
-    prefix='gp-pair-fast-all-' if pair_all else 'gp-pair-fast-' if pair_fast else 'gp-view-' if gp_view else 'gp-follow-' if follow else 'gp-cross-' if cross else 'gp-pictures-' if gp_pictures else 'gp-control-' if control else 'gp-holdout-' if holdout else 'gp-duel-' if duel else 'gp-pair-' if paired else 'gp-check-' if checking else 'gp-validation-' if validation else 'launch-'
+    prefix='gp-pair-fast-all-' if pair_all else 'gp-pair-fast-' if pair_fast else 'gp-new-two-' if independent else 'gp-view-' if gp_view else 'gp-follow-' if follow else 'gp-cross-' if cross else 'gp-pictures-' if gp_pictures else 'gp-control-' if control else 'gp-holdout-' if holdout else 'gp-duel-' if duel else 'gp-pair-' if paired else 'gp-check-' if checking else 'gp-validation-' if validation else 'launch-'
     (out/(prefix+pack+'.json')).write_text(json.dumps(result,separators=(',',':')),encoding='utf8')
     print(pack,result['core'],len(runs),'starts',sum(len(r['frames']) for r in runs),'frames')
     done()

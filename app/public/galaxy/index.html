@@ -8,8 +8,9 @@
 <script type="module" src="client.js"></script>
 <link rel="stylesheet" href="/ui.css">
 <script src="/ui.js" defer></script>
+<link rel="stylesheet" href="/room-menu.css">
 </head>
-<body class="lc-ui" data-ui="galaxy">
+<body class="lc-ui" data-ui="galaxy" data-goal="Fliege durch die Sektoren und erfülle das Ziel deines Modus.">
 <main>
 <header>
 <h1>GALAXY <em>BRAWL</em></h1>
@@ -26,7 +27,8 @@
 <div class="column">
 <h2 class="lc-heading">Jäger wählen</h2>
 <div id="ships"></div>
-<h2 class="lc-heading">Einsatz</h2>
+<strong id="fighterName"></strong><p id="fighterInfo"></p>
+<div id="flightRules"></div>
 <div id="settings"></div>
 <p id="objective"></p>
 <p id="bonusPreview" data-tip="Der erste Titel bringt Punkte. Bei Rückstand können zwei weitere zählen. Der Wert richtet sich nach der tatsächlich gespielten Zeit."></p>
@@ -36,7 +38,7 @@
 <div id="pilots"></div>
 <button id="bot" data-tip="Fügt einen Bot hinzu. Du kannst sein Schiff und seine Spielstärke einzeln wählen.">+ Bot</button>
 <div class="launch">
-<p id="hint"></p>
+<p id="hint" hidden></p>
 <button id="start" class="primary lc-start">Runde starten</button>
 </div>
 </div>

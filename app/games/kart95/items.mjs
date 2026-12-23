@@ -1,23 +1,23 @@
+import {roadProfile} from './pack-rules.mjs'
 import {advanceProjectile,launch,projectileContact,shellContact} from './projectiles.mjs'
 import {trapImpact,rivalImpact} from '../../public/kart95/physics.js'
 import {addProjectile,moveHazard} from './rivals.mjs'
 import {advancePlaced,touchesPlaced} from './match.mjs'
-import {classic,horizons,ticks} from '../../public/kart95/rules.js'
-import {clamp,orbit,LEFT,RIGHT,FIRE,BACK,items,cancelDrift,angle,behind,classicOrder,classicItems,stolenIcon,explosion} from '../../public/kart95/track.js'
+import {ticks} from '../../public/kart95/rules.js'
+import {LEFT,RIGHT,FIRE,BACK,cancelDrift,classicOrder,classicItems,stolenIcon,explosion} from '../../public/kart95/track-core.js'
 
 export const distance=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2
-const onCourse=p=>p.online&&!p.dnf&&!p.rescue&&!p.water&&!p.waterExit
-const racing=p=>onCourse(p)&&p.finish==null
-const unprotected=(p,rival=false)=>!p.crush&&!p.rocket&&!p.star&&!p.ghost&&(!p.shield||rival&&p.rescueShield===p.shield)
+export const ally=(p,q)=>!!p.team&&p.team===q?.team&&p!==q
+const onCourse=p=>!p.eliminated&&p.online&&!p.dnf&&!p.rescue&&!p.water&&!p.waterExit
+export const racing=p=>onCourse(p)&&p.finish==null
+const unprotected=(p,rival=false)=>!p.crush&&!p.mega&&!p.rocket&&!p.star&&!p.ghost&&(!p.shield||rival&&p.rescueShield===p.shield)
 const exposed=p=>racing(p)&&unprotected(p)
-const vulnerable=p=>exposed(p)&&!p.air
+export const vulnerable=p=>exposed(p)&&!p.air
 const triple=k=>k>=4&&k<=7
-const spinyFlightTicks=1400
-const defend=p=>p.trailing||p.item>=4&&p.item<=6
-const slotFree=p=>!p.item&&!p.pending&&p.cycle==null&&p.stolen==null
+export const slotFree=p=>!p.item&&!p.pending&&p.cycle==null&&p.stolen==null
 // Rows in the GP table are midfield, first lap/leader and back half.
 // Match Race uses a separate table for a head-to-head race.
-const packRules=r=>r.road.art?.key?.startsWith('horizons/')?horizons:classic
+const packRules=r=>roadProfile(r.road).rules
 function drawTable(r,p){
   const rules=packRules(r)
   if(r.road.arena)return {weights:rules.arena,cycle:rules.arenaCycle,rules}
@@ -30,31 +30,51 @@ function drawTable(r,p){
   return {weights:rules[mode][group][row],cycle:rules[mode+'Cycle'][group][row],rules}
 }
 export const weights=(r,p)=>drawTable(r,p).weights
-const extras=[[4,4,5,10,14,15,15,16],[4,5,6,6,7,8,9,10,14,15,16],[6,7,7,8,9,11,11,12,13,14]]
 export function itemPool(r,p){
-  const mask=r.settings.enabled??classicItems
-  const allowed=k=>mask&(1<<(k-1))
-  const pool=[]
-  weights(r,p).forEach((count,i)=>{
-    const k=classicOrder[i]
-    if(allowed(k))for(let j=0;j<count;j++)pool.push(k)
-  })
-  const tier=p.rank===1?0:p.rank/r.players.length>.65?2:1
-  const available=k=>allowed(k)&&(k!==12||!(r.blueUntil>r.tick)&&!r.objects.some(o=>o.kind===12))
-  for(const k of extras[tier])if(available(k))pool.push(k,k,k)
-  // Custom settings, including a single forced item, override the normal exclusions.
-  return pool.length?pool:items.map((_,k)=>k).filter(k=>k&&available(k))
+  const counts=weights(r,p)
+  if(r.policy?.items&&r.settings.enabled!==classicItems)return r.policy.items.pool(r,p,counts)
+  return counts.flatMap((count,i)=>Array(count).fill(classicOrder[i]))
+}
+export function promote(r,p){
+  if(!p.reserve||!slotFree(p))return
+  if(r.objects.some(o=>o.kind===14&&o.owner===p.n&&o.remaining&&o.life>0))return
+  if(p.reserveRoll>0){p.pending=p.reserve;p.roll=p.reserveRoll}
+  else equip(p,p.reserve)
+  p.promoted=r.tick
+  delete p.reserve;delete p.reserveRoll
 }
 export function equip(p,kind){
   p.trailing=0;p.item=kind;p.ammo=!kind?0:triple(kind)||kind===14?3:kind===9?10:1;p.expiry=0
   if(triple(kind))p.orbitSlots=[0,1,2]
   else delete p.orbitSlots
 }
-function consume(p,index=p.ammo-1){
+export function consume(p,index=p.ammo-1){
   // Keep the remaining shields at their original angles. The contact
   // pass runs backwards so removing this slot leaves lower indices valid.
   p.orbitSlots?.splice(index,1)
   if(--p.ammo<=0)equip(p,0)
+}
+const guardTicks=36
+const recovering=p=>p.spin||p.cpuSpin||p.shellSpin||p.shellWait||p.banana||p.bananaWait||p.pendingTrap||p.shockPending
+function recovery(r,p,owner){
+  if(owner&&owner!==p&&r.settings.preset&&r.settings.preset!=='snes'&&!r.road.arena&&recovering(p))p.itemGuard=guardTicks
+}
+export function advanceItemGuard(p){
+  // Wait for control to return once. Later driving errors must not pause
+  // the countdown. Scenery, kart contacts and existing shields are independent.
+  if(p.itemGuard===guardTicks&&(recovering(p)||p.trapLock||p.shellLock))return
+  if(p.itemGuard)p.itemGuard--
+}
+// Timestamp on both seats so a hit between LAN snapshots is audible
+// at the kart and to the firing player, including the last hit of a heat.
+export function itemFeedback(r,p,owner,kind){
+  if(!r.settings.preset)return
+  recovery(r,p,owner)
+  if(r.looseCoins&&(kind===16||p.cpuStart))p.shellLoss=true
+  if(r.settings.bonusAwards&&owner&&owner!==p&&[3,5,6,9,17].includes(kind))owner.directHits=(owner.directHits||0)+1
+  const sound=[3,5,6,17].includes(kind)?'shellhit':'itemspin'
+  p.itemHit=r.tick;p.hitSound=sound
+  if(owner&&owner!==p){owner.strike=r.tick;owner.strikeSound=sound}
 }
 export function scoreHit(p,owner){
   if(p.balloons!=null){
@@ -63,17 +83,19 @@ export function scoreHit(p,owner){
   }
   if(owner&&owner!==p)owner.hits++
 }
-export function hit(p,owner){
-  if(!vulnerable(p))return false
+export function hit(p,owner,r){
+  if(ally(p,owner)||!vulnerable(p))return false
   cancelDrift(p)
   if(p.trailing)equip(p,0)
-  p.spin=38;p.shield=102;p.v*=.34;p.boost=0;p.coins=Math.max(0,p.coins-4)
+  p.spin=38;p.shield=102;p.v*=.34;p.boost=0
+  if(owner&&r?.looseCoins)r.policy.spillCoins(r,p)
+  else p.coins=Math.max(0,p.coins-4)
   scoreHit(p,owner)
   return true
 }
-function ahead(r,p){
+export function ahead(r,p){
   if(r.road.arena)return r.players.filter(b=>racing(b)&&b!==p).sort((a,b)=>distance(a,p)-distance(b,p))[0]
-  return r.players.filter(b=>racing(b)&&b.s>p.s).sort((a,b)=>a.s-b.s)[0]
+  return r.players.filter(b=>racing(b)&&!ally(p,b)&&b.s>p.s).sort((a,b)=>a.s-b.s)[0]
 }
 function slotIcon(p){
   if(p.stolen!=null)return p.stolen===ticks.flash?p.priorIcon:(p.stolen&8)?stolenIcon:0
@@ -105,11 +127,10 @@ function stealSlot(p,q){
 }
 function fire(r,p,back){
   const k=p.item
-  if(k===14&&r.objects.some(o=>o.kind===14&&o.owner===p.n))return
-  if(k===1||k===7||k===11){
+  if(r.settings.bonusAwards&&[3,5,6,9,17].includes(k))p.shots=(p.shots||0)+1
+  if(k===1){
     // The step following item use consumes the first timer unit.
     p.boost=32;p.mushroom=true;p.ink=0
-    if(k===11){p.expiry||=r.tick+360;return}
   }else if(k===18){
     if(p.air)return
     p.ink=0
@@ -121,28 +142,37 @@ function fire(r,p,back){
     p.air=p.feather=37
   }else if(k===19){
     // Activation is protected immediately. Countdown starts on the next step.
-    p.star=ticks.star+1;p.mini=p.ink=0;p.lightning=false
+    p.star=ticks.star+1;p.ink=0
+    // Effect.asm muteki_entry only sets invincibility, leaving the
+    // independent lightning timer at $84 intact in the original game.
+    if(!p.lightning||r.settings.enabled!==classicItems){p.mini=0;p.lightning=false}
     // Each activation restarts the shared theme, even during another star.
     // Two simultaneous commands share an onset, two ticks later in the SPC.
     r.starMusic={tick:r.tick,delay:r.starMusic?.tick===r.tick?7:5,active:true}
     p.starClock=((r.starPhase??r.matchClock??r.road.art?.matchClock??0)+r.tick-1)&7
   }else if(k===20){
-    p.coins=Math.min(99,p.coins+2)
+    p.coins=Math.min(p.coinLimit??99,p.coins+2)
+    p.coinPrize=r.tick
   }else if(k===21){
     // Both HUDs receive the palette event, including the user of the bolt.
     if(r.duel)for(const driver of r.players)driver.boltTick=r.tick
-    for(const q of r.players)if(q!==p&&racing(q)&&!q.rocket&&!q.star&&!q.ghost){
+    // $80:EA65 skips the firing kart. In the SNES duel the other
+    // controller is still sampled even if it is about to spin.
+    const duel=r.duel&&r.settings.enabled===classicItems
+    for(const q of r.players)if(q!==p&&!ally(p,q)&&racing(q)&&!q.itemGuard&&!q.rocket&&!q.mega&&(duel||!q.star&&!q.ghost)){
       // $80:EA60 sets the loss and size flags even during a jump.
       // Rotation starts on the ground, independently of the size timer.
       cancelDrift(q)
       q.mini=q.lightning&&q.mini?Math.max(q.mini,1023):ticks.lightning
+      if(r.settings.preset)q.zappedAt=r.tick
       q.lightning=q.shockPending=q.shellLoss=true
+      recovery(r,q,p)
       q.boost=q.snesBoost=0
-      if(!q.air||q.hopping&&q.air===18)q.spin=1
+      if(!duel&&(!q.air||q.hopping&&q.air===18))q.spin=1
     }
   }else if(k===22){
     p.ink=0
-    const targets=r.players.filter(q=>q!==p&&racing(q)&&(q.item||q.pending)&&!q.ghost&&!q.star)
+    const targets=r.players.filter(q=>q!==p&&!ally(p,q)&&racing(q)&&!q.itemGuard&&(q.item||q.pending)&&!q.ghost&&!q.star)
     const q=targets[Math.floor(Math.random()*targets.length)]
     if(r.settings.enabled===classicItems)return stealSlot(p,q)
     p.ghost=ticks.ghost
@@ -155,58 +185,16 @@ function fire(r,p,back){
       equip(q,0)
       return
     }
-  }else if(k===8){
-    for(const q of r.players)if(racing(q)&&(r.road.arena?q!==p:q.s>p.s)&&!q.rocket&&!q.ghost&&!q.star)q.ink=275
-  }else if(k===13){
-    // Battle spawns and free driving have no lap progress to preserve.
-    // Use the nearest route segment rather than the original grid slot.
-    if(r.road.arena){
-      let best=Infinity
-      for(const [i,node] of r.road.nodes.entries()){
-        const d=distance(node,p)
-        if(d<best){best=d;p.s=i*r.road.step}
-      }
-      p.s=r.road.locate(p).s
-    }
-    p.featherTurn=p.featherSpin=0;p.featherBuffer=p.featherView=null
-    p.rocketChanged=r.tick
-    p.rocket=290;p.shield=350;p.ink=p.mini=p.air=p.feather=p.hopping=p.hopZ=p.hopV=p.rampZ=p.rampV=p.launch=0
-  }else if(k===15){
-    p.horn=24
-    for(const q of r.players)if(q!==p&&racing(q)){
-      if(distance(q,p)<121)hit(q,p)
-      if(defend(q))for(let i=q.ammo-1;i>=0;i--){
-        const shield=q.trailing?behind(q):orbit(q,r.tick,i)
-        if(distance(shield,p)<=144)consume(q,i)
-      }
-    }
-    r.objects=r.objects.filter(o=>o.kind===explosion||distance(o,p)>144)
   }else if(k===2||k===3||k===17){
     const target=k!==17?null:r.settings.mode==='race'&&r.players.length===2?
-      r.players.find(q=>q!==p&&racing(q)):ahead(r,p)
+      r.players.find(q=>q!==p&&!ally(p,q)&&racing(q)):ahead(r,p)
     addProjectile(r,launch(p,k,back&&k!==17,target))
-  }else{
-    if(k===9)p.expiry||=r.tick+600
-    const reverse=k===16||back
-    const dir=p.dir+(reverse?Math.PI:0)
-    const target=k===6&&!back?ahead(r,p):null
-    const speed=k===4&&!back?.74:k===10?back?.03:.76:reverse?-.9:.96
-    const offset=reverse?-2.4:2.4
-    r.objects.push({kind:k,owner:p.n,dir,x:p.x+offset*Math.cos(p.dir),y:p.y+offset*Math.sin(p.dir),
-      s:p.s+offset,age:0,target:target?.n||0,speed,back:reverse,
-      life:({4:720,9:75,10:165,12:spinyFlightTicks,14:140,16:600})[k]||240})
-    if(k===14){
-      // The remaining throws travel with the boomerang. A new pickup
-      // or roulette can occupy the slot while it is away.
-      r.objects.at(-1).remaining=p.ammo-1
-      equip(p,0)
-      return
-    }
-  }
+  }else return r.policy?.items?.fire(r,p,back)
   consume(p)
 }
 export function interact(r,p,keys,collectNow=true){
   if(p.expiry&&r.tick>=p.expiry)equip(p,0)
+  if(p.reserve)promote(r,p)
   const pressed=keys&~p.held&(FIRE|BACK)
   if(p.stolen!=null){
     if(p.stolen>0)p.stolen--
@@ -252,13 +240,14 @@ export function interact(r,p,keys,collectNow=true){
   }
   if(p.crush||p.rescue||p.water||p.waterExit||p.spin||p.rocket)return
   if(p.trailing){
-    if(!(keys&p.trailing)){
+    if(keys&(FIRE|BACK))p.trailing=keys&BACK?BACK:FIRE
+    else{
       const back=p.trailing===BACK
       p.trailing=0
       fire(r,p,back)
     }
   }else if(pressed&&p.item){
-    if(r.settings.enabled!==classicItems&&[2,3,17].includes(p.item))p.trailing=pressed&BACK?BACK:FIRE
+    if([2,3,17].includes(p.item)&&(r.settings.enabled!==classicItems||r.policy?.items?.canCover(r,p)))p.trailing=pressed&BACK?BACK:FIRE
     else fire(r,p,!!(keys&BACK))
   }
   if(collectNow)collect(r,p)
@@ -287,7 +276,7 @@ export function collect(r,p,coinsOnly=false){
   const road=r.road,classicMode=r.settings.enabled===classicItems
   const probe=p.y-(road.mirror?-.4:.4)
   const cell=road.tileIndex?.(p.x,probe)
-  if(road.art?.panelArt&&cell!=null){
+  if(road.art?.panelArt&&!road.art.grid&&cell!=null){
     if(((p.n-1)&1)!==r.panelPhase||p.rampIn||p.air&&p.feather!==36&&!(p.hopping&&!p.hopZ))return
     const type=road.surface(p.x,probe)
     if(type!==20&&type!==26)return
@@ -295,18 +284,28 @@ export function collect(r,p,coinsOnly=false){
   for(const item of r.pickups){
     if(item.wait)continue
     if(item.cell!=null&&cell!=null){
-      const dx=(cell&127)-(item.cell&127),dy=(cell>>7)-(item.cell>>7)
+      if(road.art.grid&&(p.air||p.rampIn))continue
+      const stride=128*(road.art.resolution??1)
+      const dx=cell%stride-item.cell%stride,dy=Math.floor(cell/stride)-Math.floor(item.cell/stride)
       const width=item.box?2:1
       if(dx<0||dy<0||dx>=width||dy>=width)continue
     }else if(p.air||distance(p,item)>3.5)continue
     if(item.box){
       if(coinsOnly)return
-      if(!slotFree(p))continue
+      if(p.reserve)promote(r,p)
+      const second=!slotFree(p)||!!p.reserve
+      if(second&&(!r.settings.doubleItems||p.reserve||p.stolen!=null||!(p.item||p.pending)))continue
+      if(r.settings.doubleItems&&item.cell!=null&&p.lastPanel===item.cell&&r.tick-p.panelHit<90)continue
       const pool=itemPool(r,p)
       if(!pool.length)continue
-      const k=pool[classicMode?r.itemRandom.seed&31:Math.floor(Math.random()*pool.length)]
+      const k=r.policy?.items?.draw?.(r,p,pool)??pool[classicMode?r.itemRandom.seed&31:Math.floor(Math.random()*pool.length)]
+      if(r.settings.doubleItems)p.lastPanel=item.cell
+      if(r.settings.preset)p.panelHit=r.tick
       if(k===12)r.blueUntil=r.tick+1200
-      if(r.settings.enabled===classicItems){
+      if(second){
+        p.reserve=k
+        p.reserveRoll=pool.some(other=>other!==k)?150:0
+      }else if(r.settings.enabled===classicItems){
         const {cycle,rules}=drawTable(r,p)
         p.cycle=cycle;p.cursor=0;p.shown=classicOrder[rules.cycles[cycle][0]]
         p.pending=k;p.roll=ticks.roll
@@ -315,45 +314,24 @@ export function collect(r,p,coinsOnly=false){
     }else{
       // $81:B7C1 replaces the previous lost-coin animation at $0FC0.
       delete p.coinLoss
-      p.coins=Math.min(99,p.coins+1)
+      if(p.coinLimit===10){
+        p.coinPickup=r.tick
+        // A small tapering pulse, independent of mushroom and drift timers.
+        p.coinPulse=12
+      }
+      p.coins=Math.min(p.coinLimit??99,p.coins+1)
     }
     if(item.box)road.setPanel?.(item.cell,false)
     else road.setCoin?.(item.cell,false)
-    if(item.box&&road.art&&classicMode){
+    // Shared LAN panels recharge independently after four seconds.
+    // The standalone cartridge simulation retains its all-panels reset.
+    if(item.box&&road.art&&classicMode&&!r.settings.preset){
       item.wait=-1
       if(!r.pickups.some(o=>o.box&&!o.wait))for(const o of r.pickups)if(o.box){
         o.wait=0
         road.setPanel?.(o.cell,true)
       }
     }else item.wait=item.box?240:classicMode?-1:300
-  }
-}
-function blast(r,o,owner,radius){
-  o.kind=explosion;o.life=24;o.radius=radius
-  for(const q of r.players)if(distance(o,q)<radius*radius)hit(q,owner)
-}
-function follow(o,road,target,speed){
-  if(road.arena){
-    const d=Math.sqrt(distance(o,target))||1
-    o.x+=(target.x-o.x)*Math.min(1,speed/d)
-    o.y+=(target.y-o.y)*Math.min(1,speed/d)
-    return
-  }
-  const remaining=target.s-o.s
-  const side=target.side*clamp(1-Math.abs(remaining)/22,0,1)
-  o.s+=clamp(remaining,-speed,speed)
-  Object.assign(o,road.at(o.s,side))
-}
-function move(o,road,speed){
-  o.x+=Math.cos(o.dir)*speed;o.y+=Math.sin(o.dir)*speed
-  const pos=road.locate(o)
-  o.s=pos.s
-  const tile=road.surface(o.x,o.y)
-  if(tile>=32&&tile<64){o.life=0;return}
-  if(tile>=128){
-    if(o.kind===6&&o.target){o.life=0;return}
-    o.x-=Math.cos(o.dir)*speed;o.y-=Math.sin(o.dir)*speed
-    o.dir=road.surface(o.x+Math.cos(o.dir)*speed,o.y)>=128?Math.PI-o.dir:-o.dir
   }
 }
 // $81:982A uses the object and kart in projection order. Reversing
@@ -414,20 +392,7 @@ function collideRivalItems(r){
 
 export function weapons(r){
   const {road,players}=r
-  for(const p of players){
-    if(!racing(p))continue
-    if(p.rocket){
-      for(const q of players)if(q!==p&&distance(p,q)<10)hit(q,p)
-    }
-    if(!defend(p))continue
-    for(let i=p.ammo-1;i>=0;i--){
-      const shield=p.trailing?behind(p):orbit(p,r.tick,i)
-      const missile=r.objects.find(o=>o.life>0&&o.flight==null&&o.owner!==p.n&&![12,explosion].includes(o.kind)&&distance(o,shield)<3)
-      if(missile){missile.life=0;consume(p,i);continue}
-      const q=players.find(q=>q!==p&&vulnerable(q)&&distance(q,shield)<3)
-      if(q){hit(q,p);consume(p,i)}
-    }
-  }
+  r.policy?.items?.defendKarts(r)
   collideRivalItems(r)
   for(const o of r.objects){
     if(o.life<=0)continue
@@ -439,13 +404,14 @@ export function weapons(r){
         // GP opponents can still hit a trap while coasting after
         // their finish. Their rank and time stay locked.
         // The overlap test reads altitude before this field's vertical step.
-        if(!onCourse(p)||p.finish!=null&&!p.cpuStart||!unprotected(p,true)||p.inLift>0x420||p.shellSpin||p.banana||p.contactLock>1||!rivalContact(r,p,o))continue
+        if(ally(p,owner)||p.itemGuard&&p!==owner||!onCourse(p)||p.finish!=null&&!p.cpuStart||!unprotected(p,true)||p.inLift>0x420||p.shellSpin||p.banana||p.contactLock>1||!rivalContact(r,p,o))continue
         if(evade(r,p,o,owner))break
         cancelDrift(p)
         delete p.lastBlock
         if(p.cpuStart||o.kind===16)rivalImpact(p,o.kind===16,337+r.tick)
-        else if(p.bot!=null)hit(p,owner)
+        else if(p.bot!=null)hit(p,owner,r)
         else trapImpact(p,o.kind===2,337+r.tick)
+        itemFeedback(r,p,owner,o.kind)
         if(p!==owner&&p.bot==null)owner.hits++
         o.vx=o.vy=o.kind===16?0:64;o.flight=o.z;o.vz=256;o.armed=10
         break
@@ -454,40 +420,15 @@ export function weapons(r){
       continue
     }
     o.age++
-    // The original GP recycles the oldest of two weapon slots on a new
-    // launch. A bouncing shell survives the LAN timeout in this mode.
-    if(!o.placed&&!(r.rivals&&o.projectile&&r.settings.enabled===classicItems))o.life--
+    // Native slot lists recycle on launch instead of a LAN timeout.
+    if(!o.placed&&!(o.projectile&&o.slot!=null&&(r.rivals||r.itemSlots)))o.life--
     if(o.kind===explosion)continue
     const owner=players[o.owner-1]
-    if(o.kind===12){
-      // Keep the warning on a valid target even if another kart passes.
-      // If it leaves the race, resume pursuit with the unused flight time.
-      if(o.lock&&!racing(players[o.lock-1])){
-        o.lock=0
-        o.life=spinyFlightTicks-o.age
-      }
-      if(!o.lock){
-        const leader=players.filter(p=>racing(p)&&(!road.arena||p!==owner)).sort((a,b)=>road.arena?b.hits-a.hits:b.s-a.s)[0]
-        if(!leader||o.life<=0){o.life=0;continue}
-        follow(o,road,leader,3.2)
-        if(road.arena?distance(o,leader)<4:Math.abs(leader.s-o.s)<2){o.lock=leader.n;o.life=50}
-      }else{
-        const q=players[o.lock-1]
-        o.x=q.x;o.y=q.y;o.s=q.s
-        if(!o.life)blast(r,o,owner,8)
-      }
-      continue
-    }
-    if(o.kind===10){
-      if(o.age<35)move(o,road,o.speed)
-      if(!o.life||players.some(p=>racing(p)&&distance(p,o)<4&&(o.age>36||p!==owner)))blast(r,o,owner,10)
-      continue
-    }
     if(o.projectile||o.placed){
       const trap=o.kind===2||o.projectile&&o.kind===3&&o.back
       if(o.flight==null&&!(o.armed>1))for(const p of players){
-        if(!exposed(p)||p.shellSpin||p.shellWait||p.banana||p.bananaWait||p.pendingTrap)continue
-        if(p.air&&!(trap&&p.bot==null&&(p.hopping||p.rampZ>0&&p.rampZ<5*256)))continue
+        if(ally(p,owner)||p.itemGuard&&p!==owner||!exposed(p)||p.shellSpin||p.shellWait||p.banana||p.bananaWait||p.pendingTrap)continue
+        if(p.air&&!(trap&&(p.bot==null||p.padBot)&&(p.hopping||p.rampZ>0&&p.rampZ<5*256)))continue
         if(p.cpuStart&&o.projectile&&r.views){
           if(o.age<=8||o.z>0x420||p.inLift>0x420||p.contactLock>1||!rivalContact(r,p,o))continue
           if(evade(r,p,o,owner))break
@@ -496,12 +437,14 @@ export function weapons(r){
             o.vx=o.vy=64;o.flight=o.z||0;o.vz=256
           }else shellContact(r,p,o)
           o.armed=10
+          itemFeedback(r,p,owner,o.kind)
           if(owner!==p)owner.hits++
           break
         }
         if(o.projectile?!projectileContact(p,o):!touchesPlaced(p,o,r))continue
-        if(p.bot!=null){
-          hit(p,owner);o.life=0
+        if(p.bot!=null&&!p.padBot){
+          if(hit(p,owner,r))itemFeedback(r,p,owner,o.kind)
+          o.life=0
           break
         }
         cancelDrift(p)
@@ -515,6 +458,7 @@ export function weapons(r){
         // kart attacks read shield instead. Consume this arena field
         // once even when the second attack uses the other hit path.
         if(road.arena)p.shield=Math.max(p.shield||0,1)
+        itemFeedback(r,p,owner,o.kind)
         scoreHit(p,owner)
         break
       }
@@ -531,44 +475,11 @@ export function weapons(r){
           }
         }
         else advancePlaced(o,road)
+        if(r.itemSlots&&o.slot!=null)r.itemSlots.positions[o.slot]=[o.px,o.py]
       }
       continue
-    }else if(o.kind===14){
-      if(o.age>34){
-        o.dir=Math.atan2(owner.y-o.y,owner.x-o.x)
-        if(distance(o,owner)<2){
-          if(o.remaining&&racing(owner)&&slotFree(owner)){
-            equip(owner,14)
-            owner.ammo=o.remaining
-          }
-          o.life=0
-          continue
-        }
-      }
-      o.x+=Math.cos(o.dir)*2.5;o.y+=Math.sin(o.dir)*2.5
-    }else if(o.kind===6&&o.target){
-      const target=players[o.target-1]
-      if(target&&racing(target)&&!target.ghost){
-        const aim=Math.atan2(target.y-o.y,target.x-o.x)
-        o.dir+=clamp(angle(aim-o.dir),-.17,.17)
-      }
-      move(o,road,2.35)
-    }else if(o.kind===4){
-      if(!o.back&&o.age<31){move(o,road,o.speed);continue}
-    }else if(o.kind!==16&&o.speed)move(o,road,Math.abs(o.speed)*2.3)
-    if(!o.life)continue
-    for(const p of players){
-      if(p===owner&&(o.age<35||o.kind===14)||!vulnerable(p)||distance(p,o)>3.6)continue
-      if(o.kind===16){
-        // A second shrinking effect must not cancel lightning's growth
-        // animation or shorten the time already left on the kart.
-        p.mini=Math.max(p.mini||0,300)
-        p.shield=45
-        scoreHit(p,owner)
-      }
-      else hit(p,owner)
-      if(o.kind!==14){o.life=0;break}
     }
+    r.policy?.items?.advance(r,o,owner)
   }
   r.objects=r.objects.filter(o=>o.life>0)
 }

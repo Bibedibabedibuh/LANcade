@@ -14,7 +14,7 @@ function start(track,mirror,enabled,n=2){
     {mode:tracks[track].arena?'arena':n===8?'cup':'race',track,cc:1,laps:5,enabled,mirror})
 }
 test('Every real panel set honors forced items and disabled draws in both directions',()=>{
-  assert.equal(tracks.length,48)
+  assert.equal(tracks.length,92)
   for(const [track,art] of tracks.entries())for(const mirror of [false,true]){
     const empty=start(track,mirror,0)
     assert.ok(!empty.pickups.some(o=>o.box)&&!empty.objects.length,art.name)
@@ -399,13 +399,14 @@ test('Fire flower has ten throws, a single ten second window and independent bou
     assert.equal(r.objects.length,10)
   }
 })
-test('Ink removal on mapped dash panels and water in both packs',()=>{
-  const counts=[0,0,0,0]
+test('Ink removal on mapped dash panels and water in all packs',()=>{
+  const counts=[0,0,0,0,0,0]
   for(const [track,art] of tracks.entries())if(!art.arena)for(const mirror of [false,true]){
     const r=start(track,mirror,allItems),road=r.road
     const seen=new Set()
-    for(let i=0;i<16384&&seen.size<2;i++){
-      const point=road.world((i&127)+.5,(i>>7)+.5)
+    const width=128*art.resolution
+    for(let i=0;i<width*width&&seen.size<2;i++){
+      const point=road.world((i%width+.5)/art.resolution,(Math.floor(i/width)+.5)/art.resolution)
       const tile=road.surface(point.x,point.y)
       if(![22,34].includes(tile)||seen.has(tile))continue
       const p={...r.players[0],...point,ink:240,dx:0,dy:0,v:10}
@@ -414,7 +415,7 @@ test('Ink removal on mapped dash panels and water in both packs',()=>{
       if(tile===22)assert.ok(p.boost)
       else assert.ok(p.water||p.rescue,art.name)
       seen.add(tile)
-      counts[Number(track>=24)*2+Number(tile===34)]++
+      counts[(track>=48?4:track>=24?2:0)+Number(tile===34)]++
     }
   }
   console.log('Dash and deep water map cases by pack',counts)
@@ -543,7 +544,7 @@ test('Mini mushroom cannot cancel the longer lightning effect or its recovery',(
 })
 
 test('A held throw does not relaunch the returning boomerang on any grid',()=>{
-  assert.equal(tracks.length,48)
+  assert.equal(tracks.length,92)
   for(const [track,art] of tracks.entries())for(const mirror of [false,true]){
     const r=start(track,mirror,bit(14),1),p=r.players[0]
     r.tick=-1

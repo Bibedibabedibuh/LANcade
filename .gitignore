@@ -13,6 +13,7 @@
 # Shipped game data. Local overrides and source archives stay outside the build.
 !/app/kart95-packs/classic.kart95
 !/app/kart95-packs/horizons.kart95
+!/app/kart95-packs/super-circuit.kart95
 *.sfc
 *.smc
 *.rom

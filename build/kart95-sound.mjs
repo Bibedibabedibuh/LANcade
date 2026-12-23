@@ -118,7 +118,12 @@ export function effects(r,only=null){
   const dir=folder(r),ram=upload(r,6)
   mkdirSync(dir,{recursive:true})
   const save=(name,data)=>writeFileSync(resolve(dir,name+'.json'),JSON.stringify(data))
-  const sfx={move:44,select:46,back:47,jump:33,land:37,boost:72,coin:32,item:65,throw:43,wall:63,
+  // kart-apu.asm Check_100 writes level sounds on port 1, bit 5 set.
+  // End_slot pulses command $55 on port 0.
+  // Check_warning_sound -> Kart_reverse_sound, Sub_sound.asm
+  // sound_VScrash / my_enemy / enemy / enemyspin (USA $89:D720, D8BF).
+  const sfx={wrongway:0x2d00,kartvs:0x54,kartcpu:0x42,shellhit:0x39,itemspin:0x66,
+    gravel:0x2400,grass:0x2500,snow:0x2700,roulette:0x2b00,slotend:0x55,move:44,select:46,back:47,jump:33,land:37,boost:72,coin:32,item:65,throw:43,wall:63,
     abyss:39,lava:40,spin:41,shell:67,pass:77,grow:98,finish:104,final:5,start:2,startcup:3,checkered:9,trial:10,defeat:11,
     rank0:12,rank1:15,rank2:14,rank3:17,rank4:13,rank5:19,rank6:16,rank7:18}
   for(const [name,id] of Object.entries(sfx)){
@@ -135,7 +140,15 @@ export function effects(r,only=null){
       const offset=clip.length-2-i
       clip.writeInt16LE(Math.round(clip.readInt16LE(offset)*i/32000),offset)
     }
-    save(name,{data:encode(clip)})
+    // Leave room for Vorbis decoder padding on short tyre sounds and
+    // wrap close to a zero crossing to avoid a click on each repetition.
+    const loop={}
+    if(id>255){
+      let end=clip.length/4-256
+      for(let j=0;j<320&&end>512&&Math.abs(clip.readInt16LE(end*4))>64;j++)end--
+      loop.loopStart=0;loop.loopEnd=end/32000
+    }
+    save(name,{data:encode(clip),...loop})
   }
   if(only)return
   starSong(r)

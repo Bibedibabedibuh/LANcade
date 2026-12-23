@@ -59,6 +59,7 @@ async function run(){
   const replacement=await context.newPage()
   watch(replacement)
   await replacement.goto(invitation)
+  await replacement.frameLocator('iframe').locator('.room-tab').nth(2).click()
   await replacement.frameLocator('iframe').locator('#count').getByText('2 / 12').waitFor()
   await guest.click('#back')
   await guest.locator('#series').waitFor()

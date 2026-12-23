@@ -21,7 +21,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
  }
  const send=(ws,data,force=false)=>{if(ws.readyState===1&&(force||ws.bufferedAmount<131072))ws.send(typeof data==='string'?data:JSON.stringify(data))}
  function viewerRoom(){
-  return {type:'room',watch:true,id:seats[0]?.id,host:false,phase:phase(),config,seats}
+  return {type:'room',watch:true,id:host.id,host:false,phase:phase(),config,seats}
  }
  function announce(){
   broadcastView?.(()=>JSON.stringify(viewerRoom()))
@@ -87,7 +87,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    send(ws,frames.get(key),!!battle.pausedBy)
   }
   for(const [id,ws] of peers)sendView(ws,id)
-  for(const ws of audience)sendView(ws,seats[0].id)
+  for(const ws of audience)sendView(ws,host.id)
   for(const t of battle.teams)t.fx=[]
   if(reveal){
    const json=JSON.stringify(reportFrame())
@@ -169,11 +169,11 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    ws.on('message',raw=>{
     let m
     try{m=JSON.parse(raw)}catch{return}
-    if(m?.type==='view')changeView(ws,m,seats[0]?.id)
+    if(m?.type==='view')changeView(ws,m,host.id)
    })
    ws.on('close',()=>{audience.delete(ws);views.delete(ws)})
    send(ws,viewerRoom())
-   if(battle)send(ws,{type:'state',...battle.snapshot(battle.team(seats[0].id))})
+   if(battle)send(ws,{type:'state',...battle.snapshot(battle.team(host.id))})
    if(reveal)send(ws,reportFrame())
    if(ending?.ready)send(ws,{type:'decision',round})
   },
@@ -199,7 +199,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
     if(peers.get(u.id)!==ws)return
     peers.delete(u.id)
     const s=seat(u.id)
-    if(s&&!battle&&!u.host)setTimeout(()=>{
+    if(s&&!battle&&u.id!==host.id)setTimeout(()=>{
      if(!closed&&!battle&&!peers.has(u.id)&&seat(u.id)===s){seats.splice(seats.indexOf(s),1);announce()}
     },16000).unref()
    })
@@ -208,9 +208,10 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    if(reveal)send(ws,reportFrame())
    if(ending?.ready)send(ws,{type:'decision',round})
   },
+  leaderChanged:announce,
   leave(u){
    const s=seat(u.id)
-   if(!battle&&s&&!u.host){seats.splice(seats.indexOf(s),1);announce()}
+   if(!battle&&s&&u.id!==host.id){seats.splice(seats.indexOf(s),1);announce()}
   },
   updateUser(u){
    if(syncName(u))announce()

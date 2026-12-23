@@ -37,15 +37,17 @@ export class Presentation {
     this.round=0
     if(session)this.finished=new Promise(resolve=>{this.resolve=resolve})
   }
-  begin(count,awards,notify){
+  begin(count,awards,notify,leadMs=0){
     this.stop()
     this.round++
     this.duration=showDuration(count)
     this.awards=awards
     this.notify=notify
     this.step=this.unlock=0
-    this.start=performance.now()
-    if(this.session&&!awards.length)this.timer=setTimeout(this.resolve,this.duration).unref()
+    // A game may reserve time for its closing shot. Negative elapsed
+    // values keep the first podium reveal and session timer in sync.
+    this.start=performance.now()+leadMs
+    if(this.session&&!awards.length)this.timer=setTimeout(this.resolve,this.duration+leadMs).unref()
   }
   stop(){
     clearTimeout(this.timer)

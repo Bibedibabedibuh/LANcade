@@ -50,9 +50,12 @@ for(const [track,mirror] of [[0,false],[24,true]])test('12 seats, five heats, di
       const slot=order.indexOf(p.id)
       assert.equal(p.gridRank,slot+1,p.id+' grid heat '+heat)
       assert.equal(p.rank,p.dnf?null:p.gridRank,'countdown rank '+p.id+' heat '+heat)
-      assert.equal(p.side,(slot%3-1)*4.5*(mirror?-1:1)||0)
+      const [x,y,x2]=courses[heat].start
+      const pitch=Math.round((s.players.find(q=>q.gridRank===2).y-s.players.find(q=>q.gridRank===1).y)*(mirror?-1:1)/.4)
+      assert.ok(pitch>=10&&pitch<=24)
+      assert.equal(Math.round(p.x/.4+512),x+(slot%2?1.5:-.5)*(x2-x))
       assert.equal(p.coins,Math.min(5,2+Math.floor(slot/2)))
-      assert.equal(p.s,s.players.find(q=>q.gridRank===1).s-5*Math.floor(slot/3))
+      assert.equal(Math.round(p.y*(mirror?-1:1)/.4+512),y+16+pitch*slot)
       assert.equal(s.cup.find(q=>q.id===p.id).points,points.get(p.id)||0)
     }
     while(state().tick<0){
@@ -114,7 +117,10 @@ for(const [track,mirror] of [[0,false],[24,true]])test('12 seats, five heats, di
       if(heat<4)assert.equal(place,p.rank)
       if(p.dnf)assert.equal(place,null)
       else assert.ok(place>=1&&place<=(heat>=2?10:11))
-      points.set(p.id,(points.get(p.id)||0)+(p.dnf?0:[15,12,10,9,8,7,6,5,4,3,2,1][place-1]))
+      const bonus=(s.awards??s.report.awards).filter(a=>a.id===p.id).reduce((sum,a)=>sum+a.points,0)
+      assert.ok(bonus<=2)
+      assert.equal(p.bonus||0,bonus)
+      points.set(p.id,(points.get(p.id)||0)+(p.dnf?0:[15,12,10,9,8,7,6,5,4,3,2,1][place-1]+bonus))
       wins.set(p.id,(wins.get(p.id)||0)+Number(place===1))
       assert.equal(p.points,points.get(p.id))
       assert.equal(s.cup.find(q=>q.id===p.id).wins,wins.get(p.id))
@@ -230,7 +236,9 @@ for(const track of [0,24])test('Last two drivers leave between heats with ten bo
   advance(10000)
   const places=Array.from({length:12},()=>[])
   const bots=awarded.filter(row=>row.id!=='host'&&row.id!=='guest')
-  for(const row of bots)places[bots.filter(q=>q.points>row.points).length].push(row.id)
+  // Bonus points can tie. Cup standings break ties by wins, then last finish.
+  bots.sort((a,b)=>b.points-a.points||b.wins-a.wins||a.last-b.last)
+  for(const [i,row] of bots.entries())places[i].push(row.id)
   assert.deepEqual(reports,[{participants:['host','guest'],places,dnfIds:['host','guest']}])
 })
 for(const [track,awards] of [[0,[9,6,3,1,0,0,0,0]],[24,[9,7,5,3,2,1,0,0]]]){

@@ -11,19 +11,19 @@
 <link rel="stylesheet" href="battle-ui.css">
 <link rel="stylesheet" href="command.css">
 <script src="/ui.js" defer></script>
+<link rel="stylesheet" href="/room-menu.css">
 </head>
-<body class="lc-ui" data-ui="castle">
+<body class="lc-ui" data-ui="castle" data-goal="Verteidige deine Burg gegen die anrückenden Wellen.">
 <main id="setup" class="lc-setup">
  <header><h1>Castle <span>Carnage</span><sup>2.0</sup></h1></header>
  <div id="hall">
   <section class="frame">
    <div class="spread"><h2 class="lc-heading">Held wählen</h2><button id="editSymbols" aria-haspopup="dialog">Symbole</button><button id="nickProfile" hidden aria-haspopup="dialog" translate="no"></button></div>
-   <div id="roster"></div><div id="identity"></div><div id="guide"></div>
+   <div id="roster"></div><div id="identity"></div><button id="setupSound">Ton an</button><div id="guide"></div>
   </section>
   <section class="frame options">
-   <nav><button id="rules">Schlachtfeld</button><button id="players">Aufstellung</button></nav>
-   <div id="settings"></div>
-   <footer><button id="add">+ Bot</button><button id="setupSound">Ton an</button><button class="primary lc-start" id="start">Runde starten</button></footer>
+   <div id="settings"></div><div id="advancedSettings"></div><div id="lineup"></div>
+   <footer><button id="add">+ Bot</button><button class="primary lc-start" id="start">Runde starten</button></footer>
   </section>
  </div>
 </main>
@@ -61,22 +61,8 @@
 </dialog>
 <dialog id="symbolEditor" aria-label="Symbolbelegung"><div id="symbolHost"></div></dialog>
 <dialog id="mapPreview" aria-labelledby="mapName">
- <div class="spread"><h3 id="mapName"></h3><button id="galleryToggle" aria-controls="gallery" aria-expanded="false">Grafikgalerie</button><button id="closeMap">Schließen</button></div>
+ <div class="spread"><h3 id="mapName"></h3><button id="closeMap">Schließen</button></div>
  <canvas id="largeMap"></canvas>
- <section id="gallery" hidden>
-  <select id="spriteChoice" aria-label="Grafiksatz"></select>
-  <div id="spriteStage">
-   <canvas id="spriteFrame" width="256" height="256"></canvas>
-   <div id="symbolCaption" aria-live="polite" hidden></div>
-  </div>
-  <div id="symbolGrid" role="group" aria-label="Symbole nach Galerienummer" hidden></div>
-  <div class="frameControls">
-   <button id="spritePrev" aria-label="Vorheriges Bild">‹</button>
-   <input id="spriteIndex" type="range" min="1" value="1" aria-label="Einzelbild">
-   <output id="spriteCount" for="spriteIndex"></output>
-   <button id="spriteNext" aria-label="Nächstes Bild">›</button>
-  </div>
- </section>
 </dialog>
 <div id="toast" hidden></div>
 <div id="tool" hidden></div>

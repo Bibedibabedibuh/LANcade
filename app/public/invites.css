@@ -59,7 +59,6 @@
 @container party (max-width:660px){
   #gamePing{padding-inline:5px;font-size:12px}
   #playing{min-width:0}
-  #wifiActions #hosting svg{display:none}
   #wifiActions button{flex-basis:auto}
   #rosterButton .ping{font-size:11px}
 }
@@ -85,3 +84,14 @@
   #inviteTitle{margin-bottom:15px;font-size:30px}
   #invitePlayers{max-height:180px}
 }
+
+#invite.networkView{width:min(760px,96vw)}
+#invite.networkView .inviteOptions,#invite.networkView #inviteRoom{display:none}
+#hotspotSettings:not([hidden]){display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding:15px;background:#141e34;border:1px solid var(--line);border-radius:14px}
+#hotspotSettings div{flex:1 1 235px}
+#hotspotSettings h3{font-size:22px}
+#hotspotSettings p{margin:4px 0 0;color:#bfcae3;font-size:15px;line-height:1.35}
+#hotspotSettings button{min-height:42px}
+#hotspotSettings #wifiStart{color:var(--lc-mint);border-color:#3a776c;background:#183338}
+#hotspotSettings #wifiReset{color:#ffb4ad;border-color:#804456}
+@media(max-width:550px){#hotspotSettings button{width:100%}}

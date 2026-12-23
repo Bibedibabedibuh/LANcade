@@ -238,10 +238,12 @@ async function run(){
   }
   await el(host,'#start').waitFor()
   assert.equal(await el(host,'#setup h1').textContent(),'Minigolf Mayhem')
+  await el(host,'.room-tab').nth(2).click()
   if(guest)await el(host,'.who').nth(1).waitFor()
   if(full)for(let i=3;i<=12;i++){
     const p=await create('Gast '+i)
     await p.click(enter)
+    await el(p,'.room-tab').nth(2).click()
     await el(p,'#roster').waitFor()
   }
   if(bots){
@@ -252,10 +254,12 @@ async function run(){
   }
   await until(()=>state?.players.length===(full||bots?12:solo?1:2),'roster')
   if(!series&&!full&&!bots){
+    await el(host,'.room-tab').nth(1).click()
     await el(host,'#bindings').click()
     await host.locator('#keySettings[open]').waitFor()
     await host.click('#keyDone')
   }
+  await el(host,'.room-tab').first().click()
   if(tour){
     await el(host,'#tour').selectOption(String(tour))
     await until(()=>state.tour===tour,'host course')

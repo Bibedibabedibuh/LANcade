@@ -72,7 +72,6 @@ async function run(){
   assert.equal(await h.locator('title').textContent(),'POGO RUSH · LANcade')
   assert.equal(await h.locator('#results .lc-kicker').textContent(),'POGO RUSH')
   if(mode!=='session'){
-    await host.click('#roomOptions[aria-pressed=false]')
     await h.locator('#level').selectOption('2')
     await h.locator('#add').click()
     await h.locator('#start:enabled').waitFor()
@@ -336,7 +335,7 @@ async function run(){
     await snap('session-punkte')
     await host.click('#seriesStart')
     await h.locator('body[data-ui=galopp] #listen').waitFor({state:'attached'})
-    await h.locator('.lc-guide').waitFor()
+    await h.locator('.lc-pre .lc-config').waitFor()
   }else{
     await h.locator('#skipReport').click()
     await h.locator('#details').waitFor()

@@ -229,7 +229,7 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     change()
   }
   const timer=setInterval(advance,1000/30).unref()
-  return {watch:broadcast,connect,status,leave,updateUser({id,name,profileColor}){
+  return {leaderChanged:broadcast,watch:broadcast,connect,status,leave,updateUser({id,name,profileColor}){
     if(!clients.has(id))return
     updateProfile(clients.get(id),name,profileColor)
     change()

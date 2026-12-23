@@ -6,7 +6,10 @@ window.createLobbyChat=({send,connected,player})=>{
   const badge=$('#chatUnread'),submit=$('#chatSend')
   const narrow=matchMedia('(max-width:719px)')
   const clock=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'})
-  let self,unread=0,lastId,frame
+  const lobbyTab=$('#chatLobby'),roomTab=$('#chatRoom'),channels=$('#chatChannels')
+  const create=(game,tab)=>({game,tab,entries:[],draft:'',unread:0,error:''})
+  const lobby=create(undefined,lobbyTab)
+  let self,frame,local,active=lobby
 
   // Keep the composer above the on-screen keyboard without resizing the games.
   function fit(){
@@ -18,15 +21,24 @@ window.createLobbyChat=({send,connected,player})=>{
   window.visualViewport?.addEventListener('resize',fit)
   window.visualViewport?.addEventListener('scroll',fit)
 
-  function count(n){
-    unread=Math.min(n,50)
+  function count(){
+    for(const c of [lobby,local]){
+      if(!c)continue
+      c.unread=Math.min(c.unread,50)
+      const n=c.tab.querySelector('b')
+      n.hidden=!c.unread
+      n.textContent=c.unread===50?'50+':String(c.unread)
+      c.tab.setAttribute('aria-pressed',String(c===active))
+    }
+    const unread=Math.min(50,lobby.unread+(local?.unread||0))
     badge.hidden=!unread
     badge.textContent=unread===50?'50+':String(unread)
     toggle.setAttribute('aria-label',unread?'Chat öffnen, ungelesen: '+badge.textContent:'Chat öffnen')
   }
   function latest(){
     log.scrollTop=log.scrollHeight
-    count(0)
+    active.unread=0
+    count()
   }
   function close(){
     panel.inert=true
@@ -52,7 +64,8 @@ window.createLobbyChat=({send,connected,player})=>{
     lockBackground()
     fit()
     toggle.setAttribute('aria-expanded','true')
-    latest()
+    if(local&&active!==local)select(local)
+    else latest()
     input.focus({preventScroll:true})
   }
   function shortcut(e){
@@ -102,7 +115,8 @@ window.createLobbyChat=({send,connected,player})=>{
     e.preventDefault()
     const text=input.value.trim()
     if(!text||!connected())return
-    send({type:'chat',text})
+    send({type:'chat',text,game:active.game})
+    active.error=''
     input.value=''
     status('')
     input.focus({preventScroll:true})
@@ -123,36 +137,68 @@ window.createLobbyChat=({send,connected,player})=>{
     row.append(avatar,tintPlayer(name,author.profileColor),stamp,body)
     log.append(row)
     if(log.childElementCount>50)log.firstElementChild.remove()
-    if(panel.inert&&!own&&lastId!==undefined&&entry.id>lastId)count(unread+1)
   }
+  function select(c){
+    active.draft=input.value
+    active=c
+    input.value=c.draft
+    const prompt=c===lobby?'Nachricht an alle':'Nachricht an den Spielraum'
+    input.placeholder=prompt+' …'
+    input.setAttribute('aria-label',prompt)
+    log.replaceChildren()
+    for(const entry of c.entries)append(entry)
+    status(c.error)
+    if(panel.inert)count()
+    else latest()
+  }
+  function channel(game,title){
+    select(lobby)
+    local=game?create(game,roomTab):null
+    channels.hidden=!local
+    roomTab.querySelector('span').textContent=title||''
+    roomTab.title=title||''
+    $('#chatTitle').textContent=local?'Chat':'Lobby-Chat'
+    count()
+  }
+  lobbyTab.onclick=()=>select(lobby)
+  roomTab.onclick=()=>{if(local)select(local)}
   function receive(m){
+    const c=m.game===undefined?lobby:local
+    if(!c||m.game!==c.game)return
     if(m.type==='chatError'){
-      if(!input.value&&m.text)input.value=m.text
-      status(m.message)
+      c.error=m.message
+      if(c===active){
+        if(!input.value&&m.text)input.value=m.text
+        status(c.error)
+      }else if(!c.draft)c.draft=m.text||''
       return
     }
     const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<32
-    if(m.type==='chatHistory'){
-      log.replaceChildren()
-      for(const entry of m.messages)append(entry)
-      lastId=m.messages.at(-1)?.id??0
-      status('')
-    }else{
-      append(m.entry)
-      lastId=m.entry.id
+    const history=m.type==='chatHistory'
+    if(history){
+      c.entries=[]
+      c.error=''
+      if(c===active){log.replaceChildren();status('')}
     }
-    if(!panel.inert&&(bottom||m.entry?.author.id===self))latest()
+    for(const entry of history?m.messages:[m.entry]){
+      c.entries.push(entry)
+      if(c.entries.length>50)c.entries.shift()
+      if((panel.inert||c!==active)&&entry.author.id!==self&&c.lastId!==undefined&&entry.id>c.lastId)c.unread++
+      if(c===active)append(entry)
+    }
+    c.lastId=c.entries.at(-1)?.id??0
+    if(c===active&&!panel.inert&&(bottom||m.entry?.author.id===self))latest()
+    else count()
   }
   function identify(me){
     toggle.hidden=!me.name
     if(self!==me.id||toggle.hidden){
       close()
-      count(0)
-      log.replaceChildren()
       input.value=''
-      lastId=undefined
+      Object.assign(lobby,create(undefined,lobbyTab),{lastId:undefined})
+      channel(null)
       self=me.id
     }
   }
-  return {identify,receive,close,room,offline:()=>status('Verbindung wird wiederhergestellt …')}
+  return {identify,receive,close,room,channel,offline:()=>status('Verbindung wird wiederhergestellt …')}
 }

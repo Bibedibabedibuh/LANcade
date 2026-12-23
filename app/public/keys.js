@@ -5,7 +5,7 @@
     down:['Nach unten','KeyS','ArrowDown'],right:['Nach rechts','KeyD','ArrowRight']
   }
   const games = {
-    kart95:{left:directions.left,right:directions.right,gas:['Gas','KeyW','ArrowUp'],brake:['Bremse','KeyS','ArrowDown'],drift:['Sprung / Drift','Space'],fire:['Gegenstand','KeyE'],back:['Nach hinten einsetzen','KeyQ'],camera:['Kamera','KeyC']},
+    kart95:{left:directions.left,right:directions.right,gas:['Gas','ShiftLeft','ArrowUp'],brake:['Bremse','KeyX','ArrowDown'],reverse:['Rückwärtsgang','KeyR'],forward:['Nach vorn zielen','KeyW'],down:['Nach hinten zielen','KeyS'],drift:['Sprung / Drift','Space'],fire:['Gegenstand','KeyE'],back:['Nach hinten einsetzen','KeyQ'],camera:['Kamera','KeyC']},
     kart95Watch:{left:directions.left,right:directions.right,camera:['Kamera','KeyC']},
     triggerfriends:{
       up:['Nach oben','KeyW'],left:['Nach links','KeyA'],down:['Nach unten','KeyS'],right:['Nach rechts','KeyD'],
@@ -90,7 +90,7 @@
     previous:['Vorheriges Feld','Pad4'],next:['Nächstes Feld','Pad5'],start:['Starten / Weiter','Pad9']
   }
   const padGames={
-    kart95:{left:padDirections.left,right:padDirections.right,gas:['Gas','Pad0','Pad7'],brake:['Bremse','Pad2','Pad6'],drift:['Sprung / Drift','Pad4','Pad5'],fire:['Gegenstand','Pad1'],back:['Nach hinten einsetzen','Pad13'],camera:['Kamera','Pad3','Pad8']},
+    kart95:{left:padDirections.left,right:padDirections.right,gas:['Gas','Pad0','Pad7'],brake:['Bremse','Pad2','Pad6'],reverse:['Rückwärtsgang','Pad10'],forward:['Nach vorn zielen','Pad12'],down:['Nach hinten zielen','Pad11'],drift:['Sprung / Drift','Pad4','Pad5'],fire:['Gegenstand','Pad1'],back:['Nach hinten einsetzen','Pad13'],camera:['Kamera','Pad3','Pad8']},
     kart95Watch:{left:padDirections.left,right:padDirections.right,camera:['Kamera','Pad3','Pad8']},
     kart95Menu:{...menuNavigation},
     triggerfriends:{...padDirections,aimL:['Nach links zielen','Pad36'],aimR:['Nach rechts zielen','Pad37'],aimU:['Nach oben zielen','Pad38'],aimD:['Nach unten zielen','Pad39'],

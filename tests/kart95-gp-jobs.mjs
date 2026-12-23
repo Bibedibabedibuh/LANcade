@@ -1,5 +1,5 @@
-// Diagnostic only. Compare free replay with a video phase correction,
-// holding a previous register, or both. None affect the live simulation.
+// Rival runs use live scheduling only. The coasting diagnostic also
+// isolates effects of retaining a previous register.
 // No cartridge positions, forces or angles are copied into the game.
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
@@ -12,15 +12,15 @@ const rivals=process.argv.includes('--rivals')
 const fields=['force','cpuStyle','cpuTarget'],buttons={B:GAS,Y:BRAKE,L:LEFT,R:RIGHT}
 const report=[]
 for(const id of rivals?['classic','horizons']:['horizons']){
- const {pack}=parsePack(fs.readFileSync('runtime/kart95-packs/'+id+'.kart95','utf8'))
+ const {pack}=parsePack(fs.readFileSync((process.env.LANCADE_KART95_PACKS||'app/kart95-packs')+'/'+id+'.kart95','utf8'))
  setExpansions([pack])
  for(const {driver,series,jobs} of read((rivals?'gp-jobs-rivals-':'gp-jobs-')+id)){
   const data=read((rivals?'gp-':'gp-coast-')+series+'-'+id)
   assert.equal(data.crc,'0x'+pack.version)
-  const {cc,initial,frames,pads,stalls}=data.runs[driver]
+  const {cc,initial,frames,pads}=data.runs[driver]
   assert.equal(jobs.length,frames.length)
-  for(const mode of rivals?['free','clock','held','both']:['free','held']){
-    const isolate=mode==='held'||mode==='both'
+  for(const mode of rivals?['free']:['free','held']){
+    const isolate=mode==='held'
     const ids=[driver,...[0,1,2,3,4,5,6,7].filter(i=>i!==driver)]
     const seats=ids.map((d,id)=>({id,driver:d,profile:driverClass[d],online:true,bot:id?1:null}))
     const r=makeRace(cupLineup(seats,'cup'),{mode:'cup',track:0,cc,mirror:false,laps:5,enabled:classicItems,driftTurbo:false})
@@ -30,8 +30,6 @@ for(const id of rivals?['classic','horizons']:['horizons']){
     let last
     for(let t=r.tick+1;t<frames.length;t++){
       const keys=t<0?(t>=data.first?GAS:0):[...pads[t]].reduce((s,k)=>s|buttons[k],0)
-      // Test-only phase probe. Never supply ROM timing to the live host.
-      if((mode==='clock'||mode==='both')&&stalls.includes(t))r.queue.delay++
       step(r,new Map([[0,{keys}]]))
       if(t<0)continue
       const f=frames[t]
@@ -62,7 +60,9 @@ for(const id of rivals?['classic','horizons']:['horizons']){
       }
       last=cpus.map(b=>fields.map(k=>b[k]??0))
     }
-    if(rivals&&(mode==='both'||mode==='free'&&driver===6)){
+    if(rivals){
+      assert.deepEqual(row.held,[])
+      assert.deepEqual(row.other,[])
       assert.equal(row.firstCpu,null)
       assert.equal(row.first,null)
       assert.equal(row.liftErrors,0)

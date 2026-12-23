@@ -117,7 +117,7 @@ test('LANcade serves game assets and keeps guest rights separate from the host',
 
   guest.send({type:'name', name:'Lou'})
   await until(() => guest.me.name === 'Lou' && guest.state.active[game])
-  await t.test('a named guest cannot administer Wi-Fi, external access, rooms or sessions', async () => {
+  await t.test('a named guest can lead a new room but cannot administer other rooms, Wi-Fi, external access or sessions', async () => {
     guest.send({type:'wifi', action:'status'})
     // Documentation address sent as a setting only. No connection is made.
     guest.send({type:'external', address:'203.0.113.8'})
@@ -134,6 +134,12 @@ test('LANcade serves game assets and keeps guest rights separate from the host',
     assert.deepEqual(guest.state.origins, [])
     assert.equal(guest.state.chosen, '')
     assert.equal(guest.state.series, null)
+    assert.equal(guest.state.homeOrigin, undefined)
+    assert.deepEqual(Object.keys(guest.state.active).sort(), [game,'motocross'].sort())
+    assert.equal(guest.state.active[game].leaderId, host.me.id)
+    assert.equal(guest.state.active.motocross.leaderId, guest.me.id)
+    guest.send({type:'close', game:'motocross'})
+    await until(() => !guest.state.active.motocross)
     assert.deepEqual(Object.keys(guest.state.active), [game])
   })
 

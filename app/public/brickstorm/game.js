@@ -14,7 +14,14 @@ import {report,stopReport} from './report.js'
 import {launch,collectLight,clearFlights} from './effects.js'
 
 const icons={Müll:'▤',Störreihen:'▲',Frost:'❄',Turbo:'»',Tausch:'⇄',Spiegel:'↔',Brocken:'▣',Mutation:'✦',Virus:'✹',Nebel:'≋',Meteoritenschauer:'☄',Stromausfall:'ϟ'}
-const party=parent.PARTY,host=party.host
+const party=parent.PARTY
+let host=party.host
+window.addEventListener('partyreadychange',()=>{
+  if(host===party.host)return
+  host=party.host
+  $('scenes').replaceChildren()
+  if(state?.phase==='waiting')menu()
+})
 const goals={last:'Last Man Standing',team:'Team Battle',score:'Score Attack'}
 const rules={classic:'Klassisch',battle:'Battle',storm:'Power-ups'}
 const teamName=['Blau','Rot'],levels=['Leicht','Mittel','Schwer']
@@ -106,7 +113,7 @@ function connect(){
     if(e.code!==4002)setTimeout(connect,900)
   }
 }
-arenaPicker(host,value=>send('set',{key:'arena',value}))
+arenaPicker(()=>host,value=>send('set',{key:'arena',value}))
 for(const c of document.querySelectorAll('.logo'))logo(c)
 for(const b of document.querySelectorAll('.help'))b.onclick=()=>{stop();$('guide').showModal()}
 $('close').onclick=()=>$('guide').close()

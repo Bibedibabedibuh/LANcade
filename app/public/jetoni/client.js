@@ -26,7 +26,7 @@ function banner(msg,ms=1400){
   bTimer=setTimeout(()=>$('banner').hidden=true,ms)
 }
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const pname=i=>S.players[i]?.name||'?',me=()=>S.players[S.me],host=()=>!S?.watch&&S?.me===0;
+const pname=i=>S.players[i]?.name||'?',me=()=>S.players[S.me],host=()=>!S?.watch&&S?.admin;
 const money=e=>pname(e.b)+' leiht sich '+e.n+' Jetonis von '+pname(e.a)+' zu '+e.k+' % Zins. Rückzahlung '+Math.ceil(e.n*(100+e.k)/100)+' Jetonis.';
 function seatColor(id){
   const player=S?.players?.find(p=>p.id===id);
@@ -228,7 +228,7 @@ function sync(d){
     lane=d.lane
     return
   }
-  if(mode==='lobby'&&(old?.mode!=='lobby'||!old?.players))showLobby();
+  if(mode==='lobby'&&(old?.mode!=='lobby'||!old?.players||old.admin!==d.admin))showLobby();
   if(!old && mode==='demo' && !d.watch && host()){
     // Enter the same ready check as every other game. Training is still
     // available explicitly in the room options, including after a reconnect.

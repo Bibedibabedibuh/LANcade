@@ -1,5 +1,11 @@
-﻿LANcade 1.26.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+﻿LANcade 1.27.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 21 Spiele mit bis zu zwölf Spielern
+
+Zweiter Spieler am selben PC
+Klicke unten in der Serverleiste auf „Gastfenster“ und melde dich dort
+mit einem anderen Namen oder Profil an. Wähle dafür LAN oder LAN + Internet.
+Ein weiterer Klick bringt das Fenster nach vorn. Die Tastatur steuert
+das aktive Fenster. Schließt du das Hauptfenster, endet die Party für alle.
 
 Mini Motocross · Alpenpass
 W oder ↑ gibt Gas, S oder ↓ bremst. Halte in der Luft A oder ← für einen
@@ -8,25 +14,30 @@ Am Handy rechts Gas geben und links drehen. Lande auf den Rädern.
 Jeder Salto bringt 100 Punkte und spart eine Sekunde. Nach einem Sturz
 geht es am Kontrollpunkt weiter. Die kürzeste Gesamtzeit gewinnt.
 
-Im Spielraum
-„So spielst du“ und „Ziel“ erklären die Runde. Über das Tastatursymbol
-oder F2 änderst du deine Tasten. In Aim Gott kannst du die Maus einstellen
-und das Fadenkreuz testen. Klapp „Spieloptionen“ auf, um zu erfahren,
-was die Sonderregeln bewirken. Bei Kickring stellt der Host hier etwa
-die Spielzeit und die Anzahl der Bälle ein. Das Zahnrad öffnet alle
-Einstellungen des Spiels.
-Mit „+ Bot“ und „− Bot“ ändert der Host die Anzahl. „Auffüllen“ besetzt
-freie Plätze. Ihr drückt einzeln „Bereit“ oder der Host wählt „Alle
-bereitstellen“. Bis zum Start kann jeder seine Zusage zurücknehmen.
-Wer neu dazukommt oder sich neu verbindet, braucht eine neue Bestätigung.
-Sind alle bereit, kann der Host mit „Runde starten“ sofort loslegen.
+Im freien Spiel kann jeder einen Raum öffnen und leiten. Pro Spiel gibt es
+einen Raum. Verschiedene Gruppen können gleichzeitig spielen. Beim Verlassen
+übernimmt der nächste anwesende Spieler die Leitung. Bei Verbindungsabbruch
+wartet LANcade fünf Sekunden. Leere Räume schließen nach einer Minute.
+Der Server-Host kann jeden Raum schließen und steuert die Party-Session.
 
-Automatischer Start
-Sobald der Host im Spielraum ist, läuft eine Minute. Nach 30 Sekunden
-erscheint ein lautloser Countdown. Wer später beitritt, sieht dieselbe
-Restzeit. Bei Ablauf werden alle Anwesenden bereitgestellt. Die Runde
-startet mit euren Einstellungen. Fehlt ein Gegner, kann ein Bot einspringen.
-Prüft bei Bedarf die Teams oder bestätigt fehlende Session-Spieler.
+Chat
+Die Sprechblase oder F3 im Spiel öffnet rechts den Chat. „Lobby“ erreicht
+alle. Im Spielraum und während der Runde öffnet sich der Chat direkt
+im Reiter des Spiels. Dort schreiben Spieler und Zuschauer des Raums. Beim Schließen des Raums wird sein Verlauf gelöscht.
+
+Im Spielraum
+Jedes Spiel öffnet direkt sein Hauptmenü mit allen Einstellungen.
+Über das Tastatursymbol oder F2 änderst du deine Tasten.
+Alle Spiele haben drei Reiter.
+„Spiel“ zeigt die Grundeinstellungen, „Regeln“ die Sonderregeln und
+„Spieler“ die Aufstellung und die Bot-Verwaltung. Je nach Spiel
+kann die Raumleitung mit „Standard“ die Regeln
+zurücksetzen oder mit „Letzte Runde“ die zuletzt genutzten laden.
+Mit „+ Bot“ und „− Bot“ ändert die Raumleitung die Anzahl. „Auffüllen“ besetzt
+freie Plätze. Direkt über „Runde starten“ drückt ihr einzeln „Bereit“
+oder die Raumleitung wählt „Alle bereitstellen“. Bis zum Start kann jeder seine Zusage zurücknehmen.
+Wer neu dazukommt oder sich neu verbindet, braucht eine neue Bestätigung.
+Sind alle bereit, kann die Raumleitung mit „Runde starten“ sofort loslegen.
 
 Super Kart ’95 · Kartrennen mit bis zu zwölf Karts
 Wähle Fahrer und Strecke. Der Host stellt Items, Mirror und 50 bis 200 cc ein.
@@ -40,9 +51,9 @@ Lass E zum Werfen los. Q legt Bananen und grüne Panzer hinter dir ab.
 Halte die Leertaste beim Einlenken und lass sie für den Turbo los.
 Blau gibt 0,5 Sekunden Schub, Orange 1,5 und Pink 2,5.
 Im freien Spiel gibt es auch Grand Prix und Zeitfahren.
-Mit Classic oder Horizons wählst du oben unter Strecke oder Cup das Paket.
+Unter Strecke oder Cup wählst du Classic, Horizons oder Super Circuit.
 Im Modus Arena gewinnt nach 90 Sekunden das Kart mit den meisten Treffern.
-Classic und Horizons sind enthalten. Wähle das Paket unter Strecke oder Cup.
+Alle drei Pakete sind enthalten.
 Strecken, Grafiken und Ton der Zusatzpakete werden mit den Gästen geteilt.
 Über „Ton“ schaltest du Musik und Effekte auf deinem Gerät um.
 
@@ -303,11 +314,10 @@ SO STARTET IHR
    Handy oder geben die angezeigte Adresse samt Port im Browser ein.
    Name und Figur auswählen. Die Gäste brauchen keine App.
 
-4. Der Host klickt auf „Spiel öffnen“, die anderen auf „Beitreten“.
-   Im Spielraum seht ihr die Regeln und das Ziel. Das Zahnrad öffnet
-   die Optionen. In Jetoni Wars gibt es dort „Training mit Bots“. Das Training
+4. Eine Person klickt auf „Spiel öffnen“, die anderen auf „Beitreten“.
+   In Jetoni Wars gibt es im Hauptmenü „Training mit Bots“. Das Training
    endet, sobald der erste Gast beitritt.
-   Der Host kann vor Ablauf der Minute starten, sobald alle bereit sind.
+   Die Raumleitung kann starten, sobald alle bereit sind.
 
 MITSPIELER EINLADEN
 
@@ -316,11 +326,13 @@ MITSPIELER EINLADEN
 • Lobby – Einzelne Spieler direkt einladen. Sie haben 30 Sekunden Zeit,
   um anzunehmen oder abzulehnen. Bei vollen oder laufenden Runden
   können Gäste ohne Platz zuschauen.
-• IP-Adresse – Den internen oder externen Link zum Spiel kopieren.
+• IP-Adresse – Wählt „Heimnetzwerk“ für Geräte am selben Router oder
+  „Party-WLAN“ für Geräte im WLAN „LANCADE join“. Der Host kann beide
+  Links einzeln kopieren. Für externe Gäste nutzt ihr den HTTPS-Link.
 • QR-Code – Führt bei LAN und LAN + Internet zur internen Adresse,
   bei Internet zum öffentlichen HTTPS-Link.
 
-Unter „Einladen“ → „Hosting-Modus“ wählt der Host den Zugang.
+Unter „Netzwerk & Hosting“ → „Hosting“ wählt der Host den Zugang.
 • LAN – Lokales Netz oder Party-WLAN. Standard bei jedem Start.
 • Internet – Nur über HTTPS. Vorher das Party-WLAN beenden.
 • LAN + Internet – Beide Zugänge gleichzeitig.
@@ -640,7 +652,7 @@ NEU IN DEN SPIELEN
 
 OHNE ROUTER
 
-Der Host kann auf „Party-WLAN starten“ klicken. Dafür braucht der PC
+Der Host kann unter „Netzwerk & Hosting“ auf „WLAN-Hotspot starten“ klicken. Dafür braucht der PC
 einen passenden Wi-Fi-Direct-Adapter. Nur bei selbst ausgelöstem Start
 die Windows-Abfrage für den mitgelieferten Helfer PartyWifi.exe bestätigen.
 

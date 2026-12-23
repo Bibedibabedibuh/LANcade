@@ -194,6 +194,5 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
     post({op:'leave',id})
   }
   function updateUser({id,name}){post({op:'profile',id,name})}
-  return {presentationDone:podium.finished,status:()=>status,watch,connect,leave,close,updateUser}
+  return {leaderChanged:()=>post({op:"leader",id:host.id}),presentationDone:podium.finished,status:()=>status,watch,connect,leave,close,updateUser}
 }
-

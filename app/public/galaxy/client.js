@@ -1,5 +1,6 @@
+import {roomMenu} from '../room-menu.js'
 import {rosterBots} from '../bot-controls.js'
-import {levels,ships,pilotColor,difficulties,modes,catchup,ai,W,sabotageTarget,levelNumber,canLaunch} from './rules.js'
+import {defaults as ruleDefaults,levels,ships,pilotColor,difficulties,modes,catchup,ai,W,sabotageTarget,levelNumber,canLaunch} from './rules.js'
 import {ceremony,bonus,statistics} from '../ceremony.js'
 import {achievements,achievementPoints,scoreAt} from './results.js'
 import {bitmap,sprite,terrain,prepareBoss} from './art.js'
@@ -136,11 +137,23 @@ function select(parent,title,choices,value,fn,disabled,description){
 }
 const list=a=>a.map((name,i)=>[i,name])
 const numbered=(n,unit)=>Array.from({length:n},(_,i)=>[i+1,(i+1)+' '+unit])
+const menu=roomMenu({
+  side:el('pilots').parentNode,game:[el('settings'),el('objective'),el('bonusPreview')],
+  rules:[el('flightRules')],players:[el('bot'),el('count').parentNode,el('pilots')],
+  footer:[el('hint')],defaults:ruleDefaults,
+  help:['Wähle einen Jäger. Jeder hat eine eigene Spezialwaffe. Sammle Extras, weiche dem Beschuss aus und besiege die Bosse.',
+    'Das Flughandbuch unter Hilfe erklärt Waffen und Wertung. Im Teammodus müssen beide Teams besetzt sein.'],
+  apply(values,now){
+    for(const key of Object.keys(ruleDefaults))if(values[key]!==now[key])send('config',{key,value:values[key]})
+  }
+})
 function hangar(){
   const {rows,host,id,settings:s}=state
   terrain(s.stage)
   prepareBoss(s.stage)
   const p=rows.find(a=>a.id===id),team=s.mode==='team'
+  el('fighterName').textContent=p?ships[p.ship].name+' · '+ships[p.ship].skill:''
+  el('fighterInfo').textContent=p?shipTips[p.ship]:''
   el('ships').replaceChildren()
   ships.forEach((a,i)=>{
     const btn=node('button','',el('ships')),c=node('canvas','',btn)
@@ -154,6 +167,7 @@ function hangar(){
     btn.onclick=()=>send('ship',{value:i})
   })
   el('settings').replaceChildren()
+  el('flightRules').replaceChildren()
   const solo=rows.length===1,tips=setupTips(s,solo)
   for(const [key,title,values] of [
     ['mode','Modus',Object.entries(modes).map(([k,a])=>[k,a[0]])],
@@ -162,7 +176,7 @@ function hangar(){
     ['respawn','Neustart nach',numbered(15,'s')],
     ['difficulty','Gegner',list(difficulties)],['catchup','Aufholhilfe',list(catchup)]
   ]){
-    const l=node('label',title,el('settings'))
+    const l=node('label',title,el(['respawn','catchup'].includes(key)?'flightRules':'settings'))
     l.dataset.tip=tips[key]
     select(l,title,values,s[key],v=>send('config',{key,value:key==='mode'?v:+v}),!host||key==='minutes'&&s.mode==='endless',tips[key])
   }
@@ -194,6 +208,7 @@ function hangar(){
   el('start').disabled=!canLaunch(rows,s.mode)
   el('hint').textContent=!p?'Alle Plätze belegt. Du schaust zu.':!host?'Warte auf den Host':
     el('start').disabled?'Besetze beide Teams mit Spielern oder Bots.':solo?'Du kannst allein starten oder weitere Piloten hinzufügen.':'Alle Piloten starten gleichzeitig.'
+  menu(host,s,rows.length+'/12',el('start').disabled?el('hint').textContent:'')
   tip(el('start'),el('start').disabled?el('hint').textContent:solo?'Starte einen Soloflug ohne Bots.':'Der Countdown startet für alle Piloten gleichzeitig.')
 }
 const podium=ceremony('Galaxy Brawl')
@@ -277,6 +292,7 @@ function update(next){
   if(changed||next.world?.attack<state?.world?.attack)targetRoll=Math.random()
   state=next
   const play=state.phase==='running'
+  el('stop').hidden=!play||!state.host
   el('stop').disabled=!play||!(state.time>0)
   if(state.phase==='lobby'||el('help').open)bonusInfo()
   el('status').hidden=true
@@ -286,7 +302,6 @@ function update(next){
     el('battle').hidden=!play
     podium.stop()
     tools.insertBefore(el('guide'),el('stop'))
-    el('stop').hidden=!play||!state.host
     el('help').close()
     reset()
     if(play){

@@ -43,42 +43,42 @@ async function run(){
   const [host,mobile,viewer]=await Promise.all([open(url),open(url,'Lena'),open(url,'Ben')])
   const card='[data-game="'+game+'"] '
   const start=host.frameLocator('#game iframe').locator('#start')
-  const count=async n=>host.locator('#readyCount').getByText(n,{exact:true}).waitFor()
+  const count=async n=>host.frameLocator('#game iframe').locator('#readyCount').getByText(n,{exact:true}).waitFor()
   await host.click(card+'.enter')
   await count('0 / 1')
   await start.waitFor()
   await host.frameLocator('#game iframe').locator('#start[inert]').waitFor()
-  await host.click('#readyToggle')
+  await host.frameLocator('#game iframe').locator('#readyToggle').click()
   await count('1 / 1')
   await viewer.tap(card+'.watch')
   await viewer.waitForSelector('#audience.watching')
-  assert(await viewer.locator('#readyStrip').isHidden())
+  assert(await viewer.frameLocator('#game iframe').locator('#readyStrip').isHidden())
   await mobile.tap(card+'.enter')
   await count('1 / 2')
-  await mobile.waitForSelector('#readyToggle[aria-pressed=false]')
+  await mobile.frameLocator('#game iframe').locator('#readyToggle[aria-pressed=false]').waitFor()
   await host.frameLocator('#game iframe').locator('#start[inert]').waitFor()
-  assert.equal(await host.textContent('#readyNames'),'Lena')
+  assert.equal(await host.frameLocator('#game iframe').locator('#readyNames').textContent(),'Lena')
   for(const [width,height] of [[320,640],[640,320]]){
     await mobile.setViewportSize({width,height})
-    assert.ok(await mobile.locator('#readyToggle').evaluate(button=>{
+    assert.ok(await mobile.frameLocator('#game iframe').locator('#readyToggle').evaluate(button=>{
       const box=button.getBoundingClientRect()
       return box.left>=0&&box.right<=innerWidth+1&&box.top>=0&&box.bottom<=innerHeight+1&&
         document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===button
     }),'touch target in view at '+width)
   }
-  await mobile.tap('#readyToggle')
+  await mobile.frameLocator('#game iframe').locator('#readyToggle').tap()
   await count('2 / 2')
-  await host.click('#readyToggle')
+  await host.frameLocator('#game iframe').locator('#readyToggle').click()
   await count('1 / 2')
-  assert.equal(await host.textContent('#readyNames'),'Host')
+  assert.equal(await host.frameLocator('#game iframe').locator('#readyNames').textContent(),'Host')
   await mobile.reload()
-  await mobile.waitForSelector('#readyToggle[aria-pressed=false]')
+  await mobile.frameLocator('#game iframe').locator('#readyToggle[aria-pressed=false]').waitFor()
   await count('0 / 2')
   await readyAll(browser)
   await count('2 / 2')
   await start.click()
   for(const p of [host,mobile,viewer]){
-    await p.locator('#readyStrip').waitFor({state:'hidden'})
+    await p.frameLocator('#game iframe').locator('#readyStrip').waitFor({state:'hidden'})
     assert(await p.locator('#game iframe').isVisible())
   }
   assert.deepEqual(errors,[])

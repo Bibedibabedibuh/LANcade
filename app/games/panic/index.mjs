@@ -265,7 +265,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     connect(ws,user){
       const player=players.find(p=>p.id===user.id)
       const handicap=player?.handicap??clients.get(user.id)?.handicap??0
-      const client={...user,host:user.id===host.id,ws,handicap}
+      const client={...user,get host(){return user.id===host.id},ws,handicap}
       if(player){player.offline=0;player.board.raising=false;player.board.cursorSeq=0}
       clients.set(user.id,client)
       if(phase==='waiting')trimBots()

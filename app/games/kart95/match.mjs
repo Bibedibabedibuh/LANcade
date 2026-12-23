@@ -1,5 +1,5 @@
 import {turnUnit} from '../../public/kart95/physics.js'
-import {classicItems} from '../../public/kart95/track.js'
+import {classicItems} from '../../public/kart95/track-core.js'
 
 // These are the items already on the track at the start of Match Race.
 // Positions and velocities are in 1/256 map pixels, before Mirror.

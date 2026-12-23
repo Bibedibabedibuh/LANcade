@@ -176,6 +176,9 @@ function row(t,k,live){
  return d
 }
 let tableKey='',infoKey=''
+window.addEventListener('partyreadychange',()=>{
+ if(host!==party.host){host=party.host;infoKey='';if(scene)receive(scene)}
+})
 function receive(s){
  if(s.id!=null){id=s.id;return}
  if(!s.teams)return

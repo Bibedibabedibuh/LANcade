@@ -12,6 +12,7 @@ let browser
  await tab.goto(url)
  await tab.click('#soloMode');await tab.click('[data-game=castle] .enter')
  const a=tab.frameLocator('iframe'),world=a.locator('#world')
+ await a.locator('#players').click()
  await a.locator('.lc-bots [data-bot-action=add]').click()
  await a.locator('#players').filter({hasText:'2/12'}).waitFor({state:'attached'})
  await readyAll(browser)

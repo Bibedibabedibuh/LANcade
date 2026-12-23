@@ -39,9 +39,11 @@ function room(t,track,mirror=false,laps=1,cc=1,trial=false){
   }
   users.forEach((_,i)=>join(i))
   const send=(i,msg)=>sockets[i].emit('message',JSON.stringify(msg))
+  assert.ok(!Object.hasOwn(state.settings,'model'))
   if(trial)send(0,{type:'option',key:'mode',value:'trial'})
   send(0,{type:'option',key:'track',value:track})
-  for(const [key,value] of Object.entries({laps,mirror,cc,enabled:1<<18}))send(0,{type:'option',key,value})
+  // These replays pin frame-exact crossing and pickup times on the original racing line.
+  for(const [key,value] of Object.entries({laps,mirror,cc,enabled:1<<18,slipstream:false}))send(0,{type:'option',key,value})
   send(0,{type:'start'})
   assert.equal(state.players.length,users.length)
   assert.equal(state.settings.track,track)
@@ -306,9 +308,9 @@ for(const track of [2,26])test('12 seats, reconnect during jump and rescue, cour
   assert.equal(r.reports.length,0)
 })
 
-// Optional full-course control. Record the normal drive once, then replay
+// SNES controls on both packs. Record the normal drive once, then replay
 // the same button edges with reversed steering, without consulting the AI.
-if(process.env.KART_GRID_SWEEP==='1')for(const base of [0,24])for(let track=base;track<base+20;track++){
+for(const base of [0,24])for(let track=base;track<base+(process.env.KART_GRID_SWEEP==='1'?20:1);track++){
   test('12-seat mirror replay '+tracks[track].key+' '+tracks[track].name,async t=>{
     const tape=[],runs=[]
     for(const mirror of [false,true])await t.test(mirror?'mirror':'normal',ctx=>{
@@ -324,7 +326,9 @@ if(process.env.KART_GRID_SWEEP==='1')for(const base of [0,24])for(let track=base
         const keys=tape[n++].map(k=>mirror?(k&~(LEFT|RIGHT))|(k&LEFT?RIGHT:0)|(k&RIGHT?LEFT:0):k)
         r.advance(3,(_,command)=>keys.forEach((k,i)=>command(i,k)))
         r.same()
+        assert.deepEqual(r.state.players.map(p=>p.rank).sort((a,b)=>a-b),[1,2,3,4,5,6,7,8,9,10,11,12])
         for(const p of r.state.players){
+          assert.ok([p.x,p.y,p.v,p.dir,p.heading].every(Number.isFinite),p.id+' at '+s.tick)
           const result=[p.finish,p.rank,p.splits,p.best]
           if(locked.has(p.id))assert.deepEqual(result,locked.get(p.id))
           if(p.finish==null)continue
@@ -343,7 +347,7 @@ if(process.env.KART_GRID_SWEEP==='1')for(const base of [0,24])for(let track=base
       const places=Array.from({length:12},()=>[])
       for(const p of r.state.players){
         const ahead=r.state.players.filter(q=>(q.finish??Infinity)<(p.finish??Infinity)||
-          (q.finish===p.finish&&q.s>p.s))
+          (q.finish===p.finish&&(q.s>p.s||q.s===p.s&&q.rank<p.rank)))
         assert.equal(p.rank,1+ahead.length)
         places[ahead.length].push(p.id)
       }
@@ -357,16 +361,18 @@ if(process.env.KART_GRID_SWEEP==='1')for(const base of [0,24])for(let track=base
 }
 
 for(const [track,mirror,cc,late,photo] of [
-  [0,false,1],[0,true,1],[24,false,1,2],[24,true,1],
-  [11,false,1,8,[10,4,3,25962.4]],
+  [0,false,1],[0,true,1],[24,false,1],[24,true,1],
+  [11,false,1],
   ...[false,true].flatMap(flip=>[
-    [26,flip,0,null,[0,4,8,25879.4]],
-    [24,flip,2,null,[4,7,5,24949.8]],
-    [26,flip,3,null,[5,6,6,21281.2,21297.8]],
-    [40,flip,2,null,[11,0,8,37333.4,37350]],
+    [26,flip,0],[24,flip,2],[26,flip,3],[40,flip,2],
+    [6,flip,3,null,[11,10,8,21580,21596.6]],
+    [0,flip,0,null,[5,3,3,19621.2]],
+    [3,flip,0,[2,9,8],[4,5,3,35192]],
+    [41,flip,2,[0,7]],
   ])
 ])test('12 drivers racing on network inputs, course '+track+' mirror '+mirror+' class '+cc,t=>{
-  const laps=mirror&&!photo?3:1,r=room(t,track,mirror,laps,cc),road=course(track,mirror,'race')
+  // Deterministic photo finishes for the staggered two-lane grid.
+  const laps=mirror&&cc===1&&!photo?3:1,r=room(t,track,mirror,laps,cc),road=course(track,mirror,'race')
   const finished=new Map()
   assert.equal(r.state.settings.mirror,mirror)
   assert.equal(r.state.settings.laps,laps)
@@ -374,7 +380,10 @@ for(const [track,mirror,cc,late,photo] of [
     const race={tick:s.tick,settings:s.settings,road}
     s.players.forEach((p,i)=>{
       if(p.finish==null){
-        const keys=botKeys({...p,bot:1},race)|(p.item?FIRE:0)
+        // With the coins from star impacts in play, a short brake on
+        // the final straight keeps the one-frame photo on both layouts.
+        const brake=track===6&&i===11&&s.tick>=1270&&s.tick<1284
+        const keys=brake?BRAKE:botKeys({...p,bot:1},race)|(p.item?FIRE:0)
         command(i,keys)
         command(i,0,0)
         command(i,0,999999,0)
@@ -382,10 +391,11 @@ for(const [track,mirror,cc,late,photo] of [
     })
   }
   r.advance(-r.start,0)
-  let rejoined=false,star=false,photoChecked=false
+  let rejoined=false,star=false,photoChecked=false,peakLoose=0
   for(let n=0;n<5500&&r.state.phase==='running';n++){
     r.advance(3,steer)
     r.same()
+    peakLoose=Math.max(peakLoose,r.state.looseCoins.length)
     const holder=r.state.players.findIndex(p=>p.star>30&&p.finish==null)
     if(holder>=0&&!star){
       r.sockets[holder].close()
@@ -395,6 +405,7 @@ for(const [track,mirror,cc,late,photo] of [
       star=true
     }
     for(const p of r.state.players){
+      assert.ok(Number.isFinite(p.dir)&&Number.isFinite(p.heading),p.id+' at '+r.state.tick)
       assert.equal(p.lap,p.splits.length)
       if(finished.has(p.id))assert.deepEqual([p.finish,p.rank,p.splits],finished.get(p.id))
       if(p.finish!=null){
@@ -438,12 +449,21 @@ for(const [track,mirror,cc,late,photo] of [
   assert.ok(rejoined)
   assert.equal(r.state.phase,'finished')
   assert.equal(r.reports.length,1)
-  // The late seat, if present, misses the 20 second grace period.
-  assert.equal(finished.size,late!=null?11:12)
+  assert.equal(finished.size,12-(late?.length||0))
+  if(track===11){
+    assert.equal(peakLoose,4)
+    assert.deepEqual(finished.get('p8').slice(0,2),[29714,10])
+  }
+  if(track===6){
+    assert.equal(peakLoose,3)
+    assert.deepEqual(finished.get('p9').slice(0,2),[20567.4,6])
+  }
   if(late!=null){
     assert.equal(r.state.tick,r.state.end)
-    assert.equal(r.state.players[late].finish,null)
-    assert.equal(r.state.players[late].rank,12)
+    for(const seat of late){
+      assert.equal(r.state.players[seat].finish,null)
+      assert.ok(r.state.players[seat].rank>finished.size)
+    }
     assert.equal(r.state.end,Math.round(Math.min(...Array.from(finished.values(),row=>row[0]))/16.6)+1200)
   }
   const sorted=r.state.players.slice().sort((a,b)=>(a.finish??Infinity)-(b.finish??Infinity)||b.s-a.s)

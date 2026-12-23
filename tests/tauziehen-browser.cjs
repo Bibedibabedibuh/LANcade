@@ -32,7 +32,7 @@ async function player(url,name){
     await page.waitForSelector('#who',{state:'hidden'})
   }
   await page.click('[data-game=tauziehen] .enter')
-  await page.waitForSelector('#readyToggle')
+  await page.frameLocator('#game iframe').locator('#readyToggle').waitFor()
   await page.waitForSelector('#roomLoad',{state:'hidden'})
   return page
 }
@@ -42,11 +42,12 @@ async function rematch(host,h){
   if(await h.isVisible('#finishReport'))await h.click('#finishReport')
   await h.waitForSelector('#again:visible',{timeout:20000})
   await h.click('#again')
-  await host.waitForSelector('#readyToggle[aria-pressed=false]')
+  await host.frameLocator('#game iframe').locator('#readyToggle[aria-pressed=false]').waitFor()
   await h.waitForSelector('#start:disabled')
 }
 async function solo(host){
   const h=host.frames()[1],viewport=host.viewportSize()
+  await h.locator('.room-tab').nth(2).click()
   await h.waitForSelector('[data-bot-action=add]:enabled')
   assert(await h.isDisabled('#start'))
   await host.setViewportSize({width:390,height:844})
@@ -60,20 +61,19 @@ async function solo(host){
   }
   assert(await h.isDisabled('[data-bot-action=remove]'))
   await host.setViewportSize(viewport)
-  await host.click('#roomOptions[aria-pressed=false]')
   await h.click('[data-bot-action=add]')
   await h.waitForSelector('.seat:not(.me) small')
   assert.equal(await h.textContent('.seat:not(.me) small'),'BOT')
   assert(await h.isHidden('#bot'))
   assert(await h.isDisabled('#start'))
   await readyAll(host)
-  assert.equal(await host.textContent('#readyCount'),'1 / 1')
+  assert.equal(await host.frameLocator('#game iframe').locator('#readyCount').textContent(),'1 / 1')
   // The host can be ready alone, but the banner must still say a rival is missing.
   await h.click('[data-bot-action=remove]')
   await h.waitForSelector('#start:disabled')
-  await host.locator('#readyHint').filter({hasText:'Bot'}).waitFor()
+  await host.frameLocator('#game iframe').locator('#readyHint').filter({hasText:'Bot'}).waitFor()
   await h.click('[data-bot-action=add]')
-  await host.locator('#readyHint').filter({hasText:'Du kannst starten'}).waitFor()
+  await host.frameLocator('#game iframe').locator('#readyHint').filter({hasText:'Du kannst starten'}).waitFor()
   await h.click('#start')
   await h.waitForSelector('#pull:enabled')
   // Let the opponent win on its own. The old balancing bot would wait forever.
@@ -81,7 +81,7 @@ async function solo(host){
   assert.equal(await h.textContent('#hits'),'0')
   assert.deepEqual((await h.locator('#scoreLeft,#scoreRight').allTextContents()).map(Number).sort((a,b)=>a-b),[0,18])
   await rematch(host,h)
-  await host.click('#roomOptions[aria-pressed=false]')
+  await h.locator('.room-tab').nth(2).click()
   await h.click('[data-bot-action=remove]')
   await h.waitForSelector('.seat.empty')
   assert(await h.isDisabled('#start'))
@@ -94,12 +94,13 @@ async function run(){
   await solo(host)
   const [phone,third]=await Promise.all([player(url,'Blau'),player(url,'Lena')])
   const h=host.frames()[1],m=phone.frames()[1]
+  await m.locator('.room-tab').nth(2).click()
   await h.waitForSelector('#bot:visible')
   assert(await m.isHidden('#botControls'))
   assert.equal(await h.locator('.seat').count(),4)
   assert.equal(await m.locator('.seat.me strong').textContent(),'Blau')
-  assert.equal(await phone.textContent('#readyToggle'),'Ready')
-  assert.equal(await host.textContent('#readyToggle'),'Bereit')
+  assert.equal(await phone.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Ready')
+  assert.equal(await host.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Bereit')
   assert.equal(await h.locator('#start').isEnabled(),false)
   for(const page of [phone,host])assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await h.click('#bindings')
@@ -131,7 +132,7 @@ async function run(){
   await h.waitForSelector('#results:visible')
   assert(+await h.textContent('#hits')>=18)
   await rematch(host,h)
-  assert.equal(await host.textContent('#readyCount'),'0 / 3')
+  assert.equal(await host.frameLocator('#game iframe').locator('#readyCount').textContent(),'0 / 3')
   assert.deepEqual(errors.slice(0,3),[])
   console.log('PASS Tauziehen, English phone, German host, bot, tap, remap, key repeat, win, rematch')
 }

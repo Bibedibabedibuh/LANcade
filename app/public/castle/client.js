@@ -1,12 +1,12 @@
+import {roomMenu} from '../room-menu.js'
 import {bosses,traits,rescue,prizes,legacies,choices as heroChoices,milestones,available,slotLevels,capacity,freeSlot} from './advancement.js'
 import {previewStrip} from './forecast.js'
 import {rosterBots} from '../bot-controls.js'
 import {reinforcements,bossName} from './reinforcements.js'
-import {canTarget,settings,botLevels,heroes,heroColor,mana,attributes,aimed,buildings,tech,upgradeLock,mineIncome,unlocked,upgrade,goods,curses,nextXP,enemyLabel,waveLeader,distance,blocked,equipment,equipped,inventoryItem,relicStart,activeSkills,passives,hotkeys,maxLevel,talentLock,spellCapacity,spellSource,raidBoss,finalWave,counters,waveFor,bossPath,roles,mapTitle} from './rules.js'
+import {defaults,canTarget,settings,botLevels,heroes,heroColor,mana,attributes,aimed,buildings,tech,upgradeLock,mineIncome,unlocked,upgrade,goods,curses,nextXP,enemyLabel,waveLeader,distance,blocked,equipment,equipped,inventoryItem,relicStart,activeSkills,passives,hotkeys,maxLevel,talentLock,spellCapacity,spellSource,raidBoss,finalWave,counters,waveFor,bossPath,roles,mapTitle} from './rules.js'
 import {inside,waveTicks,upgradeSeconds,upgradeBenefits,skillValue,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen,aura,supportPower,researchSeconds} from './rules.js'
 import {Field,heroName,preview,ready} from './field.js'
 import {art,playerTile,setPortraitTheme} from './art.js'
-import {initGallery} from './gallery.js'
 import {maxPitch} from './perspective.js'
 import {entries,choices,assignments,heroFaces,goodsSymbol} from './symbol-catalog.js'
 import {mountEditor} from './symbol-editor.js'
@@ -27,7 +27,7 @@ import {groundHeight} from './enfos.js'
 const $=s=>document.getElementById(s)
 const bindings=parent.PARTY?.keys
 const keyName=code=>(bindings?.label('castle',code)||code.replace(/^Key|^Digit/,'')).split(' / ')[0].replaceAll('&','&amp;').replaceAll('<','&lt;')
-let ws,room,state,h,t,field,tab=0,mode,selected,panel='',toastTimer,drag=false
+let ws,room,state,h,t,field,mode,selected,panel='',toastTimer,drag=false
 let sound,audio,muted=false
 const play=id=>audio?.play(id)
 let music,phase='setup'
@@ -200,8 +200,18 @@ function lineupSlot(a){
   <select aria-label="Held" data-hero="${a.id}" ${a.id===id||a.bot&&host?'':'disabled'}>${opts(heroes.map(v=>v[0]),a.k)}</select>
   ${level}${team}${host&&a.bot?button('remove '+a.id,'×','Bot entfernen'):''}</div>`
 }
+const menu=roomMenu({
+ side:document.querySelector('#hall .options'),
+ game:[$('settings')],rules:[$('advancedSettings')],players:[$('add'),$('lineup')],
+ defaults,
+ help:['Wähle einen Helden und baue Türme entlang der Wege. Nutze Gold für den Ausbau und Erfahrung für neue Fähigkeiten.',
+ 'Im Koop gewinnt ihr gemeinsam. Im Wettkampf zählt die letzte Burg oder die gewählte Endwertung. Teams legst du unter Spieler fest.'],
+ apply(values,now){
+  for(const key of Object.keys(defaults))if(values[key]!==now[key]||key==='land'&&values.layout!==now.layout)send('set',{key,value:values[key]})
+ }
+})
+const basic=new Set(['mode','layout','land','difficulty','waves','wait'])
 function setup(){
- if(document.body.classList.contains('lc-compact'))tab=0
  if(!room)return
  const {config:c,seats,host,id}=room, me=seats.find(s=>s.id===id)
  if(!me){$('start').disabled=true;$('add').hidden=true;return}
@@ -220,26 +230,23 @@ function setup(){
  html('identity','<div class="spread"><h3>'+name+' · '+role+'</h3><span>'+hp+' Leben · '+dmg+' Angriff</span></div><div class="spells">'+activeSkills.map(i=>'<span data-tip="'+tips[i]+'">'+icon(k,i)+'<em>'+hotkeys[i]+'</em> '+skills[i]+'</span>').join('')+'</div><div style="margin-top:.55em"><small>Passiv · '+passives.map(i=>'<span data-tip="'+tips[i]+'">'+icon(k,i)+skills[i]+'</span>').join(' &nbsp; / &nbsp; ')+'</small></div>')
  html('guide','<h3>Dein Auftrag</h3><p>'+['Schützt eure gemeinsame Burg vor allen Wellen.','Verteidige deine Burg länger als deine Rivalen.','Verteidigt eure Burg und schwächt andere Teams mit Flüchen.'][c.mode]+'</p><small>Held per Klick, Auswahlrechteck oder F1 wählen. Hero Respawn nach 30 s plus Heldenstufe. Fähigkeiten ab Stufe 2, 4, 6, 9, 12 und 15. Nach Welle 1 das Schloss ausbauen.</small>')
  for(const [i,choice] of [...$('roster').children].entries())choice.setAttribute('aria-pressed',String(i===k))
- $('players').setAttribute('aria-pressed',String(!!tab))
- $('rules').setAttribute('aria-pressed',String(!tab))
- $('players').textContent='Aufstellung · '+seats.length+'/12'
- $('players').classList.toggle('on',!!tab);$('rules').classList.toggle('on',!tab)
  rosterBots($('add'),{host,players:seats,isBot:p=>p.bot,
-   remove:id=>send('remove',{id}),fill:()=>{tab=1;send('bot',{fill:true})}})
- $('start').disabled=!host;$('start').textContent=host?'Runde starten':'Warte auf den Host'
- if(!tab){
-  html('settings','<div class="grid"><button id="enlarge" aria-label="'+mapTitle(c.layout)+' vergrößern" data-tip="Karte vergrößern"><canvas id="preview" width="480" height="288"></canvas></button>'+Object.entries(settings).map(battlefieldSetting).join('')+'</div>')
-  preview($('preview'),c)
-  $('enlarge').onclick=()=>{
-   $('tool').hidden=true
-   showMap(c)
-   $('mapPreview').showModal()
-  }
-  if($('mapPreview').open)showMap(c)
- }else{
-  html('settings','<div class="slots">'+seats.map(lineupSlot).join('')+'</div><p style="margin-top:.8em"><small>'+['Alle Helden verteidigen dieselbe Burg.','Jeder verteidigt eine eigene Burg.','Der Host teilt die Teams ein. Jedes Team hat eine Burg.'][c.mode]+'</small></p>')
-  $('settings').querySelectorAll('.slot > b').forEach((el,i)=>parent.PARTY.portrait(el,seats[i].id))
+   remove:id=>send('remove',{id}),fill:()=>send('bot',{fill:true})})
+ const needsTeam=c.mode&&new Set(seats.map(p=>c.mode===1?p.slot:p.team)).size<2
+ menu(host,c,seats.length+'/12',needsTeam?(seats.length<2?'Füge unter „Spieler“ einen Bot hinzu oder wähle eine gemeinsame Burg.':'Teile die Spieler auf zwei Teams auf.'):'')
+ $('start').disabled=!host||!!needsTeam
+ const fields=Object.entries(settings)
+ html('advancedSettings','<div class="grid">'+fields.filter(([k])=>!basic.has(k)).map(battlefieldSetting).join('')+'</div>')
+ html('settings','<div class="grid"><button id="enlarge" aria-haspopup="dialog" aria-label="'+mapTitle(c.layout)+' vergrößern" data-tip="Karte vergrößern"><canvas id="preview" width="416" height="896"></canvas></button>'+fields.filter(([k])=>basic.has(k)).map(battlefieldSetting).join('')+'</div>')
+ preview($('preview'),c)
+ $('enlarge').onclick=()=>{
+  $('tool').hidden=true
+  showMap(c)
+  $('mapPreview').showModal()
  }
+ if($('mapPreview').open)showMap(c)
+ html('lineup','<div class="slots">'+seats.map(lineupSlot).join('')+'</div><p style="margin-top:.8em"><small>'+['Alle Helden verteidigen dieselbe Burg.','Jeder verteidigt eine eigene Burg.','Der Host teilt die Teams ein. Jedes Team hat eine Burg.'][c.mode]+'</small></p>')
+ $('lineup').querySelectorAll('.slot > b').forEach((el,i)=>parent.PARTY.portrait(el,seats[i].id))
 }
 function showMap(c){
  const map=mapFor(c.layout,c.land),large=$('largeMap'),scale=Math.min(1100/map.W,920/map.H)
@@ -247,15 +254,11 @@ function showMap(c){
  large.width=Math.round(map.W*scale);large.height=Math.round(map.H*scale)
  preview(large,c)
 }
-const refreshGallery=initGallery($)
 const editor=$('symbolEditor')
 $('editSymbols').onclick=()=>{
  if(!$('symbolHost').shadowRoot){
   const root=$('symbolHost').attachShadow({mode:'open'})
-  mountEditor(root,entries,choices,assignments,()=>{
-   refreshGallery()
-   setup()
-  },()=>editor.close())
+  mountEditor(root,entries,choices,assignments,setup,()=>editor.close())
   const css=document.createElement('link')
   css.rel='stylesheet'
   css.href=new URL('./symbol-editor.css',import.meta.url)
@@ -267,11 +270,9 @@ editor.onclose=()=>{
  for(const dialog of $('symbolHost').shadowRoot?.querySelectorAll('dialog[open]')??[])dialog.close()
 }
 $('closeMap').onclick=()=>$('mapPreview').close()
-$('rules').onclick=()=>{tab=0;setup()}
-$('players').onclick=()=>{tab=1;setup()}
-$('add').onclick=()=>{tab=1;send('bot')}
+$('add').onclick=()=>send('bot')
 $('start').onclick=()=>send('start')
-$('settings').onchange=e=>{
+$('settings').onchange=$('advancedSettings').onchange=$('lineup').onchange=e=>{
  const {key,hero,team,bot}=e.target.dataset,v=+e.target.value
  if(bot)send('botLevel',{id:bot,level:v})
  if(key)send('set',{key,value:v})

@@ -68,7 +68,21 @@ label{color:#e0cba6;font-size:.9em}
 label select{display:block;width:100%;margin-top:.18em;font-size:1.1em}
 #settings .helpMark{display:inline-grid;place-items:center;width:1.1em;height:1.1em;border:1px solid currentColor;border-radius:50%;font-size:.86em;font-weight:700;color:var(--gold);cursor:help}
 #settings label select:disabled{pointer-events:none}
-#settings .grid #enlarge{width:100%;height:100%;min-height:0;grid-row:1/3;border:1px solid var(--lc-edge);border-radius:var(--lc-control);align-self:center;cursor:zoom-in;padding:0;position:relative;overflow:hidden}
+#setup.room-menu #settings .grid{grid-template-columns:minmax(0,1fr) min(48%,246px);grid-template-rows:repeat(6,auto);align-items:center}
+@media(min-width:1101px) and (min-height:580px){
+ #setup.room-menu #room-page-0{min-height:100%}
+ #setup.room-menu #settings{display:flex;flex-direction:column}
+ #setup.room-menu #settings .grid{flex:1;max-height:530px}
+}
+#setup #settings .grid label{grid-column:1}
+#setup #settings .grid #enlarge{
+ grid-area:1/2/7/3;justify-self:center;align-self:stretch;width:100%;min-height:0;
+ border:1px solid var(--lc-edge);border-radius:var(--lc-control);cursor:zoom-in;
+ padding:0;position:relative;overflow:hidden;background:#0b1425
+}
+#settings #preview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#enlarge:after{content:"";position:absolute;right:6px;bottom:6px;width:26px;height:26px;border-radius:6px;
+ background:#071122d9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e2fff7' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15l6 6M7 10h6M10 7v6'/%3E%3C/svg%3E") center/18px no-repeat}
 #enlarge:hover,#enlarge:focus-visible{outline:2px solid var(--lc-mint)}
 #mapPreview{padding:1em;background:var(--lc-panel);color:var(--lc-ink);border:1px solid var(--lc-edge);border-radius:var(--lc-radius);box-shadow:var(--lc-shadow)}
 #mapPreview::backdrop{background:#05040bd9}
@@ -86,20 +100,6 @@ label select{display:block;width:100%;margin-top:.18em;font-size:1.1em}
 #decision #showReport{color:#061c22;background:var(--lc-mint)}
 #decision button:hover,#decision button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #mapPreview .spread{gap:1em;margin-bottom:.6em}
-#gallery{width:min(440px,81vw);margin:auto}
-#spriteChoice{width:100%;background:#172337;color:var(--lc-ink);border:1px solid var(--lc-edge)}
-#spriteStage{display:grid;place-items:center;margin:.8em 0;background:repeating-conic-gradient(#101b2c 0 25%,#142035 0 50%) 0 0/24px 24px;border:1px solid var(--lc-edge);border-radius:8px}
-#spriteFrame{max-height:49vh;max-width:100%;image-rendering:pixelated}
-#spriteStage:has(#symbolCaption:not([hidden])){display:flex;padding:10px;gap:1em}
-#symbolCaption{font-weight:700;color:var(--lc-mint);overflow-wrap:anywhere}
-#symbolCaption small{display:block;color:var(--lc-ink);margin-top:.45em;line-height:1.35}
-#symbolGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:.75em}
-#symbolGrid button{display:grid;justify-items:center;gap:4px;padding:6px 0 4px;background:#172337;border:1px solid var(--lc-edge);border-radius:6px;color:var(--lc-muted);font:600 12px var(--lc-body)}
-#symbolGrid button:is(:hover,:focus-visible,[aria-pressed=true]){color:var(--lc-mint);border-color:currentColor;background:#13383b}
-#symbolGrid .libraryIcon{display:block;width:min(46px,100%);box-shadow:0 0 0 1px #0a101d}
-.frameControls{display:flex;align-items:center;gap:.7em}
-#spriteIndex{flex:1;min-width:0;accent-color:#58ffda}
-#spriteCount{min-width:6em;text-align:center;font-variant-numeric:tabular-nums}
 #largeMap{display:block;max-height:72vh;max-width:83vw;height:auto;width:auto;margin:auto}
 .slot{padding:.35em 0;border-bottom:1px solid #ffffff15}
 .slot b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:12em}
@@ -157,7 +157,6 @@ canvas{display:block}
 #mini{width:100%;height:100%;cursor:pointer;touch-action:none}
 #hud #mapBox.tall{position:absolute;left:10px;bottom:calc(100% + 10px);width:auto;height:min(46vh,390px);aspect-ratio:auto}
 #mapBox.tall #mini{width:auto;height:100%}
-#settings .grid #preview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#101828}
 #hud .recall{display:flex;align-items:center;justify-content:center;gap:.55em;max-height:100%}
 #hud .recall .face{width:min(5vw,7.5vh);flex:none}
 #hud[data-selection=none] #actions{text-align:center}
@@ -347,7 +346,7 @@ body.lc-pre :is(#tool,#toast){background:var(--lc-panel);color:var(--lc-ink);bor
 #tool{white-space:pre-line;text-align:left;left:0;transform:none;max-width:310px;font-size:14px;z-index:6;line-height:1.55}
 #hint:empty,#notice:empty{display:none}
 
-@media(max-height:750px){#hall{width:min(94vw,158vh)}header{min-height:68px}#roster{max-width:44vh}.options{gap:.5em}.grid{gap:.42em}#settings canvas{height:9vh}.frame{padding:1em}#hud>div{gap:.23em}#hud button{padding:.26em .15em}#guide{display:none}}
+@media(max-height:750px){#hall{width:min(94vw,158vh)}header{min-height:68px}#roster{max-width:44vh}.options{gap:.5em}.grid{gap:.42em}.frame{padding:1em}#hud>div{gap:.23em}#hud button{padding:.26em .15em}#guide{display:none}}
 @media(max-width:980px){#top{gap:.5em}#hud #mapBox{width:18%}#hud .face{display:none}#hud #bag{width:23%}#hud #status{width:23%}#hall{width:96vw;gap:.6em}}
 
 #roster button .face{height:100%}

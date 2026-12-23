@@ -34,7 +34,7 @@ async function join(url,mobile=false){
     await page.waitForSelector('#who',{state:'hidden'})
   }
   await page.click('[data-game=motocross] .enter')
-  await page.waitForSelector('#readyToggle')
+  await page.frameLocator('#game iframe').locator('#readyToggle').waitFor()
   await page.waitForSelector('#roomLoad',{state:'hidden'})
   return page
 }
@@ -42,11 +42,11 @@ async function run(){
   const url=await address
   const host=await join(url),phone=await join(url,true)
   const h=host.frames()[1],m=phone.frames()[1]
-  await Promise.all([host,phone].map(page=>page.click('#roomOptions[aria-pressed=false]')))
+  for(const frame of [h,m])await frame.locator('.room-tab').nth(2).click()
   await h.locator('#count').filter({hasText:'2 / 12'}).waitFor()
   assert(await h.isDisabled('#start'))
   assert(await m.isHidden('#bots'))
-  assert.equal(await phone.textContent('#readyToggle'),'Ready')
+  assert.equal(await phone.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Ready')
   await h.selectOption('#level','2')
   await h.click('[data-bot-action=add]')
   await h.locator('#count').filter({hasText:'3 / 12'}).waitFor()
@@ -58,7 +58,7 @@ async function run(){
   await host.keyboard.press('Escape')
   await h.locator('#controls kbd').filter({hasText:'V'}).waitFor()
   await readyAll(host,phone)
-  assert.equal(await host.textContent('#readyCount'),'2 / 2')
+  assert.equal(await host.frameLocator('#game iframe').locator('#readyCount').textContent(),'2 / 2')
   await h.click('#start')
   await h.waitForSelector('#play:visible')
   await m.waitForSelector('#touch:visible')
@@ -107,10 +107,10 @@ async function run(){
   }
   await h.click('#statistics button')
   await h.click('#again')
-  await host.waitForSelector('#readyToggle[aria-pressed=false]')
-  await phone.waitForSelector('#readyToggle[aria-pressed=false]')
+  await host.frameLocator('#game iframe').locator('#readyToggle[aria-pressed=false]').waitFor()
+  await phone.frameLocator('#game iframe').locator('#readyToggle[aria-pressed=false]').waitFor()
   await h.waitForSelector('#start:disabled')
-  await phone.click('#roomOptions[aria-pressed=false]')
+  await m.locator('.room-tab').nth(2).click()
   await m.waitForSelector('#roster:visible')
   assert.equal(await h.locator('#roster .seat').count(),3)
   assert.deepEqual(errors.slice(0,3),[])

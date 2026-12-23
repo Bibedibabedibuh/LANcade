@@ -10,9 +10,11 @@ module.exports=async function readyAll(...targets){
   while(Date.now()<end){
     const active=[]
     for(const page of pages){
-      const toggle=page.locator('#readyStrip:visible #readyToggle:visible')
+      const frame=page.frameLocator('#game iframe')
+      const scope=await page.locator('#readyStrip').isVisible()?page:frame
+      const toggle=scope.locator('#readyStrip:visible #readyToggle:visible')
       if(!await toggle.isVisible())continue
-      active.push(page)
+      active.push(scope)
       if(await toggle.getAttribute('aria-pressed')==='true'||clicked.has(page))continue
       await toggle.click()
       clicked.add(page)
@@ -23,7 +25,7 @@ module.exports=async function readyAll(...targets){
     ))).every(Boolean))return
     await sleep(50)
   }
-  const state=await Promise.all(pages.map(page=>page.locator('#readyStrip').allTextContents()))
+  const state=await Promise.all(pages.map(page=>page.evaluate(()=>document.querySelector('#readyStrip')?.textContent||document.querySelector('#game iframe')?.contentDocument?.querySelector('#readyStrip')?.textContent)))
   throw Error('Ready check did not complete: '+JSON.stringify(state))
 }
 

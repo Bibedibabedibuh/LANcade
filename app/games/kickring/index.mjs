@@ -36,7 +36,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     peer.portraitKey=user.portraitKey
     return peer
   }
-  register(host) // Host always has ID 0, including before the first browser opens.
+  register(host)
 
   function fillSeats() {
     if (match) return
@@ -44,9 +44,9 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     // receive seats in their original arrival order when the host reopens setup.
     const active = [...seats.values()].sort((a,b) => a.k - b.k)
     active.forEach((seat,k) => { seat.k = k })
-    for (const { id, name, ws } of peers.values()) {
+    for (const { id, name, ws, uid } of peers.values()) {
       if (seats.size >= MAX_TEAMS) break
-      if (!seats.has(id) && (id === 0 || ws)) {
+      if (!seats.has(id) && (uid === host.id || ws)) {
         seats.set(id, { id, name, k: seats.size })
       }
     }
@@ -138,14 +138,14 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
   const axis = x => Number.isFinite(x) ? clamp(x,-1,1) : 0
   function handle(peer,m) {
     const { id } = peer, seat = seats.get(id)
-    if(match?.ended)podium.handle(m,id===0,!!seat)
+    if(match?.ended)podium.handle(m,peer.uid===host.id,!!seat)
     if (session && match && (match.ended || m.type === 'lobby')) return
     if (m.type === 'join' && match) return
     if (!seat) return
     // Apply each tap to the current roster, even if several arrive per frame.
     // The engine plays every empty team, so keep two teams and every human.
     if (m.type === 'bot') {
-      if (id !== 0 || match) return
+      if (peer.uid !== host.id || match) return
       if (m.action === 'add' && num < MAX_TEAMS) num++
       else if (m.action === 'remove' && num > Math.max(2,seats.size)) num--
       else if (m.action === 'fill' && num < MAX_TEAMS) num = MAX_TEAMS
@@ -164,12 +164,12 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
       peer.inputAt = performance.now()
       return
     }
-    if (id !== 0 && ![undefined,'join'].includes(m.type)) return
+    if (peer.uid !== host.id && ![undefined,'join'].includes(m.type)) return
     if (!match) {
       if (!peer.linked && typeof m.name === 'string') {
         seat.name = peer.name = m.name.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,14) || 'Spieler '+(seat.k+1)
       }
-      if (id === 0) {
+      if (peer.uid === host.id) {
         if (Number.isInteger(m.num)) num = clamp(m.num,Math.max(2,seats.size),MAX_TEAMS)
         if ([60,120,180,300].includes(m.sec)) sec = m.sec
         if ([0,1,2].includes(m.size)) size = m.size
@@ -178,7 +178,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
         if (TACKLE_STUN_MS.includes(m.stunMs)) stunMs = m.stunMs
       }
     }
-    if (id === 0) {
+    if (peer.uid === host.id) {
       if (m.type === 'lobby') {
         stop()
         onAbort?.()
@@ -214,7 +214,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
   function remove(peer) {
     clearTimeout(peer.timer)
     delete inputs[peer.id]
-    if (peer.id === 0) return
+    if (peer.uid === host.id) return
     peers.delete(peer.uid)
     if (seats.delete(peer.id)) {
       if (match) {
@@ -225,7 +225,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
   }
   function expire(peer) {
     // Never reassign a disconnected player's team during a live match.
-    if (peer.id === 0 || peer.ws || peer.timer) return
+    if (peer.uid === host.id || peer.ws || peer.timer) return
     if (!seats.has(peer.id)) return remove(peer)
     if (match && !match.ended) return
     peer.timer = setTimeout(() => {

@@ -37,10 +37,20 @@ async function run(){
     await require('./ready-all.cjs')(host)
     const frame=host.frames()[1]
     await frame.waitForSelector('.lc-pre .lc-identity')
-    await frame.waitForSelector('.lc-compact .lc-bots:not([hidden])')
-    assert.equal(await frame.locator('.lc-guide p:visible').count(),2)
-    assert.equal(await frame.locator('.lc-lineup .lc-seat[data-ready=true]').count(),1)
-    assert.equal(await frame.locator('.lc-config select:visible').count(),0)
+    await frame.waitForSelector('.lc-config #room-page-2 .lc-bots:not([hidden])',{state:'attached'})
+    const tabs=frame.locator('.lc-config .room-tab')
+    assert.equal(await tabs.count(),3,id)
+    for(const index of [1,2,0]){
+      await tabs.nth(index).click()
+      const page=frame.locator('#room-page-'+index)
+      assert(await page.isVisible(),id+' tab '+index)
+      assert((await page.innerText()).trim(),id+' empty tab '+index)
+      assert.equal(await frame.locator('.lc-bots').isVisible(),index===2,id+' bot controls on tab '+index)
+      assert(await frame.locator('.lc-config .lc-start').isVisible(),id+' start on tab '+index)
+    }
+    assert.equal(await frame.locator('.lc-guide,.lc-lineup,.lc-options,.lc-compact').count(),0,id)
+    assert.equal(await host.locator('#roomOptions,#autoTimer').count(),0,id)
+    if(id==='castle')assert.equal(await frame.locator('#settings select,#advancedSettings select').count(),15)
     await frame.evaluate(async()=>{
       await document.fonts.ready
       await document.querySelector('.lc-wall img').decode()
@@ -60,22 +70,19 @@ async function run(){
         if(b.left<0||b.right>innerWidth+1||b.top<0||b.bottom>innerHeight+1)failures.push('panel bounds')
         const start=find('.lc-config .lc-start:not([hidden])')
         if(!start)return [...failures,'start missing']
-        if(start.getBoundingClientRect().top<find('.lc-bots').getBoundingClientRect().bottom-1)failures.push('start before bots')
+        if(find('.lc-bots').getClientRects().length)failures.push('bot controls visible outside Players')
         if(id==='aimgott'&&innerWidth===1366&&start.getBoundingClientRect().bottom>b.bottom+1)failures.push('mode selection displaced start')
         start.scrollIntoView({block:'center',behavior:'instant'})
         const r=start.getBoundingClientRect()
         const target=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)
         if(!r.width||r.y<b.top-1||r.bottom>b.bottom+1||!start.contains(target))failures.push('start obstructed by '+(target?.id||target?.className))
-        if(find('.lc-guide').scrollWidth>find('.lc-guide').clientWidth+1)failures.push('instructions overflow')
         if(parent.document.querySelector('#stage nav').scrollWidth>parent.innerWidth+1)failures.push('navigation overflow')
         box.scrollTop=0
         return failures
       },id)
       if(issues.length)errors.push([id,width,issues])
       if(id==='kickring'&&width<=1100){
-        await host.click('#roomOptions')
         if(await frame.evaluate(()=>document.querySelector('#fieldOptions').getBoundingClientRect().bottom>document.querySelector('#lobby').getBoundingClientRect().top+1))errors.push([id,width,'arena overlap'])
-        await host.click('#roomOptions')
       }
     }
     await host.setViewportSize({width:1366,height:768})

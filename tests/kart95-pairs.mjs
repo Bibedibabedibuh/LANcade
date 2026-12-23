@@ -7,15 +7,19 @@ import {png} from '../build/kart95-import.mjs'
 import {parsePack} from '../app/games/kart95/packs.mjs'
 import {setExpansions,clockText,displayTime,tracks,drivers,driverClass,FIRE,BACK,GAS,BRAKE,LEFT,RIGHT,DRIFT,classicItems,items} from '../app/public/kart95/track.js'
 import {alignTrialStart} from './kart95-trial-start.mjs'
-import {makeRace,step,cupLineup} from '../app/games/kart95/race.mjs'
+import * as lan from '../app/games/kart95/race.mjs'
+import * as native from '../app/games/kart95/simulation.mjs'
+const core=process.argv.includes('--core')
+const {step,cupLineup}=core?native:lan
+const makeRace=core?native.createRace:lan.makeRace
 import {rescueSprites} from '../app/public/kart95/rescue.js'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
 const folder='out/kart95-snes/pairs/'
 const input={A:FIRE,Q:BACK,U:0,D:0,B:GAS,Y:BRAKE,L:LEFT,R:RIGHT,r:DRIFT}
-const html=['<!doctype html><html lang="de"><meta charset="utf-8"><title>Super Kart ’95 · Bildvergleich</title>',
+const html=['<!doctype html><html lang="de"><meta charset="utf-8"><title>Super Kart â€™95 Â· Bildvergleich</title>',
   '<style>body{margin:2em auto;max-width:1180px;padding:0 20px;background:#0b1120;color:#e8f4ff;font:16px/1.5 system-ui}a{color:#7edaff;margin-right:2em}h2{margin-top:3em}img{width:100%;image-rendering:pixelated}figure{margin:1em 0 2em}</style>',
-  '<h1>Super Kart ’95 · Bildvergleich</h1><p>Links ist das obere SNES-Fahrfenster zu sehen. Rechts steht die neue Standardansicht ohne Browser-HUD. Beide Bilder zeigen denselben Eingabeschritt im Zeitfahren, im Zweierduell oder beim Grand Prix. Bei den Itemfeldern steht das aktuelle Roulette-Symbol über der Fahransicht.</p><nav>']
+  '<h1>Super Kart â€™95 Â· Bildvergleich</h1><p>Links ist das obere SNES-Fahrfenster zu sehen. Rechts steht die neue Standardansicht ohne Browser-HUD. Beide Bilder zeigen denselben Eingabeschritt im Zeitfahren, im Zweierduell oder beim Grand Prix. Bei den Itemfeldern steht das aktuelle Roulette-Symbol Ã¼ber der Fahransicht.</p><nav>']
 const sections=[],summary=[],hudChecks=[]
 const boltHud=process.argv.includes('--bolt-hud')
 const rankHud=process.argv.includes('--rank-hud')
@@ -59,7 +63,7 @@ try{
       const path=new URL(route.request().url()).pathname
       const asset=images.get(path)
       if(asset)return route.fulfill({contentType:asset.type,body:asset.data})
-      if(/^\/(view|track|rules|icons|physics|rescue|guide|camera|hud)\.js$/.test(path))
+      if(/^\/(view|track|track-core|drivers|classic-drivers|driving-extras|item-catalog|engine-classes|rules|icons|physics|rescue|guide|camera|hud)\.js$/.test(path))
         return route.fulfill({contentType:'text/javascript',body:readFileSync('app/public/kart95'+path)})
       if(path!=='/')return route.abort()
       return route.fulfill({contentType:'text/html',body:`<!DOCTYPE html><meta charset="utf-8"><style>
@@ -67,7 +71,7 @@ try{
         header,main{display:grid;grid-template-columns:576px 552px;gap:20px;align-items:center}
         header{height:34px;color:#90d9ff}main{height:270px}canvas,img{image-rendering:pixelated}
         img{width:100%}canvas{width:480px;height:270px;justify-self:center}
-        </style><header><b id="label"></b><b>Super Kart ’95 · 16∶9</b></header>
+        </style><header><b id="label"></b><b>Super Kart â€™95 Â· 16âˆ¶9</b></header>
         <main><img><canvas></canvas></main>`})
     })
     await page.goto('http://kart95.test/')
@@ -76,7 +80,7 @@ try{
       gp=JSON.parse(readFileSync(folder+'../gp-load-BR1-finish.json'))
       assert.equal(gp.ticks.length,14)
       const drivers=gp.drivers.map(n=>[0,3,2,5,1,7,4,6].indexOf(n))
-      cases=[{type:'gp-hoist',index:3,label:'Plattfahren über Lava',seats:drivers.slice(0,1),
+      cases=[{type:'gp-hoist',index:3,label:'Plattfahren Ã¼ber Lava',seats:drivers.slice(0,1),
         cc:0,seed:gp.seed,inputs:gp.pads.map(k=>[1,k]),
         shots:gp.ticks.map(frame=>({frame,ref:gp.frames[frame].slice(17,19),
           cpu:gp.frames[frame][22].map(([x,y])=>[x/256,y/256])}))}]
@@ -101,19 +105,19 @@ try{
     const crush=JSON.parse(readFileSync(folder+'../crush-'+id+'.json'))
     const held=crush.cases.find(a=>a.name==='held')
     cases.push({type:'crush',index:0,profiles:[0,0],initial:crush.initial,phase:crush.initial[2],
-      label:'Blitz · Überfahren und Aufrichten',
+      label:'Blitz Â· Ãœberfahren und Aufrichten',
       inputs:crush.keys.concat(held.keys).map(k=>[1,k.join('/')]),
       shots:held.ticks.map(age=>({age,frame:crush.keys.length+held.end+age,ref:held.frames[held.end+age][0]}))})
     const bolt=JSON.parse(readFileSync(folder+'../lightning-'+id+'.json'))
     const still=bolt.cases.find(a=>a.name==='still')
     cases.push({type:'lightning',index:0,profiles:[0,0],initial:bolt.initial,phase:bolt.initial[2],
-      label:'Blitz · Schrumpfen und Erholung',
+      label:'Blitz Â· Schrumpfen und Erholung',
       inputs:bolt.keys.concat(still.keys).map(k=>[1,k.join('/')]),
       shots:(boltHud?Array.from({length:72},(_,i)=>i):[0,2,8,16,32,63,64,69,70,1024,1060,1087,1088,1090,1100,1115,1118]).map(age=>({age,frame:bolt.keys.length+age,ref:still.frames[age][0]}))})
     const matches=JSON.parse(readFileSync(folder+'../duel-'+id+'.json')).runs
     for(const {name,profiles,keys,initial,frames,end,ticks} of matches.filter(r=>r.ticks.length)){
       cases.push({type:'duel-'+name,index:0,profiles,initial,phase:initial[2],
-        label:'Zweierduell · '+(frames[end][0][13]===1?'Sieg':'Niederlage'),
+        label:'Zweierduell Â· '+(frames[end][0][13]===1?'Sieg':'Niederlage'),
         inputs:[...keys.map(k=>[1,k.join('/')]),[336,'BRr/BLr']],
         shots:ticks.map(age=>({age,frame:end+age,ref:frames[end+age][0]}))})
     }
@@ -127,25 +131,25 @@ try{
           const end=keys.length+input.length-1
           const first=frames[input.length-1][0][13]===1
           cases.push({type:series+'-'+port+'-'+name,index:0,profiles,initial,phase:initial[2],
-            label:contact?'Kartkontakt · '+(name==='one-contact0'?'im Zielschritt':'einen Schritt vor dem Ziel'):'Fotofinish · '+(first?'gleiche Position und gleiches Tempo':'Platz 1 für P2, SNES feiert P1'),
+            label:contact?'Kartkontakt Â· '+(name==='one-contact0'?'im Zielschritt':'einen Schritt vor dem Ziel'):'Fotofinish Â· '+(first?'gleiche Position und gleiches Tempo':'Platz 1 fÃ¼r P2, SNES feiert P1'),
             inputs:[...keys.concat(input).map(k=>[1,k.join('/')]),[336,'BLr/BRr']],
             shots:ages.map(age=>({age,frame:end+age,ref:frames[input.length-1+age][0]}))})
         }
       }
     }
     const ending=JSON.parse(readFileSync(folder+'../finish-'+id+'.json')).runs[0]
-    cases.push({type:'finish',index:0,label:'Zeitfahren · Zielflagge und Ergebnis',
+    cases.push({type:'finish',index:0,label:'Zeitfahren Â· Zielflagge und Ergebnis',
       inputs:[...ending.keys.map(key=>[1,key]),[336,'']],
       shots:ending.ticks.map(age=>({age,frame:ending.keys.length-1+age,ref:ending.frames[age][3]}))})
     const clock=JSON.parse(readFileSync(folder+'../clock-'+id+'.json')).runs.find(row=>row.name==='five'&&!row.driver)
-    cases.push({type:'clock',index:0,label:'Zeitfahren · Runden und Ziel',
+    cases.push({type:'clock',index:0,label:'Zeitfahren Â· Runden und Ziel',
       inputs:clock.keys.map(key=>[1,key]),shots:clock.ticks.map(frame=>({frame,ref:clock.frames[frame].slice(3,5)}))})
     const coast=JSON.parse(readFileSync(folder+'../gp-coast-'+id+'.json'))
     assert.equal(coast.runs.filter(q=>q.shots.length).length,3)
     for(const run of coast.runs.filter(q=>q.shots.length)){
       const {driver,cc,initial,frames,pads,shots}=run
       cases.push({type:'gp-coast-'+driver,index:0,seats:[driver],cc,seed:initial[5],start_clock:coast.first,
-        label:'Grand Prix · Ausrollen · Platz '+frames.at(-1)[10],
+        label:'Grand Prix Â· Ausrollen Â· Platz '+frames.at(-1)[10],
         inputs:[[-coast.first,'B'],...pads.map(k=>[1,k])],
         shots:shots.map(frame=>({frame,ref:frames[frame].slice(17,19),
           cpu:frames[frame][22].map(([x,y])=>[x/256,y/256])}))})
@@ -158,7 +162,7 @@ try{
       const {views,...recorded}=main.runs.find(a=>a.name===start.name&&a.driver===start.driver&&a.cc===start.cc)
       assert.deepEqual(start,recorded)
       const seats=[start.driver,Number(start.name[0])]
-      cases.push({type:turn?'gp-turn':'gp',index:0,seats,cc:start.cc,label:turn?'Grand Prix · Folgekontakt':'Grand Prix · Doppelstart',
+      cases.push({type:turn?'gp-turn':'gp',index:0,seats,video:start.clocks,cc:start.cc,label:turn?'Grand Prix Â· Folgekontakt':'Grand Prix Â· Doppelstart',
         inputs:start.pads.map(k=>[1,k.join('/')]),shots:ticks.map(frame=>({frame,ref:start.frames[frame-gp.first][0],cpu:start.rivals[frame]}))})
     }
     const camera=JSON.parse(readFileSync(folder+'../camera-'+id+'.json'))
@@ -171,13 +175,13 @@ try{
     }
     const star=JSON.parse(readFileSync(folder+'../star-'+id+'.json'))
     for(const {name,button,pads,ticks,frames} of star.runs)if(ticks.length){
-      cases.push({type:'star-'+name,index:star.index,label:'Stern · '+name,initial:star.initial,
+      cases.push({type:'star-'+name,index:star.index,label:'Stern Â· '+name,initial:star.initial,
         phase:star.initial[2],inputs:pads.map(k=>[1,k+'/']),
         shots:ticks.map(age=>({age,frame:button+age-1,ref:frames[button+age-2][0]}))})
     }
     const boo=JSON.parse(readFileSync(folder+'../boo-'+id+'.json'))
     for(const {owner,button,keys,initial,ticks,frames} of boo.runs)if(ticks.length){
-      cases.push({type:'boo-'+owner,index:boo.index,start_clock:boo.clock,label:'Buu Huu · P'+(owner+1),initial,phase:boo.phase,
+      cases.push({type:'boo-'+owner,index:boo.index,start_clock:boo.clock,label:'Buu Huu Â· P'+(owner+1),initial,phase:boo.phase,
         inputs:keys.map(pair=>[1,pair.join('/')]),
         shots:ticks.map(age=>({age,frame:button+age,ref:frames[button+age-1][2]}))})
     }
@@ -189,14 +193,14 @@ try{
     }
     const traps=JSON.parse(readFileSync(folder+'../traps-'+id+'.json'))
     for(const {name,button,keys,initial,wait,ticks,frames} of traps.runs)if(ticks.length){
-      const label=name.startsWith('banana')?'Bananentreffer':'Abgelegter Grünpanzer'
+      const label=name.startsWith('banana')?'Bananentreffer':'Abgelegter GrÃ¼npanzer'
       cases.push({type:name,index:1,label,initial,start_clock:traps.clock,phase:traps.phase,
         inputs:keys.map(([a,b],i)=>[1,a+'/'+(i+1===button?b.replace('A','Q'):b)]),
         shots:ticks.map(age=>({age,frame:button+wait+age,ref:frames[button+wait+age-1][0]}))})
     }
     const projectiles=JSON.parse(readFileSync(folder+'../projectiles-'+id+'.json'))
     for(const {name,button,keys,initial,back,ticks,frames} of projectiles.runs)if(ticks.length){
-      const label=name.startsWith('green')?'Grüner Panzer':name.startsWith('red')?'Roter Panzer':back?'Banane ablegen':'Banane werfen'
+      const label=name.startsWith('green')?'GrÃ¼ner Panzer':name.startsWith('red')?'Roter Panzer':back?'Banane ablegen':'Banane werfen'
       cases.push({type:name,index:1,label,initial,start_clock:projectiles.clock,inputs:keys.map((k,i)=>[1,(back&&i+1>=button?k.replace('A','Q'):k)+'/']),
         shots:ticks.map(age=>({age,frame:button+age-1,ref:frames[button+age-2]}))})
     }
@@ -228,7 +232,7 @@ try{
           shots:ticks.map(frame=>({frame,ref:frames[frame-1][0],both:frames[frame-1]}))})
       }
     }
-    for(const {index,inputs,shots,start_clock,initial,profiles,phase,type,label,seats,seed,cc=1} of cases){
+    for(const {index,inputs,shots,start_clock,initial,profiles,phase,type,label,seats,video,seed,cc=1} of cases){
       if(boltHud&&type!=='lightning')continue
       const cup=!!seats
       const compareHud=rescueOnly||(matchHud?!!initial&&!cup&&!tracks[index].arena:cup||type==='clock'||type==='signal'||type==='panels')
@@ -263,7 +267,7 @@ try{
         else r.players[0].guideClock=start_clock
         alignTrialStart(r,start_clock)
       }
-      const title=pack.name+(label?' · '+label+' · ':type==='camera'?' · Kamera und Drift · ':type==='ice'?' · Blockbruch · ':type==='shell'?' · Schwarze Kugel · ':type==='empty'?' · Letzte Münze · ':profiles?' · Kartkontakt · ':' · ')+tracks[index].name+' · Frames '+shots[0].frame+'–'+shots.at(-1).frame
+      const title=pack.name+(label?' Â· '+label+' Â· ':type==='camera'?' Â· Kamera und Drift Â· ':type==='ice'?' Â· Blockbruch Â· ':type==='shell'?' Â· Schwarze Kugel Â· ':type==='empty'?' Â· Letzte MÃ¼nze Â· ':profiles?' Â· Kartkontakt Â· ':' Â· ')+tracks[index].name+' Â· Frames '+shots[0].frame+'â€“'+shots.at(-1).frame
       const key=id+'-'+(type??index)
       const anchor=key+'-'+shots[0].frame
       html.push('<a href="#'+anchor+'">'+title+'</a>')
@@ -325,16 +329,23 @@ try{
           const ref=document.querySelector('img')
           ref.src=src
           await ref.decode()
-          document.querySelector('#label').textContent='SNES · '+road.name+' · Frame '+state.tick
-          if(state.clock)document.querySelector('header b:last-child').textContent='Super Kart ’95 · '+state.clock
-          else document.querySelector('header b:last-child').textContent='Super Kart ’95 · '+(mode==='race'?state.item:'16∶9')
+          document.querySelector('#label').textContent='SNES Â· '+road.name+' Â· Frame '+state.tick
+          if(state.clock)document.querySelector('header b:last-child').textContent='Super Kart â€™95 Â· '+state.clock
+          else document.querySelector('header b:last-child').textContent='Super Kart â€™95 Â· '+(mode==='race'?state.item:'16âˆ¶9')
           draw(state,state.players[0],.5,state.tick*1000/60)
         }
       },{pack,index,mode,enabled})
+      let transfer=0
       for(const [count,buttons] of inputs){
         const ports=buttons.split('/').map(s=>[...s].reduce((v,k)=>v|input[k],0))
         for(let i=0;i<count;i++){
           step(r,new Map(r.players.filter(p=>!p.bot).map(p=>[p.id,{keys:ports[p.id]??ports[0]}])))
+          if(video?.[r.tick]){
+            const [nmi]=video[r.tick]
+            assert.equal(337+r.tick+r.queue.meter.fields,nmi,key+' NMI '+r.tick)
+            if(nmi&1)transfer=r.tick
+            assert.equal(r.players[0].hudClockTick,transfer,key+' DMA '+r.tick)
+          }
           if(hoistOnly&&gp.line_pixels[r.tick]){
             const {best,end}=longestLine(gp.line_pixels[r.tick])
             const {top}=rescueSprites(r.players[0],1)
@@ -356,14 +367,14 @@ try{
           // Their frame 1 is not launch +1. Match the absolute OBJ clock.
           const signalTick=cup||type==='signal'||timed||rescueOnly?r.tick:start_clock==null?104:start_clock-337+r.tick
           await page.evaluate(args=>window.show(...args),[{tick:r.tick,signalTick,clock:timed?clockText(displayTime(r.tick,p.duelClock??p.duelTime??p.finish)):null,players:r.players,objects:r.objects,swimmers:r.swimmers,
-            item:label?label+' · '+p.coins+' Münzen':type==='shell'?'Schwarze Kugel · '+p.coins+' Münzen':type==='empty'?'Münzen · '+r.players.map(p=>p.coins).join(' / '):profiles?'Kartkontakt · schwer / leicht':items[p.hudItem]||'Kein Item',available:r.pickups.map(o=>o.wait?0:1).join(''),broken:r.road.broken,blockStages:r.road.blockStages},'data:image/png;base64,'+reference(stem).toString('base64')])
+            item:label?label+' Â· '+p.coins+' MÃ¼nzen':type==='shell'?'Schwarze Kugel Â· '+p.coins+' MÃ¼nzen':type==='empty'?'MÃ¼nzen Â· '+r.players.map(p=>p.coins).join(' / '):profiles?'Kartkontakt Â· schwer / leicht':items[p.hudItem]||'Kein Item',available:r.pickups.map(o=>o.wait?0:1).join(''),broken:r.road.broken,blockStages:r.road.blockStages},'data:image/png;base64,'+reference(stem).toString('base64')])
           if(!matchHud)await page.screenshot({path:folder+stem+'.png'})
-          const cpu=cup?' · Größte KI-Abweichung '+Math.max(...shot.cpu.map(([x,y],i)=>{
+          const cpu=cup?' Â· GrÃ¶ÃŸte KI-Abweichung '+Math.max(...shot.cpu.map(([x,y],i)=>{
             const kart=r.players[i+seats.length]
             return Math.hypot(kart.x/.4+512-x,kart.y/.4+512-y)
           })).toFixed(4)+' Kartenpixel':''
-          const split=type==='clock'&&p.last===r.tick*166/10?' · Runde '+p.lap+' in '+clockText(p.splits.at(-1))+' · Gesamt '+clockText(p.last):''
-          sections.push('<figure><img loading="lazy" src="'+stem+'.png" alt="'+title+' · Frame '+r.tick+'"><figcaption>Frame '+r.tick+' · Positionsabweichung '+delta.toFixed(4)+' Kartenpixel'+cpu+split+'</figcaption></figure>')
+          const split=type==='clock'&&p.last===r.tick*166/10?' Â· Runde '+p.lap+' in '+clockText(p.splits.at(-1))+' Â· Gesamt '+clockText(p.last):''
+          sections.push('<figure><img loading="lazy" src="'+stem+'.png" alt="'+title+' Â· Frame '+r.tick+'"><figcaption>Frame '+r.tick+' Â· Positionsabweichung '+delta.toFixed(4)+' Kartenpixel'+cpu+split+'</figcaption></figure>')
           summary.push({stem,delta})
           if(compareHud){
             const stats=await page.evaluate(s=>window.withHud(s),{tick:r.tick,signalTick,players:r.players})
@@ -381,7 +392,7 @@ try{
               hudChecks.push({stem:stem+'-p2',...lower})
             }
             if(!matchHud)await page.screenshot({path:folder+stem+'-hud.png'})
-            sections.push('<a href="'+stem+'-hud.png">Mit Renn-HUD · Frame '+r.tick+'</a>')
+            sections.push('<a href="'+stem+'-hud.png">Mit Renn-HUD Â· Frame '+r.tick+'</a>')
           }
         }
       }
@@ -497,19 +508,12 @@ if(hoistOnly){
     assert.equal(bad.length,0,JSON.stringify(bad.slice(0,2)))
   }
 }else if(matchHud){
-  writeFileSync(folder+'match-hud.json',JSON.stringify(hudChecks,null,2))
+  writeFileSync(folder+(core?'core-match-hud.json':'match-hud.json'),JSON.stringify(hudChecks,null,2))
   for(const name of ['time','slot','coins']){
     const bad=hudChecks.filter(s=>s[name][1])
     console.log(name,hudChecks.length-bad.length,'/',hudChecks.length)
     assert.ok(hudChecks.every(s=>s[name][0]>0),name)
-    if(name!=='coins')assert.equal(bad.length,0,JSON.stringify(bad.slice(0,2)))
-    else{
-      // Keep outstanding colour effects visible. Any loss outside those
-      // groups or a higher mismatch count must fail the regression test.
-      assert.ok(bad.every(s=>/-photo-\d-y1-|^classic-stripe-1-both-contact-1-1(-p2)?$|^horizons-stripe-\d-both-contact-1-(6|36)(-p2)?$/.test(s.stem)))
-      assert.ok(bad.filter(s=>s.stem.startsWith('classic')).length<=18)
-      assert.ok(bad.filter(s=>s.stem.startsWith('horizons')).length<=24)
-    }
+    assert.equal(bad.length,0,JSON.stringify(bad.slice(0,2)))
   }
   assert.equal(new Set(hudChecks.map(s=>s.stem)).size,602)
   assert.ok(summary.every(row=>row.delta<1e-8))
@@ -520,12 +524,8 @@ for(const [part,count] of Object.entries({time:108,slot:108,standing:30,coins:58
   const samples=hudChecks.filter(r=>r[part][0])
   assert.equal(samples.length,count,part)
   const bad=samples.filter(r=>r[part][1])
-  // A repeated video field can delay the displayed clock in these three
-  // two-player captures. Allow improvements, but no new loss of accuracy.
-  const delayed=['horizons-gp-turn-42','horizons-gp-turn-45','horizons-gp-44']
-  assert.ok(bad.every(r=>part==='time'&&delayed.includes(r.stem)),JSON.stringify(bad))
+  assert.deepEqual(bad,[],part)
   const errors=bad.reduce((n,r)=>n+r[part][1],0)
-  assert.ok(errors<=173)
   console.log('HUD',part,samples.length-bad.length,'/',count,'matches,',errors,'different opaque pixels')
 }
 if(!hudOnly)assert.equal(summary.length,593)

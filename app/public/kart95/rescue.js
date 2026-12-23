@@ -103,7 +103,7 @@ function transport(x,y,tx,ty,rotation){
   }
   // The descent also waits for the facing angle to settle ($80:B346).
   const turning=Math.max(0,Math.ceil((Math.abs(rotation)-snapLimit(rotation))/320)+1)
-  return {across,negative,travel:Math.max(frames,turning)}
+  return {across,negative,turning,travel:Math.max(frames,turning)}
 }
 
 export function planRecovery(p,road,tile){
@@ -138,7 +138,7 @@ export function planRecovery(p,road,tile){
   if(ground>=128||ground>=32&&ground<64)return null
   const start=Math.round((p.dir*flip+Math.PI/2)/turnUnit)
   const rotation=(heading-start)<<16>>16
-  const {across,negative,travel}=transport(ix,iy,tx,ty,rotation)
+  const {across,negative,turning,travel}=transport(ix,iy,tx,ty,rotation)
   // A long wall lock can miss the first four-tick lift window.
   // A wrong-way warning must fly above Y=-16 before the recovery
   // guide can take its place. It moves two scanlines per field.
@@ -148,7 +148,7 @@ export function planRecovery(p,road,tile){
   // the first lift window. Damped vector lengths lose the wall axis.
   const late=steps>8||steps===8&&p.verticalRecoil
   // A CPU lava fall starts directly at transport height on the next field.
-  const wait=abyss?60:tile===34?61:lava?(p.cpuStart?1:late?80:76):111+exitDelay
+  const wait=abyss?60:tile===34?61:lava?(p.cpuStart?1:(late?80:76)+exitDelay):111+exitDelay
   const height=abyss?48:7
   const duration=wait+travel+height*2+1
   target.dir=p.dir+flip*rotation*turnUnit
@@ -157,7 +157,7 @@ export function planRecovery(p,road,tile){
   const pt=road.locate({...target,s:p.s,side:23})
   target.s=Math.min(pt.s,p.gate*road.length/4-.001)
   target.side=pt.side
-  return {x,y,tx,ty,steps,rebound,dx:p.dx,dy:p.dy,dir:p.dir,rotation,flip,across,negative,travel,wait,height,duration,target,water:tile===34,lava,abyss}
+  return {x,y,tx,ty,steps,rebound,dx:p.dx,dy:p.dy,dir:p.dir,rotation,flip,across,negative,turning,travel,wait,height,duration,target,water:tile===34,lava,abyss}
 }
 
 // A flattened kart still slides during the lift. Apply Lakitu's motion

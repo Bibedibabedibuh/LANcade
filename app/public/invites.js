@@ -96,12 +96,18 @@ window.createInvites=function({send,openGame,copy,titles,show,qrImage}){
     }
   }
   let rosterKey,room,externalLink,offer,expiry,feedbackTimer
+  function addressButton(id,link){
+    const button=el(id)
+    button.hidden=!link
+    button.querySelector('b').textContent=link
+    button.onclick=link?()=>copy(link):null
+  }
   function feedback(text){
     clearTimeout(feedbackTimer)
     el('inviteFeedback').textContent=text
     feedbackTimer=setTimeout(()=>{el('inviteFeedback').textContent=''},4000)
   }
-  function render({game,state,me,url}){
+  function render({game,state,me,url,wifiOrigin}){
     room=game
     if(offer&&(room||!state.active[offer.game]||!state.users.some(p=>p.id===offer.from&&p.game)))dialog.close()
     const available=state.users.filter(p=>p.id!==me.id&&!p.game)
@@ -128,8 +134,17 @@ window.createInvites=function({send,openGame,copy,titles,show,qrImage}){
     const host=state.externalHost||''
     const current=state.hostingMode||'lan',internet=current==='internet'
     externalLink=host?'https://'+host+'/'+(game?'?spiel='+game:''):''
-    el('lanLabel').hidden=internet
-    el('missingLan').hidden=internet||!!url
+    const suffix=game?'?spiel='+game:''
+    const wifiGuest=!me.host&&me.playOnly&&location.protocol==='http:'
+    const home=me.host?state.homeOrigin:''
+    const lanLink=internet||wifiGuest?'':me.host?(home&&home!==wifiOrigin?home+suffix:''):url
+    const wifiLink=internet?'':wifiGuest?url:me.host&&wifiOrigin?wifiOrigin+suffix:''
+    el('lanLabel').hidden=internet||wifiGuest
+    el('missingLan').hidden=internet||wifiGuest||!!lanLink
+    addressButton('copyLink',lanLink)
+    el('wifiLabel').hidden=internet||(!me.host&&!wifiGuest)
+    el('missingWifi').hidden=internet||!me.host||!!wifiLink
+    addressButton('copyWifi',wifiLink)
     el('httpsLabel').hidden=!host
     el('copyExternal').hidden=!host
     el('copyExternal').querySelector('b').textContent=externalLink
@@ -137,7 +152,7 @@ window.createInvites=function({send,openGame,copy,titles,show,qrImage}){
     settings.hidden=!me.host
     if(!me.host)return
     gateway=state.proxy||{}
-    localIp=state.chosen?new URL(state.chosen).hostname:''
+    localIp=home?new URL(home).hostname:''
     const message=gateway.configuring?'HTTPS wird eingerichtet. Bitte bis zu zwei Minuten warten.':
       gateway.error||(gateway.warning?'Erneuerung fehlgeschlagen. LANcade versucht es erneut.':
       gateway.expires?'HTTPS · Automatische Erneuerung aktiv · Zertifikat gültig bis '+new Date(gateway.expires).toLocaleString(document.documentElement.lang):
@@ -157,7 +172,7 @@ window.createInvites=function({send,openGame,copy,titles,show,qrImage}){
       settings.dataset.host=host
       settings.dataset.modeActive=current
       settings.open=false
-      el('hosting').querySelector('span').textContent=el('currentMode').textContent=modes[current]
+      el('currentMode').textContent=modes[current]
       setAddress(host)
       selectMode(current)
     }else portHelp()
@@ -204,6 +219,7 @@ window.createInvites=function({send,openGame,copy,titles,show,qrImage}){
     el('acceptOffer').textContent=msg.watch?'Zuschauen':'Beitreten'
     show('gameOffer')
     expiry=setTimeout(()=>dialog.close(),30000)
+    return true
   }
   dialog.onclose=()=>{clearTimeout(expiry);offer=null}
   el('declineOffer').onclick=()=>dialog.close()

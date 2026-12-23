@@ -28,7 +28,7 @@ export function finishFlag(age){
 // The first front/celebration swap is latched on an odd display field.
 // At release the SNES clock is 337, so an odd race tick is even there.
 export function victoryPose(p){
-  const elapsed=p.finishAge!=null?p.finishAge-70:p.rank===1?(p.duelAge??p.gpAge)-66:-1
+  const elapsed=p.finishAge!=null?p.finishAge-70:p.rank===1?(p.duelAge??p.gpAge??p.winAge)-66:-1
   return elapsed>=0&&!!((elapsed+(p.finishTick&1))&16)
 }
 
@@ -36,7 +36,7 @@ export function victoryPose(p){
 // Each LAN race is a separate match with one decision.
 export function duelTiles(p,draw){
   if(p.duelAge==null||p.duelAge<10)return
-  const won=p.rank===1
+  const won=p.duelLead??(p.rank===1)
   const pair=(x,i,j=i+1)=>{draw(x,52,i);draw(x,60,j)}
   const text=won?[0,2,4]:[6,8,10,12]
   text.forEach((v,i)=>pair(72+i*8,v))
@@ -68,7 +68,7 @@ export function finishTiles(p,draw){
     const digit=place=>8+Math.floor(t/place)%10
     strip(112,y,[digit(6000),19,8+Math.floor(t/1000)%6,digit(100),20,digit(10),digit(1)],phase)
   }
-  strip(100,21,[0,1,2,3,4,5,6,7])
+  strip(100,p.splits.length>5?9:21,[0,1,2,3,4,5,6,7])
   const first=37+Math.round((5-p.splits.length)*4.5)
   for(const [i,ms] of p.splits.entries()){
     strip(88,first+i*9,[18,9+i])

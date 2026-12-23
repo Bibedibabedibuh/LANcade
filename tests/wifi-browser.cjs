@@ -80,10 +80,24 @@ async function run() {
     await host.click('#networks')
     await host.selectOption('#network',prior)
     await waitUrl(host,prior)
+    assert(await host.isHidden('#copyWifi'))
+    assert(await host.isVisible('#missingWifi'))
+    await host.evaluate(()=>{navigator.clipboard.writeText=async link=>window.copiedLink=link})
+    async function checkLinks(suffix){
+      for(const [button,base] of [['#copyLink',prior],['#copyWifi',url]]){
+        assert.equal(await host.textContent(button+' b'),base+suffix)
+        await host.click(button)
+        assert.equal(await host.evaluate(()=>window.copiedLink),base+suffix)
+      }
+      assert(await host.isVisible('#lanLabel'))
+      assert(await host.isVisible('#wifiLabel'))
+      assert(await host.isHidden('#missingWifi'))
+    }
     await host.click('#invite .x')
 
     // Both visible codes must refer to the same ephemeral network. Save only
     // simulated credentials, for an independent QR decoder in offline tests.
+    await host.click('#hosting')
     await host.click('#wifiStart')
     await waitUrl(host,url)
     await host.waitForSelector('#wifiDialog[open]')
@@ -140,14 +154,19 @@ async function run() {
     assert.equal((await guest.request.post(guestUrl)).status(),405)
     assert.equal(received('closed').length,0)
     await host.click('#wifiDialog .x')
+    await host.click('.qrBox')
+    await checkLinks('')
+    await host.click('#invite .x')
     await host.click('[data-game=kickring] .enter')
     await host.click('#share')
+    await checkLinks('?spiel=kickring')
     await host.click('#inviteStartWifi')
     await host.waitForSelector('#wifiDialog[open] #wifiGameQr')
     await waitUrl(host,url+'?spiel=kickring')
     assert((await host.textContent('#wifiLink')).includes('?spiel=kickring'))
     await host.click('#wifiDialog .x')
     await host.click('#back')
+    await host.click('#hosting')
     await host.click('#wifiStart')
     assert.equal(received('start').length,1)
     await host.click('#wifiStop')
@@ -156,14 +175,18 @@ async function run() {
     assert(closed.some(url=>url.endsWith('/socket/party')))
     await phone.close()
     await waitUrl(host,prior)
+    assert.equal(await host.textContent('#copyWifi b'),'')
+    assert.equal(await host.textContent('#copyLink b'),prior)
     await expectNoCredentials(host)
     await host.locator('#wifiDialog').waitFor({state:'hidden'})
 
-    // Title-bar reset and new session credentials.
+    // Network menu reset and new session credentials.
+    await host.click('#hosting')
     await host.click('#wifiStart')
     await waitUrl(host,url)
     assert((await until('start',1)).password!==password)
     await host.click('#wifiDialog .x')
+    await host.click('#hosting')
     await host.click('#wifiReset')
     assert.equal((await until('closed',1)).reason,'stop')
     await waitUrl(host,prior)
@@ -171,6 +194,7 @@ async function run() {
 
     // Starting can be cancelled even while waiting for the OS.
     await setMode('stall')
+    await host.click('#hosting')
     await host.click('#wifiStart')
     await until('start',2)
     await host.click('#wifiStop')
@@ -180,6 +204,7 @@ async function run() {
 
     // Protection failure must not display codes or select an unprotected IP.
     await setMode('protection')
+    await host.click('#hosting')
     await host.click('#wifiStart')
     await until('closed',3)
     await host.waitForSelector('#wifiDialog[open] #wifiRetry')
@@ -194,6 +219,7 @@ async function run() {
     await waitUrl(host,url)
     await host.reload()
     await waitUrl(host,url)
+    await host.click('#hosting')
     await host.waitForSelector('#wifiReset')
     const other = await open(local)
     await waitUrl(other,url)
@@ -213,6 +239,7 @@ async function run() {
     // Windows may expose an adapter before its protection is verified.
     // It must not be offered as a regular LAN invitation during that gap.
     await setMode('delayed')
+    await restored.click('#hosting')
     await restored.click('#wifiStart')
     await restored.waitForFunction(()=>document.querySelector('#wifiTitle').textContent.includes('ermittelt'))
     assert(!(await restored.locator('#network').evaluate((node,url)=>[...node.options].some(o=>o.value===url),url)))
@@ -220,6 +247,7 @@ async function run() {
     await restored.click('#wifiStop')
     await restored.locator('#wifiDialog').waitFor({state:'hidden'})
     await setMode('unconfirmed')
+    await restored.click('#hosting')
     await restored.click('#wifiStart')
     await waitUrl(restored,url)
     await restored.click('#wifiStop')
@@ -234,6 +262,7 @@ async function run() {
       if(m.type==='state'){
         assert.deepEqual(m.origins,[])
         assert.equal(m.chosen,'')
+        assert.equal(m.homeOrigin,undefined)
       }
       for(const entry of received('start')){
         assert(!data.includes(entry.password))

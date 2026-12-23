@@ -8,7 +8,8 @@ import {drawFlights,rivalryNews} from './rivalry.js'
 import {MAX_START,riseMs,difficulties,cursorStep,popAt,FAST_FORWARD,STEP,FINAL_RAMP_MS,handicaps} from './rules.js'
 
 const $=id=>document.getElementById(id)
-const party=parent.PARTY,host=party.host
+const party=parent.PARTY
+let host=party.host
 const modes=[...$('modes').children]
 const titles=Object.fromEntries(modes.map(b=>[b.dataset.mode,b.querySelector('b').textContent]))
 const matchRule='Tausche zwei Steine nebeneinander, um mindestens drei gleiche Symbole waagerecht oder senkrecht abzuräumen.'
@@ -187,7 +188,14 @@ $('fillBots').onclick=()=>bot('fill')
 $('clearBots').onclick=()=>bot('clear')
 $('fast').onclick=()=>send('fast')
 const icons=sprites.slice(1).map(sprite=>sprite.toDataURL())
-const report=createReport({$,host,send,icons,titles,note})
+let report=createReport({$,host,send,icons,titles,note})
+window.addEventListener('partyreadychange',()=>{
+  if(host===party.host)return
+  host=party.host
+  $('gameLevel').disabled=$('speed').disabled=!host
+  report=createReport({$,host,send,icons,titles,note})
+  if(state?.phase==='waiting')menu()
+})
 const signed=n=>(n>0?'+':n<0?'−':'')+Math.abs(n)+' %'
 $('balanceToggle').onclick=()=>{
   const body=$('balanceBody')

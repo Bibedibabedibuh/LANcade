@@ -5,6 +5,15 @@ const cache=new Map()
 const badges={4:[12,49],5:[41,49],6:[70,49],7:[99,49],8:[99,70],
   11:[70,70],12:[41,70],13:[12,91],14:[308,49],15:[279,49]}
 const inventory=new Map()
+function outline(el){
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=20
+  const c=tile.getContext('2d')
+  for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]])c.drawImage(el,x,y)
+  c.globalCompositeOperation='source-in';c.fillStyle='#000';c.fillRect(0,0,20,20)
+  c.globalCompositeOperation='source-over';c.drawImage(el,0,0)
+  el.getContext('2d').drawImage(tile,0,0)
+}
 export function loadItemSheet(url,ready){
   if(!url)return
   const sheet=new Image()
@@ -18,6 +27,7 @@ export function loadItemSheet(url,ready){
       const data=pixels.data
       for(let j=0;j<data.length;j+=4)if(!(data[j]|data[j+1]|data[j+2]))data[j+3]=0
       c.putImageData(pixels,0,0)
+      outline(el)
       inventory.set(+id,el)
     }
     ready()
@@ -26,7 +36,7 @@ export function loadItemSheet(url,ready){
 }
 export const itemBadge=id=>inventory.get(id)
 const sprites=new Image()
-sprites.src='./items.png'
+export function loadInventoryArt(){sprites.src='./items.png'}
 // Source rectangles on the supplied inventory sheet. Missing effects use the garage art.
 const frames={1:[353,240,76,60],2:[945,240,78,59],3:[347,311,86,64],
   17:[548,309,83,66],18:[554,239,77,64],19:[749,239,78,64],20:[949,309,72,65],
@@ -45,8 +55,10 @@ function sprite(el,id,badge){
     if(pixels.data[i]+pixels.data[i+1]+pixels.data[i+2]<65)pixels.data[i+3]=0
   }
   c.putImageData(pixels,0,0)
+  if(+id===12)outline(el)
 }
-sprites.onload=()=>{for(const [k,c] of cache)sprite(c,k>>1,k%2)}
+const drawnBadge=(id,badge)=>badge&&[9,10,16].includes(id)
+sprites.onload=()=>{for(const [k,c] of cache)if(!drawnBadge(k>>1,k%2))sprite(c,k>>1,k%2)}
 export function icon(id,badge=true){
   const key=id*2+Number(badge)
   if(cache.has(key))return cache.get(key)
@@ -63,7 +75,29 @@ export function icon(id,badge=true){
   function gem(x,y,n,t){
     disk(x,y,n,ink);disk(x,y,n-1,t);r(x-n+2,y-n+3,3,2,white)
   }
-  if(id===1){
+  if(id===23){
+    disk(10,10,8,ink);disk(10,10,7,gold)
+    r(2,9,17,5,ink);r(3,8,15,5,orange);r(4,6,13,5,gold)
+    for(const x of [3,8,15])r(x,x===8?4:8,x===8?5:3,4,'#e92817')
+    r(5,12,11,7,ink);r(6,13,9,5,white)
+    for(const x of [8,12])r(x,13,1,3,ink)
+  }else if(id===24){
+    r(1,1,18,18,ink);r(2,2,16,16,'#bd1235');r(3,3,14,13,'#ff5539')
+    r(9,4,3,2,white);r(9,7,3,3,white);r(7,9,4,2,white)
+    r(6,10,3,4,white);r(8,13,5,2,white);r(12,11,2,3,white)
+    r(2,2,16,1,'#ffdfa0')
+  }else if(id===25){
+    r(0,3,20,15,ink);r(1,4,18,13,'#225de1');r(1,4,18,2,cyan);r(2,6,16,9,ink)
+    for(const x of [3,8,11,13,17])r(x,7,1,6,white)
+    r(3,7,4,1,white);r(6,7,1,4,white);r(3,10,4,1,white)
+    r(8,7,4,1,white);r(8,12,4,1,white)
+    r(15,10,1,3,white);r(14,12,3,1,white)
+  }else if(id===26){
+    disk(10,6,5,ink);disk(5,9,4,ink);disk(15,9,4,ink);r(4,8,12,6,ink)
+    disk(10,6,4,'#c4d6ff');disk(5,9,3,'#939ecf');disk(15,9,3,'#939ecf')
+    r(5,7,10,5,'#939ecf');r(7,6,2,4,ink);r(11,6,2,4,ink)
+    r(9,12,4,2,gold);r(7,14,6,2,gold);r(9,16,2,2,gold);r(8,18,2,1,orange)
+  }else if(id===1){
     for(let y=1;y<19;y++){const x=15-Math.floor(y*.61);r(x,y,5,1,orange);r(x,y,3,1,gold)}
     r(3,8,14,4,orange);r(3,8,13,2,gold)
   }else if(id===2||id===8){
@@ -118,7 +152,8 @@ export function icon(id,badge=true){
     for(const y of [11,14,17])r(13,y,6,2,white)
     r(17,11,2,8,white)
   }
-  sprite(el,id,badge)
+  if(drawnBadge(id,badge))outline(el)
+  else sprite(el,id,badge)
   cache.set(key,el)
   return el
 }

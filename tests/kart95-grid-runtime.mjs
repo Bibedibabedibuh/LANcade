@@ -159,12 +159,8 @@ for(const track of [0,24])for(const mirror of [false,true]){
       assert.equal(rows.get(rev),digest,'seat '+i+' revision '+rev)
       compared++
     }
-    const order=final.players.filter(p=>!p.dnf).sort((a,b)=>(a.finish??Infinity)-(b.finish??Infinity)||b.s-a.s)
-    for(const [i,p] of order.entries()){
-      const prev=order[i-1]
-      const tied=prev&&prev.finish===p.finish&&prev.s===p.s
-      assert.equal(p.rank,tied?prev.rank:i+1)
-    }
+    const order=final.players.filter(p=>!p.dnf).sort((a,b)=>(a.finish??Infinity)-(b.finish??Infinity)||b.s-a.s||a.rank-b.rank)
+    for(const [i,p] of order.entries())assert.equal(p.rank,i+1)
     assert.ok(finished.size>=1)
     assert.equal(final.end,Math.min(limit,Math.round(order[0].finish/16.6)+1200))
     if(finished.size<order.length)assert.equal(final.tick,final.end)

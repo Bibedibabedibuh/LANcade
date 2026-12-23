@@ -25,10 +25,9 @@ function arrows(c,points,spacing,size){
   next-=len
  }
 }
-export function overview(canvas,map,draw,theme,name,closed=false,destroyed=false,level=3){
+export function overview(canvas,map,draw,theme,closed=false,destroyed=false,level=3){
  const c=canvas.getContext('2d'),{width:w,height:h}=canvas
- const legend=!!map.roads&&canvas.id==='preview',mini=!canvas.id
- const width=legend?h*map.W/map.H:w
+ const mini=!canvas.id,width=w
  const sx=width/map.W,sy=h/map.H
  c.fillStyle='#101828';c.fillRect(0,0,w,h)
  c.save();c.scale(sx,sy);draw(c,{},null,true);c.restore()
@@ -45,12 +44,4 @@ export function overview(canvas,map,draw,theme,name,closed=false,destroyed=false
  for(const [p] of map.paths)gate(c,limit(p.x*sx,width),limit(p.y*sy,h),size,theme,closed)
  for(const end of map.keeps??[map.end])keep(limit(end.x*sx,width),limit(end.y*sy,h),size)
  if(map.shrine)landmark(c,'shrine',map.shrine.x*sx,map.shrine.y*sy,mini?15:size,theme)
- if(!legend)return
- c.fillStyle='#ffdc96';c.font='bold 31px Georgia'
- c.fillText(name,width+14,43,w-width-26)
- const x=width+37
- gate(c,x,93,35,theme);arrow(c,x,148,0,31);keep(x,201,36)
- c.font='600 23px Segoe UI';c.fillStyle='#edeef4'
- for(const [i,label] of ['Portal','Richtung','Schloss'].entries())c.fillText(label,x+28,101+i*54,w-x-39)
- c.fillStyle='#b8c5d6';c.font='22px Segoe UI';c.fillText(map.paths[0].at(-2).y<map.end.y?'Nordtor':'Südtor',width+16,263)
 }
