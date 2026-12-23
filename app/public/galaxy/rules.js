@@ -1,9 +1,16 @@
 export const W=464,H=360, length=3600
 export const levelNumber=stage=>String(stage+1).padStart(2,'0')
 export const countdown=3
+export const secondsRemaining=(settings,time)=>settings.mode==='endless'?Infinity:Math.max(0,settings.minutes*60-time-1e-8)
 export const waveDistance=180,cashPoints=350
 export const warpDuration=.55,railMuzzle=16,railDuration=.25
 export const throttle=y=>1+Math.min(1,Math.max(-1,(180-y)/160))*.2
+export const speedPercent=speed=>Math.floor(100*speed+1e-8)
+export function speedBonus(mode,speed){
+  if(mode!=='score'&&mode!=='team'&&mode!=='endless')return 0
+  const percent=speedPercent(speed)
+  return percent>=115?10:percent>=105?5:0
+}
 export const ships=[
   {name:'Viper',hp:100,speed:178,gun:0,skill:'Raketenfächer',info:'Allrounder · Plasma'},
   {name:'Phantom',hp:75,speed:221,gun:1,skill:'Impulssprung',info:'Abfangjäger · Laser'},
@@ -11,13 +18,26 @@ export const ships=[
 ]
 export const guns=['Plasma','Laser','Streufeuer']
 export const weaponLevels=5,maxNova=5
+// Indexed by earned upgrades. The base gun is already level 1.
+export const plasmaPorts=[[-6,6],[-6,6],[-7,0,7],[-9,-3,3,9],[-10,-3,3,10]]
+export const laserPorts=[[-4,4],[-4,4],[-4,4],[-7,0,7],[-9,0,9]]
+export const laserLength=[21,34,34,34,48]
+export const spreadCount=[3,5,5,7,9]
+export const primaryRadius=[
+  [2,3,3,3,4],
+  [2,2,3,3,4],
+  [2,2,3,3,3]
+]
 // Slot 2 already fires at level one. Only earned upgrades can be lost or stolen.
-export const upgradeLimit=slot=>slot===1?weaponLevels-1:3
+export const upgradeLimit=slot=>slot===1?weaponLevels-1:slot===5?maxNova:3
 export const upgrades=['Tempo','Waffe','Heck','Drohne','Lenkraketen','Nova']
+export const upgradeName=(p,slot)=>slot===1?guns[p.weapon]:upgrades[slot]
+export const upgradeValue=(p,slot)=>slot===5?p.nova:p.up[slot]
+export const salvageSeconds=8,fullUpgradePoints=250
 export const seekerKind=9
 export const seekerInterval=[0,3,2.5,2]
-export const attacks=['Spiegelung','Waffenstörung','Verstärkung','EMP','Diebstahl','Schatten','Lenkrakete','Magnetstörung','Schwere Fracht']
-export const debuffDuration=[10,10,0,10,0,10,0,10,10]
+export const attacks=['Spiegelung','Waffenstörung','Verstärkung','EMP','Diebstahl','Schatten','Lenkrakete','Magnetstörung','Schwere Fracht','Schrottregen','Fehlzündung']
+export const debuffDuration=[10,10,0,10,0,10,0,10,10,10,10]
 export const finaleDuration=1.65
 export const openSpace=stage=>stage===8||stage===9
 export const trackingTime=1.6

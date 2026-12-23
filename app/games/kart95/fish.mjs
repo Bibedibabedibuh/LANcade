@@ -26,7 +26,7 @@ const gpGreen=[
   {seed:18665,offsets:[[-1210,1992,1349,-37,-28,-28],[5014,-1891,483,-9,-59,11],[-120,7964,732,17,9,96],[1400,-1469,1749,21,24,97]]},
   {seed:12539,offsets:[[-3908,-1748,1126,32,-27,116],[-5240,-6287,408,-11,55,29],[204,-3215,2123,62,-34,-105],[7615,-2596,460,40,-43,22]]}
 ]
-export function makeSchool(road,trial=false,gpClass,transitionSeed){
+export function makeSchool(road,trial=false,gpClass,transitionSeed,retry=false){
   const data=road.art.fish
   if(!data)return
   const groups=[]
@@ -35,21 +35,31 @@ export function makeSchool(road,trial=false,gpClass,transitionSeed){
     if(anchors.length===4)groups.push(anchors)
   }
   const start=road.art.id==='map-13'&&road.art.key.startsWith('classic/')?gpGreen[gpClass]:null
-  if(gpClass===0&&road.art.id==='map-13'&&road.art.key.startsWith('horizons/')){
+  if(gpClass===0&&['map-6','map-13'].includes(road.art.id)&&road.art.key.startsWith('horizons/')){
     // The 50 cc Cup transition starts the shared random stream before
     // the camera pan. Advance the four fish through the pan and countdown.
     const s={seed:transitionSeed??63933,sector:data.sector,groups,cuts:data.cuts,shared:true,
       objects:groups[0].map(([x,y])=>({x:x*256,y:y*256,z:0,dx:0,dy:0,dz:0}))}
-    for(let i=0;i<505;i++)advanceSchool(s)
+    const isles=road.art.id==='map-6',restart=isles&&retry
+    // On retry only the visible viewport resets to its anchors after
+    // two ticks. Retain the whole-pixel displacement for the other one.
+    let offsets
+    for(let i=0;i<(restart?337:505);i++){
+      if(restart&&i===2){
+        offsets=s.objects.map((o,i)=>[(o.x>>8)-groups[0][i][0],(o.y>>8)-groups[0][i][1]])
+        moveSector(s,s.sector)
+      }
+      advanceSchool(s)
+    }
     const seed=s.seed
     advanceSchool(s)
     // The GP reads jump offsets from the second viewport ($1840),
-    // which initially has the same displacement as the visible one.
+    // which keeps its displacement when the visible one resets.
     for(const [i,o] of s.objects.entries()){
-      o.jumpX=o.x-groups[0][i][0]*256
-      o.jumpY=o.y-groups[0][i][1]*256
+      o.jumpX=o.x+((offsets?.[i][0]??0)-groups[0][i][0])*256
+      o.jumpY=o.y+((offsets?.[i][1]??0)-groups[0][i][1])*256
     }
-    return {...s,seed,jumpGroup:1}
+    return isles?{...s,seed,greenSeed:s.seed,jumpGroup:4,jumpCuts:[7,15,27,36]}:{...s,seed,jumpGroup:1}
   }
   if(trial||start){
     const {seed,offsets}=start??green[road.art.key.startsWith('horizons/')?1:0]
@@ -124,10 +134,11 @@ export function updateSchools(r){
       // Only the leading viewport's school consumes the race stream.
       // Other LAN sectors keep their own animation state.
       if(active.shared&&active===r.fish)active.seed=r.itemRandom.seed
-      // The second viewport changes anchors on even ticks at zone
-      // 17 and the lap boundary. Keep subpixels across both transitions.
+      // The second viewport changes anchors on even ticks at course-specific
+      // zones and the lap boundary. Keep subpixels across both transitions.
       if(active.jumpGroup!=null&&active===r.fish&&!(r.tick&1)){
-        const group=Number(r.players[0].zone>active.cuts[0])
+        const zone=r.players[0].zone
+        const group=active.jumpCuts?active.jumpCuts.filter(c=>c<=zone).length:Number(zone>active.cuts[0])
         if(group!==active.jumpGroup){
           active.jumpGroup=group
           for(const o of active.objects){o.jumpX&=255;o.jumpY&=255}

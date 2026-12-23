@@ -33,6 +33,14 @@ async function enter(page,id){
   const rows=panel.locator('div.option')
   await panel.locator('summary').click()
   await rows.first().waitFor()
+  if(id==='brickstorm'){
+    // The eight event settings are shown only when chaos mode is enabled.
+    const chaos=panel.locator('select[aria-label="Chaosmodus"]')
+    await chaos.waitFor()
+    assert.equal(await panel.locator('.option[hidden]').count(),8)
+    await chaos.selectOption({label:'An'})
+    await panel.locator('input[aria-label="Blitzduell"]').waitFor()
+  }
   const missing=await rows.evaluateAll(nodes=>nodes.flatMap((row,i)=>{
     for(const tag of ['strong','small']){
       const el=row.querySelector(tag)

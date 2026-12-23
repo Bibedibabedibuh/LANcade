@@ -3,6 +3,14 @@ import {bitmap,rect,glow} from './art.js'
 // Each collectible has its own silhouette as well as a color. The handbook
 // and the playfield draw the very same native-resolution image.
 const icons={
+  salvage:{
+    palette:['#147855','#70ffc3','#e0ffef'],
+    rows:[
+      '.......##..','......##...','.....###..#','.....######',
+      '....######.','...####....','..####.....','.####......',
+      '####.......','#.##.......','###........'
+    ]
+  },
   cell:{
     palette:['#8e3f0e','#ffbd40','#fff3ad'],
     rows:[
@@ -107,6 +115,11 @@ export function pickupIcon(type){
 }
 export function pickup(c,item,time){
   const {x,y,type}=item
+  if(type==='salvage'){
+    c.save()
+    c.globalAlpha=.72+.28*Math.cos(item.left*(item.left<2?22:10))
+  }
   glow(c,x,y,18+Math.sin(time*6)*2,pickupColor(type)+'ab')
   c.drawImage(pickupIcon(type),Math.round(x)-9,Math.round(y)-9)
+  if(type==='salvage')c.restore()
 }

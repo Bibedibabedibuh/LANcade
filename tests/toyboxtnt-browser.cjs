@@ -83,28 +83,101 @@ async function test(){
   assert.equal(await host.locator('[data-bind=toyboxtnt]').textContent(),'Toybox TNT')
   assert.equal(await card.locator('.end').getAttribute('aria-label'),'Toybox TNT schließen')
   assert.equal(await card.locator('#toyboxtntArt').count(),1)
+  if(process.env.TOYBOXTNT_MODE){
+    const mode=process.env.TOYBOXTNT_MODE
+    await host.click(enter)
+    guest=await page(local+'?spiel=toyboxtnt','Mira')
+    const g=frame(guest)
+    await g.locator('#players .line').nth(1).waitFor({state:'attached'})
+    const others=await Promise.all([joinGuest(local,1),joinGuest(local,2)])
+    await wait(()=>state.players.length===4)
+    assert.equal(await g.locator('#mode').isDisabled(),true)
+    assert.equal(await h.locator('#mode option').count(),4)
+    await h.locator('.lc-options summary').click()
+    await h.locator('.lc-options select[aria-label="Spielmodus"]').selectOption({index:['classic','revenge','team','hot'].indexOf(mode)})
+    await h.locator('.lc-options summary').click()
+    await wait(()=>state.mode===mode)
+    await snap(host,'Lobby-'+mode)
+    await readyAll.socketPlayers(host,'toyboxtnt',others)
+    await readyAll(browser)
+    await h.locator('#start').click()
+    await wait(()=>state.t>=0)
+    await host.bringToFront()
+    await h.locator('#board').click()
+    await host.keyboard.press('Space')
+    if(mode==='hot'){
+      await wait(()=>state.t>=40)
+      assert(!state.bombs.length&&state.players.filter(p=>p.carrying).length===1)
+      await snap(host,'Hot-Potato')
+      await wait(()=>state.players.filter(p=>p.alive).length===3)
+      assert.equal(state.players.filter(p=>p.carrying).length,1)
+    }else{
+      await g.locator('#bomb').tap()
+      await wait(()=>state.bombs.length===2)
+      await snap(host,'Fuses-'+mode)
+      await h.locator('#showdown').waitFor()
+      await snap(host,'Showdown-'+mode)
+      if(mode==='revenge'){
+        await h.locator('#ghostStatus').waitFor()
+        await wait(()=>state.t>=state.players[0].ghost.ready)
+        const rail=state.players[0].ghost.rail
+        await host.keyboard.down('ArrowRight')
+        await wait(()=>state.players[0].ghost.rail!==rail)
+        await host.keyboard.up('ArrowRight')
+        await host.keyboard.press('Space')
+        await wait(()=>state.throws.length===1)
+        await snap(host,'Geisterwurf')
+        await snap(guest,'Geisterwurf-Handy')
+        await wait(()=>!state.throws.length)
+        await wait(()=>state.grid.includes('X'))
+        await snap(host,'Showdown-Rand')
+      }else assert(!state.players.some(p=>p.ghost))
+    }
+    assert.deepEqual(errors,[])
+    console.log('PASS mode',mode)
+    return
+  }
   if(process.env.TOYBOXTNT_VIEWS){
+    const sound=await host.evaluate(async()=>{
+      const {audio,unlock}=await import('/toyboxtnt/audio.js')
+      const offline=new OfflineAudioContext(1,44100*4,44100)
+      // Schedule the whole mix before starting the offline audio clock.
+      Object.defineProperty(offline,'state',{value:'running'})
+      const real=window.AudioContext
+      window.AudioContext=class{constructor(){return offline}}
+      try{
+        unlock()
+        const s={phase:'play',players:Array.from({length:12},(_,avatar)=>({avatar})),events:[],bombs:[],t:60,showdown:{start:60}}
+        for(const [slot,kind] of ['take','plant','throw','blast','pass','comeback','cheer'].entries()){
+          s.events=[{kind,slot,t:s.t,k:3,item:'life'}]
+          audio(s,{...s,t:s.t-1})
+        }
+        const data=(await offline.startRendering()).getChannelData(0)
+        return data.every(Number.isFinite)&&data.some(n=>Math.abs(n)>.01)
+      }finally{window.AudioContext=real}
+    })
+    assert(sound,'Web Audio should render an audible signal')
     const preview=await host.evaluate(async()=>{
-      const {animal,animalsReady}=await import('/toyboxtnt/animals.js')
-      await animalsReady
+      const {animal8:animal,animals8Ready}=await import('/triggerfriends/animals-eight.js')
+      await animals8Ready
       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
-      canvas.width=1120;canvas.height=840
-      ctx.fillStyle='#192e31';ctx.fillRect(0,0,1120,840)
+      canvas.width=1120;canvas.height=1670
+      ctx.fillStyle='#192e31';ctx.fillRect(0,0,1120,1670)
       for(let i=0;i<12;i++){
-        const x=i%2*554+10,y=Math.floor(i/2)*138+10
-        ctx.fillStyle='#345053';ctx.beginPath();ctx.roundRect(x,y,546,130,18);ctx.fill()
+        const x=10,y=i*138+10
+        ctx.fillStyle='#345053';ctx.beginPath();ctx.roundRect(x,y,1100,130,18);ctx.fill()
         const views=new Set()
-        for(const [j,h] of [2,1,0,3].entries()){
+        for(const [j,h] of [4,3,2,1,0,7,6,5].entries()){
           animal(ctx,i,x+69+j*136,y+65,130,h)
           views.add(ctx.getImageData(x+14+j*136,y+10,110,110).data.join(','))
         }
-        if(views.size!==4)throw Error('Missing direction for animal '+i)
+        if(views.size!==8)throw Error('Missing direction for animal '+i)
       }
       return canvas.toDataURL()
     })
     fs.writeFileSync(path.join(shots,'Blickrichtungen.png'),Buffer.from(preview.split(',')[1],'base64'))
     assert.deepEqual(errors,[])
-    console.log('PASS 12 animals x 4 directions')
+    console.log('PASS 12 animals x 8 directions')
     return
   }
   if(process.env.TOYBOXTNT_FULL){
@@ -128,6 +201,8 @@ async function test(){
     await card.scrollIntoViewIfNeeded()
     await card.screenshot({path:path.join(shots,'Spielkarte.png')})
     await host.click(enter)
+    await h.locator('.lc-options summary').click()
+    await h.locator('.lc-options details > button').click()
     await h.locator('#help').waitFor()
     assert.equal(await h.locator('#sound').getAttribute('aria-pressed'),'false')
     assert.equal(await h.locator('#gore').getAttribute('aria-pressed'),'true')
@@ -138,17 +213,17 @@ async function test(){
     await snap(host,'Werkbank')
     guest=await page(local+'?spiel=toyboxtnt','Mira')
     const g=frame(guest)
-    await g.locator('#players .line').nth(1).waitFor()
+    await g.locator('#players .line').nth(1).waitFor({state:'attached'})
     assert.equal(new URL(guest.url()).searchParams.get('spiel'),'toyboxtnt')
     assert.equal(await guest.locator('#game iframe').getAttribute('src'),'/toyboxtnt/')
     const others=await Promise.all(Array.from({length:10},(_,i)=>joinGuest(local,i+1)))
     await wait(()=>state.players.length===12)
     const watcher=await page(local,'Gast')
     await watcher.tap(enter)
-    await frame(watcher).locator('#wait').filter({hasText:'Du schaust zu'}).waitFor()
+    await frame(watcher).locator('#wait').filter({hasText:'Du schaust zu'}).waitFor({state:'attached'})
     await host.bringToFront()
     await h.locator('#guide').click()
-    assert.equal(await h.locator('#tiles canvas').count(),24)
+    assert.equal(await h.locator('#tiles canvas').count(),26)
     assert.match(await h.locator('#tiles').innerText(),/Kickender Schuh/i)
     await snap(host,'Extras')
     await h.locator('#catalog button').click()
@@ -222,6 +297,8 @@ async function test(){
     await host.click(enter);await h.locator('#fill').click()
     await wait(()=>state?.players.length===12)
     await snap(host,'Werkbank')
+    await h.locator('.lc-options summary').click()
+    await h.locator('.lc-options details > button').click()
     await h.locator('#guide').click()
     await snap(host,'Extras')
     await h.locator('#catalog button').click()
@@ -271,8 +348,8 @@ async function test(){
     assert.equal(await host.locator('[data-priority="0"] .miniCover').getAttribute('src'),'/toyboxtntArt.webp')
     await host.click('[data-priority="0"]');await guest.tap('[data-priority="0"]')
     await host.click('#seriesStart')
-    await h.locator('#players .line').nth(1).waitFor()
-    await g.locator('#players .line').nth(1).waitFor()
+    await h.locator('#players .line').nth(1).waitFor({state:'attached'})
+    await g.locator('#players .line').nth(1).waitFor({state:'attached'})
     await snap(host,'Duell-Werkbank')
     await readyAll(browser)
     await h.locator('#start').click()
@@ -318,7 +395,9 @@ async function test(){
     }
     const scores=await host.locator('#series .totalScore').allTextContents()
     assert.equal(scores.length,2);assert.equal(scores[0],'10')
-    await host.click('#seriesStart');await h.locator('#riders li').nth(1).waitFor()
+    await host.click('#seriesStart')
+    await h.locator('#riders li').nth(1).waitFor({state:'attached'})
+    await h.locator('.lc-lineup .lc-seat').nth(1).waitFor()
     console.log('PASS host, guest, touch, reconnect, three rounds, session, priorities, next game',scores)
   }
   assert.deepEqual(errors,[])

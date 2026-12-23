@@ -17,11 +17,18 @@ export const titles=[
   ['recovery','Phönix','Meiste Reihen aus der Gefahrenzone abgebaut'],
   ['sent','Pazifist','Wenigste gestartete Angriffe bei aktiver Teilnahme'],
   ['comboTime','Dauerbrenner','Längste Combo in Sekunden'],
-  ['margin','Fotofinish','Einzelsieg mit höchstens 5 % Vorsprung vor Boni']
+  ['margin','Fotofinish','Einzelsieg mit höchstens 5 % Vorsprung vor Boni'],
+  ['coldLines','Eiskalt','Meiste Reihen bei kritischer Stapelhöhe abgeräumt'],
+  ['holes','Architekt','Wenigste eingeschlossene Lücken im Schnitt ab 5 Steinen'],
+  ['climb','Underdog','Größter Platzgewinn in den letzten 30 Sekunden'],
+  ['nerves','Nerven aus Stahl','Längste Gesamtzeit in der Gefahrenzone'],
+  ['opponents','Doppelagent','Meiste verschiedene Gegner getroffen, mindestens zwei'],
+  ['bestStreak','Serientäter','Längste Trefferfolge ohne Abwehr, mindestens zwei Treffer']
 ]
 export function metric(key,n){
   if(n==null)return '–'
-  if(['danger','first','fullTime','comboTime'].includes(key))return (n/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:2})+' s'
+  if(['danger','first','fullTime','comboTime','nerves'].includes(key))return (n/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:2})+' s'
+  if(key==='holes')return n.toLocaleString('de-DE',{maximumFractionDigits:3})
   if(key==='rate'||key==='inputRate')return n.toFixed(1).replace('.',',')
   if(key==='recovery')return n+(n===1?' Reihe':' Reihen')
   if(key==='margin')return n?('+'+n+(n===1?' Punkt':' Punkte')):'–'
@@ -77,8 +84,8 @@ export function awardRound(players,goal,elapsed){
   const finish=photoFinish(rows,goal)
   const participants=active.filter(p=>p.sent!=null&&p.inputs>0&&p.pieces>0)
   for(const [key,name,goalText] of titles){
-    const fewest=key==='sent'
-    const candidates=fewest?participants:active
+    const fewest=key==='sent'||key==='holes'
+    const candidates=key==='sent'?participants:key==='holes'?active.filter(p=>p.holes!=null):active
     if(candidates.length<2)continue
     const scores=candidates.map(p=>{
       if(key==='first')return p.out?elapsed-p.eliminated+1:0
@@ -86,6 +93,7 @@ export function awardRound(players,goal,elapsed){
       return p[key]??0
     })
     const best=fewest?Math.min(...scores):Math.max(...scores)
+    if((key==='bestStreak'||key==='opponents')&&best<2)continue
     if((!fewest&&!best)||scores.indexOf(best)!==scores.lastIndexOf(best))continue
     const p=candidates[scores.indexOf(best)]
     const value=rows.find(r=>r.id===p.id).value

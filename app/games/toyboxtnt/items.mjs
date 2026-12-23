@@ -7,8 +7,8 @@ export function drop(s){
   if(s.random()>=.32)return
   const r=s.random()
   if(r<.46)return pick(s,['power','speed','bomb','roll','power','speed'])
-  if(r<.72)return pick(s,['kick','glove','remote','full','pierce','bombPass','wallPass'])
-  if(r<.83)return pick(s,['heart','suit','heart','life','refill','time'])
+  if(r<.72)return pick(s,['kick','glove','remote','full','pierce','bombPass','wallPass','magnet','decoy'])
+  if(r<.83)return pick(s,['heart','suit','heart','magnet','decoy','time','life','refill','suit','time','heart','suit'])
   if(r<.92)return pick(s,['mystery','skull'])
   return pick(s,sweets)
 }
@@ -16,15 +16,17 @@ export function drop(s){
 export function resetGear(p){
   Object.assign(p,{cap:1,range:2,fast:0,roll:false,kick:false,glove:false,remote:false,
     pierce:false,bombPass:false,wallPass:false,shield:0,heart:false,lives:0,
-    curse:null,until:0,use:false,lastItem:null})
+    magnet:false,decoy:false,curse:null,until:0,use:false,lastItem:null})
 }
 
-export function take(s,p,k){
+export function take(s,p,k,via){
   let item=s.items[k]
   if(!item||s.fire.has(k))return
   delete s.items[k]
   if(item==='mystery')item=pick(s,pool)
-  if(item==='time'&&(s.extraTime||s.t>=finale(s)))item='suit'
+  if(item==='time'&&(s.showdown||s.extraTime||s.t>=finale(s)))item='suit'
+  const capped=({speed:p.fast>=2,bomb:p.cap>=3,power:p.range>=4,full:p.range>=4,
+    life:p.lives>=2,refill:p.lives>=2})[item]??(p[item]===true)
   if(sweets.includes(item))p.treats+=(sweets.indexOf(item)+1)*100
   else switch(item){
     case 'speed':p.fast=Math.min(2,p.fast+1);break
@@ -43,8 +45,29 @@ export function take(s,p,k){
     case 'skull':p.curse=pick(s,Object.keys(curses));p.until=s.t+360;break
     default:p[item]=true
   }
-  p.lastItem={item,t:s.t}
-  s.events.push({kind:'take',k,t:s.t,slot:p.slot,item})
+  p.lastItem={item,t:s.t,capped}
+  s.events.push({kind:'take',k,t:s.t,slot:p.slot,item,via,capped})
+}
+// Give direct pickups priority. Pull through an open path of up to two steps.
+export function attract(s,active){
+  if(s.t%9)return
+  for(const p of active){
+    if(!p.magnet)continue
+    const start=cell(s,p),queue=[{k:start}],seen=new Set([start])
+    for(const {k,via} of queue){
+      const item=s.items[k]
+      if(item&&item!=='skull'&&!(item==='bombPass'&&p.kick)){
+        take(s,p,k,via??start)
+        break
+      }
+      if(via!=null)continue
+      for(let d=0;d<4;d++){
+        const to=next(s,k,d)
+        if(seen.has(to)||blocked(s,to)||s.fire.has(to))continue
+        seen.add(to);queue.push({k:to,via:k===start?undefined:k})
+      }
+    }
+  }
 }
 export function ailments(s,active){
   for(const p of active){
@@ -63,21 +86,24 @@ export function protect(s,p){
   if(s.t<p.shield)return true
   if(p.heart){p.heart=false;p.shield=s.t+45;return true}
   if(!p.lives)return false
-  const choices=[]
-  for(let k=0;k<s.grid.length;k++){
-    if(blocked(s,k)||s.fire.has(k)||closing(s,k)<=s.t+90)continue
-    const x=k%s.w,y=Math.floor(k/s.w)
-    const distance=Math.min(8,...s.players.filter(q=>q.alive&&q!==p).map(q=>Math.hypot(q.x-x,q.y-y)),
-      ...s.bombs.map(b=>Math.hypot(b.k%s.w-x,Math.floor(b.k/s.w)-y)))
-    choices.push({x,y,distance})
-  }
-  const pos=choices.sort((a,b)=>b.distance-a.distance)[0]
+  const pos=safeSpot(s,p)
   p.lives--;p.shield=s.t+90
   if(pos){
     s.events.push({kind:'return',k:cell(s,p),t:s.t})
     p.x=pos.x;p.y=pos.y;p.brain={next:s.t+10};p.dir=-1;p.recent=[];p.onGate=null
   }
   return true
+}
+export function safeSpot(s,p){
+  const choices=[]
+  for(let k=0;k<s.grid.length;k++){
+    if(blocked(s,k)||s.fire.has(k)||closing(s,k)<=s.t+90)continue
+    const x=k%s.w,y=Math.floor(k/s.w)
+    const distance=Math.min(8,...s.players.filter(q=>q.alive&&q!==p).map(q=>Math.hypot(q.x-x,q.y-y)),
+      ...[...s.bombs,...s.throws].map(b=>Math.hypot(b.k%s.w-x,Math.floor(b.k/s.w)-y)))
+    choices.push({x,y,distance})
+  }
+  return choices.sort((a,b)=>b.distance-a.distance)[0]
 }
 export function kick(s,b,p){
   if(!p.kick||!route(s,b.k,p.dir,1).length)return false
@@ -123,6 +149,7 @@ export function use(s,p,pushed){
 }
 export function bombSpec(s,p,k){
   const range=p.curse==='short'?1:p.range
-  return {k,range,owner:p.slot,at:p.remote?finale(s)+600:s.t+FUSE,
-    remote:p.remote,pierce:p.pierce,placed:s.t}
+  const remote=p.remote&&!p.decoy
+  return {k,range,owner:p.slot,at:remote?finale(s)+600:s.t+FUSE,
+    remote,pierce:p.pierce,placed:s.t,disguise:p.decoy?'power':undefined}
 }

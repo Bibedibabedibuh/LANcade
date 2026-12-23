@@ -1,4 +1,5 @@
 const ease=t=>t*t*t*(10+t*(-15+6*t))
+const scrollMultiplier=2
 export function glide(view,point,intro=false){
  if(view.reduced.matches){view.center(point);return}
  // The opening follows the last stretch of road towards the player's hero.
@@ -12,7 +13,8 @@ export function cameraMotion(v,dt,pan){
  const key=code=>Number(v.keys.has('Arrow'+code))
  const dx=key('Right')-key('Left'),dy=key('Down')-key('Up')
  const k=630/Math.max(1,Math.hypot(dx,dy)),scale=v.scale||1
- const x=dx*k+(pan?.x||0)/scale,y=dy*k+(pan?.y||0)/scale
+ const x=scrollMultiplier*(dx*k+(pan?.x||0)/scale)
+ const y=scrollMultiplier*(dy*k+(pan?.y||0)/scale)
  if(x||y)v.travel=null
  if(v.travel){
   const g=v.travel

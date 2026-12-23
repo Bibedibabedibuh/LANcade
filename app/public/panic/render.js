@@ -1,5 +1,5 @@
 import {sprites,colors,sparkle,random} from './art.js'
-import {MAX_STOP,LOSS_MS,popAt} from './rules.js'
+import {MAX_STOP,LOSS_MS,popAt,RISK_MS,RESCUE_MS} from './rules.js'
 export {LOSS_MS}
 export const levels=['Leicht','Mittel','Schwer','Profi']
 
@@ -127,11 +127,13 @@ function particles(g,c,p,now,age){
     if(m.kind!=='pop'||m.serial<=group.serial)continue
     group.serial=m.serial
     const rand=random(m.serial),bits=[]
-    for(let n=0;n<m.count;n++){
+    for(let n=0;!reduced.matches&&n<m.count;n++){
       const i=m.indices[n]
-      for(let k=0;k<8;k++)bits.push({
+      const count=m.chain>=10?20:m.chain>=4?14:8
+      for(let k=0;k<count;k++)bits.push({
         x:i%6+.5,y:Math.floor(i/6)+.5-p.rise,
-        dx:rand()*1.8-.9,dy:rand()*-1.6,color:k%2?'white':colors[m.colors[n]],
+        dx:(rand()-.5)*(k<8?1.8:3),dy:rand()*(k<8?-1.6:-2.2),
+        color:k>=8?'#ffdf67':k%2?'white':colors[m.colors[n]],
         at:popAt(m,n+1)
       })
     }
@@ -141,21 +143,62 @@ function particles(g,c,p,now,age){
   let caption
   for(const fx of group.bursts){
     const elapsed=now-fx.start
-    for(const b of fx.bits){
+    if(!reduced.matches)for(const b of fx.bits){
       const t=(elapsed-b.at)/350
       if(t<0||t>=1)continue
       sparkle(g,100*(b.x+b.dx*t),100*(b.y+b.dy*t+t*t),15*(1-t),b.color)
     }
-    if(fx.m.chain>1||fx.m.shock||fx.m.count>=4)caption=fx
+    const m=fx.m
+    if((m.chain>1||m.shock||m.count>=4||m.risk)&&(!caption||m.chain>=caption.m.chain))caption=fx
   }
-  if(!caption)return
-  const {m,bits,start}=caption,t=(now-start)/(m.duration+500)
-  const burst=m.shock?'SCHOCK!':m.chain>1?'KETTE ×'+m.chain:m.count+'er KOMBO'
-  const y=Math.max(100,bits[0].y*100-110-t*90)
-  g.save();g.globalAlpha=Math.min(1,(1-t)*3)
-  g.shadowColor='#250f3e';g.shadowBlur=9
-  label(g,burst,300,y,71,'#ffed76')
-  if(m.bonus)label(g,'STOPP +'+seconds(m.bonus),300,y+49,44,'#88ffed')
+  return caption
+}
+
+// Keep the cursor and occupied rows free. On a tall stack the compact
+// callout takes the score slot, leaving danger and incoming attacks visible.
+function feedback(g,p,fx,now,age){
+  const saved=p.rescue&&!p.danger&&p.rescue.left>age?p.rescue:null
+  if(!fx&&!saved)return
+  const m=fx?.m,chain=saved?0:m.chain
+  const elapsed=saved?RESCUE_MS-saved.left+age:now-fx.start
+  const duration=saved?RESCUE_MS:m.duration+500
+  const color=saved?'#78ffd1':chain>=10?'#ffdf67':chain>=7?'#ff89ed':chain>=5?'#ffc769':chain>=3?'#81efff':'#ffed76'
+  const title=saved?'GERETTET!':chain>=10?'PANEL PANIC!':chain>=7?'UNGLAUBLICH!':
+    chain>=5?'FANTASTISCH!':chain>1?'KETTE ×'+chain:m.shock?'SCHOCK!':m.count>=4?m.count+'er KOMBO':'RISIKO +'+m.risk
+  const bonus=saved?saved.bonus:m.bonus
+  const details=[]
+  if(chain>=5)details.push('KETTE ×'+chain)
+  if(!saved&&m.risk&&!title.startsWith('RISIKO'))details.push('RISIKO +'+m.risk)
+  if(bonus)details.push('STOPP +'+seconds(bonus))
+  const motion=!reduced.matches
+  const pulse=motion&&chain>=5?Math.max(0,1-elapsed/320):0
+  g.save()
+  g.globalAlpha=Math.min(1,(duration-elapsed)/300)
+  if((chain>=3||saved)&&!p.danger){
+    let rim=color
+    if(motion&&chain>=7){
+      const y=1450-(elapsed%1150)*1.45
+      rim=g.createLinearGradient(0,y-330,0,y+330)
+      const wave=chain>=10?['#ff699f','#ffdb52','#fff','#68ffeb','#9d80ff']:[color,'#99faff','#fff','#99faff',color]
+      wave.forEach((v,i)=>rim.addColorStop(i/4,v))
+    }
+    g.strokeStyle=rim;g.lineWidth=7+3*pulse
+    g.shadowColor=color;g.shadowBlur=8+14*pulse
+    g.beginPath();g.roundRect(5,5,610,1310,22);g.stroke()
+    g.shadowBlur=0
+  }
+  if(!saved||saved.close){
+    if(p.y>=3&&!/[1-9]/.test(p.cells.slice(0,18))){
+      g.translate(310,181)
+      g.scale(1+pulse*.09,1+pulse*.09)
+      g.shadowColor='#250f3e';g.shadowBlur=8
+      label(g,title,0,9,73,color,'center',516)
+      if(details.length)label(g,details.join(' · '),0,61,42,'#abfff1','center',540)
+    }else if(!p.warnings?.length){
+      box(g,320,7,288,59,15,'#222054')
+      label(g,title,464,51,43,color,'center',274)
+    }
+  }
   g.restore()
 }
 
@@ -217,7 +260,8 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
   box(g,0,0,620,1320,26,accent)
   box(g,5,5,610,1310,23,'#222054')
   const compact=canvas.clientWidth<180
-  const alert=lost||p.out?'':p.freeze?'Stopp · '+seconds(p.freeze):p.danger?'Gefahr! '+seconds(p.grace-p.danger):''
+  const alert=lost||p.out?'':p.freeze?'Stopp · '+seconds(p.freeze):p.danger?'Gefahr! '+seconds(p.grace-p.danger):
+    p.riskRows&&!p.warnings?.length?'Risiko ×'+p.riskRows+' · '+seconds(p.riskLeft):''
   const title=p.cpuLevel===undefined||compact?p.name:p.name+' · '+levels[p.cpuLevel]
   if(!lost&&!p.out&&p.warnings?.length){
     attackRail(g,p,now)
@@ -260,7 +304,7 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
         s=reduced.matches?100:100*Math.min(1,Math.max(.55,until/40))
         x+=(100-s)/2;y+=(100-s)/2
         const flashing=elapsed<popAt(m,0)&&!reduced.matches
-        g.globalAlpha=flashing ? .76+.23*Math.cos(elapsed*.05) : .72
+        g.globalAlpha=flashing ? .8+.19*Math.cos(elapsed*.018) : .72
       }
     }else if(i<72&&jump[i%6]){
       // Compress the top tile slightly so the warning never hides it.
@@ -294,9 +338,16 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
     g.fillStyle='#6bf5ff';g.fillRect(0,1200,600*p.freeze/MAX_STOP,12)
   }
   if(!lost&&p.danger){
-    g.fillStyle='#ff3e6255';g.fillRect(0,0,600,105)
+    g.save()
+    g.globalAlpha=reduced.matches ? .24 : .19+.14*Math.cos(now/75)
+    g.fillStyle='#ff3e62'
+    for(let x=0;x<6;x++)if(p.cells[x]!=='0')g.fillRect(x*100,0,100,190)
+    g.restore()
     g.fillStyle=accent;g.fillRect(0,0,600*(1-p.danger/p.grace),12)
+  }else if(!lost&&p.riskRows){
+    g.fillStyle='#ffbf44';g.fillRect(0,1224,600*p.riskLeft/RISK_MS,10)
   }
+  const fx=main&&!lost&&!p.out&&p.online?particles(g,canvas,p,now,age):null
   if(!p.out&&!lost){
     const x=p.x*100+2,y=p.y*100-offset+2
     g.lineJoin='round'
@@ -305,11 +356,15 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
     }
     for(const dx of [0,196])for(const dy of [0,96])box(g,x+dx-10,y+dy-10,20,20,5,'#fff16e')
   }
-  if(main&&!lost)particles(g,canvas,p,now,age)
   if(lost||p.out||!p.online){
     if(lost)g.globalAlpha=Math.min(1,Math.max(0,(loss-650)/250))
     g.fillStyle='#0e0828a8';g.fillRect(0,0,600,1240)
     label(g,lost?'Aus!':p.quit?'Aufgegeben':'Offline',300,615,96,'#ffcb71')
   }
   g.restore()
+  if(canvas.dataset.role==='rival'&&!lost){
+    g.beginPath();g.roundRect(7,7,606,1306,21)
+    g.strokeStyle='#ff415d';g.lineWidth=7;g.stroke()
+  }
+  if(main&&!lost&&!p.out&&p.online)feedback(g,p,fx,now,age)
 }

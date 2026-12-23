@@ -1,4 +1,4 @@
-﻿LANcade 1.25.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+﻿LANcade 1.26.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 21 Spiele mit bis zu zwölf Spielern
 
 Mini Motocross · Alpenpass
@@ -113,19 +113,31 @@ oder nutzt Jetpack und Taschenportal. Jeder Meter Besthöhe zählt 10 Punkte,
 jedes Uran 25. Ab 120 Sekunden erreichst du das Schiff. Für eine Runde
 allein füge einen Bot hinzu. Bei aktiver Aufholhilfe lädt die Feder schneller.
 Triff die türkisen Pfeile für Aufwind. Die Spielleitung wählt Aus, Normal oder Party.
+Neue Höchstlandungen füllen den Flow. Ab 10 lädt die Feder schneller.
+Bei 20 folgt ein automatischer 7-m-Sprung. Haken markieren sichere Tritte,
+Ausrufezeichen zeigen riskante Wege mit mehr Uran. Superuran zählt 150 Punkte.
+Bei 120, 150 oder 180 Sekunden ist das Ziel mindestens 360, 450 oder 540 m hoch.
+Zur Halbzeit steht die Höhe fest. Schnelle Gruppen bekommen mehr Strecke im All.
+Die Krone zeigt die Führung. In den letzten 15 Sekunden gibt es mehr Uran.
+Der Traktorstrahl am Ende und die sieben Ehrentitel ändern keine Punkte.
 
 Cable Clash
 Lenke mit WASD, Pfeilen, Gamepad oder Wischen. Ein Chip bringt ein
 Glied, eine Kabelrolle zwei und ein Goldstecker drei. Der Host wählt,
 was zählt. Bei „Endlänge“ gewinnt das längste Kabel am Schluss, bei
 „Gesammelt“ zählt die Summe aller gesammelten Glieder. „Kombination“
-addiert beide Werte. Nach einem Crash startest du mit vier Gliedern.
+addiert die dreifache Endlänge und die gesammelten Glieder. Nach
+einem Crash behältst du je nach Einstellung ein Viertel deiner Länge
+oder startest mit vier Gliedern. Du bist dann 1,5 Sekunden geschützt.
 Deine Sammelsumme bleibt erhalten. Halte R gedrückt oder tippe auf
 deinen Platz, um die Rangliste zu vergrößern. Allein spielen kannst
 du mit „+ Bot“ oder „Auffüllen“.
-Unter „Spielfeld“ kann der Host drei Optionen kombinieren. Offene
-Ränder verbinden gegenüberliegende Seiten. Die violetten Öffnungen
-führen durch einen Tunnel. Orange gestreifte Blöcke sind Hindernisse.
+Unter „Spieloptionen“ wählt der Host eine von sechs Arenen. Offene
+Ränder verbinden gegenüberliegende Seiten, Tunnel verbinden gleichfarbige
+Öffnungen. Orange gestreifte Blöcke sind Hindernisse. Power-ups,
+Ereignisse und Restlänge lassen sich einzeln abschalten. Netzwerk-Lag
+bremst dich, Overclock beschleunigt alle anderen für fünf Sekunden.
+Die Erklärungen aller Effekte findest du unter „Alle Einstellungen“.
 
 Aim Gott
 Vor dem Start wählt der Host eine der sieben Karten oder „Zufall“ für alle.
@@ -259,6 +271,10 @@ es eine eigene Heldenrangliste. „Statistik“ zeigt alle Rundenwerte.
 
 AUTOMATISCHE UPDATES
 
+Langsame Downloads laufen weiter, solange Daten eintreffen. Erst nach
+drei Minuten ohne Daten endet der Versuch. Zum Abbrechen das Fenster
+schließen. Ein erkanntes Pflichtupdate bleibt erforderlich.
+
 LANcade prüft beim Start die öffentlichen GitHub-Releases. Dafür braucht
 ihr kein GitHub-Konto. Bei Version 1.7 fehlt der Updater, bei 1.8.0 und
 1.9.0 kann die Prüfung ohne Anmeldung fehlschlagen. Installiert in diesen
@@ -301,17 +317,37 @@ MITSPIELER EINLADEN
   um anzunehmen oder abzulehnen. Bei vollen oder laufenden Runden
   können Gäste ohne Platz zuschauen.
 • IP-Adresse – Den internen oder externen Link zum Spiel kopieren.
-• QR-Code – Im selben Netz mit dem Smartphone scannen. Der Code führt
-  immer zur internen Adresse.
+• QR-Code – Führt bei LAN und LAN + Internet zur internen Adresse,
+  bei Internet zum öffentlichen HTTPS-Link.
 
-Extern ist beim Start ausgeschaltet. Nur bei vorhandenem HTTPS-Proxy
-auf dem Party-PC unter „Öffentliche IP einrichten“ die öffentliche
-IPv4-Adresse und bei Bedarf den HTTPS-Port eintragen. Der Proxy muss
-WebSockets und HTTP an 127.0.0.1 auf dem LANcade-Port weiterleiten,
-den öffentlichen Host beibehalten und X-Forwarded-Proto auf https setzen.
-Alle Teilnehmer sehen den Link. Begrenzt den Zugang auf eure Gäste.
-„Zugang deaktivieren“ trennt externe Gäste. LANcade schließt den Zugang
-auch beim Beenden oder fünf Sekunden nach dem letzten Host-Tab.
+Unter „Einladen“ → „Hosting-Modus“ wählt der Host den Zugang.
+• LAN – Lokales Netz oder Party-WLAN. Standard bei jedem Start.
+• Internet – Nur über HTTPS. Vorher das Party-WLAN beenden.
+• LAN + Internet – Beide Zugänge gleichzeitig.
+„Übernehmen“ trennt Gäste, deren Zugang entfällt. Der Host bleibt
+verbunden. Ein Klick auf die Online-Anzahl oder den Ping im Spiel
+zeigt die Verbindungszeiten aller Spieler in Millisekunden.
+
+Bei Auswahl eines Internet-Modus fragt LANcade die öffentliche IPv4
+über ipify ab, wenn das Adressfeld leer ist. Prüft die IP und ergänzt
+bei Bedarf den HTTPS-Port. Die IP kann auch manuell eingetragen werden.
+Der HTTPS-Proxy ist integriert und benötigt keine Zusatzinstallation.
+• TCP 443 im Router an Port 443 des Party-PCs weiterleiten und in der
+  Firewall erlauben. Den internen LANcade-Port nicht freigeben.
+• Bei einem anderen HTTPS-Port diesen an denselben Port weiterleiten
+  und zusätzlich TCP 80 für die Zertifikatsprüfung freigeben.
+• Bedingungen von Let’s Encrypt bestätigen und „Übernehmen“ anklicken.
+  LANcade besorgt und erneuert das Zertifikat automatisch. Die IP
+  erscheint in öffentlichen Zertifikatsprotokollen.
+• „Erreichbarkeit testen“ anklicken und den QR-Code am Handy mit
+  ausgeschaltetem WLAN über Mobilfunk öffnen. Die Lobby bestätigt,
+  wenn HTTPS und WebSocket funktionieren. Testlink zwei Minuten gültig.
+• Wer den HTTPS-Zugang erreicht, kann beitreten. „LAN“ trennt externe
+  Gäste. Nicht mehr benötigte Freigaben im Router entfernen.
+• Bei IP-Wechsel „IP ermitteln“ und erneut „Übernehmen“ wählen.
+  Der Anschluss braucht eine von außen erreichbare öffentliche IPv4.
+• „Vorhandenen HTTPS-Proxy verwenden“ nur bei eigener Proxy-Einrichtung
+  auswählen. Details findet ihr in der README.md.
 
 PARTY-SESSION
 
@@ -338,12 +374,29 @@ TOYBOX TNT
 3. Erst mit dem Kickenden Schuh kannst du Bomben schubsen. Lauf dafür
    gegen eine Bombe. Betritt eine Weiche, um sie zu drehen.
    E, X oder die Extrataste stoppen, schlagen oder zünden Bomben.
-   „Extras“ erklärt alle 24 Symbole. Vor dem Finale hast du 90 Sekunden,
-   ab sieben Spielern zwei Minuten. Eine Uhr gibt einmal fünf Sekunden
-   dazu. Die letzten zehn Sekunden gehören dem Finale.
-4. Die meisten allein gewonnenen Durchgänge entscheiden, danach die
-   niedrigste Summe der Plätze. Mit Tab öffnest du die Rangliste.
-5. Enthält übertriebene Cartoon-Gewalt. Du kannst Blut, Effekte und Ton
+   „Extras“ erklärt alle 26 Symbole. Vor dem Finale hast du bis zu
+   90 Sekunden, ab sieben Spielern zwei Minuten plus mögliche Zeitboni.
+   Ab vier Spielern startet für die letzten beiden der Showdown. Die
+   Arena schrumpft und nach höchstens 25 Sekunden beginnt das Finale.
+   Im zehnsekündigen Finale musst du den gestreiften Rand verlassen.
+4. Unter „Spieloptionen“ wählt der Host einen von vier Modi.
+   Classic – wer ausscheidet, schaut zu. Vorauswahl in Sessions.
+   Revenge – in freien Partien vorausgewählt, mit Geistern ab drei Plätzen.
+   Als Geist bewegst du dich mit links und rechts am Rand, oben und unten
+   ändern die Wurfweite. Wirf mit der Bombentaste alle acht Sekunden eine
+   Geisterbombe. Ein direkter Treffer bringt dich einmal pro Durchgang
+   zurück. Mit Beginn des Finales verschwinden die Geister.
+   Team TNT – die Plätze gehören abwechselnd zu Rot und Blau. Bomben
+   deiner Teamkameraden sind ungefährlich. Eigene können dich treffen.
+   Ist nur noch ein Team übrig, gewinnt das ganze Team den Durchgang.
+   Hot Potato – laufe ohne eigene Bomben. Mit der tickenden Bombe bist du
+   15 % schneller. Berühre einen anderen Spieler, um sie weiterzugeben.
+   Die Lunte läuft neun Sekunden, auch über mehrere Übergaben hinweg.
+   Nach jeder Übergabe ist die Bombe eine Sekunde gesperrt. Beim Knall
+   scheidet der Träger aus und die Überlebenden spielen weiter.
+5. Die meisten gewonnenen Durchgänge entscheiden, danach die niedrigste
+   Summe der Plätze. Mit Tab öffnest du die Rangliste.
+6. Enthält übertriebene Cartoon-Gewalt. Du kannst Blut, Effekte und Ton
    an der Werkbank oder im Spiel über das Zahnrad lokal einstellen.
 
 BRICKSTORM
@@ -371,12 +424,14 @@ BRICKSTORM
    Start beginnt die Runde oder öffnet im Spiel die Regeln. Beim Zuschauen
    wechselt ←/→ das Spielfeld, A die Ansicht und X als Host das Bot-Tempo.
 3. Mehrere Reihen auf einmal treffen in Battle und Power-ups das gelbe Ziel.
-   Q oder ein Klick wechselt es. Nach einem Treffer gelten drei Sekunden Schutz.
+   Q oder ein Klick wechselt es. Treffer innerhalb von 15 Sekunden geben
+   3, 5 und danach 7 Sekunden Schutz. Frost und Spiegel teilen sich
+   eine Sperre von 12 Sekunden. Maximal zwei negative Zeiteffekte wirken.
 4. Alle 10 bis 15 Steine erscheint ein magischer Kern. Räume seine Reihe
    ab oder zerstöre sein Quadrat, um ein Extra zu erhalten. Halte dafür
    einen Platz frei. Mit 1, 2 und 3 aktivierst du die Extras.
    Gold hilft dir, Rot trifft das Ziel.
-   Unter „Regeln“ findest du alle 20 Extras. Für den Laser die Spalte
+   Unter „Regeln“ findest du alle 24 Extras. Für den Laser die Spalte
    antippen oder mit Links/Rechts wählen und mit Drop bestätigen.
 5. Die Konteranzeige zählt drei Sekunden herunter. Jede volle Reihe
    wehrt eine Störreihe ab. Ein Perfect Clear bringt 1.500 Punkte pro Level.
@@ -386,11 +441,23 @@ BRICKSTORM
 7. Tippe auf deinen Platz für die Rangliste. Zuschauer sehen zusätzlich
    das spannendste Duell. Tippe auf einen Namen für die Einzelansicht.
 8. Mit „Weiter“ deckt ihr gemeinsam die Auszeichnungen auf. Bonuspunkte
-   können noch Plätze ändern. „Statistik“ zeigt alle 17 Titel und die
+   können noch Plätze ändern. „Statistik“ zeigt alle 23 Titel und die
    Rundenwerte. Ein Stern markiert den Gewinner eines aufgedeckten Titels.
 9. Unter „Arena“ wählt der Host eine von acht Kulissen mit eigener Musik.
    „Audio“ regelt Musik, Effekte und optionale lokale Systemstimmen.
-10. Die Angriffsvorschau gibt dir vor Extras 1,2 Sekunden für Schild oder
+10. In den Spieloptionen kann der Host Fever, Comeback und Finale einzeln
+    ein- und ausschalten. Standardmäßig sind alle drei aktiv.
+    Drei Abräumzüge in Folge starten Fever mit 10 Sekunden doppelten
+    Punkten. In den obersten fünf Reihen erhältst du einmal pro Runde
+    eine letzte Chance. Schaffe zwei Reihen in 5 Sekunden, damit die
+    untersten zwei spielbaren Reihen zusätzlich verschwinden.
+11. Das Finale zeigt zwei gleich große Spielfelder. Ab drei Startplätzen
+    beginnt nach 45 Sekunden im Finale Sudden Death, außer in Score Attack.
+    Ein früherer Ablauf der Rundenuhr hat Vorrang.
+12. Aktiviere den Chaosmodus und wähle unter „Chaosereignisse“ die
+    gewünschten Effekte aus. Sie beginnen alle 30 bis 60 Sekunden mit
+    5 Sekunden Vorwarnung. Ohne Auswahl finden keine Ereignisse statt.
+13. Die Angriffsvorschau gibt dir vor Extras 1,2 Sekunden für Schild oder
     Bumerang. Die Zeitmaschine holt deinen Stapel von vor fünf Sekunden
     zurück. Ein Meteoritenschauer trifft alle ungeschützten Gegner.
 
@@ -420,9 +487,16 @@ PANEL PANIC
 4. Drei gleiche Symbole in einer Zeile oder Spalte platzen nacheinander.
    Nutze Lücken sofort und fange fallende Steine mit einem Tausch ab.
    Wenn nachrückende Steine treffen, verlängert sich deine Kette.
+   Jede weitere Kettenstufe lässt dir 0,1 Sekunden mehr zum Vorbereiten,
+   insgesamt bis zu 0,4 Sekunden. Licht und Musik steigern sich mit.
    Ketten und Gruppen ab vier Steinen stoppen den Anstieg und die Gefahr
    am oberen Rand für bis zu sechs Sekunden. „Anheben“ beendet den Stopp.
    Die zwei Minuten in Time Attack laufen weiter.
+   Befreist du den oberen Rand im letzten Viertel der Rettungszeit,
+   kannst du alle 15 Sekunden bis zu eine Sekunde Stoppzeit gewinnen.
+   Außerhalb des Trainings bringt ein Treffer innerhalb von 2,5 Sekunden
+   nach dem Anheben einer Reihe Extrapunkte. Je höher der Stapel,
+   desto größer der Bonus.
 5. Im Battle Royale schickst du ab vier normalen Steinen einen Störblock
    und ab acht mehrere. Ketten erzeugen bis zu zwölf Schichten.
    Über dem Feld siehst du, wie sich der Angriff aufbaut. Nach dem
@@ -431,8 +505,11 @@ PANEL PANIC
    Blitz schicken einen Metallriegel, jeder weitere Blitz im selben
    Treffer einen zusätzlichen. Räume direkt am Riegel eine Gruppe ab,
    um ihn zu öffnen.
-6. Dein Ziel ist gelb, dein Angreifer rosa markiert. Scheidet dein Ziel
-   aus, übernimmst du dessen Ziel. Zu zweit greift ihr euch gegenseitig an.
+6. Gold markiert dein Ziel, Rot deinen Angreifer. Scheidet dein Ziel aus,
+   übernimmst du dessen Ziel. Im Finale siehst du beide Felder gleich
+   groß. Nach einer Minute im Duell steigt das Tempo schneller.
+   In Time Attack und Battle Royale kann der Host vor dem Start über
+   „Handicap“ den automatischen Anstieg pro Spieler und Bot anpassen.
 7. Gefährdete Spalten hüpfen und die Musik wird schneller. Je nach
    Spielstufe und Modus bleiben am Rand 0,4 bis 2,2 Sekunden zur Rettung.
    Tippe zum Vergrößern auf ein kleines Gegnerfeld.
@@ -456,14 +533,28 @@ GALAXY BRAWL
    Shift links oder die rechte Maustaste zündet die
    Spezialwaffe. Die Leertaste löst eine Nova aus.
 4. Sammle goldene Doppelpfeile und bestätige das gewünschte Upgrade mit Enter.
+   Volle Felder werden übersprungen. Bei Vollausbau gibt es 250 Punkte.
+   Slot 6 zeigt bis zu fünf Novas. Beim Abschuss verlierst du rund 35 %
+   der Ausbaustufen, auf Bullet Hell 50 %. Dein Nova-Vorrat halbiert sich.
+   Nach dem Neustart hast du acht Sekunden für die Bergung am Abschussort.
+   Grüne Bonusgegner geben bei Rückstand eine Waffenstufe, wenn die
+   Aufholhilfe „Bessere Beute“ oder „Beides“ aktiv ist.
    In Slot 2 verstärkst du die feste Hauptwaffe von Stufe 1 bis 5.
-   Die Viper feuert Plasma, die Phantom Laser und die Titan Streufeuer.
+   Die Viper steigert sich von zwei auf vier pulsierende Plasmaschüsse,
+   die Phantom von zwei auf drei Hochenergielaser und die Titan von drei
+   auf neun Geschosse pro Salve.
    Slot 5 aktiviert automatische Lenkraketen gegen Luft- und Bodenziele.
    Je nach Stufe starten 1, 2 oder 3 Raketen alle 3, 2,5 oder 2 Sekunden.
    Cyansterne geben je eine Nova, magentafarbene Dollarzeichen 350 Punkte.
    Ein lila Portal bringt dich 180 m voran und überspringt eine Gegnerwelle.
    Wähle dein Ziel mit Q oder in der Rangliste. Bei voller Leiste löst
-   Backspace einen zufälligen Störangriff aus.
+   Backspace einen zufälligen Störangriff aus. Eine Energiekugel kündigt
+   ihn eine Sekunde vorher an. Weiche bei Schrottregen den Trümmern aus.
+   Bei Fehlzündung schießt deine Hauptwaffe unregelmäßig.
+   In Score Attack, Endless und Team Battle bekommst du ab 105 % Tempo
+   5 % mehr Kampfpunkte und ab 115 % Tempo 10 %.
+   Im 30-Sekunden-Finale der Zeitrunden siehst du den Abstand zum Rivalen.
+   Schieße die goldenen Bonusziele ab, um je 150 Extrapunkte zu erhalten.
 5. In Survival zählt die Strecke. Die Explosionen unter den
    Namen zeigen Todesorte. Endless läuft, bis der Host die Runde beendet.
    Rechts unten kannst du die aktuelle Tastenbelegung aufklappen.

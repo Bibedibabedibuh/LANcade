@@ -1,13 +1,20 @@
 export const MAX_START=99, MAX_STOP=6000, GRACE=800
 export const STEP=20, SWAP=60, FAST_FORWARD=64
 export const LOSS_MS=1300
+export const RISK_MS=2500, RESCUE_MS=1100, RESCUE_COOLDOWN=15000
 
 // Interpolate between the slow and fast endpoints. Use fractional levels for
 // the simulation, whole levels for the lobby and HUD.
 export const riseMs=level=>5900*(300/5900)**((level-1)/(MAX_START-1))
-export function speedAt(start,mode,elapsed){
+export const FINAL_RAMP_MS=60000
+export const handicaps=[
+  {percent:-15,name:'Einsteiger'},{percent:-10,name:'Gelegenheitsspieler'},
+  {percent:0,name:'Normal'},{percent:10,name:'Experte'},{percent:20,name:'Profi'}
+]
+export function speedAt(start,mode,elapsed,duelMs=0){
   if(mode==='training')return 1
-  return Math.min(MAX_START,start+Math.max(0,elapsed)/(mode==='royale'?2000:3600))
+  const extra=mode==='royale'&&duelMs>=FINAL_RAMP_MS?1+Math.floor((duelMs-FINAL_RAMP_MS)/3000):0
+  return Math.min(MAX_START,start+Math.max(0,elapsed)/(mode==='royale'?2000:3600)+extra)
 }
 // The rise speed and the CPU profile are independent of these settings.
 export const difficulties=[
@@ -16,15 +23,14 @@ export const difficulties=[
   {name:'Schwer',colors:6,flash:200,beat:60,hover:80,solo:400,battle:800,reward:.7}
 ]
 export const hoverMs=level=>difficulties[level].hover
-// Round cumulative times, not individual beats. A long combo stays within
-// half a simulation tick of the intended rhythm on all three difficulties.
-const panelMs=ms=>Math.round(ms*115/(100*STEP))*STEP
+// Round cumulative beats to avoid drift. The reveal of garbage keeps its
+// original beat. On Normal, coloured panels pop every 150 ms after the flash.
 export function popAt({flash,beat},n){
-  return panelMs(flash+n*beat)
+  return Math.round((flash+n*beat*1.5)/STEP)*STEP
 }
-export function popTiming(count,level,opening=0){
-  const {flash,beat}=difficulties[level]
-  // Only matched panels slow down. Keep the subsequent garbage reveal rate.
+export function popTiming(count,level,opening=0,chain=1){
+  const {beat}=difficulties[level]
+  const flash=difficulties[level].flash+Math.min(4,chain-1)*100
   return {flash,beat,duration:popAt({flash,beat},count)+opening*beat}
 }
 export function stopBonus(count,chain,level,high){

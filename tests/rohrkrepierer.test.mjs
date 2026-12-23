@@ -8,7 +8,9 @@ import {camera} from '../app/public/rohrkrepierer/camera.js'
 import {backdrop} from '../app/public/rohrkrepierer/paint.js'
 import {W,H,bed,ranked,ground,surface,drops,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,weapons,inventory} from '../app/public/rohrkrepierer/rules.js'
 import {PartySeries} from '../app/series.mjs'
+import {RELOAD,HZ,TELEPORT,tiers,rarity,pickDrop,remoteShot,lead,LIVES,TEAMS,ROULETTE} from '../app/public/rohrkrepierer/rules.js'
 import {honors} from '../app/presentation.mjs'
+import {roundAwards} from '../app/games/rohrkrepierer/awards.mjs'
 
 const seats=n=>Array.from({length:n},(_,i)=>({id:'person'+i,name:'Test '+i,online:true}))
 const start=(n=3)=>{
@@ -22,13 +24,17 @@ for(let n=2;n<=12;n++)test(n+' Plätze · komplette Runde mit Bots',()=>{
   const roster=seats(n).map((u,i)=>i?{...u,bot:i%3}:u)
   const g=match(roster,{map:n%3,duration:180},n)
   while(!g.done)tick(g)
-  assert.equal(g.tick,10800)
+  assert.equal(g.end,10800)
+  assert.ok(g.tick>=g.end&&g.tick<=g.end+18*HZ)
+  assert.equal(g.shots.length,0)
   assert.deepEqual(result(g.players).participants,['person0'])
   assert.ok(g.rev>0)
   assert.ok(g.players.slice(1).every(p=>p.shots>0))
   for(const p of g.players){
-    assert.ok(p.x>0&&p.x<W&&p.y<=H&&p.energy>=0&&p.energy<=100)
-    assert.equal(p.score,p.kills*3+p.assists-p.self)
+    assert.ok(p.x>0&&p.x<W&&p.y<=H)
+    assert.ok(!('energy' in p)&&!('regen' in p))
+    assert.equal(p.score,p.kills*3+p.assists-p.self+p.bonus)
+    assert.equal(p.bonus%2,0)
   }
   g.columns.forEach((a,i)=>{
     assert.ok(a.length%2&&a.at(-1)<=bed(i,g.map))
@@ -52,6 +58,97 @@ test('Eingaben aller Menschen, Stale Messages und Tickgrenzen',()=>{
   assert.equal(p.shots,1)
   for(let i=0;i<32;i++)tick(g)
   assert.equal(p.dir,0)
+})
+
+test('Letzte Goldkiste, Abwurfstopp, Auswertung nach dem letzten Treffer',()=>{
+  const g=start(2),[p,q]=g.players
+  g.wind=0;g.tick=g.end-30*HZ-1;g.dropAt=g.contestAt=Infinity
+  tick(g)
+  assert.equal(g.packs.length,1);assert.equal(rarity(g.packs[0].w),2)
+  g.packs=[];g.tick=g.end-10*HZ-1;g.dropAt=0
+  tick(g);assert.equal(g.packs.length,0)
+  g.tick=g.end-1;q.hp=3
+  g.shots.push({x:q.x,y:q.y-120,vx:0,vy:130,id:1,owner:0,w:0,born:g.tick,origin:p.x})
+  tick(g)
+  assert.ok(g.last&&!g.done)
+  act(g,p,'down');act(g,p,'up');assert.equal(p.shots,0)
+  advance(g,400)
+  assert.ok(g.done);assert.equal(p.score,3);assert.equal(q.hp,0)
+})
+test('Nachspielzeit lässt die Atomwarnung auslaufen und begrenzt Bodentruppen',()=>{
+  const g=impactScene(NUKE)
+  g.end=g.tick+1;tick(g);assert.ok(g.last)
+  advance(g,179);assert.ok(g.rev>0)
+  const h=impactScene(SQUAD)
+  h.players[1].safe=999;h.end=h.tick+1
+  advance(h,241)
+  assert.ok(h.done)
+})
+test('Sudden Death nur bei geteiltem ersten Platz, nur Standardkanonen und maximal 30 Sekunden',()=>{
+  const g=start(),[a,b,c]=g.players
+  a.score=b.score=6;g.tiebreak=1;g.end=2
+  tick(g)
+  assert.ok(g.sudden&&c.out&&c.dead)
+  assert.equal(a.hp,40);assert.equal(b.hp,40);assert.deepEqual(inventory(a),[])
+  act(g,a,'shield');assert.equal(a.shield,0)
+  advance(g,65)
+  input(g,a,{weapon:2,tick:g.tick,seq:1,dir:0,power:60,angle:50,action:'down'})
+  assert.equal(a.since,null)
+  resolve(g,[{id:++g.serial,owner:0,w:0,target:1,x:b.x,y:b.y}])
+  tick(g)
+  assert.ok(g.done);assert.deepEqual(result(g.players).places,[[a.id],[b.id],[c.id]])
+  assert.equal(a.score,6)
+  const h=start(2);h.tiebreak=1;h.end=2;tick(h)
+  advance(h,30*HZ)
+  assert.ok(h.done);assert.equal(h.tick,1802)
+  assert.equal(result(h.players).places[0].length,2)
+})
+test('Drei Leben, dann Zuschauer und Vorrang für den letzten Panzer',()=>{
+  const g=start(2),[a,b]=g.players
+  g.mode=LIVES;a.lives=b.lives=3;b.score=15
+  for(let i=2;i>=0;i--){
+    b.hp=1;b.safe=0
+    resolve(g,[{id:++g.serial,owner:0,w:0,target:1,x:b.x,y:b.y}])
+    assert.equal(b.lives,i)
+    advance(g,120)
+  }
+  assert.ok(b.out&&g.done);assert.equal(ranked(g.players)[0].id,a.id)
+})
+test('Team Tantrum schützt Verbündete und übergibt gemeinsame Platzierungen',()=>{
+  for(const teams of [2,3,4]){
+    const g=match(seats(8),{mode:TEAMS,teams}),[a,b]=g.players,c=g.players[teams]
+    g.tick=1
+    assert.equal(new Set(g.players.map(p=>p.team)).size,teams)
+    assert.equal(a.color,c.color)
+    resolve(g,[{id:1,owner:0,w:0,target:c.slot,x:c.x,y:c.y}])
+    assert.equal(c.hp,100)
+    a.score=3;c.score=3;b.score=5
+    const rows=ranked(g.players),places=result(g.players).places
+    assert.equal(rows[0].total,6)
+    assert.ok(places[0].includes(a.id)&&places[0].includes(c.id)&&places[1].includes(b.id))
+  }
+})
+test('Weapon Roulette gibt allen dieselbe Waffe, Pakete bestimmen die nächste Ziehung',()=>{
+  const g=match(seats(4),{mode:ROULETTE}),p=g.players[0]
+  g.tick=0;g.dropAt=Infinity
+  assert.ok(g.players.every(q=>q.weapon===g.roulette))
+  g.packs.push({id:1,x:p.x,y:p.y-10,air:false,end:1000,w:NUKE})
+  tick(g)
+  assert.equal(g.nextRoll,NUKE)
+  advance(g,899)
+  assert.ok(g.players.every(q=>q.weapon===NUKE))
+  input(g,p,{weapon:1,tick:g.tick,seq:1,dir:0,power:60,angle:50,action:'down'})
+  assert.equal(p.since,null)
+  act(g,p,'down');act(g,p,'up')
+  assert.equal(g.shots[0].w,NUKE)
+  assert.deepEqual(inventory(p),[TELEPORT])
+})
+for(const mode of [LIVES,TEAMS,ROULETTE])test('Komplette Bot-Runde in Variante '+mode,()=>{
+  const g=match(seats(8).map((u,i)=>({...u,bot:i%3})),{mode,teams:3,tiebreak:1,duration:120})
+  while(!g.done&&g.tick<180*HZ)tick(g)
+  assert.ok(g.done)
+  assert.ok(g.players.every(p=>p.shots>0))
+  assert.ok(ranked(g.players).some(p=>p.rank===1))
 })
 test('Zwei gleichzeitige Kontakte zerstören die Landefläche. Der Schuss im Fall bleibt aktiv.',()=>{
   function step(reverse){
@@ -115,6 +212,43 @@ test('Geteilte Plätze, Bots, Lobby-IDs, DNF und Prio',()=>{
   assert.equal(s.finish(result(g.players)),false)
   assert.equal(honors([a,b],[['score','Test','Ziel']]).length,0)
 })
+
+test('Zehn Ehrentitel, maximal fünf in der gemeinsamen Siegerehrung, verteilt ohne Punkte',()=>{
+  const g=start(10),p=g.players
+  assert.deepEqual(roundAwards(p),[])
+  p[0].records.sheep=1;p[1].records.banana=86;p[2].records.close=99
+  p[3].records.range=940;p[4].records.blocked=34;p[5].records.loot=2
+  p[6].records.attackers.add(0);p[7].self=3;p[8].records.hits=8;p[9].earth=13000
+  const first=roundAwards(p),second=roundAwards(p,5)
+  assert.equal(first.length,5);assert.equal(second.length,5)
+  assert.equal(first[2].result,'1')
+  assert.deepEqual([...first,...second].map(a=>a.name),['Sheep Commander','Banana King','Lucky Bastard','Sniper Elite',
+    'Iron Wall','Loot Goblin','Public Enemy','Own Worst Enemy','Bullet Magnet','Demolition Expert'])
+  assert.ok([...first,...second].every(a=>a.honor&&a.points===0))
+  assert.equal(new Set([...first,...second].map(a=>a.id)).size,10)
+  p[9].records.sheep=1;p[1].dnf=true
+  assert.ok(roundAwards(p).every(a=>!['Sheep Commander','Banana King'].includes(a.name)))
+  assert.ok(p.every(u=>u.score===0))
+})
+
+test('Rekorde berücksichtigen Trefferquelle, Schild, Bananensalve und Wiedereinstieg',()=>{
+  const g=start(3),[a,b,c]=g.players
+  const hit=(owner,w,volley)=>resolve(g,[{id:++g.serial,owner:owner.slot,w,volley,x:c.x,y:c.y-10,origin:owner.x,target:c.slot}])
+  act(g,c,'shield')
+  hit(a,BANANA,50);hit(a,BANANA,50);hit(a,BANANA,50);hit(a,BANANA,60)
+  assert.equal(a.records.banana,46)
+  assert.equal(c.records.blocked,50)
+  assert.equal(c.records.close,78)
+  hit(b,SHEEP)
+  assert.equal(c.records.hits,4);assert.equal(c.records.attackers.size,2)
+  assert.equal(b.records.sheep,1)
+  assert.equal(b.records.range,800)
+  advance(g,120)
+  assert.equal(c.hp,100);assert.equal(c.records.hits,4)
+  g.packs.push({id:++g.serial,x:c.x,y:c.y-10,w:4,air:false,end:1000})
+  tick(g)
+  assert.equal(c.records.loot,1)
+})
 class Peer extends EventEmitter{
   readyState=1
   bufferedAmount=0
@@ -152,7 +286,50 @@ test('Raum mit zwölf Verbindungen, Zuschauer, Neuverbindung und nur ein Ergebni
     now=185000;sockets[0].issue(control);sockets[0].issue(control)
     assert.equal(count,1)
     assert.equal(room.status().phase,'finished')
+    assert.ok(view.report.awards.length<=5)
+    assert.ok(view.report.awards.every(a=>a.points===0&&a.honor))
+    assert.equal('records' in view.players[0],false)
   }finally{room.close()}
+})
+
+test('Erzfeind ab zwei, Dominanz ab drei, Revanche mit Kopfgeld und Konter',()=>{
+  const g=start(3),[a,b,c]=g.players
+  const kill=(actor,target)=>{
+    g.tick+=180;g.events=[];target.hp=1;target.dead=0;target.damage.clear()
+    resolve(g,[{id:++g.serial,x:target.x,y:target.y,owner:actor.slot,target:target.slot,w:0}])
+    return g.events.filter(e=>e.type==='rival').map(e=>[e.i,e.kind])
+  }
+  assert.deepEqual(kill(a,b),[])
+  assert.deepEqual(kill(a,b),[[1,'nemesis']])
+  assert.equal(lead(g.players,g.bounty).wanted,0)
+  assert.deepEqual(kill(a,b),[[0,'domination']])
+  b.dead=0;b.hp=100
+  b.damage.set(a.slot,{t:g.tick+180,n:1,lastHit:g.tick+180})
+  assert.deepEqual(kill(b,a),[[1,'revenge'],[1,'bounty'],[0,'denied']])
+  assert.equal(a.streak[1],0)
+  assert.equal(b.bonus,2);assert.equal(b.score,5)
+  assert.equal(lead(g.players,g.bounty).wanted,undefined)
+  assert.deepEqual(kill(c,a),[[2,'king']])
+  assert.equal(c.score,3)
+})
+
+test('Kopfgeld wählbar, kein Bonus bei Gleichstand, Selbstunfall oder doppeltem Einschlag',()=>{
+  for(const mode of [0,1,2]){
+    const g=start(2),[a,b]=g.players
+    g.bounty=mode
+    a.score=6
+    assert.equal(lead(g.players,mode).wanted,mode===1?0:undefined)
+    const hit={id:1,x:a.x,y:a.y,target:0,owner:1,w:7}
+    resolve(g,[hit,{...hit,id:2}])
+    assert.equal(b.score,mode===1?5:3)
+    assert.equal(b.bonus,mode===1?2:0)
+  }
+  const h=start(),[p,q]=h.players
+  p.score=q.score=9
+  assert.deepEqual(lead(h.players,1),{})
+  q.score=3;p.hp=5
+  resolve(h,[{id:1,x:p.x,y:p.y,target:0,owner:0,w:0}])
+  assert.equal(p.score,8);assert.equal(p.bonus,0)
 })
 
 
@@ -165,8 +342,8 @@ test('Kartenbreite, langsame Fahrt, Aufladung und Korrekturschuss',()=>{
   assert.ok(p.x-x>10&&p.x-x<g.L*.7)
   act(g,p,'up')
   assert.equal(p.power,50)
-  assert.equal(p.cd[0]-g.tick,156)
-  while(g.tick<p.cd[0])tick(g)
+  assert.equal(p.lock-g.tick,192)
+  while(g.tick<p.lock)tick(g)
   act(g,p,'down');act(g,p,'up')
   assert.equal(g.shots.at(-1).power,50)
 })
@@ -179,17 +356,16 @@ test('Überfahren sammelt auch bei belegtem Platz 5, Fahrt ist zehn Prozent lang
   for(let i=0;i<240;i++){p.dir=1;p.last=g.tick;tick(g)}
   assert.ok(Math.abs(p.vx-.78*.9*g.L)<1e-8)
   assert.equal(g.packs.length,0)
-  assert.equal(p.special,NAPALM)
-  assert.deepEqual(p.reserve,[STRIKE,BOUNCE])
+  assert.deepEqual(inventory(p),[TELEPORT,NAPALM,STRIKE,BOUNCE])
   p.dir=0
   for(const w of [NAPALM,STRIKE,BOUNCE]){
-    assert.equal(p.special,w)
+    assert.equal(p.reserve[0],w)
     p.weapon=w
     act(g,p,'down');act(g,p,'up')
     assert.equal(g.shots.at(-1).w,w)
-    for(let i=0;i<54;i++)tick(g)
+    advance(g,RELOAD)
   }
-  assert.equal(p.special,null)
+  assert.equal(p.special,TELEPORT)
   assert.deepEqual(p.reserve,[])
 })
 test('Kamera behält den Zoom, fasst aktive Panzer ein und verschiebt den Himmel langsamer',()=>{
@@ -226,6 +402,7 @@ test('Kamera behält den Zoom, fasst aktive Panzer ein und verschiebt den Himmel
 })
 test('Abwürfe, Landung, Platz 5, Verbrauch und gesperrte Waffenwahl',()=>{
   const g=start(2),p=g.players[0]
+  g.wind=0
   while(g.tick<60)tick(g)
   assert.equal(g.packs.length,2)
   const pack=g.packs[0]
@@ -236,12 +413,12 @@ test('Abwürfe, Landung, Platz 5, Verbrauch und gesperrte Waffenwahl',()=>{
   while(g.tick<460)tick(g)
   assert.equal(pack.air,false)
   p.x=pack.x;tick(g)
-  assert.equal(p.special,pack.w)
+  assert.deepEqual(inventory(p),[TELEPORT,pack.w])
   assert.ok(!g.packs.includes(pack))
   input(g,p,{...command,tick:g.tick,seq:2})
   input(g,p,{...command,tick:g.tick,seq:3,action:'up'})
   assert.equal(g.shots[0].w,pack.w)
-  assert.equal(p.special,null)
+  assert.deepEqual(inventory(p),[TELEPORT])
   assert.equal(p.weapon,0)
   input(g,p,{...command,tick:g.tick,seq:4})
   assert.equal(p.weapon,0)
@@ -254,7 +431,7 @@ test('Kistentreffer vor dem Einsammeln, Luft- und Bodenexplosion',()=>{
     tick(g)
     assert.equal(g.events.filter(e=>e.type==='impact'&&e.w===8).length,1)
     assert.equal(g.packs.length,0)
-    assert.equal(b.special,null)
+    assert.deepEqual(inventory(b),[TELEPORT])
     assert.equal(b.hp,air?100:38)
     assert.equal(g.rev>0,!air)
   }
@@ -270,7 +447,11 @@ test('Hangroller, Kaskade, Suchfunke und Kesselknall',()=>{
       assert.ok(g.events.some(e=>e.type==='impact'&&e.w===4))
     }
     if(w===5)assert.equal(g.shots.filter(b=>b.split).length,5)
-    if(w===6)assert.ok(g.shots[0].vx>1)
+    if(w===6){
+      assert.ok(Math.abs(g.shots[0].vx)<1)
+      g.shots[0].trigger=true;tick(g)
+      assert.ok(g.shots[0].vx>1)
+    }
     if(w===7)assert.ok(g.columns[850][0]>360)
   }
 })
@@ -279,14 +460,159 @@ function impactScene(w,x=1200){
   const g=start(2)
   g.dropAt=Infinity
   g.wind=0
-  g.shots.push({x,y:299,vx:0,vy:130,id:++g.serial,born:1,owner:0,w,angle:50,power:60,origin:g.players[0].x})
+  g.shots.push({x,y:299,vx:0,vy:130,id:++g.serial,born:1,owner:0,w,angle:50,power:60,origin:g.players[0].x,life:0,fuse:w===BOUNCE?181:undefined})
   tick(g)
   return g
 }
 function advance(g,n){for(let i=0;i<n;i++)tick(g)}
 
+test('Wind bleibt die ganze Runde konstant, Schild ist unabhängig vom Nachladen',()=>{
+  for(const wind of [0,2,5,8]){
+    const g=match(seats(2),{wind},wind+42),[p]=g.players,v=g.wind
+    assert.ok(wind?Math.abs(v)>0&&Math.abs(v)<=wind:v===0)
+    g.tick=1
+    act(g,p,'shield')
+    assert.equal(p.absorb,50)
+    advance(g,569);act(g,p,'shield');assert.ok(p.shield<g.tick)
+    tick(g);act(g,p,'shield');assert.equal(p.shield,g.tick+90)
+    while(!g.done){tick(g);assert.equal(g.wind,v)}
+  }
+})
+
+test('Gemeinsame Nachladezeit für alle Waffen, freies Vorbereiten ohne automatischen Schuss',()=>{
+  for(const w of [0,1,2,3,TELEPORT,...drops]){
+    const g=start(2),p=g.players[0],x=p.x
+    g.dropAt=Infinity
+    p.weapon=w
+    if(w>=4)p.special=w
+    act(g,p,'down');act(g,p,'up')
+    assert.equal(p.lock,g.tick+192)
+    const send=(action,adjust=false)=>input(g,p,{seq:p.seq+1,tick:g.tick,weapon:1,angle:73,dir:1,power:74,action,adjust})
+    send('down')
+    for(let i=0;i<48;i++){if(i%10===0)send();tick(g)}
+    send('up')
+    assert.equal(p.power,50);assert.equal(p.angle,73);assert.ok(p.x>x)
+    send('down',true);send('up')
+    advance(g,RELOAD-48)
+    assert.equal(p.shots,1);assert.equal(p.power,74)
+    send('down');send('up')
+    assert.equal(p.shots,2);assert.equal(g.shots.at(-1).power,74)
+  }
+})
+
+test('Alle acht Auszeichnungen ohne Bonuspunkte und nur bei tatsächlichem Schaden',()=>{
+  const g=start(),[a,b,c]=g.players
+  const hit=(p,w=0)=>({id:++g.serial,owner:a.slot,w,x:p.x,y:p.y-12,origin:a.x,target:p.slot})
+  const tags=()=>g.events.filter(e=>e.type==='feat'&&e.i===0).flatMap(e=>e.tags)
+  act(g,b,'shield');resolve(g,[hit(b)])
+  assert.deepEqual(tags(),[])
+  a.hp=1;b.hp=c.hp=32;b.dir=1;b.vx=20
+  resolve(g,[{...hit(b,BOUNCE),rebounded:true},hit(c)])
+  assert.equal(a.score,6)
+  assert.deepEqual(new Set(tags()),new Set(['direct','long','moving','bank','double','last']))
+  assert.equal(g.events.find(e=>e.type==='hit'&&e.i===1).n,32)
+  resolve(g,[hit(a)])
+  assert.ok(tags().includes('self'));assert.equal(a.score,5)
+  const slide=start(2),victim=slide.players[1]
+  victim.hp=6
+  act(slide,victim,'shield')
+  resolve(slide,[{id:1,owner:0,w:NUKE,x:victim.x,y:victim.y+104}])
+  advance(slide,110)
+  assert.equal(slide.players[0].score,3)
+  assert.ok(slide.events.some(e=>e.type==='feat'&&e.tags.includes('slide')))
+})
+
+test('Teleport einmal pro Runde, kein Krater, blockierte Landung und Fehlschuss',()=>{
+  const g=start(2),[p,q]=g.players
+  assert.deepEqual(inventory(p),[TELEPORT])
+  p.weapon=TELEPORT
+  act(g,p,'down');act(g,p,'up')
+  Object.assign(g.shots[0],{x:q.x,y:299,vx:0,vy:130})
+  tick(g)
+  assert.ok(Math.abs(p.x-q.x)>=g.L&&Math.abs(p.x-q.x)<g.L*2)
+  assert.deepEqual(inventory(p),[])
+  assert.equal(g.rev,0);assert.equal(q.hp,100)
+  p.hp=1
+  resolve(g,[{id:10,owner:1,w:0,target:0,x:p.x,y:p.y}])
+  advance(g,120)
+  assert.deepEqual(inventory(p),[])
+  const h=start(2),r=h.players[0]
+  r.weapon=TELEPORT
+  act(h,r,'down');act(h,r,'up')
+  h.shots[0].x=W+1;tick(h)
+  assert.deepEqual(inventory(r),[TELEPORT])
+})
+
+test('Paketverteilung und zentraler goldener Abwurf mit Landeton',()=>{
+  const counts=[0,0,0],rolls=Array.from({length:100},(_,i)=>i/100)
+  for(const roll of rolls)counts[rarity(pickDrop(()=>roll))]++
+  assert.deepEqual(counts,[55,35,10])
+  assert.equal(rolls.filter(r=>pickDrop(()=>r,true)===NUKE).length,20)
+  assert.equal(tiers.length,3)
+  const g=start(2)
+  g.dropAt=Infinity;g.wind=8
+  advance(g,45*HZ)
+  const a=g.packs[0]
+  assert.ok(a.contested&&a.air&&rarity(a.w)===2)
+  const x=a.x
+  assert.ok(x>1000&&x<1400)
+  advance(g,400)
+  assert.equal(a.x,x);assert.equal(a.air,false)
+  assert.equal(g.events.filter(e=>e.type==='land').length,1)
+  g.shots.push({x,y:a.y,vx:0,vy:0,owner:0,w:0,id:++g.serial,born:g.tick})
+  tick(g);assert.equal(g.packs.length,0)
+})
+
+test('Nur der Schütze kann Schaf, Banane oder Suchfunke einmal im Flug auslösen',()=>{
+  for(const w of [SHEEP,BANANA,6]){
+    const g=start(2),[p,q]=g.players
+    p.weapon=p.special=w;act(g,p,'down');act(g,p,'up')
+    const b=remoteShot(g,p)
+    Object.assign(b,{x:1200,y:190})
+    const command={action:'trigger',shot:b.id,dir:0,angle:40,power:60,seq:1,tick:g.tick,weapon:0}
+    input(g,q,command);assert.ok(!b.trigger)
+    input(g,p,command);assert.ok(b.trigger)
+    tick(g)
+    assert.ok(!remoteShot(g,p))
+    if(w===6)assert.ok(g.shots[0].guided)
+    if(w===BANANA)assert.equal(g.shots.filter(v=>v.split).length,5)
+    if(w===SHEEP)assert.ok(g.events.some(e=>e.type==='impact'&&e.w===w))
+  }
+})
+
+test('Richtungswahl und vier Zünderstufen werden beim Abschuss übernommen',()=>{
+  const g=start(2),p=g.players[0]
+  p.weapon=p.special=BOUNCE
+  for(const expected of [4,5,2,3,4]){act(g,p,'mode');assert.equal(p.timer,expected)}
+  act(g,p,'down');act(g,p,'up')
+  assert.equal(g.shots[0].fuse,g.tick+240)
+  const h=start(2),q=h.players[0]
+  h.wind=0;q.special=q.weapon=STRIKE
+  act(h,q,'mode');act(h,q,'down');act(h,q,'up')
+  Object.assign(h.shots[0],{x:1200,y:299,vx:0,vy:130})
+  advance(h,109)
+  assert.deepEqual(h.shots.toSorted((a,b)=>a.born-b.born).map(b=>b.x),[1288,1244,1200,1156,1112])
+})
+
+test('Explosionen treffen Soldaten, Feuer folgt Hang und Wind',()=>{
+  const g=impactScene(SQUAD)
+  resolve(g,[{id:10,owner:1,w:0,x:1166,y:293}])
+  assert.ok(g.squads[0].units.length<5)
+  tick(g)
+  resolve(g,[{id:12,owner:1,w:7,x:1200,y:293}])
+  assert.equal(g.squads.length,0)
+  for(const wind of [0,-5,5]){
+    const h=impactScene(NAPALM)
+    h.wind=wind
+    if(!wind)h.columns=h.columns.map((_,i)=>[300+(i-600)*.5])
+    advance(h,60)
+    const z=h.zones[0]
+    assert.ok(wind<0?z.left>z.right:z.right>z.left)
+  }
+})
+
 test('Alle elf Paketinhalte können genau einmal benutzt werden',()=>{
-  assert.deepEqual([...new Set(drops)],[4,5,6,7,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD])
+  assert.deepEqual([...new Set(drops)].sort((a,b)=>a-b),[4,5,6,7,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD])
   assert.equal(drops.filter(w=>w===NUKE).length,1)
   for(const w of new Set(drops)){
     const g=start(2),p=g.players[0]
@@ -295,10 +621,10 @@ test('Alle elf Paketinhalte können genau einmal benutzt werden',()=>{
     const cmd={weapon:w,angle:55,dir:0,tick:g.tick,power:60}
     input(g,p,{...cmd,seq:1,action:'down'})
     input(g,p,{...cmd,seq:2,action:'up'})
-    assert.equal(p.special,null)
+    assert.deepEqual(inventory(p),[TELEPORT])
     assert.equal(p.weapon,0)
     assert.equal(g.shots[0].w,w)
-    assert.ok(Number.isFinite(g.shots[0].vx)&&Number.isFinite(p.cd[w]))
+    assert.ok(Number.isFinite(g.shots[0].vx)&&p.lock===g.tick+RELOAD)
     advance(g,60)
     input(g,p,{...cmd,tick:g.tick,seq:3,action:'down'})
     assert.equal(p.since,null)
@@ -307,7 +633,7 @@ test('Alle elf Paketinhalte können genau einmal benutzt werden',()=>{
 
 test('Napalm folgt dem Boden, respektiert Schild und Bodenabstand und erlischt',()=>{
   const g=impactScene(NAPALM),p=g.players[1]
-  p.x=1250
+  p.x=1240
   const rev=g.rev
   advance(g,30)
   assert.equal(p.hp,92)
@@ -331,7 +657,7 @@ test('Kein Panzersprung, freie Waffenwahl mit Duplikaten und gesperrtem Fremdbes
   let seq=0
   const send=(weapon,action)=>input(g,p,{seq:++seq,tick:g.tick,weapon,angle:52,dir:0,power:60,action})
   send(0,'jump');tick(g)
-  assert.ok(!p.air&&p.energy===100&&p.y===300)
+  assert.ok(!p.air&&p.y===300)
   send(NUKE,'down')
   assert.equal(p.since,null)
   send(SHEEP);send(BANANA);send(STRIKE,'down');send(STRIKE,'up')
@@ -340,7 +666,7 @@ test('Kein Panzersprung, freie Waffenwahl mit Duplikaten und gesperrtem Fremdbes
   assert.deepEqual(inventory(p),[SHEEP,BANANA,STRIKE])
   send(BANANA,'down');send(BANANA,'up')
   assert.deepEqual(inventory(p),[SHEEP,BANANA,STRIKE])
-  advance(g,54)
+  advance(g,RELOAD)
   send(BANANA,'down');send(BANANA,'up')
   assert.deepEqual(inventory(p),[SHEEP,STRIKE])
   send(BANANA,'down')
@@ -409,7 +735,7 @@ test('Atomwarnung bleibt bis zur Detonation, Schild und Urheber zählen',()=>{
   for(const shield of [true,false]){
     const g=impactScene(NUKE),[a,p]=g.players
     p.x=1200
-    advance(g,107)
+    advance(g,179)
     assert.equal(g.rev,0)
     assert.equal(p.hp,100)
     if(shield)act(g,p,'shield')
@@ -423,13 +749,15 @@ test('Atomwarnung bleibt bis zur Detonation, Schild und Urheber zählen',()=>{
   }
 })
 
-test('Zwei Sprünge bis zum dritten Bodenkontakt, Direkttreffer sofort',()=>{
+test('Hüpfgranate springt bis zum Ablauf des Zünders, Direkttreffer sofort',()=>{
   const g=impactScene(BOUNCE)
   assert.equal(g.shots[0].bounces,1)
   advance(g,42)
   assert.equal(g.shots[0].bounces,2)
   assert.equal(g.rev,0)
-  advance(g,42)
+  advance(g,136)
+  assert.equal(g.shots.length,1)
+  tick(g)
   assert.equal(g.shots.length,0)
   assert.ok(g.rev>0)
   const hit=impactScene(BOUNCE,1800)

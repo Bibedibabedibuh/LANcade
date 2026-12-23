@@ -52,6 +52,7 @@ class GitHub {
     const string Repo = "repos/Bibedibabedibuh/LANcade/releases/";
     readonly string cli;
     readonly string keyPath;
+    internal bool DownloadedWithCli { get; private set; }
     string token;
     public GitHub(string directory, bool useCli = true) {
         ServicePointManager.SecurityProtocol=SecurityProtocolType.SystemDefault;
@@ -80,13 +81,16 @@ class GitHub {
             return result;
         }
     }
-    public virtual void Download(Asset asset, Stream output, Action<int> progress) {
-        Get("assets/"+asset.id,output,asset.size,progress);
+    public virtual void Download(Asset asset, Stream output, Action<int> progress, CancellationToken stop=default(CancellationToken)) {
+        Get("assets/"+asset.id,output,asset.size,progress ?? delegate {},stop);
     }
 
-    void Get(string resource, Stream output, long limit, Action<int> progress) {
+    internal const int CheckMs=5000, DownloadIdleMs=180000;
+    void Get(string resource, Stream output, long limit, Action<int> progress, CancellationToken stop=default(CancellationToken)) {
         string media = progress == null ? "application/vnd.github+json" : "application/octet-stream";
-        int timeout = progress == null ? 5000 : 180000;
+        int timeout = progress == null ? CheckMs : DownloadIdleMs;
+        if (progress!=null) DownloadedWithCli=false;
+        stop.ThrowIfCancellationRequested();
         // Let the official CLI handle its own credentials. Never read or log them.
         if (token == null && cli != null && File.Exists(cli)) {
             var start = new ProcessStartInfo(cli, "api --hostname github.com -H \"Accept: "+media+"\" "+Repo+resource) {
@@ -94,23 +98,34 @@ class GitHub {
             };
             start.EnvironmentVariables["GH_PROMPT_DISABLED"]="1";
             start.EnvironmentVariables["GH_NO_UPDATE_NOTIFIER"]="1";
+            using (var cancel = CancellationTokenSource.CreateLinkedTokenSource(stop))
             using (var p = Process.Start(start))
-            using (var timer = new Timer(_ => Stop(p),null,timeout,Timeout.Infinite)) {
+            using (cancel.Token.Register(() => Stop(p))) {
+                cancel.CancelAfter(timeout);
                 try {
                     p.ErrorDataReceived += (s,e) => {};
                     p.BeginErrorReadLine();
-                    Copy(p.StandardOutput.BaseStream,output,limit,progress);
+                    Copy(p.StandardOutput.BaseStream,output,limit,progress,cancel);
                     p.WaitForExit();
-                    if (p.ExitCode == 0) return;
-                    output.SetLength(0);
-                    output.Position=0;
+                    if (!cancel.IsCancellationRequested && p.ExitCode == 0) {
+                        if (progress!=null) DownloadedWithCli=true;
+                        return;
+                    }
+                } catch (Exception) {
+                    if (!cancel.IsCancellationRequested) throw;
                 } finally { Stop(p); }
+                stop.ThrowIfCancellationRequested();
+                output.SetLength(0);
+                output.Position=0;
             }
         }
         // Public releases work without gh. Private releases can also use a personal
         // read-only token supplied in the native window and protected by Windows.
         using (var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false }))
-        using (var cancel = new CancellationTokenSource(timeout)) {
+        using (var cancel = CancellationTokenSource.CreateLinkedTokenSource(stop)) {
+            client.Timeout=Timeout.InfiniteTimeSpan;
+            cancel.CancelAfter(timeout);
+            try {
             var url = new Uri("https://api.github.com/"+Repo+resource);
             for (int hop=0; hop<4; hop++) {
                 using (var request = new HttpRequestMessage(HttpMethod.Get,url)) {
@@ -132,23 +147,38 @@ class GitHub {
                         }
                         response.EnsureSuccessStatusCode();
                         using (var source=response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
-                        using (cancel.Token.Register(source.Dispose)) Copy(source,output,limit,progress);
+                        using (cancel.Token.Register(source.Dispose)) Copy(source,output,limit,progress,cancel);
+                        cancel.Token.ThrowIfCancellationRequested();
                         return;
                     }
                 }
             }
             throw new InvalidDataException("Zu viele Weiterleitungen beim Download.");
+            } catch (Exception e) {
+                stop.ThrowIfCancellationRequested();
+                if (cancel.IsCancellationRequested && progress!=null)
+                    throw new TimeoutException("Seit drei Minuten wurden keine Daten empfangen. Bitte erneut versuchen.",e);
+                if (cancel.IsCancellationRequested) throw new OperationCanceledException(cancel.Token);
+                throw;
+            }
         }
     }
     static void Stop(Process p) {
         try { if (!p.HasExited) p.Kill(); } catch (InvalidOperationException) {}
         catch (System.ComponentModel.Win32Exception) {}
     }
-    internal static void Copy(Stream input, Stream output, long limit, Action<int> progress) {
+    internal static void Copy(Stream input, Stream output, long limit, Action<int> progress,
+                              CancellationTokenSource cancel=null, int idleMs=DownloadIdleMs) {
         var data=new byte[81920];
         long total=0;
         int n, last=-1;
-        while ((n=input.Read(data,0,data.Length))>0) {
+        while (true) {
+            if (cancel!=null) cancel.Token.ThrowIfCancellationRequested();
+            n=input.Read(data,0,data.Length);
+            if (cancel!=null) cancel.Token.ThrowIfCancellationRequested();
+            if (n==0) break;
+            // Reset on bytes, even when the displayed percentage hasn't changed.
+            if (cancel!=null && progress!=null) cancel.CancelAfter(idleMs);
             total+=n;
             if (total>limit) throw new InvalidDataException("Die Datei ist größer als angekündigt.");
             output.Write(data,0,n);

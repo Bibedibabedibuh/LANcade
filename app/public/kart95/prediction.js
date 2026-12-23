@@ -1,4 +1,4 @@
-import {angle,drive,advanceCoinPose} from './track.js'
+import {angle,drive,advanceCoinPose,beginCoinStep,applyShellLoss} from './track.js'
 import {interpolateCamera} from './camera.js'
 
 // One server step is 1/60 s. Prediction is bounded to 100 ms. Advance
@@ -30,25 +30,55 @@ export function raceTimeline(){
   function sample(now,road,driver,keys){
     const tick=time(now)
     const frames=tick-current.tick
+    const steps=Math.floor(frames)
     // Interpolate other karts one nominal broadcast interval behind.
     // Extra messages in a single step must not restart this interval.
     const blend=previous?Math.max(0,Math.min(1,(tick-3-previous.tick)/(current.tick-previous.tick))):1
     const players=current.players.map((p,i)=>{
       const q={...p},last=previous?.players[i]
-      if(driver!=null&&driver===p.id){
-        if(p.online&&current.tick>=0&&!p.dnf&&p.finish==null&&p.duelAge==null){
-          for(let j=0;j<Math.floor(frames);j++)drive(q,keys,road,current.settings.cc)
-          const f=frames%1
-          if(f){
-            const next={...q}
-            drive(next,keys,road,current.settings.cc)
-            pose(q,q,next,f)
+      const local=driver!=null&&driver===p.id
+      const active=p.online&&current.tick>=0&&!p.dnf&&p.finish==null&&p.duelAge==null
+      // Rotate at the rendered pose time instead of the packet rate.
+      if(active&&p.item>=4&&p.item<=7)q.orbitTick=local?tick:current.tick
+      // Only replay losses already scheduled by the host. P2 samples
+      // the contact debit inside beginCoinStep, after the P1 latch.
+      const pending=active&&(p.lostCoin||p.shellLoss)&&current.coinPhase!=null
+      if(active&&steps){
+        if(p.hudCoins!=null)q.hudCoins=p.coins
+        if(pending){
+          beginCoinStep(q,current.panelPhase^1,(current.coinPhase+1)%12)
+          if(!local)applyShellLoss(q)
+        }
+        advanceCoinPose(q,steps-(pending?1:0))
+      }
+      if(local&&active){
+        // The wire rounds x, y and route distance independently to 4
+        // decimals. Recover the exact centreline before predicting a
+        // flight, or each packet triggers a new lateral approach.
+        if(p.rocket&&p.side===0&&frames>0){
+          const point=road.at(p.s)
+          if(Math.hypot(point.x-p.x,point.y-p.y)<.00013){
+            q.x=point.x;q.y=point.y
+            q.dir=q.heading=point.dir
           }
         }
-      }else if(last&&last.id===p.id&&last.online===p.online&&blend<1){
+        for(let j=0;j<steps;j++){
+          if(j&&p.hudCoins!=null)q.hudCoins=q.coins
+          drive(q,keys,road,current.settings.cc)
+        }
+        const f=frames%1
+        if(f){
+          const next={...q}
+          drive(next,keys,road,current.settings.cc)
+          pose(q,q,next,f)
+        }
+      }else if(!local&&last&&last.id===p.id&&last.online===p.online&&blend<1){
         pose(q,last,p,blend)
+        if(q.orbitTick!=null)q.orbitTick=previous.tick+(current.tick-previous.tick)*blend
+        // Sprite and spectator HUD follow the same delayed pose.
+        if(!!last.rocket!==!!p.rocket&&tick-3<p.rocketChanged)q.rocket=last.rocket
       }
-      if(p.online&&!p.dnf&&p.finish==null&&p.duelAge==null&&frames>=1)advanceCoinPose(q,Math.floor(frames))
+      if(!local&&pending&&steps>1&&p.hudCoins!=null)q.hudCoins=q.coins
       return q
     })
     return {players,signalTick:Math.floor(tick)}

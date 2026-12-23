@@ -27,21 +27,38 @@ async function run(){
       window.setInterval=fn=>{music=fn}
       sound.unlock()
       const levels=gains.map(g=>g.gain.value)
-      const w={boss:0,stage:1,fx:[],shots:[]}
+      const w={boss:0,stage:1,fx:[],shots:[],weapon:0}
       const update=()=>sound.update({phase:'running',world:w})
       const added=[]
       for(let i=0;i<76;i++){
         now=i*.05
         if(i>=14&&i<66&&i%2===0)w.shots=[[i,0,232,140]]
+        if(i>=10&&i<30)w.pending={id:1}
+        else delete w.pending
         if(i>=31&&i<64)w.alert={id:1}
         else delete w.alert
         if(i===11)w.fx=[{id:1,type:'seekers',size:3}]
         if(i===48)w.fx=[{id:2,type:'boom',size:24}]
         if(i===55)w.fx=[{id:3,type:'formation',points:250}]
+        if(i===67)w.fx=[{id:4,type:'maximum'}]
+        if(i>=68&&i%2===0){
+          w.weapon=(i-68)/2%3
+          w.shots=[[i,w.weapon,232,140,w.weapon===1?48:0,4]]
+        }
         const start=notes
         update()
-        if([11,13,31,33,55,57].includes(i))added.push(notes-start)
+        if([10,11,13,31,33,55,57,67,68,69,70,72].includes(i))added.push(notes-start)
         music()
+      }
+      const calls=[],counts=[]
+      Object.defineProperty(window,'speechSynthesis',{value:{
+        getVoices:()=>[{lang:'en-US',localService:true}],cancel(){},speak(u){calls.push(u.text)}
+      }})
+      window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
+      for(const left of [31,30,30,15,14,14,5,5,4,3,2,1,0]){
+        const before=notes
+        sound.update({phase:'running',world:w,time:60-left,settings:{minutes:1,mode:'score'},rows:[{slot:left>14?0:1,rank:1}]})
+        counts.push(notes-before)
       }
       const result=await ctx.startRendering()
       const data=result.getChannelData(0),pcm=new Int16Array(data.length)
@@ -53,10 +70,12 @@ async function run(){
       let raw=''
       const bytes=new Uint8Array(pcm.buffer)
       for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384))
-      return {audio:btoa(raw),levels,peak,added}
+      return {audio:btoa(raw),levels,peak,added,calls,counts}
     },files)
     assert.deepEqual(sample.levels.map(n=>+n.toFixed(2)),[.46,.60,1.20])
-    assert.deepEqual(sample.added,[2,0,5,0,3,0])
+    assert.deepEqual(sample.added,[2,2,0,5,0,3,0,5,3,0,3,3])
+    assert.deepEqual(sample.calls,['Final thirty seconds!','Five','Four','Three','Two','One'])
+    assert.deepEqual(sample.counts,[0,1,0,0,3,0,1,0,1,1,1,1,0])
     assert.ok(sample.peak>.04&&sample.peak<1)
     const pcm=Buffer.from(sample.audio,'base64'),header=Buffer.alloc(44)
     header.write('RIFF');header.writeUInt32LE(pcm.length+36,4);header.write('WAVEfmt ',8)

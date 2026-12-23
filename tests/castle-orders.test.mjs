@@ -18,6 +18,19 @@ function game(k=0){
  return {b,t,h,ally,step,mob,send:(type,data)=>b.command(h.id,{type,...data})}
 }
 
+test('Zielkreise folgen den Zwischenbildern von Gegner und Begleitziel',()=>{
+ const h={target:5,orders:[{follow:2},{goal:{x:350,y:400}}]}
+ const t={mobs:[{id:5,x:140,y:220}],heroes:[{id:2,x:100,y:180}]}
+ const prev=new Map([[5,{x:120,y:180}],[2,{x:140,y:200}]])
+ for(const f of [0,.25,.5,.75,1]){
+  assert.deepEqual(orderRoute(h,t,prev,f),[
+   {x:120+20*f,y:180+40*f,attack:true},
+   {x:140-40*f,y:200-20*f},{x:350,y:400,attack:undefined}
+  ])
+ }
+ t.mobs=[]
+ assert.equal(orderRoute(h,t,prev,.5).length,2)
+})
 test('Patrouille kehrt um, kämpft und setzt ihren Weg fort',()=>{
  const {h,t,step,mob,send}=game()
  send('patrol',{x:990,y:800})

@@ -1,3 +1,4 @@
+import {lanes,interruptedJobs} from './kart95-irq-helper.mjs'
 // Counterfactual replay only. Never count the ROM-guided run as a fidelity test.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -8,7 +9,6 @@ import {driverClass,classicItems,GAS,LEFT,RIGHT} from '../app/public/kart95/trac
 installPacks('app/kart95-packs',new Map())
 const dir='out/kart95-snes/'
 const fields=p=>[p.cpuStyle,p.force??0,p.cpuTarget]
-const lanes=[[2,4,6],[6,4],[3,5,7],[7,5,3]]
 function truncate(r,old,ref){
   // $80:A304 checks the IRQ flag before each remaining lane entry and
   // before the final style job. The first rival has already been updated.
@@ -33,41 +33,6 @@ function truncate(r,old,ref){
       spin:r.players[0].spin,objects:r.objects.length}
   }
   return {tick:r.tick,unexplained:true}
-}
-
-// Independent of the kart registers used by truncate(). An interrupted
-// job still finishes. The following $0E8C check ends this lane's scan.
-function interruptedJobs(row,players,old){
-  const [tick,address,x,,,display,step]=row
-  const pc=address&65535,phase=display&3
-  const lane=lanes[phase]
-  if(!(pc>=0xa304&&pc<=0xa354||pc>=0xad5e&&pc<0xad76||
-       pc>=0xa55a&&pc<=0xa7fe||pc>=0xb015&&pc<=0xb0ed))return
-  // PHX at $AD6F saves the kart address. TAX then loads a dispatch
-  // index into X, so the interrupted JMP needs the saved stack word.
-  const kart=address===0x80ad73?row[10]:x
-  if(address===0x80ad73)assert.ok(kart>=0x1100&&kart<=0x1700&&!(kart&255),'recapture IRQ with saved X')
-  let count=lane.indexOf((kart-4096)/256)+1
-  // X already points at the next rival on the branches into the
-  // flag test. An IRQ after LDA ($A32A/$A33F) cannot change its flags.
-  if([0xa313,0xa318,0xa322,0xa327,0xa33a,0xa33c,0xa34f].includes(pc))count--
-  if(pc>=0xa304&&pc<=0xa310||pc===0xa315||pc===0xa31a||pc===0xa31d||pc===0xa31f||pc===0xa324)count=0
-  if(pc===0xa354)return
-  if(pc===0xa351)count=lane.length
-  if(count<0||!count&&pc>=0xa355)return
-  const skipped=[]
-  for(const id of lane.slice(count)){
-    const p=players[id]
-    p.force=old[id][1]
-    p.cpuTarget=old[id][2]
-    skipped.push([id,'motion'])
-  }
-  const style=step&7
-  if(style){
-    players[style].cpuStyle=old[style][0]
-    skipped.push([style,'style'])
-  }
-  if(skipped.length)return {tick,phase,address:address.toString(16),skipped}
 }
 
 function replay(ref,track,mode,audit,irq,lower,omit=-1){
@@ -98,6 +63,13 @@ function replay(ref,track,mode,audit,irq,lower,omit=-1){
     step(r,new Map([[0,{keys:(k.includes('B')?GAS:0)|(k.includes('L')?LEFT:0)|(k.includes('R')?RIGHT:0)}]]))
     if(t<0)continue
     const f=ref.frames[t],p=r.players[0]
+    if(loadName==='load'&&verifyLoad&&mode==='strict'&&t>=ref.branch){
+      for(let i=1;i<8;i++)assert.deepEqual(fields(r.players[i]).map(v=>v||0),
+        f[25][i].slice(0,3),'rival '+i+' steering, force and style at '+t)
+    }
+    if(loadName==='load'&&oddTurns&&t>=2847&&t<=2857){
+      assert.deepEqual([p.dx+0,p.dy+0],[f[23][0],f[23][1]],'wall exit over lava at '+t)
+    }
     if(loadName==='load'&&t>=2797&&t<=2815){
       assert.deepEqual([p.dx,p.dy,p.rampZ].map(v=>v||0),[0,1,15].map(i=>f[23][i]),
         'spin, landing and wall reflection at '+t)
@@ -202,11 +174,16 @@ function replay(ref,track,mode,audit,irq,lower,omit=-1){
 const validation=['validation','reserve','reserve2'].find(k=>process.argv.includes('--'+k))
 const report=[],check=validation||process.argv.includes('--irq-check')
 const starts={queue:[3,3054],crowd:[4,5020],load:[5,2740]}
-const loadName=Object.keys(starts).find(k=>process.argv.includes('--'+k+'-check')||process.argv.includes('--'+k+'-verify'))
+const loadName=Object.keys(starts).find(k=>['check','verify','odd','lift'].some(tag=>process.argv.includes('--'+k+'-'+tag)))
 const loadCheck=!!loadName
 const verifyLoad=loadCheck&&process.argv.includes('--'+loadName+'-verify')
 const road=loadCheck||process.argv.includes('--road-irq')
-const branches=(verifyLoad?['BL2','BL6','BL10','BR2','BR6','BR10']:['base','left','right','coast','wide','tight']).map(k=>'gp-'+loadName+'-'+k)
+const oddTurns=process.argv.includes('--'+loadName+'-odd')
+const liftTurns=process.argv.includes('--'+loadName+'-lift')
+const lengths=oddTurns?[1,3,5,7,9,11]:liftTurns?[2,4,6,8,10,12]:[2,6,10]
+const directions=liftTurns?['L','R']:['BL','BR']
+const branches=(verifyLoad||oddTurns||liftTurns?directions.flatMap(key=>lengths.map(n=>key+n)):
+  ['base','left','right','coast','wide','tight']).map(k=>'gp-'+loadName+'-'+k)
 const branchPads=new Set()
 for(const [pack,track] of road?[['classic',3]]:[['classic',3],['horizons',27]]){
   for(const series of loadCheck?branches:road?[3,4,5,6].map(n=>'gp-road-check-classic-'+n):check?[validation?'gp-irq-'+validation+'-source':'gp-irq-source']:['gp-complete','gp-castle-control']){
@@ -287,7 +264,7 @@ for(const [pack,track] of road?[['classic',3]]:[['classic',3],['horizons',27]]){
     }
   }
 }
-const label=verifyLoad?loadName+'-verify':loadCheck?loadName:road?'road':validation||(check?'check':'report')
+const label=liftTurns?loadName+(oddTurns?'-lift-odd':'-lift'):oddTurns?loadName+'-odd':verifyLoad?loadName+'-verify':loadCheck?loadName:road?'road':validation||(check?'check':'report')
 const suffix=process.argv.includes('--free')?'-free':''
 writeFileSync(dir+'gp-queue-'+label+suffix+'.json',JSON.stringify(report,null,2))
 if(validation==='reserve')assert.deepEqual(report.find(r=>r.pack==='classic'&&r.mode==='strict').first,{})

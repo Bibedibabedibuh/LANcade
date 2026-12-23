@@ -148,7 +148,7 @@ sealed class Desktop : Form {
 
     int loginRequest;
     void OpenDashboard(string url) {
-        if (!System.Text.RegularExpressions.Regex.IsMatch(url ?? "",
+        if (url != "https://letsencrypt.org/repository/" && !System.Text.RegularExpressions.Regex.IsMatch(url ?? "",
             @"\Ahttps://lanparty\.dg-media\.com/\?login#lancade=[a-f0-9]{32}\z")) return;
         try {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });

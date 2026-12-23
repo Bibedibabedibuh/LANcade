@@ -19,11 +19,12 @@ for(const [pack,start] of [['classic',0],['horizons',24]]){
       const driver=[0,3,2,5,1,7,4,6].indexOf(rom)
       return {id,driver,profile:driverClass[driver],online:true,bot:id?1:null,gridRank:ref.grid[id]}
     })
-    for(const mode of ['path','mirror','inputs','clock']){
-      const r=makeRace(seats,{mode:'cup',track:start+heat,cc:0,laps:5,enabled:classicItems,mirror:mode==='mirror'})
+    for(const mode of ['path','mirror','inputs','inputsMirror']){
+      const r=makeRace(seats,{mode:'cup',track:start+heat,cc:0,laps:5,enabled:classicItems,mirror:mode==='mirror'||mode==='inputsMirror'})
       r.itemRandom.seed=ref.seed
       const path=mode==='path'||mode==='mirror'
       const stats={pack,heat,mode,steps:src.frames.length,checks:0,mismatches:0,first:null,finish:null}
+      if(!path)stats.field={}
       let next=0,expected
       for(let t=path?0:r.tick+1;t<src.frames.length;t++){
         const f=src.frames[t]
@@ -39,12 +40,21 @@ for(const [pack,start] of [['classic',0],['horizons',24]]){
           }
         }else{
           const k=t<0?(ref.countdown[121+t]??''):ref.pads[t]
-          if(mode==='clock'&&ref.stalls.includes(t))r.queue.delay++
-          step(r,new Map([[0,{keys:(k.includes('B')?GAS:0)|(k.includes('L')?LEFT:0)|(k.includes('R')?RIGHT:0)}]]))
+          const before=r.queue?.delay??0
+          step(r,new Map([[0,{keys:(k.includes('B')?GAS:0)|(k.includes('L')?(r.settings.mirror?RIGHT:LEFT):0)|(k.includes('R')?(r.settings.mirror?LEFT:RIGHT):0)}]]))
           if(t<0)continue
+          if((r.queue?.delay??0)!==before)(stats.stalls??=[]).push(t)
         }
         if(ref.crossings[next]?.[0]===t)expected=ref.crossings[next++][1]
         for(const [id,p] of r.players.entries()){
+          if(!path){
+            const [x,y]=id?f[22][id-1]:[f[17]*256,f[18]*256]
+            const px=Math.round((p.x/.4+512)*256)&0xffffff
+            const py=Math.round((p.y*(r.settings.mirror?-1:1)/.4+512)*256)&0xffffff
+            if(px!==x||py!==y)stats.field[id?'cpu':'human']??=[t,id,px,py,x,y]
+            if(p.rank!==f[25][id][6])stats.field.rank??=[t,id,p.rank,f[25][id][6]]
+            if(id&&[p.cpuStyle,p.force??0,p.cpuTarget].some((v,j)=>v!==f[25][id][j]))stats.field.control??=[t,id]
+          }
           const [line,lap]=expected[id]
           const credit=p.gate?p.lap:-1
           stats.checks++
@@ -54,6 +64,7 @@ for(const [pack,start] of [['classic',0],['horizons',24]]){
           }
         }
       }
+      if(!path)assert.deepEqual(stats.stalls??[],ref.stalls,pack+' '+heat+' '+mode)
       assert.equal(next,ref.crossings.length)
       const p=r.players[0]
       stats.finish=p.finish
@@ -65,8 +76,8 @@ for(const [pack,start] of [['classic',0],['horizons',24]]){
   }
 }
 writeFileSync(dir+'gp-laps-report.json',JSON.stringify(rows,null,2))
-for(const mode of ['path','mirror','clock','inputs']){
+for(const mode of ['path','mirror','inputsMirror','inputs']){
   const a=rows.filter(r=>r.mode===mode)
   console.log(mode,a.filter(r=>r.times&&!r.first).length,'/ 10',a.reduce((n,r)=>n+r.checks,0),'samples')
 }
-assert.ok(rows.every(r=>r.times&&!r.first),'see gp-laps-report.json')
+assert.ok(rows.every(r=>r.times&&!r.first&&(!r.field||!Object.keys(r.field).length)),'see gp-laps-report.json')

@@ -1,18 +1,22 @@
 import {W,bed,col,floor,G,HZ,clamp,ax,muzzle,charge,weapons,lengthFor,colors,ground,surface,steer,ranked,onFoam,
-  available,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD} from '../../public/rohrkrepierer/rules.js'
+  available,remoteShot,inZone,RELOAD,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,TELEPORT,lead,BOUNTY,
+  allies,TEAMS,LIVES,ROULETTE} from '../../public/rohrkrepierer/rules.js'
+import {beforeStep,afterStep,spin} from './finale.mjs'
 import {terrain,crater,build,settle,foamTick} from './terrain.mjs'
-import {supplies,detonate} from './supply.mjs'
+import {supplies,detonate,storeWeapon} from './supply.mjs'
 import {bot} from './bots.mjs'
 import {deploy,advanceSquads} from './squads.mjs'
+import {records,recordHit} from './awards.mjs'
 
-export function match(roster,{map=0,duration=180,wind=5}={},seed=123){
+export function match(roster,{map=0,duration=180,wind=5,bounty=2,mode=0,teams=2,tiebreak=0}={},seed=123){
   let s=seed>>>0
   const random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
   const n=roster.length
   const columns=terrain(map,random,n)
-  const g={tick:-180,end:duration*HZ,wind:wind?Math.min(3,wind):0,maxWind:wind,change:1440,nextWind:0,
+  const breeze=wind?(random()<.5?-1:1)*(1+Math.floor(random()*wind)):0
+  const g={tick:-180,end:duration*HZ,wind:breeze,bounty,mode,tiebreak,
     map,seed,random,L:lengthFor(n),rev:0,changes:[],unstable:new Set(),columns,original:columns.map(a=>a[0]),
-    packs:[],zones:[],squads:[],dropAt:60,players:[],foam:[],shots:[],events:[],serial:0}
+    packs:[],zones:[],squads:[],dropAt:60,contestAt:45*HZ,players:[],foam:[],shots:[],events:[],serial:0}
   const slots=Array.from({length:n},(_,i)=>i)
   // Spread neighbouring lobby seats across the landscape.
   for(let i=1;i<n;i+=2)slots[i]=n-1-(i>>1)
@@ -20,12 +24,19 @@ export function match(roster,{map=0,duration=180,wind=5}={},seed=123){
   for(const [slot,user] of roster.entries()){
     const x=(slots[slot]+.5)*W/n
     const p={...user,slot,color:user.profileColor||colors[slot],x,y:surface(g,x),vx:0,vy:0,tilt:0,dir:0,
-      hp:100,energy:100,shield:0,absorb:0,regen:0,special:null,reserve:[],cd:Array(weapons.length).fill(0),lock:0,safe:0,dead:0,
-      angle:x<W/2?52:128,goal:x<W/2?52:128,power:68,weapon:0,since:null,foam:2,
-      kills:0,assists:0,losses:0,self:0,score:0,earth:0,airHits:0,long:0,shots:0,
-      seq:0,last:0,think:Math.floor(random()*38),moveUntil:0,damage:new Map()}
+      hp:100,shield:0,absorb:0,shieldReady:0,special:TELEPORT,reserve:[],lock:0,safe:0,dead:0,
+      timer:3,approach:x<W/2?1:-1,
+      angle:x<W/2?52:128,goal:x<W/2?52:128,power:68,weapon:0,since:null,
+      kills:0,assists:0,losses:0,self:0,score:0,bonus:0,streak:Array(n).fill(0),earth:0,airHits:0,long:0,shots:0,
+      seq:0,last:0,think:Math.floor(random()*38),moveUntil:0,damage:new Map(),records:records()}
+    if(mode===LIVES)p.lives=3
+    if(mode===TEAMS){
+      p.team=slot%Math.min(n,teams)
+      p.color=colors[p.team]
+    }
     g.players.push(p)
   }
+  if(mode===ROULETTE){spin(g);g.spinAt=15*HZ}
   return g
 }
 function event(g,type,p,x=p.x,y=p.y,extra={}){
@@ -33,55 +44,103 @@ function event(g,type,p,x=p.x,y=p.y,extra={}){
 }
 export function act(g,p,key){
   const t=g.tick
-  if(t<0||p.dead||p.dnf||g.done)return
-  if(key==='shield'&&p.energy>=60&&p.shield<=t){
-    p.energy-=60;p.shield=t+90;p.regen=t+120;p.absorb=50;event(g,'shield',p)
+  if(t<0||p.dead||p.dnf||g.done||g.last)return
+  if(g.sudden&&(key==='shield'||p.weapon!==0))return
+  if(g.roulette!=null&&p.weapon!==g.roulette&&p.weapon!==TELEPORT)return
+  if(key==='shield'&&p.shieldReady<=t){
+    p.shield=t+90;p.shieldReady=t+9.5*HZ;p.absorb=50;event(g,'shield',p)
   }
+  if(key==='mode'&&p.weapon===BOUNCE)p.timer=p.timer===5?2:p.timer+1
+  if(key==='mode'&&p.weapon===STRIKE)p.approach*=-1
   if(key==='down'&&p.since==null)p.since=t
   if(key==='cancel')p.since=null
   if(key!=='up'||p.since==null)return
   const w=p.weapon
   p.power=charge(p,t);p.since=null
-  if((w>=4&&!available(p,w))||p.lock>t||(w===3?!p.foam:t<p.cd[w]))return
+  // Releasing early stores the power. Only a fresh release once ready fires.
+  if((w>=4&&w!==g.roulette&&!available(p,w))||p.lock>t)return
   const m=muzzle(p,g.L,p.power)
-  if(w===3){if(p.foam===2)p.cd[w]=t+360;p.foam--}
-  else p.cd[w]=t+weapons[w].delay
-  if(w>=4){
+  if(w>=4&&w!==g.roulette){
     if(w===p.special)p.special=p.reserve.shift()??null
     else p.reserve.splice(p.reserve.indexOf(w),1)
-    if(!available(p,w))p.weapon=0
+    if(!available(p,w))p.weapon=g.roulette??0
   }
-  p.lock=t+54;p.safe=t;p.shots++
+  p.lock=t+RELOAD;p.safe=t;p.shots++
   p.vx-=m.vx*.05
-  g.shots.push({...m,id:++g.serial,owner:p.slot,w,born:t,origin:p.x,angle:p.angle,power:p.power})
+  const b={...m,id:++g.serial,owner:p.slot,w,born:t,origin:p.x,angle:p.angle,power:p.power,life:p.losses}
+  if(w===BOUNCE)b.fuse=t+p.timer*HZ
+  if(w===STRIKE)b.approach=p.approach
+  g.shots.push(b)
   event(g,'fire',p,m.x,m.y,{w})
 }
 export function input(g,p,m){
-  if(g.done||p.dnf||!Number.isSafeInteger(m.seq)||m.seq<=p.seq||!Number.isInteger(m.tick)||
+  if(g.done||g.last||p.dnf||!Number.isSafeInteger(m.seq)||m.seq<=p.seq||!Number.isInteger(m.tick)||
     m.tick<g.tick-30||m.tick>g.tick+8||![-1,0,1].includes(m.dir)||!Number.isFinite(m.angle)||
-    !Number.isInteger(m.weapon)||!weapons[m.weapon]||(m.weapon>=4&&!available(p,m.weapon))||!Number.isFinite(m.power))return
+    !Number.isInteger(m.weapon)||!weapons[m.weapon]||(m.weapon>=4&&m.weapon!==g.roulette&&!available(p,m.weapon))||!Number.isFinite(m.power))return
+  if(g.sudden&&m.weapon!==0||g.roulette!=null&&m.weapon!==g.roulette&&m.weapon!==TELEPORT)return
   p.last=g.tick;p.seq=m.seq
   if(p.dead)return
   p.dir=m.dir;p.goal=clamp(m.angle,-12,192);p.weapon=m.weapon
   if(m.adjust)p.power=clamp(Math.round(m.power),10,100)
+  if(m.action==='trigger'){
+    p.since=null
+    const b=remoteShot(g,p)
+    if(b&&b.id===m.shot)b.trigger=true
+    return
+  }
   act(g,p,m.action)
 }
-function award(g,p,killer){
+// One combined announcement per gunner and simulation step, independent of points.
+function feat(g,p,tag){
+  const badge=g.events.findLast(e=>e.t===g.tick&&e.type==='feat'&&e.i===p.slot)
+  if(!badge)event(g,'feat',p,p.x,p.y,{tags:[tag]})
+  else if(!badge.tags.includes(tag))badge.tags.push(tag)
+}
+function award(g,p,killer,collapse=false,weapon){
   if(p.dead)return
   const t=g.tick
+  // All eliminations on the same tick use the standings before the first one.
+  if(g.beforeKO?.t!==t)g.beforeKO={t,...lead(g.players,g.bounty)}
+  let paired=false
   p.dead=t+120;p.losses++;p.since=null;p.dir=0;p.hp=0
+  if(g.sudden){
+    p.out=true;p.tie=0
+    event(g,'ko',p,p.x,p.y,{by:killer?.slot??p.slot})
+    return
+  }
+  if(g.mode===LIVES&&--p.lives===0){p.out=true;p.exit=t}
   if(killer&&killer!==p){
+    if(weapon===SHEEP)killer.records.sheep++
+    const wins=killer.streak[p.slot]=(killer.streak[p.slot]||0)+1
+    const revenge=p.streak[killer.slot]>=2
+    p.streak[killer.slot]=0
+    const bounty=g.beforeKO.wanted===p.slot&&!killer.dnf
+    if(bounty){killer.score+=BOUNTY;killer.bonus+=BOUNTY}
+    const rival=(who,other,kind)=>event(g,'rival',who,who.x,who.y,{other:other.slot,kind})
+    if(wins===2)rival(p,killer,'nemesis')
+    if(wins===3)rival(killer,p,'domination')
+    if(revenge)rival(killer,p,'revenge')
+    if(g.beforeKO.leader===p.slot)rival(killer,p,bounty?'bounty':'king')
+    const counter=killer.damage.get(p.slot)?.lastHit
+    if(t-counter<=2*HZ)rival(p,killer,'denied')
     killer.kills++;killer.score+=3
+    const previous=g.events.findLast(e=>e.type==='ko'&&e.by===killer.slot&&e.i!==killer.slot)
+    if(previous&&t-previous.t<=HZ/2&&!previous.paired){
+      feat(g,killer,'double')
+      paired=true
+    }
+    if(killer.hp===1&&!killer.dead)feat(g,killer,'last')
+    if(collapse)feat(g,killer,'slide')
     const assist=[...p.damage].filter(([i,a])=>i!==killer.slot&&t-a.t<=300&&(a.n>=25||a.floor))
       .sort((a,b)=>b[1].n-a[1].n||a[0]-b[0])[0]
     if(assist){const a=g.players[assist[0]];a.assists++;a.score++}
-  }else{p.self++;p.score--}
-  event(g,'ko',p,p.x,p.y,{by:killer?.slot??p.slot})
+  }else{p.self++;p.score--;feat(g,p,'self')}
+  event(g,'ko',p,p.x,p.y,{by:killer?.slot??p.slot,paired})
 }
 function credit(p,i,t,n,broken=false){
   if(i===p.slot)return
   const old=p.damage.get(i)
-  p.damage.set(i,{n:n+(old&&t-old.t<=300?old.n:0),t,floor:broken||!!(old?.floor&&t-old.t<=240)})
+  p.damage.set(i,{n:n+(old&&t-old.t<=300?old.n:0),t,lastHit:n?t:old?.lastHit,floor:broken||!!(old?.floor&&t-old.t<=240)})
 }
 function respawn(g,p){
   let best=-Infinity,x=0
@@ -94,18 +153,50 @@ function respawn(g,p){
       score-=Math.max(0,Math.abs(other.x-u)-1250)
     }
     score-=Math.abs(surface(g,u-15)-surface(g,u+15))*.7
-    if(g.zones.some(z=>Math.abs(z.x-u)<weapons[z.w].zone+30))score-=600
+    if(g.zones.some(z=>inZone(z,u)||inZone(z,u-30)||inZone(z,u+30)))score-=600
     for(const b of g.shots)for(let f=.05;f<=.8;f+=.1)
       if(Math.hypot(b.x+b.vx*f-u,b.y+b.vy*f+G*f*f/2-y)<58){score-=160;break}
     if(score>best){best=score;x=u}
   }
-  Object.assign(p,{x,y:surface(g,x),vx:0,vy:0,air:false,tilt:0,hp:100,energy:100,dead:0,fall:null,hit:null,safe:g.tick+90})
+  Object.assign(p,{x,y:surface(g,x),vx:0,vy:0,air:false,tilt:0,hp:100,shield:0,absorb:0,shieldReady:0,dead:0,fall:null,hit:null,safe:g.tick+90})
   p.damage.clear()
   event(g,'spawn',p)
 }
+function teleport(g,b,land){
+  const p=g.players[b.owner],L=g.L
+  if(land){
+    for(let i=0;i<=2*L;i++){
+      const x=b.x+(i%2?1:-1)*Math.ceil(i/2)*2
+      if(x<L/2||x>W-L/2||Math.abs(x-p.x)<L*.5)continue
+      const y=surface(g,x)
+      if(Math.abs(surface(g,x-L*.35)-surface(g,x+L*.35))>L*.55)continue
+      if(g.players.some(q=>q!==p&&!q.dead&&!q.dnf&&Math.abs(q.x-x)<L&&Math.abs(q.y-y)<L))continue
+      event(g,'warp',p,x,y,{fromX:p.x,fromY:p.y})
+      Object.assign(p,{x,y,vx:0,vy:0,tilt:0,air:false,fall:null,hit:null})
+      return
+    }
+  }
+  storeWeapon(p,TELEPORT)
+  event(g,'refund',p)
+}
+function splitBanana(g,b,live){
+  for(let i=-2;i<=2;i++){
+    live.push({...b,id:++g.serial,volley:b.id,born:g.tick,split:true,trigger:false,bounces:0,
+      vx:i*59,vy:-142+Math.abs(i)*14,y:b.y-7})
+  }
+  event(g,'split',g.players[b.owner],b.x,b.y)
+}
 function fly(g,b,live,impacts){
   const t=g.tick
+  const warp=b.w===TELEPORT
+  if(warp&&(g.players[b.owner].dead||g.players[b.owner].losses!==b.life))return
   const level=x=>floor(g.columns,g.foam,x,t)
+  if(b.trigger){
+    if(b.w===SHEEP){impacts.push(b);return}
+    if(b.w===BANANA){splitBanana(g,b,live);return}
+    if(b.w===6){b.guided=true;event(g,'guide',g.players[b.owner],b.x,b.y)}
+    b.trigger=false
+  }
   if(b.fuse&&t>=b.fuse){impacts.push(b);return}
   if(b.rolling){
     const slope=clamp((level(b.x+12)-level(b.x-12))/24,-1,1)
@@ -113,12 +204,12 @@ function fly(g,b,live,impacts){
     b.x=clamp(b.x+b.vx/HZ,1,W-1)
     b.y=Math.min(b.y+4,level(b.x)-4)
     if(detonate(g,b,impacts))return
-    if(t>=b.rolling||g.players.some(p=>!p.dead&&!p.dnf&&p.safe<=t&&Math.hypot(p.x-b.x,p.y-b.y)<g.L*.48))impacts.push(b)
+    if(t>=b.rolling||g.players.some(p=>!p.dead&&!p.dnf&&!allies(p,g.players[b.owner])&&p.safe<=t&&Math.hypot(p.x-b.x,p.y-b.y)<g.L*.48))impacts.push(b)
     else live.push(b)
     return
   }
-  if(b.w===6&&b.vy>0){
-    const target=g.players.filter(p=>p.slot!==b.owner&&!p.dead&&!p.dnf&&p.safe<=t)
+  if(b.w===6&&b.guided){
+    const target=g.players.filter(p=>p.slot!==b.owner&&!allies(p,g.players[b.owner])&&!p.dead&&!p.dnf&&p.safe<=t)
       .map(p=>({p,d:Math.hypot(p.x-b.x,p.y-b.y)})).sort((a,b)=>a.d-b.d)[0]
     if(target&&target.d<260){
       const seconds=Math.max(.12,(target.p.y-b.y)/Math.max(80,b.vy))
@@ -140,9 +231,17 @@ function fly(g,b,live,impacts){
     b.vx+=ax(g.wind)*dt;b.vy+=G*dt
     b.x+=b.vx*dt;b.y+=b.vy*dt
     if(b.fuse&&(b.x<0||b.x>=W)){b.x=clamp(b.x,1,W-1);b.vx=-b.vx}
-    if(b.x<0||b.x>=W||(!b.fuse&&t-b.born>480))return
+    if(b.x<0||b.x>=W||(!b.fuse&&t-b.born>480)){
+      if(warp)teleport(g,b,false)
+      return
+    }
+    if(warp){
+      if(ground(g.columns,g.foam,b.x,b.y,t))impacts.push(b)
+      else continue
+      return
+    }
     if(detonate(g,b,impacts))return
-    const hit=b.w!==3&&g.players.find(p=>!p.dead&&!p.dnf&&p.safe<=t&&(p.slot!==b.owner||t-b.born>9)&&
+    const hit=b.w!==3&&g.players.find(p=>!p.dead&&!p.dnf&&!allies(p,g.players[b.owner])&&p.safe<=t&&(p.slot!==b.owner||t-b.born>9)&&
       Math.hypot(b.x-p.x,(b.y-p.y+g.L*.27)*1.32)<g.L*(p.shield>t?.91:.48))
     if(hit||ground(g.columns,g.foam,b.x,b.y,t)){
       if(b.w===SQUAD){
@@ -152,28 +251,25 @@ function fly(g,b,live,impacts){
       }
       if(b.w===SHEEP&&!hit){
         b.fuse??=t+300
+        b.rebounded=true
         b.vx=(Math.sign(b.vx)||1)*112
         b.vy=-145
         b.y=level(b.x)-8
         event(g,'bleat',g.players[b.owner],b.x,b.y)
         live.push(b);return
       }
-      if((b.w===BOUNCE||b.w===BANANA)&&!hit&&(b.bounces||0)<(b.w===BANANA?1:2)){
+      if(!hit&&(b.w===BOUNCE||b.w===BANANA&&!b.bounces)){
         const slope=clamp((level(b.x+6)-level(b.x-6))/12,-1,1)
         const normal=(b.vy-slope*b.vx)/(1+slope*slope)
         b.vx=clamp((b.vx+2*slope*normal)*.52,-150,150)
         b.vy=-clamp(Math.abs(b.vy-2*normal)*.48,58,140)
         b.y=Math.min(b.y,level(b.x))-4
         b.bounces=(b.bounces||0)+1
+        b.rebounded=true
         event(g,'bounce',g.players[b.owner],b.x,b.y)
         live.push(b);return
       }
-      if(b.w===BANANA&&!b.split){
-        for(let i=-2;i<=2;i++){
-          live.push({...b,id:++g.serial,born:t,split:true,bounces:0,vx:i*59,vy:-142+Math.abs(i)*14,y:b.y-7})
-        }
-        event(g,'split',g.players[b.owner],b.x,b.y)
-      }
+      if(b.w===BANANA&&!b.split)splitBanana(g,b,live)
       if(b.w===4&&!hit){
         b.rolling=t+105;b.vy=0;b.vx=Math.sign(b.vx)*54;b.y=level(b.x)-4
         live.push(b);return
@@ -187,8 +283,10 @@ function fly(g,b,live,impacts){
         event(g,'drill',g.players[b.owner],b.x,b.y);continue
       }
       if(weapons[b.w].zone&&!b.bomb){
-        const {id,owner,x,y,w,origin,angle,power}=b
-        g.zones.push({id,owner,x,y,w,origin,angle,power,start:t,end:t+weapons[w].duration})
+        const {id,owner,x,y,w,origin,angle,power,approach}=b
+        const z={id,owner,x,y,w,origin,angle,power,approach,start:t,end:t+weapons[w].duration}
+        if(w===NAPALM)z.left=z.right=weapons[w].r
+        g.zones.push(z)
         if(w!==NAPALM){
           event(g,'signal',g.players[owner],x,y,{w,angle,power})
           return
@@ -204,9 +302,17 @@ function fly(g,b,live,impacts){
 function advanceZones(g,live,impacts){
   g.zones=g.zones.filter(z=>{
     const age=g.tick-z.start
+    if(z.w===NAPALM){
+      for(const dir of [-1,1]){
+        const side=dir<0?'left':'right',front=z.x+dir*z[side]
+        const slope=clamp((surface(g,front+dir*12)-surface(g,front))/12,-1,1)
+        const rate=clamp(18+dir*g.wind*2+14*slope,2,42)
+        z[side]=Math.min(weapons[NAPALM].zone*1.6,z[side]+rate/HZ,dir<0?z.x:W-z.x)
+      }
+    }
     if(z.w===NUKE&&g.tick===z.end)impacts.push({...z,id:++g.serial})
     if(z.w===STRIKE&&age>=60&&(age-60)%12===0){
-      const x=z.x+((age-60)/12-2)*44
+      const x=z.x+((age-60)/12-2)*44*(z.approach??1)
       if(x>=0&&x<W)live.push({...z,id:++g.serial,born:g.tick,bomb:true,x,
         y:floor(g.columns,g.foam,x,g.tick)-320,vx:0,vy:225})
     }
@@ -221,23 +327,28 @@ export function resolve(g,impacts){
   for(const z of g.zones){
     if(z.w!==NAPALM||t===z.start||(t-z.start)%30)continue
     for(const p of g.players){
-      if(p.dead||p.dnf||p.safe>t||Math.abs(p.x-z.x)>weapons[z.w].zone)continue
+      if(p.dead||p.dnf||p.safe>t||allies(p,g.players[z.owner])||!inZone(z,p.x))continue
       if(surface(g,p.x)-p.y>18)continue
       hits[p.slot].push({o:g.players[z.owner],n:8,broken:false,dx:0,noImpulse:true})
     }
   }
   for(const b of impacts.sort((a,b)=>a.id-b.id)){
     const o=g.players[b.owner],{r,damage}=weapons[b.w]
+    if(b.w===TELEPORT)continue
     if(b.w===SQUAD){
       hits[b.target].push({o,n:damage,broken:false,dx:0,noImpulse:true})
       continue
     }
     event(g,'impact',o,b.x,b.y,{w:b.w,angle:b.angle,power:b.power})
     if(b.w===3){build(g,b);continue}
+    for(const s of g.squads){
+      s.units=s.units.filter(u=>Math.hypot(u.x-b.x,u.y-8-b.y)>r)
+    }
+    g.squads=g.squads.filter(s=>s.units.length)
     const before=g.players.map(p=>surface(g,p.x))
     crater(g,b,r)
     for(const p of g.players){
-      if(p.dead||p.dnf||p.safe>t)continue
+      if(p.dead||p.dnf||p.safe>t||allies(p,o))continue
       const dx=p.x-b.x,dy=p.y-L*.25-b.y,d=Math.hypot(dx,dy),direct=p.slot===b.target
       const broken=!p.air&&surface(g,p.x)>before[p.slot]+4
       const n=direct?damage:Math.round(damage*clamp(1-(d-L*.24)/(r+9),0,1))
@@ -246,39 +357,54 @@ export function resolve(g,impacts){
         if(p.air&&p.vy>0)o.airHits++
         if(Math.abs(b.origin-p.x)>=W/3)o.long++
       }
-      hits[p.slot].push({o,n,broken,dx})
+      hits[p.slot].push({o,n,broken,dx,direct,shot:b})
     }
   }
+  const defeated=[]
   for(const p of g.players){
-    let killer,best=0
+    const hp=p.hp,moving=!p.air&&p.dir!==0&&p.vx*p.dir>g.L*.1
+    let direct=false
+    let killer,weapon,best=0
     for(const h of hits[p.slot]){
       const absorbed=p.shield>t?Math.min(p.absorb,h.n):0
       p.absorb-=absorbed
       if(!p.absorb)p.shield=0
       const n=h.n-absorbed
+      recordHit(p,h,Math.max(0,Math.min(p.hp,n)),absorbed)
       if(!n&&!h.broken)continue
       p.hp-=n
       if(!h.noImpulse){p.vx+=Math.sign(h.dx)*n*2.2;p.vy-=n*1.45}
       credit(p,h.o.slot,t,n,h.broken)
-      if(h.o!==p)p.hit={slot:h.o.slot,t}
-      if(n>best){killer=h.o;best=n}
+      if(h.o!==p){
+        const collapse=h.broken||(p.air&&p.hit?.slot===h.o.slot&&p.hit.collapse)
+        p.hit={slot:h.o.slot,t,collapse,weapon:h.shot?.w}
+        if(n&&h.direct){
+          direct=true
+          feat(g,h.o,'direct')
+          if(Math.abs(h.shot.origin-p.x)>=W/3)feat(g,h.o,'long')
+          if(moving)feat(g,h.o,'moving')
+        }
+        if(n&&h.shot?.rebounded)feat(g,h.o,'bank')
+      }
+      if(n>best){killer=h.o;best=n;weapon=h.shot?.w}
     }
-    if(best)event(g,'hit',p,p.x,p.y,{n:best})
-    if(p.hp<=0&&!p.dead)award(g,p,killer)
+    if(best)event(g,'hit',p,p.x,p.y,{n:hp-Math.max(0,p.hp),direct})
+    if(p.hp<=0&&!p.dead)defeated.push({p,killer,weapon})
+    else if(best&&p.hp>0)p.records.close=Math.max(p.records.close,100-p.hp)
   }
+  // Evaluate LAST STAND after simultaneous damage, regardless of seat order.
+  for(const {p,killer,weapon} of defeated)award(g,p,killer,false,weapon)
+  for(const b of impacts)if(b.w===TELEPORT&&!g.players[b.owner].dead)teleport(g,b,true)
 }
 export function tick(g){
   if(g.done)return
   const t=++g.tick
   if(t<0)return
+  beforeStep(g)
   g.events=g.events.filter(e=>t-e.t<55)
-  if(t===g.change-120)g.nextWind=Math.round((2*g.random()-1)*g.maxWind)
-  if(t===g.change){g.wind=g.nextWind;g.change=t+1200+Math.floor(g.random()*481)}
   for(const p of g.players){
-    if(p.dnf)continue
-    if(p.foam<2&&t>=p.cd[3]){p.foam++;p.cd[3]=p.foam===2?0:t+360}
+    if(p.dnf||p.out||g.last)continue
     if(p.dead){if(t>=p.dead)respawn(g,p);continue}
-    if(t>=p.regen)p.energy=Math.min(100,p.energy+8/HZ)
     if(p.bot!=null)bot(g,p,act)
     else if(t-p.last>30){p.dir=0;p.since=null}
     p.angle+=clamp(p.goal-p.angle,-2.5,2.5)
@@ -299,14 +425,17 @@ export function tick(g){
       const n=clamp(Math.floor((p.y-p.fall-g.L)*.46),0,45)
       p.fall=null
       if(n&&p.safe<=t){
-        p.hp-=n
-        event(g,'hit',p,p.x,p.y,{n})
-        if(p.hp<=0)award(g,p,p.hit&&t-p.hit.t<=240?g.players[p.hit.slot]:null)
+        const loss=Math.min(p.hp,n)
+        p.hp-=loss
+        event(g,'hit',p,p.x,p.y,{n:loss})
+        if(p.hp<=0)award(g,p,p.hit&&t-p.hit.t<=240?g.players[p.hit.slot]:null,p.hit?.collapse,p.hit?.weapon)
+        else p.records.close=Math.max(p.records.close,100-p.hp)
       }
+      if(p.hit)p.hit.collapse=false
     }
   }
-  supplies(g,event)
-  if(t>=g.end)g.done=true
+  if(!g.sudden&&!g.last)supplies(g,event)
+  afterStep(g)
 }
 export function result(players){
   const humans=players.filter(p=>p.bot==null),places=[]

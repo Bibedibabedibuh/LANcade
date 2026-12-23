@@ -13,10 +13,13 @@ for(const [track,mirror] of [[0,false],[24,true]])test('12 seats, five heats, di
   let now=0,view,order=users.map(p=>p.id)
   const game=createGame({host:users[0],clock:()=>now,onResult:r=>reports.push(r),broadcastView:data=>{view=data}})
   t.after(()=>game.close())
-  function join(i){
+  function join(i,welcomeBacklog=0){
     const ws=Object.assign(new EventEmitter(),{
       readyState:1,bufferedAmount:0,close(){this.readyState=3;this.emit('close')},
-      send(raw){if(raw.startsWith('{"type":"state"'))this.raw=raw},
+      send(raw){
+        if(raw.startsWith('{"type":"welcome"'))this.bufferedAmount=welcomeBacklog
+        if(raw.startsWith('{"type":"state"'))this.raw=raw
+      },
       command(data){this.emit('message',JSON.stringify(data))}
     })
     clients[i]=ws
@@ -46,12 +49,16 @@ for(const [track,mirror] of [[0,false],[24,true]])test('12 seats, five heats, di
     for(const p of s.players){
       const slot=order.indexOf(p.id)
       assert.equal(p.gridRank,slot+1,p.id+' grid heat '+heat)
+      assert.equal(p.rank,p.dnf?null:p.gridRank,'countdown rank '+p.id+' heat '+heat)
       assert.equal(p.side,(slot%3-1)*4.5*(mirror?-1:1)||0)
       assert.equal(p.coins,Math.min(5,2+Math.floor(slot/2)))
       assert.equal(p.s,s.players.find(q=>q.gridRank===1).s-5*Math.floor(slot/3))
       assert.equal(s.cup.find(q=>q.id===p.id).points,points.get(p.id)||0)
     }
-    while(state().tick<0)advance(1000)
+    while(state().tick<0){
+      for(const p of state().players)if(p.dnf)assert.equal(p.rank,null)
+      advance(1000)
+    }
     const input={type:'input',round:s.round,seq:4,keys:GAS}
     const seat=heat<2?8:7
     if(heat>=2)assert.equal(state().players[8].dnf,true)
@@ -62,11 +69,15 @@ for(const [track,mirror] of [[0,false],[24,true]])test('12 seats, five heats, di
     assert.equal(state().players[seat].seq,4)
     if(!heat){
       clients[6].bufferedAmount=70000
+      const stale=clients[6].raw
       const old=clients[9]
       old.close()
       advance(1200)
       assert.equal(state().players[9].online,false)
-      join(9)
+      const replacement=join(9,65536)
+      assert.ok(replacement.raw===view,'missing initial race snapshot after welcome')
+      assert.ok(clients[6].raw===stale,'ordinary updates must respect backpressure')
+      replacement.bufferedAmount=0
       old.command(input)
       clients[6].bufferedAmount=0
       advance(200)
@@ -83,6 +94,19 @@ for(const [track,mirror] of [[0,false],[24,true]])test('12 seats, five heats, di
     assert.equal(JSON.parse(clients[6].raw).state.revision,JSON.parse(view).state.revision,'lost cup transition')
     s=state()
     assert.equal(s.next,heat<4)
+    if(heat===0){
+      // No recurring broadcasts during the break. A new connection
+      // must receive the standings even if welcome data is still queued.
+      clients[9].close()
+      const replacement=join(9,70000)
+      assert.ok(replacement.raw===view,'missing standings after welcome')
+      replacement.bufferedAmount=0
+      const resumed=state()
+      assert.equal(resumed.next,true)
+      assert.equal(resumed.round,s.round)
+      assert.deepEqual(resumed.cup,s.cup)
+      assert.deepEqual(resumed.players,s.players)
+    }
     assert.equal(s.players[2].dnf,true)
     const last=p=>s.cup.find(q=>q.id===p.id).last
     for(const p of s.players){
@@ -99,7 +123,12 @@ for(const [track,mirror] of [[0,false],[24,true]])test('12 seats, five heats, di
       // A voluntary departure between races must not take the pole
       // away from an active driver or erase points already awarded.
       const prior=points.get('p8')
+      clients[6].bufferedAmount=70000
       clients[8].command({type:'leave'})
+      assert.ok(clients[6].raw===view,'slow peer missed retirement during cup intermission')
+      clients[6].bufferedAmount=0
+      assert.equal(state().players[8].dnf,true)
+      assert.deepEqual(state().cup,s.cup)
       assert.equal(state().cup.find(q=>q.id==='p8').points,prior)
       join(8)
     }
@@ -122,6 +151,87 @@ for(const [track,mirror] of [[0,false],[24,true]])test('12 seats, five heats, di
       assert.equal(reports.length,1)
     }
   }
+})
+for(const track of [0,24])test('Cup disconnect expires during intermission '+track,t=>{
+  t.mock.timers.enable({apis:['setInterval','setTimeout']})
+  const users=['host','lost','slow'].map(id=>({id,name:id})),reports=[]
+  let now=0,view
+  const game=createGame({host:users[0],clock:()=>now,onResult:r=>reports.push(r),broadcastView:data=>{view=data}})
+  t.after(()=>game.close())
+  const state=()=>JSON.parse(view).state
+  const advance=ms=>{now+=ms;t.mock.timers.tick(ms)}
+  const connect=user=>{
+    const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,
+      send(data){this.latest=data},close(){this.readyState=3;this.emit('close')}})
+    game.connect(ws,user)
+    return ws
+  }
+  const [host,lost,slow]=users.map(connect)
+  const send=msg=>host.emit('message',JSON.stringify(msg))
+  for(const [key,value] of Object.entries({mode:'cup',track,laps:1,enabled:0}))send({type:'option',key,value})
+  send({type:'start'})
+  // Park all three karts. Lose one connection ten seconds before heat timeout.
+  for(let second=0;second<300&&state().end-state().tick>600;second++)advance(1000)
+  assert.ok(state().end-state().tick<=600&&state().end-state().tick>540)
+  lost.close()
+  slow.bufferedAmount=70000
+  advance(10000)
+  const awarded=state()
+  assert.ok(awarded.next)
+  assert.equal(slow.latest,view)
+  assert.ok(awarded.cup.find(p=>p.id==='lost').points>0)
+  advance(4999)
+  assert.ok(!state().players[1].dnf)
+  advance(1)
+  assert.equal(state().players[1].dnf,true)
+  assert.ok(state().next)
+  assert.equal(slow.latest,view)
+  assert.deepEqual(state().cup,awarded.cup)
+  slow.bufferedAmount=0
+  const watcher=connect(users[1])
+  advance(1500)
+  assert.equal(state().round,2)
+  assert.equal(state().players[1].rank,null)
+  assert.equal(state().players[1].gridRank,3)
+  assert.equal(state().players[1].online,false)
+  assert.deepEqual(state().cup,awarded.cup)
+  assert.equal(watcher.latest,view)
+  assert.deepEqual(reports,[])
+})
+for(const track of [0,24])test('Last two drivers leave between heats with ten bots '+track,t=>{
+  t.mock.timers.enable({apis:['setInterval','setTimeout']})
+  const users=[{id:'host',name:'Host'},{id:'guest',name:'Guest'}],reports=[]
+  let now=0,state
+  const game=createGame({host:users[0],clock:()=>now,onResult:r=>reports.push(r),
+    broadcastView:data=>{state=JSON.parse(data).state}})
+  t.after(()=>game.close())
+  const clients=users.map(user=>{
+    const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,send(){},close(){this.readyState=3;this.emit('close')}})
+    game.connect(ws,user)
+    return msg=>ws.emit('message',JSON.stringify(msg))
+  })
+  const advance=ms=>{now+=ms;t.mock.timers.tick(ms)}
+  for(const [key,value] of Object.entries({mode:'cup',track,laps:1,enabled:0}))clients[0]({type:'option',key,value})
+  clients[0]({type:'bot',action:'fill',level:1})
+  clients[0]({type:'start'})
+  for(let n=0;n<300&&!state.next;n++)advance(1000)
+  assert.ok(state.next)
+  assert.equal(state.players.length,12)
+  const awarded=state.cup
+  clients[1]({type:'leave'})
+  assert.ok(state.next)
+  clients[0]({type:'leave'})
+  advance(6500)
+  assert.equal(state.round,1,'no bots-only follow-up heat')
+  assert.equal(state.phase,'finished')
+  assert.equal(state.next,false)
+  assert.deepEqual(state.cup,awarded)
+  assert.ok(state.players.filter(p=>p.dnf).every(p=>p.rank===null))
+  advance(10000)
+  const places=Array.from({length:12},()=>[])
+  const bots=awarded.filter(row=>row.id!=='host'&&row.id!=='guest')
+  for(const row of bots)places[bots.filter(q=>q.points>row.points).length].push(row.id)
+  assert.deepEqual(reports,[{participants:['host','guest'],places,dnfIds:['host','guest']}])
 })
 for(const [track,awards] of [[0,[9,6,3,1,0,0,0,0]],[24,[9,7,5,3,2,1,0,0]]]){
   test('Eight-kart GP scoring across all five heats '+track,t=>{

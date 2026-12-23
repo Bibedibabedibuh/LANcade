@@ -909,7 +909,7 @@ test('All 320 combinations of course, cc and mirror complete a lap using normal 
       const r=makeRace([{id:0,online:true,profile:0}],{mode:'trial',track,cc,laps:1,mirror,enabled:0})
       const p=r.players[0],input={keys:0},commands=new Map([[0,input]])
       const label=[track,r.road.name,cc,mirror].join(' ')
-      while(!r.done&&p.finish==null){
+      while(!r.done&&p.finish==null&&r.tick<36000){
         input.keys=botKeys({...p,bot:2,n:2},r)
         step(r,commands)
       }

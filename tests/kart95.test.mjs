@@ -250,9 +250,11 @@ test('Ink, gold timer, mini trap, autopilot, fire, bomb and returning boomerang'
   for(let i=0;i<166;i++)weapons(r)
   assert.ok(r.objects.some(o=>o.kind===explosion))
   p.spin=0;equip(p,14);interact(r,p,FIRE);interact(r,p,FIRE)
-  assert.equal(p.ammo,2)
+  assert.equal(p.item,0)
+  assert.equal(r.objects.find(o=>o.kind===14).remaining,2)
   for(let i=0;i<90;i++)weapons(r)
   assert.ok(!r.objects.some(o=>o.kind===14))
+  assert.equal(p.ammo,2)
 })
 test('ROM pools use the map slot, pack, mode, lap and rank including a twelve-kart grid',()=>{
   const r=field(12,{enabled:classicItems}),p=r.players[0]
@@ -703,7 +705,15 @@ for(const expansion of [false,true])test('200 cc, cup transitions and separate t
   assert.equal(state.players.length,1)
   assert.equal(state.settings.cc,3)
   assert.equal(state.available,'')
-  complete()
+  assert.equal(state.end,null)
+  // Let the stationary trial run past the old deadline, then leave.
+  for(let i=0;i<610;i++){now+=1000;t.mock.timers.tick(1000)}
+  assert.equal(state.phase,'running')
+  assert.ok(state.tick>36146)
+  game.leave(host)
+  now+=1000
+  t.mock.timers.tick(1000)
+  assert.equal(game.status().phase,'finished')
   assert.equal(reports.length,1)
 })
 test('Party server synchronizes a full grid, host controls, read-only audience and reconnect',async t=>{

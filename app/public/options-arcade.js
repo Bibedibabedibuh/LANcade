@@ -1,3 +1,5 @@
+import {chaosOptions} from './brickstorm/chaos-options.js'
+
 // Current value in the setup pane, German label and hint, English label and hint.
 // An empty selector means the controls have no single value in the pane.
 export const arcadeOptions = {
@@ -20,6 +22,11 @@ export const arcadeOptions = {
     ['#extra', 'Extraformen', 'Zu je sieben normalen Steinen kommt eine zufällige Sonderform.', 'Extra shapes', 'Each set of seven regular pieces gets one random special shape.'],
     ['#chain', 'Kettenreaktion', 'Nach dem Abräumen fallen einzelne Quadrate in Lücken und können weitere Reihen schließen.', 'Chain reactions', 'After a clear, individual blocks fall into gaps and can complete more rows.'],
     ['#sudden', 'Sudden Death', 'Nach Ablauf der Uhr steigt der Boden alle drei Sekunden, außer bei Score Attack.', 'Sudden Death', 'When time runs out the floor rises every three seconds, except in Score Attack.'],
+    ['#chaos', 'Chaosmodus', 'Alle 30 bis 60 Sekunden ein ausgewähltes Ereignis für alle mit 5 Sekunden Vorwarnung. Ohne Auswahl finden keine Ereignisse statt.', 'Chaos mode', 'One selected event every 30 to 60 seconds with a five-second warning. No events occur if none are selected.'],
+    ...chaosOptions.map(({key,name,hint,english,explanation})=>['#'+key,name,hint,english,explanation]),
+    ['#feverMode', 'Fever', 'Räume mit drei Steinen in Folge jeweils mindestens eine Reihe ab. Dann zählen deine Spielpunkte 10 Sekunden lang doppelt.', 'Fever', 'Clear at least one line with each of three consecutive pieces to earn double points for 10 seconds.'],
+    ['#comeback', 'Comeback', 'Erreicht dein Stapel die obersten fünf Reihen, hast du einmal pro Runde 5 Sekunden, um zwei Reihen abzuräumen. Gelingt das, verschwinden zusätzlich die beiden untersten spielbaren Reihen.', 'Comeback', 'Once per round, when your stack reaches the top five rows, clear two lines within 5 seconds to remove the bottom two playable rows as well.'],
+    ['#finale', 'Finale', 'Die letzten beiden Gegner spielen auf gleich großen Feldern mit Finalmusik. Ab drei Startspielern steigt nach 45 Sekunden im Finale der Boden, außer bei Score Attack. Ein kürzeres Zeitlimit hat Vorrang.', 'Finale', 'The last two opponents play on equal-sized boards with finale music. With three or more starting players, the floor rises after 45 seconds in the finale, except in Score Attack. A shorter time limit takes priority.'],
     ['#roster .mine ~ select.handicap', 'Dein Handicap', 'Jede Stufe füllt zu Beginn eine Reihe bis auf eine Lücke, bei null bleibt das Feld leer.', 'Your handicap', 'Each level adds one starting row with a gap, while zero leaves your board empty.'],
     ['#auto', 'Auto-Handicap', 'Nach einem Sieg startest du mit einer Reihe mehr, nach einer Niederlage mit einer weniger.', 'Auto handicap', 'Start with one extra row after a win or one fewer after a loss.'],
     ['#roster .mine ~ select[data-team]', 'Dein Team', 'Im Team Battle teilt der Host die Plätze auf Blau und Rot auf.', 'Your team', 'In Team Battle the host assigns players to Blue and Red.'],
@@ -27,10 +34,14 @@ export const arcadeOptions = {
   ],
   cableclash: [
     ['#duration', 'Rundendauer', 'Nach dieser Zeit wertet das Spiel alle Kabel gleichzeitig aus.', 'Round length', 'When time runs out, all cables are scored at once.'],
-    ['#mode', 'Spielmodus', 'Es zählen die Länge am Ende, alle gesammelten Glieder oder die Summe aus beiden.', 'Mode', 'Score your final length, all links collected or the sum of both.'],
+    ['#mode', 'Spielmodus', 'Endlänge, gesammelte Glieder oder beides mit dreifacher Endlänge.', 'Mode', 'Final length, links collected, or links collected plus triple final length.'],
+    ['#maps label:has(:checked)', 'Arena', 'Wähle eine von sechs Arenen. Danach kannst du Ränder, Tunnel und Hindernisse anpassen.', 'Arena', 'Pick one of six arenas, then adjust edges, tunnels and obstacles.'],
+    ['#powers', 'Power-ups', 'Magnet, Firewall, Ghost Mode, Netzwerk-Lag und Overclock wirken beim Einsammeln.', 'Power-ups', 'Collect Magnet, Firewall, Ghost Mode, Network Lag and Overclock to activate them.'],
+    ['#events', 'Ereignisse', 'Zwei oder drei angekündigte Ereignisse pro Runde, zum Schluss System Overload.', 'Events', 'Two or three announced events per round, ending in System Overload.'],
+    ['#retain', '25 % Restlänge', 'Starte nach einem Crash mit einem Viertel deiner Länge, mindestens vier Gliedern.', 'Keep 25%', 'After a crash, keep a quarter of your length, with at least four links.'],
     ['#speed', 'Tempo', 'Je schneller die Kabel fahren, desto weniger Zeit bleibt zum Abbiegen.', 'Speed', 'Faster cables give you less time to turn.'],
     ['#wrap', 'Offene Ränder', 'Fährst du über den Rand, kommst du auf der anderen Seite wieder rein.', 'Open edges', 'Cross an edge to reappear on the opposite side.'],
-    ['#tunnels', 'Tunnel', 'Die violetten Öffnungen verbinden zwei Stellen auf dem Feld, ohne die Fahrtrichtung zu ändern.', 'Tunnel', 'The purple openings link two spots on the board without changing your direction.'],
+    ['#tunnels', 'Tunnel', 'Gleichfarbige Öffnungen sind verbunden. Die Fahrtrichtung bleibt gleich.', 'Tunnels', 'Matching colors link two spots without changing your direction.'],
     ['#obstacles', 'Hindernisse', 'Orange gestreifte Blöcke versperren den Weg und lassen dich bei Kontakt crashen.', 'Obstacles', 'Orange striped blocks get in your way and cause a crash on contact.']
   ],
   castle: [

@@ -1,5 +1,5 @@
 import {rosterBots} from '../bot-controls.js'
-import {HZ,tower,score,charged,names,bad,goal,marks,zone,altitude,CHARGE,aids,command,ranked,fly,bounce,courseCode,decodeCourse} from './rules.js'
+import {HZ,tower,score,charged,names,bad,distance,goal,marks,zone,altitude,CHARGE,aids,command,ranked,fly,bounce,courseCode,decodeCourse,FINAL} from './rules.js'
 import {painter,color,symbols} from './paint.js'
 import {musicBox} from './audio.js'
 import {newPickups,pickupPanel} from './pickups.js'
@@ -91,7 +91,7 @@ function menu(){
     $(key).disabled=!host
     $(key).value=value
   }
-  display($('distance'),state.settings.seconds<120?'Kurzrunde bis zum Zeitlimit':'Andocken bei '+goal(state.settings)+' m')
+  display($('distance'),state.settings.seconds<120?'Kurzrunde bis zum Zeitlimit':'Andocken ab '+goal(state.settings)+' m')
   $('courseRow').hidden=state.session||(!host&&!state.course)
   $('course').readOnly=!host
   $('randomize').hidden=!host
@@ -140,8 +140,10 @@ function report(){
     again:host&&start,againLabel:'Revanche',back:host?()=>send({type:'lobby',round:state.round}):()=>party.back(),
     onStep:({done})=>{rematch.hidden=!done||!host||state.session},
     backLabel:host?'Startplätze':'Zur Lobby',
-    stats:box=>box.append(statistics(['#','Name','Höhe','Zeit','Punkte','Uran','Sprünge','Stürze','Boosts','Aufwind','Kopfsprünge','Rettung'],
-      rows.map(p=>({values:[p.rank||'–',p.name,p.values[1],time(p),score(p),p.uranium,p.jumps,p.falls,p.boosts,p.drafts,p.heads,p.rescues]}))),
+    stats:box=>box.append(statistics(['#','Name','Höhe','Zeit','Punkte','Uran','Superuran','Flow','Flow-Sprünge'],
+      rows.map(p=>({values:[p.rank||'–',p.name,p.values[1],time(p),score(p),p.uranium,p.superOre,p.peakFlow,p.flowJumps]}))),
+      statistics(['Name','Sprünge','Stürze','Boosts','Aufwind','Kopfsprünge','Rettung','Schubser','Kanonenabschüsse','Aufgeholte Plätze'],
+      rows.map(p=>({values:[p.name,p.jumps,p.falls,p.boosts,p.drafts,p.heads,p.rescues,p.shoves,p.shots,state.comebacks[p.slot]]}))),
       element('h3','Zwischenzeiten · Turm '+courseCode(state.seed)),
       statistics(['Name',...MARKS.map(m=>m+' m'),'Andocken'],rows.map(p=>({
         values:[p.name,...MARKS.map((_,i)=>seconds(p.splits[i])),time(p)]}))))})
@@ -162,6 +164,25 @@ $('next').onclick=()=>cycle(1)
 const compactView=matchMedia('(max-aspect-ratio:5/4),(max-height:540px)')
 compactView.onchange=()=>board.classList.remove('open')
 $('compact').onclick=()=>board.classList.toggle('open')
+let lastFanfare=-Infinity,lastLeader
+function takeoff(players){
+  const crew=players.filter(p=>!p.dnf)
+  if(!crew.length)return
+  const fuel=crew.reduce((sum,p)=>sum+p.uranium,0)
+  const ship=$('liftOff'),late=crew.filter(p=>p.finish==null)
+  display($('fuel'),fuel+' Uran')
+  $('beam').replaceChildren(...late.map((p,i)=>{
+    const img=new Image()
+    img.src='art/rider'+p.slot+'.webp'
+    img.alt=''
+    img.style.setProperty('--dx',(i-(late.length-1)/2)*Math.min(16,80/late.length)+'vw')
+    img.style.setProperty('--delay',i*18+'ms')
+    return img
+  }))
+  ship.style.setProperty('--burn',Math.min(3,.5+fuel/crew.length/8))
+  ship.hidden=false
+  ship.onanimationend=e=>{if(e.target===ship)ship.hidden=true}
+}
 function receive(next){
   const old=state,changed=old?.phase!==next.phase||old?.round!==next.round
   state=next
@@ -179,11 +200,10 @@ function receive(next){
     document.querySelector('header').hidden=next.phase==='finished'
     if(next.phase!=='finished'){podium.stop();$('liftOff').hidden=true}
     if(next.phase==='running'){
+      lastLeader=options.leader=undefined
+      lastFanfare=-Infinity
       notice('')
       $('statistics').close()
-      pads=tower(next.seed,next.settings)
-      $('climb').max=next.settings.seconds<120?180:goal(next.settings)
-      display($('target'),next.settings.seconds<120?'Sprint':goal(next.settings)+' m')
       follow=own()?.id
       $('guide').close();$('settings').close()
     }
@@ -193,16 +213,16 @@ function receive(next){
     $('settings').close()
     if(changed){
       sound.cue('end')
-      if(old?.phase==='running'&&!options.reduced&&next.players.some(p=>p.finish!=null)){
-        const fuel=next.players.reduce((sum,p)=>sum+(p.dnf?0:p.uranium),0)
-        const ship=$('liftOff')
-        display($('fuel'),fuel+' Uran')
-        ship.style.setProperty('--burn',Math.min(3,.5+fuel/next.players.length/8))
-        ship.hidden=false
-        ship.onanimationend=e=>{if(e.target===ship)ship.hidden=true}
-      }
+      if(old?.phase==='running'&&!options.reduced)takeoff(next.players)
     }
     return report()
+  }
+  if(changed||old.settings.target!==next.settings.target){
+    const s=next.settings
+    if(changed||goal(old.settings)!==goal(s))pads=tower(next.seed,s)
+    $('climb').max=s.target??distance(s)
+    display($('target'),s.seconds<120?'Sprint':goal(s)+(s.target?' m':'+ m'))
+    if(!changed)notice('Andocken bei '+s.target+' m',2200)
   }
   for(const a of next.changes)Object.assign(pads[a.id],a)
   const me=own()
@@ -213,7 +233,8 @@ function receive(next){
     if(me&&was){
       if(me.finish!=null&&was.finish==null)sound.cue('end')
       else if(me.jumps>was.jumps){
-        if(me.drafts>was.drafts)sound.cue('draft')
+        if(me.flowJumps>was.flowJumps)sound.cue('flow')
+        else if(me.drafts>was.drafts)sound.cue('draft')
         else if(me.boosts>was.boosts)sound.cue('boost')
         else if(me.rescues>was.rescues||was.reset)sound.cue('save')
         else sound.cue(pads[me.last]?.kind==='crack'?'crack':'hop')
@@ -224,14 +245,15 @@ function receive(next){
       if(found.length){
         pickups.announce(found,options.reduced)
         art.collect(found,next.tick)
-        if(found.some(a=>a.gems))sound.cue('gem')
+        if(found.some(a=>a.gems))sound.cue(found.some(a=>a.superOre)?'rare':'gem')
         for(const a of found)if(a.item)sound.cue(bad(a)?'warn':'pickup')
       }
       if(charged(me,next.tick)&&!charged(was,old.tick))sound.cue('ready')
     }
     if(next.tick<0&&Math.ceil(-old.tick/HZ)!==Math.ceil(-next.tick/HZ))sound.cue('count')
     if(next.tick>=0&&old.tick<0)sound.cue('go')
-    if(old.tick<next.end-600&&next.tick>=next.end-600)sound.cue('last')
+    if(old.tick<next.end-FINAL&&next.tick>=next.end-FINAL)sound.cue('last')
+    if(next.end-next.tick<=5*HZ&&Math.ceil((next.end-old.tick)/HZ)!==Math.ceil((next.end-next.tick)/HZ))sound.cue('count')
   }
   if(watching()&&(!follow||focus().dnf||next.tick-(focus().finish??Infinity)>=60||changed))cycle(1)
   $('watch').hidden=!watching()
@@ -240,6 +262,16 @@ function receive(next){
 }
 function hud(){
   const q=focus(),list=ranked(state.players)
+  const t=state.tick
+  const leader=t>0&&list[0].rank===1&&list[1]?.rank!==1?list[0].id:undefined
+  if(leader!=null&&leader!==lastLeader){
+    if(lastLeader!=null&&t-lastFanfare>HZ*2){
+      sound.cue('crown')
+      lastFanfare=t
+    }
+    lastLeader=leader
+  }
+  options.leader=leader
   const rank=list.find(p=>p.id===q.id).rank||'–'
   const secs=Math.max(0,Math.ceil((state.end-Math.max(0,state.tick))/HZ))
   const clock=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')
@@ -256,7 +288,14 @@ function hud(){
   display($('gap'),String(q.uranium))
   display($('compact'),rank+'/'+list.length+'  ·  '+meters(q.y)+'  ·  '+q.uranium+' Uran  ·  '+score(q)+'  ·  '+clock)
   $('climb').value=q.best/100
-  const t=state.tick
+  const final=state.end-t<=FINAL
+  $('play').classList.toggle('finale',final)
+  display($('countdown'),final?'Finale · '+secs+' s':'')
+  $('countdown').classList.toggle('urgent',secs<=3)
+  const surge=q.type==='flow'&&t-q.launch<70
+  display($('flowCount'),surge?'Flow-Sprung!':q.flow+' / 20')
+  $('flowMeter').value=surge?20:q.flow
+  $('flow').classList.toggle('lit',surge||q.flow>=15)
   const hot=charged(q,t)
   $('charge').value=hot?CHARGE:CHARGE-q.ready+t
   const button=matchMedia('(pointer:coarse)').matches?'Aktion':label('action')
@@ -282,17 +321,17 @@ function hud(){
     const first=Math.min(...list.map(p=>p.splits[i]??Infinity))
     display($('split'),MARKS[i]+' m   ·   '+seconds(split)+'   ·   '+(first===split?'Bestzeit':'+'+seconds(split-first)))
   }
-  const msg=t<0?Math.ceil(-t/HZ):t<36?'LOS!':q.reset?'Zurück zur Plattform':q.finish!=null?'Angedockt!':
-    state.end-t<180?secs+' s':''
+  const msg=t<0?Math.ceil(-t/HZ):t<36?'LOS!':q.reset?'Zurück zur Plattform':q.finish!=null?'Angedockt!':''
   $('banner').hidden=!msg
   if(msg)display($('banner'),String(msg))
-  const sig=JSON.stringify(list.map(p=>[p.id,p.rank,p.name,p.finish,p.dnf,p.online,color(p)]))+follow
+  const sig=JSON.stringify(list.map(p=>[p.id,p.rank,p.name,p.finish,p.dnf,p.online,color(p)]))+follow+leader
   if(sig!==lastRank){
     lastRank=sig
     $('ranking').replaceChildren(...list.map(p=>{
       const row=element('div',''),sym=element('em',symbols[p.slot])
       sym.style.color=color(p)
       row.className='rank'+(p.id===q.id?' me':'')
+      if(p.id===leader)row.classList.add('leader')
       row.append(element('i',p.rank||'–'),sym,element('b',p.id===id?'Du':p.name),element('small',''))
       if(watching()&&!p.dnf&&p.finish==null){
         row.classList.add('selectable')
@@ -399,7 +438,7 @@ function draw(now){
   const q=players.find(p=>p.id===follow)??players[0]
   options.follow=watching()
   art.draw(state,pads,players,q,lastFrame,options)
-  if(state.tick>=0)sound.play(altitude(q.y,state.settings)>158||state.end-state.tick<720)
+  if(state.tick>=0)sound.play(state.end-state.tick<=FINAL,q.flow)
 }
 function connect(){
   if(stopped||!party)return

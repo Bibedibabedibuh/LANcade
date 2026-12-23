@@ -10,6 +10,13 @@
 #settings label,#options label{cursor:help}
 #options{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 6px}
 #options label{justify-content:start}
+#chaosSettings{grid-column:1/-1;border-top:1px solid var(--lc-edge);font-size:15px}
+#chaosSettings summary{cursor:pointer;color:var(--lc-mint);padding:8px 0 2px}
+#chaosCount{float:right;font-variant-numeric:tabular-nums}
+#chaosChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:4px 8px;margin-top:8px}
+#chaosChecks label{min-height:26px}
+#chaosChecks input{flex:none}
+#chaosEmpty{display:block;color:var(--gold);margin-top:6px}
 #statTable tbody th small{max-width:min(235px,36vw);white-space:normal;line-height:1.2;margin-top:3px}
 #guide summary{cursor:pointer;color:var(--gold);margin-bottom:12px}
 #gallery{width:min(890px,95vw);max-width:95vw}

@@ -8,34 +8,38 @@ const path=require('node:path')
 const shots=path.resolve(__dirname,'../shots')
 require('node:fs').mkdirSync(shots,{recursive:true})
 const exe=process.argv[2]&&path.resolve(process.argv[2])
-const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],
-  {cwd:path.resolve(__dirname,'..'),windowsHide:true})
-const ready=new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(Error('server timeout')),15000)
-  server.on('error',reject)
-  server.stdout.on('data',d=>{
-    const url=String(d).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
-    if(url){clearTimeout(timer);resolve(url)}
-  })
-})
 const ip='203.0.113.8',errors=[]
-let browser,proxy
-async function startProxy(port){
-  // PowerShell 7 can also create the disposable fixture entirely in memory.
-  // No local certificate store or trust settings are changed.
-  const pem=process.env.LANCADE_TEST_OPENSSL?execFileSync(process.env.LANCADE_TEST_OPENSSL,['req','-new','-newkey','rsa:2048','-x509','-nodes',
-    '-keyout','-','-out','-','-days','1','-subj','/CN='+ip],{stdio:['ignore','pipe','ignore'],windowsHide:true})
-    :execFileSync(process.env.LANCADE_TEST_PWSH,['-NoProfile','-NonInteractive','-Command',`
+const pem=process.env.LANCADE_TEST_HTTPS_PEM||(process.env.LANCADE_TEST_OPENSSL?execFileSync(process.env.LANCADE_TEST_OPENSSL,['req','-new','-newkey','rsa:2048','-x509','-nodes',
+  '-keyout','-','-out','-','-days','1','-subj','/CN='+ip,'-addext','subjectAltName=IP:'+ip],{stdio:['ignore','pipe','ignore'],windowsHide:true,encoding:'utf8'}):process.env.LANCADE_TEST_PWSH?execFileSync(process.env.LANCADE_TEST_PWSH,['-NoProfile','-NonInteractive','-Command',`
       $ErrorActionPreference='Stop'
       $key=[System.Security.Cryptography.RSA]::Create(2048)
       $req=[System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
         'CN=${ip}', $key, [System.Security.Cryptography.HashAlgorithmName]::SHA256,
         [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+      $san=[System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]::new()
+      $san.AddIpAddress([System.Net.IPAddress]::Parse('${ip}'))
+      $req.CertificateExtensions.Add($san.Build())
       $now=[DateTimeOffset]::UtcNow
       $cert=$req.CreateSelfSigned($now.AddMinutes(-1),$now.AddMinutes(30))
       $key.ExportPkcs8PrivateKeyPem()
       $cert.ExportCertificatePem()
-    `],{windowsHide:true})
+    `],{windowsHide:true,encoding:'utf8'}):'')
+const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],
+  {cwd:path.resolve(__dirname,'..'),windowsHide:true,env:{...process.env,LANCADE_TEST_HTTPS_PEM:pem}})
+server.stderr.on('data',d=>errors.push(String(d).slice(0,320)))
+const ready=new Promise((resolve,reject)=>{
+  let log=''
+  const timer=setTimeout(()=>reject(Error('server timeout')),40000)
+  server.once('exit',code=>{clearTimeout(timer);reject(Error('server exited with '+code))})
+  server.on('error',reject)
+  server.stdout.on('data',d=>{
+    log+=d
+    const url=log.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
+    if(url){clearTimeout(timer);resolve(url)}
+  })
+})
+let browser,proxy
+async function startProxy(port){
   const headers=req=>({...req.headers,'x-forwarded-proto':'https'})
   proxy=https.createServer({key:pem,cert:pem},(req,res)=>{
     const upstream=http.request({hostname:'127.0.0.1',port,path:req.url,headers:headers(req)},r=>{
@@ -71,6 +75,16 @@ async function run(){
   const url=await ready,guest=url.replace('127.0.0.1','localhost')
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-proxy-server','--host-resolver-rules=MAP '+ip+' 127.0.0.1']})
   const host=await join(url,'Mika',true),player=await join(guest,'Lena'),other=await join(guest,'Ben')
+  assert.equal(await host.textContent('#hosting span'),'LAN')
+  assert(await player.isHidden('#hosting'))
+  await host.click('#hosting')
+  assert(await host.isVisible('#modeOptions [data-mode=lan][aria-pressed=true]'))
+  assert(await host.isHidden('#ipSettings'))
+  await host.click('#invite .x')
+  await player.click('#rosterButton')
+  await player.waitForFunction(()=>document.querySelectorAll('#onlinePlayers .ping').length===3&&
+    [...document.querySelectorAll('#onlinePlayers .ping')].every(el=>/^\d+ ms$/.test(el.textContent)))
+  await player.click('#rosterDialog .x')
   await host.click('[data-game=kickring] .enter')
   await host.waitForSelector('#roomLoad',{state:'hidden'})
   await host.click('#share')
@@ -92,11 +106,17 @@ async function run(){
   await other.click('#declineOffer')
   assert.equal(await other.isVisible('#game iframe'),false)
   await host.click('#externalSettings summary')
+  await host.click('[data-mode=both]')
+  assert.match(await host.textContent('#portTarget'),/^TCP 443( →|$)/)
+  await host.check('#ownProxy')
+  await host.locator('#ipResult').filter({hasText:'manuell'}).waitFor()
+  assert(await host.locator('#invite').evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+  assert.equal(await host.textContent('#hosting span'),'LAN')
   await host.fill('#publicAddress','192.168.1.1')
   await host.click('#externalForm .primary')
   await host.getByText(/Bitte eine öffentliche IPv4/).waitFor()
   assert(!await host.isVisible('#copyExternal'))
-  if(process.env.LANCADE_TEST_OPENSSL||process.env.LANCADE_TEST_PWSH){
+  if(pem){
     const address=await startProxy(+new URL(url).port)
     const forwarded=async(hostHeader,proto)=>host.request.get(url,{headers:{Host:hostHeader,'X-Forwarded-Proto':proto}})
     assert.equal((await forwarded(address,'https')).status(),403)
@@ -104,6 +124,7 @@ async function run(){
     await host.fill('#publicAddress',address)
     await host.click('#externalForm .primary')
     await host.waitForSelector('#copyExternal')
+    assert.equal(await host.textContent('#currentMode'),'LAN + Internet')
     const external=await host.textContent('#copyExternal b')
     assert.equal(external,'https://'+address+'/?spiel=kickring')
     assert.equal(await host.locator('#bigQr').getAttribute('src'),qr)
@@ -119,13 +140,84 @@ async function run(){
     assert.equal(await remote.textContent('#copyExternal b'),external)
     assert((await remote.context().cookies()).every(cookie=>cookie.secure&&cookie.name!=='lancadeDevice'))
     assert(await remote.isHidden('#dashboardOpen'))
-    await remote.close()
+    await remote.locator('#invite .x').click()
+    await remote.locator('#gamePing').filter({hasText:/\d+ ms/}).waitFor()
     await host.click('#externalSettings summary')
-    await host.click('#disableExternal')
+    await host.click('[data-mode=internet]')
+    await host.click('#externalForm .primary')
+    await host.locator('#currentMode').filter({hasText:/^Internet$/}).waitFor()
+    assert(await host.isHidden('#copyLink'))
+    assert(await host.isHidden('#inviteStartWifi'))
+    assert.equal(await host.evaluate(()=>window.PARTY.url),external)
+    assert.notEqual(await host.locator('#bigQr').getAttribute('src'),qr)
+    assert.equal((await host.request.get(guest)).status(),403)
+    assert.equal((await host.request.get(url)).status(),200)
+    await player.waitForFunction(()=>!document.querySelector('#home'))
+    assert(await remote.isVisible('#game iframe'))
+    await remote.click('#chatToggle')
+    await remote.fill('#chatInput','Noch da')
+    await remote.press('#chatInput','Enter')
+    await host.locator('#chatLog p').filter({hasText:'Noch da'}).waitFor({state:'attached'})
+    await host.click('#externalSettings summary')
+    await host.click('[data-mode=both]')
+    await host.click('#externalForm .primary')
+    await host.locator('#currentMode').filter({hasText:'LAN + Internet'}).waitFor()
+    assert.equal((await host.request.get(guest)).status(),200)
+    assert.equal(await host.locator('#bigQr').getAttribute('src'),qr)
+    await host.click('#externalSettings summary')
+    await host.click('[data-mode=lan]')
+    await host.click('#externalForm .primary')
     await host.waitForSelector('#copyExternal',{state:'hidden'})
+    await remote.waitForFunction(()=>!document.querySelector('#home'))
+    await remote.close()
     const resp=await host.request.get('https://127.0.0.1:'+proxy.address().port+'/',{headers:{Host:address},ignoreHTTPSErrors:true})
     assert.equal(resp.status(),403)
-    console.log('PASS HTTPS and WSS guest, internal QR unchanged, external access revoked')
+    console.log('PASS LAN, mixed and internet-only, HTTPS/WSS, per-player pings, QR, guest disconnects')
+    await host.click('#externalSettings summary')
+    await host.click('[data-mode=both]')
+    assert(!await host.isChecked('#ownProxy'))
+    await host.fill('#publicAddress',ip)
+    await host.fill('#httpsPort',String(proxy.address().port))
+    await host.click('#externalForm .primary')
+    await host.getByText('Bitte zuerst die Bedingungen von Let’s Encrypt bestätigen.').waitFor()
+    await host.check('#certAgree')
+    await host.click('#externalForm .primary')
+    await host.locator('#proxyState').filter({hasText:'belegt'}).waitFor()
+    assert.equal(await host.textContent('#currentMode'),'LAN')
+    const spare=net.createServer()
+    await new Promise(resolve=>spare.listen(0,'127.0.0.1',resolve))
+    const tlsPort=spare.address().port
+    await new Promise(resolve=>spare.close(resolve))
+    await host.fill('#httpsPort',String(tlsPort))
+    assert((await host.textContent('#portTarget')).includes('TCP 80 + TCP '+tlsPort))
+    await host.click('#externalForm .primary')
+    await host.waitForSelector('#testAccess')
+    const integrated=await host.textContent('#copyExternal b')
+    assert.equal(integrated,'https://'+ip+':'+tlsPort+'/?spiel=kickring')
+    assert.equal((await forwarded(ip+':'+tlsPort,'https')).status(),403)
+    const endpoint='https://127.0.0.1:'+tlsPort+'/'
+    const wrong=await host.request.get(endpoint,{headers:{Host:new URL(url).host},ignoreHTTPSErrors:true})
+    assert.equal(wrong.status(),403)
+    const visitor=await join(integrated,'Jan')
+    await visitor.waitForSelector('#game iframe')
+    assert.equal(await visitor.evaluate(()=>window.PARTY.host),false)
+    await host.click('#testAccess')
+    await host.waitForSelector('#testCode')
+    await host.evaluate(()=>{navigator.clipboard.writeText=async link=>window.testLink=link})
+    await host.click('#copyTest')
+    const link=await host.evaluate(()=>window.testLink)
+    assert(link.startsWith('https://'+ip+':'+tlsPort+'/#check='))
+    const phone=await browser.newPage({ignoreHTTPSErrors:true})
+    await phone.goto(link)
+    await host.locator('#testMessage').filter({hasText:'Testgerät verbunden'}).waitFor({timeout:6000})
+    await phone.close()
+    await host.click('#externalSettings summary')
+    await host.click('[data-mode=lan]')
+    await host.click('#externalForm .primary')
+    await host.waitForSelector('#copyExternal',{state:'hidden'})
+    await assert.rejects(host.request.get(endpoint,{ignoreHTTPSErrors:true,timeout:3000}))
+    await visitor.close()
+    console.log('PASS integrated TLS/WSS, occupied port, local host separation, reachability, shutdown')
   }
   await host.setViewportSize({width:360,height:740})
   assert(await host.locator('#invite').evaluate(e=>e.scrollWidth<=e.clientWidth+1))

@@ -107,7 +107,7 @@ async function checkScores(page,count){
   assert.deepEqual(report.scores,[...report.scores].sort((a,b)=>b-a))
   assert.equal(report.mine,Number(page.state.players.some(p=>p.id===page.uid)))
   for(const p of page.state.players){
-    const expected=({length:p.length,collected:p.collected,combined:p.collected+p.length})[page.state.options.mode]
+    const expected=({length:p.length,collected:p.collected,combined:p.collected+3*p.length})[page.state.options.mode]
     assert.equal(p.points,expected)
   }
   return report
@@ -141,9 +141,20 @@ async function run(){
     })
     assert.deepEqual(migrated,{up:'up',drop:undefined,menu:[8],preferred:'up',clean:true})
     await host.click(card)
+    await h.locator('.lc-options summary').click()
+    await h.locator('.lc-options select[aria-label="Power-ups"]').selectOption('0')
+    await h.locator('#powers:not(:checked)').waitFor({state:'attached'})
+    await h.locator('.lc-options select[aria-label="Power-ups"]').selectOption('1')
+    await h.locator('#powers:checked').waitFor({state:'attached'})
+    await h.locator('.lc-options button[aria-label="Arena · Classic"]').click()
     await h.locator('#players .line').first().waitFor()
     guest=await page(url+'?spiel=kabelsalat','Mika')
     const g=guest.frameLocator('iframe')
+    await guest.click('#roomOptions')
+    await g.locator('#maps input:disabled').first().waitFor()
+    await h.locator('#maps input[value=crossconnect]').check()
+    await g.locator('#maps input[value=crossconnect]:checked').waitFor({state:'attached'})
+    assert.equal(await g.locator('#extras input:disabled').count(),3)
     await h.locator('#players .line').nth(1).waitFor()
     assert.equal(new URL(guest.url()).searchParams.get('spiel'),'cableclash')
     assert.equal(await guest.locator('#game iframe').getAttribute('src'),'/cableclash/')
@@ -214,9 +225,11 @@ async function run(){
     await guest.tap('[data-priority="0"]')
     await host.locator('#series .rankRow:not(.waiting)').nth(1).waitFor()
     await host.click('#seriesStart')
+    await host.click('#roomOptions')
     await h.locator('#players .line').nth(1).waitFor()
   }else{
     await host.click(card)
+    await host.click('#roomOptions')
     await h.locator('#fill').click()
     await h.locator('#players .line').nth(11).waitFor()
     await h.locator('#players select').first().selectOption('2')
@@ -226,6 +239,20 @@ async function run(){
   assert.equal(await h.locator('#mode').inputValue(),'length')
   assert.equal(await h.locator('#arena input:checked').count(),0)
   if(mode==='scores'||mode==='bots'){
+    assert.equal(await h.locator('#extras input:checked').count(),3)
+    const maps=h.locator('#maps input')
+    assert.equal(await maps.count(),6)
+    for(const key of ['infinity','serverroom','crossconnect','maze','classic','wormhole']){
+      await h.locator('#maps input[value='+key+']').check()
+      await host.waitForTimeout(100)
+      assert.equal(host.state.options.arena,key)
+    }
+    for(const key of ['powers','events','retain']){
+      await h.locator('#'+key).uncheck()
+      await host.waitForTimeout(100)
+      assert.equal(host.state.options[key],false)
+      await h.locator('#'+key).check()
+    }
     for(const key of ['wrap','tunnels','obstacles'])await h.locator('#'+key).check()
   }
   if(mode==='scores'||mode==='bots')await h.locator('#mode').selectOption('combined')
@@ -252,7 +279,7 @@ async function run(){
   assert.equal(host.state.training,!session)
   assert.equal(host.state.end,60000)
   if(mode==='scores'){
-    assert.ok(host.state.options.wrap&&host.state.portals.length===2&&host.state.blocks.length>0)
+    assert.ok(host.state.options.wrap&&host.state.portals.length===6&&host.state.blocks.length>0)
     for(const [width,height] of [[1600,960],[1280,720],[1024,768],[844,390],[667,375],[390,844],[375,667],[320,568],[768,1024]]){
       await host.setViewportSize({width,height})
       await host.waitForTimeout(140)
@@ -261,7 +288,7 @@ async function run(){
       await checkScores(host,12)
     }
     await host.setViewportSize({width:1600,height:960})
-    await h.locator('#time').filter({hasText:/^00:3\d$/}).waitFor({timeout:26000})
+    await h.locator('#time').filter({hasText:/^00:36$/}).waitFor({timeout:26000})
     const {scores,lengths}=await checkScores(host,12)
     assert.ok(scores[0]>0)
     assert.ok(Object.values(lengths).some(n=>Number(n)>=10))
@@ -324,9 +351,13 @@ async function run(){
     assert.ok(arrows.x+arrows.width<field.x&&field.x+field.width<scores.x)
     await host.setViewportSize({width:1600,height:960})
   }
+  await h.locator('#game.final #eventName').filter({hasText:'System Overload'}).waitFor({timeout:47000})
+  await h.locator('#game.last #time').waitFor({timeout:15000})
+  await shot(host,'finale-'+mode)
   await h.locator('#results:not([hidden])').waitFor({timeout:75000})
   assert.equal(await h.locator('#results .lc-kicker').textContent(),'Cable Clash')
   assert.equal(host.state.phase,'finished')
+  assert.ok(host.state.report.awards.length<=4&&host.state.report.awards.every(a=>a.honor&&a.points===0))
   if(!session)await h.locator('#skipReport').click()
   await h.locator('#details:visible').waitFor()
   await h.locator('#details').click()
@@ -351,7 +382,7 @@ async function run(){
     await h.locator('#again').click()
     await h.locator('#countdown').waitFor()
     assert.equal(host.state.round,2)
-    assert.ok(host.state.options.wrap&&host.state.portals.length===2&&host.state.blocks.length>0)
+    assert.ok(host.state.options.wrap&&host.state.portals.length===6&&host.state.blocks.length>0)
     await host.click('#back')
     if(await host.locator('#accept').isVisible())await host.click('#accept')
     await host.waitForSelector('#home:visible')

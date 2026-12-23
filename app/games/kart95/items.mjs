@@ -12,7 +12,9 @@ const unprotected=(p,rival=false)=>!p.crush&&!p.rocket&&!p.star&&!p.ghost&&(!p.s
 const exposed=p=>racing(p)&&unprotected(p)
 const vulnerable=p=>exposed(p)&&!p.air
 const triple=k=>k>=4&&k<=7
+const spinyFlightTicks=1400
 const defend=p=>p.trailing||p.item>=4&&p.item<=6
+const slotFree=p=>!p.item&&!p.pending&&p.cycle==null&&p.stolen==null
 // Rows in the GP table are midfield, first lap/leader and back half.
 // Match Race uses a separate table for a head-to-head race.
 const packRules=r=>r.road.art?.key?.startsWith('horizons/')?horizons:classic
@@ -45,14 +47,28 @@ export function itemPool(r,p){
 }
 export function equip(p,kind){
   p.trailing=0;p.item=kind;p.ammo=!kind?0:triple(kind)||kind===14?3:kind===9?10:1;p.expiry=0
+  if(triple(kind))p.orbitSlots=[0,1,2]
+  else delete p.orbitSlots
 }
-function consume(p){if(--p.ammo<=0)equip(p,0)}
+function consume(p,index=p.ammo-1){
+  // Keep the remaining shields at their original angles. The contact
+  // pass runs backwards so removing this slot leaves lower indices valid.
+  p.orbitSlots?.splice(index,1)
+  if(--p.ammo<=0)equip(p,0)
+}
+export function scoreHit(p,owner){
+  if(p.balloons!=null){
+    if(!p.balloons||p.popPending)return
+    p.popPending=true
+  }
+  if(owner&&owner!==p)owner.hits++
+}
 export function hit(p,owner){
   if(!vulnerable(p))return false
   cancelDrift(p)
   if(p.trailing)equip(p,0)
   p.spin=38;p.shield=102;p.v*=.34;p.boost=0;p.coins=Math.max(0,p.coins-4)
-  if(owner&&owner!==p)owner.hits++
+  scoreHit(p,owner)
   return true
 }
 function ahead(r,p){
@@ -96,6 +112,7 @@ function fire(r,p,back){
     if(k===11){p.expiry||=r.tick+360;return}
   }else if(k===18){
     if(p.air)return
+    p.ink=0
     // $80:B578 uses the preceding directional input, then bit 7 of the clock.
     const clock=(r.matchClock??r.road.art?.matchClock??0)+r.tick
     const reverse=p.held&(LEFT|RIGHT)?!(p.held&RIGHT):!!(clock&128)!==!!p.mirror
@@ -112,6 +129,8 @@ function fire(r,p,back){
   }else if(k===20){
     p.coins=Math.min(99,p.coins+2)
   }else if(k===21){
+    // Both HUDs receive the palette event, including the user of the bolt.
+    if(r.duel)for(const driver of r.players)driver.boltTick=r.tick
     for(const q of r.players)if(q!==p&&racing(q)&&!q.rocket&&!q.star&&!q.ghost){
       // $80:EA60 sets the loss and size flags even during a jump.
       // Rotation starts on the ground, independently of the size timer.
@@ -122,12 +141,14 @@ function fire(r,p,back){
       if(!q.air||q.hopping&&q.air===18)q.spin=1
     }
   }else if(k===22){
+    p.ink=0
     const targets=r.players.filter(q=>q!==p&&racing(q)&&(q.item||q.pending)&&!q.ghost&&!q.star)
     const q=targets[Math.floor(Math.random()*targets.length)]
     if(r.settings.enabled===classicItems)return stealSlot(p,q)
     p.ghost=ticks.ghost
     if(q){
       equip(p,q.item);p.ammo=q.ammo;p.expiry=q.expiry
+      if(q.orbitSlots)p.orbitSlots=q.orbitSlots.slice(0,q.ammo)
       if(q.pending)for(const key of ['pending','roll','cycle','cursor','shown','flash']){
         p[key]=q[key];delete q[key]
       }
@@ -137,18 +158,35 @@ function fire(r,p,back){
   }else if(k===8){
     for(const q of r.players)if(racing(q)&&(r.road.arena?q!==p:q.s>p.s)&&!q.rocket&&!q.ghost&&!q.star)q.ink=275
   }else if(k===13){
+    // Battle spawns and free driving have no lap progress to preserve.
+    // Use the nearest route segment rather than the original grid slot.
+    if(r.road.arena){
+      let best=Infinity
+      for(const [i,node] of r.road.nodes.entries()){
+        const d=distance(node,p)
+        if(d<best){best=d;p.s=i*r.road.step}
+      }
+      p.s=r.road.locate(p).s
+    }
     p.featherTurn=p.featherSpin=0;p.featherBuffer=p.featherView=null
+    p.rocketChanged=r.tick
     p.rocket=290;p.shield=350;p.ink=p.mini=p.air=p.feather=p.hopping=p.hopZ=p.hopV=p.rampZ=p.rampV=p.launch=0
   }else if(k===15){
     p.horn=24
-    for(const q of r.players)if(q!==p&&distance(q,p)<121)hit(q,p)
+    for(const q of r.players)if(q!==p&&racing(q)){
+      if(distance(q,p)<121)hit(q,p)
+      if(defend(q))for(let i=q.ammo-1;i>=0;i--){
+        const shield=q.trailing?behind(q):orbit(q,r.tick,i)
+        if(distance(shield,p)<=144)consume(q,i)
+      }
+    }
     r.objects=r.objects.filter(o=>o.kind===explosion||distance(o,p)>144)
   }else if(k===2||k===3||k===17){
     const target=k!==17?null:r.settings.mode==='race'&&r.players.length===2?
       r.players.find(q=>q!==p&&racing(q)):ahead(r,p)
     addProjectile(r,launch(p,k,back&&k!==17,target))
   }else{
-    if(k===9)p.expiry||=r.tick+420
+    if(k===9)p.expiry||=r.tick+600
     const reverse=k===16||back
     const dir=p.dir+(reverse?Math.PI:0)
     const target=k===6&&!back?ahead(r,p):null
@@ -156,7 +194,14 @@ function fire(r,p,back){
     const offset=reverse?-2.4:2.4
     r.objects.push({kind:k,owner:p.n,dir,x:p.x+offset*Math.cos(p.dir),y:p.y+offset*Math.sin(p.dir),
       s:p.s+offset,age:0,target:target?.n||0,speed,back:reverse,
-      life:({4:720,9:75,10:165,12:1400,14:140,16:600})[k]||240})
+      life:({4:720,9:75,10:165,12:spinyFlightTicks,14:140,16:600})[k]||240})
+    if(k===14){
+      // The remaining throws travel with the boomerang. A new pickup
+      // or roulette can occupy the slot while it is away.
+      r.objects.at(-1).remaining=p.ammo-1
+      equip(p,0)
+      return
+    }
   }
   consume(p)
 }
@@ -236,9 +281,9 @@ export function updateItemHud(r){
 // $81:B73E samples the ground tile after displacement. The two ports
 // take alternate turns. Assign additional LAN drivers to the same phases.
 export function collect(r,p,coinsOnly=false){
-  // The GP checks a coin tile during a banana or shell turn, before the
+  // The GP checks a coin tile during an object-induced spin, before the
   // next rotation. The ordinary item draw still waits for control.
-  if(!r.pickups.length||p.pendingRecoil||p.crush||p.rescue||p.water||p.waterExit||p.spin&&!(coinsOnly&&(p.banana||p.shellSpin))||p.rocket)return
+  if(!r.pickups.length||p.pendingRecoil||p.crush||p.rescue||p.water||p.waterExit||p.spin&&!(coinsOnly&&(p.banana||p.shellSpin||p.fishSpin))||p.rocket)return
   const road=r.road,classicMode=r.settings.enabled===classicItems
   const probe=p.y-(road.mirror?-.4:.4)
   const cell=road.tileIndex?.(p.x,probe)
@@ -256,7 +301,7 @@ export function collect(r,p,coinsOnly=false){
     }else if(p.air||distance(p,item)>3.5)continue
     if(item.box){
       if(coinsOnly)return
-      if(p.item||p.pending||p.cycle!=null||p.stolen!=null)continue
+      if(!slotFree(p))continue
       const pool=itemPool(r,p)
       if(!pool.length)continue
       const k=pool[classicMode?r.itemRandom.seed&31:Math.floor(Math.random()*pool.length)]
@@ -295,8 +340,8 @@ function follow(o,road,target,speed){
     return
   }
   const remaining=target.s-o.s
-  const side=target.side*clamp(1-remaining/22,0,1)
-  o.s+=Math.min(speed,Math.max(0,remaining))
+  const side=target.side*clamp(1-Math.abs(remaining)/22,0,1)
+  o.s+=clamp(remaining,-speed,speed)
   Object.assign(o,road.at(o.s,side))
 }
 function move(o,road,speed){
@@ -313,6 +358,21 @@ function move(o,road,speed){
 }
 // $81:982A uses the object and kart in projection order. Reversing
 // their order changes which edge of the eight-pixel interval is open.
+// $81:9A53. CPU throwers use their grid group. For human throws,
+// LDA $E6,X reads the owner's place, but LDX $12,Y indexes the
+// avoidance table with the target driver (ROM slots 2 and 4).
+function evade(r,p,o,owner){
+  if(!p.cpuStart)return false
+  const rank=owner.rank
+  const limit=owner.cpuStart?(owner.n<=4?16:30):
+    rank>6?0:rank<=2&&p.driver!==2&&p.driver!==6?4:2
+  if(((337+r.tick)&31)>=limit)return false
+  if(p.inLift)p.cpuJumpPending=true
+  else{p.rampZ=1;p.cpuJump=454}
+  o.armed=8
+  return true
+}
+
 function rivalContact(r,p,o){
   if(!r.views||r.tick<0)return touchesPlaced(p,o)
   for(const view of r.views){
@@ -363,9 +423,9 @@ export function weapons(r){
     for(let i=p.ammo-1;i>=0;i--){
       const shield=p.trailing?behind(p):orbit(p,r.tick,i)
       const missile=r.objects.find(o=>o.life>0&&o.flight==null&&o.owner!==p.n&&![12,explosion].includes(o.kind)&&distance(o,shield)<3)
-      if(missile){missile.life=0;consume(p);continue}
+      if(missile){missile.life=0;consume(p,i);continue}
       const q=players.find(q=>q!==p&&vulnerable(q)&&distance(q,shield)<3)
-      if(q){hit(q,p);consume(p)}
+      if(q){hit(q,p);consume(p,i)}
     }
   }
   collideRivalItems(r)
@@ -378,16 +438,9 @@ export function weapons(r){
       if(o.flight==null&&o.armed<2&&o.z<=0x420)for(const p of players){
         // GP opponents can still hit a trap while coasting after
         // their finish. Their rank and time stay locked.
-        if(!onCourse(p)||p.finish!=null&&!p.cpuStart||!unprotected(p,true)||(p.cpuStart?p.inLift:(p.rampZ||p.hopZ||0))>0x420||p.shellSpin||p.banana||p.contactLock>1||!rivalContact(r,p,o))continue
-        // $81:9A53 compares the GP clock with the thrower’s grid group.
-        if(p.cpuStart&&((337+r.tick)&31)<(owner.n<=4?16:30)){
-          // $81:985A checks the incoming height. $81:9A8D latches a
-          // jump request even if a previous jump is still in progress.
-          if(p.inLift)p.cpuJumpPending=true
-          else{p.rampZ=1;p.cpuJump=454}
-          o.armed=8
-          break
-        }
+        // The overlap test reads altitude before this field's vertical step.
+        if(!onCourse(p)||p.finish!=null&&!p.cpuStart||!unprotected(p,true)||p.inLift>0x420||p.shellSpin||p.banana||p.contactLock>1||!rivalContact(r,p,o))continue
+        if(evade(r,p,o,owner))break
         cancelDrift(p)
         delete p.lastBlock
         if(p.cpuStart||o.kind===16)rivalImpact(p,o.kind===16,337+r.tick)
@@ -401,19 +454,26 @@ export function weapons(r){
       continue
     }
     o.age++
-    if(!o.placed)o.life--
+    // The original GP recycles the oldest of two weapon slots on a new
+    // launch. A bouncing shell survives the LAN timeout in this mode.
+    if(!o.placed&&!(r.rivals&&o.projectile&&r.settings.enabled===classicItems))o.life--
     if(o.kind===explosion)continue
     const owner=players[o.owner-1]
     if(o.kind===12){
-      const leader=players.filter(p=>racing(p)&&(!road.arena||p!==owner)).sort((a,b)=>road.arena?b.hits-a.hits:b.s-a.s)[0]
-      if(!leader){o.life=0;continue}
+      // Keep the warning on a valid target even if another kart passes.
+      // If it leaves the race, resume pursuit with the unused flight time.
+      if(o.lock&&!racing(players[o.lock-1])){
+        o.lock=0
+        o.life=spinyFlightTicks-o.age
+      }
       if(!o.lock){
-        if(o.s>leader.s)o.s=leader.s
+        const leader=players.filter(p=>racing(p)&&(!road.arena||p!==owner)).sort((a,b)=>road.arena?b.hits-a.hits:b.s-a.s)[0]
+        if(!leader||o.life<=0){o.life=0;continue}
         follow(o,road,leader,3.2)
-        if(road.arena?distance(o,leader)<4:leader.s-o.s<2){o.lock=leader.n;o.life=50}
+        if(road.arena?distance(o,leader)<4:Math.abs(leader.s-o.s)<2){o.lock=leader.n;o.life=50}
       }else{
         const q=players[o.lock-1]
-        o.x=q.x;o.y=q.y
+        o.x=q.x;o.y=q.y;o.s=q.s
         if(!o.life)blast(r,o,owner,8)
       }
       continue
@@ -425,9 +485,20 @@ export function weapons(r){
     }
     if(o.projectile||o.placed){
       const trap=o.kind===2||o.projectile&&o.kind===3&&o.back
-      if(o.flight==null)for(const p of players){
+      if(o.flight==null&&!(o.armed>1))for(const p of players){
         if(!exposed(p)||p.shellSpin||p.shellWait||p.banana||p.bananaWait||p.pendingTrap)continue
         if(p.air&&!(trap&&p.bot==null&&(p.hopping||p.rampZ>0&&p.rampZ<5*256)))continue
+        if(p.cpuStart&&o.projectile&&r.views){
+          if(o.age<=8||o.z>0x420||p.inLift>0x420||p.contactLock>1||!rivalContact(r,p,o))continue
+          if(evade(r,p,o,owner))break
+          if(trap){
+            rivalImpact(p,false,337+r.tick)
+            o.vx=o.vy=64;o.flight=o.z||0;o.vz=256
+          }else shellContact(r,p,o)
+          o.armed=10
+          if(owner!==p)owner.hits++
+          break
+        }
         if(o.projectile?!projectileContact(p,o):!touchesPlaced(p,o,r))continue
         if(p.bot!=null){
           hit(p,owner);o.life=0
@@ -440,18 +511,39 @@ export function weapons(r){
           trapImpact(p,o.kind===2,clock)
           o.vx=o.vy=64;o.flight=o.z||0;o.vz=256
         }else shellContact(r,p,o)
-        if(owner&&owner!==p)owner.hits++
+        // Classic traps use their own spin locks. Extra weapons and
+        // kart attacks read shield instead. Consume this arena field
+        // once even when the second attack uses the other hit path.
+        if(road.arena)p.shield=Math.max(p.shield||0,1)
+        scoreHit(p,owner)
         break
       }
       if(o.life){
-        if(o.projectile)advanceProjectile(r,o,owner)
+        if(o.projectile){
+          advanceProjectile(r,o,owner)
+          if(o.armed&&o.flight==null)o.armed--
+          if(r.rivals&&o.slot!=null){
+            const positions=r.rivals.positions??=[]
+            positions[o.slot]=[o.px,o.py]
+            // Forward launches write $2A. A later orbiting hazard
+            // resumes that angle, even across a stationary drop.
+            if(!o.back)r.rivals.angles[o.slot]=o.bearing&65535
+          }
+        }
         else advancePlaced(o,road)
       }
       continue
     }else if(o.kind===14){
       if(o.age>34){
         o.dir=Math.atan2(owner.y-o.y,owner.x-o.x)
-        if(distance(o,owner)<2){o.life=0;continue}
+        if(distance(o,owner)<2){
+          if(o.remaining&&racing(owner)&&slotFree(owner)){
+            equip(owner,14)
+            owner.ammo=o.remaining
+          }
+          o.life=0
+          continue
+        }
       }
       o.x+=Math.cos(o.dir)*2.5;o.y+=Math.sin(o.dir)*2.5
     }else if(o.kind===6&&o.target){
@@ -467,7 +559,13 @@ export function weapons(r){
     if(!o.life)continue
     for(const p of players){
       if(p===owner&&(o.age<35||o.kind===14)||!vulnerable(p)||distance(p,o)>3.6)continue
-      if(o.kind===16){p.lightning=false;p.mini=300;p.shield=45;if(owner!==p)owner.hits++}
+      if(o.kind===16){
+        // A second shrinking effect must not cancel lightning's growth
+        // animation or shorten the time already left on the kart.
+        p.mini=Math.max(p.mini||0,300)
+        p.shield=45
+        scoreHit(p,owner)
+      }
       else hit(p,owner)
       if(o.kind!==14){o.life=0;break}
     }

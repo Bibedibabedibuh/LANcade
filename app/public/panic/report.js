@@ -19,7 +19,10 @@ function statsTable(rows,battle,you,awards){
     ['combos','Kombos'],['largest','Größte Kombo'],['chains','Ketten'],['best','Längste Kette'],
     ['stopTime','Stoppzeit gewonnen'],['saves','Rettungen'],['level','Tempostufe']
   ]
-  if(battle)metrics.push(['shocks','Blitze abgeräumt'],['sent','Störfelder gesendet'],
+  if(rows.length>1)metrics.push(['comeback','Rückstand aufgeholt'],['finishPoints','Punkte in der Schlussphase'],
+    ['directHits','Direkte Treffer'],['precision','Trefferquote ab 10 Zügen'])
+  if(battle)metrics.push(['knockouts','Gegner ausgeschaltet'],['metalCleared','Metallblöcke aufgelöst'],
+    ['shocks','Blitze abgeräumt'],['sent','Störfelder gesendet'],
     ['received','Störfelder erhalten'],['opened','Störfelder befreit'],['extra','Zeitbonus'],['survival','Wertungszeit'])
   const table=node('table')
   const header=table.createTHead().insertRow()

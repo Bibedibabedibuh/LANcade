@@ -1,10 +1,11 @@
+import {phased} from '../../public/cableclash/arena.js'
 import {move,enqueue,distance} from './board.mjs'
 
 // Shared forecast from the public board only. No access to queued turns.
 export function forecast(s){
   const opens=new Uint16Array(s.w*s.h),risk=new Uint8Array(opens.length)
   for(const p of s.players){
-    if(!p.body.length)continue
+    if(!p.body.length||phased(p,s.time))continue
     let growth=0
     const length=p.body.length
     for(let d=0;d<4;d++){
@@ -14,10 +15,10 @@ export function forecast(s){
       growth=Math.max(growth,s.food.get(c)?.value??0)
       risk[c]+=d===p.dir?4:2
     }
-    for(let i=0;i<length;i++)opens[p.body[i]]=length-i+p.pending+growth
+    for(let i=0;i<length;i++)opens[p.body[i]]=Math.max(opens[p.body[i]],length-i+p.pending+growth+Number(p.due>s.nextMove))
   }
-  if(s.portals.length){
-    const [a,b]=s.portals
+  for(let i=0;i<s.portals.length;i+=2){
+    const a=s.portals[i],b=s.portals[i+1]
     opens[a]=opens[b]=Math.max(opens[a],opens[b])
     risk[a]=risk[b]=risk[a]+risk[b]
   }
@@ -27,7 +28,8 @@ export function forecast(s){
 // Flood fill in arrival order. Reuse scratch space across the candidates of this tick.
 function explore(s,p,first,model,depth){
   const {opens,seen,queue}=model
-  if(first<0||opens[first]>1)return
+  const pass=phased(p,s.time)
+  if(first<0||(!pass&&opens[first]>1)||p.body.slice(0,p.pending?undefined:-1).includes(first))return
   const visit=++model.visit
   queue[0]=first
   seen[first]=seen[p.body[0]]=visit
@@ -38,12 +40,12 @@ function explore(s,p,first,model,depth){
     for(;at<end;at++){
       const c=queue[at]
       const item=s.food.get(c)
-      if(item)food=Math.max(food,(1+.45*(item.value-1))/t)
+      if(item)food=Math.max(food,(item.power?1.5:1+.45*(item.value-1))/t)
       if(t===depth)continue
       for(let d=0;d<4;d++){
         const a=move(s,c,d)
         if(a<0||seen[a]===visit)continue
-        if(opens[a]>t+1)continue
+        if(opens[a]>t+1&&!pass)continue
         seen[a]=visit
         queue[size++]=a
       }
@@ -58,7 +60,7 @@ export function plan(s,p,model){
   for(const d of [p.dir,(p.dir+1)%4,(p.dir+3)%4]){
     const c=move(s,p.body[0],d),route=explore(s,p,c,model,depth)
     if(!route)continue
-    const threat=model.risk[c]-(d===p.dir?4:2)
+    const threat=phased(p,s.time)?0:model.risk[c]-(d===p.dir?4:2)
     const reward=40*route.food
     const space=Math.min(1,route.area/(depth*depth))
     let score=reward*(protecting ? .35 : 1)+space*[12,23,32][level]-threat*[9,17,36][level]

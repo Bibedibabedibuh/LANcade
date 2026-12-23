@@ -107,7 +107,9 @@ export function advanceHazard(o,owner,anchors,clock){
 
 // $81:B20C selects the two adjacent karts before the list swap. The
 // front distance is sampled one step later and the rear two steps later.
-const pixel=x=>Math.floor(512+x/.4+1e-8)
+// The viewport samples unsigned quarter-pixel coordinates. North of
+// the map a negative Y therefore reads as a distant projected neighbour.
+const pixel=x=>Math.floor(512+x/.4+1e-8)&0x3fff
 function neighbors(r,p,view){
   const flip=p.mirror?-1:1,idx=p.n-1
   const phase=(r.tick+1-(idx?3:0))&(r.views.length===2?7:3)
@@ -149,11 +151,10 @@ export function addProjectile(r,o){
       r.objects.splice(r.objects.indexOf(oldest),1)
       o.slot=oldest.slot
     }else o.slot=used[0]?.slot===0?1:0
-    if(o.rival){
-      o.phase=r.rivals.angles[o.slot]
-      const prev=r.rivals.positions?.[o.slot]
-      if(prev){o.px=prev[0];o.py=prev[1]}
-    }
+    if(o.rival)o.phase=r.rivals.angles[o.slot]
+    // Both human and rival throws reuse the same two coordinate slots.
+    const prev=r.rivals.positions?.[o.slot]
+    if(prev){o.px=prev[0];o.py=prev[1]}
   }
   r.objects.push(o)
 }

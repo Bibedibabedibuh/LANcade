@@ -14,9 +14,13 @@
 <p>Richte dein Rohr aus, nutze den Wind und sprenge deinen Gegnern den Berg unter den Ketten weg.</p>
 <div class="preview"><img src="/rohrArt.webp" alt="Druckraupen im Duell"><b id="region"></b></div>
 <div class="fields">
+<label>Spielmodus<select id="variant"><option value="0">Classic</option><option value="1">Last Tank Standing</option><option value="2">Team Tantrum</option><option value="3">Weapon Roulette</option></select></label>
+<label id="teamField">Teams<select id="teams"><option>2</option><option>3</option><option>4</option></select></label>
 <label>Schauplatz<select id="map"><option value="0">Funkstille</option><option value="1">Eisbruch</option><option value="2">Glutstrom</option></select></label>
 <label>Dauer<select id="duration"><option value="120">2 min</option><option value="180">3 min</option><option value="240">4 min</option><option value="300">5 min</option></select></label>
 <label>Wind<select id="wind"><option value="0">Aus</option><option value="2">Leicht</option><option value="5">Normal</option><option value="8">Stark</option></select></label>
+<label>Kopfgeld<select id="bounty"><option value="2">Ab 3 Panzern</option><option value="1">Immer an</option><option value="0">Aus</option></select></label>
+<label>Sudden Death<select id="tiebreak"><option value="0">Aus</option><option value="1">An</option></select></label>
 </div>
 <div class="tip"><b>Halten</b> lädt die Kanone. <b>Loslassen</b> feuert. Kurz tippen wiederholt die letzte Stärke.</div>
 <div class="line"><button id="help">Spielregeln</button><button id="keys">F2 · Steuerung</button></div>
@@ -33,18 +37,25 @@
 <canvas id="field" width="1920" height="1080" aria-label="Echtzeit-Artillerie"></canvas>
 <canvas id="scope" width="800" height="320" aria-label="Vergrößerung am eigenen Panzer"></canvas>
 <div class="top">
-<div id="vitals" class="plate"><b id="life"></b><div><i id="hp"></i><i id="energy"></i></div></div>
-<div class="plate"><b id="time"></b><span id="weather"></span><small id="forecast"></small></div>
+<div id="vitals" class="plate"><b id="life"></b><div><i id="hp"></i></div></div>
+<div class="plate"><b id="time"></b><span id="weather"></span><svg id="sock" viewBox="0 0 42 27" aria-hidden="true"><path stroke="#baddf5" stroke-width="2" d="M4 26V3"/><g><path fill="#ff8156" d="M4 2L40 6V12L4 16Z"/><path fill="#fff" d="M11 3L17 4V14L11 15ZM24 4L30 5V13L24 14Z"/></g></svg></div>
 <button id="score" class="plate" title="Rangliste"></button>
 </div>
 <div id="nav" class="plate"><button id="home" title="Panzer zentrieren" aria-label="Panzer zentrieren">◎</button><canvas id="mapNav" width="600" height="90" aria-label="Karte zum Verschieben"></canvas><button id="fit" title="Gesamte Karte" aria-label="Gesamte Karte">⇔</button></div>
 <div id="hud" class="plate">
+<i id="reload" hidden></i>
 <div id="reserve" role="group" aria-label="Superwaffen in Reserve" hidden></div>
 <div class="gauge"><svg viewBox="0 0 64 36"><path d="M3 33A29 29 0 0 1 61 33M32 4v6M12 12l5 5m35-5-5 5" fill="none" stroke="#90eedf" stroke-width="2"/><path id="needle" d="M32 30L61 33L32 36Z" fill="#70ffdb"/></svg><b id="angle"></b></div>
 <div class="load"><i id="pressure"></i><b id="power"></b></div>
 <div id="arsenal"></div>
 </div>
 <div id="caption"></div><div id="last"></div><div id="feedback"></div>
+<button id="mode" hidden></button>
+<div id="awards" role="status" hidden><strong></strong><small></small></div>
+<div id="incoming" hidden>⚠ LEGENDARY SUPPLY INBOUND</div>
+<div id="wanted" hidden></div>
+<div id="rivalry" role="status" hidden></div>
+<div id="phase" hidden></div>
 <div id="touch"><button id="drive">◀　▶</button><button id="shield">Schild</button><button id="aim">Zielen<br>+ Feuer</button></div>
 <div id="watch" class="plate" hidden><button id="prev">◀</button><b id="follow"></b><button id="next">▶</button></div>
 <div id="banner" hidden></div><div id="ranking" hidden></div>
@@ -59,16 +70,25 @@
 <button id="bind">Tasten ändern</button> <button id="read">Spielregeln</button></dialog>
 <dialog id="guide"><form method="dialog"><h2>Freies Feuer</h2><button>Schließen</button></form>
 <p>Alle schießen gleichzeitig. Ein Abschuss bringt <b>3 Punkte</b>, eine Vorlage <b>1 Punkt</b>. Ein Selbstunfall kostet einen Punkt. Gleiche Punkte teilen den Platz.</p>
+<p><b>Last Tank Standing</b> · Jeder hat drei Leben. Nach dem dritten Verlust schaust du zu. Am Zeitlimit zählen zuerst übrige Leben, dann Punkte.</p>
+<p><b>Team Tantrum</b> · Zwei bis vier Teams spielen um die höchste Punktesumme. Verbündete tragen dieselbe Farbe und Teamnummer. Eigene Schüsse können dich selbst treffen. Verbündete sind vor direktem Schaden geschützt, der Boden bleibt zerstörbar.</p>
+<p><b>Weapon Roulette</b> · Alle erhalten alle 15 Sekunden dieselbe Waffe. Die wertvollste eingesammelte Kiste bestimmt die nächste Waffe für alle. Bei gleicher Stufe zählt die letzte. Teleport bleibt separat verfügbar.</p>
+<p><b>LAST SHOT!</b> · Bei null endet das Feuern. Fliegende Geschosse und ihre Folgen zählen noch. Bei aktiviertem Sudden Death kämpfen punktgleiche Spitzenreiter bis zu 30 Sekunden mit 40 HP und Standardkanonen. Es gibt keinen Wiedereinstieg.</p>
 <p id="controls"></p>
 <p>Ziehe auf der Minikarte oder mit gedrückter Umschalttaste auf dem Spielfeld. Am Touchscreen reicht ein Finger. ◎ folgt deinem Panzer und seinen Schüssen, ⇔ zeigt die Übersicht. Beim Zoomen mit dem Mausrad bleibt die gewählte Vergrößerung erhalten. Reduzierte Effekte schalten die Schussverfolgung und die Bewegung des Hintergrunds ab.</p>
 <p>Am Pad links fahren, rechts zielen, RT halten und loslassen. X schützt, LB/RB wechseln die Waffe. Y zeigt die Übersicht, B zentriert. Auf dem Handy links fahren, rechts ziehen zum Ausrichten, halten zum Laden, loslassen zum Schießen.</p>
-<p>Die Punkte zeigen den Anfang der Flugbahn. Das Kreuz zeigt deinen letzten Einschlag. Der Wind beeinflusst auch fliegende Geschosse. Das Dreieck warnt vor Gefahr.</p>
+<p>Die Punkte zeigen den Anfang der Flugbahn. Das Kreuz zeigt deinen letzten Einschlag. Der Windsack zeigt die Richtung. Der Wind bleibt für die ganze Runde gleich. Das Dreieck warnt vor Gefahr.</p>
+<p>Jeder Schuss lädt 3,2 Sekunden nach. Du kannst dabei fahren, zielen und wechseln. Lässt du währenddessen los, speicherst du die Stärke. Tippe nach dem Signal zum Schießen.</p>
+<p>Du startest mit einem <b>Teleport</b>. Die Kapsel versetzt dich zum Aufprallort. Fliegt sie aus der Karte oder fehlt ein freier Landeplatz, bekommst du sie zurück.</p>
 <p><b>Kesselbolzen</b> · Schnell und präzise, 45 Schaden.<br><b>Maulwurf</b> · Bohrt sich vor dem Knall ein, 32 Schaden.<br><b>Drilling</b> · Teilt sich am Scheitelpunkt, 3 × 24 Schaden.<br><b>Pfuschfix</b> · Schieße auf eine Kante, um eine zwölf Sekunden haltbare Schaumrampe zu bauen.</p>
-<p><b>Fallschirmpakete</b> · Überfahre eine goldene Kiste. Klicke oder tippe in der Reserve auf die gewünschte Superwaffe. Die Zahl zeigt, wie viele Schüsse du davon hast. Platz 5 schaltet durch die Reserve. Getroffene Kisten explodieren auch in der Luft.</p>
-<p><b>Hangroller</b> rollt nach der Landung bergab. <b>Kaskade</b> setzt beim Aufprall fünf Sprengladungen frei. <b>Suchfunke</b> lenkt im Sinkflug leicht zum nächsten Gegner. <b>Kesselknall</b> schlägt einen besonders großen Krater.</p>
-<p><b>Napalm</b> setzt den Boden vier Sekunden lang in Brand. Fahre aus den Flammen. Die <b>Hüpfgranate</b> prallt zweimal am Gelände ab und explodiert bei einem Panzertreffer sofort.</p>
-<p>Beim <b>Luftangriff</b> markiert dein Schuss das Ziel für fünf Bomben. Die seltene <b>Atombombe</b> explodiert 1,8 Sekunden nach dem Aufprall. Achte auf den Warnkreis und aktiviere rechtzeitig deinen Schild. Eigene Waffen können dich ebenfalls treffen.</p>
-<p>Das <b>Sprengschaf</b> hüpft nach der Landung fünf Sekunden weiter und explodiert bei Panzerkontakt. Die <b>Bananenbombe</b> springt einmal und verstreut bei der Explosion fünf hüpfende Mini-Bananen. Die <b>Bodentruppen</b> landen am Einschlagort. Fünf Soldaten laufen gemeinsam zum nächsten Gegner und feuern je dreimal. Gelände kann ihre Schüsse abfangen.</p>
-<p>Der Schild kostet 60 Energie und fängt bis zu 50 Schaden in 1,5 Sekunden ab. Der Boden bleibt verwundbar. Nach zwei Sekunden regeneriert die Energie.</p>
+<p><b>Fallschirmpakete</b> · Überfahre Kisten oder sprenge sie schon in der Luft. Grün bedeutet Common (55 %), Violett Epic (35 %) und Gold Legendary (10 %). Zusätzliche goldene Kisten landen zwischen Panzern. Wähle eine Waffe per Klick oder Antippen in der Reserve.</p>
+<p><b>Hangroller</b> rollt nach der Landung bergab. <b>Kaskade</b> setzt beim Aufprall fünf Sprengladungen frei. <b>Kesselknall</b> schlägt einen besonders großen Krater.</p>
+<p>Tippe im Flug erneut auf Feuer oder drücke die eingeblendete Taste. Damit zündest du das Sprengschaf, teilst die Bananenbombe in fünf Mini-Bananen oder aktivierst die Zielsuche des Suchfunkens. Das Schaf explodiert spätestens fünf Sekunden nach der Landung.</p>
+<p>Stelle vor dem Schuss über die eingeblendete Taste oder A am Pad den Zünder der Hüpfgranate (2 bis 5 Sekunden) oder die Anflugrichtung für fünf Bomben ein. Bei Panzerkontakt explodiert die Granate sofort.</p>
+<p>Napalm breitet sich vier Sekunden lang mit dem Wind und bergab aus. Die Atombombe explodiert drei Sekunden nach dem Aufprall. Achte auf den Warnkreis. Explosionen können auch die fünf Bodentruppen ausschalten, die zum nächsten Gegner laufen und je dreimal feuern.</p>
+<p>Der Schild fängt bis zu 50 Schaden in 1,5 Sekunden ab. Nach 9,5 Sekunden ist er wieder bereit. Der Boden bleibt verwundbar.</p>
+<p>Rot zeigt eigenen Schaden, Gold direkte Treffer und Türkis weiteren Schaden. Trefferauszeichnungen bringen keine zusätzlichen Punkte.</p>
+<p>Wer dich zweimal ohne Revanche abschießt, wird dein Erzfeind. Das Fadenkreuz markiert ihn. Beim dritten Abschuss erscheinen drei Streifen für den Sieger. Mit einem Gegenschlag beendest du die Serie.</p>
+<p>Mit Kopfgeld wird der führende Panzer ab sechs Punkten Vorsprung mit einer Krone markiert. Sein Abschuss bringt zwei zusätzliche Punkte. Die Regel gilt standardmäßig ab drei Panzern.</p>
 <p>Ab 25 Schaden oder beim Wegsprengen des Bodens ist eine Vorlage möglich. Nach einem Abschuss kommst du nach zwei Sekunden zurück. Dein Schutz endet nach 1,5 Sekunden oder beim Feuern.</p>
 </dialog><div id="notice" role="status" hidden></div></body></html>

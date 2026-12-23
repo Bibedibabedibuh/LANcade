@@ -6,6 +6,7 @@
 <title>BRICKSTORM</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="extras.css">
+<link rel="stylesheet" href="finale.css">
 <script type="module" src="game.js"></script>
 <link rel="stylesheet" href="/ui.css">
 <script src="/ui.js" defer></script>
@@ -22,7 +23,7 @@
 <div class="choices" id="rules">
 <button value="classic" data-tip="Jeder baut auf dem eigenen Feld. Es gibt keine Angriffe, Störreihen oder Extras.">Klassisch</button>
 <button value="battle" data-tip="Räumst du 2, 3 oder 4 Reihen auf einmal ab, schickst du deinem Ziel bei einfacher Stärke 1, 2 oder 4 Störreihen.">Battle</button>
-<button value="storm" data-tip="Wie Battle, dazu 20 Extras für Angriff und Abwehr. Alle 10 bis 15 Steine erscheint ein magischer Kern. Räume das markierte Quadrat ab, um ein Extra zu erhalten.">Power-ups</button>
+<button value="storm" data-tip="Wie Battle, dazu 24 Extras für Angriff und Abwehr. Alle 10 bis 15 Steine erscheint ein magischer Kern. Räume das markierte Quadrat ab, um ein Extra zu erhalten.">Power-ups</button>
 </div>
 <p id="description"></p>
 <h2 class="lc-heading">Spielziel</h2>
@@ -44,6 +45,15 @@
 <label data-tip="Nach dem Abräumen fallen einzelne Quadrate in die Lücken darunter. Entstehen dabei volle Reihen, werden sie sofort abgeräumt und zählen extra."><input type="checkbox" id="chain">Kettenreaktion</label>
 <label data-tip="Die Rundensieger starten danach mit einer Reihe mehr, alle anderen mit einer weniger. Das Handicap bleibt zwischen 0 und 15. Bei Gleichstand aller bleibt es unverändert."><input type="checkbox" id="auto">Auto-Handicap</label>
 <label data-tip="Nach Zeitablauf steigt der unzerstörbare Boden alle 3 Sekunden um eine Reihe, bis nur noch ein Spieler oder Team übrig ist. Bei Score Attack ist diese Option aus."><input type="checkbox" id="sudden">Sudden Death</label>
+<label data-tip="Wähle unter „Chaosereignisse“ aus, was alle 30 bis 60 Sekunden passieren darf. Alle haben 5 Sekunden Vorwarnung. Ohne Auswahl finden keine Ereignisse statt."><input type="checkbox" id="chaos">Chaosmodus</label>
+<label data-tip="Räume mit drei Steinen in Folge jeweils mindestens eine Reihe ab. Dann zählen deine Spielpunkte 10 Sekunden lang doppelt."><input type="checkbox" id="feverMode" name="fever" data-room-checkbox>Fever</label>
+<label data-tip="Erreicht dein Stapel die obersten fünf Reihen, hast du einmal pro Runde 5 Sekunden, um zwei Reihen abzuräumen. Gelingt das, verschwinden zusätzlich die beiden untersten spielbaren Reihen."><input type="checkbox" id="comeback" data-room-checkbox>Comeback</label>
+<label data-tip="Die letzten beiden Gegner spielen auf gleich großen Feldern mit Finalmusik. Ab drei Startspielern steigt nach 45 Sekunden im Finale der Boden, außer bei Score Attack. Ein kürzeres Zeitlimit hat Vorrang."><input type="checkbox" id="finale" data-room-checkbox>Finale</label>
+<details id="chaosSettings" hidden>
+<summary><span>Chaosereignisse</span><b id="chaosCount"></b></summary>
+<div id="chaosChecks"></div>
+<small id="chaosEmpty" hidden>Ohne Auswahl finden keine Ereignisse statt.</small>
+</details>
 </div>
 </section>
 <section id="room">
@@ -58,6 +68,7 @@
 </main>
 <main id="play" hidden>
 <nav><div class="roundInfo"><strong id="mode"></strong><span id="round"></span><div id="counter" hidden role="status"><span></span><i></i></div></div><b id="timer"></b><button id="showRanks" aria-controls="playingRanks">Rangliste</button><button id="watch" hidden>Live</button><button class="help" aria-label="Regeln">?</button><button class="sound">♫ Audio</button><button id="fast" hidden>Bots vorspulen</button><button id="abort">Abbruch</button></nav>
+<div id="eventBar" hidden><b id="eventName"></b><span id="eventInfo"></span><b id="eventTime"></b></div>
 <div id="spectator" hidden>
 <section id="live"><h2>Live-Rangliste</h2><div id="liveRows"></div></section>
 <section id="duel"><h2>Spannendstes Duell</h2><div id="pair"></div></section>
@@ -67,18 +78,20 @@
 <div class="rivals" id="west"></div>
 <aside id="stats">
 <div class="box"><div id="focusName" class="player-name"></div><small>Punkte</small><b id="score"></b><small>Reihen</small><b id="lines"></b><small>Level</small><b id="level"></b><small>Combo</small><b id="combo"></b></div>
+<div id="fever"><b></b><i></i></div>
 <button data-key="hold" class="box" id="hold">Hold<canvas width="120" height="72"></canvas><kbd></kbd></button>
 <div id="effects"></div>
 </aside>
-<div id="center"><canvas id="field" width="360" height="720"></canvas><div id="banner"></div></div>
+<div id="center"><span id="finalName" class="player-name"></span><canvas id="field" width="360" height="720"></canvas><div id="banner"></div></div>
 <aside id="preview">
-<div class="box"><small>Vorschau</small><canvas id="next" width="120" height="360"></canvas></div>
+<div class="box"><small id="previewLabel">Vorschau</small><canvas id="next" width="120" height="360"></canvas></div>
 <button id="target" data-key="target"><small>Ziel</small><b class="player-name"></b><span id="cooldown"></span><kbd></kbd></button>
 </aside>
 <div class="rivals" id="east"></div>
 </div>
 <canvas id="trails" aria-hidden="true"></canvas>
 <div id="feedback" role="status">
+<span id="chance" hidden></span>
 <span id="aim" hidden>Laser · Spalte antippen</span><strong id="callout" hidden></strong>
 <span id="notice" hidden></span><span id="coreHint" hidden></span>
 </div>
@@ -120,7 +133,12 @@
 <p><b>Gamepad im Menü</b> · <span id="padNavigation"></span></p>
 <p><b>Gamepad beim Zuschauen</b> · <span id="padSpectator"></span></p>
 <p>Bei Kettenreaktionen fallen nach dem Abräumen alle Quadrate einzeln nach. Extraformen ergänzen jeden Satz aus sieben Steinen um eine Zufallsform.</p>
-<p>In Battle und Power-ups treffen Mehrfachreihen dein gelbes Ziel. Klicke ein Feld für die manuelle Wahl, erneut für Automatik. Ein Ausrufezeichen kennzeichnet Angreifer. Getroffene sind drei Sekunden geschützt. Teams greifen nur Gegner an.</p>
+<p>In Battle und Power-ups treffen Mehrfachreihen dein gelbes Ziel. Klicke ein Feld für die manuelle Wahl, erneut für Automatik. Ein Ausrufezeichen kennzeichnet Angreifer. Teams greifen nur Gegner an.</p>
+<p>Nach Treffern innerhalb von 15 Sekunden hast du zuerst 3, dann 5 und schließlich 7 Sekunden Schutz. Frost und Spiegel teilen sich eine Sperre von 12 Sekunden. Höchstens zwei negative Zeiteffekte wirken gleichzeitig.</p>
+<p><b>Fever</b> · Räume mit drei Steinen in Folge Reihen ab. Für 10 Sekunden zählen Spielpunkte doppelt. Mit Goldrausch bleibt es bei 2×.</p>
+<p><b>Letzte Chance</b> · Erreicht der Stapel die obersten fünf Reihen, hast du einmal pro Runde 5 Sekunden für zwei Reihen. Dann verschwinden auch die zwei untersten spielbaren Reihen. Bei Überlauf scheidest du weiterhin aus.</p>
+<p><b>Finale</b> · Die letzten beiden Gegner spielen auf gleich großen Feldern. Bei mehr als zwei Startplätzen steigt nach 45 Sekunden im Finale der Boden. Ein kürzeres Zeitlimit hat Vorrang. In Score Attack bleibt die Rundenuhr maßgeblich.</p>
+<details><summary>Chaosmodus</summary><p>Das erste Ereignis beginnt nach 30 Sekunden, weitere folgen alle 30 bis 60 Sekunden. Die Vorwarnung dauert 5 Sekunden. Ereignisse wirken 12 Sekunden, Erdbeben einmalig. Beim Blitzduell habt ihr bis zu 20 Sekunden. Bei Gleichstand bekommen alle Schnellsten den Bonus.</p><div id="eventList"></div></details>
 <p>Die Angriffsvorschau zeigt Symbol, Extra, Absender und Restzeit. Du hast bei Extras 1,2 Sekunden für Schild oder Bumerang. Die Taste mit deinem Platz oben blendet die laufende Wertung ein oder aus. Die Tasten zum Spielen bleiben aktiv.</p>
 <p>Konter · In den drei Sekunden vor einem Einschlag wehrt jede volle Reihe eine Störreihe ab. Für einen Perfect Clear räumst du mit einem Stein das ganze Feld ab. Das bringt 1.500 Punkte pro Level.</p>
 <p>Auto-Handicap erhöht das Handicap nach einem Sieg um eine Reihe und senkt es bei allen anderen um eine. Bei Sudden Death steigt der unzerstörbare Boden nach Ablauf der Uhr alle drei Sekunden. In Score Attack bleibt das Zeitlimit bestehen.</p>

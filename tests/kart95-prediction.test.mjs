@@ -2,10 +2,96 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {installPacks} from '../app/games/kart95/packs.mjs'
 import {makeRace,step} from '../app/games/kart95/race.mjs'
-import {GAS,DRIFT,course,displayTime,driverClass} from '../app/public/kart95/track.js'
+import {GAS,DRIFT,course,displayTime,driverClass,lostCoinPose,scatteredCoins} from '../app/public/kart95/track.js'
 import {raceTimeline} from '../app/public/kart95/prediction.js'
 
 installPacks(process.env.LANCADE_KART95_PACKS||'app/kart95-packs',new Map())
+
+for(const track of [0,24])test('pending shell and kart debit on one field '+track,()=>{
+  const settings={mode:'race',track,cc:1,laps:1,enabled:0,mirror:false}
+  const seats=[0,1].map(id=>({id,driver:id,profile:driverClass[id],online:true}))
+  const race=makeRace(seats,settings)
+  while(race.tick<10)step(race,new Map())
+  // Both flags were set by the prior collision pass. Exercise phase
+  // wrap and the case where the combined loss exhausts the balance.
+  Object.assign(race.players[0],{coins:7,lostCoin:true,shellLoss:true})
+  Object.assign(race.players[1],{coins:3,lostCoin:true,shellLoss:true})
+  race.coinPhase=11
+  const initial=structuredClone({phase:'running',round:1,tick:race.tick,settings,
+    players:race.players,panelPhase:race.panelPhase,coinPhase:race.coinPhase})
+  const timeline=raceTimeline(),road=course(track,false,'race')
+  timeline.accept(initial,0)
+  for(let i=1;i<=6;i++){
+    step(race,new Map())
+    for(const id of [null,0,1]){
+      const {players}=timeline.sample(i*1000/60,road,id,0)
+      assert.deepEqual(players.map(p=>p.coins),[2,0])
+      // P2 has already latched the kart debit, before shell scatter.
+      assert.deepEqual(players.map(p=>p.hudCoins),i===1?[7,2]:[2,0])
+      assert.deepEqual(players.map(p=>p.hudCoins),race.players.map(p=>p.hudCoins))
+      for(const [n,p] of players.entries()){
+        const expected=race.players[n]
+        for(const k of ['scatterAge','scatterLeft','scatterCount','scatterStart','coinLoss','coinLeft','coinStart','lostCoin','shellLoss'])
+          assert.equal(p[k],expected[k],k+' seat '+n+' step '+i)
+        assert.deepEqual(scatteredCoins(p),scatteredCoins(expected))
+      }
+    }
+  }
+  assert.deepEqual(initial.players.map(p=>p.coins),[7,3])
+})
+
+// Generate contacts through the ordinary race loop. The per-seat samples
+// between broadcasts must never consume the pending event on the wire.
+for(const track of [0,24])for(const [size,human] of [[1,1],[2,2],[8,0],[8,2],[12,2],[12,12]]){
+  test('coin loss across refresh rates '+track+' seats '+size+' human '+human,()=>{
+    const settings={mode:size===1?'trial':'race',track,cc:1,laps:1,enabled:0,mirror:track===24}
+    const seats=Array.from({length:size},(_,id)=>({id,driver:id,profile:driverClass[id],online:true,bot:id<human?null:1}))
+    const race=makeRace(seats,settings),inputs=new Map(seats.map(p=>[p.id,{keys:GAS}]))
+    while(race.tick< -1)step(race,new Map())
+    do step(race,inputs)
+    while(race.tick<500&&(size===1?race.tick<60:!race.players.some(p=>p.lostCoin)))
+    const snapshot=()=>JSON.parse(JSON.stringify({tick:race.tick,phase:'running',round:1,settings,
+      players:race.players,panelPhase:race.panelPhase,coinPhase:race.coinPhase}))
+    const initial=snapshot(),original=structuredClone(initial)
+    const affected=initial.players.filter(p=>p.lostCoin)
+    if(size>1)assert.ok(affected.length>0)
+    const actual=[initial]
+    for(let i=1;i<=6;i++){step(race,inputs);actual.push(snapshot())}
+    const roles=[null,...new Set([0,1,...affected.map(p=>p.id)].filter(id=>id<human))]
+    for(const id of roles){
+      const road=course(track,settings.mirror,settings.mode)
+      const render=hz=>{
+        const timeline=raceTimeline(),result=[]
+        timeline.accept(initial,0)
+        let frame=0
+        for(let i=0;i<=6;i++){
+          const now=i*1000/60
+          while(frame*1000/hz<now)timeline.sample(frame++*1000/hz,road,id,GAS)
+          const {players,signalTick}=timeline.sample(now,road,id,GAS)
+          assert.equal(signalTick,actual[i].tick)
+          for(const p of affected){
+            const q=players[p.id],expected=actual[i].players[p.id]
+            for(const k of ['coins','hudCoins','coinLoss','lostCoin','coinStart','coinLeft'])
+              assert.equal(q[k],expected[k],k+' seat '+p.id+' step '+i)
+            assert.deepEqual(lostCoinPose(q),lostCoinPose(expected))
+          }
+          result.push([displayTime(signalTick),players.map(p=>[p.x,p.y,p.coins,p.hudCoins,p.coinLoss])])
+        }
+        // A fresh revision at the same tick and a longer outage must
+        // neither restart the animation nor extrapolate beyond 100 ms.
+        timeline.accept(structuredClone(initial),101)
+        assert.deepEqual(timeline.sample(220,road,id,GAS),timeline.sample(100,road,id,GAS))
+        timeline.accept(actual[6],220)
+        assert.deepEqual(timeline.sample(270,road,null,0).players.map(p=>[p.x,p.y,p.rank,p.hits,p.item]),
+          actual[6].players.map(p=>[p.x,p.y,p.rank,p.hits,p.item]))
+        return result
+      }
+      const reference=render(60)
+      for(const hz of [30,144])assert.deepEqual(render(hz),reference)
+    }
+    assert.deepEqual(initial,original)
+  })
+}
 function record(track,mirror,holdAtRelease=false){
   const settings={mode:'race',track,cc:1,laps:1,enabled:0,mirror}
   const seats=Array.from({length:12},(_,driver)=>({driver,id:driver,profile:driverClass[driver],online:true}))

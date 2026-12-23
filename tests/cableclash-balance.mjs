@@ -35,14 +35,16 @@ function batch(){
 }
 function simulate({n,seed,levels,mode,goal}){
   const options=({short:{duration:60,speed:2},long:{duration:180,speed:0},ninety:{duration:90}})[mode]
-  const s=createRound(levels.map((botLevel,id)=>({id,botLevel})),{...options,mode:goal},random(seed))
+  const arena=['classic','infinity','serverroom','crossconnect','wormhole','maze'][seed%6]
+  const s=createRound(levels.map((botLevel,id)=>({id,botLevel})),{...options,arena,mode:goal},random(seed))
   const rows=s.players.map(p=>({level:p.botLevel,wait:[],returns:0,quick:0,first:0,spawnDirs:[0,0,0,0],
-    items:[0,0,0]}))
+    items:[0,0,0,0,0,0,0,0,0,0],powers:0}))
   const lost=[],lastSpawn=[]
   while(!s.finished){
     advance(s,Math.min(s.nextMove,s.end))
     for(const {kind,slot:i,amount} of s.events){
       const p=s.players[i],r=rows[i]
+      if(kind==='power')r.powers++
       if(kind==='eat')r.items[amount-1]++
       if(kind==='crash'||kind==='self'){
         if(s.time<=2000)r.first++
@@ -61,12 +63,12 @@ function simulate({n,seed,levels,mode,goal}){
     const {points,crashes,collected,length,rank,record}=p
     const row=rows[p.slot]
     const total=row.items.reduce((v,n,i)=>v+n*(i+1),0)
-    const expected=({length,collected,combined:length+collected})[goal]
+    const expected=({length,collected,combined:3*length+collected})[goal]
     if(total!==collected||expected!==points||rank!==1+s.players.filter(q=>q.points>points).length)
       throw Error('Invalid result '+[seed,n,goal,p.slot])
     Object.assign(row,{points,crashes,collected,length,rank,record})
   }
-  return {n,seed,mode,goal,rows,w:s.w,h:s.h}
+  return {n,seed,arena,mode,goal,rows,w:s.w,h:s.h}
 }
 if(isMainThread){
   const jobs=batch(),count=Math.min(8,availableParallelism(),jobs.length)

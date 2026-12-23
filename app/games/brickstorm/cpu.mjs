@@ -1,5 +1,5 @@
 import {W,H,shapes} from '../../public/brickstorm/pieces.js'
-import {fits,landing,collapse} from './board.mjs'
+import {fits,landing,collapse,cavities} from './board.mjs'
 
 export function height(grid){
   const first=grid.findIndex(Boolean)
@@ -48,6 +48,9 @@ export function botStep(p,dt,use){
       if(item==='Bumerang')return !b.reflect
       if(item==='Rettungsanker')return !b.anchor
       if(item==='Jackpot')return true
+      if(item==='Zeitlupe')return !b.effects.Zeitlupe
+      if(item==='Schwerkraft')return !b.effects.Schwerkraft
+      if(item==='Lückenbüßer')return cavities(b.grid)>0||!b.inventory.includes(null)
       if(item==='Zeitmaschine')return high>height(b.history[0].grid)+2
       if(['Magnet','Bombe','Reinigung','Laser','Dynamit'].includes(item))return high>=4||!b.inventory.includes(null)
       if(!p.target||p.target.board.effects.Schutz)return false

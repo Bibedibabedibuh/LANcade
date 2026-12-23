@@ -8,17 +8,18 @@ import {makeRace,step} from '../app/games/kart95/race.mjs'
 import {scale,turnUnit} from '../app/public/kart95/physics.js'
 
 const dir='out/kart95-snes/',rows=[]
+const balloons=process.argv.includes('--balloons')
 for(const pack of ['classic','horizons']){
   const file=(process.env.LANCADE_KART95_PACKS||'runtime/kart95-packs')+'/'+pack+'.kart95'
   setExpansions([parsePack(readFileSync(file,'utf8')).pack])
-  const data=JSON.parse(readFileSync(dir+'star-'+pack+'.json'))
+  const data=JSON.parse(readFileSync(dir+(balloons?'balloons-':'star-')+pack+'.json'))
   assert.equal(data.pack,pack)
   assert.equal(data.crc,pack==='classic'?'0xcd80db86':'0x590679e5')
   const count=pack==='classic'?23:24
   assert.equal(data.runs.length,count)
   assert.equal(new Set(data.runs.map(r=>r.name)).size,count)
   const race=(track,mirror)=>makeRace([0,1].map(id=>({id,driver:id*4,profile:0,online:true})),
-    {mode:'arena',track,cc:1,laps:5,enabled:classicItems,driftTurbo:false,mirror})
+    {mode:'arena',track,cc:1,laps:5,enabled:classicItems,driftTurbo:false,mirror,balloons})
   for(const mirror of [false,true]){
     const flip=mirror?-1:1
     const input={B:GAS,Y:BRAKE,A:FIRE,L:mirror?RIGHT:LEFT,R:mirror?LEFT:RIGHT}
@@ -32,7 +33,7 @@ for(const pack of ['classic','horizons']){
         assert.deepEqual([p.x,p.y,angle(p.dir)],[(x-512)*.4,(y-512)*.4*flip,dir])
       }
     }
-    for(const {name,frames,button,keys,pads} of data.runs){
+    for(const {name,frames,button,keys,pads,lives} of data.runs){
       const sampled=process.env.KART_EXTERNAL?keys:pads
       const changed=pads.flatMap((s,i)=>[...s].sort().join('')===[...keys[i]].sort().join('')?[]:[i-button+2])
       const r=race(data.index,mirror)
@@ -51,6 +52,7 @@ for(const pack of ['classic','horizons']){
         pair.forEach((a,j)=>{
           const p=r.players[j]
           const check=(field,x,y)=>{if(!(Math.abs(x-y)<1e-8))issues[(j?'q.':'')+field]??=[t,x,y]}
+          if(balloons)check('balloons',lives[index][j],p.balloons)
           const x=p.x/.4+512,y=p.y*flip/.4+512
           const dist=Math.hypot(a[0]-x,a[1]-y)
           errors.push(dist)
@@ -82,7 +84,7 @@ for(const pack of ['classic','horizons']){
   }
 }
 const external=!!process.env.KART_EXTERNAL
-writeFileSync(dir+(external?'star-external.json':'star-comparison.json'),JSON.stringify(rows,null,2))
+writeFileSync(dir+(balloons?'balloons':'star')+(external?'-external.json':'-comparison.json'),JSON.stringify(rows,null,2))
 const bad=rows.filter(r=>Object.keys(r.issues).length)
 console.log(rows.length,'runs,',rows.reduce((s,r)=>s+r.frames,0),'frames,',bad.length,'differences')
 if(external){
@@ -109,6 +111,6 @@ if(external){
     report.push('| '+[r.pack,r.name,r.mirror?'ja':'nein',r.frames,r.changed.join(', ')||'–',r.hit||'–',r.release||'–',
       first(old),fmt(old?.mean),fmt(old?.max),first(r),fmt(r.mean),fmt(r.max)].join(' | ')+' |')
   }
-  writeFileSync(dir+'star-report.md',report.join('\n')+'\n')
+  writeFileSync(dir+(balloons?'balloons':'star')+'-report.md',report.join('\n')+'\n')
   assert.equal(bad.length,0,JSON.stringify(bad[0]))
 }

@@ -49,6 +49,18 @@ test('Abpraller auf einer Böschung verlieren Höhe und erreichen ihr Ziel',()=>
  assert.deepEqual(point(1),{x:100,y:30,lift:0,f:1})
  assert.equal(airborne({left:0,top:0,scale:1},0,75,35).y,40)
 })
+test('Doppeltes Scrolltempo per Maus und Pfeiltasten, auch diagonal und bei Zoom',()=>{
+ const view={x:0,y:0,vx:0,vy:0,keys:new Set(),scale:1.5,reduced:{matches:true}}
+ for(const speed of [360,680,1080]){
+  cameraMotion(view,.05,{x:speed,y:0})
+  assert.equal(view.vx*view.scale,2*speed)
+ }
+ view.keys.add('ArrowUp')
+ view.keys.add('ArrowRight')
+ cameraMotion(view,.05,null)
+ assert.equal(view.vx,-view.vy)
+ assert.ok(Math.abs(Math.hypot(view.vx,view.vy)-1260)<1e-6)
+})
 test('Kamerafahrt, manuelle Übernahme, Ausrollen und weicher Übergang zur Draufsicht',()=>{
  const view={x:150,y:600,keys:new Set(),scale:1,pitch:28,targetPitch:0,reduced:{matches:false}}
  glide(view,{x:180,y:1000},true)
@@ -57,7 +69,7 @@ test('Kamerafahrt, manuelle Übernahme, Ausrollen und weicher Übergang zur Drau
  cameraMotion(view,.05,{x:500,y:0})
  assert.equal(view.travel,null)
  const speed=view.vx
- assert.ok(speed>0&&speed<500)
+ assert.ok(Math.abs(speed-1000*(1-Math.exp(-.05*14)))<1e-6)
  cameraMotion(view,.05,{x:500,y:0})
  assert.ok(view.vx>speed)
  cameraMotion(view,.05,null)

@@ -23,11 +23,11 @@ const guides = {
   cableclash: {
     de: [
       'Lenk dein Kabel zu Chips, Rollen und Goldsteckern und weich den Kabeln aus, auch deinem eigenen.',
-      'Je nach Modus zählen die Länge am Ende, alle gesammelten Glieder oder beides zusammen.'
+      'Je nach Modus zählen die Endlänge, gesammelte Glieder oder die Sammelsumme plus dreifache Endlänge.'
     ],
     en: [
       'Steer towards chips, reels and gold plugs while dodging every cable, including your own.',
-      'Win on final length, total links collected or the sum of both, depending on the mode.'
+      'Win on final length, total links collected, or links collected plus three times your final length.'
     ]
   },
   castle: {
@@ -72,12 +72,12 @@ const guides = {
   },
   hoehenrausch: {
     de: [
-      'Lenk deinen Pogo von Plattform zu Plattform und löse bei voller Feder einen Supersprung aus.',
-      'Sammle die meisten Punkte – jeder Meter Besthöhe bringt 10, jeder Urankristall 25.'
+      'Lenke von Tritt zu Tritt. Neue Höhen füllen den Flow. Bei voller Feder kannst du einen Supersprung auslösen.',
+      'Hol dir die Krone mit 10 Punkten pro Meter Besthöhe und 25 pro Uran. Auf riskanten Wegen winkt Superuran für 150 Punkte.'
     ],
     en: [
-      'Steer your pogo stick from ledge to ledge and trigger a super jump when the spring is charged.',
-      'Score the most points – each metre of peak height earns 10 and each uranium crystal earns 25.'
+      'Steer from ledge to ledge. Higher landings build Flow. Trigger a super jump when the spring is charged.',
+      'Take the crown with 10 points per metre of peak height and 25 per uranium crystal. Risky routes can offer super uranium worth 150 points.'
     ]
   },
   jetoni: {
@@ -192,12 +192,12 @@ const guides = {
   },
   toyboxtnt: {
     de: [
-      'Leg Bomben neben Kisten, lauf aus dem Explosionskreuz und schnapp dir die Extras.',
-      'Überlebe möglichst oft allein – nach drei Durchgängen zählen die meisten Einzelsiege.'
+      'Spreng Kisten und sammle Extras. Bei Hot Potato gibst du die Bombe durch Berührung weiter.',
+      'Überlebe allein oder mit deinem Team. Wer in drei Durchgängen die meisten Siege holt, gewinnt.'
     ],
     en: [
-      'Plant bombs next to crates, dodge the cross-shaped blasts and grab the power-ups.',
-      'Be the last one standing – whoever wins the most rounds outright wins the match.'
+      'Blow up crates and grab power-ups. In Hot Potato, tag another player to pass the bomb.',
+      'Survive alone or with your team. Win the most rounds out of three to win the match.'
     ]
   },
   triggerfriends: {

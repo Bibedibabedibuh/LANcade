@@ -8,6 +8,7 @@ import {parsePack} from '../app/games/kart95/packs.mjs'
 import {setExpansions,clockText,displayTime,tracks,drivers,driverClass,FIRE,BACK,GAS,BRAKE,LEFT,RIGHT,DRIFT,classicItems,items} from '../app/public/kart95/track.js'
 import {alignTrialStart} from './kart95-trial-start.mjs'
 import {makeRace,step,cupLineup} from '../app/games/kart95/race.mjs'
+import {rescueSprites} from '../app/public/kart95/rescue.js'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
 const folder='out/kart95-snes/pairs/'
@@ -16,8 +17,23 @@ const html=['<!doctype html><html lang="de"><meta charset="utf-8"><title>Super K
   '<style>body{margin:2em auto;max-width:1180px;padding:0 20px;background:#0b1120;color:#e8f4ff;font:16px/1.5 system-ui}a{color:#7edaff;margin-right:2em}h2{margin-top:3em}img{width:100%;image-rendering:pixelated}figure{margin:1em 0 2em}</style>',
   '<h1>Super Kart ’95 · Bildvergleich</h1><p>Links ist das obere SNES-Fahrfenster zu sehen. Rechts steht die neue Standardansicht ohne Browser-HUD. Beide Bilder zeigen denselben Eingabeschritt im Zeitfahren, im Zweierduell oder beim Grand Prix. Bei den Itemfeldern steht das aktuelle Roulette-Symbol über der Fahransicht.</p><nav>']
 const sections=[],summary=[],hudChecks=[]
-const matchHud=process.argv.includes('--match-hud')
+const boltHud=process.argv.includes('--bolt-hud')
+const rankHud=process.argv.includes('--rank-hud')
+const contactHud=rankHud||process.argv.includes('--contact-hud')
+const hudTag=rankHud?'rank-hud':'contact-hud'
+const matchHud=boltHud||contactHud||process.argv.includes('--match-hud')
 const rescueOnly=process.argv.includes('--rescue')
+const hoistOnly=process.argv.includes('--gp-hoist')
+const lineChecks=[]
+function longestLine(rows){
+  let best=0,end=-1,run=0,last=-2
+  for(const y of rows){
+    run=y===last+1?run+1:1
+    last=y
+    if(run>best){best=run;end=y}
+  }
+  return {best,end}
+}
 const hudOnly=matchHud||process.argv.includes('--hud-only')
 function reference(file,port=0){
   const raw=readFileSync(folder+file+'.raw')
@@ -32,6 +48,7 @@ function reference(file,port=0){
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
   for(const id of ['classic','horizons']){
+    if(hoistOnly&&id!=='classic')continue
     const file=(process.env.LANCADE_KART95_PACKS||'runtime/kart95-packs')+'/'+id+'.kart95'
     const {pack,images}=parsePack(readFileSync(file,'utf8'))
     setExpansions([pack])
@@ -55,7 +72,15 @@ try{
     })
     await page.goto('http://kart95.test/')
     let gp,cases
-    if(rescueOnly){
+    if(hoistOnly){
+      gp=JSON.parse(readFileSync(folder+'../gp-load-BR1-finish.json'))
+      assert.equal(gp.ticks.length,14)
+      const drivers=gp.drivers.map(n=>[0,3,2,5,1,7,4,6].indexOf(n))
+      cases=[{type:'gp-hoist',index:3,label:'Plattfahren über Lava',seats:drivers.slice(0,1),
+        cc:0,seed:gp.seed,inputs:gp.pads.map(k=>[1,k]),
+        shots:gp.ticks.map(frame=>({frame,ref:gp.frames[frame].slice(17,19),
+          cpu:gp.frames[frame][22].map(([x,y])=>[x/256,y/256])}))}]
+    }else if(rescueOnly){
       const capture=JSON.parse(readFileSync(folder+'../release-pictures-'+id+'.json'))
       assert.equal(capture.crc,'0x'+pack.version)
       cases=capture.runs.map(({index,keys,ticks,frames,driver})=>{
@@ -84,7 +109,7 @@ try{
     cases.push({type:'lightning',index:0,profiles:[0,0],initial:bolt.initial,phase:bolt.initial[2],
       label:'Blitz · Schrumpfen und Erholung',
       inputs:bolt.keys.concat(still.keys).map(k=>[1,k.join('/')]),
-      shots:[0,2,8,16,32,63,64,69,70,1024,1060,1087,1088,1090,1100,1115,1118].map(age=>({age,frame:bolt.keys.length+age,ref:still.frames[age][0]}))})
+      shots:(boltHud?Array.from({length:72},(_,i)=>i):[0,2,8,16,32,63,64,69,70,1024,1060,1087,1088,1090,1100,1115,1118]).map(age=>({age,frame:bolt.keys.length+age,ref:still.frames[age][0]}))})
     const matches=JSON.parse(readFileSync(folder+'../duel-'+id+'.json')).runs
     for(const {name,profiles,keys,initial,frames,end,ticks} of matches.filter(r=>r.ticks.length)){
       cases.push({type:'duel-'+name,index:0,profiles,initial,phase:initial[2],
@@ -193,7 +218,18 @@ try{
         phase:shells.phase,initial:[0,shells.slot],shots:ticks.map(frame=>({frame,ref:frames[frame-1]}))})
     }
     }
+    if(contactHud){
+      cases.length=0
+      const {runs}=JSON.parse(readFileSync(folder+'../'+hudTag+'-'+id+'.json'))
+      for(const {grid_clock,phase,profiles,keys,seed,slot,ticks,frames,name} of runs){
+        const pair=4*profiles[0]+profiles[1]
+        cases.push({type:hudTag+'-'+name+'-'+pair,index:0,start_clock:grid_clock,phase,profiles,
+          inputs:keys.map(pair=>[1,pair.join('/')]),initial:[seed,slot],
+          shots:ticks.map(frame=>({frame,ref:frames[frame-1][0],both:frames[frame-1]}))})
+      }
+    }
     for(const {index,inputs,shots,start_clock,initial,profiles,phase,type,label,seats,seed,cc=1} of cases){
+      if(boltHud&&type!=='lightning')continue
       const cup=!!seats
       const compareHud=rescueOnly||(matchHud?!!initial&&!cup&&!tracks[index].arena:cup||type==='clock'||type==='signal'||type==='panels')
       if(hudOnly&&!compareHud)continue
@@ -201,7 +237,12 @@ try{
       const mode=cup?'cup':tracks[index].arena?'arena':initial?'race':'trial',enabled=initial||cup?classicItems:0
       const roster=cup?seats.concat([0,1,2,3,4,5,6,7].filter(i=>!seats.includes(i))).map((driver,id)=>({id,driver,name:drivers[driver],profile:driverClass[driver],online:true,bot:id>=seats.length?1:null})):
         (initial?[0,1]:[0]).map(id=>({id,name:profiles?'P'+(id+1):id?'Luigi':'Mario',driver:id*4+(profiles?.[id]||0),online:true,profile:profiles?.[id]||0}))
-      const r=makeRace(cupLineup(roster,mode),
+      const field=hoistOnly?gp.drivers.map((rom,id)=>{
+        const driver=[0,3,2,5,1,7,4,6].indexOf(rom)
+        return {id,driver,name:drivers[driver],profile:driverClass[driver],online:true,
+          bot:id?1:null,gridRank:gp.grid[id],cpuPriority:gp.priority[id]/2}
+      }):cupLineup(roster,mode)
+      const r=makeRace(field,
         {mode,cc,laps:5,track:index,enabled,driftTurbo:false})
       if(initial){
         r.itemRandom.seed=initial[0]
@@ -210,7 +251,11 @@ try{
         if(mode==='arena')r.starPhase=initial[3]
       }
       if(seed!=null)r.itemRandom.seed=seed
-      if(cup)while(r.tick<(start_clock??gp.first)-1)step(r,new Map())
+      if(hoistOnly)while(r.tick< -1){
+        const buttons=gp.countdown[122+r.tick]??''
+        step(r,new Map([[0,{keys:[...buttons].reduce((v,k)=>v|input[k],0)}]]))
+      }
+      else if(cup)while(r.tick<(start_clock??gp.first)-1)step(r,new Map())
       else if(timed||rescueOnly)while(r.tick< -1)step(r,new Map())
       else if(type!=='signal'){
         r.tick=0
@@ -250,7 +295,8 @@ try{
           base.globalCompositeOperation='source-over'
           const rgba=base.getImageData(0,0,256,112).data
           const raw=a.getImageData(0,0,256,112).data
-          const stats={coinsValue:focus.hudCoins,shown:focus.hudItem,rank:focus.rank,age:focus.duelAge,stamp:state.signalTick,diffs:{}}
+          const stats={coinsValue:focus.hudCoins,shown:focus.hudItem,rank:focus.rank,age:focus.duelAge,stamp:state.signalTick,
+            hudRank:focus.hudRank,large:focus.rankLarge,hold:focus.rankHold,diffs:{}}
           for(const [name,x0,y0,x1,y1] of [['time',176,7,240,23],['slot',144,4,176,23],['coins',190,92,222,100],['standing',8,39,30,106]]){
             let seen=0,errors=0
             for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
@@ -289,9 +335,20 @@ try{
         const ports=buttons.split('/').map(s=>[...s].reduce((v,k)=>v|input[k],0))
         for(let i=0;i<count;i++){
           step(r,new Map(r.players.filter(p=>!p.bot).map(p=>[p.id,{keys:ports[p.id]??ports[0]}])))
+          if(hoistOnly&&gp.line_pixels[r.tick]){
+            const {best,end}=longestLine(gp.line_pixels[r.tick])
+            const {top}=rescueSprites(r.players[0],1)
+            // Exclude the clipped top border and isolated white track pixels.
+            if(best>=8)assert.equal(top+31,end,'fishing line row '+r.tick)
+            lineChecks.push({tick:r.tick,top,best,end})
+          }
           const shot=shots.find(s=>s.frame===r.tick)
           if(!shot)continue
-          const stem=key+'-'+(shot.age??r.tick)
+          if(contactHud)for(const [i,p] of r.players.entries()){
+            assert.equal(p.coins,shot.both[i][8],key+' coins '+r.tick)
+            assert.ok(Math.hypot(p.x/.4+512-shot.both[i][0],p.y/.4+512-shot.both[i][1])<1e-8)
+          }
+          const stem=(boltHud?id+'-bolt-hud':key)+'-'+(shot.age??r.tick)
           const p=r.players[0]
           const delta=Math.hypot(p.x/.4+512-(shot.ref[0]>=32768?shot.ref[0]-65536:shot.ref[0]),
             p.y/.4+512-(shot.ref[1]>=32768?shot.ref[1]-65536:shot.ref[1]))
@@ -329,7 +386,7 @@ try{
         }
       }
     }
-    if(rescueOnly){
+    if(rescueOnly||hoistOnly){
       assert.deepEqual(errors,[])
       await page.close()
       continue
@@ -374,12 +431,71 @@ try{
     await page.close()
   }
 }finally{await browser.close()}
-if(rescueOnly){
+if(hoistOnly){
+  assert.equal(summary.length,14)
+  assert.equal(hudChecks.length,14)
+  for(const row of hudChecks)for(const part of ['slot','coins','time']){
+    assert.ok(row[part][0]>0,row.stem+' '+part)
+    assert.equal(row[part][1],0,row.stem+' '+part)
+  }
+  assert.equal(lineChecks.length,160)
+  const {PNG}=createRequire(import.meta.url)('pngjs')
+  for(const {stem} of summary){
+    const tick=Number(stem.split('-').at(-1))
+    const raw=readFileSync(folder+stem+'.raw')
+    const white=Array.from({length:112},(_,y)=>y).filter(y=>
+      [0xffff,0xd7ff].includes(raw.readUInt16LE(8+(y*256+127)*2)))
+    const row=lineChecks.find(q=>q.tick===tick)??{tick,...longestLine(white)}
+    if(!lineChecks.includes(row))lineChecks.push(row)
+    const {width,data}=PNG.sync.read(readFileSync(folder+stem+'.png'))
+    assert.equal(width,1180)
+    // Measure the white cord on the actual 480 x 270 browser canvas.
+    const pixels=[]
+    for(let y=0;y<270;y++){
+      const i=4*((50+y)*width+648+237)
+      if(Math.min(data[i],data[i+1],data[i+2])>=210)pixels.push(y)
+    }
+    const line=longestLine(pixels)
+    row.browser=line
+    if(row.best<8)assert.ok(line.best<16,stem)
+    else{
+      assert.ok(line.best>=16,stem)
+      const error=(line.end+1)*112/270-(row.end+1)
+      assert.ok(Math.abs(error)<=1,stem+' line displacement '+error)
+    }
+  }
+  assert.ok(summary.every(row=>row.delta<1e-8))
+  writeFileSync(folder+'gp-hoist.json',JSON.stringify({summary,hudChecks,lineChecks},null,2))
+  writeFileSync(folder+'gp-hoist.html',[...html,'</nav>',...sections,'</html>'].join('\n'))
+  console.log(summary.length,'GP hoist pairs')
+}else if(rescueOnly){
   assert.equal(summary.length,64)
   assert.ok(summary.every(row=>row.delta<1e-8),JSON.stringify(summary.filter(row=>row.delta>=1e-8)))
   writeFileSync(folder+'rescue.json',JSON.stringify({summary,hudChecks},null,2))
   writeFileSync(folder+'rescue.html',[...html,'</nav>',...sections,'</html>'].join('\n'))
   console.log(summary.length,'rescue pairs')
+}else if(contactHud){
+  writeFileSync(folder+hudTag+'.json',JSON.stringify(hudChecks,null,2))
+  const bad=hudChecks.filter(s=>['coins','time','slot'].some(k=>!s[k][0]||s[k][1]))
+  console.log(hudTag,hudChecks.length-bad.length,'/',hudChecks.length)
+  assert.equal(new Set(hudChecks.map(s=>s.stem)).size,rankHud?840:640)
+  if(rankHud)for(let i=0;i<hudChecks.length;i+=30){
+    const block=hudChecks.slice(i,i+30)
+    for(const [j,row] of block.entries()){
+      assert.equal(row.large,j<22,row.stem)
+      assert.equal(row.hudRank,row.rank,row.stem)
+    }
+  }
+  assert.equal(bad.length,0,JSON.stringify(bad.slice(0,2)))
+}else if(boltHud){
+  writeFileSync(folder+'bolt-hud.json',JSON.stringify(hudChecks,null,2))
+  assert.equal(new Set(hudChecks.map(s=>s.stem)).size,288)
+  assert.ok(summary.every(row=>row.delta<1e-8))
+  for(const name of ['coins','time','slot']){
+    const bad=hudChecks.filter(s=>!s[name][0]||s[name][1])
+    console.log(name,hudChecks.length-bad.length,'/',hudChecks.length)
+    assert.equal(bad.length,0,JSON.stringify(bad.slice(0,2)))
+  }
 }else if(matchHud){
   writeFileSync(folder+'match-hud.json',JSON.stringify(hudChecks,null,2))
   for(const name of ['time','slot','coins']){
@@ -390,9 +506,9 @@ if(rescueOnly){
     else{
       // Keep outstanding colour effects visible. Any loss outside those
       // groups or a higher mismatch count must fail the regression test.
-      assert.ok(bad.every(s=>/-(lightning|photo|stripe)-|-contact-122-p2$/.test(s.stem)))
-      assert.ok(bad.filter(s=>s.stem.startsWith('classic')).length<=30)
-      assert.ok(bad.filter(s=>s.stem.startsWith('horizons')).length<=39)
+      assert.ok(bad.every(s=>/-photo-\d-y1-|^classic-stripe-1-both-contact-1-1(-p2)?$|^horizons-stripe-\d-both-contact-1-(6|36)(-p2)?$/.test(s.stem)))
+      assert.ok(bad.filter(s=>s.stem.startsWith('classic')).length<=18)
+      assert.ok(bad.filter(s=>s.stem.startsWith('horizons')).length<=24)
     }
   }
   assert.equal(new Set(hudChecks.map(s=>s.stem)).size,602)

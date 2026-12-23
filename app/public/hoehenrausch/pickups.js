@@ -31,7 +31,7 @@ export function newPickups(before,after,pads){
 
 function badge(key,title,detail){
   const row=document.createElement('div')
-  row.className='pickup '+(key==='gem'?'ore':bad({item:key})?'hazard':'power')
+  row.className='pickup '+(key==='gem'||key==='superOre'?'ore':bad({item:key})?'hazard':'power')
   const img=new Image()
   img.src='art/'+key+'.webp'
   img.alt=''
@@ -54,8 +54,9 @@ export function pickupPanel(panel,guide){
   return {
     clear(){panel.replaceChildren()},
     announce(found,reduced){
-      const amount=found.reduce((sum,a)=>sum+(a.gems||0),0)
+      const amount=found.reduce((sum,a)=>sum+(a.superOre?0:a.gems||0),0)
       if(amount)show('gem','+'+amount+' Uran','+'+amount*25+' Punkte',reduced)
+      if(found.some(a=>a.superOre))show('superOre','Superuran','+6 Uran · +150 Punkte',reduced)
       for(const {item} of found)if(item)show(item,names[item],hints[item],reduced)
     }
   }

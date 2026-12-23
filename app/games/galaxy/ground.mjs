@@ -79,6 +79,7 @@ export function groundFire(p,t,time,speed,rate,bolt){
 export function groundView(p){
   return p.ground.map(a=>{
     const row=[a.type,a.x,a.y,a.hp,a.hitAt,!!a.reverse]
+    if(a.earned!==undefined)row.push(a.earned)
     if(a.hp>0&&a.angles){
       row.push(a.angles.map(angle=>Math.round(angle*1000)),a.firedGun??-1,a.firedAt)
       if(a.cooldown<.48&&a.visible&&!p.dead&&!p.slow&&Math.hypot(p.x-a.x,p.y-a.y)>62)
@@ -87,13 +88,21 @@ export function groundView(p){
     return row
   })
 }
+// Carry fractional points between hits, including small single-shot kills.
+export function combatPoints(p,base){
+  const hundredths=base*(p.speedBonus||0)+(p.remainder||0)
+  const extra=Math.round(hundredths/100)
+  p.remainder=hundredths-extra*100
+  p.score+=base+extra
+  return base+extra
+}
 function strike(p,a,power,time){
   if(!a.visible||a.hp<=0)return
   a.hitAt=time
   a.hp=Math.max(0,a.hp-power)
   if(a.hp)return
   p.groundKills++
-  p.score+=a.points
+  a.earned=combatPoints(p,a.points)
   // The client uses hitAt to animate the blast on the scrolling map. Send
   // one sound cue, independently of the persistent state of the wreck.
   p.fx.push({type:'ground',id:++p.uid,t:0,size:Math.min(30,a.w)})
@@ -104,12 +113,17 @@ export function groundBlast(p,time,power,origin,radius){
     strike(p,a,power,time)
   }
 }
+// A laser's head and its trailing segment share the same per-target hit list.
+export function shotContact(b,a,margin){
+  const radius=margin+(b.radius??2)-2
+  return Math.abs(b.x-a.x)<a.w+radius&&b.y<a.y+a.h+radius&&b.y+(b.beam||0)>a.y-a.h-radius
+}
 export function strafe(p,b,time){
-  if(b.used||b.strafed||b.y<0||b.y>=H)return
+  if(b.used||b.strafed||b.y+(b.beam||0)<0||b.y>=H)return
   for(const a of p.ground){
     if(b.kind===seekerKind&&a!==b.target)continue
     if(!a.visible||a.hp<=0||b.hit?.includes(a.id))continue
-    if(Math.abs(b.x-a.x)>=a.w+1||Math.abs(b.y-a.y)>=a.h+1)continue
+    if(!shotContact(b,a,1))continue
     strike(p,a,b.power,time)
     b.onTarget=true
     if(b.kind===4||b.kind===6){

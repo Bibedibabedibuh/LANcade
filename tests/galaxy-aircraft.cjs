@@ -81,7 +81,7 @@ async function run(){
       const [p,r]=g.players,c=views[i]
       p.keys={right:f<6||f>=18&&f<24,left:f>=6&&f<18}
       if(f===25)p.actions.special=true
-      if(f===39){r.seed=900;r.actions={sabotage:true,target:'p'}}
+      if(f===39){r.seed=589;r.actions={sabotage:true,target:'p'}}
       for(let j=0;j<3;j++)tick(g)
       const state={world:view(p),rows:standings(g),time:g.time,settings:g,marks:[[],[]]}
       render(c,state,null,false,hud)
@@ -91,7 +91,7 @@ async function run(){
       label(film,ships[i].skill,(x+308)/1.5,25,'#bfd0ec',11,'right')
       film.drawImage(c.canvas,72,0,318,360,x,40,318,360)
       film.drawImage(hud.canvas,190,0,548,180,x+23,40,274,90)
-      if(f===46&&i===0){
+      if(f===66&&i===0){
         assert.equal(state.world.alert.kind,5)
         const large=bitmap(1280,720)
         large.drawImage(c.canvas,0,0,1280,720)

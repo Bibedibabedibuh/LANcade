@@ -24,6 +24,10 @@ details[open] summary svg:last-child{transform:rotate(180deg)}
 small{display:block;color:#bbcbe3;margin-top:3px;font-size:15px}
 .value{font-size:16px;font-weight:700;max-width:38%;text-align:right;color:var(--lc-mint);overflow-wrap:anywhere}
 .value:empty{display:none}
+.option[hidden]{display:none}
+.value input[type=checkbox]{width:24px;height:24px;margin:6px;accent-color:var(--lc-mint);cursor:pointer}
+.value input:disabled{cursor:default}
+.value input:focus-visible{outline-offset:3px}
 button,select{cursor:pointer;max-width:100%;font:600 16px var(--lc-body);border-radius:8px;
   min-height:40px;padding:7px 10px;color:var(--lc-ink);border:1px solid #52698b;background:#223554}
 select{color-scheme:dark;min-width:110px;text-overflow:ellipsis}

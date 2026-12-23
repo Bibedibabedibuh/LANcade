@@ -4,7 +4,8 @@ import {createReport} from './report.js'
 import {sprites} from './art.js'
 import {createMusic} from './music.js'
 import {createGamepad} from './gamepad.js'
-import {MAX_START,riseMs,difficulties,cursorStep,popAt,FAST_FORWARD,STEP} from './rules.js'
+import {drawFlights,rivalryNews} from './rivalry.js'
+import {MAX_START,riseMs,difficulties,cursorStep,popAt,FAST_FORWARD,STEP,FINAL_RAMP_MS,handicaps} from './rules.js'
 
 const $=id=>document.getElementById(id)
 const party=parent.PARTY,host=party.host
@@ -21,17 +22,19 @@ let state,you,ws,received=0,main,others=[],drag,noticeTimer
 let sound=true,audio,music,lastScore=0,lastCount=0
 const losses=new Map(),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let showResultsAt=0
+let finalAt=0,rivalTimer
+const boards=new Map()
 function unlock(){
   if(!sound||!window.AudioContext)return
   audio??=new AudioContext()
   music??=createMusic(audio)
   if(audio.state==='suspended')audio.resume().catch(()=>{})
 }
-function note(freq,delay=0,duration=.11){
+function note(freq,delay=0,duration=.11,volume=.14){
   if(!sound||audio?.state!=='running')return
   const t=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain()
   osc.type='triangle';osc.frequency.value=freq
-  gain.gain.setValueAtTime(.14,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
+  gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
   osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+duration)
 }
 // Schedule only the next beat, so a pause or a new round cannot leave a
@@ -49,7 +52,14 @@ function popSounds(age){
       if(delay>=-45){
         const pitch=scale[n%5]+12*Math.floor(n/5)+2*(m.chain-1)
         const hz=(m.shock?523.25:329.63)*2**(Math.min(32,pitch)/12)
-        note(hz,Math.max(0,delay)/1000,n===m.count-1 ? .19 : .105)
+        const at=Math.max(0,delay)/1000,last=n===m.count-1
+        note(hz,at,last ? .19 : .105)
+        if(last&&m.chain>=4){
+          note(hz/2,at,.28,.09)
+          if(m.chain>=5)note(hz/4,at,.34,.075)
+          if(m.chain>=7)note(hz*.75,at,.3,.06)
+          if(m.chain>=10)note(hz*.375,at,.42,.055)
+        }
       }
       n++
     }
@@ -103,7 +113,23 @@ function connect(){
     if(msg.hint!==undefined)return notice(msg.hint<0?'Kein direkter Treffer. Hebe eine Reihe an.':'Tausche das markierte Paar!')
     const changed=msg.phase!==state?.phase||msg.round!==state?.round
     received=performance.now()
+    const news=rivalryNews(state,msg,you)
+    if(changed&&msg.phase!=='finished'){
+      $('rivalNotice').hidden=true
+      $('flights').replaceChildren()
+      finalAt=0
+    }
+    if(news.length){
+      clearTimeout(rivalTimer)
+      $('rivalNotice').textContent=news.join('\n')
+      $('rivalNotice').hidden=false
+      rivalTimer=setTimeout(()=>$('rivalNotice').hidden=true,2400)
+    }
     trackLosses(msg,received)
+    if(msg.phase==='running'&&msg.duelAt!=null&&(changed||state?.duelAt==null)){
+      const tumble=!changed&&!reducedMotion.matches&&msg.players.some(p=>losses.get(p.id)===received)
+      finalAt=received+(tumble?LOSS_MS:0)
+    }
     state=msg
     if(changed||state.paused)pendingMoves=[]
     if(changed){
@@ -162,6 +188,42 @@ $('clearBots').onclick=()=>bot('clear')
 $('fast').onclick=()=>send('fast')
 const icons=sprites.slice(1).map(sprite=>sprite.toDataURL())
 const report=createReport({$,host,send,icons,titles,note})
+const signed=n=>(n>0?'+':n<0?'−':'')+Math.abs(n)+' %'
+$('balanceToggle').onclick=()=>{
+  const body=$('balanceBody')
+  body.hidden=!body.hidden
+  $('balanceToggle').setAttribute('aria-expanded',String(!body.hidden))
+}
+$('balanceReset').onclick=()=>send('handicap',{reset:true,percent:0})
+function balanceMenu(){
+  const {players,mode}=state
+  $('balance').hidden=mode!=='royale'&&!(mode==='time'&&players.length>1)
+  if($('balance').hidden)return
+  const adjusted=players.filter(p=>p.handicap)
+  const summary=adjusted.map(p=>p.name+' '+signed(p.handicap)).join(' · ')
+  $('balanceSummary').textContent=summary||'Alle normal'
+  $('balanceReset').hidden=!host
+  $('balanceReset').disabled=!adjusted.length
+  const list=$('balanceList')
+  // Preserve focus on the control while the game confirms the new value.
+  players.forEach((p,i)=>{
+    let row=list.children[i]
+    if(!row){
+      row=document.createElement('label')
+      const select=document.createElement('select')
+      for(const h of handicaps)select.add(new Option(h.name+' · '+signed(h.percent),h.percent))
+      select.disabled=!host
+      row.append(document.createElement('span'),select)
+      list.append(row)
+    }
+    const select=row.lastElementChild
+    row.firstElementChild.textContent=p.name
+    select.setAttribute('aria-label','Handicap '+p.name)
+    select.value=p.handicap
+    select.onchange=()=>send('handicap',{id:p.id,percent:+select.value})
+  })
+  while(list.childElementCount>players.length)list.lastElementChild.remove()
+}
 function botMenu(){
   const bots=state.players.filter(p=>p.cpuLevel!==undefined)
   $('cpu').hidden=!['time','royale'].includes(state.mode)||(!host&&!bots.length)
@@ -202,6 +264,7 @@ function menu(){
   const guide=$('modeGuide')
   if(guide.textContent!==modeGuides[mode])guide.textContent=modeGuides[mode]
   botMenu()
+  balanceMenu()
   for(const b of modes){
     b.hidden=session&&['training','endless'].includes(b.dataset.mode)
     b.disabled=!host
@@ -300,10 +363,15 @@ function setup(){
     return {id:p.id,c}
   })
   $('rivals').replaceChildren(...others.map(o=>o.c))
+  boards.clear()
+  boards.set(main.id,field)
+  for(const {id,c} of others)boards.set(id,c)
   $('rivals').hidden=!others.length
   $('rivals').style.setProperty('--cols',others.length<=1?1:others.length<=4?2:others.length<=9?3:4)
   $('play').className=others.length===1?'multi duel':others.length?'multi':''
   $('mode').textContent=titles[state.mode]
+  $('targetRole').textContent='Ziel'
+  $('attackerRole').textContent='Angreifer'
   $('clockLabel').textContent=state.mode==='time'?'Restzeit':'Zeit'
   $('trainingResult').hidden=!host||state.mode!=='training'
   $('hint').hidden=state.mode!=='training'
@@ -318,19 +386,35 @@ function setup(){
 }
 function updateTargets(){
   const {players}=state
-  const target=players.find(p=>p.id===main.target)
-  const attacker=players.find(p=>p.target===main.id)
+  const finale=$('play').classList.contains('finale')
+  const left=finale&&main.out?players.find(p=>!p.out):main
+  const target=players.find(p=>p.id===left.target)
+  const attacker=finale?left:players.find(p=>p.target===main.id)
   $('links').hidden=!target
   if(target){
     $('target').textContent=target.name
     $('attacker').textContent=attacker.name
   }
+  if(finale)$('mode').textContent=state.elapsed-state.duelAt>=FINAL_RAMP_MS?'Finale · Tempo ↑':'Finale'
   for(const {id,c} of others){
-    const role=id===target?.id?'target':id===attacker?.id?'attacker':''
+    const role=finale?(id===target?.id?'rival':'finalist'):id===target?.id?'target':id===attacker?.id?'attacker':''
     if(c.dataset.role!==role)c.dataset.role=role
   }
   $('fast').hidden=!host||!players.every(p=>p.out||p.cpuLevel!==undefined)
   $('fast').textContent=state.fast?'Normales Tempo':'Bot-Finale vorspulen · '+FAST_FORWARD+'×'
+}
+function enterFinale(){
+  finalAt=0
+  const live=state.players.filter(p=>!p.out)
+  if(live.length!==2)return
+  $('preview').close()
+  $('play').classList.add('finale')
+  $('play').classList.toggle('finalWatch',main.out)
+  for(const {id,c} of others)c.hidden=!live.some(p=>p.id===id)
+  $('rivals').scrollTop=0
+  updateTargets()
+  if(watching())watchHint()
+  else $('rule').textContent='Nach einer Minute steigt das Tempo im Finale alle drei Sekunden um eine zusätzliche Stufe.'
 }
 function update(){
   const prior=main
@@ -344,7 +428,7 @@ function update(){
   const seconds=mode==='time'?Math.ceil((120000-Math.max(0,elapsed))/1000):Math.floor(Math.max(0,elapsed)/1000)
   $('clock').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
   $('score').textContent=main.score.toLocaleString('de-DE')
-  $('level').textContent=main.level
+  $('level').textContent=main.level+(main.handicap?' · '+signed(main.handicap):'')
   $('chain').textContent='×'+main.best
   $('pause').textContent=paused?'Weiter':'Pause'
   $('pause').disabled=elapsed<0
@@ -354,7 +438,6 @@ function update(){
   $('banner').textContent=paused?'Pause':count
   if(count!==lastCount){note(count?392:784,0,.26);lastCount=count}
   if(main.incoming>prior.incoming){note(208);note(156,.1)}
-  if(main.danger&&(!prior.danger||Math.floor(main.danger/1000)>Math.floor(prior.danger/1000)))note(246,0,.28)
   if(main.score!==lastScore){
     if(mode==='training')$('notice').hidden=true
     if(main.shock){note(1120,.03,.17);note(1568,.11,.24)}
@@ -465,12 +548,13 @@ function padMenu(action,root){
   item.focus()
 }
 function padWatch(action){
-  if(!others.length)return
-  const i=others.findIndex(o=>o.c===document.activeElement)
-  if(action==='preview')return others[Math.max(0,i)].c.click()
+  const visible=others.filter(o=>!o.c.hidden)
+  if(!visible.length)return
+  const i=visible.findIndex(o=>o.c===document.activeElement)
+  if(action==='preview')return visible[Math.max(0,i)].c.click()
   if(action==='left'||action==='right'){
     const next=action==='left'?Math.max(0,i)-1:i+1
-    others[(next+others.length)%others.length].c.focus()
+    visible[(next+visible.length)%visible.length].c.focus()
   }
 }
 const gamepad=createGamepad({
@@ -513,8 +597,12 @@ function pollPad(now){
 let lastPreview=0
 function frame(now){
   pollPad(now)
-  const playing=state?.phase==='running'&&!state.paused&&state.elapsed>=0&&!main.out&&ws.readyState===1
-  music?.(playing&&sound&&!document.hidden&&audio.state==='running'?main:null)
+  if(finalAt&&now>=finalAt&&state.phase==='running')enterFinale()
+  const playing=state?.phase==='running'&&!state.paused&&state.elapsed>=0&&ws.readyState===1
+  const finalists=state?.phase==='running'&&state.duelAt!=null?state.players.filter(p=>!p.out):[]
+  const finale=finalists.length===2
+  const focus=main?.out?finalists[0]:main
+  music?.(playing&&focus&&sound&&!document.hidden&&audio.state==='running'?focus:null,finale)
   if(showResultsAt&&now>=showResultsAt)showResults()
   if(state?.phase==='running'||showResultsAt){
     const age=state.paused?0:Math.min(state.fast?STEP:80,Math.max(0,now-received))*(state.fast?FAST_FORWARD:1)
@@ -526,10 +614,12 @@ function frame(now){
       const p=state.players.find(p=>p.id===id)
       draw(canvas,p,clock,age,false,loss(p))
     }
-    if(others.length===1||now-lastPreview>=65){
-      for(const {id,c} of others)opponent(c,id)
+    if(state.duelAt!=null||others.length===1||now-lastPreview>=65){
+      for(const {id,c} of others)if(!c.hidden)opponent(c,id)
       lastPreview=now
     }
+    if(state.mode==='royale')drawFlights($('flights'),state.players,boards,focus?.id??main.id,age,
+      reducedMotion.matches||state.fast||!!showResultsAt)
     if($('preview').open)opponent($('preview').firstElementChild,$('preview').dataset.id)
   }
   requestAnimationFrame(frame)

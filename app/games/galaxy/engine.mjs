@@ -1,6 +1,8 @@
-import {W,H,length,waveDistance,cashPoints,ships,defaults,attacks,mount,upgradeLimit,maxNova,debuffDuration,trackingTime,upgrades,guns,throttle,openSpace,sabotageTarget,railMuzzle,railDuration,warpDuration,countdown,finaleDuration,seekerKind,seekerInterval} from '../../public/galaxy/rules.js'
+import {W,H,length,waveDistance,cashPoints,ships,defaults,attacks,mount,speedBonus,secondsRemaining,maxNova,debuffDuration,trackingTime,upgrades,guns,throttle,openSpace,sabotageTarget,railMuzzle,railDuration,warpDuration,countdown,finaleDuration,seekerKind,seekerInterval} from '../../public/galaxy/rules.js'
 import {recordRanks} from './race.mjs'
-import {surface,groundBlast,strafe,groundFire,clearLane} from './ground.mjs'
+import {plasmaPorts,laserPorts,laserLength,spreadCount,primaryRadius} from '../../public/galaxy/rules.js'
+import {available,activateUpgrade,advanceUpgrade,gainUpgrade,wreckage} from './equipment.mjs'
+import {combatPoints,surface,groundBlast,strafe,groundFire,clearLane,shotContact} from './ground.mjs'
 import {achievements,achievementPoints,rankRows,scoreAt} from '../../public/galaxy/results.js'
 
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
@@ -12,6 +14,7 @@ const round=Math.round
 export const dt=1/60
 export {throttle}
 function targetLock(game,p){
+  if(p.pending)return -1
   if(!p.lockUntil)return 0
   const left=p.lockUntil-game.time
   if(left>1e-8)return Math.ceil(left-1e-8)
@@ -29,7 +32,7 @@ export function createMatch(roster,options={},seed=Date.now()){
     id,name,ship,bot,profileColor,color:profileColor??color??i,slot:i,team:team??i%2,x:W/2,y:286,hp:ships[ship].hp,
     stage:g.stage,sector:0,distance:0,seed:(seed^Math.imul(i,0x9e3779b9))>>>0,dropSeed:seed>>>0,score:0,kills:0,bosses:0,deaths:[],best:0,life:0,
     dead:0,safe:0,attack:0,effect:-1,afflicted:0,shade:0,attacker:'',theft:null,notice:'',noticeTime:0,
-    up:[0,0,0,0,0,0],cursor:-1,weapon:ships[ship].gun,nova:1,rocketReload:0,
+    up:[0,0,0,0,0],cursor:-1,weapon:ships[ship].gun,nova:1,rocketReload:0,
     bank:0,cd:0,special:0,keys:{},actions:{},think:0,brain:(seed+i*7919)>>>0,
     cruise:1,approach:0,startIn:0,scroll:0,wave:0,mid:false,boss:0,slow:0,enemies:[],bullets:[],shots:[],items:[],
     ground:[],fx:[],trail:[],uid:0,groundKills:0,loot:0,sabotagesTaken:0,novaBest:0,
@@ -200,24 +203,32 @@ function bolt(p,x,y,angle,speed,homing=false){
   p.bullets.push({id:++p.uid,x,y,vx:Math.sin(angle)*speed,vy:Math.cos(angle)*speed,homing,t:0})
 }
 function attack(g,p,id){
-  if(p.attack<100||id==null)return
+  const remaining=secondsRemaining(g,g.time)
+  if(p.attack<100||id==null||p.outgoing||remaining<=1)return
   const q=rivals(g,p).find(a=>a.id===id)
   if(!q){
     if(p.bot<0)note(p,'Ziel nicht verfügbar')
     return
   }
   // Claim the target before the next pilot acts, even within the same tick.
-  // The target's rank at impact fixes the deadline for all attackers.
-  q.lockUntil=g.time+10+20*q.rankFraction
+  // A flight takes one second. Only short strikes may land in the final five.
+  const roll=random(p)
+  const kind=remaining<=6?[4,6][Math.floor(roll*2)]:Math.floor(roll*attacks.length)
+  const ahead=q.distance>p.distance||(q.distance===p.distance&&q.slot>p.slot)
   q.sabotagesTaken++
+  q.pending={id:q.sabotagesTaken,slot:p.slot,from:p.name??'Pilot',ahead:!ahead,t:0,kind}
+  p.outgoing={slot:q.slot,ahead,t:0,x:p.x,y:p.y}
   p.attack=0
   if(g.mode==='sabotage')p.score+=300
-  const type=Math.floor(random(p)*attacks.length)
-  const label=attacks[type]
-  // Keep the receiver's alarm independent of pickups and other notices.
-  q.alert={id:q.sabotagesTaken,kind:type,from:p.name??'Pilot',t:0}
-  note(p,label+' → '+q.name)
-  note(q,p.name+' · '+label,true)
+  note(p,attacks[kind]+' → '+q.name)
+}
+function impact(g,q){
+  const {slot,kind:type,from,id}=q.pending
+  const p=g.players[slot]
+  q.pending=p.outgoing=undefined
+  q.lockUntil=g.time+10+20*q.rankFraction
+  q.alert={id,kind:type,from,t:0}
+  note(q,from+' · '+attacks[type],true)
   if(type===2){
     const start=q.enemies.length
     for(let i=-2;i<=2;i++)enemy(q,232+i*64,-10,'dart',0,66,2).reinforcement=true
@@ -227,15 +238,17 @@ function attack(g,p,id){
     if(choices.length){
       const i=choices[Math.floor(random(p)*choices.length)]
       q.theft={text:(i===1?guns[q.weapon]:upgrades[i])+' -1',left:2}
-      q.up[i]--;p.up[i]=Math.min(upgradeLimit(i),p.up[i]+1)
+      q.up[i]--;gainUpgrade(p,i)
     }else{
       q.theft={text:q.cursor<0?'Keine Beute':'Kapsel verloren',left:2}
-      q.cursor=-1;p.cursor=(p.cursor+1)%6
+      q.cursor=-1;q.hint=null;advanceUpgrade(p)
     }
   }else if(type===6)bolt(q,232,0,0,125,true)
   else {
     q.effect=type;q.afflicted=debuffDuration[type];q.attacker=p.name
     q.debuffUntil=g.time+q.afflicted
+    if(type===9)q.scrapTimer=0
+    if(type===10)q.ignition=0
     if(type===5){
       // Rotate the mask for each hit without consuming the gameplay RNG.
       q.shadeAngle=(q.shadeAngle??(g.time+q.slot*1.7))+2.4
@@ -243,29 +256,39 @@ function attack(g,p,id){
     }
   }
 }
-function upgrade(p){
-  const i=p.cursor
-  if(i<0)return
-  if((i===1||i===4)&&p.up[i]>=upgradeLimit(i)){
-    if(p.bot<0)note(p,(i===1?guns[p.weapon]:upgrades[i])+' bereits voll ausgebaut')
-    return
-  }
-  p.cursor=-1
-  if(i===5)p.nova=Math.min(maxNova,p.nova+1)
-  p.up[i]=Math.min(upgradeLimit(i),p.up[i]+1)
-  effect(p,p,'up')
-}
-function fire(p){
+// A separate timer keeps the rear guns and drones on their normal cadence.
+function firePrimary(p){
   const {x,y,weapon:k,up}=p
-  const power=1+up[1]*.35
-  p.cd=[.11,.16,.17][k]
+  const tier=up[1],power=1+tier*.35
+  p.lastVolley=p.life
+  // Split the original volley damage across the new barrels. Capture the
+  // upgrade at launch so theft cannot alter a projectile already in flight.
+  function primary(offset,height,vx,vy,damage){
+    const b=shot(p,x+offset,y-height,vx,vy,k,damage)
+    b.tier=tier
+    b.radius=primaryRadius[k][tier]
+  }
+  if(k===2){
+    const half=(spreadCount[tier]-1)/2
+    const center=[1.75,2,2.4,2.7,3][tier]
+    const side=(3.75*power-center)/(2*half)
+    const step=Math.atan2(100,292)/(tier?2:1)
+    for(let i=-half;i<=half;i++){
+      const angle=i*step
+      primary(0,0,310*Math.sin(angle),-310*Math.cos(angle),i?side:center)
+    }
+  }else{
+    const laser=k===1,ports=(laser?laserPorts:plasmaPorts)[tier]
+    const damage=power*(laser?2.7:2)/ports.length
+    for(const offset of ports)primary(offset,laser?8:9,0,laser?-450:-328,damage)
+  }
+  if(p.effect===10)p.ignition=[.11,.16,.17][k]*(.65+random(p)*2.1)
+}
+function fireAuxiliary(p){
+  const {x,y,up}=p
   for(const d of [-1,1]){
-    if(k===0)shot(p,x+6*d,y-9,0,-328,k,power)
-    if(k===1)shot(p,x+4*d,y-8,0,-450,k,power*1.35)
-    if(k===2)shot(p,x,y,d*100,-292,k,power)
     if(up[2])shot(p,x,y,d*48,254,0,up[2]*.6)
   }
-  if(k===2)shot(p,x,y,0,-310,k,power*1.75)
   for(let i=0;i<up[3];i++){
     const a=p.trail[(i+1)*9]||p
     shot(p,a.x,a.y,0,-300,0,.8)
@@ -295,9 +318,16 @@ function controls(g,p,stepTime){
   p.trail.unshift({x:p.x,y:p.y})
   if(p.trail.length>30)p.trail.pop()
   if(a.sabotage)attack(g,p,a.target)
-  if(a.upgrade)upgrade(p)
+  if(a.upgrade)activateUpgrade(p)
+  p.speedBonus=speedBonus(g.mode,flightSpeed(p))
   if(p.effect===1)return
-  if((k.fire||a.fire)&&p.cd<=0)fire(p)
+  if(k.fire||a.fire){
+    if((p.effect===10?p.ignition:p.cd)<=0)firePrimary(p)
+    if(p.cd<=0){
+      p.cd=[.11,.16,.17][p.weapon]
+      fireAuxiliary(p)
+    }
+  }
   if(a.special&&p.special<=0){
     p.special=4.5
     const launch={type:'special',id:++p.uid,t:0,x:p.x,y:p.y,ship:p.ship}
@@ -305,6 +335,7 @@ function controls(g,p,stepTime){
     if(p.ship===1){
       p.y=Math.max(22,p.y-80)
       launch.endY=p.y
+      p.speedBonus=speedBonus(g.mode,flightSpeed(p))
       for(let i=-1;i<=1;i++)shot(p,p.x+10*i,p.y,0,-420,1,6,true)
     }else for(let i=-4;i<=4;i++)shot(p,p.x,p.y,i*70,-222,p.ship===0?3:2,p.ship===0?3:6,true)
   }
@@ -343,17 +374,11 @@ function damage(g,p,n,cause){
   p.velocityX=p.velocityY=0
   p.cause=cause
   p.deaths.push(round(p.distance))
-  p.cursor=-1
-  p.nova=Math.floor(p.nova/2)
-  let lose=Math.ceil(p.up.reduce((a,b)=>a+b,0)/2)
-  while(lose>0){
-    const i=p.up.indexOf(Math.max(...p.up))
-    p.up[i]--;lose--
-  }
+  wreckage(p,g.difficulty)
   effect(p,p,'boom',38)
 }
 function award(p,o,title,points){
-  p.score+=points
+  points=combatPoints(p,points)
   p.fx.push({type:'arcade',id:++p.uid,x:o.x,y:o.y,t:0,title,points})
 }
 function miss(p,e){
@@ -364,7 +389,15 @@ function miss(p,e){
 function destroy(p,e,time){
   effect(p,e,'boom',e.w*1.3)
   p.kills++
-  p.score+=e.max*10+50
+  combatPoints(p,e.max*10+50)
+  if(e.bonus==='bonus')award(p,e,'BONUSZIEL',150)
+  if(e.bonus==='weapon'){
+    const slot=weaponSlot(p)
+    if(slot!==undefined){
+      gainUpgrade(p,slot)
+      p.hint={slot,weapon:true,t:0}
+    }else award(p,e,'BONUSZIEL',150)
+  }
   if(!terrain.includes(e.type)&&!e.cleanup){
     const times=p.recentKills
     while(times.length&&time-times[0]>3+1e-8)times.shift()
@@ -375,8 +408,7 @@ function destroy(p,e,time){
     }
   }
   if(e.formation&&--e.formation.remaining===0){
-    const {points}=e.formation
-    p.score+=points
+    const points=combatPoints(p,e.formation.points)
     p.fx.push({type:'formation',id:++p.uid,x:e.x,y:e.y,t:0,points})
     p.streak++
     if(p.streak===3)award(p,e,'3 IN FOLGE',500)
@@ -384,7 +416,7 @@ function destroy(p,e,time){
   }
   if(e.type==='core'||e.type==='guard'){
     p.bosses++
-    p.score+=1000*p.boss
+    combatPoints(p,1000*p.boss)
     if(e.initialHits===p.hitsTaken)award(p,e,'PERFECT',1000)
     p.finale=e.type==='core'
     p.slow=p.finale?finaleDuration:.84
@@ -547,11 +579,12 @@ function projectiles(p,t,time){
       if(target)b.vx=clamp((target.x-b.x)*7,-235,235)
     }
     b.x+=b.vx*t;b.y+=b.vy*t
+    if(b.kind===1&&b.tier>0)b.beam=Math.min(laserLength[b.tier],-b.vy*b.t)
     if(b.kind===5&&(b.x<1||b.x>W-1))b.vx*=-1
     if(b.kind===7&&b.t>.42)b.used=true
     for(const e of p.enemies){
       if(b.kind===seekerKind&&e!==b.target&&e.type!=='wall')continue
-      if(b.used||e.hp<=0||!activeTarget(e)||b.hit?.includes(e.id)||!collision(b,e,2))continue
+      if(b.used||e.hp<=0||!activeTarget(e)||b.hit?.includes(e.id)||!shotContact(b,e,2))continue
       if(!e.flash)effect(p,b,'impact',b.special||b.kind===seekerKind?11:e.type==='wall'?9:5)
       e.flash=.07
       if(e.type!=='wall'){
@@ -574,7 +607,7 @@ function projectiles(p,t,time){
     // Piercing fire and splash damage can hit several targets on multiple ticks.
     if(b.onTarget&&!alreadyHit)p.shotsHit++
   }
-  p.shots=p.shots.filter(b=>!b.used&&b.y>-20&&b.y<380&&b.x>-8&&b.x<W+8)
+  p.shots=p.shots.filter(b=>!b.used&&b.y+(b.beam||0)>-20&&b.y<380&&b.x>-8&&b.x<W+8)
 }
 const terrain=['rock','wall','mine']
 function railDistance(e,p){
@@ -605,7 +638,7 @@ function advanceEnemies(g,p,t,scroll){
       if(!activeTarget(e))continue
     }else if(!big&&!pod)e.bank=(e.bank||0)*.8+clamp((e.x-previousX)/(50*t),-1,1)*.8
     const obstacle=terrain.includes(e.type)
-    if(collision(p,e,6)){
+    if(!e.bonus&&collision(p,e,6)){
       damage(g,p,obstacle?999:24,obstacle?e.type:'collision')
       if(!big&&!pod&&!obstacle){miss(p,e);e.hp=0}
     }
@@ -656,10 +689,12 @@ function advanceEnemies(g,p,t,scroll){
   })
   for(const b of p.bullets){
     b.t+=t
+    if(b.type===2)b.vx=b.drift+54*Math.sin(b.t*5+b.id)
     if(b.homing&&b.t<trackingTime)b.vx=clamp((p.x-b.x)*4,-145,145)
     b.x+=b.vx*t;b.y+=b.vy*t
-    if(near(p,b)<(b.homing?12:8)){
-      damage(g,p,b.homing?35:[10,14,18,14][level])
+    if(near(p,b)<(b.type===2?11:b.homing?12:8)){
+      if(b.type===2){damage(g,p,12,'Schrottregen');effect(p,b,'boom',9)}
+      else damage(g,p,b.homing?35:[10,14,18,14][level])
       b.used=true
     }
   }
@@ -683,6 +718,15 @@ function teleport(g,p){
 }
 function collect(g,p,scroll,t){
   for(const item of p.items){
+    if(item.type==='salvage'){
+      if(p.dead)continue
+      item.left-=dt
+      if(item.left<1e-8){
+        effect(p,item,'boom',12)
+        item.y=400
+      }else if(near(p,item)<=24&&gainUpgrade(p,item.slot,true))item.y=400
+      continue
+    }
     item.y+=scroll+(item.anchored?0:34*t)
     if(p.effect===7){
       const d=near(p,item)
@@ -696,15 +740,16 @@ function collect(g,p,scroll,t){
     if(near(p,item)>24||p.dead)continue
     p.loot++
     item.y=400
-    if(item.type==='nova')p.nova=Math.min(maxNova,p.nova+1)
+    if(item.type==='nova')gainUpgrade(p,5)
     else if(item.type==='cash')p.score+=cashPoints
     else if(item.type==='teleport')teleport(g,p)
     else{
-      p.score+=100
-      const boost=(g.catchup&1)&&g.leader>metric(g,p)
-      if(item.type==='cell')p.cursor=(p.cursor+1)%6
+      // Test the lead after the base pickup, before any catch-up reward.
+      const boost=(g.catchup&1)&&g.leader>metric(g,p)+(g.mode==='survival'?0:100)
       if(item.type==='repair'||boost)p.hp=Math.min(ships[p.ship].hp,p.hp+30)
-      if(boost){p.nova=Math.min(maxNova,p.nova+1);p.score+=250}
+      if(boost){gainUpgrade(p,5);p.score+=250}
+      if(item.type==='cell')advanceUpgrade(p,true)
+      else p.score+=100
     }
     effect(p,p,'up',12,item.type)
   }
@@ -716,7 +761,11 @@ function brain(g,p){
   p.think=[.56,.29,.12][d]
   p.brain=(Math.imul(1664525,p.brain)+1013904223)>>>0
   const r=p.brain/4294967296
-  const loot=p.items.filter(i=>i.y>80&&i.y<310&&d>0&&near(p,i)<170&&(i.type!=='nova'||p.nova<maxNova))
+  const loot=p.items.filter(i=>{
+    if(near(p,i)>=170)return false
+    if(i.type==='salvage')return available(p,i.slot)
+    return i.y>80&&i.y<310&&d>0&&(i.type!=='nova'||p.nova<maxNova)
+  })
   const goal=loot.find(i=>i.type===(g.mode==='survival'?'teleport':'cash'))||loot[0]||
     p.enemies.filter(e=>activeTarget(e)&&e.y<p.y&&e.y>0&&e.type!=='wall').sort((a,b)=>near(p,a)-near(p,b))[0]||
     p.ground.find(a=>a.hp>0&&a.y>0&&a.y<p.y-20)
@@ -756,20 +805,48 @@ function brain(g,p){
     p.brain=(Math.imul(1664525,p.brain)+1013904223)>>>0
     target=sabotageTarget(targets,p.brain/4294967296)
   }
-  const canUpgrade=p.cursor===5||p.cursor>=0&&p.up[p.cursor]<upgradeLimit(p.cursor)
+  const canUpgrade=available(p,p.cursor)
   p.actions={upgrade:canUpgrade&&(r>.44||p.cursor===5),special:r<.24+d*.21,
     nova:danger>=4-d&&r<.6,sabotage:r<.27+d*.27,target:target?.id}
 }
+const weaponSlot=p=>[1,2,3,4,5].find(i=>available(p,i))
+function bonusTargets(g,p){
+  // Gold targets are shared opportunities. Green targets require sustained
+  // time behind the lead and only improve the shooter's own weapons.
+  const left=secondsRemaining(g,g.time)
+  if(left<=15&&left>3){
+    const pass=left>9?1:2
+    if(p.bonusPass!==pass){
+      p.bonusPass=pass
+      const drone=enemy(p,pass===1?98:W-98,-11,'dart',pass===1?61:-61,58,2)
+      drone.bonus='bonus';drone.cd=Infinity
+    }
+  }
+  if(!(g.catchup&1)||p.rank===1||weaponSlot(p)===undefined){
+    p.chase=0
+    return
+  }
+  if(left<=3)return
+  p.chase=(p.chase||0)+dt/(20-8*p.rankFraction)
+  if(p.chase<1-1e-8)return
+  p.chase=0
+  const drone=enemy(p,p.x>W/2?W-106:106,-12,'wing',0,48,3)
+  drone.bonus='weapon';drone.cd=Infinity
+}
 function step(g,p){
+  if(p.hint&&(p.hint.t+=dt)>=1.25)p.hint=undefined
   if(p.alert&&(p.alert.t+=dt)>=1.65)p.alert=undefined
   for(const f of p.fx)f.t+=dt
-  p.fx=p.fx.filter(f=>f.t<(f.hull==='core'?finaleDuration:f.type==='formation'||f.type==='arcade'?1.5:f.type==='impact'?.15:f.pickup==='teleport'?warpDuration:.55))
+  p.fx=p.fx.filter(f=>f.t<(f.hull==='core'?finaleDuration:f.type==='formation'||f.type==='arcade'||f.type==='maximum'?1.5:f.type==='impact'?.15:f.pickup==='teleport'?warpDuration:.55))
   if(p.pass&&(p.pass.t+=dt)>=1.65)p.pass=undefined
   if(p.theft&&(p.theft.left-=dt)<=0)p.theft=null
   // Count match seconds even during respawn, independent of pilot order.
   if(p.effect>=0){
     p.afflicted=p.debuffUntil-g.time
-    if(p.afflicted<1e-8){p.afflicted=0;p.effect=-1}
+    if(p.afflicted<1e-8){
+      if(p.effect===9)p.bullets=p.bullets.filter(b=>b.type!==2)
+      p.afflicted=0;p.effect=-1
+    }
   }
   const shade=p.effect===5?Math.min(1,p.afflicted/.45):0
   p.shade=clamp(shade,p.shade-dt/.45,p.shade+dt/.32)
@@ -786,7 +863,7 @@ function step(g,p){
       p.respawnWindow=2/dt
       p.lastHit=null
       p.think=p.steerX=p.steerY=0
-      p.bullets=[]
+      p.bullets=[];p.lastVolley=undefined
     }
     return
   }
@@ -798,15 +875,23 @@ function step(g,p){
   const cinematic=p.finale&&p.slow>0
   const t=cinematic?dt*(.09+.91*(1-p.slow/finaleDuration)**3):p.slow?dt*.25:dt
   p.cd=Math.max(0,p.cd-(cinematic?t:dt))
+  if(p.effect===10)p.ignition-=cinematic?t:dt
+  if(p.effect===9&&(p.scrapTimer-=dt)<=0){
+    // Mix wide passes with lanes near the pilot. Scrap never tracks after launch.
+    const x=random(p)<.5?clamp(p.x+random(p)*120-60,18,W-18):18+random(p)*(W-36)
+    const drift=(random(p)-.5)*104
+    p.bullets.push({id:++p.uid,type:2,x,y:-6,vx:drift,drift,vy:104+random(p)*80,t:0})
+    p.scrapTimer=.22+random(p)*.22
+  }
   // Count active flight only, starting on the first vulnerable tick.
   const exposed=p.respawnWindow>0&&!p.safe
   if(p.bot>=0)brain(g,p)
   const bonus=.05*p.rankFraction
   p.attack=Math.min(100,p.attack+dt*(g.mode==='sabotage'?12:6)*(1+bonus))
-  controls(g,p,cinematic?t:dt)
   // Ease a shared scroll factor so terrain, waves, pickups and distance stay in sync.
   if(p.boss)p.cruise=Math.max(0,p.cruise-dt/1.35)
   else if(!p.slow)p.cruise=Math.min(1,p.cruise+dt/1.55)
+  controls(g,p,cinematic?t:dt)
   const scroll=flightSpeed(p)*55*dt
   p.distance+=scroll;p.scroll+=scroll
   if(g.mode==='boss'&&!p.boss&&!p.slow){
@@ -833,6 +918,7 @@ function step(g,p){
     surface(p)
     return
   }
+  bonusTargets(g,p)
   if(g.mode!=='boss'&&!p.boss&&p.wave<length/waveDistance&&p.scroll>=p.wave*waveDistance)wave(p,p.wave++)
   surface(p,t)
   launchSeekers(p)
@@ -863,6 +949,13 @@ export function tick(g){
     pilot.rankFraction=(row.rank-1)/span
     if(pilot.lockUntil&&!row.lock)pilot.lockUntil=0
   }
+  // Resolve flights before input so both pilots see the same 60-tick warning.
+  for(const q of g.players)if(q.pending){
+    const flight=q.pending
+    flight.t+=dt
+    g.players[flight.slot].outgoing.t=flight.t
+    if(flight.t>=1-1e-8)impact(g,q)
+  }
   for(const p of g.players)step(g,p)
   recordRanks(g,standings(g))
   // Resolve the first kill only after every pilot has played this tick.
@@ -871,7 +964,7 @@ export function tick(g){
     g.firstKill=pilots.length===1?pilots[0].slot:null
     g.firstKillTime=g.time
   }
-  if(g.mode!=='endless'&&g.time>=g.minutes*60)g.finished=true
+  if(secondsRemaining(g,g.time)<=0){g.time=g.minutes*60;g.finished=true}
 }
 const metrics={
   first:(p,g)=>Number(g.firstKill===p.slot),

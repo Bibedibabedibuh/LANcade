@@ -16,9 +16,63 @@
 #invitePlayers :is(canvas,img){width:34px;height:34px;flex:none;object-fit:cover}
 #invitePlayers button{padding:9px;color:var(--lc-mint)}
 #invitePlayers button:disabled{opacity:.6}
-#externalSettings{margin-top:10px}
-#externalSettings summary{cursor:pointer;font-size:15px;color:var(--lc-mint)}
-#externalForm :is(button,input){width:100%;min-height:40px;margin-bottom:8px;font-size:15px}
+#externalSettings{margin:0 0 16px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:#141e34}
+#externalSettings summary{cursor:pointer;color:var(--lc-mint);font-weight:600}
+#currentMode{color:var(--ink)}
+#externalForm{margin-top:12px}
+#externalForm :is(button,input){min-height:40px;font-size:15px}
+#externalForm p,#externalForm small{font-size:14px;line-height:1.35;color:#bfcae3;margin:8px 0}
+#modeOptions{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:#090e1f;border-radius:12px;padding:4px;margin-top:8px}
+#modeOptions button{border-radius:9px;padding:4px;color:#cdd9f6}
+#modeOptions button:hover{background:#242f4d}
+#modeOptions [aria-pressed=true]{background:var(--accent);color:#082336}
+#ipSettings label{display:block;font-weight:600;margin:12px 0 6px}
+.ipLine,.modeApply{display:flex;align-items:center;gap:12px}
+.ipLine{align-items:flex-end}
+#ipSettings .ipLine label{margin:8px 0 0;min-width:0}
+.ipLine input{width:100%;margin-top:5px;height:40px}
+.ipLine label:first-child{width:min(330px,100%)}
+#httpsPort{max-width:118px}
+#ipSettings .proxyChoice{display:flex;align-items:flex-start;gap:8px;line-height:1.35;font-size:14px}
+.proxyChoice input{flex:none;width:17px;height:17px;margin:1px 0}
+.proxyChoice a,#copyTest{color:var(--accent)}
+#portGuide,#proxyState,#accessCheck,#hostingNotice{border-radius:11px;padding:12px 14px;background:#102839;color:#d4ede9;font-size:14px;line-height:1.4;margin-bottom:12px}
+#portGuide{display:grid;gap:3px}
+#portTarget{font-size:16px;overflow-wrap:anywhere;color:var(--accent)}
+#accessCheck{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#accessCheck>div{flex:1;min-width:min(100%,210px)}
+#testCode{width:160px;background:white;border-radius:10px}
+#hostingNotice{margin-top:-6px;color:var(--accent);text-align:left}
+#hostingNotice:hover{background:#1b3948}
+.ipLine button,.modeApply button{flex:none;width:auto;padding:8px 14px}
+.modeApply{justify-content:space-between;margin-top:10px}
+#externalForm #ipResult{color:var(--accent)}
+#externalForm #modeWarning{color:#ffdc94}
+#hosting{white-space:nowrap}
+#wifiActions{flex-wrap:wrap}
+#onlinePlayers b{min-width:0;overflow-wrap:anywhere}
+#onlinePlayers small{text-align:right}
+#onlinePlayers .ping,#gamePing,#rosterButton .ping{white-space:nowrap;color:var(--accent);font:700 13px var(--lc-body);font-variant-numeric:tabular-nums}
+#onlinePlayers .ping{min-width:50px;text-align:right}
+#rosterButton .ping{padding:1px 5px}
+#gamePing{padding-inline:8px}
+@container party (max-width:660px){
+  #gamePing{padding-inline:5px;font-size:12px}
+  #playing{min-width:0}
+  #wifiActions #hosting svg{display:none}
+  #wifiActions button{flex-basis:auto}
+  #rosterButton .ping{font-size:11px}
+}
+@container party (max-width:480px){
+  #gamePing:has(~#audience:not([hidden])),#rosterButton[data-busy]:not([data-busy=""]) .ping{display:none}
+  #gamePing~#share{font-size:0;gap:0}
+}
+@media(max-width:540px){
+  .ipLine,.modeApply{align-items:stretch;flex-direction:column;gap:5px}
+  .ipLine input{max-width:none}
+  #externalSettings{padding:10px}
+  #modeOptions button{font-size:13px}
+}
 #invite #bigQr{width:min(100%,235px);margin:12px auto 0}
 #invite #inviteStartWifi{margin-top:14px}
 #inviteFeedback{position:sticky;bottom:0;color:var(--lc-mint);background:#131b30;border-radius:10px}

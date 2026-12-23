@@ -1,4 +1,4 @@
-import {W,H,clamp,weapons,NAPALM} from './rules.js'
+import {W,H,clamp,weapons,NAPALM,tiers,rarity} from './rules.js'
 
 const normal=960,closest=520
 function tankFrame(players,p){
@@ -68,13 +68,25 @@ export function camera(canvas){
     for(const q of g.players)if(!q.dead&&!q.dnf){
       const x=q.x*sx,y=q.y*sy
       c.fillStyle=q.color;c.fillRect(x-6,y-9,12,10)
+      if(q.slot===g.wanted){
+        c.strokeStyle='#ffcf56';c.lineWidth=4;c.strokeRect(x-14,y-18,28,28)
+      }
       if(q===p){c.beginPath();c.arc(x,y-5,11,0,Math.PI*2);c.strokeStyle='#fff';c.stroke()}
     }
     for(const z of g.zones){
       const w=weapons[z.w]
-      c.fillStyle=w.color;c.fillRect((z.x-w.zone)*sx,z.y*sy-3,2*w.zone*sx,6)
+      c.fillStyle=w.color;c.fillRect((z.x-(z.left??w.zone))*sx,z.y*sy-3,((z.left??w.zone)+(z.right??w.zone))*sx,6)
     }
-    for(const a of g.packs){c.fillStyle='#ffc452';c.fillRect(a.x*sx-5,a.y*sy-5,10,10)}
+    for(const a of g.packs){
+      c.fillStyle=tiers[rarity(a.w)].color
+      c.fillRect(a.x*sx-5,a.y*sy-5,10,10)
+      if(a.contested){
+        const x=a.x*sx
+        c.strokeStyle=c.fillStyle;c.lineWidth=3
+        c.beginPath();c.moveTo(x,4);c.lineTo(x,canvas.height-4);c.stroke()
+        c.beginPath();c.arc(x,Math.max(14,a.y*sy),11,0,Math.PI*2);c.stroke()
+      }
+    }
     for(const b of g.shots){c.fillStyle=b.owner===p.slot?'white':'#ff9676';c.fillRect(b.x*sx-3,Math.max(3,b.y*sy)-3,6,6)}
   }
   return {view,pan,home,respawn,fit,tanks,zoom,scroll,update}

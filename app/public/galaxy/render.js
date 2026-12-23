@@ -1,4 +1,5 @@
-import {W,H,levels,vanguard,ships,pilotColor,upgrades,guns,attacks,upgradeLimit,weaponLevels,maxNova,debuffDuration,trackingTime,throttle,cashPoints,waveDistance,railMuzzle,openSpace,levelNumber,countdown,seekerKind,seekerInterval} from './rules.js'
+import {W,H,levels,vanguard,ships,pilotColor,upgrades,guns,attacks,upgradeValue,speedBonus,speedPercent,secondsRemaining,upgradeLimit,weaponLevels,maxNova,debuffDuration,trackingTime,throttle,cashPoints,waveDistance,railMuzzle,openSpace,levelNumber,countdown,seekerKind,seekerInterval} from './rules.js'
+import {installed,upgradeHint,salvageLabel,attackFlight,scrap} from './feedback.js'
 import {sprite,glow,shadow,explosion,hullDamage,ellipse,breakup} from './art.js'
 import {environment} from './environment.js'
 import {structures} from './sites.js'
@@ -6,6 +7,7 @@ import {pickup,pickupColor} from './pickups.js'
 import {jets,lateralJets} from './hulls.js'
 import {controls,exhaust,wake,fittings} from './flight.js'
 import {launch,specialRound,seekerLock,seekerRound,lockColor} from './special.js'
+import {primaryRound,gunPods,maximumBanner} from './primary.js'
 import {bossFrames} from './bosses.js'
 import {detonation} from './finale.js'
 import {label,hudBox} from './pixels.js'
@@ -274,7 +276,14 @@ function ui(c,state,p,target,keys){
   box(c,W+6,0,170,.5,'#737d90')
   box(c,W+6,24,170,1,'#555967')
   label(c,levels[w.stage][0].toUpperCase(),x,16,aqua,10)
-  label(c,clock(t),631,17,amber,13,'right')
+  const leftTime=secondsRemaining(s,time)
+  if(leftTime<=30){
+    const pulse=(leftTime%1)**3
+    const accent=leftTime<=5?'#ff7464':amber
+    box(c,581,1,58,23,leftTime<=5?'#601b2b':'#422532')
+    box(c,581,22,58*(leftTime%1),2,accent)
+    label(c,clock(Math.ceil(leftTime)),610,18,pulse>.66?ink:accent,14+pulse*(leftTime<=5?4:2),'center')
+  }else label(c,clock(t),631,17,amber,13,'right')
   label(c,String(p.score).padStart(8,'0'),x,47,'#923c1e',20)
   const gold=c.createLinearGradient(0,29*c.canvas.height/H,0,45*c.canvas.height/H)
   gold.addColorStop(0,'#ffec9e')
@@ -314,7 +323,7 @@ function ui(c,state,p,target,keys){
     label(c,'TODE '+p.deaths,630,122,amber,9,'right')
     box(c,x,128,156,1,'#27354a')
   }else{
-    label(c,'SABOTAGE',x,120,w.attack===100?amber:frost)
+    label(c,leftTime<=1?'GESPERRT':leftTime<=6?'KURZANGRIFF':'SABOTAGE',x,120,w.attack===100?amber:frost)
     label(c,Math.floor(w.attack)+'%',630,120,ink,10,'right')
     gauge(c,x,125,156,4,w.attack/100,amber)
   }
@@ -347,7 +356,8 @@ function ui(c,state,p,target,keys){
   const widths=[63,96,56,70,102,69]
   upgrades.forEach((name,i)=>{
     const on=w.cursor===i,width=widths[i]-2,base=i===1?1:0
-    const level=w.up[i]+base,total=upgradeLimit(i)+base
+    const level=upgradeValue(w,i)+base,total=upgradeLimit(i)+base
+    if(w.hint?.slot===i&&!p.dead)upgradeHint(c,w,left+width/2)
     const color=on?'#102136':level===total?'#64e5ac':level?aqua:frost
     box(c,left,341,width,17,on?amber:'#081422ed')
     box(c,left,341,width,.5,on?'#fff5b9':'#54647b')
@@ -357,6 +367,7 @@ function ui(c,state,p,target,keys){
     for(let j=0;j<total;j++)box(c,left+4+j*step,354,step-2,2,j<level?color:on?'#bc7931':'#34465a')
     left+=widths[i]
   })
+  if(w.hint?.points)upgradeHint(c,w,W/2)
 }
 // Between game snapshots only the standings need to be repainted for a slide.
 export function drawRanks(c,state,target,keys,cells=rankLayout(state,keys)){
@@ -738,6 +749,18 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
       bossLights(c,w.stage,x,y,time,hp/max,poses[i])
       if(hp/max<=.8)hullDamage(c,x,y,w.stage,poses[i],hp/max,time)
     }
+    if(e[11]==='bonus'||e[11]==='weapon'){
+      const weapon=e[11]==='weapon',color=weapon?'#70ffc3':amber
+      glow(c,x,y,23,color+'73')
+      for(const d of [-1,1]){
+        box(c,x+d*14,y-7,2,14,color)
+        for(const j of [-1,1])box(c,x+d*12-1,y+j*7,4,2,color)
+      }
+      const text=weapon?'WAFFE +1':'BONUS'
+      const top=y<65?y+13:y-22
+      box(c,x-25,top,50,12,'#071323dc')
+      label(c,text,x,top+9,color,9,'center')
+    }
     if(type==='mine')glow(c,x,y,7+Math.sin(time*9+id)*4,'#ff7b32df')
     if(type==='guard'||type==='core'||type==='pod')bossVolley(c,e,w.stage)
     else fittings(c,e,poses[i],time)
@@ -749,7 +772,8 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
   }
   if(final)detonation(c,final)
   for(const item of w.items){
-    if(w.effect===7){
+    if(item.type==='salvage')salvageLabel(hud,item,w)
+    else if(w.effect===7){
       const gap=Math.hypot(item.x-p.x,item.y-p.y)
       if(gap<118){
         const phase=(time*2.7)%1
@@ -764,8 +788,10 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
   for(const f of w.fx)if(f.type==='special')launch(c,f,p,w.stage)
   rocketTrails(c,w,time)
   let clusters,locks
-  for(const [,kind,x,y,heading,tx,ty,tw,th] of w.shots){
+  for(const shot of w.shots){
+    const [,kind,x,y,heading]=shot
     if(kind===seekerKind){
+      const [,,,,,tx,ty,tw,th]=shot
       locks??=new Set()
       const key=ty*1024+tx
       if(tx!==undefined&&!locks.has(key)){
@@ -773,7 +799,8 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
         seekerLock(c,tx,ty,tw,th,time)
       }
       seekerRound(c,x,y,heading,time)
-    }else if(heading===undefined)ordnance(c,kind,x,y,time)
+    }else if(shot.length===6)primaryRound(c,kind,x,y,heading,shot[5],time)
+    else if(heading===undefined)ordnance(c,kind,x,y,time)
     else if(kind===3){
       clusters??=new Map()
       const key=y*1024+x,group=clusters.get(key)
@@ -790,13 +817,18 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
     if(w.safe&&Math.sin(time*37)>0)c.globalAlpha=.55
     sprite(c,'player',x,y,p.ship,1,bank,pilotColor(p),w.stage)
     controls(c,x,y,bank,p.ship,time,w.slow)
+    if(w.up[1]===weaponLevels-1)gunPods(c,x,y,bank,w.weapon,time,w.muzzle)
     c.globalAlpha=1
+    for(const f of w.fx)if(f.type==='installed')installed(c,p,w,f)
     for(const [,kind,u,v] of w.shots){
       if(kind!==w.weapon||v>y-7||v<y-25||Math.abs(u-x)>13)continue
-      glow(c,u,v,6,kind===1?'#81d6ffda':'#ffce87d6')
+      glow(c,u,v,w.up[1]===weaponLevels-1?9:6,kind===1?'#81d6ffda':'#ffce87d6')
     }
   }
-  for(const [,homing,x,y] of w.bullets){
+  if(w.pending)attackFlight(c,p,rows,w.pending,false,dx)
+  if(w.outgoing)attackFlight(c,p,rows,w.outgoing,true,dx)
+  for(const [id,homing,x,y] of w.bullets){
+    if(homing===2){scrap(c,id,x,y,time);continue}
     if(homing){
       box(c,x-2,y-9,5,8,'#281c2e')
       box(c,x-1,y-11,3,6,'#ff722a')
@@ -812,7 +844,7 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
       if(f.t<.15)glow(c,f.x,f.y-7,18*(1-f.t/.15),lockColor)
       continue
     }
-    if(f===final||f.type==='ground'||f.type==='special'||f.type==='formation'||f.type==='arcade')continue
+    if(f.type==='installed'||f===final||f.type==='ground'||f.type==='special'||f.type==='formation'||f.type==='arcade'||f.type==='maximum')continue
     blast(c,f)
     if(f.pickup==='teleport'||f.pickup==='cash'){
       const text=f.pickup==='cash'?'+'+cashPoints:'+'+waveDistance+' m'
@@ -832,11 +864,11 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
       glow(c,x,y,112+8*Math.sin(time*.8+i),'#040511')
     }
   }
-  for(const [type,x,y,hp,hitAt] of w.ground||[]){
+  for(const [type,x,y,hp,hitAt,,earned] of w.ground||[]){
     const age=time-hitAt
     if(hp||age>=1||age<0||y<0||y>340)continue
     const baseline=Math.max(26,y-11-age*24)
-    const points='+'+structures[type].points
+    const points='+'+(earned??structures[type].points)
     label(c,points,x+1,baseline+1,'#301623',11,'center')
     label(c,points,x,baseline,amber,11,'center')
   }
@@ -845,8 +877,9 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
   sideRails(c)
   overlay(hud,state,p,target,keys,dx)
   drawRanks(hud,state,target,keys,rankCells)
+  if(state.freeze!==undefined)finishFrame(hud,state.freeze)
 }
-const debuffText=['Steuerung umgekehrt','Waffen blockiert','Gegner im Anflug','Tempo -52 %','Upgrade verloren','Sicht eingeschränkt','Zielverfolgung','Extras weichen aus','Träge Steuerung']
+const debuffText=['Steuerung umgekehrt','Waffen blockiert','Gegner im Anflug','Tempo -52 %','Upgrade verloren','Sicht eingeschränkt','Zielverfolgung','Extras weichen aus','Träge Steuerung','Trümmern ausweichen','Unregelmäßiges Feuer']
 const secondsLeft=left=>(Math.ceil(left*10-1e-8)/10).toFixed(1).replace('.',',')+' s'
 function alarmBanner(c,w,y){
   const {kind,from,t}=w.alert
@@ -874,7 +907,7 @@ function alarmBanner(c,w,y){
     const x=100+6*i
     for(let j=-4;j<=4;j++)hudBox(c,x-Math.abs(j)+4,y+8+j,2,1,amber)
   }
-  label(c,'SABOTAGE',124,y+13,'#fff4c4',11)
+  label(c,'SYSTEM ERROR',124,y+13,'#fff4c4',11)
   label(c,'von '+from.slice(0,16),363,y+13,ink,11,'right')
   const text=attacks[kind].toUpperCase()+' · '+detail
   label(c,text,101,y+31,'#fff9e9',13,'left',(total?211:261)/text.length)
@@ -886,6 +919,15 @@ function alarmBanner(c,w,y){
 function warnings(c,w,boss){
   // Fixed between the distance and speed readouts, below a boss gauge.
   let y=boss?24:2
+  if(w.pending){
+    const {from,t}=w.pending
+    hudBox(c,115,y,234,30,'#311620f5')
+    hudBox(c,115,y,234,2,amber)
+    hudBox(c,115,y+28,234*t,2,pink)
+    label(c,'! SABOTAGE INCOMING !',232,y+13,Math.sin(t*21)>0?ink:amber,12,'center')
+    label(c,'VON '+from.slice(0,20).toUpperCase(),232,y+25,ink,10,'center')
+    y+=32
+  }
   const alarm=w.alert?.kind
   if(w.alert){
     alarmBanner(c,w,y)
@@ -925,7 +967,7 @@ function warnings(c,w,boss){
   }
   return y
 }
-function passNotice(c,event,rows,y){
+function passNotice(c,event,rows,y,final){
   const other=rows.find(p=>p.slot===event.slot)
   if(!other)return y
   const color=pilotColor(other),ahead=event.ahead
@@ -933,6 +975,12 @@ function passNotice(c,event,rows,y){
   const left=round(232-(100+Math.min(140,text.length*7))/2)
   c.save()
   c.globalAlpha=Math.min(1,(1.65-event.t)*3)
+  if(final){
+    const color=ahead?'#65f7ae':pink
+    const shift=round(4*Math.sin(event.t*13))
+    hudBox(c,left-1,y-1,466-2*left,20,color)
+    for(const d of [-1,1])for(let i=0;i<6;i++)hudBox(c,232+d*(240-left+shift+i),y+2+i,2,14-i*2,color)
+  }
   hudBox(c,left,y,464-2*left,18,'#071522ed')
   hudBox(c,left,y,2,18,color)
   for(let i=0;i<5;i++)hudBox(c,left+13-i,y+(ahead?5+i:11-i),i*2+1,2,ahead?'#65f7ae':pink)
@@ -1184,6 +1232,28 @@ function positionBadge(c,p,count,time){
   label(c,p.rank,41,24,color,23,'center')
   label(c,'/ '+count,86,22,frost,11,'right')
 }
+function finalRival(c,state,p,y,left){
+  const mode=state.settings.mode
+  const others=state.rows.filter(a=>a.slot!==p.slot&&(mode!=='team'||a.team!==p.team))
+  const rival=others.filter(a=>a.rank<p.rank).at(-1)??others[0]
+  if(!rival&&left<28)return y
+  const below=p.y<y+36&&p.x>90&&p.x<374
+  const next=below?y:y+18
+  if(below)y=301
+  hudBox(c,109,y,246,16,'#111424ef')
+  if(!rival||left>=28){
+    label(c,'FINALE · 30 SEKUNDEN',232,y+12,amber,11,'center')
+  }else{
+    const diff=p.value-rival.value
+    const gap=mode==='boss'&&!diff?p.score-rival.score:diff
+    const unit=mode==='survival'?' m':mode==='boss'&&diff?' B':' P'
+    const text=gap?(gap>0?'+':'')+gap+unit:'GLEICHAUF'
+    hudBox(c,109,y,3,16,pilotColor(rival))
+    label(c,'#'+rival.rank+' '+rival.name.slice(0,16),117,y+12,pilotInk(pilotColor(rival)),10)
+    label(c,text,349,y+12,gap<0?pink:'#70ffc3',10,'right')
+  }
+  return next
+}
 function overlay(c,state,p,target,keys,dx){
   const {world:w,time}=state,box=hudBox
   const multi=state.rows.length>1
@@ -1200,10 +1270,22 @@ function overlay(c,state,p,target,keys,dx){
   }
   box(c,372,3,90,25,'#030815c0')
   label(c,'Geschwindigkeit',417,13,ink,9,'center')
-  const speed=time<0?0:round(100*(w.speed??throttle(p.y)))
+  const velocity=time<0?0:w.speed??throttle(p.y)
+  const speed=speedPercent(velocity),bonus=speedBonus(state.settings.mode,velocity)
   label(c,speed+' %',417,25,speed>100?amber:aqua,12,'center')
+  if(bonus){
+    box(c,372,28,90,14,'#173329ec')
+    label(c,'PUNKTE +'+bonus+' %',417,39,'#70ffc3',10,'center')
+  }
   let top=warnings(c,w,big)
-  if(w.pass)top=passNotice(c,w.pass,state.rows,top)
+  const leftTime=secondsRemaining(state.settings,time)
+  if(leftTime<=30)top=finalRival(c,state,p,top,leftTime)
+  if(w.pass)top=passNotice(c,w.pass,state.rows,top,leftTime<=15)
+  const maximum=w.fx.find(f=>f.type==='maximum')
+  if(maximum&&w.up[1]===weaponLevels-1&&!p.dead){
+    maximumBanner(c,top,w.weapon,maximum.t)
+    top+=23
+  }
   arcadeBonuses(c,w.fx,dx,top)
   for(const e of w.enemies){
     if(!lateralJets[e[1]])continue
@@ -1229,9 +1311,25 @@ function overlay(c,state,p,target,keys,dx){
     }
   }
   if(p.dead){
-    const cause={wall:'Blockade',rock:'Asteroid',mine:'Mine',collision:'Gegner'}[w.cause]
+    const cause={wall:'Blockade',rock:'Asteroid',mine:'Mine',collision:'Gegner',Schrottregen:'Schrottregen'}[w.cause]
     message(c,'SCHIFF ZERSTÖRT',(cause?cause+' · ':'')+'Wiedereinstieg in '+p.dead+' s')
   }
   if(!p.dead)levelIntro(c,w,p,time)
   ui(c,state,p,target,keys)
+}
+
+function finishFrame(c,f){
+  c.save()
+  c.globalAlpha=.6*Math.max(0,1-f*5)
+  hudBox(c,0,0,640,H,ink)
+  c.globalAlpha=1
+  const h=H/2*Math.min(1,f*1.6)**3
+  hudBox(c,0,0,640,h,'#070d1a')
+  hudBox(c,0,H-h,640,h,'#070d1a')
+  hudBox(c,0,h,640,1,amber)
+  hudBox(c,0,H-h-1,640,1,amber)
+  c.globalAlpha=Math.min(1,f*5,(1-f)*6)
+  hudBox(c,214,158,212,42,'#070d1af0')
+  label(c,'ZEIT ABGELAUFEN',320,186,amber,19,'center')
+  c.restore()
 }

@@ -1,15 +1,20 @@
 import {Board} from './board.mjs'
 import {botStep} from './cpu.mjs'
+import {Chaos} from './chaos.mjs'
+import {chaosOptions} from '../../public/brickstorm/chaos-options.js'
 import {selfPowers,W,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,arenas} from '../../public/brickstorm/pieces.js'
 import {awardRound,standings} from '../../public/brickstorm/standings.js'
 
-export const defaults={rules:'storm',arena:0,goal:'last',speed:2,minutes:3,wins:1,strength:1,same:true,extra:false,chain:false,auto:false,sudden:false}
-const durations={Turbo:6000,Frost:1600,Spiegel:7000,Nebel:6000,Virus:5000,Meteoritenschauer:1280}
+export const defaults={rules:'storm',arena:0,goal:'last',speed:2,minutes:3,wins:1,strength:1,
+  same:true,extra:false,chain:false,auto:false,sudden:false,chaos:false,fever:true,comeback:true,finale:true,
+  ...Object.fromEntries(chaosOptions.map(({key})=>[key,true]))}
+const durations={Turbo:6000,Frost:1600,Spiegel:7000,Nebel:6000,Virus:5000,Meteoritenschauer:1280,Stromausfall:8000}
+const disrupts=item=>item==='Frost'||item==='Spiegel'
 export function configure(options,key,value){
   const choices={arena:arenas.map((_,i)=>i),rules:['classic','battle','storm'],goal:['last','score','team'],
-    speed:[1,2,3,4,5,6,7,8,9,10],minutes:[1,2,3,5,10,15],wins:[1,2,3,4,5],strength:[1,2,3],
-    same:[true,false],extra:[true,false],chain:[true,false],auto:[true,false],sudden:[true,false]}
-  if(typeof key==='string'&&Object.hasOwn(choices,key)&&choices[key].includes(value))options[key]=value
+    speed:[1,2,3,4,5,6,7,8,9,10],minutes:[1,2,3,5,10,15],wins:[1,2,3,4,5],strength:[1,2,3]}
+  if(typeof key!=='string'||!Object.hasOwn(defaults,key))return
+  if(typeof defaults[key]==='boolean'?typeof value==='boolean':choices[key]?.includes(value))options[key]=value
 }
 const live=p=>!p.quit&&!p.board.out
 export class Match{
@@ -30,6 +35,9 @@ export class Match{
     this.shotId=0
     this.sudden=false
     this.nextRise=0
+    this.chaos=Chaos.create(this.options)
+    this.finalAt=null
+    this.finalists=this.options.finale&&this.players.length===2?this.players.map(p=>p.id):null
     // Share the bottom-up pattern without consuming anyone's piece sequence.
     const holes=[]
     const count=Math.max(...this.players.map(p=>p.nextHandicap??p.handicap))
@@ -42,7 +50,8 @@ export class Match{
       const board=new Board(this.options,this.options.same?shared:seed(),holes.slice(0,p.handicap))
       board.out=!!p.quit
       Object.assign(p,{board,target:null,manual:false,think:500,serial:0,eliminated:null,message:'',notice:0,
-        attacks:0,sent:0,taken:0,blocks:0,lastAttacker:null,danger:0,criticalTime:0,targets:new Map(),rival:0})
+        attacks:0,sent:0,taken:0,blocks:0,lastAttacker:null,danger:0,criticalTime:0,targets:new Map(),rival:0,
+        hitTimes:[],controlLock:0,streak:0,bestStreak:0,nerves:0,ranks:[],climb:0})
     }
     this.targets()
   }
@@ -67,7 +76,11 @@ export class Match{
     if(p.lastAttacker===q.id){p.board.anim.revenge=700;p.lastAttacker=null}
     q.lastAttacker=p.id
     p.attacks++
+    p.bestStreak=Math.max(p.bestStreak,++p.streak)
     q.taken++
+    q.hitTimes=q.hitTimes.filter(t=>this.elapsed-t<15000)
+    q.hitTimes.push(this.elapsed)
+    q.board.effects.Schutz=COUNTER_MS+2000*Math.min(2,q.hitTimes.length-1)
     const count=(p.targets.get(q.id)||0)+1
     p.targets.set(q.id,count)
     p.rival=Math.max(p.rival,count)
@@ -75,6 +88,15 @@ export class Match{
   hit(p,item,rows=0,q=p.target,reflected=false){
     if(!q||!live(q)||q.board.effects.Schutz||q.board.incoming||q.board.warning)return false
     const b=q.board
+    if(disrupts(item)&&(this.elapsed<q.controlLock||b.effects.Frost||b.effects.Spiegel))return false
+    if(durations[item]){
+      if(b.effects[item]||item==='Stromausfall'&&b.blackout)return false
+      const active=Object.keys(durations).filter(k=>b.effects[k]).length
+      const event=this.chaos
+      const reserve=event&&['Stromausfall','Adrenalin','Formenwahnsinn'].includes(event.name)
+        &&event.start<=this.elapsed+FLIGHT_MS+durations[item]
+      if(active>=(reserve?1:2))return false
+    }
     this.shots.push({n:++this.shotId,from:p.id,to:q.id,item,at:this.elapsed})
     const attack={item,from:p.id,reflected,ms:rows?COUNTER_MS:FLIGHT_MS}
     if(rows)attack.rows=reflected?rows:Math.min(10,rows*this.options.strength)
@@ -88,6 +110,7 @@ export class Match{
   defend(p,q,{item,rows=0,reflected}){
     const b=q.board
     if(b.reflect&&!reflected){
+      p.streak=0
       b.effects.Schutz=COUNTER_MS
       b.reflect=false
       q.blocks++
@@ -96,6 +119,7 @@ export class Match{
       return true
     }
     if(b.effects.Schild){
+      p.streak=0
       b.effects.Schutz=COUNTER_MS
       delete b.effects.Schild
       q.blocks++
@@ -121,6 +145,7 @@ export class Match{
     }else{
       if(item==='Meteoritenschauer')b.nextRock=40
       b.effects[item]=durations[item]
+      if(disrupts(item))q.controlLock=this.elapsed+12000
       if(item==='Virus')b.nextVirus=1000
     }
     this.credit(p,q)
@@ -131,6 +156,7 @@ export class Match{
     if(!attack)return
     const source=this.players.find(q=>q.id===attack.from)
     if(attack.rows===0){
+      source.streak=0
       p.blocks++
       this.notice(p,'Gekontert!')
     }else{
@@ -155,6 +181,8 @@ export class Match{
       if(item==='Bumerang'&&b.reflect||item==='Rettungsanker'&&b.anchor)return
       b.inventory[slot]=null
       if(item==='Schild')b.effects.Schild=12000
+      else if(item==='Zeitlupe')b.effects.Zeitlupe=10000
+      else if(item==='Schwerkraft'){b.effects.Schwerkraft=10000;b.transform(item)}
       else if(item==='Bumerang')b.reflect=true
       else if(item==='Rettungsanker')b.anchor=true
       else if(item==='Zeitmaschine')b.rewind()
@@ -191,6 +219,17 @@ export class Match{
     }else if(/^slot[123]$/.test(action))this.use(p,Number(action.at(-1))-1,column)
     else p.board.input(action)
   }
+  trackRanks(){
+    const rows=standings(this.players.map(p=>({id:p.id,team:p.team,quit:p.quit,score:p.board.score,
+      out:p.board.out,eliminated:p.eliminated})),this.options.goal)
+    for(const r of rows){
+      if(!r.rank)continue
+      const p=this.players.find(p=>p.id===r.id),history=p.ranks
+      if(history.at(-1)?.rank!==r.rank)history.push({at:this.elapsed,rank:r.rank})
+      while(history.length>1&&history[1].at<=this.elapsed-30000)history.shift()
+      p.climb=history.reduce((best,row)=>Math.max(best,row.rank-r.rank),0)
+    }
+  }
   step(dt){
     if(this.phase==='finished')return
     if(this.phase==='break'){
@@ -202,12 +241,14 @@ export class Match{
     this.shots=this.shots.filter(s=>this.elapsed-s.at<700)
     const {goal,minutes,sudden}=this.options
     const timeout=this.elapsed>=minutes*60000
-    if(timeout&&sudden&&goal!=='score'&&!this.sudden){
+    const finalTimeout=this.finalAt!==null&&this.elapsed>=this.finalAt
+    if((timeout&&sudden||finalTimeout)&&goal!=='score'&&!this.sudden){
       this.sudden=true
       this.nextRise=this.elapsed+3000
     }
     const rising=this.sudden&&this.elapsed>=this.nextRise
     if(rising)this.nextRise+=3000
+    this.chaos?.update(this.elapsed,this.players)
     this.targets()
     for(const p of this.players){
       if((p.notice-=dt)<=0)p.message=''
@@ -224,10 +265,12 @@ export class Match{
     for(const p of this.players)if(live(p)){
       const b=p.board
       if(rising)b.garbage(1,true)
+      b.checkChance()
       b.remember(this.elapsed)
       b.track()
       p.criticalTime=b.critical?p.criticalTime+dt:0
       p.danger=Math.max(p.danger,p.criticalTime)
+      if(b.critical)p.nerves+=dt
     }
     for(const p of this.players){
       if(p.board.attack&&live(p)&&this.options.rules!=='classic'&&this.hit(p,'Störreihen',p.board.attack))p.sent++
@@ -235,7 +278,13 @@ export class Match{
     }
     this.targets()
     for(const p of this.players)if(!live(p))p.eliminated??=this.elapsed
+    this.chaos?.resolve(this.elapsed,this.players)
+    this.trackRanks()
     const alive=this.players.filter(live)
+    if(this.options.finale&&alive.length===2&&!this.finalists&&(goal!=='team'||alive[0].team!==alive[1].team)){
+      this.finalists=alive.map(p=>p.id)
+      if(this.players.length>2&&goal!=='score'&&!this.sudden)this.finalAt=this.elapsed+45000
+    }
     const done=goal==='score'?!alive.length:goal==='team'?new Set(alive.map(p=>p.team)).size<2:alive.length<=1
     if(done||timeout&&!this.sudden)this.finishRound()
   }
@@ -246,10 +295,14 @@ export class Match{
     const sent=this.options.rules==='classic'?null:p.sent
     return {id,team,quit,wins,total,eliminated,score,lines,out,attacks,taken,blocks,rival,danger,pieces,
       rate:pieces*60000/duration,bestCombo,perfects,countered,fullTime,destroyed,inputs,
-      inputRate:inputs*60000/duration,recovery,sent,comboTime}
+      inputRate:inputs*60000/duration,recovery,sent,comboTime,
+      coldLines:p.board.coldLines,holes:pieces>=5?p.board.holeSum/pieces:null,climb:p.climb,
+      nerves:p.nerves,opponents:p.targets.size,bestStreak:p.bestStreak,
+      duelLines:p.board.event==='Blitzduell'?p.board.lines-p.board.duelStart:undefined}
   }
   finishRound(){
     const {goal,wins,auto}=this.options
+    this.trackRanks()
     const rows=this.players.map(p=>this.stats(p))
     this.awards=awardRound(rows,goal,this.elapsed)
     const order=standings(rows,goal,this.awards)
@@ -273,6 +326,8 @@ export class Match{
   view(){
     return {phase:this.phase,round:this.round,elapsed:this.elapsed,pause:this.pause,places:this.places,
       sudden:this.sudden,riseIn:this.nextRise-this.elapsed,shots:this.shots,awards:this.awards,
+      chaos:this.chaos?.view(this.elapsed),nextEvent:this.chaos?this.chaos.start-Math.max(0,this.elapsed):null,finalists:this.finalists,
+      finalIn:this.finalAt===null||this.sudden?null:Math.max(0,this.finalAt-this.elapsed),
       players:this.players.map(p=>({
         ...this.stats(p),name:p.name,cpu:p.level,handicap:p.handicap,nextHandicap:p.nextHandicap,
         target:p.target?.id,manual:p.manual,message:p.message,...p.board.view()

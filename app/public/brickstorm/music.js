@@ -45,6 +45,8 @@ theme('Sudden Death · Alarmstufe Rot',.111,[38,38,39,33,38,34,31,33],[
   [12,0,12,13,12,7,3,7],[12,15,12,19,18,15,12,7],[16,12,7,12,16,12,7,12],[4,7,10,13,16,14,13,7]])
 const arenaTracks=[0,2,1,3,5,6,7,8]
 const cues={
+  Schwerkraft:['triangle',79,72,67,60,48],Zeitlupe:['sine',88,83,81,76],
+  Lückenbüßer:['square',64,67,71,76],Stromausfall:['sawtooth',67,55,43,31],
   Bombe:['sawtooth',55,40,29],Müll:['square',46,44,40],Tausch:['triangle',58,82,58,82],
   Schild:['triangle',64,71,76,83],Turbo:['sawtooth',55,60,67,74],Frost:['sine',96,95,89,84],
   Spiegel:['square',69,77,69],Nebel:['sine',49,56,52,47],Reinigung:['triangle',67,71,74,79],
@@ -73,7 +75,7 @@ const settings={musicVolume:58,fxVolume:75,track:-2,mute:false,speaker:'',voiceV
 const storage='brickstorm.audio.v1'
 try{Object.assign(settings,JSON.parse(localStorage.getItem(storage)))}catch{}
 let ctx,music,fx,noise,playing=false,beat=0,next=0,current=-1,duel=false,danger=0,rotation=0
-let arena=0,sudden=false,combo=0,tense=0,quiet=false
+let arena=0,sudden=false,combo=0,tense=0,quiet=false,fever=false
 const voice=announcer(settings,save)
 export const say=voice.speak
 function mix(){
@@ -124,7 +126,8 @@ export function play(on,scene=0){
   mix()
   playing=on;current=-1;next=beat=0
 }
-export function intensity(height,two,streak,overtime,decisive){
+export function intensity(height,two,streak,overtime,decisive,hot){
+  fever=hot
   if(two&&!duel&&!overtime)say('duel')
   duel=two
   sudden=overtime
@@ -150,7 +153,8 @@ setInterval(()=>{
     const i=beat%8,d=next-ctx.currentTime,root=song.bass[Math.floor(beat/8)]
     // Ease tempo and harmonies up or down without restarting the bar.
     tense+=(danger-tense)*.18
-    const step=song.speed/(1+.38*tense)
+    const step=song.speed/(1+.38*tense+(fever ? .12 : 0))
+    if(fever)tone(root+[24,31,36,31][i%4],d,.13,.035,'triangle',music)
     if(tense>.03){
       tone(root+12+(i%2?7:0),d+step*.5,step*.8,.055*tense,'sawtooth',music)
       if(i===0||i===4)tone(root,d,step*2.7,.1*tense,'sine',music)

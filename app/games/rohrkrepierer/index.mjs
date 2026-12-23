@@ -1,12 +1,13 @@
-import {Presentation,honors} from '../../presentation.mjs'
-import {HZ} from '../../public/rohrkrepierer/rules.js'
+import {Presentation} from '../../presentation.mjs'
+import {roundAwards} from './awards.mjs'
+import {HZ,lead} from '../../public/rohrkrepierer/rules.js'
 import {match,tick,input,result} from './engine.mjs'
 
 const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar,profileColor})=>({id,name,avatar,profileColor})
 export function createGame({host,session=false,broadcastView,onChange,beforeStart,onStart,onResult,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
-  const settings={map:0,duration:180,wind:5}
+  const settings={map:0,duration:180,wind:5,bounty:2,mode:0,teams:2,tiebreak:0}
   let version=-1,fullAt=-1
   let game,epoch,closed=false,round=0
   const rider=id=>game?.players.find(p=>p.id===id)
@@ -29,11 +30,14 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     if(game&&!full&&game.rev!==version){
       game.changes.forEach((v,i)=>{if(v>version)changes.push([i,game.columns[i]])})
     }
-    const players=game?game.players.map(({damage,hit,think,moveUntil,want,goal,regen,last,profileColor,...p})=>p):lineup()
+    const players=game?game.players.map(({damage,records,hit,think,moveUntil,want,goal,last,profileColor,...p})=>p):lineup()
     const state={phase:status().phase,round,session,hostId:host.id,players,settings,report:show.snapshot()}
     if(game){
-      const {tick,end,wind,change,nextWind,rev,foam,shots,packs,zones,squads,events,L}=game
-      Object.assign(state,{tick,end,wind,change,nextWind,rev,foam,shots,packs,zones,squads,events,L,base:version,changes,columns:full?game.columns:undefined})
+      state.wanted=lead(players,game.bounty).wanted
+      const {last,sudden,spinAt,roulette,nextRoll}=game
+      Object.assign(state,{last,sudden,spinAt,roulette,nextRoll})
+      const {tick,end,wind,rev,foam,shots,packs,zones,squads,events,L}=game
+      Object.assign(state,{tick,end,wind,rev,foam,shots,packs,zones,squads,events,L,base:version,changes,columns:full?game.columns:undefined})
       if(full)fullAt=tick
       version=rev
     }
@@ -51,10 +55,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     while(!game.done&&game.tick<goal)tick(game)
     if(!game.done)return
     for(const p of game.players)if(!p.online&&p.bot==null)p.dnf=true
-    const awards=honors(game.players.filter(p=>!p.dnf),[
-      ['earth','Bergversetzer','Meiste Gesteinseinheiten abgetragen'],
-      ['airHits','Flugabwehr','Direkttreffer gegen fallende Panzer'],
-      ['long','Loch in einem','Direkttreffer aus mindestens einem Drittel der Kartenbreite']])
+    const awards=roundAwards(game.players,game.seed)
     show.begin(game.players.length,awards,()=>publish(true))
     publish()
     onResult?.({...result(game.players),presentationDone:show.finished})
@@ -79,7 +80,8 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     }
     if(!boss)return
     if(!game&&msg.type==='settings'){
-      for(const [k,allowed] of Object.entries({map:[0,1,2],duration:[120,180,240,300],wind:[0,2,5,8]}))
+      for(const [k,allowed] of Object.entries({map:[0,1,2],duration:[120,180,240,300],wind:[0,2,5,8],
+        bounty:[0,1,2],mode:[0,1,2,3],teams:[2,3,4],tiebreak:[0,1]}))
         if(allowed.includes(msg[k]))settings[k]=msg[k]
       publish()
     }

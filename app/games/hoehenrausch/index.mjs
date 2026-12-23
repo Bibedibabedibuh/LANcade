@@ -1,6 +1,6 @@
-import {Presentation,honors} from '../../presentation.mjs'
+import {Presentation} from '../../presentation.mjs'
 import {HZ,decodeCourse,defaults,durations,command} from '../../public/hoehenrausch/rules.js'
-import {race,tick,result} from './race.mjs'
+import {race,tick,result,distinctions} from './race.mjs'
 
 const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar})=>({id,name,avatar})
@@ -28,8 +28,8 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       if(hit>=game.tick-48||crack>=game.tick-267||open>=game.tick-48)
         changes.push({id,hit,crack,sideUp,open})
     }
-    const state={settings,phase:status().phase,round,session,hostId:host.id,players:game?.players??lineup(),course,
-      seed:game?.seed,tick:game?.tick,end:game?.end,changes,report:show.snapshot()}
+    const state={settings:game?.settings??settings,phase:status().phase,round,session,hostId:host.id,players:game?.players??lineup(),course,
+      seed:game?.seed,tick:game?.tick,end:game?.end,comebacks:game?.comebacks,changes,report:show.snapshot()}
     const data=JSON.stringify({type:'state',state})
     broadcastView?.(data)
     for(const c of clients.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
@@ -43,8 +43,8 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       tick(game)
     }
     if(!game.done)return
-    const awards=honors(game.players.filter(p=>!p.dnf),[
-      ['heads','Kopfspieler','Kopfsprünge'],['uranium','Geigerzähler','Kristalle'],['rescues','Unkaputtbar','Rettungen']])
+    const {awards,comebacks}=distinctions(game)
+    game.comebacks=comebacks
     show.begin(game.players.length,awards,()=>publish(true))
     publish()
     onResult?.({...result(game.players),presentationDone:show.finished})

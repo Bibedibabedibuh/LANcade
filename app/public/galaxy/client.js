@@ -105,11 +105,11 @@ function tip(control,text){
   control.setAttribute('aria-description',text)
 }
 const shipTips=[
-  'Die Viper feuert schnelle Plasma-Doppelschüsse. Ihr Spezialangriff feuert neun Raketen in einem breiten Fächer.',
-  'Die schnelle Phantom durchschlägt mit ihren Lasern mehrere Ziele. Beim Impulssprung schnellt sie nach vorn und feuert drei Laserstrahlen.',
-  'Die schwer gepanzerte Titan feuert in drei Richtungen. Ihre Breitseite trifft mit neun schweren Geschossen auch seitlich versetzte Ziele.'
+  'Die Viper startet mit Doppelplasma und feuert auf Stufe 5 aus vier pulsierenden Kanonen. Ihr Spezialangriff feuert neun Raketen in einem breiten Fächer.',
+  'Die Phantom baut ihre zwei durchschlagenden Laser zu drei Hochenergiestrahlen aus. Beim Impulssprung schnellt sie nach vorn und feuert drei Laserstrahlen.',
+  'Die gepanzerte Titan erweitert ihr Streufeuer von drei auf neun Geschosse. Ihre Breitseite trifft mit neun schweren Geschossen auch seitlich versetzte Ziele.'
 ]
-const lootTip='Bei Rückstand geben Kapseln und Reparaturen zusätzlich eine Nova und 250 Punkte. Kapseln reparieren dann auch dein Schiff.'
+const lootTip='Bei Rückstand geben Kapseln und Reparaturen zusätzlich eine Nova und 250 Punkte. Kapseln reparieren dann auch dein Schiff. Grüne Bonusgegner bringen beim Abschuss eine Waffenstufe.'
 const rankTip='Bots und automatische Zielwahl greifen häufiger die vorderen Plätze an. Du kannst dein Ziel weiterhin selbst wählen.'
 function setupTips(s,solo){
   const [sector,boss]=levels[s.stage]
@@ -119,11 +119,11 @@ function setupTips(s,solo){
     stage:'Alle starten in „'+sector+'“. Der Endboss heißt '+boss+'. Nach Sektor 10 folgt wieder Sektor 1.',
     minutes:s.mode==='endless'?'In Endless läuft die Runde, bis der Host sie beendet.':
       'Die Uhr startet nach dem Countdown und läuft auch während des Wiedereinstiegs weiter. Der Host kann die Runde früher beenden.',
-    respawn:'So lange pausiert deine Strecke nach einem Abschuss. Du kehrst mit voller Energie zurück und verlierst die Hälfte deiner Ausbaustufen.',
+    respawn:'So lange pausiert deine Strecke nach einem Abschuss. Du verlierst rund 35 % deiner Ausbaustufen, auf Bullet Hell 50 %. Nach dem Wiedereinstieg hast du acht Sekunden für die Bergung.',
     difficulty:'Höhere Stufen erhöhen Feuerrate und Schusstempo der Gegner im Level. Die Stärke der Bots wählst du separat.',
     catchup:solo?'Erst mit mehreren Piloten wirksam. Du kannst bessere Beute bei Rückstand, bevorzugte Sabotage gegen die Spitze oder beides wählen.':
       ['Keine zusätzliche Beute bei Rückstand und keine bevorzugte Zielwahl nach Rang.',lootTip,rankTip,
-        'Bei Rückstand bekommst du bessere Beute. Bots und automatische Zielwahl greifen häufiger die vorderen Plätze an.'][s.catchup]
+        'Bei Rückstand bekommst du bessere Beute und grüne Bonusgegner für Waffen-Upgrades. '+rankTip][s.catchup]
   }
 }
 function select(parent,title,choices,value,fn,disabled,description){
@@ -144,7 +144,7 @@ function hangar(){
   el('ships').replaceChildren()
   ships.forEach((a,i)=>{
     const btn=node('button','',el('ships')),c=node('canvas','',btn)
-    tip(btn,shipTips[i]+' Die Spezialwaffe lädt 4,5 Sekunden nach. In Slot 2 baust du die Hauptwaffe bis Stufe 5 aus.')
+    tip(btn,shipTips[i]+' Die Spezialwaffe lädt 4,5 Sekunden nach. Slot 2 verstärkt die Hauptwaffe.')
     c.width=c.height=48
     sprite(c.getContext('2d'),'player',24,26,i,1,0,pilotColor(p))
     node('b',a.name,btn);node('small',a.info,btn);node('small',a.skill,btn)
@@ -482,7 +482,7 @@ function frame(now){
       ghostsFading=animateGhosts(ghostMotion,rows,own,now)
       render(ctx,display,target,enabled('shake'),hud,shortcuts,ghostMotion,rankCells)
       output.drawImage(ctx.canvas,0,0,canvas.width,canvas.height)
-    }else if(sliding)drawRanks(hud,display,target,shortcuts,rankCells)
+    }else if(sliding&&state.freeze===undefined)drawRanks(hud,display,target,shortcuts,rankCells)
     if(dirty)mobileRanking()
     if(rows.length>1&&(dirty||arrowsMoving||botFrame||ghostsFading))arrowsMoving=drawBorders(borders,display,arrowMotion,now,ghostMotion)
     if(rows===state.rows)botFrame=null

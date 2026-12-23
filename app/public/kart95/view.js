@@ -236,6 +236,33 @@ function mapFloor(road,img){
   return ctx.canvas
 }
 
+// 16-pixel balloon reconstructed from the two unobstructed sides of the
+// Battle sprites. The two ports have different palettes in each pack.
+const balloonTiles=new Map()
+function balloonTile(horizons,port){
+  const index=(horizons?2:0)+port
+  if(balloonTiles.has(index))return balloonTiles.get(index)
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=16
+  const c=tile.getContext('2d')
+  const [light,dark]=[['#0084ff','#0000e7'],['#ff0000','#a50000'],['#a500ff','#5200ce'],['#d68c29','#b56329']][index]
+  const inset=[6,4,3,2,1,1,0,0,0,0,1,1,2,3,4,6]
+  const start=[6,4,3,2,1,1,0,0,1,1,2,3,5]
+  const end=[8,10,11,12,12,13,13,13,12,12,11,10,8]
+  for(const [y,x] of inset.entries()){
+    c.fillStyle=dark
+    c.fillRect(x,y,16-2*x,1)
+    if(y<start.length){
+      c.fillStyle=light
+      c.fillRect(start[y],y,end[y]-start[y],1)
+    }
+  }
+  c.fillStyle=horizons?'#d6ffff':'#fff'
+  c.fillRect(4,2,2,2);c.fillRect(3,3,2,2)
+  balloonTiles.set(index,tile)
+  return tile
+}
+
 export function mapView(c,road,players=[],focus){
   c.canvas.pendingRoad=road
   c.clearRect(0,0,c.canvas.width,c.canvas.height)
@@ -256,7 +283,7 @@ export function mapView(c,road,players=[],focus){
     c.restore()
   }
   for(const p of [...players.filter(p=>p!==focus),focus]){
-    if(!p||p.dnf||p!==focus&&booHidden(p))continue
+    if(!p||p.dnf||p.balloons===0||p!==focus&&booHidden(p))continue
     const radius=p===focus?13:8
     oval(c,p.x,p.y,radius+4,radius+4,p===focus?'#fff':'#151835')
     oval(c,p.x,p.y,radius,radius,colors[p.n-1])
@@ -479,7 +506,7 @@ export function view(el,road,enabled){
       if(p.finishAge==null||p.finishAge<197)project(p,'kart')
       if(p.duelAge!=null||p.gpAge!=null)continue
       if(p.trailing)project({...behind(p),kind:p.item},'hazard')
-      if(p.item>=4&&p.item<=7)for(let i=0;i<p.ammo;i++)project({...orbit(p,state.tick,i),kind:p.item,orbit:true},'hazard')
+      if(p.item>=4&&p.item<=7)for(let i=0;i<p.ammo;i++)project({...orbit(p,p.orbitTick??state.tick,i),kind:p.item,orbit:true},'hazard')
     }
     if(ghost)project(ghost,'ghost')
     if(focus.duelAge!=null&&focus.rank===2){
@@ -554,7 +581,7 @@ export function view(el,road,enabled){
         if(p!==focus&&z<back&&p.duelAge==null)c.globalAlpha*=Math.max(0,1-(back-z)/2.2)
         const rescue=p.fall&&(p.fall.duration?recoveryAnimation(p.fall,p.rescue):rescuePose(p.rescue))
         const hoist=p.fall?.duration
-        if(hoist||p.lakituExit||p.water>0){
+        if(hoist||p.crush?.hoist||p.lakituExit||p.water>0){
           // The PPU shows the buffered OBJ list one frame after simulation.
           const {top,splash,partial,shift,drop,hidden}=rescueSprites(p,1)
           const px=scale*.0912
@@ -641,7 +668,7 @@ export function view(el,road,enabled){
         }
         const feather=p===focus&&p.featherView
         const lift=feather?Math.min(feather[0]*.0912,Math.max(0,v/scale-2.85)):
-          p.rampZ?p.rampZ*.4/256:p.water||p.waterExit?p.waterZ*.4/256:p.hopping||p.feather||p.skipV!=null?p.hopZ*.4/256:
+          p.crush&&p.rescueZ?p.rescueZ*.4:p.rampZ?p.rampZ*.4/256:p.water||p.waterExit?p.waterZ*.4/256:p.hopping||p.feather||p.skipV!=null?p.hopZ*.4/256:
           (p.launch?1.9:.86)*Math.sin(Math.PI*(p.air||0)/(p.launch?35:19))
         c.translate(0,-lift-(p.rescue&&!rescue?2*Math.sin(p.rescue/65*Math.PI):0))
         c.scale(.066,.066)
@@ -710,6 +737,15 @@ export function view(el,road,enabled){
           else if(drivers?.naturalWidth&&p.driver<8)c.drawImage(drivers,wrap(Math.round(facing*4/Math.PI),8)*64,p.driver*64,64,64,left,top,size,size)
           if(!flat&&!guest&&!star&&p.wheelDark&&wheelArt?.naturalWidth&&p.driver<8)
             c.drawImage(wheelArt,celebrate?640:frame*32,p.driver*32,32,32,left,top,size,size)
+          if(p.balloons){
+            const tile=balloonTile(road.art.key.startsWith('horizons/'),(p.n-1)&1)
+            const d=Math.max(2,Math.round(size*.41))
+            for(let i=0;i<p.balloons;i++){
+              const x=left+size/2+(i-(p.balloons-1)/2)*d
+              const y=top+size*(i%2?.62:.53)+Math.sin((state.signalTick??state.tick)*.1+i)*size*.04
+              c.drawImage(tile,Math.round(x-d/2),Math.round(y),d,d)
+            }
+          }
         }
 
         if(p!==focus&&z<46&&kind!=='ghost'){
@@ -766,7 +802,7 @@ export function view(el,road,enabled){
       const frame=Math.floor((warning.age-2)/17)&1
       c.drawImage(warningArt,frame*40,0,40,32,Math.round(w/2+(x-128)*ref),Math.round(y*ref),Math.round(40*ref),Math.round(32*ref))
     }
-    if(focus.ink){
+    if(focus.ink&&focus.finish==null&&focus.duelAge==null&&focus.gpAge==null){
       c.save();c.globalAlpha=.91*Math.min(1,focus.ink/45)
       for(const [x,y] of [[.23,80],[.74,141],[.4,194]]){
         oval(c,x*w,y,41,38,'#0d0920')

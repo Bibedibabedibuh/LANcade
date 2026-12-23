@@ -177,6 +177,13 @@ export function draw(c,p,main=false,aim=-1){
     g.fillStyle='#ff4949'
     g.fillRect(0,(H-p.floor-p.incoming.rows)*s,s*.32,p.incoming.rows*s)
   }
+  if(p.fever&&motion&&!p.out){
+    for(let i=0;i<24;i++){
+      const size=s*(.05+.06*(i%3))
+      g.fillStyle=i%3?'#fff5b4':'#ffb22b'
+      g.fillRect(i%2?0:c.width-size,c.height-(now*5+i*3.71)%H*s,size,size)
+    }
+  }
   if(p.out){
     g.fillStyle='#0c082e88';g.fillRect(0,0,c.width,c.height)
     if(loss>0&&loss<1)debris(g,s,5,9,loss,4)
@@ -226,8 +233,9 @@ function debris(g,s,x,y,t,width,magic=false){
   }
   g.restore()
 }
-export function queue(c,types,position=1,core=-1){
+export function queue(c,types,position=1,core=-1,sideways=false){
+  if(c.width!==(sideways?600:120)){c.width=sideways?600:120;c.height=sideways?72:360}
   const g=c.getContext('2d')
   g.clearRect(0,0,c.width,c.height)
-  types.forEach((type,i)=>piece(g,type,60,36+i*72,type===11?22:24,0,i+1===position?core:-1))
+  types.forEach((type,i)=>piece(g,type,sideways?60+i*120:60,sideways?36:36+i*72,type===11?22:24,0,i+1===position?core:-1))
 }

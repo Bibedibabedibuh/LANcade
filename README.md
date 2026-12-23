@@ -1,12 +1,18 @@
-# LANcade 1.25.0 · 21 Spiele für eure LAN-Party
+# LANcade 1.26.0 · 21 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.25.0?](docs/releases/1.25.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.26.0?](docs/releases/1.26.0.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Eure Gäste scannen den QR-Code und spielen direkt im Browser auf dem Handy oder PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
 
-## Neu in 1.25.0
+## Neu in 1.26.0
+
+Beim Einladen wählt ihr zwischen LAN, Internet und beiden Zugängen. Tank Tantrum bietet neue Spielmodi, Brickstorm einen Chaosmodus und Cable Clash neue Ereignisse. Auch langsame Updates laufen weiter, solange Daten eintreffen.
+
+[Alle Änderungen in 1.26.0](docs/releases/1.26.0.md)
+
+## Spielräume seit 1.25.0
 
 Alle 21 Spielräume zeigen **So spielst du** und **Ziel**. Über die Tastatur oben oder **F2** änderst du deine Tastenbelegung. In **Aim Gott** kannst du die Mausgeschwindigkeit direkt am Fadenkreuz testen. Das Zahnrad öffnet zusätzliche Spieloptionen wie Karten, Modi und Bot-Stärke.
 
@@ -43,13 +49,37 @@ Mit **Einladen** im Spielraum hast du drei Möglichkeiten.
 
 - **Lobby** · Klicke neben einem wartenden Spieler auf **Einladen**. Die Person kann innerhalb von 30 Sekunden annehmen oder ablehnen. Bei einer laufenden oder vollen Runde können Gäste ohne Platz zuschauen.
 - **IP-Adresse** · Kopiere den internen Link für das gewählte Netz oder den externen HTTPS-Link für Gäste von außerhalb. Der Link öffnet das ausgewählte Spiel. In der Party-Lobby führt er zur Lobby.
-- **QR-Code** · Gäste vor Ort scannen den internen Link mit der Smartphone-Kamera. Der QR-Code bleibt auch bei aktiviertem externem Zugang intern.
+- **QR-Code** · Bei **LAN** und **LAN + Internet** öffnet der QR-Code die lokale Adresse. Im Modus **Internet** führt er zum öffentlichen HTTPS-Link.
 
-### Vorhandenen HTTPS-Zugang verwenden
+### Hosting-Modus und Ping
 
-Der externe Zugang ist beim Start aus. Der Host kann unter **Einladen → Öffentliche IP einrichten** die öffentliche IPv4-Adresse mit optionalem HTTPS-Port hinterlegen. Alle Teilnehmer sehen dann den externen Link. Wer den Zugang erreicht, kann als Gast beitreten. Begrenze den Zugang am Proxy auf eure Gäste. **Zugang deaktivieren** trennt externe Verbindungen. LANcade beendet den Zugang beim Schließen des Launchers oder fünf Sekunden nach dem letzten Host-Tab.
+Klicke als Host neben dem Party-WLAN auf den aktuellen Modus oder öffne **Einladen → Hosting-Modus**. Die Auswahl wird erst mit **Übernehmen** aktiv.
 
-Voraussetzung ist ein bereits eingerichteter HTTPS-Reverse-Proxy auf dem Party-PC mit gültigem Zertifikat für die IP. Er muss alle Pfade einschließlich WebSocket-Upgrades unter `/socket/` an `http://127.0.0.1:<LANcade-Port>` weiterleiten (meist Port 8787), den öffentlichen `Host` inklusive abweichendem Port beibehalten und `X-Forwarded-Proto` selbst auf `https` setzen. LANcade richtet weder Zertifikate noch Router- oder Firewallfreigaben ein.
+Der externe Zugang ist beim Start aus. LANcade beendet ihn fünf Sekunden nach dem letzten Host-Tab.
+
+| Modus | Wer kann beitreten? |
+| --- | --- |
+| LAN | Nur Gäste im lokalen Netz oder Party-WLAN. Das ist bei jedem Start die Voreinstellung. |
+| Internet | Nur Gäste über den HTTPS-Zugang. Der Host bleibt am Party-PC verbunden. Beende vorher ein aktives Party-WLAN. |
+| LAN + Internet | Gäste aus beiden Netzen spielen gemeinsam. |
+
+Beim Wechsel werden Gäste getrennt, deren Zugang wegfällt. Eine geänderte HTTPS-Adresse trennt bestehende externe Verbindungen. Der Wechsel betrifft auch laufende Spiele und Zuschauer.
+
+Dein Ping steht neben der Online-Anzahl und im Spiel oben in der Leiste. Ein Klick auf die Anzeige oder die Zuschauerliste zeigt die Werte für alle verbundenen Spieler. LANcade misst die Hin- und Rücklaufzeit in Millisekunden beim Verbinden und danach alle acht Sekunden, bevorzugt über die Spielverbindung. Bis zur ersten Messung erscheint ein Strich.
+
+### Über öffentliche IPv4 und Portfreigabe spielen
+
+1. Wähle **Internet** oder **LAN + Internet**. Bei leerem Adressfeld fragt der Host-PC die öffentliche IPv4 über [ipify](https://www.ipify.org/) ab. Der Dienst sieht die Quell-IP. LANcade sendet keine Spieler- oder Partydaten mit. Prüfe, dass die Adresse zu deinem Anschluss gehört. Du kannst sie manuell eintragen oder mit **IP ermitteln** aktualisieren.
+2. Leite im Router **TCP 443** an **Port 443 des Party-PCs** weiter. Erlaube den eingehenden Port in der Firewall. LANcade zeigt die Zieladresse des ausgewählten Netzwerks an. Bei mehreren Netzwerkkarten prüfe, welche zum Router führt. Gib den internen HTTP-Port (meist 8787) nicht frei.
+3. Bestätige die [Bedingungen von Let’s Encrypt](https://letsencrypt.org/repository/) und klicke auf **Übernehmen**. Die IP erscheint in öffentlichen Zertifikatsprotokollen. Warte, bis der HTTPS-Link angezeigt wird. Bei fehlgeschlagener Einrichtung bleibt der bisherige Modus aktiv.
+4. Klicke auf **Erreichbarkeit testen**. Schalte am Handy das WLAN aus und öffne den QR-Code über Mobilfunk. Der Host bekommt eine Bestätigung, wenn das Handy die Seite über HTTPS geladen und die verschlüsselte WebSocket-Verbindung hergestellt hat. Der Testlink gilt zwei Minuten. Ein Aufruf aus dem eigenen WLAN bestätigt keinen Zugriff von außen.
+5. Teile den HTTPS-Link mit deinen Gästen. Wer den Zugang erreicht, kann beitreten. Der Modus **LAN** beendet den integrierten Proxy und trennt externe Gäste. Entferne nicht mehr benötigte Freigaben im Router. LANcade ändert Router und Firewall nicht selbst.
+
+**Zertifikate** · Der integrierte HTTPS-Proxy braucht keine separate Installation. Er verwendet [kurzlebige IPv4-Zertifikate von Let’s Encrypt](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability). LANcade speichert die Schlüssel pro Windows-Benutzer geschützt unter `%LOCALAPPDATA%\LANcade\HTTPS`. Während des Internetbetriebs erneuert es das Zertifikat ab der Hälfte der Laufzeit. Beim nächsten Aktivieren wird ein noch gültiges Zertifikat wiederverwendet oder bei Bedarf automatisch ein neues ausgestellt. Nach einem IP-Wechsel die neue Adresse ermitteln und übernehmen.
+
+**Abweichender Port** · Bei TCP 443 läuft die [Zertifikatsprüfung](https://letsencrypt.org/docs/challenge-types/) über denselben Port (TLS-ALPN-01). Bei einem anderen HTTPS-Port, z. B. 8443, leite zusätzlich TCP 80 an Port 80 weiter (HTTP-01). Dort beantwortet LANcade nur die vorübergehende Zertifikatsprüfung. Für beide Freigaben müssen die externen und internen Portnummern übereinstimmen. Ohne eine von außen erreichbare öffentliche IPv4, etwa bei CGNAT, reicht die Freigabe am eigenen Router nicht aus.
+
+**Vorhandener Proxy** · Wenn du den HTTPS-Zugang selbst verwaltest, wähle **Vorhandenen HTTPS-Proxy verwenden**. Dein Proxy auf dem Party-PC benötigt ein gültiges Zertifikat für die IP. Leite alle Pfade einschließlich WebSocket-Upgrades unter `/socket/` an `http://127.0.0.1:<LANcade-Port>` weiter, behalte den öffentlichen `Host` inklusive abweichendem Port bei und setze `X-Forwarded-Proto` am Proxy auf `https`.
 
 ## Tipps für den Party-PC
 
@@ -72,6 +102,8 @@ Ohne vorherige Freigabe ist jede Partie eine Spaßrunde. Für den Cup wählt die
 
 Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest), bevor sie einen Spielport öffnet. Das gilt auch für PCs, die anschließend einer anderen Party beitreten. Gäste im Browser bekommen die Spieldateien vom Host. Eine laufende Party wird nicht für ein Update unterbrochen.
 
+- Die Versionsabfrage hat je Zugriffsweg fünf Sekunden Zeit. Beim Paketdownload über HTTPS oder die GitHub-CLI beginnt mit jedem empfangenen Datenblock eine neue Frist von drei Minuten. Solange Daten eintreffen, darf der Download länger dauern. Schließen des Updatefensters bricht den Download ab. Ein bekanntes Pflichtupdate bleibt erforderlich.
+- Für den Live-Test lädt ./tests/Updates.ps1 -Live das öffentliche Paket und prüft es ohne Installation. Mit -Slow dauert die Übertragung absichtlich über drei Minuten. -WithCli verlangt den Download über die installierte GitHub-CLI.
 - Gibt es eine neuere Version, lädt LANcade sie automatisch herunter, prüft die SHA-256-Summe der ZIP-Datei und die Programmversion, ersetzt die EXE und startet sie neu. Das Verzeichnis muss beschreibbar sein. Bei einem Fehler bleibt die Lobby gesperrt. Schließe bei einer Dateisperre weitere laufende Kopien und starte LANcade erneut.
 - Ohne Internet ist Spielen auch beim ersten Start möglich, solange kein neueres Release bekannt ist. Die höchste von GitHub gemeldete Version bleibt unter `%LOCALAPPDATA%\LANcade\Updates\required.txt` gespeichert. Nach einem abgebrochenen Update gilt die Sperre auch offline. Eine manuell installierte, mindestens ebenso aktuelle EXE erfüllt die Anforderung ebenfalls.
 - Die [öffentlichen Releases](https://github.com/Bibedibabedibuh/LANcade/releases) sind ohne GitHub-Konto abrufbar. Gäste im Browser brauchen keinen eigenen Download.
@@ -276,7 +308,7 @@ Im Warteraum erklärt ein Tooltip die Spielregeln, Ziele und Einstellungen, soba
 
 Ist **Auto-Handicap** aktiv, bekommen die Sieger der Runde eine zusätzliche Startreihe. Bei allen anderen entfällt eine Reihe. Das gilt auch für Teams und Bots. Das Handicap bleibt zwischen 0 und 15 und ändert sich bei einem Gleichstand aller Teilnehmer nicht. Der Host kann die Werte vor der nächsten Partie wieder anpassen.
 
-Kombiniere eine Regel mit einem Spielziel. **Klassisch** spielt jeder für sich. In **Battle** schicken zwei, drei oder vier gleichzeitig abgeräumte Reihen eine, zwei oder vier Störreihen zum Ziel. **Power-ups** ergänzt Battle um 20 Extras. Der Host wählt die Stärke der Störreihen, das Starttempo, die Rundendauer und die Zahl der nötigen Siege.
+Kombiniere eine Regel mit einem Spielziel. **Klassisch** spielt jeder für sich. In **Battle** schicken zwei, drei oder vier gleichzeitig abgeräumte Reihen eine, zwei oder vier Störreihen zum Ziel. **Power-ups** ergänzt Battle um 24 Extras. Der Host wählt die Stärke der Störreihen, das Starttempo, die Rundendauer und die Zahl der nötigen Siege.
 
 - **Last Man Standing** gewinnt, wer zuletzt übrig bleibt. Läuft die Zeit ab, entscheidet unter den Überlebenden die Punktzahl.
 - **Score Attack** wertet die Punkte aller Spieler, auch wenn ihr Feld vor Ablauf der Zeit voll war.
@@ -310,9 +342,36 @@ Unter **Deine Tasten → Brickstorm → Gamepad** wählst du **Spiel**, **Menü*
 
 Die Fallgeschwindigkeit steigt alle 30 Sekunden und alle zehn Reihen. Aufeinanderfolgende Züge mit vollen Reihen bringen Combopunkte. Räumst du mit einem gesetzten Stein alle spielbaren Felder frei, bringt der **Perfect Clear** zusätzlich 1.500 Punkte pro Level. „Gleiche Folge“ verteilt dieselbe Grundfolge an alle. „Extraformen“ mischt in jeden Satz aus sieben Steinen eine von vier Zusatzformen. „Kettenreaktion“ lässt nach jeder Auflösung einzelne Quadrate nach unten fallen und wertet neue volle Reihen erneut.
 
+### Fever, Comeback und Finale
+
+Der Host kann die drei Regeln in den Spieloptionen einzeln ein- und ausschalten. Alle drei sind voreingestellt. Goldrausch im Chaosmodus und Sudden Death bei Zeitablauf bleiben unabhängig davon verfügbar.
+
+Nach drei Abräumzügen in Folge startet **Fever**. Der goldene Rahmen und die Leiste neben dem Spielfeld zeigen die zehn Sekunden an, in denen Fallpunkte, Reihen und Perfect Clears doppelt zählen. Goldrausch und Fever zusammen bleiben bei 2×. Der feste Blitzduellpreis und Auszeichnungen bleiben unverändert.
+
+Erreicht dein Stapel eine der obersten fünf Reihen, startet einmal pro Runde die **Letzte Chance**. Schaffst du in fünf Sekunden zwei Reihen, verschwinden zusätzlich die beiden untersten spielbaren Reihen. Der feste Boden bleibt erhalten. Bei einem Überlauf gelten die normalen Regeln.
+
+Im **Finale** stehen die letzten beiden Gegner auf gleich großen Feldern nebeneinander. Bei mehr als zwei Startplätzen beginnt nach 45 Sekunden im Finale Sudden Death. Läuft die Rundenuhr früher ab, gelten die eingestellten Regeln. Score Attack und reine Zweierpartien behalten ihre normale Rundendauer.
+
+### Optionaler Chaosmodus
+
+Der Host aktiviert den Chaosmodus in den Spieloptionen und wählt unter **Chaosereignisse** die gewünschten Effekte aus. Standardmäßig sind alle verfügbaren Ereignisse ausgewählt. Jedes kommt einmal an die Reihe, bevor sich die Auswahl neu mischt. Ein einzelnes Ereignis wiederholt sich. Bei leerer Auswahl entfällt auch der Countdown.
+
+Das erste Ereignis beginnt nach 30 Sekunden, die nächsten folgen im Abstand von 30 bis 60 Sekunden. Alle Spieler erhalten fünf Sekunden Vorwarnung. Die folgenden Effekte gelten für alle und dauern standardmäßig zwölf Sekunden.
+
+| Ereignis | Wirkung |
+|---|---|
+| Goldrausch | Doppelte Spielpunkte |
+| Kernschmelze | Alle drei bis fünf Steine ein magischer Kern, nur im Modus Power-ups |
+| Schwerelosigkeit | Ein Drittel des normalen Falltempos |
+| Adrenalin | Doppeltes Falltempo |
+| Erdbeben | Alle Quadrate fallen einmalig nach unten |
+| Formenwahnsinn | Nur Sonderformen für neu gezogene Steine |
+| Stromausfall | Die Vorschau fällt aus |
+| Blitzduell | Wer innerhalb von 20 Sekunden zuerst vier Reihen schafft, bekommt 1.000 Punkte. Gleichzeitige Sieger erhalten den vollen Bonus. |
+
 ### Ziele und Extras
 
-Gelb markiert dein Ziel. Ein Ausrufezeichen kennzeichnet Angreifer. Q wechselt das Ziel. Klicke ein Gegnerfeld an, um es zu fixieren, und erneut für Automatik. Getroffene sind drei Sekunden geschützt. Automatisch wird nach Möglichkeit ein ungeschützter Gegner gewählt. Ein gegen ein geschütztes Ziel eingesetztes Extra bleibt im Inventar.
+Gelb markiert dein Ziel. Ein Ausrufezeichen kennzeichnet Angreifer. Q wechselt das Ziel. Klicke ein Gegnerfeld an, um es zu fixieren, und erneut für Automatik. Der erste Treffer schützt dich drei Sekunden, der zweite innerhalb von 15 Sekunden fünf und jeder weitere in diesem Zeitfenster sieben. Frost und Spiegel teilen sich eine Sperre von zwölf Sekunden. Höchstens zwei negative Zeiteffekte wirken gleichzeitig. Automatisch wird nach Möglichkeit ein ungeschützter Gegner gewählt. Ein gegen ein geschütztes Ziel eingesetztes Extra bleibt im Inventar.
 
 Die **Angriffsvorschau** zeigt dir das anfliegende Extra, den Absender und die Restzeit. Bis zum Treffer hast du 1,2 Sekunden für Schild oder Bumerang. Bei Müll und Störreihen gilt das längere Konterfenster.
 
@@ -327,6 +386,10 @@ Räume die Reihe mit dem Kern ab oder zerstöre das markierte Quadrat mit einem 
 | Bombe | Sprengt unter dem Schattenstein im Radius 3. Bis Radius 6 fallen übrige Quadrate einzeln nach. |
 | Reinigung | Schiebt die Quadrate jeder eigenen Reihe nach links. |
 | Magnet | Verdichtet die eigenen Spalten nach unten. |
+| Schwerkraft | Verdichtet sofort und zehn Sekunden lang nach jedem Setzen die eigenen Spalten und löst Ketten aus. |
+| Zeitlupe | Halbiert zehn Sekunden lang das eigene Falltempo. |
+| Lückenbüßer | Füllt vollständig eingeschlossene Hohlräume. Seitlich erreichbare Öffnungen bleiben frei. |
+| Stromausfall | Schaltet die Vorschau des Ziels acht Sekunden lang aus. Hold bleibt verfügbar. |
 | Schild | Fängt innerhalb von zwölf Sekunden einen Angriff ab. |
 | Müll | Schickt zwei Störreihen mal eingestellter Stärke. |
 | Tausch | Tauscht die Stapel zweier Spieler. Punkte und Inventar bleiben bei ihnen. |
@@ -359,7 +422,7 @@ Standardmäßig spielt das Chiptune-Stück der jeweiligen Arena. Du kannst einen
 
 ### Auszeichnungen und Platzwechsel
 
-Am Rundenende erscheinen zuerst die Plätze ohne Boni. Mit „Weiter“ deckt ihr die Auszeichnungen gemeinsam auf. Pfeile zeigen Platzwechsel nach jeder Vergabe. „Statistik“ zeigt die Rundenwerte und markiert aufgedeckte Auszeichnungen mit einem Stern. Es gibt 17 Titel. Bei Gleichstand entfällt der jeweilige Titel.
+Am Rundenende erscheinen zuerst die Plätze ohne Boni. Mit „Weiter“ deckt ihr die Auszeichnungen gemeinsam auf. Pfeile zeigen Platzwechsel nach jeder Vergabe. „Statistik“ zeigt die Rundenwerte und markiert aufgedeckte Auszeichnungen mit einem Stern. Es gibt 23 Titel. Bei Gleichstand entfällt der jeweilige Titel.
 
 - **Blockkönig**, **Blitzfinger**, **Combomeister** und **Putzteufel** belohnen Reihen, Steine pro Minute, die höchste Combo-Stufe und Perfect Clears.
 - **Terrorist**, **Unantastbar**, **Lieblingsopfer** und **Erzfeind** zählen erfolgreiche Angriffe, abgewehrte Angriffe, erlittene Treffer und Treffer gegen denselben Gegner.
@@ -371,6 +434,12 @@ Am Rundenende erscheinen zuerst die Plätze ohne Boni. Mit „Weiter“ deckt ih
 - **Pazifist** geht an den aktiven Spieler mit den wenigsten gestarteten Angriffen, auch bei null. Mindestens zwei Spieler müssen je eine gültige Eingabe und einen gesetzten Stein haben. Der Titel entfällt in Klassisch. Ein Meteoritenschauer zählt einmal, selbst wenn er mehrere Gegner trifft.
 - **Dauerbrenner** misst die Zeit zwischen dem ersten und letzten Abräumen innerhalb derselben Combo.
 - **Fotofinish** geht bei einem durch Punkte entschiedenen Einzelsieg an den Erstplatzierten, wenn sein Vorsprung höchstens fünf Prozent seiner Basispunkte beträgt. Entscheidend ist die Reihenfolge vor den Boni.
+- **Eiskalt** zählt die bei kritischer Stapelhöhe abgeräumten Reihen.
+- **Architekt** prämiert die wenigsten eingeschlossenen Lücken im Schnitt nach jedem Setzen. Mindestens zwei Spieler müssen je fünf Steine setzen.
+- **Underdog** vergleicht den schlechtesten Platz in den letzten 30 Sekunden mit dem Endplatz vor Boni.
+- **Nerven aus Stahl** summiert alle Zeitabschnitte in der Gefahrenzone.
+- **Doppelagent** zählt unterschiedliche getroffene Gegner, mindestens zwei.
+- **Serientäter** belohnt die längste Serie von mindestens zwei Treffern ohne gegnerische Abwehr.
 
 Wie bei Galaxy Brawl ist der erste Titel pro Spieler 250 Punkte je gespielter Minute wert, mindestens 500 Punkte. Für jeden vollen Titelwert Abstand unter dem Median der Ausgangspunkte kann ein weiterer verdienter Titel punkten, höchstens zwei zusätzlich. Bei Team Battle zählt dafür der Punktestand des Teams. Die Boni können die Reihenfolge überall dort ändern, wo Punkte entscheiden. Überleben hat in Last Man Standing und Team Battle weiter Vorrang. Der Endstand bestimmt Rundensieg, Auto-Handicap und am Ende der Partie die Wertung der Party-Session.
 
@@ -401,13 +470,23 @@ Du kannst vor dem Start jeden Bot einzeln umstellen oder entfernen. Beim Moduswe
 
 **Starttempo.** Der Host wählt für alle eine Stufe von 1 bis 99. Die Anzeige nennt die Zeit pro neuer Reihe von 5,90 bis 0,30 Sekunden. Das Feld steigt stufenlos schneller, im Battle Royale früher als in Endless und Time Attack. Gefährdete Spalten hüpfen, sobald sie sich dem oberen Rand nähern. Im Training hebst du das Feld selbst an. Halte Shift oder „Anheben“ für einen stufenlosen Vorschub und lass zum Stoppen los. Kurzes Antippen schiebt eine Reihe nach.
 
-**Spielstufe.** Der Host wählt unabhängig von Starttempo und Bot-Stärke zwischen Locker, Normal und Schwer. In Endless und Time Attack bleiben am oberen Rand 1,8 / 0,8 / 0,4 Sekunden, im Battle Royale 2,2 / 1,2 / 0,8 Sekunden. Auf Schwer gibt es sechs statt fünf normale Farben. Eine Dreiergruppe löst sich auf Locker in 0,88 Sekunden auf, auf Normal in 0,70 und auf Schwer in 0,44. In dieser Zeit kannst du den nächsten Treffer vorbereiten. Im Training bleibt die Rettungszeit unbegrenzt. Die Musik wechselt bei Gefahr das Tempo. „Ton“ schaltet Musik und Effekte gemeinsam um.
+**Spielstufe.** Der Host wählt unabhängig von Starttempo und Bot-Stärke zwischen Locker, Normal und Schwer. In Endless und Time Attack bleiben am oberen Rand 1,8 / 0,8 / 0,4 Sekunden, im Battle Royale 2,2 / 1,2 / 0,8 Sekunden. Auf Schwer gibt es sechs statt fünf normale Farben. Eine Dreiergruppe löst sich auf Locker in 0,94 Sekunden auf, auf Normal in 0,76 und auf Schwer in 0,48. Auf Normal dauern Vierer 0,90, Fünfer 1,06 und Sechser 1,20 Sekunden. Ab der zweiten Kettenstufe gewinnst du pro Stufe 0,10 Sekunden für den nächsten Zug, bis zu 0,40 Sekunden. Im Training bleibt die Rettungszeit unbegrenzt.
+
+**Musik und Effekte.** Mit dem Tempo setzt mehr Schlagzeug ein. Lange Ketten verstärken die Melodie und lassen den Rahmen leuchten. Bei Gefahr hörst du einen Herzschlag, bei einer Rettung einen kurzen Akkord. Sobald im Battle Royale noch zwei Spieler übrig sind, beginnt die Finalmusik. „Ton“ schaltet Musik und Effekte gemeinsam um.
 
 **Aktive Ketten.** Nach dem Blinken platzen die Steine im Takt aufsteigender Töne. Währenddessen kannst du an anderer Stelle weitere Gruppen auflösen. Lege zum Beispiel zwei gleiche Symbole neben eine Lücke, bevor ein passender Stein von oben nachrückt. Trifft ein durch die Auflösung nachgerückter oder gerade freigelegter Stein, verlängert sich die Kette. Unabhängige Treffer zählen separat. Bereits leere Felder sind sofort frei. Mit zwei schnellen Tauschaktionen kannst du einen Stein über eine Lücke schieben, bevor er absinkt. Du kannst einen fallenden Stein seitlich abfangen, ohne seine Kette zu unterbrechen. Gleichzeitig eintreffende Gruppen bilden eine Kombination, zeitversetzte Folgetreffer erhöhen die Kettenstufe einzeln. Ab Mittel bereitet auch der Bot während des Auflösens Ketten vor.
 
 **Zeitgewinn.** Ab vier gleichzeitig abgeräumten Steinen oder der zweiten Kettenstufe pausieren Anstieg und Gefahr am oberen Rand. Nahe am oberen Rand verdoppelt sich der Bonus. Der Zeitvorrat wächst auf bis zu sechs Sekunden. „Anheben“ beendet den Stopp. Die zwei Minuten in Time Attack laufen weiter.
 
+**Knappe Rettung.** Befreist du den oberen Rand im letzten Viertel der Rettungszeit, erhältst du bis zu eine Sekunde Stoppzeit. Das geht einmal alle 15 Sekunden und nur, wenn du den Stapel gerade nicht weiter anhebst. Auch hier gilt die Grenze von sechs Sekunden.
+
+**Risiko.** Außerhalb des Trainings öffnet jede manuell nachgeschobene Reihe ein Zeitfenster von 2,5 Sekunden. Der goldene Balken zeigt die verbleibende Zeit. Erst der nächste Treffer bringt zehn Punkte je Reihe für bis zu drei Reihen und zusätzlich 10 % seiner Punkte. Befinden sich Steine in den obersten vier Reihen, steigt der Zuschlag auf 20 %, in den obersten zwei auf 30 %. Ohne Treffer verfällt der Bonus.
+
 **Störblöcke und Schocksteine.** Im Battle Royale schicken Gruppen ab vier normalen Steinen graue Störblöcke. Ab acht Steinen teilt sich der Angriff auf mehrere Riegel auf. Eine Zweierkette schickt eine volle Reihe, eine Dreierkette zwei Schichten und längere Ketten bis zu zwölf. Über dem Zielfeld erscheinen die Riegel nacheinander. Die Zahl am Kettenblock wächst mit jeder weiteren Schicht. Nach dem Ende der Kette beginnt der Anflug. Die Riegel fallen zeitversetzt. Die Flugzeit hängt von Spielstufe, Größe und Material ab. Bei einem Treffer zeigen sich die Farben der untersten Schicht nacheinander. Danach kannst du sie tauschen. Der Effekt springt auf angrenzende graue Blöcke über. Drei silberne Blitze schicken einen Metallriegel, jeder weitere Blitz im selben Treffer einen zusätzlichen. Metall lässt sich nur durch einen direkten Treffer daneben, darüber oder darunter öffnen. Im Training kannst du die Blitzkombination üben.
+
+**Handicap.** Vor dem Start kann der Host in Time Attack und Battle Royale mit mehreren Teilnehmern den automatischen Anstieg für jeden Spieler und Bot einzeln anpassen. Zur Wahl stehen −15 %, −10 %, 0 %, +10 % und +20 %. Ohne Anpassung spielen alle mit demselben Tempo. Manuelles Anheben, Auflösezeiten und Rettungszeit bleiben gleich.
+
+**Finale.** Gold markiert dein Ziel, Rot deinen Angreifer. Du siehst die Störblöcke zwischen den Feldern fliegen. Scheidet dein Ziel aus, übernimmst du dessen Ziel. Sobald nur noch zwei Spieler übrig sind, seht ihr beide Felder gleich groß, auch beim Zuschauen. Nach einer Minute im Duell steigt das Tempo um eine zusätzliche Stufe, danach alle drei Sekunden um eine weitere bis höchstens Stufe 99.
 
 ### Rundenstatistik und Auszeichnungen
 
@@ -415,7 +494,12 @@ Zuerst seht ihr die Plätze ohne Boni. Mit „Weiter“ deckt ihr gemeinsam je e
 
 | Titel | Bedingung |
 |---|---|
-| Kettenreaktion | Längste Kette ab zwei Stufen |
+| Kettenkönig | Längste Kette ab zwei Stufen |
+| Comeback Kid | Größte Verringerung des eigenen Punkterückstands auf die Spitze vom höchsten Rückstand bis zum Rundenende |
+| Abrissbirne | Meiste Gegner durch eigene Störblöcke am oberen Rand ausgeschaltet |
+| Überraschungsgast | Meiste Punkte im letzten Fünftel der Runde, höchstens in den letzten 15 Sekunden |
+| Präzisionsarbeit | Höchster Anteil an Tauschzügen mit direktem Treffer bei mindestens zehn Tauschzügen |
+| Blitzableiter | Meiste vollständig aufgelöste Metallblöcke |
 | Volltreffer | Größte Kombo ab vier Steinen |
 | In letzter Sekunde | Meiste Rettungen aus der Gefahrenzone am oberen Rand |
 | Blockbrecher | Meiste befreite Störfelder |
@@ -503,11 +587,15 @@ Das Umgebungslicht färbt Rümpfe in jedem Sektor leicht ein. Über dem Boden ve
 
 Slot 5 aktiviert automatische Lenkraketen. Sie erfassen Luft- und Bodenziele unabhängig von der Feuertaste. Grüne Rahmen zeigen die Ziele, der grüne Balken rechts den Nachladefortschritt. Ohne Ziel bleibt die Salve bereit. Stufe 1 feuert eine Rakete alle 3 Sekunden, Stufe 2 zwei alle 2,5 Sekunden und Stufe 3 drei alle 2 Sekunden. Jede Rakete verursacht fünf Schadenspunkte.
 
-Die untere Leiste zeigt die erreichte und die maximale Stufe je Ausbau. Slot 2 verstärkt die feste Hauptwaffe deines Jägers von Stufe 1 bis 5. Die Viper feuert Plasma, die Phantom durchschlagende Laser und die Titan Streufeuer. Jede der vier Verbesserungen erhöht den Schaden um 35 % des Grundschadens. Bei einem Abschuss oder Diebstahl bleibt die Grundstufe erhalten. Die anderen Ausbauten haben jeweils drei Stufen. Der Nova-Vorrat rechts ist separat auf fünf begrenzt. Goldene Doppelpfeile rücken die Markierung ein Feld weiter. Das grüne Kreuz repariert bis zu 30 Energie. Hinter Sperren und nach jedem Bosskampf erscheint genau ein zufälliger Bonus. An derselben Stelle erhalten alle Piloten derselben Runde die gleiche Auswahl. Der Cyanstern gibt eine Nova. Das magentafarbene Dollarzeichen bringt 350 Punkte. Das lila Portal versetzt dich um 180 m nach vorn und überspringt eine reguläre Gegnerwelle. Vorhut und Endboss bleiben erhalten. Reicht der Sprung über das Sektorende hinaus, zählt der Rest für den nächsten Sektor. Im Boss Rush zählt nur der Streckengewinn. Beim Sprung zieht der Hintergrund mit lila Lichtspuren und Bewegungsunschärfe vorbei. Schiffe, Projektile und HUD bleiben scharf.
+Die untere Leiste zeigt die erreichte und die maximale Stufe je Ausbau. Slot 2 verstärkt die feste Hauptwaffe deines Jägers von Stufe 1 bis 5. Die Viper wächst von Doppelplasma auf vier pulsierende Plasmakanonen, die Phantom von zwei durchschlagenden Lasern auf drei Hochenergielaser. Die Titan verteilt ihr Streufeuer auf drei, fünf, fünf schwere, sieben und schließlich neun Geschosse. Jede der vier Verbesserungen erhöht den Gesamtschaden einer vollständig treffenden Salve um 35 % des Grundwerts. Bei einem Abschuss oder Diebstahl bleibt die Grundstufe erhalten. Tempo, Heck, Drohnen und Lenkraketen haben jeweils drei Stufen. Slot 6 zeigt denselben Nova-Vorrat bis fünf wie die Sidebar. Goldene Doppelpfeile überspringen volle Felder und bringen bei Vollausbau 250 Punkte. Nach einem Abschuss verlierst du rund 35 % der erworbenen Stufen, auf Bullet Hell 50 %. Die Nova-Reserve halbiert sich. Nach dem Wiedereinstieg kannst du acht Sekunden lang bis zu drei verlorene Stufen oder Novas am Abschussort bergen. Das grüne Kreuz repariert bis zu 30 Energie. Hinter Sperren und nach jedem Bosskampf erscheint genau ein zufälliger Bonus. An derselben Stelle erhalten alle Piloten derselben Runde die gleiche Auswahl. Der Cyanstern gibt eine Nova. Das magentafarbene Dollarzeichen bringt 350 Punkte. Das lila Portal versetzt dich um 180 m nach vorn und überspringt eine reguläre Gegnerwelle. Vorhut und Endboss bleiben erhalten. Reicht der Sprung über das Sektorende hinaus, zählt der Rest für den nächsten Sektor. Im Boss Rush zählt nur der Streckengewinn. Beim Sprung zieht der Hintergrund mit lila Lichtspuren und Bewegungsunschärfe vorbei. Schiffe, Projektile und HUD bleiben scharf.
+
+In Score Attack, Endless und Team Battle geben Abschüsse, Bodenziele, Formations- und Arcade-Boni ab 105 % Tempo 5 % mehr Punkte, ab 115 % sind es 10 %. Bei „Bessere Beute“ und „Beides“ erscheint nach 12 bis 20 Sekunden Rückstand ein grünes Ziel. Sein Abschuss verbessert die erste noch ausbaubare Waffe in der Reihenfolge Hauptwaffe, Heck, Drohnen, Lenkraketen, Nova.
+
+In Zeitrunden zeigt das Finale ab 30 Sekunden Restzeit den direkten Rivalen und Abstand. Ab 15 Sekunden kommen zwei goldene Bonusziele mit je 150 Extrapunkten. In den letzten fünf Sekunden können als neue Sabotagen nur Diebstahl oder Lenkrakete eintreffen. Bereits laufende Effekte bleiben bestehen. Die letzte Sekunde sperrt den Start neuer Angriffe. Auf Zeitlupe und Standbild folgt die Highscore-Sequenz.
 
 Asteroiden und unzerstörbare Blockaden erscheinen nur auf freien Bahnen in The Armada und Event Horizon. Rote Energiesperren mit Totenkopf warnen vor tödlichem Kontakt. Vier Hangarformen und sechs Industrieanlagen zeigen je nach Schaden intakte Dächer, aufgerissene Flächen oder ausgebrannte Ruinen. Panzer und Schiffe patrouillieren, drehen ihre Geschütze zum Spieler und eröffnen gezielt das Feuer. Im Überflug bringt ein Panzer 150 Punkte, ein Brückenabschnitt oder ein Nest 200, ein Hangar oder eine Relaisstation 300, ein Depot 400 und ein Schiff 450. Hauptwaffen, Spezialgeschosse und Novas treffen die Ziele. Wracks und Brandspuren bleiben auch nach dem Respawn auf deiner Karte. Die Bodenziele zählen für den Punktestand und ändern weder die Abschussserie noch die Häufigkeit von Kapseln.
 
-Bei Vorhut und Endboss bremst das Scrolling in 1,35 Sekunden bis zum Stillstand. Nach der Explosion beschleunigt es in 1,55 Sekunden auf das Tempo der aktuellen Flughöhe. Beim Sektorwechsel gehen die Landschaften mit vertikaler Bewegungsunschärfe ineinander über. Über 100 Prozent Tempo erscheinen am Rand Geschwindigkeitslinien. Das HUD zeigt oben die Wirkung und verbleibende Zeit einer Sabotage. Spiegelung, Waffenstörung, EMP und Schatten dauern jeweils zehn Sekunden, auch während des Wiedereinstiegs. Ab einem erfolgreichen Angriff ist der Pilot für alle anderen als Ziel gesperrt. Die Sperre beträgt je nach Platzierung beim Treffer 10 bis 30 Sekunden. Die Sabotage lädt sich vom ersten bis zum letzten Platz linear um bis zu 5 % schneller auf. Laufende Verstärkungen und Lenkraketen müssen ebenfalls verschwunden sein. Die Rangliste zeigt die Restzeit. Wenn mehrere Piloten gleichzeitig dasselbe Ziel angreifen, zählt nur der erste erfolgreiche Angriff. Alle anderen behalten ihre Ladung. Bei jedem Schattenangriff liegen die langsam wandernden dunklen Bereiche an anderen Stellen. Eine dünne rote Linie kündigt den Schuss der Railgun an. Der helle Strahl trifft für eine Viertelsekunde entlang dieser Linie und verursacht pro Schuss höchstens einmal Schaden.
+Bei Vorhut und Endboss bremst das Scrolling in 1,35 Sekunden bis zum Stillstand. Nach der Explosion beschleunigt es in 1,55 Sekunden auf das Tempo der aktuellen Flughöhe. Beim Sektorwechsel gehen die Landschaften mit vertikaler Bewegungsunschärfe ineinander über. Über 100 Prozent Tempo erscheinen am Rand Geschwindigkeitslinien. Eine Energiekugel in Spielerfarbe kündigt die Sabotage eine Sekunde vor dem Treffer an und sperrt das Ziel sofort. Das HUD zeigt den Angreifer, die Wirkung und die Restzeit. Spiegelung, Waffenstörung, EMP, Schatten, Magnetstörung, Schwere Fracht, Schrottregen und Fehlzündung dauern jeweils zehn Sekunden, auch während des Wiedereinstiegs. Bei Schrottregen kosten Trümmer je 12 Energie. Bei Fehlzündung feuert nur die Hauptwaffe unregelmäßig. Ab einem erfolgreichen Angriff ist der Pilot für alle anderen als Ziel gesperrt. Die Sperre beträgt je nach Platzierung beim Treffer 10 bis 30 Sekunden. Die Sabotage lädt sich vom ersten bis zum letzten Platz linear um bis zu 5 % schneller auf. Laufende Verstärkungen und Lenkraketen müssen ebenfalls verschwunden sein. Die Rangliste zeigt die Restzeit. Wenn mehrere Piloten gleichzeitig dasselbe Ziel angreifen, zählt nur der erste erfolgreiche Angriff. Alle anderen behalten ihre Ladung. Bei jedem Schattenangriff liegen die langsam wandernden dunklen Bereiche an anderen Stellen. Eine dünne rote Linie kündigt den Schuss der Railgun an. Der helle Strahl trifft für eine Viertelsekunde entlang dieser Linie und verursacht pro Schuss höchstens einmal Schaden.
 
 Jeder Sektor hat ein eigenes Chiptune-Stück. Bei Bossen läuft sein Thema schneller und bekommt eine zusätzliche Begleitstimme. Die Musik entsteht offline per Web Audio. Für eine Hörprobe aller zehn Stücke in PowerShell `$env:GALAXY_AUDIO="1"` setzen und `node tests/galaxy-browser.cjs` ausführen. Die Datei entsteht unter `shots/galaxy-music.wav`. Der Animationstest `node tests/galaxy-motion.cjs` benötigt `sharp` und `@napi-rs/canvas`. Er rendert einen inszenierten Sektorwechsel samt Boss und Sabotage nach `shots/galaxy-motion.webp`.
 
@@ -553,16 +641,42 @@ Der Host kann freie Plätze mit drei Bot-Stufen besetzen und die Strecke für di
 
 Zwei bis zwölf Panzer spielen gleichzeitig auf Funkstille, Eisbruch oder Glutstrom. Der Host wählt zwei bis fünf Minuten, die Windstärke und bei Bedarf Bots in drei Stufen. Die Standardrunde dauert drei Minuten. Abschüsse zählen drei Punkte, Vorlagen einen, Selbstunfälle kosten einen. Gleiche Punkte teilen den Rang. Bots belegen Plätze und erhalten keine Session-Punkte.
 
+| Spielmodus | Ablauf und Wertung |
+| --- | --- |
+| Classic | Die höchste Punktzahl gewinnt. |
+| Last Tank Standing | Jeder startet mit drei Leben. Nach dem dritten Verlust schaust du zu. Der letzte Panzer gewinnt. Am Zeitlimit entscheiden die übrigen Leben und dann die Punkte. Ausgeschiedene werden nach Überlebenszeit platziert. |
+| Team Tantrum | Die Sitzreihenfolge verteilt die Panzer möglichst gleichmäßig auf zwei bis vier Teams. Teamfarbe und T-Nummer markieren Verbündete. Eigenbeschuss bleibt für dich gefährlich, Verbündete sind vor direktem Schaden geschützt. Gelände bleibt zerstörbar. Die Teammitglieder teilen sich den Rang ihrer Punktesumme, auch in der Party-Session. |
+| Weapon Roulette | Alle erhalten alle 15 Sekunden dieselbe Waffe. Die wertvollste seit dem Wechsel eingesammelte Kiste bestimmt die nächste Waffe für alle. Bei gleicher Stufe zählt die letzte Kiste. Ohne Kiste entscheidet der Zufall. Der Teleport bleibt separat verfügbar. |
+
+30 Sekunden vor dem Ende kommen die letzte goldene Kiste, intensivere Musik und die Anzeige des Abstands zum nächsten Rang. In den letzten zehn Sekunden warnt ein Countdown. Es gibt keine neuen Abwürfe. Bei LAST SHOT! endet das Feuern. Bereits fliegende Geschosse zählen bis zum Einschlag, laufende Effekte bis zu vier Sekunden nach dem letzten Flug.
+
+Der Host kann Sudden Death aktivieren. Liegen mehrere Panzer oder Teams gemeinsam vorn, kämpfen nur sie bis zu 30 Sekunden mit 40 HP und Standardkanonen ohne Wiedereinstieg. Alle übrigen schauen zu. Das Stechen entscheidet die Platzierung ohne weitere Punkte. Überlebende teilen nach Ablauf der Zeit den Sieg.
+
 - Mit A und D fahren, mit Maus oder Pfeiltasten zielen. Linke Maustaste oder J zum Laden halten und zum Feuern loslassen. Kurzes Tippen wiederholt die Stärke. W und S korrigieren sie. Rechtsklick oder K aktiviert den Schild.
 - Mit dem Mausrad zoomen. Ein Klick aufs Rad zeigt alle aktiven Panzer, ein weiterer kehrt zum eigenen Panzer zurück. Auf der Minikarte ziehen oder mit Umschalttaste und Maus die Landschaft verschieben. F zeigt die gesamte Karte, C aktiviert die automatische Schussverfolgung mit Standardzoom. Das gelbe Kreuz markiert den Einschlag für zehn Sekunden. Reduzierte Effekte schalten Schussverfolgung und Hintergrundbewegung aus.
 - Q und E wechseln zwischen allen Waffen. Überfahrene Kisten liefern automatisch eine Einmalwaffe. Die Reserve zeigt jede gesammelte Sorte mit Stückzahl. Klicke oder tippe darauf, um direkt zu wählen, oder schalte mit 5 durch die Superwaffen. Getroffene Kisten explodieren auch in der Luft.
-- Jedes Paket enthält eine Einmalwaffe. Neben Hangroller, Kaskade, Suchfunke und Kesselknall gibt es Napalm mit vier Sekunden Bodenfeuer, eine zweimal abprallende Hüpfgranate, einen Luftangriff mit fünf Bomben und eine seltene Atombombe mit 1,8 Sekunden Vorwarnung.
-- Das Sprengschaf hüpft bis zum Panzerkontakt oder fünf Sekunden nach der Landung. Die Bananenbombe setzt nach einem Aufprall und einem Sprung fünf explosive Mini-Bananen frei. Die Bodentruppen setzen am Einschlagort fünf Soldaten ab, die gemeinsam den nächsten gegnerischen Panzer angreifen. Jeder hat drei Schüsse. Nach spätestens 18 Sekunden endet der Einsatz.
+- Alle Waffen laden gemeinsam 3,2 Sekunden nach. Fahre, ziele und wechsle währenddessen weiter. Frühes Loslassen speichert die Stärke. Tippe nach dem Signal kurz, um mit dieser Stärke zu schießen. Der Schild fängt in 1,5 Sekunden bis zu 50 Schaden ab und ist 9,5 Sekunden nach Aktivierung wieder bereit.
+- Der Wind wird zu Rundenbeginn bis zur gewählten Stärke ausgelost und bleibt konstant. Der Windsack zeigt die Richtung. Jeder Panzer bekommt pro Runde einen Teleport. Die Kapsel versetzt ihn zum ersten freien Bodenplatz am Einschlag. Geht sie ins Aus oder fehlt ein Landeplatz, kommt sie zurück in die Reserve.
+- Reguläre Pakete sind grün (Common, 55 % für Hangroller, Kaskade, Suchfunke oder Hüpfgranate), violett (Epic, 35 % für Napalm, Kesselknall, Sprengschaf, Bananenbombe oder Bodentruppen) oder gold (Legendary, 8 % Luftangriff und 2 % Atombombe). Zusätzlich kommt nach 45 Sekunden und dann alle 65 Sekunden eine angekündigte goldene Kiste zwischen aktiven Panzern, sofern noch mindestens 18 Sekunden verbleiben. Die Minikarte markiert sie.
+- Tippe im Flug erneut auf Feuer, um das Schaf zu zünden, die Banane in fünf Mini-Bananen zu teilen oder die Lenkung des Suchfunkens zu aktivieren. Das Schaf explodiert auch bei Kontakt oder fünf Sekunden nach der Landung. Die Banane teilt sich auch nach einem Sprung. Mit R, A am Pad oder der eingeblendeten Taste wählst du vor dem Schuss den Granatzünder (2 bis 5 Sekunden ab Abschuss) oder die Anflugrichtung für fünf Bomben. Ein direkter Treffer zündet die Hüpfgranate sofort.
+- Napalm breitet sich vier Sekunden lang mit dem Wind und bergab aus. Die Atombombe warnt drei Sekunden lang mit Sirene und Radius. Fünf Soldaten greifen gemeinsam den nächsten Gegner an. Jeder hat drei Schüsse. Explosionen können Soldaten ausschalten. Nach spätestens 18 Sekunden endet der Einsatz.
+- Trefferauszeichnungen bringen keine Bonuspunkte. DIRECT HIT! gilt für direkte Treffer mit Schaden, LONG SHOT! ab einem Drittel der Kartenbreite, MOVING TARGET! für fahrende Ziele, BANK SHOT! nach einem Abpraller. DOUBLE KILL! gilt für zwei Abschüsse innerhalb einer halben Sekunde, LAST STAND! für einen Abschuss mit einem verbliebenen Lebenspunkt, LANDSLIDE! für einen tödlichen Sturz nach Bodenzerstörung und TANK TANTRUM! für einen Selbstunfall.
+- Persönliche Rivalitäten gelten für eine Runde. Zwei Abschüsse gegen denselben Gegner ohne Gegenschlag machen dich zu seiner Nemesis. Nach drei bekommst du Domination. Der Gegenschlag bringt Revenge und beendet die Serie. Kingslayer gibt es für den Abschuss des alleinigen Spitzenreiters. Denied erhält, wer dem eigenen Angreifer in den letzten zwei Sekunden vor dem Tod noch Schaden zugefügt hat. Die Sprüche lassen sich unter Optionen abschalten.
+- Die Lobby-Option Kopfgeld ist standardmäßig ab drei Panzern aktiv. Der Host kann sie immer ein- oder ausschalten. Wer mindestens sechs Punkte vor dem Zweiten liegt, trägt eine Krone. Ein Abschuss dieses Panzers gibt zusätzlich zwei Punkte. Selbstunfälle lösen keine Auszahlung aus. Der Bonus steckt im Punktestand und steht separat in der Statistik.
+- Die LANcade-Siegerehrung vergibt bis zu fünf punktfreie Ehrentitel. Sie berücksichtigt eindeutige Rekorde und bevorzugt unterschiedliche Spieler. Zur Auswahl stehen Sniper Elite (weitester Direkttreffer), Sheep Commander (Schafabschüsse), Demolition Expert (abgetragenes Gelände), Banana King (Schaden einer Bananenbombe samt Splittern), Iron Wall (abgewehrter Schaden), Lucky Bastard (wenigste überlebte HP), Bullet Magnet (gegnerische Treffer), Own Worst Enemy (Selbstunfälle), Loot Goblin (Kisten) und Public Enemy (unterschiedliche Angreifer).
 - Am Gamepad links fahren, rechts zielen, RT laden und X für den Schild drücken. LB und RB wechseln die Waffe. Auf dem Handy links fahren, rechts zum Zielen ziehen und loslassen. Das Spielfeld lässt sich mit dem Finger verschieben.
 
 ## POGO RUSH · Vom Moosmond zum Schiff
 
 2–12 Spieler hüpfen auf Pogos durch Wald, Abendgipfel, Wolken und Weltall. Jede Person hat ihre eigene Kamera. Die Spielleitung wählt 60, 90, 120, 150 oder 180 Sekunden und stellt Körperkontakt, Power-ups, Störungen und Aufholhilfe separat ein. Freie Plätze lassen sich mit drei Bot-Stufen auffüllen. Für ein Training reicht ein Mensch mit einem Bot.
+
+**Pogo Flow** · Jede Landung oberhalb deines bisher höchsten Tritts erhöht den Flow um eins. Ab 5 hinterlässt du eine Farbspur, ab 10 lädt die Feder um 20 % schneller, ab 15 kommen Funken und schnellere Musik dazu. Bei 20 springst du auf dem nächsten normalen Tritt automatisch 7 m hoch. Die Serie beginnt danach von vorn. Ein vorgemerkter Supersprung bleibt erhalten. Bis 20 kosten Landungen auf gleicher oder geringerer Höhe zwei Stufen, Stürze vier. Tunneltransport, Portal und Rückkehr nach einem Sturz zählen nicht als Landungen.
+
+**Routen** · Türkise Haken zeigen breite, sichere Tritte an. Orange Ausrufezeichen führen über schmalen Bruchkork, Gleiter und Lifte. Auf jedem dritten dieser Wege wartet Superuran im goldenen Stern. Es zählt sechs Einheiten und bringt 150 Punkte.
+
+**Finale** · Die Krone zeigt die alleinige Führung nach Punkten und den üblichen Regeln bei Gleichstand. Sie gibt keinen Vorteil. 15 Sekunden vor Ablauf der Spielzeit startet der Countdown, die Musik wird schneller und zusätzliche Dreiergruppen Uran erscheinen. Wer beim Abpfiff noch unterwegs ist, wird vom Traktorstrahl abgeholt. Für die Wertung zählt die bis dahin erreichte Leistung.
+
+**Ehrentitel** · Für eindeutige Bestwerte über null vergibt das Spiel Titel ohne Zusatzpunkte. Atomaufsicht sammelt das meiste Uran, Flummo springt am häufigsten, Platz da schubst am häufigsten und Kopfjäger landet am häufigsten auf anderen. Bruchpilot stürzt am häufigsten ab, Raketenwissenschaftler feuert die meisten Kanonenschüsse ab. Comeback King holt vom schlechtesten Zwischenrang nach dem Startschutz bis zum Endstand die meisten Plätze auf. Ausgeschiedene zählen dabei nicht mit.
 
 **Aufholhilfe** · Wenn ein Mitspieler sowohl bei der Besthöhe als auch bei den Punkten weit genug vor dir liegt, lädt deine Feder schneller und du kehrst nach einem Absturz früher zurück. Auf neuen Plattformen markieren türkise Pfeile die Aufwindfelder. Triff die markierte Mitte für einen höheren Grundsprung. Supersprünge haben Vorrang. Wiederholte Landungen auf derselben Höhe liefern keinen weiteren Aufwind.
 
@@ -576,7 +690,7 @@ Die Hilfe greift frühestens nach fünf Sekunden. Sie klingt aus, sobald der Rü
 
 **Wertung** · Ein Meter Besthöhe zählt 10 Punkte, ein Kristall Uran 25. Die Höhe wird auf Zentimeter gespeichert, die Punkte werden auf ganze Zahlen gerundet. Bei Gleichstand entscheidet die größere Besthöhe, dann die frühere Ankunft. Ansonsten teilen sich die Spieler den Platz. Alle können jeden Kristall einmal einsammeln, auch nach Stürzen bleibt die Ausbeute erhalten.
 
-**Strecke** · In Kurzrunden bis 90 Sekunden zählen Höhe und Uran beim Abpfiff. Das Schiff ist ab 120 Sekunden erreichbar. Bei 120, 150 und 180 Sekunden wartet es auf 180, 225 und 270 Metern. Die vier Welten wachsen gleichmäßig mit. Wer angedockt hat, behält das Ergebnis und schaut zu. Die Runde endet, wenn alle an Bord sind oder die Zeit abläuft. Mit derselben Spielzeit und demselben siebenstelligen Turmcode kannst du eine Strecke wiederholen. In der Party-Session wird sie neu ausgelost.
+**Strecke** · In Kurzrunden bis 90 Sekunden zählen Höhe und Uran beim Abpfiff. Das Schiff ist ab 120 Sekunden erreichbar. Bei 120, 150 und 180 Sekunden beträgt die Grundstrecke 360, 450 und 540 Meter. Die vier Welten wachsen mit der Spielzeit. Das Plus bei der Zielhöhe bedeutet, dass die genaue Höhe zur Halbzeit festgelegt wird. Steigt die ganze Gruppe schnell auf, verlängert sich nur der Abschnitt im Weltall. Maßgeblich sind vor allem die hinteren Plätze. Die Zielhöhe gilt für alle und bleibt danach fest. Wer angedockt hat, behält das Ergebnis und schaut zu. Die Runde endet, wenn alle an Bord sind oder die Zeit abläuft. Mit derselben Spielzeit und demselben siebenstelligen Turmcode kannst du den Plattformverlauf wiederholen. Die Gruppe bestimmt die endgültige Länge in jeder Runde neu. In der Party-Session wird sie neu ausgelost.
 
 **Steuerung** · A/D, Pfeile, Stick oder Bildschirmhälften lenken. Am Rand erscheinst du gegenüber. Jeder normale Sprung erreicht 2,5 m. Die Feder lädt in 2,4 Sekunden automatisch. Drücke bei voller Ladung einmal Leertaste, A am Gamepad oder Super auf dem Touchscreen für 4 m bei der nächsten normalen Landung. E, X am Gamepad oder Aktion löst die Kanone oder den mitgeführten Gegenstand aus. F2 öffnet die Tastenbelegung.
 
@@ -664,21 +778,25 @@ Einmal pro Rennen kannst du mit A / ← oder D / → links oder rechts den näch
 
 Auf dem Patchfeld fährt jedes Kabel automatisch. Lenke mit WASD, Pfeiltasten, Steuerkreuz oder linkem Stick. Am Handy kannst du wischen oder die Pfeile antippen. Zwei schnelle Kurven werden nacheinander gefahren. Die weißen Klammern zeigen gerade frei gewordene Felder.
 
-Jeder Chip bringt ein Glied, die blaue Kabelrolle zwei und der seltene Goldstecker drei. Die Glieder zählen sofort. Bei einer Kollision verlierst du dein Kabel. Nach frühestens zwei Sekunden (ab neun Spielern 2,5 Sekunden) steigst du mit vier Gliedern wieder ein, sobald eine sichere Bahn frei ist. Deine Sammelsumme bleibt erhalten. Start und Wiedereinstieg erhöhen sie nicht.
+Jeder Chip bringt ein Glied, die blaue Kabelrolle zwei und der Goldstecker drei. Die Glieder zählen sofort. Ein Kreuz markiert kurz die Crashstelle. Die gestrichelte Bahn zeigt deinen Wiedereinstieg nach frühestens 1,5 Sekunden (ab neun Spielern 1,8 Sekunden). Ist die Bahn blockiert, sucht das Spiel eine freie Stelle. Du bist dann 1,5 Sekunden geschützt und findest ein Sammelobjekt geradeaus. Standardmäßig bleibt ein Viertel deiner Länge abgerundet erhalten, mindestens vier Glieder. Ohne Restlänge startest du mit vier Gliedern. Die Sammelsumme bleibt erhalten. Start und Wiedereinstieg erhöhen sie nicht.
 
 Der Host wählt vor dem Start Dauer, Tempo und einen von drei Spielmodi.
 
 - Bei **Endlänge** gewinnt das längste Kabel bei Ablauf der Zeit. Während des Wiedereinstiegs beträgt die Länge null.
 - **Gesammelt** zählt alle in dieser Runde eingesammelten Glieder.
-- **Kombination** addiert Endlänge und gesammelte Glieder. Bei 12 Gliedern am Ende und 35 gesammelten Gliedern sind das 47 Punkte.
+- **Kombination** addiert die dreifache Endlänge und die gesammelten Glieder. Bei 12 Gliedern am Ende und 35 gesammelten Gliedern sind das 71 Punkte.
 
-Unter **Spielfeld** kann der Host drei Optionen frei kombinieren. Zu Beginn sind alle ausgeschaltet.
+Wähle unter **Spieloptionen → Arena** zwischen Classic mit festen Rändern, Infinity mit offenen Rändern, Serverroom mit Serverblöcken, Crossconnect mit vier Winkeln, Wormhole mit drei Tunnelpaaren und The Maze mit versetzten Wänden. Bei jeder Auswahl lädt das Spiel die passenden Voreinstellungen. Anschließend kann der Host die drei Optionen frei kombinieren.
 
 - **Offene Ränder** verbinden links mit rechts und oben mit unten. Blaue Pfeile markieren die Übergänge.
-- **Tunnel** verbindet zwei violette Öffnungen in beiden Richtungen. Die Fahrtrichtung bleibt erhalten. Ist eine Öffnung mit einem Kabel besetzt, ist die Durchfahrt blockiert. Bei gleichzeitigem Gegenverkehr crashen beide.
+- **Tunnel** verbinden gleichfarbige Öffnungen in beiden Richtungen. Die Fahrtrichtung bleibt erhalten. Ohne Schutz crashen beide Kabel bei gleichzeitigem Gegenverkehr.
 - **Hindernisse** platzieren feste, orange gestreifte Blöcke. Wer dagegen fährt, crasht.
 
-Bei Gleichstand teilen sich Spieler den Platz. Die Live-Rangliste zeigt für jeden Spieler Platz, aktuelle Kabellänge und Punkte neben dem Spielfeld, im Hochformat darunter. Halte R gedrückt oder tippe auf deinen Platz, um die Liste zu vergrößern. F2 öffnet die Tastenbelegung.
+Unter **Zusatzregeln** lassen sich Power-ups, Ereignisse und Restlänge einzeln ausschalten. Power-ups erscheinen frühestens nach zwölf Sekunden, wirken automatisch und zählen selbst keine Glieder. Der **Magnet** sammelt fünf Sekunden lang normale Fundstücke im Umkreis von zwei Feldern. **Firewall** fängt eine Kollision ab. **Ghost Mode** lässt dich vier Sekunden durch fremde Kabel fahren. **Netzwerk-Lag** bremst dich fünf Sekunden um 30 %. **Overclock** beschleunigt alle anderen für fünf Sekunden um 25 %.
+
+Das Grundtempo steigt stufenweise. In einer Minute gibt es zwei angekündigte Ereignisse, in längeren Runden drei. **Data Storm** verdoppelt für fünf Sekunden die Zahl der Fundstücke. **Gold Rush** bringt sechs Sekunden lang neue Goldstecker. **Blackout** verdunkelt das Feld für sechs Sekunden. **Overdrive** beschleunigt alle acht Sekunden lang um 20 %. Beim **Jackpot** warten bis zu acht Sekunden lang zehn Glieder nahe der Mitte. **System Overload** beschließt die letzten 15 Sekunden mit vielen Rollen und Goldsteckern. Auch ohne Ereignisse steigen im Finale die Chancen auf wertvolle Funde.
+
+Bei Gleichstand teilen sich Spieler den Platz. Die Live-Rangliste zeigt für jeden Spieler Platz, aktuelle Kabellänge und Punkte neben dem Spielfeld, im Hochformat darunter. Eine Krone markiert die alleinige Führung. Der hervorgehobene Rivale und der Punkteabstand zeigen dir das nächste Ziel. Halte R gedrückt oder tippe auf deinen Platz, um die Liste zu vergrößern. F2 öffnet die Tastenbelegung. Bis zu vier Ehrentitel pro Runde verändern die Punkte nicht.
 
 Die Bot-Stärke lässt sich pro Platz einstellen. Gäste ersetzen vor dem Start bei Bedarf Bots. Ein Einzelspiel gegen Bots bleibt lokales Training. Die Party-Session übernimmt den Endstand mit den tatsächlichen Plätzen.
 
@@ -867,7 +985,7 @@ In PowerShell aus diesem Verzeichnis starten.
     node tests/tauziehen-browser.cjs .\runtime\LANcade.exe
     node tests/language-browser.cjs .\runtime\LANcade.exe
     node --test tests/brickstorm.test.mjs
-    node --test tests/cableclash.test.mjs
+    node --test tests/cableclash*.test.mjs
     node tests/cableclash-balance.mjs
     node tests/cableclash-report.mjs out/cableclash/balance.json
     node tests/cableclash-lan.cjs .\runtime\LANcade.exe
@@ -916,6 +1034,9 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node tests/rohrkrepierer-lan.cjs .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs duel .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs reserve .\runtime\LANcade.exe
+    node tests/rohrkrepierer-browser.cjs combat .\runtime\LANcade.exe
+    node tests/rohrkrepierer-browser.cjs lives .\runtime\LANcade.exe
+    node tests/rohrkrepierer-browser.cjs roulette .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs phone .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs full .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs session .\runtime\LANcade.exe

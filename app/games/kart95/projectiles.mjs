@@ -1,4 +1,4 @@
-import {scale,turnUnit,vector,shellImpact,separateVectors} from '../../public/kart95/physics.js'
+import {scale,turnUnit,vector,shellImpact,separateVectors,rivalImpact} from '../../public/kart95/physics.js'
 import {bearings} from '../../public/kart95/rules.js'
 import {touchesPlaced} from './match.mjs'
 
@@ -42,7 +42,7 @@ function guide(o,p,flip){
   const aim=signed((dy>0?128-a:a)*(dx>0?1:-1)*256)
   const delta=signed(aim-o.bearing)
   const close=o.age>16&&x<=12&&y<=12&&!p.air
-  o.bearing=close||delta>=-2048&&delta<2048?aim:signed(o.bearing+Math.sign(delta)*1024)
+  o.bearing=close||delta>=-2048&&delta<=2048?aim:signed(o.bearing+Math.sign(delta)*1024)
   const v={heading:(o.bearing-16384)*turnUnit}
   vector(v,o.radius)
   o.vx=v.dx;o.vy=v.dy
@@ -69,7 +69,10 @@ export function shellContact(r,p,o){
   }else if((x<0)===(u<0)&&(y<0)===(v<0)){
     [u,x,v]=separateVectors(u,x,v)
   }
-  shellImpact(p,x,y*flip,(r.matchClock??r.road.art.matchClock??0)+r.tick)
+  if(p.cpuStart){
+    rivalImpact(p,false,337+r.tick)
+    p.dx=x;p.dy=y*flip
+  }else shellImpact(p,x,y*flip,(r.rivals?337:r.matchClock??r.road.art.matchClock??0)+r.tick)
   o.vx=u;o.vy=v;o.flight=0;o.vz=256
 }
 
@@ -80,13 +83,38 @@ export function projectileContact(p,o){
 
 export function advanceProjectile(r,o,owner){
   const {road,players}=r,flip=road.mirror?-1:1
+  if(o.lostAtEdge){
+    // $80:F3B6 still reattaches a wall hit before unlinking the slot.
+    // Its last, damped displacement survives in the next throw's fractions.
+    if(o.age<=4){
+      attach(o,owner,flip)
+      o.px+=brake(o.vx);o.py+=brake(o.vy)
+    }
+    o.life=0
+    return
+  }
   o.viewX=o.previousX??o.x;o.viewY=o.previousY??o.y
   o.previousX=o.x;o.previousY=o.y;o.viewLift=o.flight??o.z
   const tile=o.z>0?64:road.surface(o.x,o.y-flip*.4)
   if(o.flight!=null){
     o.flight+=o.vz;o.vz-=8
     if(o.flight<=0)o.life=0
-  }else if(o.age<=4)attach(o,owner,flip)
+  }else if(o.age<=4){
+    attach(o,owner,flip)
+    if(r.rivals){
+      // The GP projection list sees the newly attached position before
+      // the projectile moves, including the slot's retained subpixels.
+      o.previousX=(o.px/256-512)*.4
+      o.previousY=(o.py/256-512)*.4*flip
+      // A newly attached red shell can already be in the wall before
+      // its first free movement. Keep the impact for one projection.
+      if(o.kind===17&&road.surface(o.previousX,o.previousY-flip*.4)>=128){
+        o.vx=o.vy=0
+        o.vz=o.flight=256
+        o.lostAtEdge=true
+      }
+    }
+  }
   else if(tile&32){
     o.flight=o.z;o.vz=128
     return
@@ -102,7 +130,8 @@ export function advanceProjectile(r,o,owner){
       return
     }
     const p=players[o.target-1]
-    if(o.age>8&&p?.online&&!p.ghost&&!p.rescue)guide(o,p,flip)
+    // An evaded shell flies straight for its eight-field rearm interval.
+    if(o.age>8&&!o.armed&&p?.online&&!p.ghost&&!p.rescue)guide(o,p,flip)
   }
   o.px+=o.vx;o.py+=o.vy
   if(o.kind===2&&o.flight==null&&(o.vz||o.z)){

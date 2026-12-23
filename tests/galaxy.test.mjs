@@ -16,6 +16,11 @@ function match(options={},n=2){
   g.time=0
   return g
 }
+// Sample the centre of every interval of the seeded sabotage roll.
+function attackSeed(kind){
+  const desired=(kind+.5)/attacks.length
+  return Math.round(((desired-1013904223/2**32+1)%1)*2**32/1664525)
+}
 function run(g,frames){for(let i=0;i<frames;i++)tick(g)}
 test('eleven unique 500-point awards compare final statistics, keeping the original first kill',()=>{
   const g=match({},11)
@@ -235,9 +240,146 @@ test('only accepted damage counts and the interval needs two hits in the same li
   assert.equal(p.hitsTaken,4)
   assert.equal(p.longestGap,60)
 })
+test('capsules skip full systems, pay once on a full ship and reopen Nova after use',()=>{
+  const g=match({catchup:0},1),[p]=g.players
+  p.up=[3,4,3,2,3];p.nova=5
+  const cell=()=>{p.items.push({type:'cell',x:p.x,y:p.y});tick(g)}
+  cell()
+  assert.equal(p.cursor,3)
+  assert.equal(view(p).hint.slot,3)
+  p.actions.upgrade=true;tick(g)
+  assert.ok(p.fx.some(f=>f.type==='installed'&&f.slot===3))
+  cell()
+  assert.deepEqual([p.score,p.cursor,p.hint.points],[350,-1,250])
+  p.actions.nova=true;tick(g)
+  cell()
+  assert.deepEqual([p.cursor,view(p).up[5],p.nova],[5,4,4])
+  p.actions.upgrade=true;tick(g)
+  assert.equal(view(p).up[5],5)
+  assert.equal(p.nova,5)
+})
+test('salvage is personal and expires harmlessly eight active seconds after respawn',()=>{
+  for(const difficulty of [0,1,2,3]){
+    const g=match({difficulty,respawn:2}),[p,q]=g.players
+    p.wave=q.wave=20
+    p.sites=[];p.ground=[] // isolate salvage from automatic ground kills
+    p.up=[3,4,3,3,3];p.nova=5;p.x=26;p.y=32;p.hp=1
+    p.bullets.push({x:p.x,y:p.y,vx:0,vy:0,t:0})
+    tick(g)
+    const sum=()=>p.up.reduce((a,b)=>a+b)
+    const kept=difficulty===3?8:10
+    assert.deepEqual([sum(),p.nova,p.items.length,q.items.length],[kept,2,3,0])
+    while(p.dead)tick(g)
+    assert.ok(p.items.every(i=>i.type==='salvage'&&i.left===8))
+    const [first]=p.items
+    p.x=first.x;p.y=first.y
+    tick(g)
+    assert.equal(sum(),kept+1)
+    assert.ok(p.hint.recovered)
+    run(g,478)
+    assert.equal(p.items.length,2)
+    tick(g)
+    assert.equal(p.items.length,0)
+    assert.equal(p.fx.filter(f=>f.type==='boom').length,2)
+    assert.deepEqual([p.hp,p.score,p.loot],[100,0,0])
+  }
+})
+test('speed tiers affect combat awards only in point modes',()=>{
+  for(const mode of ['score','team','endless','survival','boss','sabotage']){
+    for(const [y,bonus] of [[141,0],[140,5],[61,5],[60,10]]){
+      const g=match({mode,catchup:0}),[p]=g.players
+      p.y=y;p.wave=20
+      p.enemies.push({type:'dart',x:200,y:90,hp:0,max:5,w:10,h:10})
+      p.items.push({type:'cash',x:p.x,y})
+      tick(g)
+      assert.equal(p.score,450+(['score','team','endless'].includes(mode)?bonus:0),mode+' '+y)
+    }
+  }
+})
+test('scrap changes lanes, hits for 12 and vanishes on expiry',()=>{
+  const g=match(),[p,q]=g.players
+  p.wave=q.wave=20
+  p.attack=100;p.seed=attackSeed(9);p.actions={sabotage:true,target:q.id}
+  run(g,61)
+  assert.equal(q.effect,9)
+  const b=q.bullets[0],vx=b.vx
+  assert.equal(view(q).bullets[0][1],2)
+  run(g,10)
+  assert.notEqual(b.vx,vx)
+  b.x=q.x;b.y=q.y
+  tick(g)
+  assert.equal(q.hp,63)
+  run(g,589)
+  assert.equal(q.effect,-1)
+  assert.ok(!q.bullets.some(a=>a.type===2))
+})
+test('misfire only varies primary cadence, including when a later seat fires first',()=>{
+  const g=match(),[q,p]=g.players
+  p.wave=q.wave=20
+  p.attack=100;p.seed=attackSeed(10);p.actions={sabotage:true,target:q.id}
+  run(g,60)
+  q.up[2]=1;q.keys.fire=true
+  const intervals=[new Set(),new Set()],last=[]
+  for(let i=0;i<180;i++){
+    const id=q.uid
+    tick(g)
+    assert.equal(q.effect,10)
+    for(const j of [0,1])if(q.shots.some(s=>s.id>id&&Number(s.vy>0)===j)){
+      if(last[j]!=null)intervals[j].add(i-last[j])
+      last[j]=i
+    }
+  }
+  assert.ok(intervals[0].size>2)
+  assert.equal(intervals[1].size,1)
+  q.actions.special=true;tick(g)
+  assert.ok(q.special>0)
+})
+test('catch-up targets require sustained deficit and grant a weapon level only on destruction',()=>{
+  for(const catchup of [0,1,2,3]){
+    const g=match({catchup},3),[a,b,c]=g.players
+    for(const p of g.players)p.wave=20
+    a.score=b.score=5000
+    run(g,719)
+    assert.ok(!g.players.some(p=>p.enemies.some(e=>e.bonus)))
+    tick(g)
+    assert.ok(!a.enemies.length&&!b.enemies.length)
+    const target=c.enemies.find(e=>e.bonus==='weapon')
+    assert.equal(!!target,!!(catchup&1))
+    if(!target)continue
+    assert.equal(c.up[1],0)
+    run(g,30)
+    c.actions.nova=true;tick(g)
+    assert.equal(c.up[1],1)
+    assert.ok(c.hint.weapon)
+    c.up[1]=4
+    run(g,690)
+    c.enemies.find(e=>e.bonus==='weapon').hp=0
+    tick(g)
+    assert.equal(c.up[2],1)
+  }
+})
+test('two final bonus targets, short incoming attacks only and no finale in Endless',()=>{
+  for(const mode of ['score','endless']){
+    const g=match({mode,minutes:1,catchup:0}),[a,b]=g.players
+    a.wave=b.wave=20
+    for(const time of [45,51]){
+      g.time=time;tick(g)
+      const drone=a.enemies.find(e=>e.bonus==='bonus')
+      assert.equal(!!drone,mode==='score')
+      if(drone){drone.hp=0;tick(g)}
+    }
+    assert.equal(a.score,mode==='score'?440:0)
+    g.time=54;a.attack=100;a.seed=attackSeed(9);a.actions={sabotage:true,target:b.id}
+    run(g,61)
+    assert.equal(b.alert.kind,mode==='score'?6:9)
+    g.time=59;b.attack=100;b.actions={sabotage:true,target:a.id}
+    tick(g)
+    assert.equal(b.attack,mode==='score'?100:0)
+  }
+})
 test('slot two upgrades the three fixed primary salvos from 1/5 through 5/5',()=>{
   const g=match({catchup:0},3)
-  const profiles=[[1,1],[1.35,1.35],[1,1,1.75]]
+  const counts=[[2,2,3,4,4],[2,2,2,3,3],[3,5,5,7,9]]
   for(const p of g.players){p.wave=20;p.keys.fire=true}
   for(let level=1;level<=5;level++){
     if(level>1){
@@ -258,13 +400,21 @@ test('slot two upgrades the three fixed primary salvos from 1/5 through 5/5',()=
       assert.equal(w.weapon,p.ship)
       assert.equal(w.up[1]+1,level)
       assert.equal(w.cursor,-1)
-      assert.deepEqual(p.shots.map(b=>b.kind),profiles[p.ship].map(()=>p.ship))
-      assert.deepEqual(p.shots.map(b=>b.power),profiles[p.ship].map(n=>n*(1+.35*(level-1))))
+      const count=counts[p.ship][level-1]
+      assert.equal(p.shots.length,count)
+      assert.equal(new Set(p.shots.map(b=>b.x)).size,count)
+      assert.ok(p.shots.every(b=>b.kind===p.ship&&b.tier===level-1))
+      assert.ok(w.shots.every(b=>level===1?b.length===4:b.length===6&&b[5]===level-1))
+      const total=p.shots.reduce((sum,b)=>sum+b.power,0)
+      assert.ok(Math.abs(total-[2,2.7,3.75][p.ship]*(1+.35*(level-1)))<1e-8)
+      assert.equal(w.fx.filter(f=>f.type==='maximum').length,level===5?1:0)
+      assert.equal(w.muzzle,1)
     }
   }
   for(const p of g.players){p.cursor=1;p.actions.upgrade=true}
   tick(g)
   for(const p of g.players){
+    assert.equal(view(p).fx.filter(f=>f.type==='maximum').length,1)
     assert.equal(p.cursor,1)
     assert.equal(p.up[1],4)
     p.items.push({type:'cell',x:p.x,y:p.y})
@@ -272,21 +422,64 @@ test('slot two upgrades the three fixed primary salvos from 1/5 through 5/5',()=
   tick(g)
   assert.ok(g.players.every(p=>p.cursor===2))
 })
+test('upgraded laser tails hit crossing targets once and keep their original tier after a downgrade',()=>{
+  const g=match(),p=g.players[1]
+  p.wave=20;p.sites=[];p.up[1]=4;p.actions.fire=true
+  run(g,9)
+  const laser=p.shots[0]
+  assert.equal(laser.beam,48)
+  p.up[1]=0
+  const e={id:++p.uid,type:'dart',x:laser.x-5,y:laser.y+22,w:2,h:2,hp:10,max:10,vx:0,vy:-44,age:0,cd:99}
+  p.enemies.push(e)
+  run(g,3)
+  assert.equal(e.hp,10-laser.power)
+  assert.equal(p.shotsHit,1)
+  assert.equal(view(p).shots[0][5],4)
+})
+test('all fifteen primary volleys deal their full damage once to a broad target',()=>{
+  for(let tier=0;tier<5;tier++){
+    const g=match({},3)
+    for(const p of g.players){
+      p.wave=20;p.sites=[];p.up[1]=tier;p.actions.fire=true
+      p.enemies.push({id:++p.uid,type:'heavy',x:p.x,y:174,w:102,h:12,hp:100,max:100,age:0,vx:0,vy:-44,cd:99})
+    }
+    run(g,48)
+    for(const p of g.players){
+      const damage=100-p.enemies[0].hp
+      assert.ok(Math.abs(damage-[2,2.7,3.75][p.ship]*(1+.35*tier))<1e-8)
+      assert.equal(p.shotsHit,p.shotsFired)
+    }
+  }
+})
+test('full power leaves drones, rear guns and the manual special unchanged',()=>{
+  const g=match({},3)
+  for(const p of g.players){
+    p.wave=20;p.up=[0,4,2,2,0,0];p.actions={fire:true,special:true}
+  }
+  tick(g)
+  for(const p of g.players){
+    const shots=view(p).shots
+    assert.equal(shots.filter(s=>s.length===4).length,4)
+    assert.equal(shots.filter(s=>s.length===5).length,p.ship===1?3:9)
+    assert.equal(shots.filter(s=>s.length===6).length,[4,3,9][p.ship])
+  }
+})
 test('theft and death change upgrade levels without transferring another ship’s weapon',()=>{
   for(const level of [3,4]){
     const g=match({},3),[,phantom,titan]=g.players
     phantom.up[1]=level;titan.up[1]=4
-    phantom.seed=5636182;phantom.attack=100
+    phantom.seed=attackSeed(4);phantom.attack=100
     phantom.actions={sabotage:true,target:titan.id}
-    tick(g)
+    run(g,61)
     assert.equal(view(titan).theft,'Streufeuer -1')
+    assert.equal(view(phantom).fx.some(f=>f.type==='maximum'),level===3)
     assert.deepEqual([phantom.up[1],titan.up[1]],[4,3])
     for(const p of [phantom,titan]){
       p.hp=1
       p.bullets.push({x:p.x,y:p.y,vx:0,vy:0,t:0})
     }
     tick(g)
-    assert.deepEqual([phantom.up[1],titan.up[1]],[2,1])
+    assert.deepEqual([phantom.up[1],titan.up[1]],[3,2])
     assert.deepEqual([view(phantom).weapon,view(titan).weapon],[1,2])
   }
 })
@@ -376,7 +569,7 @@ test('identical formations, independent distance, lack of friendly fire',()=>{
   assert.ok(p.distance>q.distance)
   assert.equal(q.hp,75)
 })
-test('fatal terrain pauses only its own instance, halves equipment and permits repeated respawns',()=>{
+test('fatal terrain pauses only its own instance, reduces equipment and permits repeated respawns',()=>{
   const g=match({mode:'survival',respawn:2}),[p,q]=g.players
   p.up=[1,2,1,1,1,0]
   p.enemies.push({type:'wall',x:p.x,y:p.y,hp:3,w:20,h:20,age:0,vy:0,vx:0,cd:0})
@@ -385,7 +578,7 @@ test('fatal terrain pauses only its own instance, halves equipment and permits r
   const before=p.distance
   run(g,110)
   assert.equal(p.distance,before)
-  assert.equal(p.up.reduce((a,b)=>a+b),3)
+  assert.equal(p.up.reduce((a,b)=>a+b),4)
   assert.equal(standings(g)[0].id,q.id)
   run(g,20)
   assert.equal(p.hp,100)
@@ -413,7 +606,7 @@ test('rank-weighted sabotage respects ties, manual targeting, teams and graduate
   assert.equal(a.rank,b.rank)
   d.attack=100;d.actions={sabotage:true,target:c.id}
   tick(g)
-  assert.ok(c.notice)
+  assert.equal(c.pending.from,d.name)
   assert.equal(a.notice,'')
   g.mode='team'
   a.attack=100;a.actions={sabotage:true,target:c.id}
@@ -759,8 +952,8 @@ test('sabotage charges up to five percent faster across ranks and all catch-up s
 test('middle rank gets a twenty-second target lock and a ten-second debuff',()=>{
   const g=match({},3),[p,q]=g.players
   p.score=200;q.score=100
-  p.seed=900;p.attack=100;p.actions={sabotage:true,target:q.id}
-  tick(g)
+  p.seed=attackSeed(5);p.attack=100;p.actions={sabotage:true,target:q.id}
+  run(g,61)
   assert.equal(q.afflicted,10)
   assert.equal(standings(g)[1].lock,20)
 })
@@ -774,16 +967,18 @@ test('nine simultaneous attacks claim one target once and preserve all other cha
   assert.equal(rivals.reduce((sum,p)=>sum+p.score,0),300)
   assert.equal(target.sabotagesTaken,1)
   assert.ok(rivals.every(p=>!p.sabotagesTaken))
+  assert.equal(standings(g)[0].lock,-1)
+  run(g,60)
   assert.equal(standings(g)[0].lock,10)
   assert.ok(new Set(g.players.map(p=>p.seed)).size>1)
 })
-test('cooldown depends on rank at impact and covers all nine attacks',()=>{
+test('cooldown depends on rank at impact and covers all eleven attacks',()=>{
   const cases=new Set()
-  for(let i=0;i<100;i++){
+  for(let i=0;i<attacks.length;i++){
     const g=match({},10),p=g.players[0],q=g.players.at(-1)
     g.players.forEach((a,j)=>{a.wave=20;a.score=10-j})
-    p.attack=100;p.seed=i*65537;p.actions={sabotage:true,target:q.id}
-    tick(g)
+    p.attack=100;p.seed=attackSeed(i);p.actions={sabotage:true,target:q.id}
+    run(g,61)
     cases.add(q.notice)
     assert.equal(standings(g).at(-1).lock,30)
     q.score=100
@@ -799,6 +994,7 @@ test('cooldown depends on rank at impact and covers all nine attacks',()=>{
     p.actions={sabotage:true,target:q.id}
     tick(g)
     assert.equal(p.attack,0)
+    run(g,60)
     assert.equal(standings(g)[0].lock,10)
   }
   assert.equal(cases.size,attacks.length)
@@ -824,10 +1020,10 @@ test('space hazards only spawn on empty routes and are removed on sector changes
 })
 test('all timed attacks expire after ten seconds even during respawn',()=>{
   const seen=new Set()
-  for(let i=0;i<100&&seen.size<6;i++){
+  for(let i=0;i<attacks.length;i++){
     const g=match(),[p,q]=g.players
-    p.seed=i*65537;p.attack=100;p.actions={sabotage:true,target:q.id}
-    tick(g)
+    p.seed=attackSeed(i);p.attack=100;p.actions={sabotage:true,target:q.id}
+    run(g,61)
     if(q.effect<0||seen.has(q.effect))continue
     seen.add(q.effect)
     assert.equal(q.afflicted,10)
@@ -837,13 +1033,13 @@ test('all timed attacks expire after ten seconds even during respawn',()=>{
     tick(g)
     assert.equal(q.effect,-1)
   }
-  assert.deepEqual([...seen].sort(),[0,1,3,5,7,8])
+  assert.deepEqual([...seen].sort((a,b)=>a-b),[0,1,3,5,7,8,9,10])
 })
 test('sabotage spends one full charge and affects only the selected opponent',()=>{
   const cases=new Set()
-  for(let i=0;i<100;i++){
+  for(let i=0;i<attacks.length;i++){
     const g=match({mode:'sabotage'},3),[p,q,r]=g.players
-    p.attack=100;p.seed=i*65537
+    p.attack=100;p.seed=attackSeed(i)
     p.actions={sabotage:true,target:r.id}
     tick(g)
     assert.equal(p.score,300)
@@ -851,6 +1047,11 @@ test('sabotage spends one full charge and affects only the selected opponent',()
     assert.equal(p.attack,0)
     assert.equal(view(p).alert,undefined)
     assert.equal(view(q).alert,undefined)
+    assert.equal(view(r).pending.from,p.name)
+    assert.equal(view(p).outgoing.slot,r.slot)
+    run(g,59)
+    assert.equal(view(r).alert,undefined)
+    tick(g)
     assert.equal(view(r).alert.from,p.name)
     assert.equal(view(r).alert.id,1)
     assert.equal(r.notice,p.name+' · '+attacks[view(r).alert.kind])
@@ -1019,8 +1220,8 @@ test('all ten sectors spawn their guard and multipart boss and advance linearly'
 })
 test('receiver keeps the real countdown and shadow fades on both edges',()=>{
   const g=match(),[p,q]=g.players
-  p.seed=900;p.attack=100;p.actions={sabotage:true,target:q.id}
-  tick(g)
+  p.seed=attackSeed(5);p.attack=100;p.actions={sabotage:true,target:q.id}
+  run(g,61)
   const start=view(q)
   assert.equal(start.effect,5)
   assert.equal(start.alert.kind,5)
@@ -1046,8 +1247,9 @@ test('shadow cannot be refreshed early and moves on the next eligible attack',()
   const g=match(),[p,q]=g.players
   for(const pilot of g.players)pilot.wave=20
   function shade(){
-    p.seed=900;p.attack=100;p.actions={sabotage:true,target:q.id}
+    p.seed=attackSeed(5);p.attack=100;p.actions={sabotage:true,target:q.id}
     tick(g)
+    if(q.pending)run(g,60)
   }
   shade()
   run(g,60)
@@ -1313,9 +1515,11 @@ test('Talons open their fan, orbit a bomber in a diamond and repeat a fixed bear
   }
 })
 test('magnet repels nearby items without preventing pickup, cargo changes acceleration and braking',()=>{
-  for(const [seed,kind] of [[1450,7],[1750,8]]){
+  for(const kind of [7,8]){
+    const seed=attackSeed(kind)
     const g=match(),[p,q]=g.players
     p.attack=100;p.seed=seed;p.actions={sabotage:true,target:q.id}
+    run(g,60)
     q.items.push({x:q.x+52,y:q.y-15,type:'cash'},{x:q.x,y:q.y,type:'cash'})
     q.keys.right=true
     const start=q.x
@@ -1492,6 +1696,32 @@ test('a lone host can launch without bots except when Team Battle needs a second
       assert.equal(socket.frame.phase,'running')
     }
   }
+})
+test('timed finish slows only the final ticks, freezes scores and reports once',t=>{
+  t.mock.timers.enable({apis:['setInterval']})
+  const host=roster[0]
+  let now=0,results=0
+  const room=createGame({host,clock:()=>now,onResult:()=>results++})
+  t.after(()=>room.close())
+  const sock=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,close(){},send(m){this.frame=JSON.parse(m)}})
+  room.connect(sock,host)
+  const send=m=>sock.emit('message',Buffer.from(JSON.stringify(m)))
+  send({type:'config',key:'minutes',value:1})
+  send({type:'start'})
+  function advance(ms){now+=ms;t.mock.timers.tick(34)}
+  for(let i=0;i<126;i++)advance(500)
+  assert.ok(sock.frame.time>59.7&&sock.frame.time<60)
+  advance(750)
+  assert.equal(sock.frame.time,60)
+  assert.ok(sock.frame.freeze>0&&sock.frame.freeze<1)
+  const scene=sock.frame.world
+  send({type:'input',keys:['fire']});advance(300)
+  assert.deepEqual(sock.frame.world,scene)
+  assert.equal(results,0)
+  advance(600);advance(1000)
+  assert.equal(sock.frame.phase,'finished')
+  assert.equal(results,1)
+  assert.ok(sock.frame.report)
 })
 test('only host settings, isolated shots, session settlement exactly once, bots occupy ranks',async t=>{
   const [host,guest]=roster

@@ -1,4 +1,4 @@
-param([switch]$Live)
+param([switch]$Live, [switch]$Slow, [switch]$WithCli)
 $ErrorActionPreference = 'Stop'
 $directory = Join-Path $PSScriptRoot ('updates-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($directory)
@@ -8,7 +8,12 @@ try {
   $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
   & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /define:UPDATED "/out:$directory\New.exe" "$PSScriptRoot\UpdateTests.cs"
   if ($LASTEXITCODE) {throw 'Update fixture build failed'}
-  if ($Live) { & $tool --live } else {
+  if ($Live) {
+    $options = @('--live')
+    if ($Slow) { $options += '--slow' }
+    if ($WithCli) { $options += '--cli' }
+    & $tool @options
+  } else {
     & node.exe "$PSScriptRoot\update-handoff.mjs" $tool
     if ($LASTEXITCODE) {throw 'Node updater handoff failed'}
     $marker = Join-Path $directory 'handoff.txt'

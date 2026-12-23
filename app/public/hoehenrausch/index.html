@@ -54,8 +54,10 @@
 <section id="play" hidden>
 <canvas id="tower" aria-label="Moosmond mit beweglichen Plattformen"></canvas>
 <div id="pickups" role="status" aria-live="polite"></div>
-<div class="dial clock"><strong>»</strong><span>POGO RUSH<b id="target">180 m</b></span><b id="time"></b></div>
-<div class="dial alt"><span id="zone">Mooswald</span><strong id="height"></strong><div>Besthöhe <b id="best"></b></div><div><span><img src="art/gem.webp" width="14" alt=""> Uran</span> <b id="gap"></b></div><progress max="180" id="climb"></progress></div>
+<div class="dial clock"><strong>»</strong><span>POGO RUSH<b id="target"></b></span><b id="time"></b></div>
+<div id="countdown"></div>
+<div id="flow" class="dial"><span>FLOW</span><b id="flowCount"></b><progress id="flowMeter" max="20"></progress></div>
+<div class="dial alt"><span id="zone">Mooswald</span><strong id="height"></strong><div>Besthöhe <b id="best"></b></div><div><span><img src="art/gem.webp" width="14" alt=""> Uran</span> <b id="gap"></b></div><progress id="climb"></progress></div>
 <div class="dial board"><div class="line"><span>PUNKTE</span><b id="position"></b></div><div id="ranking"></div></div>
 <div class="dial spring"><div id="wind" hidden></div><div id="ready"></div><progress id="charge" max="144"></progress><div id="item"></div><div id="status"></div></div>
 <button class="mini" id="compact"></button>
@@ -77,6 +79,10 @@
 <dialog id="guide">
 <form method="dialog"><h2>POGO RUSH</h2><button>Schließen</button></form>
 <div id="legend"></div>
+<p><b>Pogo Flow</b> · Jede Landung auf einer neuen Rekordhöhe zählt. Ab 5 siehst du eine Farbspur, ab 10 lädt die Feder 20 % schneller, ab 15 legt die Musik zu. Bei 20 folgt ein 7-m-Sprung. Wiederholungen und tiefere Landungen kosten 2, ein Absturz 4.</p>
+<p><b>Routen</b> · Türkise Haken markieren breite Tritte. Orange Ausrufezeichen führen über Bruchkork, Gleiter und Lift zu mehr Uran. Das seltene Superuran mit dem goldenen Stern zählt 6 Uran und bringt 150 Punkte.</p>
+<p><b>Zielhöhe</b> · Bei 120, 150 oder 180 Sekunden liegt das Schiff mindestens 360, 450 oder 540 m hoch. Zur Halbzeit steht die Höhe für alle fest. Wenn die Gruppe schnell ist, wird der Weg durchs Weltall länger.</p>
+<p><b>Finale</b> · Wer allein führt, trägt die Krone. In den letzten 15 Sekunden erscheinen zusätzliche Dreiergruppen Uran. Der Traktorstrahl holt alle Übrigen an Bord, ohne die Wertung zu ändern.</p>
 <p><b>Ziel</b> · Jeder Meter Besthöhe gibt 10 Punkte, jedes Uran 25. Bei Gleichstand zählen zuerst die Höhe und dann die frühere Ankunft. Bis 90 Sekunden läuft die Jagd bis zum Abpfiff. Ab 120 Sekunden kannst du andocken. Die anderen spielen weiter, bis alle an Bord sind oder die Zeit endet.</p>
 <p><b>Aufholhilfe</b> · Liegt jemand mindestens 10 m und 100 Punkte vor dir, lädt deine Feder 33 % schneller und du kehrst nach einem Sturz früher zurück. Triff die türkise Mitte eines neuen Tritts für 3,4 m Aufwind. Ein ausgelöster Supersprung hat Vorrang.</p>
 <p><b>Party</b> · Ab 6 m und 60 Punkten Rückstand lädt die Feder 60 % schneller. Öfter gibt es breitere Aufwindfelder für 3,8 m. In beiden Modi endet die Hilfe auf den letzten 10 m oder in den letzten 5 Sekunden.</p>
@@ -89,6 +95,6 @@
 <p><b>Orange</b> · Frost halbiert die Beschleunigung. Gummi blockiert die nächste gespannte Landung. Ein Leck unterbricht den Magneten. Im Chaos vertauscht der Polwechsel kurz links und rechts.</p>
 <p>Gib den siebenstelligen Turmcode ein, um dieselbe Strecke mit gleichen Einstellungen zu wiederholen.</p>
 </dialog>
-<div id="liftOff" hidden><div><img src="art/ship.webp" alt=""><b id="fuel"></b></div></div>
+<div id="liftOff" hidden><div><span id="beam"></span><img src="art/ship.webp" alt=""><b id="fuel"></b></div></div>
 <div id="notice" role="status" hidden></div>
 </body></html>

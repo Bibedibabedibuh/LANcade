@@ -1,8 +1,100 @@
 // All rooms share the lobby socket. An invitation is an offer, never a seat
 // reservation. The normal open request rechecks capacity when it is accepted.
-window.createInvites=function({send,openGame,copy,titles,show}){
+window.createInvites=function({send,openGame,copy,titles,show,qrImage}){
   const el=id=>document.getElementById(id)
   const list=el('invitePlayers'),dialog=el('gameOffer'),settings=el('externalSettings')
+  const address=el('publicAddress'),detect=el('detectIp'),result=el('ipResult')
+  const port=el('httpsPort'),existing=el('ownProxy'),agree=el('certAgree')
+  let gateway={},localIp='',testUrl,testTimer
+  function portHelp(){
+    const lan=mode==='lan'
+    port.disabled=lan
+    el('termsLine').hidden=lan||existing.checked||!!gateway.expires
+    el('externalForm').querySelector('.primary').disabled=!lan&&!!gateway.configuring
+    const number=Number(port.value)||'…'
+    el('portTarget').textContent=(existing.checked||number===443?'TCP '+number:'TCP 80 + TCP '+number)+(localIp?' → '+localIp:'')
+    el('portInfo').textContent=existing.checked?'Der eigene Proxy übernimmt Zertifikat und WebSockets.':
+      number===443?'Nur TCP 443 an Port 443 weiterleiten. LANcade holt und erneuert das Zertifikat automatisch über denselben Port.':
+      'Für diesen HTTPS-Port benötigt LANcade zusätzlich TCP 80 für die automatische Zertifikatsprüfung. Innen und außen dieselben Portnummern verwenden.'
+  }
+  function setAddress(host){
+    const [ip,number]=host.split(':')
+    address.value=ip
+    port.value=number||443
+    existing.checked=!!host&&!gateway.integrated
+    agree.checked=false
+    try{agree.checked=localStorage.getItem('lancade.letsencrypt')==='accepted'}catch{}
+  }
+  port.oninput=existing.onchange=portHelp
+  function endTest(text=''){
+    clearTimeout(testTimer)
+    testUrl=''
+    el('testCode').hidden=el('copyTest').hidden=true
+    el('testCode').removeAttribute('src')
+    el('testMessage').textContent=text
+  }
+  function accessTest(msg){
+    if(msg.success)return endTest('Testgerät verbunden. HTTPS und WebSocket funktionieren.')
+    endTest('WLAN am Handy ausschalten und den QR-Code über Mobilfunk öffnen. Der Testlink gilt zwei Minuten.')
+    testUrl=msg.url
+    el('testCode').src=qrImage(testUrl)
+    el('testCode').hidden=el('copyTest').hidden=false
+    testTimer=setTimeout(()=>endTest('Keine Bestätigung. Prüfe Portfreigabe, Firewall und öffentliche IPv4.'),120000)
+    el('accessCheck').scrollIntoView({block:'nearest'})
+  }
+  el('testAccess').onclick=()=>send({type:'checkAccess'})
+  el('copyTest').onclick=()=>copy(testUrl)
+  const modes={lan:'LAN',internet:'Internet',both:'LAN + Internet'}
+  let mode='lan',lookup=0
+  function cancelLookup(){
+    lookup++
+    detect.disabled=false
+    result.textContent=''
+  }
+  function lookupIp(){
+    detect.disabled=true
+    result.textContent='IPv4 wird über ipify ermittelt …'
+    send({type:'publicIp',request:++lookup})
+  }
+  function publicIp(msg){
+    if(msg.request!==lookup)return
+    detect.disabled=false
+    if(!msg.ip){
+      result.textContent='IP nicht ermittelbar. Bitte manuell eintragen.'
+      return
+    }
+    address.value=msg.ip
+    result.textContent='IPv4 ermittelt. Bitte Adresse und Port prüfen.'
+  }
+  function selectMode(next,automatic=false){
+    mode=next
+    for(const button of settings.querySelectorAll('[data-mode]'))
+      button.setAttribute('aria-pressed',String(button.dataset.mode===mode))
+    const lan=mode==='lan'
+    el('ipSettings').hidden=lan
+    address.disabled=lan
+    portHelp()
+    el('modeHint').textContent=lan?'Nur Gäste im lokalen Netzwerk.':
+      mode==='internet'?'Nur der Host und Gäste über den HTTPS-Link.':'Gäste können über das LAN und den HTTPS-Link gleichzeitig spielen.'
+    el('modeWarning').textContent=mode==='internet'?'LAN-Gäste werden beim Wechsel getrennt.':
+      lan&&settings.dataset.host?'Internet-Gäste werden beim Wechsel getrennt.':
+      lan?'Bei jedem Start ist LAN aktiv.':'Jeder mit Zugriff auf den HTTPS-Link kann beitreten.'
+    if(lan)cancelLookup()
+    else if(automatic&&!address.value.trim()&&!detect.disabled)lookupIp()
+  }
+  for(const button of settings.querySelectorAll('[data-mode]'))
+    button.onclick=()=>selectMode(button.dataset.mode,true)
+  detect.onclick=lookupIp
+  address.oninput=cancelLookup
+  address.onchange=()=>{
+    cancelLookup()
+    const pasted=/^(?:https:\/\/)?([\d.]+):(\d{1,5})\/?$/i.exec(address.value.trim())
+    if(pasted){
+      address.value=pasted[1]
+      port.value=pasted[2]
+      portHelp()
+    }
+  }
   let rosterKey,room,externalLink,offer,expiry,feedbackTimer
   function feedback(text){
     clearTimeout(feedbackTimer)
@@ -34,28 +126,61 @@ window.createInvites=function({send,openGame,copy,titles,show}){
       }
     }
     const host=state.externalHost||''
+    const current=state.hostingMode||'lan',internet=current==='internet'
     externalLink=host?'https://'+host+'/'+(game?'?spiel='+game:''):''
-    el('missingLan').hidden=!!url
+    el('lanLabel').hidden=internet
+    el('missingLan').hidden=internet||!!url
+    el('httpsLabel').hidden=!host
     el('copyExternal').hidden=!host
     el('copyExternal').querySelector('b').textContent=externalLink
     el('missingExternal').hidden=!!host||me.host
     settings.hidden=!me.host
-    if(settings.dataset.host!==host){
+    if(!me.host)return
+    gateway=state.proxy||{}
+    localIp=state.chosen?new URL(state.chosen).hostname:''
+    const message=gateway.configuring?'HTTPS wird eingerichtet. Bitte bis zu zwei Minuten warten.':
+      gateway.error||(gateway.warning?'Erneuerung fehlgeschlagen. LANcade versucht es erneut.':
+      gateway.expires?'HTTPS · Automatische Erneuerung aktiv · Zertifikat gültig bis '+new Date(gateway.expires).toLocaleString(document.documentElement.lang):
+      host?'Eigener HTTPS-Proxy':'')
+    el('proxyState').hidden=!message
+    el('proxyState').textContent=message
+    el('accessCheck').hidden=!host||gateway.configuring||gateway.integrated&&!gateway.expires
+    const notice=el('hostingNotice')
+    notice.hidden=!host&&!gateway.configuring&&!gateway.error
+    const activePort=host.split(':')[1]||'443'
+    notice.textContent=gateway.configuring||gateway.error||gateway.warning?message:
+      (gateway.integrated&&activePort!=='443'?'Portfreigabe · TCP 80 + TCP ':'Portfreigabe · TCP ')+activePort+' · Erreichbarkeit testen'
+    if(settings.dataset.host!==host||settings.dataset.modeActive!==current||settings.dataset.integrated!==String(gateway.integrated)){
+      endTest()
+      cancelLookup()
+      settings.dataset.integrated=String(gateway.integrated)
       settings.dataset.host=host
+      settings.dataset.modeActive=current
       settings.open=false
-      el('publicAddress').value=host
-      el('disableExternal').hidden=!host
-      settings.querySelector('summary').textContent=host?'Zugang ändern':'Öffentliche IP einrichten'
-    }
+      el('hosting').querySelector('span').textContent=el('currentMode').textContent=modes[current]
+      setAddress(host)
+      selectMode(current)
+    }else portHelp()
   }
+  el('invite').addEventListener('close',()=>{
+    cancelLookup()
+    settings.open=false
+    setAddress(settings.dataset.host||'')
+    selectMode(settings.dataset.modeActive||'lan')
+  })
   el('copyExternal').onclick=()=>copy(externalLink)
   el('externalForm').onsubmit=e=>{
     e.preventDefault()
-    const address=el('publicAddress').value.trim()
-    if(!address)return feedback('Bitte eine öffentliche IPv4-Adresse eingeben.')
-    send({type:'external',address})
+    if(mode!=='lan'&&!address.value.trim())return feedback('Bitte eine öffentliche IPv4-Adresse eingeben.')
+    if(!el('termsLine').hidden&&!agree.checked)return feedback('Bitte zuerst die Bedingungen von Let’s Encrypt bestätigen.')
+    cancelLookup()
+    if(mode!=='lan'&&!existing.checked&&agree.checked){
+      try{localStorage.setItem('lancade.letsencrypt','accepted')}catch{}
+    }
+    const ip=address.value.trim().replace(/^https:\/\//i,'').replace(/\/$/,'')
+    send({type:'external',mode,address:mode==='lan'?'':ip+':'+port.value,
+      proxy:existing.checked?'existing':'integrated',agree:agree.checked})
   }
-  el('disableExternal').onclick=()=>send({type:'external',address:''})
   function status(msg){
     if(msg.game&&msg.game!==room)return
     feedback(msg.message)
@@ -88,5 +213,5 @@ window.createInvites=function({send,openGame,copy,titles,show}){
     dialog.close()
     openGame(game,true,watch)
   }
-  return {render,receive,status,feedback,offline(){dialog.close();el('invite').close()}}
+  return {render,receive,status,feedback,publicIp,accessTest,offline(){endTest();dialog.close();el('invite').close()}}
 }

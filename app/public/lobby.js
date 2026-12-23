@@ -147,6 +147,7 @@ const party=window.PARTY={
   get session(){return !!state?.series},
   get name(){return me?.name},get host(){return me?.host},
   get url(){
+    if(state?.hostingMode==='internet')return 'https://'+state.externalHost+'/'+(game?'?spiel='+game:'')
     if(location.protocol==='https:')return ''
     const origin=!me?.host?location.origin+'/':wifiRunning()?wifiOrigin:state?.chosen
     return origin?origin+(game?'?spiel='+game:''):''
@@ -173,7 +174,7 @@ function send(data){
   if(socket?.readyState!==1){toast('Verbindung wird wiederhergestellt …');return}
   socket.send(JSON.stringify(data))
 }
-const inviteUI=window.createInvites({send,openGame,copy,titles,show})
+const inviteUI=window.createInvites({send,openGame,copy,titles,show,qrImage})
 const chat=window.createLobbyChat({send,connected:()=>socket?.readyState===1,player:id=>state?.users.find(p=>p.id===id)})
 
 const wifiErrors={
@@ -297,7 +298,14 @@ $('#nameForm').onsubmit=e=>{
 $('#who').oncancel=e=>{if(!me?.name)e.preventDefault()}
 $('#profile').onclick=$('#gameProfile').onclick=editName
 const dashboardUI=window.createDashboardUI({send,show,qrImage,toast,connected:()=>socket?.readyState===1})
-$('#rosterButton').onclick=()=>show('rosterDialog')
+$('#rosterButton').onclick=$('#gamePing').onclick=()=>show('rosterDialog')
+let pings={}
+function renderPings(values){
+  pings=values
+  const ping=id=>(pings[id]??'–')+' ms'
+  $('#myPing').textContent=$('#gamePing').textContent=ping(me.id)
+  for(const el of document.querySelectorAll('#onlinePlayers .ping'))el.textContent=ping(el.dataset.id)
+}
 const brawler=window.createBrawl({
   keys:party.keys,send,editName,toast,
   active:()=>up&&!game&&!!me?.name&&!pageHidden&&socket?.readyState===1
@@ -321,14 +329,19 @@ function renderPeople(){
     const status=document.createElement('small')
     if(self)label.append(' (du)')
     status.textContent=p.game?(p.watching?'Zuschauer · ':'')+titles[p.game]:'Lobby'
-    node.append(image,label,status)
+    const latency=document.createElement('span')
+    latency.className='ping'
+    latency.dataset.id=p.id
+    node.append(image,label,status,latency)
     $('#onlinePlayers').append(node)
   })
+  renderPings(pings)
 }
 function renderServer(){
   if(!window.LANcadeDesktop || !me?.host)return
   const bar=$('#serverBar'),ready=wifiPhase==='on'
-  const url=up?(wifiRunning()?wifiOrigin:state?.chosen):''
+  const internet=state?.hostingMode==='internet'
+  const url=up?(internet?party.url:wifiRunning()?wifiOrigin:state?.chosen):''
   const adapter=state?.origins?.find(n=>n.url===url)
   const count=state?.users.filter(u=>!u.host).length||0
   document.body.classList.add('desktop')
@@ -338,7 +351,7 @@ function renderServer(){
   $('#serverVersion').textContent=state?.version?'v'+state.version+(state.offlineCheck?' · Offline':''):''
   $('#serverVersion').title=state?.offlineCheck?'Die Online-Prüfung war beim Start nicht möglich.':'Installierte Version'
   $('#hostAddress b').textContent=location.host
-  $('#serverNetwork').textContent=!up?'':ready?'Party-WLAN':wifiRunning()?'WLAN wird umgestellt …':adapter?.name||'Nur lokal'
+  $('#serverNetwork').textContent=!up?'':internet?'Internet':state.hostingMode==='both'?'LAN + Internet':ready?'Party-WLAN':wifiRunning()?'WLAN wird umgestellt …':adapter?.name||'Nur lokal'
   $('#serverGuests b').textContent=!up?'–':count===1?'1 Gast':count+' Gäste'
   $('#guestAddress').hidden=!url
   $('#guestAddress b').textContent=url?new URL(url).host:''
@@ -347,15 +360,17 @@ function renderQr(){
   renderServer()
   if(!me||!state)return
   const url=party.url,qr=party.qr()
+  const internet=state.hostingMode==='internet'
   const active=me.host&&wifiRunning(), ready=wifiPhase==='on'
   const joined=ready&&me.host?state.wifiGuests||0:0
   $('#wifiJoined').hidden=!joined
   $('#wifiJoined').textContent=joined?'✓ '+joined+(joined===1?' Gast':' Gäste')+' in der Lobby':''
   $('#wifiActions').hidden=!me.host||!up
-  $('#inviteStartWifi').hidden=!me.host||!up||(active&&!ready)
+  $('#wifiStart').hidden=internet
+  $('#inviteStartWifi').hidden=internet||!me.host||!up||(active&&!ready)
   $('#inviteStartWifi span').textContent=ready?'WLAN-Codes anzeigen':'Party-WLAN starten'
   const remote=location.protocol==='https:'
-  $('#status span').textContent=!up?'Verbinde …':remote?'HTTPS':active?'Party-WLAN':!url?'Kein LAN':'Verbunden'
+  $('#status span').textContent=!up?'Verbinde …':internet?'Internet':remote?'HTTPS':active?'Party-WLAN':!url?'Kein LAN':'Verbunden'
   $('#status').classList.toggle('bad',!up||!url&&!remote)
   for(const id of ['#miniQr','#bigQr']){
     const node=$(id);node.hidden=!qr
@@ -371,14 +386,16 @@ function renderQr(){
   $('#noLan').textContent=remote?'QR-Code nur vor Ort':active?'Bitte warten …':'Kein privates LAN gefunden'
   $('#invites p').textContent=active?ready?'Im Party-WLAN scannen.':'Party-WLAN wird umgestellt …':!qr?'Party-WLAN starten oder LAN verbinden.':me.host?'Eigenes LAN · ohne Party-Schutz':'Im selben WLAN den Code scannen.'
   for(const id of ['#smallCopy','#copyLink']){
-    $(id).hidden=!url
+    $(id).hidden=!url||internet&&id==='#copyLink'
     $(id+' b').textContent=url?.replace('http://','').replace(/\/$/,'')||''
   }
   $('#inviteText').textContent=qr?'Mit dem Smartphone im selben LAN oder WLAN scannen.':remote?'Der interne QR-Code ist nur vor Ort verfügbar.':'Verbinde den Host-PC mit einem LAN oder starte das Party-WLAN.'
   if(remote)$('#invites p').textContent='Nutze für weitere Geräte den HTTPS-Link unter „Einladen“.'
+  $('#bigQr').alt=internet?'HTTPS-QR-Code für den Beitritt':'Interner QR-Code für den Beitritt'
+  if(internet)$('#invites p').textContent=$('#inviteText').textContent='Der QR-Code öffnet den öffentlichen HTTPS-Link.'
   inviteUI.render({game,state,me,url})
   const select=$('#network')
-  const origins=me.host&&!active?state.origins||[]:[]
+  const origins=me.host&&!active&&!internet?state.origins||[]:[]
   select.hidden=$('#networks').hidden=origins.length<2
   if(select.dataset.list!==JSON.stringify(origins)){
     select.replaceChildren()
@@ -813,6 +830,18 @@ $('#guestAddress').onclick=()=>{
   $('iframe')?.focus()
 }
 $('#miniInvite').onclick=$('.qrBox').onclick=$('#networks').onclick=$('#share').onclick=party.invite
+$('#hostingNotice').onclick=()=>{
+  if($('#accessCheck').hidden||state.proxy?.error||state.proxy?.warning)return $('#hosting').click()
+  party.invite()
+  $('#externalSettings').open=false
+  $('#testAccess').click()
+}
+$('#hosting').onclick=()=>{
+  party.invite()
+  $('#externalSettings').open=true
+  $('#invite').scrollTop=0
+  $('#modeOptions [aria-pressed=true]').focus({preventScroll:true})
+}
 $('#back').onclick=back
 $('#lobbyKeys').onclick=()=>party.keys.open('lobby')
 $('#gameKeys').onclick=()=>party.keys.open(game)
@@ -858,7 +887,13 @@ function connect(){
   clearTimeout(reconnect)
   const scheme=location.protocol==='https:'?'wss://':'ws://'
   const ws=socket=new WebSocket(scheme+location.host+'/socket/party',party.tabProtocol)
-  ws.onopen=()=>{lastPong=Date.now()}
+  ws.onopen=()=>{
+    lastPong=Date.now()
+    if(location.protocol==='https:'&&/^#check=[a-f0-9-]{36}$/.test(location.hash)){
+      send({type:'checkAccess',id:location.hash.slice(7)})
+      history.replaceState(null,'',location.pathname+location.search)
+    }
+  }
   ws.onmessage=e=>{
     if(socket!==ws)return
     lastPong=Date.now()
@@ -878,6 +913,13 @@ function connect(){
       chat.receive(m)
     }else if(m.type==='dashboard'||m.type==='dashboardError'){
       dashboardUI.update(m,me)
+    }else if(m.type==='accessTest'){
+      if(me?.host)inviteUI.accessTest(m)
+      else if(m.success)$('#nameError').textContent='HTTPS und WebSocket bestätigt. Du kannst jetzt beitreten.'
+    }else if(m.type==='publicIp'&&me?.host){
+      inviteUI.publicIp(m)
+    }else if(m.type==='pings'&&me){
+      renderPings(m.values)
     }else if(m.type==='wifi'&&me?.host){
       updateWifi(m)
     }else if(m.type==='state'){
@@ -926,6 +968,7 @@ function connect(){
     forgetWifi()
     if(e.code===4003){location.reload();return}
     up=false;$('#offline').hidden=false
+    if(me)renderPings({})
     hideClock()
     renderServer()
     $('#status span').textContent='Verbinde …'

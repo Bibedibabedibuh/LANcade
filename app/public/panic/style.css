@@ -41,6 +41,19 @@ body.pad-connected :is(button,select):focus{outline:2px solid var(--mint);outlin
 #raise{touch-action:none}
 #playSettings select{width:100%;padding:7px;font:700 16px Barlow,sans-serif;background:#312d62;color:var(--mint);border-radius:8px;border:1px solid #7366bc;min-width:0}
 #playSettings select:disabled{opacity:1}
+#balance{min-width:0;order:0}
+#balanceToggle{width:100%;display:flex;align-items:center;text-align:left;gap:12px;
+  background:#19233b;border-color:#485778;padding:10px 12px}
+#balanceToggle::after{content:'⌄';color:var(--mint);font-size:20px;line-height:1}
+#balanceToggle[aria-expanded=true]::after{transform:rotate(180deg)}
+#balanceSummary{margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mint)}
+#balanceBody{padding:10px 2px 0}
+#balanceBody p{font-size:14px}
+#balanceList{display:grid;gap:6px;max-height:28dvh;overflow-y:auto;margin:8px 0;padding:4px}
+#balanceList label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,66%);align-items:center;gap:5px}
+#balanceList span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+#balanceList select{min-width:0;width:100%;background:#212e49;color:var(--mint);font:700 14px Barlow,sans-serif;
+  border:1px solid #536489;border-radius:8px;padding:7px;opacity:1}
 #watch:empty,#waiting:empty{display:none}
 #watch,#waiting{text-align:center;color:var(--gold)}
 #modes{display:grid;gap:9px;flex:1}
@@ -65,9 +78,21 @@ body.pad-connected :is(button,select):focus{outline:2px solid var(--mint);outlin
 #links div{display:flex;align-items:center;justify-content:space-between;background:#161335df;border-radius:9px;color:var(--muted);gap:8px;padding:6px 10px}
 #links b{font-size:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #target{color:var(--gold)}
-#attacker{color:#ff8dac}
+#attacker{color:#ff6779}
 .other[data-role=target]{outline:3px solid var(--gold);outline-offset:-3px}
-.other[data-role=attacker]{outline:3px solid #ff8dac;outline-offset:-3px}
+.other[data-role=attacker]{outline:3px solid #ff415d;outline-offset:-3px}
+#flights{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+#flights span{position:absolute;left:0;top:0;border:2px solid #fffbd9;border-radius:4px;
+  color:#ffbb35;background:repeating-linear-gradient(90deg,currentColor 0 4px,#fff6 4px 5px);
+  box-shadow:0 0 9px currentColor,0 0 2px 2px #1d163a}
+#flights span.incoming{color:#ff415d}
+#flights span.metal{color:#8ceaff}
+#flights span::before{content:'';position:absolute;right:100%;top:20%;width:32px;height:60%;
+  background:linear-gradient(90deg,transparent,currentColor);clip-path:polygon(0 50%,100% 0,100% 100%)}
+#rivalNotice{position:fixed;z-index:3;top:9px;left:50%;transform:translateX(-50%);white-space:pre-line;
+  max-width:94vw;width:max-content;text-align:center;padding:7px 16px;border:1px solid #ffda79;
+  background:#12122af5;color:#ffdf80;box-shadow:0 5px 16px #08051c88;border-radius:12px;
+  font:800 clamp(18px,2.2vw,27px)/1.12 var(--title);overflow-wrap:anywhere;pointer-events:none}
 #modes button[aria-pressed=true]{border-color:var(--tint);box-shadow:inset 0 0 0 1px var(--tint);background:linear-gradient(100deg,color-mix(in srgb,var(--tint) 21%,#15132f),#201d45)}
 #modes svg{width:31px;height:31px;stroke:var(--tint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
 #modes b{font-size:24px;display:block;margin-bottom:4px;color:white}
@@ -175,4 +200,33 @@ dialog::backdrop{background:#08051fb8}
 }
 @media(max-width:355px){
   #botList{grid-template-columns:1fr}
+}
+
+/* Preserve the playing side when the final pair replaces the thumbnail grid. */
+#play.finale{--board:min(46dvh,calc((94vw - clamp(200px,21vw,265px) - 16px)/2));gap:2vw}
+#play.finale #rivals{width:var(--board);grid-template-columns:minmax(0,1fr);gap:0;overflow:hidden}
+#play.finale .other{border-radius:14px}
+#play.finale .other[data-role=rival]:not(:focus){outline:3px solid var(--gold);outline-offset:-3px}
+#play.finale #links{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;
+  gap:4px;border:1px solid #645b92;border-radius:10px;padding:8px;
+  background:linear-gradient(105deg,#153f48,#181632 48%,#533448)}
+#play.finale #links div:last-child{order:-1}
+#play.finale #links div{min-width:0;padding:0;justify-content:center;background:none}
+#play.finale #links span{display:none}
+#play.finale #links::before{content:'VS';font:800 21px/1 var(--title);color:white;transform:skewX(-10deg)}
+#play.finale #attacker{color:var(--mint)}
+#play.finalWatch #boards{display:contents}
+#play.finalWatch #field,#play.finalWatch .stats div:nth-child(n+3){display:none}
+#play.finalWatch #rivals{width:calc(2 * var(--board) + 2vw);gap:2vw;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(prefers-reduced-motion:no-preference){
+  #play.finale #links{animation:finalPair 1.8s ease-out}
+  @keyframes finalPair{0%{transform:translateY(-6px)}20%{filter:brightness(1.45);transform:translateY(0)}100%{filter:brightness(1)}}
+}
+@media(max-width:780px) and (orientation:portrait),(max-width:520px){
+  #play.finale:has(#links){--board:min(calc((100dvh - 155px)*.46),46vw);padding-top:88px}
+  #play.finale #links{padding:4px}
+  #play.finale #links::before{content:'FINALE';font-size:17px}
+}
+@media(orientation:landscape) and (max-height:480px) and (min-width:521px){
+  #play.finale{--board:min(44dvh,29vw)}
 }

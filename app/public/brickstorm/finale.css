@@ -1,0 +1,67 @@
+body.lc-pre #menu #setup .choices button{white-space:normal;min-width:0;font-size:clamp(14px,1.3vw,18px)}
+body.lc-pre #menu #setup .choices{align-items:stretch}
+body.lc-pre #menu #setup #goal button:first-child{flex-grow:1.45}
+body.lc-pre #menu #setup #settings select{min-width:66px}
+body.lc-pre #menu #setup #options label{font-size:clamp(12px,1.1vw,16px)}
+@media(min-width:901px){
+ body.lc-pre #menu #setup #room #roster{min-height:110px;max-height:clamp(120px,calc(100dvh - 540px),335px);overflow-y:auto}
+ body.lc-pre #menu #setup #room .player canvas{display:none}
+}
+#eventBar,#fever{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;background:#10102fee;color:#aedbff;font:700 clamp(14px,2.4dvh,19px)/1 var(--head);border-radius:5px}
+#eventBar{width:min(100%,640px);flex:none;height:clamp(20px,3.8dvh,30px);margin-block:-3px;padding:0 6px;white-space:nowrap;overflow:hidden}
+#eventBar.warning{background:#45275b;color:#ffdc81}
+#eventBar.active{background:#263c74;color:#fff;box-shadow:inset 3px 0 #55f8dc,inset -3px 0 #55f8dc}
+#eventInfo{overflow:hidden;text-overflow:ellipsis}
+#eventName,#eventTime{color:var(--gold);flex:none}
+#fever{width:100%;max-width:24cqh;padding:4px 0 8px;white-space:nowrap;color:#ffd46b;font-size:clamp(12px,2.7cqh,19px);text-transform:uppercase;overflow:hidden}
+#fever i{position:absolute;height:4px;left:0;bottom:0;background:linear-gradient(90deg,#ff5432,#ffed6c)}
+#fever.hot{background:#762838;color:#fff4ab;box-shadow:0 0 7px #ff875d}
+#play #center.hot{box-shadow:0 0 0 3px #fff599,0 0 0 6px #ff9634,0 0 24px 6px #ff74219c}
+#feedback #chance{background:#802446;color:#fff;flex:none;border-inline:2px solid #ffab84}
+#feedback:has(#chance:not([hidden])) :is(#coreHint,#notice,#callout){display:none}
+#preview.blackout #previewLabel{color:#ffa980;letter-spacing:0;font-size:clamp(10px,1.3vw,16px)}
+#preview.blackout #next{background:repeating-linear-gradient(135deg,#0d0e25 0 6px,#151737 6px 12px);opacity:.85}
+#eventList b{color:var(--blue)}
+#finalName{display:none}
+
+/* The two canvases share a single dimension, including when ranks are open. */
+#play #arena.finale{display:grid;grid-template-columns:min(12vw,128px) auto auto min(12vw,128px);justify-content:center;align-content:stretch;gap:16px}
+#play #arena.finale:has(#playingRanks:not([hidden])){grid-template-columns:min(23vw,245px) min(12vw,128px) auto auto min(12vw,128px)}
+#arena.finale #west{display:none}
+#arena.finale #preview{order:1}
+#arena.finale #center,#arena.finale #east{position:relative;align-self:center;margin-top:30px;width:min(34vw,calc(49cqh - 16px));aspect-ratio:1/2}
+#arena.finale:has(#playingRanks:not([hidden])) :is(#center,#east){width:min(21vw,calc(49cqh - 16px))}
+#arena.finale #east{display:block;box-shadow:0 0 0 3px #ff8899,0 0 0 6px var(--ink)}
+#arena.finale #east .rival{display:block;width:100%;max-width:none;height:100%;border:0;border-radius:0;padding:0;box-shadow:none;background:none;opacity:1}
+#arena.finale #east canvas{display:block;width:100%;height:100%;max-height:none;object-fit:fill}
+#arena.finale #finalName,#arena.finale .rival>span{display:flex;position:absolute;align-items:center;bottom:calc(100% + 9px);height:22px;font:700 clamp(13px,2.8cqh,19px)/1 var(--head);color:#aff2ff;white-space:nowrap;background:var(--ink);border-radius:4px;padding-inline:5px}
+#arena.finale #finalName{width:100%}
+#arena.finale .rival .player-name{left:0;width:62%;color:#ffa7b5;justify-content:flex-start}
+#arena.finale .rival>span:last-child{right:0;width:38%;justify-content:end;color:var(--gold)}
+@media(max-height:520px) and (orientation:landscape){
+ #stats{gap:3px}
+ #fever{padding:1px 0 6px}
+ #play #arena.finale{gap:9px}
+}
+@media(max-width:700px) and (orientation:portrait){
+ #play #arena.finale,#play #arena.finale:has(#playingRanks:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;grid-template-rows:minmax(0,1fr) 62px 38px;justify-items:center}
+ #play #arena.finale:has(#playingRanks:not([hidden])){grid-template-rows:minmax(0,1fr) 62px 38px 16%}
+ #play #arena.finale :is(#center,#east){display:block;grid-area:1/1;width:min(44vw,calc(50cqh - 76px));height:auto;margin-top:24px;justify-self:center}
+ #play #arena.finale:has(#playingRanks:not([hidden])) :is(#center,#east){width:min(44vw,calc(42cqh - 79px))}
+ #play #arena.finale #east{grid-column:2}
+ #arena.finale #stats,#arena.finale #preview{display:flex;flex-direction:row;gap:4px;width:100%;grid-area:2/1/3/3}
+ #arena.finale #stats .box:first-child{max-width:none;display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+ #arena.finale #stats .box small{grid-row:1;font-size:11px}
+ #arena.finale #stats .box b{grid-row:2;font-size:16px;margin:0}
+ #arena.finale #hold{width:56px;flex:none;font-size:11px}
+ #arena.finale #fever{max-width:none;flex:none;width:64px}
+ #arena.finale #effects{top:auto;bottom:100%;max-width:100%;left:0;right:0}
+ #arena.finale #preview{grid-row:3}
+ #arena.finale #preview .box{max-width:none;display:flex;align-items:center;justify-content:space-evenly;gap:3px}
+ #arena.finale #next{max-width:74%;max-height:26px;object-fit:contain}
+ #arena.finale #target{width:28%;padding:1px;line-height:1}
+ #arena.finale #target small{display:none}
+ #arena.finale #playingRanks{grid-row:4}
+ #eventBar{font-size:13px;gap:6px}
+ #feedback:has(#aim:not([hidden])) #chance{display:none}
+}

@@ -26,8 +26,24 @@ for pack in ('classic','horizons'):
     # A VBlank can repeat while the simulation counter is still unchanged.
     for run in json.loads((out/f'gp-pictures-{pack}.json').read_text())['runs']:
         tag = 'gp-turn' if run['name']=='2-right' else 'gp'
+        # Compare every start tick with the live upper clock text exported
+        # by kart95-clock.mjs. Neither race has a finish in this interval.
+        raw = np.fromfile(out/f'clock-{tag}-{pack}.bin','<u2').reshape(-1,11,64)
+        assert len(raw) == len(run['clocks']) == 80
+        masks = (raw==65535).reshape(-1,11,8,8).transpose(0,2,1,3)[:,digits]
+        match = np.stack([np.where(masks[:,:,g].all(axis=-1),g.sum(),0) for g in glyphs])
+        assert np.all(match.max(axis=0)>0)
+        minutes,seconds,hundredths = (match.argmax(axis=0).reshape(-1,3,2) @ [10,1]).T
+        nominal = np.array([int(s.split(':')[0])*6000+int(s.split(':')[1].replace('.',''))
+                            for s in actual[:len(raw)]])
+        lag = nominal-(minutes*6000+seconds*100+hundredths)
+        count,limit = {'classic':{'gp':(4,4),'gp-turn':(2,4)},
+                       'horizons':{'gp':(11,6),'gp-turn':(23,13)}}[pack][tag]
+        print(pack,tag,'delayed ticks',np.flatnonzero(lag).tolist(),'max cs',lag.max())
+        assert lag.min()>=0 and lag.max()<=limit and np.count_nonzero(lag)<=count
         for t in run['ticks']:
             data = np.fromfile(out/'pairs'/f'{pack}-{tag}-{t}.raw','<u2',offset=8).reshape(224,256)
+            assert np.array_equal(data[8:19,176:240],raw[t])
             cells = (data[8:19,176:240]==65535).reshape(11,8,8).transpose(1,0,2)[digits]
             score = np.stack([np.where(cells[:,g].all(axis=-1),g.sum(),0) for g in glyphs])
             assert np.all(score.max(axis=0)>0)

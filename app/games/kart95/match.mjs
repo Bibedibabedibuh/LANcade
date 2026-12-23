@@ -54,7 +54,7 @@ export function touchesPlaced(p,o,r){
 // Never use the browser zoom or viewport dimensions for this calculation.
 const quarter=v=>Math.floor(v*10+1e-8)
 const pitch=Math.sin(0x3400*turnUnit)
-function neighbors(p,q,objects){
+function neighbors(p,q,objects,arena=false){
   const flip=p.mirror?-1:1
   const yaw=p.shellYaw!=null?p.shellYaw*flip:p.inDir*flip+(p.cameraBias??192)*turnUnit
   const x=quarter(p.x),y=quarter(p.y*flip)
@@ -70,7 +70,7 @@ function neighbors(p,q,objects){
     const z=depth(o)
     if((z-other)*(z-own)<0)return 0
   }
-  return other<own?1:2
+  return other<own||arena&&other===own?1:2
 }
 
 // $81:9751 and $81:9777 inspect adjacent entries from the preceding
@@ -100,6 +100,7 @@ function placedOrder(r,viewer,other){
 
 export function contactOrder(r){
   const [a,b]=r.players
+  if(r.road.arena)return neighbors(a,b,r.objects,true)
   r.placedFirst=r.nextPlacedFirst?.slice()
   placedOrder(r,a,b)
   placedOrder(r,b,a)

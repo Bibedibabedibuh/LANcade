@@ -1,8 +1,8 @@
 import {next,cell,blocked,closing,speed,FUSE,FIRE,finale,route} from '../../public/toyboxtnt/rules.js'
 import {rays} from './blast.mjs'
 import {bombSpec} from './items.mjs'
-import {DX,DY} from '../../public/toyboxtnt/rules.js'
-const visible=(p,v)=>v.alive&&v!==p&&v.curse!=='ghost'
+import {DX,DY,allied} from '../../public/toyboxtnt/rules.js'
+const visible=(p,v)=>v.alive&&v!==p&&!allied(p,v)&&v.curse!=='ghost'
 
 // Project known fuses through the switch network, never read hidden items or inputs.
 export function forecast(s,level){
@@ -11,12 +11,12 @@ export function forecast(s,level){
     danger.get(k).push([start,end])
   }
   for(const [k,f] of s.fire)paint(k,s.t,f.until)
-  const list=s.bombs.map(b=>({at:b.remote?Math.max(s.t,b.placed+FUSE):b.at,k:b.k,cells:rays(s,b,level>0).cells}))
+  const list=[...s.bombs,...s.throws].map(b=>({at:b.remote?Math.max(s.t,b.placed+FUSE):b.at,k:b.k,ghost:b.ghost,cells:rays(s,b,level>0).cells}))
   if(level>0){
     for(let i=0;i<list.length;i++){
       let changed=false
       for(const a of list)for(const b of list){
-        if(b.at>a.at&&a.cells.some(c=>c.k===b.k)){b.at=a.at;changed=true}
+        if(!b.ghost&&b.at>a.at&&a.cells.some(c=>c.k===b.k)){b.at=a.at;changed=true}
       }
       if(!changed)break
     }

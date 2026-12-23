@@ -60,6 +60,7 @@ async function solo(host){
   }
   assert(await h.isDisabled('[data-bot-action=remove]'))
   await host.setViewportSize(viewport)
+  await host.click('#roomOptions[aria-pressed=false]')
   await h.click('[data-bot-action=add]')
   await h.waitForSelector('.seat:not(.me) small')
   assert.equal(await h.textContent('.seat:not(.me) small'),'BOT')
@@ -80,6 +81,7 @@ async function solo(host){
   assert.equal(await h.textContent('#hits'),'0')
   assert.deepEqual((await h.locator('#scoreLeft,#scoreRight').allTextContents()).map(Number).sort((a,b)=>a-b),[0,18])
   await rematch(host,h)
+  await host.click('#roomOptions[aria-pressed=false]')
   await h.click('[data-bot-action=remove]')
   await h.waitForSelector('.seat.empty')
   assert(await h.isDisabled('#start'))

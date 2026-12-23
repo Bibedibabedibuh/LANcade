@@ -95,10 +95,13 @@ export function arena(n,switches=true,seed=0){
     if(count>=target)break
     grid[k]='+';count++
   }
+  scheduleBands(s)
+  return s
+}
+export function scheduleBands(s){
   s.bands={}
-  for(let k=0;k<w*h;k++){
+  for(let k=0;k<s.w*s.h;k++){
     const t=closing(s,k)
     if(isFinite(t))(s.bands[t]??=[]).push(k)
   }
-  return s
 }

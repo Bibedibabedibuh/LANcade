@@ -72,6 +72,7 @@
 <div class="title"><h1>Party-Lobby</h1><span id="role" hidden><svg><use href="#crown"/></svg>Host</span>
 <div class="grow"></div>
 <div id="wifiActions" hidden>
+<button id="hosting" class="soft" aria-haspopup="dialog" title="Hosting-Modus"><svg><use href="#linkIcon"/></svg><span>LAN</span></button>
 <button id="wifiStart" class="soft wifiAction" aria-haspopup="dialog"><svg><use href="#wifi"/></svg><span>Party-WLAN starten</span></button>
 <button id="wifiReset" class="soft wifiReset" hidden><svg><use href="#reset"/></svg>WLAN zurücksetzen</button>
 </div>
@@ -79,11 +80,12 @@
 <button id="chatToggle" aria-controls="chatPanel" aria-expanded="false" aria-label="Chat öffnen" hidden>
   <svg aria-hidden="true"><use href="#speech"/></svg><span>Chat</span><b id="chatUnread" hidden></b>
 </button></div>
+<button id="hostingNotice" hidden aria-haspopup="dialog"></button>
 <section id="scene" aria-label="Leute in der Lobby">
 <div id="brawlStage">
 <canvas id="skyline" aria-hidden="true"></canvas>
 <div class="sceneTop">
-<button id="rosterButton" aria-haspopup="dialog" title="Alle Spieler anzeigen"><i class="dot"></i><b id="total">0 online</b><svg><use href="#users"/></svg></button>
+<button id="rosterButton" aria-haspopup="dialog" title="Alle Spieler anzeigen"><i class="dot"></i><b id="total">0 online</b><svg><use href="#users"/></svg><span id="myPing" class="ping">– ms</span></button>
 <button id="lobbyMusic" aria-label="Jazz-Lounge-Musik" aria-pressed="true">
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/><path class="off" d="M3 3l18 18"/></svg>
   <b>Jazz</b>
@@ -236,6 +238,7 @@
 <section id="stage" hidden>
 <nav><button id="back"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg> Lobby</button>
 <strong id="playing"></strong>
+<button id="gamePing" class="ping" aria-haspopup="dialog" title="Ping aller Spieler">– ms</button>
 <button id="audience" hidden aria-haspopup="dialog"><svg><use href="#eye"/></svg><span></span><b></b></button>
 <button id="gameProfile" aria-haspopup="dialog" hidden></button>
 <button id="scoreButton" hidden title="Session-Punktestand" aria-label="Session-Punktestand"><svg><use href="#cup"/></svg><span></span></button>
@@ -364,6 +367,47 @@
 </dialog>
 <dialog id="invite" aria-labelledby="inviteTitle"><button class="x" aria-label="Schließen">×</button>
 <div id="inviteRoom"></div><h2 id="inviteTitle">Mitspieler einladen</h2>
+<details id="externalSettings" hidden>
+  <summary><span>Hosting-Modus</span> · <b id="currentMode">LAN</b></summary>
+  <form id="externalForm">
+    <small>Bei Auswahl eines Internet-Modus ermittelt ipify die öffentliche IPv4.</small>
+    <div id="modeOptions" role="group" aria-label="Hosting-Modus">
+      <button type="button" data-mode="lan">LAN</button>
+      <button type="button" data-mode="internet">Internet</button>
+      <button type="button" data-mode="both">LAN + Internet</button>
+    </div>
+    <p id="modeHint"></p>
+    <div id="ipSettings" hidden>
+      <div class="ipLine">
+        <label><span>Öffentliche IPv4-Adresse</span><input id="publicAddress" placeholder="203.0.113.8" spellcheck="false" autocomplete="off" maxlength="64"></label>
+        <label><span>HTTPS-Port</span><input type="number" id="httpsPort" min="1" max="65535" value="443" required></label>
+        <button type="button" class="soft" id="detectIp">IP ermitteln</button>
+      </div>
+      <small id="ipResult" role="status"></small>
+      <label class="proxyChoice"><input type="checkbox" id="ownProxy"> <span>Vorhandenen HTTPS-Proxy verwenden</span></label>
+      <div id="portGuide">
+        <strong>Portfreigabe im Router</strong>
+        <b id="portTarget" translate="no"></b>
+        <span id="portInfo"></span>
+        <span>Nur an den Party-PC weiterleiten. Den internen LANcade-Port nicht freigeben.</span>
+      </div>
+      <label class="proxyChoice" id="termsLine"><input type="checkbox" id="certAgree">
+        <span>Ich akzeptiere die <a target="_blank" rel="noopener noreferrer" href="https://letsencrypt.org/repository/">Bedingungen von Let’s Encrypt</a> für die automatische Ausstellung und Erneuerung. Die IP erscheint in öffentlichen Zertifikatsprotokollen.</span>
+      </label>
+    </div>
+    <div class="modeApply">
+      <small id="modeWarning"></small>
+      <button class="primary">Übernehmen</button>
+    </div>
+  </form>
+</details>
+<div id="proxyState" role="status" hidden></div>
+<div id="accessCheck" hidden>
+  <button type="button" class="soft" id="testAccess">Erreichbarkeit testen</button>
+  <img id="testCode" hidden alt="QR-Code zum Verbindungstest">
+  <div><span id="testMessage" role="status"></span>
+  <button class="subtle" id="copyTest" hidden>Testlink kopieren</button></div>
+</div>
 <div class="inviteOptions">
   <section>
     <h3><svg><use href="#users"/></svg>In der Lobby</h3>
@@ -372,21 +416,13 @@
   <section>
     <h3><svg><use href="#linkIcon"/></svg>Über IP-Adresse</h3>
     <p>Link kopieren und im Browser öffnen.</p>
-    <label for="network">Intern · LAN</label>
+    <label for="network" id="lanLabel">Intern · LAN</label>
     <select id="network" aria-label="Netzwerk"></select>
     <button class="address soft" id="copyLink" title="Internen Link kopieren"><b></b><svg><use href="#copy"/></svg></button>
     <small id="missingLan">Keine interne Adresse verfügbar.</small>
-    <label for="publicAddress">Extern · HTTPS</label>
+    <label id="httpsLabel" for="copyExternal">Extern · HTTPS</label>
     <button class="address soft" id="copyExternal" title="Externen Link kopieren" hidden><b></b><svg><use href="#copy"/></svg></button>
     <small id="missingExternal">Der Host hat keinen externen Zugang eingerichtet.</small>
-    <details id="externalSettings" hidden><summary>Öffentliche IP einrichten</summary>
-      <form id="externalForm">
-        <p>Nur für einen bestehenden HTTPS-Proxy auf diesem PC. Die Adresse gilt bis zum Beenden von LANcade.</p>
-        <input id="publicAddress" aria-label="Öffentliche IPv4-Adresse mit optionalem Port" placeholder="203.0.113.8:443" spellcheck="false" autocomplete="off" maxlength="64" required>
-        <button class="primary">Übernehmen</button>
-        <button type="button" class="soft" id="disableExternal" hidden>Zugang deaktivieren</button>
-      </form>
-    </details>
   </section>
   <section>
     <h3><svg><use href="#qrI"/></svg>Per QR-Code</h3>
@@ -443,7 +479,7 @@
 <p class="error" id="invalid"></p><button class="primary">Zur Party</button></form></dialog>
 <dialog id="support"><button class="x" aria-label="Schließen">×</button>
 <h2>So geht’s</h2>
-<p><strong>Cable Clash</strong><br>Lenke mit WASD oder den Pfeiltasten. Chips, Kabelrollen und Goldstecker bringen ein, zwei oder drei Glieder. Je nach Spielmodus gewinnt das längste Kabel am Ende, die höchste Sammelsumme oder die Summe aus beiden Werten. Nach einem Crash bleibt die Sammelsumme erhalten.</p>
+<p><strong>Cable Clash</strong><br>Lenke mit WASD oder den Pfeiltasten. Chips, Kabelrollen und Goldstecker bringen ein, zwei oder drei Glieder. Je nach Spielmodus zählen Endlänge, gesammelte Glieder oder die Sammelsumme plus dreifache Endlänge. Die Sammelsumme bleibt nach einem Crash erhalten. Wähle eine von sechs Arenen und passe Power-ups, Ereignisse und Restlänge an.</p>
 <p><strong>Eine EXE für die ganze Party</strong><br>Der Host lässt LANcade geöffnet und startet die Runde in den Spieleinstellungen. Schließt er das Programm, endet die Party für alle.</p>
 <p><strong>POGO RUSH</strong><br>Lenke mit A/D, Pfeilen oder Touch. Du hüpfst automatisch. Leertaste aktiviert den nächsten Supersprung, E die Kanone oder ein Item. Sammle Uran auf dem Weg zum Schiff. Jeder Meter zählt 10 Punkte, jedes Uran 25.</p>
 <p><strong>Mini Motocross</strong><br>Gib Gas und flieg über die Rampen. Lehn dich in der Luft vor oder zurück. Lande auf den Rädern. Jeder volle Salto bringt 100 Punkte und spart eine Sekunde. Die kürzeste Gesamtzeit gewinnt.</p>

@@ -13,7 +13,7 @@
 <canvas id="sky" aria-hidden="true"></canvas>
 <main class="lc-setup" id="menu" hidden>
   <div class="shell">
-    <section class="intro">
+    <section class="intro lc-row-parent">
       <div class="poster"><h1 class="logo">PANEL <span>PANIC</span></h1></div>
       <div class="line"><h2 class="lc-heading">Am Start <em class="lc-count" id="count"></em></h2></div>
       <div id="names"></div>
@@ -28,6 +28,14 @@
         <select id="gameLevel" aria-label="Spielstufe"></select>
       </label>
       </div>
+      <section id="balance" class="lc-row-item" hidden>
+        <button id="balanceToggle" aria-expanded="false" aria-controls="balanceBody"><span>Handicap</span><span id="balanceSummary"></span></button>
+        <div id="balanceBody" hidden>
+          <p>Nur der automatische Anstieg ändert sich. Minus macht ihn langsamer, Plus schneller.</p>
+          <div id="balanceList"></div>
+          <button id="balanceReset">Alle auf Normal</button>
+        </div>
+      </section>
       <div id="guide">
         <h3>So spielst du</h3>
         <p id="modeGuide" aria-live="polite" aria-atomic="true"></p>
@@ -64,7 +72,7 @@
       <div><small>Tempo</small><strong id="level"></strong></div>
       <div><small>Beste Kette</small><strong id="chain"></strong></div>
     </div>
-    <div id="links" hidden><div>Ziel <b id="target"></b></div><div>Angreifer <b id="attacker"></b></div></div>
+    <div id="links" hidden><div><span id="targetRole">Ziel</span> <b id="target"></b></div><div><span id="attackerRole">Angreifer</span> <b id="attacker"></b></div></div>
     <p id="rule"></p>
     <button id="fast" hidden title="Bot-Finale vorspulen oder zum normalen Tempo zurückkehren"></button>
     <div class="controls">
@@ -80,8 +88,10 @@
   </aside>
   <div id="boards"><canvas id="field" aria-label="Spielfeld"></canvas><div id="banner" hidden></div></div>
   <div id="rivals" hidden></div>
+  <div id="flights" aria-hidden="true"></div>
 </section>
 <div id="results" hidden></div>
+<div id="rivalNotice" role="status" hidden></div>
 <div id="notice" role="status" hidden></div>
 <dialog id="preview"><canvas></canvas><button>Zurück zum Spiel</button></dialog>
 <dialog id="cancel"><h2>Runde beenden?</h2><p>Alle kehren zur Moduswahl zurück. Die Punkte dieser Runde verfallen.</p>

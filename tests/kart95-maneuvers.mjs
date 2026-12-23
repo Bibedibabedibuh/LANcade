@@ -6,13 +6,14 @@ import {makeRace,step} from '../app/games/kart95/race.mjs'
 import {setExpansions,tracks,driverClass,GAS,BRAKE,LEFT,RIGHT,DRIFT} from '../app/public/kart95/track.js'
 
 const coast=process.argv.includes('--bump-control')
+const acceptance=process.argv.includes('--acceptance-v1')
 const bump=coast||process.argv.includes('--bump-check')
 const holdout=process.argv.includes('--terrain-holdout')
 const terrain=holdout||process.argv.includes('--terrain-check')
 const stripe=process.argv.includes('--stripe-check')
 const check=process.argv.includes('--wall-check')
 const wall=check||process.argv.includes('--wall')
-const dir='out/kart95-snes/',prefix=coast?'bump-control':bump?'bump-check':holdout?'terrain-holdout':terrain?'terrain-check':stripe?'stripe-check':check?'hop-wall-check-v1':wall?'hop-wall-v1':'maneuvers-v1'
+const dir='out/kart95-snes/',prefix=acceptance?'acceptance-v1':coast?'bump-control':bump?'bump-check':holdout?'terrain-holdout':terrain?'terrain-check':stripe?'stripe-check':check?'hop-wall-check-v1':wall?'hop-wall-v1':'maneuvers-v1'
 const controls={B:GAS,Y:BRAKE,L:LEFT,R:RIGHT,r:DRIFT}
 const cases=[]
 if(bump){
@@ -55,9 +56,16 @@ if(bump){
     cases.push({driver,index:15,name:'wall',keys})
   }
 }else for(let index=0;index<20;index++)for(const offset of [0,5]){
-  const driver=(index+offset)%8
+  const driver=(index+offset+(acceptance?2:0))%8
   const turn=offset?'R':'L',counter=offset?'L':'R'
   const add=(name,...segments)=>cases.push({index,driver,name,keys:segments.flatMap(([n,key])=>Array(n).fill(key))})
+  if(acceptance){
+    add('brake',[83,'B'],[16,'Y'],[7,''],[29,'B'])
+    add('steer',[61,'B'],[19,'B'+turn],[6,''],[23,'B'+counter],[22,'B'])
+    add('jump',[67,'B'],[2,'Br'],[22,'B'],[1,'Br'],[31,'B'])
+    add('drift',[65,'B'],[30,'B'+turn+'r'],[17,'B'+counter+'r'],[26,'B'])
+    continue
+  }
   add('brake',[76,'B'],[11,''],[17,'Y'],[18,'B'])
   add('steer',[68,'B'],[13,'B'+turn],[9,'B'],[17,'B'+counter],[15,'B'])
   add('jump',[73,'B'],[3,'Br'],[32,'B'])

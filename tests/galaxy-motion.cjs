@@ -288,7 +288,7 @@ async function run(){
     Object.assign(p,{distance:5000+(i%2?1:-1)*i*23,scroll:580,wave:20,x:i?30+(i*69)%395:232})
     surface(p,1)
   })
-  race.players[1].seed=900
+  race.players[1].seed=589
   for(const [i,j] of [[1,2],[4,7],[6,9]]){
     const attacker=race.players[i]
     attacker.attack=100
@@ -415,7 +415,7 @@ async function run(){
     for(let frame=0;frame<70;frame++){
       if(name==='rail')p.keys={right:frame>=33&&frame<48}
       if(name==='shade'&&(frame===4||frame===34)){
-        q.seed=900;q.attack=100;q.actions={sabotage:true,target:'a'}
+        q.seed=589;q.attack=100;q.actions={sabotage:true,target:'a'}
       }
       for(let j=0;j<3;j++)tick(sim)
       const state={rows:standings(sim),world:view(p),time:sim.time,settings:{mode:'score',minutes:5},marks:[[],[]]}
@@ -436,7 +436,7 @@ async function run(){
   for(let frame=0;frame<138;frame++){
     if(frame===21)pilot.scroll=3600
     if(frame===65)pilot.enemies.find(e=>e.type==='core').hp=0
-    if(frame===96){rival.seed=900;rival.attack=100;rival.actions={sabotage:true,target:'a'}}
+    if(frame===81){rival.seed=589;rival.attack=100;rival.actions={sabotage:true,target:'a'}}
     pilot.keys={fire:frame%24<21,left:frame%40>=20,right:frame%40<20,up:frame<20,down:frame>=20&&frame<39}
     for(let j=0;j<4;j++)tick(game)
     const state={rows:standings(game),world:view(pilot),time:game.time,settings:{mode:'score',minutes:5},marks:[[850,2300],[1420]]}

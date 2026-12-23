@@ -1,5 +1,6 @@
 import {classic,horizons} from '../../public/kart95/rules.js'
 import {Presentation,honors} from '../../presentation.mjs'
+import {battleRequirement} from '../../public/kart95/track.js'
 import {makeRace,cupLineup,countdownTicks,step,active,results} from './race.mjs'
 import {classicItems,allItems,DRIFT,FIRE,BACK,drivers,driverClass,availableDriver,variants,tracks,courseInCup,cupFor,lanCupOrder,packs} from '../../public/kart95/track.js'
 import {guestSheet,itemSheet,catalogSheet} from './packs.mjs'
@@ -73,7 +74,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     return pool.find(id=>!taken.has(id))
   }
   const podium=new Presentation(session)
-  const options={track:0,cc:1,laps:3,mirror:false,enabled:classicItems,mode:'race'}
+  const options={track:0,cc:1,laps:3,mirror:false,balloons:false,enabled:classicItems,mode:'race'}
   let race,closed=false,phase='lobby',startTime,startTick,round=0,heat=0,cup=[],next,frameAt=0
   let attempts=null,retry=false,revision=0
   const rider=id=>race?.players.find(p=>p.id===id)
@@ -83,20 +84,26 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     return {phase,count:players.length,max,names:players.map(p=>p.name),playerIds:players.filter(p=>p.bot==null).map(p=>p.id),
       spectate:true,replaceable:phase==='lobby'&&!!bots.length}
   }
-  function broadcast(transition=false){
+  function broadcast(transition=false,joining=null){
     if(closed)return
     const remaining=phase==='running'&&!next?race?.players.find(p=>p.gpDecision)?.gpDecision.remaining:null
     const state={revision:++revision,phase,session,max,hostId:host.id,round,heat,cup,attempts:remaining??attempts,retry,settings:race?.settings||options,report:podium.snapshot(),
       players:race?.players||roster(),tick:race?.tick,end:race?.end,starMusic:race?.starMusic,objects:race?.objects,broken:race?.road.broken,blockStages:race?.road.blockStages,swimmers:race?.swimmers,moles:race?.moles?.slots,castle:race?.castle,
+      panelPhase:race?.panelPhase,coinPhase:race?.coinPhase,
       available:race?.pickups.map(i=>i.wait?0:1).join(''),next:!!next}
     const data=JSON.stringify({type:'state',state},(_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*10000)/10000:v)
     broadcastView?.(data)
-    for(const c of people.values())if(online(c)&&(phase!=='running'||transition||c.ws.bufferedAmount<65536))c.ws.send(data)
+    // Queue one authoritative snapshot behind the welcome payload.
+    // Intermissions have no periodic update to replace a skipped one.
+    for(const c of people.values()){
+      if(online(c)&&(phase!=='running'||transition||c===joining||c.ws.bufferedAmount<65536))c.ws.send(data)
+    }
   }
-  function changed(){broadcast();onChange?.()}
+  function changed(joining=null,transition=false){broadcast(transition,joining);onChange?.()}
   function launch(players,transitionSeed){
+    const restarting=retry
     retry=false;round++;inputs.clear()
-    race=makeRace(players,{...options,track:courseInCup(options.track,heat)},transitionSeed)
+    race=makeRace(players,{...options,track:courseInCup(options.track,heat)},transitionSeed,restarting)
     race.gpAttempts=attempts
     phase='running';startTime=clock();startTick=race.tick;frameAt=0
     changed()
@@ -112,8 +119,16 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       if(retry||!failed&&heat+1<cupFor(options.track).tracks.length&&players.some(p=>p.bot==null&&!p.dnf)){
         next=setTimeout(()=>{
           next=null
+          const grid=nextGrid(players,solo?cup:null)
+          // A departure during the break can remove the last human.
+          // Keep the awarded heat and publish its standings exactly once.
+          if(!grid.some(p=>p.bot==null&&!p.dnf)){
+            retry=false
+            rankCup(players)
+            return publishResults(players)
+          }
           if(!retry)heat++
-          launch(nextGrid(players,solo?cup:null),solo&&!retry?race.itemRandom.seed:undefined)
+          launch(grid,solo&&(!retry||race.fish?.jumpCuts||race.moles?.shared)?race.itemRandom.seed:undefined)
         },retry?(cupFor(options.track).pack==='horizons'?43:33)*1000/60:6500).unref()
         // No periodic snapshots during intermission. Queue this result once
         // even for a slow peer so it cannot miss a whole heat's standings.
@@ -123,12 +138,18 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
         for(const p of players)p.rank=1+cup.findIndex(row=>row.id===p.id)
       }else if(!failed)rankCup(players)
     }
-    function rankCup(players){
-      const compare=lanCupOrder(cup)
-      const ranks=players.slice().sort(compare).map((p,i,list)=>[p,i&&!compare(list[i-1],p)?0:i+1])
-      let rank
-      for(const [p,n] of ranks){if(n)rank=n;if(!p.dnf)p.rank=rank}
+    publishResults(players)
+  }
+  function rankCup(players){
+    const compare=lanCupOrder(cup)
+    const sorted=players.slice().sort(compare)
+    let rank
+    for(const [i,p] of sorted.entries()){
+      if(!i||compare(sorted[i-1],p))rank=i+1
+      p.rank=p.dnf?null:rank
     }
+  }
+  function publishResults(players){
     phase='finished'
     const eligible=players.filter(p=>!p.dnf)
     for(const p of eligible)p.gain=Math.max(0,p.gridRank-p.rank)
@@ -157,11 +178,21 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       if(closed||online(c)||people.get(c.id)!==c)return
       if(c.id!==host.id)people.delete(c.id)
       const current=rider(c.id)
+      // The cup table changes on retirement. No periodic snapshot can
+      // replace a skipped update until the next grid starts.
+      const standingsChanged=!!next&&current&&!current.dnf
       if(current&&phase==='running'){
-        if(active(current)||next)current.dnf=true
+        if(next)current.dnf=true
+        else if(active(current)){
+          // Expiry broadcasts between simulation steps. Remove this place
+          // immediately, preserving ties and already completed heats.
+          for(const p of race.players)if(!p.dnf&&p.rank>current.rank)p.rank--
+          current.dnf=true
+          current.rank=null
+        }
         else if(options.mode==='cup')current.retired=true
       }
-      changed()
+      changed(null,standingsChanged)
     }
     clearTimeout(c.timeout)
     if(explicit)expire()
@@ -221,7 +252,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
         options.enabled=msg.value
         return changed()
       }
-      const valid={track:tracks.map((_,i)=>i),laps:[1,3,5],cc:[0,1,2,3],mirror:[true,false],mode:session?['race']:['race','cup','trial','arena']}
+      const valid={track:tracks.map((_,i)=>i),laps:[1,3,5],cc:[0,1,2,3],mirror:[true,false],balloons:[true,false],mode:session?['race']:['race','cup','trial','arena']}
       if(!Object.hasOwn(valid,msg.key)||!valid[msg.key].includes(msg.value))return
       if(msg.value==='trial'&&people.size>1)return
       if(msg.key==='track'&&!!tracks[msg.value].arena!==(options.mode==='arena'))return
@@ -256,6 +287,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       const start=()=>{
         if(phase!=='lobby'||closed||mode!==options.mode||!online(c))return
         const players=roster().filter(p=>p.online)
+        if(battleRequirement(options,players.length))return
         if(mode==='trial'&&players.length!==1)return
         attempts=mode==='cup'&&players.length===8&&players.filter(p=>p.bot==null).length===1?
           (cupFor(options.track).pack==='horizons'?horizons:classic).gpAttempts:null
@@ -300,7 +332,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       handle(c,msg)
     })
     ws.on('close',()=>{if(c.ws===ws)drop(c)})
-    welcome(ws,user.id);changed()
+    welcome(ws,user.id);changed(c)
   }
   function close(){
     closed=true;clearTimeout(next);clearInterval(timer);podium.stop()

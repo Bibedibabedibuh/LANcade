@@ -51,7 +51,7 @@ hop_check='--hop-wall-check-v1' in sys.argv
 hop_wall=hop_check or '--hop-wall-v1' in sys.argv
 bump_control='--bump-control' in sys.argv
 bump_check=bump_control or '--bump-check' in sys.argv
-maneuvers=bump_check or stripe_check or hop_wall or '--maneuvers-v1' in sys.argv
+maneuvers=bump_check or stripe_check or hop_wall or '--maneuvers-v1' in sys.argv or '--acceptance-v1' in sys.argv
 circuit=maneuvers or circuit_objects or circuit_check or circuit_slow or circuit_coast or '--circuit' in sys.argv
 stripe_scan='--stripe-scan' in sys.argv
 timing=circuit or finish_run or pipes or '--clock' in sys.argv or stripe_scan
@@ -71,8 +71,8 @@ gp_coast=gp_coast_fast or gp_coast_probe or gp_coast_check or '--gp-coast' in sy
 assert sum(flag in sys.argv for flag in ('--gp-rivals-fast','--gp-rivals-fast-check','--gp-rivals-fast-audit'))<=1
 cup_index=int(sys.argv[sys.argv.index('--cup-index')+1]) if '--cup-index' in sys.argv else 0
 if '--gp-blocks' in sys.argv:assert '--gp-rivals-fast' in sys.argv and cup_index==3 and '--patch' in sys.argv
-extra_road=cup_index in (1,2) and '--gp-road-check' in sys.argv and '--gp-coast-fast' in sys.argv
-assert 0<=cup_index<=3 and (not cup_index or extra_road or '--gp-rivals-fast' in sys.argv or
+extra_road=cup_index in (1,2,3) and '--gp-road-check' in sys.argv and '--gp-coast-fast' in sys.argv
+assert 0<=cup_index<=3 and (not cup_index or extra_road or '--gp-slalom' in sys.argv or '--gp-rivals-fast' in sys.argv or
                             cup_index in (1,2,3) and '--gp-rivals-fast-check' in sys.argv or
                             cup_index in (1,2,3) and '--gp-rivals-fast-audit' in sys.argv)
 fast_audit='--gp-rivals-fast-audit' in sys.argv
@@ -137,6 +137,7 @@ class Info(c.Structure):
 callbacks=[]
 buttons=[0,0]
 capture=None
+hoist_column=None
 panel_pixels=None
 boo_pixels=None
 clock_pixels=None
@@ -159,6 +160,9 @@ def env(cmd,data):
     return False
 @bind('video_refresh',None,P,U,U,N)
 def video(buf,w,h,pitch):
+    if hoist_column is not None and buf and (w,h)==(256,224):
+        hoist_column.append([y for y in range(112)
+                             if c.c_uint16.from_address(buf+y*pitch+254).value in (0xffff,0xd7ff)])
     if clock_pixels is not None and buf and (w,h)==(256,224):
         clock_pixels.append(b''.join(c.string_at(buf+y*pitch+352,128) for y in range(8,19)))
     if panel_pixels is not None and buf and (w,h)==(256,224):
@@ -320,6 +324,30 @@ if timing:
         assert word(0x1012)==2*[0,3,2,5,1,7,4,6][driver]
         return save()
     last=None
+    if '--clock-limit' in sys.argv:
+        # Keep the actual clock and kart untouched through saturation.
+        # Then drive the saved five-lap inputs from a stationary start.
+        clock_state(0,0)
+        case=next(q for q in json.loads((out/f'clock-input-{pack}.json').read_text())
+                  if q['driver']==0 and q['name']=='five')
+        wait=36150
+        samples=[]
+        laps=[]
+        previous=ram[0x10f9]
+        for t in range(wait+len(case['keys'])+4):
+            key=case['keys'][t-wait] if wait<=t<wait+len(case['keys']) else ''
+            run(1,key)
+            if t%600==0 or wait-20<=t<=wait+10:
+                samples.append([t,word(0x38),clock_at(256)])
+            if ram[0x10f9]!=previous:
+                previous=ram[0x10f9]
+                laps.append([t,previous-128,clock_at(0xf32+6*(previous-129)) if previous>128 else None])
+        finish=None if word(0x10f6)==65535 else clock_at(0x10f2)
+        print(pack,samples[-12:],laps,finish,flush=True)
+        (out/f'clock-limit-{pack}.json').write_text(json.dumps(dict(pack=pack,crc=hex(zlib.crc32(rom)),
+            wait=wait,keys=case['keys'],samples=samples,laps=laps,finish=finish)))
+        done()
+        sys.exit(0)
     if stripe_scan:
         # Isolate one crossing. Preserve the actual velocity, Y, clock,
         # input and kart state. Only the integer X in work RAM is varied.
@@ -474,6 +502,7 @@ if timing:
         done()
         sys.exit(0)
     prefix='bump-control' if bump_control else 'bump-check' if bump_check else 'terrain-holdout' if terrain_holdout else 'terrain-check' if terrain_check else 'stripe-check' if stripe_check else 'hop-wall-check-v1' if hop_check else 'hop-wall-v1' if hop_wall else 'maneuvers-v1' if maneuvers else 'circuit-blind' if circuit_blind else 'circuit-objects' if circuit_objects else 'circuit-coast' if circuit_coast else 'circuit-slow' if circuit_slow else 'circuit-check' if circuit_check else 'circuit' if circuit else 'pipes-check' if pipe_check else 'pipes' if pipes else 'clock'
+    if '--acceptance-v1' in sys.argv:prefix='acceptance-v1'
     if stripe_drive:prefix='stripe-extra' if stripe_extra else 'stripe-control' if stripe_control else 'stripe-drive'
     if release_drive:prefix='release-check' if release_check else 'release-drive'
     if release_roster:prefix='release-offsets' if release_offsets else 'release-roster'
@@ -583,7 +612,7 @@ if launch:
         else:
             if mode=='cup':
                 restore(title)
-                if cc==2:unlock_fast()
+                if cc==2 or cup_index==3:unlock_fast()
                 tap();tap();tap()
                 for _ in range(cc):tap('D',22)
                 tap();tap()
@@ -609,6 +638,160 @@ if launch:
         assert 90<word(0x38)<=157
         run(157-word(0x38))
         return save()
+    if '--gp-pad-scan' in sys.argv:
+        assert cup_index==2 and pack=='classic'
+        for cc in range(3):
+            for driver in range(8):
+                prepare('cup',driver,cc)
+                run(179)
+                assert word(0x38)==336
+                seed=word(0x1f26)
+                retained=[]
+                for t in range(480):
+                    run(1,'BL' if t%2 else 'BR')
+                    assert word(0x38)==337+t
+                    if word(0x20)!=(0x8200 if t%2 else 0x8100):retained.append(t)
+                runs.append(dict(cc=cc,driver=driver,seed=seed,retained=retained))
+        (out/'gp-pad-scan.json').write_text(json.dumps(runs),encoding='utf8')
+        done()
+        sys.exit(0)
+    if '--gp-slalom' in sys.argv:
+        assert not signal
+        control='--gp-slalom-control' in sys.argv
+        reserve='--gp-slalom-reserve' in sys.argv
+        assert not (reserve and control)
+        probe='--gp-slalom-probe' in sys.argv
+        scan='--gp-force-scan' in sys.argv
+        display_holdout='--gp-display-holdout' in sys.argv
+        display_control=display_holdout or '--gp-display-control' in sys.argv
+        load_trace='--gp-transfer-trace' in sys.argv
+        if load_trace:
+            assert scan and '--gp-force-irq' not in sys.argv
+            transfers=[]
+        if display_control:assert cup_index==2 and not (reserve or control or scan)
+        scan_irq='--gp-force-irq' in sys.argv
+        irq_check='--gp-force-check' in sys.argv
+        profile_lines='--gp-line-profile' in sys.argv
+        if profile_lines:
+            assert scan_irq
+            samples=[]
+            early='--gp-early-lines' in sys.argv
+        if irq_check:assert scan_irq
+        if scan_irq:
+            assert scan
+            from kart95_irq import IrqProbe
+            sampler=IrqProbe(rom,core.retro_serialize_size())
+            interrupts=[]
+        if scan:
+            assert cup_index==2 and pack=='classic' and not (reserve or control)
+            probe=True
+        for cc in ((1,2) if cup_index==3 else (0,2)):
+            for driver in range(8):
+                if scan and (cc,driver)!=(2,5 if irq_check else 1):continue
+                prepare('cup',driver,cc)
+                run(179)
+                assert word(0x38)==336
+                start=save()
+                for side,opposite in [('L','R'),('R','L')]:
+                    for delay in (range(56,88) if scan else [64,80] if display_holdout else [67,86] if display_control else [73,89] if reserve else [69,101] if control else [75,95]):
+                        restore(start)
+                        grid=[word(j+18)//2 for j in range(4096,6144,256)]
+                        seed=word(0x1f26)
+                        actions=[(delay,'B'),(42,'B'+side+'r'),(23,'B'+opposite+'r'),(16,'B'),
+                                 (27,'Y'+opposite),(58,'B'+opposite),(24,'B'+side),(63,'B')]
+                        if reserve:
+                            actions=[(delay,'B'),(38,'B'+side+'r'),(29,'B'+opposite+'r'),(12,'B'),
+                                     (21,'Y'+opposite),(62,'B'+opposite),(34,'B'+side),(72,'B')]
+                        frames=[]
+                        if display_control:
+                            actions=[(delay,'B'),(44,'B'+side+'r'),(19,'B'+opposite+'r'),(17,'B'),
+                                     (26,'Y'+opposite),(55,'B'+opposite),(29,'B'+side),(64,'B')]
+                        if display_holdout:
+                            actions=[(delay,'B'),(41,'B'+side+'r'),(24,'B'+opposite+'r'),(14,'B'),
+                                     (25,'Y'+opposite),(64,'B'+opposite),(23,'B'+side),(66,'B')]
+                        if scan and not scan_irq and not load_trace:actions=actions[:2]
+                        if irq_check:
+                            actions=[(delay,'B'),(39,'B'+side+'r'),(26,'B'+opposite+'r'),(13,'B'),
+                                     (24,'Y'+opposite),(61,'B'+opposite),(28,'B'+side),(62,'B')]
+                        for count,key in actions:
+                            for _ in range(count):
+                                if load_trace and len(frames)>=149:break
+                                if profile_lines:
+                                    if early and len(frames) in (89,145):
+                                        previous=save()
+                                        last_keys=sum(1<<'BYsSUDLRAXlr'.index(k) for k in key)
+                                    if len(frames) in (90,146):
+                                        mask=sum(1<<'BYsSUDLRAXlr'.index(k) for k in key)
+                                        samples.append((side,delay,len(frames),previous if early else save(),mask,last_keys if early else None))
+                                    if len(frames)>146:break
+                                elif scan_irq and (337+len(frames))%4==3:
+                                    mask=sum(1<<'BYsSUDLRAXlr'.index(k) for k in key)
+                                    registers=sampler.sample(save(),mask)
+                                    interrupts.append([side,delay,len(frames),*registers])
+                                run(1,key)
+                                if load_trace:
+                                    smoke=sum((ram[i+3]&63)==63 and ram[i+1]<112 for i in range(512,960,4))
+                                    transfers.append([side,delay,len(frames),word(0x4a)//6,smoke])
+                                assert word(0x38)==337+len(frames)
+                                frames.append([snapshot(4096),word(0x20),
+                                    [[word(j+24)+word(j+22)/65536,word(j+28)+word(j+26)/65536,
+                                      word(j+230)//2+1,word(j+192)&127] for j in range(4096,6144,256)]])
+                                if probe:
+                                    # Diagnostic only. Projection scratch, driving style,
+                                    # target, facing, engine force and speed after each step.
+                                    frames[-1].append([word(0x18),signed(0x1c),
+                                        [[signed(j+k) for k in (0xc8,0xfa,0x2a,0xee,0xea)]
+                                         for j in range(4096,6144,256)]])
+                        runs.append(dict(cc=cc,driver=driver,course=word(0x124),grid=grid,seed=seed,actions=actions,frames=frames))
+        meta=dict(core=info.name.decode()+' '+info.version.decode(),pack=pack,crc=hex(zlib.crc32(rom)))
+        tag='gp-slalom-reserve' if reserve else 'gp-slalom-control' if control else 'gp-slalom'
+        if scan:tag='gp-force-irq' if scan_irq else 'gp-force-scan'
+        if irq_check:tag='gp-force-check'
+        if load_trace:
+            assert len(transfers)==64*149
+            (out/'gp-transfer-trace.json').write_text(json.dumps(transfers))
+            done()
+            sys.exit(0)
+        if display_control:tag='gp-display-holdout' if display_holdout else 'gp-display-control'
+        if cup_index:tag+=f'-cup{cup_index}'
+        if scan_irq:
+            sampler.close()
+            if profile_lines:
+                # Sweep the end-of-budget IRQ on disposable copies only. Never
+                # advance the reference emulator from a modified state.
+                assert rom[0x8b84:0x8b89]==bytes.fromhex('a9 d3 8d 09 42')
+                assert len(samples)==128
+                if early:tag+='-early'
+                for line in (range(8,108) if early else range(116,212)):
+                    image=bytearray(rom)
+                    if early:
+                        # The previous field arms the first IRQ. Select an
+                        # unused handler so the previous one still completes.
+                        assert image[0x8bac:0x8bb1]==bytes.fromhex('02 85 d0 a9 6b')
+                        image[0x8bac]=6
+                        image[0x8bb0]=line
+                    else:image[0x8b85]=line
+                    for attempt in range(3):
+                        probe=IrqProbe(image,core.retro_serialize_size(),early=early)
+                        rows=[[side,delay,t,line,*probe.sample(state,keys,prev)] for side,delay,t,state,keys,prev in samples]
+                        try:
+                            probe.close()
+                        except RuntimeError as err:
+                            # A Windows handle error on process teardown invalidates
+                            # this batch. Rerun the whole scanline in a fresh worker.
+                            if attempt==2 or '0xc0000008' not in str(err):raise
+                            continue
+                        interrupts.extend(rows)
+                        break
+                (out/f'{tag}-{pack}-lines.json').write_text(json.dumps(interrupts))
+                done()
+                sys.exit(0)
+            assert len(interrupts)==sum((len(r['frames'])+1)//4 for r in runs)
+            (out/f'{tag}-{pack}-irq.json').write_text(json.dumps(interrupts))
+        (out/f'{tag}-{pack}.json').write_text(json.dumps(dict(**meta,runs=runs)),encoding='utf8')
+        print(pack,tag,len(runs))
+        done()
+        sys.exit(0)
     if rival_items:
         # Navigation is used only to drive the console pad. The comparison
         # replays the resulting bit stream without following the reference.
@@ -776,10 +959,17 @@ if launch:
         lap_audit='--gp-laps' in sys.argv
         alternative='--gp-road-alt' in sys.argv
         fresh_cup='--gp-road-check' in sys.argv or alternative
+        repeat_items='--gp-repeat-items' in sys.argv
+        if repeat_items:assert fresh_cup and cup_index==0 and '--gp-panel-audit' in sys.argv
+        repeat_control=next((k for k in ('coast','right','lift','straight') if '--gp-repeat-'+k in sys.argv),None)
+        if repeat_control:assert repeat_items and alternative and pack=='horizons'
         road_series='gp-road-alt' if alternative else 'gp-road-check'
+        cup_probe='--gp-cup-probe' in sys.argv
+        if cup_probe:assert extra_road and cup_index==2
         if extra_road:
             assert not alternative and not irq_audit
             road_series=f'gp-road-cup{cup_index}'
+            if cup_probe:road_series+='-probe'
         branches={'queue':(3,3054,3240),'crowd':(4,5020,5210),'load':(5,2740,2890)}
         branch_tag=next((k for k in branches if '--gp-'+k+'-check' in sys.argv),None)
         load_check=branch_tag is not None
@@ -797,7 +987,8 @@ if launch:
         if '--gp-series' in sys.argv or complete:
             assert gp_coast_fast and (not cup_index or extra_road)
             driver=1 if pack=='classic' else 5
-            prepare('cup',driver,0)
+            road_cc=1 if cup_index==3 else 0
+            prepare('cup',driver,road_cc)
             karts=range(4096,6144,256)
             if complete:
                 plan=[(0,786,10),(0,786,10),(36,820,7),(32,900,5),(44,810,7)]
@@ -847,7 +1038,8 @@ if launch:
             records=[]
             heat=0
             for number in range(9):
-                school_heat=fresh_cup and not extra_road and heat==4 and pack=='horizons'
+                reset_seed=word(0x1f26)
+                school_heat=fresh_cup and pack=='horizons' and (not extra_road and heat==4 or cup_probe and heat==1)
                 if school_heat:
                     school_start=[]
                 for _ in range(600):
@@ -866,7 +1058,11 @@ if launch:
                          drivers=[word(j+18)//2 for j in karts],xy=[[word(j+24),word(j+28)] for j in karts],
                          total=scores(),board=board(),seed=word(0x1f26),keys=[],frames=[],pads=[],stalls=[],initial=rivals_frame())
                 if complete:row['countdown']=countdown
+                if cup_probe:row['projection']=[]
+                if cup_probe and school_heat:row['lowerSchool']=[]
                 if fresh_cup:
+                    row['cc']=road_cc
+                    if number and word(0x124)==11:row['resetSeed']=reset_seed
                     row['priority']=[word(j+0xda) for j in karts]
                     if heat==3 and (irq_audit or '--gp-contact-locks' in sys.argv):row['locks']=[]
                     if school_heat:row['school']=[]
@@ -895,7 +1091,47 @@ if launch:
                     row['crossings']=[]
                     previous=None
                 last=idx=0
+                if fresh_cup and '--gp-panel-audit' in sys.argv:
+                    panel_rows=[]
+                    panel_tiles=struct.unpack_from('<9H',rom,0x1b320)
                 for tick in range(12500):
+                    if tick==6320 and '--gp-map-scan' in sys.argv:
+                        assert repeat_items and alternative and pack=='horizons' and not repeat_control
+                        offset=8 if '--gp-map-holdout' in sys.argv else 4 if '--gp-map-validation' in sys.argv else 0
+                        from kart95_irq import IrqProbe
+                        audit=IrqProbe(rom,core.retro_serialize_size())
+                        origin=save()
+                        samples=[]
+                        try:
+                            for action in ('L','B','BR'):
+                                for duration in range(13):
+                                    if not duration and action!='L':continue
+                                    restore(origin)
+                                    heading,route=last,idx
+                                    sample=dict(action=action,duration=duration,keys=[],frames=[],stalls=[])
+                                    for n in range(6320,6370):
+                                        key,heading,route=controller(heading,route)
+                                        if 6320+offset<=n<6320+offset+duration:key=action
+                                        if n==6357:
+                                            mask=sum(1<<'BYsSUDLRAXlr'.index(k) for k in key)
+                                            sample['irq']=audit.sample(save(),mask)
+                                        run(1,key)
+                                        while word(0x38)==336+n:
+                                            assert len(sample['stalls'])<50
+                                            sample['stalls'].append(n)
+                                            sample['frames'][-1]=series_frame()
+                                            run(1,key)
+                                        assert word(0x38)==337+n,(action,duration,n,word(0x38))
+                                        sample['keys'].append(key)
+                                        sample['frames'].append(series_frame())
+                                    samples.append(sample)
+                        finally:
+                            audit.close()
+                        filename={0:'gp-map-scan.json',4:'gp-map-validation.json',8:'gp-map-holdout.json'}[offset]
+                        (out/filename).write_text(json.dumps(samples,separators=(',',':')))
+                        print('Rear view branches',len(samples))
+                        done()
+                        sys.exit(0)
                     if load_check and number==branch_run and tick==branch_start:
                         # Independent controller branches before the hit. Replay
                         # only the prefix held in memory, never patch kart RAM.
@@ -906,6 +1142,18 @@ if launch:
                                 ('coast','',8),('wide','BR',12),('tight','BL',12)]
                         trials.extend((f'{key}{length}',key,length)
                                       for key in ('BL','BR') for length in (2,6,10))
+                        if '--gp-odd-turns' in sys.argv:
+                            trials=[(f'{key}{length}',key,length)
+                                    for key in ('BL','BR') for length in (1,3,5,7,9,11)]
+                        if '--gp-lift-turns' in sys.argv:
+                            first_length=1 if '--gp-odd-turns' in sys.argv else 2
+                            trials=[(f'{key}{length}',key,length)
+                                    for key in ('L','R') for length in range(first_length,13,2)]
+                        finish_trials='--gp-branch-finish' in sys.argv
+                        if finish_trials:
+                            selected=sys.argv[sys.argv.index('--gp-branch-finish')+1].split(',')
+                            trials=[trial for trial in trials if trial[0] in selected]
+                            assert len(trials)==len(selected)
                         for label,turn,duration in trials:
                             restore(origin)
                             sample={**row,'pads':row['pads'][:],'frames':row['frames'][:],'rows':[],'stalls':[],'branch':tick}
@@ -923,13 +1171,93 @@ if launch:
                                     sample['stalls'].append(n)
                                 sample['pads'].append(''.join(k for k,bit in zip('BLR',[0x8000,0x200,0x100]) if word(32)&bit))
                                 sample['frames'].append(series_frame())
+                            if finish_trials:
+                                # Resume steering from the actual console state. Preserve the
+                                # short recording separately, including its original IRQ trace.
+                                pictures=('--gp-branch-pictures' in sys.argv and branch_tag=='load' and label=='BR1')
+                                if pictures:
+                                    (out/'pairs').mkdir(exist_ok=True)
+                                    sample['line_pixels']={}
+                                    sample['hoist_coins']={}
+                                    sample['ticks']=[9291,9298,9300,9308,9320,9334,9346,9354,9364,9372,9380,9412,9450,9492]
+                                sample['keys']=row['keys'][:]+[turn]*duration+controls[tick+duration:branch_end]
+                                sample['crossings']=row['crossings'][:]
+                                heading,route=signed(0x10a4),idx
+                                def branch_step(n,key):
+                                    audit='--gp-branch-irq' in sys.argv
+                                    if audit:
+                                        keys=sum(1<<'BYsSUDLRAXlr'.index(k) for k in key)
+                                        values=probe.sample(save(),keys)
+                                    run(1,key)
+                                    if audit:
+                                        sample['rows'].append([n,*values[:-1],word(0x34),word(0x38),word(0xe8c),values[-1]])
+                                for n in range(branch_end,20000):
+                                    if n==6797 and '--gp-clip-check' in sys.argv and branch_tag=='load' and label=='right':
+                                        # Vary only the buttons before the two block rows separate.
+                                        saved=save()
+                                        checks=[]
+                                        for button,length in [('BL',0)]+[(k,d) for d in (2,6,1,3,4,5,7,8) for k in ('B','BR','')]:
+                                            restore(saved)
+                                            clip=dict(button=button,length=length,start=n,frames=[],pads=[],stalls=[])
+                                            for tick_id in range(n,n+104):
+                                                pad=button if tick_id<n+length else 'BL'
+                                                run(1,pad)
+                                                while word(0x38)==336+tick_id:
+                                                    assert clip['frames'] and len(clip['stalls'])<32
+                                                    clip['frames'][-1]=series_frame()
+                                                    clip['stalls'].append(tick_id)
+                                                    run(1,pad)
+                                                assert word(0x38)==337+tick_id
+                                                clip['pads'].append(''.join(k for k,bit in zip('BLR',[0x8000,0x200,0x100]) if word(32)&bit))
+                                                clip['frames'].append(series_frame())
+                                            checks.append(clip)
+                                        restore(saved)
+                                        (out/'gp-clip-check.json').write_text(json.dumps(checks,separators=(',',':')))
+                                    key,heading,route=controller(heading,route)
+                                    sample['keys'].append(key)
+                                    if pictures and n in sample['ticks']:
+                                        capture=out/'pairs'/f'{pack}-gp-hoist-{n}.raw'
+                                    if pictures and 9291<=n<=9450:hoist_column=[]
+                                    branch_step(n,key)
+                                    while word(0x38)==336+n:
+                                        assert len(sample['stalls'])<500
+                                        sample['frames'][-1]=series_frame()
+                                        sample['stalls'].append(n)
+                                        key,heading,route=controller(heading,route)
+                                        branch_step(n,key)
+                                    capture=None
+                                    if hoist_column is not None:
+                                        sample['line_pixels'][n]=hoist_column[-1]
+                                        hoist_column=None
+                                    assert word(0x38)==337+n
+                                    if pictures and n>=9200:sample['hoist_coins'][n]=word(0xe00)
+                                    sample['frames'].append(series_frame())
+                                    sample['pads'].append(''.join(k for k,bit in zip('BLR',[0x8000,0x200,0x100]) if word(32)&bit))
+                                    counters=[[ram[j+0xc1]-128,ram[j+0xf9]-128] for j in karts]
+                                    if counters!=sample['crossings'][-1][1]:
+                                        sample['crossings'].append([n,counters])
+                                    if ram[0x10f9]==133:break
+                                assert ram[0x10f9]==133
+                                sample.update(finish=word(0x38),line=ranks())
                             print(label,sample['stalls'],flush=True)
-                            (out/f'gp-{branch_tag}-{label}.json').write_text(json.dumps(sample,separators=(',',':')))
+                            suffix='-finish' if finish_trials else ''
+                            (out/f'gp-{branch_tag}-{label}{suffix}.json').write_text(json.dumps(sample,separators=(',',':')))
                         probe.close()
                         done()
                         sys.exit(0)
                     if complete:key,last,idx=controller(last,idx)
                     else:key,last=steer(last,786 if pack=='classic' else 802)
+                    if repeat_items:
+                        # Independent inputs before the rear-to-map transition.
+                        if repeat_control=='coast' and 6320<=tick<6326:key='L'
+                        if repeat_control=='right' and 6320<=tick<6323:key='BR'
+                        if repeat_control=='lift' and 6320<=tick<6323:key='L'
+                        if repeat_control=='straight' and 6320<=tick<6325:key='B'
+                        # Request the first usable field. The alternate run also
+                        # stops the roulette early with a separate button edge.
+                        status=word(0xd70)>>12
+                        if status==12 or alternative and status==10 and signed(0xd78)==176:
+                            key+='A'
                     row['keys'].append(key)
                     race_field(key)
                     while word(0x38)==336+tick:
@@ -940,6 +1268,11 @@ if launch:
                         race_field(key)
                     assert word(0x38)==337+tick
                     row['frames'].append(series_frame())
+                    if fresh_cup and '--gp-panel-audit' in sys.argv:
+                        top=word(0xc26)
+                        panel_rows.append([word(0x1f26),word(0x1ee4)//2,word(0xe00),
+                                           word(0xd70),signed(0xd78),ram[0xd7c],word(0xd74),
+                                           panel_tiles.index(top) if top in panel_tiles else -1])
                     if heat==3 and '--gp-block-order' in sys.argv:
                         # The lower viewport has its own four linked slots.
                         ptr=0xc4
@@ -955,6 +1288,10 @@ if launch:
                     if 'school' in row:
                         row['school'].append([[word(j+24)*256+ram[j+23],word(j+28)*256+ram[j+27],
                             signed(j+34),signed(j+36),word(j+40),word(j+42)] for j in range(0x1800,0x1a00,128)])
+                    if cup_probe:
+                        row['projection'].append([word(0x18),signed(0x1c),word(0x1094),word(0x1096),word(0x1090),word(0x1092)])
+                        if school_heat:
+                            row['lowerSchool'].append([[word(j+24),word(j+28),word(j+40),word(j+42)] for j in range(0x1840,0x1a00,128)])
                     if projection_audit and heat==3:
                         projection_rows.append([word(0x18),signed(0x1c),word(0x1ef8),word(0x1efc),
                                                 word(0x1094),word(0x11c8),word(0x105e),word(0x1090),word(0x1096)])
@@ -963,12 +1300,19 @@ if launch:
                         if counters!=previous:
                             row['crossings'].append([tick,counters])
                             previous=counters
-                    row['pads'].append(''.join(k for k,bit in zip('BYLR',[0x8000,0x4000,0x200,0x100]) if word(32)&bit))
+                    row['pads'].append(''.join(k for k,bit in zip('BYLRA' if repeat_items else 'BYLR',[0x8000,0x4000,0x200,0x100,0x80]) if word(32)&bit))
                     if ram[0x10f9]==133:break
                 assert ram[0x10f9]==133
                 if school_probe:school_probe.close()
                 finish=word(0x38)
                 row.update(finish=finish,line=ranks())
+                if repeat_items:
+                    row['panels']=panel_rows
+                    suffix=repeat_control or ('early' if alternative else 'auto')
+                    (out/f'gp-repeat-{pack}-{suffix}.json').write_text(json.dumps(row,separators=(',',':')))
+                    print(pack,suffix,finish,[i for i,k in enumerate(row['pads']) if 'A' in k],flush=True)
+                    done()
+                    sys.exit(0)
                 if 'lower' in row:
                     source=validation or ('check' if irq_check else 'control' if control_castle else 'complete')
                     (out/f'gp-block-order-{source}-{pack}.json').write_text(json.dumps(
@@ -1030,7 +1374,11 @@ if launch:
                 row.update(minimum=minimum,elapsed=age+1)
                 records.append(row)
                 print(pack,number,heat,row['grid'],row['result'],row['points'],row['standing'],minimum,flush=True)
-                if load_check:
+                if fresh_cup and '--gp-panel-audit' in sys.argv:
+                    (out/f'{road_series}-{pack}-{number}-panels.json').write_text(json.dumps(
+                        dict(course=row['course'],pads=row['pads'],rows=panel_rows),separators=(',',':')))
+                    records.clear()
+                elif load_check:
                     records.clear()
                 elif fresh_cup:
                     (out/f'{road_series}-{pack}-{number}-tail.json').write_text(json.dumps(tail,separators=(',',':')))
@@ -1394,8 +1742,9 @@ if launch:
                 signed(base+238)+word(base+236)/65536,word(base+194),word(base+224)&1,
                 word(base+226)&1,word(base+172),word(base+252),word(0xe00+((base-4096)>>7))]
     def record_start(mode,driver,cc,state,name,on,off=0,again=0,after='B',other=None,length=80,hold=15,second_after='B',begin=0):
-        global capture
+        global capture,clock_pixels
         tag='gp-turn' if name=='2-right' else 'gp'
+        clock_rows=[]
         ticks=([42,43,45,46,47,50] if tag=='gp-turn' else [0,22,23,31,44,45,59,79]) if gp_pictures else []
         if ticks:(out/'pairs').mkdir(exist_ok=True)
         restore(state)
@@ -1451,12 +1800,18 @@ if launch:
             b='B' if other!=None and t>=other else ''
             if (duel or holdout or gp_pictures) and begin<=t<hold:b=second_after
             if t in ticks:capture=out/'pairs'/f'{pack}-{tag}-{t}.raw'
+            if gp_pictures and t>=0:clock_pixels=[]
             run(1,a,b)
             # A second viewport can exhaust one display interval. Keep
             # those samples separately from the next simulation tick.
             if paired and word(0x38)==336+t:
                 settle(t,a,b)
                 run(1,a,b)
+            if gp_pictures and t>=0:
+                # Sample the same video field as capture, before any
+                # later correction to the karts from settle().
+                clock_rows.append(clock_pixels[-1])
+                clock_pixels=None
             capture=None
             assert word(0x38)==337+t,(pack,mode,driver,cc,name,t,word(0x38))
             keys.append([a,b][:count])
@@ -1476,6 +1831,7 @@ if launch:
         if gp_pictures:
             assert not any(t-1 in ticks for t,*_ in repeats)
             runs[-1]['ticks']=ticks
+            (out/f'clock-{tag}-{pack}.bin').write_bytes(b''.join(clock_rows))
     # Traverse the actual selection screen without stepping onto the
     # other cursor. The two players start on Mario and Luigi.
     slots=[0,3,2,5,1,7,4,6]
@@ -1866,6 +2222,14 @@ if match_end:
             frames.append(shock_frame())
         assert word(0xd72)==0xc008
         ready=save()
+        if '--bolt-hud' in sys.argv:
+            for t in range(72):
+                capture=folder/f'{pack}-bolt-hud-{t}.raw'
+                run(1,'','A' if not t else '')
+                capture=None
+                if not t:assert shock_frame()[0][26]==1087
+            done()
+            sys.exit(0)
         if crush:
             cases=json.loads((out/f'crush-input-{pack}.json').read_text())
             def crush_frame():
@@ -2110,6 +2474,12 @@ if contacts or empty or order:
         return values
     delays=[0,-32,32,-13,32,0,62,19,-32,-62,0,-45,13,-19,45,0]
     early=[0,-30,21,-13,30,0,51,18,-21,-51,0,-33,13,-18,33,0]
+    rank_hud='--rank-hud' in sys.argv
+    coin_hud=rank_hud or '--contact-hud' in sys.argv
+    hud_tag='rank-hud' if rank_hud else 'contact-hud'
+    if coin_hud:
+        assert contacts and not (order or empty)
+        previous=json.loads((out/f'contacts-{pack}.json').read_text())['runs']
     for pair,delay in enumerate(delays):
         first,second=divmod(pair,4)
         if empty and first!=second or order and pair!=10:continue
@@ -2131,6 +2501,7 @@ if contacts or empty or order:
             if first==2:plans.append(('earlier',87,0))
         if order:plans=[('turn-'+str(t),t,0) for t in (85,86,88,89,91,92,93,94)]
         for name,turn,lag in plans:
+            if coin_hud and name not in ('aligned','early'):continue
             if name=='release' and pair not in (0,10,11,14):continue
             restore(state)
             initial=[kart(0),kart(1)]
@@ -2138,6 +2509,15 @@ if contacts or empty or order:
             frames=[]
             keys=[]
             ticks=[110,122,126,133] if pair==11 and name=='aligned' else []
+            if coin_hud:
+                old=next(r for r in previous if r['profiles']==[first,second] and r['name']==name)
+                loss=next((i+1 for i,f in enumerate(old['frames']) if f[0][8]<3),None)
+                if loss is None:continue
+                ticks=list(range(loss-2,loss+3))
+                if rank_hud:
+                    ticks=[]
+                    rank=word(0x10e6)
+                    swaps=[]
             if empty and first==0 and name=='hold':ticks=[248,257,269,290,320,327]
             seed=word(0x1f26)
             slot=word(0x1ee4)//2
@@ -2152,13 +2532,23 @@ if contacts or empty or order:
                 if name=='hop' and f==turn+20:left+='r'
                 if name=='hop-both' and f==turn+25:left+='r';right+='r'
                 if f in ticks:capture=folder/f'{pack}-{"empty" if empty else "contact"}-{f}.raw'
+                if coin_hud and f in ticks:capture=folder/f'{pack}-{hud_tag}-{name}-{pair}-{f}.raw'
                 run(1,left,right)
                 capture=None
+                if rank_hud and word(0x10e6)!=rank:
+                    rank=word(0x10e6)
+                    swaps.append([f,rank//2+1])
+                    ticks.extend(range(f+1,f+16))
                 keys.append([left,right])
                 frames.append([kart(0),kart(1)])
+            if coin_hud:assert keys==old['keys'] and frames==old['frames']
+            if rank_hud:
+                ticks=sorted(set(t for t in ticks if t<=len(frames)))
+                if not ticks:continue
             runs.append(dict(name=name,profiles=[first,second],initial=initial,keys=keys,frames=frames,seed=seed,slot=slot,phase=phase,ticks=ticks,grid_clock=grid_clock))
+            if rank_hud:runs[-1]['swaps']=swaps
     result=dict(core=info.name.decode()+' '+info.version.decode(),pack=pack,crc=hex(zlib.crc32(rom)),runs=runs)
-    (out/(('order-' if order else 'empty-' if empty else 'contacts-')+pack+'.json')).write_text(json.dumps(result),encoding='utf8')
+    (out/((hud_tag+'-' if coin_hud else 'order-' if order else 'empty-' if empty else 'contacts-')+pack+'.json')).write_text(json.dumps(result),encoding='utf8')
     print(pack,result['core'],len(runs),'contact runs')
     done()
     sys.exit(0)
@@ -2190,6 +2580,34 @@ if star:
     restore(state)
     initial=[word(0x1f26),word(0x1ee4)//2,word(0x1ee6)//2,word(0x38)]
     delay=98 if pack=='classic' else 32
+    balloons='--balloons' in sys.argv
+    # $81:BE77 scans three object pointers for each port. A live
+    # balloon has bit 13 set in the object's word at offset $12.
+    def balloon_count(i):
+        table=0x1beaf+8*i
+        slots=struct.unpack_from('<4H',rom,table)
+        assert slots[-1]==0 and all(slots[:3])
+        return sum(bool(word(slot+18)&0x2000) for slot in slots[:3])
+    if '--balloon-route' in sys.argv:
+        plans=json.loads((out/f'balloon-route-input-{pack}.json').read_text())
+        for plan in plans:
+            restore(state)
+            trace=[]
+            pads=[]
+            losses=[]
+            for t,(a,b) in enumerate(plan['keys']+[['','']]*180,1):
+                run(1,a,b)
+                lives=[balloon_count(i) for i in range(2)]
+                if trace and trace[-1][2]!=lives:losses.append([t,lives])
+                trace.append([kart(0),kart(1),lives,word(0x38),word(0x2c),word(0x102)])
+                pads.append([''.join(k for k,bit in zip('BYLRA',[0x8000,0x4000,0x200,0x100,0x80])
+                             if word(0x20+i*2)&bit) for i in range(2)])
+            print(pack,losses,trace[-1][3:])
+            runs.append(dict(frames=trace,pads=pads,keys=plan['keys'],losses=losses))
+        data=dict(pack=pack,crc=hex(zlib.crc32(rom)),initial=initial,index=21,runs=runs)
+        (out/f'balloon-route-{pack}.json').write_text(json.dumps(data,separators=(',',':')))
+        done()
+        sys.exit()
     if star_audio:
         # Capture both pads and the sound driver, including the second
         # player's music changes. Never inject an item or APU command.
@@ -2265,6 +2683,7 @@ if star:
         if 'A' not in keys[button-1]:keys[button-1]+='A'
         frames=[]
         pads=[]
+        lives=[]
         ticks=[1,25,39,48,64,100] if name=='hit' else [12,35,52,66,100] if name=='wall' else []
         if name=='still':ticks=[2,3,4,5,6,7,8,9]
         if name=='limit':ticks=[150,297,298]
@@ -2276,11 +2695,13 @@ if star:
             upper=next((ram[i+3]>>1&7 for i in range(0x200,0x3c0,4)
                         if ram[i] in (112,128) and 66<=ram[i+1]<=72 and ram[i+2]==128 and ram[i+3]&1),None)
             frames.append([kart(0)+[upper,word(0x38)],kart(1)])
+            if balloons:lives.append([balloon_count(i) for i in range(2)])
             pads.append(''.join(k for k,bit in zip('BYLRA',[0x8000,0x4000,0x200,0x100,0x80]) if word(0x20)&bit))
         assert frames[button-2][0][15]==0xc002,(name,offset)
         runs.append(dict(name=name,keys=keys,pads=pads,button=button,frames=frames,ticks=ticks))
+        if balloons:runs[-1]['lives']=lives
     meta=dict(core=info.name.decode()+' '+info.version.decode(),pack=pack,crc=hex(zlib.crc32(rom)))
-    (out/('star-'+pack+'.json')).write_text(json.dumps(dict(**meta,index=21,initial=initial,grids=grids,runs=runs)),encoding='utf8')
+    (out/(('balloons-' if balloons else 'star-')+pack+'.json')).write_text(json.dumps(dict(**meta,index=21,initial=initial,grids=grids,runs=runs)),encoding='utf8')
     done()
     sys.exit()
 
@@ -2735,6 +3156,53 @@ if pictures:
         cases.append(dict(start_clock=start_clock,index=index,inputs=inputs,shots=shots))
     (folder/(pack+'.json')).write_text(json.dumps(cases),encoding='utf8')
     print(pack,sum(len(c['shots']) for c in cases),'frames captured')
+    done()
+    sys.exit(0)
+if navigation and '--slalom' in sys.argv:
+    banks='--banks' in sys.argv
+    confirm='--slalom-confirm' in sys.argv
+    verify=confirm or '--slalom-check' in sys.argv
+    assert not (verify and banks)
+    driver=int(sys.argv[sys.argv.index('--slalom-driver')+1]) if '--slalom-driver' in sys.argv else 0
+    assert 0<=driver<8
+    if driver>=4:tap('D',20)
+    for _ in range(driver%4):tap('R',16)
+    for _ in range(3):tap()
+    course=save()
+    if '--slalom-rescue' in sys.argv:
+        assert pack=='classic' and driver in (3,7)
+        choose_course(course,17)
+        assert word(0x1012)==2*[0,3,2,5,1,7,4,6][driver]
+        grid=save()
+        for delay in range(99,110):
+            for steer in ('','L','R'):
+                record('17',driver%4,grid,[(delay,'B'),(42,'BLr'),(23,'BRr'),(16,'B'),(27,'YR'),
+                       (58,'BR'),(24,'BL'),(200,'B'),(100,'B'+steer),(60,'B')])
+        meta=dict(core=info.name.decode()+' '+info.version.decode(),pack=pack,crc=hex(zlib.crc32(rom)),driver=driver)
+        (out/f'slalom-rescue-classic-d{driver}.json').write_text(json.dumps(dict(**meta,runs=runs)),encoding='utf8')
+        print(pack,driver,len(runs),'recovery runs')
+        done()
+        sys.exit(0)
+    for index in range(20):
+        if verify and index not in ([2,10,16,17] if pack=='classic' else [2,4,10,11]):continue
+        if banks and index not in ([1,10,15,18] if pack=='classic' else [1,4]):continue
+        choose_course(course,index)
+        assert word(0x1012)==2*[0,3,2,5,1,7,4,6][driver]
+        assert word(0x10b4)==[912,880,944,864][driver%4]
+        clock=word(0x38)
+        grid=save()
+        for side,opposite in [('L','R'),('R','L')]:
+            delays=[81,85,105,109] if banks else [82,84,106,108] if verify else [83,107]
+            for delay in ([80,86,104,110] if confirm else delays):
+                for pedal in (['Y','','r'] if banks else ['Y']):
+                    record(str(index),driver%4,grid,[(delay,'B'),(42,'B'+side+'r'),(23,'B'+opposite+'r'),
+                           (16,'B'),(27,pedal+opposite),(58,'B'+opposite),(24,'B'+side),(63,'B')])
+                    runs[-1]['start_clock']=clock
+    meta=dict(core=info.name.decode()+' '+info.version.decode(),pack=pack,crc=hex(zlib.crc32(rom)),driver=driver)
+    suffix=f'-d{driver}' if driver else ''
+    series='banks' if banks else 'slalom-confirm' if confirm else 'slalom-check' if verify else 'slalom'
+    (out/(series+'-'+pack+suffix+'.json')).write_text(json.dumps(dict(**meta,runs=runs)),encoding='utf8')
+    print(pack,meta['core'],driver,len(runs),'slalom runs')
     done()
     sys.exit(0)
 if navigation:

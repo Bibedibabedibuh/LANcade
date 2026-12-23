@@ -88,7 +88,23 @@ export function roomOptions(pane,id,lang,openFull){
       const key=JSON.stringify([value,picks,el?.disabled])
       if(previous===key)return
       previous=key
-      if(picks?.length){
+      row.hidden=!el&&!!source()?.hasAttribute('data-room-checkbox')
+      if(el?.matches('input[type=checkbox][data-room-checkbox]')){
+        const input=cell.querySelector('input')||document.createElement('input')
+        input.type='checkbox'
+        input.checked=el.checked
+        input.disabled=!editable(el)
+        input.title=help.textContent
+        input.setAttribute('aria-label',name)
+        input.setAttribute('aria-describedby',help.id)
+        input.onchange=()=>{
+          const current=source()
+          if(current&&editable(current)&&current.checked!==input.checked)current.click()
+          previous=null
+          refresh()
+        }
+        if(!input.isConnected)cell.replaceChildren(input)
+      }else if(picks?.length){
         const select=cell.querySelector('select')||document.createElement('select')
         select.setAttribute('aria-label',name)
         select.setAttribute('aria-describedby',help.id)

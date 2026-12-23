@@ -1,4 +1,5 @@
-const patterns={eat:[740,1110],gap:[1160],crash:[190,80,42],self:[240,160,80,39],
+const patterns={beep:[880],last:[1320,1760],power:[520,782,1046],shield:[320,640],lead:[523,659,784],pass:[622,830],event:[440,660,440],
+  eat:[740,1110],gap:[1160],crash:[190,80,42],self:[240,160,80,39],
   return:[330,660],danger:[277,277],start:[880],win:[330,494,660,831,988]}
 export class Sound{
   enabled=true

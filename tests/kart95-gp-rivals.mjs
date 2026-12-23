@@ -102,6 +102,23 @@ for(const pack of ['classic','horizons']){
          assert.equal(Math.max(0,(p.moleTicks||0)-1),f[25])
          assert.equal(p.moleShakes,f[26])
        }
+       if(cup===3&&fastAudit){
+         // Donut Plains 3. Check contact timing and vertical state in
+         // addition to the planar trajectory, including the mirrored run.
+         if(driver===4&&t>=1696&&t<=1706){
+           assert.equal(p.hopZ||0,f[23][15])
+           assert.equal(p.bump||0,f[23][12])
+           assert.equal(Math.max(0,(p.moleTicks||0)-1),f[25])
+         }
+         if(driver===3&&t===1888){
+           assert.equal(p.water,0)
+           assert.equal(p.impact,2)
+         }
+         if(driver===0&&t===2066){
+           assert.ok(p.water>0)
+           assert.equal(p.waterExit||0,0)
+         }
+       }
      }
      if(cup===2&&pack==='classic'){
        assert.ok(r.swimmers[p.sector])

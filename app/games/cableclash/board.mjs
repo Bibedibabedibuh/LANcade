@@ -1,17 +1,26 @@
-import {adjacent} from '../../public/cableclash/arena.js'
+import {adjacent,arenas,arenaFlags,powers} from '../../public/cableclash/arena.js'
 export {move} from '../../public/cableclash/arena.js'
 
 export const modes=['length','collected','combined']
-export const defaults={duration:120,speed:1,mode:modes[0],wrap:false,tunnels:false,obstacles:false}
-function direct(s,a,b){
+export const defaults={duration:120,speed:1,mode:modes[0],arena:"classic",powers:true,events:true,retain:true,wrap:false,tunnels:false,obstacles:false}
+export function settings(options){
+  const out={...defaults,...options}
+  if(!Object.hasOwn(arenas,out.arena))throw RangeError('Unbekannte Arena')
+  arenaFlags.forEach((key,i)=>out[key]=options[key]??arenas[out.arena][i+1])
+  return out
+}
+export function direct(s,a,b){
   const dx=Math.abs(a%s.w-b%s.w),dy=Math.abs(Math.floor(a/s.w)-Math.floor(b/s.w))
   return s.options.wrap?Math.min(dx,s.w-dx)+Math.min(dy,s.h-dy):dx+dy
 }
 export function distance(s,a,b){
   const d=direct(s,a,b)
   if(!s.portals.length)return d
-  const [x,y]=s.portals
-  return Math.min(d,direct(s,a,x)+direct(s,y,b),direct(s,a,y)+direct(s,x,b))
+  let best=d
+  for(let i=0;i<s.portals.length;i++){
+    best=Math.min(best,direct(s,a,s.portals[i])+direct(s,s.portals[i^1],b))
+  }
+  return best
 }
 
 // Use rotationally symmetric pairs and leave the first five steps of every
@@ -44,8 +53,30 @@ function layout(s){
     }
     if(best!=null)list.push(best,mirror(best))
   }
-  if(options.tunnels)pair(Math.floor(h*.25)*w+Math.floor(w*.3),s.portals)
+  if(options.tunnels){
+    pair(Math.floor(h*.25)*w+Math.floor(w*.3),s.portals)
+    if(options.arena==='wormhole'){
+      pair(Math.floor(h*.28)*w+Math.floor(w*.7),s.portals)
+      pair(Math.floor(h*.5)*w+Math.floor(w*.18),s.portals)
+    }
+  }
   if(options.obstacles){
+    const mid=w/2
+    if(['serverroom','crossconnect','maze'].includes(options.arena)){
+      for(let y=1;y<h-1;y++)for(let x=mid-6;x<mid+6;x++){
+        const dx=Math.abs(x-mid+.5),dy=Math.abs(y-h/2+.5)
+        let wall
+        if(options.arena==='serverroom')wall=(dx===3.5||dx===4.5)&&dy>1&&dy<h/2-3
+        if(options.arena==='crossconnect')wall=dx>1&&dy>1&&dx<=5&&dy<=5&&(dx<2||dy<2)
+        if(options.arena==='maze'){
+          const i=x-mid+6
+          wall=[0,4,7,11].includes(i)&&([0,7].includes(i)?y<h-5:y>=5)
+        }
+        const c=y*w+x
+        if(wall&&!reserved.has(c)&&!s.portals.some(a=>direct(s,c,a)<2))s.blocks.push(c)
+      }
+      return
+    }
     pair(Math.floor(h*.3)*w+Math.floor(w*.68),s.blocks)
     pair(Math.floor(h*.5)*w+Math.floor(w*.32),s.blocks)
     if(w>=24)pair(2*w+Math.floor(w*.5),s.blocks)
@@ -61,7 +92,9 @@ export function enqueue(p,d){
 export function initial(roster,options,rng){
   const n=roster.length
   if(n<2||n>12)throw RangeError('2 bis 12 Plätze')
-  const [w,h]=[[18,11],[24,14],[28,16],[32,18],[34,19],[36,20]][Math.ceil(n/2)-1]
+  const [baseW,baseH]=[[18,11],[24,14],[28,16],[32,18],[34,19],[36,20]][Math.ceil(n/2)-1]
+  const wide=['serverroom','crossconnect','maze'].includes(options.arena)
+  const [w,h]=wide?(n>=9?[40,22]:[36,20]):[baseW,baseH]
   const s={w,h,options,rng,food:new Map(),players:[],quota:n===2?5:Math.min(22,n*2),
     portals:[],blocks:[],time:0,tick:0,events:[],finished:false}
   // Two offset lanes per pair. Everyone gets a chip three straight steps away.
@@ -70,11 +103,13 @@ export function initial(roster,options,rng){
     const k=(slot+offset)%n
     const left=!!(k%2)===flip,dir=left?0:2
     const y=n===2?(k?h-3:2):1+Math.round(k*(h-3)/(n-1))
-    const x=n===2?5:length+Math.floor((w-20)/5)
+    const x=n===2?5:length+Math.floor((baseW-20)/5)
     const head=y*w+(left?x:w-1-x)
     const body=Array.from({length},(_,i)=>head+(left?-i:i))
     s.food.set(head+(left?3:-3),{value:1,until:12000})
     s.players.push({...player,slot,dir,body,queue:[],pending:0,back:0,spawn:null,
+      steps:0,magnet:0,firewall:false,ghost:0,lag:0,clock:0,safe:0,carry:0,
+      pickups:0,kills:0,selfHits:0,tunnels:0,comeback:0,worst:1,
       length,collected:0,points:0,crashes:0,gaps:0,
       record:length,life:0,bornTick:0,longest:0,dnf:false,ack:0})
   }
@@ -89,13 +124,15 @@ export function occupied(s){
   for(const p of s.players)for(const c of p.body)cells.add(c)
   return cells
 }
+const powerNames=Object.keys(powers)
 export function refill(s){
-  if(s.food.size>=s.quota)return
+  const quota=s.active?.kind==='storm'?s.quota*2:s.quota
+  if(s.food.size>=quota)return
   const cells=occupied(s),regions=Array(8).fill(0)
   for(const p of s.players)if(p.spawn)for(const cell of p.spawn.area)cells.add(cell)
   const region=c=>Math.floor(c%s.w*4/s.w)+(c>=s.w*s.h/2?4:0)
   for(const c of s.food.keys())regions[region(c)]++
-  while(s.food.size<s.quota){
+  while(s.food.size<quota){
     let best=-1,score=-Infinity
     for(let i=0;i<60;i++){
       const c=Math.floor(s.rng()*s.w*s.h)
@@ -105,24 +142,30 @@ export function refill(s){
     }
     if(best<0)break
     const roll=s.rng()
-    s.food.set(best,{value:roll<.05?3:roll<.25?2:1,until:s.time+12000})
+    const final=s.end-s.time<=15000
+    const gold=s.active?.kind==='gold',overload=s.active?.kind==='overload'
+    const power=!gold&&s.options.powers&&s.time>=12000&&roll>.90
+    const value=gold?3:overload?(roll<.5?3:2):final?(roll<.22?3:roll<.62?2:1):roll<.05?3:roll<.25?2:1
+    const until=s.active?.kind==='storm'&&s.food.size>=s.quota?s.active.until:s.time+12000
+    s.food.set(best,power?{power:powerNames[Math.floor(s.rng()*powerNames.length)],value:0,until}:{value,until})
     cells.add(best)
     regions[region(best)]++
   }
 }
 
 // Prefer four free steps and both exits. With long cables, an overdue
-// respawn may use three free steps and one exit. Recheck before spawning.
+// respawn may use three free steps and one exit, then two steps after 1.9 s. Recheck before spawning.
 // Reserve only against other spawns. Live snakes never hit invisible barriers.
-function strip(s,c,d,blocked,compact=false){
+function strip(s,c,d,blocked,compact=false,tight=false){
+  const wrap=compact&&s.options.wrap
   const body=[c],lane=[c]
-  for(let i=1;i<4;i++)body.push(adjacent(s,body.at(-1),d^2))
-  for(let i=1;i<=(compact?3:4);i++)lane.push(adjacent(s,lane.at(-1),d))
-  const exits=[adjacent(s,c,(d+1)%4),adjacent(s,c,(d+3)%4)].filter(a=>a>=0&&!blocked.has(a))
+  for(let i=1;i<4;i++)body.push(adjacent(s,body.at(-1),d^2,wrap))
+  for(let i=1;i<=(tight?2:compact?3:4);i++)lane.push(adjacent(s,lane.at(-1),d,wrap))
+  const exits=[adjacent(s,c,(d+1)%4,wrap),adjacent(s,c,(d+3)%4,wrap)].filter(a=>a>=0&&!blocked.has(a))
   if(exits.length<(compact?1:2))return
   const area=[...body,...lane.slice(1),...exits]
   if(area.some(a=>a<0||blocked.has(a)))return
-  return {body,dir:d,area,ahead:lane[3],compact}
+  return {body,dir:d,area,ahead:lane[tight?2:3],compact,tight}
 }
 // Never materialize the new body directly in front of a moving opponent.
 function clearance(s,landing,heads){
@@ -138,16 +181,24 @@ export function respawns(s){
   const first=s.tick%waiting.length
   for(let j=0;j<waiting.length;j++){
     const p=waiting[(j+first)%waiting.length]
-    const landing=p.spawn&&strip(s,p.spawn.body[0],p.spawn.dir,blocked,p.spawn.compact)
+    const landing=p.spawn&&strip(s,p.spawn.body[0],p.spawn.dir,blocked,p.spawn.compact,p.spawn.tight)
     if(landing&&clearance(s,landing,heads)){
       if(s.time>=p.back){
         Object.assign(p,{body:landing.body,dir:landing.dir,life:s.time,bornTick:s.tick,spawn:null,back:0})
+        p.pending=Math.max(0,p.carry-4)
+        p.carry=0
+        p.safe=s.time+1500
+        const bonus=landing.ahead
+        s.food.set(bonus,{value:s.active?.kind==='gold'?3:1,until:s.time+6000})
         heads.push(p.body[0])
         s.events.push({kind:'return',slot:p.slot,cell:p.body[0]})
       }
       for(const c of landing.area)blocked.add(c)
       continue
     }
+    // A changed preview must not restart the entire waiting period.
+    const waited=s.time-(p.crashAt??s.time)
+    const compact=waited>=1500||s.time-p.back>=800
     let best,score=-1
     const start=Math.floor(s.rng()*s.w*s.h),rotation=Math.floor(s.rng()*4)
     const stride=s.rng()<.5?1:-1
@@ -158,14 +209,14 @@ export function respawns(s){
       if(margin<5||margin<=score)continue
       for(let k=0;k<4;k++){
         const d=(rotation+[0,2,1,3][k])%4
-        const candidate=strip(s,c,d,blocked,s.time-p.back>=800)
+        const candidate=strip(s,c,d,blocked,compact,waited>=1900)
         if(candidate&&clearance(s,candidate,heads)){best=candidate;score=margin;break}
       }
       if(score>=12)break
     }
     p.spawn=best??null
     if(best){
-      p.back=Math.max(p.back,s.time+400)
+      p.back=Math.max(p.back,s.time+(waited>=1500?130:400))
       for(const c of best.area)blocked.add(c)
     }
   }

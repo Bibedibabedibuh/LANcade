@@ -46,10 +46,52 @@ class UpdateTests {
             if (scenario=="current") return new Release {tag_name="desktop-1.9.0"};
             return new Release {tag_name="desktop-1.10.0",assets=new[]{AssetFor(Zip)}};
         }
-        public override void Download(Asset asset,Stream output,Action<int> progress) {
+        public override void Download(Asset asset,Stream output,Action<int> progress,CancellationToken stop=default(CancellationToken)) {
             if (scenario=="interrupted") throw new HttpRequestException();
             using (var f=File.OpenRead(Zip)) GitHub.Copy(f,output,asset.size,progress);
         }
+    }
+    sealed class Trickle : MemoryStream {
+        readonly int delay;
+        public Trickle(int ms) : base(new byte[12]) { delay=ms; }
+        public override int Read(byte[] data,int offset,int count) {
+            Thread.Sleep(delay);
+            return base.Read(data,offset,1);
+        }
+    }
+    static void CheckDeadlines() {
+        Assert(GitHub.CheckMs==5000 && GitHub.DownloadIdleMs==180000,"Check and idle budgets");
+        // One byte per read. No visible percentage change over several idle periods.
+        using(var cancel=new CancellationTokenSource(400))
+        using(var output=new MemoryStream()) {
+            int reports=0;
+            GitHub.Copy(new Trickle(80),output,10000,p=>reports++,cancel,400);
+            Assert(output.Length==12 && reports==1,"Progress must track bytes, not percentages");
+        }
+        using(var idle=new CancellationTokenSource(100)) {
+            try {
+                GitHub.Copy(new Trickle(300),Stream.Null,12,delegate {},idle,100);
+                throw new Exception("Stalled download accepted");
+            } catch(OperationCanceledException) { Assert(idle.IsCancellationRequested,"Idle timeout"); }
+        }
+        using(var check=new CancellationTokenSource(250)) {
+            try {
+                GitHub.Copy(new Trickle(50),Stream.Null,12,null,check,400);
+                throw new Exception("Metadata deadline extended");
+            } catch(OperationCanceledException) { Assert(check.IsCancellationRequested,"Metadata timeout"); }
+        }
+        using(var stop=new CancellationTokenSource())
+        using(var output=new MemoryStream()) {
+            try {
+                GitHub.Copy(new Trickle(1),output,12,p=>stop.Cancel(),stop);
+                throw new Exception("Cancelled download continued");
+            } catch(OperationCanceledException) { Assert(output.Length==1,"Stop on cancellation"); }
+            try {
+                new GitHub(Root).Download(new Asset(),output,null,stop.Token);
+                throw new Exception("Cancelled request started");
+            } catch(OperationCanceledException) {}
+        }
+        Console.WriteLine("PASS slow progress, idle timeout, fixed metadata deadline and cancellation");
     }
     static int Gate(string directory,string scenario) {
         using (var parent=Process.GetCurrentProcess())
@@ -79,15 +121,22 @@ class UpdateTests {
         if (args.Length>0 && args[0]=="--live") {
             // Read-only integration check. Never execute a downloaded binary.
             try {
-                // Use the empty test profile and bypass any signed-in GitHub CLI.
-                var github=new GitHub(Root, useCli:false);
+                bool cli=Array.IndexOf(args,"--cli")>=0, slow=Array.IndexOf(args,"--slow")>=0;
+                var github=new GitHub(Root, useCli:cli);
+                var elapsed=Stopwatch.StartNew();
                 var release=github.Latest();
                 var asset=release.Package();
                 using(var zip=new FileStream(Zip,FileMode.CreateNew,FileAccess.ReadWrite)) {
-                    github.Download(asset,zip,delegate {});
+                    github.Download(asset,zip,p=>{
+                        if(p%10==0) Console.WriteLine("{0}% after {1:F1}s",p,elapsed.Elapsed.TotalSeconds);
+                        // Apply backpressure while reading the actual package, before verification.
+                        if(slow && p<100) Thread.Sleep(2000);
+                    });
+                    if(slow) Assert(elapsed.Elapsed.TotalSeconds>180,"Did not cross the old deadline");
+                    Assert(github.DownloadedWithCli==cli,"Unexpected download transport");
                     Updates.Extract(zip,asset,release.Number(),Target);
                 }
-                Console.WriteLine("PASS anonymous GitHub "+release.tag_name+", "+asset.name+", "+asset.size+" bytes, SHA-256, EXE "+Updates.Installed(Target));
+                Console.WriteLine("PASS "+(cli?"CLI preferred":"anonymous")+" GitHub "+release.tag_name+", "+asset.name+", "+asset.size+" bytes, SHA-256, EXE "+Updates.Installed(Target)+", "+elapsed.Elapsed);
                 return 0;
             } catch(Exception e) { Console.Error.WriteLine(e.GetType().Name); return 1; }
         }
@@ -106,6 +155,7 @@ class UpdateTests {
             }
         }
         try {
+            CheckDeadlines();
             Assert(AppDomain.CurrentDomain.SetupInformation.TargetFrameworkName==".NETFramework,Version=v4.8",
                 "Updater needs .NET Framework 4.8 defaults for system TLS");
             foreach (var tag in new[]{"desktop-1.10.0","v1.10.0","1.10","1.10.0"})

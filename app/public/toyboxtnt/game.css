@@ -31,7 +31,21 @@ h2,#menu aside p{margin:0}
 #rules,#preferences{max-width:min(94vw,490px);color:white;line-height:1.45}
 #toggles{margin:14px 0;flex-wrap:wrap}
 #settings{flex-wrap:wrap}
-#settings label{flex:1}
+#settings label{display:flex;align-items:center;gap:4px;font-size:14px}
+#modeRow,#modeInfo{flex-basis:100%}
+#modeRow{display:flex;align-items:center;justify-content:space-between;font-weight:800;gap:12px}
+#mode{height:36px;flex:1}
+#menu #modeInfo{color:var(--lc-mint);font-size:13px}
+.teamBadge{font-size:12px;padding:3px 6px;border-radius:6px;color:white;font-weight:bold}
+.team0{--team:#fa573d}
+.team1{--team:#3280ee}
+.teamBadge,#rankings .team0,#rankings .team1{background:color-mix(in srgb,var(--team) 70%,black)}
+#hud .left #player:is(.team0,.team1){box-shadow:inset 0 -5px var(--team);border-color:var(--team)}
+#hud #potato{flex:1;overflow:hidden;padding:0 6px;font-size:clamp(12px,1.7vw,28px)}
+#potato b{overflow:hidden;text-overflow:ellipsis}
+#potato strong{flex:none}
+#hud #potato.mine{background:linear-gradient(#c74621,#821907);color:#fff3b7;text-shadow:0 2px #551206}
+#settings button:first-of-type{margin-left:auto}
 #lookup{margin:0 0 12px}
 body.lc-ui dialog#catalog{width:min(1150px,96vw);max-width:96vw;max-height:94vh;padding:0;color:#ffe9c1;border:3px solid #d59a53;border-radius:20px;background:repeating-linear-gradient(3deg,#411e1116 0 1px,#ffbb5515 2px 3px,transparent 4px 7px),linear-gradient(90deg,#452314,#794221 25%,#734220 70%,#452314);box-shadow:inset 0 0 12px #260b06,0 12px 50px #100707ab}
 #catalog .bar{position:sticky;top:0;padding:12px 20px;background:linear-gradient(#ffeac6,#edb571);border-bottom:3px solid #ab662c;z-index:1}
@@ -93,6 +107,25 @@ body{
 #hud .timer:has(.final){background:linear-gradient(#8b1d0ccc,#771a0fee),var(--wood-walnut) center/cover;border-color:#ffb342}
 #clock.final{color:#ffdf8a}
 #stock,#place{flex:1}
+#hud #ghostStatus{flex:1;background:var(--paint);color:#affff4;text-shadow:0 2px 2px #141819;gap:.45em;font-size:clamp(12px,2vw,26px)}
+#ghostStatus strong{color:#ffdc81}
+#portrait.spectral{opacity:.7;filter:drop-shadow(0 0 5px #46ffeb)}
+#showdown{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:0 1.15% 5px;gap:6px;min-height:clamp(38px,6vh,68px);flex:none}
+#showdown>strong{background:linear-gradient(#b4401aae,#691610e6),var(--wood-walnut) center/cover;color:#ffecab;box-shadow:var(--bevel);border:2px solid #ffc164;border-radius:9px;font:900 clamp(15px,2.4vw,36px)/1 var(--lc-display);text-shadow:0 3px #671005;padding:.2em .5em;transform:rotate(-2deg)}
+#showdown>div{min-width:0;height:100%;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;column-gap:7px;background:var(--counter);box-shadow:var(--bevel);border-radius:8px;padding:2px 8px;color:#421e0b}
+#showdown>div>canvas{width:clamp(30px,5vh,54px);align-self:center;grid-row:span 2}
+#showdown b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:800 clamp(12px,1.35vw,22px)/1.1 var(--lc-display)}
+#showdown span{display:flex;align-items:center;gap:2px;font:bold clamp(10px,1vw,16px)/1 var(--lc-body)}
+#showdown span canvas{width:clamp(14px,2.65vh,28px);min-width:0;object-fit:contain}
+#contenderB{direction:rtl}
+#contenderB span{direction:ltr;justify-content:flex-end}
+@media(max-width:650px){
+ #showdown{gap:3px}
+ #showdown>div{padding-inline:4px;grid-template-columns:minmax(0,1fr)}
+ #showdown>div>canvas{display:none}
+ #showdown>strong{font-size:12px;padding:5px 3px}
+ #showdown span{gap:1px}
+}
 #stock span{flex:1;gap:.22vw;height:100%}
 #stock span+span{border-left:1px solid #6d300f4f;box-shadow:-1px 0 #ffe6aa91}
 #stock span:first-child{flex:1.15}
@@ -121,6 +154,9 @@ body{
 #notice,#rankings,#message{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
 #notice{top:15%;display:flex;align-items:center;gap:9px;white-space:nowrap;font-weight:bold}
 #play:not([hidden])~#notice{padding:5px 12px;top:auto;bottom:1%;transform:translateX(-50%)}
+@media(max-height:500px),(max-width:480px){
+ #play:not([hidden])~#notice{font-size:12px;padding:4px 8px;max-width:96vw;white-space:normal;text-align:center}
+}
 #message{font:900 clamp(20px,3vw,44px)/1.2 Georgia,serif;max-width:90%;width:max-content;padding:18px 34px;overflow-wrap:anywhere}
 #message:before,#rankings h2:before{content:"";display:block;width:1.6em;height:1.6em;background:var(--wood-fuse) center/contain no-repeat;margin:-.92em auto .1em;filter:drop-shadow(0 2px 2px #19070488)}
 #message.winner:before,#rankings h2:before{background-image:var(--wood-cup)}

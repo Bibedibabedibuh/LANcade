@@ -17,6 +17,7 @@ import {attackCue} from './combat.js'
 import {spellCapacity,upgradeSeconds,castleStages,shopRadius,heroColor,range,mapFor,blocked,distance,radius,buildings,castRange,roles,mapTitle} from './rules.js'
 import {Motion,towerMotion,impactFlash} from './motion.js'
 import {tileLayer} from './tiles.js'
+import {cameraX,landscape,margin} from './landscape.js'
 import {courtyardOnly,repairKit,CELL,buildSite,attackRange,inCourtyard,courtyardRadius} from './rules.js'
 import {updateAlerts,outline,fortFire,drawSignals,siegeWarning} from './feedback.js'
 import {heroSize,unitSize,same,boxHitsHero,portalPosition,healthColor} from './selection.js'
@@ -29,17 +30,22 @@ import {clouds,weather} from './weather.js'
 import {splatter,debris,boneRain} from './gore.js'
 import {arrival,drawMist,emerging,mistDuration} from './spawn.js'
 const make=(w,h)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a}
-export function orderRoute(hero,t){
+// Units, targeting circles and both ends of a command line share one frame.
+function groundPosition(a,prev,alpha){
+ const old=prev?.get(a.id)??a
+ return {x:old.x+(a.x-old.x)*alpha,y:old.y+(a.y-old.y)*alpha}
+}
+export function orderRoute(hero,t,prev,alpha=1){
  const list=[hero,...(hero.orders??[])]
  const result=[]
  for(const o of list){
   if(o.site)result.push(o.site)
   else if(o.follow!=null){
    const ally=t.heroes.find(a=>a.id===o.follow&&!a.dead)
-   if(ally)result.push({x:ally.x,y:ally.y})
-  }else if(o.target){
+   if(ally)result.push(groundPosition(ally,prev,alpha))
+  }else if(o.target!=null){
    const a=t.mobs.find(m=>m.id===o.target)
-   if(a)result.push({x:a.x,y:a.y,attack:true})
+   if(a)result.push({...groundPosition(a,prev,alpha),attack:true})
   }else if(o.goal){
    result.push({...o.goal,attack:o.attackMove})
    if(o===hero&&hero.patrol&&!hero.orders?.length)result.push({...hero.patrol,attack:true})
@@ -60,12 +66,14 @@ function oval(c,x,y,r,color,f=.5,stroke=0){
 }
 function terrain(map,land){
  const {W,H}=map
- const tiles=tileLayer(map,land),theme=biome(land)
+ const tiles=tileLayer(landscape(map),land),theme=biome(land)
  return (c,{left=0,top=0,w=W,h=H}={},groundEffects,overviewOnly=false,level=1,sites=[],closed=false,castleTint,time=0,destroyed=false,groundOnly=false)=>{
   const visible=(x,y,r)=>x+r>=left&&x-r<=left+w&&y+r>=top&&y-r<=top+h
   c.save()
-  c.beginPath();c.rect(0,0,W,H);c.clip()
-  tiles.draw(c,left,top,w,h,sites)
+  c.save()
+  c.translate(-margin,0)
+  tiles.draw(c,left+margin,top,w,h)
+  c.restore()
   groundEffects?.()
   if(overviewOnly){c.restore();return}
   // All shadows belong to the ground, including when two buildings overlap.
@@ -227,7 +235,7 @@ export class Field{
    this.noDepth=true
   }
   this.w=w/this.scale;this.h=h/this.scale
-  this.x=Math.max(this.w/2,Math.min(W-this.w/2,this.x))
+  this.x=cameraX(this.x,W,this.w)
   this.y=Math.max(this.h/2,Math.min(H-this.h/2,this.y))
   this.left=this.x-this.w/2;this.top=this.y-this.h/2
  }
@@ -254,7 +262,7 @@ export class Field{
    const where=ping??(t.hp<before.hp?this.map.end:attacked)
    if(where)this.eventPoint={x:where.x,y:where.y}
   }
-  if(t.vision)(this.fog??=new Fog()).update(t.vision,t.dark)
+  if(t.vision)(this.fog??=new Fog(margin)).update(t.vision,t.dark)
   else this.fog=null
   this.prev=new Map()
   if(this.state)for(const group of ['heroes','pets','mobs'])for(const a of this.state.team[group])this.prev.set(a.id,a)
@@ -299,8 +307,8 @@ export class Field{
  }
  grid(c,t,mode,hero){
   const build=mode?.type==='build'
-  const firstX=Math.floor(this.left/CELL),firstY=Math.floor(this.top/CELL)
-  const xEnd=Math.ceil((this.left+this.w)/CELL),yEnd=Math.ceil((this.top+this.h)/CELL)
+  const firstX=Math.max(0,Math.floor(this.left/CELL)),firstY=Math.floor(this.top/CELL)
+  const xEnd=Math.min(this.map.W/CELL,Math.ceil((this.left+this.w)/CELL)),yEnd=Math.ceil((this.top+this.h)/CELL)
   if(build&&(this.gridTeam!==t||this.gridType!==mode.i)){
    this.gridTeam=t;this.gridType=mode.i;this.cells=new Map()
   }
@@ -323,15 +331,14 @@ export class Field{
    c.strokeRect(x+.5,y+.5,CELL-1,CELL-1)
   }
  }
- aim(c,t,mode,hero){
+ aim(c,t,mode,hero,origin,route){
   if(mode&&this.pointer){
    const p=mode.type==='build'?buildSite(this.pointer):this.pointer
    if(mode.type==='build'){
     const ok=!blocked(this.map,t,p,mode.i,hero)
     if(ok){
-     const route=orderRoute(hero,t)
      c.setLineDash([7,7])
-     path(c,[route.at(-1)??hero,p],2,heroColor(hero))
+     path(c,[route.at(-1)??origin,p],2,heroColor(hero))
      c.setLineDash([])
     }
     c.strokeStyle=ok?'#dbff86':'#ff4444';c.lineWidth=4
@@ -339,15 +346,15 @@ export class Field{
     if(buildings[mode.i][3])rangeMark(c,p.x,p.y,range({k:mode.i,level:1,owner:hero.id},t),ok?'jade':'amber')
 
    }else if(mode.type==='cast'){
-    rangeMark(c,hero.x,hero.y,castRange(hero),'gold')
+    rangeMark(c,origin.x,origin.y,castRange(hero),'gold')
     rangeMark(c,p.x,p.y,radius(hero.k,mode.i),distance(hero,p)<=castRange(hero)?'ice':'amber')
    }else if(mode.type==='attack'){
-    rangeMark(c,hero.x,hero.y,attackRange(hero,t),'gold')
+    rangeMark(c,origin.x,origin.y,attackRange(hero,t),'gold')
    }
   }
  }
  // These markings belong on the ground, including when they cross slopes.
- groundHints(c,t,mode,hero,selected,route){
+ groundHints(c,t,mode,hero,selected,route,origin,alpha){
   const {end,shrine}=this.map
   if(shrine&&selected?.kind==='shrine')rangeMark(c,shrine.x,shrine.y,shrine.radius,'jade')
   if(t.hp&&mode?.type==='build'&&courtyardOnly(mode.i))rangeMark(c,end.x,end.y,courtyardRadius,'gold')
@@ -362,12 +369,15 @@ export class Field{
   if(!mode&&['mobs','pets'].includes(selected?.kind)){
    const a=t[selected.kind].find(o=>o.id===selected.id)
    const enemy=selected.kind==='mobs'
-   if(a)rangeMark(c,a.x,a.y,enemy?enemyRange(a):petReach,enemy?'amber':'jade')
+   if(a){
+    const p=groundPosition(a,this.prev,alpha)
+    rangeMark(c,p.x,p.y,enemy?enemyRange(a):petReach,enemy?'amber':'jade')
+   }
   }
   if(same(selected,'heroes',hero.id)&&route.length){
-   c.save();c.setLineDash([6,6]);path(c,[hero,...route],2,heroColor(hero));c.restore()
+   c.save();c.setLineDash([6,6]);path(c,[origin,...route],2,heroColor(hero));c.restore()
   }
-  this.aim(c,t,mode,hero)
+  this.aim(c,t,mode,hero,origin,route)
   drawSignals(c,t,this.state.tick,false,1,1,this.reduced.matches)
  }
  scenery(c,t,colors,now){
@@ -439,9 +449,10 @@ export class Field{
    else drawMist(c,p,age,id)
   }
   this.fog?.draw(c,W,H)
-  const route=orderRoute(hero,t)
+  const origin=groundPosition(hero,this.prev,alpha)
+  const route=orderRoute(hero,t,this.prev,alpha)
   if(depth){
-   this.groundHints(c,t,mode,hero,selected,route)
+   this.groundHints(c,t,mode,hero,selected,route,origin,alpha)
    c=this.ctx
    this.renderer.finish(c)
    this.scenery(c,t,colors,now)
@@ -557,7 +568,7 @@ export class Field{
   if(!depth&&same(selected,'heroes',hero.id)&&route.length){
    c.save()
    c.setLineDash([6,6])
-   path(c,[hero,...route],2,heroColor(hero))
+   path(c,[origin,...route],2,heroColor(hero))
    c.restore()
   }
   for(const [i,p] of route.entries()){
@@ -576,9 +587,7 @@ export class Field{
    fireMark(c,x,y,time,now,this.reduced.matches)
    label(c,'Feuer · '+time.toFixed(1).replace('.',',')+' s',x,y+11,'#ffdd9b')
   }
-  const drawUnit=(a,kind)=>{
-   const old=this.prev.get(a.id)||a,dx=a.x-old.x,dy=a.y-old.y
-   const x=old.x+dx*alpha,y=old.y+dy*alpha
+  const drawUnit=({a,kind,x,y})=>{
    depth?.anchor(c,x,y)
    const player=kind===0,enemy=kind===1,marked=same(selected,['heroes','mobs','pets'][kind],a.id)
    const tint=player?heroColor(a):a.boss?'#ffd633':a.hunt?'#7ceccc':a.elite?'#ff8b38':'#ff4141'
@@ -628,11 +637,11 @@ export class Field{
   // Draw by ground contact, with airborne attackers on the upper layer.
   const units=[]
   for(const [kind,list] of [t.heroes,t.mobs,t.pets].entries())for(const a of list){
-   const old=this.prev.get(a.id)??a
-   units.push({a,kind,depth:old.y+(a.y-old.y)*alpha+(kind===1&&a.k===4?H:0)})
+   const p=groundPosition(a,this.prev,alpha)
+   units.push({a,kind,x:p.x,y:p.y,depth:p.y+(kind===1&&a.k===4?H:0)})
   }
   units.sort((a,b)=>a.depth-b.depth)
-  for(const {a,kind} of units)drawUnit(a,kind)
+  for(const unit of units)drawUnit(unit)
   lightSpill(c,this)
   if(!this.reduced.matches)for(const s of this.stains){
    const age=now-s.start
@@ -691,7 +700,7 @@ export class Field{
    depth?.anchor(c,p.x,p.y)
    c.globalAlpha=.76;structure(c,art.structures,this.theme,mode.i,p.x,p.y,70,false,false,colors.get(hero.id));c.globalAlpha=1
   }
-  if(!depth)this.aim(c,t,mode,hero)
+  if(!depth)this.aim(c,t,mode,hero,origin,route)
   if(depth)c.setTransform(this.scale,0,0,this.scale,-this.left*this.scale,-this.top*this.scale)
   if(!this.reduced.matches)weather(c,this,now)
   const tick=this.state.tick
@@ -705,7 +714,7 @@ export class Field{
   const m=this.mini.getContext('2d')
   const sx=this.mini.width/W,sy=this.mini.height/H
   m.drawImage(this.miniBack,0,0)
-  if(this.fog)m.drawImage(this.fog.canvas,0,0,W/4,H/4,0,0,this.mini.width,this.mini.height)
+  if(this.fog)m.drawImage(this.fog.canvas,margin/4,0,W/4,H/4,0,0,this.mini.width,this.mini.height)
   for(const owner of t.heroes)for(const plan of owner.buildQueue){
    m.strokeStyle=heroColor(owner);m.lineWidth=1
    m.strokeRect(plan.x*sx-2,plan.y*sy-2,4,4)
@@ -724,6 +733,9 @@ export class Field{
   drawSignals(m,t,tick,true,sx,sy,this.reduced.matches)
   m.strokeStyle='white'
   if(depth)depth.outline(m,sx,sy)
-  else m.strokeRect(this.left*sx,this.top*sy,this.w*sx,this.h*sy)
+  else{
+   const left=Math.max(0,this.left),right=Math.min(W,this.left+this.w)
+   m.strokeRect(left*sx,this.top*sy,(right-left)*sx,this.h*sy)
+  }
  }
 }

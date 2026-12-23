@@ -4,8 +4,9 @@ import {EventEmitter} from 'node:events'
 import {Board,STEP,GRACE,hint,matches} from '../app/games/panic/board.mjs'
 import {dangerMusic,createMusic} from '../app/public/panic/music.js'
 import {MAX_START,attackDelay,popAt,popTiming,SWAP,hoverMs,riseMs,speedAt,chainRows,comboBars} from '../app/public/panic/rules.js'
-import {createGame,ranking} from '../app/games/panic/index.mjs'
+import {createGame,ranking,finishStats} from '../app/games/panic/index.mjs'
 import {createGamepad,direction} from '../app/public/panic/gamepad.js'
+import {rivalryNews} from '../app/public/panic/rivalry.js'
 import {createCPU} from '../app/games/panic/cpu.mjs'
 import {awardRound,standings} from '../app/public/panic/standings.js'
 
@@ -44,13 +45,14 @@ test('Horizontal and vertical runs overlap once, no wrapping at the edge',()=>{
 test('Swap, fall, chain and attack strength',()=>{
   const b=board([[3,4,2,0,0,0],[1,1,2,1,2,3]])
   b.input({action:'swap',x:2,y:11})
-  assert.equal(run(b,1800),6)
+  assert.equal(run(b,2000),6)
   assert.equal(b.clears,6)
   assert.equal(b.score,90)
   assert.equal(b.best,2)
   assert.equal(b.chain,0)
   assert.equal(b.stats.chains,1)
   assert.equal(b.stats.swaps,1)
+  assert.equal(b.stats.directHits,1)
   assert.deepEqual(b.cells.slice(-6),[3,4,0,0,0,3])
 })
 test('Junk is delayed, falls, cannot swap and breaks beside a match',()=>{
@@ -118,7 +120,7 @@ test('An independent swap can start a second clear during a chain without steali
   run(b,b.motion.left)
   assert.ok(b.motions.some(m=>m.kind==='hover'))
   assert.ok(b.motions.some(m=>m.kind==='pop'))
-  run(b,1100)
+  run(b,1300)
   assert.equal(b.best,2)
   assert.equal(b.score,120)
   assert.equal(b.attacks.length,1)
@@ -128,7 +130,7 @@ test('An unrelated manual drop during a clear has no inherited chain multiplier'
   const b=board([[1,0,0,0,0,0],[1,0,0,0,2,0],[1,0,0,0,2,2]])
   b.resolve()
   b.input({action:'swap',x:3,y:10})
-  run(b,900)
+  run(b,1000)
   assert.equal(b.score,60)
   assert.equal(b.best,1)
   assert.equal(b.chain,0)
@@ -137,7 +139,7 @@ test('A swap on a flashing tile is discarded instead of moving a neighbour into 
   const b=board([[1,1,1,2,3,4]])
   b.resolve()
   b.input({action:'swap',x:2,y:11})
-  run(b,700)
+  run(b,b.motion.duration)
   assert.deepEqual(b.cells.slice(-6),[0,0,0,2,3,4])
 })
 test('A connected strip converts to coloured tiles without consuming future rows',()=>{
@@ -169,9 +171,9 @@ test('A three-link chain sends a single two-layer rigid block. One hit opens one
   const b=board([[4,5,2,3,3,0],[1,1,1,2,2,3]])
   b.mode='royale'
   b.resolve()
-  run(b,1800)
+  run(b,2000)
   assert.equal(b.freeze,2400)
-  run(b,700)
+  run(b,1100)
   assert.equal(b.best,3)
   assert.deepEqual(b.attacks,[{w:6,h:2,type:6,start:0,delay:560,chain:true}])
   const target=board([[1,1,2,1,0,0],[3,4,3,4,0,0]])
@@ -283,6 +285,71 @@ test('Training waits for manual raise. Endless accelerates and overflow can be r
   run(b,120000)
   assert.equal(b.out,true)
 })
+test('A last-quarter rescue freezes only the stack, with a 15 s cooldown and a six-second cap',()=>{
+  for(const mode of ['time','endless','royale']){
+    const b=board([])
+    b.mode=mode
+    const save=ms=>{
+      b.danger=ms
+      run(b,STEP)
+      return b.view().rescue
+    }
+    const late=b.grace*.75
+    assert.equal(save(late-STEP).close,false)
+    assert.equal(b.freeze,0)
+    assert.equal(save(late).bonus,1000)
+    assert.equal(b.freeze,1000)
+    assert.equal(b.stats.stopTime,1000)
+    run(b,1100)
+    assert.equal(b.view().rescue,null)
+    assert.equal(save(late).bonus,0)
+    run(b,15000)
+    b.freeze=5800
+    assert.equal(save(late).bonus,220)
+    assert.equal(b.freeze,6000)
+    assert.equal(b.stats.saves,4)
+    assert.equal(b.stats.stopTime,1220)
+  }
+})
+test('A real last-second swap clears the ceiling and awards a rescue only once',()=>{
+  const b=board([])
+  b.mode='endless'
+  for(let i=0;i<12;i++)b.cells[i*6]=1+i%2
+  run(b,600)
+  assert.equal(b.danger,600)
+  b.input({action:'swap',x:0,y:0})
+  run(b,600)
+  assert.equal(b.out,false)
+  assert.equal(b.stats.saves,1)
+  assert.equal(b.rescue.close,true)
+  assert.equal(b.rescue.bonus,1000)
+})
+test('Only a successful clear within 2.5 seconds of manually adding rows earns risk points',()=>{
+  const lift=(b,count)=>{
+    for(let i=0;i<count;i++){
+      b.input({action:'raise'})
+      run(b,200)
+    }
+  }
+  for(const [mode,rows,age,height,extra] of [
+    ['endless',1,0,6,13],['time',2,0,3,26],['royale',4,0,1,39],
+    ['training',1,0,6,0],['time',1,2500,6,0],['time',0,0,6,0]
+  ]){
+    const b=board([])
+    b.mode=mode
+    lift(b,rows)
+    assert.equal(b.score,0)
+    run(b,age)
+    b.cells.fill(0)
+    for(let i=height;i<12;i++)b.cells[i*6+5]=2+i%2
+    b.cells.fill(1,66,69)
+    b.resolve()
+    assert.equal(b.motion.risk,extra)
+    assert.equal(b.score,30+extra)
+    assert.equal(b.riskRows,0)
+    assert.equal(b.riskLeft,0)
+  }
+})
 test('Repeating swaps cannot stop a board rising',()=>{
   const b=board([[1,2,0,0,0,0]])
   b.mode='royale'
@@ -316,6 +383,49 @@ test('Only unique positive achievements pay, and a bonus can change the winner',
   assert.equal(standings(rows,false,awards)[2].rank,0)
   assert.deepEqual(awardRound(rows.slice(0,1),120000),[])
   assert.equal(rows[1].score,1000)
+})
+test('All six rivalry achievements pay for unique eligible results and skip ties',()=>{
+  for(const [key,name,value] of [['best','Kettenkönig',2],['comeback','Comeback Kid',250],
+    ['knockouts','Abrissbirne',2],['finishPoints','Überraschungsgast',330],
+    ['precision','Präzisionsarbeit',62.5],['metalCleared','Blitzableiter',1]]){
+    const players=[{id:'a',score:900,[key]:value},{id:'b',score:1100}]
+    const [award]=awardRound(players,120000)
+    assert.equal(award.name,name)
+    assert.equal(award.id,'a')
+    assert.equal(award.points,500)
+    if(key==='precision')assert.equal(award.result,'62,5 %')
+    players[1][key]=value
+    assert.deepEqual(awardRound(players,120000),[])
+  }
+})
+test('Comeback and final sprint use simultaneous base scores without players who quit',()=>{
+  const players=['a','b','c'].map((id,i)=>({id,board:board([]),quit:i===2}))
+  const [a,b,c]=players.map(p=>p.board)
+  a.score=920;b.score=1000;c.score=18000
+  a.stats.swaps=10;a.stats.directHits=6
+  b.stats.swaps=9;b.stats.directHits=8
+  b.knockedOutBy='a';c.knockedOutBy='a'
+  const history=[{at:1000,scores:[0,700,14000]},{at:102000,scores:[600,900,18000]},
+    {at:105000,scores:[830,900,18000]},{at:115000,scores:[920,1000,18000]}]
+  finishStats(players,history,120000)
+  assert.equal(a.stats.comeback,620)
+  assert.equal(a.stats.finishPoints,320)
+  assert.equal(b.stats.finishPoints,100)
+  assert.equal(a.stats.precision,60)
+  assert.equal(b.stats.precision,null)
+  assert.equal(a.stats.knockouts,1)
+  assert.equal(b.stats.comeback,0)
+  finishStats(players,history.map(e=>({...e,at:e.at/4})),30000)
+  assert.equal(a.stats.finishPoints,920)
+})
+test('Lightning rod counts a metal block when the final layer opens, not individual tiles',()=>{
+  const b=board([[8,8,8,8,8,8],[1,1,1,3,4,5]])
+  b.blocks.push({i:60,w:6,h:1,type:8})
+  b.resolve()
+  assert.equal(b.stats.metalCleared,0)
+  run(b,b.motion.duration)
+  assert.equal(b.stats.metalCleared,1)
+  assert.equal(b.stats.opened,6)
 })
 test('Catch-up limits use the original median and further titles remain visible',()=>{
   const rows=[{id:'a',score:0,first:500,clears:70,largest:6,best:4,saves:2},
@@ -433,6 +543,81 @@ test('12 seats, session limits, guest permissions, reconnect and spectators',t=>
   assert.deepEqual(results[0].places,[['0']])
   assert.equal(results[0].participants.length,12)
 })
+test('Only host can set a fixed public handicap for each participant, including bots',t=>{
+  const {peers:[host,guest],advance}=room(t,2)
+  host.command('mode',{mode:'royale'})
+  host.command('bot',{action:'add',level:1})
+  const set=(id,percent)=>host.command('handicap',{id,percent})
+  set('0',20);set('1',-15);set('cpu-1',-10)
+  set('1',-100);set('1','10');set('other',10)
+  guest.command('handicap',{id:'0',percent:-10})
+  const values=()=>guest.state.players.map(p=>p.handicap)
+  assert.deepEqual(values(),[20,-15,-10])
+  host.command('handicap',{reset:true,percent:0})
+  assert.deepEqual(values(),[0,0,0])
+  set('0',20);set('1',-15)
+  host.command('start')
+  set('0',-10)
+  advance(3400)
+  assert.deepEqual(values(),[20,-15,0])
+  const [a,b]=guest.state.players
+  assert.equal(a.level,b.level)
+  assert.equal(a.grace,b.grace)
+  assert.ok(Math.abs(a.rise/b.rise-1.2/.85)<.02)
+})
+test('All five handicaps change only automatic rise, including in an accelerated final',()=>{
+  const normal=new Board(123,'royale')
+  run(normal,600)
+  for(const percent of [-15,-10,0,10,20]){
+    const b=new Board(123,'royale',1,1,percent)
+    run(b,600)
+    assert.ok(Math.abs(b.rise-normal.rise*(1+percent/100))<1e-8)
+    b.rise=0;b.input({action:'raise'})
+    run(b,100)
+    assert.equal(b.rise,.5)
+  }
+  assert.equal(speedAt(1,'royale',60000,59980),31)
+  assert.equal(speedAt(1,'royale',60000,60000),32)
+  assert.equal(speedAt(1,'royale',63000,63000),34.5)
+  assert.equal(speedAt(98,'royale',80000,80000),99)
+  assert.equal(speedAt(1,'time',72000,72000),21)
+})
+test('Knockout follows the actual ceiling block, never an announced or waiting attack',()=>{
+  const source=board([]),target=board([])
+  source.mode=target.mode='royale'
+  source.attack(6,2,6,true)
+  source.sendTo(target,'a')
+  assert.equal(target.view().flights[0].from,'a')
+  assert.equal(target.view().flights[0].delay,target.view().flights[0].flight)
+  for(let i=2;i<12;i++)target.cells[6*i]=1+i%2
+  run(target,800)
+  assert.equal(target.view().flights,undefined)
+  assert.equal(target.blocks[0].from,'a')
+  source.attack(6,1)
+  source.sendTo(target,'b')
+  run(target,2000)
+  assert.equal(target.out,true)
+  assert.equal(target.view().knockedOutBy,'a')
+  const other=board([])
+  other.mode='royale'
+  other.cells[0]=1
+  source.attack(6,1)
+  source.sendTo(other,'a')
+  run(other,2000)
+  assert.equal(other.out,true)
+  assert.equal(other.view().knockedOutBy,undefined)
+})
+test('Rival messages distinguish a target change, a quit and the last knockout',()=>{
+  const before={mode:'royale',round:2,phase:'running',players:[{id:'a',target:'b'},{id:'b',name:'Max'},{id:'c',name:'Mika'}]}
+  const after={...before,players:[{id:'a',target:'c'},{id:'b',name:'Max',out:true,knockedOutBy:'a'},before.players[2]]}
+  assert.deepEqual(rivalryNews(before,after,'a'),['Du hast Max ausgeschaltet!','Neues Ziel · Mika'])
+  assert.deepEqual(rivalryNews(after,after,'a'),[])
+  assert.deepEqual(rivalryNews(undefined,after,'a'),[])
+  after.players[1].quit=true
+  assert.deepEqual(rivalryNews(before,after,'a'),['Neues Ziel · Mika'])
+  const end={...after,phase:'finished',players:[{id:'a'},after.players[1],{id:'c',name:'Mika',out:true,knockedOutBy:'a'}]}
+  assert.deepEqual(rivalryNews(after,end,'a'),['Du hast Mika ausgeschaltet!'])
+})
 test('Fixed unique targets survive consecutive departures and the final duel',t=>{
   const {game,users,peers:[host],advance}=room(t,6)
   host.command('mode',{mode:'royale'})
@@ -449,8 +634,10 @@ test('Fixed unique targets survive consecutive departures and the final duel',t=
   ring(['0','3','4','5'])
   game.leave(users[5])
   ring(['0','3','4'])
+  assert.equal(host.state.duelAt,null)
   game.leave(users[3])
   ring(['0','4'])
+  assert.equal(host.state.duelAt,100)
   game.leave(users[4])
   assert.ok(host.state.players.every(p=>!p.target))
 })
@@ -707,7 +894,7 @@ test('The game profile determines rescue, stop time, colours and pop speed indep
       b.cells.fill(0);b.cells.fill(1,68)
       b.resolve()
       assert.equal(b.freeze,[1400,1000,700][level])
-      assert.equal(b.motion.duration,[1020,800,500][level])
+      assert.equal(b.motion.duration,[1120,900,560][level])
     }
   }
 })
@@ -775,6 +962,32 @@ test('Music uses headroom hysteresis, ignores flying blocks and stops during pau
   music(null)
   assert.equal(muted,true)
 })
+test('Music layers respond to tempo, chains, a duel and a single rescue cue per escape',()=>{
+  const b=board([]).view(),notes=[]
+  const ctx={sampleRate:100,currentTime:0,createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),
+    createGain:()=>({connect(){},gain:{setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}}),
+    createBufferSource:()=>({connect(){},playbackRate:{},start(t){notes.push([this.playbackRate.value,t])},stop(){}})}
+  const phrase=(changes,finale=false)=>{
+    notes.length=0
+    createMusic(ctx)({...b,...changes},finale)
+    return notes.slice()
+  }
+  const base=phrase({})
+  assert.equal(phrase({level:35}).length,base.length+2)
+  assert.equal(phrase({chain:5}).length,base.length+1)
+  assert.notDeepEqual(phrase({},true),phrase({level:35}))
+  const music=createMusic(ctx)
+  notes.length=0
+  music({...b,danger:600})
+  assert.ok(notes.some(([rate,t])=>rate<.4&&t===.103))
+  const safe={...b,rescue:{id:1,close:true}}
+  notes.length=0
+  ctx.currentTime=.12
+  music(safe)
+  assert.equal(notes.length,4)
+  music(safe)
+  assert.equal(notes.length,4)
+})
 test('Two setups combine on simultaneous landing, staggered follow-ups join the running chain',()=>{
   for(const stagger of [false,true]){
     const b=board([[3,0,0,0,0,4],[1,0,0,0,0,2],[1,0,0,0,0,2],
@@ -782,7 +995,7 @@ test('Two setups combine on simultaneous landing, staggered follow-ups join the 
     b.mode='royale'
     b.resolve()
     if(stagger)b.input({action:'swap',x:4,y:11})
-    run(b,2400)
+    run(b,3200)
     assert.equal(b.best,stagger?3:2)
     assert.equal(b.stats.chains,1)
     assert.deepEqual(b.attacks.filter(a=>a.w===6).map(a=>a.h),[stagger?2:1])
@@ -791,7 +1004,7 @@ test('Two setups combine on simultaneous landing, staggered follow-ups join the 
 test('Normal allows a late setup 600 ms into a three-panel clear',()=>{
   const b=board([[4,5,2,0,0,0],[1,1,1,2,3,2]])
   b.resolve()
-  assert.equal(b.motion.duration,700)
+  assert.equal(b.motion.duration,760)
   run(b,600)
   assert.deepEqual(b.cells.slice(66,69),[0,0,1])
   b.input({action:'swap',x:4,y:11})
@@ -811,14 +1024,14 @@ test('The target sees the chain grow before one final attack, including a target
       b.tick(i);target.tick(i);b.sendTo(target)
     }
   }
-  tick(first,900)
+  tick(first,960)
   assert.deepEqual(first.view().warnings,[{w:6,h:1,type:6,chain:true,building:true}])
   assert.equal(first.incoming.length,0)
-  tick(next,900)
+  tick(next,1060)
   assert.deepEqual(next.view().warnings,[{w:6,h:2,type:6,chain:true,building:true}])
   assert.equal(b.stats.sent,0)
   assert.equal(next.stats.received,0)
-  tick(next,600)
+  tick(next,980)
   assert.equal(b.chain,0)
   assert.equal(next.view().warnings.length,1)
   assert.equal(next.view().warnings[0].building,false)
@@ -858,20 +1071,26 @@ test('Split bars build one at a time and keep their spacing after a long defende
   assert.equal(target.stats.received,7)
   assert.equal(target.incoming.length,0)
 })
-test('Every pop stays within half a tick of a 15% longer sequence without slowing garbage',()=>{
+test('Combo windows grow by 150 ms on Normal, chain preparation caps at 400 ms and garbage keeps its beat',()=>{
+  assert.deepEqual([3,4,5,6].map(n=>popTiming(n,1).duration),[760,900,1060,1200])
   for(const [level,[flash,beat]] of [[400,120],[300,100],[200,60]].entries()){
     for(let n=3;n<=72;n++){
       const timing=popTiming(n,level,0)
       assert.equal(timing.duration%STEP,0)
-      assert.ok(Math.abs(timing.duration-(flash+n*beat)*1.15)<=STEP/2+.001)
+      assert.ok(Math.abs(timing.duration-(flash+n*beat*1.5))<=STEP/2)
+      for(const depth of [2,3,4,5,6,10]){
+        const follow=popTiming(n,level,0,depth)
+        assert.equal(follow.duration,timing.duration+Math.min(4,depth-1)*100)
+        assert.equal(popAt(follow,n),follow.duration)
+      }
       assert.equal(popTiming(n,level,6).duration,timing.duration+6*beat)
     }
   }
 })
-test('A setup begun 760 ms after the match can still catch the landing on Normal',()=>{
+test('A setup begun 820 ms after the match can still catch the landing on Normal',()=>{
   const b=board([[4,5,2,0,0,0],[1,1,1,2,3,2]])
   b.resolve()
-  run(b,760)
+  run(b,820)
   assert.equal(b.motion.kind,'hover')
   b.input({action:'swap',x:4,y:11})
   run(b,STEP+SWAP)

@@ -4,6 +4,17 @@ export const FLOOR=14,COUNTER_MS=3000,FLIGHT_MS=1200
 // The low nibble is the tile type. The next bit marks a magic core.
 export const CORE=16
 export const PICKUP_MS=1600
+export const FEVER_MS=10000,FEVER_GOAL=3
+export const events={
+  Goldrausch:'Doppelte Punkte',
+  Kernschmelze:'Magische Kerne alle 3 bis 5 Steine',
+  Schwerelosigkeit:'Ein Drittel Falltempo',
+  Adrenalin:'Doppeltes Falltempo',
+  Erdbeben:'Alle Quadrate rutschen nach unten',
+  Formenwahnsinn:'Nur Sonderformen',
+  Stromausfall:'Vorschau aus',
+  Blitzduell:'Zuerst 4 Reihen für 1.000 Punkte'
+}
 export const arenas=['Neon City','Volcano Core','Frozen Peak','Deep Space','Cyber Grid','Haunted Castle','Tropical Storm','Arcade Heaven']
 // Leave space to rotate the longest optional piece at spawn.
 export const MAX_HANDICAP=H-5
@@ -32,6 +43,10 @@ export const powers={
   Reinigung:'Schiebt jede eigene Reihe links zusammen.',
   Brocken:'Der nächste Stein des Ziels wird ein schwerer Rahmen.',
   Magnet:'Zieht alle eigenen Quadrate senkrecht nach unten.',
+  Schwerkraft:'Zieht sofort und 10 Sekunden lang nach jedem Setzen alle Quadrate nach unten. Volle Reihen lösen Ketten aus.',
+  Zeitlupe:'Halbiert dein Falltempo für 10 Sekunden.',
+  Lückenbüßer:'Füllt alle vollständig eingeschlossenen Hohlräume und räumt volle Reihen ab.',
+  Stromausfall:'Schaltet die Vorschau des Ziels für 8 Sekunden aus.',
   Bumerang:'Wirft den nächsten Angriff zum Absender zurück.',
   Mutation:'Verwandelt die nächsten drei Steine des Ziels in Extraformen.',
   Laser:'Wähle die Spalte per Klick oder mit ← und →. Drop oder dieselbe Taste feuert.',
@@ -42,4 +57,4 @@ export const powers={
   Meteoritenschauer:'Lässt auf jedes ungeschützte gegnerische Feld vier einzelne Störblöcke regnen.',
   Rettungsanker:'Aktivieren, um beim nächsten Überlauf die obersten fünf Reihen zu räumen.'
 }
-export const selfPowers=['Bombe','Schild','Reinigung','Magnet','Bumerang','Laser','Dynamit','Jackpot','Rettungsanker','Zeitmaschine']
+export const selfPowers=['Bombe','Schild','Reinigung','Magnet','Bumerang','Laser','Dynamit','Jackpot','Rettungsanker','Zeitmaschine','Schwerkraft','Zeitlupe','Lückenbüßer']

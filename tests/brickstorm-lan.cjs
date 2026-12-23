@@ -60,10 +60,17 @@ async function run(){
   await until(()=>all.every(c=>c.latest.players?.length===12))
   assert.equal(new Set(all.map(c=>c.id)).size,12)
   h.send({type:'set',key:'goal',value:'score'})
+  h.send({type:'set',key:'chaos',value:true})
   h.send({type:'set',key:'extra',value:true})
+  const rules=['fever','comeback','finale','chaosGoldrausch','chaosBlitzduell']
+  for(const key of rules)h.send({type:'set',key,value:false})
+  await until(()=>all.every(c=>rules.every(key=>c.latest.options[key]===false)))
+  for(const key of rules)guests[0].send({type:'set',key,value:true})
   h.send({type:'start'})
   await until(()=>all.every(c=>c.latest.phase==='running'&&c.latest.elapsed>=0))
   assert.equal(new Set(h.latest.players.map(p=>p.target)).size,12)
+  assert.ok(all.every(c=>c.latest.options.chaos&&c.latest.nextEvent>20000&&c.latest.nextEvent<=30000))
+  assert.ok(all.every(c=>rules.every(key=>c.latest.options[key]===false)))
   assert.equal(new Set(h.latest.players.map(p=>p.next.join())).size,1)
   assert.equal(new Set(h.latest.players.map(p=>p.untilCore)).size,1)
   assert.ok(h.latest.players.every(p=>p.untilCore>=9&&p.untilCore<=14&&p.inventory.every(v=>v===null)))
@@ -81,7 +88,7 @@ async function run(){
   back.send({type:'input',action:'hold'})
   await until(()=>h.latest.players.find(p=>p.id===back.id).held)
   assert.deepEqual(errors,[])
-  console.log('PASS 12 clients, target assignment, identical sequence, inputs, reconnect, hold')
+  console.log('PASS 12 clients, chaos schedule, target assignment, identical sequence, inputs, reconnect, hold')
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{
   for(const s of sockets)s.terminate()

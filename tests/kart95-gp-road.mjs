@@ -1,11 +1,12 @@
 // Generate with --gp-coast-fast --gp-road-check (both packs) and
-// --gp-coast-fast --gp-road-alt (Horizons). One record per attempt.
+// --gp-coast-fast --gp-road-alt (both packs). Run the separate Classic
+// control series with --classic-alt. One record per attempt.
 import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {installPacks} from '../app/games/kart95/packs.mjs'
 import {makeRace,step,priority} from '../app/games/kart95/race.mjs'
 import {scoreHeat,nextGrid} from '../app/games/kart95/index.mjs'
-import {driverClass,classicItems,GAS,LEFT,RIGHT} from '../app/public/kart95/track.js'
+import {driverClass,classicItems,classicOrder,GAS,LEFT,RIGHT} from '../app/public/kart95/track.js'
 
 installPacks(process.env.LANCADE_KART95_PACKS||'app/kart95-packs',new Map())
 const dir='out/kart95-snes/gp-road-'
@@ -14,11 +15,23 @@ const result=[],px=x=>Math.round((x/.4+512)*256)
 const afterLine=process.argv.includes('--after-line')
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 const rom=[0,3,2,5,1,7,4,6]
-for(const [pack,series] of [['classic','check'],['horizons','check'],['horizons','alt']]){
+const control=process.argv.includes('--classic-alt')
+const panelPack=process.argv.includes('--panels')?process.argv[process.argv.indexOf('--panels')+1]:null
+const panels=[]
+const runs=control?[['classic','alt']]:[['classic','check'],['horizons','check'],['horizons','alt']]
+for(const [pack,series] of runs){
   let heat=0,attempts=4,grid,transitionSeed
   let cup=Array.from({length:8},(_,i)=>({id:7-i,points:0,wins:0}))
   for(let n=0;heat<5&&attempts>0;n++){
     const ref=JSON.parse(readFileSync(dir+series+'-'+pack+'-'+n+'.json'))
+    let panel
+    if(panelPack===pack){
+      panel=JSON.parse(readFileSync(dir+series+'-'+pack+'-'+n+'-panels.json'))
+      assert.equal(panel.course,ref.course)
+      assert.deepEqual(panel.pads,ref.pads)
+      assert.equal(panel.rows.length,ref.frames.length)
+      panels.push({pack,series,n,heat,errors:{}})
+    }
     assert.equal(ref.heat,heat)
     assert.equal(ref.start,attempts)
     assert.deepEqual(ref.board,cup.map(q=>q.id))
@@ -53,6 +66,26 @@ for(const [pack,series] of [['classic','check'],['horizons','check'],['horizons'
       if(t<0)continue
       if(ref.crossings[k]?.[0]===t)expected=ref.crossings[k++][1]
       const f=ref.frames[t]
+      if(panel){
+        const [seed,port,coins,status,timer,result]=panel.rows[t]
+        const phase=status>>>12
+        const local=p.item?12:p.cycle!=null?(p.flash!=null?8:10):0
+        const sample=panels.at(-1)
+        const check=(key,actual,expected)=>{
+          if(actual!==expected)sample.errors[key]??=[t,actual,expected]
+        }
+        if(phase&&!sample.pickup)sample.pickup=[t,seed&31,result]
+        check('phase',local,phase)
+        check('item',classicOrder.indexOf(p.pending||p.item),phase?result:-1)
+        check('timer',p.flash??p.roll??0,timer)
+        check('coins',p.coins,coins)
+        const icon=panel.rows[t-(port?1:2)]?.[7]??-1
+        check('hud',classicOrder.indexOf(p.hudItem),icon)
+      }
+      if(control&&n===3&&t>=9187&&t<=9200){
+        assert.deepEqual([p.dx,p.dy*flip,p.force,p.rack*flip,p.slide*flip,p.lean*flip,p.bump].map(v=>v||0),
+          [0,1,2,6,7,8,12].map(i=>f[23][i]),'castle recoil during banana spin at '+t)
+      }
       if(ref.school){
         const probe=jumps.get(t)
         if(probe){
@@ -69,11 +102,11 @@ for(const [pack,series] of [['classic','check'],['horizons','check'],['horizons'
         }
         if(t===0)assert.deepEqual(schoolErrors,{},'four fish at the start')
       }
-      if(pack==='classic'&&n===6&&t>=2415&&t<=2438){
+      if(pack==='classic'&&series==='check'&&n===6&&t>=2415&&t<=2438){
         assert.deepEqual([Math.floor(p.v*912/26+1e-8),p.force,p.dx,p.dy*flip],
           [f[9],f[23][2],f[23][0],f[23][1]],'release above speed 2047 at '+t)
       }
-      if(series==='alt'&&n===4&&t>=4982&&t<=6507){
+      if(pack==='horizons'&&series==='alt'&&n===4&&t>=4982&&t<=6507){
         for(const [i,b] of r.castle.entries()){
           const block=f[24][i]
           assert.equal(b.z,block[2])
@@ -81,7 +114,7 @@ for(const [pack,series] of [['classic','check'],['horizons','check'],['horizons'
           if(b.phase>0&&b.phase<5)assert.equal(b.timer,block[5])
         }
       }
-      if(series==='alt'&&n===1&&t>=530&&t<=629){
+      if(pack==='horizons'&&series==='alt'&&n===1&&t>=530&&t<=629){
         const yaw=Math.round(p.dir*flip*32768/Math.PI+16384)<<16>>16
         assert.deepEqual([p.dx,p.dy*flip,yaw,p.rack*flip,p.waterZ].map(v=>v||0),
           [0,1,3,6,15].map(i=>f[23][i]),'water and bank rebound at '+t)
@@ -179,14 +212,21 @@ for(const [pack,series] of [['classic','check'],['horizons','check'],['horizons'
     grid=nextGrid(r.players,cup)
   }
 }
-writeFileSync(dir+(mirror?'mirror':'report')+'.json',JSON.stringify(result,null,2))
-assert.equal(result.length,19)
-console.log('PASS lap counters, ranks, times, points, attempts and next grid across all three series')
+const report=dir+(control?'alt-classic-':'')+(mirror?'mirror':'report')+'.json'
+if(panelPack){
+  assert.ok(panels.length)
+  console.log(JSON.stringify(panels))
+  writeFileSync(dir+panelPack+(control?'-alt':'')+(mirror?'-mirror':'')+'-panel-report.json',JSON.stringify(panels,null,2))
+  for(const sample of panels)assert.deepEqual(sample.errors,{},'GP item and coin registers '+sample.series+' '+sample.n)
+}
+writeFileSync(report,JSON.stringify(result,null,2))
+assert.equal(result.length,control?6:19)
+console.log('PASS lap counters, ranks, times, points, attempts and next grid',result.length)
 const clean=r=>!Object.keys(r.first).length&&r.times&&same(r.line,r.expectedLine)
 for(const row of result){
   if(row.pack==='classic'&&row.series==='check'&&row.heat===3)assert.ok(clean(row)&&row.scoring,'rear view after fireball')
   if(row.pack==='classic'&&[1,2,4].includes(row.heat))assert.ok(clean(row)&&row.scoring,'Cup priority, repeated lift and clipped grid')
-  if(row.series==='alt'&&[1,3,4].includes(row.n))assert.ok(clean(row)&&row.scoring,'water rebound, results transition and castle contact')
+  if(row.pack==='horizons'&&row.series==='alt'&&[1,3,4].includes(row.n))assert.ok(clean(row)&&row.scoring,'water rebound, results transition and castle contact')
 }
 assert.ok(result.every(r=>clean(r)&&r.scoring&&!Object.keys(r.schoolErrors).length),
-  'See gp-road-'+(mirror?'mirror':'report')+'.json for differences in unassisted driving')
+  'See '+report+' for differences in unassisted driving')

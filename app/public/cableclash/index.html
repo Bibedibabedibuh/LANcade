@@ -16,17 +16,20 @@
       <h1>Cable <span>Clash</span></h1>
       <p>Friss dich lang, schneide den anderen den Weg ab und schlängle dich durch die letzte Lücke.</p>
     </div>
+    <fieldset id="maps"><legend class="lc-heading">Arena</legend></fieldset>
     <div class="instructions">
       <p><b>01</b><span><strong>Lenken</strong><br><span id="controls"></span> · Wischen oder Steuerkreuz. Keine Kehrtwende.</span></p>
       <p><b>02</b><span><strong>Glieder sammeln</strong>
         <span class="loot"><span><canvas width="44" height="44"></canvas>Chip +1</span><span><canvas width="44" height="44"></canvas>Kabelrolle +2</span><span><canvas width="44" height="44"></canvas>Goldstecker +3</span></span>
       </span></p>
-      <p><b>03</b><span><strong>Wiedereinstieg</strong><br>Nach einem Crash startest du mit vier Gliedern. Alles Gesammelte bleibt erhalten.</span></p>
+      <p><b>03</b><span><strong>Wiedereinstieg</strong><br><span id="returnInfo"></span> Nach dem Wiedereinstieg bist du 1,5 s geschützt. Deine Sammelsumme bleibt erhalten.</span></p>
       <p id="arenaHelp" hidden><b>04</b><span><strong>Spielfeld</strong>
         <span id="wrapHelp">An blauen Rändern fährst du auf der Gegenseite weiter.</span>
-        <span id="tunnelsHelp">Die violetten Öffnungen sind verbunden. Bei Gegenverkehr crashen beide.</span>
+        <span id="tunnelsHelp">Gleichfarbige Öffnungen sind verbunden. Bei Gegenverkehr crashen beide.</span>
         <span id="obstaclesHelp">Weiche den orange gestreiften Blöcken aus.</span>
       </span></p>
+      <details id="powerHelp"><summary>Power-ups</summary><div></div></details>
+      <details id="eventHelp"><summary>Rundenereignisse</summary><div></div></details>
     </div>
   </section>
   <aside class="lc-setup lc-card">
@@ -47,6 +50,12 @@
       <label><input id="tunnels" type="checkbox"><span>Tunnel</span></label>
       <label><input id="obstacles" type="checkbox"><span>Hindernisse</span></label>
     </fieldset>
+    <fieldset id="extras">
+      <legend>Zusatzregeln</legend>
+      <label><input id="powers" type="checkbox"><span>Power-ups</span></label>
+      <label><input id="events" type="checkbox"><span>Ereignisse</span></label>
+      <label><input id="retain" type="checkbox"><span>25 % Restlänge</span></label>
+    </fieldset>
     <div id="botSetup"><select id="level" aria-label="Bot-Stärke"></select><button id="add">+ Bot</button><button id="fill">Auffüllen</button></div>
     <div id="players"></div>
     <footer><span id="note"></span><button id="start" class="lc-start">Runde starten</button></footer>
@@ -56,6 +65,7 @@
   <div id="case">
     <header class="rail">
       <div class="badge"><strong>Cable <span>Clash</span></strong><small id="pace"></small></div>
+      <div id="eventBox" hidden><strong id="eventName"></strong><small id="eventText"></small></div>
       <b id="time">02:00</b>
       <button id="rank"><small>Platz</small><b id="place"></b><small>Punkte</small><b id="points"></b></button>
     </header>
@@ -66,10 +76,11 @@
     </div>
     <footer class="rail">
       <div id="lengthBox"><small>Länge</small><b id="length"></b></div>
-      <div id="scoringBox"><strong id="goal"></strong></div>
+      <div id="scoringBox"><strong id="goal"></strong><span id="chase"></span></div>
       <div id="collectedBox"><small>Gesammelt</small><b id="collected"></b></div>
     </footer>
   </div>
+  <div id="effects"></div>
   <section id="highscores" aria-label="Live-Rangliste">
     <header>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5c0 5-2 8-6 8S6 13 6 8zM6 5H2c0 5 1 7 5 7m11-7h4c0 5-1 7-5 7M12 16v5m-5 0h10"/></svg>

@@ -1,7 +1,7 @@
 import {advanceReport} from '../../presentation.mjs'
 import {Board,STEP,hint} from './board.mjs'
 import {createCPU} from './cpu.mjs'
-import {MAX_START,LOSS_MS,difficulties,FAST_FORWARD} from '../../public/panic/rules.js'
+import {MAX_START,LOSS_MS,difficulties,FAST_FORWARD,handicaps} from '../../public/panic/rules.js'
 import {awardRound,introDuration,standings} from '../../public/panic/standings.js'
 
 const modes={
@@ -23,15 +23,43 @@ export function ranking(players,battle,awards=[]){
   for(const p of standings(rows,battle,awards))if(p.rank)(places[p.rank-1]??=[]).push(p.id)
   return places
 }
+// Record only score changes. Comparing simultaneous scores after the round
+// excludes quitters and avoids a transient lead due to seat order.
+export function finishStats(players,history,elapsed){
+  const active=players.flatMap((p,i)=>p.quit?[]:[i])
+  const gaps=players.map(()=>0),before=players.map(()=>0)
+  const cutoff=elapsed-Math.min(elapsed/5,15000)
+  for(const {at,scores} of history){
+    const lead=Math.max(0,...active.map(i=>scores[i]))
+    for(const i of active){
+      gaps[i]=Math.max(gaps[i],lead-scores[i])
+      if(at<cutoff)before[i]=scores[i]
+    }
+  }
+  const lead=Math.max(0,...active.map(i=>players[i].board.score))
+  for(const [i,{board,id}] of players.entries()){
+    const s=board.stats
+    s.comeback=Math.max(0,gaps[i]-(lead-board.score))
+    s.finishPoints=board.score-before[i]
+    s.precision=s.swaps>=10?Math.round(10000*s.directHits/s.swaps)/100:null
+    s.knockouts=players.filter(p=>!p.quit&&p.board.knockedOutBy===id).length
+  }
+}
 export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,host,session,onChange,onResult}){
   const clients=new Map()
   const bots=[]
+  const scoreHistory=[]
   let phase='waiting',mode='time',players=[],elapsed=0,places=[],round=0,startLevel=1,gameLevel=1
   let paused=false,fast=false,closed=false,previous=performance.now(),carry=0
-  let report=null,awards=[]
+  let report=null,awards=[],duelAt=null
+  function retarget(){
+    linkTargets(players)
+    if(players.filter(p=>!p.board.out).length===2)duelAt=Math.max(0,elapsed)
+  }
   const seats=()=>[...clients.values()].sort((a,b)=>Number(b.host)-Number(a.host))
   const battle=()=>mode==='royale'
   const allowsBots=()=>battle()||mode==='time'
+  const canBalance=count=>battle()||mode==='time'&&count>1
   const playing=()=>phase==='waiting'?seats().concat(allowsBots()?bots:[]).slice(0,modes[mode][1]):players
   const solo=()=>players.filter(p=>!p.cpu).length===1
   function trimBots(){
@@ -57,10 +85,11 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
   function snapshot(){
     const roster=playing()
     return JSON.stringify({phase,mode,session,elapsed,paused,fast,round,places,startLevel,gameLevel,
-      awards:report?awards:undefined,
+      awards:report?awards:undefined,duelAt:phase==='waiting'?undefined:duelAt,
       report:report&&{step:report.step,elapsed:performance.now()-report.start,unlock:report.unlock},
       spectators:clients.size-roster.filter(p=>clients.has(p.id)).length,
-      players:roster.map(({id,name,avatar,board,quit,level,target,eliminated})=>({
+      players:roster.map(({id,name,avatar,board,quit,level,target,eliminated,handicap})=>({
+        handicap:canBalance(roster.length)?handicap||0:0,
         id,name,avatar,cpuLevel:level,target:target?.id,online:level!==undefined||clients.has(id),quit,...board?.view(),
         ...(report?board.stats:null),eliminated:report?eliminated:undefined
       }))})
@@ -77,6 +106,8 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
   function finish(){
     if(phase!=='running')return
     phase='finished';paused=false;fast=false
+    if(players.length>1)finishStats(players,scoreHistory,elapsed)
+    scoreHistory.length=0
     const rows=players.map(p=>({id:p.id,quit:p.quit,eliminated:p.eliminated,
       score:p.board.score,best:p.board.best,clears:p.board.clears,...p.board.stats}))
     awards=awardRound(rows,elapsed)
@@ -100,19 +131,22 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     if(p&&phase==='running'){paused=false;onPause?.(false)}
     if(phase!=='running'||!p||p.board.out)return
     p.board.out=true;p.quit=true;p.eliminated=Math.max(0,elapsed)
-    if(battle())linkTargets(players)
+    if(battle())retarget()
     checkEnd()
   }
   function start(){
     const roster=playing()
     if(phase!=='waiting'||roster.length<modes[mode][0]||session&&clients.size>modes[mode][1])return
     const seed=Math.floor(Math.random()*4294967296)
-    players=roster.map(({id,name,avatar,level},i)=>({
-      id,name,avatar,level,board:new Board(seed,mode,startLevel,gameLevel),offline:0,
-      cpu:level===undefined?null:createCPU(level,seed^Math.imul(i+1,0x9e3779b9))
-    }))
-    if(battle())linkTargets(players)
+    players=roster.map(({id,name,avatar,level,handicap},i)=>{
+      const percent=canBalance(roster.length)?handicap||0:0
+      return {id,name,avatar,level,handicap:percent,board:new Board(seed,mode,startLevel,gameLevel,percent),offline:0,
+        cpu:level===undefined?null:createCPU(level,seed^Math.imul(i+1,0x9e3779b9))}
+    })
+    scoreHistory.length=0
     phase='running';elapsed=mode==='training'?0:-3000;round++
+    duelAt=null
+    if(battle())retarget()
     if(mode!=='training')onStart?.(players.filter(p=>!p.cpu).map(p=>p.id),-elapsed)
     previous=performance.now();carry=0
   }
@@ -133,6 +167,16 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       if(msg.type==='mode'&&phase==='waiting'&&typeof msg.mode==='string'&&Object.hasOwn(modes,msg.mode)){
         if(session&&modes[msg.mode][1]===1)return
         mode=msg.mode
+      }else if(msg.type==='handicap'&&phase==='waiting'){
+        const roster=playing()
+        if(!canBalance(roster.length)||!handicaps.some(h=>h.percent===msg.percent))return
+        if(msg.reset===true&&msg.percent===0){
+          for(const player of roster)player.handicap=0
+        }else{
+          const player=roster.find(p=>p.id===msg.id)
+          if(!player)return
+          player.handicap=msg.percent
+        }
       }else if(msg.type==='bot'&&phase==='waiting'&&allowsBots())configureBot(msg)
       else if(msg.type==='gameLevel'&&phase==='waiting'&&Number.isInteger(msg.level)&&
         msg.level>=0&&msg.level<difficulties.length)gameLevel=msg.level
@@ -180,18 +224,21 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     if(phase!=='running'||paused)return
     elapsed+=STEP
     if(elapsed<0)return
-    let eliminated=false
+    let eliminated=false,scored=false
     for(const p of players){
       if(p.board.out)continue
       p.cpu?.(p.board,elapsed)
-      p.board.tick(elapsed)
+      const prior=p.board.score
+      p.board.tick(elapsed,duelAt===null?0:elapsed-duelAt)
+      if(p.board.score!==prior)scored=true
       if(p.board.clears&&p.board.stats.first===null)p.board.stats.first=elapsed
       if(p.board.out){p.eliminated=elapsed;eliminated=true}
     }
-    if(eliminated&&battle())linkTargets(players)
+    if(scored&&players.length>1)scoreHistory.push({at:elapsed,scores:players.map(p=>p.board.score)})
+    if(eliminated&&battle())retarget()
     checkEnd()
     if(phase!=='running')return
-    if(battle())for(const p of players)if(p.target)p.board.sendTo(p.target.board)
+    if(battle())for(const p of players)if(p.target)p.board.sendTo(p.target.board,p.id)
   }
   const timer=setInterval(()=>{
     if(phase!=='running')return
@@ -216,8 +263,9 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       broadcast()
     },
     connect(ws,user){
-      const client={...user,host:user.id===host.id,ws}
       const player=players.find(p=>p.id===user.id)
+      const handicap=player?.handicap??clients.get(user.id)?.handicap??0
+      const client={...user,host:user.id===host.id,ws,handicap}
       if(player){player.offline=0;player.board.raising=false;player.board.cursorSeq=0}
       clients.set(user.id,client)
       if(phase==='waiting')trimBots()

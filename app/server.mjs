@@ -8,7 +8,8 @@ import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installPacks } from './games/kart95/packs.mjs';
 import { WebSocketServer } from 'ws';
-import { partyAddress } from './public/invite-address.js';
+import { hostingConfig,publicIPv4 } from './hosting.mjs';
+import { httpsGateway } from './https-gateway.mjs';
 import { createPartyWifi,checkHelper } from './party-wifi.mjs';
 import { Brawl } from './brawl.mjs';
 import { createGame as kickring } from './games/kickring/index.mjs';
@@ -126,34 +127,30 @@ function networks() {
   origins=list.sort((a,b)=>a.rank-b.rank);
   if(!origins.some(x=>x.url===chosen))chosen=origins[0]?.url||'';
 }
-// External entry is opt-in for this host process. Only a local TLS terminator
-// preserving the configured public Host may forward guests. It cannot confer
-// the loopback host identity or choose a destination for an outgoing request.
-let externalHost='';
+// The integrated TLS listener and the optional loopback proxy are mutually exclusive.
+let {mode:hostingMode,externalHost}=hostingConfig('lan');
+let ipLookup,integrated=false,configuring=false,attempt=0,gatewayError='',probe;
 let externalScope=null,wifiScope=null;
 function guestScope(req){
   if(external(req))return externalScope;
   if(wifiScope&&req.socket.localAddress===wifiScope.ip)return wifiScope;
   return null;
 }
-function setExternal(next){
-  if(next===externalHost)return;
-  externalHost=next;
-  externalScope=next?{after:chatId}:null;
-  for(const peer of wss.clients)if(peer.external)peer.terminate();
-  refresh();
-}
 function external(req){
-  return !!externalHost && req.socket.remoteAddress==='127.0.0.1' &&
-    req.headers.host===externalHost && req.headers['x-forwarded-proto']==='https';
+  if(!externalHost||req.headers.host!==externalHost)return false;
+  if(integrated)return !!req.socket.encrypted&&gateway.active?.host===externalHost&&!forwarded(req);
+  return !req.socket.encrypted&&req.socket.remoteAddress==='127.0.0.1'&&req.headers['x-forwarded-proto']==='https';
 }
 function forwarded(req){
   return Object.keys(req.headers).some(key=>key==='forwarded'||key.startsWith('x-forwarded-')||key==='x-real-ip');
 }
-function local(req) {return req.socket.remoteAddress==='127.0.0.1' && req.headers.host==='127.0.0.1:'+port && !forwarded(req)}
+function local(req) {return !req.socket.encrypted&&req.socket.remoteAddress==='127.0.0.1' && req.headers.host==='127.0.0.1:'+port && !forwarded(req)}
 function permitted(req) {
   if(external(req))return true;
-  if(forwarded(req)||retiredWifi.has(req.socket.localAddress))return false;
+  if(retiredWifi.has(req.socket.localAddress))return false;
+  if(req.socket.encrypted)return false;
+  if(hostingMode==='internet')return local(req);
+  if(forwarded(req))return false;
   const h=req.headers.host;
   if(!h || !privateIp(req.socket.remoteAddress||''))return false;
   if(h==='127.0.0.1:'+port || h==='localhost:'+port)return req.socket.remoteAddress==='127.0.0.1';
@@ -257,7 +254,7 @@ function page(req,res){
 }
 const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,res)=>{
   const fail=(n,msg)=>{res.writeHead(n,{'Content-Type':'text/plain; charset=utf-8'});res.end(msg)};
-  if(!permitted(req))return fail(403,'Nur im lokalen Netz verfügbar.');
+  if(!permitted(req))return fail(403,'Dieser Zugang ist für die Party nicht freigegeben.');
   if(req.method!=='GET' && req.method!=='HEAD')return fail(405,'GET erforderlich.');
   let path=req.url.split('?')[0];
   if(path==='/__lancade' && local(req)){
@@ -301,6 +298,67 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
 });
 server.maxConnections=480;
 const wss=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false});
+const gateway=httpsGateway(server,{
+  // Loopback tests never contact the CA or expose a public listener.
+  ...(test?{bind:'127.0.0.1',provide:async()=>{
+    const pem=process.env.LANCADE_TEST_HTTPS_PEM;
+    if(!pem)throw Error('Missing test certificate');
+    return {key:pem,cert:pem.slice(pem.indexOf('-----BEGIN CERTIFICATE-----'))};
+  }}:{}),
+  notify:()=>refresh(),
+  expired(){
+    gatewayError='Zertifikat abgelaufen. HTTPS ist gestoppt. Bitte erneut übernehmen.';
+    for(const ws of wss.clients)if(ws.external)ws.close(4003,'HTTPS beendet');
+    refresh();
+  }
+});
+function proxyStatus(){
+  return {integrated,configuring,expires:gateway.active?.expires,warning:gateway.active?.warning,error:gatewayError};
+}
+async function configureHosting(ws,msg){
+  const reply=message=>ws&&send(ws,{type:'inviteStatus',message});
+  let next;
+  try{next=hostingConfig(msg.mode??(msg.address===''?'lan':'both'),msg.address)}
+  catch{return reply('Bitte eine öffentliche IPv4-Adresse mit optionalem HTTPS-Port eingeben.')}
+  if(next.mode==='internet'&&!['off','failed'].includes(wifi.status().phase))
+    return reply('Beende zuerst das Party-WLAN oder wähle LAN + Internet.');
+  if(configuring&&next.mode!=='lan')return reply('HTTPS wird bereits eingerichtet.');
+  const builtin=!!next.externalHost&&msg.proxy!=='existing';
+  if(builtin){
+    const number=Number(new URL('https://'+next.externalHost).port||443);
+    if(number===80||number===port)return reply('Wähle einen freien HTTPS-Port, zum Beispiel 443 oder 8443.');
+    if(!gateway.active&&msg.agree!==true)return reply('Bitte zuerst die Bedingungen von Let’s Encrypt bestätigen.');
+  }
+  const id=++attempt;
+  gatewayError='';
+  if(builtin){
+    configuring=true;
+    refresh();
+    try{await gateway.start(next.externalHost)}
+    catch(e){
+      if(id!==attempt)return;
+      configuring=false;
+      gatewayError=['EADDRINUSE','EACCES'].includes(e.code)?'TCP-Port belegt oder gesperrt. Prüfe die angezeigten Ports.':
+        e.code==='RATE_LIMIT'?'Let’s Encrypt hat das Anfragelimit erreicht. Versuche es später erneut.':
+        e.code==='BUSY'?'HTTPS ist beschäftigt. Versuche es in Kürze erneut.':
+        'HTTPS konnte nicht starten. Prüfe öffentliche IPv4, Portfreigabe, Internetzugang und Zertifikatspeicher.';
+      refresh();
+      return;
+    }
+    if(id!==attempt)return;
+  }else gateway.close();
+  configuring=false;
+  const changed=next.externalHost!==externalHost||builtin!==integrated;
+  integrated=builtin;
+  hostingMode=next.mode;
+  externalHost=next.externalHost;
+  if(changed){probe=null;externalScope=externalHost?{after:chatId}:null;}
+  for(const peer of wss.clients){
+    if(!peer.host&&(peer.external?changed:hostingMode==='internet'))peer.close(4003,'Zugang geändert');
+  }
+  refresh();
+  reply('Hosting-Modus übernommen.');
+}
 function send(ws,data){
   if(ws.readyState===1&&ws.bufferedAmount<131072)ws.send(JSON.stringify(data));
 }
@@ -565,7 +623,7 @@ function snapshot(){
   }
   const active={};
   for(const [k,g] of rooms)active[k]=roomStatus(g);
-  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,externalHost,wifiGuests,version,offlineCheck};
+  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,hostingMode,externalHost,proxy:proxyStatus(),wifiGuests,version,offlineCheck};
 }
 // The lobby shares its existing connection. Keep motion separate from the
 // party snapshot so a punch never refreshes the QR code or the game cards.
@@ -594,7 +652,7 @@ function refresh(force=false) {
   // Stamp only outgoing changes so clients can draw the countdown locally,
   // without a stream of full lobby snapshots or synchronized device clocks.
   state.serverNow=performance.now();
-  const guestState={type:'state',serverNow:state.serverNow,users:state.users,active:state.active,series:state.series,origins:[],chosen:'',externalHost,version};
+  const guestState={type:'state',serverNow:state.serverNow,users:state.users,active:state.active,series:state.series,origins:[],chosen:'',hostingMode,externalHost,version};
   brawl.sync(state.users);
   const pending={type:'state',users:[],active:{},series:null,origins:[],chosen:'',externalHost:'',version};
   for(const u of sessions.values())for(const ws of u.party)send(ws,u===boss?state:!u.name?pending:guestState);
@@ -690,22 +748,35 @@ function lobby(ws,u){
     u.party.delete(ws);u.seen=Date.now();
     if(u===boss&&!boss.party.size){
       clearTimeout(hostExitTimer);
-      hostExitTimer=setTimeout(()=>{if(!boss.party.size){setExternal('');wifi.stop()}},5000).unref();
+      hostExitTimer=setTimeout(()=>{if(!boss.party.size){configureHosting(null,{mode:'lan',address:''});wifi.stop()}},5000).unref();
     }
     refresh();
   });
   ws.on('message',raw=>{
+    if(ws.readyState!==1)return;
     let msg;try{msg=JSON.parse(raw)}catch{return}
     if(!msg || typeof msg!=='object')return;
     const {type}=msg,game=gameId(msg.game);
     const error=message=>send(ws,{type:'error',message});
     if(type==='ping'){send(ws,{type:'pong'});return}
+    if(type==='checkAccess'){
+      if(u===boss&&externalHost&&(!integrated||gateway.active)){
+        probe={id:randomUUID(),until:Date.now()+120000};
+        send(ws,{type:'accessTest',url:'https://'+externalHost+'/#check='+probe.id});
+      }else if(ws.external&&probe&&msg.id===probe.id&&Date.now()<probe.until){
+        probe=null;
+        for(const peer of boss.party)send(peer,{type:'accessTest',success:true});
+        send(ws,{type:'accessTest',success:true});
+      }
+      return;
+    }
     if(type==='dashboard'){
       if(!u.scope)dashboardAction(msg).catch(dashboardError);
       return;
     }
     if(type==='wifi'){
       if(u!==boss)return error('Nur am Host-PC verfügbar.');
+      if(msg.action==='start'&&(configuring||hostingMode==='internet'))return error('Party-WLAN benötigt LAN oder LAN + Internet.');
       if(msg.action==='start')wifi.start();
       else if(msg.action==='stop')wifi.stop();
       else send(ws,{type:'wifi',...wifi.status()});
@@ -744,18 +815,19 @@ function lobby(ws,u){
       if(!u.playing.size)brawl.input(u.id,msg,performance.now());
       return;
     }
-    if(type==='network' && u.host){
+    if(type==='network' && u.host&&hostingMode!=='internet'){
       if(['off','failed'].includes(wifi.status().phase)&&origins.some(o=>o.url===msg.url))chosen=msg.url;
       refresh();return;
     }
-    if(type==='external' && u===boss){
-      let next;
-      try{next=msg.address===''?'':partyAddress(msg.address,true).host}
-      catch{return send(ws,{type:'inviteStatus',message:'Bitte eine öffentliche IPv4-Adresse mit optionalem HTTPS-Port eingeben.'})}
-      setExternal(next);
-      send(ws,{type:'inviteStatus',message:next?'HTTPS-Adresse übernommen.':'Externer Zugang deaktiviert.'});
+    if(type==='publicIp'&&u===boss){
+      if(!ipLookup){
+        ipLookup=(test?Promise.resolve(''):publicIPv4().catch(()=>''));
+        ipLookup.finally(()=>setTimeout(()=>{ipLookup=undefined},3000).unref());
+      }
+      ipLookup.then(ip=>send(ws,{type:'publicIp',ip,request:msg.request}));
       return;
     }
+    if(type==='external' && u===boss)return configureHosting(ws,msg);
     if(!games.has(game))return;
     if(type==='ready'||type==='readyAll'){
       if(type==='readyAll'&&u!==boss)return;
@@ -811,8 +883,14 @@ server.on('upgrade',(req,socket,head)=>{
     ws.external=external(req);
     const u=identify(req);
     if(!u || (id!=='party'&&!u.name))return ws.close(4003,'Lobby neu öffnen');
+    ws.host=u===boss;
     ws.alive=true;
-    ws.on('pong',()=>ws.alive=true);
+    ws.on('pong',data=>{
+      if(data.toString()!==String(ws.pingStart))return;
+      ws.alive=true;
+      ws.rtt=Math.max(1,Math.round(performance.now()-ws.pingStart));
+    });
+    measurePing(ws);
     let at=Date.now(),n=0;
     ws.on('message',()=>{
       if(Date.now()-at>1000){at=Date.now();n=0}
@@ -851,11 +929,33 @@ server.on('upgrade',(req,socket,head)=>{
   });
 });
 setInterval(()=>refresh(),500).unref();
+function measurePing(ws){
+  ws.pingStart=performance.now();
+  ws.ping(String(ws.pingStart));
+}
+// Send latency separately so idle parties don't rebuild the roster or game cards.
+let previousPings='';
+setInterval(()=>{
+  const values={};
+  for(const u of sessions.values()){
+    if(!u.name)continue;
+    const sockets=[...u.playing.values(),...u.party];
+    const peer=sockets.find(s=>s.readyState===1&&s.rtt!=null);
+    if(peer)values[u.id]=peer.rtt;
+  }
+  const json=JSON.stringify(values);
+  for(const u of sessions.values())for(const ws of u.party){
+    if(!u.name||ws.hasPings&&json===previousPings)continue;
+    send(ws,{type:'pings',values});
+    ws.hasPings=true;
+  }
+  previousPings=json;
+},1000).unref();
 setInterval(()=>{
   for(const ws of wss.clients){
     if(!ws.alive || ws.bufferedAmount>1024*1024){ws.terminate();continue}
     ws.alive=false;
-    if(ws.readyState===1)ws.ping();
+    if(ws.readyState===1)measurePing(ws);
   }
   for(const [key,u] of sessions)if(!u.host && !u.party.size && !u.playing.size && Date.now()-u.seen>30*3600000)sessions.delete(key);
   networks();refresh();
@@ -868,6 +968,7 @@ function openBrowser(url){
   proc.unref();
 }
 function stopDesktop(code){
+  gateway.close();
   activateDesktop=null;
   series?.report?.abort();
   server.close();

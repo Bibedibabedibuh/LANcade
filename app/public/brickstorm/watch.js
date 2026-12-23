@@ -33,14 +33,13 @@ export function watch(state,focus){
     label(b.children[3],p.lines)
     label(b.children[4],p.attacks)
   })
-  if(elapsed>=nextDuel||duelIds.some(id=>get(id).out)||!duelIds.length){
+  if(elapsed>=nextDuel||duelIds.some(id=>get(id).out)||!duelIds.length||state.finalists){
     const live=players.filter(p=>!p.out)
     const pair=live.length>1?closestDuel(players,options.goal==='team'):live
     const ids=pair.map(p=>p.id)
     nextDuel=elapsed+3000
     if(ids.join()!==duelIds.join()){
       duelIds=ids
-      $('duel').querySelector('h2').textContent=pair.length===2?'Spannendstes Duell':'Letztes Feld'
       $('pair').replaceChildren(...pair.map(p=>{
         const b=node('button'),c=node('canvas'),name=node('span')
         name.className='player-name'
@@ -53,6 +52,7 @@ export function watch(state,focus){
       }))
     }
   }
+  label($('duel').querySelector('h2'),duelIds.length<2?'Letztes Feld':state.finalists?'Finale':'Spannendstes Duell')
   duelIds.forEach((id,i)=>{
     const b=$('pair').children[i],p=get(id)
     playerName(b.firstChild,p)

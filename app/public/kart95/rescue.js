@@ -57,11 +57,16 @@ export function navigation(road,nav){
     const px=raw(p.x),py=raw(p.y*flip)
     const x=Math.floor(px/16),y=Math.floor(py/16)
     if(x<0||y<0||x>=64||y>=64)return
-    const index=grid.charCodeAt(y*64+x)&127
+    const cell=grid.charCodeAt(y*64+x),index=cell&127
     // The finish stripe can split a 16 px cell. Its upper part already
     // belongs to zone zero even when the raster still says final zone.
     const line=road.art.finish
-    if(line&&index===nav.anchors.length-1&&px>=line[0]&&px<line[0]+line[2]&&py<line[1])p.zone=0
+    // Keep zone zero through the actual finish crossing. A subsequent
+    // coast lap follows the raster without another lap trigger.
+    const crossing=p.finish==null||p.zone===0
+    const last=nav.anchors.length-1
+    if(line&&crossing&&(index===last||index===last-1&&y===Math.floor(line[1]/16))&&
+       px>=line[0]&&px<line[0]+line[2]&&py<line[1])p.zone=0
     else if(index!==127){
       // A ramp can pass over a remote part of the course. Retain the
       // approach zone until the flight reaches a neighbouring section.
@@ -69,12 +74,18 @@ export function navigation(road,nav){
       if(p.rampZ&&(nav.flyover?flyover.has(index):Math.min(distance,nav.anchors.length-distance)>3))return
       p.zone=index
     }
+    // $80:8934 checks the finish stripe and then the running order on
+    // every visit to a flagged cell, even when the zone is unchanged.
+    return !!(cell&128)
   }
   road.anchor=p=>nav.anchors[p.zone]
 }
 
 // $80:B2B6. Move X first. On a positive X step the sign of the preceding
 // comparison can cause a one-pixel overshoot. Y retains carry above the map.
+// $80:B346 compares current minus target. -512 snaps to the target,
+// +512 still takes a 320-unit step. Rotation here is target minus current.
+const snapLimit=rotation=>rotation>0?512:511
 function transport(x,y,tx,ty,rotation){
   let frames=0
   while(x!==tx){
@@ -91,7 +102,7 @@ function transport(x,y,tx,ty,rotation){
     y+=y<ty?2:-2
   }
   // The descent also waits for the facing angle to settle ($80:B346).
-  const turning=Math.max(0,Math.ceil((Math.abs(rotation)-511)/320)+1)
+  const turning=Math.max(0,Math.ceil((Math.abs(rotation)-snapLimit(rotation))/320)+1)
   return {across,negative,travel:Math.max(frames,turning)}
 }
 
@@ -107,13 +118,15 @@ export function planRecovery(p,road,tile){
   // A wall on the final displacement reflects the incoming vector before
   // Lakitu starts lifting. Keep both the initial kick and the damped steps.
   let rebound
-  if((lava||abyss)&&steps===1&&road.surface((x-512)*.4,(y-513)*.4*flip)>=128){
-    const hit={dx:p.dx,dy:p.dy,v:0,mirror:road.mirror}
-    const vertical=road.surface((x-512)*.4,p.y-.4*flip)>=128
-    const horizontal=road.surface(p.x,(y-513)*.4*flip)>=128
+  if((lava||abyss)&&road.surface((x-512)*.4,(y-513)*.4*flip)>=128){
+    // A previous impact can carry the kart across a gap into a second
+    // block. Probe the two axes from the last position before contact.
+    const hit={dx:p.dx,dy:p.dy,v:0,mirror:road.mirror,at:steps}
+    const vertical=road.surface((x-512)*.4,(y-513)*.4*flip-p.dy*unit)>=128
+    const horizontal=road.surface((x-512)*.4-p.dx*unit,(y-513)*.4*flip)>=128
     reflectWall(hit,vertical,vertical===horizontal)
     rebound=hit
-    steps=10
+    steps+=9
     x+=(hit.dx+8*hit.recoilX)/256
     y+= (hit.dy+8*hit.recoilY)*flip/256
   }
@@ -147,16 +160,41 @@ export function planRecovery(p,road,tile){
   return {x,y,tx,ty,steps,rebound,dx:p.dx,dy:p.dy,dir:p.dir,rotation,flip,across,negative,travel,wait,height,duration,target,water:tile===34,lava,abyss}
 }
 
+// A flattened kart still slides during the lift. Apply Lakitu's motion
+// to the current integer coordinates, retaining the kart's subpixels.
+export function carryCrushed(p,f){
+  if(f.landed)return
+  f.elapsed++
+  if(f.lowering){
+    p.rescueZ=Math.max(0,p.rescueZ-.5)
+    if(!p.rescueZ){
+      f.landed=true
+      f.landedAge=p.crush.age
+    }
+    return
+  }
+  p.rescueZ=heightAt(f,Math.min(f.wait,f.elapsed))
+  if(p.crush.phase<4||p.crush.age-p.crush.delay===40)return
+  const dx=f.tx-Math.floor(raw(p.x)),dy=f.ty-Math.floor(raw(p.y*f.flip))
+  if(dx)p.x+=Math.max(-2,Math.min(2,dx))*.4
+  else p.y+=(dy<=3&&dy>=-2?dy:Math.sign(dy)*2)*.4*f.flip
+  const turn=Math.abs(f.rotation)<=snapLimit(f.rotation)?f.rotation:Math.sign(f.rotation)*320
+  f.rotation-=turn
+  p.heading=p.dir+=turn*turnUnit*f.flip
+  p.material=64
+  if(!dx&&dy<=3&&dy>=-2&&!f.rotation)f.lowering=true
+}
+
 export function moveRecovery(p,remaining=p.rescue){
   const f=p.fall
   const tick=f.duration+1-remaining
   if(tick<f.steps){
     const hit=f.rebound
-    const incoming=!hit||tick===1?f:tick===2?hit:{dx:hit.recoilX,dy:hit.recoilY}
+    const incoming=!hit||tick<=hit.at?f:tick===hit.at+1?hit:{dx:hit.recoilX,dy:hit.recoilY}
     p.x+=incoming.dx*unit
     p.y+=incoming.dy*unit
-    p.dx=hit?(tick===1?hit.dx:hit.recoilX):f.dx
-    p.dy=hit?(tick===1?hit.dy:hit.recoilY):f.dy
+    p.dx=!hit||tick<hit.at?f.dx:tick===hit.at?hit.dx:hit.recoilX
+    p.dy=!hit||tick<hit.at?f.dy:tick===hit.at?hit.dy:hit.recoilY
     return
   }
   const frame=clamp(tick-f.wait,0,f.travel)
@@ -169,7 +207,7 @@ export function moveRecovery(p,remaining=p.rescue){
     (delta>0&&delta<=2*(ny-f.negative)+1?delta:clamp(delta,-2*(ny-f.negative),2*(ny-f.negative)))
   p.x=(f.x+dx-512)*.4
   p.y=(f.y+dy-512)*.4*f.flip
-  const amount=frame&&Math.abs(f.rotation)-320*(frame-1)<=511?f.rotation:Math.sign(f.rotation)*320*frame
+  const amount=frame&&Math.abs(f.rotation)-320*(frame-1)<=snapLimit(f.rotation)?f.rotation:Math.sign(f.rotation)*320*frame
   p.heading=p.dir=f.dir+amount*turnUnit*f.flip
   p.rescueZ=heightAt(f,tick)
 }
@@ -179,10 +217,27 @@ function heightAt(f,tick){
   return Math.max(0,f.height-Math.max(0,tick-f.wait-f.travel)*.5)
 }
 
+export const flatRise=t=>Math.ceil(clamp(Math.min(t-40,144-t),0,52)/4)
+function lavaApproach(tick){
+  const t=Math.max(0,tick-3)
+  return tick<2?null:-40+Math.floor((776*t-4*t*(t-1))/256)
+}
+
 // Position of the top-left 16px OBJ in the 112-line viewport. The
 // cloud slows down during approach, then follows the hoist. After
 // release it rises independently of the kart, one scanline per tick.
 export function rescueSprites(p,delay=0){
+  const lift=p.crush?.hoist
+  if(lift){
+    // The compressed kart keeps its own flutter animation above lava.
+    // Lakitu follows that OBJ's rise, then leaves from the release pose.
+    const age=p.crush.age-delay
+    const tick=lift.elapsed+p.crush.age-(lift.landedAge??p.crush.age)-delay
+    const exit=Math.max(0,age-(lift.landedAge??age)-2)
+    const pose=Math.min(age,lift.landedAge??age)-p.crush.delay
+    const top=tick<49?lavaApproach(tick):39-flatRise(pose)-exit
+    return {top,splash:-1}
+  }
   if(delay===1&&p.exitLift!=null)return {top:p.exitTop-p.exitLift,shift:p.exitLift,splash:-1}
   if(p.lakituExit)return {top:Math.min(p.exitTop??40,p.lakituExit-33+delay),splash:-1}
   const f=p.fall
@@ -202,8 +257,7 @@ export function rescueSprites(p,delay=0){
   if(!f.lava){
     return {top:tick<2?null:tick<=f.wait-28?Math.max(-40,tick-43):40-shift,splash:-1,shift}
   }
-  const t=Math.max(0,tick-3)
-  const top=tick<2?null:tick<49?-40+Math.floor((776*t-4*t*(t-1))/256):40-shift
+  const top=tick<49?lavaApproach(tick):40-shift
   let splash=-1
   if(tick>0&&tick<50){
     if(tick<4)splash=0

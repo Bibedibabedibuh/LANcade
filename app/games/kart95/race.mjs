@@ -1,11 +1,12 @@
+import {beachOverrun} from './display-load.mjs'
 import {planRecovery,moveRecovery} from '../../public/kart95/rescue.js'
 import {unit,rivalRamp,scale,turnUnit,integrate,vector,recoilSpeed,reflectWall,rebound,recover,collide,flatten,pipeContact,moleContact,plantContact,kartOverlap} from '../../public/kart95/physics.js'
-import {course,angle,raceTime,pickups,drive,advanceCoinPose,resetKart,LEFT,RIGHT,GAS,BRAKE,FIRE,classicItems} from '../../public/kart95/track.js'
+import {course,angle,raceTime,clockLimit,pickups,drive,beginCoinStep,resetKart,cancelDrift,LEFT,RIGHT,GAS,BRAKE,FIRE,classicItems} from '../../public/kart95/track.js'
 import {classic,horizons,opponents,avoidance,gapLimits,rivals} from '../../public/kart95/rules.js'
 import {draw} from './random.mjs'
 import {rivalAttacks,starStep} from './rivals.mjs'
 import {project,projection} from './projection.mjs'
-import {distance,hit,interact,collect,updateItemHud,weapons} from './items.mjs'
+import {distance,hit,scoreHit,interact,collect,updateItemHud,weapons} from './items.mjs'
 import {matchItems,contactOrder} from './match.mjs'
 import {makeBlocks,advanceBlocks} from './castle.mjs'
 import {makeMoles,advanceMoles} from './moles.mjs'
@@ -40,7 +41,7 @@ export function cupLineup(roster,mode){
   const order=rivals[humans.at(-1).driver].map(id=>bots.get(id)).filter(Boolean)
   return humans.length+order.length===8?humans.concat(order):roster
 }
-export function makeRace(roster,settings,transitionSeed){
+export function makeRace(roster,settings,transitionSeed,retry=false){
   const road=course(settings.track,settings.mirror,settings.mode)
   const grid=road.art?.start
   const rules=road.art?.key?.startsWith('horizons/')?horizons:classic
@@ -64,7 +65,7 @@ export function makeRace(roster,settings,transitionSeed){
     const rank=settings.mode==='cup'?(person.gridRank??(grandPrix?8-i:i+1)):i+1
     const slot=rank-1
     const s=road.arena?i*road.length/roster.length:-setback-Math.floor(slot/3)*5,side=road.arena?0:(slot%3-1)*4.5*(road.mirror?-1:1)
-    let pos=road.safe(s,side)
+    let pos=road.safe(s,side,road.arena&&!pair)
     if(pair){
       const xy=road.world(pair[i*2]/8,pair[i*2+1]/8)
       pos={...xy,dir:(road.mirror?-1:1)*(i?1:-1)*Math.PI/2}
@@ -86,15 +87,19 @@ export function makeRace(roster,settings,transitionSeed){
     const cpu=grandPrix&&i>0&&person.bot!=null&&road.bearing?{cpuStart:true,cpuTarget:0,cpuStyle:0}:null
     return {...person,...cpu,n:i+1,s,side,...pos,heading:pos.dir,v:0,turn:0,coins:road.arena||settings.mode==='trial'?0:settings.mode==='race'&&roster.length===2?3:Math.min(5,2+Math.floor(slot/2)),item:0,held:0,
       mirror:!!settings.mirror,driftTurbo:settings.driftTurbo!==false,drift:false,driftDir:0,charge:0,spark:0,turbo:0,turboLevel:0,
-      boost:0,spin:0,air:0,shield:0,rescue:0,rank,gridRank:rank,finish:null,gate:0,linePass:-1,lap:0,last:0,splits:[],best:0,hits:0,seq:0}
+      boost:0,spin:0,air:0,shield:0,rescue:0,rank:person.dnf?null:rank,gridRank:rank,finish:null,gate:0,linePass:-1,lap:0,last:0,splits:[],best:0,hits:0,seq:0}
   })
-  const end=road.arena?5400:Math.ceil(60*(60+road.length*settings.laps/13))
+  // The trial clock saturates, but the driver can still complete the run.
+  const balloons=road.arena&&settings.balloons===true
+  if(balloons)for(const p of players)p.balloons=3
+  const end=road.arena?(balloons?null:5400):timeTrial?null:Math.ceil(60*(60+road.length*settings.laps/13))
   const schoolClass=grandPrix&&players[1].bot!=null&&settings.enabled===classicItems?settings.cc:undefined
-  const r={road,settings,players,fish:makeSchool(road,settings.mode==='trial',schoolClass,transitionSeed),pickups:settings.mode==='trial'?[]:pickups(road,settings.enabled),objects:[],tick:-countdownTicks(road.art),end,done:false}
+  const r={road,settings,players,fish:makeSchool(road,settings.mode==='trial',schoolClass,transitionSeed,retry),pickups:settings.mode==='trial'?[]:pickups(road,settings.enabled),objects:[],tick:-countdownTicks(road.art),end,done:false}
   // $10C2 first changes on an odd frame after the grid is set up.
   r.firstRev=road.arena?(rules===classic?-321:-317):settings.mode==='cup'?-335:timeTrial?-323:-317
   // GP starts on field 337. The time trial phase would delay ice changes.
   r.blockPhase=settings.mode==='cup'?337&7:match&&road.art.matchClock?road.art.matchClock&7:road.art.blockPhase||0
+  if(pair&&balloons)r.matchOrder=3
   if(match&&!road.arena){
     r.matchOrder=3
     r.duel=!!(road.art.finish&&road.bearing&&roster.every(p=>p.bot==null))
@@ -118,12 +123,16 @@ export function makeRace(roster,settings,transitionSeed){
   r.panelPhase=0;r.coinPhase=match&&road.art.matchClock===336?1:0
   if(settings.enabled===0)road.syncPanels?.('',false)
   if(road.pipes)for(const p of players){road.updateZone?.(p);p.pipeSector=road.pipeSector(p.zone)}
-  r.moles=makeMoles(road)
+  r.moles=makeMoles(road,settings.cc,retry?transitionSeed:undefined)
   if(r.moles?.shared)r.itemRandom.seed=r.moles.seed
   if(road.castle)r.castle=makeBlocks()
   if(road.groupAt)for(const p of players){road.updateZone?.(p);p.objectGroup=road.groupAt(p.zone)}
   if(r.fish){
     if(settings.mode==='trial')for(const p of players)if(p.bot==null)p.trialPad=0
+    // Classic Koopa Beach 1, solo GP. Alternating inputs at $0020 show
+    // the same 8-field cadence as trials, except Peach's 50 cc grid.
+    if(r.fish.shared&&road.art.key.startsWith('classic/')&&players.slice(1).every(p=>p.cpuStart)
+      &&!(settings.cc===0&&players[0].driver===1))players[0].trialPad=0
     updateSchools(r)
   }
   return r
@@ -257,13 +266,14 @@ function projectGrid(r,view,index,x,y,flip,quarter){
     }
     if(view.blockSizes)sortProjected(view.blockOrder??=[0,3,2,1],view.blockSizes)
   }
-  if((r.road.pipes||r.castle)&&index===0){
+  if((r.road.pipes||r.castle||r.road.art.objectType===4&&r.road.groupObjects)&&index===0){
+    view.tailObject=null
     const last=view.list.at(-1)
     let size=scales[last],col=last===human.n?-128:cols[last]
-    const obstacles=r.castle?r.road.groupObjects(human.objectGroup):r.road.pipes[human.pipeSector]
+    const obstacles=r.castle||r.road.art.objectType===4?r.road.groupObjects(human.objectGroup):r.road.pipes[human.pipeSector]
     for(const o of obstacles){
       const [s,c]=project(axes,quarter(o.x)-x,quarter(o.y*flip)-y)
-      if(s<size){size=s;col=c}
+      if(s<size){size=s;col=c;view.tailObject=o}
     }
     // On castle tracks the last projected weapon can still occupy
     // DSP scratch words $18/$1C even after the list sorts a kart behind it.
@@ -348,12 +358,18 @@ function rearViewOverrun(r,human){
 function dualViewLoad(r,p,phase){
   const wasFull=r.queue.rearFull
   const previousBlocks=r.queue.rearBlocks
+  const swapping=r.queue.swapping
+  r.queue.swapping=false
   r.queue.rearFull=false
   r.queue.rearBlocks=0
-  if(!p.camera||!r.castle||r.rivals?.fired!==10||
-     r.objects.length!==2||!r.objects.every(o=>o.rival&&o.life))return
+  if(phase===1)r.queue.bothInside=false
+  if(!p.camera||r.rivals?.fired!==10||
+     !(r.objects.length===2||swapping&&r.objects.length===1))return
   const age=r.tick-r.rivals.tick
-  if(age<4||age>184)return
+  const mapSwap=!r.castle&&age===182&&phase===2
+  if(!r.objects.every(o=>o.life&&(o.rival||mapSwap&&o.projectile)))return
+  const schoolStart=r.fish&&age===3&&phase===2
+  if(!schoolStart&&!mapSwap&&(age<4||age>184||!r.castle&&phase!==3))return
   const flip=p.mirror?-1:1,quarter=v=>Math.floor(10*v+1e-8)
   const x=quarter(p.x),y=quarter(p.y*flip)
   const rivals=r.players.slice(1)
@@ -361,29 +377,135 @@ function dualViewLoad(r,p,phase){
   function view(back){
     const axes=projection(p.camera[2]+(back?32768:0))
     const group=back?r.views[0].rearGroup:p.objectGroup
-    let visible=0,medium=0,large=0,weapons=0,blocks=0
-    const anchors=r.road.groupObjects(group)
+    let visible=0,inner=0,medium=0,large=0,weapons=0,blocks=0,inside=0,fullBlocks=0,projected=0
+    let nearProjection=false
+    const anchors=r.castle?r.road.groupObjects(group):r.swimmers?.[p.sector]??[]
     for(const o of [...rivals,...r.objects,...anchors]){
       const [size,col,line]=project(axes,quarter(o.x)-x,quarter(o.y*flip)-y)
+      // The projection pass visits off-screen columns before clipping.
+      if(size<512)projected++
+      // Include near sprites at least a tile inside the vertical range,
+      // even when a later horizontal clip will drop them.
+      if(size>=320&&size<512&&line>=-288&&line<=-104)nearProjection=true
       if(size>=768||col< -272||col>=16||line< -288||line>=-96)continue
       visible++
+      if(col>=-264&&col<8)inner++
       if(size>=128)medium++
       if(size>=256)large++
-      if(o.rival)weapons++
-      if(anchors.includes(o))blocks++
+      if(o.rival||o.projectile){
+        weapons++
+        if(col>=-256&&col<0)inside++
+      }
+      if(anchors.includes(o)){
+        blocks++
+        if(col>=-256&&col<0)fullBlocks++
+      }
     }
-    return {visible,medium,large,weapons,blocks}
+    return {visible,inner,medium,large,weapons,blocks,inside,fullBlocks,projected,nearProjection}
   }
   const front=view(false)
   const rear=view(true)
+  if(!r.castle){
+    // Rear-to-map IRQ estimate. With weapons on both screens and a
+    // crowded rear list, use sprite sizes to distinguish the measured
+    // cutoffs at $80:B05A (last speed job) and $80:B085 (preceding job).
+    if(mapSwap&&front.medium>=2&&rear.visible>=6&&front.weapons&&rear.weapons){
+      if(rear.medium)return {style:false}
+      // Estimate extra edge work only for a partially clipped kart.
+      // Use the latched column, excluding slivers narrower than a
+      // quarter of the scaled sprite. This is a timing approximation.
+      const {cols,scales}=r.views[0]
+      const clipped=rivals.some(q=>{
+        const size=scales[q.n],edge=Math.min(cols[q.n]+256,-cols[q.n])
+        return size>=128&&size<512&&edge>=size>>5&&edge<=size>>3
+      })
+      if(clipped)return {slots:2}
+    }
+    // Estimate a lost final steering job when the second viewport
+    // first projects a crowded school, or both lists are busy during
+    // a rival's evasive jump. The scan direction selects the last job.
+    if(schoolStart&&!front.visible&&rear.blocks&&rear.weapons&&rear.visible>=5)return {slots:2}
+    if(phase===3&&front.medium&&rear.large&&rear.visible>=6&&front.weapons&&rear.weapons)
+      return {jumpCheck:true}
+    return
+  }
   r.queue.rearBlocks=rear.blocks
+  // Both screens are still busy as a central block enters the foreground.
+  // Estimate the scale transition from the pending displacement, before
+  // dispatching the next lane. No simulation step or input is repeated.
+  // The short lane and the airborne path have a different budget.
+  if(phase!==1&&!p.inLift&&!p.rampZ&&!p.shellSpin&&front.blocks>=3&&rear.visible>=4){
+    const axes=projection(p.camera[2])
+    for(const o of r.road.groupObjects(p.objectGroup)){
+      const bx=quarter(o.x),by=quarter(o.y*flip)
+      const [size,col]=project(axes,bx-x,by-y)
+      if(size<256||size>=320||Math.abs(col+128)>=32)continue
+      const [next]=project(axes,bx-quarter(p.x+p.dx*unit),by-quarter((p.y+p.dy*unit)*flip))
+      if(next>=320)return {delay:true,early:true}
+    }
+  }
+  // During a close spin the block group can cross the blind spot
+  // between the two views. Keep the pending redraw when one fireball
+  // expires before the group has finished entering the forward view.
+  if(p.shellSpin&&nearest<32&&rear.large){
+    if(swapping){
+      if(phase===0&&front.blocks>=3&&rear.visible>=4||
+         phase===3&&front.blocks===4&&Math.round(nearest)<=16)return {delay:true}
+      r.queue.swapping=true
+      if(phase===2&&front.blocks===3&&front.medium>=4)return {slots:2}
+      if(phase===3&&front.blocks===3&&nearest<8)return {slots:2}
+      return
+    }
+    // The short reverse lane can be completely preempted while both
+    // foreground objects and the rear block row are still projected.
+    if(phase===1&&front.visible===2&&front.medium===2&&front.weapons&&
+       rear.blocks===3&&rear.medium>=4&&!rear.weapons)return {slots:0}
+    if(phase===3&&!front.weapons&&!rear.weapons&&rear.blocks&&rear.blocks<previousBlocks){
+      r.queue.swapping=true
+      return {delay:true}
+    }
+  }
+  if(r.objects.length!==2)return
+  // Sample the unclipped weapon centres on the short reverse scan.
+  // The margin for a partially visible sprite does not count here.
+  if(phase===1)r.queue.bothInside=front.inside===2
   if(!p.shellSpin){
+    // On a banked ascent the lower screen can still be projecting the
+    // preceding block row. Upright jumps retain the ordinary lane.
+    const bankedRise=p.lean&&p.rampZ>p.inLift&&p.rampZ<5*256
+    if(phase===0&&bankedRise&&front.weapons&&rear.projected>10&&rear.weapons&&front.blocks===4&&
+       (front.nearProjection&&!rear.blocks||rear.blocks>=2&&!rear.fullBlocks))return {slots:1}
+    if(phase===3&&p.inLift&&!p.rampZ&&rear.visible>=10&&front.blocks===4&&rear.blocks===4)
+      return {style:false}
+    // Estimate congestion when both the simulation and display are on
+    // the long forward scan. The lane without a style job can finish,
+    // but filling the foreground can push the next scan back a field.
+    const styleSeat=(337+r.tick)&7
+    if(!(styleSeat&1)&&!(phase&1)&&front.medium>=5&&rear.medium>=5&&
+       rear.weapons&&front.visible>=7&&nearest<32){
+      if(phase===2)return {slots:rear.visible>=8?1:2}
+      if(styleSeat)return {slots:1}
+      if(front.large>=5)return {delay:true}
+    }
+    // Clipping the forward block row with both weapons in a full rear
+    // view can repeat a field. On release from contact even off-screen
+    // projections can consume the time for the final style dispatch.
+    if(phase===3&&rear.visible>=10&&rear.weapons===2&&front.medium>=4&&
+       front.blocks-front.fullBlocks>=2)return {delay:true}
+    if(phase===2&&p.contactLock===1&&rear.projected>=12&&rear.weapons)return {style:false}
     // The map swap starts on the last rear field and finishes after
     // the lower list has been re-sorted. A simultaneous ramp landing
     // also consumes time normally available for the final lane job.
     const flying=rivals.filter(q=>q.rampZ>0&&q.cpuRamp!=null)
     const landing=flying.length>=2&&flying.some(q=>q.rampZ+q.cpuRamp-26<0)
     const switching=age>=182&&r.objects.every(o=>!o.rolling)
+    // On a simultaneous landing a kart within one tile of the viewport
+    // edge costs more than one visible only in the outer clipping margin.
+    if(landing&&phase===0&&rear.visible>10&&rear.weapons===2)return {slots:rear.inner>10?1:2}
+    if(front.blocks===4&&rear.blocks===4&&rear.weapons===2){
+      if(phase===0&&rear.fullBlocks===4&&rear.large===4&&rear.medium===4)return {slots:2}
+      if(phase===3&&rear.medium>4&&rear.large>=2)return {style:false}
+    }
     if(phase===0&&switching&&front.medium>=4&&front.blocks===4)return {slots:1}
     if(landing&&(phase===0&&rear.visible>=8&&front.large||
                  phase===3&&switching&&front.blocks===4))return {slots:2}
@@ -394,18 +516,35 @@ function dualViewLoad(r,p,phase){
        rear.visible>=8&&front.weapons&&rear.weapons)return {slots:2}
     return
   }
+  // During a shell turn the dense block group switches viewports.
+  // A full front list leaves one job pending. The rear scan can
+  // instead run into the next display interval as the blocks leave.
+  if(phase===3&&rear.weapons===2&&front.blocks===4&&!rear.blocks&&front.large)return {slots:2}
+  // The clipped rear row enters first. The front row can then reach
+  // the opposite screen edge while the rear row is entirely visible.
+  if(rear.blocks===4&&front.weapons&&rear.weapons&&rear.large){
+    if(phase===1&&previousBlocks<4&&front.blocks&&rear.fullBlocks<4)return {delay:true}
+    if(phase===0&&front.blocks===4&&front.fullBlocks<4&&rear.fullBlocks===4)return {delay:true}
+  }
+  if(phase===0&&front.visible>=10&&rear.large>=2&&rear.weapons===2)return {slots:2}
+  if(phase===2&&rear.visible>=9&&rear.medium>=2&&rear.weapons===2&&front.large&&rear.blocks<previousBlocks)return {delay:true}
   if(age>=183||nearest>=64||!front.weapons)return
   // Two overlapping foreground sprites and a full row of blocks can
   // exhaust the field before the even lane. The display then advances
   // one additional field while the simulation counter stays put.
   if(nearest<32&&front.weapons===1&&rear.weapons===1&&front.large&&rear.large){
     if(phase===1&&front.medium>=4&&front.visible>=6&&rear.visible>=7)return {delay:true}
+    if(phase===0&&rear.visible>=8&&front.medium>=2&&rear.blocks>previousBlocks)return {delay:true}
     if(phase===0&&rear.visible>=8&&front.medium>=3&&front.visible>=4)return {delay:true}
   }
   // Two weapons reserve two of the ten projection slots. When the
   // remaining list overflows on the forward odd lane, estimate the
   // lost jobs once on entry, not again while the screen stays full.
   if(front.weapons===1&&rear.weapons===1&&front.visible>=6&&rear.visible>8&&rear.large){
+    // A sprite only touching the outer margin does not overflow the
+    // budget. Fully visible rows after separation need no extra redraw.
+    if(rear.visible>10&&rear.inner<=10||
+       front.fullBlocks===4&&rear.fullBlocks===4&&rear.visible>=10&&nearest>=32)return
     r.queue.rearFull=wasFull||phase===2
     if(!wasFull&&phase===2){
       // Exceeding even the full ten-entry budget can carry the work
@@ -417,23 +556,36 @@ function dualViewLoad(r,p,phase){
   if(front.weapons!==2||nearest>=32||((337+r.tick)&3)<2)return
   if(rear.large<2)return
   if(rear.visible>=8&&rear.weapons===2)return {slots:front.visible>=4?1:2}
-  if(rear.visible>=4&&rear.weapons===1&&((337+r.tick)&3)===3)return {delay:true}
+  if(rear.visible>=4&&rear.weapons===1&&((337+r.tick)&3)===3){
+    // A repeat before dispatch changes the scan direction immediately.
+    // With fewer rear projections the next scan loses only its tail.
+    if(phase===3&&r.queue.bothInside)return {delay:true,early:true}
+    if(phase===0&&rear.projected<=5)return {slots:1}
+    return {delay:true}
+  }
 }
 function planOpponents(r){
   const [a,b,c]=r.players
   const queue=r.queue??={delay:0,load:0}
+  queue.pendingJob=null
   const phase=(337+r.tick+Math.floor(queue.delay+1e-8))&3
   if(queue.defer&&!--queue.defer)queue.delay++
-  const lane=lanes[phase]
+  let lane=lanes[phase]
   let slots=lane.length,style=true
   // The style job for seat zero has no CPU driver to process.
   if(b.bot!=null&&lane.length===3&&((337+r.tick)&7)&&rearViewOverrun(r,a))queue.delay++
   if(b.bot!=null){
+    if(beachOverrun(r,phase))slots--
     const load=dualViewLoad(r,a,phase)
+    if(load?.jumpCheck){
+      const id=lane.at(-1)
+      queue.pendingJob={id,target:r.players[id].cpuTarget}
+    }
     if(load?.style===false)style=false
     if(load?.defer)queue.defer=load.defer
+    if(load?.early)lane=lanes[(phase+1)&3]
     if(load?.delay)queue.delay++
-    if(load?.slots)slots=Math.min(slots,load.slots)
+    if(load?.slots!=null)slots=Math.min(slots,load.slots)
   }
   if(a.bot==null&&b.bot==null&&c.bot!=null){
     // Estimate the dual-view workload from the simulation, never from
@@ -536,11 +688,17 @@ function planOpponents(r){
 // $80:C730 and $80:C89A stop writing the projection scratch words
 // for karts at the sprite budget. Weapons still project. With no rear neighbour,
 // $80:AF5F reads these words as coordinates through a null pointer.
-function castleTail(r,view,human){
+function projectionTail(r,view,human){
   const flip=human.mirror?-1:1,quarter=x=>Math.floor(x*10+1e-8)
   const axes=projection(spriteYaw(human,0)),x=quarter(human.x),y=quarter(human.y*flip)
-  const objects=r.road.groupObjects(human.objectGroup).map(o=>
-    project(axes,quarter(o.x)-x,quarter(o.y*flip)-y)).sort((a,b)=>a[0]-b[0])
+  // Fish use 8.8 map coordinates relative to the map origin. Moles
+  // and blocks use world anchors. Vertical sprite lift follows the DSP.
+  const objects=r.fish
+    ?r.fish.objects.map(o=>project(axes,(o.x>>6)-2048-x,(o.y>>6)-2048-y))
+    :r.road.groupObjects(human.objectGroup).map(o=>project(axes,quarter(o.x)-x,quarter(o.y*flip)-y))
+  // The fish list advances by just one adjacent swap per field. Reuse
+  // its latched order even when two fish have already crossed in depth.
+  const pending=view.school?Array.from(view.school,i=>objects[i]).reverse():objects.sort((a,b)=>a[0]-b[0])
   // Merge nearby blocks with the kart list in projection order.
   // $1EFC reserves one entry per weapon from the preceding field.
   const limit=10-view.slots.filter(Boolean).length
@@ -555,12 +713,12 @@ function castleTail(r,view,human){
     if(id===human.n||id<=8&&view.scales[id]>=512)continue
     const o=id<=8?r.players[id-1]:view.slots[id-9]
     if(!o)continue
-    while(objects.length&&objects.at(-1)[0]>view.scales[id])visit(objects.pop())
+    while(pending.length&&pending.at(-1)[0]>view.scales[id])visit(pending.pop())
     const weapon=id>8
     visit(project(axes,quarter(weapon?o.previousX??o.x:o.x)-x,
       quarter((weapon?o.previousY??o.y:o.y)*flip)-y,weapon?(o.viewLift||0)>>6:0),weapon)
   }
-  while(objects.length)visit(objects.pop())
+  while(pending.length)visit(pending.pop())
   if(!tail)return view.tail
   return {x:(tail[0]-512)*.4,y:(tail[1]-512)*.4*flip,mirror:human.mirror}
 }
@@ -580,10 +738,13 @@ function cpuStyle(p,r,sorted){
   // $80:AECF uses the latched distance of the preceding screen entry.
   const behindHuman=()=>{
     const view=r.views?.[front.n-1]
-    if(view&&!view.q&&!view.back&&r.road.art.objectType===1){
+    if(view&&!view.back){
       // Ghost Valley projects its markers in order 0,3,2,1. With no
       // rear neighbour $80:AF5F reads the last projection at $18/$1C.
-      const o=r.road.groupObjects?.(front.objectGroup)?.[1]
+      // On plant tracks the previous sort selects the object, but the
+      // scratch coordinates already reflect the current camera.
+      const type=r.road.art.objectType
+      const o=type===4?view.tailObject:type===1&&!view.q?r.road.groupObjects?.(front.objectGroup)?.[1]:null
       if(o){
         const flip=front.mirror?-1:1,quarter=x=>Math.floor(x*10+1e-8)
         const [size,col]=project(projection(spriteYaw(front,0)),quarter(o.x)-quarter(front.x),quarter(o.y*flip)-quarter(front.y*flip))
@@ -591,9 +752,10 @@ function cpuStyle(p,r,sorted){
         return gap(front,{x:(size-512)*.4,y:(col-512)*.4})>=128?8:0
       }
     }
-    if(view?.tail&&!view.q&&!view.back){
-      const tail=r.castle&&r.views.length===1?castleTail(r,view,front):view.tail
-      return gap(front,tail)>=128?8:0
+    if(view&&(!view.q||r.road.art.objectType===4)&&!view.back){
+      const merged=r.views.length===1&&(r.castle||r.moles||r.fish)
+      const tail=merged?projectionTail(r,view,front):view.tail
+      if(tail)return gap(front,tail)>=128?8:0
     }
     if(view?.back)return (view.back===p?view.rear:gap(front,view.back))>=128?8:0
     const phase=(r.tick-(front.n===2?3:0))&(r.views?.length===2?7:3)
@@ -645,7 +807,10 @@ function cpuForce(p,spec,pace){
   if(p.cpuPanel)return (p.v>=2017*scale?0:50)+p.force-Math.floor(p.force)
   // A second lock suspends rotation but keeps the active spin brake.
   // The initial lock still uses the engine until the first angular step.
-  if(p.cpuSpin&&(p.cpuLock==null||p.cpuYaw!==0))return -56
+  // Landing restores ordinary throttle for this dispatch even while
+  // the kart keeps rotating. The next steering job sees the spin again.
+  const landed=p.inCpuRamp!=null&&p.cpuRamp==null
+  if(!landed&&p.cpuSpin&&(p.cpuLock==null||p.cpuYaw!==0))return -56
   const speed=Math.floor(p.v/scale+1e-8)
   const bias=priority(p)?[0,4,8,16,0][priority(p)]:[0,-2,-4,-8,-12,-16,-20,-24][p.rank-1]
   if(!pace)return spec.acceleration[Math.min(15,speed>>6)]
@@ -922,17 +1087,20 @@ function mapLeft(p,r){
   // A forward throw from behind switches the map to a rear view.
   // The lower screen uses the preceding camera angle for the column.
   const age=r.tick-r.rivals?.tick
-  if(r.rivals?.fired===10&&age>=2&&age<182&&human.camera)
+  // The final rear column is still used for contact on field 182.
+  if(r.rivals?.fired===10&&age>=2&&age<=182&&human.camera)
     return contactLeft(p,human,human.camera[2]+32768,true)
   const x=Math.floor(p.x*10+1e-8),y=Math.floor(p.y*10*(p.mirror?-1:1)+1e-8)
   const depth=mapDepth(y)
   return 512*x< -16*depth
 }
-function contacts(r){
+function contacts(r,schoolPanels){
+  const collideHere=(a,b,coins,clock,small,phase)=>collide(a,b,coins,clock,small,phase,r.road.art.theme)
   const order=r.matchOrder
-  if(order!=null)r.matchOrder=contactOrder(r)
+  if(order!=null&&(!r.road.arena||!order||(r.tick&1)))r.matchOrder=contactOrder(r)
   weapons(r)
   if(r.fish)updateSchools(r)
+  if(schoolPanels)for(const p of schoolPanels)collect(r,p)
   if(r.moles&&!r.moles.shared&&r.tick>0)advanceMoles(r.moles)
   if(r.road.obstacles)for(const p of r.players){
     if(r.road.groupAt&&(r.tick&1))p.objectGroup=r.road.groupAt(p.zone)
@@ -944,7 +1112,10 @@ function contacts(r){
     if(r.road.art.objectType===1)continue
     const objects=r.road.groupObjects?.(p.objectGroup)||r.road.obstacles
     for(const [slot,obj] of objects.entries()){
-      if(r.moles&&r.moles.slots[slot].state!==4)continue
+      if(r.moles){
+        const mole=r.moles.slots[slot]
+        if(mole.state!==4||r.moles.shared&&!mole.z&&mole.v>0)continue
+      }
       if(obj.lift||r.castle&&(p.crush||p.contactLock||r.castle[slot].z>=1024))continue
       const contact=r.settings.mode==='trial'||r.road.groupAt?kartOverlap(p,obj,1):distance(p,obj)<5
       if(contact){
@@ -972,7 +1143,7 @@ function contacts(r){
     const a=players[list?Math.min(list[k],list[k+1])-1:k]
     const afterLine=coasting(a)&&(!a.gpOut||!a.gpFixed)
     if(!active(a)&&!afterLine&&(!a.cpuStart||a.dnf))continue
-    if(!a.online||a.rescue||a.water||a.waterExit||clearsKart(a))continue
+    if(!a.online||a.rescue||a.water||a.waterExit&&a.waterZ>=5*256||clearsKart(a))continue
     const first=list?Math.max(list[k],list[k+1])-1:a.n
     for(let i=first;i<(list?first+1:players.length);i++){
       const b=players[i]
@@ -981,7 +1152,7 @@ function contacts(r){
       // Finished CPU karts still move under zone control and can
       // exchange impulses with each other and the trailing player.
       if(b.dnf||!b.cpuStart&&(afterLine||!active(b)))continue
-      if(!b.online||b.rescue||b.water||b.waterExit||clearsKart(b))continue
+      if(!b.online||b.rescue||b.water||b.waterExit&&b.waterZ>=5*256||clearsKart(b))continue
       if(a.rocket||b.rocket||a.crush||b.crush)continue
       let direction=order
       if(b.cpuStart&&r.views?.[0]?.links){
@@ -1003,16 +1174,18 @@ function contacts(r){
       const smallB=b.lightning||b.rivalMini&&b.mini&&b.bot==null
       if(!!smallA!==!!smallB&&!a.star&&!b.star&&(!a.mini||!b.mini)){
         const small=smallA?a:b,large=small===a?b:a
-        if(!small.shield&&kartOverlap(a,b,direction)&&collide(a,b,false,null,small,(r.tick+small.n-1)&1))large.hits++
+        if(!small.shield&&kartOverlap(a,b,direction)&&collideHere(a,b,false,null,small,(r.tick+small.n-1)&1))scoreHit(small,large)
         continue
       }
       if((a.star||b.star)&&!a.mini&&!b.mini&&(a.cpuStart&&b.cpuStart||a.bot==null&&(b.bot==null||b.cpuStart))){
         if(!kartOverlap(a,b,direction)||a.star&&b.star)continue
         const winner=a.star?a:b,other=a.star?b:a
-        if(other.shield||other.shellSpin||other.shellWait)continue
+        // In Balloon Battle the kart contact lock, not the full spin,
+        // gates a repeat star ram. The eighth field can hit again.
+        if(other.shield||other.balloons==null&&(other.shellSpin||other.shellWait))continue
         if(a.cpuStart)a.mapLeft=mapLeft(a,r)
         if(b.cpuStart)b.mapLeft=mapLeft(b,r)
-        if(collide(a,b,!r.road.arena,b.cpuStart?337+r.tick:(r.starPhase??r.matchClock??r.road.art.matchClock??0)+r.tick))winner.hits++
+        if(collideHere(a,b,!r.road.arena,b.cpuStart?337+r.tick:(r.starPhase??r.matchClock??r.road.art.matchClock??0)+r.tick))scoreHit(other,winner)
         continue
       }
       // $81:9B2A distinguishes a small CPU from a small player.
@@ -1031,7 +1204,7 @@ function contacts(r){
       if(b.cpuStart)b.mapLeft=mapLeft(b,r)
       // Equal-mass contacts exchange vectors in projection list order.
       const reverse=direction===2&&b.cpuStart
-      if(collide(reverse?b:a,reverse?a:b,!r.road.arena)){
+      if(collideHere(reverse?b:a,reverse?a:b,!r.road.arena)){
         if(cpuMini&&!!a.mini!==!!b.mini){
           const small=a.mini?a:b
           if(!small.cpuSpin){
@@ -1055,32 +1228,29 @@ function contacts(r){
 // the sector number at the line using the existing lap/gate progress.
 // p.sector selects the visible fish school and can change before
 // ranking. Keep the unwrapped lap progress independent of that index.
-function cupOrder(r){
+export function cupOrder(r){
   const count=r.road.art.navigation.anchors.length
   // Lakitu moves the carried kart after the rivals cross their zones.
   const scan=!r.duel&&r.players[0].rescue?[...r.players.slice(1),r.players[0]]:r.players
   for(const p of scan){
-    r.road.updateZone(p)
+    const stripeCell=r.road.updateZone(p)
     const zone=p.zone??count-1
-    // Rivals navigate by zone. At a crossing their nearest point on
-    // the human driving line can jump to a different branch. Unwrap
-    // from the previous zone instead of losing a lap at the halfway mark.
-    const lap=p.cpuStart&&p.raceSector!=null?Math.round((p.raceSector-zone)/count):
+    // At crossings the nearest point on the driving line can switch
+    // branches for any kart. Keep GP standings on the continuous zone
+    // sequence. Finish-line crossings are counted separately by advanceLap.
+    const lap=!r.duel&&p.raceSector!=null?Math.round((p.raceSector-zone)/count):
       Math.round(p.s/r.road.length-zone/count)
     const sector=zone+lap*count
-    // $80:8962 calls $80:A01F only when this kart enters a new
-    // zone. Reversing alone cannot promote a stationary opponent.
+    // Outside the marked stripe area only a zone change triggers a pass.
+    const changed=stripeCell||p.raceSector!==sector
+    p.raceSector=sector
     if(r.duel){
-      const changed=p.raceSector!==sector
-      p.raceSector=sector
       const other=r.players[2-p.n]
       if(changed&&p.rank===2&&sector>other.raceSector&&!other.dnf){
         p.rank=1
         other.rank=2
       }
     }else{
-      const changed=p.raceSector!==sector
-      p.raceSector=sector
       if(changed)while(p.rank>1){
         const ahead=r.players.find(q=>q.rank===p.rank-1)
         if(!ahead||ahead.finish!=null||ahead.raceSector==null||ahead.raceSector>=sector)break
@@ -1089,11 +1259,17 @@ function cupOrder(r){
     }
   }
   if(r.duel)return (a,b)=>Number(!!a.dnf)-Number(!!b.dnf)||a.rank-b.rank
-  return (a,b)=>Number(!!a.dnf)-Number(!!b.dnf)||(a.finish??Infinity)-(b.finish??Infinity)||
+  return (a,b)=>finishOrder(a,b)||
     (r.players[1].bot==null?b.raceSector-a.raceSector:0)||(a.rank??Infinity)-(b.rank??Infinity)
 }
+function finishOrder(a,b){
+  // Once the clock is full, later crossings share the same displayed
+  // time. Only karts crossing on the same step use the distance tie-break.
+  return Number(!!a.dnf)-Number(!!b.dnf)||(a.finish??Infinity)-(b.finish??Infinity)||
+    (a.finish!=null&&b.finish!=null?a.finishTick-b.finishTick:0)
+}
 export function order(a,b){
-  return Number(!!a.dnf)-Number(!!b.dnf)||(a.finish??Infinity)-(b.finish??Infinity)||b.s-a.s
+  return finishOrder(a,b)||b.s-a.s
 }
 // $80:9543 compares engine revs before each alternate-frame update.
 // Releasing the throttle loses twice as much as holding it gains.
@@ -1139,9 +1315,10 @@ function finishStep(p,r){
   if(gp){p.inSlip=p.slide||0;p.inFinishPad=p.finishPad??p.pipePad}
   if(!age){
     p.finishTick=r.tick
-    p.boost=p.turbo=p.spark=p.charge=p.snesBoost=p.spin=p.bump=p.impact=p.air=0
+    cancelDrift(p)
+    p.boost=p.snesBoost=p.spin=p.bump=p.impact=p.air=0
     if(!gp)p.slide=p.lean=0
-    p.mushroom=p.snesReady=p.kartSpin=p.skidSpin=p.hopping=p.drift=p.pendingRecoil=false
+    p.mushroom=p.snesReady=p.kartSpin=p.skidSpin=p.hopping=p.pendingRecoil=false
     delete p.crush
     p.warning=null;p.wrong=false
   }
@@ -1215,7 +1392,12 @@ function rememberMotion(p){
   }
   p.inDir=p.dir;p.inFace=p.faceOffset;p.inX=p.dx||0;p.inY=p.dy||0;p.inRack=p.rack||0
   p.inForce=p.force;p.inSpeed=p.v;p.inHeading=p.heading
-  p.inSkid=p.skid;p.inLean=p.lean||0;p.inRecoil=p.pipeSpin||p.impact>1&&p.wallSpin
+  // A renewed contact during a coinless spin precedes the new steering input.
+  p.inCoinSpin=p.coinSpin;p.inSteer=p.lastSteer
+  p.inSkid=p.skid;p.inSlide=p.slide||0;p.inLean=p.lean||0
+  // A renewed hit cancels this tick's engine update. Carry the held
+  // impulse through the second lock until the first truly free step.
+  p.inRecoil=p.holdRecoil||p.pipeSpin||p.impact>1&&p.wallSpin
   p.inShellWait=p.shellWait;p.inBananaWait=p.bananaWait
   p.inLift=p.rampZ||p.hopZ||0
   if(p.shellSpin)p.inShellRate=p.shellRate
@@ -1275,7 +1457,7 @@ function decideMatch(r){
     winner.finish=winner.last=Math.max(0,winner.finish-10)
     const last=winner.splits.length-1
     winner.splits[last]=Math.max(0,winner.splits[last]-10)
-    winner.best=Math.min(...winner.splits)
+    if(winner.timedLaps==null)winner.best=Math.min(...winner.splits)
   }
   for(const p of r.players){
     p.rank=p===winner?1:2
@@ -1331,7 +1513,10 @@ function coastMatch(p,r){
   }
   if(p.finish==null)advanceLap(r,p,y,p.s)
   if(p.lostCoin){
-    if(p.finish==null){p.coins=Math.max(0,p.coins-1);p.coinLoss=48}
+    if(p.finish==null){
+      p.coins=Math.max(0,p.coins-1);p.coinLoss=48
+      if(p.hudPort===1)p.hudCoins=p.coins
+    }
     p.lostCoin=false
   }
   collect(r,p,true)
@@ -1378,21 +1563,25 @@ export function advanceLap(r,p,previousY,previousS){
   const stamp=raceTime(tick)
   const split=(Math.floor(stamp/10)-Math.floor(p.last/10))*10
   p.splits.push(split)
-  p.best=p.lap?Math.min(p.best,split):split
+  // Preserve the console's raw split totals. A frozen clock only measures
+  // part of the crossing lap and none of the laps that follow.
+  if(stamp>=clockLimit)p.timedLaps??=p.lap
+  else p.best=p.lap?Math.min(p.best,split):split
   p.last=stamp
   if(++p.lap===r.settings.laps){
     p.finish=stamp
+    p.finishTick=tick
     // The LAN grace period starts with the first human finisher.
     // A faster GP rival must not cut off the last human's fifth lap.
     if(r.settings.mode!=='cup'||p.bot==null||!r.players.some(q=>q.bot==null&&!q.dnf))
-      r.end=Math.min(r.end,tick+1200)
+      r.end=Math.min(r.end??Infinity,tick+1200)
   }
 }
 
 // $84:EF00 holds an enlarged digit for eleven fields on a rank
 // change. The two window tables are submitted one field before display.
 // Keep the clocks on the host so a late spectator sees the same phase.
-function rankWindow(p,laps,cup){
+function rankWindow(p,laps,cup,duel){
   if(!p.rank||p.dnf)return
   p.hudCoins=p.coins
   const age=p.gpAge??p.duelAge
@@ -1406,6 +1595,12 @@ function rankWindow(p,laps,cup){
     p.rankHold=11
   }
   p.windowLarge=age!=null||!!p.rankHold
+  // Match Race exposes an overtake in the next field, one field before
+  // the buffered GP window. A finish without a pass keeps its own delay.
+  if(duel&&(age==null||age===0&&p.rankHold)){
+    p.hudRank=p.rank
+    p.rankLarge=!!p.rankHold
+  }
   if(p.rankHold)p.rankHold--
   // $84:F017..F146. The last lap starts the two-step colour ramps.
   const ink=p.windowInk??0x0e0e0e
@@ -1420,6 +1615,39 @@ function rankWindow(p,laps,cup){
   }else p.windowInk=0x0e0e0e
 }
 
+function battleOrder(a,b){
+  return Number(!!a.dnf)-Number(!!b.dnf)||(a.balloons==null?b.hits-a.hits:
+    b.balloons-a.balloons||(b.finishTick??0)-(a.finishTick??0))
+}
+// $81:BE77 clears a balloon on the field after contact. Apply all
+// pending hits before checking for a winner, including simultaneous KOs.
+function advanceBalloons(r){
+  let alive=0
+  for(const p of r.players){
+    if(p.dnf||!p.balloons)continue
+    if(p.popPending){
+      p.popPending=false
+      if(!--p.balloons){
+        p.finishTick=r.tick
+        p.finish=raceTime(r.tick)
+        p.star=p.rocket=p.item=p.ghost=0
+        continue
+      }
+    }
+    alive++
+  }
+  if(alive>1)return false
+  // The final loss is registered after the pending displacement.
+  if(r.players.some(p=>p.finishTick===r.tick&&!p.dnf)){
+    for(const p of r.players)if(!p.dnf&&(p.balloons||p.finishTick===r.tick)){
+      p.x+=(p.dx||0)*unit
+      p.y+=(p.dy||0)*unit
+    }
+  }
+  for(const p of r.players)p.rank=p.dnf?null:1+r.players.filter(q=>battleOrder(q,p)<0).length
+  r.done=true
+  return true
+}
 export function step(r,inputs){
   if(r.done)return
   if(++r.tick<0){
@@ -1436,8 +1664,9 @@ export function step(r,inputs){
     r.matchClock=337
     r.blockPhase=337&7
   }
+  if(r.road.arena&&r.settings.balloons&&advanceBalloons(r))return
   if(!r.road.arena&&r.settings.mode!=='trial')
-    for(const p of r.players)rankWindow(p,r.settings.laps,r.settings.mode==='cup')
+    for(const p of r.players)rankWindow(p,r.settings.laps,r.settings.mode==='cup',r.duel)
   if(r.tick>0)r.road.advanceBlocks?.(r.blockPhase+r.tick-1)
   if(r.players[0]?.duelAge!=null){
     r.panelPhase^=1
@@ -1459,7 +1688,8 @@ export function step(r,inputs){
     r.moles.seed=r.itemRandom.seed
     advanceMoles(r.moles)
     r.itemRandom.seed=r.moles.seed
-  }else if(!r.castle&&(!r.fish?.shared||r.tick===0))draw(r.itemRandom)
+  }else if(r.tick===0&&r.fish?.greenSeed!=null)r.itemRandom.seed=r.fish.greenSeed
+  else if(!r.castle&&(!r.fish?.shared||r.tick===0))draw(r.itemRandom)
   r.panelPhase^=1
   r.coinPhase=(r.coinPhase+1)%12
   for(const item of r.pickups){
@@ -1473,6 +1703,9 @@ export function step(r,inputs){
   // A new draw under a stationary kart comes after both pads. It
   // cannot be stolen in the field that freed the slot.
   const theft=r.duel&&r.settings.enabled===classicItems&&r.players.some(p=>p.item===22)
+  // Castle blocks and GP fish share the roulette random stream. Sample
+  // it after the current field's object draws, before kart contacts.
+  const latePanels=(r.castle||r.fish?.shared)&&!theft&&r.settings.enabled===classicItems?[]:null
   const lightning=r.players.some(p=>p.item===21)
   const padOrder=(theft||lightning&&r.duel)?[r.players[1],r.players[0]]:r.players
   // Resolve global item commands before the first movement update.
@@ -1539,20 +1772,9 @@ export function step(r,inputs){
       r.end=r.tick+390
       return
     }
-    // $80:D840 and $85:E4AF. A second contact can rebound the kart
-    // while the first lost coin is still displayed for 48 ticks.
-    advanceCoinPose(p)
-    if(p.shellLoss&&p.coins){
-      p.scatterCount=Math.min(4,p.coins)
-      p.scatterAge=0;p.scatterLeft=r.panelPhase;p.scatterStart=r.coinPhase
-    }
-    if(p.lostCoin){
-      p.coins=Math.max(0,p.coins-1)
-      p.lostCoin=false;p.coinLoss=48
-      p.coinLeft=r.panelPhase;p.coinStart=r.coinPhase
-    }
+    beginCoinStep(p,r.panelPhase,r.coinPhase)
     // Pickup sampling precedes the vertical landing update.
-    p.rampIn=!!(p.rampZ||p.lowRamp)
+    p.rampIn=!!(p.rampZ||p.lowRamp||p.hopping&&p.hopZ>0)
     rememberMotion(p)
     if((r.road.pipes||r.rivals)&&!p.bump){
       const turn=(p.mirror?-1:1)*(Number(!!(p.held&RIGHT))-Number(!!(p.held&LEFT)))
@@ -1562,6 +1784,7 @@ export function step(r,inputs){
     }
     const priorLock=p.contactLock
     if(!early)interact(r,p,keys,false)
+    if(p.rocket===1)p.rocketChanged=r.tick
     p.lastBoost=!!p.mushroom&&p.boost===1
     // $10C4 stays latched through the recoil lock. A second hit can
     // arrive on the final locked tick, after the physical pad changed.
@@ -1578,7 +1801,10 @@ export function step(r,inputs){
     }
     // The original GP rivals do not roll a player's item panel.
     // Custom pools keep their LAN roulette even during zone steering.
-    if(!theft&&!(r.rivals&&p.bot!=null&&p.driver<8))collect(r,p)
+    if(!theft&&!(r.rivals&&p.bot!=null&&p.driver<8)){
+      if(latePanels)latePanels.push(p)
+      else collect(r,p)
+    }
     if(p.breakIndex!=null){
       r.road.hitBlock(p.breakIndex)
       p.breakIndex=null
@@ -1606,11 +1832,18 @@ export function step(r,inputs){
       if(b.phase===4)b.timer=Math.min(20,b.timer)
     }
     advanceBlocks(r.castle,started,r.itemRandom,r.views?.[0]?.blockOrder)
+    if(latePanels)for(const p of latePanels)collect(r,p)
   }
   if(theft)for(const p of r.players)if(active(p)&&p.online)collect(r,p)
   const decided=r.duel&&!r.players.some(p=>p.dnf)&&r.players.some(p=>p.finish!=null)
   if(decided)finishContact(r)
-  else contacts(r)
+  else contacts(r,r.fish?latePanels:null)
+  const pending=r.queue?.pendingJob
+  if(pending&&r.players.some(q=>q.cpuJump===454&&q.rampZ===1)){
+    r.players[pending.id].cpuTarget=pending.target
+    r.queue.mask&=~(1<<pending.id)
+    r.queue.style=false
+  }
   for(const p of r.players)if(p.gpAge!=null&&p.contactLock===8){
     // After crossing, a collision still exchanges displacement but
     // stalls the automatic steering and the scalar engine update.
@@ -1638,7 +1871,7 @@ export function step(r,inputs){
   updateItemHud(r)
   let rank=0
   const gp=r.settings.mode==='cup'&&r.players.length===8&&r.road.art?.navigation&&r.road.updateZone
-  const compare=r.road.arena?(a,b)=>Number(!!a.dnf)-Number(!!b.dnf)||b.hits-a.hits:gp||r.duel?cupOrder(r):order
+  const compare=r.road.arena?battleOrder:gp||r.duel?cupOrder(r):order
   const sorted=r.players.slice().sort(compare)
   sorted.forEach((p,i)=>{
     if(gp||r.duel||!i||compare(p,sorted[i-1]))rank=i+1
@@ -1675,7 +1908,7 @@ export function step(r,inputs){
     r.confirmRankOut=false
     // The first frozen display field repeats the previous race step.
     r.done=out.retired===true||decision.freezeAt!=null&&out.gpAge>=decision.freezeAt-1
-  }else r.done=r.tick>=r.end||!sorted.some(p=>active(p)||coasting(p))
+  }else r.done=(r.end!=null&&r.tick>=r.end)||!sorted.some(p=>active(p)||coasting(p))
 }
 export function results(players){
   const humans=players.filter(p=>p.bot==null)

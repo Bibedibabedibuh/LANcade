@@ -1,18 +1,19 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {partyClients} from './party-clients.mjs'
 import ready from './ready-players.cjs'
 import {installPacks} from '../app/games/kart95/packs.mjs'
 import {createGame} from '../app/games/kart95/index.mjs'
 import {botKeys} from '../app/games/kart95/race.mjs'
-import {GAS,DRIFT,FIRE,BACK,course} from '../app/public/kart95/track.js'
+import {GAS,BRAKE,DRIFT,FIRE,BACK,LEFT,RIGHT,course,tracks} from '../app/public/kart95/track.js'
 
 installPacks(process.env.LANCADE_KART95_PACKS||'app/kart95-packs',new Map())
 
-function room(t,track,mirror=false,laps=1){
+function room(t,track,mirror=false,laps=1,cc=1,trial=false){
   t.mock.timers.enable({apis:['setInterval','setTimeout']})
-  const users=Array.from({length:12},(_,i)=>({id:'p'+i,name:'Player '+i}))
+  const users=Array.from({length:trial?1:12},(_,i)=>({id:'p'+i,name:'Player '+i}))
   const sockets=[],reports=[]
   let now=0,state,raw,seq=0
   const game=createGame({host:users[0],clock:()=>now,onResult:r=>reports.push(r),broadcastView:data=>{
@@ -22,19 +23,29 @@ function room(t,track,mirror=false,laps=1){
     state=incoming
   }})
   t.after(()=>game.close())
-  function join(i){
+  function join(i,welcomeBacklog=0){
     const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,
-      send(data){this.latest=data},close(){this.readyState=3;this.emit('close')}})
+      send(data){
+        if(data.startsWith('{"type":"welcome"'))this.bufferedAmount=welcomeBacklog
+        this.latest=data
+      },close(){this.readyState=3;this.emit('close')}})
     sockets[i]=ws
     game.connect(ws,users[i])
+    if(welcomeBacklog){
+      assert.equal(ws.bufferedAmount,welcomeBacklog)
+      assert.ok(ws.latest===raw,'reconnect must queue the current spectator snapshot behind welcome')
+      ws.bufferedAmount=0
+    }
   }
   users.forEach((_,i)=>join(i))
   const send=(i,msg)=>sockets[i].emit('message',JSON.stringify(msg))
+  if(trial)send(0,{type:'option',key:'mode',value:'trial'})
   send(0,{type:'option',key:'track',value:track})
-  for(const [key,value] of Object.entries({laps,mirror,enabled:1<<18}))send(0,{type:'option',key,value})
+  for(const [key,value] of Object.entries({laps,mirror,cc,enabled:1<<18}))send(0,{type:'option',key,value})
   send(0,{type:'start'})
-  assert.equal(state.players.length,12)
+  assert.equal(state.players.length,users.length)
   assert.equal(state.settings.track,track)
+  assert.equal(state.settings.cc,cc)
   assert.equal(state.settings.enabled,1<<18)
   const start=state.tick
   function input(i,keys,n=++seq,round=1){send(i,{type:'input',round,seq:n,keys})}
@@ -50,8 +61,100 @@ function room(t,track,mirror=false,laps=1){
     for(const ws of sockets)if(ws.readyState===1&&!ws.bufferedAmount)assert.ok(ws.latest===raw)
     return state.players[0]
   }
-  return {advance,same,join,sockets,input,reports,start,get state(){return state}}
+  function idleSeconds(seconds){
+    now+=0.125 // Keep the mock clock inside the tick despite floating point drift.
+    for(let i=0;i<seconds;i++){
+      now+=1000
+      t.mock.timers.tick(17)
+    }
+  }
+  function recordStandings(){
+    for(const p of state.players){
+      let total=0
+      const full=p.splits.filter(ms=>(total+=ms)<599990)
+      assert.equal(p.timedLaps??p.lap,full.length)
+      assert.equal(p.best,full.length?Math.min(...full):0)
+    }
+    const {round,awards}=state.report
+    send(0,{type:'skipReport',round})
+    if(awards.length)send(0,{type:'finishReport',round,step:0})
+    same()
+    assert.equal(state.report.step,awards.length?awards.length+1:0)
+    writeFileSync('out/kart95-snes/standings-'+track+'-'+Number(mirror)+'.json',raw)
+  }
+  return {advance,idleSeconds,same,join,sockets,input,reports,start,recordStandings,get state(){return state}}
 }
+
+if(process.env.KART_CLOCK_LIMIT==='1')for(const track of [0,24])for(const mirror of [false,true])test('Late trial result, course '+track+' mirror '+mirror,t=>{
+  const pack=track?'horizons':'classic'
+  const ref=JSON.parse(readFileSync('out/kart95-snes/clock-limit-'+pack+'.json'))
+  const r=room(t,track,mirror,5,1,true)
+  const buttons={B:GAS,Y:BRAKE,L:mirror?RIGHT:LEFT,R:mirror?LEFT:RIGHT,r:DRIFT}
+  assert.equal(r.state.settings.mode,'trial')
+  assert.equal(r.state.end,null)
+  const seconds=Math.floor((ref.wait-r.start-1)/60)
+  r.idleSeconds(seconds)
+  r.advance(ref.wait-r.start-1-seconds*60,0)
+  r.join(0,70000)
+  assert.equal(r.state.tick,ref.wait-1)
+  for(const keys of ref.keys)r.advance(1,[...keys].reduce((n,k)=>n|buttons[k],0))
+  r.advance(390,0)
+  const p=r.same()
+  assert.equal(r.state.phase,'finished')
+  assert.equal(p.finishTick,ref.laps.at(-1)[0])
+  assert.equal(p.finish*10,ref.finish)
+  assert.equal(p.rank,1)
+  assert.deepEqual(p.splits,[599990,0,0,0,0])
+  assert.deepEqual(r.reports,[])
+  r.recordStandings()
+})
+
+if(process.env.KART_CLOCK_LIMIT==='1')for(const track of [3,29,31])for(const mirror of [false,true])test('Late 12-player results, course '+track+' mirror '+mirror,t=>{
+  t.mock.method(Math,'random',()=>0.375)
+  const r=room(t,track,mirror,5),road=course(track,mirror,'race')
+  r.idleSeconds(475)
+  const ids=r.state.players.map(p=>p.id),arrivals=new Map()
+  const steer=(s,command)=>{
+    const race={tick:s.tick,settings:s.settings,road}
+    for(const [i,p] of s.players.entries()){
+      if(p.finish==null){
+        const distance=p.s%road.length
+        let keys=botKeys({...p,bot:1},race)
+        // Straighten before the turbo panels and take the long jump at full throttle.
+        if(track===31&&distance>1150&&distance<1290&&p.v>9)keys=(keys&~GAS)|BRAKE
+        if(track===31&&distance>1290&&distance<1500)keys=(keys&~BRAKE)|GAS
+        command(i,keys)
+      }
+    }
+  }
+  while(r.state.phase==='running'&&r.state.tick<54000){
+    const previous=r.state.tick
+    r.advance(3,steer)
+    r.same()
+    for(const p of r.state.players){
+      if(p.finish==null)continue
+      assert.equal(p.finish,599999.9)
+      assert.equal(p.lap,5)
+      if(!arrivals.has(p.id)){
+        assert.ok(p.finishTick>previous&&p.finishTick<=r.state.tick)
+        arrivals.set(p.id,p.finishTick)
+        if(arrivals.size===1)r.join(ids.indexOf(p.id),70000)
+      }
+      assert.equal(p.finishTick,arrivals.get(p.id))
+      assert.equal(p.rank,1+r.state.players.filter(q=>q.finishTick<p.finishTick||
+        q.finishTick===p.finishTick&&q.s>p.s).length)
+    }
+  }
+  assert.equal(r.state.phase,'finished')
+  t.diagnostic(JSON.stringify([...arrivals]))
+  assert.ok(new Set(arrivals.values()).size>=2)
+  assert.equal(r.state.end,Math.min(...arrivals.values())+1200)
+  assert.equal(r.state.tick,arrivals.size===12?Math.max(...arrivals.values()):r.state.end)
+  const order=r.state.players.slice().sort((a,b)=>(a.finishTick??Infinity)-(b.finishTick??Infinity)||b.s-a.s)
+  assert.deepEqual(order.map(p=>p.rank),Array.from({length:12},(_,i)=>i+1))
+  assert.deepEqual(r.reports,[{participants:ids,dnfIds:[],places:order.map(p=>[p.id])}])
+  r.recordStandings()
+})
 
 for(const track of [0,24])test('Countdown releases never become fresh jumps at green '+track,t=>{
   const r=room(t,track)
@@ -183,7 +286,7 @@ for(const track of [2,26])test('12 seats, reconnect during jump and rescue, cour
     r.advance(6)
     const offline=r.same()
     assert.ok(offline[key])
-    r.join(0)
+    r.join(0,70000)
     const back=r.same()
     assert.equal(back.online,true)
     assert.deepEqual(back,{...offline,online:true})
@@ -203,8 +306,67 @@ for(const track of [2,26])test('12 seats, reconnect during jump and rescue, cour
   assert.equal(r.reports.length,0)
 })
 
-for(const track of [0,24])for(const mirror of [false,true])test('12 drivers racing on network inputs, course '+track+' mirror '+mirror,t=>{
-  const laps=mirror?3:1,r=room(t,track,mirror,laps),road=course(track,mirror,'race')
+// Optional full-course control. Record the normal drive once, then replay
+// the same button edges with reversed steering, without consulting the AI.
+if(process.env.KART_GRID_SWEEP==='1')for(const base of [0,24])for(let track=base;track<base+20;track++){
+  test('12-seat mirror replay '+tracks[track].key+' '+tracks[track].name,async t=>{
+    const tape=[],runs=[]
+    for(const mirror of [false,true])await t.test(mirror?'mirror':'normal',ctx=>{
+      ctx.mock.method(Math,'random',()=>0.375)
+      const r=room(ctx,track,mirror),road=course(track,mirror,'race')
+      r.advance(-r.start,0)
+      const locked=new Map()
+      let n=0
+      while(r.state.phase==='running'&&n<6000){
+        const s=r.state,race={tick:s.tick,settings:s.settings,road}
+        if(!mirror)tape.push(s.players.map(p=>p.finish==null?botKeys({...p,bot:1},race)|(p.item?FIRE:0):0))
+        assert.ok(tape[n],'mirror race ran beyond the recorded inputs')
+        const keys=tape[n++].map(k=>mirror?(k&~(LEFT|RIGHT))|(k&LEFT?RIGHT:0)|(k&RIGHT?LEFT:0):k)
+        r.advance(3,(_,command)=>keys.forEach((k,i)=>command(i,k)))
+        r.same()
+        for(const p of r.state.players){
+          const result=[p.finish,p.rank,p.splits,p.best]
+          if(locked.has(p.id))assert.deepEqual(result,locked.get(p.id))
+          if(p.finish==null)continue
+          assert.equal(p.lap,1)
+          assert.deepEqual(p.splits,[Math.floor(p.finish/10)*10])
+          assert.equal(p.best,p.splits[0])
+          locked.set(p.id,result)
+        }
+      }
+      assert.equal(r.state.phase,'finished')
+      assert.ok(locked.size>0)
+      const crossings=Array.from(locked.values(),row=>Math.round(row[0]/16.6))
+      const deadline=Math.min(...crossings)+1200
+      assert.equal(r.state.end,deadline)
+      assert.equal(r.state.tick,locked.size===12?Math.max(...crossings):deadline)
+      const places=Array.from({length:12},()=>[])
+      for(const p of r.state.players){
+        const ahead=r.state.players.filter(q=>(q.finish??Infinity)<(p.finish??Infinity)||
+          (q.finish===p.finish&&q.s>p.s))
+        assert.equal(p.rank,1+ahead.length)
+        places[ahead.length].push(p.id)
+      }
+      assert.deepEqual(r.reports,[{participants:r.state.players.map(p=>p.id),places,dnfIds:[]}])
+      runs.push({tick:r.state.tick,results:r.state.players.map(p=>[p.id,p.rank,p.finish])})
+    })
+    assert.equal(runs.length,2)
+    assert.deepEqual(runs[1],runs[0])
+    t.diagnostic('finishers '+runs[0].results.filter(row=>row[2]!=null).length)
+  })
+}
+
+for(const [track,mirror,cc,late,photo] of [
+  [0,false,1],[0,true,1],[24,false,1,2],[24,true,1],
+  [11,false,1,8,[10,4,3,25962.4]],
+  ...[false,true].flatMap(flip=>[
+    [26,flip,0,null,[0,4,8,25879.4]],
+    [24,flip,2,null,[4,7,5,24949.8]],
+    [26,flip,3,null,[5,6,6,21281.2,21297.8]],
+    [40,flip,2,null,[11,0,8,37333.4,37350]],
+  ])
+])test('12 drivers racing on network inputs, course '+track+' mirror '+mirror+' class '+cc,t=>{
+  const laps=mirror&&!photo?3:1,r=room(t,track,mirror,laps,cc),road=course(track,mirror,'race')
   const finished=new Map()
   assert.equal(r.state.settings.mirror,mirror)
   assert.equal(r.state.settings.laps,laps)
@@ -220,7 +382,7 @@ for(const track of [0,24])for(const mirror of [false,true])test('12 drivers raci
     })
   }
   r.advance(-r.start,0)
-  let rejoined=false,star=false
+  let rejoined=false,star=false,photoChecked=false
   for(let n=0;n<5500&&r.state.phase==='running';n++){
     r.advance(3,steer)
     r.same()
@@ -228,7 +390,7 @@ for(const track of [0,24])for(const mirror of [false,true])test('12 drivers raci
     if(holder>=0&&!star){
       r.sockets[holder].close()
       const before=r.state.players[holder]
-      r.join(holder)
+      r.join(holder,65536)
       assert.deepEqual(r.state.players[holder],{...before,online:true})
       star=true
     }
@@ -242,27 +404,46 @@ for(const track of [0,24])for(const mirror of [false,true])test('12 drivers raci
         finished.set(p.id,[p.finish,p.rank,p.splits])
       }
     }
+    if(photo&&!photoChecked){
+      const [first,second,rank,stamp,nextStamp=stamp]=photo
+      const a=r.state.players[first],b=r.state.players[second]
+      if(a.finish!=null&&b.finish!=null){
+        assert.equal(r.state.phase,'running')
+        assert.deepEqual([a.finish,b.finish],[stamp,nextStamp])
+        assert.deepEqual([a.rank,b.rank],[rank,rank+1])
+        if(stamp===nextStamp)assert.ok(a.s>b.s)
+        else assert.equal(Math.round((b.finish-a.finish)*10),166)
+        for(const i of [first,second]){
+          r.sockets[i].close()
+          const before=r.state.players[i]
+          r.join(i,70000)
+          r.same()
+          assert.deepEqual(r.state.players[i],{...before,online:true})
+        }
+        photoChecked=true
+      }
+    }
     const i=r.state.players.findIndex(p=>p.finish!=null)
     if(i>=0&&!rejoined){
       r.sockets[i].close()
       const before=r.state.players[i]
-      r.join(i)
+      r.join(i,70000)
       assert.deepEqual(r.state.players[i],{...before,online:true})
       rejoined=true
     }
   }
 
+  if(photo)assert.ok(photoChecked)
   assert.ok(star,'star pickup and activation')
   assert.ok(rejoined)
   assert.equal(r.state.phase,'finished')
   assert.equal(r.reports.length,1)
-  // One driver misses the 20 second grace period in the Alpine Pass sprint.
-  const timeout=track===24&&!mirror
-  assert.equal(finished.size,timeout?11:12)
-  if(timeout){
+  // The late seat, if present, misses the 20 second grace period.
+  assert.equal(finished.size,late!=null?11:12)
+  if(late!=null){
     assert.equal(r.state.tick,r.state.end)
-    assert.equal(r.state.players[2].finish,null)
-    assert.equal(r.state.players[2].rank,12)
+    assert.equal(r.state.players[late].finish,null)
+    assert.equal(r.state.players[late].rank,12)
     assert.equal(r.state.end,Math.round(Math.min(...Array.from(finished.values(),row=>row[0]))/16.6)+1200)
   }
   const sorted=r.state.players.slice().sort((a,b)=>(a.finish??Infinity)-(b.finish??Infinity)||b.s-a.s)
@@ -359,4 +540,59 @@ for(const track of [2,26])test('Reconnect drops pending taps and throttle and ex
   r.input(0,DRIFT,0)
   r.advance(4,()=>{})
   assert.ok(r.same().hopping)
+})
+
+for(const track of [0,24])for(const mirror of [false,true])test('12 seats across the disconnect deadline, course '+track+' mirror '+mirror,t=>{
+  const r=room(t,track,mirror),road=course(track,mirror,'race')
+  const steer=(s,command)=>{
+    const race={tick:s.tick,settings:s.settings,road}
+    s.players.forEach((p,i)=>{
+      if(p.online&&!p.dnf&&p.finish==null)command(i,botKeys({...p,bot:1},race)|(p.item?FIRE:0))
+    })
+  }
+  r.advance(-r.start,0)
+  r.advance(170,steer)
+  const field=r.state.players.slice().sort((a,b)=>a.rank-b.rank)
+  const lost=field[0].id,returning=field[1].id
+  const seat=id=>r.state.players.findIndex(p=>p.id===id)
+  const kart=id=>r.state.players[seat(id)]
+  const ids=r.state.players.map(p=>p.id)
+  r.sockets[seat(lost)].close()
+  r.sockets[seat(returning)].close()
+  const frozen=kart(lost)
+  r.advance(882,steer) // mock timer advances 17 ms per tick, 14,994 ms elapsed
+  r.same()
+  assert.equal(kart(lost).online,false)
+  assert.ok(!kart(lost).dnf)
+  assert.deepEqual([kart(lost).x,kart(lost).y],[frozen.x,frozen.y])
+  // Request a full snapshot between periodic updates without advancing time.
+  r.join(seat(field[2].id))
+  const before=kart(returning)
+  r.join(seat(returning))
+  assert.deepEqual(kart(returning),{...before,online:true})
+  const revision=r.state.revision
+  t.mock.timers.tick(6)
+  assert.ok(r.state.revision>revision)
+  r.same()
+  assert.equal(kart(lost).dnf,true)
+  assert.equal(kart(lost).rank,null,'expired kart still holds a place on the first DNF snapshot')
+  const live=r.state.players.filter(p=>!p.dnf).sort((a,b)=>b.s-a.s)
+  for(const [i,p] of live.entries())assert.equal(p.rank,live.findIndex(q=>q.s===live[i].s)+1)
+  assert.ok(!kart(returning).dnf)
+  const retired=kart(lost)
+  r.join(seat(lost))
+  assert.deepEqual(kart(lost),retired)
+  r.input(seat(lost),GAS|DRIFT|FIRE)
+  for(let n=0;n<5500&&r.state.phase==='running';n++){
+    r.advance(3,steer)
+    r.same()
+    assert.ok(kart(lost).dnf&&!kart(lost).online)
+    assert.equal(kart(lost).rank,null)
+    assert.deepEqual([kart(lost).x,kart(lost).y],[frozen.x,frozen.y])
+  }
+  assert.equal(r.state.phase,'finished')
+  assert.ok(r.state.players.some(p=>p.finish!=null))
+  const order=r.state.players.filter(p=>p.id!==lost).sort((a,b)=>(a.finish??Infinity)-(b.finish??Infinity)||b.s-a.s)
+  assert.deepEqual(order.map(p=>p.rank),Array.from({length:11},(_,i)=>i+1))
+  assert.deepEqual(r.reports,[{participants:ids,dnfIds:[lost],places:[...order.map(p=>[p.id]),[]]}])
 })

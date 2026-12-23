@@ -62,7 +62,8 @@ async function run(){
       const {painter}=await import('/rohrkrepierer/paint.js')
       const canvas=document.createElement('canvas')
       canvas.width=1440;canvas.height=810
-      document.body.replaceChildren(canvas)
+      document.body.append(canvas)
+      canvas.style.cssText='position:fixed;inset:0;z-index:10000'
       window.drawTest=painter(canvas)
       const bg=new Image()
       bg.src='/rohrkrepierer/0.png'
@@ -83,10 +84,42 @@ async function run(){
     return
   }
   await snap('lobby')
-  if(mode==='reserve'){
+  if(mode==='finale'){
+    const {match,tick}=await import('../app/games/rohrkrepierer/engine.mjs')
+    const g=match([{id:'a',name:'Pilot'},{id:'b',name:'Blitz'},{id:'c',name:'Erna'}],{wind:2,tiebreak:1})
+    g.tick=g.end-9*60;g.dropAt=g.contestAt=Infinity
+    g.players[1].score=g.players[2].score=4
+    let publish
+    await host.routeWebSocket('**/socket/rohrkrepierer*',ws=>{
+      publish=()=>ws.send(JSON.stringify({type:'state',state:{...g,phase:'running',round:1,settings:{map:0,mode:0},hostId:'a'}}))
+      ws.onMessage(()=>{})
+      ws.send(JSON.stringify({type:'welcome',id:'a'}))
+      publish()
+    })
+    await host.click(open)
+    await h.locator('#play.urgent').waitFor()
+    assert.match(await h.locator('#phase').textContent(),/4 ★/)
+    g.tick=g.end-1
+    g.shots.push({x:1100,y:50,vx:60,vy:0,w:0,id:1,born:g.tick,owner:0,angle:50,power:60,origin:400})
+    tick(g);publish()
+    await h.locator('#phase').filter({hasText:'LAST SHOT!'}).waitFor()
+    await snap('last')
+    while(!g.sudden&&!g.done)tick(g)
+    assert.ok(g.sudden)
+    publish()
+    await h.locator('#phase').filter({hasText:'SUDDEN DEATH'}).waitFor()
+    await h.locator('#watch').waitFor()
+    assert.equal(await h.locator('#arsenal button:visible').count(),1)
+    assert.match(await h.locator('#life').textContent(),/40/)
+    await snap('sudden')
+    assert.deepEqual(errors,[])
+    console.log('OK · Endspurt, letzter Schuss, Sudden Death und automatisches Zuschauen')
+    return
+  }
+  if(mode==='reserve'||mode==='combat'){
     // Keep the new weapons on screen together, using the real engine and client.
-    const {match,tick,input}=await import('../app/games/rohrkrepierer/engine.mjs')
-    const {SHEEP,BANANA,SQUAD,NAPALM,surface,drops}=await import('../app/public/rohrkrepierer/rules.js')
+    const {match,tick,input,resolve}=await import('../app/games/rohrkrepierer/engine.mjs')
+    const {SHEEP,BANANA,SQUAD,NAPALM,surface,drops,BOUNCE,STRIKE,TELEPORT,lead}=await import('../app/public/rohrkrepierer/rules.js')
     const g=match([{id:'a',name:'Pilot'},{id:'b',name:'Blitz'}],{wind:0})
     g.tick=60;g.dropAt=Infinity
     g.columns=g.columns.map((_,i)=>[Math.round(420+30*Math.cos(i*.024))])
@@ -98,8 +131,18 @@ async function run(){
       g.shots.push({w,x,y:surface(g,x)-1,vx:10,vy:130,id:++g.serial,born:1,owner:0,origin:160,angle:52,power:60})
     }
     for(let i=0;i<64;i++)tick(g)
+    if(mode==='combat'){
+      Object.assign(g,{tick:g.contestAt-1,wind:5,events:[],shots:[],squads:[]})
+      Object.assign(me,{special:TELEPORT,reserve:[SHEEP,BOUNCE,STRIKE]})
+      enemy.x=985;enemy.y=surface(g,enemy.x)
+      g.bounty=1;enemy.score=6;enemy.streak[0]=2
+      tick(g)
+      for(const [w,x] of [[5,302],[SQUAD,750]])g.packs.push({id:++g.serial,x,y:241,air:true,end:g.end,w})
+      g.packs[0].y=330
+    }
+    let publish
     await host.routeWebSocket('**/socket/rohrkrepierer*',ws=>{
-      const publish=()=>ws.send(JSON.stringify({type:'state',state:{...g,phase:'running',round:1,settings:{map:0},hostId:me.id}}))
+      publish=()=>ws.send(JSON.stringify({type:'state',state:{...g,wanted:lead(g.players,g.bounty).wanted,phase:'running',round:1,settings:{map:0},hostId:me.id}}))
       ws.onMessage(raw=>{
         const m=JSON.parse(raw)
         if(m.type==='input'){input(g,me,m);publish()}
@@ -109,6 +152,54 @@ async function run(){
     })
     await host.click(open)
     const item=w=>h.locator('#reserve button[data-id="'+w+'"]')
+    if(mode==='combat'){
+      await h.locator('#incoming').waitFor()
+      assert.match(await h.locator('#wanted').textContent(),/Blitz.*\+2/)
+      assert.equal(await h.locator('#energy').count(),0)
+      await item(STRIKE).click()
+      await host.keyboard.press('KeyR')
+      await until(()=>me.approach===-1)
+      await item(BOUNCE).click()
+      await h.locator('#mode').click()
+      await until(()=>me.timer===4)
+      await host.mouse.click(615,320,{button:'middle'})
+      await sleep(250)
+      enemy.dir=1;enemy.vx=21
+      resolve(g,[{id:++g.serial,owner:0,target:1,w:0,x:enemy.x,y:enemy.y-12,origin:me.x,angle:52,power:68}])
+      publish()
+      await h.locator('#awards').waitFor()
+      assert.match(await h.locator('#awards').textContent(),/MOVING TARGET!.*LONG SHOT!.*DIRECT HIT!/)
+      await sleep(250)
+      await snap('hit')
+      await item(SHEEP).click()
+      await host.keyboard.press('KeyJ')
+      await until(()=>me.shots===1)
+      await h.locator('#mode').filter({hasText:'Schaf'}).waitFor()
+      await host.keyboard.press('KeyJ')
+      await until(()=>g.shots.some(s=>s.trigger))
+      assert.equal(me.since,null)
+      assert.equal(me.shots,1)
+      await h.locator('#reload').waitFor()
+      await h.locator('#options').click()
+      await h.locator('#mobile').check()
+      await h.locator('#reduced').check()
+      await h.locator('#prefs form button').click()
+      await host.setViewportSize({width:390,height:844})
+      await snap('mobile')
+      await host.setViewportSize({width:1536,height:926})
+      g.tick+=120;g.events=[];g.shots=[];g.packs=[]
+      resolve(g,[{id:++g.serial,owner:0,target:1,w:7,x:enemy.x,y:enemy.y-12,origin:me.x,angle:52,power:68}])
+      publish()
+      await h.locator('#rivalry').filter({hasText:'REVENGE'}).waitFor()
+      assert.equal(me.score,5)
+      await h.locator('#wanted').waitFor({state:'hidden'})
+      await snap('revenge')
+      g.tick+=91;publish()
+      await h.locator('#rivalry').filter({hasText:'KINGSLAYER  +2'}).waitFor()
+      assert.deepEqual(errors,[])
+      console.log('OK · Trefferkombination, Nachladen, Wind, drei Paketstufen, Anflug, Zünder und Fernzündung')
+      return
+    }
     await item(BANANA).click()
     await until(()=>me.weapon===BANANA)
     assert.equal(await item(BANANA).locator('b').textContent(),'×2')
@@ -173,8 +264,22 @@ async function run(){
     await host.keyboard.press('Escape')
     await host.locator('#keySettings').waitFor({state:'hidden'})
   }
+  await host.click('#roomOptions[aria-pressed=false]')
   await h.locator('#duration').selectOption('120')
-  if(mode==='duel')await h.locator('#map').selectOption('1')
+  await until(()=>state?.settings.duration===120)
+  const variant={lives:1,team:2,roulette:3,full:2}[mode]??0
+  await h.locator('#variant').selectOption(String(variant))
+  await until(()=>state?.settings.mode===variant)
+  if(variant===2){
+    await h.locator('#teams').selectOption('3')
+    await until(()=>state.settings.teams===3)
+  }
+  if(mode==='duel'){
+    await h.locator('#map').selectOption('1')
+    await until(()=>state?.settings.map===1)
+    await h.locator('#bounty').selectOption('1')
+    await until(()=>state?.settings.bounty===1)
+  }
   if(mode==='session')await h.locator('#map').selectOption('2')
   if(!guest)await h.locator('#add').click()
   if(!['duel','session','loot'].includes(mode)){
@@ -186,12 +291,16 @@ async function run(){
     await h.locator('#fill').click()
     await until(()=>state?.players.length===12)
   }
+  await host.click('#roomOptions[aria-pressed=true]')
   await snap('setup')
   await readyAll(browser)
   await h.locator('#start:enabled').click()
   await until(()=>state?.phase==='running')
   assert.equal(state.players.length,['duel','session','loot'].includes(mode)?2:12)
   await until(()=>state.tick>=1)
+  if(variant===2)assert.equal(new Set(state.players.map(p=>p.team)).size,3)
+  if(variant===1)assert.ok(state.players.every(p=>p.lives===3))
+  if(variant===3)assert.ok(state.players.every(p=>p.weapon===state.roulette))
   if(mode==='duel'){
     const field=h.locator('#field')
     const view=()=>field.evaluate(canvas=>{
@@ -224,7 +333,7 @@ async function run(){
     await until(()=>state.packs.length>0)
     let held
     const limit=Date.now()+45000
-    while(state.players[0].special==null&&Date.now()<limit){
+    while(!state.players[0].reserve.length&&Date.now()<limit){
       const p=state.players[0]
       const target=state.packs.slice().sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0]
       const dx=target?target.x-p.x:0
@@ -237,17 +346,20 @@ async function run(){
       await sleep(120)
     }
     if(held)await host.keyboard.up(held)
-    const w=state.players[0].special
+    const w=state.players[0].reserve[0]
     const {drops,inventory}=await import('../app/public/rohrkrepierer/rules.js')
     const stock=inventory(state.players[0])
     assert.ok(drops.includes(w))
+    await host.keyboard.press('Digit5')
+    await until(()=>state.players[0].weapon===stock[0])
     await host.keyboard.press('Digit5')
     await until(()=>state.players[0].weapon===w)
     await snap('weapon')
     await host.keyboard.press('KeyJ')
     await until(()=>state.players[0].shots===1)
-    assert.deepEqual(inventory(state.players[0]),stock.slice(1))
-    assert.equal(state.players[0].weapon,stock.slice(1).includes(w)?w:0)
+    stock.splice(1,1)
+    assert.deepEqual(inventory(state.players[0]),stock)
+    assert.equal(state.players[0].weapon,stock.includes(w)?w:0)
     assert.deepEqual(errors,[])
     console.log('OK · Zusatzwaffe eingesammelt und über Platz 5 abgefeuert',w)
     return
@@ -318,16 +430,23 @@ async function run(){
     await snap('watch',viewer)
   }
   if(['session','full'].includes(mode)){
-    await until(()=>state.phase==='finished',135000)
+    await until(()=>state.tick>=state.end-9*60,125000)
+    await snap('finale')
+    await until(()=>state.phase==='finished',55000)
     await snap('places')
     if(mode==='full')await h.locator('#skipReport').click()
     await h.locator('#details').click({timeout:30000})
     await snap('stats')
     await h.locator('#statistics button').click()
+    assert.ok(state.report.awards.length<=5&&state.report.awards.every(a=>a.honor&&a.points===0))
     if(state.report.awards.length){
       for(let i=0;i<=state.report.awards.length;i++){
         await h.locator('#nextAward:enabled').click()
         await until(()=>state.report.step>i)
+        if(i===0){
+          await h.locator('.lc-hero small').filter({hasText:state.report.awards[0].name}).waitFor()
+          await snap('honor')
+        }
       }
     }
     await sleep(600)

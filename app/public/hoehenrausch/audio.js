@@ -20,7 +20,8 @@ export function musicBox(){
     osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+length+.01)
   }
   function cue(id){
-    const phrase={draft:[494,740,988],gem:[880,1320],pickup:[659,988,1318],warn:[392,294]}[id]
+    const phrase={draft:[494,740,988],gem:[880,1320],pickup:[659,988,1318],warn:[392,294],
+      crown:[523,784,1047],flow:[440,554,659,880,1108],rare:[659,988,1318,1568]}[id]
     if(phrase&&ac&&enabled){
       next=ac.currentTime+.38+.07*phrase.length
       phrase.forEach((f,j)=>{note(f,j*.07,.54,.29);note(f*2.01,j*.07,.21,.066)})
@@ -31,12 +32,14 @@ export function musicBox(){
     tones[id]?.forEach((f,j)=>note(f,j*.085,id==='hop'?.1:.29,.21,id==='crack'?'sawtooth':'triangle'))
   }
   const score=[12,19,21,24,16,19,9,16,19,24,28,21,5,12,17,19,24,26,7,14,19,23,26,19]
-  function play(last){
+  function play(last,flow){
     if(!ac||!enabled||!melody||ac.currentTime<next)return
     const n=score[i%score.length],f=220*2**(n/12)
     note(f,0,.62,.088);note(f*2.01,0,.25,.021)
     if(i%6===0)note(f/4,0,.97,.15,'triangle')
-    i++;next=ac.currentTime+(last?.161:.207)
+    if(flow>=15||last)note(f*1.5,.075,.22,.059,'triangle')
+    if(last&&i%2===0)note(98,0,.15,.23,'triangle')
+    i++;next=ac.currentTime+(last?.145:flow>=15?.176:.207)
   }
   return {unlock,play,cue,close:()=>ac?.close(),set(on,song){
     enabled=on;melody=song

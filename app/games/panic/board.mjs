@@ -1,4 +1,4 @@
-import {difficulties,attackDelay,cursorStep,stopBonus,MAX_STOP,riseMs,speedAt,STEP,GRACE,SWAP,hoverMs,popTiming,popAt,chainRows,comboBars,metalBars,WARNING_STEP,DROP_GAP} from '../../public/panic/rules.js'
+import {difficulties,attackDelay,cursorStep,stopBonus,MAX_STOP,riseMs,speedAt,STEP,GRACE,SWAP,hoverMs,popTiming,popAt,chainRows,comboBars,metalBars,WARNING_STEP,DROP_GAP,RISK_MS,RESCUE_MS,RESCUE_COOLDOWN} from '../../public/panic/rules.js'
 
 const W=6, H=12, N=W*H, JUNK=6, SHOCK=7, METAL=8
 export {STEP,GRACE}
@@ -138,7 +138,8 @@ export function activeSetup(board,step){
 function panelColor(n){return n===6?9:n}
 
 export class Board{
-  constructor(seed,mode,startLevel=1,gameLevel=1){
+  constructor(seed,mode,startLevel=1,gameLevel=1,handicap=0){
+    this.riseFactor=1+handicap/100
     this.gameLevel=gameLevel
     this.colors=difficulties[gameLevel].colors
     this.raising=false;this.heldMs=0;this.cursorSeq=0
@@ -151,12 +152,13 @@ export class Board{
     this.cells=Array(N).fill(0)
     this.x=2;this.y=9
     this.rise=0;this.danger=0;this.out=false;this.wait=0
+    this.riskRows=0;this.riskLeft=0;this.rescue=null;this.rescueCooldown=0
     this.score=0;this.chain=0;this.best=0;this.clears=0;this.level=this.startLevel
     this.incoming=[];this.boost=false
     this.motions=[];this.pending=null;this.freeze=0
     this.lines=new Set();this.clearing=new Map();this.tags=new Map()
     this.combo=0;this.serial=0;this.bonus=0;this.shock=false
-    this.stats={swaps:0,largest:0,chains:0,combos:0,saves:0,opened:0,shocks:0,
+    this.stats={swaps:0,directHits:0,metalCleared:0,largest:0,chains:0,combos:0,saves:0,opened:0,shocks:0,
       sent:0,received:0,stopTime:0,first:null}
     do{
       this.cells.fill(0)
@@ -239,7 +241,7 @@ export class Board{
   // Process after all boards have ticked and the target ring is up to date.
   // The growing chain is a preview only. Its final rectangle is emitted
   // by resolve() exactly once, even if the target changes during a chain.
-  sendTo(target){
+  sendTo(target,from){
     for(const a of this.charging)a.showIn=Math.max(0,a.showIn-STEP)
     for(const a of this.attacks){
       if(a.chain)this.charging.unshift({...a,showIn:0})
@@ -256,6 +258,9 @@ export class Board{
       return
     }
     for(const a of this.charging){
+      // Only a committed attack can fly or earn a knockout. A preview can
+      // still change targets, queued attacks keep their original sender.
+      if(from!==undefined){a.from=from;a.flight=a.delay}
       const previous=target.incoming.at(-1)
       if(previous)a.delay=Math.max(a.delay,previous.delay+DROP_GAP)
       target.incoming.push(a)
@@ -264,7 +269,7 @@ export class Board{
     this.charging.length=0
   }
   drop(){
-    const {w,h,type,start}=this.incoming[0]
+    const {w,h,type,start,from}=this.incoming[0]
     let rows=0
     while(rows<h&&!this.cells.slice(rows*W+start,rows*W+start+w).some(Boolean))rows++
     if(!rows)return false
@@ -281,7 +286,9 @@ export class Board{
       const i=y*W+start+x
       indices.push(i);this.cells[i]=type
     }
-    this.blocks.push({i:(rows-1)*W+start,w,h:rows,type})
+    const block={i:(rows-1)*W+start,w,h:rows,type}
+    if(from!==undefined)block.from=from
+    this.blocks.push(block)
     this.stats.received+=indices.length
     this.animate('drop',indices,Math.max(80,rows*40))
     return true
@@ -305,7 +312,6 @@ export class Board{
           if(triple.every(j=>visible[j]===visible[i]))for(const j of triple)support.add(j+W)
         }
       }
-      this.caught=null
     }
     const moved=fall(this.cells,this.blocks,locked,support)
     if(moved.length){
@@ -322,6 +328,8 @@ export class Board{
     const stable=this.cells.slice()
     for(const i of locked)stable[i]=0
     const hit=matches(stable)
+    if(this.caught?.some(i=>hit.has(i)))this.stats.directHits++
+    this.caught=null
     const parents=new Set()
     let link=null
     for(const [i,tag] of this.tags){
@@ -376,7 +384,16 @@ export class Board{
     this.best=Math.max(this.best,chain)
     this.combo=hit.size
     this.clears+=hit.size
-    this.score+=points(hit.size,chain)
+    const base=points(hit.size,chain)
+    let risk=0
+    if(this.riskRows){
+      // Only the first successful group spends the bank, never each chain link.
+      const height=this.cells.slice(0,4*W).findIndex(Boolean)
+      const percent=height<0?10:height<2*W?30:20
+      risk=10*this.riskRows+Math.round(base*percent/100)
+      this.riskRows=0;this.riskLeft=0
+    }
+    this.score+=base+risk
     this.serial++
     const order=[...hit].sort((a,b)=>a-b)
     const shocks=order.filter(i=>this.cells[i]===SHOCK).length
@@ -394,9 +411,9 @@ export class Board{
     this.freeze+=this.bonus
     this.stats.stopTime+=this.bonus
     if(this.bonus)this.wait=0
-    const {flash,beat,duration}=popTiming(order.length,this.gameLevel,grey.length)
+    const {flash,beat,duration}=popTiming(order.length,this.gameLevel,grey.length,chain)
     const pop=this.animate('pop',indices,duration)
-    Object.assign(pop,{flash,beat,chain,cleared:0,revealed:'',count:order.length,serial:this.serial,
+    Object.assign(pop,{flash,beat,chain,risk,cleared:0,revealed:'',count:order.length,serial:this.serial,
       shock:this.shock,bonus:this.bonus,colors:order.map(i=>this.cells[i]).join('')})
     this.clearing.set(pop,line)
     let sent=0
@@ -430,7 +447,10 @@ export class Board{
     const grey=indices.slice(count)
     this.stats.opened+=grey.length
     for(const b of this.blocks){
-      if(grey.includes(b.i)){b.i-=W;b.h--}
+      if(grey.includes(b.i)){
+        b.i-=W;b.h--
+        if(b.type===METAL&&!b.h)this.stats.metalCleared++
+      }
     }
     this.blocks=this.blocks.filter(b=>b.h>0)
     grey.forEach((i,n)=>{this.cells[i]=Number(pop.revealed[n])})
@@ -478,9 +498,12 @@ export class Board{
     }
     return true
   }
-  tick(elapsed){
+  tick(elapsed,duelMs=0){
     if(this.out)return 0
-    const speed=speedAt(this.startLevel,this.mode,elapsed)
+    if(this.riskLeft>0&&(this.riskLeft-=STEP)<=0)this.riskRows=0
+    if(this.rescueCooldown>0)this.rescueCooldown-=STEP
+    if(this.rescue&&(this.rescue.left-=STEP)<=0)this.rescue=null
+    const speed=speedAt(this.startLevel,this.mode,elapsed,duelMs)
     this.level=Math.floor(speed)
     if(this.raising){
       this.heldMs+=STEP
@@ -490,7 +513,11 @@ export class Board{
       if(this.freeze>0)this.freeze=Math.max(0,this.freeze-STEP)
       else this.wait+=STEP
     }
-    for(const attack of this.incoming)attack.delay-=STEP
+    for(const attack of this.incoming){
+      attack.delay-=STEP
+      // Re-spacing stalled drops must not launch an already arrived bar again.
+      if(attack.delay<=0)attack.flight=0
+    }
     if(this.motion){
       const count=this.motions.length
       this.swap()
@@ -501,18 +528,38 @@ export class Board{
     if(blocked){
       this.rise=0;this.boost=false
     }
-    if(!blocked&&this.danger>0)this.stats.saves++
+    if(!blocked&&this.danger>0){
+      this.stats.saves++
+      const close=this.danger>=this.grace*.75
+      const bonus=close&&!this.rescueCooldown&&!this.raising?Math.min(1000,MAX_STOP-this.freeze):0
+      if(bonus){
+        this.freeze+=bonus
+        this.stats.stopTime+=bonus
+        this.wait=0
+        this.rescueCooldown=RESCUE_COOLDOWN
+      }
+      this.rescue={id:this.stats.saves,left:RESCUE_MS,close,bonus}
+    }
     this.danger=blocked&&this.mode!=='training'?this.danger+this.wait:0
-    if(this.danger>=this.grace){this.out=true;return 0}
+    if(this.danger>=this.grace){
+      this.out=true
+      // A regular tile at the ceiling or an attack still in transit isn't a KO.
+      this.knockedOutBy=this.blocks.findLast(b=>b.i-(b.h-1)*W<W)?.from
+      return 0
+    }
     const manual=this.boost||this.raising
     if(!blocked&&(manual||this.mode!=='training')){
-      this.rise+=this.wait/(manual?200:riseMs(speed))
+      this.rise+=manual?this.wait/200:this.wait/riseMs(speed)*this.riseFactor
     }
     this.wait=0
     if(this.rise>=1-1e-9){
       // Preserve the fraction beyond the row boundary, especially at high
       // levels where several speeds would round to the same tick count.
       const remainder=this.boost?0:Math.max(0,this.rise-1)
+      if(manual&&this.mode!=='training'){
+        this.riskRows=Math.min(3,this.riskRows+1)
+        this.riskLeft=RISK_MS
+      }
       if(this.raising)this.heldMs=Math.max(100,this.heldMs)
       this.lift(this.next)
       if(!this.cells.slice(0,W).some(Boolean))this.rise=remainder
@@ -527,8 +574,12 @@ export class Board{
   view(){
     const {x,y,level,score,chain,combo,best,clears,serial,danger,out,motions}=this
     const queue=this.incoming.concat(this.preview)
+    const flights=this.incoming.filter(a=>a.delay>0&&a.delay<=a.flight)
     return {cells:this.cells.join(''),next:this.next.join(''),rise:+this.rise.toFixed(3),
       x,y,level,score,chain,combo,best,clears,serial,danger,out,motions,freeze:this.freeze,
+      rescue:this.rescue,riskRows:this.riskRows,riskLeft:this.riskLeft,
+      knockedOutBy:this.knockedOutBy,
+      flights:flights.length&&!out?flights.map(({from,delay,flight,w,h,type})=>({from,delay,flight,w,h,type})):undefined,
       grace:this.grace,cursorSeq:this.cursorSeq,raising:this.raising,shock:this.shock,blocks:this.blocks,bonus:this.bonus,
       arrival:Math.max(0,this.incoming[0]?.delay??0),
       warnings:queue.slice(0,4).map(({w,h,type,chain},i)=>({w,h,type,chain,building:i>=this.incoming.length})),

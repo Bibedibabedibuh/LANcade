@@ -4,7 +4,8 @@ import {EventEmitter} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
 import {tower,safePath,stable,HZ,delta,absent,fly,bounce,jumper,ranked,command,courseCode,decodeCourse,landing,defaults,charged,score,marks,goal,high,at,portalTarget,aim,updraft,names} from '../app/public/hoehenrausch/rules.js'
 import {newPickups,hints} from '../app/public/hoehenrausch/pickups.js'
-import {race,tick,land,result,contacts,updateAssists} from '../app/games/hoehenrausch/race.mjs'
+import {race,tick,land,result,contacts,updateAssists,trackPlaces,distinctions} from '../app/games/hoehenrausch/race.mjs'
+import {FINAL,oreVisible,distance,altitude} from '../app/public/hoehenrausch/rules.js'
 import {createGame} from '../app/games/hoehenrausch/index.mjs'
 import {PartySeries} from '../app/series.mjs'
 const roster=n=>Array.from({length:n},(_,i)=>({id:'s'+i,name:'Test '+i,avatar:i}))
@@ -13,8 +14,12 @@ test('Alle Strecken haben einen durchgehenden, sicheren Weg und korrekte Zonen',
   for(const seconds of [60,90,120,150,180]){
     const s={...defaults,seconds}
     assert.deepEqual(tower(7,s),tower(7,s))
-    assert.equal(goal(s),seconds>=120?seconds*1.5:Infinity)
-    if(seconds>=120)assert.equal(marks(s)[2],seconds*1.125)
+    assert.equal(distance(s),seconds*3)
+    assert.equal(goal(s),seconds>=120?distance(s):Infinity)
+    const points=marks(s)
+    assert.equal(points.length,seconds>=120?3:seconds===90?2:1)
+    points.forEach((y,i)=>assert.equal(altitude(y,s),45*(i+1)))
+    if(seconds>=120)assert.equal(altitude(goal(s),s),180)
     for(let i=0;i<100;i++){
       const pads=tower(i,s)
       assert.ok(safePath(pads))
@@ -27,7 +32,142 @@ test('Alle Strecken haben einen durchgehenden, sicheren Weg und korrekte Zonen',
   }
   assert.ok(tower(2,{...defaults,powers:0,hazards:0}).every(a=>!a.item))
 })
+test('Zielhöhe zur Halbzeit gilt einmal für alle und lässt die gespielten Plattformen intakt',()=>{
+  for(const seconds of [120,150,180]){
+    const g=race(roster(4),71,{seconds}),s=g.settings,base=goal(s)
+    const splits=marks(s),crack=g.pads.find(a=>a.kind==='crack')
+    g.tick=g.end/2-1
+    crack.crack=g.tick
+    for(const p of g.players)p.best=base*66
+    g.players[0].best=0
+    g.players[0].dnf=true
+    tick(g)
+    const dock=goal(s)
+    assert.ok(dock>base&&dock<=base*1.25)
+    assert.deepEqual(marks(s),splits)
+    assert.equal(altitude(splits[2],s),135)
+    assert.equal(altitude(dock,s),180)
+    assert.equal(g.pads[crack.id],crack)
+    const expected=tower(g.seed,s)
+    expected[crack.id].crack=crack.crack
+    assert.deepEqual(g.pads,expected)
+    assert.ok(safePath(g.pads))
+    g.players[1].y=base-.01
+    tick(g)
+    assert.equal(g.players[1].finish,null)
+    g.players[1].y=dock-.01
+    tick(g)
+    assert.equal(g.players[1].finish,g.tick)
+    assert.equal(goal(s),dock)
+    const mixed=race(roster(3),71,{seconds})
+    mixed.players[0].best=base*65
+    mixed.tick=mixed.end/2-1
+    tick(mixed)
+    assert.equal(mixed.settings.target,base)
+  }
+})
+test('2–12 aktive Spieler erreichen bei jeder langen Spieldauer das Finale',()=>{
+  for(const seconds of [120,150,180])for(let n=2;n<=12;n++){
+    const g=race(roster(n).map((p,i)=>({...p,bot:[2,0,1][i%3]})),432194,{seconds})
+    finish(g)
+    assert.ok(g.tick>g.end-FINAL,n+' Spieler bei '+seconds+' s')
+    assert.ok(g.players.some(p=>p.best>=goal(g.settings)*90))
+    assert.ok(g.players.every(p=>p.finish==null||p.splits.length===3))
+  }
+})
 const person=()=>jumper({id:'s0'},0)
+test('Flow zählt Rekordlandungen, kürzt die Ladezeit und schützt einen verdienten Sprung',()=>{
+  const p=person(),pads=tower(4),step=y=>({id:y,y,kind:'step'})
+  for(let n=1;n<=10;n++)bounce(p,step(n),n,0)
+  assert.equal(p.flow,10)
+  p.ready=154
+  for(let t=11;t<=130;t++){
+    p.y=10;p.vy=1 // keep the same Flow tier throughout the charge
+    fly(p,pads,t)
+  }
+  assert.equal(p.ready,130)
+  bounce(p,step(10),131,0)
+  assert.equal(p.flow,8)
+  bounce(p,step(11),132) // portal
+  assert.equal(p.flow,8)
+  p.y=-5
+  fly(p,pads,133)
+  assert.equal(p.flow,4)
+  const q=person()
+  for(let n=1;n<20;n++)bounce(q,step(n),n,0)
+  command(q,pads,150,defaults,'jump')
+  bounce(q,{...step(20),kind:'mushroom'},151,0)
+  assert.equal(q.flow,20)
+  bounce(q,step(19),152,0)
+  assert.equal(q.type,'flow')
+  assert.ok(Math.abs(q.vy**2/40-7)<1e-8)
+  assert.deepEqual([q.flow,q.peakFlow,q.flowJumps,q.armed],[0,20,1,true])
+  bounce(q,step(21),153,0)
+  assert.equal(q.type,'super')
+  assert.equal(q.flow,1)
+})
+test('Gabelungen bieten eine breite Alternative und einmaliges Superuran für 150 Punkte pro Person',()=>{
+  for(let seed=0;seed<12;seed++){
+    const pads=tower(seed),risky=pads.filter(a=>a.risk)
+    assert.deepEqual(risky.slice(0,3).map(a=>a.kind),['crack','rail','lift'])
+    for(const a of risky){
+      const wide=pads[a.id-1]
+      assert.ok(wide.safeRoute&&stable(wide)&&wide.w>a.w)
+      assert.ok(Math.abs(delta(wide.x,a.x))>6)
+    }
+    const rare=risky.filter(a=>a.superOre)
+    assert.ok(Math.abs(rare.length-risky.length/9)<1)
+    for(const p of [person(),person()]){
+      const a=rare[0]
+      Object.assign(p,{x:a.x,y:high(a,1),vy:0,best:18000})
+      const initial=score(p)
+      fly(p,pads,1);fly(p,pads,2)
+      assert.deepEqual([p.superOre,p.uranium,score(p)-initial],[1,6,150])
+    }
+  }
+})
+test('Zusätzliches Uran wird erst ab der letzten Viertelminute sichtbar und erreichbar',()=>{
+  assert.equal(FINAL,15*HZ)
+  for(const seconds of [60,90,120,150,180]){
+    const s={...defaults,seconds},pads=tower(2,s),p=person(),a=pads.find(a=>a.finale)
+    const t=seconds*HZ-FINAL
+    Object.assign(p,{x:a.x,y:a.y+.2,vy:0})
+    assert.equal(oreVisible(a,s,t-1),false)
+    fly(p,pads,t-1,s)
+    assert.equal(p.uranium,0)
+    assert.equal(oreVisible(a,s,t),true)
+    fly(p,pads,t,s);fly(p,pads,t+1,s)
+    assert.equal(p.uranium,3)
+  }
+})
+test('Nur aktives Schubsen und abgefeuerte Kanonen zählen',()=>{
+  const g=race(roster(2),4),[a,b]=g.players
+  g.tick=3*HZ
+  a.vx=4;b.x+=.45
+  contacts(g)
+  assert.deepEqual([a.shoves,b.shoves],[1,0])
+  bounce(a,g.pads.find(p=>p.kind==='cannon'),181,0)
+  assert.equal(a.shots,0)
+  command(a,g.pads,200,defaults,'action')
+  assert.equal(a.shots,1)
+})
+test('Sieben Ehrungen ohne Bonuspunkte, keine geteilten Rekorde oder Comebacks durch Aufgabe',()=>{
+  const g=race(roster(7),8),p=g.players
+  g.tick=3*HZ
+  p[0].uranium=5;p[1].jumps=12;p[2].shoves=2;p[3].heads=2;p[4].falls=1;p[6].shots=3
+  p.forEach((v,i)=>{if(i!==5)v.best=1000})
+  trackPlaces(g)
+  p[5].best=4000
+  const before=result(p),{awards,comebacks}=distinctions(g)
+  assert.deepEqual(awards.map(a=>a.name),['Atomaufsicht','Flummo','Platz da','Kopfjäger','Bruchpilot','Comeback King','Raketenwissenschaftler'])
+  assert.ok(awards.every((a,i)=>a.honor&&a.points===0&&a.id===p[i].id))
+  assert.equal(comebacks[5],6)
+  assert.deepEqual(result(p),before)
+  p[1].uranium=5
+  assert.ok(!distinctions(g).awards.some(a=>a.name==='Atomaufsicht'))
+  for(const v of p)if(v!==p[5])v.dnf=true
+  assert.equal(distinctions(g).comebacks[5],0)
+})
 test('Automatische Ladung, einmaliges Auslösen und genau drei verstärkte Sprünge',()=>{
   const p=person(),pads=tower(4)
   command(p,pads,143,defaults,'jump')
@@ -67,7 +207,7 @@ test('Taschenportal nimmt den höchsten sichtbaren tragenden Tritt, Jetpack spar
   command(p,pads,60,defaults,'action')
   assert.equal(p.y,10.5)
   assert.equal(p.stock,null)
-  p.y=172;p.stock='jet'
+  p.y=goal(defaults)-8;p.stock='jet'
   command(p,pads,70,defaults,'action')
   assert.equal(Math.round(p.vy**2/40),3)
 })
@@ -308,7 +448,7 @@ test('Fester Boost, Wippenpilz und 20 Prozent kürzere Turbo-Flugzeit',()=>{
 })
 test('Nach dem Andocken bleibt der erste Punktestand fest und die anderen spielen bis zum Abpfiff',()=>{
   const g=race(roster(2),23),[p,q]=g.players
-  p.y=179.99;p.uranium=10;g.tick=4000
+  p.y=goal(g.settings)-.01;p.uranium=10;g.tick=4000
   tick(g)
   assert.equal(p.finish,4001)
   assert.equal(g.end,7200)
@@ -340,12 +480,12 @@ test('Aufholhilfe braucht beide Rückstände zum selben Gegner, wahrt Besthöhe 
 })
 test('Kein Gummiband durch Ausfälle, vor dem Ziel, in den letzten fünf Sekunden oder nach dem Ziel',()=>{
   const g=race(roster(2),22),[p,a]=g.players
-  g.tick=600;a.best=18000
+  g.tick=600;a.best=goal(g.settings)*100
   const check=level=>{updateAssists(g);assert.equal(p.assist,level)}
   a.dnf=true;check(0)
   a.dnf=false;a.online=false;check(0)
   a.finish=590;check(1)
-  p.best=17000;check(0)
+  p.best=a.best-1000;check(0)
   p.best=1000;g.tick=g.end-5*HZ;check(0)
   const short=race(roster(2),22,{seconds:60})
   short.tick=800

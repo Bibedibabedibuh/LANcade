@@ -72,7 +72,7 @@ export function finishTiles(p,draw){
   const first=37+Math.round((5-p.splits.length)*4.5)
   for(const [i,ms] of p.splits.entries()){
     strip(88,first+i*9,[18,9+i])
-    time(ms,first+i*9,i===p.splits.indexOf(p.best)?highlight:0)
+    time(ms,first+i*9,p.best>0&&i===p.splits.indexOf(p.best)?highlight:0)
   }
   const line=first+p.splits.length*9-1
   strip(80,line,[21,22,23,24,25,26,27,28,29,30,31,32])

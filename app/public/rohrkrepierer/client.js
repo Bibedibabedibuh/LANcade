@@ -1,5 +1,7 @@
 import {rosterBots} from '../bot-controls.js'
-import {maps,levels,colors,ranked,charge,clamp,steer,weapons,available,inventory} from './rules.js'
+import {maps,levels,colors,ranked,charge,clamp,steer,weapons,available,inventory,tiers,rarity,
+  remoteShot,BOUNCE,STRIKE,SHEEP,BANANA,RELOAD,HZ,TEAMS,LIVES,ROULETTE,modes} from './rules.js'
+import {feedback,rivalry} from './feedback.js'
 import {painter,hazards,muzzlePower} from './paint.js'
 import {camera} from './camera.js'
 import {audio} from './audio.js'
@@ -15,6 +17,9 @@ const podium=gameReport('Tank Tantrum'),art=painter($('field'))
 const prefs={music:true,sound:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,say:true,mobile:matchMedia('(pointer:coarse)').matches}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('kessel.v1')))}catch{}
 const sound=audio(prefs),cam=camera($('mapNav'))
+const badges=feedback($('awards'),$('field'),sound,prefs)
+const duels=rivalry($('rivalry'),sound,prefs)
+$('mode').onclick=()=>action('mode',true)
 $('home').onclick=cam.home
 $('fit').onclick=cam.fit
 function save(){
@@ -23,8 +28,9 @@ function save(){
   try{localStorage.setItem('kessel.v1',JSON.stringify(prefs))}catch{}
   $('play').classList.toggle('touch',prefs.mobile&&!watch)
   $('touch').hidden=!prefs.mobile||watch
+  $('play').classList.toggle('reduced',prefs.reduced)
 }
-let ws,state,id,watch=false,follow=0,received=0,seq=0,stopped=false,retry,noticeTimer,fresh=true
+let ws,state,id,visitor=false,watch=false,follow=0,received=0,seq=0,stopped=false,retry,noticeTimer,fresh=true
 let lastEvent=0,mark,phrase='',until=0,lastDanger=-100,frame=0,lastSent=0
 const own=()=>state?.players.find(p=>p.id===id)
 const focus=()=>watch?state.players[follow]||state.players[0]:own()
@@ -69,6 +75,11 @@ function menu(){
     row.className='person'+(p.id===id?' me':'')
     const mark=element('em',String(i+1))
     mark.style.background=p.profileColor||colors[i]
+    if(state.settings.mode===TEAMS){
+      const team=all.slice(0,i).filter(q=>q.online).length%Math.min(n||1,state.settings.teams)
+      mark.style.background=colors[team]
+      if(p.online)name.append(element('small',' · T'+(team+1)))
+    }
     party.portrait(name,p.id)
     row.append(mark,name)
     if(p.bot!=null){
@@ -86,10 +97,12 @@ function menu(){
     return row
   })
   $('roster').replaceChildren(...rows)
-  for(const k of ['map','duration','wind']){
-    $(k).disabled=!host
-    $(k).value=state.settings[k]
-    $(k).onchange=()=>send({type:'settings',[k]:Number($(k).value)})
+  $('teamField').hidden=state.settings.mode!==TEAMS
+  for(const k of ['map','duration','wind','bounty','mode','teams','tiebreak']){
+    const el=$(k==='mode'?'variant':k)
+    el.disabled=!host
+    el.value=state.settings[k]
+    el.onchange=()=>send({type:'settings',[k]:Number(el.value)})
   }
   $('region').textContent=maps[state.settings.map]
   document.body.style.backgroundImage='url('+state.settings.map+'.png)'
@@ -98,19 +111,27 @@ function menu(){
 
 function report(){
   const host=state.hostId===id&&!watch
-  const rows=ranked(state.players).map(p=>({...p,own:p.id===id,hint:p.dnf?'Aufgegeben':levels[p.bot],
-    detail:p.kills+' Abschüsse · '+p.assists+' Vorlagen · '+p.self+' Selbstunfälle',values:[p.kills,p.assists,p.score]}))
+  const teams=state.settings.mode===TEAMS,lives=state.settings.mode===LIVES
+  const rows=ranked(state.players).map(p=>({...p,own:p.id===id,hint:p.dnf?'Aufgegeben':teams?'Team '+(p.team+1):levels[p.bot],
+    detail:p.kills+' Abschüsse · '+p.assists+' Vorlagen · '+p.self+' Selbstunfälle'+(p.bonus?' · +'+p.bonus+' Kopfgeld':''),
+    values:teams?[p.kills,p.score,p.total]:lives?[p.kills,p.lives,p.score]:[p.kills,p.assists,p.score]}))
   podium.present({host,rows,session:state.session,report:state.report,canAdvance:!watch,send,
-    columns:['Abschüsse','Vorlagen','Punkte'],meta:maps[state.settings.map]+' · Freies Feuer',
-    description:'3 Punkte je Abschuss, 1 je Vorlage, −1 je Selbstunfall. Titel sind punktfrei.',
+    columns:teams?['Abschüsse','Einzel','Team']:['Abschüsse',lives?'Leben':'Vorlagen','Punkte'],
+    meta:maps[state.settings.map]+' · '+modes[state.settings.mode]+(state.sudden?' · Sudden Death':''),
+    summary:teams?leaders=>({label:'Sieg',name:[...new Set(leaders.map(p=>'Team '+(p.team+1)))].join(' & '),info:leaders.map(p=>p.name).join(' · ')}):undefined,
+    description:'3 Punkte je Abschuss, 1 je Vorlage, −1 je Selbstunfall.'+(rows.some(p=>p.bonus)?' Je Kopfgeld kommen 2 Punkte dazu.':'')+' Titel sind punktfrei.',
     again:host&&start,againLabel:'Revanche',back:host?()=>send({type:'lobby'}):()=>party.back(),
     backLabel:host?'Besatzung':'Zur Lobby',
-    stats:box=>box.append(statistics(['#','Name','Schüsse','Abschüsse','Vorlagen','Verluste','Unfälle','Gestein','Luft','Distanz','Punkte'],
-      rows.map(p=>({values:[p.rank||'–',p.name,p.shots,p.kills,p.assists,p.losses,p.self,p.earth,p.airHits,p.long,p.score]}))))})
+    stats:box=>box.append(statistics(['#','Name','Schüsse','Abschüsse','Vorlagen','Verluste','Unfälle','Gestein','Luft','Distanz','Kopfgeld','Punkte'],
+      rows.map(p=>({values:[p.rank||'–',p.name,p.shots,p.kills,p.assists,p.losses,p.self,p.earth,p.airHits,p.long,p.bonus,p.score]}))))})
 }
 function cycle(d){
+  badges.reset();duels.reset()
   cam.home()
-  follow=(follow+state.players.length+d)%state.players.length
+  for(let i=0;i<state.players.length;i++){
+    follow=(follow+state.players.length+d)%state.players.length
+    if(!focus().out&&!focus().dnf)break
+  }
   mark=null
 }
 $('prev').onclick=()=>cycle(-1)
@@ -125,7 +146,10 @@ function receive(next){
     for(const [index,slice] of next.changes)next.columns[index]=slice
   }
   state=next;received=performance.now();fresh=false
+  const prevWatch=watch
+  watch=visitor||next.phase==='running'&&!!own()?.out
   if(changed){
+    badges.reset();duels.reset()
     cam.home();reset(false);seq=0;lastEvent=0;mark=null;follow=0;phrase='';lastDanger=-100
     $('setup').hidden=next.phase!=='lobby'
     $('play').hidden=next.phase!=='running'
@@ -142,52 +166,87 @@ function receive(next){
   }
   if(next.phase==='lobby')return menu()
   if(next.phase==='finished'){if(changed)sound.cue('end');return report()}
+  if(watch&&(focus()?.out||focus()?.dnf))cycle(1)
+  if(prevWatch!==watch||next.sudden!==old?.sudden||next.last!==old?.last){
+    reset(false);cam.home();mark=null;phrase=''
+    if(next.last)cam.fit()
+    else if(watch||next.sudden)cam.tanks()
+    $('watch').hidden=!watch
+    save()
+    if(next.sudden){weapon=0;angle=focus()?.angle??52;sound.chime([330,494,660,988])}
+    if(next.last)sound.chime([660,494,330])
+  }
   const me=focus()
   if(!me)return
   seq=Math.max(seq,me.seq)
   if(!watch){
-    if(weapon>=4&&!available(me,weapon))weapon=0
+    if(next.sudden)weapon=0
+    else if(next.roulette!=null&&next.roulette!==old?.roulette)weapon=next.roulette
+    else if(weapon>=4&&weapon!==next.roulette&&!available(me,weapon))weapon=next.roulette??0
     if(!holding&&me.seq>=seq&&!adjust&&!held('more')&&!held('less'))power=me.power
     if(me.dead){pressed.clear();holding=false}
   }
   if(!changed&&old.tick<0&&next.tick>=0)sound.cue('go')
-  if(!changed&&old.players[me.slot]?.cd[weapon]>old.tick&&me.cd[weapon]<=state.tick)sound.cue('ready')
+  const seconds=Math.ceil((next.end-next.tick)/HZ)
+  if(!changed&&seconds>0&&seconds<=10&&seconds!==Math.ceil((old.end-old.tick)/HZ))sound.chime([seconds<=3?1047:740])
+  if(!changed&&old.players[me.slot]?.lock>old.tick&&me.lock<=state.tick)sound.cue('ready')
+  const inbound=state.packs.find(a=>a.contested&&a.air)
+  $('incoming').hidden=!inbound
+  const wanted=next.players[next.wanted]
+  $('wanted').hidden=!wanted
+  if(wanted){
+    display('wanted','WANTED · '+wanted.name+'  +2 ★')
+    if(old?.wanted!==wanted.slot)sound.chime([523,392,659])
+  }
+  if(inbound&&!old?.packs?.some(a=>a.id===inbound.id))sound.chime([392,523,784])
+  const tags=[]
   for(const e of next.events){
     if(e.id<=lastEvent)continue
     lastEvent=e.id
-    if(e.t<next.tick-9)continue
     const self=e.i===me.slot
+    if(e.type==='rival'){
+      if(self&&next.tick-e.t<30)duels.add(e,next.players)
+      continue
+    }
+    if(e.type==='feat'){
+      if(self&&next.tick-e.t<30)tags.push(...e.tags)
+      continue
+    }
+    if(e.t<next.tick-9)continue
+    if(self&&e.type==='warp'){cam.respawn();mark=null;phrase='Teleport';until=next.tick+75}
+    if(self&&e.type==='refund'){phrase='Kein Landeplatz · Teleport zurück';until=next.tick+125}
     if(e.type!=='hit'||self)sound.cue(e.type,clamp((e.x-me.x)/550,-1,1),e.w)
     if((e.type==='impact'||e.type==='signal'||e.type==='deploy')&&self)mark=e
     if(e.type==='spawn'&&self){cam.respawn();mark=null}
     if(e.type==='loot'&&self){
-      phrase=(e.queued?'In Reserve · ':'Nachschub · ')+weapons[e.w].name
+      phrase=tiers[rarity(e.w)].name+' · '+weapons[e.w].name
       until=next.tick+165
     }
     if(e.type==='ko'&&(self||e.by===me.slot)){
-      phrase=e.by===e.i?'Tank Tantrum!':self?'Treffer von '+next.players[e.by].name:'Abschuss · '+next.players[e.i].name
+      phrase=e.by===e.i?'':self?'Treffer von '+next.players[e.by].name:'Abschuss · '+next.players[e.i].name
       until=next.tick+110
     }else if(prefs.say&&self&&until<=next.tick&&(e.type==='shield'||e.type==='impact'&&Math.abs(e.x-me.x)<60)){
       phrase=e.type==='shield'?'„Hier ist zu!“':'„War Absicht.“'
       until=next.tick+72
     }
   }
+  if(tags.length)badges.show(tags,next.tick)
   if(!$('ranking').hidden)$('ranking').replaceChildren(...ranked(next.players).map(p=>{
     const row=element('div','');row.className='line';row.style.color=p.color
-    row.append(element('span',(p.rank||'–')+'.  '+p.name+'  ·  #'+(p.slot+1)),element('b',p.score))
+    row.append(element('span',(p.rank||'–')+'.  '+p.name+'  ·  #'+(p.slot+1)+(p.team!=null?' T'+(p.team+1):'')),element('b',(p.lives!=null?p.lives+' ♥  ':'')+p.total))
     return row
   }))
 }
 
 const pressed=new Map()
-let pad=new Set(),angle=52,power=68,weapon=0,holding=false,since=0,adjust=false
+let pad=new Set(),angle=52,power=68,weapon=0,holding=false,since=0,adjust=false,armed
 const context=()=>'rohrkrepierer'+(state?.phase!=='running'?'Menu':watch?'Watch':'')
 const blocked=()=>document.hidden||parent.document.querySelector('dialog[open]')||document.querySelector('dialog[open]')
 const held=k=>[...pressed.values()].includes(k)||pad.has(k)
 const dir=()=>Number(held('right'))-Number(held('left'))
-function transmit(action){
-  if(watch||state?.phase!=='running'||!own()||own().dead)return
-  send({type:'input',round:state.round,tick:state.tick,seq:++seq,dir:dir(),angle,weapon,action,power,adjust})
+function transmit(action,shot){
+  if(watch||state?.phase!=='running'||state.last||!own()||own().dead)return
+  send({type:'input',round:state.round,tick:state.tick,seq:++seq,dir:dir(),angle,weapon,action,power,adjust,shot})
   adjust=false;lastSent=performance.now()
 }
 function reset(notify=true){
@@ -207,12 +266,23 @@ function action(k,down){
   if(down&&k==='home')return cam.home()
   if(k==='ranks'&&down)return $('score').click()
   if(watch){if(down&&['left','right'].includes(k))cycle(k==='left'?-1:1);return}
-  if(!own()||own().dead)return
+  if(!own()||own().dead||state.last)return
+  if(down&&k==='mode'&&(weapon===BOUNCE||weapon===STRIKE))return transmit('mode')
+  if(down&&k==='mode'){
+    const b=remoteShot(state,own())
+    if(b)return transmit('trigger',b.id)
+  }
   if(k==='fire'){
     if(down&&state.tick<0)return
-    if(down&&!holding){holding=true;since=Math.max(0,state.tick);sound.cue('load');transmit('down')}
+    if(down&&!holding){
+      armed=remoteShot(state,own())?.id
+      holding=true;since=Math.max(0,state.tick)
+      if(!armed)sound.cue('load')
+      transmit('down')
+    }
     if(!down&&holding){
       holding=false
+      if(armed&&state.tick-since<9)return transmit('trigger',armed)
       power=charge({since,power},state.tick)
       transmit('up')
     }
@@ -220,11 +290,11 @@ function action(k,down){
   }
   if(down){
     const extras=[...new Set(inventory(own()))]
-    const slots=[0,1,2,3,...extras]
+    const slots=state.sudden?[0]:state.roulette!=null?[state.roulette,...extras]:[0,1,2,3,...extras]
     if(k==='prev'||k==='next')weapon=slots[(slots.indexOf(weapon)+slots.length+(k==='prev'?-1:1))%slots.length]
-    if(/^w[0-3]$/.test(k))weapon=Number(k[1])
+    if(/^w[0-3]$/.test(k))weapon=state.sudden?0:state.roulette??Number(k[1])
     if(k==='w4'&&extras.length)weapon=extras[(extras.indexOf(weapon)+1)%extras.length]
-    if(k==='shield')return transmit(k)
+    if(k==='shield'&&!state.sudden)return transmit(k)
   }
   transmit()
 }
@@ -356,6 +426,9 @@ function reserveBar(p){
     b.append(element('span',weapons[w].name),element('b','×'+count))
     b.dataset.id=w
     b.title=weapons[w].name
+    const tier=tiers[rarity(w)]
+    b.style.setProperty('--tier',tier?.color||weapons[w].color)
+    if(tier)b.title+=' · '+tier.name
     b.disabled=watch
     b.setAttribute('aria-pressed',String(w===p.weapon))
     b.onclick=()=>{
@@ -368,41 +441,81 @@ function reserveBar(p){
   const selected=buttons.find(b=>Number(b.dataset.id)===p.weapon)
   if(selected)bar.scrollLeft=selected.offsetLeft-(bar.clientWidth-selected.offsetWidth)/2
 }
-function hud(p,t,pow){
+function hud(p,t,pow,standings){
   const sec=Math.max(0,Math.ceil((state.end-Math.max(t,0))/60))
+  const final=sec<=30
+  $('play').classList.toggle('final',final)
+  $('play').classList.toggle('urgent',sec>0&&sec<=10)
+  $('play').classList.toggle('locked',!!state.last)
+  const status=[]
+  if(state.sudden)status.push('SUDDEN DEATH')
+  else if(state.last)status.push('LAST SHOT!')
+  else{
+    if(p.team!=null)status.push('Team '+(p.team+1))
+    if(p.lives!=null)status.push(p.lives+' Leben')
+    if(state.roulette!=null){
+      status.push(weapons[state.roulette].name)
+      if(state.spinAt<state.end)status.push('↻ '+Math.ceil((state.spinAt-Math.max(0,t))/HZ)+' s'+(state.nextRoll!=null?' · '+weapons[state.nextRoll].name:''))
+    }
+    if(final){
+      const ahead=standings.filter(q=>q.rank&&q.rank<p.rank).at(-1)
+      status.push(ahead?(ahead.lives>p.lives?'+'+(ahead.lives-p.lives)+' ♥':'+'+(ahead.total-p.total)+' ★')+' → #'+ahead.rank:'#1')
+    }
+  }
+  $('phase').hidden=!status.length
+  display('phase',status.join(' · '))
   display('time',Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))
-  const wind=n=>(n<0?'← ':n>0?'→ ':'')+Math.abs(n)+' m/s'
-  display('weather',wind(state.wind))
-  display('forecast',state.change-t<=120?' › '+wind(state.nextWind):'')
+  badges.update(t)
+  duels.update(t)
+  const wind=state.wind
+  display('weather',(wind<0?'← ':wind>0?'→ ':'')+Math.abs(wind)+' m/s')
+  const sock=$('sock')
+  sock.style.display=wind?'':'none'
+  sock.style.transform='scaleX('+Math.sign(wind)+')'
+  sock.style.setProperty('--sag',(8-Math.abs(wind))*2+'deg')
+  sock.style.setProperty('--wave',(1.4-Math.abs(wind)*.11)+'s')
   display('life','♥ '+p.hp)
-  meter('hp',p.hp);meter('energy',p.energy)
-  display('score','★ '+p.score+'  ·  #'+p.rank)
+  meter('hp',p.hp)
+  display('score','★ '+p.total+'  ·  #'+p.rank)
   display('angle',Math.round(p.angle)+'°')
   $('needle').style.transform='rotate('+(-p.angle)+'deg)'
   meter('pressure',pow);display('power',pow+' %')
   reserveBar(p)
+  const remaining=Math.max(0,p.lock-Math.max(0,state.tick))
+  $('reload').hidden=!remaining
+  meter('reload',100*(1-remaining/RELOAD))
   for(const [i,b] of [...$('arsenal').children].entries()){
-    const w=i===4?(p.weapon>=4?p.weapon:p.special):i
-    if(i===4&&b.dataset.weapon!==String(w)){
+    b.hidden=state.sudden?i!==0:state.roulette!=null&&i>0&&i!==4
+    const w=i===4?(state.roulette==null&&p.weapon>=4?p.weapon:p.special):i===0?state.roulette??0:i
+    if((i===4||i===0)&&b.dataset.weapon!==String(w)){
       b.dataset.weapon=String(w)
-      b.querySelector('svg').innerHTML=specials[w]??specials.null
+      if(i===0)b.innerHTML=(icons[w]??'<svg viewBox="0 0 60 46">'+specials[w]+'</svg>')+'<small></small><span class="cool" hidden></span>'
+      else b.querySelector('svg').innerHTML=specials[w]??specials.null
       b.disabled=w==null
-      b.title=w==null?'Fallschirmpaket einsammeln':weapons[w].name+' · Superwaffe wechseln'
+      b.title=w==null?'Fallschirmpaket einsammeln':weapons[w].name+(i===4?' · Superwaffe wechseln':'')
       b.setAttribute('aria-label',b.title)
     }
     b.classList.toggle('chosen',p.weapon===w)
-    const remaining=w==null?0:Math.max(0,p.cd[w]-Math.max(t,0),p.lock-t)
     const cool=b.lastElementChild
-    cool.hidden=!remaining||i===3&&p.foam>0&&p.lock<=t
-    if(!cool.hidden)cool.textContent=(remaining/60).toFixed(1).replace('.',',')
-    b.querySelector('small').textContent=i===3?p.foam+'/2':i+1
+    cool.hidden=!remaining||p.weapon!==w
+    if(!cool.hidden)cool.textContent=(Math.ceil(remaining/6)/10).toFixed(1).replace('.',',')
+    b.querySelector('small').textContent=i+1
   }
-  display('caption',weapons[p.weapon].name+'  ·  '+(t>=0&&p.shield>t?'Schild aktiv':Math.floor(p.energy)+' Energie'))
+  const shieldTime=Math.ceil((p.shieldReady-Math.max(0,t))/HZ)
+  const shield=shieldTime<=0?'Schild':p.shield>t?'Schild aktiv':'Schild '+shieldTime+' s'
+  display('caption',weapons[p.weapon].name+(state.sudden?'':'  ·  '+(shieldTime>0?shield:'Schild bereit')))
+  $('shield').hidden=!!state.sudden
+  display('shield',shield)
+  const remote=remoteShot(state,p)
+  const mode=p.weapon===BOUNCE?'Zünder · '+p.timer+' s':p.weapon===STRIKE?'Anflug '+(p.approach>0?'→':'←'):
+    remote?(remote.w===SHEEP?'Schaf zünden':remote.w===BANANA?'Banane teilen':'Suchfunke aktivieren'):''
+  $('mode').hidden=watch||!mode||!!p.dead
+  if(mode)display('mode',(prefs.mobile?'':party.keys.label('rohrkrepierer','mode')+' · ')+mode)
   display('last',mark&&t-mark.t<600?'✕  '+Math.round(mark.angle)+'°  ·  '+mark.power+' %':'')
   display('follow',p.name)
-  $('shield').disabled=p.energy<60||p.shield>Math.max(0,t)
-  display('feedback',watch?'':t<until?phrase:prefs.mobile&&p.weapon>=4?weapons[p.weapon].name:holding&&p.cd[p.weapon]>t&&(p.weapon!==3||!p.foam)?'Lädt nach …':'')
-  const msg=t<0?Math.ceil(-t/60):t<26?'FEUER!':p.dead?'Wiedereinstieg · '+Math.ceil((p.dead-t)/60):''
+  $('shield').disabled=shieldTime>0
+  display('feedback',watch?'':t<until?phrase:holding&&remaining?'Stärke vorbereiten':prefs.mobile&&p.weapon>=4?weapons[p.weapon].name:'')
+  const msg=t<0?Math.ceil(-t/60):t<26?'FEUER!':p.dead&&!p.out&&!state.last?'Wiedereinstieg · '+Math.ceil((p.dead-t)/60):''
   $('banner').hidden=!msg
   if(msg)display('banner',String(msg))
 }
@@ -414,7 +527,7 @@ function draw(now){
     if(pressed.size||pad.size||holding)reset()
   }else if(document.hasFocus())gamepad()
   if(document.hidden||state.phase!=='running'||!focus())return
-  if(!watch&&!blocked()){
+  if(!watch&&!state.last&&!blocked()){
     const rotate=Number([...pressed.values()].includes('aimL'))-Number([...pressed.values()].includes('aimR'))
     if(rotate)angle=clamp(angle+rotate*dt*52,-12,192)
     const change=Number(held('more'))-Number(held('less'))
@@ -424,7 +537,7 @@ function draw(now){
   const steps=clamp((now-received)*.06,0,4),t=state.tick+steps
   const g={...state,players:state.players.map(src=>{
     const p={...src}
-    if(src===focus()&&!watch){
+    if(src===focus()&&!watch&&!state.last){
       p.dir=dir();p.weapon=weapon;p.power=power;p.since=holding?since:null
       p.angle+=clamp(angle-p.angle,-2.5*steps,2.5*steps)
     }
@@ -433,7 +546,8 @@ function draw(now){
     return p
   }),shots:state.shots.map(b=>({...b,x:b.x+b.vx*steps/60,y:b.y+b.vy*steps/60}))}
   const p=g.players[focus().slot]
-  p.rank=1+g.players.filter(q=>!q.dnf&&q.score>p.score).length
+  const standings=ranked(g.players),place=standings.find(q=>q.slot===p.slot)
+  p.rank=place.rank;p.total=place.total
   const alerts=hazards(g,p)
   if(alerts.length&&t-lastDanger>38){sound.cue('danger');lastDanger=t}
   cam.update(g,p,mark,t,dt,prefs.reduced)
@@ -445,8 +559,8 @@ function draw(now){
     scope.getContext('2d').drawImage(field,x*k,y*k,380*k,152*k,0,0,800,320)
     muzzlePower(scope,{x:v.x+x,y:v.y+y,w:380,h:152},p,g.L,pow)
   }else muzzlePower(field,cam.view,p,g.L,pow)
-  hud(p,t,pow)
-  if(t>0)sound.play(state.settings.map)
+  hud(p,t,pow,standings)
+  if(t>0)sound.play(state.settings.map,state.end-t<=30*HZ)
 }
 function connect(){
   if(stopped||!party)return
@@ -455,7 +569,7 @@ function connect(){
   socket.onmessage=({data})=>{
     if(ws!==socket||stopped)return
     const m=JSON.parse(data)
-    if(m.type==='welcome'){id=m.id;watch=!!m.watch;notice('');reset(false);fresh=true}
+    if(m.type==='welcome'){id=m.id;watch=visitor=!!m.watch;notice('');reset(false);fresh=true}
     if(m.type==='error')notice(m.message,3000)
     if(m.type==='state')receive(m.state)
   }

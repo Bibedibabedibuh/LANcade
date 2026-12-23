@@ -27,7 +27,7 @@ function plan(pack){
     const side=(pack==='horizons'?5:0)+(driver>=4 ? .25 : 0)
     const guide={...r,road:{...r.road,at:s=>r.road.at(s,side)}}
     while(r.tick< -1)step(r,new Map())
-    while(!r.done&&p.finish==null){
+    while(!r.done&&p.finish==null&&r.tick<36000){
       const input=botKeys({...p,bot:2,n:2},guide)
       const lap=p.lap
       keys.push(Object.keys(pad).filter(k=>input&pad[k]).join(''))

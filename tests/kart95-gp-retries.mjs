@@ -10,6 +10,10 @@ import {GAS,LEFT,RIGHT} from '../app/public/kart95/track.js'
 
 installPacks(process.env.LANCADE_KART95_PACKS||'app/kart95-packs',new Map())
 const read=name=>JSON.parse(readFileSync('out/kart95-snes/'+name+'.json','utf8'))
+if(process.argv.includes('--special'))test('Server GP Donut Plains 3 consecutive attempts',t=>{
+  const runs=Array.from({length:4},(_,i)=>read('gp-road-cup3-classic-'+i))
+  replay(t,15,runs,1,1)
+})
 function replay(t,track,runs,driver=0,cc=2,gas=-121,factory=createGame,leave=false){
   t.mock.timers.enable({apis:['setInterval','setTimeout']})
   const host={id:'p1',name:'P1'},reports=[]
@@ -26,6 +30,7 @@ function replay(t,track,runs,driver=0,cc=2,gas=-121,factory=createGame,leave=fal
   for(let i=0;i<7;i++)send({type:'bot',action:'add',level:1})
   send({type:'start'})
   for(const [i,ref] of runs.entries()){
+    const last=state.players.map(q=>state.cup.find(row=>row.id===q.id)?.last)
     if(ref.result){
       assert.deepEqual(state.cup.map(row=>state.players.findIndex(p=>p.id===row.id)),ref.board)
       assert.deepEqual(state.players.map(p=>state.cup.find(q=>q.id===p.id).points),ref.total)
@@ -81,7 +86,8 @@ function replay(t,track,runs,driver=0,cc=2,gas=-121,factory=createGame,leave=fal
       if(ref.after!=null){
         assert.deepEqual(state.cup.map(row=>state.players.findIndex(p=>p.id===row.id)),ref.standing)
         assert.deepEqual(state.players.map(q=>q.points),ref.points)
-        assert.deepEqual(state.players.map(q=>state.cup.find(row=>row.id===q.id).last),ref.result)
+        assert.deepEqual(state.players.map(q=>state.cup.find(row=>row.id===q.id).last),
+          ref.minimum<ref.start?last:ref.result)
       }
       const final=ref.after!=null&&i===runs.length-1
       assert.deepEqual(state.players.map(q=>q.rank),final?ref.result.map((_,j)=>ref.standing.indexOf(j)+1):ref.result)
@@ -93,7 +99,7 @@ function replay(t,track,runs,driver=0,cc=2,gas=-121,factory=createGame,leave=fal
       }else{
         assert.equal(reports.length,0)
         assert.equal(state.next,true)
-        seed=runs[i+1].seed
+        if(track!==15)seed=runs[i+1].seed
         now+=6500
         t.mock.timers.tick(6500)
       }
@@ -187,21 +193,22 @@ for(const [pack,track] of [['classic',0],['horizons',24]]){
     }
   })
   const measured=process.argv.includes('--measured-clock')
-  if(process.argv.includes('--complete'))test('Server GP complete '+pack+(measured?' with ROM clock':''),async t=>{
+  if(process.argv.includes('--complete'))test('Server GP complete '+pack+(measured?' with clock verification':''),async t=>{
     const data=read('gp-complete-'+pack)
     assert.equal(data.runs.length,5)
     if(!measured)return replay(t,track,data.runs,data.driver,0)
-    // Isolate console scheduling from server scoring. Only the extra
-    // display fields enter the queue. No ROM positions, ranks or times.
+    // Compare the free simulation to the console clock after each step.
     let pauses=0
     t.mock.module('../app/games/kart95/race.mjs',{exports:{...simulation,
       step(r,inputs){
         const ref=data.runs[r.settings.track-track]
-        if(ref.stalls.includes(r.tick+1)){
-          r.queue.delay++
-          pauses++
-        }
+        const before=r.queue?.delay??0
         simulation.step(r,inputs)
+        if(r.tick>=0&&r.tick<ref.frames.length){
+          const change=(r.queue?.delay??0)-before
+          assert.equal(change,Number(ref.stalls.includes(r.tick)),pack+' '+ref.heat+' '+r.tick)
+          pauses+=change
+        }
       }
     }})
     const timed=await import('../app/games/kart95/index.mjs?clock='+pack)

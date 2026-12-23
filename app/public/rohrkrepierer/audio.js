@@ -1,4 +1,4 @@
-import {weapons,NUKE,NAPALM} from './rules.js'
+import {weapons,NUKE,NAPALM,rarity} from './rules.js'
 export function audio(prefs){
   let ctx,bus,noise,beat=0,next=0
   function unlock(){
@@ -28,11 +28,22 @@ export function audio(prefs){
     g.gain.exponentialRampToValueAtTime(.0001,t+duration)
     g.connect(p).connect(bus);o.start(t);o.stop(t+duration+.01)
   }
+  function chime(notes){
+    if(!ctx||!prefs.sound||document.hidden)return
+    notes.forEach((f,i)=>note(f,f,.21,.115,'triangle',0,.055+i*.076))
+  }
   function cue(key,pan=0,w=0){
     if(!ctx||!prefs.sound||document.hidden)return
     const v=.12-.065*Math.abs(pan)
     if(key==='fire'){
       note(175,36,.25,v,'triangle',pan);note(weapons[w].pitch,190,.32,v*.3,'sine',pan)
+    }else if(key==='land'){
+      const tier=rarity(w)
+      note(155,38,.22,v,'triangle',pan)
+      for(let i=0;i<=tier;i++)note(440*1.5**i,440*1.5**i,.22,v*.65,'sine',pan,.04+i*.08)
+    }else if(key==='warp'||key==='guide'){
+      note(240,1750,.36,v,'sine',pan)
+      note(1220,390,.26,v*.6,'triangle',pan,.14)
     }else if(key==='pulse'){
       note(1400,320,.1,v*.42,'triangle',pan)
     }else if(key==='deploy'){
@@ -42,7 +53,7 @@ export function audio(prefs){
     }else if(key==='bounce'){
       note(280,980,.18,v,'triangle',pan)
     }else if(key==='signal'){
-      if(w===NUKE)for(let i=0;i<3;i++)note(450,830,.36,v,'triangle',pan,i*.54)
+      if(w===NUKE)for(let i=0;i<5;i++)note(450,830,.36,v,'triangle',pan,i*.6)
       else note(1390,275,.95,v,'sine',pan)
     }else if(key==='loot'){note(490,1250,.4,v,'sine',pan)}else if(key==='impact'||key==='ko'){
       if(w===3)return note(4300,1,.29,v,'noise',pan)
@@ -58,10 +69,11 @@ export function audio(prefs){
       if(a)note(...a,key==='load'?.85:.22,v*.65,'sine',pan)
     }
   }
-  function play(map){
+  function play(map,finale){
     if(!ctx||!prefs.music||document.hidden||ctx.currentTime<next)return
     const n=[110,98,123.47][map],i=beat++%32
-    next=ctx.currentTime+[.16,.19,.14][map]
+    next=ctx.currentTime+[.16,.19,.14][map]*(finale?.77:1)
+    if(finale&&i%2===0)note(155,41,.16,.08,'triangle')
     const base=n*[1,.75,.891,1.19][i>>3]
     if(i%4===0){
       note(base,base,.52,.065,'triangle')
@@ -73,5 +85,5 @@ export function audio(prefs){
       note(f,f,.45,.024,'sine',Math.sin(i)*.45)
     }
   }
-  return {unlock,cue,play,close:()=>ctx?.close()}
+  return {unlock,cue,chime,play,close:()=>ctx?.close()}
 }

@@ -1,4 +1,4 @@
-import {W,HZ,clamp,floor,ground,SQUAD} from '../../public/rohrkrepierer/rules.js'
+import {W,HZ,clamp,floor,ground,SQUAD,allies} from '../../public/rohrkrepierer/rules.js'
 
 const height=(g,x)=>floor(g.columns,g.foam,x,g.tick)
 export function deploy(g,b){
@@ -22,10 +22,10 @@ function visible(g,u,p){
 export function advanceSquads(g,hits,event){
   g.squads=g.squads.filter(s=>{
     if(g.tick>=s.end)return false
-    const centre=s.units[2]
+    const centre=s.units[Math.floor(s.units.length/2)]
     let target,nearest=Infinity
     for(const p of g.players){
-      if(p.slot===s.owner||p.dead||p.dnf||p.safe>g.tick)continue
+      if(p.slot===s.owner||allies(p,g.players[s.owner])||p.dead||p.dnf||p.safe>g.tick)continue
       const d=Math.hypot(p.x-centre.x,p.y-centre.y)
       if(d<nearest){nearest=d;target=p}
     }
@@ -36,7 +36,7 @@ export function advanceSquads(g,hits,event){
       const inRange=target&&Math.hypot(dx,target.y-u.y)<=115
       const clear=inRange&&visible(g,u,target)
       // Keep a compact line, closing in on a crest if it blocks the shot.
-      const goal=target?target.x-s.dir*(clear?65:12)+(i-2)*13:u.x
+      const goal=target?target.x-s.dir*(clear?65:12)+(i-(s.units.length-1)/2)*13:u.x
       const step=clamp(goal-u.x,-106/HZ,106/HZ)
       u.x=clamp(u.x+step,4,W-4)
       const y=height(g,u.x)

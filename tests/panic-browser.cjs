@@ -68,9 +68,14 @@ async function run(){
   await host.getByText('2 online').waitFor()
   await snap(host,'lobby')
   const h=host.frameLocator('iframe'),g=guest.frameLocator('iframe')
+  const options=async(page=host)=>{
+    await page.locator('#roomOptions[aria-pressed=false]').click()
+    await page.frameLocator('iframe').locator('#modeGuide').waitFor()
+  }
   const add=()=>host.click('[data-game=panic] .enter')
   await add()
   await h.locator('#start').waitFor()
+  await options()
   assert.equal(await h.locator('#guide #code').count(),0)
   assert.equal(await h.getByRole('button',{name:/Einladen/i}).count(),0)
   await host.click('#share')
@@ -110,6 +115,13 @@ async function run(){
   await h.locator('#addBot').click()
   await h.getByLabel('Stufe Bot 1',{exact:true}).selectOption('3')
   await h.getByText('2 / 12').waitFor()
+  await h.locator('#balanceToggle').click()
+  await h.getByLabel('Handicap Bot 1',{exact:true}).selectOption('-10')
+  await h.locator('#balanceSummary').filter({hasText:'Bot 1 −10 %'}).waitFor()
+  await snap(host,'handicap')
+  await h.locator('#balanceReset').click()
+  await h.locator('#balanceSummary').filter({hasText:'Alle normal'}).waitFor()
+  await h.locator('#balanceToggle').click()
   await snap(host,'menu')
   await readyAll(browser)
   await h.locator('#start').click()
@@ -118,10 +130,46 @@ async function run(){
   assert.equal(state.mode,'time')
   assert.ok(state.players.every(p=>p.level===4&&p.grace===400))
   assert.equal(state.players[1].cpuLevel,3)
+  // Render the rare high tiers at fixed simulation times, including the
+  // compact message when the stack reaches the top of the field.
+  await h.locator('#field').evaluate(async(field,p)=>{
+    const {draw}=await import('/panic/render.js')
+    const {popTiming,popAt}=await import('/panic/rules.js')
+    const canvas=document.createElement('canvas')
+    canvas.id='chainSample'
+    canvas.style.cssText='position:fixed;top:0;left:0;width:310px;height:660px;z-index:999'
+    document.body.append(canvas)
+    const ctx=canvas.getContext('2d'),labels=[]
+    const text=ctx.fillText.bind(ctx)
+    ctx.fillText=(value,...args)=>{labels.push(String(value));text(value,...args)}
+    for(const [chain,title] of [[2,'KETTE ×2'],[3,'KETTE ×3'],[4,'KETTE ×4'],[5,'FANTASTISCH!'],[7,'UNGLAUBLICH!'],[10,'PANEL PANIC!']]){
+      const timing=popTiming(3,1,0,chain)
+      const pop={...timing,kind:'pop',chain,serial:chain,indices:[36,37,38],count:3,cleared:1,
+        colors:'222',bonus:1000,left:timing.duration-popAt(timing,1)-100}
+      labels.length=0
+      draw(canvas,{...p,serial:chain,motions:[pop],y:8,rise:0,cells:'0'.repeat(37)+'22'+p.cells.slice(39)},chain*3000,0,true)
+      if(!labels.includes(title))throw Error('Missing chain label '+title)
+    }
+    const rescue=document.createElement('canvas')
+    rescue.id='rescueSample'
+    rescue.style.cssText=canvas.style.cssText
+    rescue.style.left='315px'
+    document.body.append(rescue)
+    const high={...p,cells:'000000'+'010000'.repeat(5)+p.cells.slice(36),freeze:920,
+      motions:[],rescue:{id:1,close:true,bonus:1000,left:1020}}
+    const hud=rescue.getContext('2d'),hudText=hud.fillText.bind(hud)
+    hud.fillText=(value,...args)=>{labels.push(String(value));hudText(value,...args)}
+    draw(rescue,high,40000,0,true)
+    if(!labels.includes('GERETTET!'))throw Error('Missing last-second rescue')
+  },state.players[0])
+  await h.locator('#chainSample').screenshot({path:'shots/panic-chain.png'})
+  await h.locator('#rescueSample').screenshot({path:'shots/panic-rescue.png'})
+  await h.locator('#rescueSample,#chainSample').evaluateAll(nodes=>nodes.forEach(n=>n.remove()))
   await host.waitForTimeout(2400)
   assert.ok(state.players[1].score>0)
   assert(await h.locator('#links').isHidden())
   await h.locator('#reset').click();await h.locator('#stop').click()
+  await options()
   await h.locator('#clearBots').click()
   await h.getByText('1 / 12').waitFor()
   await h.locator('[data-mode=training]').click()
@@ -155,7 +203,7 @@ async function run(){
   })
   await host.keyboard.press('ControlLeft')
   await h.locator('#score').filter({hasText:/[1-9]/}).waitFor()
-  await host.waitForTimeout(740)
+  await host.waitForTimeout(860)
   const tones=await h.locator('#field').evaluate(c=>{c.restoreAudio();return c.tones})
   const beats=tones.filter(t=>t.hz>=329&&t.hz<1000)
   assert.ok(beats.length>=3,JSON.stringify(tones))
@@ -260,6 +308,7 @@ async function run(){
   await pad([11]);await pad()
   await h.locator('#statistics').waitFor({state:'hidden'})
   await h.locator('#again').click()
+  await options()
   await h.locator('[data-mode=endless]').click()
   await checkGuide(h,/oberen Rand.*immer schneller/)
   await readyAll(browser)
@@ -290,6 +339,7 @@ async function run(){
   assert(await h.locator('#play').isHidden())
   assert.equal(await h.locator('#field').evaluate(c=>c.style.translate),'')
   await h.locator('#again').click()
+  await options()
   await h.locator('[data-mode=royale]').click()
   await checkGuide(h,/Störblöcke.*Metall/)
   await h.locator('#speed').selectOption('1')
@@ -298,6 +348,7 @@ async function run(){
   await h.locator('#target').filter({hasText:'Bot 1'}).waitFor()
   assert.equal(state.players[1].cpuLevel,1)
   await h.locator('#reset').click();await h.locator('#stop').click()
+  await options()
   await h.locator('#clearBots').click()
   await h.getByText('1 / 12').waitFor()
   assert.equal(await h.locator('[data-mode]').count(),4)
@@ -311,6 +362,8 @@ async function run(){
   await h.locator('#start').click()
   await h.locator('#target').filter({hasText:'Bot 1'}).waitFor()
   await h.locator('#attacker').filter({hasText:'Bot 2'}).waitFor()
+  assert.equal(await h.locator('.other[data-role=target]').count(),1)
+  assert.equal(await h.locator('.other[data-role=attacker]').count(),1)
   await h.locator('#banner').waitFor({state:'hidden'})
   await host.waitForTimeout(2700)
   assert.ok(state.players[1].score>0)
@@ -322,6 +375,12 @@ async function run(){
   await pad()
   await pad([10]);await pad()
   await h.locator('#banner').filter({hasText:'Pause'}).waitFor()
+  await h.locator('#play.finalWatch').waitFor()
+  await h.locator('#field').waitFor({state:'hidden'})
+  const views=await h.locator('.other:visible').evaluateAll(nodes=>nodes.map(c=>c.clientWidth))
+  assert.equal(views.length,2)
+  assert.equal(views[0],views[1])
+  await snap(host,'final-watch')
   assert.match(await h.locator('#rule').textContent(),/RT vergrößern/)
   await pad([5]);await pad()
   await pad([5]);await pad()
@@ -338,10 +397,21 @@ async function run(){
   await h.locator('#fast').filter({hasText:'Normales Tempo'}).waitFor()
   await pad([11]);await pad()
   await h.locator('#cancel[open] #stop').click()
+  await options()
   await h.getByLabel('Bot 2 entfernen').click()
   await h.getByLabel('Bot 1 entfernen').click()
   await h.getByRole('button',{name:'Runde starten'}).waitFor()
   await guest.tap('[data-game=panic] .enter')
+  await h.getByText('2 / 12').waitFor()
+  await h.locator('#balanceToggle').click()
+  await h.getByLabel('Handicap Mika',{exact:true}).selectOption('-15')
+  await g.locator('#balanceSummary').filter({hasText:'Mika −15 %'}).waitFor()
+  await g.locator('#balanceToggle').tap()
+  assert(await g.getByLabel('Handicap Mika',{exact:true}).isDisabled())
+  await g.locator('#balanceToggle').tap()
+  await h.locator('#balanceReset').click()
+  await h.locator('#balanceToggle').click()
+  await options(guest)
   await g.getByText('Mika · du').waitFor()
   await checkGuide(g,/Störblöcke.*Metall/)
   await h.locator('[data-mode=time]').click()
@@ -359,6 +429,23 @@ async function run(){
   await g.locator('#banner').waitFor({state:'hidden'})
   assert.equal(state.players[0].cells,state.players[1].cells)
   await snap(host,'duel');await snap(guest,'phone')
+  for(const frame of [h,g]){
+    const sizes=await frame.locator('#play.finale :is(#field,.other):visible').evaluateAll(nodes=>nodes.map(c=>c.clientWidth))
+    assert.equal(sizes.length,2)
+    assert.ok(Math.abs(sizes[0]-sizes[1])<=1)
+  }
+  await h.locator('#field').evaluate(async field=>{
+    const {drawFlights}=await import('/panic/rivalry.js')
+    const layer=document.createElement('div')
+    const boards=new Map([['a',field],['b',document.querySelector('.other')]])
+    const roster=[{id:'b',flights:[{from:'a',w:6,h:1,type:6,delay:400,flight:500}]}]
+    drawFlights(layer,roster,boards,'a',0,false)
+    const first=layer.querySelector('.outgoing').style.transform
+    drawFlights(layer,roster,boards,'a',200,false)
+    if(first===layer.firstChild.style.transform)throw Error('Stationary attack')
+    drawFlights(layer,roster,boards,'a',200,true)
+    if(layer.childElementCount)throw Error('Attack with reduced motion')
+  })
   // Render the rare combination of both attack types at a fixed animation frame.
   await h.locator('#field').evaluate(async(field,p)=>{
     const {draw,LOSS_MS}=await import('/panic/render.js')
@@ -419,6 +506,7 @@ async function run(){
   await h.locator('.champ').filter({hasText:'Host'}).waitFor()
   await snap(host,'result')
   await h.locator('#again').click()
+  await options()
   await h.locator('[data-mode=royale]').click()
   await guest.tap('[data-game=panic] .enter')
   const players=await Promise.all(Array.from({length:10},(_,i)=>join(url,i+3)))
@@ -449,6 +537,8 @@ async function run(){
   await g.locator('#medals span').first().waitFor()
   await g.locator('#details').tap()
   assert.equal(await g.locator('#statTable thead th').count(),13)
+  for(const name of ['Kettenkönig','Comeback Kid','Abrissbirne','Überraschungsgast','Präzisionsarbeit','Blitzableiter'])
+    assert.equal(await g.locator('#statTable').getByText(name,{exact:true}).count(),1)
   await snap(guest,'phone-statistics')
   await g.locator('#statistics button').tap()
   for(let i=0;i<state.awards.length;i++)await h.locator('#nextAward:enabled').click()
@@ -470,7 +560,8 @@ async function run(){
   await guest.tap('[data-priority="1"]')
   await host.locator('.rankRow:not(.waiting)').nth(1).waitFor()
   await host.click('#seriesStart')
-  await h.getByText('Mika',{exact:true}).waitFor()
+  await options()
+  await h.locator('#names').getByText('Mika',{exact:true}).waitFor()
   await h.locator('[data-mode=royale]').click()
   await readyAll(browser)
   await h.locator('#start').click()

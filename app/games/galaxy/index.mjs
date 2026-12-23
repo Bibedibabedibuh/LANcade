@@ -2,7 +2,7 @@ import {advanceReport} from '../../presentation.mjs'
 import {createMatch,tick,standings,finalScores,dt,flightSpeed} from './engine.mjs'
 import {showDuration} from '../../public/reveal.js'
 import {groundView} from './ground.mjs'
-import {defaults,modes,trackingTime,colors,canLaunch,seekerKind} from '../../public/galaxy/rules.js'
+import {defaults,modes,trackingTime,colors,canLaunch,seekerKind,secondsRemaining} from '../../public/galaxy/rules.js'
 
 const safeInt=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
 const position=e=>[e.id,e.type??e.kind??+e.homing,Math.round(e.x),Math.round(e.y)]
@@ -14,12 +14,16 @@ function packShot(b){
     row.push(Math.round(100*Math.atan2(b.vy,b.vx)))
     if(a.hp>0)row.push(Math.round(a.x),Math.round(a.y),a.w,a.h)
   }else if(b.special)row.push(Math.round(100*b.vx/-b.vy))
+  // Upgraded main fire has a sixth field. The fifth holds the current
+  // beam length for lasers or the flight slope for shells.
+  else if(b.tier)row.push(Math.round(b.beam??100*b.vx/-b.vy),b.tier)
   return row
 }
 function pack(e){
   const pose=e.heading??Math.round((e.bank||0)*2)/2
   const row=[...position(e),e.w,e.h,e.hp,e.max,!!e.flash,pose,Math.max(0,Math.min(8,Math.ceil(e.cd*30)))]
-  if(e.lock!==undefined)row.push(e.lock)
+  if(e.bonus)row.push(e.bonus)
+  else if(e.lock!==undefined)row.push(e.lock)
   // Only bosses use the optional tail for recoil. Keep the sniper's angle
   // and every other enemy packet unchanged.
   else if(e.firedAt!==undefined&&e.age-e.firedAt<.2)row.push(Math.round((e.age-e.firedAt)/dt))
@@ -27,11 +31,13 @@ function pack(e){
 }
 export function view(p){
   const {hp,cursor,up,weapon,nova,rocketReload,special,attack,boss,scroll,effect,noticeTime,notice,safe,slow,life,stage,sector}=p
-  return {slot:p.slot,speed:Math.round(flightSpeed(p)*1000)/1000,hp,cursor,up,weapon,nova,rocketReload,special,attack,boss,scroll,effect,notice:noticeTime&&!p.incoming?notice:'',safe,slow,life,stage,sector,
+  return {slot:p.slot,speed:flightSpeed(p),hp,cursor,up:[...up.slice(0,5),nova],weapon,nova,rocketReload,special,attack,boss,scroll,effect,notice:noticeTime&&!p.incoming?notice:'',safe,slow,life,stage,sector,
+    muzzle:p.lastVolley!=null&&life-p.lastVolley<.09?Math.round((1-(life-p.lastVolley)/.09)*100)/100:0,
     startIn:p.startIn,cause:p.dead?p.cause:undefined,afflicted:p.afflicted,attacker:p.effect>=0?p.attacker:'',shade:p.shade,
     shadePhase:p.shade?p.shadePhase:undefined,
     theft:p.theft?.text,reinforcements:p.enemies.filter(e=>e.reinforcement&&e.hp>0).length,
     missiles:p.bullets.filter(b=>b.homing).map(b=>Math.max(0,trackingTime-b.t)),
+    hint:p.hint,outgoing:p.outgoing,pending:p.pending,
     pass:p.pass,alert:p.alert,ground:groundView(p),enemies:p.enemies.map(pack),bullets:p.bullets.map(position),shots:p.shots.map(packShot),
     trail:[9,18,27].slice(0,up[3]).map(i=>p.trail[i]||{x:p.x,y:p.y}),
     items:p.items,fx:p.fx}
@@ -39,7 +45,7 @@ export function view(p){
 export function createGame({broadcastView,beforeStart,onStart,host,session=false,onChange,onResult,clock=()=>performance.now()}){
   const clients=new Map(),settings={...defaults},bots=[]
   let game=null,closed=false,stamp=0,serial=0
-  const running=()=>game&&!game.finished
+  const running=()=>game&&!game.final
   const humans=()=>[...clients.values()].slice(0,12)
   const roster=()=>[...humans(),...bots].slice(0,12)
   // Only lobby identities carry a verified Dashboard selection. Keep the
@@ -71,14 +77,14 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
   }
   function broadcast(){
     const rows=game?game.final??standings(game):roster().map(({name,id,bot,ship,team,color},slot)=>({name,id,ship,bot,team,slot,color}))
-    const report=game?.finished?{awards:game.awards,step:game.reveal.step,unlock:game.reveal.unlock,
+    const report=game?.final?{awards:game.awards,step:game.reveal.step,unlock:game.reveal.unlock,
       history:game.reveal.step>game.awards.length||!game.awards.length?game.history:undefined,
       elapsed:Math.max(0,clock()-game.reveal.start)}:undefined
     const phase=status().phase,marks=game?.players.map(a=>a.deaths.slice(-48))
     function frame(id){
       const p=pilot(id)||game?.players[0]
       return JSON.stringify({id,host:id===host.id,session,settings,rows,phase,
-        time:game?.time,report,world:running()?view(p):null,marks})
+        time:game?.time,freeze:game?.freeze,report,world:running()?view(p):null,marks})
     }
     broadcastView?.(()=>frame('viewer'))
     for(const c of clients.values()){
@@ -103,13 +109,24 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     if(!running())return
     const now=clock()
     stamp=Math.max(stamp,now-1000)
-    while(stamp+dt*1000<=now&&running()){tick(game);stamp+=dt*1000}
-    if(game.finished)finish()
-    else broadcast()
+    // Stretch only the last 20 simulation ticks. Scoring and scoring time
+    // are identical to a normal round, then the authoritative scene freezes.
+    while(!game.finished){
+      const interval=dt*(secondsRemaining(game,game.time)<=1/3?3000:1000)
+      if(stamp+interval>now)break
+      tick(game)
+      stamp+=interval
+    }
+    if(game.finished){
+      game.freeze=Math.min(1,(now-stamp)/850)
+      if(game.freeze>=1)return finish()
+    }
+    broadcast()
   }
   function handle(c,m){
     const owner=c.id===host.id
     if(running()){
+      if(game.finished)return
       if(m.type==='stop'&&owner&&game.time>0)return finish()
       const p=pilot(c.id)
       if(!p||m.type!=='input'||!Array.isArray(m.keys))return

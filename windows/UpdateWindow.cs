@@ -18,6 +18,7 @@ sealed class UpdateWindow : Form {
     readonly ProgressBar progress = new ProgressBar();
     readonly Button retry = new Button(), access = new Button(), offline = new Button();
     bool installing;
+    readonly CancellationTokenSource closing = new CancellationTokenSource();
     int result=1;
 
     [STAThread]
@@ -92,7 +93,10 @@ sealed class UpdateWindow : Form {
         Opacity=0;
         ShowInTaskbar=false;
         Shown+=(s,e)=>Check();
-        FormClosing+=(s,e)=>{ if (installing && e.CloseReason==CloseReason.UserClosing) e.Cancel=true; };
+        FormClosing+=(s,e)=>{
+            if (installing && e.CloseReason==CloseReason.UserClosing) e.Cancel=true;
+            else closing.Cancel();
+        };
     }
     internal int Result { get { return result; } }
 
@@ -179,7 +183,7 @@ sealed class UpdateWindow : Form {
             catch { Error("Die gespeicherte Update-Version konnte nicht gelesen werden.",false); return; }
             if (!diagnostic && Updates.CanPlayOffline(installed,minimum,e)) { Finish("OFFLINE",0); return; }
             bool denied=e is UnauthorizedAccessException && e.Message.StartsWith("GitHub");
-            string reason=e is InvalidDataException || denied ? e.Message :
+            string reason=e is InvalidDataException || e is TimeoutException || denied ? e.Message :
                 e is HttpRequestException || e is OperationCanceledException ? "Keine Verbindung zu GitHub. Prüfe deinen Internetzugang." :
                 "Update fehlgeschlagen. Prüfe den freien Speicher, die Schreibrechte und ob eine andere Instanz läuft.";
             Error((minimum>installed ? "Version "+minimum+" ist erforderlich. " : "")+reason,denied,denied && minimum<=installed);
@@ -192,7 +196,8 @@ sealed class UpdateWindow : Form {
         try {
             using (var zip=new FileStream(Path.Combine(directory,id+".zip"),FileMode.CreateNew,
                     FileAccess.ReadWrite,FileShare.None,81920,FileOptions.DeleteOnClose)) {
-                github.Download(asset,zip,report.Report);
+                github.Download(asset,zip,report.Report,closing.Token);
+                closing.Token.ThrowIfCancellationRequested();
                 Invoke((Action)delegate { detail.Text="Prüfe Download und Programmversion …"; });
                 Updates.Extract(zip,asset,latest,staged);
             }

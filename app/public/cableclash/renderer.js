@@ -1,3 +1,4 @@
+import {powers} from './arena.js'
 export const colors=['#24efd7','#ff566e','#ffbe27','#b587ff','#ff862d','#42adff','#a2e34c','#ff87d8','#e5ebfa','#eeaf91','#71bfbc','#d4d157']
 export const symbols=['»','●','▰','+','×','◇',':','Ⅱ','○','▪','▲','–']
 const ink='#060e1e',white='#fffcf0'
@@ -44,6 +45,34 @@ function chip(g,scale=1){
 }
 // Shapes and numerals match the legend in the room.
 export function collectible(g,value){
+  if(value===10){
+    const star=Array.from({length:11},(_,i)=>{
+      const r=i%2?14:21
+      return [r*Math.sin(i*Math.PI/5),-r*Math.cos(i*Math.PI/5)]
+    })
+    path(g,star,white,2,'#ffb61f')
+    label(g,'10',0,1,18,ink)
+    return
+  }
+  if(powers[value]){
+    const color=powers[value][1]
+    box(g,-18,-18,36,36,11,ink,color,3)
+    g.lineJoin=g.lineCap='round'
+    if(value==='magnet'){
+      path(g,[[-9,-10],[-9,6],[0,11],[9,6],[9,-10]],color,6)
+      for(const x of [-9,9])path(g,[[x,-10],[x,-6]],white,6)
+    }else if(value==='firewall'){
+      path(g,[[0,-13],[12,-8],[9,6],[0,13],[-9,6],[-12,-8],[0,-13]],white,2,color)
+      path(g,[[0,-8],[0,7]],ink,3)
+    }else if(value==='ghost'){
+      path(g,[[-12,12],[-12,-6],[-6,-12],[6,-12],[12,-6],[12,12],[6,7],[0,12],[-6,7],[-12,12]],white,2,color)
+      for(const x of [-5,5])box(g,x-2,-5,4,7,2,ink)
+    }else if(value==='lag'){
+      g.beginPath();g.arc(0,0,11,0,2*Math.PI);g.lineWidth=3;g.strokeStyle=color;g.stroke()
+      path(g,[[0,-7],[0,0],[-6,0]],white,4)
+    }else path(g,[[3,-14],[-11,3],[0,3],[-4,14],[11,-4],[1,-4],[3,-14]],white,1.5,color)
+    return
+  }
   if(value===1)return chip(g)
   if(value===2){
     box(g,-14,-13,28,26,4,'#1485bd',ink,3)
@@ -125,7 +154,7 @@ function passages(route,start,finish,portals){
     }
     gaps.add(i)
     const exit=portals.find(p=>p[0]===a[0]&&p[1]===a[1])
-    const entry=exit&&portals.find(p=>p!==exit)
+    const entry=exit&&portals[portals.indexOf(exit)^1]
     const dx=entry?entry[0]-b[0]:Math.sign(b[0]-a[0])*44
     const dy=entry?entry[1]-b[1]:Math.sign(b[1]-a[1])*44
     angles.push(Math.atan2(dy,dx))
@@ -224,7 +253,7 @@ function line(g,points,slot,own=false,pose){
     const sprite=bandSprite(slot)
     for(const {point,angle,width,opacity} of pose.marks){
       local(g,...point,angle,1,()=>{
-        g.globalAlpha=opacity
+        g.globalAlpha*=opacity
         g.drawImage(sprite,22-width/2,0,width,34,-width/2,-17,width,34)
       })
     }
@@ -244,12 +273,13 @@ function line(g,points,slot,own=false,pose){
   cap(points[0],pose?.headAngle??angle(1)+Math.PI,()=>plug(g,c,own))
 }
 
-function socket(g){
+const socketColor=(arena,c)=>['#c386ff','#34deff','#ff77ac'][arena.portals.indexOf(c)>>1]
+function socket(g,color){
   g.beginPath()
   g.arc(0,0,18,0,Math.PI*2)
   g.fillStyle='#10072a'
   g.fill()
-  g.strokeStyle='#c386ff'
+  g.strokeStyle=color
   g.lineWidth=4
   g.stroke()
   for(let i=0;i<4;i++)local(g,0,0,i*Math.PI/2,1,()=>{
@@ -257,7 +287,7 @@ function socket(g){
   })
   g.beginPath()
   g.arc(0,0,5,0,Math.PI*2)
-  g.fillStyle='#8439dc'
+  g.fillStyle=color
   g.fill()
 }
 function barrier(g){
@@ -285,9 +315,9 @@ function grid(w,h,arena){
   if(arena){
     for(const c of arena.blocks)local(g,(c%w+.5)*44,(Math.floor(c/w)+.5)*44,0,1,()=>barrier(g))
     for(const c of arena.portals)local(g,(c%w+.5)*44,(Math.floor(c/w)+.5)*44,0,1,()=>{
-      g.shadowColor='#ad61ff'
+      g.shadowColor=socketColor(arena,c)
       g.shadowBlur=8
-      socket(g)
+      socket(g,g.shadowColor)
     })
     if(arena.options.wrap)for(let side=0;side<4;side++){
       const span=(side%2?h:w)*44
@@ -328,12 +358,16 @@ export class Renderer{
     this.canvas=canvas
     this.g=canvas.getContext('2d')
     this.effects=[]
-    this.motion=new Motion()
+    this.motions=[]
   }
   set(s,id,reduced){
-    const previous=this.motion.current?.state
+    const previous=this.state
     const now=performance.now()
-    this.motion.set(s,now)
+    this.state=s
+    for(const p of s.players){
+      const m=this.motions[p.slot]??=new Motion()
+      m.set({round:s.round,tick:p.steps,interval:p.interval,player:p},now)
+    }
     this.dirty=true
     this.id=id
     this.reduced=reduced
@@ -349,18 +383,29 @@ export class Renderer{
   }
   draw(now){
     if(!this.dirty)return
-    const {state:s,old,t}=this.motion.sample(now),g=this.g
+    const s=this.state,g=this.g,blackout=s.active?.kind==='blackout'
     const at=c=>[(c%s.w+.5)*44,(Math.floor(c/s.w)+.5)*44]
     g.drawImage(this.base,0,0)
+    if(blackout){
+      g.fillStyle='#010317da'
+      g.fillRect(0,0,this.canvas.width,this.canvas.height)
+      for(const c of [...s.blocks,...s.portals]){
+        const [x,y]=at(c)
+        g.drawImage(this.base,x-22,y-22,44,44,x-22,y-22,44,44)
+      }
+    }
     for(const c of s.food)local(g,...at(c),0,1,()=>{
-      const value=s.values[c]??1
-      if(!this.reduced){g.shadowBlur=10;g.shadowColor=value===2?'#36cdff':'#ffbf25'}
+      const value=s.powerCells[c]??s.values[c]??1
+      if(!this.reduced){g.shadowBlur=10;g.shadowColor=powers[value]?.[1]??(value===2?'#36cdff':'#ffbf25')}
       collectible(g,value)
     })
     const occupied=new Set(s.players.flatMap(p=>p.body))
     let tag
     for(const p of s.players){
       const own=this.id===p.id
+      if(own&&p.crashCell!=null&&s.time-p.crashAt<1300)local(g,...at(p.crashCell),0,1,()=>{
+        for(const a of [-1,1])path(g,[[-15,-15*a],[15,15*a]],'#ff596d',7)
+      })
       if(p.spawn){
         g.setLineDash([6,5])
         for(const c of p.spawn.body){
@@ -371,13 +416,39 @@ export class Renderer{
         label(g,['→','↓','←','↑'][p.spawn.dir],...at(p.spawn.body[0]),30,white)
       }
       if(!p.body.length)continue
-      const pose=cablePose(p,old?.players[p.slot],s.w,t,s.portals)
+      const {state,old,t}=this.motions[p.slot].sample(now)
+      const pose=cablePose(state.player,old?.player,s.w,t,s.portals)
       const {points,released}=pose
       if(released!=null&&!occupied.has(released)&&!s.food.includes(released)){
         const [x,y]=at(released)
         for(let i=0;i<4;i++)local(g,x,y,i*Math.PI/2,1,()=>path(g,[[-16,-8],[-16,-16],[-8,-16]],'#f7fbffb0',2.4))
       }
+      g.save()
+      if(p.ghost>s.time)g.globalAlpha=.58
+      if(blackout&&!this.reduced){
+        g.shadowBlur=15
+        g.shadowColor=colors[p.slot]
+        g.lineWidth=26;g.strokeStyle=colors[p.slot]
+        g.beginPath()
+        for(const run of pose.runs??[points])trace(g,run)
+        g.stroke()
+        g.shadowBlur=0
+      }
       line(g,points,p.slot,own,pose)
+      g.restore()
+      local(g,...points[0],0,1,()=>{
+        if(p.firewall||p.safe>s.time||p.ghost>s.time||p.magnet>s.time){
+          g.strokeStyle=p.safe>s.time?'#62ffda':powers[p.firewall?'firewall':p.ghost>s.time?'ghost':'magnet'][1]
+          if(!p.firewall)g.setLineDash([9,4])
+          g.lineWidth=4
+          g.beginPath();g.arc(0,0,26,0,Math.PI*2);g.stroke()
+          g.setLineDash([])
+        }
+        if(p.rank===1&&s.players.every(q=>q===p||q.rank!==1)){
+          const y=points[0][1]<42?30:-28
+          path(g,[[-13,y+5],[-16,y-8],[-6,y-2],[0,y-12],[6,y-2],[16,y-8],[13,y+5],[-13,y+5]],ink,2,'#ffc540')
+        }
+      })
       if(own){
         const [x,y]=points[0]
         // Keep the label out of a contested gap or a nearby player's face.
@@ -406,13 +477,13 @@ export class Renderer{
         for(let i=0;i<4;i++)local(g,0,0,i*Math.PI/2,1,()=>{
           const rim=[[-10,-19],[-19,-19],[-19,-10]]
           path(g,rim,ink,7)
-          path(g,rim,'#fa9cff',4)
+          path(g,rim,socketColor(s,c),4)
         })
       })
     }
     tag?.()
     this.effects=this.effects.filter(e=>now-e.born<560)
-    this.dirty=(!!this.motion.current.old&&now<this.motion.current.end)||this.effects.length>0
+    this.dirty=s.players.some(p=>now<this.motions[p.slot].current.end)||this.effects.length>0
     for(const e of this.effects){
       const age=Math.max(0,now-e.born)/560,[x,y]=at(e.cell)
       const crash=e.kind==='self'||e.kind==='crash'

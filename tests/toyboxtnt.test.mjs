@@ -7,15 +7,15 @@ import {createGame} from '../app/games/toyboxtnt/index.mjs'
 import {arena} from '../app/games/toyboxtnt/arena.mjs'
 import {explode,rays} from '../app/games/toyboxtnt/blast.mjs'
 import {forecast} from '../app/games/toyboxtnt/bots.mjs'
-import {next,cell,closing,FUSE,walk,speed,finale,HALF,timeLabel,RATE} from '../app/public/toyboxtnt/rules.js'
+import {next,cell,closing,FUSE,walk,speed,finale,HALF,timeLabel,RATE,aim,FLIGHT,GHOST_COOLDOWN} from '../app/public/toyboxtnt/rules.js'
 import {items,sweets,useMode} from '../app/public/toyboxtnt/items.js'
 import {take,drop} from '../app/games/toyboxtnt/items.mjs'
 import {PartySeries} from '../app/series.mjs'
 import {Dashboard} from '../app/dashboard.mjs'
 
 const roster=n=>Array.from({length:n},(_,i)=>({id:'id'+i,name:'Test '+i,avatar:i}))
-function setup(n=2){
-  const s=match(roster(n),282)
+function setup(n=2,mode='classic'){
+  const s=match(roster(n),282,true,mode)
   s.t=0;s.grid.fill('.');s.gates={}
   return s
 }
@@ -125,6 +125,7 @@ test('all eight movement directions retain the last facing in idle multiplayer s
     assert.equal(view(s).players[0].heading,heading)
     p.dir=-1;tick(s)
     assert.equal(view(s).players[0].heading,heading)
+    assert.equal(view(s).players[0].facing,[0,2,4,6,1,3,5,7][dir])
   }
 })
 test('corner buffering, timed gate lock, caps, final band and timeout tie',()=>{
@@ -188,10 +189,10 @@ function grant(s,p,item){
   s.items[k]=item;take(s,p,k)
   assert.equal(s.items[k],undefined)
 }
-test('all 24 extras can drop, sweets leave the ranking alone and skull spreads then expires',()=>{
+test('all 26 extras can drop, sweets leave the ranking alone and skull spreads then expires',()=>{
   const s=setup(),[p,q]=s.players,found=new Set()
   for(let i=0;i<30000;i++){const id=drop(s);if(id)found.add(id)}
-  assert.equal(found.size,24);assert.deepEqual(found,new Set(Object.keys(items)))
+  assert.equal(found.size,26);assert.deepEqual(found,new Set(Object.keys(items)))
   for(const item of sweets)grant(s,p,item)
   assert.equal(p.treats,2100);assert.equal(p.wins,0);assert.equal(p.sum,0)
   s.random=()=>0
@@ -255,6 +256,99 @@ test('one impact per victim for a simultaneous blast, including the last hit',()
   assert.equal(s.phase,'pause')
   assert.deepEqual(view(s).events.filter(e=>e.kind==='hit'),[{kind:'hit',slot:p.slot,t:1}])
 })
+test('ghost throws have a full warning, a fixed cooldown and just one comeback per round',()=>{
+  const s=setup(4,'revenge'),[p,q,r]=s.players
+  const shoot=()=>input(s,p,{seed:s.seed,round:1,tick:s.t,seq:(p.seq??0)+1,dir:-1,bomb:true})
+  const kill=who=>{s.bombs.push({owner:who.slot,k:cell(s,who),at:s.t+1,range:1});tick(s)}
+  grant(s,p,'full');grant(s,p,'magnet');kill(p)
+  assert(!p.alive&&p.ghost);assert.equal(p.place,4)
+  assert(shoot());tick(s);assert.equal(s.throws.length,0)
+  run(s,RATE)
+  Object.assign(p.ghost,{rail:5.5,depth:4})
+  assert.equal(aim(s,p.ghost).k,at(s,5,3))
+  assert(shoot());tick(s)
+  const thrown=s.throws[0]
+  assert.equal(thrown.at,s.t+FLIGHT);assert.equal(thrown.range,1)
+  assert.equal(p.ghost.ready,s.t+GHOST_COOLDOWN)
+  Object.assign(q,{x:6,y:3})
+  assert(shoot());run(s,FLIGHT-1)
+  assert(q.alive&&!p.alive);assert.equal(s.throws.length,1)
+  tick(s)
+  assert(!q.alive&&q.ghost&&p.alive&&p.returned)
+  assert.equal(p.place,null);assert.equal(q.place,4)
+  assert(!p.magnet&&!p.ghost&&p.range===2&&p.shield>s.t&&!s.fire.has(cell(s,p)))
+  run(s,91);kill(p);assert(p.ghost&&!p.alive)
+  const deadline=finale(s)
+  run(s,RATE)
+  Object.assign(r,{x:5,y:3});grant(s,r,'heart')
+  Object.assign(p.ghost,{rail:5.5,depth:4});assert(shoot());run(s,FLIGHT+1)
+  assert(!r.heart&&!p.alive&&p.ghost)
+  run(s,deadline-s.t)
+  assert(s.players.every(v=>!v.ghost));assert(!shoot())
+})
+test('showdown after two simultaneous exits winds down early without reopening the rim',()=>{
+  const s=setup(4),[a,b,p,q]=s.players
+  Object.assign(p,{x:6,y:4});Object.assign(q,{x:7,y:4})
+  s.bombs=[a,b].map(v=>({owner:v.slot,k:cell(s,v),range:1,at:1}))
+  tick(s)
+  assert(!a.ghost&&!b.ghost)
+  assert.equal(finale(s),1+25*RATE)
+  grant(s,p,'time');assert.equal(finale(s),1+25*RATE)
+  run(s,8*RATE);assert.equal(s.grid[0],'X')
+  run(s,9*RATE);assert.equal(s.grid[at(s,1,1)],'X')
+  run(s,8*RATE);assert.equal(s.grid[0],'X')
+  run(s,10*RATE);assert.equal(s.phase,'pause')
+  assert.equal(s.grid.filter(c=>c!== 'X').length,9)
+  run(s,180);assert(!s.showdown);assert.equal(finale(s),90*RATE)
+})
+test('Team TNT protects teammates, allows self hits and shares wins with eliminated allies',()=>{
+  const s=setup(4,'team'),[p,q,r,v]=s.players
+  s.bombs=[{k:cell(s,r),range:1,owner:p.slot,at:1}]
+  tick(s);assert(r.alive)
+  s.bombs=[{k:cell(s,p),range:1,owner:p.slot,at:2}]
+  tick(s);assert(!p.alive)
+  s.bombs=[q,v].map(o=>({k:cell(s,o),range:1,owner:r.slot,at:3}))
+  tick(s);assert.equal(s.phase,'pause')
+  assert.deepEqual(s.players.map(o=>[o.wins,o.place]),[[1,1],[0,2],[1,1],[0,2]])
+  assert.deepEqual(standings(s)[0],[p.id,r.id])
+})
+test('Hot Potato transfers on touch, keeps the fuse, prevents bounce and eliminates only its holder',()=>{
+  const s=setup(4,'hot'),p=s.players[s.hot.owner],q=s.players[(p.slot+1)%4]
+  const deadline=s.hot.at
+  assert.equal(speed(p),speed(q)*1.15)
+  Object.assign(q,{x:p.x,y:p.y})
+  input(s,p,{seed:s.seed,round:1,tick:0,seq:1,dir:-1,bomb:true})
+  tick(s)
+  assert.equal(s.hot.owner,q.slot);assert.equal(s.hot.at,deadline);assert(!s.bombs.length)
+  run(s,RATE-1);assert(q.carrying&&!p.carrying)
+  s.t=deadline-1;tick(s)
+  assert(p.alive&&!q.alive);assert.equal(s.players.filter(v=>v.carrying).length,1)
+  assert.equal(p.kills,1)
+})
+test('magnet respects walls, reach and curses, decoy spends one successful plant even with a remote',()=>{
+  const s=setup(),p=s.players[0]
+  Object.assign(p,{x:4,y:3})
+  grant(s,p,'magnet')
+  s.items[at(s,4,2)]='skull';s.items[at(s,6,3)]='remote';s.items[at(s,7,3)]='heart'
+  s.grid[at(s,5,3)]='#';run(s,9);assert(!p.remote&&!p.curse)
+  s.grid[at(s,5,3)]='.';run(s,9);assert(p.remote&&!p.heart)
+  grant(s,p,'decoy');p.action=true;s.grid[cell(s,p)]='+';tick(s);assert(p.decoy)
+  s.grid[cell(s,p)]='.';p.action=true;tick(s)
+  const b=s.bombs[0]
+  assert(items[b.disguise]&&!b.remote&&!p.decoy);assert.equal(b.at,s.t+FUSE)
+  grant(s,p,'bomb');p.x=3;p.action=true;tick(s)
+  assert(s.bombs[1].remote&&!s.bombs[1].disguise)
+  grant(s,p,'full');grant(s,p,'power');assert(p.lastItem.capped)
+})
+for(const mode of ['classic','revenge','team','hot']){
+  test(mode+' with twelve bots completes three rounds with valid placements',()=>{
+    const s=match(roster(12).map((p,i)=>({...p,level:i%3})),317,true,mode)
+    for(let i=0;i<420*RATE&&s.phase!=='finished';i++)tick(s)
+    assert.equal(s.phase,'finished')
+    assert(s.players.every(p=>p.rounds.length===3&&p.rounds.every(n=>n>=1&&n<=12)))
+    assert.equal(new Set(s.places.flat()).size,12)
+  })
+}
 test('duplicate, late and previous round inputs cannot plant bombs',()=>{
   const s=setup(),p=s.players[0],m={seed:s.seed,round:1,tick:0,seq:4,dir:2,bomb:true}
   assert(input(s,p,m));assert(!input(s,p,m))
@@ -294,12 +388,16 @@ test('12 human sockets, read-only viewer, replacement, stale input, exactly one 
   }
   const peers=people.map(open)
   room.watch({readyState:1,send(){}},{id:'watch'})
+  assert.equal(viewer.state.mode,'classic')
+  peers[2].input({type:'mode',mode:'hot'});assert.equal(viewer.state.mode,'classic')
+  peers[0].input({type:'mode',mode:'team'});assert.equal(viewer.state.mode,'team')
+  peers[0].input({type:'mode',mode:'classic'})
   peers[2].input({type:'start'});assert.equal(room.status().phase,'lobby')
   peers[0].input({type:'start'});assert.equal(viewer.state.players.length,12)
   peers[3].close();const back=open(people[3])
   assert.equal(back.value.state.players[3].online,true)
-    room.updateUser({...people[3],name:'Mira vom Dashboard'})
-    assert.equal(back.value.state.players[3].name,'Mira vom Dashboard')
+  room.updateUser({...people[3],name:'Mira vom Dashboard'})
+  assert.equal(back.value.state.players[3].name,'Mira vom Dashboard')
   const msg={type:'input',seq:1,tick:0,round:1,seed:viewer.state.seed,dir:-1,bomb:true}
   now=3000
   peers[3].input(msg);peers[0].input(msg)

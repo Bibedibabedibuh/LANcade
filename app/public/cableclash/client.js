@@ -1,7 +1,8 @@
 import {rosterBots} from '../bot-controls.js'
 import {Renderer,colors,symbols,collectible} from './renderer.js'
 import {Sound} from './audio.js'
-import {arenaFlags,move,adjacent} from './arena.js'
+import {setupArena,configure,competition,showClock} from './hud.js'
+import {arenaFlags,extras,move,adjacent,powers,phased} from './arena.js'
 import {gameReport,statistics} from '../ceremony.js'
 
 const $=id=>document.getElementById(id)
@@ -10,7 +11,7 @@ const podium=gameReport('Cable Clash'),renderer=new Renderer($('grid')),sound=ne
 const rules={
   length:['Endlänge','Das längste Kabel bei Ablauf der Zeit gewinnt.'],
   collected:['Gesammelt','Wer in der ganzen Runde die meisten Glieder sammelt, gewinnt.'],
-  combined:['Länge + Gesammelt','Endlänge und alle gesammelten Glieder werden addiert. Die größte Summe gewinnt.']
+  combined:['3 × Länge + Gesammelt','Gesammelte Glieder plus dreifache Endlänge. Die größte Summe gewinnt.']
 }
 document.querySelectorAll('.loot canvas').forEach((canvas,i)=>{
   const g=canvas.getContext('2d')
@@ -33,6 +34,7 @@ let ws,state,me,id,host,watch,seq=0,stopped=false,retry,stamp=0,until=0,held=fal
 let turns=[],turnTick=0
 let padLayout,previous=new Set(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
+setupArena(send)
 const start=()=>send({type:'start',serial:state.round})
 const active=()=>state?.phase==='running'
 function setupControls(){
@@ -50,7 +52,7 @@ options($('level'),1)
 $('start').onclick=start
 for(const type of ['add','fill'])$(type).onclick=()=>send({type,level:+$('level').value})
 for(const el of $('settings').querySelectorAll('select'))el.onchange=()=>send({type:'config',[el.id]:el.id==='mode'?el.value:+el.value})
-for(const key of arenaFlags)$(key).onchange=()=>send({type:'config',[key]:$(key).checked})
+for(const key of [...arenaFlags,...extras])$(key).onchange=()=>send({type:'config',[key]:$(key).checked})
 function marker(p){
   const el=create('span',symbols[p.slot],'marker')
   el.style.background=colors[p.slot]
@@ -74,11 +76,12 @@ function menu(){
   $('duration').value=settings.duration
   $('speed').value=settings.speed
   $('mode').value=settings.mode
+  configure(settings,host)
   show('arenaHelp',arenaFlags.some(key=>settings[key]))
-  for(const key of arenaFlags){
+  for(const key of [...arenaFlags,...extras]){
     $(key).checked=settings[key]
     $(key).disabled=!host
-    show(key+'Help',settings[key])
+    if(arenaFlags.includes(key))show(key+'Help',settings[key])
   }
   for(const el of $('settings').querySelectorAll('select'))el.disabled=!host
   text('note',watch?'Du schaust zu.':!host?'Warte auf den Host':n<2?'Lade jemanden ein oder füge einen Bot hinzu.':
@@ -101,16 +104,16 @@ function menu(){
   }))
   $('players').scrollTop=scroll
 }
-let lastScores
+let lastScores,rivalId
 function table(){
   const players=state.players.slice().sort(byRank)
   const list=$('scoreRows'),expanded=$('table')
-  const signature=JSON.stringify([id,state.round,players.map(p=>[p.id,p.name,p.rank,p.points,p.length,p.dnf])])
+  const signature=JSON.stringify([id,rivalId,state.round,players.map(p=>[p.id,p.name,p.rank,p.points,p.length,p.dnf])])
   if(signature!==lastScores){
     lastScores=signature
     list.style.setProperty('--rows',Math.ceil(players.length/2))
     list.replaceChildren(...players.map(p=>{
-      const row=create('li','','row'+(id===p.id?' mine':''))
+      const row=create('li','','row'+(id===p.id?' mine':rivalId===p.id?' rival':''))
       row.dataset.slot=p.slot
       row.dataset.place=p.dnf?'':p.rank
       const name=nameOf(p)
@@ -132,8 +135,8 @@ function results(){
     columns:['Endlänge','Gesammelt','Punkte'],meta:goal,
     again:host&&start,back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Zum Switch':'Zur Lobby',
     description,
-    stats:box=>box.append(statistics(['Platz','Name','Endlänge','Gesammelt','Rekord','Crashes','Am Stück','Punkte'],
-      rows.map(p=>({values:[p.rank||'–',p.name,p.length,p.collected,p.record,p.crashes,format(p.longest),p.points]})))),
+    stats:box=>box.append(statistics(['Platz','Name','Endlänge','Gesammelt','Rekord','Crashes','Am Stück','Objekte','Verursacht','Selbst','Tunnel','Lücken','Aufgeholt','Punkte'],
+      rows.map(p=>({values:[p.rank||'–',p.name,p.length,p.collected,p.record,p.crashes,format(p.longest),p.pickups,p.kills,p.selfHits,p.tunnels,p.gaps,p.comeback,p.points]})))),
     onStep:({done})=>{if(done)sound.play('win')}
   })
 }
@@ -143,7 +146,7 @@ function note(message,ms=850){
 }
 function directionHint(){
   const arrows=turns.map(d=>['→','↓','←','↑'][d]).join(' ')
-  text('pace',arrows||(1000/state.interval).toFixed(1).replace('.',',')+' / s')
+  text('pace',arrows||(1000/(me?.interval??state.interval)).toFixed(1).replace('.',',')+' / s')
 }
 function update(s){
   const last=state
@@ -174,8 +177,8 @@ function update(s){
   text('place',me?(me.rank||'–')+' / '+s.players.length:'Live')
   text('points',me?.points??Math.max(...s.players.map(p=>p.points)))
   if(fresh||!me?.body.length)turns=[]
-  else if(turnTick<s.tick)turns.splice(0,s.tick-turnTick)
-  turnTick=s.tick
+  else if(turnTick<me.steps)turns.splice(0,me.steps-turnTick)
+  turnTick=me?.steps??0
   directionHint()
   if(!fresh&&last.countdown>0&&!s.countdown)sound.play('start')
   if(me){
@@ -183,21 +186,26 @@ function update(s){
     text('length',me.length)
     text('collected',me.collected)
     if(fresh||s.tick!==last.tick)for(const e of s.events){
-      if(e.slot!==me.slot)continue
+      if(e.slot!==me.slot){
+        if(e.power==='clock'){sound.play('power');note('Overclock · +25 %')}
+        continue
+      }
+      if(e.power)note(powers[e.power][0])
+      if(e.kind==='shield')note('Kollision abgefangen!')
       sound.play(e.kind)
       if(e.kind==='self')note('Netzwerkkabel wurde entfernt.',1050)
     }
     const target=move(s,me.body[0],me.dir)
     const entry=adjacent(s,me.body[0],me.dir,s.options.wrap)
-    const hazard=length&&(target<0||s.players.some(p=>p.body.some((c,i)=>
+    const hazard=length&&(target<0||s.players.some(p=>(p===me||!phased(p,s.time)&&!phased(me,s.time))&&p.body.some((c,i)=>
       (c===target||c===entry)&&i<p.length-1)))
     $('lengthBox').classList.toggle('danger',!!hazard)
-    if(hazard&&!fresh&&s.tick!==last.tick)sound.play('danger')
-    if(!fresh&&s.interval!==last.interval)note('Tempo erhöht!')
-    if(!fresh&&Math.floor(s.time/30000)!==Math.floor((s.time+3000)/30000)&&
-      Math.floor(last.time/30000)===Math.floor((last.time+3000)/30000)&&s.end-s.time>3000)note('Gleich schneller!',1300)
+    if(hazard&&!fresh&&me.steps!==last.players.find(p=>p.id===id)?.steps)sound.play('danger')
+    if(!fresh&&s.interval<last.interval&&s.active?.kind!=='drive')note('Tempo erhöht!')
     if(!fresh&&s.time<state.end&&s.end-s.time<=15000&&last.end-last.time>15000)note('Noch 15 Sekunden!')
   }
+  if(s.upcoming&&last?.upcoming?.start!==s.upcoming.start)sound.play('event')
+  rivalId=competition(s,last,me,fresh,sound)
   table()
 }
 function action(a){
@@ -213,7 +221,7 @@ function action(a){
     turns.push(dir)
     directionHint()
   }
-  send({type:'turn',dir,seq:++seq,tick:state.tick,round:state.round})
+  send({type:'turn',dir,seq:++seq,tick:state.tick,steps:me.steps,round:state.round})
 }
 function keyboard(e){
   if(!active()||e.altKey||e.ctrlKey||e.metaKey)return
@@ -280,6 +288,7 @@ function frame(now){
   poll()
   const delta=Math.max(0,now-stamp)
   const left=state.end-state.time-(state.countdown?0:delta)
+  showClock(state,me,left,sound,reduced)
   text('time',format(left))
   $('time').classList.toggle('late',left<=15000)
   show('countdown',state.countdown>0)
@@ -307,7 +316,7 @@ function connect(){
     }else if(m.type==='state')update(m.state)
     else if(m.type==='ack'&&active()&&m.round===state.round&&m.seq===seq){
       turns=m.queue
-      turnTick=m.tick
+      turnTick=m.steps
       directionHint()
     }
     else if(m.type==='error'){text('notice',m.message);show('notice',true);setTimeout(()=>show('notice',false),2000)}

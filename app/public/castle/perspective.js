@@ -1,11 +1,12 @@
 import {terrainFor} from './terrain.js'
+import {cameraX,landscape,margin} from './landscape.js'
 // Subdivide each art tile into four quads for both rendering and picking.
 // Coordinates on the server, navigation masks and the minimap stay in map space.
 const tile=16
 const bottom=-13,top=46
 export const maxPitch=28
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-export function heightMesh(map){
+export function heightMesh(map,offset=0){
  const cols=map.W/tile,rows=map.H/tile,stride=cols+1
  const vertices=new Float32Array(stride*(rows+1)*3),indices=new Uint16Array(cols*rows*6)
  const {codes,stride:row}=terrainFor(map)
@@ -32,14 +33,14 @@ export function heightMesh(map){
    const side=Math.abs(x-b.x)-b.halfWidth,end=b.halfLength-Math.abs(y-b.y)
    if(side<=0&&end>=0)elevation=-2+8*Math.min(1,end/48)
   }
-  vertices.set([x,y,elevation],n*3)
+  vertices.set([x-offset,y,elevation],n*3)
   if(i<cols&&j<rows){
    indices.set([n,n+1,n+stride,n+1,n+stride+1,n+stride],cursor)
    cursor+=6
   }
  }
  function height(x,y){
-  const u=clamp(x/tile,0,cols),v=clamp(y/tile,0,rows)
+  const u=clamp((x+offset)/tile,0,cols),v=clamp(y/tile,0,rows)
   const i=Math.min(cols-1,Math.floor(u)),j=Math.min(rows-1,Math.floor(v))
   const k=3*(i+j*stride)+2,a=vertices[k],b=vertices[k+3],c=vertices[k+stride*3],d=vertices[k+stride*3+3]
   const s=u-i,t=v-j
@@ -49,7 +50,7 @@ export function heightMesh(map){
 }
 
 export class Perspective{
- constructor(map){this.map=map;this.mesh=heightMesh(map)}
+ constructor(map){this.map=map;this.mesh=heightMesh(landscape(map),margin)}
  configure(view,pitch){
   const {canvas}=view,{W,H}=this.map
   const angle=clamp(pitch,0,maxPitch)*Math.PI/180
@@ -69,7 +70,7 @@ export class Perspective{
   const far=(this.h*.5-bottom*(this.sin+2*skew))/(this.cos-skew)
   const near=this.h*.5/(this.cos+skew)+top*tan
   const wide=this.w*(1+(far-2*bottom)*this.sin/this.focal)
-  this.x=view.x=clamp(view.x,wide/2,W-wide/2)
+  this.x=view.x=cameraX(view.x,W,wide)
   this.y=view.y=clamp(view.y,far,H-near)
   this.left=this.x-wide/2;this.top=this.y-far
   this.width=wide;this.height=near+far
@@ -108,7 +109,7 @@ export class Perspective{
   c.beginPath()
   for(const [x,y] of [[0,0],[w,0],[w,h],[0,h]]){
    const p=this.unproject(x,y)
-   c.lineTo(p.x*sx,p.y*sy)
+   c.lineTo(clamp(p.x,0,this.map.W)*sx,p.y*sy)
   }
   c.closePath();c.stroke()
  }

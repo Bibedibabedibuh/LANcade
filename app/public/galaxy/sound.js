@@ -1,6 +1,6 @@
 import {playStep} from './score.js'
 const jingles=['047b7c47059c9754','047c47cbcc77cccc']
-let combat=false
+let combat=false,lastFlight=0,previousSecond=Infinity,lastLeader
 const musicLevel=.60,effectsLevel=1.20
 let musicBus,effectsBus,lastAlert=0
 let ctx,master,enabled=true,track=11,step=0,next=0,lastShot=0,fx=0,phase='',lastBoss=0
@@ -48,11 +48,15 @@ function music(){
     step++
   }
 }
-function say(text){
+function say(text,priority=false){
   if(!enabled||!ctx||!window.speechSynthesis)return
-  const voice=speechSynthesis.getVoices().find(v=>v.localService&&v.lang.startsWith('en'))
+  const local=speechSynthesis.getVoices().filter(v=>v.localService)
+  const voice=local.find(v=>v.lang.startsWith('en'))||local.find(v=>v.lang.startsWith('de'))
   if(!voice)return
-  const u=new SpeechSynthesisUtterance(text)
+  if(priority)speechSynthesis.cancel()
+  const german={'Final thirty seconds!':'Noch dreißig Sekunden!',Five:'Fünf',Four:'Vier',Three:'Drei',Two:'Zwei',One:'Eins',
+    'Mission complete':'Mission abgeschlossen','Warning!':'Warnung!','Stage clear':'Sektor abgeschlossen'}
+  const u=new SpeechSynthesisUtterance(voice.lang.startsWith('de')?german[text]??text:text)
   u.voice=voice;u.rate=1.1;u.pitch=.74;u.volume=.54
   speechSynthesis.speak(u)
 }
@@ -78,22 +82,63 @@ export const sound={
     if(ctx)master.gain.value=on?.46:0
     if(!on)window.speechSynthesis?.cancel()
   },
-  update({phase:mode,world:w}){
+  update({phase:mode,world:w,time,settings,rows=[]}){
     const id=w?w.stage:mode==='finished'?12:11
-    combat=!!w?.boss
+    const remaining=w&&settings&&settings.mode!=='endless'?Math.ceil(settings.minutes*60-time-1e-8):Infinity
+    combat=!!w?.boss||remaining<=30
+    if(remaining!==previousSecond){
+      if(remaining===30){
+        say('Final thirty seconds!',true)
+        if(enabled&&ctx?.state==='running')tone(392,.45,.12,'triangle',ctx.currentTime,784)
+      }
+      if(remaining>0&&remaining<=5){
+        say(['','One','Two','Three','Four','Five'][remaining],true)
+        if(enabled&&ctx?.state==='running')tone(remaining===1?988:659,.18,.1,'triangle')
+      }
+      previousSecond=remaining
+    }
+    const first=rows[0]
+    const leader=first&&settings?.mode==='team'?first.team:first?.slot
+    const tied=rows.some(a=>a.rank===1&&(settings?.mode==='team'?a.team:a.slot)!==leader)
+    if(!w)lastLeader=undefined
+    else if(!tied){
+      if(remaining<=15&&lastLeader!==undefined&&lastLeader!==leader&&enabled&&ctx?.state==='running')
+        for(const [i,hz] of [587,880,1175].entries())tone(hz,.2,.1,'triangle',ctx.currentTime+i*.065)
+      lastLeader=leader
+    }
+    const flight=w?.pending?.id??0
+    if(flight&&flight!==lastFlight&&enabled&&ctx?.state==='running'){
+      tone(260,.83,.11,'sawtooth',ctx.currentTime,960)
+      tone(480,.48,.12,'triangle',ctx.currentTime+.47,1200)
+    }
+    lastFlight=flight
     if(id!==track){track=id;next=step=0}
     if(phase!==mode){fx=0;lastShot=0;lastBoss=0;phase=mode;if(mode==='finished')say('Mission complete')}
     const incoming=w?.alert?.id??0
     if(incoming&&incoming!==lastAlert&&enabled&&ctx?.state==='running')alarm()
     lastAlert=incoming
     if(!w||!ctx||!enabled)return
-    if(w.boss!==lastBoss)say(w.boss?'Warning!':'Stage clear')
+    if(remaining>5&&w.boss!==lastBoss)say(w.boss?'Warning!':'Stage clear')
     lastBoss=w.boss
     const newest=w.shots.at(-1)?.[0]
-    if(newest>lastShot){lastShot=newest;tone(920,.074,.047,'triangle',ctx.currentTime,186)}
+    if(newest>lastShot){
+      const powered=w.shots.some(s=>s[0]>lastShot&&s.length===6&&s[5]===4)
+      lastShot=newest
+      const now=ctx.currentTime
+      tone(920,.074,.047,'triangle',now,186)
+      if(powered){
+        const [start,end,type]=[[350,72,'triangle'],[1340,330,'sine'],[175,42,'sawtooth']][w.weapon]
+        tone(start,.15,.077,type,now,end)
+        tone(148,.12,.08,'sine',now,48)
+      }
+    }
     for(const f of w.fx)if(f.id>fx){
       fx=f.id
-      if(f.type==='arcade'){
+      if(f.type==='installed'){
+        if(!w.fx.some(a=>a.type==='maximum'&&a.t===f.t))tone(660,.25,.085,'triangle',ctx.currentTime,1568)
+      }else if(f.type==='maximum'){
+        for(const [i,hz] of [523,784,1047,1568,2093].entries())tone(hz,.29,.085,'triangle',ctx.currentTime+i*.07)
+      }else if(f.type==='arcade'){
         for(const [i,hz] of [784,988,1175,1568].entries())tone(hz,.24,.085,'triangle',ctx.currentTime+.18+i*.075)
       }else if(f.hull==='core'){
         for(const [delay,hz] of [[0,165],[.29,100],[.57,195],[.83,75]]){

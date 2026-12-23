@@ -1,4 +1,4 @@
-import {aim,delta,command,charged,stable} from '../../public/hoehenrausch/rules.js'
+import {aim,delta,command,charged,stable,at,high,absent,taken} from '../../public/hoehenrausch/rules.js'
 
 // Bots only send the same three controls as a human. Re-evaluate the highest
 // reachable permanent ledge when the trajectory changes (e.g. a head bounce).
@@ -19,6 +19,22 @@ export function steer(g,p,b){
   const ceiling=p.y+Math.max(p.vy,0)**2/40
   const target=g.pads.findLast(a=>stable(a)&&a.y<=ceiling+.001&&(!b.pause||a.y<=p.base))
   if(!target)return
-  const dx=delta(target.x,p.x)-p.vx*Math.abs(p.vx)/96
+  let x=target.x
+  if(level&&target.safeRoute&&!b.pause&&target.y>p.base){
+    const side=g.pads[target.id+1]
+    // Choose once per fork, then aim at the predicted position of the moving ledge.
+    const fork=Math.floor(target.y/15)
+    if(b.fork!==fork){
+      b.fork=fork
+      b.risk=b.rnd()<(level===2?.75:.35)
+    }
+    if(b.risk&&!taken(p,side)){
+      const dt=(p.vy+Math.sqrt(Math.max(0,p.vy**2+40*(p.y-side.y))))/20
+      const arrival=t+Math.round(dt*60/(p.turbo>t?1.25:1))
+      const dest=at(side,arrival)
+      if(high(side,arrival)<=ceiling&&!absent(side,arrival)&&Math.abs(delta(dest,p.x))<=7*dt+.15)x=dest
+    }
+  }
+  const dx=delta(x,p.x)-p.vx*Math.abs(p.vx)/96
   p.dir=Math.abs(dx)<[.47,.31,.16][level]?0:Math.sign(dx)
 }

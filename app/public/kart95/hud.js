@@ -45,6 +45,28 @@ function warningDigit(font){
   return tile
 }
 
+// Match Race adds fixed colour to the lower OBJ digits. Keep the effect
+// inside their alpha mask so it cannot wash out the road or the clock.
+let coinTint
+const boltPalette=['#940000','#949400','#009400','#009494','#000094','#940094']
+function tintCoins(canvas,ctx,x,y,age,port){
+  if(!(age>=(port?1:2)&&age<(port?64:65)))return
+  if(!coinTint){
+    coinTint=document.createElement('canvas')
+    coinTint.width=32
+    coinTint.height=8
+  }
+  const mask=coinTint.getContext('2d')
+  mask.globalCompositeOperation='copy'
+  mask.drawImage(canvas,x,y,32,8,0,0,32,8)
+  mask.globalCompositeOperation='source-in'
+  mask.fillStyle=boltPalette[Math.floor((age-(port?0:2))/2)%6]
+  mask.fillRect(0,0,32,8)
+  ctx.globalCompositeOperation='lighter'
+  ctx.drawImage(coinTint,x,y)
+  ctx.globalCompositeOperation='source-over'
+}
+
 // Keep the console pixel grid independent of road resolution and zoom.
 // The top strip is BG3. The lower digits use the OBJ palette. Place
 // masks come from two HDMA window intervals per scanline.
@@ -127,6 +149,7 @@ export function raceHud(canvas,road,state,focus,shown,compact=false,rankLayer){
     stamp(Math.floor(coins/10)*8,24,8,8,w-50,y)
     stamp(coins%10*8,24,8,8,w-42,y)
   }
+  if(focus.boltTick!=null)tintCoins(canvas,ctx,w-66,y,Math.floor(tick)-focus.boltTick,focus.hudPort)
   // $84:EF5B excludes OBJ pixels from colour addition on a failed GP.
   if(rankLayer&&(focus.gpOut||focus.duelAge>=2&&focus.rank===2)){
     const c=rankLayer.getContext('2d')

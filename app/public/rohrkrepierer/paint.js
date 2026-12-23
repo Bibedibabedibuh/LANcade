@@ -1,4 +1,4 @@
-import {W,H,G,ax,clamp,surface,foamY,bed,muzzle,charge,weapons,ground,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD} from './rules.js'
+import {W,H,G,ax,clamp,surface,foamY,bed,muzzle,charge,weapons,ground,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,TELEPORT,tiers,rarity,allies} from './rules.js'
 import {vehicle} from './vehicle.js'
 const ink='#041221',ice='#ddffff',mint='#73ffde',gold='#ffd27c'
 function shape(c,d,fill,edge,width=1){
@@ -114,7 +114,7 @@ export function tank(c,p,L,t,own=false,reduced=false,size=L){
 }
 function zone(c,g,z,t,reduced){
   const {name,zone:r,color}=weapons[z.w]
-  const left=Math.max(0,z.x-r),right=Math.min(W,z.x+r)
+  const left=Math.max(0,z.x-(z.left??r)),right=Math.min(W,z.x+(z.right??r))
   c.save()
   if(z.w===NAPALM){
     c.globalAlpha=clamp((z.end-t)/18,0,1)
@@ -141,7 +141,7 @@ function zone(c,g,z,t,reduced){
         shape(c,'M'+(x-7)+' '+(surface(g,x)-28)+'l7 10 7 -10',null,color,3)
       }
     }
-    const title=name+(z.w===NUKE?' · '+(Math.max(0,z.end-t)/60).toFixed(1).replace('.',',')+' s':'')
+    const title=name+(z.w===NUKE?' · '+(Math.max(0,z.end-t)/60).toFixed(1).replace('.',',')+' s':z.approach===-1?' ←':' →')
     box(c,z.x-64,y-91,128,20,5,ink,color)
     label(c,title,z.x,y-77,12,color)
   }
@@ -229,6 +229,13 @@ function sheep(c,b,t,reduced){
 function shot(c,b,wind,hot,short,t,reduced){
   if(b.w===SHEEP)return sheep(c,b,t,reduced)
   const color=weapons[b.w].color
+  if(b.w===TELEPORT||b.guided){
+    glow(c,b.x,b.y,18,color+'b0')
+    orb(c,b.x,b.y,7,'#08152b',color,2)
+    orb(c,b.x,b.y,3,ice)
+    return
+  }
+  if(b.w===BOUNCE&&b.fuse)label(c,Math.max(1,Math.ceil((b.fuse-t)/60)),b.x,b.y-10,12,gold)
   const len=short?.085:hot?.27:.21
   const tail=c.createLinearGradient(b.x,b.y,b.x-b.vx*len,b.y-b.vy*len)
   tail.addColorStop(0,color);tail.addColorStop(.24,'#fee6cba8');tail.addColorStop(1,'#e1ffff00')
@@ -267,6 +274,7 @@ export function hazards(g,p){
   if(!p||p.dead)return []
   const warnings=[]
   for(const b of g.shots){
+    if(b.w===TELEPORT||allies(p,g.players[b.owner]))continue
     if(b.drill!=null){if(Math.abs(b.x-p.x)<60)warnings.push({x:b.x,y:b.y,b,u:.15});continue}
     for(let u=.04;u<=.8;u+=.04){
       const x=b.x+b.vx*u+ax(g.wind)*u*u/2,y=b.y+b.vy*u+G*u*u/2
@@ -280,20 +288,61 @@ export function hazards(g,p){
   }
   return warnings.sort((a,b)=>a.u-b.u).slice(0,2)
 }
-function supply(c,a,t){
+function supply(c,a,t,reduced){
+  const tier=rarity(a.w),color=tiers[tier].color
   c.save();c.translate(a.x,a.y)
   if(a.air){
-    c.rotate(Math.sin(t*.047+a.id)*.09)
+    if(!reduced)c.rotate(Math.sin(t*.047+a.id)*.09)
     shape(c,'M-12 -7L-29 -41M-7 -7L-10 -41M7 -7L10 -41M12 -7L29 -41',null,'#f1ffff',1)
-    shape(c,'M-30 -40C-27 -77 27 -77 30 -40Q19 -46 10 -40Q0 -46 -10 -40Q-20 -46 -30 -40Z','#ff762e',ink,1.4)
+    shape(c,'M-30 -40C-27 -77 27 -77 30 -40Q19 -46 10 -40Q0 -46 -10 -40Q-20 -46 -30 -40Z',color,ink,1.4)
     shape(c,'M-20 -43Q-16 -65 0 -67Q-9 -63 -10 -40ZM20 -43Q16 -65 0 -67Q9 -63 10 -40Z','#fffbe1')
     shape(c,'M-28 -49Q0 -58 28 -49',null,'#fff6',1.8)
   }
-  glow(c,0,0,28,'#ffb3258c')
-  box(c,-14,-10,28,20,2,grad(c,-10,10,'#ffe68f','#fc8a1b','#b84e12'),ink,2)
-  box(c,-15,-9,30,4,1,gold,ink)
-  for(const x of [-11,8])box(c,x,-10,3,20,1,'#563524')
-  label(c,'?',0,7,14,ink)
+  glow(c,0,0,26+tier*9+(reduced?0:3*Math.sin(t*.09)),color+'c4')
+  box(c,-14,-10,28,20,2,grad(c,-10,10,ice,color,'#14283d'),ink)
+  box(c,-15,-9,30,4,1,color,ink)
+  for(const x of [-11,8])box(c,x,-10,3,20,1,ink)
+  for(let i=0;i<=tier;i++)box(c,(i-tier/2)*4-1.4,-3,2.8,9,.7,ink)
+  if(a.contested)shape(c,'M-12 -24L-7 -18 0 -26 7 -18 12 -24 9 -13H-9Z',gold,ink)
+  c.restore()
+}
+function insignia(c,x,y,kind){
+  c.save();c.translate(x,y)
+  orb(c,0,0,9,ink)
+  if(kind==='crown')shape(c,'M-7 -4L-3 -1 0 -7 3 -1 7 -4 5 5H-5Z',gold)
+  if(kind==='nemesis'){
+    orb(c,0,0,5,null,'#ff746d',1.7)
+    shape(c,'M0 -8V-3M0 3V8M-8 0H-3M3 0H8',null,'#ff746d',1.7)
+  }
+  if(kind==='domination')shape(c,'M-5 -3L0 -6 5 -3M-5 1L0 -2 5 1M-5 5L0 2 5 5',null,mint,1.8)
+  if(kind==='revenge')shape(c,'M-7 -1L0 -7V-4Q8 -4 6 6Q4 -1 0 0V4Z','#d799ff')
+  if(kind==='denied')shape(c,'M-5 -5L5 5M5 -5L-5 5',null,'#ff9550',2.5)
+  c.restore()
+}
+function windTrails(c,g,t,view){
+  if(!g.wind)return
+  const speed=Math.abs(g.wind),dir=Math.sign(g.wind)
+  c.save()
+  c.lineWidth=1.2;c.strokeStyle='#d2faff58';c.lineCap='round'
+  for(let i=0;i<12+speed*2;i++){
+    const span=W+120
+    const x=((hash(i+55)*span+t*dir*(.8+speed*.28)*(1+hash(i)*.45))%span+span)%span-60
+    if(x<view.x-55||x>view.x+view.w+55)continue
+    const y=95+hash(i+28)*370+6*Math.sin(i+t*.018)
+    const len=dir*(9+speed*4)
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+len,y);c.moveTo(x+len*.6,y+3);c.lineTo(x+len*1.1,y+3);c.stroke()
+  }
+  c.restore()
+}
+function portal(c,x,y,age,reduced){
+  c.save()
+  c.globalAlpha=clamp(1-age/38,0,1)
+  glow(c,x,y-15,44,'#4ad8ffcc')
+  for(let i=0;i<3;i++){
+    c.beginPath()
+    c.ellipse(x,y-4-i*11-(reduced?0:age*.5),26,5,0,0,Math.PI*2)
+    c.lineWidth=2;c.strokeStyle=i===1?ice:'#73d5ff';c.stroke()
+  }
   c.restore()
 }
 // Overscan the distant panorama so it moves more slowly than the terrain.
@@ -324,6 +373,7 @@ export function painter(canvas){
     }
     const sx=canvas.width/view.w,sy=canvas.height/view.h
     c.setTransform(sx,0,0,sy,-view.x*sx,-view.y*sy)
+    if(!options.reduced)windTrails(c,g,t,view)
     c.drawImage(rockLayer.canvas,0,0,W,H)
     c.fillStyle='#030b17';c.fillRect(0,H-.5,W,view.h)
     const {L}=g
@@ -336,7 +386,15 @@ export function painter(canvas){
       c.restore()
     }
     for(const z of g.zones)zone(c,g,z,t,options.reduced)
-    for(const a of g.packs)supply(c,a,t)
+    for(const a of g.packs){
+      supply(c,a,t,options.reduced)
+      if(a.contested&&a.air){
+        const y=surface(g,a.x)
+        c.save();c.strokeStyle=gold;c.lineWidth=1.5;c.setLineDash([4,6])
+        c.beginPath();c.moveTo(a.x,a.y+12);c.lineTo(a.x,y);c.stroke();c.restore()
+        orb(c,a.x,y-3,6,ink,gold,2)
+      }
+    }
     infantry(c,g,t,options.reduced)
     const hot=new Set(alerts.map(a=>a.b.id))
     for(const b of g.shots){
@@ -370,19 +428,41 @@ export function painter(canvas){
       let y=Math.min(p.y-L*.85-15,muzzle(p,L,0).y-18)
       while(labels.some(a=>Math.abs(p.x-a.x)<35&&Math.abs(y-a.y)<19))y-=20
       labels.push({x:p.x,y})
-      const name=own&&!options.watch?'DU':String(p.slot+1)
-      const w=own?31:21
+      const name=(own&&!options.watch?'DU':String(p.slot+1))+(p.team!=null?' T'+(p.team+1):'')
+      const w=(own?31:21)+(p.team!=null?18:0)
       box(c,p.x-w/2,y-9,w,16,4,ink,own?ice:p.color)
       label(c,name,p.x,y+3,11)
+      if(g.wanted===p.slot)insignia(c,p.x,y-19,'crown')
+      if(!own&&focus){
+        if(p.streak?.[focus.slot]>=2)insignia(c,p.x+22,y,'nemesis')
+        if(focus.streak?.[p.slot]>=3)insignia(c,p.x+22,y,'domination')
+      }
       if(own)shape(c,'M'+p.x+' '+(y+14)+'l-5 -6h10Z',ice,ink)
       else{c.fillStyle=p.color;c.fillRect(p.x-10,y+8,p.hp*.2,1.9)}
     }
     if(!options.poster){
+      const positions=[]
       for(const e of g.events){
         const age=t-e.t
-        if(e.type==='hit'&&age<40){
-          const x=e.x+15,y=e.y-23-age*.7
-          box(c,x-12,y-11,24,14,4,'#200c18da');label(c,'−'+e.n,x,y,11,'#ffb396')
+        if(e.type==='rival'&&e.i===focus?.slot&&age<52&&['revenge','king','bounty','denied'].includes(e.kind)){
+          const other=g.players[e.other]
+          insignia(c,other.x,other.y-L*1.35,e.kind==='king'||e.kind==='bounty'?'crown':e.kind)
+        }
+        if(e.type==='warp'&&age<38){
+          portal(c,e.fromX,e.fromY,age,options.reduced)
+          portal(c,e.x,e.y,age,options.reduced)
+        }
+        if(e.type==='hit'&&age<52){
+          const color=e.i===focus?.slot?'#ff8d88':e.direct?gold:mint
+          const size=clamp(view.w/70,13,28)*(e.direct?1.18:1)
+          const x=e.x+(e.x>view.x+view.w*.86?-1:1)*(L*.42+size)
+          let y=e.y-L*.69-(options.reduced?10:age*.74)
+          while(positions.some(a=>Math.abs(x-a.x)<size*3&&Math.abs(y-a.y)<size*1.35))y-=size*1.4
+          positions.push({x,y})
+          c.save();c.globalAlpha=clamp((52-age)/14,0,1)
+          box(c,x-size*1.37,y-size,size*2.74,size*1.28,4,'#041323ed',color)
+          label(c,'−'+e.n,x,y,size,color)
+          c.restore()
         }
       }
     }

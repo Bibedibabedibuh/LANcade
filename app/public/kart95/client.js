@@ -1,10 +1,11 @@
 import {botControls} from '../bot-controls.js'
 import {raceHud} from './hud.js'
+import {battleRequirement} from './track.js'
 import {startSignal} from './guide.js'
 import {raceTimeline} from './prediction.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {selections,portrait} from './selection.js'
-import {clockText as time,displayTime,allItems,classicItems,classicOrder,stolenIcon,course,tracks,turboColors,turboLabels,cupFor,courseInCup,lanCupOrder,setExpansions,packs,items,colors,angle,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,DRIFT} from './track.js'
+import {clockText as time,displayTime,clockLimit,raceTime,allItems,classicItems,classicOrder,stolenIcon,course,tracks,turboColors,turboLabels,cupFor,courseInCup,lanCupOrder,setExpansions,packs,items,colors,angle,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,DRIFT} from './track.js'
 import {mapView,view,preloadArt,itemSprite} from './view.js'
 import {icon,itemBadge,loadItemSheet} from './icons.js'
 import {kartAudio} from './audio.js'
@@ -108,6 +109,7 @@ $('done').onclick=()=>$('inventory').close()
 $('all').onclick=()=>selectItems(allItems)
 $('classicItems').onclick=()=>selectItems(classicItems)
 $('none').onclick=()=>selectItems(0)
+$('balloons').onchange=e=>option('balloons',e.target.value==='true')
 const {updateSelections,installGuests}=selections(send)
 for(const key of ['mode','cc','laps','mirror']){
   $(key).onchange=e=>option(key,key==='mirror'?e.target.checked:key==='mode'?e.target.value:Number(e.target.value))
@@ -128,9 +130,13 @@ function setup(){
   }
   $('mode').options[3].hidden=state.session||!tracks.some(t=>t.arena)
   $('laps').hidden=s.mode==='arena'
+  $('balloons').hidden=s.mode!=='arena'
+  $('balloons').value=String(!!s.balloons)
+  $('balloons').disabled=!boss
+  const requirement=battleRequirement(s,players.filter(p=>p.online).length)
   $('mode').options[2].disabled=players.length-bot>1
   updateSelections(s,mine(),boss,players)
-  $('start').hidden=!boss;$('start').disabled=!boss
+  $('start').hidden=!boss;$('start').disabled=!boss||!!requirement
   $('waiting').hidden=boss;$('botControls').hidden=!boss||trial
   botControls($('botBar'),{host:boss&&!trial,count:bot,limit:state.max-players.length+bot,
     addButton:$('add'),removeButton:$('remove'),fillButton:$('fill')})
@@ -149,10 +155,11 @@ function setup(){
   const preview=course(s.track,s.mirror,s.mode)
   preloadArt(preview.art)
   mapView($('preview').getContext('2d'),preview)
-  $('distance').textContent=preview.arena?'90 Sekunden':Math.round(preview.length)+' m'
+  const balloons=preview.arena&&s.balloons
+  $('distance').textContent=balloons?'3 Ballons':preview.arena?'90 Sekunden':Math.round(preview.length)+' m'
   $('course').textContent=preview.name
   $('variant').textContent=(packs.length>0?packs.find(p=>p.id===cupFor(s.track).pack).name+' · ':'')+(s.mirror?'Mirror':'Normal')
-  $('summary').textContent=preview.arena?'90 Sekunden · Jeder Treffer zählt. Sammle Items und triff die anderen Karts.':trial?'Solo mit persönlichem Ghost · ohne Items und Punkte':s.mode==='cup'?
+  $('summary').textContent=balloons?requirement||'Jeder Treffer kostet einen Ballon. Das letzte Kart mit Ballons gewinnt.':preview.arena?'90 Sekunden · Jeder Treffer zählt. Sammle Items und triff die anderen Karts.':trial?'Solo mit persönlichem Ghost · ohne Items und Punkte':s.mode==='cup'?
     cupFor(s.track).tracks.map(t=>t.name).join(' → '):'Münzen erhöhen dein Tempo. Halte die Sprungtaste in der Kurve zum Driften.'
 }
 function cycle(dir){
@@ -237,6 +244,9 @@ function recordKey(){
 function ghostSample(){
   if(state.settings.mode!=='trial'||!mine()||state.tick<0)return
   const p=mine()
+  // An untimed practice run can continue indefinitely. Do not retain
+  // unbounded samples or save a saturated clock as a personal record.
+  if((p.finish??raceTime(state.tick))>=clockLimit)return
   if(p.finish==null)trace.push([state.tick,+p.x.toFixed(2),+p.y.toFixed(2),+p.dir.toFixed(3)])
   else if(!saved&&(!record||record.time>p.finish)&&trace.length&&trace[0][0]<10){
     saved=true
@@ -247,16 +257,16 @@ function report(){
   const boss=id===state.hostId,cup=state.settings.mode==='cup'
   const rows=state.players.slice().sort((a,b)=>(a.rank||99)-(b.rank||99)).map(p=>({...p,own:p.id===id,
     detail:p.dnf?'DNF':road.arena?p.hits+' Treffer':p.best?'Beste Runde '+time(p.best):p.lap+' Runden',
-    values:[p.hits,p.coins,p.dnf?'DNF':cup?p.points:road.arena?p.rank:p.finish?time(p.finish):p.duelAge!=null?'2. Platz':'Limit']}))
+    values:[p.hits,p.balloons??p.coins,p.dnf?'DNF':cup?p.points:road.arena?p.rank:p.finish?time(p.finish):p.duelAge!=null?'2. Platz':'Limit']}))
   podium.present({rows,report:state.report,host:boss,session:state.session,canAdvance:!party.watching,send,
-    columns:['Treffer','Münzen',cup?'Punkte':road.arena?'Platz':'Zeit'],meta:cup?cupFor(state.settings.track).name+(state.attempts===0?' · Ausgeschieden':''):road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':''),
+    columns:['Treffer',road.arena&&state.settings.balloons?'Ballons':'Münzen',cup?'Punkte':road.arena?'Platz':'Zeit'],meta:cup?cupFor(state.settings.track).name+(state.attempts===0?' · Ausgeschieden':''):road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':''),
     back:boss?()=>send({type:'lobby'}):()=>party.back(),backLabel:boss?'Startaufstellung':'Zur Lobby',
     stats:box=>{
       box.append(statistics(['Platz','Name','Runden','Beste Runde','Treffer'],rows.map(p=>({values:[p.rank||'–',p.name,p.lap,p.best?time(p.best):'–',p.hits]}))))
       if(!road.arena&&rows.some(p=>p.splits?.length)){
         const laps=Array.from({length:state.settings.laps},(_,i)=>i)
         box.append(statistics(['Name',...laps.map(i=>'Runde '+(i+1)),'Gesamt'],rows.map(p=>({
-          values:[p.name,...laps.map(i=>p.splits[i]==null?'–':time(p.splits[i])),p.finish==null?'–':time(p.finish)]
+          values:[p.name,...laps.map(i=>p.splits[i]==null?'–':i>=(p.timedLaps??Infinity)?'Limit':time(p.splits[i])),p.finish==null?'–':time(p.finish)]
         }))))
       }
     }})
@@ -363,7 +373,8 @@ function render(now){
   text($('follow'),focus.name)
   const s=state.settings,tick=state.tick
   text($('rank'),(focus.rank||'–')+' / '+players.length)
-  text($('timing'),road.arena?focus.hits+' Treffer · '+Math.ceil(Math.max(0,state.end-Math.max(0,tick))/60)+' s':'Runde '+Math.min(focus.lap+1,s.laps)+' / '+s.laps+'\n'+time(displayTime(signalTick,focus.duelClock??focus.duelTime??focus.finish,focus.hudPort))+(record?'\nBest '+time(record.time):''))
+  const battleTime=focus.balloons!=null?focus.balloons+(focus.balloons===1?' Ballon':' Ballons'):Math.ceil(Math.max(0,state.end-Math.max(0,tick))/60)+' s'
+  text($('timing'),road.arena?focus.hits+' Treffer · '+battleTime:'Runde '+Math.min(focus.lap+1,s.laps)+' / '+s.laps+'\n'+time(displayTime(signalTick,focus.duelClock??focus.duelTime??focus.finish,focus.hudPort))+(record?'\nBest '+time(record.time):''))
   const slot=$('power').getContext('2d')
   slot.clearRect(0,0,20,20)
   let shown=focus.item
@@ -376,7 +387,9 @@ function render(now){
   if(shown===stolenIcon||classicOrder.includes(shown))itemSprite(slot,road,shown,0,0,20)
   else if(shown)slot.drawImage(itemBadge(shown)||icon(shown),0,0)
   $('slot').hidden=focus.duelAge!=null||s.mode==='trial'||!s.enabled
-  text($('ammo'),focus.expiry&&focus.item===11?Math.ceil((focus.expiry-tick)/60)+'s':focus.ammo>1?'×'+focus.ammo:'')
+  const seconds=Math.max(0,Math.ceil((focus.expiry-signalTick)/60))
+  text($('ammo'),focus.expiry&&focus.item===9?'×'+focus.ammo+'\u00a0·\u00a0'+seconds+'s':
+    focus.expiry&&focus.item===11?seconds+'s':focus.ammo>1?'×'+focus.ammo:'')
   const hud=$('raceHud'),race=$('race')
   const compact=compactControls.matches
   const factor=Math.max(1,Math.floor(Math.min(race.clientWidth/224,race.clientHeight/(compact?158:112))))
@@ -396,7 +409,7 @@ function render(now){
   }
   const warning=state.objects.some(o=>o.kind===12&&o.lock===focus.n)
   const wrongWay=road.bearing?focus.wrong:!road.arena&&Math.abs(angle(focus.dir-road.at(focus.s).dir))>2.25
-  const remaining=Math.ceil((state.end-tick)/60)
+  const remaining=state.end==null?Infinity:Math.ceil((state.end-tick)/60)
   const countdown=road.art.lightArt?'':tick<0?String(Math.ceil(-tick/60)):tick<44?'LOS!':''
   text($('lights'),intro?['Startampel','Rot','Zweimal Rot','Grün'][intro.stage]:'')
   text($('signal'),countdown||(focus.rescue&&!focus.fall?'Bergung':warning?'Achtung!':''))

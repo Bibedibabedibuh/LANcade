@@ -134,7 +134,7 @@ test('Hindernisse sperren die Fahrt und die Suche der Bots',()=>{
 })
 test('Acht Spielfeldvarianten halten Startbahnen, Fundstücke und Wiedereinstiege frei',()=>{
   for(let n=2;n<=12;n++)for(let flags=0;flags<8;flags++){
-    const options={wrap:!!(flags&1),tunnels:!!(flags&2),obstacles:!!(flags&4),duration:60}
+    const options={powers:false,wrap:!!(flags&1),tunnels:!!(flags&2),obstacles:!!(flags&4),duration:60}
     const roster=humans.slice(0,n).map((p,i)=>({...p,botLevel:i%3}))
     const s=createRound(roster,options,random(100*n+flags))
     assert.equal(s.portals.length,options.tunnels?2:0)
@@ -150,7 +150,9 @@ test('Acht Spielfeldvarianten halten Startbahnen, Fundstücke und Wiedereinstieg
       assert.ok(reserved.every(c=>!s.food.has(c)))
       const cells=s.players.flatMap(p=>p.body)
       assert.ok(s.blocks.every(c=>!cells.includes(c)))
-      assert.equal(cells.length,new Set(cells).size)
+      for(const p of s.players)assert.equal(p.body.length,new Set(p.body).size)
+      const unprotected=s.players.filter(p=>!p.crashes).flatMap(p=>p.body)
+      assert.equal(new Set(unprotected).size,unprotected.length)
       for(const p of s.players)if(p.spawn)assert.ok(p.spawn.area.every(c=>!reserved.includes(c)))
     }
   }
@@ -202,7 +204,7 @@ test('Nur die drei Spielmodi bestimmen die Reihenfolge, auch bei gleicher Summe'
   const s=board([[0,25,24,23,22,21],[0,65,64,63,62],[0,84,83,82,81]])
   const [a,b,c]=s.players
   a.collected=5
-  b.collected=6
+  b.collected=8
   c.collected=4
   b.crashes=2
   c.dnf=true
@@ -211,7 +213,7 @@ test('Nur die drei Spielmodi bestimmen die Reihenfolge, auch bei gleicher Summe'
   assert.deepEqual(rank(s.players,'collected'),[[b.id],[a.id]])
   assert.deepEqual(rank(s.players,'combined'),[[a.id,b.id]])
   assert.equal(c.rank,null)
-  assert.equal(a.points,10)
+  assert.equal(a.points,20)
   assert.throws(()=>createRound(humans,{mode:'other'}),RangeError)
   assert.equal(input(s,a,{type:'drop',seq:1,tick:0}),false)
 })
@@ -225,7 +227,7 @@ test('Alle drei Fundstücke zählen sofort, auch direkt vor Rundenende',()=>{
     advance(s,s.end)
     assert.equal(p.collected,value)
     assert.equal(p.length,4+value)
-    assert.equal(p.points,({length:4+value,collected:value,combined:4+2*value})[mode])
+    assert.equal(p.points,({length:4+value,collected:value,combined:12+4*value})[mode])
     assert.equal(s.events[0].amount,value)
     assert.equal(s.finished,true)
   }
@@ -263,7 +265,7 @@ test('Crash löscht nur die aktive Länge, Wiedereinstieg gibt keine Sammelglied
     step(s)
     assert.equal(p.length,4)
     assert.equal(p.collected,3)
-    assert.equal(p.points,({length:4,collected:3,combined:7})[mode])
+    assert.equal(p.points,({length:4,collected:3,combined:15})[mode])
   }
 })
 test('Wachstum über 24 Glieder hält das Schwanzfeld auch für die KI besetzt',()=>{
@@ -339,7 +341,7 @@ test('2–12 Plätze, Startkorridore, reproduzierbare vollständige Runden und k
     for(let time=100;time<=120000;time+=100){
       advance(a,time)
       const cells=a.players.flatMap(p=>p.body)
-      assert.equal(cells.length,new Set(cells).size)
+      for(const p of a.players)assert.equal(p.body.length,new Set(p.body).size)
       assert.ok(cells.every(c=>c>=0&&c<a.w*a.h&&!a.food.has(c)))
       assert.ok(a.players.every(p=>p.length===p.body.length+p.pending&&p.queue.length<=2))
     }
@@ -347,7 +349,7 @@ test('2–12 Plätze, Startkorridore, reproduzierbare vollständige Runden und k
     assert.deepEqual(a.players,b.players)
     assert.ok(a.finished&&a.players.every(p=>p.rank>0))
     for(const p of a.players){
-      assert.equal(p.points,({length:p.length,collected:p.collected,combined:p.collected+p.length})[mode])
+      assert.equal(p.points,({length:p.length,collected:p.collected,combined:p.collected+3*p.length})[mode])
       assert.equal(p.rank,1+a.players.filter(q=>q.points>p.points).length)
     }
   }

@@ -56,6 +56,7 @@ export function groundCodes(grid,sites=[]){
    const cell=grid.relief[k],material=cell>>5
    if(grid.canopy.has(k))corners[k]=2
    else if(cell&16)water[k]=1
+   else if(material===7)ridge[k]=1
    else if(road<45||cell&8||material<3)corners[k]=1
    else if(material===6)corners[k]=3
   }else if(road<45||link<45)corners[k]=1

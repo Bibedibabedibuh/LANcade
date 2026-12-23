@@ -18,6 +18,8 @@ Ergebnisse je Teilfall getrennt als **ROM bestätigt**, **abweichend**, **bewuss
 
 ## Aktuelle Nachweise im Überblick
 
+Der [Messstand für die zehn Abnahmebereiche](Super-Kart-95-Abnahme.md) trennt die neue ROM-Kontrolle von bekannten Regressionen und Funktionstests. Bei 100 cc wurden 320 neue Eingabefolgen in den beiden ROMs aufgezeichnet und zusätzlich gespiegelt geprüft. Die 640 Vergleiche stimmen in allen 14 Messgrößen überein. Vor dem Auslesen hatten beide Eingabepläne den SHA-256-Wert `1A11CBECE4E4A014925F660F0DDE6A328257B951FC8EF4D84BF3B6B1F4BCF829`. Die neue Kontrolle betrifft kurze Zeitfahrmanöver. Die [freie GP-Wiederholung](Super-Kart-95-Streckenvergleich.md#freie-vorhersage-der-ki-unterbrechung-auf-strandkursen) trifft nach der Korrektur auch den Zwischenrang auf Koopa Beach 1. Die zwölf Spielerverbindungen und der Zuschauer wurden mit der Windows-Version aus E08 geprüft.
+
 Die Markierungen beziehen sich jeweils nur auf den genannten Teilfall. Alle übrigen Kombinationen bleiben offen.
 
 | Prüf-ID | Was bereits geprüft wurde | Was fehlt |
@@ -33,7 +35,7 @@ Die Markierungen beziehen sich jeweils nur auf den genannten Teilfall. Alle übr
 | I13, F01, K02, B07, R06 | [KI-Angriffe im Grand Prix](Super-Kart-95-Messfahrten.md#i13--ki-angriffe-im-grand-prix). **ROM bestätigt** bei vorgegebenen Eingangsgrößen für 109 Befehle in 168.259 Schritten, 27 Sternzeiten und 82.069 Bewegungsschritte. **Abweichend** in der [freien Simulation](Super-Kart-95-Messfahrten.md#treffer-und-ki-takt). 351 statt 350 passende Befehle von 355, drei zusätzliche. In 109 statt 107 von 112 Fahrten stimmt die Spielerposition, in 109 statt 108 das Feld einschließlich zwölf weiterer Fahrwerte nach [Korrektur der Sprungprojektion](Super-Kart-95-Messfahrten.md#sprunghöhe-beim-ausweichen-im-gp). Mirror reproduziert die Abweichungen | Beide ersten Kurse bei 50 und 100 cc. Offene KI-Kontakte, Zielwechsel, Rückkehr zur Strecke nach Gefahren und weitere Kurse |
 | R05, R06, R08, R11, K03, V01, V04, V05, N04 | [Zielautomatik im Grand Prix](Super-Kart-95-Messfahrten.md#treffer-und-ki-takt). **ROM bestätigt** für die Spielerposition vom Start bis 240 Schritte nach der Linie in 62 statt 57 von 64 Fahrten. Alle vier Serien wurden zur Entwicklung verwendet. Beim Ausrollen stimmen 14.942 Messpunkte für Bewegung, Kontaktsperre und Projektion. Kamera und Flagge ab +1 geprüft. **Erweiterung** mit zwölf simulierten Plätzen auf 40 Kursen in beiden Richtungen | Zwei abweichende Anfahrten in Horizons bei 50 cc. Weitere Strecken, echte LAN-Zieleinfahrten und Übergang in den nächsten GP-Lauf offen |
 | R01, N01–N04 | [Eingaben vor Grün](Super-Kart-95-Messfahrten.md#eingaben-vor-grün). Sechs Startprüfungen in Classic und Horizons einschließlich Wiedereinstieg, zwölf lokalen Spielerverbindungen und Zuschauer | Andere Startzustände und Messungen im physischen LAN separat bewerten |
-| V04, V06, N04 | [Zweierduell und HUD](Super-Kart-95-Messfahrten.md#zweierduell-und-hud). 602/602 Uhren und Itemfenster, 533/602 Münzanzeigen. Zwei lokale Clients bis ins Ziel je Paket | Blitzfarben, Rangwechsel und Überlagerungen prüfen |
+| V04, V06, V07, N04 | [Zweierduell und HUD](Super-Kart-95-Messfahrten.md#zweierduell-und-hud). 602/602 Uhren und Itemfenster, 560/602 Münzanzeigen. Separate Bildserien für Blitz, 64 Münzverluste und 28 Rangwechsel in beiden Ansichten. Zwei lokale Clients bis ins Ziel je Paket | Farbüberlagerungen beim Fotofinish und vollständige Masken prüfen |
 | V04, V06–V08, N04 | [Renn-HUD](Super-Kart-95-Messfahrten.md#renn-hud). **Teilweise geprüft.** In den deckenden Pixeln stimmen 108 Itemfenster, 58 Münzanzeigen, 30 Ranglisten und 105 von 108 Uhren. Windows-Starts mit zwei lokalen Clients in beiden Paketen. **Erweiterung** mit zwölf Rängen und 13 Extra-Items auf separaten Testbildern | Drei abweichende Horizons-Uhren. Vollständige Masken, Animationsphasen, alle Modi, zusätzliche Anzeigen, Überlappungen, Zuschauer und reale LAN-Geräte offen |
 | K02, K03, I14 | [Rückstoß und Zusammenstöße zwischen Items](Super-Kart-95-Messfahrten.md#rückstoß-und-zusammenstöße-zwischen-items). **ROM bestätigt** für die Rückstoßgeschwindigkeit bei 1.001 Kontakten und beide Itemplätze bei der Kollision zweier Mini-Pilze in Classic von Schritt 4.191 bis 4.256. [Test](../tests/kart95-gp-rivals.mjs) mit `--control` | Winkel nach dem Stoß separat prüfen. Andere Itempaare, weitere Höhen, beide Spieleransichten und Horizons offen |
 | K01–K03, R06 | [Grand Prix nach dem Start](Super-Kart-95-Messfahrten.md#k01-k02-und-r06--grand-prix-nach-dem-start). **ROM bestätigt** für alle acht Karts in 192 von 192 Fahrten mit 480 bis 1.800 Schritten auf Mario Circuit 1 und Alpine Pass 1 bei 50 und 100 cc. Davon 32 unabhängige Kontrollfahrten. Zusätzlich 192 Mirror-Kontrollen. Alle 560 KI-Karts beenden den separaten Rundentest auf 40 Kursen in beiden Richtungen | Grenzfälle der Kartenprojektion, KI-Angriffe im gesamten Feld, Rampen, Gefahrstellen, weitere Strecken und spätere Cup-Rennen im direkten Vergleich offen |
@@ -318,3 +320,288 @@ N02 und N04 bleiben teilweise geprüft. [Bestätigte Browserzustände](Super-Kar
 N02 und N04. [Kartkontakt, Stern und GP-Start mit Verzögerung und Duplikaten](Super-Kart-95-Messfahrten.md#verzögerte-und-doppelte-zustände-beim-treffer) bestehen in beiden Paketen. Noch offen bleiben insbesondere Bergung und zerstörte Blöcke während der Verzögerung.
 
 N02 und N04. [Bruch, Absturz und Bergung](Super-Kart-95-Messfahrten.md#randblöcke-und-gleichzeitige-bergung-bei-verzögerter-zustellung) mit drei verzögerten Nachrichtengruppen pro Lauf in Ghost Valley 1 und Frigid Mine 3 geprüft. Diese beiden Fälle ergänzen die zuvor offenen Punkte zu Randblöcken und Lakitu. Die Clients liefen lokal auf demselben Rechner.
+
+[Weitere Grand-Prix-Serien](Super-Kart-95-Messfahrten.md#weitere-grand-prix-serien-und-haftung-nach-belagwechsel) ergänzen die Prüfung der Wertung. Bei den 19 zusätzlichen Versuchen ist die Wertung mit vorgegebener Zielreihenfolge korrekt. Die freie Nachfahrt besteht in fünf Fällen einschließlich Koopa Beach 1. Damit bleibt die vollständige Abnahme offen.
+
+[Plankenfugen und Streckenkreuzungen](Super-Kart-95-Messfahrten.md#rückstoß-an-plankenfugen-und-rang-an-streckenkreuzungen) erhöhen die bestandenen freien Nachfahrten der zusätzlichen Serie von fünf auf acht der 19 Versuche. Alle vier Ghost-Valley-2-Versuche bestehen. Die weitere Fahrt in Evening Isles 2 weicht noch ab.
+
+[Panzer über Bodenwellen und Kontakte an der Wasserkante](Super-Kart-95-Messfahrten.md#panzer-über-bodenwellen-und-kontakte-an-der-wasserkante) ergänzen die freien Nachfahrten um fünf bestandene Versuche auf Choco Island 1 und Sparkle Oasis 2. Sechs Versuche bleiben auf Choco Island 2 und Evening Isles 2 offen.
+
+Der [50-cc-Vergleich auf Choco Island 2 und Evening Isles 2](Super-Kart-95-Messfahrten.md#choco-island-2-und-evening-isles-2-im-50-cc-gp) ergänzt die Prüfungen für Gegner, Streckenobjekte und Wertung. Fünf von 38 frei simulierten GP-Versuchen bleiben bei Runden oder Rangfolge offen. Mirror zählt als Kontrolllauf.
+
+**Aktualisierung der GP-Wertung.** Alle [38 GP-Versuche](Super-Kart-95-Messfahrten.md#gp-regressionsvergleich-über-38-versuche) bestehen bei Spielerpositionen, Rundenzeiten und Rangfolge in beiden Richtungen. Fünf Gegnerverläufe weichen noch ab. Die vollständige Wertungsabnahme über alle Modi und LAN bleibt offen.
+
+N03 und N04. [Zwölf Fahrer an der Abmeldefrist](Super-Kart-95-Messfahrten.md#n03--zwölf-fahrer-an-der-abmeldefrist) prüft den letzten Wiedereinstieg vor Fristablauf und die verspätete Rückkehr einschließlich Ergebnisübergabe mit kontrollierter Uhr. Vier zusätzliche Rennen mit der Windows-Version bestätigten die Zustände und Endplatzierungen über lokale WebSockets. Die Party-Verbindung blieb bestehen.
+
+R08, N03 und N04. [Aufgabe zwischen Cup-Läufen](Super-Kart-95-Messfahrten.md#r08-und-n03--aufgabe-zwischen-cup-läufen) prüft den Rang ausgeschiedener Fahrer im nächsten Countdown sowie den Abbruch nach dem Ausstieg der letzten beiden Menschen. Die Ergebnisübergabe wurde mit kontrollierter Uhr, die Party-Abmeldung und die Schlusswertung über lokale Verbindungen mit der Windows-Version geprüft.
+
+R06 und R08. [44 GP-Versuche mit allen acht Karts](Super-Kart-95-Messfahrten.md#r06--44-vollständige-gp-vergleichsfahrten-bei-50-cc) bestehen in Normal und Mirror einschließlich der KI-Abfragen. Die fünf zuvor offenen Gegnerverläufe dieser Serie sind korrigiert. Die abweichenden Kontrollfälle mit anderen Eingaben und zusätzlicher Bildlast bleiben offen.
+
+R06 und N04. [Bildrand und Wandkontakt über Lava](Super-Kart-95-Messfahrten.md#r06--bildrand-und-wandkontakt-über-lava) ergänzt zwölf kurze Steuerfolgen und prüft beim Austritt aus der Wand den Übergang in die Bergung. Alle 48 kurzen Spielerfahrten stimmen in der Position. Bei 21 weichen Gegnerpositionen und bei drei davon auch Platzierungen ab.
+
+R06 bleibt offen. Bei den [verlängerten Kontrollfahrten](Super-Kart-95-Messfahrten.md#r06--abzweigungen-bis-zum-ziel-in-bowser-castle-1) bestehen die zwei unveränderten Läufe. Drei geänderte Lenkfolgen führen nach früheren KI-Abweichungen in beiden Richtungen zu unterschiedlichen Fahrlinien und Rundenzeiten. Die Diagnose mit gemessenen Interrupts zählt nicht als bestandene Fahrt.
+
+R06. Nach der Korrektur des [Sichtwechsels im Dreher](Super-Kart-95-Messfahrten.md#r06--sichtwechsel-im-dreher) bestehen load-tight und load-BL11 bis zur Zieldurchfahrt in beiden Richtungen. Offen bleiben load-right, crowd-BR6 und eine spätere Abweichung im neuen Langlauf load-BR1.
+
+R06. [Münzloser Treffer und Plattfahren über Lava](Super-Kart-95-Messfahrten.md#r06--münzloser-treffer-und-plattfahren-über-lava) schließt die Positions- und Rundenfehler von load-BR1 in Normal und Mirror. Die Überlagerung mit Lakitus Animation ist noch bildlich zu prüfen. load-right und crowd-BR6 bleiben offen.
+
+W08. [Lakitu über dem plattgefahrenen Kart](Super-Kart-95-Messfahrten.md#w08--lakitu-über-dem-plattgefahrenen-kart) ist für load-BR1 in Classic mit 14 synchronisierten Bildpaaren geprüft. Die Angelschnur ist in den erwarteten Bildern sichtbar. Das abweichende GP-Itemfeld und vier Abweichungen im Münzbereich sind offen.
+
+I01–I02, V04 und W08. [GP-Roulette und Münzen](Super-Kart-95-Messfahrten.md#i01i02-und-v04--gp-roulette-und-münzen) bestätigt 25 erste GP-Ziehungen mit Timer, Itemanzeige und Münzzahl in Normal und Mirror. Die Fehler in Itemfeld und Münzzähler der 14 Bergungsbilder sind behoben. Weitere Ziehungen nach Itemeinsatz und Arena bleiben gesondert zu prüfen.
+
+I01–I02 und R06. Bei [wiederholten Itemeinsätzen](Super-Kart-95-Messfahrten.md#i01i02--wiederholte-itemeinsätze-im-gp) bestehen alle acht ausgewählten Flugabschnitte. Von vier vollständigen Abstimmungsfahrten besteht eine exakt. Zwei haben abweichende Endplätze, eine nur eine Abweichung bei der KI. Diese Abstimmungsfahrten zählen nicht als unabhängige Abnahme.
+
+[Stern während eines laufenden Drifts](Super-Kart-95-Messfahrten.md#stern-während-eines-laufenden-drifts) korrigiert die eigene Fahrlinie im automatischen Horizons-Lauf. Drei der vier Abstimmungsfahrten stimmen in der Endreihenfolge überein. Die spätere Ausweichreaktion auf den grünen Panzer in Schritt 6770 bleibt offen.
+
+I01–I02, K02 und R06. [Eigentreffer, Ausweichen und Wechsel zur Karte](Super-Kart-95-Messfahrten.md#eigentreffer-ausweichen-und-wechsel-zur-karte) bestätigt alle vier ursprünglichen Fahrten mit wiederholtem Itemeinsatz. Von vier ergänzenden Eingabefolgen bestehen drei, davon zwei nach Abstimmung. Bei lift weichen nach dem Wechsel zur Karte KI, Platzierung und Rundenzähler ab. Die gesonderten Abzweigungen load-right und crowd-BR6 bleiben offen.
+
+R06. [Kurztests beim Wechsel der Rückansicht](Super-Kart-95-Messfahrten.md#r06--kurztests-beim-wechsel-der-rückansicht) schließen lift bis zum Ziel in beiden Richtungen. Acht vollständige Fahrten bestehen. 21 von 109 unterschiedlichen kurzen Abzweigungen bleiben bei der KI offen, darunter acht von 36 neuen Eingaben in der unabhängigen Kontrolle. Die früheren Abzweigungen load-right und crowd-BR6 sind gesondert offen.
+
+N01–N04. [Wiederbeitritt mit gefülltem Sendepuffer](Super-Kart-95-Messfahrten.md#n02-und-n03--wiederbeitritt-mit-gefülltem-sendepuffer) prüft den ersten Stand bei zwölf Fahrern im Rennen und in der Pause. [Bergung eines plattgefahrenen Karts](Super-Kart-95-Messfahrten.md#n01-und-n02--bergung-eines-plattgefahrenen-karts) bestätigt 75 Zustände je Richtung bei drei Bildraten. Die lokalen Windows-Tests mit zwei verbundenen Fahrern je Paket bestehen. Die Pufferbelastung wurde mit simulierten Verbindungen erzeugt. Getrennte LAN-Rechner bleiben offen.
+
+R04, R05, N02 und N04. [Fotofinish mit zwölf Fahrern auf Choco Island 2](Super-Kart-95-Messfahrten.md#r04-und-n04--fotofinish-mit-zwölf-fahrern-auf-choco-island-2) bestätigt die Plätze drei und vier bei gleicher Zeit und unterschiedlichem Fortschritt, auch nach Wiederbeitritt beider Fahrer. Der Fall gilt für Classic mit simulierten Verbindungen.
+
+R04, R05, N02 und N03. [Fotofinish in Horizons](Super-Kart-95-Messfahrten.md#r04-und-n03--fotofinish-in-horizons) ergänzt acht Fälle mit zwölf Fahrern, einschließlich zeitgleicher Einfahrten und einem Schritt Abstand in Normal und Mirror. Die zuvor offene Reproduktion zeitgleicher Zieleinfahrten ist damit für zwei Horizons-Kurse gelungen.
+
+R04, R05, N01 und N02. [Gespiegelte Eingaben auf allen Rennstrecken](Super-Kart-95-Messfahrten.md#r04-und-n01--gespiegelte-eingaben-auf-allen-rennstrecken) bestätigt bei zwölf simulierten Anschlüssen für 40 von 40 Streckenpaaren identische Ränge, Zielzeiten und Endschritte, einschließlich der Nachfrist. Eine Runde bei 100 cc mit Stern.
+
+N02–N04. [Ausstieg während der Cup-Pause](Super-Kart-95-Messfahrten.md#n02-und-n03--ausstieg-während-der-cup-pause) prüft in beiden Paketen den aktualisierten Zwischenstand bei Sendestau und das Ende der Wiederbeitrittsfrist. Die gebaute EXE besteht die lokalen WebSocket-Tests für Wiederbeitritt und Ausstieg beider Menschen.
+
+R06. [KI-Dreher bei der Rampenlandung](Super-Kart-95-Messfahrten.md#r06--ki-dreher-bei-der-rampenlandung) bestätigt die geänderte Motorregelung über 3.920 Schritte nach einer Anfahrt mit gemessenen Unterbrechungen. Die freien Langfahrten load-right und crowd-BR6 bleiben offen.
+
+R04 und R06. [Bowser Castle 1 mit zwei sichtbaren Blockreihen](Super-Kart-95-Messfahrten.md#r04-und-r06--bowser-castle-1-mit-zwei-sichtbaren-blockreihen) schließt load-right im freien Lauf einschließlich des ersten Platzes. crowd-BR6 bleibt offen. Bei 18 neuen kurzen Varianten stimmt die eigene Position in 15 Fällen und der gesamte Rangverlauf in neun. Keine dieser 18 Varianten trifft die KI durchgehend exakt.
+
+R04 und R06. [Sprung und Dreher im dichten Feld](Super-Kart-95-Messfahrten.md#r04-und-r06--sprung-und-dreher-im-dichten-feld) schließt crowd-BR6 bis zum Ziel auf Platz fünf. Alle sieben Langfahrten bestehen in beiden Richtungen. Sechs von zwölf zusätzlichen Kontrollfahrten ohne Gas weichen bei Gegnerpositionen ab, darunter drei mit Rangabweichungen.
+
+### R04 und R05 – Rennzeit am Anzeigelimit
+
+[Messfahrten](Super-Kart-95-Messfahrten.md) und `tests/kart95-clock-limit.mjs` belegen 16/16 Fälle für beide Pakete einschließlich Mirror. Die ergänzende Testsuite bestand 187/187 Fälle. Die Windows-Runtime 1.25.0 (SHA-256 `898DC6DF2B59AB8EAB00D75B524E49AB0739E591248D242132F33B719B7FC42C`) bestand die separaten GP-Vergleiche mit zwei lokalen Clients für Classic und Horizons. Der Grenzfall selbst wurde auf Simulationsebene geprüft. Die Abnahme aller LAN-Fälle bleibt offen.
+
+### R05, V01 und N04 – Spieler- und Zuschauerwertung am Uhrenlimit
+
+[Ergebnisliste nach dem Uhrenlimit](Super-Kart-95-Messfahrten.md#r05-v01-und-n04--ergebnisliste-nach-dem-uhrenlimit) belegt die Wiedergabe von zehn Raumabschlüssen in beiden Ansichten der Windows-Version. Die LAN-Statistik behandelt unvollständig gemessene Runden gesondert. Ein gleichzeitiger Live-Test über mehrere Rechner bleibt offen.
+
+### Lenkung, Schlupf und Wasser an der Uferkante
+
+[Slalom auf 40 Kursen](Super-Kart-95-Streckenvergleich.md#slalom-mit-gegenlenken-und-bremsen) mit 160/160 vollständigen Übereinstimmungen sowie 137/144 zusätzlichen Uferfahrten, jeweils auch gespiegelt. Die Messung gilt für den ersten Fahrer bei 100 cc. Andere Klassen, Fahrer und längere Kurvenfolgen bleiben gesondert nachzuweisen. 187 Regressionstests bestanden. Windows 1.25.0 mit SHA-256 `DA51A0E8BA09A21B9664D272D22A0AB37AF7F0D10FE50DA1E0DA7C316A3AF01C` bestand die gesonderten GP-Prüfungen mit zwei lokalen Clients für beide Pakete.
+
+### Fahrerprofile, flaches Wasser und Bergung nach einem zweiten Stoß
+
+[Acht Fahrer und vier Profile](Super-Kart-95-Streckenvergleich.md#acht-fahrer-und-vier-profile-bei-100-cc) dokumentiert 2 304 exakte Slalomläufe bei 100 cc über beide Pakete sowie 66 fortgesetzte Fahrten in Ghost Valley 3. Die Uferserie hat noch vier Abweichungen. Die gespiegelten Läufe sind getrennte Funktionsprüfungen. 187 Regressionstests bestanden. Windows 1.25.0 mit SHA-256 `5BE8263D524CABDA2ED65BC84E2D4F926C56099C2E5CFE20D650CBD8E73082B9` bestand beide GP-Vergleiche mit zwei lokalen Clients. Die Slalomfahrten liefen in der Simulation.
+
+### Bremsen beim Verlassen eines Schlupfs bei 50 und 150 cc
+
+[Grand Prix bei 50 und 150 cc](Super-Kart-95-Streckenvergleich.md#grand-prix-bei-50-und-150-cc) dokumentiert 128 korrigierte und 128 unabhängige Vergleichsfahrten mit den acht Basisfahrern. Die 2 304 bisherigen Slalomfälle bei 100 cc bleiben einschließlich Mirror exakt. 187 Regressionstests bestanden. Windows 1.25.0 mit SHA-256 `91F80A0C90113CF97E99641493E8E4394D494B91647016C2D5BAC904FE1C5FF7` bestand separat die beiden GP-Vergleiche mit zwei lokalen Clients. Die 256 neuen Fälle liefen auf Simulationsebene.
+
+### Weitere Cup-Starts
+
+[Weitere drei Cup-Starts im Grand Prix](Super-Kart-95-Streckenvergleich.md#weitere-drei-cup-starts-im-grand-prix) dokumentiert 768 Kurzfahrten. Bei 13 bleiben Unterschiede im Zwischenrang. Die separate GP-Prüfung mit 19 Fällen für Rundenzählung, Rang, Zeiten, Wertung und Folgestart bestand ebenso wie 187 Regressionstests. Windows 1.25.0 mit SHA-256 `2F0499CCD2A0D743E72CCC90385EB80B17D2F623E25DAEF67A85796FF0B89883` bestand den GP-Abgleich mit zwei lokalen Clients für Classic und Horizons. Ein Nachweis für zwölf physische LAN-Teilnehmer steht damit weiterhin aus.
+
+### GP-Abstände und Folgekontakte
+
+[KI-Abstand, Folgekontakt und Wasserlenkung](Super-Kart-95-Streckenvergleich.md#ki-abstand-folgekontakt-und-wasserlenkung) reduziert die Unterschiede im Zwischenrang bei den 768 Kurzfahrten von 13 auf einen. Über alle vier Cup-Starts bestehen 1 019 von 1 024 Kurzfahrten vollständig, ebenfalls 1 019 in Mirror. Die 19 Prüfungen für Runden, Punkte und Startaufstellungen sowie 187 Regressionstests bestanden. In den längeren Donut-Plains-3-Reihen scheitern `--fast` und `--fast-audit` von `tests/kart95-gp-rivals.mjs --cup-index 3`. Der Vergleich mit dem vorherigen Fahrmodell ergab identische Messprotokolle für alle drei langen Serien einschließlich `--fast-check`. Vier Fälle der separaten Uferserie bleiben offen.
+
+Windows 1.25.0 mit SHA-256 `79799A6F1578A0054A5DB0D31954682F3B5F6A2282F1D91419BE84F29FD56006` bestand den GP-Abgleich mit zwei lokalen Clients für Classic und Horizons.
+
+### W01 bis W04 und Kartkontakt mit Maulwürfen
+
+[Uferkontakt und Maulwurf im Flug](Super-Kart-95-Streckenvergleich.md#uferkontakt-und-maulwurf-im-flug) dokumentiert die behobenen Abweichungen bei den längeren Fahrten auf Donut Plains 3 sowie den vier Horizons-Kurzfahrten. Die [neue GP-Serie](Super-Kart-95-Streckenvergleich.md#unabhängige-gp-serie-mit-geänderter-drift--und-bremsdauer) erreicht 510 von 512 exakten Kurzfahrten. Zwei Fälle in Horizons bleiben offen. Die Tests für die 19 Rennwertungen, die 187 Regressionstests und die Laufzeitprüfung für beide Pakete mit jeweils zwei lokalen Clients bestanden. Windows 1.25.0 mit SHA-256 `A3D8282EC99EA58EAED1BBD9198E9E7A9D792CF9533680B288A252A82C411835`. Die Kurzfahrten decken die vollständigen Wasserprüfungen einschließlich Bild und Ton noch nicht ab.
+
+### W01 bis W04 – Höhe, Lenkung und Ausrichtung am Ufer
+
+Die [Uferserie für die acht Originalfahrer bei 100 cc](Super-Kart-95-Streckenvergleich.md#uferserie-für-die-acht-originalfahrer-bei-100-cc) umfasst 1 152 Fahrten mit sieben Messgrößen. Alle bestanden, einschließlich der vier zuvor ausgenommenen Fälle. Mirror bestand separat. Von 1 536 kurzen GP-Vergleichen stimmen 1 535 in allen abgefragten Werten. Bei Peach auf Koopa Beach 1 bleiben die KI-Position und der Zwischenrang offen. Die drei bisherigen Zeitfahr-Slalomreihen mit insgesamt 2 304 Fällen bestanden in Normal. Ebenso bestanden die 19 Wertungsfälle und 187 Regressionstests. Windows 1.25.0 mit SHA-256 `E6897A1A97FCB34CCA46A13D155793BA3DD6C0ABDDBA2AE563F3CE08009AB06F` bestand beide GP-Prüfungen mit zwei lokalen Clients. Die Ufermessungen liefern keinen Nachweis für Sound, Gischt oder alle Itemkombinationen im Wasser.
+
+### N01 bis N04 – Zwölf Spieler und Zuschauer in der Windows-Version
+
+`node --test tests/kart95-runtime-field.mjs` startet pro Paket die gebaute `runtime/LANcade.exe --test`. Zwölf getrennte Party-Anmeldungen belegen alle Fahrerplätze. Ein dreizehnter Teilnehmer schaut zu. Die Steuerbefehle erzeugt der Test aus dem jeweils letzten empfangenen Rennzustand mit der normalen KI-Lenkfunktion. Für den Server sind es zwölf Spieler über WebSockets. Die Prüfung verwendet weder eine simulierte Uhr noch vorbereitete Rennzustände. Alle Verbindungen laufen auf demselben Rechner.
+
+| Rennen bei 150 cc, eine Runde, nur Stern | Gemeinsame Zustandsmeldungen | Ziel erreicht | Letzter Rennschritt |
+| --- | ---: | ---: | ---: |
+| Classic, Mario Circuit 1, normal | 590 | 12/12 | 1 592 |
+| Horizons, Alpine Pass 1, gespiegelt | 764 | 12/12 | 2 147 |
+
+Alle empfangenen Rennzustände der Spieler stimmten je Revisionsnummer mit dem Zuschauer überein. Verglichen wurde die gesamte übertragene Nachricht per SHA-256. Der Test sendet jeder gültigen Eingabe eine zweite mit identischer Sequenznummer, eine ältere und eine aus der vorherigen Runde hinterher. Die bestätigten Eingaben blieben in der gültigen Folge. In beiden Läufen gelangen drei Wiederverbindungen während Countdown, laufendem Stern und nach der ersten Zielankunft. Identität und Fahrer blieben erhalten. Der Stern lief weiter, die einmal registrierten Plätze, Zielzeiten und Rundensplits blieben unverändert. Die Anzahl gemeinsamer Meldungen und die Zielzeiten sind wegen der Echtzeitsteuerung keine Sollwerte für weitere Läufe.
+
+Getestete Windows-Version 1.25.0, Dateiversion 1.25.0.0, SHA-256 `E6897A1A97FCB34CCA46A13D155793BA3DD6C0ABDDBA2AE563F3CE08009AB06F`. Die Anleitung `runtime/Start-hier.txt` nennt dieselbe Version, beide Pakete und zwölf Karts. Paketkennungen Classic `cd80db86` und Horizons `590679e5`. Der separate Browsertest der EXE bestand pro Paket mit zwei lokalen Clients. Die 13 WebSocket-Verbindungen prüfen weder unabhängige Bildraten noch ein physisches LAN mit mehreren Rechnern. Die anderen Feldgrößen, gemischte Felder und die Wiederverbindung im Sprung oder bei Lakitu sind nicht Gegenstand dieses Laufs.
+
+### N01 bis N04 – Nachprüfung der Münzkorrektur
+
+[Münzverlust zwischen zwei Zustandsmeldungen](Super-Kart-95-Messfahrten.md#n01-und-n02--münzverlust-zwischen-zwei-zustandsmeldungen) beschreibt die Abweichung und die 14 neuen Prüfungen. Alle 27 Vorhersagetests innerhalb der 201 Regressionstests bestanden. 464 Kontaktvergleiche mit der ROM ohne Abweichung. Die 19 Prüfungen für Runden, Punkte und Startaufstellungen bestanden ebenfalls.
+
+Die neu gebaute Windows-Version 1.25.0 mit Dateiversion 1.25.0.0 und SHA-256 `17DCDFCEED4E232C4910BB24B3E64D09DD1AB6313B98ED5417DFDB6B6D6EF6E3` wurde mit beiden Paketen und der Anleitung 1.25.0 geprüft. Die Paketversionen sind Classic `cd80db86` und Horizons `590679e5`. Der Zwölf-Spieler-Test mit Zuschauer verglich 545 gemeinsame Meldungen in Classic und 645 in Horizons. In beiden Rennen kamen alle zwölf Fahrer ins Ziel. Die Wiederverbindungen während Countdown, Stern und nach Zieleinlauf bestanden.
+
+Die Browserprüfung mit zwei lokalen Clients über `tests/kart95-browser.cjs runtime/LANcade.exe` mit KART_CONTACT und KART_SYNC jeweils auf 1 sowie KART_WORLD auf classic oder horizons ergab 45 bzw. 47 gemeinsame bestätigte Revisionen beim Kontakt. Mit zusätzlichem KART_SYNC_LIFT auf 1 waren es 191 bzw. 149 bei Blockschaden, Absturz und Bergung. Der Gast erhielt in jeder der vier Situationen pro Paket sechs verzögerte Meldungen doppelt und anschließend eine überholte Meldung. Die übernommenen Revisionen stiegen streng an. Beide Endpunkte der Interpolation blieben unverändert und stimmten mit den übertragenen Daten überein. Das prüft lokale Verbindungen, keine räumlich getrennten Geräte.
+
+### E01 – freie Item-Auswahl
+
+`node --test tests/kart95-item-settings.test.mjs` bestand in drei Testgruppen. In Classic und Horizons wurden jeweils 24 Karten einschließlich Arenen in Normal und Mirror geprüft. Der Test setzte pro Einstellung abwechselnd ein menschliches oder KI-Kart direkt auf das erste verfügbare Itemfeld. Alle 2 112 Einzelaktivierungen lieferten das gewählte Item. Bei 96 Starts ohne Items fehlten Itemfelder und platzierte Waffen. Die Prüfung einzelner Ausschlüsse umfasste die Verteilung für jeden Rang in Feldern mit zwei, acht und zwölf Karts auf Karten 0, 20, 24 und 44 in der ersten und einer weiteren Runde. In beiden Paketen übernahm der Geist einmalig eine laufende Ziehung oder die zwei verbleibenden Ladungen eines Dreierpilzes.
+
+Diese Funktionstests prüfen die serverseitige Auswahl und den Inventarwechsel. Sie belegen weder das Menü im Browser noch die Flugbahnen, Treffer oder Abwehr im ROM-Vergleich.
+
+### E05 – Zielverfolgung und Explosionen
+
+Vor der Korrektur scheiterte der Test beim Zielverlust unmittelbar vor der Explosion. Der Stachi-Panzer blieb am ausgeschiedenen oder bereits gewerteten Kart. Jetzt behält er nach der Warnung ein überholtes, weiterhin aktives Ziel. Bei Verlust sucht er die aktive Spitze mit der verbleibenden Flugzeit. Der Fortschritt auf der Strecke ändert sich bei der erneuten Verfolgung um höchstens 3,2 Einheiten je Schritt. Das ist eine Festlegung für die Erweiterung ohne SNES-Gegenstück.
+
+`node --test tests/kart95-item-settings.test.mjs` bestand in sieben Gruppen. Auf Karte 0 und 24 in Normal und Mirror wurden Führungswechsel vor und nach der Warnung sowie Zielverlust durch Zieleinlauf, Bergung, Wasser, Abmeldung und Aufgabe geprüft. Alle 20 Zielverluste mit erneutem Angriff und Doppelhit bestanden. Die Arenen 20 und 44 prüfen die Auswahl nach Trefferzahl bis zum letzten Gegner. Zwölf Bob-omb-Fälle prüfen Zündung nach 165 Schritten, Kontaktzündung und Hupe. Bei der Explosion werden zwei Fahrer einschließlich eines Karts im Abstand 9,99 getroffen. Ein Kart im Abstand 10 und eines mit Stern bleiben verschont. Die Tests setzen Kartzustände gezielt vor dem Waffenschritt. Ein zeitgleicher Zieleinlauf während eines vollständigen Rennschritts und die Warnanzeige im Browser bleiben separat zu prüfen.
+
+206 Regressionstests einschließlich der ersten fünf Gruppen bestanden. Die zwei zusätzlichen Gruppen für Bob-omb und Arena bestanden im separaten Lauf. Auch gp-blocks, contacts, ramps, gp-coast und lava bestanden. Die gebaute Windows-Version 1.25.0 (Dateiversion 1.25.0.0, SHA-256 `64515B0F60255A1F94DDE1AAC753DB98E0EBC4EFFF9755968026FF6C64477BAC`) bestand die GP-Browserprüfung mit zwei Clients in Classic und Horizons.
+
+### E05 – Doppelter Zieleinlauf und Warnung im Browser
+
+Der Folgetest [finishAttack](../tests/kart95-finish-attack.mjs) setzt vier menschliche Plätze kurz vor die Ziellinie. Danach läuft die vollständige Simulation mit Eingaben. Zwei Karts passieren die Linie bei Tick 602. Die Restzeit bis zum geplanten Treffer beträgt vor diesem Schritt 1, 2 oder 49 Ticks. In allen zwölf Kombinationen auf Karte 0 und 24 in Normal und Mirror bleiben die beiden Zielzeiten, Rundensplits und Plätze bis zum Ende des Tests erhalten. Beide Karts bleiben ohne Dreher. Der Panzer trifft genau einmal das nächste aktive Kart. Der Test prüft die Stabilität der Plätze, die Rangfolge bei Zeitgleichheit ist hier kein unabhängiger ROM-Vergleich.
+
+Für die Browserprüfung in PowerShell `$env:KART_ATTACK='1'` setzen und `node tests/kart95-browser.cjs runtime/LANcade.exe` ausführen. Der Test spielt vier aus der Simulation erzeugte Zustände pro Perspektive als Nachrichten im Browser ein. Bei Restzeit 1 bestanden alle 48 Anzeigeprüfungen in der oben genannten Windows-Version. Die Warnung erscheint beim ersten Ziel, erlischt an der Linie und erscheint nach dem Zielwechsel sowohl beim nächsten Ziel als auch beim Zuschauer mit derselben Perspektive. Der Werfer sieht sie nie. Nach der Explosion ist sie verschwunden. Zwölf Bilder unter `shots/kart95-attack-*.png` mit Kartenindex, Mirror-Flag, Sitzindex und Zustandsindex dokumentieren die positiven Fälle. Die Prüfung deckt den Client und das HUD ab. Netzwerklaufzeiten und Paketverlust werden hier nicht simuliert.
+
+### E06 – Kugelwilli und Rückgabe der Steuerung
+
+[Messfahrt](../tests/kart95-rocket.mjs) mit `node tests/kart95-rocket.mjs` und separat mit `--control`. Der Autopilot aktualisiert jetzt die Navigationszone und merkt sich die gedrückten Tasten. Er übernimmt die Geschwindigkeit in die erste manuelle Bewegung und verlängert die Fahrt bei Bedarf um jeweils einen Schritt, bis die gerade Ausfahrt für 16 Welteinheiten frei von Wänden und gefährlichem Untergrund ist. Der Schutz verlängert sich dabei mit. Dies ist eine Festlegung für das Zusatzitem.
+
+Vorher traten bei 49 770 Übergaben in 883 Fällen gefährliche Bodenproben, Aufprall, Wasser oder Bergung auf. 49 572 Übergaben lösten bei gehaltener Drifttaste einen Sprung aus. 126 Geschwindigkeitsvektoren blieben unter 100 internen Einheiten. Die Kategorien können sich überschneiden. Nach der Korrektur blieben alle drei Zähler in beiden Reihen null.
+
+| Übergabe mit fünf manuellen Schritten | Classic | Horizons | Maximale Verlängerung |
+| --- | ---: | ---: | ---: |
+| 100 cc, Abstand 2,45 | 22 822 | 26 948 | 19 Schritte |
+| 200 cc, versetztes Raster ab 0,73 mit Abstand 3,13 | 17 862 | 21 092 | 18 Schritte |
+
+Alle 40 Rennstrecken in Normal und Mirror. Das Raster startet jeweils zwei Schritte vor Ablauf. Bei 160 weiteren Fahrten mit tatsächlicher Aktivierung, Gas, dauerhaftem Linkslenken und gehaltener Drifttaste wurden mehrere Navigationszonen und genau eine Runde erfasst. Eine neue Ziehung bei der Rückgabe war nur auf einem tatsächlich verbrauchten Itemfeld zulässig.
+
+48 Überholfälle im simulierten Zwölferfeld auf den Karten 2, 3, 15, 33, 38 und 43 prüfen Treffer, Führung, Zielzeit und Rundensplit. Auf Jungle Ruins 2 lag der erste 200-cc-Zielpunkt in einer Mauer. Das Testkart prallte ab und war beim Überholen geschützt. Der Test berücksichtigt diesen Sonderfall und enthält eine zweite Position auf freier Strecke. Die Überholreihe ist damit ein Regressionstest. Es handelt sich um lokale Simulationsfälle mit stehenden Gegnern. Andere Fahrerprofile, der Aktivierungsversatz abseits der Ideallinie und die Arena bleiben separat zu prüfen.
+
+209 Regressionstests und die fünf Zusatzläufe gp-blocks, contacts, ramps, gp-coast und lava bestanden. Gebaute Windows-Version 1.25.0, Dateiversion 1.25.0.0, SHA-256 `4672C3E00B7B9B7DF4B5C2D1CECE0FCCCF5EB17E84D0ED5FA85994FECF7C2A0E`. Die GP-Prüfung mit zwei Browserclients bestand in beiden Paketen. Sie prüft den allgemeinen Rennbetrieb und löst Kugelwilli nicht aus.
+
+### E06 – Aktivierung neben der Ideallinie und in Arenen
+
+`node tests/kart95-rocket-entry.mjs` prüft 100 cc. Mit `--control` kommen 150 cc und andere Startpunkte hinzu. Alle acht Originalfahrer, 40 Rennstrecken und acht Arenen, jeweils Normal und Mirror. Vor der Korrektur sprang das Kart sofort auf die Route. In den Arenen stimmte der gespeicherte Fortschritt teilweise noch mit dem Startplatzindex überein, obwohl sich das Kart an einem anderen Ort befand.
+
+| Gruppe | Sprünge über 2,45 bei 100 cc vorher | Größter Schritt vorher | Nachher 100 cc | Nachher 150 cc |
+| --- | ---: | ---: | ---: | ---: |
+| Classic Rennen | 636 / 640 | 12,49 | 0 / 640 | 0 / 640 |
+| Classic Arena | 128 / 128 | 211,89 | 0 / 128 | 0 / 128 |
+| Horizons Rennen | 638 / 640 | 12,47 | 0 / 640 | 0 / 640 |
+| Horizons Arena | 128 / 128 | 374,83 | 0 / 128 | 0 / 128 |
+
+Im Rennen bleibt der Fortschritt auf dem bisherigen Streckenabschnitt. Während der Annäherung bewegt sich der Zielpunkt um 1,7 Einheiten pro Schritt weiter, sodass ein Teil des Flugtempos für die seitliche Bewegung bleibt. In der Arena wird einmalig der nächstgelegene Abschnitt gesucht. Alle 3 072 Flüge erreichten binnen 90 Schritten die Route und bestanden die Bodenprüfung bei der Übergabe sowie vier Schritte danach. In 160 weiteren Zweispielerfällen wurde die Runde beim tatsächlichen Überqueren der Ziellinie einmal gewertet. In 32 Arenafällen blieb die Rundenzählung aus. Die Messungen betreffen die Simulation des Zusatzitems, nicht das Originalspiel oder die Darstellung im Netzbetrieb.
+
+Die bisherigen 88 724 Übergaben, 160 Runden- und 48 Überholprüfungen bestanden erneut. 209 Regressionstests und gp-blocks, contacts, ramps, gp-coast und lava bestanden. Die neue Windows-Version 1.25.0 (Dateiversion 1.25.0.0, SHA-256 `9BB75B9005B390E35B71906883842CE6EEE8FA1D39EB6E4AE082F26E2A49DAE7`) bestand die GP-Prüfungen mit zwei Browserclients in beiden Paketen.
+
+### E06, N02 – Kugelwilli zwischen zwei Zustandsmeldungen
+
+Der Server rundet beim Versand Position und Wegstrecke getrennt auf vier Nachkommastellen. Dadurch erkannte die lokale Vorhersage einen neuen seitlichen Anflug und verlangsamte den ersten Schritt nach dem Empfang. Bei seitlichem Abstand null rekonstruiert der Client nun Position und Winkel aus der Route, sofern die Abweichung höchstens der Rundungsgrenze entspricht. Die Grenze 0,00013 deckt die halbe letzte Stelle in beiden Ortskoordinaten plus die halbe letzte Stelle der Wegstrecke ab. Für andere Karts schaltet die Grafik zum übermittelten Zeitpunkt im interpolierten Bewegungsablauf um.
+
+`node tests/kart95-rocket-network.mjs` vergleicht die sechs folgenden Schritte nach jeder dritten Meldung mit der ungerundeten Simulation. Classic und Horizons mit je drei Strecken und einer Arena in Normal und Mirror. Vor der Korrektur überschritten 8 760 von 9 312 lokalen Positionen die Prüfschwelle 0,001, maximaler Fehler 0,757941. In 192 von 384 Zuschauerproben passte die aktive Grafik nicht zur Zeit der dargestellten Position. Nach der Korrektur bestanden alle Fälle, maximaler Fehler 0,000056. Bei `--control` mit weiteren acht Karten führten acht Abweichungen in Arena 23 zur Korrektur des Übergabewinkels. Diese Reihe ist nun ebenfalls Regression. Alle 9 312 lokalen und 384 entfernten Vergleiche bestanden, maximaler Fehler 0,000063.
+
+Mit `$env:KART_ROCKET='1'` und `node tests/kart95-browser.cjs runtime/LANcade.exe` wurde das Vorhersagemodul der Windows-Version im Browser mit 32 aufgezeichneten Abschnitten geprüft. Bei simulierten 30, 60 und 144 Hz, verspäteter und doppelter Meldung und 150 ms Empfangspause bestanden 3 072 Vergleiche von Position, Simulationsschritt und Aktivierungsdauer einschließlich Zwischenbildern. Größter Positionsfehler 0,000060. Der Test prüft die Daten vor der Zeichnung. Er misst weder die Bildausgabe noch Laufzeiten in einem physischen Netzwerk.
+
+Windows-Version 1.25.0, Dateiversion 1.25.0.0, SHA-256 `3767C970D711915BE3AA77DC684565C65357CC0BA348E4E69CA3B4C6C0EAC866`. Beide GP-Browserläufe, 209 Regressionstests, die fünf Zusatzläufe und die bisherigen Kugelwilli-Reihen bestanden erneut.
+
+### E02 und E03 – Umlaufbahnen, Verbrauch und Turbo
+
+Vor der Änderung setzte die Berechnung nach jedem Verbrauch die Winkel aller übrigen Objekte anhand der neuen Anzahl zurück. Im Test mit zwei Fallen wurde die zweite Falle in einer vorher freien Lücke im selben Schritt ebenfalls entfernt. Alle sechs neuen Testgruppen für Abwehr und Kontakt schlugen zunächst fehl. Jetzt haben die drei Positionen feste Winkelabstände von 120 Grad. Der getroffene Platz entfällt. Beim Einsatz per Taste wird der letzte belegte Platz entfernt. Buu Huu überträgt die verbleibenden Plätze. Diese Festlegung betrifft die Erweiterung.
+
+`node --test tests/kart95-item-settings.test.mjs` bestand in 17 Gruppen. Auf Karte 0 und 24 in Normal und Mirror umfassen die neuen Fälle 144 einzelne Kartkontakte mit Dreifach-Banane, Grün- und Rotpanzern, jeweils mit Gegenhit, Rückwärtswurf und letzter Ladung. Dazu kommen zwölf Prüfungen der Lücke und zwölf Diebstähle mit anschließender Doppelabwehr. Dreierpilze wehren keine Geschosse ab. Beim goldenen Pilz blieb das Fenster von 360 Schritten nach erneutem Einsatz und Treffer unverändert. Der letzte Einsatz war im Schritt vor Ablauf möglich. Diese Inventartests steuern die Eingabeflanken und Trefferzustände direkt.
+
+Die Darstellung nutzt die interpolierte Zeit des Karts. `$env:KART_ORBIT='1'` und `node tests/kart95-browser.cjs runtime/LANcade.exe` prüfen im Browser die Zeichenpositionen der vier Dreiergruppen. Alle 96 Kombinationen aus Einzel- und Doppelbelegung behielten die erwarteten Positionen. Bei konstantem Paketzeitpunkt drehte sich die Gruppe mit der angezeigten Zeit weiter. Der Test beobachtet die Canvas-Zeichenaufrufe und prüft keine Verdeckung durch das Kart.
+
+218 Regressionstests und gp-blocks, contacts, ramps, gp-coast und lava bestanden. Die Windows-Version 1.25.0 (Dateiversion 1.25.0.0, SHA-256 `9C68DAE289D83FED5D63FF39981D5140B92EB8C6A871B5E5F68367AC257E197B`) bestand die GP-Prüfungen mit zwei Browserclients in beiden Paketen.
+
+### E04 – Blooper und Feuerblume
+
+Als Vorbild dienen die Beschreibungen zu [Blooper](https://www.mariowiki.com/Blooper#Mario_Kart_8_/_Mario_Kart_8_Deluxe) und [Feuerblume](https://www.mariowiki.com/Fire_Flower#Mario_Kart_8_/_Mario_Kart_8_Deluxe). Die folgende Abstimmung ist eine Erweiterung ohne SNES-Referenz. Tinte erhöht den seitlichen Schlupfzuwachs und dessen Obergrenze um 25 Prozent. Bei der griffigsten Gruppe wird dazu die nächste Gruppe verwendet. Die Tinte verschwindet beim Wassereintritt, beim Auslösen eines Turbofeldes, mit Feder, Geist, Stern, Pilzschub oder Kugelwilli. Im Ziel wird der Tinteneffekt ausgeblendet. Die Feuerblume hat zehn Schüsse und ab dem ersten Schuss ein gemeinsames Fenster von zehn Sekunden. Das HUD zeigt Restzeit und Vorrat.
+
+Vorher blieben im ersten Federfall 200 Schritte Tinte übrig. Beim ersten Lenkvergleich betrug der Seitenschlupf mit und ohne Tinte jeweils 384. Die Feuerblume lief nach 420 Schritten ab. Nach der Änderung bestand `node --test tests/kart95-item-settings.test.mjs` mit 22 Gruppen. 32 Kurvenfälle prüfen die vier Profile mit und ohne Drift, jeweils mit Tinte, ohne Tinte und beim Auslaufen. Geprüft wurden außerdem die Zielauswahl im Zwölferfeld, die Aktivierung der Gegenmittel und je ein echtes Turbo- und Tiefwasserfeld pro Karte und Richtung, soweit vorhanden. Classic bestand 14 Turbo- und 14 Wasserfälle, Horizons 22 und 8. Die Feuerballfälle prüfen beide Wurfrichtungen, Wandreflexion auf einer definierten Testfläche, Treffer, zehn Schüsse und Zeitablauf.
+
+`$env:KART_INK='1'` und `node tests/kart95-browser.cjs runtime/LANcade.exe` prüfen mit eingespielten Zuständen auf Karte 0 und 24 in Normal und Mirror die sichtbare Tinte beim eigenen Fahrer, freie Sicht bei Tinte auf einem anderen Kart und die Feuerblumenanzeige mit neun und einer Ladung. Bilder unter `shots/kart95-ink-*.png`. Die Tests prüfen keine exakte Übereinstimmung der Zahlenwerte mit Mario Kart 8 Deluxe.
+
+222 Regressionstests bestanden vor der zusätzlichen Kartenprüfung, ebenso gp-blocks, contacts, ramps, gp-coast und lava. Die gebaute Windows-Version 1.25.0 (Dateiversion 1.25.0.0, SHA-256 `B2ADBFAC5DE5A21ED172ABB59A4CEB9D4562CF730FDD685051D79BE961A680D0`) bestand die GP-Prüfungen mit zwei Browserclients in beiden Paketen.
+
+### E07 – Bumerangblume, Super-Hupe und Mini-Pilz
+
+Vorbild für die Erweiterung sind die beschriebenen Regeln der [Bumerangblume](https://www.mariowiki.com/Boomerang_Flower#Mario_Kart_8_/_Mario_Kart_8_Deluxe) und der [Super-Hupe](https://www.mariowiki.com/Super_Horn). Die Radien und Zeiten sind lokale Spielwerte.
+
+Vorher blieb der Bumerang mit zwei weiteren Ladungen während des Flugs im Inventar. Jetzt ist der Platz frei. Nur der Rückfang in einen weiterhin freien Platz bringt die Restladungen zurück. Eine laufende Ziehung, ein neuer Gegenstand oder ein blockierter Platz haben Vorrang. Beim dritten Wurf bleibt keine weitere Ladung. Die Hupe prüft neben freien Geschossen auch die Einzelpositionen umlaufender Abwehrgegenstände. Im Grenztest blieben früher alle drei Panzer erhalten, jetzt nur der äußere. Die Kartwirkung gilt unter 11 und die Geschossabwehr bis einschließlich 12 Welteinheiten Abstand. Ein Mini-Pilz ersetzte eine noch 500 Schritte laufende Blitzwirkung durch 300 Schritte ohne Blitz. Jetzt bleiben alle 500 Schritte und die anschließende Wachstumsanimation erhalten.
+
+`node --test tests/kart95-item-settings.test.mjs` bestand in 28 Gruppen. E07 umfasst 16 Serien mit je drei Würfen, Hin- und Rücktreffern, 24 Fälle mit neuer Belegung, Diebstahl, Abwehr oder Zieleinlauf, vier Hupengrenzfälle, 16 Mini-Pilz-Ablagen und vier Blitzkombinationen. Die isolierten Trefferprüfungen verwenden gezielt gesetzte Kartpositionen. In 96 zusätzlichen Simulationen mit gehaltener Wurftaste auf allen 48 Karten in Normal und Mirror war ein neuer Tastendruck für den zweiten Wurf nötig. In Battle Arena 2 überlappt der getestete Einzelstartplatz ein Itemfeld. Die neue volle Blume blieb dort bei Rückkehr erhalten.
+
+228 Regressionstests bestanden vor der zusätzlichen Startplatzprüfung, ebenso gp-blocks, contacts, ramps, gp-coast und lava. Die gebaute Windows-Version 1.25.0 (Dateiversion 1.25.0.0, SHA-256 `16A5CF3AFF1C0D95F210470891AF966CDFC7C49430DCBAC8F18ED8B69C5283EC`) bestand die GP-Prüfungen mit zwei Browserclients in beiden Paketen. Diese prüfen den allgemeinen Rennbetrieb und keine Netzwerkunterbrechung beim Rückfang.
+
+### E08 – Drift-Turbo und Grundphysik
+
+`node --test tests/kart95-drift.test.mjs` prüft auf einer ebenen Testfläche beide Lenkrichtungen, alle acht Originalfahrer, vier Klassen, Karten 0 und 24 in Normal und Mirror. 2 304 Freigaben jeweils einen Schritt unter, auf und über den drei Stufen bestanden. Bei durchgehendem Einlenken werden Blau, Orange und Pink nach 52, 109 und 166 Ladungsschritten erreicht. Die Schubdauer beträgt 30, 90 und 150 Schritte. Die Gegenlenkfälle ab 100 Punkten benötigen 78, 221 und 364 Schritte. Treffer löschen die Ladung. Ein gleichzeitig eingesetzter Pilz zählt seinen Timer unabhängig herunter. Die ersten 19 Schritte des Sprungs wurden gegen dieselbe Simulation ohne Zusatzstufen geprüft.
+
+Bei gesperrter Lenkung stieg die Ladung vor der Korrektur von 260 auf 265. Jetzt wird sie gelöscht. Bei Rampenabstieg und Wassersprüngen stieg sie von 255 auf 260 und löste damit verfrüht Blau aus. Jetzt bleibt sie auf 255. Zwölf vollständige Rampen- und Bodenwellenversuche prüfen die Landung, zwölf Lenksperren die gehaltene Taste. Beim Übergang zur automatischen Zielfahrt werden auch Richtung und Farbstufe zurückgesetzt.
+
+`node tests/kart95-drift-rom.mjs` prüft gespeicherte ROM-Fahrten gegen die aktuelle Simulation mit Zusatzstufen und gegen die Variante ohne sie. Die ROM-Positionen werden mit ihren Bruchteilen verglichen. Die Toleranz von 1e-8 Kartenpixeln fängt nur die numerische Umrechnung ab und liegt deutlich unter einem 256stel Pixel. Einzelfälle mit erstem Fehler, Mittelwert und Maximum stehen in `out/kart95-snes/drift-extension.json`. Normal und Mirror verwenden dieselben Referenzdaten mit angepasstem Vorzeichen.
+
+| Paket | Fahrten | Schritte | Fahrten mit Ladung | Mittlere Positionsabweichung | Maximum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Classic | 74 | 41 224 | 28 | 2,33e-13 | 1,90e-12 |
+| Horizons | 62 | 32 728 | 18 | 1,82e-13 | 1,85e-12 |
+
+Kein abweichender Schritt. Die beiden Varianten stimmten bei Geschwindigkeit, Lenkwert, Winkeln, Sprung, Schlupf, Neigung und Originalschub überein. Bei den Serien charge, wall und circle wurden außerdem Geschwindigkeit, Lenkung, Originalladung und Originalschub direkt mit den ROM-Werten verglichen. In keiner Fahrt wurde ein Zusatzschub ausgelöst. Die Messung belegt daher die Grundphysik in diesem Korpus und keine ROM-Gleichheit eines aktiven Zusatzschubs. Der separate Kameravergleich bestand in allen 136 Fällen.
+
+242 Regressionstests und gp-blocks, contacts, ramps, gp-coast und lava bestanden. Die neue Windows-Version 1.25.0 (Dateiversion 1.25.0.0, SHA-256 `1A231E7B2BCA11BD25BD4228B0D5C09ADFFB06FDE8766FCD9DB1227327D05031`) bestand die GP-Prüfungen mit zwei lokalen Browserclients in beiden Paketen.
+
+### R08 und R10 – Cup-Gleichstand und LAN-Arena
+
+`node --test --test-reporter=tap tests/kart95-scoring.test.mjs` prüft 113 Gruppen. In Classic und Horizons wird die Solowertung für jeden zulässigen Qualifikationsplatz nach einer gescheiterten Wiederholung mit acht punktgleichen Karts geprüft. Der Tausch des Menschen an die erste punktgleiche Position lässt die sonstige Reihenfolge bestehen. Die neue Startaufstellung folgt dem Rennergebnis, die KI-Priorität dem Cup-Stand. In den LAN-Rechentests für zwei bis zwölf Teilnehmer erhält jeder rechnerisch jeden Platz einmal. Das ist eine künstliche Punkteserie, kein Cup mit geänderter Rennzahl. Weitere Prüfungen unterscheiden letzten Platz im Rennen, Siegzahl, vollständigen Gleichstand und Aufgabe.
+
+In der 90-Sekunden-Arena konnte eine Banane gefolgt von einem Feuerball zwei Punkte für ein einziges getroffenes Kart im selben Schritt auslösen. In umgekehrter Reihenfolge zählte nur der erste Treffer. Die Sperre der klassischen Falle gilt jetzt für den Rest dieses Schritts auch gegenüber den Zusatzwaffen. Welche Waffe zuerst trifft, bestimmt weiter die Objektfolge. Die 16 Kombinationen aus Arena und Fahrtrichtung scheiterten vor der Korrektur. Jetzt bestehen alle sechs getesteten Waffenreihenfolgen je Kombination. Zusätzlich geprüft wurden Schild, Stern, Geist, Luftphase, Eigenbeschuss, Gleichstand, Treffer im letzten Schritt und unveränderliche Endwertung. Die Uhr lief in 16 getrennten Fahrten bis Schritt 5400 durch.
+
+In Battle Arena 3 und 4 von Horizons konnten Karts beim Start ohne Eingabe abheben. Das betraf auch einen Startplatz direkt hinter der Rampe. Der zusätzliche LAN-Rastertest berücksichtigt die um einen Kartenpixel versetzte Bodenprobe. Alle 160 Startfelder mit drei bis zwölf Karts sind beim ersten Schritt ohne Sprung, Schub, Bergung oder Überlappung. Die ROM-Startpositionen im Zweierduell bleiben unverändert.
+
+Diese Prüfungen verwenden für gezielte Treffer gesetzte Waffenpositionen und für den letzten Schritt eine vorgestellte Uhr. Sie belegen die LAN-Punktewertung. Die Ballonregeln der SNES-Version und der letzte Ballon bleiben offen.
+
+### R10 – Drei Ballons
+
+In der Arena lässt sich über die Auswahl neben der Geschwindigkeitsklasse zwischen der bisherigen 90-Sekunden-Wertung und drei Ballons ohne Zeitlimit wechseln. Zum Start sind mindestens zwei Karts und ein Angriffsitem nötig. Die bestehende Zeitwertung bleibt die Vorauswahl.
+
+Die Routine $81:BE77 prüft pro Spieler drei Objektzeiger. Die Listen beginnen an ROM-Offset $1BEAF und $1BEB7. Das gesetzte Bit $2000 im Wort an Offset $12 des jeweiligen Objekts markiert einen aktiven Ballon. In Classic und Horizons sind vor dem ersten Kontakt beide Sätze vollständig. Beim ersten Sterntreffer in der Fahrt hit beginnt der Dreher in Schritt 39 bzw. 38 nach dem Tastendruck. Der untere Spieler verliert seinen ersten Ballon in Schritt 40 bzw. 39. In allen zwölf Kontaktfahrten erfolgt der Verlust genau einen Schritt nach dem Treffer.
+
+Je Paket die ROM mit `build/kart95-snes.py` und `--star --balloons` aufnehmen. `node tests/kart95-star.mjs --balloons` liest die abgetasteten Tasten und vergleicht die Fahrwerte sowie beide Ballonstände. 23 Classic- und 24 Horizons-Fahrten, jeweils zusätzlich gespiegelt, ergeben 57 198 Simulationsschritte in 94 Läufen ohne Abweichung. Pro Paket enthalten sechs Fahrten einen Sterntreffer, die übrigen kontrollieren den unveränderten Stand. Vor dieser Änderung besaß die Arena keine Ballonwertung.
+
+Für die LAN-Erweiterung erhält jedes Kart drei Ballons. Pro Kart und Schritt wird höchstens ein Verlust vorgemerkt. Der Server verarbeitet alle vorgemerkten Verluste gemeinsam vor dem nächsten Fahrbefehl. Eigenbeschuss kostet einen Ballon und gibt keinen Trefferpunkt. Ausgeschiedene Karts erhalten die Reihenfolge ihres Ausscheidens, bei Gleichzeitigkeit einen gemeinsamen Platz. Teilnehmer können anschließend zuschauen. Die letzte verbleibende Person oder KI gewinnt. Aufgabe wird weiterhin separat als DNF gewertet. Diese zusätzlichen Regeln, der zweite und dritte Treffer, die genaue Schutzdauer und die Endsequenz sind noch nicht vollständig gegen die ROM belegt.
+
+`node --test tests/kart95-balloons.test.mjs` besteht in 49 Gruppen. Die Fälle setzen Treffer und Restbestände gezielt. Windows 1.25.0 wurde mit `KART_ARENA=1`, `KART_BALLOONS=1`, `KART_WORLD=classic` bzw. `horizons` und `node tests/kart95-browser.cjs runtime/LANcade.exe` mit einem menschlichen Sitz und elf Bots gestartet. Die [Classic-Ansicht](../shots/kart95-classic-arena-balloons-classic.png) und [Horizons-Ansicht](../shots/kart95-horizons-arena-balloons-horizons.png) zeigen den Stand bei Grün. Die 16-Pixel-Grafik ist aus den sichtbaren Spritehälften und den Paletten der bereitgestellten Pakete rekonstruiert. Abstände und Bewegung sind angenähert. Mehr als zwei Sitzplätze verwenden die beiden Farbpaare abwechselnd. Der Test belegt den Start, keinen vollständigen LAN-Ausscheidungsverlauf.
+
+### R10 – Drei Ballons und Vorbeifahrten im Zweierfeld
+
+`node tests/kart95-balloon-route.mjs` schreibt feste Eingabefolgen für beide Controller. Danach `build/kart95-snes.py` mit der USA-ROM und `--star --balloon-route` einmal ohne und einmal mit `--patch` für Horizons ausführen. `node tests/kart95-balloon-finish.mjs` prüft aus dem Startzustand die abgetasteten Eingaben, beide Positionen und Ballonstände in jedem Schritt. LANcade beendet das Spiel beim letzten Verlust und muss dann den Sternfahrer auf Platz eins führen. Der Vergleich endet beim ersten Nullstand oder nach dem aufgenommenen Zeitfenster. Eine Endanimation und die Anzeige des Siegers in der ROM sind damit nicht geprüft.
+
+Classic verlor im zweiten Szenario den zweiten Ballon zunächst bei Schritt 598 statt 613 und verpasste den letzten Treffer bei 620. In den beiden anderen Fahrten fehlte am Ende rund ein Kartenpixel Bewegung. Mit der angepassten Kontaktreihenfolge, dem erneuten Rückstoß und der letzten Bewegung entsprechen alle drei Verläufe der ROM. Horizons enthält drei vollständige Folgen und acht knappe Vorbeifahrten nach dem ersten Verlust. Die Unterscheidung zwischen Annäherung und Entfernung am Rand sowie der Takt der Tiefensortierung sind empirische Näherungen für das Ballonduell. Weitere Anfahrtswinkel und vertauschte Spielerrollen bleiben offen.
+
+Mit Spiegelung ergeben sich 6 Classic- und 22 Horizons-Läufe über insgesamt 19 212 Schritte ohne Abweichung. Mirror spiegelt die jeweilige Referenzfahrt. Die Reihen dienten zur Abstimmung und zählen als Regressionstests. Andere Items, Trefferketten mit mehreren Angreifern und die Zeit nach dem letzten Verlust bleiben separat zu prüfen.
+
+### GP-Zwischenrang nach Berücksichtigung der Grafiklast
+
+Die [neue Messreihe auf Strandkursen](Super-Kart-95-Streckenvergleich.md#freie-vorhersage-der-ki-unterbrechung-auf-strandkursen) beseitigt die zuvor dokumentierte Abweichung bei Peach auf Koopa Beach 1. Alle 1 536 kurzen GP-Fahrten der drei bisherigen Serien wurden über alle vier Cups erneut geprüft. Alle Messgrößen einschließlich Zwischenrang stimmen in diesem Umfang. Je 128 zusätzliche Fahrten zur Abstimmung und zur Kontrolle bestehen ebenfalls. Die Langstrecken und das Ende vollständiger Cups bleiben separat zu prüfen.
+
+242 allgemeine Tests und die Reihen gp-blocks, contacts, ramps, gp-coast und lava bestanden. Die Windows-Runtime 1.25.0.0 mit SHA-256 `BA00F489E7984D6E8BA243C37D007C719E55B961061CED6974DA8FBE8C917B40` bestand die GP-Prüfungen mit zwei lokalen Clients für Classic und Horizons. Die neue Messung belegt keinen Test über mehrere physische Geräte.
+
+### R02, R04, R06 und R08 – Vollständiger erster Cup mit freier KI
+
+Vor der Korrektur stimmten acht von zehn Rennen im Eingabevergleich. In Rennen vier wich in Classic die Rundenzählung von Kartindex 2 erstmals bei Schritt 8650 ab, in Horizons die von Kartindex 7 bei Schritt 3037. Die zusätzliche Anzeigephase fehlte bereits bei 8022 bzw. 2869. Der bisherige Diagnosemodus gab diese Wiederholung vor.
+
+Bei gleichzeitig aktiver Rückansicht schätzt die Simulation jetzt die Vergrößerung eines mittig stehenden Blocks mit der anstehenden Kartbewegung. Der Wechsel über den Projektionswert 320 kann bei drei sichtbaren Blöcken vorne und mindestens vier sichtbaren Objekten hinten den Beginn der nächsten KI-Gruppe verschieben. Die kurze KI-Gruppe und Sprünge bleiben gesondert behandelt. Ein erster Versuch ohne diese Unterscheidung verursachte bei einem Rampensprung im Zweig load-right einen KI-Fehler ab Schritt 4661. Alle sieben längeren Zweige bestehen jetzt in beiden Richtungen. Die Schätzung ist auf die untersuchten Situationen abgestimmt. Eine allgemeine zyklusgenaue Nachbildung der Konsole bleibt offen.
+
+`node tests/kart95-gp-laps.mjs` prüft pro Paket alle fünf Rennen des ersten Cups bei 50 cc. Die direkten Eingabefahrten vergleichen in beiden Richtungen jeweils 593 464 einzelne Kartzustände über beide Pakete bis zum Ziel des Menschen. Alle zehn Fahrten je Richtung bestehen bei Positionen, KI-Kraft, Zielrichtung, Fahrstil, Rang, Rundendurchgängen, Rundenzeiten und Bestzeit. Startaufstellung und Startzufall werden pro Lauf initialisiert. Die getrennten Vergleiche mit vorgegebenen Koordinaten dienen der isolierten Prüfung der Ziellinie. Bei Mirror wird dieselbe ROM-Fahrt gespiegelt.
+
+`node --test-reporter=tap tests/kart95-gp-retries.mjs --complete` schreibt seine Ausgabe für den Abnahmebericht nach `out/k95-gp-complete.tap`. Der Server erhält die Eingaben über einen simulierten Client mit kontrollierter Uhr. Je Paket durchläuft er fünf Rennen am Stück und prüft beim Wechsel auch Punkte, verbleibende Versuche und Rangliste. Die Wiederholung mit `node --experimental-test-module-mocks --test-reporter=tap tests/kart95-gp-retries.mjs --complete --measured-clock` nach `out/k95-gp-verified-clock.tap` liest den Anzeigezähler nach jedem Schritt und vergleicht ihn mit der ROM. Sie greift nicht mehr in die Reihenfolge der KI-Aufträge ein. Beide Testläufe bestehen in je zwölf Gruppen.
+
+`node tests/kart95-gp-cups.mjs` besteht mit 19 Rennen und 184 430 Schritten über weitere Cup-Strecken und Wiederholungen, auch mit `--mirror`. Ebenso bestehen `kart95-gp-road.mjs` und `kart95-gp-branch-finish.mjs` in beiden Richtungen. Diese Serien belegen keine vollständige Abnahme aller Cups, Geschwindigkeitsklassen oder des Netzbetriebs. Die 242 allgemeinen Tests sowie gp-blocks, contacts, ramps, gp-coast und lava bestanden. Die neue Windows-Version 1.25.0.0 mit SHA-256 `CB0A9D8AC38A8CA261FF54D0E9F65685543024DDFF178BD13640443CA71B7A35` bestand die GP-Prüfungen mit zwei lokalen Clients und 130 gemeinsamen Stichproben bei Classic sowie 132 bei Horizons.
+
+### Special Cup mit 100 cc – erste Vergleichsreihe
+
+Für beide Pakete `build/kart95-snes.py` mit der USA-ROM und `--gp-coast-fast --gp-road-check --cup-index 3` ausführen, für Horizons zusätzlich mit `--patch` und dem BPS-Pfad. Dann `node tests/kart95-gp-cups.mjs --special` einmal normal und einmal mit `--mirror` ausführen, anschließend `node tests/kart95-evidence.mjs`. Mit `--strict` führen auch Unterschiede in der freien Fahrt zu einem Fehlerstatus. Mirror verwendet dieselben Aufzeichnungen mit gespiegelten Eingaben und Koordinaten.
+
+Beide ROM-Serien enden nach vier Fehlversuchen auf der jeweils ersten Strecke. Mit vorgegebener ROM-Zielreihenfolge stimmen Punkte, Tabellenstand und Versuche achtmal überein. Bei freier Fahrt stimmen drei von acht Läufen in allen verglichenen Größen überein. In vier von acht stimmen Zeiten, Rundendurchfahrten und Ränge. Mirror liefert dieselben Zahlen. Die gespiegelten Läufe sind keine unabhängigen neuen Eingaben.
+
+In Classic beginnen die drei Positionsabweichungen des Spielers bei Schritt 2158, 2146 und 3386. Beim ersten Kontakt ist die Maulwurfphase zu prüfen. In Horizons weicht die Bewegung bei der Lavabergung ab Schritt 6040 ab. Im zweiten Versuch weicht nur die KI ab Schritt 10693 ab. Die letzten beiden Versuche stimmen überein. Die verbleibenden vier Strecken je Paket sind durch diese Reihe nicht abgedeckt.
+
+### Special Cup 100 cc – Donut Plains 3 nach der Korrektur
+
+Vor dem ersten Start laufen 169 Schritte der Kamerafahrt und 336 Schritte des Countdowns. Die ROM beginnt in Classic bei 100 cc mit dem Zufallswert 48795, bei 150 cc mit 6691. Die gemeinsame Simulation erreicht zum Start 23980 bzw. 42313. Bei einem Wiederholungsversuch bleibt ein Schritt vor dem Countdown. Der Server übernimmt dabei den Zustand nach dem vorigen Lauf. Die ROM-Messung liefert für diesen Übergang 7951, 36606 und 20449. Der Test vergleicht diese Werte, ohne sie in die Spiellogik einzusetzen. Für diese Prüfung ältere Classic-Aufnahmen ohne `resetSeed` mit dem oben beschriebenen Befehl neu erzeugen.
+
+* Vorher stimmte einer der vier Classic-Läufe vollständig überein. Jetzt stimmen vier von vier über 42 362 Schritte sowohl normal als auch gespiegelt. Der Test kontrolliert zusätzlich in jedem Schritt die Höhe, Phase und den Zähler aller vier Maulwürfe sowie die Geschwindigkeit im Sprung.
+* Beim Absprung des Maulwurfs ist die erste Phase auf Höhe null noch kontaktfrei. Bei einem Treffer im laufenden Sprung bleiben Schlupf und Neigung erhalten. Beim Verlassen des Wassers setzt sich ein Kartstoß über die Landung fort. Der Test prüft die Geschwindigkeitskomponenten, die Sperrzeit und die Höhe direkt um diese Kontakte.
+* Mit `node --test-name-pattern="Donut Plains 3 consecutive" tests/kart95-gp-retries.mjs --special` alle vier Versuche über die Serverlogik mit simulierten Verbindungen und Uhr prüfen. Bei ausgeschöpften Versuchen bleibt der letzte gewertete Lauf unverändert. Die vier Fehlversuche erzeugen zusammen eine Ergebnismeldung.
+* Insgesamt steigen die vollständigen Übereinstimmungen beider Pakete von drei auf sechs der acht Fahrten. Bei Zeiten, Runden und Rängen steigt die Zahl von vier auf sieben. Für Horizons bleiben die Bergung und die spätere KI-Abweichung offen. Die vier weiteren Strecken pro Paket sind weiterhin nicht durch diese Vollrennen abgedeckt.

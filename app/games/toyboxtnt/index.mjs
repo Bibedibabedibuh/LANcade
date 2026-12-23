@@ -1,6 +1,6 @@
 import {randomInt} from 'node:crypto'
 import {Presentation,honors} from '../../presentation.mjs'
-import {animals,levels,RATE} from '../../public/toyboxtnt/rules.js'
+import {animals,levels,RATE,modes} from '../../public/toyboxtnt/rules.js'
 import {match,tick,input,view} from './game.mjs'
 
 const online=c=>c.ws?.readyState===1
@@ -8,7 +8,7 @@ const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
 export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
-  let game,closed=false,switches=true,started=0,steps=0,serial=0,training=false
+  let game,closed=false,switches=true,mode=session?'classic':'revenge',started=0,steps=0,serial=0,training=false
   const rider=id=>game?.players.find(p=>p.id===id)
   const humans=()=>[...clients.values()].filter(online)
   function lineup(){
@@ -27,7 +27,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   }
   function broadcast(frame=false){
     if(closed)return
-    const state=game?view(game):{phase:'lobby',players:lineup()}
+    const state=game?view(game):{phase:'lobby',players:lineup(),mode}
     const data=JSON.stringify({type:'state',state:{...state,switches,session,hostId:host.id,report:show.snapshot()}})
     for(const c of clients.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
     broadcastView?.(data)
@@ -52,7 +52,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     if(closed||c.ws!==ws||!online(c)||game&&(session||game.phase!=='finished'))return
     if(humans().length+bots.length<2)return send(ws,{type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'})
     show.stop()
-    game=match(lineup().filter(p=>p.online),randomInt(0x7fffffff),switches)
+    game=match(lineup().filter(p=>p.online),randomInt(0x7fffffff),switches,mode)
     training=!session&&humans().length===1
     started=clock();steps=0
     if(!training)onStart?.(humans().map(c=>c.id),3000)
@@ -77,6 +77,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     }else if(!game){
       const idx=bots.findIndex(b=>b.id===m.id)
       if(m.type==='switches')switches=m.enabled===true
+      else if(m.type==='mode'&&typeof m.mode==='string'&&Object.hasOwn(modes,m.mode))mode=m.mode
       else if(m.type==='remove'&&idx>=0)bots.splice(idx,1)
       else if(Number.isInteger(m.level)&&levels[m.level]){
         if(m.type==='level'&&idx>=0)bots[idx].level=m.level

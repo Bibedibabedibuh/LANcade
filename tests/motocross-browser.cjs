@@ -42,6 +42,7 @@ async function run(){
   const url=await address
   const host=await join(url),phone=await join(url,true)
   const h=host.frames()[1],m=phone.frames()[1]
+  await Promise.all([host,phone].map(page=>page.click('#roomOptions[aria-pressed=false]')))
   await h.locator('#count').filter({hasText:'2 / 12'}).waitFor()
   assert(await h.isDisabled('#start'))
   assert(await m.isHidden('#bots'))
@@ -109,6 +110,7 @@ async function run(){
   await host.waitForSelector('#readyToggle[aria-pressed=false]')
   await phone.waitForSelector('#readyToggle[aria-pressed=false]')
   await h.waitForSelector('#start:disabled')
+  await phone.click('#roomOptions[aria-pressed=false]')
   await m.waitForSelector('#roster:visible')
   assert.equal(await h.locator('#roster .seat').count(),3)
   assert.deepEqual(errors.slice(0,3),[])

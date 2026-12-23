@@ -1,32 +1,36 @@
 # Cable Clash · Balancing für 2 bis 12 Spieler
 
-## Drei Spielmodi
+## Sechs Arenen und drei Spielmodi
 
-Voreingestellt sind **Endlänge**, 120 Sekunden und normales Tempo. Chip, Kabelrolle und Goldstecker bringen ein, zwei oder drei Glieder. Beim Nachfüllen liegen die Wahrscheinlichkeiten bei 75 %, 20 % und 5 %. Auf jeder Startbahn liegt zunächst ein normaler Chip. Start- und Wiedereinstiegsglieder erhöhen nur die Länge. Beim Crash fällt die Länge auf null, der Sammelstand bleibt erhalten. Bei identischer Wertung teilen sich die Spieler ihren Platz.
-
-### Ergebnisse der Simulation
-
-Je Modus liefen 2.562 vollständige Bot-Runden mit 2 bis 12 Plätzen, insgesamt 7.686 Partien. Der Test zählt die Glieder aus allen Sammelereignissen unabhängig nach und prüft je Spieler zusätzlich Wertung und Platzierung.
+Die Simulation umfasst 7.686 vollständige Bot-Runden mit 2 bis 12 Plätzen, je 2.562 pro Spielmodus. Die Arenen wechseln mit dem Startwert. Power-ups, Ereignisse und Restlänge sind aktiv. Jede Runde prüft Sammelsummen, Punkte und Plätze separat anhand der tatsächlich eingesammelten Glieder. Die Messung erfasst weder menschliches Spielverhalten noch Netzwerklatenz.
 
 | Spielmodus | Punkte je Bot | Geteilter Sieg pro Runde | Ø Platz leicht | Ø Platz mittel | Ø Platz schwer |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Endlänge | 18,53 | 4,53 % | 5,02 | 4,45 | 3,68 |
-| Gesammelt | 121,94 | 4,92 % | 5,88 | 4,01 | 3,48 |
-| Kombination | 139,83 | 2,89 % | 5,74 | 4,19 | 3,52 |
+| Endlänge | 26,68 | 2,34 % | 5,14 | 4,56 | 3,54 |
+| Gesammelt | 137,33 | 3,24 % | 5,84 | 4,00 | 3,58 |
+| Kombination | 216,36 | 0,70 % | 5,55 | 4,49 | 3,50 |
 
-Punkte und geteilte Siege beziehen sich auf alle Partien. Die mittleren Plätze stammen aus gemischten Standardrunden mit je 2.940 Bot-Einsätzen pro Stärke und Modus. In der Kombination zählt die Summe aus Endlänge und gesammelten Gliedern. Dadurch hat die Sammelsumme im Schnitt den größeren Anteil.
+Punkte und geteilte Siege beziehen sich auf alle Partien. Die mittleren Plätze stammen aus gemischten Standardrunden mit je 2.940 Bot-Einsätzen pro Stärke und Modus. Die stärkeren Bots platzierten sich in allen drei Modi durchschnittlich besser.
+
+### Kombination
+
+Die Wertung zählt jedes gesammelte Glied einmal und jedes Glied der Endlänge dreimal. Bei 35 gesammelten Gliedern und 12 Gliedern am Ende ergibt das 71 Punkte. Die Endlänge trug im Mittel rund 80 der 216 Punkte bei. Wertet man dieselben Endstände nach der bisherigen einfachen Addition aus, ändert sich in 408 von 2.562 Partien (15,9 %) die Gruppe auf Platz eins. Geteilte Siege zählen dabei mit. Die Auszeichnungen bleiben ohne Punkte.
 
 ### Wiedereinstieg
 
-Ohne die frühere Längenbegrenzung können große Kabel freie Startbahnen versperren. Dauert die Suche nach der regulären Wartezeit weitere 0,8 Sekunden, genügt eine Bahn mit drei freien Schritten und einem Seitenausgang. Abstand und freie Felder werden beim Einsetzen erneut geprüft.
+Die Wartezeit beginnt mit 1,5 Sekunden, ab neun Spielern mit 1,8 Sekunden. Die Platzsuche bevorzugt vier freie Schritte und zwei seitliche Auswege. Ab 1,5 Sekunden genügen drei Schritte und ein Seitenausgang, ab 1,9 Sekunden zwei Schritte und ein Seitenausgang. Bei offenen Rändern darf diese Bahn über den Rand führen. Vor der Rückkehr prüft das Spiel die Bahn und den Abstand zu anderen Köpfen erneut. Der Schutz dauert 1,5 Sekunden.
 
-In zwei Serien mit identischen Startwerten sank die längste beobachtete Wartezeit von 14,458 auf 5,824 Sekunden. Von 245.592 abgeschlossenen Wiedereinstiegen dauerten 95 % höchstens 2,961 Sekunden. Vier dauerten länger als fünf Sekunden. Diese Werte betreffen simulierte Bot-Runden und sind keine garantierten Zeitgrenzen.
+| Abgeschlossene Wiedereinstiege | Median | 95. Perzentil | Längste Wartezeit |
+| ---: | ---: | ---: | ---: |
+| 260.050 | 1,804 s | 1,917 s | 2,502 s |
+
+Ein erneuter Crash innerhalb von zwei Sekunden betraf 4,35 % der Wiedereinstiege mit mindestens zwei Sekunden Restspielzeit. Die beobachteten Zeiten sind keine garantierten Obergrenzen. Geht die Runde während der Wartezeit zu Ende, zählt die Endlänge null.
 
 ### Wiederholung
 
 ```powershell
-node tests/cableclash-balance.mjs out/cableclash/modes-compact.json 1 2601
-node tests/cableclash-report.mjs out/cableclash/modes-compact.json
+node tests/cableclash-balance.mjs out/cableclash/party-final.json 1 2601
+node tests/cableclash-report.mjs out/cableclash/party-final.json
 ```
 
 ---

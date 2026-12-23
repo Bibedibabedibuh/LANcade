@@ -8,18 +8,21 @@ from pathlib import Path
 
 
 class IrqProbe:
-    def __init__(self, rom, size, fish=False):
+    def __init__(self, rom, size, fish=False, early=False):
         self.fish=fish
+        self.early=early
         self.worker = subprocess.Popen(
-            [sys.executable, '-B', __file__, str(len(rom)), str(size), *(['fish'] if fish else [])],
+            [sys.executable, '-B', __file__, str(len(rom)), str(size), *(['fish'] if fish else []), *(['early'] if early else [])],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.worker.stdin.write(rom)
         self.size = size
 
-    def sample(self, state, keys):
+    def sample(self, state, keys, previous=None):
         if len(state) != self.size:
             raise ValueError('Invalid IRQ replay state size')
         self.worker.stdin.write(struct.pack('<H', keys))
+        if self.early:
+            self.worker.stdin.write(struct.pack('<H',previous))
         self.worker.stdin.write(state)
         self.worker.stdin.flush()
         if self.fish:
@@ -48,10 +51,13 @@ def worker(length, size):
     # dispatcher saves the registers, before the scanline handler runs.
     assert image[0x8b8f:0x8b93] == bytes.fromhex('a9 0a 85 d0')
     fish='fish' in sys.argv
+    early='early' in sys.argv
     if fish:
         # Stop just after subtracting the Y anchor for the first jumping fish.
         assert image[0xe02e:0xe030]==bytes.fromhex('10 0a')
         image[0xe02e:0xe030]=bytes.fromhex('80 fe')
+    elif early:
+        image[0x8b8a:0x8b8c]=bytes.fromhex("80 fe")
     else:
         image[0x8b8f:0x8b91] = bytes.fromhex('80 fe')
     dll = c.CDLL(str(Path('out/kart95-snes/snes9x_libretro.dll').resolve()))
@@ -94,12 +100,17 @@ def worker(length, size):
     scratch = c.create_string_buffer(size)
     while header := source.read(2):
         if header==b'\xff\xff':
-            output.write(b'OK')
             break
         keys, = struct.unpack('<H', header)
+        if early:
+            current=keys
+            keys,=struct.unpack('<H',source.read(2))
         state = source.read(size)
         if len(state) != size or not dll.retro_unserialize(state, size):
             raise RuntimeError('Cannot restore IRQ replay state')
+        if early:
+            dll.retro_run()
+            keys=current
         dll.retro_run()
         if not dll.retro_serialize(scratch, size):
             raise RuntimeError('Cannot capture IRQ replay state')
@@ -113,7 +124,7 @@ def worker(length, size):
                    for k in (24,28,40,42,88,92,104,106)]
             output.write(struct.pack('<3H32h',pc,x,a,*words))
             continue
-        assert (bank, pc) == (0x80, 0x8b8f), (hex(bank), hex(pc))
+        assert (bank, pc) == (0x80, 0x8b8a if early else 0x8b8f), (hex(bank), hex(pc))
         # JSR at $80:802F, PHY, PHX, PHA, PHB, PHP, JSL, native IRQ.
         marker, y, x, a = struct.unpack_from('<4H', ram, sp+1)
         assert marker == 0x8031
@@ -124,6 +135,11 @@ def worker(length, size):
         output.write(struct.pack('<I6H', bank*65536+at, x, y, a, display, step, saved_x))
     dll.retro_unload_game()
     dll.retro_deinit()
+    # The unbuffered response pipe is independent of the redirected
+    # CRT stdout handle. Acknowledge only after the core is unloaded.
+    output.write(b'OK')
+    output.close()
+    os._exit(0)
 
 
 if __name__ == '__main__':

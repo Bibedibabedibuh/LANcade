@@ -3,7 +3,12 @@ import {achievementPoints,showDuration} from '../galaxy/results.js'
 export const SURVIVAL_BONUS=5000
 export const introDuration=count=>count===1?0:showDuration(count)
 export const titles=[
-  ['best','Kettenreaktion','Längste Kette',2],
+  ['best','Kettenkönig','Längste Kette',2],
+  ['comeback','Comeback Kid','Größten Punkterückstand bis zum Ende aufgeholt'],
+  ['knockouts','Abrissbirne','Meiste Gegner ausgeschaltet'],
+  ['finishPoints','Überraschungsgast','Meiste Punkte im letzten Fünftel (max. 15 s)'],
+  ['precision','Präzisionsarbeit','Beste direkte Trefferquote ab zehn Tauschzügen',.01],
+  ['metalCleared','Blitzableiter','Meiste Metallblöcke vollständig aufgelöst'],
   ['largest','Volltreffer','Größte Kombo',4],
   ['saves','In letzter Sekunde','Meiste Rettungen am oberen Rand'],
   ['opened','Blockbrecher','Meiste Störfelder befreit'],
@@ -20,6 +25,7 @@ export function metric(key,n){
   if(n==null)return '–'
   if(['first','stopTime','eliminated','survival'].includes(key))return seconds(n)
   if(key==='best')return n>=2?'×'+n:'–'
+  if(key==='precision')return number(n)+' %'
   return number(n)
 }
 

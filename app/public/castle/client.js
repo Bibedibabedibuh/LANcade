@@ -3,7 +3,7 @@ import {previewStrip} from './forecast.js'
 import {rosterBots} from '../bot-controls.js'
 import {reinforcements,bossName} from './reinforcements.js'
 import {canTarget,settings,botLevels,heroes,heroColor,mana,attributes,aimed,buildings,tech,upgradeLock,mineIncome,unlocked,upgrade,goods,curses,nextXP,enemyLabel,waveLeader,distance,blocked,equipment,equipped,inventoryItem,relicStart,activeSkills,passives,hotkeys,maxLevel,talentLock,spellCapacity,spellSource,raidBoss,finalWave,counters,waveFor,bossPath,roles,mapTitle} from './rules.js'
-import {waveTicks,upgradeSeconds,upgradeBenefits,skillValue,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen,aura,supportPower,researchSeconds} from './rules.js'
+import {inside,waveTicks,upgradeSeconds,upgradeBenefits,skillValue,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen,aura,supportPower,researchSeconds} from './rules.js'
 import {Field,heroName,preview,ready} from './field.js'
 import {art,playerTile,setPortraitTheme} from './art.js'
 import {initGallery} from './gallery.js'
@@ -959,6 +959,7 @@ function hover(){
  const target=pick(t,field.map,p,field.poses,field.depth)
  let action=context(target,ownSelected()&&!h.dead,t,field.map),msg=''
  if(field.box?.active||!mode&&same(target,'heroes',h.id))action='select'
+ else if(!inside(p,field.map))action='blocked'
  else if(mode?.type==='build'){
   msg=blocked(field.map,t,p,mode.i,h)
   action=msg?'blocked':'build'
@@ -1029,6 +1030,10 @@ $('world').onmousedown=e=>{
  if(state.view!=null||room.watch||!t.hp)return
  if(field.box){cancelBox();return}
  const p=field.position(e),target=pick(t,field.map,p,field.poses,field.depth)
+ if(!inside(p,field.map)){
+  if(e.button===2&&mode){close();hud()}
+  return
+ }
  if(e.altKey&&e.button===0){send('ping',p);return}
  if(e.button===2){
   if(mode&&!(mode.type==='build'&&e.shiftKey)){close();hud();return}

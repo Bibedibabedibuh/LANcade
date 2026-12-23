@@ -1,4 +1,4 @@
-import {W,V,at,high,taken,bad,names,aim,absent,pulse,charged,updraft,landing,altitude,bottom,goal,delta} from './rules.js'
+import {W,V,at,high,taken,bad,names,aim,absent,pulse,charged,updraft,landing,altitude,bottom,goal,delta,oreVisible,travel,FINAL} from './rules.js'
 
 export const symbols=['●','▲','◆','✦','♣','♥','★','◉','■','⬟','✿','✚']
 const colors=['#8bffec','#e5aaff','#ffdf49','#94bfff','#ffad64','#ffddd2','#ff775c','#61e8fc','#ebb8ff','#fff8d2','#bcff79','#ff8eb2']
@@ -10,7 +10,7 @@ const anchors=[
   [.57,.72,.73],[.55,.68,.71],[.55,.69,.68],[.56,.68,.70]
 ]
 const images={}
-for(const id of ['moss','crack','mushroom','wood','ice','rock','metal','boost','log','cannon','gem',...Object.keys(names),'pogo','ship','planet','satellite','balloon','fern','peak','cloud','stones',
+for(const id of ['moss','crack','mushroom','wood','ice','rock','metal','boost','log','cannon','gem','superOre','crown',...Object.keys(names),'pogo','ship','planet','satellite','balloon','fern','peak','cloud','stones',
   ...Array.from({length:12},(_,i)=>'rider'+i),...Array.from({length:4},(_,i)=>'world'+i),'poster']){
   const img=images[id]=new Image()
   img.src=id==='poster'?'/pogoArt.webp':'art/'+id+'.webp'
@@ -19,7 +19,8 @@ const clamp=v=>Math.min(1,Math.max(0,v))
 function smooth(v){v=clamp(v);return v*v*(3-2*v)}
 export function painter(canvas){
   const c=canvas.getContext('2d')
-  let u,b,l,r,t,q,options,s
+  let u,b,l,r,t,q,options,s,leader,previous,transfer,remaining
+  const trails=new Map()
   const sparks=[]
   // Local coordinates are in metres, with Y pointing down from the viewport top.
   function sprite(id,x,y,w,h,alpha=1){
@@ -138,8 +139,8 @@ export function painter(canvas){
     if(k==='rail'||k==='lift'){
       const d=k==='rail'?a.x-at(a,t):0,dy=a.y-high(a,t)
       c.setLineDash([.1,.09])
-      if(k==='rail')line(d-1.05,.23,d+1.05,.23,.05,'#fff9d8')
-      else line(0,dy-.64,0,dy+.64,.05,'#fff9d8')
+      if(k==='rail')line(d-travel(a),.23,d+travel(a),.23,.05,'#fff9d8')
+      else line(0,dy-travel(a),0,dy+travel(a),.05,'#fff9d8')
       c.setLineDash([])
     }
     const tilt=k==='mushroom'&&age<42?a.sideUp:0
@@ -150,6 +151,13 @@ export function painter(canvas){
     if(age<12&&!options.reduced)c.scale(1,1-.23*Math.sin(age*Math.PI/12))
     sprite(id,0,height*.4,w+.1,height)
     c.globalAlpha=1
+    if(a.risk||a.safeRoute){
+      for(const side of [-1,1]){
+        const x=side*(w/2-.2)
+        if(a.risk)text('!',x,.22,.33,'#ffb044')
+        else text('✓',x,.23,.29,'#98fff6')
+      }
+    }
     if(k==='phase'){
       const left=96-pulse(a,t)
       c.setLineDash(off?[.17,.1]:[])
@@ -194,7 +202,11 @@ export function painter(canvas){
     }
     if(!taken(q,a)){
       const bob=options.reduced?0:.055*Math.sin(t*.073+a.id)
-      if(a.gems)for(let i=0;i<a.gems;i++){
+      if(a.superOre){
+        glow(0,bob-.56,1.15,'#feff49')
+        sprite('superOre',0,bob-.58,.96,1.06)
+        text('+150',0,bob-1.22,.28,'#fff09f')
+      }else if(oreVisible(a,s,t))for(let i=0;i<a.gems;i++){
         const dx=(i-(a.gems-1)/2)*.49
         glow(dx,bob-.48,.6,'#a1ff12')
         sprite('gem',dx,bob-.46,.44,.61)
@@ -203,12 +215,56 @@ export function painter(canvas){
     }
     c.restore()
   }
+  function trail(p){
+    if(options.reduced||p.dnf||p.finish!=null||p.reset||p.pipe||p.cannon||p.flow<5&&p.type!=='flow'){
+      trails.delete(p.slot)
+      return
+    }
+    const tail=trails.get(p.slot)??[]
+    const intense=p.flow>=15||p.type==='flow'
+    if(t-tail.at(-1)?.t>8||p.warp===t)tail.length=0
+    if(tail.at(-1)?.t!==t)tail.push({x:p.x,y:p.y,t})
+    while(tail.length&&t-tail[0].t>(intense?21:13))tail.shift()
+    trails.set(p.slot,tail)
+    c.save()
+    for(let i=1;i<tail.length;i++){
+      const a=tail[i-1],z=tail[i],f=i/tail.length
+      if(Math.abs(z.x-a.x)>1||Math.abs(z.y-a.y)>1.5)continue
+      c.globalAlpha=f*(p===q?.85:.35)
+      line(a.x,V+b-a.y,z.x,V+b-z.y,f*(intense?.19:.115),color(p))
+      if(intense&&i%3===0)glow(z.x+.17*Math.sin(z.t),V+b-z.y,.18,'#ffde70')
+    }
+    c.restore()
+  }
+  function crown(players){
+    const to=players.find(p=>p.id===leader)
+    if(!to||to.finish!=null||to.pipe||to.reset||to.cannon)return
+    const from=players.find(p=>p.id===previous)
+    const f=options.reduced?1:smooth((t-transfer)/24)
+    let x=to.x,y=V+b-to.y-2.02
+    if(from&&f<1){
+      x+=(clamp(from.x/W)*W-x)*(1-f)
+      y+=(Math.max(-1,Math.min(V,V+b-from.y-2))-y)*(1-f)-Math.sin(f*Math.PI)*1.6
+    }
+    sprite('crown',x,y,.67,.56)
+    if(x<.34||x>W-.34)sprite('crown',x+(x<W/2?W:-W),y,.67,.56)
+  }
+  function engines(x,y,size){
+    const flicker=options.reduced?1:1+.08*Math.sin(t*.53)
+    const power=(.35+.65*clamp(1-remaining/FINAL))*size*flicker
+    for(const dir of [-1,1]){
+      const dx=x+dir*size*.29
+      glow(dx,y,.18*size,'#ffbb40')
+      line(dx,y,dx,y+power*.3,size*.073,'#ff8434')
+      line(dx,y,dx,y+power*.22,size*.046,'#fff595')
+    }
+  }
   function rider(p,x,y,own){
     if(p.dnf||p.pipe||p.cannon||p.reset||p.finish!=null)return
     c.save();c.translate(x,y)
     const close=Math.abs(delta(p.x,q.x))<1.6&&Math.abs(q.y-p.y)<1.9
     if(!own)c.globalAlpha=options.opacity/100*(close?.25:.84)
-    const age=t-p.launch,fast=['draft','shot','super','jet','boost','head','mushroom'].includes(p.type)
+    const age=t-p.launch,fast=['flow','draft','shot','super','jet','boost','head','mushroom'].includes(p.type)
     if(!options.reduced&&age>0&&p.vy>1){
       for(let j=-1;j<=1;j++){
         const d=fast?1:.45
@@ -220,10 +276,10 @@ export function painter(canvas){
       c.beginPath();c.arc(0,-.6,1.5,0,Math.PI*2);c.strokeStyle='#adff9799';c.lineWidth=.03;c.stroke()
     }
     if(own){
-      text(options.follow?p.name.slice(0,10):'DU',0,-2.16,options.large?.49:.36)
-      text('▼',0,-1.86,.24,'#ffec78')
+      text(options.follow?p.name.slice(0,10):'DU',0,p.id===leader?-2.59:-2.16,options.large?.49:.36)
+      if(p.id!==leader)text('▼',0,-1.86,.24,'#ffec78')
       if(charged(p,t))glow(0,-.27,.73,p.armed?'#ff971a':'#ffe77b')
-    }else if(!close)text(symbols[p.slot],0,-1.85,.32,color(p))
+    }else if(!close&&p.id!==leader)text(symbols[p.slot],0,-1.85,.32,color(p))
     c.rotate(p.vx*.019)
     if(p.vx<-.1)c.scale(-1,1)
     // Only the coil shortens on impact. The leather tread and bumper stay rigid.
@@ -252,6 +308,12 @@ export function painter(canvas){
   }
   function draw(state,pads,players,focus,tick,opts){
     t=tick;q=focus;s=state.settings;options=opts
+    remaining=state.end-t
+    if(leader!==opts.leader){
+      if(leader!=null)previous=leader
+      leader=opts.leader
+      transfer=previous===leader?t-24:t
+    }
     const factor=Math.min(2,devicePixelRatio)
     const w=Math.round(canvas.clientWidth*factor),h=Math.round(canvas.clientHeight*factor)
     if(!w||!h)return
@@ -265,10 +327,16 @@ export function painter(canvas){
     background()
     c.save();c.beginPath();c.rect(0,0,W,V);c.clip()
     const shipY=V+b-goal(s)
+    if(remaining<=FINAL&&shipY<=-1){
+      const x=options.reduced?W/2:W/2+4*Math.sin((FINAL-remaining)/270)
+      engines(x,1.18,1.84)
+      sprite('ship',x,.73,1.84,1.18)
+    }
     if(shipY>-1){
       for(let j=0;j<20;j++){
         line(W/2,shipY,(j+.5)*W/20,shipY+1.35,.09,'#85fff425')
       }
+      if(remaining<=FINAL)engines(W/2,shipY-.05,4.52)
       sprite('ship',W/2,shipY-1.17,4.52,2.88)
       glow(W/2,shipY,.93,'#fff484')
       for(const p of players){
@@ -289,6 +357,7 @@ export function painter(canvas){
       if(x>W-a.w/2)deck(a,x-W,y)
     }
     pickupBursts()
+    for(const p of players)trail(p)
     if(options.landing){
       const mark=landing(q,pads,t,s)
       if(mark)text('▼',mark.x,V+b-mark.y-.2,.37)
@@ -299,10 +368,13 @@ export function painter(canvas){
       rider(p,p.x,y,p===q)
       if(p.x<.88||p.x>W-.88)rider(p,p.x+(p.x<W/2?W:-W),y,p===q)
     }
+    crown(players)
     c.restore()
   }
   function sample(){
     if(canvas.clientWidth&&images.poster.naturalWidth)c.drawImage(images.poster,0,0,canvas.width,canvas.height)
   }
-  return {draw,sample,collect,clearPickups(){sparks.length=0}}
+  return {draw,sample,collect,clearPickups(){
+    sparks.length=0;trails.clear();leader=previous=undefined
+  }}
 }

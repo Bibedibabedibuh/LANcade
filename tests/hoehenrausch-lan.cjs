@@ -69,6 +69,11 @@ async function run(n){
   await until(()=>all.every(c=>c.latest.players.length===n))
   const ids=all.map(c=>c.welcome.id)
   assert.equal(new Set(ids).size,n)
+  const seconds=matrix?[120,150,180][(n-2)%3]:120
+  if(matrix){
+    h.send({type:'settings',round:0,key:'seconds',value:seconds})
+    await until(()=>all.every(c=>c.latest.settings.seconds===seconds))
+  }
   h.send({type:'start',round:0})
   await until(()=>all.every(c=>c.latest.phase==='running'&&c.latest.tick>=8))
   all.forEach((c,i)=>{
@@ -102,12 +107,17 @@ async function run(n){
   // Drive public inputs from each client's own snapshots, in real time.
   // Stagger the first move to exercise charges and overtaking.
   all[n-1]=resumed
-  const {tower,delta,stable,charged}=await import('../app/public/hoehenrausch/rules.js')
-  const route=tower(h.latest.seed).filter(stable)
+  const {tower,delta,stable,charged,FINAL,HZ,goal}=await import('../app/public/hoehenrausch/rules.js')
+  let route=tower(h.latest.seed,h.latest.settings).filter(stable),dock=goal(h.latest.settings)
   all.forEach((c,i)=>{
     let seq=7,last=-1,previous=0
     c.drive=s=>{
       if(s.phase!=='running'||s.tick===last)return
+      if(goal(s.settings)!==dock){
+        dock=goal(s.settings)
+        route=tower(s.seed,s.settings).filter(stable)
+      }
+      if(s.end-s.tick<=FINAL)c.finale=true
       last=s.tick
       const p=s.players.find(p=>p.id===ids[i])
       if(p.finish!=null||s.tick<60+i*13)return
@@ -121,18 +131,20 @@ async function run(n){
       c.send({type:'move',dir,key,seq:++seq,round:s.round,tick:s.tick})
     }
   })
-  await until(()=>all.every(c=>c.latest.phase==='finished'),130000)
+  await until(()=>all.every(c=>c.latest.phase==='finished'),(seconds+12)*1000)
   const final=h.latest.players
   for(const c of all){
     assert.deepEqual(c.latest.players,final)
+    assert.equal(c.latest.settings.target,dock)
     assert.deepEqual(c.latest.report.awards,h.latest.report.awards)
     assert.ok(c.frames>500)
   }
   assert.ok(final.every(p=>p.online&&!p.dnf&&p.best>12000))
-  assert.ok(final.some(p=>p.finish>0))
+  assert.ok(final.some(p=>p.best>=dock*90))
   assert.ok(final.some(p=>p.boosts>0))
   assert.ok(final.some(p=>p.uranium>0))
-  console.log(n+' Plätze · '+final.filter(p=>p.finish).length+' im Ziel · '+final.reduce((s,p)=>s+p.uranium,0)+' Uran · '+(h.latest.tick/60).toFixed(2)+' s · identischer Endstand')
+  console.log(n+' Plätze · '+seconds+' s · '+all.filter(c=>c.finale).length+' im Finale · '+goal(h.latest.settings)+' m · '+final.filter(p=>p.finish).length+' im Ziel · '+final.reduce((s,p)=>s+p.uranium,0)+' Uran · '+(h.latest.tick/HZ).toFixed(2)+' s · identischer Endstand')
+  assert.ok(all.every(c=>c.finale),'Finale fehlt bei '+n+' Spielern')
 }
 async function test(){
   if(!matrix)return run(12)

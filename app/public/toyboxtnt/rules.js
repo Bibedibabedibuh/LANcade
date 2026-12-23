@@ -2,7 +2,32 @@
 export const DX=[0,1,0,-1,1,1,-1,-1], DY=[-1,0,1,0,-1,1,1,-1]
 export const directionOf=(x,y)=>x>0?(y<0?4:y>0?5:1):x<0?(y<0?7:y>0?6:3):y<0?0:y>0?2:-1
 export const FUSE=144, FIRE=18, RATE=60
-export const finale=s=>(s.w>=17?120:90)*RATE+(s.extraTime||0)
+export const modes={classic:'Classic',revenge:'Revenge',team:'Team TNT',hot:'Hot Potato'}
+export const teams=['Rot','Blau']
+export const allied=(a,b)=>a.team!=null&&a.team===b.team&&a!==b
+export const facing8=[0,2,4,6,1,3,5,7]
+export const finale=s=>s.showdown?.final??((s.w>=17?120:90)*RATE+(s.extraTime||0))
+export const GHOST_COOLDOWN=8*RATE,FLIGHT=75
+// A continuous clockwise rail. Each side aims perpendicular to the edge.
+export function aim(s,g){
+  const {w,h}=s,r=g.rail
+  let x,y,d
+  if(r<w){x=Math.floor(r);y=-1;d=2}
+  else if(r<w+h){x=w;y=Math.floor(r-w);d=3}
+  else if(r<2*w+h){x=2*w+h-1-Math.floor(r);y=h;d=0}
+  else{x=-1;y=2*(w+h)-1-Math.floor(r);d=1}
+  const n=d%2?w:h
+  let k=-1,best=Infinity
+  for(let i=1;i<=n;i++){
+    const tile=(y+i*DY[d])*w+x+i*DX[d]
+    const distance=Math.abs(i-g.depth)
+    if(distance<best&&!'#X'.includes(s.grid[tile])&&closing(s,tile)>s.t+FLIGHT){
+      best=distance;k=tile
+    }
+  }
+  const shift=r-Math.floor(r)-.5
+  return {x:x+.5+DY[d]*shift,y:y+.5-DX[d]*shift,k,d,n}
+}
 export function timeLabel(seconds){
   const left=Math.max(0,Math.ceil(seconds))
   return [Math.floor(left/60),left%60].map(n=>String(n).padStart(2,'0')).join(':')
@@ -25,7 +50,7 @@ export function route(s,k,d,n){
   }
   return path
 }
-export const speed=p=>4.5*(1+.08*p.fast)*(p.curse==='slow' ? .6 : p.curse==='rush'?1.5:1)/RATE
+export const speed=p=>4.5*(p.carrying?1.15:1)*(1+.08*p.fast)*(p.curse==='slow' ? .6 : p.curse==='rush'?1.5:1)/RATE
 export const HALF=.29
 // Sweep a 0.58-tile footprint along one axis. Already overlapping a just-laid
 // bomb is allowed until the centre exits its square. Returning then is blocked.
@@ -69,13 +94,18 @@ export function walk(s,p,d,fraction=1){
     }
   }
   p.heading=d<4?d:DX[d]>0?1:3
+  p.facing=facing8[d]
   return hit
 }
 // Four bands, starting 1.5 s after the warning.
 export function closing(s,k){
   const x=k%s.w,y=Math.floor(k/s.w)
-  const band=Math.min(Math.floor(Math.min(x,s.w-1-x)*4/((s.w-3)/2)),
-    Math.floor(Math.min(y,s.h-1-y)*4/((s.h-3)/2)))
+  const dx=Math.min(x,s.w-1-x),dy=Math.min(y,s.h-1-y)
+  // Two early rings leave room for the original ten-second finale.
+  const inset=s.showdown?.rings??0
+  if(Math.min(dx,dy)<inset)return s.showdown.start+(8+Math.min(dx,dy)*9)*RATE
+  const band=Math.min(Math.floor((dx-inset)*4/((s.w-3)/2-inset)),
+    Math.floor((dy-inset)*4/((s.h-3)/2-inset)))
   return band>=4?Infinity:finale(s)+90+band*150
 }
 export const animals=['Hoppel','Hedwig','Rosi','Piks','Minze','Schildi','Fips','Flocke','Kroko','Bibo','Flatter','Piep']
