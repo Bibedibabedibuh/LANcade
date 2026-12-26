@@ -71,7 +71,7 @@ async function main(){
   const dispatch=globalThis.fetch
   let verified=false,sessionId
   globalThis.fetch=async (url,options)=>{
-    check(url==='https://lanparty.dg-media.com/?api&lancade=1'&&options.method==='POST'&&options.redirect==='error')
+    check(url==='https://landash.dg-media.com/?api&lancade=1'&&options.method==='POST'&&options.redirect==='error')
     const data=JSON.parse(options.body)
     const bearer=options.headers.Authorization
     if(data.action==='profile'){

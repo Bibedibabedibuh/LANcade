@@ -45,7 +45,7 @@ async function main(){
   check(Array.isArray(colors)&&colors.length===profileTokens.length&&colors.every(c=>c===null||profileColor(c)))
   const dispatch=globalThis.fetch
   globalThis.fetch=(url,options)=>{
-    check(url==='https://lanparty.dg-media.com/?api&lancade=1'&&options.method==='POST'&&options.redirect==='error')
+    check(url==='https://landash.dg-media.com/?api&lancade=1'&&options.method==='POST'&&options.redirect==='error')
     check(options.body==='{"action":"profile"}'&&options.headers.Authorization==='Bearer '+profileTokens[requests])
     requests++
     return dispatch(url,{...options,headers:{...options.headers,'X-LANcade-Test':testKey}})

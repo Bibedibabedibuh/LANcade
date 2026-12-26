@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 
-const origin='https://lanparty.dg-media.com'
+const origin='https://landash.dg-media.com'
 export const profileColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value.toLowerCase():null
 const opaque=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)
 const validProfile=p=>opaque(p?.profileId)&&typeof p.nickname==='string'&&p.nickname.length>0&&p.nickname.length<=64
@@ -60,7 +60,7 @@ export class Dashboard {
     try{
       const data=await this.request({action:'loginStart'})
       if(login!==u.login)return
-      if(typeof data.verificationUrl!=='string'||!/^https:\/\/lanparty\.dg-media\.com\/\?login#lancade=[0-9a-f]{32}$/.test(data.verificationUrl)||
+      if(typeof data.verificationUrl!=='string'||!/^https:\/\/landash\.dg-media\.com\/\?login#lancade=[0-9a-f]{32}$/.test(data.verificationUrl)||
          !/^[0-9a-f]{64}$/.test(data.deviceToken)||!/^[A-F0-9]{8}$/.test(data.userCode)||
          data.expiresIn!==300||data.interval!==3)throw Error()
       Object.assign(login,{url:data.verificationUrl,code:data.userCode,token:data.deviceToken,

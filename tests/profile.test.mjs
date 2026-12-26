@@ -12,11 +12,11 @@ test('dashboard nicknames keep punctuation, accents and shared names stay distin
 
 test('only URLs in the dashboard avatar directory are accepted',()=>{
   for(const url of [null,'','file:///avatars/a','https://example.org/avatars/a',
-    'https://lanparty.dg-media.com/avatars/../index.php','https://user@lanparty.dg-media.com/avatars/a',
-    'http://lanparty.dg-media.com/avatars/a'])assert.equal(portrait(url),undefined)
+    'https://landash.dg-media.com/avatars/../index.php','https://user@landash.dg-media.com/avatars/a',
+    'http://landash.dg-media.com/avatars/a'])assert.equal(portrait(url),undefined)
 })
 
-const picture=()=>portrait('https://lanparty.dg-media.com/avatars/face.webp')
+const picture=()=>portrait('https://landash.dg-media.com/avatars/face.webp')
 function response(){
   return {writeHead(status,headers){this.status=status;this.headers=headers},end(data){this.data=data}}
 }

@@ -1,4 +1,4 @@
-LANcade 1.28.2 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+LANcade 1.28.3 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 21 Spiele mit bis zu zwölf Spielern
 
 Grafik und Retro · F4
@@ -266,7 +266,7 @@ nur als Einzelspiele verfügbar.
 
 Wähle „Anmelden“ und dann „Mit LANDashboard anmelden“. Öffne den
 Link im Browser. Melde dich auf
-https://lanparty.dg-media.com/ an. Vergleiche den achtstelligen
+https://landash.dg-media.com/ an. Vergleiche den achtstelligen
 Code auf beiden Geräten und bestätige nur bei Übereinstimmung.
 Wähle deine Farbe im LANDashboard-Profil. In LANcade erscheinen dein
 Nickname, Profilbild und deine Farbe automatisch. Nach einer Änderung

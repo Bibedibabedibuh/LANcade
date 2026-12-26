@@ -227,7 +227,7 @@ test('requests use fixed HTTPS URL, no redirect and no auth on pair',async t=>{
   await postDashboard({action:'status'},token)
   assert.equal(called[0].headers.Authorization,undefined)
   assert.equal(called[1].headers.Authorization,'Bearer '+token)
-  assert.ok(called.every(r=>r.url==='https://lanparty.dg-media.com/?api&lancade=1'&&r.method==='POST'&&r.redirect==='error'))
+  assert.ok(called.every(r=>r.url==='https://landash.dg-media.com/?api&lancade=1'&&r.method==='POST'&&r.redirect==='error'))
 })
 
 test('DNF is preserved without podium points, including a seat removed from the final roster',async t=>{
@@ -249,7 +249,7 @@ test('DNF is preserved without podium points, including a seat removed from the 
     assert.deepEqual(api.data.outbox,{})
   }
 })
-const approval={verificationUrl:'https://lanparty.dg-media.com/?login#lancade='+'a'.repeat(32),
+const approval={verificationUrl:'https://landash.dg-media.com/?login#lancade='+'a'.repeat(32),
   deviceToken:'d'.repeat(64),userCode:'A0B1C2D3',expiresIn:300,interval:3}
 test('failed pairing save restores both unlinked and previously linked devices',async t=>{
   const {api,people:[linked,guest],restart}=await setup(t)

@@ -14,25 +14,25 @@ const source=`
   mock.module('./app/dashboard.mjs',{exports:{Dashboard:LocalDashboard,profileColor}})
   let renamed=false,polls=0
   globalThis.fetch=async (url,{body,headers})=>{
-    if(url.startsWith('https://lanparty.dg-media.com/avatars/')){
+    if(url.startsWith('https://landash.dg-media.com/avatars/')){
       if(headers?.Authorization)throw Error('auth sent to avatar')
       const {readFileSync}=await import('node:fs')
       return new Response(readFileSync('app/public/aimgottArt.webp'),{headers:{'Content-Type':'image/webp'}})
     }
-    if(url!=='https://lanparty.dg-media.com/?api&lancade=1')throw Error('wrong destination')
+    if(url!=='https://landash.dg-media.com/?api&lancade=1')throw Error('wrong destination')
     const data=JSON.parse(body),secret=headers.Authorization?.slice(7)
     if(data.action==='loginStart')return Response.json({deviceToken:'f'.repeat(64),userCode:'A123B456',
-      verificationUrl:'https://lanparty.dg-media.com/?login#lancade='+'d'.repeat(32),expiresIn:300,interval:3})
+      verificationUrl:'https://landash.dg-media.com/?login#lancade='+'d'.repeat(32),expiresIn:300,interval:3})
     if(data.action==='loginPoll'){
       if(secret!=='f'.repeat(64))throw Error('Missing device credential')
       if(++polls===1)return Response.json({status:'pending'})
       return Response.json({status:'approved',profileToken:'1'.repeat(64),profile:{profileId:'1'.repeat(32),nickname:'Alex',
-        realName:'Privater Testname',avatarUrl:'https://lanparty.dg-media.com/avatars/1.webp',color:'#66eecc',checkedIn:true}})
+        realName:'Privater Testname',avatarUrl:'https://landash.dg-media.com/avatars/1.webp',color:'#66eecc',checkedIn:true}})
     }
     if(data.action==='pair'||data.action==='profile'){
       const id=data.code?.slice(-1)||secret[0]
       return Response.json({profileToken:id.repeat(64),profile:{profileId:id.repeat(32),
-        nickname:id==='1'?(renamed?'Alex der Flinke #77':'Alex'):'Bea',avatarUrl:'https://lanparty.dg-media.com/avatars/'+id+'.webp',
+        nickname:id==='1'?(renamed?'Alex der Flinke #77':'Alex'):'Bea',avatarUrl:'https://landash.dg-media.com/avatars/'+id+'.webp',
         color:id==='2'?'#100029':renamed?'#ffbd27':'#66eecc',checkedIn:true}})
     }
     if(secret!=='${token}')throw Error('missing auth')
@@ -67,7 +67,7 @@ async function mobileLogin(url,errors){
       }
     }
   })
-  await phone.context().route('https://lanparty.dg-media.com/**',r=>r.fulfill({body:'Test-Dashboard'}))
+  await phone.context().route('https://landash.dg-media.com/**',r=>r.fulfill({body:'Test-Dashboard'}))
   await phone.goto(url.replace('127.0.0.1','localhost'))
   await phone.evaluate(()=>{
     window.openings=[]
@@ -97,7 +97,7 @@ async function mobileLogin(url,errors){
   const tab=phone.context().waitForEvent('page')
   await phone.click('#loginBrowser')
   const fallback=await tab
-  await fallback.waitForURL('https://lanparty.dg-media.com/?login#lancade='+'d'.repeat(32))
+  await fallback.waitForURL('https://landash.dg-media.com/?login#lancade='+'d'.repeat(32))
   assert(await fallback.evaluate(()=>window.opener===null))
   await phone.locator('#dashboardDialog').waitFor({state:'hidden'})
   await phone.locator('#username').filter({hasText:'Alex'}).waitFor()
@@ -117,7 +117,7 @@ async function run(){
   let flight
   const errors=[]
   for(const [i,page] of [host,guest].entries()){
-    await page.context().route('https://lanparty.dg-media.com/**',r=>r.fulfill({
+    await page.context().route('https://landash.dg-media.com/**',r=>r.fulfill({
       contentType:'text/html',body:'<title>Test-Dashboard</title>'
     }))
     page.setDefaultTimeout(7500)
@@ -146,12 +146,12 @@ async function run(){
         await page.click('#dashboardDialog .x')
       }else{
         const dashboard=await tab
-        await dashboard.waitForURL('https://lanparty.dg-media.com/?login#lancade='+'d'.repeat(32))
+        await dashboard.waitForURL('https://landash.dg-media.com/?login#lancade='+'d'.repeat(32))
         assert(await dashboard.evaluate(()=>window.opener===null))
         assert.equal(await dashboard.evaluate(()=>document.referrer),'')
         await page.waitForSelector('#loginBrowser')
         assert.equal(await page.textContent('#loginCode'),'A123 B456')
-        assert.equal(await page.getAttribute('#loginBrowser','href'),'https://lanparty.dg-media.com/?login#lancade='+'d'.repeat(32))
+        assert.equal(await page.getAttribute('#loginBrowser','href'),'https://landash.dg-media.com/?login#lancade='+'d'.repeat(32))
         if(process.env.LC_SHOTS)await page.locator('#dashboardDialog').screenshot({path:process.env.LC_SHOTS+'-login.png'})
         await page.locator('#dashboardDialog').waitFor({state:'hidden',timeout:12000})
         await page.locator('#toast').filter({hasText:'Angemeldet als Alex'}).waitFor()

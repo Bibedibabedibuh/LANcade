@@ -1,10 +1,14 @@
-# LANcade 1.28.2 · 21 Spiele für eure LAN-Party
+# LANcade 1.28.3 · 21 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.28.2?](docs/releases/1.28.2.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.28.3?](docs/releases/1.28.3.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Gäste öffnen den Einladungslink auf einem PC oder Laptop im Browser. Bei erkannten Smartphones erscheint ein Hinweis zum Wechsel an den PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
+
+## Neu in 1.28.3
+
+Die Anmeldung, Avatarbilder und Ergebnisübertragung laufen jetzt über [landash.dg-media.com](https://landash.dg-media.com/). Die Freigabe durch die Spielleitung und die Cup-Wertung bleiben unverändert.
 
 ## Neu in 1.28.2
 
@@ -119,7 +123,7 @@ Zur Wahl stehen Original, Pixel Perfect, Sharp Bilinear, CRT Classic, Arcade Del
 
 ## LANDashboard
 
-Wähle **Anmelden → Mit LANDashboard anmelden**. LANcade öffnet das [LANDashboard](https://lanparty.dg-media.com/) im Browser. Melde dich dort an und bestätige die Freigabe nur, wenn der achtstellige Vergleichscode mit dem in LANcade übereinstimmt. Wechsle zurück zu LANcade. Die Lobby übernimmt dein Profil automatisch und schließt die Anmeldung. Falls kein Browserfenster erscheint, nutze „LANDashboard öffnen“. Das Passwort bleibt beim Dashboard. Der Host empfängt die freigegebenen Profildaten. Nickname und Bild sind in der Lobby sichtbar. Deinen echten Namen kannst du zusätzlich für die eigene Kontoansicht freigeben. Die Anmeldung bleibt auf diesem Host für denselben Browser gespeichert. **Hier abmelden** entfernt den lokalen Zugriff, im Dashboard-Profil kannst du ihn widerrufen. Alternativ funktioniert der sechsstellige Einmalcode aus **Profil → LANcade verbinden**. Ohne Konto wählst du ein Gastprofil.
+Wähle **Anmelden → Mit LANDashboard anmelden**. LANcade öffnet das [LANDashboard](https://landash.dg-media.com/) im Browser. Melde dich dort an und bestätige die Freigabe nur, wenn der achtstellige Vergleichscode mit dem in LANcade übereinstimmt. Wechsle zurück zu LANcade. Die Lobby übernimmt dein Profil automatisch und schließt die Anmeldung. Falls kein Browserfenster erscheint, nutze „LANDashboard öffnen“. Das Passwort bleibt beim Dashboard. Der Host empfängt die freigegebenen Profildaten. Nickname und Bild sind in der Lobby sichtbar. Deinen echten Namen kannst du zusätzlich für die eigene Kontoansicht freigeben. Die Anmeldung bleibt auf diesem Host für denselben Browser gespeichert. **Hier abmelden** entfernt den lokalen Zugriff, im Dashboard-Profil kannst du ihn widerrufen. Alternativ funktioniert der sechsstellige Einmalcode aus **Profil → LANcade verbinden**. Ohne Konto wählst du ein Gastprofil.
 
 Steigt jemand während einer Cup-Partie aus, hält das Dashboard das Ergebnis zur Prüfung durch die Spielleitung zurück. Zuschauer bleiben außen vor.
 

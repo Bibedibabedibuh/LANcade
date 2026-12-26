@@ -29,7 +29,7 @@ async function main(){
   const dispatch=globalThis.fetch
   let verified=false,report,plan,accepted=0
   globalThis.fetch=async (url,options)=>{
-    check(url==='https://lanparty.dg-media.com/?api&lancade=1'&&options.method==='POST'&&options.redirect==='error')
+    check(url==='https://landash.dg-media.com/?api&lancade=1'&&options.method==='POST'&&options.redirect==='error')
     const data=JSON.parse(options.body),bearer=options.headers.Authorization
     if(data.action==='profile'){
       check(verified&&profileTokens.some(t=>bearer==='Bearer '+t))

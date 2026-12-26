@@ -7,7 +7,7 @@ export function portrait(url){
   if(typeof url!=='string')return
   let src
   try{src=new URL(url)}catch{return}
-  if(src.origin!=='https://lanparty.dg-media.com'||!src.pathname.startsWith('/avatars/')||
+  if(src.origin!=='https://landash.dg-media.com'||!src.pathname.startsWith('/avatars/')||
     src.username||src.password)return
   return {src:src.href,path:'/player-avatar/'+randomUUID()}
 }

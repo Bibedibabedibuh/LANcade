@@ -62,7 +62,7 @@ async function main(){
   requireTest(typeof testKey==='string'&&/^[a-zA-Z0-9._-]{32,128}$/.test(testKey),'test key')
   const dispatch=globalThis.fetch
   globalThis.fetch=(url,options)=>{
-    requireTest(url==='https://lanparty.dg-media.com/?api&lancade=1'&&options.redirect==='error'&&options.method==='POST','endpoint')
+    requireTest(url==='https://landash.dg-media.com/?api&lancade=1'&&options.redirect==='error'&&options.method==='POST','endpoint')
     return dispatch(url,{...options,headers:{...options.headers,'X-LANcade-Test':testKey}})
   }
   requireTest(Number.isSafeInteger(eventId)&&['single','party'].includes(mode),'test parameters')
