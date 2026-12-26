@@ -1,10 +1,14 @@
-# LANcade 1.28.1 · 21 Spiele für eure LAN-Party
+# LANcade 1.28.2 · 21 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.28.1?](docs/releases/1.28.1.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.28.2?](docs/releases/1.28.2.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Gäste öffnen den Einladungslink auf einem PC oder Laptop im Browser. Bei erkannten Smartphones erscheint ein Hinweis zum Wechsel an den PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
+
+## Neu in 1.28.2
+
+LANdash kann die Ergebnisse aller 21 Einzelspiele und aller 19 Spiele für Party-Sessions übernehmen. Castle Carnage und Castle Wars bleiben Einzelspiele. [So verbindet ihr LANcade mit LANdash](#landashboard).
 
 ## Neu in 1.28.1
 

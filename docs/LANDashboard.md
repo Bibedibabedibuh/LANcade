@@ -1,6 +1,6 @@
 # LANcade und LANDashboard
 
-**Schnittstelle v1 · 20. Dezember 2026 · Technischer Vertrag für beide Projekte**
+**Schnittstelle v1 · LANcade 1.28.2 · Technischer Vertrag für beide Projekte**
 
 LANcade liefert Teilnehmer, Runden und Ergebnisse. LANDashboard verwaltet die Konten, den Check-in und die Cup-Wertung. Die Spielleitung bestimmt **vor Spielbeginn**, welche einzelne Partie zählen darf. Alle übrigen Spiele bleiben Spaßrunden. Eine gültige LAN erhält ihre Ergebnisse automatisch.
 
@@ -54,7 +54,9 @@ Galaxy Brawl nutzt den Originalton für Jäger, Markierungen und Rangverlauf. De
 | Start | Erste Runde öffnen oder überspringen | Tatsächliche Partie starten |
 | Persönliche Prio | `priorityRound` ab 1 | `null` |
 | Podium | 5, 3, 1 Punkt, doppelt in der eigenen Prio-Runde | 5, 3, 1 Punkt |
-| Spiele | `kickring`, `dagebaem`, `jetoni`, `galopp`, `aimgott`, `galaxy`, `panic`, `brickstorm`, `toyboxtnt`, `jetpackjumble`, `cableclash`, `rtminigolf`, `rohrkrepierer`, `jumpprix`, `hoehenrausch`, `triggerfriends` | Dieselben sowie `castle` und `thronewars` |
+| Spiele | `kickring`, `dagebaem`, `jetoni`, `galopp`, `aimgott`, `galaxy`, `panic`, `brickstorm`, `toyboxtnt`, `kart95`, `motocross`, `cableclash`, `jetpackjumble`, `rtminigolf`, `tauziehen`, `rohrkrepierer`, `jumpprix`, `hoehenrausch`, `triggerfriends` | Dieselben sowie `castle` und `thronewars` |
+
+LANdash prüft den vollständigen Spielplan schon beim ersten Import. Alle 21 Kennungen sind im Einzelspiel zulässig. Castle Carnage (`castle`) und Castle Wars (`thronewars`) sind die beiden Ausnahmen für Party-Sessions. Die Kennung bleibt bei einer Änderung des Anzeigenamens erhalten.
 
 Minigolf Mayhem meldet den gewählten Kurs mit einer, drei oder neun Bahnen als eine Ergebnisrunde. Die Aufgabe einer einzelnen Bahn bleibt eine reguläre Wertung. Nur der Ausstieg aus der ganzen Partie zählt als DNF. Bots belegen Plätze, erscheinen aber nicht als Teilnehmer. Einzeltraining mit nur einem Menschen bleibt lokal.
 

@@ -1,4 +1,4 @@
-LANcade 1.28.1 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+LANcade 1.28.2 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 21 Spiele mit bis zu zwölf Spielern
 
 Grafik und Retro · F4
@@ -259,6 +259,10 @@ Auf eine Aktion klicken und eine Taste drücken oder einen Stick bewegen.
 „Standard“ setzt nur den geöffneten Bereich des Geräts in diesem Spiel zurück.
 
 LANDASHBOARD · OPTIONAL
+
+LANdash kann die Ergebnisse aller 21 Einzelspiele und der 19 Spiele
+für Party-Sessions übernehmen. Castle Carnage und Castle Wars sind
+nur als Einzelspiele verfügbar.
 
 Wähle „Anmelden“ und dann „Mit LANDashboard anmelden“. Öffne den
 Link im Browser. Melde dich auf
