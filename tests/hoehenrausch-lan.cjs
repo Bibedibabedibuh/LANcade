@@ -107,7 +107,7 @@ async function run(n){
   // Drive public inputs from each client's own snapshots, in real time.
   // Stagger the first move to exercise charges and overtaking.
   all[n-1]=resumed
-  const {tower,delta,stable,charged,FINAL,HZ,goal}=await import('../app/public/hoehenrausch/rules.js')
+  const {tower,delta,stable,canDouble,FINAL,HZ,goal}=await import('../app/public/hoehenrausch/rules.js')
   let route=tower(h.latest.seed,h.latest.settings).filter(stable),dock=goal(h.latest.settings)
   all.forEach((c,i)=>{
     let seq=7,last=-1,previous=0
@@ -126,7 +126,7 @@ async function run(n){
       const height=p.y+Math.max(0,p.vy)**2/40
       const a=route.findLast(a=>a.y<=height+.001)
       const dx=a?delta(a.x,p.x)-p.vx*Math.abs(p.vx)/96:0
-      const key=p.cannon||p.stock?'action':!p.armed&&charged(p,s.tick)?'jump':undefined
+      const key=p.cannon||p.stock?'action':canDouble(p,s.tick)&&p.vy<=1&&p.vy>=-3?'jump':undefined
       const dir=Math.abs(dx)<.3?0:Math.sign(dx)
       c.send({type:'move',dir,key,seq:++seq,round:s.round,tick:s.tick})
     }

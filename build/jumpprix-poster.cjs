@@ -23,12 +23,12 @@ async function make(){
         rect(j,y,1,1,ink)
         if(j%12<9)rect(j,y+1,1,11-2*Math.abs(j%12-4),['#ff3757',gold,white,'#6457df'][Math.floor(j/12)%4])
       }
-      const tile=(n,x,y,w)=>c.drawImage(sheet,n%16*16,384+(n>>4)*16,16,16,x,y,w,w)
+      const tile=(n,x,y,w)=>c.drawImage(sheet,n%16*16,sheet.naturalHeight-64+(n>>4)*16,16,16,x,y,w,w)
       for(let j=0;j<320;j+=16)for(let y=125;y<165;y+=16)c.drawImage(scenery,y===125?0:48,2592,16,16,j,y,16,16)
       for(let j=0;j<7;j++)c.drawImage(scenery,(16+j)*16,2592,16,16,26+j*16,109,16,16)
       for(let j=0;j<40;j++)for(let k=0;k<2;k++)rect(j*8,145+k*8,8,8,(j+k)%2?ink:white)
       for(let i=0;i<5;i++)tile(24,59+i*32,42-Math.round(15*Math.sin(i*.78)),16)
-      for(let j=0;j<2;j++){tile(11+j,269+16*j,93,16);for(let n=0;n<2;n++)c.drawImage(sheet,(13+j)*16,384,16,8,269+16*j,109+n*8,16,8)}
+      for(let j=0;j<2;j++){tile(11+j,269+16*j,93,16);for(let n=0;n<2;n++)c.drawImage(sheet,(13+j)*16,sheet.naturalHeight-64,16,8,269+16*j,109+n*8,16,8)}
       tile(16,182,89,18);tile(16,200,89,18);tile(3,239,105,20)
       for(const [id,f,x,y,size] of [[2,1,18,89,36],[3,2,49,66,55],[1,1,91,55,70],[0,2,141,16,84]]){
         c.drawImage(sheet,32*f,id*32,32,32,x,y,size,size)

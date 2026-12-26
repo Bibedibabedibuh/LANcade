@@ -1,4 +1,4 @@
-import {trailAt,speed} from '../../public/jetpackjumble/rules.js'
+import {trailAt,speed,available} from '../../public/jetpackjumble/rules.js'
 
 // Only control edges, including landing and charging, go through the flight model.
 export function steer(g,p,b){
@@ -9,6 +9,7 @@ export function steer(g,p,b){
   const look=[6,8,7][skill]
   for(let i=p.next;g.items[i]?.x<=p.x+sight;i++){
     const a=g.items[i]
+    if(!available(p,a,g.tick)||a.kind==='belt'&&p.catchup>=4)continue
     if(a.x<p.x+look||a.kind==='coin'&&rng()>[.38,.75,.98][skill])continue
     if(dx===Infinity||a.kind!=='coin'){
       goal=a.y;dx=a.x-p.x
@@ -31,12 +32,16 @@ export function steer(g,p,b){
     }
     if(gap<[15,19,22][skill]){
       risk=a
-      if(b.mistake)goal=a.y
+      if(a.kind==='gate')goal=b.mistake?6:skill===2||skill===1&&a.phase%2?11.5:a.high?21:2
+      else if(a.kind==='switch')goal=b.mistake?a.y:11.5
+      else if(b.mistake)goal=a.y
       else if(a.high)goal=Math.max(16,goal)
       else goal=Math.min(5,goal)
     }
     break
   }
+  if(p.shot&&p.shot.at-g.tick<55&&skill>0&&Math.abs(goal-p.shot.y)<5)
+    goal=p.shot.y>11?p.shot.y-6:p.shot.y+6
   goal+=(rng()-.5)*[13,6,1.3][skill]
   const launch=risk?.high&&(risk.x-p.x)/speed(g.tick)<.84
   switch(p.ride){

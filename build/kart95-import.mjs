@@ -6,7 +6,7 @@ import {crc32,deflateSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 
-export function sources(romFile,patchFile){
+export function sources(romFile,patchFile,deluxe=false){
   const base=readFileSync(romFile),p=readFileSync(patchFile)
   assert.equal(crc32(base),0xcd80db86)
   assert.equal(p.toString('ascii',0,4),'BPS1')
@@ -24,8 +24,9 @@ export function sources(romFile,patchFile){
     throw Error('BPS abgeschnitten')
   }
   assert.equal(number(),base.length)
-  assert.equal(number(),2097152)
-  const target=Buffer.alloc(2097152),meta=number()
+  const size=deluxe?3145728:2097152
+  assert.equal(number(),size)
+  const target=Buffer.alloc(size),meta=number()
   pos+=meta
   let i=0
   const offsets=[0,0,0,0]
@@ -42,7 +43,8 @@ export function sources(romFile,patchFile){
     i+=len
   }
   assert.equal(pos,p.length-12)
-  assert.equal(crc32(target),0x590679e5)
+  assert.equal(crc32(target),deluxe?0xd44a71c4:0x590679e5)
+  assert.equal(crc32(target),p.readUInt32LE(p.length-8))
   return [base,target]
 }
 export const ptr=(r,i)=>r.readUIntLE(i,3)&0x3fffff
@@ -240,8 +242,8 @@ function lane(terrain){
     return route.reverse()
   }
 }
-export function line(r,id,g){
-  const {targets:all,x,y,w}=geometry(r,id)
+export function line(r,id,g,layout=geometry(r,id)){
+  const {targets:all,x,y,w}=layout
   // Bowser Castle 3 has three parallel lanes divided by continuous walls.
   // Keep the left lane instead of stitching adjacent, interleaved targets.
   const targets=r.length===524288&&id===9?all.filter((_,i)=>![13,15,17,18,29,30,33,34,36,37,39,40].includes(i)):all
@@ -287,6 +289,49 @@ function startLights(r,pal){
     if(color)return pal[192+color]
   })
 }
+// Car.asm sand_select, Object.asm OAM_option. Each cell has the same
+// anchor (40,18). Bake OBJ priority, flips and palette XOR once on import.
+export function snesFloorAtlas(r,id,pal=palette(r,id)){
+  const blocks=decode(r,0x5ee00),pages=[decode(r,0x903),decode(r,0x49c19)]
+  assert.equal(blocks.length,6457)
+  assert.equal(pages[0].length,2048)
+  assert.equal(pages[1].length,1024)
+  const theme=r[ptr(r,0x1e749)+212+id]>>1
+  const normal=r[0x18f5c+theme]&128?0:4 // Scene.asm map_attr
+  const width=1280,height=832
+  const colors=new Uint32Array(width*height)
+  function group(slot,selector,count,xor,page=1,first=0){
+    const base=r.readUInt16LE(0xd1ce+selector*6)-0x2000
+    for(let i=0;i<count;i++){
+      const j=base+blocks.readUInt16LE(base+2*(first+i))
+      const x0=((slot+i)%16)*80+40,y0=((slot+i)>>4)*52+18
+      assert(blocks[j]>0&&blocks[j]<=8)
+      for(let k=blocks[j]-1;k>=0;k--){
+        const q=j+1+k*4,dx=blocks.readInt8(q),dy=blocks.readInt8(q+1)
+        const tile=blocks[q+2],attr=blocks[q+3]^xor
+        // The upper viewport's OAM size bits switch to 8x8 for stop_00.
+        const size=selector===2&&first+i>=6?8:16
+        assert(dx>=-40&&dx<=24&&dy>=-18&&dy<=18&&tile+(size===16?17:0)<pages[page].length/32)
+        for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+          const a=attr&64?size-1-x:x,b=attr&128?size-1-y:y
+          const ink=pixel(pages[page],32*(tile+(a>>3)+16*(b>>3)),a&7,b&7)
+          if(ink)colors[(y0+dy+y)*width+x0+dx+x]=1+pal[128+(attr&14)*8+ink]
+        }
+      }
+    }
+  }
+  group(0,6,48,normal)
+  group(48,0,48,0)
+  group(96,1,48,0,0)
+  group(144,3,49,0,0)
+  group(193,2,10,0,0)
+  group(203,4,8,normal^4)
+  group(211,5,8,4)
+  group(219,11,12,normal,1,48)
+  group(231,11,12,0,1,48)
+  return png(width,height,(x,y)=>{const v=colors[y*width+x];if(v)return v-1})
+}
+
 // Six poses from the paired 16x16 objects at the lava surface. Each layer
 // is the left OBJ with its top scanline in the 112-line viewport and flips.
 function lavaSplash(r,pal){
@@ -510,7 +555,8 @@ function sprites(r,id,g){
     }else return itemPixel(col,u,y)
   })
   // Two phases at each native size. The smallest four use single 8×8 tiles.
-  const fish=type===5?png(144,32,(x,y)=>{
+  // Pole.asm uses the same two frame tables for fish and flowers.
+  const fish=type===5||type===4?png(144,32,(x,y)=>{
     const level=x>>4,small=level>=5
     const u=x%16-(small?4:0),v=y%16-(small?4:0)
     if(u<0||v<0||u>=(small?8:16)||v>=(small?8:16))return
@@ -518,17 +564,19 @@ function sprites(r,id,g){
     const c=pixel(obj,tile*32,u%8,v%8)
     if(c)return g.pal[128+color*16+c]
   }):null
-  // Pole.asm, tire_char0. The near pipe is four 16x16 objects.
-  // C0 and C2 supply the left halves. The right pair flips bit 14.
-  const pipe=type===0&&id<20?png(32,32,(x,y)=>{
-    const u=Math.min(x,31-x)
+  // Pole.asm uses tire_char0 for pipes and both Thwomps, poo_c0 for
+  // moles. C0 and C2 supply the left halves. Bit 14 mirrors the right.
+  const near=[0,2,3,6].includes(type)&&id<20?png(32,type===6?96:32,(x,row)=>{
+    const y=row&31,u=Math.min(x,31-x)
     const tile=(y>>4)*2+(u>>3)+16*((y>>3)&1)
     const c=pixel(obj,tile*32,u&7,y&7)
-    if(c)return g.pal[128+color*16+c]
+    // Pole.asm frash_attre XORs $2ec0 with $0c00, $0000, $0600, $0000.
+    const bank=type===6?[1,7,4][row>>5]:color
+    if(c)return g.pal[128+bank*16+c]
   }):null
-  return {type,image,obstacles,fish,stolen,pipe}
+  return {type,image,obstacles,fish,stolen,near}
 }
-function arenaRoute(g){
+export function arenaRoute(g){
   const spots=g.overlays.filter(o=>o.kind===20).map(o=>[(o.x+1)*8,(o.y+1)*8])
   const route=lane(g.terrain),path=[]
   const loop=Array.from({length:10},(_,i)=>{
@@ -577,7 +625,7 @@ export function generate(r){
   const musicFolder=join('out','kart-audio-tools',pack.id)
   if(existsSync(musicFolder)){
     const clips=readdirSync(musicFolder).filter(name=>name.endsWith('.json'))
-    assert.equal(clips.length,60,'Audioimport unvollständig. Bitte effects() in kart95-sound.mjs erneut ausführen.')
+    assert.equal(clips.length,68,'Audioimport unvollständig. Bitte effects() in kart95-sound.mjs erneut ausführen.')
     assert(clips.includes('startcup.json')&&clips.includes('start.json'),'Startsignale fehlen')
     assert(clips.includes('star.json'),'Sternmusik fehlt')
     pack.audio=Object.fromEntries(clips.map(file=>[file.slice(0,-5),JSON.parse(readFileSync(join(musicFolder,file),'utf8'))]))
@@ -623,9 +671,13 @@ export function generate(r){
     const track={id:'map-'+id,name,music:pack.audio?(arena?'arena':'theme'+g.theme):undefined,sky:[sky,sky,sky],points:arena?arenaRoute(g):line(r,id,g),
       ground:store('floor-'+id,png(1024,1024,g.ground)),background:store('sky-'+id,png(1024,120,g.background)),
       hudArt:store('hud-'+id,raceHud(r,id)),
+      snesFloorArt:store('terrain-fx-'+id,snesFloorAtlas(r,id,g.pal)),
       ...drivers.get(hash),sprites:store('sprites-'+id,sprite.image),obstacles:sprite.obstacles,objectType:sprite.type,
       terrain:encodeTerrain(g.terrain),drops,edgeTile:Math.max(0,g.map.indexOf(0))}
-    if(sprite.pipe)track.pipeArt=store('pipe-'+id,sprite.pipe)
+    if(sprite.near){
+      if(sprite.type===0)track.pipeArt=store('pipe-'+id,sprite.near)
+      else track.obstacleArt=store('obstacle-'+id,sprite.near)
+    }
     if(!arena){
       // Time Trial uses the decompressed map before any racing overlays.
       track.theme=g.theme

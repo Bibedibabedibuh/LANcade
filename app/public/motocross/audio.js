@@ -1,6 +1,6 @@
 // The engine follows wheel speed. No samples or network are needed.
 export function bikeAudio(button){
-  let ctx,volume,motor,gain,enabled=localStorage.getItem('motocross.sound')!=='off'
+  let ctx,volume,motor,gain,crowd,enabled=localStorage.getItem('motocross.sound')!=='off'
   function sync(){
     button.setAttribute('aria-pressed',String(enabled))
     if(volume)volume.gain.setTargetAtTime(enabled ? .23 : 0,ctx.currentTime,.015)
@@ -19,6 +19,22 @@ export function bikeAudio(button){
       gain.gain.value=0
       motor.connect(low).connect(gain).connect(volume)
       motor.start()
+      // Short overlapping bursts of filtered noise for the grandstand.
+      const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
+      const samples=noise.getChannelData(0)
+      for(let i=0;i<samples.length;i++){
+        const t=i/samples.length
+        samples[i]=(Math.random()*2-1)*(.48+.25*Math.sin(t*19)+.2*Math.sin(t*127))
+      }
+      const cheers=ctx.createBufferSource(),band=ctx.createBiquadFilter()
+      cheers.buffer=noise
+      cheers.loop=true
+      band.type='bandpass'
+      band.frequency.value=820
+      crowd=ctx.createGain()
+      crowd.gain.value=0
+      cheers.connect(band).connect(crowd).connect(volume)
+      cheers.start()
       sync()
     }
     if(ctx.state==='suspended')ctx.resume().catch(()=>{})
@@ -46,12 +62,17 @@ export function bikeAudio(button){
     if(key==='count')tone(440,440,0,.19)
     if(key==='jump')tone(80,230,0,.22,'triangle')
     if(key==='land')tone(105,45,0,.13,'triangle')
+    if(key==='perfect'){tone(175,38,0,.27,'triangle');tone(430,1450,.04,.22)}
+    if(key==='boost')tone(120,670,0,.48,'sawtooth')
+    if(key==='break'||key==='snow')tone(310,44,0,.22,'square')
   }
   function engine(p,gas){
     if(!ctx)return
-    const active=p&&!p.crash&&!p.dnf&&p.finish==null&&!document.hidden
+    const active=p&&!p.crash&&!p.dnf&&p.finish==null&&p.out==null&&!document.hidden
+    const finale=active?Math.min(1,Math.max(0,(p.x-970)/210)):0
+    crowd.gain.setTargetAtTime(finale*.85,ctx.currentTime,.12)
     gain.gain.setTargetAtTime(active?(gas ? .28 : .12):0,ctx.currentTime,.045)
-    if(active)motor.frequency.setTargetAtTime(37+Math.abs(p.vx)*2.5+(gas?16:0)+(p.grounded?0:24),ctx.currentTime,.07)
+    if(active)motor.frequency.setTargetAtTime(37+Math.abs(p.vx)*2.5+(gas?16:0)+(p.grounded?0:24)+finale*14+(p.boost?35:0),ctx.currentTime,.07)
   }
   sync()
   button.onclick=()=>{

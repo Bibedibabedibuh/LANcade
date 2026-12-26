@@ -45,13 +45,19 @@ function outpost(d,theme){
   for(let j=0;j<3;j++)d[i+j]=v*(1.1-.12*j)+(snow?j*9:0)
  }
 }
-export function ruinTile(theme,level,tint){
+// Custom structures already carry the team colour and biome in their atlas tile.
+const wrecks=new WeakMap()
+export function ruinTile(theme,level,tint,sprite){
  const key=[theme,level,tint].join('/')
- if(cache.has(key))return cache.get(key)
+ const store=sprite?wrecks:cache,id=sprite??key
+ if(store.has(id))return store.get(id)
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=160
  const c=canvas.getContext('2d')
- stronghold(c,theme,Math.max(0,level-1),80,80,160,tint)
+ if(sprite){
+  c.imageSmoothingEnabled=false
+  c.drawImage(sprite,0,0,160,160)
+ }else stronghold(c,theme,Math.max(0,level-1),80,80,160,tint)
  const pixels=c.getImageData(0,0,160,160),d=pixels.data
  if(!level)outpost(d,theme)
  else{
@@ -76,8 +82,8 @@ export function ruinTile(theme,level,tint){
   }
  }
  c.putImageData(pixels,0,0)
- if(cache.size>=48)cache.clear()
- cache.set(key,canvas)
+ if(!sprite&&cache.size>=48)cache.clear()
+ store.set(id,canvas)
  return canvas
 }
 // Scroll two charcoal noise bands through a rising, wind-bent plume.

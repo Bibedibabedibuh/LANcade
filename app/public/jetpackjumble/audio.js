@@ -1,4 +1,4 @@
-import {level,END} from './rules.js'
+import {level,END,stageOf,finale,eventAt} from './rules.js'
 
 // Compare authoritative snapshots. Several pickups in one packet produce one
 // chord and the end of a timed vehicle never plays a crash sound.
@@ -10,9 +10,15 @@ export function signals(was,p,t,before=t-1){
   else if(was.nearAt!==p.nearAt)out.push('near')
   if(was.extraAt!==p.extraAt)out.push(p.extra)
   if(was.coins<p.coins&&p.extraAt!==p.coinAt)out.push('coin')
-  if(p.drafts>was.drafts)out.push('draft')
+  if(p.wind>was.wind)out.push('draft')
+  if(stageOf(p.chain)>stageOf(was.chain))out.push('charge')
+  if(p.shot&&!was.shot)out.push('target')
+  if(p.shot&&p.shot.at-t<=62&&p.shot.at-before>62)out.push('locked')
+  if(p.adrenaline>was.adrenaline)out.push('power')
+  if(p.bonusAt!==was.bonusAt)out.push('combo')
+  if(p.warpAt!==was.warpAt||p.tube>was.tube)out.push('warp')
+  else if(p.used!==was.used||p.route>was.route)out.push('power')
   if(p.boosts>was.boosts)out.push('boost')
-  if(was.jobAt!==p.jobAt)out.push('job')
   if(was.ride===p.ride&&p.ride){
     if(p.ride===4&&p.invert!==was.invert)out.push('flip')
     if(p.ride===3&&p.vy>was.vy+2)out.push('flap')
@@ -83,7 +89,12 @@ export function musicBox(){
       case 'magnet':note(220,.33,.09,'triangle',0,1320);chime([660,990,1320]);break
       case 'shield':note(310,.22,.1,'sine',0,1240);chime([1046,1568,2093]);break
       case 'car':note(80,.4,.15,'triangle',0,480);chime([330,494,660,988],.068,.11);break
-      case 'job':chime([523,659,784,1046],.085,.06);break
+      case 'charge':note(440+stageOf(p.chain)*220,.17,.07);break
+      case 'locked':note(990,.23,.06,'square',0,400);break
+      case 'target':note(630,.13,.045,'square');note(720,.13,.045,'square',.18);break
+      case 'warp':note(150,.3,.11,'sine',0,1400);note(2100,.45,.16,'noise',0,250);break
+      case 'combo':chime(p.bonus===50?[580,870,1160,1740]:[580,870],.06,.06);break
+      case 'power':note(165,.28,.09,'triangle',0,1100);note(320,.31,.05,'sine',.04,1560);break
       case 'draft':note(320,.44,.28,'noise',0,4300);chime([523,1046]);break
       case 'boost':note(160,.35,.12,'triangle',0,1280);chime([659,988,1318],.05);break
       case 'near':note(3500,.25,.19,'noise',0,450);note(1450,.12,.038,'sine',0,750);break
@@ -108,6 +119,10 @@ export function musicBox(){
     if(t>=0&&before<0)note(880,.38,.07)
     if(before<0||follow!==p.id){rocket=-1;follow=p.id}
     if(t-before>15||t<0)return
+    const e=eventAt(track,t)
+    if(e&&before<e.start-180)note(450,.4,.06,'triangle',0,900)
+    if((e&&t>=e.start&&before<e.start)||(t>=finale&&before<finale))cue('power')
+    if(t>=END-600&&Math.floor(t/60)!==Math.floor(before/60))note(t>=END-180?1300:920,.16,.06)
     for(const key of signals(was,p,t,before))cue(key,p)
     for(let i=p.passed;track.hazards[i]?.x<p.x+31;i++){
       const a=track.hazards[i]
@@ -122,10 +137,9 @@ export function musicBox(){
     const pitch=drive?72+20*Math.sin(t*.34)+(p.y?45:0):charging?85+p.charge*7:98+p.vy
     engine.frequency.setTargetAtTime(pitch,ctx.currentTime,.045)
     jet.gain.setTargetAtTime(thrust ? .063 : drive||charging ? .038 : 0,ctx.currentTime,.028)
-    const beat=Math.floor(t/12)
+    const beat=t<finale?Math.floor(t/12):finale/12+Math.floor((t-finale)/10)
     if(last===beat)return
     last=beat
-    if(t>=END-600&&beat%5===0)note(1000,.13,.05)
     if(!music)return
     const song=(hz,len,v,type='triangle',delay=0,to=hz)=>note(hz,len,v,type,delay,to,musicBus)
     const l=level(t),i=beat%16

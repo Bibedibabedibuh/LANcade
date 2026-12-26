@@ -78,7 +78,7 @@ async function gamepadRun(){
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   },[index,ms])
   const shots=()=>messages.filter(m=>m.type==='shoot')
-  await game.locator('#padSetup:visible').waitFor()
+  await game.locator('#padSettings:visible').waitFor()
   const preview=game.locator('#testField'),value=game.locator('#padValue')
   const centre=await reticleX(preview)
   assert.equal(await value.inputValue(),'2.5')
@@ -120,7 +120,7 @@ async function gamepadRun(){
   await openOptions(host)
   await game.locator('#start:enabled').waitFor()
   await connect()
-  await game.locator('#padSetup:visible').waitFor()
+  await game.locator('#padSettings:visible').waitFor()
   assert.equal(await value.inputValue(),'3.7')
   assert.equal(await game.locator('#testTitle').textContent(),'Gamepad-Test')
   assert.equal(await game.locator('#testSpeed').textContent(),'3,7')
@@ -129,7 +129,7 @@ async function gamepadRun(){
       await host.click('#keyRows [data-action="'+action+'"] [data-slot="0"]')
       await host.selectOption('#keyNote select','Pad'+code)
     }
-    await host.click('#gameKeys')
+    await host.frameLocator('#game iframe').locator('.room-player-keys').click()
     await host.click('#keyGamepad')
     await bind('shoot',2)
     await bind('zoom',3)
@@ -165,6 +165,9 @@ async function gamepadRun(){
     assert.equal(await reticleX(preview),centre)
     await press(9)
     assert.equal(state.phase,'lobby')
+    await game.locator('#customRules:visible').waitFor()
+    await press(6)
+    await game.locator('#customRules').waitFor({state:'hidden'})
   }
   if(remap){
     await press(1)
@@ -175,12 +178,10 @@ async function gamepadRun(){
   await press(remap?7:10)
   await wait(()=>!state.teams,'disable teams on pad')
   for(const mode of ['arcade','chaos','escalation','custom','classic']){
-    await press(remap?3:6)
-    await wait(()=>state.mode===mode,'gamepad mode selection '+mode)
     if(mode==='custom'){
       const rulesKey=remap?9:11
       await press(rulesKey)
-      await game.locator('#customRules[open]').waitFor()
+      await game.locator('#customRules:visible').waitFor()
       await press(remap?8:9)
       assert.equal(state.phase,'lobby')
       await press(15)
@@ -189,10 +190,11 @@ async function gamepadRun(){
       await press(13)
       await press(remap?10:0)
       await press(rulesKey)
-      await wait(()=>state.custom.goal===6&&!state.custom.enabled.includes('eagle'),'gamepad rules')
+      await wait(()=>state.custom?.goal===6&&!state.custom.enabled.includes('eagle'),'gamepad rules')
       assert.deepEqual(state.custom.rates,{buffs:.5,attacks:1,specials:1})
       assert.equal(state.players[0].side,'ct')
-    }
+    }else await press(remap?3:6)
+    await wait(()=>state.mode===mode,'gamepad mode selection '+mode)
   }
   for(const map of ['kasbah','campanile','reactor','mercato','freight','atrium','random','yard','kasbah','campanile']){
     await press(remap?6:1)
@@ -254,9 +256,9 @@ async function gamepadRun(){
     await wait(()=>state.report.step===i+1,'award step')
   }
   await game.locator('#again:visible').waitFor()
+  await readyAll(browser)
   await press(remap?4:2)
   await game.locator('#statistics:visible').waitFor()
-  await readyAll(browser)
   await press(remap?11:9)
   assert.equal(state.phase,'finished')
   await press(1)
@@ -356,7 +358,7 @@ async function mapRun(url,phone){
     const player=players[0],now=1600
     const state={players,stage:1,map:'yard',now,phase:'running',target:{id:'disc',x:.5,y:.5,depth:13}}
     const draw=()=>view.draw(state,'pistol',performance.now(),false,player.id,false)
-    const status=kind=>({kind,start:1000,until:1000+ITEMS[kind].ms})
+    const status=kind=>({kind,start:1000,until:181000})
     draw()
     const size=()=>view.yard.disc.getBoundingClientRect().width
     const normal=size()
@@ -387,15 +389,27 @@ async function mapRun(url,phone){
       player.debuff=status(kind)
       draw()
       if(kind==='sway'){
-        const aim=projectAim(view.point(performance.now()),view.yaw,view.pitch,view.f)
-        if(Math.hypot(aim.dx,aim.dy)<2||Math.hypot(aim.dx-view.offsetX*view.f,aim.dy-view.offsetY*view.f)>.001)
-          throw Error('Sway reticle and shot diverge')
+        for(const zoom of [0,1,2]){
+          view.zoom=zoom
+          draw()
+          const dx=.3*.038*Math.sin(600*.0051),dy=.3*.024*Math.sin(600*.0073)
+          const aim=projectAim(view.point(performance.now()),view.yaw+dx,view.pitch+dy,view.f)
+          if(Math.hypot(aim.dx,aim.dy)>.001||Math.abs(view.driftX-dx)+Math.abs(view.driftY-dy)>.00001)
+            throw Error('Sway reticle and shot diverge')
+        }
+        view.zoom=0
       }else if(view.ctx.getImageData(640,250,1,1).data[3]<30)throw Error('Missing '+kind)
     }
     state.now=player.debuff.until
     draw()
     if(view.centerAim.x!==.5||view.centerAim.y!==.5)throw Error('Sway did not end')
-    const {effectTimers}=await import('/aimgott/perk-view.js')
+    const {effectTimers,vision}=await import('/aimgott/perk-view.js')
+    const fog=document.createElement('canvas').getContext('2d')
+    vision(fog,300,150,{debuff:status('smoke')},now)
+    const pixels=fog.getImageData(0,0,300,150).data
+    let maxAlpha=0
+    for(let i=3;i<pixels.length;i+=4)maxAlpha=Math.max(maxAlpha,pixels[i])
+    if(maxAlpha<150||maxAlpha>217)throw Error('Incorrect smoke opacity '+maxAlpha)
     const {BUFFS,ATTACKS}=await import('/aimgott/perks.js')
     const banner=document.getElementById('activation')
     Object.assign(players[1],{name:'Bot 2',ink:'rgb(130, 212, 255)'})
@@ -424,6 +438,62 @@ async function mapRun(url,phone){
   assert.deepEqual(errors,[])
   console.log('PASS maps, synchronized selection, fixed lanes, yaw, pitch, zoom and '+checks+' plate positions')
 }
+async function soundRun(phone){
+  // Observe the actual audio graph in both game frames, including the lobby.
+  for(const frame of [game,phone]){
+    await frame.locator('#audio').evaluate(async()=>{
+      const {Soundtrack}=await import('/aimgott/audio.js')
+      const {beat,trigger}=Soundtrack.prototype
+      window.soundLog={beats:0,shots:[]}
+      Soundtrack.prototype.beat=function(...args){
+        if(this.ctx.state==='running'&&!this.muted)window.soundLog.beats++
+        return beat.apply(this,args)
+      }
+      Soundtrack.prototype.trigger=function(name,gun,t){
+        if(!['shoot','remoteShot'].includes(name))return trigger.call(this,name,gun,t)
+        const ctx=this.ctx,make=ctx.createGain
+        let level
+        ctx.createGain=()=>level=make.call(ctx)
+        try{trigger.call(this,name,gun,t)}
+        finally{ctx.createGain=make}
+        window.soundLog.shots.push({name,gun,level:level.gain.value})
+      }
+    })
+  }
+  const logFor=frame=>frame.locator('#audio').evaluate(()=>window.soundLog)
+  await wait(async()=>(await logFor(game)).beats>0,'lobby music after host entry')
+  await game.locator('#audio').click()
+  const muted=(await logFor(game)).beats
+  await sleep(900)
+  assert.equal((await logFor(game)).beats,muted)
+  await game.locator('#audio').click()
+  await wait(async()=>(await logFor(game)).beats>muted,'unmuted music')
+  await phone.locator('[data-side=t]').click()
+  await wait(async()=>(await logFor(phone)).beats>0,'guest lobby music')
+  await readyAll(browser)
+  await game.locator('#start').click()
+  await phone.locator('#range').click()
+  await wait(()=>other.target,'first plate')
+  const field=await phone.locator('#range').boundingBox()
+  await guest.mouse.click(field.x+field.width*.1,field.y+field.height*.65)
+  await wait(()=>state.players[1].misses===1,'remote miss')
+  await sleep(350)
+  const b=await phone.locator('#disc').boundingBox()
+  await guest.mouse.click(b.x+b.width/2,b.y+b.height/2)
+  await wait(()=>state.players[1].score===1,'remote hit')
+  await sleep(400)
+  for(const [frame,name,gain] of [[game,'remoteShot',.3],[phone,'shoot',1]]){
+    const {shots}=await logFor(frame)
+    assert.equal(shots.length,2,JSON.stringify(shots))
+    for(const entry of shots){
+      assert.equal(entry.name,name)
+      assert.equal(entry.gun,'pistol')
+      assert.ok(entry.level>=.955*gain-.00001&&entry.level<=gain+.00001)
+    }
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS lobby music, mute, one local and one 30% remote sound per miss and hit')
+}
 async function teamRun(phone){
   await game.locator('#teams').check()
   await wait(()=>state.teams&&other.teams,'team switch')
@@ -432,18 +502,18 @@ async function teamRun(phone){
   await wait(()=>state.players.every(p=>p.side==='ct'),'both CT')
   assert.ok(await game.locator('#start').isDisabled())
   await phone.locator('[data-side=t]').click()
-  await game.locator('[data-mode=custom]').click()
   await game.locator('#openRules').click()
   await game.locator('#roundGoal').fill('1')
   await game.locator('#applyRules').click()
   await wait(()=>other.custom?.goal===1,'team goal')
   await readyAll(browser)
   await game.locator('#start').click()
+  await phone.locator('#range').click()
   await wait(()=>other.target,'team target')
   assert.equal(await phone.locator('#scoreLabel').textContent(),'Team T')
   assert.equal(await game.locator('#standings div').count(),2)
   const b=await phone.locator('#disc').boundingBox()
-  await guest.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+  await guest.mouse.click(b.x+b.width/2,b.y+b.height/2)
   await wait(()=>state.winners[0]==='t'&&other.nextStageAt,'team victory')
   await game.locator('#change:visible').waitFor()
   assert.match(await game.locator('#change').textContent(),/Team T gewinnt/)
@@ -452,7 +522,7 @@ async function teamRun(phone){
     await wait(()=>other.leg===leg&&other.target,'team leg '+leg)
     await phone.locator('#disc:visible').waitFor()
     const plate=await phone.locator('#disc').boundingBox()
-    await guest.touchscreen.tap(plate.x+plate.width/2,plate.y+plate.height/2)
+    await guest.mouse.click(plate.x+plate.width/2,plate.y+plate.height/2)
     await wait(()=>other.winners.length===leg,'phone team winner')
   }
   await wait(()=>state.phase==='finished','teams finished')
@@ -468,20 +538,29 @@ async function teamRun(phone){
   console.log('PASS team lobby, side selection, scoring, synchronized victories and team ceremony')
 }
 async function customRun(phone){
-  await game.locator('[data-mode=custom]').click()
-  await phone.locator('#openRules').waitFor()
+  for(const frame of [game,phone]){
+    await frame.locator('.room-tab').getByText('Hilfe',{exact:true}).click()
+    const rows=frame.locator('#guideItems tbody tr')
+    assert.equal(await rows.count(),11)
+    assert.ok(await rows.evaluateAll(items=>items.every(r=>r.cells.length===3)))
+    assert.match(await rows.nth(0).innerText(),/Buff.*bis Rundenende/s)
+    assert.match(await rows.nth(3).innerText(),/Debuff.*bis Rundenende/s)
+    assert.match(await rows.nth(8).innerText(),/Gemischt/)
+  }
+  await game.locator('#guideItems').scrollIntoViewIfNeeded()
   await snap(host,'custom-setup')
-  await phone.locator('#openRules').tap()
+  const start=await game.locator('#start').boundingBox()
+  assert.ok(start.y>=0&&start.y+start.height<=host.viewportSize().height,'start stays in view')
+  for(const frame of [game,phone])await frame.locator('.room-tab').getByText('Einstellungen',{exact:true}).click()
   await game.locator('#openRules').click()
-  assert.equal(await phone.locator('#roundGoal').isDisabled(),true)
-  assert.equal(await phone.locator('#ruleGroups input[type=checkbox]:disabled').count(),11)
-  assert.equal(await phone.locator('#ruleGroups input[type=range]:disabled').count(),3)
+  assert.equal(state.mode,'classic')
   assert.equal(await game.locator('#ruleGroups input:checked').count(),11)
   await game.locator('#roundGoal').fill('0')
   await game.locator('#rate-buffs').press('Home')
   await game.locator('#applyRules').click()
   assert.ok(await game.locator('#customRules').isVisible())
   await game.locator('#closeRules').click()
+  assert.equal(state.mode,'classic')
   await game.locator('#openRules').click()
   assert.equal(await game.locator('#roundGoal').inputValue(),'5')
   assert.equal(await game.locator('#rate-buffs').inputValue(),'2')
@@ -494,7 +573,12 @@ async function customRun(phone){
   for(const box of await game.locator('#ruleGroups input[type=checkbox]:not([value=gold]):not([value=magnet])').all())await box.uncheck()
   await snap(host,'custom')
   await game.locator('#applyRules').click()
-  await wait(()=>other.custom.goal===1&&other.custom.enabled.length===2,'custom rules on guest')
+  await wait(()=>other.custom?.goal===1&&other.custom.enabled.length===2,'custom rules on guest')
+  await phone.locator('#openRules').click()
+  assert.equal(await phone.locator('#roundGoal').isDisabled(),true)
+  assert.equal(await phone.locator('#ruleGroups input[type=checkbox]:disabled').count(),11)
+  assert.equal(await phone.locator('#ruleGroups input[type=range]:disabled').count(),3)
+  assert.equal(await game.locator('#guideItems tr[data-active=true]').count(),2)
   assert.deepEqual(other.custom.enabled,['magnet','gold'])
   const rates={buffs:2,attacks:.25,specials:1.5}
   assert.deepEqual(other.custom.rates,rates)
@@ -505,34 +589,38 @@ async function customRun(phone){
   await snap(guest,'custom-mobile')
   await game.locator('[data-mode=classic]').click()
   await phone.locator('#customRules').waitFor({state:'hidden'})
-  await game.locator('[data-mode=custom]').click()
+  await game.locator('#openRules').click()
+  await game.locator('#applyRules').click()
   await wait(()=>other.custom?.goal===1,'restore custom settings')
-  await phone.locator('#openRules').tap()
   await readyAll(browser)
+  await phone.locator('.room-tab').getByText('Regeln',{exact:true}).click()
+  await phone.locator('#roundGoal:disabled').waitFor()
   await game.locator('#start').click()
   await phone.locator('#customRules').waitFor({state:'hidden'})
+  await phone.locator('#range').click()
   await wait(()=>state.extra?.kind==='magnet'&&other.target,'configured power')
   assert.deepEqual(other.custom.rates,rates)
   assert.equal(await phone.locator('#goal').textContent(),'/1')
   const b=await phone.locator('#disc').boundingBox()
-  await guest.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+  await guest.mouse.click(b.x+b.width/2,b.y+b.height/2)
   await wait(()=>state.unlock==='gold'&&other.nextStageAt,'one point wins')
   await wait(()=>state.leg===2&&other.extra?.kind==='gold','selected special only')
   assert.deepEqual(errors,[])
   console.log('PASS custom rules, host editing, guest view, selected powers, score and unlock')
 }
 async function effectRun(phone,kind){
-  await game.locator('[data-mode=custom]').click()
   await game.locator('#openRules').click()
+  await game.locator('#roundGoal').fill('1')
   for(const box of await game.locator('#ruleGroups input[type=checkbox]:not([value='+kind+'])').all())await box.uncheck()
   await game.locator('#applyRules').click()
   await wait(()=>other.custom?.enabled.length===1,'one selected effect')
   await readyAll(browser)
   await game.locator('#start').click()
+  await phone.locator('#range').click()
   await wait(()=>other.extra?.kind===kind,'selected effect')
   await phone.locator('#extra:visible').waitFor()
   const b=await phone.locator('#extra').boundingBox()
-  await guest.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+  await guest.mouse.click(b.x+b.width/2,b.y+b.height/2)
   const outgoing=kind==='smoke'
   const recipient=outgoing?game:phone
   const timer=recipient.locator(outgoing?'#debuff':'#buff')
@@ -542,7 +630,7 @@ async function effectRun(phone,kind){
   assert.match(await banner.locator('p').textContent(),outgoing?/Rauch/:/30 %/)
   assert.equal(await timer.getAttribute('data-kind'),kind)
   const first=await timer.locator('time').textContent()
-  assert.match(first,/^(10,0|9,\d) s$/)
+  assert.equal(first,'bis Rundenende')
   if(outgoing){
     await phone.locator('#activation[data-effect=attack]').waitFor()
     const shooter=other.players[1]
@@ -557,20 +645,21 @@ async function effectRun(phone,kind){
   }else assert.ok(await game.locator('#activation').isHidden())
   await sleep(420)
   await Promise.all([snap(host,kind+'-host'),snap(guest,kind+'-phone')])
-  assert.notEqual(await timer.locator('time').textContent(),first)
   await banner.waitFor({state:'hidden',timeout:2400})
   assert.ok(await timer.isVisible())
   if(outgoing)assert.equal(await timer.locator('bdi').textContent(),other.players[1].name)
-  await timer.waitFor({state:'hidden',timeout:11000})
+  await sleep(9000)
+  assert.ok(await timer.isVisible())
+  await wait(()=>other.target,'plate to finish leg')
+  const plate=await phone.locator('#disc').boundingBox()
+  await guest.mouse.click(plate.x+plate.width/2,plate.y+plate.height/2)
+  await wait(()=>other.nextStageAt,'effect leg complete')
+  await timer.waitFor({state:'hidden'})
   assert.ok(await phone.locator('#attack').isHidden())
   assert.deepEqual(errors,[])
   console.log('PASS activation, recipients, timer and expiry',kind)
 }
 async function powerRun(phone){
-  await press(remap?7:10)
-  await wait(()=>state.teams,'enable teams on pad')
-  await press(remap?7:10)
-  await wait(()=>!state.teams,'disable teams on pad')
   for(const mode of ['arcade','chaos','escalation']){
     await game.locator('[data-mode='+mode+']').click()
     await phone.locator('[data-mode='+mode+'][aria-pressed=true]:disabled').waitFor()
@@ -581,6 +670,7 @@ async function powerRun(phone){
   await snap(guest,'powers-mobile')
   await readyAll(browser)
   await game.locator('#start').click()
+  await phone.locator('#range').click()
   await phone.locator('#goal').waitFor()
   await wait(()=>state.goal===5&&other.goal===5,'five point goal')
   const unlocked=new Set()
@@ -591,7 +681,7 @@ async function powerRun(phone){
     if(leg===1){
       await Promise.all([snap(host,'power-target'),snap(guest,'power-target-mobile')])
       const box=await phone.locator('#extra').boundingBox()
-      await guest.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
+      await guest.mouse.click(box.x+box.width/2,box.y+box.height/2)
       await wait(()=>other.lastHit?.item&&state.lastHit?.id===other.lastHit.id,'pickup on both screens',2000)
       const picked=other.lastHit.kind
       const target=['smoke','flash','sway'].includes(picked)?game.locator('#debuff'):phone.locator('#buff')
@@ -603,7 +693,7 @@ async function powerRun(phone){
       const score=other.players[1].score
       await phone.locator('#disc:visible:not(.preview)').waitFor()
       const b=await phone.locator('#disc').boundingBox()
-      await guest.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+      await guest.mouse.click(b.x+b.width/2,b.y+b.height/2)
       await wait(()=>other.players[1].score===score+1,'regular hit '+leg+' / '+i,2000)
     }
     await phone.locator('#change:visible').waitFor()
@@ -646,6 +736,8 @@ async function run(){
   })
   if(process.argv.includes('--gamepad'))return gamepadRun()
   guest=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  // Exercise the absolute mouse fallback on the second PC.
+  await guest.addInitScript(()=>{Element.prototype.requestPointerLock=()=>Promise.reject(new Error('unsupported'))})
   watch(guest)
   await guest.goto(url.replace('127.0.0.1','localhost')+'?spiel=aimgott')
   await guest.fill('#nick','Kira')
@@ -656,6 +748,7 @@ async function run(){
   assert.equal(state.map,'yard')
   assert.ok(await phone.locator('[data-map=kasbah]').isDisabled())
   if(process.argv.includes('--maps'))return mapRun(url,phone)
+  if(process.argv.includes('--sound'))return soundRun(phone)
   if(process.argv.includes('--teams'))return teamRun(phone)
   if(process.argv.includes('--custom'))return customRun(phone)
   if(process.argv.includes('--effects'))return effectRun(phone,process.argv.includes('--sabotage')?'smoke':'eagle')
@@ -669,9 +762,9 @@ async function run(){
     await phone.locator('[data-map=kasbah][aria-pressed=true]').waitFor()
     assert.equal(other.map,'kasbah')
   }
-  await phone.locator('[data-side=t]').tap()
+  await phone.locator('[data-side=t]').click()
   await wait(()=>state.players[1].side==='t','side')
-  for(const frame of [game,phone])await frame.locator('.room-tab').nth(2).click()
+  for(const frame of [game,phone])await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
   assert.equal(await phone.locator('#botControls').isVisible(),false)
   for(const level of [0,1,2]){
     await game.locator('#botLevel').selectOption(String(level))
@@ -708,7 +801,7 @@ async function run(){
   await phone.locator('#value').blur()
   await game.locator('#value').fill('3.2')
   await game.locator('#value').blur()
-  await host.click('#gameKeys')
+  await host.frameLocator('#game iframe').locator('.room-player-keys').click()
   await host.click('#keyRows [data-action=zoom] [data-slot="0"]')
   await host.keyboard.press('v')
   await host.click('#keyDone')
@@ -752,6 +845,7 @@ async function run(){
   await game.locator('#start').click()
   const locked=()=>game.locator('#range').evaluate(el=>document.pointerLockElement===el)
   await wait(locked,'mouse capture')
+  await phone.locator('#range').click()
   // The switch from countdown to the live round closes the settings panel.
   // Keep the following open/close and mouse recapture in a single phase.
   await wait(()=>state?.phase==='running','live round')
@@ -788,24 +882,26 @@ async function run(){
   await wait(()=>hasAimColor(other.players[0],other.players[0].aim,13),'remote sight rendered on phone')
   await snap(host,'pistol')
   await snap(guest,'phone')
-  const touch=async()=>{
+  const guestShot=async()=>{
     const hit=other.players[1].score
     await wait(()=>state.target?.id&&other.target?.id===state.target.id,'same target on phone')
     await phone.locator('#disc:visible').waitFor()
     const box=await phone.locator('#disc').boundingBox()
     assert.ok(box&&box.x>0&&box.y>0&&box.x+box.width<390)
-    await guest.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
-    await wait(()=>other.players[1].score===hit+1,'touch hit',1800)
+    await guest.mouse.click(box.x+box.width/2,box.y+box.height/2)
+    await wait(()=>other.players[1].score===hit+1,'mouse hit',1800)
   }
-  await touch()
+  await guestShot()
   await wait(()=>!state.target,'pistol tap on both screens')
   assert.equal(state.lastHit.playerId,other.players[1].id)
   await wait(()=>hasAimColor(other.players[1],other.lastHit,66),'colored hit at target',600)
   await Promise.all([snap(host,'hit'),snap(guest,'phone-hit')])
   if(process.argv.includes('--sights')){
-    await wait(()=>!state.players[1].aim,'touch aim expires')
+    // A stationary mouse inside the range keeps sharing its aim every 350 ms.
+    await guest.mouse.move(4,4)
+    await wait(()=>!state.players[1].aim,'mouse aim expires')
     assert.deepEqual(errors,[])
-    console.log('PASS remote aim, touch hit color and expiry')
+    console.log('PASS remote aim, mouse hit color and expiry')
     return
   }
   // Move the real game camera with relative pointer deltas. Only shoot when the
@@ -867,14 +963,14 @@ async function run(){
       const after=await phone.locator('#disc').boundingBox()
       assert.ok(Math.abs(after.x-before.x)>6,'phone shows movement between frames')
       await snap(host,'moving')
-      await touch()
+      await guestShot()
       await wait(()=>!state.target,'moving tap on both screens')
     }
     if(leg===3){
       await snap(host,'rifle')
       assert.equal(await game.locator('#status').textContent(),'M4')
       assert.equal(await phone.locator('#status').textContent(),'Kalaschnikow')
-      await touch()
+      await guestShot()
       await wait(()=>!state.target,'rifle tap on both screens')
     }
     if(leg===5){
@@ -883,11 +979,11 @@ async function run(){
       await phone.locator('#disc:visible').waitFor()
       const size=async()=>(await phone.locator('#disc').boundingBox()).width
       const normal=await size()
-      await phone.locator('#zoom').tap()
+      await phone.locator('#zoom').click()
       await wait(async()=>await size()>normal*2,'phone zoom 1')
-      await phone.locator('#zoom').tap()
+      await phone.locator('#zoom').click()
       await wait(async()=>await size()>normal*4,'phone zoom 2')
-      await phone.locator('#zoom').tap()
+      await phone.locator('#zoom').click()
       await wait(async()=>Math.abs(await size()-normal)<.5,'phone zoom reset')
       await host.mouse.down({button:'right'});await host.mouse.up({button:'right'})
       assert.equal(await game.locator('#zoom').textContent(),'Zoom 1×')
@@ -897,7 +993,7 @@ async function run(){
       await host.keyboard.press('v')
       assert.equal(await game.locator('#zoom').textContent(),'Zoom')
       await host.keyboard.press('v')
-      await phone.locator('#zoom').tap()
+      await phone.locator('#zoom').click()
     }
     if(leg===6)await host.keyboard.press('v')
     for(let i=0;i<3;i++)await hit(stage===3?2.25:1)
@@ -934,7 +1030,7 @@ async function run(){
   assert.equal(await game.locator('#zoom').textContent(),'Zoom')
   assert.equal(state.players[0].score,0)
   assert.deepEqual(errors,[])
-  console.log('PASS reticle test and live sensitivity, PC pointer lock, mobile tap, reload, CT/T, 6 rounds, motion, AWP zoom reset, remapped key, results and rematch')
+  console.log('PASS reticle test and live sensitivity, PC pointer lock, mouse fallback, reload, CT/T, 6 rounds, motion, AWP zoom reset, remapped key, results and rematch')
 }
 run().catch(e=>{console.error(e,errors,{phase:state?.phase,stage:state?.stage,leg:state?.leg,log:log.slice(-180),last:messages.slice(-3)});process.exitCode=1})
  .finally(async()=>{server.kill();await browser?.close()})

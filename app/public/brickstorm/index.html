@@ -54,10 +54,15 @@
 <div id="chaosChecks"></div>
 <small id="chaosEmpty" hidden>Ohne Auswahl finden keine Ereignisse statt.</small>
 </details>
+<div id="powerRules">
+<h2 class="lc-heading">Power-ups <span id="powerCount"></span></h2>
+<p id="noPowers" hidden>Ohne ausgewählte Extras erscheinen keine magischen Kerne.</p>
+<div id="powerChoices" class="powerList"></div>
+</div>
 </div>
 </section>
 <section id="room">
-<h2 class="lc-heading">Spieler <span class="lc-count" id="count"></span><span class="handicap-title">Handicap</span></h2>
+<h2 class="lc-heading"><span class="lc-count" id="count"></span><span class="handicap-title">Handicap</span></h2>
 <p id="handicapInfo">Bei 0 bleibt das Feld leer. Jede Stufe fügt unten eine Reihe mit einer Lücke hinzu.</p>
 <div id="roster"></div>
 <div id="bots"><select id="difficulty" aria-label="Bot-Stärke" data-tip="Die Stufe gilt für neu hinzugefügte Bots. Stärkere Bots reagieren schneller und planen ihre Züge genauer."></select><button id="add" data-tip="Fügt einen Bot der gewählten Stufe hinzu. Du kannst seine Stärke später einzeln ändern.">+ Bot</button><button id="fill" data-tip="Besetzt alle freien Plätze bis zur Höchstzahl von 12 Spielern mit Bots der gewählten Stufe.">Auffüllen</button></div>
@@ -92,15 +97,12 @@
 <canvas id="trails" aria-hidden="true"></canvas>
 <div id="feedback" role="status">
 <span id="chance" hidden></span>
-<span id="aim" hidden>Laser · Spalte antippen</span><strong id="callout" hidden></strong>
+<span id="aim" hidden>Laser · Spalte anklicken</span><strong id="callout" hidden></strong>
 <span id="notice" hidden></span><span id="coreHint" hidden></span>
 </div>
 <div id="belt"><div id="slots"><button data-key="slot1"></button><button data-key="slot2"></button><button data-key="slot3"></button></div></div>
-<div id="pad">
-<button data-key="left">←<kbd></kbd></button><button data-key="down">↓<kbd></kbd></button><button data-key="right">→<kbd></kbd></button>
-<button data-key="ccw">↶<kbd></kbd></button><button data-key="up">↷<kbd></kbd></button><button data-key="drop">Drop<kbd></kbd></button>
-</div>
 </main>
+<div id="roundFinish" role="status" hidden><div><i aria-hidden="true">✦</i><b>Runde beendet</b><span>Platzierungen</span></div></div>
 <div id="results" hidden></div>
 <dialog id="gallery">
 <form method="dialog"><button>Fertig</button></form>
@@ -113,10 +115,7 @@
 <label>Effekte <input type="range" min="0" max="100" id="fxVolume"><output></output></label>
 <label>Soundtrack <select id="track"></select></label>
 <p id="nowPlaying"></p>
-<label>Retro-Sprecher <select id="speaker"><option value="">Aus</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
-<label>Stimme <input type="range" min="0" max="100" id="voiceVolume"><output></output></label>
-<p id="speechStatus" hidden></p>
-<button id="testVoice">Probehören</button> <button id="mute">Stummschalten</button>
+<button id="mute">Stummschalten</button>
 </dialog>
 <dialog id="cancel"><h2>Partie abbrechen?</h2><p>Alle kehren zur Spielauswahl von BRICKSTORM zurück.</p><button id="resume">Weiterspielen</button> <button id="stop">Abbrechen</button></dialog>
 <dialog id="settingGuide" aria-labelledby="settingTitle">
@@ -142,15 +141,17 @@
 <p>Die Angriffsvorschau zeigt Symbol, Extra, Absender und Restzeit. Du hast bei Extras 1,2 Sekunden für Schild oder Bumerang. Die Taste mit deinem Platz oben blendet die laufende Wertung ein oder aus. Die Tasten zum Spielen bleiben aktiv.</p>
 <p>Konter · In den drei Sekunden vor einem Einschlag wehrt jede volle Reihe eine Störreihe ab. Für einen Perfect Clear räumst du mit einem Stein das ganze Feld ab. Das bringt 1.500 Punkte pro Level.</p>
 <p>Auto-Handicap erhöht das Handicap nach einem Sieg um eine Reihe und senkt es bei allen anderen um eine. Bei Sudden Death steigt der unzerstörbare Boden nach Ablauf der Uhr alle drei Sekunden. In Score Attack bleibt das Zeitlimit bestehen.</p>
-<p>Am Ende deckt ihr mit „Weiter“ die Titel auf. Jeder eindeutige Bestwert erhält einen Titel. Der erste zählt für die Wertung, bei Rückstand auf den Median können zwei weitere Punkte bringen. Bei Last Man Standing und Team Battle geht Überleben vor Punkten.</p>
-<p>Als Zuschauer siehst du die Live-Rangliste und das spannendste Duell. Tippe auf einen Namen, um das einzelne Feld zu verfolgen. „Live“ bringt dich zurück.</p>
+<p>Am Ende deckt ihr mit „Weiter“ die Titel auf. Jeder eindeutige Bestwert bringt einen Titel und den vollen Bonus. Alle Boni zählen zusammen. Bei Last Man Standing und Team Battle geht Überleben vor Punkten.</p>
+<p>Als Zuschauer siehst du die Live-Rangliste und das spannendste Duell. Klicke auf einen Namen, um das einzelne Feld zu verfolgen. „Live“ bringt dich zurück.</p>
 <details id="titleGuide"><summary>Auszeichnungen und Kriterien</summary>
 <div id="titleList"></div>
 <p>Bei Gleichstand entfällt der jeweilige Titel. Für „Pazifist“ zählen Spieler mit mindestens einer Eingabe und einem gesetzten Stein. Mindestens zwei müssen mitmachen und Angriffe müssen möglich sein. Ein Meteoritenschauer zählt als ein Angriff.</p>
 <p>„Dauerbrenner“ zählt die Zeit vom ersten bis zum letzten Abräumen derselben Combo. „Phönix“ zählt die gewonnene Höhe, sobald die obersten fünf Reihen wieder frei sind. „Fotofinish“ vergleicht Platz eins und zwei vor den Boni, wenn Punkte den Einzelsieg entscheiden.</p>
 </details>
-<h2>Power-ups</h2><p>Du startest mit drei leeren Plätzen. Alle 10 bis 15 Steine trägt ein Quadrat einen magischen Kern ✦. Räume seine Reihe ab oder zerstöre das Quadrat mit einem Extra. Jeder aufgelöste Kern füllt einen freien Platz. Ist das Inventar voll, verfällt die Belohnung. Goldene Extras wirken bei dir, rote beim Ziel.</p>
-<div id="items"></div>
+<h2 id="powerTitle">Power-ups</h2>
+<p>Du startest mit drei leeren Plätzen. Alle 10 bis 15 Steine trägt ein Quadrat einen magischen Kern ✦. Räume seine Reihe ab oder zerstöre das Quadrat mit einem Extra. Jeder aufgelöste Kern füllt einen freien Platz. Ist das Inventar voll, verfällt die Belohnung. Goldene Extras wirken bei dir, rote beim Ziel.</p>
+<p id="keyGuide"></p>
+<div id="items" class="powerList" role="group" aria-labelledby="powerTitle"></div>
 </dialog>
 <div id="error" hidden></div>
 </body></html>

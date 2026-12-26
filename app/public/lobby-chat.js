@@ -9,7 +9,73 @@ window.createLobbyChat=({send,connected,player})=>{
   const lobbyTab=$('#chatLobby'),roomTab=$('#chatRoom'),channels=$('#chatChannels')
   const create=(game,tab)=>({game,tab,entries:[],draft:'',unread:0,error:''})
   const lobby=create(undefined,lobbyTab)
-  let self,frame,local,active=lobby
+  let self,frame,local,active=lobby,storageKey=''
+  const grip=document.createElement('div')
+  grip.id='chatResize'
+  grip.tabIndex=0
+  grip.setAttribute('role','separator')
+  grip.setAttribute('aria-orientation','vertical')
+  grip.setAttribute('aria-controls','chatPanel')
+  grip.setAttribute('aria-label','Chatbreite')
+  grip.title='Chatbreite ändern · Doppelklick für Standardbreite'
+  panel.prepend(grip)
+  let widthKey='',preferred=0,drag=null
+  function bounds(){
+    const max=narrow.matches?Math.max(1,innerWidth-44):Math.min(720,Math.floor(innerWidth/2))
+    return {min:Math.min(260,max),max}
+  }
+  function resize(width=preferred){
+    const {min,max}=bounds()
+    const style=document.body.style
+    if(width)style.setProperty('--chat-width',Math.min(max,Math.max(min,Math.round(width)))+'px')
+    else style.removeProperty('--chat-width')
+    grip.setAttribute('aria-valuemin',min)
+    grip.setAttribute('aria-valuemax',max)
+    grip.setAttribute('aria-valuenow',panel.offsetWidth)
+  }
+  function saveWidth(reset=false){
+    preferred=reset?0:panel.offsetWidth
+    if(reset)resize()
+    if(!widthKey)return
+    try{
+      if(reset)localStorage.removeItem(widthKey)
+      else localStorage.setItem(widthKey,String(preferred))
+    }catch{}
+  }
+  window.addEventListener('resize',()=>resize())
+  grip.onpointerdown=e=>{
+    if(e.button!==0||drag)return
+    e.preventDefault()
+    grip.setPointerCapture(e.pointerId)
+    drag={id:e.pointerId,x:e.clientX,width:panel.offsetWidth}
+    document.body.classList.add('chat-resizing')
+  }
+  grip.onpointermove=e=>{
+    if(drag?.id===e.pointerId)resize(Math.max(1,drag.width+drag.x-e.clientX))
+  }
+  function stopDrag(e){
+    if(!drag||e&&drag.id!==e.pointerId)return
+    if(e?.type==='pointerup'&&panel.offsetWidth!==drag.width)saveWidth()
+    else resize()
+    drag=null
+    document.body.classList.remove('chat-resizing')
+  }
+  grip.onpointerup=grip.onlostpointercapture=grip.onpointercancel=stopDrag
+  grip.ondblclick=()=>saveWidth(true)
+  grip.onkeydown=e=>{
+    const {min,max}=bounds()
+    const step=e.shiftKey?40:10
+    const width={ArrowLeft:panel.offsetWidth+step,ArrowRight:panel.offsetWidth-step,Home:min,End:max}[e.key]
+    if(!Number.isFinite(width))return
+    e.preventDefault()
+    e.stopPropagation()
+    resize(Math.max(1,width))
+    saveWidth()
+  }
+  function remember(open){
+    if(!storageKey)return
+    try{localStorage.setItem(storageKey,open?'1':'0')}catch{}
+  }
 
   // Keep the composer above the on-screen keyboard without resizing the games.
   function fit(){
@@ -41,6 +107,7 @@ window.createLobbyChat=({send,connected,player})=>{
     count()
   }
   function close(){
+    stopDrag()
     panel.inert=true
     lockBackground()
     toggle.setAttribute('aria-expanded','false')
@@ -51,22 +118,27 @@ window.createLobbyChat=({send,connected,player})=>{
   }
   narrow.addEventListener('change',lockBackground)
   function dismiss(){
+    remember(false)
     close()
     const target=frame||toggle
     target.focus({preventScroll:true})
   }
   toggle.onclick=()=>{
+    remember(true)
     if(frame){
       const doc=frame.contentDocument
       if(doc?.pointerLockElement)doc.exitPointerLock()
     }
+    expand()
+    input.focus({preventScroll:true})
+  }
+  function expand(){
     panel.inert=false
     lockBackground()
     fit()
     toggle.setAttribute('aria-expanded','true')
     if(local&&active!==local)select(local)
     else latest()
-    input.focus({preventScroll:true})
   }
   function shortcut(e){
     if(!frame||e.code!=='F3'||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||document.querySelector('dialog[open]'))return
@@ -76,7 +148,6 @@ window.createLobbyChat=({send,connected,player})=>{
   }
   window.addEventListener('keydown',shortcut,true)
   function room(next){
-    close()
     frame=next
     if(frame){
       $('#stage').append(toggle)
@@ -152,13 +223,12 @@ window.createLobbyChat=({send,connected,player})=>{
     else latest()
   }
   function channel(game,title){
-    select(lobby)
     local=game?create(game,roomTab):null
     channels.hidden=!local
     roomTab.querySelector('span').textContent=title||''
     roomTab.title=title||''
     $('#chatTitle').textContent=local?'Chat':'Lobby-Chat'
-    count()
+    select(local&&!panel.inert?local:lobby)
   }
   lobbyTab.onclick=()=>select(lobby)
   roomTab.onclick=()=>{if(local)select(local)}
@@ -190,15 +260,26 @@ window.createLobbyChat=({send,connected,player})=>{
     if(c===active&&!panel.inert&&(bottom||m.entry?.author.id===self))latest()
     else count()
   }
-  function identify(me){
+  function identify(me,profile){
     toggle.hidden=!me.name
+    const next=me.name&&profile?'lancade.chat.open.'+profile:''
+    if(self===me.id&&storageKey===next)return
+    storageKey=next
+    close()
+    widthKey=next?'lancade.chat.width.'+profile:''
+    preferred=0
+    try{
+      const width=Number(widthKey&&localStorage.getItem(widthKey))
+      if(Number.isFinite(width)&&width>0)preferred=width
+    }catch{}
+    resize()
     if(self!==me.id||toggle.hidden){
-      close()
       input.value=''
       Object.assign(lobby,create(undefined,lobbyTab),{lastId:undefined})
       channel(null)
       self=me.id
     }
+    try{if(storageKey&&localStorage.getItem(storageKey)==='1')expand()}catch{}
   }
-  return {identify,receive,close,room,channel,offline:()=>status('Verbindung wird wiederhergestellt …')}
+  return {identify,receive,room,channel,offline:()=>status('Verbindung wird wiederhergestellt …')}
 }

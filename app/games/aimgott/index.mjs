@@ -61,6 +61,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
     const nextMap = rotation && state.nextStageAt && state.leg < 6 ? rotation[state.leg] : undefined;
     const snapshot = {...state, mode, teams, map, nextMap, hostId: host.id, session, spectators, report: podium.snapshot()};
     if (mode === 'custom') snapshot.custom = custom;
+    else if (!round) snapshot.savedRules = custom;
     const data = JSON.stringify({type: 'state', state: snapshot});
     broadcastView?.(data);
     for (const {ws,id} of viewers) {
@@ -185,11 +186,12 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
       return broadcast();
     }
     if (msg.type === 'custom') {
-      if (round || mode !== 'custom' || client.id !== host.id) return;
+      if (round || client.id !== host.id || (mode !== 'custom' && msg.activate !== true)) return;
       const {goal, enabled, rates = custom.rates} = msg;
       if (!validRates(rates) || !Number.isInteger(goal) || goal < 1 || goal > MAX_GOAL || !Array.isArray(enabled) ||
           enabled.length > Object.keys(ITEMS).length || new Set(enabled).size !== enabled.length ||
           !enabled.every(k => typeof k === 'string' && Object.hasOwn(ITEMS, k))) return;
+      mode = 'custom';
       custom = {goal, enabled, rates};
       return broadcast();
     }

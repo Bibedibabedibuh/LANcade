@@ -6,6 +6,7 @@ export const tracks={
  horde:['orc1','orc2','orc3','horde1','horde2','horde3','horde4'],
  won:['title'],lost:['title2']
 }
+export const battleMusic=land=>[2,3,5].includes(land)?'horde':'alliance'
 export function score(player=new Audio()){
  let phase='',index=0,timer,muted=false
  const volume=.22

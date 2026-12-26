@@ -548,7 +548,7 @@ test('All 40 courses include the lost coin frames and distinguish jumps from hig
 test('Music is assigned per course and package, with separate menu and arena loops',()=>{
   const themes=['12061302615346125047','12065231064531062437']
   for(const [i,world] of worlds.entries()){
-    assert.equal(Object.keys(world.audio).length,60)
+    assert.equal(Object.keys(world.audio).length,68)
     for(const key of ['grass','gravel','snow','roulette'])assert.ok(world.audio[key].loopEnd>.05)
     assert.ok(world.audio.slotend.url.endsWith('.ogg'))
     assert.ok(world.audio.checkered.url.endsWith('.ogg'))

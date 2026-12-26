@@ -60,10 +60,10 @@ test('Laufschritt folgt der Strecke, Treffer und Zauber starten die Angriffspose
  motion.unit(c,null,h,0,h.x,h.y,60,1,700)
  assert.deepEqual(frames.slice(-5),[5,6,7,8,0])
  t.fx=[];t.mobs=[]
- h.skills[0]=1
- b.command(h.id,{type:'cast',i:0})
+ h.skills[1]=1
+ b.command(h.id,{type:'cast',i:1})
  motion.update(b.snapshot(t).team,new Map(),800)
- assert.equal(motion.tracks.get(h.id).swing.age,0)
+ assert.equal(motion.tracks.get(h.id).attack,800)
  assert.equal(motion.tracks.has(m.id),false)
 })
 

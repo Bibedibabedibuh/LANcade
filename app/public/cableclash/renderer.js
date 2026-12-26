@@ -1,4 +1,4 @@
-import {powers} from './arena.js'
+import {gates,powers} from './arena.js'
 export const colors=['#24efd7','#ff566e','#ffbe27','#b587ff','#ff862d','#42adff','#a2e34c','#ff87d8','#e5ebfa','#eeaf91','#71bfbc','#d4d157']
 export const symbols=['»','●','▰','+','×','◇',':','Ⅱ','○','▪','▲','–']
 const ink='#060e1e',white='#fffcf0'
@@ -300,6 +300,40 @@ function barrier(g){
   box(g,-17,-17,34,34,3,metal(g,17))
   for(const x of [-14,14])for(const y of [-14,14])box(g,x-2,y-2,4,4,1,white,ink,1)
 }
+export function drawGates(g,s,preview=false){
+  const {w,h}=s,{cols,rows}=gates(s)
+  // Each pair shares its coordinate and color. The two outer posts span
+  // exactly one tile. Keep them legible over plugs and during Blackout.
+  function mark(x,y,angle,color){
+    local(g,x,y,angle,1,()=>{
+      if(preview){
+        // Exaggerate the arrows on the small lobby card.
+        for(const y of [6,29])path(g,[[-19,y+13],[0,y],[19,y+13]],color,12)
+        return
+      }
+      g.lineCap='butt'
+      path(g,[[-22,2],[22,2]],ink,5)
+      for(const sign of [-1,1]){
+        const post=[[sign*20,13],[sign*20,2],[sign*13,2]]
+        path(g,post,ink,8)
+        path(g,post,color,4)
+      }
+      for(const offset of [2,12]){
+        const arrow=[[-11,offset+7],[0,offset],[11,offset+7]]
+        path(g,arrow,ink,9)
+        path(g,arrow,color,5)
+      }
+    })
+  }
+  for(const x of cols){
+    mark((x+.5)*44,0,0,'#83ffbc')
+    mark((x+.5)*44,h*44,Math.PI,'#83ffbc')
+  }
+  for(const y of rows){
+    mark(0,(y+.5)*44,-Math.PI/2,'#56eaff')
+    mark(w*44,(y+.5)*44,Math.PI/2,'#56eaff')
+  }
+}
 function grid(w,h,arena){
   const canvas=document.createElement('canvas')
   canvas.width=w*44
@@ -319,13 +353,6 @@ function grid(w,h,arena){
       g.shadowBlur=8
       socket(g,g.shadowColor)
     })
-    if(arena.options.wrap)for(let side=0;side<4;side++){
-      const span=(side%2?h:w)*44
-      local(g,[0,w*44,w*44,0][side],[0,0,h*44,h*44][side],side*Math.PI/2,1,()=>{
-        path(g,[[0,2],[span,2]],'#64e7fa',4)
-        for(let x=66;x<span;x+=132)path(g,[[x-9,11],[x,4],[x+9,11]],'#64e7fa',4)
-      })
-    }
   }
   return canvas
 }
@@ -481,6 +508,7 @@ export class Renderer{
         })
       })
     }
+    if(s.options.wrap)drawGates(g,s)
     tag?.()
     this.effects=this.effects.filter(e=>now-e.born<560)
     this.dirty=s.players.some(p=>now<this.motions[p.slot].current.end)||this.effects.length>0

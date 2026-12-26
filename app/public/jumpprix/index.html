@@ -2,62 +2,43 @@
 <html lang="de">
 <head>
 <meta charset="utf-8"><script src="/language.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Jump Prix · LANcade</title>
-<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="./game.css">
+<title>Jump Mania · LANcade</title>
+<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="./game.css"><link rel="stylesheet" href="./adventure.css">
 <script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="jumpprix">
 <main>
 <section id="stage">
-  <div id="cover"><div class="paper"><strong>JUMP <span>PRIX</span></strong>
-  <div>Wähle deine Figur und hol dir den goldenen Stern!</div></div></div>
-  <canvas id="world" aria-label="Rennstrecke Wolkenpass"></canvas>
-  <div id="hud" hidden>
-    <button id="rank" class="ticket" aria-label="Rangliste"></button>
-    <canvas id="map" class="ticket" aria-label="Positionen auf der Strecke"></canvas>
-    <button class="ticket" id="item" aria-label="Item einsetzen">
-      <span class="heldItem"><canvas id="itemIcon" width="32" height="32" hidden></canvas><span id="itemName"></span></span>
-      <small></small></button>
-  </div>
-  <div id="center" hidden></div>
-  <div id="hint" hidden></div>
-  <div id="liveRanks" hidden></div>
-  <div id="watch" hidden><button id="prev" aria-label="Zurück">◀</button><b id="watcher"></b><button id="next" aria-label="Weiter">▶</button></div>
-  <div id="touch" hidden><button data-act="left" aria-label="Links">◀</button><button data-act="right" aria-label="Rechts">▶</button>
-    <button data-act="use">Item</button><button data-act="jump">Sprung</button></div>
-  <div id="settings"><button id="audio" aria-pressed="true" title="Musik und Effekte">♫</button><button id="fx" aria-pressed="true" title="Bewegungseffekte">FX</button></div>
+  <div id="cover"><div class="paper"><strong>JUMP <span>MANIA</span></strong>
+  <div>Erobere Gebiete und verteidige deine Rekorde!</div></div></div>
+  <div id="settings"><button id="audio" aria-pressed="true" title="Musik und Effekte">♫</button></div>
 </section>
 <aside id="panel" class="lc-setup">
   <section>
-    <div class="eyebrow" id="distance">780 m · bis 2:30 min</div>
+    <div class="eyebrow" id="distance">World Domination</div>
     <div class="row"><h2 class="lc-heading">Startfeld</h2><b class="lc-count" id="seats"></b></div>
     <div id="bots" class="row" hidden><select id="level" aria-label="Bot-Stärke"><option>Leicht</option><option selected>Mittel</option><option>Schwer</option></select><button id="add">+ Bot</button><button id="fill">Auffüllen</button></div>
     <div class="choose">
-      <label for="track">Rennstrecke</label><select id="track" aria-describedby="trackDetail"></select>
+      <label for="zone">Spielgebiet</label><select id="zone" aria-describedby="trackDetail"></select>
+      <div id="missionOptions">
+        <label for="contest">Spielmodus</label><select id="contest"><option value="mixed">World Domination</option><option value="speed">Nur Bestzeiten</option><option value="missions">Missionsrunde</option></select>
+        <label for="minutes">Spielzeit</label><select id="minutes"></select>
+        <label for="areaCount">Ab Startzone</label><select id="areaCount"></select>
+        <label for="events">Weltereignisse</label><select id="events"><option value="on">An</option><option value="off">Aus</option></select>
+        <label for="targetCount">Anzahl der Ziele</label><select id="targetCount"></select>
+      </div>
       <small id="trackDetail"></small>
-      <label for="skin">Deine Figur</label><select id="skin"></select>
+      <label id="skinLabel" for="skin">Deine Figur</label><select id="skin"></select>
+      <small id="ghostHelp">Alle Figuren bewegen sich gleich.</small>
       <div id="cast" role="group" aria-label="Figur auswählen"></div>
     </div>
     <div id="players"></div>
     <div id="rules"></div>
-    <details><summary>Tricks &amp; Items</summary>
-      <p>Halte die Laufrichtung, um die gelbe Leiste zu füllen. Bei vollem Anlauf sprintest du und springst höher. Lass die Sprungtaste früh los für einen flachen Sprung. In der Luft behältst du deinen Schwung. Zum Bremsen steuerst du gegen. Halte die Umschalttaste zum Gehen. Spring über Röhren und Kisten.</p>
-      <p>Folge den Münzbögen über die Lücken. Auf den oberen Wegen warten fünf große Drachenmünzen. Jede füllt deinen Münzschub auf. Gelbe Drehblöcke lassen sich von unten anstoßen und sind dann drei Sekunden lang durchlässig.</p>
-      <p id="sprintTips" hidden>Spring von unten gegen die Blöcke und lande auf dem geschlüpften Yoshi. Mit der Itemtaste streckt Yoshi die Zunge aus. Drücke erneut, um einen Panzer auszuspucken. Rote Panzer geben drei Feuerbälle. Mit Gehen + Item steigst du ab. An Ranken hältst du die Itemtaste zum Klettern. Mit Cape und vollem Anlauf hebst du ab. Halte die Sprungtaste zum Gleiten. Drücke im Flug nach vorn zum Abtauchen und dann zurück zum Hochziehen. Die Itemtaste lässt zuerst eine Reserve fallen, löst dann einen geladenen Münzschub aus oder schwingt das Cape. Fünf Münzen laden den Schub. Ein 1-Up verkürzt die Pause nach dem nächsten Sturz.</p>
-      <p class="longRace">Violette Rauten verraten drei Geheimwege. Spring bei der ersten violetten Raute ab, folge der Spur und nutze bei 2× deinen Luftsprung. Jede Wand braucht einen eigenen Tastendruck. Schaffst du alle drei Wege?</p>
-      <p class="longRace">Drücke am höchsten Punkt erneut für einen Doppelsprung aufs Expressband. Spring an die rote Wand und drücke bei jedem Kontakt noch einmal. Die Pfeile zeigen, wohin du abprallst.</p>
-      <p class="longRace">Spring auf die linke Schienenhälfte. Oben hebt sich die Schiene, unten klappt eine Brücke aus. Streifen auf dem Boden geben Schub. Nutze Notenblöcke und Aufwinde für hohe Sprünge.</p>
-      <p class="longRace">Spring von unten gegen hohe Fragezeichenblöcke. Der Pilz läuft davon und schützt dich beim Einsammeln vor einem Treffer. Der hüpfende Superstern macht dich fünf Sekunden lang schneller und unverwundbar.</p>
-      <p class="longRace">Lauf durch ein schwebendes Item, um es einzusammeln. Der blaue Stern fängt einen Treffer ab. Der P-Schalter tauscht acht Sekunden lang Münzen und braune Blöcke und öffnet die nächste Schiene in Reichweite. Fünf Münzen geben dir einen kurzen Schub.</p>
-      <p>Halte beim Landen auf Gegnern die Sprungtaste für mehr Höhe. Auf Stachis mit dem Ausrufezeichen kommst du nur mit dem Drehsprung nach einem Doppelsprung sicher auf.</p>
-      <p>Mit der Feuerblume schießt du per Itemtaste. Du kannst zwei Feuerbälle gleichzeitig im Spiel haben. Beim Drehsprung schießt du automatisch in beide Richtungen. Viele Gegner verwandeln sich bei einem Treffer in eine Münze. Für Reserve, Schub oder ein anderes Item hältst du die Itemtaste gedrückt. Mit Gehen + Item nutzt du sie ohne Schuss.</p>
-      <p>Spring auf rollende Panzer, um sie zu stoppen. Lauf gegen einen ruhenden Panzer zum Kicken. Halte die Itemtaste zum Tragen und lass sie zum Werfen los. Das geht auch mit betäubten Galoombas und Käfern, bis sie wieder aufwachen.</p>
-      <p>Nach dem ersten Zieleinlauf bleiben höchstens 20 Sekunden. Wer es nicht schafft, erhält in der Session keine Punkte.</p>
-    </details>
+
   </section>
   <footer><button id="start" class="lc-start" disabled>Runde starten</button><div id="waiting"></div></footer>
 </aside>
 </main>
 <div id="notice" hidden role="status"></div>
-<script src="/room-qr.js"></script><script type="module" src="./client.js"></script>
+<script type="module" src="./client.js"></script>
 </body></html>

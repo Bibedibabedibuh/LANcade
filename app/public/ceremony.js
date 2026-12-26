@@ -46,6 +46,7 @@ export function ceremony(game,id='results'){
       <div class="lc-actions">
         <button id="details" class="lc-action">Statistik</button>
         <span id="reportNote"></span>
+        <div class="lc-result-ready"></div>
         <button id="skipReport" class="lc-action">Plätze überspringen</button>
         <button id="finishReport" class="lc-action">Direkt zum Endstand</button>
         <button id="nextAward" class="lc-action lc-go">Weiter</button>
@@ -61,14 +62,19 @@ export function ceremony(game,id='results'){
   $('.lc-kicker').textContent=game
   const dialog=$('#statistics'),focus=$('.lc-focus'),ranks=$('#ranks'),medals=$('#medals')
   $('#details').onclick=()=>dialog.showModal()
-  let timer,last,previous,initial
+  let timer,last,previous,initial,round,start,cueRound,cueIndex=-1
   const background=[]
+  function setVisible(visible){
+    if(root.hidden===!visible)return
+    root.hidden=!visible
+    window.dispatchEvent(new Event('lancadeceremony'))
+  }
   function stop(){
     clearInterval(timer)
-    last=previous=initial=null
+    last=previous=initial=round=start=null
     dialog.close()
     for(const node of background.splice(0))node.inert=false
-    root.hidden=true
+    setVisible(false)
   }
   function button(selector,action,label){
     const b=$(selector)
@@ -80,8 +86,14 @@ export function ceremony(game,id='results'){
   function update(options){
     const watching=!!window.parent.PARTY?.watching
     const {count,awards=[],timing,rank,columns,host,session,send,canAdvance=true,again,
-      meta='',unit=columns.at(-1),stats,description='',onStep,summary,solo=false}=options
+      meta='',unit=columns.at(-1),stats,description='',onStep,onCue,summary}=options
+    const leader=host&&!watching
+    const duration=timing.duration??showDuration(count)
     clearInterval(timer)
+    if(round!==timing.round){
+      round=timing.round
+      last=previous=initial=start=null
+    }
     if(!background.length){
       for(const node of document.body.children){
         if(node===root||node.inert||node.matches('dialog,script,style,[popover]'))continue
@@ -90,22 +102,23 @@ export function ceremony(game,id='results'){
       }
       root.scrollTop=0
     }
-    root.hidden=false
-    const start=performance.now()-timing.elapsed
+    setVisible(true)
+    const sampledStart=performance.now()-timing.elapsed
+    start=start===null?sampledStart:Math.min(start,sampledStart)
     const names=JSON.stringify(rank(0,false).map(p=>p.name))
-    function render(){
+    function render(refresh=false){
       const age=performance.now()-start
-      const {from,paid,done}=showStep(count,awards.length,solo?showDuration(count):age,timing.step)
-      const intro=!done&&age<showDuration(count)
+      const {from,paid,done}=showStep(count,awards.length,age,timing.step,duration)
+      const intro=age<duration
       const stage=done?2:intro?0:1
-      const key=[options.round,from,paid,stage,names].join('/')
+      const key=[timing.round,from,paid,stage,names,watching,age>=0].join('/')
       $('#nextAward').disabled=age<timing.unlock
-      if(key===last&&!done)return
-      const command=name=>()=>send(name,{round:options.round,step:timing.step})
+      if(key===last&&!refresh)return
+      const command=name=>()=>send(name,{round:timing.round,step:timing.step})
       $('#details').hidden=intro
-      button('#skipReport',host&&!session&&intro&&command('skipReport'))
-      button('#finishReport',host&&!session&&stage===1&&paid<awards.length&&command('finishReport'))
-      button('#nextAward',stage===1&&!watching&&canAdvance&&command('nextAward'),paid===awards.length?'Endstand':'Weiter')
+      button('#skipReport',leader&&!session&&intro&&age>=0&&command('skipReport'))
+      button('#finishReport',leader&&!session&&stage===1&&paid<awards.length&&command('finishReport'))
+      button('#nextAward',stage===1&&!watching&&(leader||canAdvance)&&command('nextAward'),paid===awards.length?'Endstand':'Weiter')
       button('#reportBack',done&&!session&&options.back,options.backLabel)
       button('#again',done&&!session&&!watching&&again,options.againLabel||'Neue Runde')
       $('#reportNote').textContent=done?(options.note?.()||(session?'Gleich zurück zur Session …':host?'Endstand':'Warte auf den Spielleiter …')):
@@ -192,10 +205,18 @@ export function ceremony(game,id='results'){
       if(stats)stats(box,rows,paid,done)
       else box.append(statistics(['Platz','Name',...columns],rows.map(r=>({values:[r.rank||'–',r.name,...r.values]}))))
       $('#scoring').textContent=description
-      onStep?.({done,award,rows,from,paid,leaders})
+      const step={done,award,rows,from,paid,leaders}
+      onStep?.(step)
+      if(cueRound!==timing.round){cueRound=timing.round;cueIndex=-1}
+      const cue=done?'final':award?'award':intro&&from<count?'place':null
+      const index=done?count+awards.length+1:award?count+paid:count-from
+      if(cue&&index>cueIndex){
+        cueIndex=index
+        onCue?.({...step,cue})
+      }
     }
     timer=setInterval(render,90)
-    render()
+    render(true)
   }
   return {root,stop,update,actions:$('.lc-actions'),extra:$('.lc-extra')}
 }
@@ -205,7 +226,7 @@ export function gameReport(game,id){
   const view=ceremony(game,id)
   return { ...view, present({report,rows,send,...options}){
     if(!report)return
-    view.update({...options,round:report.round,count:rows.length,timing:report,awards:report.awards,
+    view.update({...options,count:rows.length,timing:report,awards:report.awards,
       rank:()=>rows,send:(type,data)=>send({type,...data})})
   }}
 }

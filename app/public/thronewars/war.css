@@ -1,0 +1,164 @@
+@font-face{font-family:Grenze;src:url(/castle/art/Grenze.ttf)}
+:root{--serif:Grenze,Georgia,serif}
+#setup #rules{display:grid;gap:9px}
+#rules .row{justify-content:space-between}
+#warModes{display:grid;gap:6px}
+#setup #warModes button{width:100%;text-align:left;padding:9px 12px}
+#warModes button::before{content:'○';margin-right:9px}
+#warModes button[aria-pressed=true]::before{content:'●'}
+#warModes button[aria-pressed=true]{box-shadow:inset 4px 0 var(--lc-mint)}
+#setup #seats{grid-template-columns:1fr}
+#seats .seat{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:5px;border-left:4px solid var(--team);padding:6px 8px}
+#seats .seat b{grid-column:1/-1;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#seats .seat select{min-width:0;width:100%;font-size:13px;padding:3px}
+#seats .seat b:has(select){display:flex;align-items:center;justify-content:space-between;gap:6px}
+#seats .seat b select{width:46%;max-width:128px}
+#seats .seat option{color:#fff}
+#field #notice{max-width:90%;pointer-events:none}
+#gold,#myKeep{color:var(--gold)}
+#battle{padding-top:16px}
+#battle h2{font-size:30px}
+#battle h3{margin-top:5px;font-size:21px}
+#battle .cw-title,#orders,#warTabs{display:flex;align-items:center;gap:6px;min-width:0}
+#battle .cw-title{justify-content:space-between}
+#battle .cw-title h2{font-size:24px}
+#health{font-weight:600;white-space:nowrap}
+#orders{display:grid;grid-template-columns:minmax(0,1fr) auto}
+#orders label{grid-column:1/-1;color:var(--gold);font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:bold}
+#orders button{font-size:13px;line-height:1;padding:3px 7px}
+#orders select{font-size:13px}
+#warTabs button{flex:1;padding-inline:2px;min-width:0}
+#heroTab.available,#heroRanksTab.available{color:#ffe49e;border-color:#ffc957;box-shadow:inset 0 0 10px #d7913044}
+#heroPanel,#heroChoices,#heroCard{display:grid;gap:7px;min-width:0}
+#heroPanel p,#heroPanel small{font-size:13px;color:#d8e3f3;line-height:1.35}
+#heroPanel #heroGuide{color:#ffe2a1;font-size:14px}
+#heroPanel canvas{image-rendering:pixelated;width:100%;background:radial-gradient(#46608088,transparent 70%)}
+#heroChoices button,#heroProfile{display:grid;grid-template-columns:24% 1fr;align-items:center;text-align:left;gap:6px}
+#heroChoices button{padding:6px 6px 6px 0}
+#heroChoices button:disabled{opacity:.85}
+#heroChoices span,#heroProfile div{display:grid;gap:2px}
+#heroChoices strong,#heroCard h3{color:#ffdc81;font:600 19px/1.1 var(--serif);margin:0}
+#heroChoices b{color:#fff4d8;font-size:13px}
+#heroChoices small{font-weight:400}
+#heroCard{padding:8px 10px;border:1px solid #576986;background:#07162eaa;border-radius:6px}
+#heroOrders,#heroRanks,#rankChoices{display:grid;gap:6px}
+#heroTabs,#heroXP{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#heroTabs{grid-template-columns:1fr 1.15fr 1fr}
+#heroTabs button{padding:2px;min-height:30px;font-size:13px}
+#inventory,#itemDetail{display:grid;gap:5px;min-width:0}
+#inventory .packLine{display:flex;justify-content:space-between;font-size:13px;color:#ffdc81}
+#inventory .packLine span{color:#bbd1e4}
+#inventory #shopState[data-open=true]{color:#8bf1c4}
+#gearSlots,#stock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#stock{grid-template-columns:repeat(5,minmax(0,1fr))}
+#inventory :is(#gearSlots,#stock) button{padding:2px 0;display:grid;justify-items:center;align-content:center;gap:1px;font-size:12px;line-height:1.15}
+#inventory canvas{width:30px;height:28px;display:block}
+#inventory #gearSlots button{min-height:41px;border-color:#44627e}
+#inventory #gearSlots button[aria-pressed=true]{border-color:#ffcd63}
+#inventory #stock button{color:#ffdc81}
+#inventory #stock .owned{color:#86e8b3;border-color:#39896b}
+#inventory #gearSlots button:disabled{background:#07162e;border:1px dashed #648099;color:#c0d0e7}
+#inventory #gearSlots button:nth-child(n+4){background-color:#141e34}
+#inventory #itemName{font-size:19px;line-height:1.1}
+#inventory #itemDetail{border-top:1px solid #47607c;padding-top:6px;margin-top:3px}
+#tradeActions{display:flex;gap:5px}
+#tradeActions button,#visitShop{flex:1;font-size:13px;padding:3px 4px;min-height:30px}
+#itemAction:enabled,#visitShop:enabled{color:#ffdf91;background:linear-gradient(#604727,#392b20);border-color:#e8bc5c}
+#heroXP{color:#ffd880;font-size:13px;gap:3px;grid-template-columns:1fr auto}
+#heroXPBar{width:100%;height:7px;grid-column:1/-1;appearance:none;border:0;border-radius:4px;overflow:hidden;background:#314059;accent-color:#ffc568}
+#heroXPBar::-webkit-progress-bar{background:#314059}
+#heroXPBar::-webkit-progress-value{background:linear-gradient(90deg,#d58b39,#ffdb77);transition:width .25s}
+#rankChoices button{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;padding:4px 9px}
+#rankChoices button:disabled{opacity:.82}
+#rankChoices button:enabled{border-color:#f6bf66;background:linear-gradient(#293d5c,#0d1d38)}
+#rankChoices button:enabled small::after{content:'  ＋';color:#ffdc81}
+#rankChoices span{font-size:13px;color:#ffdc81;grid-column:1/-1}
+#heroPanel #rankPoints{color:#8bf1c4}
+#heroProfile{grid-template-columns:22% 1fr}
+#heroProfile #heroName{font-size:18px}
+#heroHealth{font-size:13px}
+#heroActions{display:flex;gap:5px;margin-bottom:6px}
+#heroActions button{flex:1;padding-inline:3px;font-size:13px}
+#battle:has(#heroPanel:not([hidden])) #orders{display:none}
+#heroPanel{padding-right:21px}
+#heroPanel #heroGuide,#heroPanel>small{padding-right:4px}
+#heroCast:enabled{color:#ffdf91;background:linear-gradient(#604727,#392b20);border-color:#e8bc5c}
+#heroBar{width:100%;height:13px;accent-color:#69e8aa}
+#heroHint{position:absolute;top:10px;left:50%;transform:translateX(-50%);pointer-events:none;color:#ffdf91;background:#07162fee;border:1px solid #c39346;border-radius:4px;padding:5px 12px;font-size:13px;white-space:nowrap}
+#play,#estateInfo,#burgList,#magicPanel{display:grid;gap:7px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#plots{display:grid;gap:5px;grid-template-columns:1fr 1fr}
+#plots button{font-size:13px;padding:4px;min-height:30px}
+#firstBuild{display:grid;gap:3px;padding:6px 9px;border-left:3px solid #ffd16b;background:#ffca5b0d;font-size:13px;line-height:1.3}
+#firstChoice{color:#ffdc81;font-size:15px}
+#firstBuild:not([hidden])~#blueprints .build.recommended:enabled{border-color:#ffcd63;background:linear-gradient(#624721,#392a20)}
+#battle #buildHint{color:#cfdef0;line-height:1.35;padding-right:10px}
+#battle #blueprints button.build:disabled{opacity:.82}
+#blueprints{display:grid;gap:4px}
+#blueprints>div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:4px}
+#blueprints>div>button.build{display:grid;grid-template-columns:32% 1fr auto;align-items:center;padding:1px 23px 1px 0;gap:3px;text-align:left;font-size:14px;min-height:49px}
+#blueprints>div>button.build:disabled{opacity:.79}
+#blueprints>div>button:first-child{font:italic 700 18px Georgia;color:var(--gold);padding:0}
+#warTabs{position:sticky;top:0;background:#0b1c34;z-index:2;padding:2px 0}
+#blueprints canvas{image-rendering:pixelated;width:100%;max-width:98px}
+#blueprints strong,#blueprints small{display:block}
+#blueprints b,#talent,#magicPanel label{color:var(--gold)}
+#blueprints p,#abilityText,#strength{color:#d8e3f3;font-size:13px}
+#blueprints p{grid-column:1/-1;padding:4px}
+#estateInfo{background:#07162eaa;padding:10px;border:1px solid #576986;border-radius:6px}
+#battle:has(#magicPanel:not([hidden])) #orders{display:none}
+#magicPanel label{font-size:13px}
+#magicPanel select{width:100%;min-width:0}
+#upgrade:enabled,#magicPanel button:enabled{color:#ffdf91;background:linear-gradient(#604727,#392b20);border-color:#e8bc5c}
+#battle #estateInfo h3{margin:0}
+#battle #sell{font-size:13px}
+#battle #sell:enabled:hover{border-color:#fa7955;color:#ffada5}
+@media(min-height:701px) and (max-height:869px){
+  #minimap{width:min(82%,26vh)}
+  #battle{padding-top:7px;gap:5px}
+  #magicPanel select,#magicPanel button{min-height:31px;padding-block:4px}
+  #blueprints>div>button.build{min-height:43px}
+}
+#standings{display:grid;gap:4px}
+#standings button{display:flex;justify-content:space-between;border-left:5px solid var(--team);align-items:center;font-size:13px;text-align:left;gap:6px}
+#standings span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#standings b{min-width:max-content}
+#destination{width:100%;min-width:0}
+#flag{color:var(--gold)}
+#health,#buildHint,#flag,#battle small{font-size:13px}
+#economy{font-size:clamp(17px,2vw,27px)}
+#mini{max-height:22vh}
+#world{cursor:crosshair}
+#guide[data-invalid=true]{color:#ff997d}
+@media(max-width:720px){
+  #economy{font:600 12px "Segoe UI";gap:6px;white-space:nowrap}
+  body:not(.setup) header h1{display:none}
+  #battle{padding:9px}
+  #economy span{display:inline}
+  #seats .seat select{font-size:12px}
+}
+
+body.lc-pre[data-ui=thronewars] main.lc-config #world{position:absolute;inset:0}
+body.lc-pre[data-ui=thronewars] main.lc-config #field{align-self:start;height:clamp(300px,54dvh,640px);position:sticky;top:0}
+body.lc-ui.lc-pre[data-ui=thronewars] #setup.room-side #room-page-2 #seats{overflow:visible;max-height:none}
+#setup #seats .seat{min-width:0}
+@media(min-width:1101px) and (min-height:580px){
+  body.lc-ui.lc-pre[data-ui=thronewars] main.lc-config:not([hidden]) #setup.room-side.room-menu:not([hidden]){
+    height:calc(100dvh - 2 * var(--lc-top) - 2 * var(--lc-pad) - 6px);min-height:0
+  }
+  body.lc-ui.lc-pre[data-ui=thronewars] main.lc-config #setup .room-content{flex:1 1 0;min-height:0;overflow-y:auto}
+}
+@media(max-width:920px){
+  body.lc-pre[data-ui=thronewars] main.lc-config #field{height:clamp(210px,32dvh,300px);position:relative;min-height:0}
+}
+
+#composition{display:none}
+@media(min-width:1101px) and (min-height:670px){
+ body.lc-ui.lc-pre[data-ui=thronewars] main.lc-config #field{
+   display:grid;grid-template-rows:minmax(0,1fr) auto;height:calc(100dvh - 2 * var(--lc-top) - 2 * var(--lc-pad) - 6px);background:#091728
+ }
+ body.lc-ui.lc-pre[data-ui=thronewars] main.lc-config #field #world{display:block;position:relative;min-height:0;grid-row:1}
+ body.lc-ui.lc-pre[data-ui=thronewars] #composition{display:block;grid-row:2;padding:12px 14px;min-height:96px;font:14px/1.5 "Segoe UI";color:#c6d6ee;background:#0d2038}
+ body.lc-ui.lc-pre[data-ui=thronewars] #seed{display:none}
+ #composition b{display:block;color:#ffde94;font-size:16px}
+ body.lc-ui.lc-pre[data-ui=thronewars] #tools{bottom:102px}
+}

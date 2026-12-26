@@ -11,8 +11,9 @@
       up:['Nach oben','KeyW'],left:['Nach links','KeyA'],down:['Nach unten','KeyS'],right:['Nach rechts','KeyD'],
       aimU:['Nach oben zielen','ArrowUp'],aimL:['Nach links zielen','ArrowLeft'],aimD:['Nach unten zielen','ArrowDown'],aimR:['Nach rechts zielen','ArrowRight'],
       fire:['Feuern','Mouse0','Space'],combo:['Wechseln / Rutschen','Mouse2','KeyE'],swap:['Waffe wechseln','KeyQ'],slide:['Rutschen','ShiftLeft'],
+      quiet:['Schleichen','KeyC'],bomb:['Knallbonbon werfen','KeyG'],slot0:['Pistole','Digit1'],slot1:['Waffe 2','Digit2'],slot2:['Waffe 3','Digit3'],
       lock:['Zielrichtung feststellen','KeyF'],reload:['Nachladen','KeyR'],ranks:['Rangliste','Tab']},
-    motocross:{gas:['Gas','KeyW','ArrowUp'],brake:['Bremse','KeyS','ArrowDown'],back:['Zurücklehnen','KeyA','ArrowLeft'],forward:['Vorlehnen','KeyD','ArrowRight'],ranks:['Rangliste','Tab']},
+    motocross:{gas:['Gas','KeyW','ArrowUp'],brake:['Bremse','KeyS','ArrowDown'],back:['Zurücklehnen','KeyA','ArrowLeft'],forward:['Vorlehnen','KeyD','ArrowRight'],nitro:['Nitro','Space'],ranks:['Rangliste','Tab']},
     jetpackjumble:{thrust:['Schub halten','Space','ArrowUp'],ranks:['Rangliste','Tab']},
     motocrossMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
     jetpackjumbleMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
@@ -35,17 +36,18 @@
     tauziehenMenu:{start:['Runde starten','KeyS']},
     tauziehenReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Neue Teams','KeyR'],back:['Zurück','KeyB'],skip:['Plätze überspringen','KeyF'],end:['Endstand','KeyE']},
     jumpprix:{left:directions.left,right:directions.right,jump:['Springen','Space','KeyW'],use:['Item einsetzen','KeyE','KeyJ'],ranks:['Rangliste','Tab']},
+    jumpprixWorld:{...directions,jump:['Springen / Bestätigen','Space','KeyZ'],use:['Rennen / Greifen','KeyE','ShiftLeft'],spin:['Drehsprung','KeyX'],run:['Rennen / Feuer','KeyJ'],start:['Start / Pause','Enter'],select:['Select / Reserve','ShiftRight'],l:['Kamera links','KeyQ'],r:['Kamera rechts','KeyR'],ranks:['Rangliste','Tab'],retreat:['Level verlassen','Backspace']},
     jumpprixMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
     jumpprixWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab']},
     jumpprixReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
     cableclash:{...directions,ranks:['Rangliste','KeyR']},
-    hoehenrausch:{jump:['Supersprung','Space'],action:['Aktion','KeyE'],left:directions.left,right:directions.right,ranks:['Rangliste','Tab']},
+    hoehenrausch:{jump:['Doppelsprung','Space'],action:['Aktion','KeyE'],left:directions.left,right:directions.right,ranks:['Rangliste','Tab']},
     hoehenrauschMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
     hoehenrauschWatch:{left:['Zurück','ArrowLeft','KeyA'],right:['Weiter','ArrowRight','KeyD'],ranks:['Rangliste','Tab']},
     hoehenrauschReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
     toyboxtnt:{...directions,bomb:['Bombe legen','Space'],use:['Extra einsetzen','KeyE'],ranks:['Rangliste','Tab']},
     thronewars:{...directions,home:['Eigene Burg','Space'],fit:['Kartenübersicht','KeyF'],zoomIn:['Vergrößern','BracketRight','NumpadAdd'],zoomOut:['Verkleinern','Slash','NumpadSubtract']},
-    castle:{KeyQ:['Erste Fähigkeit','KeyQ'],KeyW:['Zweite Fähigkeit','KeyW'],KeyF:['Dritte Fähigkeit','KeyF'],KeyR:['Ultimative Fähigkeit','KeyR'],
+    castle:{KeyQ:['Erste Fähigkeit','KeyQ'],KeyW:['Zweite Fähigkeit','KeyW'],KeyR:['Ultimative Fähigkeit','KeyR'],
       KeyU:['Gebäude oder Schloss ausbauen','KeyU'],KeyV:['Gebäude verkaufen','KeyV'],
       KeyB:['Bauplan','KeyB'],KeyE:['Heldenaufstieg','KeyE'],KeyA:['Angriff bewegen','KeyA'],KeyS:['Stopp','KeyS'],
       KeyH:['Position halten','KeyH'],KeyM:['Bewegen','KeyM'],KeyP:['Patrouille','KeyP'],
@@ -95,9 +97,10 @@
     kart95Menu:{...menuNavigation},
     triggerfriends:{...padDirections,aimL:['Nach links zielen','Pad36'],aimR:['Nach rechts zielen','Pad37'],aimU:['Nach oben zielen','Pad38'],aimD:['Nach unten zielen','Pad39'],
       fire:['Feuern','Pad7'],combo:['Wechseln / Rutschen','Pad5'],swap:['Waffe wechseln','Pad3'],slide:['Rutschen','Pad4'],
+      quiet:['Schleichen','Pad10'],bomb:['Knallbonbon werfen','Pad1'],
       lock:['Zielrichtung feststellen','Pad6'],reload:['Nachladen','Pad2'],ranks:['Rangliste','Pad8']},
     triggerfriendsMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3'],stats:['Statistik','Pad2']},
-    motocross:{gas:['Gas','Pad7','Pad0'],brake:['Bremse','Pad6','Pad2'],back:['Zurücklehnen','Pad14','Pad32'],forward:['Vorlehnen','Pad15','Pad33'],ranks:['Rangliste','Pad3']},
+    motocross:{gas:['Gas','Pad7','Pad0'],brake:['Bremse','Pad6','Pad2'],back:['Zurücklehnen','Pad14','Pad32'],forward:['Vorlehnen','Pad15','Pad33'],nitro:['Nitro','Pad1'],ranks:['Rangliste','Pad3']},
     jetpackjumble:{thrust:['Schub halten','Pad0','Pad7'],ranks:['Rangliste','Pad3']},
     motocrossMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     jetpackjumbleMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
@@ -120,12 +123,13 @@
     tauziehenMenu:menuNavigation,
     tauziehenReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Neue Teams','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     jumpprix:{left:padDirections.left,right:padDirections.right,jump:['Springen','Pad0'],use:['Item einsetzen','Pad2'],ranks:['Rangliste','Pad3']},
+    jumpprixWorld:{...padDirections,jump:['Springen','Pad0'],spin:['Drehsprung','Pad1'],use:['Rennen / Greifen','Pad2'],run:['Rennen / Feuer','Pad3'],start:['Start / Pause','Pad9'],select:['Select / Reserve','Pad8'],l:['Kamera links','Pad4'],r:['Kamera rechts','Pad5'],ranks:['Rangliste','Pad10'],retreat:['Level verlassen','Pad11']},
     jumpprixMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     jumpprixWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad3']},
     jumpprixReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     cableclash:{...padDirections,ranks:['Rangliste','Pad3']},
     cableclashMenu:menuNavigation,
-    hoehenrausch:{jump:['Supersprung','Pad0'],action:['Aktion','Pad2'],left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8']},
+    hoehenrausch:{jump:['Doppelsprung','Pad0'],action:['Aktion','Pad2'],left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8']},
     hoehenrauschMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     hoehenrauschWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad8']},
     hoehenrauschReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
@@ -279,7 +283,7 @@
     rohrkrepierer:{rohrkrepierer:'Spiel',rohrkrepiererMenu:'Menü & Siegerehrung',rohrkrepiererWatch:'Zuschauen'},
     rtminigolf:{rtminigolf:'Spiel',rtminigolfMenu:'Menü & Siegerehrung'},
     tauziehen:{tauziehen:'Spiel',tauziehenMenu:'Menü',tauziehenReport:'Siegerehrung'},
-    jumpprix:{jumpprix:'Rennen',jumpprixMenu:'Menü',jumpprixWatch:'Zuschauen',jumpprixReport:'Siegerehrung'},
+    jumpprix:{jumpprix:'Rennen',jumpprixWorld:'Gemeinsame Welt',jumpprixMenu:'Menü',jumpprixWatch:'Zuschauen',jumpprixReport:'Siegerehrung'},
     kart95:{kart95:'Rennen',kart95Menu:'Menü',kart95Watch:'Zuschauen'},
     cableclash:{cableclash:'Spiel',cableclashMenu:'Menü & Siegerehrung'},
     motocross:{motocross:'Rennen',motocrossMenu:'Menü',motocrossWatch:'Zuschauen',motocrossReport:'Siegerehrung'},
@@ -432,7 +436,8 @@
     notify()
   }
   const keyName=code=>glyphs[code]||names[code]||code.replace(/^Key|^Digit/,'').replace(/^Numpad/,'Num ')
-  const codes=(game,id)=>(bindings[game]?.[id]||[]).filter(Boolean)
+  const keyboardLayout=game=>games[game]?game:Object.keys(phaseNames[game]??{})[0]
+  const codes=(game,id)=>(bindings[keyboardLayout(game)]?.[id]||[]).filter(Boolean)
   const label=(game,id)=>codes(game,id).map(keyName).join(' / ')
   const padLabel=(game,id)=>(padBindings[game]?.[id]||[]).filter(Boolean).map(padName).join(' / ')
   function padLayout(game){
@@ -441,12 +446,12 @@
   }
   function action(game,code){
     if(!code)return null
-    for(const [id,pair] of Object.entries(bindings[game]||{}))if(pair.includes(code))return id
+    for(const [id,pair] of Object.entries(bindings[keyboardLayout(game)]||{}))if(pair.includes(code))return id
     return null
   }
   function hint(){
     if(padMode)return 'Feld wählen, dann Taste drücken, Stick bewegen oder aus der Liste wählen. LS und RS stehen für den linken und rechten Stick.'
-    return matchMedia('(pointer:coarse)').matches?'Zum Ändern eine Tastatur anschließen. Touch bleibt aktiv.':'Feld wählen und neue Taste drücken. Belegte Tasten tauschen die Plätze.'
+    return 'Feld wählen und neue Taste drücken. Belegte Tasten tauschen die Plätze.'
   }
   function cancel(){
     if(capture){
@@ -545,7 +550,7 @@
     selected=game
     padMode=pad&&!!phaseNames[game]
     phase=padMode?(padGames[preferred]?preferred:Object.keys(phaseNames[game])[0])
-      :(games[preferred]?preferred:game)
+      :(games[preferred]?preferred:keyboardLayout(game))
     render()
     rows.scrollTop=0
   }
@@ -628,11 +633,13 @@
   el('keyDone').onclick=()=>dialog.close()
   dialog.addEventListener('close',cancel)
   profile('')
-  window.LANcadeKeys={profile,action,label,codes,padLayout,padLabel,open(game){
+  window.LANcadeKeys={profile,action,label,codes,padLayout,padLabel,open(game,command){
     if(dialog.open)return
     select(game||selected)
     dialog.showModal()
-    tabs.find(tab=>tab.dataset.bind===selected).focus({preventScroll:true})
+    const target=command&&rows.querySelector('[data-action="'+CSS.escape(command)+'"] button')
+    if(target)target.focus()
+    else tabs.find(tab=>tab.dataset.bind===selected).focus({preventScroll:true})
     notify()
   }}
 })()

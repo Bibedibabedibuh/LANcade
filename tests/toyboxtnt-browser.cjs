@@ -21,6 +21,20 @@ const ready=new Promise((resolve,reject)=>{
 })
 const frame=p=>p.frameLocator('iframe')
 const snap=(p,name)=>p.screenshot({path:path.join(shots,name+'.png')})
+async function checkPanels(h,g,n){
+  await h.locator('#itemPanel').waitFor()
+  await h.locator('#scoreRows .scoreRow').nth(n-1).waitFor()
+  assert.equal(await h.locator('#itemRows canvas').count(),26)
+  assert.deepEqual(await h.locator('#itemRows .vices span').allTextContents(),['100','200','300','400','500','600'])
+  assert.equal(await h.locator('#itemRows .vices b').textContent(),'Lasterpunkte')
+  assert.equal(await h.locator('#scoreRows .scoreRow').count(),n)
+  assert.equal(await h.locator('#scoreRows .mine').count(),1)
+  assert.equal(await g.locator('.sidePanel:visible').count(),0)
+  for(const id of ['#itemRows','#scoreRows']){
+    const sizes=await h.locator(id).evaluate(el=>[el.clientWidth,el.scrollWidth,el.clientHeight,el.scrollHeight])
+    assert(sizes[0]>=sizes[1]&&sizes[2]+1>=sizes[3],id+' overflow '+sizes)
+  }
+}
 const wait=async(test,limit=12000)=>{
   const until=Date.now()+limit
   while(!test()){
@@ -40,7 +54,7 @@ async function page(url,name){
     })
   })
   await p.goto(url)
-  if(name){await p.fill('#nick',name);await p.tap('#saveName');await p.locator('#who').waitFor({state:'hidden'})}
+  if(name){await p.fill('#nick',name);await p.click('#saveName');await p.locator('#who').waitFor({state:'hidden'})}
   return p
 }
 async function joinGuest(local,index){
@@ -96,6 +110,7 @@ async function test(){
     await h.locator('#mode').selectOption({index:['classic','revenge','team','hot'].indexOf(mode)})
     await wait(()=>state.mode===mode)
     await snap(host,'Lobby-'+mode)
+    await host.setViewportSize({width:1920,height:1080})
     await readyAll.socketPlayers(host,'toyboxtnt',others)
     await readyAll(browser)
     await h.locator('#start').click()
@@ -104,17 +119,20 @@ async function test(){
     await h.locator('#board').click()
     await host.keyboard.press('Space')
     if(mode==='hot'){
+      assert.equal(await h.locator('#itemPanel').isVisible(),false)
+      assert.equal(await h.locator('#scoreRows .scoreRow').count(),4)
       await wait(()=>state.t>=40)
       assert(!state.bombs.length&&state.players.filter(p=>p.carrying).length===1)
       await snap(host,'Hot-Potato')
       await wait(()=>state.players.filter(p=>p.alive).length===3)
       assert.equal(state.players.filter(p=>p.carrying).length,1)
     }else{
-      await g.locator('#bomb').tap()
+      await g.locator('#board').press('Space')
       await wait(()=>state.bombs.length===2)
       await snap(host,'Fuses-'+mode)
       await h.locator('#showdown').waitFor()
       await snap(host,'Showdown-'+mode)
+      assert.equal(await h.locator('#scoreRows .out').count(),2)
       if(mode==='revenge'){
         await h.locator('#ghostStatus').waitFor()
         await wait(()=>state.t>=state.players[0].ghost.ready)
@@ -199,7 +217,7 @@ async function test(){
     await card.scrollIntoViewIfNeeded()
     await card.screenshot({path:path.join(shots,'Spielkarte.png')})
     await host.click(enter)
-    await h.locator('#help').waitFor()
+    await h.locator('#mode').waitFor()
     assert.equal(await h.locator('#sound').getAttribute('aria-pressed'),'false')
     assert.equal(await h.locator('#gore').getAttribute('aria-pressed'),'true')
     assert.equal(await host.evaluate(()=>localStorage.getItem('toyboxtnt.sound')),'false')
@@ -215,9 +233,10 @@ async function test(){
     const others=await Promise.all(Array.from({length:10},(_,i)=>joinGuest(local,i+1)))
     await wait(()=>state.players.length===12)
     const watcher=await page(local,'Gast')
-    await watcher.tap(enter)
+    await watcher.click(enter)
     await frame(watcher).locator('#wait').filter({hasText:'Du schaust zu'}).waitFor({state:'attached'})
     await host.bringToFront()
+    await h.getByRole('button',{name:'Regeln',exact:true}).click()
     await h.locator('#guide').click()
     assert.equal(await h.locator('#tiles canvas').count(),26)
     assert.match(await h.locator('#tiles').innerText(),/Kickender Schuh/i)
@@ -231,6 +250,7 @@ async function test(){
     await host.click('[data-action="bomb"] [data-slot="0"]')
     await host.keyboard.press('KeyJ')
     await host.click('#keyDone')
+    await host.setViewportSize({width:2560,height:1300})
     const source=await (await host.locator('iframe').elementHandle()).contentFrame()
     await source.evaluate(()=>{
       window.padInput=[]
@@ -241,6 +261,12 @@ async function test(){
     await h.locator('#start').click()
     await h.locator('#clock').filter({hasText:'02:10'}).waitFor()
     await snap(host,'Holz-Countdown')
+    await checkPanels(h,g,12)
+    await h.locator('#allItems').click()
+    assert.deepEqual(await h.locator('#tiles>div').filter({hasText:'Lasterpunkte'}).locator('b').allTextContents(),
+      ['Sargnagel','Hopfenkoma','Friedhofsgras','Leberkiller','Sargkonfetti','Letzter Pieks'])
+    await h.locator('#catalog').screenshot({path:path.join(shots,'Lasterpunkte.png')})
+    await h.locator('#catalog button').click()
     await h.locator('#list').click()
     await snap(host,'Holz-Rangliste')
     await h.locator('#list').click()
@@ -252,9 +278,11 @@ async function test(){
     await wait(()=>state.phase==='play'&&state.t>=0)
     assert.equal(state.players.filter(p=>p.level!=null).length,0)
     await snap(host,'Dichte')
+    const chat=await host.locator('#chatToggle').boundingBox(),scores=await h.locator('#scorePanel').boundingBox()
+    if(chat)assert(scores.x+scores.width<chat.x)
     await host.keyboard.press('j')
     await wait(()=>state.bombs.length===1)
-    await g.locator('#bomb').tap()
+    await g.locator('#board').press('Space')
     for(const ws of others)ws.cmd({type:'input',seq:1,tick:state.t,round:1,seed:state.seed,dir:-1,bomb:true})
     await wait(()=>others.every(ws=>ws.state.state.bombs.length===12))
     assert.equal(new Set(others.map(ws=>ws.welcome.id)).size,10)
@@ -293,6 +321,7 @@ async function test(){
     await host.click(enter);await h.locator('#fill').click()
     await wait(()=>state?.players.length===12)
     await snap(host,'Werkbank')
+    await h.getByRole('button',{name:'Regeln',exact:true}).click()
     await h.locator('#guide').click()
     await snap(host,'Extras')
     await h.locator('#catalog button').click()
@@ -340,15 +369,17 @@ async function test(){
     await host.click('#publishPlan')
     await host.locator('#series .gameName').filter({hasText:'Toybox TNT'}).first().waitFor()
     assert.equal(await host.locator('[data-priority="0"] .miniCover').getAttribute('src'),'/toyboxtntArt.webp')
-    await host.click('[data-priority="0"]');await guest.tap('[data-priority="0"]')
+    await host.click('[data-priority="0"]');await guest.click('[data-priority="0"]')
     await host.click('#seriesStart')
     await h.locator('#players .line').nth(1).waitFor({state:'attached'})
     await g.locator('#players .line').nth(1).waitFor({state:'attached'})
     await snap(host,'Duell-Werkbank')
+    await host.setViewportSize({width:2560,height:1300})
     await readyAll(browser)
     await h.locator('#start').click()
-    await g.locator('#bomb').waitFor()
+    await g.locator('#board').waitFor()
     await h.locator('#clock').filter({hasText:'01:40'}).waitFor()
+    await checkPanels(h,g,2)
     assert.equal(await h.locator('#nickname').textContent(),state.players.find(p=>p.id===state.hostId).name)
     assert.equal(await g.locator('#nickname').textContent(),'Mira')
     const field=h.locator('#frame')
@@ -361,10 +392,15 @@ async function test(){
       await wait(()=>state.round===i&&state.t>=0&&state.phase==='play')
       if(i===3){
         await h.locator('#options').click()
-        await h.locator('#fx').click()
+        assert.equal(await h.locator('#fx').count(),0)
+        await host.emulateMedia({reducedMotion:'reduce'})
         await h.locator('#preferences form button').click()
       }
-      if(i===2)await g.locator('#bomb').tap()
+      if(i===2){
+        assert.deepEqual(await h.locator('#scoreRows strong').allTextContents(),['1','2'])
+        await snap(host,'Extras-und-Rangliste')
+        await g.locator('#board').press('Space')
+      }
       else await host.keyboard.press('Space')
       await wait(()=>state.bombs.length===1)
       if(i===1){
@@ -372,8 +408,16 @@ async function test(){
         await guest.reload();await g.locator('#board').waitFor()
       }
       await wait(()=>state.phase==='pause')
-      if(i===1)await snap(host,'Explosion')
-      if(i===2){await host.waitForTimeout(420);await snap(host,'Duell-Treffer')}
+      if(i===1){
+        await h.locator('#scoreRows .scoreRow').first().filter({hasText:'Mira'}).waitFor()
+        assert.deepEqual(await h.locator('#scoreRows strong').allTextContents(),['1','2'])
+        await snap(host,'Explosion')
+      }
+      if(i===2){
+        await host.waitForTimeout(420)
+        assert.deepEqual(await h.locator('#scoreRows strong').allTextContents(),['1','1'])
+        await snap(host,'Duell-Treffer')
+      }
       if(i===3){await host.waitForTimeout(880);await snap(host,'Duell-Spuren')}
       await host.waitForTimeout(150)
       assert.equal(await field.evaluate(el=>el.shakes),1,'Only the first hit should shake the host view, round '+i)
@@ -392,7 +436,7 @@ async function test(){
     await host.click('#seriesStart')
     await h.locator('#riders li').nth(1).waitFor({state:'attached'})
     await h.locator('#riders li').nth(1).waitFor()
-    console.log('PASS host, guest, touch, reconnect, three rounds, session, priorities, next game',scores)
+    console.log('PASS host, guest, mouse, reconnect, three rounds, session, priorities, next game',scores)
   }
   assert.deepEqual(errors,[])
 }

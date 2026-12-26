@@ -128,7 +128,18 @@ async function run(){
   await controls(host)
   await controls(guest)
   await snap(host,'desktop')
-  await snap(guest,'phone')
+  await snap(guest,'narrow')
+  // A touch-enabled PC must ignore both touch commands and emulated clicks.
+  const initialSound=await g.getAttribute('#brawlSound','aria-pressed')
+  guest.sent.length=0
+  await g.tap(control('left'))
+  await g.tap(control('punch'))
+  await g.tap('#brawlSound')
+  await g.tap('#chatToggle')
+  await g.waitForTimeout(200)
+  assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),initialSound)
+  assert.equal(await g.getAttribute('#chatToggle','aria-expanded'),'false')
+  assert(!guest.sent.some(m=>m.type==='brawl'&&(m.attack||m.jump||m.dir)),'touch command leaked into brawl')
 
   // Typing in the profile or keyboard editor must not cause a fight.
   await h.click('#people .person.self')
@@ -163,15 +174,15 @@ async function run(){
   } finally {await h.keyboard.up(direction)}
   await until(()=>!guest.player(host).walk,'movement release')
   const oldX=host.player(host).x
-  await observe(host,guest,'push',()=>g.tap(control('push')),host)
+  await observe(host,guest,'push',()=>g.click(control('push')),host)
   const readyAfterPush=Date.now()+720
   await until(()=>Math.abs(host.player(host).x-oldX)>5,'push knockback')
-  await observe(host,guest,'jump',()=>g.tap(control('jump')))
+  await observe(host,guest,'jump',()=>g.click(control('jump')))
   await until(()=>!host.player(guest).y&&!host.player(host).hit,'landing after push')
   await sleep(Math.max(0,readyAfterPush-Date.now()))
   await Promise.all([
     observe(guest,host,'fart',()=>h.click(control('fart'))),
-    observe(host,guest,'burp',()=>g.tap(control('burp')))
+    observe(host,guest,'burp',()=>g.click(control('burp')))
   ])
   const nextEmote=Date.now()+2100
   await snap(guest,'emotes')
@@ -188,7 +199,7 @@ async function run(){
   }
   const audio=await g.getAttribute('#brawlSound','aria-pressed')
   assert(['true','false'].includes(audio))
-  await g.tap('#brawlSound')
+  await g.click('#brawlSound')
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),String(audio==='false'))
   assert(await g.isDisabled('#lobbyMusic'))
   await g.waitForFunction(()=>window.jazzVolume?.value<.01)
@@ -197,10 +208,10 @@ async function run(){
     BrawlAudio.play('throw')
     return count===window.sounds.length
   }))
-  await g.tap('#brawlSound')
+  await g.click('#brawlSound')
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),audio)
   await g.waitForFunction(()=>window.jazzVolume?.value>.5)
-  await g.tap('#lobbyMusic')
+  await g.click('#lobbyMusic')
   await g.waitForFunction(()=>window.jazzVolume.value<.01)
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),'true')
   for(const [width,height] of [[320,600],[844,390],[390,844]]){
@@ -227,7 +238,7 @@ async function run(){
   await g.reload()
   await g.waitForSelector('#people .person.self')
   assert.equal(await g.getAttribute('#lobbyMusic','aria-pressed'),'false')
-  await observe(host,guest,'fart',()=>g.tap(control('fart')))
+  await observe(host,guest,'fart',()=>g.click(control('fart')))
   for(let i=0;i<25;i++)await h.keyboard.down('f')
   await h.keyboard.up('f')
   for(let i=0;i<18;i++)await h.keyboard.press('f')
@@ -245,14 +256,14 @@ async function run(){
   for(let n=1;n<=6;n++){
     if(n===1)await h.keyboard.press('g')
     else if(n%2)await h.click(control('beer'))
-    else await g.tap(control('beer'))
+    else await g.click(control('beer'))
     for(const page of [h,g])await page.waitForSelector('#people[data-beers="'+n+'"]')
   }
   assert(await h.isDisabled(control('jump')))
   assert.equal(await g.textContent('#beerCount'),'6/6')
   assert.equal(await h.textContent(control('beer')+' span'),'Pizza für alle')
   assert(await h.isVisible(control('beer')+' .pizzaSlice'))
-  await g.tap('#language')
+  await g.click('#language')
   await g.waitForFunction(()=>document.querySelector('[data-brawl=beer] span').textContent==='Pizza for everyone')
   await controls(guest)
   const crawlKey=host.player(host).x>560?'ArrowLeft':'ArrowRight'
@@ -262,7 +273,7 @@ async function run(){
   await h.keyboard.up(crawlKey)
   assert.equal(host.player(host).y,0)
   await h.locator('#brawlStage').screenshot({path:path.join(out,'brawl-crawl.png')})
-  await g.tap(control('beer'))
+  await g.click(control('beer'))
   for(const page of [h,g])await page.waitForSelector('#people[data-beers="0"]')
   assert(guest.sent.some(m=>m.attack==='pizza'))
   assert.equal(await h.textContent('#brawlNotice'),'Pizza für alle! Wieder fit!')
@@ -275,7 +286,7 @@ async function run(){
   assert(await h.isEnabled(control('jump')))
   assert(await g.isEnabled(control('jump')))
   assert.deepEqual(errors,[])
-  console.log('PASS lobby brawl: desktop, phone, pickup and throw, shared hits, walking, jump, emotes, mute, remap, modal isolation, room round-trip, reload')
+  console.log('PASS lobby brawl: desktop, narrow window, touch blocked, pickup and throw, shared hits, walking, jump, emotes, mute, remap, modal isolation, room round-trip, reload')
 }
 
 run().catch(async error=>{
@@ -284,4 +295,3 @@ run().catch(async error=>{
   if(guest)await snap(guest,'error-guest').catch(()=>{})
   process.exitCode=1
 }).finally(async()=>{if(browser)await browser.close();server.kill()})
-

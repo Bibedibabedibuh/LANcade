@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createRound,advance,interval,step,input} from '../app/games/cableclash/simulation.mjs'
-import {refill,respawns} from '../app/games/cableclash/board.mjs'
+import {refill,respawns,direct} from '../app/games/cableclash/board.mjs'
+import {forecast,plan} from '../app/games/cableclash/bots.mjs'
+import {drawGates} from '../app/public/cableclash/renderer.js'
 import {attract,take,titles,updateEvent} from '../app/games/cableclash/events.mjs'
 import {arenas,happenings,mate,move} from '../app/public/cableclash/arena.js'
 
@@ -10,11 +12,12 @@ function game(options={},n=2){
   return createRound(Array.from({length:n},(_,id)=>({id})),options,()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296))
 }
 test('Alle Arenen für 2–12 Spieler mit sicheren Startbahnen und paarweisen Tunneln',()=>{
-  for(const arena of Object.keys(arenas))for(let n=2;n<=12;n++){
-    const s=game({arena},n)
-    assert.equal(s.portals.length,arena==='wormhole'?6:0)
+  assert.deepEqual(Object.keys(arenas),['classic','infinity','serverroom','maze'])
+  for(const arena of Object.keys(arenas))for(let n=2;n<=12;n++)for(const tunnels of [false,true]){
+    const s=game({arena,tunnels},n)
+    assert.equal(s.portals.length,tunnels?6:0)
     assert.equal(s.options.wrap,arena==='infinity')
-    assert.equal(!!s.blocks.length,['serverroom','crossconnect','maze'].includes(arena))
+    assert.equal(!!s.blocks.length,['serverroom','maze'].includes(arena))
     for(const c of s.portals)assert.equal(mate(s.portals,mate(s.portals,c)),c)
     for(const p of s.players){
       let head=p.body[0]
@@ -26,9 +29,84 @@ test('Alle Arenen für 2–12 Spieler mit sicheren Startbahnen und paarweisen Tu
   }
   assert.equal(game({arena:'maze',obstacles:false}).blocks.length,0)
   assert.equal(game({arena:'wormhole',tunnels:false}).portals.length,0)
+  assert.equal(game({arena:'wormhole'}).portals.length,6)
+  assert.equal(game({arena:'wormholes'}).options.arena,'classic')
+  assert.equal(game({arena:'crossconnect'}).options.arena,'serverroom')
+  assert.equal(game({arena:'crossconnect',obstacles:false}).blocks.length,0)
+})
+test('Nur markierte Kacheln führen genau gegenüber hinaus, in beiden Richtungen',()=>{
+  for(const arena of Object.keys(arenas))for(let n=2;n<=12;n++){
+    const s=game({arena,wrap:true,tunnels:true},n)
+    const marks=[]
+    const ctx=new Proxy({translate:(x,y)=>marks.push([x/44,y/44])},{get:(obj,key)=>obj[key]??(()=>{})})
+    drawGates(ctx,s)
+    const {w,h}=s
+    for(const vertical of [false,true]){
+      const length=vertical?w:h,d=vertical?3:2
+      let previous=false,count=0
+      for(let i=0;i<length;i++){
+        const a=vertical?i:i*w,b=a+(vertical?w*(h-1):w-1)
+        const marked=marks.some(([x,y])=>vertical?x===i+.5&&y===0:y===i+.5&&x===0)
+        assert.equal(marks.some(([x,y])=>vertical?x===i+.5&&y===h:y===i+.5&&x===w),marked)
+        assert.equal(move(s,a,d),marked?b:-1)
+        assert.equal(move(s,b,d^2),marked?a:-1)
+        assert.equal(direct(s,a,b)===1,marked)
+        if(marked){
+          assert.ok(!previous&&i>0&&i<length-1)
+          assert.ok(move(s,b,d)>=0&&move(s,a,d^2)>=0)
+          count++
+        }
+        previous=marked
+      }
+      assert.ok(arena==='infinity'?count>=4:count===2)
+    }
+  }
+})
+test('The Maze bleibt verbunden und Bots vermeiden Sackgassen und nutzen Randtore',()=>{
+  for(let n=2;n<=12;n++)for(const tunnels of [false,true])for(const wrap of [false,true]){
+    const s=game({arena:'maze',wrap,tunnels},n)
+    const seen=new Set([0])
+    let branches=0,ends=0
+    for(const c of seen){
+      let exits=0
+      for(let d=0;d<4;d++){
+        const next=move(s,c,d)
+        if(next>=0){seen.add(next);exits++}
+      }
+      if(exits===1)ends++
+      if(exits===3&&Math.abs(c%s.w-s.w/2)<7)branches++
+    }
+    assert.equal(seen.size,s.w*s.h-s.blocks.length)
+    assert.ok(ends>=4&&branches>=10)
+    for(const c of s.food.keys())assert.ok(!s.deadEnds.has(c))
+    for(const p of s.players)assert.ok(p.body.every(c=>seen.has(c)&&!s.deadEnds.has(c)))
+  }
+  for(const botLevel of [0,1,2]){
+    const s=game({arena:'infinity'}),[p]=s.players
+    const c=s.gates.rows[0]*s.w
+    Object.assign(p,{botLevel,body:[c,c+1,c+2,c+3],dir:2})
+    s.food.clear()
+    s.food.set(c+s.w-1,{value:3})
+    plan(s,p,forecast(s))
+    assert.equal(p.queue[0]??p.dir,2)
+    const m=game({arena:'maze'}),[q]=m.players
+    const junction=[...m.deadEnds].flatMap(b=>[0,1,2,3].map(d=>({b,d,c:move(m,b,d)})))
+      .find(({c,d})=>c>=0&&!m.deadEnds.has(c)&&move(m,c,d)>=0)
+    const {b,d,c:head}=junction
+    Object.assign(q,{botLevel,body:[head,move(m,head,d)],dir:d^2})
+    m.food.clear()
+    m.food.set(b,{value:10})
+    plan(m,q,forecast(m))
+    assert.ok(!m.deadEnds.has(move(m,head,q.queue[0]??q.dir)))
+  }
 })
 test('Lag betrifft nur den Sammler, Overclock alle anderen für genau fünf Sekunden',()=>{
   const s=game({wrap:true,events:false},4),[a,...others]=s.players
+  for(const [i,p] of s.players.entries()){
+    const head=s.gates.rows[i%2]*s.w+5+Math.floor(i/2)*12
+    p.body=[head,head-1,head-2,head-3]
+    p.dir=0
+  }
   s.food.clear()
   s.quota=0
   s.food.set(move(s,a.body[0],a.dir),{power:'clock',value:0})

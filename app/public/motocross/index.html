@@ -24,14 +24,28 @@
         <div id="waiting" role="status"></div>
       </div>
       <div class="lc-group">
-        <h2 class="lc-heading">Alpenpass</h2>
+        <div id="raceOptions">
+          <label for="raceMode" class="lc-heading">Rennmodus</label>
+          <select id="raceMode">
+            <option value="classic">Classic Race</option>
+            <option value="freestyle">Freestyle</option>
+            <option value="elimination">Elimination</option>
+            <option value="sudden">Sudden Death</option>
+          </select>
+          <p id="objective"></p>
+          <label for="trackDesign" class="lc-heading">Streckendesign</label>
+          <select id="trackDesign"></select>
+          <canvas id="landscape" width="720" height="192" aria-hidden="true"></canvas>
+        </div>
         <ol>
-          <li>Gib Gas. Spring über Baumstämme und Felsen.</li>
-          <li>Lehn dich in der Luft vor oder zurück. Lande auf den Rädern.</li>
-          <li>Jeder Salto bringt 100 Punkte und spart eine Sekunde. Die kürzeste Gesamtzeit gewinnt.</li>
+          <li>Landest du nach dem Drehen gerade, bekommst du 1,5 Sekunden Turbo. Lass vor dem Aufsetzen los.</li>
+          <li>Salto 100 ★ · Doppel 250 ★ · Richtungswechsel 300 ★ · Dreifach 450 ★ · Wheelie 25 ★ pro Sekunde.</li>
+          <li>Perfekt +50 ★, haarscharf +75 ★. Fünf Tricksprünge in Folge verdoppeln die Sprungpunkte.</li>
+          <li>Tricks, knappe Hindernisse und Windschatten laden Nitro. Ein Schub kostet 30 und trägt dich weiter.</li>
+          <li>Pass auf brüchigen Boden auf. Gegen rollende Hindernisse helfen Wheelies oder Nitro.</li>
+          <li>Jeder eindeutige Titel bringt 50 Bonuspunkte. Bei Freestyle zählen sie für die Platzierung.</li>
         </ol>
         <button id="bindings"><span id="controls"></span><small>Tasten ändern</small></button>
-        <div id="invite" hidden><img id="qr" alt="QR-Code"><div><b>Mitspielen?</b><br>Mit dem Handy scannen</div></div>
       </div>
       <button class="lc-start" id="start" disabled>Runde starten</button>
     </section>
@@ -40,12 +54,18 @@
     <canvas id="race" aria-label="Mini Motocross"></canvas>
     <div id="hud">
       <button id="liveRanks" aria-controls="board" aria-expanded="false"><span>Platz</span><strong id="position"></strong></button>
-      <div><span>Fahrzeit</span><strong id="time"></strong></div>
+      <div><span id="clockLabel">Fahrzeit</span><strong id="time"></strong></div>
       <div><span>Trickpunkte</span><strong id="points"></strong></div>
-      <div><span>Gesamtzeit</span><strong id="total"></strong></div>
+      <div><span>Combo</span><strong id="total"></strong></div>
       <div id="speed"><strong></strong><span>km/h</span></div>
       <div id="progress"><div id="distance"></div><div id="dots"></div></div>
     </div>
+    <div id="telemetry">
+      <div><b>NITRO</b><strong id="fuel"></strong><kbd id="boostKey"></kbd></div>
+      <div id="tank"><i></i></div>
+      <small id="charging"></small>
+    </div>
+    <div id="courseInfo"><b id="format"></b><span id="warning"></span></div>
     <div id="remaining" hidden></div>
     <aside id="board" hidden>
       <div class="line"><b>Rangliste</b><button id="close" aria-label="Schließen">×</button></div>
@@ -53,12 +73,6 @@
     </aside>
     <div id="signal" role="status" hidden></div>
     <div id="watch" hidden><button id="prev" aria-label="Zurück">◀</button><b id="focus"></b><button id="next" aria-label="Weiter">▶</button></div>
-    <div id="touch">
-      <button data-drive="back"><i>↶</i>Zurücklehnen</button>
-      <button data-drive="forward"><i>↷</i>Vorlehnen</button>
-      <button data-drive="brake"><i>▼</i>Bremse</button>
-      <button data-drive="gas"><i>▲</i>Gas</button>
-    </div>
   </main>
   <div id="notice" role="alert" hidden></div>
 </body>

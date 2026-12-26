@@ -1,0 +1,183 @@
+#missionOptions{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:12px 0}
+#missionOptions label{font-weight:700}
+#ghostHelp{grid-column:1/-1;color:var(--lc-muted);line-height:1.45}
+.cooperative #stage>#world,.cooperative #settings{display:none}
+@font-face{font-family:JumpPixel;src:url(./pixel.ttf) format("truetype");font-display:swap}
+#adventure{--bar:64px;--gold:#ffdf42;--ink:#080810;--rim:#52678a;
+  --paper:#decead;--shade:#7b6b4a;--mint:#83f5c5;--pixel:JumpPixel,monospace;
+  --unit:clamp(2px,calc((100dvh - var(--bar))/224),6px);
+  --ratio:calc(8/7);--frame:0px;
+  --game-height:min(100dvh - var(--bar),100vw / var(--ratio));
+  --game-width:calc(var(--game-height)*var(--ratio));
+  --shadow:calc(var(--unit)*6) calc(var(--unit)*6) var(--shade),calc(var(--unit)*7) calc(var(--unit)*7) #a59473,calc(var(--unit)*8) calc(var(--unit)*8) #bdad8c;
+  position:absolute;inset:0;display:grid;grid-template-rows:var(--bar) minmax(0,1fr);
+  padding-top:calc((100dvh - var(--bar) - var(--game-height))/2);
+  background:var(--paper) url(./map-paper.svg) center top / calc(var(--unit)*96) calc(var(--unit)*80);
+  color:#fbfcff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#adventure header{display:flex;align-items:center;justify-content:center;gap:clamp(8px,1.4vw,22px);
+  width:min(100%,calc(var(--game-width) + 2*var(--frame)));justify-self:center;z-index:1;
+  padding:4px 12px;background:#000;border:3px solid #000;box-shadow:inset 0 0 0 2px #fff;font-variant-numeric:tabular-nums}
+#adventure :is(header,.wing) :is(button,b,strong,small,h2,h3,em,#objective),#adventure .wing{
+  font-family:var(--pixel);font-weight:400;font-synthesis:none}
+#adventure button{font-weight:850;line-height:1;cursor:pointer;background:#213353;
+  color:#fff;border:1px solid var(--rim);border-bottom-width:3px;touch-action:none;min-width:0}
+#objective{flex:1;min-width:0;display:grid;gap:6px}
+#objective>div{display:flex;align-items:center;gap:14px;font-size:clamp(16px,1.35vw,22px)}
+#objective strong{flex:1;line-height:1.1}
+#objective small,#objective b{color:var(--mint);line-height:1.15;white-space:nowrap}
+#objective progress{display:block;width:100%;height:6px;border:0;border-radius:0;background:#41415a;overflow:hidden;mask:repeating-linear-gradient(90deg,black 0 12px,transparent 12px 14px)}
+#objective progress::-webkit-progress-bar{background:#41415a}
+#objective progress::-webkit-progress-value{background:var(--gold)}
+#objective progress::-moz-progress-bar{background:var(--gold)}
+#adventure #points,#adventure #worldSound{display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:0 8px;height:40px;font-size:24px;color:#fff;background:#000;border:0;border-radius:0;box-shadow:none}
+#adventure #points::before,.wing .cap::before{
+  content:"";display:inline-block;width:32px;height:32px;background:url(./objects.png) 0 -278px;image-rendering:pixelated;flex:none}
+#adventure #worldSound{width:38px;background:#189cf7;border:3px solid #1052b5;box-shadow:inset 3px 3px #8cefff,inset -3px -3px #005ac6;color:#000;font-size:22px}
+#adventure #worldSound[aria-pressed=false]{text-decoration:line-through;background:#adadad;border-color:#525252;box-shadow:inset 3px 3px #fff,inset -3px -3px #737373}
+#adventure header button:is(:hover,:focus-visible){outline:2px solid var(--gold);outline-offset:1px}
+#screen{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;min-height:0}
+#adventure:has(#picture.wide){--ratio:calc(400/224)}
+
+#adventure #wide{height:40px;padding:0 10px;color:#c4daff;font-size:14px;white-space:nowrap;min-width:7em}
+#adventure #wide[aria-pressed=true]{color:#a6f1db;border-color:#76dfc4;background:#194346}
+.wing{display:none;grid-template-rows:17.41% 75% 1fr;height:100%;width:min(84%,calc(100% - var(--unit)*16),430px);min-width:0;
+  font-size:clamp(16px,1.05vw,20px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;container-type:inline-size}
+#leftWing{grid-area:1/1}
+#rightWing{grid-area:1/3}
+.wing .cap{display:flex;align-items:center;gap:.45em;align-self:end;justify-self:start;margin:0 0 .25em;
+  color:#000;background:var(--paper);font-size:clamp(18px,6.6cqw,28px);line-height:1.1;text-transform:uppercase;letter-spacing:.04em}
+#leftWing .cap::before{background:url(./items.png) no-repeat -16px -32px / 1024px 256px}
+.wing>.rail{grid-row:2;min-height:0;overflow:auto;overscroll-behavior:contain;
+  padding:clamp(10px,5cqw,21px);background:#000;border:var(--unit) solid #000;
+  box-shadow:inset 0 0 0 2px #fff,var(--shadow);scrollbar-width:thin;scrollbar-color:#decead #000}
+#leftWing>#board>h2{display:none}
+@container (width < 240px){
+  .wing .cap{font-size:16px;gap:4px;letter-spacing:0}
+  .wing .cap::before{transform:scale(.75)}
+  .wing>.rail{font-size:15px}
+}
+#screen:has(.wide) .rail{font-size:14px;padding:8px;width:min(94%,310px)}
+#screen:has(.wide) #board button{gap:4px}
+#screen:has(.wide) #brief{padding-right:28px}
+@media(min-width:1050px) and (hover:hover) and (min-height:510px){
+  #screen{container-type:inline-size}
+  @container (width > calc(114.29dvh + 380px)){
+    #screen:not(:has(.wide)) .wing{display:grid}
+  }
+  @container (width > calc(178.58dvh + 298px)){
+    #screen:has(.wide) .wing{display:grid}
+  }
+}
+.rail h2,.rail h3{margin:0 0 .7em;font-size:1.32em;line-height:1.12}
+.rail h3{margin:1.8em 0 .8em;font-size:1em}
+#board button{display:grid;grid-template-columns:1.2em 32px minmax(0,1fr) auto;align-items:center;width:100%;gap:3px 6px;background:none;border:0;border-bottom:1px solid #ffffff23;border-radius:0;text-align:left;padding:.6em .2em;font-size:.95em}
+#board button:disabled{opacity:1;cursor:default}
+#board :is(button.mine,button:enabled:hover){background:#192852;color:var(--mint)}
+#board :is(small,.head){grid-row:span 2;text-align:center}
+#board .location{grid-column:2/-1;grid-row:3;color:#b1e6ff;font-size:.86em;line-height:1.2}
+#board strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#board em{grid-column:4;grid-row:2;font:normal .85em/1.2 var(--pixel);color:#c1d3ed}
+#board progress{grid-column:3;grid-row:2;width:100%;accent-color:#73e7c7;height:6px}
+.rail b{color:var(--gold);text-align:right}
+#brief small{display:block;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.6em;color:var(--mint)}
+#brief p,#brief>div{color:#fff;line-height:1.35;margin:0 0 1.25em}
+#brief section p{border-top:1px solid #ffffff25;padding-top:.8em;margin:0 0 .9em;font-size:.93em}
+#brief b{display:block;text-align:left}
+#brief>div>b{margin:.65em 0 .25em}
+#brief>div>span{display:block;font-size:.92em}
+#brief>section:has([data-bonus]){max-height:10em;overflow:auto;scrollbar-width:thin;scrollbar-color:#decead #000}
+#brief button[data-bonus]{display:flex;align-items:center;justify-content:space-between;gap:.45em;width:100%;padding:.68em .35em;border:0;border-top:1px solid #ffffff25;border-radius:0;background:transparent;color:#d4e4ff;font:inherit;font-size:.93em;text-align:left;box-shadow:none}
+#brief button[data-bonus]:enabled::after{content:'▶';color:var(--gold);font-size:.76em}
+#brief button[data-bonus]:enabled:is(:hover,:focus-visible){background:#263c59;color:white}
+#brief button[data-bonus]:disabled{opacity:1;cursor:default}
+#picture{grid-area:1/2;align-self:start;position:relative;width:var(--game-width);height:var(--game-height);
+  background:var(--paper)}
+#adventure.inLevel{--frame:var(--unit)}
+#adventure.inLevel #picture{box-shadow:0 0 0 var(--frame) #000,var(--shadow)}
+#picture canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+#snes{image-rendering:pixelated}
+#scene{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;z-index:4}
+.cooperative #scene{display:block}
+/* Keep the real controls in the layout for scrolling, keyboard and clicks. */
+#adventure:has(~ #scene[data-retro-source]){opacity:0}
+#boot,#earned{position:absolute;left:50%;transform:translateX(-50%);top:45%;background:#102444f7;
+  color:#f3f7ff;border:2px solid #8eaccf;border-radius:10px;box-shadow:0 4px #0006;
+  padding:10px 18px;font-weight:800;text-align:center;width:max-content;max-width:95%}
+#earned{top:12%;color:#ffe840;background:#080810;border:3px solid white;border-radius:0;box-shadow:0 0 0 3px #000;line-height:1.15}
+#scores{position:absolute;z-index:3;top:calc(var(--bar) + 4px);left:50%;transform:translateX(-50%);width:min(440px,96%);
+  padding:12px 16px 16px;border:1px solid var(--rim);border-radius:14px;background:#0d192df7;box-shadow:0 14px 40px #0007;
+  max-height:calc(100% - var(--bar) - 8px);overflow:auto;touch-action:pan-y}
+#scores>div{display:flex;align-items:center;justify-content:space-between;font-size:20px}
+#scores p{font-size:14px;color:#c5daef;margin:5px 0 10px}
+#scores>small{display:block;color:#a6f1db;padding-top:10px}
+#adventure #scores section button{opacity:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;
+  padding:8px 10px;text-align:left;width:100%;border:0;border-radius:6px;margin-top:3px;background:#203351;touch-action:pan-y}
+#adventure #scores section .mine{background:#1e555a}
+#scores section small{grid-column:1;font-size:12px;color:#c5daef}
+#scores section b{grid-column:2;grid-row:1/3;color:var(--gold)}
+#scores section span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#adventure.domination #objective strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#adventure.domination #objective b{color:var(--gold);font-size:1.15em}
+#adventure.rush header{background:#530810;box-shadow:inset 0 0 0 2px var(--gold)}
+#adventure.rush #objective small{color:#ffe187;text-transform:uppercase}
+#adventure .rail h2,#adventure .rail h3{color:var(--gold);line-height:1.2}
+#adventure:not(.domination) #travelRail{display:none}
+#adventure.domination #brief #board{display:block;width:100%;padding:0;margin:1.6em 0;max-height:none;overflow:visible}
+#adventure.domination #brief #board small{margin:0;color:inherit;letter-spacing:normal}
+#adventure.domination #brief #board .head{margin:0}
+#travelRail{display:flex;flex-direction:column;overflow:hidden}
+#travelRail p{margin:0 0 .45em;padding:0 0 .65em;color:var(--gold);font-size:.92em;line-height:1.25;border-bottom:2px dashed #817457}
+#travelRail #destinations{overflow:auto;scrollbar-width:thin;scrollbar-color:#decead #000}
+#travelRail #destinations button{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;gap:.28em;text-align:left;background:transparent;border:0;border-radius:0;padding:.58em .25em;font-size:1em;line-height:1.18}
+#travelRail #destinations button:disabled{opacity:1;cursor:default}
+#travelRail #destinations button:enabled:hover,#brief button[data-bonus]:enabled:hover{background:#192852}
+#travelRail #destinations button.mine{background:#19347b;box-shadow:inset 3px 0 var(--gold)}
+#travelRail #destinations small{grid-column:1/-1;color:#9cceff;font-size:.85em;padding-left:1.15em}
+#travelRail #destinations b{white-space:nowrap}
+#adventure.domination #brief section p{margin-bottom:.55em}
+#adventure.domination :is(#board,#scores) section .flag-row{
+  display:grid;grid-template-columns:auto 32px minmax(0,1fr) auto;grid-template-rows:auto auto;
+  align-items:center;border-left:3px solid var(--flag);padding:.5em;gap:2px 6px}
+#adventure.domination .flag-row :is(.head,small){grid-row:1/3}
+#adventure.domination .flag-row strong{color:var(--flag);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#adventure.domination :is(#board,#scores) .flag-row em{grid-area:2/3/3/5;color:#c3d7ee;font:500 .8em system-ui}
+#adventure.domination #brief #board .flag-row em{font:normal .85em/1.3 var(--pixel);color:#9cceff}
+@container (width < 280px){
+  #adventure.domination #brief #board .flag-row{padding:.45em .2em;gap:2px;grid-template-columns:auto 28px minmax(0,1fr) auto}
+  #adventure.domination #brief #board .flag-row em{grid-area:2/2/3/5}
+  #adventure.domination #brief #board .flag-row .head{grid-row:1}
+  #adventure.domination #brief #board .flag-row small{grid-row:1}
+}
+#adventure.domination .flag-row b{color:#ffe07a;grid-column:4;grid-row:1}
+#adventure.domination #scores .flag-row b{grid-area:1/4}
+#adventure.domination .flag-row .head{grid-column:2}
+#adventure.domination #scores .flag-row small{grid-column:1}
+#adventure.domination #scores>small{display:block;margin-bottom:8px}
+#adventure.domination #scores>div{position:sticky;top:-12px;background:#0d192d;z-index:1;padding:5px 0}
+#adventure.domination #earned{white-space:normal;max-width:90%}
+#adventure #scores #destinations small{grid-area:2/1/3/3;text-align:left;color:#c8daf1}
+#adventure #scores #destinations button:hover{background:#375575}
+#adventure #scores #destinations button.mine{box-shadow:inset 3px 0 #72ffdb}
+@media (max-width:760px),(max-height:480px){
+  #adventure{--bar:48px}
+  #adventure #points,#adventure #worldSound{padding:0 9px;height:36px;font-size:15px}
+  #adventure #worldSound{height:30px;width:30px}
+  #objective>div{font-size:14px;gap:7px}
+  #objective progress{height:4px}
+  #adventure #wide{height:36px;font-size:12px;padding:0 6px}
+}
+@media (max-height:480px){
+  #adventure{--bar:42px}
+  #objective{gap:3px}
+  #objective>div{font-size:13px}
+}
+@media(max-width:480px){
+  #adventure #points{padding:0;gap:0}
+  #adventure #points::before{transform:scale(.75)}
+  #adventure #objective>div{font-size:12px}
+  #adventure #wide{white-space:normal;min-width:0;width:50px}
+  #objective>div{gap:5px}
+  #objective small{font-size:10px;max-width:65px;white-space:normal;overflow-wrap:anywhere}
+  #adventure header{padding:3px 6px}
+}

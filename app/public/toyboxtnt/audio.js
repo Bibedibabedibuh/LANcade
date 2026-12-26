@@ -1,5 +1,5 @@
 import {finale} from './rules.js'
-import {sweets} from './items.js'
+import {vices} from './items.js'
 let ctx,master
 export function unlock(){
   if(!window.AudioContext)return
@@ -28,7 +28,7 @@ function call(p){
 }
 function pickup(e){
   if(e.capped){tone(250,160,.12);return}
-  const notes=sweets.includes(e.item)?[880,1100]:e.item==='skull'?[410,245,183]:
+  const notes=vices.includes(e.item)?[880,1100]:e.item==='skull'?[410,245,183]:
     ['life','refill','full','time'].includes(e.item)?[523,659,784,1047]:
     ['heart','suit','bombPass','wallPass'].includes(e.item)?[392,587,784]:
     ['kick','roll','glove','speed'].includes(e.item)?[660,880]:

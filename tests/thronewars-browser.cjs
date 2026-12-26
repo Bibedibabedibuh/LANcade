@@ -103,7 +103,7 @@ async function run(){
     if(field.fallen.size)throw Error('Wiederbelebung lässt gefallene Figur zurück')
   })
   await a.getByText('Gast 3',{exact:true}).first().waitFor()
-  await host.click('#gameKeys')
+  await host.frameLocator('#game iframe').locator('.room-player-keys').click()
   await host.locator('[data-bind=thronewars][aria-pressed=true]').waitFor()
   await host.click('#keyDone')
   const old=await a.locator('#seed').textContent()

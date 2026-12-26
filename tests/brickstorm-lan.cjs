@@ -62,6 +62,9 @@ async function run(){
   h.send({type:'set',key:'goal',value:'score'})
   h.send({type:'set',key:'chaos',value:true})
   h.send({type:'set',key:'extra',value:true})
+  h.send({type:'set',key:'power:Laser',value:false})
+  await until(()=>all.every(c=>c.latest.options.disabledPowers.includes('Laser')))
+  guests[0].send({type:'set',key:'power:Laser',value:true})
   const rules=['fever','comeback','finale','chaosGoldrausch','chaosBlitzduell']
   for(const key of rules)h.send({type:'set',key,value:false})
   await until(()=>all.every(c=>rules.every(key=>c.latest.options[key]===false)))
@@ -71,6 +74,7 @@ async function run(){
   assert.equal(new Set(h.latest.players.map(p=>p.target)).size,12)
   assert.ok(all.every(c=>c.latest.options.chaos&&c.latest.nextEvent>20000&&c.latest.nextEvent<=30000))
   assert.ok(all.every(c=>rules.every(key=>c.latest.options[key]===false)))
+  assert.ok(all.every(c=>c.latest.options.disabledPowers.join()==='Laser'))
   assert.equal(new Set(h.latest.players.map(p=>p.next.join())).size,1)
   assert.equal(new Set(h.latest.players.map(p=>p.untilCore)).size,1)
   assert.ok(h.latest.players.every(p=>p.untilCore>=9&&p.untilCore<=14&&p.inventory.every(v=>v===null)))

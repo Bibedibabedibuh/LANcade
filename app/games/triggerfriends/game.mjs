@@ -1,4 +1,7 @@
-import {RATE,LIMIT,GOAL,RADIUS,workshop,widthFor,solids,dist,trace,clear,sees,fits,weapons,clamp} from '../../public/triggerfriends/rules.js'
+import {listen,eliminated,verdict,updateLead} from './rounds.mjs'
+import {allied,modeRules,standings,sideOrder} from '../../public/triggerfriends/modes.js'
+import {bites,horde,waveAt,waveSize} from './survival.mjs'
+import {RATE,RADIUS,workshop,widthFor,solids,dist,trace,clear,sees,fits,weapons,spread,clamp} from '../../public/triggerfriends/rules.js'
 import {navigation,think} from './bots.mjs'
 
 const gun=k=>({k,ammo:weapons[k].mag,stock:k?weapons[k].stock:-1,ready:0,heat:0})
@@ -12,26 +15,51 @@ function spawn(s,p,index,first=false){
   s.used[index]++
   Object.assign(p,{x,y,a:Math.atan2(s.map.H/2-y,s.map.W/2-x),vx:0,vy:0,alive:true,hp:100,
     shield:first?0:s.t+54,born:s.t,bag:[gun(0)],slotGun:0,loading:0,ready:0,spin:null,
-    sliding:0,recover:0,collect:null,brain:{next:0},hit:-100,lastShot:-100})
+    sliding:0,recover:0,collect:null,quiet:false,cues:[],newGun:null,recent:0,cause:null,stepAt:0,brain:{next:0},hit:-100,confirmed:-100,lastShot:-100})
   reset(p)
 }
-export function match(roster,seed,arena=0){
+export function match(roster,seed,arena=0,layout=0,settings={}){
   let bits=seed
   const random=()=>((bits=Math.imul(bits,1664525)+1013904223>>>0)/4294967296)
-  const map=workshop(widthFor(roster.length),arena)
-  const s={map,arena,seed,random,t:-180,phase:'play',shots:[],events:[],serial:0,
+  const map=workshop(widthFor(roster.length),arena,layout)
+  const s={map,arena,layout,...modeRules(roster.length,settings),zombies:[],spawned:0,waveSpawned:0,traps:[],decisions:[],seed,random,t:-180,phase:'play',shots:[],events:[],serial:0,
     doors:map.doors.map(()=>0),open:0,broken:0,boxes:map.crates.map(()=>40),blocks:solids(map),
     pads:map.plates.map(([x,y,k])=>({x,y,k,at:0})),used:map.starts.map(()=>0)}
   const order=(!arena&&map.starts.length===12?[0,1,2,3,4,5,6,10,11,7,8,9]:map.starts.map((_,i)=>i)).slice(0,roster.length)
+  if(roster.length===2&&seed%2)order.splice(0,2,2,3)
   for(let i=order.length-1;i>0;i--){
     const j=Math.floor(random()*(i+1))
     ;[order[i],order[j]]=[order[j],order[i]]
   }
+  if(s.teamPlay){
+    const direction=random()<.5?1:-1
+    order.sort((i,j)=>direction*(map.starts[i][0]-map.starts[j][0]))
+    const sorted=roster.map((v,i)=>({side:v.team??i%2,i})).sort((a,b)=>a.side-b.side)
+    const positions=order.slice()
+    sorted.forEach(({i},k)=>order[i]=positions[k])
+  }
   s.players=roster.map((v,slot)=>{
-    const p={...v,slot,seq:-1,kills:0,deaths:0,self:0,score:0,ricochets:0,slides:0,damage:0,tie:order[slot]}
+    const team=s.mode===2?0:s.teamPlay?(v.team??slot%2):null
+    const p={...v,team,lives:s.lives,slot,duels:roster.map(()=>0),seq:-1,kills:0,deaths:0,self:0,score:0,ricochets:0,slides:0,damage:0,tie:order[slot]}
     spawn(s,p,order[slot],true)
     return p
   })
+  if(s.mode===2&&s.players.length>1){
+    const origin=s.players[0],placed=[origin]
+    for(const p of s.players.slice(1)){
+      for(let i=0;i<120;i++){
+        const a=i*2.4,r=1.3+.045*i
+        const point={x:origin.x+Math.cos(a)*r,y:origin.y+Math.sin(a)*r}
+        if(!fits(s.blocks,point.x,point.y,.45)||!clear(s.blocks,origin,point)||
+           placed.some(q=>dist(q,point)<1.15)||s.pads.some(q=>dist(q,point)<.75))continue
+        Object.assign(p,point,{a})
+        reset(p)
+        break
+      }
+      placed.push(p)
+    }
+  }
+  s.actors=s.players
   return s
 }
 export function input(s,p,m){
@@ -40,13 +68,15 @@ export function input(s,p,m){
     Math.abs(m.x)>1||Math.abs(m.y)>1||Math.abs(m.a)>7||m.tick<p.born)return false
   p.seq=m.seq;p.last=s.t
   if(m.fire===true&&!p.control.fire&&s.t>=0)p.tap=true
-  const action=['slide','swap','reload'].includes(m.action)?m.action:p.control.action
-  p.control={x:m.x,y:m.y,a:m.a,fire:m.fire===true,action}
+  const action=['slide','swap','reload','bomb','slot0','slot1','slot2'].includes(m.action)?m.action:p.control.action
+  p.control={x:m.x,y:m.y,a:m.a,quiet:m.quiet===true,fire:m.fire===true,action}
   return true
 }
 function emit(s,kind,p,k=0,a=0){
   const audience=kind==='out'?p.slot:null
-  s.events.push({id:++s.serial,t:s.t,kind,x:p.x,y:p.y,k,a,audience})
+  const e={id:++s.serial,t:s.t,kind,x:p.x,y:p.y,k,a,audience}
+  listen(s,e)
+  if(kind!=='step'&&kind!=='door')s.events.push(e)
 }
 function move(s,p,dx,dy){
   if(fits(s.blocks,p.x+dx,p.y))p.x+=dx
@@ -55,13 +85,14 @@ function move(s,p,dx,dy){
 function doors(s){
   let open=0
   s.map.doors.forEach(([x,y,w],i)=>{
-    if(s.players.some(p=>p.alive&&Math.abs(p.y-y)<.93&&Math.abs(p.x-x)<w/2+.18))s.doors[i]=s.t+36
+    if(s.actors.some(p=>p.alive&&Math.abs(p.y-y)<.93&&Math.abs(p.x-x)<w/2+.18))s.doors[i]=s.t+36
     if(s.doors[i]>s.t)open|=1<<i
   })
+  if(s.open!==open)s.map.doors.forEach(([x,y],i)=>{if((open^s.open)>>i&1)emit(s,'door',{x,y})})
   if(s.open!==open){s.open=open;s.blocks=solids(s.map,s.broken,open)}
 }
 function equip(s,p,i){
-  p.slotGun=i;p.loading=0;p.ready=Math.max(p.ready,s.t+steps(.14))
+  p.newGun=null;p.slotGun=i;p.loading=0;p.ready=Math.max(p.ready,s.t+steps(.14))
 }
 function pickup(s,p){
   const pad=s.pads.find(q=>q.at<=s.t&&dist(p,q)<.68)
@@ -75,35 +106,43 @@ function pickup(s,p){
       if(p.collect?.pad!==pad)p.collect={pad,since:s.t}
       if(s.t-p.collect.since<21)return
     }
-    const i=p.bag.length<3?p.bag.length:p.slotGun||p.recent||1
+    const i=p.bag.length<3?p.bag.length:p.slotGun===1?2:p.slotGun===2?1:p.recent||2
     p.bag[i]=gun(k)
-    equip(s,p,i)
+    p.newGun=i;p.recent=i
   }
   emit(s,'pick',pad,k)
   const center=pad===s.pads[0]
   pad.at=s.t+(center?840:540)
-  pad.k=center?(k===4?3:4):({1:2,2:5,5:3,3:1})[k]
+  pad.k=center?(k===4?3:4):({1:8,8:5,5:9,9:2,2:3,3:7,7:6,6:1})[k]
   p.collect=null
 }
 function reload(s,p,g){
   const w=weapons[g.k]
-  if(!p.loading&&g.ammo<w.mag&&g.stock!==0)p.loading=s.t+steps(w.reload)
+  if(!p.loading&&g.ammo<w.mag&&g.stock!==0){
+    p.loading=s.t+steps(w.reload)
+    emit(s,'load',p,g.k)
+  }
 }
 function shoot(s,p,g){
   const {k}=g,w=weapons[k],a=p.a
   p.shield=0;p.lastShot=s.t
   if(s.t-g.ready>17)g.heat=0
+  const arc=spread(k,g.heat)*Math.PI/180
   g.heat=Math.min(12,g.heat+1)
   g.ready=s.t+steps(w.delay)
   g.ammo--
   emit(s,'shot',p,k,a)
-  if(k===5)p.spin={end:s.t+54,next:new Map(),id:++s.serial}
-  else for(let i=0;i<(k===1?7:1);i++){
-    const angle=a+(k===1?(i-3)*16/3:k===2?(s.random()*2-1)*(g.heat+1):0)*Math.PI/180
+  if(k===7){
+    const prior=s.traps.filter(o=>o.owner===p)
+    if(prior.length>=2)s.traps.splice(s.traps.indexOf(prior[0]),1)
+    s.traps.push({x:p.x,y:p.y,k,owner:p,id:++s.serial,armed:s.t+42,end:s.t+1200})
+  }else if(k===5)p.spin={end:s.t+54,next:new Map(),id:++s.serial}
+  else for(let i=0;i<(k===1?7:k===9?5:1);i++){
+    const angle=a+arc*(k===1?(i-3)/3:k===9?(i-2)/2:arc?s.random()*2-1:0)
     s.shots.push({id:++s.serial,x:p.x,y:p.y,dx:Math.cos(angle),dy:Math.sin(angle),k,owner:p,
       travel:0,bounce:false,end:s.t+54})
   }
-  const kick=[.03,.12,.04,.07,.09,0][k]
+  const kick=[.03,.12,.04,.07,.09,0,.01,0,.16,.08][k]
   move(s,p,-Math.cos(a)*kick,-Math.sin(a)*kick)
   if(!g.ammo){
     if(g.stock)reload(s,p,g)
@@ -126,7 +165,11 @@ function act(s,p){
   if(s.t<p.sliding){
     move(s,p,p.sx*2.1/13,p.sy*2.1/13)
     if(p.x===x&&p.y===y)p.sliding=s.t
-  }else move(s,p,dx*5.2/RATE,dy*5.2/RATE)
+  }else{
+    const speed=c.quiet?2.45:5.2
+    move(s,p,dx*speed/RATE,dy*speed/RATE)
+    if((p.x!==x||p.y!==y)&&!c.quiet&&s.t>=p.stepAt){emit(s,'step',p);p.stepAt=s.t+19}
+  }
   p.vx=(p.x-x)*RATE;p.vy=(p.y-y)*RATE
   if(p.spin&&p.spin.end<=s.t){
     p.spin=null
@@ -134,15 +177,31 @@ function act(s,p){
   }
   if(!p.spin){
     pickup(s,p)
-    if(c.action==='swap'&&s.t>=p.ready&&p.bag.length>1){
-      if(p.slotGun)p.recent=p.slotGun
-      equip(s,p,(p.slotGun+1)%p.bag.length)
+    if(s.t>=p.ready){
+      if(c.action==='bomb'){
+        const bomb=p.bag.find(g=>g.k===4)
+        if(bomb&&!bomb.ammo&&bomb.stock&&p.bag[p.slotGun]!==bomb){
+          equip(s,p,p.bag.indexOf(bomb));reload(s,p,bomb)
+        }else if(bomb&&bomb.ammo&&bomb.ready<=s.t&&!p.loading){
+          const current=p.bag[p.slotGun]
+          p.slotGun=p.bag.indexOf(bomb)
+          shoot(s,p,bomb)
+          if(current!==bomb)equip(s,p,p.bag.indexOf(current))
+          p.tap=false;c.action='';return
+        }
+      }
+      const slot=c.action==='swap'&&p.bag.length>1?p.newGun??(p.slotGun+1)%p.bag.length:
+        c.action.startsWith('slot')?Number(c.action.slice(4)):-1
+      if(p.bag[slot]&&slot!==p.slotGun){
+        if(p.slotGun)p.recent=p.slotGun
+        equip(s,p,slot)
+      }
     }
     const g=p.bag[p.slotGun]
     if(p.loading&&s.t>=p.loading){
       const n=Math.min(weapons[g.k].mag-g.ammo,g.k?g.stock:Infinity)
       g.ammo+=n;if(g.k)g.stock-=n
-      p.loading=0;emit(s,'load',p,g.k)
+      p.loading=0
     }
     if(!g.ammo||c.action==='reload')reload(s,p,g)
     if((p.tap||c.fire)&&g.ammo&&!p.loading&&s.t>=g.ready&&s.t>=p.ready)shoot(s,p,g)
@@ -150,7 +209,13 @@ function act(s,p){
   p.tap=false;c.action=''
 }
 function harm(s,target,q,amount,angle){
-  if(s.t<target.shield)return
+  if(s.t<target.shield||allied(q.owner,target))return
+  const source=q.owner
+  // Only confirm damage already observable by this player. In particular a
+  // ricochet, trap or blast behind a wall must not provide a scouting signal.
+  if(source!==target&&source.alive&&!source.zombie&&source.level==null&&
+    Math.abs(source.x-target.x)<=s.map.W/4&&Math.abs(source.y-target.y)<=s.map.H/4&&
+    sees(s.blocks,source,target))source.confirmed=s.t
   let entries=s.hits.get(target)
   if(!entries){entries=new Map();s.hits.set(target,entries)}
   const h=entries.get(q.owner)
@@ -164,7 +229,7 @@ function resolveShot(s,q){
   const w=weapons[q.k],capsule=q.k===4
   if(capsule&&q.end<=s.t){
     emit(s,'burst',q,q.k)
-    for(const p of s.players){
+    for(const p of s.actors){
       const d=dist(q,p)
       if(!p.alive||d>=2.2||!clear(s.blocks,q,p))continue
       harm(s,p,q,Math.ceil(105*Math.min(1,(2.2-d)/1.75)),Math.atan2(p.y-q.y,p.x-q.x))
@@ -182,8 +247,13 @@ function resolveShot(s,q){
   // the same first-hit test over just one step of their flight.
   const step=w.type==='Hitscan'?w.range:Math.min(w.range-q.travel,w.speed/RATE),hit={}
   let length=trace(s.blocks,q.x,q.y,q.dx,q.dy,step,hit),victim
-  if(!capsule)for(const p of s.players){
-    if(!p.alive||p===q.owner&&!q.bounce)continue
+  if(!capsule)for(const trap of s.traps){
+    if(trap.end<=s.t||allied(q.owner,trap.owner)||trap.owner===q.owner&&s.t<trap.armed)continue
+    const u=trap.x-q.x,v=trap.y-q.y,d=u*q.dx+v*q.dy
+    if(d>=0&&d<length&&Math.abs(u*q.dy-v*q.dx)<.28){victim=trap;length=d}
+  }
+  if(!capsule)for(const p of s.actors){
+    if(allied(q.owner,p)||!p.alive||p===q.owner&&!q.bounce)continue
     const x=p.x-q.x,y=p.y-q.y,proj=x*q.dx+y*q.dy
     const d=RADIUS**2-(x*q.dy-y*q.dx)**2
     if(d<0||proj<0&&dist(q,p)>RADIUS)continue
@@ -198,20 +268,21 @@ function resolveShot(s,q){
   }
   q.x+=q.dx*length;q.y+=q.dy*length;q.travel+=length
   if(victim){
-    const damage=q.k===1?Math.round(15-10*clamp((q.travel-2)/3,0,1)):q.bounce?45:w.damage
+    if(victim.k===7&&victim.owner){victim.end=s.t;emit(s,'snap',victim,7);return false}
+    const damage=q.k===1?Math.round(15-10*clamp((q.travel-2)/3,0,1)):q.k===3&&q.bounce?45:w.damage
     harm(s,victim,q,damage,angle)
     return false
   }
   if(hit.o){
     q.x+=hit.nx*.002;q.y+=hit.ny*.002
     if(!capsule)damageBox(s,hit.o,w.damage)
-    if(q.k===3&&!q.bounce&&hit.o.crate==null&&hit.o.door==null){
+    if((q.k===3&&!q.bounce||q.k===9&&!(q.bounces>=2))&&hit.o.crate==null&&hit.o.door==null){
       const dot=2*(hit.nx*q.dx+hit.ny*q.dy)
-      q.dx-=dot*hit.nx;q.dy-=dot*hit.ny;q.bounce=true
-      emit(s,'bounce',q,3,angle)
+      q.dx-=dot*hit.nx;q.dy-=dot*hit.ny;q.bounce=true;q.bounces=(q.bounces||0)+1
+      emit(s,'bounce',q,q.k,angle)
       return true
     }
-    if(!capsule)emit(s,'impact',q,q.k,angle)
+    if(!capsule)emit(s,'impact',{x:q.x+hit.nx*.01,y:q.y+hit.ny*.01},q.k,angle)
   }
   if(hit.o||q.travel>=w.range-1e-6){q.stopped=true;return capsule}
   return true
@@ -220,12 +291,21 @@ function resolveShot(s,q){
 function combat(s){
   s.hits=new Map()
   s.shots=s.shots.filter(q=>resolveShot(s,q))
+  s.traps=s.traps.filter(o=>{
+    if(o.end<=s.t||o.owner.dnf)return false
+    if(o.armed>s.t)return true
+    const p=s.actors.find(v=>v.alive&&v!==o.owner&&!allied(o.owner,v)&&dist(v,o)<.65&&clear(s.blocks,o,v))
+    if(!p)return true
+    harm(s,p,o,65,Math.atan2(p.y-o.y,p.x-o.x));emit(s,'snap',o,7)
+    return false
+  })
   for(const p of s.players)if(p.alive&&p.spin){
-    for(const v of s.players)if(v.alive&&v!==p&&dist(v,p)<=1.25&&clear(s.blocks,p,v)&&!(p.spin.next.get(v)>s.t)){
+    for(const v of s.actors)if(v.alive&&v!==p&&!allied(p,v)&&dist(v,p)<=1.25&&clear(s.blocks,p,v)&&!(p.spin.next.get(v)>s.t)){
       p.spin.next.set(v,s.t+11)
       harm(s,v,{owner:p,k:5,id:p.spin.id},24,Math.atan2(v.y-p.y,v.x-p.x))
     }
   }
+  if(s.mode===2)bites(s,harm)
   for(const [p,entries] of s.hits){
     const hits=[...entries.values()].sort((a,b)=>b.amount-a.amount||a.q.id-b.q.id||a.q.owner.tie-b.q.owner.tie)
     const {q,angle}=hits[0],killer=q.owner
@@ -233,13 +313,21 @@ function combat(s){
       p.hp-=h.amount
       if(h.q.owner!==p)h.q.owner.damage+=h.amount
     }
-    p.hit=s.t
+    p.hit=s.t;p.hitBy=q.k
     if(p.hp>0){emit(s,'hit',p,q.k,angle);continue}
     p.hp=0;p.alive=false;p.deaths++;p.revive=s.t+90;p.spin=null
     if(killer===p){p.self++;p.score--}
-    else {killer.kills++;killer.score++;if(q.bounce)killer.ricochets++}
+    else if(!killer.zombie){killer.kills++;killer.score++;if(q.bounce)killer.ricochets++}
+    if(!p.zombie){
+      if(s.mode&&--p.lives===0){p.outAt=s.t;p.revive=null}
+      if(killer.zombie)p.cause={bite:true}
+      else eliminated(s,p,killer,q)
+    }
     emit(s,'out',p,q.k,angle)
+    s.events.at(-1).drop=p.zombie?null:p.bag[p.slotGun].k
   }
+  if(s.mode===2)s.zombies=s.zombies.filter(z=>z.alive)
+  else if(s.hits.size&&!s.teamPlay&&!s.mode)updateLead(s)
   const was=s.broken
   s.boxes.forEach((v,i)=>{
     if(v>0||s.broken>>i&1)return
@@ -261,27 +349,32 @@ export function safest(s){
       nearest=Math.min(nearest,path[nav.cell(v)]/2)
       if(clear(s.blocks,v,point))exposed++
     }
-    const danger=s.shots.some(q=>{
+    const danger=s.traps.some(o=>dist(o,point)<2.5)||s.shots.some(q=>{
       if(!clear(s.blocks,q,point))return false
       if(q.k===4)return dist(q,point)<2.6
       const u=x-q.x,v=y-q.y
       return u*q.dx+v*q.dy>=0&&Math.abs(u*q.dy-v*q.dx)<.55&&dist(q,point)<weapons[q.k].range-q.travel
     })
-    const value=nearest-100*exposed-2000*danger-s.used[i]*.001
+    // Prefer a covered exit with a short route to supplies once safely separated.
+    const supply=Math.min(24,...s.pads.filter(q=>q.at<=s.t+90).map(q=>path[nav.cell(q)]/2))
+    const center=s.players.length<=4?Math.min(40,path[nav.cell(s.pads[0])]/2):0
+    const value=Math.min(nearest,20)-supply*.14-center*.22-100*exposed-2000*danger-s.used[i]*.001
     if(value>best){best=value;choice=i}
   })
   return choice
 }
 export function finish(s){
-  const players=s.players.filter(p=>!p.dnf).sort((a,b)=>b.score-a.score||a.deaths-b.deaths)
   s.places=[];s.phase='finished'
-  let prev
-  players.forEach((p,i)=>{
-    p.rank=prev&&prev.score===p.score&&prev.deaths===p.deaths?prev.rank:i+1
-    while(s.places.length<=i)s.places.push([])
-    s.places[p.rank-1].push(p.id)
-    prev=p
-  })
+  let prev,rank
+  for(const side of standings(s)){
+    if(!prev||sideOrder(s,prev,side))rank=s.places.length+1
+    for(const p of side.members){
+      p.rank=rank
+      s.places.push([])
+      s.places[rank-1].push(p.id)
+    }
+    prev=side
+  }
 }
 export function tick(s){
   if(s.phase!=='play')return
@@ -289,42 +382,74 @@ export function tick(s){
   if(s.t<0)return
   s.events=s.events.filter(e=>s.t-e.t<10)
   for(const p of s.players){
+    if(p.cues.length)p.cues=p.cues.filter(e=>s.t-e[1]<10)
     if(p.dnf){p.alive=false;continue}
-    if(!p.alive&&p.revive<=s.t){
+    if(!p.alive&&p.revive!=null&&p.revive<=s.t){
       const i=safest(s)
       if(i>=0){spawn(s,p,i);emit(s,'spawn',p)}
     }
   }
+  if(s.mode===2){
+    horde(s,move)
+    s.actors=s.players.concat(s.zombies)
+  }
   doors(s)
   for(const p of s.players)if(p.alive)act(s,p)
   combat(s)
-  if(s.t+1>=LIMIT||s.players.some(p=>p.kills>=GOAL)||s.players.filter(p=>!p.dnf).length<2)finish(s)
+  if(s.mode===2){
+    if(!s.players.some(p=>p.alive))finish(s)
+  }else if(s.mode===1){
+    const active=s.players.filter(p=>!p.dnf&&p.lives)
+    if(new Set(active.map(p=>p.team??p.id)).size<2)finish(s)
+  }else{
+    const sides=standings(s)
+    if(s.t+1>=s.seconds*RATE||sides.length<2||s.target&&sides.some(side=>side.kills>=s.target))finish(s)
+  }
 }
 
 const round=n=>Math.round(n*1000)/1000
-// Never send occluded coordinates, aim, inventory, sound cues or a shot's owner.
+// Hidden sounds use coarse, anonymous cues. Never send hidden actor coordinates or aim.
 export function view(s,viewer){
-  const {t,phase,seed,broken,open,arena}=s,done=phase==='finished'
-  const visible=q=>!viewer||viewer.alive&&sees(s.blocks,viewer,q)
+  const {t,phase,seed,broken,open,arena,seconds,target}=s,done=phase==='finished'
+  const watching=viewer?.outAt!=null?s.players.find(p=>p.alive&&(viewer.team==null||allied(viewer,p))):null
+  const eye=watching||viewer
+  const visible=q=>!eye||eye.alive&&sees(s.blocks,eye,q)
+  const info={phase,seed,t,arena,seconds,target,mode:s.mode,teamPlay:s.teamPlay,lives:s.lives}
+  if(s.mode===2){
+    info.waveSeconds=s.waveSeconds
+    info.zombiePower=s.zombiePower
+    info.wave=waveAt(t,s.waveSeconds)
+    info.waveSize=waveSize(s,info.wave)
+    info.firstWave=s.firstWave
+    info.growHorde=s.growHorde
+  }
   const players=s.players.map(p=>{
     const {id,name,avatar,level,score,kills,deaths,dnf}=p
-    const row={id,name,avatar,level,score,kills,deaths,dnf}
+    const row={id,name,avatar,level,score,kills,deaths,dnf,team:p.team,lives:p.lives,outAt:p.outAt}
     if(done)return {...row,rank:p.rank,self:p.self,damage:p.damage,slides:p.slides,ricochets:p.ricochets}
     if(p===viewer){
-      row.revive=p.revive;row.recover=p.recover;row.alive=p.alive
+      row.cause=p.cause;row.newGun=p.newGun;row.revive=p.revive;row.recover=p.recover;row.alive=p.alive
       row.bag=p.bag.map(g=>[g.k,g.ammo,g.stock]);row.index=p.slotGun
       row.collect=p.collect?.since
+      row.confirmed=p.confirmed
+      const gun=p.bag[p.slotGun]
+      if(gun.k===2&&t-gun.ready<=17)row.heat=gun.heat
     }
     if(!p.alive||p!==viewer&&!visible(p))return row
     return {...row,x:round(p.x),y:round(p.y),a:round(p.a),hp:p.hp,k:p.bag[p.slotGun].k,
-      shield:p.shield,hit:p.hit,shot:p.lastShot,loading:p.loading,spin:!!p.spin,slide:p.sliding,walk:!!(p.vx||p.vy)}
+      shield:p.shield,hit:p.hit,hitBy:p.hitBy,shot:p.lastShot,loading:p.loading,spin:!!p.spin,slide:p.sliding,walk:!!(p.vx||p.vy)}
   })
-  if(done)return {phase,seed,t,arena,players}
+  if(done)return {...info,players,wins:s.wins,recap:viewer?.recap,verdict:verdict(s)}
   const shots=s.shots.filter(visible).map(q=>[round(q.x),round(q.y),q.k,round(Math.atan2(q.dy,q.dx)),q.end,q.id])
   const events=s.events.filter(e=>e.end
     ?visible(e)&&visible(e.end)&&clear(s.blocks,e,e.end)
     :visible(e)||viewer&&e.audience===viewer.slot)
-    .map(e=>[e.id,e.t,e.kind,round(e.x),round(e.y),e.k,round(e.a),...e.end?[round(e.len)]:[]])
+    .map(e=>[e.id,e.t,e.kind,round(e.x),round(e.y),e.k,round(e.a),...e.end?[round(e.len)]:e.kind==='out'?[e.drop]:[]])
   const pads=s.pads.map(q=>visible(q)?[q.at-t<=60?q.k:-1,q.at]:null)
-  return {phase,seed,t,arena,broken,open,players,shots,events,pads}
+  const traps=s.traps.filter(visible).map(o=>[round(o.x),round(o.y),o.armed,o.owner===viewer])
+  if(s.mode===2)info.zombies=s.zombies.filter(visible).map(z=>({
+    id:z.id,avatar:z.avatar,x:round(z.x),y:round(z.y),a:round(z.a),hp:z.hp,maxHP:z.maxHP,
+    hit:z.hit,bite:z.bite,walk:!!(z.vx||z.vy)
+  }))
+  return {...info,layout:s.layout,broken,open,players,watching:watching?.id,shots,events,pads,traps,cues:eye?.alive?eye.cues:[]}
 }

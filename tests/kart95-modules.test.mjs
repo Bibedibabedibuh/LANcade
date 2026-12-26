@@ -12,7 +12,7 @@ installPacks('app/kart95-packs',new Map())
 
 test('Content packs preserve the corresponding stage, arena and cup independently of gameplay',()=>{
   const {settings:s,change}=roomRules(false)
-  assert.equal(tracks.length,92)
+  assert.equal(tracks.length,128)
   for(let i=0;i<24;i++){
     change('mode',tracks[i].arena?'arena':'race',1)
     assert.ok(change('track',i))
@@ -73,7 +73,7 @@ test('LAN room applies packs, profiles and driver restrictions to all clients an
   const view=()=>watch.state?.state
   const option=(key,value,c=host)=>c.send({type:'option',key,value})
   await until(()=>view()?.players.length===2&&peer.welcome&&host.welcome)
-  assert.deepEqual(host.welcome.packs.map(p=>p.id),['classic','horizons','super-circuit'])
+  assert.deepEqual(host.welcome.packs.map(p=>p.id),['classic','horizons','super-circuit','deluxe'])
   option('pack','horizons',peer)
   option('preset','extended',peer)
   peer.send({type:'driver',value:21,skin:'ken'})

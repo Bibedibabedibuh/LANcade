@@ -12,7 +12,7 @@ export function cameraX(x,width,span){
 export function landscape(map){
  const cols=map.W/SIZE,rows=map.H/SIZE,stride=cols+1+2*border
  const relief=new Uint8Array(stride*(rows+1)),canopy=new Set()
- const riverY=map.bridges[0].y/SIZE
+ const riverY=(map.bridges[0]?.y??-SIZE)/SIZE
  for(let y=0;y<=rows;y++)for(let x=-border;x<=cols+border;x++){
   const i=y*stride+x+border
   const edge=y*(cols+1)+Math.max(0,Math.min(cols,x))
@@ -28,7 +28,7 @@ export function landscape(map){
   const noise=Math.sin(t*.47+d*.61)+.6*Math.cos(t*.92-d*.41)
   const ridge=d-7+2.8*Math.sin(t*.17)+1.4*Math.cos(t*.39)+noise
   const valley=Math.abs(y-(riverY+Math.sin(d*.39)*1.6))
-  const river=map.relief[riverY*(cols+1)+(x<0?0:cols)]&16
+  const river=riverY>=0&&map.relief[riverY*(cols+1)+(x<0?0:cols)]&16
   if(d<=2?map.relief[edge]&16:river&&valley<2.8+.45*noise){
    relief[i]=2|16|(4<<5)
    continue

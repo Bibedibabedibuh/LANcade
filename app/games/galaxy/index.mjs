@@ -1,9 +1,16 @@
-import {advanceReport} from '../../presentation.mjs'
+import {Presentation} from '../../presentation.mjs'
+import {existsSync} from 'node:fs'
+import {getAssetKeys,isSea} from 'node:sea'
+import {localFiles} from '../../public/galaxy/local-audio.js'
 import {createMatch,tick,standings,finalScores,dt,flightSpeed} from './engine.mjs'
-import {showDuration} from '../../public/reveal.js'
 import {groundView} from './ground.mjs'
 import {defaults,modes,trackingTime,colors,canLaunch,seekerKind,secondsRemaining} from '../../public/galaxy/rules.js'
 
+const packed=isSea()?new Set(getAssetKeys()):null
+const localAudio=localFiles.every(name=>{
+  const asset='public/galaxy/raptor-local/'+name
+  return packed?packed.has(asset):existsSync(new URL('../../'+asset,import.meta.url))
+})
 const safeInt=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
 const position=e=>[e.id,e.type??e.kind??+e.homing,Math.round(e.x),Math.round(e.y)]
 function packShot(b){
@@ -44,6 +51,7 @@ export function view(p){
 }
 export function createGame({broadcastView,beforeStart,onStart,host,session=false,onChange,onResult,clock=()=>performance.now()}){
   const clients=new Map(),settings={...defaults},bots=[]
+  const podium=new Presentation(session,clock)
   let game=null,closed=false,stamp=0,serial=0
   const running=()=>game&&!game.final
   const humans=()=>[...clients.values()].slice(0,12)
@@ -70,20 +78,19 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
   }
   const pilot=id=>game?.players.find(p=>p.id===id)
   function status(){
-    const list=running()?game.players:roster()
+    const list=game?.players??roster()
     return {phase:running()?'running':game?'finished':'lobby',max:12,count:list.length,names:list.map(p=>p.name),
       needsBot:!game&&settings.mode==='team'&&list.length<2,
       playerIds:list.filter(p=>p.bot<0).map(p=>p.id),spectate:true,replaceable:!game&&bots.length>0}
   }
   function broadcast(){
     const rows=game?game.final??standings(game):roster().map(({name,id,bot,ship,team,color},slot)=>({name,id,ship,bot,team,slot,color}))
-    const report=game?.final?{awards:game.awards,step:game.reveal.step,unlock:game.reveal.unlock,
-      history:game.reveal.step>game.awards.length||!game.awards.length?game.history:undefined,
-      elapsed:Math.max(0,clock()-game.reveal.start)}:undefined
+    const report=podium.snapshot()
+    if(report&&(podium.done||!report.awards.length))report.history=game.history
     const phase=status().phase,marks=game?.players.map(a=>a.deaths.slice(-48))
     function frame(id){
       const p=pilot(id)||game?.players[0]
-      return JSON.stringify({id,host:id===host.id,session,settings,rows,phase,
+      return JSON.stringify({id,host:id===host.id,session,settings,rows,phase,localAudio,
         time:game?.time,freeze:game?.freeze,report,world:running()?view(p):null,marks})
     }
     broadcastView?.(()=>frame('viewer'))
@@ -95,15 +102,13 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
   function change(){if(!game)assignColors(roster());broadcast();onChange?.()}
   function finish(){
     game.finished=true
-    game.reveal={start:clock(),step:0,unlock:0}
     game.final=finalScores(game)
-    const presentationMs=game.awards.length?0:showDuration(game.final.length)
-    const presentationDone=session&&game.awards.length
-      ?new Promise(resolve=>{game.endReport=resolve}):undefined
+    podium.begin(game.final.length,game.awards,broadcast)
     const places=[]
     for(const p of game.final)(places[p.rank-1]??=[]).push(p.id)
     change()
-    onResult?.({places,dnfIds:game.players.filter(p=>p.bot<0&&!clients.has(p.id)).map(p=>p.id),presentationMs,presentationDone,participants:game.players.filter(p=>p.bot<0).map(p=>p.id)})
+    onResult?.({places,dnfIds:game.players.filter(p=>p.bot<0&&!clients.has(p.id)).map(p=>p.id),
+      participants:game.players.filter(p=>p.bot<0).map(p=>p.id),presentationDone:podium.finished})
   }
   function advance(){
     if(!running())return
@@ -144,14 +149,8 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
       return
     }
     if(game){
-      const now=clock(),duration=showDuration(game.final.length)
-      const intro=now-game.reveal.start<duration
-      const done=!intro&&(!game.awards.length||game.reveal.step>game.awards.length)
-      if(advanceReport(game.reveal,m,{now,duration,awards:game.awards.length,host:owner,session,participant:pilot(c.id)})){
-        broadcast()
-        if(game.reveal.step>game.awards.length)game.endReport?.()
-      }
-      if(owner&&!session&&m.type==='lobby'&&done){game=null;change()}
+      if(podium.handle(m,owner,!!pilot(c.id)))return
+      if(owner&&!session&&m.type==='lobby'&&podium.done){podium.stop();game=null;change()}
       return
     }
     const b=bots.find(b=>b.id===m.id)
@@ -229,12 +228,12 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     change()
   }
   const timer=setInterval(advance,1000/30).unref()
-  return {leaderChanged:broadcast,watch:broadcast,connect,status,leave,updateUser({id,name,profileColor}){
+  return {presentationDone:podium.finished,leaderChanged:broadcast,watch:broadcast,connect,status,leave,updateUser({id,name,profileColor}){
     if(!clients.has(id))return
     updateProfile(clients.get(id),name,profileColor)
     change()
   },close(){
-    closed=true;clearInterval(timer)
+    closed=true;clearInterval(timer);podium.stop()
     for(const c of clients.values()){clearTimeout(c.timer);c.ws?.close(4001)}
     clients.clear()
   }}

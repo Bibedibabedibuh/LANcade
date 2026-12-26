@@ -5,19 +5,18 @@ export const MODES={
   arcade:{name:'Arcade',info:'5 Punkte. Positive Power-ups und besondere Scheiben ohne Sabotage.'},
   chaos:{name:'Chaos',info:'5 Punkte. Alle Power-ups, Sabotage und besondere Scheiben.'},
   escalation:{name:'Eskalation',info:'5 Punkte. Extras erscheinen doppelt so oft.'},
-  custom:{name:'Benutzerdefiniert',info:'Punkte und Extras selbst festlegen.'}
+  custom:{name:'Eigene Regeln',info:'Punkte und Extras selbst festlegen.'}
 }
 export const BUFFS=['eagle','magnet','wall']
 export const ATTACKS=['smoke','flash','sway']
 export const SPECIALS=['gold','skull','mystery','jackpot','bonus']
-export const EFFECT_MS=10000
 export const ITEMS={
-  eagle:{name:'Adlerauge',symbol:'◎',color:'#64ffc7',ms:EFFECT_MS,info:'Die rote Scheibe wird für dich 30 % größer.'},
-  magnet:{name:'Aim Bot',symbol:'⊕',color:'#62dcff',ms:EFFECT_MS,info:'Dein Fadenkreuz wird in der Nähe der roten Scheibe sanft angezogen.'},
-  wall:{name:'Wallhack',symbol:'◈',color:'#b8ff65',ms:EFFECT_MS,info:'Du siehst die Kontur 0,5 Sekunden vor dem Erscheinen.'},
-  smoke:{name:'Rauchgranate',symbol:'☁',color:'#c6d6ed',ms:EFFECT_MS,info:'Rauch trübt die Sicht der Gegner.'},
-  flash:{name:'Blendgranate',symbol:'☀',color:'#fff8af',ms:EFFECT_MS,info:'Ein heller Lichtschleier klingt langsam ab.'},
-  sway:{name:'Promillemodus',symbol:'≈',color:'#ff958a',ms:EFFECT_MS,info:'Die Gegner zielen mit schwankendem Fadenkreuz.'},
+  eagle:{name:'Adlerauge',symbol:'◎',color:'#64ffc7',info:'Die rote Scheibe wird für dich 30 % größer.'},
+  magnet:{name:'Aim Bot',symbol:'⊕',color:'#62dcff',info:'Dein Fadenkreuz wird in der Nähe der roten Scheibe sanft angezogen.'},
+  wall:{name:'Wallhack',symbol:'◈',color:'#b8ff65',info:'Du siehst die Kontur 0,5 Sekunden vor dem Erscheinen.'},
+  smoke:{name:'Rauchgranate',symbol:'☁',color:'#c6d6ed',info:'Rauch trübt die Sicht der Gegner.'},
+  flash:{name:'Blendgranate',symbol:'☀',color:'#fff8af',info:'Nach dem Aufblitzen bleibt ein heller Schleier.'},
+  sway:{name:'Promillemodus',symbol:'≈',color:'#ff958a',info:'Die Sicht der Gegner schwankt leicht. Das Fadenkreuz bleibt ruhig.'},
   gold:{name:'Gold',symbol:'+2',color:'#ffcb31',points:2,info:'Ein Treffer bringt dir zwei Punkte.'},
   skull:{name:'Totenkopf',symbol:'☠',color:'#ff7588',points:-1,info:'Nicht schießen! Ein Treffer kostet dich einen Punkt.'},
   mystery:{name:'Mystery',symbol:'?',color:'#d692ff',info:'Du bekommst zufällig einen Vorteil oder einen Nachteil.'},
@@ -28,6 +27,15 @@ export const MAX_GOAL=99
 export const FREQUENCIES=[.25,.5,1,1.5,2]
 export const NORMAL_RATES=Object.freeze({buffs:1,attacks:1,specials:1})
 export const defaultRules=()=>({goal:5,enabled:Object.keys(ITEMS),rates:NORMAL_RATES})
+
+export function itemDetails(kind,mode,custom){
+  const {buffs,attacks}=pools(mode,custom)
+  const type=kind==='mystery'?'Gemischt':ATTACKS.includes(kind)||kind==='skull'?'Debuff':'Buff'
+  const randomPower=kind==='bonus'||kind==='mystery'
+  const duration=BUFFS.includes(kind)||ATTACKS.includes(kind)||randomPower&&buffs.length
+    ?'bis Rundenende':kind==='mystery'&&attacks.length?'sofort oder bis Rundenende':'sofort'
+  return {type,duration,info:description(kind,mode,custom)}
+}
 
 export function validRates(rates){
   return rates!==null&&typeof rates==='object'&&!Array.isArray(rates)&&

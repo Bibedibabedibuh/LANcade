@@ -23,6 +23,6 @@ export function gridOffset(road,roster){
 export function afterFinish(r,p,tick){
   // The LAN grace period starts with the first human finisher.
   // A faster GP rival must not cut off the last human's fifth lap.
-  if(r.settings.mode!=='cup'||p.bot==null||!r.players.some(q=>q.bot==null&&!q.dnf))
+  if(!['cup','series'].includes(r.settings.mode)||p.bot==null||!r.players.some(q=>q.bot==null&&!q.dnf))
     r.end=Math.min(r.end??Infinity,tick+1200)
 }

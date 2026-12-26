@@ -134,6 +134,7 @@ const weapons=sheet(5*64,5*64)
 for(const [k,a] of Object.entries(mounts))for(let i=0;i<a.n;i++)
  stamp(weapons,a,i,i%5*64,(Math.floor(i/5)+(k==='6'?1:0))*64)
 save('weapons',weapons)
+const merchants=sheet(256,1024)
 const towers=sheet(16*128,12*128),keeps=sheet(5*160,4*160)
 const sites=['h/towera','h/towerc','h/wtower','o/dtower','o/towera','h/wtower','o/towerc','f/mine','h/tower','h/church','h/barr','o/ogrecamp','o/temple','h/black','h/aviary','h/lmill']
 for(let theme=0;theme<4;theme++){
@@ -144,6 +145,10 @@ for(let theme=0;theme<4;theme++){
   const name=race+'/'+prefix+alias
   if(prefix&&fs.existsSync(file('PNG/art/unit/'+({h:'human',o:'orc',f:'other'})[race]+'/'+prefix+alias+'.png')))return ref(name)
   return ref(id)
+ }
+ for(const [k,id] of ['h/farm','h/invent'].entries()){
+  const shop=building(id)
+  for(let f=0;f<2;f++)stamp(merchants,shop,f,k*128+6,theme*256+128*f+10,116,116)
  }
  for(const [k,id] of sites.entries()){
   const a=building(id),x=k*128,y=theme*256
@@ -164,7 +169,7 @@ for(let theme=0;theme<4;theme++){
   if(k===3)for(const offset of [0,108])stamp(keeps,building('h/towerc'),0,x+offset,y+95,52,52)
  }
 }
-save('structures',towers);save('forts',keeps)
+save('structures',towers);save('forts',keeps);save('merchants',merchants)
 // Creature poses on a 5-direction grid. Gait and bite are separate poses,
 // so legs stay attached to the hips while heads move into a strike.
 function beast(dst,x,y,species,pose,dir){

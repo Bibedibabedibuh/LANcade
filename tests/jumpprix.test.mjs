@@ -14,8 +14,8 @@ import {landscape} from '../app/public/jumpprix/scenery.js'
 import {PartySeries} from '../app/series.mjs'
 import {characters,pose,advanceStride} from '../app/public/jumpprix/characters.js'
 
-test('Alle zwölf Figuren teilen Größenwechsel, Blickrichtung und Aktionsposen',()=>{
-  assert.equal(new Set(characters).size,12)
+test('Alle 19 Figuren teilen Größenwechsel, Blickrichtung und Aktionsposen',()=>{
+  assert.equal(new Set(characters).size,19)
   for(const [skin] of characters.entries()){
     const p={skin,floor:0,v:0,vy:0}
     const at=(delta,fx)=>pose({...p,...delta},100,fx)
@@ -101,20 +101,22 @@ test('Figurwahl bleibt eindeutig bei konkurrierenden Wünschen, KI und Rennstart
     const send=(ws,m)=>ws.emit('message',Buffer.from(JSON.stringify(m)))
     send(b,{type:'track',track:'wharf'})
     send(a,{type:'track',track:'invalid'})
-    assert.equal(a.state.track,'cloud')
+    assert.equal(a.state.track,undefined)
     send(a,{type:'track',track:'grove'})
-    assert.equal(b.state.track,'grove')
+    assert.equal(b.state.track,undefined)
     send(a,{type:'bot',action:'fill',level:1})
     send(b,{type:'skin',skin:8})
     send(a,{type:'skin',skin:8})
     assert.equal(a.state.players[1].skin,8)
     assert.notEqual(a.state.players[0].skin,8)
-    send(a,{type:'skin',skin:10})
+    send(a,{type:'skin',skin:18})
+    send(a,{type:'skin',skin:19})
+    assert.equal(a.state.players[0].skin,18)
     const cast=a.state.players.map(p=>p.skin)
     assert.equal(new Set(cast).size,12)
     send(a,{type:'start'})
     send(a,{type:'track',track:'forge'})
-    assert.equal(b.state.track,'grove')
+    assert.equal(b.state.track,undefined)
     assert.deepEqual(b.state.players.map(p=>p.skin),cast)
   }finally{room.close()}
 })
@@ -413,7 +415,7 @@ test('KI belegt Platz, DNF bleibt ohne Punkte, Prio und einmaliger Abschluss',()
   assert.equal(series.finish(result(s)),false)
   assert.deepEqual(series.history[0].results.map(p=>[p.place,p.points]),[[1,10],[3,2],[undefined,0]])
 })
-test('Wiederbeitritt, verspätete Nachrichten, Runden-ID und Hostrechte',()=>{
+test('Zonenwahl, Wiederbeitritt, fehlender Spielkern und Hostrechte',()=>{
   class Peer extends EventEmitter{
     readyState=1
     send(data){const m=JSON.parse(data);if(m.state)this.state=m.state}
@@ -426,16 +428,15 @@ test('Wiederbeitritt, verspätete Nachrichten, Runden-ID und Hostrechte',()=>{
   try{
     room.connect(h,host);room.connect(g,user);g.msg({type:'start'})
     assert.equal(room.status().phase,'lobby')
-    h.msg({type:'start'});now=3200
-    const input={type:'input',round:1,seq:7,dir:1}
-    g.msg(input);g.msg({...input,seq:6,dir:-1});g.msg({...input,round:0,seq:8,dir:-1})
-    room.updateUser(user);assert.equal(h.state.players[1].input.dir,1)
+    g.msg({type:'zone',zone:'vanilla'})
+    assert.equal(h.state.zone,'all')
+    h.msg({type:'zone',zone:'vanilla'})
+    h.msg({type:'zone',zone:'invalid'})
     g.close();room.connect(back,user)
-    assert.equal(back.state.players[1].ack,7);assert.equal(back.state.players[1].input.dir,0)
-    now=155000;back.msg({...input,seq:9});back.msg(input)
-    assert.equal(reports,1);assert.equal(room.status().phase,'finished')
-    h.msg({type:'start'});back.msg({...input,seq:10});room.updateUser(user)
-    assert.equal(h.state.players[1].ack,0)
+    assert.equal(back.state.zone,'vanilla')
+    h.msg({type:'start'})
+    assert.equal(room.status().phase,'lobby')
+    assert.equal(reports,0)
   }finally{room.close()}
 })
 
@@ -1434,7 +1435,7 @@ test('Blumentausch mit Cape und Pilz speichert die richtige Reserve, Schaden lä
   assert.ok(!p.big&&!p.flower)
 })
 
-test('Alle zwölf Figuren verfügen gleichzeitig über zwei eigene Feuerbälle und eigene Wurfposen',()=>{
+test('Alle 19 Figuren verfügen gleichzeitig über zwei eigene Feuerbälle und eigene Wurfposen',()=>{
   const {s}=classicRace('donut1',12)
   for(const [skin,p] of s.players.entries()){
     p.skin=skin;p.x=5;p.facing=skin%2?-1:1

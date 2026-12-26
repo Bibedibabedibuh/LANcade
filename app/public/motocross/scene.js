@@ -1,44 +1,22 @@
 // The race runs in metres with +Y up. Scenery is cached in looping layers,
 // while the ground, ramps and wheels use exactly the simulation coordinates.
-import {ground, RADIUS, WHEELBASE, LENGTH, checkpoints, obstacles, ramps} from './physics.js'
+import {ground, RADIUS, WHEELBASE, LENGTH, checkpoints, obstacles, ramps,
+  bridges,deepSnow,snowballs,ballX,springs,iceFields,avalanche,gust,recovery} from './physics.js'
+import {tile,noise,path,shape,line,circle,fade} from './vector.js'
+import {landscapes} from './landscapes.js'
 
 const mint='#54ffce', ink='#101d34'
 const colours=['#ff5272','#ffd543','#88c8ff','#da8cff','#ff9943','#b7f04e','#ff7cc2','#6e92ff']
 const tau=2*Math.PI
 const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
-const noise=i=>{const n=Math.sin(i*139.87+51.27)*7639.89;return n-Math.floor(n)}
 export function riderColor(id,focusId){
   if(id===focusId)return mint
   let h=0
   for(const ch of String(id))h=(h*31+ch.charCodeAt(0))|0
   return colours[h&7]
 }
-function path(g,p){
-  g.beginPath()
-  g.moveTo(p[0],p[1])
-  for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1])
-}
-function shape(g,colour,p,outline,width=1){
-  path(g,p);g.closePath();g.fillStyle=colour;g.fill()
-  if(outline){g.strokeStyle=outline;g.lineWidth=width;g.stroke()}
-}
-function line(g,colour,width,p){
-  path(g,p);g.strokeStyle=colour;g.lineWidth=width;g.stroke()
-}
-function circle(g,x,y,r,colour,border,width=1){
-  g.beginPath();g.arc(x,y,r,0,tau)
-  if(colour){g.fillStyle=colour;g.fill()}
-  if(border){g.strokeStyle=border;g.lineWidth=width;g.stroke()}
-}
-function fade(g,y1,y2,...stops){
-  const grad=g.createLinearGradient(0,y1,0,y2)
-  stops.forEach((s,i)=>grad.addColorStop(i/(stops.length-1),s))
-  return grad
-}
-
 // Build the alpine panorama once. Tall trees cross the tile edges so that
 // the repeating forest has no seams, even at phone aspect ratios.
-const tile=2200
 function pine(g,x,y,h,seed,distant){
   const dark=distant?'#426486':'#163b54',light=distant?'#638aa3':'#275970'
   g.save();g.translate(x,y);g.scale(h/100,h/100)
@@ -53,10 +31,15 @@ function pine(g,x,y,h,seed,distant){
   }
   g.restore()
 }
-function panorama(index){
+function panorama(index,theme,scale=1){
   const el=document.createElement('canvas')
-  el.width=tile;el.height=950
+  el.width=tile*scale;el.height=950*scale
   const g=el.getContext('2d')
+  g.scale(scale,scale)
+  if(theme.paint){
+    theme.paint(g,index)
+    return el
+  }
   if(index===0){
     // Faceted granite, dark east faces and branching snow gullies.
     for(let i=-1;i<=5;i++){
@@ -95,14 +78,14 @@ function panorama(index){
   return el
 }
 
-function backdrop(g,layers,w,h,pan,lift,t){
-  g.fillStyle=fade(g,0,h*.59,'#21436a','#6395ba','#b1d5e8','#ffe6c4')
+function backdrop(g,layers,w,h,pan,lift,t,theme){
+  g.fillStyle=fade(g,0,h*.59,...theme.sky)
   g.fillRect(0,0,w,h)
   const scale=h/740,x=w*.76,y=h*.23
   const sun=g.createRadialGradient(x,y,0,x,y,145*scale)
-  sun.addColorStop(0,'#fff5cdcc');sun.addColorStop(1,'#ffdea000')
+  sun.addColorStop(0,theme.glow);sun.addColorStop(1,theme.glow.slice(0,7)+'00')
   g.fillStyle=sun;g.fillRect(0,0,w,h)
-  circle(g,x,y,34*scale,'#fff8df')
+  circle(g,x,y,theme.radius*scale,theme.sun)
   for(let i=0;i<layers.length;i++){
     const s=scale*(i===2?1.06:1)
     const phase=pan*[1.8,5.9,14][i]+(i===0?102:0)
@@ -111,7 +94,7 @@ function backdrop(g,layers,w,h,pan,lift,t){
       const x0=Math.floor(u*s),x1=Math.ceil((u+tile)*s)
       if(x1>0)g.drawImage(layers[i],x0,top*s,x1-x0,950*s)
     }
-    if(i===1){
+    if(i===1&&theme===landscapes.alpine){
       // A moving chairlift, behind the tall firs.
       g.save();g.scale(s,s)
       const width=w/s
@@ -163,10 +146,11 @@ function ramp(g,{x,end}){
   line(g,'#16263d',.045,top)
   g.restore()
 }
-function track(g,left,right,bottom){
+function track(g,left,right,bottom,theme){
+  const [base,dark,mid,light,lower,edge,capColour,top]=theme.soil
   if(left<9){
-    // The snow-covered grid recedes into the background under the ghosts.
-    shape(g,'#cae9f8',[-6,.07,-3.8,-.81,5.1,-.81,9,.07])
+    // The starting grid recedes into the background under the ghosts.
+    shape(g,capColour,[-6,.07,-3.8,-.81,5.1,-.81,9,.07])
     for(let i=0;i<8;i++){
       const x=i*.25,y=-i*.1
       shape(g,'#ffffffaa',[-4+x,y,7-x*1.35,y,6.85-x*1.35,y-.05,-3.9+x,y-.05])
@@ -179,30 +163,38 @@ function track(g,left,right,bottom){
     ridge.push(u,-ground(u))
   }
   const cap=depth=>ridge.map((v,i)=>i%2?v+depth*(.83+noise(Math.round(ridge[i-1]*8))*.28):v)
-  shape(g,'#1b2b45',[...ridge,right+1,bottom+1,left-1,bottom+1])
+  shape(g,base,[...ridge,right+1,bottom+1,left-1,bottom+1])
   g.save();g.clip()
   for(let i=Math.floor(left)-3;i<right+3;i++){
     const a=-ground(i),v=1+noise(i)*1.8
-    shape(g,'#263d5a',[i-1,a+.5,i+1.6,a+.5,i+.8,a+v+.3,i-.3,a+v+1])
-    shape(g,'#345273',[i-1,a+.5,i+1,a+.43,i+.55,a+v,i-.1,a+v+.5])
-    shape(g,'#4e7592',[i+.8,a+.38,i,a+v+.05,i-.4,a+.68])
+    if(theme===landscapes.city){
+      const b=-ground(i+1)
+      shape(g,dark,[i,a,i+1,b,i+1,b+1.35,i,a+1.35],base,.045)
+      line(g,mid,.11,[i,a+1.3,i+1,b+1.3,i+1,b+3,i,a+1.3])
+      line(g,dark,.14,[i,a+3,i+1,b+3])
+      line(g,i%4?light:edge,.06,[i+.14,a+.93,i+.84,b+.93])
+      continue
+    }
+    shape(g,dark,[i-1,a+.5,i+1.6,a+.5,i+.8,a+v+.3,i-.3,a+v+1])
+    shape(g,mid,[i-1,a+.5,i+1,a+.43,i+.55,a+v,i-.1,a+v+.5])
+    shape(g,light,[i+.8,a+.38,i,a+v+.05,i-.4,a+.68])
     for(let k=0;k<6;k++){
       const u=i+noise(i*k+101),y=a+.44+noise(i+k+.7)*2.8
-      circle(g,u,y,.019+noise(i*k)*.043,k%2?'#4c6986':'#14273e')
+      circle(g,u,y,.019+noise(i*k)*.043,k%2?light:base)
     }
   }
   // Vary thickness and icicles independently of the visible collision line.
-  for(let i=Math.floor(left*3);i<right*3;i++){
+  if(theme===landscapes.alpine)for(let i=Math.floor(left*3);i<right*3;i++){
     const u=i/3,y=-ground(u),d=.43+noise(i+40)*.82
     shape(g,'#629dc4',[u-.16,y+.28,u+.13,y+.28,u+.01,y+d])
     shape(g,'#bdeeff',[u-.12,y+.29,u-.02,y+.27,u,y+d-.08])
   }
-  line(g,'#5686ae',.45,cap(.39))
-  line(g,'#94d4f4',.38,cap(.26))
-  line(g,'#d3f4ff',.29,cap(.15))
-  line(g,'#fffdfa',.21,ridge)
+  line(g,lower,.45,cap(.39))
+  line(g,edge,.38,cap(.26))
+  line(g,capColour,.29,cap(.15))
+  line(g,top,.21,ridge)
   g.restore()
-  line(g,'#d8fbff',.035,ridge)
+  line(g,theme.rim,.035,ridge)
   for(const r of ramps){
     if(r.end<left||r.x>right)continue
     ramp(g,r)
@@ -218,11 +210,11 @@ function track(g,left,right,bottom){
       circle(g,.09,-.46,.265,'#f8cb6d','#a05d34',.055)
       circle(g,.09,-.46,.14,'#de733b')
       line(g,ink,.04,[.11,-.39,.24,-.28,.38,-.16])
-      shape(g,'#f1ffff',[-.52,-.72,-.34,-.95,.07,-1,.4,-.79,.16,-.81,-.15,-.72])
+      if(theme===landscapes.alpine)shape(g,'#f1ffff',[-.52,-.72,-.34,-.95,.07,-1,.4,-.79,.16,-.81,-.15,-.72])
     }else{
       shape(g,'#45506b',[-.5,0,-.4,-.68,-.08,-1,.32,-.78,.5,0],ink,.045)
       shape(g,'#69839c',[-.46,-.05,-.36,-.57,.05,-.9,.2,-.44,-.16,-.27])
-      shape(g,'#e6f5fa',[-.44,-.54,-.22,-.92,.1,-1,.33,-.74,.23,-.5,-.05,-.68,-.21,-.51])
+      shape(g,theme===landscapes.alpine?'#e6f5fa':'#a7acb3',[-.44,-.54,-.22,-.92,.1,-1,.33,-.74,.23,-.5,-.05,-.68,-.21,-.51])
       line(g,'#ffc251',.09,[-.13,-.11,.03,-.33,.16,-.11])
     }
     g.restore()
@@ -258,117 +250,280 @@ function direction(g,x){
   g.restore()
 }
 
+function stadium(g,left,right,t){
+  if(right<LENGTH-290)return
+  for(let i=Math.floor((left-6)/6);i*6<right+5;i++){
+    const x=i*6
+    if(x<LENGTH-290)continue
+    g.save();g.translate(x,-ground(x)-.3)
+    g.globalAlpha=.83
+    if(i%3===0){
+      line(g,steel,.14,[0,0,0,-6])
+      shape(g,ink,[-.95,-6.5,.95,-6.5,.82,-5.7,-.82,-5.7])
+      for(let j=-2;j<=2;j++)circle(g,j*.33,-6.1,.135,'#fffada')
+      shape(g,'#fff9ce38',[-1,-6,1,-6,4,0,-4,0])
+    }
+    shape(g,'#355471',[0,-2.6,6,-2.6,6,14,0,14])
+    for(let j=0;j<3;j++){
+      const base=-2.3+j*.8
+      line(g,ice,.07,[0,base,6,base])
+      for(let k=0;k<15;k++){
+        const n=i*100+j*15+k,a=k*.4+.2,y=base-.38+.09*Math.sin(t*8+n)
+        const c=n%3?steel:colours[Math.floor(noise(n)*8)]
+        line(g,c,.18,[a-.18,y-.1,a,y+.18,a+.17,y-.2])
+        circle(g,a,y,.16,ink)
+        line(g,snow,.06,[a-.1,y-.08,a+.1,y-.08])
+      }
+    }
+    g.globalAlpha=1
+    g.fillStyle=ink;g.fillRect(0,-.8,6,.8)
+    for(let k=0;k<6;k++)shape(g,i%2?mint:'#ff9751',[k,-.2,k+.5,-.65,k+.8,-.65,k+.3,-.2])
+    g.restore()
+  }
+}
+
+function features(g,left,right,t,p,theme){
+  const alpine=theme===landscapes.alpine
+  const [dust,spray]=theme.spray
+  for(const x of iceFields){
+    if(x>right||x+16<left)continue
+    for(let u=x;u<x+16;u++){
+      const y=-ground(u)
+      shape(g,'#64d6ff',[u,y,u+1,-ground(u+1),u+1,y+.23,u,y+.23])
+      shape(g,snow,[u,y+.13,u+.68,y+.02,u+.94,y+.02,u+.3,y+.13])
+    }
+  }
+  for(const start of deepSnow){
+    if(start>right||start+7<left)continue
+    for(let x=start;x<start+7;x++){
+      const y=-ground(x),v=-ground(x+1)
+      if(alpine)line(g,'#98c6de',.2,[x,y,x+.4,y-noise(x)*.2,x+1,v])
+      else{
+        shape(g,theme.soil[4],[x,y,x+.3,y-noise(x)*.15,x+.65,v-.03,x+1,v,x+1,v+.17,x,y+.17])
+        for(let i=0;i<5;i++){
+          const u=x+noise(x*5+i)
+          circle(g,u,-ground(u)+noise(2*x+i)*.14,.02+noise(x+i)*.04,theme.soil[6])
+        }
+      }
+    }
+  }
+  for(const b of bridges){
+    if(b.start>right||b.end<left)continue
+    for(let x=Math.max(b.start,Math.floor(left));x<Math.min(right,b.end);x++){
+      const y=-ground(x),v=-ground(x+1)
+      const breaking=p.snowTime>.35&&Math.abs(x-p.x)<3
+      shape(g,alpine?'#629dc4':theme.soil[4],[x,y,x+1,v,x+1,v+.24,x,y+.31],ink,.025)
+      shape(g,alpine?snow:theme.soil[6],[x,y,x+.95,v,x+.88,v+.15,x+.09,y+.19])
+      line(g,breaking?'#ff5257':ink,.035,[x+.3,y,x+.55,y+.12,x+.4,y+.26])
+      if(breaking&&p.snowTime>=1.15){
+        const d=(p.snowTime-1.15)*2
+        shape(g,spray,[x,y+d,x+.8,v+d,x+.4,v+d+.45])
+      }
+    }
+  }
+  for(const lip of springs){
+    if(lip<left-1||lip>right+1)continue
+    const y=-ground(lip)
+    line(g,mint,.09,[lip-.8,y+1,lip,y+.92,lip-.8,y+.77,lip,y+.58,lip-.8,y+.5,lip,y])
+    line(g,mint,.18,[lip-.85,y+.44,lip,y])
+  }
+  for(const origin of snowballs){
+    const x=ballX(origin,t)
+    if(x<left-1||x>right+1)continue
+    g.save();g.translate(x,-ground(x)-.71);g.rotate(-t*6.66)
+    circle(g,0,0,.7,alpine?ice:'#51576a',ink,.055)
+    shape(g,alpine?snow:'#adb3b5',[-.6,0,-.4,-.46,.22,-.62,.61,-.12,.28,-.22,.19,.3,-.42,.48])
+    shape(g,steel,[-.4,-.3,-.1,-.25,-.2,.06])
+    g.restore()
+  }
+  const front=avalanche(t)
+  if(t>34&&front<900&&front>left&&front-9<right){
+    for(let i=0;i<35;i++){
+      const x=front-1-noise(i)*8
+      circle(g,x,-ground(x)-noise(i+9)*(front-x)*.6,.6+.42*Math.sin(t*5+i),i%3?spray:dust)
+    }
+  }
+  const wind=gust(p.x,t)
+  if(Math.abs(wind)>1)for(let i=0;i<14;i++){
+    const x=left+((noise(i)+t*wind*.13)%1+1)%1*(right-left),y=-p.y+noise(i+4)*7-5
+    line(g,'#ffffffaa',.034,[x,y,x+wind*.48,y-.04])
+  }
+}
+
 // Bike-local units are centimetres, with the origin between the axles.
 const wheel=RADIUS*100,half=WHEELBASE*50
-function tyre(g,x,turn,paint){
-  g.save();g.translate(x,0);g.rotate(turn)
-  circle(g,0,0,wheel-1,'#0e1626')
-  g.setLineDash([6,3])
-  circle(g,0,0,wheel-1,null,'#050e1a',4)
-  g.setLineDash([])
-  circle(g,0,0,wheel-5,null,'#4c5566',1.8)
-  circle(g,0,0,wheel-9,'#35455a',paint,3)
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI/8,c=Math.cos(a)*(wheel-10),s=Math.sin(a)*(wheel-10)
-    line(g,'#bdceda',1.6,[-c,-s,c,s])
+// Snow light on the upper planes, blue reflected light underneath.
+const vermilion='#fa603b'
+const deep='#13263d',steel='#476582',ice='#a6cee2',snow='#f4fbfc'
+function tyre(g,x,turn){
+  g.save();g.translate(x,0)
+  g.save();g.rotate(turn)
+  // Open spokes let the snow and the moving tree line show through.
+  for(let i=0;i<6;i++){
+    line(g,steel,1.55,[-26,-3,26,3])
+    g.rotate(Math.PI/6)
   }
-  circle(g,0,0,12,'#bacce0','#455065',2)
-  circle(g,0,0,7,'#25364a',paint,2)
+  circle(g,0,0,wheel-7,null,deep,8)
+  g.lineCap='butt';g.setLineDash([6,3])
+  circle(g,0,0,wheel-2,null,deep,4)
+  g.setLineDash([])
+  g.restore()
+  circle(g,0,0,wheel-10,null,steel,3)
+  g.beginPath();g.arc(0,0,wheel-10,-2.8,-.4)
+  g.strokeStyle=ice;g.lineWidth=2.3;g.stroke()
+  circle(g,0,0,11,steel,deep,2)
+  shape(g,ice,[-10,-2,-6,-9,4,-10,10,-4,1,-6])
+  circle(g,0,0,6,deep)
   g.restore()
 }
-function limbs(g,p,thick,c,edge=ink){
-  line(g,edge,thick+5,p);line(g,c,thick,p)
+
+// Draw tapered clothing between moving joints. Width stays constant as
+// the riding position changes, with the gloves and boots fixed to the bike.
+function segment(g,x,y,u,v){
+  g.save();g.translate(x,y);g.rotate(Math.atan2(v-y,u-x))
+  g.scale(Math.hypot(u-x,v-y)/40,1)
 }
-function rider(g,p,colour,focus,delta,time,fall){
-  const orange=focus?'#ff6027':colour,blue=focus?'#0678ed':'#263756'
-  const speed=clamp(Math.abs(p.vx)/18)
-  const turn=clamp(p.spin/6,-1,1)
+function helmet(g,paint){
+  // Shell, snow-lit crown and the cutout below the peak.
+  shape(g,deep,[-22,-4,-18,-14,-9,-21,6,-22,17,-17,22,-9,16,3,26,6,24,15,12,20,1,13,-12,14,-20,8])
+  shape(g,paint,[-21,-4,-16,-14,-8,-19,6,-20,17,-15,20,-10,0,-6,-9,11,-18,6])
+  shape(g,snow,[-21,-4,-16,-15,-9,-20,6,-21,17,-15,3,-17,-5,-11,-9,-13])
+  shape(g,'#263f666e',[-19,2,-5,-6,-9,11,-18,6])
+  shape(g,deep,[-21,-1,1,-8,3,3,-19,6])
+  shape(g,ice,[-21,0,-4,-4,-7,-1,-20,3])
+  shape(g,'#ea872e',[2,-6,20,-9,17,0,10,5,4,3])
+  shape(g,'#ffd978',[2,-6,20,-9,18,-5,4,1])
+  shape(g,'#fff9df',[5,-6,12,-7,7,-2])
+  shape(g,paint,[0,3,11,7,26,4,23,14,13,18,4,12])
+  shape(g,snow,[0,3,11,7,26,4,24,8,11,11])
+  shape(g,deep,[13,13,21,10,20,13,14,15])
+  shape(g,deep,[-5,-8,11,-15,32,-17,35,-13,15,-11,2,-6])
+  shape(g,snow,[-5,-8,11,-16,32,-17,16,-14])
+}
+function rider(g,p,paint,trim,delta,time,fall){
+  const speed=clamp(Math.abs(p.vx)/18),turn=clamp(p.spin/6,-1,1)
   const spring=p.grounded?speed*(Math.sin(time*28)+Math.cos(time*18))*1.65:-5
   const crouch=p.grounded?0:clamp(-p.vy/13,-.65,1)
   const lean=-turn*16+crouch*6
-  const axle=34+delta*.22
-  const hipX=-33+lean*.48,hipY=-62+spring*1.35+crouch*4
-  const shoulderX=-7+lean,shoulderY=hipY-42+speed*8
-  const elbowX=shoulderX+6+lean*.13,elbowY=shoulderY+26
-  const kneeX=11+lean*.16,kneeY=-48+spring*.7
-  const gripY=-74+spring
+  const hx=-35+lean*.48,hy=-65+delta+spring*1.35+crouch*4
+  const sx=-3+lean+speed*5,sy=hy-40+speed*6
+  const ex=sx-5+lean*.13,ey=sy+27
+  const kx=10+lean*.16,ky=-49+delta+spring*.7
+  const grip=-78+delta
   g.save()
   if(fall){
     g.translate(125*fall,-65+66*fall-94*Math.sin(fall*Math.PI))
     g.rotate(fall*7.7)
     g.translate(0,65)
   }
-  // Far arm, jersey, shoulder guard and pack.
-  limbs(g,[shoulderX+6,shoulderY,elbowX+15,elbowY-8,axle+8,gripY-2],13,'#102d61')
-  limbs(g,[hipX,hipY,shoulderX,shoulderY],32,orange)
-  shape(g,'#992642',[hipX-13,hipY-4,hipX+4,hipY-33,hipX+17,hipY-3,hipX+1,hipY+7])
-  line(g,'#ffeac4',5,[hipX-10,hipY-9,hipX+3,hipY-12,hipX+14,hipY-16])
-  limbs(g,[hipX-12,hipY-17,shoulderX-16,shoulderY-3],11,'#1d3345')
-  line(g,colour,4,[hipX-14,hipY-21,shoulderX-18,shoulderY])
-  // Bent knee, shin armour, and foot on the pedal.
-  limbs(g,[hipX-4,hipY,kneeX,kneeY],23,'#193974')
-  line(g,blue,11,[hipX-4,hipY-3,kneeX-4,kneeY-6])
-  line(g,colour,5,[hipX+2,hipY+4,kneeX-8,kneeY+2])
-  limbs(g,[kneeX,kneeY,-10,-14],17,'#e1eaf2')
-  circle(g,kneeX,kneeY,9,'#163859',ink,3)
-  line(g,colour,5,[kneeX-3,kneeY-4,kneeX+5,kneeY])
-  line(g,'#324863',5,[-8,-31,5,-25])
-  limbs(g,[-10,-19,-10,-11,6,-9],13,'#202e45')
-  line(g,'#ffc844',3,[-17,-4,11,-3])
-  // Helmet, peak, goggles and chin bar. Its angle follows the rider.
-  g.save();g.translate(shoulderX+12,shoulderY-21);g.rotate(.15+turn*.28)
-  shape(g,orange,[-23,-7,-15,-19,0,-23,18,-16,24,-6,20,7,26,17,14,24,1,16,-14,18,-23,8],ink,4)
-  shape(g,'#fff2dd',[-21,-8,-14,-17,0,-21,16,-15,8,-11,-4,-16,-15,-6])
-  shape(g,'#13283e',[-21,-1,0,-8,24,-8,20,7,10,7,9,13,1,17,-4,6,-20,8])
-  shape(g,focus?'#ffcd37':'#0ef4ff',[4,-6,23,-7,19,3,7,4])
-  line(g,'#ffffff',3,[7,-3,16,-4])
-  line(g,'#fff',3,[-20,1,-7,-1])
-  shape(g,orange,[0,-11,30,-15,34,-9,24,-9,4,-6],ink,2.4)
-  line(g,'#ffecdb',4,[12,15,22,12])
+  // Far sleeve, collar and wind jacket.
+  shape(g,deep,[sx,sy-7,sx+13,sy-4,18,grip-10,43,grip-6,43,grip+4,13,grip+1,sx,sy+11])
+  shape(g,steel,[sx+8,sy-4,sx+13,sy-4,18,grip-10,35,grip-7,16,grip-6])
+  segment(g,hx,hy,sx,sy)
+  shape(g,deep,[-6,-15,11,-20,31,-22,44,-14,48,1,40,13,12,15,3,19,-6,12])
+  shape(g,paint,[-4,-14,13,-19,30,-21,41,-14,40,8,8,14,1,9])
+  shape(g,'#142d5466',[-4,-14,12,-5,32,-9,38,10,8,14,1,9])
+  shape(g,snow,[4,-16,9,-18,19,-7,17,4,15,-4])
+  shape(g,'#fff3d3',[9,-18,29,-21,35,-18,22,-16,16,-12])
+  shape(g,deep,[29,-21,38,-23,48,-17,43,-5,37,-11])
+  shape(g,trim,[32,-21,38,-22,45,-17,38,-18])
   g.restore()
-  limbs(g,[shoulderX,shoulderY,elbowX,elbowY],16,orange)
-  line(g,'#ffdeb4',4,[shoulderX-7,shoulderY-4,shoulderX+5,shoulderY-8])
-  limbs(g,[elbowX,elbowY,axle,gripY],12,'#142d4b')
-  line(g,colour,5,[elbowX,elbowY-2,axle-9,gripY-2])
-  circle(g,axle,gripY,7,'#121d37')
+  // Riding trousers, knee pad and buckled boot.
+  segment(g,hx,hy,kx,ky)
+  shape(g,deep,[-11,-3,-7,-12,8,-14,36,-11,44,-7,46,3,39,12,11,14,-6,11,-11,6])
+  shape(g,'#29537a',[-10,-2,-6,-11,8,-13,34,-10,23,0,3,5,-7,4])
+  shape(g,trim,[-6,-11,9,-13,29,-10,14,-7])
+  shape(g,ice,[5,-1,18,-6,32,-6,22,-2])
+  g.restore()
+  segment(g,kx,ky,-10,-11+delta)
+  shape(g,deep,[-6,-10,6,-12,22,-9,38,-8,42,8,20,10,2,12,-7,6])
+  shape(g,ice,[8,-10,22,-8,31,-6,33,6,13,8])
+  shape(g,snow,[8,-10,22,-8,31,-6,23,-2,15,-1])
+  shape(g,steel,[16,-3,20,8,16,8])
+  shape(g,steel,[-8,-5,-4,-10,5,-10,10,-4,6,6,-2,7,-8,3])
+  shape(g,paint,[-8,-5,-4,-10,5,-10,0,-6])
+  g.restore()
+  g.save();g.translate(-10,-11+delta)
+  shape(g,deep,[-10,-3,-4,-10,7,-8,12,-3,23,1,23,6,16,9,-11,7])
+  shape(g,steel,[-6,-4,3,-6,9,0,19,1,14,4,1,3])
+  shape(g,ice,[-11,5,22,6,16,8,-11,7])
+  g.restore()
+  g.save();g.translate(sx+12,sy-21);g.rotate(.05+turn*.28)
+  helmet(g,paint)
+  g.restore()
+  segment(g,sx,sy,ex,ey)
+  shape(g,deep,[-12,-5,-4,-12,12,-12,44,-8,48,4,35,11,7,13,-9,9])
+  shape(g,paint,[-11,-4,-3,-11,11,-11,36,-6,38,7,10,11,-8,7])
+  shape(g,'#142d5466',[-3,-11,11,-11,36,-6,38,4,24,2])
+  shape(g,snow,[-10,1,-6,-8,4,-11,1,-5,1,9,-8,7])
+  shape(g,trim,[22,10,30,-7,35,-6,30,9])
+  g.restore()
+  segment(g,ex,ey,35,grip)
+  shape(g,deep,[-6,-7,9,-9,31,-6,36,-9,43,-7,46,0,42,6,34,7,26,5,2,9,-6,5])
+  shape(g,steel,[-6,-7,9,-9,29,-6,14,-2,1,-2])
+  shape(g,snow,[-5,-7,9,-9,21,-7,3,-5])
+  shape(g,paint,[32,-6,36,-9,43,-7,45,-2,39,-4,35,0])
+  g.restore()
   g.restore()
 }
 function motorcycle(g,p,time,colour,focus){
-  const blue=focus?'#0780f5':colour
+  const paint=focus?vermilion:colour,trim=focus?colour:snow
   const turn=p.x/RADIUS
   const delta=p.grounded?Math.sin(p.x*3.2)*2:-3
-  const fall=p.crash?clamp((1.15-p.crash)/.72):0
+  const fall=p.crash?clamp((recovery-p.crash)/.58):0
   g.save()
   if(fall){g.translate(-20*fall,-60*Math.sin(fall*Math.PI)-36*fall);g.rotate(-fall*2.85)}
-  tyre(g,-half,turn,colour);tyre(g,half,turn,colour)
-  limbs(g,[-half,0,3,-7],7,'#b3c9de')
-  line(g,'#ffc345',2.4,[-half,-11,-6,-19,-3,-5,-half,10])
-  circle(g,-half,0,6,'#728ba3',ink,2)
-  limbs(g,[-64,0,-37,-41],8,'#fe6c20')
-  line(g,'#ffe86d',3,[-66,-5,-50,-2,-60,-14,-46,-10,-55,-22,-40,-18,-47,-30,-33,-25])
+  tyre(g,-half,turn);tyre(g,half,turn)
+  // Chain and swingarm pivot about the rear axle as the suspension moves.
+  line(g,deep,2,[-half,-10,-15,-19+delta,-12,-4+delta,-half,10])
+  shape(g,deep,[-half-3,-4,-15,-18+delta,-7,-4+delta,-half,5])
+  shape(g,ice,[-half,-3,-16,-16+delta,-23,-10+delta,-half,1])
+  circle(g,-half,0,5,deep)
+  circle(g,-half,0,2.7,ice)
   g.save();g.translate(0,delta)
-  // Tubular chassis, engine block, exhaust and radiator fins.
-  limbs(g,[-76,-49,-8,-10,21,-10,39,-60,-29,-42,-12,-12],6,'#b0c1db')
-  limbs(g,[23,-28,31,-16,19,-3,-5,-3,-52,-44,-85,-47],6,'#cd752e')
-  limbs(g,[-57,-44,-94,-51],11,'#a9b5c8')
-  line(g,'#f8f8ff',3,[-61,-49,-93,-55])
-  shape(g,'#384969',[-11,-42,15,-42,24,-20,11,-11,-12,-11],ink,3)
-  for(let j=0;j<4;j++)line(g,'#8e9eb6',2,[1,-40+5*j,15+j,-41+5*j])
-  circle(g,7,-14,12,'#385479',ink,4)
-  circle(g,7,-14,5,'#182940')
-  // Anodised fork and both mudguards.
-  limbs(g,[half,-delta,40,-66,32,-78],9,'#f3bf36')
-  line(g,'#d9edfc',7,[half,0,61,-26])
-  circle(g,half,-delta,5,ink)
-  shape(g,blue,[40,-45,72,-52,105,-47,113,-40,77,-44,50,-39],ink,3)
-  shape(g,blue,[-107,-62,-64,-58,-39,-53,7,-51,32,-60,46,-46,27,-26,14,-37,-28,-42,-56,-34,-72,-47],ink,3)
-  shape(g,'#f0fcff',[-75,-54,-20,-47,-44,-33,-58,-34])
-  line(g,ink,8,[-66,-58,-18,-52,11,-53])
-  line(g,colour,4,[11,-49,36,-55,23,-36])
-  shape(g,'#f7faff',[41,-72,54,-75,64,-51,53,-50],ink,2)
-  line(g,ink,5,[31,-76,45,-74,59,-80])
+  // Cradle, cylinder, expansion chamber and high-mounted silencer.
+  shape(g,deep,[-76,-48,42,-58,30,-20,22,-1,-9,2,-52,-39])
+  shape(g,steel,[-48,-40,-16,-36,-14,-13,-23,-15])
+  shape(g,ice,[-46,-39,-19,-36,-31,-32,-20,-16])
+  shape(g,deep,[-36,-31,-22,-32,-25,-22])
+  shape(g,steel,[10,-35,31,-43,26,-22,13,-13])
+  line(g,'#cb7341',6,[-44,-40,-16,-14,-5,-3,19,-6,32,-17,29,-24,18,-28])
+  shape(g,'#ffcc7b',[17,-28,30,-26,34,-18,29,-21])
+  circle(g,8,-14,12,steel,deep,2)
+  circle(g,8,-14,7,deep)
+  shape(g,deep,[-98,-57,-60,-51,-43,-36,-67,-38,-94,-46])
+  shape(g,steel,[-94,-55,-64,-49,-53,-40,-70,-42,-90,-47])
+  shape(g,ice,[-94,-55,-64,-49,-60,-46,-92,-51])
+  // Seat and side panels share the helmet's sunlit ridge and cool shadows.
+  shape(g,deep,[-110,-66,-69,-63,-38,-57,0,-58,33,-66,46,-46,26,-24,8,-37,-27,-42,-51,-33,-65,-37,-77,-51])
+  shape(g,paint,[-110,-66,-73,-62,-41,-52,-21,-48,-54,-35,-74,-53])
+  shape(g,snow,[-110,-66,-73,-62,-51,-55,-71,-59])
+  shape(g,snow,[-75,-54,-25,-46,-50,-34,-62,-39])
+  shape(g,ice,[-75,-54,-50,-43,-25,-46,-50,-34])
+  shape(g,trim,[-84,-55,-49,-50,-30,-44,-60,-48])
+  shape(g,paint,[-7,-51,32,-64,45,-47,27,-26,13,-40])
+  shape(g,'#142d5466',[13,-40,44,-49,27,-26])
+  shape(g,snow,[-7,-51,32,-64,38,-58,26,-59])
+  shape(g,trim,[10,-47,39,-55,23,-42,27,-47])
+  // Fork guards and front fender.
+  shape(g,deep,[30,-76,43,-76,half+5,-delta,half-5,3-delta])
+  shape(g,'#e89b35',[33,-75,42,-74,62,-31,54,-32])
+  shape(g,'#ffe095',[33,-75,37,-73,56,-36,52,-38])
+  shape(g,ice,[53,-37,64,-32,half+3,-delta,half-4,-delta])
+  shape(g,snow,[53,-37,61,-33,half-4,-delta])
+  circle(g,half,-delta,5,deep)
+  circle(g,half,-delta,2.6,ice)
+  shape(g,deep,[39,-48,71,-55,104,-50,115,-40,80,-44,50,-38])
+  shape(g,paint,[39,-48,71,-55,104,-50,114,-42,78,-47,50,-41])
+  shape(g,snow,[52,-50,71,-55,104,-50,78,-51])
+  shape(g,'#142d5466',[39,-48,78,-47,50,-41])
+  line(g,deep,4,[33,-78,46,-77,56,-83])
+  shape(g,deep,[40,-75,55,-78,65,-53,51,-49])
+  shape(g,snow,[42,-74,54,-77,62,-54,51,-53])
+  shape(g,ice,[42,-74,54,-62,62,-54,51,-53])
+  shape(g,paint,[45,-72,55,-74,57,-70,48,-68])
   g.restore();g.restore()
-  rider(g,p,colour,focus,delta,time,fall)
+  rider(g,p,paint,trim,delta,time,fall)
 }
 
 function ribbon(g,points,colour){
@@ -394,7 +549,7 @@ function burst(g,age,x,y,colour){
     line(g,i%3?colour:'#fff',.055,[u,v,u+noise(i)*.15,v-.08])
   }
 }
-function spray(g,p,t){
+function spray(g,p,t,theme){
   const u=p.x-Math.cos(p.angle)*WHEELBASE*.5
   const y=-ground(u)
   for(let i=0;i<32;i++){
@@ -402,7 +557,7 @@ function spray(g,p,t){
     const a=age*(noise(i-13)+.6)
     const x=u-a*p.vx*.12,v=y-a*(1.4+noise(i)*.95)+2.4*a*a
     if(v>-ground(x))continue
-    line(g,i%2?'#ffffffde':'#a7edffca',.05+noise(i-7)*.07,[x,v,x-.18*age,v+.033])
+    line(g,theme.spray[i%2],.05+noise(i-7)*.07,[x,v,x-.18*age,v+.033])
   }
 }
 function nameTag(g,name,x,y,colour,focus){
@@ -413,15 +568,53 @@ function nameTag(g,name,x,y,colour,focus){
   g.fillStyle=focus?ink:colour;g.fillText(name,x,y,w-12)
 }
 
+// A single cached strip shows all possible landscapes without revealing the draw.
+function randomPreview(width,height){
+  const strip=document.createElement('canvas')
+  strip.width=width;strip.height=height
+  const ctx=strip.getContext('2d')
+  const themes=Object.values(landscapes),w=width/themes.length
+  themes.forEach((theme,i)=>{
+    const layers=[0,1,2].map(n=>panorama(n,theme,.4))
+    ctx.save()
+    ctx.translate(i*w,-24)
+    ctx.beginPath();ctx.rect(0,24,w,height);ctx.clip()
+    backdrop(ctx,layers,w,300,0,0,0,theme)
+    if(i){ctx.fillStyle=ink;ctx.fillRect(0,24,4,height)}
+    ctx.restore()
+  })
+  return strip
+}
+
 export function createScene(canvas){
   const g=canvas.getContext('2d',{alpha:false})
-  const layers=[0,1,2].map(panorama)
+  let layers,theme,strip
+  function setDesign(id,preview){
+    if(id==='random'){
+      strip??=randomPreview(preview.width,preview.height)
+      const ctx=preview.getContext('2d')
+      ctx.resetTransform()
+      ctx.drawImage(strip,0,0)
+      return
+    }
+    const next=landscapes[id]||landscapes.alpine
+    if(next!==theme){
+      theme=next
+      layers=[0,1,2].map(i=>panorama(i,theme))
+    }
+    if(preview){
+      const ctx=preview.getContext('2d')
+      // Crop the sky and foreground to frame the landmarks on a wide card.
+      ctx.setTransform(1,0,0,1,0,-36)
+      backdrop(ctx,layers,preview.width,340,0,0,0,theme)
+    }
+  }
   const traces=new Map()
   let previous=0,z=0,vertical=0,current=null
   function reset(){
     traces.clear();previous=z=vertical=0;current=null
   }
-  function draw(riders,focusId,timeMs){
+  function draw(riders,focusId,timeMs,raceTime,cut,photo=false){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
     const dpr=Math.min(window.devicePixelRatio||1,2,Math.max(1,1920/w))
@@ -433,27 +626,36 @@ export function createScene(canvas){
     const t=timeMs/1000
     g.setTransform(pw/w,0,0,ph/h,0,0)
     g.lineJoin=g.lineCap='round'
-    if(!p){backdrop(g,layers,w,h,0,0,t);return}
+    if(!theme)setDesign('alpine')
+    if(!p){backdrop(g,layers,w,h,0,0,t,theme);return}
     const dt=clamp(t-previous,0,.2)
     const restart=!previous||!z||current!==p.id||p.feedback==='respawn'&&traces.get(p.id)?.event!==p.event
     previous=t;current=p.id
+    const clock=raceTime??p.elapsed
     const air=Math.max(0,p.y-ground(p.x)-RADIUS)
+    const punch=p.landing==='perfect'&&p.grounded?clamp(1-(clock-p.landedAt)*4):0
     const speed=clamp(Math.abs(p.vx)/22)
-    const scale=Math.min(w/((w<h?7.4:14)+speed*(w<h?2:6)+air*.5),h/(7.3+speed*1.35+air*.73))
-    const target=clamp((ground(p.x+5)-p.y+RADIUS)*.034,h<430?-.15:-.24,h<430?.04:.15)
+    const scale=photo?Math.min(w/9,h/6):Math.min(w/((w<h?7.4:14)+speed*(w<h?2:6)+air*.5),h/(7.3+speed*1.35+air*1.2))
+    const target=clamp((ground(p.x+5)-p.y+RADIUS)*.034,h<430?-.19:-.31,h<430?.04:.15)
     // Keep the horizon stable over bumps and pull out on bigger jumps.
     const blend=restart?1:1-Math.exp(-dt*8)
     z+=(scale-z)*blend;vertical+=(target-vertical)*blend
-    const px=w*(w<h?.32:.284),py=h*(.62+vertical),offset=py+p.y*z
+    const px=w*(photo?.48:w<h?.32:.284)+punch*9,py=h*(.62+vertical)+punch*5,offset=py+p.y*z
     const left=p.x-px/z,right=p.x+(w-px)/z,bottom=(h-offset)/z
-    backdrop(g,layers,w,h,p.x,p.y,t)
+    backdrop(g,layers,w,h,p.x,p.y,t,theme)
     g.save();g.translate(px-p.x*z,offset);g.scale(z,z)
-    for(const x of checkpoints)if(x>left-2&&x<right+2)banner(g,x,false,p.checkpoint>=x,t)
+    stadium(g,left,right,t)
+    for(const x of checkpoints)if(x>left-2&&x<right+2){
+      banner(g,x,false,p.checkpoint>=x,t)
+      if(x===cut)line(g,'#ff456d',.09,[x,-ground(x),x,-ground(x)-4.5])
+    }
     if(right>LENGTH-1)banner(g,LENGTH,true,true,t)
     for(const r of ramps){
       if(r.x-5<right&&r.x-5>left-1)direction(g,r.x-5)
     }
-    track(g,left,right,bottom)
+    track(g,left,right,bottom,theme)
+    if(photo)line(g,'#ffe97b',.028,[LENGTH,-ground(LENGTH)+.15,LENGTH,-ground(LENGTH)-4])
+    features(g,left,right,clock,p,theme)
     // At a shared start, show a short staggered grid behind the active
     // rider. Fade the offset out as soon as the riders separate.
     const visible=[],pack=[]
@@ -469,7 +671,7 @@ export function createScene(canvas){
     }
     const labels=[]
     visible.push({r:p})
-    for(const {r,offset=0} of visible){
+    for(const {r,offset:stagger=0} of visible){
       const focus=r===p,colour=riderColor(r.id,p.id)
       let trace=traces.get(r.id)
       if(!trace||r.x<trace.x-1||t-trace.t>.4)traces.set(r.id,trace={points:[],event:r.event,born:-2})
@@ -477,8 +679,8 @@ export function createScene(canvas){
       if(trace.event!==r.event){trace.event=r.event;trace.born=t}
       const angle=r.angle
       g.save()
-      if(!focus)g.globalAlpha=offset?.55:clamp(Math.abs(p.x-r.x)*.18,.15,.46)
-      if(offset)g.translate(.6*offset,-.24*offset)
+      if(!focus)g.globalAlpha=stagger?.55:clamp(Math.abs(p.x-r.x)*.18,.15,.46)
+      if(stagger)g.translate(.6*stagger*clamp((LENGTH-p.x)/12),-.24*stagger)
       const floor=-ground(r.x)
       g.beginPath()
       g.ellipse(r.x,floor+.015,.96,.092,-(r.grounded?angle:0),0,tau)
@@ -488,20 +690,28 @@ export function createScene(canvas){
         const y=-r.y+Math.sin(angle)*.92-Math.cos(angle)*.48
         if(trace.points.at(-1)?.[2]!==t)trace.points.push([x,y,t])
         while(trace.points.length&&trace.points[0][2]<t-(r.grounded?.19:.42))trace.points.shift()
+        g.save()
+        g.globalAlpha*=.74
         if(focus){
-          g.save();g.translate(0,.15)
-          ribbon(g,trace.points,r.grounded?'#1695ff':'#ff661b')
+          g.save();g.translate(0,.12)
+          ribbon(g,trace.points,r.boost?'#ffb328':r.grounded?theme.spray[1]:vermilion)
           g.restore()
         }
         ribbon(g,trace.points,colour)
-        if(focus&&r.grounded)spray(g,r,t)
+        g.restore()
+        if(focus&&r.grounded)spray(g,r,t,theme)
       }else trace.points.length=0
       if(focus&&t-trace.born<.66&&['trick','crash','finish'].includes(r.feedback)){
         burst(g,t-trace.born,r.x,r.y,r.feedback==='crash'?'#ff8b1e':mint)
       }
       g.translate(r.x,-r.y)
-      const settle=r.crash?clamp((1.15-r.crash)/.4):0
+      const settle=r.crash?clamp((recovery-r.crash)/.4):0
       g.rotate(-Math.atan2(Math.sin(angle),Math.cos(angle))*(1-settle));g.scale(.01,.01)
+      if(r.boost)shape(g,'#ffd164',[-90,-56,-143-12*Math.sin(44*t),-49,-106,-48,-120,-42,-90,-46])
+      if(focus&&punch)for(const x of [-half,half])for(let i=0;i<18;i++){
+        const a=1-punch
+        circle(g,x+(noise(i)-.6)*130*a,34-125*noise(i+8)*a+80*a*a,punch*5,theme.spray[i%2])
+      }
       motorcycle(g,r,t,colour,focus)
       g.restore()
       const x=px+(r.x-p.x)*z,y=offset-(r.y+1.66)*z-21
@@ -520,13 +730,13 @@ export function createScene(canvas){
       if(label.y<82||label.y>h-44||label.x<43||label.x>w-43)continue
       nameTag(g,label.name,label.x,label.y,label.colour,label.focus)
     }
-    // A few foreground flakes are enough to show speed without hiding a lip.
+    const rain=theme===landscapes.city
     for(let i=0;i<54;i++){
       const layer=.3+noise(i+89)*.7
       const x=((noise(i)*w-p.x*layer*24-t*11)%w+w)%w
-      const y=(noise(i-4)*h+t*27*layer+p.y*8+h)%h
-      line(g,'#f5fcffa6',1.1+layer,[x,y,x+speed*8*layer,y-1])
+      const y=(noise(i-4)*h+t*(rain?485:27)*layer+p.y*8+h)%h
+      line(g,theme.particle,rain?1:1.1+layer,[x,y,x+speed*8*layer,y-(rain?14:1)])
     }
   }
-  return {draw,reset}
+  return {draw,reset,setDesign}
 }

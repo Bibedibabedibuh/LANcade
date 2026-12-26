@@ -1,25 +1,27 @@
-import {items} from './items.js'
+import {items,vices} from './items.js'
 
 // The cards are cut individually so that the painted bevels stay intact.
-const sheet=new Image(),extra=new Image(),tiles=new Map()
+const sheet=new Image(),extra=new Image(),viceSheet=new Image(),tiles=new Map()
 sheet.src='./cards.webp'
 extra.src='./cards-revenge.webp'
+viceSheet.src='./cards-vices.webp'
 const rows=[
   ['bomb','power','speed','full','kick','glove'],
   ['remote','pierce','bombPass','wallPass','suit','heart'],
   ['life','refill','time','mystery','skull','roll'],
-  ['rice','kendama','cake','ice','apple','pop'],
-  ['magnet','decoy']
+  ['magnet','decoy'],
+  vices.slice(0,3),vices.slice(3)
 ]
-export const cardsReady=Promise.all([sheet.decode(),extra.decode()]).then(()=>{
-  const xs=[24,276,526,776,1026,1278],ys=[25,274,520,763]
+export const cardsReady=Promise.all([sheet.decode(),extra.decode(),viceSheet.decode()]).then(()=>{
+  const xs=[24,276,526,776,1026,1278],ys=[25,274,520]
   for(const [row,ids] of rows.entries())for(const [col,id] of ids.entries()){
     const tile=document.createElement('canvas')
     tile.width=tile.height=160
     const c=tile.getContext('2d')
     c.imageSmoothingQuality='high'
     c.beginPath();c.roundRect(0,0,160,160,21);c.clip()
-    if(row===4)c.drawImage(extra,14+376*col,12,364,358,0,0,160,160)
+    if(row>=4)c.drawImage(viceSheet,8+252*col,5+252*(row-4),248,248,0,0,160,160)
+    else if(row===3)c.drawImage(extra,14+376*col,12,364,358,0,0,160,160)
     else c.drawImage(sheet,xs[col],ys[row],236,row===0?237:233,0,0,160,160)
     tiles.set(id,tile)
   }

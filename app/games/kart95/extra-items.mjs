@@ -1,9 +1,10 @@
 // Optional loadouts, defensive items and additional weapons.
 // The offline build never imports this module.
-import {flatten} from '../../public/kart95/physics.js'
-import {cancelDrift,clamp,orbit,items,angle,behind,classicOrder,classicItems,explosion} from '../../public/kart95/track.js'
-import {ally,distance,racing,vulnerable,slotFree,equip,consume,hit,scoreHit,ahead,itemFeedback} from './items.mjs'
+import {flatten,trapImpact} from '../../public/kart95/physics.js'
+import {itemEnabled,cancelDrift,clamp,orbit,items,angle,behind,classicOrder,classicItems,explosion} from '../../public/kart95/track.js'
+import {ally,distance,racing,vulnerable,slotFree,equip,consume,hit,scoreHit,ahead,itemFeedback,startMushroom} from './items.mjs'
 import {threats} from '../../public/kart95/race-feedback.js'
+import {touchesPlaced} from './match.mjs'
 import {shellAim} from './projectiles.mjs'
 function strike(r,p,owner,kind){
   if((owner===p||!p.itemGuard)&&hit(p,owner,r))itemFeedback(r,p,owner,kind)
@@ -13,7 +14,7 @@ const defend=p=>p.trailing||p.item>=4&&p.item<=6
 const extras=[[4,4,5,10,14,15,15,16,24,24],[4,5,6,6,7,8,9,10,14,15,16,23,24,25,26],[6,7,7,8,9,11,11,12,13,14,23,23,25]]
 function pool(r,p,weights){
   const mask=r.settings.enabled??classicItems
-  const allowed=k=>mask&(1<<(k-1))
+  const allowed=k=>itemEnabled(mask,k)
   const pool=[]
   weights.forEach((count,i)=>{
     const k=classicOrder[i]
@@ -21,7 +22,8 @@ function pool(r,p,weights){
   })
   const tier=p.rank===1?0:p.rank/r.players.length>.65?2:1
   const available=k=>allowed(k)&&(k!==12||!(r.blueUntil>r.tick)&&!r.objects.some(o=>o.kind===12))
-  for(const k of extras[tier])if(available(k))pool.push(k,k,k)
+  const bonus=[[29,30,31,32,33],[27,28,29,30,31,32,33,34,35],[27,27,28,29,31,34,35,35]]
+  for(const k of extras[tier].concat(bonus[tier]))if(available(k))pool.push(k,k,k)
   // Custom settings, including a single forced item, override the normal exclusions.
   return pool.length?pool:items.map((_,k)=>k).filter(k=>k&&available(k))
 }
@@ -35,7 +37,7 @@ export function drawWeights(r,p,pool){
   for(const k of pool)weights.set(k,(weights.get(k)||0)+1)
   if(gap){
     for(const k of [1,7,11,13,19,23]){
-      if(!(r.settings.enabled&1<<(k-1)))continue
+      if(!(itemEnabled(r.settings.enabled,k)))continue
       weights.set(k,(weights.get(k)||0)*(1+gap)+gap*pool.length*.12)
     }
   }
@@ -118,20 +120,30 @@ function megaContact(r,a,b){
 function fire(r,p,back){
   const k=p.item
   if(k===14&&r.objects.some(o=>o.kind===14&&o.owner===p.n))return
-  if(k===23){
+  if(k===28){
+    if(p.air||p.rampZ||p.hopZ)return
+    cancelDrift(p)
+    p.air=p.feather=175;p.featherTurn=1;p.featherSpin=null;p.balloonFlight=true;p.balloonShot=r.tick
+    p.heading=p.dir;p.turn=p.rack=p.lean=p.hopV=p.hopZ=0
+    p.slide=p.skid=p.slideTime=p.hopping=p.hopZ=p.ink=0
+  }else if(k===29){
+    p.tail=180;p.tailSwing=p.deluxeItems?48:24;p.tailShot=r.tick;p.tailCooldown=60
+    return
+  }else if(k===23){
     if(p.mega)return
     p.mega=420;p.mini=p.lightning=p.shockPending=p.rivalMini=p.ink=p.cloud=0
   }else if(k===24){
     if(!placeTile(r,p))return
   }else if(k===25){
+    if(p.deluxeItems)p.powShot=r.tick
     for(const q of r.players)if(q!==p&&!ally(p,q)&&racing(q)&&!q.pow&&(r.road.arena||q.s>p.s)){
-      q.pow=90;q.powOwner=p.n
+      q.pow=p.deluxeItems?180:90;q.powOwner=p.n
     }
   }else if(k===26){
     if(p.cloud||p.mega)return
     p.cloud=480;p.cloudOwner=p.n;p.cloudLock=r.tick
   }else if(k===7||k===11){
-    p.boost=32;p.mushroom=true;p.ink=0
+    startMushroom(r,p)
     if(k===11){p.expiry||=r.tick+360;return}
   }else if(k===8){
     p.blooperLaunch=r.tick
@@ -160,20 +172,42 @@ function fire(r,p,back){
       }
     }
     r.objects=r.objects.filter(o=>{
-      if(ally(p,r.players[o.owner-1])||o.kind===explosion||distance(o,p)>144)return true
+      if(ally(p,r.players[o.owner-1])||[27,explosion].includes(o.kind)||distance(o,p)>144)return true
       if(o.flight==null&&[6,12,17].includes(o.kind)&&(o.lock||o.target)===p.n)p.parryTick=r.tick
       return false
     })
   }else{
-    if(k===9){p.expiry||=r.tick+600;p.fireShot=r.tick}
-    const reverse=k===16||back
+    if(k===27)p.yellowShot=r.tick
+    if(k===9){
+      if(!p.deluxeItems)p.expiry||=r.tick+600
+      p.fireShot=r.tick
+    }
+    if(p.deluxeItems&&[9,12,14].includes(k))p.dxThrow=r.tick
+    const reverse=k===16||back&&k!==27
     const dir=p.dir+(reverse?Math.PI:0)
     const target=k===6&&!back?ahead(r,p):null
     const speed=k===4&&!back?.74:k===10?back?.03:.76:reverse?-.9:.96
     const offset=reverse?-2.4:2.4
     r.objects.push({kind:k,owner:p.n,dir,x:p.x+offset*Math.cos(p.dir),y:p.y+offset*Math.sin(p.dir),
       s:p.s+offset,age:0,target:target?.n||0,speed,back:reverse,
-      life:({4:720,9:75,10:165,12:spinyFlightTicks,14:140,16:600})[k]||240})
+      life:({4:720,9:75,10:165,12:spinyFlightTicks,14:140,16:600,27:240,30:720,31:105})[k]||240})
+    const shot=r.objects.at(-1)
+    if([27,30,31].includes(k)||p.deluxeItems&&[9,10,14].includes(k)){
+      shot.deluxe=true
+      if(k===27||k===9||k===14){
+        const distance=k===27?1.6:k===9?.8:1.2
+        shot.life=k===27?1200:k===9?420:243
+        shot.x=p.x+distance*Math.cos(dir);shot.y=p.y+distance*Math.sin(dir)
+      }
+      if(k===10)shot.life=184
+      if(k===31)shot.life=720
+      if(k===30||k===31||k===10){
+        shot.x=p.x+Math.cos(dir)*(back?3.2:1.2)
+        shot.y=p.y+Math.sin(dir)*(back?3.2:1.2)
+        shot.speed=back?0:1.2
+        shot.dropX=shot.x;shot.dropY=shot.y
+      }
+    }
     if(k===14){
       // The remaining throws travel with the boomerang. A new pickup
       // or roulette can occupy the slot while it is away.
@@ -185,6 +219,7 @@ function fire(r,p,back){
   consume(p)
 }
 function blast(r,o,owner,radius){
+  if(owner?.deluxeItems)owner.dxBoom=r.tick
   o.kind=explosion;o.life=24;o.radius=radius
   for(const q of r.players)if(distance(o,q)<radius*radius)strike(r,q,owner,o.kind)
 }
@@ -213,18 +248,101 @@ function move(o,road,speed){
   }
 }
 
+// Deluxe US object slots $1A00..$1BFF. The two piercing shells defeat
+// ordinary weapons, but cancel each other. $70 = $24 becomes $38 on impact.
+const clashKinds=new Set([2,3,4,5,6,9,10,12,14,16,17,27,30,31])
+const piercing=o=>o.kind===12||o.kind===27
+const liveShot=o=>o.life>0&&o.flight==null&&!o.rival&&clashKinds.has(o.kind)
+const shotHeight=o=>o.projectile?o.z||0:Math.round((o.lift||0)*640)
+function knockAway(o,vz){
+  o.flight=shotHeight(o)
+  o.vz=vz
+  o.life=120
+  delete o.lock
+  if(!o.projectile){
+    const speed=o.kind===27?1.6:o.kind===14?1.2:o.kind===9?.8:0
+    o.vx=speed*Math.cos(o.dir||0);o.vy=speed*Math.sin(o.dir||0)
+  }
+}
+function deluxeClashes(r){
+  const {objects,players}=r
+  const whole=v=>Math.floor(v/.4+1e-8)
+  const flip=r.road.mirror?-1:1
+  for(let i=0;i<objects.length;i++){
+    const a=objects[i]
+    if(!liveShot(a)||a.age<4||shotHeight(a)>0x420)continue
+    for(let j=i+1;j<objects.length;j++){
+      const b=objects[j]
+      if(!liveShot(b)||b.age<4||shotHeight(b)>0x420)continue
+      const dx=whole(b.x)-whole(a.x),dy=whole(b.y*flip)-whole(a.y*flip)
+      if(dx< -4||dx>=4||dy< -4||dy>=4)continue
+      const p=players[a.owner-1],q=players[b.owner-1]
+      if(p&&ally(p,q))continue
+      // A kart already inside both hitboxes reacts before the slot-pair
+      // pass. Let weapons() resolve it once in the normal slot order.
+      const touches=(kart,o,owner)=>!ally(kart,owner)&&
+        (kart===owner?o.age>=35&&o.kind!==14:!kart.itemGuard)&&
+        !(o.armed>1)&&(!o.projectile||o.age>=8)&&
+        (o.placed||o.projectile?touchesPlaced(kart,o,r):distance(kart,o)<=3.6)
+      if(players.some(k=>vulnerable(k)&&!k.shellSpin&&!k.banana&&
+        touches(k,a,p)&&touches(k,b,q)))continue
+      const breakA=!piercing(a)||piercing(b),breakB=!piercing(b)||piercing(a)
+      if(a.kind===10||b.kind===10){
+        if(a.kind===10)blast(r,a,p,10)
+        if(b.kind===10)blast(r,b,q,10)
+      }
+      if(breakA&&a.kind!==explosion)knockAway(a,256)
+      if(breakB&&b.kind!==explosion)knockAway(b,256)
+      if(a.flight!=null||b.flight!=null){
+        if(p)p.dxClash=r.tick
+        if(q)q.dxClash=r.tick
+      }
+      if(breakA)break
+    }
+  }
+}
+
 function defendKarts(r){
+  const dx=r.players[0]?.deluxeItems
   const players=r.players
   for(const p of players){
     tickPowers(r,p)
     if(!racing(p))continue
+    if(p.tail){
+      p.tail--
+      if(p.tailCooldown)p.tailCooldown--
+      if(p.tailSwing){
+        p.tailSwing--
+        const a=p.dir+Math.PI+p.tailSwing*Math.PI/12
+        const tip={x:p.x+3*Math.cos(a),y:p.y+3*Math.sin(a)}
+        for(const q of players)if(q!==p&&!ally(q,p)&&vulnerable(q)&&distance(q,tip)<7)strike(r,q,p,29)
+        if(!dx)for(const o of r.objects)if(o.owner!==p.n&&o.life>0&&![27,explosion].includes(o.kind)&&!ally(p,players[o.owner-1])&&distance(o,tip)<7){
+          if([6,12,17].includes(o.kind))p.parryTick=r.tick
+          o.life=0
+        }
+      }
+      // The tail can bat away ordinary objects from the fourth field
+      // until the end of the swing. The ROM rejects a radius of 20 px.
+      if(dx&&p.tailCooldown>=11&&p.tailCooldown<=56){
+        for(const o of r.objects)if(liveShot(o)&&!piercing(o)&&!ally(p,players[o.owner-1])&&
+          shotHeight(o)<=0x420&&distance(p,o)<64){
+          if([6,17].includes(o.kind))p.parryTick=r.tick
+          knockAway(o,64)
+          p.dxSwat=r.tick
+        }
+      }
+      if(!p.tail){
+        p.tailSwing=p.tailCooldown=0
+        if(p.item===29)equip(p,0)
+      }
+    }
     if(p.rocket){
       for(const q of players)if(q!==p&&distance(p,q)<10)strike(r,q,p,13)
     }
     if(!defend(p))continue
     for(let i=p.ammo-1;i>=0;i--){
       const shield=p.trailing?behind(p):orbit(p,r.tick,i)
-      const missile=r.objects.find(o=>o.life>0&&o.flight==null&&o.owner!==p.n&&!ally(p,players[o.owner-1])&&![12,explosion].includes(o.kind)&&distance(o,shield)<3)
+      const missile=r.objects.find(o=>o.life>0&&o.flight==null&&o.owner!==p.n&&!ally(p,players[o.owner-1])&&![12,27,explosion].includes(o.kind)&&(!dx||shotHeight(o)<=0x420)&&distance(o,shield)<3)
       if(missile){
         if([6,17].includes(missile.kind))p.parryTick=r.tick
         missile.life=0;consume(p,i);continue
@@ -233,10 +351,39 @@ function defendKarts(r){
       if(q){strike(r,q,p,p.item);consume(p,i)}
     }
   }
+  if(dx&&r.objects.length>1)deluxeClashes(r)
 }
 
 function advance(r,o,owner){
+  if(o.flight!=null){
+    o.x+=o.vx;o.y+=o.vy
+    o.flight+=o.vz;o.vz-=8
+    o.lift=o.flight/640
+    if(o.flight<=0)o.life=0
+    return
+  }
   const {road,players}=r
+  if(o.kind===27){
+    if(o.age<=4)return
+    if(o.impact)o.impact--
+    // Sweep in sub-steps. Karts and weapons never consume the yellow shell.
+    for(let i=0;i<4;i++){
+      o.x+=Math.cos(o.dir)*.4;o.y+=Math.sin(o.dir)*.4
+      const tile=road.surface(o.x,o.y)
+      if(tile>=128||tile>=32&&tile<64){
+        owner.dxBoom=r.tick
+        o.kind=explosion;o.radius=3;o.life=24
+        return
+      }
+      for(const q of players)if(q!==owner&&!ally(q,owner)&&vulnerable(q)&&distance(q,o)<4&&!(o.touched&1<<q.n)){
+        o.touched=(o.touched||0)|1<<q.n
+        o.impact=12;strike(r,q,owner,27)
+      }
+      if(!owner.deluxeItems)for(const other of r.objects)if(other!==o&&other.life>0&&![27,explosion].includes(other.kind)&&
+        !ally(owner,players[other.owner-1])&&distance(o,other)<3)other.life=0
+    }
+    return
+  }
   if(o.kind===12){
     // Keep the warning on a valid target even if another kart passes.
     // If it leaves the race, resume pursuit with the unused flight time.
@@ -257,12 +404,41 @@ function advance(r,o,owner){
     }
     return
   }
-  if(o.kind===10){
+  if(o.deluxe&&[10,30,31].includes(o.kind)){
+    // Egg, dropped fireball and Bob-omb share the forward lob.
+    const n=Math.max(0,o.age-4)
+    if(!o.back&&n<=80){
+      o.lift=(320+n*(316-4*n))*.4/256
+      if(n){o.x+=Math.cos(o.dir)*o.speed;o.y+=Math.sin(o.dir)*o.speed}
+      if(o.lift>1.6)return
+    }else{
+      // A grounded egg keeps hopping with an 18-field period.
+      const hop=Math.max(0,o.age-(o.back?5:85))%18
+      o.lift=o.kind===30?4*hop*(17-hop)*.4/256:0
+      if(o.kind===31){
+        if(!o.landed){o.landed=o.age;o.dropX=o.x;o.dropY=o.y}
+        const phase=o.dir+Math.PI+(o.age-o.landed)*Math.PI/32
+        o.x=o.dropX+2.4*Math.cos(phase)
+        o.y=o.dropY+2.4*Math.sin(phase)
+      }
+    }
+    if(o.kind===10){
+      if(!o.life||players.some(p=>racing(p)&&!ally(p,owner)&&distance(p,o)<4&&(o.age>36||p!==owner)))blast(r,o,owner,10)
+      return
+    }
+  }else if(o.kind===10){
     if(o.age<35)move(o,road,o.speed)
     if(!o.life||players.some(p=>racing(p)&&!ally(p,owner)&&distance(p,o)<4&&(o.age>36||p!==owner)))blast(r,o,owner,10)
     return
   }
-  if(o.kind===14){
+  if(o.deluxe&&o.kind===9){
+    const n=Math.max(0,o.age-4)%18
+    o.lift=16*n*(17-n)*.4/256
+    if(o.age>4)move(o,road,.8)
+  }else if(o.deluxe&&o.kind===14){
+    if(o.age===124)o.dir+=Math.PI
+    if(o.age>4){o.x+=Math.cos(o.dir)*1.2;o.y+=Math.sin(o.dir)*1.2}
+  }else if(o.kind===14){
     if(o.age>34){
       o.dir=Math.atan2(owner.y-o.y,owner.x-o.x)
       if(distance(o,owner)<2){
@@ -283,13 +459,18 @@ function advance(r,o,owner){
       o.dir+=clamp(angle(aim-o.dir),-.17,.17)
     }
     move(o,road,2.35)
-  }else if(o.kind===4){
+  }else if(o.deluxe&&(o.kind===30||o.kind===31)){
+    // Positions were advanced above, only the contact pass remains.
+  }else if(o.kind===4||o.kind===30){
     if(!o.back&&o.age<31){move(o,road,o.speed);return}
   }else if(o.kind!==16&&o.speed)move(o,road,Math.abs(o.speed)*2.3)
   if(!o.life)return
   for(const p of players){
     if(ally(p,owner)||p===owner&&(o.age<35||o.kind===14)||p!==owner&&p.itemGuard||!vulnerable(p)||(o.kind===24?Math.max(Math.abs(p.x-o.x),Math.abs(p.y-o.y))>2.2:distance(p,o)>3.6))continue
-    if(o.kind===16){
+    if(o.kind===30){
+      cancelDrift(p);trapImpact(p,true,337+r.tick);p.shield=45
+      itemFeedback(r,p,owner,30);scoreHit(p,owner)
+    }else if(o.kind===16){
       // A second shrinking effect must not cancel lightning's growth
       // animation or shorten the time already left on the kart.
       p.mini=Math.max(p.mini||0,300)

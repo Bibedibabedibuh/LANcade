@@ -2,23 +2,30 @@ import {rosterBots} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {courses,tours,HZ,clamp,onMat} from './courses.js'
 import {deg} from './flight.js'
-import {draw,colors,mouse,orient} from './view.js'
+import {draw,courseCard,paintCard,colors,mouse,orient} from './view.js'
 import {sound,unlock} from './sound.js'
 
 const $=id=>document.getElementById(id),party=parent.PARTY,keys=party.keys
 const report=gameReport('Minigolf Mayhem'),held=new Set()
-const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
 const open=()=>document.querySelector('dialog[open]')||parent.document.querySelector('dialog[open]')
 let socket,id,watch=false,state,hero,seq=0,pending,follow=null,aim,layout,noticeTimer,previous,received=0,lastEvent=0
 let history=[],replay=0,stopping=false,previousClock,scoreKey
 let tee,drag=null,dirty=false,lastPlace=0
+let endTimer,finishAt=0
+const effects=new Map()
+const timed=()=>state.scoring==='time'
+const metric=()=>timed()?'Gesamtzeit':'Schläge'
+const rules=()=> (timed()?'Die kürzeste Gesamtzeit gewinnt.':'Die wenigsten Schläge gewinnen.')+
+  ' Bei Gleichstand zählen mehr geschaffte Löcher, dann der kürzere Restweg und zuletzt '+(timed()?'weniger Schläge.':'die kürzere Zeit.')+
+  ' Bei Aufgabe, Zeitablauf oder zehn erfolglosen Schlägen zählen elf Schläge und das volle Zeitlimit.'
 const host=()=>state?.hostId===id&&!watch
 const send=obj=>{if(socket?.readyState===1)socket.send(JSON.stringify(obj))}
 const active=()=>hero&&!hero.done&&!hero.dnf
 const live=()=>active()&&['countdown','playing'].includes(state.phase)
 const canAim=()=>live()&&!hero.rolling&&!hero.reset&&!pending
 const canPlace=()=>canAim()&&!hero.shots&&courses[state.hole].mat
-const seconds=t=>(t/HZ).toFixed(2).replace('.',',')+' s'
+const seconds=t=>(t/HZ).toFixed(3).replace('.',',')+' s'
+const strokes=n=>n+(n===1?' Schlag':' Schläge')
 const metres=n=>(n/100).toFixed(2).replace('.',',')+' m'
 const time=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
 function node(tag,text,cls){
@@ -48,20 +55,20 @@ function settings(){
   const label=k=>keys.label('rtminigolf',k)
   $('keyShot').textContent=label('shot')
   $('keyPlace').textContent=label('place')
-  $('placeInfo').textContent='Im Fischereihafen kannst du vor dem ersten Schlag auf die helle Matte tippen oder den Ball ziehen. Halte '+label('place')+' oder am Gamepad die Platzierungstaste und nutze die Richtungen. A führt ins Becken, B zur Fahne. Die Rohre führen nur zum gegenüberliegenden Kai.'
+  $('placeInfo').textContent='Auf allen Bahnen mit Abschlagmatte kannst du vor dem ersten Schlag auf die helle Matte klicken oder den Ball ziehen. Halte '+label('place')+' oder am Gamepad die Platzierungstaste und nutze die Richtungen. Farbige Schächte tragen auf beiden Seiten denselben Buchstaben.'
   $('controls').textContent='Drehen mit '+label('left')+' und '+label('right')+', Stärke mit '+label('up')+' und '+label('down')+'. Für Feinschritte '+label('fine')+' halten. Schlag mit '+label('shot')+', Rangliste mit '+label('ranks')+'.'
   held.clear()
 }
 settings()
 addEventListener('lancade-keys',settings)
-for(const key of ['audioOn','reduce']){
-  const pref='rtminigolf.'+party.preferenceProfile+'.'+key
-  $(key).checked=localStorage.getItem(pref)==null?key==='audioOn'||matchMedia('(prefers-reduced-motion: reduce)').matches:localStorage.getItem(pref)==='true'
-  $(key).onchange=()=>localStorage.setItem(pref,$(key).checked)
-}
-$('play').classList.toggle('touch',touch)
+const prefPrefix='rtminigolf.'+party.preferenceProfile+'.'
+const savedMotion=localStorage.getItem(prefPrefix+'reduce')
+const reduced=savedMotion==null?matchMedia('(prefers-reduced-motion: reduce)').matches:savedMotion==='true'
+$('audioOn').checked=localStorage.getItem(prefPrefix+'audioOn')!=='false'
+$('audioOn').onchange=()=>localStorage.setItem(prefPrefix+'audioOn',$('audioOn').checked)
 $('guide').onclick=$('options').onclick=()=>{
   $('giveup').hidden=!active()||state.phase!=='playing'
+  $('holeTip').textContent=courses[state.hole]?.tip??tours[state.tour].intro
   $('help').showModal()
 }
 $('giveup').onclick=()=>{$('help').close();$('confirm').showModal()}
@@ -73,27 +80,69 @@ $('seconds').onchange=()=>send({type:'time',seconds:+$('seconds').value})
 for(const [button,action] of [['addBot','add'],['fillBots','fill']]){
   $(button).onclick=()=>send({type:'bot',action,level:$('level').selectedIndex})
 }
-tours.forEach((t,i)=>$('tour').add(new Option(t.name+' · '+(t.holes.length===1?'1 Loch':t.holes.length+' Löcher'),i)))
+for(const modern of [true,false]){
+  const group=node('optgroup')
+  group.label=modern?'Themenkurse':'Originalkurse und Classic'
+  tours.forEach((t,i)=>{
+    if((i>=12)===modern)group.append(new Option(t.name+' · '+(t.holes.length===1?'1 Loch':t.holes.length+' Löcher'),i))
+  })
+  $('tour').append(group)
+}
+document.querySelectorAll('[data-world]').forEach(b=>b.onclick=()=>send({type:'tour',tour:Number(b.dataset.world)}))
 $('tour').onchange=()=>send({type:'tour',tour:+$('tour').value})
 $('contacts').onchange=()=>send({type:'contacts',enabled:$('contacts').checked})
+$('scoreMode').onchange=()=>send({type:'scoring',scoring:$('scoreMode').value})
+$('speed').onclick=()=>send({type:'speed',speed:state.speed===8?1:8,hole:state.hole,round:state.round})
+let selected=0
+function inspect(index){
+  const {holes}=tours[state.tour]
+  selected=(index+holes.length)%holes.length
+  const hole=holes[selected],c=courses[hole],dialog=$('detail')
+  dialog.querySelector('h2').textContent=c.name+(c.par?' · Par '+c.par:'')
+  dialog.querySelector('p').textContent=c.parts?c.tip+' '+c.miss:c.tip
+  dialog.querySelector('strong').textContent=(selected+1)+' / '+holes.length
+  paintCard(dialog.querySelector('canvas'),hole)
+  if(!dialog.open)dialog.showModal()
+}
+$('backHole').onclick=()=>inspect(selected-1)
+$('nextHole').onclick=()=>inspect(selected+1)
 function setup(){
   const tour=tours[state.tour]
   $('tour').value=state.tour
   $('contacts').checked=state.contacts
   $('mode').textContent=state.contacts?'an':'aus'
-  $('contacts').disabled=$('tour').disabled=!host()
-  $('coast').style.setProperty('--scene','url('+tour.art+(tour.art==='harbor'?'.png':'.webp')+')')
+  $('scoreMode').value=state.scoring
+  const goal=timed()?'Loche mit der kürzesten Gesamtzeit ein.':'Loche mit möglichst wenigen Schlägen ein.'
+  for(const node of document.querySelectorAll('.room-goal,.room-help-goal'))node.textContent=goal
+  $('scoreMode').disabled=$('contacts').disabled=$('tour').disabled=!host()
+  $('scoreRules').textContent=rules()
+  $('coast').style.setProperty('--scene',tour.cover!=null?'url(site'+courses[tour.holes[0]].scene+'.webp)':'url('+tour.art+(['harbor','dust'].includes(tour.art)?'.png':'.webp')+')')
+  for(const b of document.querySelectorAll('[data-world]')){
+    b.disabled=!host()
+    b.setAttribute('aria-pressed',String(Number(b.dataset.world)===state.tour))
+  }
   document.querySelector('.stamp').textContent=tour.name
-  document.querySelector('.postcard p').textContent=tour.intro
-  document.querySelector('.itinerary').hidden=!!state.tour
-  $('stages').hidden=!state.tour
-  $('stages').replaceChildren(...tour.holes.map((h,i)=>{
-    const row=node('span',courses[h].name)
-    row.prepend(node('b','0'+(i+1)))
-    return row
-  }))
+  document.querySelector('.postcard p,.room-help #tourIntro').textContent=tour.intro
+  if($('stages').dataset.tour!==String(state.tour)){
+    $('detail').close()
+    $('stages').dataset.tour=state.tour
+    $('stages').scrollTop=0
+    $('stages').replaceChildren(...tour.holes.map((h,i)=>{
+      const row=node('figure'),caption=node('figcaption')
+      caption.append(node('b',String(i+1).padStart(2,'0')),node('span',courses[h].name))
+      row.append(courseCard(h),caption)
+      row.tabIndex=0
+      row.setAttribute('role','button')
+      row.setAttribute('aria-label',courses[h].name+' · Vorschau')
+      row.onclick=()=>inspect(i)
+      row.onkeydown=e=>{
+        if(e.key==='Enter'||e.code==='Space'){e.preventDefault();inspect(i)}
+      }
+      return row
+    }))
+  }
   const all=state.players
-  $('hostTools').hidden=$('start').hidden=!host()
+  $('botTools').hidden=$('seconds').disabled=$('start').hidden=!host()
   $('seconds').value=state.seconds
   rosterBots($('addBot'),{host:host(),players:all,isBot:p=>p.level!=null,
     remove:id=>send({type:'bot',action:'remove',id}),fill:$('fillBots')})
@@ -101,7 +150,7 @@ function setup(){
   const solo=tour.solo&&!state.session&&all.filter(p=>p.online).length===1
   $('start').disabled=!solo&&all.filter(p=>p.online).length<2
   $('start').textContent=solo?'Training starten':'Runde starten'
-  $('waiting').textContent=watch?'Du schaust zu.':!host()?'Warte auf den Host · '+state.seconds+' Sekunden je Bahn':
+  $('waiting').textContent=watch?'Du schaust zu.':!host()?'Warte auf den Host':
     solo?'Einzeltraining · Du kannst auch Gäste oder Bots hinzufügen.':$('start').disabled?'Lade jemanden ein oder füge einen Bot hinzu.':
     !state.session&&all.filter(p=>p.online&&p.level==null).length===1?'Training gegen Bots · Ergebnis bleibt lokal.':'Alle starten gemeinsam. Jede Kugel spielt im eigenen Tempo.'
   $('roster').replaceChildren(...all.map((p,i)=>{
@@ -125,28 +174,42 @@ function present(){
   const tour=tours[state.tour]
   const rows=state.ranking.map(({id:pid,rank})=>{
     const p=state.players.find(q=>q.id===pid)
-    return {...p,rank,own:p.id===id,values:[p.holes+'/'+tour.holes.length,seconds(p.elapsed),p.total],hint:p.dnf?'Ausgeschieden':p.rest?'Restweg '+metres(p.rest):p.level!=null?'Bot':null,
-      detail:p.dnf?'Ausgeschieden':p.holes+' von '+tour.holes.length+' eingelocht · '+seconds(p.elapsed)}
+    return {...p,rank,own:p.id===id,values:[p.holes+'/'+tour.holes.length,...(timed()?[p.total,seconds(p.elapsed)]:[seconds(p.elapsed),p.total])],hint:p.dnf?'Ausgeschieden':p.rest?'Restweg '+metres(p.rest):p.level!=null?'Bot':null,
+      detail:p.dnf?'Ausgeschieden':p.holes+' von '+tour.holes.length+' eingelocht · '+(timed()?seconds(p.elapsed):strokes(p.total))}
   })
-  report.present({report:state.report,rows,columns:['Löcher','Zeit','Schläge'],host:host(),session:state.session,canAdvance:!!hero&&!hero.dnf,
-    meta:tour.name,send,again:host()?()=>send({type:'start',round:state.round}):null,againLabel:'Revanche',
+  report.present({report:state.report,rows,columns:['Löcher',timed()?'Schläge':'Zeit',metric()],host:host(),session:state.session,canAdvance:!!hero&&!hero.dnf,
+    meta:tour.name+' · '+metric(),send,again:host()?()=>send({type:'start',round:state.round}):null,againLabel:'Revanche',
     back:host()?()=>send({type:'lobby',round:state.round}):null,backLabel:'Zum Abschlag',
-    description:'Mehr Löcher, weniger Schläge, kürzerer Restweg, dann schnellere Zeit. Offene Bahnen zählen elf Schläge und das volle Zeitlimit. Titel geben keine Punkte.',
-    stats:box=>box.append(statistics(['Name',...tour.holes.map((_,i)=>String(i+1)),'Restweg','Zeit','Bande','Hilfe','Wasser','Endspurt'],rows.map(p=>({slot:p.slot,
-      values:[p.name,...tour.holes.map((_,i)=>p.cards[i]?.shots??'–'),metres(p.rest),seconds(p.elapsed),p.banked,p.assists,p.splashes,p.ice]}))))
+    description:rules(),
+    stats:box=>box.append(statistics(['Name',...tour.holes.map((_,i)=>String(i+1)),'Restweg','Schläge','Zeit','Bande','Hilfe','Wasser','Endspurt'],rows.map(p=>({slot:p.slot,
+      values:[p.name,...tour.holes.map((_,i)=>{
+        const card=p.cards[i]
+        return card?(card.holed?'':'× ')+(timed()?seconds(card.ticks):card.shots):'–'
+      }),metres(p.rest),p.total,seconds(p.elapsed),p.banked,p.assists,p.splashes,p.ice]}))))
   })
 }
 function scores(mid=false){
   const box=$(mid?'midRanks':'scores')
-  const rows=state.players.slice().sort((a,b)=>Number(!!a.dnf)-Number(!!b.dnf)||b.holes-a.holes||a.total-b.total||a.rest-b.rest||a.elapsed-b.elapsed||a.shots-b.shots)
-  const key=JSON.stringify(rows.map(p=>[p.id,p.total,p.shots,p.done,p.dnf,p.online,p.name]))
-  if(!mid&&key===scoreKey)return
+  const rows=state.ranking.map(({id,rank})=>({...state.players.find(p=>p.id===id),rank}))
+  const key=JSON.stringify(rows.map(p=>[p.id,p.rank,p.total,p.shots,p.done,p.dnf,p.online,p.name]))
+  function summary(p){
+    if(p.dnf)return 'Ausgeschieden'
+    const card=p.cards[state.index],ticks=card?.ticks??Math.max(0,state.tick)
+    const subtotal=timed()?seconds(ticks):strokes(card?.shots??p.shots)
+    const sum=timed()?seconds(p.elapsed+(card?0:ticks)):p.total+(card?0:p.shots)
+    return (!p.online?'Offline · ':'')+(card?(card.holed?'✓ ':'× '):'')+subtotal+' · Σ '+sum
+  }
+  if(!mid&&key===scoreKey){
+    // Leave focused buttons in place as the round clock advances.
+    if(timed())rows.forEach((p,i)=>{
+      if(!p.done)box.children[i].lastElementChild.textContent=summary(p)
+    })
+    return
+  }
   if(!mid)scoreKey=key
   box.replaceChildren(...rows.map(p=>{
     const row=node(mid?'div':'button')
-    const card=p.cards[state.index]
-    row.append(badge(p.slot),name(p),node('small',p.dnf?'Ausgeschieden':!p.online?'Offline':
-      (card?(p.holed?'✓ '+card.shots:'× '+metres(card.rest)):p.shots+' Schläge')+' · Σ '+(p.total+(card?0:p.shots))))
+    row.append(node('b',p.rank?p.rank+'.':'–'),badge(p.slot),name(p),node('small',summary(p)))
     if(!mid){
       row.onclick=()=>{if(!active()&&!p.done){follow=p.slot;replay=0;watchHud()}$('board').close()}
     }
@@ -161,6 +224,9 @@ function overview(active){
 }
 $('overview').onclick=()=>overview($('overview').getAttribute('aria-pressed')!=='true')
 function watchHud(){
+  $('speed').hidden=!state.canSpeed||!host()
+  $('speed').setAttribute('aria-pressed',String(state.speed===8))
+  $('speed').textContent=state.speed===8?'Tempo 1×':'Bots 8×'
   $('follow').textContent=follow==null?'Übersicht':'#'+(follow+1)+' · '+state.players[follow].name
   $('clap').hidden=!hero||hero.dnf
   $('replay').hidden=!hero?.holed||history.length<2
@@ -181,6 +247,11 @@ $('replay').onclick=()=>{replay=replay?0:performance.now();watchHud()}
 function onEvent(e){
   if(e.n<=lastEvent)return
   lastEvent=e.n
+  if((e.type==='cup'||e.type==='water')&&!reduced){
+    const duration=e.type==='cup'?390:360
+    effects.set(e.slot,{...e,start:received,duration})
+    finishAt=Math.max(finishAt,received+duration)
+  }
   const own=e.slot===hero?.slot
   if(e.type==='gate'&&!state.contacts&&e.slot!==(follow??hero?.slot))return
   sound(e.type,own||e.type==='gate')
@@ -200,9 +271,12 @@ function receive(s){
   state=s;received=performance.now()
   hero=watch?null:s.players.find(p=>p.id===id)
   const lobby=s.phase==='lobby',finished=s.phase==='finished'
+  if(!lobby&&$('detail').open)$('detail').close()
   $('setup').hidden=!lobby
   $('play').hidden=lobby||finished
   if(changed){
+    clearTimeout(endTimer);endTimer=null
+    if(fresh){effects.clear();finishAt=0}
     for(const d of document.querySelectorAll('dialog[open]'))d.close()
     if(!finished)report.stop()
     if(s.phase==='break')replay=0
@@ -212,15 +286,29 @@ function receive(s){
       overview(!!course?.mat)
       tee=null;dirty=false;drag=null
       lastEvent=0;previousClock=null;follow=null;replay=0;history=[]
-      aim={angle:courses[s.hole]?.angle??0,power:68}
+      aim={angle:course?.angle??0,power:course?.power??68}
       $('play').classList.toggle('last',s.hole===2)
-      $('play').classList.toggle('harbor',!!course?.channels)
-      if(!lobby)$('play').style.setProperty('--land',course.art?'url('+course.art+'.png)':'url('+(s.hole<3?s.hole:'sea'+course.theme)+'.webp)')
+      $('play').classList.toggle('scenic',course?.art==='dust'||course?.scene!=null)
+      $('play').dataset.theme=course?.scene!=null?course.theme:''
+      $('play').classList.toggle('harbor',!!course?.channels&&course.scene==null)
+      if(!lobby)$('play').style.setProperty('--land',course.scene!=null?'url(site'+course.scene+'.webp)':course.art?'url('+course.art+'.png)':'url('+(s.hole<3?s.hole:'sea'+course.theme)+'.webp)')
     }
   }
   if(changed||lobby)$('help').querySelector('h2').textContent=tours[s.tour].name+' · Kontakte '+(s.contacts?'an':'aus')
   if(lobby)return setup()
-  if(finished)return present()
+  if(changed)$('scoreRules').textContent=rules()
+  for(const e of s.events)onEvent(e)
+  if(finished){
+    if(finishAt>received){
+      $('play').hidden=false
+      $('bottom').hidden=$('watchBar').hidden=true
+      replay=0
+      endTimer??=setTimeout(()=>{$('play').hidden=true;present()},finishAt-received)
+    }else{
+      clearTimeout(endTimer);present()
+    }
+    return
+  }
   if(pending&&pending.version!==hero?.version)pending=null
   if(hero?.shots){tee=null;dirty=false;drag=null}
   $('placeHint').hidden=!canPlace()
@@ -229,14 +317,13 @@ function receive(s){
     history.push(s)
     if(history.length>125)history.shift()
   }
-  for(const e of s.events)onEvent(e)
   const pause=s.phase==='break',countdown=s.phase==='countdown'
-  $('interlude').hidden=!pause&&!countdown
+  $('interlude').hidden=!pause&&!countdown||pause&&received<finishAt
   $('interlude').classList.toggle('intro',countdown)
   if(pause||countdown){
     const t=Math.ceil((pause?s.resume-s.tick:-s.tick)/HZ)
     $('interlude').querySelector('h2').textContent=pause?'Weiter in '+t:courses[s.hole].name+' · '+t
-    $('interlude').querySelector('p').textContent=pause?'Bahn '+(s.index+1)+' abgeschlossen · Schläge und Gesamtstand':courses[s.hole].tip
+    $('interlude').querySelector('p').textContent=pause?'Bahn '+(s.index+1)+' abgeschlossen · '+metric()+' und Gesamtstand':courses[s.hole].tip
     if(pause&&changed)scores(true)
     $('midRanks').hidden=!pause
   }
@@ -244,19 +331,16 @@ function receive(s){
   if(previousClock!==clock&&!pause&&(countdown||left<=5||left===s.seconds))sound(countdown||left<=5?'countdown':'go')
   previousClock=clock
   $('title').textContent=courses[s.hole].name
-  $('number').textContent='Bahn  0'+(s.index+1)+' / 0'+tours[s.tour].holes.length
-  $('clock').textContent=time(Math.min(s.seconds,left))
+  $('number').textContent='Bahn '+(s.index+1)+' / '+tours[s.tour].holes.length+(courses[s.hole].par?' · Par '+courses[s.hole].par:'')
+  $('clock').textContent=(s.speed===8?'8× ':'')+time(Math.min(s.seconds,left))
   $('clock').classList.toggle('urgent',left<=5)
   $('bottom').hidden=!live()
-  $('keyboard').hidden=touch
-  $('touch').hidden=!touch||!live()
   $('watchBar').hidden=live()||pause||countdown
   if(!$('watchBar').hidden){
     if(follow!=null&&s.players[follow].done)follow=null
     watchHud()
   }
   $('shots').textContent=hero?.shots??0
-  $('hit').disabled=!canAim()||countdown
   if($('board').open)scores()
 }
 function connect(){
@@ -291,7 +375,7 @@ function hit(){
 }
 function abort(){
   if(!canAim())return
-  aim={angle:courses[state.hole].angle,power:68}
+  aim={angle:courses[state.hole].angle,power:courses[state.hole].power??68}
   notice('Schlag abgebrochen',650)
 }
 function setTee(x,y){
@@ -374,20 +458,6 @@ $('course').onpointerdown=e=>{
 }
 $('course').oncontextmenu=e=>e.preventDefault()
 $('course').onwheel=e=>{e.preventDefault();adjust(e.deltaY<0?'up':'down',true)}
-const stick=$('stick')
-function stickMove(e){
-  if(!stick.hasPointerCapture(e.pointerId))return
-  const box=stick.getBoundingClientRect(),x=e.clientX-box.left-box.width/2,y=e.clientY-box.top-box.height/2
-  const reach=box.width*.37,f=Math.min(1,reach/(Math.hypot(x,y)||1))
-  stick.firstElementChild.style.transform='translate('+x*f+'px,'+y*f+'px)'
-  vector(x,y,reach)
-}
-stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stickMove(e)}
-stick.onpointermove=stickMove
-stick.onlostpointercapture=()=>stick.firstElementChild.style.transform=''
-for(const b of document.querySelectorAll('[data-adjust]'))b.onclick=()=>adjust(b.dataset.adjust,true)
-$('hit').onclick=hit
-$('abortShot').onclick=abort
 let down=new Set(),locked=true
 function poll(now){
   if(!navigator.getGamepads||!live()||!document.hasFocus()||open()){locked=true;return}
@@ -443,8 +513,9 @@ function render(now){
     }
     frame={...frame,players:frame.players.map(p=>p.slot===hero.slot?{...p,...tee}:p)}
   }
-  const marker=replay?frame.players[hero.slot]:live()?frame.players[hero.slot]:null
-  draw(frame,marker,replay?null:follow,canAim()?aim:null,$('reduce').checked,now,$('overview').getAttribute('aria-pressed')==='true')
+  for(const [slot,e] of effects)if(now-e.start>=e.duration)effects.delete(slot)
+  const marker=hero&&(replay||live()||effects.has(hero.slot))?frame.players[hero.slot]:null
+  draw(frame,marker,replay?null:follow,canAim()?aim:null,reduced,now,$('overview').getAttribute('aria-pressed')==='true',replay?[]:effects.values())
   const percent=Math.round(aim.power)+' %'
   if($('percent').textContent!==percent){
     $('percent').textContent=percent;$('bar').firstElementChild.style.width=Math.round(aim.power)+'%'

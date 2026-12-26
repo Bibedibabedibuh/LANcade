@@ -1,7 +1,7 @@
 #invite{width:min(1070px,96vw);text-align:left;padding:clamp(16px,2.4vw,32px);overflow:auto}
 #inviteRoom{color:var(--lc-mint);font:700 16px var(--lc-display);text-transform:uppercase;letter-spacing:.1em}
 #inviteTitle{padding:0 30px 0 0;margin:5px 0 22px}
-.inviteOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.inviteOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .inviteOptions section{min-width:0;padding:clamp(13px,1.5vw,22px);background:#10182dcc;border:1px solid #ffffff1f;border-radius:14px}
 .inviteOptions h3{display:flex;align-items:center;gap:10px;font:800 24px/1.1 var(--lc-display)}
 .inviteOptions h3 svg{color:var(--lc-mint);width:24px;height:24px}
@@ -41,7 +41,6 @@
 #portTarget{font-size:16px;overflow-wrap:anywhere;color:var(--accent)}
 #accessCheck{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 #accessCheck>div{flex:1;min-width:min(100%,210px)}
-#testCode{width:160px;background:white;border-radius:10px}
 #hostingNotice{margin-top:-6px;color:var(--accent);text-align:left}
 #hostingNotice:hover{background:#1b3948}
 .ipLine button,.modeApply button{flex:none;width:auto;padding:8px 14px}
@@ -72,8 +71,7 @@
   #externalSettings{padding:10px}
   #modeOptions button{font-size:13px}
 }
-#invite #bigQr{width:min(100%,235px);margin:12px auto 0}
-#invite #inviteStartWifi{margin-top:14px}
+#invite #inviteStartWifi{grid-column:1/-1;margin:0}
 #inviteFeedback{position:sticky;bottom:0;color:var(--lc-mint);background:#131b30;border-radius:10px}
 #inviteFeedback:not(:empty){margin-top:10px;padding:10px 12px}
 #gameOffer .actions{display:flex;gap:10px}

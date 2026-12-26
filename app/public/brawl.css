@@ -104,7 +104,7 @@
 #prize.loose canvas{filter:drop-shadow(0 0 5px #ff77cc9c);animation:hoverPrize 1.6s ease-in-out infinite}
 @keyframes hoverPrize{50%{transform:translateY(-4px) rotate(-6deg)}}
 #brawlControls{display:flex;justify-content:center;align-items:center;gap:7px;padding:9px 10px;background:linear-gradient(180deg,#1d213e,#14182b);border-top:1px solid #625889}
-#brawlControls button{position:relative;font-size:14px;font-weight:700;gap:7px;min-height:38px;min-width:45px;padding:4px 11px;border:1px solid #404966;border-bottom-width:3px;border-radius:10px;background:#282f4c;user-select:none;touch-action:none;-webkit-touch-callout:none;--tint:#b4c6ff}
+#brawlControls button{position:relative;font-size:14px;font-weight:700;gap:7px;min-height:38px;min-width:45px;padding:4px 11px;border:1px solid #404966;border-bottom-width:3px;border-radius:10px;background:#282f4c;user-select:none;--tint:#b4c6ff}
 #brawlControls button:hover{border-color:var(--tint)}
 #brawlControls button.pressed,#brawlControls button:active{border-color:var(--tint);background:#414d73;transform:translateY(1px)}
 #brawlControls button:disabled{opacity:.52}
@@ -166,10 +166,6 @@
   #brawlControls{gap:5px}
   #brawlControls button{padding-inline:7px;gap:5px}
 }
-@media(pointer:coarse){
-  #brawlControls kbd{display:none}
-  #brawlControls button{min-height:41px}
-}
 @container party (max-width:1010px){
   #brawlControls kbd{display:none}
   #brawlControls button{min-height:41px}
@@ -194,4 +190,3 @@
   #brawlNotice{font-size:13px;top:40px}
   #prize{width:30px;height:32px;left:-15px;bottom:5px}
 }
-

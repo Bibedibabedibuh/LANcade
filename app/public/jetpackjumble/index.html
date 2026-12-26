@@ -23,12 +23,17 @@
 <h2>Eine Taste. Vier Hallen.</h2>
 <p>Halte gedrückt zum Steigen, lass los zum Sinken. Wer nach zwei Minuten am weitesten kommt, gewinnt!</p>
 <div id="bind"></div>
-<p class="tip"><b>Extraschub</b> · Sammle zehn Münzen oder bleib kurz im Windschatten.</p>
+<p class="tip"><b>Windschatten</b> · Flieg im türkisfarbenen Pfeilband. Warte auf die erste Markierung und verlasse die Spur zum Überholen.</p>
 <button id="help">Spielregeln</button>
 </div>
 <div class="seats">
 <div class="line"><h2 class="lc-heading">Startplätze</h2><b id="count" class="lc-count"></b></div>
 <div id="roster"></div>
+<div id="raceMode">
+<label for="mode">Spielmodus</label>
+<select id="mode"><option value="party">Party Chaos</option><option value="classic">Classic Race</option></select>
+<p id="modeHint"></p>
+</div>
 <div id="bots">
 <label><input id="repeat" type="checkbox"> Gleiche Strecke bei Revanche</label>
 <div class="line"><select id="level" aria-label="Bot-Stärke"></select><button id="add">+ Bot</button></div>
@@ -52,12 +57,10 @@
 </div>
 <button id="compact" aria-expanded="false" aria-controls="jobs">Ränge</button>
 <div id="watch" class="dial" hidden><button id="prev">◀</button><b id="follow"></b><button id="next">▶</button></div>
-<div id="touch"><span>▲</span><span>▲</span></div>
 </section>
 <dialog id="settings">
 <form method="dialog"><h2>Anzeige und Steuerung</h2><button>Schließen</button></form>
 <label><input type="checkbox" id="music" checked> Musik</label>
-<label><input type="checkbox" id="reduced"> Effekte reduzieren</label>
 <label><input type="checkbox" id="contrast"> Hintergrund abdunkeln</label>
 <label><input type="checkbox" id="large"> Eigene Figur stärker markieren</label>
 <label>Deckkraft der anderen <input type="range" min="25" max="100" id="opacity" value="95"></label>
@@ -65,11 +68,16 @@
 </dialog>
 <dialog id="guide">
 <form method="dialog"><h2>So fliegst du</h2><button>Schließen</button></form>
-<p>Halte die Schubtaste, die linke Maustaste, A oder RT am Controller oder den Bildschirm gedrückt. Lass los, um zu landen. Am Boden läufst du automatisch.</p>
-<p><b>Zehn Münzen</b> geben zwei Sekunden Schub. Folge dem hellen Band hinter einem Rivalen für 0,3 Sekunden und du bekommst eine Sekunde Schub. Danach braucht der Windschatten fünf Sekunden Pause.</p>
+<p>Halte die Schubtaste, die linke Maustaste, A oder RT am Controller gedrückt. Lass los, um zu landen. Am Boden läufst du automatisch.</p>
+<p><b>Windschatten</b> · Folge den türkisfarbenen Pfeilen. Nach 0,3 / 0,7 / 1,2 Sekunden erhältst du beim Verlassen der Spur zunehmend stärkeren Schub. Stufe 3 löst selbst aus. Die Spur lädt fünf Sekunden nach, beim selben Piloten acht.</p>
+<p><b>Serien</b> · Je zehn Münzen gibt es zwei Sekunden Schub. 20 in Folge aktivieren einen Magneten und verdoppeln Adrenalin für knappe Manöver. 30 laden Adrenalin, 50 geben fünf Extramünzen und Schub. Leere Strecken zählen nicht als Fehler.</p>
+<p><b>Risiko</b> · Fliege außen um Doppelbügel oder durch die goldene Mitte zum Schubring. Knappe Manöver laden 15–25 % Adrenalin, jedes dritte in Folge weitere 30 %. Bei 100 % gibt es Tempo und kurzen Schutz.</p>
+<p><b>Abkürzungen</b> · Laufe über Förderbänder, fliege in blaue Röhren oder durch violette Portale. Gestrichelte Laser werden scharf. In den letzten 15 Sekunden öffnen sich grüne Sprintringe.</p>
 <p>Rote Bügel, Raketen, Laser und Pressen kosten Tempo. Striche warnen vor dem nächsten Schuss. Luftströme versetzen dich. Der Magnet sammelt sieben Sekunden lang, +5 gibt Münzen und das Luftpolster fängt einen Treffer ab.</p>
-<p><b>Fahrzeuge</b> halten bis zum ersten Treffer oder 15 Sekunden. Mit dem Blitzkarren springst du durch Drücken. Die Federbox spannst du durch Halten und springst beim Loslassen. Tippe beim Luftrochen für Auftrieb und beim Taktbrett zum Wechseln zwischen Boden und Decke.</p>
-<p>Öffne „Ränge“ für die drei Aufgaben. Titel und Aufgaben geben keine Punkte. Bei 0:00 entscheidet die Strecke auf den Zentimeter genau.</p>
+<p><b>Fahrzeuge</b> halten bis zum ersten Treffer oder 15 Sekunden. Mit dem Blitzkarren springst du durch Drücken. Die Federbox spannst du durch Halten und springst beim Loslassen. Drücke die Schubtaste beim Luftrochen für Auftrieb und beim Taktbrett zum Wechseln zwischen Boden und Decke.</p>
+<p><b>Party Chaos</b> · Items starten beim Einsammeln. Super Magnet zieht Münzen an, Portal springt 9 m vor, Overdrive gibt geschützten Schub und Ghost Mode macht vier Sekunden unverwundbar. Homing Rocket zielt auf den nächsten Piloten vor dir oder wehrt ohne Ziel einen Treffer ab. Wechsle nach der Zielerfassung die Höhe!</p>
+<p>Coin Rush verdoppelt Münzen, Turbo Time erhöht das Tempo, Rocket Storm feuert Raketen und die Notbeleuchtung verdunkelt die Kulisse. Bei 10 / 25 / 50 / 80 m Rückstand helfen Sammelradius, Overdrive-Chance, Sprintringe und Aufholkapseln.</p>
+<p><b>Classic Race</b> · Keine Party-Items, Ereignisse oder Aufholhilfen. In beiden Modi zählt die Distanz auf den Zentimeter. Achievements werden bei der Siegerehrung ohne Punkte vergeben.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
 </body></html>

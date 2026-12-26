@@ -20,19 +20,37 @@
   <aside class="lc-setup lc-card">
     <div class="bar"><h2 class="lc-heading">An der Werkbank</h2><b class="lc-count" id="count"></b></div>
     <div id="botSetup"><select id="difficulty" aria-label="Bot-Stärke"></select><button id="add">+ Bot</button><button id="fill">Auffüllen</button></div>
+    <button id="balance" hidden>Teams gleichmäßig verteilen</button>
     <div id="players"></div>
 
     <div id="settings">
+      <div id="modeOptions">
+        <label>Spielmodus<select id="mode"></select></label>
+        <label>Aufteilung<select id="teams"><option value="0">Jeder gegen jeden</option><option value="1">Zwei Teams</option></select></label>
+        <label hidden>Leben pro Spieler<select id="lives"></select></label>
+      </div>
+      <div id="survivalOptions" hidden>
+        <label>Wellendauer<select id="waveDuration"><option value="0">Automatisch</option></select></label>
+        <label>Zombie-Stärke<select id="strength"><option value="0">Automatisch</option></select></label>
+        <label class="wave-count">Zombies pro Welle<select id="zombieCount"><option value="0">Automatisch</option></select></label>
+      </div>
+      <p id="objective"></p>
       <div id="mapChoice">
         <canvas id="preview" width="720" height="360" aria-label="Kartenvorschau"></canvas>
-        <div><select id="arenaChoice" aria-label="Karte"></select><p id="route"></p></div>
+        <div><select id="arenaChoice" aria-label="Karte"></select><select id="layout" aria-label="Grundriss"><option value="0">Klassisch</option><option value="1">Querwege</option></select><p id="route"></p></div>
+      </div>
+      <div id="roundOptions">
+        <label>Rundendauer<select id="duration"><option value="0">Automatisch</option></select></label>
+        <label>Abschusslimit<select id="goal"><option value="0">Automatisch</option><option value="-1">Ohne Limit</option></select></label>
       </div>
       <div class="mapInfo"><b id="arena"></b><button id="help">Regeln & Waffen</button></div>
     </div>
     <p id="controls"></p>
     <p id="warning">Cartoon-Gewalt mit Blut und Körperteilen. Darstellung und Ton gelten nur für dein Gerät.</p>
     <div id="prefs"><div id="toggles"><select id="gore" aria-label="Cartoon-Gewalt"><option value="2">Volle Effekte</option><option value="1">Reduziert</option><option value="0">Blutfrei</option></select>
-    <label>Ton <input id="sound" type="range" min="0" max="100" aria-label="Lautstärke"></label></div></div>
+    <select id="mouseAim" aria-label="Mausziel"><option value="1">Freies Fadenkreuz</option><option value="0">Mausrichtung</option></select>
+    <label>Ton <input id="sound" type="range" min="0" max="100" aria-label="Lautstärke"></label>
+    <label id="speedLabel">Mausempfindlichkeit <input id="sensitivity" type="range" min="25" max="200" step="5" aria-label="Mausempfindlichkeit"><output id="gain" for="sensitivity"></output></label></div></div>
     <button class="lc-start" id="start" disabled>Runde starten</button><p id="wait"></p>
   </aside>
 </main>
@@ -43,16 +61,17 @@
   </header>
   <div id="field">
     <canvas id="board" aria-label="Arena"></canvas>
-    <div class="hand" id="leftHand"><button id="slide">Rutschen</button><div class="stick" id="move" aria-label="Laufen"><i></i></div></div>
-    <div class="hand" id="rightHand"><button id="swap">Wechsel</button><div class="stick" id="aim" aria-label="Zielen und feuern"><i></i></div></div>
+    <div id="signal" hidden></div><div id="pickup" hidden></div>
     <div id="message" hidden></div><div id="rankings" hidden></div>
   </div>
 </section>
 <dialog id="rules"><h2>Nachtschicht</h2>
-<p>Jeder gegen jeden. Die Runde endet nach 150 Sekunden oder beim 20. Abschuss. Ein Abschuss bringt einen Punkt, ein tödlicher Selbsttreffer kostet einen. Bei Gleichstand zählen weniger Tode, dann teilt ihr den Platz.</p>
-<p>Die Kamera folgt dir zum Kartenrand. Dein Lichtkegel folgt deinem Ziel. Hinter dir siehst du nur in der Nähe. Wände, Pfeiler, geschlossene Türen und Kisten verdecken Gegner. Kisten splittern nach 40 Schaden. Klapptüren öffnen sich von selbst. Rutschen schützt nicht vor Treffern.</p>
+<p id="limitsText"></p>
+<p>Du bleibst auch am Kartenrand in der Bildmitte. Dein Lichtkegel folgt deinem Ziel. Hinter dir siehst du nur in der Nähe. Wände, Pfeiler, geschlossene Türen und Kisten verdecken Gegner. Kisten splittern nach 40 Schaden. Klapptüren öffnen sich von selbst. Rutschen schützt nicht vor Treffern.</p>
 <p>Hitscan trifft sofort. Ziele direkt auf die Figur. Projektile haben Flugzeit. Halte bei laufenden Gegnern vor und weiche seitlich aus.</p>
-<p>Laufe über die leuchtenden Platten. Zu deiner Pistole passen zwei Spezialwaffen. Ist die Tasche voll, bleib kurz auf der Platte zum Tauschen. Nach 1,5 s kommst du mit der Pistole zurück. Der Schutz endet beim Schießen oder nach 0,9 s.</p>
+<p>Laufe über die leuchtenden Platten. Zu deiner Pistole passen zwei Spezialwaffen. Die neue Waffe bleibt zunächst im Gepäck. Der nächste Wechsel zieht sie. Ist die Tasche voll, tauscht du nach 0,35 s auf der Platte eine inaktive Spezialwaffe. Beim Wiedereinstieg nach 1,5 s hast du wieder die Pistole. Der Schutz endet beim Schießen oder nach 0,9 s.</p>
+<p>Beim Schleichen bleiben deine Schritte lautlos. Geräusche hinter Wänden klingen gedämpft. Bei stummem Ton zeigen Pfeile die grobe Richtung. Die Variante „Querwege“ spiegelt den Grundriss und ändert Deckung und Waffenverteilung.</p>
+<p>Bewege das freie Fadenkreuz auf dein Ziel. Der erste Linksklick bindet die Maus und aktiviert deine Mausempfindlichkeit. Esc gibt sie frei. Die Öffnung zeigt die Streuung an, ein goldener Ring den Nachladefortschritt und grüne Striche einen sichtbaren Treffer. Bei „Mausrichtung“ bestimmt die letzte Mausbewegung die Schussrichtung.</p>
 <p id="bindings"></p><div id="arsenal"></div>
 <form method="dialog"><button>Verstanden</button></form></dialog>
 <dialog id="preferences"><h2>Darstellung & Ton</h2><p>Enthält übertriebene Cartoon-Gewalt mit Blut und Körperteilen.</p>

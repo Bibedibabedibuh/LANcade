@@ -100,6 +100,53 @@ test('simultaneous disconnects on both sides tie, missing seats get no points', 
   assert.deepEqual(result(game.state).places, [['p2', 'p3'], [], []])
 })
 
+test('a substitute takes over the exact seat even when the last human on a side leaves', () => {
+  for (const size of [2, 3, 4, 11, 12]) {
+    for (const side of ['left', 'right']) {
+      const game = startRound(drawTeams(roster(size), fixed), 1, 0, fixed)
+      const s = game.state
+      const departing = s.players.filter(p => p.team === side && !p.bot)
+      const remaining = s.players.filter(p => p.team !== side && !p.bot)
+      const now = COUNTDOWN + 5000
+      for (const p of departing) assert(tap(game, p.id, now))
+      advance(game, now + 100)
+      const before = s.pull
+      for (const p of departing) {
+        connection(game, p.id, false, now + 100, true)
+        assert(p.dnf && !p.online && p.replacement.bot)
+        assert.equal(p.replacement.team, side)
+        assert.equal(p.replacement.hits, 0)
+        assert.equal(s.phase, 'running')
+        assert(!s.paused && !s.forfeit)
+        assert.equal(s.pull, before)
+        connection(game, p.id, true, now + 100)
+        assert(!tap(game, p.id, now + 100))
+      }
+      assert.equal(game.bots.length, departing.length)
+      advance(game, now + 20000)
+      assert.equal(s.winner, side)
+      assert(!s.forfeit)
+      assert(departing.every(p => p.hits === 1 && p.replacement.hits > 0 && p.rank === null))
+      assert.deepEqual(result(s), {participants: ids(roster(size)), dnfIds: ids(departing),
+        places: [[], ids(remaining), []]})
+    }
+  }
+})
+
+test('quitting clears only that reconnect timer and does not affect a later forfeit', () => {
+  const game = start(4), s = game.state
+  connection(game, 'p0', false, 500)
+  connection(game, 'p1', false, 800)
+  connection(game, 'p0', false, 900, true)
+  assert(s.paused)
+  assert.equal(s.reconnect, GRACE - 100)
+  advance(game, 800 + GRACE)
+  assert(s.forfeit)
+  assert.equal(s.winner, 'right')
+  assert.deepEqual(result(s).dnfIds, ['p0', 'p1'])
+  assert.equal(s.players[0].replacement.hits, 0)
+})
+
 class Socket extends EventEmitter {
   readyState = 1
   bufferedAmount = 0
@@ -233,12 +280,26 @@ test('bad packets, replay and burst protection, reconnect, explicit leave, remat
   guest.press(1)
   room.leave(people[1])
   assert.equal(host.state.players[1].hits, 1)
-  assert(host.state.forfeit)
+  assert.equal(host.state.phase, 'running')
+  assert(!host.state.paused)
+  assert.deepEqual(room.status().playerIds, ['p0'])
+  assert.equal(guest.code, 4004)
+  assert(join(1).welcome.watch)
+  assert.equal(results.length, 0)
+  for (let seq = 31; seq < 65; seq++) {
+    time.now += COOLDOWN
+    host.press(seq)
+  }
+  assert(!host.state.forfeit)
+  assert.equal(host.state.players[1].hits, 1)
+  assert(host.state.players[1].replacement.hits > 0)
+  assert.deepEqual(results[0].places, [['p0'], [], []])
   assert.deepEqual(results[0].dnfIds, ['p1'])
   host.input({type: 'start', round: 1})
   assert.equal(host.state.phase, 'finished')
   host.input({type: 'lobby', round: 1})
   assert.equal(host.state.phase, 'lobby')
+  assert.deepEqual(ids(host.state.players), ['p0'])
   join(2)
   host.input({type: 'start', round: 1})
   time.now += COUNTDOWN

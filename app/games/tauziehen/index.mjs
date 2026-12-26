@@ -99,7 +99,8 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
         waiting = draw()
         return publish()
       }
-      return show.handle(msg, owner, !player(p.id)?.dnf)
+      const rider=player(p.id)
+      return show.handle(msg, owner, !!rider&&!rider.dnf)
     }
     if (msg.type !== 'tap' || msg.round !== round || !Number.isSafeInteger(msg.seq) || msg.seq <= p.seq) return
     p.seq = msg.seq
@@ -109,7 +110,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
   function disconnect(p, explicit) {
     const now = clock()
     p.ws = null
-    const quit = explicit && p.id !== host.id
+    const quit = explicit && (running() || p.id !== host.id)
     if (quit) seats.delete(p.id)
     else if (p.id !== host.id) p.expires = now + GRACE
     if (game) connection(game, p.id, false, now, quit)
@@ -135,7 +136,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     if (closed) return ws.close(4001)
     if (game) advance(game, clock())
     const row = player(user.id)
-    if ((game && (!row || row.dnf && user.id !== host.id)) || (!row && seats.size >= CAPACITY)) {
+    if ((game && (!row || row.replacement || row.dnf && user.id !== host.id)) || (!row && seats.size >= CAPACITY)) {
       return watch(ws, user, true)
     }
     const p = seats.get(user.id) ?? profile(user)

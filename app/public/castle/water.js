@@ -1,5 +1,5 @@
 import {terrainFor} from './terrain.js'
-import {art,structure} from './art.js'
+import {art,structure,playerTile} from './art.js'
 import {unitSize,flightHeight} from './units.js'
 
 // Trace only the open water, excluding the bridge apron and the bank tiles.
@@ -64,7 +64,10 @@ export function waterSurface(map){
   }
   for(const b of t.buildings)if(b.y>=top-80&&b.y<bottom){
    g.save();g.translate(b.x,b.y);g.scale(1,-.77)
-   structure(g,art.structures,v.theme,b.k,0,0,67+b.level*2,!!b.time,false,colors.get(b.owner));g.restore()
+   const w=b.spriteWidth??67+b.level*2,color=colors.get(b.owner)
+   if(b.sheet)g.drawImage(playerTile(b.sheet,0,b.time?96:0,96,96,color),-w/2,-w*.8,w,w)
+   else structure(g,art.structures,v.theme,b.k,0,0,w,!!b.time,false,color)
+   g.restore()
   }
   for(const [kind,list] of [t.heroes,t.mobs,t.pets].entries())for(const a of list){
    if(a.hidden||a.dead||a.y<top-96||a.y>bottom+32||a.x<v.left-60||a.x>v.left+v.w+60)continue

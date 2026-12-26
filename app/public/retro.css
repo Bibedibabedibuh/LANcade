@@ -1,0 +1,88 @@
+#lobbyGraphics{height:46px}
+#gameGraphics{background:#222e49;border:1px solid #445373;border-radius:10px}
+#gameGraphics:hover{border-color:var(--accent)}
+.retro-open svg{width:23px;height:23px}
+#retroDialog{width:min(880px,96vw);padding:0;border:1px solid #485477;border-radius:20px;max-height:94dvh;overflow:auto;background:linear-gradient(130deg,#1b2540,#10162c 62%);color:#eff5ff}
+#retroDialog::backdrop{background:#050a16b8;backdrop-filter:blur(2px)}
+#retroDialog .x{z-index:2;right:17px}
+.retro-head{padding:21px 26px 15px}
+.retro-kicker{color:#7cffd6;font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;margin-bottom:5px}
+#retroTitle{font-size:32px}
+.retro-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:26px;padding:0 26px 16px}
+.retro-grid section{min-width:0}
+#retroZoom{display:block;width:100%;padding:0;cursor:zoom-in;position:relative;color:white;background:#070c1b;border:1px solid #37476c;border-radius:13px;overflow:hidden}
+#retroPreview{width:100%;aspect-ratio:16/9;display:grid;place-items:center}
+#retroPreview canvas{display:block;grid-area:1/1}
+#retroZoom:is(:hover,:focus-visible){border-color:var(--accent)}
+#retroDialog.retro-large{width:min(1550px,98vw);max-height:98dvh}
+#retroDialog.retro-large #retroZoom{cursor:zoom-out}
+@media(min-width:741px){
+  .retro-large .retro-grid{grid-template-columns:minmax(0,1fr) clamp(286px,27vw,400px);gap:18px}
+}
+.retro-large #retroPreview{height:clamp(350px,calc(98dvh - 420px),850px);max-height:none;aspect-ratio:auto}
+#retroPreview{contain:size}
+#retroZoomLabel{position:absolute;left:10px;bottom:10px;background:#090e20de;border:1px solid #ffffff36;border-radius:5px;font-weight:700;font-size:12px;padding:4px 8px;letter-spacing:.7px;text-transform:uppercase}
+#retroProfiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
+.retro-mode{display:flex;gap:7px;margin:0 26px 15px}
+.retro-mode button{flex:1}
+.retro-mode button,#retroProfiles button,#retroDialog .soft{border:1px solid #3c4b6d;background:#222e49;border-radius:9px;color:#e3eafe;font-weight:650;font-size:15px;line-height:1.14;min-height:41px;padding:5px 3px}
+.retro-mode button:hover,#retroProfiles button:hover,#retroDialog .soft:hover{border-color:var(--accent)}
+.retro-mode button[aria-pressed=true],#retroProfiles button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:#143c40}
+#retroDialog p{font-size:14px;line-height:1.4;margin:10px 0 0;color:#b9c9e6}
+#retroDialog h3{font-size:23px;letter-spacing:.4px;margin:2px 0 10px}
+.retro-slider{margin:0;display:grid;align-items:center;gap:10px;grid-template-columns:minmax(98px,auto) 1fr 50px;min-height:36px;font-size:15px;font-weight:600}
+.retro-slider output{font-variant-numeric:tabular-nums;color:var(--accent);text-align:right}
+#retroDialog input{padding:0;accent-color:var(--accent);cursor:pointer;margin:0}
+#retroDialog input[type=range]{width:100%;min-width:0}
+#retroExtra{border-block:1px solid #364364;margin:12px 0 16px;padding:12px 0}
+#retroExtra summary{font-weight:650;color:#c5d6f7;cursor:pointer}
+#retroExtra[open] summary{margin-bottom:8px}
+.retro-check{font-weight:600;display:flex;align-items:center;gap:10px;margin-top:12px;cursor:pointer}
+.retro-check input{width:17px;height:17px}
+.retro-actions{position:sticky;bottom:0;background:#111a30;border-top:1px solid #344263;display:flex;gap:10px;padding:14px 26px;align-items:center}
+#retroDialog .retro-actions button{padding:9px 16px;border-radius:9px;font-size:16px;font-weight:700;min-height:42px}
+#retroReset{margin-right:auto}
+#retroApply{color:#072a26;background:var(--accent)}
+#retroApply:hover{background:#abffe1}
+@container party (max-width:1050px){
+  .retro-open span{display:none}
+  #lobbyGraphics{padding:0 9px;height:40px}
+}
+@container party (max-width:730px){
+  #stage nav button{padding-inline:6px}
+  #stage #gameKeys span,#stage #scoreButton span{display:none}
+  #stage #share{font-size:0;gap:0}
+  #home .top{gap:7px}
+}
+@container party (max-width:520px){
+  #stage nav button{padding-inline:4px}
+  #stage #playing{display:none}
+  #stage #back{margin-right:auto}
+  #lobbyGraphics,#lobbyKeys{padding-inline:6px}
+}
+@container party (max-width:400px){
+  #stage nav #back svg,#stage #audience span{display:none}
+  #stage nav button{padding-inline:3px}
+  #stage nav svg{width:16px}
+  #home .top{gap:5px}
+  #home #lobbyGraphics,#home #lobbyKeys{padding-inline:5px}
+}
+@media(max-width:740px){
+  .retro-head{padding:17px}
+  .retro-grid{grid-template-columns:1fr;padding:0 17px 17px;gap:18px}
+  #retroPreview{max-height:180px}
+  .retro-actions{padding:12px;gap:5px}
+  #retroDialog .retro-actions button{padding:7px 9px;font-size:14px}
+}
+@media(max-height:500px){.retro-actions{position:static}}
+
+
+.retro-overrides{margin:0 clamp(17px,3vw,26px) 16px;padding-top:14px;border-top:1px solid #364364}
+.retro-overrides>div,.retro-overrides li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#retroDialog .retro-overrides h3{margin:0}
+#retroDialog .retro-overrides .soft{min-height:34px;padding:6px 12px;font-size:14px}
+.retro-overrides ul{padding:0;margin:10px 0 0;list-style:none}
+.retro-overrides li{padding:9px 12px;border-radius:9px;background:#1a2640;margin-top:5px}
+.retro-overrides span{display:block;color:#b9c9e6;font-size:14px;margin-top:3px}
+.retro-overrides li.pending{background:#143c40}
+.retro-overrides .pending span{color:var(--accent)}

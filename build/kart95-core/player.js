@@ -1,3 +1,4 @@
+import {cupScreen} from '../../app/public/kart95/cup-results.js'
 import {snesSession} from '../../app/games/kart95/snes-core.mjs'
 import {raceFrame} from '../../app/games/kart95/frame.mjs'
 import {setExpansions,tracks,cups,clockText,LEFT,RIGHT,GAS,BRAKE,DRIFT,FIRE,BACK} from '../../app/public/kart95/track-core.js'
@@ -16,7 +17,7 @@ for(const [id,[type,b64]] of Object.entries(files)){
   assets.set(id,URL.createObjectURL(new Blob([bytes],{type})))
 }
 setExpansions([JSON.parse(JSON.stringify(pack),(_,value)=>assets.get(value)??value)])
-const audio=kartAudio({lobby:false})
+const audio=kartAudio({lobby:false,terrainAssets:assets})
 let context,muted=false
 function unlock(){
   context??=new AudioContext()
@@ -175,6 +176,24 @@ function finish(){
   }
   $('table').textContent=rows.map((p,i)=>(i+1)+'. '+p.name.padEnd(13)+(p.finish==null?'':clockText(p.finish))+
     (p.points==null?'':'   '+p.points+' Pkt.')).join('\n')
+  $('title').hidden=!!r.cupBoard
+  if(r.cupBoard){
+    const canvas=document.createElement('canvas')
+    canvas.style.cssText='display:block;width:100%;max-height:68vh;object-fit:contain;image-rendering:pixelated'
+    canvas.textContent=$('table').textContent
+    $('table').replaceChildren(canvas)
+    const s={...r,heat:session.heat,badge:assets.get('cup-icons')}
+    const order=session.attempts==null?session.board.slice().sort((a,b)=>b.points-a.points):session.board
+    const leaders=order.map(row=>r.players.find(p=>p.id===row.id))
+    const draw=cupScreen(canvas,s,leaders,r.players[0].id,more?'Nächstes Rennen':'Cup beendet',matchMedia('(prefers-reduced-motion: reduce)').matches)
+    const start=performance.now()
+    const paint=now=>{
+      if(!canvas.isConnected||!$('result').open)return
+      draw(now-start)
+      requestAnimationFrame(paint)
+    }
+    requestAnimationFrame(paint)
+  }
   $('continue').textContent=more?(session.retry?'Wiederholen':'Nächstes Rennen'):'Zur Auswahl'
   $('result').showModal();$('continue').focus()
 }

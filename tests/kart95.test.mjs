@@ -148,7 +148,7 @@ test('Reference configuration keeps the hop and steering without extra turbo',()
   assert.deepEqual([p.charge,p.spark,p.turbo],[0,0,0])
 })
 test('Drifting charges on the ground, releases all three speed boosts and expires at 60 Hz',()=>{
-  for(const [stage,frames,duration] of [[1,52,30],[2,109,90],[3,166,150]]){
+  for(const [stage,frames,duration] of [[1,52,30],[2,90,90],[3,132,150]]){
     const r=field(1),p=r.players[0]
     Object.assign(p,{bot:null,v:26,coins:0})
     const turn=DRIFT|GAS|(stage===2?RIGHT:LEFT)
@@ -209,10 +209,11 @@ test('Empty pool leaves coins, trial omits all pickups, single enabled item alwa
   assert.ok(field(2,{enabled:0}).pickups.every(p=>!p.box))
   assert.equal(field(1,{mode:'trial'}).pickups.length,0)
   for(let k=1;k<items.length;k++){
-    const r=field(2,{enabled:1<<(k-1)}),p=r.players[0]
+    const r=field(2,{enabled:2**(k-1)}),p=r.players[0]
     const {x,y}=r.pickups.find(o=>o.box);Object.assign(p,{x,y})
     interact(r,p,0)
-    assert.equal(p.item,k)
+    assert.equal(p.item,k>=32?k-28:k)
+    if(k>=32)assert.equal(p.ammo,2)
     interact(r,p,FIRE)
     assert.ok(p.item===0||p.ammo>0)
   }
@@ -511,7 +512,7 @@ test('Invalid expansion data is rejected before registration',()=>{
   const broken=fixture('example')
   const parse=()=>parsePack(JSON.stringify(broken))
   broken.id='lancade'
-  assert.throws(parse,/Classic/)
+  assert.throws(parse,/Unbekanntes Streckenpaket/)
   broken.id='classic'
   broken.cups[0].tracks[1].id='test-0-0'
   assert.throws(parse,/Doppelte/)
@@ -551,7 +552,7 @@ test('Catalog alone enables its own seats, restricts skins by driver and keeps p
   installPacks(dir,assets)
   assert.equal(guestSheet,null)
   assert.equal(assets.get(catalogSheet).type,'image/png')
-  assert.equal(drivers.filter(Boolean).length,41)
+  assert.equal(drivers.filter(Boolean).length,47)
   assert.equal(driverClass.length,drivers.length)
   assert.equal(catalogRows.length,39)
   assert.equal(new Set(catalogRows.filter(r=>/^\d\d[A-Z]$/.test(r[2])).map(r=>r[2])).size,34)
@@ -583,11 +584,12 @@ test('Catalog alone enables its own seats, restricts skins by driver and keeps p
   assert.deepEqual(variants(5,true,false).map(v=>v[0]),['','red','blue','yellow'])
   assert.deepEqual(variants(0,false,true),[])
   select(0,'helmet')
-  select(14)
-  assert.equal(state.players[0].driver,0)
+  assert.equal(state.players[0].skin,undefined)
+  select(14) // Dixie Kong is available on the bundled Deluxe sheet.
+  assert.equal(state.players[0].driver,14)
   assert.equal(state.players[0].skin,undefined)
   select(ryu,'ken')
-  assert.equal(state.players[0].driver,0)
+  assert.equal(state.players[0].driver,14)
   select(catalogStart+3,'helmet')
   assert.equal(state.players[0].skin,'helmet')
   select(5,'red')

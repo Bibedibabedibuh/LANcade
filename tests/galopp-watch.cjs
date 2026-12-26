@@ -82,9 +82,9 @@ async function test(){
   await check(1)
   assert.equal(await h.locator('#standings').isVisible(),false)
   assert.equal(await list.isVisible(),false)
-  await toggle.tap()
+  await toggle.click()
   assert.deepEqual(await list.locator('b').allTextContents(),['1','1','1'])
-  await row(2).tap()
+  await row(2).click()
   await check(2)
   assert.equal(await list.isVisible(),false)
   await viewer.keyboard.press('r')
@@ -101,7 +101,7 @@ async function test(){
       await host.keyboard.press('Space')
     }
   }
-  await v.locator('#watchRight').tap()
+  await v.locator('#watchRight').click()
   await check(1)
   await viewer.keyboard.down('d')
   await viewer.keyboard.down('d')
@@ -159,16 +159,16 @@ async function test(){
   await pad(3)
   await pad(null)
   assert.equal(await list.isVisible(),false)
-  await toggle.tap()
-  await row(3).tap()
+  await toggle.click()
+  await row(3).click()
   await check(3)
-  await v.locator('#watchLeft').tap()
+  await v.locator('#watchLeft').click()
   await check(2)
   console.log('PASS live places, direct selection, rank navigation, independent toggle and active rider')
   if(process.argv.includes('--shots')){
     for(const [width,height] of [[375,720],[720,375],[1280,800]]){
       await viewer.setViewportSize({width,height})
-      if(!await list.isVisible())await toggle.tap()
+      if(!await list.isVisible())await toggle.click()
       await list.waitFor()
       await viewer.screenshot({path:'shots/galopp-watch-'+width+'.png'})
     }
@@ -180,7 +180,7 @@ async function test(){
   await row(2).click()
   await check(2)
   if(process.argv.includes('--full')){
-    await v.locator('#watchRight').tap()
+    await v.locator('#watchRight').click()
     await check(3)
     await until(()=>state.players[2].finishAt!=null,'AI finish',115000)
     await check(1)
@@ -199,12 +199,12 @@ async function test(){
     await check(3)
     assert.ok(await row(2).isDisabled())
     assert.equal(await row(2).locator('small').textContent(),'Aus')
-    await v.locator('#watchLeft').tap()
+    await v.locator('#watchLeft').click()
     await check(1)
   }
   assert.deepEqual(sent,[])
   assert.deepEqual(errors,[])
-  console.log('PASS spectator camera, rider markers, touch, keyboard, controller, live remap, no riding commands, '+(process.argv.includes('--full')?'finish':'forfeit'))
+  console.log('PASS spectator camera, rider markers, mouse, keyboard, controller, live remap, no riding commands, '+(process.argv.includes('--full')?'finish':'forfeit'))
 }
 test().catch(error=>{console.error(error,errors);process.exitCode=1})
   .finally(async()=>{await browser?.close();server.kill()})

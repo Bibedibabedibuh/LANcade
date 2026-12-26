@@ -1,6 +1,6 @@
 // Node 24+, Playwright and local Chrome. Optional first argument: LANcade.exe.
 const readyAll=require('./ready-all.cjs')
-// The server listens only on loopback. QR URLs are checked without contacting
+// The server listens only on loopback. Invite URLs are checked without contacting
 // a LAN adapter. The test visits their path on localhost in a guest profile.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
@@ -70,8 +70,7 @@ async function player(browser,url,name,width,height,touch=false){
   await page.goto(url)
   if(!touch)await page.click('#profile')
   await page.fill('#nick',name)
-  if(touch)await page.tap('#saveName')
-  else await page.click('#saveName')
+  await page.click('#saveName')
   await page.locator('#who').waitFor({state:'hidden'})
   return p
 }
@@ -105,7 +104,8 @@ async function controller(p){
 async function remapPad(host,{step,tap}){
   const {page,frame:h}=host
   const openKeys=async()=>{
-    await page.click('#gameKeys')
+    if(await page.isVisible('#gameKeys'))await page.click('#gameKeys')
+    else await page.frameLocator('#game iframe').locator('.room-player-keys').click()
     await page.click('#keyGamepad')
   }
   const slot=id=>'#keyRows [data-action="'+id+'"] [data-slot="0"]'
@@ -237,7 +237,7 @@ async function main(){
     assert(await guest.page.locator(card+' .enter').isEnabled())
     await host.page.click(card+' .enter')
     await host.wait(d=>d.mode==='lobby','initial lobby')
-    await h.locator('.room-tab').nth(2).click()
+    await h.locator('#room-page-2').scrollIntoViewIfNeeded()
     await h.locator('#practice').click()
     await host.wait(d=>d.mode==='demo'&&d.training,'training')
     await h.locator('#goods .goods').first().waitFor()
@@ -254,13 +254,11 @@ async function main(){
     const link=await host.page.evaluate(()=>window.PARTY.url)
     if(link){
       assert.equal(new URL(link).search,'?spiel=jetoni')
-      await host.page.locator('#bigQr').evaluate(img=>img.decode())
-      assert(await host.page.evaluate(()=>document.querySelector('#bigQr').src===window.PARTY.qr()))
-      await snap(host.page,'qr')
-      await host.page.locator('#bigQr').screenshot({path:path.join(out,'jetoni-code.png')})
+      await host.page.locator('#invite[open]').waitFor()
+      await snap(host.page,'link')
     }
     await host.page.click('#invite .x')
-    await guest.page.tap(card+' .enter')
+    await guest.page.click(card+' .enter')
     await guest.wait(d=>d.mode==='lobby'&&d.me===1,'seat')
     await h.locator('#start:enabled').waitFor()
     await g.locator('#waiting').waitFor()
@@ -272,7 +270,7 @@ async function main(){
     await host.page.click('#share')
     await host.page.waitForSelector('#invite[open]')
     if(link){
-      await host.page.locator('#bigQr').evaluate(img=>img.decode())
+      await host.page.locator('#invite[open]').waitFor()
       assert.equal(await host.page.evaluate(()=>window.PARTY.url),link)
     }
     await host.page.click('#invite .x')
@@ -281,7 +279,7 @@ async function main(){
     await other.wait(d=>d.mode==='lobby'&&d.me===2,'direct join')
     await host.wait(d=>d.players.length===3,'third seat')
     await snap(host.page,'lobby')
-    await other.frame.locator('#leave').tap()
+    await other.frame.locator('#leave').click()
     await other.page.waitForSelector('#home:visible')
     await host.wait(d=>d.players.length===2,'guest quit')
     const pad=await controller(host)
@@ -324,10 +322,10 @@ async function main(){
     await h.locator('#drop').press('Space')
     await until(()=>host.drops.length,'keyboard launch')
     assert.deepEqual(host.drops,[1])
-    await g.locator('#tray').tap()
-    await guest.wait(d=>d.holdUntil>d.clock,'touch catch tray')
-    await g.locator('#drop').tap()
-    await until(()=>guest.drops.length,'touch launch')
+    await g.locator('#tray').click()
+    await guest.wait(d=>d.holdUntil>d.clock,'mouse catch tray')
+    await g.locator('#drop').click()
+    await until(()=>guest.drops.length,'mouse launch')
     await h.locator('[data-product="beer"]').click()
     await h.locator('[data-send="1"]').click()
     await guest.wait(d=>d.fx.alcohol>0&&d.fx.cap===2,'targeted purchase')
@@ -342,9 +340,9 @@ async function main(){
     await h.locator('#close').click()
     await snap(host.page,'game')
     await snap(guest.page,'mobile')
-    await g.locator('#pocketShop').tap()
-    await g.locator('#mobileGoods [data-product="coffee"]').tap()
-    await g.locator('[data-send="1"]').tap()
+    await g.locator('#pocketShop').click()
+    await g.locator('#mobileGoods [data-product="coffee"]').click()
+    await g.locator('[data-send="1"]').click()
     await guest.wait(d=>d.fx.alcohol===0&&d.fx.cap===3,'mobile shop')
     assert.equal(guest.d.fx.debuffs,0)
     assert(guest.d.fx.cureWait>0&&guest.d.fx.cureWait<=6000)
@@ -371,7 +369,7 @@ async function main(){
     await h.locator('#skipReport').waitFor()
     const reportPad=await controller(host)
     await reportPad.tap(0)
-    await g.locator('#nextAward').tap()
+    await g.locator('#nextAward').click()
     await h.locator('.lc-medal').filter({hasText:'Lena'}).waitFor()
     await h.locator('#nextAward').click()
     for(const p of [host,guest]){
@@ -380,7 +378,7 @@ async function main(){
       assert.equal(await p.frame.locator('.champ').textContent(),'Lena')
     }
     await snap(host.page,'finale')
-    await g.locator('#again').tap()
+    await g.locator('#again').click()
     await host.wait(d=>d.players[1].ready,'rematch request')
     await host.page.locator('#game iframe').focus()
     await reportPad.tap(0)
@@ -402,7 +400,7 @@ async function main(){
     assert.equal(await guest.page.locator('iframe').count(),0)
     assert.equal(await guest.page.locator('#username').textContent(),'Lena')
     assert.deepEqual(errors,[])
-    console.log('PASS Jetoni Wars Finale: training, invitation, direct join, gamepad, touch and keyboard, shop, reload, restart, win, rematch, room closure')
+    console.log('PASS Jetoni Wars Finale: training, invitation, direct join, gamepad, mouse and keyboard, shop, reload, restart, win, rematch, room closure')
   }catch(error){
     if(host)await snap(host.page,'error-host').catch(()=>{})
     if(guest)await snap(guest.page,'error-guest').catch(()=>{})

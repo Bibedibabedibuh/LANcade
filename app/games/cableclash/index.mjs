@@ -1,6 +1,6 @@
 import {Presentation} from '../../presentation.mjs'
 import {defaults,modes} from './board.mjs'
-import {arenaFlags,arenas,extras} from '../../public/cableclash/arena.js'
+import {arenaFlags,preset,extras} from '../../public/cableclash/arena.js'
 import {titles} from './events.mjs'
 import {createRound,advance,input,interval,rank} from './simulation.mjs'
 
@@ -21,7 +21,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     const roster=game?.players??lineup()
     return {phase:!game?'lobby':game.finished?'finished':'running',count:roster.length,max:12,
       names:roster.map(p=>p.name),playerIds:roster.filter(p=>p.botLevel==null&&!p.dnf).map(p=>p.id),
-      spectate:true,replaceable:!game&&bots.length>0,training}
+      spectate:true,replaceable:!game&&bots.length>0,needsBot:!game&&roster.filter(p=>p.online).length<2,training}
   }
   function broadcast(frame=false){
     if(closed)return
@@ -99,10 +99,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
         if([60,90,120,180].includes(m.duration))options.duration=m.duration
         if([0,1,2].includes(m.speed))options.speed=m.speed
         if(modes.includes(m.mode))options.mode=m.mode
-        if(typeof m.arena==='string'&&Object.hasOwn(arenas,m.arena)){
-          options.arena=m.arena
-          arenaFlags.forEach((key,i)=>options[key]=arenas[m.arena][i+1])
-        }
+        if(m.arena!=null)Object.assign(options,preset(m.arena))
         for(const key of [...arenaFlags,...extras])if(typeof m[key]==='boolean')options[key]=m[key]
       }else if(m.type==='remove'&&i>=0)bots.splice(i,1)
       else if([0,1,2].includes(m.level)){

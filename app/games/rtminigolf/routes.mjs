@@ -36,6 +36,9 @@ function graph(c){
     if(n<.001||inside(c,x+u/n,y+v/n))continue
     nodes.push({x:x-.01*u/n,y:y-.01*v/n,d:Infinity})
   }
+  if(c.scene!=null){
+    for(const [x,y] of c.routes)nodes.push({x,y,d:Infinity})
+  }
   // Dijkstra runs backwards from the cup. Never link the two docks by line of sight.
   for(const ch of c.channels??[]){
     const entry={x:ch.x,y:ch.y,d:Infinity}
@@ -52,6 +55,11 @@ function graph(c){
 }
 const paths=courses.map(graph)
 export function remaining(hole,p){
+  if(p.convey)return Math.round(distance(p,p.convey)+remaining(hole,{x:p.convey.x,y:p.convey.y}))
+  if(p.ride){
+    const [,,x,y]=courses[hole].feature.curve
+    return Math.round(distance(p,{x,y})+remaining(hole,{x,y}))
+  }
   if(p.transit){
     const out=courses[hole].channels[p.transit.index].out
     return Math.round(distance(p,out)+remaining(hole,out))

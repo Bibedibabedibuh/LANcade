@@ -5,7 +5,7 @@ import {forecast,plan} from './bots.mjs'
 
 export function createRound(roster,options={},rng=Math.random){
   const s=initial(roster,settings(options),rng)
-  if(!modes.includes(s.options.mode))throw RangeError('Unbekannter Spielmodus')
+  if(!modes.includes(s.options.mode))throw RangeError('Unbekannte Siegbedingung')
   s.end=s.options.duration*1000
   s.schedule=schedule(s)
   s.nextMove=interval(s)

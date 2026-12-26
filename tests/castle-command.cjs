@@ -41,6 +41,16 @@ let browser
     }
     t.mobs=[...t.bosses,...Array.from({length:9},(_,j)=>({id:100+j,skin:24,k:3,role:'mage',max:420,hp:345}))].map((m,j)=>({...m,x:832+(j?j%2?25:-25:0),y:2870+Math.ceil(j/2)*45,path:0}))
    }
+   if(s?.team?.heroes&&window.testWave===23){
+    const t=s.team
+    const [a,b,c,other]=t.mobs
+    Object.assign(a,{raid:0,skin:7,k:0,role:'tank',crown:undefined,x:720,y:2660})
+    Object.assign(b,{raid:1,skin:19,k:5,role:'mage',boss:true,call:25,x:920,y:2710})
+    Object.assign(c,{raid:2,skin:8,k:1,role:'archer',boss:true,call:65,x:820,y:2520})
+    Object.assign(other,{fury:true,x:755,y:2570})
+    t.bosses=[a,b,c]
+    for(const boss of t.bosses)boss.trait='Beschworen'
+   }
    return s
   }
  })
@@ -61,6 +71,12 @@ let browser
   assert.ok(sizes.every(n=>n<2),JSON.stringify(sizes))
  }
  await a.locator('#match.sidebar #actions [data-cmd=move]').waitFor()
+ await a.locator('#top [data-cmd=tempo]').click()
+ assert.equal(await a.locator('#paceMenu button').count(),5)
+ await a.locator('[data-cmd="tempo 4"]').click()
+ await a.locator('#top [data-cmd=tempo]').filter({hasText:'4×'}).click()
+ await a.locator('[data-cmd="tempo 1"]').click()
+ await a.locator('#top [data-cmd=tempo]').filter({hasText:'1×'}).waitFor()
  await a.locator('#top [data-cmd="open help"]').click()
  assert.equal(await a.locator('[data-cmd^="layout "]').count(),0)
  await tab.keyboard.press('Escape')
@@ -69,20 +85,38 @@ let browser
   await tab.mouse.move(10,16)
   await tab.waitForTimeout(350)
   await fit()
-  assert.equal(await a.locator('#actions .ability').count(),10)
+  assert.equal(await a.locator('#actions .ability').count(),9)
   await tab.locator('iframe').screenshot({path:'shots/castle-'+file+'.png'})
  }
  await tab.setViewportSize({width:1440,height:900})
  assert.equal(await a.locator('#forecast .nextUnit').count(),3)
  await world.evaluate(()=>{window.testWave=3;window.rain=true})
  await a.locator('#forecast .nextUnit').filter({hasText:'Wyvern'}).hover()
- await a.locator('#lc-hint').filter({hasText:'Kanonentürme'}).waitFor()
+ await a.locator('#lc-hint').filter({hasText:'Kanonen 0 %'}).waitFor()
  await tab.locator('iframe').screenshot({path:'shots/castle-forecast.png'})
  await a.locator('#top [data-cmd="open curse"]').click()
- for(const name of ['Knochenregen','Goldfluch'])assert.match(await a.locator('#panel').innerText(),new RegExp(name))
+ for(const name of ['Knochenregen','Goldfluch','Runenzauber','Zeitspalte'])assert.match(await a.locator('#panel').innerText(),new RegExp(name))
+ await a.locator('#panel .raidChoice summary').first().click()
+ await a.locator('#panel [data-cmd^="raid 1 "]').first().click()
+ await a.locator('#view[data-watching] #decisions').filter({hasText:'Glutvergelter'}).waitFor()
  await tab.keyboard.press('Escape')
+ await a.locator('#view:not([data-watching])').waitFor()
+ await world.evaluate(()=>window.testWave=4)
+ await a.locator('#waveAlert').filter({hasText:'fliegende Einheiten'}).waitFor()
+ await world.evaluate(()=>window.testWave=23)
+ await a.locator('#waveAlert').filter({hasText:'Wachauge'}).waitFor()
+ await a.locator('#bossCards').filter({hasText:'Komet in 3 s'}).waitFor()
+ assert.doesNotMatch(await a.locator('#bossCards').textContent(),/undefined/)
+ await tab.waitForTimeout(300)
+ await tab.locator('iframe').screenshot({path:'shots/castle-spellbringer-bosses.png'})
  await tab.keyboard.press('b')
  await a.locator('[data-cmd="build 17"]').filter({hasText:'Steinbruch'}).waitFor()
+ for(const [width,height] of [[1440,900],[1024,700],[800,600]]){
+  await tab.setViewportSize({width,height})
+  await tab.waitForTimeout(200)
+  const [gap,extra]=await a.locator('#panel').evaluate(p=>[document.querySelector('#battleInfo').getBoundingClientRect().left-p.getBoundingClientRect().right,p.scrollWidth-p.clientWidth])
+  assert.ok(gap>=0&&gap<=14&&extra<=1,JSON.stringify({gap,extra,width}))
+ }
  assert.deepEqual(errors,[])
  console.log('Burgwache in drei Fenstergrößen, Ressourcen, Wellenvorschau, Flüche und Baukatalog geprüft')
 })().catch(err=>{console.error(err);process.exitCode=1}).finally(async()=>{await browser?.close();server.kill()})

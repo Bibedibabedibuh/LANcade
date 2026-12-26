@@ -20,14 +20,16 @@ export const items={
   mystery:['Wundertüte','Gibt ein zufälliges Extra.'],
   skull:['Fluch','Sechs Sekunden Pech. Bei Berührung ansteckend.'],
   roll:['Rollschuh','Mit dem Kickenden Schuh rollt die nächste Bombe höchstens vier Felder.'],
-  rice:['Reisbällchen','100 Naschpunkte.'],
-  kendama:['Kugelspiel','200 Naschpunkte.'],
-  cake:['Torte','300 Naschpunkte.'],
-  ice:['Softeis','400 Naschpunkte.'],
-  apple:['Apfel','500 Naschpunkte.'],
-  pop:['Eis am Stiel','600 Naschpunkte.']
+  cigarette:['Sargnagel','100 Lasterpunkte. Die letzte vor dem Aufhören. Wie gestern.'],
+  beer:['Hopfenkoma','200 Lasterpunkte. Nur noch eins, Herr Pfarrer.'],
+  cannabis:['Friedhofsgras','300 Lasterpunkte. Da wächst Gras drüber. Über dich auch.'],
+  whisky:['Leberkiller','400 Lasterpunkte. Deine Leber hat fristlos gekündigt.'],
+  pills:['Sargkonfetti','500 Lasterpunkte. Der DJ legt auf, der Kreislauf legt sich hin.'],
+  syringe:['Letzter Pieks','600 Lasterpunkte. Der Beipackzettel ist ein Nachruf.']
 }
-export const sweets=['rice','kendama','cake','ice','apple','pop']
+// Row order in cards-vices.webp also determines each pickup's value.
+export const vices=['cigarette','beer','cannabis','whisky','pills','syringe']
+export const vicePoints=id=>(vices.indexOf(id)+1)*100
 export const curses={slow:'Schneckentempo',rush:'Temporausch',auto:'Dauerfeuer',jam:'Luntensperre',short:'Miniflamme',ghost:'Geist'}
 export function useMode(s,p){
   if(!p?.alive)return

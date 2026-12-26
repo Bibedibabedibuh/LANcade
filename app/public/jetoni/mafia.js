@@ -50,7 +50,7 @@ function chooseTarget(){
     modal('mafiaInfo','Don Jetoni','<div class="don-intro"><img src="'+face+'" alt=""><p>'+mafiaRules+'</p></div><p>Jeder Boss ist einmal einsetzbar. Das Rad hat acht gleich große Felder. Nur eines davon kostet 50 %. Die Beute wird auf ganze Jetonis gerundet, bei vorhandenem Guthaben mindestens einer.</p><button id="gotIt" class="full pink">Alles klar</button>');
     on('gotIt',closeDialog);return
   }
-  modal('targets','Boss schicken','<div class="don-intro"><img src="'+face+'" alt=""><p><b>'+S.bosses+' bereit.</b> Tippe ein Ziel an, um den Boss loszuschicken. Die Beute geht an dich.</p></div>'+
+  modal('targets','Boss schicken','<div class="don-intro"><img src="'+face+'" alt=""><p><b>'+S.bosses+' bereit.</b> Klicke ein Ziel an, um den Boss loszuschicken. Die Beute geht an dich.</p></div>'+
     S.players.filter(p=>p.id!==S.me).map(p=>'<button class="boss-target" data-attack="'+p.id+'"><i style="background:'+seatColor(p.id)+'"></i><span>'+esc(p.name)+'</span><b></b></button>').join(''));
   for(const b of document.querySelectorAll('[data-attack]'))b.onclick=()=>{
     b.disabled=true;request('attack',{target:+b.dataset.attack})

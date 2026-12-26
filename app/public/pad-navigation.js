@@ -17,7 +17,8 @@
   const selector='button:enabled,select:enabled,input:is([type=checkbox],[type=radio],[type=range]):enabled,summary'
   function navigate(panel,extra,action){
     const doc=panel.ownerDocument
-    const sections=[panel,...(extra?doc.querySelectorAll(extra):[])]
+    const roomNav=panel.querySelector('.room-lobby')&&doc.querySelector('body > .room-rail:not([hidden]) > .room-tabs:not([hidden])')
+    const sections=[...(roomNav?[roomNav]:[]),panel,...(extra?doc.querySelectorAll(extra):[])]
     const list=sections.flatMap(root=>[...root.querySelectorAll(selector)])
       .filter(el=>el.getClientRects().length&&!el.closest('[hidden],[inert]')&&el.getAttribute('aria-disabled')!=='true')
     if(action==='back'){

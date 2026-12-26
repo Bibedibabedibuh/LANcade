@@ -84,8 +84,7 @@ function menu(){
     if(arenaFlags.includes(key))show(key+'Help',settings[key])
   }
   for(const el of $('settings').querySelectorAll('select'))el.disabled=!host
-  text('note',watch?'Du schaust zu.':!host?'Warte auf den Host':n<2?'Lade jemanden ein oder füge einen Bot hinzu.':
-    !state.session&&players.filter(p=>p.online&&p.botLevel==null).length===1?'Training mit Bots · Nur lokale Wertung':'Alle Kabel bereit.')
+  text('note',watch?'Du schaust zu.':!host?'Warte auf den Host':n>=2&&!state.session&&players.filter(p=>p.online&&p.botLevel==null).length===1?'Training mit Bots · Nur lokale Wertung':'')
   const scroll=$('players').scrollTop
   $('players').replaceChildren(...players.map(p=>{
     const row=create('div','','line'+(id===p.id?' mine':''))
@@ -99,7 +98,7 @@ function menu(){
       remove.setAttribute('aria-label',p.name+' entfernen')
       remove.onclick=()=>send({type:'remove',id:p.id})
       row.append(select,remove)
-    }else row.append(create('small',p.botLevel!=null?levels[p.botLevel]:!p.online?'Offline':p.id===state.hostId?'Host':'Bereit'))
+    }else row.append(create('small',p.botLevel!=null?levels[p.botLevel]:!p.online?'Offline':p.id===state.hostId?'Host':'Verbunden'))
     return row
   }))
   $('players').scrollTop=scroll
@@ -137,7 +136,7 @@ function results(){
     description,
     stats:box=>box.append(statistics(['Platz','Name','Endlänge','Gesammelt','Rekord','Crashes','Am Stück','Objekte','Verursacht','Selbst','Tunnel','Lücken','Aufgeholt','Punkte'],
       rows.map(p=>({values:[p.rank||'–',p.name,p.length,p.collected,p.record,p.crashes,format(p.longest),p.pickups,p.kills,p.selfHits,p.tunnels,p.gaps,p.comeback,p.points]})))),
-    onStep:({done})=>{if(done)sound.play('win')}
+    onCue:({done})=>{if(done)sound.play('win')}
   })
 }
 function note(message,ms=850){
@@ -165,7 +164,6 @@ function update(s){
   if(fresh){
     until=0
     show('table',false)
-    show('touch',!!me)
     show('lengthBox',!!me)
     show('collectedBox',!!me)
     text('goal',rules[s.options.mode][0])
@@ -243,24 +241,20 @@ addEventListener('mousedown',e=>{
 $('game').oncontextmenu=e=>e.preventDefault()
 $('rank').onclick=()=>action('ranks')
 $('table').onclick=()=>show('table',false)
-for(const el of document.querySelectorAll('[data-dir]')){
-  el.onpointerdown=e=>{e.preventDefault();action(dirs[el.dataset.dir])}
-  el.onclick=e=>{if(e.detail===0)action(dirs[el.dataset.dir])}
-}
-let gesture
+let drag
 $('grid').onpointerdown=e=>{
-  if(e.pointerType==='mouse'&&e.button!==0)return
+  if(e.pointerType!=='mouse'||e.button!==0)return
   $('grid').setPointerCapture(e.pointerId)
-  gesture=e
+  drag=e
 }
 $('grid').onpointermove=e=>{
-  if(gesture?.pointerId!==e.pointerId)return
-  const x=e.clientX-gesture.clientX,y=e.clientY-gesture.clientY
+  if(drag?.pointerId!==e.pointerId)return
+  const x=e.clientX-drag.clientX,y=e.clientY-drag.clientY
   if(Math.max(Math.abs(x),Math.abs(y))<17)return
   action(Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'down':'up')
-  gesture=e
+  drag=e
 }
-$('grid').onlostpointercapture=()=>gesture=null
+$('grid').onlostpointercapture=()=>drag=null
 function poll(){
   if(!navigator.getGamepads||!document.hasFocus())return
   let pad
@@ -276,10 +270,8 @@ function poll(){
 }
 for(const type of ['pointerdown','keydown'])addEventListener(type,()=>sound.unlock(),true)
 function buttons(){
-  $('fx').setAttribute('aria-pressed',String(!reduced))
   $('sound').setAttribute('aria-pressed',String(sound.enabled))
 }
-$('fx').onclick=()=>{reduced=!reduced;renderer.reduced=reduced;buttons()}
 $('sound').onclick=()=>{sound.enabled=!sound.enabled;sound.unlock();buttons()}
 buttons()
 function frame(now){

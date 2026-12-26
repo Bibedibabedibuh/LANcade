@@ -1,6 +1,6 @@
 // The same two OBJ pages as the classic courses, plus the two DMA
 // destinations used by $00:F636 (cape) and $01:EE (Yoshi).
-module.exports=function buildItems({rom,file,flight,tile,pal,itemSheet:sheet,playerGfx,scene,foreground,paintTile}){
+module.exports=function buildItems({rom,file,flight,tile,pal,itemSheet:sheet,playerGfx,imported,scene,foreground,paintTile}){
   const read=(addr,n=0)=>rom[file(addr)+n]
   const colors=Array.from({length:6},(_,i)=>['','#eff7ff',...pal('StandardColors',24+i*6)])
   colors[0].splice(6,2,...pal('PlayerColors',0,2))
@@ -116,7 +116,7 @@ module.exports=function buildItems({rom,file,flight,tile,pal,itemSheet:sheet,pla
         if(edge)ink=palette[8]
         else if(!ink)ink=palette[u-left<3?14:3]
       }
-      if(ink)for(let v=y+96;v<flight.height;v+=48)if(!flight.read(x,v))flight.pixel(x,v,ink)
+      if(ink)for(let v=y+96;v<flight.height;v+=48)if(!imported.has(Math.floor(v/48))&&!flight.read(x,v))flight.pixel(x,v,ink)
     }
   }
   flight.save('flight.png')

@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/brawl.css">
 <link rel="stylesheet" href="/series.css">
 <link rel="stylesheet" href="/dashboard.css">
-<script src="/qr.js" defer></script>
+<script src="/ui.js" defer></script>
 <script src="/jetoni/sprites.js" defer></script>
 <script src="/art.js" defer></script>
 <script src="/keys.js" defer></script>
@@ -24,14 +24,15 @@
 <script src="/invites.js" defer></script>
 <link rel="stylesheet" href="/lobby-chat.css">
 <script src="/lobby-chat.js" defer></script>
+<link rel="stylesheet" href="/retro.css">
+<script src="/retro-render.js" defer></script>
+<script src="/retro.js" defer></script>
 <script src="/lobby.js" defer></script>
 <script src="/pad-navigation.js" defer></script>
 <link rel="stylesheet" href="/ui.css">
-<script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="lobby">
 <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg"><defs>
-<symbol id="qrI" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v4M14 21h2M20 21h1"/></symbol>
 <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-6.5 14 0M8.5 15.5q3.5-3 7 0"/><circle cx="12" cy="19" r="1"/></symbol>
 <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5zM8 11l3 3 5-5"/></symbol>
 <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2.5 8"/></symbol>
@@ -65,6 +66,7 @@
 <button id="language" type="button" class="language" translate="no" title="Deutsch / English" aria-label="Deutsch / English"><span lang="de">DE</span><span lang="en">EN</span></button>
 <button class="subtle" id="other" hidden>Party beitreten <svg><use href="#arrow"/></svg></button>
 <span id="status"><svg><use href="#wifi"/></svg><span>Verbinde …</span></span>
+<button id="lobbyGraphics" class="retro-open soft" title="Grafik &amp; Retro (F4)" aria-label="Grafik &amp; Retro" aria-haspopup="dialog" aria-keyshortcuts="F4"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M7 21h10M6 9h12M6 13h8"/></svg><span>Grafik</span></button>
 <button id="lobbyKeys" class="soft" title="Tastenbelegung (F2)" aria-keyshortcuts="F2" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
 <button id="profile" class="soft" hidden aria-haspopup="dialog"><svg id="accountIcon"><use href="#account"/></svg><span id="icon"></span><span id="username"></span><svg id="accountChevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
 </div></header>
@@ -74,7 +76,7 @@
 <div id="wifiActions" hidden>
 <button id="hosting" class="soft" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20M4 6.5h16M4 17.5h16"/></svg><span>Netzwerk &amp; Hosting</span></button>
 </div>
-<button id="miniInvite" class="soft" title="Einladen"><svg><use href="#qrI"/></svg> Einladen</button>
+<button id="miniInvite" class="soft" title="Einladen"><svg><use href="#linkIcon"/></svg> Einladen</button>
 <button id="chatToggle" aria-controls="chatPanel" aria-expanded="false" aria-label="Chat öffnen" hidden>
   <svg aria-hidden="true"><use href="#speech"/></svg><span>Chat</span><b id="chatUnread" hidden></b>
 </button></div>
@@ -138,7 +140,7 @@
 <div class="art"><canvas id="fightArt" width="960" height="494"></canvas><h3>DAGESTAN <span>OCTAGON</span></h3></div>
 <div class="bottom"><div class="facts"><span>Jeder gegen jeden</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Dagestan Octagon für alle schließen" aria-label="Dagestan Octagon schließen"><svg><use href="#cross"/></svg></button></div></div></article>
-<article data-game="motocross" class="card" title="Spring über Baumstämme und Felsen. Saubere Saltos sparen dir Zeit.">
+<article data-game="motocross" class="card" title="14 Schanzen in fünf Landschaften. Tricks und Windschatten laden Nitro.">
 <div class="art"><canvas id="motocrossArt" width="960" height="494"></canvas><h3>MINI <span>MOTOCROSS</span></h3></div>
 <div class="bottom"><div class="facts"><span>Stuntrennen</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Mini Motocross für alle schließen" aria-label="Mini Motocross schließen"><svg><use href="#cross"/></svg></button></div></div></article>
@@ -164,7 +166,7 @@
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Toybox TNT für alle schließen" aria-label="Toybox TNT schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="triggerfriends" class="card">
 <div class="art"><canvas id="triggerArt" width="960" height="494"></canvas><h3>TRIGGER <span>TAILS</span></h3></div>
-<div class="bottom"><div class="facts"><span>Deathmatch · Cartoon-Gewalt</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="bottom"><div class="facts"><span>Arena & Koop · Cartoon-Gewalt</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Trigger Tails für alle schließen" aria-label="Trigger Tails schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="hoehenrausch" class="card">
 <div class="art"><canvas id="pogoArt" width="960" height="494"></canvas><h3>POGO <span>RUSH</span></h3></div>
@@ -191,7 +193,7 @@
 <div class="bottom"><div class="facts"><span>Echtzeit-Artillerie</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Tank Tantrum für alle schließen" aria-label="Tank Tantrum schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="rtminigolf" class="card">
-<div class="art" title="Alle schlagen gleichzeitig. Spiele ein, drei oder neun Löcher mit oder ohne Ballkontakte. Im Fischereihafen kannst du auch allein trainieren."><canvas id="golfArt" width="960" height="494"></canvas><h3>MINIGOLF <span>MAYHEM</span></h3></div>
+<div class="art" title="Alle schlagen gleichzeitig. Spiele drei Themenkurse mit je 14 Löchern oder den Marathon über 42 Löcher. Gewertet werden Schläge oder Zeit."><canvas id="golfArt" data-wallpaper="/rtminigolf/wallpaper.webp" width="960" height="494"></canvas><h3>MINIGOLF <span>MAYHEM</span></h3></div>
 <div class="bottom"><div class="facts"><span>Echtzeit-Minigolf</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Minigolf Mayhem für alle schließen" aria-label="Minigolf Mayhem schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="kart95" class="card">
@@ -199,20 +201,13 @@
 <div class="bottom"><div class="facts"><span>Kartrennen</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Super Kart ’95 für alle schließen" aria-label="Super Kart ’95 schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="jumpprix" class="card">
-<div class="art"><canvas id="jumpprixArt" width="960" height="494"></canvas><h3>JUMP <span>PRIX</span></h3></div>
-<div class="bottom"><div class="facts"><span>Plattformrennen</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
-<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Jump Prix für alle schließen" aria-label="Jump Prix schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<div class="art"><canvas id="jumpprixArt" width="960" height="494"></canvas><h3>JUMP <span>MANIA</span></h3></div>
+<div class="bottom"><div class="facts"><span>Jump &amp; Run</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Jump Mania für alle schließen" aria-label="Jump Mania schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="thronewars" class="card">
-<div class="art"><canvas id="throneArt" width="960" height="494"></canvas><h3>THRONE <span>WARS</span></h3></div>
-<div class="bottom"><div class="facts"><span>Burgenstrategie · Prototyp</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
-<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Throne Wars für alle schließen" aria-label="Throne Wars schließen"><svg><use href="#cross"/></svg></button></div></div></article>
-<aside class="card" id="invites">
-<h2>Mit dem Handy dabei</h2>
-<p>Im selben WLAN den Code scannen.</p>
-<button class="qrBox" title="QR-Code vergrößern" aria-label="QR-Code vergrößern"><img id="miniQr" alt="QR-Code zur Lobby" hidden><span id="noLan">Verbindung wird geprüft …</span></button>
-<button class="address" id="smallCopy" title="Link kopieren"><b></b><svg><use href="#copy"/></svg></button>
-<button class="subtle" id="networks">Netzwerk wählen</button>
-</aside>
+<div class="art"><canvas id="throneArt" width="960" height="494"></canvas><h3>CASTLE <span>WARS</span></h3></div>
+<div class="bottom"><div class="facts"><span>Teamstrategie · Burgenkampf</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Castle Wars für alle schließen" aria-label="Castle Wars schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 </div>
 <footer><span id="tip"></span><button class="subtle" id="help">Hilfe &amp; Verbindung</button></footer>
 </main>
@@ -244,6 +239,7 @@
 <button id="audience" hidden aria-haspopup="dialog"><svg><use href="#eye"/></svg><span></span><b></b></button>
 <button id="gameProfile" aria-haspopup="dialog" hidden></button>
 <button id="scoreButton" hidden title="Session-Punktestand" aria-label="Session-Punktestand"><svg><use href="#cup"/></svg><span></span></button>
+<button id="gameGraphics" class="retro-open" title="Grafik &amp; Retro (F4)" aria-label="Grafik &amp; Retro" aria-haspopup="dialog" aria-keyshortcuts="F4"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M7 21h10M6 9h12M6 13h8"/></svg><span>Grafik</span></button>
 <button id="gameKeys" title="Tastenbelegung (F2)" aria-keyshortcuts="F2" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tastenbelegung</span></button>
 <button id="share" aria-label="Mitspieler einladen" title="Mitspieler einladen"><svg><use href="#users"/></svg> Einladen</button>
 <button id="max" title="Vollbild" aria-label="Vollbild"><svg><use href="#full"/></svg></button></nav>
@@ -297,9 +293,9 @@
 <button data-bind="castle">Castle</button>
 <button data-bind="rohrkrepierer">Tank Tantrum</button>
 <button data-bind="rtminigolf">Minigolf Mayhem</button>
-<button data-bind="jumpprix">Jump Prix</button>
+<button data-bind="jumpprix">Jump Mania</button>
 <button data-bind="kart95">Super Kart ’95</button>
-<button data-bind="thronewars">Throne</button>
+<button data-bind="thronewars">Castle Wars</button>
 </div>
 <div id="keyDevice" role="group" aria-label="Eingabegerät" hidden>
 <button id="keyKeyboard" aria-pressed="true">Tastatur</button>
@@ -328,7 +324,7 @@
 <div class="accountLinks"><button type="button" id="openCode">Kopplungscode eingeben</button><button type="button" id="hostSettings" hidden>LAN einrichten</button></div>
 <div class="guestDivider">oder lokal spielen</div>
 <label for="nick">Gastname</label><input id="nick" autocomplete="nickname" autocapitalize="words" maxlength="14" placeholder="Spielername" required>
-<label>Gastfigur</label><div id="avatars" role="group" aria-label="Figur wählen"></div>
+<label class="guestLook">Gastfigur <span>Spielerfarbe <input id="guestColor" type="color" value="#ff5e43"></span></label><div id="avatars" role="group" aria-label="Figur wählen"></div>
 <p class="error" role="alert" id="nameError"></p>
 <button class="soft" id="saveName" type="submit">Als Gast spielen</button></form>
 </dialog>
@@ -337,7 +333,7 @@
 <p class="accent">LANDASHBOARD</p><h2 id="dashboardTitle">Anmelden</h2>
 <div id="loginPanel" hidden>
 <p id="loginHint"></p>
-<div id="loginCheck"><img id="loginQr" alt="QR-Code zur Anmeldung"><div><small>Vergleichscode</small><strong id="loginCode"></strong><small>5 Minuten gültig</small></div></div>
+<div id="loginCheck"><div><small>Vergleichscode</small><strong id="loginCode"></strong><small>5 Minuten gültig</small></div></div>
 <a id="loginBrowser" class="primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">LANDashboard öffnen <svg><use href="#arrow"/></svg></a>
 <small>Die Anmeldung bleibt an diesem LANcade-Host gespeichert. Nur im vertrauten LAN verwenden.</small>
 </div>
@@ -407,7 +403,6 @@
 <div id="proxyState" role="status" hidden></div>
 <div id="accessCheck" hidden>
   <button type="button" class="soft" id="testAccess">Erreichbarkeit testen</button>
-  <img id="testCode" hidden alt="QR-Code zum Verbindungstest">
   <div><span id="testMessage" role="status"></span>
   <button class="subtle" id="copyTest" hidden>Testlink kopieren</button></div>
 </div>
@@ -430,12 +425,7 @@
     <button class="address soft" id="copyExternal" title="Externen Link kopieren" hidden><b></b><svg><use href="#copy"/></svg></button>
     <small id="missingExternal">Der Host hat keinen externen Zugang eingerichtet.</small>
   </section>
-  <section>
-    <h3><svg><use href="#qrI"/></svg>Per QR-Code</h3>
-    <p id="inviteText"></p>
-    <img id="bigQr" alt="Interner QR-Code für den Beitritt">
     <button id="inviteStartWifi" class="soft wifiAction" aria-haspopup="dialog" hidden><svg><use href="#wifi"/></svg><span>WLAN-Hotspot starten</span></button>
-  </section>
 </div>
 <div id="inviteFeedback" role="status"></div>
 </dialog>
@@ -447,22 +437,20 @@
 <dialog id="wifiDialog" aria-labelledby="wifiTitle" aria-describedby="wifiStatus">
 <button class="x" aria-label="Schließen">×</button>
 <div class="accent"><svg aria-hidden="true"><use href="#wifi"/></svg>PARTY-WLAN <span id="wifiJoined" role="status" hidden></span></div>
-<h2 id="wifiTitle">Handys verbinden</h2>
+<h2 id="wifiTitle">Geräte verbinden</h2>
 <p id="wifiStatus" role="status"></p>
 <div id="wifiCards" hidden>
 <section>
 <h3><span>1</span> WLAN verbinden</h3>
-<img id="wifiNetworkQr" alt="QR-Code zum Verbinden mit dem Party-WLAN">
 <strong id="wifiName"></strong>
 <details><summary>Passwort anzeigen</summary><code id="wifiPassword"></code></details>
 </section>
 <section>
 <h3><span>2</span> <b id="wifiTarget">Lobby öffnen</b></h3>
-<img id="wifiGameQr" alt="QR-Code zum Beitreten">
 <strong id="wifiLink"></strong>
 </section>
 </div>
-<p id="wifiPrivacy"><svg aria-hidden="true"><use href="#shield"/></svg><span>Der Filter schützt den Host-PC. Handys können einander eventuell erreichen. Kein Internet über LANcade.</span></p>
+<p id="wifiPrivacy"><svg aria-hidden="true"><use href="#shield"/></svg><span>Der Filter schützt den Host-PC. Geräte können einander eventuell erreichen. Kein Internet über LANcade.</span></p>
 <div id="wifiFooter">
 <span>Das WLAN endet mit der EXE oder 5 Sekunden, nachdem du den letzten Host-Tab geschlossen hast.</span>
 <button id="wifiStop" class="soft wifiReset"><svg><use href="#reset"/></svg>WLAN zurücksetzen</button>
@@ -485,33 +473,34 @@
 <p class="error" id="invalid"></p><button class="primary">Zur Party</button></form></dialog>
 <dialog id="support"><button class="x" aria-label="Schließen">×</button>
 <h2>So geht’s</h2>
-<p><strong>Cable Clash</strong><br>Lenke mit WASD oder den Pfeiltasten. Chips, Kabelrollen und Goldstecker bringen ein, zwei oder drei Glieder. Je nach Spielmodus zählen Endlänge, gesammelte Glieder oder die Sammelsumme plus dreifache Endlänge. Die Sammelsumme bleibt nach einem Crash erhalten. Wähle eine von sechs Arenen und passe Power-ups, Ereignisse und Restlänge an.</p>
+<p><strong>Cable Clash</strong><br>Lenke mit WASD oder den Pfeiltasten. Chips, Kabelrollen und Goldstecker bringen ein, zwei oder drei Glieder. Je nach Siegbedingung zählen Endlänge, gesammelte Glieder oder die Sammelsumme plus dreifache Endlänge. Die Sammelsumme bleibt nach einem Crash erhalten. Wähle eine von vier Arenen und passe offene Ränder, Wormholes und Extras an.</p>
 <p><strong>Eine EXE für die ganze Party</strong><br>Der Host lässt LANcade geöffnet und startet die Runde in den Spieleinstellungen. Schließt er das Programm, endet die Party für alle.</p>
-<p><strong>POGO RUSH</strong><br>Lenke mit A/D, Pfeilen oder Touch. Du hüpfst automatisch. Leertaste aktiviert den nächsten Supersprung, E die Kanone oder ein Item. Sammle Uran auf dem Weg zum Schiff. Jeder Meter zählt 10 Punkte, jedes Uran 25.</p>
-<p><strong>Mini Motocross</strong><br>Gib Gas und flieg über die Rampen. Lehn dich in der Luft vor oder zurück. Lande auf den Rädern. Jeder volle Salto bringt 100 Punkte und spart eine Sekunde. Die kürzeste Gesamtzeit gewinnt.</p>
-<p><strong>Gib ihm Tauziehen</strong><br>Allein am Seil? Hol dir mit „+ Bot“ einen Gegner. Alle drücken „Bereit“. Nach dem Countdown hämmert ihr auf die Leertaste oder tippt auf „Ziehen!“. Mit 18 Zügen Vorsprung zieht ihr das andere Team in die Schlucht. Bei ungerader Besetzung gleicht ein Bot die Teams aus.</p>
+<p><strong>POGO RUSH</strong><br>Lenke mit A/D oder Pfeilen. Du hüpfst automatisch. Leertaste löst bei voller Feder einen Doppelsprung in der Luft aus, E die Kanone oder ein Item. Sammle Uran auf dem Weg zum Schiff. Jeder Meter zählt 10 Punkte, jedes Uran 25.</p>
+<p><strong>Mini Motocross</strong><br>14 Schanzen in fünf Landschaften. Tricks und Windschatten laden Nitro. Classic Race zählt die Zielzeit, Freestyle die Punkte nach 90 Sekunden. Bei Elimination scheidet der Letzte an markierten Flaggen aus, bei Sudden Death nach dem ersten Sturz.</p>
+<p><strong>Gib ihm Tauziehen</strong><br>Allein am Seil? Hol dir mit „+ Bot“ einen Gegner. Alle drücken „Bereit“. Nach dem Countdown hämmert ihr auf die Leertaste oder klickt auf „Ziehen!“. Mit 18 Zügen Vorsprung zieht ihr das andere Team in die Schlucht. Bei ungerader Besetzung gleicht ein Bot die Teams aus.</p>
 <p><strong>Party-Session</strong><br>Der Host fügt Spiele in beliebiger Reihenfolge hinzu. Du klickst im Spielplan deine persönliche Prio-Runde an. Die ersten drei Plätze bekommen 5, 3 und 1 Punkt. Deine Prio verdoppelt diese Punkte auf 10, 6 und 2. Nach jeder Runde zeigt die Lobby die Gesamtwertung. Der Host öffnet die nächste Runde.</p>
 <p><strong>Super Kart ’95</strong><br>Mit W/S gibst du Gas und bremst. A/D lenkt, Leertaste springt und driftet. E setzt Items ein, Q wirft nach hinten. Mit dem Mausrad zoomst du, C wechselt zwischen Nah und Weit. Der Host wählt Items, Mirror und die Klasse bis 200 cc.</p>
-<p><strong>Galopp Blitz</strong><br>Übe mit „♫ Takt proben“. Drück bei jedem Blitz die Leertaste oder tippe auf „Gerte“. Los geht’s mit fünf Schlägen, Pause, drei Schlägen, Pause und fünf Schlägen. Acht Treffer in Folge geben extra Tempo. In den Pausen bleibt deine Serie erhalten. Ein Schlag daneben lässt dein Pferd austreten. In der zweiten Hälfte folgen auf Dreier- und Fünfergruppen acht Hürden. Drück bei „Spring!“ W oder ↑ oder tippe auf „Sprung“. Mit A oder D kannst du einmal den Jockey links oder rechts aus dem Takt bringen. Im Endspurt kommen zehn Blitze am Stück.</p>
+<p><strong>Galopp Blitz</strong><br>Übe mit „♫ Takt proben“. Drück bei jedem Blitz die Leertaste oder klicke auf „Gerte“. Los geht’s mit fünf Schlägen, Pause, drei Schlägen, Pause und fünf Schlägen. Acht Treffer in Folge geben extra Tempo. In den Pausen bleibt deine Serie erhalten. Ein Schlag daneben lässt dein Pferd austreten. In der zweiten Hälfte folgen auf Dreier- und Fünfergruppen acht Hürden. Drück bei „Spring!“ W oder ↑ oder klicke auf „Sprung“. Mit A oder D kannst du einmal den Jockey links oder rechts aus dem Takt bringen. Im Endspurt kommen zehn Blitze am Stück.</p>
 <p><strong>Aim Gott</strong><br>Teste deine Mausempfindlichkeit am grünen Fadenkreuz. Wähle T oder CT. Erst kommt die Pistole, dann die Kalaschnikow (T) oder M4 (CT), zuletzt die AWP. Pro Waffe spielst du eine Runde auf feste und eine auf bewegliche Scheiben. Nur der erste Treffer zählt. Jede Runde endet nach drei Treffern einer Person oder drei Minuten. Wer über alle sechs Runden die meisten Treffer sammelt, gewinnt. Gleichstand ist möglich.</p>
-<p><strong>So zielst du</strong><br>Beweg die Maus, bis die Scheibe im festen Fadenkreuz ist, und schieß mit Linksklick. Esc gibt die Maus frei. Ein Klick ins Spielfeld fängt sie wieder ein. Deine Mausempfindlichkeit stellst du von 0,1 bis 10,0 ein. Voreingestellt ist 2,5. Ohne Maussperre klickst du direkt auf die Scheibe, am Handy tippst du sie an. Mit WASD oder den Pfeiltasten zielst du frei, mit der Leertaste schießt du. Nach einem Fehlschuss hängt die Wartezeit von deiner Waffe ab. Jede Runde beginnt ohne Zoom. Mit der AWP wechselst du per Rechtsklick, Z oder „Zoom“ erst auf Stufe 1, dann auf Stufe 2 und zurück zur normalen Sicht.</p>
+<p><strong>So zielst du</strong><br>Beweg die Maus, bis die Scheibe im festen Fadenkreuz ist, und schieß mit Linksklick. Esc gibt die Maus frei. Ein Klick ins Spielfeld fängt sie wieder ein. Deine Mausempfindlichkeit stellst du von 0,1 bis 10,0 ein. Voreingestellt ist 2,5. Ohne Maussperre klickst du direkt auf die Scheibe. Mit WASD oder den Pfeiltasten zielst du frei, mit der Leertaste schießt du. Nach einem Fehlschuss hängt die Wartezeit von deiner Waffe ab. Jede Runde beginnt ohne Zoom. Mit der AWP wechselst du per Rechtsklick, Z oder „Zoom“ erst auf Stufe 1, dann auf Stufe 2 und zurück zur normalen Sicht.</p>
 <p><strong>Lobby-Action</strong><br>Lauf auf jemanden zu und schubs ihn oder schwing die Faust. Das rosa Wurfobjekt aus Jetoni Wars gibt es nur einmal. Geh hin, wähle „Aufheben“ und dann „Werfen“. Im Stand zielst du automatisch auf die nächste Person. „Rülpsen“ und „Furzen“ haben zwei Sekunden gemeinsame Pause. Über den Lautsprecher schaltest du den Lobby-Ton für dich aus.</p>
 <p><strong>Deine Tasten</strong><br>Über das Tastatursymbol kannst du für jedes Spiel eigene Tasten wählen. Deine Belegung wird unter deinem Spielernamen im Browser gespeichert.</p>
 <p><strong>Trigger Tails</strong><br>Jeder gegen jeden im Dunkeln. Mit WASD laufen und mit der Maus zielen. Nur im Licht siehst du Gegner. Wände, Kisten und geschlossene Türen versperren die Sicht. Enthält Cartoon-Gewalt mit Blut und Körperteilen. Die Darstellung lässt sich vor dem Spielen und Zuschauen lokal ändern.</p>
-<p><strong>Toybox TNT</strong><br>Leg Bomben, dreh die Weichen und bring deine Freunde zur Explosion. Mit WASD oder den Pfeiltasten laufen, mit der Leertaste eine Bombe legen. Erst mit dem Kickenden Schuh kannst du Bomben schubsen. Der Host kann bis zu elf Bots hinzufügen. Das Spiel zeigt übertriebene Cartoon-Gewalt. Blut und Effekte kannst du auf deinem Gerät reduzieren.</p>
+<p><strong>Toybox TNT</strong><br>Leg Bomben, dreh die Weichen und bring deine Freunde zur Explosion. Mit WASD oder den Pfeiltasten laufen, mit der Leertaste eine Bombe legen. Erst mit dem Kickenden Schuh kannst du Bomben schubsen. Der Host kann bis zu elf Bots hinzufügen. Das Spiel zeigt übertriebene Cartoon-Gewalt. Blut kannst du auf deinem Gerät ausschalten.</p>
 <p><strong>Jetoni Wars</strong><br>Mit „+ Bot“ holst du dir einen Gegner in die Lobby. Lege Rundendauer und Start-Jetonis fest. Sobald alle bereit sind, startet der Host die Runde. Du kannst auch mit Bots trainieren.</p>
-<p><strong>Party-WLAN ohne Router</strong><br>Am Host auf „Netzwerk &amp; Hosting“ und dann auf „WLAN-Hotspot starten“ klicken und die Windows-Abfrage bestätigen. Der temporäre Netzwerkfilter schützt den Host-PC. Die Handys sind untereinander eventuell erreichbar. LANcade teilt kein Internet.</p>
-<p><strong>Beitreten</strong><br>Mit dem Handy zuerst den WLAN-Code scannen. Auch bei „Kein Internet“ verbunden bleiben. Der zweite Code öffnet die Lobby oder das aktuelle Spiel. Im eigenen LAN reicht der Spielcode. Dort gilt der Party-WLAN-Schutz nicht.</p>
+<p><strong>Party-WLAN ohne Router</strong><br>Am Host auf „Netzwerk &amp; Hosting“ und dann auf „WLAN-Hotspot starten“ klicken und die Windows-Abfrage bestätigen. Der temporäre Netzwerkfilter schützt den Host-PC. Die Geräte sind untereinander eventuell erreichbar. LANcade teilt kein Internet.</p>
+<p><strong>Beitreten</strong><br>Verbinde deinen PC mit dem Netzwerk des Hosts. Öffne den Einladungslink oder die Gästeadresse im Browser. Im Party-WLAN bleibst du auch bei „Kein Internet“ verbunden.</p>
 <p><strong>WLAN beenden</strong><br>„WLAN zurücksetzen“ beendet das Party-WLAN und entfernt den Filter. Das passiert auch beim Schließen der EXE oder fünf Sekunden nach dem Schließen des letzten Host-Tabs.</p>
-<p><strong>Keine Verbindung?</strong><br>Prüft den Netzwerknamen und die Adresse unter dem Code. Wenn ihr im Party-WLAN seid, scannt den zweiten Code erneut.</p>
+<p><strong>Keine Verbindung?</strong><br>Prüft, ob ihr im gleichen Netzwerk seid und die Gästeadresse samt Port stimmt.</p>
 <p><strong>Wieder einsteigen</strong><br>Bei einem kurzen Aussetzer denselben Browser und dieselbe Adresse verwenden. Die Spiele halten Plätze für mindestens 15 Sekunden frei.</p>
 <p><strong>Galaxy Brawl</strong><br>Fliege mit WASD oder den Pfeiltasten nach oben. Halte Strg oder die linke Maustaste für Dauerfeuer und lass los für einen geladenen Schuss. Shift oder die rechte Maustaste aktiviert die Spezialwaffe, Leertaste die Nova. Sammle Kapseln und bestätige das markierte Upgrade mit Enter. Wähle dein Ziel in der Rangliste und drücke Backspace für Sabotage.</p>
-<p><strong>Panel panic</strong><br>Der Host wählt Starttempo und Spielstufe unabhängig voneinander. Bewege den Rahmen mit WASD oder den Pfeiltasten. Mit Strg L oder Strg R tauschst du die beiden Steine. Auf dem Handy wischst du seitwärts. Drei gleiche Symbole in einer Reihe oder Spalte verschwinden. Nutze Lücken sofort und fange fallende Steine für Ketten ab. Ab vier Steinen oder einer Kette pausiert der Anstieg. Tippe Shift für eine Reihe an oder halte Shift zum Anheben gedrückt. In Time Attack und Battle Royale kannst du bis zu elf Bots hinzufügen. Im Battle Royale schicken Kombinationen und Ketten Störblöcke zu deinem gelb markierten Ziel. Treffer am Block lösen eine Schicht. Drei Blitze schicken einen Metallriegel. Scheidet dein Ziel aus, übernimmst du sein Ziel.</p>
+<p><strong>Panel panic</strong><br>Der Host wählt Starttempo und Spielstufe unabhängig voneinander. Bewege den Rahmen mit WASD oder den Pfeiltasten. Mit Strg L oder Strg R tauschst du die beiden Steine. Drei gleiche Symbole in einer Reihe oder Spalte verschwinden. Nutze Lücken sofort und fange fallende Steine für Ketten ab. Ab vier Steinen oder einer Kette pausiert der Anstieg. Tippe Shift für eine Reihe an oder halte Shift zum Anheben gedrückt. In Time Attack und Battle Royale kannst du bis zu elf Bots hinzufügen. Im Battle Royale schicken Kombinationen und Ketten Störblöcke zu deinem gelb markierten Ziel. Treffer am Block lösen eine Schicht. Drei Blitze schicken einen Metallriegel. Scheidet dein Ziel aus, übernimmst du sein Ziel.</p>
 <p><strong>BRICKSTORM</strong><br>Schließe Reihen mit fallenden Steinen. Bewege mit A/D, drehe mit W oder E, beschleunige mit S und lass den Stein mit ↑ oder der Leertaste sofort fallen (Drop). C parkt einen Stein. In Battle und Power-ups schicken mehrere volle Reihen Störreihen zum markierten Ziel. Mit Q oder Klick wählst du ein anderes Ziel. Nutze Extras mit 1, 2 und 3.</p>
 <p><strong>Castle Carnage · PC</strong><br>Verteidige die Burg mit Held und Türmen. Rechtsklick bewegt und greift an, B öffnet den Bauplan. Mit Q, W und R setzt du Fähigkeiten ein. Die Leertaste zentriert den Helden. Nur als Einzelspiel verfügbar.</p>
-<p><strong>Throne Wars · Prototyp</strong><br>Der Host wählt 2 bis 12 Burgen, 6, 12 oder 20 Minuten und die Kartensicht. Bots übernehmen freie Plätze. Unter „Heer“ bestellst du 1, 5 oder 10 Einheiten und schickst sie gegen Burgen. Unter „Quellen“ besetzt du Orte oder überfällst Lieferwege. Ab Schloss II kannst du forschen und die Heldenhalle bauen. Ab III liefert der Stall Reiter und die Werkstatt Rammen. Ab IV kommen Armbrüste und Katapulte dazu. Wähle einen Helden und erkunde den Nebel per Rechtsklick oder „Ziel antippen“. Ohne Helden entsendest du Späher über die Fragezeichen. Kämpfe und Fähigkeiten laufen automatisch. F zeigt die Karte, die Leertaste deine Burg.</p>
+<p><strong>Castle Wars</strong><br>Baue als Mensch eine Kaserne, als Ork eine Kriegerhütte. Das erste Ziel ist schon gewählt. Alle 15 Sekunden erhältst du Gold und deine Gebäude schicken Truppen los. Sie kämpfen selbst.<br><br><strong>Ziel ändern</strong><br>Klicke mit rechts auf eine feindliche Burg zum Angreifen oder auf deine eigene zum Verteidigen. Die nächste Welle folgt dem neuen Ziel. F zeigt die Karte, die Leertaste deine Burg. Das letzte Team mit einer Burg gewinnt.<br><br><strong>Später im Spiel</strong><br>Klicke auf ein Gebäude, um es auszubauen. Auf Stufe II kannst du einen Helden wählen. Im Reiter „Held“ steuerst du ihn per Rechtsklick. Dort findest du auch seine Fähigkeit, den Ausbau und sein Inventar.</p>
 <button id="readLicences" class="subtle">Lizenzen ansehen</button></dialog>
 <dialog id="licences"><button class="x" aria-label="Schließen">×</button><h2>Lizenzen</h2><pre></pre></dialog>
+<dialog id="retroDialog" aria-labelledby="retroTitle" translate="no"><button type="button" class="x" aria-label="Schließen">×</button><div id="retroBody"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <div id="offline" role="status" hidden>Verbindung unterbrochen · Neuer Versuch …</div>
 </body></html>

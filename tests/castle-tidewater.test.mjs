@@ -121,7 +121,7 @@ test('Teamsicht endet sofort mit Wegzug, Tod oder Verlust des Spähers',()=>{
  assert.equal(state().mobs.length,1)
 })
 
-test('Aus zeigt alle Gegner einschließlich entfernter Schatten und sperrt das Wachauge',()=>{
+test('Ohne Nebel bleiben normale Schatten sichtbar und das Wachauge ist baubar',()=>{
  const {t,mob,state,send}=setup()
  mob(80,140)
  const a=mob(150,160,{role:'shade'})
@@ -129,8 +129,8 @@ test('Aus zeigt alle Gegner einschließlich entfernter Schatten und sperrt das W
  assert.equal(state().vision,undefined)
  assert.equal(state().mobs.length,2)
  assert.equal(send('attack',{i:a.id}),undefined)
- assert.equal(unlocked(t,8),false)
- assert.equal(unlocked(state(),8),false)
+ assert.equal(unlocked(t,8),true)
+ assert.equal(unlocked(state(),8),true)
 })
 
 test('An zeigt Schatten genau innerhalb der Teamsicht und erlaubt das Wachauge',()=>{

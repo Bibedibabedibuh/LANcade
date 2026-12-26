@@ -1,4 +1,4 @@
-import {distance} from './rules.js'
+import {distance,isStore} from './rules.js'
 
 import {heroSize,unitSize} from './units.js'
 export {heroSize,unitSize}
@@ -75,7 +75,7 @@ export function context(ref,active,team,map){
  const target=resolve(ref,team,map)
  if(ref?.kind==='mobs')return 'attack'
  if(ref?.kind==='heroes'&&target)return target.dead?'revive':'follow'
- if(ref?.kind==='buildings'&&target.k>=13&&target.k<=16)return 'service'
+ if(ref?.kind==='buildings'&&target.k>=13&&(target.k<=16||target.k===18||isStore(target.k)))return 'service'
  return 'move'
 }
 

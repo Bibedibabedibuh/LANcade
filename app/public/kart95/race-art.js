@@ -70,13 +70,16 @@ export function explosionFrame(life){
 
 // Sample the cylindrical panorama with the same horizontal lens as
 // the floor. Anchor its baseline to the moving horizon when zooming.
-export function panorama(c,sky,cam,yaw,horizon){
-  const center=131+(yaw+Math.PI/2)*1024/(Math.PI*2)
+export function panorama(c,sky,cam,yaw,horizon,gba=false){
+  // Super Circuit stores two identical 512px strips with square pixels.
+  // Five repeats per turn keep the pan close to the camera's angular speed.
+  const center=131+(yaw+Math.PI/2)*(gba?5*512:1024)/(Math.PI*2)
   const scale=cam.f/546
   const height=Math.min(108,Math.round(horizon/scale))
   for(let x=0;x<cam.w;x++){
-    const ray=Math.atan((x+.5-cam.w*.5)/cam.fx)
-    const sx=Math.floor(center+ray*1024/(Math.PI*2))&1023
+    const dx=x+.5-cam.w*.5
+    const offset=gba?dx*height/horizon:Math.atan(dx/cam.fx)*1024/(Math.PI*2)
+    const sx=Math.floor(center+offset)&1023
     c.drawImage(sky,sx,108-height,1,height,x,0,1,horizon)
   }
 }

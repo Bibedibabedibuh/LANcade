@@ -22,19 +22,19 @@ export function applyItem(s,p,kind,random){
     p.score+=points
     return {points,kind}
   }
-  const status={kind,start:s.now,until:s.now+item.ms}
+  const status={kind,start:s.now,until:s.endAt}
   if(BUFFS.includes(kind)){
-    // Keep distinct powers for their full duration. A repeat refreshes its timer.
+    // Keep each distinct power until finish() clears the current leg.
     if(p.buff){
       p.otherBuffs=[p.buff,...(p.otherBuffs??[])].filter(b=>b.kind!==kind&&b.until>s.now)
     }
     p.buff=status
   }else{
-    // One sabotage at a time, with a short grace period before the next.
+    // Keep the first sabotage and its source for this leg.
     status.sourceId=p.id
     for(const q of s.players){
       const enemy=q!==p&&(!s.teams||p.side!==q.side)
-      if(q.dnf||!q.online||q.debuff?.until+750>s.now)continue
+      if(q.dnf||!q.online||q.debuff?.until>s.now)continue
       if(unlucky?q!==p:!enemy)continue
       q.debuff=status
     }

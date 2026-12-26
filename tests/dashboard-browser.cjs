@@ -74,7 +74,7 @@ async function mobileLogin(url,errors){
     window.open=(url)=>{openings.push(url);return null}
     window.LANcadeWindow=true
   })
-  await phone.tap('#dashboardOpen')
+  await phone.click('#dashboardOpen')
   await phone.waitForSelector('#dashboardDialog[data-login] #loginBrowser[href]')
   assert.deepEqual(await phone.evaluate(()=>openings),[phone.url()+'#lancade-login'])
   await phone.evaluate(()=>{
@@ -90,12 +90,12 @@ async function mobileLogin(url,errors){
   await phone.evaluate(()=>window.LANcadeWindow=false)
   await sleep(3200)
   assert(await phone.isVisible('#who'))
-  await phone.tap('#dashboardOpen')
-  await phone.locator('#loginHint').filter({hasText:'QR-Code'}).waitFor()
-  await phone.waitForFunction(()=>document.querySelector('#loginQr').naturalWidth>0)
+  await phone.click('#dashboardOpen')
+  await phone.locator('#loginHint').filter({hasText:'LANDashboard'}).waitFor()
+  assert.equal(await phone.locator('#loginQr').count(),0)
   assert(await phone.locator('#dashboardDialog').evaluate(d=>d.scrollWidth<=d.clientWidth))
   const tab=phone.context().waitForEvent('page')
-  await phone.tap('#loginBrowser')
+  await phone.click('#loginBrowser')
   const fallback=await tab
   await fallback.waitForURL('https://lanparty.dg-media.com/?login#lancade='+'d'.repeat(32))
   assert(await fallback.evaluate(()=>window.opener===null))
@@ -246,7 +246,7 @@ async function run(){
     const card=host.locator('[data-game='+id+']')
     await card.locator('.enter').click()
     const frame=await openOptions(host)
-    await frame.locator('.room-tab').last().click()
+    await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
     // Kart95 pairs the nickname with its grid number. Its profile photo is in the game bar.
     if(id==='kart95'){
       const row=frame.locator('#players > div').filter({hasText:'Alex · Du'})
@@ -290,7 +290,7 @@ async function run(){
   for(const p of [host,guest])await p.click('[data-game=galaxy] .enter')
   const h=await openOptions(host)
   const flightGuest=await openOptions(guest)
-  for(const frame of [h,flightGuest])await frame.locator('.room-tab').last().click()
+  for(const frame of [h,flightGuest])await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
   await h.locator('#start:enabled').waitFor()
   await h.locator('#pilots .lc-portrait').nth(1).waitFor()
   await guest.frameLocator('iframe').locator('#pilots .lc-portrait').nth(1).waitFor()

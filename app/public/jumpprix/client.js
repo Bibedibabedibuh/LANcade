@@ -1,22 +1,17 @@
 import {rosterBots} from '../bot-controls.js'
-import {move,controls,FLOWER,ITEMS,courseFor,clamp,switched,P_MAX} from './course.js'
-import {tracks} from './tracks.js'
 import {characters} from './characters.js'
-import {draw,map,photo,inventory,preview} from './draw.js'
-import {unlock,sounds,audio,stop,finish} from './audio.js'
+import {zones} from './zones.js'
 import {gameReport,statistics} from '../ceremony.js'
+import {adventure} from './adventure.js'
+import {goals} from './goals.js'
+import {awards,areaFor} from './territories.js'
 const party=parent.PARTY, $=id=>document.getElementById(id),game='jumpprix'
-const podium=gameReport('Jump Prix'),keys=party?.keys
-const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
-const levels=['Leicht','Mittel','Schwer'],held=new Map()
-let camera={}
-let socket,stopped=false,seq=0,pending=[],id,state,old,received,follow,last,mode,layout={},padBefore=new Set()
-let fx=!matchMedia('(prefers-reduced-motion: reduce)').matches,music=true
-const time=ms=>Math.floor(Math.round(ms)/60000)+':'+(Math.round(ms)%60000/1000).toFixed(3).replace('.',',').padStart(6,'0')
+const podium=gameReport('Jump Mania'),keys=party?.keys
+const levels=['Leicht','Mittel','Schwer']
+let socket,stopped=false,id,state,mode,layout={},padBefore=new Set(),music=true
 const me=()=>state?.players.find(p=>p.id===id)
-const ranked=()=>state.players.slice().sort((a,b)=>a.rank-b.rank||(a.finish??0)-(b.finish??0))
-const watching=()=>!me()||me().dnf||me().finish!=null
 const send=m=>{if(socket?.readyState===1)socket.send(JSON.stringify(m))}
+function enableAudio(){snes.wake()}
 const text=(el,value)=>{if(el.textContent!==value)el.textContent=value}
 function node(tag,label,cls){
   const n=document.createElement(tag);if(cls)n.className=cls
@@ -24,46 +19,71 @@ function node(tag,label,cls){
   return n
 }
 function preferences(){
-  $('fx').setAttribute('aria-pressed',fx)
   $('audio').setAttribute('aria-pressed',music)
-  try{localStorage.setItem(game+'.options',JSON.stringify({fx,music}))}catch{}
+  try{localStorage.setItem(game+'.options',JSON.stringify({music}))}catch{}
 }
 try{
   const opt=JSON.parse(localStorage.getItem(game+'.options'))
-  fx=opt?.fx??fx;music=opt?.music??music
+  music=opt?.music??music
 }catch{}
+const snes=adventure(send,keys,music)
 preferences()
-if(!music)audio(false)
-$('fx').onclick=()=>{fx=!fx;preferences()}
-$('audio').onclick=()=>{music=!music;audio(music);preferences()}
-for(const ev of ['pointerdown','keydown'])addEventListener(ev,unlock)
-const thumbnail=node('canvas')
-thumbnail.id='trackPreview'
-thumbnail.width=384;thumbnail.height=208
+$('audio').onclick=()=>{music=!music;snes.setSound(music);preferences()}
+for(const ev of ['pointerdown','keydown'])addEventListener(ev,enableAudio)
 function bindings(){
   if(!keys)return
-  const kb=k=>keys.label(game,k),pad=k=>keys.padLabel(game,k)
   $('rules').replaceChildren()
-  for(const [a,b] of [['Laufen',kb('left')+' und '+kb('right')],['Springen',kb('jump')+' · halten für weite Sprünge'],
-    ['Item',kb('use')+' · '+kb('ranks')+' für die Rangliste'],['Gamepad',pad('jump')+' springt, '+pad('use')+' nutzt das Item.']]){
+  const sw=k=>keys.label('jumpprixWorld',k)
+  const rules=[
+    ['Weltkarte','Folge den offenen Wegen mit dem Steuerkreuz. Normale und geheime Ausgänge schalten Wege für alle frei.'],
+    ['Level','Die anderen laufen als durchsichtige Figuren mit. Gegner und Items gehören dir.'],
+    ['Ziele','Wer zuerst das Ziel erreicht, bekommt einen Punkt. Bei Gleichstand im selben Bild punkten beide.'],
+    ['Bewegen',sw('left')+' / '+sw('right')+' · '+sw('up')+' / '+sw('down')],
+    ['B · Springen',sw('jump')+' · auch zum Betreten eines Levels'],
+    ['Y / X · Rennen',sw('use')+' / '+sw('run')+' · halten zum Tragen'],
+    ['A · Drehsprung',sw('spin')+' · auch zum Absteigen'],
+    ['Start / Select',sw('start')+' / '+sw('select')+' · Pause / Reserve'],
+    ['Level verlassen',sw('retreat')+' · zurück zur Karte ohne Eroberung'],
+    ['Punktestand',sw('ranks')+' oder den Stern anklicken']
+  ]
+  if(state?.mode!=='missions')rules.splice(0,3,
+    ['Weltkarte','Alle Level sind offen. Mit '+sw('l')+' / '+sw('r')+' wechselst du Eingänge. Über den Stern reist du direkt zu einem Level.'],
+    ['Gebiete','Der Farbring am Level zeigt, wem es gehört. Übertriff die Leistung des Besitzers oder sei bei gleicher Leistung schneller. Jeder Ausgang zählt. Power-ups bleiben erhalten.'],
+    ['Punkte','Freies Gebiet +20, Übernahme +35, erster Schlosssieg +30. Jedes Gebiet bringt 10 Punkte pro Minute. Jede Auszeichnung bringt 5 Punkte.'],
+    ['Zeitvorteil','Du startest pro voller Besitzminute eine Sekunde früher. Hintere Plätze erhalten zusätzlich bis zu drei Sekunden.'],
+    ['Final Rush','In den letzten zwei Minuten bringen drei markierte Gebiete bei der Eroberung je 30 Zusatzpunkte. Die Rangprognose geht von gleichbleibendem Besitz aus.'])
+  if(state?.mode!=='missions'&&state?.events)rules.push(
+    ['Weltereignisse','Alle drei Minuten erhalten markierte Gebiete bis zu 90 Sekunden lang einen Eroberungsbonus.'],
+    ['Goldrausch · +20','Übernimm das markierte Level.'],
+    ['Königsjagd · +20','Nimm dem zu Beginn Führenden eines seiner markierten Gebiete ab.'],
+    ['Belagerung · +25','Erobere ein Schloss oder eine Festung.'],
+    ['Geisterstunde · +25','Erobere ein Geisterhaus.'],
+    ['Grenzkrieg · +15','Erobere ein Level in der markierten Region.'],
+    ['Sternenregen · +20','Erobere eines der drei markierten Level, ohne klein zu werden oder Yoshi zu verlieren.'])
+  if(state?.zone&&state.zone!=='all')rules.unshift(['Spielgebiet',areaFor(state.zone,state.mode==='missions'?1:state.areaCount).selected.map(k=>zones[k].name).join(' · ')])
+  for(const [a,b] of rules){
     const p=node('p');p.append(node('b',a+'  '),b);$('rules').append(p)
   }
-  $('rules').append(thumbnail)
-  for(const suffix of ['','Menu','Watch','Report'])layout[game+suffix]=keys.padLayout(game+suffix)
+  for(const suffix of ['World','Menu','Watch','Report'])layout[game+suffix]=keys.padLayout(game+suffix)
 }
 bindings()
 addEventListener('lancade-keys',bindings)
 function portrait(index){
   const pic=node('span',null,'head')
-  pic.style.backgroundPositionY=(index*100/13)+'%'
+  pic.style.backgroundPositionY=(-index*32)+'px'
   pic.title=characters[index]
   return pic
 }
 const choose=skin=>send({type:'skin',skin})
 $('skin').replaceChildren(...characters.map(name=>node('option',name)))
 $('skin').onchange=()=>choose($('skin').selectedIndex)
-$('track').replaceChildren(...tracks.map(({id,name})=>new Option(name,id)))
-$('track').onchange=()=>send({type:'track',track:$('track').value})
+$('zone').replaceChildren(...Object.entries(zones).map(([id,z])=>new Option(z.name,id)))
+$('zone').onchange=()=>send({type:'zone',zone:$('zone').value})
+$('minutes').replaceChildren(...Array.from({length:88},(_,i)=>new Option((i+3)+' min',String(i+3))))
+$('areaCount').replaceChildren(...Array.from({length:8},(_,i)=>new Option(i?(i+1)+' Zonen':'1 Zone',String(i+1))))
+for(const key of ['contest','minutes','events','areaCount'])$(key).onchange=()=>send({type:'domination',mode:$('contest').value,minutes:+$('minutes').value,events:$('events').value==='on',count:+$('areaCount').value})
+$('targetCount').replaceChildren(...Array.from({length:99},(_,i)=>new Option(String(i+1),String(i+1))))
+$('targetCount').onchange=()=>send({type:'goals',total:+$('targetCount').value})
 const cast=characters.map((name,i)=>{
   const button=node('button')
   button.append(portrait(i))
@@ -84,21 +104,30 @@ function setup(){
     button.setAttribute('aria-pressed',self?.skin===i)
   })
   const boss=id===state.hostId
-  $('track').disabled=!boss
-  $('track').value=state.track
-  const course=courseFor(state)
-  $('trackDetail').textContent=course.detail
-  $('distance').textContent=Math.round(course.length)+' m · bis 2:30 min'
-  $('sprintTips').hidden=course.classic==null
-  for(const tip of document.querySelectorAll('.longRace'))tip.hidden=course.classic!=null
-  thumbnail.setAttribute('aria-label',course.name)
-  preview(thumbnail,course,self?.skin??0)
+  $('zone').value=state.zone
+  $('targetCount').value=state.total
+  $('minutes').value=state.minutes
+  $('areaCount').value=state.areaCount
+  $('contest').value=state.mode
+  $('events').value=state.events?'on':'off'
+  $('distance').textContent=$('contest').selectedOptions[0].text
+  for(const key of ['contest','minutes','events','targetCount','zone','areaCount']){
+    $(key).disabled=!boss
+    const hide=key==='targetCount'?state.mode!=='missions':key==='areaCount'?state.mode==='missions'||state.zone==='all':['minutes','events'].includes(key)&&state.mode==='missions'
+    $(key).hidden=hide
+    document.querySelector('label[for="'+key+'"]').hidden=hide
+  }
+  $('trackDetail').textContent=state.worldAvailable?
+    'Alle Mitspieler erhalten Spielcode und ROM-Daten. Nur mit vertrauten Gästen spielen.':
+    'Für die gemeinsame Welt braucht der Host die US-ROM und das WebAssembly-Modul.'
+  bindings()
   $('seats').textContent=state.players.length+' / 12'
-  $('bots').hidden=$('start').hidden=!boss
+  $('bots').hidden=!boss
+  $('start').hidden=!boss
   rosterBots($('add'),{host:boss,players:state.players,isBot:p=>p.level!=null,
     remove:id=>send({type:'bot',action:'remove',id}),fill:$('fill')})
-  $('start').disabled=state.players.length<2
-  $('waiting').textContent=!boss?(me()?'Warte auf den Host':'Du schaust zu'):state.players.length<2?'Lade jemanden ein oder füge einen Bot hinzu.':''
+  $('start').disabled=!state.worldAvailable||!state.players.length
+  $('waiting').textContent=!boss?(me()?'Warte auf den Host':'Du schaust zu'):!state.worldAvailable?'Spielressourcen fehlen beim Host.':''
   $('players').replaceChildren(...state.players.map(p=>{
     const row=node('div',null,'player'),pic=portrait(p.skin),name=node('b',p.name+(p.id===id?' · Du':''))
     party.portrait(name,p.id);row.append(pic,name)
@@ -114,100 +143,49 @@ function setup(){
   }))
 }
 for(const action of ['add','fill'])$(action).onclick=()=>send({type:'bot',action,level:$('level').selectedIndex})
-$('start').onclick=()=>{unlock();send({type:'start'})}
+$('start').onclick=()=>{enableAudio();send({type:'start'})}
 function results(){
   const host=state.hostId===id,session=state.session,report=state.report
-  const rows=ranked().map(p=>({...p,own:p.id===id,hint:characters[p.skin]+(p.level!=null?' · '+levels[p.level]:''),
-    detail:p.out?'Ausgestiegen':p.dnf?'Zeitlimit · '+Math.floor(p.x)+' m':p.shortcuts+' Abkürzungen · '+p.dragons+'/5 Drachenmünzen',
-    values:[p.shortcuts,p.falls,p.dnf?'DNF':time(p.finish)]}))
-  const finish=rows.filter(p=>!p.dnf)
-  const gap=finish.length>=2?finish[1].finish-finish[0].finish:Infinity
-  podium.extra.replaceChildren()
-  if(gap<150){
-    const image=node('canvas',null,'photo')
-    image.setAttribute('aria-label','Fotofinish · Abstand beim ersten Zieleinlauf')
-    photo(image,finish,courseFor(state).length);podium.extra.append(image)
+  if(state.match?.domination){
+    const rows=[...state.players].sort((a,b)=>a.rank-b.rank).map(p=>({...p,own:p.id===id,
+      detail:p.points+' Punkte · '+p.held+(p.held===1?' Gebiet':' Gebiete'),values:[p.captures,p.extra,p.points]}))
+    podium.extra.replaceChildren()
+    return podium.present({host,session,rows,report,send,canAdvance:!!me(),columns:['Eroberungen','Bonus','Punkte'],
+      meta:'World Domination · '+state.match.ids.length+' Level · '+state.minutes+' min',
+      stats:box=>box.append(statistics(['Spieler','Auszeichnungen','Bonus','Punkte'],rows.map(p=>({values:[p.name,p.awards.map(k=>awards[k]).join(', ')||'–',p.extra,p.points]})))),
+      again:host&&(()=>send({type:'start'})),againLabel:'Revanche',
+      back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startfeld':'Zur Lobby',
+      description:'Gebietspunkte und Eroberungen zählen zusammen. Pro Auszeichnung gibt es fünf zusätzliche Punkte.'})
   }
-  podium.present({host,session,rows,report,send,canAdvance:!!me(),columns:['Wege','Stürze','Zeit'],
-    meta:gap<150?'Fotofinish · '+gap.toFixed(2).replace('.',',')+' ms':courseFor(state).name+' · '+Math.round(courseFor(state).length)+' m',
-    summary:()=>!finish.length?{name:'Zeitlimit',label:'Keine Zielankunft',info:'Reihenfolge nach Streckenfortschritt'}:null,
-    again:host&&(()=>send({type:'start'})),againLabel:'Revanche',
-    back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startfeld':'Zur Lobby',
-    onStep:({from,done,paid})=>{if(podium.extra.firstChild)podium.extra.firstChild.hidden=from>0||(!done&&paid>0)},
-    stats:box=>box.append(statistics(['#','Name',...courseFor(state).gates.map(x=>Math.round(x)+' m'),'Wege','Geheim','Drachen','Stürze','Abwehr','Gewinn','Ziel'],rows.map(p=>({
-      values:[p.rank,p.name,...Array.from({length:4},(_,i)=>p.split[i]!=null?time(p.split[i]):'–'),p.shortcuts,p.secrets+'/3',p.dragons+'/5',p.falls,p.defends,p.gain,p.dnf?Math.floor(p.x)+' m':time(p.finish)]})))),
-    description:'Zielzeit entscheidet. Unter 1 ms gilt ein geteilter Platz. DNF nach Fortschritt, ohne Session-Punkte. Titel ändern den Rang nicht.'})
+  if(state.match){
+    const rows=[...state.players].sort((a,b)=>a.rank-b.rank).map(p=>({...p,own:p.id===id,
+      detail:p.points+(p.points===1?' Punkt':' Punkte'),values:[p.points]}))
+    podium.extra.replaceChildren()
+    return podium.present({host,session,rows,report,send,canAdvance:!!me(),columns:['Punkte'],
+      meta:zones[state.zone].name+' · '+state.match.total+(state.match.total===1?' Ziel':' Ziele'),
+      stats:box=>box.append(statistics(['Nr.','Ziel','Punkt für'],state.match.history.map((entry,i)=>({
+        values:[i+1,goals[entry.goal].title,entry.winners.map(uid=>state.players.find(p=>p.id===uid)?.name).join(' & ')]
+      })))),
+      again:host&&(()=>send({type:'start'})),againLabel:'Revanche',
+      back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startfeld':'Zur Lobby',
+      description:'Für jedes zuerst erreichte Ziel gibt es einen Punkt. Bei gleicher Punktzahl teilen sich Spieler den Platz.'})
+  }
 }
 function snapshot(s){
-  if(state?.round===s.round&&state?.phase==='race'&&s.t<state.t)return
-  const oldPhase=state?.phase
-  const changed=oldPhase!==s.phase||state.round!==s.round
-  old=changed?null:state;state=s;received=performance.now()
+  const changed=state?.phase!==s.phase||state.round!==s.round
+  state=s
   if(changed){
-    camera={}
-    follow=null;pending=[];held.clear();last='';$('liveRanks').hidden=true
-    $('world').setAttribute('aria-label','Rennstrecke '+courseFor(s).name)
-    const race=s.phase==='race'
-    document.body.classList.toggle('playing',race)
-    $('hud').hidden=!race
-    $('watch').hidden=$('touch').hidden=$('hint').hidden=$('center').hidden=true
+    for(const cls of ['playing','cooperative'])document.body.classList.toggle(cls,s.phase==='world')
+    if(s.phase!=='world')snes.close()
     if(s.phase!=='finished')podium.stop()
   }
-  if(s.phase==='lobby'){if(changed)stop();return setup()}
-  if(s.phase==='finished'){
-    if(changed&&oldPhase==='race'&&s.players.some(p=>p.finish!=null))finish()
-    else if(changed)stop()
-    return results()
-  }
-  const player=me()
-  seq=Math.max(seq,player?.ack||0)
-  pending=pending.filter(m=>m.seq>player?.ack)
-  $('watch').hidden=!watching()
-  $('touch').hidden=!touch||watching()
-  const focus=focusPlayer()
-  if(focus)sounds(s,focus,player)
-  if(!$('liveRanks').hidden)showRanks()
+  if(s.phase==='world')return snes.update(s,id)
+  if(s.phase==='lobby')return setup()
+  if(s.phase==='finished')results()
 }
-function focusPlayer(){
-  if(!watching())return me()
-  return state.players.find(p=>p.id===follow)??ranked().find(p=>!p.dnf&&p.finish==null)??ranked()[0]
-}
-function changeFocus(dir){
-  if(!watching())return
-  const list=ranked(),i=list.indexOf(focusPlayer())
-  follow=list[(i+dir+list.length)%list.length].id
-}
-$('prev').onclick=()=>changeFocus(-1)
-$('next').onclick=()=>changeFocus(1)
-function showRanks(){
-  const list=ranked()
-  const key=list.map(p=>p.id+'-'+p.rank+'-'+(p.finish??Math.floor(p.x))).join('/')
-  if($('liveRanks').dataset.key===key)return
-  $('liveRanks').dataset.key=key
-  $('liveRanks').replaceChildren(...list.map(p=>{
-    const button=node('button',p.rank+'. '+p.name+' · '+(p.finish!=null?time(p.finish):p.dnf?'Aus':Math.floor(p.x)+' m'),p.id===id?'mine':'')
-    button.onclick=()=>{if(watching())follow=p.id;$('liveRanks').hidden=true}
-    return button
-  }))
-}
-$('rank').onclick=()=>{if(!($('liveRanks').hidden=!$('liveRanks').hidden))showRanks()}
-function phase(){
-  return game+(state?.phase==='lobby'?'Menu':state?.phase==='finished'?'Report':watching()?'Watch':'')
-}
-function input(){
-  if(state?.phase!=='race'||watching())return
-  const set=new Set(held.values()),cmd={dir:+set.has('right')-set.has('left'),walk:set.has('walk'),jump:set.has('jump'),use:set.has('use')}
-  const hash=JSON.stringify(cmd)
-  if(hash===last)return
-  last=hash
-  const msg={...cmd,seq:++seq,type:'input',round:state.round}
-  pending.push({...msg,at:performance.now()});send(msg)
-}
-function action(key,a){
+function phase(){return game+(state?.phase==='lobby'?'Menu':'Report')}
+function action(a){
   if(!a||!state)return
-  if(a==='ranks')return $('rank').click()
-  if(phase()===game){held.set(key,a);input();return}
-  if(phase()===game+'Watch')return changeFocus(a==='left'?-1:1)
   if(phase()===game+'Menu'){
     if(a==='start'||a==='add')return $(a).click()
     if(a==='back')return party.back()
@@ -230,24 +208,15 @@ function action(key,a){
   const choice={next:'nextAward',stats:'details',back:'reportBack',again:'again',skip:'skipReport',end:'finishReport'}[a]
   if(choice&&!$(choice).hidden)$(choice).click()
 }
-function release(code){if(held.delete(code))input()}
-function clear(){held.clear();input();padBefore.clear()}
+function clear(){padBefore.clear();snes.clear()}
 addEventListener('blur',clear)
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||!state||e.defaultPrevented)return
-  const a=keys.action(phase(),e.code)||(phase()===game&&['ShiftLeft','ShiftRight'].includes(e.code)?'walk':null)
-  if(a){e.preventDefault();if(!e.repeat)action(e.code,a)}
+  if(state.phase==='world')return snes.key(e,true)
+  const a=keys.action(phase(),e.code)
+  if(a){e.preventDefault();if(!e.repeat)action(a)}
 })
-addEventListener('keyup',e=>release(e.code))
-for(const el of [...$('touch').children,$('item'),$('world')]){
-  el.oncontextmenu=e=>e.preventDefault()
-  el.onpointerdown=e=>{
-    if(el===$('world')&&e.pointerType!=='mouse'||e.button===1)return
-    e.preventDefault();el.setPointerCapture(e.pointerId)
-    action(e.pointerId,el.dataset.act||(el===$('item')||e.button===2?'use':'jump'))
-  }
-  el.onlostpointercapture=el.onpointercancel=el.onpointerup=e=>release(e.pointerId)
-}
+addEventListener('keyup',e=>{if(state?.phase==='world')snes.key(e,false)})
 function pad(){
   if(!state||!document.hasFocus()||parent.document.querySelector('dialog[open]'))return
   let device
@@ -256,153 +225,35 @@ function pad(){
   const pressed=n=>n<32?device.buttons[n]?.pressed:(device.axes[Math.floor((n-32)/2)]||0)*(n%2?1:-1)>.45
   if(device)for(const [a,codes] of Object.entries(layout[group]||{}))if(codes.some(pressed)){
     down.add(a)
-    if(mode===group&&!padBefore.has(a)){unlock();action('pad'+a,a)}
+    if(mode===group&&!padBefore.has(a)){snes.wake();action(a)}
   }
-  for(const k of padBefore)if(!down.has(k))release('pad'+k)
   padBefore=down;mode=group
 }
-function display(now){
-  // A fresh snapshot can trail the previous prediction by a tick. Keep
-  // runners and camera on the same monotonic clock across packet boundaries.
-  const ticks=clamp(Math.max(Math.round((now-received)*.06),(camera.tick??state.t)-state.t),0,6)
-  const s={...state,t:state.t+ticks}
-  const ratio=old?clamp(ticks/Math.max(1,state.t-old.t),0,1):1
-  if(old?.fireballs&&state.fireballs){
-    const previous=new Map(old.fireballs.map(r=>[r.id,r]))
-    s.fireballs=state.fireballs.map(r=>{
-      const b=previous.get(r.id)
-      return b&&r.burst==null?{...r,x:b.x+(r.x-b.x)*ratio,y:b.y+(r.y-b.y)*ratio}:r
-    })
-  }
-  if(state.actors&&old?.actors){
-    const blend=(a,b)=>b&&a.kind===b.kind&&!b.hidden?
-      {...a,x:b.x+(a.x-b.x)*ratio,y:b.y+(a.y-b.y)*ratio}:a
-    s.actors=state.actors.map(a=>a&&blend(a,old.actors[a.id]))
-    for(const key of ['shots','fire'])s[key]=state[key].map(r=>blend(r,old[key].find(b=>b.id===r.id)))
-    for(const key of ['drops','mounts','props'])s[key]=state[key].map(r=>blend(r,old[key].find(b=>
-      b.at===r.at&&b.item===r.item&&b.kind===r.kind&&Math.abs(b.x-r.x)<.6&&Math.abs(b.y-r.y)<.6)))
-  }
-  s.players=state.players.map((p,i)=>{
-    const prior=old?.players[i]
-    if(p.id!==id||watching()){
-      if(!prior||p.reset>s.t||Math.abs(prior.x-p.x)>2)return p
-      return {...p,x:prior.x+(p.x-prior.x)*ratio,y:prior.y+(p.y-prior.y)*ratio}
-    }
-    const copy={...p}
-    let j=0
-    for(let n=1;n<=Math.max(ticks,pending.length?1:0);n++){
-      const t=state.t+n
-      while(j<pending.length&&pending[j].at<=received+n*1000/60)controls(copy,pending[j++],t)
-      if(t>=0)move({...state,t},copy)
-    }
-    return copy
-  })
-  const focus=focusPlayer(),p=s.players[focus.slot],watch=watching()
-  const feet=draw($('world'),s,p,!watch,fx,touch&&!watch,camera)
-  // Keep the landing cue clear of the runner during high jumps.
-  const hintBox=$('hint')
-  if(feet<.28+51/camera.height)hintBox.classList.add('below')
-  else if(feet>.34+51/camera.height)hintBox.classList.remove('below')
-  map($('map'),s,p)
-  const t=s.t,elapsed=Math.max(0,t)
-  text($('rank').firstChild,p.rank+' / '+s.players.length)
-  text($('rank').lastChild,time(elapsed*1000/60).slice(0,-1))
-  $('rank').style.setProperty('--charge',p.meter/P_MAX*100+'%')
-  const charged=p.coins===5&&(!p.item||p.item===1)
-  const reserve=!p.riding&&p.reserve
-  const mouth=p.riding&&p.mouth!=='food'&&p.mouth
-  const shooting=p.flower&&!p.riding&&!p.carry
-  const icon=shooting?FLOWER:p.carry||mouth||reserve||(p.shield>elapsed?3:p.star>elapsed?1:p.boost>elapsed||charged?5:p.riding?'mount':p.cape?7:p.item||p.big&&6)
-  const effect=shooting?'Feuerblume':mouth==='key'?'Schlüssel':mouth?'Ausspucken':p.carry==='key'?'Schlüssel':p.carry==='switch'?'P-Schalter':p.carry?'Werfen':reserve?'Reserve':
-    p.shield>elapsed?'Schild':p.star>elapsed?'Superstern':
-    p.boost>elapsed||charged?'Münzschub':p.riding?'Yoshi':p.cape?'Cape-Feder':ITEMS[p.item]||(p.big?'Superpilz':'Kein Item')
-  inventory($('itemIcon'),icon,elapsed,fx,!!s.actors)
-  text($('itemName'),effect)
-  const timer=p.shield>elapsed?p.shield:p.boost
-  const shots=shooting?s.fireballs.filter(r=>r.owner===p.slot&&r.burst==null).length:0
-  const alternate=reserve?'Reserve':charged?'Münzschub':ITEMS[p.item]
-  const sub=shooting?(2-shots)+'/2'+(alternate?' · '+alternate:''):p.carry?'Loslassen':timer>elapsed?((timer-t)/60).toFixed(1).replace('.',',')+' s':
-    switched(s)?'P '+Math.ceil((s.pUntil-t)/60)+' s':p.coins+'/5'
-  const {stages,blockAt,bonuses,name,length,classic,triangle}=courseFor(s)
-  text($('item').lastChild,sub+'  ·  '+Math.max(0,Math.round(length-p.x))+' m')
-  if(watch)text($('watcher'),p.name)
-  const center=t<0?String(Math.ceil(-t/60)):t<36?'LOS!':p.reset>t?'Neuer Anlauf!':''
-  $('center').hidden=!center;text($('center'),center)
-  let hint=''
-  if(me()?.finish!=null&&state.t-me().finish*.06<120)hint='Im Ziel · '+time(me().finish)
-  else if(state.end-t<=1200)hint='Noch '+Math.max(0,Math.ceil((state.end-t)/60))+' s'
-  else if(t<0)hint=name+' · '+stages[0][1]
-  else if(p.blocked)hint='Spring über das Hindernis'
-  else if(p.boost>elapsed&&t-p.bump<48)hint='Ausgebremst!'
-  else if(t-p.saved<38)hint='Geblockt!'
-  else if(t-p.hit<30)hint='Autsch!'
-  else if(t-p.dragonAt<78&&(!s.actors||p.dragons<5))hint='Drachenmünze '+p.dragons+'/5 · Schub geladen'
-  else if(p.carry)hint='Itemtaste loslassen zum Werfen'
-  else if(t-p.life<84)hint='1-Up · schneller zurück nach einem Sturz'
-  else if(t-p.keyAt<84)hint='Schlüsselloch · Schub geladen'
-  else if(mouth)hint='Yoshi · Itemtaste zum Ausspucken'
-  else if(t-p.mounted<120&&p.riding)hint='Yoshi · Itemtaste für die Zunge'
-  else if(shooting&&t-p.ignite<150)hint='Feuerblume · Itemtaste zum Schießen'
-  else if(shooting&&alternate&&(t-p.ignite<280||t-p.stored<100||t-p.pick<100))hint='Gehen + Item für Reserve, Schub oder Item'
-  else if(reserve&&t-p.power<110)hint='Itemtaste · Reserve fallen lassen'
-  else if(p.cape&&t-p.feather<130)hint='Cape · Sprung halten zum Gleiten'
-  else if(p.climbing)hint='Von der Ranke abspringen'
-  else if(s.actors&&bonuses.some(a=>a.item==='vine'&&s.opened[a.id]!=null&&Math.abs(a.x-p.x)<1.5))hint='Itemtaste halten zum Klettern'
-  else if(t-p.grow<70&&p.big)hint='Superpilz · ein Treffer frei'
-  else if(t-p.smashed<40&&p.star>t)hint='Superstern · '+p.starChain+' Treffer'
-  else if(!p.riding&&s.loose.some(r=>r.x-p.x>-.6&&r.x-p.x<5&&Math.abs(r.y-p.y)<2))hint='Itemtaste halten zum Aufheben'
-  else if(s.pStart>t||t-s.pStart<70)hint='P-Schalter · Münzen und Blöcke tauschen'
-  else if(t-p.discovery<84)hint=p.secretName+' · Geheimweg '+p.secrets+'/3'
-  else if(blockAt(p.x+5).secret&&p.x%30>24)hint='Folge den Rauten!'
-  else if(blockAt(p.x).secret&&p.x%30<10&&p.openPath==null){
-    if(p.wall&&p.wallUntil>=t)hint='Jetzt abspringen!'
-    else if(p.air&&blockAt(p.x).secret.order[p.chain?.length||0]==='D')hint='Bei 2× erneut springen'
-    else if(p.floor>=0&&p.x%30<blockAt(p.x).secret.launch+.6)hint='An der ersten Raute abspringen'
-  }
-  else if(blockAt(p.x).kind==='clock'&&p.x%30<17&&p.y<3)hint='Relaisbrücke · oben kippen, unten überholen'
-  else if(bonuses.some(a=>!a.turn&&a.x-p.x<5&&a.x>p.x&&s.opened[a.id]==null))hint='Von unten ans Fragezeichen springen'
-  else if(t-p.pick<50)hint=ITEMS[p.item]||''
-  else if(p.split.length&&t-p.split.at(-1)*.06<108){
-    const times=state.players.map(q=>q.split[p.split.length-1]).filter(Number.isFinite).sort((a,b)=>a-b)
-    const split=p.split.at(-1),diff=split-times[0],prev=times[times.indexOf(split)-1]
-    const sec=v=>'+'+(v/1000).toFixed(2).replace('.',',')+' s'
-    hint='Tor '+p.split.length+' · '+(diff?sec(diff):'Bestzeit!')
-    if(prev>times[0]&&innerWidth>640)hint+=' · Zum nächsten Platz '+sec(split-prev)
-  }else if(!watch&&p.wall&&p.wallUntil>=t)hint='Jetzt abspringen!'
-  else if(blockAt(p.x).walls&&p.x%30<8&&!p.lastWall)hint='Wandsprung · an jeder Wand erneut drücken'
-  else if(triangle!=null&&triangle>p.x&&triangle-p.x<5)hint='Im Laufschritt aufs Dreieck für den oberen Weg'
-  else if(classic!=null&&blockAt(p.x).parts.some(a=>a.kind==='spring'&&a.a-p.x<4&&a.z>p.x))hint='Notenblock · springen und oben erneut drücken'
-  else if(classic==null&&p.x>24&&p.x<39)hint='Doppelsprung · in der Luft erneut drücken'
-  else if(!watch&&t<550)hint=t<100?(touch?'▶ halten':'Loslaufen · '+keys.label(game,'right')):t<210?'Kurz tippen · kleiner Sprung':'Halten · weiter Sprung'
-  else if(p.item===4&&t-p.pick<135)hint='P-Schalter · Münzen werden zu Blöcken'
-  else if(blockAt(p.x+5).kind==='rail'&&p.x%30<6)hint='Oben landen · unten klappt die Brücke auf'
-  else if(blockAt(p.x).kind==='pipes'&&p.x%30<8)hint='Über die Rohre auf die Pilzkappen springen'
-  else if(p.x>length-20)hint='Endspurt!'
-  else {const stage=stages.filter(([x])=>p.x>=x).at(-1);if(p.x-stage[0]<10&&p.x>50)hint=stage[1]}
-  $('hint').hidden=!hint;text($('hint'),hint)
-}
-$('rank').append(node('span'),node('small'))
 function frame(now){
-  pad()
-  if(state?.phase==='race')display(now)
+  if(state?.phase==='world'){snes.poll(layout.jumpprixWorld,layout.jumpprixWatch);snes.tick(now)}
+  else pad()
   requestAnimationFrame(frame)
 }
 function connect(){
   if(stopped)return
   const ws=socket=party.gameSocket(window)
+  ws.binaryType='arraybuffer'
   ws.onmessage=e=>{
     if(socket!==ws)return
+    if(typeof e.data!=='string')return snes.frame(e.data)
     const m=JSON.parse(e.data)
-    if(m.type==='welcome'){id=m.id;$('notice').hidden=true;last='';pending=[]}
+    if(m.type==='welcome'){id=m.watch?null:m.id;$('notice').hidden=true;if(m.watch)send({type:'viewerFormat',raw:snes.raw})}
+    if(m.type==='view')snes.view(m.id)
     if(m.type==='state')snapshot(m.state)
   }
   ws.onclose=e=>{
     if(stopped||socket!==ws)return
-    stop();clear();$('notice').hidden=false
-    if(e.code>=4001&&e.code<=4004){text($('notice'),'Rennen geschlossen oder in anderem Tab aktiv.');return}
+    clear();snes.close();$('notice').hidden=false
+    if(e.code===4001&&e.reason==='SNES'){text($('notice'),'SNES angehalten. Tritt über die Lobby erneut bei.');return}
+    if(e.code>=4001&&e.code<=4004){text($('notice'),'Spiel geschlossen oder in anderem Tab aktiv.');return}
     text($('notice'),'Verbindung unterbrochen · Neuer Versuch …')
     setTimeout(connect,650)
   }
 }
-addEventListener('pagehide',()=>{stopped=true;stop();socket?.close()})
+addEventListener('pagehide',()=>{stopped=true;snes.close();socket?.close()})
 if(party){connect();requestAnimationFrame(frame)}else location.replace('/')

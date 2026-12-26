@@ -1,6 +1,9 @@
 // Split the original sky strip by palette. Keep silhouettes fixed on the
 // near plane, and move the clouds and distant details behind them.
 export function layeredSky(source,road){
+  // On Alpine Pass the snow caps and clouds share colours. Moving one
+  // palette layer also moves pieces of the mountains across the skyline.
+  if(road.art.key.startsWith('horizons/')&&road.art.name.startsWith('Alpine Pass'))return ()=>source
   const copy=()=>{
     const el=document.createElement('canvas')
     el.width=source.width;el.height=source.height

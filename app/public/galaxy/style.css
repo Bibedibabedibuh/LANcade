@@ -3,7 +3,7 @@
 [hidden]{display:none!important}
 body{margin:0;color:#f0f7ff;background:linear-gradient(100deg,#030912f2,#0b152add),url(/galaxyArt.webp) center/cover fixed;font:500 16px Barlow,sans-serif}
 main{width:min(1100px,96%);margin:auto;padding:clamp(10px,4vh,46px) 0}
-header,.tools,.launch,.person,#touch{display:flex;align-items:center;gap:8px}
+header,.tools,.launch,.person{display:flex;align-items:center;gap:8px}
 header{justify-content:space-between;margin-bottom:20px;flex-wrap:wrap}
 h1,h2,p{margin:0}
 h1{font:800 italic clamp(36px,5vw,68px)/1 var(--head);text-shadow:0 3px #425976,0 6px #101e34;letter-spacing:-.02em}
@@ -15,7 +15,6 @@ button:hover:enabled,select:hover:enabled,button:focus-visible{border-color:var(
 button:active{transform:translateY(1px)}
 button:disabled,select:disabled{opacity:.68;cursor:default}
 .tools button{font-size:14px;padding:6px 10px}
-#bilinear span:last-child{display:none}
 button[aria-pressed=true]{color:var(--cyan);background-color:#113145;border-color:#3884a0}
 #hangar{display:grid;grid-template-columns:1.18fr 1fr;gap:18px}
 .column,dialog{padding:22px;border:1px solid var(--line);border-top:3px solid #547792;background:#0d1929ed;box-shadow:0 12px 30px #02050b70;border-radius:6px}
@@ -55,27 +54,11 @@ body.flying{background:#050a12;overflow:hidden;touch-action:none;user-select:non
 #battle.solo :is(#ahead,#behind){display:none}
 #screen{position:relative;width:100%;aspect-ratio:16/9}
 #ahead,#behind{display:block;width:100%;aspect-ratio:640/36;image-rendering:pixelated;pointer-events:none}
-#screen.lines:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#0000 0 2px,#0002 2px 4px)}
 #game{display:block;width:100%;height:100%;image-rendering:auto;outline:none}
 #hud{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;image-rendering:pixelated}
 #battle #controls{position:absolute;z-index:2;right:1%;bottom:.83%;width:25.3%;height:6.4%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 #battle #controls:is(:hover,:focus-visible){outline:2px solid var(--cyan);outline-offset:-2px;background:#67dfff14}
 #keyList{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
-#touch{display:none;justify-content:space-between;padding:0 12px}
-#targets{display:none}
-@media(pointer:coarse) and (orientation:portrait){
-  #targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:12px}
-  #targets button{padding:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;text-align:left}
-  #targets button[aria-pressed=true]{color:var(--amber);border-color:var(--amber)}
-  #targets b{float:right;color:var(--amber)}
-}
-#stick{width:103px;height:103px;display:grid;place-items:center;background:#182e44;border-radius:50%;border:2px solid #556e87}
-#stick i{border-radius:50%;background:#76dff3;width:40px;height:40px}
-#buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-#battle.solo #buttons{grid-template-columns:repeat(2,1fr)}
-#battle.solo :is([data-key=target],[data-key=sabotage],#targets){display:none}
-#buttons button{font-size:14px;padding:13px 5px}
-#buttons button:last-child{background:#d79542;color:#0a1422}
 #race{padding:8px 12px 12px;background:#081322;border:1px solid #2c435a;border-radius:4px}
 #raceTime{margin-left:auto;color:var(--amber);font:700 16px var(--head)}
 #replayRanks{font-size:14px;padding:4px 8px}
@@ -129,20 +112,7 @@ dialog p{margin:14px 0}
   .tools button{padding:5px;font-size:13px}
 }
 @media(max-width:600px){
-  .flying h1,#bilinear span:first-child{display:none}
-  #bilinear span:last-child{display:inline}
+  .flying h1{display:none}
 }
 @media(max-width:360px){.tools button{padding:5px 3px;font-size:12px}}
 @media(max-width:550px){.person{gap:4px}#settings{gap:8px}.person select{max-width:80px}}
-@media(pointer:coarse){
-  body.flying{--pad:116px}
-  #touch{display:flex;height:var(--pad)}
-}
-@media(pointer:coarse) and (orientation:landscape){
-  body.flying{--pad:0px}
-  #touch{position:fixed;inset:auto 0 6px;height:100px;pointer-events:none;opacity:.72;z-index:3}
-  #buttons{margin-right:max(0px,calc(50vw - (100dvh - var(--bar)) * .39))}
-  #stick,#buttons{pointer-events:auto}
-  #stick{width:84px;height:84px}
-  #buttons button{padding:8px 3px;font-size:12px}
-}

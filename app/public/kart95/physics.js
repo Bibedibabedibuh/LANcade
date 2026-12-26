@@ -1,4 +1,5 @@
 import {engineClasses} from './engine-classes.js'
+import {selectors,grip,response,limits,offsets,drag,launch,steeringRows} from './gba-materials.js'
 import {engines,losses,traction,bearings} from './rules.js'
 
 // Imported maps: one 8 px tile spans 3.2 world units. The DSP vector has 8 fractional bits.
@@ -16,7 +17,11 @@ const wrap16=v=>v<<16>>16
 const slowTurn=speed=>[0,16,32,48,56,60,62,64][speed>>4]
 
 export function clearMotion(p){
+  if(p.floorDelay)p.floorDelay=0
+  if(p.pitFlip)p.pitFlip=false
   delete p.cpuRamp
+  delete p.driftInput
+  delete p.driftBend
   if(p.skipV!=null)p.hopZ=0
   delete p.skipV
   delete p.cpuSkip
@@ -41,20 +46,31 @@ export function clearMotion(p){
   p.skidSpin=p.fishSpin=p.shoreRebound=p.lowRamp=p.rampZ=p.rampV=0
 }
 
+// Close a fraction of the remaining gap per step, including the last
+// unit. Integer state survives LAN rounding and replay exactly.
+export function followDrift(current,target,divisor,rate=Infinity){
+  const gap=target-current
+  return current+Math.sign(gap)*Math.min(rate,Math.ceil(Math.abs(gap)/divisor))
+}
+
 // $80:AA52 through $80:AC35. Slide changes the travel vector and the kart pose
 // in opposite directions. Their response to countersteering is independent.
 function slide(p,steer,strong,tile,speed,base,gripInput,fastClass){
   if(p.slide==null)p.slide=p.lean=p.slideTime=0
-  const surface=traction.surface[(tile-64)>>1]??2
+  const gba=p.gbaDriver!=null
+  const surface=(gba?selectors:traction.surface)[(tile-64)>>1]??2
   // $80:A408 selects row zero for star traction. $80:AAFA ends an
   // existing skid first, then recoil unwinds slip from the next tick.
   let group=p.star||p.gpAge!=null?0:strong?7:surface
-  if(!strong&&p.profile===3&&group>0)group--
+  if(gba){
+    if(!strong&&group>0)group=Math.max(0,group+grip[p.gbaDriver])
+    if(p.star)group=strong?7:1
+  }else if(!strong&&p.profile===3&&group>0)group--
   // Blooper is an optional item. Increase lateral slip without changing
   // the engine, the spin timer or the response to countersteering.
   const inked=p.ink&&!p.star&&p.gpAge==null
   if(inked&&!group)group=1
-  const [threshold,spin,cap,increment,release,counter,leanStep,leanLimit]=traction.rows[group]
+  const [threshold,spin,cap,increment,release,counter,leanStep,leanLimit]=(gba?response:traction.rows)[group]
   const limit=inked?cap*1.25:cap,step=inked?increment*1.25:increment
   if(p.snesBoost&&!strong)return
   // $80:AADB. Adding the release step to exactly -release sets
@@ -64,7 +80,8 @@ function slide(p,steer,strong,tile,speed,base,gripInput,fastClass){
   if(!p.skid){
     p.slideTime=0
     // $80:AA63 skips the low-speed gate only on entry at 150 cc.
-    if((fastClass||speed>=256)&&(speed>=base||speed>=base+threshold&&Math.abs(p.rack)>=768))p.skid=1
+    const fast=gba?p.gbaTrial:fastClass
+    if((fast||speed>=256)&&(speed>=base||speed>=base+threshold&&Math.abs(p.rack)>=768))p.skid=1
     else{
       p.lean=approach(p.lean||0,leanStep)
       if(releaseSlip)p.slide=approach(p.slide,release)
@@ -76,6 +93,17 @@ function slide(p,steer,strong,tile,speed,base,gripInput,fastClass){
   if(!group||speed<256){
     p.skid=p.slideTime=0
     p.push=p.slide||1
+    return
+  }
+  // A held drift opens out under countersteer. Approach a smaller slip
+  // angle on the original side instead of initiating an opposite skid.
+  if(p.drift&&p.driftBend>0&&gripInput){
+    const fraction=1-.5*p.driftBend/1024
+    const slipTarget=-p.driftDir*Math.round(limit*fraction)
+    const leanTarget=-p.driftDir*Math.round(leanLimit*fraction)
+    // Lateral momentum follows the rack with a short delay.
+    p.slide=followDrift(p.slide,slipTarget,3,Math.abs(slipTarget)<Math.abs(p.slide)?counter:step)
+    p.lean=followDrift(p.lean,leanTarget,3,leanStep)
     return
   }
   // $80:AB13. Braking tightens steering but only gas or a fast hop builds slip.
@@ -93,7 +121,11 @@ function slide(p,steer,strong,tile,speed,base,gripInput,fastClass){
   p.lean+=(target*p.lean<leanLimit?target:-target)*leanStep
   // The SNES tests the sign bit. Zero counts as positive on a right turn.
   const reversing=p.mirror?(target>0)!==(p.slide>0):(target<0)!==(p.slide<0)
-  p.slide=bound(p.slide+target*(reversing?counter:step),limit)
+  // In live races automatic slip must not cancel the mushroom turn.
+  // Keep at least half the rack's angular step (rack / 8) for steering.
+  const delta=reversing?counter:step
+  const slipStep=p.itemSteering&&p.mushroom&&p.boost&&!p.drift?Math.min(delta,Math.abs(p.rack)>>4):delta
+  p.slide=bound(p.slide+target*slipStep,limit)
   // $80:ABA3 / ABAD read $08, the original material table offset
   // saved at $A414 before the driver adjustment. Countersteering
   // therefore reduces the charge even before slip changes sign.
@@ -149,11 +181,17 @@ function steering(p,steer,strong,tile,speed,base,engine,accelerating=false,gripI
   // State $16 already controls slip. The rack can turn, but a new
   // skid cannot begin until recoil and its $1C recovery have ended.
   }else if(!p.kartSpin&&!p.impact&&!p.banana&&!p.fishSpin)slide(p,steer,strong,tile,speed,base,gripInput,engine.fastClass)
-  const [lock,counter,step,centre]=engine.steering[strong?2:0]
+  const rackRows=steeringRows[p.gbaDriver]??engine.steering
+  const [lock,counter,step,centre]=rackRows[strong?2:p.gbaDriver!=null&&p.star?1:0]
   // A banana releases the rack with the contact timer. A stationary
   // shell keeps the lock through touchdown even as slip changes.
   if(p.pendingTrap&&p.rampZ&&(p.pendingTrap!==2||p.contactLock))p.rack=rack
-  else if(!steer)p.rack=approach(rack,centre)
+  else if(p.drift&&p.driftBend>0&&!p.impact&&!p.push&&!p.spin){
+    // Steering and slip follow the same curve. Keep the driver's original
+    // steering lock, with 62.5% at neutral and 25% at full countersteer.
+    const target=p.driftDir*Math.round(lock*(1-.75*p.driftBend/1024))
+    p.rack=rack+bound(target-rack,Math.abs(target)<Math.abs(rack)?counter*2:step)
+  }else if(!steer)p.rack=approach(rack,centre)
   else if(rack*steer<0)p.rack=rack+steer*counter
   else p.rack=steer*rack>=lock?steer*lock:rack+steer*step
   if(accelerating&&!p.coinSpin&&!p.skidSpin&&speed>768){
@@ -229,17 +267,25 @@ export function rivalRamp(p,tile,theme){
 // component retains its fractional byte. The takeoff vector is already set.
 const rampRadius=(speed,theme)=>Math.max(736,Math.min(theme===6?1024:32767,Math.floor(speed)))
 const rampHorizontal=radius=>radius*sine[78]>>15
-export function rampMotion(p,theme,low=false,minRise=0){
+const circuitRadius=(speed,theme)=>Math.max(736,Math.min(theme===6?928:32767,Math.floor(speed)))
+export function rampMotion(p,theme,low=false){
   if(!p.rampZ&&!p.lowRamp){
     const raw=Math.round(p.v/scale*65536)/65536
     // $80:B79E caps the castle tileset at $0400 before applying the
     // shared minimum $02E0. Ordinary-speed jumps keep their entry speed.
-    const radius=rampRadius(raw,theme)
+    const gba=p.gbaDriver!=null
+    const radius=gba?circuitRadius(raw,theme):rampRadius(raw,theme)
     // $80:B666 keeps the horizontal speed and uses DSP angle $0D00
     // for the small bumps on dirt. Only the full ramp enforces a minimum.
     p.lowRamp=low
-    if(!low)p.v=(rampHorizontal(radius)+raw%1)*scale
-    p.rampV=low?Math.floor(raw)*sine[13]>>15:Math.max(minRise,radius*sine[14]>>15)
+    if(gba){
+      const [up,forward]=launch[low?52:56],speed=low?Math.floor(raw):radius
+      p.v=((speed*forward>>15)+raw%1)*scale
+      p.rampV=speed*up>>15
+    }else{
+      if(!low)p.v=(rampHorizontal(radius)+raw%1)*scale
+      p.rampV=low?Math.floor(raw)*sine[13]>>15:radius*sine[14]>>15
+    }
     // In flight the integer part of the force is cleared, not its fraction.
     p.rampForce=p.force-Math.floor(p.force)
     p.rampZ=low?0:640
@@ -298,8 +344,14 @@ export function enterWater(p,gas,dir=p.dir,lastSteer=0,steer=0,strong=false){
   if(p.fishSpin)p.spin=p.fishSpin=0
   if(speed>=512){
     // $80:B606 and DSP-1 command 04, angle $0800.
-    p.v=(skipSpeed(speed)+raw%1)*scale
-    p.waterV=skipVertical(speed)
+    if(p.gbaDriver!=null){
+      const radius=speed-(raw>1024?704:160)
+      p.v=((radius*launch[32][1]>>15)+raw%1)*scale
+      p.waterV=radius*launch[32][0]>>15
+    }else{
+      p.v=(skipSpeed(speed)+raw%1)*scale
+      p.waterV=skipVertical(speed)
+    }
     p.water=-1
     if(!locked)p.force=(p.force??0)-Math.floor(p.force??0)
   }else{
@@ -430,10 +482,14 @@ export function waterMotion(p,steer,gas,shore,lastSteer,strong=false,cc=1,hop=fa
       p.waterExit=0
       swim(p,gas)
     }
-  }else if(shore&&p.water>=20){
+  }else if(shore&&p.water>=(p.gbaDriver!=null?25:20)){
     if(p.waterRebound)p.shoreRebound=p.releaseRebound=true
     p.water=0;p.waterExit=1;p.waterV=255;p.waterZ=0
-    p.v=12*scale;p.force=0
+    if(p.gbaDriver!=null){
+      p.waterV=speed*launch[248][0]>>15
+      p.v=(speed*launch[248][1]>>15)*scale
+    }else p.v=12*scale
+    p.force=0
   }else{
     p.water++
     p.v=speed*scale
@@ -540,6 +596,8 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
     return
   }
   // $10DA and $10FE count moving frames and fresh steering presses.
+  // Effect.asm drops an attached mole when invincibility begins.
+  if(p.moleTicks&&p.star)p.moleTicks=p.moleShakes=0
   if(p.moleTicks){
     if(steer&&steer!==p.lastSteer)p.moleShakes++
     // GP resets the shake window after 61 moving fields. The mole
@@ -553,7 +611,8 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
   const base=engine.speed+engineClasses[cc].offset
   // $80:AA54 adds $0120 to the comparison speed only at 150 cc.
   // The actual engine ceiling and the release threshold are unchanged.
-  const skidBase=slipThreshold(engine,cc)
+  // 8038E34 uses the early slip threshold in Time Trial only.
+  const skidBase=p.gbaDriver!=null?base-(p.gbaTrial?288:0):slipThreshold(engine,cc)
   const old=Math.round(p.v/scale*65536)/65536
   const pending=p.force||0
   const raw=Math.max(0,old+pending)
@@ -583,6 +642,18 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
     // $80:B6D1 rotates the body independently of the heading. The carry
     // of the signed step ends the turn one frame earlier in one direction.
     p.force=pending-Math.floor(pending)
+    if(p.balloonFlight){
+      // Deluxe $101F. The initial rise and the final descent retain
+      // steering. At altitude the heading locks and excess speed decays.
+      const age=175-p.feather
+      const locked=age>=17&&age<160
+      if(locked){
+        if(age===17)p.dir+=(p.mirror?-(-p.rack>>3):p.rack>>3)*turnUnit
+        p.turn=p.rack=0;p.heading=p.dir;p.faceOffset=0
+        if(speed>410)p.force-=8
+      }else steering(p,steer,false,64,speed,skidBase,engine,false,false)
+      return
+    }
     const spin=p.featherSpin
     steering(p,steer,hop||brake,64,spin!=null?Math.max(speed,128):speed,skidBase,engine)
     if(spin!=null){
@@ -620,7 +691,7 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
   const jumpSurface=p.material??64
   if(p.hopping&&p.air<17||landing&&!settle)tile=jumpSurface
   else if(tile>=64&&tile<96)p.material=tile
-  else if(tile===20||tile===22||tile===26||tile===30)tile=p.material??64
+  else if(tile===20||tile===22||tile===24||tile===26||tile===30)tile=p.material??64
   // $80:B53D. After the DSP vector, before the engine table, subtract
   // $40 above the takeoff surface's threshold. Keep fractional speed.
   if(jumpStart&&jumpSurface>=84&&jumpSurface<=94&&speed>=[592,288,496,560,576,656][(jumpSurface-84)>>1]){
@@ -633,7 +704,12 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
   // when braking through $0100 on a surface that still allows slip.
   const leavingSkid=p.skid&&(speed<256||!p.ink&&!hop&&!brake&&traction.surface[(tile-64)>>1]===0)
   const dirt=!leavingSkid&&(!p.push||Math.abs(p.slide)<=160)&&tile>=84&&tile<=94&&!p.boost&&!p.star
-  const limit=dirt?engine.terrain[(tile-84)>>1]*16+engineClasses[cc].terrain:p.coinLimit===10?base*(1+.006*Math.min(10,p.coins)):base+Math.min(10,p.coins)*8
+  const gba=p.gbaDriver!=null
+  // 803C1BC. The custom 200cc class keeps the highest original terrain
+  // adjustment. Surface thresholds never increase the kart's own ceiling.
+  const top=p.coinLimit===10?base*(1+.006*Math.min(10,p.coins)):base+Math.min(10,p.coins)*8
+  const limit=!dirt?top:gba?Math.min(top,limits[p.gbaDriver][(tile-84)>>1]*16+offsets[Math.min(2,cc)]):
+    engine.terrain[(tile-84)>>1]*16+engineClasses[cc].terrain
   const pulse=!powered&&!dirt&&!p.star&&!p.mini&&!p.spin&&!p.impact&&!p.bump&&gas&&!brake?(p.coinPulse||0)/12:0
   const cap=base*.015*pulse+limit*(p.mega?1.16:p.cloud?1.12:1)*(p.mini&&!p.lightning&&!p.rivalMini ? .62 : 1)*(p.draftBoost&&!p.boost?1.14:p.turbo&&!p.boost?1.1:1)+(p.boost?420:0)
   // $80:A74A masks the high byte to three bits. A final panel
@@ -672,7 +748,7 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
   // $80:A752 branches directly into engine acceleration while
   // unwinding a glancing blow or regaining grip after a surface change.
   }else if(!p.pipePush&&!recoveringGrip&&!leavingSkid&&(speed>cap||speed===cap&&!dirt)){
-    p.force=fraction-(dirt?losses.brake[band]:losses.overspeed[Math.min(7,(speed-cap)>>6)])
+    p.force=fraction-(dirt?(gba?-drag[band]:losses.brake[band]):losses.overspeed[Math.min(7,(speed-cap)>>6)])
   }else if(powered)p.force=Math.min((p.boost?50:20),cap-raw)
   else{
     accelerating=true
@@ -729,9 +805,11 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
   const slipping=p.skid
   const scaleRack=accelerating&&!waterLanding&&(!p.air||!p.rampZ&&!p.lowRamp)&&(!bump||p.lowRamp)
   // The DSP splits velocity before skid entry, after the takeoff vector.
-  const turnSpeed=!takeoff?speed:tile===34?skipSpeed(speed):rampHorizontal(rampRadius(speed,theme))
+  const waterSpeed=gba&&raw===1024?(speed-160)*launch[32][1]>>15:skipSpeed(speed)
+  const turnSpeed=!takeoff?speed:tile===34?waterSpeed:gba?
+    circuitRadius(speed,theme)*launch[56][1]>>15:rampHorizontal(rampRadius(speed,theme))
   // Water applies its speed loss before the drift input threshold.
-  const gripSpeed=hopIntoWater&&speed>=512?skipSpeed(speed):speed
+  const gripSpeed=hopIntoWater&&speed>=512?waterSpeed:speed
   steering(p,p.spin&&!spinning?0:steer,hop||brake,landingGrip??(takeoff?p.material??64:tile),takeoff?Math.max(128,turnSpeed):speed,skidBase,engine,scaleRack,gas||hop&&gripSpeed>=448)
   if(p.coinSpinStart){p.coinSpinStart=false;p.force=pending}
   else if(p.skidSpin)p.force=-16+fraction
@@ -990,6 +1068,8 @@ export function pipeContact(p,group,block=false){
     if(dx< -4||dx>=4||dy< -4||dy>=4)continue
     const speed=Math.floor(p.inSpeed/scale+1e-8)
     if(p.contactLock>1)return
+    // Hit.asm double$ renews the lock without calling sound_my_dokan.
+    if(!p.contactLock)p.pipeHit=(p.pipeHit||0)+1
     // Project in quarter-pixels using the console camera, independent
     // of viewport, zoom, or spectator. $81:9E38 includes -6 but not +6.
     const yaw=p.inDir*flip+(p.cameraBias??192)*turnUnit

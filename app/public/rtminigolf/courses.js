@@ -1,5 +1,9 @@
-import {additions} from './tours.js'
-export {tours} from './tours.js'
+import {worlds} from './worlds.js'
+import {examples,selection} from './workshop.js'
+import {newCourts} from './blue-courses.js'
+import {dust} from './dust.js'
+import {additions,tours} from './tours.js'
+export {tours}
 
 // Coordinates follow the inner rail on each 1672 × 941 paper landscape. 100 units = 1 m.
 export const R=14, HZ=120, W=1672, H=941
@@ -35,6 +39,28 @@ function segment(x,y,u,v,water){
   return {x,y,u,v,dx,dy,len:dx*dx+dy*dy,water}
 }
 courses.push(...additions)
+const first=courses.length
+courses.push(...worlds)
+const sets=[
+  ['Dust & Docks','Vom Marktplatz zu Office Hours und Warehouse Raid. Nutze Fenster, Lüftungsschacht und Rolltor.'],
+  ['Road to Empire','Baue dein Dorf zur Burg aus. Spiele über Eis, fahre mit der Lore und nutze den Aufwind.'],
+  ['Runes of Dusk','Entkomme dem Sog, verbinde die Portale und aktiviere die goldene Rune.']
+]
+for(const [theme,[name,intro]] of sets.entries()){
+  tours.push({name:name+' · Classic',intro,solo:true,cover:theme,holes:Array.from({length:9},(_,i)=>first+theme*9+i)})
+}
+tours.push({name:'Mayhem Marathon · Classic',intro:'Die ersten 27 Bahnen, vom Marktplatz bis zur Sonnenfinsternis.',cover:0,solo:true,holes:worlds.map((_,i)=>first+i)})
+tours.push({name:'Dust · Testbahn',art:dust.art,solo:true,holes:[courses.length],intro:dust.tip})
+courses.push(dust)
+tours.push({name:'Schnupperrunde',intro:'Bankgeschäft, Windmühle und Inselhüpfer. Eine Bahn aus jeder Welt.',cover:0,solo:true,holes:examples.map((_,i)=>courses.length+i)})
+courses.push(...examples,...newCourts)
+const intros=['Spiele vom Basar durch den Frachthafen bis zum Tresor. Triff dort zuerst einen der Schalter.',
+  'Vom Mühlendorf zur Burg. Nutze das Gefälle und finde den richtigen Moment für die Fähre.',
+  'Überquere den Mondsee, nutze die Runentore und springe über die Schluchten der Zitadelle.']
+for(const [theme,{name,plans}] of selection.entries()){
+  tours.push({name,intro:intros[theme],solo:true,cover:theme,holes:plans.map(id=>courses.findIndex(c=>c.plan===id))})
+}
+tours.push({name:'Mayhem Marathon',intro:'Alle 42 Bahnen in drei Welten.',cover:0,solo:true,holes:tours.slice(-3).flatMap(t=>t.holes)})
 function openRail(c,line){
   const [x,y,u,v]=line
   const contains=(w,a,b)=>(a-w.x)*w.dy===(b-w.y)*w.dx&&
@@ -55,7 +81,15 @@ export function inPool(c,x,y){
 }
 for(const c of courses){
   c.walls=c.water.map(line=>segment(...line,true))
-  for(const line of c.edges)for(let k=0;k<line.length-2;k+=2)c.walls.push(segment(...line.slice(k,k+4),false))
+  for(const line of c.edges){
+    const obj=c.parts?.find(o=>o.loop===line)
+    for(let k=0;k<line.length-2;k+=2){
+      const w=segment(...line.slice(k,k+4),false)
+      if(obj)w.obj=obj
+      if(c.plan===33&&Math.abs(w.y-377.7)<5&&Math.abs(w.v-377.7)<5)w.cliff=true
+      if(w.len)c.walls.push(w)
+    }
+  }
   for(const line of c.open??[])openRail(c,line)
   c.bins=new Map()
   for(const w of c.walls){
@@ -85,6 +119,9 @@ export function slope(hole,x,y,zone=zoneAt(hole,x,y)){
 }
 export function narrow(hole,p){
   if(courses[hole].mills?.some(m=>Math.abs(p.x-m.x)<82&&Math.abs(p.y-m.y)<44))return true
+  const c=courses[hole],u=c.feature
+  if(u&&Math.abs(u.x-p.x)<85&&Math.abs(u.y-p.y)<(u.span??u.r??0)+25)return true
+  if(c.channels?.some(q=>distance(q.out,p)<65))return true
   if(courses[hole].open)return courses[hole].walls.some(w=>w.water&&
     Math.hypot(w.x+w.dx*fraction(w,p)-p.x,w.y+w.dy*fraction(w,p)-p.y)<90)
   return hole===1&&p.x>453&&p.x<1050&&p.y<490 ||

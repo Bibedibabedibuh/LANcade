@@ -1,4 +1,4 @@
-// The same carved pieces supply the board, scoreboard, touch controls and guide.
+// The same carved pieces supply the board, scoreboard and guide.
 const sheet=new Image()
 sheet.src='./hud.webp'
 const cuts={

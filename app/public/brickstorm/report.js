@@ -37,15 +37,16 @@ function table(box,players,shown,goal){
 
 export const stopReport=view.stop
 export function report(state,you,host,send){
-  const {players,phase,options,session,round,awards,report:timing}=state
+  const {players,phase,options,session,round,report:timing}=state
   if(!timing)return
+  const {awards}=timing
   const team=options.goal==='team',final=phase==='finished'
   const get=id=>players.find(p=>p.id===id)
   const total=final&&round>1
-  view.update({count:players.length,host,session,round,send,canAdvance:host||get(you),awards,timing,
+  view.update({count:players.length,host,session,send,canAdvance:!!get(you)&&!get(you).quit,awards,timing,
     again:host&&final&&(()=>send('reset')),meta:'Runde '+round,
     note:()=>!final?'Nächste Runde in '+Math.ceil(state.pause/1000)+' s':'',
-    finalColumns:total?['Runde','Siege',team?'Team':'Gesamt']:null,finalUnit:total?'Siege':null,
+    finalColumns:total?['Siege','Bonus',team?'Team':'Gesamt']:null,finalUnit:total?'Siege':null,
     description:total?'In einer Partie mit mehreren Runden zählen zuerst die Siege, bei Gleichstand die Gesamtpunkte.':
       options.goal==='score'?'Die Gesamtpunkte entscheiden.':'Überlebende liegen vor ausgeschiedenen Spielern. Bei gleicher Überlebenszeit zählen die Punkte.',
     columns:['Basis','Bonus',team?'Team':'Punkte'],
@@ -57,7 +58,7 @@ export function report(state,you,host,send){
           done&&!p.quit&&options.auto&&p.handicap!==p.nextHandicap?'Handicap '+p.handicap+' → '+p.nextHandicap:''].filter(Boolean).join(' · ')
         return {...row,name:p.name,own:p.id===you,hint,
           detail:p.lines+' Reihen · '+p.attacks+' Angriffe · Combo ×'+p.bestCombo,
-          amount:overall?p.wins:undefined,values:overall?[p.score+row.bonus,p.wins,row.value??row.points]:[p.score,bonus(row.bonus),row.value??row.points]}
+          amount:overall?p.wins:undefined,values:[overall?p.wins:p.score,bonus(overall?p.totalBonus:row.bonus),row.value??row.points]}
       })
     },
     summary:leaders=>{
@@ -66,7 +67,7 @@ export function report(state,you,host,send){
       return {label:names.length>1?'Geteilter Sieg':'Siegerteam',name:'Team '+names.join(' & '),info:leaders.map(p=>p.name).join(' · ')}
     },
     stats:(box,rows,paid)=>table(box,rows.map(r=>get(r.id)),awards.slice(0,paid),options.goal),
-    onStep:({done,award,leaders})=>{
+    onCue:({done,award,leaders})=>{
       if(done)fanfare(get(you)?leaders.some(p=>p.id===you):true)
       else tone(award?84:72,0,.24)
     }

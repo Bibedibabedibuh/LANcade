@@ -147,11 +147,11 @@ function png(source,w,h){
 }
 export function parsePack(source){
   const input=JSON.parse(source),images=new Map(),seen=new Set(),cache=new Map()
-  check(input.format===1&&packNames.has(input.id),'Nur Classic, Horizons und Super Circuit werden unterstützt')
+  check(input.format===1&&packNames.has(input.id),'Unbekanntes Streckenpaket')
   const pack={id:id(input.id),name:packNames.get(input.id),version:id(input.version)}
   if(input.audio){
     pack.audio={}
-    const entries=list(Object.entries(input.audio),1,input.id==='super-circuit'?100:80)
+    const entries=list(Object.entries(input.audio),1,input.id==='super-circuit'?169:input.id==='deluxe'?90:80)
     for(const [name,clip] of entries){
       id(name)
       check(typeof clip.data==='string'&&clip.data.length<5000000,'Ungültige Audiodatei')
@@ -179,9 +179,10 @@ export function parsePack(source){
   const lakitu=input.lakitu?image(input.lakitu,64,32):null
   const drivers=input.drivers?image(input.drivers,512,512):null
   const gba=input.id==='super-circuit'
-  pack.cups=list(input.cups,1,gba?11:6).map(cup=>({
+  const deluxe=input.id==='deluxe'
+  pack.cups=list(input.cups,1,gba?11:deluxe?7:6).map(cup=>({
     name:label(cup.name),arena:cup.arena===true,
-    tracks:list(cup.tracks,1,5).map(t=>{
+    tracks:list(cup.tracks,1,deluxe&&cup.arena?6:5).map(t=>{
       const key=id(t.id),resolution=gba&&t.resolution===2?2:1
       if(gba&&t.propArt)check(Number.isInteger(t.propRows??1)&&(t.propRows??1)>=1&&(t.propRows??1)<=10,'Ungültige GBA-Animation')
       check(!seen.has(key),'Doppelte Strecke')
@@ -203,12 +204,55 @@ export function parsePack(source){
       check(t.terrain&&t.turns,'Bodenkarte oder Fahrer fehlen')
       const music=t.music?id(t.music):null
       if(music)check(Object.hasOwn(pack.audio||{},music),'Streckenmusik fehlt')
-      return {id:key,name:label(t.name),music,sky,points,lightArt:t.lightArt?image(t.lightArt,32,8):null,
+      const dx={}
+      if(deluxe&&t.dxSun){
+        dx.dxSun=list(t.dxSun,4,4).map((table,i)=>{
+          const n=i<2?28:56
+          check(list(table,n,n).every(x=>Number.isInteger(x)&&Math.abs(x)<=2304),'Deluxe-Sonnenbahn')
+          return table
+        })
+      }
+      if(deluxe&&t.dxPaths){
+        check(typeof t.dxPaths==='string'&&t.dxPaths.length<=1024*1024,'Deluxe-Bewegungsdaten')
+        const raw=Buffer.from(t.dxPaths,'base64')
+        let k=0
+        for(let i=0;i<4;i++){
+          check(k+6<=raw.length,'Deluxe-Objektkopf')
+          const count=raw.readUInt16LE(k),end=raw.readUInt16LE(k+2),loop=raw.readUInt16LE(k+4)
+          k+=6
+          check(count>0&&k+18*count<=raw.length&&loop<end&&end<=36000&&raw.readUInt16LE(k)===0,'Deluxe-Bewegungsfolge')
+          for(let j=0;j<count;j++,k+=18)check(raw.readUInt16LE(k)<36000&&(!j||raw.readUInt16LE(k)>raw.readUInt16LE(k-18)),'Deluxe-Zeitindex')
+        }
+        check(k===raw.length,'Deluxe-Bewegungslänge')
+        dx.dxPaths=t.dxPaths
+      }
+      if(deluxe&&t.dxActors){
+        check(typeof t.dxActors==='string'&&t.dxActors.length===32768&&Buffer.from(t.dxActors,'base64').length===24576,'Deluxe-Objektbewegung')
+        dx.dxActors=t.dxActors
+      }
+      if(deluxe&&t.dxTiles){
+        check(typeof t.dxTiles==='string'&&t.dxTiles.length===21848&&Buffer.from(t.dxTiles,'base64').length===16384,'Deluxe-Bodenkarte')
+        dx.dxMotion=list(t.dxMotion??[],0,32)
+        check(dx.dxMotion.every(k=>Number.isInteger(k)&&k>=0&&k<192),'Deluxe-Animation')
+        dx.dxTiles=t.dxTiles
+        dx.dxAtlas=image(t.dxAtlas,128,128)
+      }
+      if(deluxe&&t.sunSky){
+        dx.sunSky=image(t.sunSky,1024,120)
+        dx.sunGround=image(t.sunGround,1024,1024)
+        dx.sunTrial=image(t.sunTrial,1024,1024)
+      }
+      if(deluxe&&t.coinMaterials){
+        dx.coinMaterials=list(t.coinMaterials,0,16384)
+        check(dx.coinMaterials.every(k=>Number.isInteger(k)&&k>=0&&k<=255),'Deluxe-Münzbelag')
+      }
+      return {...dx,id:key,name:label(t.name),music,sky,points,lightArt:t.lightArt?image(t.lightArt,32,8):null,
         lakitu:t.lakitu?image(t.lakitu,64,32):lakitu,drivers:t.drivers?image(t.drivers,512,512):drivers,
         starArt:t.starArt?image(t.starArt,640,257):null,
         turns:t.turns?image(t.turns,640,256):null,sprites:t.sprites?image(t.sprites,160,16):null,
         propArt:gba&&t.propArt?image(t.propArt,512,64*(t.propRows??1)):null,
         pipeArt:t.pipeArt?image(t.pipeArt,32,32):null,
+        obstacleArt:t.obstacleArt?image(t.obstacleArt,32,t.objectType===6?96:32):null,
         blockArt:t.blockArt?image(t.blockArt,32,8):null,
         crushArt:t.crushArt?image(t.crushArt,32,128):null,
         stolenArt:t.stolenArt?image(t.stolenArt,16,14):null,
@@ -222,6 +266,8 @@ export function parsePack(source){
         timeFont:t.timeFont?image(t.timeFont,288,136):null,
         warningArt:t.warningArt?image(t.warningArt,80,32):null,
         lavaArt:t.lavaArt?image(t.lavaArt,192,40):null,
+        floorArt:gba&&t.floorArt?image(t.floorArt,384,256):null,
+        snesFloorArt:!gba&&t.snesFloorArt?image(t.snesFloorArt,1280,832):null,
         rivalArt:t.rivalArt?image(t.rivalArt,128,80):null,
         projectileArt:t.projectileArt?image(t.projectileArt,128,80):null,
         matchArt:t.matchArt?image(t.matchArt,128,32):null,

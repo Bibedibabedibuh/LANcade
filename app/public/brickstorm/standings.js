@@ -77,10 +77,8 @@ export function awardRound(players,goal,elapsed){
   const active=players.filter(p=>!p.quit)
   if(active.length<2)return []
   const rows=standings(active,goal)
-  const values=[...new Map(rows.map(r=>[r.key,r.value])).values()].sort((a,b)=>a-b)
-  const middle=(values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2
   const unit=achievementPoints(elapsed/1000)
-  const awards=[],earned=new Map()
+  const awards=[]
   const finish=photoFinish(rows,goal)
   const participants=active.filter(p=>p.sent!=null&&p.inputs>0&&p.pieces>0)
   for(const [key,name,goalText] of titles){
@@ -96,12 +94,7 @@ export function awardRound(players,goal,elapsed){
     if((key==='bestStreak'||key==='opponents')&&best<2)continue
     if((!fewest&&!best)||scores.indexOf(best)!==scores.lastIndexOf(best))continue
     const p=candidates[scores.indexOf(best)]
-    const value=rows.find(r=>r.id===p.id).value
-    const limit=1+Math.min(2,Math.max(0,Math.floor((middle-value)/unit)))
-    const count=(earned.get(p.id)||0)+1
-    earned.set(p.id,count)
-    awards.push({id:p.id,key,name,goal:goalText,result:metric(key,key==='first'?p.eliminated:best),
-      points:count<=limit?unit:0,catchup:count>1&&count<=limit})
+    awards.push({id:p.id,key,name,goal:goalText,result:metric(key,key==='first'?p.eliminated:best),points:unit})
   }
   return awards
 }

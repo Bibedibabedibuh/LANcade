@@ -131,23 +131,73 @@ body{
 #stock span:first-child{flex:1.15}
 #hud button{width:var(--unit);padding:0;flex:none}
 #hud button:hover,#play #use:hover{filter:brightness(1.13)}
-#hud button:active,#play #use:active,#play #bomb:active{transform:translateY(2px);filter:brightness(.91)}
+#hud button:active,#play #use:active{transform:translateY(2px);filter:brightness(.91)}
 #field{flex:1;min-height:0;display:grid;place-items:center;position:relative;touch-action:none}
-#frame{border:5px solid #af652e;outline:2px solid #e6ad65;box-shadow:0 0 0 4px #491e0a,0 6px 13px #100400bd;overflow:hidden;border-radius:9px;background:#4a4b2b}
+#frame{position:relative;border:5px solid #af652e;outline:2px solid #e6ad65;box-shadow:0 0 0 4px #491e0a,0 6px 13px #100400bd;overflow:hidden;border-radius:9px;background:#4a4b2b}
 #board{display:block}
-#dpad,#bomb{display:none}
-.touch #field{--control:min(17vw,32vh)}
-.touch #dpad,.touch #play #bomb{display:block;position:absolute;bottom:11%;width:var(--control);aspect-ratio:1;border:0;border-radius:50%;filter:drop-shadow(0 5px 4px #1d0906ab);touch-action:none}
-#dpad{left:1%;background:var(--wood-pad) center/contain no-repeat}
-#dpad i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:27%;aspect-ratio:1;border-radius:22%}
-#dpad i:nth-child(1){top:24%}#dpad i:nth-child(2){left:76%}#dpad i:nth-child(3){top:76%}#dpad i:nth-child(4){left:24%}
-#dpad i.active{background:#ffbc00a8;box-shadow:0 0 9px #fff481}
-.touch #play #bomb{right:1%;background:var(--wood-fuse) center 36%/62% 72% no-repeat,var(--wood-button) center/contain no-repeat;padding:0}
+/* Side panels share the HUD's lacquer, carved maple and brass edging. */
+.sidePanel{
+ position:absolute;top:10px;width:var(--side);max-width:400px;container-type:inline-size;
+ color:#fff1cf;background:var(--paint);border:2px solid var(--trim);border-radius:13px;
+ box-shadow:inset 0 0 15px #04120e99,0 0 0 3px #4c240f,0 6px 12px #160700a6;
+ display:flex;flex-direction:column;overflow:hidden;font-variant-numeric:tabular-nums;
+ font-family:var(--lc-body);text-shadow:0 1px 2px #100900}
+#itemPanel{left:10px;bottom:10px}
+#scorePanel{right:10px;max-height:calc(100% - 20px)}
+/* Leave the LANcade chat tab clear alongside longer scoreboards. */
+#scorePanel:has(.scoreRow:nth-child(5)){right:46px;width:calc(var(--side) - 36px)}
+.sidePanel h2{
+ display:flex;align-items:center;justify-content:center;gap:3cqw;padding:1.55cqw 0;
+ flex:none;font:900 clamp(19px,8cqw,31px)/1 var(--lc-display);text-transform:uppercase;
+ background:var(--counter);color:#54280d;text-shadow:0 1px #fff3d4;box-shadow:var(--bevel);z-index:1}
+.sidePanel h2 i{width:1.25em;height:1.2em;background:var(--wood-cup) center/contain no-repeat;filter:drop-shadow(0 2px 1px #31100055)}
+#itemPanel h2 i{background-image:var(--wood-fuse)}
+#itemRows,#scoreRows{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#d29b56 #27150766;touch-action:pan-y;overscroll-behavior:contain}
+#itemRows{flex:1;display:flex;flex-direction:column;padding:4px 2cqw;container-type:size}
+.itemRow{display:flex;align-items:center;flex:1 0 auto;gap:2.5cqw;padding:1px 1.6cqw;
+ border-bottom:1px solid #e8ca8940}
+.itemRow:nth-child(even),.scoreRow:nth-child(even){background:#1006002b}
+.itemRow canvas{flex:none;width:clamp(23px,min(12cqw,3.8cqh),44px);filter:drop-shadow(0 2px 1px #0e070790)}
+.itemRow b,.vices b{display:block;color:#ffda8c;font:800 clamp(13px,min(6.7cqw,1.98cqh),21px)/1.04 var(--lc-display)}
+.itemRow span{display:block;font:500 clamp(11px,min(4.6cqw,1.52cqh),16px)/1.12 var(--lc-body)}
+.itemRow.held{background:linear-gradient(90deg,#168278cc,#196055aa);border-radius:5px;box-shadow:inset 3px 0 #72ffdb}
+.itemRow.held b{color:#afffe9}
+.vices{display:grid;grid-template-columns:repeat(6,1fr);padding:4px 0;text-align:center;gap:2px 0}
+.vices b{grid-column:1/-1}
+.vices span{font-size:clamp(10px,4cqw,15px);font-weight:bold}
+.vices canvas{display:block;width:min(12cqw,3.2cqh);min-width:20px;margin:1px auto}
+#play #allItems{flex:none;margin:0 5px 5px;padding:4px;border:1px solid #e1a15e;
+ background:var(--counter);color:#512509;box-shadow:var(--bevel);font:800 clamp(14px,5.6cqw,20px)/1.12 var(--lc-display)}
+#play #allItems:hover{filter:brightness(1.12)}
+#play #allItems:focus-visible{outline:2px solid #fff}
+.scoreRow,.scoreHead{display:grid;grid-template-columns:minmax(0,1fr) 15% 17%;text-align:center;align-items:center;padding:0 2cqw}
+.scoreHead{color:#ffda8c;background:#11090355;font:800 clamp(11px,4.6cqw,17px)/1.1 var(--lc-display);padding-block:8px;text-transform:uppercase}
+.scoreHead span:first-child{text-align:left;padding-left:3cqw}
+#scoreRows{padding:0 1cqw}
+.scoreRow{height:clamp(33px,min(20cqw,5.9vh),78px);border-bottom:1px solid #f6d69d42;
+ font:800 clamp(15px,6.6cqw,26px)/1.1 var(--lc-display)}
+.scoreRow.mine{background:var(--counter);color:#512509;border-radius:6px;text-shadow:0 1px #ffefbf}
+.scorePlayer{display:flex;align-items:center;min-width:0;gap:1.2cqw;text-align:left}
+.scorePlayer strong{width:8cqw;text-align:center;flex:none;color:#ffd283}
+.mine .scorePlayer strong{color:#833100}
+.scorePlayer canvas{width:clamp(24px,min(14cqw,4.9vh),55px);flex:none;filter:drop-shadow(0 2px 1px #11060077)}
+.scorePlayer div{min-width:0}
+.scorePlayer b,.scorePlayer small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scorePlayer b{font-size:clamp(13px,5.4cqw,22px)}
+.scorePlayer small{font:600 clamp(10px,3.9cqw,15px)/1.2 var(--lc-body);opacity:.86}
+.scoreRow.out canvas{opacity:.52}
+.scoreRow:is(.team0,.team1){box-shadow:inset 4px 0 var(--team)}
+#scorePanel p{margin:0;padding:3cqw;color:#ffe1ab;font:500 clamp(11px,4.35cqw,16px)/1.28 var(--lc-body);background:#1506014d}
+@container (max-width:245px){
+ .scorePlayer canvas{width:23px}
+ .scoreHead{font-size:10px}
+ .scoreRow,.scoreHead{grid-template-columns:minmax(0,1fr) 16% 19%}
+ .itemRow span{font-size:11px}
+}
 #play #use{position:absolute;bottom:10%;right:1%;display:flex;align-items:center;gap:5px;background:var(--paint);border:2px solid var(--trim);box-shadow:var(--bevel);color:#ffedc7;font:bold clamp(14px,1.45vw,22px) var(--lc-display);padding:7px 10px;touch-action:manipulation}
 #use canvas,#notice canvas{width:1.45em;height:1.45em}
 #play #hud #use{position:static;width:auto;max-width:39%;overflow:hidden;padding:0 .4vw;gap:3px;text-shadow:0 1px #180e03;font-size:clamp(13px,1.35vw,22px)}
 #hud:has(#use:not([hidden])) #stock span:last-child{display:none}
-.touch #play #use{bottom:calc(14% + var(--control));justify-content:center;width:var(--control)}
 #notice,#rankings,#message,body.lc-ui #play~dialog:is(#rules,#preferences){
  background:var(--paint);border:3px solid var(--trim);box-shadow:inset 0 1px 7px #140a04,0 3px #632d0e,0 8px 18px #120803aa;
  color:#fff1cf;padding:14px 22px;border-radius:16px;text-shadow:0 2px 2px #1a0907}
@@ -212,10 +262,6 @@ body.lc-ui #play~dialog#catalog{background:var(--board-wood);border-color:var(--
  #hud .plaque{font-size:13px}
 }
 @media(orientation:portrait){
- .touch #field{--control:min(26vw,22vh);padding-bottom:min(29vw,25vh)}
- .touch #dpad,.touch #play #bomb{bottom:3%}
- #dpad{left:6%}.touch #play #bomb{right:6%}
- .touch #play #use{right:50%;transform:translateX(50%);bottom:6%;width:auto}
 }
 @media(max-width:520px),(orientation:portrait) and (max-width:650px){
  #hud{grid-template-columns:auto 1fr;height:auto;row-gap:6px}
@@ -226,5 +272,4 @@ body.lc-ui #play~dialog#catalog{background:var(--board-wood);border-color:var(--
  #hud .right .plaque{min-width:94px}
 }
 @media(orientation:portrait) and (max-width:650px){
- .touch #message,.touch #rankings{top:calc(50% - min(14.5vw,12.5vh))}
 }

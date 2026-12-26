@@ -44,13 +44,13 @@ Der Host wählt den Modus vor dem Start per Klick oder mit LT/L2. Die Belegung l
 | Arcade | 5 Punkte | Positive Power-ups und alle fünf besonderen Scheiben. Mystery gibt immer einen Vorteil. |
 | Chaos | 5 Punkte | Zusätzlich Sabotage und das Risiko, sich über Mystery selbst zu treffen. |
 | Eskalation | 5 Punkte | Wie Chaos, mit doppelt so häufigen Extras. |
-| Benutzerdefiniert | 1–99 Punkte | Der Host bestimmt einzeln, welche Power-ups, Sabotagen und besonderen Zielscheiben vorkommen. |
+| Eigene Regeln | 1–99 Punkte | Der Host bestimmt über „Regeln anpassen“, welche Power-ups, Sabotagen und besonderen Zielscheiben vorkommen. |
 
 Wenn Extras verfügbar sind, erscheint nach 1,2 Sekunden eine Zusatzscheibe, danach bei normaler Häufigkeit alle 5–10 Sekunden, bei Eskalation alle 2,5–5 Sekunden. Wer zuerst trifft, löst die Wirkung sofort aus. Die rote Scheibe bleibt dabei im Spiel.
 
 In Runde 1 gibt es nur Power-ups und je nach Modus Sabotage. In jeder Pause kündigt der Server eine neue besondere Scheibe mit kurzer Erklärung an, bis alle gewählten Typen freigeschaltet sind. Sie erscheint als erste Zusatzscheibe der folgenden Runde und kann anschließend bis Spielende wiederkehren. Die Reihenfolge wird pro Durchgang neu gemischt.
 
-Unter **Benutzerdefiniert → Regeln anpassen** sind zunächst alle elf Extras und fünf Punkte ausgewählt. „Übernehmen“ teilt die Regeln mit allen im Raum. Gäste können sie unter „Regeln ansehen“ prüfen. Beim Moduswechsel und bei einer Revanche bleiben die Einstellungen im Raum erhalten. Während des Spiels sind sie gesperrt. Die Zeitgrenze bleibt bei drei Minuten. Am Gamepad öffnet R3 die Regeln, oben und unten wechseln das Feld, links und rechts ändern den Wert. R3 übernimmt die Auswahl, B verwirft sie.
+Unter **Regeln anpassen** sind zunächst alle elf Extras und fünf Punkte ausgewählt. „Übernehmen“ aktiviert die eigenen Regeln für den Raum. Gäste können sie unter „Regeln ansehen“ prüfen. Beim Moduswechsel und bei einer Revanche bleiben die Einstellungen im Raum erhalten. Während des Spiels sind sie gesperrt. Die Zeitgrenze bleibt bei drei Minuten. Am Gamepad öffnet R3 die Regeln, oben und unten wechseln das Feld, links und rechts ändern den Wert. R3 übernimmt die Auswahl, B verwirft sie.
 
 Der Regler **Häufigkeit** gilt jeweils für Power-ups, Sabotage oder besondere Zielscheiben. Zur Wahl stehen 0,25×, 0,5×, 1× (Standard), 1,5× und 2×. Die Faktoren ändern den Anteil der Gruppe an der zufälligen Auswahl und den Abstand zwischen Zusatzscheiben. So erscheinen bei 2× für alle Gruppen alle 2,5–5 Sekunden Extras, bei 0,5× alle 10–20 Sekunden. Neu freigeschaltete Scheiben erscheinen weiter zuerst. Die Wirkungsdauer der Effekte bleibt gleich.
 
@@ -64,11 +64,11 @@ Wer alle Extras abwählt, spielt ausschließlich auf rote Scheiben. Sind nur bes
 | Jackpot | Kleineres, schnell bewegtes Ziel für +3 Punkte |
 | Bonus | Zufälliger Vorteil |
 
-**Vorteile und Sabotage dauern in allen Modi jeweils zehn Sekunden.** Beim Rundenwechsel enden alle Effekte. Verschiedene Vorteile wirken gleichzeitig, ein erneuter Treffer auf denselben Vorteil startet dessen Timer neu.
+**Vorteile und Sabotage wirken bis zum Ende der laufenden Schießrunde.** Verschiedene Vorteile können gleichzeitig wirken. Die Lobby-Tabelle nennt die Wirkung jedes Extras und unterscheidet Buffs von Debuffs.
 
 **Vorteile** gelten nur für den Schützen. Adlerauge vergrößert die reguläre Scheibe und ihre Trefferfläche um 30 %. Aim Bot zieht das Fadenkreuz sanft zum nahen Ziel und unterstützt auch direkte Tipps. Wallhack zeigt die Kontur bis zu einer halben Sekunde vor dem Erscheinen. Erst die volle Scheibe zählt.
 
-**Sabotage** trifft aktive Gegner einschließlich Bots. Die Rauchgranate verschleiert die Sicht, bei der Blendgranate klingt die Helligkeit nach dem ersten Aufblitzen langsam ab und im Promillemodus schwankt das Visier. Gegen weitere Sabotage besteht bis 750 ms nach dem Ende eines Nachteils Schutz.
+**Sabotage** trifft aktive Gegner einschließlich Bots. Die Rauchgranate verschleiert die Sicht. Bei der Blendgranate klingt die Helligkeit nach dem ersten Aufblitzen langsam ab. Im Promillemodus schwankt die Spielsicht um das ruhige Fadenkreuz.
 
 Beim Aktivieren erklärt eine kurze Meldung über oder unter dem Fadenkreuz den Effekt. Oben links zeigen farbige Balken und Zehntelsekunden die jeweilige Restzeit. Grün steht für deinen Vorteil, Rot für erlittene Sabotage und Gelb für deine Sabotage bei Gegnern.
 

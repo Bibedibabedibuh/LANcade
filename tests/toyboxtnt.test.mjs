@@ -8,7 +8,7 @@ import {arena} from '../app/games/toyboxtnt/arena.mjs'
 import {explode,rays} from '../app/games/toyboxtnt/blast.mjs'
 import {forecast} from '../app/games/toyboxtnt/bots.mjs'
 import {next,cell,closing,FUSE,walk,speed,finale,HALF,timeLabel,RATE,aim,FLIGHT,GHOST_COOLDOWN} from '../app/public/toyboxtnt/rules.js'
-import {items,sweets,useMode} from '../app/public/toyboxtnt/items.js'
+import {items,vices,useMode} from '../app/public/toyboxtnt/items.js'
 import {take,drop} from '../app/games/toyboxtnt/items.mjs'
 import {PartySeries} from '../app/series.mjs'
 import {Dashboard} from '../app/dashboard.mjs'
@@ -189,12 +189,16 @@ function grant(s,p,item){
   s.items[k]=item;take(s,p,k)
   assert.equal(s.items[k],undefined)
 }
-test('all 26 extras can drop, sweets leave the ranking alone and skull spreads then expires',()=>{
+test('all 26 extras can drop, vices leave the ranking alone and skull spreads then expires',()=>{
   const s=setup(),[p,q]=s.players,found=new Set()
   for(let i=0;i<30000;i++){const id=drop(s);if(id)found.add(id)}
   assert.equal(found.size,26);assert.deepEqual(found,new Set(Object.keys(items)))
-  for(const item of sweets)grant(s,p,item)
-  assert.equal(p.treats,2100);assert.equal(p.wins,0);assert.equal(p.sum,0)
+  for(const item of vices){
+    const before=p.vicePoints
+    grant(s,p,item)
+    assert.equal(p.vicePoints-before,parseInt(items[item][1],10))
+  }
+  assert.equal(p.vicePoints,2100);assert.equal(p.wins,0);assert.equal(p.sum,0)
   s.random=()=>0
   grant(s,p,'mystery');assert.equal(p.cap,2)
   grant(s,p,'skull');q.x=p.x+.33;q.y=p.y

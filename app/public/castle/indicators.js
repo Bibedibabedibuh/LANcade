@@ -18,6 +18,7 @@ const inks={
  gold:['#291807','#b87b2e','#ffe291','#fff7cc'],
  ice:['#0b223e','#226da4','#72e9ff','#ebffff'],
  amber:['#411a0b','#de671c','#ffc050','#fff3ad'],
+ rage:['#4b0805','#bc2719','#ff5331','#ffdc99'],
  mana:['#102042','#1e60af','#56baff','#e9faff'],
  jade:['#102b21','#138068','#6af6b0','#ddffe7'],
  fire:['#320e0a','#a52512','#ff6321','#ffdc6b']
@@ -160,6 +161,21 @@ export function fireMark(c,x,y,time,now,reduced){
  c.restore()
 }
 
+export function fallenGlow(c,x,y,alpha){
+ const light=tile('fallen',96,g=>{
+  const red=g.createRadialGradient(0,0,0,0,0,48)
+  red.addColorStop(0,'#ff4538a0')
+  red.addColorStop(.24,'#ff1020e0')
+  red.addColorStop(.55,'#ee001372')
+  red.addColorStop(1,'#ba000000')
+  g.fillStyle=red
+  g.fillRect(-48,-48,96,96)
+ })
+ c.save()
+ c.globalAlpha*=alpha
+ c.drawImage(light,x-48,y-48)
+ c.restore()
+}
 export function halo(c,x,y,r,color,alpha=.72){
  const light=tile('light'+color,64,g=>{
   const glow=g.createRadialGradient(0,0,0,0,0,32)

@@ -188,13 +188,13 @@ $('fillBots').onclick=()=>bot('fill')
 $('clearBots').onclick=()=>bot('clear')
 $('fast').onclick=()=>send('fast')
 const icons=sprites.slice(1).map(sprite=>sprite.toDataURL())
-let report=createReport({$,host,send,icons,titles,note})
+const report=createReport({host:()=>host,send,icons,titles,note})
 window.addEventListener('partyreadychange',()=>{
   if(host===party.host)return
   host=party.host
   $('gameLevel').disabled=$('speed').disabled=!host
-  report=createReport({$,host,send,icons,titles,note})
   if(state?.phase==='waiting')menu()
+  else if(state?.phase==='finished'&&!showResultsAt)report.update(state,you,received)
 })
 const signed=n=>(n>0?'+':n<0?'−':'')+Math.abs(n)+' %'
 $('balanceToggle').onclick=()=>{

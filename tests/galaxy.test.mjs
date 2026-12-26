@@ -1771,14 +1771,15 @@ test('only host settings, isolated shots, session settlement exactly once, bots 
   assert.equal(h.frame.phase,'finished')
   assert.equal(series.phase,'result')
   assert.equal(series.history[0].awards.length,2)
-  h.input('nextAward',{step:0})
+  const {round}=h.frame.report
+  h.input('nextAward',{round,step:0})
   assert.equal(h.frame.report.step,0)
   now+=60000
   for(let step=0;step<=h.frame.report.awards.length;step++){
     assert.equal(settled,false)
-    b.input('nextAward',{step})
-    h.input('nextAward',{step})
-    h.input('nextAward',{step:step+1})
+    b.input('nextAward',{round,step})
+    h.input('nextAward',{round,step})
+    h.input('nextAward',{round,step:step+1})
     assert.equal(h.frame.report.step,step+1)
     assert.deepEqual(b.frame.report,h.frame.report)
     await Promise.resolve()

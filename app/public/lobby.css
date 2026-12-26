@@ -3,7 +3,7 @@
 [hidden],.icons{display:none!important}
 body{margin:0;min-height:100dvh;color:var(--ink);font:500 16px Barlow,system-ui,sans-serif;background:radial-gradient(ellipse at 60% 19%,#231e4466,transparent 76%),#090c18}
 button,input,select{font:inherit;color:inherit}
-button{border:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;padding:0;transition:background .16s, color .16s, transform .16s,border-color .16s;touch-action:manipulation;font-weight:700}
+button{border:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;padding:0;transition:background .16s, color .16s, transform .16s,border-color .16s;font-weight:700}
 button:active:not(:disabled){transform:translateY(2px)}
 button:disabled{cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -42,7 +42,7 @@ html:lang(en) .language [lang=en],html:lang(de) .language [lang=de]{background:v
 h1{font-size:clamp(40px,4.2vw,56px);letter-spacing:-1px}
 #role{margin-top:7px;font-size:14px;gap:5px;color:#ffda82}
 #role svg{width:18px}
-#miniInvite{display:none}
+#miniInvite{display:flex}
 #scene{position:relative;overflow:hidden;background:#201b41;isolation:isolate;border:1px solid #434366;border-radius:18px}
 #skyline{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}
 .sceneTop{position:absolute;top:13px;left:15px}
@@ -83,7 +83,10 @@ article[data-game=rtminigolf]{--tone:#ffd69e}
 article[data-game=tauziehen]{--tone:#ffc451}
 article[data-game=jumpprix]{--tone:#ffd56e}
 article[data-game=kart95]{--tone:#ffcf39}
-article[data-game=thronewars]{--tone:#ffce67}
+article[data-game=kart95] .art canvas{height:auto;max-height:100%;mask-image:linear-gradient(#000 76%,transparent 100%)}
+article[data-game=thronewars]{--tone:#ffd477}
+article[data-game=thronewars] .art:after{background:linear-gradient(180deg,transparent 46%,#0a142861 69%,var(--panel))}
+article[data-game=thronewars] .art h3{letter-spacing:.015em;text-shadow:0 3px 0 #081127,0 0 15px #091122}
 article[data-game=panic]{--tone:#ff7997}
 article[data-game=triggerfriends]{--tone:#ffc45a}
 article[data-game=toyboxtnt]{--tone:#ffcc74}
@@ -110,13 +113,6 @@ article:has(.enter:not(:disabled):hover) canvas{transform:scale(1.05)}
 .end:hover{background:#802d3c}
 .watch{height:47px;padding:0 12px;color:var(--tone);font-weight:700;font-size:15px;gap:6px}
 .watch:hover{border-color:var(--tone)}
-#invites{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:18px 10px;gap:9px;background:linear-gradient(150deg,#1d2138,#14172b)}
-#invites h2{font-size:26px}
-#invites p{font-size:15px;margin:0 0 4px;color:#bcc2dc}
-.qrBox{border-radius:12px;overflow:hidden;width:clamp(150px,12vw,172px);aspect-ratio:1;background:#fff;color:#13162a}
-.qrBox:hover{box-shadow:0 0 0 3px #78ffd1}
-#miniQr{width:100%}
-#noLan{padding:12px}
 .address{font-size:15px;font-weight:600;gap:8px;max-width:100%}
 .address svg{color:var(--accent);width:16px}
 .address b{overflow-wrap:anywhere}
@@ -132,6 +128,9 @@ dialog p strong{color:white}
 dialog .x{height:34px;width:34px;position:absolute;top:13px;right:13px;font-size:28px;border-radius:10px;color:#bdc4de}
 dialog .x:hover{color:white;background:#2c3457}
 .primary{width:100%}
+#nameForm .guestLook{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.guestLook span{display:inline-flex;align-items:center;gap:6px}
+#nameForm #guestColor{width:42px;height:30px;padding:2px;cursor:pointer}
 #avatars{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
 #avatars button{aspect-ratio:1;border:2px solid transparent;background:#101528;border-radius:10px}
 #avatars button[aria-pressed=true]{border-color:var(--accent);background:#203d40}
@@ -143,7 +142,6 @@ input,select{background:#0b1021;border:1px solid #505779;width:100%;font-size:17
 .error{color:#ff9e95;font-size:15px}
 #invite{text-align:center;width:min(560px,94%)}
 #inviteTitle{padding:0 12px}
-#bigQr{border-radius:15px;width:min(100%,51vh);margin:0 auto 15px;display:block}
 #copyLink{width:100%;padding:12px}
 #network{margin-bottom:10px}
 #accept{background:#ff817e}
@@ -164,6 +162,12 @@ input,select{background:#0b1021;border:1px solid #505779;width:100%;font-size:17
 #roomLoad.slow .roomSignal i{animation:none}
 article[data-game]{scroll-margin-block:14px calc(14px + var(--bar,0px))}
 #toast,#offline{position:fixed;bottom:5%;left:50%;transform:translateX(-50%);background:#162e31;border:1px solid #6be4bf;max-width:90vw;padding:12px 20px;line-height:1.3;border-radius:12px;z-index:20;text-align:center;color:#e3fff5;box-shadow:0 8px 36px #060612;font-weight:600}
+#toast{pointer-events:none;user-select:none}
+body:has(#stage:not([hidden])) #toast.room-lead{
+  top:5px;bottom:auto;width:max-content;max-width:96vw;
+  padding:6px 10px;font-size:14px;line-height:20px;border-radius:8px;
+  box-shadow:0 2px 6px #06061266
+}
 #offline{top:12%;bottom:auto;background:#502a36;border-color:#ff8f7a}
 #stage{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;background:#090c19}
 nav{display:flex;align-items:center;justify-content:space-between;height:44px;background:#121629;border-bottom:1px solid #363953;font-size:15px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
@@ -189,32 +193,8 @@ nav strong{margin-right:auto;margin-left:12px;font:700 19px var(--head);letter-s
   #back:has(~#audience:not([hidden])) svg,#audience.watching:has(~#scoreButton:not([hidden])) svg{display:none}
 }
 #game{flex:1;min-height:0}
-#readyStrip{display:flex;align-items:center;justify-content:center;gap:14px;min-height:49px;flex-shrink:0;padding:5px 16px;background:#191c33;border-bottom:1px solid #383e61;font-size:15px}
-#readyCount{padding:3px 9px;border-radius:6px;color:#ffda8a;background:#3a3040;white-space:nowrap;font-variant-numeric:tabular-nums}
-#readyStrip[data-all=true] #readyCount{color:var(--accent);background:#163738}
-#readyStatus{min-width:0;max-width:48vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub)}
-#readyNames{color:var(--ink);padding-left:4px}
-#readyToggle{padding:7px 18px;min-width:118px;min-height:36px;border-radius:8px;color:#072e2c;background:var(--accent);white-space:nowrap}
-#readyToggle[aria-pressed=true]{color:var(--accent);background:#163738;box-shadow:inset 0 0 0 1px #54ba9a}
-#readyAll{white-space:nowrap;min-height:36px;padding:7px 15px;border-radius:8px;
- color:#e4eaff;background:#253050;border:1px solid #536287}
-#readyAll:enabled:hover{color:var(--accent);background:#19393c}
-#readyAll:disabled{opacity:.56;cursor:default}
 @media(max-width:780px){
  #gameKeys span{display:none}
-}
-@media(max-width:600px),(max-height:500px){
- #readyStrip{min-height:40px;padding:3px 8px;gap:7px;font-size:13px}
- #readyToggle{min-width:82px;padding:5px 10px;min-height:34px}
- #readyStatus{flex:1;white-space:normal;line-height:1.15;max-height:2.4em}
- #readyCount{padding:3px 5px}
- #readyAll{font-size:13px;min-height:34px;padding:5px 9px}
-}
-@media(max-width:510px){
- #readyStrip:has(#readyAll:not([hidden])) #readyNames{display:none}
- #readyStrip:has(#readyAll:not([hidden])){flex-wrap:wrap;column-gap:7px;row-gap:3px;padding:5px 8px}
- #readyStrip:has(#readyAll:not([hidden])) #readyStatus{flex:1 0 65%;max-width:none;white-space:nowrap}
- #readyStrip:has(#readyAll:not([hidden])) button{flex:1;min-height:38px}
 }
 #mouseOptions{position:absolute;top:15px;right:60px;border-radius:8px;padding:7px 14px;font-size:15px;background:#282f4e;color:var(--accent);border:1px solid #4d587d}
 #mouseOptions:hover{border-color:var(--accent)}
@@ -273,8 +253,7 @@ body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 #wifiCards h3{display:flex;align-items:center;justify-content:center;gap:10px;font-size:26px}
 #wifiCards h3 span{display:grid;place-items:center;width:27px;height:27px;background:var(--step);color:#101428;font:800 17px/1 Barlow,sans-serif;border-radius:8px}
 #wifiCards h3 b{font-weight:inherit}
-#wifiCards img{display:block;width:min(100%,36vh);aspect-ratio:1;background:white;margin:14px auto;border-radius:12px}
-#wifiCards strong{display:block;font-size:16px;overflow-wrap:anywhere;color:var(--step)}
+#wifiCards strong{margin-top:14px;user-select:text;display:block;font-size:16px;overflow-wrap:anywhere;color:var(--step)}
 #wifiCards summary{cursor:pointer;font-size:14px;margin:6px auto 0;color:#ced5eb;width:fit-content}
 #wifiPassword{display:block;margin-top:8px;font-size:15px;user-select:all}
 #wifiPrivacy{display:flex;gap:10px;font-size:14px;margin:16px 0}
@@ -289,23 +268,19 @@ body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 }
 @media(min-width:901px) and (max-height:800px){
 .top{height:65px}.title{margin:13px 0}.title h1{font-size:41px}#people{min-height:155px;padding-top:34px;gap:5px}.person .avatar{width:59px}.person b{font-size:13px}.section{margin:15px 0 13px}.section h2{font-size:28px}
-#invites{gap:6px;padding:13px 7px}.qrBox{width:151px}.art{max-height:192px}.bottom{padding:5px 15px 14px}.facts{margin-bottom:13px}footer{margin:13px 0}
+.art{max-height:192px}.bottom{padding:5px 15px 14px}.facts{margin-bottom:13px}footer{margin:13px 0}
 }
 @container party (min-width:1041px) and (max-width:1220px){
 .games{gap:12px}
 .facts{font-size:15px}
 .bottom{padding-inline:13px}
 .enter,.enter:disabled{font-size:15px}
-#invites h2{font-size:23px}
-#invites p{font-size:14px}
 }
 @container party (width < 1041px){
 #brand{display:grid;grid-template-columns:auto auto;row-gap:0}
 #brand img{grid-row:1/3}
 #lobbyVersion{grid-column:2;margin-left:2px;font-size:12px;line-height:1.1}
 .games{gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
-#invites{display:grid;grid-template-columns:minmax(0,1fr) 132px;grid-template-rows:auto auto auto auto;text-align:left;justify-items:start;padding:17px 19px;align-content:center}
-.qrBox{grid-column:2;grid-row:1/5;width:132px}
 #miniInvite{display:flex}
 .title h1{font-size:38px}
 .top{gap:14px;height:68px}
@@ -362,10 +337,7 @@ article.card{flex-direction:row;border-radius:14px;min-height:130px}
 .enter,.enter:disabled{font-size:14px;min-height:42px;gap:4px}
 .enter svg{width:15px}
 .end{padding:7px;height:42px}
-#invites{padding:14px 12px;grid-template-columns:minmax(0,1fr) 100px;gap:4px;border-radius:14px}
-#invites h2{font-size:21px}
-#invites p,#tip,footer .subtle{font-size:13px}
-.qrBox{width:100px}
+#tip,footer .subtle{font-size:13px}
 .address,.subtle{font-size:13px;gap:3px}
 #wifiActions{gap:7px}
 #wifiActions .soft{font-size:14px;padding:9px 5px;gap:5px}
@@ -380,7 +352,6 @@ footer{flex-wrap:wrap}
 dialog{padding:23px}
 #wifiDialog{padding:18px}
 #wifiCards{grid-template-columns:1fr;gap:12px}
-#wifiCards img{width:min(100%,240px);margin:10px auto}
 #wifiCards section{padding:12px}
 #wifiCards h3{font-size:23px}
 #wifiFooter{flex-direction:column-reverse;gap:10px}
@@ -389,10 +360,8 @@ dialog{padding:23px}
 @media(max-height:500px){
 nav{height:36px;font-size:14px}
 dialog{padding:19px}
-#invite[open]{display:grid;grid-template-columns:minmax(0,1fr) 45%;width:min(94%,690px);gap:10px;align-items:center}
 #invite h2{font-size:24px}
 #invite p{font-size:14px;margin:0}
-#bigQr{width:min(100%,70vh);grid-row:1/5;grid-column:2;margin:0 auto}
 #copyLink{font-size:14px}
 #who[open]{width:min(680px,95vw)}
 #nameForm{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;align-items:center}
@@ -407,7 +376,6 @@ dialog{padding:19px}
 #wifiTitle{font-size:30px}
 #wifiStatus,#wifiPrivacy{margin:8px 0}
 #wifiCards section{padding:11px}
-#wifiCards img{margin:9px auto;width:min(100%,max(185px,36vh))}
 #wifiFooter{padding-top:10px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -423,8 +391,14 @@ article.card[data-room=done]{--room:#abbad7}
 #home #gameCards article.card[data-room]{
   border-color:var(--room);
   background:linear-gradient(180deg,var(--panel) 46%,color-mix(in srgb,var(--room) 12%,var(--panel)));
-  box-shadow:0 0 0 1px var(--room),0 0 19px color-mix(in srgb,var(--room) 24%,transparent)
+  box-shadow:0 0 19px color-mix(in srgb,var(--room) 24%,transparent)
 }
+#gameCards .card[data-room]::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 0 0 1px var(--room)
+}
+/* Reserve the same row for the player range and occupied seats. */
+.card .facts>span:last-child{min-height:28px}
 .roomBadge{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:7px;
   background:#080e1cf5;color:var(--room);padding:5px 10px;border-radius:8px;
   font:800 13px Barlow;letter-spacing:.07em;text-transform:uppercase;pointer-events:none}
@@ -439,7 +413,7 @@ article.card[data-room=done]{--room:#abbad7}
 #home #gameCards .card button.end{position:absolute;right:8px;top:8px;background:#0b1225e8;height:35px;width:35px;padding:4px;z-index:1}
 #home #gameCards .card button.end:hover{background:#802d3c}
 .card .actions:has(.watch:not([hidden])){display:grid;grid-template-columns:minmax(0,11fr) minmax(0,9fr);gap:7px}
-.lc-ui .card .actions:has(.watch:not([hidden])) button{padding:0 3px;min-width:0;gap:5px;min-height:46px;height:46px;white-space:nowrap}
+.lc-ui .card .actions:has(.watch:not([hidden])) button{padding:0 3px;min-width:0;gap:5px;min-height:47px;height:47px;white-space:nowrap}
 .card .actions .watch svg{width:18px}
 .bottom{min-width:0;container-type:inline-size}
 @container(max-width:265px){
@@ -453,19 +427,28 @@ article.card[data-room=done]{--room:#abbad7}
   .card .actions button.watch svg{width:21px}
 }
 @container(max-width:205px){
+  .card .facts>span:first-child{min-height:2lh}
   .card .facts{flex-direction:column;align-items:flex-start;gap:3px}
   .lc-ui .card .actions:has(.watch:not([hidden])) button.enter{font-size:14px}
   .card .actions:has(.watch:not([hidden])) .enter svg{display:none}
+  .card .facts>span:last-child{min-height:23px}
   .roomFaces :is(.avatar,small){width:23px;height:23px;line-height:19px}
 }
 @container(max-width:139px){
   .card .actions:has(.watch:not([hidden])){grid-template-columns:1fr 36px;gap:4px}
   #home .card .actions:has(.watch:not([hidden])) button.enter{font-size:12px}
+  .card .facts>span:last-child{min-height:20px}
   .roomFaces :is(.avatar,small){width:20px;height:20px;line-height:16px}
 }
 
 @container party (max-width:660px){
   #home #gameCards .card button.end{top:auto;bottom:5px;left:5px;right:auto;width:31px;height:31px}
-  .card:has(.end:not([hidden])) .art h3{bottom:38px}
+  #golfArt{height:min(100%,65cqw);mask-image:linear-gradient(black 70%,transparent)}
+  #gameCards .card .actions button.enter{min-height:47px}
+  .card .facts>span:first-child{min-height:2lh}
+  .card .art h3{bottom:38px}
   .roomBadge{font-size:11px;top:7px;left:7px;padding:4px 7px}
 }
+
+#gameProfile span.lc-tint{color:var(--lc-player-color)!important}
+#gameProfile span.lc-dark-color{background:#f1f5ff;border-radius:4px;padding-inline:4px}

@@ -9,7 +9,7 @@ import {resetGear,take,attract,ailments,kick,rollBombs,use,bombSpec} from './ite
 export function match(roster,seed,switches=true,mode='classic'){
   let bits=seed>>>0
   const random=()=>((bits=(Math.imul(bits,1664525)+1013904223)>>>0)/4294967296)
-  const players=roster.map((p,slot)=>({...p,slot,wins:0,sum:0,rounds:[],chain:0,redirect:0,close:0,kills:0,self:0,laid:0,treats:0}))
+  const players=roster.map((p,slot)=>({...p,slot,wins:0,sum:0,rounds:[],chain:0,redirect:0,close:0,kills:0,self:0,laid:0,vicePoints:0}))
   const s={players,seed,random,switches:switches&&mode!=='hot',mode,revenge:mode==='revenge'&&players.length>=3,round:0,phase:'play'}
   if(mode==='team')for(const p of players)p.team=p.slot%2
   begin(s)

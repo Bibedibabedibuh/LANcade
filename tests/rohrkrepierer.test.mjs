@@ -41,6 +41,22 @@ for(let n=2;n<=12;n++)test(n+' Plätze · komplette Runde mit Bots',()=>{
     assert.ok(a.every((v,k)=>k===0||v>a[k-1]))
   })
 })
+test('Vor dem Start bleibt der Zielwinkel erhalten, Bewegung und Schuss warten auf Tick 0',()=>{
+  const g=match(seats(2)),p=g.players[0],{x,y}=p
+  const m={tick:g.tick,seq:1,weapon:0,angle:137,dir:1,power:68,action:'down'}
+  input(g,p,m)
+  assert.equal(p.angle,137)
+  assert.equal(p.since,null)
+  while(g.tick< -1)tick(g)
+  input(g,p,{...m,tick:-1,seq:2,angle:33,action:'up'})
+  assert.deepEqual([p.x,p.y,p.angle,p.shots],[x,y,33,0])
+  tick(g)
+  assert.equal(p.angle,33)
+  input(g,p,{...m,tick:0,seq:3})
+  tick(g)
+  assert.equal(p.angle,35.5)
+  assert.equal(p.since,0)
+})
 test('Eingaben aller Menschen, Stale Messages und Tickgrenzen',()=>{
   const g=start(12)
   for(const p of g.players){
@@ -479,7 +495,7 @@ test('Wind bleibt die ganze Runde konstant, Schild ist unabhängig vom Nachladen
   }
 })
 
-test('Gemeinsame Nachladezeit für alle Waffen, freies Vorbereiten ohne automatischen Schuss',()=>{
+test('Alle Waffen sperren das Aufladen bis zum Nachladeende, auch nach einem Wechsel',()=>{
   for(const w of [0,1,2,3,TELEPORT,...drops]){
     const g=start(2),p=g.players[0],x=p.x
     g.dropAt=Infinity
@@ -487,15 +503,26 @@ test('Gemeinsame Nachladezeit für alle Waffen, freies Vorbereiten ohne automati
     if(w>=4)p.special=w
     act(g,p,'down');act(g,p,'up')
     assert.equal(p.lock,g.tick+192)
-    const send=(action,adjust=false)=>input(g,p,{seq:p.seq+1,tick:g.tick,weapon:1,angle:73,dir:1,power:74,action,adjust})
+    const send=(action,adjust=false,tick=g.tick)=>input(g,p,{seq:p.seq+1,tick,weapon:1,angle:73,dir:1,power:74,action,adjust})
+    act(g,p,'down')
+    assert.equal(p.since,null)
     send('down')
+    assert.equal(p.since,null)
     for(let i=0;i<48;i++){if(i%10===0)send();tick(g)}
     send('up')
-    assert.equal(p.power,50);assert.equal(p.angle,73);assert.ok(p.x>x)
-    send('down',true);send('up')
-    advance(g,RELOAD-48)
+    assert.equal(p.power,68);assert.equal(p.angle,73);assert.ok(p.x>x)
+    send(undefined,true)
+    advance(g,RELOAD-49)
+    send('down')
+    assert.equal(p.since,null)
+    tick(g)
+    send('up')
+    send('down',false,g.tick-1)
+    assert.equal(p.since,null)
     assert.equal(p.shots,1);assert.equal(p.power,74)
-    send('down');send('up')
+    send('down')
+    assert.equal(p.since,p.lock)
+    send('up')
     assert.equal(p.shots,2);assert.equal(g.shots.at(-1).power,74)
   }
 })

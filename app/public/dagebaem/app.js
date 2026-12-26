@@ -1,7 +1,7 @@
 import {botControls} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 const podium=gameReport('Dagestan Octagon – Jeder gegen jeden','result')
-import { playSpecialSound } from "./effects-audio.js";
+import { arenaAudio } from "./arena-audio.js";
 import { combatActions, currentPad, menuDirection } from "./gamepad.js";
 import {
   FIGHTERS,
@@ -14,6 +14,7 @@ import {
 import { renderArena, portraitSVG } from "./renderer.js";
 const $ = (id) => document.getElementById(id);
 const party = window.parent.PARTY;
+const audio = arenaAudio();
 if (!party) location.replace("/");
 let watching = false;
 let selected = "mcgregor",
@@ -28,18 +29,11 @@ let selected = "mcgregor",
   online = false;
 let lastTime = 0,
   lastSend = 0,
-  audioCtx,
-  sound = false,
   toastTimer,
-  lastPhase = "",
-  seenEffects = new Set();
-const keys = new Map(),
-  touchActions = new Set(),
-  directions = new Map();
+  lastPhase = "";
+const keys = new Map();
 const canvas = $("gameCanvas"),
   ctx = canvas.getContext("2d");
-const coarse =
-  matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints > 0;
 const fighterOrder = [
   "mcgregor",
   "khabib",
@@ -77,14 +71,6 @@ const mottos = {
 let previewDemoUntil = 0,
   previewDemoDuration = 1,
   demoEffectId = 0;
-function specialSound(id) {
-  if (!sound) return;
-  try {
-    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
-    audioCtx.resume();
-    playSpecialSound(audioCtx, id, 0.16);
-  } catch {}
-}
 
 $("playerName").value = party?.name || "";
 function name() {
@@ -96,37 +82,6 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("toast").hidden = true), 4200);
 }
-function tone(freq = 180, duration = 0.08, type = "square", volume = 0.035) {
-  if (!sound) return;
-  try {
-    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
-    audioCtx.resume();
-    const osc = audioCtx.createOscillator(),
-      gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(
-      Math.max(35, freq * 0.35),
-      audioCtx.currentTime + duration,
-    );
-    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(
-      0.001,
-      audioCtx.currentTime + duration,
-    );
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + duration);
-  } catch {}
-}
-$("soundBtn").onclick = () => {
-  sound = !sound;
-  $("soundBtn").querySelector("span").hidden = sound;
-  $("soundBtn").title = sound ? "Sound ausschalten" : "Sound einschalten";
-  $("soundBtn").setAttribute("aria-label", $("soundBtn").title);
-  tone(440, 0.15, "triangle");
-};
 $("fullscreenBtn").onclick = async () => {
   if (party?.toggleFullscreen) return party.toggleFullscreen();
   try {
@@ -199,7 +154,7 @@ for (const fighter of fighterRoster) {
   button.innerHTML = `<div class="fighter-art">${portraitSVG(fighter.id)}</div><div class="fighter-label"><strong>${fighterLabel(fighter)}</strong><span>${fighter.title}</span></div>`;
   button.onclick = () => {
     selectFighter(fighter.id);
-    tone(300, 0.06, "triangle");
+    audio.cue("select");
   };
   $("fighterGrid").append(button);
 }
@@ -478,7 +433,6 @@ function input(pad) {
   if (document.querySelector("dialog[open]")) return {};
   // Keep both physical keys until released, even when they share an action.
   const held = new Set(keys.values());
-  for (const action of touchActions) held.add(action);
   for (const action of padTaps) held.add(action);
   padTaps.clear();
   if (pad) {
@@ -486,10 +440,6 @@ function input(pad) {
   }
   let x = Number(held.has("right")) - Number(held.has("left")),
     y = Number(held.has("down")) - Number(held.has("up"));
-  for (const d of directions.values()) {
-    x += d[0];
-    y += d[1];
-  }
   if (pad) {
     x += pad.x;
     y += pad.y;
@@ -565,11 +515,6 @@ window.addEventListener("keyup", (e) => keys.delete(e.code));
 function clearInput() {
   padTaps.clear();
   keys.clear();
-  touchActions.clear();
-  directions.clear();
-  document
-    .querySelectorAll(".pressed")
-    .forEach((b) => b.classList.remove("pressed"));
   if (online && room && !watching)
     send({
       type: "input",
@@ -589,38 +534,18 @@ window.addEventListener("blur", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) clearInput();
 });
-document.querySelectorAll("[data-action],[data-dir]").forEach((button) => {
-  button.addEventListener("pointerdown", (e) => {
-    showPadHints(false);
-    e.preventDefault();
-    button.setPointerCapture(e.pointerId);
-    button.classList.add("pressed");
-    if (button.dataset.action) touchActions.add(button.dataset.action);
-    else directions.set(e.pointerId, button.dataset.dir.split(",").map(Number));
-  });
-  const up = (e) => {
-    button.classList.remove("pressed");
-    if (button.dataset.action) touchActions.delete(button.dataset.action);
-    directions.delete(e.pointerId);
-  };
-  button.addEventListener("pointerup", up);
-  button.addEventListener("pointercancel", up);
-  button.addEventListener("lostpointercapture", up);
-  button.addEventListener("contextmenu", (e) => e.preventDefault());
-});
 function begin(state) {
   $("previewSpecial").disabled = true;
   match = state;
   online = true;
   lastPhase = "";
-  seenEffects.clear();
+  audio.reset();
   clearInput();
   document.body.classList.add("in-match");
   document.body.classList.remove("round-over");
   podium.stop();
   $("matchHud").hidden = false;
   $("playerHud").hidden = watching;
-  $("touchControls").hidden = !coarse || watching;
   $("modeTag").textContent =
     state.mode === "teams" ? `${state.teamSize}ER TEAMS` : "ALLE GEGEN ALLE";
   updateTeamLegend(state);
@@ -636,10 +561,10 @@ function begin(state) {
       : "smooth",
     block: "start",
   });
-  tone(340, 0.2, "sawtooth");
 }
 $("playBtn").onclick = () => send({ type: "start" });
 function resetView() {
+  audio.reset();
   match = null;
   online = false;
   lastPhase = "";
@@ -649,7 +574,6 @@ function resetView() {
   $("playerHud").hidden = true;
   $("countdown").hidden = true;
   podium.stop();
-  $("touchControls").hidden = true;
   $("modeTag").textContent = watching ? "ZUSCHAUER" : "LAN LOBBY";
 
   document
@@ -746,26 +670,10 @@ function updateHud() {
       .forEach((b) => (b.disabled = !!room && room.hostId !== localId));
     refreshModeControls();
     exitFullscreen();
-    $("touchControls").hidden = true;
     $("playerHud").hidden = true;
-    tone(600, 0.5, "triangle");
     clearInput();
   }
   lastPhase = match.phase;
-  for (const effect of match.effects) {
-    if (!seenEffects.has(effect.id)) {
-      seenEffects.add(effect.id);
-      if (effect.type === "special")
-        specialSound(effect.specialId || effect.fighterId);
-      if (["hit", "ko"].includes(effect.type))
-        tone(
-          effect.type === "special" ? 110 : effect.type === "ko" ? 60 : 200,
-          effect.type === "ko" ? 0.2 : 0.07,
-          "sawtooth",
-          0.025,
-        );
-    }
-  }
 }
 function send(data) {
   if (data.type === "input" && socket?.bufferedAmount > 4096) return;
@@ -807,6 +715,7 @@ function connect() {
     } else if (msg.type === "state") {
       if (!match || !online || (match.phase === "finished" && msg.state.phase !== "finished")) begin(msg.state);
       else match = msg.state;
+      audio.update(match);
       if(match.phase==="finished")showResult();
     } else if (msg.type === "error") {
       toast(msg.message);
@@ -815,6 +724,7 @@ function connect() {
   ws.onclose = ({ code }) => {
     clearTimeout(timeout);
     if (socket !== ws || stopping) return;
+    audio.reset();
     clearInput();
     online = false;
     $("playBtn").disabled = true;
@@ -885,7 +795,7 @@ function refreshRoom() {
         : match && match.phase !== "finished" ? "KAMPF LÄUFT" : "Runde starten";
     $("startNote").textContent =
       room.hostId === localId
-        ? "DU STARTEST DEN KAMPF FÜR ALLE"
+        ? ""
         : watching ? "DU RÜCKST BEIM NÄCHSTEN FREIEN PLATZ NACH" : "DEIN HOST STARTET DEN KAMPF";
     setSize(room.size, false);
     document.querySelectorAll(".fighter-card").forEach(b => b.disabled = watching || (!!match && match.phase !== "finished"));
@@ -924,7 +834,7 @@ $("previewSpecial").onclick = () => {
       life: previewDemoDuration,
     },
   ];
-  specialSound(selected);
+  audio.cue("special", selected);
 };
 function frame(timestamp) {
   const seconds = timestamp / 1000;

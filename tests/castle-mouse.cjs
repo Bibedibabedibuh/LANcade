@@ -46,7 +46,7 @@ async function test(){
  await done()
  assert.equal(await isBound(),false)
  await a.locator('select').filter({hasText:'Gemeinsame Burg'}).selectOption({label:'Gemeinsame Burg'})
- assert.deepEqual(await a.locator('[data-key=layout] option').allTextContents(),['Felsenpass','Zwillingsklamm','Natternhain'])
+ assert.deepEqual(await a.locator('[data-key=layout] option').allTextContents(),['Felsenpass','Zwillingsklamm','Natternhain','Drachenauge','Frostgeflecht','Schilftor','Freimark'])
  await readyAll(browser)
  await a.locator('#start').click()
  await world.waitFor()

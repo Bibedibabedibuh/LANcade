@@ -1,10 +1,10 @@
 'use strict'
 const titles={kickring:'Kickring',dagebaem:'Dagestan Octagon – Jeder gegen jeden',jetoni:'Jetoni Wars',galopp:'Galopp Blitz',aimgott:'Aim Gott',galaxy:'Galaxy Brawl',panic:'Panel panic',brickstorm:'BRICKSTORM'}
 const genres={kickring:'Arena-Fußball',dagebaem:'Jeder gegen jeden',jetoni:'Münzschieber',galopp:'Rhythmusrennen',aimgott:'Reflex-Shooter',galaxy:'Arcade-Shooter',panic:'Puzzle-Battle',brickstorm:'Block-Battle'}
-titles.jumpprix='Jump Prix'
+titles.jumpprix='Jump Mania'
 titles.kart95='Super Kart ’95'
 genres.kart95='Kartrennen'
-genres.jumpprix='Plattformrennen'
+genres.jumpprix='Jump & Run'
 titles.rohrkrepierer='Tank Tantrum'
 genres.rohrkrepierer='Echtzeit-Artillerie'
 titles.rtminigolf='Minigolf Mayhem'
@@ -21,11 +21,11 @@ genres.jetpackjumble='Jetpack-Rennen'
 titles.hoehenrausch='POGO RUSH'
 genres.hoehenrausch='Sprungrennen'
 titles.triggerfriends='Trigger Tails'
-genres.triggerfriends='Deathmatch · Cartoon-Gewalt'
+genres.triggerfriends='Arena & Koop · Cartoon-Gewalt'
 titles.toyboxtnt='Toybox TNT'
 genres.toyboxtnt='Bomben & Cartoon-Blut'
-titles.thronewars='Throne Wars'
-genres.thronewars='Burgenstrategie · Prototyp'
+titles.thronewars='Castle Wars'
+genres.thronewars='Teamstrategie · Burgenkampf'
 genres.castle='Hero Defence · PC'
 const cards=[...document.querySelectorAll('[data-game]')]
 cards.sort((a,b)=>titles[a.dataset.game].localeCompare(titles[b.dataset.game],'de'))
@@ -44,16 +44,12 @@ function requested(){
   history.replaceState(null,'','/')
   return null
 }
-let pending=requested(), game='', me, state, socket, qrUrl, qrData, reconnect, wait=400, avatar, toastTimer, lastPong
+let pending=requested(), game='', me, state, socket, reconnect, wait=400, avatar, toastTimer, lastPong
 let up=false, lastPeople='', pageHidden=false
 let watching=false
 let wifiPhase='off', wifiOrigin=''
 const wifiRunning=()=>['starting','on','stopping'].includes(wifiPhase)
 const svg=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
-function qrImage(value){
-  const code=qrcode(0,'M');code.addData(value);code.make()
-  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(code.createSvgTag(12).replace('<svg ','<svg shape-rendering="crispEdges" '))
-}
 // Game frames use public lobby IDs, never Dashboard tokens or display names.
 // Keep portraits for disconnected participants until their match ends.
 const appearances=new Map()
@@ -82,9 +78,10 @@ function updatePictures(users){
   const changed=new Set()
   for(const p of users)for(const id of [p.id,p.portraitKey]){
     const prev=appearances.get(id)
-    if(!id||prev?.avatarUrl===p.avatarUrl&&prev?.profileColor===(p.profileColor||undefined))continue
+    const profileColor=p.profileColor||undefined
+    if(!id||prev?.avatarUrl===p.avatarUrl&&prev?.profileColor===profileColor)continue
     changed.add(id)
-    if(p.avatarUrl||p.profileColor)appearances.set(id,{avatarUrl:p.avatarUrl,profileColor:p.profileColor||undefined})
+    if(p.avatarUrl||profileColor)appearances.set(id,{avatarUrl:p.avatarUrl,profileColor})
     else appearances.delete(id)
   }
   if(!changed.size)return
@@ -97,32 +94,47 @@ const readyStrip=$('#readyStrip')
 const readyPart=id=>readyStrip.querySelector('#'+id)
 function parkReady(){
   readyStrip.hidden=true
+  $('#gameKeys').hidden=false
   $('#game').before(readyStrip)
 }
 const party=window.PARTY={
   placeReady(source,dock){
     if(source!==roomView?.frame.contentWindow)return
+    $('#gameKeys').hidden=!!dock?.classList.contains('room-dock')
     if(dock){
       if(readyStrip.parentElement!==dock)dock.insertBefore(readyStrip,dock.querySelector('.lc-start'))
     }else if(readyStrip.ownerDocument!==document)parkReady()
     renderReadiness()
   },
-  // The room and its lobby card share the same title, capacity and unlettered art.
+  // Use the card art unless the room needs a separate wallpaper composition.
   gameInfo(id){
     const card=cards.find(el=>el.dataset.game===id)
     if(!card)return
     const canvas=card.querySelector('.art canvas')
     return {title:titles[id],genre:genres[id],range:card.dataset.playerRange,
-      wallpaper:id==='thronewars'?'/thronewars/kronland/kronland.webp':'/'+canvas.id+'.webp'}
+      wallpaper:canvas.dataset.wallpaper??(id==='thronewars'?'/thronewars/duel.png':'/'+canvas.id+'.webp')}
   },
   // Match this document's party socket to its game frames, even after
   // reconnects. A second tab shares the cookie, but gets its own tag.
   tabProtocol:'lancade.'+crypto.getRandomValues(new Uint32Array(4)).join('.'),
   get watching(){return watching},
+  get roomSeats(){
+    const room=state?.active?.[game]
+    if(Number.isInteger(room?.count)&&Number.isInteger(room.max))return room.count+'/'+room.max
+  },
+  get roomLeaderId(){return state?.active?.[game]?.leaderId},
   get roomLeader(){return state?.users.find(p=>p.id===state.active[game]?.leaderId)?.name},
   get canCloseRoom(){return !!game&&!state?.series&&(party.host||me.host)},
   closeRoom(){if(party.canCloseRoom)confirmClose(game)},
   get ready(){return state?.active?.[game]?.ready??null},
+  roomVotes(){
+    const votes=new Map(party.ready?.players.map(({id,ready})=>[id,ready]))
+    // Some rooms identify their public roster portraits by key.
+    for(const {id,portraitKey} of state?.users??[]){
+      if(portraitKey&&votes.has(id))votes.set(portraitKey,votes.get(id))
+    }
+    return votes
+  },
   confirmReady(){
     const ready=party.ready, mine=ready?.players.find(p=>p.id===me.id)
     if(mine&&!mine.ready&&!watching&&!roomView?.displaced)send({type:'ready',game,key:ready.key,ready:true})
@@ -136,9 +148,10 @@ const party=window.PARTY={
   isPlayerName(name){return playerNames.has(name)},
   portrait,gameSocket,playerInk,
   playerColor(id){return appearances.get(id)?.profileColor},
-  openKeys(){
+  tintName(node,id){return tintPlayer(node,party.playerColor(id))},
+  openKeys(command){
     if(!me?.name||document.querySelector('dialog[open]'))return
-    party.keys.open(game||'lobby')
+    party.keys.open(game||'lobby',command)
   },
   get id(){return me?.id},
   get linked(){return !!me?.linked},
@@ -154,24 +167,17 @@ const party=window.PARTY={
     const origin=!me?.host?location.origin+'/':wifiRunning()?wifiOrigin:state?.chosen
     return origin?origin+(game?'?spiel='+game:''):''
   },
-  qr(){
-    if(!party.url)return ''
-    if(qrUrl!==party.url){
-      qrData=qrImage(party.url)
-      qrUrl=party.url
-    }
-    return qrData
-  },
   invite(network=false){
     const settings=network===true&&me?.host
     $('#invite').classList.toggle('networkView',settings)
     $('#inviteTitle').textContent=settings?'Netzwerk & Hosting':'Mitspieler einladen'
-    renderQr();show('invite')
+    renderInvites();show('invite')
   },
   back(){back()}
 }
 function show(id){const dialog=$('#'+id);if(!dialog.open)dialog.showModal()}
-function toast(text){
+function toast(text,roomLead=false){
+  $('#toast').classList.toggle('room-lead',roomLead===true)
   clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').hidden=false
   toastTimer=setTimeout(()=>$('#toast').hidden=true,3600)
 }
@@ -179,7 +185,7 @@ function send(data){
   if(socket?.readyState!==1){toast('Verbindung wird wiederhergestellt …');return}
   socket.send(JSON.stringify(data))
 }
-const inviteUI=window.createInvites({send,openGame,copy,titles,show,qrImage})
+const inviteUI=window.createInvites({send,openGame,copy,titles,show})
 const chat=window.createLobbyChat({send,connected:()=>socket?.readyState===1,player:id=>state?.users.find(p=>p.id===id)})
 
 const wifiErrors={
@@ -195,14 +201,13 @@ const wifiErrors={
   NO_IP:'Windows hat dem Party-WLAN keine eindeutige private Adresse zugewiesen.',
   ABORTED:'Windows hat das Party-WLAN unterbrochen. Prüfe den WLAN-Adapter.',
   IP_LOST:'Die Adresse des Party-WLANs ist nicht mehr verfügbar. Das WLAN wurde beendet.',
-  LISTENER:'Windows kann hier keine Handys annehmen. Prüfe den WLAN-Treiber.',
+  LISTENER:'Windows kann hier keine Geräte annehmen. Prüfe den WLAN-Treiber.',
   HELPER:'Der Windows-Helfer für das Party-WLAN konnte nicht gestartet werden.',
   DISABLED:'Starte LANcade auf einem Windows-PC mit WLAN, um diese Funktion zu nutzen.',
   FAILED:'Windows konnte das Party-WLAN nicht aufbauen. Prüfe, ob WLAN und Wi-Fi Direct verfügbar sind.'
 }
-function clearWifiCodes(){
+function clearWifiDetails(){
   $('#wifiCards').hidden=true
-  for(const id of ['#wifiNetworkQr','#wifiGameQr'])$(id).removeAttribute('src')
   for(const id of ['#wifiName','#wifiPassword','#wifiLink'])$(id).textContent=''
   $('#wifiCards details').open=false
 }
@@ -212,13 +217,13 @@ function updateWifi(message){
   wifiOrigin=phase==='on'?'http://'+ip+':'+location.port+'/':''
   const ready=phase==='on', stopping=phase==='stopping', failed=phase==='failed'
   dialog.dataset.phase=phase
-  $('#wifiStart span').textContent=ready?'WLAN-Codes anzeigen':phase==='starting'?'WLAN startet …':stopping?'WLAN endet …':'WLAN-Hotspot starten'
+  $('#wifiStart span').textContent=ready?'WLAN-Zugang anzeigen':phase==='starting'?'WLAN startet …':stopping?'WLAN endet …':'WLAN-Hotspot starten'
   $('#wifiReset').hidden=!wifiRunning()
   $('#wifiReset').disabled=$('#wifiStop').disabled=stopping
   $('#wifiRetry').hidden=!failed
   $('#wifiStop').hidden=$('#wifiFooter span').hidden=failed
   $('#wifiPrivacy').hidden=!ready
-  if(!ready||!dialog.open)clearWifiCodes()
+  if(!ready||!dialog.open)clearWifiDetails()
   if(phase==='off'){
     dialog.close()
     if(previous==='stopping')toast('Party-WLAN beendet. Die vorherige Netzwerkauswahl gilt wieder.')
@@ -227,12 +232,11 @@ function updateWifi(message){
     $('#wifiStatus').textContent=wifiErrors[error]||wifiErrors.FAILED
     if((previous!=='off'||error==='STOP_UNCONFIRMED')&&!dialog.open)show('wifiDialog')
   }else if(ready){
-    $('#wifiTitle').textContent='Handys verbinden'
-    $('#wifiStatus').textContent='Auch bei „Kein Internet“ im WLAN bleiben. Schon verbunden? Nur Code 2 scannen.'
+    $('#wifiTitle').textContent='Geräte verbinden'
+    $('#wifiStatus').textContent='Auch bei „Kein Internet“ im WLAN bleiben. Öffne anschließend die angezeigte Adresse im Browser.'
     // Keep the session key out of the URL cache and remove it when the dialog closes.
     if(dialog.open&&message.ssid&&message.password){
       if($('#wifiName').textContent!==message.ssid||$('#wifiPassword').textContent!==message.password){
-        $('#wifiNetworkQr').src=qrImage('WIFI:T:WPA;S:'+message.ssid+';P:'+message.password+';;')
         $('#wifiName').textContent=message.ssid
         $('#wifiPassword').textContent=message.password
       }
@@ -240,16 +244,16 @@ function updateWifi(message){
     }
   }else{
     $('#wifiTitle').textContent=stopping?'Party-WLAN wird beendet …':'Party-WLAN wird eingerichtet …'
-    $('#wifiStatus').textContent=stopping?'Windows trennt die Handys und entfernt den temporären Netzwerkfilter.':'Bestätige die Windows-Abfrage. LANcade richtet den temporären Netzwerkfilter für den Host-PC ein, bevor die Handys beitreten können.'
+    $('#wifiStatus').textContent=stopping?'Windows trennt die Geräte und entfernt den temporären Netzwerkfilter.':'Bestätige die Windows-Abfrage. LANcade richtet den temporären Netzwerkfilter für den Host-PC ein, bevor die Geräte beitreten können.'
     if(phase==='starting'&&message.stage==='filter'){
       $('#wifiTitle').textContent='Zugriff auf den PC absichern …'
       $('#wifiStatus').textContent='Die Windows-Freigabe ist da. LANcade richtet die Filter für das Party-WLAN ein und prüft sie.'
     }else if(phase==='starting'&&message.stage==='address'){
       $('#wifiTitle').textContent='WLAN-Adresse wird ermittelt …'
-      $('#wifiStatus').textContent='Die Filter sind aktiv. Sobald Windows dem Party-WLAN eine Adresse zuweist, erscheinen beide Codes.'
+      $('#wifiStatus').textContent='Die Filter sind aktiv. Sobald Windows dem Party-WLAN eine Adresse zuweist, erscheinen die Zugangsdaten.'
     }
   }
-  renderQr()
+  renderInvites()
 }
 function openWifi(){
   if(!me?.host||!up)return
@@ -264,18 +268,19 @@ function openWifi(){
   }
 }
 function forgetWifi(){
-  clearWifiCodes()
+  clearWifiDetails()
   $('#wifiDialog').close()
   $('#wifiActions').hidden=$('#inviteStartWifi').hidden=true
   wifiPhase='off';wifiOrigin=''
 }
-$('#wifiDialog').addEventListener('close',()=>{if(!$('#wifiDialog').open)clearWifiCodes()})
+$('#wifiDialog').addEventListener('close',()=>{if(!$('#wifiDialog').open)clearWifiDetails()})
 $('#wifiStart').onclick=$('#inviteStartWifi').onclick=$('#wifiRetry').onclick=openWifi
 $('#wifiReset').onclick=$('#wifiStop').onclick=()=>{
   $('#invite').close()
   if(me?.host&&wifiRunning())send({type:'wifi',action:'stop'})
 }
 function iconPicker(i){
+  if(!me.profileColor&&$('#guestColor').value===swatches[avatar]?.[1])$('#guestColor').value=swatches[i][1]
   avatar=i
   Array.from($('#avatars').children).forEach((el,k)=>el.setAttribute('aria-pressed',String(i===k)))
 }
@@ -293,17 +298,18 @@ function editName(){
   $('#cancelName').hidden=!me.name
   $('#hostSettings').hidden=!me.host
   $('#nameError').textContent=me.nameConflict?'Dein bisheriger Name ist inzwischen vergeben. Bitte wähle einen neuen.':''
+  $('#guestColor').value=me.profileColor||swatches[me.avatar][1]
   iconPicker(me.avatar);show('who')
   $(me.playOnly?'#nick':'#dashboardOpen').focus()
 }
 $('#nameForm').onsubmit=e=>{
   e.preventDefault()
   if(!up){$('#nameError').textContent='Warte auf den Party-Server …';return}
-  send({type:'name',name:$('#nick').value,avatar})
+  send({type:'name',name:$('#nick').value,avatar,color:$('#guestColor').value})
 }
 $('#who').oncancel=e=>{if(!me?.name)e.preventDefault()}
 $('#profile').onclick=$('#gameProfile').onclick=editName
-const dashboardUI=window.createDashboardUI({send,show,qrImage,toast,connected:()=>socket?.readyState===1})
+const dashboardUI=window.createDashboardUI({send,show,toast,connected:()=>socket?.readyState===1})
 $('#rosterButton').onclick=$('#gamePing').onclick=()=>show('rosterDialog')
 let pings={}
 function renderPings(values){
@@ -364,10 +370,10 @@ function renderServer(){
   $('#guestAddress').hidden=!url
   $('#guestAddress b').textContent=url?new URL(url).host:''
 }
-function renderQr(){
+function renderInvites(){
   renderServer()
   if(!me||!state)return
-  const url=party.url,qr=party.qr()
+  const url=party.url
   const internet=state.hostingMode==='internet'
   const active=me.host&&wifiRunning(), ready=wifiPhase==='on'
   const joined=ready&&me.host?state.wifiGuests||0:0
@@ -376,34 +382,18 @@ function renderQr(){
   $('#wifiActions').hidden=!me.host||!up
   $('#hotspotSettings').hidden=internet||!me.host||!up||!$('#invite').classList.contains('networkView')
   $('#inviteStartWifi').hidden=internet||!me.host||!up||(active&&!ready)
-  $('#inviteStartWifi span').textContent=ready?'WLAN-Codes anzeigen':'WLAN-Hotspot starten'
+  $('#inviteStartWifi span').textContent=ready?'WLAN-Zugang anzeigen':'WLAN-Hotspot starten'
   const remote=location.protocol==='https:'
   $('#status span').textContent=!up?'Verbinde …':internet?'Internet':remote?'HTTPS':active?'Party-WLAN':!url?'Kein LAN':'Verbunden'
   $('#status').classList.toggle('bad',!up||!url&&!remote)
-  for(const id of ['#miniQr','#bigQr']){
-    const node=$(id);node.hidden=!qr
-    if(qr&&node.getAttribute('src')!==qr)node.src=qr
-    if(!qr)node.removeAttribute('src')
-  }
   if(ready&&!$('#wifiCards').hidden&&$('#wifiLink').textContent!==url){
     $('#wifiTarget').textContent=game?titles[game]+' öffnen':'Lobby öffnen'
-    $('#wifiGameQr').src=qr
     $('#wifiLink').textContent=url
   }
-  $('#noLan').hidden=!!qr
-  $('#noLan').textContent=remote?'QR-Code nur vor Ort':active?'Bitte warten …':'Kein privates LAN gefunden'
-  $('#invites p').textContent=active?ready?'Im Party-WLAN scannen.':'Party-WLAN wird umgestellt …':!qr?'WLAN-Hotspot starten oder LAN verbinden.':me.host?'Eigenes LAN · ohne Party-Schutz':'Im selben WLAN den Code scannen.'
-  $('#smallCopy').hidden=!url
-  $('#smallCopy b').textContent=url?.replace('http://','').replace(/\/$/,'')||''
-  $('#inviteText').textContent=qr?'Mit dem Smartphone im selben LAN oder WLAN scannen.':remote?'Der interne QR-Code ist nur vor Ort verfügbar.':'Verbinde den Host-PC mit einem LAN oder starte das Party-WLAN.'
-  if(remote)$('#invites p').textContent='Nutze für weitere Geräte den HTTPS-Link unter „Einladen“.'
-  $('#bigQr').alt=internet?'HTTPS-QR-Code für den Beitritt':'Interner QR-Code für den Beitritt'
-  if(internet)$('#invites p').textContent=$('#inviteText').textContent='Der QR-Code öffnet den öffentlichen HTTPS-Link.'
-  if(me.host&&ready)$('#inviteText').textContent='Im Party-WLAN „LANCADE join“ scannen.'
   inviteUI.render({game,state,me,url,wifiOrigin})
   const select=$('#network')
   const origins=me.host&&!active&&!internet?state.origins||[]:[]
-  select.hidden=$('#networks').hidden=origins.length<2
+  select.hidden=origins.length<2
   if(select.dataset.list!==JSON.stringify(origins)){
     select.replaceChildren()
     for(const o of origins)select.add(new Option(o.name+' · '+new URL(o.url).hostname,o.url))
@@ -459,7 +449,7 @@ function render(){
     sub.textContent=room?running?'Runde läuft':room.phase==='finished'?'Runde beendet':full?'Voll':room.training?'Training · offen':'Offen':genres[id]
     card.querySelector('.facts b').textContent=room?room.count+' / '+room.max:card.dataset.playerRange
     card.querySelector('.end').hidden=!room||!(me.host||room.leaderId===me.id)
-    const viewOnly=room?.watchOnly&&!own
+    const viewOnly=room?.quitIds?.includes(me.id)||room?.watchOnly&&!own
     btn.toggleAttribute('data-watch',!!viewOnly)
     watch.hidden=!room||!!own||viewOnly
     watch.disabled=btn.disabled=!up||!!opening||!me.name
@@ -467,7 +457,7 @@ function render(){
     btn.innerHTML=(btn.disabled?'':svg(viewOnly?'eye':'play'))+'<span>'+label+'</span>'
     btn.setAttribute('aria-label',titles[id]+' · '+label)
   }
-  renderPeople();renderQr()
+  renderPeople();renderInvites()
   if(game)renderAudience()
   if(!me.name){if(!$('#who').open)editName();return}
   if(game&&(!state.active[game]||plan.stale(state.series))){
@@ -504,7 +494,7 @@ function updateTitle(){
 }
 const loadDialog=$('#roomLoad')
 let opening,roomView,loadTimer,showTimer,requestNumber=0
-function ownsSeat(room){return room.leaderId===me.id||hasSeat(room)}
+function ownsSeat(room){return !room.quitIds?.includes(me.id)&&(room.leaderId===me.id||hasSeat(room))}
 function hasSeat(room){
   return room.playerIds?.includes(me.id)||room.portraitKeys?.includes(me.portraitKey)
 }
@@ -624,8 +614,8 @@ function renderAudience(){
   btn.setAttribute('aria-label',btn.title)
 }
 // These games include bots in their roster and need at least two occupied seats.
-const needsOpponent=new Set(['brickstorm','cableclash','hoehenrausch','jetpackjumble','jumpprix','rohrkrepierer','toyboxtnt','triggerfriends'])
-const missingOpponent=room=>room.needsBot||room.count<2&&needsOpponent.has(game)
+const needsOpponent=new Set(['brickstorm','hoehenrausch','jetpackjumble','rohrkrepierer','toyboxtnt','triggerfriends'])
+const missingOpponent=room=>room.needsBot||!room.soloStart&&room.count<2&&needsOpponent.has(game)
 let invitedRoom=''
 $('#gameOffer').addEventListener('close',()=>{invitedRoom='';if(state&&me)render()})
 function styleRoom(card,room){
@@ -665,11 +655,10 @@ function renderReadiness(){
   $('#playing').title=name?'Raumleitung · '+name:''
   const ready=party.ready, strip=readyStrip, button=readyPart('readyToggle')
   const mine=ready?.players.find(p=>p.id===me.id)
-  // A few games offer a direct rematch from the results, outside the menu.
-  const rematch=state.active[game]?.phase==='finished'
-  strip.hidden=!mine||watching||!!roomView?.displaced||(!rematch&&strip.ownerDocument===document)
+  // Keep the parked strip hidden between the game and result frames.
+  strip.hidden=!mine||watching||!!roomView?.displaced||strip.ownerDocument===document
   const frame=roomView?.frame
-  const marker=JSON.stringify([ready,strip.hidden,party.host,leader,name])
+  const marker=JSON.stringify([ready,strip.hidden,party.host,leader,name,party.roomSeats,state.users.map(p=>p.profileColor)])
   if(roomView?.loaded&&roomView.lastReady!==marker){
     roomView.lastReady=marker
     frame.contentDocument.querySelectorAll('.lc-start').forEach(party.syncStart)
@@ -685,11 +674,26 @@ function renderReadiness(){
   label(readyPart('readyCount'),(ready.players.length-waiting.length)+' / '+ready.players.length)
   const room=state.active[game]
   const needsBot=party.host&&missingOpponent(room)
+  const notice=needsBot?'opponent':ready.all&&party.host?'start':waiting.length?'pending':'host'
+  if(strip.dataset.notice!==notice)strip.dataset.notice=notice
   label(readyPart('readyHint'),needsBot?'Lade jemanden ein oder füge einen Bot hinzu.':
     ready.all?party.host?'Alle bereit · Du kannst starten':'Alle bereit · Warte auf den Host':waiting.length?'Noch nicht bereit':'Warte auf den Host')
-  const names=needsBot?'':waiting.length?waiting.map(p=>p.name).join(' · '):name&&!party.host?'Raumleitung · '+name:''
-  label(readyPart('readyNames'),names)
-  readyPart('readyStatus').title=names
+  const names=readyPart('readyNames')
+  const listed=needsBot?[]:waiting.length?waiting:name&&!party.host?[{id:leader,name}]:[]
+  const key=JSON.stringify([!!waiting.length,listed.map(p=>[p.id,p.name,party.playerColor(p.id)])])
+  if(names.dataset.list!==key){
+    names.dataset.list=key
+    names.replaceChildren()
+    for(const [index,p] of listed.entries()){
+      if(index)names.append(' · ')
+      if(!waiting.length)names.append(window.lancadeText?.('Raumleitung')??'Raumleitung',' · ')
+      const nick=document.createElement('span')
+      nick.translate=false
+      nick.textContent=p.name
+      names.append(tintPlayer(nick,party.playerColor(p.id)))
+    }
+  }
+  readyPart('readyStatus').title=names.textContent
   button.setAttribute('aria-pressed',String(mine.ready))
   label(button,mine.ready?'✓ Bereit':'Bereit')
   button.title=mine.ready?'Bereit zurücknehmen':'Ich bin bereit'
@@ -709,7 +713,6 @@ readyPart('readyAll').onclick=()=>{
 $('#audience').onclick=()=>show('rosterDialog')
 function enter(id,watch=false){
   if(!Object.hasOwn(titles,id)||game)return
-  chat.close()
   brawler.stop()
   window.BrawlAudio.setLobby(false)
   clearTimeout(toastTimer);$('#toast').hidden=true
@@ -725,9 +728,10 @@ function enter(id,watch=false){
   $('#home').hidden=true;$('#stage').hidden=false
   $('#playing').textContent=titles[id];updateTitle()
   mountGame(id)
-  renderQr()
+  renderInvites()
 }
 function mountGame(id){
+  LANcadeRetro.mount(id)
   parkReady()
   const frame=document.createElement('iframe')
   const view=roomView={frame}
@@ -736,6 +740,8 @@ function mountGame(id){
   frame.src='/'+id+'/'
   frame.onload=()=>{
     if(view!==roomView||!frame.contentDocument)return
+    frame.contentWindow.addEventListener('keydown',leaveShortcut,true)
+    LANcadeRetro.attach(frame)
     chat.room(frame)
     party.mouse?.attach(frame)
     plan.frame(frame,id)
@@ -744,38 +750,54 @@ function mountGame(id){
   }
   $('#game').replaceChildren(frame)
 }
+const pendingLeaves=[]
 function exit(notify=true,rendering=false){
   if(!game)return
   parkReady()
   chat.channel(null)
   chat.room(null)
+  LANcadeRetro.mount(null)
   const id=game;game=''
   watching=false
   roomView=null
   stopLoading()
   plan.leave()
-  if(notify)send({type:'leave',game:id,round:state?.series?.round})
+  if(notify){
+    const message={type:'leave',game:id,round:state?.series?.round}
+    if(socket?.readyState===1)send(message)
+    else pendingLeaves.push(message)
+  }
   for(const el of document.querySelectorAll('dialog[open]'))el.close()
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
   $('#game').replaceChildren()
   $('#home').hidden=false;$('#stage').hidden=true;updateTitle()
   window.BrawlAudio.setLobby(true)
   history.replaceState(null,'','/')
-  if(rendering)renderQr()
+  if(rendering)renderInvites()
   else render()
   returnToCard(id)
 }
+function leaveShortcut(e){
+  if(!game||e.code!=='F8'||e.ctrlKey||e.altKey||e.metaKey||e.repeat||document.querySelector('dialog[open]'))return
+  e.preventDefault();e.stopImmediatePropagation()
+  back()
+}
+window.addEventListener('keydown',leaveShortcut,true)
 function back(){
   if(!game)return
   if(roomView?.displaced)return exit(false)
   const room=state?.active[game]
   if(room?.phase!=='running')return exit()
-  const keepsSeat=['jetoni','castle','thronewars','galaxy'].includes(game)||
-    (party.host&&state.series&&!['panic','brickstorm'].includes(game))
-  const info=watching||!hasSeat(room)?'Du beendest das Zuschauen. Die Runde läuft für die anderen weiter.':
-    keepsSeat?'Die Runde läuft weiter. Dein Platz bleibt erhalten und du kannst im selben Browser wieder einsteigen.':
-    'Du gibst deinen Platz für diese Runde auf. Du kannst erst in der nächsten Runde wieder mitspielen.'
-  confirmChoice(titles[game]+' verlassen?',info,'Zur Lobby',()=>exit())
+  const view=roomView
+  const doc=view?.frame.contentDocument
+  if(doc?.pointerLockElement)doc.exitPointerLock()
+  if(doc?.fullscreenElement)doc.exitFullscreen().catch(()=>{})
+  const info=watching?'Du beendest das Zuschauen. Die Runde läuft für die anderen weiter.':
+    'Du gibst deinen Platz für diese Runde auf. Die anderen spielen weiter. Wenn du als Letzter gehst, endet die Runde.'+
+    (state.series?' Du erhältst für diese Runde keine Session-Punkte.':'')
+  confirmChoice(titles[game]+' verlassen?',info,'Zur Lobby',()=>{
+    if(view===roomView&&!view?.displaced)exit()
+  })
 }
 window.onpopstate=()=>{
   if(opening)cancelOpening()
@@ -829,13 +851,12 @@ async function copy(value=party.url){
   }else toast('Link kopiert!')
 }
 $('#network').onchange=e=>send({type:'network',url:e.target.value})
-$('#smallCopy').onclick=()=>copy()
 $('#localGuest').onclick=()=>window.open(location.origin+'/#lancade-guest','_blank','noopener')
 $('#guestAddress').onclick=()=>{
   if(party.url)copy(new URL('/',party.url).href)
   $('iframe')?.focus()
 }
-$('#miniInvite').onclick=$('.qrBox').onclick=$('#networks').onclick=$('#share').onclick=party.invite
+$('#miniInvite').onclick=$('#share').onclick=party.invite
 $('#hostingNotice').onclick=()=>{
   if($('#accessCheck').hidden||state.proxy?.error||state.proxy?.warning)return $('#hosting').click()
   party.invite()
@@ -848,6 +869,7 @@ $('#hosting').onclick=()=>{
   $('#invite').scrollTop=0
   $('#modeOptions [aria-pressed=true]').focus({preventScroll:true})
 }
+$('#back').title='Zur Party-Lobby (F8)'
 $('#back').onclick=back
 $('#lobbyKeys').onclick=()=>party.keys.open('lobby')
 $('#gameKeys').onclick=()=>party.keys.open(game)
@@ -894,6 +916,7 @@ function connect(){
   const scheme=location.protocol==='https:'?'wss://':'ws://'
   const ws=socket=new WebSocket(scheme+location.host+'/socket/party',party.tabProtocol)
   ws.onopen=()=>{
+    for(const message of pendingLeaves.splice(0))send(message)
     lastPong=Date.now()
     if(location.protocol==='https:'&&/^#check=[a-f0-9-]{36}$/.test(location.hash)){
       send({type:'checkAccess',id:location.hash.slice(7)})
@@ -908,12 +931,13 @@ function connect(){
       brawler.frame(m)
     }else if(m.type==='me'){
       me=m
-      chat.identify(me)
+      LANcadeRetro.profile(party.preferenceProfile)
+      chat.identify(me,party.preferenceProfile)
       if(me.name)party.keys.profile(me.name,me.keyProfile)
       if(!me.host)forgetWifi()
       if(me.name&&$('#who').open)$('#who').close()
       // The first complete lobby state follows name confirmation. Wait for
-      // it before resolving a direct game invitation from a QR code.
+      // it before resolving a direct game invitation via link.
       if(up&&(!me.name||state.users.some(u=>u.id===me.id)))render()
     }else if(['chat','chatHistory','chatError'].includes(m.type)){
       chat.receive(m)
@@ -938,7 +962,7 @@ function connect(){
         updateTitle()
       }
       render()
-      if(game&&oldLeader&&state.active[game]?.leaderId!==oldLeader&&party.host)toast('Du leitest jetzt den Spielraum.')
+      if(game&&oldLeader&&state.active[game]?.leaderId!==oldLeader&&party.host)toast('Du leitest jetzt den Spielraum.',true)
       // Reissue a lost request once the new party socket has a fresh snapshot.
       if(opening&&opening.socket!==ws)requestEntry()
     }else if(m.type==='gameInvite'){

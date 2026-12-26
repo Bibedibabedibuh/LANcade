@@ -1,5 +1,5 @@
 import {tile,piece,magicCore} from './art.js'
-import {shapes,W,H,FLOOR,CORE,LOCK_MS,PICKUP_MS} from './pieces.js'
+import {shapes,W,H,FLOOR,CORE,LOCK_MS,PICKUP_MS,TRAIL_MS} from './pieces.js'
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
 
 // Pre-render the bevels once for all twelve boards.
@@ -34,6 +34,24 @@ export function draw(c,p,main=false,aim=-1){
       g.fillRect(0,i*s,c.width,1)
       if(i<W)g.fillRect(i*s,0,1,c.height)
     }
+  }
+  // Draw behind the new piece and the pile. The upper afterimages expire first.
+  if(motion&&a.drop&&p.trail){
+    const {type,rotation,x,y,end}=p.trail
+    const fade=1-a.drop/TRAIL_MS
+    const cells=shapes[type][rotation].cells
+    const span=end-y+shapes[type][rotation].h
+    g.save()
+    for(let row=y;row<end;row++){
+      for(const [dx,dy] of cells){
+        const depth=(row+dy-y+1)/span
+        const alpha=Math.min(1,Math.max(0,(depth-fade)*5))
+        if(!alpha)continue
+        g.globalAlpha=alpha*(.07+.19*depth)
+        g.drawImage(sprites[type],(x+dx)*s,(row+dy)*s,s,s)
+      }
+    }
+    g.restore()
   }
   const cores=[]
   const block=(id,x,y)=>{

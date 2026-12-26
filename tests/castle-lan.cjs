@@ -58,6 +58,7 @@ async function run(){
   await readyPlayers('castle',all,until)
   await until(()=>all.every(c=>c.room.seats.length===12))
   assert.equal(new Set(all.map(c=>c.room.id)).size,12)
+  h.send({type:'choose',id:h.room.id,k:1})
   h.send({type:'set',key:'mode',value:2})
   h.send({type:'set',key:'wait',value:5})
   h.send({type:'set',key:'speed',value:300})
@@ -80,12 +81,25 @@ async function run(){
   }
   await until(()=>all.every(c=>c.state.wave===1))
   assert.equal(new Set(all.map(c=>c.state.team.mobs[0].skin)).size,1)
+  const tick=h.state.tick
+  guests[0].send({type:'tempo',value:16})
+  h.send({type:'tempo',value:3})
+  await until(()=>h.state.tick>tick+1)
+  assert.ok(all.every(c=>c.state.tempo===1))
+  for(const value of [2,4,8,16,1]){
+    h.send({type:'tempo',value})
+    await until(()=>all.every(c=>c.state.tempo===value))
+    const start=h.state.tick
+    await until(()=>h.state.tick>start)
+    assert.equal((h.state.tick-start)%value,0)
+  }
   h.send({type:'curse',i:0,team:2})
   for(let i=0;i<100&&!h.error;i++)await sleep(20)
   assert.match(h.error.message,/Spellbringer/)
   assert.equal(errors.shift(),h.error.message)
   assert.equal(all[1].state.team.rush,0)
   assert.equal(h.state.team.castle,0)
+  h.send({type:'tempo',value:4})
   const payer=all[3]
   for(let i=0;i<1250&&payer.state.team.stone<4;i++)await sleep(100)
   payer.send({type:'expand',i:1})
@@ -95,10 +109,12 @@ async function run(){
   await until(()=>h.state.team.buildings.some(b=>!b.time))
   // Early tower kills and damage can tie across teams. Make one award
   // deterministic by having only the host cast a spell before the report.
-  const knight=()=>h.state.team.heroes.find(hero=>hero.id===h.room.id)
-  for(let i=0;i<600&&(!knight().skills[0]||knight().dead);i++)await sleep(100)
-  h.send({type:'cast',i:0})
-  await until(()=>knight().cd[0]>0)
+  const mage=()=>h.state.team.heroes.find(hero=>hero.id===h.room.id)
+  for(let i=0;i<600&&(!mage().skills[0]||mage().dead);i++)await sleep(100)
+  h.send({type:'tempo',value:1})
+  await until(()=>h.state.tempo===1)
+  h.send({type:'cast',i:0,x:mage().x,y:mage().y})
+  await until(()=>mage().cd[0]>0)
   assert.ok(h.state.team.kills)
   assert.equal(all[2].state.team.rush,0)
   const back=guests[0].reconnect()
@@ -111,7 +127,7 @@ async function run(){
   await until(()=>active.every(c=>c.report))
   assert.equal(h.report.entries.length,3)
   assert.equal(h.report.players.length,12)
-  assert.ok(h.report.awards.some(a=>a.title==='Runenmeister'&&a.slot===knight().slot&&a.value===1))
+  assert.ok(h.report.awards.some(a=>a.title==='Runenmeister'&&a.slot===mage().slot&&a.value===1))
   h.send({type:'skipReport',round:1,step:0})
   await until(()=>active.every(c=>c.report.elapsed>=3600))
   back.send({type:'nextAward',round:1,step:0})
@@ -144,7 +160,7 @@ async function run(){
   await until(()=>back.room.config.layout===10&&back.room.config.land===0)
   await readyPlayers('castle',all,until)
   h.send({type:'start'})
-  await until(()=>back.state.team.heroes[0].home.y>101*32)
+  await until(()=>back.room.config.layout===10&&Math.abs(back.state.team.heroes[0].home.y-101*32)<140)
   h.send({type:'finish'})
   await until(()=>back.report.round===3)
   assert.equal(back.report.layout,10)

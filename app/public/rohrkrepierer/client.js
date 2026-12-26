@@ -2,7 +2,7 @@ import {rosterBots} from '../bot-controls.js'
 import {maps,levels,colors,ranked,charge,clamp,steer,weapons,available,inventory,tiers,rarity,
   remoteShot,BOUNCE,STRIKE,SHEEP,BANANA,RELOAD,HZ,TEAMS,LIVES,ROULETTE,modes} from './rules.js'
 import {feedback,rivalry} from './feedback.js'
-import {painter,hazards,muzzlePower} from './paint.js'
+import {painter,hazards,muzzleStatus} from './paint.js'
 import {camera} from './camera.js'
 import {audio} from './audio.js'
 import {icons,specials} from './icons.js'
@@ -14,8 +14,8 @@ const $=id=>document.getElementById(id)
 const element=(tag,str)=>{const el=document.createElement(tag);el.textContent=str;return el}
 const display=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
 const podium=gameReport('Tank Tantrum'),art=painter($('field'))
-const prefs={music:true,sound:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,say:true,mobile:matchMedia('(pointer:coarse)').matches}
-try{Object.assign(prefs,JSON.parse(localStorage.getItem('kessel.v1')))}catch{}
+const prefs={music:true,sound:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,say:true}
+try{const saved=JSON.parse(localStorage.getItem('kessel.v1'));for(const key of Object.keys(prefs))if(typeof saved?.[key]==='boolean')prefs[key]=saved[key]}catch{}
 const sound=audio(prefs),cam=camera($('mapNav'))
 const badges=feedback($('awards'),$('field'),sound,prefs)
 const duels=rivalry($('rivalry'),sound,prefs)
@@ -26,8 +26,6 @@ function save(){
   for(const key in prefs)if($(key))$(key).checked=prefs[key]
   $('audio').textContent=prefs.sound||prefs.music?'♫ Ton':'♫ Aus'
   try{localStorage.setItem('kessel.v1',JSON.stringify(prefs))}catch{}
-  $('play').classList.toggle('touch',prefs.mobile&&!watch)
-  $('touch').hidden=!prefs.mobile||watch
   $('play').classList.toggle('reduced',prefs.reduced)
 }
 let ws,state,id,visitor=false,watch=false,follow=0,received=0,seq=0,stopped=false,retry,noticeTimer,fresh=true
@@ -40,13 +38,13 @@ function notice(str,ms=0){
   if(ms)noticeTimer=setTimeout(()=>notice(''),ms)
 }
 save()
-for(const key of Object.keys(prefs))$(key).onchange=()=>{prefs[key]=$(key).checked;save()}
+for(const key of ['music','sound','say'])$(key).onchange=()=>{prefs[key]=$(key).checked;save()}
 $('audio').onclick=()=>{prefs.music=prefs.sound=!(prefs.sound||prefs.music);save()}
 $('options').onclick=$('settings').onclick=()=>{reset();$('prefs').showModal()}
 $('keys').onclick=$('bind').onclick=()=>{$('prefs').close();party.openKeys()}
 $('help').onclick=$('read').onclick=()=>{
   const key=k=>party.keys.label('rohrkrepierer',k)
-  display('controls',key('left')+' und '+key('right')+' fahren. Mit Maus oder '+key('aimL')+' und '+key('aimR')+' zielen. '+key('fire')+' hält die Ladung bis zum Loslassen. Kurz tippen wiederholt die Stärke. '+key('more')+' und '+key('less')+' für Feinkorrekturen. '+key('shield')+' aktiviert den Schild. '+key('prev')+' und '+key('next')+' wechseln die Waffe. '+key('w4')+' wechselt zwischen den Superwaffen. Das Mausrad zoomt. '+key('tanks')+' zeigt alle Panzer, ein zweiter Druck kehrt zurück. '+key('fit')+' zeigt die ganze Karte, '+key('home')+' stellt die automatische Kamera wieder her.')
+  display('controls',key('left')+' und '+key('right')+' fahren. Mit Maus oder '+key('aimL')+' und '+key('aimR')+' zielen. '+key('fire')+' hält die Ladung bis zum Loslassen. Kurz drücken wiederholt die Stärke. '+key('more')+' und '+key('less')+' für Feinkorrekturen. '+key('shield')+' aktiviert den Schild. '+key('prev')+' und '+key('next')+' wechseln die Waffe. '+key('w4')+' wechselt zwischen den Superwaffen. Das Mausrad zoomt. '+key('tanks')+' zeigt alle Panzer, ein zweiter Druck kehrt zurück. '+key('fit')+' zeigt die ganze Karte, '+key('home')+' stellt die automatische Kamera wieder her.')
   $('guide').showModal()
 }
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,sound.unlock)
@@ -184,7 +182,7 @@ function receive(next){
     else if(next.roulette!=null&&next.roulette!==old?.roulette)weapon=next.roulette
     else if(weapon>=4&&weapon!==next.roulette&&!available(me,weapon))weapon=next.roulette??0
     if(!holding&&me.seq>=seq&&!adjust&&!held('more')&&!held('less'))power=me.power
-    if(me.dead){pressed.clear();holding=false}
+    if(me.dead){pressed.clear();holding=false;armed=null}
   }
   if(!changed&&old.tick<0&&next.tick>=0)sound.cue('go')
   const seconds=Math.ceil((next.end-next.tick)/HZ)
@@ -239,7 +237,7 @@ function receive(next){
 }
 
 const pressed=new Map()
-let pad=new Set(),angle=52,power=68,weapon=0,holding=false,since=0,adjust=false,armed
+let pad=new Set(),angle=52,power=68,weapon=0,holding=false,since=0,adjust=false,armed,pendingFire
 const context=()=>'rohrkrepierer'+(state?.phase!=='running'?'Menu':watch?'Watch':'')
 const blocked=()=>document.hidden||parent.document.querySelector('dialog[open]')||document.querySelector('dialog[open]')
 const held=k=>[...pressed.values()].includes(k)||pad.has(k)
@@ -250,7 +248,8 @@ function transmit(action,shot){
   adjust=false;lastSent=performance.now()
 }
 function reset(notify=true){
-  pressed.clear();pad.clear();holding=false
+  pressed.clear();pad.clear();holding=false;armed=null
+  if(!notify)pendingFire=null
   if(notify)transmit('cancel')
 }
 function action(k,down){
@@ -273,18 +272,28 @@ function action(k,down){
     if(b)return transmit('trigger',b.id)
   }
   if(k==='fire'){
-    if(down&&state.tick<0)return
-    if(down&&!holding){
+    if(down){
+      if(state.tick<0||holding||armed)return
       armed=remoteShot(state,own())?.id
-      holding=true;since=Math.max(0,state.tick)
+      since=state.tick
+      // Allow a remote tap while reloading, but never start a second charge.
+      if(state.tick<own().lock)return
+      if(pendingFire&&own().seq<pendingFire.seq&&state.tick-pendingFire.tick<=30)return
+      holding=true
       if(!armed)sound.cue('load')
-      transmit('down')
+      return transmit('down')
     }
-    if(!down&&holding){
+    const shot=armed
+    armed=null
+    if(shot&&state.tick-since<9){
       holding=false
-      if(armed&&state.tick-since<9)return transmit('trigger',armed)
+      return transmit('trigger',shot)
+    }
+    if(holding){
+      holding=false
       power=charge({since,power},state.tick)
       transmit('up')
+      pendingFire={seq,tick:state.tick}
     }
     return
   }
@@ -341,7 +350,7 @@ field.onpointerdown=e=>{
     e.preventDefault();cam.tanks();return
   }
   field.setPointerCapture(e.pointerId)
-  if(e.pointerType!=='mouse'||e.shiftKey||watch){
+  if(e.shiftKey||watch){
     drag={id:e.pointerId,x:cam.view.x+cam.view.w/2,start:e.clientX,w:cam.view.w}
     return
   }
@@ -362,36 +371,6 @@ for(const [i,svg] of icons.entries()){
   b.title=weapons[i].name;b.setAttribute('aria-label',b.title)
   b.onclick=()=>action('w'+i,true)
   $('arsenal').append(b)
-}
-for(const key of ['shield','drive','aim']){
-  const node=$(key)
-  let finger,x,y
-  function move(e){
-    if(e.pointerId!==finger)return
-    const rect=node.getBoundingClientRect()
-    if(key==='drive'){
-      const k=e.clientX<rect.left+rect.width/2?'left':'right'
-      if(pressed.get(key)!==k){release(key);press(key,k)}
-    }
-    if(key==='aim'&&Math.hypot(e.clientX-x,e.clientY-y)>6){
-      const a=heading(e.clientX-x,y-e.clientY)
-      angle=Math.abs(a-angle)<3?angle*.7+a*.3:a
-      if(performance.now()-lastSent>32)transmit()
-    }
-  }
-  node.onpointerdown=e=>{
-    if(finger!=null)return
-    finger=e.pointerId;x=e.clientX;y=e.clientY;node.setPointerCapture(finger)
-    if(key!=='drive')press(key,key==='aim'?'fire':key)
-    move(e)
-  }
-  node.onpointermove=move
-  node.onpointerup=node.onpointercancel=node.onlostpointercapture=e=>{
-    if(e.pointerId!==finger)return
-    finger=null
-    if(e.type==='pointercancel')reset()
-    else release(key)
-  }
 }
 function gamepad(){
   let gp
@@ -441,7 +420,7 @@ function reserveBar(p){
   const selected=buttons.find(b=>Number(b.dataset.id)===p.weapon)
   if(selected)bar.scrollLeft=selected.offsetLeft-(bar.clientWidth-selected.offsetWidth)/2
 }
-function hud(p,t,pow,standings){
+function hud(p,t,pow,standings,remaining,cooldown){
   const sec=Math.max(0,Math.ceil((state.end-Math.max(t,0))/60))
   const final=sec<=30
   $('play').classList.toggle('final',final)
@@ -481,7 +460,6 @@ function hud(p,t,pow,standings){
   $('needle').style.transform='rotate('+(-p.angle)+'deg)'
   meter('pressure',pow);display('power',pow+' %')
   reserveBar(p)
-  const remaining=Math.max(0,p.lock-Math.max(0,state.tick))
   $('reload').hidden=!remaining
   meter('reload',100*(1-remaining/RELOAD))
   for(const [i,b] of [...$('arsenal').children].entries()){
@@ -498,23 +476,20 @@ function hud(p,t,pow,standings){
     b.classList.toggle('chosen',p.weapon===w)
     const cool=b.lastElementChild
     cool.hidden=!remaining||p.weapon!==w
-    if(!cool.hidden)cool.textContent=(Math.ceil(remaining/6)/10).toFixed(1).replace('.',',')
+    if(!cool.hidden)cool.textContent=cooldown
     b.querySelector('small').textContent=i+1
   }
   const shieldTime=Math.ceil((p.shieldReady-Math.max(0,t))/HZ)
   const shield=shieldTime<=0?'Schild':p.shield>t?'Schild aktiv':'Schild '+shieldTime+' s'
   display('caption',weapons[p.weapon].name+(state.sudden?'':'  ·  '+(shieldTime>0?shield:'Schild bereit')))
-  $('shield').hidden=!!state.sudden
-  display('shield',shield)
   const remote=remoteShot(state,p)
   const mode=p.weapon===BOUNCE?'Zünder · '+p.timer+' s':p.weapon===STRIKE?'Anflug '+(p.approach>0?'→':'←'):
     remote?(remote.w===SHEEP?'Schaf zünden':remote.w===BANANA?'Banane teilen':'Suchfunke aktivieren'):''
   $('mode').hidden=watch||!mode||!!p.dead
-  if(mode)display('mode',(prefs.mobile?'':party.keys.label('rohrkrepierer','mode')+' · ')+mode)
+  if(mode)display('mode',(party.keys.label('rohrkrepierer','mode')+' · ')+mode)
   display('last',mark&&t-mark.t<600?'✕  '+Math.round(mark.angle)+'°  ·  '+mark.power+' %':'')
   display('follow',p.name)
-  $('shield').disabled=shieldTime>0
-  display('feedback',watch?'':t<until?phrase:holding&&remaining?'Stärke vorbereiten':prefs.mobile&&p.weapon>=4?weapons[p.weapon].name:'')
+  display('feedback',!watch&&t<until?phrase:'')
   const msg=t<0?Math.ceil(-t/60):t<26?'FEUER!':p.dead&&!p.out&&!state.last?'Wiedereinstieg · '+Math.ceil((p.dead-t)/60):''
   $('banner').hidden=!msg
   if(msg)display('banner',String(msg))
@@ -539,9 +514,10 @@ function draw(now){
     const p={...src}
     if(src===focus()&&!watch&&!state.last){
       p.dir=dir();p.weapon=weapon;p.power=power;p.since=holding?since:null
-      p.angle+=clamp(angle-p.angle,-2.5*steps,2.5*steps)
+      if(state.tick<0)p.angle=angle
+      else p.angle+=clamp(angle-p.angle,-2.5*steps,2.5*steps)
     }
-    if(!p.dead&&t>=0)for(let i=1;i<=steps;i++)steer(state,p)
+    if(!p.dead&&state.tick>=0)for(let i=1;i<=steps;i++)steer(state,p)
     p.fired=state.events.findLast(e=>e.i===p.slot&&e.type==='fire')?.t
     return p
   }),shots:state.shots.map(b=>({...b,x:b.x+b.vx*steps/60,y:b.y+b.vy*steps/60}))}
@@ -553,13 +529,16 @@ function draw(now){
   cam.update(g,p,mark,t,dt,prefs.reduced)
   art(g,p,t,{...prefs,watch},alerts,mark,cam.view)
   const scope=$('scope'),pow=Math.round(charge(p,t))
+  // Both readouts follow the server tick that unlocks the fire button.
+  const remaining=Math.max(0,p.lock-Math.max(0,state.tick))
+  const cooldown=remaining?(Math.ceil(remaining*10/HZ)/10).toFixed(1).replace('.',','):''
   if(scope.offsetWidth){
     const v=cam.view,k=field.width/v.w
     const x=clamp(p.x-v.x-190,0,v.w-380),y=clamp(p.y-v.y-103,0,v.h-152)
     scope.getContext('2d').drawImage(field,x*k,y*k,380*k,152*k,0,0,800,320)
-    muzzlePower(scope,{x:v.x+x,y:v.y+y,w:380,h:152},p,g.L,pow)
-  }else muzzlePower(field,cam.view,p,g.L,pow)
-  hud(p,t,pow,standings)
+    muzzleStatus(scope,{x:v.x+x,y:v.y+y,w:380,h:152},p,g.L,pow,cooldown)
+  }else muzzleStatus(field,cam.view,p,g.L,pow,cooldown)
+  hud(p,t,pow,standings,remaining,cooldown)
   if(t>0)sound.play(state.settings.map,state.end-t<=30*HZ)
 }
 function connect(){

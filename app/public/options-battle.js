@@ -15,24 +15,32 @@ export const battleOptions = {
   ],
   rtminigolf: [
     ['#tour', 'Kurs', 'Wählt ein einzelnes Loch, eine kurze Runde mit drei oder einen Kurs mit neun Bahnen.', 'Course', 'Pick a single hole, a quick three-hole round or a full nine-hole course.'],
+    ['#scoreMode', 'Wertung', 'Es gewinnen die wenigsten Schläge oder die kürzeste Gesamtzeit aller Bahnen.', 'Scoring', 'The fewest strokes or shortest total time across all holes wins.'],
     ['#seconds', 'Zeit pro Bahn', 'Für jedes Loch habt ihr 60, 80 oder 100 Sekunden.', 'Time per hole', 'You get 60, 80 or 100 seconds for each hole.'],
     ['#contacts', 'Ballkontakte', 'Mit Kontakt stoßt ihr andere Bälle weg, ohne Kontakt rollt ihr durch sie hindurch.', 'Ball collisions', 'Turn collisions on to knock other balls away or off to roll right through them.']
   ],
   tauziehen: [],
   thronewars: [
-    ['#duration', 'Spielzeit', 'Wählt 6, 12 oder 20 Spielminuten für den Ausbau und die Belagerung.', 'Time limit', 'Choose 6, 12 or 20 in-game minutes to build up and lay siege.'],
-    ['#size', 'Burgen', 'Legt zwei bis zwölf Startplätze fest, freie Burgen übernehmen Bots.', 'Castles', 'Choose two to twelve starting slots and bots will take any empty castles.'],
-    ['#vision', 'Kartensicht', 'Spielt mit voller Sicht, bekanntem Gelände und verborgenen Gegnern oder erkundet die Karte selbst.', 'Map visibility', 'See everything, start with known terrain and hidden enemies, or explore the map yourselves.'],
-    ['#speed', 'Tempo', 'Bei doppeltem Tempo laufen Kämpfe, Bau und Spieluhr doppelt so schnell.', 'Game speed', 'At double speed, battles, construction and the game clock all run twice as fast.'],
-    ['#heroes', 'Helden', 'Ab Schloss II könnt ihr eine Heldenhalle bauen und Helden mit Spezialfähigkeiten anwerben.', 'Heroes', 'From castle level II, you can build a hero hall and recruit heroes with special abilities.'],
-    ['#magic:not([hidden])', 'Magie', 'Mit Helden und Magie könnt ihr Edda und Tarek für Golems und Feuerkreise anwerben.', 'Magic', 'Enable heroes and magic to recruit Edda and Tarek for golems and rings of fire.'],
-    ['', 'Neue Karte', 'Außer im Erkundungsmodus könnt ihr vor dem Start eine neue Karte auslosen.', 'New map', 'Roll a fresh map before the match unless you’re playing in exploration mode.']
+    ['#size','Plätze','Freie Plätze werden von Bots übernommen.','Slots','Bots fill empty seats.'],
+    ['#land','Grafikset','Die Landschaft verändert nur die Darstellung.','Theme','Terrain changes the appearance only.'],
+    ['#grouped','Verteilung','Verbündete Burgen starten nebeneinander oder zufällig verteilt.','Placement','Allied castles start together or at random.'],
+    ['#teams','Zuordnung','Lege unter Regeln eine Aufteilung fest und passe die Plätze unter Spieler an. Eine Burg gehört zu genau einem Team.','Teams','Apply a preset, then assign each player a faction, team and castle.'],
+    ['#speed','Tempo','Doppeltes Tempo beschleunigt auch den Wellentakt.','Speed','Double speed also speeds up waves.']
   ],
   toyboxtnt: [
     ['#mode', 'Spielmodus', 'Classic, Revenge mit Geistern ab drei Plätzen, Team TNT oder Hot Potato mit einer Wanderbombe.', 'Game mode', 'Classic, Revenge with ghosts for 3+ players, Team TNT or Hot Potato with one shared bomb.'],
     ['#switches', 'Weichen', 'Ab vier Spielern könnt ihr auf eine Weiche treten, um Druckwellen umzulenken.', 'Switches', 'With four or more players, step on a switch to redirect blasts.']
   ],
   triggerfriends: [
-    ['#arenaChoice', 'Karte', 'Kämpft in langen Marktgassen, auf einer offenen Ladefläche oder in engen Bürofluren.', 'Map', 'Fight down long market alleys, across an open loading bay or through tight office corridors.']
+    ['#mode','Spielmodus','Sammle Abschüsse, überlebe mit begrenzten Leben oder kämpfe gemeinsam gegen Zombies.','Mode','Score kills, survive with limited lives or fight zombies together.'],
+    ['#teams','Aufteilung','Spielt einzeln oder in zwei Teams. Der Host kann die Teams bei den Spielern ändern.','Teams','Play solo or in two teams. The host can assign teams in the player list.'],
+    ['#waveDuration','Wellendauer','Nach jeder Welle wird die Horde stärker. Auto berücksichtigt alle aktiven Spieler und Bots beim Start.','Wave length','The horde grows stronger each wave. Auto counts active players and bots at the start.'],
+    ['#zombieCount','Zombies pro Welle','Eine feste Zahl gilt für jede Welle. Auto zählt aktive Spieler und Bots beim Start und erhöht die Zahl pro Welle um 20 % des Startwerts.','Zombies per wave','A fixed number applies to each wave. Auto counts active players and bots at launch and adds 20% of the starting number per wave.'],
+    ['#strength','Zombie-Stärke','Beeinflusst Lebenspunkte, Bissschaden und Tempo. 100 % entspricht der ursprünglichen Stärke.','Zombie strength','Adjusts health, bite damage and speed. 100% is the original strength.'],
+    ['#lives','Leben pro Spieler','Nach dem letzten Leben schaust du bis zum Rundenende zu.','Lives per player','After losing your last life you watch until the end of the round.'],
+    ['#duration','Rundendauer','Automatisch richtet sich die Spielzeit nach der Anzahl aktiver Spieler und Bots.','Round length','Automatic duration follows the number of active players and bots.'],
+    ['#goal','Abschusslimit','Automatisch passt sich das Ziel an Dauer und Besetzung an. Ohne Limit zählt nur die Uhr.','Kill limit','Auto adapts to duration and player count. No limit ends the round on time alone.'],
+    ['#layout','Grundriss','Querwege spiegelt die Karte, ändert die Waffen und fügt Deckung hinzu.','Layout','Crossroads mirrors the arena, changes the weapons and adds cover.'],
+    ['#arenaChoice', 'Karte', 'Wählt zwischen Marktgassen, Ladezone, Bürofluren, Sägewerk und Uhrturm.', 'Map', 'Choose the market, loading bay, office corridors, sawmill or clock tower.']
   ]
 }

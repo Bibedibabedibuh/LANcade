@@ -26,9 +26,9 @@ async function player(url,name){
   page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
   await page.goto(name?url.replace('127.0.0.1','localhost'):url)
   if(name){
-    if(name==='Blau')await page.tap('#who .language')
+    if(name==='Blau')await page.click('#who .language')
     await page.fill('#nick',name)
-    await page.tap('#saveName')
+    await page.click('#saveName')
     await page.waitForSelector('#who',{state:'hidden'})
   }
   await page.click('[data-game=tauziehen] .enter')
@@ -47,7 +47,7 @@ async function rematch(host,h){
 }
 async function solo(host){
   const h=host.frames()[1],viewport=host.viewportSize()
-  await h.locator('.room-tab').nth(2).click()
+  await h.locator('#room-page-2').scrollIntoViewIfNeeded()
   await h.waitForSelector('[data-bot-action=add]:enabled')
   assert(await h.isDisabled('#start'))
   await host.setViewportSize({width:390,height:844})
@@ -81,7 +81,7 @@ async function solo(host){
   assert.equal(await h.textContent('#hits'),'0')
   assert.deepEqual((await h.locator('#scoreLeft,#scoreRight').allTextContents()).map(Number).sort((a,b)=>a-b),[0,18])
   await rematch(host,h)
-  await h.locator('.room-tab').nth(2).click()
+  await h.locator('#room-page-2').scrollIntoViewIfNeeded()
   await h.click('[data-bot-action=remove]')
   await h.waitForSelector('.seat.empty')
   assert(await h.isDisabled('#start'))
@@ -94,7 +94,7 @@ async function run(){
   await solo(host)
   const [phone,third]=await Promise.all([player(url,'Blau'),player(url,'Lena')])
   const h=host.frames()[1],m=phone.frames()[1]
-  await m.locator('.room-tab').nth(2).click()
+  await m.locator('#room-page-2').scrollIntoViewIfNeeded()
   await h.waitForSelector('#bot:visible')
   assert(await m.isHidden('#botControls'))
   assert.equal(await h.locator('.seat').count(),4)
@@ -113,7 +113,7 @@ async function run(){
   await m.waitForSelector('#pull:enabled')
   await phone.screenshot({path:'shots/tauziehen-mobile.png'})
   await host.screenshot({path:'shots/tauziehen-game.png'})
-  await m.tap('#pull')
+  await m.click('#pull')
   await m.locator('#hits').filter({hasText:'1'}).waitFor()
   await host.focus('#game iframe')
   await host.keyboard.press('Space')

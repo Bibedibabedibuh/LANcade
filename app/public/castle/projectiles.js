@@ -19,13 +19,9 @@ export const projectiles={
  volley:{speed:84,sprite:0,arc:72,impact:'bowhit'},
  star:{speed:84,sprite:10,arc:95,impact:'firehit'}
 }
-export const heroMissiles=[null,'fire','death',null,'arrow','magic','lightning','magic','rocket']
+export const heroMissiles=[null,'fire','death',null,'arrow','magic','lightning','magic','shell']
 export const towerMissiles=['arrow','shell','ice','lightning','venom','fire','bolt']
-export const skillMissiles={
- 1:['fire',null,'meteor',null,null,'magic'],2:[null,null,null,null,null,'death'],
- 4:['volley',null,'star',null,null,'volley'],6:['lightning',null,null,null,null,'lightning'],
- 8:['rocket',null,'rocket',null,null,'shell']
-}
+export const skillMissiles={1:['fire'],4:['arrow']}
 export function flightPosition(f,alpha,lag=0){
  const u=Math.min(1,(f.age+alpha-f.windup)/f.steps)-lag
  if(u<0)return null

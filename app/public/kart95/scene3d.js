@@ -4,6 +4,7 @@ import {trialGroups} from './rules.js'
 // are retained in the course's time-trial object table.
 export function supports(road){
   const {key,id}=road.art
+  if(road.dx)return road.obstacles
   const pack=key?.startsWith('horizons/')?'horizons':'classic'
   const points=trialGroups[pack][Number(id?.slice(4))]?.points
   if(!points)return road.obstacles
@@ -22,6 +23,17 @@ export function screenPoint(camera,x,y,elevation=0){
   const dx=x-camera.x,dy=y-camera.y,z=dx*cos+dy*sin
   if(z<=1||z>720)return
   return {z,u:w*.5+(dy*cos-dx*sin)*fx/z,v:vanish+(height-elevation)*f/z,scale:f/z}
+}
+
+// The starter and all three lamp tiles share the driver's depth plane.
+// Convert the console offsets at the end of the move into world distances.
+// The live camera then supplies the same perspective and parallax as the kart.
+export function gridSignal(cam,driver,driveBack,driveFoot,top,ref){
+  const pt=screenPoint(cam,driver.x,driver.y)
+  if(!pt)return
+  const ratio=driveBack/pt.z
+  const left=36*cam.w/256
+  return {x:pt.u+(left-cam.w/2)*ratio,y:pt.v+(top*ref-driveFoot)*ratio,unit:ref*ratio}
 }
 
 const unit=3.2
@@ -75,7 +87,8 @@ export function buildScene(road){
     }
     if(ghost&&first<size)floor(first,y,size-first,1)
   }
-  if(!ghost)floor(0,0,size,size)
+  // Extend just the plane. UVs outside the map address one border tile.
+  if(!ghost)floor(-384,-384,size+768,size+768)
   const groundCount=vertices.length/7
   function cube(i,loose=false){
     const x=i%size,y=Math.floor(i/size),l=x*unit-edge,r=l+unit,t=y*unit-edge,b=t+unit
@@ -138,14 +151,78 @@ export function terrainMask(road){
     else if(tile===36)mask[i]=2
     else if(tile===78&&road.art.theme===4)mask[i]=3
     else if(tile>=64&&tile<80)mask[i]=4
+    else if(tile===32||tile===40||tile>=128)mask[i]=5 // void or wall
   }
   surfacesByRoad.set(road,mask)
   return mask
 }
 
+const surfaceAt=(mask,tx,ty)=>mask.length===65536?mask[(ty>>3)*256+(tx>>3)]:mask[(ty>>4)*128+(tx>>4)]
+const fade=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
+
+// Each question panel covers 2x2 material cells at both track resolutions.
+export function markPanel(mask,left,top,span,active){
+  const width=4096/span
+  const cell=2*(top*width+left)/span
+  for(const i of [cell,cell+1,cell+width,cell+width+1])mask[i]=(mask[i]&7)|(active?8:0)
+}
+
+function beam(d,lateral){
+  const side=Math.abs(lateral)/(1.35+d*.38)
+  return fade((1-side)/.58)*fade((d-.3)/1.7)*fade((52-d)/42)
+}
+export function headlightAt(cam,x,y){
+  const {lamps}=cam
+  let light=0
+  for(let i=0;i<lamps.length;i+=4){
+    const dx=x-lamps[i],dy=y-lamps[i+1],cos=lamps[i+2],sin=lamps[i+3]
+    const d=dx*cos+dy*sin
+    if(d>.3&&d<52)light=Math.max(light,beam(d,dy*cos-dx*sin))
+  }
+  return light
+}
+
+const neutral={gain:1,saturation:1,r:0,g:0,b:0}
+// Software equivalent of the terrain shader. Two soft pools overlap
+// behind the rear axle. Nearby karts cannot add up to a white patch.
+export function nightPixel(rgb,x,y,cam,floor=true){
+  const {lamps,night,exhaust}=cam
+  let light=0,red=0,green=0,blue=0
+  for(let i=0;i<lamps.length;i+=4){
+    const dx=x-lamps[i],dy=y-lamps[i+1],cos=lamps[i+2],sin=lamps[i+3]
+    const d=dx*cos+dy*sin
+    if(d<0&&d> -7&&floor&&exhaust[i+3]){
+      const inv=exhaust[i+3]
+      const along=1+d*inv/2.25,side=Math.abs(dy*cos-dx*sin)*inv
+      const a=Math.max(0,1-along*along-((side-.65)/1.65)**2)
+      const b=Math.max(0,1-along*along-((side+.65)/1.65)**2)
+      const power=(a*a+b*b)*.78
+      red=Math.max(red,power*exhaust[i])
+      green=Math.max(green,power*exhaust[i+1])
+      blue=Math.max(blue,power*exhaust[i+2])
+    }
+    if(d<=.3||d>=52)continue
+    light=Math.max(light,beam(d,dy*cos-dx*sin))
+  }
+  if(floor&&cam.mask){
+    const density=cam.mask.length===65536?2.5:5
+    const k=surfaceAt(cam.mask,1024+x*density,1024+y*density)
+    if(k&8)return rgb
+    if(k===5)red=green=blue=0
+  }
+  const r=rgb&255,g=rgb>>8&255,b=rgb>>16&255
+  const a=cam.ambient||neutral
+  const lit=(a.beams??night)*light,dark=1-lit
+  const gray=(.2126*r+.7152*g+.0722*b)*(1-a.saturation)
+  const gain=dark*a.gain
+  return 0xff000000|Math.min(255,(gray+a.saturation*r)*gain*(1-.62*night)+dark*a.r+lit*r+red*night*255)|
+    Math.min(255,(gray+a.saturation*g)*gain*(1-.46*night)+dark*a.g+lit*g+green*night*255)<<8|
+    Math.min(255,(gray+a.saturation*b)*gain*(1-.10*night)+dark*a.b+lit*b+blue*night*255)<<16
+}
+
 export function surfacePixel(rgb,tx,ty,cam){
-  const k=cam.mask.length===65536?cam.mask[(ty>>3)*256+(tx>>3)]:cam.mask[(ty>>4)*128+(tx>>4)]
-  if(!k)return rgb
+  const k=surfaceAt(cam.mask,tx,ty)
+  if(!k||k>=5)return rgb
   const density=cam.mask.length===65536?2.5:5
   const x=(tx-1024)/density,y=(ty-1024)/density
   let r=0,g=0,b=0
@@ -171,8 +248,12 @@ uniform sampler2D objects;
 in vec4 material;
 in vec2 world;
 uniform float night;
+uniform vec3 lighting;
+uniform vec3 tint;
+uniform vec4 borderTile;
 uniform int lightCount;
 uniform vec4 lamps[12];
+uniform vec4 exhaust[12];
 uniform sampler2D surfaceMask;
 uniform bool enhancedTerrain;
 uniform float waveTime;
@@ -180,27 +261,40 @@ uniform int glowCount;
 uniform vec4 glows[8];
 out vec4 color;
 void main(){
-  vec4 pixel=material.w>.5?texture(objects,material.xy):texture(ground,material.xy);
+  vec2 uv=material.xy;
+  bool outside=material.w<.5&&(any(lessThan(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.))));
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  vec2 at=outside?borderTile.xy+fract(uv/borderTile.z)*borderTile.z:uv;
+  vec4 pixel=material.w>.5?texture(objects,at):textureGrad(ground,at,dx,dy);
   if(pixel.a<.5)discard;
   vec3 surface=pixel.rgb*material.z;
-  if(night>0.){
+  float k=material.w<.5&&!outside?floor(textureLod(surfaceMask,material.xy,0.).r*255.+.5):0.;
+  if(lighting.z>0.&&k<8.){
     float light=0.;
+    vec3 spill=vec3(0.);
     for(int i=0;i<lightCount;i++){
       vec2 rel=world-lamps[i].xy;
       vec2 dir=lamps[i].zw;
       float d=dot(rel,dir);
+      if(d<0.&&d> -7.&&exhaust[i].w>0.){
+        float inv=exhaust[i].w;
+        float along=1.+d*inv/2.25;
+        vec2 lateral=(dot(rel,vec2(-dir.y,dir.x))*inv+vec2(-.65,.65))/1.65;
+        vec2 power=max(vec2(0.),1.-along*along-lateral*lateral);
+        spill=max(spill,exhaust[i].rgb*dot(power,power)*.78);
+      }
       if(d<.3||d>52.)continue;
       float side=abs(dot(rel,vec2(-dir.y,dir.x)));
       float radius=1.35+d*.38;
       float beam=(1.-smoothstep(.42*radius,radius,side))*smoothstep(.3,2.,d)*(1.-smoothstep(10.,52.,d));
       light=max(light,beam);
     }
-    vec3 moon=mix(surface,vec3(dot(surface,vec3(.2126,.7152,.0722))),.48)*vec3(.38,.54,.90);
-    vec3 lit=surface*vec3(1.45,1.35,1.08)+vec3(.13,.11,.05);
-    surface=mix(surface,mix(moon,lit,light),night);
+    vec3 ambient=mix(vec3(dot(surface,vec3(.2126,.7152,.0722))),surface,lighting.x);
+    ambient=ambient*lighting.y*(1.-night*vec3(.62,.46,.10))+tint;
+    surface=mix(ambient,surface,lighting.z*light);
+    if(!outside&&material.w<.5&&k<4.5)surface+=night*spill;
   }
-  if(enhancedTerrain&&material.w<.5){
-    float k=floor(texture(surfaceMask,material.xy).r*255.+.5);
+  if(enhancedTerrain&&material.w<.5&&!outside&&k<8.){
     if(k==1.||k==2.){
       vec2 cell=floor(material.xy*2048.);
       float wave=sin(dot(cell,vec2(.32,.57))+waveTime)+sin(cell.y*.8-waveTime);
@@ -214,7 +308,8 @@ void main(){
       surface+=tint*power*power*.45;
     }
   }
-  color=vec4(surface,1.);
+  float fade=outside?smoothstep(65.,415.,1./gl_FragCoord.w):0.;
+  color=vec4(surface,1.)*(1.-fade);
 }`
 
 // Reuse a context across cup heats. A fresh context per road eventually
@@ -236,8 +331,10 @@ function renderer(el){
   gl.useProgram(program)
   const eye=gl.getUniformLocation(program,'eye'),lens=gl.getUniformLocation(program,'lens')
   const night=gl.getUniformLocation(program,'night'),lamps=gl.getUniformLocation(program,'lamps[0]')
-  const lightCount=gl.getUniformLocation(program,'lightCount')
+  const lightCount=gl.getUniformLocation(program,'lightCount'),exhaust=gl.getUniformLocation(program,'exhaust[0]')
   const loc=name=>gl.getUniformLocation(program,name)
+  const lighting=loc('lighting'),tint=loc('tint')
+  const borderTile=loc('borderTile')
   const enhanced=loc('enhancedTerrain'),wave=loc('waveTime'),glows=loc('glows[0]'),glowCount=loc('glowCount')
   gl.activeTexture(gl.TEXTURE2)
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
@@ -283,6 +380,12 @@ function renderer(el){
         gl.activeTexture(gl.TEXTURE0)
       }
     }
+    if(last===road&&dirty.length){
+      const mask=terrainMask(road),width=Math.sqrt(mask.length)
+      gl.activeTexture(gl.TEXTURE2)
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,width,width,gl.RED,gl.UNSIGNED_BYTE,mask)
+      gl.activeTexture(gl.TEXTURE0)
+    }
     if(last!==road||texture!==pixels||dirty.length){
       const bytes=new Uint8Array(pixels.buffer)
       if(last!==road||texture!==pixels)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,2048,2048,0,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
@@ -302,9 +405,16 @@ function renderer(el){
     gl.uniform4f(eye,cam.x,cam.y,cam.cos,cam.sin)
     gl.uniform4f(lens,2*cam.fx/cam.w,2*cam.f/cam.h,1-2*cam.vanish/cam.h,cam.height)
     gl.uniform1f(night,cam.night||0)
-    if(cam.night){
+    gl.uniform4f(borderTile,cam.edgeX/2048,cam.edgeY/2048,cam.edgeSize/2048,0)
+    const a=cam.ambient||neutral
+    gl.uniform3f(lighting,a.saturation,a.gain,a.beams??cam.night??0)
+    gl.uniform3f(tint,a.r/255,a.g/255,a.b/255)
+    if(a.beams||cam.night){
       gl.uniform1i(lightCount,cam.lamps.length/4)
-      if(cam.lamps.length)gl.uniform4fv(lamps,cam.lamps)
+      if(cam.lamps.length){
+        gl.uniform4fv(lamps,cam.lamps)
+        gl.uniform4fv(exhaust,cam.exhaust)
+      }
     }
     gl.uniform1i(enhanced,cam.deluxe?1:0)
     if(cam.deluxe){

@@ -50,7 +50,7 @@ export function castleAudio(ctx){
    const source=ctx.createBufferSource(),gain=ctx.createGain()
    source.buffer=buffer
    if(death)source.playbackRate.value=death.rate
-   gain.gain.value=volume
+   gain.gain.value=volume*.55
    source.connect(gain)
    if(pan&&ctx.createStereoPanner){
     const stereo=ctx.createStereoPanner()
@@ -119,6 +119,7 @@ export function castleAudio(ctx){
  }
  return {
   play,frame,stop,
+  announce(clip){if(!muted)voices.announce(clip)},
   select(kind,k){play(kind==='castle'?'hchant':selection[k],.38,undefined,undefined,0,.65)},
   say(k,action){if(!muted)voices.say(k,action)},
   mute(value){muted=value;if(value)stop()}

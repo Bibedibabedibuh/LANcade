@@ -1,7 +1,7 @@
 import {followCamera} from './camera.js'
 import {art,frameAt} from './objects.js'
 import {FLOWER,tongueLength,vineHeight,PACK_COOLDOWN,LENGTH,courseFor,PX,PY,height,active,foeX,foeY,switched,coinTaken,fanOn,clamp} from './course.js'
-import {pose} from './characters.js'
+import {pose,customCape} from './characters.js'
 const ink='#16172e',white='#fffbed',red='#eb2852',gold='#ffd164'
 export const colors=['#dd4030','#137c98','#d84377','#7457a5','#933455','#699326','#ec7527','#4c7fb5','#209571','#995641','#61337f','#e99b1c']
 const tint=p=>p.profileColor||colors[p.avatar%12]
@@ -36,7 +36,7 @@ native.src=new URL('./native.png',import.meta.url).href
 function sprite(c,n,x,y,w=16,h=w,size=16,sh=size,flip=false){
   if(!sheet.naturalWidth)return
   if(flip){c.save();c.translate(x+w,0);c.scale(-1,1);x=0}
-  c.drawImage(sheet,n%16*16,384+(n>>4)*16,size,sh,x,y,w,h)
+  c.drawImage(sheet,n%16*16,sheet.naturalHeight-64+(n>>4)*16,size,sh,x,y,w,h)
   if(flip)c.restore()
 }
 const objects=new Image()
@@ -52,6 +52,8 @@ function burst(c,a,age,x,y,size){
 }
 const fireSheet=new Image()
 fireSheet.src=new URL('./fire.png',import.meta.url).href
+const capeSheet=new Image()
+capeSheet.src=new URL('./capes.png',import.meta.url).href
 const flightSheet=new Image()
 flightSheet.src=new URL('./flight.png',import.meta.url).href
 const foeSheet=new Image()
@@ -89,8 +91,13 @@ function cape(c,p,t,dir,fx){
   const spread=p.floor<0&&p.vy<=0
   const step=fx?Math.floor(t/4)%4:0
   const pose=spread?7+step:moving?3+step:0
-  const x=spread?10:moving?12:6
-  prize(c,32+pose,-dir*x,spread?-19:moving?-9:-4,dir<0)
+  const x=spread?10:moving?12:(p.skin===12?10:6)
+  const id=p.skin??p.avatar??0,y=spread?-19:moving?-9:-4
+  if(customCape(id)&&capeSheet.naturalWidth){
+    c.save();c.scale(dir,1)
+    c.drawImage(capeSheet,pose*32,id*32,32,32,-x-16,y-32,32,32)
+    c.restore()
+  }else prize(c,32+pose,-dir*x,y,dir<0)
 }
 function drawItems(c,s,course,me,x,y,tick,visible){
   const mid=course.midway
@@ -646,7 +653,7 @@ export async function preview(canvas,course,skin){
   const s={track:course.id,t:96,players:[me],turns:{},switches:{},cool:{},dead:{},opened:{},loose:[],drops:[],rolls:[]}
   draw(canvas,s,me,false,false,false)
 }
-export function draw(canvas,s,me,own,fx,touch,camera={}){
+export function draw(canvas,s,me,own,fx,camera={}){
   const course=courseFor(s),{blocks,bonuses,chips,packs,enemies,length:LENGTH,gates:GATES}=course
   const area=canvas.id==='world'?canvas.parentElement:canvas
   const thumbnail=canvas.id==='trackPreview'
@@ -654,7 +661,7 @@ export function draw(canvas,s,me,own,fx,touch,camera={}){
   if(!w||!h||!me)return
   const d=thumbnail?1:window.devicePixelRatio||1
   // A shorter landscape viewport still needs a readable integer pixel scale.
-  const minHeight=touch&&w>h*1.65?176:224
+  const minHeight=224
   const zoom=Math.max(1,Math.floor(Math.min(w*d/350,h*d/minHeight)))
   const W=Math.ceil(w*d/zoom),H=Math.ceil(h*d/zoom)
   if(area!==canvas){

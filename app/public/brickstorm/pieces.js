@@ -1,4 +1,5 @@
 export const W=10,H=20,FAST_SPEED=60
+export const TRAIL_MS=320,OUTRO_MS=1600
 export const LOCK_MS=500,MAX_RESETS=15
 export const FLOOR=14,COUNTER_MS=3000,FLIGHT_MS=1200
 // The low nibble is the tile type. The next bit marks a magic core.
@@ -49,12 +50,15 @@ export const powers={
   Stromausfall:'Schaltet die Vorschau des Ziels für 8 Sekunden aus.',
   Bumerang:'Wirft den nächsten Angriff zum Absender zurück.',
   Mutation:'Verwandelt die nächsten drei Steine des Ziels in Extraformen.',
-  Laser:'Wähle die Spalte per Klick oder mit ← und →. Drop oder dieselbe Taste feuert.',
+  Laser:'Löscht eine Spalte. Mit Links und Rechts zielen, mit Drop oder der Extra-Taste feuern. Esc bricht ab.',
   Dynamit:'Entfernt die drei untersten spielbaren Reihen.',
   Virus:'Lässt fünf Sekunden lang jede Sekunde ein Störquadrat fallen.',
   Jackpot:'Füllt alle freien Inventarplätze, auch diesen.',
   Zeitmaschine:'Stellt deinen Stapel von vor fünf Sekunden wieder her. Punkte, Extras und der feste Boden bleiben erhalten.',
   Meteoritenschauer:'Lässt auf jedes ungeschützte gegnerische Feld vier einzelne Störblöcke regnen.',
   Rettungsanker:'Aktivieren, um beim nächsten Überlauf die obersten fünf Reihen zu räumen.'
+}
+export function enabledPowers(options){
+  return Object.keys(powers).filter(name=>!options.disabledPowers?.includes(name))
 }
 export const selfPowers=['Bombe','Schild','Reinigung','Magnet','Bumerang','Laser','Dynamit','Jackpot','Rettungsanker','Zeitmaschine','Schwerkraft','Zeitlupe','Lückenbüßer']

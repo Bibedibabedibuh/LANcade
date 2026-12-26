@@ -6,14 +6,49 @@ const tile=16
 const bottom=-13,top=46
 export const maxPitch=28
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+export function readPitch(){
+ try{
+  const saved=localStorage.getItem('castle.pitch')
+  if(saved!=null&&Number.isFinite(+saved))return clamp(Math.round(+saved),0,maxPitch)
+ }catch{}
+ return matchMedia('(prefers-reduced-motion: reduce)').matches?0:10
+}
+export function savePitch(value){
+ const pitch=clamp(Math.round(value),0,maxPitch)
+ try{localStorage.setItem('castle.pitch',String(pitch))}catch{}
+ return pitch
+}
+export function wheelPitch(view,e){
+ // Chromium on Windows redirects Shift + wheel to the horizontal axis.
+ const steps=e.deltaY||e.deltaX
+ return (view.targetPitch??view.pitch)-Math.sign(steps)*clamp(Math.round(Math.abs(steps)/40),1,5)
+}
+export function tiltCamera(view){
+ view.depth=null
+ if(!view.pitch||!view.canvas.width||!view.canvas.height)return false
+ if(!view.renderer){
+  view.projection=new Perspective(view.map)
+  try{view.renderer=terrainRenderer(view.projection)}catch(e){console.warn('3D-Kamera',e)}
+ }
+ if(!view.renderer||view.renderer.lost()){
+  view.pitch=0;view.targetPitch=null;view.noDepth=true
+  return false
+ }
+ const depth=view.depth=view.projection
+ depth.configure(view,view.pitch)
+ view.w=depth.width;view.h=depth.height;view.left=depth.left;view.top=depth.top
+ return true
+}
 export function heightMesh(map,offset=0){
  const cols=map.W/tile,rows=map.H/tile,stride=cols+1
- const vertices=new Float32Array(stride*(rows+1)*3),indices=new Uint16Array(cols*rows*6)
+ const vertices=new Float32Array(stride*(rows+1)*3)
+ const Index=stride*(rows+1)>65536?Uint32Array:Uint16Array
+ const indices=new Index(cols*rows*6)
  const {codes,stride:row}=terrainFor(map)
  const base=Float32Array.from(codes,(code,k)=>{
   const x=k%row,y=Math.floor(k/row)
   if(code<=2)return bottom
-  const level=((map.relief?.[k]??2)&7)-2
+  const level=((map.relief?.[k]??(code===8?4:2))&7)-2
   // Smooth low frequency undulations, independent of the tile variants.
   const roll=1.6*Math.sin(x*.71+y*.22)+1.2*Math.cos(y*.63-x*.14)
   return level*12+(code===3?-4:code===4?-2:roll)
@@ -50,7 +85,11 @@ export function heightMesh(map,offset=0){
 }
 
 export class Perspective{
- constructor(map){this.map=map;this.mesh=heightMesh(landscape(map),margin)}
+ constructor(map){
+  this.map=map
+  // Procedural arenas already contain the playable banks and have no extra columns.
+  this.mesh=map.relief?heightMesh(landscape(map),margin):heightMesh(map)
+ }
  configure(view,pitch){
   const {canvas}=view,{W,H}=this.map
   const angle=clamp(pitch,0,maxPitch)*Math.PI/180
@@ -70,7 +109,7 @@ export class Perspective{
   const far=(this.h*.5-bottom*(this.sin+2*skew))/(this.cos-skew)
   const near=this.h*.5/(this.cos+skew)+top*tan
   const wide=this.w*(1+(far-2*bottom)*this.sin/this.focal)
-  this.x=view.x=cameraX(view.x,W,wide)
+  this.x=view.x=this.map.relief?cameraX(view.x,W,wide):clamp(view.x,wide/2,W-wide/2)
   this.y=view.y=clamp(view.y,far,H-near)
   this.left=this.x-wide/2;this.top=this.y-far
   this.width=wide;this.height=near+far
@@ -185,7 +224,7 @@ export function terrainRenderer(camera){
   gl.uniform3f(lens,camera.sin,camera.cos,camera.focal)
   gl.uniform4f(crop,camera.left,camera.top,surface.width/camera.scale,surface.height/camera.scale)
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,surface)
-  gl.drawElements(gl.TRIANGLES,camera.mesh.indices.length,gl.UNSIGNED_SHORT,0)
+  gl.drawElements(gl.TRIANGLES,camera.mesh.indices.length,camera.mesh.indices.BYTES_PER_ELEMENT===4?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0)
   c.resetTransform();c.drawImage(canvas,0,0)
  }
  return {begin,finish,lost:()=>gl.isContextLost(),release:()=>gl.getExtension('WEBGL_lose_context')?.loseContext()}

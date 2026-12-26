@@ -30,7 +30,7 @@ async function setMode(mode) {
 }
 const waitUrl = (page,url)=>page.waitForFunction(value=>window.PARTY?.url===value,url)
 async function expectNoCredentials(page) {
-  await page.waitForFunction(()=>!document.querySelector('#wifiNetworkQr').getAttribute('src'))
+  await page.waitForFunction(()=>!document.querySelector('#wifiPassword').textContent)
   for(const entry of received('start'))assert(!(await page.content()).includes(entry.password))
 }
 async function rejectGuest(page,action) {
@@ -77,7 +77,7 @@ async function run() {
     assert(await guest.locator('#wifiReset').isHidden())
     await rejectGuest(guest,'start')
     assert.equal(received('start').length,0)
-    await host.click('#networks')
+    await host.click('#miniInvite')
     await host.selectOption('#network',prior)
     await waitUrl(host,prior)
     assert(await host.isHidden('#copyWifi'))
@@ -95,8 +95,6 @@ async function run() {
     }
     await host.click('#invite .x')
 
-    // Both visible codes must refer to the same ephemeral network. Save only
-    // simulated credentials, for an independent QR decoder in offline tests.
     await host.click('#hosting')
     await host.click('#wifiStart')
     await waitUrl(host,url)
@@ -134,16 +132,9 @@ async function run() {
     const {ssid,password} = await until('start',0)
     assert.equal(ssid,'LANCADE join')
     assert.equal(await host.textContent('#wifiName'),ssid)
-    for(const [selector,name] of [['#wifiNetworkQr','wifi-code.png'],['#wifiGameQr','wifi-url.png']]){
-      const qr = host.locator(selector)
-      await qr.waitFor()
-      await qr.evaluate(img=>img.decode())
-      await qr.screenshot({path:path.join(out,name),animations:'disabled'})
-    }
-    await host.screenshot({path:path.join(out,'wifi-fixture.png'),animations:'disabled'})
-    fs.writeFileSync(path.join(out,'wifi-expected.json'),JSON.stringify({
-      wifi:'WIFI:T:WPA;S:'+ssid+';P:'+password+';;',url
-    }))
+    assert.equal(await host.textContent('#wifiLink'),url)
+    assert.equal(await host.textContent('#wifiPassword'),password)
+    assert.equal(await host.locator('#wifiCards img').count(),0)
     await rejectGuest(phone,'stop')
     await rejectGuest(phone,'status')
     await expectNoCredentials(phone)
@@ -154,14 +145,14 @@ async function run() {
     assert.equal((await guest.request.post(guestUrl)).status(),405)
     assert.equal(received('closed').length,0)
     await host.click('#wifiDialog .x')
-    await host.click('.qrBox')
+    await host.click('#miniInvite')
     await checkLinks('')
     await host.click('#invite .x')
     await host.click('[data-game=kickring] .enter')
     await host.click('#share')
     await checkLinks('?spiel=kickring')
     await host.click('#inviteStartWifi')
-    await host.waitForSelector('#wifiDialog[open] #wifiGameQr')
+    await host.waitForSelector('#wifiDialog[open] #wifiLink')
     await waitUrl(host,url+'?spiel=kickring')
     assert((await host.textContent('#wifiLink')).includes('?spiel=kickring'))
     await host.click('#wifiDialog .x')
@@ -210,7 +201,7 @@ async function run() {
     await host.waitForSelector('#wifiDialog[open] #wifiRetry')
     assert((await host.textContent('#wifiStatus')).trim().length>0)
     await expectNoCredentials(host)
-    assert(await host.locator('#wifiGameQr').isHidden())
+    assert(await host.locator('#wifiLink').isHidden())
     await waitUrl(host,prior)
     await setMode('ok')
     await host.click('#wifiRetry')
@@ -270,7 +261,7 @@ async function run() {
       }
     }
     assert.deepEqual(errors,[])
-    console.log('PASS mock WLAN, two QR images, game URL, guest restrictions, reset, cancellation, protection failure, host reload and last-tab cleanup')
+    console.log('PASS mock WLAN, manual credentials, game URL, guest restrictions, reset, cancellation, protection failure, host reload and last-tab cleanup')
   }finally{
     server.kill()
     if(browser)await browser.close()

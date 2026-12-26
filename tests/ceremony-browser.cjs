@@ -33,21 +33,24 @@ async function test(){
   for(const game of ['dagebaem','kickring']){
     const card='[data-game='+game+']'
     await host.click(card+' .enter')
-    await guest.tap(card+' .enter')
+    await guest.click(card+' .enter')
     if(game==='dagebaem'){
-      await h.locator('#roomStatus').filter({hasText:'2 /'}).waitFor()
+      await h.locator('#readyCount').filter({hasText:'/ 2'}).waitFor()
+      await h.locator('[aria-controls="room-page-1"]').click()
       await h.locator('[data-count="2"]').click()
       await readyAll(browser)
       await h.locator('#playBtn').click()
       await g.locator('#matchHud').waitFor()
-      await guest.tap('#back')
+      await guest.click('#back')
       await guest.locator('#home:visible, #confirm[open]').waitFor()
-      if(await guest.locator('#confirm').isVisible())await guest.tap('#accept')
+      if(await guest.locator('#confirm').isVisible())await guest.click('#accept')
       await guest.locator('#home').waitFor()
     }else{
       await h.locator('#roster').filter({hasText:'Mika'}).waitFor()
+      await h.locator('[aria-controls="room-page-help"]').click()
       await h.locator('#help').hover()
       await h.locator('[role=tooltip]').waitFor()
+      await h.locator('[aria-controls="room-page-0"]').click()
       await h.locator('#minutes [data-value="60"]').click()
       await readyAll(browser)
       await h.locator('#start').click()
@@ -55,6 +58,8 @@ async function test(){
     }
     await h.locator('.lc-show').waitFor({timeout:82000})
     assert.equal(await h.locator('.champ').count(),0)
+    await h.locator('.lc-actions #readyStrip #readyToggle').waitFor()
+    assert.equal(await host.locator('#readyStrip').count(),0)
     await h.locator('#skipReport').click()
     await h.locator('.lc-show:not([data-stage="0"])').waitFor()
     if(await h.locator('#nextAward').isVisible()){
@@ -62,17 +67,32 @@ async function test(){
       else await h.locator('#nextAward').click()
     }
     await h.locator('.champ').waitFor()
+    const controls=h.locator('.lc-actions #readyStrip')
+    await controls.locator('#readyAll').waitFor()
+    assert.ok(await controls.evaluate(el=>{
+      const rect=sel=>el.closest('.lc-actions').querySelector(sel).getBoundingClientRect()
+      const box=el.getBoundingClientRect()
+      return rect('#details').right<=box.left&&box.right<=rect('#again').left&&
+        rect('#again').top<box.bottom&&rect('#again').bottom>box.top
+    }),game+' result toolbar')
     if(game==='kickring'){
       await g.locator('.champ').waitFor()
+      await g.locator('.lc-actions #readyToggle').waitFor()
+      assert.equal(await g.locator('#readyAll').isVisible(),false)
+      await g.locator('#readyToggle').click()
+      await controls.locator('#readyCount').filter({hasText:'1 / 2'}).waitFor()
       assert.equal(await h.locator('.champ').textContent(),await g.locator('.champ').textContent())
       assert.equal(await g.locator('#again').isVisible(),false)
       assert.ok(await g.locator('.lc-show').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     }
+    await controls.locator('#readyAll').click()
+    await h.locator('.lc-actions #readyStrip[data-all=true]').waitFor()
     await h.locator('#details').click()
     assert.equal(await h.locator('#statistics tbody tr').count(),2)
     await h.locator('#statistics button').click()
     await h.locator('#reportBack').click()
     await h.locator('.lc-show').waitFor({state:'hidden'})
+    await h.locator('.room-dock #readyToggle[aria-pressed=false]').waitFor()
     await host.click('#back')
     await host.click(card+' .end')
     await host.click('#accept')

@@ -1,6 +1,23 @@
-import {pipeContact,flatten} from '../../public/kart95/physics.js'
+import {pipeContact,flatten,unit} from '../../public/kart95/physics.js'
 import {cancelDrift} from '../../public/kart95/track-core.js'
 import {hit} from './items.mjs'
+
+// Super Circuit uses actor-specific protected contacts. Record the
+// actual impact pose, not the spawn tile of a moving actor.
+function starContact(p,o,record,previous,tick){
+  if(o.type===146){
+    record(previous?'break':'crack')
+  }else{
+    if(![3,6,8,10,12,128,129,130,134,135,138,142,152,156,160,161,163].includes(o.type))return
+    const rider=o.type===3
+    const factor=rider||o.type===129?1.5:o.type===130?1/256:0
+    record('knock',{x:rider?p.x:o.x,y:rider?p.y:o.y,lift:o.lift,
+      dx:(p.dx||0)*unit*factor,dy:(p.dy||0)*unit*factor,
+      frame:o.frame+(rider?4:0),flip:!!o.flip})
+  }
+  p.poleTick=tick
+  p.poleSound=[6,8,10,12,129,134,146,152].includes(o.type)?'shell':'shellhit'
+}
 
 // Only contact changes cross the network. A late joiner can reconstruct
 // everything else from the course, variant and tick.
@@ -12,9 +29,13 @@ export function circuitContact(r,p,actors){
     if(!o.solid&&!o.trigger&&!(strong&&o.repel)||dx*dx+dy*dy>o.radius**2)continue
     if(o.type===138&&(road.surface(p.x,p.y)!==42||Math.max(Math.abs(dx),Math.abs(dy))>=14.4||p.air))continue
     const previous=road.actorEvents[o.index]
-    if(previous?.tick===r.tick)continue
+    if(previous?.tick===r.tick||previous?.kind==='knock')continue
     function record(kind,extra){
       road.actorEvents={...road.actorEvents,[o.index]:{kind,tick:r.tick,...extra}}
+    }
+    if(p.star){
+      starContact(p,o,record,previous,r.tick)
+      continue
     }
     if(o.trigger){record('flight');continue}
     if(strong){
@@ -30,7 +51,7 @@ export function circuitContact(r,p,actors){
         record('rider',{driver:p.n})
         break
       case 129:
-        if(o.crushing){cancelDrift(p);flatten(p,r.tick&1)}
+        if(o.crushing){p.pipeHit=(p.pipeHit||0)+1;cancelDrift(p);flatten(p,r.tick&1)}
         else pipeContact(p,[o],true)
         break
       case 134:

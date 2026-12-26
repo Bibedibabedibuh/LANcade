@@ -67,7 +67,7 @@ body.lc-ui {
 .lc-ui button:is(.soft,.primary,.enter,.planPrimary,.smallAction,.x,.choices button,.steps button,
   .tools button,dialog button,.modal button,.lc-action,#tools button,#keyGames button,#menu button,#hangar button,#panel button,
   #lobby button,#setup button,#app header button,#battle button,#play nav button,.setup-panel button,
-  #gameKeys,#share,#wide,#touchPause,#resume,#tune,#zoom,#sound,#pause,#rankToggle,#rankClose,#replayRanks,#abort,#fast,#helpBtn,#previewSpecial,#fullscreenBtn,#soundBtn,#exitBtn,
+  #gameKeys,#gameGraphics,#share,#wide,#resume,#tune,#zoom,#sound,#pause,#rankToggle,#rankClose,#replayRanks,#abort,#fast,#helpBtn,#previewSpecial,#fullscreenBtn,#soundBtn,#exitBtn,
   header nav button,#start,#startBtn,#playBtn,#accept,#back,#max,#scoreButton,#reset,#cancel,#social,#again,
   #restart,#audio,#guide,#rules,#listen,#full,#march,#mute,.sound,.help,.options button):not(:where(
   #code,#ships *,#roster *,#avatars *,[data-avatar],.lc-start,.fighter-card,.swatch,.slot,.target,.person,.hero,.item,.keycap,.tile)) {

@@ -1,3 +1,4 @@
+import {registerRoomSettings} from '../room-settings.js'
 import {rosterBots} from '../bot-controls.js'
 import { gameReport, statistics } from '../ceremony.js'
 import { RangeView, lockMouse } from './range-view.js'
@@ -68,7 +69,12 @@ $('audio').onclick=()=>{
 }
 window.addEventListener('pointerdown',unlock,{capture:true})
 window.addEventListener('keydown',unlock,{capture:true})
-document.addEventListener('visibilitychange',()=>music.play(active(state)&&connected&&!document.hidden))
+function syncMusic(){
+  const play=connected&&!document.hidden&&(state?.phase==='lobby'||active(state))
+  if(play&&!muted&&!music.ctx)unlock()
+  music.play(play)
+}
+document.addEventListener('visibilitychange',syncMusic)
 function updatePadKeys(){
   const keys=party?.keys
   const layouts={}
@@ -122,9 +128,22 @@ window.addEventListener('lancade-keys',updateKeys)
 function send(data){
   if(connected&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(data))
 }
+registerRoomSettings('aimgott',{
+  defaults:()=>({mapChoices:'yard',modeChoices:'classic',teams:false}),
+  read:()=>state&&({mapChoices:state.map,
+    modeChoices:state.mode,teams:state.teams,...(state.custom&&{custom:state.custom})}),
+  apply(values){
+    const map=Number.isInteger(values.mapChoices)?mapButtons[values.mapChoices]?.dataset.map:values.mapChoices
+    const mode=Number.isInteger(values.modeChoices)?Object.keys(MODES)[values.modeChoices]:values.modeChoices
+    if(Object.hasOwn(mapChoices,map))send({type:'map',map})
+    if(mode==='custom'&&values.custom)send({type:'custom',...values.custom,activate:true})
+    else if(Object.hasOwn(MODES,mode)&&mode!=='custom')send({type:'mode',mode})
+    if(typeof values.teams==='boolean')send({type:'teams',teams:values.teams})
+  }
+})
 function shareAim(t){
   if(t-aimSentAt<60||socket.bufferedAmount>16384||!document.hasFocus())return
-  const point=range.firstPerson||swipe?range.centerAim:cursor&&range.point(t,cursor)
+  const point=range.firstPerson?range.centerAim:cursor&&range.point(t,cursor)
   if(!point)return
   const x=Math.round(point.x*10000)/10000,y=Math.round(point.y*10000)/10000
   if(lastAim?.x===x&&lastAim.y===y&&t-aimSentAt<350)return
@@ -177,7 +196,7 @@ function tune(open){
 $('tune').onclick=()=>tune($('tune').getAttribute('aria-expanded')!=='true')
 function settings(){
   const playing=active(state)
-  const mouse=playing&&self()&&!range.firstPerson&&!range.mobile&&!direct
+  const mouse=playing&&self()&&!range.firstPerson&&!direct
   tune(false)
   $('mouseTools').hidden=!mouse
   $('audio').hidden=range.locked
@@ -192,13 +211,12 @@ function padAim(enabled){
   if(enabled){
     range.keyboard=false
     range.shooting=false
-    swipe=null
   }else if(!range.firstPerson&&!range.zoom)range.yaw=range.pitch=0
   settings()
 }
 let capturing=false
 async function capture(){
-  if(range.locked||range.mobile||direct||capturing)return
+  if(range.locked||direct||capturing)return
   tune(false)
   capturing=true
   try{
@@ -232,12 +250,12 @@ document.addEventListener('mousemove',e=>{
 window.addEventListener('blur',()=>{
   cursor=null
   readPad(null,null)
-  range.down.clear();range.shooting=false;swipe=null
+  range.down.clear();range.shooting=false
   tune(false)
 })
 $('start').onclick=e=>{
   // A timed start has no user gesture. Wait for the first click to lock.
-  if(e.pointerType!=='touch'&&navigator.userActivation?.isActive!==false)capture()
+  if(navigator.userActivation?.isActive!==false)capture()
   send({type:'start'})
   $('start').blur()
 }
@@ -246,7 +264,6 @@ $('resume').onclick=capture
 function zoom(){
   if(!active(state)||!self()||state.stage!==3||state.nextStageAt)return
   range.cycle()
-  if(range.zoom&&range.mobile&&!range.gamepad)feedback('Wischen zum Zielen · Tippen zum Schießen','',1200)
 }
 $('zoom').onclick=zoom
 function shoot(event){
@@ -268,9 +285,8 @@ function shoot(event){
   send({type:'shoot',roundId:state.roundId,targetId:target?.id??null,
     aimAt:target?.motion?paintedAt:undefined,...point})
 }
-let swipe
 $('range').addEventListener('pointermove',e=>{
-  if(e.isPrimary&&e.pointerType!=='touch'&&!range.firstPerson)cursor={clientX:e.clientX,clientY:e.clientY}
+  if(e.isPrimary&&!range.firstPerson)cursor={clientX:e.clientX,clientY:e.clientY}
 })
 $('range').addEventListener('pointerleave',()=>{cursor=null})
 $('range').addEventListener('pointerdown',e=>{
@@ -281,30 +297,13 @@ $('range').addEventListener('pointerdown',e=>{
   if(e.button===2){zoom();return}
   if(e.button!==0)return
   if(!range.locked)range.keyboard=false
-  if(!range.locked&&range.zoom){
-    swipe={x:e.clientX,y:e.clientY,id:e.pointerId,moved:false}
-    range.canvas.setPointerCapture(e.pointerId)
-    return
-  }
   range.shooting=range.locked&&state.stage===2
   shoot(e)
 })
-window.addEventListener('pointermove',e=>{
-  if(!swipe||e.pointerId!==swipe.id)return
-  const dx=swipe.x-e.clientX,dy=swipe.y-e.clientY
-  if(!swipe.moved&&Math.hypot(dx,dy)<5)return
-  swipe={x:e.clientX,y:e.clientY,id:e.pointerId,moved:true}
-  const a=2/Math.min(range.w,range.h)
-  range.rotate(dx*a,dy*a)
-})
 window.addEventListener('pointerup',e=>{
-  if(swipe?.id===e.pointerId){
-    if(!swipe.moved&&range.zoom)shoot(e)
-    swipe=null
-  }
   range.shooting=false
 })
-window.addEventListener('pointercancel',()=>{range.shooting=false;swipe=null})
+window.addEventListener('pointercancel',()=>{range.shooting=false})
 $('range').addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
   if(!active(state)||!self()||e.defaultPrevented||e.metaKey||e.altKey||(e.ctrlKey&&!e.code.startsWith('Control'))||e.target.tagName==='INPUT')return
@@ -366,7 +365,7 @@ function results(){
 }
 function panel(){
   const players=state.players, viewer=!self(), host=id===state.hostId
-  modes.show(state.mode,host,state.custom)
+  modes.show(state.mode,host,state.custom,state.savedRules)
   $('teams').checked=state.teams
   $('teams').disabled=!host
   const missingSide=state.teams&&new Set(players.filter(p=>p.online).map(p=>p.side)).size<2
@@ -448,9 +447,21 @@ function standings(valid){
     $('standings').append(row)
   }
 }
-function snapshot(next){
+function snapshot(next,firstState){
   const prev=state
   state=next
+  // Counts include misses and bot fire. The local trigger already played its shot.
+  if(!firstState&&!document.hidden&&state.phase==='running'&&prev?.roundId===state.roundId&&prev.leg===state.leg){
+    for(const p of state.players){
+      if(p.id===id)continue
+      const old=prev.players.find(q=>q.id===p.id)
+      if(old&&p.shots>old.shots){
+        // Two automatic shots can fall inside one 100 ms network update.
+        music.effect('remoteShot',weapon(state.stage,p.side))
+        if(p.shots-old.shots===2)music.effect('remoteShot',weapon(state.stage,p.side),cooldown(state.stage,p.side)/1000)
+      }
+    }
+  }
   for(const p of state.players)p.ink=party.playerInk?.(p.color)??p.color
   if(state.map!==prev?.map)$('viewport').dataset.scene=state.map
   received=performance.now()
@@ -459,7 +470,6 @@ function snapshot(next){
     paintedTarget=paintedExtra=null
     lastAim=null;aimSentAt=-Infinity
     missUntil=0;lastCount=null
-    swipe=null
     const keepKeyboard=range.keyboard&&prev?.roundId===state.roundId
     const keepPad=range.gamepad
     range.reset()
@@ -472,11 +482,11 @@ function snapshot(next){
   if(state.phase!==prev?.phase||state.leg!==prev?.leg){
     if(state.phase!=='lobby')modes.rules.close()
     document.body.classList.toggle('playing',active(state))
-    $('poster').hidden=$('panel').hidden=active(state)
+    // Keep readiness in the parent during the ceremony, above the modal result.
+    $('poster').hidden=$('panel').hidden=state.phase!=='lobby'
     $('gameplay').hidden=!active(state)
     if(!active(state)){release();range.gamepad=false}
     settings()
-    music.play(active(state)&&!document.hidden)
     if(state.phase==='running'&&prev?.phase==='countdown'){
       music.effect('go');feedback('Los!', 'hit',500)
     }
@@ -544,7 +554,7 @@ function controller(t){
     $('padSetup').hidden=!pad
     if(state?.phase==='lobby'){
       mapHint()
-      modes.rules.show(state.custom,id===state.hostId)
+      modes.rules.show(state.custom,id===state.hostId,state.savedRules)
     }
     $('padSettings').hidden=!pad
     $('inputHelp').hidden=!!pad
@@ -591,6 +601,7 @@ function startWithPad(){
   if(state.phase==='lobby'&&$('start').disabled)return
   unlock()
   padAim(true)
+  if(state.phase==='lobby')$('start').dispatchEvent(new Event('lancaderoundrequest'))
   send({type:'start'})
 }
 function render(t){
@@ -628,6 +639,7 @@ requestAnimationFrame(render)
 function connect(){
   if(!party||stopping)return
   const ws=socket=party.gameSocket(window)
+  let firstState=true
   const timer=setTimeout(()=>ws.close(),7500)
   ws.onmessage=({data})=>{
     if(ws!==socket||stopping)return
@@ -638,8 +650,9 @@ function connect(){
       const side=read('side')
       if(!msg.teams&&(side==='t'||side==='ct'))send({type:'side',side})
     }else if(msg.type==='state'){
-      snapshot(msg.state)
-      if(active(state))music.play(!document.hidden)
+      snapshot(msg.state,firstState)
+      firstState=false
+      syncMusic()
     }else if(msg.type==='miss'){
       missUntil=msg.until
       feedback('Daneben!', 'miss', 450)

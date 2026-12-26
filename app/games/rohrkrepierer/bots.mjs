@@ -50,7 +50,7 @@ export function bot(g,p,act){
       if(p.x>W-45)p.dir=-1
       p.moveUntil=t+30+Math.round(g.random()*63)
     }
-    if(p.since==null&&t>=(p.observe??0)){
+    if(p.since==null&&t>=p.lock&&t>=(p.observe??0)){
       const candidates=g.players.filter(q=>q!==p&&!allies(p,q)&&!q.dnf&&!q.dead&&q.safe<=t)
       const q=candidates.sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[g.random()<.6?0:Math.floor(g.random()*candidates.length)]
       if(!q)return
@@ -68,7 +68,7 @@ export function bot(g,p,act){
     }
   }
   if(p.since!=null&&t>=p.lock&&Math.abs(p.goal-p.angle)<3&&t-p.since>=p.want*.96){
-    // Keep the planned strength when the bot finishes aiming before reload.
+    // Keep the planned strength if aiming takes longer than charging.
     p.since=t-Math.ceil(p.want*.96)
     act(g,p,'up')
     p.observe=t+[198,150,116][l]+Math.floor(g.random()*27)

@@ -1,29 +1,81 @@
-// The race host chooses conditions once per heat. Spectators share
-// both the selected sky and the leader's progress through the course.
-export const weatherNames={inherit:'Wie Standard',clear:'Klar',rain:'Regen',snow:'Schnee',sand:'Sandsturm',night:'Nacht',random:'Zufällig',progressive:'Verlauf'}
-export function climates(name){
-  name=name.replace(/^SNES /,'')
-  const list=['clear']
-  if(/^(Peach Circuit|Luigi Circuit|Shy Guy Beach|Riverside Park|Cheep-Cheep Island|Lakeside Park|Mario Circuit|Donut Plains|Choco Island|Koopa Beach|Alpine Pass|Rice Terrace)\b/.test(name))list.push('rain')
-  if(/^(Snow Land|Vanilla Lake)\b/.test(name))list.push('snow')
-  if(/^(Yoshi Desert|Sunset Wilds|Sparkle Oasis)\b/.test(name))list.push('sand')
-  if(!/^(Boo Lake|Broken Pier|Ghost Valley|Bowser Castle|Rainbow Road)\b/.test(name))list.push('night')
+import {climateFlags} from './climate-table.js'
+
+// Keep the existing lobby and LAN keys for plain weather and plain lighting.
+// A combination is a single shared value, e.g. rain-night.
+const effects={clear:'Klar',rain:'Regen',snow:'Schnee',sand:'Sandsturm'}
+const lighting={original:'Standard',dusk:'Dämmerung',night:'Nacht'}
+const choices=new Map()
+export const weatherNames={inherit:'Wie Standard',...effects}
+for(const [kind,weather] of Object.entries(effects)){
+  for(const [light,label] of Object.entries(lighting)){
+    const key=light==='original'?kind:kind==='clear'?light:kind+'-'+light
+    choices.set(key,{kind,light})
+    weatherNames[key]=light==='original'?weather:kind==='clear'?label:weather+' · '+label
+  }
+}
+Object.assign(weatherNames,{random:'Zufällig',progressive:'Verlauf'})
+
+export function climates(track){
+  const flags=climateFlags(track)
+  const list=[]
+  for(const [key,{kind,light}] of choices){
+    if(flags.has(kind)&&flags.has(light))list.push(key)
+  }
+  for(const mode of ['random','progressive'])if(flags.has(mode))list.push(mode)
   return list
 }
-export function chooseSky(settings,name,random=Math.random){
+
+// Global preferences apply independently. A timed or random mode is only
+// entered on courses explicitly enabled in the checklist.
+export function chooseSky(settings,track,random=Math.random){
   const mode=settings.skies?.[settings.track]??settings.weather??'clear'
-  const allowed=climates(name)
-  if(mode==='random')return allowed[Math.floor(random()*allowed.length)]
-  if(mode==='progressive'&&allowed.length>1)return 'progressive'
-  return allowed.includes(mode)?mode:'clear'
+  const flags=climateFlags(track)
+  if(mode==='random'&&flags.has(mode)){
+    const possible=climates(track).filter(key=>choices.has(key))
+    return possible[Math.floor(random()*possible.length)]??'clear'
+  }
+  if(mode==='progressive'&&flags.has(mode))return mode
+  const option=choices.get(mode)
+  if(!option)return 'clear'
+  const kind=flags.has(option.kind)?option.kind:'clear'
+  const light=flags.has(option.light)?option.light:'original'
+  return light==='original'?kind:kind==='clear'?light:kind+'-'+light
 }
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
-export function atmosphere(sky,name,progress){
-  if(sky!=='progressive')return {night:+(sky==='night'),dusk:0,kind:sky,intensity:1}
-  const allowed=climates(name)
-  const kind=allowed.find(k=>!['clear','night'].includes(k))
+export function atmosphere(sky,track,progress){
+  const flags=climateFlags(track)
+  if(sky==='progressive'&&track.music==='dx34')return {night:0,dusk:0,kind:'rain',intensity:1-smooth(progress)}
+  if(sky!=='progressive'||!flags.has('progressive')){
+    const option=choices.get(sky)
+    const light=option?.light
+    return {night:+(light==='night'&&flags.has(light)),dusk:+(light==='dusk'&&flags.has(light)),
+      kind:flags.has(option?.kind)?option.kind:'clear',intensity:1}
+  }
+  const kind=['rain','snow','sand'].find(k=>flags.has(k))??'clear'
   const middle=smooth((progress-.26)/.14)*(1-smooth((progress-.59)/.14))
-  return {night:allowed.includes('night')?smooth((progress-.48)/.25):0,dusk:middle,kind,intensity:middle}
+  return {night:flags.has('night')?smooth((progress-.48)/.25):0,dusk:flags.has('dusk')?middle:0,kind,intensity:middle}
+}
+
+// Grade ambient surfaces before adding light, never the completed frame.
+// The same coefficients feed the GPU, the software road and the sky.
+export function ambientLight({kind,intensity,night,dusk},tick){
+  const rain=kind==='rain'?intensity:0
+  const storm=kind==='clear'?0:intensity
+  const saturation=1-.46*rain-.4*night
+  const brightness=1-.18*rain-.2*night-.09*dusk
+  let r=0,g=0,b=0,alpha=0
+  function tint(red,green,blue,a){
+    r=r*(1-a)+red*a;g=g*(1-a)+green*a;b=b*(1-a)+blue*a
+    alpha=alpha*(1-a)+a
+  }
+  tint(255,129,59,dusk*.19)
+  tint(16,40,118,night*.21)
+  tint(87,120,173,rain*.12)
+  if(kind==='sand')tint(223,155,65,intensity*(.28+.055*Math.sin(tick*.04)))
+  if(kind==='snow')tint(216,239,255,intensity*.09)
+  const beams=Math.max(night,dusk*.65,storm)
+  return {saturation,brightness,gain:brightness*(1-alpha),r,g,b,beams,
+    skyTint:alpha?'rgba('+[r/alpha,g/alpha,b/alpha,alpha].join(',')+')':null}
 }
 
 // Integrate distance between render samples. Multiplying the entire
@@ -43,7 +95,7 @@ function particleTravel(layer,state,tick,focus){
 export function paintWeather(screen,layer,state,tick,road,focus){
   const sky=state.settings.sky||'clear'
   if(sky==='clear'){
-    if(!layer.hidden){layer.hidden=true;screen.style.filter=''}
+    layer.hidden=true
     return
   }
   layer.hidden=false
@@ -51,19 +103,7 @@ export function paintWeather(screen,layer,state,tick,road,focus){
   if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
   const c=layer.getContext('2d')
   c.clearRect(0,0,w,h)
-  const {kind,night,dusk,intensity}=atmosphere(sky,road.name,state.skyProgress||0)
-  const rain=kind==='rain'?intensity:0
-  const css='saturate('+(1-.46*rain-.4*night).toFixed(2)+') brightness('+(1-.18*rain-.20*night-.09*dusk).toFixed(2)+')'
-  if(screen.style.filter!==css)screen.style.filter=css
-  function tint(color,strength){
-    if(strength<=0)return
-    c.fillStyle=color;c.globalAlpha=strength;c.fillRect(0,0,w,h)
-  }
-  tint('#ff813b',dusk*.19)
-  tint('#102876',night*.21)
-  tint('#5778ad',rain*.12)
-  if(kind==='sand')tint('#df9b41',intensity*(.28+.055*Math.sin(tick*.04)))
-  if(kind==='snow')tint('#d8efff',intensity*.09)
+  const {kind,intensity}=atmosphere(sky,road.art,state.skyProgress||0)
   if(intensity&&['rain','snow','sand'].includes(kind)){
     const mod=(a,b)=>a-b*Math.floor(a/b)
     const sand=kind==='sand',snow=kind==='snow'

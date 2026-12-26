@@ -93,7 +93,7 @@ test('One optional line per actual course and mirror, collected individually and
     assert.equal(p.coins,1)
     count++
   }
-  assert.equal(count,160)
+  assert.equal(count,220)
   const {change,settings}=roomRules(false)
   assert.ok(change('coinLine',true))
   change('preset','snes')

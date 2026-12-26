@@ -160,8 +160,8 @@ test('Schaden, Gift, Türme, Heilung und Beschwörungen werden korrekt zugeordne
  assert.equal(h.record.towerKills,2)
  h.hp-=8
  Object.assign(druid,{x:h.x,y:h.y})
- druid.skills[0]=1
- b.command(druid.id,{type:'cast',i:0})
+ druid.skills[1]=1
+ b.command(druid.id,{type:'cast',i:1})
  assert.equal(druid.record.healing,8)
  t.mobs=[]
  for(const a of t.heroes)a.shot=5

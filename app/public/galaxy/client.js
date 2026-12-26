@@ -45,15 +45,7 @@ controls.onclick=()=>{
   canvas.focus({preventScroll:true})
 }
 function fitGame(){
-  // Sharp bilinear: replicate whole pixels first, then let the browser
-  // interpolate just the remaining fraction. Keep the HUD at device resolution.
-  const filtered=enabled('bilinear')
-  const scale=filtered?Math.min(4,Math.max(1,Math.round(hud.canvas.width/ctx.canvas.width))):1
-  canvas.style.imageRendering=filtered?'auto':'pixelated'
-  if(canvas.width!==ctx.canvas.width*scale){
-    canvas.width=ctx.canvas.width*scale
-    canvas.height=ctx.canvas.height*scale
-  }
+  // The shared display filter scales the scene independently of the HUD.
   output.imageSmoothingEnabled=false
   dirty=true
 }
@@ -127,8 +119,9 @@ function setupTips(s,solo){
         'Bei Rückstand bekommst du bessere Beute und grüne Bonusgegner für Waffen-Upgrades. '+rankTip][s.catchup]
   }
 }
-function select(parent,title,choices,value,fn,disabled,description){
+function select(parent,title,choices,value,fn,disabled,description,key){
   const sel=node('select','',parent)
+  if(key)sel.dataset.option=key
   sel.setAttribute('aria-label',title)
   tip(sel,description)
   for(const [key,name] of choices)sel.add(new Option(name,key,false,key==value))
@@ -137,15 +130,19 @@ function select(parent,title,choices,value,fn,disabled,description){
 }
 const list=a=>a.map((name,i)=>[i,name])
 const numbered=(n,unit)=>Array.from({length:n},(_,i)=>[i+1,(i+1)+' '+unit])
+el('ships').closest('section .column').classList.add('room-choice')
 const menu=roomMenu({
+  root:el('hangar'),start:el('start'),localTools:[el('shake')],
   side:el('pilots').parentNode,game:[el('settings'),el('objective'),el('bonusPreview')],
   rules:[el('flightRules')],players:[el('bot'),el('count').parentNode,el('pilots')],
-  footer:[el('hint')],defaults:ruleDefaults,
+  footer:[el('hint')],
   help:['Wähle einen Jäger. Jeder hat eine eigene Spezialwaffe. Sammle Extras, weiche dem Beschuss aus und besiege die Bosse.',
     'Das Flughandbuch unter Hilfe erklärt Waffen und Wertung. Im Teammodus müssen beide Teams besetzt sein.'],
-  apply(values,now){
-    for(const key of Object.keys(ruleDefaults))if(values[key]!==now[key])send('config',{key,value:values[key]})
-  }
+  settings:{defaults:()=>ruleDefaults,apply(values,now){
+    for(const key of Object.keys(ruleDefaults)){
+      if(typeof values[key]===typeof ruleDefaults[key]&&values[key]!==now[key])send('config',{key,value:values[key]})
+    }
+  }}
 })
 function hangar(){
   const {rows,host,id,settings:s}=state
@@ -178,7 +175,7 @@ function hangar(){
   ]){
     const l=node('label',title,el(['respawn','catchup'].includes(key)?'flightRules':'settings'))
     l.dataset.tip=tips[key]
-    select(l,title,values,s[key],v=>send('config',{key,value:key==='mode'?v:+v}),!host||key==='minutes'&&s.mode==='endless',tips[key])
+    select(l,title,values,s[key],v=>send('config',{key,value:key==='mode'?v:+v}),!host||key==='minutes'&&s.mode==='endless',tips[key],key)
   }
   el('objective').textContent=modes[s.mode][1]
   el('pilots').replaceChildren()
@@ -208,7 +205,7 @@ function hangar(){
   el('start').disabled=!canLaunch(rows,s.mode)
   el('hint').textContent=!p?'Alle Plätze belegt. Du schaust zu.':!host?'Warte auf den Host':
     el('start').disabled?'Besetze beide Teams mit Spielern oder Bots.':solo?'Du kannst allein starten oder weitere Piloten hinzufügen.':'Alle Piloten starten gleichzeitig.'
-  menu(host,s,rows.length+'/12',el('start').disabled?el('hint').textContent:'')
+  menu.update(host,s,rows.length+'/12',el('start').disabled?el('hint').textContent:'')
   tip(el('start'),el('start').disabled?el('hint').textContent:solo?'Starte einen Soloflug ohne Bots.':'Der Countdown startet für alle Piloten gleichzeitig.')
 }
 const podium=ceremony('Galaxy Brawl')
@@ -239,11 +236,11 @@ function results(){
       table.id='table'
       box.append(table)
     },
-    onStep:({done,award,from})=>{
+    onStep:({done})=>{
       el('race').hidden=!done||rows.length===1
       if(!el('race').hidden)showRace(state)
-      sound.reveal(done,!!award,rows.length-from)
-    }
+    },
+    onCue:({done,award,from})=>sound.reveal(done,!!award,rows.length-from)
   })
 }
 function candidates(){
@@ -255,31 +252,6 @@ function nextTarget(){
   const rows=candidates()
   target=rows[(rows.findIndex(a=>a.id===target)+1)%rows.length]?.id
   dirty=true
-}
-function mobileRanking(){
-  if(state.rows.length===1||!matchMedia('(pointer:coarse) and (orientation:portrait)').matches)return
-  const list=el('targets'),valid=candidates()
-  if(!list.children.length){
-    for(const a of [...state.rows].sort((a,b)=>a.slot-b.slot)){
-      const b=node('button','',list)
-      b.onclick=()=>{manualTarget=true;target=a.id;input();dirty=true}
-      node('b','',b);node('span','',b)
-    }
-  }
-  for(const a of state.rows){
-    const b=list.children[a.slot]
-    b.disabled=!valid.includes(a)
-    b.setAttribute('aria-pressed',String(target===a.id))
-    b.firstChild.textContent=a.value
-    const wait=a.lock>0?a.lock+'s':a.lock?'aktiv':a.dead?'KO':''
-    const caption=a.rank+'  '+(wait?'['+wait+'] ':'')+'LV'+levelNumber(a.stage)+' '+a.name
-    if(b.lastChild.textContent!==caption){
-      b.lastChild.textContent=caption
-      party.portrait(b.lastChild,a.id)
-    }
-    b.style.borderLeft='3px solid '+pilotColor(a)
-    b.lastChild.style.color=pilotColor(a)
-  }
 }
 function update(next){
   const changed=next.phase!==state?.phase
@@ -315,7 +287,6 @@ function update(next){
       ghostsFading=false
       rankCells=[]
       fitHud()
-      el('targets').replaceChildren()
       manualTarget=false
       target=candidates()[0]?.id
       canvas.focus()
@@ -343,6 +314,8 @@ function connect(){
   const sock=ws=parent.PARTY.gameSocket(window)
   sock.onmessage=e=>update(JSON.parse(e.data))
   sock.onclose=e=>{
+    if(sock!==ws)return
+    sound.update({phase:'disconnected'})
     el('status').hidden=false
     el('status').textContent='Verbindung getrennt'
     if(![4001,4002,4004].includes(e.code))setTimeout(connect,900)
@@ -368,14 +341,12 @@ el('guide').onclick=()=>{
   el('help').showModal()
 }
 const enabled=id=>el(id).getAttribute('aria-pressed')==='true'
-const switches=['audio','crt','bilinear','shake']
+const switches=['audio','shake']
 const preferences=()=>Object.fromEntries(switches.map(k=>[k,enabled(k)]))
 const defaults=preferences()
 let preferenceKey
 function applySwitch(k,on){
   el(k).setAttribute('aria-pressed',String(on))
-  if(k==='bilinear')fitGame()
-  if(k==='crt')el('screen').classList.toggle('lines',on)
   if(k==='audio')sound.toggle(on)
 }
 function restorePreferences(){
@@ -438,28 +409,6 @@ canvas.onmousedown=e=>{
   if(e.clientX-b.left<W/640*b.width)bind('Mouse'+e.button,true)
 }
 window.addEventListener('mouseup',e=>bind('Mouse'+e.button,false))
-for(const b of document.querySelectorAll('[data-key]')){
-  b.onpointerdown=e=>{
-    b.setPointerCapture(e.pointerId)
-    if(b.dataset.key==='target')nextTarget()
-    sources.set(e.pointerId,[b.dataset.key]);input()
-  }
-  b.onlostpointercapture=e=>{sources.delete(e.pointerId);input()}
-}
-const stick=el('stick')
-stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stick.onpointermove(e)}
-function axes(x,y){
-  return [x<-.25&&'left',x>.25&&'right',y<-.25&&'up',y>.25&&'down'].filter(Boolean)
-}
-stick.onpointermove=e=>{
-  if(!stick.hasPointerCapture(e.pointerId))return
-  const b=stick.getBoundingClientRect()
-  const x=(e.clientX-b.left)/b.width*2-1,y=(e.clientY-b.top)/b.height*2-1
-  const scale=27/Math.max(1,Math.hypot(x,y))
-  stick.firstChild.style.transform='translate('+x*scale+'px,'+y*scale+'px)'
-  sources.set('stick',axes(x,y));input()
-}
-stick.onlostpointercapture=()=>{stick.firstChild.style.transform='';sources.delete('stick');input()}
 const blockedPad=new Set()
 function pollPad(accept=true){
   let pad
@@ -498,7 +447,6 @@ function frame(now){
       render(ctx,display,target,enabled('shake'),hud,shortcuts,ghostMotion,rankCells)
       output.drawImage(ctx.canvas,0,0,canvas.width,canvas.height)
     }else if(sliding&&state.freeze===undefined)drawRanks(hud,display,target,shortcuts,rankCells)
-    if(dirty)mobileRanking()
     if(rows.length>1&&(dirty||arrowsMoving||botFrame||ghostsFading))arrowsMoving=drawBorders(borders,display,arrowMotion,now,ghostMotion)
     if(rows===state.rows)botFrame=null
     dirty=false

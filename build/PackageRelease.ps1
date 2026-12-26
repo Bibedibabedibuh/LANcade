@@ -35,12 +35,19 @@ $dir = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUn
 $target = Join-Path $dir.FullName "LANcade-$version-Desktop.zip"
 $temp = "$target.$([guid]::NewGuid().ToString('N')).tmp"
 try {
-  $zip = [IO.Compression.ZipFile]::Open($temp, 'Create')
+  # Use standard Deflate with a larger search budget for the embedded Node runtime.
+  $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+  if (-not (Test-Path -LiteralPath $sevenZip)) { $sevenZip = (Get-Command 7z.exe -ErrorAction Stop).Source }
+  $stage = [IO.Directory]::CreateTempSubdirectory('LANcade-zip-')
   try {
-    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $exe.FullName, 'LANcade.exe')
-    $stream = $zip.CreateEntry('Start-hier.txt').Open()
-    try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
-  } finally { $zip.Dispose() }
+    [IO.File]::Copy($exe.FullName, (Join-Path $stage.FullName 'LANcade.exe'))
+    [IO.File]::WriteAllBytes((Join-Path $stage.FullName 'Start-hier.txt'), $bytes)
+    Push-Location $stage.FullName
+    try {
+      & $sevenZip a -tzip -mm=Deflate -mx=9 -mfb=128 -bd $temp LANcade.exe Start-hier.txt
+      if ($LASTEXITCODE) { throw 'ZIP compression failed.' }
+    } finally { Pop-Location }
+  } finally { $stage.Delete($true) }
   if ((Get-Item -LiteralPath $temp).Length -gt 256MB) { throw 'ZIP exceeds updater limit.' }
   $zip = [IO.Compression.ZipFile]::OpenRead($temp)
   try {

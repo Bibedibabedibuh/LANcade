@@ -367,7 +367,7 @@ for(const [track,mirror,cc,late,photo] of [
     [26,flip,0],[24,flip,2],[26,flip,3],[40,flip,2],
     [6,flip,3,null,[11,10,8,21580,21596.6]],
     [0,flip,0,null,[5,3,3,19621.2]],
-    [3,flip,0,[2,9,8],[4,5,3,35192]],
+    [3,flip,0,[0,2,6],[11,5,2,32436.4,32453]],
     [41,flip,2,[0,7]],
   ])
 ])test('12 drivers racing on network inputs, course '+track+' mirror '+mirror+' class '+cc,t=>{
@@ -382,7 +382,9 @@ for(const [track,mirror,cc,late,photo] of [
       if(p.finish==null){
         // With the coins from star impacts in play, a short brake on
         // the final straight keeps the one-frame photo on both layouts.
-        const brake=track===6&&i===11&&s.tick>=1270&&s.tick<1284
+        // Moving castle blocks change arrival times. Recreate the close
+        // finish and the three timeouts with explicit braking inputs.
+        const brake=track===3&&([0,2,6].includes(i)&&s.tick>1860||i===11&&s.tick>=1900&&s.tick<1933)||track===6&&i===11&&s.tick>=1270&&s.tick<1284
         const keys=brake?BRAKE:botKeys({...p,bot:1},race)|(p.item?FIRE:0)
         command(i,keys)
         command(i,0,0)
@@ -392,10 +394,16 @@ for(const [track,mirror,cc,late,photo] of [
   }
   r.advance(-r.start,0)
   let rejoined=false,star=false,photoChecked=false,peakLoose=0
+  const plantHits=new Set()
   for(let n=0;n<5500&&r.state.phase==='running';n++){
     r.advance(3,steer)
     r.same()
     peakLoose=Math.max(peakLoose,r.state.looseCoins.length)
+    if(track===3&&r.state.tick>=488&&r.state.tick<491){
+      assert.equal(r.state.players[1].poleTick,488)
+      assert.equal(r.state.actorEvents[2].driver,r.state.players[1].n)
+    }
+    if(track===11)for(const p of r.state.players)if(p.fishSpin)plantHits.add(p.id)
     const holder=r.state.players.findIndex(p=>p.star>30&&p.finish==null)
     if(holder>=0&&!star){
       r.sockets[holder].close()
@@ -452,7 +460,9 @@ for(const [track,mirror,cc,late,photo] of [
   assert.equal(finished.size,12-(late?.length||0))
   if(track===11){
     assert.equal(peakLoose,4)
-    assert.deepEqual(finished.get('p8').slice(0,2),[29714,10])
+    // Choco Island 2 now uses the same deflection as GP plants.
+    assert.deepEqual([...plantHits],['p9','p10','p5'])
+    assert.deepEqual(finished.get('p8').slice(0,2),[31390.6,10])
   }
   if(track===6){
     assert.equal(peakLoose,3)

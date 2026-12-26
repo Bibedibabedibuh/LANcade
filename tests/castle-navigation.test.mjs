@@ -12,6 +12,22 @@ function setup(n=1,config={}){
  return {b,t,nav:t.nav,h:t.heroes[0]}
 }
 
+test('Felsenpass · nach einer Verfolgung blockiert kein Rückweg die letzte Zusammenführung',()=>{
+ const {nav,t,b}=setup(1,{layout:8})
+ const line=b.map.paths[0]
+ const corner=line.findIndex(p=>p.x===832&&p.y===3264)
+ assert.ok(corner>0)
+ const leader={id:100,k:0,hp:100,x:824,y:3181,path:0,next:corner}
+ const front={...leader,id:101,x:839,y:3201,path:1,next:corner+1}
+ t.mobs.push(leader,front)
+ assert.ok(nav.clear(leader,line[corner+1]))
+ nav.wait.set(leader,39)
+ nav.march(leader,line,60)
+ assert.equal(leader.next,corner+1)
+ nav.march(leader,line,60)
+ assert.ok(leader.y<3181)
+})
+
 test('Bäume, Fels, Fluss und Burg sperren die tatsächlichen Kacheln in allen sechs Landschaften',()=>{
  const found=new Set()
  for(const layout of settings.layout[1])for(const land of settings.land[1].keys()){
@@ -285,4 +301,20 @@ test('Eine neue Baustelle verwirft den Laufweg und geschlossene Ecken lassen kei
  nav.mask[nav.index({x:p.x,y:q.y})]=1
  assert.ok(nav.free(p)&&nav.free(q))
  assert.ok(!nav.clear(p,q))
+})
+
+test('In der engen Schlusskurve kann die Vorderreihe nach einem Stau abbiegen',()=>{
+ const {b,t,nav}=setup(1,{layout:8})
+ const line=t.nav.map.paths[0],goal=line.at(-3)
+ const m=Object.assign(b.spawn(t,0),{next:line.length-3,x:goal.x-32,y:goal.y-30})
+ const block=Object.assign(b.spawn(t,0),{x:m.x+18,y:m.y+17})
+ const origin=[m.x,m.y]
+ assert.equal(nav.clear(m,line.at(-2)),true)
+ assert.ok(nav.occupied(m,{x:m.x+4,y:m.y+4}))
+ nav.wait.set(m,39)
+ nav.march(m,line,57.6)
+ assert.equal(m.next,line.length-2)
+ assert.deepEqual([m.x,m.y],origin)
+ nav.march(m,line,57.6)
+ assert.ok(m.y<origin[1]&&distance(m,block)>24)
 })

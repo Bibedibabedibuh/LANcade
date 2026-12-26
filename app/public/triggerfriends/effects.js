@@ -1,3 +1,4 @@
+import {weapon} from './wood.js'
 import {dist,trace,sees} from './rules.js'
 const tau=Math.PI*2
 // Read the Toybox TNT sheet directly. Its renderer assumes a tile grid and
@@ -117,12 +118,12 @@ function spill(blocks,x,y,id,full,angle,k){
 }
 export function effects(){
   const feet=new Map()
-  let parts=[],marks=[],pools=[],mode,last=0
-  function reset(){parts=[];marks=[];pools=[];feet.clear();last=0}
+  let scars=[],parts=[],marks=[],pools=[],mode,last=0
+  function reset(){scars=[];parts=[];marks=[];pools=[];feet.clear();last=0}
   function splat(x,y,t,size,a,wall=false,box){
     marks.push({x,y,t,size,a,wall,box})
   }
-  function add([id,t,kind,x,y,k,a],blocks,prefs){
+  function add([id,t,kind,x,y,k,a,drop],blocks,prefs){
     if(mode!==prefs.gore){reset();mode=prefs.gore}
     const full=mode===2
     let seed=id
@@ -131,11 +132,22 @@ export function effects(){
       parts.push({type,x,y,k,t,life,z,up,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
         spin:speed?(random()-.5)*17:0,a:type==='present'?0:angle})
     }
+    if(kind==='burst'||kind==='impact'||kind==='break'){
+      const blast=kind==='burst'
+      if(!scars.some(v=>dist(v,{x,y})<(blast?.65:.16)&&v.blast===blast)){
+        scars.push({x,y,a,t,blast,size:blast?2.45:kind==='break'?.72:k===8?.28:.15})
+        if(scars.length>144)scars.shift()
+      }
+      if(kind==='impact')for(let j=0;j<(k===8?6:2);j++)push('chip',1+random()*3,a+Math.PI+random()-.5,.48,2)
+    }
     if(kind==='out'||kind==='hit'){
       push('bolt',2,a+1.4,1.4,4)
       const dead=kind==='out'
+      if(dead&&drop!=null){push('gear',4,a+1.6,1.55,3.8);parts.at(-1).gear=drop}
+      if(k===6||k===4)push('smoke',.7,a,.55,2)
+      if(k===8||k===9||k===7)for(let i=0;i<6;i++)push('chip',k===8?8:4,a+random()-.5,.85,3)
       if(full){
-        const radial=k===4||k===5
+        const radial=k===4||k===5||k===9
         const jets=dead?(radial?24:16):k===1?6:3
         for(let i=0;i<jets;i++){
           const angle=radial?a+tau*i/jets:a+(random()-.5)*(k===1?1.95:1.32)
@@ -188,7 +200,17 @@ export function effects(){
   function draw(c,t,s,prefs,blocks,me,player){
     if(mode!==prefs.gore){reset();mode=prefs.gore}
     const dt=Math.max(0,Math.min(.045,(t-last)/60));last=t
-    const visible=o=>!player||!me||sees(blocks,me,o)
+    const visible=o=>!player||me&&sees(blocks,me,o)
+    for(const m of scars)if(visible(m)){
+      c.save();c.translate(m.x,m.y);c.rotate(m.a)
+      c.globalAlpha=m.blast?.67:.85
+      if(m.size>.5)prop(c,'scorch',m.size)
+      else{
+        oval(c,0,0,m.size*.63,m.size*.48,'#d49148')
+        oval(c,0,0,m.size*.51,m.size*.39,'#160d08')
+      }
+      c.restore()
+    }
     pools=pools.filter(m=>t-m.t<(mode===2?1080:720))
     marks=marks.filter(m=>t-m.t<720&&(m.box==null||!(s.broken>>m.box&1))).slice(-192)
     if(mode===2)for(const p of s.players){
@@ -265,7 +287,10 @@ export function effects(){
       c.globalAlpha=Math.min(1,(p.life-age)*13)
       if(p.type==='flash'&&p.k===4)c.scale(4,4)
       if(p.type==='eye'&&age>2.55)c.scale(1,.48)
-      paint(c,p.type,age,p.k);c.restore()
+      if(p.type==='gear')weapon(c,p.gear)
+      else if(p.type==='smoke'){c.globalAlpha*=Math.max(0,1-age*1.8);prop(c,'puff',.45+age)}
+      else paint(c,p.type,age,p.k)
+      c.restore()
     }
   }
   return {draw,add,reset}

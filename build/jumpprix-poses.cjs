@@ -42,13 +42,6 @@ const styles={
     body:['.K22225554K.','K32221145aK.','K3221bb55cbK','K222ab55cccK','K221ab55cccK','K221ab59ccbK','K211aa55cbbK','K2211a44bbK.','.K2111aaaK..','..KK1111K...'],
     small:['K322455bK','K22ab55cK','K21ab59bK','.K11a44K.']
   },
-  Bowser:{
-    colors:'211810 fffbff bdc5ce a55200 ff9410 ffce10 940810 de1810 ff5231 296b21 73b518 a5de31 bd6b39 ef9c63 ffce94',
-    head:[0,11],front:[0,11],shoe:'123',hand:'123',
-    back:['....KKK.KK....','..KK565K65KK..','.KcK566665KcK.','.KcK456654KcK.','.KbK845548KbK.','..K78455487K..','..K78455487K..','...K745547K...','....K4554K....','.....KKKK.....'],
-    body:['.K22KKKKKK..','K32KGKKWGK2K','K3221abbbbcK','K321abcccccK','K321aaaaaaaK','K321bbcccccK','K321aaaaaabK','K221bbcccccK','.K211aaaaaK.','..KK11111K..'],
-    small:['K22GKKGK..','K321bcccK.','K321aaaaK.','K211bbcbK.','.KK111KK..']
-  },
   Koopa:{
     colors:'211810 fffbff bdbdce ad6b08 f7ad10 ffde31 397310 73b518 a5de18 940842 ce104a ef3163 946342 d69c6b ffe7b5',
     head:[0,10],front:[0,10],shoe:'456',hand:'123',
@@ -56,29 +49,13 @@ const styles={
     body:['..K22K..','.K2acbK.','K22abccK','K2GaaaaK','K2GabccK','K2GaaaaK','K2GabccK','K2GaabbK','.K2aaaK.','..KKKK..'],
     small:['.K2abcK','K2GaaaK','K2abccK','.KaaaK.']
   },
-  'Shy Guy':{
-    colors:'21181a fffbff c6ceef 941018 d61021 ff3131 21397b 315abd 5a8cff 8c5218 e78c10 ffd621 c65a31 f7955a ffb57b',
-    head:[0,13],front:[0,13],shoe:'456',hand:'123',
-    back:['....KKKKK....','..KK23332KK..','.K233333332K.','.K233333322K.','K23333332221K','K22222222221K','K11111111111K','K77777777777K','K11222222211K','.K222222221K.','.K122222211K.','..K1111111K..','...KKKKKKK...'],
-    body:['..K12222K..','.K2223332K.','.K2222332K.','K12222222K.','K17777997K.','K11111771K.','K12222222K.','K122223332K','K111222222K','.KK11111KK.'],
-    small:['K2277972K','K1111112K','.K22222K.']
-  },
-  Lakitu:{
-    colors:'211818 fffbff bdcece ad3100 f77b00 ffce10 296b18 6bad18 a5d610 526373 84949c e7f7ff ad3100 f77b00 ffce10',
-    head:[0,10],shoe:'123',hand:'123',
-    front:['......KK.....','.....KK......','....K2332K...','..KK333333KK.','.KWWKK3KKWWK.','.KWWKWKKKWWK.','.KGGKK3KKGGK.','..KK33333KK..','...K23332K...','....KKKKK....'],
-    back:['.....KK.....','....KK......','...K2332K...','..K233332K..','..K333333K..','.KK222222KK.','.K11111111K.','..K222222K..','...K1221K...','....KKKK....'],
-    body:['..K222K..','.K23332K.','K2233332K','K2233332K','K2223322K','.K11221K.','..KKKK...'],
-    small:['.K23332K.','K2223322K','.K11111K.']
-  },
-  Kamek:{
-    colors:'181829 fffbff adceef 182984 314ad6 427bf7 a55210 ef9421 ffd621 9c0818 e71821 ff6363 bd4231 f78452 ffc58c',
-    head:[0,10],shoe:'456',hand:'abc',
-    front:['.....KK.....','....K32K....','...K3322K...','..K333322K..','.KWWWWWWWWK.','KGGKKGGKKGGK','K2KWWKKWWK2K','K2KWWKKWWK2K','.KbKKccKKbK.','..KabbbbaK..','...KKKKKK...'],
-    back:['....KKK....','...K332K...','..K33322K..','..K33322K..','.K2333221K.','.K2222221K.','KWWWWWWWWWK','KGGGGGGGGGK','.K2222221K.','..K11111K..','...KKKKK...'],
-    body:['..KGGWK..','.K2GWWWK.','.K22GWWK.','.K322GWK.','K2322GW2K','K23222G2K','K2232222K','K1223332K','K1222222K','.K11111K.'],
-    small:['.K2GW2K.','K2322G2K','K223222K','K122222K','.K1111K.']
-  }
+}
+// Daisy uses a short auburn hairstyle, orange border and flower brooch.
+styles.Daisy={...styles.Peach,
+  colors:'211021 fffbff a5c5e7 ce4200 ff9400 ffde29 6b2108 b54200 f78418 005263 10b5ad 84ffde b55221 ff9c63 ffdead',
+  head:[0,11],front:[0,11],
+  back:['.....K3K3K3K....','.....K3W8W3K....','...KK555555KK...','..K5566666655K..','.K556655555655K.','.K555555555555K.','..K4555445554K..','.K445545545544K.','K55444544544455K','.KK44K4444K44KK.','...KK.KKKK.KK...'],
+  hem:['..K32222223K..','.K3322222233K.','K333323323333K','K222232232222K','.K1111111111K.','..KKKKKKKKKK..']
 }
 
 // Eliminate the runtime zoom of the six War frames. Compose side, front and
@@ -110,8 +87,6 @@ function face(img,style,palette,front){
   return lines
 }
 const shell=['...KKKK...','..KW66WK..','.KW5665WK.','KW544445WK','KW445554WK','KW545554WK','KW544445WK','.KG5555GK.','..KGGGGK..','...KKKK...']
-const spiked=['....KKK....','..KKWcWKK..','.KW8bc98WK.','KW7887887WK','KcK87K78KcK','KW7778777WK','K78K9K9K87K','.KWc888cWK.','..KGWWWGK..','...KKKKK...']
-const cloud=['.....KKKKK.....','..KKKWWWWWKKK..','.KWWWWWWWWWWWK.','KWWWWKWWWKWWWWK','KWWWWKWWWKWWWGK','KGWWWWWWWWWWGGK','.KGGWWWWWGGGGK.','..KKGGGGGGGKK..','....KKKKKKK....']
 const shoe=['.KKK..','K233K.','K2233K','K1111K','.KKKK.']
 const boot=['.KKKK..','K2333K.','K22333K','K12222K','K11111K','.KKKKK.']
 const hand=['.KK.','K33K','K23K','.KK.']
@@ -125,11 +100,11 @@ const suits={
   Peach:{123:ivory,789:red},Yoshi:{123:red,456:gold},
   Toad:{123:red,456:gold},Wario:{123:red,456:ivory},
   'Donkey Kong':{123:'7b1800 bd3910 ff7331',456:ivory},
-  Bowser:{123:gold,456:ivory,789:red},Koopa:{456:red,abc:ivory},
-  'Shy Guy':{123:ivory,456:red,789:gold},Lakitu:{123:gold,456:red,789:ivory},
-  Kamek:{123:red,456:ivory,789:gold}
+  Koopa:{456:red,abc:ivory},
+  Daisy:{123:ivory,789:red}
 }
-function buildActor(atlas,img,name,id,flight,fire){
+function buildActor(atlas,img,name,id,flight,fire,moves,walkers){
+  if(name==='Koopa Troopa')name='Koopa'
   const style=styles[name],palette=paletteOf(style)
   const fireColors=style.colors.split(' ')
   for(const [keys,values] of Object.entries(suits[name])){
@@ -138,11 +113,9 @@ function buildActor(atlas,img,name,id,flight,fire){
   const firePalette=paletteOf({colors:fireColors.join(' ')})
   const side=face(img,style,palette,false)
   const front=typeof style.front[0]==='string'?style.front:face(img,style,palette,true)
-  const peach=name==='Peach',yoshi=name==='Yoshi',dk=name==='Donkey Kong'
-  const bowser=name==='Bowser',koopa=name==='Koopa',shy=name==='Shy Guy'
-  const lakitu=name==='Lakitu',mage=name==='Kamek',wario=name==='Wario',toad=name==='Toad'
+  const daisy=name==='Daisy',peach=name==='Peach'||daisy,yoshi=name==='Yoshi',dk=name==='Donkey Kong'
+  const koopa=name==='Koopa',wario=name==='Wario',toad=name==='Toad'
   // Preserve the distinctive trim of hats, hair, glasses and collars.
-  if(mage)side.splice(0,5,'.KKKKKKKKK......','.K22333332K.....','.K223322222K....','..K2KWWWWWWGK...','...KGGGGGGGGGK..')
   if(peach){
     side[0]='......K6K6K6K...'
     side[1]='.....KK6W8W6KK..'
@@ -150,13 +123,18 @@ function buildActor(atlas,img,name,id,flight,fire){
     front[1]='.....K6W8W6K....'
     front[2]='....K5666665K...'
   }
+  if(daisy){
+    for(const rows of [side,front]){
+      rows[0]='......K3K3K3K...';rows[1]='......K3W8W3K...'
+      rows[2]='.....K6555556K..'
+    }
+  }
   if(yoshi){
     side.splice(0,2,'.......KK.K.....','......KWWKWK....')
     side[7]='...K2GWW222221K.'
     side[8]='....K22WGKKKKK..'
   }
   if(dk){front[0]='......KKKK......';front[1]='.....K233KK.....'}
-  if(bowser){front[0]='......K44K......';front[4]='.K4KWW2552WWK4K.';front[1]='....KK5555KK....'}
   if(koopa){front[0]='.....KKKKK......';front[1]='....K3W3W3K.....';front[2]='....K3WKW3K.....'}
   function frame(target,size,column,row){
     const grid=Array.from({length:size},()=>Array(size).fill('.'))
@@ -171,7 +149,7 @@ function buildActor(atlas,img,name,id,flight,fire){
         if(c!=='.')put(left+(mirror?row.length-1-i:i),y+j,'123'.includes(c)?ramp[+c-1]:c)
       }
     }
-    // Pixel outlines for articulated upper arms, shins and the wand shaft.
+    // Pixel outlines for articulated upper arms, shins and sleeves.
     function limb(x,y,u,v,ramp,r=1){
       const n=Math.max(Math.abs(x-u),Math.abs(y-v),1)
       for(const edge of [1,0])for(let i=0;i<=n;i++){
@@ -188,21 +166,23 @@ function buildActor(atlas,img,name,id,flight,fire){
         if(key==='.')continue
         const u=column*size+size-1-x,slot=slots.indexOf(key)
         if(target===atlas&&row%2)fire.pixel(u,id*size+y,firePalette[slot].color)
+        if(target===moves&&row%3===1)moves.pixel(u,(row+1)*size+y,firePalette[slot].color)
         if(column<21)target.pixel(u,row*size+y,palette[slot].color)
       }
     }
     return {stamp,limb,save}
   }
-  const bulk=dk||bowser||wario
+  const bulk=dk||wario
   const leg=toad?'GWW':peach?'abc':'123'
-  const armColor=peach||shy||mage?'123':toad?'abc':wario?'456':'123'
+  const armColor=peach?'123':toad?'abc':wario?'456':'123'
   function details(stamp,cx,top){
     if(yoshi){
       stamp(['.K4K','K56K','.K4K'],cx-5,top+2)
       stamp(['K44K','K55K','.KK.'],cx-5,top+5)
     }
     if(wario)stamp(['K.K..KK','KKKKKKK','.KKKK..'],cx+2,top+7)
-    if(peach)stamp(['K9K','K8K','.K.'],cx-3,top+7)
+    if(daisy)stamp(['.W.','W8W','.W.'],cx-4,top+7)
+    else if(peach)stamp(['K9K','K8K','.K.'],cx-3,top+7)
   }
   // Three saddle poses at each size: seated, arm drawn back, reach.
   // Yoshi is painted in front of the rider at the same pivot as Mario.
@@ -218,18 +198,14 @@ function buildActor(atlas,img,name,id,flight,fire){
     limb(knee,hip,knee-1,29,leg)
     stamp(foot,knee,32-foot.length,style.shoe)
     if(peach)stamp(['..K4565K.','.K556554K','K455445K.','K54454K..','.K444K...','..KKK....'],10,shoulder-3)
-    if(bowser||koopa)stamp(bowser?spiked:shell,11,shoulder-2)
+    if(koopa)stamp(shell,11,shoulder-2)
     if(yoshi)stamp(['K....','K3K..','K33KK','K233K','.KKKK'],10,hip-3)
     limb(15,hip-1,hx,top+side.length-2,armColor,big?2:1)
     stamp(body,15,shoulder-2)
     if(peach)stamp(big?style.hem:['.K322223K.','K32122123K','K12222221K','.KKKKKKKK.'],16,hip-2)
-    if(mage||shy)stamp(['.K222222K.','K12222221K','.KKKKKKKK.'],15,hip-1)
-    if(lakitu)stamp(['.KKWWWWKK.','KWWWWWWWWK','KGGWWWWGGK','.KKGGGGKK.','...KKKK...'],14,hip-2)
     // Bent outside leg and boot, tucked against the saddle.
-    if(!lakitu){
-      limb(13,hip-1,knee-3,hip+1,leg,big?2:1)
-      stamp(foot,knee-3,31-foot.length,style.shoe)
-    }
+    limb(13,hip-1,knee-3,hip+1,leg,big?2:1)
+    stamp(foot,knee-3,31-foot.length,style.shoe)
     stamp(side,hx,top)
     details(stamp,hx,top)
     if(dk)stamp(['455','495','454','.4.'],18,shoulder)
@@ -237,7 +213,7 @@ function buildActor(atlas,img,name,id,flight,fire){
     const elbow=wind?11:reach?17:15
     limb(13,shoulder+1,elbow,shoulder+(wind?1:reach?2:4),armColor,big&&bulk?2:1)
     limb(elbow,shoulder+(wind?1:reach?2:4),tx,ty,armColor)
-    stamp(dk||bowser?paw:big?fist:hand,tx,ty-2,style.hand)
+    stamp(dk?paw:big?fist:hand,tx,ty-2,style.hand)
   }
   // Body pivots for the six SMW cape phases, from flare to vertical
   // dive. Each pose has a distinct shoulder, hip, boot and hand position.
@@ -254,24 +230,75 @@ function buildActor(atlas,img,name,id,flight,fire){
     const diving=f>=4
     const turned=rows=>Array.from({length:rows[0].length},(_,i)=>rows.map(r=>r[i]||'.').reverse().join(''))
     // Boots trail the torso and rise above the head as the cape folds.
-    if(!lakitu){
-      limb(hip,hy,foot,fy,leg,2)
-      stamp(diving?turned(boot):boot,foot,fy-3,style.shoe)
-    }
-    if(bowser||koopa)stamp(bowser?spiked:shell,hip-2,hy-8)
+    limb(hip,hy,foot,fy,leg,2)
+    stamp(diving?turned(boot):boot,foot,fy-3,style.shoe)
+    if(koopa)stamp(shell,hip-2,hy-8)
     if(peach)stamp(['.K55554K','K655544K','K55544K.','.KKKKK..'],sx-4,sy-7)
-    if(lakitu)stamp(cloud,hip,hy-4)
     limb(sx,sy,hip,hy,armColor,2)
     stamp(f<2?style.body:turned(style.body),hip+2,hy-(f<2?6:5))
     if(peach)stamp(f<2?style.hem:turned(style.hem),hip-2,hy-(f<2?2:7))
-    if(mage||shy)stamp(['.K222222K.','K12222221K','.KKKKKKKK.'],hip,hy)
     const head=diving?turned(side):side
     limb(sx,sy,hx,top+head.length-3,armColor,2)
     stamp(head,hx,top)
     if(!diving)details(stamp,hx,top)
     if(dk)stamp(['455','495','454','.4.'],sx+2,sy)
     limb(sx-2,sy,tx,ty,armColor,bulk?2:1)
-    stamp(dk||bowser?paw:fist,tx,ty-2,style.hand)
+    stamp(dk?paw:fist,tx,ty-2,style.hand)
+  }
+  // Overworld: six dedicated 16px frames. Keep the face at its native
+  // pitch, alternate the feet and bob the crown by one pixel.
+  for(let n=0;n<6;n++){
+    const {stamp,save}=frame(walkers,16,n,id)
+    const head=[front,side,style.back][n>>1],step=n&1
+    stamp(['.KKKKKK.','K223322K','K122221K','.K1111K.'],8,10)
+    stamp(['KKKK','K23K','.KK.'],6,13-step,style.shoe)
+    stamp(['KKKK','K23K','.KK.'],10,12+step,style.shoe)
+    stamp(head,8,Math.max(0,Math.min(step,13-head.length)))
+    save()
+  }
+  // Extra SMW actions. Draw at integer pivots for each size. The fire
+  // row reuses the powered geometry with the actor's second palette.
+  for(let big=0;big<2;big++)for(let n=0;n<8;n++){
+    const {stamp,limb,save}=frame(moves,32,n,3*id+big)
+    const foot=big?boot:shoe,glove=dk?paw:big?fist:hand
+    const torso=big?style.body:style.small
+    if(n<2){ // crouch / slope slide
+      const slide=n===1,x=slide?13:16,h=big?12:15
+      stamp(foot,x+3,32-foot.length,style.shoe)
+      stamp(foot,slide?23:x-2,31-foot.length,style.shoe)
+      stamp(torso,x,21)
+      if(peach)stamp(style.hem,x,24)
+      if(koopa)stamp(shell,x-3,20)
+      stamp(side,x,h);details(stamp,x,h)
+      stamp(glove,x+(slide?-4:4),24,style.hand)
+    }else if(n<5){ // swim, kick and reach
+      const y=big?9:13,bx=big?13:15
+      limb(bx,22,6,n===3?17:24,leg,1)
+      stamp(foot,6,n===3?15:22,style.shoe)
+      limb(bx,22,8,n===2?18:26,leg,1)
+      stamp(foot,8,n===2?16:24,style.shoe)
+      stamp(torso,bx,17)
+      if(koopa)stamp(shell,bx-2,12)
+      if(peach)stamp(style.hem,bx-2,19)
+      stamp(side,20,y);details(stamp,20,y)
+      limb(16,21,n===2?25:10,n===4?15:24,armColor)
+      stamp(glove,n===2?25:10,n===4?13:22,style.hand)
+    }else{ // climbing, alternating hands, net punch
+      const top=big?4:11
+      for(const sign of [-1,1]){
+        const high=sign===(n===5?1:-1)
+        const y=high?top+5:top+12
+        limb(16+sign*3,top+11,16+sign*7,y,armColor)
+        stamp(glove,16+sign*7,y-2,style.hand)
+        stamp(foot,16+sign*4,32-foot.length-(high?0:4),style.shoe,sign<0)
+      }
+      stamp(torso,16,top+10)
+      if(peach)stamp(style.hem,16,22)
+      if(koopa)stamp(shell,16,top+9)
+      stamp(n===7?front:style.back,16,top)
+      if(n===7)stamp(fist,18,top+8,style.hand)
+    }
+    save()
   }
   for(let big=0;big<2;big++)for(let phase=0;phase<3;phase++){
     const {stamp,limb,save}=frame(atlas,32,18+phase,id*2+big)
@@ -293,7 +320,7 @@ function buildActor(atlas,img,name,id,flight,fire){
     const stride=step===1||step===2||up||fall||kick
     const {stamp,limb,save}=frame(atlas,32,column,id*2+big)
     const tall=big?28:20
-    const bob=(step===2||!big&&step===1)&&!lakitu?1:0
+    const bob=(step===2||!big&&step===1)?1:0
     const head=back?style.back:straight?front:side
     const top=32-tall+bob+(skid?1:0)-(up||look?1:0)
     const lean=straight?0:skid?-2:sprint||fall?2:0
@@ -331,15 +358,10 @@ function buildActor(atlas,img,name,id,flight,fire){
       const elbowY=Math.round((shoulder+ty)/2)+(up||sprint?0:2)
       limb(x+sign*3,shoulder+1,elbowX,elbowY,armColor,big&&bulk?2:1)
       limb(elbowX,elbowY,tx,ty,armColor,1)
-      if(mage&&!carry&&!throwing&&!straight&&!near){
-        const h=Math.max(top+1,ty-6)
-        limb(tx,ty,tx+3,h,'456',0)
-        stamp(['.KKK.','K69WK','K686K','.KKK.'],tx+3,h-2)
-      }
-      const glove=dk||bowser?paw:big?fist:hand
+      const glove=dk?paw:big?fist:hand
       stamp(glove,tx,ty-2,style.hand)
     }
-    if(!lakitu){legAt(false);legAt(true)}
+    legAt(false);legAt(true)
     arm(false)
     if(!straight){
       if(yoshi){
@@ -347,16 +369,15 @@ function buildActor(atlas,img,name,id,flight,fire){
         stamp(['.KKKK.','K5665K','K4444K','.KGGK.'],x-4,shoulder-1)
       }
       if(peach)stamp(['.K556K','K4565K','K4554K','K5454K','.K44K.'],x-5-(sprint?2:0),shoulder-2)
-      if(koopa||bowser)stamp(bowser?spiked:shell,x-4,shoulder-1)
+      if(koopa)stamp(shell,x-4,shoulder-1)
     }
-    // The hem, tie, shell and cloud have their own contours at each size.
+    // The hem, tie and shell have their own contours at each size.
     const cx=x+lean+(straight?0:dk||yoshi||koopa?1:0)
     limb(x,shoulder+1,cx,top+head.length-2,armColor,big?2:1)
     stamp(body,x+(straight?0:1),shoulder-2+bob)
-    if(big)stamp(body.slice(-3),x+(straight?0:1),hip-(lakitu?3:1)+bob)
+    if(big)stamp(body.slice(-3),x+(straight?0:1),hip-1+bob)
     if(peach)stamp(big?style.hem:['.K322223K.','K32122123K','K12222221K','.KKKKKKKK.'],x-(sprint?2:0),big?22:25)
-    if(mage||shy)stamp(['.K222222K.','K12222221K','.KKKKKKKK.'],x-(sprint?2:0),big?24:25)
-    if(back&&(koopa||bowser||lakitu))stamp(bowser?spiked:shell,x,shoulder-1)
+    if(back&&koopa)stamp(shell,x,shoulder-1)
     if(back&&yoshi)stamp(['.KKKKK.','K56665K','K45554K','KG444GK','.KKKKK.'],x,shoulder+1)
     if(back&&(dk||peach))stamp(['.KKKKKK.','K222232K','K222322K','K111111K','.KKKKKK.'],x,shoulder)
     stamp(head,cx,top)
@@ -367,14 +388,9 @@ function buildActor(atlas,img,name,id,flight,fire){
     }
     arm(true)
     if(dk&&!back)stamp(big?['455','45.','455','495','454','.4.']:['45','49','.4'],x+2,shoulder+1)
-    if((bowser||koopa)&&!straight&&big){
-      const collar=bowser?['KKWGK','GKKKK']:['GGWW','WWGG']
+    if(koopa&&!straight&&big){
+      const collar=['GGWW','WWGG']
       stamp(collar,x+2,shoulder-1)
-    }
-    if(lakitu){
-      const puff=step===1||up?1:step===2||fall?-1:0
-      stamp(cloud,x+puff,23)
-      if(back)stamp(['WWWWWWW','WWWWWWW'],x+puff,26)
     }
     save()
   }

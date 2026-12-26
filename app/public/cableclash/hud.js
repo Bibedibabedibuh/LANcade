@@ -1,5 +1,5 @@
-import {arenas,happenings,powers} from './arena.js'
-import {collectible} from './renderer.js'
+import {arenas,arenaFlags,happenings,mazeCells,powers,preset} from './arena.js'
+import {collectible,drawGates} from './renderer.js'
 
 const $=id=>document.getElementById(id)
 function element(tag,text=''){
@@ -26,23 +26,13 @@ function preview(key){
     g.fillStyle='#223753'
     g.fillRect(x,y,2,2)
   }
-  g.strokeStyle=key==='infinity'?'#63dcff':'#405b77'
+  g.strokeStyle='#405b77'
   g.lineWidth=3
   g.strokeRect(2,2,206,86)
   g.fillStyle='#f9a353'
-  if(key==='maze')for(let i=0;i<4;i++)g.fillRect(54+i*32,i%2?25:5,7,60)
+  if(key==='maze')for(const c of mazeCells(38,20))g.fillRect((c%38)*5.5,Math.floor(c/38)*4.5,5.5,4.5)
   if(key==='serverroom')for(const x of [70,123])for(const y of [11,56]){
     for(let i=0;i<4;i++)g.fillRect(x,y+i*6,17,5)
-  }
-  if(key==='crossconnect')for(const x of [1,-1])for(const y of [1,-1]){
-    g.fillRect(105+x*13,45+y*10,x*32,y*5)
-    g.fillRect(105+x*13,45+y*10,x*5,y*22)
-  }
-  if(key==='wormhole')for(const [x,y,color] of [[52,20,'#b899ff'],[150,23,'#34deff'],[26,45,'#ff77ac']]){
-    for(const [a,b] of [[x,y],[210-x,90-y]]){
-      g.strokeStyle=color
-      g.beginPath();g.arc(a,b,7,0,Math.PI*2);g.stroke()
-    }
   }
   g.lineWidth=7
   g.lineJoin=g.lineCap='round'
@@ -51,17 +41,38 @@ function preview(key){
     if(flip){g.translate(210,90);g.rotate(Math.PI)}
     g.strokeStyle=flip?'#ff637f':'#26e8ce'
     g.beginPath();g.moveTo(18,18);g.lineTo(32,18);g.lineTo(32,65)
-    g.lineTo(key==='infinity'?0:45,65);g.stroke()
-    if(key==='infinity'){g.beginPath();g.moveTo(210,65);g.lineTo(190,65);g.stroke()}
+    g.lineTo(45,65);g.stroke()
     g.restore()
+  }
+  if(key==='infinity'){
+    g.scale(210/(18*44),90/(11*44))
+    drawGates(g,{w:18,h:11,options:preset(key)},true)
   }
   return canvas
 }
 export function setupArena(send){
+  // The shared room menu reads this snapshot when it mounts. Migrate
+  // obsolete radio values before that happens, keeping explicit switches.
+  try{
+    const key='lancade.round.cableclash',saved=JSON.parse(localStorage.getItem(key))
+    const map=preset(saved?.arena)
+    if(map&&map.arena!==saved.arena)localStorage.setItem(key,JSON.stringify({...map,...saved,arena:map.arena}))
+  }catch{}
+  if(document.documentElement.lang==='en'){
+    $('mode').parentNode.firstChild.nodeValue='Win condition'
+    $('wrapHelp').textContent='Only double arrows let you cross to the opposite edge.'
+    $('tunnelsHelp').textContent='Three wormhole pairs link matching colors. Head-on traffic crashes both cables.'
+  }
   for(const [key,[name]] of Object.entries(arenas)){
     const label=element('label'),input=element('input')
     input.type='radio';input.name='arena';input.value=key
-    input.onchange=()=>{if(input.checked)send({type:'config',arena:key})}
+    input.onchange=()=>{
+      if(!input.checked)return
+      // Restore compares the switches synchronously, before the server replies.
+      const map=preset(key)
+      for(const flag of arenaFlags)$(flag).checked=map[flag]
+      send({type:'config',arena:key})
+    }
     label.append(input,preview(key),element('span',name))
     $('maps').append(label)
   }

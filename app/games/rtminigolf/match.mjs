@@ -2,10 +2,12 @@ import {R,HZ,courses,tours,distance,narrow,onMat} from '../../public/rtminigolf/
 import {launch,fly,cup,speed} from '../../public/rtminigolf/flight.js'
 import {remaining} from './routes.mjs'
 import {botPlan} from './bots.mjs'
+import {wakeOnSurface} from '../../public/rtminigolf/blue-motion.js'
 
 const time=t=>Math.round(t*HZ)
 function begin(m){
   m.phase='countdown'
+  m.speed=1
   m.tick=-time(3)
   m.gate=0
   m.waters=0
@@ -15,13 +17,13 @@ function begin(m){
   for(const p of m.players){
     Object.assign(p,{x,y,vx:0,vy:0,rolling:false,shots:0,launched:null,done:!!p.dnf,holed:false,
       readyAt:0,gate:0,ghost:0,reset:0,shield:0,hits:[],helper:null,contact:false,banks:0,rim:false,z:0,vz:0,inside:false,
-      safe:{x,y},version:p.version+1,botAt:null,waited:false,clap:null,transit:null})
+      safe:{x,y},version:p.version+1,botAt:null,waited:false,clap:null,transit:null,ride:null,convey:null,tipped:false,wait:0,lit:false,broken:false})
   }
 }
-export function match(roster,round,seconds=80,random=Math.random,{tour=0,contacts=true}={}){
+export function match(roster,round,seconds=80,random=Math.random,{tour=0,contacts=true,scoring='strokes'}={}){
   const players=roster.map((p,index)=>({...p,slot:index,version:0,holes:0,total:0,rest:0,elapsed:0,
     cards:[],assists:0,banked:0,ice:0,splashes:0,online:true}))
-  const m={players,round,seconds,limit:time(seconds),random,tour,contacts,index:0,hole:tours[tour].holes[0],serial:0}
+  const m={players,round,seconds,limit:time(seconds),random,tour,contacts,scoring,index:0,hole:tours[tour].holes[0],serial:0}
   begin(m)
   return m
 }
@@ -47,7 +49,8 @@ export function shoot(m,p,cmd){
   p.helper=null
   p.botAt=null
   p.waited=false
-  if(!narrow(m.hole,p))p.safe={x:p.x,y:p.y}
+  if(!courses[m.hole].shores&&!narrow(m.hole,p)&&
+    !(courses[m.hole].plan===25&&Math.abs(p.x-826)<215))p.safe={x:p.x,y:p.y}
   launch(p,cmd.angle,cmd.power)
   event(m,p,'shot')
   return true
@@ -76,20 +79,28 @@ export function giveUp(m,p,cmd){
   finish(m,p,false)
   return true
 }
-export function order(a,b){
-  return Number(!!a.dnf)-Number(!!b.dnf)||b.holes-a.holes||a.total-b.total||a.rest-b.rest||a.elapsed-b.elapsed
+export function botsOnly(m){
+  return m.phase==='playing'&&m.players.some(p=>!p.done&&!p.dnf&&p.level!=null)&&
+    !m.players.some(p=>!p.done&&!p.dnf&&p.level==null)
 }
-export function standings(players){
-  const sorted=players.slice().sort(order)
+export function order(a,b,scoring='strokes'){
+  const timeFirst=scoring==='time'
+  return Number(!!a.dnf)-Number(!!b.dnf)||(timeFirst?a.elapsed-b.elapsed:a.total-b.total)||
+    b.holes-a.holes||a.rest-b.rest||(timeFirst?a.total-b.total:a.elapsed-b.elapsed)
+}
+export function standings(players,scoring='strokes',tick=0){
+  // Completed cards are already included in the running sums.
+  const sorted=players.map(p=>p.done||p.dnf?p:{...p,total:p.total+(p.shots??0),elapsed:p.elapsed+Math.max(0,tick)})
+    .sort((a,b)=>order(a,b,scoring))
   let rank
   return sorted.map((p,i)=>{
-    if(!i||order(p,sorted[i-1]))rank=i+1
+    if(!i||order(p,sorted[i-1],scoring))rank=i+1
     return {id:p.id,rank:p.dnf?null:rank}
   })
 }
-export function result(players){
+export function result(players,scoring='strokes'){
   const places=[]
-  for(const {id,rank} of standings(players)){
+  for(const {id,rank} of standings(players,scoring)){
     if(rank==null)continue
     while(places.length<rank)places.push([])
     places[rank-1].push(id)
@@ -173,9 +184,11 @@ function move(m,p,active){
     m.waters++
     return
   }
-  if(type==='gate'&&!active)(m.contacts?m:p).gate=m.tick+time(4)
+  if(type==='gate'&&!active&&!courses[m.hole].feature)(m.contacts?m:p).gate=m.tick+time(4)
   // Never reset to the exposed edge or halfway across a bridge.
-  if(!p.z&&!p.inside&&!narrow(m.hole,p)&&m.tick%8===0)p.safe={x:p.x,y:p.y}
+  if(!courses[m.hole].shores&&!courses[m.hole].parts&&!p.z&&!p.inside&&!narrow(m.hole,p)&&m.tick%8===0)p.safe={x:p.x,y:p.y}
+  if(type==='land'&&courses[m.hole].plan===44&&p.x>665&&p.x<976)p.safe={x:780,y:477}
+  if(type==='land'&&courses[m.hole].plan===50&&p.x>845)p.safe={x:940,y:685}
 }
 export function step(m){
   if(m.phase==='finished')return
@@ -191,6 +204,9 @@ export function step(m){
   const moving=[]
   for(const p of m.players){
     if(p.done||p.dnf)continue
+    if(!p.rolling&&wakeOnSurface(courses[m.hole],p,m.tick)){
+      p.rolling=true;p.slow=0;p.version++;p.botAt=null
+    }
     if(p.rolling)moving.push(p)
     move(m,p,m.contacts?gateOpen:m.tick<p.gate)
   }
@@ -204,6 +220,7 @@ export function step(m){
   }
   if(m.tick>=m.limit)for(const p of m.players)if(!p.done&&!p.dnf)finish(m,p,false)
   if(m.players.every(p=>p.done||p.dnf)){
+    m.speed=1
     m.phase=m.index===tours[m.tour].holes.length-1||m.players.every(p=>p.dnf)?'finished':'break'
     m.resume=m.tick+time(6)
     return

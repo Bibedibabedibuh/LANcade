@@ -8,7 +8,6 @@
 <script type="module" src="client.js"></script>
 <link rel="stylesheet" href="/ui.css">
 <script src="/ui.js" defer></script>
-<link rel="stylesheet" href="/room-menu.css">
 </head>
 <body class="lc-ui" data-ui="galaxy" data-goal="Fliege durch die Sektoren und erfülle das Ziel deines Modus.">
 <main>
@@ -16,8 +15,6 @@
 <h1>GALAXY <em>BRAWL</em></h1>
 <div class="tools">
 <button id="audio" aria-pressed="true" data-tip="Schaltet Musik, Soundeffekte und Sprachmeldungen für dich ein oder aus.">♫ Ton</button>
-<button id="crt" aria-pressed="false" data-tip="Legt feine horizontale Linien über das Spielfeld wie bei einem Röhrenmonitor.">CRT</button>
-<button id="bilinear" aria-pressed="true" aria-label="Sharp Bilinear" title="Sharp Bilinear – reduziert Pixelzittern beim Scrollen"><span>Sharp Bilinear</span><span>Filter</span></button>
 <button id="shake" aria-pressed="true" data-tip="Lässt die Kamera bei Treffern und großen Explosionen kurz beben.">Beben</button>
 <button id="guide" data-tip="Öffnet das Flughandbuch mit Einstellungen, Steuerung, Extras und Auszeichnungen.">Hilfe</button>
 <button id="stop" hidden>Runde beenden</button>
@@ -54,14 +51,6 @@
 </div>
 <canvas id="behind" width="640" height="36" aria-label="Gegner hinter dir"></canvas>
 </div>
-<div id="touch">
-<div id="stick"><i></i></div>
-<div id="buttons">
-<button data-key="target">Ziel</button><button data-key="sabotage">Sabotage</button><button data-key="upgrade">Upgrade</button>
-<button data-key="nova">Nova</button><button data-key="special">Spezial</button><button data-key="fire">Feuer</button>
-</div>
-</div>
-<div id="targets" aria-label="Sabotageziel wählen"></div>
 </section>
 <div id="results" hidden></div>
 <section id="race" hidden>
@@ -86,7 +75,7 @@
 <p>„Steuerung“ rechts unten zeigt deine aktuellen Tasten. Erneut anklicken, um die Übersicht zu schließen. Über „Tasten“ kannst du die Belegung ändern.</p>
 <p id="bindings"></p>
 <p>Dein Jäger fliegt in deiner Profilfarbe aus dem LANDashboard. Ohne Profilfarbe erhältst du automatisch eine freie Farbe.</p>
-<p>Halte Feuer für Dauerfeuer. Auf dem Handy steuerst du mit dem linken Daumen.</p>
+<p>Halte Feuer für Dauerfeuer.</p>
 <p><b>Gamepad</b> · <span id="padGuide"></span></p>
 <p>Oben fliegst du bis zu 20 % schneller, unten bis zu 20 % langsamer. Weiche Minen, Asteroiden und Blockaden aus. Ein Kontakt zerstört dein Schiff. Minen und Asteroiden kannst du sprengen. Rote Energiesperren mit Totenkopf sind unzerstörbar. Fliege durch die Lücke. Asteroiden und Blockaden gibt es nur im freien Weltraum.</p>
 <p>In Score Attack, Endless und Team Battle bringen Abschüsse, Bodenziele, Formationen und Arcade-Boni ab 105 % Tempo 5 % mehr Punkte. Ab 115 % sind es 10 %. Die Anzeige unter der Geschwindigkeit zeigt den aktiven Bonus.</p>
@@ -132,7 +121,7 @@
 <p>Die Zielgenauigkeit misst den Anteil der Projektile, die mindestens ein Luft- oder Bodenziel beschädigen. Jeder Schuss zählt höchstens einmal. Nova zählt nicht als Schuss.</p>
 <p>Für Nova-Blitz zählt deine beste einzelne Nova. Nur Gegner und Bodenziele, die sie direkt zerstört, zählen mit. Abgefangene Geschosse und Folgeschäden zählen nicht.</p>
 <p>Für den Ausweichkünstler zählt die aktive Flugzeit zwischen zwei erlittenen Treffern im selben Leben. Die Rote Laterne zählt auch geteilte letzte Plätze, solange jemand vor dir liegt.</p>
-<p>Für den Tastenakrobaten zählen neue Steuerbefehle von Menschen über Tastatur, Maus, Gamepad oder Touch. Gedrückthalten zählt einmal.</p>
+<p>Für den Tastenakrobaten zählen neue Steuerbefehle von Menschen über Tastatur, Maus oder Gamepad. Gedrückthalten zählt einmal.</p>
 <p>Für Pechvogel zählt pro Wiedereinstieg nur der erste Treffer innerhalb von zwei Sekunden nach dem Startschutz. Für Überlebenskünstler zählt dein längster ununterbrochener Flug unter 15 % Energie. Bei einer Reparatur auf mindestens 15 % endet die Serie.</p>
 <p>Im Team zählen die Boni zur gemeinsamen Punktzahl. Im Boss Rush entscheiden sie bei gleicher Bosszahl mit. In Survival zählt weiterhin die Strecke.</p>
 </dialog>

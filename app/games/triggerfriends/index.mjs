@@ -1,6 +1,8 @@
 import {randomInt} from 'node:crypto'
 import {Presentation,honors} from '../../presentation.mjs'
-import {animals,levels,RATE,arenas} from '../../public/triggerfriends/rules.js'
+import {series} from './rounds.mjs'
+import {modes,modeRules,livesOptions,startProblem,waveDurations,zombieStrengths,zombieCounts} from '../../public/triggerfriends/modes.js'
+import {durations,goals,layouts,animals,levels,RATE,arenas} from '../../public/triggerfriends/rules.js'
 import {match,tick,input,view,reset} from './game.mjs'
 
 const online=c=>c.ws?.readyState===1
@@ -8,27 +10,36 @@ const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
 export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
-  let game,arena=0,closed=false,started=0,steps=0,serial=0,training=false
+  const record=series(),settings={duration:0,goal:0,mode:0,teams:0,lives:3,waveDuration:0,strength:0,zombieCount:0}
+  let game,arena=0,layout=0,closed=false,started=0,steps=0,serial=0,training=false
   const rider=id=>game?.players.find(p=>p.id===id)
   const humans=()=>[...clients.values()].filter(online)
   function lineup(){
     const available=new Set(animals.keys())
-    return [...clients.values(),...bots].map((c,slot)=>{
+    const seats=[...clients.values(),...bots]
+    const balance=[0,0]
+    for(const c of seats)if(c.team!=null)balance[c.team]++
+    return seats.map((c,slot)=>{
+      const side=c.team??Number(balance[0]>balance[1])
+      if(c.team==null)balance[side]++
+      const team=settings.mode===2?0:settings.teams?side:null
       const avatar=available.has(c.avatar)?c.avatar:available.values().next().value
       available.delete(avatar)
-      return {id:c.id,name:c.level==null?c.name:animals[avatar]+' · Bot',level:c.level,avatar,slot,online:c.level!=null||online(c)}
+      return {team,id:c.id,name:c.level==null?c.name:animals[avatar]+' · Bot',level:c.level,avatar,slot,online:c.level!=null||online(c)}
     })
   }
   function status(){
     const roster=game?.players??lineup()
     return {phase:!game?'lobby':game.phase==='finished'?'finished':'running',count:roster.length,
       max:12,names:roster.map(p=>p.name),playerIds:roster.filter(p=>p.level==null&&!p.dnf).map(p=>p.id),
-      replaceable:!game&&!!bots.length,spectate:true}
+      soloStart:settings.mode===2,replaceable:!game&&!!bots.length,spectate:true}
   }
   function broadcast(frame=false){
     if(closed)return
+    const lobby=game?null:{phase:'lobby',arena,layout,players:lineup(),...settings,
+      ...modeRules(humans().length+bots.length,settings),lives:settings.lives}
     function packet(p){
-      const state=game?view(game,p):{phase:'lobby',arena,players:lineup()}
+      const state=game?view(game,p):lobby
       return JSON.stringify({type:'state',state:{...state,session,hostId:host.id,report:show.snapshot()}})
     }
     for(const c of clients.values()){
@@ -45,6 +56,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     }
     if(game.phase!=='finished')return
     const players=game.players,people=players.filter(p=>p.level==null)
+    if(!session)record(game)
     show.begin(players.length,honors(players.filter(p=>!p.dnf),[
       ['ricochets','Über Bande','Abschüsse nach Abprall'],['damage','Holzwurm','Schaden an Gegnern'],
       ['slides','Parkettprofi','Rutschmanöver']
@@ -54,9 +66,11 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   }
   function start(c,ws){
     if(closed||c.ws!==ws||!online(c)||game&&(session||game.phase!=='finished'))return
-    if(humans().length+bots.length<2)return send(ws,{type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'})
+    const players=lineup().filter(p=>p.online)
+    const issue=startProblem({...modeRules(players.length,settings),players})
+    if(issue)return send(ws,{type:'error',message:issue})
     show.stop()
-    game=match(lineup().filter(p=>p.online),randomInt(0x7fffffff),arena)
+    game=match(players,randomInt(0x7fffffff),arena,layout,settings)
     training=!session&&humans().length===1
     started=clock();steps=0
     if(!training)onStart?.(humans().map(c=>c.id),3000)
@@ -81,6 +95,23 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     }else if(!game){
       const idx=bots.findIndex(b=>b.id===m.id)
       if(m.type==='arena'&&Number.isInteger(m.arena)&&arenas[m.arena])arena=m.arena
+      else if(m.type==='layout'&&Number.isInteger(m.layout)&&layouts[m.layout])layout=m.layout
+      else if(m.type==='duration'&&(m.value===0||durations.includes(m.value)))settings.duration=m.value
+      else if(m.type==='goal'&&(m.value===0||m.value===-1||goals.includes(m.value)))settings.goal=m.value
+      else if(m.type==='mode'&&Number.isInteger(m.value)&&modes[m.value])settings.mode=m.value
+      else if(m.type==='teams'&&[0,1].includes(m.value))settings.teams=m.value
+      else if(m.type==='waveDuration'&&(m.value===0||waveDurations.includes(m.value)))settings.waveDuration=m.value
+      else if(m.type==='zombieCount'&&(m.value===0||zombieCounts.includes(m.value)))settings.zombieCount=m.value
+      else if(m.type==='strength'&&(m.value===0||zombieStrengths.includes(m.value)))settings.strength=m.value
+      else if(m.type==='lives'&&livesOptions.includes(m.value))settings.lives=m.value
+      else if(m.type==='team'&&settings.teams&&settings.mode!==2&&[0,1].includes(m.value)){
+        const seat=clients.get(m.id)||bots[idx]
+        if(!seat)return
+        for(const p of lineup())(clients.get(p.id)||bots.find(b=>b.id===p.id)).team=p.team
+        seat.team=m.value
+      }else if(m.type==='balance'){
+        for(const seat of [...clients.values(),...bots])delete seat.team
+      }
       else if(m.type==='remove'&&idx>=0)bots.splice(idx,1)
       else if(Number.isInteger(m.level)&&levels[m.level]){
         if(m.type==='level'&&idx>=0)bots[idx].level=m.level

@@ -12,11 +12,11 @@ export function setupMouse(current){
   <label>Maus im Fenster halten<select id="mouseConfine">
    <option value="auto">Automatisch</option><option value="room">Im Spielraum</option><option value="off">Aus</option>
   </select></label>
-  <p>${desktop?'Automatisch bindet die Maus nur während einer Partie. „Im Spielraum“ gilt auch vor und nach der Runde. Esc gibt die Maus frei, ein Klick ins Spiel bindet sie wieder.':'Die automatische Mausbindung ist in der LANcade-Windows-App verfügbar. Im Browser kannst du den Zeiger in Throne Wars über das Maussymbol auf die Karte begrenzen.'}</p>
+  <p>${desktop?'Automatisch bindet die Maus nur während einer Partie. „Im Spielraum“ gilt auch vor und nach der Runde. Esc gibt die Maus frei, ein Klick ins Spiel bindet sie wieder.':'Die automatische Mausbindung ist in der LANcade-Windows-App verfügbar. Im Browser kannst du den Zeiger in Castle Wars über das Maussymbol auf die Karte begrenzen.'}</p>
   <label>Randscrollen<select id="mousePan">
    <option value="0">Aus</option><option value="360">Langsam</option><option value="680">Normal</option><option value="1080">Schnell</option>
   </select></label>
-  <p>In Castle Carnage und Throne Wars verschiebst du die Kamera am Fensterrand. In einer Ecke scrollst du diagonal. Das Mausrad zoomt.</p>
+  <p>In Castle Carnage und Castle Wars verschiebst du die Kamera am Fensterrand. In einer Ecke scrollst du diagonal. Das Mausrad zoomt.</p>
   <button class="primary">Fertig</button>`
  document.body.append(dialog)
  const confine=dialog.querySelector('#mouseConfine'),pan=dialog.querySelector('#mousePan')

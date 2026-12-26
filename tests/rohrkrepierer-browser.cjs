@@ -41,10 +41,11 @@ async function run(){
     Object.defineProperty(navigator,'getGamepads',{value:()=>[{mapping:'standard',connected:true,buttons:window.mockButtons,axes:[]}]})
     const draw=CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText=function(text,...args){
-      if(this.canvas.id==='field'&&/^\d+%$/.test(text))this.canvas.dataset.power=text
+      if(this.canvas.id==='field'&&/^\d+(%|,\d s)$/.test(text))this.canvas.dataset.muzzle=text
       return draw.call(this,text,...args)
     }
   })
+  if(mode==='combat')await host.emulateMedia({reducedMotion:'reduce'})
   await host.goto(url)
   await host.locator(open+':enabled').waitFor()
   assert.equal(await host.locator('[data-game=rohrkrepierer] h3').textContent(),'TANK TANTRUM')
@@ -84,6 +85,88 @@ async function run(){
     return
   }
   await snap('lobby')
+  if(mode==='trajectory'){
+    const {match,tick,input}=await import('../app/games/rohrkrepierer/engine.mjs')
+    const {muzzle,G,ax}=await import('../app/public/rohrkrepierer/rules.js')
+    const g=match([{id:'a',name:'Pilot'},{id:'b',name:'Ziel'}],{wind:5})
+    g.columns=g.columns.map(()=>[440])
+    for(const p of g.players)p.y=440
+    const me=g.players[0]
+    let publish,aim
+    await host.routeWebSocket('**/socket/rohrkrepierer*',ws=>{
+      publish=()=>ws.send(JSON.stringify({type:'state',state:{...g,phase:'running',round:1,settings:{map:0,mode:0},hostId:'a'}}))
+      ws.onMessage(data=>{
+        const m=JSON.parse(data)
+        if(m.type==='input'&&m.angle>90)aim=m
+      })
+      ws.send(JSON.stringify({type:'welcome',id:'a'}))
+      publish()
+    })
+    await host.click(open)
+    await h.locator('#banner').filter({hasText:'3'}).waitFor()
+    const frame=host.frames().find(f=>f.url().includes('/rohrkrepierer/'))
+    await frame.evaluate(()=>{
+      // The focused tank is drawn last. Undo the camera transform to compare
+      // the actual barrel tip and the first dot in world coordinates.
+      const c=document.querySelector('#field').getContext('2d'),{arc,drawImage}=c
+      let dot,world
+      window.samples=[]
+      c.arc=function(x,y,r,...args){
+        if(r===2.3){dot={x,y};world=this.getTransform().inverse()}
+        return arc.call(this,x,y,r,...args)
+      }
+      c.drawImage=function(image,x,y,...args){
+        if(dot&&x===0&&y===-20){
+          const tip=world.multiply(this.getTransform()).transformPoint({x:142,y:0})
+          if(!dot.tip)window.samples.push(dot)
+          dot.tip={x:tip.x,y:tip.y}
+        }
+        return drawImage.call(this,image,x,y,...args)
+      }
+    })
+    const read=()=>frame.evaluate(()=>window.samples.splice(0))
+    const check=(samples,p,falling=false)=>{
+      assert.ok(samples.length>=2)
+      const a=muzzle(p,g.L,p.power),d=.6*.029
+      for(const {x,y,tip} of samples){
+        assert.ok(Math.abs(tip.x-a.x)<.001)
+        if(!falling)assert.ok(Math.abs(tip.y-a.y)<.001)
+        assert.ok(Math.abs(x-tip.x-a.vx*d-ax(g.wind)*d*d/2)<.001)
+        assert.ok(Math.abs(y-tip.y-a.vy*d-G*d*d/2)<.001)
+      }
+    }
+    await snap('countdown')
+    await frame.waitForFunction(()=>window.samples.length>=3)
+    check(await read(),me)
+    await h.locator('#field').dispatchEvent('pointermove',{pointerType:'mouse',clientX:120,clientY:100})
+    await until(()=>aim)
+    await read()
+    // Keep sending older aim snapshots before acknowledging the new input.
+    for(let i=0;i<6;i++){g.tick+=3;publish();await sleep(50)}
+    check(await read(),{...me,angle:aim.angle})
+    input(g,me,aim)
+    assert.equal(me.angle,aim.angle)
+    g.tick=-1;me.y=392;me.air=true;me.vy=30;publish()
+    await sleep(160)
+    await read()
+    await frame.waitForFunction(()=>window.samples.length>=3)
+    check(await read(),me)
+    const startY=muzzle(me,g.L,me.power).y
+    while(me.air&&g.tick<60){
+      tick(g);tick(g);tick(g);publish()
+      await sleep(50)
+    }
+    await snap('landed')
+    const fall=await read()
+    check(fall,me,true)
+    assert.equal(me.y,440)
+    const endY=muzzle(me,g.L,me.power).y
+    assert.ok(fall.some(s=>s.tip.y>startY+1&&s.tip.y<endY-1))
+    check(fall.slice(-2),me)
+    assert.deepEqual(errors,[])
+    console.log('OK · Schussbahn beim Countdown, Vorzielen, Fallen und Aufsetzen')
+    return
+  }
   if(mode==='finale'){
     const {match,tick}=await import('../app/games/rohrkrepierer/engine.mjs')
     const g=match([{id:'a',name:'Pilot'},{id:'b',name:'Blitz'},{id:'c',name:'Erna'}],{wind:2,tiebreak:1})
@@ -141,10 +224,12 @@ async function run(){
       g.packs[0].y=330
     }
     let publish
+    const fireActions=[]
     await host.routeWebSocket('**/socket/rohrkrepierer*',ws=>{
       publish=()=>ws.send(JSON.stringify({type:'state',state:{...g,wanted:lead(g.players,g.bounty).wanted,phase:'running',round:1,settings:{map:0},hostId:me.id}}))
       ws.onMessage(raw=>{
         const m=JSON.parse(raw)
+        if(['down','up','trigger'].includes(m.action))fireActions.push(m.action)
         if(m.type==='input'){input(g,me,m);publish()}
       })
       ws.send(JSON.stringify({type:'welcome',id:me.id}))
@@ -180,9 +265,12 @@ async function run(){
       assert.equal(me.since,null)
       assert.equal(me.shots,1)
       await h.locator('#reload').waitFor()
+      const muzzle=async text=>h.locator('#field[data-muzzle="'+text+'"]').waitFor()
+      await muzzle('3,2 s')
       await h.locator('#options').click()
-      await h.locator('#mobile').check()
-      await h.locator('#reduced').check()
+      assert.equal(await h.locator('#mobile').count(),0)
+      assert.equal(await h.locator('#reduced').count(),0)
+      assert.equal(await h.locator('#play.reduced').count(),1)
       await h.locator('#prefs form button').click()
       await host.setViewportSize({width:390,height:844})
       await snap('mobile')
@@ -193,9 +281,30 @@ async function run(){
       await h.locator('#rivalry').filter({hasText:'REVENGE'}).waitFor()
       assert.equal(me.score,5)
       await h.locator('#wanted').waitFor({state:'hidden'})
+      await muzzle('1,2 s')
       await snap('revenge')
-      g.tick+=91;publish()
+      const saved=await h.locator('#power').textContent()
+      await host.keyboard.down('KeyJ')
+      g.tick=me.lock-1;publish()
+      await h.locator('.cool:visible').filter({hasText:'0,1'}).waitFor()
+      await muzzle('0,1 s')
+      assert.equal(await h.locator('#power').textContent(),saved)
+      g.tick=me.lock;publish()
+      await h.locator('#reload').waitFor({state:'hidden'})
+      await muzzle(saved.replace(' ',''))
+      await host.keyboard.up('KeyJ')
+      g.tick+=19;publish()
       await h.locator('#rivalry').filter({hasText:'KINGSLAYER  +2'}).waitFor()
+      assert.equal(await h.locator('#power').textContent(),saved)
+      assert.deepEqual(fireActions,['down','up','trigger'])
+      await host.keyboard.down('KeyJ')
+      await until(()=>me.since===g.tick)
+      g.tick+=48;publish()
+      // The HUD extrapolates up to four frames beyond the snapshot.
+      await h.locator('#power').filter({hasText:/^5[0-4]\s*%$/}).waitFor()
+      await host.keyboard.up('KeyJ')
+      await until(()=>me.shots===2)
+      assert.equal(me.power,50)
       assert.deepEqual(errors,[])
       console.log('OK · Trefferkombination, Nachladen, Wind, drei Paketstufen, Anflug, Zünder und Fernzündung')
       return
@@ -215,7 +324,7 @@ async function run(){
     await item(SHEEP).waitFor({state:'detached'})
     assert.equal(me.special,BANANA)
     await h.locator('#options').click()
-    await h.locator('#mobile').check()
+    assert.equal(await h.locator('#mobile').count(),0)
     await h.locator('#prefs form button').click()
     await host.setViewportSize({width:390,height:844})
     await item(SQUAD).click()
@@ -237,7 +346,7 @@ async function run(){
   if(mode==='session'||mode==='phone'){
     guest=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1})
     listen(guest)
-    await guest.goto(invite);await guest.fill('#nick','Mika');await guest.tap('#saveName')
+    await guest.goto(invite);await guest.fill('#nick','Mika');await guest.click('#saveName')
     await host.getByText('2 online').waitFor()
     phone=guest.frameLocator('iframe')
     if(mode==='session'){
@@ -245,10 +354,10 @@ async function run(){
       await host.click('[data-game=galopp] .enter')
       await host.click('#publishPlan')
       await host.click('[data-priority="0"]')
-      await guest.tap('[data-priority="0"]')
+      await guest.click('[data-priority="0"]')
       await host.locator('#series .rankRow:not(.waiting)').nth(1).waitFor()
       await host.click('#seriesStart')
-    }else{await host.click(open);await guest.tap(open)}
+    }else{await host.click(open);await guest.click(open)}
     await phone.locator('#setup').waitFor()
   }else await host.click(open)
   await h.locator('#setup').waitFor()
@@ -276,10 +385,12 @@ async function run(){
   if(mode==='duel'){
     await h.locator('#map').selectOption('1')
     await until(()=>state?.settings.map===1)
+    await h.locator('.room-tab[aria-controls="room-page-1"]').click()
     await h.locator('#bounty').selectOption('1')
     await until(()=>state?.settings.bounty===1)
   }
   if(mode==='session')await h.locator('#map').selectOption('2')
+  await h.locator('#room-page-2').scrollIntoViewIfNeeded()
   if(!guest)await h.locator('#add').click()
   if(!['duel','session','loot'].includes(mode)){
     await h.locator('#level').selectOption('2')
@@ -370,7 +481,7 @@ async function run(){
   await frame.evaluate(()=>window.mockButtons[14]={pressed:false})
   await until(()=>moves.at(-1)?.dir===0)
   await host.keyboard.down('KeyJ');await sleep(570)
-  const [tip,hud]=await frame.evaluate(()=>[document.querySelector('#field').dataset.power,document.querySelector('#power').textContent.replace(' ','')])
+  const [tip,hud]=await frame.evaluate(()=>[document.querySelector('#field').dataset.muzzle,document.querySelector('#power').textContent.replace(' ','')])
   assert.equal(tip,hud)
   assert.match(tip,/^\d{2,3}%$/)
   if(mode==='duel')await snap('charging')
@@ -378,7 +489,7 @@ async function run(){
   await until(()=>state.players[0].shots>0)
   await snap('play')
   if(guest){
-    await phone.locator('#aim').tap()
+    await phone.locator('#field').press('KeyJ')
     await until(()=>state.players[1].shots>0)
     await snap('mobile',guest)
   }
@@ -402,8 +513,10 @@ async function run(){
     await until(()=>moves.slice(before).some(m=>m.weapon===2))
     await host.mouse.click(545,180,{button:'right'})
     await until(()=>moves.some(m=>m.action==='shield'))
+    await until(()=>state.tick>=state.players[0].lock&&!state.players[0].dead)
+    const beforeClick=moves.length
     await host.mouse.click(720,236)
-    await until(()=>moves.filter(m=>m.action==='up').length>=4)
+    await until(()=>moves.slice(beforeClick).some(m=>m.action==='up'))
     const viewer=await browser.newPage()
     listen(viewer)
     await viewer.goto(invite);await viewer.fill('#nick','Gast');await viewer.click('#saveName')
@@ -416,12 +529,12 @@ async function run(){
     const me=state.players[1].id
     const game=guest.frames().find(f=>f.url().includes('/rohrkrepierer/'))
     await game.goto(game.url())
-    await phone.locator('#aim').waitFor()
+    await phone.locator('#field').waitFor()
     await until(()=>state.players[1].online)
     assert.equal(state.players[1].id,me)
     const seq=state.players[1].seq
     await until(()=>!state.players[1].dead)
-    await phone.locator('#aim').tap()
+    await phone.locator('#field').press('KeyJ')
     await until(()=>state.players[1].seq>seq)
     await guest.setViewportSize({width:390,height:844})
     await snap('portrait',guest)

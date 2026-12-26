@@ -1,6 +1,6 @@
 import {roadProfile} from './pack-rules.mjs'
 import {fishImpact} from '../../public/kart95/physics.js'
-import {cancelDrift} from '../../public/kart95/track-core.js'
+import {cancelDrift,courseFish} from '../../public/kart95/track-core.js'
 
 import {draw} from './random.mjs'
 
@@ -100,14 +100,17 @@ function moveSector(s,sector){
   s.sector=sector
 }
 
-// A split-screen game can put each player in a different sector. In LAN
-// play, share a school between all drivers occupying the same sector.
+// In LAN races each group keeps its own position and velocity for the
+// whole race. The final sector aliases group zero at the lap boundary.
 export function updateSchools(r){
   const s=r.fish,flip=r.road.mirror?-1:1
-  const sectors=new Set()
+  const persistent=!!r.settings?.preset
+  const sectors=new Set(persistent?s.groups.keys():[])
+  if(persistent&&!s.groups[s.sector])s.sector=0
   for(const p of r.players){
     if(p.sector==null)p.sector=s.sector
     if((s.shared?r.tick&1:!(r.tick&1))&&p.zone!=null)p.sector=s.cuts.filter(c=>c<=p.zone).length
+    if(persistent&&!s.groups[p.sector])p.sector=0
     sectors.add(p.sector)
   }
   // Keep occupied sectors running when a different driver arrives or
@@ -118,7 +121,7 @@ export function updateSchools(r){
     let active=r.schools?.get(k)
     // The original GP only follows the human. An opponent entering
     // the next sector early must not substitute a different jump phase.
-    if(s.shared&&k===r.players[0].sector&&s.sector!==k){
+    if(!persistent&&s.shared&&k===r.players[0].sector&&s.sector!==k){
       active={...s,objects:s.objects.map(o=>({...o}))}
       moveSector(active,k)
     }
@@ -148,7 +151,8 @@ export function updateSchools(r){
       advanceSchool(active)
       if(active.shared&&active===r.fish)r.itemRandom.seed=active.seed
     }
-    r.swimmers[k]=active.objects.map(o=>({
+    r.swimmers[k]=active.objects.map((o,slot)=>({
+      poleIndex:k*4+slot,
       x:(o.x/256-512)*.4,
       y:(o.y/256-512)*.4*flip,
       lift:o.z*.4/256
@@ -160,7 +164,8 @@ const pixel=n=>Math.round((n/.4+512)*256)>>8
 export function fishContact(r,p){
   if(p.spin||p.rocket||p.water||p.waterExit||p.impact||p.air&&!p.hopping||p.hopZ>=1024)return
   const flip=r.road.mirror?-1:1
-  for(const o of r.swimmers[p.sector]){
+  for(const o of courseFish(r,p)){
+    if(r.road.actorEvents?.[o.poleIndex])continue
     const dx=pixel(o.x)-pixel(p.x),dy=pixel(o.y*flip)-pixel(p.y*flip)
     if(dx< -4||dx>=4||dy< -4||dy>=4||o.lift<0||o.lift>=6.4)continue
     // The full-screen trial uses the same leftward deflection even when

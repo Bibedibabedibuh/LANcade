@@ -1,4 +1,4 @@
-import {W,H,shapes,powers,FLOOR,CORE,PICKUP_MS,LOCK_MS,MAX_RESETS,FEVER_MS,FEVER_GOAL} from '../../public/brickstorm/pieces.js'
+import {W,H,shapes,enabledPowers,FLOOR,CORE,PICKUP_MS,LOCK_MS,MAX_RESETS,FEVER_MS,FEVER_GOAL,TRAIL_MS} from '../../public/brickstorm/pieces.js'
 
 // Keep a unique identity above the wire byte, even when two players swap piles.
 let coreSerial=0
@@ -108,7 +108,8 @@ export class Board{
     this.chance=null
     this.chanceUsed=false
     this.event=null
-    if(options.rules==='storm'){
+    this.pool=options.rules==='storm'?enabledPowers(options):[]
+    if(this.pool.length){
       // Separate stream so enabling power-ups never changes the piece bags.
       this.coreRng=random(seed^0x73bd8a21)
       this.scheduleCore()
@@ -147,8 +148,8 @@ export class Board{
     }
   }
   reward(slot=this.inventory.indexOf(null)){
-    if(slot<0)return
-    if(!this.deck.length)this.deck=shuffle(Object.keys(powers),Math.random)
+    if(slot<0||!this.pool.length)return
+    if(!this.deck.length)this.deck=shuffle(this.pool.slice(),Math.random)
     this.inventory[slot]=this.deck.pop()
     if(!this.inventory.includes(null))this.fullSince??=this.clock
     return this.inventory[slot]
@@ -377,6 +378,10 @@ export class Board{
       this.spawn(old,core)
     }else if(action==='drop'){
       const end=this.ghost
+      if(end>this.y){
+        this.trail={type:this.type,rotation:this.rotation,x:this.x,y:this.y,end}
+        this.anim.drop=TRAIL_MS
+      }
       this.score+=2*(end-this.y)*this.multiplier
       this.y=end
       this.place()
@@ -449,7 +454,7 @@ export class Board{
     const nextCore=untilCore<=5?this.coreIndex(next[untilCore-1]):-1
     // Buffer.from(typedArray) sends just the low byte of each cell.
     return {grid:Buffer.from(this.grid).toString('base64'),type,x,y,rotation,ghost:this.ghost,hold,held,lock:this.lock,
-      anim,beam,virusCell,rise,incoming,warning:this.warning,activation:this.activation,anchor,reflect,floor,critical,
+      anim,trail:anim.drop?this.trail:undefined,beam,virusCell,rise,incoming,warning:this.warning,activation:this.activation,anchor,reflect,floor,critical,
       score,lines,combo,level,out,effects,inventory,flash,blast,core,holdCore,untilCore,nextCore,pickup,next,blackout,fever,heat,chance}
   }
 }

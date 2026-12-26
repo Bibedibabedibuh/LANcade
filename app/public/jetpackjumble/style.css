@@ -31,6 +31,10 @@ p{line-height:1.38;margin:.65em 0;font-weight:500}
 #bots .line>*{flex:1;padding:6px;min-width:0;font-size:15px}
 #waiting{font-size:15px;color:#cde2e7}
 #waiting:empty{display:none}
+#raceMode{display:grid;grid-template-columns:1fr 1.4fr;align-items:center;gap:8px;font-weight:700}
+#mode{width:100%;min-width:0;color:var(--honey)}
+#modeHint{grid-column:1/-1;color:var(--sub);font-size:15px;margin:0 0 6px}
+#jobs{font-size:14px}
 dialog{max-width:min(445px,94vw);padding:22px}
 dialog label,dialog form{display:flex;gap:10px;align-items:center;margin-bottom:16px}
 dialog form{justify-content:space-between}
@@ -74,7 +78,6 @@ body.running header{top:4px;right:5px}
 #watch,#notice{left:50%;transform:translateX(-50%);text-align:center;max-width:90%}
 #watch{top:0;display:flex;align-items:center;padding:1px;gap:8px;max-width:42%}
 #notice{position:fixed;top:15%}
-#touch{display:none;pointer-events:none}
 #guide{max-height:86dvh;overflow:auto}
 #guide p{line-height:1.5}
 .pilot{flex:0 0 32px;height:32px;background:url(sprites.png) no-repeat;background-size:128px auto}
@@ -100,8 +103,6 @@ body.running header{top:4px;right:5px}
  .board:not(.open) .rank{height:clamp(16px,(100dvh - 56.25vw - 98px)/6,40px);font-size:clamp(12px,3.5vw,16px)}
 }
 @media(max-aspect-ratio:2/3) and (min-height:600px){
- #touch{display:flex;position:absolute;width:100%;bottom:2%;padding:0 15%;justify-content:space-between}
- #touch span{padding:9px;border-radius:50%;background:#133259;border:1px solid #76f3ec;color:var(--aqua)}
 }
 @media(max-width:700px){
  .shell{grid-template-columns:1fr}

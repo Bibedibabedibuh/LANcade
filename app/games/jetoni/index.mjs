@@ -30,7 +30,7 @@ function launch(){
   }catch(err){cleanup();throw err}
 }
 
-const allowed=new Set(['idle','state','join','drop','auto','lane','tray','attack','spin','buy','beg','loan','give','ok','no','counter','demo','remove','regroup','lobby','start','ready','restart','quit','addBot','removeBot','fillBots'])
+const allowed=new Set(['idle','state','join','drop','auto','lane','tray','attack','spin','buy','beg','loan','give','ok','no','counter','demo','remove','regroup','lobby','configure','start','ready','restart','quit','addBot','removeBot','fillBots'])
 const numbers=['round','lane','tray','sum','rate','target','id','minutes','startCash']
 function command(raw){
   if(raw.length>1024)return
@@ -38,7 +38,7 @@ function command(raw){
   try{msg=JSON.parse(raw.toString())}catch{return}
   if(!msg||!allowed.has(msg.cmd))return
   const input={cmd:msg.cmd}
-  if((msg.cmd==='start'||msg.cmd==='lobby')&&typeof msg.rubberBand==='boolean')input.rubberBand=msg.rubberBand
+  if(['start','lobby','configure'].includes(msg.cmd)&&typeof msg.rubberBand==='boolean')input.rubberBand=msg.rubberBand
   for(const k of numbers){
     if(msg[k]===undefined)continue
     if(!Number.isInteger(msg[k])||msg[k]<-1||msg[k]>2147483647)return
@@ -54,6 +54,11 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
   const finalFrames=new Map()
   function publish(){
     for(const [ws,frame] of finalFrames)if(ws.readyState===1)ws.send(JSON.stringify({...frame,report:podium.snapshot()}))
+  }
+  function beginReport(players){
+    if(!podium.active)podium.begin(players.length,honors(players,[
+      ['inserted','Dauerspieler','Meiste Einwürfe'],['netGifts','Glückspilz','Höchster Geschenküberschuss']
+    ]),publish)
   }
   const worker=launch()
   const channels=new Map(),clients=new Map()
@@ -106,12 +111,16 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
     // Never forward this record to a browser or expose it via status().
     if(key==='R'){
       if(reported||practice)return
-      let result
-      try{result=JSON.parse(payload)}catch{return fail()}
+      let data
+      try{data=JSON.parse(payload)}catch{return fail()}
+      const {reportRows,...result}=data
       reported=true
       const dnfIds=result.participants.filter(id=>!clients.has(id))
       if(dnfIds.length)result.dnfIds=dnfIds
-      if(session)onResult?.(result)
+      if(session){
+        if(reportRows)beginReport(reportRows)
+        onResult?.(result)
+      }
       else onSingleResult?.(result)
       return
     }
@@ -122,9 +131,7 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
     if(payload.includes('"mode":"done"')){
       const frame=JSON.parse(payload)
       if(frame.players){
-        if(!podium.snapshot())podium.begin(frame.players.length,honors(frame.players,[
-          ['inserted','Dauerspieler','Meiste Einwürfe'],['netGifts','Glückspilz','Höchster Geschenküberschuss']
-        ]),publish)
+        beginReport(frame.players)
         finalFrames.set(ws,frame)
         ws.send(JSON.stringify({...frame,report:podium.snapshot()}))
         return
@@ -162,11 +169,13 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
       const now=performance.now()
       if(now-at>=1000){count=0;at=now}
       if(++count>100)return ws.terminate()
-      if(finalFrames.has(ws)&&raw.length<=1024){
+      const finalFrame=finalFrames.get(ws)
+      if(finalFrame&&raw.length<=1024){
         let msg
         try{msg=JSON.parse(raw.toString())}catch{return}
         if(['nextAward','skipReport','finishReport'].includes(msg?.type)){
-          podium.handle(msg,id===host.id)
+          const player=finalFrame.players.find(p=>p.id===finalFrame.me)
+          podium.handle(msg,id===host.id,!finalFrame.watch&&!!player&&!player.left)
           return
         }
       }

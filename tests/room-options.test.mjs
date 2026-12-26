@@ -1,16 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readdirSync} from 'node:fs'
-import {arcadeOptions} from '../app/public/options-arcade.js'
-import {battleOptions} from '../app/public/options-battle.js'
-import {raceOptions} from '../app/public/options-race.js'
+import {roomOptions} from '../app/public/room-menu.js'
+import {rooms as layouts} from '../app/public/room-layout.js'
 
 test('every game declares its room options with German and English help',()=>{
-  const rooms=[arcadeOptions,battleOptions,raceOptions].flatMap(group=>Object.entries(group))
+  const rooms=Object.entries(roomOptions)
   const games=readdirSync(new URL('../app/games/',import.meta.url),{withFileTypes:true})
     .filter(entry=>entry.isDirectory()).map(entry=>entry.name)
   assert.deepEqual(rooms.map(([id])=>id).sort(),games.sort())
-  assert.deepEqual(rooms.filter(([,entries])=>!entries.length).map(([id])=>id).sort(),['galopp','motocross','tauziehen'])
+  assert.deepEqual(Object.keys(layouts).sort(),games)
+  assert.deepEqual(rooms.filter(([,entries])=>!entries.length).map(([id])=>id).sort(),['galopp','tauziehen'])
   for(const [id,entries] of rooms){
     for(const entry of entries){
       assert.equal(entry.length,5,id)

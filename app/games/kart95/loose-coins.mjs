@@ -32,8 +32,11 @@ export function spillCoins(r,p){
   const before=p.coins
   p.shellLoss=true
   applyShellLoss(p)
+  dropCoins(r,p,before-p.coins)
+}
+export function dropCoins(r,p,count){
   const placed=[]
-  for(let i=0;i<before-p.coins;i++){
+  for(let i=0;i<count;i++){
     const {x,y}=landing(r.road,p,i,placed)
     placed.push({x,y})
     r.looseCoins.push({x,y,fromX:p.x,fromY:p.y,owner:p.n,born:r.tick,land:r.tick+26+i*2})

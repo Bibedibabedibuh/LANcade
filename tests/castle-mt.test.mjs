@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Battle,bossLoot,advanceMissiles} from '../app/games/castle/battle.mjs'
-import {defaults,settings,heroes,skillValue,groundBlock,CELL,skillOrder,talentLock,waveFor,waveTicks,spellSource,spellCapacity,relicStart} from '../app/public/castle/rules.js'
+import {defaults,settings,heroes,skillValue,groundBlock,CELL,skillOrder,waveFor,waveTicks,spellSource,spellCapacity,relicStart} from '../app/public/castle/rules.js'
 import {regenerationSources} from '../app/public/castle/indicators.js'
 import {portalsClosed} from '../app/public/castle/overview.js'
 
@@ -10,7 +10,7 @@ const start=(opts={},classes=[1])=>new Battle({...defaults,mode:0,layout:8,wait:
 
 test('Felsenpass besitzt pro Partei dieselbe Ausrichtung und getrennte Laufmasken',()=>{
  const b=start({mode:1},[0,1]),[a,z]=b.teams
- assert.equal(b.c.waves,30)
+ assert.equal(b.c.waves,0)
  assert.notEqual(a.nav.map,z.nav.map)
  assert.notEqual(a.nav.mask,z.nav.mask)
  assert.deepEqual(a.nav.map.paths,z.nav.map.paths)
@@ -25,8 +25,8 @@ test('Felsenpass besitzt pro Partei dieselbe Ausrichtung und getrennte Laufmaske
 
 test('Gold und EP gehen vollständig an die Lebenden, auch bei ungeradem Rest',()=>{
  const b=start({},[0,1,2]),t=b.teams[0],[a,c,d]=t.heroes
- b.strike(t,{},Object.assign(d,{guard:0,level:40}),1000)
- assert.equal(d.dead,70)
+ b.strike(t,{},Object.assign(d,{guard:0,level:30}),1000)
+ assert.equal(d.dead,60)
  for(let i=0;i<2;i++)b.reward(t,{bounty:9,experience:13})
  for(const h of [a,c])assert.deepEqual([h.gold,h.xp],[469,13])
  assert.deepEqual([d.gold,d.xp],[460,0])
@@ -38,26 +38,27 @@ test('Gold und EP gehen vollständig an die Lebenden, auch bei ungeradem Rest',(
  assert.deepEqual([a.gold,a.xp],[478,26])
 })
 
-test('Jede Klasse erreicht 100, kann alle Punkte frei verteilen und F wirken',()=>{
+test('Alle Klassen erreichen Stufe 30 und können sämtliche verdienten Punkte investieren',()=>{
  for(const k of heroes.keys()){
   const b=start({},[k]),t=b.teams[0],h=t.heroes[0]
-  b.reward(t,{experience:100000})
-  assert.deepEqual([h.level,h.points,h.talents,h.xp],[100,297,99,0])
-  b.reward(t,{experience:100000})
-  assert.equal(h.xp,0)
-  b.command('0',{type:'attr',i:0,bulk:true})
-  assert.equal(h.attr[0],10)
-  for(let n=99;n>0;n--){
-   const i=skillOrder.find(i=>!talentLock(h,i))
-   assert.equal(b.command('0',{type:'talent',i}),undefined)
-   assert.equal(h.talents,n-1)
+  b.reward(t,{experience:150000})
+  assert.equal(h.level,2)
+  for(let l=3;l<=30;l++){
+   b.tick=h.levelReady-1;b.hero(t,h);assert.equal(h.level,l-1)
+   b.tick++;b.hero(t,h);assert.equal(h.level,l)
   }
-  const m=Object.assign(b.spawn(t,0),{x:h.x+50,y:h.y,hp:50000})
-  h.guard=0;h.hp-=80;h.mp=80
-  assert.equal(b.command('0',{type:'cast',i:5,x:m.x,y:m.y}),undefined)
-  assert.ok(h.cd[5]>0)
-  for(let i=0;i<6;i++)advanceMissiles(t)
-  assert.ok([h.guard,m.hp<50000,m.slow,h.power,m.stun,h.mp>80,m.hp<50000,m.stun,m.slow][k])
+  assert.deepEqual([h.level,h.points,h.talents,h.xp],[30,87,28,0])
+  for(let n=0;n<87;n++)assert.equal(b.command(h.id,{type:'attr',i:n%3}),undefined)
+  for(const [i,max] of [8,7,5,7,6].entries())for(let n=1;n<max;n++)assert.equal(b.command(h.id,{type:'talent',i}),undefined)
+  assert.equal(h.talents,0)
+  assert.equal(h.attr.reduce((a,b)=>a+b),87)
+  assert.deepEqual(h.skills,[8,7,5,7,6])
+  b.reward(t,{experience:150000})
+  assert.equal(h.xp,0)
+  assert.ok(b.command('0',{type:'attr',i:0,bulk:true}))
+  assert.ok(b.command('0',{type:'talent',i:1}))
+  for(const i of [3,4,5])assert.ok(b.command('0',{type:'cast',i,x:h.x,y:h.y}))
+  assert.equal(h.record.casts,0)
  }
 })
 
@@ -86,7 +87,7 @@ test('Spellbringer im Burghof ist einmalig und gehört der ganzen Mannschaft',()
  assert.match(battle.command('a',plan),/Vorposten/)
  t.castle=1
  assert.match(battle.command('a',plan),/Schloss 2/)
- t.castle=2;t.stone=20
+ t.castle=2;t.stone=178
  assert.match(battle.command('a',{...plan,x:130,y:650}),/Burghof/)
  assert.equal(battle.command('a',plan),undefined)
  assert.match(battle.command('b',plan),/vorhanden/)
@@ -210,7 +211,7 @@ test('Licht am Helden folgt fertigen Versorgungsgebäuden, Reichweite und Manasp
  h.dead=3
  assert.equal(sources(),null)
 })
-test('Ein toter Held spart seine Punkte bis zum Respawn, auch bei Shift-Klick',()=>{
+test('Manuelle Punktebefehle erst nach dem Respawn möglich',()=>{
  const b=start(),t=b.teams[0],h=t.heroes[0]
  Object.assign(h,{dead:5,hp:0,talents:3,level:12,points:13})
  h.skills[0]=1
@@ -219,7 +220,7 @@ test('Ein toter Held spart seine Punkte bis zum Respawn, auch bei Shift-Klick',(
  Object.assign(h,{dead:0,hp:h.max})
  b.command(h.id,{type:'attr',i:0,bulk:true})
  b.command(h.id,{type:'talent',i:0})
- assert.deepEqual([h.points,h.talents,h.attr[0],h.skills[0]],[3,2,10,2])
+ assert.deepEqual([h.points,h.talents,h.attr[0],h.skills[0]],[12,2,1,2])
 })
 test('Ausbau · lebende Besitzer verbessern aus der Ferne ohne Befehlswechsel',()=>{
  const b=start({},[0,1]),t=b.teams[0],[h,ally]=t.heroes
@@ -242,17 +243,15 @@ test('Ausbau · lebende Besitzer verbessern aus der Ferne ohne Befehlswechsel',(
   assert.deepEqual(h.goal,{x:810,y:2000})
  }
 })
-test('Vorschau aller 54 Fähigkeiten vergleicht echte Effekte pro Rang',()=>{
+test('Die Übersicht nennt alle 45 Fähigkeiten und ihre Freischaltung',()=>{
  for(const k of heroes.keys()){
-  const h={k,spell:1,skills:Array(6).fill(1)}
+  const h={k,skills:Array(5).fill(0)}
   for(const i of skillOrder){
-   assert.equal(skillValue(h,i,0),'Inaktiv')
-   assert.notEqual(skillValue(h,i,1),skillValue(h,i,2),heroes[k][5][i])
-   assert.doesNotMatch(skillValue(h,i),/NaN|undefined/)
+   assert.match(skillValue(h,i),/Ab Stufe/)
+   h.skills[i]=1
+   assert.ok(skillValue(h,i).includes(heroes[k][6][i]))
   }
  }
- assert.equal(skillValue({k:2,spell:1},0,4),'2 Skelette · 31 s')
- assert.equal(skillValue({k:2,spell:1},0,5),'2 Skelette · 35 s')
 })
 
 test('Bossbeute · genau 1 % Seelenstein und je Boss höchstens eine Zugabe',()=>{
@@ -326,8 +325,8 @@ test('Felsenpass erhöht den Druck großer Teams erst im Wellenverlauf',()=>{
   }
   return life(9)/life(3)
  }
- assert.ok(ratio(16)>ratio(6))
- assert.ok(ratio(30)>ratio(16))
+ assert.ok(ratio(50)>ratio(16))
+ assert.ok(ratio(100)>ratio(50))
 })
 
 function botBattle(k,botLevel){
@@ -336,10 +335,9 @@ function botBattle(k,botLevel){
  h.gold=0
  return {battle,t,h}
 }
-test('Schwere KI setzt Tränke nach Bedarf ein und verteilt Punkte nach Rolle',()=>{
+test('Schwere KI setzt Tränke nach Bedarf ein ohne manuelle Attributpunkte',()=>{
  for(const k of [0,1])for(const level of [0,1,2]){
   const {battle,h}=botBattle(k,level)
-  h.points=6
   h.bag[0]=0
   battle.step()
   assert.equal(h.bag[0],0)
@@ -347,24 +345,46 @@ test('Schwere KI setzt Tränke nach Bedarf ein und verteilt Punkte nach Rolle',(
   for(let i=0;i<120;i++)battle.step()
   assert.equal(h.bag[0],level===2?null:0)
   assert.equal(h.gold,0)
-  assert.deepEqual(h.attr,level!==2?[2,2,2]:k===0?[3,2,1]:[2,1,3])
+  assert.deepEqual(h.attr,[0,0,0])
  }
 })
 test('Sturmrufer unterbricht einen Beschwörer auf Schwer vor dem Schadenszauber',()=>{
  const {battle,t,h}=botBattle(6,2)
- h.skills=[1,1,0,0,0,0]
- Object.assign(battle.spawn(t,1),{role:'summoner',x:h.x+90,y:h.y,hp:1200})
+ h.skills=[1,1,0,0,0]
+ const caster=Object.assign(battle.spawn(t,1),{role:'summoner',x:h.x+90,y:h.y,hp:1200,spell:6,incantation:1})
  battle.step()
- assert.ok(h.cd[1]>0)
- assert.equal(h.cd[0],0)
+ assert.ok(h.cd[0]>0)
+ assert.equal(caster.incantation,null)
+ assert.equal(h.cd[1],0)
 })
 test('Schwere KI verschwendet keine Heilung bei voller Gesundheit',()=>{
  const {battle,t,h}=botBattle(5,2)
- h.skills[0]=1
+ h.skills[1]=1
  Object.assign(battle.spawn(t,1),{x:h.x+90,y:h.y,hp:1200})
  battle.step()
- assert.equal(h.cd[0],0)
+ assert.equal(h.cd[1],0)
  h.hp=h.max*.6
  for(let i=0;i<12;i++)battle.step()
- assert.ok(h.cd[0]>0)
+ assert.ok(h.cd[1]>0)
+})
+
+test('Auch einfache Bots reagieren auf einen Belagerer am äußeren Rand seiner Feuerreichweite',()=>{
+ for(const level of [0,1,2]){
+  const {battle,t,h}=botBattle(1,level)
+  const {x,y}=t.nav.map.end
+  const boss=Object.assign(battle.spawn(t,0),{x,y:y+409,boss:true,crown:2,hp:1200})
+  battle.step()
+  assert.equal(h.target,boss.id)
+ }
+})
+
+test('Bei Rückstau hilft die KI auch einem bedrängten Helden vor dem Patrouillenbereich',()=>{
+ const b=start({},[1,5]),t=b.teams[0],[h,ally]=t.heroes
+ Object.assign(h,{bot:true,botLevel:0,gold:0})
+ const {x,y}=t.nav.map.end
+ Object.assign(ally,{x,y:y+388})
+ const enemy=Object.assign(b.spawn(t,0),{x,y:y+506,focus:ally.id,role:'archer',hp:1200})
+ for(let i=1;i<90;i++)b.spawn(t,i%2)
+ b.step()
+ assert.equal(h.target,enemy.id)
 })

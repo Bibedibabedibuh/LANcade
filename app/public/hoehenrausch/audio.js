@@ -20,14 +20,20 @@ export function musicBox(){
     osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+length+.01)
   }
   function cue(id){
-    const phrase={draft:[494,740,988],gem:[880,1320],pickup:[659,988,1318],warn:[392,294],
+    if(id==='ready'){
+      // One quiet ping with a short, glassy overtone. Leave the music running.
+      note(1040,0,.17,.095)
+      note(2100,0,.075,.016)
+      return
+    }
+    const phrase={double:[660,1047,1568],draft:[494,740,988],gem:[880,1320],pickup:[659,988,1318],warn:[392,294],
       crown:[523,784,1047],flow:[440,554,659,880,1108],rare:[659,988,1318,1568]}[id]
     if(phrase&&ac&&enabled){
       next=ac.currentTime+.38+.07*phrase.length
       phrase.forEach((f,j)=>{note(f,j*.07,.54,.29);note(f*2.01,j*.07,.21,.066)})
       return
     }
-    const tones={hop:[440,660],ready:[740,988],boost:[390,780,1170],crack:[147,82],save:[220,330,440],
+    const tones={hop:[440,660],boost:[390,780,1170],crack:[147,82],save:[220,330,440],
       end:[523,660,784,1047,1319],count:[440],go:[880],last:[880,880,1175]}
     tones[id]?.forEach((f,j)=>note(f,j*.085,id==='hop'?.1:.29,.21,id==='crack'?'sawtooth':'triangle'))
   }

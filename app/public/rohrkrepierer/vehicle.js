@@ -148,7 +148,8 @@ export function vehicle(c,p,t,own,reduced,size){
   const {color}=p,parts=livery(color,own,size)
   const side=p.angle>90?-1:1,tilt=(p.tilt||0)*side
   const aim=rad(side===1?p.angle:180-p.angle)
-  const recoil=reduced?0:Math.max(0,1-(t-(p.fired??-100))/12)
+  const age=p.fired==null?-1:t-p.fired
+  const recoil=reduced||age<0?0:Math.max(0,1-age/12)
   const power=p.since==null?0:charge(p,t)/100
   c.save();c.scale(side/5,.2)
   c.save();c.rotate(tilt)

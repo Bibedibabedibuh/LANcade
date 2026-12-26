@@ -1,4 +1,24 @@
-if(parent!==window && parent.PARTY?.gameInfo)import('/start-menu.js')
+// Lobby navigation and chat accept touch. All games use desktop input.
+{
+  const touchEnabled=e=>document.body.dataset.ui==='lobby'&&!e.target.closest?.('[data-game]')
+  const ignoreTouch=e=>{
+    if(touchEnabled(e))return
+    if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)return
+    if(e.cancelable)e.preventDefault()
+    e.stopImmediatePropagation()
+  }
+  for(const name of ['pointerdown','pointermove','pointerup','pointercancel','click','dblclick','contextmenu'])
+    window.addEventListener(name,ignoreTouch,true)
+  window.addEventListener('touchstart',e=>{if(!touchEnabled(e))e.preventDefault()},{capture:true,passive:false})
+}
+
+if(parent!==window && parent.PARTY?.gameInfo){
+  const style=document.createElement('link')
+  style.rel='stylesheet'
+  style.href='/room-menu.css'
+  document.head.append(style)
+  import('/start-menu.js')
+}
 
 // Delegation also covers controls replaced by a live roster or a new dialog.
 ;(() => {

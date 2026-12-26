@@ -1,6 +1,6 @@
 // Run from the repository root with Playwright and local Chrome.
 const readyAll=require('./ready-all.cjs')
-// node tests/rtminigolf-browser.cjs [runtime/LANcade.exe] [--series|--full|--bots|--play|--tour=1|--tour=2|--tour=3|--tour=4|--tour=5 [--solo]]
+// node tests/rtminigolf-browser.cjs [runtime/LANcade.exe] [--art|--modes|--series|--full|--bots|--play|--tour=1..15 [--solo]]
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const path=require('node:path')
@@ -12,9 +12,11 @@ const full=process.argv.includes('--full'), series=process.argv.includes('--seri
 const server=spawn(exe?path.resolve(exe):process.execPath,exe?['--test']:['app/server.mjs','--test'],{windowsHide:true})
 const tour=Number(process.argv.find(a=>a.startsWith('--tour='))?.split('=')[1])
 const solo=process.argv.includes('--solo')
-const holeCount=tour===5?1:tour===4?3:9
+const holeCount=tour===5||tour===10?1:tour===4||tour===11?3:tour===9?27:tour===15?42:tour>=12?14:9
 const play=process.argv.includes('--play')
-const folder=path.resolve('out/rtminigolf',exe?'runtime':'source',solo?'solo':tour?'tour'+tour:full?'full':series?'series':bots?'bots':play?'play':'duel')
+const modes=process.argv.includes('--modes')
+const art=process.argv.includes('--art')
+const folder=path.resolve('out/rtminigolf',exe?'runtime':'source',art?'art':modes?'modes':solo?'solo':tour?'tour'+tour:full?'full':series?'series':bots?'bots':play?'play':'duel')
 fs.mkdirSync(folder,{recursive:true})
 let address='',browser,state,host,guest,spectator
 const errors=[],pages=[]
@@ -176,9 +178,9 @@ async function harbor(){
   await until(()=>Math.abs(state.players[0].x-1440)<=1,'return to B')
   if(guest){
     const b=await el(guest,'#course').boundingBox()
-    const s=Math.min(b.width/941,(b.height-250)/1672)
-    await guest.touchscreen.tap(b.x+b.width/2+s*(688-470.5),b.y+63+(b.height-250)/2-s*(1235-836))
-    await until(()=>Math.abs(state.players[1].x-1235)<4,'touch placement')
+    const s=Math.min(b.width/941,(b.height-151)/1672)
+    await guest.mouse.click(b.x+b.width/2+s*(688-470.5),b.y+63+(b.height-151)/2-s*(1235-836))
+    await until(()=>Math.abs(state.players[1].x-1235)<4,'mouse placement')
     await snap(guest,'portrait')
     assert.equal(state.players[1].shots,0)
     await guest.setViewportSize({width:844,height:390})
@@ -192,28 +194,108 @@ async function harbor(){
   await until(()=>state.players[0].transit?.index===1,'B')
   await snap(host,'passage')
   await until(()=>state.players[0].holed,'ace')
+  if(solo){
+    assert(await el(host,'#play').isVisible())
+    await sleep(115)
+    await snap(host,'sink')
+  }
   if(guest)await retire(guest)
   await until(()=>state.phase==='finished','harbor end')
   assert.equal(state.players[0].total,1)
   await el(host,'#skipReport').click()
   await el(host,'#again').waitFor()
+  if(solo)assert((await el(host,'#results').textContent()).includes('Gesamtzeit'))
   await snap(host,'result')
+  await readyAll(browser)
   await el(host,'#again').click()
   await until(()=>state.round===2&&state.phase==='countdown','harbor rematch')
   assert.equal(state.players[0].x,1340)
   assert.deepEqual(errors,[])
   console.log('PASS harbor, placement, B, ace, results, rematch')
 }
+async function scenery(){
+  const page=await browser.newPage({viewport:{width:1440,height:810}})
+  page.on('pageerror',e=>errors.push(e.message))
+  const url=address.match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'rtminigolf/render-test'
+  await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<body style="margin:0"><canvas id="course" style="width:100%;height:100%"></canvas></body>'}))
+  await page.goto(url)
+  const holes=await page.evaluate(async()=>{
+    const {courses,tours}=await import('./courses.js')
+    const {site,mechanisms}=await import('./world-art.js')
+    const view=await import('./view.js')
+    const {sphere}=await import('./equipment.js')
+    const {rollBy}=await import('./roll.js')
+    // Sample at playing size. A change in the trajectory or camera alone
+    // must not be enough to pass this check.
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=32
+    const ctx=tile.getContext('2d',{willReadFrequently:true})
+    ctx.translate(16,16)
+    function skin(q){
+      ctx.clearRect(-16,-16,32,32)
+      sphere(ctx,13,view.colors[0],1,q)
+      return ctx.getImageData(0,0,32,32).data
+    }
+    const initial=[0,0,0,1],still=skin(initial)
+    for(const [x,y] of [[4,0],[0,4],[-10,6],[12,-5]]){
+      const current=skin(rollBy(initial,x,y))
+      let changed=0
+      for(let k=0;k<still.length;k+=4)if(Math.abs(still[k]-current[k])>50)changed++
+      if(changed<20)throw Error('Ball markings barely move '+[x,y,changed])
+    }
+    const holes=[...tours[9].holes,...tours[15].holes]
+    await Promise.all([mechanisms,...holes.map(h=>site(courses[h].scene))].map(i=>i.decode()))
+    window.show=(hole,tick,reduced)=>{
+      const c=courses[hole],[x,y]=c.tee
+      const p={x,y,z:0,slot:0,shots:0,gate:0,rolling:false}
+      view.draw({hole,players:[p],tick,events:[],contacts:false},p,null,{angle:c.angle,power:c.power??68},reduced,1000,true)
+      return c.sails||c.mills.length||c.parts?.some(o=>'mprl'.includes(o.k))||['door','shutter','lift','jaw'].includes(c.feature?.kind)
+    }
+    window.gallery=i=>{
+      document.body.style.cssText='margin:0;display:grid;grid-template-columns:repeat(3,480px)'
+      document.body.replaceChildren(...tours[i+12].holes.map(h=>view.courseCard(h)))
+    }
+    return holes
+  })
+  assert.equal(holes.length,69)
+  for(const [i,h] of holes.entries()){
+    await page.evaluate(h=>{
+      // Suppress cosmetic motion in both frames so the fluttering flag
+      // cannot mask a stalled mechanical obstacle.
+      if(window.show(h,0,true)){
+        const canvas=document.querySelector('#course')
+        const first=canvas.toDataURL()
+        window.show(h,335,true)
+        if(first===canvas.toDataURL())throw Error('Missing motion '+h)
+      }
+      window.show(h,123,false)
+    },h)
+    await snap(page,'hole-'+(i+1))
+  }
+  await page.setViewportSize({width:1440,height:1350})
+  for(let i=0;i<3;i++){
+    await page.evaluate(i=>window.gallery(i),i)
+    assert.equal(await page.locator('canvas[data-ready]').count(),14)
+    await snap(page,['dust-and-docks','road-to-empire','runes-of-dusk'][i])
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS 27 classic and 42 new courts, reduced motion, moving obstacles and 3 preview grids')
+}
 async function run(){
   await until(()=>address.includes('http://127.0.0.1:'),'server')
   browser=await chromium.launch({channel:'chrome',headless:true})
+  if(art)return scenery()
   host=await create()
   const card=host.locator('article[data-game=rtminigolf]')
   assert.equal(await card.locator('h3').textContent(),'MINIGOLF MAYHEM')
   assert.equal(await card.locator('.end').getAttribute('aria-label'),'Minigolf Mayhem schließen')
   assert.equal(await host.locator('[data-bind=rtminigolf]').textContent(),'Minigolf Mayhem')
-  if(tour===4){
+  if(tour===4||tour===10){
     await host.evaluate(()=>document.fonts.ready.then(()=>true))
+    await until(()=>card.locator('#golfArt').evaluate(canvas=>{
+      const ctx=canvas.getContext('2d')
+      return [[1,1],[480,247],[958,492]].every(([x,y])=>ctx.getImageData(x,y,1,1).data[3]===255)
+    }),'complete lobby artwork')
     for(const width of [320,390,661,1024,1920,1440]){
       await host.setViewportSize({width,height:875})
       const fits=await card.locator('h3').evaluate(title=>{
@@ -221,6 +303,7 @@ async function run(){
         return box.width>0&&box.left>=art.left&&box.right<=art.right
       })
       assert(fits,'Minigolf Mayhem card title at '+width)
+      if(width===390)await card.screenshot({path:path.join(folder,'card-mobile.png')})
     }
     await card.screenshot({path:path.join(folder,'card.png')})
   }
@@ -237,13 +320,21 @@ async function run(){
     if(guest)await guest.click(enter)
   }
   await el(host,'#start').waitFor()
+  if(tour===10){
+    const wallpaper=await el(host,'.lc-wall img').evaluate(async img=>{
+      await img.decode()
+      return {url:new URL(img.src).pathname,width:img.naturalWidth}
+    })
+    assert.equal(wallpaper.url,'/rtminigolf/wallpaper.webp')
+    assert(wallpaper.width>960)
+  }
   assert.equal(await el(host,'#setup h1').textContent(),'Minigolf Mayhem')
-  await el(host,'.room-tab').nth(2).click()
+  await el(host,'#room-page-2').waitFor()
   if(guest)await el(host,'.who').nth(1).waitFor()
   if(full)for(let i=3;i<=12;i++){
     const p=await create('Gast '+i)
     await p.click(enter)
-    await el(p,'.room-tab').nth(2).click()
+    await el(p,'#room-page-2').waitFor()
     await el(p,'#roster').waitFor()
   }
   if(bots){
@@ -255,18 +346,63 @@ async function run(){
   await until(()=>state?.players.length===(full||bots?12:solo?1:2),'roster')
   if(!series&&!full&&!bots){
     await el(host,'.room-tab').nth(1).click()
-    await el(host,'#bindings').click()
+    await el(host,'.room-player-keys:visible,#bindings:visible').first().click()
     await host.locator('#keySettings[open]').waitFor()
     await host.click('#keyDone')
   }
   await el(host,'.room-tab').first().click()
+  if(modes){
+    const {courses,tours}=await import('../app/public/rtminigolf/courses.js')
+    for(const [i,t] of tours.entries()){
+      if(i>=12){
+        const key='[data-world="'+i+'"]'
+        assert(await el(guest,key).isDisabled())
+        await el(host,key).click()
+      }else await el(host,'#tour').selectOption(String(i))
+      for(const page of [host,guest]){
+        await until(async()=>await el(page,'#stages[data-tour="'+i+'"] canvas[data-ready]').count()===t.holes.length,'previews '+i)
+        assert.deepEqual(await el(page,'#stages span').allTextContents(),t.holes.map(h=>courses[h].name))
+        if(i>=12&&await el(page,'#stages').isVisible()){
+          const clipped=await el(page,'#stages figure').evaluateAll(rows=>rows.filter(r=>r.scrollHeight>r.clientHeight+1).map(r=>r.innerText))
+          assert.deepEqual(clipped,[],'full preview captions for '+t.name)
+        }
+        const data=await el(page,'#stages canvas').evaluateAll(nodes=>nodes.map(c=>c.toDataURL()))
+        assert(data.every(image=>image.length>15000))
+        assert.equal(new Set(data).size,t.holes.length)
+      }
+      if(i===1||i===3||i>=6)await snap(host,'preview-'+i)
+      if(i===6){
+        if(!await el(host,'#stages').isVisible())await el(host,'.room-tab').nth(1).click()
+        await el(host,'#stages figure').nth(4).click()
+        assert.match(await el(host,'#detail h2').textContent(),/Office Hours/)
+        await el(host,'#nextHole').click()
+        await el(host,'#nextHole').click()
+        assert.match(await el(host,'#detail h2').textContent(),/Warehouse Raid/)
+        await el(host,'#detail form button').click()
+        await el(host,'.room-tab').first().click()
+      }
+    }
+    await el(host,'#tour').selectOption('0')
+    await el(host,'#scoreMode').selectOption('time')
+    await until(()=>guest.golf.scoring==='time','guest scoring')
+    assert(await el(guest,'#scoreMode').isDisabled())
+    await el(host,'#addBot').click()
+    await until(()=>state.players.length===3,'bot added')
+  }
   if(tour){
-    await el(host,'#tour').selectOption(String(tour))
+    if(tour>=12)await el(host,'[data-world="'+tour+'"]').click()
+    else await el(host,'#tour').selectOption(String(tour))
     await until(()=>state.tour===tour,'host course')
+  }
+  if(solo){
+    await el(host,'#scoreMode').selectOption('time')
+    await until(()=>state.scoring==='time','solo time')
   }
   if(tour&&guest){
     await until(()=>guest.golf?.tour===tour,'guest course')
+    if(!await el(host,'#contacts').isVisible())await el(host,'.room-tab').nth(1).click()
     await el(host,'#contacts').uncheck()
+    await el(host,'.room-tab').first().click()
     await until(()=>guest.golf?.contacts===false,'guest contacts')
     assert(await el(guest,'#tour').isDisabled())
     assert(await el(guest,'#contacts').isDisabled())
@@ -283,6 +419,50 @@ async function run(){
     assert(!state.players.some(p=>p.id===spectator.uid))
   }
   await until(()=>state?.phase==='playing','start')
+  if(modes){
+    await el(host,'#liveRanks').click()
+    await until(async()=>/ s · Σ /.test(await el(host,'#scores').textContent()),'live times')
+    await el(host,'#board form button').click()
+    await retire(host)
+    assert(await el(host,'#speed').isHidden())
+    await retire(guest)
+    await el(host,'#speed').click()
+    await until(()=>guest.golf.speed===8,'8x')
+    assert(await el(guest,'#speed').isHidden())
+    await until(()=>state.phase==='break','break')
+    assert.equal(state.speed,1)
+    await until(async()=>/80,000 s/.test(await el(host,'#midRanks').textContent()),'time penalty')
+    await snap(host,'break')
+    await until(()=>state.index===1,'new hole')
+    assert.equal(state.speed,1)
+    assert.deepEqual(errors,[])
+    console.log('PASS all course previews, time scoring, host 8x and reset')
+    return
+  }
+  if(tour===10&&solo){
+    const box=await el(host,'#course').boundingBox()
+    const scale=Math.min(box.width/1672,box.height/941)
+    const point=(x,y)=>[box.x+box.width/2+scale*(x-836),box.y+box.height/2+scale*(y-470.5)]
+    await host.bringToFront()
+    await host.mouse.move(...point(235,660))
+    await host.mouse.down()
+    await host.mouse.move(...point(235,618),{steps:6})
+    await host.mouse.up()
+    await until(()=>Math.abs(state.players[0].y-618)<=1,'Dust tee')
+    assert.equal(state.players[0].shots,0)
+    const a=-14.75*Math.PI/180
+    const target=point(235+81*5.3*Math.cos(a),618+81*5.3*Math.sin(a))
+    await host.mouse.move(...target)
+    await until(async()=>await el(host,'#percent').textContent()==='81 %','Dust aim')
+    await snap(host,'dust')
+    await host.mouse.click(...target)
+    await until(()=>state.phase==='finished','Dust cup')
+    assert.equal(state.players[0].holes,1)
+    assert.equal(state.players[0].shots,1)
+    assert.deepEqual(errors,[])
+    console.log('PASS Dust free placement and ace with mouse')
+    return
+  }
   if(tour===5){
     await snap(host,'start')
     return harbor()
@@ -297,9 +477,16 @@ async function run(){
       await snap(host,'bahn-'+(i+1))
       if(i===2){
         await snap(guest,'portrait')
-        await el(guest,'#overview').tap()
+        await el(guest,'#overview').click()
         await sleep(180)
         await snap(guest,'overview')
+        if(tour===4){
+          await el(guest,'#course').press('Space')
+          await until(()=>guest.golf.players[1].reset>0,'water entry')
+          await sleep(120)
+          await snap(guest,'splash')
+          await until(()=>!guest.golf.players[1].reset,'reset')
+        }
       }
       await puttCourseHole()
       await retire(guest)
@@ -319,17 +506,17 @@ async function run(){
   if(play)return playThrough()
   await snap(host,'tee')
   if(guest){
-    await el(guest,'#hit:enabled').waitFor()
+    await el(guest,'#course').waitFor()
     await snap(guest,'portrait')
-    await el(guest,'#overview').tap()
+    await el(guest,'#overview').click()
     await sleep(180)
     assert.equal(await el(guest,'#overview').getAttribute('aria-pressed'),'true')
     await snap(guest,'overview')
-    await el(guest,'#overview').tap()
-    const stick=await el(guest,'#stick').boundingBox()
-    await guest.touchscreen.tap(stick.x+stick.width*.6,stick.y+stick.height*.22)
-    await el(guest,'#hit').tap()
-    await until(()=>state.players[1].shots===1,'touch')
+    await el(guest,'#overview').click()
+    assert.equal(await el(guest,'#stick').count(),0)
+    await el(guest,'#course').press('ArrowUp')
+    await el(guest,'#course').press('Space')
+    await until(()=>state.players[1].shots===1,'keyboard shot')
   }
   await host.bringToFront()
   const f=await (await host.locator('iframe').elementHandle()).contentFrame()
@@ -357,7 +544,7 @@ async function run(){
     await snap(guest,'landscape')
     await el(spectator,'#next').click()
     await snap(spectator,'watch')
-    console.log('PASS F2, reconnect, touch, spectator')
+    console.log('PASS F2, reconnect, mouse, spectator')
   }
   for(let i=0;i<3;i++){
     await until(()=>state?.hole===i&&state.phase==='playing','course '+i,120000)
@@ -369,7 +556,7 @@ async function run(){
       await until(()=>state.players[0].shots===1,'pad')
       await f.evaluate(()=>window.mockPad.buttons[0].pressed=false)
       await sleep(480)
-      if(guest)await el(guest,'#hit').tap()
+      if(guest)await el(guest,'#course').press('Space')
       await snap(host,'kippsteg')
       if(guest)await snap(guest,'kippsteg-phone')
     }else if(i===2){

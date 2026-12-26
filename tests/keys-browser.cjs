@@ -69,13 +69,13 @@ async function main(){
   for(const game of ['motocross','jetpackjumble','hoehenrausch','jumpprix','rohrkrepierer','rtminigolf','triggerfriends','toyboxtnt']){
     await choose(host,game)
     await bind(host,'ranks','v')
-    assert.equal(await label(host,game,'ranks'),'V',game)
+    assert.equal(await label(host,game==='jumpprix'?'jumpprixWorld':game,'ranks'),'V',game)
     await host.keyboard.down('Shift')
     await bind(host,'ranks','Tab')
     await host.keyboard.up('Shift')
-    assert.equal(await label(host,game,'ranks'),'V',game)
+    assert.equal(await label(host,game==='jumpprix'?'jumpprixWorld':game,'ranks'),'V',game)
     await bind(host,'ranks','Tab')
-    assert.equal(await label(host,game,'ranks'),'Tab',game)
+    assert.equal(await label(host,game==='jumpprix'?'jumpprixWorld':game,'ranks'),'Tab',game)
   }
   await choose(host,'brickstorm')
   assert.equal(await label(host,'brickstorm','hold'),'Leertaste')
@@ -249,7 +249,7 @@ async function main(){
   assert.equal(await label(host,'panic','raise'),'U / Shift R')
   await done(host)
   assert.equal(await label(host,'dagebaem','normal'),'G')
-  await guest.tap('#lobbyKeys')
+  await guest.click('#lobbyKeys')
   assert.equal(await guest.getAttribute('[data-bind=lobby]','aria-pressed'),'true')
   await choose(guest,'kickring')
   assert.equal(await label(guest,'kickring','up'),'W / ↑')
@@ -286,7 +286,7 @@ async function main(){
     await host.click('[data-game="'+game+'"] .enter')
     if(game==='jetoni'){
       await h.locator('#practice').waitFor({state:'attached'})
-      await h.locator('.room-tab').last().click()
+      await h.locator('#room-page-2').scrollIntoViewIfNeeded()
       await h.locator('#practice').click()
     }
     else{
@@ -324,7 +324,7 @@ async function main(){
   await check('j','g',m=>m.type==='input'&&m.normal)
   await exit('dagebaem')
   await host.click('[data-game=galaxy] .enter')
-  await h.locator('.room-tab').nth(2).click()
+  await h.locator('#room-page-2').scrollIntoViewIfNeeded()
   await h.locator('#bot').click()
   await readyAll(browser)
   await h.locator('#start:enabled').click()

@@ -1,3 +1,6 @@
+import {cupScreen} from './cup-results.js'
+import {canPick,voteScreen} from './course-vote.js'
+import {selectableCourse,selectableCup,cupBoardMs,seriesDefaults,seriesMax} from './track.js'
 import {celebratePodium} from './festivities.js'
 import {roomMenu} from '../room-menu.js'
 import {botControls} from '../bot-controls.js'
@@ -7,10 +10,11 @@ import {raceExtras,battleRequirement} from './track.js'
 import {startSignal} from './guide.js'
 import {threats,closestDuel,liveDriver} from './race-feedback.js'
 import {spectatorCamera,victoryCamera} from './spectator-camera.js'
-import {raceTimeline} from './prediction.js'
+import {raceTimeline,finishDrive} from './prediction.js'
+import {speedCamera} from './camera.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {selections,portrait} from './selection.js'
-import {clockText as time,displayTime,clockLimit,raceTime,allItems,classicItems,classicOrder,stolenIcon,course,tracks,turboColors,turboLabels,cupFor,courseInCup,lanCupOrder,setExpansions,packs,items,colors,angle,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,REVERSE,DRIFT} from './track.js'
+import {clockText as time,displayTime,clockLimit,raceTime,allItems,deluxeItems,itemEnabled,toggleItem,classicItems,classicOrder,stolenIcon,course,tracks,turboColors,turboLabels,cupFor,courseInCup,lanCupOrder,setExpansions,packs,items,colors,angle,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,REVERSE,DRIFT} from './track.js'
 import {mapView,view,preloadArt,itemSprite,artImage} from './view.js'
 import {icon,itemBadge,loadItemSheet,loadInventoryArt} from './icons.js'
 loadInventoryArt()
@@ -26,7 +30,7 @@ try{
 }catch{}
 graphics.onchange=()=>{try{localStorage.setItem('kart95.graphics',graphics.value)}catch{}}
 const flags={left:LEFT,right:RIGHT,gas:GAS,brake:BRAKE,reverse:REVERSE,forward:256,down:512,drift:DRIFT,fire:FIRE,back:BACK}
-const keys=new Set(),touch=new Map()
+const keys=new Set()
 let ws,id,state,road,draw,previous,stopped=false,seq=0,lastKeys=0,lastSent=0
 let manual=false,cutAt=0,opponent,watchList,intermission,follow,zoom=.5,zoomTarget=.5,gamepad=new Set(),bindings,noticeTimer,mask=classicItems
 let audio,motor,volume,muted=false,beat=-1
@@ -35,7 +39,7 @@ let record,trace=[],saved=false
 const send=msg=>{if(ws?.readyState===1)ws.send(JSON.stringify(msg))}
 const mine=()=>state?.players.find(p=>p.id===id)
 const spectator=()=>!mine()||mine().eliminated||mine().dnf||mine().finish!=null||mine().duelAge!=null
-const gpFinish=p=>p?.winAge<180||p?.gpAge!=null&&(p.gpAge<240||!!p.gpDecision)
+const gpFinish=p=>p?.winAge<180||p?.rollAge<105||p?.gpAge!=null&&(p.gpAge<240||!!p.gpDecision)
 const profile=()=>spectator()&&!mine()?.gpDecision?'kart95Watch':'kart95'
 const playing=()=>state?.phase==='running'&&!state.next
 function tone(freq,duration=.11,level=.045,type='square'){
@@ -73,7 +77,6 @@ $('sound').onclick=$('setupSound').onclick=()=>{
   for(const key of ['sound','setupSound'])$(key).textContent=muted?'Ton aus':'Ton an'
   if(volume)volume.gain.value=0
 }
-$('automatic').checked=matchMedia('(pointer:coarse)').matches
 function notice(msg){
   clearTimeout(noticeTimer);$('notice').textContent=msg
   if(msg)noticeTimer=setTimeout(()=>notice(''),3000)
@@ -95,6 +98,12 @@ const tips=['','Kurzer Temposchub.','Halten schützt hinten. Loslassen wirft vor
   'Lege ein falsches Fragezeichenfeld hinter dir ab. Wer darüberfährt, schleudert.',
   'Nach drei Impulsen schleudern Gegner vor dir. Im richtigen Moment springen schützt.',
   '8 Sekunden schneller. Gib die Wolke durch Rammen weiter, bevor sie dich schrumpft.']
+tips.push('Durchschlägt Karts und Items bis zur Wand oder zum Abgrund.',
+  'Schwebe in gerader Linie über Hindernisse. Während des Flugs kannst du nicht lenken.',
+  'Schlage mit dem Schweif nach Karts und wehre Geschosse ab.',
+  'Wirf das Ei nach vorn oder lege es als Rutschfalle ab.',
+  'Ein springender Feuerball, der von Wänden abprallt.',
+  'Zwei Bananen zum Ablegen oder Werfen.','Zwei grüne Panzer.','Zwei zielsuchende rote Panzer.','Zwei einzelne Turboschübe.')
 const quickTips={2:'Sofort vorwärts werfen oder mit Rück nach hinten ablegen.',
   3:'Sofort schießen oder mit Rück ablegen. Abpraller können dich treffen.',
   17:'Folgt dem Streckenverlauf und zerbricht an Wänden.'}
@@ -119,7 +128,7 @@ function inventoryArt(road){
 function showItems(){
   let count=0
   for(const [i,b] of [...$('tiles').children].entries()){
-    const on=!!(mask&(1<<i))
+    const on=itemEnabled(mask,i+1)
     b.title=mask===classicItems&&quickTips[i+1]||tips[i+1]
     if(on)count++
     b.setAttribute('aria-pressed',String(on))
@@ -135,13 +144,14 @@ for(let k=1;k<items.length;k++){
   const b=document.createElement('button')
   b.append(icon(k),items[k]);b.title=tips[k]
   b.onfocus=b.onpointerenter=()=>text($('help'),b.title)
-  b.onclick=()=>selectItems(mask^(1<<(k-1)))
+  b.onclick=()=>selectItems(toggleItem(mask,k))
   $('tiles').append(b)
 }
 $('items').onclick=()=>$('inventory').showModal()
 $('done').onclick=()=>$('inventory').close()
 $('all').onclick=()=>selectItems(allItems)
 $('classicItems').onclick=()=>selectItems(classicItems)
+$('deluxeItems').onclick=()=>selectItems(deluxeItems)
 $('none').onclick=()=>selectItems(0)
 $('balloons').onchange=e=>option('balloons',e.target.value==='true')
 $('world').onchange=e=>option('pack',e.target.value)
@@ -151,17 +161,22 @@ const weatherOptions=list=>list.map(key=>new Option(weatherNames[key],key))
 $('weather').replaceChildren(...weatherOptions(Object.keys(weatherNames).filter(k=>k!=='inherit')))
 $('weather').onchange=e=>option('weather',e.target.value)
 $('localSky').onchange=e=>option('localSky',{track:Number($('skyTrack').value),sky:e.target.value})
-let skyCourse
+let pickAfterRace=false,skyCourse
 function weatherMenu(){
   const s=state.settings,select=$('skyTrack'),local=$('localSky')
-  if(select.options.length!==tracks.length||skyCourse!==s.track){
-    select.replaceChildren(...tracks.map((t,i)=>new Option(t.name+(t.arena||t.name==='Rainbow Road'?' · '+cupFor(i).pack:''),i)))
+  if(!select.options.length||skyCourse!==s.track){
+    select.replaceChildren(...tracks.flatMap((t,i)=>{
+      if(!selectableCourse(i))return []
+      const duplicate=tracks.some((other,j)=>selectableCourse(j)&&other!==t&&other.name===t.name)
+      const pack=packs.find(p=>p.id===cupFor(i).pack)
+      return new Option(t.name+(duplicate||t.arena?' · '+pack.name:''),i)
+    }))
     select.value=skyCourse=s.track
   }
-  const i=Number(select.value),allowed=climates(tracks[i]?.name)
-  if(local.dataset.course!==select.value){
-    local.replaceChildren(...weatherOptions(['inherit',...allowed,...(allowed.length>1?['random','progressive']:[])]))
-    local.dataset.course=select.value
+  const i=Number(select.value),course=tracks[i]
+  if(local.dataset.course!==course?.key){
+    local.replaceChildren(...weatherOptions(['inherit',...climates(course)]))
+    local.dataset.course=course?.key
   }
   local.value=s.skies?.[i]??'inherit'
   $('weather').value=s.weather||'clear'
@@ -173,7 +188,11 @@ const extraRules=document.createElement('div')
 extraRules.className='extraRules'
 $('driftTurbo').parentNode.after(extraRules)
 extraRules.append(...switches.map(k=>$(k).parentNode))
-const {updateSelections,installGuests}=selections(send)
+const {updateSelections,installGuests,chooseNextCourse}=selections(send)
+$('seriesCount').replaceChildren(...Array.from({length:seriesMax-1},(_,i)=>new Option(i+2,i+2)))
+for(const key of Object.keys(seriesDefaults)){
+  $(key).onchange=e=>option(key,key==='seriesCount'?Number(e.target.value):e.target.value)
+}
 for(const key of ['mode','format','cc','laps','mirror','coinLine','driftTurbo',...switches]){
   $(key).onchange=e=>option(key,e.target.type==='checkbox'?e.target.checked:key==='mode'?e.target.value:Number(e.target.value))
 }
@@ -182,34 +201,37 @@ for(const action of ['add','remove','fill','clear','level']){
 }
 
 $('start').onclick=()=>send({type:'start'})
-const kartDefaults={...raceExtras,format:0,mode:'race',track:0,extendedDrivers:true,preset:'custom',cc:1,laps:3,
+const kartDefaults={...raceExtras,format:0,mode:'race',...seriesDefaults,track:0,extendedDrivers:true,preset:'custom',cc:1,laps:3,
   enabled:classicItems,mirror:false,coinLine:false,driftTurbo:true,balloons:false,weather:'clear'}
-$('driver').parentNode.after($('preview').parentNode,$('summary'))
+$('driver').closest('section').classList.add('room-choice')
 const kartMenu=roomMenu({
+  root:$('setup'),start:$('start'),
   side:$('mode').closest('section'),
-  game:[$('mode').parentNode,$('format').parentNode,$('world').parentNode,$('track'),$('cc').parentNode,$('weather').parentNode],
+  game:[$('mode').parentNode,$('format').parentNode,$('seriesCount').parentNode,$('seriesPick').parentNode,$('seriesPack').parentNode,
+    $('world').parentNode,$('track'),$('preview').parentNode,$('summary'),$('cc').parentNode,$('weather').parentNode,
+    $('field').parentNode,$('fieldHint')],
   rules:[$('preset').parentNode,$('mirror').parentNode,$('coinLine').parentNode,$('driftTurbo').parentNode,extraRules,$('skyTrack').parentNode,$('items')],
-  players:[$('botControls'),$('count').parentNode,$('players'),$('field').parentNode,$('fieldHint'),$('clear')],
-  defaults:kartDefaults,
-  help:['Wähle deinen Fahrer und die Strecke. Die Klasse in cc bestimmt das Tempo. Im Grand Prix zählen alle Rennen eines Cups.',
+  players:[$('botControls'),$('count').parentNode,$('players'),$('clear')],
+  help:['Im Grand Prix fährst du einen Cup. In der Rennserie bestimmt der Host, wie viele Rennen zählen und wer die Strecken wählt.',
     'Gib beim zweiten roten Licht Gas. Bleib zum Überholen eine Sekunde dicht hinter einem Kart. Luftwirbel zeigen den Windschatten an.',
     'Unter Regeln kannst du zwei Items aktivieren. Erst wenn das große Item verbraucht ist, rückt die Reserve nach. Pro Rennen gibt es bis zu sechs Auszeichnungen mit je einem Punkt, höchstens zwei je Fahrer.',
     'Beim roten Warnpfeil die Itemtaste mit Banane oder Panzer halten. Die Super-Hupe wehrt auch den blauen Stachi ab, sobald er in Reichweite ist.',
     'Leicht reagiert später und nimmt die Münzlinie nur bei einfacher Anfahrt. Mittel verteidigt früher. Schwer prüft mehrere Anfahrten und spart die Hupe länger auf. Für alle gelten dieselben Fahrregeln.',
     'Aktiviere unter Regeln die Münzlinie. Innen ist der Weg kürzer. Außen bringen drei markierte Münzen mit aktivem Drift-Turbo einen blauen Schub.',
     'Drifte in Kurven und sammle Münzen für mehr Tempo. Unter Regeln bestimmst du die Items, Spiegelung und das Wetter je Strecke.'],
-  apply(values,now){
+  settings:{defaults:()=>kartDefaults,apply(values,now){
     for(const key of Object.keys(kartDefaults)){
       if(state.session&&['mode','format'].includes(key)||values.preset!=='custom'&&['cc','laps','enabled','mirror','coinLine','driftTurbo','balloons',...switches].includes(key))continue
-      const value=values[key]??kartDefaults[key]
+      const value=typeof values[key]===typeof kartDefaults[key]?values[key]:kartDefaults[key]
       if(value!==now[key]||key==='track'||values.preset!==now.preset)option(key,value)
     }
     for(const track of new Set([...Object.keys(now.skies||{}),...Object.keys(values.skies||{})])){
       option('localSky',{track:+track,sky:values.skies?.[track]||'inherit'})
     }
-  }
+  }}
 })
-$('skyTrack').parentNode.dataset.tip='Wähle eine Strecke und lege nur für sie das Wetter fest.'
+$('skyTrack').parentNode.dataset.tip='Wetter und Tageszeit für diese Strecke. Die Liste zeigt nur freigegebene Kombinationen.'
+$('weather').parentNode.dataset.tip='Gilt für alle Strecken. Gesperrte Effekte entfallen auf der jeweiligen Strecke.'
 $('cc').parentNode.dataset.tip='Klasse und Rundenzahl oder Wertung der Arena.'
 $('preset').parentNode.dataset.tip='Ein Regelpaket stellt Klasse, Runden, Turbo und Items gemeinsam ein.'
 function setup(){
@@ -226,7 +248,7 @@ function setup(){
     'Die acht Stammfahrer stehen jeweils einmal zur Verfügung.'
   $('preset').disabled=!boss
   $('preset').value=s.preset
-  for(const opt of world.options)opt.disabled=!packs.find(p=>p.id===opt.value).cups.some(c=>!!c.arena===(s.mode==='arena'))
+  for(const opt of world.options)opt.disabled=!packs.find(p=>p.id===opt.value).cups.some(c=>selectableCup(c)&&!!c.arena===(s.mode==='arena'))
   world.value=pack
   world.disabled=!boss||world.options.length<2
   for(const key of ['mode','format','cc','laps','mirror','coinLine','driftTurbo',...switches]){
@@ -235,7 +257,15 @@ function setup(){
     if(el.type==='checkbox')el.checked=s[key]
     else el.value=s[key]??0
   }
-  $('mode').options[3].hidden=state.session||!tracks.some(t=>t.arena)
+  $('mode').querySelector('[value=arena]').hidden=state.session||!tracks.some(t=>t.arena)
+  const series=s.mode==='series',random=series&&s.seriesPick==='random'
+  for(const key of Object.keys(seriesDefaults)){
+    const el=$(key)
+    el.value=s[key]??seriesDefaults[key]
+    el.disabled=!boss
+    el.parentNode.hidden=!series||key==='seriesPack'&&!random
+  }
+  world.parentNode.hidden=$('track').hidden=$('preview').parentNode.hidden=series&&s.seriesPick!=='host'
   $('coinLine').parentNode.hidden=trial||s.mode==='arena'
   $('format').parentNode.hidden=s.mode!=='race'||state.session
   for(const key of switches)$(key).parentNode.hidden=trial&&!['driftSounds','speedFx'].includes(key)||s.mode==='arena'&&['slipstream','gapItems','bonusAwards'].includes(key)
@@ -244,10 +274,10 @@ function setup(){
   $('balloons').value=String(!!s.balloons)
   $('balloons').disabled=!boss
   const requirement=battleRequirement(s,players.filter(p=>p.online).length)
-  $('mode').options[2].disabled=players.length-bot>1
+  $('mode').querySelector('[value=trial]').disabled=players.length-bot>1
   updateSelections(s,mine(),boss,players)
   $('start').hidden=!boss;$('start').disabled=!boss||!!requirement
-  kartMenu(boss,{coinLine:false,format:0,...Object.fromEntries(switches.map(k=>[k,false])),...s},players.length+'/'+state.max,requirement)
+  kartMenu.update(boss,{coinLine:false,format:0,...Object.fromEntries(switches.map(k=>[k,false])),...s},players.length+'/'+state.max,requirement)
   const driver=mine()
   if(driver)portrait($('driverPic'),driver.driver,driver.skin)
   $('botControls').hidden=!boss||trial
@@ -259,13 +289,14 @@ function setup(){
   $('players').replaceChildren()
   players.forEach((p,i)=>{
     const row=document.createElement('div'),num=document.createElement('b'),name=document.createElement('span')
+    if(p.bot==null)row.dataset.roomPlayer=p.id
     num.textContent=i+1;num.style.background=p.team?['','#ff635c','#53caff','#7af356'][p.team]:colors[i]
     name.textContent=(p.team?'Team '+p.team+' · ':'')+p.name+(p.bot!=null?' · '+['L','M','S'][p.bot]:p.id===id?' · Du':'')
     name.translate=false;row.append(num,name);$('players').append(row)
   })
   mask=s.enabled;showItems()
   $('items').disabled=trial
-  for(const el of [...$('tiles').children,$('all'),$('classicItems'),$('none')])el.disabled=!boss
+  for(const el of [...$('tiles').children,$('all'),$('classicItems'),$('deluxeItems'),$('none')])el.disabled=!boss
   const preview=course(s.track,s.mirror,s.mode)
   preloadArt(preview.art)
   inventoryArt(preview)
@@ -274,7 +305,11 @@ function setup(){
   $('distance').textContent=balloons?'3 Ballons':preview.arena?'90 Sekunden':Math.round(preview.length)+' m'
   $('course').textContent=preview.name
   $('variant').textContent=packs.find(p=>p.id===pack).name+' · '+(s.mirror?'Mirror':'Normal')
-  $('summary').textContent=s.mode==='race'&&s.format?(requirement||(s.format===1?
+  $('summary').textContent=series?s.seriesCount+' Rennen · '+(s.laps===1?'1 Runde':s.laps+' Runden')+' pro Rennen · Gesamtwertung nach Punkten. '+
+    (random?'Jede Strecke kommt einmal dran, bevor sich die Auswahl wiederholt.':s.seriesPick==='vote'?
+      'Vor jedem Rennen hat jeder Fahrer 30 Sekunden für einen Streckenvorschlag. Jeder Vorschlag ist ein Los.':
+      'Der Host wählt nach jedem Rennen die nächste Strecke.'):
+    s.mode==='race'&&s.format?(requirement||(s.format===1?
     'Nach 20 Sekunden scheidet das letzte Kart aus, danach alle 15 Sekunden. Wer übrig bleibt, gewinnt.':
     s.format+' Teams · Reihum zugeteilt. Platzierungs- und Bonuspunkte zählen gemeinsam. Kein Eigenbeschuss oder Itemtausch.')):balloons?requirement||'Jeder Treffer kostet einen Ballon. Das letzte Kart mit Ballons gewinnt.':preview.arena?'90 Sekunden · Jeder Treffer zählt. Sammle Items und triff die anderen Karts.':trial?'Solo mit persönlichem Ghost · ohne Items und Punkte':s.mode==='cup'?
     cupFor(s.track).tracks.map(t=>t.name).join(' → '):'Münzen erhöhen dein Tempo. Halte die Sprungtaste in der Kurve zum Driften.'
@@ -366,11 +401,7 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>{keys.delete(e.code);transmit()})
 addEventListener('pointerdown',unlock)
-addEventListener('blur',()=>{keys.clear();touch.clear();gamepad.clear();transmit(true)})
-for(const b of document.querySelectorAll('[data-key]')){
-  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touch.set(e.pointerId,b.dataset.key);transmit()}
-  b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{touch.delete(e.pointerId);transmit()}
-}
+addEventListener('blur',()=>{keys.clear();gamepad.clear();transmit(true)})
 function poll(){
   let pad
   try{pad=Array.from(navigator.getGamepads()).find(p=>p?.connected)}catch{}
@@ -389,7 +420,7 @@ function transmit(stop=false){
   // the countdown, including the original rev window.
   let bits=$('automatic').checked&&state.tick>=-60?GAS:0
   for(const key of keys)bits|=flags[party.keys.action('kart95',key)]
-  for(const action of [...gamepad,...touch.values()])bits|=flags[action]
+  for(const action of gamepad)bits|=flags[action]
   if(bits&REVERSE)bits&=~GAS
   if(bits&(FIRE|BACK)){
     if(bits&256)bits=(bits&~BACK)|FIRE
@@ -474,7 +505,8 @@ function finishPhoto(rows){
   podium.extra.append(strip)
 }
 function report(){
-  const boss=id===state.hostId,cup=state.settings.mode==='cup'
+  if(!victory&&state.report&&startReel(state))showWinnerBackdrop()
+  const boss=id===state.hostId,cup=state.settings.mode==='cup',series=state.settings.mode==='series'
   const teams=state.teams?.map(t=>'Team '+t.team+' · '+t.points+' P.').join('   /   ')
   const rows=state.players.slice().sort((a,b)=>(a.rank||99)-(b.rank||99)).map(p=>({...p,own:p.id===id,
     detail:p.dnf?'DNF':p.team?'Team '+p.team+' · '+p.points+' P.':p.survived?'Letztes Kart im Rennen':p.eliminated?'Aus nach '+(p.eliminated/60)+' s':road.arena?p.hits+' Treffer':p.best?'Beste Runde '+time(p.best):p.lap+' Runden',
@@ -485,7 +517,8 @@ function report(){
   if(state.settings.mode!=='race')podium.extra.replaceChildren()
   podium.present({rows,report:state.report,host:boss,session:state.session,canAdvance:!party.watching,send,
     summary:teams?()=>({label:'Teamsieg',name:'Team '+state.teams[0].team,info:teams}):null,
-    columns:['Treffer',road.arena&&state.settings.balloons?'Ballons':'Münzen',rows.some(p=>p.points!=null)?'Punkte':road.arena?'Platz':state.cutAt?'Dauer':'Zeit'],meta:teams||(state.cutAt?'Last Kart Driving':cup?cupFor(state.settings.track).name+(state.attempts===0?' · Ausgeschieden':''):road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':'')),
+    columns:['Treffer',road.arena&&state.settings.balloons?'Ballons':'Münzen',rows.some(p=>p.points!=null)?'Punkte':road.arena?'Platz':state.cutAt?'Dauer':'Zeit'],
+    meta:teams||(series?'Rennserie · '+(state.heat+1)+' Rennen':state.cutAt?'Last Kart Driving':cup?cupFor(state.settings.track).name+(state.attempts===0?' · Ausgeschieden':''):road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':'')),
     again:repeat?()=>rematch(false):null,againLabel:pending?'Abbrechen · warte auf Fahrer':'Revanche',
     onStep:({done})=>{
       if(done&&graphics.value==='deluxe'&&!reducedMotion.matches)celebratePodium(podium.root,state.round)
@@ -493,7 +526,7 @@ function report(){
       mirrorRace.hidden=!done||!repeat
       if(done&&state.settings.mode==='race')finishPhoto(rows)
     },
-    back:boss?()=>send({type:'lobby'}):()=>party.back(),backLabel:repeat?'Andere Strecke':boss?'Startaufstellung':'Zur Lobby',
+    back:boss?()=>{pickAfterRace=repeat;send({type:'lobby'})}:()=>party.back(),backLabel:repeat?'Andere Strecke':boss?'Startaufstellung':'Zur Lobby',
     stats:box=>{
       if(state.teams)box.append(statistics(['Team','Karts','Punkte'],state.teams.map(t=>({values:[t.team,rows.filter(p=>p.team===t.team).map(p=>p.name).join(', '),t.points]}))))
       if(rows.some(p=>p.bonus))box.append(statistics(['Name','Bonus','Punkte'],rows.map(p=>({values:[p.name,'+'+(p.bonus||0),p.points]}))))
@@ -507,7 +540,14 @@ function report(){
     }})
 }
 const timeline=raceTimeline()
-let reel
+let reel,victory
+function showWinnerBackdrop(){
+  victory=reel
+  clearReel()
+  $('race').classList.add('winnerBackdrop')
+  podium.root.classList.add('kartResults')
+  drawWinner(victory,3200,1,performance.now())
+}
 function clearReel(){
   reel=null
   $('race').classList.remove('reel')
@@ -517,45 +557,102 @@ function startReel(s){
   const team=s.teams?.[0]
   const winner=s.players.find(p=>!p.dnf&&p.rank===(team?.best??1))
   if(!winner)return false
-  const label=team?'Teamsieg':s.cutAt?'Last Kart Driving':s.settings.mode==='cup'?'Cupsieg':road.arena?'Arena-Sieg':'Zieleinlauf'
+  const series=s.settings.mode==='series'
+  const label=team?'Teamsieg':s.cutAt?'Last Kart Driving':series?'Seriensieg':s.settings.mode==='cup'?'Cupsieg':road.arena?'Arena-Sieg':'Zieleinlauf'
   text($('reelTitle'),label)
   text($('reelWinner'),team?'Team '+team.team:winner.name)
-  const score=team?team.points+' Punkte':s.settings.mode==='cup'?winner.points+' Punkte':
+  const score=team?team.points+' Punkte':series||s.settings.mode==='cup'?winner.points+' Punkte':
     road.arena?winner.hits+' Treffer':s.cutAt?'Letztes Kart im Rennen':winner.finish!=null?time(winner.finish):'1. Platz'
-  text($('reelResult'),(s.settings.mode==='cup'?cupFor(s.settings.track).name:road.name)+' · '+score)
+  text($('reelResult'),(series?(s.heat+1)+' Rennen':s.settings.mode==='cup'?cupFor(s.settings.track).name:road.name)+' · '+score)
   const {id,n,name,driver,skin,profile,dir,x,y}=winner
   const kart={id,n,name,driver,skin,profile,dir,x,y,v:0,rank:1,online:true,finishTick:s.tick}
-  reel={end:performance.now()-s.report.elapsed,kart}
+  // The final crossing can close a room on that same tick. Spend the
+  // first part of the existing transition following that player's kart.
+  const own=mine()
+  const coast=own?.rollAge<60?Math.min(1000,(60-own.rollAge)*1000/60):0
+  reel={end:performance.now()-s.report.elapsed,kart,winner,own,coast}
   $('curtain').hidden=false
   return true
 }
 function renderReel(now){
   const left=reel.end-now,elapsed=3200-left
   if(left<=0){
-    clearReel()
+    showWinnerBackdrop()
     state.report.elapsed=-left
     soundtrack.update(state,mine()||state.players[0])
     report()
     podium.root.animate([{opacity:0},{opacity:1}],{duration:380,easing:'ease-out'})
     return
   }
-  $('curtain').style.opacity=Math.max(0,1-Math.abs(elapsed-260)/260,1-left/410)
-  if(elapsed<260)return
+  const cut=260+reel.coast
+  $('curtain').style.opacity=Math.max(0,1-Math.abs(elapsed-cut)/260)
+  if(elapsed<cut){
+    if(reel.coast){
+      const players=state.players.map(start=>{
+        if(start.rollAge==null)return start
+        const kart={...start}
+        finishDrive(kart,road,start,start.rollAge+elapsed*.06)
+        return kart
+      })
+      const p=players.find(k=>k.id===reel.own.id)
+      draw({...state,players,objects:[],graphics:graphics.value,reduced:reducedMotion.matches,
+        renderTick:state.tick+elapsed*.06},p,zoom,now)
+    }
+    return
+  }
   $('race').classList.add('reel')
   $('finishReel').hidden=false
-  const kart=reel.kart,t=(elapsed-260)/2940
+  drawWinner(reel,elapsed,(elapsed-cut)/(3200-cut),now)
+}
+function drawWinner(scene,elapsed,t,now){
+  const {kart,winner}=scene
+  scene.last=now
+  if(!road.arena&&!state.cutAt&&winner.finish!=null){
+    finishDrive(kart,road,winner,(winner.rollAge??0)+elapsed*.06)
+  }
   kart.winAge=reducedMotion.matches?88:Math.floor(120*t)
   const shot=victoryCamera(kart,t,reducedMotion.matches)
   draw({...state,players:[kart],objects:[],available:'',looseCoins:[],line:null,labels:false,
     graphics:graphics.value,reduced:reducedMotion.matches,shot,renderTick:state.tick+elapsed*.06},kart,.5,now)
 }
 
+let board
+function showBoard(s,leaders,footer,end){
+  const box=$('between'),screen=document.createElement('canvas')
+  box.hidden=false
+  box.classList.add('cupScreen')
+  box.replaceChildren(screen)
+  screen.textContent='\n'+leaders.map(p=>p.name+'   '+p.points+(p.dnf?' · DNF':'')).join('\n')+'\n'+footer
+  board={end,draw:cupScreen(screen,s,leaders,id,footer,reducedMotion.matches)}
+  board.draw(cupBoardMs-Math.max(0,end-performance.now()))
+  if(s.pickTrack&&s.hostId===id&&!party.watching){
+    const pick=document.createElement('button')
+    pick.id='nextCourse'
+    pick.textContent='Strecke für Rennen '+(s.heat+2)+' wählen'
+    pick.onclick=()=>chooseNextCourse(s)
+    box.append(pick)
+    if((!previous?.pickTrack||previous.hostId!==id)&&!$('courses').open)pick.click()
+  }
+}
+function hideBoard(){
+  board=null
+  $('between').classList.remove('cupScreen','courseVote')
+  $('between').hidden=true
+}
 function snapshot(s){
   const fresh=!state||s.round!==state.round
+  if(victory&&(fresh||s.phase!=='finished')){
+    victory=null
+    $('race').classList.remove('winnerBackdrop')
+    podium.root.classList.remove('kartResults')
+  }
+  if(board)hideBoard()
   if(reel&&(fresh||s.phase!=='finished'||!(s.report?.elapsed<0)))clearReel()
   const old=mine()
   previous=fresh?null:state;state=s;timeline.accept(s,performance.now())
   $('setup').hidden=s.phase!=='lobby';$('race').hidden=s.phase==='lobby'
+  $('seriesProgress').hidden=s.settings.mode!=='series'
+  if(s.settings.mode==='series')text($('seriesProgress'),'Rennen '+(s.ballot?.raceNumber??s.heat+1)+'/'+s.settings.seriesCount)
   if(volume&&(!playing()||fresh))volume.gain.value=0
   const rider=mine()
   const out=s.players.find(p=>p.gpDecision)
@@ -570,32 +667,53 @@ function snapshot(s){
   }
   const heard=rider&&!rider.eliminated&&!rider.dnf&&(rider.finish==null||gpFinish(rider)||old?.finish==null||!playing())?rider:
     s.players.find(p=>p.id===follow&&!p.dnf&&!p.eliminated)||s.players.find(p=>p.rank===1)||s.players[0]
-  soundtrack.update(s,heard)
+  soundtrack.update(s,heard,rider??null)
   if(s.phase!=='finished'&&!podium.root.hidden){pending=null;podium.stop()}
   if(s.phase==='lobby'){
-    setup();return
+    setup()
+    if(pickAfterRace&&s.hostId===id&&s.settings.mode==='race')$('track').click()
+    pickAfterRace=false
+    return
   }
-  for(const dialog of document.querySelectorAll('dialog[open]:not(#statistics)'))dialog.close()
+  for(const dialog of document.querySelectorAll('dialog[open]:not(#statistics)')){
+    if(dialog.id==='courses'&&(s.pickTrack&&s.hostId===id||canPick(s,id)))continue
+    dialog.close()
+  }
+  if(s.ballot){
+    intermission=performance.now()+s.nextMs
+    if(tracks[s.nextTrack])preloadArt(tracks[s.nextTrack])
+    if(canPick(s,id)&&!previous?.ballot&&!$('courses').open)chooseNextCourse(s)
+    $('between').hidden=false
+    board={end:intermission,draw:voteScreen($('between'),s,id,intermission,chooseNextCourse,reducedMotion.matches)}
+    return board.draw()
+  }
   if(fresh||!road){
-    keys.clear();touch.clear();gamepad.clear();lastKeys=0;lastSent=0
+    keys.clear();gamepad.clear();lastKeys=0;lastSent=0
     road=course(s.settings.track,s.settings.mirror,s.settings.mode)
     draw=view($('screen'),road,s.settings.enabled)
-    director.reset();pullback=0;trace=[];record=null;saved=false;beat=-1;follow=null;manual=false;cutAt=0;lastPulse=-Infinity
+    director.reset();speedView.reset();lastDraw=null;trace=[];record=null;saved=false;beat=-1;follow=null;manual=false;cutAt=0;lastPulse=-Infinity
     if(s.settings.mode==='trial')try{record=JSON.parse(localStorage.getItem(recordKey()))}catch{}
     window.focus()
   }
   for(const [i,index] of (s.broken||[]).entries())road.breakBlock(index,s.blockStages?.[i],s.blockTimes?.[i])
+  road.updateDeluxe?.(s.tick-1,s.dxStage,s.sun)
   road.syncPanels?.(s.available,s.settings.enabled)
   ghostSample()
   if(s.phase==='finished'){
-    if(s.report?.elapsed<0&&startReel(s))return
+    if(s.report?.elapsed<0&&startReel(s)){
+      if(s.cupBoard&&s.report.elapsed< -3200){
+        const leaders=s.players.slice().sort((a,b)=>(a.rank||99)-(b.rank||99))
+        showBoard(s,leaders,'Siegerehrung',reel.end-3200)
+      }
+      return
+    }
     report();return
   }
   $('between').hidden=!s.next
   if(s.next){
     intermission=performance.now()+s.nextMs
-    const nextTrack=tracks[courseInCup(s.settings.track,s.retry?0:1)]
-    preloadArt(nextTrack)
+    const nextTrack=tracks[s.settings.mode==='series'?s.nextTrack:courseInCup(s.settings.track,s.retry?0:1)]
+    if(nextTrack)preloadArt(nextTrack)
     if(s.retry){
       $('between').textContent=nextTrack.name+'\nNicht qualifiziert\n'+s.attempts+(s.attempts===1?' Versuch übrig':' Versuche übrig')+'\nErneuter Start'
       return
@@ -603,6 +721,11 @@ function snapshot(s){
     const cup=cupFor(s.settings.track)
     const leaders=s.attempts==null?s.players.slice().sort(lanCupOrder(s.cup)):
       s.cup.map(row=>s.players.find(p=>p.id===row.id))
+    if(s.cupBoard){
+      const footer=nextTrack?'Weiter · '+nextTrack.name:s.settings.seriesPick==='vote'?'Weiter zur Spielerwahl':
+        s.hostId===id?'Nächste Strecke wählen':'Host wählt die nächste Strecke'
+      return showBoard(s,leaders,footer,intermission)
+    }
     $('between').textContent=cup.name+' · '+(s.heat+1)+' / '+cup.tracks.length+'\n'+
       leaders.map(p=>p.name+'   '+p.points+(p.bonus?' (+'+p.bonus+' · '+s.awards.filter(a=>a.id===p.id).map(a=>a.name).join(', ')+')':'')+(p.dnf?' · DNF':'')).join('\n')+
       (leaders.some(p=>p.gpBonus)?'\n+1 Bonusversuch · '+s.attempts+' Versuche übrig':'')+
@@ -614,7 +737,7 @@ function snapshot(s){
   }
   if(old&&mine()){
     const p=mine()
-    if(p.pow&&Math.ceil(p.pow/30)!==Math.ceil((old.pow||0)/30))tone(175+60*(3-Math.ceil(p.pow/30)),.14,.055,'square')
+    if(!p.deluxeItems&&p.pow&&Math.ceil(p.pow/30)!==Math.ceil((old.pow||0)/30))tone(175+60*(3-Math.ceil(p.pow/30)),.14,.055,'square')
     if(p.cloud&&Math.ceil(p.cloud/60)!==Math.ceil((old.cloud||0)/60))tone(p.cloud<=120?930:620,.09,.04)
     if(p.mega&&!old.mega)tone(155,.32,.08,'triangle')
   }
@@ -632,11 +755,21 @@ function snapshot(s){
     for(const t of [-144,-72,0])if(previous?.tick<t&&s.tick>=t)tone(t?440:880,t ? .28 : .9)
   }else if(s.tick<30&&Math.ceil(s.tick/60)!==Math.ceil(previous?.tick/60))tone(s.tick>=0?880:440,.28)
 }
-const compactControls=matchMedia('(pointer:coarse),(max-width:740px)')
-let pullback=0,lastDraw,lastPulse=-Infinity
+const compactControls=matchMedia('(max-width:740px)')
+const speedView=speedCamera()
+let lastDraw,lastPulse=-Infinity
 function render(now){
   requestAnimationFrame(render)
+  if(board){
+    if(now<board.end||state.next)return board.draw(Math.min(cupBoardMs,now-board.end+cupBoardMs))
+    hideBoard()
+  }
   if(reel)return renderReel(now)
+  if(victory){
+    if(!reducedMotion.matches&&!document.hidden&&now-victory.last>=1000/30)
+      drawWinner(victory,3200+now-victory.end,1,now)
+    return
+  }
   if(state?.next){
     let timer=$('heatTimer')
     if(!timer){
@@ -673,16 +806,12 @@ function render(now){
   const intro=road.art.lightArt&&startSignal(signalTick)
   $('race').classList.toggle('trial-result',focus.finishAge>=244)
   $('race').classList.toggle('starting',!!road.art.lightArt&&signalTick<=103)
-  const deluxe=graphics.value==='deluxe'&&!reducedMotion.matches
-  const speedFx=state.settings.speedFx&&graphics.value!=='classic'&&!reducedMotion.matches?Math.max(0,Math.min(1,(focus.v-14)/20)):0
-  const boost=focus.turbo||focus.boost||focus.draftBoost||focus.rocket
-  const target=speedFx*(deluxe?.095:.085)+(deluxe&&state.settings.speedFx&&boost?.052:0)
-  pullback+=(target-pullback)*(1-(target>pullback?.84:.925)**elapsedTicks)
+  const pullback=speedView.sample(focus,graphics.value,state.settings.speedFx&&!reducedMotion.matches&&!shot,elapsedTicks)
   draw({...state,players,objects,renderTick,signalTick,shot,graphics:graphics.value,reduced:reducedMotion.matches},focus,Math.min(1,zoom+pullback),now,ghost)
   paintWeather($('screen'),$('skyFx'),state,renderTick,road,shot?{v:shot.name==='trackside'?0:focus.v*Math.cos(shot.yaw-focus.dir)}:focus)
   mapView($('map').getContext('2d'),road,players,focus,graphics.value!=='classic')
   music(focus)
-  $('watch').hidden=!watch||gpFinish(focus)||focus.finishAge!=null||focus.duelAge!=null;$('touch').hidden=watch
+  $('watch').hidden=!watch||gpFinish(focus)||focus.finishAge!=null||focus.duelAge!=null
   if(!$('watch').hidden)updateWatch(players,focus)
   const s=state.settings,tick=state.tick
   text($('rank'),(focus.rank||'–')+' / '+players.length)
@@ -694,7 +823,7 @@ function render(now){
   if(focus.hudItem!=null&&!(s.doubleItems&&(tick-focus.promoted<15||focus.roll&&focus.cycle==null)))shown=focus.hudItem
   else if(focus.shown)shown=focus.flash&8?0:focus.shown
   else if(focus.roll){
-    const pool=items.map((_,i)=>i).filter(i=>i&&s.enabled&(1<<(i-1)))
+    const pool=items.map((_,i)=>i).filter(i=>i&&itemEnabled(s.enabled,i))
     shown=pool[Math.floor(tick/4)%pool.length]
   }
   if(shown===stolenIcon||classicOrder.includes(shown))itemSprite(slot,road,shown,0,0,20)
@@ -778,6 +907,8 @@ function connect(){
     if(msg.type==='welcome'){
       setExpansions(msg.packs||[]);id=msg.id;notice('')
       $('world').replaceChildren(...packs.map(p=>new Option(p.name,p.id)))
+      $('seriesPack').replaceChildren(new Option('Alle Pakete','all'),
+        ...packs.filter(p=>p.cups.some(c=>selectableCup(c)&&!c.arena)).map(p=>new Option(p.name,p.id)))
       $('field').options[1].hidden=!msg.catalogSheet&&!msg.guestSheet
       installGuests(msg.guestSheet,msg.catalogSheet)
       loadItemSheet(msg.itemSheet,()=>{

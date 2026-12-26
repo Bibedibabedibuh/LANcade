@@ -130,9 +130,9 @@ class PartyEngine {
             if(!h.Active)return "Öffne die Lobby über LAN.";
             h.players.RemoveAll(x=>(x.bot&&h.training)||departed.Contains(x.key));Reseat();h.Reset("lobby");return "";
         }
-        if(c.cmd=="lobby"||c.cmd=="start"){
+        if(c.cmd=="lobby"||c.cmd=="start"||c.cmd=="configure"){
             if(h.mode=="run")return "Runde läuft.";
-            if(c.cmd=="start"&&h.mode!="lobby")return "Bitte zuerst die Lobby öffnen.";
+            if(c.cmd!="lobby"&&h.mode!="lobby")return "Bitte zuerst die Lobby öffnen.";
             if(c.cmd=="start"){
                 // The worker may already have accepted someone whose seat update
                 // hasn't reached Node yet. Only launch the approved live roster.
@@ -144,13 +144,16 @@ class PartyEngine {
             if(c.minutes<1||c.minutes>1440)return "Die Rundendauer muss zwischen 1 Minute und 24 Stunden liegen.";
             decimal startCash=c.startCash??h.startCash;
             if(startCash<1||startCash>50||startCash!=decimal.Truncate(startCash))return "Bitte 1 bis 50 ganze Jetonis als Startguthaben wählen.";
-            var n=p.name;
-            if(n.Length<1||n.Length>64)return "Ungültiger Spielername.";
-            if(h.players.Any(x=>x!=p&&!x.bot&&!x.left&&x.name.Equals(n,StringComparison.OrdinalIgnoreCase)))return "Name schon vergeben.";
-            p.name=n;
+            if(c.cmd!="configure"){
+                var n=p.name;
+                if(n.Length<1||n.Length>64)return "Ungültiger Spielername.";
+                if(h.players.Any(x=>x!=p&&!x.bot&&!x.left&&x.name.Equals(n,StringComparison.OrdinalIgnoreCase)))return "Name schon vergeben.";
+                p.name=n;
+            }
             h.duration=c.minutes;
             h.startCash=(int)startCash;
             h.rubberBand=c.rubberBand??h.rubberBand;
+            if(c.cmd=="configure")return "";
             if(c.cmd=="lobby")h.players.RemoveAll(x=>(x.bot&&h.training)||x.left||departed.Contains(x.key));
             else h.players.RemoveAll(x=>!x.bot&&!clients.ContainsKey(x.key));
             Reseat();
@@ -247,7 +250,8 @@ class PartyEngine {
         }
         Console.WriteLine("R "+json.Serialize(new {
             places,
-            participants=players.Select(p=>p.key).ToArray()
+            participants=players.Select(p=>p.key).ToArray(),
+            reportRows=game.players.Select(p=>new {p.id,p.inserted,p.netGifts}).ToArray()
         }));
     }
 

@@ -26,8 +26,8 @@
     <p id="modeInfo"></p>
     <label><input id="switches" type="checkbox" checked> Weichen ab 4 Plätzen</label><button id="guide">Extras</button><button id="help">Spielregeln</button></div>
     <p id="controls"></p>
-    <p id="warning">Enthält übertriebene Cartoon-Gewalt. Du kannst Blut und Effekte jederzeit für dich reduzieren.</p>
-    <div id="prefs"><button id="gore" aria-pressed="true">Blut an</button><button id="fx">Effekte voll</button><button id="sound">Ton an</button></div>
+    <p id="warning">Enthält übertriebene Cartoon-Gewalt. Du kannst Blut jederzeit für dich ausschalten.</p>
+    <div id="prefs"><button id="gore" aria-pressed="true">Blut an</button><button id="sound">Ton an</button></div>
     <button class="lc-start" id="start" disabled>Runde starten</button>
     <p id="wait"></p>
   </aside>
@@ -55,10 +55,19 @@
   </header>
   <div id="showdown" hidden><div id="contenderA"></div><strong>SHOWDOWN!</strong><div id="contenderB"></div></div>
   <div id="field">
+    <aside id="itemPanel" class="sidePanel" hidden>
+      <h2><i></i>Extras</h2>
+      <div id="itemRows"></div>
+      <button id="allItems">Alle 26 Extras</button>
+    </aside>
     <div id="frame"><canvas id="board" aria-label="Spielbrett"></canvas></div>
-    <div id="dpad" aria-label="Laufen"><i></i><i></i><i></i><i></i></div>
+    <aside id="scorePanel" class="sidePanel" hidden>
+      <h2><i></i>Rangliste</h2>
+      <div class="scoreHead"><span>Spieler</span><span>Siege</span><span>Summe</span></div>
+      <div id="scoreRows"></div>
+      <p>Bei Gleichstand zählt die kleinere Rangsumme.</p>
+    </aside>
     <button id="use" hidden></button>
-    <button id="bomb" aria-label="Bombe legen"></button>
     <div id="message" hidden></div>
     <div id="rankings" hidden></div>
   </div>
@@ -76,7 +85,7 @@
 <p id="finalRules">Vor dem Finale bleiben bis zu 90 Sekunden, ab sieben Spielern zwei Minuten. Ab vier Teilnehmern beginnt bei den letzten beiden der Showdown. Die Deckung fällt und die Arena schrumpft. Spätestens 25 Sekunden später startet das zehnsekündige Finale. Verlass die gestreiften Felder rechtzeitig!</p>
 <form method="dialog"><button>Verstanden</button></form></dialog>
 <dialog id="catalog"><div class="bar"><h2>Die 26 Extras</h2><form method="dialog"><button>Schließen</button></form></div><div id="tiles"></div>
-<p>Naschpunkte zählen nur in der Statistik. Im Finale schützt kein Extra vor dem schrumpfenden Spielfeld.</p></dialog>
+<p>Lasterpunkte zählen nur in der Statistik. Im Finale schützt kein Extra vor dem schrumpfenden Spielfeld.</p></dialog>
 <dialog id="preferences"><h2>Darstellung &amp; Ton</h2><div id="toggles"></div><button id="lookup">Extras ansehen</button><form method="dialog"><button>Zurück</button></form></dialog>
 <output id="notice" hidden></output>
 <script type="module" src="./client.js"></script>

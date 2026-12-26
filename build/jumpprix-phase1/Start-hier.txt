@@ -1,0 +1,47 @@
+Jump Prix · Phase 1
+Super Mario World (USA) für Windows x64
+
+Für die direkte Ausführung der US-ROM öffne „SNES-Original.exe“.
+„Jump Prix.exe“ startet die native Recompilation. Die beiden Programme
+haben getrennte Spielstände. Der Start und einige Animationen sind in
+der Recompilation zeitlich anders. Bei identischen Eingaben können sich
+dadurch auch Gegnerkontakte und der Spielverlauf unterscheiden.
+
+Die US-ROM wird direkt vom Datenträger gelesen.
+Als Standardpfad dient C:\Temp\Super Mario World (USA).sfc
+Fehlt sie dort, öffnet sich die Dateiauswahl. Alternativ kannst du die
+Datei auf das Startsymbol ziehen. Benötigt werden 512 KiB ohne Kopierheader.
+
+Steuerung für Spieler 1 auf einer deutschen Tastatur
+
+  Pfeiltasten          Bewegen, ducken, nach oben sehen
+  Eingabe              Start, bestätigen, im Spiel pausieren
+  Rechte Umschalttaste Select, Reserve abwerfen
+  Y (US-Tastatur Z)    B · springen, schwimmen
+  X                    A · Drehsprung, von Yoshi abspringen
+  A oder S             Y oder X · rennen, tragen, schießen, Zunge
+  C und V              L und R · Kamera verschieben
+  Alt + Eingabe        Vollbild umschalten
+  Strg + R             Spiel neu starten
+
+Ein Gamepad am besten vor dem Start anschließen. Für die Recompilation
+lassen sich die physischen Tasten in windows\keybinds.ini nach dem ersten
+Start anpassen. SDL verwendet dort die Tastenbezeichnungen der US-Tastatur.
+Im SNES-Modus ist die Zuordnung fest. Dort pausiert das Spiel, solange
+das Fenster den Fokus verliert.
+
+Das Spiel startet am Titelbild. Gespeichert wird über die Speicherabfragen
+des Originals. Das Fenster nach dem Speichern normal schließen. Die
+Spielstände liegen in SNES\save.srm beziehungsweise Spiel\saves\save.srm.
+Bei einem neuen Build bleiben sie erhalten. Testläufe verwenden eigene Profile.
+
+Das Bild hat 256 × 224 Pixel und wird im Fenster dreifach vergrößert.
+Beim Start lädt das Programm das Originalprofil ohne die optionalen Mods.
+Für diesen Stand gibt es keine LAN-Verbindung und keine Rennregeln.
+
+Technische Grundlage ist SuperMarioWorldRecomp v0.15.17 von mstan.
+https://github.com/mstan/SuperMarioWorldRecomp/releases/tag/v0.15.17
+Hinweise und Lizenzen liegen in windows\README.md, windows\LICENSE
+und windows\licenses. Die ROM gehört nicht zum Paket.
+Der direkte Modus verwendet den lokalen Snes9x-Libretro-Kern.
+https://github.com/libretro/snes9x · windows\Snes9x-LICENSE.txt

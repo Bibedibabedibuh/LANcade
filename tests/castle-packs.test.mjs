@@ -31,7 +31,7 @@ test('Zwölf Gegner im 30er-Zyklus behalten Kampfrolle, Fraktion und Trefferzeit
   assert.equal(mobs[skin],name)
   assert.ok(packs.some(r=>r[0]===id&&r[4]==='Welle'))
   assert.equal(waveFor(wave)[3],skin)
-  assert.deepEqual(waveFor(wave+30),waveFor(wave))
+  assert.deepEqual(waveFor(wave===14?42:wave+30),waveFor(wave))
   if(wave===14)assert.equal(waveFor(wave)[4],'life')
   else assert.deepEqual(waves[(wave-1)%10].slice(2),[waveFor(wave)[2],base])
   b.wave=wave

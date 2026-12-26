@@ -546,7 +546,7 @@ function attack(state, player, type, fighter) {
   const reach = isArea ? 135 : 75 + fighter.range * 6;
   const targets = enemies(state, player);
   targets.sort((a, b) => distance(a, player) - distance(b, player));
-  // Soft aim makes depth movement playable with a keyboard and a touch stick.
+  // Soft aim makes depth movement playable with a keyboard.
   const aimTarget = targets.find(
     (p) =>
       distance(p, player) < reach + 65 &&

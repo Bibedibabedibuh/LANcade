@@ -3,6 +3,7 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {decode,ptr,sources} from './kart95-import.mjs'
+import {terrainSounds} from '../app/public/kart95/terrain-sounds.js'
 
 export function upload(r,music){
   const ram=Buffer.alloc(65536)
@@ -34,7 +35,7 @@ export function render(ram,command,seconds,hold=3200,events=[]){
 const root=resolve('out/kart-audio-tools')
 const ffmpeg=resolve(root,'imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe')
 const folder=r=>resolve(root,r.length===524288?'classic':'horizons')
-function encode(samples){
+export function encode(samples){
   const res=spawnSync(ffmpeg,['-hide_banner','-loglevel','error','-f','s16le','-ar','32000','-ac','2','-i','pipe:0',
     '-c:a','libvorbis','-q:a','5','-f','ogg','pipe:1'],{input:samples,windowsHide:true,maxBuffer:16000000})
   if(res.error)throw res.error
@@ -78,11 +79,62 @@ export function starSong(r){
 }
 if(import.meta.main){
   const [rom,patch]=process.argv.slice(2)
-  for(const r of sources(rom,patch)){
+  const roms=sources(rom,patch)
+  if(process.argv.includes('--wood')||process.argv.includes('--terrain')){
+    const engines=roms.map(mutedEngine)
+    for(const {command,file,gain=1} of Object.values(terrainSounds)){
+      if(process.argv.includes('--wood')&&file!=='wood-skid')continue
+      const [pcm,horizons]=roms.map((r,i)=>{
+        if(command>255)return engineLoop(engines[i],command,gain)
+        const data=render(upload(r,r[0x1f46d]),command,1)
+        let start=0,end=data.length
+        while(start<end&&data.readUInt32LE(start)===0)start+=4
+        while(end>start&&data.readUInt32LE(end-4)===0)end-=4
+        assert(end>start,file)
+        return data.subarray(Math.max(0,start-128),end+2048)
+      })
+      assert.deepEqual(pcm,horizons,file)
+      writeFileSync('app/public/kart95/'+file+'.ogg',Buffer.from(encode(pcm),'base64'))
+    }
+  }else for(const r of roms){
     if(process.argv.includes('--star')){starSong(r);continue}
     if(!process.argv.includes('--effects'))soundtrack(r)
     effects(r)
   }
+}
+
+// Slip_sound_data[0] = $0c. The SPC ignores $2c on port 1 without
+// engine revs on port 2. Mute only the motor BRR data, keeping the
+// headers and the engine control signal intact in this private RAM copy.
+function mutedEngine(r){
+  const ram=upload(r,r[0x1f46d])
+  for(const index of [2,3,23,24]){
+    let pos=ram.readUInt16LE(0x3c00+4*index)
+    for(;;){
+      assert(pos<0xd000)
+      const header=ram[pos]
+      ram.fill(0,pos+1,pos+9)
+      pos+=9
+      if(header&1)break
+    }
+  }
+  assert(!render(ram,0x430000,1.5).some(Boolean))
+  return ram
+}
+function engineLoop(ram,command,gain){
+  const data=render(ram,0x430000|command,1.5)
+  // Loop 1.2 seconds with a 20 ms overlap.
+  const pcm=data.subarray(9600*4)
+  assert.equal(pcm.length,38400*4)
+  let peak=0
+  for(let i=0;i<pcm.length;i+=2){
+    const tail=Math.max(0,1-(pcm.length-i)/(640*4))
+    const value=Math.round(gain*(pcm.readInt16LE(i)*(1-tail)+(tail?data.readInt16LE(i-28800*4)*tail:0)))
+    peak=Math.max(peak,Math.abs(value))
+    pcm.writeInt16LE(value,i)
+  }
+  assert(peak>500&&peak<32767,'Unexpected level for '+command.toString(16))
+  return pcm
 }
 
 // The driver stores its four engine families and the tyre loop as BRR samples.
@@ -122,7 +174,11 @@ export function effects(r,only=null){
   // End_slot pulses command $55 on port 0.
   // Check_warning_sound -> Kart_reverse_sound, Sub_sound.asm
   // sound_VScrash / my_enemy / enemy / enemyspin (USA $89:D720, D8BF).
+  // Slip_sound_data and Resist_area_sound at $009C15 in both ROMs.
   const sfx={wrongway:0x2d00,kartvs:0x54,kartcpu:0x42,shellhit:0x39,itemspin:0x66,
+    // kart-effect.asm Start_spin_jump, Start_dart_jump and Start_board_jump.
+    feather:0x24,dirtjump:0x23,dashjump:0x4e,
+    castleskid:0x2200,submerge:0x2300,splash:0x4c,bridge:0x2600,wetroad:0x2800,
     gravel:0x2400,grass:0x2500,snow:0x2700,roulette:0x2b00,slotend:0x55,move:44,select:46,back:47,jump:33,land:37,boost:72,coin:32,item:65,throw:43,wall:63,
     abyss:39,lava:40,spin:41,shell:67,pass:77,grow:98,finish:104,final:5,start:2,startcup:3,checkered:9,trial:10,defeat:11,
     rank0:12,rank1:15,rank2:14,rank3:17,rank4:13,rank5:19,rank6:16,rank7:18}

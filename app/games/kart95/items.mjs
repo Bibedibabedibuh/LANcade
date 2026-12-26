@@ -44,8 +44,11 @@ export function promote(r,p){
   delete p.reserve;delete p.reserveRoll
 }
 export function equip(p,kind){
-  p.trailing=0;p.item=kind;p.ammo=!kind?0:triple(kind)||kind===14?3:kind===9?10:1;p.expiry=0
-  if(triple(kind))p.orbitSlots=[0,1,2]
+  const double=kind>=32&&kind<=35
+  if(double)kind-=28
+  p.trailing=0;p.item=kind;p.ammo=!kind?0:triple(kind)||kind===14&&!p.deluxeItems?3:kind===9?(p.deluxeItems?2:10):1;p.expiry=0
+  if(double)p.ammo=2
+  if(triple(kind))p.orbitSlots=double?[0,1.5]:[0,1,2]
   else delete p.orbitSlots
 }
 export function consume(p,index=p.ammo-1){
@@ -72,7 +75,7 @@ export function itemFeedback(r,p,owner,kind){
   recovery(r,p,owner)
   if(r.looseCoins&&(kind===16||p.cpuStart))p.shellLoss=true
   if(r.settings.bonusAwards&&owner&&owner!==p&&[3,5,6,9,17].includes(kind))owner.directHits=(owner.directHits||0)+1
-  const sound=[3,5,6,17].includes(kind)?'shellhit':'itemspin'
+  const sound=[3,5,6,17,27].includes(kind)?'shellhit':'itemspin'
   p.itemHit=r.tick;p.hitSound=sound
   if(owner&&owner!==p){owner.strike=r.tick;owner.strikeSound=sound}
 }
@@ -125,12 +128,23 @@ function stealSlot(p,q){
   q.pending=q.roll=q.shown=0;q.cycle=null
   delete q.flash;delete q.ghostBlank
 }
+export function startMushroom(r,p){
+  // Kinoko_dash clears drift_angle and selects Super_grip. Preserve the
+  // steering rack and button state, including a turn already in progress.
+  p.boost=32;p.mushroom=true;p.ink=0
+  if(r.settings.preset)p.itemSteering=true
+  if(!p.impact&&!p.bump&&!p.spin&&!p.push){
+    if(p.slide||p.skid)p.push=1
+    p.slide=p.skid=p.slideTime=0
+    p.heading=p.dir
+  }
+}
 function fire(r,p,back){
   const k=p.item
   if(r.settings.bonusAwards&&[3,5,6,9,17].includes(k))p.shots=(p.shots||0)+1
   if(k===1){
     // The step following item use consumes the first timer unit.
-    p.boost=32;p.mushroom=true;p.ink=0
+    startMushroom(r,p)
   }else if(k===18){
     if(p.air)return
     p.ink=0
@@ -238,7 +252,12 @@ export function interact(r,p,keys,collectNow=true){
     }
     return
   }
-  if(p.crush||p.rescue||p.water||p.waterExit||p.spin||p.rocket)return
+  if(p.crush||p.rescue||p.water||p.waterExit||p.spin||p.rocket||p.balloonFlight)return
+  if(p.barrel)return
+  if(p.tail&&pressed){
+    if(!p.tailCooldown){p.tailSwing=p.deluxeItems?48:24;p.tailCooldown=60;p.tailShot=r.tick}
+    return
+  }
   if(p.trailing){
     if(keys&(FIRE|BACK))p.trailing=keys&BACK?BACK:FIRE
     else{

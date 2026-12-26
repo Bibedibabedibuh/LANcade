@@ -29,7 +29,7 @@ function noiseBuffer(ctx) {
 }
 
 /** Play one fighter's special. Returns false for unknown IDs or unavailable audio. */
-export function playSpecialSound(audioCtx, id, volume = 0.18) {
+export function playSpecialSound(audioCtx, id, volume = 0.18, output = audioCtx?.destination) {
   if (!audioCtx || audioCtx.state === "closed" || !IDS.has(id)) return false;
   const loudness = clamp(
     Number.isFinite(Number(volume)) ? Number(volume) : 0.18,
@@ -37,11 +37,14 @@ export function playSpecialSound(audioCtx, id, volume = 0.18) {
     1,
   );
   if (!loudness) return false;
+  return playCue(audioCtx, id, loudness, output);
+}
+
+export function playCue(audioCtx, id, loudness, output, start = audioCtx.currentTime + 0.006) {
   const master = audioCtx.createGain();
   // Leave ample headroom when normal attacks or other players overlap this cue.
   master.gain.value = loudness * 0.58;
-  master.connect(audioCtx.destination);
-  const start = audioCtx.currentTime + 0.006;
+  master.connect(output);
   let active = 0;
 
   function voice(
@@ -112,6 +115,51 @@ export function playSpecialSound(audioCtx, id, volume = 0.18) {
   }
 
   switch (id) {
+    case "select":
+      tone(540, 330, { duration: .09, wave: "triangle" });
+      break;
+    case "countdown":
+      tone(510, 490, { duration: .17, peak: .5, wave: "triangle" });
+      tone(1020, 980, { duration: .07, peak: .19 });
+      break;
+    case "gong":
+    case "finish":
+      // Inharmonic partials and a short striker transient for the ring bell.
+      for (const at of id === "finish" ? [0, .23, .46] : [0]) {
+        noise({ at, duration: .055, filter: 4300, peak: .28 });
+        for (const [hz, peak, duration] of [[733,.38,1.1],[1106,.21,.78],[1750,.18,.52],[3010,.11,.26]])
+          tone(hz, hz * .995, { at, peak, duration, attack: .002, filter: 5200 });
+      }
+      break;
+    case "normal":
+    case "area":
+      noise({ duration: id === "area" ? .36 : .15, attack: .04,
+        type: "bandpass", filter: 480, filterEnd: 3600, peak: .48 });
+      break;
+    case "hit":
+    case "ko":
+      noise({ duration: .11, attack: .002, filter: 4600, filterEnd: 480, peak: .59 });
+      tone(206, 47, { duration: .18, attack: .003, peak: .64, wave: "triangle" });
+      if (id === "ko") {
+        tone(115, 32, { duration: .62, peak: .62 });
+        noise({ at: .13, duration: .48, filter: 1100, filterEnd: 170, peak: .51 });
+      }
+      break;
+    case "block":
+      noise({ duration: .14, attack: .002, type: "highpass", filter: 2600, peak: .32 });
+      tone(845, 555, { duration: .11, wave: "triangle", peak: .42 });
+      tone(1699, 1440, { duration: .08, peak: .19 });
+      break;
+    case "kick":
+      tone(160, 43, { duration: .22, attack: .002, peak: .64 });
+      break;
+    case "snare":
+      noise({ duration: .18, type: "bandpass", filter: 2600, filterEnd: 1350, peak: .48 });
+      tone(218, 145, { duration: .115, peak: .24 });
+      break;
+    case "hat":
+      noise({ type: "highpass", filter: 7200, duration: .065, peak: .17, attack: .002 });
+      break;
     case "mcgregor":
       // A sharp glove transient, heavy low punch, then a cheeky golden sparkle.
       noise({ duration: 0.11, peak: 0.5, filter: 2200, filterEnd: 360 });
@@ -315,5 +363,6 @@ export function playSpecialSound(audioCtx, id, volume = 0.18) {
       });
       break;
   }
-  return true;
+  if (!active) master.disconnect();
+  return active > 0;
 }

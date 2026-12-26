@@ -86,7 +86,7 @@ export function report(r,room,slot,send,play,soundtrack){
  const members=key=>players.filter(p=>p.key===key)
  const name=row=>mode===2?'Burg '+row.team:members(row.key)[0].name
  view.root.querySelector('.lc-kicker').textContent='Castle Carnage · '+mapTitle(r.layout)
- view.update({count:entries.length,timing:r,host:room.host,send,round,
+ view.update({count:entries.length,timing:r,host:room.host,send,canAdvance:!room.watch,
   awards:awards.map(a=>({...a,id:a.key,name:a.title,result:num(a.value),recipient:players.find(p=>p.slot===a.slot).name})),
   meta:[settings.mode[1][mode],r.endless?'Endlos':'','Welle '+r.wave,clock(r.tick),r.early?'Vorzeitig beendet':''].filter(Boolean).join(' · '),
   finalUnit:!mode&&players.length>1?'Beste Einzelwertung':'Punkte',
@@ -102,7 +102,7 @@ export function report(r,room,slot,send,play,soundtrack){
     !lead.alive?{label:'Niederlage',name:mode?'Alle Burgen gefallen':'Die Burg ist gefallen',info:'Beste Wertung · '+lead.name}:
     !mode?{label:'Heldenwertung',name:r.early?'Zwischenstand':players.length===1?'Sieg!':'Gemeinsamer Sieg',info:players.map(p=>p.name).join(' · ')}:null,
   stats:(box,rows,paid,done)=>statistics(box,r,rows,paid,done),
-  onStep:({done,award})=>{
+  onCue:({done,award})=>{
    if(!done)return play(award?'scorefillend':'rank')
    const rows=standings(r,awards.length)
    const won=rows.some(row=>row.rank===1&&(row.alive||r.endless&&mode)&&(!mode||members(row.key).some(p=>p.slot===slot)))

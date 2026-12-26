@@ -1,5 +1,6 @@
-import {aim,follow} from './camera.js'
-import {RATE,workshop,widthFor,weapons,solids,trace,sees,clamp,NEAR,REACH,HALF} from './rules.js'
+import {colors,teams} from './modes.js'
+import {defaultTarget,follow} from './camera.js'
+import {RATE,workshop,widthFor,weapons,spread,solids,trace,sees,clamp,NEAR,REACH,HALF} from './rules.js'
 import {effects,fxReady} from './effects.js'
 import {woodReady,wood,gate,pickup,weapon} from './wood.js'
 import {animal} from '../toyboxtnt/animals.js'
@@ -41,7 +42,7 @@ function beam(c,[x,y,w,h],arena){
   c.save()
   c.beginPath();c.rect(.07,.07,w-.14,h-.15);c.clip()
   for(let i=0;i<w;i+=3){
-    wood(c,['maple','teal','oak'][arena],i-.4,-.14,3.8,h+.28)
+    wood(c,['maple','teal','oak','oak','maple'][arena],i-.4,-.14,3.8,h+.28)
   }
   c.restore()
   for(const u of [.25,w-.25]){
@@ -58,7 +59,7 @@ function terrain(canvas,map){
     c.strokeStyle='#191d1b55';c.lineWidth=.025;c.strokeRect(x,y,4,3)
   }
   const {arena,W,H}=map
-  c.fillStyle=['#bc5b15a8','#072f4199','#66422cb0'][arena];c.fillRect(0,0,W,H)
+  c.fillStyle=['#bc5b15a8','#072f4199','#66422cb0','#174a35ad','#391d4bb0'][arena];c.fillRect(0,0,W,H)
   for(const right of [false,true]){
     c.save()
     if(right){c.translate(W,H);c.rotate(Math.PI)}
@@ -87,6 +88,24 @@ function terrain(canvas,map){
         c.beginPath();c.moveTo(1+i*.7,2.4);c.lineTo(1.45+i*.7,1.7);c.lineTo(1+i*.7,1)
         c.lineWidth=.2;c.strokeStyle='#ffdc8caa';c.stroke()
       }
+    }else if(arena===3){
+      // Painted conveyor belts and circular saw teeth.
+      for(let x=0;x<W/2;x+=.78){
+        box(c,x,.32,.68,1.12,.08,'#192e29bc','#ffe1a25c')
+        dot(c,x+.34,.87,.09,'#f1ae56')
+      }
+      for(let i=0;i<16;i++){
+        c.save();c.translate(W*.25,H*.5);c.rotate(i*tau/16)
+        c.fillStyle='#ffcb7875';c.fillRect(-.14,1.4,.31,.41);c.restore()
+      }
+      ring(c,W*.25,H*.5,1.38,'#ffcb7875',.2)
+    }else if(arena===4){
+      c.save();c.translate(W/2,H/2)
+      for(let r of [H*.31,H*.34,H*.46])ring(c,0,0,r,'#ffd77d6e',.1)
+      for(let i=0;i<30;i++){
+        c.rotate(tau/60);c.fillStyle='#f6d39388';c.fillRect(-.08,H*.34,.16,i%5?.4:1.15)
+      }
+      c.restore()
     }else{
       // Narrow walnut parquet and a green carpet runner.
       for(let x=0;x<W;x+=.8){
@@ -101,7 +120,7 @@ function terrain(canvas,map){
     text(c,right?'OST':'WEST',right?W-2.8:2.8,right?1.3:H-1.3,.68,'#ffe9b695')
   }
   for(const [x,y,w,h,id] of map.rooms){
-    c.fillStyle=['#8c3415a8','#183c4dba',id.startsWith('A')?'#275551bb':'#792e2fba'][arena];c.fillRect(x,y,w,h)
+    c.fillStyle=['#8c3415a8','#183c4dba',id.startsWith('A')?'#275551bb':'#792e2fba','#396141bd','#78335daa'][arena];c.fillRect(x,y,w,h)
     for(let i=.55;i<h;i+=.55){
       c.fillStyle='#100c0857';c.fillRect(x,y+i,w,.04)
       c.fillStyle='#ffd99250';c.fillRect(x,y+i+.04,w,.02)
@@ -138,12 +157,13 @@ function drawDoors(c,map,opened,view,own,me,blocks){
     const near=me&&{x:clamp(me.x,x-w/2+.1,x+w/2-.1),y:y+Math.sign(me.y-y)*.13}
     c.save()
     if(own&&(!me||!sees(blocks,me,near)))c.globalAlpha=.66
+    if(map.arena===2)for(const edge of [-1,1])box(c,x+edge*w/2-.14,y-.47,.28,.94,.06,i<map.doors.length/2?'#46caca':'#fa9948',ink)
     gate(c,x,y,w,opened[i])
     c.restore()
   })
 }
-export function preview(canvas,n,arena){
-  const map=workshop(widthFor(n),arena)
+export function preview(canvas,n,arena,layout){
+  const map=workshop(widthFor(n),arena,layout)
   terrain(canvas,map)
   const c=canvas.getContext('2d')
   for(const [x,y] of map.crates)c.drawImage(tiles,98,90,457,459,x-.51,y-.5,1.02,1.04)
@@ -164,7 +184,13 @@ export function rack(canvas,p){
 }
 function bullet(c,[x,y,k,a,end],t){
   c.save();c.translate(x,y);c.rotate(a)
-  if(k===4){
+  if(k===6){
+    const glow=c.createRadialGradient(0,0,.03,0,0,.41)
+    glow.addColorStop(0,'#fff6bd');glow.addColorStop(.52,'#ff7b12');glow.addColorStop(1,'#ed240000')
+    dot(c,0,0,.41,glow)
+  }else if(k===9){
+    dot(c,0,0,.16,'#ff80d4',ink);dot(c,-.04,-.04,.06,cream)
+  }else if(k===4){
     c.rotate(-a)
     c.setLineDash([.2,.11]);ring(c,0,0,2.2,'#ffdf89',.055);c.setLineDash([])
     dot(c,0,0,.39,'#3f1015',cream);ring(c,0,0,.42,'#ff6240',.09,clamp((end-t)/54,0,1))
@@ -195,6 +221,49 @@ function armedPaw(c,p,t){
   dot(c,-.15,.12,.107,'#e6a651','#744524')
   c.restore()
 }
+// Bake each infected pose once, keeping the original animal's silhouette and grain.
+const infected=new Map()
+function zombie(c,p,t,z){
+  const heading=(Math.round(p.a*4/Math.PI)+2)&7,key=p.avatar*8+heading
+  if(!infected.has(key)){
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=144
+    const g=tile.getContext('2d')
+    g.filter='sepia(95%) hue-rotate(55deg) saturate(220%) brightness(85%)'
+    animal8(g,p.avatar,72,72,112,heading)
+    g.filter='none'
+    g.globalCompositeOperation='source-atop'
+    g.fillStyle='#82ef4238';g.fillRect(0,0,144,144)
+    g.strokeStyle='#352216';g.lineWidth=3
+    g.beginPath();g.moveTo(54,48);g.lineTo(81,38)
+    for(let i=0;i<3;i++){g.moveTo(57+8*i,42-3*i);g.lineTo(61+8*i,51-3*i)}
+    g.stroke()
+    if(heading>=2&&heading<=6){
+      const side=Math.sign(4-heading)
+      for(const x of side?[72+side*17]:[60,84]){
+        dot(g,x,67,7,'#ff4535','#44160d',3);dot(g,x+1,66,2.7,'#fff78a')
+      }
+    }
+    infected.set(key,tile)
+  }
+  c.save();c.translate(p.x,p.y);c.scale(z,z)
+  dot(c,0,.2,.44,'#161c0ac9')
+  c.save();c.rotate(p.a)
+  const reach=p.bite-t>35?.67:.44
+  for(const sign of [-1,1]){
+    dot(c,reach,.22*sign,.105,'#93b353','#203318')
+    dot(c,reach+.06,.22*sign,.046,'#d3df9c')
+  }
+  c.restore()
+  if(p.hp<p.maxHP){
+    box(c,-.38,-.73,.76,.09,.04,ink)
+    box(c,-.36,-.71,.72*p.hp/p.maxHP,.05,.02,'#c4f968')
+  }
+  c.rotate(.12*Math.sin(t*.22+p.avatar))
+  if(t-p.hit<5)c.scale(1.13,.88)
+  c.drawImage(infected.get(key),-.74,-.74,1.48,1.48)
+  c.restore()
+}
 function figure(c,p,mine,t,scale,locked){
   const a=p.a,k=p.k,walking=p.walk?Math.sin(t*.51):0
   // Quantize only the body. The barrel and light still follow the exact aim.
@@ -206,8 +275,9 @@ function figure(c,p,mine,t,scale,locked){
     box(c,-.54,.08,1.08,.43,.06,'#b87138',gold)
     dot(c,0,0,.63,'#7bf8db42');ring(c,0,0,.65,'#8dfff2',.07,(p.shield-t)/54)
   }
+  if(p.team!=null)ring(c,0,0,.63,colors[p.team],.095)
   if(mine){
-    ring(c,0,0,.63,ink,.16);ring(c,0,0,.68,'white',.04);ring(c,0,0,.58,'white',.04)
+    ring(c,0,0,.63,ink,.16);ring(c,0,0,.68,colors[p.team]||'white',.055);ring(c,0,0,.58,'white',.04)
     if(p.recover>t)ring(c,0,0,.745,gold,.045,1-(p.recover-t)/80)
     if(p.collect!=null)ring(c,0,0,.8,'#75ffc0',.06,(t-p.collect)/21)
     c.save();c.rotate(a);c.beginPath();c.moveTo(.61,-.32);c.lineTo(.97,-.21);c.lineTo(.71,-.07)
@@ -217,7 +287,11 @@ function figure(c,p,mine,t,scale,locked){
   c.save();c.translate(0,-Math.abs(walking)*.07)
   c.rotate(p.slide>t?.38:walking*.072)
   const hit=t-p.hit<6
-  if(hit||p.slide>t)c.scale(1.13,.76)
+  if(hit){
+    const force=p.hitBy===8?1.32:p.hitBy===4?1.26:p.hitBy===6?1.04:1.13
+    c.scale(force,1/(force*1.1))
+    if(p.hitBy===7||p.hitBy===9)c.rotate(.24)
+  }else if(p.slide>t)c.scale(1.13,.76)
   if(p.walk&&p.slide<=t)for(const side of [-1,1]){
     dot(c,side*.18,.41+walking*.075*side,.106,'#bd7136','#502e17')
   }
@@ -234,7 +308,7 @@ function figure(c,p,mine,t,scale,locked){
 }
 function label(c,p,mine,z,view,px,reserved){
   c.save()
-  const name=mine?'DU':p.name.replace(/ · Bot$/,'').slice(0,11)
+  const name=(p.team!=null?teams[p.team][0]+' · ':'')+(mine?'DU':p.name.replace(/ · Bot$/,'').slice(0,11))
   const f=Math.max(.31*z,12/px),w=Math.max(1.1*z,Math.min(3.1*z,f*(.63*name.length+.52)))
   const x=clamp(p.x,view.x+w/2,view.x+view.w-w/2),offset=.84*z+f*.65
   // Keep the muzzle and aim marker clear when the weapon points up.
@@ -244,8 +318,8 @@ function label(c,p,mine,z,view,px,reserved){
   const y=options.find(free)??options.find(y=>y>view.y+f*.7&&y<view.y+view.h-f*.9)??p.y
   reserved.push({x,y,w:w/2,h:f*.86})
   c.translate(x,y)
-  box(c,-w/2,-f*.61,w,f*1.25,f*.5,mine?cream:'#05100ff5',mine?ink:'#baaa7a',.023)
-  text(c,name,0,0,f,mine?ink:cream,w-.14)
+  box(c,-w/2,-f*.61,w,f*1.25,f*.5,mine?cream:'#05100ff5',colors[p.team]||(mine?ink:'#baaa7a'),.023)
+  text(c,name,0,0,f,mine?ink:colors[p.team]||cream,w-.14)
   box(c,-w*.44,f*.55,w*.88,f*.32,.08,ink)
   box(c,-w*.43,f*.60,w*.86*p.hp/100,f*.2,.04,p.hp>50?'#8cffb5':p.hp>30?gold:'#ff5845')
   c.restore()
@@ -281,15 +355,38 @@ function illuminate(c,base,blocks,p,map,view,broken){
   c.fillStyle=glow;c.fillRect(x-NEAR,y-NEAR,2*NEAR,2*NEAR)
   c.restore()
 }
+function reticle(c,x,y,px,p,t,locked){
+  const gap=4+spread(p.k,p.heat)*.38
+  const color=locked?gold:'#fff'
+  c.save();c.translate(x,y);c.scale(1/px,1/px)
+  c.lineCap='round'
+  function ticks(start,end,paint){
+    c.beginPath()
+    for(let i=0;i<4;i++){
+      c.moveTo(start,0);c.lineTo(end,0);c.rotate(Math.PI/2)
+    }
+    c.strokeStyle='#060b13';c.lineWidth=4;c.stroke()
+    c.strokeStyle=paint;c.lineWidth=2;c.stroke()
+  }
+  ticks(gap,gap+6,color)
+  if(p.loading>t){
+    const part=clamp(1-(p.loading-t)/(weapons[p.k].reload*RATE),0,1)
+    ring(c,0,0,gap+10,'#07101ad9',4)
+    ring(c,0,0,gap+10,gold,2,part)
+  }
+  if(p.confirmed>=0&&t-p.confirmed<9){
+    c.rotate(Math.PI/4);ticks(gap+2,gap+8,'#75ffca')
+  }
+  c.restore()
+}
+
 export function renderer(canvas){
   const c=canvas.getContext('2d',{alpha:false}),base=document.createElement('canvas'),field=canvas.parentElement
   const fx=effects()
-  let map,blocks,opened=[],seed,lastEvent=0,nowState,view,focus,touch,cssWidth
+  let map,blocks,opened=[],seed,lastCue=0,lastEvent=0,nowState,view,focus,cssWidth
   let time=0,lastFrame,frames=[],from,f
   function resize(){
-    touch=document.body.classList.contains('touch')
-    const portrait=innerHeight>innerWidth
-    const w=field.clientWidth*(touch&&!portrait?.70:1)-18,h=field.clientHeight-18-(touch&&portrait?Math.min(innerHeight*.36,224):0)
+    const w=field.clientWidth-18,h=field.clientHeight-18
     cssWidth=Math.max(2,Math.min(w,h*2))
     const real=Math.round(cssWidth*Math.min(devicePixelRatio,2)/2)*2
     if(canvas.width!==real){canvas.width=real;canvas.height=real/2}
@@ -297,7 +394,7 @@ export function renderer(canvas){
   }
   function accept(s,id,prefs,sound){
     if(seed!==s.seed){
-      seed=s.seed;lastEvent=0;map=workshop(widthFor(s.players.length),s.arena)
+      seed=s.seed;lastCue=lastEvent=0;map=workshop(widthFor(s.players.length),s.arena,s.layout)
       nowState=null;opened=map.doors.map(()=>0);fx.reset();resize()
       const tile=clamp(Math.round(canvas.width*2/map.W),24,56)
       base.width=map.W*tile;base.height=map.H*tile
@@ -309,16 +406,23 @@ export function renderer(canvas){
     frames.push(s)
     if(frames.length>5)frames.shift()
     nowState=s
+    const viewer=s.players.find(p=>p.id===id)
+    for(const [key,,kind,pan,band,wall] of s.cues||[]){
+      if(key<=lastCue)continue
+      lastCue=key
+      const seen=s.events.find(e=>e[0]===key)
+      sound(kind,seen?.[5],prefs,pan,band,wall)
+    }
     for(const ev of s.events){
       if(ev[0]<=lastEvent)continue
       lastEvent=ev[0]
       if(ev[2]==='ray')continue
-      sound(ev[2],ev[5],prefs)
+      if(!viewer||!['shot','slide','burst','break','snap','load'].includes(ev[2]))sound(ev[2],ev[5],prefs)
       fx.add(ev,blocks,prefs)
     }
   }
-  function interpolate(v){
-    const old=from?.players.find(o=>o.id===v.id)
+  function interpolate(v,list='players'){
+    const old=from?.[list]?.find(o=>o.id===v.id)
     if(old?.x==null||Math.hypot(old.x-v.x,old.y-v.y)>1)return v
     return {...v,x:old.x+(v.x-old.x)*f,y:old.y+(v.y-old.y)*f}
   }
@@ -333,21 +437,23 @@ export function renderer(canvas){
     from=frames[frames.indexOf(next)-1]
     f=from?clamp((time-from.t)/(next.t-from.t),0,1):1
     const own=s.players.find(p=>p.id===id)
-    const p=next.players.find(v=>v.id===id)
-    const was=focus
-    focus=own?.alive?interpolate(p?.alive?p:own):null
-    if(!own||focus||!view)view=follow(map,focus,was?view:null)
+    const viewer=s.watching!=null?s.players.find(v=>v.id===s.watching):own
+    const p=next.players.find(v=>v.id===viewer?.id)
+    focus=viewer?.x!=null?interpolate(p?.x!=null?p:viewer):null
+    if(!own||focus||!view)view=follow(map,focus)
     for(let i=0;i<opened.length;i++)opened[i]+=((s.open>>i&1)-opened[i])*(1-.68**dt)
     return next
   }
-  function mouseAngle(cursor,p){
-    return aim(view||follow(map,p),focus||p,cursor,canvas.getBoundingClientRect())
-  }
-  function draw(s,id,next,prefs,angle,locked){
+  function fallback(angle){return defaultTarget(map,angle)}
+  function draw(s,id,next,prefs,angle,locked,cursor){
     const own=s.players.find(p=>p.id===id),t=time
-    const me=focus?{...focus,a:angle}:null
+    const me=focus?{...focus,a:s.watching!=null?focus.a:angle}:null
     const scale=canvas.width/view.w,px=cssWidth/view.w
     c.setTransform(scale,0,0,scale,-view.x*scale,-view.y*scale)
+    // Clear the entire viewport so scrolling never leaves stale pixels outside
+    // the arena. Only the reticle may extend across the wooden boundary.
+    c.fillStyle='#080d17';c.fillRect(view.x,view.y,view.w,view.h)
+    c.save();c.beginPath();c.rect(0,0,map.W,map.H);c.clip()
     ground(c,base,map,view,s.broken)
     const z=clamp(27/px,1,1.64)
     c.fillStyle=own?'#020a1cb5':'#02101b58';c.fillRect(view.x,view.y,view.w,view.h)
@@ -369,6 +475,11 @@ export function renderer(canvas){
     })
     drawDoors(c,map,opened,view,own,me,blocks)
     if(!own||me)for(const e of s.events)if(e[2]==='ray')tracer(c,e,t,me,blocks)
+    for(const [x,y,armed,ours] of s.traps||[]){
+      if(own&&(!me||!sees(blocks,me,{x,y})))continue
+      ring(c,x,y,.53,ours?'#6ff9dc':armed>t?gold:'#ff573d',.085)
+      c.save();c.translate(x,y);weapon(c,7);c.restore()
+    }
     for(const shot of s.shots){
       const q=next.shots.find(v=>v[5]===shot[5])||shot
       const old=from?.shots.find(v=>v[5]===shot[5])
@@ -380,25 +491,36 @@ export function renderer(canvas){
       bullet(c,[x,y,q[2],q[3],q[4]],t)
       if(q[2]===4)reserved.push({x,y,w:.54,h:.54})
     }
+    for(const v of s.zombies||[]){
+      const p=interpolate(next.zombies?.find(q=>q.id===v.id)||v,'zombies')
+      if(!inside(view,p.x,p.y)||own&&(!me||!sees(blocks,me,p)))continue
+      zombie(c,p,t,z)
+    }
     for(const v of s.players){
       if(v.x==null)continue
       const mine=v.id===id,sample=next.players.find(o=>o.id===v.id)
       const p=mine?me:interpolate(sample?.x!=null?sample:v)
       if(!mine&&!inside(view,p.x,p.y))continue
       if(!p||!mine&&own&&(!me||!sees(blocks,me,p)))continue
-      figure(c,p,mine,t,z,locked);shown.push(p)
+      const actor=s.teamPlay?p:{...p,team:null}
+      figure(c,actor,mine,t,z,locked);shown.push(actor)
       reserved.push({x:p.x,y:p.y,w:z*.5,h:z*.5})
     }
-    if(me){
+    c.restore()
+    c.lineWidth=.09;c.strokeStyle='#966438';c.strokeRect(0,0,map.W,map.H)
+    const target=me&&s.watching==null&&(cursor||fallback(angle))
+    if(target){
       const u=Math.cos(angle),v=Math.sin(angle)
-      const d=Math.min(4.5,trace(blocks,me.x,me.y,u,v,REACH)-.11)
-      if(d>1.3*z){
-        const x=me.x+u*d,y=me.y+v*d
-        reserved.push({x,y,w:.33*z,h:.33*z})
-        ring(c,x,y,.25*z,ink,.09);ring(c,x,y,.25*z,locked?gold:cream,.046);dot(c,x,y,.049,cream)
+      if(me.k===4){
+        const d=Math.min(5,trace(blocks,me.x,me.y,u,v,REACH)-.11)
+        if(d>0){
+          c.save();c.setLineDash([.15,.12]);ring(c,me.x+u*d,me.y+v*d,.44,gold,.06);c.restore()
+        }
       }
+      reserved.push({x:view.x+target.x*view.w,y:view.y+target.y*view.h,w:18/px,h:18/px})
     }
     for(const p of shown)label(c,p,p.id===id,z,view,px,reserved)
+    if(target)reticle(c,view.x+target.x*view.w,view.y+target.y*view.h,px,own,t,locked)
   }
-  return {resize,accept,prepare,mouseAngle,draw}
+  return {resize,accept,prepare,fallback,draw}
 }

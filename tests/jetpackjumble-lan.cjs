@@ -71,8 +71,17 @@ async function run(n){
   await until(()=>all.every(c=>c.latest.players.length===n))
   const ids=all.map(c=>c.welcome.id)
   assert.equal(new Set(ids).size,n)
+  assert.ok(all.every(c=>c.latest.mode==='party'))
+  const mode=n%2?'classic':'party'
+  h.send({type:'mode',mode:'classic'})
+  await until(()=>all.every(c=>c.latest.mode==='classic'))
+  guests[0].send({type:'mode',mode:'party'})
+  h.send({type:'mode',mode:'invalid'})
+  if(mode==='party')h.send({type:'mode',mode})
+  await until(()=>all.every(c=>c.latest.mode===mode))
   h.send({type:'start',round:0})
   await until(()=>all.every(c=>c.latest.phase==='running'&&c.latest.tick>=8))
+  h.send({type:'mode',mode:mode==='classic'?'party':'classic'})
   all.forEach((c,i)=>{
     const msg={type:'move',down:i%2===1,seq:7,round:1,tick:c.latest.tick}
     c.send(msg)
@@ -81,6 +90,7 @@ async function run(n){
   await until(()=>all.every(c=>c.latest.tick>24))
   for(const c of all){
     assert.equal(c.latest.seed,h.latest.seed)
+    assert.equal(c.latest.mode,mode)
     assert.equal(c.latest.players.length,n)
     for(const [i,id] of ids.entries()){
       const p=c.latest.players.find(p=>p.id===id)
@@ -89,6 +99,13 @@ async function run(n){
       assert.equal(p.bot,undefined)
     }
   }
+  // The host stays on the runway through the first four coins. Compare
+  // their authoritative timestamps independently of packet arrival time.
+  const opening=c=>c.latest.players.find(p=>p.id===ids[0]).picked.filter(([i])=>i<4)
+  await until(()=>all.every(c=>opening(c).length===4))
+  const first=opening(h)
+  assert.deepEqual(first.map(([i])=>i),[0,1,2,3])
+  for(const c of guests)assert.deepEqual(opening(c),first)
   const guest=guests.at(-1)
   guest.sock.terminate()
   const current=()=>h.latest.players.find(p=>p.id===guest.welcome.id)
@@ -97,6 +114,7 @@ async function run(n){
   const resumed=guest.reconnect()
   await until(()=>resumed.latest&&current().online)
   assert.equal(resumed.welcome.id,guest.welcome.id)
+  assert.equal(resumed.latest.mode,mode)
   assert.ok(current().x>=before)
   assert.equal(h.latest.players.length,n)
   assert.deepEqual(errors,[])
@@ -107,7 +125,7 @@ async function run(n){
   const at=h.latest.tick
   await until(()=>h.latest.tick>at+5)
   assert.equal(current().seq,8)
-  console.log('OK · '+n+' WebSockets, gleiche Strecke, Eingaben, Wiederverbindung, verspätete Pakete')
+  console.log('OK · '+n+' WebSockets, gleiche Strecke, Sammelzeitpunkte, Eingaben, Wiederverbindung, verspätete Pakete')
 }
 async function test(){
   if(!matrix)return run(12)

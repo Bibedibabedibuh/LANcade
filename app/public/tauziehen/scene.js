@@ -473,7 +473,8 @@ function actorLayout(scene,state,time){
     const toward=dir*scene.pull
     const distance=toward>0?edge-near-7*scale:Math.min(near-span-15*scale-w*.01,w*.073)
     const losing=!!state.winner&&state.winner!==(side?'right':'left')
-    for(const [i,p] of team.entries()){
+    for(const [i,seat] of team.entries()){
+      const p=seat.replacement??seat
       const prev=scene.people.get(p.id)
       if(!prev||prev.hits!==p.hits){
         scene.people.set(p.id,{hits:p.hits,at:prev&&p.hits>prev.hits?time:-1})

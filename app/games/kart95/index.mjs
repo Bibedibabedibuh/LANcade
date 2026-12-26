@@ -3,11 +3,11 @@ import {raceFrame} from './frame.mjs'
 import {scoreRace,nextGrid,standings,transitionSeed} from './championship.mjs'
 import {lanAwards} from './lan-rules.mjs'
 import {packProfile} from './pack-rules.mjs'
-import {roomRules} from './room-rules.mjs'
+import {roomRules,randomCourses} from './room-rules.mjs'
 import {Presentation,honors} from '../../presentation.mjs'
-import {battleRequirement} from '../../public/kart95/track.js'
+import {battleRequirement,cupBoardMs,courseVoteMs,courseDrawMs} from '../../public/kart95/track.js'
 import {makeRace,cupLineup,countdownTicks,step,active,results} from './race.mjs'
-import {DRIFT,FIRE,BACK,drivers,driverClass,availableDriver,variants,tracks,courseInCup,cupFor,lanCupOrder,packs} from '../../public/kart95/track.js'
+import {DRIFT,FIRE,BACK,drivers,driverClass,availableDriver,variants,tracks,selectableCourse,courseInCup,cupFor,lanCupOrder,packs} from '../../public/kart95/track.js'
 import {guestSheet,itemSheet,catalogSheet} from './packs.mjs'
 
 const online=c=>c.ws?.readyState===1
@@ -49,20 +49,25 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     changed()
   }
   let race,closed=false,phase='lobby',startTime,startTick,round=0,heat=0,cup=[],next,nextAt,frameAt=0
-  let attempts=null,retry=false,revision=0
-  const rider=id=>race?.players.find(p=>p.id===id)
+  let attempts=null,retry=false,revision=0,drawCourse
+  const series=()=>options.mode==='series'
+  const field=()=>race?.players??next?.grid
+  const rider=id=>field()?.find(p=>p.id===id)
   const roster=()=>lineup(cupLineup([...people.values()].map(({name,id,avatar,driver,skin,profile,ws})=>({name,id,avatar,driver,skin,profile,online:online({ws})})).concat(bots),options.mode),options)
   function status(){
-    const players=race?.players||roster()
+    const players=field()||roster()
     return {phase,rematch:options.mode==='race'&&!session,count:players.length,max,names:players.map(p=>p.name),playerIds:players.filter(p=>p.bot==null).map(p=>p.id),
       spectate:true,replaceable:phase==='lobby'&&!!bots.length}
   }
   function broadcast(transition=false,joining=null){
     if(closed)return
     const remaining=phase==='running'&&!next?race?.players.find(p=>p.gpDecision)?.gpDecision.remaining:null
-    const state={revision:++revision,phase,session,max,hostId:host.id,round,heat,cup,attempts:remaining??attempts,retry,settings:race?.settings||options,report:podium.snapshot(),
+    const settings=race?.settings||options
+    const state={revision:++revision,phase,session,max,hostId:host.id,round,heat,cup,attempts:remaining??attempts,retry,settings,report:podium.snapshot(),
+      ...(series()&&next?{nextTrack:next.track,pickTrack:next.picking,ballot:next.ballot}:{}),
+      ...(race?.cupBoard?{cupBoard:race.cupBoard}:{}),
       ...(race?.teams?.length?{teams:race.teams}:{}),...(next&&race?.awards?{awards:race.awards}:{}),
-      ...(race?raceFrame(race):{players:roster()}),next:!!next,nextMs:next?Math.max(0,Math.round(nextAt-clock())):undefined}
+      ...(race?raceFrame(race):{players:field()||roster()}),next:!!next,nextMs:next?Math.max(0,Math.round(nextAt-clock())):undefined}
     const data=JSON.stringify({type:'state',state},(_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*10000)/10000:v)
     broadcastView?.(data)
     // Queue one authoritative snapshot behind the welcome payload.
@@ -72,20 +77,80 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     }
   }
   function changed(joining=null,transition=false){broadcast(transition,joining);onChange?.()}
-  function launch(players,transitionSeed){
+  function launch(players,transitionSeed,track=courseInCup(options.track,heat)){
     const restarting=retry
     retry=false;round++;inputs.clear()
-    race=makeRace(players,{...options,track:courseInCup(options.track,heat)},transitionSeed,restarting)
+    // Each custom heat uses the regular race physics, with no GP
+    // qualification, lives or team/knockout rules from the lobby.
+    const settings={...options,track}
+    if(series())delete settings.format
+    race=makeRace(players,settings,transitionSeed,restarting)
     race.gpAttempts=attempts
     phase='running';startTime=clock();startTick=race.tick;frameAt=0
     changed()
   }
+  function startFirstHeat(players,track){
+    if(options.mode!=='trial')onStart?.(players.filter(p=>p.bot==null).map(p=>p.id),countdownTicks(tracks[track])*1000/60)
+    launch(players,undefined,track)
+  }
+  function resumeHeat(track){
+    if(next.grid){
+      // The opening ballot precedes the simulation, countdown and scoring.
+      const starters=next.grid.filter(p=>!p.dnf)
+      next=null
+      if(!starters.some(p=>p.bot==null)){
+        phase='lobby';cup=[]
+        return changed()
+      }
+      cup=standings(starters,false)
+      return startFirstHeat(starters,track)
+    }
+    const players=race.players,solo=attempts!=null
+    next=null
+    const grid=nextGrid(players,solo?cup:null)
+    if(!grid.some(p=>p.bot==null&&!p.dnf)){
+      retry=false
+      rankCup(players)
+      return publishResults(players)
+    }
+    if(!retry)heat++
+    launch(grid,solo?transitionSeed(race,retry):undefined,track)
+  }
+  function openBallot(){
+    const entries=field().filter(p=>p.bot==null&&!p.dnf&&!p.retired).map(p=>({id:p.id,track:null}))
+    next.ballot={entries,winner:null,raceNumber:next.grid?1:heat+2}
+    nextAt=clock()+courseVoteMs
+    next.timer=setTimeout(drawBallot,courseVoteMs).unref()
+    broadcast(true)
+  }
+  function drawBallot(){
+    const ballot=next.ballot
+    clearTimeout(next.timer)
+    if(!ballot.entries.length)return resumeHeat()
+    // Sample seats, not distinct tracks. Two matching choices get two tickets.
+    const tickets=ballot.entries.flatMap((e,i)=>e.track==null?[]:[i])
+    ballot.winner=tickets.length?tickets[Math.floor(Math.random()*tickets.length)]:-1
+    next.track=ballot.entries[ballot.winner]?.track??randomCourses('all')()
+    nextAt=clock()+courseDrawMs
+    next.timer=setTimeout(()=>resumeHeat(next.track),courseDrawMs).unref()
+    broadcast(true)
+  }
+  function updateBallot(){
+    if(next.ballot.entries.every(e=>e.track!=null))drawBallot()
+    else broadcast(true)
+  }
   function finish(){
     const players=race.players
-    if(options.bonusAwards&&['race','cup'].includes(options.mode))race.awards=awardRace(players)
+    if(options.bonusAwards&&['race','cup','series'].includes(options.mode))race.awards=awardRace(players)
     if(options.mode==='race'&&(race.awards||options.format>=2))race.teams=raceScores(players)
-    if(options.mode==='cup'){
-      const result=scoreHeat(players,cup,attempts,cupFor(options.track).pack)
+    if(options.mode==='cup'||series()){
+      // Preserve the old ranking before scoreHeat updates the table and
+      // rankCup replaces the finishing positions with championship ranks.
+      const prior=attempts==null?players.slice().sort(lanCupOrder(cup)):cup
+      const board=prior.map(({id})=>({id,points:cup.find(row=>row.id===id).points,
+        place:players.find(p=>p.id===id).rank}))
+      const pack=cupFor(race.settings.track).pack
+      const result=series()?scoreRace(players,cup,null,packProfile(pack).rules,lanAwards):scoreHeat(players,cup,attempts,pack)
       const {solo,failed}=result
       if(race.awards&&!failed){
         for(const row of cup){
@@ -95,24 +160,22 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
         }
         if(solo)cup.sort((a,b)=>b.points-a.points)
       }else if(failed)race.awards=[]
+      if(!failed)race.cupBoard=board
       attempts=result.attempts
       // Leaving a waiting solo prompt must not launch a bots-only retry.
       retry=failed&&attempts>0&&!solo.retired
-      if(retry||!failed&&heat+1<cupFor(options.track).tracks.length&&players.some(p=>p.bot==null&&!p.dnf)){
-        const delay=retry?packProfile(cupFor(options.track).pack).retryDelay*1000/60:6500
+      const count=series()?options.seriesCount:cupFor(options.track).tracks.length
+      if(retry||!failed&&heat+1<count&&players.some(p=>p.bot==null&&!p.dnf)){
+        const delay=retry?packProfile(cupFor(options.track).pack).retryDelay*1000/60:cupBoardMs
         nextAt=clock()+delay
-        next=setTimeout(()=>{
-          next=null
-          const grid=nextGrid(players,solo?cup:null)
-          // A departure during the break can remove the last human.
-          // Keep the awarded heat and publish its standings exactly once.
-          if(!grid.some(p=>p.bot==null&&!p.dnf)){
-            retry=false
-            rankCup(players)
-            return publishResults(players)
+        next={track:drawCourse?.(),picking:false}
+        next.timer=setTimeout(()=>{
+          if(series()&&!drawCourse&&players.some(p=>p.bot==null&&!p.dnf&&!p.retired)){
+            if(options.seriesPick==='vote')return openBallot()
+            next.picking=true
+            return broadcast(true)
           }
-          if(!retry)heat++
-          launch(grid,solo?transitionSeed(race,retry):undefined)
+          resumeHeat(next.track)
         },delay).unref()
         // No periodic snapshots during intermission. Queue this result once
         // even for a slow peer so it cannot miss a whole heat's standings.
@@ -134,7 +197,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     const eligible=players.filter(p=>!p.dnf)
     for(const p of eligible)p.gain=Math.max(0,p.gridRank-p.rank)
     const reel=options.mode!=='trial'&&eligible.length&&!players.some(p=>p.gpOut)&&!retry
-    podium.begin(players.length,race.awards??honors(eligible,[['hits','Volltreffer','Meiste Treffer'],['gain','Aufholjagd','Gewonnene PlÃ¤tze']]),broadcast,reel?3200:0)
+    podium.begin(players.length,race.awards??honors(eligible,[['hits','Volltreffer','Meiste Treffer'],['gain','Aufholjagd','Gewonnene PlÃ¤tze']]),broadcast,reel?3200+(race.cupBoard?cupBoardMs:0):0)
     broadcast()
     if(options.mode!=='trial'&&options.mode!=='arena'){
       const ranked=race.teams?.length?players.map(p=>({...p,rank:p.teamRank})):players
@@ -174,7 +237,14 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
           current.dnf=true
           current.rank=null
         }
-        else if(options.mode==='cup')current.retired=true
+        else if(options.mode==='cup'||series())current.retired=true
+      }
+      if(next?.picking&&!race.players.some(p=>p.bot==null&&!p.dnf&&!p.retired))return resumeHeat()
+      if(next?.ballot?.winner===null){
+        next.ballot.entries=next.ballot.entries.filter(e=>e.id!==c.id)
+        updateBallot()
+        onChange?.()
+        return
       }
       changed(null,standingsChanged)
     }
@@ -190,6 +260,19 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     if(!msg||typeof msg.type!=='string')return
     const boss=c.id===host.id
     if(msg.type==='leave')return leave(c)
+    if(msg.type==='seriesVote'){
+      if(next?.ballot?.winner!==null||msg.round!==round||clock()>=nextAt||
+        !Number.isInteger(msg.track)||!selectableCourse(msg.track)||tracks[msg.track].arena)return
+      const entry=next.ballot.entries.find(e=>e.id===c.id)
+      if(!entry||entry.track!=null)return
+      entry.track=msg.track
+      return updateBallot()
+    }
+    if(msg.type==='seriesTrack'){
+      if(boss&&next?.picking&&msg.round===round&&Number.isInteger(msg.track)&&selectableCourse(msg.track)&&!tracks[msg.track].arena)
+        resumeHeat(msg.track)
+      return
+    }
     if(msg.type==='confirmRankOut'){
       const p=rider(c.id)
       if(phase==='running'&&!next&&msg.round===round&&p?.online&&!p.dnf&&p.gpDecision?.ready)
@@ -267,9 +350,17 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       }
       attempts=mode==='cup'&&players.length===8&&players.filter(p=>p.bot==null).length===1?
         packProfile(cupFor(options.track).pack).rules.gpAttempts:null
-      heat=0;cup=mode==='cup'?standings(players,attempts!=null):[]
-      if(mode!=='trial')onStart?.(players.filter(p=>p.bot==null).map(p=>p.id),countdownTicks(tracks[options.track])*1000/60)
-      launch(players)
+      heat=0
+      drawCourse=series()&&options.seriesPick==='random'?randomCourses(options.seriesPack):null
+      if(series()&&options.seriesPick==='vote'){
+        phase='running'
+        next={grid:players,picking:false}
+        openBallot()
+        onChange?.()
+        return
+      }
+      cup=mode==='cup'||series()?standings(players,attempts!=null):[]
+      startFirstHeat(players,drawCourse?.()??options.track)
     }
     const gate=mode==='trial'?beforePractice:beforeStart
     if(gate)gate(c.ws,start);else start()
@@ -309,10 +400,11 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     welcome(ws,user.id);changed(c)
   }
   function close(){
-    closed=true;clearTimeout(next);clearInterval(timer);podium.stop()
+    closed=true;clearTimeout(next?.timer);clearInterval(timer);podium.stop()
     for(const c of people.values()){clearTimeout(c.timeout);c.ws?.close(4001)}
   }
   return {connect,status,leave,close,presentationDone:podium.finished,
+    leaderChanged(){broadcast(true)},
     watch(ws,user){welcome(ws,user.id);broadcast()},
     updateUser({id,name,avatar}){for(const p of [people.get(id),rider(id)])if(p)Object.assign(p,{name,avatar});broadcast()}}
 }

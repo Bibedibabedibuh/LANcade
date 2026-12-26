@@ -4,7 +4,7 @@ import {draw} from './random.mjs'
 // Four slots cycle independently. Moving to a new group replaces the
 // map anchors, while the jump clock and the generator keep running.
 export function makeMoles(road,cc,restartSeed){
-  if(!road.groupAt||road.art.objectType!==3)return
+  if(!road.groupAt&&!road.dx||road.art.objectType!==3)return
   const extra=roadProfile(road).extra
   // GP state at $0038 = 336, before the first active field.
   if(road.moleGrid&&extra)return {shared:true,seed:62281,slots:[

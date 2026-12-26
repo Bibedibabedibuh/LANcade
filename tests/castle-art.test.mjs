@@ -8,9 +8,9 @@ import {biome} from '../app/public/castle/art.js'
 import {groups,pairs} from '../app/public/castle/art/terrain.js'
 import {portalPosition,pick} from '../app/public/castle/selection.js'
 import {sprites} from '../app/public/castle/art/patch.js'
-import {entries,choices,drawSymbol,assignments,symbolUses as uses} from '../app/public/castle/symbol-catalog.js'
-import {createAssignments} from '../app/public/castle/symbol-editor.js'
-import {columns,library,libraryIcon,skillSymbols,skillSymbol,equipmentSymbols,researchSymbols,
+import {entries,choices,symbolUses as uses} from '../tools/castle-icons/symbol-catalog.mjs'
+import {createAssignments} from '../tools/castle-icons/symbol-editor.mjs'
+import {columns,library,libraryIcon,drawSymbol,skillSymbols,skillSymbol,equipmentSymbols,researchSymbols,
  relicSymbols,mercenarySymbol,curseSymbols,counterSymbols,commandSymbols,auraSymbols,resourceSymbols} from '../app/public/castle/symbols.js'
 import {direction,appearance} from '../app/public/castle/motion.js'
 
@@ -42,7 +42,7 @@ test('Die 40 neuen Motive behalten die Belegungscodes und teilen sich ein Raster
  for(const c of updated){
   assert.equal(png.readUInt32BE(16),c.cols*46)
   assert.equal(png.readUInt32BE(20),c.rows*38)
-  assert.ok(c.x<c.cols&&c.y<c.rows&&([12,209].includes(c.id)||entries.some(e=>e.id===c.id)))
+  assert.ok(c.x<c.cols&&c.y<c.rows&&([12,35,209].includes(c.id)||entries.some(e=>e.id===c.id)))
   assert.match(libraryIcon(c.id),/crests/)
  }
  assert.deepEqual(updated.filter(c=>!c.y).sort((a,b)=>a.x-b.x).map(c=>c.id),Object.values(auraSymbols))
@@ -57,7 +57,7 @@ test('Jede Fähigkeit, Forschung und Ausrüstung hat ein eigenes gültiges Bild'
  }
  ids.push(mercenarySymbol,...Object.values(commandSymbols),...Object.values(auraSymbols),...Object.values(resourceSymbols))
  for(const [i,base] of [[1,1113],[2,1116]]){
-  assert.deepEqual([0,1,2,3,5,6,12].map(rank=>skillSymbol(8,i,rank)),[base,base,base,base+1,base+1,base+2,base+2])
+  assert.deepEqual([0,1,2,3,5,6,12].map(rank=>skillSymbol(8,i,rank)),[base,base,base,base+1,i===2?base+2:base+1,base+2,base+2])
   ids.push(base+1,base+2)
  }
  assert.equal(new Set(ids).size,ids.length)
@@ -65,17 +65,17 @@ test('Jede Fähigkeit, Forschung und Ausrüstung hat ein eigenes gültiges Bild'
  const selected=library.map(([id])=>id)
  for(const id of ids)assert.ok(Number.isInteger(id)&&((id>=0&&id<196)||[208,209,210,211,212,214].includes(id)||selected.includes(id)),String(id))
  for(const id of selected){
-  assert.ok(ids.includes(id)||id===1040&&choices.some(c=>c.id===1040))
-  if(id!==1040)assert.ok(symbolUses.get(id)?.length)
+  assert.ok(ids.includes(id)||[1013,1040].includes(id)&&choices.some(c=>c.id===id))
+  if(![1013,1040].includes(id))assert.ok(symbolUses.get(id)?.length)
  }
  assert.equal(symbolUses.get(1083),'Ausrüstung · Glutklinge')
  assert.equal(symbolUses.get(1082),'Schmiede · Stahlspitzen')
- assert.equal(symbolUses.get(1012),'Waldläufer · Doppelschuss')
+ assert.equal(symbolUses.get(1012),'Waldläufer · Jagdinstinkt')
 })
-test('Symbolauswahl erlaubt freie Zuordnung, Tausch, Rücknahme und geprüfte Übertragung',()=>{
+test('Separates Offline-Werkzeug erlaubt freie Zuordnung, Tausch, Rücknahme und geprüfte Übertragung',()=>{
  const model=createAssignments(entries,choices,'test-castle-symbols')
  assert.equal(new Set(choices.map(c=>c.id)).size,225)
- assert.equal(new Set(entries.map(e=>e.id)).size,127)
+ assert.equal(new Set(entries.map(e=>e.id)).size,118)
  for(const {id} of entries)assert.ok(choices.some(c=>c.id===id))
  model.reset()
  model.assign(1043,0)
@@ -94,15 +94,12 @@ test('Symbolauswahl erlaubt freie Zuordnung, Tausch, Rücknahme und geprüfte Ü
   assert.equal(model.code(),code)
  }
 })
-test('Auf der Karte folgen Beute und Effekte beim Wechsel der Bildquelle der Belegung',()=>{
+test('Auf der Karte haben Beute und Effekte feste Bildquellen',()=>{
  const art={symbols:{width:276,height:152},'goods-hd':{width:1104,height:114}}
  const calls=[],ctx={drawImage:(...args)=>calls.push(args)}
- assignments.assign(200,1043)
- try{
-  drawSymbol(ctx,art,200,1,2,3,4)
-  drawSymbol(ctx,art,1043,5,6,7,8)
-  assert.deepEqual(calls,[[art.symbols,184,0,46,38,1,2,3,4],[art['goods-hd'],0,0,138,114,5,6,7,8]])
- }finally{assignments.undo()}
+ drawSymbol(ctx,art,200,1,2,3,4)
+ drawSymbol(ctx,art,1043,5,6,7,8)
+ assert.deepEqual(calls,[[art['goods-hd'],0,0,138,114,1,2,3,4],[art.symbols,184,0,46,38,5,6,7,8]])
 })
 test('Fünf Ansichten bilden acht Laufrichtungen einschließlich gespiegelter Angriffe',()=>{
  const turns=Array.from({length:8},(_,i)=>direction(Math.atan2(Math.sin((i-2)*Math.PI/4),Math.cos((i-2)*Math.PI/4))))

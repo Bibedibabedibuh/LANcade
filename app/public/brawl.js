@@ -49,7 +49,7 @@ window.createBrawl=function({keys,send,editName,active}){
     try{localStorage.setItem('lancade.lobby.muted',muted?'1':'0')}catch{}
   }
   function unlock(){if(!muted&&!$('#home').hidden)audio.unlock()}
-  for(const name of ['pointerdown','keydown','touchend'])window.addEventListener(name,unlock,{capture:true,passive:true})
+  for(const name of ['pointerdown','keydown'])window.addEventListener(name,unlock,{capture:true,passive:true})
 
   function addActor(user){
     const mine=self===user.id
@@ -92,7 +92,7 @@ window.createBrawl=function({keys,send,editName,active}){
     layout()
   }
 
-  // Phones follow their own fighter. Desktop uses the whole platform.
+  // Narrow windows follow the local fighter. Wider windows show the whole platform.
   function layout(){
     const me=own(),w=stage.clientWidth
     if(!me||!w||!latest||!actors.has(self)){prize.hidden=true;return}
@@ -100,7 +100,7 @@ window.createBrawl=function({keys,send,editName,active}){
     const scale=Math.max(w<600?.8:.89,Math.min(1.16,(w-32)/width))
     const offset=width*scale<w?(w-width*scale)/2:Math.min(0,Math.max(w-width*scale,w/2-me.x*scale))
     const screenX=x=>Math.round(offset+scale*x)
-    // A little scenery movement gives feedback on a narrow phone where
+    // A little scenery movement gives feedback in a narrow window where
     // the local avatar stays in the middle as the camera scrolls.
     const scroll=width*scale>w?-offset/(width*scale-w):.5
     const slack=Math.max(0,sky.offsetWidth-w)
@@ -331,4 +331,3 @@ window.createBrawl=function({keys,send,editName,active}){
   for(const dialog of document.querySelectorAll('dialog'))observer.observe(dialog,{attributes:true,attributeFilter:['open']})
   return {frame,roster,stop}
 }
-

@@ -73,11 +73,16 @@ export function green(c){
   g.save()
   g.clip(outline,'evenodd')
   for(let i=-500;i<1800;i+=162)paint(path([i,200,i+81,200,i+360,807,i+279,807]),'#ffffcd10')
-  grain(90,245,1490,490,34000)
+  grain(30,40,1610,850,34000)
   for(const {x,y,w,h,surface,ax,ay} of c.zones){
     g.save()
     g.beginPath();g.rect(x,y,w,h);g.clip()
-    if(surface==='sand'){
+    if(surface==='carpet'){
+      g.fillStyle=gradient(x,y,x+w,y+h,'#8e5c54','#673e45')
+      g.fillRect(x,y,w,h)
+      grain(x,y,w,h,w*h/11)
+      for(let i=0;i<100;i++)paint(path([x+10*i,y,x+10*i+2,y,x+10*i+2,y+h,x+10*i,y+h]),'#ffffff0c')
+    }else if(surface==='sand'){
       g.fillStyle=gradient(x,y,x+15,y+h,'#b67a46','#ffe196','#efba63')
       g.fillRect(x,y,w,h)
       grain(x,y,w,h,w*h/14)

@@ -253,9 +253,9 @@ export class Soundtrack {
     if(i===4 || i===12) play(null,0,.087,.033)
     if(i%4===2) play(null,0,.039,.017)
   }
-  effect(name,weapon){
+  effect(name,weapon,delay=0){
     if(this.muted || this.ctx?.state !== 'running') return
-    this.trigger(name,weapon,this.ctx.currentTime)
+    this.trigger(name,weapon,this.ctx.currentTime+delay)
   }
   trigger(name,weapon,t){
     const sampleAt = (buffer,at,pitch,volume) => {
@@ -266,11 +266,12 @@ export class Soundtrack {
       source.connect(gain).connect(this.master)
       source.start(at)
     }
-    if(name==='shoot'){
+    if(name==='shoot'||name==='remoteShot'){
       const variants = this.shots.get(weapon) ?? this.shots.get('pistol')
       const buffer = variants[0]
       variants.reverse()
-      sampleAt(buffer,t,.983+Math.random()*.034,.955+Math.random()*.045)
+      const level=name==='remoteShot'?.3:1
+      sampleAt(buffer,t,.983+Math.random()*.034,level*(.955+Math.random()*.045))
       return
     }
     if(name==='hit' || name==='rival'){

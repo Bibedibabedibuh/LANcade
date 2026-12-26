@@ -83,7 +83,8 @@ function arena(plan,land){
   return wet&&!bridges.some(b=>Math.abs(px-b.x)<b.halfWidth&&Math.abs(py-b.y)<b.halfLength)
  }
  return {land,W:cols*32,H:rows*32,relief,canopy,blocked,shrine,bridges,end,roads,
-  paths:lanes.map(p=>p.concat(shared)),directions:['Nordwest','Nordost'],perAlly:.58,guide:plan.guide}
+  paths:lanes.map(p=>p.concat(shared)),directions:['Nordwest','Nordost'],perAlly:twin?.48:.58,
+  siegeRelief:twin?0:.10,guide:plan.guide}
 }
 export const twinMap=land=>arena(gorge,land)
 export const groveMap=land=>arena(grove,land)

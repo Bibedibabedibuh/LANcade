@@ -1,9 +1,22 @@
 import {playStep} from './score.js'
+import {localPlayer,trackFor} from './local-audio.js'
+let local,localTrack
+function syncLocal(){
+  if(!ctx)return
+  if(localTrack==null){
+    local?.cue(null)
+    return
+  }
+  if(!enabled)return
+  local??=localPlayer(ctx,musicBus,effectsBus)
+  local.cue(localTrack)
+}
 const jingles=['047b7c47059c9754','047c47cbcc77cccc']
 let combat=false,lastFlight=0,previousSecond=Infinity,lastLeader
 const musicLevel=.60,effectsLevel=1.20
 let musicBus,effectsBus,lastAlert=0
-let ctx,master,enabled=true,track=11,step=0,next=0,lastShot=0,fx=0,phase='',lastBoss=0
+let ctx,master,enabled=true,track=null,step=0,next=0,lastShot=0,fx=0,phase='',lastBoss=0
+const hangarNotes=new Set()
 const tone=(...args)=>synth(effectsBus,...args)
 const musicTone=(...args)=>synth(musicBus,...args)
 function alarm(){
@@ -31,9 +44,17 @@ export function synth(output,freq,duration,volume,type='square',at=output.contex
   v.gain.exponentialRampToValueAtTime(.0001,at+duration)
   osc.connect(v).connect(output)
   osc.start(at);osc.stop(at+duration+.01)
+  return osc
+}
+function jingleTone(...args){
+  const osc=musicTone(...args)
+  if(track===11){
+    hangarNotes.add(osc)
+    osc.onended=()=>hangarNotes.delete(osc)
+  }
 }
 function music(){
-  if(!enabled||ctx?.state!=='running'||track===12&&step>=16)return
+  if(track==null||!enabled||ctx?.state!=='running'||localTrack!=null&&local&&!local.fallback||track===12&&step>=16)return
   next=Math.max(ctx.currentTime,next)
   while(next<ctx.currentTime+.12){
     if(track<10)next+=playStep(musicTone,track,step,next,combat)
@@ -41,8 +62,8 @@ function music(){
       if(track===12&&step>=16)return
       const pitch=parseInt(jingles[track-11][step%16],16)
       const t=30/(track===11?124:157)
-      musicTone(440*2**((pitch+3)/12),t*1.6,.062,'square',next)
-      if(step%4===0)musicTone(131,t*3,.11,'triangle',next)
+      jingleTone(440*2**((pitch+3)/12),t*1.6,.062,'square',next)
+      if(step%4===0)jingleTone(131,t*3,.11,'triangle',next)
       next+=t
     }
     step++
@@ -73,6 +94,7 @@ export const sound={
       master=ctx.createGain();master.gain.value=.46;master.connect(ctx.destination)
       musicBus=ctx.createGain();musicBus.gain.value=musicLevel;musicBus.connect(master)
       effectsBus=ctx.createGain();effectsBus.gain.value=effectsLevel;effectsBus.connect(master)
+      syncLocal()
       setInterval(music,50)
     }
     if(ctx.state==='suspended')ctx.resume()
@@ -80,12 +102,22 @@ export const sound={
   toggle(on){
     enabled=on
     if(ctx)master.gain.value=on?.46:0
+    if(on)syncLocal()
     if(!on)window.speechSynthesis?.cancel()
   },
-  update({phase:mode,world:w,time,settings,rows=[]}){
-    const id=w?w.stage:mode==='finished'?12:11
+  update({phase:mode,world:w,time,settings,rows=[],localAudio}){
+    // Missing world data during a transition is not a lobby invitation.
+    const id=mode==='lobby'?11:mode==='finished'?12:
+      mode==='running'&&w?.stage>=0&&w.stage<10?w.stage:null
+    if(phase==='lobby'&&mode!=='lobby'){
+      local?.cue(null)
+      for(const osc of hangarNotes)osc.stop(ctx.currentTime)
+      hangarNotes.clear()
+    }
     const remaining=w&&settings&&settings.mode!=='endless'?Math.ceil(settings.minutes*60-time-1e-8):Infinity
     combat=!!w?.boss||remaining<=30
+    localTrack=localAudio?trackFor(mode,w?.stage,w?.boss,remaining<=30):null
+    syncLocal()
     if(remaining!==previousSecond){
       if(remaining===30){
         say('Final thirty seconds!',true)
@@ -117,7 +149,12 @@ export const sound={
     const incoming=w?.alert?.id??0
     if(incoming&&incoming!==lastAlert&&enabled&&ctx?.state==='running')alarm()
     lastAlert=incoming
-    if(!w||!ctx||!enabled)return
+    if(!w)return
+    if(!ctx||!enabled){
+      fx=w.fx.at(-1)?.id??fx
+      lastShot=w.shots.at(-1)?.[0]??lastShot
+      return
+    }
     if(remaining>5&&w.boss!==lastBoss)say(w.boss?'Warning!':'Stage clear')
     lastBoss=w.boss
     const newest=w.shots.at(-1)?.[0]
@@ -125,7 +162,7 @@ export const sound={
       const powered=w.shots.some(s=>s[0]>lastShot&&s.length===6&&s[5]===4)
       lastShot=newest
       const now=ctx.currentTime
-      tone(920,.074,.047,'triangle',now,186)
+      if(!local?.shot(w.weapon,powered))tone(920,.074,.047,'triangle',now,186)
       if(powered){
         const [start,end,type]=[[350,72,'triangle'],[1340,330,'sine'],[175,42,'sawtooth']][w.weapon]
         tone(start,.15,.077,type,now,end)
@@ -134,6 +171,10 @@ export const sound={
     }
     for(const f of w.fx)if(f.id>fx){
       fx=f.id
+      if(local?.event(f)){
+        if(f.type==='up'&&f.size===12&&!window.speechSynthesis?.speaking)say('Power up')
+        continue
+      }
       if(f.type==='installed'){
         if(!w.fx.some(a=>a.type==='maximum'&&a.t===f.t))tone(660,.25,.085,'triangle',ctx.currentTime,1568)
       }else if(f.type==='maximum'){

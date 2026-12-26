@@ -35,8 +35,9 @@ function batch(){
 }
 function simulate({n,seed,levels,mode,goal}){
   const options=({short:{duration:60,speed:2},long:{duration:180,speed:0},ninety:{duration:90}})[mode]
-  const arena=['classic','infinity','serverroom','crossconnect','wormhole','maze'][seed%6]
-  const s=createRound(levels.map((botLevel,id)=>({id,botLevel})),{...options,arena,mode:goal},random(seed))
+  const arena=['classic','infinity','serverroom','maze'][seed%4]
+  const tunnels=!!(seed&4)
+  const s=createRound(levels.map((botLevel,id)=>({id,botLevel})),{...options,arena,tunnels,mode:goal},random(seed))
   const rows=s.players.map(p=>({level:p.botLevel,wait:[],returns:0,quick:0,first:0,spawnDirs:[0,0,0,0],
     items:[0,0,0,0,0,0,0,0,0,0],powers:0}))
   const lost=[],lastSpawn=[]
@@ -68,7 +69,7 @@ function simulate({n,seed,levels,mode,goal}){
       throw Error('Invalid result '+[seed,n,goal,p.slot])
     Object.assign(row,{points,crashes,collected,length,rank,record})
   }
-  return {n,seed,arena,mode,goal,rows,w:s.w,h:s.h}
+  return {n,seed,arena,tunnels,mode,goal,rows,w:s.w,h:s.h}
 }
 if(isMainThread){
   const jobs=batch(),count=Math.min(8,availableParallelism(),jobs.length)

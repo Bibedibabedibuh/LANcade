@@ -29,7 +29,7 @@ function portcullis(){
  document.documentElement.style.setProperty('--gate-grate','url('+canvas.toDataURL()+')')
  return canvas
 }
-export const ready=typeof Image==='undefined'?Promise.resolve():Promise.all(['rock','s_rock','x_rock','symbols','crests','commands','packs/mine','warrior','axe','goods-hd','actors','forts','structures','weapons','effects','forest','iceland','swamp','xswamp','faces',...portraits,...combatPacks].map(async name=>{
+export const ready=typeof Image==='undefined'?Promise.resolve():Promise.all(['rock','s_rock','x_rock','symbols','crests','commands','packs/mine','packs/barracks','merchants','warrior','axe','goods-hd','actors','forts','structures','weapons','effects','forest','iceland','swamp','xswamp','faces',...portraits,...combatPacks].map(async name=>{
  const img=new Image()
  img.src=new URL('./art/'+name+'.png',import.meta.url)
  await img.decode()
@@ -43,13 +43,15 @@ export const ready=typeof Image==='undefined'?Promise.resolve():Promise.all(['ro
   bare.clearRect(128,256*i,128,128)
   bare.drawImage(art.structures,128,(8+i)*128,128,128,128,256*i,128,128)
  }
- // Add a column for the Spellbringer. Its crystal uses the native pixel grid.
+ // Append the Spellbringer, quarry, hall and two additional shops.
  const atlas=document.createElement('canvas'),source=art.structures
- atlas.width=18*128;atlas.height=source.height
+ atlas.width=21*128;atlas.height=source.height
  const c=atlas.getContext('2d')
  c.drawImage(source,0,0)
+ c.drawImage(cleanAtlas(art.merchants),19*128,0)
  // The reserve mine has vertical 96 px frames. Slate faces, timber and a
  // player-coloured tiled roof distinguish the quarry from a personal mine.
+ const hall=cleanAtlas(art['packs/barracks'])
  const pit=cleanAtlas(art['packs/mine']),pc=pit.getContext('2d')
  const rock=pc.getImageData(0,0,96,96),p=rock.data
  for(let j=0;j<p.length;j+=4){
@@ -67,6 +69,7 @@ export const ready=typeof Image==='undefined'?Promise.resolve():Promise.all(['ro
   c.drawImage(source,12*128,y,128,256,2048,y,128,256)
   c.drawImage(pit,0,0,96,96,17*128+8,y+12,112,112)
   c.drawImage(source,7*128,y+128,128,128,17*128,y+128,128,128)
+  for(let f=0;f<2;f++)c.drawImage(hall,0,f*96,96,96,18*128+8,y+12+f*128,112,112)
   mountCrystal(c,2048,y,y/256)
   crownTowers(c,y)
   attachStandards(c,y)

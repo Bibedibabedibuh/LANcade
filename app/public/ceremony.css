@@ -62,6 +62,20 @@ body.lc-ui .lc-show[data-stage="1"],body.lc-ui .lc-show[data-stage="2"] {--shine
 .lc-name small {font-size:12px;display:block}
 .lc-actions {position:sticky;bottom:0;z-index:2;flex-wrap:wrap;padding:12px;scroll-margin-bottom:12px}
 .lc-show #reportNote {flex:1}
+.lc-result-ready:not(:has(>#readyStrip:not([hidden]))) {display:none}
+.lc-actions:has(#readyStrip:not([hidden])) #reportNote {flex:0 1 auto}
+.lc-result-ready {flex:1 1 420px;min-width:0;container:resultReady / inline-size}
+.lc-result-ready #readyStrip {justify-content:center}
+.lc-result-ready #readyStrip #readyStatus {flex:0 1 auto}
+@media (max-width:920px) {
+  .lc-result-ready {flex-basis:100%;order:-2}
+}
+@container resultReady (max-width:410px) {
+  .lc-result-ready #readyStrip {gap:6px;font-size:13px}
+  .lc-result-ready #readyStrip:has(#readyAll:not([hidden])) {display:grid;grid-template-columns:1fr 1.4fr}
+  .lc-result-ready #readyStrip #readyCount {justify-self:end}
+  body.lc-ui .lc-result-ready #readyStrip :is(#readyToggle,#readyAll) {min-width:0;padding:6px;font-size:13px}
+}
 .lc-show button.lc-action {width:auto;min-height:40px;height:auto;margin:0;padding:9px 16px;font-size:16px;line-height:1.15}
 .lc-show .lc-extra:empty,.lc-show .lc-extra:not(:has(>:not([hidden]))){display:none}
 .lc-show #statistics {width:max-content;max-width:min(96vw,1200px);max-height:92dvh;margin:auto;padding:20px}

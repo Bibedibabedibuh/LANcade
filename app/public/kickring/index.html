@@ -75,25 +75,6 @@ dialog::backdrop{background:#040916c9;backdrop-filter:blur(5px)}dialog p{line-he
 .url{background:#0b1425;border-radius:9px;padding:12px;word-break:break-all;color:var(--acid);font-weight:bold;user-select:all;display:block;margin:10px 0}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;background:#040a19aa;backdrop-filter:blur(5px)}
 .overlay>div{text-align:center;width:min(330px,90%)}.overlay h2{font-size:42px;overflow-wrap:anywhere}.overlay p{font-weight:600}.overlay button{min-height:42px;margin-top:12px;width:100%}
-#touch{display:none;position:absolute;inset:0;pointer-events:none;align-items:end;justify-content:space-between;padding:0 14px max(14px,env(safe-area-inset-bottom))}
-#touch *{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-#stickZone{pointer-events:auto;position:absolute;bottom:0;left:0;width:46%;height:78%}
-#stick{--r:clamp(54px,16vmin,71px);position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:max(19px,env(safe-area-inset-left));width:calc(2 * var(--r));height:calc(2 * var(--r));border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#111e38cc 32%,#0a142991 33%,#102139cf 68%,#5f7998d9 69%);border:2px solid #c8dff8ab;box-shadow:0 5px 16px #0006;pointer-events:none}
-#stick:before,#stick:after{content:'';position:absolute;inset:8px;border-block:4px solid #ffffff95;border-radius:50%;clip-path:polygon(44% 0,56% 0,56% 100%,44% 100%)}
-#stick:after{transform:rotate(90deg)}
-#stick i{width:43%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 20%,white,#bad3e9);box-shadow:0 3px 8px #0008,inset 0 -4px 0 #607a98;will-change:transform;z-index:1}
-#stick.running{border-color:var(--acid);box-shadow:0 0 16px #d6ff0077}
-#stick.running i{background:var(--acid);box-shadow:0 3px 8px #0008,inset 0 -4px 0 #819804}
-#pad{--btn:clamp(62px,17vmin,82px);margin-left:auto;display:grid;gap:8px;grid-template-columns:calc(var(--btn) + 10px);align-items:end;justify-items:center}
-#touch button{pointer-events:auto;flex-direction:column;gap:3px;line-height:1;font-size:clamp(11px,3.2vmin,14px);width:var(--btn);height:var(--btn);border-radius:100%;font-weight:800;border:2px solid #b8cce5bd;background:#12213aee;box-shadow:0 4px 0 #060e20cc,0 6px 12px #0006,inset 0 2px 0 #ffffff33;padding:0;transition:transform .05s}
-#touch button svg{width:23px;height:23px;stroke-width:2.1}
-#touch #shoot{color:var(--ink);background:var(--acid);border-color:#f0ff95;height:calc(var(--btn) + 10px);width:calc(var(--btn) + 10px);font-size:clamp(14px,4vmin,17px)}
-#touch #action{background:#9e332af2;border-color:#ff8c72;width:calc(var(--btn) + 6px);height:calc(var(--btn) + 6px)}
-#touch button.pressed{transform:translateY(3px) scale(.93);filter:brightness(1.3)}
-#touch #action.cooling{filter:saturate(.25)}
-#touch.hasBall #shoot{box-shadow:0 0 0 3px #fff,0 0 15px #cbff00a3}
-#touch:not(.hasBall) #action:not(.cooling){box-shadow:0 0 0 2px #fff,0 4px 10px #0008}
-#touch button:disabled{opacity:.6;filter:grayscale(1)}
 #rankToggle{display:none;position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:4;background:#09152cf2;border:1px solid #aebfe68c;min-height:40px;padding:0 13px;font-size:14px}
 .playing #rankToggle{display:flex}
 #rankToggle svg{color:var(--acid)}
@@ -116,7 +97,6 @@ dialog::backdrop{background:#040916c9;backdrop-filter:blur(5px)}dialog p{line-he
 @media(max-width:900px){main{grid-template-columns:1fr;height:auto;gap:12px}.arena{height:min(78vw,65dvh);min-height:340px}header{height:64px}#lan{font-size:0;gap:0;padding:0;width:40px}header nav{gap:5px}
 header button{width:37px;height:37px}.plate,#wide{top:8px}.plate{left:8px}#wide{right:8px}
 .playing .arena{height:calc(100dvh - 72px)}.playing #mini{display:flex;font-size:14px}.playing #mode{display:none}#bottom{gap:9px 15px}}
-@media(pointer:coarse){.playing #touch{display:flex}.playing #bottom{display:none}.playing #pitch{height:calc(100% - 88px)}}
 @media(max-height:520px) and (orientation:landscape){.playing header,.playing aside{display:none}.playing .wrap{width:100%}.playing .arena,.playing #pitch{height:100dvh;min-height:0;border:none;border-radius:0}.playing #mini{display:flex}.playing #mode{display:none}}
 @media(min-width:901px){
 @media(max-height:880px){
@@ -141,7 +121,6 @@ header button{width:37px;height:37px}.plate,#wide{top:8px}.plate{left:8px}#wide{
 }
 }
 .overlay{z-index:2}
-.playing #touch.off{display:none}
 .arena{container-type:inline-size}
 body:not(.playing) #pitch{height:calc(100% - 85px)}
 #fieldOptions{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:.78fr 1.1fr 1.12fr;gap:1.55cqw;height:85px;align-items:center;background:var(--card);border-top:1px solid var(--line);padding:0 1.8%}
@@ -162,59 +141,21 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
  #fieldOptions .label{font-size:10px}
 }
 @media(max-width:900px){body:not(.playing) .arena{height:clamp(465px,calc(78vw + 143px),78dvh)}}
-#touchPause{display:none}
-@media(max-width:900px){#nick{font-size:16px}}@media(pointer:coarse){
- body.playing{overscroll-behavior:none;overflow:hidden}
- .playing .arena{touch-action:none}
- .playing.hostMode #touchPause{display:flex;position:absolute;top:8px;right:62px;background:#080e1bf0;width:42px;height:42px}
- .playing #wide{top:8px;right:9px;width:42px;height:42px}
- .playing #pause{display:none}
- .playing #rankToggle{top:8px}
- .playing #mini{padding:9px;font-size:13px;top:8px;left:8px;min-height:40px}
- .playing #touch{display:flex}
- .playing header,.playing aside{display:none}
- .playing main{display:block;height:100dvh}
- .playing .wrap{width:100%}
- .playing .arena{height:100dvh;min-height:0;border:0;border-radius:0}
- .playing #pitch{height:100%}
- .playing #mode{display:none}
- .playing #mini{display:flex}
-}
-@media(pointer:coarse) and (orientation:portrait){
- .playing #pitch{position:absolute;top:51px;height:calc(100% - 245px);min-height:48%}
- #stickZone{height:44%;width:48%}
- #touch{padding-bottom:max(24px,env(safe-area-inset-bottom))}
- #stick{bottom:max(35px,env(safe-area-inset-bottom))}
-}
+@media(max-width:900px){#nick{font-size:16px}}
 @media(max-width:480px){
  #rankToggle{padding:0 9px;min-height:40px;font-size:13px;left:53%}
  #rankToggle svg{display:none}
  .playing #mini{font-size:12px;padding:6px;max-width:38%}
- #touchPause{right:53px!important}
- #touch{padding-right:9px}
- #stick{left:12px}
 }
 @media(max-width:360px){#rankToggle{padding:0 6px;left:52%}.playing #mini{font-size:11px}}
 @media(orientation:landscape) and (max-height:520px){
  .playing #rankToggle{left:8px;top:56px;transform:none;padding:0 10px}
- #stickZone{height:calc(100% - 102px)}
 }
 @media(min-width:901px) and (min-height:521px){
  .playing #rankToggle{left:16px;top:65px;transform:none}
  .playing #rankPanel{top:110px;left:16px;transform:none;max-height:calc(100% - 125px)}
 }
-@media(pointer:coarse) and (orientation:landscape) and (min-height:521px){
- .playing #rankToggle{left:8px;top:56px;transform:none}
-}
-@media(pointer:coarse) and (orientation:portrait) and (max-height:720px){
- #pad{--btn:60px}
- #touch{padding-bottom:14px}
- #stick{--r:54px;bottom:25px}
- .playing #pitch{height:calc(100% - 219px)}
-}
-@media(pointer:coarse){#bottom{display:none}}
 @media(max-height:520px) and (orientation:landscape){
- #touch{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
  .playing #wide{top:8px;right:8px}
 }
 </style><link rel="stylesheet" href="/ui.css">
@@ -236,13 +177,8 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 <div><div class="label">Hindernisse</div><div class="steps" id="obstacles" role="group" aria-label="Hindernisse"></div></div>
 </div>
 <div class="plate" id="mini"></div>
-<button id="touchPause" title="Pause" aria-label="Pause" hidden></button>
 <button id="rankToggle" aria-expanded="false" aria-controls="rankPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 4h12v5a6 6 0 1 1-12 0zM6 6H2q0 7 6 7m10-7h4q0 7-6 7m-4 2v5m-5 1h10"/></svg>Rangliste</button>
 <div id="rankPanel" hidden><div class="row"><div class="label" id="rankTitle">Live-Rangliste</div><button id="rankClose" aria-label="Rangliste schließen">✕</button></div><div id="rankRows"></div></div>
-<div id="touch"><div id="stickZone"><div id="stick"><i></i></div></div><div id="pad">
-<button id="action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="7" cy="5" r="2"/><path d="M3 16l5-7 4 5 9 2M8 9l5-2m-1 7-6 5h10"/></svg>Grätsche</button>
-<button id="shoot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg>Schuss</button>
-</div></div>
 <div class="overlay" id="overlay" hidden><div><h2 id="winner"></h2><p id="result"></p><button id="resumePlay" class="primary"></button><button id="back">Kickring einrichten</button></div></div>
 </div>
 <aside>
@@ -294,5 +230,5 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 </div>
 <dialog id="modal"><div class="row"><h2 id="title"></h2><button class="square" id="close">✕</button></div><div id="body"></div><button class="primary" id="ok">Alles klar</button></dialog>
 <div id="alert" hidden></div>
-<script src="/room-qr.js"></script>
+
 <script type="module" src="./ui.js"></script></body></html>

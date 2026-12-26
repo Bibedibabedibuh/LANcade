@@ -19,7 +19,7 @@ export function flyingShots(view,team,alpha){
   if(!p)continue
   const head=airborne(view,p.x,p.groundY,p.height)
   if(head.x< -140||head.y< -140||head.x>view.canvas.width+140||head.y>view.canvas.height+140)continue
-  const color=lights[shot.projectile],trail=[]
+  const color=shot.disc?'#ff92d2':lights[shot.projectile],trail=[]
   if(color&&p.u>0&&!view.reduced.matches){
    const lag=Math.min(p.u,.95/shot.steps)
    for(let i=1;i<=9;i++){
@@ -32,7 +32,7 @@ export function flyingShots(view,team,alpha){
    const tail=airborne(view,last.x,last.groundY,last.height)
    p.angle=Math.atan2(head.y-tail.y,head.x-tail.x)
   }
-  shots.push({p,head,trail,color,kind:shot.projectile})
+  shots.push({p,head,trail,color,kind:shot.disc?'disc':shot.projectile})
  }
  return shots
 }
@@ -50,7 +50,15 @@ export function drawShot(c,{p,head,trail,color,kind}){
  }
  c.globalAlpha=1
  c.setTransform(head.k,0,0,head.k,head.x,head.y)
- missile(c,{...p,x:0,y:0},kind)
+ if(kind==='disc'){
+  halo(c,0,0,17,color,.65)
+  c.rotate(p.angle)
+  for(const [x,tint] of [[0,'#fff6df'],[-5,color]]){
+   c.fillStyle=tint
+   c.beginPath();c.arc(x,0,8,-1.34,1.34)
+   c.quadraticCurveTo(x+7,0,x+1.83,-7.8);c.fill()
+  }
+ }else missile(c,{...p,x:0,y:0},kind)
  c.restore()
 }
 export const explosive=f=>['shell','rocket','meteor','fire'].includes(f.projectile)||f.action==='blast'||f.action==='breach'

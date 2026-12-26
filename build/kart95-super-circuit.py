@@ -336,10 +336,7 @@ def create():
         c=base(i)
         native=r[c+4]
         floor,m=ground(i)
-        # Translate grid markings and raised edges to Kart95 materials.
-        m=m.copy()
-        m[m==30]=70 if theme in (3,5) else 66
-        m[m==130]=128
+        # Keep seam jumps (0x1e) and destructible borders (0x82).
         points,finish=route(i)
         drops=[[x/native,y/native,int(field==148)] for field in [148,144] for _,x,y,_ in records(c,field)]
         bg=sky(i)
@@ -353,7 +350,7 @@ def create():
         images[key]=png(floor)
         images['sky-'+key]=png(backdrop)
         template=templates[theme]
-        t={k:v for k,v in template.items() if k.endswith('Art') and k not in ('panelArt','blockArt','fishArt','lavaArt') or k in ('drivers','lakitu','turns','sprites')}
+        t={k:v for k,v in template.items() if k.endswith('Art') and k not in ('panelArt','blockArt','fishArt','obstacleArt','lavaArt') or k in ('drivers','lakitu','turns','sprites')}
         for v in t.values():images[v]=classic['images'][v]
         panel='gba-panels-'+str(theme)
         if panel not in images:images[panel]=panel_atlas(classic,template)
@@ -368,6 +365,10 @@ def create():
             images[t['propArt']]=png(np.asarray(atlas))
         pack["cups"][-1]["tracks"].append(t)
     cup_icons().save(folder.parent/'public/kart95/cups-super-circuit.png')
+    from kart95_gba_surfaces import surfaces
+    surfaces(r,pack)
+    from kart95_gba_effects import floor_effects
+    floor_effects(r,pack,colors,png)
     (folder/'super-circuit.kart95').write_text(json.dumps(pack,separators=(',',':')),encoding='utf-8')
 
 if __name__=='__main__':

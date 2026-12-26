@@ -13,22 +13,25 @@
 <main id="setup" class="lc-setup">
   <section id="coast">
     <div class="postcard"><div class="stamp">Küstenrunde</div><h1>Minigolf <span>Mayhem</span></h1>
-    <p>Alle schlagen gleichzeitig. Wer braucht die wenigsten Schläge über drei Inseln?</p></div>
+    <p id="tourIntro">Alle schlagen gleichzeitig. Wer braucht die wenigsten Schläge über drei Inseln?</p></div>
+    <div class="worlds" aria-label="Themenkurse">
+      <button data-world="12">Dust &amp; Docks</button>
+      <button data-world="13">Road to Empire</button>
+      <button data-world="14">Runes of Dusk</button>
+      <button data-world="15">Mayhem Marathon · 42 Löcher</button>
+    </div>
     <div class="choices">
       <label>Kurs <select id="tour"></select></label>
       <label><input id="contacts" type="checkbox" checked> Ballkontakte <span id="mode"></span></label>
+      <label class="row">Wertung<select id="scoreMode"><option value="strokes">Wenigste Schläge</option><option value="time">Kürzeste Gesamtzeit</option></select></label>
     </div>
-    <div id="stages" hidden></div>
-    <div class="itinerary">
-      <figure><img src="0.webp" alt=""><figcaption>01 · Feierabend</figcaption></figure>
-      <figure><img src="1.webp" alt=""><figcaption>02 · Kippsteg</figcaption></figure>
-      <figure><img src="2.webp" alt=""><figcaption>03 · Letzte Rinne</figcaption></figure>
-    </div>
-    <div class="row"><button id="guide">Regeln &amp; Ton</button><button id="bindings">F2 · Tasten</button><button id="invite">Einladen</button></div>
+    <div id="stages" aria-label="Kursvorschau"></div>
+    <div class="row"><button id="guide">Bahnregeln</button><button id="bindings">F2 · Tasten</button><button id="invite">Einladen</button></div>
   </section>
   <section class="lc-card">
     <div class="row"><h2 class="lc-heading">Am Abschlag</h2><span class="lc-count" id="count"></span></div>
     <div id="roster"></div>
+
     <div id="hostTools">
       <div id="botTools" class="row">
         <select id="level" aria-label="Bot-Stärke"><option>Leicht</option><option selected>Mittel</option><option>Schwer</option></select>
@@ -53,31 +56,31 @@
     <div id="placeHint" class="paper" hidden>Ball ziehen <span>oder <kbd id="keyPlace"></kbd> + Pfeile</span></div>
     <div id="keyboard" class="paper"><kbd id="keyShot"></kbd> Schlag <kbd>Esc</kbd> Abbruch</div>
   </div>
-  <div id="touch" hidden>
-    <div id="stick" aria-label="Richtung und Kraft"><i></i></div>
-    <div id="fine"><button data-adjust="left" aria-label="Links drehen">↶</button><button data-adjust="right" aria-label="Rechts drehen">↷</button>
-    <button data-adjust="down" aria-label="Schwächer">−</button><button data-adjust="up" aria-label="Stärker">+</button></div>
-    <div><button id="hit">Schlag</button><button id="abortShot">Abbruch</button></div>
-  </div>
   <div id="watchBar" class="paper" hidden>
+    <button id="speed" hidden aria-pressed="false">Bots 8×</button>
     <button id="prev" aria-label="Vorige Kugel">‹</button><button id="follow">Übersicht</button><button id="next" aria-label="Nächste Kugel">›</button>
     <button id="replay">Zeitlupe</button><button id="clap">Applaus</button>
   </div>
   <div id="callout" hidden></div>
   <div id="interlude" class="paper" hidden><h2></h2><p></p><div id="midRanks"></div></div>
 </main>
+<dialog id="detail"><form method="dialog" class="row"><h2></h2><button>Schließen</button></form>
+  <canvas width="1000" height="563" aria-hidden="true"></canvas>
+  <p></p><div class="row"><button id="backHole">‹ Zurück</button><strong></strong><button id="nextHole">Weiter ›</button></div>
+</dialog>
 <dialog id="board"><form method="dialog" class="row"><h2>Rangliste</h2><button>Schließen</button></form><div id="scores"></div></dialog>
 <dialog id="help"><form method="dialog" class="row"><h2>Küstenrunde</h2><button>Schließen</button></form>
   <p>Du spielst die Kugel mit dem Doppelring. Sobald sie ruht, darfst du schlagen. Die Punkte zeigen den ersten Teil deines Schlags und höchstens eine Bande.</p>
   <p id="controls"></p>
   <p id="placeInfo"></p>
-  <p>Wähle mit der Maus Richtung und Abstand, klicke zum Schlagen. Mausrad dosiert fein, Rechtsklick oder Esc bricht ab. Am Handy oder Gamepad zielst du mit dem linken Stick und bestätigst separat. Im Hochformat zeigt ⊟ die ganze Bahn.</p>
-  <p>Gestrichelte Stegränder sind offen. Nach einem Bad geht es am Ufer weiter. Der erste Ball schaltet das Tor vier Sekunden lang um. Der volle Pfeil gilt jetzt. Pfeile auf dem Rasen zeigen das Gefälle. Eis verlängert den Rollweg, Sand bremst.</p>
+  <p>Wähle mit der Maus Richtung und Abstand, klicke zum Schlagen. Mausrad dosiert fein, Rechtsklick oder Esc bricht ab. Am Gamepad zielst du mit dem linken Stick und bestätigst separat. Im Hochformat zeigt ⊟ die ganze Bahn.</p>
+  <p id="holeTip"></p>
+  <p>Gestrichelte Stegränder sind offen. Nach einem Bad geht es am Ufer weiter. Beim Kippsteg schaltet der erste Ball das Tor vier Sekunden um. Beim Runenschlüssel aktivierst du deine eigene Weiche auf der goldenen Platte. Der volle Pfeil gilt jetzt. Pfeile auf dem Rasen zeigen das Gefälle. Eis verlängert den Rollweg, Sand bremst.</p>
   <p>Schanzen mit gelben Pfeilen brauchen Tempo. Triff die Kante möglichst gerade. Tunnel führen die Kugel in beide Richtungen. An der Windmühle zeigt ein Haken die freie Durchfahrt. Bei einem Kreuz schlägt der Flügel die Kugel zurück.</p>
   <p>Bei Ballkontakt kann dir ein Stoß helfen oder dein Zielen unterbrechen. Ohne Kontakt rollen Kugeln durcheinander und schalten Tore einzeln. Ein gestrichelter Ring schützt vor weiteren Treffern. Spiele langsam aufs Loch zu, sonst springt die Kugel heraus.</p>
-  <p>Zuerst zählen geschaffte Löcher, dann Schläge, Restweg und Zeit. Nach zehn Versuchen, Aufgabe oder Zeitablauf zählt ein offenes Loch elf Schläge.</p>
+  <p id="scoreRules"></p>
+  <p>Die Uhr läuft vom Startsignal bis zum Einlochen. Spielen nur noch Bots, kann der Host auf achtfaches Tempo schalten. Die Spielzeit der Bots zählt dabei vollständig.</p>
   <label><input id="audioOn" type="checkbox" checked> Ton</label>
-  <label><input id="reduce" type="checkbox"> Effekte reduzieren</label>
   <button id="giveup">Bahn aufgeben</button>
 </dialog>
 <dialog id="confirm"><p>Diese Bahn mit elf Schlägen abschließen?</p><form method="dialog" class="row"><button>Zurück</button><button id="yes">Bahn aufgeben</button></form></dialog>

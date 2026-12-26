@@ -114,7 +114,7 @@ const cache=new WeakMap()
 export function terrainFor(map){
  if(!cache.has(map)){
   const grid=tileMap(map,map.land??0)
-  cache.set(map,{stride:grid.cols+1,codes:groundCodes(grid)})
+  cache.set(map,{stride:grid.cols+1,codes:groundCodes(grid,map.clearings)})
  }
  return cache.get(map)
 }

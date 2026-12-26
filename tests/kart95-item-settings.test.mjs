@@ -8,13 +8,13 @@ import {collect,equip,itemPool,interact,weapons,hit} from '../app/games/kart95/i
 import {allItems,items,tracks,FIRE,BACK,explosion,orbit,drive,GAS,LEFT,DRIFT} from '../app/public/kart95/track.js'
 
 installPacks(process.env.LANCADE_KART95_PACKS||'app/kart95-packs',new Map())
-const bit=k=>1<<(k-1)
+const bit=k=>2**(k-1)
 function start(track,mirror,enabled,n=2){
   return makeRace(Array.from({length:n},(_,id)=>({id,driver:id,online:true,profile:id%4,bot:id?1:null})),
     {mode:tracks[track].arena?'arena':n===8?'cup':'race',track,cc:1,laps:5,enabled,mirror})
 }
 test('Every real panel set honors forced items and disabled draws in both directions',()=>{
-  assert.equal(tracks.length,92)
+  assert.equal(tracks.length,128)
   for(const [track,art] of tracks.entries())for(const mirror of [false,true]){
     const empty=start(track,mirror,0)
     assert.ok(!empty.pickups.some(o=>o.box)&&!empty.objects.length,art.name)
@@ -28,7 +28,8 @@ test('Every real panel set honors forced items and disabled draws in both direct
       r.panelPhase=p.n-1
       Object.assign(p,{x:box.x,y:box.y})
       collect(r,p)
-      assert.equal(p.item,k,label)
+      assert.equal(p.item,k>=32?k-28:k,label)
+      if(k>=32)assert.equal(p.ammo,2,label)
       assert.ok(box.wait,label)
     }
   }
@@ -37,7 +38,7 @@ test('Each excluded item stays out of every rank and lap tier including CPU slot
   for(const track of [0,20,24,44])for(const n of [2,8,12]){
     const r=start(track,false,allItems,n)
     for(let k=1;k<items.length;k++){
-      r.settings.enabled=allItems^bit(k)
+      r.settings.enabled=allItems-bit(k)
       for(const p of r.players)for(const lap of [0,1]){
         p.lap=lap;p.rank=p.n
         const pool=itemPool(r,p)
@@ -544,7 +545,7 @@ test('Mini mushroom cannot cancel the longer lightning effect or its recovery',(
 })
 
 test('A held throw does not relaunch the returning boomerang on any grid',()=>{
-  assert.equal(tracks.length,92)
+  assert.equal(tracks.length,128)
   for(const [track,art] of tracks.entries())for(const mirror of [false,true]){
     const r=start(track,mirror,bit(14),1),p=r.players[0]
     r.tick=-1
@@ -555,6 +556,13 @@ test('A held throw does not relaunch the returning boomerang on any grid',()=>{
       step(r,input)
       if(i===0)assert.equal(p.item,0,art.name)
       assert.ok(r.objects.filter(o=>o.kind===14).length<=1)
+    }
+    if(p.deluxeItems){
+      assert.equal(p.item,0,art.name)
+      assert.equal(r.objects.filter(o=>o.kind===14).length,1)
+      for(let i=90;i<244;i++)step(r,input)
+      assert.ok(!r.objects.some(o=>o.kind===14))
+      continue
     }
     assert.equal(p.item,14,art.name)
     // A Battle Arena 2 grid point overlaps a live panel. The newly

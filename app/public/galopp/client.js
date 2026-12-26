@@ -74,7 +74,7 @@ function rehearse(){
     practice=now+120
     music.sync(practice,state.interval,0,true,state.beats)
     $('listen').setAttribute('aria-pressed','true')
-    text($('listen').firstElementChild,'♫ Im Takt tippen')
+    text($('listen').firstElementChild,'♫ Im Takt drücken')
     practiceTimer=setTimeout(stopPractice,state.beats.at(-1)+650)
     return
   }
@@ -289,7 +289,7 @@ function panel(){
       back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startboxen':'Zur Lobby',
       stats:box=>box.append(statistics(['Platz','Name','Perfekt','Serie','Hürden','Zeit'],rows.map(p=>({
         values:[p.rank||'–',p.name,p.perfects,p.bestCombo,p.cleared,p.values[2]]})))),
-      onStep:({done})=>{if(done)(state.winners.includes(id)?[440,550,660,880,1100]:[660,550,440]).forEach((v,i)=>tone(v,.28,.085,v,i*.11))}
+      onCue:({done})=>{if(done)(state.winners.includes(id)?[440,550,660,880,1100]:[660,550,440]).forEach((v,i)=>tone(v,.28,.085,v,i*.11))}
     })
     return
   }
@@ -317,7 +317,7 @@ function panel(){
         row.append(more)
       }
     }else{
-      more.textContent=!p.online?'Offline':p.id===state.hostId?'Host':'Bereit'
+      more.textContent=!p.online?'Offline':p.id===state.hostId?'Host':'Verbunden'
       party.portrait(name,p.id)
       row.append(more)
     }
@@ -453,7 +453,6 @@ function snapshot(next){
     $('banner').hidden=state.phase!=='lobby'
     $('panel').hidden=state.phase!=='lobby'
     $('hud').hidden=!playing
-    $('stage').querySelector('.roomInvite')?.classList.toggle('gone',state.phase!=='lobby')
     lastSignal=null
     nextBeat=0
     markerMap.clear()

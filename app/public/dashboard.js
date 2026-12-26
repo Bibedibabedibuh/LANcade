@@ -1,5 +1,5 @@
 'use strict'
-window.createDashboardUI=function({send,show,qrImage,toast,connected}){
+window.createDashboardUI=function({send,show,toast,connected}){
   const el=id=>document.getElementById(id)
   const dialog=el('dashboardDialog')
   let info,me,mode,popup,launching=false,cancelOnReconnect=false
@@ -30,7 +30,7 @@ window.createDashboardUI=function({send,show,qrImage,toast,connected}){
       }
     }catch{
       closePendingTab()
-      el('loginHint').textContent='Öffne das LANDashboard unten oder scanne den QR-Code. Bestätige nur, wenn beide Codes übereinstimmen.'
+      el('loginHint').textContent='Öffne das LANDashboard unten. Bestätige nur, wenn beide Codes übereinstimmen.'
     }
   }
   function offline(){
@@ -51,7 +51,7 @@ window.createDashboardUI=function({send,show,qrImage,toast,connected}){
       }
     }catch{}
     closePendingTab()
-    el('loginHint').textContent='Öffne das LANDashboard unten oder scanne den QR-Code. Vergleiche den Code vor der Freigabe. Dein Profil wird automatisch übernommen.'
+    el('loginHint').textContent='Öffne das LANDashboard unten. Vergleiche den Code vor der Freigabe. Dein Profil wird automatisch übernommen.'
   }
   const request=(action,fields={})=>{
     el('dashboardFeedback').textContent='Wird geprüft …'
@@ -145,14 +145,12 @@ window.createDashboardUI=function({send,show,qrImage,toast,connected}){
     el('loginRetry').hidden=mode!=='login'||!!login||launching
     if(login){
       if(el('loginBrowser').href!==login.url){
-        el('loginQr').src=qrImage(login.url)
         el('loginBrowser').href=login.url
         el('loginCode').textContent=login.code.slice(0,4)+' '+login.code.slice(4)
       }
       launchLogin(login.url)
     }else{
       el('loginBrowser').removeAttribute('href')
-      el('loginQr').removeAttribute('src')
       el('loginCode').textContent=''
     }
     el('pairForm').hidden=m.linked||mode!=='code'

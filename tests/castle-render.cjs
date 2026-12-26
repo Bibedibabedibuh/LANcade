@@ -19,6 +19,7 @@ async function run(){
  host.on('pageerror',e=>errors.push(e.message))
  host.setDefaultTimeout(11000)
  await host.goto(url)
+ await host.evaluate(()=>localStorage.setItem('castle.symbols.v1','CC1 1043=200 200=1043'))
  await host.click('#soloMode')
  await host.click('[data-game=castle] .enter')
  const a=host.frameLocator('iframe')
@@ -28,44 +29,48 @@ async function run(){
   return style.backgroundImage+' '+style.backgroundPosition
  }))
  await roster.locator('.nativeFace').first().waitFor()
- const book=a.locator('#symbolHost')
- await a.locator('#editSymbols').click()
- assert.equal(await book.locator('[data-slot]').count(),127)
- await book.locator('#group').selectOption('crests')
- assert.equal(await book.locator('[data-slot] .crests').count(),39)
- await book.locator('#group').selectOption('Auren')
- assert.equal(await book.locator('[data-slot] .crests').count(),5)
- await book.locator('#group').selectOption('')
+ const difficulties=a.locator('[data-key="difficulty"]')
+ assert.deepEqual(await difficulties.locator('option').allTextContents(),['Leicht','Normal','Schwer'])
+ assert.equal(await difficulties.inputValue(),'1')
+ assert.equal(await a.locator('#editSymbols,#symbolEditor,#symbolHost').count(),0)
  assert.match((await pictures('#roster .nativeFace'))[0],/portrait[.]png/)
  assert.match((await pictures('#roster .nativeFace'))[3],/warrior[.]png/)
- await a.locator('#symbolEditor').screenshot({path:'shots/castle-symbol-editor.png'})
- const shield=book.locator('[data-slot="1043"]')
- await shield.click()
- assert.equal(await book.locator('[data-pick]').count(),225)
- await book.locator('#pool').selectOption('crests')
- assert.equal(await book.locator('[data-pick]').count(),40)
- await book.locator('#pool').selectOption('free')
- assert.equal(await book.locator('[data-pick]').count(),98)
- await book.locator('[data-pick="0"]').click()
- await book.locator('#apply').click()
- assert.match(await shield.innerText(),/P000/)
- await book.locator('#transfer').click()
- assert.equal(await book.locator('#code').inputValue(),'CC1 1043=0')
- await book.locator('#code').fill('CC1 1043=200 200=1043')
- await book.locator('#load').click()
- await book.locator('#done').click()
- assert.equal(await a.locator('#identity .ability.goods').count(),1)
- await a.locator('#editSymbols').click()
- await book.locator('[data-slot="200"]').click()
- await book.locator('[data-pick="200"]').click()
- assert.equal(await book.locator('#apply').innerText(),'Tauschen')
- await book.locator('#apply').click()
- await book.locator('#done').click()
  assert.equal(await a.locator('#identity .ability.goods').count(),0)
  await roster.screenshot({path:'shots/castle-portraits.png'})
+ assert.deepEqual(await roster.locator('button').evaluateAll(cards=>{
+  const rows=new Map()
+  for(const card of cards)rows.set(card.offsetTop,(rows.get(card.offsetTop)??0)+1)
+  return [...rows.values()]
+ }),[4,4,2])
+ assert.ok(await roster.locator('button b').evaluateAll(labels=>labels.every(label=>label.scrollWidth<=label.clientWidth)))
+ const chosen=roster.locator('button[aria-pressed=true]')
+ for(let roll=0;roll<2;roll++){
+  const previous=await chosen.getAttribute('data-cmd')
+  await roster.getByRole('button',{name:'Zufall',exact:true}).click()
+  await roster.locator('[data-cmd="'+previous+'"][aria-pressed=false]').waitFor()
+  assert.ok((await a.locator('#identity h3').textContent()).startsWith(await chosen.innerText()))
+ }
+ await roster.locator('[data-cmd="choose 0"]').click()
+ await roster.locator('[data-cmd="choose 0"][aria-pressed=true]').waitFor()
  const ratio=await roster.locator('.nativeFace').first().evaluate(el=>[el.offsetWidth/46,el.offsetHeight/38])
  assert.equal(ratio[0],ratio[1])
  assert.ok(Number.isInteger(ratio[0]))
+ const fogAlpha=await roster.evaluate(async()=>{
+  const {Fog}=await import('./fog.js')
+  const fog=new Fog(),c=document.createElement('canvas').getContext('2d')
+  const set=circles=>fog.update({width:400,height:400,circles})
+  const pixel=(ms,x=50)=>{fog.draw(c,400,400,ms);return fog.canvas.getContext('2d').getImageData(x,50,1,1).data[3]}
+  set([])
+  const initial=pixel(0)
+  set([[200,200,120]])
+  const enter=pixel(60),open=pixel(420),edge=pixel(421,72)
+  set([])
+  return [initial,enter,open,edge,pixel(490),pixel(900)]
+ })
+ assert.equal(fogAlpha[0],255)
+ assert.equal(fogAlpha[2],0)
+ assert.equal(fogAlpha[5],255)
+ for(const i of [1,3,4])assert.ok(fogAlpha[i]>0&&fogAlpha[i]<255)
  const {shot,changes,dots}=await roster.evaluate(async()=>{
   const {art,ready,structure,playerTile}=await import('./art.js')
   const {towerMotion,actorFrame}=await import('./motion.js')
@@ -80,7 +85,7 @@ async function run(){
   c.fillStyle='#426324';c.fillRect(0,0,960,600)
   const changes=[]
   const colors=['#63bdff','#ff5555','#69ef83','#ffcd57']
-  for(let k=0;k<18;k++){
+  for(let k=0;k<21;k++){
    const x=k%8*120+60,y=k>=16?545:Math.floor(k/8)*120+95
    castShadow(c,art.structures,k*128,0,128,x,y-80,100)
    structure(c,art.structures,0,k,x,y,100,false,false,colors[k%4])
@@ -105,7 +110,7 @@ async function run(){
   return {changes,dots,shot:cv.toDataURL().split(',')[1]}
  })
  require('node:fs').writeFileSync('shots/castle-render.png',Buffer.from(shot,'base64'))
- assert.deepEqual(changes,Array(19).fill(true))
+ assert.deepEqual(changes,Array(22).fill(true))
  assert.ok(dots<4,'Raster im Burgfundament · '+dots)
  const sample=await roster.evaluate(async()=>{
   const {mapFor}=await import('./rules.js')
@@ -150,19 +155,30 @@ async function run(){
  await host.fill('#nick',nickname)
  await host.click('#saveName')
  await a.locator('#nickProfile').filter({hasText:nickname}).waitFor()
- await host.click('#gameKeys')
- await host.click('#keyRows [data-action="KeyF"] [data-slot="0"]')
+ await host.frameLocator('#game iframe').locator('.room-player-keys').click()
+ await host.click('#keyRows [data-action="KeyW"] [data-slot="0"]')
  await host.keyboard.press('j')
  await host.click('#keyDone')
  await a.locator('#identity .spells em').filter({hasText:'J'}).waitFor()
- assert.equal(await host.evaluate(()=>PARTY.keys.action('castle','KeyJ')),'KeyF')
- await a.locator('#players').click()
+ assert.equal(await host.evaluate(()=>PARTY.keys.action('castle','KeyJ')),'KeyW')
  await a.locator('#add').click()
  await a.locator('#add').click()
- await a.locator('#rules').click()
+ await a.locator('.room-tab').first().click()
  const layouts=a.locator('[data-key=layout]')
- assert.deepEqual(await layouts.locator('option').allTextContents(),['Felsenpass','Zwillingsklamm','Natternhain'])
- for(const [id,title,land] of [['9','Zwillingsklamm','1'],['10','Natternhain','0'],['8','Felsenpass','0']]){
+ const routes=new Set()
+ const whiteRoute=canvas=>{
+  const {width,height}=canvas
+  const pixels=canvas.getContext('2d').getImageData(0,0,width,height).data
+  let count=0
+  for(let i=0;i<pixels.length;i+=4){
+   if(!pixels[i+3])continue
+   if(pixels[i]!==255||pixels[i+1]!==255||pixels[i+2]!==255)return false
+   count++
+  }
+  return count>width*height*.01&&count<width*height*.2
+ }
+ assert.deepEqual(await layouts.locator('option').allTextContents(),['Felsenpass','Zwillingsklamm','Natternhain','Drachenauge','Frostgeflecht','Schilftor','Freimark'])
+ for(const [id,title,land] of [['9','Zwillingsklamm','1'],['10','Natternhain','0'],['11','Drachenauge','0'],['12','Frostgeflecht','1'],['13','Schilftor','2'],['14','Freimark','0'],['8','Felsenpass','0']]){
   await layouts.selectOption(id)
   await a.locator('#enlarge[aria-label="'+title+' vergrößern"]').waitFor()
   assert.equal(await a.locator('[data-key=land]').inputValue(),land)
@@ -173,8 +189,11 @@ async function run(){
     fields.every(field=>field.getBoundingClientRect().right<=map.left)
   }),title+' rechts neben den sechs Einstellungen')
   await host.screenshot({path:'shots/castle-'+title+'-setup.png'})
+  assert.ok(await a.locator('#preview').evaluate(whiteRoute),title+' weiße Wege')
+  routes.add(await a.locator('#preview').evaluate(canvas=>canvas.toDataURL()))
   await a.locator('#enlarge').click()
   assert.equal(await a.locator('#mapName').textContent(),title)
+  assert.ok(await a.locator('#largeMap').evaluate(whiteRoute),title+' vergrößerte Wege')
   await a.locator('#largeMap').screenshot({path:'shots/castle-'+title+'.png'})
   await a.locator('#closeMap').click()
   if(id==='8')break
@@ -192,15 +211,17 @@ async function run(){
   await a.locator('[data-cmd=finish]').click()
   await a.locator('#result .lc-kicker').filter({hasText:'Castle Carnage · '+title}).waitFor()
   await a.locator('#again').click()
-  await a.locator('#rules').click()
+  await a.locator('.room-tab').first().click()
  }
+ assert.equal(routes.size,7)
  await a.locator('#enlarge').click()
  assert.equal(await a.locator('#mapName').textContent(),'Felsenpass')
  assert.equal(await a.locator('#galleryToggle,#gallery,#spriteChoice').count(),0)
  assert.ok(await a.locator('#largeMap').isVisible())
  await a.locator('#closeMap').click()
  const waves=a.locator('[data-key=waves]')
- await waves.selectOption({label:'Endlos'})
+ assert.equal(await waves.inputValue(),'0')
+ assert.equal(await waves.locator('option:checked').innerText(),'Endlos')
  await a.locator('.room-tab').nth(1).click()
  await a.locator('[data-key=finale]:disabled').waitFor()
  await a.locator('.room-tab').nth(0).click()
@@ -208,6 +229,10 @@ async function run(){
  await a.locator('.room-tab').nth(1).click()
  await a.locator('[data-key=finale]:enabled').waitFor()
  await a.locator('[data-key=finale]').selectOption('1')
+ await a.locator('.room-tab').nth(0).click()
+ await waves.selectOption('0')
+ await a.locator('.room-tab').nth(1).click()
+ await a.locator('[data-key=finale]:disabled').waitFor()
  await readyAll(browser)
  await a.locator('#start').click()
  const ownRank=a.locator('#liveRank .mine')
@@ -225,7 +250,6 @@ async function run(){
  // server's own point validation is covered by the progression tests.
  await a.locator('#world').evaluate(()=>{
   const parse=JSON.parse,stringify=JSON.stringify
-  window.allocations=[]
   window.restoreHud=()=>{JSON.parse=parse;JSON.stringify=stringify}
   JSON.parse=function(...args){
    const state=parse(...args)
@@ -234,19 +258,47 @@ async function run(){
     state.scores[0].players[0][0]='Host'
     const hero=state.team.heroes[0]
     if(window.engineer)hero.k=8
+    if(window.testStores)for(const [id,k,x,y] of [[9801,15,-64,0],[9802,19,64,0],[9803,20,0,-80]]){
+     state.team.buildings.push({id,k,level:1,owner:hero.id,x:hero.x+x,y:hero.y+y,time:0,paid:18})
+    }
     state.team.castle=4
-    state.team.spellCD=4.2
+    state.team.cleared=73
+    state.team.drops=window.rally?[]:[{x:hero.x+80,y:hero.y+72,item:1}]
+    state.team.spellCD=window.rally?0:4.2
+    if(window.rally){state.pause=0;state.wave=window.testWave||12;hero.dead=20}
     state.team.buildings.push({id:9998,k:16,owner:hero.id,x:hero.x-160,y:hero.y,level:1,paid:190,shot:0,time:0,mana:250})
     hero.cd[0]=2.4
     state.team.buildings.push({id:9999,k:13,owner:hero.id,x:hero.x+160,y:hero.y,level:1,paid:170,shot:0,time:0,
-     study:{i:0,time:12,owner:hero.id},queue:[{i:1,time:30,owner:hero.id}]})
-    Object.assign(hero,{gold:500,level:15,points:12,talents:3,skills:[3,2,1,2,2,1],hp:100+state.tick%40,bag:[0,1,2,3,4,5]})
-    if(window.engineer)hero.skills=[3,3,6,2,2,1]
+     study:{i:0,time:12,owner:hero.id},queue:[{i:1,time:150,owner:hero.id}]})
+    Object.assign(hero,{gold:4500,k:window.engineer?8:0,level:15,skills:[4,3,2,4,3],hp:window.rally?0:100+state.tick%40,bag:[0,1,2,3,4,null]})
+    if(window.testWave===36){
+     const troop={x:hero.x+74,y:hero.y+72,k:0,role:'grunt',trait:'',skin:0,hp:500,max:700}
+     const general={...troop,id:9661,x:hero.x+145,boss:true,crown:4,trait:'Eile'}
+     state.team.bosses=[general]
+     state.team.mobs.push(general,{...troop,id:9662,order:4},{...troop,id:9663,x:hero.x-60,role:'raiser',skin:9,rite:{x:hero.x-100,y:hero.y+95,time:1.2}})
+    }
+    if(window.testWave===44){
+     const mother={id:9670,x:hero.x+125,y:hero.y+64,k:4,role:'air',trait:'Eile',skin:4,boss:true,crown:6,hp:2480,max:3000}
+     state.team.bosses=[mother]
+     state.team.mobs.push(mother,...[-1,1].map(n=>({...mother,id:9675+n,x:mother.x+n*50,y:mother.y+50,skin:16,boss:false,crown:undefined,brood:true})))
+    }
+    if(window.testWave>=100){
+     const titan={id:9991,x:hero.x+84,y:hero.y+52,k:0,role:'grunt',trait:'Titan',skin:30,titan:3,boss:true,meals:0,phase:2,hp:51300,max:100000}
+     state.team.bosses=[titan]
+     state.team.mobs.push(titan)
+     state.team.fires=[{x:hero.x-72,y:hero.y+66,r:68,time:4}]
+    }
+    hero.artifact=3
+    state.team.drops.push({x:hero.x-40,y:hero.y,artifact:0,id:9992,ready:0,until:state.tick+400})
+    if(window.testHall===true){
+     const lab=state.team.buildings.at(-1)
+     lab.k=18;lab.study=null;state.team.tech.fill(true);state.team.stone=200;hero.dead=0
+    }
    }
    return state
   }
   JSON.stringify=function(obj,...rest){
-   if(['attr','talent'].includes(obj?.type))window.allocations.push([obj.type,obj.i,obj.bulk])
+   if(obj?.type==='champion'){window.rallyOrder=obj;return stringify({type:'noop'})}
    return stringify(obj,...rest)
   }
  })
@@ -255,49 +307,106 @@ async function run(){
  await host.keyboard.press('Tab')
  assert.equal(await a.locator('#scoreTable .mine span').innerText(),nickname)
  await host.keyboard.press('Tab')
+ await host.screenshot({path:'shots/castle-drop.png'})
  await a.locator('#hud').screenshot({path:'shots/castle-hud.png'})
- assert.equal(await a.locator('#actions .levelBadge').innerText(),'4')
+ assert.equal(await a.locator('#actions .levelBadge').innerText(),'1')
  const sector=a.locator('#actions [data-clock="0"]')
  assert.equal(await sector.innerText(),'')
  assert.equal(await a.locator('#actions .ultimate[data-cmd="cast 2"]').count(),1)
- assert.match(await a.locator('#actions .ultimate').getAttribute('data-tip'),/60 s/)
- assert.equal(await sector.evaluate(el=>getComputedStyle(el).getPropertyValue('--remaining')),String(2.4/5*360)+'deg')
+ assert.match(await a.locator('#actions .ultimate').getAttribute('data-tip'),/42 s/)
+ assert.equal(await sector.evaluate(el=>getComputedStyle(el).getPropertyValue('--remaining')),String(2.4/6*360)+'deg')
  assert.match(await sector.evaluate(el=>getComputedStyle(el).backgroundImage),/conic-gradient/)
  await a.locator('#actions [data-cmd="open hero"]').click()
- for(const [cmd,modifiers] of [['attr 0',[]],['attr 1',['Shift']],['talent 0',[]]]){
-  await a.locator('#panel [data-cmd="'+cmd+'"]').click({delay:320,modifiers})
- }
- assert.deepEqual(await a.locator('#world').evaluate(()=>window.allocations),[['attr',0,false],['attr',1,true],['talent',0,false]])
- assert.equal(await a.locator('.talents .skillKind').filter({hasText:'Passiv'}).count(),2)
- assert.equal(await a.locator('.talents .improved').count(),6)
+ assert.equal(await a.locator('.heroKit small').filter({hasText:'Passiv'}).count(),2)
+ assert.equal(await a.locator('.heroKit>div').count(),5)
+ assert.equal(await a.locator('#panel [data-cmd^="attr "],#panel [data-cmd^="talent "]').count(),8)
+ assert.equal(await a.locator('.heroStats:visible').count(),0)
+ await a.locator('.statsPanel summary').click()
+ await a.locator('.heroStats:visible').waitFor()
+ await a.locator('.statsPanel summary').click()
  await a.locator('#panel').screenshot({path:'shots/castle-skills.png'})
  await a.locator('#world').evaluate(()=>window.engineer=true)
- await a.locator('.talents [data-cmd="talent 2"] .libraryIcon').waitFor()
- const talents=await pictures('.talents .ability')
- assert.equal(new Set(talents).size,6)
+ await a.locator('.heroKit b').filter({hasText:'Feldgeschütz'}).waitFor()
+ await a.locator('#panel').screenshot({path:'shots/castle-pioneer.png'})
+ const talents=await pictures('.heroKit .ability')
+ assert.equal(new Set(talents).size,5)
  for(const i of [1,2]){
   const [img]=await pictures('#actions [data-cmd="cast '+i+'"] .ability')
   assert.match(img,/symbols[.]png/)
-  assert.deepEqual([img],await pictures('.talents [data-cmd="talent '+i+'"] .ability'))
+  assert.deepEqual([img],await pictures('.heroKit>div:nth-child('+(i+1)+') .ability'))
  }
  await host.keyboard.press('Escape')
  await a.locator('#bag [data-cmd="open gear"]').click()
- await a.locator('[data-cmd="equip 0"] .libraryIcon').waitFor()
- const gear=await pictures('[data-cmd^="equip "] .ability')
+ await a.locator('#world').evaluate(()=>window.testStores=true)
+ await a.locator('.artifactSlot [data-cmd="artifact 9992"]').waitFor()
+ const gear=[]
+ await a.locator('#panel [data-cmd="store 15"]').waitFor()
+ await a.locator('#panel').screenshot({path:'shots/castle-shops.png'})
+ for(const [k,name,items,goods] of [[15,'Waffenkammer',[0,2,3,4],[8]],[19,'Apotheke',[],[0,1,2,3,4,5]],[20,'Arkanladen',[1,5,6,7,8],[6,7]]]){
+  await a.locator('#panel [data-cmd="store '+k+'"]').click()
+  await a.locator('#panel h2').filter({hasText:name}).waitFor()
+  for(const [type,ids] of [['equip',items],['buy',goods]]){
+   const entries=a.locator('#panel [data-cmd^="'+type+' "]')
+   assert.deepEqual(await entries.evaluateAll(el=>el.map(e=>Number(e.dataset.cmd.split(' ')[1]))),ids)
+  }
+  gear.push(...await pictures('[data-cmd^="equip "] .ability'))
+  await a.locator('#panel').screenshot({path:'shots/castle-shop-'+k+'.png'})
+  await a.locator('#panel [data-cmd="open gear"]').click()
+ }
  assert.equal(new Set(gear).size,9)
- await a.locator('#world').evaluate(()=>window.engineer=false)
+ await a.locator('#world').evaluate(()=>{window.engineer=false;window.testStores=false})
  await host.keyboard.press('Escape')
  await a.locator('#top [data-cmd="open curse"]').click()
  await a.locator('#panel .spellWait').filter({hasText:'5 s'}).waitFor()
  assert.equal(await a.locator('#panel [data-cmd^="counter "]:disabled [data-clock="spell"]').count(),2)
  await a.locator('#panel').screenshot({path:'shots/castle-spellbringer.png'})
- await host.keyboard.press('Escape')
+ assert.equal(await a.locator('#panel [data-cmd^="champion "]:disabled').count(),3)
+ await a.locator('#world').evaluate(()=>window.rally=true)
+ await a.locator('.waveClock').filter({hasText:'Aufbau · Welle 12'}).waitFor()
+ await a.locator('#world').evaluate(()=>window.testWave=14)
+ await a.locator('#forecast .nextUnit[data-fast]').filter({hasText:'150 %'}).waitFor()
+ for(const [w,name] of [[16,'Expansion'],[36,'Festigung'],[61,'Dominanz'],[101,'Apokalypse']]){
+  await a.locator('#world').evaluate((_,w)=>window.testWave=w,w)
+  await a.locator('.waveClock').filter({hasText:name+' · Welle '+w}).waitFor()
+  if(w===36){
+   await a.locator('#bossCards strong').filter({hasText:'Sturmgeneral'}).waitFor()
+   await a.locator('#forecast .nextUnit').filter({hasText:'Seelenrufer'}).waitFor()
+   await host.keyboard.press('Escape')
+   await a.locator('#panel').waitFor({state:'hidden'})
+   await a.locator('#bossCards').filter({hasText:'+25 % Angriffsschaden'}).waitFor({state:'visible'})
+   assert.match((await pictures('#bossCards .ability'))[0],/crests[.]png/)
+   await host.screenshot({path:'shots/castle-general.png'})
+   await a.locator('#world').evaluate(()=>window.testWave=41)
+   await a.locator('#forecast .nextUnit').filter({hasText:'Luftboss'}).waitFor()
+   assert.match(await a.locator('#forecast .nextUnit').last().getAttribute('data-tip'),/Drachenmutter/)
+   await a.locator('#world').evaluate(()=>window.testWave=44)
+   await a.locator('#bossCards strong').filter({hasText:'Drachenmutter'}).waitFor()
+   assert.match((await pictures('#bossCards .airBoss'))[0],/faces[.]png/)
+   await host.screenshot({path:'shots/castle-airboss.png'})
+   await a.locator('#top [data-cmd="open curse"]').click()
+  }
+ }
+ await a.locator('#titanBar strong').filter({hasText:'Todbringer · Phase 2'}).waitFor()
+ await a.locator('#panel [data-cmd="great 3"]').waitFor()
+ assert.equal(await a.locator('#panel [data-cmd^="great "]').count()>=6,true)
+ await host.screenshot({path:'shots/castle-titan.png'})
+ await a.locator('#panel [data-cmd="counter 1"]:enabled').waitFor()
+ await a.locator('#panel [data-cmd^="curse 0 "]:enabled').first().waitFor()
+ await a.locator('#panel [data-cmd="champion 1"]:enabled').click()
+ await a.locator('#hint').filter({hasText:'Glutweber'}).waitFor()
+ await host.waitForTimeout(300)
+ await host.screenshot({path:'shots/castle-fallen.png'})
+ await a.locator('#world').click({position:{x:420,y:320}})
+ const order=await a.locator('#world').evaluate(()=>{window.rally=false;window.testWave=0;return window.rallyOrder})
+ assert.equal(order.i,1)
+ assert.ok(Number.isFinite(order.x)&&Number.isFinite(order.y))
+ await host.waitForTimeout(350)
  await host.keyboard.press('Space')
  const world=a.locator('#world'),box=await world.boundingBox()
  await world.click({position:{x:box.width/2+125,y:box.height/2-14}})
  await a.locator('#actions [data-cmd=sell] .ability').waitFor()
  await a.locator('#actions [data-cmd="open service"]').click()
- await a.locator('#panel .studyQueue').waitFor()
+ await a.locator('#panel .studyQueue').waitFor().catch(async err=>{console.error(errors.slice(-2),(await a.locator('#panel').innerText()).slice(0,200));throw err})
  assert.match(await a.locator('#panel .studyQueue').innerText(),/Runenkunde/)
  assert.equal(await a.locator('.research button:enabled').count(),2)
  const research=await pictures('.research .ability')
@@ -306,6 +415,10 @@ async function run(){
  assert.deepEqual(await pictures('.studyQueue .ability'),[research[1]])
  assert.match(await a.locator('[data-cmd="research 2"]').innerText(),/Einreihen/)
  await a.locator('#panel').screenshot({path:'shots/castle-forge.png'})
+ await world.evaluate(()=>window.testHall=true)
+ await a.locator('#panel [data-cmd="mastery 0"]:enabled').waitFor()
+ assert.equal(await a.locator('#panel [data-cmd^="mastery "]').count(),6)
+ await a.locator('#panel').screenshot({path:'shots/castle-hall.png'})
  await a.locator('#world').evaluate(()=>window.restoreHud())
  await host.keyboard.press('Escape')
  const watching=a.locator('#view[data-watching]')
@@ -424,13 +537,22 @@ async function run(){
   t.heroes=[-256,75,256].map((dx,slot)=>({...hero,id:slot?'ally'+slot:hero.id,slot,k:slot,
    name:[hero.name,'Magier','Hexenmeister'][slot],x:x+dx,y:y+30,hp:hero.max-50}))
   t.buildings=[9,12].map((k,i)=>({id:900+i,owner:hero.id,k,x:x+(i?340:-340),y,level:1,time:0}))
+  t.numbers=[[hero.id,32,0],[hero.id,24,0],['ally1',0,37],['ally2',106,0],['ally2',0,19]]
   field.update(state)
   const render=ms=>{
    field.draw(t.heroes[0],null,null,field.time+ms)
    return canvas.toDataURL().split(',')[1]
   }
   const sources=[...field.regeneration.values()]
+  const numbers=[]
+  const c=field.ctx,write=c.fillText
+  c.fillText=function(text,...args){
+   if(/^[−+]\d+$/.test(text))numbers.push([text,this.fillStyle])
+   return write.call(this,text,...args)
+  }
   const shot=render(300)
+  c.fillText=write
+  t.numbers=[]
   for(const a of t.heroes)a.y+=400
   field.update(state)
   const {reinforcements}=await import('./reinforcements.js')
@@ -446,9 +568,34 @@ async function run(){
   state.tick=1240
   field.update(state)
   const night=render(300)
+  // Synthetic building event exercises the same projection as real keep hits.
+  const end=field.map.end,structures=[]
+  t.mobs=[];t.castle=3;t.expansion=0
+  t.buildings=[{id:920,k:0,owner:hero.id,x:end.x+175,y:end.y,level:2,time:0}]
+  t.numbers=[[null,125,0],[920,42,0]]
+  state.tick++
+  field.center({x:end.x,y:end.y-60})
+  field.update(state)
+  c.fillText=function(text,x,y,...args){
+   if(text==='−125'||text==='−42')structures.push({text,color:this.fillStyle,x,y})
+   return write.call(this,text,x,y,...args)
+  }
+  const castle=render(250)
+  field.pitch=18
+  render(250)
+  c.fillText=write
+  field.dispose()
   canvas.remove()
-  return {sources,shot,after:field.regeneration.size,day,night}
+  return {sources,shot,numbers,after:field.regeneration.size,day,night,structures,castle}
  })
+ assert.deepEqual(preview.structures.map(n=>n.text),['−125','−42','−125','−42'])
+ for(const [i,n] of preview.structures.entries()){
+  assert.equal(n.color,'#ff6461')
+  assert.ok(n.x>0&&n.x<1040&&n.y>0&&n.y<370)
+  if(i%2)assert.ok(n.x>preview.structures[i-1].x&&n.y>preview.structures[i-1].y)
+ }
+ require('node:fs').writeFileSync('shots/castle-structure-damage.png',Buffer.from(preview.castle,'base64'))
+ assert.deepEqual(preview.numbers,[['−32','#ff6461'],['−24','#ff6461'],['+37','#75ff93'],['−106','#ff6461'],['+19','#75ff93']])
  assert.deepEqual(preview.sources,[{life:true,mana:false},{life:true,mana:false},{life:false,mana:true}])
  assert.equal(preview.after,0)
  assert.notEqual(preview.day,preview.night)

@@ -1,13 +1,37 @@
 import {Presentation,honors} from '../../presentation.mjs'
 import {randomInt} from 'node:crypto'
-import {Battle} from './battle.mjs'
-import {houses} from '../../public/thronewars/world.js'
+import {War} from './war.mjs'
+import {formation,checkSetup,lands,botLevels,goreLevels,buildTicks} from '../../public/thronewars/kingdoms.js'
 
 export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange}){
   const podium=new Presentation()
   const peers=new Map(), seats=[{id:host.id,name:host.name},null,null,null]
-  const options={heroes:true,magic:true,vision:'open',duration:360}
-  const revisions=new WeakMap()
+  const options={grouped:true,land:0,duration:720,gore:0}
+  let teams=2,shared=true,slots=formation(seats.length,teams,shared)
+  let mode='shared'
+  function arrange(){
+    shared=mode==='shared'
+    const layout=formation(slots.length,mode==='ffa'?slots.length:teams,shared)
+    slots.forEach((s,i)=>{s.team=layout[i].team;s.castle=layout[i].castle})
+  }
+  function resize(count){
+    if(count<seats.filter(Boolean).length)return false
+    while(seats.length>count){
+      const i=seats.lastIndexOf(null)
+      seats.splice(i,1);slots.splice(i,1)
+    }
+    while(seats.length<count){
+      seats.push(null)
+      const next=formation(seats.length,teams,shared).at(-1)
+      if(!shared||slots.some(s=>s.castle===next.castle&&s.team!==next.team)){
+        next.castle=Array.from({length:12},(_,i)=>i).find(i=>!slots.some(s=>s.castle===i))
+      }
+      slots.push(next)
+    }
+    teams=Math.min(count,teams)
+    if(mode!=='custom')arrange()
+    return true
+  }
   let round=0,seed=randomInt(1,1000000),battle,speed=1,closed=false
   const side=id=>seats.findIndex(s=>s?.id===id)
   const phase=()=>!battle?'setup':battle.order?'finished':'running'
@@ -21,22 +45,34 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
     return i<0?Math.max(0,side(host.id)):i
   }
   function announce(){
-    const secret=options.vision==='explore'&&!battle?.order
     for(const [id,ws] of peers){
-      const i=viewSide(id)
-      const map=secret?{}:{seed,lengths:battle?.lengths[i],routes:battle?.routes[i],roads:battle?.roads}
-      send(ws,{type:'room',watch:side(id)<0,host:id===host.id,side:i,seats,phase:phase(),speed,options,round,...map})
-      revisions.delete(ws)
+      const sideIndex=viewSide(id)
+      send(ws,{type:'room',watch:side(id)<0,host:id===host.id,side:sideIndex,seats,slots,seed,
+        teams,shared,mode,phase:phase(),speed,options,round})
     }
     onChange()
   }
   function frame(){
     const raw=battle.snapshot(),report=podium.snapshot()
+    // Both simulation steps at double speed belong to a single network frame.
+    // Drain once for all peers, never replay hits on a reconnect or report update.
+    if(battle.cues?.length)raw.cues=battle.cues.splice(0)
+    // Opponents see the structures on the field, never the owner's queue or budget.
+    function construction(ready,fort){
+      const remaining=ready-(fort.fallen??raw.tick)
+      return remaining>0?{building:true,progress:1-remaining/buildTicks}:{building:false}
+    }
+    const publicPlayers=raw.players.map(({id,team,castle,race,plots})=>({id,team,castle,race,
+      buildings:plots.filter(Boolean).map(({kind,level,ready})=>({kind,level,...construction(ready,battle.byId.get(castle))}))}))
     for(const [id,ws] of peers){
       if(!raw.order&&ws.bufferedAmount>131072)continue
-      // Observers follow the host through the same fog-of-war projection.
-      const m=battle.vision[viewSide(id)].project(raw,revisions.get(ws))
-      if(send(ws,{...m,report}))revisions.set(ws,m.revision)
+      const team=slots[viewSide(id)].team
+      const players=raw.players.map(p=>raw.order||p.team===team?p:publicPlayers[p.id])
+      const forts=raw.forts.map(f=>f.shop&&!raw.order&&battle.byId.get(f.id).team!==team?
+        {...f,shop:undefined,market:construction(f.shop.ready,f)}:f)
+      const seat=side(id)
+      const cues=raw.cues?.filter(([type,owner])=>type!=='bounty'||owner===seat)
+      send(ws,{...raw,forts,players,cues,report})
     }
   }
   function handle(id,ws,m){
@@ -45,60 +81,76 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
     if(id===host.id){
       if(m.type==='reset'){
         podium.stop();onAbort?.();battle=null
-        if(options.vision==='explore')seed=randomInt(1,1000000)
         seats.forEach((s,i)=>{if(i&&s&&!peers.has(s.id))seats[i]=null})
         announce();return
       }
       if(!battle){
         if(m.type==='bot'){
-          // A free castle belongs to the AI until another player joins.
-          const free=seats.lastIndexOf(null)
-          if(m.action==='add'&&seats.length<houses.length)seats.push(null)
-          else if(m.action==='remove'&&seats.length>2&&free>=0)seats.splice(free,1)
-          else if(m.action==='fill'&&seats.length<houses.length)seats.push(...Array(houses.length-seats.length).fill(null))
+          if(m.action==='add'&&seats.length<12)resize(seats.length+1)
+          else if(m.action==='remove'&&seats.length>2&&seats.includes(null))resize(seats.length-1)
+          else if(m.action==='fill')resize(12)
           else return
-        }
-        else if(m.type==='size'&&Number.isInteger(m.count)&&m.count>=2&&m.count<=houses.length){
-          const humans=seats.filter(Boolean)
-          if(m.count<humans.length)return send(ws,{type:'error',message:'Mehr Spieler als Burgen im Raum.'})
-          seats.splice(0,seats.length,...humans,...Array(m.count-humans.length).fill(null))
-        }
+        }else if(m.type==='size'&&Number.isInteger(m.count)&&m.count>=2&&m.count<=12){
+          if(!resize(m.count))return send(ws,{type:'error',message:'Mehr Spieler als Plätze im Raum.'})
+        }else if(m.type==='mode'&&['ffa','single','shared'].includes(m.mode)){
+          if(m.mode!=='ffa'){
+            if(!Number.isInteger(m.teams)||m.teams<2||m.teams>slots.length)return
+            teams=m.teams
+          }
+          mode=m.mode
+          arrange()
+        }else if(m.type==='preset'&&Number.isInteger(m.teams)&&m.teams>=2&&m.teams<=slots.length&&typeof m.shared==='boolean'){
+          teams=m.teams;shared=m.shared
+          mode=shared?'shared':'single'
+          const next=formation(seats.length,teams,shared)
+          slots.forEach((s,i)=>Object.assign(s,next[i]))
+        }else if(m.type==='assign'&&m.key==='difficulty'&&Number.isInteger(m.index)&&seats[m.index]===null
+          &&Number.isInteger(m.value)&&botLevels[m.value]){
+          slots[m.index].difficulty=m.value
+        }else if(m.type==='assign'&&Number.isInteger(m.index)&&slots[m.index]&&['race','team','castle'].includes(m.key)
+          &&Number.isInteger(m.value)&&m.value>=0&&m.value<(m.key==='race'?2:12)){
+          if(m.key!=='race'&&slots[m.index][m.key]!==m.value)mode='custom'
+          slots[m.index][m.key]=m.value
+        }else if(m.type==='land'&&Number.isInteger(m.value)&&lands[m.value])options.land=m.value
+        else if(m.type==='gore'&&Number.isInteger(m.value)&&goreLevels[m.value])options.gore=m.value
+        else if(m.type==='grouped'&&typeof m.value==='boolean')options.grouped=m.value
         else if(m.type==='duration'&&[360,720,1200].includes(m.value))options.duration=m.value
-        else if(m.type==='vision'&&['open','known','explore'].includes(m.value)){
-          if(m.value==='explore'&&options.vision!=='explore')seed=randomInt(1,1000000)
-          options.vision=m.value
-        }
-        else if(m.type==='rules'&&['heroes','magic'].includes(m.key)&&typeof m.value==='boolean')options[m.key]=m.value
         else if(m.type==='map')seed=randomInt(1,1000000)
         else if(m.type==='speed'&&[1,2].includes(m.speed))speed=m.speed
         else if(m.type==='start'){
+          const error=checkSetup(slots)
+          if(error)return send(ws,{type:'error',message:error})
           round++
-          battle=new Battle(seed,seats.length,options)
+          battle=new War(seed,slots,options)
+          battle.cues=[]
           onStart?.(seats.filter(Boolean).map(s=>s.id))
           announce();frame();return
         }else return
         announce();return
       }
     }
-    if(!battle||battle.order)return
+    if(!battle&&m.type==='assign'&&m.key==='race'&&m.index===side(id)&&side(id)>=0&&[0,1].includes(m.value)){
+      slots[m.index].race=m.value;announce();return
+    }
+    if(!battle||battle.order||side(id)<0)return
     const message=battle.command(side(id),m)
     if(message)send(ws,{type:'error',message})
   }
 
   const timer=setInterval(()=>{
     if(!battle||battle.order)return
-    const bots=seats.map(s=>!s)
-    for(let i=0;i<speed*2;i++)battle.step(bots)
+    const bots=seats.map(s=>!s||!peers.has(s.id))
+    const computerSeats=seats.map(s=>!s)
+    for(let i=0;i<speed;i++)battle.step(bots,computerSeats)
     if(battle.order){
-      podium.begin(battle.order.length,honors(battle.forts.map(f=>({...f,id:f.side,gold:Math.floor(f.stock[0])})),[
-        ['damage','Belagerungsmeister','Höchster Burgschaden'],['gold','Schatzmeister','Meistes Gold'],
-        ['delivered','Fuhrmeister','Meiste Rohstoffe geliefert'],['loot','Wegelagerer','Meiste Beute heimgebracht']
+      podium.begin(battle.order.length,honors(battle.players,[
+        ['damage','Belagerungsmeister','Höchster Burgschaden'],['kills','Feldherr','Meiste besiegte Truppen']
       ]),frame)
       const places=[]
       battle.order.forEach((side,i)=>{
         if(seats[side])(places[battle.places[i]-1]??=[]).push(seats[side].id)
       })
-      onResult?.({places,dnfIds:seats.filter(s=>s&&!peers.has(s.id)).map(s=>s.id),participants:seats.filter(Boolean).map(s=>s.id)})
+      onResult?.({places:places.filter(Boolean),dnfIds:seats.filter(s=>s&&!peers.has(s.id)).map(s=>s.id),participants:seats.filter(Boolean).map(s=>s.id)})
       announce()
     }
     frame()
@@ -130,7 +182,11 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
       ws.on('message',raw=>{
         let m
         try{m=JSON.parse(raw)}catch{return}
-        if(u.id===host.id&&m?.type==='start'&&beforeStart)return beforeStart(ws,()=>handle(u.id,ws,m))
+        if(u.id===host.id&&m?.type==='start'&&beforeStart){
+          const message=checkSetup(slots)
+          if(message)return send(ws,{type:'error',message})
+          return beforeStart(ws,()=>handle(u.id,ws,m))
+        }
         handle(u.id,ws,m)
       })
       ws.on('close',()=>{

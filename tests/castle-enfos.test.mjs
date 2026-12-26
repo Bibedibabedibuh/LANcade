@@ -106,20 +106,20 @@ test('Beide Portale erreichen in der Belagerung das richtige Burgtor',()=>{
 
 test('Schlossausbau aus der Ferne läuft auch nach dem Tod weiter',()=>{
  const b=game(),t=b.teams[0],[h,ally]=t.heroes,end=b.map.end
- b.wave=2
+ b.wave=7
  for(const a of [h,ally])Object.assign(a,{x:end.x+350,y:end.y,hold:true})
  const start=()=>b.command('a',{type:'expand',i:2})
- t.castle=1;t.stone=12
+ t.castle=1;t.stone=71
  h.dead=2
  assert.match(start(),/gefallen/)
  h.dead=0
  assert.equal(start(),undefined)
  assert.equal(h.hold,true)
  b.step()
- assert.equal(t.expansion,59.9)
+ assert.equal(t.expansion,149.9)
  for(const a of [h,ally])Object.assign(a,{hp:0,dead:10})
  b.step()
- assert.equal(t.expansion,59.8)
+ assert.equal(t.expansion,149.8)
 })
 
 test('Burghof bietet auf jeder Karte Platz für alle fünf Gemeinschaftsgebäude und lässt außerhalb nur Türme zu',()=>{
@@ -131,11 +131,11 @@ test('Burghof bietet auf jeder Karte Platz für alle fünf Gemeinschaftsgebäude
   for(let y=CELL/2;y<map.H;y+=CELL)for(let x=CELL/2;x<map.W;x+=CELL){
    if(inCourtyard(map,{x,y})&&!blocked(map,t,{x,y},13))free++
   }
-  assert.ok(free>=5,JSON.stringify({layout,land,free}))
+  assert.ok(free>=8,JSON.stringify({layout,land,free}))
  }
- for(const i of [13,14,15,16,17]){
+ for(const i of [13,14,15,16,17,18,19,20]){
   const b=game(),team=b.teams[0],h=team.heroes[0]
-  team.castle=4;team.stone=40;team.competitive=true
+  team.castle=4;team.stone=300;team.competitive=true
   const build=(id,x)=>b.command(id,{type:'build',i,x,y:2784})
   const gold=h.gold
   assert.match(build('a',416),/Burghof/)

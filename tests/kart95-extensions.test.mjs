@@ -29,7 +29,8 @@ for(const track of [0,24])test('SNES item activation while driving with all item
     const ammo=p.ammo
     run(GAS|FIRE)
     run(GAS)
-    assert.ok(p.item!==k||p.ammo<ammo||k===11&&p.expiry>r.tick,items[k])
+    if(k===29)assert.deepEqual([p.item,p.tail,p.tailCooldown],[29,178,58])
+    else assert.ok(p.item!==k||p.ammo<ammo||k===11&&p.expiry>r.tick,items[k])
     for(let i=0;i<60;i++){
       run(GAS|RIGHT)
       assert.ok([p.x,p.y,p.v,p.heading,p.dir].every(Number.isFinite),items[k])
@@ -49,8 +50,8 @@ for(const track of [0,24])test('SNES guest profiles, drift tiers, prediction and
     p.v=22
     for(let tick=0;tick<185;tick++){
       drive(p,keys,flat,cc)
-      if([70,127,184].includes(tick)){
-        const tier=tick===70?1:tick===127?2:3
+      if([70,108,150].includes(tick)){
+        const tier=tick===70?1:tick===108?2:3
         assert.equal(p.spark,tier)
         const sample={...p}
         drive(sample,GAS,flat,cc)

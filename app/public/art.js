@@ -28,8 +28,11 @@ function tintPlayer(el,color){
     el.classList.add('lc-tint')
     el.style.setProperty('--lc-player-color',color)
     el.style.setProperty('--lc-player-ink',playerInk(color))
+    // Use a contrasting backing on dark names instead of changing their hue.
+    const [r,g,b]=color.slice(1).match(/../g).map(pair=>parseInt(pair,16))
+    el.classList.toggle('lc-dark-color',.2126*r+.7152*g+.0722*b<126)
   }else if(el.classList.contains('lc-tint')){
-    el.classList.remove('lc-tint')
+    el.classList.remove('lc-tint','lc-dark-color')
     el.style.removeProperty('--lc-player-color')
     el.style.removeProperty('--lc-player-ink')
   }
@@ -151,11 +154,12 @@ function covers(){
   const golf=new Image()
   golf.onload=()=>$('#golfArt').getContext('2d').drawImage(golf,0,0)
   golf.src='/golfArt.webp'
-  import('./thronewars/art.js').then(({poster})=>poster($('#throneArt')))
+  const duel=new Image()
+  duel.onload=()=>$('#throneArt').getContext('2d').drawImage(duel,0,0,960,494)
+  duel.src='/thronewars/duel.png'
   for(const id of ['kickArt','fightArt','jetoniArt','galoppArt','aimgottArt','galaxyArt','panicArt','brickArt','castleArt','toyboxtntArt','triggerArt','motocrossArt','jetpackjumbleArt','pogoArt','cableclashArt','jumpprixArt','tauziehenArt']){
     const node=$('#'+id),image=new Image()
     image.onload=()=>node.getContext('2d').drawImage(image,0,0)
     image.src='/'+id+'.webp'
   }
 }
-

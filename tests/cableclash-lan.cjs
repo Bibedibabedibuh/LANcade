@@ -72,7 +72,7 @@ async function run(){
   await until(()=>all.every(c=>c.state.options.wrap&&c.state.options.tunnels&&c.state.options.obstacles))
   h.send({type:'start',serial:0})
   await until(()=>all.every(c=>c.state.phase==='running'))
-  assert.ok(h.state.portals.length===2&&h.state.blocks.length>0)
+  assert.ok(h.state.portals.length===6&&h.state.blocks.length>0)
   for(const c of all){
     assert.deepEqual(c.state.portals,h.state.portals)
     assert.deepEqual(c.state.blocks,h.state.blocks)

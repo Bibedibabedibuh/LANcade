@@ -37,7 +37,7 @@ async function run(){
     await card(p,id).locator('.enter').click()
     await p.frameLocator('#game iframe').locator('#readyToggle:visible').waitFor()
     const frame=p.frameLocator('#game iframe')
-    await frame.locator('.room-tab').nth(2).click()
+    await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
     return frame
   }
   async function close(id){
@@ -69,7 +69,7 @@ async function run(){
     await second.frameLocator('#game iframe').locator('#readyAll:visible').waitFor()
     if(id==='jetoni'){
       await s.locator('#room-page-2 #botControls').waitFor({state:'attached'})
-      await s.locator('.room-tab').nth(2).click()
+      await s.locator('#room-page-2').scrollIntoViewIfNeeded()
     }
     await s.locator('.lc-bots:visible').waitFor()
     await s.locator('.lc-bots [data-bot-action=add]').click()

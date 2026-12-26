@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {partyClients} from './party-clients.mjs'
+
+test('Disconnect preserves a live seat, voluntary exit permits watching only, last player closes',async t=>{
+  const {join,until}=await partyClients(t)
+  const host=await join('Host',0),guest=await join('Mika',1)
+  const game='galaxy',admin=host.party,room=()=>admin.state.active[game]
+  admin.send({type:'open',game})
+  await until(room)
+  const first=host.connect(game),other=guest.connect(game)
+  await until(()=>room()?.ready?.players.length===2)
+  admin.send({type:'readyAll',game,key:room().ready.key})
+  await until(()=>room()?.ready?.all)
+  first.send({type:'start'})
+  await until(()=>room()?.phase==='running')
+  first.ws.terminate()
+  await until(()=>!admin.state.users.find(p=>p.id===admin.me.id)?.game)
+  assert.deepEqual(room().quitIds,[])
+  const again=host.connect(game)
+  await until(()=>admin.state.users.some(p=>p.id===admin.me.id&&p.game===game&&!p.watching))
+  assert.equal(again.ws.readyState,1)
+  assert.equal(room().leaderId,admin.me.id)
+  admin.send({type:'leave',game})
+  await until(()=>room()?.leaderId===guest.party.me.id)
+  assert.equal(room().phase,'running')
+  assert.deepEqual(room().quitIds,[admin.me.id])
+  assert.equal(other.ws.readyState,1)
+  const viewer=host.connect(game)
+  await until(()=>admin.state.users.find(p=>p.id===admin.me.id)?.watching)
+  assert.equal(viewer.ws.readyState,1)
+  admin.send({type:'leave',game})
+  await until(()=>!room().viewerKeys.length)
+  guest.party.send({type:'leave',game})
+  await until(()=>!room())
+})

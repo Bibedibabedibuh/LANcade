@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {buildScene,screenPoint,wallTop} from '../app/public/kart95/scene3d.js'
+import {buildScene,screenPoint,wallTop,gridSignal} from '../app/public/kart95/scene3d.js'
 import {raceTimeline} from '../app/public/kart95/prediction.js'
 import {tyreSlip} from '../app/public/kart95/track-core.js'
 import {installPacks} from '../app/games/kart95/packs.mjs'
@@ -10,6 +10,14 @@ import {equip,interact} from '../app/games/kart95/items.mjs'
 installPacks('app/kart95-packs',new Map())
 function race(n=2,mode='race',preset='custom',track=0){const r=makeRace(Array.from({length:n},(_,id)=>({id,driver:id,profile:0,online:true,bot:id>1?1:null})),{track,mode,cc:1,laps:3,preset,enabled:classicItems});r.tick=-1;return r}
 function tick(r,k=0,b=0){step(r,new Map([[0,{keys:k}],[1,{keys:b}]]))}
+
+test('The starter and lights approach on the same depth plane as the driver',()=>{
+  const cam={cos:1,sin:0,fx:500,f:600,w:480,height:8,vanish:60,x:0,y:0}
+  const signal=x=>gridSignal(cam,{x,y:0},20,300,8,2)
+  assert.deepEqual(signal(20),{x:67.5,y:16,unit:2})
+  assert.deepEqual(signal(80),{x:196.875,y:49,unit:.5})
+  assert.equal(signal(-5),undefined)
+})
 
 test('Projection uses world elevation and clips behind the eye',()=>{
   const cam={cos:1,sin:0,fx:500,f:600,w:480,height:8,vanish:60,x:0,y:0}
@@ -153,6 +161,29 @@ test('Real contact bounds, shell feedback, horn and Blooper launch reach the nex
     assert.equal(p.strikeSound,'shellhit')
     assert.equal(p.strike,q.itemHit)
     assert.equal(q.hitSound,'shellhit')
+  }
+})
+test('Finishers coast through the orbit without moving the timed crossing or accepting input',()=>{
+  const r=race(3),timeline=raceTimeline()
+  r.tick=500
+  for(const p of r.players)Object.assign(p,r.road.at(0),{s:0,v:24,finishTick:501,finish:8300+p.n*17})
+  tick(r)
+  const frame=()=>timeline.accept({phase:'running',round:1,tick:r.tick,settings:r.settings,players:structuredClone(r.players)},r.tick*1000/60)
+  frame()
+  const crossing=structuredClone(r.players)
+  for(let i=0;i<90;i++)tick(r,GAS|FIRE)
+  frame()
+  const {players}=timeline.sample(r.tick*1000/60,r.road,null,0)
+  for(const [i,p] of players.entries()){
+    const origin=crossing[i]
+    assert.equal(p.rollAge,90)
+    assert.equal(p.finish,origin.finish)
+    assert.equal(p.rank,origin.rank)
+    assert.equal(r.players[i].x,origin.x)
+    assert.equal(r.players[i].y,origin.y)
+    assert.ok(Math.hypot(p.x-origin.x,p.y-origin.y)>25)
+    assert.equal(p.camera,undefined)
+    assert.ok(p.v>0&&p.v<origin.v)
   }
 })
 test('The winner keeps a 64-step orbit and the alternating V pose before the results',async()=>{

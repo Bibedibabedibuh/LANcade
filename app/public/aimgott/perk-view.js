@@ -1,17 +1,41 @@
-import { ATTACKS,ITEMS,MODES,description,effect } from './perks.js'
+import { ITEMS,MODES,description,effect,itemDetails,pools } from './perks.js'
 import { customRules } from './custom.js'
 
 const el=id=>document.getElementById(id)
+function guide(mode,custom){
+  const body=el('guideItems').tBodies[0]
+  const active=new Set(mode==='classic'?[]:Object.values(pools(mode,custom)).flat())
+  body.replaceChildren()
+  for(const [kind,item] of Object.entries(ITEMS)){
+    const row=body.insertRow(),icon=row.insertCell(),title=row.insertCell(),hint=row.insertCell()
+    const {type,duration,info}=itemDetails(kind,mode,custom)
+    row.dataset.kind=kind
+    row.dataset.active=String(active.has(kind))
+    icon.textContent=item.symbol
+    icon.style.color=item.color
+    const category=document.createElement('b'),time=document.createElement('small')
+    category.textContent=type
+    category.dataset.type=type
+    time.textContent=duration
+    title.append(item.name,category,time)
+    hint.textContent=info
+    if(!active.has(kind)){
+      const off=document.createElement('small')
+      off.textContent='Inaktiv'
+      hint.append(off)
+    }
+  }
+}
 export function modeControls(send){
   const rules=customRules(send)
-  const buttons=Object.entries(MODES).map(([mode,info])=>{
+  const buttons=Object.entries(MODES).filter(([mode])=>mode!=='custom').map(([mode,info])=>{
     const button=document.createElement('button')
     button.textContent=info.name
     button.title=info.info
     button.dataset.mode=mode
     button.disabled=true
     button.onclick=()=>send({type:'mode',mode})
-    el('modeChoices').append(button)
+    el('openRules').before(button)
     return button
   })
   let last
@@ -21,21 +45,22 @@ export function modeControls(send){
       const index=buttons.findIndex(b=>b.dataset.mode===mode)
       buttons[(index+1)%buttons.length].click()
     },
-    show(mode,host,custom){
-      rules.show(custom,host)
+    show(mode,host,custom,savedRules){
+      rules.show(custom,host,savedRules)
       for(const b of buttons){
         b.disabled=!host
         b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
       }
-      if(mode===last&&!custom)return
-      last=mode
+      const key=mode+JSON.stringify(custom)
+      if(key===last)return
+      last=key
+      guide(mode,custom)
       const classic=mode==='classic'
       el('modeInfo').textContent=MODES[mode].info
       el('ruleTitle').textContent=classic?'Erster Treffer, ein Kill':'Zusatzscheiben treffen'
       el('ruleText').textContent=classic?'Triff die rote Scheibe vor den anderen. Am Ende zählen alle Kills.':
         'Triff die rote Scheibe mit dem weißen Punkt. Triff farbige Scheiben für Extras, meide den Totenkopf. Nach jeder Runde kommt ein neuer Scheibentyp dazu.'
       el('ruleLimit').textContent=classic?'3 Kills':'5 Punkte'
-      const guide=el('guideItems')
       if(custom){
         const count=custom.enabled.length
         const points=custom.goal+(custom.goal===1?' Punkt':' Punkte')
@@ -43,18 +68,6 @@ export function modeControls(send){
         el('ruleLimit').textContent=points
         el('ruleTitle').textContent=count?'Eigene Regeln':'Nur rote Scheiben'
         el('ruleText').textContent='Triff die rote Scheibe mit dem weißen Punkt. '+(count?'Es gelten nur die ausgewählten Extras. ':'')+'Am Ende zählen alle Punkte.'
-        guide.hidden=true
-        return
-      }
-      guide.hidden=classic
-      guide.replaceChildren(guide.querySelector('summary'))
-      for(const [kind,item] of Object.entries(ITEMS)){
-        if(mode==='arcade'&&ATTACKS.includes(kind))continue
-        const row=document.createElement('p'),title=document.createElement('b')
-        title.style.color=item.color
-        title.textContent=item.symbol+' '+item.name+(item.ms?' · '+item.ms/1000+' s':'')
-        row.append(title,description(kind,mode))
-        guide.append(row)
       }
     }
   }
@@ -77,10 +90,9 @@ const messages={
   wall:'Du siehst die Kontur 0,5 s früher.',
   smoke:'Rauch versperrt dir die Sicht.',
   flash:'Der Lichtschleier klingt langsam ab.',
-  sway:'Dein Fadenkreuz schwankt.'
+  sway:'Deine Sicht schwankt. Das Fadenkreuz bleibt ruhig.'
 }
 const categories={buff:'Power-up',debuff:'Sabotage',attack:'Für Gegner'}
-const seconds=new Intl.NumberFormat(globalThis.document?.documentElement.lang||'de',{minimumFractionDigits:1,maximumFractionDigits:1})
 
 export function playerName(player){
   const name=document.createElement('bdi')
@@ -121,7 +133,7 @@ export function effectTimers(player,{players,now},point){
       node.hidden=false
     }
     const left=status.until-now
-    const value=seconds.format(Math.ceil(left/100)/10)+' s'
+    const value='bis Rundenende'
     if(node.lastElementChild.textContent!==value)node.lastElementChild.textContent=value
     node.style.setProperty('--left',Math.ceil(left*100/(status.until-status.start))+'%')
   }
@@ -169,7 +181,7 @@ function puff(color){
   c.fillRect(0,0,256,256)
   return image
 }
-let clouds
+let clouds,smokeLayer
 export function vision(c,w,h,player,now){
   const status=player?.debuff
   if(!status||status.until<=now)return
@@ -180,13 +192,23 @@ export function vision(c,w,h,player,now){
   }
   if(effect(player,'smoke',now)){
     clouds??=[puff('#9ca8b7dd'),puff('#606d7ce6')]
+    // Apply the 15% reduction once to the whole plume, including overlaps.
+    smokeLayer??=document.createElement('canvas').getContext('2d')
+    const scale=Math.min(1,768/Math.max(w,h))
+    const sw=Math.ceil(w*scale),sh=Math.ceil(h*scale)
+    if(smokeLayer.canvas.width!==sw)smokeLayer.canvas.width=sw
+    if(smokeLayer.canvas.height!==sh)smokeLayer.canvas.height=sh
+    smokeLayer.setTransform(sw/w,0,0,sh/h,0,0)
+    smokeLayer.clearRect(0,0,w,h)
     const radius=Math.max(w,h)*.43
-    c.save()
-    c.globalAlpha=Math.min(.78,age/330,remaining/850)
+    smokeLayer.globalAlpha=Math.min(.78,age/330,remaining/850)
     for(let i=0;i<14;i++){
       const x=w*(.5+.49*Math.sin(i*2.39+age*.00044)),y=h*(.55+.41*Math.cos(i*4.11+age*.00068))
-      c.drawImage(clouds[i%2],x-radius,y-radius,2*radius,2*radius)
+      smokeLayer.drawImage(clouds[i%2],x-radius,y-radius,2*radius,2*radius)
     }
+    c.save()
+    c.globalAlpha=.85
+    c.drawImage(smokeLayer.canvas,0,0,w,h)
     c.restore()
   }
 }

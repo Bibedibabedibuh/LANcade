@@ -29,10 +29,35 @@ function stone(o,tick,flip){
     o.y-=flip*speed*delta('Y')
   }
   o.lift=Math.min(limit(t-rise,64)*.2,limit(fall+8-t,8)*1.6)
-  o.crushing=t>=fall&&t<fall+12
+  o.crushing=t>=fall&&t<=fall+8
+  o.landed=t===fall+8
   o.shake=t>=rise-36&&t<rise||t>=fall-36&&t<fall
   o.solid=o.lift<2.1
   o.shadow=true
+}
+
+// AMKE class 80/8E/9C and common props use a half sine, while the
+// castle blocks, lava bubbles and flying enemies have ballistic motion.
+function struck(o,e,t){
+  if(t<0)return
+  Object.assign(o,{x:e.x+t*e.dx,y:e.y+t*e.dy,frame:e.frame,flip:e.flip,solid:false})
+  const rider=o.type===3,stone=o.type===129,lava=o.type===130
+  const hopper=o.type===142&&o.variant===0x8001
+  if(rider||stone||lava||hopper||[135,138,160,163].includes(o.type)){
+    const speed=rider?1.125:stone?2.25:3,gravity=rider?.125:.25
+    o.lift=e.lift+.4*t*(speed-gravity*(t-1)/2)
+    if(o.lift<0||(stone||hopper)&&t&&o.lift===0)return
+    if(hopper)o.frame=o.baseFrame
+    if(rider)o.rotation=t*Math.PI/8
+    else if(lava)o.frame=o.baseFrame+Number(t>12)
+    else o.flipY=!stone
+    o.shadow=stone
+  }else{
+    if(t>32)return
+    o.lift=4.8*Math.sin(Math.PI*t/32)
+    o.flipY=true
+  }
+  return o
 }
 
 function sample(base,tick,flip,event,players){
@@ -40,6 +65,7 @@ function sample(base,tick,flip,event,players){
   const v=o.variant,age=event?tick-event.tick:Infinity
   let t,cell=0
   if(event?.kind==='knock'){
+    if(event.frame!=null)return struck({...o,baseFrame:base.frame},event,age)
     if(age>=24)return
     o.solid=false
     o.lift=.05*age*(24-age)
@@ -124,6 +150,8 @@ function sample(base,tick,flip,event,players){
     case 146:
       if(event?.kind==='break'&&age>=40)return
       if(event){cell=age<34?(age>>2)&1:1;o.solid=age>=34&&event.kind!=='break'}
+      if(event?.kind==='break')o.hidden=!(age&4)
+      if(event?.kind==='crack'&&age<34)o.hidden=!(age&2)
       break
     case 151:{
       t=tick%(138+16*(v>>1))

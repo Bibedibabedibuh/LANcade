@@ -18,14 +18,14 @@
     </div>
     <fieldset id="maps"><legend class="lc-heading">Arena</legend></fieldset>
     <div class="instructions">
-      <p><b>01</b><span><strong>Lenken</strong><br><span id="controls"></span> · Wischen oder Steuerkreuz. Keine Kehrtwende.</span></p>
+      <p><b>01</b><span><strong>Lenken</strong><br><span id="controls"></span> · Keine Kehrtwende.</span></p>
       <p><b>02</b><span><strong>Glieder sammeln</strong>
         <span class="loot"><span><canvas width="44" height="44"></canvas>Chip +1</span><span><canvas width="44" height="44"></canvas>Kabelrolle +2</span><span><canvas width="44" height="44"></canvas>Goldstecker +3</span></span>
       </span></p>
       <p><b>03</b><span><strong>Wiedereinstieg</strong><br><span id="returnInfo"></span> Nach dem Wiedereinstieg bist du 1,5 s geschützt. Deine Sammelsumme bleibt erhalten.</span></p>
       <p id="arenaHelp" hidden><b>04</b><span><strong>Spielfeld</strong>
-        <span id="wrapHelp">An blauen Rändern fährst du auf der Gegenseite weiter.</span>
-        <span id="tunnelsHelp">Gleichfarbige Öffnungen sind verbunden. Bei Gegenverkehr crashen beide.</span>
+        <span id="wrapHelp">Nur Doppelpfeile öffnen den Rand. Du kommst genau gegenüber wieder heraus.</span>
+        <span id="tunnelsHelp">Drei Wormhole-Paare verbinden gleichfarbige Öffnungen. Bei Gegenverkehr crashen beide.</span>
         <span id="obstaclesHelp">Weiche den orange gestreiften Blöcken aus.</span>
       </span></p>
       <details id="powerHelp"><summary>Power-ups</summary><div></div></details>
@@ -37,7 +37,7 @@
     <div id="settings">
       <label>Dauer<select id="duration"><option value="60">60 s</option><option value="90">90 s</option><option value="120" selected>120 s</option><option value="180">180 s</option></select></label>
       <label>Tempo<select id="speed"><option value="0">Gemütlich</option><option value="1" selected>Normal</option><option value="2">Schnell</option></select></label>
-      <label>Spielmodus<select id="mode">
+      <label>Siegbedingung<select id="mode">
         <option value="length">Endlänge</option>
         <option value="collected">Gesammelt</option>
         <option value="combined">Kombination</option>
@@ -47,7 +47,7 @@
     <fieldset id="arena">
       <legend>Spielfeld</legend>
       <label><input id="wrap" type="checkbox"><span>Offene Ränder</span></label>
-      <label><input id="tunnels" type="checkbox"><span>Tunnel</span></label>
+      <label><input id="tunnels" type="checkbox"><span>Wormholes</span></label>
       <label><input id="obstacles" type="checkbox"><span>Hindernisse</span></label>
     </fieldset>
     <fieldset id="extras">
@@ -88,14 +88,8 @@
     </header>
     <ol id="scoreRows"></ol>
   </section>
-  <div id="touch">
-    <div id="arrows">
-      <button data-dir="3" aria-label="Hoch">↑</button><button data-dir="2" aria-label="Links">←</button>
-      <button data-dir="0" aria-label="Rechts">→</button><button data-dir="1" aria-label="Runter">↓</button>
-    </div>
-  </div>
 </section>
-<div id="tools"><button id="fx" aria-label="Effekte reduzieren" title="Effekte reduzieren">✦</button><button id="sound" aria-label="Ton" title="Musik und Effekte">♫</button></div>
+<div id="tools"><button id="sound" aria-label="Ton" title="Musik und Effekte">♫</button></div>
 <div id="notice" role="status" hidden></div>
 <script type="module" src="./client.js"></script>
 </body></html>

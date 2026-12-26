@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {advanceReport,honors} from '../app/presentation.mjs'
+import {advanceReport,honors,Presentation} from '../app/presentation.mjs'
 import {showDuration,showStep} from '../app/public/reveal.js'
 import {PartySeries} from '../app/series.mjs'
 
@@ -40,6 +40,53 @@ test('standalone host can skip without losing the last bonus',()=>{
   assert.equal(advanceReport(state,{type:'skipReport'},access),true)
   assert.equal(advanceReport(state,{type:'finishReport',step:0},access),true)
   assert.deepEqual(showStep(2,2,access.now-state.start,state.step),{from:0,paid:2,done:true})
+})
+
+test('shared report honours the outro and rejects a command from a prior match',()=>{
+  let now=0,calls=0
+  const report=new Presentation(false,()=>now)
+  const award={id:'a',points:42}
+  const begin=()=>report.begin(2,[award],()=>calls++,1600)
+  begin()
+  const first=report.snapshot()
+  const skip=round=>report.handle({type:'skipReport',round,step:0},true)
+  assert.equal(first.elapsed,-1600)
+  assert.equal(skip(first.round),false)
+  now+=1600
+  assert.equal(skip(first.round),true)
+  assert.equal(report.handle({type:'finishReport',round:first.round,step:0},true),true)
+  assert.equal(report.done,true)
+  assert.deepEqual(report.snapshot().awards,[award])
+  begin()
+  now+=1600
+  assert.equal(skip(first.round),false)
+  assert.equal(skip(report.snapshot().round),true)
+  assert.equal(calls,3)
+})
+
+test('a session waits for the closing scene and only settles the final report',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  let now=0,calls=0,settled=false
+  const report=new Presentation(true,()=>now)
+  report.finished.then(()=>settled=true)
+  function tick(ms){now+=ms;t.mock.timers.tick(ms)}
+  const title={id:'a',points:5}
+  report.begin(2,[title],()=>calls++,900,{settle:false})
+  tick(showDuration(2)+900+14999)
+  assert.equal(report.done,false)
+  tick(1)
+  assert.equal(report.done,true)
+  await Promise.resolve()
+  assert.equal(settled,false)
+
+  report.begin(1,[],()=>calls++,900,{duration:0})
+  tick(899)
+  assert.equal(report.done,false)
+  tick(1)
+  assert.equal(report.done,true)
+  await Promise.resolve()
+  assert.equal(settled,true)
+  assert.equal(calls,1)
 })
 
 test('party hides only the pending awards and settles ties and priority once',()=>{

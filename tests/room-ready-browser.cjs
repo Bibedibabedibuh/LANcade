@@ -24,7 +24,7 @@ async function enter(page,id){
   await frame.locator('.lc-pre .lc-config').waitFor()
   await page.waitForSelector('#roomLoad',{state:'hidden'})
   await page.frameLocator('#game iframe').locator('#readyToggle[aria-pressed=false]').waitFor()
-  await page.click('#gameKeys')
+  await frame.locator('.room-player-keys').click()
   await page.waitForSelector('#keySettings[open] [data-bind='+id+'][aria-pressed=true]')
   await page.waitForSelector('#keyRows [data-action] [data-slot="0"]')
   await page.click('#keyDone')
@@ -39,7 +39,7 @@ async function allRooms(host,guest,count){
     const h=await enter(host,id),g=await enter(guest,id)
     await count(0)
     await host.frameLocator('#game iframe').locator('#readyAll:enabled').waitFor()
-    for(const frame of [h,g])await frame.locator('.room-tab[aria-controls="room-page-2"]').click()
+    for(const frame of [h,g])await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
     await h.locator('#room-page-2 .lc-bots [data-bot-action=add]').waitFor()
     await h.locator('.lc-start:visible').waitFor()
     const guestControls=async()=>{
@@ -49,6 +49,16 @@ async function allRooms(host,guest,count){
       if(buttons.length)errors.push(id+' guest sees host actions: '+buttons.join(', '))
     }
     await guestControls()
+    for(const frame of [h,g]){
+      await frame.locator('.room-member.room-colored[data-room-ready]').first().waitFor()
+      const fields=await frame.locator('.room-member.room-colored .room-name,.room-member.room-colored.room-name').evaluateAll(nodes=>
+        nodes.map(n=>[n.textContent||n.value,getComputedStyle(n).color]))
+      assert(fields.some(([name,color])=>name.includes('Mika')&&color==='rgb(105, 52, 237)'),id+' guest colour '+JSON.stringify(fields))
+      const columns=await frame.locator('.room-settings-pane,.room-choice,.room-lobby').evaluateAll(nodes=>
+        nodes.map(n=>n.getBoundingClientRect()).sort((a,b)=>a.left-b.left).map(r=>[r.left,r.right,r.top]))
+      assert.equal(columns.length,3,id)
+      assert(columns.every(([left,right,top],i)=>top===columns[0][2]&&right>left&&(!i||left>=columns[i-1][1]-1)),id+' desktop layout '+JSON.stringify(columns))
+    }
     for(const page of [guest,host]){
       await page.click('#back')
       if(await page.isVisible('#accept'))await page.click('#accept')
@@ -93,14 +103,19 @@ async function run(){
   await host.goto(url)
   await guest.goto(url.replace('127.0.0.1','localhost'))
   await guest.fill('#nick','Mika')
-  await guest.tap('#saveName')
+  await guest.fill('#guestColor','#6934ed')
+  await guest.click('#saveName')
   await guest.waitForSelector('#who',{state:'hidden'})
   const count=n=>Promise.all(pages.map(page=>page.frameLocator('#game iframe').locator('#readyCount').filter({hasText:n+' / 2'}).waitFor()))
-  if(process.env.LC_ALL_ROOMS==='1')await allRooms(host,guest,count)
+  if(process.env.LC_ALL_ROOMS==='1'){
+    await guest.setViewportSize({width:1024,height:768})
+    await allRooms(host,guest,count)
+    await guest.setViewportSize({width:390,height:844})
+  }
   for(const id of ['tauziehen','aimgott']){
     const h=await enter(host,id),g=await enter(guest,id)
     await count(0)
-    for(const frame of [h,g])await frame.locator('.room-tab[aria-controls="room-page-2"]').click()
+    for(const frame of [h,g])await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
     await h.locator('#room-page-2 .lc-bots [data-bot-action=add]').waitFor()
     assert.ok(await guest.frameLocator('#game iframe').locator('#readyAll').isHidden())
     assert.equal(await g.locator('.lc-start:visible,.lc-bots:visible').count(),0)
@@ -114,11 +129,11 @@ async function run(){
     await count(2)
     for(const page of pages)await page.frameLocator('#game iframe').locator('#readyToggle[aria-pressed=true]').waitFor()
     await h.locator('.lc-start:enabled:not([inert])').waitFor()
-    await guest.frameLocator('#game iframe').locator('#readyToggle').tap()
+    await guest.frameLocator('#game iframe').locator('#readyToggle').click()
     await count(1)
     await h.locator('.lc-start:is(:disabled,[inert])').waitFor()
     assert.equal(await host.frameLocator('#game iframe').locator('#readyToggle').getAttribute('aria-pressed'),'true')
-    await guest.frameLocator('#game iframe').locator('#readyToggle').tap()
+    await guest.frameLocator('#game iframe').locator('#readyToggle').click()
     await count(2)
     if(process.env.LC_INSPECT){
       for(const [index,page] of pages.entries()){

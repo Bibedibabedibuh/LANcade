@@ -241,7 +241,7 @@ export function rescueSprites(p,delay=0){
   if(delay===1&&p.exitLift!=null)return {top:p.exitTop-p.exitLift,shift:p.exitLift,splash:-1}
   if(p.lakituExit)return {top:Math.min(p.exitTop??40,p.lakituExit-33+delay),splash:-1}
   const f=p.fall
-  if(!f?.duration)return {top:p.water>0&&!p.warning?Math.min(32,p.water-184-delay-(p.waterDelay||0)):null,splash:-1}
+  if(!f?.duration)return {top:p.water>0&&!p.warning?Math.min(32,p.water-(p.gbaDriver!=null?105:184)-delay-(p.waterDelay||0)):null,splash:-1}
   const tick=f.duration+1-p.rescue-delay
   // The driver OBJ reads the preceding simulation height. The chasm
   // drop is a screen offset, independent of the stored 1/256 height.

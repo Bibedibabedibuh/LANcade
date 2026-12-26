@@ -208,7 +208,7 @@ export function quay(g,c,outline){
 export function structures(g,c){
   if(c.ramp)ramp(g,c.ramp,c.theme)
   if(c.tunnel)tube(g,c.tunnel,c.theme)
-  for(const m of c.mills??[])tower(g,m,c.theme)
+  if(c.scene==null)for(const m of c.mills??[])tower(g,m,c.theme)
 }
 
 export function sails(g,c,tick){

@@ -8,7 +8,7 @@ import {classicItems,tracks,GAS,FIRE,DRIFT,LEFT,RIGHT,BRAKE} from '../app/public
 
 installPacks('app/kart95-packs',new Map())
 test('Offline Classic ignores LAN extensions even with all packs installed',()=>{
-  assert.equal(tracks.length,92)
+  assert.equal(tracks.length,128)
   for(const settings of [{cc:3},{driver:8},{track:24},{second:0},{mode:'arena',track:0},{mode:'race'},{track:20},{seed:65536}])
     assert.throws(()=>snesSession(settings),RangeError)
   for(let track=0;track<24;track++){

@@ -6,7 +6,7 @@ import {score,tracks} from '../app/public/castle/music.js'
 import {towerMissiles} from '../app/public/castle/projectiles.js'
 import {attackCue} from '../app/public/castle/combat.js'
 import {castleAudio} from '../app/public/castle/audio.js'
-import {heroes,buildings,defaults,mobs} from '../app/public/castle/rules.js'
+import {heroes,buildings,defaults,mobs,activeSkills} from '../app/public/castle/rules.js'
 import {deathPicker,deathProfile} from '../app/public/castle/deaths.js'
 import {advanceSwings,Battle} from '../app/games/castle/battle.mjs'
 
@@ -25,9 +25,9 @@ test('Jede aktive Fähigkeit, Heldenklasse und jeder Turm hat einen Ton',()=>{
  assert.equal(heroes.length,attacks.length)
  assert.equal(buildings.length,selection.length)
  for(const k of heroes.keys()){
-  assert.equal(spells[k].filter(Boolean).length,4)
-  for(const skill of [0,1,2,5]){
-   const shot=attackCue({type:'ring',skill},{hero:true,k})
+  assert.equal(spells[k].filter(Boolean).length,activeSkills.length)
+  for(const skill of activeSkills){
+   const shot=attackCue({type:'cast',skill},{hero:true,k})
    assert.equal(shot.sound,spells[k][skill])
   }
  }

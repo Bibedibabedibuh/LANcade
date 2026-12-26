@@ -30,13 +30,13 @@ async function run(){
   }
   watch(host);watch(guest)
   await host.goto(url);await guest.goto(invitation)
-  await guest.fill('#nick','Mika');await guest.tap('#saveName')
+  await guest.fill('#nick','Mika');await guest.click('#saveName')
   await host.getByText('2 online').waitFor()
   await host.click('#seriesMode')
   for(const id of ['galaxy','galaxy','galopp','kickring'])await host.click('[data-game='+id+'] .enter')
   await host.click('#publishPlan')
   await host.click('[data-priority="0"]')
-  await guest.tap('[data-priority="0"]')
+  await guest.click('[data-priority="0"]')
   await host.locator('#series .rankRow:not(.waiting)').nth(1).waitFor()
   const skip=async()=>{
     await host.getByRole('button',{name:'Überspringen',exact:true}).click()
@@ -59,7 +59,7 @@ async function run(){
   const replacement=await context.newPage()
   watch(replacement)
   await replacement.goto(invitation)
-  await replacement.frameLocator('iframe').locator('.room-tab').nth(2).click()
+  await replacement.frameLocator('iframe').locator('#room-page-2').scrollIntoViewIfNeeded()
   await replacement.frameLocator('iframe').locator('#count').getByText('2 / 12').waitFor()
   await guest.click('#back')
   await guest.locator('#series').waitFor()
@@ -112,7 +112,7 @@ async function run(){
   await h.locator('#crop:enabled').waitFor()
   await host.click('#back')
   await host.click('#accept')
-  await skip()
+  // The final connected player explicitly left the solo round.
   await host.locator('#seriesStart').waitFor()
   await skip()
   await host.locator('#series').getByText('Endstand',{exact:true}).waitFor()

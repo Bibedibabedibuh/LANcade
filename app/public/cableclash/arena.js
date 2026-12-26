@@ -3,9 +3,56 @@ export const arenas={
   classic:['Classic',false,false,false],
   infinity:['Infinity',true,false,false],
   serverroom:['Serverroom',false,false,true],
-  crossconnect:['Crossconnect',false,false,true],
-  wormhole:['Wormhole',false,true,false],
   maze:['The Maze',false,false,true]
+}
+// Old room snapshots can include manual overrides of the preset flags.
+export function preset(arena){
+  const holes=arena==='wormhole'||arena==='wormholes'
+  if(holes)arena='classic'
+  if(arena==='crossconnect')arena='serverroom'
+  if(typeof arena!=='string'||!Object.hasOwn(arenas,arena))return
+  const [,wrap,tunnels,obstacles]=arenas[arena]
+  return {arena,wrap,tunnels:holes||tunnels,obstacles}
+}
+
+// Indices along an edge, mirrored about the middle. Both faces use the
+// same list. Infinity has more openings, never a fully permeable wall.
+export function openings(size,infinity){
+  const count=infinity?Math.max(2,Math.floor(size/7)):1
+  const low=Array.from({length:count},(_,i)=>Math.round((i+1)*(size-1)/(2*count+1)))
+  return low.concat(low.map(x=>size-1-x).reverse())
+}
+export function gates({w,h,options}){
+  const dense=options.arena==='infinity'
+  return {cols:openings(w,dense),rows:openings(h,dense)}
+}
+
+// Half of the maze, rotated 180 degrees for the opposite starting side.
+// The outer lanes keep the two spawn areas connected even with walls on.
+const halfMaze=[
+  '................',
+  '...###...#####..',
+  '...#.#...#...#..',
+  '.###.#.###.#.#..',
+  '...#...#...#....',
+  '.#.#####.#####..',
+  '.#.......#......',
+  '.###.###.#.####.',
+  '...#.#...#....#.',
+  '.....#.#####..#.'
+]
+export function mazeCells(w,h){
+  const result=[]
+  for(const [y,row] of halfMaze.entries())for(let x=0;x<row.length;x++){
+    if(row[x]!=='#')continue
+    const c=y*w+(w-row.length)/2+x
+    result.push(c,w*h-1-c)
+  }
+  if(h>20){
+    const c=10*w+w/2-2
+    result.push(c,w*h-1-c)
+  }
+  return result
 }
 export const extras=['powers','events','retain']
 export const powers={
@@ -29,16 +76,20 @@ export function mate(portals,c){
   return i<0?c:portals[i^1]
 }
 export const arenaFlags=['wrap','tunnels','obstacles']
-export function adjacent({w,h},cell,d,wrap=false){
+export function adjacent(s,cell,d,wrap=false){
+  const {w,h}=s
   if(cell<0)return -1
-  if(d===0)return cell%w===w-1?(wrap?cell-w+1:-1):cell+1
-  if(d===2)return cell%w===0?(wrap?cell+w-1:-1):cell-1
+  if(d===0||d===2){
+    const dx=d===0?1:-1
+    if(cell%w!==(d===0?w-1:0))return cell+dx
+    return wrap&&(s.gates??gates(s)).rows.includes(Math.floor(cell/w))?cell-dx*(w-1):-1
+  }
   const to=cell+(d===1?w:-w)
-  if(to<0||to>=w*h)return wrap?(to+w*h)%(w*h):-1
+  if(to<0||to>=w*h)return wrap&&(s.gates??gates(s)).cols.includes(cell%w)?(to+w*h)%(w*h):-1
   return to
 }
 export function move(s,cell,d){
   const c=adjacent(s,cell,d,s.options.wrap)
-  if(c<0||s.blocks.includes(c))return -1
+  if(c<0||(s.wallSet?s.wallSet.has(c):s.blocks.includes(c)))return -1
   return mate(s.portals,c)
 }

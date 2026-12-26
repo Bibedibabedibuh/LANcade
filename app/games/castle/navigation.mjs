@@ -1,3 +1,4 @@
+import {flow,cellId,cellCenter,nextCell,inField} from '../../public/castle/labyrinth.js'
 import {SIZE,terrainFor} from '../../public/castle/terrain.js'
 import {distance,workPoint} from '../../public/castle/rules.js'
 import {bodyRadius as radius} from '../../public/castle/units.js'
@@ -136,6 +137,11 @@ export class Navigation{
   this.begin()
  }
  refresh(){
+  if(this.map.field){
+   this.cost=flow(this.map.field,this.team.buildings)
+   this.turns=new WeakMap()
+   this.claims=new Map()
+  }
   this.count=this.team.buildings.length
   this.mask=this.base.slice()
   const plots=new Set(this.team.buildings.map(b=>this.index(b)))
@@ -161,7 +167,45 @@ export class Navigation{
  begin(){
   if(this.count!==this.team.buildings.length)this.refresh()
   this.turn++
+  // Switch to closer spacing only on crowded roads. Hysteresis keeps a
+  // column moving while the existing queue clears.
+  this.crowded=this.team.mobs.length>=(this.crowded?85:120)||this.team.portalQueue?.waiting.length>=40
   this.origins=new WeakMap()
+  // Only enemies are numerous. Rebuild their broad phase each tick, then
+  // retain both occupied cells of each movement until the tick ends.
+  this.bins=null
+  this.indexed=0
+  if(this.team.mobs.length>=24){
+   this.bins=new Map()
+   this.addArrivals()
+  }
+ }
+ bin(p){return (p.y>>6)*128+(p.x>>6)}
+ addArrivals(){
+  while(this.indexed<this.team.mobs.length){
+   const a=this.team.mobs[this.indexed++]
+   this.register(a,this.bin(a))
+  }
+ }
+ register(a,key){
+  const bin=this.bins.get(key)
+  if(bin)bin.push(a)
+  else this.bins.set(key,[a])
+ }
+ candidates(a,b,r){
+  if(!this.bins)return this.team.mobs
+  this.addArrivals()
+  const nearby=this.local??=[]
+  nearby.length=0
+  // Max body radius 19, plus diagonal and previous-tick movement.
+  const pad=r+20
+  const x0=(Math.min(a.x,b.x)-pad)>>6,x1=(Math.max(a.x,b.x)+pad)>>6
+  const y0=(Math.min(a.y,b.y)-pad)>>6,y1=(Math.max(a.y,b.y)+pad)>>6
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const units=this.bins.get(y*128+x)
+   if(units)nearby.push(...units)
+  }
+  return nearby
  }
  index(p){return Math.round(p.y/step)*this.w+Math.round(p.x/step)}
  free(p,air=false,mask=this.mask){
@@ -240,7 +284,7 @@ export class Navigation{
   let plan=this.assaults.get(m)
   if(plan?.target!==target||plan.until<this.turn||target!==this.wall&&distance(plan.origin,target)>12){
    const route=this.assaultPlan(m,target,reach)
-   plan={target,origin:{x:target.x,y:target.y},until:this.turn+(route?.flank?110:route?55:5+m.id%4),...route}
+   plan={target,origin:{x:target.x,y:target.y},until:this.turn+(route?.flank?110:route?55:(this.team.mobs.length>120?12:5)+m.id%4),...route}
    this.assaults.set(m,plan)
   }
   if(!plan.goal)return false
@@ -264,8 +308,8 @@ export class Navigation{
   if(flying(target)||!this.free(from)||!this.clear(from,target))return false
   const dx=target.x-from.x,dy=target.y-from.y,len=d2(dx,dy)
   if(!len)return true
-  const {heroes,mobs,pets}=this.team
-  for(const list of [heroes,mobs,pets])for(const unit of list){
+  const {heroes,pets}=this.team
+  for(const list of [heroes,this.candidates(from,target,2),pets])for(const unit of list){
    if(unit===a||unit===target||unit.dead||unit.hp<=0||unit.life===0||flying(unit))continue
    const x=unit.x-from.x,y=unit.y-from.y
    const dot=x*dx+y*dy
@@ -301,8 +345,8 @@ export class Navigation{
  // tick. Neither two fast units nor their interpolated sprites can swap sides.
  occupied(a,b,self=a){
   const air=flying(a),r=radius(a),dx=b.x-a.x,dy=b.y-a.y
-  const {heroes,mobs,pets}=this.team
-  for(const list of [heroes,mobs,pets])for(const other of list){
+  const {heroes,pets}=this.team
+  for(const list of [heroes,this.candidates(a,b,r),pets])for(const other of list){
    if(other===self||other.dead||other.hp<=0||other.life===0||air!==flying(other)||passThrough(self,other))continue
    const min=r+radius(other)
    const start=this.origins.get(other)??other
@@ -316,7 +360,8 @@ export class Navigation{
  }
  place(a,origin,accept){
   const p={...a,x:origin.x,y:origin.y}
-  const valid=()=>(!accept||accept(p))&&this.free(p,flying(a))&&!this.occupied(p,p,a)
+  const valid=()=>(!accept||accept(p))&&this.free(p,flying(a))&&
+   (!this.cost||flying(a)||!inField(this.map.field,p)||this.cost[cellId(p)]>0)&&!this.occupied(p,p,a)
   if(valid())return {x:p.x,y:p.y}
   for(let r=16;r<=Math.max(this.map.W,this.map.H);r+=8){
    const count=Math.ceil(2*Math.PI*r/16)
@@ -398,18 +443,133 @@ export class Navigation{
   const d=distance(a,target)
   const p=d<=amount?target:{x:a.x+(target.x-a.x)*amount/d,y:a.y+(target.y-a.y)*amount/d}
   if(!(flying(a)?this.free(p,true):this.clear(a,p,friendly(a)?this.heroMask:this.mask))||this.occupied(a,p))return false
+  if(this.bins&&a.skin!=null&&this.bin(p)!==this.bin(a))this.register(a,this.bin(p))
   this.origins.set(a,{x:a.x,y:a.y})
   a.x=p.x;a.y=p.y
   return true
  }
+ // A unit wedged between two neighbours may have only a very narrow
+ // opening. Try a tangent to each touching body, then the lane shoulders.
+ // advance() still checks the swept segment and the terrain mask.
+ slide(m,angle,amount,allowed){
+  const stepAt=a=>{
+   const p={x:m.x+Math.cos(a)*amount,y:m.y+Math.sin(a)*amount}
+   return allowed(p)&&this.advance(m,p,amount)
+  }
+  if(stepAt(angle))return true
+  const side=Math.PI/2
+  // candidates() uses a shared buffer, so gather angles before advance().
+  const options=[]
+  for(const other of this.candidates(m,m,radius(m)+amount)){
+   if(m===other||other.hp<=0||flying(m)!==flying(other))continue
+   const gap=distance(m,other)-radius(m)-radius(other)
+   if(gap>amount)continue
+   const direction=Math.atan2(other.y-m.y,other.x-m.x)
+   for(const a of [direction+side,direction-side]){
+    if(Math.cos(a-angle)>.05)options.push(a)
+   }
+  }
+  options.sort((a,b)=>Math.cos(b-angle)-Math.cos(a-angle))
+  for(const a of options)if(stepAt(a))return true
+  for(const offset of [.25,-.25,.65,-.65,1,-1,1.4,-1.4])if(stepAt(angle+offset))return true
+  return false
+ }
+ // A shared reverse distance map serves both portals. Re-read the cell
+ // after a knockback or when a tower has changed the route.
+ crossField(m,speed){
+  const field=this.map.field,cost=this.cost,id=cellId(m)
+  if(!inField(field,m)){
+   const x=clamp(Math.floor(m.x/64),field.left,field.right)
+   const y=clamp(Math.floor(m.y/64),field.top,field.bottom)
+   const target=x+y*26
+   // A sidestep on the top boundary may leave a file just outside
+   // the field. Approach the free edge before aiming at the centre.
+   if(field.entries.includes(target)&&m.y<field.top*64&&this.advance(m,{x:m.x,y:m.y+speed*.1},speed*.1))return
+   this.walk(m,cellCenter(cost[target]>0?target:field.entries[m.path]),speed)
+   return
+  }
+  const prev=this.turns.get(m)
+  // Follow plot centres in single file. In particular at a merge, reserve
+  // the next centre before turning. Two ranks must not enter a one-plot
+  // bend side by side, otherwise the wider bosses can pin one another.
+  if(id===field.exit){
+   this.wait.delete(m)
+   m.next++
+   return
+  }
+  const dir=prev?.dir
+  const next=nextCell(cost,id,dir)
+  const center=cellCenter(id),exit=cellCenter(next)
+  // After a sidestep the leading unit may be just past the centre, with
+  // its follower touching its back. Never insist on reversing into the
+  // queue once the outgoing lane is clear.
+  const delay=this.wait.get(m)??0
+  const stuck=delay>=(this.crowded?12:35)
+  const aligned=stuck&&((m.x-center.x)*(exit.x-center.x)+(m.y-center.y)*(exit.y-center.y)>=0||distance(m,center)<radius(m))
+  const straight=this.crowded&&prev?.dir===next-id
+  const aligning=prev?.next===id&&!aligned&&!straight&&distance(m,center)>(this.crowded?6:.01)||
+   !this.clear(m,exit)
+  const target=aligning?id:next
+  const goal=aligning?center:exit
+  // Don't pull a jammed unit back through the column to centre it.
+  // It can take a clear shoulder, but only towards the next legal plot.
+  if(stuck&&next!==id&&delay%3===0&&
+    this.slide(m,Math.atan2(exit.y-center.y,exit.x-center.x),speed*.1,p=>cellId(p)===id||cellId(p)===next)){
+   this.turns.set(m,{next,dir:next-id})
+   this.wait.delete(m)
+   return
+  }
+  const claim=this.claims.get(target)
+  if(!this.crowded&&claim&&claim.unit!==m&&claim.unit.hp>0&&claim.tick>=this.turn-1&&distance(claim.unit,goal)<=distance(m,goal)){
+   // Include time spent yielding in the standstill detector. Waiting for
+   // another claim indefinitely would starve one entrance of a merge.
+   this.wait.set(m,delay+1)
+   return
+  }
+  if(!this.crowded)this.claims.set(target,{unit:m,tick:this.turn})
+  if(!aligning)this.turns.set(m,{next,dir:next-id})
+  if(this.advance(m,goal,speed*.1)){
+   this.wait.delete(m)
+   return
+  }
+  const wait=delay+1
+  this.wait.set(m,wait)
+  if(field.entries.includes(id)&&!aligning&&next-id===26&&this.advance(m,{x:m.x,y:m.y+speed*.1},speed*.1))return
+  if(wait<35||wait%4)return
+  const angle=Math.atan2(goal.y-m.y,goal.x-m.x)
+  for(const turn of [.35,-.35,.8,-.8,1.3,-1.3,1.7,-1.7]){
+   const p={x:m.x+Math.cos(angle+turn)*speed*.1,y:m.y+Math.sin(angle+turn)*speed*.1}
+   if((cellId(p)===id||cellId(p)===target)&&this.advance(m,p,speed*.1))return
+  }
+ }
  // Stay on the ordered route at forks and intersections. Move sideways
  // around a slower ally only where the current road has room for it.
  march(m,line,speed){
+  if(this.cost&&!flying(m)&&m.next===this.map.field.index)return this.crossField(m,speed)
   const goal=line[m.next],from=line[m.next-1],amount=speed*.1
+  // Queue on the approach, before faster units can crowd the field entrance.
+  if(this.cost&&!flying(m)&&m.next===this.map.field.index-1&&distance(m,goal)<90){
+   if(m.y>=goal.y-16){m.next++;return}
+   if(this.advance(m,goal,amount))return
+   if(this.advance(m,{x:m.x,y:m.y+amount},amount))return
+  }
+  // At the three mirrored crossings both routes head south. A unit
+  // pushed past the junction must not turn back into oncoming traffic.
+  // Keep its assigned exit and only turn when that road is clear.
+  if(this.crossings.has(goal)&&m.y>=goal.y&&distance(m,goal)<150&&this.clear(m,line[m.next+1])){
+   m.next++
+   this.wait.delete(m)
+   return
+  }
   if(this.crossings.has(goal)&&distance(m,goal)<100&&distance(m,goal)>68){
    // A column already crossing has priority. Keep the perpendicular
    // approach outside its turning area, independently on each layer.
-   if(this.team.mobs.some(o=>o.path!==m.path&&o.hp>0&&flying(m)===flying(o)&&distance(o,goal)<88))return
+   const d=distance(m,goal)
+   if(this.team.mobs.some(o=>{
+    if(o.path===m.path||o.hp<=0||flying(m)!==flying(o))return false
+    const other=distance(o,goal)
+    return other<88&&(other<d||other===d&&o.id<m.id)
+   }))return
   }
   if(this.advance(m,goal,amount)){
    this.wait.delete(m)
@@ -421,11 +581,41 @@ export class Navigation{
   const blocked=(this.wait.get(m)??0)+1
   this.wait.set(m,blocked)
   if(blocked<4)return
+  // At a packed bend the inside lane can face backwards towards its
+  // waypoint. Let it turn into the next lane after a sustained blockage.
+  // Never skip terrain, crossings, or the final approach to the keep.
+  if(blocked>=40&&m.next<line.length-1&&!this.crossings.has(goal)){
+   const next=line[m.next+1],x=next.x-goal.x,y=next.y-goal.y
+   const forward=(m.x-goal.x)*x+(m.y-goal.y)*y
+   // After pursuing a defender a unit can already be on the outgoing road.
+   // Walking back to its old corner would block both advancing columns.
+   const onExit=Math.abs((m.x-goal.x)*y-(m.y-goal.y)*x)<=32*Math.hypot(x,y)
+   // The last waypoint is inside the solid keep. Test the road up to
+    // the wall, otherwise a front rank at the bend can never turn.
+    const dest=m.next===line.length-2?this.wallPoint(m):next
+    if(forward>0&&forward<x*x+y*y&&(distance(m,goal)<64||onExit)&&this.clear(m,dest)){
+    m.next++
+    this.wait.delete(m)
+    return
+   }
+  }
+  // A pair of wide units can pin each other when both aim at the
+  // centreline. Let the front rank run parallel to a clear shoulder.
+  if(this.crowded&&blocked>=12&&blocked%3===0){
+   const shoulder=Math.max(this.map.shoulder??32,Math.abs((m.x-from.x)*dy-(m.y-from.y)*dx)/len)
+   if(this.slide(m,Math.atan2(dy,dx),amount,p=>Math.abs((p.x-from.x)*dy-(p.y-from.y)*dx)<=shoulder*len))return
+  }
+  if(this.map.shoulder&&blocked>=15){
+   const p={x:m.x+dx*amount/len,y:m.y+dy*amount/len}
+   if(this.advance(m,p,amount))return
+  }
+  // In a jam keep testing forward progress, but stagger the expensive sidesteps.
+  if(blocked>12&&this.team.mobs.length>120&&(this.turn+m.id)%3)return
   const angle=Math.atan2(goal.y-m.y,goal.x-m.x)
   for(const turn of [.52,-.52,1,-1,1.45,-1.45,1.76,-1.76]){
    const p={x:m.x+Math.cos(angle+turn)*amount,y:m.y+Math.sin(angle+turn)*amount}
    const width=Math.abs((p.x-from.x)*dy-(p.y-from.y)*dx)
-   if(width>len*32&&width>Math.abs((m.x-from.x)*dy-(m.y-from.y)*dx))continue
+   if(width>len*(this.map.shoulder??32)&&width>Math.abs((m.x-from.x)*dy-(m.y-from.y)*dx))continue
    if(this.advance(m,p,amount))return
   }
  }

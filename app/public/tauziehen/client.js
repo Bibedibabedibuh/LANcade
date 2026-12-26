@@ -75,7 +75,6 @@ function bindings(){
   for(const el of document.querySelectorAll('.pad'))text(el,party.keys.padLabel('tauziehen','pull'))
 }
 $('bindings').onclick=()=>party.openKeys()
-$('invite').onclick=()=>party.invite()
 $('start').onclick=()=>{
   if(state?.phase==='lobby'&&host()&&party.ready?.all&&!$('start').disabled)send({type:'start',round:state.round})
 }
@@ -116,9 +115,6 @@ function menu(){
     const team=state.players.filter(p=>p.team===side)
     $(side).replaceChildren(...(team.length?team.map(seat):[seat()]))
   }
-  const src=host()&&party.qr()
-  $('invite').hidden=!src
-  if(src&&$('qr').getAttribute('src')!==src)$('qr').src=src
   $('bot').hidden=!state.players.some(p=>p.balance)
   const bots=state.players.filter(p=>p.bot&&!p.balance).length
   botControls($('botControls'),{
@@ -172,7 +168,8 @@ function hud(){
 function report(received){
   if(stopped||state?.phase!=='finished'||!state.report)return
   const rows=state.players.map(p=>({...p,own:p.id===id,hint:p.dnf?'Aufgegeben':p.bot?'BOT':'',
-    detail:teamName(p.team),amount:state.totals[p.team],values:[p.team==='left'?'Blau':'Orange',p.hits]
+    detail:teamName(p.team),amount:state.totals[p.team],values:[p.team==='left'?'Blau':'Orange',
+      p.replacement?p.hits+' + '+p.replacement.hits+' BOT':p.hits]
   })).sort((a,b)=>(a.rank??3)-(b.rank??3)||b.hits-a.hits)
   const timing={...state.report,elapsed:state.report.elapsed+performance.now()-received}
   showing=true

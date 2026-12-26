@@ -136,6 +136,10 @@ export function actors(c,atlas,sprite,fx,time,reduced){
     c.save()
     c.translate(x,y)
     fx.shield(p);fx.rush(p,me)
+    if(time>=0&&p.ghost>time){
+      fx.glow(0,0,24,'#ae86ff')
+      c.globalAlpha*=me ? .76 : .45
+    }
     if(!reduced){
       const knock=age>=0&&age<25?-Math.sin(Math.PI*age/25)*.68:0
       c.rotate(m.tilt+knock)

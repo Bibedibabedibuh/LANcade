@@ -1,5 +1,6 @@
 // Distances in metres, simulation time in ticks. Client and server share all trajectories.
-export const HZ=60,W=14,V=13,SPEED=7,CHARGE=144
+export const HZ=60,W=14.7,V=13,SPEED=7,CHARGE=144
+export const DOCK=42,HATCH=1.55
 export const FINAL=15*HZ
 export const finale=(s,t)=>t>=s.seconds*HZ-FINAL
 export const oreVisible=(a,s,t)=>a.gems&&(!a.finale||finale(s,t))
@@ -29,7 +30,7 @@ export function altitude(y,s){
   return Math.max(0,Math.min(y/scale(s),s.seconds<120?distance(s)/scale(s)-1:180))
 }
 export const zone=h=>['Boden','Mooswald','Berggipfel','Luft','Wolken','Stratosphäre','Weltall','Raumschiff'][[10,45,75,90,110,135,168].filter(m=>h>=m).length]
-export const bottom=(p,s)=>Math.min(goal(s)-V+3,Math.max(-1.25,p.cam??p.y-4.9))
+export const bottom=(p,s)=>Math.min(goal(s)-V+4.85,Math.max(-1.25,p.cam??p.y-4.9))
 export const courseCode=seed=>seed.toString(36).toUpperCase().padStart(7,'0')
 export function decodeCourse(value){
   if(typeof value!=='string'||!/^[0-9a-z]{7}$/i.test(value))return null
@@ -40,7 +41,7 @@ export const wrap=x=>((x%W)+W)%W
 export const delta=(to,from)=>wrap(to-from+W/2)-W/2
 export const stable=a=>!a.side
 export const travel=a=>a.risk ? .4 : a.kind==='rail'?1.05:.64
-export const at=(a,t)=>a.kind==='rail'?wrap(a.x+travel(a)*Math.sin(t*.026+a.id)):a.x
+export const at=(a,t)=>a.kind==='rail'?a.x+travel(a)*Math.sin(t*.026+a.id):a.x
 export const high=(a,t)=>a.kind==='lift'?a.y+travel(a)*Math.sin(t*.033+a.id):a.y
 export const aim=(a,t)=>.54*Math.sin(t*.052+a.id)
 export const pulse=(a,t)=>(t+1560+a.id*31)%156
@@ -64,11 +65,18 @@ export function tower(seed,s=defaults){
     const dx=2.55+next()*.72,y=n*1.5,h=altitude(y,s)
     if(Math.abs(x+sign*dx-W/2)>5.45)sign=-sign
     x+=sign*dx
-    const kind=n%9===5?(h<75?'mushroom':'boost'):'step'
+    const gap=goal(s)-y
+    const kind=gap>6&&n%9===5?(h<75?'mushroom':'boost'):'step'
     // At every fork two consecutive lines of ledges share the same ascent.
     // Their horizontal offsets mirror each other across the wrap boundary.
-    const branch=n>=12&&n%10>=2&&n%10<=4&&goal(s)-y>3
+    const branch=n>=12&&n%10>=2&&n%10<=4&&gap>6
     const a=main[n]=add({x,y,w:n<5||n%10===0||branch?4:2.7,kind})
+    // Funnel the last four jumps towards the ship without changing the seed sequence.
+    if(gap<=6){
+      a.x=W/2+(x-W/2)*(gap-1.5)/6
+      if(gap===1.5)a.w=4
+      continue
+    }
     if(s.powers&&n%(s.powers===2?4:7)===3&&goal(s)-y>5)a.item=powers[bonus++%6]
     else if(n%4===2)a.gems=1
     else if(n%8===1&&n>1){a.gems=3;a.finale=true}
@@ -82,7 +90,7 @@ export function tower(seed,s=defaults){
     }
     if(n%2||goal(s)-y<2)continue
     const k=['crack','rail','lift','cannon','phase','log','crack','lift','phase','rail'][n/2%10]
-    const b=add({x:Math.max(1.46,Math.min(W-1.46,wrap(x+W/2))),y:y+.55,w:k==='log'||k==='cannon'?2.7:1.6,kind:k,side:true})
+    const b=add({x:wrap(x+W/2),y:y+.55,w:k==='log'||k==='cannon'?2.7:1.6,kind:k,side:true})
     if(k==='log'){b.exit=n+4;continue}
     if(k==='cannon')continue
     if(s.hazards&&n%6===4&&goal(s)-b.y>5)b.item=hazards[trap++%(s.hazards===2?4:3)]
@@ -92,6 +100,19 @@ export function tower(seed,s=defaults){
     const exit=main[a.exit]
     if(exit)a.exit=exit.id
     else{a.kind='rail';delete a.exit}
+  }
+  // Fit the entire swept sprite and pickup envelope inside the playfield.
+  // Resolve logs first because an unavailable exit turns them into rails.
+  for(const a of pads){
+    if(a.kind==='start')continue
+    const loot=a.superOre?1.15:a.gems===3?1.09:a.item?.95:0
+    const extent=Math.max(a.w/2+.1,loot,a.kind==='cannon'?2.3:0)
+    const margin=.25+extent+(a.kind==='rail'?travel(a):0)
+    a.x=Math.max(margin,Math.min(W-margin,a.x))
+    if(a.risk){
+      const wide=pads[a.id-1],dx=wide.x-a.x
+      if(Math.abs(dx)<6.1)wide.x=a.x+Math.sign(dx)*6.1
+    }
   }
   return pads
 }
@@ -113,7 +134,12 @@ export function jumper(person,slot){
 export const taken=(p,a)=>!!(p.taken[a.id>>>5]&(1<<(a.id%32)))
 export const bad=a=>hazards.includes(a.item)
 export const charged=(p,t)=>p.triple>0||t>=p.ready
+export const chargeLevel=(p,t)=>charged(p,t)?1:Math.max(0,1-(p.ready-t)/CHARGE)
 export const effect=(p,t,key)=>p.bad===key&&t<p.until
+// A charge can become ready in flight. One second impulse per take-off,
+// even with the triple spring. Do not cut short a faster launch.
+export const canDouble=(p,t)=>t>0&&charged(p,t)&&!p.doubled&&!p.cannon&&!p.pipe&&!p.reset&&
+  !p.dnf&&p.finish==null&&p.vy<10&&!effect(p,t,'rubber')
 function collect(p,a,t){
   if(a.gems){p.uranium+=a.gems;p.gemAt=t;if(a.superOre)p.superOre++}
   else if(bad(a)){
@@ -138,7 +164,7 @@ export function launch(p,t,height,type){
   p.launch=t
   p.type=type
   p.jumps++
-  if(height>2.5)p.boosts++
+  if(height>2.5||type==='double')p.boosts++
 }
 export function bounce(p,a,t,gap){
   const draft=gap!=null&&updraft(p,a)
@@ -152,6 +178,7 @@ export function bounce(p,a,t,gap){
     }else if(p.flow<20)p.flow=Math.max(0,p.flow-2)
   }
   p.y=high(a,t)
+  p.doubled=false
   p.last=a.id
   if(effect(p,t,'swap')&&t>=p.reverseAt&&--p.reverseLeft<=0)p.until=t
   if(stable(a)&&a.y>=p.safeY){p.safe=a.id;p.safeY=a.y}
@@ -167,18 +194,11 @@ export function bounce(p,a,t,gap){
     const tilt=a.kind==='mushroom'&&t-a.hit<42&&a.sideUp*delta(p.x,a.x)>.18
     return launch(p,t,tilt?6:5,a.kind)
   }
-  if(effect(p,t,'rubber'))p.until=t
-  else if(p.flow===20&&gap!=null){
+  if(p.flow===20&&gap!=null){
     p.flow=0;p.flowJumps++
     return launch(p,t,7,'flow')
   }
-  else if(p.armed&&charged(p,t)){
-    p.armed=false
-    const triple=p.triple>0
-    if(triple)p.triple--
-    p.ready=t+CHARGE
-    return launch(p,t,triple?5.5:4,'super')
-  }else if(draft&&gap<=draft.half){
+  if(draft&&gap<=draft.half){
     p.drafts++
     return launch(p,t,draft.rise,'draft')
   }
@@ -196,7 +216,13 @@ export function portalTarget(p,pads,t,s){
 }
 export function command(p,pads,t,s,key){
   if(t<=0||p.reset||p.pipe||p.finish!=null||p.dnf)return
-  if(key==='jump'&&charged(p,t))p.armed=true
+  if(key==='jump'){
+    if(!canDouble(p,t))return
+    p.doubled=true
+    if(p.triple>0)p.triple--
+    p.ready=t+CHARGE
+    return launch(p,t,2.5,'double')
+  }
   if(key!=='action'||p.type==='shot'&&p.vy>0&&!p.cannon)return
   if(p.cannon){
     const angle=aim(pads[p.cannon],t)
@@ -266,11 +292,18 @@ export function fly(p,pads,t,s=defaults){
   const desired=Math.max(p.y-6.2,Math.min(p.y-1.5,p.base-3.4))
   p.cam=camera+Math.max(-.24,Math.min(.36,(desired-camera)*.13))
   p.vy-=20*dt
-  p.best=Math.max(p.best,Math.min(goal(s)*100,Math.round(p.y*100)))
+  const dock=goal(s)
+  p.best=Math.max(p.best,Math.min(dock*100-1,Math.round(p.y*100)))
   const mark=(p.splits.length+1)*section(s)
   if(mark<distance(s)&&p.y>=mark-1e-8)p.splits.push(t)
   if(goal(s)-p.y<=5)p.until=0
-  if(p.y>=goal(s)-1e-8){p.finish=t;p.y=goal(s);p.vy=p.vx=0;return}
+  if(p.y>=dock-1e-8){
+    p.y=dock
+    if(Math.abs(p.x-W/2)<=HATCH&&p.vy>=0){
+      p.finish=t;p.best=dock*100;p.vy=p.vx=0;return
+    }
+    p.vy=Math.min(0,p.vy)
+  }
   const floor=p.safeY-4
   let hit
   for(let i=index(pads,p.y-2.5);i<pads.length;i++){

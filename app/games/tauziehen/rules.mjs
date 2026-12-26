@@ -44,11 +44,15 @@ export function lobby(players, round) {
     totals: {left: 0, right: 0}, pull: 0, winner: null, forfeit: false}
 }
 
+function scheduleBot(player, elapsed, random) {
+  return {player, next: elapsed + 120 + Math.floor(random() * 170)}
+}
+
 export function startRound(players, round, now, random = Math.random) {
   const rows = players.map(p => ({...p}))
   return {
     state: {...lobby(rows, round), phase: 'running', countdown: COUNTDOWN},
-    bots: rows.filter(p => p.bot && !p.balance).map(player => ({player, next: 120 + Math.floor(random() * 170)})),
+    bots: rows.filter(p => p.bot && !p.balance).map(player => scheduleBot(player, 0, random)),
     random,
     clock: now, from: 0, target: 0, changed: 0, nextTap: new Map(), expires: new Map(),
   }
@@ -73,7 +77,7 @@ export function advance(game, now) {
   if (s.paused) {
     s.reconnect = Math.max(0, Math.min(...game.expires.values()) - game.clock)
     if (!s.reconnect) {
-      const missing = new Set(s.players.filter(p => !p.online).map(p => p.team))
+      const missing = new Set(s.players.filter(p => game.expires.has(p.id)).map(p => p.team))
       finish(game, missing.size === 1 ? other([...missing][0]) : null, true)
     }
     return
@@ -104,11 +108,20 @@ function travel(game, elapsed) {
 export function connection(game, id, online, now, quit = false) {
   advance(game, now)
   const s = game.state, p = s.players.find(p => p.id === id && !p.bot)
-  if (!p) return
+  if (!p || p.replacement) return
   p.online = online
   if (s.phase !== 'running') return
-  if (online) game.expires.delete(id)
-  else game.expires.set(id, quit ? game.clock : game.expires.get(id) ?? game.clock + GRACE)
+  if (online || quit) game.expires.delete(id)
+  else game.expires.set(id, game.expires.get(id) ?? game.clock + GRACE)
+  if (quit && !online) {
+    // Keep the original seat for scoring. Only the substitute earns future pulls.
+    p.dnf = true
+    if (!s.players.some(q => !q.bot && !q.dnf)) return finish(game, null, true)
+    const slot = s.players.indexOf(p)
+    p.replacement = {id: 'tauziehen-sub-' + slot, name: 'BOT ' + (slot + 1), team: p.team,
+      avatar: p.avatar, online: true, bot: true, hits: 0}
+    game.bots.push(scheduleBot(p.replacement, s.elapsed, game.random))
+  }
   s.paused = game.expires.size > 0
   s.reconnect = 0
   if (s.paused) advance(game, now)

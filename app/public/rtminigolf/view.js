@@ -1,4 +1,8 @@
-import {R,HZ,courses,W,H,clamp,narrow,onMat} from './courses.js'
+import {flag,sphere} from './equipment.js'
+import {drawPlan} from './workshop-art.js'
+import {trackRoll} from './roll.js'
+import {site,backdrop,motion,mechanisms} from './world-art.js'
+import {HZ,courses,W,H,clamp,narrow,onMat} from './courses.js'
 import {green} from './greens.js'
 import {sails} from './obstacles.js'
 import {deg,preview} from './flight.js'
@@ -8,6 +12,8 @@ const ink='#15394f',cream='#fff1cf',gold='#ffd76d',red='#af3d23'
 const images=[0,1,2,"sea0","sea1","sea2"].map(i=>{const a=new Image();a.src=i+'.webp';return a})
 const harbor=new Image()
 harbor.src='harbor.png'
+const courtyard=new Image()
+courtyard.src='dust.png'
 const canvas=document.querySelector('#course'),ctx=canvas.getContext('2d')
 let screen,scale=1,rotation=0,camera
 function line(points,color,width=2,dash=[]){
@@ -37,13 +43,84 @@ function label(x,y,t,z=22,bg=cream,fg=ink){
   ctx.fillStyle=fg;ctx.fillText(t,0,1)
   ctx.restore()
 }
-function terrain(s,less,now){
+function background(hole){
+  const c=courses[hole]
+  if(c.art==='dust')return courtyard
+  if(c.scene!=null)return site(c.scene)
+  if(c.channels)return harbor
+  return images[c.theme==null?hole:3+c.theme]
+}
+function landscape(g,hole,tick,focus,less){
+  const c=courses[hole],image=background(hole)
+  if(c.plan)return drawPlan(g,c,image,tick,focus)
+  if(c.scene!=null){
+    backdrop(g,c)
+    motion(g,c,tick,focus,less)
+    return
+  }
+  if(image.naturalWidth)g.drawImage(image,0,0,W,H)
+  if(c.theme!=null)g.drawImage(green(c),0,0,W,H)
+  if(c.mills)sails(g,c,tick)
+}
+const cards=new Map()
+export function courseCard(hole){
+  if(cards.has(hole))return cards.get(hole)
+  const card=document.createElement('canvas')
+  card.width=480;card.height=270
+  card.setAttribute('aria-hidden','true')
+  paintCard(card,hole)
+  cards.set(hole,card)
+  return card
+}
+export function paintCard(card,hole){
+  const g=card.getContext('2d')
+  card.dataset.hole=String(hole)
+  const paint=()=>{
+    if(card.dataset.hole!==String(hole))return
+    const c=courses[hole]
+    g.setTransform(card.width/W,0,0,card.height/H,0,0)
+    landscape(g,hole,0)
+    if(c.gate&&c.scene==null){
+      g.fillStyle=ink;g.fillRect(c.gate[0]-19,c.gate[1]-45,38,90)
+      g.fillStyle=gold;g.fillRect(c.gate[0]-8,c.gate[1]-38,16,76)
+    }
+    g.save()
+    g.translate(...c.tee)
+    g.lineWidth=5;g.strokeStyle='#231722';g.beginPath();g.arc(0,0,31,0,Math.PI*2);g.stroke()
+    sphere(g,31,colors[0])
+    g.restore()
+    flag(g,c,0,true)
+    card.dataset.ready='true'
+  }
+  const image=background(hole)
+  delete card.dataset.ready
+  const loaded=()=>{
+    if(courses[hole].scene==null||mechanisms.complete)paint()
+    else mechanisms.addEventListener('load',paint,{once:true})
+  }
+  if(image.naturalWidth)loaded()
+  else image.addEventListener('load',loaded,{once:true})
+}
+function terrain(s,less,now,focus){
   const c=courses[s.hole]
-  const image=c.channels?harbor:images[c.theme==null?s.hole:3+c.theme]
-  if(image.naturalWidth)ctx.drawImage(image,0,0,W,H)
-  if(c.theme!=null)ctx.drawImage(green(c),0,0,W,H)
-  if(c.mills)sails(ctx,c,s.tick)
-  if(c.channels){
+  landscape(ctx,s.hole,s.tick,focus,less)
+  if(c.art==='dust'||c.scene!=null){
+    if(focus&&!focus.shots){
+      const {x,y,w,h}=c.mat
+      for(const i of [-1,1])for(const j of [-1,1]){
+        const u=x+(1+i)*w/2,v=y+(1+j)*h/2
+        const corner=[u-i*32,v,u,v,u,v-j*32]
+        line(corner,'#63371480',7)
+        line(corner,'#fff8dfdf',4)
+      }
+    }
+    if(!less&&(c.art==='dust'||c.scene<=2&&!c.plan))for(let i=0;i<42;i++){
+      const t=(now/8100+i*.618)%1
+      dot(85+(i*419.7)%1365+123*t,275+(i*187)%520-49*t+7*Math.sin(t*7+i),
+        1+i%3*.55,'rgba(255,244,193,'+.55*Math.sin(t*Math.PI)+')')
+    }
+  }
+  if(c.channels&&c.scene==null){
     if(!less){
       for(const [x,y] of [[710,573],[936,566],[1084,524],[135,270],[681,377],[1055,677]]){
         const t=(now/2600+x*.015)%1
@@ -92,9 +169,14 @@ function terrain(s,less,now){
   }
   for(const w of c.water){
     const l=[w[0],w[1],w[2],w[3]]
-    line(l,'#0b5373',12);line(l,'#a8e8ec',5,[10,13])
+    if(c.scene!=null){
+      line(l,'#14243366',6)
+      line(l,c.scene===26?'#e7b5ff':'#bdfaff',3.5,[9,15])
+    }else{
+      line(l,'#0b5373',12);line(l,'#a8e8ec',5,[10,13])
+    }
   }
-  if(c.gate){
+  if(c.gate&&c.scene==null){
     const [x,y]=c.gate,left=Math.max(0,s.gate-s.tick),active=s.gate>s.tick&&s.tick>=0
     ctx.fillStyle=ink+'be';ctx.fillRect(x-16,y-29,32,58)
     for(const yy of [-36,36]){
@@ -114,13 +196,8 @@ function terrain(s,less,now){
     line([x-56,y-105,x+56,y-105],ink,8)
     line([x-56,y-105,x-56+(active?left/(4*HZ):1)*112,y-105],gold,4)
   }
-  const [x,y]=c.cup
-  dot(x,y,31,'#fce5a226','#fff1cfa0',2)
-  dot(x,y,21,'#141623','#e6bb76',3)
-  line([x,y,x+4,y-87],cream,4)
-  const flutter=less?0:Math.sin(now/260)*3
-  ctx.beginPath();ctx.moveTo(x+6,y-86);ctx.lineTo(x+52,y-69+flutter);ctx.lineTo(x+5,y-53);ctx.fillStyle='#ff6819';ctx.fill()
-  if(!less&&!c.channels){
+  flag(ctx,c,less?0:now/330)
+  if(!less&&!c.channels&&c.scene==null&&c.art!=='dust'){
     // Circular ripples and foam on open sea, away from the putting surface.
     const water=[[[276,186],[1360,209],[1237,130]],[[732,555],[914,632],[838,367]],[[239,392],[1096,318],[1201,592]]]
     for(const [u,v] of water[s.hole]??[[510,230],[1100,760]]){
@@ -147,6 +224,7 @@ function terrain(s,less,now){
     }
   }
 }
+const rolls=new Map()
 function ball(p,s,mine,less,watched){
   const color=colors[p.slot],r=Math.max(18,10.5/scale)
   if(!less&&p.rolling&&!p.inside){
@@ -169,8 +247,10 @@ function ball(p,s,mine,less,watched){
     ctx.translate(0,-height);ctx.scale(size,size)
   }
   if(mine||watched){
-    dot(0,0,r*1.78,'transparent',ink,7)
-    dot(0,0,r*1.78,'transparent',gold,4)
+    ctx.setLineDash([r*1.72,r*.87])
+    dot(0,0,r*1.65,'transparent','#130d1bcb',5)
+    dot(0,0,r*1.65,'transparent',gold,2.8)
+    ctx.setLineDash([])
     if(!mine||!p.rolling){
       const offset=rotation||courses[s.hole].mat&&!p.shots?1:-1
       ctx.save();ctx.translate(0,offset*r*3.3);ctx.rotate(rotation)
@@ -182,15 +262,9 @@ function ball(p,s,mine,less,watched){
     Math.hypot(p.x-courses[s.hole].tee[0],p.y-courses[s.hole].tee[1])<65||
     (!p.rolling&&s.tick-p.readyAt>=96&&narrow(s.hole,p))
   if(safe&&s.contacts&&!p.inside&&!p.z){
-    ctx.setLineDash([6,5]);dot(0,0,r*1.4,'transparent',ink,5);dot(0,0,r*1.4,'transparent','#fff',3);ctx.setLineDash([])
+    ctx.setLineDash([4,5]);dot(0,0,r*1.27,'transparent','#17101cc4',3.5);dot(0,0,r*1.27,'transparent','#fff',2);ctx.setLineDash([])
   }
-  const grad=ctx.createRadialGradient(-r*.36,-r*.55,0,0,0,r)
-  grad.addColorStop(0,'white');grad.addColorStop(.4,color);grad.addColorStop(.71,color);grad.addColorStop(1,'#243348')
-  ctx.shadowColor='#17203490';ctx.shadowBlur=6;ctx.shadowOffsetY=4
-  dot(0,0,r,grad,ink,1.8)
-  ctx.shadowColor='transparent'
-  ctx.font='900 '+r*(p.slot>8?1:1.2)+'px Barlow'
-  ctx.fillStyle='#0c243b';ctx.fillText(p.slot+1,0,1)
+  sphere(ctx,r,color,p.slot+1,rolls.get(p.slot).q,p.z>0,rotation)
   ctx.restore()
 }
 function point(x,y){return new DOMPoint(x,y).matrixTransform(screen)}
@@ -199,7 +273,26 @@ export function mouse(x,y){
   return new DOMPoint(x,y).matrixTransform(screen.inverse())
 }
 export function orient(){return rotation}
-export function draw(s,hero,follow,aim,less,now,overview){
+function sink(e,now){
+  const t=clamp((now-e.start)/e.duration,0,1),water=e.type==='water'
+  const r=Math.max(18,10.5/scale)*(1-t*t)
+  if(!r)return
+  ctx.save();ctx.translate(e.x,e.y);ctx.rotate(-rotation)
+  ctx.save();ctx.translate(0,t*8)
+  sphere(ctx,r,colors[e.slot],null,rolls.get(e.slot)?.q,true,rotation)
+  ctx.restore()
+  ctx.globalAlpha=Math.sqrt(t)
+  dot(0,t*8,r,water?'#135978':'#070918')
+  if(water){
+    ctx.globalAlpha=1-t
+    for(let i=0;i<16;i++){
+      const a=i*2.4,v=45+13*(i%5)
+      dot(Math.cos(a)*v*t,(160*t-100-v*Math.abs(Math.sin(a)))*t,3+i%4,i%2?'#abf1ff':'white','#2489aa',1)
+    }
+  }
+  ctx.restore()
+}
+export function draw(s,hero,follow,aim,less,now,overview,effects=[]){
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,devicePixelRatio)
   if(!w||!h)return
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
@@ -207,8 +300,7 @@ export function draw(s,hero,follow,aim,less,now,overview){
   }
   const vertical=h>w,zoom=follow!=null
   rotation=vertical?-Math.PI/2:0
-  const touch=canvas.parentElement.classList.contains('touch')
-  const top=vertical?63:0,foot=vertical?(hero&&touch?187:88):0
+  const top=vertical?63:0,foot=vertical?88:0
   const area=h-top-foot
   scale=vertical?Math.max(w/H,area/(zoom?570:850)):Math.min(w/W,h/H)*(zoom?1.6:1)
   const focus=s.players[follow]??hero
@@ -228,7 +320,7 @@ export function draw(s,hero,follow,aim,less,now,overview){
   ctx.transform(screen.a,screen.b,screen.c,screen.d,screen.e,screen.f)
   ctx.lineCap=ctx.lineJoin='round';ctx.textAlign='center';ctx.textBaseline='middle'
   if(!s.contacts)s={...s,gate:focus?.gate??0}
-  terrain(s,less,now)
+  terrain(s,less,now,focus)
   if(aim&&hero){
     const {angle,power}=aim
     const points=preview(hero,s.hole,angle,power,s.gate-s.tick,s.tick)
@@ -236,23 +328,45 @@ export function draw(s,hero,follow,aim,less,now,overview){
     const a=angle*deg
     const end=points.at(-1)??[hero.x,hero.y]
     const len=Math.max(16,Math.min(28+power*1.24,(end[0]-hero.x)*Math.cos(a)+(end[1]-hero.y)*Math.sin(a)-41))
-    for(const [x,y] of points){
+    for(const [x,y,kind] of points){
+      if(kind==='land'||kind==='water'){
+        const wet=kind==='water',color=wet?'#ff785f':'#45ffdf'
+        dot(x,y,18,'#0f2239bc',ink,8)
+        dot(x,y,18,'transparent',color,4)
+        if(wet){
+          line([x-7,y-7,x+7,y+7],color,4)
+          line([x-7,y+7,x+7,y-7],color,4)
+        }else dot(x,y,5,color)
+        continue
+      }
       gap+=Math.hypot(x-px,y-py);px=x;py=y
       if(gap>12&&Math.hypot(x-hero.x,y-hero.y)>46+len){
-        dot(x,y,4.4,'white',ink,1.5);gap=0
+        dot(x,y,4.4,kind==='air'?'#65faed':'white',ink,1.5);gap=0
       }
     }
     arrow(hero.x+35*Math.cos(a),hero.y+35*Math.sin(a),a,len,gold,7)
   }
   if(!less)for(const e of s.events){
     const age=s.tick-e.t
-    if(age<0||age>44||!['water','rim','bank','cup','click','blade','land','jump','exit'].includes(e.type))continue
+    if(age<0||age>44||!['water','rim','bank','cup','click','blade','land','jump','exit','glass','ring','light','blocked'].includes(e.type))continue
     ctx.globalAlpha=1-age/45
-    dot(e.x,e.y,13+age*1.26,'transparent',e.type==='water'?'#9ae9ff':e.type==='blade'?'#ff6339':cream,4)
-    if(e.type==='water')for(let j=-3;j<=3;j++)dot(e.x+j*age*.75,e.y-age*(4-Math.abs(j)*.45)+.105*age*age,5,'#abf1ff',ink,1)
+    if((courses[s.hole].art==='dust'||courses[s.hole].scene<=2&&!courses[s.hole].plan)&&e.type==='bank'){
+      for(let j=0;j<12;j++){
+        const d=age*(.5+j%4*.31)
+        dot(e.x+d*Math.cos(2.4*j),e.y+d*Math.sin(2.4*j)-age*.45,2+j%3+age*.07,j%2?'#fbdfa496':'#a16a3970')
+      }
+    }else dot(e.x,e.y,13+age*1.26,'transparent',e.type==='water'?'#9ae9ff':e.type==='blade'?'#ff6339':cream,4)
+
+    if(e.type==='glass')for(let j=0;j<14;j++){
+      const x=e.x+age*(1+Math.sin(j)*1.9),y=e.y+Math.cos(j*2.7)*age*2
+      line([x,y,x+8,y-7,x+5,y+4,x,y],'#c4faff',2)
+    }
     if(e.type==='cup')for(let j=0;j<12;j++)dot(e.x+Math.sin(j*3.66)*age*2,e.y+Math.cos(j*3.66)*age*2-age,5,colors[j])
     ctx.globalAlpha=1
   }
+  // Use interpolated world positions even when overlapping balls share a label.
+  for(const p of s.players)rolls.set(p.slot,trackRoll(rolls.get(p.slot),p,s,less))
+  if(!less)for(const e of effects)sink(e,now)
   const alive=s.players.filter(p=>!p.done&&!p.reset&&!p.dnf)
   const tee=alive.filter(p=>!p.shots)
   // Keep the focused ball in front. Number tags share a row when several
@@ -288,7 +402,7 @@ export function draw(s,hero,follow,aim,less,now,overview){
     ball({...p,x,y},s,p===hero,less,follow===p.slot)
     ctx.globalAlpha=1
   }
-  if(vertical&&courses[s.hole].gate&&point(...courses[s.hole].gate).y<top+54){
+  if(vertical&&courses[s.hole].scene==null&&courses[s.hole].gate&&point(...courses[s.hole].gate).y<top+54){
     const t=new DOMPoint(w/2,top+24).matrixTransform(screen.inverse())
     label(t.x,t.y,s.gate>s.tick&&s.tick>=0?'TOR ↖  '+((s.gate-s.tick)/HZ).toFixed(1)+' s':'TOR ↑',21)
   }

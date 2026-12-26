@@ -89,6 +89,7 @@ export class Motion{
    track.reach=Math.hypot(swing.to.x-track.x,swing.to.y-track.y)
   }
   for(const f of team.fx){
+   if(f.type==='class')continue
    const track=active.get(f.actor)
    if(!track)continue
    const target=f.to??f

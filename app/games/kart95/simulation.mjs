@@ -14,6 +14,7 @@ import {matchItems,contactOrder} from './match.mjs'
 import {makeBlocks,advanceBlocks} from './castle.mjs'
 import {makeMoles,advanceMoles} from './moles.mjs'
 import {makeSchool,updateSchools,fishContact} from './fish.mjs'
+import {restorePoles,strikePole} from './pole-flight.mjs'
 
 export const countdownTicks=art=>art.lightArt?336:180
 export const active=p=>!p.eliminated&&p.finish==null&&p.duelAge==null&&!p.dnf
@@ -79,7 +80,7 @@ export function createRace(roster,settings,transitionSeed,retry=false,options={}
   const setback=staggered||match||timeTrial?5:options.gridOffset?.(road,roster)??5
   const players=roster.map((person,i)=>{
     // Keep network seats stable while moving karts to the previous finishing order.
-    const rank=settings.mode==='cup'?(person.gridRank??(grandPrix?8-i:i+1)):i+1
+    const rank=settings.mode==='cup'||settings.mode==='series'?(person.gridRank??(grandPrix?8-i:i+1)):i+1
     const slot=rank-1
     const s=road.arena?i*road.length/roster.length:-setback-Math.floor(slot/3)*5,side=road.arena?0:(slot%3-1)*4.5*(road.mirror?-1:1)
     let pos=road.safe(s,side,road.arena&&!pair)
@@ -124,6 +125,7 @@ export function createRace(roster,settings,transitionSeed,retry=false,options={}
   const balloons=road.arena&&settings.balloons===true
   if(balloons)for(const p of players)p.balloons=3
   const end=options.deadline?.(road,balloons,timeTrial,settings)??null
+  if(road.gba&&timeTrial)players[0].gbaTrial=true
   const schoolClass=grandPrix&&players[1].bot!=null&&settings.enabled===classicItems?settings.cc:undefined
   const r={road,settings,players,fish:makeSchool(road,settings.mode==='trial',schoolClass,transitionSeed,retry),pickups:settings.mode==='trial'?[]:pickups(road,settings.enabled),objects:[],tick:-countdownTicks(road.art),end,done:false}
   // $10C2 first changes on an odd frame after the grid is set up.
@@ -173,6 +175,12 @@ export function createRace(roster,settings,transitionSeed,retry=false,options={}
   r.moles=makeMoles(road,settings.cc,retry?transitionSeed:undefined)
   if(r.moles?.shared)r.itemRandom.seed=r.moles.seed
   if(road.castle)r.castle=makeBlocks()
+  else if(settings.mode!=='trial'&&[2,6].includes(road.art.objectType)){
+    // Four clocks recur along the course. Keep them independent of the
+    // item sequence when the GP's projection groups are not present.
+    r.stones=makeBlocks()
+    r.stoneRandom={seed:0x4975^settings.track}
+  }
   if(road.groupAt)for(const p of players){road.updateZone?.(p);p.objectGroup=road.groupAt(p.zone)}
   if(r.fish){
     if(settings.mode==='trial')for(const p of players)if(p.bot==null)p.trialPad=0
@@ -183,6 +191,25 @@ export function createRace(roster,settings,transitionSeed,retry=false,options={}
     updateSchools(r)
   }
   return r
+}
+// Pole.asm down_dossun and Sub_sound.asm sound_zusin. Choose the closest
+// audible impact for each listener, using the original projected size.
+function recordStomps(r,objects){
+  if(r.tick<0)return
+  for(const p of r.players){
+    const flip=p.mirror?-1:1,axes=projection(Math.round(p.dir*flip/turnUnit)+16384)
+    let size=0
+    for(const o of objects){
+      const dx=o.x-p.x,dy=(o.y-p.y)*flip
+      // Repeated animation slots can also land across the course.
+      if(dx*dx+dy*dy>90*90)continue
+      const s=project(axes,Math.round(dx*10),Math.round(dy*10))[0]
+      if(s>=64&&s<320)size=Math.max(size,s)
+    }
+    if(!size)continue
+    p.stompTick=r.tick
+    p.stompSound=size>=160?'stompNear':size>=96?'stompMid':'stompFar'
+  }
 }
 // $81:82E8 / $81:8328 swap just the first inverted pair per list.
 // $81:9751 / $81:9777 then test consecutive sprites in either view.
@@ -1216,6 +1243,7 @@ export function botKeys(p,r){
   // Leave clearance before a pipe on the ideal line, including on the
   // approach immediately after a rebound. Mirror chooses the same lane.
   if(road.pipes)for(const o of road.pipes[p.pipeSector]){
+    if(road.actorEvents?.[road.obstacles.indexOf(o)])continue
     const distance=Math.hypot(o.x-p.x,o.y-p.y)
     if(distance>ahead+8)continue
     const path=road.locate({...o,s:p.s+distance,side:0})
@@ -1294,34 +1322,78 @@ function contacts(r,schoolPanels){
   if(r.fish)updateSchools(r)
   if(schoolPanels)for(const p of schoolPanels)collect(r,p)
   if(r.moles&&!r.moles.shared&&r.tick>0)advanceMoles(r.moles)
+  restorePoles(r)
   const gba=r.road.propsAt?.(r.tick)
+  const blocks=r.castle||r.stones
+  if(blocks?.some(b=>b.phase===3&&b.timer===14))
+    recordStomps(r,r.road.obstacles.filter((_,slot)=>{
+      const b=blocks[slot&3]
+      return b.phase===3&&b.timer===14&&!r.road.actorEvents?.[slot]
+    }))
+  else if(gba?.some(o=>o.landed))recordStomps(r,gba.filter(o=>o.landed))
   if(r.road.obstacles)for(const p of r.players){
     if(r.road.groupAt&&(r.tick&1))p.objectGroup=r.road.groupAt(p.zone)
     if(r.road.pipes&&(r.tick&1))p.pipeSector=r.road.pipeSector(p.zone)
-    if(!active(p)||!p.online||p.bot!=null&&!p.padBot||p.rescue||p.ghost)continue
+    if(!active(p)||!p.online||p.bot!=null&&!p.padBot||p.rescue||p.ghost||p.barrel)continue
     if(gba){circuitContact(r,p,gba);continue}
-    if(p.shield||p.star)continue
-    if(r.road.pipes){pipeContact(p,r.road.pipes[p.pipeSector]);continue}
+    if(p.star){strikePole(r,p);continue}
+    if(p.shield||p.poleUntil>r.tick)continue
+    const removed=r.road.actorEvents
+    if(r.road.pipes){
+      const group=r.settings.preset?r.road.obstacles:r.road.pipes[p.pipeSector]
+      pipeContact(p,removed?group.filter(o=>!removed[r.road.obstacles.indexOf(o)]):group)
+      continue
+    }
     if(r.fish){fishContact(r,p);continue}
     // The four Ghost Valley objects mark the edge without hitting karts.
     if(r.road.art.objectType===1)continue
-    const objects=r.road.groupObjects?.(p.objectGroup)||r.road.obstacles
+    const objects=r.settings.preset?r.road.obstacles:r.road.groupObjects?.(p.objectGroup)||r.road.obstacles
     for(const [slot,obj] of objects.entries()){
+      if(removed?.[r.road.obstacles.indexOf(obj)])continue
       if(r.moles){
-        const mole=r.moles.slots[slot]
+        const mole=r.moles.slots[slot&3]
         if(mole.state!==4||r.moles.shared&&!mole.z&&mole.v>0)continue
       }
-      if(obj.lift||r.castle&&(p.crush||p.contactLock||r.castle[slot].z>=1024))continue
-      const contact=r.settings.mode==='trial'||r.road.groupAt?kartOverlap(p,obj,1):distance(p,obj)<5
+      const block=(r.castle||r.stones)?.[slot&3]
+      if(obj.hidden||obj.dxRow===7||obj.lift>(r.road.dx?2:0)||block&&(p.crush||p.contactLock||block.z>=1024||p.rocket||p.mega||p.water||p.waterExit||p.feather))continue
+      const contact=block||r.settings.mode==='trial'||r.road.groupAt?kartOverlap(p,obj,1):distance(p,obj)<5
       if(contact){
-        if(r.castle){
-          const block=r.castle[slot]
-          p.lastBlock=slot
-          if(block.v<0)flatten(p,r.tick&1)
-          else pipeContact(p,[obj],true)
+        if(block){
+          // Hit.asm ch_dosun / exit_dosun. A falling block crushes.
+          // A stationary castle block only pushes back. Map 5 also spins.
+          p.lastBlock=slot&3
+          if(r.road.art.objectType===6){
+            const beforeCoins=p.coins
+            if(hit(p,null,r)){
+              // hit already deducted up to four coins. Emit exactly this
+              // loss, without applying a second debit.
+              if(r.looseCoins)r.policy.dropCoins(r,p,Math.min(4,beforeCoins))
+              else if(beforeCoins){
+                p.scatterAge=0;p.scatterCount=Math.min(4,beforeCoins)
+                p.scatterLeft=r.panelPhase;p.scatterStart=r.coinPhase
+              }
+              p.itemHit=r.tick;p.hitSound='itemspin'
+            }
+          }else if(block.v<0){
+            p.pipeHit=(p.pipeHit||0)+1
+            cancelDrift(p);flatten(p,r.tick&1)
+          }else pipeContact(p,[obj],true)
         }
         else if(r.moles)moleContact(p,r.moles.shared)
-        else if(r.road.groupAt&&r.road.art.objectType===4)plantContact(p)
+        else if((r.road.groupAt||r.road.dx)&&r.road.art.objectType===4)plantContact(p)
+        else if(obj.dxRow===11){
+          if(p.air||p.rampZ||p.water||p.spin||p.rocket||p.crush)continue
+          cancelDrift(p)
+          p.x=obj.x;p.y=obj.y;p.heading=p.dir
+          p.dx=p.dy=p.force=p.v=p.slide=p.lean=p.rack=p.turn=p.faceOffset=p.skid=p.boost=0
+          p.barrelIn=(p.barrelIn||0)+1
+          p.barrel=p.air=1;p.rampZ=486
+        }
+        else if([2,3,4,5,8,13,14].includes(obj.dxRow))pipeContact(p,[obj],true)
+        else if(r.road.dx){
+          if(p.air||p.rampZ||p.feather)continue
+          if(hit(p,null,r)&&[6,12].includes(obj.dxRow))p.dxFlame=r.tick
+        }
         else hit(p)
         break
       }
@@ -2000,7 +2072,7 @@ export function step(r,inputs){
     // Pickup sampling precedes the vertical landing update.
     p.rampIn=!!(p.rampZ||p.lowRamp||p.hopping&&p.hopZ>0)
     rememberMotion(p)
-    if((r.road.pipes||r.rivals)&&!p.bump){
+    if((r.road.pipes||r.rivals||r.stones)&&!p.bump){
       const turn=(p.mirror?-1:1)*(Number(!!(p.held&RIGHT))-Number(!!(p.held&LEFT)))
       // $10C4 holds the buttons in the high byte and new edges below.
       const pad=(p.held&GAS?128:0)|(p.held&BRAKE?64:0)|(turn>0?1:turn<0?2:0)
@@ -2044,6 +2116,7 @@ export function step(r,inputs){
     }
     advanceLap(r,p,previousY,before)
   }
+  if(r.stones)advanceBlocks(r.stones,r.tick>0,r.stoneRandom)
   if(r.castle){
     // Sample the new zone after movement on even fields. The next
     // projection uses this group until the following refresh.
@@ -2143,7 +2216,7 @@ export function step(r,inputs){
     }
   }
   const winner=sorted.find(p=>!p.dnf)
-  if(r.settings.preset&&r.settings.mode==='race'&&!r.duel&&winner?.finish!=null&&winner.finishTick!=null){
+  if(r.settings.preset&&['race','series'].includes(r.settings.mode)&&!r.duel&&winner?.finish!=null&&winner.finishTick!=null){
     winner.winAge=r.tick-winner.finishTick
     winner.wrong=false
   }

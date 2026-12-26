@@ -10,9 +10,9 @@ Unter **Schlachtfeld → Karte** wählt die Spielleitung eine von drei Karten. A
 | Zwillingsklamm | 148,8 Kacheln | Am Schrein im Norden könnt ihr die Seite wechseln. Danach führen zwei getrennte Brücken zur letzten Rampe. Nur die letzten acht Kacheln verlaufen gemeinsam. |
 | Natternhain | 149,2 Kacheln | Die Wege treffen sich schon vor der Brücke. Wachtürme in den beiden Innenkurven können jeden Gegner auf zwei Wegstücken erreichen. Die Burg hat einen Nordzugang. |
 
-Die Standardpartie umfasst **30 Wellen in 25 Minuten** zuzüglich Vorbereitung und Restkampf. Auf Normal sollten Teams ihre Rollen verteilen. Plant für Flieger Fernangriffe ein, unterbrecht gegnerische Zauber und stimmt eure Forschung auf die nächsten Wellen ab. Türme sichern einzelne Zugänge. Die KI hält beim Bau Laufwege frei und kauft in Kampfpausen ein.
+Voreingestellt sind **Endlos**, **Jeder für sich** und **Normal**. Bis zum Ende der 100. Welle vergehen 83 Minuten und 20 Sekunden zuzüglich Vorbereitung und Pausen. Auf Normal sollten Teams ihre Rollen verteilen. Plant für Flieger Fernangriffe ein, unterbrecht gegnerische Zauber und stimmt eure Forschung auf die nächsten Wellen ab. Türme sichern einzelne Zugänge. Die KI hält beim Bau Laufwege frei und kauft in Kampfpausen ein.
 
-Die Spielleitung entscheidet vor dem Start über **Torregel** und **Endphase**.
+Die Spielleitung wählt die **Torregel**. Bei einer festen Wellenzahl kann sie außerdem die **Endphase** festlegen.
 
 | Endphase | Nach der letzten regulären Welle |
 |---|---|
@@ -22,7 +22,19 @@ Die Spielleitung entscheidet vor dem Start über **Torregel** und **Endphase**.
 
 Bei einer festen Wellenzahl endet die Partie im Wettbewerb, sobald nur eine Burg übrig ist.
 
-**Schlachtfeld → Wellen → Endlos** setzt die Endphase aus. Alle Burgen spielen bis zu ihrem Fall. Die Partie endet erst mit der letzten Burg, auch wenn bereits alle anderen Teams ausgeschieden sind. Helden können weiterhin zurückkehren. Die Gegner erhalten nach Welle 30 den zusätzlichen Druck des Endlosstroms. In der Konkurrenz entscheidet die Überlebenszeit der Burg vor den Punkten. An einer gemeinsamen Burg bleibt die Einzelwertung der Helden erhalten.
+**Schlachtfeld → Wellen → Endlos** setzt die Endphase aus. Alle Burgen spielen bis zu ihrem Fall. Die Partie endet erst mit der letzten Burg, auch wenn bereits alle anderen Teams ausgeschieden sind. Helden können weiterhin zurückkehren. Ab Welle 101 steigen Leben und Schaden der Gegner in der Apokalypse zusätzlich. In der Konkurrenz entscheidet die Überlebenszeit der Burg vor den Punkten. An einer gemeinsamen Burg bleibt die Einzelwertung der Helden erhalten.
+
+### Fünf Spielphasen
+
+Die Uhr zeigt in Endlos die Phase und die Welle. Beim Phasenwechsel erscheint ein kurzer Hinweis. In allen Modi zeigt der Tooltip der Uhr die aktuelle Phase.
+
+| Wellen | Phase | Schwerpunkt |
+|---|---|---|
+| 1–15 | Aufbau | Vorposten, erste Türme und Burg |
+| 16–35 | Expansion | Wachauge vor Welle 23, Wirtschaft, Festung und Schmiede |
+| 36–60 | Festigung | Spezialtürme, Zitadelle und Runenkunde |
+| 61–100 | Dominanz | Meisterbau, Turmstufe 5 und Heldenstufe 30 |
+| Ab 101 | Apokalypse | Unter steigender Belastung überleben |
 
 ### Gegner des 30-Wellen-Zyklus
 
@@ -49,7 +61,7 @@ Die Wellenbezeichnungen stehen für Gegnertypen. Nur wenn die Spielleitung für 
 | 22 | Klingenkrieger | Keld Beilhand |
 | 30 | Doppelkopfoger | Vorr Zwiegrimm |
 
-Der Zyklus wiederholt sich ab Welle 31. Gegnerstärke und Bossabstand richten sich weiterhin nach der tatsächlichen Wellennummer.
+Der Zyklus wiederholt sich ab Welle 31. Der Bossabstand zählt die tatsächlichen Wellen. Die Stärke der Gegner wächst in langen Partien langsamer.
 
 ## Ton und Musik
 
@@ -71,13 +83,19 @@ Die Umsetzung orientiert sich am [untersuchten Tidewater-Stand](https://github.c
 ## Erste Partie am Felsenpass
 
 1. Öffne in LANcade **Castle Carnage → Schlachtfeld**. Wähle Karte, Landschaft und Torregel. Für eine erste Partie empfehlen sich zehn Wellen auf Normal mit 15 Sekunden Vorbereitung.
-2. **Jeder für sich** ist voreingestellt. Jeder Spieler verteidigt eine eigene Burg. Spielst du allein, füge unter **Aufstellung** eine KI hinzu oder wähle **Gemeinsame Burg**. Für mehrere Teams wähle **Teamkampf**.
-3. Sichert die Zugänge oder fangt beide Kolonnen an einer Engstelle ab. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden. Sammelt mit zwölf regulären Abschüssen vier Stein und startet mit **B** den Wiederaufbau.
-4. Wähle deinen Helden per Linksklick oder **F1** und öffne mit **B** das Baumenü. **Umschalt + Klick** auf einen Turm behält den Bauplan für mehrere Standorte. Rechtsklick oder Esc beendet den Mehrfachbau. Die Schmiede verbessert Türme, die Akademie erhöht Attribute. Im **Burghof** könnt ihr Händler, Schmiede und Akademie je einmal pro Team bauen. Der goldene Kreis reicht fünf Baufelder vom Schloss aus. Die Mitte eines freien Feldes muss darin liegen. Wege, Klippen und die unmittelbare Schlossfläche bleiben gesperrt. Die Bestellung reserviert das Gebäude, bis es fertig ist. Abbruch oder Verkauf geben den Bauplan wieder frei.
+2. **Jeder für sich** ist voreingestellt. Jeder Spieler verteidigt eine eigene Burg. Spielst du allein, füge unter **Spieler** eine KI hinzu oder wähle **Gemeinsame Burg**. Für mehrere Teams wähle **Teamkampf**.
+3. Sichert die Zugänge oder fangt beide Kolonnen an einer Engstelle ab. Die Minikarte bewegt die Kamera, die Leertaste zentriert deinen Helden. Startet den Wiederaufbau mit **B** für vier Stein. Dafür braucht ihr zwölf reguläre Abschüsse.
+4. Wähle deinen Helden per Linksklick oder **F1** und öffne mit **B** das Baumenü. **Umschalt + Klick** auf einen Turm behält den Bauplan für mehrere Standorte. Rechtsklick oder Esc beendet den Mehrfachbau. Die Schmiede verbessert Türme, die Akademie erhöht Attribute. Im **Burghof** könnt ihr Waffenkammer, Apotheke, Arkanladen, Schmiede und Akademie je einmal pro Team bauen. Der goldene Kreis reicht fünf Baufelder vom Schloss aus. Die Mitte eines freien Feldes muss darin liegen. Wege, Klippen und die unmittelbare Schlossfläche bleiben gesperrt. Die Bestellung reserviert das Gebäude, bis es fertig ist. Abbruch oder Verkauf geben den Bauplan wieder frei.
 
 Über **Held wählen** öffnest du mit deinem Nickname das LANcade-Profil. Der Name steht auch über dem Helden. Beim unveränderten lokalen Standardnamen „Host“ steht dort für dich „Du“. Über **Nickname festlegen** kannst du ihn ändern.
 
 Bei **Durchbruch** kostet ein Gegner am Tor sofort 120 Burgleben, ein Elitegegner 240 und ein Boss 600. Er verschwindet ohne Beute. Bei **Belagerung** kämpft er am Tor weiter. Das lässt euch Zeit, ihn abzufangen, kann aber deutlich mehr Burgleben kosten. **Belagerung** ist voreingestellt.
+
+### Spielschwierigkeit
+
+Unter **Spiel → Schwierigkeit** wählst du den Druck der Gegner für die ganze Partie. **Leicht** verringert Gegnerzahl, Leben und Schaden. **Normal** ist voreingestellt. Auf **Schwer** bleiben die ersten zwei Wellen wie auf Normal. Von Welle 3 bis 10 steigt die zusätzliche Stärke schrittweise an. Bei allen drei Stufen zählt für die Teamgröße die Besetzung am Anfang der Partie.
+
+Unter **Spieler** kannst du unabhängig davon die KI-Stärke für jeden Bot festlegen.
 
 ## Gemeinsame Pause
 
@@ -85,34 +103,55 @@ Bei **Durchbruch** kostet ein Gegner am Tor sofort 120 Burgleben, ein Elitegegne
 
 ## Gemeinsamer Schlossausbau
 
-Klicke auf das Schloss oder oben links auf die Burganzeige. Nach den genannten Wellen kannst du den Ausbau für das ganze Team starten. Die Burg bezahlt mit dem gemeinsamen Steinvorrat. Je drei reguläre Abschüsse bringen einen Stein, ein Boss bringt zehn. Der Steinbruch liefert je nach Stufe alle 15, 10 oder 6 Sekunden einen weiteren Stein. Das Bautempo verändert die Dauer. Ein lebender Held kann den Ausbau aus jeder Entfernung starten. Er behält seinen bisherigen Befehl. Der Ausbau geht auch nach seinem Tod weiter. Reine KI-Teams starten den Ausbau automatisch. Nach jeder abgeschlossenen Stufe vergehen 30 Sekunden bis zum nächsten Ausbau. Das Kreissegment im Symbol zeigt die Restzeit.
+Klicke auf das Schloss oder oben links auf die Burganzeige. Nach den genannten Wellen kannst du den Ausbau für das ganze Team starten. Die Burg bezahlt mit dem gemeinsamen Steinvorrat. Für die ersten vier Steine braucht ihr jeweils drei reguläre Abschüsse, dann zwei. Später sinkt der Ertrag wieder. Jeder besiegte Boss bringt zehn Stein. Der Steinbruch liefert je nach Stufe alle 15, 10 oder 6 Sekunden einen weiteren Stein. Das Bautempo verändert die Dauer. Ein lebender Held kann den Ausbau aus jeder Entfernung starten. Er behält seinen bisherigen Befehl. Der Ausbau geht auch nach seinem Tod weiter. Reine KI-Teams starten den Ausbau automatisch. Nach einer Stufe beträgt die Wartezeit höchstens 30 Sekunden. Das Kreissegment im Symbol zeigt die Restzeit.
+
+Alle Partien verwenden denselben **100-Wellen-Plan**. Auch bei einem frühen Ende bleiben Preise, Freischaltungen, Forschungszeiten und Erfahrungsbedarf gleich. Die Fristen beziehen sich auf abgeschlossene Wellen. Die Spielleitung kann die Erträge und das Bautempo weiterhin separat einstellen.
 
 | Stufe | Frühester Start | Dauer bei 100 % | Neue Baupläne |
 |---|---|---|---|
 | 0 · Ruine | Spielbeginn, 460 Startgold pro Held | – | Noch kein Gebäudebau |
 | 1 · Vorposten | 4 Stein | 12 s | Wachturm und Kanonenturm |
-| 2 · Burg | Nach Welle 1, 12 Stein | 60 s | Eisturm, Wachauge bei Kriegsnebel, Goldmine, Steinbruch, Händler, Spellbringer im Wettkampf und Turmausbau auf Stufe 2 |
-| 3 · Festung | Nach Welle 2, 28 Stein | 90 s | Flugabwehr, Heiligtum, Manabrunnen, Schmiede und Giftturm mit Mechanik |
-| 4 · Zitadelle | Nach Welle 5, 50 Stein | 120 s | Bastion, Kriegsbanner, Akademie, Blitzturm mit Mechanik und Magierturm mit Runenkunde |
+| 2 · Burg | Nach Welle 6, 71 Stein | 150 s | Eisturm, Flugabwehr, Wachauge, Goldmine, Steinbruch, Waffenkammer, Apotheke, Arkanladen, Spellbringer und Turmausbau auf Stufe 2 |
+| 3 · Festung | Nach Welle 22, 195 Stein | 240 s | Heiligtum, Manabrunnen, Schmiede und Giftturm mit Mechanik |
+| 4 · Zitadelle | Nach Welle 44, 391 Stein | 360 s | Bastion, Kriegsbanner, Akademie, Halle der Ahnen, Blitzturm mit Mechanik und Magierturm mit Runenkunde |
 
-Ab der Festung gibt es Mechanik und Stahlspitzen. Die Zitadelle öffnet die übrige Forschung. In kurzen Partien sind die späten Stufen nicht erreichbar.
+Ab der Festung gibt es Mechanik und Stahlspitzen. Die Zitadelle öffnet die übrige Forschung. Für Runenkunde und Meisterbau gelten zusätzliche Wellenziele.
+
+Die [Turmmatrix](Castle-Carnage-Turmmatrix.md) zeigt Schaden, Reichweite, Kosten und Freischaltungen jeder Stufe.
+
+Die **Halle der Ahnen** kostet 178 Stein. Ihr könnt sie einmal pro Burg ab der Zitadelle im Burghof errichten. Sobald alle neun Forschungen in Schmiede und Akademie abgeschlossen sind, kann jeder lebende Held für das ganze Team forschen. Es läuft immer ein Auftrag. Die erste Stufe jeder Reihe kostet 1.000 eigenes Gold und 20 gemeinsame Stein und dauert 60 Sekunden. Mit jedem weiteren Rang steigen die Preise der Reihe um 40 % vom ungerundeten Wert und die Dauer um 15 Sekunden bei normalem Bautempo. Werkbann pausiert den Auftrag. Bereits erworbene Ränge bleiben erhalten.
+
+| Reihe | Zuwachs je Rang |
+|---|---|
+| Waffenmeisterschaft | +3 % Turmschaden |
+| Verstärkte Mauern | +2 % des ursprünglichen Burglebens, auch als zusätzliche aktuelle LP |
+| Kriegskunst | +3 % Heldenangriff |
+| Arkane Meisterschaft | +3 % Zauberkraft |
+| Vitalität | +3 % maximales Heldenleben |
+| Präzisionsmechanik | +1 % Angriffstempo der Türme |
+
+Die Schmiede kostet 107 Stein, die Akademie 142, die drei Geschäfte zusammen 53 und der Steinbruch 43. Turm- und Minenausbauten dauern auf den Stufen 2 bis 5 bei normalem Tempo 40, 60, 90 und 120 Sekunden.
 
 ### Schmiede und Versorgung
 
 Öffne die Schmiede und wähle **Forschung**. Alle Spieler eurer Burg sehen dieselbe Warteschlange. Du bezahlst beim Einreihen. Die Schmiede arbeitet die Aufträge der Reihe nach ab und kann bis zum Ende der letzten Forschung nicht verkauft werden. Du kannst eine Folgestufe vorbestellen, sobald ihre Voraussetzung läuft oder in der Warteschlange steht. Der Vorteil gilt für das gesamte Team ab Abschluss der jeweiligen Forschung.
 
+Die Preise gelten für einen Helden. Jeder weitere Held der Startbesetzung erhöht die gemeinsamen Forschungskosten um 8 %, bis maximal 40 %. Bezahlt wird mit persönlichem Gold.
+
 | Forschung | Gold | Bei 100 % Bautempo | Voraussetzung in der Schmiede |
 |---|---:|---:|---|
-| Mechanik | 110 | 20 s | – |
-| Runenkunde | 180 | 30 s | Mechanik |
-| Meisterbau | 250 | 40 s | Runenkunde |
-| Stahlspitzen | 120 | 20 s | – |
-| Optik | 140 | 30 s | Stahlspitzen |
-| Getriebe | 170 | 30 s | Stahlspitzen |
+| Mechanik | 710 | 90 s | – |
+| Runenkunde | 1.420 | 150 s | Mechanik, nach Welle 52 |
+| Meisterbau | 2.663 | 240 s | Runenkunde, nach Welle 73 |
+| Stahlspitzen | 888 | 90 s | – |
+| Optik | 1.065 | 120 s | Stahlspitzen |
+| Getriebe | 1.420 | 150 s | Stahlspitzen |
 
-Die **Akademie** erforscht jeweils ein Heldenattribut in sechs Sekunden. Das **Heiligtum** heilt automatisch um 7 LP pro Sekunde und Stufe. Der **Manabrunnen** spendet 4 MP pro Sekunde und Stufe. Im grünen oder blauen Wirkungsbereich zählt jeweils die stärkste Aura desselben Typs. Beide Gebäude lassen sich direkt ausbauen. Am Helden steigen grüne Partikel für die Heilung und blaue für die Manaregeneration auf. Überlappen sich die Bereiche, siehst du beide Farben.
+Die **Akademie** erforscht jeweils ein Heldenattribut in 90 Sekunden zum Grundpreis von 1.065 Gold. Das **Heiligtum** heilt automatisch um 7 LP pro Sekunde und Stufe. Der **Manabrunnen** spendet 4 MP pro Sekunde und Stufe. Im grünen oder blauen Wirkungsbereich zählt jeweils die stärkste Aura desselben Typs. Beide Gebäude lassen sich direkt ausbauen. Am Helden steigen grüne Partikel für die Heilung und blaue für die Manaregeneration auf. Überlappen sich die Bereiche, siehst du beide Farben.
 
-Pro Held ist eine **Goldmine** möglich. Für 180 Gold liefert sie bei normalem Ertrag 2 Gold pro Sekunde. Die vier Ausbauschritte kosten 200, 340, 540 und 800 Gold und steigern den Ertrag auf 3, 5, 8 und 12 Gold pro Sekunde. Die Burg erlaubt Stufe 2, die Festung Stufe 3 und die Zitadelle Stufen 4 und 5. Während des Baus, des Ausbaus und nach dem Tod des Besitzers bis zur Wiederbelebung ruht die Förderung.
+Pro Held ist eine **Goldmine** möglich. Für 150 Gold liefert sie bei normalem Ertrag 1 Gold pro Sekunde. Die vier Ausbauschritte kosten 328, 796, 1.456 und 2.663 Gold und steigern den Ertrag auf 2, 3,5, 5 und 7 Gold pro Sekunde. Die Burg erlaubt Stufe 2, die Festung Stufe 3 und die Zitadelle Stufe 4. Die letzte Stufe benötigt zusätzlich Runenkunde. Während des Baus, des Ausbaus und nach dem Tod des Besitzers bis zur Wiederbelebung ruht die Förderung.
+
+Persönliche Beschwörungen sterben ebenfalls mit dem Helden. Die **Bastion** behält ihre Schutzaura und stellt einen Krieger je Ausbaustufe. Die erste Wache erscheint nach dem Bau. Fehlende Krieger rücken einzeln im Abstand von zwölf Sekunden nach. Sie verteidigen das Gebäude gegen sichtbare Bodengegner und kehren anschließend zurück. Die Wache belegt keine Begleiterplätze. Beim Verkauf zieht sie ab.
 
 ## Bauen und Lauftempo
 
@@ -122,7 +161,7 @@ Ein Bauauftrag reserviert Gold und Platz. Die gestrichelte Linie verbindet bei a
 
 ### Spielerfarben und Begleiter
 
-Gebäude und Begleiter tragen die Farbe ihres Besitzers. Begleiter greifen nur Gegner im Umkreis von 185 Einheiten um ihren Helden an. Entfernen sie sich weiter, kehren sie bis auf 72 Einheiten zu ihm zurück. Beim Hexenmeister können die eigenen Skelette den Helden passieren und umgekehrt. Nach Ende der Beschwörung zerfallen sie. Alle Helden können durch ihre eigenen Söldner laufen. Ein Vertrag für 90 Gold ruft zwei Kämpfer mit je 180 Leben. Sie bleiben bis zum Tod und können von Nahkämpfern, Geschossen und Flächenzaubern getroffen werden. Für den Vertrag brauchst du zwei freie Plätze unter den zehn Begleiterplätzen.
+Gebäude und Begleiter tragen die Farbe ihres Besitzers. Begleiter greifen nur Gegner im Umkreis von 185 Einheiten um ihren Helden an. Entfernen sie sich weiter, kehren sie bis auf 72 Einheiten zu ihm zurück. Beim Hexenmeister können die eigenen Skelette den Helden passieren und umgekehrt. Nach Ende der Beschwörung zerfallen sie. Alle Helden können durch ihre eigenen Söldner laufen. Ein Vertrag für 90 Gold ruft zwei Kämpfer mit je 180 Leben. Sie sterben mit ihrem Helden und können von Nahkämpfern, Geschossen und Flächenzaubern getroffen werden. Für den Vertrag brauchst du zwei freie Plätze unter den zehn Begleiterplätzen.
 
 ### Wege und Hindernisse
 
@@ -164,9 +203,9 @@ Wie in [Tidewaters Kampflogik](https://github.com/nlwstein/tidewater/blob/d759f5
 
 ## Turmausbau und Schlachtbilanz
 
-Angriffstürme suchen vor jedem Schuss selbst das nächste sichtbare und erreichbare Ziel. Kanonen treffen nur Bodengegner, Flugabwehrtürme nur Flieger. Ein lebender Held kann eigene Türme, Versorgungsgebäude und seine Goldmine von überall ausbauen. Ein Klick auf einen eigenen Turm zeigt den Preis, die Dauer und den Sprung von der aktuellen zur nächsten Stufe. Bei normalem Bautempo dauert der Ausbau 20 Sekunden. Balken am Gebäude und im HUD zeigen den Fortschritt. Der Neubau dauert weiterhin drei Sekunden, bei Schmiede, Akademie und Händler fünf.
+Angriffstürme suchen vor jedem Schuss selbst das nächste sichtbare und erreichbare Ziel. Kanonen treffen nur Bodengegner, Flugabwehrtürme nur Flieger. Ein lebender Held kann eigene Türme, Versorgungsgebäude und seine Goldmine von überall ausbauen. Ein Klick auf einen eigenen Turm zeigt den Preis, die Dauer und den Sprung von der aktuellen zur nächsten Stufe. Bei normalem Bautempo dauern die vier Ausbauschritte 40, 60, 90 und 120 Sekunden. Balken am Gebäude und im HUD zeigen den Fortschritt. Der Neubau dauert weiterhin drei Sekunden, bei Schmiede, Akademie und den drei Geschäften fünf.
 
-Unter jedem fertigen Turm steht ein goldgerahmtes Pixelschild in Spielerfarbe pro Stufe. Während des Ausbaus zeigt die Anzeige die Restzeit. Spielernamen, Gebäudenamen und Aktionsflächen verwenden die lokal eingebundene Schrift [Grenze](https://github.com/google/fonts/tree/main/ofl/grenze) von Omnibus-Type ([Lizenz](../app/public/castle/art/Grenze-OFL.txt)).
+Die Edelsteinleiste unter einem fertigen Turm zeigt seine Ausbaustufe. Während des Ausbaus zeigt die Anzeige die Restzeit. Spielernamen, Gebäudenamen und Aktionsflächen verwenden die lokal eingebundene Schrift [Grenze](https://github.com/google/fonts/tree/main/ofl/grenze) von Omnibus-Type ([Lizenz](../app/public/castle/art/Grenze-OFL.txt)).
 
 **Oben rechts** siehst du die laufende Rangliste. Mehr verbleibende Burg-LP sind besser. Bei Gleichstand entscheiden die Abschüsse. Gefallene Burgen bleiben nach Überlebenszeit geordnet. Bei einer gemeinsamen Burg stehen unter dem Gesamtwert die Spieler nach ihren Abschüssen. Gleichstände teilen sich den Platz. Ab sechs Einträgen siehst du die ersten drei und deinen eigenen Eintrag. Auszeichnungen zählen erst bei der Siegerehrung.
 
@@ -178,10 +217,10 @@ Mit **Heimkehr** weichst du bereits anfliegenden, auf deinen Helden gerichteten 
 
 Vor dem Start legt die Spielleitung unter **Schlachtfeld → Kriegsnebel** die Sicht für alle Teams fest. Die Wahl gilt bis zum Ende der Partie und bleibt beim Wiedereinstieg erhalten. Im Spiel zeigt **?** die geltende Regel an.
 
-- **Aus** ist voreingestellt. Spielfeld und Minikarte zeigen die gesamte Karte und alle Einheiten, einschließlich der Schatten.
+- **Aus** ist voreingestellt. Spielfeld und Minikarte zeigen die gesamte Karte. Unsichtbare Gegner bleiben verborgen.
 - **An** zeigt nur die aktuelle Sicht eurer Burg, lebenden Helden, Begleiter und fertigen Gebäude. Verlässt der letzte Späher ein Gebiet, verschwindet es wieder im Nebel. Gegner außerhalb der Sichtweite könnt ihr nicht als Ziel wählen.
 
-Das **Wachauge** erweitert die Teamsicht und ist nur mit aktivem Kriegsnebel verfügbar. Die Hordenanzeige zählt in beiden Modi alle Gegner der Welle.
+Geister in Welle 3 und 13 bleiben sichtbar. Unsichtbarkeit ist ab Welle 15 möglich. Die erste passende Geisterwelle ist Welle 23, danach folgt alle zehn Wellen eine weitere. Das Wachauge könnt ihr ab der Burg für 80 Gold errichten. Nur ein **Wachauge** deckt sie innerhalb seines Radius für alle Verteidiger auf. Es lässt sich mit und ohne Kriegsnebel bauen. Beim Ausbau behalten Gebäude die Sichtweite der vorherigen Stufe, das Wachauge auch die Enttarnung. Die Hordenanzeige zählt in beiden Modi alle Gegner der Welle.
 
 ## Auswahl und Befehle
 
@@ -192,7 +231,7 @@ Zu Beginn ist nichts ausgewählt. Ein Linksklick zeigt im Befehlsfeld die Werte 
 - Ziehe bei gedrückter linker Maustaste ein Rechteck über deinen Helden. Ein grüner Rahmen zeigt deine Auswahl an. Verbündete haben einen gelben, Gegner einen roten Rahmen. Lass los, um sie zu bestätigen. Escape bricht den Vorgang ab.
 - In einer fremden Ansicht verschiebst du die Kamera mit dem Bildschirmrand, der mittleren Maustaste, den Pfeiltasten oder der Minikarte. Die Leertaste zentriert den beobachteten Helden. Mit **F1** kehrst du zur eigenen Ansicht zurück.
 - **F1** wählt den eigenen Helden. Ein zweiter Druck zentriert die Kamera.
-- Mit ausgewähltem Helden zeigt der Zeiger den Rechtsklickbefehl an. Auf freiem Boden läuft der Held zum Ziel. Grüne Pfeile bestätigen kurz den Zielpunkt. Beim Schwert verfolgt und bekämpft er den Gegner. Rote Pfeile folgen kurz dem anvisierten Gegner. Bei einem lebenden Mitspieler folgt er ihm und schützt ihn. Bei einem gefallenen Mitspieler läuft er mit einem Lebenskristall zum Leichnam. Erst dort beginnen die zehn Sekunden für die Wiederbelebung. Ein Abbruch verbraucht keinen Kristall. Bei Händler, Schmiede und Akademie öffnet er das jeweilige Menü.
+- Mit ausgewähltem Helden zeigt der Zeiger den Rechtsklickbefehl an. Auf freiem Boden läuft der Held zum Ziel. Grüne Pfeile bestätigen kurz den Zielpunkt. Beim Schwert verfolgt und bekämpft er den Gegner. Rote Pfeile folgen kurz dem anvisierten Gegner. Bei einem lebenden Mitspieler folgt er ihm und schützt ihn. Bei einem gefallenen Mitspieler läuft er mit einem Lebenskristall zum Leichnam. Erst dort beginnen die zehn Sekunden für die Wiederbelebung. Ein Abbruch verbraucht keinen Kristall. Bei Geschäften, Schmiede und Akademie öffnet er das jeweilige Menü.
 - **Umschalt + Rechtsklick** hängt einen Lauf- oder Angriffsbefehl an. Halte Umschalt beim Platzieren eines Gebäudes oder beim Angriffsmarsch, um auch diese Aufträge einzureihen. Bis zu 32 weitere Aufträge sind möglich. Verschwindet ein Angriffsziel, geht es mit dem nächsten Auftrag weiter. Auf der Minikarte verschiebst du die Kamera mit Linksklick oder durch Ziehen. Rechtsklick schickt den ausgewählten Helden los.
 - Im linken Befehlsfeld liegen **Bewegen**, **Stopp** und **Angriff** oben. Darunter folgen **Bauen**, **Halten** und **Aufstieg**, dann Q, W, F und R. Mit **Bewegen** und einem Linksklick auf die Karte läuft der Held ohne Zwischenkämpfe zum Ziel. Ein Rechtsklick auf das Befehlsfeld bricht die Zielwahl ab. Ein Rechtsklick auf den eigenen Helden lässt seine laufenden Aufträge bestehen.
 - **M** wählt Bewegen. **P** und ein Linksklick legen das andere Ende der Patrouille fest. Der Held wechselt zwischen Start und Ziel und bekämpft Gegner unterwegs. Ein angehängter Auftrag übernimmt am nächsten Wendepunkt. Begleitschutz geht zum nächsten Auftrag über, sobald der Mitspieler erreicht wurde. Mit **S** beendest du beides.
@@ -221,7 +260,7 @@ Alle drei Karten nutzen Kacheln für Boden, Ufer, Wege und Übergänge. Das Spie
 
 ## Orientierung auf den Karten
 
-Die Burgwache zeigt den gemeinsamen Steinvorrat und eine Vorschau auf bis zu drei kommende Wellen. Achtet auf die Kennzeichnungen für Bosse, Elitegegner und Bonuswellen. Die Inventarplätze werden auf den Heldenstufen 1, 4, 8, 13, 19 und 26 freigeschaltet.
+Die Burgwache zeigt den gemeinsamen Steinvorrat und eine Vorschau auf bis zu drei kommende Wellen. Achtet auf die Kennzeichnungen für Bosse, Elitegegner und Bonuswellen. Die Inventarplätze werden auf den Heldenstufen 1, 3, 6, 10, 15 und 20 freigeschaltet.
 
 Mit **Umschalt + Mausrad** neigst du die Kamera auf allen drei Karten zwischen 0 und 28 Grad. Das Mausrad allein zoomt. In der Spielhilfe unter **?** kannst du den Regler **Kameraneigung** verwenden. **Draufsicht** setzt ihn auf 0 Grad zurück. Die geneigte Ansicht benötigt WebGL 2. Ohne WebGL 2 bleibt das Spiel in der Draufsicht spielbar. Die Neigung ändert weder die Laufwege noch die Minikarte.
 
@@ -233,9 +272,9 @@ Die Schrittfolge der Helden, Gegner und Begleiter folgt ihrer Bewegung. Auch Fl�
 
 ## Helden und Aufstieg
 
-Jede Klasse hat drei aktive Fähigkeiten, eine ultimative Fähigkeit und zwei passive Fähigkeiten. Der Grundangriff steht sofort zur Verfügung. Beim Erreichen der Stufen 2, 4, 6, 9, 12 und 15 erhältst du jeweils den ersten Rang einer Fähigkeit. Die Klasse bestimmt deine Rolle für die ganze Partie.
+Jede Klasse hat drei aktive Fähigkeiten, eine ultimative Fähigkeit und zwei passive Fähigkeiten. Der Grundangriff steht sofort zur Verfügung. Beim Erreichen der Stufen 2, 3, 5, 7, 8 und 10 erhältst du jeweils den ersten Rang einer Fähigkeit. Die Klasse bestimmt deine Rolle für die ganze Partie.
 
-| Held | Q ab 2 | W ab 6 | F ab 12 | R ab 15 | Passiv ab 4 und 9 |
+| Held | Q ab 2 | W ab 5 | F ab 8 | R ab 10 | Passiv ab 3 und 7 |
 |---|---|---|---|---|---|
 | Ritter | Rundumschlag | Schildstoß | Schutzruf | Sonnenklinge | Plattenpanzer, Ehrenschwur |
 | Magier | Feuerball | Eisnova | Arkanblitz | Meteor | Arkaner Fluss, Überladung |
@@ -247,7 +286,9 @@ Jede Klasse hat drei aktive Fähigkeiten, eine ultimative Fähigkeit und zwei pa
 | Bardin | Klangwelle | Harfenlied | Wiegenlied | Kriegstrommel | Flügelschritt, Resonanz |
 | Pionier | Sprengsatz | Überladung | Splitterbombe | Raketensalve | Feinschliff, Zielfernrohr |
 
-Unter **E · Aufstieg** verteilst du bis Stufe 100 pro Aufstieg drei Attributpunkte und einen Fähigkeitspunkt. Umschalt + Klick verteilt bis zu zehn Attributpunkte auf einmal. Wähle frei unter den verfügbaren Rängen oder spare deine Punkte. Du kannst Punkte nur zu Lebzeiten ausgeben. Die Karten zeigen aktive und passive Fähigkeiten, den bisherigen und den neuen Effekt sowie die nötige Heldenstufe. Die regulären Fähigkeiten reichen bis Rang 25, die passiven bis 10 und die ultimative bis 12.
+Unter **E · Aufstieg** verteilst du bis Stufe 30 pro Aufstieg drei Attributpunkte und einen Fähigkeitspunkt. Umschalt + Klick verteilt bis zu zehn Attributpunkte auf einmal. Wähle frei unter den verfügbaren Rängen oder spare deine Punkte. Du kannst Punkte nur zu Lebzeiten ausgeben. Zeige auf eine Fähigkeit, um die exakten Werte vor und nach dem Aufstieg zu vergleichen. Q, W und F reichen bis Rang 9, passive Fähigkeiten und R bis Rang 6. Unter **Kampfwerte** findest du alle Werte deines Helden.
+
+**Kraft** gibt 8 Angriff, **Vitalität** 60 maximale LP und **Geist** 24 maximale MP pro Punkt. Die Zauberkraft und die Manaregeneration wachsen mit der Heldenstufe. Bei 100 % Erfahrung liegen mindestens 25 Sekunden zwischen zwei Aufstiegen. Das Spiel speichert überschüssige EP. Auf den Stufen 4, 9 und 16 wählst du eine dauerhafte Verbesserung. Alle weiteren Meilensteine gelten automatisch.
 
 **Reparaturbeute** stellt beim Aufheben bis zu 10 % der maximalen Burg-Lebenspunkte wieder her. Sie braucht keinen Inventarplatz. Bei voller Burg bleibt sie liegen.
 
@@ -257,19 +298,82 @@ Beim Boss gibt es zusätzlich zum Lebenskristall eine Chance auf genau einen Fun
 
 Die Stärke der Gegner richtet sich nach der anfänglichen Teamgröße, Karte, Welle und Schwierigkeit. Ein vorübergehender Heldentod schwächt die Gegner nicht. Bosse erleiden bei weiteren Schadenszaubern innerhalb von zwei Sekunden nur 55 % Zauberschaden. Stimmt den Einsatz eurer Fähigkeiten darauf ab.
 
-**Hero Respawn** dauert 30 Sekunden plus eine Sekunde pro Heldenstufe. Ein Held auf Stufe 40 kehrt also nach 70 Sekunden zurück. Lebenskristalle und Seelensteine ermöglichen eine frühere Rückkehr.
+**Hero Respawn** dauert 30 Sekunden plus eine Sekunde pro Heldenstufe. Ein Held auf Stufe 30 kehrt also nach 60 Sekunden zurück. Rotes Leuchten markiert den Leichnam. Lebenskristalle und Seelensteine ermöglichen eine frühere Rückkehr.
 
-Die Flaschen, Runenschriftrollen, das Heimkehrbuch und der Seelenstein haben beim Händler und im Inventar dieselben Symbole. Mit den Tasten **1–6** benutzt du einen Gegenstand.
+## Handel im Burghof
 
-**Einkaufen** kannst du mit einem lebenden Helden im Umkreis von 96 Spieleinheiten um den fertigen Händler deines Teams. Das gilt für Ausrüstung, den Tausch und Verbrauchsgüter. Mit ausgewähltem Helden schickt dich ein Rechtsklick auf den Händler dorthin. Im Menü gibt es dafür auch **Zum Händler laufen**.
+Ab der **Burg** könnt ihr die Geschäfte in beliebiger Reihenfolge errichten. Im **Inventar** kannst du den Bau beauftragen oder ein fertiges Geschäft öffnen.
 
-Im **Inventar** teilen sich Ausrüstung und Verbrauchsgüter sechs freie Plätze. Jedes Ausrüstungsteil wirkt automatisch und kann einmal angelegt werden. Mehrere verschiedene Waffen lassen sich kombinieren. Wähle erst den Gegenstand und dann den Zielplatz, um die Reihenfolge zu ändern. Beim Händler kannst du Gegenstände zum halben Preis verkaufen. Der Inhalt bleibt beim Tod erhalten.
+| Gebäude | Baukosten | Sortiment |
+| --- | ---: | --- |
+| Waffenkammer | 18 Stein | Glutklinge, Mondbogen, Burgpanzer, Läuferweste und Söldner |
+| Apotheke | 14 Stein | Heil-, Mana-, Eil- und Stärketrank sowie Schriftrollen für Unverwundbarkeit und Gruppenheilung |
+| Arkanladen | 21 Stein | Sternenstab, Seidenrobe, Blutamulett, Eiskristall, Smaragdring, Heimkehrbuch und Seelenstein |
+
+Die Gegenstände haben im Geschäft und im Inventar dieselben Symbole. Mit den Tasten **1–6** benutzt du einen Gegenstand.
+
+**Einkaufen** kannst du mit einem lebenden Helden im Umkreis von 96 Spieleinheiten um das jeweilige fertige Geschäft deines Teams. Mit ausgewähltem Helden schickt dich ein Rechtsklick auf das Gebäude dorthin. Im Menü gibt es dafür auch **Zum Gebäude laufen**.
+
+Im **Inventar** teilen sich Ausrüstung und Verbrauchsgüter bis zu sechs Plätze. Du startest mit einem Platz und erhältst auf Stufe 3, 6, 10, 15 und 20 je einen weiteren. Jedes Ausrüstungsteil wirkt automatisch und kann einmal angelegt werden. Mehrere verschiedene Waffen lassen sich kombinieren. Wähle erst den Gegenstand und dann den Zielplatz, um die Reihenfolge zu ändern. Über **Inventar & Verkauf** kannst du in allen drei Geschäften Gegenstände zum halben Preis verkaufen. Der Inhalt bleibt beim Tod erhalten.
 
 ## Angriffswellen
 
-Unter **Schlachtfeld → Vorbereitung** legt die Spielleitung die Bauzeit vor der ersten Welle fest. Danach senden die Portale alle fünf Sekunden eine geschlossene Gruppe. Zehn Gruppen bilden eine Welle von 50 Sekunden. Oben läuft die Uhr für die aktuelle Welle. Die Gruppengrößen variieren mit bis zu 20 % zusätzlichen Gegnern pro Welle. Alle Teams bekommen denselben Zeitplan. Alte Gegner marschieren beim Wechsel weiter. Die Anzeige nennt zehn Sekunden vorher den nächsten Typ. Neue Gegner erscheinen mit einer kurzen blauen Nebelwolke und blenden während der ersten halben Sekunde ein. Sie bewegen sich dabei bereits. Wer mit reduzierter Bewegung spielt, sieht die Einheiten sofort. Nach dem letzten Nachschub schließen sich die Portale mit einem Fallgitter. Nach Ablauf der Uhr zeigt **Restkampf** an, dass ihr noch Gegner abwehren müsst.
+Unter **Schlachtfeld → Vorbereitung** legt die Spielleitung die Bauzeit vor der ersten Welle fest. Bis Welle 99 senden die Portale alle fünf Sekunden eine Gruppe. Ab Welle 100 kommen elf Gruppen, danach alle fünf Wellen eine weitere. Ab Welle 145 sind es 20 Gruppen im Abstand von 2,5 s. Eine Welle dauert immer 50 s. Oben läuft die Uhr für die aktuelle Welle. Die Gruppengrößen variieren mit bis zu 20 % zusätzlichen Gegnern pro Welle. Alle Teams bekommen denselben Zeitplan. Alte Gegner marschieren beim Wechsel weiter. Die Anzeige nennt zehn Sekunden vorher den nächsten Typ. Neue Gegner erscheinen mit einer kurzen blauen Nebelwolke und blenden während der ersten halben Sekunde ein. Sie bewegen sich dabei bereits. Wer mit reduzierter Bewegung spielt, sieht die Einheiten sofort. Nach dem letzten Nachschub schließen sich die Portale mit einem Fallgitter. Nach Ablauf der Uhr zeigt **Restkampf** an, dass ihr noch Gegner abwehren müsst.
 
-Pro Welle kommt ein Einheitentyp über alle Wege. Der erste Gegner einer Bosswelle ist eine verstärkte Variante desselben Typs. Die Bossroute wechselt reihum. Zusätzliche Beschwörungen und Höllenpforten sind unabhängige Zaubereffekte. Ab Welle 11 wiederholt sich die Reihenfolge mit stärkeren Gegnern.
+Pro Welle kommt ein Einheitentyp über alle Wege. Der erste Gegner einer Bosswelle ist eine verstärkte Variante desselben Typs. Die Bossroute wechselt reihum. Zusätzliche Beschwörungen und Höllenpforten sind unabhängige Zaubereffekte. Der Zyklus umfasst 30 Wellen.
+
+**Schnelle Wellen** beginnen mit den Axtwerfern in Welle 17. Die regulären Gegner dieser Welle laufen mit 150 % ihres üblichen Tempos. Frühere Gegner behalten ihr Tempo. Der nächste schnelle Angriff folgt nach zufällig acht bis vierzehn Wellen. Ausgenommen sind Bonusjagden, Flugwellen, unsichtbare Wellen und durch fünf teilbare Wellen. Bei abweichendem Bossintervall bleibt das Tempo des Bosses unverändert. Alle Burgen bekommen denselben Termin. Das Doppelzeichen » markiert die Welle in der Vorschau.
+
+### Flugabwehr
+
+Welle 4 bringt leichte Wyvern. Ein Wachturm hilft hier auch einem Nahkampfhelden. Ab der Burg könnt ihr für 100 Gold einen Flugabwehrturm errichten. Stellt ihn so auf, dass er beide Flugrouten oder das gemeinsame letzte Wegstück erreicht. Ab Welle 24 kommt alle zehn Wellen eine Flugwelle. Die drei Vorschauporträts zeigen Typ und Besonderheiten.
+
+Gegen Flieger verursacht die **Flugabwehr 150 %** ihres Grundschadens. Wachturm, Eis-, Blitz-, Gift- und Magierturm erreichen **50 %**. Das gilt auch für Giftschaden und jeden einzelnen Sprung eines Kettenblitzes. Kanonen treffen nur Bodenziele. Helden behalten ihre bisherigen Fernangriffe und Zauber. Mit wachsendem Anteil an Nahkampfhelden sinken die Lebenspunkte der Flieger etwas.
+
+Ab Welle 44 steigt die Widerstandskraft der Flieger. Alle 20 Wellen führt ein Luftboss die erste Gruppe an. Nach dem Sturmfürsten beginnt die Reihenfolge von vorn. Fällt ein eingestellter Boss-Termin auf eine Flugwelle, erscheint dort ebenfalls ein Luftboss. Bei Überschneidungen erscheint nur einer.
+
+| Erste Welle bei Standardintervall | Luftboss | Gegenstrategie |
+| ---: | --- | --- |
+| 44 | Drachenmutter | Früh abfangen. Sie ruft alle acht Sekunden zwei kleine Wyvern ohne zusätzliche Beute. |
+| 64 | Aschenfürst | Die fünf Sekunden brennende Spur verlassen. |
+| 84 | Sturmfürst | Seine Aura verleiht nahen Fliegern 30 % mehr Tempo. Stille und Betäubung unterbrechen sie. |
+
+### Weitere Gegner
+
+**Seelenrufer** ersetzen ab Welle 38 alle 30 Wellen die Zombieheiler. Jeder kann einmal einen gefallenen Gegner im Umkreis von 180 Einheiten mit 35 % seiner Lebenspunkte zurückholen. Das violette Ritual dauert zwei Sekunden. Töten, Betäubung, Stille oder Spott brechen es ab. Bosse, Bonusläufer, Beschwörungen und Kopien sind ausgeschlossen. Wiederbelebte können keinen weiteren Gefallenen zurückholen und zählen beim zweiten Tod weder für Abschüsse noch für Beute, Gold, Stein oder Erfahrung.
+
+**Generäle** folgen in der Bossrotation auf den Herrn der Finsternis. Beim normalen Bossintervall kommen sie erstmals in den Wellen 25 und 30. Ihre Auren wirken im Umkreis von 220 Einheiten auf Truppen. Bosse und Bonusläufer bleiben ausgenommen. Bei Überlappung zählt nur der nächste aktive General. Betäubung und Stille unterbrechen die Aura, der Tod des Generals beendet sie.
+
+| General | Aura | Gegenstrategie |
+| --- | --- | --- |
+| Sturmgeneral | Orange · 25 % mehr Angriffsschaden | Vor dem Burghof abfangen und seine Truppen auf Abstand halten. |
+| Schildgeneral | Blau · 20 % weniger erlittener Schaden | Zuerst den ungeschützten General angreifen. |
+
+**Titanen** erscheinen zusätzlich zu den normalen Gruppen und Bossen. Der große Balken oben zeigt Leben und aktuelle Fähigkeit. Nach Welle 150 beginnt die Reihenfolge wieder von vorn.
+
+| Welle | Titan | Wirkung |
+|---:|---|---|
+| 25 | Der Steinbrecher | Halbiert körperlichen Schaden. |
+| 50 | Die Seelenweberin | Beschwört jeweils zwei Diener. |
+| 75 | Der Weltenbrand | Hinterlässt fünf Sekunden lang brennenden Boden. |
+| 100 | Der Todbringer | Beginnt gepanzert. Ab zwei Dritteln Leben ruft er Diener, ab einem Drittel legt er Feuer. |
+| 125 | Der Weltenverschlinger | Frisst bis zu sechs Verbündete, wächst, heilt sich und gewinnt Schaden. |
+| 150 | Der Herr des Abgrunds | Verbindet Beschwörung, Feuer und Verschlingen. |
+
+**Legendäre Artefakte** können ab Welle 50 von regulären Bossen (18 %) und Titanen (33 %) fallen. Alle Burgen erhalten dieselbe Chance und denselben Wurf je Boss. Der Held hebt sein erstes Artefakt auch mit vollem Inventar automatisch auf. Für einen Tausch zum Fund gehen und im Inventar „Tauschen“ wählen. Das bisherige Artefakt bleibt für die restliche Liegezeit am Boden. Jeder Held hat einen eigenen Platz.
+
+| Artefakt | Wirkung |
+|---|---|
+| Herz des Drachen | +30 % maximales Leben |
+| Krone der Verdammten | 20 % Chance auf ein eigenes Skelett für 18 s bei regulären Abschüssen |
+| Hammer des Baumeisters | +20 % Tempo für die eigenen Angriffstürme |
+| Auge des Orakels | +25 % Angriffsreichweite des Helden |
+| Blutklinge | 15 % Lebensraub bei normalen Angriffen |
+| Kelch der Ewigkeit | +15 LP und +5 Mana pro Sekunde |
+| Phönixfeder | Wiederkehr nach einer Sekunde, alle 180 s |
+| Siegel des Erzmagiers | 20 % kürzere Abklingzeiten der Heldenfähigkeiten |
+| Münze des Königs | +25 % persönliches Goldeinkommen, ohne Verkäufe und Erstattungen |
+| Sanduhr der Zeit | Verlangsamt Gegner im Umkreis von 185 um 20 % |
 
 | Welle | Gegner | Taktik |
 |---|---|---|
@@ -284,12 +388,12 @@ Pro Welle kommt ein Einheitentyp über alle Wege. Der erste Gegner einer Bosswel
 | 9 | Goldläufer | Dreifaches Gold. Im nächsten Zehnerblock kommen hier Höllenhunde. |
 | 10 | Oger | Hohe Lebenspunkte und Rüstung einplanen. |
 
-**Bonusjagden** ersetzen die regulären Wellen 9, 14, 21 und 26 samt etwaigen Bossen und wiederholen sich alle 30 Wellen. Diese Läufer greifen nicht an und schaden der Burg beim Durchbruch nicht.
+**Bonusjagden** ersetzen reguläre Wellen samt etwaigen Bossen. Goldläufer, Kristallträger und Reliquienjäger wiederholen sich alle 30 Wellen. Lebensboten kommen in Welle 14, 42, 72 und dann alle 30 Wellen. Diese Läufer greifen nicht an und schaden der Burg beim Durchbruch nicht.
 
 | Welle | Belohnung |
 |---|---|
 | 9 | Dreifaches Gold pro Goldläufer |
-| 14 | Je Lebensbote bis zu 60 Burgleben zurück |
+| 14, 42, 72, … | Je Lebensbote bis zu 60 Burgleben zurück |
 | 21 | Ein Lebenskristall pro fünf Kristallträger |
 | 26 | Je zehn Reliquienjäger abwechselnd Sonnenherz und Mondträne. Das Sonnenherz verstärkt Angriff und Zauberkraft um 20 %. Die Mondträne regeneriert 30 LP und 8 Mana pro Sekunde. Wenn niemand die Reliquie aufnehmen kann, gibt es einen Lebenskristall. |
 
@@ -299,7 +403,20 @@ Der [Vergleich mit der gelieferten ENFOS-Karte](Castle-Carnage-TSUV.md) erläute
 
 Mit dem Auge links neben jedem Namen in der Rangliste wechselst du zur Ansicht des jeweiligen Spielers. Ein Rahmen in seiner Spielerfarbe umgibt das Spielfeld, bis du zur eigenen Ansicht zurückkehrst. Du kannst die Kamera frei bewegen. Dabei siehst du die Sicht seines Teams samt Kriegsnebel. Spielbefehle sind währenddessen gesperrt, die Schlacht läuft weiter. Mit **F1** oder **Eigene Ansicht** kehrst du zurück.
 
-Im Wettkampf baut ihr ab Schlossstufe 2 für 20 Stein einmal pro Burg den **Spellbringer** im Burghof. Nach Fertigstellung verfügt er über 100 Mana und regeneriert zwei pro Sekunde bis zum Maximum von 300. Alle Helden der Burg nutzen diesen Vorrat. Zauber kosten weder Gold noch Heldenmana. Blutrausch beschleunigt die Horde, Bann halbiert das Feuertempo der Türme, Finsternis verkürzt die Angriffsreichweite und stoppt die Manaregeneration. Die Höllenpforte bringt nach vier Sekunden drei Elitegegner. Läuterung entfernt aktive Flüche und schließt offene Portale. Runenschutz blockiert neue Flüche zwölf Sekunden lang. Die Abklingzeiten betragen pro Held 30 Sekunden für Angriffe und separat 25 Sekunden für Gegenzauber. Nach jedem erfolgreichen Zauber ist der Spellbringer für das ganze Team acht Sekunden gesperrt.
+Ab Schlossstufe 2 baut ihr den **Spellbringer** einmal pro Burg im Burghof. Er kostet 178 Stein. Auch bei gefallenem Helden könnt ihr seine Zauber verwenden. Nach Fertigstellung verfügt er über 100 Mana und regeneriert zwei pro Sekunde bis zum Maximum von 300. Alle Helden der Burg nutzen diesen Vorrat. Zauber kosten weder Gold noch Heldenmana. Über **Verbündete Bosse** wählt ihr eine Spezialisierung und klickt auf sichtbaren, begehbaren Boden. Die Eisenwacht bindet Bodengegner, der Glutweber bekämpft Gruppen und der Himmelsjäger priorisiert Flieger und Bosse. Die Beschwörung kostet 100 Mana, hält bis zum Tod des Bosses oder höchstens 30 Sekunden und kann einmal pro Minute je Burg verwendet werden.
+
+Im Wettkampf stehen zusätzlich Flüche und Gegenzauber zur Verfügung. Blutrausch beschleunigt die Horde, Bann halbiert das Feuertempo der Türme, Finsternis verkürzt die Angriffsreichweite und stoppt die Manaregeneration. Die Höllenpforte bringt nach vier Sekunden drei Elitegegner. Läuterung entfernt aktive Flüche und schließt offene Portale. Runenschutz blockiert neue Flüche zwölf Sekunden lang. Die Abklingzeiten betragen pro Held 30 Sekunden für Angriffe und separat 25 Sekunden für Gegenzauber. Nach jedem erfolgreichen Zauber ist der Spellbringer für das ganze Team acht Sekunden gesperrt.
+
+**Großzauber ab Welle 75** teilen sich pro Burg eine Abklingzeit von 90 s. Auch gefallene Helden können sie auslösen. Ein offensiver Großzauber schützt die Zielburg 90 s vor weiteren Flüchen und offensiven Großzaubern. Der Runenschutz blockiert sie ebenfalls.
+
+| Großzauber | Mana | Ziel und Wirkung |
+|---|---:|---|
+| Totenerweckung | 240 | Beim Gegner kehren bis zu sechs reguläre Gefallene der letzten zwölf Sekunden ohne erneute Beute zurück. |
+| Sonnenfinsternis | 225 | Halbiert die gegnerische Sichtweite für 30 s, auch ohne regulären Kriegsnebel. Läuterung beendet den Effekt. |
+| Portalüberladung | 270 | Sechs zusätzliche Elitegegner an den gegnerischen Portalen. |
+| Goldrausch | 210 | Eigene Goldminen fördern für 30 s doppelt so viel. |
+| Zeitstillstand | 255 | Hält die eigene Gegnerhorde fünf Sekunden an. Bereits fliegende Geschosse fliegen weiter. |
+| Göttliche Intervention | 285 | Schützt die eigene Burg zehn Sekunden vor Schaden. |
 
 Nach einem regulären Sieg oder einer Niederlage bleibt das Schlachtfeld fünf Sekunden sichtbar. Die Spielleitung wählt dann **Auswertung anzeigen** oder **Partie verwerfen**. Erst die Auswertung übermittelt das Ergebnis. Beim Verwerfen gelangt ihr ohne Wertung zur Heldenwahl.
 
@@ -307,11 +424,15 @@ Stehende Burgen haben in der Wertung Vorrang. Alle Wettkampftitel teilen sich ei
 
 Über **Statistik** kannst du während der Titelvergabe und im Endstand die Werte für Kampf sowie Unterstützung und Aufbau vergleichen. Ein goldener Stern markiert den Wert, für den ein Titel bereits vergeben wurde. Die Platzübersicht zeigt, wie sich die Rangfolge seit Beginn der Siegerehrung verändert hat und wie viele Bonuspunkte dazugekommen sind. Bei einem gemeinsamen Sieg zeigt die Siegerehrung die beste Einzelwertung.
 
-## Balanceprüfung auf Normal
+## Balanceprüfung
 
-Die Gegnerleben richten sich nach der Besetzung bei Spielbeginn. Ab acht Helden steigt der Widerstand in späteren Wellen zusätzlich. Anzahl, Typ und Ankunftszeit der Gegner bleiben innerhalb einer Partie für alle Burgen gleich.
+Der [aktuelle Testbericht](Castle-Carnage-Spieltempo.md) beschreibt die vollständigen Partien mit unterschiedlichen Wellenzahlen, KI-Stufen und Teamgrößen.
 
-In der letzten [Vergleichsserie](Castle-Carnage-Balance.csv) spielten 20 Aufstellungen mit KI Mittel auf dem Felsenpass mit den Startwerten 7 und 31.
+### Frühere Vergleichsserie auf Normal
+
+Die Gegnerleben richten sich nach der Besetzung bei Spielbeginn. Ab fünf Helden steigt der Widerstand in späteren Wellen zusätzlich. Anzahl, Typ und Ankunftszeit der Gegner bleiben innerhalb einer Partie für alle Burgen gleich.
+
+In der früheren [Vergleichsserie](Castle-Carnage-Balance.csv) spielten 20 Aufstellungen mit KI Mittel auf dem Felsenpass mit den Startwerten 7 und 31.
 
 | Siege | 1–3 Helden | 4–5 Helden | 6–9 Helden | Gesamt |
 |---|---:|---:|---:|---:|
@@ -320,35 +441,21 @@ In der letzten [Vergleichsserie](Castle-Carnage-Balance.csv) spielten 20 Aufstel
 
 ### KI-Stufen
 
-Die KI-Stufe unter **Aufstellung** bestimmt das Verhalten. Startgold, Erfahrung, Schadensregeln und Gegnerwerte sind für alle drei Stufen gleich. Der Felsenpass-Vergleich nutzt je 26 Aufstellungen mit Startwert 17.
+Die KI-Stufe unter **Spieler** bestimmt das Verhalten. Startgold, Erfahrung, Schadensregeln und Gegnerwerte sind für alle drei Stufen gleich. In reinen KI-Teams übernimmt ein Bot die gemeinsamen Ausgaben. In gemischten Teams entscheiden Menschen über den gemeinsamen Bauetat.
 
-| KI | Siege vorher | Siege nach der Anpassung |
-|---|---:|---:|
-| Leicht | 0/26 | 0/26 |
-| Mittel | 6/26 | 14/26 |
-| Schwer | 6/26 | 21/26 |
+- **Leicht** reagiert alle 2,2 Sekunden, nutzt zwei aktive Fähigkeiten und erforscht Mechanik. Auch diese Bots greifen den Belagerer am äußeren Rand seiner Reichweite an.
+- **Mittel** reagiert jede Sekunde, hält Bauplätze für Spezialtürme frei und priorisiert Gegner am Tor. Nach Mechanik folgen Runenkunde und Stahlspitzen. Im Wettkampf nutzt sie Flüche und Gegenzauber.
+- **Schwer** reagiert alle 0,4 Sekunden, verteilt Attribute nach Rolle und reagiert früher auf Gefahr am Tor. Sie koordiniert Schmiede, Heiligtum und Manabrunnen, kauft Ausrüstung, nutzt Tränke nach Bedarf und spart große Zauber für Gegnergruppen oder Bosse auf.
 
-- **Leicht** reagiert alle 2,2 Sekunden, baut Wachtürme und Kanonen und nutzt die erste aktive Fähigkeit.
-- **Mittel** reagiert jede Sekunde, hält Bauplätze für Spezialtürme frei und priorisiert Gegner am Tor. Im Wettkampf nutzt sie Flüche und Gegenzauber.
-- **Schwer** reagiert alle 0,4 Sekunden, verteilt Attribute nach Nah- oder Fernkampf und reagiert früher auf Gefahr am Tor. Sie koordiniert Schmiede, Heiligtum und Manabrunnen, kauft Ausrüstung, nutzt Tränke nach Bedarf und spart große Zauber für Gegnergruppen oder Bosse auf.
-
-Die leichte KI erreichte am Felsenpass im Median Welle 17. Lebensboten können früheren Schaden ausgleichen. In den CSV-Dateien zeigt die Spalte „Erster Burgschaden in Welle“, ob die Burg zwischenzeitlich getroffen wurde. Die Ergebnisse beziehen sich auf feste KI-Gruppen im Koop und erlauben keine verlässliche Prognose für menschliche Teams.
-
-### Vergleich wiederholen
+### Frühere Vergleichsserie wiederholen
 
 Die Simulation verwendet die Serverlogik mit 3.000 Burgleben, 30 Wellen, Belagerung, Burgwertung und 100 % für Gold, EP und Bautempo. Mit `node tests/castle-lineups.mjs --suite` laufen die 153 Felsenpass-Partien in bis zu zwölf parallelen Prozessen. Die Ergebnisse früherer Karten bleiben in den [Vergleichsdaten](Castle-Carnage-Balance.csv) und [KI-Kontrollpartien](Castle-Carnage-KI.csv) archiviert.
 
 Der [MT-Vergleich](Castle-Carnage-MT-Vergleich.md) beschreibt Helden und alle 42 Wellen der Vorlage. Der [frühere Vergleich mit Enfo’s](Castle-Carnage-Enfos.md) dokumentiert einen älteren Entwicklungsstand.
 
-### Eigene Symbole
+### Symbole im Spiel
 
-Unter **Alle Bereiche → Neue Motive** siehst du die aktuell verwendeten neuen Bilder. In der Motivauswahl zeigt **Neue Motive** alle 40 Grafiken, auch wenn sie gerade frei sind. B1 und B2 stehen für Ausbau und Verkauf. Die fünf Auren haben einen gemeinsamen Lichtring. Kreuz, Schild, Schwerter, Tropfen und Altar unterscheiden Heiligtum, Bastion, Kriegsbanner, Manabrunnen und Heilungsschrein.
-
-Vor der Partie öffnet **Symbole** neben **Held wählen** die persönliche Belegung. Die 120 Plätze umfassen Porträts, Fähigkeiten einschließlich Rangvarianten, Gegenstände, Forschung, Befehle, Flüche, Gegenzauber, Auren und Statusanzeigen. Mit **2×** vergrößerst du die Bilder. Über die Suche findest du Namen, Motive oder Nummern. **P** kennzeichnet das Grundset, **#** die Galerieauswahl und **T** die Verbrauchsgüter.
-
-Klicke auf eine Zuordnung und wähle eines der 220 Motive. Goldene Punkte zeigen belegte Motive. **Tauschen** zeigt vor der Bestätigung, welche andere Zuordnung wechselt. **Nur freie** zeigt die 100 unbesetzten Motive. Über **Standardmotiv** kannst du eine einzelne Zuordnung wiederherstellen. **Geändert** filtert alle Abweichungen. **Rückgängig** nimmt den letzten Schritt zurück und **Zurücksetzen** stellt die gesamte Standardbelegung wieder her.
-
-Die Auswahl wird lokal für diese Spielansicht gespeichert. Für einen anderen Rechner oder die separate HTML-Übersicht öffnest du **Code übertragen**, kopierst den Code und fügst ihn im Ziel unter **Code übertragen → Code laden** ein. Der Code ersetzt die persönliche Belegung vollständig. Die Offline-Übersicht zeigt die Waldpalette. Sie lässt sich mit `node tools/castle-symbol-editor.mjs` unter `out/Castle-Carnage-Symbole.html` neu erzeugen.
+Helden, Fähigkeiten und Gegenstände haben feste Symbole. Die fünf Auren haben einen gemeinsamen Lichtring. Kreuz, Schild, Schwerter, Tropfen und Altar kennzeichnen Heiligtum, Bastion, Kriegsbanner, Manabrunnen und Heilungsschrein.
 
 ### Kartenvorschau und Spieler
 

@@ -2,14 +2,14 @@ import {bad,names} from './rules.js'
 
 export const hints={
   turbo:'6 s schneller hüpfen',
-  triple:'3 Supersprünge auf 5,5 m',
+  triple:'3 Doppelsprünge ohne Ladepause',
   jet:'Aktion für bis zu 8 m Schub',
   net:'Fängt einen Sturz ab',
   magnet:'Zieht 10 s Uran an',
   portal:'Aktion zum höchsten sichtbaren Tritt',
   frost:'2,5 s träge Steuerung',
   swap:'Links und rechts vertauscht',
-  rubber:'Blockiert den nächsten Supersprung',
+  rubber:'3 s kein Doppelsprung',
   leak:'Magnet für 3 s aus'
 }
 

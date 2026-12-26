@@ -18,9 +18,9 @@ test('Alle drei Modi, sechs Landschaften und sichere Einstellungen',()=>{
  for(const [key,value] of Object.entries(defaults))assert.ok(valid(key,value))
  for(const v of [-1,NaN,null,1.3,1e6,'2'])assert.ok(!valid('difficulty',v))
  assert.equal(valid('__proto__',1),false)
- assert.deepEqual(settings.layout[1],[8,9,10])
+ assert.deepEqual(settings.layout[1],[8,9,10,11,12,13,14])
  for(const id of settings.layout[1])assert.ok(valid('layout',id))
- assert.ok(!valid('layout',11))
+ assert.ok(!valid('layout',15))
  assert.equal(defaults.layout,8)
  for(let i=0;i<8;i++){
   assert.equal(valid('layout',i),false)
@@ -46,8 +46,8 @@ test('Turmbau, Eigentum, 50 % Verkauf und Mindestabstand',()=>{
  assert.equal(t.buildings.length,1)
  b.command('h0',{type:'upgrade',b:tower.id})
  assert.equal(tower.level,2)
- assert.equal(tower.time,20)
- run(b,199)
+ assert.equal(tower.time,40)
+ run(b,399)
  assert.ok(tower.time>0)
  run(b,1)
  b.command('h0',{type:'sell',b:tower.id})
@@ -56,18 +56,18 @@ test('Turmbau, Eigentum, 50 % Verkauf und Mindestabstand',()=>{
 })
 test('Gemeinsame Forschung, Akademie, Händler und sechs Inventarplätze',()=>{
  const b=new FieldBattle({...defaults,mode:0,wait:90},seats.slice(0,2)),t=b.teams[0],h=t.heroes[0]
- h.gold=t.heroes[1].gold=5000;t.stone=35
+ h.gold=t.heroes[1].gold=5000;t.stone=302
  t.castle=4
  const cmd=(type,i,building)=>b.command('h1',{type,i,b:building})
- for(const [i,x,y] of [[13,850,740],[14,750,740],[15,935,800]])assert.equal(b.command(h.id,{type:'build',i,x,y}),undefined)
+ for(const [i,x,y] of [[13,850,740],[14,750,740],[19,935,800]])assert.equal(b.command(h.id,{type:'build',i,x,y}),undefined)
  run(b,185)
  assert.ok(cmd('research',1,1))
  cmd('research',0,1);cmd('research',6,2)
- run(b,200)
- assert.ok(t.tech[0]&&t.tech[6]);assert.equal(h.damage,heroes[0][3]+16)
+ run(b,900)
+ assert.ok(t.tech[0]&&t.tech[6]);assert.equal(h.damage,heroes[0][3]+40)
  assert.equal(b.command(h.id,{type:'build',i:3,x:700,y:675}),undefined)
- assert.match(cmd('buy',0,3),/Händler/)
- assert.match(cmd('equip',0,3),/Händler/)
+ assert.match(cmd('buy',0,3),/Handelsgebäude/)
+ assert.match(cmd('equip',0,3),/Handelsgebäude/)
  const shop=t.buildings[2]
  b.command('h1',{type:'move',x:shop.x,y:shop.y})
  run(b,55)
@@ -76,17 +76,19 @@ test('Gemeinsame Forschung, Akademie, Händler und sechs Inventarplätze',()=>{
  assert.ok(cmd('buy',6,3))
  cmd('item',2)
  assert.equal(t.heroes[1].haste,15)
- assert.equal(goods.length,9);assert.equal(buildings.length,18)
+ assert.equal(goods.length,9);assert.equal(buildings.length,21)
 })
 test('Belohnungen, Aufstieg, Lebenskristalle und 10 Sekunden Wiederbelebung',()=>{
  const b=start(3,{wait:90}),t=b.teams[0],[h,a,d]=t.heroes
  Object.assign(d,{dead:60,hp:0,x:h.x,y:h.y})
- b.reward(t,{boss:true,experience:22});b.reward(t,{boss:true,experience:22})
+ b.reward(t,{boss:true,experience:180});b.reward(t,{boss:true,experience:180})
  assert.equal(h.gold,a.gold);assert.equal(d.gold,460);assert.equal(d.xp,0)
- assert.equal(h.points,3);assert.equal(h.talents,1)
- const i=0
- b.command(h.id,{type:'talent',i})
- assert.equal(h.skills[i],2);assert.equal(h.talents,0)
+ assert.equal(h.points,3)
+ for(let i=0;i<3;i++)b.command(h.id,{type:'attr',i})
+ assert.deepEqual(h.attr,[1,1,1])
+ assert.equal(h.skills[0],1)
+ assert.ok(b.command(h.id,{type:'talent',i:0}))
+ assert.equal(h.skills[0],1)
  b.command(h.id,{type:'revive',i:d.id})
  run(b,99)
  assert.ok(d.dead);run(b,1)
@@ -95,21 +97,22 @@ test('Belohnungen, Aufstieg, Lebenskristalle und 10 Sekunden Wiederbelebung',()=
 })
 test('Fähigkeiten, Beschwörungen, Mana und Abklingzeit',()=>{
  const b=start(6),t=b.teams[0]
- while(t.heroes.some(h=>h.level<15))b.reward(t,{})
+ while(t.heroes.some(h=>h.level<15)){b.tick+=250;b.reward(t,{})}
  for(const h of t.heroes){
   for(let i=0;i<3;i++){
    h.mp=100
-   const cmd={type:'cast',i,x:h.x,y:h.y}
+   const m=Object.assign(b.spawn(t,1),{x:h.x+20,y:h.y,hp:5000,max:5000})
+   const cmd={type:'cast',i,x:m.x,y:m.y}
    b.command(h.id,cmd)
    assert.ok(h.mp<100&&h.cd[i]>0)
    assert.ok(b.command(h.id,cmd))
    for(let j=0;j<4;j++)advanceSwings(t)
   }
  }
- assert.equal(t.pets.length,10)
+ assert.equal(t.pets.filter(p=>p.k===7).length,5)
 })
 test('Sabotage trifft nur die Zielburg und hat Abklingzeit',()=>{
- const b=start(3,{mode:1})
+ const b=start(3,{mode:1,waves:30})
  run(b,100)
  b.teams[0].buildings.push({id:99,k:16,mana:300,owner:'h0'})
  b.command('h0',{type:'curse',team:2,i:0})
@@ -142,9 +145,10 @@ test('Jede Schlachtfeldoption hat eine Erklärung, KI-Stufen steuern Reaktion un
   const h=t.heroes[0]
   assert.equal(h.gold+[...t.buildings,...h.buildQueue].reduce((n,a)=>n+a.paid,0),460)
   // Cover fortifications and research independently of bounty from wave three.
-  h.gold=3000;t.stone=150
+  h.gold=10000;t.stone=1000
  }
- run(b,2300)
+ b.wave=23;b.pause=0;b.waveEnd=5000
+ run(b,3000)
  assert.deepEqual(b.teams.map(t=>t.tech[3]),[false,false,true])
 })
 test('Gemeinsame Pause bleibt nach Reconnect bestehen und lässt sich auch aus einer fremden Ansicht beenden',async()=>{
@@ -194,7 +198,7 @@ test('Nur Host ändert Regeln, Teams oder KI, Gast behält Sitz nach Reconnect',
   assert.equal(a.last.config.mode,1)
   a.msg({type:'set',key:'mode',value:0})
   b.msg({type:'set',key:'waves',value:1});b.msg({type:'bot'});b.msg({type:'start'})
-  assert.equal(room.status().count,2);assert.equal(a.last.config.waves,30)
+  assert.equal(room.status().count,2);assert.equal(a.last.config.waves,0)
   a.msg({type:'bot'})
   const bot=a.last.seats[2]
   assert.equal(bot.botLevel,1)
@@ -223,7 +227,8 @@ test('Nur Host ändert Regeln, Teams oder KI, Gast behält Sitz nach Reconnect',
 test('Schmiede verarbeitet bezahlte Teamaufträge nacheinander und nur einmal',()=>{
  const b=start(2,{wait:90,speed:200}),t=b.teams[0],[a,h]=t.heroes
  t.castle=4
- a.gold=h.gold=1000
+ b.wave=74
+ a.gold=h.gold=5000
  const forge={id:1,k:13,owner:a.id,paid:180,time:0,level:1,x:800,y:800}
  t.buildings.push(forge)
  const order=(hero,i)=>b.command(hero.id,{type:'research',i,b:1})
@@ -235,20 +240,20 @@ test('Schmiede verarbeitet bezahlte Teamaufträge nacheinander und nur einmal',(
  h.gold=0
  assert.match(order(h,2),/Gold/)
  order(a,2)
- assert.equal(a.gold,640)
- assert.equal(forge.study.time,10)
+ assert.equal(a.gold,1357)
+ assert.equal(forge.study.time,45)
  assert.deepEqual(b.snapshot(t).team.buildings[0].queue.map(q=>q.i),[1,2])
  b.command(a.id,{type:'sell',b:1})
  assert.equal(t.buildings.length,1)
- run(b,99)
+ run(b,449)
  assert.ok(!t.tech[0])
  run(b,1)
  assert.ok(t.tech[0]&&!t.tech[1])
- assert.equal(forge.study.time,15)
- run(b,150)
- assert.equal(forge.study.time,20)
+ assert.equal(forge.study.time,75)
+ run(b,750)
+ assert.equal(forge.study.time,120)
  assert.equal(h.record.research,1)
- run(b,200)
+ run(b,1200)
  assert.equal(forge.study,null)
  assert.equal(a.record.research,2)
  assert.ok(t.tech.slice(0,3).every(Boolean))

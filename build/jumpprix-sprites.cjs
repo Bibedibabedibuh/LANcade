@@ -1,4 +1,4 @@
-// Private Jump Prix artwork. Run with node build/jumpprix-sprites.cjs <US .sfc> <SMWar data>.
+// Private Jump Prix artwork. Run with node build/jumpprix-sprites.cjs <US .sfc> <SMWar data> [JumpPrix ZIP folder].
 // Extract only the required tile regions, never embed the cartridge in the game.
 const fs=require('node:fs'),zlib=require('node:zlib'),path=require('node:path')
 const rom=fs.readFileSync(process.argv[2])
@@ -37,7 +37,9 @@ function tile(id,index){
 }
 
 
-const actors=bitmap(256,448)
+const {characters}=require('../app/public/jumpprix/characters.js')
+const tilesY=characters.length*32
+const actors=bitmap(256,tilesY+64)
 const pixel=actors.pixel
 function bitmap(width,height){
 const stride=4*width+1
@@ -59,21 +61,13 @@ function stamp(id,idx,x,y,pal,w=2,h=2,flip=false,top=0,bottom=h*8){
  }
 }
 // The local skin pack provides the side/front face pixels.
-const {characters}=require('../app/public/jumpprix/characters.js')
+
 const {PNG}=require('pngjs')
 const data=process.argv[3]
 if(!data)throw Error('Provide the Super Mario War data folder after the US ROM path')
 const skins={
-  'Peach':['sgraff_Peach',0],
-  'Yoshi':['ym7_Yoshi',1],
-  'Toad':['sgraff_Toad',0],
-  'Wario':['ym7_Wario',2],
   'Donkey Kong':['SuperWario_DK',0],
-  'Bowser':['SuperWario_Bowser',1],
-  'Koopa':['SuperWario_Koopa',1],
-  'Shy Guy':['Shyguy',0],
-  'Lakitu':['sgraff_Lakitu',1],
-  'Kamek':['peardian_PsychoKamek',3]
+  'Koopa Troopa':['SuperWario_Koopa',1],
 }
 function png(file){return PNG.sync.read(fs.readFileSync(path.join(data,'gfx',file+'.png')))}
 const palette=png('packs/Classic/palette')
@@ -112,7 +106,7 @@ for(const {file,count,row,w,h,y} of Object.values(art)){
 for(let i=0;i<objects.data.length;i+=4)
   if(objects.data.readUIntBE(i,3)===0xff00ff)objects.data.writeUInt32BE(0,i)
 fs.writeFileSync(path.resolve(__dirname,'../app/public/jumpprix/objects.png'),PNG.sync.write(objects))
-const obj=(i,id,idx,pal,w=2,h=2,flip=false)=>stamp(id,idx,i%16*16,384+(i>>4)*16,pal,w,h,flip)
+const obj=(i,id,idx,pal,w=2,h=2,flip=false)=>stamp(id,idx,i%16*16,tilesY+(i>>4)*16,pal,w,h,flip)
 const gold=other(6)
 obj(0,'01',104,gold);obj(1,'00',42,other(6));obj(2,'01',40,other(6));obj(3,'01',10,other(9))
 obj(4,'01',10,other(8));obj(5,'00',72,gold);obj(6,'01',42,gold);obj(7,'00',66,other(7))
@@ -129,7 +123,7 @@ function animated(slot,address,row,frames=4,flash=0){
   if(row===2)colors[4]=pal('FlashingColors',flash,1)[0]
   for(let f=0;f<frames;f++)for(let q=0;q<4;q++){
     const n=slot+f
-    stamp('33',address/32+f*16+q,n%16*16+(q%2)*8,384+(n>>4)*16+(q>>1)*8,colors,1,1)
+    stamp('33',address/32+f*16+q,n%16*16+(q%2)*8,tilesY+(n>>4)*16+(q>>1)*8,colors,1,1)
   }
 }
 animated(16,0x1800,2)
@@ -203,8 +197,19 @@ for(let actor=0;actor<2;actor++)for(let big=0;big<2;big++){
     }
   }
 }
+const walkers=bitmap(16*6,16*characters.length)
+const moves=bitmap(32*8,32*characters.length*3)
 const buildActor=require('./jumpprix-poses.cjs')
-for(const [id,name] of characters.entries())if(id>=2)buildActor(poses,skin(...skins[name]),name,id,flight,fire)
+const capes=bitmap(11*32,32*characters.length)
+const imported=require('./jumpprix-sets.cjs')({rom,characters,poses,fire,flight,moves,walkers,addresses,gfx,capes,playerGfx})
+const ending=bitmap(32*7,32*characters.length)
+const custom=require('./jumpprix-sheets.cjs')({characters,poses,fire,flight,moves,walkers,ending})
+ending.save('ending.png')
+for(const id of custom.flight)imported.add(id)
+for(const [id,name] of characters.entries())if(id>=2&&!imported.has(id)&&!custom.ids.has(id))buildActor(poses,skin(...skins[name]),name,id,flight,fire,moves,walkers)
+walkers.save('walkers.png')
+capes.save('capes.png')
+moves.save('moves.png')
 fire.save('fire.png')
 poses.save('native.png')
 // Keep lobby portraits and the poster on the same poses as the playing field.
@@ -302,7 +307,7 @@ for(const [i,level] of levels.entries()){
 // Surface and solid fill of the castle lava share foreground palette 3.
 const castle=scene(0x101),castleTiles=foreground(castle.style)
 for(let i=0;i<5;i++)paintTile(castleTiles[i===4?0x1ff:4],castle.groups,castle.palettes,
- (u,v,c)=>pixel((8+i)*16+u,432+v,c),castle.style,i%4)
+ (u,v,c)=>pixel((8+i)*16+u,tilesY+48+v,c),castle.style,i%4)
 // 64 foreground metatiles per row. The visible playfield is laid out in course.js.
 const ground=[0x100,0x145,0x148,0x3f,0x41,0x42,0x43,0x40,0x14b,0x14c,0x150,0x151,0x14d,0x14e,0x14f,0x106]
 const details=[...Array.from({length:16},(_,n)=>0x73+n),...Array.from({length:12},(_,n)=>0x153+n),
@@ -330,5 +335,5 @@ actors.save('racers.png')
 worlds.save('worlds.png')
 require('./jumpprix-foes.cjs')({rom,file,bitmap,tile,pal})
 addresses.BerryColors=0x3674
-require('./jumpprix-items.cjs')({rom,file,flight,tile,pal,itemSheet,playerGfx,scene,foreground,paintTile})
+require('./jumpprix-items.cjs')({rom,file,flight,tile,pal,itemSheet,playerGfx,imported,scene,foreground,paintTile})
 require('./jumpprix-classics.cjs')({rom,file,scene,layer,foreground,paintTile,bitmap,pal})

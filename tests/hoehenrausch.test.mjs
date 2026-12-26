@@ -5,7 +5,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {tower,safePath,stable,HZ,delta,absent,fly,bounce,jumper,ranked,command,courseCode,decodeCourse,landing,defaults,charged,score,marks,goal,high,at,portalTarget,aim,updraft,names} from '../app/public/hoehenrausch/rules.js'
 import {newPickups,hints} from '../app/public/hoehenrausch/pickups.js'
 import {race,tick,land,result,contacts,updateAssists,trackPlaces,distinctions} from '../app/games/hoehenrausch/race.mjs'
-import {FINAL,oreVisible,distance,altitude} from '../app/public/hoehenrausch/rules.js'
+import {FINAL,oreVisible,distance,altitude,W,travel,HATCH,DOCK} from '../app/public/hoehenrausch/rules.js'
 import {createGame} from '../app/games/hoehenrausch/index.mjs'
 import {PartySeries} from '../app/series.mjs'
 const roster=n=>Array.from({length:n},(_,i)=>({id:'s'+i,name:'Test '+i,avatar:i}))
@@ -31,6 +31,37 @@ test('Alle Strecken haben einen durchgehenden, sicheren Weg und korrekte Zonen',
     }
   }
   assert.ok(tower(2,{...defaults,powers:0,hazards:0}).every(a=>!a.item))
+})
+test('Fünf Prozent breiter, Plattformen und Beute bleiben auch in den Endlagen ganz sichtbar',()=>{
+  assert.equal(W,14.7)
+  for(const seconds of [60,90,120,150,180])for(let seed=0;seed<100;seed++){
+    const pads=tower(seed,{...defaults,seconds,powers:2,hazards:2})
+    for(const a of pads.slice(1)){
+      const reach=Math.max(a.w/2+.05,a.item?.95:a.superOre?1.15:a.gems===3?1.09:0)
+      const motion=a.kind==='rail'?travel(a):0
+      assert.ok(Math.min(a.x,W-a.x)-reach-motion>=.25-1e-8)
+    }
+    if(seconds>=120)assert.equal(pads.at(-1).x,W/2)
+  }
+})
+test('Ein Sprung neben das UFO zählt nicht. Nach dem Einstieg bleibt Zeit zum Einziehen',()=>{
+  const g=race(roster(2),17,defaults),top=goal(g.settings)
+  g.tick=500
+  for(const [i,p] of g.players.entries()){
+    Object.assign(p,{x:W/2+(i?HATCH+.2:0),y:top-.05,vy:9,safeY:top-1.5})
+  }
+  tick(g)
+  const [a,b]=g.players
+  assert.equal(a.finish,501)
+  assert.equal(b.finish,null)
+  assert.ok(b.vy<=0&&b.best<top*100)
+  tick(g)
+  assert.ok(b.y<top)
+  Object.assign(b,{x:W/2+.2,y:top-.05,vy:9})
+  tick(g)
+  assert.equal(b.finish,503)
+  finish(g)
+  assert.equal(g.tick,b.finish+DOCK)
 })
 test('Zielhöhe zur Halbzeit gilt einmal für alle und lässt die gespielten Plattformen intakt',()=>{
   for(const seconds of [120,150,180]){
@@ -95,15 +126,15 @@ test('Flow zählt Rekordlandungen, kürzt die Ladezeit und schützt einen verdie
   assert.equal(p.flow,4)
   const q=person()
   for(let n=1;n<20;n++)bounce(q,step(n),n,0)
-  command(q,pads,150,defaults,'jump')
+  assert.ok(charged(q,150))
   bounce(q,{...step(20),kind:'mushroom'},151,0)
   assert.equal(q.flow,20)
   bounce(q,step(19),152,0)
   assert.equal(q.type,'flow')
   assert.ok(Math.abs(q.vy**2/40-7)<1e-8)
-  assert.deepEqual([q.flow,q.peakFlow,q.flowJumps,q.armed],[0,20,1,true])
+  assert.deepEqual([q.flow,q.peakFlow,q.flowJumps,charged(q,152)],[0,20,1,true])
   bounce(q,step(21),153,0)
-  assert.equal(q.type,'super')
+  assert.equal(q.type,'hop')
   assert.equal(q.flow,1)
 })
 test('Gabelungen bieten eine breite Alternative und einmaliges Superuran für 150 Punkte pro Person',()=>{
@@ -168,23 +199,46 @@ test('Sieben Ehrungen ohne Bonuspunkte, keine geteilten Rekorde oder Comebacks d
   for(const v of p)if(v!==p[5])v.dnf=true
   assert.equal(distinctions(g).comebacks[5],0)
 })
-test('Automatische Ladung, einmaliges Auslösen und genau drei verstärkte Sprünge',()=>{
+test('Doppelsprung wirkt sofort am Scheitel oder beim Fallen und lädt danach 2,4 Sekunden',()=>{
   const p=person(),pads=tower(4)
+  Object.assign(p,{vy:0,y:2.5,vx:4})
   command(p,pads,143,defaults,'jump')
-  assert.ok(!p.armed)
+  assert.equal(p.vy,0)
   command(p,pads,144,defaults,'jump')
-  bounce(p,pads[0],162)
-  assert.ok(Math.abs(p.vy**2/40-4)<1e-8)
-  assert.ok(!charged(p,305)&&charged(p,306))
-  bounce(p,pads[0],306)
+  assert.deepEqual([p.vy,p.vx,p.y,p.type,p.jumps],[10,4,2.5,'double',1])
+  for(let t=145;t<=174;t++)fly(p,[pads[0]],t)
+  assert.ok(Math.abs(p.y-5)<1e-8)
+  bounce(p,pads[0],185,0)
+  assert.equal(p.type,'hop')
+  assert.ok(!charged(p,287)&&charged(p,288))
+  p.vy=-12
+  command(p,pads,288,defaults,'jump')
   assert.equal(p.vy,10)
+  assert.equal(p.ready,432)
+})
+test('Dreifachfeder gibt drei Ladungen, pro Flug höchstens eine',()=>{
+  const p=person(),pads=tower(4)
   p.triple=3
   for(let n=0;n<3;n++){
-    command(p,pads,310+n,defaults,'jump')
-    bounce(p,pads[0],310+n)
-    assert.ok(Math.abs(p.vy**2/40-5.5)<1e-8)
+    const t=10+n*60
+    p.vy=1
+    command(p,pads,t,defaults,'jump')
+    assert.equal(p.type,'double')
+    p.vy=-1
+    command(p,pads,t+30,defaults,'jump')
+    assert.equal(p.vy,-1)
+    assert.equal(p.triple,2-n)
+    bounce(p,pads[0],t+50,0)
   }
-  assert.equal(p.triple,0)
+  assert.equal(p.ready,274)
+})
+test('Keine Ladung geht bei Kanonenflug, Gummi, Rückkehr oder Tunnel verloren',()=>{
+  for(const block of [{cannon:2},{vy:15,type:'shot'},{pipe:2},{reset:320},{bad:'rubber',until:400},{dnf:true},{finish:120}]){
+    const p=Object.assign(person(),{vy:1},block)
+    const before=structuredClone(p)
+    command(p,[],200,defaults,'jump')
+    assert.deepEqual(p,before)
+  }
 })
 test('Kanone hält, rotiert und schießt nach Aktion zehn Meter hoch',()=>{
   const pads=tower(4),a=pads.find(a=>a.kind==='cannon'),p=person()
@@ -257,7 +311,7 @@ test('Drei Kontakte mit Startschutz und 48 Ticks Trefferpause',()=>{
   p.y=1;p.vy=-4
   g.tick=227;contacts(g);assert.equal(p.heads,0)
   g.tick++;contacts(g);assert.equal(p.heads,1)
-  q.type='super';p.vy=1;q.vy=12
+  q.type='double';p.vy=1;q.vy=10
   g.tick+=48;contacts(g);assert.equal(p.push,.8)
 })
 test('Fangnetz verbraucht sich einmal, Absturz behält Uran und Besthöhe',()=>{
@@ -509,15 +563,14 @@ test('Aufwind belohnt eine neue präzise Landung, ohne Zusatzpunkte oder Stapeln
   p.assist=2
   bounce(p,{...a,y:13.5},450,.75)
   assert.ok(Math.abs(p.vy**2/40-3.8)<1e-8)
-  p.armed=true
   bounce(p,{...a,y:18},480,0)
-  assert.equal(p.type,'super')
+  assert.equal(p.type,'draft')
   p.bad='rubber';p.until=620
   bounce(p,{...a,y:22.5},500,0)
-  assert.equal(p.type,'hop')
+  assert.equal(p.type,'draft')
   bounce(p,{...a,y:27},510)
   assert.equal(p.type,'hop')
-  assert.equal(p.drafts,2)
+  assert.equal(p.drafts,4)
 })
 test('Nur aktive Ticks beschleunigen das Nachladen, das Fangnetz hat Vorrang vor der verkürzten Rückkehr',()=>{
   const ground=tower(4).slice(0,1)

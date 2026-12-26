@@ -94,7 +94,7 @@ export class RangeView {
   }
   reset(){
     this.yaw=this.pitch=this.zoom=this.swayX=this.swayY=this.kick=0
-    this.driftX=this.driftY=this.offsetX=this.offsetY=0
+    this.driftX=this.driftY=0
     this.impacts=[]
     this.lastShot=this.lastHit=-Infinity
     this.down.clear()
@@ -108,7 +108,6 @@ export class RangeView {
     if(!this.yard)this.yard=new Yard(el('camera'))
   }
   get locked(){return document.pointerLockElement===this.canvas}
-  get mobile(){return matchMedia('(pointer:coarse)').matches}
   get firstPerson(){return this.locked||this.keyboard||this.gamepad}
   rotate(dx,dy){
     const scale=1/lv[this.zoom]
@@ -142,13 +141,12 @@ export class RangeView {
     const wide=this.firstPerson?aimingFocalLength(w,h):Math.min(w*.685,h*1.35)
     // At 94 m the whole plate is only a few pixels wide on a phone. Enlarge
     // the whole view under the scope instead of enlarging the hit area.
-    const zoomFactor=this.mobile&&this.zoom?clamp(440/wide,1,1.8):1
-    this.f=wide*lv[this.zoom]*zoomFactor
+    this.f=wide*lv[this.zoom]
   }
   point(t,event){
     this.fit()
     const yaw=this.yaw+this.driftX,pitch=this.pitch+this.driftY
-    if(this.firstPerson)return ray(yaw,pitch-this.kick*this.recoil(t),this.offsetX,this.offsetY)
+    if(this.firstPerson)return ray(yaw,pitch-this.kick*this.recoil(t))
     const rect=this.canvas.getBoundingClientRect()
     const dx=event.clientX-rect.left-this.w/2,dy=event.clientY-rect.top-this.h/2
     if(this.zoom&&Math.hypot(dx,dy)>this.scopeRadius)return
@@ -225,19 +223,14 @@ export class RangeView {
     if(!w||!h)return
     const player=state.players.find(p=>p.id===id&&!p.dnf)
     if(this.firstPerson&&state.target&&effect(player,'magnet',state.now))assist(this,state.target,dt)
-    // In free aim, offset the sight and fire along its displayed ray.
-    // For taps and scoped views, move the scene under the point of aim.
+    // The scene and shot ray drift together under a stationary reticle.
     const sway=effect(player,'sway',state.now)?state.now-player.debuff.start:0
     const fade=sway?Math.min(1,(player.debuff.until-state.now)/350):0
-    const sx=.038*Math.sin(sway*.0051)*fade,sy=.024*Math.sin(sway*.0073)*fade
-    const free=this.firstPerson&&!this.zoom
-    this.offsetX=free?sx:0
-    this.offsetY=free?sy:0
-    this.driftX=free?0:sx
-    this.driftY=free?0:sy
+    this.driftX=.3*.038*Math.sin(sway*.0051)*fade
+    this.driftY=.3*.024*Math.sin(sway*.0073)*fade
     const recoil=this.recoil(t)
     const yaw=this.yaw+this.driftX,pitch=this.pitch+this.driftY-(this.firstPerson?this.kick*recoil:0)
-    this.centerAim=ray(yaw,pitch,this.offsetX,this.offsetY)
+    this.centerAim=ray(yaw,pitch)
     const transform='translateZ('+f+'px) rotateX('+(-pitch)+'rad) rotateY('+yaw+'rad)'
     if(transform!==this.lastCamera){
       el('world').style.perspective=f+'px'
@@ -288,7 +281,6 @@ export class RangeView {
       c.fillText('ZOOM '+this.zoom+'×',0,-r*.77)
     }
     this.marker(c,state,pitch)
-    c.translate(this.offsetX*f,this.offsetY*f)
     if(this.firstPerson&&!spectator)drawCrosshair(c,t-this.lastHit<210,locked,this.zoom,recoil)
     c.restore()
   }

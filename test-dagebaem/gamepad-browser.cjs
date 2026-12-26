@@ -47,8 +47,8 @@ async function checkSpectator(url) {
   const canvas = game.locator("#gameCanvas");
   await canvas.evaluate(() => {
     // Test dispatch independently of browser fullscreen activation policies.
-    document.getElementById("stage").requestFullscreen = async function () {
-      this.dataset.fullscreenRequested = "yes";
+    parent.PARTY.toggleFullscreen = async () => {
+      document.getElementById("stage").dataset.fullscreenRequested = "yes";
     };
     Object.defineProperty(navigator, "getGamepads", { value: () => [window.pad] });
   });
@@ -71,6 +71,8 @@ async function checkSpectator(url) {
   assert.equal(await game.locator("#padHelpClose").textContent(), "L3");
   await press(10);
   await game.locator("#helpDialog").waitFor({ state: "hidden" });
+  await press(9);
+  await game.locator('#soundBtn[aria-label="Sound einschalten"]').waitFor();
   await press(9);
   await game.locator('#soundBtn[aria-label="Sound ausschalten"]').waitFor();
   await press(4);
@@ -181,7 +183,8 @@ async function run() {
   await guest.fill("#nick", "Gast");
   await guest.click("#saveName");
   await guest.click("[data-game=dagebaem] .enter");
-  await game.locator(".room-player").filter({ hasText: "Gast" }).waitFor();
+  // The participant list can be in an inactive room tab.
+  await game.locator(".room-player").filter({ hasText: "Gast" }).waitFor({ state: "attached" });
   await page.bringToFront();
   await press(13, '[data-count="4"].selected');
   await press(13, '[data-count="2"].selected');

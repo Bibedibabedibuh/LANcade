@@ -1,4 +1,4 @@
-import {HZ,V,distance,tower,random,jumper,fly,bounce,ranked,delta,defaults,launch,goal,score,aids,compare} from '../../public/hoehenrausch/rules.js'
+import {HZ,V,DOCK,distance,tower,random,jumper,fly,bounce,ranked,delta,defaults,launch,goal,score,aids,compare} from '../../public/hoehenrausch/rules.js'
 import {steer} from './bots.mjs'
 import {honors} from '../../presentation.mjs'
 
@@ -68,7 +68,7 @@ export function contacts({players,tick:t,settings:s}){
       const dx=delta(top.x,low.x),dy=top.y-low.y,side=Math.sign(dx||1)
       if(Math.abs(dx)>.72||dy>1.3)continue
       if(dy>.74){
-        if(low.vy>3&&low.type==='super'&&low.vy>top.vy){
+        if(low.vy>3&&low.type==='double'&&low.vy>top.vy){
           push(top,t,side*.8)
           low.shoves++
         }
@@ -147,7 +147,7 @@ export function tick(g){
   land(g,hits)
   contacts(g)
   trackPlaces(g)
-  g.done=t>=g.end||g.players.every(p=>p.dnf||p.finish!=null)
+  g.done=t>=g.end||g.players.every(p=>p.dnf||p.finish!=null&&t-p.finish>=DOCK)
 }
 export function result(players){
   const places=[],participants=[],dnfIds=[]

@@ -55,6 +55,11 @@ export function symbolFrame(id){
  if(id>=200&&id<208)return {sheet:'goods-hd',x:id-200,y:0,cols:8,rows:1}
  if(id>=0&&id<196)return {sheet:'portrait',x:id%14,y:Math.floor(id/14),cols:14,rows:14}
 }
+export function drawSymbol(ctx,art,id,x,y,w,h){
+ const frame=symbolFrame(id)
+ const image=art[frame.sheet],sw=image.width/frame.cols,sh=image.height/frame.rows
+ ctx.drawImage(image,frame.x*sw,frame.y*sh,sw,sh,x,y,w,h)
+}
 export function libraryIcon(id,cls=''){
  const tile=symbolFrame(id)
  if(!tile)return ''
@@ -63,23 +68,25 @@ export function libraryIcon(id,cls=''){
  return '<i class="'+(kind?kind+' ':'')+cls+'" aria-hidden="true" style="background-position:'+x*100/Math.max(1,cols-1)+'% '+y*100/Math.max(1,rows-1)+'%;background-size:'+cols*100+'% '+rows*100+'%"></i>'
 }
 
-// Columns follow the server's skill indices: Q, W, R, passive, passive, F.
+// Columns follow the server's skill indices: Q, W, R, passive, passive.
 // Keep the original atlas (0–195) separate from the numbered gallery selection.
 export const skillSymbols=[
- [116,1043,118,155,62,164], // Ritter
- [101,105,110,81,109,1112], // Magier
- [114,137,1079,97,1019,1181], // Hexenmeister
- [3,85,154,151,1088,108], // Krieger
- [1014,102,173,1180,1012,1013], // Waldläufer
- [103,98,186,138,96,35], // Druide
- [99,189,104,94,111,106], // Sturmrufer
- [95,134,142,166,184,4], // Bardin
- [143,1113,1116,1087,28,139], // Pionier
+ [1043,164,118,155,62], // Ritter
+ [101,105,110,1112,81], // Magier
+ [114,1181,1079,97,1019], // Hexenmeister
+ [3,85,154,151,1088], // Krieger
+ [1014,102,173,1180,1012], // Waldläufer
+ [98,103,186,138,96], // Druide
+ [99,189,104,94,111], // Sturmrufer
+ [95,134,142,4,184], // Bardin
+ [143,1113,1116,1087,28], // Pionier
 ]
 export const equipmentSymbols=[1083,100,132,152,130,193,168,80,65]
 export const researchSymbols=[46,82,54,1082,30,47,1042,1018,195]
 export const relicSymbols=[136,79]
+export const heroFaces=[2,10,15,213,6,32,8,187,14]
 export const mercenarySymbol=1017
+export const goodsSymbol=i=>i===8?mercenarySymbol:200+i
 export const curseSymbols=[112,93,63,192,113,129,209,169]
 export const counterSymbols=[34,167]
 export const commandSymbols={build:210,plan:211,shop:212,level:165,move:83,attack:117,stop:91,hold:92,upgrade:208,sell:214}
@@ -88,7 +95,7 @@ export const resourceSymbols={castle:70,horde:1,gold:39,stone:88,crystal:64,ruin
 
 export function skillSymbol(hero,index,rank=0){
  const base=skillSymbols[hero][index]
- // The engineer's gold and red sequences gain a larger muzzle flash at ranks 3 and 6.
- if(hero===8&&(index===1||index===2))return base+(rank>=6?2:rank>=3?1:0)
+ // The engineer's gold and red sequences gain a larger muzzle flash at rank 3 and at their final tier.
+ if(hero===8&&(index===1||index===2))return base+(rank>=(index===2?5:6)?2:rank>=3?1:0)
  return base
 }

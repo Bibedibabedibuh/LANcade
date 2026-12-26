@@ -20,17 +20,17 @@ function setup(k=0){
  return {b,t,h,mob,pet}
 }
 
-test('Söldner überleben 30 s und den Heldentod, bis ein Treffer sie tötet',()=>{
+test('Söldner überleben 30 s, sterben durch Treffer oder mit ihrem Helden',()=>{
  const {b,t,h,mob}=setup()
  h.bag[0]=8
  b.command(h.id,{type:'item',i:0})
- h.dead=75;h.hp=0
  for(let i=0;i<350;i++)b.step()
  assert.equal(t.pets.length,2)
  const [p,q]=t.pets
  assert.equal(p.hp,180)
  assert.equal(p.life,undefined)
  Object.assign(p,{x:800,y:800});Object.assign(q,{x:980,y:800})
+ h.x=550
  const enemy=mob(830,800)
  enemy.dmg=185
  b.monster(t,enemy)
@@ -40,7 +40,11 @@ test('Söldner überleben 30 s und den Heldentod, bis ein Treffer sie tötet',()
  assert.equal(t.fx.filter(f=>f.type==='blood'&&f.victim===p.id).length,1)
  b.step()
  assert.deepEqual(t.pets,[q])
- assert.equal(h.deaths,0)
+ b.strike(t,{},h,100000)
+ assert.equal(q.hp,0)
+ b.step()
+ assert.equal(t.pets.length,0)
+ assert.equal(h.deaths,1)
  assert.equal(t.kills,0)
 })
 test('Geschosse treffen Söldner erst beim Einschlag und Feuer trifft beide Begleiter',()=>{
@@ -201,6 +205,8 @@ test('Burgschläge treffen die zugewandte Mauer und keine dahinterliegende Einhe
  complete(t)
  assert.ok(t.hp<defaults.base)
  assert.ok(t.fx.at(-1).to.y>b.map.end.y)
+ b.step()
+ assert.deepEqual(b.snapshot(t).team.numbers.find(([id])=>id===null),[null,defaults.base-t.hp,0])
 })
 test('Flieger blockieren den Boden nicht und sind für Nahkampfbefehle ungültig',()=>{
  const {b,t,h,mob}=setup()
@@ -277,28 +283,18 @@ test('Gegner und Begleiter verlieren den Schlag bei Betäubung oder abgelaufener
  assert.equal(t.swings.size,0)
 })
 
-test('Beschleunigter Schildstoß prüft die Formation im Trefferbild, verbraucht Mana und betäubt nur einmal',()=>{
- const {b,t,h,mob}=setup()
- h.beat=5;h.skills[1]=1
- const a=mob(840,800)
- const mp=h.mp
- b.command(h.id,{type:'cast',i:1})
- assert.ok(h.mp<mp)
- const cost=h.mp
- b.step()
- assert.equal(b.snapshot(t).team.swings[0].ticks,2)
- const block=mob(820,800)
- block.stun=a.stun=10
- b.step()
- assert.equal(a.hp,500)
- assert.equal(block.hp,500)
- b.step()
- assert.equal(block.hp,442)
- assert.equal(a.hp,500)
- assert.ok(block.stun>0&&block.stun<3)
- assert.ok(h.mp>=cost)
- assert.equal(t.fx.filter(f=>f.contact).length,1)
- assert.equal(t.swings.has(h),false)
+test('Schildstoß unterbricht ein freies Ziel und trifft nicht durch die vordere Reihe',()=>{
+ for(const blocked of [true,false]){
+  const {b,t,h,mob}=setup()
+  h.skills[0]=1
+  const a=mob(942,800),mp=h.mp
+  if(blocked)mob(850,800)
+  b.command(h.id,{type:'cast',i:0,x:a.x,y:a.y})
+  assert.ok(h.mp<mp)
+  assert.equal(a.hp<500,!blocked)
+  if(blocked)assert.ok(h.x<850)
+  else assert.ok(a.stun&&distance(a,h)<40)
+ }
 })
 
 test('Mondbogen erhöht den Angriff aller Klassen, verlängert aber keinen Nahkampfschlag',()=>{

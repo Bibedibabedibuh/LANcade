@@ -1,3 +1,6 @@
+import {interact} from './features.js'
+import {ground,mechanisms,carried,within} from './blue-motion.js'
+import {islandAt,insideLoop} from './workshop.js'
 import {R,HZ,courses,clamp,zoneAt,slope,near,fraction,inPool} from './courses.js'
 
 export const speed=p=>Math.hypot(p.vx,p.vy)
@@ -6,6 +9,50 @@ const dt=1/HZ
 // All four sails share one phase, including on reconnect and during replay.
 export const rotor=(mill,tick)=>mill.phase+tick*2*Math.PI/(HZ*mill.period)
 export const blocked=(mill,tick)=>Math.abs(Math.sin(2*rotor(mill,tick)))<.52
+// Test against all four moving spars, including the glancing velocity of
+// the contact point. The renderer uses the same radius, thickness and phase.
+function bladeContact(c,p,tick){
+  const m=c.sails
+  if(Math.hypot(p.x-m.x,p.y-m.y)>m.r+R+m.half)return false
+  for(let i=0;i<4;i++){
+    const a=rotor(m,tick)+i*Math.PI/2,ux=Math.cos(a),uy=Math.sin(a)
+    const d=clamp((p.x-m.x)*ux+(p.y-m.y)*uy,0,m.r-m.half)
+    const x=p.x-m.x-d*ux,y=p.y-m.y-d*uy,r=Math.hypot(x,y)
+    if(r>=R+m.half)continue
+    const nx=r?x/r:-uy,ny=r?y/r:ux,omega=2*Math.PI/m.period
+    const approach=(p.vx+uy*d*omega)*nx+(p.vy-ux*d*omega)*ny
+    // At a pinch point the spar rides over the ball. A moving arm must
+    // never transfer the ball through the fixed curb or the mill base.
+    const next={x:p.x+nx*(R+m.half-r),y:p.y+ny*(R+m.half-r)}
+    if(!insideLoop(c.edges[0],next.x,next.y)||insideLoop(c.edges[1],next.x,next.y))return false
+    for(const w of near(c,next)){
+      const t=fraction(w,next)
+      if(Math.hypot(next.x-w.x-t*w.dx,next.y-w.y-t*w.dy)<R)return false
+    }
+    p.x=next.x;p.y=next.y
+    if(approach>=0)continue
+    p.vx-=1.5*approach*nx;p.vy-=1.5*approach*ny
+    const cap=Math.min(1,900/speed(p))
+    p.vx*=cap;p.vy*=cap
+    p.rolling=true;p.slow=0
+    return true
+  }
+  return false
+}
+function takeoff(p,ox,oy,r){
+  const u=Math.cos(r.angle),v=Math.sin(r.angle),dx=p.x-r.x,dy=p.y-r.y
+  const lip=r.length*.3,s=dx*u+dy*v
+  if(s<lip||(ox-r.x)*u+(oy-r.y)*v>=lip||Math.abs(dx*v-dy*u)>r.width/2)return false
+  const forward=p.vx*u+p.vy*v
+  if(forward<=100)return false
+  // The receiving island is 40 cm higher / lower. Express the flight above
+  // a linear reference plane between surfaces so z returns to zero on landing.
+  const vertical=.51*forward
+  const time=(vertical+Math.sqrt(Math.max(0,vertical*vertical-2*981*40*r.rise)))/981
+  p.vz=981*time/2;p.z=.01
+  p.vx*=.82;p.vy*=.82
+  return true
+}
 function passage(p,t){
   const dx=p.x-t.x,dy=p.y-t.y
   const along=dx*t.ux+dy*t.uy,across=dy*t.ux-dx*t.uy
@@ -28,9 +75,14 @@ export function launch(p,angle,power){
 // At 120 Hz a ball travels at most 7.5 units per step, below even one radius.
 // Water uses a centre crossing, rails use the closest point on the segment.
 export function fly(p,hole,gateOpen,tick=0){
+  const c=courses[hole]
+  return c.feature?interact(advance,c,p,hole,tick):advance(p,hole,gateOpen,tick)
+}
+function advance(p,hole,gateOpen,tick){
   const c=courses[hole],ox=p.x,oy=p.y
+  if(p.convey)return carried(c,p,tick)
   if(p.transit){
-    const ride=p.transit,t=++ride.step/ride.duration,ch=c.channels[ride.index]
+    const ride=p.transit,t=Math.max(0,++ride.step/ride.duration),ch=c.channels[ride.index]
     p.x=ride.x+(ch.out.x-ride.x)*t
     p.y=ride.y+(ch.out.y-ride.y)*t+4*ch.bend*t*(1-t)
     if(t<1)return ''
@@ -51,7 +103,7 @@ export function fly(p,hole,gateOpen,tick=0){
   }else{
     if(p.inside){event='exit';p.inside=false}
     const zone=zoneAt(hole,ox,oy)
-    const friction=zone?.surface==='ice'?102:zone?.surface==='sand'?580:240
+    const friction=c.parts?ground(c,p):zone?.surface==='ice'?102:zone?.surface==='carpet'?345:zone?.surface==='sand'?580:240
     const [ax,ay]=slope(hole,ox,oy,zone??null)
     p.vx+=ax*dt
     p.vy+=ay*dt
@@ -62,6 +114,7 @@ export function fly(p,hole,gateOpen,tick=0){
   p.x+=p.vx*dt
   p.y+=p.vy*dt
   const ramp=c.ramp
+  if(!flying&&c.ramps?.some(r=>takeoff(p,ox,oy,r)))event='jump'
   if(ramp&&!flying&&ox<ramp.x&&p.x>=ramp.x&&Math.abs(p.y-ramp.y)<ramp.width/2&&p.vx>100){
     p.vz=p.vx*.52
     p.vx*=.85;p.vy*=.85;p.z=.01
@@ -69,11 +122,43 @@ export function fly(p,hole,gateOpen,tick=0){
   }
   if(flying&&p.z<=0){
     p.z=p.vz=0
-    p.vx*=.78;p.vy*=.78
+    const grip=c.shores ? .50 : c.parts ? .64 : .78
+    p.vx*=grip;p.vy*=grip
     event='land'
   }
+  if(c.shores&&!p.z){
+    const at=islandAt(c,p.x,p.y)
+    if(at<0)return 'water'
+    if(event==='land'){
+      const [x,y]=c.checkpoints[at]
+      p.safe={x,y}
+    }
+  }
   if(!p.z&&inPool(c,p.x,p.y))return 'water'
+  if(c.parts){
+    // A ball descending onto the wall must fall back onto the entry side,
+    // never settle between its two solid faces.
+    if(c.plan===30&&flying&&p.z<30){
+      const wall=c.parts[0]
+      if(within(wall,p)){
+        p.x=wall.x-wall.w/2-R
+        p.vx=-Math.abs(p.vx)*.6
+        p.banks++;event='bank'
+      }
+    }
+    if(c.plan===13&&event==='land'&&p.x<68+263*3.2){
+      // The short landing feeds into the sand trough below the balcony.
+      const sand=c.parts.find(o=>o.k==='s')
+      p.convey={x:sand.x,y:sand.y,sx:p.x,sy:p.y,n:0,ticks:72,kind:'slide'}
+      p.inside=true;p.vx=p.vy=p.slow=0
+      return 'load'
+    }
+    const e=mechanisms(c,p,tick,ox,oy)
+    if(e==='water'||p.inside)return e
+    if(e)event=e
+  }
   for(const w of near(c,p)){
+    if(w.cliff&&p.x>589&&p.x<1251||c.plan===30&&w.obj===c.parts[0]&&p.z>=30)continue
     const t=fraction(w,p),dx=p.x-w.x-t*w.dx,dy=p.y-w.y-t*w.dy
     const d2=dx*dx+dy*dy
     if(d2>=R*R)continue
@@ -88,9 +173,14 @@ export function fly(p,hole,gateOpen,tick=0){
     if(dot<0){
       p.vx-=1.82*dot*nx
       p.vy-=1.82*dot*ny
+      if(w.obj?.k==='k'){
+        const push=Math.min(265,Math.max(0,850-speed(p)))
+        p.vx+=push*nx;p.vy+=push*ny
+      }
       if(dot< -12){event='bank';p.banks++}
     }
   }
+  if(c.sails&&bladeContact(c,p,tick))return 'blade'
   if(c.mills)for(const mill of c.mills){
     if((ox<mill.x)===(p.x<mill.x)||Math.abs(p.y-mill.y)>42)continue
     if(!blocked(mill,tick))return 'pass'
@@ -109,12 +199,24 @@ export function fly(p,hole,gateOpen,tick=0){
     }
   }
   if(c.channels)for(const [index,ch] of c.channels.entries()){
+    if(ch.platform||p.z>0&&c.parts)continue
+    if(c.plan===21&&p.vx<0)continue
     const dx=p.x-ch.x,dy=p.y-ch.y
     if(dx*dx+dy*dy>ch.r*ch.r)continue
     // Glancing entries produce a wider exit angle. A gentle putt still clears the pipe.
+    if(ch.roof){
+      if(!p.z||p.vx<=0){
+        const d=Math.hypot(dx,dy)||1,dot=(dx*p.vx+dy*p.vy)/d
+        if(dot<0){p.vx-=1.8*dot*dx/d;p.vy-=1.8*dot*dy/d}
+        p.x=ox;p.y=oy
+        p.banks++
+        return 'bank'
+      }
+      p.z=p.vz=0
+    }
     const v=speed(p),offset=(dy*p.vx-dx*p.vy)/(ch.r*(v||1))
     p.transit={index,step:0,duration:Math.round(HZ*(1.55-v/1500)),x:p.x,y:p.y,
-      angle:(ch.angle+offset*16)*deg,v:Math.max(145,v*.65)}
+      angle:(ch.angle+(c.parts?0:offset*16))*deg,v:Math.max(145,v*(c.plan===8?.83:.65))}
     p.inside=true
     p.vx=p.vy=p.slow=0
     return 'tunnel'
@@ -130,14 +232,16 @@ export function cup(p,hole){
   const [cx,cy]=courses[hole].cup,dx=p.x-cx,dy=p.y-cy,r=Math.hypot(dx,dy)
   if(r>R*2.4){p.rim=false;return ''}
   const v=speed(p),inward=-(p.vx*dx+p.vy*dy)/(r||1)
-  if(v<12||r<21&&v<=140||v<=85&&inward>0){
+  // A central shot crosses more of the opening than a grazing shot.
+  const miss=v?Math.abs(p.vx*dy-p.vy*dx)/v:r
+  if(v<12||r<21&&v<=140||v<=85&&inward>0||r<26&&inward>0&&v<=325-8*miss){
     p.rolling=false
     p.x=cx;p.y=cy;p.vx=p.vy=0
     return 'cup'
   }
   if(!p.rim&&r<26&&inward>0){
     p.rim=true
-    if(v>140&&v<410){
+    if(v>140&&v<410&&r>0){
       const nx=dx/r,ny=dy/r
       p.vx=(p.vx+1.68*inward*nx)*.72
       p.vy=(p.vy+1.68*inward*ny)*.72
@@ -148,12 +252,22 @@ export function cup(p,hole){
   return ''
 }
 export function preview(ball,hole,angle,power,gateTicks,tick=0){
-  const p={x:ball.x,y:ball.y},points=[]
+  const p={x:ball.x,y:ball.y,broken:ball.broken,lit:ball.lit},points=[]
   launch(p,angle,power)
+  let airborne=false
   for(let n=0;n<360&&p.rolling;n++){
     const event=fly(p,hole,gateTicks>n,tick+n+1)
+    if(courses[hole].ramps&&event==='jump')airborne=true
+    if(airborne){
+      if(event==='land'||event==='water'){
+        points.push([p.x,p.y,event])
+        break
+      }
+      if(n%7===0)points.push([p.x,p.y,'air'])
+      continue
+    }
     if(n%4===0||event)points.push([p.x,p.y])
-    if(['water','gate','jump','tunnel','blade'].includes(event)||p.banks>1||cup(p,hole)||points.length>=22)break
+    if(['water','gate','jump','tunnel','blade','load','blocked'].includes(event)||p.banks>1||cup(p,hole)||points.length>=22)break
   }
   return points
 }

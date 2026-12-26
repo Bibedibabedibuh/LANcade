@@ -1,4 +1,14 @@
-export const RATE=60, LIMIT=150*RATE, GOAL=20, RADIUS=.35, NEAR=2.65, REACH=11, HALF=Math.PI*.29
+export const RATE=60, RADIUS=.35, NEAR=2.65, REACH=11, HALF=Math.PI*.29
+export const durations=Array.from({length:19},(_,i)=>30+15*i)
+export const goals=Array.from({length:50},(_,i)=>i+1)
+export function roundRules(count,{duration=0,goal=0}={}){
+  // Counts include bots. The map expands at five and nine seats.
+  const base=count<=4?120:count<=9?135:150
+  const kills=count<=2?6:count<=5?10:count<=9?12:14
+  const seconds=durations.includes(duration)?duration:base
+  const target=goal===-1?0:goals.includes(goal)?goal:Math.max(1,Math.round(kills*seconds/base))
+  return {seconds,target}
+}
 export const animals=['Hoppel','Hedwig','Rosi','Piks','Minze','Schildi','Fips','Flocke','Kroko','Bibo','Flatter','Piep']
 export const levels=['Lehrling','Geselle','Meister']
 export const weapons=[
@@ -7,21 +17,68 @@ export const weapons=[
   ['Reißzwecken-Ratsche',9,.065,24,48,1.35,Infinity,9,'Streut im Dauerfeuer. Im Nachladen flankieren.'],
   ['Flummi-Kanone',36,.43,5,10,1.10,12,14,'45 nach einem Abprall. Von der Bande lösen!'],
   ['Knallbonbonwerfer',105,.95,2,4,1.50,9,5,'0,9 s Zündzeit. Aus dem Ring rutschen.'],
-  ['Kreisel',24,1,1,3,1.25,0,1.25,'Bis zu 5 Treffer. 0,9 s lang Abstand halten.']
+  ['Kreisel',24,1,1,3,1.25,0,1.25,'Bis zu 5 Treffer. 0,9 s lang Abstand halten.'],
+  ['Streichholzwerfer',9,.1,18,36,1.3,15,3.8,'Kurze Flammenstöße. Aus dem Fächer rutschen.'],
+  ['Mausefalle',65,.75,2,2,1.4,0,.65,'Scharf nach 0,7 s. Ausweichen oder abschießen.'],
+  ['Bleistiftbüchse',76,1.1,3,6,1.65,Infinity,11,'Präziser Einzelschuss. Flankiere in der Feuerpause.'],
+  ['Murmelstreuer',14,.82,4,8,1.4,11,9,'Fünf Murmeln mit zwei Abprallern. Hinter Deckung gehen.']
 ].map(([name,damage,delay,mag,stock,reload,speed,range,hint])=>({
   name,damage,delay,mag,stock,reload,speed,range,hint,
-  type:speed===Infinity?'Hitscan':speed?'Projektil':'Nahkampf'
+  type:name==='Mausefalle'?'Falle':speed===Infinity?'Hitscan':speed?'Projektil':'Nahkampf'
 }))
+// Half-angle of a volley in degrees, shared by simulation and reticle.
+export function spread(k,heat=0){
+  if(k===1)return 16
+  if(k===2)return Math.min(12,heat+1)+1
+  if(k===6)return 8.5
+  return k===9?22:0
+}
 export const arenas=[
   ['Dünenmarkt','Zwei Höfe, lange Gassen und kurze Wege durch die Marktstände.'],
   ['Frachthalle','Die offene Ladezone ist von Werkstätten und Seitengängen umgeben.'],
-  ['Aktenlabyrinth','Kurze Sichtlinien, viele Türen und verschlungene Büroflure.']
+  ['Aktenlabyrinth','Kurze Sichtlinien, viele Türen und verschlungene Büroflure.'],
+  ['Sägewerk','Zwischen Holzstapeln durch die Sägehallen oder außen am Förderband entlang.'],
+  ['Uhrturm','Ein offener Zahnkranz, vier Werkstuben und versetzte Schleichwege.']
 ]
 export const widthFor=n=>n<=4?48:n<=8?60:72
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const clamp=(n,min,max)=>Math.max(min,Math.min(n,max))
 // Coordinates are in crate widths. Opposite halves share the same cover.
-export function workshop(width,arena=0){
+export const layouts=['Klassisch','Querwege']
+export const compare=(a,b)=>b.score-a.score||a.deaths-b.deaths
+export function workshop(width,arena=0,layout=0){
+  const map=plan(width,arena)
+  map.layout=layout
+  if(layout){
+    // Mirror all entrances and cover together.
+    for(const list of [map.beams,map.crates,map.doors,map.posts,map.starts,map.plates])for(const v of list)v[0]=width-v[0]
+    for(const r of map.rooms)r[0]=width-r[0]-r[2]
+    // Two pairs of breakable barricades. Keep space to walk around all sides.
+    const free=solids(map)
+    const reserved=[...map.plates,...map.starts,...map.doors]
+    for(const sign of [-1,1]){
+      const x0=width*(sign<0?.29:.42)
+      for(let d=0;d<width*width/4;d++){
+        const x=d<80?Math.round(x0)+d%9-4:1+(d-80)%(width/2-2)
+        const y=width/4+sign*(1+Math.floor(d<80?d/9:(d-80)/(width/2-2)))
+        if(!fits(free,x,y,d<80?1.65:1.32)||reserved.some(([u,v])=>Math.hypot(u-x,v-y)<2))continue
+        const pair=[[x,y],[width-x,width/2-y]]
+        map.crates.push(...pair);reserved.push(...pair);break
+      }
+    }
+  }
+  const {plates}=map
+  const pool=layout?[8,7,9,6,2,1,5,3]:[2,6,8,1,7,9,5,3]
+  let pair=0
+  for(let i=1;i<plates.length;i++){
+    const [x,y]=plates[i],j=plates.findIndex(([u,v])=>Math.abs(u+x-width)<.001&&Math.abs(v+y-map.H)<.001)
+    if(j<i)continue
+    const k=pool[(pair++ + arena)%pool.length]
+    plates[i][2]=plates[j][2]=k
+  }
+  return map
+}
+function plan(width,arena){
   if(arena)return building(width,arena)
   // Keep the sheltered starting rooms together. Two side aisles and a
   // cross aisle at each end connect them around the outside.
@@ -111,19 +168,19 @@ function building(W,arena){
     h(1.4,4,2.4);v(2.4,4,7.8);h(1.2,9.5,2.5)
     gate(6,5,9,7.5);v(9,3.8,5)
     v(6,6.8,8.4);h(6,8.4,8.5)
-    h(10,7.5,11.75);v(10,7.5,10.6)
+    h(10,7.5,11.75);v(10,7.5,8.35);v(10,9.85,10.6)
     h(11,3.5,12);v(12,1.3,3.5)
     rooms.push([4,2,6,8,'D1'],[10,3.5,2,4,''])
     posts.push([5.4,3.3],[8.6,6.8],[11,5.1],[2,1.8])
     crates.push([4.7,2.6],[5.3,2.6],[8.4,4.4],[6.6,7.8],[7.2,7.8],[2.9,5.4],[10.6,8.1],[11.2,8.1],[8.4,9.4])
     plates.push([1.2,6,3],[7,3.5,2],[8,7.2,1],[10.8,11,5])
-  }else{
+  }else if(arena===2){
     // Alternating suites, copy rooms and a staggered central corridor.
     gate(1.5,4,6,3.7);v(1.5,1.6,4);h(1.5,1.6,4.4)
-    v(6,1.5,5.8);h(6,5.8,8.5)
+    v(6,1.5,3.4);v(6,4.85,5.8);h(6,5.8,8.5)
     gate(6,1.5,10.5,8);v(10.5,1.5,3.6);h(8.2,3.6,10.5)
     v(3,5.8,8.5);h(1.2,5.8,3);gate(3,8.5,7.8,5)
-    v(7.8,7.4,10.5);h(4.5,10.5,7.8)
+    v(7.8,7.4,8.55);v(7.8,9.9,10.5);h(4.5,10.5,7.8)
     h(4.7,7,6);v(1.4,8,10.5);h(1.4,10.5,2.6)
     gate(9.5,6.6,11.8,10.65);v(9.5,5.2,6.6)
     v(11.8,6.6,8.6);h(10,8.6,11.8)
@@ -132,6 +189,25 @@ function building(W,arena){
     posts.push([4.8,2.7],[5.5,9.55],[8.6,4.75])
     crates.push([2.1,2.2],[2.7,2.2],[7,3],[3.6,7.9],[6.9,9.2],[10.1,8],[6.6,5.2])
     plates.push([3.6,2.7,1],[9.4,2.5,3],[6.9,7.4,5],[2.2,9.6,2])
+  }else if(arena===3){
+    gate(2,3.5,8,4);v(2,1.2,3.5);v(8,3.5,5.3)
+    v(5,1.2,2.4);h(6,1.5,10);v(10,1.5,4.1)
+    h(1,6,4.7);v(4.7,5.2,7.3);h(6.3,7.5,10.4)
+    v(2.4,7.8,10.5);gate(2.4,10.5,8.6,6);v(8.6,9,10.5)
+    v(11,5.4,6.6);h(9,5.4,11)
+    rooms.push([2,1,6,2.5,'S1'],[2.4,7.5,6.2,3,'S2'])
+    posts.push([6,5],[9.6,9.5],[1,4.6])
+    crates.push([3,1.6],[3.6,1.6],[7,4.3],[3.2,8.3],[7.5,9.7],[10,6.7])
+    plates.push([1,8,1],[6.5,2.5,2],[5,9,3],[9.2,4.2,5])
+  }else{
+    gate(2,4,7,5);v(2,1.6,4);v(7,1.6,4);h(3.5,1.6,7)
+    v(4,5.5,7);h(1.5,7,4);gate(4,8,9,7);v(9,8,10.6);h(2,10.4,6)
+    v(10,2,4.5);h(8.5,4.5,10);v(8.5,4.5,6.5)
+    h(10,3,11.8);h(10.8,7.8,12.4)
+    rooms.push([2,1.6,5,2.4,'III'],[4,8,5,2.4,'VI'])
+    posts.push([6,6],[10.5,5.5],[11.3,1.5],[2,9])
+    crates.push([6.2,2.3],[3,3.2],[5,6.9],[8,9],[8,9.6],[9.5,6.6])
+    plates.push([1,5,2],[4.5,2.5,3],[6,9,1],[10.6,4,5])
   }
   for(const [x,y,w,h] of [...beams])beams.push([W-x,H-y,w,h])
   for(const [x,y,w] of [...doors])doors.push([W-x,H-y,w])
@@ -144,8 +220,8 @@ function building(W,arena){
   for(const list of [posts,crates,plates])for(const [x,y,...rest] of [...list]){
     if(x!==W/2||y!==H/2)list.push([W-x,H-y,...rest])
   }
-  const sites=arena===1
-    ?[[11,9],[8,3],[5,7],[6.5,11],[1.5,3],[1,8.5]]
+  const sites=arena===3?[[3,2.5],[4,9.5],[9,2],[2,5],[7.5,6.5],[8.5,11]]:arena===4?[[3,2.5],[5,9.5],[7.5,2],[2,6],[6.5,6.5],[10.5,9.5]]:arena===1
+    ?[[11,9],[8,3],[5,7],[6.5,10.5],[1.5,3],[1,8.5]]
     :[[11,10],[7.5,5],[4.5,9.5],[5,1],[2.5,3],[1,7]]
   const starts=sites.slice(0,(W-36)/6).flatMap(([x,y])=>[[x*u,y*u],[W-x*u,H-y*u]])
   return {arena,W,H,beams,posts,crates,doors,rooms,plates,starts}

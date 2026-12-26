@@ -1,6 +1,6 @@
 // All rooms share the lobby socket. An invitation is an offer, never a seat
 // reservation. The normal open request rechecks capacity when it is accepted.
-window.createInvites=function({send,openGame,copy,titles,show,qrImage}){
+window.createInvites=function({send,openGame,copy,titles,show}){
   const el=id=>document.getElementById(id)
   const list=el('invitePlayers'),dialog=el('gameOffer'),settings=el('externalSettings')
   const address=el('publicAddress'),detect=el('detectIp'),result=el('ipResult')
@@ -29,16 +29,14 @@ window.createInvites=function({send,openGame,copy,titles,show,qrImage}){
   function endTest(text=''){
     clearTimeout(testTimer)
     testUrl=''
-    el('testCode').hidden=el('copyTest').hidden=true
-    el('testCode').removeAttribute('src')
+    el('copyTest').hidden=true
     el('testMessage').textContent=text
   }
   function accessTest(msg){
     if(msg.success)return endTest('Testgerät verbunden. HTTPS und WebSocket funktionieren.')
-    endTest('WLAN am Handy ausschalten und den QR-Code über Mobilfunk öffnen. Der Testlink gilt zwei Minuten.')
+    endTest('Kopiere den Testlink und öffne ihn auf einem PC außerhalb deines Netzwerks. Der Testlink gilt zwei Minuten.')
     testUrl=msg.url
-    el('testCode').src=qrImage(testUrl)
-    el('testCode').hidden=el('copyTest').hidden=false
+    el('copyTest').hidden=false
     testTimer=setTimeout(()=>endTest('Keine Bestätigung. Prüfe Portfreigabe, Firewall und öffentliche IPv4.'),120000)
     el('accessCheck').scrollIntoView({block:'nearest'})
   }

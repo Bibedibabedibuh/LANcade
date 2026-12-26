@@ -79,6 +79,31 @@ function carve(c,k){
     plank(c,64,39,24,63,8,'gold')
     ball(c,108,66,36,'blue')
     ball(c,42,53,13,'blue')
+  }else if(k===6){
+    plank(c,26,70,26,59,9,'brown')
+    plank(c,10,49,86,42,12,'red')
+    plank(c,36,39,14,62,4,'gold')
+    plank(c,82,57,38,25,5,'black')
+    lacquer(c,new Path2D('M113 70 Q112 49 132 41 L128 55 L151 44 Q156 80 132 90 Q119 91 113 70 Z'),'red',41,50)
+    ball(c,130,73,11,'gold')
+  }else if(k===7){
+    plank(c,15,32,127,93,13,'brown')
+    plank(c,21,34,13,87,4,'white');plank(c,21,35,102,12,4,'white')
+    plank(c,21,109,102,12,4,'white');plank(c,116,37,11,81,4,'white')
+    for(let i=0;i<5;i++)plank(c,58,43+i*13,23,13,5,'black')
+    lacquer(c,new Path2D('M84 91 L106 54 L119 92 Z'),'gold',54,38)
+    ball(c,101,80,4,'brown')
+  }else if(k===8){
+    plank(c,5,72,49,30,7,'brown');plank(c,48,80,18,37,5,'black')
+    plank(c,20,56,107,30,5,'gold')
+    plank(c,44,40,52,15,6,'black');plank(c,85,35,14,25,4,'blue')
+    lacquer(c,new Path2D('M124 56 L156 71 L124 86 Z'),'white',56,30)
+    ball(c,149,71,5,'black')
+  }else if(k===9){
+    plank(c,26,73,25,54,6,'gold')
+    plank(c,11,55,114,42,10,'green')
+    plank(c,104,43,22,65,6,'black')
+    for(const [x,y,t] of [[48,53,'blue'],[81,53,'red'],[66,31,'gold'],[138,62,'blue'],[135,92,'white']])ball(c,x,y,17,t)
   }else{
     plank(c,15,51,50,37,8,'red')
     lacquer(c,new Path2D('M104 66 L139 37 L145 95 Z'),'gold',37,56)
@@ -111,7 +136,7 @@ function leaf(c){
 const toys=[],cards=[]
 let door,empty
 export const woodReady=sheet.decode().then(()=>{
-  for(let k=0;k<6;k++){
+  for(let k=0;k<10;k++){
     toys.push(sprite(160,160,c=>carve(c,k)))
     cards.push(sprite(160,160,c=>plate(c,k)))
   }

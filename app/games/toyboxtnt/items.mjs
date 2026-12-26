@@ -1,7 +1,7 @@
-import {items,curses,sweets,useMode} from '../../public/toyboxtnt/items.js'
+import {items,curses,vices,vicePoints,useMode} from '../../public/toyboxtnt/items.js'
 import {cell,next,route,blocked,finale,closing,FUSE} from '../../public/toyboxtnt/rules.js'
 
-const pool=Object.keys(items).filter(i=>!sweets.includes(i)&&!['skull','mystery','time'].includes(i))
+const pool=Object.keys(items).filter(i=>!vices.includes(i)&&!['skull','mystery','time'].includes(i))
 const pick=(s,a)=>a[Math.floor(s.random()*a.length)]
 export function drop(s){
   if(s.random()>=.32)return
@@ -10,7 +10,7 @@ export function drop(s){
   if(r<.72)return pick(s,['kick','glove','remote','full','pierce','bombPass','wallPass','magnet','decoy'])
   if(r<.83)return pick(s,['heart','suit','heart','magnet','decoy','time','life','refill','suit','time','heart','suit'])
   if(r<.92)return pick(s,['mystery','skull'])
-  return pick(s,sweets)
+  return pick(s,vices)
 }
 
 export function resetGear(p){
@@ -27,7 +27,7 @@ export function take(s,p,k,via){
   if(item==='time'&&(s.showdown||s.extraTime||s.t>=finale(s)))item='suit'
   const capped=({speed:p.fast>=2,bomb:p.cap>=3,power:p.range>=4,full:p.range>=4,
     life:p.lives>=2,refill:p.lives>=2})[item]??(p[item]===true)
-  if(sweets.includes(item))p.treats+=(sweets.indexOf(item)+1)*100
+  if(vices.includes(item))p.vicePoints+=vicePoints(item)
   else switch(item){
     case 'speed':p.fast=Math.min(2,p.fast+1);break
     case 'bomb':p.cap=Math.min(3,p.cap+1);break

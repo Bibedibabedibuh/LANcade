@@ -20,18 +20,43 @@ function start(){
   r.tick=120
   return r
 }
-test('Only eligible tracks can receive each type of weather',()=>{
+test('All 128 checklist entries gate menu, host, fixed and random conditions',()=>{
   const counts={}
-  for(const [track,{name}] of tracks.entries()){
-    const valid=climates(name)
-    for(const weather of ['night','rain','snow','sand']){
-      const sky=chooseSky({track,weather},name)
-      if(sky===weather)counts[sky]=(counts[sky]||0)+1
-      else assert.equal(sky,'clear')
+  const {change}=roomRules(false)
+  for(const [track,art] of tracks.entries()){
+    const valid=climates(art)
+    for(const weather of ['clear','night','dusk','rain','snow','sand','random','progressive']){
+      assert.equal(change('localSky',{track,sky:weather}),valid.includes(weather),art.key+' '+weather)
+      if(valid.includes(weather))counts[weather]=(counts[weather]||0)+1
+      if(weather!=='random')assert.equal(chooseSky({track,weather},art),valid.includes(weather)?weather:'clear')
     }
-    for(const sample of [0,.38,.72,.999])assert.ok(valid.includes(chooseSky({weather:'random'},name,()=>sample)))
+    for(const sample of [0,.38,.72,.999]){
+      const chosen=chooseSky({weather:'random'},art,()=>sample)
+      assert.ok(valid.includes(chosen)&&!['random','progressive'].includes(chosen))
+    }
+    assert.ok(!valid.includes('progressive')||valid.includes('dusk')&&valid.includes('night'))
   }
-  assert.deepEqual(counts,{night:70,rain:34,snow:5,sand:5})
+  assert.deepEqual(counts,{clear:128,night:88,dusk:88,rain:53,snow:6,sand:10,random:94,progressive:88})
+})
+test('Same-named arenas and exceptions use their own pack and course IDs',()=>{
+  const byKey=(pack,name)=>tracks.find(t=>t.key.startsWith(pack+'/')&&t.name===name)
+  assert.ok(climates(byKey('classic','Battle Course 2')).includes('night'))
+  assert.deepEqual(climates(byKey('super-circuit','Battle Course 2')),['clear','random'])
+  assert.deepEqual(climates(byKey('horizons','Battle Arena 2')),['clear'])
+  for(const name of ['Sunrise Ridge 1','Sunrise Ridge 2','Sunrise Ridge 3','Evening Isles 2']){
+    const t=byKey('horizons',name)
+    assert.deepEqual(climates(t),['clear','random'])
+    assert.equal(chooseSky({weather:'random'},t,()=>.9),'clear')
+    assert.equal(atmosphere('progressive',t,.9).night,0)
+  }
+  const rice=byKey('horizons','Rice Terrace 2')
+  assert.deepEqual(climates(rice),['clear','rain','random'])
+  assert.equal(chooseSky({weather:'rain-night'},rice),'rain')
+  assert.equal(chooseSky({weather:'rain-night'},byKey('classic','Vanilla Lake 1')),'night')
+  assert.equal(chooseSky({weather:'rain-night'},byKey('classic','Ghost Valley 1')),'clear')
+  assert.deepEqual(atmosphere('rain-dusk',rice,.5),{kind:'rain',night:0,dusk:0,intensity:1})
+  assert.deepEqual(atmosphere('rain-dusk',tracks[0],.5),{kind:'rain',night:0,dusk:1,intensity:1})
+  assert.deepEqual(atmosphere('rain-night',tracks[0],.5),{kind:'rain',night:1,dusk:0,intensity:1})
 })
 test('Course overrides survive a cup switch and the race supplies one shared choice',()=>{
   const {change,settings}=roomRules(false)
@@ -52,7 +77,7 @@ test('Course overrides survive a cup switch and the race supplies one shared cho
   assert.equal(settings.sky,undefined)
 })
 test('The three-lap progression darkens through rain to a dry night without discontinuities',()=>{
-  const sky=t=>atmosphere('progressive','Mario Circuit 1',t)
+  const sky=t=>atmosphere('progressive',tracks[0],t)
   assert.equal(sky(.15).intensity,0)
   assert.equal(sky(.5).kind,'rain')
   assert.equal(sky(.5).intensity,1)
@@ -113,6 +138,30 @@ test('Surface effects and audio commands survive room packet intervals',async()=
   assert.equal(count('coin'),2)
 })
 
+test('Finish cue and driver fanfare play once across focus, reel, results and rematch',async()=>{
+  const {events,send,audio}=mixer(packs[0].audio)
+  const r=start(),p={...r.players[0],driver:0,rank:1}
+  const emit=(round,tick,elapsed,driver=p)=>send({round,tick,settings:r.settings,players:[driver],
+    phase:elapsed==null?'running':'finished',report:{elapsed}},driver)
+  try{
+    await emit(1,500,null,{...p,winAge:0})
+    await emit(1,600,null,{...p,id:8,gpAge:100})
+    await emit(1,680,-3200)
+    await emit(1,872,0)
+    await emit(1,872,-10)
+    await emit(1,872,10)
+    assert.deepEqual(events.map(e=>e.key),['checkered','rank0'])
+    await emit(2,1000,-3200)
+    await emit(2,1192,0)
+    assert.deepEqual(events.slice(2).map(e=>e.key),['checkered','rank0'])
+    const duel={...p,duelAge:12,winnerDriver:0}
+    await emit(3,1250,null,duel)
+    await emit(3,1450,-3200,duel)
+    await emit(3,1642,0,duel)
+    assert.deepEqual(events.slice(4).map(e=>e.key),['rank0'])
+  }finally{audio.reset()}
+})
+
 test('LAN snapshots play the wrong-way loop, horn and impact sounds only once',async()=>{
   const {events,send}=mixer({...packs[0].audio,horn:{url:'./super-horn.wav'}})
   const r=start(),p=r.players[0]
@@ -134,7 +183,8 @@ test('All extended grid slots stay on the start straight, including reversed lay
     if(t.grid){
       for(const [i,p] of r.players.entries()){
         const tile=r.road.surface(p.x,p.y)
-        assert.ok(tile>=64&&tile<128,t.name+' #'+i+' tile '+tile)
+        // Yoshi Desert and the three Extra Ghost Valleys have grid seams.
+        assert.ok(tile>=64&&tile<128||['gba-10','gba-34','gba-38','gba-49'].includes(t.id)&&tile===30,t.name+' #'+i+' tile '+tile)
         assert.ok(r.players.slice(0,i).every(q=>Math.hypot(p.x-q.x,p.y-q.y)>2.3))
         assert.ok((mirror?-p.y:p.y)>(t.finish[1]-512)*.4*t.resolution,t.name+' #'+i+' before stripe')
       }
@@ -150,8 +200,10 @@ test('All extended grid slots stay on the start straight, including reversed lay
       assert.equal(Math.round(p.x/.4+512),x+(i%2?1.5:-.5)*(x2-x))
       assert.equal(Math.round(p.y*flip/.4+512),y+16+pitch*i)
       const tile=r.road.surface(p.x,p.y)
-      assert.ok(tile===base||tile>=64&&tile<=78,t.name+' #'+i)
-      assert.ok(tile<128&&tile>=64)
+      const seam=t.music==='dx26'&&tile===30
+      const jungle=t.music==='dx34'&&(tile===78||tile===82)
+      assert.ok(tile===base||tile>=64&&tile<=78||jungle,t.name+' #'+i)
+      assert.ok(seam||tile<128&&tile>=64)
     }
     r.tick=-1;step(r,new Map())
     assert.deepEqual(r.players.map(p=>p.rank),grid.slice(0,count).map(p=>p.id+1))

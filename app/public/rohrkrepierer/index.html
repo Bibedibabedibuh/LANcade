@@ -22,7 +22,7 @@
 <label>Kopfgeld<select id="bounty"><option value="2">Ab 3 Panzern</option><option value="1">Immer an</option><option value="0">Aus</option></select></label>
 <label>Sudden Death<select id="tiebreak"><option value="0">Aus</option><option value="1">An</option></select></label>
 </div>
-<div class="tip"><b>Halten</b> lädt die Kanone. <b>Loslassen</b> feuert. Kurz tippen wiederholt die letzte Stärke.</div>
+<div class="tip"><b>Halten</b> lädt die Kanone. <b>Loslassen</b> feuert. Kurz drücken wiederholt die letzte Stärke.</div>
 <div class="line"><button id="help">Spielregeln</button><button id="keys">F2 · Steuerung</button></div>
 </div>
 <div class="seats">
@@ -56,7 +56,6 @@
 <div id="wanted" hidden></div>
 <div id="rivalry" role="status" hidden></div>
 <div id="phase" hidden></div>
-<div id="touch"><button id="drive">◀　▶</button><button id="shield">Schild</button><button id="aim">Zielen<br>+ Feuer</button></div>
 <div id="watch" class="plate" hidden><button id="prev">◀</button><b id="follow"></b><button id="next">▶</button></div>
 <div id="banner" hidden></div><div id="ranking" hidden></div>
 <button id="options" aria-label="Optionen">⚙</button>
@@ -64,9 +63,7 @@
 <dialog id="prefs"><form method="dialog"><h2>Optionen</h2><button>Schließen</button></form>
 <label><input type="checkbox" id="sound"> Soundeffekte</label>
 <label><input type="checkbox" id="music"> Musik</label>
-<label><input type="checkbox" id="reduced"> Effekte reduzieren</label>
 <label><input type="checkbox" id="say"> Panzersprüche</label>
-<label><input type="checkbox" id="mobile"> Touch-Steuerung</label>
 <button id="bind">Tasten ändern</button> <button id="read">Spielregeln</button></dialog>
 <dialog id="guide"><form method="dialog"><h2>Freies Feuer</h2><button>Schließen</button></form>
 <p>Alle schießen gleichzeitig. Ein Abschuss bringt <b>3 Punkte</b>, eine Vorlage <b>1 Punkt</b>. Ein Selbstunfall kostet einen Punkt. Gleiche Punkte teilen den Platz.</p>
@@ -75,15 +72,15 @@
 <p><b>Weapon Roulette</b> · Alle erhalten alle 15 Sekunden dieselbe Waffe. Die wertvollste eingesammelte Kiste bestimmt die nächste Waffe für alle. Bei gleicher Stufe zählt die letzte. Teleport bleibt separat verfügbar.</p>
 <p><b>LAST SHOT!</b> · Bei null endet das Feuern. Fliegende Geschosse und ihre Folgen zählen noch. Bei aktiviertem Sudden Death kämpfen punktgleiche Spitzenreiter bis zu 30 Sekunden mit 40 HP und Standardkanonen. Es gibt keinen Wiedereinstieg.</p>
 <p id="controls"></p>
-<p>Ziehe auf der Minikarte oder mit gedrückter Umschalttaste auf dem Spielfeld. Am Touchscreen reicht ein Finger. ◎ folgt deinem Panzer und seinen Schüssen, ⇔ zeigt die Übersicht. Beim Zoomen mit dem Mausrad bleibt die gewählte Vergrößerung erhalten. Reduzierte Effekte schalten die Schussverfolgung und die Bewegung des Hintergrunds ab.</p>
-<p>Am Pad links fahren, rechts zielen, RT halten und loslassen. X schützt, LB/RB wechseln die Waffe. Y zeigt die Übersicht, B zentriert. Auf dem Handy links fahren, rechts ziehen zum Ausrichten, halten zum Laden, loslassen zum Schießen.</p>
+<p>Ziehe auf der Minikarte oder mit gedrückter Umschalttaste auf dem Spielfeld. ◎ folgt deinem Panzer und seinen Schüssen, ⇔ zeigt die Übersicht. Beim Zoomen mit dem Mausrad bleibt die gewählte Vergrößerung erhalten. Reduzierte Effekte schalten die Schussverfolgung und die Bewegung des Hintergrunds ab.</p>
+<p>Am Pad links fahren, rechts zielen, RT halten und loslassen. X schützt, LB/RB wechseln die Waffe. Y zeigt die Übersicht, B zentriert.</p>
 <p>Die Punkte zeigen den Anfang der Flugbahn. Das Kreuz zeigt deinen letzten Einschlag. Der Windsack zeigt die Richtung. Der Wind bleibt für die ganze Runde gleich. Das Dreieck warnt vor Gefahr.</p>
-<p>Jeder Schuss lädt 3,2 Sekunden nach. Du kannst dabei fahren, zielen und wechseln. Lässt du währenddessen los, speicherst du die Stärke. Tippe nach dem Signal zum Schießen.</p>
+<p>Nach jedem Schuss dauert das Nachladen 3,2 Sekunden. Du kannst dabei fahren, zielen, die Waffe wechseln und die Stärke manuell einstellen. Drücke nach dem Signal die Feuertaste erneut, um aufzuladen.</p>
 <p>Du startest mit einem <b>Teleport</b>. Die Kapsel versetzt dich zum Aufprallort. Fliegt sie aus der Karte oder fehlt ein freier Landeplatz, bekommst du sie zurück.</p>
 <p><b>Kesselbolzen</b> · Schnell und präzise, 45 Schaden.<br><b>Maulwurf</b> · Bohrt sich vor dem Knall ein, 32 Schaden.<br><b>Drilling</b> · Teilt sich am Scheitelpunkt, 3 × 24 Schaden.<br><b>Pfuschfix</b> · Schieße auf eine Kante, um eine zwölf Sekunden haltbare Schaumrampe zu bauen.</p>
-<p><b>Fallschirmpakete</b> · Überfahre Kisten oder sprenge sie schon in der Luft. Grün bedeutet Common (55 %), Violett Epic (35 %) und Gold Legendary (10 %). Zusätzliche goldene Kisten landen zwischen Panzern. Wähle eine Waffe per Klick oder Antippen in der Reserve.</p>
+<p><b>Fallschirmpakete</b> · Überfahre Kisten oder sprenge sie schon in der Luft. Grün bedeutet Common (55 %), Violett Epic (35 %) und Gold Legendary (10 %). Zusätzliche goldene Kisten landen zwischen Panzern. Wähle eine Waffe per Klick in der Reserve.</p>
 <p><b>Hangroller</b> rollt nach der Landung bergab. <b>Kaskade</b> setzt beim Aufprall fünf Sprengladungen frei. <b>Kesselknall</b> schlägt einen besonders großen Krater.</p>
-<p>Tippe im Flug erneut auf Feuer oder drücke die eingeblendete Taste. Damit zündest du das Sprengschaf, teilst die Bananenbombe in fünf Mini-Bananen oder aktivierst die Zielsuche des Suchfunkens. Das Schaf explodiert spätestens fünf Sekunden nach der Landung.</p>
+<p>Drücke im Flug erneut die Feuertaste oder drücke die eingeblendete Taste. Damit zündest du das Sprengschaf, teilst die Bananenbombe in fünf Mini-Bananen oder aktivierst die Zielsuche des Suchfunkens. Das Schaf explodiert spätestens fünf Sekunden nach der Landung.</p>
 <p>Stelle vor dem Schuss über die eingeblendete Taste oder A am Pad den Zünder der Hüpfgranate (2 bis 5 Sekunden) oder die Anflugrichtung für fünf Bomben ein. Bei Panzerkontakt explodiert die Granate sofort.</p>
 <p>Napalm breitet sich vier Sekunden lang mit dem Wind und bergab aus. Die Atombombe explodiert drei Sekunden nach dem Aufprall. Achte auf den Warnkreis. Explosionen können auch die fünf Bodentruppen ausschalten, die zum nächsten Gegner laufen und je dreimal feuern.</p>
 <p>Der Schild fängt bis zu 50 Schaden in 1,5 Sekunden ab. Nach 9,5 Sekunden ist er wieder bereit. Der Boden bleibt verwundbar.</p>

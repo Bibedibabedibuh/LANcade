@@ -1,16 +1,17 @@
-import {advanceReport} from '../../presentation.mjs'
+import {tempos} from '../../public/castle/rules.js'
+import {Presentation} from '../../presentation.mjs'
 import {standings} from '../../public/castle/results.js'
 import {Battle} from './battle.mjs'
-import {showDuration} from '../../public/reveal.js'
 import {defaults,valid,heroes,botLevels,defaultBotLevel,mapLand} from '../../public/castle/rules.js'
 
 export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,host,onChange}){
  const peers=new Map(), seats=[], config={...defaults}
  const audience=new Set(),views=new Map()
+ const podium=new Presentation()
  let closed=false
  let customLand=false
- let battle,botNo=0,round=0,reveal,ending
- const phase=()=>!battle?'setup':reveal?'finished':'running'
+ let battle,botNo=0,round=0,ending
+ const phase=()=>!battle?'setup':podium.active?'finished':'running'
  const seat=id=>seats.find(s=>s.id===id)
  function syncName(u){
   const s=seat(u.id)
@@ -33,15 +34,16 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   if(slot!==undefined)seats.push({id,name,slot,k:slot%heroes.length,team:slot%2+1,bot,botLevel:bot?defaultBotLevel:undefined})
  }
  function reportFrame(){
-  const {start,step,unlock}=reveal
-  return {type:'report',round,step,unlock,elapsed:performance.now()-start,...battle.report}
+  return {type:'report',...battle.report,...podium.snapshot()}
  }
- function advance(admin,m){
-  if(!advanceReport(reveal,m,{duration:showDuration(battle.report.entries.length),
-    awards:battle.report.awards.length,round,host:admin,participant:true}))return
+ function publishReport(){
   const json=JSON.stringify(reportFrame())
   broadcastView?.(json)
-  for(const ws of peers.values())send(ws,json)
+  for(const ws of peers.values())send(ws,json,true)
+ }
+ function beginReport(){
+  podium.begin(battle.report.entries.length,battle.report.awards,publishReport,0,{round})
+  announce()
  }
  function requestDecision(){
   ending.ready=true
@@ -57,7 +59,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   else views.set(ws,target.id)
  }
  function publish(){
-  if(battle.report&&!reveal&&!ending){
+  if(battle.report&&!podium.active&&!ending){
    views.clear()
    // Freeze participation at the final tick, even if a player reconnects later.
    const places=[],participants=[]
@@ -70,8 +72,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    }
    if(battle.report.early){
     onAbort?.()
-    reveal={start:performance.now(),step:0,unlock:0}
-    announce()
+    beginReport()
    }else{
     ending={result:{places,dnfIds:participants.filter(id=>!peers.has(id)),participants},
      ready:false,timer:setTimeout(requestDecision,5000)}
@@ -89,11 +90,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   for(const [id,ws] of peers)sendView(ws,id)
   for(const ws of audience)sendView(ws,host.id)
   for(const t of battle.teams)t.fx=[]
-  if(reveal){
-   const json=JSON.stringify(reportFrame())
-   broadcastView?.(json)
-   for(const ws of peers.values())send(ws,json)
-  }
+  if(podium.active)publishReport()
  }
  function handle(id,m,ws){
   const s=seat(id),admin=id===host.id
@@ -104,19 +101,18 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    const {result}=ending
    ending=null
    if(m.type==='showReport'){
-    reveal={start:performance.now(),step:0,unlock:0}
+    beginReport()
     onResult?.(result)
-    announce()
     publish()
     return
    }
   }else if(m.type==='discard'||m.type==='showReport')return
   if(admin&&(m.type==='reset'||m.type==='discard')){
-   if(!reveal)onAbort?.()
-   views.clear();battle=null;reveal=null
+   if(!podium.active)onAbort?.()
+   views.clear();battle=null;podium.stop()
    for(const a of [...seats])if(!a.bot&&!peers.has(a.id))seats.splice(seats.indexOf(a),1)
   }else if(battle){
-   if(reveal)return advance(admin,m)
+   if(podium.active)return podium.handle(m,admin,!s.bot)
    // Separate pause and resume commands make simultaneous clicks idempotent.
    // Only seated players reach this handler, even while viewing a rival.
    if(m.type==='pause'||m.type==='resume'){
@@ -125,8 +121,21 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
     publish()
     return
    }
+   if(m.type==='tempo'){
+    if(admin&&tempos.includes(m.value))battle.tempo=m.value
+    return
+   }
+   if(m.type==='view'&&battle.pausedBy&&m.slot===s.slot){views.delete(ws);publish();return}
    if(battle.pausedBy)return
    if(m.type==='view')return changeView(ws,m,id)
+   if(m.type==='champion'&&m.targetSlot!=null){
+    const target=seats.find(a=>a.slot===m.targetSlot)
+    if(!target||target.id!==views.get(ws))return
+    const reason=battle.command(id,m)
+    views.delete(ws)
+    if(reason)error(reason)
+    return
+   }
    if(views.has(ws))return
    if(admin&&m.type==='finish'){battle.finish(true);publish();return}
    const reason=battle.command(id,m)
@@ -157,7 +166,17 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
  }
  const timer=setInterval(()=>{
   if(!battle||battle.winners||battle.pausedBy)return
-  battle.step()
+  // Keep the 100 ms wire cadence and the fixed simulation step.
+  const steps=battle.tempo??1
+  if(steps===1)battle.step()
+  else{
+   const frames=battle.teams.map(()=>[])
+   for(let i=0;i<steps&&!battle.winners;i++){
+    battle.step()
+    battle.teams.forEach((t,j)=>frames[j].push(...(t.numbers??[])))
+   }
+   battle.teams.forEach((t,j)=>{t.numbers=frames[j]})
+  }
   publish()
  },100)
  return {
@@ -174,7 +193,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    ws.on('close',()=>{audience.delete(ws);views.delete(ws)})
    send(ws,viewerRoom())
    if(battle)send(ws,{type:'state',...battle.snapshot(battle.team(host.id))})
-   if(reveal)send(ws,reportFrame())
+   if(podium.active)send(ws,reportFrame(),true)
    if(ending?.ready)send(ws,{type:'decision',round})
   },
   connect(ws,u){
@@ -205,10 +224,14 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    })
    announce()
    if(battle)send(ws,{type:'state',...battle.snapshot(battle.team(u.id))})
-   if(reveal)send(ws,reportFrame())
+   if(podium.active)send(ws,reportFrame(),true)
    if(ending?.ready)send(ws,{type:'decision',round})
   },
-  leaderChanged:announce,
+  leaderChanged(){
+   announce()
+   if(podium.active)publishReport()
+   if(ending?.ready)requestDecision()
+  },
   leave(u){
    const s=seat(u.id)
    if(!battle&&s&&u.id!==host.id){seats.splice(seats.indexOf(s),1);announce()}
@@ -216,6 +239,6 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   updateUser(u){
    if(syncName(u))announce()
   },
-  close(){closed=true;clearInterval(timer);clearTimeout(ending?.timer);peers.clear();views.clear();audience.clear()}
+  close(){closed=true;podium.stop();clearInterval(timer);clearTimeout(ending?.timer);peers.clear();views.clear();audience.clear()}
  }
 }

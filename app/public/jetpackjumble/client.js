@@ -1,6 +1,6 @@
 import {rosterBots} from '../bot-controls.js'
 import {displayTick,preview} from './motion.js'
-import {course,ranked,missions,cm} from './rules.js'
+import {course,ranked,achievements,cm,modes,END,finishMs} from './rules.js'
 import {draw as paint,color} from './paint.js'
 import {musicBox} from './audio.js'
 import {gameReport,statistics} from '../ceremony.js'
@@ -31,7 +31,7 @@ function prefs(){
   $('audio').textContent=options.audio?'♫ Ton':'♫ Aus'
   try{localStorage.setItem(optionKey,JSON.stringify(options))}catch{}
 }
-for(const key of ['music','reduced','large','contrast','opacity']){
+for(const key of ['music','large','contrast','opacity']){
   const prop=key==='opacity'?'value':'checked'
   $(key)[prop]=options[key]
   $(key).oninput=()=>{options[key]=$(key)[prop];prefs()}
@@ -43,14 +43,16 @@ $('keys').onclick=()=>{$('settings').close();party.openKeys()}
 $('help').onclick=()=>$('guide').showModal()
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,sound.unlock)
 let ws,state,id,watch,follow,pads,received,seq=0,stopped=false,retry,noticeTimer,lastRank='',lastFrame=null,painted=0
-let pending=[],dir=false,lastSent=0,keys=new Set(),pad=new Set(),fingers=new Map()
+let pending=[],dir=false,lastSent=0,keys=new Set(),pad=new Set(),mouseButtons=new Map()
 function notice(str,ms=0){
   clearTimeout(noticeTimer);$('notice').hidden=!str;display($('notice'),str)
   if(ms)noticeTimer=setTimeout(()=>notice(''),ms)
 }
 const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
 const start=()=>send({type:'start',round:state.round,same:$('repeat').checked})
+$('mode').onchange=()=>send({type:'mode',mode:$('mode').value})
 const bot=(action,id,level=Number($('level').value))=>send({type:'bot',action,id,level})
+$('repeat').closest('label').classList.add('room-host-only')
 $('start').onclick=start
 $('add').onclick=()=>bot('add')
 $('clear').onclick=()=>bot('clear')
@@ -73,8 +75,11 @@ function menu(){
   rosterBots($('add'),{host,players:all,isBot:p=>p.bot!=null,
     remove:id=>bot('remove',id),fill:$('fill')})
   $('clear').disabled=!all.some(p=>p.bot!=null)
-  $('start').disabled=n<2
-  $('waiting').textContent=!host?'Warte auf den Host':n<2?'Lade jemanden ein oder füge einen Bot hinzu.':''
+  $('start').disabled=!n
+  $('mode').disabled=!host
+  $('mode').value=state.mode
+  $('modeHint').textContent=state.mode==='party'?'Fünf Items, vier Ereignisse und Aufholchancen.':'Gleiche Chancen ohne Party-Items und Aufholhilfen.'
+  $('waiting').textContent=!host?'Warte auf den Host':n===1?'Solo · 120 Sekunden auf Distanz':''
   const rows=all.map((p,i)=>{
     const row=element('div',''),name=element('strong',p.name+(p.online?'':' · offline'))
     row.className='person'+(p.id===id?' me':'')
@@ -99,19 +104,27 @@ function menu(){
   $('roster').replaceChildren(...rows)
   $('bind').replaceChildren(element('kbd',party.keys.label('jetpackjumble','thrust')),element('kbd',party.keys.padLabel('jetpackjumble','thrust')))
 }
-function report(){
+function finishText(list){
+  if(list.length===1)return 'Solo · '+meters(cm(list[0])/100,2)
+  if(list.length<2)return ''
+  const delta=cm(list[0])-cm(list[1])
+  return delta===0?'Gleichstand!':delta<=100?'Fotofinish · '+delta+' cm Vorsprung':meters(delta/100,2)+' Vorsprung'
+}
+function report(elapsed=0){
   const host=id===state.hostId
   const rows=ranked(state.players).map(p=>({...p,own:p.id===id,
     hint:p.dnf?'Aufgegeben':levels[p.bot],detail:meters(cm(p)/100,2)+' · '+p.coins+' Münzen · '+p.hits+' Unfälle',
     values:[p.coins,p.hits,meters(cm(p)/100,2)]}))
-  podium.present({host,rows,session:state.session,report:state.report,canAdvance:!watch,send,
-    columns:['Münzen','Unfälle','Distanz'],meta:'120 Sekunden',
-    description:'Die Strecke bei Ablauf entscheidet. Titel und Aufgaben geben keine Punkte.',
+  const timing={...state.report,elapsed:state.report.elapsed+elapsed}
+  podium.present({host,rows,session:state.session,report:timing,canAdvance:!watch,send,
+    columns:['Münzen','Unfälle','Distanz'],meta:modes[state.mode]+' · 120 Sekunden',
+    description:'Die Distanz entscheidet. Achievements geben keine Punkte.',
+    summary:()=>({label:rows.length===1?'Solo':'Zieleinlauf',info:finishText(rows.filter(p=>!p.dnf))}),
     again:host&&start,againLabel:'Revanche',back:host?()=>send({type:'lobby',round:state.round}):()=>party.back(),
     backLabel:host?'Startplätze':'Zur Lobby',
-    stats:box=>box.append(statistics(['#','Name','Distanz','Münzen','Unfälle','Schub','Spuren','Fahrzeuge','Schrott','Bestserie',...state.jobs.map(i=>missions[i][0])],
+    stats:box=>box.append(statistics(['#','Name','Distanz','Münzen','Unfälle','Schub','Spuren','Fahrzeuge','Schrott','Unfallfrei','Knapp','Kombo','Items',...achievements.map(a=>a[0])],
       rows.map(p=>({values:[p.rank||'–',p.name,p.values[2],p.coins,p.hits,p.boosts,p.drafts,p.rides,p.broken,p.best+' m',
-        ...state.jobs.map((_,i)=>p.stamp&(1<<i)?'✓':'–')]}))))})
+        p.near,p.maxCombo,p.used||0,...achievements.map(([,goal,key,min])=>!p.dnf&&p[key]>=min?'✓':'–')]}))))})
 }
 const own=()=>state?.players.find(p=>p.id===id)
 const watching=()=>watch||own()?.dnf||state?.phase==='running'&&!own()
@@ -132,11 +145,38 @@ function showDetails(open){
 }
 $('compact').onclick=()=>showDetails(!board.classList.contains('open'))
 $('closeRanks').onclick=()=>showDetails(false)
+// Replay only local copies of the final snapshots. The host already settled
+// the distance and reserved the same lead-in for session and normal reports.
+let replay=[],endFrame
+function finish(){
+  const list=ranked(state.players).filter(p=>!p.dnf)
+  const leaders=list.filter(p=>p.rank===1).map(p=>p.name).join(' & ')
+  const until=received-state.report.elapsed
+  const photo=list.length>1&&cm(list[0])-cm(list[1])<=100
+  const show=time=>{
+    if(state.phase!=='finished')return
+    if(time>=until){
+      $('play').hidden=true
+      document.body.classList.remove('running')
+      return report(performance.now()-received)
+    }
+    const u=Math.max(0,Math.min(1,1-(until-time)/finishMs))
+    const tick=options.reduced?END:END-30+30*Math.min(1,u*2)
+    const snap=replay.findLast(s=>s.tick<=tick)??state
+    const players=snap.players.map(p=>preview(p,snap.tick,Math.max(snap.tick,Math.min(snap.tick+4,tick))))
+    const lead=players.find(p=>p.id===list[0]?.id)??players[0]
+    paint($('race'),pads,players,lead,tick,{...options,follow:true,
+      finish:{leaders,photo,info:finishText(list),line:list[0]?.x??lead.x,u}})
+    endFrame=requestAnimationFrame(show)
+  }
+  endFrame=requestAnimationFrame(show)
+}
 function receive(next){
   const old=state,changed=old?.phase!==next.phase||old?.round!==next.round
   state=next
   received=performance.now()
   if(changed){
+    cancelAnimationFrame(endFrame)
     clearInput()
     pending=[];seq=0;lastRank='';lastFrame=null
     showDetails(false)
@@ -146,7 +186,8 @@ function receive(next){
     document.querySelector('header').hidden=next.phase==='finished'
     if(next.phase!=='finished')podium.stop()
     if(next.phase==='running'){
-      pads=course(next.seed)
+      pads=course(next.seed,next.mode)
+      replay=[]
       follow=own()?.id??state.players[0].id
       $('guide').close();$('settings').close()
     }
@@ -155,8 +196,22 @@ function receive(next){
   if(next.phase==='finished'){
     $('settings').close()
     if(changed)sound.cue('end')
+    if(next.report.elapsed<0){
+      if(changed&&old?.phase==='running'){
+        document.body.classList.add('running')
+        $('play').hidden=false
+        replay.push(next)
+        hud()
+        return finish()
+      }
+      if(!changed&&!$('play').hidden)return
+    }
+    cancelAnimationFrame(endFrame)
+    $('play').hidden=true
+    document.body.classList.remove('running')
     return report()
   }
+  if(next.tick>=END-40)replay.push(next)
   const me=own()
   seq=Math.max(seq,me?.seq??0)
   pending=pending.filter(m=>m.seq>(me?.seq??0)&&next.tick-m.tick<20)
@@ -167,13 +222,13 @@ function receive(next){
     if(was)sound.events(was,q,next.tick,old.tick,pads)
   }
   $('watch').hidden=!watching()
-  $('touch').hidden=!!watching()
   hud()
 }
 function hud(){
   const q=focus(),list=ranked(state.players)
   display($('follow'),q.name)
-  display($('jobs'),state.jobs.map((job,i)=>((q.stamp&(1<<i))?'✓ ':'○ ')+missions[job][0]).join('\n'))
+  display($('jobs'),modes[state.mode]+' · Achievements\n'+achievements.filter(([,goal,key])=>key!=='passes'||list.length>1).map(([,goal,key,min])=>
+    (key==='clean'?(q.clean?'○ ':'– '):q[key]>=min?'✓ ':'○ ')+goal).join('\n'))
   const sig=JSON.stringify(list.map(p=>[p.id,p.rank,p.name,p.dnf,p.online,color(p)]))+follow
   if(sig!==lastRank){
     lastRank=sig
@@ -215,7 +270,7 @@ function act(key){
 }
 function move(force=false){
   if(state?.phase!=='running'||watching()||ws?.readyState!==1)return
-  const down=k=>party.keys.codes('jetpackjumble',k).some(code=>keys.has(code))||pad.has(k)||[...fingers.values()].includes(k)
+  const down=k=>party.keys.codes('jetpackjumble',k).some(code=>keys.has(code))||pad.has(k)||[...mouseButtons.values()].includes(k)
   const n=down('thrust')
   if(!force&&dir===n)return
   dir=n
@@ -225,7 +280,7 @@ function move(force=false){
   if(pending.length>32)pending.shift()
 }
 function clearInput(){
-  keys.clear();fingers.clear();pad.clear()
+  keys.clear();mouseButtons.clear();pad.clear()
   move()
   dir=false
 }
@@ -247,13 +302,13 @@ const surface=$('surface')
 surface.onpointerdown=e=>{
   if(e.button!==0||watching()||e.target.closest('.board.open'))return
   surface.setPointerCapture(e.pointerId)
-  fingers.set(e.pointerId,'thrust')
+  mouseButtons.set(e.pointerId,'thrust')
   move()
 }
-surface.onlostpointercapture=surface.onpointercancel=surface.onpointerup=e=>{fingers.delete(e.pointerId);move()}
+surface.onlostpointercapture=surface.onpointercancel=surface.onpointerup=e=>{mouseButtons.delete(e.pointerId);move()}
 function gamepad(){
   if(!state||blocked()||!document.hasFocus()){
-    if(keys.size||pad.size||fingers.size)clearInput()
+    if(keys.size||pad.size||mouseButtons.size)clearInput()
     return
   }
   let gp

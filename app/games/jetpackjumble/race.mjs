@@ -1,44 +1,58 @@
-import {HZ,END,course,runner,ranked,shape,touches,fly,missions,random,trailAt} from '../../public/jetpackjumble/rules.js'
+import {HZ,END,course,runner,ranked,shape,touches,fly,activeEvent,random,radius,available,rearView} from '../../public/jetpackjumble/rules.js'
 import {steer} from './bots.mjs'
+import {prepare,projectile,flash,special,closeCall,combo,draft,milestones,launch} from './specials.mjs'
 
-export function race(roster,seed){
-  return {seed,players:roster.map(runner),...course(seed),tick:-3*HZ,done:false,
+export function race(roster,seed,mode='party'){
+  return {seed,players:roster.map(runner),...course(seed,mode),tick:-3*HZ,done:false,
     brains:roster.map((_,i)=>({rnd:random(seed^Math.imul(i+1,9019)),at:0}))}
 }
 function eject(p,t){
-  p.ride=0;p.charge=0;p.invert=false;p.guard=t+90;p.boom=t
+  p.ride=0;p.charge=0;p.invert=false;p.guard=Math.max(p.guard,t+90);p.boom=t
   p.vy=Math.min(10,Math.max(-8,p.vy))
 }
 export function collide(p,t){
   if(p.guard>t)return
+  if(p.deflect){
+    p.deflect=false;p.guard=t+85;flash(p,t,'ABGEWEHRT!')
+    return
+  }
+  p.combo=0;p.nearChain=0
+  if(p.ride||!p.shield)p.clean=0
   if(p.ride){eject(p,t);p.broken++;return}
   p.guard=t+90
-  if(p.shield){p.shield=false;p.boom=t;return}
-  p.hit=t;p.hits++;p.boost=p.wind=p.queued=0
+  if(p.shield){
+    p.shield=false;p.boom=t
+    p.shieldPop={at:t,x:p.x,y:p.y}
+    return
+  }
+  p.hit=t;p.hits++;p.boost=p.wind=p.queued=p.route=p.adrenaline=0
+  p.immune=Math.max(p.immune,t+210)
   p.startX=p.x;p.startT=t
 }
 export function collect(p,a,t){
   if(a.kind!=='coin'){p.extra=a.kind;p.extraAt=t}
   if(a.kind==='car'){
-    p.ride=a.ride;p.until=t+900;p.guard=t+75;p.rides++;p.invert=false;p.charge=0
+    p.ride=a.ride;p.until=t+900;p.guard=Math.max(p.guard,t+75);p.rides++;p.invert=false;p.charge=0
   }else if(a.kind==='magnet')p.magnet=t+420
   else if(a.kind==='shield')p.shield=true
   else{
     const old=Math.floor(p.coins/10)
-    const count=a.kind==='bag'?5:1
+    const count=a.kind==='bag'?5:a.value||1
     p.streak=(t-p.coinAt<=22?p.streak:0)+count
     p.coinAt=t
     p.coins+=count
-    if(Math.floor(p.coins/10)>old)p.queued++
+    if(a.kind==='coin'){p.missed=0;combo(p,t,1)}
+    p.queued+=Math.floor(p.coins/10)-old
   }
 }
-function solo(g,p,t){
+function solo(g,p,t,event){
   if(p.ride&&p.until<=t)eject(p,t)
   const near=g.hazards
   let vent=0
   while(near[p.passed]?.x<p.x-9){
     const a=near[p.passed++]
-    if(p.brush===a.x&&p.lastHit!==a.x&&p.guard<=t)p.nearAt=t
+    if(p.brush===a.x&&p.lastHit!==a.x&&p.guard<=t)closeCall(p,a,t)
+    else if(a.kind!=='vent')p.nearChain=0
     if((a.kind==='rocket'||a.kind==='salvo')&&p.lastHit!==a.x)p.dodges++
   }
   for(let i=p.passed;near[i]?.x<p.x+10;i++){
@@ -47,13 +61,29 @@ function solo(g,p,t){
   }
   const prev=p.x
   fly(p,t,vent)
+  projectile(p,t,collide)
   if(!p.y&&!p.ride)p.ground+=p.x-prev
-  // Each player's cursor consumes a pickup exactly once, including a miss.
+  // next is the collision cursor. Only confirmed pickups hide coins, even
+  // after a skipped snapshot, a reconnect or a spectator changing focus.
   while(g.items[p.next]?.x<=p.x){
     const a=g.items[p.next++]
-    const radius=a.kind==='coin'?(p.magnet>t?5.5:2):3
-    if(Math.abs(p.y-a.y)<=radius)collect(p,a,t)
+    if(a.x<p.x-1||!available(p,a,t))continue
+    const dy=Math.abs(p.y-a.y)
+    if(a.kind==='coin'){
+      if(dy<=radius(p,t)){
+        p.picked.push([p.next-1,t])
+        collect(p,event==='rush'?{...a,value:2}:a,t)
+      }
+      // Parallel paths share a column. Misses count only at actual coins,
+      // never while crossing an empty stretch of track.
+      else if(p.coinAt!==t&&g.items[p.next]?.x!==a.x&&++p.missed>2)p.combo=0
+    }else if(dy<=(p.catchup>=4&&a.kind==='sprint'?5:3)){
+      if(['bag','magnet','shield','car'].includes(a.kind))collect(p,a,t)
+      else special(p,a,t)
+    }
   }
+  while(p.picked.length&&g.items[p.picked[0][0]].x<p.x-rearView)p.picked.shift()
+  if(p.shieldPop&&t>=p.guard)delete p.shieldPop
   if(p.guard<=t)for(let i=p.passed;near[i]?.x<p.x+9;i++){
     const a=near[i]
     if(a.kind==='vent')continue
@@ -62,41 +92,30 @@ function solo(g,p,t){
     const rocket=a.kind==='rocket'||a.kind==='salvo'
     const position=rocket?{x:p.x+(p.x-a.x)*.4,y:p.y}:p
     const hit=a.kind==='press'?Math.abs(p.x-a.x)<3&&(a.high?p.y<s.y2+1:p.y>s.y1-1):
-      touches(position,s,rocket?1.65:1.75)
+      touches(position,s,rocket?1.65:1.75)||s.twin&&touches(position,s.twin,1.75)
     if(hit){p.lastHit=a.x;collide(p,t);break}
-    if(a.kind!=='press'&&touches(position,s,2.85))p.brush=a.x
+    if(s.twin&&prev<a.x&&p.x>=a.x&&Math.abs(p.y-11.5)<=2.25){
+      p.lastGate=a.x;p.brush=a.x
+    }else if(a.kind!=='press'&&(touches(position,s,2.85)||s.twin&&touches(position,s.twin,2.85)))p.brush=a.x
   }
-  if(p.queued&&p.wind<=t&&p.boost<=t&&t-p.hit>=60){
+  if(p.queued&&p.boost<=t&&t-p.hit>=60){
     p.queued--;p.boosts++;p.boost=t+121
   }
   p.best=Math.max(p.best,Math.floor(p.x-p.startX))
   p.safe=Math.max(p.safe,t-p.startT)
-}
-export function draft(players,p,t){
-  if(p.guard>t||p.cool>t||p.wind>t||p.boost>t){p.chain=0;p.source=-1;return}
-  let source=-1,dist=Infinity
-  for(const other of players){
-    if(other.dnf||other===p||other.x-p.x<1||other.slot===p.last&&p.lock>t)continue
-    const y=trailAt(other,p.x)
-    if(y==null||Math.abs(y-p.y)>1.2)continue
-    if(other.slot===p.source){source=p.source;break}
-    if(other.x-p.x<dist){dist=other.x-p.x;source=other.slot}
-  }
-  p.chain=source<0?0:source===p.source?p.chain+1:1
-  p.source=source
-  if(p.chain>=18){
-    p.wind=t+61;p.cool=t+300;p.lock=t+480;p.last=source;p.chain=0;p.drafts++
-  }
 }
 export function tick(g){
   if(g.done)return
   const t=++g.tick
   if(t<=0)return
   const live=g.players.filter(p=>!p.dnf)
+  const event=activeEvent(g,t)
+  prepare(g,live,t,event)
   for(const p of live)if(p.bot!=null)steer(g,p,g.brains[p.slot])
   for(const p of live){
-    solo(g,p,t)
-    if(p.boost>t||p.wind>t||p.guard>t)p.trail.length=0
+    if(t===1)p.trail.push(p.x,p.y)
+    solo(g,p,t,event)
+    if(p.wind>t||p.guard>t)p.trail.length=0
     else if(t%3===0){
       p.trail.push(Math.round(p.x*10)/10,Math.round(p.y*10)/10)
       if(p.trail.length>38)p.trail.splice(0,2)
@@ -104,11 +123,9 @@ export function tick(g){
   }
   // All riders sample the same completed step. A wake is never consumed.
   for(const p of live){
+    if(p.launchAt===t)launch(live,p,t)
     draft(live,p,t)
-    g.jobs.forEach((job,i)=>{
-      const [,key,value]=missions[job]
-      if(!(p.stamp&(1<<i))&&p[key]>=value){p.stamp|=1<<i;p.jobAt=t;p.job=job}
-    })
+    milestones(live,p,t)
   }
   g.done=t>=END||!live.length
 }

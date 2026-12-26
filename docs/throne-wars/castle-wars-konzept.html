@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Castle Wars · Spielkonzept für LANcade</title>
+<style>
+@font-face{font-family:Grenze;src:url("../../app/public/castle/art/Grenze.ttf")}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#edc379;--ink:#f8eed9;--soft:#bfccd1;--line:#36444b;--blue:#92cefc;--red:#ffa089}
+body{margin:0;background:#0d141a;color:var(--ink);font:16px/1.53 "Segoe UI",sans-serif}
+main{width:min(1152px,93%);margin:0 auto 60px}
+header,footer,.row,.title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:21px 0;border-bottom:1px solid var(--line)}
+header,small,.tag{font-weight:700;letter-spacing:1.75px;text-transform:uppercase;font-size:12px;color:var(--gold)}
+h1,h2,h3{font-family:Grenze,Georgia,serif;font-weight:600;line-height:1.06;margin:0}
+h1{font-size:clamp(62px,8vw,104px);letter-spacing:-.03em}
+h2{font-size:clamp(30px,4vw,44px)}
+h3{font-size:27px;margin-bottom:8px}
+p{margin:9px 0 0;color:var(--soft)}
+b,strong{color:var(--ink)} a{color:var(--gold);text-underline-offset:3px}
+.title{padding:23px 0 20px}.title p{max-width:525px;font-size:18px;margin:0}
+section{margin-top:37px;border-top:1px solid var(--line);padding-top:25px}
+canvas{image-rendering:pixelated;display:block}
+#scene{width:100%;height:auto;background:#243829}
+.stage{border:1px solid #8e754e;background:#182426;overflow:hidden}
+.caption{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:12px 18px;font-weight:600;text-align:center;background:#101b22}
+.blue{color:var(--blue)}.red{color:var(--red)}
+.settings{display:grid;grid-template-columns:1fr 1.55fr;align-items:center;gap:30px;padding:20px}
+input{width:100%;accent-color:var(--gold);cursor:pointer}
+output{color:var(--gold);font-size:19px;font-weight:bold}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#stats div{padding-left:14px;border-left:1px solid #46565a;color:var(--soft);font-size:14px}
+#stats strong{display:block;color:var(--ink);font:600 31px/1.1 Grenze,Georgia,serif}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin-top:22px}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+article{border-left:2px solid #807154;padding-left:16px}
+.note{font-size:14px;color:#aabdc4}
+.roster{margin-top:20px}
+.unit{display:grid;grid-template-columns:minmax(0,1fr) 116px minmax(0,1fr);border-top:1px solid var(--line);align-items:center;padding:11px 0;gap:16px}
+.unit:nth-child(odd){background:#121d24}
+.unit>div{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--soft)}
+.unit strong{display:block;font-size:17px}
+.unit>div:first-child strong{color:var(--blue)}
+.unit>div:last-child strong{color:var(--red)}
+.unit>div:nth-child(2){display:block;text-align:center;font-size:14px}
+.unit>div:nth-child(2) b{display:block;color:var(--gold)}
+.unit canvas{width:86px;height:86px;flex:none}
+.example{margin:20px 0;padding:16px 21px;background:#1a282d;border-left:3px solid var(--gold);color:#e0e8e7}
+details{margin-top:18px;border:1px solid var(--line);padding:14px 20px}
+summary{font-weight:bold;cursor:pointer;color:var(--gold)}
+li{margin:10px 0;color:var(--soft)}
+ol,ul{padding-left:22px}li::marker{color:var(--gold)}
+footer{margin-top:34px;border-top:1px solid var(--line);padding-top:20px;color:var(--soft);font-size:14px}
+@media(max-width:800px){.settings,.grid{grid-template-columns:1fr;gap:20px}.unit{grid-template-columns:1fr 1fr;gap:6px;padding:14px 8px}.unit>div:nth-child(2){grid-column:1/-1;grid-row:1;display:flex;justify-content:center}.unit>div{flex-direction:column;text-align:center}.unit canvas{width:72px;height:72px}.caption{font-size:12px;padding:8px}.settings{padding:12px}#stats div{font-size:12px;padding-left:7px}.tag,header,small{font-size:10px}.unit>div:nth-child(2){flex-direction:row}.title p{font-size:16px}}
+@media print{body{print-color-adjust:exact}section,article,.unit{break-inside:avoid}summary{display:none}}
+</style>
+<main>
+<header><span>LANcade &nbsp; / &nbsp; Spielkonzept 01</span><span>2–12 Spieler &nbsp; · &nbsp; 12 Minuten</span></header>
+<div class="title"><h1>Castle Wars</h1><p>Du baust die nächste Welle. Dein Team verteidigt eine Burg. Alle 15 Sekunden ziehen die Truppen selbständig in die Schlacht.</p></div>
+<div class="stage">
+<canvas id="scene" width="1152" height="288" role="img" aria-label="Schematische Waldarena mit einer Menschenburg links, einer Orkfestung rechts und beiden Verbänden auf der Mittelstraße"></canvas>
+<div class="caption"><span class="blue" id="west"></span><span>Eine Straße &nbsp; · &nbsp; Zwei Burgen</span><span class="red" id="east"></span></div>
+<div class="settings">
+<div><label class="row" for="people"><b>Personen am LAN</b><output id="count" for="people"></output></label>
+<input id="people" type="range" min="2" max="12" value="12" step="1">
+<div class="note" id="team" aria-live="polite"></div></div>
+<div id="stats">
+<div><strong id="slots"></strong>Bauplätze je Team</div>
+<div><strong id="hp"></strong>LP je Burg</div>
+<div><strong id="limit"></strong>Truppen maximal¹</div>
+</div></div></div>
+<p class="note">Entwurf mit Grafiken aus Castle Carnage. Der Regler zeigt die vorgeschlagene Skalierung. Die Szene zeigt beispielhaft eine Formation, keine laufende Simulation. ¹ Beide Teams zusammen, ohne Baumeister.</p>
+<section><small>01 &nbsp; / &nbsp; Spielablauf</small><h2>Deine erste Minute</h2>
+<div class="grid">
+<article><h3>0:00 · Bauen</h3>Mit 150 Gold setzt du eine Kaserne für 100 auf einen deiner vier Bauplätze. Die Vorschau zeigt, was deine Mitspieler gewählt haben. Ein Klick genügt. Dein Baumeister übernimmt den Weg.</article>
+<article><h3>0:15 · Zuschauen</h3>Die Burg zahlt 25 Gold aus. Dein erster Schwertkämpfer läuft los, der Bogenschütze deines Nachbarn folgt. Nach etwa 15 weiteren Sekunden treffen die ersten Reihen aufeinander.</article>
+<article><h3>0:30 · Reagieren</h3>Jetzt hast du wieder 100 Gold. Setzt du einen Schießplatz, unterstützt ab 0:45 ein Bogenschütze die Front. Sparst du bis 1:00, kannst du für 150 Gold einen Stall bauen.</article>
+</div>
+<div class="example"><b>Der Kern für eine LAN-Party</b> &nbsp; „Ich baue die Front, du nimmst Fernkampf.“ Wer die Regeln in einem Satz erklären kann, kann sofort mitspielen. Die Tiefe entsteht bei der Wahl der nächsten Einheit und beim Reagieren auf den Gegner.</div>
+</section>
+<section><small>02 &nbsp; / &nbsp; Armeen</small><h2>Menschen gegen Orks</h2>
+<p>Ein Volk je Team. Die Menschen halten ihre Linie und schützen Verwundete. Die Orks durchbrechen eine dichte Front und nutzen kurze Angriffsschübe. Beide Seiten haben dieselben fünf Rollen und Preise. Jede Reihe zeigt Gebäude und erzeugte Einheit.</p>
+<div id="roster" class="roster"></div>
+<p class="note">Alle Spezialeffekte sind automatisch. Die Abbildungen zeigen Figuren aus dem Grafikbestand. Ist der lokale Ork-Export nicht vorhanden, vertritt die Balliste das Katapult. Die Zahlen sind Startwerte für Spieltests.</p>
+<div class="grid two">
+<article><h3>Einfaches Kontern</h3>Eine Front bindet Angreifer und schützt Schützen. Schützen besiegen schwere Truppen auf Distanz. Schwere Truppen brechen eine dichte Front. Belagerung ist stark gegen die Burg, aber ohne Deckung schnell verloren.</article>
+<article><h3>Ein verständlicher Kampf</h3>Nahkämpfer besetzen freie Plätze an der Front. Fernkämpfer bleiben dahinter. Wurfgeschosse und Pfeile treffen beim Einschlag. Belagerung bevorzugt erreichbare Gebäude. Sonst greift jede Einheit das nächste erreichbare Ziel an und kehrt danach auf ihre Route zurück.</article>
+</div></section>
+<section><small>03 &nbsp; / &nbsp; Basis und Einkommen</small><h2>Vier Bauplätze, eine Währung</h2>
+<div class="grid two">
+<article><h3>Vorne oder hinten?</h3>Jeder besitzt zwei Plätze vor und zwei hinter der Burg. Vorne erreichen Truppen die Mitte etwa drei Sekunden früher. Dafür können Gegner diese Gebäude ausschalten. Die hintere Reihe ist durch die Burg geschützt. Die Straße bleibt immer frei. Jeder Platz nimmt genau ein Gebäude auf. Doppelte Gebäude sind erlaubt.</article>
+<article><h3>Ein gemeinsamer Takt</h3>Die Uhr zählt sichtbar zur nächsten Welle. Ein Bau oder Ausbau dauert einschließlich Anmarsch fünf Sekunden. Pro Baumeister läuft ein Auftrag. Ist er zum Signal fertig, produziert das Gebäude sofort. Jede aktive Produktionsstätte entsendet höchstens eine Einheit pro Welle und hält maximal drei gleichzeitig im Feld.</article>
+<article><h3>Ausbau oder Wechsel?</h3>Stufe II kostet nochmals den Baupreis und erhöht Leben und Grundschaden der Einheit um 30 Prozent ab der nächsten Produktion. Unterstützer verbessern stattdessen Leben und Wirkungsstärke. Ein Verkauf bringt die Hälfte der Investition zurück. Bestehende Truppen behalten ihre Werte und zählen weiter zum Limit ihres Platzes.</article>
+<article><h3>Aufholen ohne versteckte Boni</h3>Alle erhalten 25 Gold pro Welle. Abschüsse geben Punkte für den Bericht, aber kein Gold. Eine zerstörte Produktionsstätte verpasst zwei Wellen und wird dann kostenlos auf gleicher Stufe wieder aufgebaut. Während der Ausfallzeit ist der Platz gesperrt. Kein Team kann durch das Zerstören einer Basis dauerhaft die gegnerischen Einnahmen abschneiden.</article>
+</div>
+<p class="example"><b>Bewusst vereinfacht</b> &nbsp; Keine Holzernte, kein „Cheese“, keine Karren, keine Forschungsbäume, kein Inventar, kein manuelles Synchronisieren. Der Baumeister ist ungefährdet, kollidiert nicht und arbeitet automatisch. Es gibt keine steuerbaren Kampfhelden und keine Marschbefehle.</p>
+</section>
+<section><small>04 &nbsp; / &nbsp; Team und Spannung</small><h2>Ein gemeinsames Ziel bis zum Schluss</h2>
+<div class="grid">
+<article><h3>Die letzte Wache</h3>Beim ersten Unterschreiten von 40 % Burg-LP löst die Burg einmalig einen Schutz aus. Fünf Sekunden lang nimmt sie keinen Schaden. Gegner im markierten Hof werden einmalig für drei Sekunden betäubt. Die Truppen bleiben am Leben. Das Wappen zeigt vorab, ob der Schutz noch bereitsteht.</article>
+<article><h3>Die Entscheidung</h3>Ab Minute 10 erleiden beide Burgen doppelten Schaden. Zerstörung entscheidet sofort. Nach zwölf Minuten gewinnt die Burg mit dem höheren prozentualen Restleben. Bei Gleichstand oder gleichzeitigem Fall im selben Simulationsschritt endet die Runde unentschieden. Die Platzierung gilt für das ganze Team.</article>
+<article><h3>Gemeinsam planen</h3>Die Vorschau zählt die nächste Welle nach Rollen. Fehlt Nahkampf, blinkt der freie Frontplatz. Ein Klick auf eine Rolle sendet eine kurze Bitte an das Team. Eine Abklingzeit verhindert Spam. Gegnerische Baupläne bleiben verdeckt, die Straße und alle ausgerückten Einheiten sind offen sichtbar.</article>
+</div>
+<p>Im Duell stellt jeder seine gesamte Armee selbst zusammen. Im 6 gegen 6 stehen pro Seite sechs persönliche Baugruppen an derselben Straße. Die Front wird breiter, die Strecke bleibt gleich lang. Die Burg erhält 1.500 LP pro besetztem Teamplatz, ihr automatisches Abwehrfeuer skaliert mit der Teamgröße. Durch die gemeinsame Welle können maximal 24 Einheiten je Seite gleichzeitig nachrücken.</p>
+<p>Der Host stellt die Teams zusammen oder lässt sie mischen. Bei ungerader Zahl ergänzt ein Bot die kleinere Seite. Weitere Plätze lassen sich bis 6 gegen 6 mit Bots füllen. Wer die Verbindung verliert, wird durch eine KI vertreten und übernimmt beim Wiedereinstieg sein bisheriges Gold und seine Gebäude. Die KI sieht dieselben Informationen wie Menschen und ergänzt fehlende Rollen. In einer Revanche wechseln die Teams die Völker.</p>
+</section>
+<section><small>05 &nbsp; / &nbsp; Oberfläche</small><h2>Die Schlacht bleibt im Blick</h2>
+<div class="grid">
+<article><h3>Oben</h3>Beide Burgen mit Wappen, Lebensbalken und Schutzsymbol. In der Mitte stehen Restzeit und Countdown zur nächsten Welle. Symbole und Teamfarben ergänzen einander.</article>
+<article><h3>Auf der Karte</h3>Eigene Plätze sind hell umrandet. Verbündete tragen kleine Besitzerwappen. Nur beschädigte Gebäude und ausgewählte Einheiten zeigen Lebensbalken. Die Kamera springt per Leertaste zwischen eigener Basis und Front.</article>
+<article><h3>Unten</h3>Links die Minikarte, mittig vier eigene Bauplätze, rechts Gold und fünf Bauoptionen. Ein Klick wählt den Platz, der zweite baut. Bei belegten Plätzen erscheinen Ausbau und Verkauf mit Rückfrage. Alles ist auch über die Tastatur erreichbar.</article>
+</div>
+</section>
+<section><small>06 &nbsp; / &nbsp; Umsetzung in LANcade</small><h2>Was Castle Carnage bereits mitbringt</h2>
+<p>Der sichtbare Spielname wird <b>Castle Wars</b>. Die interne Kennung <b>thronewars</b> bleibt für bestehende LANcade-Verknüpfungen erhalten. Der Entwurf sieht einen einzigen neuen Teammodus vor. Ein zusätzlicher alter Eroberungsmodus ist nicht eingeplant. Castle Carnage bleibt eigenständig.</p>
+<details open><summary>Grafikbestand und gemeinsame Engine</summary>
+<ul>
+<li><b>Direkt aus Castle Carnage.</b> Waldgelände, Burgen, Gebäude, Figuren, Porträts, Effekte und die Schrift Grenze. Die Vorschau nutzt die lokalen Grafiken aus <a href="../../app/public/castle/art/">castle/art</a>. Die Spielgrafik soll über dieselben Atlanten und Spielerfarben geladen werden. Die Zoomstufe muss beide Frontreihen auch bei zwölf Spielern klar trennen.</li>
+<li><b>Ergänzung aus dem vorhandenen Material.</b> Einige Orkgebäude, der Ork-Baumeister und das Katapult liegen im lokalen Grafikbestand unter <code>out/War2BNE</code>. Über die vorhandene <a href="../../tools/castle-art.cjs">Atlas-Erzeugung</a> die fehlenden Sätze gezielt ergänzen. Das Spiel darf zur Laufzeit weder Roharchive noch den lokalen Export benötigen.</li>
+<li><b>Darstellung und Bewegung.</b> Geeignete Funktionen aus <a href="../../app/public/castle/motion.js">motion.js</a>, <a href="../../app/public/castle/melee.js">melee.js</a> und <a href="../../app/games/castle/navigation.mjs">navigation.mjs</a> für beide Spiele nutzbar machen. Richtungswechsel, Kontaktbild, Tiefensortierung am Fußpunkt, Kamera und Minikarte erhalten. Die bisherige Unterscheidung zwischen Held und Gegner durch explizite Team- und Besitzerkennungen ergänzen.</li>
+<li><b>Netzwerk.</b> Den <a href="../../app/games/thronewars/index.mjs">vorhandenen Spielraum</a> mit bis zu zwölf Plätzen, Zuschauern und Ergebnisübergabe nutzen. Der Host berechnet die Regeln in 100-ms-Schritten. Clients interpolieren zwischen Zuständen. Doppelte Bauaufträge und fremde Grundstücke weist der Server zurück.</li></ul></details>
+<details open><summary>Tidewater-Quellcode als konkrete Vorlage</summary>
+<p>Der lokale <a href="../../out/tidewater/README.md">Tidewater-Quellstand</a> ist eine in Rust geschriebene Neuimplementierung. Castle Carnage setzt bereits Teile des Verhaltens in JavaScript um. Für Castle Wars sollen gezielt die folgenden Routinen und ihre Testfälle in die LANcade-Simulation übertragen werden. Eine zweite, parallel laufende Engine würde die Treffer- und Bewegungslogik doppelt führen.</p>
+<ul>
+<li><a href="../../out/tidewater/crates/sim/src/site.rs">site.rs</a> und <a href="../../out/tidewater/crates/sim/src/placement.rs">placement.rs</a> liefern Bauprüfung und Ringsuche. Eigene Plätze beim Klick und beim Baubeginn prüfen. Für neue Einheiten vom straßenseitigen Ausgang aus den ersten freien erreichbaren Platz suchen, bei Blockade erneut versuchen. Keine übereinanderstehenden Einheiten.</li>
+<li><a href="../../out/tidewater/crates/sim/src/rally.rs">rally.rs</a> und <a href="../../out/tidewater/crates/sim/src/path.rs">path.rs</a> als Vorlage für automatisches Sammelziel und örtliches Umgehen von Hindernissen. Das Spiel setzt das Ziel selbst. Der Spieler kann keine Truppe umlenken.</li>
+<li><a href="../../out/tidewater/crates/sim/src/acquire.rs">acquire.rs</a>, <a href="../../out/tidewater/crates/sim/src/anim.rs">anim.rs</a> und <a href="../../out/tidewater/crates/sim/src/battle.rs">battle.rs</a> für Zielpriorität, Ausholen und Auslösen des Treffers. Die zusätzliche Reichweitenprüfung von <a href="../Castle-Carnage-Tidewater.md">Castle Carnage</a> beim Kontakt beibehalten. Im selben Schritt tödliche Treffer zusammen auswerten.</li>
+<li>Quellstand und übernommene Abschnitte dokumentieren, vorhandene Hinweise und die <a href="../../out/tidewater/LICENSE">Tidewater-Lizenz MPL 2.0</a> beim Übertragen berücksichtigen. Keine Abhängigkeit von einem lokalen Rust-Projekt im fertigen Spiel.</li>
+</ul></details>
+<details open><summary>Die ersten drei spielbaren Etappen</summary>
+<ol>
+<li><b>1 gegen 1.</b> Waldkarte mit zwei Burgen, vier Plätzen je Seite, Front und Fernkampf, Golduhr, automatischer Weg, Burgenfall. Abnahme durch eine vollständige Runde und einen Seitentausch mit identischen Testwerten.</li>
+<li><b>3 gegen 3.</b> Beide Völker mit je fünf Rollen, Ausbau, Wechsel, Wiederaufbau, Schutz und Ergebnisübergabe. Prüfen, ob ein verlorener erster Kampf aufholbar bleibt und ob beide Seiten auf jede Rolle antworten können.</li>
+<li><b>6 gegen 6.</b> Zwölf gleichzeitige Clients und ein eigener Test mit Bots. 48 Gebäude, bis zu 144 Truppen plus zwölf Baumeister. Ziel sind stabile 100-ms-Schritte, ein freier Ausgang an jeder Basis und identische Ergebnisse nach Wiederbeitritt. Anschließend Preise, Burg-LP und Wirkungen anhand echter Runden anpassen.</li>
+</ol></details>
+</section>
+<footer><span>Castle Wars · Konzeptentwurf · Alle Balancewerte sind Vorschläge.</span><a href="castle-fight-vergleich.md">Analyse der gelieferten Modkarte</a></footer>
+</main>
+<script>
+const byId=id=>document.getElementById(id)
+const units=[
+ ['Front',100,3,'Kaserne · Schwertkämpfer','Der Schild mindert den ersten Fernkampftreffer um die Hälfte.',6,'Kriegerhütte · Axtkrieger','Der erste Hieb gegen einen neuen Gegner trifft besonders hart.'],
+ ['Fernkampf',100,4,'Schießplatz · Bogenschütze','Etwas größere Reichweite. Braucht eine schützende Front.',10,'Wurflager · Axtwerfer','Die Axt springt mit verringertem Schaden zu einem zweiten nahen Ziel.'],
+ ['Durchbruch',150,0,'Stall · Ritter','Ein Ansturm zu Kampfbeginn unterbricht einen Nahkämpfer kurz.',9,'Ogerlager · Oger','Trifft mit jedem dritten Schlag auch einen benachbarten Gegner.'],
+ ['Unterstützung',150,1,'Kapelle · Heiler','Heilt alle sechs Sekunden den am stärksten verletzten Verbündeten in Reichweite.',2,'Tempel · Schamane','Erhöht kurz das Angriffstempo zweier naher Verbündeter. Mehrere Effekte addieren sich nicht.'],
+ ['Belagerung',200,'ballista','Werkstatt · Balliste','Feuert präzise Bolzen mit hohem Schaden gegen einzelne Gebäude.','catapult','Schmiede · Katapult','Trifft Gebäude und nahe Truppen mit einem langsamen Flächentreffer.']
+]
+const images={}
+function sprite(c,row,x,y,side,size=80){
+ const siege=typeof row==='string',s=siege?64:80,dir=2
+ c.save()
+ c.translate(x,y)
+ if(side)c.scale(-1,1)
+ c.drawImage(siege?(images[row]||images.ballista):images.actors,siege?dir*s:(row%8*5+dir)*s,siege?0:Math.floor(row/8)*960,s,s,-size/2,-size/2,size,size)
+ c.restore()
+}
+function roster(){
+ for(const u of units){
+  const item=document.createElement('div')
+  item.className='unit'
+  for(const s of [0,1]){
+   const cell=document.createElement('div')
+   const cv=document.createElement('canvas');cv.width=cv.height=90
+   const c=cv.getContext('2d');c.imageSmoothingEnabled=false
+   sprite(c,u[2+3*s],45,42,s,90)
+   const description=document.createElement('span')
+   description.innerHTML='<strong>'+u[3+3*s]+'</strong>'+u[4+3*s]
+   cell.append(cv,description)
+   item.append(cell)
+   if(!s)item.insertAdjacentHTML('beforeend','<div><b>'+u[0]+'</b>'+u[1]+' Gold</div>')
+  }
+  byId('roster').append(item)
+ }
+}
+function draw(n){
+ const c=byId('scene').getContext('2d')
+ c.imageSmoothingEnabled=false
+ const trees=[356,129,102,124,107,133,139,111,104,140,103,112,106,137,105,125]
+ const road=[356,270,272,274,277,279,282,284,285,287,289,292,293,296,298,334]
+ const edge=(x,y)=>y===0||y===9||((y===1||y===8)&&(x%7<4||x<3||x>33))
+ const path=(x,y)=>y>=3+(x%12<3?1:0)&&y<=6
+ for(let y=0;y<9;y++)for(let x=0;x<36;x++){
+  const mask=fn=>Number(fn(x,y))+2*fn(x+1,y)+4*fn(x,y+1)+8*fn(x+1,y+1)
+  const a=mask(edge),b=mask(path),variety=(x*17+y*23+x*y)%7
+  const i=a?trees[a]:b===15?334+variety:b?road[b]:356+variety
+  c.drawImage(images.forest,i%16*32,Math.floor(i/16)*32,32,32,x*32,y*32,32,32)
+ }
+ for(const s of [0,1]){
+  const x=s?1048:104
+  c.drawImage(s?images.orc:images.human,0,0,128,128,x-80,55,160,160)
+  for(const y of [65,218])c.drawImage(images.structures,(s?4:0)*128,0,128,128,(s?918:234)-48,y-48,96,96)
+  const rows=s?[6,10,9,2]:[3,4,0,1]
+  const formation=[]
+  for(let i=0;i<n;i++){
+   const y=147+(i-(n-1)/2)*Math.min(56,158/Math.max(1,n-1))
+   for(let j=0;j<3;j++){
+    const dx=52+j*68+(i%2)*18
+    formation.push({x:576+(s?dx:-dx),y:y+6*(j%2),row:rows[j===0?0:j===1&&i%2?2:j===2&&i%3===0?3:1]})
+   }
+  }
+  for(const a of formation.sort((a,b)=>a.y-b.y)){
+   c.fillStyle='#14180e77'
+   c.beginPath();c.ellipse(a.x,a.y+18,18,6,0,0,Math.PI*2);c.fill()
+   sprite(c,a.row,a.x,a.y,s,a.row===0||a.row===9?74:68)
+  }
+ }
+}
+function update(){
+ const p=+byId('people').value,n=Math.ceil(p/2)
+ byId('count').value=p
+ byId('west').textContent=n+' Menschen'
+ byId('east').textContent=n+' Orks'
+ byId('team').textContent=n+' gegen '+n+' · '+(p%2?'Ein Bot ergänzt die Orks.':'Beide Seiten sind voll besetzt.')
+ byId('hp').textContent=(n*1500).toLocaleString('de-DE')
+ byId('slots').textContent=n*4
+ byId('limit').textContent=n*24
+ draw(n)
+}
+Promise.all(Object.entries({human:'patch/human-castle',orc:'patch/orc-blakrock',actors:'actors',structures:'structures',forest:'forest',ballista:'packs/ballista',catapult:'catapult'}).map(async([key,path])=>{
+ const image=new Image()
+ await new Promise((resolve,reject)=>{
+  image.onload=resolve
+  image.onerror=key==='catapult'?resolve:reject
+  image.src=key==='catapult'?'../../out/War2BNE/PNG/art/unit/orc/catapult.png':'../../app/public/castle/art/'+path+'.png'
+ })
+ if(image.naturalWidth) images[key]=image
+})).then(()=>{roster();update();byId('people').oninput=update}).catch(()=>{byId('team').textContent='Bitte den Entwurf direkt im Projektordner öffnen, damit alle Grafiken geladen werden.'})
+</script>
+</html>

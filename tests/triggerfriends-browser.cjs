@@ -40,7 +40,7 @@ async function page(url,name){
     })
   })
   await p.goto(url)
-  if(name){await p.fill('#nick',name);await p.tap('#saveName');await p.locator('#who').waitFor({state:'hidden'})}
+  if(name){await p.fill('#nick',name);await p.click('#saveName');await p.locator('#who').waitFor({state:'hidden'})}
   return p
 }
 async function joinGuest(local,index){
@@ -143,6 +143,39 @@ async function loadTest(url,mobile){
   await p.goto(url+'htf-load')
   if(!mobile){
     await checkHeadings(p)
+    const spatial=await p.evaluate(async()=>{
+      // Render the shipped Sound sample to two isolated channels.
+      const Original=window.AudioContext
+      try{
+        const results=[]
+        for(const [pan,band,wall,volume] of [[-1,0,0,100],[1,0,0,100],[1,2,1,100],[1,0,0,0]]){
+          const ctx=new OfflineAudioContext(2,24000,24000)
+          // The offline context processes the graph only once startRendering runs.
+          Object.defineProperty(ctx,'state',{value:'running'})
+          window.AudioContext=class{constructor(){return ctx}}
+          const {unlock,sound}=await import('/triggerfriends/sound.js?check='+results.length)
+          let decoded
+          const ready=new Promise(resolve=>decoded=resolve)
+          const decode=ctx.decodeAudioData.bind(ctx)
+          ctx.decodeAudioData=async data=>{
+            const b=await decode(data)
+            setTimeout(decoded,0)
+            return b
+          }
+          unlock()
+          await Promise.race([ready,new Promise((_,no)=>setTimeout(()=>no(Error('Foley nicht geladen')),5000))])
+          sound('step',0,{sound:volume},pan,band,wall)
+          const buffer=await ctx.startRendering()
+          results.push([0,1].map(i=>buffer.getChannelData(i).reduce((s,v)=>s+v*v,0)))
+        }
+        return results
+      }finally{window.AudioContext=Original}
+    })
+    const [left,right,far,mute]=spatial
+    assert(left[0]>left[1]*3&&right[1]>right[0]*3)
+    assert(far[1]>0&&far[1]<right[1]*.2)
+    assert.deepEqual(mute,[0,0])
+    console.log('PASS Stereo, Entfernung, Dämpfung und Stummschaltung')
     const sample=await p.evaluate(async()=>{
       const {effects,fxReady}=await import('/triggerfriends/effects.js')
       const {woodReady,wood,gate,pickup}=await import('/triggerfriends/wood.js')
@@ -207,19 +240,18 @@ async function loadTest(url,mobile){
     const [full,reduced,clean]=sample.counts
     assert(full>reduced&&reduced>clean&&clean===0,JSON.stringify(sample.counts))
   }
-  const result=await p.evaluate(async touch=>{
+  const result=await p.evaluate(async ()=>{
     const {renderer,ready}=await import('/triggerfriends/board.js')
     const {animals}=await import('/triggerfriends/rules.js')
     await ready
-    document.body.classList.toggle('touch',touch)
     const prefs={gore:2,sound:0},board=renderer(document.querySelector('canvas'))
     const positions=[[18,13.4],[24.6,10.6],[13,13.6],[34,6.6],[22,13.2],[17,4],[33,19],[38,12],[13,22],[6,17],[42,3],[40,18]]
-    const players=positions.map(([x,y],i)=>({id:i,name:animals[i],avatar:i,k:i%6,x:x+12,y:y+6,a:i?3:-.23,alive:true,hp:75,hit:-99,shot:-99,shield:0,walk:true}))
+    const players=positions.map(([x,y],i)=>({id:i,name:animals[i],avatar:i,k:i%10,x:x+12,y:y+6,a:i?3:-.23,alive:true,hp:75,hit:-99,shot:-99,shield:0,walk:true}))
     const s={seed:481,t:100,players,broken:0,open:0,events:[],shots:[],pads:[[4,0],[2,0],[1,0],[3,0],[5,0],[1,0],[1,0]]}
     const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
     let first,last,subframes=0
-    // Cross the right margin in a clear aisle. Reproject a mouse target using
-    // the actual world transform left by the renderer after scrolling.
+    // Keep the crosshair beyond the north wall while moving along the edge.
+    const cursor={x:.75,y:.20}
     for(let i=0;i<180;i++){
       const me={...players[0],x:20+i*.1,y:1}
       const sample={...s,players:[me,...players.slice(1)],t:i}
@@ -228,7 +260,7 @@ async function loadTest(url,mobile){
       // the camera also moves on the refresh without a fresh packet.
       for(let j=0;j<2;j++){
         const next=board.prepare(sample,0,(2*i+j)*1000/120)
-        board.draw(sample,0,next,prefs,0,false)
+        board.draw(sample,0,next,prefs,Math.atan2(-.3,.5),false,cursor)
         const scroll=ctx.getTransform().e
         if(!i)first=scroll
         if(i>100&&j&&scroll<last)subframes++
@@ -238,20 +270,25 @@ async function loadTest(url,mobile){
       if(i===179){
         if(subframes<75)throw Error('Fehlende Zwischenbilder '+subframes)
         if(first-m.e<10*m.a)throw Error('Kamera scrollt nicht')
-        const r=canvas.getBoundingClientRect()
-        const cursor={x:r.left+(m.e+me.x*m.a)*r.width/canvas.width,y:r.top+r.height/2}
-        if(Math.abs(board.mouseAngle(cursor,me)-Math.PI/2)>.045)throw Error('Mausziel verschoben')
+        if(Math.abs(m.f+me.y*m.d-canvas.height/2)>.01)throw Error('Figur am Rand versetzt')
+        const x=canvas.width*cursor.x,y=canvas.height*cursor.y
+        const unit=canvas.width/parseFloat(canvas.style.width)
+        const pixel=(dx,dy)=>ctx.getImageData(Math.floor(x+dx*unit),Math.floor(y+dy*unit),1,1).data
+        if(pixel(0,0)[0]>20)throw Error('Hintergrund außerhalb der Arena')
+        for(const [dx,dy] of [[7,0],[-7,0],[0,7],[0,-7]]){
+          if(pixel(dx,dy)[0]<110)throw Error('Fadenkreuz verschoben '+dx+' '+dy)
+        }
       }
     }
     s.seed++
     let serial=0
     function render(t,stress){
-      const current={...s,t,events:[]}
+      const current={...s,t,events:[],traps:[[32.5,17,t-10,false],[35,18,t+30,true]]}
       if(stress&&t%12===0){
-        for(let i=0;i<6;i++)current.events.push([++serial,t,'out',32+i*1.21,17.4+(i%3)*1.25,i,Math.sin(t+i)])
+        for(let i=0;i<6;i++)current.events.push([++serial,t,'out',32+i*1.21,17.4+(i%3)*1.25,(i+t)%10,Math.sin(t+i),(i+1)%10])
         current.events.push([++serial,t,'burst',37,19,4,0])
       }
-      current.shots=Array.from({length:stress?42:5},(_,i)=>[31.8+(i%6)*1.22,16.2+(i%7)*.7,i===2?4:i%2?3:0,-.17,t+35,i])
+      current.shots=Array.from({length:stress?42:5},(_,i)=>[31.8+(i%6)*1.22,16.2+(i%7)*.7,i===2?4:[3,0,6,9][i%4],-.17,t+35,i])
       board.accept(current,0,prefs,()=>{})
       board.draw(current,0,board.prepare(current,0,performance.now()),prefs,-.23,false)
     }
@@ -297,44 +334,189 @@ async function test(){
     }
     requestAnimationFrame(step)
   }))
+  if(['zombie','coop','team','last'].includes(mode)){
+    const coop=mode==='zombie'||mode==='coop',last=mode==='last'
+    if(mode!=='zombie')guest=await page(local,'Mira')
+    await host.click(enter)
+    await h.locator('#mode').waitFor()
+    assert(await h.locator('#survivalOptions').isHidden())
+    if(guest&&coop){
+      await guest.click(enter)
+      await wait(()=>state?.players.length===2)
+    }
+    if(guest&&!coop){
+      await guest.click(enter)
+      await wait(()=>state?.players.length===2)
+      assert(await frame(guest).locator('#mode').isDisabled())
+      await h.locator('#teams').selectOption('1')
+      await wait(()=>state.teamPlay)
+      await h.locator('#room-page-2').scrollIntoViewIfNeeded()
+      await h.locator('#players .team').nth(1).selectOption('0')
+      await wait(()=>state.players.every(p=>p.team===0))
+      assert(await h.locator('#start').isDisabled())
+      await h.locator('#balance').click()
+      await wait(()=>state.players[1].team===1)
+      await h.locator('#fill').click()
+      await wait(()=>state.players.length===12)
+      assert.equal(state.players.filter(p=>p.team===0).length,6)
+      if(last){
+        // Keep the two idle test clients on the same side so two stationary
+        // human players cannot stalemate after all bots have been eliminated.
+        await h.locator('#players .team').nth(1).selectOption('0')
+        await wait(()=>state.players[1].team===0)
+        await h.locator('#players .team').nth(2).selectOption('1')
+        await wait(()=>state.players[2].team===1)
+      }
+      await snap(host,mode+'-Teams')
+      await h.locator('.room-tab').first().click()
+    }
+    await h.locator('#mode').selectOption(coop?'2':last?'1':'0')
+    await wait(()=>state.mode===(coop?2:last?1:0))
+    if(last){
+      await h.locator('#lives').selectOption('1')
+      await wait(()=>state.lives===1)
+    }else if(!coop){
+      await h.locator('#goal').selectOption('2')
+      await wait(()=>state.target===2)
+    }
+    if(mode==='coop'){
+      await h.locator('#room-page-2').scrollIntoViewIfNeeded()
+      for(let i=3;i<=4;i++){
+        await h.locator('#add').click()
+        await wait(()=>state.players.length===i)
+      }
+      await h.locator('.room-tab').first().click()
+    }
+    if(coop){
+      assert(await h.locator('#teams').isHidden())
+      const multi=mode==='coop'
+      assert.equal(await h.locator('#waveDuration option:checked').textContent(),multi?'Auto · 20 s':'Auto · 25 s')
+      assert.equal(await h.locator('#strength option:checked').textContent(),multi?'Auto · 70 %':'Auto · 55 %')
+      const autoCount=multi?23:11
+      assert.equal(state.firstWave,autoCount)
+      assert.equal(await h.locator('#zombieCount option:checked').textContent(),'Auto · '+autoCount+' in Welle 1')
+      await snap(host,mode+'-Automatik')
+      await h.locator('#zombieCount').selectOption('50')
+      await wait(()=>state.firstWave===50&&!state.growHorde)
+      await h.locator('#zombieCount').selectOption('0')
+      await wait(()=>state.firstWave===autoCount&&state.growHorde)
+      if(multi){
+        await h.locator('#zombieCount').selectOption('12')
+        await wait(()=>state.firstWave===12&&!state.growHorde)
+      }
+      await h.locator('#waveDuration').selectOption('10')
+      await wait(()=>state.waveSeconds===10)
+      await h.locator('#strength').selectOption('125')
+      await wait(()=>state.zombiePower===125)
+      if(guest){
+        const g=frame(guest)
+        await g.locator('#strength option[value="125"]:checked').waitFor({state:'attached'})
+        assert(await g.locator('#waveDuration').isDisabled())
+        assert(await g.locator('#strength').isDisabled())
+        assert(await g.locator('#zombieCount').isDisabled())
+        assert.equal(await g.locator('#zombieCount').inputValue(),'12')
+        assert.equal(await g.locator('#waveDuration').inputValue(),'10')
+        await h.locator('#strength').selectOption('0')
+        await wait(()=>state.zombiePower===70&&state.waveSeconds===10)
+      }
+    }else assert(await h.locator('#survivalOptions').isHidden())
+    if(last||coop)assert(await h.locator('#roundOptions').isHidden())
+    await snap(host,mode+'-Werkbank')
+    await readyAll(browser)
+    await h.locator('#start').click()
+    await wait(()=>state.phase==='play'&&state.t>=0)
+    if(coop){
+      assert.equal(state.players.length,mode==='coop'?4:1)
+      assert.equal(state.waveSize,mode==='coop'?12:11)
+      assert.equal(state.growHorde,mode==='zombie')
+      assert.equal(state.waveSeconds,10)
+      assert.equal(state.zombiePower,mode==='coop'?70:125)
+      assert.match(await h.locator('#leader').textContent(),/Welle 1 · noch \d+ s/)
+      await wait(()=>state.zombies?.length>0)
+      await host.waitForTimeout(300)
+    }else{
+      assert(state.teamPlay)
+      assert.match(await h.locator('#leader').textContent(),/Blau.+Orange/)
+    }
+    await snap(host,mode+'-Spiel')
+    if(mode==='coop'){
+      await wait(()=>state.watching||state.phase==='finished',120000)
+      if(state.watching){
+        await h.locator('#load').filter({hasText:'Du folgst'}).waitFor()
+        await snap(host,'Koop-Zuschauen')
+      }
+    }
+    await wait(()=>state.phase==='finished',last?240000:coop?120000:65000)
+    if(coop){
+      assert.equal(state.wave,1+Math.floor(state.t/600))
+      if(mode==='coop')assert.equal(state.waveSize,12)
+      assert.equal(state.players[0].lives,0)
+      assert(state.verdict.startsWith('Welle '+state.wave+' ·'))
+    }
+    else for(const p of state.players)assert.equal(p.rank,state.players.find(v=>v.team===p.team).rank)
+    await h.locator('#skipReport').click()
+    if(state.report.awards.length)await h.locator('#finishReport').click()
+    await h.locator('#again').waitFor()
+    await snap(host,mode+'-Endstand')
+    assert.deepEqual(errors,[])
+    console.log('PASS',mode,state.verdict)
+    return
+  }
   if(!solo)guest=await page(local,'Mira')
   if(!full&&!solo){
     await host.click('#seriesMode')
     await host.click(enter);await host.click('[data-game=galopp] .enter')
     await host.click('#publishPlan')
-    await host.click('[data-priority="0"]');await guest.tap('[data-priority="0"]')
+    await host.click('[data-priority="0"]');await guest.click('[data-priority="0"]')
     await host.click('#seriesStart')
   }else await host.click(enter)
-  await h.locator('#help').waitFor()
+  await h.locator('#arenaChoice').waitFor()
   assert.equal(await host.locator('#playing').textContent(),'Trigger Tails')
   assert.equal(await h.locator('#cover h1').textContent(),'Trigger Tails')
   assert.equal(await h.locator('title').textContent(),'Trigger Tails · LANcade')
-  if(full)await guest.tap(enter)
-  if(solo)await h.locator('#fill').click()
-  if(guest)await frame(guest).locator('#players .line').nth(1).waitFor()
+  if(full)await guest.click(enter)
+  if(solo){await h.locator('#room-page-2').scrollIntoViewIfNeeded();await h.locator('#fill').click();await h.locator('.room-tab').first().click()}
+  if(guest)await frame(guest).locator('#players .line').nth(1).waitFor({state:'attached'})
   const others=full?await Promise.all(Array.from({length:10},(_,i)=>joinGuest(local,i+1))):[]
   await wait(()=>state?.players.length===(full||solo?12:2))
   const watcher=full||solo?await page(local,'Gast'):null
   if(watcher){
-    await watcher.tap(solo?'[data-game=triggerfriends] .watch':enter)
+    await watcher.click(solo?'[data-game=triggerfriends] .watch':enter)
     await frame(watcher).locator('#wait').filter({hasText:'Du schaust zu'}).waitFor()
   }
   await host.bringToFront()
-  const chosen=full?2:solo?1:0
-  if(guest)assert(await frame(guest).locator('#arenaChoice').isDisabled())
-  for(const arena of full?[0,1,2]:[chosen]){
+  const chosen=full?4:solo?3:0
+  if(guest){assert(await frame(guest).locator('#arenaChoice').isDisabled());assert(await frame(guest).locator('#layout').isDisabled())}
+  for(const layout of full?[0,1]:[0])for(const arena of full?[0,1,2,3,4]:[chosen]){
+    await h.locator('#layout').selectOption(String(layout))
+    await wait(()=>state.layout===layout)
     await h.locator('#arenaChoice').selectOption(String(arena))
     await wait(()=>state.arena===arena)
-    const key=(full||solo?72:48)+'-'+arena
+    const key=(full||solo?72:48)+'-'+arena+'-'+layout
     await h.locator('#preview[data-map="'+key+'"]').waitFor({state:'attached'})
     if(guest)await frame(guest).locator('#preview[data-map="'+key+'"]').waitFor({state:'attached'})
     const png=await h.locator('#preview').evaluate(el=>el.toDataURL())
     fs.writeFileSync(path.join(shots,'Karte-'+key+'.png'),Buffer.from(png.split(',')[1],'base64'))
   }
+  const seats=state.players.length
+  assert.deepEqual([state.seconds,state.target],seats===12?[150,14]:[120,6])
+  if(guest)for(const id of ['duration','goal'])assert(await frame(guest).locator('#'+id).isDisabled())
+  await h.locator('#duration').selectOption('30')
+  await wait(()=>state.seconds===30&&state.target===(seats===12?3:2))
+  await h.locator('#goal').selectOption('-1')
+  await wait(()=>state.target===0)
+  if(guest)await frame(guest).locator('#goal option[value="-1"]:checked').waitFor({state:'attached'})
+  if(full){
+    await h.locator('#duration').selectOption('0')
+    await h.locator('#goal').selectOption('0')
+    await wait(()=>state.seconds===150&&state.target===14)
+  }
+  await h.locator('.room-tab').nth(1).click()
   await h.locator('#help').click()
-  assert.equal(await h.locator('#arsenal canvas').count(),6)
+  assert.equal(await h.locator('#arsenal canvas').count(),10)
   await h.locator('#arsenal').screenshot({path:path.join(shots,'Waffen.png')})
   await h.locator('#rules button').click()
+  await h.locator('.room-tab').first().click()
   await host.keyboard.press('F2')
   await host.click('[data-action="slide"] [data-slot="0"]')
   await host.keyboard.press('KeyJ')
@@ -346,7 +528,57 @@ async function test(){
   await wait(()=>state.phase==='play'&&state.t>=0)
   assert.equal(state.arena,chosen)
   assert.equal(state.players.filter(p=>p.x!=null).length,1)
-  await h.locator('#board').click({position:{x:125,y:96}})
+  const board=h.locator('#board')
+  assert.deepEqual([state.seconds,state.target],full?[150,14]:[30,0])
+  assert.equal(await h.locator('#mouseAim').inputValue(),'1')
+  if(full){
+    const f=await source(host)
+    await h.locator('#options').click()
+    await h.locator('#sensitivity').evaluate(el=>{el.value='150';el.dispatchEvent(new Event('input'))})
+    assert.equal(await h.locator('#gain').textContent(),'150 %')
+    await h.locator('#preferences button').click()
+    const box=await board.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2
+    for(const [dx,dy] of [[0,-100],[0,100],[-100,-75],[150,70]]){
+      await host.mouse.move(x+dx,y+dy)
+      await wait(()=>Math.abs(state.players[0].a-Math.atan2(dy,dx))<.02)
+    }
+    await snap(host,'Freies-Fadenkreuz')
+    await host.keyboard.press('f')
+    await host.mouse.move(x,y-20)
+    await host.waitForTimeout(100)
+    assert(Math.abs(state.players[0].a-Math.atan2(70,150))<.02)
+    await host.keyboard.press('f')
+    await board.click({position:{x:box.width/2+120,y:box.height/2}})
+    await f.waitForFunction(()=>document.pointerLockElement?.id==='board')
+    await f.evaluate(()=>document.querySelector('#board').dispatchEvent(new MouseEvent('mousemove',{movementX:0,movementY:-80})))
+    await wait(()=>Math.abs(state.players[0].a+Math.PI/4)<.025)
+    const origin=state.players[0].x
+    await host.keyboard.down('d')
+    await wait(()=>state.players[0].x>origin+.25)
+    await host.keyboard.up('d')
+    assert(Math.abs(state.players[0].a+Math.PI/4)<.025,'Kamerabewegung verschiebt das freie Fadenkreuz')
+    await host.keyboard.press('Escape')
+    await f.waitForFunction(()=>!document.pointerLockElement)
+    await h.locator('#options').click()
+    await h.locator('#mouseAim').selectOption('0')
+    assert(await h.locator('#speedLabel').isHidden())
+    await h.locator('#preferences button').click()
+    await host.mouse.move(x+150,y)
+    await host.mouse.move(x+150,y-70)
+    await wait(()=>Math.abs(state.players[0].a+Math.PI/2)<.001)
+    await host.mouse.move(x+150,y)
+    await wait(()=>Math.abs(state.players[0].a-Math.PI/2)<.001)
+    assert.equal(await f.evaluate(()=>localStorage.getItem('htf.mouseAim')),'0')
+    await h.locator('#options').click()
+    await h.locator('#mouseAim').selectOption('1')
+    assert.equal(await h.locator('#sensitivity').inputValue(),'150')
+    await h.locator('#preferences button').click()
+    console.log('PASS Freies Fadenkreuz im Lauf, Fixierung, 150 % Empfindlichkeit, Mausbindung und klassische Mausrichtung')
+  }else await board.click({position:{x:125,y:96}})
+  if(full){
+    const labels=await host.evaluate(()=>['quiet','bomb','slot0','slot1','slot2'].map(key=>PARTY.keys.label('triggerfriends',key)))
+    assert.deepEqual(labels,['C','G','1','2','3'])
+  }
   if(full){
     await host.keyboard.press('ArrowLeft')
     await wait(()=>Math.abs(state.players[0].a-Math.PI)<.001)
@@ -365,12 +597,13 @@ async function test(){
   await host.keyboard.up('d')
   if(guest){
     const g=frame(guest)
-    await g.locator('#aim').waitFor()
-    const r=await g.locator('#aim').boundingBox()
-    await guest.touchscreen.tap(r.x+r.width*.9,r.y+r.height*.5)
-    await g.locator('#options').tap()
+    await g.locator('#board').waitFor()
+    assert.equal(await g.locator('#aim').count(),0)
+    await g.locator('#board').click()
+    await guest.keyboard.press('Escape')
+    await g.locator('#options').click()
     await g.locator('#gore').selectOption('0')
-    await g.locator('#preferences button').tap()
+    await g.locator('#preferences button').click()
     await snap(guest,mode+'-Handy')
   }
   if(full){
@@ -399,12 +632,12 @@ async function test(){
     assert.equal(await h.locator('#rankings div').count(),12)
     await h.locator('#list').click()
     const late=await page(local,'Nachzügler')
-    await late.tap(enter)
+    await late.click(enter)
     const l=frame(late)
     await l.locator('#preferences').waitFor()
     assert(await l.locator('#board').isHidden())
     await l.locator('#gore').selectOption('1')
-    await l.locator('#preferences button').tap()
+    await l.locator('#preferences button').click()
     await l.locator('#board').waitFor()
     await late.close()
   }
@@ -420,12 +653,17 @@ async function test(){
     await h.locator('#skipReport').click()
     if(state.report.awards.length)await h.locator('#finishReport').click()
     await h.locator('#again').waitFor()
+    await h.locator('.lc-extra').filter({hasText:'Serie'}).waitFor()
+    const recap=await h.locator('.lc-extra').boundingBox()
+    const actions=await h.locator('.lc-actions').boundingBox()
+    assert(recap.y+recap.height<=actions.y,'Serienstand verdeckt')
     await snap(host,'Endstand')
     await h.locator('#details').click()
     await h.locator('#statistics button').click()
     await readyAll(browser)
     await h.locator('#again').click()
     await wait(()=>state.phase==='play')
+    assert.deepEqual([state.seconds,state.target],[30,0])
   }else if(!full){
     await wait(()=>state.phase==='finished',165000)
     const deadline=Date.now()+32000
@@ -437,7 +675,10 @@ async function test(){
     }
     const scores=await host.locator('#series .totalScore').allTextContents()
     assert.equal(scores.length,2);assert.equal(scores[0],'10')
-    await host.click('#seriesStart');await h.locator('#riders li').nth(1).waitFor()
+    await host.click('#seriesStart')
+    await h.locator('#riders li').nth(1).waitFor({state:'attached'})
+    await h.locator('#room-page-2').scrollIntoViewIfNeeded()
+    await h.locator('#riders li').nth(1).waitFor()
     console.log('Prio und Rundenwechsel',scores)
   }
   if(full){

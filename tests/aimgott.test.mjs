@@ -419,6 +419,25 @@ test('sights are per seat, bounded, temporary and independent of scoring', t => 
   assert.equal(host.state.players[1].aim,null);
 });
 
+test('direct rule submission validates before switching modes and preserves the saved selection', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const {host,join}=open(t);
+  const guest=join('guest');
+  const command={type:'custom',activate:true,goal:7,enabled:['smoke','gold']};
+  guest.command(command);
+  host.command({...command,goal:0});
+  assert.equal(host.state.mode,'classic');
+  host.command(command);
+  assert.equal(guest.state.mode,'custom');
+  assert.deepEqual(guest.state.custom.enabled,command.enabled);
+  host.command({type:'mode',mode:'arcade'});
+  assert.equal(guest.state.mode,'arcade');
+  assert.equal(host.state.savedRules.goal,7);
+  host.command({type:'start'});
+  host.command(command);
+  assert.equal(guest.state.mode,'arcade');
+});
+
 test('only host can save valid custom rules in setup, and rematches keep the same rules', t => {
   t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
   const {host, join, at} = open(t);

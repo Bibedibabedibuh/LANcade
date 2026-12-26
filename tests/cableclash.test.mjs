@@ -8,6 +8,7 @@ import {createGame} from '../app/games/cableclash/index.mjs'
 import {enqueue,move,modes,respawns} from '../app/games/cableclash/board.mjs'
 import {forecast} from '../app/games/cableclash/bots.mjs'
 import {Motion,cablePose} from '../app/public/cableclash/renderer.js'
+import {gates} from '../app/public/cableclash/arena.js'
 import {PartySeries} from '../app/series.mjs'
 import {Dashboard} from '../app/dashboard.mjs'
 
@@ -68,25 +69,34 @@ function board(lines){
   const n=lines.length
   const s=createRound(humans.slice(0,n),{},random(17))
   s.w=20 // Fixed stride for the hand-authored collision fixtures.
+  s.gates=gates(s)
   s.food.clear()
   s.quota=0
   for(const [i,[dir,...body]] of lines.entries())Object.assign(s.players[i],{dir,body})
   return s
 }
 test('Offene Ränder verbinden alle vier Seiten und prüfen Zusammenstöße am Ziel',()=>{
-  const s=board([[0,39,38,37,36],[0,85,84,83,82]])
-  for(const [a,d,b] of [[39,0,20],[20,2,39],[3,3,203],[203,1,3]]){
+  const s=board([[0,79,78,77,76],[0,85,84,83,82]])
+  for(const [a,d,b] of [[79,0,60],[60,2,79],[6,3,206],[206,1,6]]){
     s.options.wrap=false
     assert.equal(move(s,a,d),-1)
     s.options.wrap=true
     assert.equal(move(s,a,d),b)
   }
   step(s)
-  assert.deepEqual(s.players[0].body,[20,39,38,37])
-  const hit=board([[0,39,38,37,36],[2,21,22,23,24]])
+  assert.deepEqual(s.players[0].body,[60,79,78,77])
+  const hit=board([[0,79,78,77,76],[2,61,62,63,64]])
   hit.options.wrap=true
   step(hit)
   assert.ok(hit.players.every(p=>p.crashes===1))
+  const opposing=board([[0,79,78,77,76],[2,60,61,62,63]])
+  opposing.options.wrap=true
+  step(opposing)
+  assert.ok(opposing.players.every(p=>p.crashes===1))
+  const wall=board([[0,59,58,57,56],[0,85,84,83,82]])
+  wall.options.wrap=true
+  step(wall)
+  assert.equal(wall.players[0].crashes,1)
 })
 test('Tunnel verbinden beide Richtungen, Gegenverkehr und besetzte Öffnungen kollidieren',()=>{
   const s=board([[0,43,42,41,40],[0,85,84,83,82]])
@@ -137,7 +147,7 @@ test('Acht Spielfeldvarianten halten Startbahnen, Fundstücke und Wiedereinstieg
     const options={powers:false,wrap:!!(flags&1),tunnels:!!(flags&2),obstacles:!!(flags&4),duration:60}
     const roster=humans.slice(0,n).map((p,i)=>({...p,botLevel:i%3}))
     const s=createRound(roster,options,random(100*n+flags))
-    assert.equal(s.portals.length,options.tunnels?2:0)
+    assert.equal(s.portals.length,options.tunnels?6:0)
     assert.equal(s.blocks.length>0,options.obstacles)
     const reserved=[...s.portals,...s.blocks]
     assert.equal(new Set(reserved).size,reserved.length)
@@ -373,6 +383,13 @@ test('12 Menschen, Wiederverbindung, keine fremden Starts, Ergebnis genau einmal
     g.command('config',{mode:'combined',wrap:true})
     assert.equal(g.state.options.mode,'length')
     assert.equal(g.state.options.wrap,false)
+    h.command('config',{arena:'wormhole'})
+    assert.equal(g.state.options.arena,'classic')
+    assert.equal(g.state.options.tunnels,true)
+    h.command('config',{arena:'crossconnect',obstacles:false})
+    assert.equal(g.state.options.arena,'serverroom')
+    assert.equal(g.state.options.obstacles,false)
+    h.command('config',{arena:'classic'})
     h.command('config',{duration:60,speed:2,mode:'collected',wrap:true,tunnels:true,obstacles:true})
     h.command('config',{mode:'other',wrap:'false',tunnels:0})
     assert.equal(g.state.options.mode,'collected')
@@ -384,7 +401,7 @@ test('12 Menschen, Wiederverbindung, keine fremden Starts, Ergebnis genau einmal
     const replacement=new Wire()
     g.close()
     room.connect(replacement,humans[1])
-    assert.ok(replacement.state.options.wrap&&replacement.state.portals.length===2&&replacement.state.blocks.length)
+    assert.ok(replacement.state.options.wrap&&replacement.state.portals.length===6&&replacement.state.blocks.length)
     assert.deepEqual(replacement.state.portals,h.state.portals)
     assert.deepEqual(replacement.state.blocks,h.state.blocks)
     replacement.command('turn',{seq:1,dir:1,tick:0,round:0})

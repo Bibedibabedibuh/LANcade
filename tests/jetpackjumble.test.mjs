@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {race,tick,collide,collect,result} from '../app/games/jetpackjumble/race.mjs'
-import {course,runner,ranked,level,END,TOP,fly,speed} from '../app/public/jetpackjumble/rules.js'
+import {course,runner,ranked,level,END,TOP,fly,speed,HZ,BONUS_LIMIT} from '../app/public/jetpackjumble/rules.js'
 import {PartySeries} from '../app/series.mjs'
 import {Dashboard} from '../app/dashboard.mjs'
 
@@ -11,10 +11,11 @@ test('seeded courses cover all vehicles, gifts and hazards with clear separation
   for(let seed=0;seed<100;seed++){
     const c=course(seed)
     assert.deepEqual(c,course(seed))
-    assert.equal(new Set(c.jobs).size,3)
-    assert.equal(new Set(c.hazards.map(a=>a.kind)).size,7)
-    assert.equal(new Set(c.items.map(a=>a.ride)).size,5)
-    assert.equal(new Set(c.items.map(a=>a.kind)).size,5)
+    assert.equal(new Set(c.events.map(e=>e.kind)).size,4)
+    assert.equal(new Set(c.hazards.map(a=>a.kind)).size,9)
+    assert.equal(new Set(c.items.map(a=>a.ride??0)).size,5)
+    assert.equal(new Set(c.items.map(a=>a.kind)).size,11)
+    assert.equal(new Set(c.items.filter(a=>a.kind==='power').map(a=>a.power)).size,5)
     assert.ok(c.items.every(a=>a.y>=0&&a.y<=TOP))
     assert.ok(c.items.every((a,i)=>!i||c.items[i-1].x<=a.x))
     assert.ok(c.hazards.every((a,i,l)=>!i||a.x-l[i-1].x>=52||
@@ -29,12 +30,21 @@ test('2–12 seats, seeded bots steer by input only and all finish at exactly 12
       const g=race(roster,310+n)
       forward(g,180)
       assert.equal(g.players[0].x,0)
-      forward(g,END-1)
+      const last=g.players.map(p=>p.x)
+      for(let t=1;t<END;t++){
+        tick(g)
+        const limit=(speed(t)+BONUS_LIMIT)/HZ
+        for(const p of g.players){
+          const dx=p.x-last[p.slot],jump=p.warpAt===t?9:0
+          assert.ok(dx>=0&&dx<=limit+jump+1e-8)
+          last[p.slot]=p.x
+        }
+      }
       assert.equal(g.done,false)
       tick(g);tick(g)
       assert.equal(g.tick,END)
       assert.equal(g.done,true)
-      assert.ok(g.players.every(p=>p.x>1500&&p.x<=END/60*25&&p.y>=0&&p.y<=TOP))
+      assert.ok(g.players.every(p=>p.x>1500&&p.x+52<g.hazards.at(-1).x&&p.y>=0&&p.y<=TOP))
       assert.deepEqual(result(g.players).participants,['s0'])
       return g.players
     }

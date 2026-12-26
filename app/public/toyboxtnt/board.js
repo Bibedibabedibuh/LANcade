@@ -130,17 +130,22 @@ export function renderer(canvas){
   let lastTime=0,lastRound,lastSeed
   let scale=0,size=0,base,cache='',stains,stainKey,rim=0
   function resize(s){
-    const touch=document.body.classList.contains('touch'),portrait=innerHeight>innerWidth
-    const width=field.clientWidth*(touch&&!portrait ? .61 : 1)
-    const height=field.clientHeight-(touch&&portrait?Math.min(innerWidth*.29,innerHeight*.25):0)
+    const width=field.clientWidth
+    const height=field.clientHeight
     rim=s.revenge?1:0
     const w=s.w+2*rim,h=s.h+2*rim
-    size=Math.max(1,Math.min((width-16)/w,(height-16)/h))
+    // Use the existing gutters. At intermediate widths allow a small reduction
+    // in tile size, keeping the board centred and the HUD clear of camera shake.
+    const natural=Math.min((width-16)/w,(height-16)/h)
+    const available=(width-(s.players.length>=5?480:448))/w
+    const panels=height>=480&&width>=1100&&available>=natural*.88
+    size=Math.max(1,panels?Math.min(natural,available):natural)
     scale=Math.ceil(Math.min(devicePixelRatio,2)*size)
     if(canvas.width!==scale*w||canvas.height!==scale*h){
       canvas.width=scale*w;canvas.height=scale*h;cache=''
     }
     canvas.style.width=size*w+'px';canvas.style.height=size*h+'px'
+    return panels?Math.floor((width-size*w)/2)-32:0
   }
   function background(s){
     if(cache===s.grid)return
@@ -280,10 +285,9 @@ export function renderer(canvas){
       }
       c.fillStyle='#210d0477';c.beginPath();c.ellipse(0,.29,.39,.17,0,0,tau);c.fill()
       if(mine){
-        c.beginPath();c.arc(0,0,.465,0,tau);c.lineWidth=.1;c.strokeStyle='#38210c';c.stroke()
         const rim=c.createLinearGradient(0,-.5,0,.5)
         rim.addColorStop(0,'#fffada');rim.addColorStop(.55,'#fff6b8');rim.addColorStop(1,'#ffb431')
-        c.lineWidth=.057;c.strokeStyle=rim;c.stroke()
+        ring(c,0,0,.465,rim,.057)
         const top=y<.7 ? .54 : -.54
         c.beginPath();c.moveTo(-.145,top*1.32);c.lineTo(.145,top*1.32);c.lineTo(0,top*.92);c.closePath()
         c.lineWidth=.066;c.strokeStyle='#39200a';c.stroke();c.fillStyle='#ffed8a';c.fill()

@@ -78,19 +78,55 @@ async function run(){
   if(mode==='session'){
     guest=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
     watch(guest,guestMoves)
-    await guest.goto(invite);await guest.fill('#nick','Mika');await guest.tap('#saveName')
+    await guest.emulateMedia({reducedMotion:'reduce'})
+    await guest.goto(invite);await guest.fill('#nick','Mika');await guest.click('#saveName')
     await host.getByText('2 online').waitFor()
     await host.click('#seriesMode');await host.click(open)
     await host.click('[data-game=galopp] .enter')
     await host.click('#publishPlan')
     await host.click('[data-priority="0"]')
-    await guest.tap('[data-priority="0"]')
+    await guest.click('[data-priority="0"]')
     await host.locator('#series .rankRow:not(.waiting)').nth(1).waitFor()
     await host.click('#seriesStart')
     phone=guest.frameLocator('iframe')
     await phone.locator('#setup').waitFor()
   }else await host.click(open)
   await h.locator('#setup').waitFor()
+  if(mode==='feedback'){
+    const frame=host.frames().find(f=>f.url().includes('/jetpackjumble/'))
+    const checks=await frame.evaluate(async()=>{
+      const {runner}=await import('./rules.js'),{draw}=await import('./paint.js')
+      const sheet=new Image()
+      sheet.src='sprites.png'
+      await sheet.decode()
+      const canvas=document.createElement('canvas')
+      canvas.width=1440;canvas.height=810
+      const c=canvas.getContext('2d',{willReadFrequently:true})
+      const coin={kind:'coin',x:91,y:16}
+      const snap=(items,picked=[],shieldPop=null,reduced=false)=>{
+        const p={...runner({id:'r',avatar:0},0),x:100,next:items.length,picked,shieldPop}
+        draw(canvas,{items,hazards:[],events:[]},[p],p,520,{opacity:95,reduced})
+        // A patch nine metres behind the pilot, centred on the world event.
+        return c.getImageData(45,180,246,258).data
+      }
+      const diff=(a,b)=>a.reduce((n,v,i)=>n+(Math.abs(v-b[i])>30),0)
+      const empty=snap([]),miss=snap([coin]),gone=snap([coin],[[0,495]])
+      const dense=[coin,...Array.from({length:21},(_,i)=>({...coin,x:92+i/3,y:0}))]
+      const reduced=snap([],[],null,true)
+      return {
+        missed:diff(miss,empty),hidden:diff(gone,empty),dense:diff(miss,snap(dense)),
+        sparkle:diff(snap([coin],[[0,514]]),empty),
+        pop:diff(snap([],[],{at:512,x:91,y:16}),empty),
+        reducedSparkle:diff(snap([coin],[[0,514]],null,true),reduced),
+        reducedPop:diff(snap([],[],{at:512,x:91,y:16},true),reduced)
+      }
+    })
+    console.log(checks)
+    assert.equal(checks.hidden,0)
+    assert.equal(checks.dense,0)
+    for(const k of ['missed','sparkle','pop','reducedSparkle','reducedPop'])assert.ok(checks[k]>20,k)
+    return
+  }
   await h.getByRole('heading',{name:'JETPACK JUMBLE',exact:true}).waitFor()
   if(mode==='quick'){
     assert.equal(await h.locator('#music').isChecked(),false)
@@ -99,12 +135,21 @@ async function run(){
     assert.ok(await host.evaluate(()=>JSON.parse(localStorage.getItem('jetpackjumble.v1')).large))
   }
   if(mode==='session'){
-    await guest.emulateMedia({reducedMotion:'reduce'})
-    await phone.locator('#options').tap()
-    await phone.locator('#reduced').check()
-    await phone.locator('#settings form button').tap()
+    await phone.locator('#options').click()
+    assert.equal(await phone.locator('#reduced').count(),0)
+    assert.equal(await guest.evaluate(()=>JSON.parse(localStorage.getItem('jetpackjumble.v1')).reduced),true)
+    await phone.locator('#settings form button').click()
   }
-  if(mode!=='session'){
+  await h.locator('#mode').waitFor()
+  assert.equal(await h.locator('#mode').inputValue(),'party')
+  await snap('modi')
+  if(mode==='solo'||mode==='session'){
+    await h.locator('#mode').selectOption('classic')
+    await until(()=>state.mode==='classic')
+  }
+  if(mode!=='session'&&mode!=='solo'){
+    if(mode==='full')await h.locator('#repeat').check()
+    await h.locator('#room-page-2').scrollIntoViewIfNeeded()
     await h.locator('#level').selectOption('2')
     await h.locator('#add').click()
     await h.locator('#start:enabled').waitFor()
@@ -116,7 +161,6 @@ async function run(){
         await until(()=>state.players.length===n)
       }
     }else if(mode==='full'){
-      await h.locator('#repeat').check()
       await h.locator('#level').selectOption('0')
       await h.locator('#add').click()
       await h.locator('#level').selectOption('1')
@@ -127,7 +171,8 @@ async function run(){
   await readyAll(browser)
   await h.locator('#start:enabled').click()
   await until(()=>state?.phase==='running')
-  assert.equal(state.players.length,mode==='full'?12:mode==='gruppe'?8:2)
+  assert.equal(state.players.length,mode==='full'?12:mode==='gruppe'?8:mode==='solo'?1:2)
+  assert.equal(state.mode,mode==='solo'||mode==='session'?'classic':'party')
   await h.locator('#race').waitFor()
   await h.locator('#ranking .rank.me').waitFor()
   assert.equal(await h.locator('#ranking .rank').count(),state.players.length)
@@ -148,11 +193,10 @@ async function run(){
   await frame.evaluate(()=>window.mockButtons=[])
   await until(()=>moves.at(-1)?.down===false)
   if(phone){
-    const touch=await guest.context().newCDPSession(guest)
-    const b=await phone.locator('#race').boundingBox()
-    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+25,y:b.y+25}]})
+    await guest.focus('#game iframe')
+    await guest.keyboard.down('Space')
     await until(()=>guestMoves.some(m=>m.down))
-    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    await guest.keyboard.up('Space')
     await until(()=>guestMoves.at(-1)?.down===false)
   }
   await until(()=>state.tick>64)
@@ -186,10 +230,10 @@ async function run(){
   if(mode==='full'){
     const viewer=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
     watch(viewer,[])
-    await viewer.goto(invite);await viewer.fill('#nick','Toni');await viewer.tap('#saveName')
+    await viewer.goto(invite);await viewer.fill('#nick','Toni');await viewer.click('#saveName')
     await viewer.click(open)
     await viewer.frameLocator('iframe').locator('#watch').waitFor()
-    await viewer.frameLocator('iframe').locator('#next').tap()
+    await viewer.frameLocator('iframe').locator('#next').click()
     await snap('zuschauer',viewer)
     await viewer.close()
     await host.keyboard.press('F2')
@@ -197,12 +241,20 @@ async function run(){
     await host.click('#keyDone')
     await h.locator('#race').click()
   }
-  const track=course(state.seed)
+  const track=course(state.seed,state.mode)
   let held=false,nextShot=0
   const taken=new Set()
   while(state.phase==='running'){
     assert.deepEqual(errors,[])
     const p=state.players[0]
+    if(mode==='full'&&p.chain>=18&&!taken.has('wake')){
+      taken.add('wake')
+      await snap('windschatten')
+    }
+    if(mode==='full'&&p.shot&&!taken.has('shot')){
+      taken.add('shot')
+      await snap('rakete')
+    }
     if(mode==='full'&&p.ride&&!taken.has(p.ride)){
       taken.add(p.ride)
       await snap('fahrzeug-'+p.ride)
@@ -230,6 +282,11 @@ async function run(){
   if(held)await host.keyboard.up('Space')
   console.log(mode,state.players.map(p=>[p.x,p.coins,p.drafts,p.hits]))
   assert.equal(state.tick,7200)
+  assert.ok(state.report.awards.every(a=>a.honor&&a.points===0))
+  if(mode==='solo'||mode==='full'){
+    await sleep(1150)
+    await snap('finish-'+mode)
+  }
   await h.locator('#results').waitFor()
   if(mode==='session'){
     await h.locator('#details').waitFor()
@@ -237,6 +294,7 @@ async function run(){
     for(let i=0;awards&&i<=awards;i++){
       await h.locator('#nextAward:enabled').click()
       await until(()=>state.report.step>i)
+      if(i===0)await snap('achievement')
     }
     await host.waitForSelector('#seriesStart:visible')
     await snap('session-punkte')

@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {createGame} from '../app/games/castle/index.mjs'
 import {Battle,advanceMissiles} from '../app/games/castle/battle.mjs'
-import {defaults,buildings,mana,cooldown} from '../app/public/castle/rules.js'
+import {defaults,buildings,mana,recovery} from '../app/public/castle/rules.js'
 import {flightPosition,skillMissiles} from '../app/public/castle/projectiles.js'
 
-function setup(k=4){
- const b=new Battle({...defaults,wait:60},[{id:'host',k,slot:0,team:1}])
+function setup(k=4,waves=defaults.waves){
+ const b=new Battle({...defaults,waves,wait:60},[{id:'host',k,slot:0,team:1}])
  const t=b.teams[0],h=t.heroes[0]
  Object.assign(h,{x:800,y:800,guard:0,hold:true})
  const mob=(dx,options={})=>Object.assign(b.spawn(t,0),{x:h.x+dx,y:h.y,hp:500,max:500,stun:20,
@@ -32,12 +32,14 @@ test('Pfeil fliegt synchron zur Serverzeit. Erst der Treffer zählt für Tod, Go
   b.step()
   const shot=state().missiles[0]
   assert.equal(shot.age,tick)
+  assert.deepEqual(state().numbers,[])
   assert.equal(flightPosition(shot,1).u,tick/3)
   assert.equal(t.fx.length,0)
  }
  assert.equal(m.hp,10)
  b.step()
  assert.deepEqual([m.hp,h.record.damage,h.record.kills,t.kills,state().missiles.length],[0,10,1,1,0])
+ assert.deepEqual(state().numbers,[[m.id,10,0,Math.round(m.x),Math.round(m.y)]])
  assert.ok(h.gold>gold&&h.xp>0)
  assert.deepEqual(t.fx.map(f=>f.type),['impact','blood'])
 })
@@ -122,7 +124,7 @@ test('Gezielte Geschosszauber bezahlen sofort und treffen erst nach dem Flug',()
   const a=mob(210),mp=h.mp
   h.shot=10;h.skills[i]=1
   assert.equal(b.command(h.id,{type:'cast',i,x:a.x,y:a.y}),undefined)
-  assert.deepEqual([h.mp,h.cd[i],a.hp],[mp-mana[i],cooldown[i],500])
+  assert.deepEqual([h.mp,h.cd[i],a.hp],[mp-mana[i],recovery(h,i),500])
   b.step()
   const shot=state().missiles[0]
   assert.deepEqual([shot.projectile,shot.age],[name,0])
@@ -150,7 +152,7 @@ test('Berserker und Axtwerfer werfen Äxte, Schaden erst bei Ankunft',()=>{
  }
 })
 test('Der letzte gegnerische Schuss erreicht die Burg vor dem Wellenende, auch nach Tod des Schützen',()=>{
- const {b,t,h,mob}=setup()
+ const {b,t,h,mob}=setup(4,30)
  b.pause=0;b.wave=b.c.waves
  const archer=mob(500,{role:'archer',stun:0,atGate:true})
  const hp=t.hp
@@ -165,6 +167,7 @@ test('Der letzte gegnerische Schuss erreicht die Burg vor dem Wellenende, auch n
   b.step()
  }
  assert.equal(t.hp,hp-Math.ceil(archer.dmg*1.6))
+ assert.deepEqual(b.snapshot(t).team.numbers,[[null,hp-t.hp,0]])
  assert.deepEqual(b.winners,[1])
 })
 

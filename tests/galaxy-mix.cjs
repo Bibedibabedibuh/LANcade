@@ -9,10 +9,10 @@ async function run(){
   const browser=await chromium.launch({channel:'chrome',headless:true})
   try{
     const page=await browser.newPage()
-    const files=['score','sound'].map(name=>readFileSync(path.join(root,'app/public/galaxy',name+'.js'),'utf8'))
-    const sample=await page.evaluate(async([score,source])=>{
+    const files=['score','sound','local-audio'].map(name=>readFileSync(path.join(root,'app/public/galaxy',name+'.js'),'utf8'))
+    const sample=await page.evaluate(async([score,source,local])=>{
       const module=js=>URL.createObjectURL(new Blob([js],{type:'text/javascript'}))
-      const {sound}=await import(module(source.replace('./score.js',module(score))))
+      const {sound}=await import(module(source.replace('./score.js',module(score)).replace('./local-audio.js',module(local))))
       const ctx=new OfflineAudioContext(1,24000*4,24000)
       let now=0,music,notes=0
       const gains=[]
@@ -27,6 +27,13 @@ async function run(){
       window.setInterval=fn=>{music=fn}
       sound.unlock()
       const levels=gains.map(g=>g.gain.value)
+      music()
+      sound.update({phase:'running',world:null})
+      music()
+      if(notes!==0)throw Error('Missing world started a lobby jingle')
+      sound.update({phase:'lobby'})
+      music()
+      if(!notes)throw Error('Lobby jingle missing')
       const w={boss:0,stage:1,fx:[],shots:[],weapon:0}
       const update=()=>sound.update({phase:'running',world:w})
       const added=[]

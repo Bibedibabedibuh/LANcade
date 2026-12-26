@@ -48,6 +48,11 @@
           aria-label="Sound einschalten"
         >
           ♫<span class="sound-off"></span></button
+        ><button class="icon-btn soft" id="mixBtn" popovertarget="soundPanel"
+          title="Lautstärke" aria-label="Lautstärke">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 3v18M12 3v18M19 3v18M2 9h6M9 16h6M16 7h6"/>
+          </svg></button
         ><button
           class="icon-btn"
           id="fullscreenBtn"
@@ -68,7 +73,7 @@
         </div>
         <p>
           Acht Legenden. Null Zurückhaltung.<br />Alle gegen alle – oder als
-          Team. Am PC und Handy.
+          Team.
         </p>
       </section>
       <div class="game-layout" id="arena">
@@ -102,9 +107,16 @@
               </div>
             </a>
             <div id="teamLegend" class="team-legend" hidden></div>
+            <div id="soundPanel" popover aria-label="Lautstärke">
+              <button id="mixToggle">Sound ausschalten</button>
+              <label>Effekte <input id="fxLevel" type="range" min="0" max="100" /></label>
+              <label>Musik <input id="musicLevel" type="range" min="0" max="100" /></label>
+              <button popovertarget="soundPanel" popovertargetaction="hide">Schließen</button>
+            </div>
             <div id="matchHud" class="match-hud" hidden>
               <span id="aliveLabel">4 IM RING</span
               ><strong id="timer">02:00</strong
+              ><button id="fightMix" class="soft" popovertarget="soundPanel" aria-label="Lautstärke" title="Lautstärke">♫</button
               ><button id="exitBtn" aria-label="Kampf verlassen">
                 VERLASSEN ↗
               </button>
@@ -126,26 +138,6 @@
               </div>
             </div>
             <div id="countdown" class="countdown" hidden></div>
-            <div class="touch-controls" id="touchControls" hidden>
-              <div class="dpad">
-                <button data-dir="0,-1" class="up" aria-label="Nach hinten">
-                  ▲</button
-                ><button data-dir="-1,0" class="left" aria-label="Nach links">
-                  &#9664;&#65038;</button
-                ><button data-dir="0,1" class="down" aria-label="Nach vorne">
-                  ▼</button
-                ><button data-dir="1,0" class="right" aria-label="Nach rechts">
-                  &#9654;&#65038;
-                </button>
-              </div>
-              <div class="touch-actions">
-                <button data-action="jump" class="utility">SPRUNG</button
-                ><button data-action="crouch" class="utility">DUCKEN</button
-                ><button data-action="normal">HIT</button
-                ><button data-action="area">AREA</button
-                ><button data-action="special" class="special">SUPER</button>
-              </div>
-            </div>
           </div>
           <div class="controls-bar">
             <span><span class="key-group"
@@ -355,8 +347,7 @@
         Mit <kbd id="padHelpClose"></kbd> schließt du die Hilfe.
       </p>
       <p class="help-note">
-        Am Handy erscheinen Touch-Tasten. Für mehr Platz spielst du am besten im
-        Querformat. Attacken laden kurz nach; deine Spezialenergie regeneriert
+        Attacken laden kurz nach; deine Spezialenergie regeneriert
         sich automatisch.
       </p>
       <button class="primary" data-close>VERSTANDEN <span>↗</span></button>

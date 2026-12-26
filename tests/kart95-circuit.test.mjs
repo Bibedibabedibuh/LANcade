@@ -170,6 +170,8 @@ test('Castle blocks allow passage overhead, crush on landing and patrol in castl
   const high=atActor(51,129,114,{},0),low=atActor(51,129,177,{},0)
   assert.ok(high.o.lift>12&&!high.p.crush&&!high.p.contactLock)
   assert.ok(low.p.crush)
+  const side=atActor(51,129,178,{},0)
+  assert.ok(side.p.bump&&!side.p.crush)
   const palace=start(66,1).road
   const block=t=>palace.propsAt(t).find(o=>o.type===129&&o.variant===6)
   assert.ok(Math.abs(block(220).x-block(0).x)>35)

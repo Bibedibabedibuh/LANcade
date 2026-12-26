@@ -58,7 +58,7 @@ export function makeLobby(roster, now) {
     leg: 1, stage: 1, nextStageAt: 0, winners: [],
     players: roster.map(({id, name, avatar, online, side, botLevel}, i) => ({
       id, name, avatar, online, botLevel, color: colors[i], aim: null, side: side === 't' ? 't' : 'ct',
-      score: 0, kills: 0, misses: 0, bestMs: null, cooldownUntil: 0, dnf: false,
+      score: 0, kills: 0, shots: 0, misses: 0, bestMs: null, cooldownUntil: 0, dnf: false,
     })),
     number: 0, target: null, lastHit: null, places: [],
   };
@@ -329,6 +329,7 @@ export class ShootingRange {
     if (targetId !== null && (!t || targetId !== t.id)) return;
     p.aim = {x, y, at: s.now};
     p.cooldownUntil = s.now + cooldown(s.stage, p.side);
+    p.shots++;
     if (!t || targetId === null || !contains(t, {x,y}, sizeOf(t,p,s.now))) {
       p.misses++;
       if (p.botLevel != null) p.lastMiss = p.aim;

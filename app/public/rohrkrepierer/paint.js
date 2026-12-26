@@ -27,8 +27,8 @@ function grad(c,y,end,...cols){
 function label(c,text,x,y,size,color=ice){
   c.fillStyle=color;c.textAlign='center';c.font='bold '+size+'px Barlow, sans-serif';c.fillText(text,x,y)
 }
-// Draw in screen pixels so the percentage remains small and upright at any zoom.
-export function muzzlePower(canvas,view,p,L,power){
+// Draw in screen pixels so the readout stays small and upright at any zoom.
+export function muzzleStatus(canvas,view,p,L,power,cooldown){
   if(p.dead||p.dnf)return
   const tip=muzzle(p,L,power)
   const w=canvas.clientWidth,h=canvas.clientHeight
@@ -42,11 +42,11 @@ export function muzzlePower(canvas,view,p,L,power){
   if(steep&&(cx<half+2||cx>w-half-2))cx=x-side*(half+size*.7)
   cx=clamp(cx,half+2,w-half-2)
   const cy=clamp(y+(steep?size*.25:-size*1.55),size,h-size)
-  const accent=power===100?gold:p.since!=null?mint:ice
+  const accent=cooldown||power===100?gold:p.since!=null?mint:ice
   c.save()
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
   box(c,cx-half,cy-size*.72,half*2,size*1.44,4,'#041221ed',accent)
-  label(c,power+'%',cx,cy+size*.35,size,accent)
+  label(c,cooldown?cooldown+' s':power+'%',cx,cy+size*.35,size,accent)
   c.restore()
 }
 function hash(n){const k=Math.sin(n*23.63)*42861;return k-Math.floor(k)}

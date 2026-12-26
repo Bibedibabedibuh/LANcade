@@ -1,12 +1,12 @@
-import {advanceReport} from '../../presentation.mjs'
+import {Presentation} from '../../presentation.mjs'
 import {Match,defaults,configure} from './match.mjs'
-import {MAX_HANDICAP,FAST_SPEED} from '../../public/brickstorm/pieces.js'
-import {showDuration,showStep} from '../../public/reveal.js'
+import {MAX_HANDICAP,FAST_SPEED,OUTRO_MS} from '../../public/brickstorm/pieces.js'
 
 export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,host,session,onChange,onResult}){
   const clients=new Map(),bots=[],options={...defaults}
   const handicaps=new Map()
-  let match,report,closed=false,previous=performance.now(),carry=0,fast=false
+  const podium=new Presentation(session)
+  let match,closed=false,previous=performance.now(),carry=0,fast=false
   const phase=()=>!match?'waiting':match.phase==='break'?'running':match.phase
   const seats=()=>[...clients.values()].sort((a,b)=>Number(b.id===host.id)-Number(a.id===host.id)).concat(bots).slice(0,12)
   const roster=()=>match?.players||seats()
@@ -21,25 +21,21 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
   }
   function broadcast(change=false){
     const frame=match?match.view():{phase:'waiting',players:lineup().map(({level,...p})=>({...p,cpu:level}))}
-    if(report)frame.report={step:report.step,elapsed:performance.now()-report.start,unlock:report.unlock}
+    frame.report=podium.snapshot()
     const data=JSON.stringify({...frame,session,options,fast})
     broadcastView?.(data)
     for(const c of clients.values())send(c.ws,data)
     if(change)onChange()
   }
-  function reportDone(){
-    return showStep(match.players.length,match.awards.length,performance.now()-report.start,report.step).done
-  }
   function endRound(){
     fast=false
     carry=0
-    report={start:performance.now(),step:0,unlock:0}
+    podium.begin(match.players.length,match.awards,broadcast,OUTRO_MS,{settle:match.phase==='finished'})
     if(options.auto)for(const p of match.players)if(!p.quit)handicaps.set(p.id,p.nextHandicap)
     if(match.phase==='break')onPause?.(true)
     if(onResult&&match.phase==='finished'){
-      const presentationDone=session&&match.awards.length?new Promise(resolve=>{report.resolve=resolve}):undefined
-      onResult({places:match.places,dnfIds:match.players.filter(p=>p.quit&&p.level===undefined).map(p=>p.id),participants:match.players.filter(p=>p.level===undefined).map(p=>p.id),
-        presentationDone,presentationMs:presentationDone?0:showDuration(match.players.length)})
+      onResult({places:match.places,dnfIds:match.players.filter(p=>p.quit&&p.level===undefined).map(p=>p.id),
+        participants:match.players.filter(p=>p.level===undefined).map(p=>p.id),presentationDone:podium.finished})
     }
   }
   function command(c,m){
@@ -48,14 +44,9 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       match?.input(match.players.find(p=>p.id===c.id),m.action,m.id,m.column)
       return
     }
-    if(report){
-      if(advanceReport(report,m,{duration:showDuration(match.players.length),awards:match.awards.length,
-        round:match.round,session,host:c.id===host.id,participant:match.players.some(p=>p.id===c.id)})){
-        broadcast()
-        if(reportDone())report.resolve?.()
-        return
-      }
-      if(!reportDone())return
+    if(podium.active){
+      if(podium.handle(m,c.id===host.id,match.players.some(p=>p.id===c.id&&!p.quit)))return
+      if(!podium.done)return
     }
     if(c.id!==host.id)return
     if(!match){
@@ -84,7 +75,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
         onStart?.(players.filter(p=>p.level===undefined).map(p=>p.id))
         previous=performance.now();carry=0
       }else return
-    }else if(m.type==='reset'&&!session){onAbort?.();match=null;report=null;fast=false;trim()}
+    }else if(m.type==='reset'&&!session){onAbort?.();match=null;podium.stop();fast=false;trim()}
     else if(m.type==='fast'&&match.phase==='running'&&match.players.every(p=>p.level!==undefined||p.board.out)){
       fast=!fast
       carry%=40
@@ -96,7 +87,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     if(phase()!=='running')return
     const now=performance.now(),delta=Math.min(500,now-previous)
     previous=now
-    if(report&&!reportDone())return
+    if(podium.active&&!podium.done)return
     for(const p of match.players){
       if(p.level!==undefined||clients.has(p.id))continue
       if((p.offline+=delta)>=15000)p.quit=p.board.out=true
@@ -109,7 +100,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       match.step(40)
       carry-=40
       if(wasRunning&&match.phase!=='running'){endRound();break}
-      if(match.phase==='running'&&report){report=null;onPause?.(false)}
+      if(match.phase==='running'&&podium.active){podium.stop();onPause?.(false)}
       if(fast&&performance.now()-now>=24)break
     }
     const done=match.phase==='finished'
@@ -123,6 +114,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     broadcast(true)
   }
   return {
+    presentationDone:podium.finished,leaderChanged:broadcast,
     watch(ws,user){
       send(ws,JSON.stringify({you:user.id}))
       broadcast()
@@ -154,6 +146,6 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       return {phase:phase(),count:roster().length,max:12,names:players.map(p=>p.name),
         playerIds:players.map(p=>p.id),spectate:true,replaceable:!match&&bots.length>0}
     },
-    close(){closed=true;clearInterval(timer);clients.clear()}
+    close(){closed=true;podium.stop();clearInterval(timer);clients.clear()}
   }
 }

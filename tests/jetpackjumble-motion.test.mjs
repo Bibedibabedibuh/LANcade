@@ -1,9 +1,82 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {displayTick,preview,Motion,hallTransition,blend} from '../app/public/jetpackjumble/motion.js'
-import {runner} from '../app/public/jetpackjumble/rules.js'
+import {runner,speed,fly,HZ,END,MAX,rearView} from '../app/public/jetpackjumble/rules.js'
 import {signals} from '../app/public/jetpackjumble/audio.js'
 import {collect,collide,race,tick} from '../app/games/jetpackjumble/race.mjs'
+
+test('only collected coin indices disappear, including simultaneous rows, jumps and reconnects',()=>{
+  const g=race([{id:'ground'},{id:'magnet'}],17,'classic')
+  g.tick=0;g.hazards=[]
+  const [a,b]=g.players
+  b.magnet=600
+  g.items=[0,5,11].map(y=>({kind:'coin',x:.2,y}))
+  g.items.push({kind:'warp',x:.4,y:0},{kind:'coin',x:3,y:0})
+  const was=structuredClone(a)
+  tick(g)
+  assert.deepEqual(a.picked,[[0,1]])
+  assert.deepEqual(b.picked,[[0,1],[1,1]])
+  assert.deepEqual(signals(was,a,1),['coin'])
+  tick(g)
+  assert.equal(a.next,5)
+  assert.equal(a.coins,1)
+  assert.equal(b.coins,2)
+  assert.deepEqual(JSON.parse(JSON.stringify(b)).picked,[[0,1],[1,1]])
+  for(let n=0;n<100;n++)tick(g)
+  assert.ok(a.x>rearView+3)
+  assert.deepEqual(a.picked,[])
+  assert.deepEqual(b.picked,[])
+})
+
+test('shield pop stores the collision point once and marks the entire grace period',()=>{
+  const g=race([{id:'pilot'}],9,'classic')
+  const p=g.players[0]
+  g.tick=0;g.items=[];g.hazards=[{kind:'bar',x:1,y:3,phase:0,slope:0}]
+  p.shield=true
+  const before=structuredClone(p)
+  tick(g)
+  const impact={x:p.x,y:p.y,at:1}
+  assert.deepEqual(p.shieldPop,impact)
+  assert.deepEqual(signals(before,p,1),['pop'])
+  assert.equal(p.shield,false)
+  for(let n=0;n<12;n++)tick(g)
+  assert.deepEqual(p.shieldPop,impact)
+  assert.ok(p.x>impact.x)
+  assert.equal(p.hits,0)
+  while(g.tick<p.guard-1)tick(g)
+  assert.deepEqual(p.shieldPop,impact)
+  tick(g)
+  assert.equal(p.shieldPop,undefined)
+  assert.equal(p.guard,g.tick)
+})
+
+test('progressive pace matches prediction, including stacked boosts and late obstacle contacts',()=>{
+  assert.equal(speed(-180),18)
+  assert.equal(speed(0),18)
+  assert.equal(speed(END),24)
+  const p=runner({},0)
+  p.boost=p.drive=p.turbo=END*2+1
+  let last=0
+  for(let t=1;t<=END*2;t++){
+    const x=p.x
+    const predicted=preview(p,t-1,t)
+    fly(p,t)
+    assert.equal(predicted.x,p.x)
+    const actual=(p.x-x)*HZ
+    assert.ok(actual>last&&actual-last<.001||t===1)
+    last=actual
+  }
+  assert.ok(last>MAX)
+  const g=race([{id:'fast'}],88,'classic')
+  const pilot=g.players[0]
+  g.tick=END-20
+  pilot.boost=pilot.drive=END
+  g.hazards=[{kind:'bar',x:3.25,y:3,slope:0,phase:0}]
+  g.items=[{kind:'coin',x:.4,y:0},{kind:'coin',x:.4,y:6}]
+  for(let i=0;i<20;i++)tick(g)
+  assert.equal(pilot.coins,1)
+  assert.equal(pilot.hits,1)
+})
 
 test('all three hall wipes follow race time and never wrap at the finish',()=>{
   assert.deepEqual(hallTransition(-180),{from:0,to:0,progress:0})

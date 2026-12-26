@@ -1,5 +1,8 @@
 // Skin order is shared by the lobby, race, photo and private atlas builder.
-export const characters=['Mario','Luigi','Peach','Yoshi','Toad','Wario','Donkey Kong','Bowser','Koopa','Shy Guy','Lakitu','Kamek']
+export const characters=['Mario','Luigi','Peach','Yoshi','Toad','Wario','Donkey Kong','Rosalina','Koopa Troopa','Vivian','Birdo','Daisy','Kirby','Captain Toad','Toadsworth','Waluigi','Tails','Sonic','Wario Classic']
+
+// The imported sheets include a separate loose cape or custom cape palette.
+export const customCape=id=>['Peach','Daisy','Toad','Yoshi','Wario','Rosalina','Vivian','Birdo','Kirby','Tails','Captain Toad','Toadsworth','Sonic'].includes(characters[id])
 
 // $CFD4–$D01A and $DC7C. Count down from the last step. Recalculating
 // floor(t / delay) on acceleration would skip frames or reverse the gait.

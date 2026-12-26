@@ -3,10 +3,42 @@ import assert from 'node:assert/strict'
 import {partyClients} from './party-clients.mjs'
 import readyPlayers from './ready-players.cjs'
 import {PartySeries} from '../app/series.mjs'
-import {COUNTDOWN, drawTeams, startRound, advance, result} from '../app/games/tauziehen/rules.mjs'
+import {COUNTDOWN, LEAD, drawTeams, startRound, advance, result} from '../app/games/tauziehen/rules.mjs'
 
 const game = 'tauziehen'
 const list = [game, game]
+
+test('a session duel continues after the leader quits and only the remaining player scores', async t => {
+  const {join, until} = await partyClients(t)
+  const host = await join('Host', 0), guest = await join('Lena', 1)
+  const series = () => guest.party.state.series
+  const room = () => guest.party.state.active[game]
+  host.party.series('create', {list})
+  await until(() => series()?.phase === 'pick' && host.party.state.series?.phase === 'pick')
+  for (const client of [host, guest]) client.party.series('pick', {priority: 1})
+  await until(() => host.party.state.series.players.length === 2)
+  host.party.series('start')
+  await until(() => room()?.phase === 'lobby')
+  const lead = host.connect(game), peer = guest.connect(game)
+  const state = () => peer.state?.state
+  await readyPlayers(game, [host, guest], until)
+  lead.send({type: 'start', round: 0})
+  await until(() => state()?.phase === 'running')
+  host.party.send({type: 'leave', game})
+  await until(() => state().hostId === guest.party.me.id && state().players.some(p => p.dnf))
+  assert.equal(state().phase, 'running')
+  assert(!state().paused)
+  await until(() => state().phase === 'finished')
+  assert(!state().forfeit)
+  assert.equal(state().players.find(p => p.dnf).replacement.hits, LEAD)
+  await until(() => series().phase === 'break')
+  const {results, awards} = series().history[0]
+  assert.equal(results.length, 2)
+  const quit = results.find(p => p.id === host.party.me.id)
+  assert.equal(quit.status, 'quit')
+  assert.equal(quit.points, 0)
+  assert.deepEqual(awards, [{id: guest.party.me.id, points: 3, place: 2, bonus: false}])
+})
 
 test('a solo session opens both Tauziehen rooms and requires a fresh host vote for each', async t => {
   const {join, until, blocked} = await partyClients(t)

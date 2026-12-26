@@ -1,5 +1,25 @@
 import {angle,drive,advanceCoinPose,beginCoinStep,applyShellLoss} from './track.js'
 import {interpolateCamera} from './camera.js'
+import {unit,scale} from './physics.js'
+
+// Sample from the fixed finish pose, never from a previous render. This
+// keeps the path identical after packet loss, a camera cut or a late join.
+export function finishDrive(out,road,start,age){
+  const speed=.36,excess=Math.max(0,Math.min(1.7,start.v*unit/scale)-speed)
+  const decay=Math.exp(-age/30),distance=speed*age+excess*30*(1-decay)
+  const {s}=road.locate(start)
+  const origin=road.at(s),point=road.at(s+distance),ahead=road.at(s+distance+5)
+  const keep=Math.exp(-distance/17)
+  const dir=Math.atan2(ahead.y-point.y,ahead.x-point.x)
+  out.x=out.viewX=point.x+(start.x-origin.x)*keep
+  out.y=out.viewY=point.y+(start.y-origin.y)*keep
+  out.dir=out.heading=dir+angle(start.dir-dir)*Math.exp(-distance/6)
+  out.v=(speed+excess*decay)*scale/unit
+  out.wheelDark=!!(Math.floor(distance*1.6)&1)
+  out.camera=out.cameraBias=out.shellView=out.lightningTurn=undefined
+  out.rack=out.slide=out.lean=out.skid=out.spin=out.drift=out.turbo=out.boost=out.rocket=0
+  out.air=out.z=out.viewLift=out.faceOffset=out.bananaPose=0
+}
 
 // One server step is 1/60 s. Prediction is bounded to 100 ms. Advance
 // the lower bound on packet arrival, never on a display refresh.
@@ -91,6 +111,7 @@ export function raceTimeline(){
         // Sprite and spectator HUD follow the same delayed pose.
         if(!!last.rocket!==!!p.rocket&&tick-3<p.rocketChanged)q.rocket=last.rocket
       }
+      if(p.rollAge!=null&&tick>=p.finishTick)finishDrive(q,road,p,tick-p.finishTick)
       if(!local&&pending&&steps>1&&p.hudCoins!=null)q.hudCoins=q.coins
       return q
     })
@@ -111,6 +132,11 @@ export function raceTimeline(){
 }
 
 function pose(out,a,b,f){
+  // A low ramp begins at zero. Keep that value through takeoff and
+  // interpolate the simulated arc, including its last fractional step.
+  if(a.lowRamp||b.lowRamp)out.viewRamp=(a.rampZ||0)*(1-f)+(b.rampZ||0)*f
+  else if(a.rampZ&&b.rampZ)out.viewRamp=a.rampZ+(b.rampZ-a.rampZ)*f
+  if(a.hopping||b.hopping)out.viewHop=(a.hopZ||0)*(1-f)+(b.hopZ||0)*f
   out.camera=interpolateCamera(a.camera,b.camera,f)
   if(a.shellView!=null&&b.shellView!=null)out.shellView=a.shellView+angle(b.shellView-a.shellView)*f
   out.x=a.x+(b.x-a.x)*f

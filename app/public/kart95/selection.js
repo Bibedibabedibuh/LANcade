@@ -1,5 +1,5 @@
-import {drivers,ranks,driverClass,packs,cupFor,tracks,course,profiles,availableDriver,variants,driverName} from './track.js'
-import {mapView,artImage,preloadArt,drawGuest,loadGuestArt,loadCatalogArt,hasDriverArt} from './view.js'
+import {drivers,ranks,driverClass,packs,selectableCup,cupFor,tracks,course,profiles,availableDriver,variants,driverName} from './track.js'
+import {mapView,artImage,preloadArt,drawGuest,loadGuestArt,loadCatalogArt,hasDriverArt,deluxeSheet} from './view.js'
 const $=id=>document.getElementById(id)
 let selectedArt,selectedTurns
 // Keep the driver layer stationary while the double-width sky strip scrolls.
@@ -31,7 +31,7 @@ export function portrait(canvas,n,skin,frame=5){
   // Course previews can evict this sheet from the shared image cache.
   // Keep the loaded sheet for every portrait until the pack changes.
   const turns=n<8&&selectedTurns
-  if(hasDriverArt(n,skin))drawGuest(c,n,skin,frame,x,y,size)
+  if(n<8&&!skin&&deluxeSheet.naturalWidth||hasDriverArt(n,skin))drawGuest(c,n,skin,frame,x,y,size)
   else if(turns?.naturalWidth)c.drawImage(turns,frame*32,n*32,32,32,x,y,size,size)
 }
 const choose=(node,selected)=>[...node.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===selected)))
@@ -199,7 +199,7 @@ export function selections(send){
   function installGuests(url,catalogUrl){
     guests=loadGuestArt(url)
     catalog=loadCatalogArt(catalogUrl)
-    for(const img of [guests,catalog])if(img&&!img.complete)img.addEventListener('load',showDrivers,{once:true})
+    for(const img of [guests,catalog,deluxeSheet])if(img&&!img.complete)img.addEventListener('load',showDrivers,{once:true})
     showDrivers()
   }
   paint()
@@ -244,9 +244,9 @@ export function selections(send){
     route(first)
   }
   const picker=$('pack')
-  const visible=cup=>!!cup.arena===(s.mode==='arena')
+  const visible=cup=>selectableCup(cup)&&!!cup.arena===(s.mode==='arena')
   function cupBadge(pack,index){
-    const gba=pack.id==='super-circuit',size=gba?32:16,columns=gba?5:4
+    const gba=pack.id==='super-circuit',size=gba?32:16,columns=gba?5:pack.id==='deluxe'?6:4
     const sheet=artImage('./cups-'+pack.id+'.png')
     const badge=document.createElement('canvas')
     badge.width=badge.height=size
@@ -273,14 +273,26 @@ export function selections(send){
   }
   picker.onchange=()=>showPack(packs.find(p=>p.id===picker.value))
   const current=()=>showPack(packs.find(p=>p.id===cupFor(s.track).pack),s.track)
-  $('track').onclick=()=>{
-    const cup=s.mode==='cup'
-    $('pickCup').textContent=cup?'Cup wählen':s.mode==='arena'?'Arena wählen':'Strecke wählen'
-    $('confirmTrack').hidden=!host
+  function openCourses(title,confirm,canConfirm=host){
+    $('pickCup').textContent=title
+    $('confirmTrack').hidden=!canConfirm
+    $('confirmTrack').textContent=confirm
     current()
     courses.showModal()
   }
-  $('confirmTrack').onclick=()=>{send({type:'option',key:'track',value:track});courses.close()}
+  $('track').onclick=()=>{
+    const cup=s.mode==='cup'
+    $('confirmTrack').onclick=()=>{send({type:'option',key:'track',value:track});courses.close()}
+    openCourses(cup?'Cup wählen':s.mode==='arena'?'Arena wählen':'Strecke wählen','Bestätigen')
+  }
+  function chooseNextCourse(state){
+    s=state.settings
+    $('confirmTrack').onclick=()=>{
+      send({type:state.ballot?'seriesVote':'seriesTrack',round:state.round,track})
+      courses.close()
+    }
+    openCourses('Rennen '+(state.ballot?.raceNumber??state.heat+2)+' / '+s.seriesCount+' · Strecke wählen',state.ballot?'Vorschlagen':'Rennen starten',true)
+  }
   for(const b of document.querySelectorAll('[data-cmd=close]'))b.onclick=()=>b.closest('dialog').close()
   function updateSelections(settings,p,isHost,players){
     const fieldChanged=s?.extendedDrivers!==settings.extendedDrivers
@@ -307,8 +319,8 @@ export function selections(send){
     else display(selected)
     $('driver').textContent='Fahrer · '+driverName(chosen,chosenSkin)+' ›'
     $('driver').disabled=!p
-    $('track').textContent=(s.mode==='cup'?'Cup · '+cupFor(s.track).name:(s.mode==='arena'?'Arena · ':'Strecke · ')+tracks[s.track].name)+' ›'
+    $('track').textContent=(s.mode==='cup'?'Cup · '+cupFor(s.track).name:(s.mode==='arena'?'Arena · ':s.mode==='series'?'Erste Strecke · ':'Strecke · ')+tracks[s.track].name)+' ›'
     if(courses.open&&!host)current()
   }
-  return {updateSelections,installGuests}
+  return {updateSelections,installGuests,chooseNextCourse}
 }

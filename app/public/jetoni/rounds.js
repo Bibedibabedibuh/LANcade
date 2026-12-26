@@ -44,7 +44,7 @@ async function result(){
     again:!S.watch&&(()=>!host()?request('ready'):S.training?request('demo'):request('lobby',{minutes:S.minutes,startCash:S.startCash})),
     back:()=>S.watch?party.back():request('quit'),backLabel:'Verlassen',
     note:()=>party.session||S.watch?'':host()?'Neue Runde öffnet die Lobby.':'Melde dich für die nächste Runde bereit.',
-    onStep:({done})=>{if(done&&!draw)celebrateVictory();refreshResult()}
+    onCue:({done})=>{if(done&&!draw)celebrateVictory()}
   })
   refreshResult()
 }

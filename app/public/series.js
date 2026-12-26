@@ -227,7 +227,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
     }
     if(canPick){
       const prefix=pause&&own?.replacement?'Deine Prio wurde übersprungen. ':''
-      info.append(node('p','note',own?prefix+'Deine Prio ist Runde '+(own.priority+1)+'. Bis zum Start kannst du wechseln.':'Tippe auf eine Runde, um mitzuspielen. Alle dürfen dieselbe wählen.'))
+      info.append(node('p','note',own?prefix+'Deine Prio ist Runde '+(own.priority+1)+'. Bis zum Start kannst du wechseln.':'Klicke auf eine Runde, um mitzuspielen. Alle dürfen dieselbe wählen.'))
       const rules=node('div','rules')
       rules.append(node('span','','Podium  5 / 3 / 1'),node('span','double','★ Prio  10 / 6 / 2'))
       info.append(rules)
@@ -248,7 +248,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
     if(user.host&&s.canSettle)actions.append(button('Siegerehrung abschließen',()=>confirmChoice(
       'Siegerehrung für alle abschließen?','Die Punkte stehen fest und bleiben erhalten.','Abschließen',
       ()=>send({type:'series',action:'settle',key:s.key}))))
-    if(['playing','result'].includes(s.phase)&&own)actions.append(button(s.phase==='result'?'Zur Siegerehrung':'Zur Runde',()=>openGame(id),'planPrimary','play'))
+    if(['playing','result'].includes(s.phase)&&own)actions.append(button(s.phase==='result'?'Zur Siegerehrung':retired?'Zuschauen':'Zur Runde',()=>openGame(id),'planPrimary','play'))
     if(['playing','result'].includes(s.phase)&&!own)actions.append(button('Zuschauen',()=>openGame(id,false,true),'planPrimary','eye'))
     if(user.host&&(picking||pause)){
       const btn=button(picking?'Session starten':'Nächste Runde',()=>{
@@ -278,8 +278,10 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
     const rows=root.querySelector('.schedule')
     if(lastPhase!==s.phase&&!picking&&!done&&round>1)rows.scrollTop=rows.children[round-1].offsetTop
   }
+  let retired=false
   function display(state,me){
     user=me;online=state.users;current=state.series
+    retired=!!state.active[current?.list[current.round]]?.quitIds?.includes(me.id)
     hasRooms=!!Object.keys(state.active).length
     if(current||!me.host)editing=false
     const mode=!!current
@@ -296,7 +298,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
       $('#hint').textContent=''
       $('#tip').textContent=editing?'Klicke mehrmals auf ein Spiel, um es zu wiederholen.':'Platz 1, 2 und 3 bringen 5, 3 und 1 Punkt. Deine Prio zählt doppelt.'
     }
-    const key=JSON.stringify([current,editing,draft,user.id,online.map(u=>[u.id,u.name,u.avatar,u.avatarUrl,u.profileColor,u.game])])
+    const key=JSON.stringify([current,retired,editing,draft,user.id,online.map(u=>[u.id,u.name,u.avatar,u.avatarUrl,u.profileColor,u.game])])
     if(last===key)return editing
     last=key
     const offset=root.querySelector('.schedule')?.scrollTop
@@ -328,7 +330,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
     autoEnter(s,me){
       if(!['playing','result'].includes(s.phase)||!s.players.some(p=>p.id===me.id&&!p.inactive)||seenKey===roundKey(s))return
       seenKey=roundKey(s)
-      return s.list[s.round]
+      if(!retired)return s.list[s.round]
     },
     play(s){inside=roundKey(s)},
     leave(){inside=''},

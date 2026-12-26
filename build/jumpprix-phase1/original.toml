@@ -1,0 +1,26 @@
+format_version = 1
+
+[[feature]]
+package_id = "super-mario-world.enhancement.widescreen"
+id = "widescreen"
+enabled = false
+
+[[feature]]
+package_id = "super-mario-world.gameplay.native-coop"
+id = "simultaneous"
+enabled = false
+
+[[feature]]
+package_id = "super-mario-world.developer.diagnostics"
+id = "recording"
+enabled = false
+
+[[feature]]
+package_id = "super-mario-world.enhancement.msu1"
+id = "msu1"
+enabled = false
+
+[[feature]]
+package_id = "super-mario-world.smash64.captain-falcon"
+id = "captain-falcon"
+enabled = false

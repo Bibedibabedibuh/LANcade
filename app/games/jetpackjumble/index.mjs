@@ -1,12 +1,13 @@
-import {Presentation,honors} from '../../presentation.mjs'
-import {HZ} from '../../public/jetpackjumble/rules.js'
+import {Presentation} from '../../presentation.mjs'
+import {HZ,modes,finishMs} from '../../public/jetpackjumble/rules.js'
+import {awardsFor} from './specials.mjs'
 import {race,tick,result} from './race.mjs'
 
 const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar})=>({id,name,avatar})
 export function createGame({host,session=false,broadcastView,onChange,beforeStart,onStart,onResult,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
-  let game,epoch,closed=false,round=0
+  let game,epoch,closed=false,round=0,mode='party'
   const rider=id=>game?.players.find(p=>p.id===id)
   const trim=()=>bots.splice(Math.max(0,12-clients.size))
   function lineup(){
@@ -18,12 +19,12 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     const all=game?.players??lineup()
     return {phase:!game?'lobby':game.done?'finished':'running',count:all.length,max:12,
       playerIds:all.filter(p=>p.bot==null&&!p.dnf).map(p=>p.id),names:all.map(p=>p.name),
-      spectate:true,replaceable:!game&&bots.length>0}
+      soloStart:true,spectate:true,replaceable:!game&&bots.length>0}
   }
   function publish(frame=false){
     if(closed)return
     const state={phase:status().phase,round,session,hostId:host.id,players:game?.players??lineup(),
-      seed:game?.seed,tick:game?.tick,jobs:game?.jobs,report:show.snapshot()}
+      seed:game?.seed,tick:game?.tick,mode,report:show.snapshot()}
     const data=JSON.stringify({type:'state',state})
     broadcastView?.(data)
     for(const c of clients.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
@@ -37,18 +38,16 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       tick(game)
     }
     if(!game.done)return
-    const awards=honors(game.players.filter(p=>!p.dnf),[
-      ['coins','Kleingeldkönig','Münzen'],['broken','Schrottplatzlegende','Zerstörte Fahrzeuge'],['best','Unkaputtbar','Meter ohne Unfall']])
-    show.begin(game.players.length,awards,()=>publish(true))
+    show.begin(game.players.length,awardsFor(game.players),()=>publish(true),finishMs)
     publish()
     onResult?.({...result(game.players),presentationDone:show.finished})
   }
   function start(ws,same){
     if(closed||clients.get(host.id)?.ws!==ws||game&&(!game.done||session))return
     const roster=lineup().filter(p=>p.online)
-    if(roster.length<2)return ws.send(JSON.stringify({type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'}))
+    if(!roster.length)return
     show.stop()
-    game=race(roster,same&&game?game.seed:Math.floor(Math.random()*4294967296))
+    game=race(roster,same&&game?game.seed:Math.floor(Math.random()*4294967296),mode)
     round++
     epoch=clock()+3000
     onStart?.(roster.filter(p=>p.bot==null).map(p=>p.id),3000)
@@ -68,6 +67,10 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       }
     }
     if(!boss)return
+    if(!game&&msg.type==='mode'&&typeof msg.mode==='string'&&Object.hasOwn(modes,msg.mode)){
+      mode=msg.mode
+      return publish()
+    }
     if(msg.type==='start'&&(!game||game.done&&!session)&&msg.round===round){
       const ws=c.ws,run=()=>{if(round===msg.round)start(ws,msg.same===true)}
       return beforeStart?beforeStart(ws,run):run()

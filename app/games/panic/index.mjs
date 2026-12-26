@@ -1,4 +1,4 @@
-import {advanceReport} from '../../presentation.mjs'
+import {Presentation} from '../../presentation.mjs'
 import {Board,STEP,hint} from './board.mjs'
 import {createCPU} from './cpu.mjs'
 import {MAX_START,LOSS_MS,difficulties,FAST_FORWARD,handicaps} from '../../public/panic/rules.js'
@@ -51,7 +51,8 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
   const scoreHistory=[]
   let phase='waiting',mode='time',players=[],elapsed=0,places=[],round=0,startLevel=1,gameLevel=1
   let paused=false,fast=false,closed=false,previous=performance.now(),carry=0
-  let report=null,awards=[],duelAt=null
+  const podium=new Presentation(session)
+  let duelAt=null
   function retarget(){
     linkTargets(players)
     if(players.filter(p=>!p.board.out).length===2)duelAt=Math.max(0,elapsed)
@@ -84,9 +85,9 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
   }
   function snapshot(){
     const roster=playing()
+    const report=podium.snapshot()
     return JSON.stringify({phase,mode,session,elapsed,paused,fast,round,places,startLevel,gameLevel,
-      awards:report?awards:undefined,duelAt:phase==='waiting'?undefined:duelAt,
-      report:report&&{step:report.step,elapsed:performance.now()-report.start,unlock:report.unlock},
+      awards:report?.awards,duelAt:phase==='waiting'?undefined:duelAt,report,
       spectators:clients.size-roster.filter(p=>clients.has(p.id)).length,
       players:roster.map(({id,name,avatar,board,quit,level,target,eliminated,handicap})=>({
         handicap:canBalance(roster.length)?handicap||0:0,
@@ -95,7 +96,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       }))})
   }
   function send(ws,data){
-    if(ws.readyState===1&&(report||ws.bufferedAmount<65536))ws.send(data)
+    if(ws.readyState===1&&(podium.active||ws.bufferedAmount<65536))ws.send(data)
   }
   function broadcast(change=false){
     const data=snapshot()
@@ -110,16 +111,13 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     scoreHistory.length=0
     const rows=players.map(p=>({id:p.id,quit:p.quit,eliminated:p.eliminated,
       score:p.board.score,best:p.board.best,clears:p.board.clears,...p.board.stats}))
-    awards=awardRound(rows,elapsed)
+    const awards=awardRound(rows,elapsed)
     places=ranking(players,battle(),awards)
     const loss=players.some(p=>!p.quit&&p.eliminated===elapsed)||mode==='time'&&!awards.length&&players.length>1
     const delay=loss?LOSS_MS:0
-    report={step:0,unlock:0,start:performance.now()+delay}
-    if(onResult){
-      const presentationDone=session&&awards.length?new Promise(resolve=>{report.resolve=resolve}):undefined
-      onResult({places,dnfIds:players.filter(p=>p.quit&&!p.cpu).map(p=>p.id),participants:players.filter(p=>!p.cpu).map(p=>p.id),
-        presentationDone,presentationMs:awards.length?0:delay+introDuration(players.length)})
-    }
+    podium.begin(players.length,awards,broadcast,delay,{duration:introDuration(players.length),round})
+    onResult?.({places,dnfIds:players.filter(p=>p.quit&&!p.cpu).map(p=>p.id),
+      participants:players.filter(p=>!p.cpu).map(p=>p.id),presentationDone:podium.finished})
     broadcast(true)
   }
   function checkEnd(){
@@ -152,15 +150,9 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
   }
   function command(client,msg){
     if(!msg||typeof msg!=='object')return
-    if(report){
-      const duration=introDuration(players.length)
-      if(advanceReport(report,msg,{duration,awards:awards.length,round,session,host:client.host,
-        participant:players.some(p=>p.id===client.id&&!p.quit)})){
-        broadcast()
-        if(report.step>awards.length)report.resolve?.()
-        return
-      }
-      if(performance.now()-report.start<duration||awards.length&&report.step<=awards.length)return
+    if(podium.active){
+      if(podium.handle(msg,client.host,players.some(p=>p.id===client.id&&!p.quit)))return
+      if(!podium.done)return
     }
     if(msg.type!=='input'&&msg.type!=='hint'){
       if(!client.host)return
@@ -189,7 +181,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       else if(msg.type==='start')start()
       else if(msg.type==='trainingResult'&&mode==='training'&&phase==='running')return finish()
       else if(msg.type==='reset'&&!session&&phase!=='waiting'){
-        onAbort?.();awards=[];report=null
+        onAbort?.();podium.stop()
         players=[];phase='waiting';places=[];elapsed=0;paused=false;fast=false
         trimBots()
       }else if(msg.type==='pause'&&phase==='running'&&solo()&&elapsed>=0){
@@ -258,6 +250,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     broadcast(true)
   }
   return {
+    presentationDone:podium.finished,leaderChanged:broadcast,
     watch(ws,user){
       send(ws,JSON.stringify({you:user.id}))
       broadcast()
@@ -295,6 +288,6 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
         count:roster.length,max:modes[mode][1],spectate:true,
         replaceable:phase==='waiting'&&humans.length<roster.length,training:mode==='training'}
     },
-    close(){closed=true;report?.resolve?.();clearInterval(timer);clients.clear()}
+    close(){closed=true;podium.stop();clearInterval(timer);clients.clear()}
   }
 }

@@ -11,14 +11,13 @@
 <link rel="stylesheet" href="battle-ui.css">
 <link rel="stylesheet" href="command.css">
 <script src="/ui.js" defer></script>
-<link rel="stylesheet" href="/room-menu.css">
 </head>
 <body class="lc-ui" data-ui="castle" data-goal="Verteidige deine Burg gegen die anrückenden Wellen.">
 <main id="setup" class="lc-setup">
  <header><h1>Castle <span>Carnage</span><sup>2.0</sup></h1></header>
  <div id="hall">
   <section class="frame">
-   <div class="spread"><h2 class="lc-heading">Held wählen</h2><button id="editSymbols" aria-haspopup="dialog">Symbole</button><button id="nickProfile" hidden aria-haspopup="dialog" translate="no"></button></div>
+   <div class="spread"><h2 class="lc-heading">Held wählen</h2><button id="nickProfile" hidden aria-haspopup="dialog" translate="no"></button></div>
    <div id="roster"></div><div id="identity"></div><button id="setupSound">Ton an</button><div id="guide"></div>
   </section>
   <section class="frame options">
@@ -29,6 +28,7 @@
 </main>
 <main id="match" class="sidebar" hidden>
  <div id="view"><canvas id="world"></canvas><div id="hint"></div>
+  <section id="titanBar" aria-label="Titanen"></section>
   <div id="battleInfo"><div id="notice"></div><aside id="liveRank" aria-label="Aktueller Rang nach Burgleben und Abschüssen"></aside>
   <section id="forecast" aria-label="Wellenvorschau"></section>
   <section id="bossCards" aria-label="Aktive Bosse"></section>
@@ -59,10 +59,10 @@
   <button id="discard">Partie verwerfen</button>
  </div>
 </dialog>
-<dialog id="symbolEditor" aria-label="Symbolbelegung"><div id="symbolHost"></div></dialog>
 <dialog id="mapPreview" aria-labelledby="mapName">
  <div class="spread"><h3 id="mapName"></h3><button id="closeMap">Schließen</button></div>
  <canvas id="largeMap"></canvas>
+ <p id="mapGuide" hidden></p>
 </dialog>
 <div id="toast" hidden></div>
 <div id="tool" hidden></div>

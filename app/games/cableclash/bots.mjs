@@ -44,7 +44,7 @@ function explore(s,p,first,model,depth){
       if(t===depth)continue
       for(let d=0;d<4;d++){
         const a=move(s,c,d)
-        if(a<0||seen[a]===visit)continue
+        if(a<0||seen[a]===visit||s.deadEnds?.has(a))continue
         if(opens[a]>t+1&&!pass)continue
         seen[a]=visit
         queue[size++]=a
@@ -65,6 +65,7 @@ export function plan(s,p,model){
     const space=Math.min(1,route.area/(depth*depth))
     let score=reward*(protecting ? .35 : 1)+space*[12,23,32][level]-threat*[9,17,36][level]
       +s.rng()*[13,8,2][level]+(d===p.dir?1:0)
+    if(s.deadEnds?.has(c))score-=1000
     if(route.depth<depth)score-=[20,40,90][level]*(1-route.depth/depth)
     if(level>0){
       for(const q of s.players){

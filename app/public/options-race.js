@@ -25,18 +25,37 @@ export const raceOptions = {
       'Bot practice', 'Outside a session the host can practise solo, which removes the other players from the round.']
   ],
   jetpackjumble: [
+    ['#mode','Spielmodus','Classic Race ist ein reines Streckenrennen. Party Chaos ergänzt Items, Ereignisse und Aufholchancen.',
+      'Game mode','Classic Race is a pure distance race. Party Chaos adds items, events and comeback routes.'],
     ['#repeat', 'Gleiche Strecke bei Revanche', 'Spielt die Revanche mit denselben Hindernissen oder lasst eine neue Strecke auslosen.',
       'Replay the course', 'Keep the same obstacles for the rematch or get a new random course.']
   ],
   jumpprix: [
-    ['#track', 'Rennstrecke', 'Der Host wählt für alle einen von vier langen Parcours oder einen von zwei Kurzsprints.',
-      'Race course', 'The host picks one of four long courses or two short sprints for everyone.'],
-    ['#skin', 'Deine Figur', 'Such dir eine freie Figur aus, damit du dich im Rennen schnell wiedererkennst.',
-      'Your character', 'Pick an available character you can easily spot in the race.']
+    ['#track','Rennstrecke','Wähle die Strecke für alle Fahrer.','Race course','Choose the course for all racers.'],
+    ['#contest','Spielmodus','Erobert Gebiete mit wechselnden Disziplinen oder Bestzeiten. In der Missionsrunde zählen gemeinsame Ziele.',
+      'Game mode','Capture stages with challenges or fast times, or play shared missions.'],
+    ['#minutes','Spielzeit','In den letzten zwei Minuten beginnt der Final Rush.',
+      'Duration','Final Rush starts two minutes before time runs out.'],
+    ['#areaCount','Ab Startzone','Die gewählte Zone und die folgenden Zonen bilden das Spielgebiet. Nach der Special Zone folgt die erste Insel.',
+      'Zone count','Includes the selected zone and the next zones in order, wrapping around after Special Zone.'],
+    ['#events','Weltereignisse','Alle drei Minuten gibt es zusätzliche Punkte für markierte Eroberungen.',
+      'World events','Every three minutes featured captures earn bonus points.'],
+    ['#zone', 'Spielgebiet', 'Erkundet die ganze Welt oder wählt mit Links und Rechts die Level einer Zone.',
+      'Play area', 'Explore the whole world or use left and right to select stages in one zone.'],
+    ['#targetCount', 'Anzahl der Ziele', 'Für jedes zuerst erreichte Ziel gibt es einen Punkt. Die höchste Punktzahl gewinnt.',
+      'Objectives', 'Be first to complete an objective to earn one point. Highest score wins.'],
+    ['#skin', 'Deine Figur', 'Alle Figuren spielen sich gleich.',
+      'Your character', 'All characters play the same.']
   ],
   kart95: [
-    ['#mode', 'Spielmodus', 'Wählt ein Rennen, fünf Rennen im Cup, ein Solo-Zeitfahren oder eine Arena.',
-      'Game mode', 'Pick a single race, a five-race cup, a solo time trial or a battle arena.'],
+    ['#mode', 'Spielmodus', 'Wählt ein Rennen, einen Cup, eine eigene Rennserie, ein Solo-Zeitfahren oder eine Arena.',
+      'Game mode', 'Pick a single race, a cup, a custom series, a solo time trial or a battle arena.'],
+    ['#seriesCount', 'Rennen insgesamt', 'Die Gesamtwertung zählt die Punkte aus 2 bis 80 Rennen. Die Rundenzahl gilt für jedes Rennen.',
+      'Number of races', 'Points add up over 2 to 80 races. The lap count applies to each race.'],
+    ['#seriesPick', 'Streckenwahl', 'Der Host kann alle Strecken bestimmen oder dem Zufall überlassen. Bei Spielerwahl hat jeder Fahrer vor jedem Rennen 30 Sekunden für einen Streckenvorschlag. Jeder Vorschlag ist ein Los.',
+      'Course selection', 'The host can choose every course or use random courses. With player picks, each driver has 30 seconds to nominate a course before every race, including the first. Every nomination gets one entry in the draw.'],
+    ['#seriesPack', 'Zufallsauswahl', 'Erst wenn alle Rennstrecken der Auswahl gefahren sind, können sie erneut vorkommen.',
+      'Random course pool', 'Courses only repeat after all courses in the selection have been raced.'],
     ['#world', 'Streckenpaket', 'Classic und Horizons haben eigene Strecken, Arenen, Musik und Cup-Regeln.',
       'Course pack', 'Classic and Horizons each have their own courses, arenas, music and cup rules.'],
     ['#track', 'Strecke', 'Der Host wählt Kurs, Cup oder Arena. Im Solo-Cup gegen sieben Bots hast du vier Versuche. Erreiche in Classic die Top 4, in Horizons die Top 7.',
@@ -71,8 +90,8 @@ export const raceOptions = {
       'Slipstream', 'Follow closely for one second, then pull out to pass.'],
     ['#driftSounds', 'Drift-Signale', 'Jede Funkenfarbe hat ihren eigenen Ton.',
       'Drift cues', 'Each spark colour has its own sound.'],
-    ['#speedFx', 'Tempoeffekte', 'Fahrtwind, Motor und Kamera reagieren auf das Tempo.',
-      'Speed effects', 'Wind, camera and engine respond to your speed.'],
+    ['#speedFx', 'Tempoeffekte', 'Fahrtwind und Motor reagieren auf das Tempo. Beim Boost sprühen Funken, zwei Flammen pulsieren und die Kamera zieht sich kurz zurück.',
+      'Speed effects', 'Wind and engine respond to your speed. Boosts add a burst of sparks, pulsing exhaust flames and a brief camera pullback.'],
     ['#bonusAwards', 'Bonuspunkte', 'Bis zu sechs Auszeichnungen bringen je einen Rennpunkt.',
       'Bonus points', 'Up to six awards give one point each, with a limit of two per driver.'],
     ['#coinLine', 'Münzlinie außen', 'Sammle in einer Kurve pro Runde alle drei türkis markierten Münzen. Bei aktivem Drift-Turbo gibt es dafür einen blauen Schub.',
@@ -98,5 +117,10 @@ export const raceOptions = {
     ['#obstacles .active', 'Hindernisse', 'Poller lenken Bälle ab, Flipper lassen Bälle und Spieler stärker abprallen.',
       'Obstacles', 'Posts deflect balls, while bumpers send balls and players bouncing back harder.']
   ],
-  motocross: []
+  motocross: [
+    ['#trackDesign','Streckendesign','„Zufällig“ wählt bei jedem Start für alle eine andere Landschaft als im letzten Rennen. Schanzen, Hindernisse und Fahrphysik bleiben gleich.',
+      'Track scenery','Random picks one landscape for everyone at each start, excluding the previous race’s scenery. Ramps, obstacles and handling stay the same.'],
+    ['#raceMode','Rennmodus','Classic Race zählt die Zielzeit, Freestyle die Punkte nach 90 Sekunden. Bei Elimination scheidet am markierten Kontrollpunkt der Letzte aus, bei Sudden Death nach dem ersten Sturz.',
+      'Race mode','Classic Race rewards the fastest finish. Freestyle counts points after 90 seconds. Elimination drops the last rider at marked gates. Sudden Death ends your run on your first crash.']
+  ]
 }

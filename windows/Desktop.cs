@@ -175,7 +175,7 @@ sealed class Desktop : Form {
         try {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
         } catch (System.ComponentModel.Win32Exception) {
-            MessageBox.Show(this, "Browser konnte nicht starten. Bitte den QR-Code mit dem Handy scannen.", "LANcade");
+            MessageBox.Show(this, "Browser konnte nicht starten. Bitte die Gästeadresse im Browser öffnen.", "LANcade");
         }
     }
 

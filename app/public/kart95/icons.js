@@ -34,16 +34,36 @@ export function loadItemSheet(url,ready){
   }
   sheet.src=url
 }
-export const itemBadge=id=>inventory.get(id)
+const deluxe=new Image()
+import {deluxeOrder} from './item-catalog.js'
+const deluxeFrames=Object.fromEntries(deluxeOrder.map((k,n)=>[k,n]))
+function paintDeluxe(el,id){
+  const n=deluxeFrames[id===34?33:id]
+  if(n==null||!deluxe.naturalWidth)return false
+  const c=el.getContext('2d')
+  c.clearRect(0,0,20,20)
+  c.drawImage(deluxe,n%4*16,(n>>2)*16,16,16,2,2,16,16)
+  if(id===34){
+    // The extra red pair uses the two-shell layout with the red shell palette.
+    const image=c.getImageData(0,0,20,20),d=image.data
+    for(let i=0;i<d.length;i+=4)if(d[i+1]>d[i]&&d[i+1]>d[i+2]){
+      const green=d[i+1];d[i+1]=d[i];d[i]=green
+    }
+    c.putImageData(image,0,0)
+  }
+  return true
+}
+deluxe.onload=()=>{for(const [k,c] of cache)paintDeluxe(c,k>>1)}
+export const itemBadge=id=>deluxeFrames[id]!=null?icon(id):inventory.get(id)
 const sprites=new Image()
-export function loadInventoryArt(){sprites.src='./items.png'}
+export function loadInventoryArt(){sprites.src='./items.png';deluxe.src='./deluxe-items.png'}
 // Source rectangles on the supplied inventory sheet. Missing effects use the garage art.
 const frames={1:[353,240,76,60],2:[945,240,78,59],3:[347,311,86,64],
   17:[548,309,83,66],18:[554,239,77,64],19:[749,239,78,64],20:[949,309,72,65],
   21:[354,381,67,62],22:[749,309,80,65],4:[946,451,83,60],5:[547,523,86,62],6:[745,523,83,62],7:[744,451,88,67],
   8:[350,590,80,62],9:[954,519,69,62],10:[744,587,91,67],11:[950,380,70,62],12:[546,451,82,66]}
 function sprite(el,id,badge){
-  if(!sprites.naturalWidth||!frames[id])return
+  if(paintDeluxe(el,id)||!sprites.naturalWidth||!frames[id])return
   const c=el.getContext('2d')
   const small=!badge&&id>=4&&id<=7
   const region=small?[[945,240,78,59],[347,311,86,64],[548,309,83,66],[353,240,76,60]][id-4]:
@@ -152,6 +172,7 @@ export function icon(id,badge=true){
     for(const y of [11,14,17])r(13,y,6,2,white)
     r(17,11,2,8,white)
   }
+  if(paintDeluxe(el,id)){cache.set(key,el);return el}
   if(drawnBadge(id,badge))outline(el)
   else sprite(el,id,badge)
   cache.set(key,el)

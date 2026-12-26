@@ -49,16 +49,17 @@ function statsTable(rows,battle,you,awards){
 }
 
 
-export function createReport({$,host,send,icons,titles,note}){
+export function createReport({host,send,icons,titles,note}){
   const view=ceremony('Panel Panic')
   function update(state,you,received){
-    const {players,mode,session,awards,report,elapsed,round}=state
+    const {players,mode,session,report,elapsed}=state
+    const {awards}=report
     const battle=mode==='royale',solo=players.length===1
     const unit=achievementPoints(elapsed/1000)
-    view.update({host,session,send,round,awards,solo,count:players.length,
+    view.update({host:host(),session,send,awards,count:players.length,
       timing:{...report,elapsed:report.elapsed+performance.now()-received},
       meta:titles[mode]+' · '+Math.floor(Math.max(0,elapsed)/60000)+':'+String(Math.floor(Math.max(0,elapsed)/1000)%60).padStart(2,'0'),
-      canAdvance:host||players.some(p=>p.id===you&&!p.quit),again:host&&(()=>send('reset')),
+      canAdvance:players.some(p=>p.id===you&&!p.quit),again:host()&&(()=>send('reset')),
       columns:battle?['Aus nach','Bonus','Wertung']:['Basis','Bonus','Gesamt'],
       description:solo?'Solo-Runde · Persönliche Statistik':
         'Nur eindeutige Bestwerte zählen. Ein Titel bringt '+number(unit)+' Punkte. Pro vollem Titelwert unter dem Median der Basispunkte zählt ein weiterer Titel, bis zu drei insgesamt.'+
@@ -69,7 +70,7 @@ export function createReport({$,host,send,icons,titles,note}){
         values:battle?[metric('eliminated',p.eliminated),timeBonus(p.extra),survival(p)]:[p.score,signed(p.bonus),p.total]})),
       summary:()=>solo?{label:'Solo-Runde',name:titles[mode]+' beendet'}:null,
       stats:(box,rows,paid)=>box.append(statsTable(rows,battle,you,awards.slice(0,paid))),
-      onStep:({done,award,from})=>{
+      onCue:({done,award,from})=>{
         if(done&&!solo)[440,554,659,880].forEach((f,i)=>note(f,i*.095,.33))
         else if(award)[659,880,1109].forEach((f,i)=>note(f,i*.075,.21))
         else note(392+32*(players.length-from))

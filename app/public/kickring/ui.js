@@ -104,7 +104,6 @@ window.addEventListener('lancade-keys',()=>{releaseControls();refreshKeyHints()}
 $('help').onclick=()=>modal('So geht’s',`<p><b>Alle gegen alle.</b> Du steuerst den Feldspieler mit dem grünen Pfeil. Dein Tor hat deine Trikotfarbe. Dein Torwart spielt automatisch.</p>
 <p><b>Tastatur</b> · Laufe mit <b data-key="up"></b> ↑, <b data-key="left"></b> ←, <b data-key="down"></b> ↓ und <b data-key="right"></b> →. Halte <b data-key="sprint"></b> zum Sprinten.</p>
 <p>Mit <b data-key="shoot"></b> schießt du, mit <b data-key="tackle"></b> grätschst du in Laufrichtung. Die Kombitaste <b data-key="play"></b> schießt mit Ball und grätscht ohne Ball. Unter <b>F2 → Tastatur</b> kannst du alle drei Tasten ändern.</p>
-<p><b>Am Handy</b> links ziehen, zum Sprinten weiter nach außen. Rechts hast du eigene Tasten für Schuss und Grätsche.</p>
 <p><b>Grätsche</b> · Wer getroffen wird, bleibt ${stunLabel(scene?.stunMs??TACKLE_STUN_MS[0])} liegen. Der Gastgeber wählt die Dauer vor dem Anpfiff. Nach dem Aufstehen bist du noch 0,63 s vor weiteren Grätschen geschützt.</p>
 <p><b>Gamepad</b> · Unter <b>F2 → Gamepad</b> kannst du Spiel, Menü, Zuschauen und Siegerehrung getrennt belegen. „Standard“ setzt nur den gewählten Bereich zurück. Nach oben läufst du mit <b data-pad="up"></b>, nach links mit <b data-pad="left"></b>, nach unten mit <b data-pad="down"></b> und nach rechts mit <b data-pad="right"></b>.</p>
 <p>Mit <b data-pad="sprint"></b> sprintest du. <b data-pad="play"></b> schießt mit Ball und grätscht ohne Ball. Für einen Schuss drückst du <b data-pad="shoot"></b>, für eine Grätsche <b data-pad="tackle"></b>. <b data-pad="ranks"></b> zeigt die Rangliste.</p>
@@ -136,8 +135,6 @@ $('start').onclick=()=>{if(host)send({type:'start'})}
 $('back').onclick=()=>send({type:'lobby'})
 $('pause').innerHTML=icon('pause')
 $('pause').onclick=()=>{if(host)send({type:'pause'})}
-$('touchPause').innerHTML=icon('pause')
-$('touchPause').onclick=$('pause').onclick
 $('resumePlay').onclick=()=>{if(host)send({type:scene.end?'start':'pause'})}
 function setRanks(open){
  $('rankPanel').hidden=!open
@@ -158,6 +155,7 @@ function rankLine(t,index,all){
 function row(t,k,live){
  let mine=t.id==id,d=document.createElement('div')
  d.className='who'+(mine?' mine':'')
+ if(!live&&t.partyId)d.dataset.roomPlayer=t.partyId
  d.style.setProperty('--team',colors[k])
  d.append(portrait(k))
  if(mine&&!live&&!party.linked){
@@ -203,13 +201,13 @@ function receive(s){
   if(live)highlight(null)
   infoKey=key;prev='';$('hud').classList.toggle('dense',s.num>5)
   $('hud').classList.toggle('compact',s.num>8)
-  $('touch').classList.toggle('off',me<0||s.end||s.paused)
   document.body.classList.toggle('playing',live);$('lobby').hidden=live;$('hud').hidden=!live
   document.body.classList.toggle('paused',!!s.paused)
   document.body.classList.toggle('watching',live&&me<0)
   $('overlay').hidden=!s.paused||s.end
   $('mode').innerHTML=icon('flag',17)+'Alle gegen alle'
-  for(let button of [$('pause'),$('touchPause')]){
+  {
+   const button=$('pause')
    button.hidden=!host||!live||!!s.end||s.paused;button.disabled=button.hidden
   }
   if(!live||start){setRanks(false);tableKey=''}
@@ -251,8 +249,6 @@ function receive(s){
   tableKey=tk;$('table').replaceChildren(...sorted.map(t=>row(t,s.teams.indexOf(t),true)))
   $('rankRows').replaceChildren(...sorted.map(rankLine))
  }
- $('touch').classList.toggle('hasBall',!!mine&&s.balls.some(b=>b[2]===me*TEAM_SIZE))
- $('action').classList.toggle('cooling',mine?.cd>0)
  if(mine){
   $('multi').textContent='×'+mult(mine)
   document.querySelectorAll('.bars i').forEach((el,i)=>el.classList.toggle('on',i<mine.c))
@@ -266,17 +262,17 @@ function receive(s){
   $('resumePlay').textContent='Weiter'
  }
 }
-let joy=[0,0],gp=null,sprinting=false,stickFinger=null,baseX=0,baseY=0
-const zone=$('stickZone'),stick=$('stick'),padFingers=new Map(),heldCodes=new Map()
+let gp=null
+const heldCodes=new Map()
 function emit(tackle=false){
  if(!scene?.p||scene.end||scene.paused||me<0)return
  // Keep both aliases alive until both physical keys have been released.
  const held=new Set(heldCodes.values())
  let a=held.has('play')||!!gp?.play
- let x=held.has('right')-held.has('left')+joy[0],y=held.has('down')-held.has('up')+joy[1]
+ let x=held.has('right')-held.has('left'),y=held.has('down')-held.has('up')
  if(gp?.x||gp?.y){x=gp.x;y=gp.y}
- let run=held.has('sprint')||!!gp?.sprint||sprinting
- const shoot=held.has('shoot')||padFingers.has('shoot')||!!gp?.shoot
+ let run=held.has('sprint')||!!gp?.sprint
+ const shoot=held.has('shoot')||!!gp?.shoot
  const m={type:'input',a,x:+x.toFixed(2),y:+y.toFixed(2),run,shoot,tackle:false},str=JSON.stringify(m)
  // Tackles are taps. Keep the held shot and movement intact on both packets.
  if(tackle)send({...m,tackle:true})
@@ -301,9 +297,8 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>{if(heldCodes.delete(e.code))emit()}
 function releaseControls(){
- heldCodes.clear();gp=null;padFingers.clear()
- for(let b of $('pad').children)b.classList.remove('pressed')
- stopStick();emit()
+ heldCodes.clear();gp=null
+ emit()
 }
 window.onblur=releaseControls
 document.addEventListener('visibilitychange',()=>{
@@ -406,56 +401,6 @@ function pollPad(){
 setInterval(pollPad,16)
 // Refresh held controls so the server can release them on a Wi-Fi interruption.
 setInterval(()=>{if(!document.hidden){prev='';emit()}},350)
-for(let key of ['action','shoot']){
- let b=$(key)
- b.onpointerdown=e=>{
-  if(b.disabled||padFingers.has(key))return
-  e.preventDefault();b.setPointerCapture(e.pointerId);padFingers.set(key,e.pointerId)
-  b.classList.add('pressed');emit(key==='action')
- }
- b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
-  if(padFingers.get(key)!==e.pointerId)return
-  padFingers.delete(key);b.classList.remove('pressed');emit()
- }
-}
-function stopStick(){
- stickFinger=null;joy=[0,0];sprinting=false
- stick.classList.remove('running');stick.style.transform='';stick.firstElementChild.style.transform=''
-}
-let homeX=0,homeY=0,radius=0,moveFrame=0
-function steerTouch(e){
- if(e.pointerId!==stickFinger)return
- e.preventDefault()
- let dx=e.clientX-baseX,dy=e.clientY-baseY,d=hypot(dx,dy)
- // Limit thumb travel so changing direction doesn't require returning to the original centre.
- if(d>radius){
-  baseX+=dx*(1-radius/d);baseY+=dy*(1-radius/d)
-  dx*=radius/d;dy*=radius/d;d=radius
- }
- let strength=clamp((d-4)/(radius*.63-4),0,1),len=d||1
- joy=[dx/len*strength,dy/len*strength]
- sprinting=d>=radius*(sprinting?.76:.91)
- stick.classList.toggle('running',sprinting)
- stick.style.transform='translate('+(baseX-homeX)+'px,'+(baseY-homeY)+'px)'
- stick.firstElementChild.style.transform='translate('+dx+'px,'+dy+'px)'
- if(!moveFrame)moveFrame=requestAnimationFrame(()=>{moveFrame=0;emit()})
-}
-zone.onpointerdown=e=>{
- if(stickFinger!==null)return
- e.preventDefault();zone.setPointerCapture(e.pointerId);stickFinger=e.pointerId
- let rect=stick.getBoundingClientRect()
- homeX=rect.left+rect.width/2;homeY=rect.top+rect.height/2;radius=rect.width*.31
- let near=hypot(e.clientX-homeX,e.clientY-homeY)<rect.width*.55
- baseX=near?homeX:e.clientX;baseY=near?homeY:e.clientY
- steerTouch(e);emit()
-}
-zone.onpointermove=steerTouch
-zone.onpointerup=zone.onpointercancel=zone.onlostpointercapture=e=>{
- if(e.pointerId!==stickFinger)return
- stopStick();emit()
-}
-$('touch').oncontextmenu=e=>e.preventDefault()
-window.addEventListener('orientationchange',releaseControls)
 let stopped=false,retry,delay=400
 function resume(){
  if(stopped||!party||socket?.readyState<2)return

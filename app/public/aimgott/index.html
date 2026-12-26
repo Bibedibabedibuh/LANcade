@@ -51,7 +51,7 @@
             <button id="resume">Klick zum Zielen</button>
             <button id="tune" aria-controls="settings" aria-expanded="false">Maus</button>
           </div>
-          <div id="hints"><span class="desktop">Linksklick · Schuss &nbsp; <span id="zoomHint"></span> <span id="trigger"></span></span><span class="mobile">Auf die Scheibe tippen</span></div>
+          <div id="hints"><span class="desktop">Linksklick · Schuss &nbsp; <span id="zoomHint"></span> <span id="trigger"></span></span></div>
           <div id="padHints" hidden><span id="padShoot"></span> Schuss<span id="padZoom" hidden></span> · <span id="padAdjust"></span> Empfindlichkeit <span id="padLive"></span></div>
           <div id="best"></div>
         </div>
@@ -67,12 +67,15 @@
       </section>
       <section id="modes" aria-labelledby="modeTitle">
         <div class="row"><h3 id="modeTitle">Spielmodus</h3><span id="modeHint"></span></div>
-        <div class="choice" id="modeChoices"></div>
-        <p id="modeInfo"></p>
-        <div>
-          <button id="openRules" aria-haspopup="dialog" hidden></button>
-          <details id="guideItems" hidden><summary>Power-ups und Scheiben</summary></details>
+        <div class="choice" id="modeChoices">
+          <button id="openRules" data-mode="custom" aria-controls="room-page-1" disabled>Eigene Regeln</button>
         </div>
+        <p id="modeInfo"></p>
+        <table id="guideItems">
+          <caption>Power-ups und Scheiben</caption>
+          <thead><tr><th scope="col" aria-label="Symbol">◎</th><th scope="col">Titel und Dauer</th><th scope="col">Wirkung</th></tr></thead>
+          <tbody></tbody>
+        </table>
       </section>
       <ol id="players"></ol>
       <div id="botControls" class="choice" hidden>
@@ -115,7 +118,7 @@
       <ol id="rules">
         <li><b>01</b><div><strong id="ruleTitle">Erster Treffer, ein Kill</strong><p id="ruleText">Triff die rote Scheibe vor den anderen. Am Ende zählen alle Kills.</p></div></li>
         <li><b>02</b><div><strong>Pistole → Gewehr → AWP</strong><p>Je Waffe erst feste, dann bewegliche Ziele. Jede Runde geht bis <span id="ruleLimit">3 Kills</span> oder 3 Minuten.</p></div></li>
-        <li><b>03</b><div id="inputHelp"><strong>Zielen und schießen</strong><p>Maus und Linksklick oder <span id="moveKeys"></span> und <span id="shootKey"></span>. Esc gibt die Maus frei. AWP-Zoom per Rechtsklick oder <span id="zoomKey"></span>. Am Handy direkt tippen.</p>
+        <li><b>03</b><div id="inputHelp"><strong>Zielen und schießen</strong><p>Maus und Linksklick oder <span id="moveKeys"></span> und <span id="shootKey"></span>. Esc gibt die Maus frei. AWP-Zoom per Rechtsklick oder <span id="zoomKey"></span>.</p>
           <p id="padConnect">Gamepad mit einem Tastendruck aktivieren.</p>
         </div><div id="padSetup" hidden><strong>Gamepad verbunden</strong><p id="padPlayHelp"></p>
           <p><span id="padSide"></span><span id="padHost"></span></p>
@@ -127,34 +130,32 @@
         <b id="wait" hidden></b>
         <button id="back" class="secondary">Zur Party-Lobby</button>
       </footer>
+      <section id="customRules" aria-labelledby="customTitle" hidden>
+        <form id="ruleForm">
+          <header>
+            <h3 id="customTitle">Eigene Regeln</h3>
+            <div class="row">
+              <label for="roundGoal">Punkte pro Runde</label>
+              <div class="goalStep">
+                <button type="button" id="less" aria-label="Einen Punkt weniger">−</button>
+                <input id="roundGoal" type="number" inputmode="numeric" min="1" step="1" required>
+                <button type="button" id="more" aria-label="Einen Punkt mehr">+</button>
+              </div>
+            </div>
+            <div class="row" id="ruleActions">
+              <button id="closeRules" type="button">Abbrechen</button>
+              <button id="applyRules" type="submit">Übernehmen</button>
+            </div>
+            <p id="customHint"></p>
+          </header>
+          <div id="ruleGroups">
+            <div id="effectsGroup"></div>
+            <div id="specialGroup"></div>
+          </div>
+        </form>
+      </section>
     </aside>
   </main>
-  <dialog id="customRules" aria-labelledby="customTitle">
-    <form id="ruleForm">
-      <header>
-        <h2 id="customTitle">Benutzerdefiniert</h2>
-        <div class="row">
-          <label for="roundGoal">Punkte pro Runde</label>
-          <div class="goalStep">
-            <button type="button" id="less" aria-label="Einen Punkt weniger">−</button>
-            <input id="roundGoal" type="number" inputmode="numeric" min="1" step="1" required>
-            <button type="button" id="more" aria-label="Einen Punkt mehr">+</button>
-          </div>
-        </div>
-      </header>
-      <div id="ruleGroups">
-        <div id="effectsGroup"></div>
-        <div id="specialGroup"></div>
-      </div>
-      <footer>
-        <p id="customHint"></p>
-        <div class="row">
-          <button id="closeRules" type="button">Abbrechen</button>
-          <button id="applyRules" type="submit">Übernehmen</button>
-        </div>
-      </footer>
-    </form>
-  </dialog>
   <button id="audio" aria-pressed="true" aria-label="Musik und Effekte" title="Musik und Effekte">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 9H7L12 5V19L7 15H3Z"/>
@@ -164,6 +165,5 @@
   </button>
   <div id="notice" role="status">Verbindung zum Schießstand …</div>
   <script type="module" src="./client.js"></script>
-  <script src="/room-qr.js"></script>
 </body>
 </html>

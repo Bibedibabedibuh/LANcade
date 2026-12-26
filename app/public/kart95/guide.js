@@ -3,14 +3,14 @@ import {turnUnit} from './physics.js'
 // $1C20 is the bottom of the cloud in 8.8 coordinates. Sum the
 // acceleration on each leg so late joiners see the same pose. OBJ
 // changes become visible one display frame after the WRAM update.
-export function startSignal(tick){
+export function startSignal(tick,smooth=false){
   const t=tick-1
   if(t< -335||t>102)return null
   const steps=(from,count)=>Math.max(0,Math.min(count,t-from))
   const a=steps(-335,32),b=steps(-303,81),c=steps(38,47),d=steps(85,17)
   const bottom=-4096+128*a+2*a*(a+1)+256*b-2*b*(b+1)-68*c-2*c*(c+1)-256*d+2*d*(d+1)
   const stage=t< -158?0:t< -93?1:t< -28?2:3
-  return {top:(bottom>>8)-32,stage}
+  return {top:(smooth?bottom/256:bottom>>8)-32,stage}
 }
 
 // $85:DC5C. A new acceleration starts when each leg reaches its
@@ -110,7 +110,7 @@ export function updateGuide(p,road){
   }
   if(p.water===1)p.waterDelay=0
   direction(p,road)
-  const yielding=p.water>=141
+  const yielding=p.water>=(p.gbaDriver!=null?62:141)
   const needed=p.wrong&&!yielding&&!p.lakituExit
   if(!p.warning){
     if(needed)p.warning={age:0,x:38*256,y:-16*256,vx:256,vy:416,ax:1,ay:4}
@@ -122,7 +122,7 @@ export function updateGuide(p,road){
     o.x+=o.vx;o.y-=512
     if(o.y< -16*256){
       p.warning=null
-      if(yielding)p.waterDelay=p.water-142
+      if(yielding)p.waterDelay=p.water-(p.gbaDriver!=null?63:142)
     }
     return
   }

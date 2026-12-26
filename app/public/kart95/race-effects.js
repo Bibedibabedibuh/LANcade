@@ -1,5 +1,5 @@
 import {BRAKE,tyreSlip,booHidden,explosion} from './track-core.js'
-import {teamColors,turboColors} from './item-catalog.js'
+import {teamColors,turboColors,driftThresholds} from './item-catalog.js'
 import {screenPoint} from './scene3d.js'
 
 const tau=2*Math.PI
@@ -197,7 +197,7 @@ export function kartAura(c,p,t){
 export function driftProgress(c,p,t){
   const level=p.spark||0
   if(!p.drift||level===3||p.driftTurbo===false)return
-  const thresholds=[0,256,542,828]
+  const thresholds=driftThresholds
   const progress=clamp(((p.charge||0)-thresholds[level])/(thresholds[level+1]-thresholds[level]))
   if(progress<.38)return
   const count=Math.floor(2+progress*6)
@@ -218,7 +218,7 @@ export function protectionAlpha(p,t,reduced){
 export function suspension(p,history,t,tile){
   if(!history||airborne(p)||p.crush||p.spin||p.v<1)return 0
   const age=t-history.spring
-  const rebound=age>=0&&age<22?Math.sin(age*.54)*Math.exp(-age*.145)*.36:0
+  const rebound=age>=0&&age<22?Math.sin(age*.42)*Math.exp(-age*.16)*.22:0
   const rough=tile>=80||tile===18||tile===28
   return rebound+(rough?.09:.022)*Math.sin(p.x*1.1+p.y*.85)*clamp(p.v/20)
 }

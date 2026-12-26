@@ -52,13 +52,12 @@ export function act(g,p,key){
   }
   if(key==='mode'&&p.weapon===BOUNCE)p.timer=p.timer===5?2:p.timer+1
   if(key==='mode'&&p.weapon===STRIKE)p.approach*=-1
-  if(key==='down'&&p.since==null)p.since=t
+  if(key==='down'&&t>=p.lock&&p.since==null)p.since=t
   if(key==='cancel')p.since=null
   if(key!=='up'||p.since==null)return
   const w=p.weapon
   p.power=charge(p,t);p.since=null
-  // Releasing early stores the power. Only a fresh release once ready fires.
-  if((w>=4&&w!==g.roulette&&!available(p,w))||p.lock>t)return
+  if(w>=4&&w!==g.roulette&&!available(p,w))return
   const m=muzzle(p,g.L,p.power)
   if(w>=4&&w!==g.roulette){
     if(w===p.special)p.special=p.reserve.shift()??null
@@ -81,7 +80,11 @@ export function input(g,p,m){
   p.last=g.tick;p.seq=m.seq
   if(p.dead)return
   p.dir=m.dir;p.goal=clamp(m.angle,-12,192);p.weapon=m.weapon
+  // Pre-aim while simulation is paused. The first live tick keeps this angle.
+  if(g.tick<0)p.angle=p.goal
   if(m.adjust)p.power=clamp(Math.round(m.power),10,100)
+  // A press sent during reload can arrive after the ready tick.
+  if(m.action==='down'&&m.tick<p.lock)return
   if(m.action==='trigger'){
     p.since=null
     const b=remoteShot(g,p)

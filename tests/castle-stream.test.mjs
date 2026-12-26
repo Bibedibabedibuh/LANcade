@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Battle,spawnTimes} from '../app/games/castle/battle.mjs'
-import {defaults,waveTicks,waveSize,waveFor,shopRadius,upgradeBenefits,attackInterval,defense,manaRegen,recovery} from '../app/public/castle/rules.js'
+import {defaults,waveTicks,waveSize,waveFor,shopRadius,goods,equipment,buildingCost,upgradeBenefits,attackInterval,defense,manaRegen,recovery} from '../app/public/castle/rules.js'
 import {forecast} from '../app/public/castle/weather.js'
 import {unitSize} from '../app/public/castle/selection.js'
 
@@ -65,15 +65,17 @@ test('Alle 100 Wellen bleiben innerhalb einer Welle einheitlich und wechseln an 
  }
 })
 
-test('Nur am fertigen Händler lassen sich Ausrüstung und Verbrauchsgüter kaufen',()=>{
+test('Waffenkammer und Apotheke prüfen Entfernung und Angebot getrennt',()=>{
  const b=start(),t=b.teams[0],h=t.heroes[0]
  const shop={k:15,owner:h.id,id:1,x:h.x+shopRadius+1,y:h.y,level:1}
  t.buildings.push(shop)
  const buy=type=>b.command(h.id,{type,b:1,i:0})
- for(const type of ['buy','equip'])assert.match(buy(type),/Händler/)
+ for(const type of ['buy','equip'])assert.match(buy(type),/Handelsgebäude/)
  assert.equal(h.gold,460)
  shop.x--
- assert.equal(buy('buy'),undefined)
+ assert.match(buy('buy'),/Apotheke/)
+ t.buildings.push({...shop,k:19,id:2})
+ assert.equal(b.command(h.id,{type:'buy',b:2,i:0}),undefined)
  assert.match(buy('equip'),/Inventar voll/)
  h.level=4
  assert.equal(buy('equip'),undefined)
@@ -81,11 +83,56 @@ test('Nur am fertigen Händler lassen sich Ausrüstung und Verbrauchsgüter kauf
  assert.equal(h.bag[1],9)
 })
 
+test('Drei Geschäfte teilen die Baukosten und verkaufen nur ihr eigenes Sortiment',()=>{
+ const b=start(),t=b.teams[0],h=t.heroes[0],stores=[15,19,20]
+ assert.deepEqual(stores.map(k=>buildingCost(t,k)),[18,14,21])
+ h.gold=10000
+ for(const k of stores)t.buildings.push({id:k,k,x:h.x,y:h.y,level:1,owner:'ally'})
+ for(const [type,items,owners] of [
+  ['buy',goods,[19,19,19,19,19,19,20,20,15]],
+  ['equip',equipment,[15,20,15,15,15,20,20,20,20]]
+ ]){
+  assert.equal(owners.length,items.length)
+  for(const [i,store] of owners.entries()){
+   const before=h.gold,price=items[i][1]
+   for(const other of stores.filter(k=>k!==store)){
+    assert.match(b.command(h.id,{type,b:other,i}),/Erhältlich/)
+    assert.equal(h.gold,before)
+    assert.equal(h.bag[0],null)
+   }
+   assert.equal(b.command(h.id,{type,b:store,i}),undefined)
+   assert.equal(h.bag[0],type==='buy'?i:goods.length+i)
+   assert.equal(h.gold,before-price)
+   const next=stores[(stores.indexOf(store)+1)%stores.length]
+   assert.equal(b.command(h.id,{type:'trade',b:next,i:0}),undefined)
+   assert.equal(h.bag[0],null)
+   assert.equal(h.gold,before-price+Math.floor(price/2))
+  }
+ }
+})
+test('Kein Handel im Rohbau, aus der Ferne, nach dem Tod oder mit leerem Platz',()=>{
+ const b=start(),t=b.teams[0],h=t.heroes[0],gold=h.gold
+ const store={k:20,id:1,x:h.x,y:h.y,level:1,time:2}
+ t.buildings.push(store)
+ const purchase=()=>b.command(h.id,{type:'equip',b:1,i:1})
+ purchase()
+ assert.equal(h.gold,gold)
+ store.time=0
+ assert.match(b.command(h.id,{type:'trade',b:1,i:0}),/Kein Gegenstand/)
+ store.x+=shopRadius+1
+ assert.match(purchase(),/Handelsgebäude/)
+ store.x=h.x
+ h.dead=2
+ assert.match(purchase(),/gefallen/)
+ assert.equal(h.gold,gold)
+ assert.equal(h.bag[0],null)
+})
+
 test('Ausbauvorschau und Heldenwerte rechnen mit Auren, Forschung und Ausrüstung',()=>{
  const b=start(),t=b.teams[0],h=t.heroes[0]
  const benefits=k=>upgradeBenefits({...h,owner:h.id,k,level:1},t,b.c)
  assert.deepEqual(benefits(0),['Schaden 22 → 36','Reichweite 220 → 230'])
- assert.deepEqual(benefits(7),['Gold/s 2 → 3'])
+ assert.deepEqual(benefits(7),['Gold/s 1 → 2'])
  assert.deepEqual(benefits(8),['Sichtweite 380 → 397'])
  t.tech[3]=t.tech[4]=true
  for(const k of [10,11,12])t.buildings.push({x:h.x,y:h.y,k,level:2})
@@ -95,8 +142,8 @@ test('Ausbauvorschau und Heldenwerte rechnen mit Auren, Forschung und Ausrüstun
  t.night=5
  assert.equal(manaRegen(h,t),0)
  h.beat=5;h.bag[2]=16
- assert.equal(attackInterval(h),.5)
- assert.equal(recovery(h,0),4)
+ assert.equal(attackInterval(h),.95/1.45)
+ assert.equal(recovery(h,0),6*.8)
 })
 
 test('Wetterwechsel sind für alle Clients gleich. Schnee bleibt auf den Frostpass beschränkt',()=>{

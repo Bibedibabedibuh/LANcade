@@ -4,7 +4,7 @@ import { aimingFocalLength, drawCrosshair, lockMouse, radiansPerCount } from './
 // not the size of the test panel, determines how far each count moves it.
 export function practiceField(canvas,range){
   const c=canvas.getContext('2d')
-  const panel=canvas.parentElement,hint=panel.querySelector('#testHint')
+  const panel=canvas.parentElement,hint=document.getElementById('testHint')
   const readout=panel.querySelector('#testSpeed')
   const locked=()=>document.pointerLockElement===canvas
   let w,h,f,yaw=0,pitch=0,held=null,entering=false,padMode=false,lastTime=0,padHint=''

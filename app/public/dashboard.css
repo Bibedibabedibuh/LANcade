@@ -29,7 +29,6 @@
 #who #saveName{margin-top:16px;width:100%;min-height:43px}
 #loginCheck{display:flex;align-items:center;justify-content:center;gap:18px;margin:17px 0}
 #loginCheck strong{display:block;font:700 clamp(16px,5vw,25px) monospace;letter-spacing:1px;white-space:nowrap;margin:5px 0;color:var(--accent)}
-#loginQr{width:min(34vw,148px);height:auto;aspect-ratio:1;border-radius:10px;background:white}
 #dashboardDialog #dashboardPrivacy{font-size:13px;margin:16px 0 0;color:var(--sub)}
 #dashboardDialog #loginPanel>small{margin-top:12px}
 #dashboardIdentity strong{font-size:21px}

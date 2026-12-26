@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {padActions} from '../app/public/brickstorm/gamepad.js'
 import {Board,collapse} from '../app/games/brickstorm/board.mjs'
-import {CORE} from '../app/public/brickstorm/pieces.js'
+import {CORE,powers,TRAIL_MS} from '../app/public/brickstorm/pieces.js'
 import {Match,defaults,configure} from '../app/games/brickstorm/match.mjs'
 import {createGame} from '../app/games/brickstorm/index.mjs'
 import {PartySeries} from '../app/series.mjs'
@@ -590,15 +590,72 @@ test('award changes the round winner, handicap, next board and final party resul
   assert.equal(party.history[0].awards.find(r=>r.id===b.id).points,10)
 })
 
-test('timed payout, two catch-up bonuses and no titles on a tie',()=>{
+test('every unique title pays, including the fourth, ties are excluded',()=>{
   const rows=match(3).view().players
   rows[1].score=rows[2].score=3000
   rows[1].lines=rows[2].lines=4
   Object.assign(rows[0],{attacks:4,blocks:4,taken:3,bestCombo:3})
   const awards=awardRound(rows,'score',180000)
-  assert.deepEqual(awards.map(a=>a.points),[750,750,750,0])
-  assert.equal(awards.filter(a=>a.catchup).length,2)
+  assert.deepEqual(awards.map(a=>a.points),[750,750,750,750])
+  for(let i=0;i<=4;i++){
+    const r=standings(rows,'score',awards,i).find(r=>r.id===rows[0].id)
+    assert.equal(r.bonus,750*i)
+    assert.equal(r.points,r.bonus+rows[0].score)
+  }
   assert.ok(!awards.some(a=>a.key==='lines'))
+})
+
+test('all bonuses count once in each round and across the series',()=>{
+  const m=match(2,{goal:'score',wins:2}),p=m.players[0]
+  for(let i=1;i<=2;i++){
+    m.elapsed=60000
+    Object.assign(p.board,{score:100,lines:4,perfects:1,bestCombo:2,destroyed:40})
+    m.players[1].board.score=1700
+    m.finishRound()
+    assert.equal(m.awards.length,4)
+    assert.equal(p.totalBonus,2000*i)
+    assert.equal(p.total,2100*i)
+    assert.equal(m.places[0][0],p.id)
+    if(i===1)m.next()
+  }
+})
+
+test('individual power settings filter every draw including Jackpot and exclude cores for an empty pool',()=>{
+  for(const name of Object.keys(powers)){
+    const o={...defaults}
+    configure(o,'power:'+name,false)
+    configure(o,'power:'+name,'true')
+    configure(o,'disabledPowers',[])
+    const b=new Board(o,42)
+    assert.equal(b.pool.length,23)
+    for(let i=0;i<60;i++)assert.notEqual(b.reward(0),name)
+    configure(o,'power:'+name,true)
+    assert.deepEqual(o.disabledPowers,[])
+    const m=match()
+    const p=m.players[0]
+    p.board.inventory[2]=name
+    m.input(p,'slot3',null,7)
+    assert.equal(p.board.activation?.item,name)
+  }
+  const o={...defaults,chaos:true}
+  for(const name of Object.keys(powers))configure(o,'power:'+name,false)
+  const empty=match(2,o)
+  assert.equal(empty.players[0].board.untilCore,undefined)
+  assert.ok(!empty.chaos.pool.includes('Kernschmelze'))
+  configure(o,'power:Jackpot',true)
+  const m=match(2,o)
+  use(m,'Jackpot')
+  assert.deepEqual(m.players[0].board.inventory,Array(3).fill('Jackpot'))
+})
+
+test('hard drop carries its actual path until the trail expires',()=>{
+  const b=new Board(defaults,9)
+  b.input('left')
+  const {type,rotation,x,y,ghost:end}=b.view()
+  b.input('drop')
+  assert.deepEqual(b.view().trail,{type,rotation,x,y,end})
+  b.tick(TRAIL_MS,TRAIL_MS)
+  assert.equal(b.view().trail,undefined)
 })
 
 test('live teams with equal survivors compare points including awards, duel excludes teammates',()=>{

@@ -1,19 +1,22 @@
 import {rosterBots} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {levels,animals,finale,directionOf,DX,DY,timeLabel,aim,FLIGHT,RATE,modes,teams} from './rules.js'
-import {items,curses,useMode} from './items.js'
+import {items,curses,vicePoints,useMode} from './items.js'
 import {icon,cardsReady} from './icons.js'
 import {sampleGate} from './wood.js'
 import {renderer,face,ready} from './board.js'
 import {audio,unlock} from './audio.js'
+import {itemGuide,scoreTable,liveRanks} from './panels.js'
 
 const $=id=>document.getElementById(id),game='toyboxtnt',party=parent.PARTY
 if(!party)location.replace('/')
 const show=gameReport('Toybox TNT'),board=renderer($('board'))
 let state,ws,received=0,id,seq=0,stopped=false,noticeTimer,retry
-const prefs={gore:true,fx:!matchMedia('(prefers-reduced-motion:reduce)').matches,sound:true}
+const motion=matchMedia('(prefers-reduced-motion:reduce)')
+const prefs={gore:true,fx:!motion.matches,sound:true}
+motion.addEventListener('change',()=>{prefs.fx=!motion.matches})
 const actions=['up','right','down','left'],keys=new Map()
-let padDir=-1,touchDir=-1,lastDir=-1,held=new Set(),layout
+let padDir=-1,lastDir=-1,held=new Set(),layout
 const own=()=>state?.players.find(p=>p.id===id)
 const host=()=>state?.hostId===id
 const active=()=>state?.phase==='play'&&!party.watching&&(own()?.alive||own()?.ghost)
@@ -24,7 +27,7 @@ function note(text,delay=0){
   if(delay)noticeTimer=setTimeout(()=>note(''),delay)
 }
 function updatePref(k){
-  $(k).textContent=k==='fx'?'Effekte '+(prefs.fx?'voll':'reduziert'):(k==='sound'?'Ton ':'Blut ')+(prefs[k]?'an':'aus')
+  $(k).textContent=(k==='sound'?'Ton ':'Blut ')+(prefs[k]?'an':'aus')
   $(k).setAttribute('aria-pressed',String(prefs[k]))
 }
 for(const k of Object.keys(prefs)){
@@ -33,6 +36,7 @@ for(const k of Object.keys(prefs)){
     const saved=localStorage.getItem(name)
     if(saved!=null)prefs[k]=saved==='true'
   }catch{}
+  if(k==='fx')continue
   updatePref(k)
   $(k).onclick=()=>{
     prefs[k]=!prefs[k];updatePref(k)
@@ -59,15 +63,17 @@ $('start').onclick=()=>send({type:'start'})
 $('help').onclick=()=>$('rules').showModal()
 $('guide').onclick=$('lookup').onclick=()=>$('catalog').showModal()
 await cardsReady
+const updateGuide=itemGuide($('itemRows')),updateScores=scoreTable($('scoreRows'))
+$('allItems').onclick=()=>{reset();$('catalog').showModal()}
 for(const [id,[name,desc]] of Object.entries(items)){
   const row=document.createElement('div'),label=document.createElement('div'),title=document.createElement('b')
   title.textContent=name;label.append(title,desc)
   row.append(icon(id),label);$('tiles').append(row)
 }
 $('options').onclick=()=>{
-  reset();$('toggles').append($('gore'),$('fx'),$('sound'));$('preferences').showModal()
+  reset();$('toggles').append($('gore'),$('sound'));$('preferences').showModal()
 }
-$('preferences').onclose=()=>$('prefs').append($('gore'),$('fx'),$('sound'))
+$('preferences').onclose=()=>$('prefs').append($('gore'),$('sound'))
 function controls(){
   const name=key=>party.keys.label(game,key)
   if(state?.mode==='hot'){$('controls').textContent='Nur laufen und ausweichen. Die Lunte läuft beim Wechsel weiter.';return}
@@ -128,8 +134,8 @@ function results(){
     again:host()&&(()=>send({type:'start',seed:state.seed})),againLabel:'Revanche',
     back:host()?()=>send({type:'lobby'}):()=>party.back(),backLabel:host()?'Werkbank':'Zur Lobby',
     description:state.mode==='team'?descriptions.team:'Alleinsiege vor niedriger Rangsumme. Titel und Treffer verändern keinen Platz.',
-    stats:box=>box.append(statistics(['Platz','Name','I','II','III','Siege','Summe','Bomben','Treffer','Selbst','Kette ≥3','Weiche','Knapp','Naschpunkte'],
-      rows.map(p=>({values:[p.rank,p.name,...p.rounds,p.wins,p.sum,p.laid,p.kills,p.self,p.chain,p.redirect,p.close,p.treats]}))))})
+    stats:box=>box.append(statistics(['Platz','Name','I','II','III','Siege','Summe','Bomben','Treffer','Selbst','Kette ≥3','Weiche','Knapp','Lasterpunkte'],
+      rows.map(p=>({values:[p.rank,p.name,...p.rounds,p.wins,p.sum,p.laid,p.kills,p.self,p.chain,p.redirect,p.close,p.vicePoints]}))))})
 }
 function rankings(){
   const title=document.createElement('h2')
@@ -139,11 +145,11 @@ function rankings(){
     const col=document.createElement('small');col.textContent=name;head.append(col)
   }
   $('rankings').replaceChildren(title,head)
-  const rows=[...state.players].sort((a,b)=>b.wins-a.wins||a.sum-b.sum)
-  for(const p of rows){
+  for(const {p,rank} of liveRanks(state.players)){
     const row=document.createElement('div'),name=document.createElement('span')
     const wins=document.createElement('b'),sum=document.createElement('b')
-    name.textContent=p.name+(p.alive?'':p.ghost?' ◇':' ×')
+    name.translate=false
+    name.textContent=rank+' · '+p.name+(p.alive?'':p.ghost?' ◇':' ×')
     wins.textContent=p.wins;sum.textContent=p.sum
     row.classList.toggle('mine',p.id===id)
     row.classList.toggle('out',!p.alive)
@@ -185,7 +191,7 @@ function equipment(s,p){
   const mode=active()&&useMode(s,p)
   $('use').hidden=!mode
   if(mode){
-    const label=(document.body.classList.contains('touch')?'':party.keys.label(game,'use')+' · ')+
+    const label=(party.keys.label(game,'use')+' · ')+
       {stop:'Stopp',remote:'Zünden',glove:'Schlag'}[mode]
     if($('use').textContent!==label)$('use').replaceChildren(icon(mode==='stop'?'kick':mode),label)
   }
@@ -200,6 +206,7 @@ function equipment(s,p){
     $('nickname').classList.toggle('long',nick.length>12)
   }
   const gear=gearList(s,p)
+  if(!$('itemPanel').hidden)updateGuide(p,gear)
   $('player').classList.toggle('team0',p?.team===0)
   $('player').classList.toggle('team1',p?.team===1)
   if(p?.alive){
@@ -207,6 +214,8 @@ function equipment(s,p){
     if(last&&s.t-last.t<20&&pickup!==[s.seed,s.round,last.t].join('/')){
       pickup=[s.seed,s.round,last.t].join('/')
       note(last.capped?'Maximum erreicht':last.item==='skull'?curses[p.curse]:items[last.item][0],1050)
+      const points=vicePoints(last.item)
+      if(points)$('notice').append(' +'+points)
       const badge=icon(last.item)
       $('notice').prepend(badge)
       if(prefs.fx){
@@ -233,6 +242,7 @@ function hud(){
   $('round').textContent=s.round+'/3'
   $('alive').textContent=countAlive+'/'+s.players.length
   equipment(s,p)
+  if(!$('scorePanel').hidden)updateScores(s,id)
   showdown(s)
   const playing=p?.alive&&!party.watching
   const ghost=p?.ghost&&!party.watching
@@ -244,7 +254,6 @@ function hud(){
     if($('throwStatus').textContent!==status)$('throwStatus').textContent=status
   }
   $('potato').hidden=!s.hot
-  $('bomb').hidden=!!s.hot
   if(s.hot){
     const carrier=s.players[s.hot.owner]
     $('carrier').textContent=carrier.name
@@ -272,11 +281,16 @@ function hud(){
 }
 function size(){
   if(!state||$('play').hidden)return
-  document.body.classList.toggle('touch',!party.watching&&!!own()&&(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches))
-  const use=$('use'),inBar=!document.body.classList.contains('touch')&&innerWidth>650
-  const anchor=$(inBar?'list':'bomb')
+  const use=$('use'),anchor=innerWidth>650?$('list'):$('message')
   if(use.parentNode!==anchor.parentNode)anchor.before(use)
-  board.resize(state)
+  const side=board.resize(state)
+  $('field').style.setProperty('--side',side+'px')
+  $('itemPanel').hidden=!side||state.mode==='hot'
+  $('scorePanel').hidden=!side
+  if(side){
+    updateScores(state,id)
+    updateGuide(own(),gearList(state,own()))
+  }
 }
 new ResizeObserver(size).observe($('field'))
 let shake
@@ -328,7 +342,7 @@ function snapshot(s){
 }
 
 function combined(set){return directionOf(Number(set.has('right'))-set.has('left'),Number(set.has('down'))-set.has('up'))}
-function direction(){return touchDir>=0?touchDir:padDir>=0?padDir:combined(new Set(keys.values()))}
+function direction(){return padDir>=0?padDir:combined(new Set(keys.values()))}
 function command(bomb=false,force=false,use=false){
   if(!active())return
   const dir=direction()
@@ -337,8 +351,7 @@ function command(bomb=false,force=false,use=false){
   send({type:'input',tick:state.t,round:state.round,seed:state.seed,seq:++seq,dir,bomb,use})
 }
 function reset(){
-  keys.clear();held.clear();touchDir=padDir=-1;command(false,true)
-  for(const el of $('dpad').children)el.classList.remove('active')
+  keys.clear();held.clear();padDir=-1;command(false,true)
 }
 function modal(){return document.querySelector('dialog[open]')||parent.document.querySelector('dialog[open]')}
 addEventListener('keydown',e=>{
@@ -357,18 +370,6 @@ addEventListener('keyup',e=>{if(keys.delete(e.code))command()})
 addEventListener('blur',reset)
 addEventListener('lancade-keys',()=>{reset();controls();layout=null})
 addEventListener('pointerdown',unlock)
-const pad=$('dpad')
-function point(e){
-  if(!pad.hasPointerCapture(e.pointerId))return
-  const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
-  const len=Math.hypot(x,y)
-  touchDir=len<r.width*.09?-1:directionOf(Math.abs(x)<len*.38?0:x,Math.abs(y)<len*.38?0:y)
-  ;[...pad.children].forEach((el,i)=>el.classList.toggle('active',DX[i]*DX[touchDir]+DY[i]*DY[touchDir]>0));command()
-}
-pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);point(e)}
-pad.onpointermove=point
-pad.onlostpointercapture=()=>{touchDir=-1;for(const el of pad.children)el.classList.remove('active');command()}
-$('bomb').onpointerdown=e=>{e.preventDefault();command(true)}
 $('use').onclick=()=>command(false,false,true)
 function menuAction(key){
   const dialog=$('catalog').open?$('catalog'):document.querySelector('dialog[open]')

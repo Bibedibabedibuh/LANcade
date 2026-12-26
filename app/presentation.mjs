@@ -1,4 +1,6 @@
-import {showDuration} from './public/reveal.js'
+import {showDuration,showStep} from './public/reveal.js'
+
+const sessionIdleMs=15000
 
 // Games without scoring bonuses still celebrate unique records. These titles
 // deliberately have no effect on the sport's result or on party points.
@@ -18,7 +20,7 @@ export function honors(players,metrics){
 export function advanceReport(report,msg,{duration,awards,host,participant,session,round,now=performance.now()}){
   const age=now-report.start
   if(round!=null&&msg.round!==round)return false
-  if(msg.type==='skipReport'&&host&&!session&&age<duration){
+  if(msg.type==='skipReport'&&host&&!session&&age>=0&&age<duration){
     report.start=now-duration
     return true
   }
@@ -32,22 +34,39 @@ export function advanceReport(report,msg,{duration,awards,host,participant,sessi
 }
 
 export class Presentation {
-  constructor(session=false){
+  constructor(session=false,clock=()=>performance.now()){
     this.session=session
+    this.clock=clock
     this.round=0
     if(session)this.finished=new Promise(resolve=>{this.resolve=resolve})
   }
-  begin(count,awards,notify,leadMs=0){
+  begin(count,awards,notify,leadMs=0,{duration=showDuration(count),settle=true,round=this.round+1}={}){
     this.stop()
-    this.round++
-    this.duration=showDuration(count)
+    this.round=round
+    this.count=count
+    this.duration=duration
     this.awards=awards
     this.notify=notify
     this.step=this.unlock=0
     // A game may reserve time for its closing shot. Negative elapsed
     // values keep the first podium reveal and session timer in sync.
-    this.start=performance.now()+leadMs
-    if(this.session&&!awards.length)this.timer=setTimeout(this.resolve,this.duration+leadMs).unref()
+    this.start=this.clock()+leadMs
+    this.settle=settle
+    if(this.session)this.schedule(duration+leadMs)
+  }
+  schedule(introRemaining=0){
+    clearTimeout(this.timer)
+    const count=this.awards.length
+    // Let the room progress if everyone is away. An intermediate report can
+    // finish without settling the enclosing match (e.g. Brickstorm).
+    this.timer=setTimeout(()=>{
+      if(count){
+        this.step=count+1
+        this.notify()
+      }
+      if(this.settle)this.resolve()
+    },introRemaining+(count?sessionIdleMs:0))
+    this.timer.unref?.()
   }
   stop(){
     clearTimeout(this.timer)
@@ -55,12 +74,22 @@ export class Presentation {
   }
   snapshot(){
     if(!this.notify)return
-    return {elapsed:performance.now()-this.start,step:this.step,unlock:this.unlock,round:this.round,awards:this.awards}
+    return {elapsed:this.clock()-this.start,step:this.step,unlock:this.unlock,round:this.round,
+      awards:this.awards,duration:this.duration}
   }
-  handle(msg,host,participant=true){
+  get active(){return !!this.notify}
+  get done(){
+    return this.active&&showStep(this.count,this.awards.length,this.clock()-this.start,this.step,this.duration).done
+  }
+  handle(msg,host,participant){
     if(!this.notify||!advanceReport(this,msg,{round:this.round,host,participant,session:this.session,
-      duration:this.duration,awards:this.awards.length}))return
+      duration:this.duration,awards:this.awards.length,now:this.clock()}))return false
+    if(this.session){
+      clearTimeout(this.timer)
+      if(this.done){if(this.settle)this.resolve()}
+      else this.schedule()
+    }
     this.notify()
-    if(this.step>this.awards.length)this.resolve?.()
+    return true
   }
 }

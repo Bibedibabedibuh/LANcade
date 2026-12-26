@@ -45,7 +45,9 @@ export function snesSession({mode='cup',track=0,cc=1,driver=0,second,seed}={}){
     if(!race.done)return
     phase='finished'
     if(!cup)return
+    const previous=board.map(({id,points})=>({id,points,place:race.players.find(p=>p.id===id).rank}))
     const result=scoreRace(race.players,board,attempts,classic)
+    if(!result.failed)race.cupBoard=previous
     attempts=result.attempts
     retry=result.failed&&attempts>0
     if(retry||!result.failed&&heat+1<cup.tracks.length)phase='intermission'

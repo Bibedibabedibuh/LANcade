@@ -72,6 +72,7 @@ function tintCoins(canvas,ctx,x,y,age,port){
 // Keep the console pixel grid independent of road resolution and zoom.
 // The top strip is BG3. The lower digits use the OBJ palette. Place
 // masks come from two HDMA window intervals per scanline.
+import {itemEnabled} from './item-catalog.js'
 function itemWindow(ctx,art,font,origin,focus,shown,enabled){
   ctx.drawImage(font,96,5,32,19,origin,4,32,19)
   // The first icon replaces the initial placeholder tiles. Once used,
@@ -88,7 +89,8 @@ function itemWindow(ctx,art,font,origin,focus,shown,enabled){
 
     const triple=shown>=4&&shown<=7&&focus.item===shown&&focus.ammo>0
     const col=classicOrder.indexOf(triple?[2,3,17,1][shown-4]:shown)
-    if(col>=0||shown===stolenIcon){
+    if(!triple&&itemBadge(shown))ctx.drawImage(itemBadge(shown),x-2,5,20,20)
+    else if(col>=0||shown===stolenIcon){
       const sheet=artImage(col<0?art.stolenArt:art.sprites)
       if(sheet.naturalWidth)ctx.drawImage(sheet,Math.max(0,col)*16,0,16,14,x,7,16,14)
     }else ctx.drawImage(itemBadge(shown)||icon(shown),x-2,5,20,20)
@@ -282,7 +284,7 @@ function lanHud(c,art,font,road,state,focus,shown,compact){
     if(s.doubleItems){
       let backup=focus.reserve||0
       if(focus.reserveRoll){
-        const enabled=Array.from({length:items.length-1},(_,i)=>i+1).filter(k=>s.enabled&(1<<(k-1)))
+        const enabled=Array.from({length:items.length-1},(_,i)=>i+1).filter(k=>itemEnabled(s.enabled,k))
         backup=enabled[Math.floor(tick/4)%enabled.length]
       }
       itemWindow(c,art,font,mid-67,{hudUsed:true},backup,true)
@@ -305,7 +307,7 @@ function lanHud(c,art,font,road,state,focus,shown,compact){
     const power=focus.pow?25:focus.cloud?26:focus.mega?23:0
     if(power){
       const time=focus.pow||focus.cloud||focus.mega
-      const label=power===25?(time<16?'SPRUNG!':String(Math.ceil(time/30))):Math.ceil(time/60)+'S'
+      const label=power===25?(time<16?'SPRUNG!':String(Math.ceil(time/(focus.deluxeItems?60:30)))):Math.ceil(time/60)+'S'
       c.fillStyle='#061d24';c.fillRect(mid+34,8,27+6*label.length,22)
       c.drawImage(icon(power),mid+35,9)
       pixelText(c,label,mid+56,15,power===25?'#ff8250':'#ffea5e')

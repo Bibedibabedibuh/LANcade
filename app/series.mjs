@@ -75,8 +75,8 @@ export class PartySeries {
     const results=new Map();
     for(const p of this.players.values()){
       if(p.inactive)continue;
-      const status=!started.has(p.id)?'absent':!retired.has(p.id)?'finished':
-        left.has(p.id)?'quit':disconnected.has(p.id)?'disconnected':'dnf';
+      const status=!started.has(p.id)?'absent':left.has(p.id)?'quit':
+        !retired.has(p.id)?'finished':disconnected.has(p.id)?'disconnected':'dnf';
       results.set(p.id,{id:p.id,status,bonus:p.priority===this.round,points:0,total:p.points});
     }
     const awards=[];

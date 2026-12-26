@@ -1,6 +1,9 @@
 // LANcade entry point. The offline SNES session uses simulation.mjs directly.
+import {deluxeItems} from '../../public/kart95/item-catalog.js'
+import {desertSuns} from './deluxe-sun.mjs'
+import {deluxeStage} from '../../public/kart95/deluxe.js'
 import {gridThrottle,knockout,raceEvents,lineup} from './race-extras.mjs'
-import {spillCoins,collectLooseCoins} from './loose-coins.mjs'
+import {spillCoins,dropCoins,collectLooseCoins} from './loose-coins.mjs'
 import {coinLine,collectLine} from './coin-line.mjs'
 import {drive} from '../../public/kart95/track.js'
 import {createRace,step as simulate} from './simulation.mjs'
@@ -11,7 +14,7 @@ import {extraItems} from './extra-items.mjs'
 import {deadline,gridOffset,afterFinish} from './lan-rules.mjs'
 export * from './simulation.mjs'
 
-const policy=Object.freeze({drive,spillCoins,items:extraItems,afterFinish,correctPhoto:true})
+const policy=Object.freeze({drive,spillCoins,dropCoins,items:extraItems,afterFinish,correctPhoto:true})
 const modernPolicy=Object.freeze({...policy,planBot})
 const modern=s=>!!s.preset&&s.preset!=='snes'
 function attach(race){
@@ -23,15 +26,21 @@ function attach(race){
 export function makeRace(roster,settings,transitionSeed,retry=false){
   const elimination=settings.mode==='race'&&settings.format===1
   const race=createRace(lineup(roster,settings),settings,transitionSeed,retry,{deadline,gridOffset,modern:!!settings.preset})
+  if(race.road.dx||settings.enabled===deluxeItems)for(const p of race.players)p.deluxeItems=true
   if(elimination){race.cutAt=1200;race.end=null}
   if(settings.bonusAwards)for(const p of race.players)p.gridS=p.s
   // Live rooms opt into the ten-coin economy. Unmodified reference
   // replays (no room preset) retain the cartridge's fixed speed steps.
-  if(settings.preset)for(const p of race.players)p.coinLimit=10
-  if(settings.preset&&['race','cup'].includes(settings.mode))race.looseCoins=[]
-  if(settings.coinLine&&modern(settings)&&['race','cup'].includes(settings.mode))race.line=coinLine(race)
+  if(settings.preset)for(const p of race.players){
+    p.coinLimit=10
+    // Turning off bonus turbos in a custom room keeps the same controls.
+    if(modern(settings)&&settings.driftTurbo===false)p.driftControl=true
+  }
+  if(settings.preset&&['race','cup','series'].includes(settings.mode))race.looseCoins=[]
+  if(settings.coinLine&&modern(settings)&&['race','cup','series'].includes(settings.mode))race.line=coinLine(race)
   if(settings.weather||settings.skies){
-    race.settings={...settings,sky:chooseSky(settings,race.road.name)}
+    const jungle=race.road.art.music==='dx34'&&settings.weather==='clear'&&!settings.skies?.[settings.track]
+    race.settings={...settings,sky:jungle?'progressive':chooseSky(settings,race.road.art)}
     race.skyProgress=0
   }
   return attach(race)
@@ -43,18 +52,30 @@ export function step(race,inputs){
   for(const p of race.players)if(p.itemGuard)advanceItemGuard(p)
   // Stamp transitions once, even when several simulation ticks share a packet.
   const before=race.settings.preset&&race.tick>=-1?race.players.map(p=>[p.coins,p.item,p.reserve&&!p.reserveRoll]):null
+  if(race.road.updateDeluxe){
+    if(race.road.art.dxSun)desertSuns(race)
+    race.road.updateDeluxe(race.tick,deluxeStage(race),race.sun)
+  }
   simulate(race,inputs)
   if(race.cutAt&&race.tick>=0)knockout(race)
   if(race.line&&race.tick>=0)collectLine(race)
   if(race.looseCoins?.length)collectLooseCoins(race)
   if(race.tick>=0&&modern(race.settings))raceEvents(race)
   if(before)for(const [i,p] of race.players.entries()){
+    // LAN finishers without native zone control coast only on screen.
+    // Keep the crossing coordinates, final splits and room deadline intact.
+    if(p.finishTick!=null&&p.finish!=null&&!p.dnf&&!race.cutAt&&!race.duel&&!race.road.arena&&
+       p.gpAge==null&&p.finishAge==null&&!p.cpuStart&&['race','cup','series'].includes(race.settings.mode)){
+      p.rollAge=Math.max(0,race.tick-p.finishTick)
+    }
     const [coins,item,reserve]=before[i]
     if(p.coins!==coins){p.coinDelta=p.coins-coins;p.coinChanged=race.tick}
     if(p.item&&(!item||p.promoted===race.tick))p.itemReady=race.tick
     if(p.reserve&&!p.reserveRoll&&!reserve)p.reserveReady=race.tick
   }
-  if(race.settings.sky==='progressive'&&race.tick>=0){
+  if([34,37,43].includes(race.road.dx)&&race.settings.sky==='progressive'){
+    race.skyProgress=Math.min((race.skyProgress||0)+1/150,race.road.dxStage===2?1:0)
+  }else if(race.settings.sky==='progressive'&&race.tick>=0){
     const target=race.road.arena?race.tick/5400:Math.max(0,...race.players.filter(p=>!p.dnf).map(p=>
       p.finish!=null?1:Math.min(p.lap+1,Math.max(p.lap,p.s/race.road.length))/race.settings.laps))
     race.skyProgress=Math.min(1,race.skyProgress+1/360,Math.max(race.skyProgress,target))

@@ -1,10 +1,11 @@
 import {availableEvents} from '../../public/brickstorm/chaos-options.js'
+import {enabledPowers} from '../../public/brickstorm/pieces.js'
 
 // All seats share the same simulation clock, including in fast-forward.
 export class Chaos{
   static create(options){
     if(!options.chaos)return null
-    const pool=availableEvents(options.rules).filter(({key})=>options[key]!==false)
+    const pool=availableEvents(enabledPowers(options).length?options.rules:'battle').filter(({key})=>options[key]!==false)
     return pool.length?new Chaos(options.rules,pool):null
   }
   constructor(rules,pool=availableEvents(rules)){

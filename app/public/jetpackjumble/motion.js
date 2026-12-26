@@ -84,7 +84,7 @@ export class Motion {
       if(p.drafts>old.drafts)event('draft')
       if(p.hit>old.hit)event('impact')
       else if(p.broken>old.broken)event('wreck')
-      else if(p.boom>old.boom)event('arc')
+      else if(p.boom>old.boom&&p.shieldPop?.at!==p.boom)event('arc')
       if(p.boom>old.boom)m.loss=p.broken>old.broken?'SCHROTT!':old.ride?'AUSSTIEG':'SCHILD WEG!'
       if(p.shield&&!old.shield||p.magnet>old.magnet)event('pickup')
     }

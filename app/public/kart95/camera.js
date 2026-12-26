@@ -1,3 +1,5 @@
+import {boostColor} from './boost-effects.js'
+
 // The upper Mode 7 window uses 84 HDMA rows from 24 through 107.
 // Recreate the two signed coefficient banks from the zero-angle scales.
 // build/kart95-snes.py --camera dumps the independent WRAM reference.
@@ -8,6 +10,30 @@ for(let i=0;i<256;i++){
   const factor=Math.min(32767,Math.trunc(Math.cos((i&127)*Math.PI/128)*32768))
   const table=i<128?horizontal:vertical
   for(let j=0;j<96;j++)coefficients[96*i+j]=factor*table[j]>>15
+}
+
+// Local speed effect, independent of the buffered Mode 7 pose and manual
+// zoom. Integrate a critically damped spring in 60 Hz units so the zoom
+// velocity stays continuous when a boost starts, ends or overlaps another.
+export function speedCamera(){
+  let offset=0,velocity=0
+  function reset(){offset=velocity=0}
+  function sample(p,profile,enabled,dt){
+    if(!enabled||profile==='classic'){reset();return 0}
+    const deluxe=profile==='deluxe'
+    const speed=Math.max(0,Math.min(1,(p.v-14)/20))
+    // At boost speed the ordinary zoom contributes ~.07. Reach the
+    // preview's .28 pullback in about 17 ticks and settle over 35 ticks.
+    const boost=boostColor(p)||p.rocket
+    const target=speed*(deluxe?.095:.085)+(boost?.21:0)
+    const rate=target>offset?(boost?.28:.24):.15
+    const decay=Math.exp(-rate*dt),gap=offset-target
+    const slope=velocity+rate*gap
+    offset=target+(gap+slope*dt)*decay
+    velocity=(velocity-rate*slope*dt)*decay
+    return offset
+  }
+  return {sample,reset}
 }
 
 const unit=Math.PI/32768

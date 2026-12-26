@@ -1,4 +1,3 @@
-import {announcer} from './announcer.js'
 import {arenas} from './pieces.js'
 // Original eight-bar themes. A pulse lead trades phrases with a triangle bass,
 // a quieter offbeat voice and short noise bursts from a single reusable buffer.
@@ -56,9 +55,9 @@ const cues={
   Zeitmaschine:['triangle',89,84,81,77,72,69],Meteoritenschauer:['sawtooth',74,50,67,43,60,36],
   Störreihen:['square',53,48]
 }
-export function powerSound(item){
+export function powerSound(item,delay=0){
   const [type,...notes]=cues[item]||cues.Störreihen
-  notes.forEach((note,i)=>tone(note,i*.052,.16,type==='sawtooth'?.042:.065,type))
+  notes.forEach((note,i)=>tone(note,delay+i*.052,.2,type==='sawtooth'?.06:.09,type))
 }
 export function coreSound(rewarded){
   // Two glassy notes for the release, then a higher bell as the light lands.
@@ -71,13 +70,14 @@ export function coreSound(rewarded){
   tone(100,.5,.33,.018,'sine')
 }
 const $=id=>document.getElementById(id)
-const settings={musicVolume:58,fxVolume:75,track:-2,mute:false,speaker:'',voiceVolume:70}
+const settings={musicVolume:58,fxVolume:75,track:-2,mute:false}
 const storage='brickstorm.audio.v1'
-try{Object.assign(settings,JSON.parse(localStorage.getItem(storage)))}catch{}
+try{
+  const saved=JSON.parse(localStorage.getItem(storage))
+  for(const key of Object.keys(settings))if(typeof saved?.[key]===typeof settings[key])settings[key]=saved[key]
+}catch{}
 let ctx,music,fx,noise,playing=false,beat=0,next=0,current=-1,duel=false,danger=0,rotation=0
 let arena=0,sudden=false,combo=0,tense=0,quiet=false,fever=false
-const voice=announcer(settings,save)
-export const say=voice.speak
 function mix(){
   if(!ctx)return
   for(const [gain,key] of [[music,'musicVolume'],[fx,'fxVolume']]){
@@ -110,16 +110,35 @@ export function tone(n,delay=0,length=.09,volume=.047,type='triangle',bus=fx){
   osc.connect(gain);gain.connect(bus)
   osc.start(t);osc.stop(t+length)
 }
-export function fanfare(won){
+export function countdown(count){
+  if(ctx?.state==='suspended'){
+    const start=performance.now()
+    ctx.resume().then(()=>{
+      if(ctx.state==='running'&&playing&&performance.now()-start<300)countdown(count)
+    }).catch(()=>{})
+    return
+  }
+  if(count){
+    tone(76,0,.18,.1,'square')
+    tone(52,0,.24,.14)
+  }else{
+    for(const [i,n] of [64,71,76,80,83].entries()){
+      tone(n,i*.072,.26,.084)
+      tone(n+12,i*.072,.22,.038,'square')
+    }
+  }
+}
+export function fanfare(won,elapsed=0){
   const notes=won?[67,72,76,79,84,0,79,84,88,91]:[74,73,69,65,0,64,62,57,50]
   notes.forEach((n,i)=>{
-    tone(n,i*.115,.33,.06,'square',music)
-    tone(n&&n-12,i*.115,.48,.12,'triangle',music)
+    const delay=i*.115-elapsed/1000
+    if(delay<-.06)return
+    tone(n,Math.max(0,delay),.33,.06,'square',music)
+    tone(n&&n-12,Math.max(0,delay),.48,.12,'triangle',music)
   })
 }
 export function play(on,scene=0){
   if(on){unlock();rotation=Math.floor(Math.random()*4)}
-  voice.stop()
   arena=scene
   duel=sudden=quiet=false
   combo=tense=danger=0
@@ -128,7 +147,6 @@ export function play(on,scene=0){
 }
 export function intensity(height,two,streak,overtime,decisive,hot){
   fever=hot
-  if(two&&!duel&&!overtime)say('duel')
   duel=two
   sudden=overtime
   combo=streak
@@ -177,7 +195,6 @@ setInterval(()=>{
 },45)
 function save(){
   mix()
-  voice.refresh()
   try{localStorage.setItem(storage,JSON.stringify(settings))}catch{}
   $('mute').textContent=settings.mute?'Ton einschalten':'Stummschalten'
   for(const b of document.querySelectorAll('.sound'))b.textContent=settings.mute?'♫ Aus':'♫ Audio'
@@ -198,7 +215,6 @@ $('track').onchange=()=>{settings.track=+$('track').value;save();$('nowPlaying')
 $('mute').onclick=()=>{settings.mute=!settings.mute;save();tone(76)}
 document.addEventListener('click',e=>{
   if(!e.target.closest('.sound'))return
-  voice.refresh()
   if(!playing)arena=Math.max(0,arenas.indexOf($('sky').dataset.arena))
   $('nowPlaying').textContent=playing?tracks[track()].name:'Finale und Sudden Death haben eigene Musik.'
   $('audio').showModal()

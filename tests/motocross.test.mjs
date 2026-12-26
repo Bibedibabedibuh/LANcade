@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
-import {createGame, result} from '../app/games/motocross/index.mjs'
-import {LENGTH} from '../app/public/motocross/physics.js'
+import {createGame, result, medals} from '../app/games/motocross/index.mjs'
+import {LENGTH, designs} from '../app/public/motocross/physics.js'
 
 const user = i => ({id: 'p' + i, name: 'Spieler ' + i, avatar: i})
 const drive = {type: 'input', gas: true, brake: false, forward: false, back: false}
@@ -47,6 +47,57 @@ function setup(t, options = {}) {
   }
   return {host: join(0), join, room, advance, starts, results}
 }
+
+test('Nur die Leitung wählt das gemeinsame Design vor dem Start, auch für Zuschauer und Revanche', t => {
+  const {host, join, advance} = setup(t, {session:false})
+  const guest = join(1)
+  guest.input({type:'design',design:'city'})
+  for(const design of ['toString','unknown',['city'],null])host.input({type:'design',design})
+  assert.equal(guest.state.design,'alpine')
+  for(const design of ['canyon','forest','city','desert']){
+    host.input({type:'design',design})
+    assert.equal(guest.state.design,design)
+  }
+  host.input({type:'start'})
+  host.input({type:'design',design:'forest'})
+  assert.equal(join(2).state.design,'desert')
+  advance(123000)
+  host.input({type:'rematch'})
+  assert.equal(host.state.phase,'lobby')
+  assert.equal(host.state.design,'desert')
+  host.input({type:'design',design:'city',round:0})
+  assert.equal(host.state.design,'desert')
+})
+
+test('Zufällig wechselt pro Rennen für alle, auch nach fester Auswahl und bei späterem Beitritt', t => {
+  const {host, join, advance} = setup(t, {session:false})
+  const guest=join(1)
+  guest.input({type:'design',design:'random'})
+  assert.equal(host.state.design,'alpine')
+  host.input({type:'start'})
+  advance(123000)
+  host.input({type:'rematch'})
+  host.input({type:'design',design:'random'})
+  let previous='alpine'
+  // The same random value on every start must still give different consecutive races.
+  t.mock.method(Math,'random',()=>0)
+  for(let i=0;i<3;i++){
+    assert.equal(guest.state.design,'random')
+    host.input({type:'start'})
+    const chosen=host.state.design
+    assert.ok(Object.hasOwn(designs,chosen))
+    assert.notEqual(chosen,previous)
+    assert.equal(guest.state.design,chosen)
+    advance(4500)
+    assert.equal(host.state.design,chosen)
+    assert.equal(join(i+2).state.design,chosen)
+    advance(123000)
+    assert.equal(guest.state.design,chosen)
+    host.input({type:'rematch'})
+    previous=chosen
+  }
+  assert.equal(host.state.design,'random')
+})
 
 test('Nur der Host konfiguriert die Bots, freie Plätze gehen zuerst an Menschen', t => {
   const {room, host, join} = setup(t)
@@ -120,9 +171,9 @@ test('Startfreigabe gilt nur für den aktuellen Host, Zuschauer und falsche Eing
   assert.equal(b.x, 0)
 })
 
-test('Nur saubere Zielzeiten zählen, Trickbonus, geteilte Plätze und Bot-Plätze bleiben erhalten', () => {
+test('Classic Race wertet Zielzeit, geteilte Plätze und Bot-Plätze ohne Zeitabzug', () => {
   const players = [
-    {id: 'a', finish: 62, tricks: 200}, {id: 'b', finish: 60, tricks: 0},
+    {id: 'a', finish: 62, tricks: 200}, {id: 'b', finish: 62, tricks: 0},
     {id: 'bot', bot: 0, finish: 61, tricks: 200}, {id: 'c', finish: 63, tricks: 0},
     {id: 'd', dnf: true, finish: null, x: 780, tricks: 600},
     {id: 'e', dnf: true, finish: null, x: 900, tricks: 0}
@@ -131,8 +182,112 @@ test('Nur saubere Zielzeiten zählen, Trickbonus, geteilte Plätze und Bot-Plät
     participants: ['a', 'b', 'c', 'd', 'e'], places: [[], ['a', 'b'], [], ['c']], dnfIds: ['d', 'e']
   })
   assert.deepEqual(players.map(p => p.rank), [2, 2, 1, 4, 6, 5])
-  assert.equal(players[0].time, 60)
-  assert.equal(players[4].time, null)
+  assert.equal(players[0].finish, 62)
+  assert.equal(players[4].finish, null)
+})
+
+test('Freestyle läuft 90 Sekunden, zählt weitere Runden und vergibt Titel nur einmal',t=>{
+  const {host,join,advance,results}=setup(t)
+  const guest=join(1)
+  guest.input({type:'mode',mode:'sudden'})
+  host.input({type:'mode',mode:'invalid'})
+  assert.equal(host.state.mode,'classic')
+  host.input({type:'mode',mode:'freestyle'})
+  host.bot('add',2)
+  host.input({type:'start'})
+  host.input({type:'mode',mode:'classic'})
+  assert.equal(guest.state.mode,'freestyle')
+  advance(3000)
+  for(let i=0;i<180;i++){
+    host.input({...drive,back:i<4})
+    guest.input(drive)
+    advance(500)
+  }
+  assert.equal(host.state.phase,'finished')
+  assert.equal(host.state.elapsed,90)
+  assert.ok(host.state.players.every(p=>p.lap===1&&!p.dnf))
+  const awards=host.state.report.awards
+  assert.ok(awards.length>0&&awards.every(a=>a.points===50))
+  for(const p of host.state.players)assert.equal(p.bonus,awards.filter(a=>a.id===p.id).length*50)
+  assert.deepEqual(results[0].places,result(host.state.players,'freestyle').places)
+  advance(150000)
+  assert.equal(results.length,1)
+})
+
+test('Elimination braucht Gegner, wahrt Gleichstand und lässt den letzten Fahrer gewinnen',t=>{
+  const {host,join,advance,results}=setup(t)
+  host.input({type:'mode',mode:'elimination'})
+  host.input({type:'start'})
+  assert.equal(host.state.phase,'lobby')
+  const guest=join(1)
+  join(2)
+  host.input({type:'start'})
+  advance(3000)
+  for(let i=0;i<150&&host.state.phase!=='finished';i++){
+    host.input(drive)
+    if(i<65)guest.input(drive)
+    advance(500)
+  }
+  assert.equal(host.state.phase,'finished')
+  const [a,b,c]=host.state.players
+  assert.ok(a.survived&&b.out>c.out&&c.out>0)
+  assert.deepEqual(results[0].places,[['p0'],['p1'],['p2']])
+  assert.deepEqual(results[0].dnfIds,[])
+})
+
+test('Sudden Death scheidet beim ersten Sturz aus und wertet die Überlebenden',t=>{
+  const {host,join,advance,results}=setup(t)
+  const guest=join(1)
+  host.input({type:'mode',mode:'sudden'})
+  host.input({type:'start'})
+  advance(3000)
+  for(let i=0;i<12&&host.state.phase!=='finished';i++){
+    host.input(drive)
+    guest.input({...drive,back:true})
+    advance(500)
+  }
+  assert.ok(host.state.players[0].survived)
+  assert.equal(host.state.players[1].crashes,1)
+  assert.deepEqual(results[0].places,[['p0'],['p1']])
+})
+
+test('Zeitgleich im Ziel löst Foto-Finish aus und lässt den geteilten Sieg bestehen',t=>{
+  const {host,join,advance,results}=setup(t)
+  const guest=join(1)
+  host.input({type:'start'})
+  advance(3000)
+  for(let i=0;i<150&&host.state.phase!=='finished';i++){
+    host.input(drive)
+    guest.input(drive)
+    advance(500)
+  }
+  assert.equal(host.state.photo,true)
+  assert.ok(host.state.report.elapsed<0)
+  assert.deepEqual(results[0].places,[['p0','p1']])
+})
+
+test('Elimination entscheidet bei identischen Positionen nicht nach Sitzreihenfolge',t=>{
+  const {host,join,advance,results}=setup(t)
+  const guest=join(1)
+  host.input({type:'mode',mode:'elimination'})
+  host.input({type:'start'})
+  advance(3000)
+  for(let i=0;i<150&&host.state.phase!=='finished';i++){
+    host.input(drive)
+    guest.input(drive)
+    advance(500)
+  }
+  assert.ok(host.state.players.every(p=>p.out==null&&p.finish!=null))
+  assert.deepEqual(results[0].places,[['p0','p1']])
+})
+
+test('Titel verlangen eindeutige Bestwerte, keine Boni für DNF',()=>{
+  const a={id:'a',airtime:8,longest:15,flips:2,perfect:3,best:300,crashes:1,comeback:3}
+  const b={id:'b',airtime:7,longest:12,flips:0,perfect:0,best:0,crashes:0,comeback:0}
+  const awards=medals([a,b,{...a,id:'c',dnf:true}])
+  assert.equal(awards.length,8)
+  assert.equal(awards.filter(t=>t.id==='b').length,1)
+  assert.deepEqual(medals([a,{...a,id:'d'}]),[])
 })
 
 test('Erster Zieleinlauf verkürzt die Restzeit, Abrechnung erfolgt genau einmal ohne Bot-IDs', t => {

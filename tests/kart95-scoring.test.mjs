@@ -8,7 +8,7 @@ import {allItems,driverClass,lanCupOrder,tracks} from '../app/public/kart95/trac
 installPacks('app/kart95-packs',new Map())
 const seats=n=>Array.from({length:n},(_,id)=>({id,driver:id,profile:driverClass[id],online:true}))
 const arenas=tracks.flatMap((t,i)=>t.arena?[i]:[])
-assert.equal(arenas.length,12)
+assert.equal(arenas.length,18)
 for(const mode of ['race','cup'])test('Unique LAN places on a staggered grid and at a dead heat: '+mode,()=>{
   const roster=seats(12)
   if(mode==='cup')for(const p of roster)p.gridRank=12-p.id

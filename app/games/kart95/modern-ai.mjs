@@ -1,4 +1,4 @@
-import {GAS,BRAKE,FIRE,BACK,DRIFT,LEFT,RIGHT,classicItems} from '../../public/kart95/track-core.js'
+import {GAS,BRAKE,FIRE,BACK,DRIFT,LEFT,RIGHT,REVERSE,classicItems,courseFish} from '../../public/kart95/track-core.js'
 import {unit,scale} from '../../public/kart95/physics.js'
 import {drive} from '../../public/kart95/driving-extras.js'
 import {collectLine} from './coin-line.mjs'
@@ -108,6 +108,31 @@ function ramps(road){
   return list
 }
 function jumpTarget(p,road,ahead){
+  if(road.dx===35){
+    const flip=road.mirror?-1:1,y=p.y*flip
+    if(p.x>13&&p.x<51&&y> -151&&y< -106&&Math.sin(p.dir)*flip>.5)
+      return {x:33,y:(y+20)*flip,gas:true}
+  }
+  if(road.dx===49){
+    // Leave room for the stationary ghosts on the inside of the bend.
+    const flip=road.mirror?-1:1
+    if(p.x> -14&&p.x<65&&p.y*flip< -137&&Math.cos(p.dir)>.4)
+      return {x:p.x+16,y:(p.x<28?-165:-160)*flip}
+  }
+  if(road.dx===24){
+    const flip=road.mirror?-1:1,y=p.y*flip
+    if(Math.abs(p.x+82)<20&&y> -94&&y< -12&&Math.sin(p.dir)*flip>.5)
+      return {x:-82,y:(y+20)*flip,gas:true}
+  }
+  if(road.dx===34){
+    // Stormy Jungle 1 has a diagonal turbo ramp over a separate road.
+    // Line up before the pad and hold the accelerator through takeoff.
+    const flip=road.mirror?-1:1,y=p.y*flip
+    if(p.x>-115&&p.x< -40&&y> -106&&y< -20&&Math.abs(p.x-y+6)<30&&Math.cos(p.dir)>0&&Math.sin(p.dir)*flip>0){
+      const x=(p.x+y-6)/2+14
+      return {x,y:(x+6)*flip,gas:true}
+    }
+  }
   // GBA castles have staggered landing islands and optional side ramps.
   // Follow the imported driving line through the jump instead of locking
   // steering to the ramp normal, which points into lava on these courses.
@@ -126,7 +151,8 @@ function jumpTarget(p,road,ahead){
 function chooseLine(p,r,level){
   const {road}=r,flip=road.mirror?-1:1
   const reach=14+p.bot*3+p.v*.5
-  const hazards=road.propsAt?.(r.tick).filter(o=>o.solid)??road.pipes?.[p.pipeSector]??(road.art.objectType===1?[]:road.obstacles??[])
+  const hazards=road.propsAt?.(r.tick).filter(o=>o.solid)??courseFish(r,p)?.filter(o=>o.lift>=0&&o.lift<6.4&&!road.actorEvents?.[o.poleIndex])??
+    (road.art.objectType===1?[]:road.actorEvents?road.obstacles.filter((_,i)=>!road.actorEvents[i]):road.obstacles??[])
   const rivals=r.players.filter(q=>q.n!==p.n&&liveDriver(q)&&!q.rescue)
   const nearby=r.pickups.filter(o=>!o.wait&&(o.box?!p.item&&!p.roll||r.settings.doubleItems&&!p.reserve:p.coins<10)&&distance(o,p)<reach*reach)
   const chase=outsideLine(p,r,level,rivals,hazards)
@@ -182,6 +208,8 @@ function defend(p,r,level){
 }
 
 function useItem(p,r,level){
+  if(p.tail&&!p.tailCooldown&&!p.spin&&!p.rescue&&!(p.held&FIRE)&&r.players.some(q=>
+    q!==p&&(!p.team||q.team!==p.team)&&liveDriver(q)&&distance(p,q)<30))return FIRE
   if(!p.item){
     p.itemAge=0
     delete p.redAlert;delete p.blueAlert
@@ -208,6 +236,11 @@ function useItem(p,r,level){
   if(save&&([2,4].includes(p.item)&&!behind||[3,5].includes(p.item)&&!ahead))return 0
   let action=FIRE
   switch(p.item){
+    case 27:action=ahead||expired?FIRE:0;break
+    case 28:action=!p.air&&p.bend<.24?FIRE:0;break
+    case 29:action=close||expired?FIRE:0;break
+    case 30:action=behind||expired?BACK:ahead?FIRE:0;break
+    case 31:action=ahead||expired?FIRE:behind?BACK:0;break
     case 24:action=behind||expired?BACK:0;break
     case 25:action=r.road.arena||p.rank>1||expired?FIRE:0;break
     case 26:action=close||ahead||expired?FIRE:0;break
@@ -223,13 +256,37 @@ function useItem(p,r,level){
 
 export function planBot(p,r){
   const level=skill[p.bot]
+  if(r.road.dx===35){
+    // Wario Rally 2 needs the full pad after a collision. Back off
+    // the short dirt ramp until the kart reaches the boost again.
+    const flip=r.road.mirror?-1:1,y=p.y*flip
+    if(p.x>15&&p.x<48&&y> -116&&y< -104&&Math.sin(p.dir)*flip>.65&&
+      (p.impact||p.reverseSpeed||p.progressAt!=null&&r.tick-p.progressAt>60)&&!p.boost)return REVERSE
+  }
+  if(r.road.dx===24){
+    // A hit on the turbo strip can drop the kart onto the lower road.
+    // Follow that road west to get another run at the jump.
+    const flip=r.road.mirror?-1:1,y=p.y*flip
+    if(!p.air&&!p.rampZ&&p.x> -112&&p.x< -52&&y> -17&&y<2&&Math.sin(p.dir)*flip>.52&&p.impact)
+      p.retryBridge=true
+    if(p.retryBridge){
+      p.progressAt=null
+      if(p.x< -113||y< -18||y>2||p.rescue)delete p.retryBridge
+      else{
+        const error=steeringError(p,{x:p.x-12,y:-9*flip})
+        const steer=Math.abs(error)<.035?0:error>0?RIGHT:LEFT
+        return steer|(p.v>(Math.abs(error)>.48?4:13)?BRAKE:GAS)
+      }
+    }
+  }
   if(!r.road.arena&&!p.rescue&&!p.spin&&!p.water&&!p.rocket&&!p.crush){
     // Repeated contacts can leave a kart circling a tight hairpin.
     // Brake to walking pace so the normal steering can turn it around.
     if(p.progressAt==null||p.s>p.progressS+8){
       p.progressAt=r.tick;p.progressS=p.s
     }else if(r.tick-p.progressAt>120){
-      const error=steeringError(p,r.road.at(p.progressS+38))
+      const bypass=r.road.dx===49&&jumpTarget(p,r.road,16)
+      const error=steeringError(p,bypass||r.road.at(p.progressS+38))
       const steer=Math.abs(error)<.04?0:error>0?RIGHT:LEFT
       const speed=Math.abs(error)>.48?4.5:10
       return steer|(p.v>speed?BRAKE:GAS)|useItem(p,r,level)
@@ -254,5 +311,5 @@ function steerKart(p,r,level){
   const opening=(p.turbo||p.draftBoost)&&Math.abs(error)<.22&&p.bend<.47&&!p.skid
   const steer=Math.abs(error)<.025?0:error>0?RIGHT:LEFT
   const drift=!jump&&p.driftTurbo&&p.bot>0&&!p.chasingLine&&p.bend>.6&&p.v>13&&steer&&Math.abs(error)>.48&&(!p.air||p.drift)
-  return steer|(opening||p.v<speed?GAS:p.v>speed+1?BRAKE:0)|(drift?DRIFT:0)
+  return steer|(jump?.gas||opening||p.v<speed?GAS:p.v>speed+1?BRAKE:0)|(drift?DRIFT:0)
 }

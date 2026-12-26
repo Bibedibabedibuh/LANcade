@@ -60,7 +60,7 @@ function shopChoice(id){
   const options=S.players.filter(p=>index>=3||p.id!==S.me).sort((a,b)=>Number(b.id===S.me)-Number(a.id===S.me));
   sendPending=false;
   modal('purchase',item[1]+' <span class="price"><i class="token"></i>'+price+'</span>',
-    '<div class="shopChoice">'+artTag(id)+'<p>'+item[3]+'</p></div><small>Empfänger antippen zum Kaufen</small><p id="shopHint"></p><div class="recipientList" data-choice="'+id+'">'+
+    '<div class="shopChoice">'+artTag(id)+'<p>'+item[3]+'</p></div><small>Empfänger anklicken zum Kaufen</small><p id="shopHint"></p><div class="recipientList" data-choice="'+id+'">'+
     '<div class="shopLimit">'+(index<3?'2 Debuffs · 12 s Pause':'2 Buffs · 6 s Pause')+' pro Person</div>'+
     options.map(p=>'<button class="shopPerson '+(p.id===S.me?'mine':'')+'" data-send="'+p.id+'"><i style="background:'+seatColor(p.id)+'"></i><span>'+esc(p.id===S.me?'Für mich':p.name)+'<small></small><small class="slotsTaken"></small></span><b></b></button>').join('')+
     '</div><div class="buyControls"><span id="laneKeys"></span> Bahn <b id="selectedSlot">'+(lane+1)+'</b> · <span id="buyDropKey"></span> Einwerfen</div><button id="backToShop" class="full">'+(innerWidth<975?'Zum Shop':'Abbrechen')+'</button>');

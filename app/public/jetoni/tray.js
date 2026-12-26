@@ -16,18 +16,18 @@ function steer(x,send){
     moveSent=performance.now();request('tray',{tray:Math.round(previewTray*100)})
   }
 }
-function steerTouch(e,send){
+function steerTray(e,send){
   const r=board.getBoundingClientRect();
   steer(7+((e.clientX-r.left)*900/r.width-450)/51.2994,send)
 }
 catchBar.onpointerdown=e=>{
   if(e.button!==0||heldPointer!==null)return;
-  heldPointer=e.pointerId;catchBar.setPointerCapture(heldPointer);steerTouch(e,true)
+  heldPointer=e.pointerId;catchBar.setPointerCapture(heldPointer);steerTray(e,true)
 };
-catchBar.onpointermove=e=>{if(heldPointer===e.pointerId)steerTouch(e,false)};
+catchBar.onpointermove=e=>{if(heldPointer===e.pointerId)steerTray(e,false)};
 catchBar.onpointerup=e=>{
   if(heldPointer!==e.pointerId)return;
-  steerTouch(e,true);heldPointer=null
+  steerTray(e,true);heldPointer=null
 };
 catchBar.onlostpointercapture=catchBar.onpointercancel=()=>{heldPointer=null};
 $('rows').addEventListener('click',e=>{

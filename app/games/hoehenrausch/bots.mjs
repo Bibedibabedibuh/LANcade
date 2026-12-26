@@ -1,4 +1,4 @@
-import {aim,delta,command,charged,stable,at,high,absent,taken} from '../../public/hoehenrausch/rules.js'
+import {aim,delta,command,canDouble,stable,at,high,absent,taken,goal,W} from '../../public/hoehenrausch/rules.js'
 
 // Bots only send the same three controls as a human. Re-evaluate the highest
 // reachable permanent ledge when the trajectory changes (e.g. a head bounce).
@@ -11,7 +11,7 @@ export function steer(g,p,b){
   if(p.stock&&t-p.pickAt>12&&p.vy<2)command(p,g.pads,t,g.settings,'action')
   if(t<(b.think||0))return
   b.think=t+[9,5,3][level]
-  if(charged(p,t)&&!p.armed&&b.rnd()<[.025,.12,.65][level])command(p,g.pads,t,g.settings,'jump')
+  if(canDouble(p,t)&&p.vy<=2&&p.vy>=-4&&b.rnd()<[.24,.58,1][level])command(p,g.pads,t,g.settings,'jump')
   if(b.launch!==p.launch){
     b.launch=p.launch
     b.pause=b.rnd()<[.18,.075,.015][level]
@@ -19,7 +19,7 @@ export function steer(g,p,b){
   const ceiling=p.y+Math.max(p.vy,0)**2/40
   const target=g.pads.findLast(a=>stable(a)&&a.y<=ceiling+.001&&(!b.pause||a.y<=p.base))
   if(!target)return
-  let x=target.x
+  let x=ceiling>=goal(g.settings)?W/2:target.x
   if(level&&target.safeRoute&&!b.pause&&target.y>p.base){
     const side=g.pads[target.id+1]
     // Choose once per fork, then aim at the predicted position of the moving ledge.

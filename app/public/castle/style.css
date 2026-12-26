@@ -22,9 +22,17 @@ h1 span{color:#f66133;-webkit-text-stroke:1px #ffab5d;text-shadow:0 2px #9b2516,
 :where(#match) .frame:before,:where(#match) .frame:after{content:"";position:absolute;background:linear-gradient(135deg,#fff0ac,#c1883b 52%,#6e3715 53%);width:10px;height:10px;transform:rotate(45deg);border:1px solid #35210f;top:-5px;left:-5px;pointer-events:none}
 :where(#match) .frame:after{left:auto;right:-5px}
 h1 sup{font:700 .29em Georgia;vertical-align:top;display:inline-block;margin:.48em 0 0 .4em;letter-spacing:0;text-shadow:0 2px 3px #210c0a}
-#roster{display:grid;grid-template-columns:repeat(3,1fr);gap:.44em;margin:.7em auto;max-width:min(100%,46vh)}
-#roster button{position:relative;overflow:hidden;padding:0;aspect-ratio:1.1;background:var(--lc-surface);border:2px solid var(--lc-edge);box-shadow:none}
+body.lc-pre[data-ui=castle] #setup.lc-setup #hall .room-choice #roster{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.44em;margin:.7em auto;width:min(100%,57vh)
+}
+#roster button{position:relative;container-type:inline-size;min-width:0;width:100%;overflow:hidden;padding:0;aspect-ratio:1.1;background:var(--lc-surface);border:2px solid var(--lc-edge);box-shadow:none}
+body.lc-pre[data-ui=castle] #setup #hall #roster button b{font-size:min(clamp(12px,1.12vw,18px),14cqw)}
 #roster button:hover{border-color:var(--lc-muted)}
+#roster button[data-cmd=randomHero]{background:radial-gradient(ellipse at 50% 35%,#554577,#221c41 55%,#090f22 90%)}
+#roster button[data-cmd=randomHero]::before{
+ content:"";position:absolute;inset:7% 0 auto;height:58%;
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 13' shape-rendering='crispEdges'%3E%3Cpath fill='%23250911' d='M2 0h7v1h1v1h1v4h-1v1H9v1H7v5H3V7h1V6h1V5H0V2h1V1h1z'/%3E%3Cpath fill='%23bc5720' d='M2 1h7v1h1v4H8v1H6v2H4V6h2V5h1V3H4v1H1V2h1zM4 10h2v2H4z'/%3E%3Cpath fill='%23ffcb4e' d='M2 1h6v1h1v3H8v1H6v1H5v1H4V6h2V5h1V2H3v2H1V2h1zM4 10h2v1H4z'/%3E%3Cpath fill='%23fff7c0' d='M2 1h5v1H2zM1 2h1v1H1zM7 4h1v1H7zM4 6h1v1H4zM4 10h1v1H4z'/%3E%3C/svg%3E")
+}
 .face,.tower{display:block;aspect-ratio:1;image-rendering:pixelated}
 .face{display:grid;place-items:center;overflow:hidden;background:#070a12;aspect-ratio:46/38}
 .nativeFace{display:block;width:100%;aspect-ratio:46/38;background:var(--portraits,url(art/portrait.png)) 0 0/1400% 1400%;image-rendering:pixelated}
@@ -39,10 +47,7 @@ h1 sup{font:700 .29em Georgia;vertical-align:top;display:inline-block;margin:.48
 #setup #roster .on b{color:var(--lc-mint)}
 #setup #roster button.on:after{content:"";position:absolute;right:6px;top:6px;width:18px;height:18px;border-radius:50%;background:var(--lc-mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10l3 3 7-7' fill='none' stroke='%23092431' stroke-width='2.4'/%3E%3C/svg%3E") center/contain}
 #identity{border-top:1px solid var(--lc-edge);padding-top:.6em}
-#symbolEditor{width:min(1460px,96vw);max-width:96vw;max-height:95vh;--book-height:94dvh;padding:0;overflow:hidden;border:1px solid #425d80;border-radius:14px;color:#f4f7ff;background:#101a2e}
-#symbolEditor::backdrop{background:#050916cc}
-#setup #editSymbols{font-size:.92em;padding:.35em .65em;margin-left:auto}
-#setup #nickProfile{max-width:41%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.94em;padding:.35em .7em;color:var(--lc-mint)}
+#setup #nickProfile{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.94em;padding:.35em .7em;color:var(--lc-mint)}
 #guide{margin-top:1.2em;border-top:1px solid var(--lc-edge);padding-top:.9em}
 @media(min-height:590px) and (min-width:1101px){#hall #guide{display:block}}
 @media(max-height:700px) and (min-width:1101px){
@@ -100,6 +105,8 @@ label select{display:block;width:100%;margin-top:.18em;font-size:1.1em}
 #decision #showReport{color:#061c22;background:var(--lc-mint)}
 #decision button:hover,#decision button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #mapPreview .spread{gap:1em;margin-bottom:.6em}
+#mapGuide{max-width:min(420px,78vw);font-size:14px;line-height:1.4;margin:12px auto 0;color:#d4e4f7}
+#mapPreview:has(#mapGuide:not([hidden])) #largeMap{max-height:62vh}
 #largeMap{display:block;max-height:72vh;max-width:83vw;height:auto;width:auto;margin:auto}
 .slot{padding:.35em 0;border-bottom:1px solid #ffffff15}
 .slot b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:12em}
@@ -184,7 +191,6 @@ canvas{display:block}
 #panel .choices button:has(.ability){display:block;font-size:.92em;line-height:1.27;padding:.45em;overflow-wrap:anywhere}
 #panel .choices button .ability{float:left;width:2em;margin:.1em .5em .35em 0}
 #panel .choices button small{clear:both;margin-top:.32em}
-#panel .talents button small{color:#d7dab0;font-family:var(--lc-body);font-weight:500;line-height:1.3}
 #panel .choices button.on{opacity:1;border-color:#85dbad;background:#16332c}
 #panel .choices button:disabled{opacity:.83}
 #panel .grid button:has(.ability){font-size:.9em;padding:.5em;gap:.22em}
@@ -275,8 +281,6 @@ body.lc-pre :is(#tool,#toast){background:var(--lc-panel);color:var(--lc-ink);bor
 #actions button span{overflow:hidden;text-overflow:ellipsis;font-size:.92em;line-height:1.12;white-space:normal}
 #actions button[data-cmd^="cast"] em{display:block;text-align:left}
 #panel button[data-cmd=home] .face{width:2.1em;margin-right:.45em}
-#panel .skillInfo{display:flow-root;margin:.38em 0;line-height:1.28}
-#panel .skillInfo .ability{float:left;width:2.6em;margin-right:.7em}
 #panel button[data-cmd^="talent"]{flex:1;min-width:0;padding:.4em;overflow-wrap:anywhere}
 @media(max-width:1250px){#actions .ability{width:1.8em}}
 #panel .catalog{display:grid;grid-template-columns:repeat(4,1fr);gap:.38em}
@@ -319,7 +323,8 @@ body.lc-pre :is(#tool,#toast){background:var(--lc-panel);color:var(--lc-ink);bor
 #bossCards article{padding:.52em .6em;border:1px solid #ba854c;background:linear-gradient(120deg,#391918f5,#140f13f5 65%);box-shadow:inset 0 0 0 2px #241c14}
 #bossCards header{display:flex;align-items:center;gap:.55em}
 #bossCards section{flex:1}
-#bossCards .ability{flex:none;width:3.55em;aspect-ratio:46/38;image-rendering:pixelated;background-image:url(art/portrait.png);border:1px solid #dbad64;margin:0}
+#bossCards .ability{flex:none;width:3.55em;aspect-ratio:46/38;image-rendering:pixelated;border:1px solid #dbad64;margin:0}
+#bossCards .airBoss{background-image:url(art/faces.png);background-size:800% 400%;aspect-ratio:1;width:3em}
 #bossCards strong{display:block;color:#ffdd91;font-size:1.08em}
 #bossCards b{color:#ffa382}
 #bossCards meter{display:block;width:100%;height:.65em}
@@ -332,7 +337,7 @@ body.lc-pre :is(#tool,#toast){background:var(--lc-panel);color:var(--lc-ink);bor
 #decisions button.critical{width:100%;color:#fff3ce;border-color:#ff845d;background:#6c2118}
 #decisions button:hover{border-color:white;filter:brightness(1.3)}
 #panel .rewardChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5em}
-#panel .rewardChoices.rescue{grid-template-columns:1fr 1fr}
+#panel .rewardChoices.path,#panel .rewardChoices.rescue{grid-template-columns:1fr 1fr}
 #panel .rewardChoices button{flex-direction:column;justify-content:flex-start;gap:.4em;text-align:center;padding:.85em .4em;overflow-wrap:anywhere}
 #panel .rewardChoices .ability{margin:0;width:3.3em}
 #panel .rewardChoices strong,.milestones b{color:#ffdc89}
@@ -346,7 +351,7 @@ body.lc-pre :is(#tool,#toast){background:var(--lc-panel);color:var(--lc-ink);bor
 #tool{white-space:pre-line;text-align:left;left:0;transform:none;max-width:310px;font-size:14px;z-index:6;line-height:1.55}
 #hint:empty,#notice:empty{display:none}
 
-@media(max-height:750px){#hall{width:min(94vw,158vh)}header{min-height:68px}#roster{max-width:44vh}.options{gap:.5em}.grid{gap:.42em}.frame{padding:1em}#hud>div{gap:.23em}#hud button{padding:.26em .15em}#guide{display:none}}
+@media(max-height:750px){#hall{width:min(94vw,158vh)}header{min-height:68px}.options{gap:.5em}.grid{gap:.42em}.frame{padding:1em}#hud>div{gap:.23em}#hud button{padding:.26em .15em}#guide{display:none}}
 @media(max-width:980px){#top{gap:.5em}#hud #mapBox{width:18%}#hud .face{display:none}#hud #bag{width:23%}#hud #status{width:23%}#hall{width:96vw;gap:.6em}}
 
 #roster button .face{height:100%}
@@ -365,6 +370,11 @@ body.lc-pre :is(#tool,#toast){background:var(--lc-panel);color:var(--lc-ink);bor
 #match #hud[data-selection=buildings] #actions .recall .face{width:2em}
 #match #hud[data-selection=buildings] #actions .row button{white-space:normal;line-height:1.12}
 body.lc-pre[data-ui=castle] .lc-wall>img{content:url(art/splash.webp)}
+@media(max-width:760px),(max-width:980px) and (orientation:portrait){
+ body.lc-ui.lc-pre[data-ui=castle] .lc-wall>img:only-of-type{object-position:90% 25%}
+ #setup #hall .frame>.spread>.lc-heading{font-size:clamp(16px,5vw,22px);white-space:nowrap}
+ #setup #hall #nickProfile{font-size:13px;padding-inline:6px}
+}
 /* The camera reserves the whole command column. Map input uses the actual canvas bounds. */
 #match.sidebar{--side:clamp(258px,35vh,338px);--dock:0px}
 #match.sidebar #view{left:var(--side)}
@@ -417,15 +427,10 @@ body.lc-pre[data-ui=castle] .lc-wall>img{content:url(art/splash.webp)}
 #panel .heroStats div{background:#100e16aa;border:1px solid #665139;padding:.32em .45em}
 #panel .heroStats b{font-variant-numeric:tabular-nums;color:#ffdd86}
 #panel .heroStats small{font-size:.77em}
-#panel .skillInfo .cost{color:#8ed6ff}
-#panel .skillInfo em{overflow-wrap:anywhere}
-#panel .row button[data-cmd^="attr "]{flex:1}
-#panel .row button[data-cmd^="attr "] small{color:#d7dab0}
 
-#match.sidebar #actions .row.casts{grid-template-columns:repeat(4,minmax(0,1fr))}
+#match.sidebar #actions .row.casts{grid-template-columns:repeat(3,minmax(0,1fr))}
 #actions .casts button{min-width:0;flex:1}
 #actions .casts span{overflow-wrap:anywhere}
-#panel .talents button{display:flex;flex-direction:column;align-items:flex-start;text-align:left}
 #identity .spells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 #panel .slotItem{display:grid;gap:3px;grid-template-rows:1fr auto}
 #panel .slotItem button{overflow-wrap:anywhere;min-width:0}
@@ -475,9 +480,6 @@ body.lc-pre[data-ui=castle] .lc-wall>img{content:url(art/splash.webp)}
 #match.sidebar #hud #bag .items button:disabled{opacity:.85}
 #match.sidebar #hud #bag .items button:disabled em{color:#918065;box-shadow:none;background:none}
 #match.sidebar #hud #bag .items button .ability{height:92%;width:auto;max-width:84%;box-shadow:none;border:0}
-#match #panel .talents button:disabled{opacity:.84}
-#match #panel .talents button .skillKind{color:#f3c477;display:block;margin:.2em 0}
-#match #panel .talents button .improved{color:#a7e5ac;display:block}
 #match #panel .fallen{color:#ffa082}
 @media(max-height:700px){
  #match.sidebar #hud[data-selection=hero] #actions .row button .ability{width:4.65vh}
@@ -486,9 +488,6 @@ body.lc-pre[data-ui=castle] .lc-wall>img{content:url(art/splash.webp)}
  #match.sidebar #hud #actions .casts button .ability{width:4vh}
 }
 
-#match #panel .talents button:has(.ability){display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start}
-#match #panel .talents .skillTitle{display:flex;align-items:center;min-height:2.3em;width:100%;gap:.42em}
-#match #panel .talents .ability{margin:0;aspect-ratio:46/38}
 #match #panel .row:has([data-cmd^="attr "]){align-items:stretch}
 #match.sidebar #hud #actions .casts button:enabled span{color:#9edfff}
 #match.sidebar #hud #actions .casts button span{font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.18}
@@ -506,3 +505,57 @@ body.lc-pre[data-ui=castle] .lc-wall>img{content:url(art/splash.webp)}
 #match #panel .studyStatus .bar{margin-top:.65em;padding:.2em 0}
 #match #panel .studyQueue .ability{width:1.55em;margin-right:.35em}
 #match #panel .studyQueue{display:flex;flex-wrap:wrap;gap:.32em .85em;margin-top:.5em;color:#ffdc94;font-size:.86em}
+
+#match #panel:has(.training){padding:.8em 1em;overflow-x:hidden}
+.training{font-family:var(--lc-body);font-size:.96em}
+.training .pointCount{display:flex;align-items:center;justify-content:space-between;margin:.65em 0 .36em;color:#ffe4a8}
+.training .pointCount span{font-size:.88em;color:#fdcf68;font-weight:700}
+#match #panel .attributes button{font-family:inherit;text-align:center;padding:.5em .2em;font-size:1em}
+#match #panel .attributes small{color:#efcf89;font-weight:500;margin:.15em 0 0}
+#match #panel .training button:disabled{opacity:1;color:#c6c0b4;border-color:#554937}
+#match #panel .talents button{
+ width:100%;display:grid;grid-template-columns:2.5em minmax(0,1fr) 3.35em 6.35em;
+ align-items:center;gap:.45em;font:inherit;line-height:1.13;
+ margin:.22em 0;padding:.4em .5em;background:#1a1715d9;border:1px solid #625037
+}
+#match #panel .talents button:enabled{background:linear-gradient(90deg,#312920,#24221e);border-color:#9c7945}
+#match #panel .talents button:enabled:hover{border-color:#fee294;background:#473821}
+#match #panel .talents .ability{margin:0;width:100%;aspect-ratio:46/38}
+#match #panel .talents .skillTitle{overflow-wrap:anywhere}
+#match #panel .talents small{margin-top:.18em;color:#e4dccb;font:500 .9em/1.2 var(--lc-body)}
+.training .improved,.training .condition,.training .skillKind{font:600 .86em/1.2 var(--lc-body);text-align:right;font-variant-numeric:tabular-nums}
+.training .skillKind{color:#f1ca7a;text-align:center}
+.training .improved{color:#a7e5ac;font-weight:700}
+.training .upcoming{margin-top:.65em;color:#e3c180}
+.training .milestones{margin-top:.45em;padding:.45em .55em}
+#match #panel .summons{margin-top:.55em}
+@media(max-height:730px),(max-width:950px){
+ #match #panel .training{font-size:clamp(12px,1.9vh,15px)}
+ #match #panel .talents button{padding:.25em .32em;gap:.3em}
+}
+
+#titanBar{position:absolute;top:10px;left:8px;width:calc(100% - clamp(270px,24vw,355px));pointer-events:none;display:grid;justify-items:center;gap:4px}
+#titanBar article{width:min(94%,510px);text-align:center;color:#ffedc8;font:600 clamp(13px,1.08vw,17px)/1.2 Grenze,Georgia,serif;background:linear-gradient(100deg,#1d1312ed,#190d0dfc,#1d1312ed);border:1px solid #bc844d;box-shadow:0 3px 12px #080305bd,inset 0 0 0 2px #332319;padding:5px 10px}
+#titanBar strong{color:var(--shine);font-size:1.13em;text-shadow:1px 2px #000}
+#titanBar .bar{margin:3px 0;height:1.2em;line-height:1.13em;border:1px solid #805830;text-shadow:1px 1px #000}
+#titanBar small{display:block;color:#ffebc5;font-size:.95em}
+#panel .artifactSlot{border:1px solid #d5a246;background:linear-gradient(105deg,#51321788,#150f0ccf);padding:.65em;margin-bottom:.75em;display:flow-root}
+#panel .artifactSlot strong,#panel .artifactSlot b,#panel .artifactSlot small{display:block}
+#panel .artifactSlot strong{color:#ffd773;margin-bottom:.35em}
+#panel .artifactSlot .tower{display:inline-block;width:3em;aspect-ratio:22/18;image-rendering:pixelated;background-repeat:no-repeat;float:left;margin-right:.55em}
+#panel .artifactSlot button{width:100%;margin-top:.55em}
+#match #status .artifactBuff{display:inline-block;background-repeat:no-repeat;image-rendering:pixelated}
+#match:has(#panel:not([hidden])) #titanBar{width:calc(100% - min(49vw,560px))}
+#match #panel .research button small{font-size:.92em;line-height:1.24}
+
+#panel .storeLinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4em;margin:.75em 0}
+#match #panel .storeLinks button{display:grid;justify-items:center;align-content:start;min-width:0;padding:.4em .15em;overflow-wrap:anywhere;font-size:.94em}
+#panel .storeLinks .tower{width:3.6em;max-width:100%;margin:auto}
+#panel .storeLinks small{display:block;color:#ffdc89}
+#panel .heroKit>div{display:flex;align-items:center;gap:.7em;padding:.6em 0;border-bottom:1px solid #ad8b5655;font-size:.94em}
+#panel .heroKit .ability{width:3.1em;flex:none;margin:0}
+#panel .heroKit b{color:#ffdc89}
+#panel .heroKit small{display:block;color:#a6d9fc}
+#panel .heroKit .locked{opacity:.68}
+#panel .swapPath{display:block;width:100%;margin-top:.65em;padding:.55em}
+#panel .rewardChoices.path .ability{width:4em}

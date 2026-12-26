@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PartySeries } from '../app/series.mjs'
 
-const games=new Set(['jetoni','kickring','dagebaem','galopp','tauziehen'])
+const games=new Set(['jetoni','kickring','dagebaem','galopp','tauziehen','jumpprix'])
 const players=['Anna','Ben','Carla','Dario'].map((name,i)=>({name,id:'seat-'+i,avatar:i}))
 const ids=players.map(p=>p.id), [a,b,c,d]=ids
 const make=(list=['galopp','galopp','jetoni'])=>new PartySeries(list,games,a)
 const totals=s=>ids.map(id=>s.players.get(id)?.points)
-for(const game of ['tauziehen','jetoni'])test(game+' opens for solo bot selection at the start and after a break',()=>{
+for(const game of ['tauziehen','jetoni','jumpprix'])test(game+' opens for solo bot selection at the start and after a break',()=>{
   const s=make([game,game])
   s.choose(players[0],1)
   s.start()
@@ -104,7 +104,7 @@ test('retirements, missing starters, absent seats and zero scores stay distinct'
   s.choose({id:'extra'},0)
   s.choose({id:'fifth'},0)
   s.start(ids)
-  const result={participants:[a,b,'fifth'],places:[[b],[a],[],['fifth']],dnfIds:[b]}
+  const result={participants:[a,b,c,'fifth'],places:[[b,c],[a],[],['fifth']],dnfIds:[b]}
   s.finish(result,[a,b,c,'fifth'],new Set([c]),new Set([b]))
   assert.deepEqual(s.snapshot().history,[])
   assert.equal(s.canSettle,false)

@@ -36,7 +36,7 @@ async function join(url,name,mobile=false){
           window.numFrames=0
           this.addEventListener('message',e=>{
             window.numFrames++
-            window.lastFrame=JSON.parse(e.data)
+            if(typeof e.data==='string')window.lastFrame=JSON.parse(e.data)
           })
         }
       }
@@ -73,7 +73,7 @@ async function run(){
     await watch.locator(card+'.watch:visible').waitFor()
     await watch.waitForFunction(id=>window.rooms[id].count===1,id)
     if(id==='aimgott')await watch.locator(card.trim()).screenshot({path:'shots/watch-card.png'})
-    await watch.tap(card+'.watch')
+    await watch.click(card+'.watch')
     const w=await room(watch)
     await watch.locator('#audience.watching b').filter({hasText:'1'}).waitFor()
     assert(await watch.evaluate(()=>document.querySelector('#stage nav').scrollWidth<=innerWidth+1))
@@ -109,9 +109,9 @@ async function run(){
     await watch.locator('#audience.watching').waitFor()
     await again.waitForFunction(()=>window.numFrames>=3)
     assert.equal(await host.evaluate(id=>window.rooms[id].phase,id),'running')
-    await watch.tap('#back')
+    await watch.click('#back')
     await watch.locator('#confirmText').filter({hasText:'Zuschauen'}).waitFor()
-    await watch.tap('#accept')
+    await watch.click('#accept')
     await watch.locator(card+'.enter').filter({hasText:'Zuschauen'}).waitFor()
     await host.waitForFunction(id=>window.rooms[id].viewerKeys.length===0,id)
     await host.click('#back')

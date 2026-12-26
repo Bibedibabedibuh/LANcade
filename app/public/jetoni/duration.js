@@ -33,18 +33,24 @@ function setupDuration(){
     f.setAttribute('aria-invalid',String(!m));
     return m
   }
-  f.oninput=cash.oninput=rubberBand.onchange=update;
-  on('cashLess',()=>{cash.stepDown();update()});
-  on('cashMore',()=>{cash.stepUp();update()});
+  const terms=minutes=>({minutes,startCash:cash.valueAsNumber,rubberBand:rubberBand.checked})
+  function share(){
+    const minutes=update()
+    if(host()&&mode==='lobby'&&minutes&&cash.validity.valid)request('configure',terms(minutes))
+  }
+  f.oninput=cash.oninput=update;
+  f.onchange=cash.onchange=rubberBand.onchange=share;
+  on('cashLess',()=>{cash.stepDown();share()});
+  on('cashMore',()=>{cash.stepUp();share()});
   cash.onfocus=()=>cash.select();
   f.onfocus=()=>f.select();
-  for(const button of document.querySelectorAll('[data-time]'))button.onclick=()=>{f.value=button.dataset.time;update()};
+  for(const button of document.querySelectorAll('[data-time]'))button.onclick=()=>{f.value=button.dataset.time;share()};
   update();
   function submit(cmd){
     const minutes=update();
     if(!minutes){f.focus();return}
     if(!cash.reportValidity())return;
-    request(cmd,{minutes,startCash:cash.valueAsNumber,rubberBand:rubberBand.checked})
+    request(cmd,terms(minutes))
   }
   on('lobby',()=>submit('lobby'));
   on('start',()=>submit('start'))

@@ -1,27 +1,14 @@
 import {mountRoom,rooms} from './room-layout.js'
+import {roomMenuFor} from './room-menu.js'
 // A room owns its settings, connections and game state. This adapter only
 // arranges the existing controls and observes the room's own setup boundary.
 const {body}=document
 const id=body.dataset.ui
 const info=parent.PARTY.gameInfo(id)
 const find=selector=>document.querySelector(selector)
-const layouts={
-  aimgott:['#panel'], galopp:['#panel'], jumpprix:['#panel','body:not(.playing)'],
-  brickstorm:['#menu'], panic:['#menu'], cableclash:['#menu'],
-  toyboxtnt:['#menu'], triggerfriends:['#menu'],
-  galaxy:['#hangar'], kickring:['main','#lobby:not([hidden])'],
-  dagebaem:['main','body:not(.in-match)'], thronewars:['main','body.setup'],
-  jetoni:['.modal','#overlay:not([hidden]) #body.lc-setup']
-}
-const [selector,visible]=layouts[id]||['#setup']
-const pane=find(selector)
-if(rooms[id]){
-  const style=document.createElement('link')
-  style.rel='stylesheet'
-  style.href='/room-menu.css'
-  document.head.append(style)
-  body.dataset.goal=rooms[id].goal
-}
+const definition=rooms[id]
+const pane=find(definition.pane??'#setup')
+if(definition.goal)body.dataset.goal=definition.goal
 const wall=document.createElement('div')
 wall.className='lc-wall'
 wall.hidden=true
@@ -47,35 +34,50 @@ if(body.dataset.goal){
   goal.textContent=body.dataset.goal
   identity.append(goal)
 }
-wall.append(art,identity)
-body.prepend(wall)
+wall.append(art)
+const rail=document.createElement('div')
+rail.className='room-rail'
+rail.hidden=true
+rail.append(identity)
+body.prepend(wall,rail)
 pane.classList.add('lc-config')
 
-let mounted
+let mounted,menuDock
+// The result overlay can open or close independently of the setup pane.
+function placeReady(){
+  const result=find('.lc-show:not([hidden]) .lc-result-ready')
+  parent.PARTY.placeReady(window,result??menuDock)
+}
+window.addEventListener('lancadeceremony',placeReady)
 function sync(){
-  const show=visible?!!find(visible):!pane.hidden
-  if(rooms[id]){
-    if(id==='jetoni'&&mounted&&!mounted.root.querySelector('.room-tabs')){
+  const show=definition.visible?!!find(definition.visible):!pane.hidden
+  if(!definition.custom){
+    if(mounted&&!mounted.dock.isConnected){
+      if(!show)mounted.setVisible(false)
       mounted.dispose()
       mounted=null
     }
-    const setup=show&&(id!=='jetoni'||!!find('#waiting,#lobby'))
-    if(setup&&!mounted)mounted=mountRoom(pane,id,info)
-    if(!show&&mounted)mounted.menu.reset()
+    const setup=show&&(!definition.dynamic||!!find('#waiting,#lobby'))
+    if(setup&&!mounted)mounted=mountRoom(pane,id)
   }
+  const menu=mounted??roomMenuFor(pane)
+  menu?.setVisible(show,rail)
+  rail.toggleAttribute('hidden',!show||!menu)
   if(show)pane.querySelectorAll('.lc-start').forEach(parent.PARTY.syncStart)
-  parent.PARTY.placeReady(window,show?pane.querySelector('.room-dock'):null)
+  menuDock=show?menu?.dock:null
+  placeReady()
   if(show===body.classList.contains('lc-pre'))return
   wall.hidden=!show
   body.classList.toggle('lc-pre',show)
   if(show)pane.scrollTop=0
 }
 const observer=new MutationObserver(sync)
-const watch=(el,attribute)=>observer.observe(el,{attributes:true,attributeFilter:[attribute]})
-if(id==='jetoni'){
-  watch(find('#overlay'),'hidden')
-  observer.observe(find('#body'),{childList:true,attributes:true,attributeFilter:['class']})
-}else if(id==='kickring')watch(find('#lobby'),'hidden')
-else if(visible)watch(body,'class')
-else watch(pane,'hidden')
+const watch=(selector,attribute)=>observer.observe(find(selector),{attributes:true,attributeFilter:[attribute]})
+if(definition.dynamic){
+  watch('#overlay','hidden')
+  observer.observe(find(definition.dynamic),{childList:true,attributes:true,attributeFilter:['class']})
+}else if(definition.visible?.startsWith('body'))watch('body','class')
+else if(definition.visible)watch(definition.visible.split(':')[0],'hidden')
+else watch(definition.pane??'#setup','hidden')
+if(definition.custom)window.addEventListener('lancaderoommenu',sync)
 sync()

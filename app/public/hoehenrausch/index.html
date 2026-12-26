@@ -23,7 +23,7 @@
 <h2>Zurück zum Schiff!</h2>
 <p>Du hüpfst automatisch. Lenke zum nächsten Tritt und sammle grünes Uran für den Antrieb.</p>
 <div id="bind"></div>
-<p class="tip"><b>Supersprung</b> · Bei voller Feder einmal drücken. Die nächste Landung gibt Schub.<br><b>Aktion</b> · Kanone abfeuern, Jetpack oder Portal nutzen.</p>
+<p class="tip"><b>Doppelsprung</b> · Drücke bei voller Feder in der Luft. Am höchsten Punkt kommst du am weitesten.<br><b>Aktion</b> · Kanone abfeuern, Jetpack oder Portal nutzen.</p>
 <button id="help">Spielregeln</button>
 </div>
 <div class="seats">
@@ -53,23 +53,22 @@
 </main>
 <section id="play" hidden>
 <canvas id="tower" aria-label="Moosmond mit beweglichen Plattformen"></canvas>
+<canvas id="courseMap" role="img"></canvas>
 <div id="pickups" role="status" aria-live="polite"></div>
 <div class="dial clock"><strong>»</strong><span>POGO RUSH<b id="target"></b></span><b id="time"></b></div>
 <div id="countdown"></div>
 <div id="flow" class="dial"><span>FLOW</span><b id="flowCount"></b><progress id="flowMeter" max="20"></progress></div>
 <div class="dial alt"><span id="zone">Mooswald</span><strong id="height"></strong><div>Besthöhe <b id="best"></b></div><div><span><img src="art/gem.webp" width="14" alt=""> Uran</span> <b id="gap"></b></div><progress id="climb"></progress></div>
 <div class="dial board"><div class="line"><span>PUNKTE</span><b id="position"></b></div><div id="ranking"></div></div>
-<div class="dial spring"><div id="wind" hidden></div><div id="ready"></div><progress id="charge" max="144"></progress><div id="item"></div><div id="status"></div></div>
+<div id="effects" class="dial spring" hidden><div id="wind" hidden></div><div id="fire"></div><div id="item"></div><div id="status"></div></div>
 <button class="mini" id="compact"></button>
 <div id="watch" class="dial" hidden><button id="prev" aria-label="Vorherige Person">◀</button><div><small id="arrival" hidden></small><b id="follow"></b></div><button id="next" aria-label="Nächste Person">▶</button></div>
-<div id="touch"><button id="left" aria-label="Links">⟵</button><button id="jump">Super</button><button id="action">Aktion</button><button id="right" aria-label="Rechts">⟶</button></div>
 <div id="banner" hidden></div>
 <div id="split" hidden></div>
 </section>
 <dialog id="settings">
 <form method="dialog"><h2>Anzeige und Steuerung</h2><button>Schließen</button></form>
 <label><input type="checkbox" id="music" checked> Musik</label>
-<label><input type="checkbox" id="reduced"> Effekte reduzieren</label>
 <label><input type="checkbox" id="contrast"> Landekanten verstärken</label>
 <label><input type="checkbox" id="landing"> Voraussichtliche Landung anzeigen</label>
 <label><input type="checkbox" id="large"> Eigene Figur stärker markieren</label>
@@ -83,18 +82,18 @@
 <p><b>Routen</b> · Türkise Haken markieren breite Tritte. Orange Ausrufezeichen führen über Bruchkork, Gleiter und Lift zu mehr Uran. Das seltene Superuran mit dem goldenen Stern zählt 6 Uran und bringt 150 Punkte.</p>
 <p><b>Zielhöhe</b> · Bei 120, 150 oder 180 Sekunden liegt das Schiff mindestens 360, 450 oder 540 m hoch. Zur Halbzeit steht die Höhe für alle fest. Wenn die Gruppe schnell ist, wird der Weg durchs Weltall länger.</p>
 <p><b>Finale</b> · Wer allein führt, trägt die Krone. In den letzten 15 Sekunden erscheinen zusätzliche Dreiergruppen Uran. Der Traktorstrahl holt alle Übrigen an Bord, ohne die Wertung zu ändern.</p>
-<p><b>Ziel</b> · Jeder Meter Besthöhe gibt 10 Punkte, jedes Uran 25. Bei Gleichstand zählen zuerst die Höhe und dann die frühere Ankunft. Bis 90 Sekunden läuft die Jagd bis zum Abpfiff. Ab 120 Sekunden kannst du andocken. Die anderen spielen weiter, bis alle an Bord sind oder die Zeit endet.</p>
-<p><b>Aufholhilfe</b> · Liegt jemand mindestens 10 m und 100 Punkte vor dir, lädt deine Feder 33 % schneller und du kehrst nach einem Sturz früher zurück. Triff die türkise Mitte eines neuen Tritts für 3,4 m Aufwind. Ein ausgelöster Supersprung hat Vorrang.</p>
+<p><b>Ziel</b> · Jeder Meter Besthöhe gibt 10 Punkte, jedes Uran 25. Bei Gleichstand zählen zuerst die Höhe und dann die frühere Ankunft. Bis 90 Sekunden läuft die Jagd bis zum Abpfiff. Ab 120 Sekunden springst du zum Andocken in den Lichtkegel unter dem UFO. Rechts siehst du die aktuelle Höhe aller Spieler. Die anderen spielen weiter, bis alle an Bord sind oder die Zeit endet.</p>
+<p><b>Aufholhilfe</b> · Liegt jemand mindestens 10 m und 100 Punkte vor dir, lädt deine Feder 33 % schneller und du kehrst nach einem Sturz früher zurück. Triff die türkise Mitte eines neuen Tritts für 3,4 m Aufwind.</p>
 <p><b>Party</b> · Ab 6 m und 60 Punkten Rückstand lädt die Feder 60 % schneller. Öfter gibt es breitere Aufwindfelder für 3,8 m. In beiden Modi endet die Hilfe auf den letzten 10 m oder in den letzten 5 Sekunden.</p>
-<p><b>Pogo</b> · Lenke mit A/D, Pfeilen, Stick oder durch Halten einer Bildschirmhälfte. Am Rand kommst du gegenüber heraus. Der Pfeil zeigt deine Landung. Nach vier Metern Absturz geht es am höchsten sicheren Tritt weiter.</p>
-<p><b>Feder</b> · Normal springst du 2,5 m. Die Feder lädt in 2,4 Sekunden. Drücke einmal Leertaste oder A für 4 m bei der nächsten normalen Landung. Pilze und Boostplatten geben 5 m. Triff die hochgewippte Pilzseite für 6 m.</p>
+<p><b>Pogo</b> · Lenke mit A/D, Pfeilen oder Stick. Am Rand kommst du gegenüber heraus. Der Pfeil zeigt deine Landung. Nach vier Metern Absturz geht es am höchsten sicheren Tritt weiter.</p>
+<p><b>Feder</b> · Normal springst du 2,5 m. Die Feder lädt in 2,4 Sekunden. Drücke in der Luft Leertaste oder Gamepad A für einen zweiten Sprung um 2,5 m. Das geht einmal pro Flug, auch im Fallen. Pilze und Boostplatten geben 5 m. Triff die hochgewippte Pilzseite für 6 m.</p>
 <p><b>Aktion</b> · E oder X feuert die drehende Kanone 10 m hoch. Ziele mit den Punkten. Ohne Kanone nutzt du damit ein Jetpack für bis zu 8 m oder ein Taschenportal zur höchsten sichtbaren festen Plattform.</p>
 <p><b>Abkürzungen</b> · Lande mittig auf dem glitzernden Tunnel. Er bleibt 0,8 Sekunden für andere offen. Risse brechen nach 0,45 Sekunden für 4 Sekunden weg. Violette Brücken tragen 1,6 Sekunden und werden dann 1 Sekunde durchlässig.</p>
-<p><b>Kontakte</b> · Nach drei Sekunden kannst du seitlich schubsen, auf Köpfen federn und andere mit einem Supersprung von unten anstoßen. Danach gelten 0,8 Sekunden Schutz.</p>
-<p><b>Blau</b> · Der Magnet sammelt 10 Sekunden Uran im Umkreis von 1,5 m. Turbo spart 6 Sekunden lang 20 % Flugzeit. Die Dreifachfeder gibt drei Supersprünge auf 5,5 m. Das Netz rettet dich einmal.</p>
-<p><b>Orange</b> · Frost halbiert die Beschleunigung. Gummi blockiert die nächste gespannte Landung. Ein Leck unterbricht den Magneten. Im Chaos vertauscht der Polwechsel kurz links und rechts.</p>
+<p><b>Kontakte</b> · Nach drei Sekunden kannst du seitlich schubsen, auf Köpfen federn und andere mit einem Doppelsprung von unten anstoßen. Danach gelten 0,8 Sekunden Schutz.</p>
+<p><b>Blau</b> · Der Magnet sammelt 10 Sekunden Uran im Umkreis von 1,5 m. Turbo spart 6 Sekunden lang 20 % Flugzeit. Die Dreifachfeder gibt drei Doppelsprünge ohne Ladepause, einen pro Flug. Das Netz rettet dich einmal.</p>
+<p><b>Orange</b> · Frost halbiert die Beschleunigung. Gummi blockiert den Doppelsprung drei Sekunden lang. Ein Leck unterbricht den Magneten. Im Chaos vertauscht der Polwechsel kurz links und rechts.</p>
 <p>Gib den siebenstelligen Turmcode ein, um dieselbe Strecke mit gleichen Einstellungen zu wiederholen.</p>
 </dialog>
-<div id="liftOff" hidden><div><span id="beam"></span><img src="art/ship.webp" alt=""><b id="fuel"></b></div></div>
+<div id="liftOff" hidden><div><span id="beam"></span><img src="art/ship.webp" alt=""><b id="fuel"></b></div><canvas aria-hidden="true"></canvas></div>
 <div id="notice" role="status" hidden></div>
 </body></html>

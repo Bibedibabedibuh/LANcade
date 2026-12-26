@@ -1,17 +1,21 @@
-import {adjacent,arenas,arenaFlags,powers} from '../../public/cableclash/arena.js'
+import {adjacent,gates,mazeCells,preset,powers} from '../../public/cableclash/arena.js'
 export {move} from '../../public/cableclash/arena.js'
 
 export const modes=['length','collected','combined']
 export const defaults={duration:120,speed:1,mode:modes[0],arena:"classic",powers:true,events:true,retain:true,wrap:false,tunnels:false,obstacles:false}
 export function settings(options){
-  const out={...defaults,...options}
-  if(!Object.hasOwn(arenas,out.arena))throw RangeError('Unbekannte Arena')
-  arenaFlags.forEach((key,i)=>out[key]=options[key]??arenas[out.arena][i+1])
-  return out
+  const map=preset(options.arena??defaults.arena)
+  if(!map)throw RangeError('Unbekannte Arena')
+  return {...defaults,...map,...options,arena:map.arena}
 }
 export function direct(s,a,b){
-  const dx=Math.abs(a%s.w-b%s.w),dy=Math.abs(Math.floor(a/s.w)-Math.floor(b/s.w))
-  return s.options.wrap?Math.min(dx,s.w-dx)+Math.min(dy,s.h-dy):dx+dy
+  const ax=a%s.w,bx=b%s.w,ay=Math.floor(a/s.w),by=Math.floor(b/s.w)
+  const dx=Math.abs(ax-bx),dy=Math.abs(ay-by)
+  let best=dx+dy
+  if(!s.options.wrap)return best
+  if(dx>s.w/2)for(const y of s.gates.rows)best=Math.min(best,s.w-dx+Math.abs(ay-y)+Math.abs(by-y))
+  if(dy>s.h/2)for(const x of s.gates.cols)best=Math.min(best,s.h-dy+Math.abs(ax-x)+Math.abs(bx-x))
+  return best
 }
 export function distance(s,a,b){
   const d=direct(s,a,b)
@@ -37,6 +41,7 @@ function layout(s){
     }
   }
   const mirror=c=>w*h-1-c
+  if(options.obstacles&&options.arena==='maze')s.blocks=mazeCells(w,h)
   const candidates=[]
   for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
     const c=y*w+x
@@ -55,23 +60,16 @@ function layout(s){
   }
   if(options.tunnels){
     pair(Math.floor(h*.25)*w+Math.floor(w*.3),s.portals)
-    if(options.arena==='wormhole'){
-      pair(Math.floor(h*.28)*w+Math.floor(w*.7),s.portals)
-      pair(Math.floor(h*.5)*w+Math.floor(w*.18),s.portals)
-    }
+    pair(Math.floor(h*.28)*w+Math.floor(w*.7),s.portals)
+    pair(Math.floor(h*.5)*w+Math.floor(w*.18),s.portals)
   }
   if(options.obstacles){
     const mid=w/2
-    if(['serverroom','crossconnect','maze'].includes(options.arena)){
+    if(options.arena==='maze')return
+    if(options.arena==='serverroom'){
       for(let y=1;y<h-1;y++)for(let x=mid-6;x<mid+6;x++){
         const dx=Math.abs(x-mid+.5),dy=Math.abs(y-h/2+.5)
-        let wall
-        if(options.arena==='serverroom')wall=(dx===3.5||dx===4.5)&&dy>1&&dy<h/2-3
-        if(options.arena==='crossconnect')wall=dx>1&&dy>1&&dx<=5&&dy<=5&&(dx<2||dy<2)
-        if(options.arena==='maze'){
-          const i=x-mid+6
-          wall=[0,4,7,11].includes(i)&&([0,7].includes(i)?y<h-5:y>=5)
-        }
+        const wall=(dx===3.5||dx===4.5)&&dy>1&&dy<h/2-3
         const c=y*w+x
         if(wall&&!reserved.has(c)&&!s.portals.some(a=>direct(s,c,a)<2))s.blocks.push(c)
       }
@@ -93,17 +91,20 @@ export function initial(roster,options,rng){
   const n=roster.length
   if(n<2||n>12)throw RangeError('2 bis 12 Plätze')
   const [baseW,baseH]=[[18,11],[24,14],[28,16],[32,18],[34,19],[36,20]][Math.ceil(n/2)-1]
-  const wide=['serverroom','crossconnect','maze'].includes(options.arena)
-  const [w,h]=wide?(n>=9?[40,22]:[36,20]):[baseW,baseH]
+  const wide=['serverroom','maze'].includes(options.arena)
+  const [width,h]=wide?(n>=9?[40,22]:[36,20]):[baseW,baseH]
+  const w=options.arena==='maze'?width+2:width
   const s={w,h,options,rng,food:new Map(),players:[],quota:n===2?5:Math.min(22,n*2),
     portals:[],blocks:[],time:0,tick:0,events:[],finished:false}
+  s.gates=gates(s)
   // Two offset lanes per pair. Everyone gets a chip three straight steps away.
   const length=n===2?6:5,flip=rng()<.5,offset=Math.floor(rng()*n)
   for(const [slot,player] of roster.entries()){
     const k=(slot+offset)%n
     const left=!!(k%2)===flip,dir=left?0:2
     const y=n===2?(k?h-3:2):1+Math.round(k*(h-3)/(n-1))
-    const x=n===2?5:length+Math.floor((baseW-20)/5)
+    const start=n===2?5:length+Math.floor((baseW-20)/5)
+    const x=options.arena==='maze'?Math.min(start,w/2-13):start
     const head=y*w+(left?x:w-1-x)
     const body=Array.from({length},(_,i)=>head+(left?-i:i))
     s.food.set(head+(left?3:-3),{value:1,until:12000})
@@ -114,11 +115,39 @@ export function initial(roster,options,rng){
       record:length,life:0,bornTick:0,longest:0,dnf:false,ack:0})
   }
   layout(s)
+  if(options.arena==='maze'&&options.obstacles){
+    s.wallSet=new Set(s.blocks)
+    s.deadEnds=deadEnds(s)
+  }
   refill(s)
   return s
 }
-export function occupied(s){
+// Peel blind alleys back to their first junction. Both portal mouths
+// remain exits. No food or automatic respawn should lure a bot inside.
+function deadEnds(s){
+  const closed=new Set(s.blocks),ends=new Set()
+  let changed
+  do{
+    changed=false
+    for(let c=0;c<s.w*s.h;c++){
+      if(closed.has(c)||s.portals.includes(c))continue
+      let exits=0
+      for(let d=0;d<4;d++){
+        const next=adjacent(s,c,d,s.options.wrap)
+        if(next>=0&&!closed.has(next))exits++
+      }
+      if(exits<2){closed.add(c);ends.add(c);changed=true}
+    }
+  }while(changed)
+  return ends
+}
+export function occupied(s,allowGates=false){
   const cells=new Set(s.food.keys())
+  if(s.deadEnds)for(const c of s.deadEnds)cells.add(c)
+  if(s.options.wrap&&!allowGates){
+    for(const x of s.gates.cols){cells.add(x);cells.add((s.h-1)*s.w+x)}
+    for(const y of s.gates.rows){cells.add(y*s.w);cells.add((y+1)*s.w-1)}
+  }
   for(const c of s.blocks)cells.add(c)
   for(const c of s.portals)cells.add(c)
   for(const p of s.players)for(const c of p.body)cells.add(c)
@@ -175,7 +204,7 @@ function clearance(s,landing,heads){
 export function respawns(s){
   const waiting=s.players.filter(p=>!p.dnf&&!p.body.length&&p.back-s.time<=700)
   if(!waiting.length)return
-  const blocked=occupied(s)
+  const blocked=occupied(s,true)
   const heads=s.players.filter(p=>p.body.length).map(p=>p.body[0])
   // Rotate priority when several players are looking for the same free region.
   const first=s.tick%waiting.length

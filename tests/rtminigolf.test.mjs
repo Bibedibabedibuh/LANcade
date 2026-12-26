@@ -137,8 +137,12 @@ test('water reset uses safe shore, keeps the shot, blocked routes cost distance'
 })
 test('slow cup, rim deflection, overshoot, slope and band damping',()=>{
   const p={x:1366,y:401,vx:260,vy:0}
-  assert.equal(cup(p,0),'rim')
-  assert(p.vx<0)
+  assert.equal(cup(p,0),'cup')
+  assert.equal(cup({x:1370,y:412,vx:230,vy:0},0),'cup')
+  const fast={x:1366,y:401,vx:390,vy:0}
+  assert.equal(cup(fast,0),'rim')
+  assert(fast.vx<0)
+  assert.equal(cup({x:1378,y:421,vx:260,vy:0},0),'rim')
   assert.equal(cup({x:1379,y:401,vx:95,vy:0},0),'cup')
   assert.notEqual(cup({x:1379,y:401,vx:660,vy:0},0),'cup')
   Object.assign(p,{x:700,y:702})
@@ -404,6 +408,109 @@ class Peer extends EventEmitter{
   command(msg){this.emit('message',JSON.stringify(msg))}
   close(){this.readyState=3;this.emit('close')}
 }
+test('score modes, ties, bots, DNF and full penalties',()=>{
+  const players=roster(5)
+  for(const [i,p] of players.entries())Object.assign(p,{
+    total:[6,8,8,7,1][i],elapsed:[5000,3500,3500,4550,55][i],holes:3,rest:0,done:true
+  })
+  players[2].level=1
+  players[4].dnf=true
+  const ids=players.map(p=>p.id)
+  assert.deepEqual(result(players).places,[[ids[0]],[ids[3]],[ids[1],ids[2]]])
+  const outcome=result(players,'time')
+  assert.deepEqual(outcome.places,[[ids[1],ids[2]],[],[ids[3]],[ids[0]]])
+  assert.deepEqual(outcome.dnfIds,[ids[4]])
+  assert(!outcome.participants.includes(ids[2]))
+  const m=match(roster(2),1,60,rng(1),{scoring:'time'})
+  tick(m,3*HZ)
+  const [a,b]=m.players
+  assert(giveUp(m,a,cmd(m,a)))
+  assert.equal(standings(m.players,'time',m.tick)[0].id,b.id)
+  tick(m,m.limit)
+  for(const p of m.players){
+    assert.equal(p.elapsed,60*HZ)
+    assert.equal(p.total,11)
+    assert.equal(p.cards[0].ticks,60*HZ)
+  }
+  assert.deepEqual(standings(m.players,'time',m.tick).map(p=>p.rank),[1,1])
+})
+test('only the host may accelerate bots, simulation time resets to normal before breaks',()=>{
+  let t=0
+  const [h,g]=roster(2),a=new Peer(),b=new Peer()
+  const room=createGame({host:h,clock:()=>t})
+  try{
+    room.connect(a,h);room.connect(b,g)
+    a.command({type:'scoring',scoring:'time'})
+    b.command({type:'scoring',scoring:'strokes'})
+    a.command({type:'scoring',scoring:'invalid'})
+    a.command({type:'bot',action:'add',level:2})
+    a.command({type:'start',round:0})
+    const faster={type:'speed',speed:8,hole:0,round:1}
+    const stop={type:'giveup',round:1,hole:0,version:1,seq:1}
+    t=3000
+    a.command(stop)
+    a.command(faster)
+    assert.equal(b.last.state.canSpeed,false)
+    assert.equal(b.last.state.speed,1)
+    b.command(stop)
+    assert.equal(b.last.state.canSpeed,true)
+    b.command(faster)
+    a.command({...faster,round:0})
+    a.command({...faster,hole:2})
+    a.command({...faster,speed:9})
+    a.command({type:'scoring',scoring:'strokes'})
+    t+=250
+    a.command(faster)
+    assert.equal(b.last.state.tick,HZ/4)
+    assert.equal(b.last.state.scoring,'time')
+    assert.equal(b.last.state.speed,8)
+    t+=250
+    a.command({...faster,speed:1})
+    assert.equal(b.last.state.tick,2.25*HZ)
+    assert.equal(b.last.state.speed,1)
+    a.command(faster)
+    for(let i=0;i<110;i++){
+      t+=100
+      a.command({type:'ping'})
+      room.updateUser(h)
+      if(b.last.state.phase==='break')break
+    }
+    const s=b.last.state
+    assert.equal(s.phase,'break')
+    assert.equal(s.speed,1)
+    assert.equal(s.players[0].elapsed,80*HZ)
+    assert.equal(s.players[2].elapsed,s.players[2].cards[0].ticks)
+    t+=9000;a.command(faster);room.updateUser(h)
+    assert.equal(b.last.state.speed,1)
+    assert.equal(b.last.state.hole,1)
+    assert(b.last.state.tick<15)
+  }finally{room.close()}
+})
+test('fast two-shot finish beats a late ace only in time mode, including network results',()=>{
+  for(const scoring of ['time','strokes']){
+    let t=0,outcome
+    const [h,g]=roster(2),a=new Peer(),b=new Peer()
+    const room=createGame({host:h,clock:()=>t,onResult:value=>{outcome=value}})
+    try{
+      room.connect(a,h);room.connect(b,g)
+      a.command({type:'scoring',scoring})
+      a.command({type:'tour',tour:5})
+      a.command({type:'start',round:0})
+      const shot={type:'shot',seq:1,version:1,round:1,hole:27,tee:{x:1440,y:688},angle:-90,power:70}
+      t=3000;b.command({...shot,power:4})
+      t=4000;b.command({...shot,seq:2,version:2,tee:undefined})
+      t=9000;a.command(shot)
+      t=15000;a.command({type:'ping'})
+      const final=b.last.state
+      assert.equal(final.phase,'finished')
+      assert.deepEqual(final.players.map(p=>p.total),[1,2])
+      assert(final.players[1].elapsed<final.players[0].elapsed)
+      const winner=scoring==='time'?g.id:h.id
+      assert.equal(final.ranking[0].id,winner)
+      assert.deepEqual(outcome.places[0],[winner])
+    }finally{room.close()}
+  }
+})
 test('solo harbor training stays local and preserves the mat selection on reconnect',()=>{
   let t=0
   const [h]=roster(1),a=new Peer(),b=new Peer()
@@ -423,6 +530,33 @@ test('solo harbor training stays local and preserves the mat selection on reconn
     assert.equal(room.status().phase,'finished')
     assert.equal(b.last.state.players[0].holes,1)
   }finally{room.close()}
+})
+test('new themed tours and marathon keep both clients in sync through the final scorecard',()=>{
+  for(const tour of [12,13,14,15]){
+    let t=0,reports=0
+    const [host,guest]=roster(2),a=new Peer(),b=new Peer()
+    const room=createGame({host,clock:()=>t,onResult:()=>reports++})
+    try{
+      room.connect(a,host);room.connect(b,guest)
+      a.command({type:'tour',tour})
+      a.command({type:'scoring',scoring:tour===15?'time':'strokes'})
+      a.command({type:'start',round:0})
+      const {holes}=tours[tour]
+      assert.equal(b.last.state.hole,holes[0])
+      t=3001
+      a.command({type:'shot',seq:1,round:1,hole:holes[0],version:1,angle:0,power:62})
+      t=1000*89*(holes.length-1)+5000
+      b.command({type:'ping'})
+      room.updateUser(host)
+      assert.equal(b.last.state.hole,holes.at(-1))
+      assert.equal(reports,0)
+      t+=90000;a.command({type:'ping'})
+      assert.equal(reports,1)
+      assert.equal(b.last.state.phase,'finished')
+      assert.deepEqual(b.last.state.players.map(p=>p.cards.length),[holes.length,holes.length])
+      assert(b.last.state.players.every(p=>Number.isFinite(p.rest)))
+    }finally{room.close()}
+  }
 })
 test('only host can configure a course before start, single result for nine holes',()=>{
   let t=0,reports=0

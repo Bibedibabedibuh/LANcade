@@ -1,6 +1,6 @@
 import {rosterBots} from '../bot-controls.js'
-import {HZ,tower,score,charged,names,bad,distance,goal,marks,zone,altitude,CHARGE,aids,command,ranked,fly,bounce,courseCode,decodeCourse,FINAL} from './rules.js'
-import {painter,color,symbols} from './paint.js'
+import {HZ,tower,score,names,bad,distance,goal,marks,zone,altitude,aids,command,ranked,fly,bounce,courseCode,decodeCourse,FINAL,DOCK} from './rules.js'
+import {painter,color,symbols,courseMap} from './paint.js'
 import {musicBox} from './audio.js'
 import {newPickups,pickupPanel} from './pickups.js'
 import {gameReport,statistics} from '../ceremony.js'
@@ -22,7 +22,10 @@ const seconds=t=>t==null?'–':(t/HZ).toFixed(2).replace('.',',')+' s'
 const time=p=>seconds(p.finish)
 const podium=gameReport('POGO RUSH'),sound=musicBox()
 const board=document.querySelector('.board')
-const art=painter($('tower')),demo=painter($('sample'))
+const art=painter($('tower'),p=>{
+  if(p.id===id&&!watching())sound.cue('ready')
+})
+const demo=painter($('sample'))
 const pickups=pickupPanel($('pickups'),$('legend'))
 const options={music:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,contrast:false,large:false,opacity:95,audio:true,landing:true}
 try{Object.assign(options,JSON.parse(localStorage.getItem('hoehenrausch.v1')))}catch{}
@@ -32,7 +35,7 @@ function prefs(){
   $('audio').textContent=options.audio?'♫ Ton':'♫ Aus'
   try{localStorage.setItem('hoehenrausch.v1',JSON.stringify(options))}catch{}
 }
-for(const key of ['music','reduced','large','contrast','opacity','landing']){
+for(const key of ['music','large','contrast','opacity','landing']){
   const prop=key==='opacity'?'value':'checked'
   $(key)[prop]=options[key]
   $(key).oninput=()=>{options[key]=$(key)[prop];prefs()}
@@ -44,7 +47,7 @@ $('keys').onclick=()=>{$('settings').close();party.openKeys()}
 $('help').onclick=()=>$('guide').showModal()
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,sound.unlock)
 let ws,state,id,watch,follow,pads,received,seq=0,stopped=false,retry,noticeTimer,lastRank='',lastFrame=0
-let pending=[],dir=0,lastSent=0,keys=new Set(),pad=new Set(),fingers=new Map()
+let pending=[],dir=0,lastSent=0,keys=new Set(),pad=new Set()
 function notice(str,ms=0){
   clearTimeout(noticeTimer);$('notice').hidden=!str;display($('notice'),str)
   if(ms)noticeTimer=setTimeout(()=>notice(''),ms)
@@ -170,6 +173,11 @@ function takeoff(players){
   if(!crew.length)return
   const fuel=crew.reduce((sum,p)=>sum+p.uranium,0)
   const ship=$('liftOff'),late=crew.filter(p=>p.finish==null)
+  // Hold the final world frame over the results until takeoff has faded in.
+  const scene=$('tower'),still=ship.querySelector('canvas')
+  still.width=scene.width;still.height=scene.height
+  still.getContext('2d').drawImage(scene,0,0)
+  ship.classList.toggle('docked',focus()?.finish!=null)
   display($('fuel'),fuel+' Uran')
   $('beam').replaceChildren(...late.map((p,i)=>{
     const img=new Image()
@@ -181,7 +189,11 @@ function takeoff(players){
   }))
   ship.style.setProperty('--burn',Math.min(3,.5+fuel/crew.length/8))
   ship.hidden=false
-  ship.onanimationend=e=>{if(e.target===ship)ship.hidden=true}
+  ship.onanimationend=e=>{
+    if(e.target!==ship)return
+    ship.hidden=true
+    still.width=still.height=0
+  }
 }
 function receive(next){
   const old=state,changed=old?.phase!==next.phase||old?.round!==next.round
@@ -233,7 +245,8 @@ function receive(next){
     if(me&&was){
       if(me.finish!=null&&was.finish==null)sound.cue('end')
       else if(me.jumps>was.jumps){
-        if(me.flowJumps>was.flowJumps)sound.cue('flow')
+        if(me.type==='double')sound.cue('double')
+        else if(me.flowJumps>was.flowJumps)sound.cue('flow')
         else if(me.drafts>was.drafts)sound.cue('draft')
         else if(me.boosts>was.boosts)sound.cue('boost')
         else if(me.rescues>was.rescues||was.reset)sound.cue('save')
@@ -248,7 +261,6 @@ function receive(next){
         if(found.some(a=>a.gems))sound.cue(found.some(a=>a.superOre)?'rare':'gem')
         for(const a of found)if(a.item)sound.cue(bad(a)?'warn':'pickup')
       }
-      if(charged(me,next.tick)&&!charged(was,old.tick))sound.cue('ready')
     }
     if(next.tick<0&&Math.ceil(-old.tick/HZ)!==Math.ceil(-next.tick/HZ))sound.cue('count')
     if(next.tick>=0&&old.tick<0)sound.cue('go')
@@ -257,7 +269,6 @@ function receive(next){
   }
   if(watching()&&(!follow||focus().dnf||next.tick-(focus().finish??Infinity)>=60||changed))cycle(1)
   $('watch').hidden=!watching()
-  $('touch').hidden=!!watching()
   hud()
 }
 function hud(){
@@ -276,6 +287,7 @@ function hud(){
   const secs=Math.max(0,Math.ceil((state.end-Math.max(0,state.tick))/HZ))
   const clock=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')
   const MARKS=marks(state.settings)
+  $('courseMap').setAttribute('aria-label',list.map(p=>p.name+' '+meters(p.y)).join(', '))
   display($('time'),clock)
   display($('position'),rank+' / '+list.length)
   display($('follow'),q.name+(q.finish!=null?' · Ziel':''))
@@ -296,13 +308,8 @@ function hud(){
   display($('flowCount'),surge?'Flow-Sprung!':q.flow+' / 20')
   $('flowMeter').value=surge?20:q.flow
   $('flow').classList.toggle('lit',surge||q.flow>=15)
-  const hot=charged(q,t)
-  $('charge').value=hot?CHARGE:CHARGE-q.ready+t
-  const button=matchMedia('(pointer:coarse)').matches?'Aktion':label('action')
-  const spring=matchMedia('(pointer:coarse)').matches?'Super':label('jump')+' · Super'
-  display($('ready'),q.cannon?button+' · Feuer!':q.armed?'Super ✓':hot?spring:'Supersprung')
-  $('jump').classList.toggle('hot',hot&&!q.armed)
-  $('action').classList.toggle('hot',!!(q.cannon||q.stock))
+  const button=label('action')
+  display($('fire'),q.cannon?button+' · Feuer!':'')
   $('wind').hidden=!q.assist
   if(q.assist){
     const percent=Math.round((aids[q.assist].rate-1)*100)
@@ -315,13 +322,14 @@ function hud(){
   if(q.triple)effects.push(names.triple+' ×'+q.triple)
   display($('item'),effects.join(' · '))
   display($('status'),q.until>t?(q.bad==='swap'?'⇄ ':'')+names[q.bad]:'')
+  $('effects').hidden=!(q.cannon||q.assist||effects.length||q.until>t)
   const i=q.splits.length-1,split=q.splits[i]
   $('split').hidden=i<0||t-split>120||q.finish!=null
   if(!$('split').hidden){
     const first=Math.min(...list.map(p=>p.splits[i]??Infinity))
     display($('split'),MARKS[i]+' m   ·   '+seconds(split)+'   ·   '+(first===split?'Bestzeit':'+'+seconds(split-first)))
   }
-  const msg=t<0?Math.ceil(-t/HZ):t<36?'LOS!':q.reset?'Zurück zur Plattform':q.finish!=null?'Angedockt!':''
+  const msg=t<0?Math.ceil(-t/HZ):t<36?'LOS!':q.reset?'Zurück zur Plattform':q.finish!=null&&t-q.finish>=DOCK?'Angedockt!':''
   $('banner').hidden=!msg
   if(msg)display($('banner'),String(msg))
   const sig=JSON.stringify(list.map(p=>[p.id,p.rank,p.name,p.finish,p.dnf,p.online,color(p)]))+follow+leader
@@ -359,7 +367,7 @@ function act(key){
 }
 function move(force=false,key){
   if(state?.phase!=='running'||watching()||ws?.readyState!==1)return
-  const down=k=>party.keys.codes('hoehenrausch',k).some(code=>keys.has(code))||pad.has(k)||[...fingers.values()].includes(k)
+  const down=k=>party.keys.codes('hoehenrausch',k).some(code=>keys.has(code))||pad.has(k)
   const n=Number(down('right'))-Number(down('left'))
   if(!force&&dir===n)return
   dir=n
@@ -369,7 +377,7 @@ function move(force=false,key){
   if(pending.length>32)pending.shift()
 }
 function clearInput(){
-  keys.clear();fingers.clear();pad.clear()
+  keys.clear();pad.clear()
   move()
   dir=0
 }
@@ -384,19 +392,9 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{keys.delete(e.code);move()})
 window.addEventListener('blur',clearInput)
 window.addEventListener('lancade-keys',()=>{clearInput();if(state?.phase==='lobby')menu()})
-for(const key of ['jump','action'])$(key).onpointerdown=e=>{e.preventDefault();act(key)}
-for(const el of [$('tower'),$('left'),$('right')]){
-  function pointer(e){
-    fingers.set(e.pointerId,el.id==='tower'?(e.clientX<innerWidth/2?'left':'right'):el.id)
-    move()
-  }
-  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pointer(e)}
-  el.onpointermove=e=>{if(fingers.has(e.pointerId))pointer(e)}
-  el.onlostpointercapture=el.onpointercancel=el.onpointerup=e=>{fingers.delete(e.pointerId);move()}
-}
 function gamepad(){
   if(!state||blocked()||!document.hasFocus()){
-    if(keys.size||pad.size||fingers.size)clearInput()
+    if(keys.size||pad.size)clearInput()
     return
   }
   let gp
@@ -438,6 +436,7 @@ function draw(now){
   const q=players.find(p=>p.id===follow)??players[0]
   options.follow=watching()
   art.draw(state,pads,players,q,lastFrame,options)
+  courseMap($('courseMap'),state.settings,players,q)
   if(state.tick>=0)sound.play(state.end-state.tick<=FINAL,q.flow)
 }
 function connect(){

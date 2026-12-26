@@ -80,7 +80,7 @@
   #keyNote{margin:3px 0 6px}
   #keyDone{padding-block:8px}
 }
-/* Leave room for two action rows and the footer on short phone screens. */
+/* Leave room for two action rows and the footer on short windows. */
 @media(max-height:680px){
   #keyGames{max-height:clamp(72px,94dvh - 374px,250px);overflow-y:auto;scrollbar-width:thin}
   #keyGames button{line-height:1.04}
@@ -101,4 +101,3 @@
   #keyNote{grid-area:5/2;min-height:0;font-size:13px;line-height:1.2}
   #keyFooter{grid-area:6/2}
 }
-

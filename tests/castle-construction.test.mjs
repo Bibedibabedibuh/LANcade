@@ -109,7 +109,7 @@ test('Der Held läuft auch zu entfernten Bauplätzen und beginnt erst bei Ankunf
 test('Abbruch und Tod erstatten nur die offenen Aufträge und geben die Plätze frei',()=>{
  for(const type of ['stop','move','attack','death','recall']){
   const {b,t,h}=team()
-  t.castle=2;t.stone=8
+  t.castle=2;t.stone=53
   b.command('a',build(850))
   assert.equal(b.command('a',build(800,15)),undefined)
   for(let i=0;i<10;i++)b.step()
@@ -121,7 +121,7 @@ test('Abbruch und Tod erstatten nur die offenen Aufträge und geben die Plätze 
   assert.equal(h.buildQueue.length,0)
   assert.equal(h.gold,460)
   assert.equal(h.constructing,null)
-  assert.equal(t.stone,8)
+  assert.equal(t.stone,53)
   assert.equal(b.command('b',build(800,15)),undefined)
   assert.equal(t.buildings.length,0)
  }
@@ -144,11 +144,11 @@ test('Baustellen erzeugen Holz-, Nagel- und Abschlussklänge nur bei Zustandswec
 test('Nur eine Mine pro Held, auch während Anreise, Bau und Upgrade',()=>{
  const {b,t,h}=team()
  t.castle=2
- Object.assign(h,{x:736,y:778,gold:5000})
+ Object.assign(h,{x:736,y:778,gold:6000})
  assert.match(b.command('a',build(270,7)),/Burghof/)
  assert.equal(b.command('a',build(736,7)),undefined)
  assert.match(b.command('a',{...build(840,7),append:true}),/eine Goldmine/)
- assert.equal(h.gold,4820)
+ assert.equal(h.gold,5850)
  b.step()
  assert.equal(t.buildings.length,1)
  assert.match(b.command('a',build(840,7)),/eine Goldmine/)
@@ -159,19 +159,20 @@ test('Nur eine Mine pro Held, auch während Anreise, Bau und Upgrade',()=>{
  assert.equal(mine.time,0)
  const before=h.gold
  for(let level=1;level<5;level++){
-  const price=upgrade(mine),gold=h.gold
+  if(level===4){assert.match(b.command('a',cmd),/Runenkunde/);t.tech[1]=true}
+  const price=upgrade(mine,t),gold=h.gold
   assert.ok(price>0)
   assert.equal(b.command('a',cmd),undefined)
   assert.equal(h.gold,gold-price)
   assert.match(b.command('a',build(480,7)),/eine Goldmine/)
-  for(let i=0;i<200;i++)b.structure(t,mine)
+  for(let i=0;i<[0,400,600,900,1200][level];i++)b.structure(t,mine)
   assert.equal(mine.level,level+1)
   if(level<3){
    assert.match(b.command('a',cmd),/Schloss/)
    t.castle++
   }
  }
- assert.equal(h.gold,before-1880)
+ assert.equal(h.gold,before-5243)
  assert.match(b.command('a',cmd),/Voll/)
  b.command('a',{type:'sell',b:mine.id})
  assert.equal(b.command('a',build(736,7)),undefined)
@@ -182,13 +183,13 @@ test('Persönliche Förderung zahlt jede Sekunde, pausiert im Tod und behält Br
  for(let level=1;level<=5;level++){
   mine.level=level
   const gold=h.gold
-  pay()
-  assert.equal(h.gold-gold,[0,2,3,5,8,12][level])
+  pay();pay()
+  assert.equal(h.gold-gold,[0,2,4,7,10,14][level])
  }
  mine.level=2;b.c.gold=75
- assert.equal(mineIncome(mine,b.c),2.25)
+ assert.equal(mineIncome(mine,b.c),1.5)
  const gold=h.gold
  pay();h.dead=2;pay();h.dead=0;pay();pay();pay()
- assert.equal(h.gold-gold,9)
+ assert.equal(h.gold-gold,6)
  assert.equal(t.heroes[1].gold,460)
 })

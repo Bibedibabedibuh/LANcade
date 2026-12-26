@@ -46,7 +46,7 @@ async function run(){
     await host.click('[data-game="'+game+'"] .enter')
     await h.locator(setup+' #start:enabled').waitFor()
     await host.locator('#roomLoad').waitFor({state:'hidden'})
-    await host.click('#gameKeys')
+    await host.frameLocator('#game iframe').locator('.room-player-keys').click()
     await host.click('#keyGamepad')
     await host.click('[data-layout="'+game+'Menu"]')
     for(const [id,key] of [['confirm','Pad3'],['right','Pad37'],['start','Pad2'],['back','Pad11']]){

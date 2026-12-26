@@ -8,6 +8,8 @@ const pack=JSON.parse(fs.readFileSync(path.join(folder,'classic.kart95'),'utf8')
 const track=pack.cups[0].tracks[0]
 const art=field=>PNG.sync.read(Buffer.from(pack.images[track[field]],'base64'))
 const kart=art('turns'),item=art('sprites')
+const sheet=file=>PNG.sync.read(fs.readFileSync(path.join(folder,file)))
+const catalog=sheet('catalog-drivers.png'),guests=sheet('guest-drivers.png')
 const w=480,h=247
 let pixels,seed=95
 function random(){
@@ -51,21 +53,21 @@ function sprite(img,u,v,size,cx,bottom,scale){
     const i=Math.floor(x/scale),j=Math.floor(y/scale),color=sample(i,j)
     const px=cx-size*scale/2+x,py=bottom-size*scale+y
     if(!(color&255)){
-      if(img===item&&[sample(i-1,j),sample(i+1,j),sample(i,j-1),sample(i,j+1)].some(t=>t&255))dot(px,py,0x231333)
+      if((img===item||img===guests&&j<20)&&[sample(i-1,j),sample(i+1,j),sample(i,j-1),sample(i,j+1)].some(t=>t&255))dot(px,py,0x231333)
       continue
     }
     dot(px,py,color>>>8)
-    if(img===kart){
+    if(img!==item){
       const sun=px<188?1:-1
       const rim=!(sample(i,j-1)&255)&&y%scale===0||!(sample(i+sun,j)&255)&&x%scale===(sun<0?0:scale-1)
-      if(rim&&j<27)dot(px,py,0xffdc77,.74)
+      if(rim&&j<size-5)dot(px,py,0xffdc77,.74)
     }
   }
 }
 function sparks(x,y,sign,size,colors){
   light(x,y,38*size,20*size,colors[0],.9)
   for(let i=0;i<52;i++){
-    const d=random(),dx=d*size*64,dy=d*size*(random()*50-12)
+    const d=random(),dx=d*size*63,dy=d*size*(random()*39-12)
     streak(x+sign*dx,y-dy,sign*(4+random()*15)*size,-dy*.4,colors[i%3],(i%4?2:4)*size)
   }
   for(const a of [-.3,.15,.55,1]){
@@ -73,7 +75,8 @@ function sparks(x,y,sign,size,colors){
     streak(x,y,sign*size*26*Math.cos(a),-size*26*Math.sin(a),0xffffff,2*size)
   }
 }
-function driver(id,frame,x,bottom,s,drift){
+function driver(img,row,frame,x,bottom,s,drift){
+  const cell=img.width/20
   shade(x,bottom-s,14*s)
   if(drift){
     const sign=drift>0?1:-1,colors=drift>0?[0x0764ff,0x22f3ff,0xebffff]:[0xff4915,0xffc427,0xfff9ae]
@@ -81,7 +84,7 @@ function driver(id,frame,x,bottom,s,drift){
     sparks(tx,ty,sign,s/4.5,colors)
     light(tx,bottom,8*s,2*s,colors[0],.77)
   }
-  sprite(kart,frame*32,id*32,32,x,bottom,s)
+  sprite(img,frame*cell,row*cell,cell,x,bottom,s)
   if(drift){
     const sign=Math.sign(drift),tx=x+sign*12*s,ty=bottom-2*s
     light(tx,ty,5*s,4*s,sign>0?0x00baff:0xff5500,.72)
@@ -89,15 +92,21 @@ function driver(id,frame,x,bottom,s,drift){
   }
 }
 async function render(){
+  const {catalogRow,drivers,guestRow,kirby}=await import('../app/public/kart95/drivers.js')
+  const row=name=>catalogRow(drivers.indexOf(name))
   pixels=await sharp(path.join(__dirname,'kart95-poster-track.png')).resize(w,h).removeAlpha().raw().toBuffer()
-  for(const [x,y,s] of [[455,110,2],[424,105,1],[405,100,1]]){
+  for(const [x,y,s] of [[447,45,2],[414,36,1],[392,40,1]]){
     light(x,y-8*s,12*s,12*s,0xffd21a,.33)
     sprite(item,7*16,0,16,x,y,s)
     if(s===2)star(x-7,y-23,6)
   }
-  driver(2,11,223,127,2)
-  driver(5,9,142,146,3,-1)
-  driver(0,11,308,175,5,1)
+  driver(kart,2,11,219,116,1.5)
+  driver(kart,5,9,174,128,2)
+  driver(catalog,row('Waluigi'),11,355,125,2.25)
+  driver(guests,guestRow(kirby),10,54,137,2.25)
+  driver(catalog,row('Sonic'),11,414,150,3)
+  driver(catalog,row('Wario'),9,116,149,3,-1)
+  driver(kart,0,11,281,178,5,1)
   // Incoming shell and a hot red trail across the foreground.
   shade(70,179,24)
   light(77,177,38,10,0xff2e38,.5)

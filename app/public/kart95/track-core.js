@@ -1,6 +1,9 @@
 import {installCircuitActors} from './gba-actors.js'
+import {circuitDriver,circuitSlip} from './gba-surfaces.js'
+import {themes} from './gba-materials.js'
 import {engineFor,integrate,vector,reflectWall,rebound,recover,recoilSpeed,clearMotion,turnUnit,unit,scale,enterWater,waterMotion,rampMotion} from './physics.js'
 import {navigation,planRecovery,moveRecovery,carryCrushed,flatRise,cloudAnchor,approachLift,rescueSprites} from './rescue.js'
+import {installDeluxe} from './deluxe.js'
 import {ticks,coinGround,losses,trialGroups} from './rules.js'
 import {bufferCamera} from './camera.js'
 import {updateGuide} from './guide.js'
@@ -18,7 +21,7 @@ export function clockText(ms){
 }
 
 export const tracks=[],packs=[],cups=[]
-export const packNames=new Map([['classic','Classic'],['horizons','Horizons'],['super-circuit','Super Circuit']])
+export const packNames=new Map([['classic','Classic'],['horizons','Horizons'],['super-circuit','Super Circuit'],['deluxe','Deluxe']])
 // Host and guests use the same ordered manifest. Records use stable keys, never install order.
 export function setExpansions(extra){
   packs.length=0
@@ -39,6 +42,10 @@ export function setExpansions(extra){
   }
 }
 export const cupFor=i=>cups[tracks[i].cup]
+// Keep the original manifest indices for saved settings, weather and records.
+// Super Circuit slots 32–51 are copies of Classic. 24–27 are its arenas.
+export const selectableCourse=i=>!!tracks[i]&&!(cupFor(i).pack==='super-circuit'&&/^gba-(3[2-9]|4\d|5[01])$/.test(tracks[i].id))
+export const selectableCup=cup=>selectableCourse(cup.first)
 export function courseInCup(first,heat){
   const cup=cupFor(first)
   return cup.first+(first-cup.first+heat)%cup.tracks.length
@@ -60,6 +67,13 @@ export function orbit(p,tick,i){
   const a=tick*.077+(p.orbitSlots?.[i]??i)*2*Math.PI/3
   return {x:p.x+Math.cos(a)*2.1,y:p.y+Math.sin(a)*2.1}
 }
+// LAN clients see the same schools as the host, even across a zone cut.
+// The standalone cartridge replay retains its single four-sprite group.
+export function courseFish(state,driver){
+  if(!state.swimmers)return
+  return state.settings?.preset?Object.values(state.swimmers).flat():state.swimmers[driver.sector]
+}
+
 export function pickups(road,enabled=classicItems){
   if(road.art?.drops)return road.art.drops.filter(d=>enabled||!d[2]).map(([x,y,box])=>({
     ...road.world(x,y),box:!!box,wait:0,
@@ -111,7 +125,11 @@ export function course(index=0,mirror=false,mode='race'){
   // Restrict projection to the current stretch. No jumping to an adjacent lane.
   function locate(p){
     let dist=Infinity,side=0,s=0,dir=0
-    const base=Math.floor(p.s/step)
+    // Mario Circuit 5 crosses its own lower road. After a short jump
+    // the western exit is unambiguously back on the earlier stretch.
+    const rejoin=road.dx===24&&!p.air&&!p.rampZ&&p.x< -112&&p.x> -124&&
+      p.y*flip> -17&&p.y*flip<0&&wrap(p.s,length)>865&&wrap(p.s,length)<930
+    const base=Math.floor((rejoin?Math.floor(p.s/length)*length+500:p.s)/step)
     const radius=Math.abs(p.side)>22?Math.min(96,Math.floor(count*.1)):4
     for(let i=base-radius;i<=base+radius;i++){
       const a=nodes[wrap(i,count)],x=p.x-a.x,y=p.y-a.y
@@ -134,6 +152,8 @@ export function course(index=0,mirror=false,mode='race'){
     cells.fill(runs.charCodeAt(i+1),k,k+n);k+=n
   }
   const flip=mirror?-1:1
+  road.gba=themes[cfg.id]!=null
+  road.oil=!cfg.grid&&cells.includes(24)
   road.arena=cfg.arena
   if(cfg.arena)road.arenaLayout=cells.slice()
   road.mapUnit=3.2*resolution
@@ -197,7 +217,8 @@ export function course(index=0,mirror=false,mode='race'){
     // already uses the clean floor. Only the live collision map changes.
     const coins=cfg.drops.filter(d=>!d[2]).map(([x,y])=>(y-.5)*128+x-.5)
     const material=coinGround[cfg.key.startsWith('horizons/')?'horizons':'classic'][cfg.theme]
-    road.setCoin=(cell,available)=>{cells[cell]=available?26:material}
+    const underCoin=cfg.coinMaterials&&new Map(coins.map((cell,i)=>[cell,cfg.coinMaterials[i]]))
+    road.setCoin=(cell,available)=>{cells[cell]=available?26:underCoin?.get(cell)??material}
     let previous='1'.repeat(panels.length+coins.length)
     road.syncPanels=(available,enabled)=>{
       // Disabling items removes the boxes from the wire bit string.
@@ -217,23 +238,25 @@ export function course(index=0,mirror=false,mode='race'){
   // In Time Trial the castle blocks stay suspended at Z=16. Their
   // anchors use tile centres rather than the far corner of each cell.
   const suspended=mode==='trial'&&(cfg.objectType===2||cfg.objectType===6)
-  // GP plants share the trial's four active slots at tile centres.
-  road.moleGrid=mode==='cup'&&cfg.objectType===3
-  const plantGrid=mode==='cup'&&cfg.objectType===4
+  // All race formats use the same anchored plants and timed moles.
+  // Otherwise the contact pass falls back to a generic weapon hit.
+  const raceGrid=mode==='cup'||mode==='race'||mode==='series'
+  road.moleGrid=raceGrid&&cfg.objectType===3
+  const plantGrid=raceGrid&&cfg.objectType===4
   road.castle=mode==='cup'&&cfg.objectType===2&&cfg.obstacles.length===16
   const centered=cfg.pipeCuts||mode==='trial'||plantGrid||road.moleGrid||road.castle
-  const offset=(mode==='trial'||mode==='cup')&&cfg.theme===2 ? 1.25 : centered ? .5 : 1
+  const offset=cfg.id.startsWith('dx-')?.5:(mode==='trial'||mode==='cup')&&cfg.theme===2 ? 1.25 : centered ? .5 : 1
   road.obstacles=cfg.obstacles.map(([x,y])=>{
     const pos=road.world(x+offset,y+offset)
     return suspended?{...pos,lift:16*.4}:pos
   })
   if(cfg.props)installCircuitActors(road,cfg.props)
   const groups=(mode==='trial'||mode==='cup'&&cfg.objectType===1||plantGrid||road.moleGrid||road.castle)&&trialGroups[cfg.key.startsWith('horizons/')?'horizons':'classic'][Number(cfg.id.slice(4))]
-  if(groups?.zones&&cfg.objectType===1){
+  if(groups?.zones&&cfg.objectType===1&&!cfg.id.startsWith('dx-')){
     const {zones,points}=groups
     road.obstacles=Array.from({length:points.length/2},(_,i)=>road.world(points[2*i]+.5,points[2*i+1]+.5))
     road.groupAt=zone=>zones[zone]??zones.at(-1)
-  }else if(groups?.cuts&&(road.castle||[3,4].includes(cfg.objectType))){
+  }else if(groups?.cuts&&!cfg.id.startsWith('dx-')&&(road.castle||[3,4].includes(cfg.objectType))){
     const {cuts}=groups
     road.groupAt=zone=>4*(cuts.filter(c=>c<=zone).length%cuts.length)
     if(road.castle)road.rearGroupAt=zone=>4*groups.rearCuts.filter(c=>c<=zone).length
@@ -263,12 +286,13 @@ export function course(index=0,mirror=false,mode='race'){
         // The probe samples one map pixel ahead. A grid slot right
         // behind a ramp can launch a stationary kart at the green light.
         const probe=road.surface(point.x,point.y-flip*.4)
-        if(probe===16||probe===22||probe>=128||probe>=32&&probe<64)continue
+        if(probe===16||probe===22||probe===28||t===28||probe>=128||probe>=32&&probe<64)continue
       }
       if(t<128&&(t<32||t>=64))return {...point,s:s-i,side:i?0:side}
     }
     return {...at(s),s,side:0}
   }
+  if(cfg.id.startsWith('dx-'))installDeluxe(road,cells)
   return road
 }
 
@@ -298,6 +322,8 @@ export function tyreSlip(p){
     !!(p.drift||p.skid&&Math.abs(p.slide||0)>160||p.skidSpin||p.banana)
 }
 export function cancelDrift(p){
+  delete p.driftInput
+  delete p.driftBend
   p.drift=false
   p.driftDir=p.charge=p.spark=p.turbo=p.turboLevel=0
 }
@@ -356,7 +382,7 @@ function beginRescue(p,road,tile){
 function recoverKart(p,road,keys,cc){
   p.dx=p.dy=0
   if(p.rescue===1){
-    const hoisted=p.fall?.duration
+    const hoisted=!!p.fall
     const top=p.fall?.abyss?cloudAnchor(p.driver):40
     // Keep the last buffered OBJ pose across resetKart for one frame.
     if(p.fall?.abyss)p.exitLift=rescueSprites(p,1).shift
@@ -392,6 +418,12 @@ function recoverKart(p,road,keys,cc){
 function advanceHop(p,pressed){
   // $80:B586. The feather loads its vertical impulse on the button tick.
   if(p.feather){
+    if(p.balloonFlight){
+      const age=175-p.feather
+      p.hopV=age<=160?[64,32,24,16,8,6,4,2,1,0][(age-1)>>4]:-26*(age-160)
+      p.hopZ+=p.hopV
+      return false
+    }
     if(p.feather===36){p.hopV=480;p.hopZ=1}
     else {p.hopV-=26;p.hopZ+=p.hopV}
     return false
@@ -523,7 +555,15 @@ export function advanceDriver(p,keys,road,cc,onCoin,extensions){
   p.shellView=p.shellYaw
   const charging=(keys&GAS)&&(keys&DRIFT)&&(keys&(LEFT|RIGHT))
   const airborne=p.hopping&&p.air<18
+  const inFlight=p.air||p.skipV!=null||p.water<0
   advanceKart(p,keys,road,cc,onCoin,extensions)
+  // Randing_grand reads the ground under the wheels, although the
+  // engine still uses the takeoff grip on this tick.
+  if(inFlight&&!p.air&&p.skipV==null&&!p.water&&!p.rescue){
+    const ground=road.surface?.(p.x,p.y-(road.gba?0:road.mirror?-.4:.4))
+    p.landingCount=(p.landingCount||0)+1
+    p.wetLanding=ground===92||ground===94||!!p.puddle
+  }
   if(p.fall?.abyss&&p.rescue===p.fall.duration+1)p.fall.entryLift=lift
   // $80:B0EE drains the false-start revs after applying this tick's
   // acceleration. The driver recovers on the following tick.
@@ -609,9 +649,65 @@ function advanceCrush(p){
   return true
 }
 
+// Count actual contacts. The LAN client can miss an entire takeoff or
+// the first locked frame between two successive snapshots.
+function wallContact(p,tile){
+  p.wallHit=(p.wallHit||0)+1
+  p.wallMaterial=tile
+}
+function takeoffSound(p,sound){
+  p.takeoffCount=(p.takeoffCount||0)+1
+  p.takeoffSound=sound
+}
+// Stormy Jungle. WRAM $101F/$1026, $10EA. The barrel preserves the
+// incoming direction and holds for 30 fields before applying its impulse.
+const barrelLaunch={34:[1955,503],37:[1617,437],43:[1565,521]}
+function barrelFlight(p,road,keys){
+  const [speed,rise]=barrelLaunch[road.dx]
+  const age=++p.barrel-1
+  p.held=keys
+  if(age<30){
+    p.rampZ=486;p.air=1
+    return
+  }
+  if(age===30){
+    p.barrelOut=(p.barrelOut||0)+1
+    p.rampZ=1152;p.rampV=rise
+    p.v=speed*scale
+    vector(p,speed)
+  }else{
+    p.x+=p.dx*unit;p.y+=p.dy*unit
+    road.updateZone?.(p)
+    const point=road.locate(p)
+    p.s=point.s;p.side=point.side
+    p.rampV-=26
+  }
+  p.rampZ+=p.rampV
+  if(p.rampZ<=0){
+    p.air=p.rampZ=p.rampV=0
+    delete p.barrel
+  }
+}
 function advanceKart(p,keys,road,cc,onCoin,extensions){
+  const gba=road.gba
+  const probeOffset=gba?0:road.mirror?-.4:.4
+  if(gba){
+    p.gbaDriver=circuitDriver(p)
+    if(p.floorSpin&&!p.skidSpin)p.floorSpin=false
+  }
+  else if(p.gbaDriver!=null)delete p.gbaDriver
   if(p.exitLift!=null)delete p.exitLift
-  if(p.rescueCost&&!--p.rescueCost)p.coins=Math.max(0,p.coins-2)
+  if(!p.lakituExit&&p.liftCoins)delete p.liftCoins
+  if(p.rescueCost&&!--p.rescueCost){
+    // Jugem.asm set_coin_flag -> Coin.asm init_lift. Never spawn loose coins.
+    p.liftCoins=Math.min(p.coins,2)
+    p.coins-=p.liftCoins
+  }
+  if(p.balloonFlight){
+    if(p.feather<=2||p.rescue||p.spin){delete p.balloonFlight;p.feather=p.air=0}
+    else keys&=~(DRIFT|BRAKE)
+  }
+  if(p.itemSteering&&(!p.boost||!p.mushroom))delete p.itemSteering
   if(!p.boost)p.mushroom=false
   else if(p.mushroom&&p.bump)p.boost++
   if(p.rescueShield!==p.shield)p.rescueShield=0
@@ -623,10 +719,14 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
       }
       return
     }
-    // Yoshi Desert ejects the kart after 92 ticks. Give the player enough
-    // clearance to leave the quicksand even when the plant faces a wall.
-    p.heading=p.dir=road.at(p.s).dir;p.air=35;p.launch=36;p.v=26
-    vector(p,912)
+    // 8040C3C. The pit ejects along the course heading. Height starts
+    // at 1/256 px with a 0x2f0 impulse, giving 57 ticks of flight.
+    p.heading=p.dir=road.at(p.s).dir
+    p.air=p.launch=57;p.v=496*scale
+    p.rampV=752;p.rampZ=1;p.rampForce=p.force=p.faceOffset=0
+    p.pitFlip=true
+    vector(p,496)
+    return
   }
   if(p.rivalMini&&!p.mini)p.rivalMini=false
   if(p.star&&!p.rivalStar)p.star--
@@ -652,6 +752,12 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
   if(p.shellSpin||p.banana)p.spin=1
   applyShellLoss(p)
   if(p.mushroom&&p.impact){p.mushroom=false;p.boost=0}
+  if(p.barrel){
+    if(p.rescue||p.spin||p.crush||!barrelLaunch[road.dx]){
+      delete p.barrel
+      p.air=p.rampZ=p.rampV=0
+    }else return barrelFlight(p,road,keys)
+  }
   if(p.rocket&&extensions)return extensions.autopilot(p,road,keys)
   if(p.rescue){
     road.updateZone?.(p)
@@ -671,16 +777,18 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
   if(p.water||p.waterExit){
     const x=p.x,y=p.y,swimming=p.water,facing=p.dir
     p.x+=p.dx*unit;p.y+=p.dy*unit
-    const probe=p.y-(road.mirror?-.4:.4)
+    const probe=p.y-probeOffset
     const t=road.surface(p.x,probe)
+    if(gba)p.floorTile=t
     const shore=t<32||t>=64&&t<128
     const landing=p.water<0&&!p.waterBump&&p.waterZ+p.waterV-26<0
     if(t>=128&&landing){
       // Landing on the bank's wall starts a grounded recoil. A water
       // lock here would survive the landing and suppress the next hit.
       p.water=p.waterV=p.waterZ=0
-      const vertical=road.surface(p.x,y-(road.mirror?-.4:.4))>=128
+      const vertical=road.surface(p.x,y-probeOffset)>=128
       const horizontal=road.surface(x,probe)>=128
+      wallContact(p,t)
       rebound(p,vertical,vertical===horizontal)
     }else if(shore&&landing){
       // A dry landing keeps the accumulated steering rack.
@@ -688,16 +796,18 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
       integrate(p,cc,steer,!!(keys&GAS),!!(keys&BRAKE),!!(keys&DRIFT),t,false,road.art?.theme,false,p.material)
     }else if(t>=128&&p.water>0&&!p.waterBump){
       const rack=p.rack
-      rebound(p,road.surface(p.x,y-(road.mirror?-.4:.4))>=128)
+      wallContact(p,t)
+      rebound(p,road.surface(p.x,y-probeOffset)>=128)
       p.swimSteer=Number(!!(previous&RIGHT))-Number(!!(previous&LEFT))
       p.heading=p.dir=facing+p.swimSteer*128*turnUnit
       p.rack=rack;p.impact=0;p.waterBump=9;p.waterRebound=true;p.water++
     }else{
       const lastSteer=Number(!!(previous&RIGHT))-Number(!!(previous&LEFT))
       if(t>=128&&p.water<0&&p.waterZ<1024&&!p.waterBump){
+        wallContact(p,t)
         // A low skip can reach a projecting corner from open water.
         // As on land, test both axes before choosing the rebound.
-        const vertical=road.surface(p.x,y-(road.mirror?-.4:.4))>=128
+        const vertical=road.surface(p.x,y-probeOffset)>=128
         const horizontal=road.surface(x,probe)>=128
         reflectWall(p,vertical,vertical===horizontal)
         p.waterBump=10;p.skipWall=true;p.swimSteer=lastSteer
@@ -709,11 +819,11 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
     }
     road.updateZone?.(p)
     if(swimming>0&&p.waterExit){
-      p.exitTop=Math.min(32,swimming-183)
+      p.exitTop=Math.min(32,swimming-(gba?104:183))
       p.lakituExit=Math.max(0,p.exitTop+34)
     }
     if(!p.waterBump)p.swimSteer=0
-    if(p.water>=260){p.heading=p.dir=facing;beginRescue(p,road,34)}
+    if(p.water>=(gba?145:260)){p.heading=p.dir=facing;beginRescue(p,road,34)}
     else if(!p.water&&!p.waterExit)p.waterRebound=false
     if(!p.water&&!p.waterExit&&!p.rescue){
       const pt=road.locate(p)
@@ -743,7 +853,7 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
       // state. Advance only this step's copy of Lakitu's lift.
       p.crush.hoist={...p.crush.hoist}
       carryCrushed(p,p.crush.hoist)
-    }else if(!routed&&road.surface?.(p.x,p.y-(road.mirror?-.4:.4))===36){
+    }else if(!routed&&road.surface?.(p.x,p.y-probeOffset)===36){
       const fall=planRecovery(p,road,36)
       if(fall){
         const {tx,ty,rotation,flip,wait,height,travel}=fall
@@ -756,17 +866,33 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
     p.s=pt.s;p.side=pt.side
     return
   }
-  let tile=overWall?64:road.surface?.(p.x,p.y-(road.mirror?-.4:.4))
+  let tile=overWall?64:road.surface?.(p.x,p.y-probeOffset)
+  if(gba){
+    p.floorTile=tile
+    // A198 dispatches by low nibble below 0x20, including Sunset Wilds' 0.
+    if(tile===0)tile=16
+    if(tile===18&&p.v/scale+(p.force||0)<384-1e-8)tile=p.material??64
+    p.puddle=tile===28&&!p.air&&!p.rampZ
+    if(tile===28||tile===24){
+      if(!p.floorDelay&&!p.air&&!p.rampZ&&!p.spin&&!p.skidSpin&&!p.star&&!p.mega&&!p.rocket&&!p.ghost&&p.v>=768*scale){
+        const flip=p.mirror?-1:1
+        p.floorLean=(p.lean||0)*flip
+        p.floorDirection=p.floorLean<0?-flip:flip
+        p.floorDelay=60
+        cancelDrift(p)
+        p.slide=p.skid=p.slideTime=p.rack=0
+      }
+      tile=p.material??64
+    }
+    if(tile===132&&p.star&&!p.air&&!p.rampZ){
+      wallContact(p,tile)
+      p.breakIndex=road.tileIndex(p.x,p.y)
+      tile=78
+    }
+  }
   // A class-8A plant owns the sand pit. The host resolves its capture
   // against the authored tile, with no second Lakitu rescue on the client.
   if(tile===42&&road.art?.id==='gba-10')tile=82
-  // Luigi Circuit uses 0x1c for puddles, not the SNES bump.
-  if(tile===28&&road.art?.id==='gba-8'){
-    if(!p.puddle&&!p.air&&!p.star&&!p.shield&&!p.rocket&&!p.mega&&p.v>=512*scale){
-      cancelDrift(p);p.spin=24;p.v*=.75
-    }
-    p.puddle=true;tile=64
-  }else if(p.puddle)p.puddle=false
   // $80:B69E. A shallow-water skip retains the entry material through
   // landing. The motor still runs, unlike a launch from a ramp.
   p.skipLanding=false
@@ -786,6 +912,7 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
     if(speed>=256-1e-8){
       if(p.hopping)p.air=p.hopping=p.hopV=0
       p.hopZ=1;p.skipV=128
+      takeoffSound(p,'seam')
     }
   }
   // $81:B7C1 updates the GP coin count before the engine reads its cap.
@@ -800,17 +927,30 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
       if(!p.air)p.air=15
     }
     if(tile===22&&!p.air&&!p.star&&!p.spin){
+      if(gba&&!p.onFloorBoost)p.floorBoost=(p.floorBoost||0)+1
       p.ink=0
       // $80:B47B reloads the boost on each occupied tile.
       p.mushroom=true
-      p.boost=Math.max(31,p.boost)
+      p.boost=Math.max(gba?34:31,p.boost)
     }
-    // $80:B425 checks the incoming speed word before oil starts a spin.
-    if(tile===24&&p.v>=768*scale&&!p.star&&!p.ghost&&!p.shield&&!p.air&&!p.skidSpin){
+    if(gba)p.onFloorBoost=tile===22&&!p.air&&!p.star&&!p.spin
+    // Start_slip_mark ($80:B425): $0300 incoming speed and no star.
+    // Post-hit protection guards against weapons, not slippery ground.
+    let oil=tile===24
+    // On live SNES courses also sample the two visible tyre tracks.
+    // GBA uses the same material number for ice patches on Snow Land.
+    if(!oil&&road.oil&&extensions&&tile>=64&&tile<80&&p.v>=768*scale){
+      const ox=.86*Math.sin(dir),oy=.86*Math.cos(dir)
+      const y0=p.y-(road.mirror?-.4:.4)
+      oil=road.surface(p.x-ox,y0+oy)===24||road.surface(p.x+ox,y0-oy)===24
+    }
+    if(oil&&p.v>=768*scale&&!p.star&&!p.ghost&&!p.mega&&!p.rocket&&
+       !p.air&&!p.rampZ&&p.skipV==null&&!p.spin&&!p.skidSpin){
       cancelDrift(p)
-      if(routed){p.spin=30;p.shield=75}
+      if(routed)p.spin=30
       else{
         const flip=p.mirror?-1:1
+        p.lean??=0
         p.skidSpin=p.lean*flip<0?-flip:flip
         p.spin=1
         p.slide=p.skid=p.slideTime=0
@@ -821,9 +961,18 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
   // hit a wall before touching the ground, just like a feather jump.
   const rampLanding=p.rampZ>0&&!p.air
   const perimeter=!p.air&&Math.max(Math.abs(p.x),Math.abs(p.y))>=192*(road.art?.resolution??1)
+  // BGcheck_back holds the last address sampled below four pixels.
+  // BG_mirror decodes a signed address delta on 128-tile maps.
+  const firstLow=p.rampZ>0&&p.rampZ<1024&&p.rampZ-p.rampV>=1024
+  let rampDelta
+  if(p.rampZ>0&&p.rampZ<1024&&road.tileIndex&&road.art?.resolution!==2){
+    const address=road.tileIndex(p.x,p.y-probeOffset)
+    if(firstLow&&p.rampProbe!=null)rampDelta=address-p.rampProbe
+    p.rampProbe=address
+  }else if(!p.rampZ&&p.rampProbe!=null)delete p.rampProbe
   // $80:FA5A skips the wall probe above four pixels. When the first
-  // low probe is already in a wall there is no entry face. $FAEA
-  // reflects only subsequent changes of tile until the kart escapes.
+  // low probe is already in a wall there is no entry face. BG_mirror
+  // still locks steering and the first clear tile applies restitution.
   if(p.embeddedLanding&&tile<128){
     p.embeddedLanding=false
     if(tile===36&&p.rampZ){
@@ -843,7 +992,11 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
     }
   }
   if(!routed&&tile>=128&&(!p.launch||perimeter||p.rampZ>0&&p.rampZ<1024)){
-    const buried=p.embeddedLanding||p.rampZ>0&&p.rampZ<1024&&p.rampZ-p.rampV>=1024
+    // BGcheck-p.asm select_1. A jump across several rows can leave
+    // the table entirely (mirror_error), so there is no entry normal.
+    const face=rampDelta<0?Math.max(0,-rampDelta-122):rampDelta===1?0:rampDelta-126
+    const xFace=face===0||face===4,yFace=face===2||face===6
+    const buried=p.embeddedLanding||firstLow&&!(face>=0&&face<8)
     if(buried){
       const flip=road.mirror?-1:1
       const cell=v=>Math.floor((v/.4+512+1e-8)/8)
@@ -861,6 +1014,11 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
         p.dy=(quadrant===1||quadrant===2?256:-256)*flip
       }
       if(p.rampZ)rampMotion(p,road.art?.theme)
+      if(p.embeddedLanding===1){
+        wallContact(p,tile)
+        cancelDrift(p)
+        rebound(p,false,false,true)
+      }
       return
     }
     if(p.rampZ)rampMotion(p,road.art?.theme)
@@ -868,16 +1026,17 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
     cancelDrift(p)
     if(p.mushroom)p.boost++
     else p.boost=0
-    const probe=y-(road.mirror?-.4:.4)
+    const probe=y-probeOffset
     // A diagonal can strike two inside faces on consecutive ticks.
     // Only reflect axes crossed this tick. At a protruding corner both
     // projected axis probes remain clear, so both components reverse.
-    const inside=!p.feather&&!featherLanding&&road.surface(x,probe)>=128&&p.impact!==1
+    const inside=!firstLow&&!p.feather&&!featherLanding&&road.surface(x,probe)>=128&&p.impact!==1
     if(inside&&!p.rampZ){resetKart(p,road);return}
-    const vertical=road.surface(p.x,probe)>=128
-    const horizontal=road.surface(x,p.y-(road.mirror?-.4:.4))>=128
+    const vertical=xFace||!yFace&&road.surface(p.x,probe)>=128
+    const horizontal=yFace||!xFace&&road.surface(x,p.y-probeOffset)>=128
+    wallContact(p,tile)
     rebound(p,inside?false:vertical,!inside&&vertical===horizontal&&!p.feather&&!featherLanding,inside)
-    if(tile===130||tile===132)p.breakIndex=road.tileIndex(p.x,p.y-(road.mirror?-.4:.4))
+    if(tile===130||tile===132)p.breakIndex=road.tileIndex(p.x,p.y-probeOffset)
   }else if(!p.impact||recover(p,steer,!!(keys&(DRIFT|BRAKE)),!!(keys&GAS),featherLanding,!!(keys&BRAKE),cc,landed)===false){
     const pending=p.force
     // The landing tick still uses the takeoff material for acceleration.
@@ -888,19 +1047,16 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
        (p.skid||(p.lean||p.slide)&&p.v/scale+(p.force||0)>=512)){
       p.skid=0;p.push=1
     }
-    const surface=p.lowRamp||p.rampZ||bump||landed?p.material??64:tile??64
+    const surface=p.lowRamp||p.rampZ||bump||landed||gba&&p.skipV!=null?p.material??64:tile??64
     integrate(p,cc,steer,!!(keys&GAS),!!(keys&BRAKE),!!(keys&DRIFT),surface,bump,road.art?.theme,rampLanding&&tile===34,undefined,landed&&tile===34)
     if(landed&&p.rampImpact){p.rampImpact=false;p.releaseRebound=2}
     // A glancing impact during a previous spin clears the spin control
     // word after the movement update, leaving one last deceleration.
     if(p.keepImpulse){p.force=pending;p.keepImpulse=false}
     if(!routed&&(p.lowRamp||p.rampZ||(tile===16||bump)&&!p.air&&!p.launch)){
-      // Native GBA castle gaps span up to eight tiles. Allow a full
-      // take-off arc at 50cc without altering horizontal speed or steering.
-      const gbaRamp=road.art?.resolution===2&&tile===16&&!p.rampZ&&!p.lowRamp
-      const rise=gbaRamp?(p.boost?460:348):0
+      if(!p.rampZ&&!p.lowRamp)takeoffSound(p,bump?'dirtjump':p.mushroom?'dashjump':'jump')
       if(p.mushroom){p.mushroom=false;p.boost=0}
-      rampMotion(p,road.art?.theme,bump,rise)
+      rampMotion(p,road.art?.theme,bump)
       // A kart lock delays consumption of the full pending thrust.
       if(kartLocked)p.force=pending
     }
@@ -911,6 +1067,12 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
     if(p.impact<=9)p.force=pending
   }
   if(p.feather||featherLanding)p.faceOffset=pose
+  if(p.pitFlip){
+    if(!p.rampZ||p.rampV<0&&p.air<=25)p.pitFlip=false
+    else p.faceOffset=(57-p.air)*(p.mirror?2048:-2048)
+  }
+  if(road.sandPull&&!p.air&&!p.rampZ&&!p.star&&!p.boost&&!p.rocket)road.sandPull(p)
+  if(gba)circuitSlip(p,(keys&BRAKE)&&!steer,p.v/scale)
   if(routed)return
   if(tile===34&&(!p.air||p.hopping&&p.air>=17)&&!p.launch&&!featherLanding){
     p.ink=0

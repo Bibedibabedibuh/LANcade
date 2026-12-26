@@ -230,27 +230,44 @@ test('bonus is positive, mystery can backfire only in sabotage modes, trailing p
   assert.equal(b.buff.until,a.buff.until)
 })
 
-test('all effects last ten seconds even in escalation and while behind',()=>{
+test('all effects expire with the current leg, including moving AWP',()=>{
   for(const mode of ['chaos','custom','escalation'])for(const kind of [...BUFFS,...ATTACKS]){
-    const s=match(mode).state,[a,b]=s.players
+    const r=match(mode),s=r.state,[a,b]=s.players
+    for(let i=1;i<6;i++){
+      r.advance(s.endAt)
+      r.advance(s.nextStageAt)
+    }
+    r.advance(s.now+1600)
+    assert.equal(s.leg,6)
+    assert.equal(s.stage,3)
+    assert.ok(s.target.motion)
     b.score=3
     applyItem(s,a,kind,()=>0)
     const recipient=BUFFS.includes(kind)?a:b
-    assert.ok(effect(recipient,kind,s.now+9999))
-    assert.ok(!effect(recipient,kind,s.now+10000))
+    r.advance(s.now+17000)
+    assert.ok(effect(recipient,kind,s.now))
+    assert.ok(effect(recipient,kind,s.endAt-1))
+    assert.ok(!effect(recipient,kind,s.endAt))
+    r.advance(s.endAt)
+    assert.ok(!recipient.buff&&!recipient.debuff)
   }
 })
 
-test('distinct powers keep separate countdowns, duplicate pickups refresh only their own timer',()=>{
-  const s=match().state,p=s.players[0]
+test('distinct powers last together, duplicate pickups do not stack and early victory clears them',()=>{
+  const r=match(),s=r.state,p=s.players[0]
   for(const [i,kind] of ['eagle','wall','magnet','wall'].entries()){
     s.now=i*1500
     applyItem(s,p,kind,()=>0)
   }
   assert.equal(p.otherBuffs.length,2)
-  assert.ok(effect(p,'eagle',9999)&&effect(p,'magnet',9999)&&effect(p,'wall',9999))
-  assert.ok(!effect(p,'eagle',10000)&&effect(p,'magnet',10000))
-  assert.ok(!effect(p,'magnet',13000)&&effect(p,'wall',14499)&&!effect(p,'wall',14500))
+  r.advance(21000)
+  r.advance(22000)
+  for(const kind of BUFFS)assert.ok(effect(p,kind,s.now))
+  applyItem(s,p,'smoke',()=>0)
+  p.kills=s.goal-1
+  assert.equal(shoot(r,p.id,s.target),'hit')
+  assert.ok(s.nextStageAt)
+  assert.ok(!p.buff&&!p.otherBuffs&&!s.players[1].debuff)
 })
 
 test('team contributions combine, friendly sabotage is blocked and Mystery can still backfire',()=>{

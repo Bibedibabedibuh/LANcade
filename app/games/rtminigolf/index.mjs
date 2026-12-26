@@ -1,5 +1,5 @@
 import {Presentation,honors} from '../../presentation.mjs'
-import {match,step,shoot,place,giveUp,standings,result} from './match.mjs'
+import {match,step,shoot,place,giveUp,standings,result,botsOnly} from './match.mjs'
 import {HZ,tours} from '../../public/rtminigolf/courses.js'
 
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
@@ -9,6 +9,7 @@ const validLevel=n=>Number.isInteger(n)&&n>=0&&n<3
 export function createGame({host,session=false,beforePractice,onChange,beforeStart,onStart,onResult,broadcastView,clock=()=>performance.now()}){
   const people=new Map([[host.id,seat(host)]]),bots=[],podium=new Presentation(session)
   let m,closed=false,round=0,seconds=80,tour=0,contacts=true,epoch=0,ticks=0,botId=0,training=false
+  let scoring='strokes'
   const running=()=>m&&m.phase!=='finished'
   const player=id=>m?.players.find(p=>p.id===id)
   function lineup(){
@@ -27,7 +28,8 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     if(closed)return
     const state={round,seconds,tour,contacts,index:m?.index,session,hostId:host.id,phase:m?.phase??'lobby',
       tick:m?.tick,hole:m?.hole,gate:m?.gate,resume:m?.resume,events:m?.events,waters:m?.waters,
-      players:m?.players??lineup(),report:podium.snapshot(),ranking:m&&standings(m.players)}
+      scoring,speed:m?.speed??1,canSpeed:!!m&&botsOnly(m),
+      players:m?.players??lineup(),report:podium.snapshot(),ranking:m&&standings(m.players,scoring,m.tick)}
     const payload=JSON.stringify({type:'state',state},(key,value)=>
       ['helper','hits','safe','botAt','rim','slow','contact'].includes(key)?undefined:
         typeof value==='number'&&!Number.isInteger(value)?Math.round(value*100)/100:value)
@@ -39,14 +41,20 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
   function advance(){
     if(!running())return
     const until=Math.floor((clock()-epoch)*HZ/1000)
-    while(ticks<until&&running()){ticks++;step(m)}
+    // Keep wall time separate from simulation time. Never multiply physics dt,
+    // player scores, or the break and countdown of the following hole.
+    while(ticks<until&&running()){
+      ticks++
+      step(m)
+      for(let extra=1;extra<m.speed;extra++)step(m)
+    }
     if(!running()){
       podium.begin(m.players.length,honors(m.players.filter(p=>!p.dnf),[
         ['banked','Bandenkönig','Über Bande eingelocht'],['assists','Ehren-Caddie','Fremde Kugeln versenkt'],
         ['ice','Kalt wie Eis','In den letzten fünf Sekunden eingelocht']
       ]),()=>broadcast())
       broadcast()
-      if(!training)onResult?.(result(m.players))
+      if(!training)onResult?.(result(m.players,scoring))
       onChange?.()
     }
   }
@@ -59,6 +67,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     changed()
   }
   function disconnect(p,explicit){
+    if(p.id===host.id&&m)m.speed=1
     p.ws=null
     if(player(p.id))player(p.id).online=false
     if(explicit&&p.id!==host.id)return remove(p)
@@ -77,7 +86,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     const roster=lineup().filter(q=>q.online)
     if(roster.length<2&&(session||!tours[tour].solo))return send(ws,{type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'})
     podium.stop()
-    m=match(roster,++round,seconds,Math.random,{tour,contacts})
+    m=match(roster,++round,seconds,Math.random,{tour,contacts,scoring})
     epoch=clock();ticks=0
     const participants=roster.filter(q=>q.level==null).map(q=>q.id)
     training=!session&&participants.length===1
@@ -99,6 +108,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     if(!m){
       if(!owner)return
       if(msg.type==='time'&&[60,80,100].includes(msg.seconds))seconds=msg.seconds
+      else if(msg.type==='scoring'&&['strokes','time'].includes(msg.scoring))scoring=msg.scoring
       else if(msg.type==='tour'&&Number.isInteger(msg.tour)&&tours[msg.tour])tour=msg.tour
       else if(msg.type==='contacts'&&typeof msg.enabled==='boolean')contacts=msg.enabled
       else if(msg.type==='bot'){
@@ -120,6 +130,13 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     }
     const ball=player(p.id)
     if(!ball||ball.dnf)return
+    if(msg.type==='speed'){
+      if(owner&&msg.round===m.round&&msg.hole===m.hole&&botsOnly(m)&&[1,8].includes(msg.speed)){
+        m.speed=msg.speed
+        broadcast()
+      }
+      return
+    }
     if(msg.type==='clap'&&ball.done&&m.tick-(ball.clap??-400)>360){
       ball.clap=m.tick
       m.events.push({n:++m.serial,type:'clap',slot:ball.slot,t:m.tick})

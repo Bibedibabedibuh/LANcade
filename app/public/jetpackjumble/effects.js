@@ -50,10 +50,11 @@ export function effects(c,now,{from,to,progress},reduced){
   }
   function rush(p,me){
     const wind=p.wind>now
-    if(now<0||(!wind&&p.boost<=now))return
-    const col=wind?mint:gold
+    const end=Math.max(p.drive,p.route,p.adrenaline,p.boost,p.wind,p.turbo)
+    if(now<0||end<=now)return
+    const col=wind?mint:p.drive>now||p.adrenaline>now?hot:p.route>now?ice:gold
     if(reduced){line(-27,0,-12,0,3,col);return}
-    const strength=Math.min(1,Math.max(p.boost-now,p.wind-now)/10)
+    const strength=Math.min(1,(end-now)/10)
     c.save()
     c.globalAlpha*=strength
     glow(-14,0,18,col)
@@ -68,6 +69,11 @@ export function effects(c,now,{from,to,progress},reduced){
   }
   function shield(p){
     if(now<0||(!p.shield&&p.guard<=now))return
+    // Keep the post-hit grace period distinct from an intact shield.
+    if(!p.shield&&p.shieldPop){
+      for(let i=0;i<4;i++)arc(0,0,20,1,mint+'aa',i*tau/4,i*tau/4+.34)
+      return
+    }
     const col=p.shield?ice:mint,r=p.ride?26:21
     c.save()
     if(!p.shield)c.globalAlpha*=Math.min(1,(p.guard-now)/12)
@@ -83,15 +89,52 @@ export function effects(c,now,{from,to,progress},reduced){
     }
     c.restore()
   }
+  // Positions and ages come from the host, so dense coin rows can produce
+  // several separate glints in one update without duplicating them next frame.
+  function glitter(item,at,X,Y){
+    const u=(now-at)/19
+    if(u<0||u>=1)return
+    const x=X(item.x),y=Y(item.y)
+    c.save()
+    c.globalAlpha*=1-u*u
+    glow(x,y,10*(1-u)+2,gold)
+    for(let i=0;i<(reduced?3:7);i++){
+      const a=i*2.4+item.y*.71+at*.11
+      const r=reduced?9:4+(9+i%3*4)*(1-(1-u)**3)
+      spark(x+Math.cos(a)*r,y+Math.sin(a)*r,(1-u)*2+1,i%2?white:gold)
+    }
+    c.restore()
+  }
+  function pop(event,X,Y){
+    const u=(now-event.at)/32
+    if(u<0||u>=1)return
+    const x=X(event.x),y=Y(event.y)
+    c.save()
+    c.globalAlpha*=(1-u)**1.4
+    for(let i=0;i<(reduced?8:24);i++){
+      const a=i*tau/(reduced?8:24)+event.at*.01
+      const r=reduced?22:20+(10+i%6*4)*(1-(1-u)**3)
+      const dx=x+Math.cos(a)*r,dy=y+Math.sin(a)*r+(reduced?0:u*u*17)
+      const col=[ice,white,mint][i%3]
+      if(i%3===0)arc(x,y,r,2.4*(1-u),col,a,a+.18*(1-u))
+      else if(i%3===1)spark(dx,dy,3*(1-u),col)
+      else{
+        glow(dx,dy,6,ice)
+        arc(dx,dy,1.5+u*2,1.1,col)
+      }
+    }
+    c.restore()
+  }
   function bursts(m,X,Y,floor,me){
     if(reduced)return
     for(const e of m.events){
-      const age=now-e.at,dust=e.kind==='dust',coin=e.kind==='coin'
+      if(e.kind==='coin')continue // HUD flight only. World glitter uses the pickup position.
+      const age=now-e.at,dust=e.kind==='dust'
       if(!me&&e.kind!=='impact'&&e.kind!=='wreck'&&!dust)continue
-      const u=age/(dust?16:coin?17:26)
+      const u=age/(dust?16:26)
       if(u<0||u>=1)continue
       const x=X(e.x),y=dust?floor-1:Y(e.y)
-      const col=({pickup:mint,coin:gold,impact:hot,wreck:gold,arc:ice,boost:gold,draft:mint})[e.kind]
+      const col=({pickup:mint,impact:hot,wreck:gold,arc:ice,boost:gold,draft:mint})[e.kind]
       c.save()
       c.globalAlpha*=(1-u*u)*(me?1:.54)
       if(dust){
@@ -104,10 +147,10 @@ export function effects(c,now,{from,to,progress},reduced){
         }
       }else{
         const hit=e.kind==='impact'||e.kind==='wreck'
-        const r=(coin?7:12)+ease(1-(1-u)**3)*(coin?12:22)
-        glow(x,y,Math.max(1,(1-u)*(coin?16:32)),col)
-        if(!coin)arc(x,y,r,2.7*(1-u),col)
-        for(let i=0;i<(coin?6:12);i++){
+        const r=12+ease(1-(1-u)**3)*22
+        glow(x,y,Math.max(1,(1-u)*32),col)
+        arc(x,y,r,2.7*(1-u),col)
+        for(let i=0;i<12;i++){
           const angle=i*2.4+e.at*.1,b=Math.cos(angle),d=Math.sin(angle)
           const radius=r*(.55+(i%4)*.17)
           const a=x+b*radius,h=y+d*radius+(hit?32*u*u:0)
@@ -123,5 +166,5 @@ export function effects(c,now,{from,to,progress},reduced){
       c.restore()
     }
   }
-  return {line,arc,glow,spark,jet,rush,shield,bursts}
+  return {line,arc,glow,spark,jet,rush,shield,glitter,pop,bursts}
 }

@@ -2,15 +2,24 @@ import {Board} from './board.mjs'
 import {botStep} from './cpu.mjs'
 import {Chaos} from './chaos.mjs'
 import {chaosOptions} from '../../public/brickstorm/chaos-options.js'
-import {selfPowers,W,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,arenas} from '../../public/brickstorm/pieces.js'
+import {powers,selfPowers,W,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,arenas} from '../../public/brickstorm/pieces.js'
 import {awardRound,standings} from '../../public/brickstorm/standings.js'
 
 export const defaults={rules:'storm',arena:0,goal:'last',speed:2,minutes:3,wins:1,strength:1,
   same:true,extra:false,chain:false,auto:false,sudden:false,chaos:false,fever:true,comeback:true,finale:true,
-  ...Object.fromEntries(chaosOptions.map(({key})=>[key,true]))}
+  disabledPowers:[],...Object.fromEntries(chaosOptions.map(({key})=>[key,true]))}
 const durations={Turbo:6000,Frost:1600,Spiegel:7000,Nebel:6000,Virus:5000,Meteoritenschauer:1280,Stromausfall:8000}
 const disrupts=item=>item==='Frost'||item==='Spiegel'
 export function configure(options,key,value){
+  if(typeof key==='string'&&key.startsWith('power:')){
+    const name=key.slice(6)
+    if(typeof value!=='boolean'||!Object.hasOwn(powers,name))return
+    const disabled=new Set(options.disabledPowers)
+    if(value)disabled.delete(name)
+    else disabled.add(name)
+    options.disabledPowers=[...disabled]
+    return
+  }
   const choices={arena:arenas.map((_,i)=>i),rules:['classic','battle','storm'],goal:['last','score','team'],
     speed:[1,2,3,4,5,6,7,8,9,10],minutes:[1,2,3,5,10,15],wins:[1,2,3,4,5],strength:[1,2,3]}
   if(typeof key!=='string'||!Object.hasOwn(defaults,key))return
@@ -175,7 +184,7 @@ export class Match{
   }
   use(p,slot,column){
     const b=p.board,item=b.inventory[slot]
-    if(!item||b.effects.Frost)return
+    if(!item||b.effects.Frost||!b.pool.includes(item))return
     if(item==='Laser'&&(!Number.isInteger(column)||column<0||column>=W))return
     if(selfPowers.includes(item)){
       if(item==='Bumerang'&&b.reflect||item==='Rettungsanker'&&b.anchor)return
@@ -187,7 +196,7 @@ export class Match{
       else if(item==='Rettungsanker')b.anchor=true
       else if(item==='Zeitmaschine')b.rewind()
       else if(item==='Jackpot'){
-        while(b.inventory.includes(null))b.reward()
+        for(const [i,value] of b.inventory.entries())if(!value)b.reward(i)
       }else b.transform(item,column)
       this.notice(p,item+' aktiviert')
     }else{
@@ -203,14 +212,16 @@ export class Match{
     }
     b.inputs++
     if(b.inventory.includes(null))b.fullSince=null
-    b.activation={item,n:(b.activation?.n||0)+1}
+    // Three slot commands may land in one network frame.
+    const recent=[...(b.activation?.recent||[]).slice(-2),item]
+    b.activation={item,n:(b.activation?.n||0)+1,recent}
     this.targets()
   }
   input(p,action,id,column){
     if(this.phase!=='running'||this.elapsed<0||!p||!live(p)||typeof action!=='string')return
     if(action==='target'&&this.options.rules!=='classic'){
       const list=this.rivals(p)
-      const next=id?list.find(q=>q.id===id):list[list.indexOf(p.target)+1]
+      const next=id?list.find(q=>q.id===id):list[p.manual?list.indexOf(p.target)+1:0]
       if(id&&!next)return
       if(next||p.manual)p.board.inputs++
       p.manual=!!next&&(next!==p.target||!p.manual)
@@ -310,6 +321,7 @@ export class Match{
     for(const p of this.players){
       const r=order.find(r=>r.id===p.id)
       p.total+=r.points
+      p.totalBonus=(p.totalBonus||0)+r.bonus
       if(r.rank===1)p.wins++
       p.nextHandicap=p.handicap
       if(auto&&contested&&r.rank){
@@ -329,7 +341,7 @@ export class Match{
       chaos:this.chaos?.view(this.elapsed),nextEvent:this.chaos?this.chaos.start-Math.max(0,this.elapsed):null,finalists:this.finalists,
       finalIn:this.finalAt===null||this.sudden?null:Math.max(0,this.finalAt-this.elapsed),
       players:this.players.map(p=>({
-        ...this.stats(p),name:p.name,cpu:p.level,handicap:p.handicap,nextHandicap:p.nextHandicap,
+        ...this.stats(p),name:p.name,cpu:p.level,handicap:p.handicap,nextHandicap:p.nextHandicap,totalBonus:p.totalBonus||0,
         target:p.target?.id,manual:p.manual,message:p.message,...p.board.view()
       }))}
   }

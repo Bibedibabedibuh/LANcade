@@ -1,9 +1,9 @@
 import {advanceDriver,DRIFT,cancelDrift,GAS,BRAKE,LEFT,RIGHT,REVERSE} from './track-core.js'
-import {vector,scale,clearMotion} from './physics.js'
+import {vector,scale,clearMotion,followDrift} from './physics.js'
 
-// MK8 Deluxe's middle Mini-Turbo stat at 60 Hz. Keep mushroom and drift timers separate.
+import {driftThresholds} from './item-catalog.js'
 export function updateDrift(p,keys,steer,landed=false){
-  if(p.driftTurbo===false){cancelDrift(p);return}
+  if(p.driftTurbo===false&&!p.driftControl){cancelDrift(p);return}
   if(p.turbo>0){
     p.turbo--
     if(!p.turbo)p.turboLevel=0
@@ -16,19 +16,39 @@ export function updateDrift(p,keys,steer,landed=false){
   // A shallow-water skip uses its own vertical velocity, not that counter.
   const grounded=!p.air&&!p.rampZ&&!p.lowRamp&&p.skipV==null
   if(!(keys&DRIFT)){
-    if(p.spark&&grounded){
+    if(p.drift&&!p.push&&!p.kartSpin&&!p.impact){
+      // End the extension, not the tyre slip. SNES Drift_control still
+      // processes steering, slip and body lean on the release tick.
+      p.snesReady=false
+    }
+    if(p.spark&&grounded&&p.driftTurbo!==false){
       if(p.gridS!=null)p.drifts=(p.drifts||0)+1
       const duration=[0,30,90,150][p.spark]
-      if(duration>=p.turbo||!p.turbo){p.turbo=duration;p.turboLevel=p.spark}
+      if(duration>=p.turbo||!p.turbo){
+        p.turbo=duration;p.turboLevel=p.spark
+      }
     }
+    delete p.driftInput
+    delete p.driftBend
     p.drift=false;p.driftDir=p.charge=p.spark=0
     return
   }
   if(!p.driftDir&&steer)p.driftDir=steer
   p.drift=!!p.driftDir
-  if(!p.drift||!grounded||landed||!steer&&Math.abs(p.turn)<.08)return
-  p.charge=Math.min(828,(p.charge||0)+(steer===p.driftDir?5:2))
-  p.spark=p.charge>=828?3:p.charge>=542?2:p.charge>=256?1:0
+  if(!p.drift)return
+  // 0 = steering into the turn, 512 = neutral, 1024 = countersteer.
+  // Leave the initial hop alone. Only the radius is filtered, never
+  // the button edge, spark timing or direction at release.
+  if(p.driftBend!=null||steer!==p.driftDir||grounded&&!landed){
+    const target=(1-steer*p.driftDir)*512
+    // Two stages ease both the start and end of each steering change.
+    p.driftInput=followDrift(p.driftInput??0,target,4)
+    p.driftBend=followDrift(p.driftBend??0,p.driftInput,5)
+  }
+  if(p.driftTurbo===false||!grounded||landed||!steer&&Math.abs(p.turn)<.08)return
+  const [,blue,orange,pink]=driftThresholds
+  p.charge=Math.min(pink,(p.charge||0)+(steer===p.driftDir?5:2))
+  p.spark=p.charge>=pink?3:p.charge>=orange?2:p.charge>=blue?1:0
 }
 // Leave room for steering after the autopilot releases. The route itself
 // crosses jumps, water and walls, so probe the outgoing tangent as well.

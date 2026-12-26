@@ -13,7 +13,7 @@ async function test(){
    if(u){clearTimeout(timer);resolve(u)}
   })
  })
- browser=await chromium.launch({channel:'chrome',headless:true})
+ browser=await chromium.launch({channel:process.env.CW_BROWSER||'chrome',headless:true})
  const p=await browser.newPage({viewport:{width:1366,height:800}})
  await p.addInitScript(()=>{if(window===top&&!sessionStorage.browserOnly)window.LANcadeWindow=window.LANcadeDesktop=true})
  for(const desktop of [true,false]){
@@ -32,11 +32,13 @@ async function test(){
   await a.locator('#mini').click()
   await p.mouse.move(480,380)
   await world.evaluate(async ()=>{
-   const {MapView}=await import('./view.js'),draw=MapView.prototype.draw
+   const {WarView:MapView}=await import('./war-view.js'),draw=MapView.prototype.draw
    MapView.prototype.draw=function(...args){draw.apply(this,args);window.position=[this.x,this.y]}
   })
   const pos=()=>world.evaluate(()=>window.position)
-  await p.waitForTimeout(200)
+  const deadline=Date.now()+7500
+  while(!await pos()&&Date.now()<deadline)await p.waitForTimeout(30)
+  assert.ok(await pos(),errors.join(', ')||'Kein Kamerabild')
   assert.equal(await bound(),desktop)
   async function pan(x,y,i,sign){
    const start=await pos()
@@ -71,6 +73,7 @@ async function test(){
    await a.locator('#capture').click()
    await a.locator('#mapCursor').waitFor()
    assert.equal(await world.evaluate(c=>c===document.pointerLockElement),true)
+   assert.match(await a.locator('#mapCursor').evaluate(el=>el.style.backgroundImage),/castle\/art\//)
    const start=await pos()
    await p.mouse.move(550,5)
    await p.waitForTimeout(250)

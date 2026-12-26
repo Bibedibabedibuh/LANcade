@@ -43,8 +43,16 @@ const fittings=[
  [glow(88,70,'#ff580d',17)], // forge coals
  [glow(89,90,'#ffa126',15)], // recessed entrance beneath the eagle's beak
  [torch(79,106),glow(91,94,amber,12)], // shop door
- [glow(crystal.x,crystal.y,'#ad71ff',27)]
+ [glow(crystal.x,crystal.y,'#ad71ff',27)],
+ [],[],
+ [glow(60,65,amber,13)], // Apotheke
+ [glow(74,34,'#ac89ff',21)] // Arkanladen
 ]
+const strongholdOrc=[glow(67,94,'#ff440c',23),glow(82,88,'#ff5015',17),torch(49,109),torch(103,98)]
+const workshops={
+ stable:[torch(52,77)],invent:[glow(51,79,'#ff6015',21)],
+ barr:[torch(30,75)],lmill:[glow(63,52,amber,16)],black:[glow(43,58,'#ff5b10',26)]
+}
 export function dusk(tick){
  const [r,g]=daylight(tick)
  return Math.min(1,(510-r-g)/231)
@@ -56,9 +64,10 @@ function flame(time,x){return .91+.06*Math.sin(time*.017+x)+.03*Math.sin(time*.0
 export function sockets(b,level,theme=0){
  const castle=level!=null
  if(!castle&&b.time)return []
- const width=castle?188:67+b.level*2,scale=width/(castle?160:128)
- const left=Math.round(b.x-width/2),top=Math.round(b.y-(castle?134:width*.8))
- const list=castle?(theme===1&&level===1?winterOutpost:keep[level-1]):fittings[b.k]
+ const width=b.spriteWidth??(castle?188:67+b.level*2),scale=width/(b.sheet?96:castle&&!b.orc?160:128)
+ const left=Math.round(b.x-width/2),top=Math.round(b.y-(b.spriteTop??(castle?134:width*.8)))
+ const list=b.orc?strongholdOrc:b.sheet?workshops[b.k]:
+  castle?(theme===1&&level===1?winterOutpost:keep[level-1]):fittings[b.k]
  return (list??[]).map(light=>{
   const x=left+light.x*scale,y=top+light.y*scale
   const size=castle?1:.72
@@ -142,7 +151,11 @@ export function lightsFor(view,t,now){
  }
  if(t.hp&&t.castle){
   illuminate(end,t.castle)
-  if(t.hp<view.config.base*.75)add(end.x,end.y-40,160,'#ff560d',.54*flame(time,end.x))
+  if(t.hp<(t.maxHp??view.config.base)*.75)add(end.x,end.y-40,160,'#ff560d',.54*flame(time,end.x))
+ }
+ for(const keep of t.keeps??[])if(keep.hp){
+  illuminate(keep,keep.level)
+  if(keep.hp<keep.max*.75)add(keep.x,keep.y-40,160,'#ff560d',.54*flame(time,keep.x))
  }
  for(const b of t.buildings)illuminate(b,null)
  for(const {p,color} of view.shots)if(color){

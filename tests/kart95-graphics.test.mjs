@@ -1,12 +1,136 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {raceEffects,protectionAlpha,suspension,pointLights} from '../app/public/kart95/race-effects.js'
-import {surfacePixel,terrainMask} from '../app/public/kart95/scene3d.js'
+import {surfacePixel,terrainMask,nightPixel,markPanel,headlightAt} from '../app/public/kart95/scene3d.js'
+import {ambientLight} from '../app/public/kart95/weather.js'
+import {layeredSky} from '../app/public/kart95/scenery.js'
+import {boostAnimation,boostColor,boostLight,paintBoost} from '../app/public/kart95/boost-effects.js'
 import {installPacks} from '../app/games/kart95/packs.mjs'
 import {makeRace,step} from '../app/games/kart95/race.mjs'
 import {course,tracks,classicItems} from '../app/public/kart95/track.js'
 
 installPacks('app/kart95-packs',new Map())
+test('Alpine Pass does not move snow caps with the cloud layer',()=>{
+  const strip={}
+  for(const i of [24,31,37])for(const mirror of [false,true]){
+    const sky=layeredSky(strip,course(i,mirror))
+    assert.equal(sky({tick:900,x:30,y:100},0),strip)
+  }
+})
+test('Beams and active panels preserve native colour during rain and at night',()=>{
+  for(const span of [16,32])for(const night of [0,1]){
+    const mask=new Uint8Array((4096/span)**2)
+    const ambient=ambientLight({kind:'rain',night,intensity:1,dusk:0},120)
+    const cam={mask,night,ambient,lamps:[0,0,1,0],exhaust:[]},rgb=0xff13acfa|0
+    assert.equal(headlightAt(cam,4,0),1)
+    assert.equal(nightPixel(rgb,4,0,cam),rgb)
+    assert.notEqual(nightPixel(rgb,-4,0,cam),rgb)
+    markPanel(mask,1024-span,1024,span,true)
+    assert.equal(nightPixel(rgb,-4,0,cam),rgb)
+    markPanel(mask,1024-span,1024,span,false)
+    assert.notEqual(nightPixel(rgb,-4,0,cam),rgb)
+  }
+})
+test('Night exhaust follows the flame palette and fades with dusk and height',()=>{
+  const cam={lamps:[0,0,1,0],night:1,exhaust:new Float32Array(48)}
+  function contribution(color,night=1,p={}){
+    cam.night=night
+    cam.exhaust.fill(0)
+    const pixel=()=>nightPixel(0xff505050,-2.25,0,cam)
+    const dark=pixel()
+    boostLight(cam.exhaust,0,p,{color,age:10,power:1})
+    const lit=pixel()
+    return [0,8,16].map(i=>((lit>>i)&255)-((dark>>i)&255))
+  }
+  const [blue,orange,pink,gold]=[1,2,3,4].map(c=>contribution(c))
+  assert.ok(blue[2]>blue[1]&&blue[1]>blue[0])
+  assert.ok(orange[0]>orange[1]&&orange[1]>orange[2])
+  assert.ok(pink[0]>pink[2]&&pink[2]>pink[1])
+  assert.ok(gold[0]>gold[1]&&gold[1]>orange[1])
+  assert.deepEqual(contribution(4,0),[0,0,0])
+  assert.ok(Math.abs(contribution(4,.5)[0]*2-gold[0])<=2)
+  assert.ok(contribution(4,1,{rampZ:1024})[0]<gold[0]/2)
+})
+test('Even the twelfth kart casts light only behind it on actual ground',()=>{
+  const lamps=Array(11).fill([100,100,1,0]).flat().concat([0,0,0,-1])
+  const cam={lamps,night:1,exhaust:new Float32Array(48)}
+  const pixel=(x,y,floor)=>nightPixel(0xff505050,x,y,cam,floor)
+  const front=pixel(0,-2),dark=pixel(0,2)
+  boostLight(cam.exhaust,44,{bot:2},{color:3,age:10,power:1})
+  assert.notEqual(pixel(0,2),dark)
+  assert.equal(pixel(0,-2),front)
+  assert.equal(pixel(0,5),dark)
+  assert.equal(pixel(3,2),dark)
+  assert.equal(pixel(0,2,false),dark)
+  for(const tile of [32,40,128]){
+    cam.mask=terrainMask({art:{},surface:()=>tile})
+    assert.equal(pixel(0,2),dark)
+  }
+})
+test('Boost flames follow the released stage or active mushroom, not charge or speed',()=>{
+  const p={id:1,v:40,item:1,drift:true,spark:3}
+  assert.equal(boostColor(p),0)
+  const colors=['','#19beff','#ff8a15','#ff4dc2','#ffcd08']
+  for(const [color,boost] of [[1,{turbo:15,turboLevel:1}],[2,{turbo:80,turboLevel:2}],
+    [3,{turbo:130,turboLevel:3}],[4,{boost:32,turbo:10,turboLevel:2}],[1,{draftBoost:30}],[1,{snesBoost:10}]]){
+    const sample=boostAnimation(),drawn=new Set()
+    const state={settings:{speedFx:true},graphics:'deluxe',tick:80}
+    sample(state,{...p,...boost})
+    const fx=sample({...state,tick:90},{...p,...boost})
+    assert.equal(fx.color,color)
+    paintBoost({save(){},restore(){},translate(){},scale(){},globalAlpha:1,fillRect(){drawn.add(this.fillStyle)}},fx,0,0,80,false)
+    assert.ok(drawn.has(colors[color]))
+  }
+})
+test('Near and distant tyre sparks use the active flame palette',()=>{
+  for(const [color,body,trail] of [[1,'#54eaff','#19beff'],[2,'#ff8a15','#ff5200'],
+    [3,'#ff98e9','#ff4dc2'],[4,'#ffcd08','#ffae00']]){
+    for(const size of [80,16]){
+      const sparks=new Set()
+      const ctx={save(){},restore(){},translate(){},scale(){},globalAlpha:1,
+        fillRect(x,y,w,h){if(w===5||w===3&&h===2)sparks.add(this.fillStyle)}}
+      paintBoost(ctx,{color,age:6,sparks:6,power:1},0,0,size,true)
+      assert.deepEqual(sparks,new Set(size<24?[body]:[trail,body]))
+    }
+  }
+})
+test('Boost spark burst, pad refresh, overlapping timers, fade and cancellation',()=>{
+  const sample=boostAnimation(),state={settings:{speedFx:true},graphics:'deluxe'}
+  const draw=(tick,boost,extra={})=>sample({...state,tick},{id:1,boost,...extra})
+  const start=draw(10,31)
+  assert.equal(start.sparks,0)
+  assert.ok(start.power>0&&start.power<1)
+  assert.equal(draw(16,31).power,1)
+  assert.equal(draw(21,31).sparks,11)
+  assert.equal(draw(31,21).sparks,21)
+  assert.equal(draw(34,32).sparks,0)
+  assert.equal(draw(42,1,{turbo:22,turboLevel:3}).power,1)
+  assert.equal(draw(43,0,{turbo:21,turboLevel:3}).color,3)
+  assert.ok(draw(48,1).power<.1)
+  assert.equal(draw(49,0),null)
+  for(const stop of [{spin:1},{rescue:1},{finish:0},{water:1},{rocket:1},{crush:1},{eliminated:true}]){
+    assert.equal(draw(50,24,stop),null)
+  }
+  for(const mode of [{tick:-1},{reduced:true},{graphics:'classic'},{settings:{speedFx:false}}]){
+    assert.equal(sample({...state,tick:50,...mode},{boost:12}),null)
+  }
+})
+test('LAN drivers and AI keep separate boost clocks across packets and camera cuts',()=>{
+  const sample=boostAnimation()
+  const draw=(tick,p,extra={})=>sample({settings:{speedFx:true},graphics:'deluxe',round:1,tick,...extra},{...p})
+  const guest={id:'guest',boost:32},bot={id:'ai',bot:0,turbo:90,turboLevel:2}
+  assert.equal(draw(20,guest).sparks,0)
+  assert.equal(draw(20,{id:'host'}),null)
+  assert.equal(draw(23,bot).sparks,0)
+  assert.equal(draw(23,guest).sparks,3)
+  assert.equal(draw(29,guest,{shot:{name:'side'}}).color,4)
+  assert.equal(draw(29,bot).color,2)
+  assert.equal(draw(29,bot).sparks,6)
+  assert.equal(draw(30,{...guest,boost:0}),null)
+  assert.equal(draw(31,bot).sparks,8)
+  assert.equal(draw(32,guest).age,0)
+  assert.equal(draw(33,bot,{round:2}).age,0)
+})
 test('Terrain effects follow all packs, including mirrored water and lava',()=>{
   let water=0,lava=0
   for(const [index,art] of tracks.entries()){

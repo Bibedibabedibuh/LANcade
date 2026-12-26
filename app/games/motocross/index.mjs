@@ -1,25 +1,24 @@
-import {Presentation, honors} from '../../presentation.mjs'
-import {HZ, createRider, step, botInput, score, compare} from '../../public/motocross/physics.js'
+import {Presentation} from '../../presentation.mjs'
+import {HZ, createRider, step, botInput, compare, draft, modes, designs, checkpoints} from '../../public/motocross/physics.js'
 
 const CAPACITY = 12, COUNTDOWN = 3, LIMIT = 120, OVERTIME = 25, GRACE = 15000
 const profile = ({id, name, avatar}) => ({id, name, avatar})
 const online = c => c.ws?.readyState === 1
 const idle = {gas: false, brake: false, forward: false, back: false}
-const active = p => !p.dnf && p.finish == null
+const active = p => !p.dnf && p.finish == null && p.out == null
 
 // Keep the original seat order stable for the camera, rider colours and reconnects.
-function rank(players) {
-  const sorted = players.slice().sort(compare)
+function rank(players, mode) {
+  const sorted = players.slice().sort((a,b)=>compare(a,b,mode))
   let prev
   for (const [i, p] of sorted.entries()) {
-    p.time = p.finish == null ? null : score(p)
-    p.rank = prev && compare(prev, p) === 0 ? prev.rank : i + 1
+    p.rank = prev && compare(prev, p, mode) === 0 ? prev.rank : i + 1
     prev = p
   }
 }
 
-export function result(players) {
-  rank(players)
+export function result(players, mode='classic') {
+  rank(players,mode)
   const participants = [], places = [], dnfIds = []
   for (const p of players) {
     if (p.bot != null) continue
@@ -34,11 +33,49 @@ export function result(players) {
   return {participants, places, dnfIds}
 }
 
+// Only unique records pay. Freeze the payout before any reveal or skip.
+export function medals(players) {
+  const field=players.filter(p=>!p.dnf)
+  const awards=[]
+  if(field.length<2)return awards
+  for(const [name,goal,value,unit=''] of [
+    ['Überflieger','Längster Sprung',p=>Math.round(p.longest*10)/10,' m'],
+    ['Zirkusdirektor','Gelandete Saltos',p=>p.flips],
+    ['Krankenhausreif','Meiste Stürze',p=>p.crashes],
+    ['Präzisionsfahrer','Perfekte Landungen',p=>p.perfect],
+    ['Sicher ist sicher','Sturzfrei ohne Salto',p=>!p.crashes&&!p.flips&&p.longest>0?1:0],
+    ['Comeback-König','Aufgeholte Plätze',p=>p.comeback],
+    ['Lebensmüde','Beste Sprungwertung',p=>p.best,' ★'],
+    ['König der Lüfte','Gesamte Flugzeit',p=>Math.round(p.airtime*10)/10,' s']
+  ]){
+    const best=Math.max(...field.map(value)),top=field.filter(p=>value(p)===best)
+    if(best>0&&top.length===1)awards.push({id:top[0].id,name,goal,result:String(best)+unit,points:50})
+  }
+  return awards
+}
+
+function knockout(race) {
+  const field=race.players.filter(active)
+  if(race.mode==='sudden'){
+    for(const p of field)if(p.crash)p.out=race.tick
+  }else if(race.mode==='elimination'&&race.cuts.length&&field.some(p=>p.x>=race.cuts[0])){
+    race.cuts.shift()
+    // At a dead heat nobody is dropped by connection or seat order.
+    const tail=Math.min(...field.map(p=>p.x))
+    const last=field.filter(p=>p.x===tail)
+    if(last.length===1&&field.length>1)last[0].out=race.tick
+  }
+  if(race.mode==='sudden'||race.mode==='elimination'){
+    const left=race.players.filter(p=>!p.dnf&&p.out==null)
+    if(left.length===1&&race.players.length>1&&active(left[0]))left[0].survived=true
+  }
+}
+
 export function createGame({host, session = false, beforeStart, beforePractice, onStart, onResult,
   onChange, broadcastView, clock = () => performance.now()}) {
   const users = new Map([[host.id, profile(host)]]), bots = [], viewers = new Set()
   const show = new Presentation(session)
-  let closed = false, round = 0, race
+  let closed = false, round = 0, race, mode='classic', design='alpine', lastDesign
   const running = () => race && !race.done
   const rider = id => race?.players.find(p => p.id === id)
   function lineup() {
@@ -57,9 +94,9 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     const tick = race?.tick ?? 0
     const phase = !race ? 'lobby' : race.done ? 'finished' : tick < 0 ? 'countdown' : 'running'
     const players = race?.players ?? lineup()
-    if (running()) rank(players)
+    if (running()) rank(players,mode)
     const elapsed = Math.max(0, tick / HZ)
-    const state = {phase, hostId: host.id, session, round, players, elapsed, countdown: Math.max(0, -tick / HZ),
+    const state = {phase, hostId: host.id, session, round, mode, design:race?.design ?? design, cut:race?.cuts[0], photo:race?.photo, players, elapsed, countdown: Math.max(0, -tick / HZ),
       remaining: race?.done ? 0 : (race?.end ?? LIMIT * HZ) / HZ - elapsed, report: show.snapshot()}
     const data = JSON.stringify({type: 'state', state})
     broadcastView?.(data)
@@ -72,12 +109,13 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
   }
   function finish() {
     race.done = true
-    for (const p of race.players) if (p.finish == null) p.dnf = true
-    const report = result(race.players)
-    const awards = honors(race.players.filter(p => !p.dnf), [
-      ['flips', 'Luftakrobat', 'Gelandete Saltos'], ['tricks', 'Trickmeister', 'Trickpunkte']
-    ])
-    show.begin(race.players.length, awards, () => publish(true))
+    if(mode!=='freestyle')for(const p of race.players)if(active(p)&&!p.survived)p.dnf=true
+    const awards=medals(race.players)
+    for(const a of awards)race.players.find(p=>p.id===a.id).bonus+=a.points
+    const report = result(race.players,mode)
+    const finishers=race.players.filter(p=>p.finish!=null).sort((a,b)=>a.finish-b.finish)
+    race.photo=finishers.length>1&&finishers[1].finish-finishers[0].finish<=.18
+    show.begin(race.players.length, awards, () => publish(true),race.photo?1800:0)
     publish()
     if (!race.practice) onResult?.(report)
   }
@@ -88,16 +126,25 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     const goal = Math.min(race.end, Math.floor((now - race.epoch) * HZ / 1000))
     while (race.tick < goal && race.tick < race.end) {
       if (++race.tick <= 0) continue
+      draft(race.players)
       for (const p of race.players) {
         if (!active(p)) continue
         const c = users.get(p.id)
         const input = p.bot != null ? botInput(p, p.bot) : c?.expiresInput >= race.tick ? c.input : idle
-        step(p, input)
+        step(p, input, mode)
         if (p.finish != null) race.end = Math.min(race.end, race.tick + OVERTIME * HZ)
       }
-      if (!race.players.some(active)) break
+      knockout(race)
+      if(race.tick%6===0){
+        rank(race.players,mode)
+        for(const p of race.players)if(active(p)){
+          p.worst=Math.max(p.worst,p.rank)
+          p.comeback=Math.max(p.comeback,p.worst-p.rank)
+        }
+      }
+      if (!race.players.some(active)||race.players.some(p=>p.survived)) break
     }
-    if (race.tick >= race.end || !race.players.some(active)) finish()
+    if (race.tick >= race.end || !race.players.some(active)||race.players.some(p=>p.survived)) finish()
   }
   function start(ws) {
     const requested = round
@@ -108,14 +155,22 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
       const roster = lineup().filter(p => p.online)
       const humans = roster.filter(p => p.bot == null)
       if (solo !== (!session && humans.length === 1)) return
+      if(mode==='elimination'&&roster.length<2)return ws.send(JSON.stringify({type:'error',message:'Elimination braucht mindestens zwei Fahrer.'}))
       for (const c of users.values()) {
         if (!online(c)) users.delete(c.id)
         c.input = idle
         c.expiresInput = -Infinity
       }
       const players = roster.map(p => ({...createRider(p), ...p, dnf: false}))
-      race = {players, tick: -COUNTDOWN * HZ, epoch: clock() + COUNTDOWN * 1000,
-        end: LIMIT * HZ, done: false, practice: solo}
+      const cuts=mode==='elimination'?Array.from({length:players.length-1},(_,i)=>
+        checkpoints[Math.ceil((i+1)*(checkpoints.length-1)/(players.length-1))]):[]
+      // Resolve the lobby preference once, after launch approval, for the entire field.
+      if(design==='random'){
+        const choices=Object.keys(designs).filter(id=>id!==lastDesign)
+        lastDesign=choices[Math.floor(Math.random()*choices.length)]
+      }else lastDesign=design
+      race = {players, mode, cuts, design:lastDesign, tick: -COUNTDOWN * HZ, epoch: clock() + COUNTDOWN * 1000,
+        end: (mode==='freestyle'?90:LIMIT) * HZ, done: false, practice: solo}
       round++
       if (!solo) onStart?.(humans.map(p => p.id), COUNTDOWN * 1000)
       publish()
@@ -142,6 +197,14 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     const owner = c.id === host.id
     if (msg.round != null && msg.round !== round) return
     if (!race) {
+      if(owner&&msg.type==='design'&&typeof msg.design==='string'&&(msg.design==='random'||Object.hasOwn(designs,msg.design))){
+        design=msg.design
+        publish()
+      }
+      if(owner&&msg.type==='mode'&&typeof msg.mode==='string'&&Object.hasOwn(modes,msg.mode)){
+        mode=msg.mode
+        publish()
+      }
       if (owner && msg.type === 'bot') configure(msg)
       if (owner && msg.type === 'start') start(c.ws)
       return
@@ -158,8 +221,9 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     if (!p || !active(p) || msg.type !== 'input' || !Object.keys(idle).every(k => typeof msg[k] === 'boolean')) return
     advance(clock())
     if (!running() || !active(p)) return
-    const {gas, brake, forward, back} = msg
-    c.input = {gas, brake, forward, back}
+    const {gas, brake, forward, back, nitro=false} = msg
+    if(typeof nitro!=='boolean')return
+    c.input = {gas, brake, forward, back, nitro}
     c.expiresInput = race.tick + HZ
   }
   function retire(c) {

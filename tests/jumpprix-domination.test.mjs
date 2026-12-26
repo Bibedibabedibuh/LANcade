@@ -1,0 +1,184 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {domination,allowance} from '../app/games/jumpprix/domination.mjs'
+import {areaFor,points} from '../app/public/jumpprix/territories.js'
+import {fps} from '../app/public/jumpprix/machine.js'
+import {position,gains} from '../app/games/jumpprix/world.mjs'
+import {drawTerritories,eventTask} from '../app/public/jumpprix/flags.js'
+
+function round(minutes=15,mode='speed'){
+  const game=domination('all',{mode,minutes,events:true},()=>.5)
+  const players=['A','B','C'].map(id=>({id,rank:1,online:true,points:0}))
+  let n=0
+  function move(p,level,offset,patch={}){
+    const ram=Buffer.alloc(198)
+    ram[0]=level?20:14;ram[3]=level
+    Object.assign(ram,patch)
+    const prev=p.last||ram
+    p.last=ram
+    Object.assign(p,position(ram))
+    game.tick(n+=offset,players,[[p,prev,ram,gains(prev,ram)]])
+  }
+  return {game,players,move,wait(steps){for(let i=0;i<steps;i++)game.tick(++n,players,[])}}
+}
+test('World Domination covers all translevels including external submaps',()=>{
+  const area=areaFor('all')
+  assert.equal(new Set(area.ids).size,74)
+  assert.ok(!area.ids.includes(3))
+  assert.equal(points[20][0],0)
+  assert.equal(points[47][0],4)
+  assert.deepEqual(areaFor('island').ids,[42,39,38,37,41,20])
+  assert.deepEqual(areaFor('special',2).selected,['special','island'])
+  assert.ok(areaFor('island',2).ids.includes(47))
+})
+test('Only captured courses have a player-colored ring around the original marker',()=>{
+  const id=42,[map,x,y]=points[id],site={}
+  const state={players:[{id:'A',profileColor:'#2468ac'}],match:{ids:[id],sites:{[id]:site}}}
+  const pixels=new Map()
+  const ctx={save(){},restore(){},scale(){},beginPath(){},rect(){},clip(){},
+    fillRect(i,j){pixels.set([i-(x*16+8),j-(y*16+8)].join(),this.fillStyle)}}
+  const draw=()=>drawTerritories(ctx,state,{map,cx:0,cy:0,x:0,y:0},[])
+  draw()
+  assert.equal(pixels.size,0)
+  site.owner='A'
+  draw()
+  assert.equal(pixels.has('0,0'),false)
+  assert.equal(pixels.get('-6,0'),'#2468ac')
+  assert.equal(pixels.get('0,3'),'#2468ac')
+  assert.equal(pixels.get('-8,-1'),'#000')
+  assert.equal(pixels.get('-7,-1'),'#f7f7f7')
+  assert.equal(pixels.get('0,4'),'#f7f7f7')
+  assert.equal(pixels.get('0,5'),'#000')
+  for(const [key,color] of pixels){
+    const [i,j]=key.split(',').map(Number)
+    assert.equal(pixels.get([-1-i,j].join()),color)
+    assert.equal(pixels.get([i,-3-j].join()),color)
+  }
+})
+test('Large dots, doors and facades stay visible within the owner rim',()=>{
+  for(const id of [46,57,62,66,4,37,11,49,50,20,9,29]){
+    const [map,x,y]=points[id],cx=x*16+8-120,cy=y*16+8-112
+    const state={players:[{id:'A',profileColor:'#2468ac'}],match:{ids:[id],sites:{[id]:{owner:'A'}}}}
+    const pixels=new Map()
+    const ctx={save(){},restore(){},scale(){},beginPath(){},rect(){},clip(){},
+      fillRect(i,j,w,h){if(w===1&&h===1)pixels.set([i-120,j-112].join(),this.fillStyle)}}
+    drawTerritories(ctx,state,{map,cx,cy,x:0,y:0},[])
+    if([46,57,62,66].includes(id)){
+      assert.equal(pixels.get('-7,-1'),'#2468ac')
+      assert.equal(pixels.get('0,4'),'#2468ac')
+      assert.ok(!pixels.has('-6,-1')&&!pixels.has('0,3'))
+    }else{
+      const base=id===50?-1:id===49?1:7
+      assert.equal(pixels.get('0,'+base),'#2468ac')
+      assert.equal(pixels.get('-10,'+(base-4)),'#2468ac')
+      for(let j=base-16;j<base;j++)for(let i=-8;i<8;i++)assert.equal(pixels.has(i+','+j),false)
+    }
+  }
+})
+test('Crown and both badges fit inside the map at the edges',()=>{
+  const id=14,[map,x,y]=points[id]
+  const state={players:[{id:'A'},{id:'B',online:true,run:{id}}],
+    match:{ids:[id],sites:{[id]:{owner:'A'}},event:{targets:[id]}}}
+  for(const px of [17,218,238])for(const py of [40,46,205]){
+    const placed=[],ctx={save(){},restore(){},scale(){},beginPath(){},rect(){},clip(){},translate(){},fillRect(){}}
+    drawTerritories(ctx,state,{map,cx:x*16+8-px,cy:y*16+8-py},placed)
+    const [crown,icons]=placed
+    assert.equal(crown.left,Math.max(24,Math.min(232,px))*3)
+    if(py===205)assert.ok(crown.top+crown.height<(py-17)*3)
+    assert.equal(icons.width,24*3)
+    assert.equal(icons.height,12*3)
+    for(const box of placed){
+      assert.ok(box.left-box.width/2>=17*3&&box.left+box.width/2<=239*3)
+      assert.ok(box.top>=40*3&&box.top+box.height<=206*3)
+    }
+  }
+})
+test('One flag per course, capture once, age and placement discount only on an attack',()=>{
+  const {game,players,move,wait}=round()
+  const [a,b]=players
+  move(a,42,1);move(a,42,300,{32:255})
+  assert.equal(a.points,20)
+  move(a,42,10,{32:248})
+  move(a,0,1)
+  wait(3640)
+  assert.equal(a.points,30)
+  const s=game.match.sites[42]
+  assert.equal(allowance(s.since+Math.ceil(fps*300),s,{id:'X',rank:1},3),5)
+  assert.equal(allowance(s.since+Math.ceil(fps*300),s,{id:'X',rank:3},3),8)
+  assert.equal(allowance(s.since+Math.ceil(fps*300),s,a,3),0)
+  move(b,42,1)
+  assert.ok(b.ghost)
+  move(b,42,340,{35:1})
+  assert.equal(s.owner,b.id)
+  assert.equal(b.points,35)
+  assert.equal(s.best.time,341)
+  assert.equal(a.held,0)
+})
+test('A death, subroom or an abandoned run cannot score and Yoshi must cross the line',()=>{
+  const {game,players:[p],move}=round(15,'mixed')
+  move(p,42,1)
+  move(p,42,15,{33:9})
+  move(p,0,1)
+  move(p,42,1);move(p,42,25,{4:1});move(p,42,10,{4:1,32:255})
+  assert.equal(p.points,0)
+  assert.equal(p.missed.reason,'Yoshi fehlt am Ziel')
+  move(p,0,1)
+  move(p,42,1,{23:1});move(p,42,15,{23:1,32:255})
+  assert.equal(game.match.sites[42].owner,p.id)
+  assert.equal(p.points,20)
+})
+test('Every event explains how to earn the bonus before time runs out',()=>{
+  for(const kind of ['stars','siege','rush','bounty','haunt','border','final']){
+    const text=eventTask({kind,bonus:25},'Mika')
+    assert.ok(!text.includes('undefined'))
+    assert.match(text,/vor Ablauf.*25 Extrapunkte/)
+    if(kind==='bounty')assert.match(text,/Mika/)
+    if(kind==='stars')assert.match(text,/ohne Treffer/)
+  }
+})
+test('Event duration, final three, equal income, forecasts and bonuses paid at the deadline',()=>{
+  const {game,players,move,wait}=round(6)
+  const [p]=players
+  move(p,37,1);move(p,37,60,{32:250})
+  assert.equal(p.points,50)
+  wait(Math.ceil(fps*180))
+  assert.ok(game.match.event.targets.length)
+  assert.equal(p.income,10)
+  assert.equal(p.projected,1)
+  wait(Math.ceil(fps*60))
+  assert.equal(game.match.event.kind,'final')
+  assert.equal(game.match.event.targets.length,3)
+  assert.ok(game.match.event.targets.includes(37))
+  wait(game.match.end-61-Math.ceil(fps*180)-Math.ceil(fps*60))
+  assert.ok(game.match.done)
+  assert.equal(p.extra,p.awards.length*5)
+  assert.equal(p.points,p.forecast+p.extra)
+  assert.ok(p.awards.includes('castle'))
+})
+
+test('A bonus capture keeps the same income and self-improvements do not repeat the bonus',()=>{
+  const {game,players:[p],move,wait}=round(3)
+  wait(Math.ceil(fps*60))
+  const id=game.match.event.targets.find(id=>![7,14,26,32,37,49,50,52,64].includes(id))
+  move(p,id,1);move(p,id,210,{32:255})
+  const site=game.match.sites[id],since=site.since
+  assert.equal(p.points,50)
+  assert.equal(p.income,10)
+  move(p,0,1);move(p,id,1);move(p,id,120,{32:255})
+  assert.equal(p.points,55)
+  assert.equal(site.since,since)
+  move(p,0,1);move(p,id,1);move(p,id,20,{32:255})
+  assert.equal(p.points,55)
+})
+
+test('A room reload cannot double the coin score, and the higher score beats a faster exit',()=>{
+  const {game,players:[p,q],move}=round(15,'mixed')
+  move(p,21,1)
+  move(p,21,10,{20:1});move(p,21,10,{20:2})
+  move(p,21,10,{4:9,20:2});move(p,21,10,{20:2})
+  move(p,21,10,{20:3});move(p,21,60,{20:3,32:255})
+  move(q,21,1);move(q,21,3,{20:1});move(q,21,2,{20:1,35:1})
+  const site=game.match.sites[21]
+  assert.equal(site.best.value,2)
+  assert.equal(site.owner,p.id)
+})

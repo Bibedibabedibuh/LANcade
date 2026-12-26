@@ -31,7 +31,7 @@ async function open(url,name){
   await page.goto(name?url.replace('127.0.0.1','localhost'):url)
   if(name){
     await page.fill('#nick',name)
-    await page.tap('#saveName')
+    await page.click('#saveName')
     await page.waitForSelector('#who',{state:'hidden'})
   }
   return page
@@ -50,10 +50,10 @@ async function run(){
   await host.frameLocator('#game iframe').locator('#start[inert]').waitFor()
   await host.frameLocator('#game iframe').locator('#readyToggle').click()
   await count('1 / 1')
-  await viewer.tap(card+'.watch')
+  await viewer.click(card+'.watch')
   await viewer.waitForSelector('#audience.watching')
   assert(await viewer.frameLocator('#game iframe').locator('#readyStrip').isHidden())
-  await mobile.tap(card+'.enter')
+  await mobile.click(card+'.enter')
   await count('1 / 2')
   await mobile.frameLocator('#game iframe').locator('#readyToggle[aria-pressed=false]').waitFor()
   await host.frameLocator('#game iframe').locator('#start[inert]').waitFor()
@@ -66,7 +66,7 @@ async function run(){
         document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===button
     }),'touch target in view at '+width)
   }
-  await mobile.frameLocator('#game iframe').locator('#readyToggle').tap()
+  await mobile.frameLocator('#game iframe').locator('#readyToggle').click()
   await count('2 / 2')
   await host.frameLocator('#game iframe').locator('#readyToggle').click()
   await count('1 / 2')

@@ -265,10 +265,10 @@ function sightPanel(f){
   $('recon').hidden=!explore||!alive||!!state.order
   const hint=room.options.heroes?
     state.heroes.some(h=>h.side===room.side)?
-      'Wähle einen Helden. Rechtsklick oder „Ziel antippen“ schickt ihn in den Nebel.':
-      'Baue Schloss II und die Heldenhalle. Erkunde dann per Rechtsklick oder „Ziel antippen“ unbekanntes Land.':
+      'Wähle einen Helden. Rechtsklick oder „Ziel wählen“ schickt ihn in den Nebel.':
+      'Baue Schloss II und die Heldenhalle. Erkunde dann per Rechtsklick oder „Ziel wählen“ unbekanntes Land.':
     state.scout?'Späher unterwegs. Am Ziel kehrt er automatisch um.':
-    state.frontier?.length?'Tippe auf ein ? am Nebelrand. Ein Späher sieht 18 Felder weit und kehrt am Ziel um.':'Alle erreichbaren Randziele erkundet.'
+    state.frontier?.length?'Klicke auf ein ? am Nebelrand. Ein Späher sieht 18 Felder weit und kehrt am Ziel um.':'Alle erreichbaren Randziele erkundet.'
   text($('recon'),hint)
 }
 
@@ -278,7 +278,6 @@ const portraits=roles.map((spec,role)=>{
   button.append(portrait(0,role,true),el('span','',spec.name),el('small',''))
   button.onclick=()=>{
     choose(role)
-    if(active&&matchMedia('(pointer:coarse)').matches)setAim(true)
   }
   $('portraits').append(button)
   return button
@@ -286,7 +285,7 @@ const portraits=roles.map((spec,role)=>{
 function setAim(on){
   view.aiming=on
   $('field').classList.toggle('aiming',on)
-  text($('aim'),on?'Zielwahl abbrechen':'Ziel antippen')
+  text($('aim'),on?'Zielwahl abbrechen':'Ziel wählen')
 }
 function choose(role){
   preview=role;setAim(false)
