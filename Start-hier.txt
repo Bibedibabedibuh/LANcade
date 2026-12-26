@@ -1,5 +1,5 @@
-LANcade 1.28.3 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
-21 Spiele mit bis zu zwölf Spielern
+LANcade 1.29.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+22 Spiele mit bis zu zwölf Spielern
 
 Grafik und Retro · F4
 Öffne „Grafik“ in der Party-Lobby für den globalen Standard.
@@ -245,7 +245,7 @@ passt du die Empfindlichkeit mit Steuerkreuz links/rechts an.
 Fadenkreuze und Treffernamen haben die Farbe des jeweiligen Spielers.
 Wer in sechs Runden die meisten Punkte sammelt, gewinnt.
 
-SIEGEREHRUNG IN ALLEN 21 SPIELEN
+SIEGEREHRUNG IN ALLEN 22 SPIELEN
 Nach den Platzierungen deckt „Weiter“ die Titel für alle im Raum auf.
 „Statistik“ zeigt die Spielwerte. Im freien Spiel kann die Raumleitung
 die Platzierungen überspringen oder direkt zum Endstand wechseln.
@@ -260,7 +260,7 @@ Auf eine Aktion klicken und eine Taste drücken oder einen Stick bewegen.
 
 LANDASHBOARD · OPTIONAL
 
-LANdash kann die Ergebnisse aller 21 Einzelspiele und der 19 Spiele
+LANdash kann die Ergebnisse aller 22 Einzelspiele und der 20 Spiele
 für Party-Sessions übernehmen. Castle Carnage und Castle Wars sind
 nur als Einzelspiele verfügbar.
 
@@ -419,13 +419,12 @@ MITSPIELER EINLADEN
 • Lobby – Einzelne Spieler direkt einladen. Sie haben 30 Sekunden Zeit,
   um anzunehmen oder abzulehnen. Bei vollen oder laufenden Runden
   können Gäste ohne Platz zuschauen.
-• IP-Adresse – Wählt „Heimnetzwerk“ für Geräte am selben Router oder
-  „Party-WLAN“ für Geräte im WLAN „LANCADE join“. Der Host kann beide
-  Links einzeln kopieren. Für externe Gäste nutzt ihr den HTTPS-Link.
+• IP-Adresse – Wählt „Heimnetzwerk“ für Geräte am selben Router.
+  Für externe Gäste nutzt ihr den HTTPS-Link.
 
 Unter „Netzwerk & Hosting“ → „Hosting“ wählt der Host den Zugang.
-• LAN – Lokales Netz oder Party-WLAN. Standard bei jedem Start.
-• Internet – Nur über HTTPS. Vorher das Party-WLAN beenden.
+• LAN – Lokales Netz. Standard bei jedem Start.
+• Internet – Nur über HTTPS.
 • LAN + Internet – Beide Zugänge gleichzeitig.
 „Übernehmen“ trennt Gäste, deren Zugang entfällt. Der Host bleibt
 verbunden. Ein Klick auf die Online-Anzahl oder den Ping im Spiel
@@ -500,6 +499,54 @@ TOYBOX TNT
    Summe der Plätze. Mit Tab öffnest du die Rangliste.
 6. Enthält übertriebene Cartoon-Gewalt. Du kannst Blut, Effekte und Ton
    an der Werkbank oder im Spiel über das Zahnrad lokal einstellen.
+
+PIXEL PLAGUE
+
+Zeitlimit in Minuten (1, 2, 3, 5, 7 oder 10) oder Endlos. In Sprint,
+Kurzschluss und Infektionsherde bleiben ab der ersten vollständigen
+Reparatur höchstens zehn Sekunden.
+
+Koop für 2–12 Spieler inklusive Bots. Alle gewinnen zusammen.
+Shared Memory – Auf einem breiten Spielfeld bewegt jeder ein eigenes
+Paar. Kontur und Namenskürzel tragen deine Profilfarbe. Q wechselt
+die Ansicht. In Modi mit getrennten Feldern siehst du rechts live,
+wie weit die anderen sind.
+Hot Swap – Alle 15 Sekunden übernimmst du das nächste Feld.
+Die Gruppe muss alle Felder bereinigen.
+Boss Infection – Viren und Ketten schaden dem Boss. Wehrt seine
+Störchips ab und leert die gemeinsame Lebensleiste. Achtet auf seinen
+Blick und die markierten Spalten. Mit jeder Mutation steigt der Druck.
+
+Musik und Soundeffekte kannst du für dich getrennt einstellen.
+Der LAN-Mix dämpft Klicks und Spielgeräusche anderer Spieler.
+
+Weitere Wettbewerbe für 2–12 Spieler inklusive Bots
+Last System Standing – Überlebe die Störwellen. Bei Überlauf oder einer
+Ablage im roten Bereich scheidest du aus und kannst weiter zuschauen.
+Infection Royale – Jeder Ausfall erhöht Tempo und Angriffsdruck.
+Bei beiden zählen Überlebenszeit und dann entfernte Viren.
+Virus Rush – In sieben Sekunden kommen bis zu zwei Viren hinzu. Die
+meisten entfernten Viren gewinnen, bei Gleichstand weniger Überläufe.
+Hier ist eine feste Zeit erforderlich.
+
+Du bereinigst Brickstorm, Galaxy Brawl und Cable Clash. Der Modus
+Infektionsherde für 2–12 Spieler markiert drei Viren mit den Nummern der
+Spiele. Wer diese zuerst entfernt, gewinnt. Bei Zeitablauf zählen die
+verbleibenden Herde und dann die Überläufe.
+Unter Regeln kannst du eine vierte Farbe (Giftgrün, Pluszeichen) und
+das gleiche Startfeld samt Chipfolge für die direkte Revanche aktivieren.
+Im freien Spiel ohne LANdash-Event kann der Host bei aktivem Trenner
+einzelnen Spielern eine zusätzliche Ladung geben.
+Sprint für 1–12 Spieler, Kurzschluss für 2–12 inklusive Bots. Vier gleiche
+Farben waagerecht oder senkrecht entfernen die Viren. Wer alle Viren zuerst
+beseitigt, gewinnt. Ketten wehren im Kurzschluss Störchips ab und schicken
+die übrigen Impulse zum Ziel. Zweierketten erzeugen 2 Störchips, Dreierketten
+4 und längere Ketten 6. Nach Zeitablauf zählen Restviren und Überläufe.
+
+A/D bewegen, W/E drehen, S beschleunigen, ↑ oder Leertaste sofort ablegen.
+C trennt einen waagerechten Chip über einer Stufe. Vier Viren laden den
+Trenner wieder auf. Q wechselt die Ansicht, Tab zeigt die Rangliste.
+Tastatur und Gamepad unter F2 anpassen.
 
 BRICKSTORM
 
@@ -740,28 +787,8 @@ NEU IN DEN SPIELEN
   Zwischen zwei Hilfen liegen 6 Sekunden, zwischen zwei Angriffen 12.
   Die Pausen gelten für alle Käufer zusammen.
 
-OHNE ROUTER
-
-Der Host kann unter „Netzwerk & Hosting“ auf „WLAN-Hotspot starten“ klicken. Dafür braucht der PC
-einen passenden Wi-Fi-Direct-Adapter. Nur bei selbst ausgelöstem Start
-die Windows-Abfrage für den mitgelieferten Helfer PartyWifi.exe bestätigen.
-
-• Verbinde deinen PC mit „LANCADE join“ und verwende das angezeigte
-  Passwort. Bleibe auch bei „Kein Internet“ verbunden.
-• Öffne die angezeigte Adresse im Browser.
-
-Der temporäre Windows-Filter soll am Party-WLAN den Zugriff auf andere
-PC-Dienste sperren. Ohne Filter startet das Party-WLAN nicht. Der Schutz
-gilt nur für dieses Netz. Gast-PCs können einander eventuell erreichen.
-Die Zugangsdaten nur mit euren Gästen teilen. Die Firewall eingeschaltet lassen.
-Im normalen LAN gelten die bisherigen Windows-Freigaben. Über Party-WLAN
-und externe HTTPS-Links spielt ihr mit Gastnamen ohne Kontokopplung.
-Bei „WLAN-Status unklar“ hat Windows das Ende nicht bestätigt. Schalte
-WLAN am PC aus und prüfe den Hotspot, bevor du WLAN wieder einschaltest.
 
 ZURÜCK UND BEENDEN
 
-„Lobby“ bringt euch zur Spielauswahl zurück. „WLAN zurücksetzen“ trennt
-das Party-WLAN. Es endet auch fünf Sekunden nach dem Schließen des letzten
-Host-Tabs. Schließt der Host das LANcade-Fenster, enden alle Spiele und das
-Party-WLAN. Spielstände werden nicht gespeichert.
+„Lobby“ bringt euch zur Spielauswahl zurück. Beim Schließen der EXE
+enden alle Spiele. Spielstände werden nicht gespeichert.

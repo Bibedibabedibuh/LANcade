@@ -1,6 +1,7 @@
-// Lobby navigation and chat accept touch. All games use desktop input.
+// Only lobby navigation, chat and the dedicated in-round chip controls accept touch.
 {
-  const touchEnabled=e=>document.body.dataset.ui==='lobby'&&!e.target.closest?.('[data-game]')
+  const touchEnabled=e=>document.body.dataset.ui==='lobby'&&!e.target.closest?.('[data-game]')||
+    document.body.dataset.ui==='bugbusters'&&e.target.closest?.('#play:not([hidden]) :is([data-act],#switch)')
   const ignoreTouch=e=>{
     if(touchEnabled(e))return
     if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)return

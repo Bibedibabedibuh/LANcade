@@ -76,6 +76,9 @@ article[data-game=galaxy]{--tone:#6ce4ff}
 article[data-game=motocross]{--tone:#54ffce}
 article[data-game=jetpackjumble]{--tone:#ffce49}
 article[data-game=hoehenrausch]{--tone:#ffce72}
+article[data-game=bugbusters]{--tone:#b5fa50}
+article[data-game=bugbusters] .art canvas{transition:transform .28s}
+@media(prefers-reduced-motion:no-preference){article[data-game=bugbusters]:hover .art canvas{transform:scale(1.055) rotate(-1deg)}}
 article[data-game=brickstorm]{--tone:#ffc142}
 article[data-game=castle]{--tone:#ff9869}
 article[data-game=rohrkrepierer]{--tone:#6fffe0}
@@ -234,37 +237,11 @@ body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 @container party (max-width:720px){#serverBar #hostAddress,#serverBar #guestAddress span{display:none}}
 @container party (max-width:480px){#serverBar #serverGuests{display:none}}
 #support{width:min(570px,94%)}
-#wifiActions{display:flex;gap:10px}
-.wifiAction{color:var(--accent);border-color:#3a776c;background:#183338}
-.wifiAction:hover{background:#1b4545;border-color:var(--accent)}
-.wifiReset{color:#ffb4ad;border-color:#804456;background:#372234}
-.wifiReset:hover{background:#54293c;border-color:#ff9e95}
-.wifiReset:disabled{opacity:.6}
-#inviteStartWifi{margin-top:12px;width:100%}
-#wifiDialog{width:min(570px,94%);padding:26px}
-#wifiDialog[data-phase=on]{width:min(800px,94%)}
-#wifiDialog .accent{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 36px 8px 0}
-#wifiJoined{letter-spacing:0;font-size:14px;font-weight:650;line-height:1.3}
-#wifiStatus{margin:10px 0 17px}
-#wifiDialog[data-phase=failed] .accent{color:#ffb4ad}
-#wifiCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-#wifiCards section{--step:var(--accent);text-align:center;background:#101528;border:1px solid #38435f;border-radius:16px;padding:17px}
-#wifiCards section+section{--step:#ccbbff}
-#wifiCards h3{display:flex;align-items:center;justify-content:center;gap:10px;font-size:26px}
-#wifiCards h3 span{display:grid;place-items:center;width:27px;height:27px;background:var(--step);color:#101428;font:800 17px/1 Barlow,sans-serif;border-radius:8px}
-#wifiCards h3 b{font-weight:inherit}
-#wifiCards strong{margin-top:14px;user-select:text;display:block;font-size:16px;overflow-wrap:anywhere;color:var(--step)}
-#wifiCards summary{cursor:pointer;font-size:14px;margin:6px auto 0;color:#ced5eb;width:fit-content}
-#wifiPassword{display:block;margin-top:8px;font-size:15px;user-select:all}
-#wifiPrivacy{display:flex;gap:10px;font-size:14px;margin:16px 0}
-#wifiPrivacy svg{color:var(--accent)}
-#wifiFooter{display:flex;align-items:center;gap:16px;border-top:1px solid #3c435f;padding-top:16px}
-#wifiFooter span{font-size:14px;color:var(--sub);line-height:1.35;max-width:380px;margin-right:auto}
-#wifiFooter button{flex-shrink:0}
+#hostingActions{display:flex;gap:10px}
 @container party (max-width:850px){
 .title{flex-wrap:wrap}
-#wifiActions{order:1;flex-basis:100%}
-#wifiActions button{flex:1}
+#hostingActions{order:1;flex-basis:100%}
+#hostingActions button{flex:1}
 }
 @media(min-width:901px) and (max-height:800px){
 .top{height:65px}.title{margin:13px 0}.title h1{font-size:41px}#people{min-height:155px;padding-top:34px;gap:5px}.person .avatar{width:59px}.person b{font-size:13px}.section{margin:15px 0 13px}.section h2{font-size:28px}
@@ -339,9 +316,9 @@ article.card{flex-direction:row;border-radius:14px;min-height:130px}
 .end{padding:7px;height:42px}
 #tip,footer .subtle{font-size:13px}
 .address,.subtle{font-size:13px;gap:3px}
-#wifiActions{gap:7px}
-#wifiActions .soft{font-size:14px;padding:9px 5px;gap:5px}
-#wifiActions svg{width:16px}
+#hostingActions{gap:7px}
+#hostingActions .soft{font-size:14px;padding:9px 5px;gap:5px}
+#hostingActions svg{width:16px}
 nav{height:40px;font-size:14px}
 nav button{padding:0 6px;gap:5px}
 nav strong{font-size:16px;margin-left:6px}
@@ -350,12 +327,6 @@ footer{flex-wrap:wrap}
 }
 @media(max-width:660px){
 dialog{padding:23px}
-#wifiDialog{padding:18px}
-#wifiCards{grid-template-columns:1fr;gap:12px}
-#wifiCards section{padding:12px}
-#wifiCards h3{font-size:23px}
-#wifiFooter{flex-direction:column-reverse;gap:10px}
-#wifiFooter button{width:100%}
 }
 @media(max-height:500px){
 nav{height:36px;font-size:14px}
@@ -371,12 +342,6 @@ dialog{padding:19px}
 #nameForm label,#nameForm p{margin:0}
 }
 @media(min-width:661px) and (max-height:740px){
-#wifiDialog{padding:16px 21px}
-#wifiDialog .accent{margin-bottom:4px}
-#wifiTitle{font-size:30px}
-#wifiStatus,#wifiPrivacy{margin:8px 0}
-#wifiCards section{padding:11px}
-#wifiFooter{padding-top:10px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 

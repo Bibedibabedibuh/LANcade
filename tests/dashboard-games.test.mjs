@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {Dashboard} from '../app/dashboard.mjs'
 import {PartySeries} from '../app/series.mjs'
+import {Match} from '../app/games/bugbusters/match.mjs'
+import {defaults,choices,coop} from '../app/public/bugbusters/rules.js'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 const lobby=[...read('app/public/index.html').matchAll(/<article\b[^>]*\bdata-game="([^"]+)"/g)].map(m=>m[1])
@@ -11,6 +13,44 @@ const soloOnly=new Set(['castle','thronewars'])
 const schema=JSON.parse(read('docs/landashboard/session-v1.schema.json'))
 const single=schema.$defs.round.properties.gameId.enum
 const party=schema.allOf.find(rule=>rule.if?.properties?.mode?.const==='single').else.properties.rounds.items.properties.gameId.enum
+
+for(const mode of choices.mode)test('Pixel Plague '+mode+' exports only human places and no automatic cup grant',async()=>{
+  const people=[1,2].map(n=>({id:randomUUID(),name:'Test '+n,dashboardProfile:{profileId:String(n).repeat(32)}}))
+  const match=new Match([...people,{id:'bugbot0',level:1}],{...defaults,mode},1,123)
+  match.time=match.end-10
+  for(const [i,p] of match.players.entries()){
+    p.board.left=[3,5,4][i]
+    p.board.kills=[7,5,6][i]
+    if(coop(mode)){
+      p.board.damage=defaults.bugs*3
+      p.finished=true
+      p.board.left=0
+    }
+    for(const cell of p.board.targets?.slice(0,[2,0,1][i])??[])p.board.grid[cell]=0
+  }
+  if(match.arena)match.arena.left=0
+  match.step()
+  assert.equal(match.phase,'finished')
+  const sent=[]
+  const api=new Dashboard({store:{load(){},save(){}},request:async body=>{
+    sent.push(body)
+    return {sessionId:body.sessionId,storedRevision:body.revision,result:'accepted'}
+  }})
+  api.schedule=()=>{}
+  api.data.event={connectionId:'test'}
+  const report=api.begin(['bugbusters'],people,null)
+  const ids=people.map(p=>p.id)
+  report.start(0,0,ids)
+  report.finish({participants:ids,places:match.places,dnfIds:[]})
+  await api.flush()
+  const body=sent.at(-1)
+  assert.equal(body.grantId,null)
+  assert.equal(body.rounds[0].gameId,'bugbusters')
+  assert.deepEqual(body.rounds[0].participantIds,ids)
+  assert.deepEqual(body.players.map(p=>p.profileId),people.map(p=>p.dashboardProfile.profileId))
+  assert.deepEqual(body.rounds[0].awards.map(a=>a.place),coop(mode)?[1,1]:[1,3])
+  assert.deepEqual(body.players.map(p=>p.totalPoints),coop(mode)?[5,5]:[5,1])
+})
 
 test('LANdash contract covers every lobby card once and only supported party games',()=>{
   assert.ok(lobby.length)

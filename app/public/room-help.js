@@ -2,6 +2,7 @@
 // course, language or controller change then reach the open guide directly.
 const topics={
   aimgott:{play:'#rules',mode:'#modeInfo,#randomInfo,#teamInfo,#customHint',extra:'#guideItems'},
+  bugbusters:{play:'#playHint',mode:'#modeHint,#fuseHelp'},
   brickstorm:{mode:'#description,#objective,#handicapInfo,#chaosEmpty,#noPowers',extra:'#settingTips,.room-choice .help'},
   cableclash:{play:'.instructions',mode:'#rule'},
   castle:{play:'#guide'},

@@ -30,9 +30,8 @@ jobs:
         run: .\Build.ps1 -NodeExe (Get-Command node.exe).Source
       - name: Spiele, Lobby und Veröffentlichungslogik testen
         run: node --test tests/*.test.mjs test-dagebaem/*.test.mjs test-kickring/*.cjs test-kickring/network.mjs
-      - name: Windows-Schutz, Updater und Jetoni-Engine testen
+      - name: Updater und Jetoni-Engine testen
         run: |
-          .\tests\Protection.ps1
           .\tests\Updates.ps1
           .\test-jetoni-finale\Run.ps1
       - name: ZIP packen und prüfen

@@ -73,7 +73,7 @@
 <main class="wrap">
 <div class="title"><h1>Party-Lobby</h1><span id="role" hidden><svg><use href="#crown"/></svg>Host</span>
 <div class="grow"></div>
-<div id="wifiActions" hidden>
+<div id="hostingActions" hidden>
 <button id="hosting" class="soft" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20M4 6.5h16M4 17.5h16"/></svg><span>Netzwerk &amp; Hosting</span></button>
 </div>
 <button id="miniInvite" class="soft" title="Einladen"><svg><use href="#linkIcon"/></svg> Einladen</button>
@@ -132,6 +132,10 @@
 <div class="art"><canvas id="brickArt" width="960" height="494"></canvas><h3>BRICK<span>STORM</span></h3></div>
 <div class="bottom"><div class="facts"><span>Block-Battle</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="BRICKSTORM für alle schließen" aria-label="BRICKSTORM schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="bugbusters" class="card">
+<div class="art"><canvas id="bugbustersArt" width="960" height="494"></canvas><h3 translate="no">PIXEL <span>PLAGUE</span></h3></div>
+<div class="bottom"><div class="facts"><span>Pixel-Puzzle</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Pixel Plague für alle schließen" aria-label="Pixel Plague schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="castle" class="card">
 <div class="art"><canvas id="castleArt" width="960" height="494"></canvas><h3>CASTLE <span>CARNAGE</span></h3></div>
 <div class="bottom"><div class="facts"><span>Hero Defence · PC</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
@@ -288,6 +292,7 @@
 <button data-bind="triggerfriends">Trigger Tails</button>
 <button data-bind="aimgott">Aim Gott</button>
 <button data-bind="galaxy">Galaxy</button>
+<button data-bind="bugbusters">Pixel Plague</button>
 <button data-bind="brickstorm">Brickstorm</button>
 <button data-bind="panic">Panel panic</button>
 <button data-bind="castle">Castle</button>
@@ -361,11 +366,6 @@
 </dialog>
 <dialog id="invite" aria-labelledby="inviteTitle"><button class="x" aria-label="Schließen">×</button>
 <div id="inviteRoom"></div><h2 id="inviteTitle">Mitspieler einladen</h2>
-<section id="hotspotSettings" hidden>
-  <div><h3>WLAN-Hotspot</h3><p>Erstellt ein eigenes WLAN für die Party. Ein Router ist dafür nicht nötig.</p></div>
-  <button id="wifiStart" class="soft wifiAction" aria-haspopup="dialog"><svg><use href="#wifi"/></svg><span>WLAN-Hotspot starten</span></button>
-  <button id="wifiReset" class="soft wifiReset" hidden><svg><use href="#reset"/></svg>WLAN zurücksetzen</button>
-</section>
 <details id="externalSettings" hidden>
   <summary><span>Hosting:</span> <b id="currentMode">LAN</b></summary>
   <form id="externalForm">
@@ -418,14 +418,10 @@
     <select id="network" aria-label="Netzwerk"></select>
     <button class="address soft" id="copyLink" title="Link fürs Heimnetzwerk kopieren"><b></b><svg><use href="#copy"/></svg></button>
     <small id="missingLan">Keine interne Adresse verfügbar.</small>
-    <label for="copyWifi" id="wifiLabel" hidden>Party-WLAN · LANCADE join</label>
-    <button class="address soft" id="copyWifi" title="Link fürs Party-WLAN kopieren" hidden><b></b><svg><use href="#copy"/></svg></button>
-    <small id="missingWifi" hidden>Party-WLAN ist nicht aktiv.</small>
     <label id="httpsLabel" for="copyExternal">Extern · HTTPS</label>
     <button class="address soft" id="copyExternal" title="Externen Link kopieren" hidden><b></b><svg><use href="#copy"/></svg></button>
     <small id="missingExternal">Der Host hat keinen externen Zugang eingerichtet.</small>
   </section>
-    <button id="inviteStartWifi" class="soft wifiAction" aria-haspopup="dialog" hidden><svg><use href="#wifi"/></svg><span>WLAN-Hotspot starten</span></button>
 </div>
 <div id="inviteFeedback" role="status"></div>
 </dialog>
@@ -434,28 +430,6 @@
   <h2 id="offerTitle">Spieleinladung</h2><p id="offerText"></p>
   <div class="actions"><button id="declineOffer" class="soft">Ablehnen</button><button id="acceptOffer" class="primary">Beitreten</button></div>
 </dialog>
-<dialog id="wifiDialog" aria-labelledby="wifiTitle" aria-describedby="wifiStatus">
-<button class="x" aria-label="Schließen">×</button>
-<div class="accent"><svg aria-hidden="true"><use href="#wifi"/></svg>PARTY-WLAN <span id="wifiJoined" role="status" hidden></span></div>
-<h2 id="wifiTitle">Geräte verbinden</h2>
-<p id="wifiStatus" role="status"></p>
-<div id="wifiCards" hidden>
-<section>
-<h3><span>1</span> WLAN verbinden</h3>
-<strong id="wifiName"></strong>
-<details><summary>Passwort anzeigen</summary><code id="wifiPassword"></code></details>
-</section>
-<section>
-<h3><span>2</span> <b id="wifiTarget">Lobby öffnen</b></h3>
-<strong id="wifiLink"></strong>
-</section>
-</div>
-<p id="wifiPrivacy"><svg aria-hidden="true"><use href="#shield"/></svg><span>Der Filter schützt den Host-PC. Geräte können einander eventuell erreichen. Kein Internet über LANcade.</span></p>
-<div id="wifiFooter">
-<span>Das WLAN endet mit der EXE oder 5 Sekunden, nachdem du den letzten Host-Tab geschlossen hast.</span>
-<button id="wifiStop" class="soft wifiReset"><svg><use href="#reset"/></svg>WLAN zurücksetzen</button>
-<button id="wifiRetry" class="soft wifiAction" hidden><svg><use href="#wifi"/></svg>Erneut versuchen</button>
-</div></dialog>
 <dialog id="roomLoad" aria-labelledby="roomTitle" aria-describedby="roomStatus">
   <div class="roomSignal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <h2 id="roomTitle" tabindex="-1" autofocus></h2>
@@ -488,13 +462,12 @@
 <p><strong>Trigger Tails</strong><br>Jeder gegen jeden im Dunkeln. Mit WASD laufen und mit der Maus zielen. Nur im Licht siehst du Gegner. Wände, Kisten und geschlossene Türen versperren die Sicht. Enthält Cartoon-Gewalt mit Blut und Körperteilen. Die Darstellung lässt sich vor dem Spielen und Zuschauen lokal ändern.</p>
 <p><strong>Toybox TNT</strong><br>Leg Bomben, dreh die Weichen und bring deine Freunde zur Explosion. Mit WASD oder den Pfeiltasten laufen, mit der Leertaste eine Bombe legen. Erst mit dem Kickenden Schuh kannst du Bomben schubsen. Der Host kann bis zu elf Bots hinzufügen. Das Spiel zeigt übertriebene Cartoon-Gewalt. Blut kannst du auf deinem Gerät ausschalten.</p>
 <p><strong>Jetoni Wars</strong><br>Mit „+ Bot“ holst du dir einen Gegner in die Lobby. Lege Rundendauer und Start-Jetonis fest. Sobald alle bereit sind, startet der Host die Runde. Du kannst auch mit Bots trainieren.</p>
-<p><strong>Party-WLAN ohne Router</strong><br>Am Host auf „Netzwerk &amp; Hosting“ und dann auf „WLAN-Hotspot starten“ klicken und die Windows-Abfrage bestätigen. Der temporäre Netzwerkfilter schützt den Host-PC. Die Geräte sind untereinander eventuell erreichbar. LANcade teilt kein Internet.</p>
-<p><strong>Beitreten</strong><br>Verbinde deinen PC mit dem Netzwerk des Hosts. Öffne den Einladungslink oder die Gästeadresse im Browser. Im Party-WLAN bleibst du auch bei „Kein Internet“ verbunden.</p>
-<p><strong>WLAN beenden</strong><br>„WLAN zurücksetzen“ beendet das Party-WLAN und entfernt den Filter. Das passiert auch beim Schließen der EXE oder fünf Sekunden nach dem Schließen des letzten Host-Tabs.</p>
+<p><strong>Beitreten</strong><br>Verbinde deinen PC mit dem Netzwerk des Hosts. Öffne den Einladungslink oder die Gästeadresse im Browser.</p>
 <p><strong>Keine Verbindung?</strong><br>Prüft, ob ihr im gleichen Netzwerk seid und die Gästeadresse samt Port stimmt.</p>
 <p><strong>Wieder einsteigen</strong><br>Bei einem kurzen Aussetzer denselben Browser und dieselbe Adresse verwenden. Die Spiele halten Plätze für mindestens 15 Sekunden frei.</p>
 <p><strong>Galaxy Brawl</strong><br>Fliege mit WASD oder den Pfeiltasten nach oben. Halte Strg oder die linke Maustaste für Dauerfeuer und lass los für einen geladenen Schuss. Shift oder die rechte Maustaste aktiviert die Spezialwaffe, Leertaste die Nova. Sammle Kapseln und bestätige das markierte Upgrade mit Enter. Wähle dein Ziel in der Rangliste und drücke Backspace für Sabotage.</p>
 <p><strong>Panel panic</strong><br>Der Host wählt Starttempo und Spielstufe unabhängig voneinander. Bewege den Rahmen mit WASD oder den Pfeiltasten. Mit Strg L oder Strg R tauschst du die beiden Steine. Drei gleiche Symbole in einer Reihe oder Spalte verschwinden. Nutze Lücken sofort und fange fallende Steine für Ketten ab. Ab vier Steinen oder einer Kette pausiert der Anstieg. Tippe Shift für eine Reihe an oder halte Shift zum Anheben gedrückt. In Time Attack und Battle Royale kannst du bis zu elf Bots hinzufügen. Im Battle Royale schicken Kombinationen und Ketten Störblöcke zu deinem gelb markierten Ziel. Treffer am Block lösen eine Schicht. Drei Blitze schicken einen Metallriegel. Scheidet dein Ziel aus, übernimmst du sein Ziel.</p>
+<p><strong>Pixel Plague</strong><br>Verbinde vier gleiche Farben in einer Reihe oder Spalte. Trenne Doppelchips über Lücken und entferne alle Viren.</p>
 <p><strong>BRICKSTORM</strong><br>Schließe Reihen mit fallenden Steinen. Bewege mit A/D, drehe mit W oder E, beschleunige mit S und lass den Stein mit ↑ oder der Leertaste sofort fallen (Drop). C parkt einen Stein. In Battle und Power-ups schicken mehrere volle Reihen Störreihen zum markierten Ziel. Mit Q oder Klick wählst du ein anderes Ziel. Nutze Extras mit 1, 2 und 3.</p>
 <p><strong>Castle Carnage · PC</strong><br>Verteidige die Burg mit Held und Türmen. Rechtsklick bewegt und greift an, B öffnet den Bauplan. Mit Q, W und R setzt du Fähigkeiten ein. Die Leertaste zentriert den Helden. Nur als Einzelspiel verfügbar.</p>
 <p><strong>Castle Wars</strong><br>Baue als Mensch eine Kaserne, als Ork eine Kriegerhütte. Das erste Ziel ist schon gewählt. Alle 15 Sekunden erhältst du Gold und deine Gebäude schicken Truppen los. Sie kämpfen selbst.<br><br><strong>Ziel ändern</strong><br>Klicke mit rechts auf eine feindliche Burg zum Angreifen oder auf deine eigene zum Verteidigen. Die nächste Welle folgt dem neuen Ziel. F zeigt die Karte, die Leertaste deine Burg. Das letzte Team mit einer Burg gewinnt.<br><br><strong>Später im Spiel</strong><br>Klicke auf ein Gebäude, um es auszubauen. Auf Stufe II kannst du einen Helden wählen. Im Reiter „Held“ steuerst du ihn per Rechtsklick. Dort findest du auch seine Fähigkeit, den Ausbau und sein Inventar.</p>

@@ -9,7 +9,7 @@ const menus=new WeakMap()
 export const roomMenuFor=root=>menus.get(root)
 
 const rosterRows={
-  aimgott:'#players>.line',brickstorm:'#roster>.player',cableclash:'#players>.line',
+  aimgott:'#players>.line',bugbusters:'#roster>.player',brickstorm:'#roster>.player',cableclash:'#players>.line',
   castle:'#lineup .slot',dagebaem:'#roomPlayers>.room-player',galaxy:'#pilots>.person',
   galopp:'#riders>li',hoehenrausch:'#roster>.person',jetoni:'#waiting>span',
   jetpackjumble:'#roster>.person',jumpprix:'#players>.player',kart95:'#players>div',

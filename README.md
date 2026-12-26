@@ -1,10 +1,14 @@
-# LANcade 1.28.3 · 21 Spiele für eure LAN-Party
+# LANcade 1.29.0 · 22 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.28.3?](docs/releases/1.28.3.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.29.0?](docs/releases/1.29.0.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Gäste öffnen den Einladungslink auf einem PC oder Laptop im Browser. Bei erkannten Smartphones erscheint ein Hinweis zum Wechsel an den PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
+
+## Neu in 1.29.0
+
+Pixel Plague ist das 22. Spiel. Verbindet euch über ein bestehendes LAN oder WLAN. LANcade richtet keinen eigenen Zugangspunkt mehr ein.
 
 ## Neu in 1.28.3
 
@@ -12,7 +16,7 @@ Die Anmeldung, Avatarbilder und Ergebnisübertragung laufen jetzt über [landash
 
 ## Neu in 1.28.2
 
-LANdash kann die Ergebnisse aller 21 Einzelspiele und aller 19 Spiele für Party-Sessions übernehmen. Castle Carnage und Castle Wars bleiben Einzelspiele. [So verbindet ihr LANcade mit LANdash](#landashboard).
+LANdash kann die Ergebnisse aller 22 Einzelspiele und aller 20 Spiele für Party-Sessions übernehmen. Castle Carnage und Castle Wars bleiben Einzelspiele. [So verbindet ihr LANcade mit LANdash](#landashboard).
 
 ## Neu in 1.28.1
 
@@ -26,7 +30,7 @@ Minigolf Mayhem bringt 42 Bahnen in drei Themenkursen. Mit **F4** passt ihr die 
 
 ## Neu in 1.27.0
 
-Öffnet ein **Gastfenster** für einen zweiten Spieler am selben PC. Beim Einladen zeigt der Host getrennte Links für Heimnetzwerk und Party-WLAN. Im freien Spiel können mehrere Gruppen parallel ihre eigenen Räume leiten und darin chatten. Die Raumleitung startet die Runde von Hand. Super Kart ’95 bringt das dritte Streckenpaket **Super Circuit** mit.
+Öffnet ein **Gastfenster** für einen zweiten Spieler am selben PC. Beim Einladen wählt der Host die Adresse des bestehenden Netzwerks. Im freien Spiel können mehrere Gruppen parallel ihre eigenen Räume leiten und darin chatten. Die Raumleitung startet die Runde von Hand. Super Kart ’95 bringt das dritte Streckenpaket **Super Circuit** mit.
 
 [Alle Änderungen in 1.27.0](docs/releases/1.27.0.md)
 
@@ -40,7 +44,7 @@ Beim Einladen wählt ihr zwischen LAN, Internet und beiden Zugängen. Tank Tantr
 
 Jedes Spiel öffnet direkt sein vollständiges Hauptmenü mit den jeweiligen Einstellungen. Über das Tastatursymbol oder **F2** änderst du deine Tastenbelegung.
 
-Alle 21 Spiele zeigen der Raumleitung und den Gästen dieselben drei Bereiche. Genre, Titel, Spielerzahl und Kurzbeschreibung stehen auf breiten Bildschirmen unten links und sind rechtsbündig ausgerichtet. Das Seitenmenü schließt oben direkt an die erste Spalte an. Links stehen **Einstellungen**, **Regeln** und **Hilfe**. Unter **Hilfe** findest du Spielziel, Steuerung, die aktuellen Regeln und die Erklärungen zu den Optionen. Direkt darunter im Seitenmenü liegen Tastenbelegung und Ton. In der Mitte bearbeitest du deine persönlichen Einstellungen. Rechts siehst du die Spieler und ihre Bereitschaft. Die Raumleitung verwaltet hier auch die Bots und startet die Runde.
+Alle 22 Spiele zeigen der Raumleitung und den Gästen dieselben drei Bereiche. Genre, Titel, Spielerzahl und Kurzbeschreibung stehen auf breiten Bildschirmen unten links und sind rechtsbündig ausgerichtet. Das Seitenmenü schließt oben direkt an die erste Spalte an. Links stehen **Einstellungen**, **Regeln** und **Hilfe**. Unter **Hilfe** findest du Spielziel, Steuerung, die aktuellen Regeln und die Erklärungen zu den Optionen. Direkt darunter im Seitenmenü liegen Tastenbelegung und Ton. In der Mitte bearbeitest du deine persönlichen Einstellungen. Rechts siehst du die Spieler und ihre Bereitschaft. Die Raumleitung verwaltet hier auch die Bots und startet die Runde.
 
 Nur der Host verwaltet Bots. **+ Bot** fügt einen Bot hinzu, **− Bot** nimmt den letzten heraus und **Auffüllen** besetzt freie Plätze. Alle können selbst **Bereit** drücken. Mit **Alle bereitstellen** und **Runde starten** kann der Host sofort loslegen.
 
@@ -63,7 +67,6 @@ Mit **DE / EN** im Hauptmenü oder bei der Anmeldung wählst du die Sprache für
 
 **Lobby-Chat** · Die Sprechblase öffnet rechts eine Seitenleiste über die volle Fensterhöhe. Ziehe am linken Rand, um die Breite zu ändern. Ein Doppelklick auf den Rand stellt die automatische Breite wieder her. LANcade merkt sich pro Spielerprofil auf diesem Gerät die Breite und ob der Chat offen oder geschlossen ist. Beim Raumwechsel bleibt die Seitenleiste in diesem Zustand. Links kannst du weiterspielen oder zuschauen. Im Reiter **Lobby** schreibst du an die ganze Party. Im Spielraum und während der Runde ist bei jedem Öffnen der Reiter mit dem Spielnamen vorausgewählt. Dort lesen und schreiben nur die Spieler und Zuschauer dieses Raums. Beide Chats haben eigene Entwürfe und Zähler für ungelesene Nachrichten. Enter oder der Sendepfeil sendet an den gewählten Chat. Beim Spielen und Zuschauen klappt **F3** den Chat ein und aus, auch wenn das Spiel die Maus festhält. Zum Schließen kannst du auch den Pfeil oben rechts oder im Eingabefeld Esc nutzen. Bei wenig Platz schiebt der Chat die Ansicht zur Seite. Ein Klick auf den linken Rand holt sie zurück. Der Server speichert die letzten 50 Nachrichten je Chat im Arbeitsspeicher. Der Raumverlauf endet beim Schließen des Spielraums, der Lobbyverlauf beim Beenden des Servers.
 
-**Ohne Router** könnt ihr auf einem geeigneten Windows-PC ein [Party-WLAN starten](#party-wlan-ohne-router). Verbindet die Gast-PCs mit **LANCADE join** und öffnet die angezeigte Adresse im Browser.
 
 ## Spiel einrichten und Mitspieler einladen
 
@@ -82,8 +85,8 @@ Der externe Zugang ist beim Start aus. LANcade beendet ihn fünf Sekunden nach d
 
 | Modus | Wer kann beitreten? |
 | --- | --- |
-| LAN | Nur Gäste im lokalen Netz oder Party-WLAN. Das ist bei jedem Start die Voreinstellung. |
-| Internet | Nur Gäste über den HTTPS-Zugang. Der Host bleibt am Party-PC verbunden. Beende vorher ein aktives Party-WLAN. |
+| LAN | Nur Gäste im lokalen Netz. Das ist bei jedem Start die Voreinstellung. |
+| Internet | Nur Gäste über den HTTPS-Zugang. Der Host bleibt am Party-PC verbunden. |
 | LAN + Internet | Gäste aus beiden Netzen spielen gemeinsam. |
 
 Beim Wechsel werden Gäste getrennt, deren Zugang wegfällt. Eine geänderte HTTPS-Adresse trennt bestehende externe Verbindungen. Der Wechsel betrifft auch laufende Spiele und Zuschauer.
@@ -164,7 +167,7 @@ Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und m
 
 ## Ausführen und bauen
 
-Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und alle 21 Spielmodule. Gäste brauchen nur ihren Browser.
+Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und alle 22 Spielmodule. Gäste brauchen nur ihren Browser.
 
 Ein Doppelklick öffnet das Spielfenster. Die Leiste unten zeigt den Serverstatus, die Host-Adresse, die gewählte Netzwerkschnittstelle, die Gästezahl und die kopierbare LAN-Adresse. Im Vollbild wird sie ausgeblendet. Beim Minimieren läuft die Party weiter. Ein zweiter Start aktiviert das vorhandene Fenster. Schließen beendet die Party für alle. Nach „Party beitreten“ führt Alt+Pos1 zurück zur eigenen Party.
 
@@ -172,10 +175,9 @@ Die Titelleiste des Programmfensters zeigt die installierte LANcade-Version. Obe
 
 Das Desktopfenster verwendet ein eigenes WebView2-Profil unter `%LOCALAPPDATA%\LANcade\WebView2`. Die Tastenprofile des bisherigen Browsers werden nicht automatisch übernommen.
 
-Zum Starten aus dem Quellordner Node.js 24 oder 26 mit dem enthaltenen Modul ws verwenden. Die beiden lokalen Helfer einmalig kompilieren. Der vollständige Paketbau unten erledigt diese Schritte ebenfalls.
+Zum Starten aus dem Quellordner Node.js 24 oder 26 mit dem enthaltenen Modul ws verwenden. Den Jetoni-Helfer einmalig kompilieren. Der vollständige Paketbau unten erledigt diese Schritte ebenfalls.
 
     .\jetoni\Compile.ps1
-    .\windows\Compile.ps1 -OutputFile .\windows\PartyWifi.exe
     node app/server.mjs --no-browser
 
 Für die eigenständige Windows-Datei wurde Node.js 26.15.1 x64 mit integriertem --build-sea und der C#-Compiler des Windows .NET Framework verwendet. In PowerShell im entpackten Ordner ausführen.
@@ -190,7 +192,7 @@ Im freien Spiel kann pro Spiel ein Raum geöffnet sein. Verschiedene Gruppen kö
 
 Die Spielkarten bleiben alphabetisch sortiert. Mint zeigt offene Räume, Gold laufende Runden, Rot volle Räume, Blau den eigenen Raum und Violett Einladungen. Die ersten drei Avatare zeigen Mitspieler, die Raumleitung steht vorne. Auf schmalen Karten öffnet das Auge die Zuschaueransicht. Nach der ersten Eingabe spielt die Lobby Jazz mit E-Piano, Vibrafon, Bass und Schlagzeug. Mit der Notentaste schaltest du nur die Musik um. Dein Browser merkt sich die Einstellung. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
 
-**Zuschauen** funktioniert in allen 21 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
+**Zuschauen** funktioniert in allen 22 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
 
 Das Auge oben zeigt die Zuschauerzahl. Tippe darauf, um die Namen und Rollen zu sehen. Zuschauer belegen keinen Platz, erhalten keine Punkte und bleiben beim Neustart im selben Raum Zuschauer. Zum Mitspielen kehrst du in die Lobby zurück und wählst vor dem nächsten Start „Beitreten“. In Castle Wars siehst du als Zuschauer die Aufstellung des Hosts. In Jetoni Wars siehst du die Bahn des Hosts. Private Anfragen und Kreditlisten bleiben ausgeblendet.
 
@@ -219,7 +221,7 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 
 Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei Dagestan Octagon zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
 
-Die 19 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und Castle Wars bleiben Einzelspiele. Auch allein kannst du eine Session öffnen und vor dem Rundenstart Bots hinzufügen. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
+Die 20 Session-Spiele bieten jeweils bis zu zwölf Plätze. Castle Carnage und Castle Wars bleiben Einzelspiele. Auch allein kannst du eine Session öffnen und vor dem Rundenstart Bots hinzufügen. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
 
 - **Prio ändern.** Wer in der Pause einsteigt, kann die Wahl bis zum Öffnen der nächsten Runde ändern. Überspringt der Host deine Prio, rückt sie automatisch auf die nächste Runde. Du kannst sie in dieser Pause noch verschieben. Nach dem Finale gibt es keine Ersatzrunde.
 - **Platz freigeben.** Bei der Priowahl und in Pausen kann der Host den Platz eines Offline-Gasts freigeben. Bisherige Punkte bleiben in der Tabelle. Im selben Browser ist bei freiem Platz ein Wiedereinstieg mit der bisherigen Wertung möglich. Fehlt vor dem Spielstart jemand im Spielraum, fragt LANcade beim Host nach.
@@ -349,6 +351,37 @@ Vor dem Finale bleiben bei zwei bis sechs Spielern 90 Sekunden zum Freisprengen 
 **Inhaltshinweis** · Übertriebene Cartoon-Gewalt mit Blut und Körperteilen. Blut, Effektdichte und Ton sind an der Werkbank und im Spiel über das Zahnrad lokal einstellbar.
 
 Die Modulkennung ist `toyboxtnt`. Für die Tests `node --test tests/toyboxtnt.test.mjs` und mit Playwright und Chrome `node tests/toyboxtnt-browser.cjs .\runtime\LANcade.exe` ausführen. Die Umgebungsvariable `TOYBOXTNT_FULL=1` prüft zwölf LAN-Plätze und einen Zuschauer, `TOYBOXTNT_SOLO=1` eine vollständige Partie gegen elf Bots. Ohne diese Optionen läuft ein Session-Duell mit Gast und Spielwechsel.
+
+## Pixel Plague
+
+Unter „Spielmodus“ stehen sechs Wettbewerbe und drei Koop-Spiele. Alle Mehrspielermodi unterstützen 2–12 Spieler einschließlich Bots. Sprint funktioniert zusätzlich allein.
+
+| Modus | Ziel und Wertung |
+| --- | --- |
+| Shared Memory | Alle bewegen eigene Paare auf einem durchgehenden Feld mit sechs Spalten pro Spieler. Die P-Nummer kennzeichnet dein Paar. Reihen zählen über Startbereiche hinweg. Während Ketten kannst du weiter steuern. Weitere Ablagen warten auf das Ende der Kette. Mit Q wechselst du zwischen persönlicher Ansicht und Übersicht. |
+| Hot Swap | Alle 15 Sekunden übernimmst du das nächste Feld mit dem fallenden Paar und der Vorschau. Die ganze Gruppe gewinnt, wenn alle Felder sauber sind. Ein fertiges Feld pausiert bis zur nächsten Übergabe. |
+| Boss Infection | Zwei Schaden pro selbst beseitigtem Virus plus die Kettenstufe jeder Löschung. Der gemeinsame Boss hat drei Lebenspunkte pro Startvirus aller Teilnehmer. Bei zwei und einem Drittel Restenergie wechselt er in die nächste Phase. Er schickt pro Angriff ein, zwei oder drei Störchips. Ketten wehren sie ab. |
+| Last System Standing | Überlebe Störwellen und die sinkende rote Grenze. Ein Überlauf oder eine Ablage, die nach dem Auflösen in die rote Zone ragt, bedeutet Ausscheiden. |
+| Virus Rush | Alle sieben Sekunden kommen bis zu zwei neue Viren. Wer innerhalb der Rundendauer die meisten Viren entfernt, gewinnt. Bei Gleichstand zählen weniger Überläufe. Der Modus erfordert ein Zeitlimit. |
+| Infection Royale | Überleben wie in Last System Standing. Mit jedem ausgeschiedenen Spieler beschleunigen die gesteuerten Paare und die Angriffe werden stärker. |
+
+Im Koop gewinnen alle aktiven Teilnehmer zusammen oder erhalten bei verfehltem Ziel keine Platzierung. Im Überlebensspiel zählt zuerst die Überlebenszeit, dann die Anzahl entfernter Viren. Ausgeschiedene schauen weiter zu. Bei Boss Infection, Virus Rush und beiden Überlebensmodi erscheint nach dem letzten Virus ein frisches Feld.
+
+Nach einem Treffer rücken freie Teile alle 100 Millisekunden um eine Kachel nach. Erst wenn alle Teile liegen, zählt die nächste Reihe. Im Kurzschluss bringen Zweierketten 2, Dreierketten 4 und längere Ketten 6 Störchips. Mehrere gleichzeitig gelöschte Linien mit Viren in der ersten Welle bringen einen zusätzlichen Störchip. Bis zu sechs Störchips können gleichzeitig angekündigt sein. Sie fallen nach mindestens 2,5 Sekunden und einer eigenen Ablage gemeinsam in getrennten Spalten.
+
+Das Zeitlimit beträgt 1, 2, 3, 5, 7 oder 10 Minuten. „Endlos“ deaktiviert die Uhr. In Sprint, Kurzschluss und Infektionsherde bleiben nach der ersten Reparatur höchstens zehn Sekunden. Unter „Deine Einstellungen“ kannst du das Chipdesign wählen. Zwei Drehungen in dieselbe Richtung tauschen die Farben auf denselben Feldern, sofern kein Hindernis im Weg ist.
+
+Im Design Leuchttiefe befreist du Brickstorm, Galaxy Brawl und Cable Clash. Im Sprint und Kurzschluss stellt jedes Drittel der entfernten Viren ein Spiel wieder her. Im Modus Infektionsherde für 2–12 Spieler genügt es, die drei leuchtenden Viren zu entfernen. Die Nummer auf dem Feld gehört zum Spiel in der Bibliothek. Für die Platzierung zählen hier Zielzeit, offene Herde und dann Überläufe.
+
+Unter Regeln ergänzt „4. Farbe · Giftgrün“ in allen Modi einen Virus mit drei Augen und Chips mit Pluszeichen. „Gleiches Feld bei Revanche“ übernimmt die Startaufstellung und Chipfolge bei direkter Revanche. Bei aktivem Trenner kann der Host im freien Spiel ohne LANdash-Event über „+1 Trenner“ einzelnen Menschen eine zweite Ladung geben. Nach dem ersten Einsatz ist der Trenner sofort wieder voll.
+
+Geht ein Angriff während einer Kette ein, beginnt die Warnfrist mit dem nächsten steuerbaren Paar. Die Anzeige nennt den Angreifer und zeigt die tatsächlich abgewehrten und zugestellten Chips.
+
+Sprint für 1–12 Spieler und Kurzschluss für 2–12 Spieler inklusive Bots. Drehe die Doppelchips mit W und E, verschiebe sie mit A und D und lege sie mit ↑ oder der Leertaste ab. Mit S beschleunigst du den Fall. C trennt ein waagerechtes Paar über einer Stufe und legt beide Hälften sofort ab. Vier entfernte Viren laden den Trenner wieder auf. Q wechselt die Ansicht, Tab zeigt die Rangliste. Die Belegung für Tastatur und Gamepad findest du unter F2.
+
+Vier gleiche Farben in einer Reihe oder Spalte löschen auch die Viren. Im Kurzschluss wehren Ketten und Mehrfachlinien zuerst Störchips ab. Restliche Impulse treffen den nächsten Spieler. Wer zuerst alle Viren entfernt, gewinnt. Nach zehn weiteren Sekunden oder am Zeitlimit entscheiden die übrigen Viren, dann die Überläufe. Bei Gleichstand gibt es geteilte Plätze. Ehrenpreise ändern die Wertung nicht.
+
+Beide Modi verwenden die LANdash-Kennung `bugbusters`. Der empfangende Server muss die Kennung im Spielplan unterstützen.
 
 ## BRICKSTORM
 
@@ -914,11 +947,11 @@ Es zählen geschaffte Löcher, dann weniger Schläge, kürzere Restwege und die 
 
 ## Eigene Tasten
 
-Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 21 Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
+Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 22 Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
 
 Für Controller öffnest du **F2 → Spiel → Gamepad**. Wähle eine Aktion und drücke eine Taste oder bewege einen Stick. Alternativ kannst du die Taste oder Stickrichtung aus der Liste wählen, auch ohne angeschlossenen Controller. LS und RS bezeichnen den linken und rechten Stick. Mit dem Plus ergänzt du eine zweite Eingabe.
 
-Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Castle Wars lässt sich das Menü mit dem Controller bedienen. Die anderen 19 Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
+Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Castle Wars lässt sich das Menü mit dem Controller bedienen. Die anderen 20 Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
 
 Die Belegung wird lokal in diesem Browser pro Serveradresse einschließlich Port gespeichert. Bei gekoppeltem LANDashboard-Profil bleibt sie auch nach einer Umbenennung erhalten. Für Gäste gilt der lokale Spielername. Ist der Browserspeicher gesperrt, gilt die Belegung für diese Sitzung.
 
@@ -983,25 +1016,6 @@ Game.cs und Shop.cs erweitern die Finale-Fassung um die Aufholhilfe und Empfäng
 
 Die Jetoni-Lobby hält bei einem Verbindungsabbruch einen Platz 30 Sekunden frei. Während einer laufenden Partie bleiben Sitzreihenfolge und Kredite erhalten. Beim erneuten Beitritt im selben Browser werden keine Käufe, Geschenke oder Anfragen wiederholt. „Neue Runde“ öffnet die Revanche. „Quit“ des Hosts am Ende schließt nur Jetoni Wars. Die Party und andere laufende Spiele bleiben bestehen.
 
-## Party-WLAN ohne Router
-
-1. LANcade.exe normal starten und am Host „Netzwerk & Hosting“ → „WLAN-Hotspot starten“ wählen. Für den temporären Filter benötigt allein der Windows-Helfer PartyWifi.exe Administratorrechte. Die Windows-Abfrage erscheint erst beim bewussten Start. Die EXE ist lokal gebaut und nicht signiert.
-2. Verbinde die Gast-PCs über den angezeigten Netzwerknamen und das Passwort mit dem Party-WLAN. Bleibe auch bei „Kein Internet“ verbunden und öffne die angezeigte Adresse im Browser.
-3. „WLAN zurücksetzen“ trennt die Gäste. Beim letzten Host-Tab wartet der Server nach dem Trennen der Verbindung fünf Sekunden auf ein mögliches Neuladen. Das Schließen des LANcade-Fensters beendet auch den Helfer über das geschlossene Steuerrohr. Bei einer hängenden Browserverbindung kann das Erkennen des Abbruchs länger dauern. Das Schließen des WLAN-Fensters und der Wechsel zwischen Lobby und Spielen lassen das WLAN aktiv.
-
-### Schutz und Grenzen
-
-- Nutzt für reine Spielgäste das **Party-WLAN**. Gäste über dieses WLAN und über den optionalen HTTPS-Zugang spielen mit einem Gastnamen. Sie können kein LANDashboard-Konto koppeln und erhalten keinen dauerhaften Gerätecookie. Der Chatverlauf beginnt frühestens mit dem Start ihres Zugangs. Wenn der Host ein LAN-Event eingerichtet hat, können Gastnamen und Spielergebnisse weiterhin in dessen Wertung erscheinen.
-- Beim Zurücksetzen trennt LANcade die Verbindungen des Party-WLANs und sperrt die alte Adresse für weitere Anfragen. Meldet der Launcher **WLAN-Status unklar**, hat Windows das Ende nicht bestätigt. Schalte WLAN am PC aus und prüfe den Hotspot, bevor du WLAN wieder einschaltest.
-- Der Zugangspunkt nutzt Windows Wi-Fi Direct mit LegacySettings für gewöhnliche WLAN-Geräte. Er braucht einen passenden Treiber, ein eingeschaltetes WLAN-Funkmodul und einen erkennbaren virtuellen Wi-Fi-Direct-Adapter. Es wird keine Internetfreigabe eingerichtet. Ein bereits aktives Direktnetz wird abgelehnt. Die Zahl der möglichen Gast-PCs hängt von Windows und dem Adapter ab.
-- Das WLAN heißt „LANCADE join“. Der Server erzeugt bei jedem Start ein neues Passwort. Er liest keine gespeicherten Kennwörter. Nur eine authentifizierte Host-Verbindung über 127.0.0.1 kann die Steuerung auslösen und erhält die Zugangsdaten. Zugangsdaten stehen weder in Kommandozeilen noch in LANcade-Protokollen. Bei einem veralteten Schlüssel am Gast-PC „LANCADE join“ entfernen und das neue Passwort eingeben.
-- NetworkGuard.cs richtet vor dem Start eine dynamische Sitzung der Windows Filtering Platform ein. Die Filter betreffen die inaktiven Wi-Fi-Direct-Schnittstellen. LANcade prüft die tatsächliche aktive Schnittstelle und ihre IPv4-Adresse, bevor die Zugangsdaten angezeigt werden. Bei fehlendem Schutz gibt es keinen automatischen Wechsel auf einen gewöhnlichen Hotspot. Die Filter werden während der Sitzung erneut geprüft. Bei einem Fehler wird das WLAN beendet.
-- Auf diesen Schnittstellen erlauben die Filter für IPv4 den gewählten TCP-Spielport und die Adressvergabe über DHCP mit UDP 67/68. Der eingehende Spielverkehr wird zusätzlich auf den Anwendungspfad begrenzt. Andere Dienste wie Windows-Dateifreigaben, Remotedesktop, IPv6 und IP-Weiterleitung werden gesperrt. Die Ausnahmen setzen keine vorhandene Firewall-Sperre außer Kraft. Die dynamischen Filter entfernt Windows bei Sitzungsende, auch bei Prozessabbruch. Die Windows-Firewall und vorhandene Regeln bleiben unverändert.
-- Der Schutz bezieht sich auf den PC im Party-WLAN. Es gibt keine Garantie für die Trennung der Gast-PCs auf Funkebene. Geräte im normalen Heimnetz behalten ihren bisherigen Zugriff. Die Auswahl der Gästeadresse ändert den Einladungslink, sie sperrt keine anderen privaten Netzwerkadapter. Windows-Dateifreigaben im Heimnetz bleiben von LANcade unberührt. LANcade ist ein lokaler HTTP-Dienst ohne TLS. Nur vertrauenswürdigen Gästen Zugang geben. Für eine zwingende Trennung aller Teilnehmer ist ein Zugangspunkt mit Geräteisolation erforderlich.
-- Ein Test mit echten Gast-PCs am Ziel-PC sollte den Beitritt, den fehlenden Zugriff auf eine bereits vorhandene Freigabe und den Abbruch nach „WLAN zurücksetzen“ umfassen. Für einen Test keine zusätzlichen Dienste öffnen. Die Firewall eingeschaltet lassen.
-
-Microsoft dokumentiert den [lokalen Zugangspunkt](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/wifi-direct-legacy/), die [dynamischen Filtersitzungen](https://learn.microsoft.com/en-us/windows/win32/fwp/object-management) und die [Filterbedingungen](https://learn.microsoft.com/en-us/windows/win32/fwp/filtering-conditions-available-at-each-filtering-layer).
-
 ## Aufbau
 
 - app/server.mjs liefert statische Ressourcen aus einer festen Liste aus. Lobby und Spiele verwenden einen HTTP-Port und WebSockets mit gleicher Origin. Der lokale Verkehr ist unverschlüsselt. Nur im vertrauenswürdigen privaten Netz betreiben. Für externe Gäste gilt die [gesonderte HTTPS-Konfiguration](#vorhandenen-https-zugang-verwenden).
@@ -1010,7 +1024,6 @@ Microsoft dokumentiert den [lokalen Zugangspunkt](https://learn.microsoft.com/en
 - app/games enthält je Spiel ein Modul mit createGame({host}), connect(ws,user), leave(user), status() und close(). Die Simulation nutzt die bestehende Spiellogik aus app/public/kickring/game.js und app/public/dagebaem/engine.js. Der frühere Kickring-Browser-Host wurde auf den gemeinsamen Server verlegt.
 - Die Windows-EXE verwendet das GUI-Subsystem. `app/desktop.mjs` entpackt den WinForms-Host aus `windows/Desktop.cs` und die WebView2-Bibliotheken temporär. Das Steuerrohr koppelt die Lebensdauer des Fensters an den Server. Die Serverleiste nutzt die vorhandenen Lobby-Daten.
 - Der Launcher prüft ab TCP 8787 bis zu 30 Ports. `--test` bindet nur an die lokale Testadresse ab 18541. Mit `--test --desktop` öffnet sich dazu das Spielfenster mit einem separaten Testprofil. Ohne `--desktop` starten `--test` und `--no-browser` die EXE ohne sichtbares Fenster. Für den Serverbetrieb mit Konsolenausgabe `node app/server.mjs --no-browser` verwenden.
-- Die Windows-EXE enthält den Helfer als Ressource. Der Server entpackt ihn nur bei Bedarf in ein temporäres Verzeichnis. Der normale Server benötigt keine Administratorrechte. WifiBroker.cs verbindet den Windows-Helfer über eine lokale, zugriffsgeschützte Pipe mit der erhöhten Instanz. Das Ende der Steuerverbindung löst die Bereinigung aus.
 - Die WebP-Vorschaubilder sind bereits enthalten. Optional rendern node build/posters.cjs und node build/jetoni-poster.cjs sie aus dem Spielmaterial erneut. Dazu werden Playwright und Chrome benötigt.
 
 ## Automatische Prüfungen
@@ -1023,7 +1036,7 @@ In PowerShell aus diesem Verzeichnis starten.
     node test-kickring/network.mjs
     node --test test-dagebaem/engine.test.mjs test-dagebaem/party.test.mjs
     .\test-jetoni-finale\Run.ps1
-    node --test tests/brawl.test.mjs tests/wifi.test.mjs
+    node --test tests/brawl.test.mjs
     node --test tests/readiness.test.mjs tests/tauziehen.test.mjs tests/release.test.mjs
     node tests/tauziehen-browser.cjs .\runtime\LANcade.exe
     node tests/language-browser.cjs .\runtime\LANcade.exe
@@ -1038,9 +1051,7 @@ In PowerShell aus diesem Verzeichnis starten.
     node tests/brickstorm-browser.cjs .\LANcade.exe
     node --test tests/panic.test.mjs
     node --test tests/series.test.mjs tests/results.test.mjs tests/galopp.test.mjs
-    .\tests\Protection.ps1
     .\tests\Updates.ps1
-    (Start-Process .\LANcade.exe -ArgumentList '--check-wifi' -Wait -PassThru).ExitCode
     node tests/load.cjs .\LANcade.exe
 
 Ohne EXE-Argument verwendet der Lasttest die Quellversion mit kompiliertem Jetoni-Helfer. LONG_TEST=1 als Umgebungsvariable verlängert ihn von 20 auf 90 Sekunden. Der Test nutzt 34 Party-Sitzungen mit insgesamt 36 Spielverbindungen. Der Host hat in Kickring, Dagestan Octagon und Jetoni Wars je einen Platz. Der Test verwendet lokale Verbindungen und misst keine Funkreichweite oder WLAN-Kapazität. Der separate Session-Browsertest spielt ein Rennen mit zwei Teilnehmern, prüft die doppelte Wertung und wechselt über eine Wiederholung zu Kickring.
@@ -1106,7 +1117,6 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node tests/game-launchers.cjs .\runtime\LANcade.exe
     node tests/invitations.cjs .\runtime\LANcade.exe
     node tests/jetoni-browser.cjs .\LANcade.exe
-    node tests/wifi-browser.cjs
 
     node tests/room-ready-browser.cjs
     node tests/manual-start-browser.cjs
@@ -1128,9 +1138,8 @@ Die Platzierung der vorhandenen Komponenten steht in `app/public/room-layout.js`
     node tests/room-menu.cjs .\runtime\LANcade.exe
     node tests/game-launchers.cjs .\runtime\LANcade.exe
 
-Der Test `game-launchers.cjs` prüft alle 21 Startbildschirme in fünf Fenstergrößen. `start-menus.cjs` prüft zusätzlich Schrift und Farben von elf Spielen. `invitations.cjs` prüft Einladungen im Browser. Ist `LANCADE_TEST_OPENSSL` auf die OpenSSL-EXE oder `LANCADE_TEST_PWSH` auf PowerShell 7 gesetzt, testet das Skript auch HTTPS und WebSockets mit einem temporären Zertifikat und einem lokalen Testproxy. `guest-boundary.test.mjs` testet die Gastrechte im Quellbetrieb oder mit einer per `LANCADE_TEST_EXE` ausgewählten EXE.
+Der Test `game-launchers.cjs` prüft alle 22 Startbildschirme in fünf Fenstergrößen. `start-menus.cjs` prüft zusätzlich Schrift und Farben von elf Spielen. `invitations.cjs` prüft Einladungen im Browser. Ist `LANCADE_TEST_OPENSSL` auf die OpenSSL-EXE oder `LANCADE_TEST_PWSH` auf PowerShell 7 gesetzt, testet das Skript auch HTTPS und WebSockets mit einem temporären Zertifikat und einem lokalen Testproxy. `guest-boundary.test.mjs` testet die Gastrechte im Quellbetrieb oder mit einer per `LANCADE_TEST_EXE` ausgewählten EXE.
 
-Protection.ps1 testet das Filtermodell, die Datenstrukturen und die lokale Schnittstellenerkennung ohne Installation von Filtern. --check-wifi lädt die Windows-Schnittstellen ohne Funkstart. wifi-browser.cjs verwendet einen simulierten Zugangspunkt, bindet nur lokal und prüft WLAN-Zugangsdaten, Gastrechte, Abbruch, Fehlerfälle, Wiederherstellung und mehrere Host-Tabs. Die dabei angelegten Testbilder und Daten unter shots enthalten ausschließlich simulierte WLAN-Zugangsdaten.
 
 browser.cjs prüft Kickring und Dagestan Octagon mit Host und Gästen in Chrome. jetoni-browser.cjs testet Training, Einladungslinks, Mobilansicht, Tastatur, Shop, Neuladen, Sieg, Revanche und das Schließen des Spielraums. Aufnahmen liegen danach in shots. Das ersetzt keine Probe mit mehreren Gast-PCs am Veranstaltungsort.
 
@@ -1138,7 +1147,7 @@ browser.cjs prüft Kickring und Dagestan Octagon mit Host und Gästen in Chrome.
 
 [Einbindung und Prüfschritte für neue Spiele](docs/Spielelobbys-und-Siegerehrung.md#2-siegerehrung)
 
-Alle 21 Spiele nutzen dieselbe Siegerehrung für Platzierungen, Auszeichnungen und Endstand. Teilnehmer schalten mit „Weiter“ für den ganzen Raum zum nächsten Titel. Zuschauer verfolgen denselben Stand. Im freien Spiel kann die Raumleitung die Platzierungen überspringen oder direkt zum Endstand wechseln. Die Statistik lässt sich nach der Platzvergabe öffnen.
+Alle 22 Spiele nutzen dieselbe Siegerehrung für Platzierungen, Auszeichnungen und Endstand. Teilnehmer schalten mit „Weiter“ für den ganzen Raum zum nächsten Titel. Zuschauer verfolgen denselben Stand. Im freien Spiel kann die Raumleitung die Platzierungen überspringen oder direkt zum Endstand wechseln. Die Statistik lässt sich nach der Platzvergabe öffnen.
 
 Die Spiele bestimmen die Rangfolge, Bonuspunkte, Ehrentitel und Statistiken nach ihren eigenen Regeln. Brickstorm zeigt bei mehreren Durchgängen auch die Zwischenstände. In Castle Carnage entscheidet die Raumleitung nach einem regulären Ende, ob die Schlacht gewertet wird.
 
@@ -1146,7 +1155,7 @@ Die Party-Session blendet ihre Punkte nach der Siegerehrung ein. Über „Zur Si
 
 `app/presentation.mjs` steuert die Freigabe und den Schrittabstand. `reveal.js` liefert den gemeinsamen Zeitplan für Browser und Server. `ceremony.js` und `ceremony.css` zeigen die Daten der Spielmodule an und lösen die jeweiligen Soundeffekte einmal pro Aufdeckschritt aus. Session und LANDashboard übernehmen die vom Spiel berechneten Plätze unabhängig vom Aufdeckschritt.
 
-`node tests/ceremony-rooms.cjs runtime/LANcade.exe` lädt die Ergebnisansichten aller 21 Spiele aus der gebauten EXE. Der Test spielt Galaxy Brawl mit mehreren Browsern bis zur Revanche und bis zum Ende einer Party-Session. Ohne EXE-Pfad startet der Test den Server aus dem Quellcode.
+`node tests/ceremony-rooms.cjs runtime/LANcade.exe` lädt die Ergebnisansichten aller 22 Spiele aus der gebauten EXE. Der Test spielt Galaxy Brawl mit mehreren Browsern bis zur Revanche und bis zum Ende einer Party-Session. Ohne EXE-Pfad startet der Test den Server aus dem Quellcode.
 
 ## Gestaltung
 

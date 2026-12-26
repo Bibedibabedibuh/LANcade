@@ -12,7 +12,6 @@ $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $tool=Join-Path $PSScriptRoot 'build\Brand.exe'
 $build=Join-Path $PSScriptRoot 'build'
 if (-not ((& $NodeExe --help) -match '--build-sea=')) {throw 'Node.js mit --build-sea erforderlich. Getestet mit Node 26.15.1 x64.'}
-& "$PSScriptRoot\windows\Compile.ps1" -OutputFile "$PSScriptRoot\windows\PartyWifi.exe"
 & "$PSScriptRoot\jetoni\Compile.ps1" -OutputFile "$PSScriptRoot\jetoni\JetoniEngine.exe"
 $version = (Get-Content -Raw -LiteralPath "$PSScriptRoot\app\package.json" | ConvertFrom-Json).version
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a numeric major.minor.patch version.' }

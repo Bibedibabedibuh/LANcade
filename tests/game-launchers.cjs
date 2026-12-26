@@ -1,4 +1,4 @@
-// Playwright + Chrome. Exercise all 21 rooms and their invitation dialog.
+// Playwright + Chrome. Exercise all 22 rooms and their invitation dialog.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const path=require('node:path')
@@ -27,7 +27,7 @@ async function run(){
   await host.fill('#nick','Mika')
   await host.click('#saveName')
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(e=>e.dataset.game))
-  assert.equal(new Set(ids).size,21)
+  assert.equal(new Set(ids).size,22)
   assert.ok(ids.includes('motocross'))
   for(const id of ids){
     console.log('Checking launcher',id)
@@ -43,9 +43,10 @@ async function run(){
     assert.equal(await frame.locator('.room-choice :is(.room-binding,.room-shortcuts,kbd:visible)').count(),0,id+' personal bindings')
     assert.equal(await frame.locator('button#fx,input#reduced,input#reduce,button#calm').count(),0,id+' effect switches')
     await frame.waitForSelector('.lc-config #room-page-2 .lc-bots:not([hidden])',{state:'attached'})
-    assert.equal(await frame.locator('#touch,#touchControls,#dpad,#stickZone,#touchPause,#mobile,.hand .stick,#adventure #pad,.dpad,.abxy').count(),0,id)
+    if(id==='bugbusters')assert.equal(await frame.locator('#touch:visible').count(),0,id)
+    else assert.equal(await frame.locator('#touch,#touchControls,#dpad,#stickZone,#touchPause,#mobile,.hand .stick,#adventure #pad,.dpad,.abxy').count(),0,id)
     assert(await host.locator('#gameGraphics').isVisible(),id)
-    // Every game ignores touch input, including synthetic mouse clicks.
+    // Every setup pane ignores touch input, including synthetic mouse clicks.
     const tab=frame.locator('.room-tab').nth(1)
     await frame.evaluate(()=>{
       window.touchEventsSeen=[]

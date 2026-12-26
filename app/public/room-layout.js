@@ -15,6 +15,11 @@ export const rooms={
     guide:'#rules,#guideItems',
     players:'#panel > .row,#botControls,#players,#audience',footer:'#wait'
   },
+  bugbusters:{
+    pane:'#setup',goal:'Befreie die LANcade-Spielebibliothek von Viren.',
+    tip:'Vier gleiche Farben in einer Reihe oder Spalte löschen Viren und reparieren die befallenen Spiele.',
+    game:'#settings',rules:'#rules',choice:'#personal',players:'#botSetup,#roster',guide:'#guide',footer:'#waiting'
+  },
   brickstorm:{
     pane:'#menu',
     base:'#setup',goal:'Schließe Reihen und halte dein Spielfeld frei.',

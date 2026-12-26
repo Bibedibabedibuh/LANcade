@@ -11,7 +11,6 @@ import { installPacks } from './games/kart95/packs.mjs';
 import { WebSocketServer } from 'ws';
 import { hostingConfig,publicIPv4 } from './hosting.mjs';
 import { httpsGateway } from './https-gateway.mjs';
-import { createPartyWifi,checkHelper } from './party-wifi.mjs';
 import { Brawl } from './brawl.mjs';
 import { createGame as kickring } from './games/kickring/index.mjs';
 import { createGame as dagebaem } from './games/dagebaem/index.mjs';
@@ -33,6 +32,7 @@ import { createGame as triggerfriends } from './games/triggerfriends/index.mjs';
 import { createGame as aimgott } from './games/aimgott/index.mjs';
 import { createGame as galaxy } from './games/galaxy/index.mjs';
 import { createGame as panic } from './games/panic/index.mjs';
+import { createGame as bugbusters } from './games/bugbusters/index.mjs';
 import { createGame as brickstorm } from './games/brickstorm/index.mjs';
 import { createGame as castle } from './games/castle/index.mjs';
 import { createGame as thronewars } from './games/thronewars/index.mjs';
@@ -45,6 +45,7 @@ import { launchDesktop } from './desktop.mjs';
 import { updateGate } from './update.mjs';
 
 const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp,aimgott,galaxy,panic,brickstorm,toyboxtnt}));
+games.set('bugbusters',bugbusters);
 games.set('hoehenrausch',hoehenrausch);
 games.set('motocross',motocross);
 games.set('jetpackjumble',jetpackjumble);
@@ -124,17 +125,12 @@ function privateIp(ip) {
   const [a,b]=ip.split('.').map(Number);
   return a===127 || a===10 || a===172 && b>=16 && b<32 || a===192 && b===168 || a===169 && b===254;
 }
-const retiredWifi=new Set();
-let beforeAdapters=null;
 function networks() {
   if(test && desktop)return; // A loopback-only desktop must not advertise LAN invitations.
   const list=[];
   for(const [name,addrs] of Object.entries(networkInterfaces())) {
     for(const {address,family,internal} of addrs) {
-      if(internal || family!=='IPv4' || !privateIp(address)||retiredWifi.has(address))continue;
-      // A new adapter can appear before Windows reports READY. Don't treat
-      // the unverified interface as a trusted LAN or offer it for invitations.
-      if(beforeAdapters&&!beforeAdapters.has(address)&&address!==wifiScope?.ip)continue;
+      if(internal || family!=='IPv4' || !privateIp(address))continue;
       const rank=/^169\.254/.test(address)?4:/vpn|virtual|hyper-v|vmware|vbox|veth|docker|wsl|tailscale|hamachi|zerotier|tunnel|^tun/i.test(name)?3:/wlan|wi-?fi|wireless/i.test(name)?0:/eth/i.test(name)?1:2;
       list.push({url:'http://'+address+':'+port+'/',name,rank});
     }
@@ -145,10 +141,9 @@ function networks() {
 // The integrated TLS listener and the optional loopback proxy are mutually exclusive.
 let {mode:hostingMode,externalHost}=hostingConfig('lan');
 let ipLookup,integrated=false,configuring=false,attempt=0,gatewayError='',probe;
-let externalScope=null,wifiScope=null;
+let externalScope=null;
 function guestScope(req){
   if(external(req))return externalScope;
-  if(wifiScope&&req.socket.localAddress===wifiScope.ip)return wifiScope;
   return null;
 }
 function external(req){
@@ -162,7 +157,6 @@ function forwarded(req){
 function local(req) {return !req.socket.encrypted&&req.socket.remoteAddress==='127.0.0.1' && req.headers.host==='127.0.0.1:'+port && !forwarded(req)}
 function permitted(req) {
   if(external(req))return true;
-  if(retiredWifi.has(req.socket.localAddress))return false;
   if(req.socket.encrypted)return false;
   if(hostingMode==='internet')return local(req);
   if(forwarded(req))return false;
@@ -343,8 +337,6 @@ async function configureHosting(ws,msg){
   let next;
   try{next=hostingConfig(msg.mode??(msg.address===''?'lan':'both'),msg.address)}
   catch{return reply('Bitte eine öffentliche IPv4-Adresse mit optionalem HTTPS-Port eingeben.')}
-  if(next.mode==='internet'&&!['off','failed'].includes(wifi.status().phase))
-    return reply('Beende zuerst das Party-WLAN oder wähle LAN + Internet.');
   if(configuring&&next.mode!=='lan')return reply('HTTPS wird bereits eingerichtet.');
   const builtin=!!next.externalHost&&msg.proxy!=='existing';
   if(builtin){
@@ -385,44 +377,7 @@ async function configureHosting(ws,msg){
 function send(ws,data){
   if(ws.readyState===1&&ws.bufferedAmount<131072)ws.send(JSON.stringify(data));
 }
-const wifiUrl=ip=>'http://'+ip+':'+port+'/';
-let wifiAddress='',beforeWifi='',hostExitTimer;
-const wifi=createPartyWifi({
-  enabled:!test&&process.platform==='win32',
-  port:()=>port,
-  hasAddress:ip=>Object.values(networkInterfaces()).some(entries=>entries.some(a=>a.address===ip&&!a.internal)),
-  notify(status){
-    if(status.phase==='starting'&&!status.stage){
-      beforeWifi=chosen;
-      beforeAdapters??=new Set(origins.map(o=>new URL(o.url).hostname));
-    }
-    if(status.phase==='on'){
-      retiredWifi.delete(status.ip);
-      if(!wifiScope){
-        for(const peer of wss.clients)if(peer.localIp===status.ip)peer.terminate();
-        wifiScope={ip:status.ip,after:chatId};
-      }
-    }else if(wifiScope){
-      // Revoke the sessions now, even when the OS is slow to remove the IP.
-      retiredWifi.add(wifiScope.ip);
-      for(const peer of wss.clients)if(peer.localIp===wifiScope.ip)peer.terminate();
-      wifiScope=null;
-    }
-    if(status.phase==='off'||status.phase==='failed'&&status.error!=='STOP_UNCONFIRMED')beforeAdapters=null;
-    networks();
-    if(status.phase==='on'){
-      wifiAddress=wifiUrl(status.ip);
-      chosen=wifiAddress;
-    }else if(status.phase!=='starting'){
-      if(wifiAddress)origins=origins.filter(o=>o.url!==wifiAddress);
-      chosen=origins.find(o=>o.url===beforeWifi)?.url||origins[0]?.url||'';
-      if(status.phase!=='stopping')wifiAddress=beforeWifi='';
-    }
-    // A session password never goes into the general party state.
-    for(const ws of boss.party)send(ws,{type:'wifi',...status});
-    refresh();
-  }
-});
+let hostExitTimer;
 function closeRoom(id) {
   const room=rooms.get(id);
   if(!room)return;
@@ -553,7 +508,7 @@ function openRoom(game,owner=null,leader=boss){
       left.delete(id);
       if(owner&&starters&&owner.hasSeat(id)&&!starters.includes(id))starters.push(id);
     },
-    host,session:!!owner,onChange:()=>{if(vacant)elect();refresh()},broadcastView,
+    host,session:!!owner,hasDashboardEvent:()=>!!dashboard.event,onChange:()=>{if(vacant)elect();refresh()},broadcastView,
     beforePractice:(ws,start)=>{if(checkReady(ws))start()},
     beforeStart:(ws,start)=>{
       const ready=checkReady(ws);
@@ -698,21 +653,13 @@ function asViewer(room,u,requested){
 }
 function snapshot(){
   const users=[];
-  const ip=wifi.status().ip;
-  let wifiGuests=0;
   for(const u of sessions.values())if(u.name && (u.party.size || u.playing.size)){
     const game=[...u.playing.keys()][0]||null;
     users.push({...identity(u),game,watching:!!u.gameTabs.get(game)?.watch});
-    if(ip && u!==boss && [...u.party].some(ws=>ws.localIp===ip&&ws.readyState===1))wifiGuests++;
   }
   const active={};
   for(const [k,g] of rooms)active[k]=roomStatus(g);
-  // The hotspot takes over the QR code, but the host can still invite LAN players.
-  const homeOrigin=wifiAddress
-    ? (origins.find(o=>o.url===beforeWifi&&o.url!==wifiAddress)||
-       origins.find(o=>o.url!==wifiAddress&&o.rank<3))?.url||''
-    : chosen;
-  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,homeOrigin,hostingMode,externalHost,proxy:proxyStatus(),wifiGuests,version,offlineCheck};
+  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,hostingMode,externalHost,proxy:proxyStatus(),version,offlineCheck};
 }
 // The lobby shares its existing connection. Keep motion separate from the
 // party snapshot so a punch never refreshes the QR code or the game cards.
@@ -839,7 +786,6 @@ function lobby(ws,u){
     dashboardAction({action:'profile'}).catch(dashboardError);
   if(u===boss){
     clearTimeout(hostExitTimer);
-    send(ws,{type:'wifi',...wifi.status()});
   }
   refresh(true);
   welcomeChat(ws,u);
@@ -849,7 +795,7 @@ function lobby(ws,u){
     u.party.delete(ws);u.seen=Date.now();
     if(u===boss&&!boss.party.size){
       clearTimeout(hostExitTimer);
-      hostExitTimer=setTimeout(()=>{if(!boss.party.size){configureHosting(null,{mode:'lan',address:''});wifi.stop()}},5000).unref();
+      hostExitTimer=setTimeout(()=>{if(!boss.party.size){configureHosting(null,{mode:'lan',address:''});}},5000).unref();
     }
     refresh();
   });
@@ -873,14 +819,6 @@ function lobby(ws,u){
     }
     if(type==='dashboard'){
       if(!u.scope)dashboardAction(msg).catch(dashboardError);
-      return;
-    }
-    if(type==='wifi'){
-      if(u!==boss)return error('Nur am Host-PC verfügbar.');
-      if(msg.action==='start'&&(configuring||hostingMode==='internet'))return error('Party-WLAN benötigt LAN oder LAN + Internet.');
-      if(msg.action==='start')wifi.start();
-      else if(msg.action==='stop')wifi.stop();
-      else send(ws,{type:'wifi',...wifi.status()});
       return;
     }
     if(type==='name'){
@@ -918,7 +856,7 @@ function lobby(ws,u){
       return;
     }
     if(type==='network' && u.host&&hostingMode!=='internet'){
-      if(['off','failed'].includes(wifi.status().phase)&&origins.some(o=>o.url===msg.url))chosen=msg.url;
+      if(origins.some(o=>o.url===msg.url))chosen=msg.url;
       refresh();return;
     }
     if(type==='publicIp'&&u===boss){
@@ -982,7 +920,6 @@ server.on('upgrade',(req,socket,head)=>{
   if(id!=='party'&&!games.has(id))return socket.destroy();
   wss.handleUpgrade(req,socket,head,ws=>{
     ws.on('error',()=>{});
-    ws.localIp=req.socket.localAddress;
     ws.external=external(req);
     const u=identify(req);
     if(!u || (id!=='party'&&!u.name))return ws.close(4003,'Lobby neu öffnen');
@@ -1078,7 +1015,6 @@ function stopDesktop(code){
   server.close();
   for(const id of rooms.keys())closeRoom(id);
   for(const ws of wss.clients)ws.terminate();
-  wifi.stop();
   // Give the embedded workers time to exit and remove their temporary files.
   process.exitCode=code;
   setTimeout(()=>process.exit(code),7000).unref();
@@ -1120,16 +1056,11 @@ server.on('listening',()=>{
   process.title='LANcade | Party-Server';
   console.log('\n  L A N C A D E     /     Party-Server\n\n  Host      '+url);
   for(const o of origins)console.log('  Gäste     '+o.url+'    ('+o.name+')');
-  if(!origins.length)console.log('  Kein LAN gefunden. Im Browser kannst du das Party-WLAN starten.');
-  console.log('\n  Dieses Fenster und den Host-Tab während der Party offen lassen.\n  Schließen beendet alle Spiele und das Party-WLAN.\n');
+  if(!origins.length)console.log('  Kein LAN gefunden. Verbinde den Host mit einem bestehenden Netzwerk.');
+  console.log('\n  Dieses Fenster und den Host-Tab während der Party offen lassen.\n  Schließen beendet alle Spiele.\n');
   openBrowser(url);
 });
-if(options.has('--check-wifi')){
-  checkHelper().then(result=>{
-    console.log(result);
-    if(result!=='CHECKED')process.exitCode=1;
-  });
-}else if(isSea()){
+if(isSea()){
   // No HTTP listener (including test mode) or WebView until the gate permits play.
   Promise.resolve().then(()=>updateGate(options)).then(ready=>{
     if(!ready)return;

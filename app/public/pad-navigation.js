@@ -2,6 +2,7 @@
 ;(()=>{
   // Only these menus use the shared navigator. The game clients own live input.
   const menus={
+    bugbusters:[['results'],['setup']],
     kart95:[['results'],['setup']],
     rohrkrepierer:[['setup','header'],['results']],
     rtminigolf:[['results'],['setup'],['watchBar']],

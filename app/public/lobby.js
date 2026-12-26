@@ -1,6 +1,6 @@
 'use strict'
-const titles={kickring:'Kickring',dagebaem:'Dagestan Octagon – Jeder gegen jeden',jetoni:'Jetoni Wars',galopp:'Galopp Blitz',aimgott:'Aim Gott',galaxy:'Galaxy Brawl',panic:'Panel panic',brickstorm:'BRICKSTORM'}
-const genres={kickring:'Arena-Fußball',dagebaem:'Jeder gegen jeden',jetoni:'Münzschieber',galopp:'Rhythmusrennen',aimgott:'Reflex-Shooter',galaxy:'Arcade-Shooter',panic:'Puzzle-Battle',brickstorm:'Block-Battle'}
+const titles={kickring:'Kickring',dagebaem:'Dagestan Octagon – Jeder gegen jeden',jetoni:'Jetoni Wars',galopp:'Galopp Blitz',aimgott:'Aim Gott',galaxy:'Galaxy Brawl',panic:'Panel panic',bugbusters:'Pixel Plague',brickstorm:'BRICKSTORM'}
+const genres={kickring:'Arena-Fußball',dagebaem:'Jeder gegen jeden',jetoni:'Münzschieber',galopp:'Rhythmusrennen',aimgott:'Reflex-Shooter',galaxy:'Arcade-Shooter',panic:'Puzzle-Battle',bugbusters:'Pixel-Puzzle',brickstorm:'Block-Battle'}
 titles.jumpprix='Jump Mania'
 titles.kart95='Super Kart ’95'
 genres.kart95='Kartrennen'
@@ -47,8 +47,6 @@ function requested(){
 let pending=requested(), game='', me, state, socket, reconnect, wait=400, avatar, toastTimer, lastPong
 let up=false, lastPeople='', pageHidden=false
 let watching=false
-let wifiPhase='off', wifiOrigin=''
-const wifiRunning=()=>['starting','on','stopping'].includes(wifiPhase)
 const svg=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
 // Game frames use public lobby IDs, never Dashboard tokens or display names.
 // Keep portraits for disconnected participants until their match ends.
@@ -164,7 +162,7 @@ const party=window.PARTY={
   get url(){
     if(state?.hostingMode==='internet')return 'https://'+state.externalHost+'/'+(game?'?spiel='+game:'')
     if(location.protocol==='https:')return ''
-    const origin=!me?.host?location.origin+'/':wifiRunning()?wifiOrigin:state?.chosen
+    const origin=!me?.host?location.origin+'/':state?.chosen
     return origin?origin+(game?'?spiel='+game:''):''
   },
   invite(network=false){
@@ -188,97 +186,6 @@ function send(data){
 const inviteUI=window.createInvites({send,openGame,copy,titles,show})
 const chat=window.createLobbyChat({send,connected:()=>socket?.readyState===1,player:id=>state?.users.find(p=>p.id===id)})
 
-const wifiErrors={
-  STOP_UNCONFIRMED:'Windows hat das Ende des Party-WLANs nicht bestätigt. Schalte WLAN am PC aus und prüfe den Hotspot, bevor du WLAN wieder einschaltest.',
-  PROTECTION:'Windows konnte den Zugriff auf den Host-PC nicht ausreichend einschränken. Das Party-WLAN bleibt aus.',
-  CANCELLED:'Die Windows-Abfrage wurde abgebrochen. Für den temporären Netzwerkfilter sind Administratorrechte nötig.',
-  BUSY:'Windows nutzt bereits ein Direktnetz. Beende gegebenenfalls den mobilen Hotspot oder die drahtlose Anzeige und versuche es erneut.',
-  NO_WIFI:'Für das Party-WLAN braucht der Host-PC einen WLAN-Adapter mit Wi-Fi Direct.',
-  RADIO_OFF:'Schalte WLAN am Host-PC ein und deaktiviere den Flugmodus.',
-  ACCESS_DENIED:'Windows verweigert den Zugriff. Prüfe, ob du das Party-WLAN und den Netzwerkfilter auf diesem PC starten darfst.',
-  UNSUPPORTED:'Dieser PC unterstützt das benötigte Wi-Fi Direct nicht.',
-  TIMEOUT:'Windows hat zu lange gebraucht. Bestätige die Windows-Abfrage beim nächsten Versuch direkt.',
-  NO_IP:'Windows hat dem Party-WLAN keine eindeutige private Adresse zugewiesen.',
-  ABORTED:'Windows hat das Party-WLAN unterbrochen. Prüfe den WLAN-Adapter.',
-  IP_LOST:'Die Adresse des Party-WLANs ist nicht mehr verfügbar. Das WLAN wurde beendet.',
-  LISTENER:'Windows kann hier keine Geräte annehmen. Prüfe den WLAN-Treiber.',
-  HELPER:'Der Windows-Helfer für das Party-WLAN konnte nicht gestartet werden.',
-  DISABLED:'Starte LANcade auf einem Windows-PC mit WLAN, um diese Funktion zu nutzen.',
-  FAILED:'Windows konnte das Party-WLAN nicht aufbauen. Prüfe, ob WLAN und Wi-Fi Direct verfügbar sind.'
-}
-function clearWifiDetails(){
-  $('#wifiCards').hidden=true
-  for(const id of ['#wifiName','#wifiPassword','#wifiLink'])$(id).textContent=''
-  $('#wifiCards details').open=false
-}
-function updateWifi(message){
-  const {phase,ip,error}=message, previous=wifiPhase, dialog=$('#wifiDialog')
-  wifiPhase=phase
-  wifiOrigin=phase==='on'?'http://'+ip+':'+location.port+'/':''
-  const ready=phase==='on', stopping=phase==='stopping', failed=phase==='failed'
-  dialog.dataset.phase=phase
-  $('#wifiStart span').textContent=ready?'WLAN-Zugang anzeigen':phase==='starting'?'WLAN startet …':stopping?'WLAN endet …':'WLAN-Hotspot starten'
-  $('#wifiReset').hidden=!wifiRunning()
-  $('#wifiReset').disabled=$('#wifiStop').disabled=stopping
-  $('#wifiRetry').hidden=!failed
-  $('#wifiStop').hidden=$('#wifiFooter span').hidden=failed
-  $('#wifiPrivacy').hidden=!ready
-  if(!ready||!dialog.open)clearWifiDetails()
-  if(phase==='off'){
-    dialog.close()
-    if(previous==='stopping')toast('Party-WLAN beendet. Die vorherige Netzwerkauswahl gilt wieder.')
-  }else if(failed){
-    $('#wifiTitle').textContent=error==='STOP_UNCONFIRMED'?'WLAN-Status unklar':'Party-WLAN ist aus'
-    $('#wifiStatus').textContent=wifiErrors[error]||wifiErrors.FAILED
-    if((previous!=='off'||error==='STOP_UNCONFIRMED')&&!dialog.open)show('wifiDialog')
-  }else if(ready){
-    $('#wifiTitle').textContent='Geräte verbinden'
-    $('#wifiStatus').textContent='Auch bei „Kein Internet“ im WLAN bleiben. Öffne anschließend die angezeigte Adresse im Browser.'
-    // Keep the session key out of the URL cache and remove it when the dialog closes.
-    if(dialog.open&&message.ssid&&message.password){
-      if($('#wifiName').textContent!==message.ssid||$('#wifiPassword').textContent!==message.password){
-        $('#wifiName').textContent=message.ssid
-        $('#wifiPassword').textContent=message.password
-      }
-      $('#wifiCards').hidden=false
-    }
-  }else{
-    $('#wifiTitle').textContent=stopping?'Party-WLAN wird beendet …':'Party-WLAN wird eingerichtet …'
-    $('#wifiStatus').textContent=stopping?'Windows trennt die Geräte und entfernt den temporären Netzwerkfilter.':'Bestätige die Windows-Abfrage. LANcade richtet den temporären Netzwerkfilter für den Host-PC ein, bevor die Geräte beitreten können.'
-    if(phase==='starting'&&message.stage==='filter'){
-      $('#wifiTitle').textContent='Zugriff auf den PC absichern …'
-      $('#wifiStatus').textContent='Die Windows-Freigabe ist da. LANcade richtet die Filter für das Party-WLAN ein und prüft sie.'
-    }else if(phase==='starting'&&message.stage==='address'){
-      $('#wifiTitle').textContent='WLAN-Adresse wird ermittelt …'
-      $('#wifiStatus').textContent='Die Filter sind aktiv. Sobald Windows dem Party-WLAN eine Adresse zuweist, erscheinen die Zugangsdaten.'
-    }
-  }
-  renderInvites()
-}
-function openWifi(){
-  if(!me?.host||!up)return
-  $('#invite').close()
-  if(!wifiRunning()){
-    updateWifi({phase:'starting'})
-    show('wifiDialog')
-    send({type:'wifi',action:'start'})
-  }else{
-    show('wifiDialog')
-    send({type:'wifi',action:'status'})
-  }
-}
-function forgetWifi(){
-  clearWifiDetails()
-  $('#wifiDialog').close()
-  $('#wifiActions').hidden=$('#inviteStartWifi').hidden=true
-  wifiPhase='off';wifiOrigin=''
-}
-$('#wifiDialog').addEventListener('close',()=>{if(!$('#wifiDialog').open)clearWifiDetails()})
-$('#wifiStart').onclick=$('#inviteStartWifi').onclick=$('#wifiRetry').onclick=openWifi
-$('#wifiReset').onclick=$('#wifiStop').onclick=()=>{
-  $('#invite').close()
-  if(me?.host&&wifiRunning())send({type:'wifi',action:'stop'})
-}
 function iconPicker(i){
   if(!me.profileColor&&$('#guestColor').value===swatches[avatar]?.[1])$('#guestColor').value=swatches[i][1]
   avatar=i
@@ -351,9 +258,9 @@ function renderPeople(){
 }
 function renderServer(){
   if(!window.LANcadeDesktop || !me?.host)return
-  const bar=$('#serverBar'),ready=wifiPhase==='on'
+  const bar=$('#serverBar')
   const internet=state?.hostingMode==='internet'
-  const url=up?(internet?party.url:wifiRunning()?wifiOrigin:state?.chosen):''
+  const url=up?(internet?party.url:state?.chosen):''
   const adapter=state?.origins?.find(n=>n.url===url)
   const count=state?.users.filter(u=>!u.host).length||0
   document.body.classList.add('desktop')
@@ -363,7 +270,7 @@ function renderServer(){
   $('#serverVersion').textContent=state?.version?'v'+state.version+(state.offlineCheck?' · Offline':''):''
   $('#serverVersion').title=state?.offlineCheck?'Die Online-Prüfung war beim Start nicht möglich.':'Installierte Version'
   $('#hostAddress b').textContent=location.host
-  $('#serverNetwork').textContent=!up?'':internet?'Internet':state.hostingMode==='both'?'LAN + Internet':ready?'Party-WLAN':wifiRunning()?'WLAN wird umgestellt …':adapter?.name||'Nur lokal'
+  $('#serverNetwork').textContent=!up?'':internet?'Internet':state.hostingMode==='both'?'LAN + Internet':adapter?.name||'Nur lokal'
   $('#serverGuests b').textContent=!up?'–':count===1?'1 Gast':count+' Gäste'
   $('#localGuest').disabled=!up||internet
   $('#localGuest').title=internet?'Für das Gastfenster LAN oder LAN + Internet wählen':'Als zweiter Spieler an diesem PC beitreten'
@@ -375,24 +282,13 @@ function renderInvites(){
   if(!me||!state)return
   const url=party.url
   const internet=state.hostingMode==='internet'
-  const active=me.host&&wifiRunning(), ready=wifiPhase==='on'
-  const joined=ready&&me.host?state.wifiGuests||0:0
-  $('#wifiJoined').hidden=!joined
-  $('#wifiJoined').textContent=joined?'✓ '+joined+(joined===1?' Gast':' Gäste')+' in der Lobby':''
-  $('#wifiActions').hidden=!me.host||!up
-  $('#hotspotSettings').hidden=internet||!me.host||!up||!$('#invite').classList.contains('networkView')
-  $('#inviteStartWifi').hidden=internet||!me.host||!up||(active&&!ready)
-  $('#inviteStartWifi span').textContent=ready?'WLAN-Zugang anzeigen':'WLAN-Hotspot starten'
+  $('#hostingActions').hidden=!me.host||!up
   const remote=location.protocol==='https:'
-  $('#status span').textContent=!up?'Verbinde …':internet?'Internet':remote?'HTTPS':active?'Party-WLAN':!url?'Kein LAN':'Verbunden'
+  $('#status span').textContent=!up?'Verbinde …':internet?'Internet':remote?'HTTPS':!url?'Kein LAN':'Verbunden'
   $('#status').classList.toggle('bad',!up||!url&&!remote)
-  if(ready&&!$('#wifiCards').hidden&&$('#wifiLink').textContent!==url){
-    $('#wifiTarget').textContent=game?titles[game]+' öffnen':'Lobby öffnen'
-    $('#wifiLink').textContent=url
-  }
-  inviteUI.render({game,state,me,url,wifiOrigin})
+  inviteUI.render({game,state,me,url})
   const select=$('#network')
-  const origins=me.host&&!active&&!internet?state.origins||[]:[]
+  const origins=me.host&&!internet?state.origins||[]:[]
   select.hidden=origins.length<2
   if(select.dataset.list!==JSON.stringify(origins)){
     select.replaceChildren()
@@ -934,7 +830,6 @@ function connect(){
       LANcadeRetro.profile(party.preferenceProfile)
       chat.identify(me,party.preferenceProfile)
       if(me.name)party.keys.profile(me.name,me.keyProfile)
-      if(!me.host)forgetWifi()
       if(me.name&&$('#who').open)$('#who').close()
       // The first complete lobby state follows name confirmation. Wait for
       // it before resolving a direct game invitation via link.
@@ -950,8 +845,6 @@ function connect(){
       inviteUI.publicIp(m)
     }else if(m.type==='pings'&&me){
       renderPings(m.values)
-    }else if(m.type==='wifi'&&me?.host){
-      updateWifi(m)
     }else if(m.type==='state'){
       const versionChanged=state?.version!==m.version
       updatePictures(m.users)
@@ -991,7 +884,6 @@ function connect(){
     inviteUI.offline()
     chat.offline()
     brawler.stop()
-    forgetWifi()
     if(e.code===4003){location.reload();return}
     up=false;$('#offline').hidden=false
     if(me)renderPings({})
@@ -1004,11 +896,11 @@ function connect(){
 function probe(){
   if(pageHidden)return
   if(socket?.readyState===1){
-    if(Date.now()-lastPong>19000){forgetWifi();socket.close();socket=null;up=false;connect()}
+    if(Date.now()-lastPong>19000){socket.close();socket=null;up=false;connect()}
     else send({type:'ping'})
   }else if(socket?.readyState!==0)connect()
 }
-addEventListener('pagehide',()=>{pageHidden=true;forgetWifi();socket?.close()})
+addEventListener('pagehide',()=>{pageHidden=true;socket?.close()})
 addEventListener('pageshow',e=>{pageHidden=false;if(e.persisted)location.reload()})
 addEventListener('online',probe)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)probe()})

@@ -2,13 +2,13 @@
 ;(()=>{
 'use strict'
 const fields={
-  aimgott:'range',brickstorm:'field',cableclash:'grid',castle:'world',dagebaem:'gameCanvas',
+  aimgott:'range',bugbusters:'field',brickstorm:'field',cableclash:'grid',castle:'world',dagebaem:'gameCanvas',
   galaxy:'game',galopp:'track',hoehenrausch:'tower',jetoni:'board',jetpackjumble:'race',
   jumpprix:'scene',kart95:'screen',kickring:'pitch',motocross:'race',panic:'field',
   rohrkrepierer:'field',rtminigolf:'course',tauziehen:'canyon',thronewars:'world',
   toyboxtnt:'board',triggerfriends:'board'
 }
-const pixelGames=new Set(['brickstorm','cableclash','galaxy','galopp','hoehenrausch','jetpackjumble','jumpprix','panic','rohrkrepierer','toyboxtnt','triggerfriends'])
+const pixelGames=new Set(['bugbusters','brickstorm','cableclash','galaxy','galopp','hoehenrausch','jetpackjumble','jumpprix','panic','rohrkrepierer','toyboxtnt','triggerfriends'])
 const presets={
   original:['Original',{}],
   pixel:['Pixel Perfect',{smooth:0}],

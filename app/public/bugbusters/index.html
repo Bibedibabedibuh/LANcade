@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><script src="/language.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pixel Plague</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="game.js"></script>
+<link rel="stylesheet" href="/ui.css">
+<script src="/ui.js" defer></script>
+</head>
+<body class="lc-ui" data-ui="bugbusters">
+<main class="lc-setup" id="setup" hidden>
+ <div id="settings">
+  <label>Spielmodus<select id="mode"><optgroup label="Competitive">
+   <option value="sprint">Sprint</option><option value="short">Kurzschluss</option><option value="focus">Infektionsherde</option>
+   <option value="last">Last System Standing</option><option value="rush">Virus Rush</option><option value="royale">Infection Royale</option>
+  </optgroup><optgroup label="Koop">
+   <option value="shared">Shared Memory</option><option value="swap">Hot Swap</option><option value="boss">Boss Infection</option>
+  </optgroup></select></label>
+  <label>Besatz<select id="bugs"><option value="9">9 Viren</option><option value="15" selected>15 Viren</option><option value="24">24 Viren</option></select></label>
+  <label>Starttempo<select id="speed"><option value="900">Gemütlich</option><option value="650" selected>Normal</option><option value="425">Turbo</option></select></label>
+ </div>
+ <div id="rules">
+  <label>Zeitlimit<select id="seconds"><option value="60">1 Minute</option><option value="120" selected>2 Minuten</option><option value="180">3 Minuten</option><option value="300">5 Minuten</option><option value="420">7 Minuten</option><option value="600">10 Minuten</option><option value="0">Endlos</option></select></label>
+  <label><input id="split" type="checkbox" checked data-room-checkbox> Trenner</label>
+  <label><input id="four" type="checkbox" data-room-checkbox> 4. Farbe · Giftgrün</label>
+  <label><input id="repeat" type="checkbox" data-room-checkbox> Gleiches Feld bei Revanche</label>
+ </div>
+ <div id="personal"><button id="audio" aria-pressed="true">♫</button>
+  <label>Chipdesign<select id="shell"><option value="prism">Prisma</option><option value="circuit">Leiterplatte</option><option value="bubble">Gel</option></select></label>
+  <canvas id="sample" width="300" height="130" aria-hidden="true"></canvas>
+  <label><input id="ghost" type="checkbox" checked data-room-checkbox> Landehilfe</label>
+  <label>Musik<input type="range" min="0" max="100" id="mix-music"></label>
+  <label>Soundeffekte<input type="range" min="0" max="100" id="mix-effects"></label>
+  <label><input id="mix-lan" type="checkbox" data-room-checkbox> LAN-Mix</label>
+ </div>
+ <div id="guide"><p id="playHint"></p><p id="modeHint"></p><p id="fuseHelp">Ist der Eingang blockiert, leert die Sicherung nach drei Sekunden die obersten vier Reihen. Bei Zeitablauf zählen erst die Restviren, dann die Überläufe.</p></div>
+ <div id="botSetup"><select id="botLevel" aria-label="Bot-Stärke"><option value="0">Leicht</option><option value="1" selected>Mittel</option><option value="2">Schwer</option></select><div id="botControls"></div></div>
+ <div id="roster"></div>
+ <div id="waiting"></div>
+ <button id="start" class="lc-start">Spiel starten</button>
+</main>
+
+<div id="play" hidden>
+ <canvas id="ocean" aria-hidden="true"></canvas>
+ <canvas id="field" width="1536" height="864" aria-label="Pixel Plague"></canvas>
+ <span id="feedback" aria-live="polite"></span>
+ <div id="table" hidden></div>
+</div>
+<p id="error" hidden>Verbindung wird wiederhergestellt …</p>
+</body></html>

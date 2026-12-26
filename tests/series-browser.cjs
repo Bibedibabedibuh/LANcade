@@ -118,7 +118,10 @@ async function test(){
   await host.locator('#seriesStart').waitFor()
   await host.click('#seriesStart')
   await h.locator('#start:enabled').waitFor()
-  await g.locator('#start:disabled').waitFor()
+  // Guests vote via the shared readiness control. Their start button can be hidden.
+  await readyAll(host,guest)
+  await g.locator('#start:disabled').waitFor({state:'attached'})
+  assert.equal(await guest.evaluate(()=>window.PARTY.host),false)
   await host.click('#back')
   await host.getByRole('button',{name:'Überspringen',exact:true}).click()
   await host.click('#accept')

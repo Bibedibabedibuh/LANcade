@@ -81,7 +81,7 @@ test('LANcade serves game assets and keeps guest rights separate from the host',
     }
   })
   await t.test('guests have read-only access to the game bundle, not the working directory', async () => {
-    for (const path of [filename, 'server.mjs', 'package.json', '__lancade', 'windows/PartyWifi.exe']) {
+    for (const path of [filename, 'server.mjs', 'package.json', '__lancade', 'windows/Desktop.cs']) {
       const res = await fetch(guestUrl + '/' + path, {redirect:'error'})
       assert.ok([403,404].includes(res.status), path)
       assert.equal((await res.text()).includes(marker), false)
@@ -111,14 +111,12 @@ test('LANcade serves game assets and keeps guest rights separate from the host',
     assert.deepEqual(guest.state.users, [])
     assert.deepEqual(guest.state.active, {})
     assert.equal(guest.state.series, null)
-    assert.equal(guest.wifi, undefined)
     assert.equal(guest.chatHistory, undefined)
   })
 
   guest.send({type:'name', name:'Lou'})
   await until(() => guest.me.name === 'Lou' && guest.state.active[game])
-  await t.test('a named guest can lead a new room but cannot administer other rooms, Wi-Fi, external access or sessions', async () => {
-    guest.send({type:'wifi', action:'status'})
+  await t.test('a named guest can lead a new room but cannot administer other rooms, external access or sessions', async () => {
     // Documentation address sent as a setting only. No connection is made.
     guest.send({type:'external', address:'203.0.113.8'})
     guest.send({type:'open', game:'motocross'})
@@ -128,13 +126,11 @@ test('LANcade serves game assets and keeps guest rights separate from the host',
     // all earlier commands have been handled without a timing-based sleep.
     guest.send({type:'ping'})
     await until(() => guest.pong)
-    assert.equal(guest.wifi, undefined)
     assert.equal(guest.state.externalHost || '', '')
     assert.equal(host.state.externalHost, '')
     assert.deepEqual(guest.state.origins, [])
     assert.equal(guest.state.chosen, '')
     assert.equal(guest.state.series, null)
-    assert.equal(guest.state.homeOrigin, undefined)
     assert.deepEqual(Object.keys(guest.state.active).sort(), [game,'motocross'].sort())
     assert.equal(guest.state.active[game].leaderId, host.me.id)
     assert.equal(guest.state.active.motocross.leaderId, guest.me.id)

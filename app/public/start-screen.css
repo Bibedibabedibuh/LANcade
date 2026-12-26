@@ -46,6 +46,7 @@ body.lc-ui.lc-pre[data-ui] {
 .lc-pre .lc-genre::before {content:"";height:3px;width:18px;flex:none;background:var(--lc-accent)}
 .lc-pre .lc-capacity {font:600 clamp(16px,1.45vw,24px)/1.1 var(--lc-body)}
 .lc-pre .lc-capacity svg {width:1.35em;height:1.35em;color:var(--lc-accent)}
+body.lc-pre[data-ui=bugbusters]{--lc-crop:-13%}
 body.lc-pre[data-ui=aimgott]{--lc-crop:-11%}
 body.lc-pre[data-ui=kickring] .lc-identity h1 {font-size:min(24cqw,14dvh)}
 body.lc-pre:is([data-ui=brickstorm],[data-ui=jetoni],[data-ui=jetpackjumble],[data-ui=galaxy],[data-ui=hoehenrausch],[data-ui=cableclash]){--lc-crop:-24%}

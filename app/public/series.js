@@ -2,7 +2,7 @@
 window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,svg,render}){
   let draft=[],editing=false,current,online=[],user,seenKey='',inside='',last='',lastPhase=''
   const root=$('#series')
-  const cover={kickring:'kickArt',dagebaem:'fightArt',jetoni:'jetoniArt',galopp:'galoppArt',aimgott:'aimgottArt',galaxy:'galaxyArt',panic:'panicArt',brickstorm:'brickArt',toyboxtnt:'toyboxtntArt'}
+  const cover={kickring:'kickArt',dagebaem:'fightArt',jetoni:'jetoniArt',galopp:'galoppArt',aimgott:'aimgottArt',galaxy:'galaxyArt',panic:'panicArt',bugbusters:'bugbustersArt',brickstorm:'brickArt',toyboxtnt:'toyboxtntArt'}
   cover.triggerfriends='triggerArt'
   cover.motocross='motocrossArt'
   cover.jetpackjumble='jetpackjumbleArt'

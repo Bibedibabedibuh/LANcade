@@ -22,7 +22,7 @@ async function main(){
   const party=mode==='party'
   const games=party?schema.allOf.find(rule=>rule.if?.properties?.mode?.const==='single').else.properties.rounds.items.properties.gameId.enum
     :schema.$defs.round.properties.gameId.enum
-  check(games.length===(party?19:21)&&new Set(games).size===games.length)
+  check(games.length===(party?20:22)&&new Set(games).size===games.length)
   const players=profileTokens.map((_,i)=>({id:randomUUID(),device:randomUUID(),
     name:'Test '+(i+1),host:i===0,priority:i}))
   const ids=players.map(p=>p.id),sessions=[]
@@ -102,13 +102,13 @@ async function main(){
     }
     const {sessionId,revision,players:rows,status}=report.body
     const points=rows.map(p=>p.totalPoints)
-    check(status==='completed'&&points.join()===(party?'100,60':'5,3'))
+    check(status==='completed'&&points.join()===[5,3].map(p=>p*(party?games.length+1:1)).join())
     step='replay'
     const replay=await postDashboard(report.body,token)
     check(replay.sessionId===sessionId&&replay.result==='duplicate'&&replay.storedRevision===revision)
     sessions.push({sessionId,plan,revision,points,replay:replay.result})
   }
-  check(accepted===(party?57:42))
+  check(accepted===games.length*(party?3:2))
   console.log(JSON.stringify({mode,accepted,sessions}))
 }
 main().catch(()=>{

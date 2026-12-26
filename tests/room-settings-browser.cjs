@@ -213,6 +213,43 @@ async function clientColumns(host,guest){
   await leave(host)
 }
 
+async function bugbusters(host,guest){
+  const h=await enter(host,'bugbusters')
+  const g=await enter(guest,'bugbusters')
+  await h.locator('#mode').selectOption('short')
+  await value(g,'mode','short')
+  assert.equal(await g.locator('#mode option:checked').innerText(),'Short Circuit')
+  assert(await g.locator('#mode').isDisabled())
+  await h.locator('#bugs').selectOption('24')
+  await value(g,'bugs','24')
+  assert.equal(await h.locator('#bold').count(),0)
+  await h.locator('#shell').selectOption('bubble')
+  await h.locator('.room-tab').nth(1).click()
+  assert.deepEqual(await h.locator('#seconds option').evaluateAll(all=>all.map(el=>el.value)),['60','120','180','300','420','600','0'])
+  for(const time of ['600','0']){
+    await h.locator('#seconds').selectOption(time)
+    await value(g,'seconds',time)
+  }
+  assert.equal(await g.locator('#seconds option:checked').innerText(),'Endless')
+  await h.locator('#four').check()
+  await h.locator('#repeat').check()
+  await g.locator('#four:checked:disabled').waitFor({state:'attached'})
+  await g.locator('#repeat:checked:disabled').waitFor({state:'attached'})
+  await h.locator('#split').uncheck()
+  await g.locator('#split:not(:checked)').waitFor({state:'attached'})
+  await preset(h,'Standard')
+  await value(g,'mode','sprint')
+  await value(g,'bugs','15')
+  await value(g,'seconds','120')
+  await g.locator('#split:checked').waitFor({state:'attached'})
+  await g.locator('#four:not(:checked)').waitFor({state:'attached'})
+  await g.locator('#repeat:not(:checked)').waitFor({state:'attached'})
+  await value(h,'shell','bubble')
+  await value(g,'shell','prism')
+  await leave(guest)
+  await leave(host)
+}
+
 async function jetoni(host,guest){
   const h=await enter(host,'jetoni')
   const g=await enter(guest,'jetoni')
@@ -247,6 +284,7 @@ async function run(){
     await page.locator('#who').waitFor({state:'hidden'})
     if(page===guest)await page.locator('button.language:visible').first().click()
   }
+  await bugbusters(host,guest)
   await cableClash(host,guest,viewer)
   await brickstorm(host,guest)
   await aimGott(host)

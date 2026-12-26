@@ -105,7 +105,7 @@ window.createInvites=function({send,openGame,copy,titles,show}){
     el('inviteFeedback').textContent=text
     feedbackTimer=setTimeout(()=>{el('inviteFeedback').textContent=''},4000)
   }
-  function render({game,state,me,url,wifiOrigin}){
+  function render({game,state,me,url}){
     room=game
     if(offer&&(room||!state.active[offer.game]||!state.users.some(p=>p.id===offer.from&&p.game)))dialog.close()
     const available=state.users.filter(p=>p.id!==me.id&&!p.game)
@@ -132,17 +132,10 @@ window.createInvites=function({send,openGame,copy,titles,show}){
     const host=state.externalHost||''
     const current=state.hostingMode||'lan',internet=current==='internet'
     externalLink=host?'https://'+host+'/'+(game?'?spiel='+game:''):''
-    const suffix=game?'?spiel='+game:''
-    const wifiGuest=!me.host&&me.playOnly&&location.protocol==='http:'
-    const home=me.host?state.homeOrigin:''
-    const lanLink=internet||wifiGuest?'':me.host?(home&&home!==wifiOrigin?home+suffix:''):url
-    const wifiLink=internet?'':wifiGuest?url:me.host&&wifiOrigin?wifiOrigin+suffix:''
-    el('lanLabel').hidden=internet||wifiGuest
-    el('missingLan').hidden=internet||wifiGuest||!!lanLink
+    const lanLink=internet?'':url
+    el('lanLabel').hidden=internet
+    el('missingLan').hidden=internet||!!lanLink
     addressButton('copyLink',lanLink)
-    el('wifiLabel').hidden=internet||(!me.host&&!wifiGuest)
-    el('missingWifi').hidden=internet||!me.host||!!wifiLink
-    addressButton('copyWifi',wifiLink)
     el('httpsLabel').hidden=!host
     el('copyExternal').hidden=!host
     el('copyExternal').querySelector('b').textContent=externalLink
@@ -150,7 +143,7 @@ window.createInvites=function({send,openGame,copy,titles,show}){
     settings.hidden=!me.host
     if(!me.host)return
     gateway=state.proxy||{}
-    localIp=home?new URL(home).hostname:''
+    localIp=me.host&&state.chosen?new URL(state.chosen).hostname:''
     const message=gateway.configuring?'HTTPS wird eingerichtet. Bitte bis zu zwei Minuten warten.':
       gateway.error||(gateway.warning?'Erneuerung fehlgeschlagen. LANcade versucht es erneut.':
       gateway.expires?'HTTPS · Automatische Erneuerung aktiv · Zertifikat gültig bis '+new Date(gateway.expires).toLocaleString(document.documentElement.lang):

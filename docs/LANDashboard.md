@@ -54,11 +54,13 @@ Galaxy Brawl nutzt den Originalton für Jäger, Markierungen und Rangverlauf. De
 | Start | Erste Runde öffnen oder überspringen | Tatsächliche Partie starten |
 | Persönliche Prio | `priorityRound` ab 1 | `null` |
 | Podium | 5, 3, 1 Punkt, doppelt in der eigenen Prio-Runde | 5, 3, 1 Punkt |
-| Spiele | `kickring`, `dagebaem`, `jetoni`, `galopp`, `aimgott`, `galaxy`, `panic`, `brickstorm`, `toyboxtnt`, `kart95`, `motocross`, `cableclash`, `jetpackjumble`, `rtminigolf`, `tauziehen`, `rohrkrepierer`, `jumpprix`, `hoehenrausch`, `triggerfriends` | Dieselben sowie `castle` und `thronewars` |
+| Spiele | `kickring`, `dagebaem`, `jetoni`, `galopp`, `aimgott`, `galaxy`, `panic`, `bugbusters`, `brickstorm`, `toyboxtnt`, `kart95`, `motocross`, `cableclash`, `jetpackjumble`, `rtminigolf`, `tauziehen`, `rohrkrepierer`, `jumpprix`, `hoehenrausch`, `triggerfriends` | Dieselben sowie `castle` und `thronewars` |
 
-LANdash prüft den vollständigen Spielplan schon beim ersten Import. Alle 21 Kennungen sind im Einzelspiel zulässig. Castle Carnage (`castle`) und Castle Wars (`thronewars`) sind die beiden Ausnahmen für Party-Sessions. Die Kennung bleibt bei einer Änderung des Anzeigenamens erhalten.
+LANdash prüft den vollständigen Spielplan schon beim ersten Import. Alle 22 Kennungen sind im Einzelspiel zulässig. Castle Carnage (`castle`) und Castle Wars (`thronewars`) sind die beiden Ausnahmen für Party-Sessions. Die Kennung bleibt bei einer Änderung des Anzeigenamens erhalten.
 
 Minigolf Mayhem meldet den gewählten Kurs mit einer, drei oder neun Bahnen als eine Ergebnisrunde. Die Aufgabe einer einzelnen Bahn bleibt eine reguläre Wertung. Nur der Ausstieg aus der ganzen Partie zählt als DNF. Bots belegen Plätze, erscheinen aber nicht als Teilnehmer. Einzeltraining mit nur einem Menschen bleibt lokal.
+
+Pixel Plague (unveränderte Kennung `bugbusters`) meldet pro Partie eine Ergebnisrunde. Sprint, Kurzschluss und Infektionsherde berücksichtigen Zielzeit, verbleibende Ziele und Überläufe. Virus Rush zählt beseitigte Viren und danach weniger Überläufe. Last System Standing und Infection Royale werten Überlebenszeit vor beseitigten Viren. Ausscheiden im Spiel ist kein DNF. Bei Shared Memory, Hot Swap und Boss Infection teilen sich die aktiven Spieler bei Erfolg Platz eins. Bei einer Niederlage bleiben die Platzgruppen leer. Ehrenpreise geben keine Punkte. Vor Auslieferung muss LANdash die Kennung in beiden Spielplänen akzeptieren und den Anzeigenamen Pixel Plague verwenden.
 
 Cable Clash meldet die gesamte Jagd als eine Runde mit der Kennung `cableclash`. Nur Menschen erscheinen in der Teilnehmerliste. Bots können Plätze belegen. Einzeltraining mit einer Person gegen Bots bleibt lokal. Alte Einladungen und Spielpläne werden beim Öffnen auf die neue Kennung umgestellt. Bereits erzeugte Ergebnismeldungen behalten ihren ursprünglichen Rundenplan und ihre Revision.
 

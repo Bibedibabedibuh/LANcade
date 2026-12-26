@@ -55,6 +55,9 @@
       F1:['Held auswählen','F1'],Tab:['Bilanz','Tab'],
       ...Object.fromEntries(['Up','Left','Down','Right'].map((dir,i)=>['Arrow'+dir,['Kamera '+['hoch','links','runter','rechts'][i],'Arrow'+dir]])),
       ...Object.fromEntries([1,2,3,4,5,6].map(i=>['Digit'+i,['Gegenstand '+i,'Digit'+i,'Numpad'+i]]))},
+    bugbusters:{left:['Nach links','KeyA','ArrowLeft'],right:['Nach rechts','KeyD','ArrowRight'],
+      down:['Schneller fallen','KeyS','ArrowDown'],cw:['Rechts drehen','KeyW'],ccw:['Links drehen','KeyE','KeyZ'],
+      drop:['Sofort ablegen','ArrowUp','Space'],split:['Chip trennen','KeyC'],watch:['Ansicht wechseln','KeyQ'],ranks:['Rangliste','Tab']},
     brickstorm:{...directions,up:['Rechts drehen','KeyW'],down:['Schneller fallen','KeyS','ArrowDown'],
       ccw:['Links drehen','KeyE','KeyZ'],drop:['Drop','ArrowUp'],hold:['Stein parken','Space'],
       target:['Ziel wechseln','KeyQ'],...Object.fromEntries([1,2,3].map(i=>['slot'+i,['Extra '+i,'Digit'+i,'Numpad'+i]]))},
@@ -128,6 +131,7 @@
     jumpprixWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad3']},
     jumpprixReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     cableclash:{...padDirections,ranks:['Rangliste','Pad3']},
+    bugbustersMenu:menuNavigation,
     cableclashMenu:menuNavigation,
     hoehenrausch:{jump:['Doppelsprung','Pad0'],action:['Aktion','Pad2'],left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8']},
     hoehenrauschMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
@@ -171,6 +175,9 @@
       crop:['Weiter / Endstand','Pad0'],jump:['Schließen / Zurück','Pad1','Pad12'],
       details:['Statistik umschalten','Pad2'],start:['Neues Rennen','Pad9']
     },
+    bugbusters:{left:['Nach links','Pad14','Pad32'],right:['Nach rechts','Pad15','Pad33'],
+      down:['Schneller fallen','Pad13','Pad35'],cw:['Rechts drehen','Pad0'],ccw:['Links drehen','Pad1'],
+      drop:['Sofort ablegen','Pad12','Pad6'],split:['Chip trennen','Pad2'],watch:['Ansicht wechseln','Pad3'],ranks:['Rangliste','Pad8']},
     brickstormMenu:{
       previous:['Nach oben','Pad12','Pad34'],down:padDirections.down,left:padDirections.left,right:padDirections.right,
       slot1:['Feld zurück','Pad4'],slot2:['Feld weiter','Pad5'],
@@ -299,6 +306,7 @@
     jetoni:{jetoni:'Spiel',jetoniMenu:'Menü & Shop',jetoniWheel:'Pechrad'},
     aimgott:{aimgott:'Spiel',aimgottMenu:'Menü',aimgottReport:'Siegerehrung'},
     galopp:{galopp:'Rennen',galoppMenu:'Menü',galoppWatch:'Zuschauen',galoppReport:'Siegerehrung'},
+    bugbusters:{bugbusters:'Spiel',bugbustersMenu:'Menü & Siegerehrung'},
     brickstorm:{brickstorm:'Spiel',brickstormMenu:'Menü',brickstormWatch:'Zuschauen'},
     panic:{panic:'Spiel',panicMenu:'Menü & Ergebnis',panicWatch:'Zuschauen'}
   }

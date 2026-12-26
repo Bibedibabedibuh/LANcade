@@ -66,8 +66,9 @@ async function main(){
   assert.equal(await label(host,'tauziehen','pull'),'Leertaste')
   assert.equal(await host.evaluate(()=>PARTY.keys.padLayout('tauziehen').pull[0]),0)
   // A changed default must be restorable without resetting the whole game.
-  for(const game of ['motocross','jetpackjumble','hoehenrausch','jumpprix','rohrkrepierer','rtminigolf','triggerfriends','toyboxtnt']){
+  for(const game of ['bugbusters','motocross','jetpackjumble','hoehenrausch','jumpprix','rohrkrepierer','rtminigolf','triggerfriends','toyboxtnt']){
     await choose(host,game)
+    if(game==='jumpprix')await host.click('[data-layout="jumpprixWorld"]')
     await bind(host,'ranks','v')
     assert.equal(await label(host,game==='jumpprix'?'jumpprixWorld':game,'ranks'),'V',game)
     await host.keyboard.down('Shift')
@@ -98,7 +99,7 @@ async function main(){
   }
   // Every phase has its own conflict set, stick bindings and reset.
   const layouts={
-    panic:['panicMenu','panicWatch'],brickstorm:['brickstormMenu','brickstormWatch'],
+    bugbusters:['bugbustersMenu'],panic:['panicMenu','panicWatch'],brickstorm:['brickstormMenu','brickstormWatch'],
     jetoni:['jetoniMenu','jetoniWheel'],dagebaem:['dagebaemMenu','dagebaemWatch','dagebaemReport'],
     galopp:['galoppMenu','galoppWatch','galoppReport'],aimgott:['aimgottMenu','aimgottReport'],
     kickring:['kickringMenu','kickringWatch','kickringReport'],galaxy:['galaxyMenu'],
@@ -291,7 +292,7 @@ async function main(){
     }
     else{
       await readyAll(host)
-      await h.locator(game==='kickring'?'#start:enabled':'#playBtn:enabled').click()
+      await h.locator(game==='dagebaem'?'#playBtn:enabled':'#start:enabled').click()
     }
     await h.locator(target).first().waitFor()
     await host.click('#gameKeys')
@@ -300,8 +301,12 @@ async function main(){
   const exit=async game=>{
     await host.click('#back')
     if(await host.isVisible('#confirm'))await host.click('#accept')
-    await host.click('[data-game="'+game+'"] .end')
-    await host.click('#accept')
+    await host.waitForSelector('#home:visible')
+    // Leaving as the last participant can already close the room.
+    if(await host.isVisible('[data-game="'+game+'"] .end')){
+      await host.click('[data-game="'+game+'"] .end')
+      await host.click('#accept')
+    }
     await host.waitForSelector('[data-game="'+game+'"] .end',{state:'hidden'})
   }
   async function check(old,key,match){
@@ -313,6 +318,12 @@ async function main(){
     await until(()=>sent.some(match),'new binding '+key)
     await host.keyboard.up(key)
   }
+  await start('bugbusters','#play')
+  await bind(host,'cw','g')
+  await done(host)
+  await sleep(3100)
+  await check('w','g',m=>m.type==='input'&&m.action==='cw')
+  await exit('bugbusters')
   await start('kickring','body.playing')
   await bind(host,'pause','t')
   await done(host)

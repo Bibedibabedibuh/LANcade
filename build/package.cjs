@@ -2,8 +2,7 @@ const fs = require('node:fs'), path=require('node:path'), cp=require('node:child
 const root=path.resolve(__dirname,'..'), app=path.join(root,'app');
 const output=path.resolve(process.argv[2]||'LANcade.exe');
 const temp=fs.mkdtempSync(path.join(__dirname,'pack-'));
-const assets={'windows/PartyWifi.exe':path.join(root,'windows','PartyWifi.exe'),
-              'jetoni/JetoniEngine.exe':path.join(root,'jetoni','JetoniEngine.exe')};
+const assets={'jetoni/JetoniEngine.exe':path.join(root,'jetoni','JetoniEngine.exe')};
 const desktop=path.join(__dirname,'desktop');
 const wasm=path.join(root,'out/jumpprix/wasm/world.wasm');
 const notices=[];

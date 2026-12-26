@@ -11,6 +11,15 @@ export const arcadeOptions = {
     ['[data-side][aria-pressed=true]', 'Deine Seite', 'Als CT spielst du die Gewehrrunden mit der M4, als T mit der Kalaschnikow.', 'Your side', 'Use the M4 as CT or the Kalashnikov as T in the rifle rounds.'],
     ['#openRules', 'Eigene Regeln', 'Im eigenen Modus wählt der Host 1 bis 99 Punkte und regelt, welche Extras wie oft erscheinen.', 'Custom rules', 'In Custom mode the host sets a target of 1 to 99 points and chooses which extras appear and how often.']
   ],
+  bugbusters: [
+    ['#mode','Spielmodus','Sechs Wettkämpfe und drei Koop-Modi. Unter Hilfe stehen Ziel und Wertung der gewählten Variante.','Mode','Six competitive and three co-op modes. See Help for the selected objective and scoring.'],
+    ['#bugs','Besatz','So viele Viren sitzen zu Beginn auf jeder Platine.','Viruses','Number of viruses on each board at the start.'],
+    ['#speed','Starttempo','Die Chips fallen alle 30 Sekunden etwas schneller.','Starting speed','Chips fall slightly faster every 30 seconds.'],
+    ['#seconds','Zeitlimit','Endlos schaltet das Zeitlimit aus. Virus Rush braucht eine feste Rundendauer. Im Sprint, Kurzschluss und bei Infektionsherden bleiben nach dem ersten Zielabschluss maximal zehn Sekunden.','Time limit','Endless disables the timer. Virus Rush needs a duration. Sprint, Short Circuit and Hotspots give up to ten seconds after the first finish.'],
+    ['#split','Trenner','Trenne waagerechte Chips über einer Stufe. Vier Viren laden den Trenner wieder auf. In freien Runden kann der Host einzelnen Spielern eine Extraladung geben.','Splitter','Split horizontal chips above a step. Four viruses refill the splitter. The host can give individual players an extra charge in casual games.'],
+    ['#four','4. Farbe · Giftgrün','Eine vierte Farbe mit Pluszeichen erschwert das Bilden von Reihen.','4th colour · Toxic green','Adds a fourth colour with a plus symbol, making matches harder.'],
+    ['#repeat','Gleiches Feld bei Revanche','Für die direkte Revanche bleiben Viren, Ziele und Chipfolge gleich.','Same board on rematch','Keep viruses, targets and chip order for the next rematch.']
+  ],
   brickstorm: [
     ['#minutes', 'Rundendauer', 'So lange läuft eine Runde vor einer möglichen Verlängerung.', 'Round length', 'This sets the time per round before any overtime.'],
     ['#rules [aria-pressed=true]', 'Spielregeln', 'Klassisch spielt ihr ohne Angriffe, Battle schickt Störreihen und Power-ups bringt zusätzlich Extras.', 'Rules', 'Classic has no attacks, Battle sends garbage lines and Power-ups adds special items.'],

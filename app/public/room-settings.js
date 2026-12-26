@@ -4,6 +4,7 @@ import {chaosOptions} from './brickstorm/chaos-options.js'
 // supplied by the game's own controls, including dynamically populated lists.
 // Keep the default values independent of the current room and its leader.
 export const nativePresets={
+  bugbusters:{fields:{mode:'sprint',bugs:'15',speed:'650',seconds:'120',split:true,four:false,repeat:false}},
   brickstorm:{
     groups:{rules:['#rules','value','storm'],goal:['#goal','value','last']},
     fields:{speed:'2',minutes:'3',wins:'1',strength:'1',same:true,extra:false,chain:false,
