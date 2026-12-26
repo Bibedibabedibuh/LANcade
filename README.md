@@ -1,10 +1,14 @@
-# LANcade 1.28.0 · 21 Spiele für eure LAN-Party
+# LANcade 1.28.1 · 21 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.28.0?](docs/releases/1.28.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.28.1?](docs/releases/1.28.1.md) · [So startet ihr](#so-startet-ihr)
 
 Ein Windows-PC hostet die Lobby. Bis zu zwölf Leute spielen im selben Netzwerk mit. Gäste öffnen den Einladungslink auf einem PC oder Laptop im Browser. Bei erkannten Smartphones erscheint ein Hinweis zum Wechsel an den PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
+
+## Neu in 1.28.1
+
+Beim Start über [LANlib ab 0.4.3](https://github.com/Realm667/LANlib) übernimmt der LANlib-Server die Versionsprüfung. Öffne bei **Update** die Spielkarte und wähle **Aktualisieren**. Beim direkten Start der EXE prüft LANcade weiterhin selbst auf Updates.
 
 ## Neu in 1.28.0
 
@@ -107,7 +111,7 @@ Zur Wahl stehen Original, Pixel Perfect, Sharp Bilinear, CRT Classic, Arcade Del
 - LANcade braucht .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Die EXE ist nicht digital signiert. Lade sie direkt aus den [LANcade-Releases](https://github.com/Bibedibabedibuh/LANcade/releases) herunter.
 - Lass das Fenster während der Party geöffnet. Du kannst es minimieren. Schließt du es, endet die Party für alle.
 - Falls die Verbindung abbricht, öffne dieselbe Gästeadresse im selben Browser erneut. Prüfe bei Problemen, ob beide PCs im selben Netz sind.
-- Die Windows-Versionen ab 1.8 prüfen beim Start auf [Updates](#automatische-updates-ab-18). Gäste im Browser bekommen die aktuelle Spielversion direkt vom Host.
+- Die Windows-Versionen ab 1.8 prüfen beim direkten Start auf [Updates](#automatische-updates-ab-18). Gäste im Browser bekommen die aktuelle Spielversion direkt vom Host.
 
 ## LANDashboard
 
@@ -121,7 +125,7 @@ Ohne vorherige Freigabe ist jede Partie eine Spaßrunde. Für den Cup wählt die
 
 ## Automatische Updates ab 1.8
 
-Die Windows-EXE prüft beim Start das [aktuelle GitHub-Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest), bevor sie einen Spielport öffnet. Das gilt auch für PCs, die anschließend einer anderen Party beitreten. Gäste im Browser bekommen die Spieldateien vom Host. Eine laufende Party wird nicht für ein Update unterbrochen.
+Beim Start über LANlib ab 0.4.3 entfällt die eigene Updateprüfung. Beim direkten Start prüft die Windows-EXE das [aktuelle GitHub-Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest), bevor sie einen Spielport öffnet. Das gilt auch für PCs, die anschließend einer anderen Party beitreten. Gäste im Browser bekommen die Spieldateien vom Host. Eine laufende Party wird nicht für ein Update unterbrochen.
 
 - Die Versionsabfrage hat je Zugriffsweg fünf Sekunden Zeit. Beim Paketdownload über HTTPS oder die GitHub-CLI beginnt mit jedem empfangenen Datenblock eine neue Frist von drei Minuten. Solange Daten eintreffen, darf der Download länger dauern. Schließen des Updatefensters bricht den Download ab. Ein bekanntes Pflichtupdate bleibt erforderlich.
 - Für den Live-Test lädt ./tests/Updates.ps1 -Live das öffentliche Paket und prüft es ohne Installation. Mit -Slow dauert die Übertragung absichtlich über drei Minuten. -WithCli verlangt den Download über die installierte GitHub-CLI.

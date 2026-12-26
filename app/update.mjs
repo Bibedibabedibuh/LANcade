@@ -2,11 +2,29 @@ import { getAsset } from 'node:sea';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+
+// LANlib sets this only on the process it starts. Never pass the marker on to
+// a helper, or treat a later direct launch from the same folder as managed.
+export function consumeLanlibLaunch(env, exe) {
+  const slot = env.LANLIB_LANCADE_SLOT;
+  delete env.LANLIB_LANCADE_SLOT;
+  return typeof slot === 'string' && /^[a-f0-9]{32}$/.test(slot) &&
+    basename(exe).toLowerCase() === 'lancade.exe' &&
+    basename(dirname(exe)).toLowerCase() === slot &&
+    basename(dirname(dirname(exe))).toLowerCase() === 'lancade';
+}
 
 // Keep the helper independent of the installation directory. It must remain
 // alive after the server exits so Windows can replace the running image.
 export function updateGate(options) {
+  if (consumeLanlibLaunch(process.env, process.execPath)) {
+    if (options.has('--check-update')) {
+      console.log('LANLIB');
+      return null;
+    }
+    return 'LANLIB';
+  }
   const image = Buffer.from(getAsset('updater/LANcadeUpdate.exe'));
   const hash = createHash('sha256').update(image).digest('hex');
   const dir = join(process.env.LOCALAPPDATA, 'LANcade', 'Updates', hash);

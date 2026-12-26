@@ -1,4 +1,4 @@
-﻿LANcade 1.28.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+LANcade 1.28.1 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 21 Spiele mit bis zu zwölf Spielern
 
 Grafik und Retro · F4
@@ -363,7 +363,13 @@ Am Ende deckt ihr mit „Weiter“ die Auszeichnungen auf. Bei mehreren
 stehenden Burgen entscheidet das Burgleben plus Boni. Im Koop gibt
 es eine eigene Heldenrangliste. „Statistik“ zeigt alle Rundenwerte.
 
-AUTOMATISCHE UPDATES
+UPDATES ÜBER LANLIB
+
+Wenn ihr LANcade über LANlib ab 0.4.3 startet, prüft nur der LANlib-Server
+auf neue Versionen. Öffnet die Spielkarte und klickt auf „Aktualisieren“,
+wenn LANlib ein Update anzeigt.
+
+AUTOMATISCHE UPDATES BEIM DIREKTSTART
 
 Langsame Downloads laufen weiter, solange Daten eintreffen. Erst nach
 drei Minuten ohne Daten endet der Versuch. Zum Abbrechen das Fenster
