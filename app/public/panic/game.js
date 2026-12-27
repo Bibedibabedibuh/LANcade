@@ -11,7 +11,7 @@ const $=id=>document.getElementById(id)
 const party=parent.PARTY
 let host=party.host
 const modes=[...$('modes').children]
-const titles=Object.fromEntries(modes.map(b=>[b.dataset.mode,b.querySelector('b').textContent]))
+const titles=Object.fromEntries(modes.map(b=>[b.dataset.mode,b.textContent]))
 const matchRule='Tausche zwei Steine nebeneinander, um mindestens drei gleiche Symbole waagerecht oder senkrecht abzuräumen.'
 const modeGuides={
   endless:`Halte den oberen Rand frei, während der Stapel immer schneller steigt. ${matchRule} Mit einer Kette oder mindestens vier Steinen auf einmal stoppst du den Anstieg kurz.`,
@@ -21,7 +21,7 @@ const modeGuides={
 }
 let state,you,ws,received=0,main,others=[],drag,noticeTimer
 let sound=true,audio,music,lastScore=0,lastCount=0
-const losses=new Map(),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+const losses=new Map(),reducedMotion=globalThis.LANcadeMotion
 let showResultsAt=0
 let finalAt=0,rivalTimer
 const boards=new Map()
@@ -36,7 +36,7 @@ function note(freq,delay=0,duration=.11,volume=.14){
   const t=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain()
   osc.type='triangle';osc.frequency.value=freq
   gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
-  osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+duration)
+  osc.connect(gain);if(globalThis.LANcadeAudio?.effects!==false)gain.connect(audio.destination);osc.start(t);osc.stop(t+duration)
 }
 // Schedule only the next beat, so a pause or a new round cannot leave a
 // long sequence playing. Concurrent groups each have their own note index.
@@ -203,6 +203,13 @@ $('balanceToggle').onclick=()=>{
   $('balanceToggle').setAttribute('aria-expanded',String(!body.hidden))
 }
 $('balanceReset').onclick=()=>send('handicap',{reset:true,percent:0})
+function showHandicap(row,player){
+  if(!player.handicap||!['time','royale'].includes(state.mode)||state.players.length<2)return
+  const badge=document.createElement('small')
+  badge.textContent=signed(player.handicap)
+  badge.setAttribute('aria-label','Handicap '+badge.textContent)
+  row.append(badge)
+}
 function balanceMenu(){
   const {players,mode}=state
   $('balance').hidden=mode!=='royale'&&!(mode==='time'&&players.length>1)
@@ -225,6 +232,7 @@ function balanceMenu(){
       list.append(row)
     }
     const select=row.lastElementChild
+    select.disabled=!host
     row.firstElementChild.textContent=p.name
     select.setAttribute('aria-label','Handicap '+p.name)
     select.value=p.handicap
@@ -243,7 +251,11 @@ function botMenu(){
   const added=bots.length>list.childElementCount
   list.replaceChildren(...bots.map(p=>{
     const row=document.createElement('div')
-    row.append(p.name)
+    const name=document.createElement('span')
+    name.className='bot-name'
+    name.textContent=p.name
+    row.append(name)
+    showHandicap(row,p)
     if(host){
       const select=$('difficulty').cloneNode(true)
       select.removeAttribute('id')
@@ -262,13 +274,15 @@ function botMenu(){
 function menu(){
   const {mode,players,spectators,session}=state
   const battle=mode==='royale'
-  $('speedRow').hidden=mode==='training'
+  $('speedRow').hidden=$('paceTitle').hidden=$('pace').hidden=mode==='training'
   $('gameLevel').value=state.gameLevel
   const d=difficulties[state.gameLevel]
-  const grace=((battle?d.battle:d.solo)/1000).toLocaleString('de-DE')
-  $('levelInfo').textContent=d.colors+' Farben'+(mode==='training'?'':' · '+grace+' s Rettung')
+  const english=document.documentElement.lang==='en'
+  const grace=((battle?d.battle:d.solo)/1000).toLocaleString(english?'en':'de-DE')
+  $('levelInfo').textContent=d.colors+(english?' colors':' Farben')+(mode==='training'?'':' · '+grace+(english?' s to recover':' s Rettung'))
   $('speed').value=state.startLevel
-  $('pace').textContent=(riseMs(state.startLevel)/1000).toFixed(2).replace('.',',')+' s pro Reihe'
+  const pace=(riseMs(state.startLevel)/1000).toFixed(2)
+  $('pace').textContent=english?pace+' s per row':pace.replace('.',',')+' s pro Reihe'
   const guide=$('modeGuide')
   if(guide.textContent!==modeGuides[mode])guide.textContent=modeGuides[mode]
   botMenu()
@@ -286,14 +300,9 @@ function menu(){
     if(p.id===you)item.className='own'
     item.append(icon,p.name+(p.id===you?' · du':''))
     party.portrait(item,p.id)
+    showHandicap(item,p)
     return item
   }))
-  const count=players.filter(p=>p.cpuLevel!==undefined).length
-  if(count){
-    const tag=document.createElement('span')
-    tag.textContent='+ '+count+(count===1?' Bot':' Bots')
-    $('names').append(tag)
-  }
   const watching=!players.some(p=>p.id===you)
   $('watch').textContent=watching?'Du schaust zu.':spectators?spectators+' schauen zu.':''
   $('start').hidden=!host

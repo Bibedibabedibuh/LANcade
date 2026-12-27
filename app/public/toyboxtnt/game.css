@@ -273,3 +273,23 @@ body.lc-ui #play~dialog#catalog{background:var(--board-wood);border-color:var(--
 }
 @media(orientation:portrait) and (max-width:650px){
 }
+
+/* Use the same portraits as the roster and the match HUD. */
+body.lc-pre[data-ui=toyboxtnt] .room-choice #characters:not([hidden]){
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(78px,100%),1fr));gap:7px;flex:none
+}
+body.lc-pre[data-ui=toyboxtnt] #characters button{
+  position:relative;display:grid;justify-items:center;gap:3px;min-width:0;padding:6px 2px;
+  font:var(--room-control-font);color:var(--room-text);background:var(--room-control);
+  border:1px solid var(--room-border);border-radius:var(--room-radius);box-shadow:none
+}
+body.lc-pre[data-ui=toyboxtnt] #characters canvas{width:clamp(42px,7vh,72px);max-width:100%;height:auto}
+body.lc-pre[data-ui=toyboxtnt] #characters button:enabled:hover{border-color:var(--lc-mint)}
+body.lc-pre[data-ui=toyboxtnt] #characters button[aria-pressed=true]{
+  background:#143d40;color:var(--lc-mint);border-color:currentColor
+}
+body.lc-pre[data-ui=toyboxtnt] #characters button[aria-pressed=true]::after{
+  content:'✓';position:absolute;top:3px;right:3px;border-radius:50%;width:18px;line-height:18px;
+  background:var(--lc-mint);color:#082636;font-weight:800
+}
+body.lc-pre[data-ui=toyboxtnt] #characters button:disabled{opacity:.5;filter:grayscale(.9)}

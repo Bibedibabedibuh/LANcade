@@ -129,7 +129,8 @@ kbd{font:700 14px Barlow,sans-serif;background:#253750;color:white;box-shadow:0 
 #camera>*{position:absolute;top:0;left:0;transform-origin:0 0}
 #teamToggle{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700}
 #teams{accent-color:var(--acid);width:18px;height:18px;margin:0}
-#teamInfo{font-size:14px;color:#ffdc94;margin:4px 0 8px}
+#teamInfo{font-size:15px;color:#c5d8ed;margin:0;line-height:1.4}
+#teamWarning:not([hidden]){display:block;color:#ffdc94;margin-top:4px}
 #disc,#extra{border-radius:50%;box-shadow:0 0 0 2px #351511,0 0 0 4px #fff3da,1px 5px 0 4px #2c201d;
   background:radial-gradient(circle,#fff 0 12%,#eb170c 13% 48%,#fff5d8 49% 55%,#eb1c09 56% 65%,#ac0702 70%)}
 #disc:after,#extra:after{content:'';position:absolute;top:105%;left:45%;width:10%;height:calc(var(--stand) - 48%);background:linear-gradient(90deg,#14141b,#7c817d 35%,#303336)}
@@ -155,7 +156,6 @@ kbd{font:700 14px Barlow,sans-serif;background:#253750;color:white;box-shadow:0 
 #customTitle{font-size:26px;margin:0 0 12px;border-left:4px solid var(--acid);padding-left:10px}
 #ruleForm header label{font-weight:700}
 #ruleForm header>.row{flex-wrap:wrap}
-#ruleActions{margin-block:10px 6px}
 #ruleForm button,#roundGoal{height:36px;border:1px solid var(--line);border-radius:8px;background:#202e49;font-size:16px}
 #ruleForm button{padding:0 14px}
 .goalStep{display:flex;gap:6px;align-items:center}
@@ -182,7 +182,6 @@ kbd{font:700 14px Barlow,sans-serif;background:#253750;color:white;box-shadow:0 
 #ruleGroups span{display:grid;font-weight:700}
 #ruleGroups small,#customHint{font-size:14px;line-height:1.2;color:var(--muted);font-weight:500}
 #customHint{margin:0}
-#ruleForm #applyRules{background:var(--acid);color:#082336;border:0}
 @media(max-width:670px){
   #ruleGroups{grid-template-columns:1fr}
   #ruleForm header,#ruleGroups{padding:12px}
@@ -270,6 +269,8 @@ kbd{font:700 14px Barlow,sans-serif;background:#253750;color:white;box-shadow:0 
 .choice,.slider{display:flex;align-items:center;gap:10px}
 .choice button{flex:1;background:#1a2938;color:#ccd6e5;border:1px solid #485766;padding:10px 4px;font-size:15px;border-radius:6px}
 .choice b{margin-right:7px}
+#loadout [data-side=ct] b{color:#9ddaff}
+#loadout [data-side=t] b{color:#ffc257}
 .choice button[aria-pressed=true]{color:#fff;border-color:#78c6ff;background:#244665;box-shadow:inset 0 -2px #78c6ff}
 .choice button[data-side=t][aria-pressed=true]{background:#5e4324;border-color:#ffc262;box-shadow:inset 0 -2px #ffc262}
 #speed,#padSpeed{width:100%;margin:0;accent-color:var(--acid);min-width:0;height:28px;cursor:pointer}

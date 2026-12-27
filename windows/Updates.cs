@@ -31,6 +31,17 @@ sealed class Release {
     }
 
     public Asset Package() {
+        // Older clients only see LANcade-*.zip (the small update launcher).
+        // Never install that launcher as the full game on current clients.
+        if (tag_name != null && Number() >= new Version(1,30,0)) {
+            string full = "Windows-LANcade-" + Number() + "-Desktop.zip";
+            var matches = (assets ?? new Asset[0]).Where(a => a != null && a.name == full).ToArray();
+            if (matches.Length != 1 || matches[0].state != "uploaded" || matches[0].id <= 0 ||
+                matches[0].size <= 0 || matches[0].size > 512L*1024*1024 ||
+                !Regex.IsMatch(matches[0].digest ?? "", @"\Asha256:[0-9a-f]{64}\z",RegexOptions.IgnoreCase))
+                throw new InvalidDataException("Das geprüfte Windows-Vollpaket fehlt.");
+            return matches[0];
+        }
         var files = (assets ?? new Asset[0]).Where(a => a != null && a.state == "uploaded" &&
             Regex.IsMatch(a.name ?? "", @"\ALANcade(?:[-_.][a-z0-9._-]+)?\.zip\z",RegexOptions.IgnoreCase)).ToArray();
         if (files.Length != 1 || files[0].id <= 0 || files[0].size <= 0 || files[0].size > 256L*1024*1024 ||

@@ -4,7 +4,8 @@ import {chaosOptions} from './brickstorm/chaos-options.js'
 // supplied by the game's own controls, including dynamically populated lists.
 // Keep the default values independent of the current room and its leader.
 export const nativePresets={
-  bugbusters:{fields:{mode:'sprint',bugs:'15',speed:'650',seconds:'120',split:true,four:false,repeat:false}},
+  galopp:{fields:{course:'classic'}},
+  bugbusters:{fields:{mode:'sprint',bugs:'15',speed:'650',seconds:'120',four:false,repeat:false}},
   brickstorm:{
     groups:{rules:['#rules','value','storm'],goal:['#goal','value','last']},
     fields:{speed:'2',minutes:'3',wins:'1',strength:'1',same:true,extra:false,chain:false,
@@ -20,19 +21,20 @@ export const nativePresets={
   hoehenrausch:{fields:{seconds:'120',contact:'1',powers:'1',assist:'1',hazards:'1',course:''}},
   jetoni:{fields:{mins:'5 min',startCash:'50',rubberBand:true}},
   jetpackjumble:{fields:{mode:'party'}},
-  jumpprix:{fields:{track:'cloud',zone:'all',targetCount:'5',minutes:'15',events:'on',areaCount:'1',contest:'mixed'}},
+  jumpprix:{fields:{track:'cloud',zone:'all',targetCount:'5',minutes:'15',events:'on',areaCount:'1',contest:'mixed',weather:'clear',daylight:'cycle'}},
   kickring:{groups:{
     size:['#size','value','1'],ballCount:['#ballCount','value','1'],obstacles:['#obstacles','value','0'],
     minutes:['#minutes','value','120'],stunMs:['#stunMs','value','820']
   }},
   motocross:{fields:{raceMode:'classic',trackDesign:'alpine'}},
   panic:{groups:{modes:['#modes','mode','time']},fields:{speed:'1',gameLevel:'1'}},
-  rohrkrepierer:{fields:{variant:'0',teams:'2',map:'0',duration:'180',wind:'5',bounty:'2',tiebreak:'0'}},
+  rohrkrepierer:{fields:{variant:'0',teams:'2',map:'0',duration:'180',wind:'5',bounty:'2',tiebreak:false}},
   rtminigolf:{fields:{tour:'0',scoreMode:'strokes',contacts:true,seconds:'80'}},
   thronewars:{fields:{duration:'720',land:'0',gore:'0',grouped:'1'}},
   toyboxtnt:{fields:{mode:party=>party.session?'classic':'revenge',switches:true}},
   triggerfriends:{fields:{
-    mode:'0',teams:'0',lives:'3',waveDuration:'0',strength:'0',zombieCount:'0',
+    mode:'3',winTarget:'5',roundTime:'90',buyTime:'10',switchAt:'4',fuse:'35',plantTime:'3',defuseTime:'8',
+    teams:'0',friendlyFire:false,lives:'3',waveDuration:'0',strength:'0',zombieCount:'0',
     arenaChoice:'0',layout:'0',duration:'0',goal:'0'
   }}
 }
@@ -89,6 +91,8 @@ export function roomSettings(root,id,party){
         const el=field()
         if(!el)return
         const prop=property(el)
+        // Older Tank Tantrum rounds stored the two select values as strings.
+        if((key==='tiebreak'||key==='friendlyFire')&&['0','1'].includes(saved))saved=saved==='1'
         if(el[prop]===saved||typeof el[prop]!==typeof saved)return
         if(!el.matches(editable))return false
         if(el.options&&![...el.options].some(opt=>!opt.disabled&&!opt.hidden&&opt.value===saved))return false

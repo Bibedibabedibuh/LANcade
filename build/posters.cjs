@@ -6,14 +6,28 @@ const root=path.resolve(__dirname,'../app/public')
  const b=await chromium.launch({channel:'chrome',headless:true})
  try{
   const p=await b.newPage()
-  await p.setContent('<canvas id="kickArt" width="960" height="494"></canvas><canvas id="fightArt" width="960" height="494"></canvas>')
+  await p.addScriptTag({path:path.join(__dirname,'posters.js')})
   const data=(file,type)=>'data:image/'+type+';base64,'+fs.readFileSync(path.join(root,file)).toString('base64')
-  await p.addScriptTag({content:"const $=sel=>document.querySelector(sel);\n"+fs.readFileSync(path.join(__dirname,'posters.js'),'utf8').replace('/kickring/volley.webp',data('kickring/volley.webp','webp')).replace('/dagebaem/assets/fighters-attacks.png',data('dagebaem/assets/fighters-attacks.png','png'))+'\ncovers()'})
-  await p.waitForFunction(()=>['kickArt','fightArt'].every(id=>document.getElementById(id).getContext('2d').getImageData(1,1,1,1).data[3]))
-  for(const id of ['kickArt','fightArt']){
-    if(process.argv.includes('--kickring')&&id!=='kickArt')continue
-    const img=await p.locator('#'+id).evaluate(c=>c.toDataURL('image/webp',.89))
-    fs.writeFileSync(path.join(root,id+'.webp'),Buffer.from(img.split(',')[1],'base64'))
+  const {kickringPortraits}=await import('../app/public/kickring/portraits.js')
+  const faces=Object.fromEntries(kickringPortraits.map(({file})=>[path.basename(file,'.webp'),data('kickring/'+file,'webp')]))
+  for(const [file,width] of [['kickArt.webp',960],['kickring/volley.webp',1920]]){
+    const img=await p.evaluate(async ({faces,width})=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=width;canvas.height=width*494/960
+      await kickringCover(canvas,faces)
+      return canvas.toDataURL('image/webp',.94)
+    },{faces,width})
+    fs.writeFileSync(path.join(root,file),Buffer.from(img.split(',')[1],'base64'))
+  }
+  if(!process.argv.includes('--kickring')){
+    const sheet=data('dagebaem/assets/fighters-attacks.png','png')
+    const img=await p.evaluate(async src=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=960;canvas.height=494
+      await fightCover(canvas,src)
+      return canvas.toDataURL('image/webp',.89)
+    },sheet)
+    fs.writeFileSync(path.join(root,'fightArt.webp'),Buffer.from(img.split(',')[1],'base64'))
   }
  }finally{await b.close()}
 })()

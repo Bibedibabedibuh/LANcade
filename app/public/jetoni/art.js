@@ -317,7 +317,7 @@ function drawBoard(ctx,state,t,lane,fx=[],calm=false){
   const dropAge=now-panelFx.drop;
   marquee(state.pot);wallFlow(now,dropAge);
   for(let i=0;i<5;i++){
-    let x=235+107.5*i,active=i===lane;
+    let x=235+107.5*i,active=i===lane&&globalThis.lcPersonal?.lane!==false;
     if(active)rect(x-46,203,92,42,5,gy(203,42,light,theme,dark),light,2);
     let y=224+(active?3*Math.sin(now/180):0);
     if(now&&panelFx.lane===i&&dropAge>=0&&dropAge<310){
@@ -353,6 +353,13 @@ function drawBoard(ctx,state,t,lane,fx=[],calm=false){
       g.globalAlpha=1
     }
     g.drawImage(tex.coins[id%3],u-62*s,v-48*s,124*s,116*s);
+    const pref=globalThis.lcPersonal
+    if(pref?.token||pref?.highlight&&state.ownDrops?.has(id)){
+      g.save()
+      if(pref.highlight&&state.ownDrops?.has(id)){g.strokeStyle=theme;g.lineWidth=3;g.beginPath();g.ellipse(u,v,48*s,37*s,0,0,7);g.stroke()}
+      if(pref.token){g.font='bold '+54*s+'px sans-serif';g.textAlign='center';g.fillStyle='#654112';g.fillText(pref.token===1?'★':'◆',u,v+14*s)}
+      g.restore()
+    }
     if(z>0){
       g.globalAlpha=z;
       g.drawImage(tex.polish,u-62*s,v-48*s,124*s,116*s);

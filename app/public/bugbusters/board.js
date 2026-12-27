@@ -1,9 +1,39 @@
 import {faces} from './effects.js'
-import {stride,H,BUG,JUNK,COLOR,LINK,delta,wire,land,remaining,warningMs} from './rules.js'
+import {stride,H,BUG,JUNK,COLOR,LINK,delta,wire,land,remaining,warningMs,fuseMs} from './rules.js'
 
 export function boards(art,cast,t,effects){
  const {g,colors,ink,white,accent,yellow,red,box,line,dot,center,txt,piece,glow}=art
  const {enemy}=cast
+ function fuse(ms,x,y,w,s,still){
+  const top=y+4*s,hot='#ff7745',progress=1-ms/fuseMs
+  const pulse=still?0:.5+.5*Math.sin(ms*.011)
+  // The cut line marks exactly the four visible rows the server clears.
+  box(x,y,w,4*s,'#fe432945')
+  line([x,y,x,top,x+w,top,x+w,y],hot,6)
+  for(let u=x;u<x+w;u+=s*.54){
+   line([u,top-s*.16,u+s*.13,top-.5],yellow,4)
+  }
+  if(!still){
+   const scan=y+progress*4*s
+   line([x,scan,x+w,scan],yellow,3)
+   for(let i=0;i<18;i++){
+    const phase=(ms/560+i*.618)%1
+    box(x+w*((i*7)%18+.5)/18,scan-phase*s*.63,3,3+6*phase,white)
+   }
+  }
+  const cx=x+w/2,cy=top+1.55*s
+  art.group(cx,cy,s/50,()=>{
+   box(-190,-58,380,116,'#130e20f7',14,hot,2)
+   glow(-129,0,66+5*pulse,'#ff52245f')
+   dot(-129,0,39,'#281629','#763c39',5)
+   g.beginPath();g.arc(-129,0,39,-Math.PI/2,Math.PI*2*ms/fuseMs-Math.PI/2)
+   g.strokeStyle=yellow;g.lineWidth=5;g.stroke()
+   center(Math.ceil(ms/1000),-129,0,48,white)
+   txt(t('SICHERUNG','FUSE TRIPPED'),-65,-20,31,yellow)
+   txt(t('4 Reihen werden geleert','Clearing the top 4 rows'),-65,17,19,white)
+   for(let i=0;i<14;i++)box(-65+i*16,36,13,4,i<progress*14?yellow:'#6e3840',1)
+  })
+ }
  function badge(q,own,u,v,s,team,top){
   const vertical=q.active.d%2,w=vertical?s:2*s,h=(vertical?2*s:s)-Math.max(0,top-v)
   v=Math.max(top,v)
@@ -45,8 +75,12 @@ export function boards(art,cast,t,effects){
   box(x-17,y-18,w+35,h+37,'#54e1e11a',32,'#9bffe395',2)
   box(x,y,w,h,'#031932e8',20,'#75e4ef7f',2)
   g.save();g.clip()
-  for(let i=1;i<W;i++)line([x+i*s,y,x+i*s,y+h],'#2a4662',1)
-  for(let j=1;j<H;j++)line([x,y+j*s,x+w,y+j*s],'#2a4662',1)
+  const style=globalThis.lcPersonal?.grid
+  if(style!==2){
+   const gridColor=style===1?'#83b1c9':'#2a4662'
+   for(let i=1;i<W;i++)line([x+i*s,y,x+i*s,y+h],gridColor,1)
+   for(let j=1;j<H;j++)line([x,y+j*s,x+w,y+j*s],gridColor,1)
+  }
   function pair(i,j,a,b){
    const vertical=Math.abs(i-j)===W,swap=vertical?i<j:i>j
    piece(Math.min(px(i),px(j)),Math.min(py(i),py(j)),s,swap?b:a,swap?a:b,prefs.shell,vertical)
@@ -95,17 +129,11 @@ export function boards(art,cast,t,effects){
   if(a&&!p.quit){
    const j=a.i+delta(a.d,W)
    if(p===view.p&&prefs.ghost&&!view.overview){
-    const cut=p.charge===4&&view.options.split&&land(cells,a,true)
     land(cells,a).forEach((i,n)=>{
      const col=colors[n?a.b:a.a]
      g.setLineDash([6,4])
      if(i!==a.i&&i!==j)box(px(i)+5,py(i)+5,s-10,s-10,null,6,col,2)
      g.setLineDash([])
-     if(cut&&i!==cut[n]){
-      box(px(cut[n])+6,py(cut[n])+6,s-12,s-12,null,5,col,2)
-      const u=px(i)+s*.5,b=py(i)+s
-      line([u-6,b,u,b+6,u+6,b],col,3)
-     }
     })
    }
    pair(a.i,j,a.a,a.b)
@@ -125,7 +153,9 @@ export function boards(art,cast,t,effects){
    if(!f)center('↓',u+s/2,y+s+6,25,red)
   }
   if(p===view.p&&!view.overview)effects.paint(view,x,y,s)
-  const status=p.outAt!=null?t('AUSGESCHIEDEN','ELIMINATED'):p.quit?'DNF':p.finish!=null?t('BEREINIGT','CLEAN'):p.fuse?t('SICHERUNG ','FUSE ')+Math.ceil(p.fuse/1000):time<0?String(Math.ceil(-time/1000)):''
+  const status=p.outAt!=null?t('AUSGESCHIEDEN','ELIMINATED'):p.quit?'DNF':p.finish!=null?t('BEREINIGT','CLEAN'):time<0?String(Math.ceil(-time/1000)):''
+  const trip=shared?view.players.find(q=>q.fuse):p
+  if(!status&&trip?.fuse)fuse(trip.fuse,view.viewport?.x??x,y,view.viewport?.w??w,s,still)
   if(status){
    box(x+w*.11,y+h*.4,w*.78,96,'#031932ed',16)
    center(status,x+w/2,y+h*.4+46,46,p.finish!=null?accent:yellow)

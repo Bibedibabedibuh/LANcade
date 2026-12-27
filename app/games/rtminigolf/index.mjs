@@ -1,5 +1,5 @@
 import {Presentation,honors} from '../../presentation.mjs'
-import {match,step,shoot,place,giveUp,standings,result,botsOnly} from './match.mjs'
+import {match,step,nextHole,shoot,place,giveUp,standings,result,botsOnly} from './match.mjs'
 import {HZ,tours} from '../../public/rtminigolf/courses.js'
 
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
@@ -27,11 +27,11 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
   function broadcast(frame=false){
     if(closed)return
     const state={round,seconds,tour,contacts,index:m?.index,session,hostId:host.id,phase:m?.phase??'lobby',
-      tick:m?.tick,hole:m?.hole,gate:m?.gate,resume:m?.resume,events:m?.events,waters:m?.waters,
+      tick:m?.tick,hole:m?.hole,gate:m?.gate,events:m?.events,waters:m?.waters,
       scoring,speed:m?.speed??1,canSpeed:!!m&&botsOnly(m),
       players:m?.players??lineup(),report:podium.snapshot(),ranking:m&&standings(m.players,scoring,m.tick)}
     const payload=JSON.stringify({type:'state',state},(key,value)=>
-      ['helper','hits','safe','botAt','rim','slow','contact'].includes(key)?undefined:
+      ['helper','hits','safe','botAt','landedAt','rim','slow','contact'].includes(key)?undefined:
         typeof value==='number'&&!Number.isInteger(value)?Math.round(value*100)/100:value)
     broadcastView?.(payload)
     for(const ws of late)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(payload)
@@ -39,15 +39,16 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
   }
   function changed(){broadcast();onChange?.()}
   function advance(){
-    if(!running())return
+    if(!running()||m.phase==='break')return
     const until=Math.floor((clock()-epoch)*HZ/1000)
     // Keep wall time separate from simulation time. Never multiply physics dt,
     // player scores, or the break and countdown of the following hole.
-    while(ticks<until&&running()){
+    while(ticks<until&&running()&&m.phase!=='break'){
       ticks++
       step(m)
       for(let extra=1;extra<m.speed;extra++)step(m)
     }
+    if(m.phase==='break')broadcast()
     if(!running()){
       podium.begin(m.players.length,honors(m.players.filter(p=>!p.dnf),[
         ['banked','Bandenkönig','Über Bande eingelocht'],['assists','Ehren-Caddie','Fremde Kugeln versenkt'],
@@ -118,7 +119,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
           if(msg.action==='level'&&i>=0)bots[i].level=msg.level
           if(msg.action==='fill'||msg.action==='add'){
             const n=Math.min(12-people.size-bots.length,msg.action==='fill'?11:1)
-            for(let j=0;j<n;j++)bots.push({id:'rtminigolf-'+(++botId),name:'Bot '+botId,level:msg.level})
+            for(let j=0;j<n;j++)bots.push({id:'rtminigolf-'+(++botId),name:'Bot '+botId,level:bots.at(-1)?.level??msg.level})
           }
         }
       }else return
@@ -130,6 +131,14 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     }
     const ball=player(p.id)
     if(!ball||ball.dnf)return
+    if(m.phase==='break'){
+      if(owner&&msg.type==='nextHole'&&msg.round===m.round&&msg.hole===m.hole&&nextHole(m)){
+        epoch=clock()
+        ticks=0
+        broadcast()
+      }
+      return
+    }
     if(msg.type==='speed'){
       if(owner&&msg.round===m.round&&msg.hole===m.hole&&botsOnly(m)&&[1,8].includes(msg.speed)){
         m.speed=msg.speed
@@ -193,7 +202,10 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     broadcast()
   }
   const timer=setInterval(()=>{
-    if(!closed&&running()){advance();if(running())broadcast(true)}
+    if(!closed&&running()&&m.phase!=='break'){
+      advance()
+      if(running()&&m.phase!=='break')broadcast(true)
+    }
   },40).unref()
   function close(){
     closed=true;clearInterval(timer);podium.stop()

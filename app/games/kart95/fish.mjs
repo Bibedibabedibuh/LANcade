@@ -172,6 +172,7 @@ export function fishContact(r,p){
     // the kart passes on the right. Mirror reverses the angular sign.
     cancelDrift(p)
     fishImpact(p,-flip)
+    p.propHit=r.tick
     break
   }
 }

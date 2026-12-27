@@ -51,10 +51,11 @@ if(isMainThread){
     const [zone,requestedGoal]=job.split('/'),attic=requestedGoal==='attic'
     const goal=attic?'exit':requestedGoal,id=v=>Array.isArray(v)?v[1]:v
     const base=zones[zone]??Object.values(zones).find(z=>z.levels?.some(v=>id(v)===+zone))
-    const prep=({9:3,62:63,89:84,90:84})[zone]
+    const prep=({9:3,89:84,90:84})[zone]
     const area=zones[zone]??{...base,levels:[+zone,prep].filter(Boolean).map(n=>base.levels.find(v=>id(v)===n))}
     const g=fresh(),r=g.ram(),{fromStart}=workerData
     if(fromStart)startZone(r,area)
+    else r[0x1f2a]=1
     const player=controller(workerData.skill,area,()=>attic?.23:.46,fresh(),fromStart?undefined:practiceRoute)
     const p={id:'bot',points:0,progress:0},race=competition(goal,1)
     let prev=g.read(Buffer.alloc(189)),t=0,progress=0

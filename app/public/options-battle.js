@@ -1,6 +1,6 @@
 export const battleOptions = {
   panic: [
-    ['#modes button[aria-pressed=true] b', 'Spielmodus', 'Spielt auf Punkte oder ums Überleben und probiert solo auch Endless oder Training aus.', 'Game mode', 'Play for points or survival, or try Endless and Training solo.'],
+    ['#modes button[aria-pressed=true]', 'Spielmodus', 'Spielt auf Punkte oder ums Überleben und probiert solo auch Endless oder Training aus.', 'Game mode', 'Play for points or survival, or try Endless and Training solo.'],
     ['#speedRow:not([hidden]) #speed', 'Starttempo', 'Je höher die Stufe, desto schneller schieben sich die ersten Reihen nach oben.', 'Starting speed', 'Higher levels make the first rows rise faster.'],
     ['#gameLevel', 'Spielstufe', 'Höhere Stufen lassen dir weniger Zeit für Ketten, auf Schwer kommt eine sechste Farbe dazu.', 'Difficulty', 'Higher levels give you less time for chains and Hard adds a sixth color.']
   ],
@@ -32,7 +32,15 @@ export const battleOptions = {
     ['#switches', 'Weichen', 'Ab vier Spielern könnt ihr auf eine Weiche treten, um Druckwellen umzulenken.', 'Switches', 'With four or more players, step on a switch to redirect blasts.']
   ],
   triggerfriends: [
-    ['#mode','Spielmodus','Sammle Abschüsse, überlebe mit begrenzten Leben oder kämpfe gemeinsam gegen Zombies.','Mode','Score kills, survive with limited lives or fight zombies together.'],
+    ['#friendlyFire','Friendly Fire','Teammitglieder können einander verletzen. Teamabschüsse bringen keine Punkte oder Prämien.','Friendly Fire','Teammates can damage one another. Team kills grant no points or rewards.'],
+    ["#winTarget","Rundensiege","So viele Runden muss ein Team zum Matchsieg gewinnen.","Wins required","Rounds required for victory."],
+    ["#roundTime","Einsatzdauer","Nach Ablauf gewinnen in DE die CTs ohne aktive Bombe, in CS die Terroristen.","Round time","When time runs out CT win in DE before planting, T win in CS."],
+    ["#buyTime","Kaufzeit","Vor jeder Runde steht das Kaufmenü zur Verfügung.","Buy time","Shop before each round."],
+    ["#switchAt","Seitenwechsel","Nach dieser Runde wechseln die Rollen. Teamwertung bleibt, Geld und Ausrüstung werden zurückgesetzt.","Switch sides","Swap roles once and reset equipment and money."],
+    ["#fuse","Bombentimer","Zeit ab Platzierung bis zur Explosion.","Bomb timer","Countdown after planting."],
+    ["#plantTime","Platzieren","So lange am Ziel stehen bleiben und E halten.","Plant time","Stand still and hold E at the site."],
+    ["#defuseTime","Entschärfen","Ein Entschärfungskit halbiert die Dauer.","Defuse time","A kit halves this time."],
+    ['#mode','Spielmodus','Spiele um Bombenplätze oder Geiseln, sammle Abschüsse oder überlebe.','Mode','Fight for bomb sites, rescue hostages or play arena and survival modes.'],
     ['#teams','Aufteilung','Spielt einzeln oder in zwei Teams. Der Host kann die Teams bei den Spielern ändern.','Teams','Play solo or in two teams. The host can assign teams in the player list.'],
     ['#waveDuration','Wellendauer','Nach jeder Welle wird die Horde stärker. Auto berücksichtigt alle aktiven Spieler und Bots beim Start.','Wave length','The horde grows stronger each wave. Auto counts active players and bots at the start.'],
     ['#zombieCount','Zombies pro Welle','Eine feste Zahl gilt für jede Welle. Auto zählt aktive Spieler und Bots beim Start und erhöht die Zahl pro Welle um 20 % des Startwerts.','Zombies per wave','A fixed number applies to each wave. Auto counts active players and bots at launch and adds 20% of the starting number per wave.'],
@@ -40,7 +48,7 @@ export const battleOptions = {
     ['#lives','Leben pro Spieler','Nach dem letzten Leben schaust du bis zum Rundenende zu.','Lives per player','After losing your last life you watch until the end of the round.'],
     ['#duration','Rundendauer','Automatisch richtet sich die Spielzeit nach der Anzahl aktiver Spieler und Bots.','Round length','Automatic duration follows the number of active players and bots.'],
     ['#goal','Abschusslimit','Automatisch passt sich das Ziel an Dauer und Besetzung an. Ohne Limit zählt nur die Uhr.','Kill limit','Auto adapts to duration and player count. No limit ends the round on time alone.'],
-    ['#layout','Grundriss','Querwege spiegelt die Karte, ändert die Waffen und fügt Deckung hinzu.','Layout','Crossroads mirrors the arena, changes the weapons and adds cover.'],
-    ['#arenaChoice', 'Karte', 'Wählt zwischen Marktgassen, Ladezone, Bürofluren, Sägewerk und Uhrturm.', 'Map', 'Choose the market, loading bay, office corridors, sawmill or clock tower.']
+    ['#layout','Waffenverteilung','Ändert die Waffen an den Fundorten.','Weapon placement','Changes the weapons at pickup locations.'],
+    ['#arenaChoice', 'Karte', 'DE und CS bieten je fünf Karten. In den drei anderen Modi stehen alle zehn zur Wahl.', 'Map', 'DE and CS each have five maps. The other three modes offer all ten.']
   ]
 }

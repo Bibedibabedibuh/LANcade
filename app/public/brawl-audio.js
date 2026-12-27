@@ -7,18 +7,43 @@
   }
   const buffers=new Map(),lastTake=new Map(),next=new Map(),voices=new Set()
   const rate=24000,tau=2*Math.PI,sin=Math.sin
-  let context,bus,jazz,muted=false,music=true,inLobby=true
+  let context,bus,player,track="jazz",muted=false,music=true,inLobby=true
 
+  // Bundled loops and procedural jazz share the same playback lifecycle.
+  const tracks={jazz:{title:'Jazz Lounge',description:'LANcade · 1:41 ↻',create:(ctx,done)=>window.createLobbyJazz(ctx,done)},...window.lobbyTracks}
+  let current,queue=[],jazzMix=false
+  function nextSong(){
+    if(!queue.length){
+      queue=Object.keys(tracks)
+      for(let i=queue.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1))
+        ;[queue[i],queue[j]]=[queue[j],queue[i]]
+      }
+      if(queue.length>1&&queue.at(-1)===current)queue.unshift(queue.pop())
+    }
+    return queue.pop()
+  }
   function syncMusic(){
-    if(!music||muted||!inLobby||document.hidden||context?.state!=='running'){
-      jazz?.stop()
+    if(!music||!inLobby||document.hidden||context?.state!=='running'){
+      player?.stop()
       return
     }
-    jazz??=window.createLobbyJazz(context)
-    jazz.play()
+    if(!player){
+      const shuffle=track==='shuffle'
+      current??=shuffle?nextSong():track
+      const done=()=>{
+        if(player!==source)return
+        player=null
+        current=nextSong()
+        syncMusic()
+      }
+      const source=player=tracks[current].create(context,shuffle?done:null,jazzMix)
+      if(current==='jazz')window.dispatchEvent(new CustomEvent('lobbytrack',{detail:{id:current,state:'playing'}}))
+    }
+    player.play()
   }
   document.addEventListener('visibilitychange',syncMusic)
-  window.addEventListener('pagehide',()=>jazz?.stop())
+  window.addEventListener('pagehide',()=>player?.stop())
 
   // A damped resonator. Retune at control rate instead of calculating
   // coefficients for every sample as the mouth opens and closes.
@@ -182,7 +207,7 @@
         const Audio=window.AudioContext||window.webkitAudioContext
         if(!Audio)return
         context=new Audio()
-        jazz=null
+        player=null
         context.onstatechange=syncMusic
         bus=context.createGain()
         bus.gain.value=muted ? 0 : .15
@@ -196,7 +221,6 @@
   }
   function mute(value){
     muted=!!value
-    syncMusic()
     if(!bus||context.state==='closed')return
     const now=context.currentTime
     bus.gain.setTargetAtTime(muted ? 0 : .15,now,.004)
@@ -227,6 +251,24 @@
     next.set(name,now+(name==='megaFart'?1.8:comic ? .36 : .085))
   }
   window.BrawlAudio={unlock,play,mute,
+    tracks,
+    get current(){return current},
+    setTrack(id,mix=false){
+      if(id!=='shuffle'&&!Object.hasOwn(tracks,id))return
+      if(id===track&&(jazzMix===mix||current==='jazz')){
+        jazzMix=mix
+        return
+      }
+      if(id!==track){
+        current=null
+        queue=[]
+      }
+      jazzMix=mix
+      player?.stop()
+      player=null
+      track=id
+      syncMusic()
+    },
     setMusic(enabled){music=enabled;syncMusic()},
     setLobby(visible){inLobby=visible;syncMusic()}
   }

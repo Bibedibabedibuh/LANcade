@@ -6,7 +6,7 @@ export const turboColors=['#bbbcd0','#19beff','#ff8a15','#ff4dc2']
 export const colors=['#ff613d','#31e4d8','#ffca26','#b182ff','#6dda36','#ff548c','#38afff','#ff8942','#a8f4ff','#fdf7e4','#bac1ff','#eb80ef']
 export const items=['','Turbo-Pilz','Banane','Grünpanzer','3× Banane','3× Grünpanzer','3× Rotpanzer','3× Turbo-Pilz','Blooper','Feuerblume','Bob-omb','Goldener Turbo-Pilz','Stachi-Panzer','Kugelwilli','Bumerangblume','Super-Hupe','Mini-Pilz','Rotpanzer','Feder','Stern','Münze','Blitz','Buu Huu','Mega-Pilz','Falsches Itemtile','POW-Block','Wolkenblitz','Gelber Panzer','P-Ballon','Superblatt','Yoshi-Ei','Feuerball','2× Banane','2× Grünpanzer','2× Rotpanzer','2× Turbo-Pilz']
 export const raceExtras=Object.freeze({
-  doubleItems:false,gapItems:true,repeatGuard:true,startTurbo:true,
+  doubleItems:false,lightningDrops:true,gapItems:true,repeatGuard:true,startTurbo:true,
   slipstream:true,driftSounds:true,speedFx:true,bonusAwards:true
 })
 // The 24 icons on the Deluxe settings screen, in cartridge order.

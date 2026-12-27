@@ -6,6 +6,10 @@ import { createGame } from '../app/games/galopp/index.mjs';
 import { makeRace, advance, ride, rival } from '../app/games/galopp/race.mjs';
 import { raceClock } from '../app/games/galopp/bots.mjs';
 import { PartySeries } from '../app/series.mjs';
+import { raceCommentary } from '../app/public/galopp/commentary.js';
+import { courses } from '../app/public/galopp/courses.js';
+import { raceAwards } from '../app/games/galopp/awards.mjs';
+import { arcadeKit, historicalNames, racePortraits } from '../app/public/galopp/portraits.js';
 
 const user = id => ({id, name: id.toUpperCase(), avatar: 3});
 const raceFor = ids => makeRace(ids.split('').map(user), 103.15);
@@ -17,6 +21,129 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' !== ' + b);
 const BASE = 17, LIMIT = 115000;
 const cruise = level => BASE + level * .36 / (1 + level * .019);
 const arrival = metres => metres * 1000 / BASE;
+
+test('three grades charge the gauge, draft helps only on hits, turbo lasts four seconds',()=>{
+  const race=raceFor('abc'),[a,b,c]=race.players
+  at(race,500)
+  ride(race,a.id,hit)
+  at(race,540)
+  ride(race,b.id,hit)
+  at(race,560)
+  ride(race,c.id,hit)
+  assert.deepEqual(race.players.map(p=>p.energy),[12,10,2])
+  assert.deepEqual(race.players.map(p=>p.divines),[1,0,0])
+  a.distance+=70
+  at(race,1000)
+  assert.equal(c.wind,35)
+  assert.equal(c.energy,2)
+  ride(race,c.id,hit)
+  near(c.energy,11.45)
+  ride(race,c.id,{type:'turbo'})
+  assert.equal(c.turboUntil,0)
+  for(let i=2;i<16;i++){
+    at(race,c.beats[i])
+    ride(race,c.id,hit)
+  }
+  assert.equal(c.strikes,2)
+  assert.equal(c.energy,100)
+  const x=c.distance
+  ride(race,c.id,{type:'turbo'})
+  assert.equal(c.energy,0)
+  near(c.speed,c.cruise*1.2)
+  advance(race,race.now+4500)
+  near(c.distance,x+c.cruise*5.3)
+  near(c.speed,c.cruise)
+})
+
+test('one chance to parry on the indicated side, reflect or absorb with turbo',()=>{
+  for(const [delay,result] of [[120,'early'],[420,'block'],[610,'counter'],[0,'turbo']]){
+    const race=raceFor('ab'),[a,b]=race.players
+    at(race,500)
+    ride(race,a.id,swipe('right'))
+    assert.equal(b.incoming.side,'left')
+    const defend={type:'parry',side:'left',warning:b.incoming.at}
+    b.strikes=0
+    at(race,500+delay)
+    if(result==='turbo'){b.energy=100;ride(race,b.id,{type:'turbo'})}
+    else ride(race,b.id,defend)
+    at(race,1150)
+    ride(race,b.id,defend)
+    at(race,1350)
+    assert.equal(b.incoming,null)
+    assert.equal(b.defended,result==='early'?0:1)
+    assert.equal(a.attackedBy,result==='counter'?'b':null)
+    assert.equal(b.attackedBy,result==='early'?'a':null)
+  }
+})
+
+test('all eight courses leave time for takeoff and a playable ten-hit finale',()=>{
+  assert.equal(courses.length,8)
+  for(const course of courses)for(const mode of ['idle','hits','boost','late']){
+    const race=makeRace([user('a')],0,true,course.id),p=race.players[0]
+    for(let t=0;t<=race.endAt;t+=20){
+      if(at(race,t))break
+      if(mode!=='idle'&&p.beats.includes(t))ride(race,p.id,hit)
+      if(mode==='boost'||mode==='late'&&p.distance>=race.trackLength-150)ride(race,p.id,{type:'turbo'})
+      if((race.hurdles[p.nextHurdle]-p.distance)*1000/p.speed<390)ride(race,p.id,jump)
+      if(p.clearAt!=null&&race.now-p.clearAt<20){
+        const crossing=p.clearAt-race.startAt
+        assert.ok(crossing-p.beats.findLast(b=>b<crossing)>race.jump.early,course.id+mode)
+      }
+    }
+    assert.equal(p.cleared,course.hurdles.length)
+    assert.equal(p.beats.at(-1)-p.beats.at(-10),course.interval*9)
+    assert.ok(p.finishAt-race.startAt>p.beats.at(-1))
+    if(mode!=='idle')assert.equal(p.hitCount,p.beats.length)
+  }
+})
+
+test('near finish records the leading pair and cosmetic honors leave the podium unchanged',()=>{
+  const race=raceFor('ab')
+  at(race,0)
+  race.players[0].distance=2
+  at(race,LIMIT)
+  assert.deepEqual(race.photo.map(p=>p.id),['a','b'])
+  assert.equal(race.photo[0].points.at(-1)[0],race.players[0].finishAt)
+  const awards=raceAwards(race)
+  assert.ok(awards.some(a=>a.name==='Fotomodell'))
+  assert.ok(awards.every(a=>a.honor&&a.points===0))
+  assert.deepEqual(race.places,[['a'],['b'],[]])
+})
+
+test('arcade portraits keep their wire indices and local film commentary', () => {
+  const race = raceFor('a'), [p] = race.players;
+  const comment = raceCommentary();
+  assert.equal(comment(race), '');
+  for(let portrait=0;portrait<=historicalNames.length;portrait++){
+    p.portrait=portrait;
+    assert.equal(comment(race,p),'');
+  }
+  for(const [index,name] of racePortraits.entries()){
+    if(index>=historicalNames.length)assert.equal(arcadeKit(index+1).name,name);
+  }
+  p.portrait=10;
+  const intro=comment(race,p);
+  assert.ok(intro);
+  at(race,-20);
+  assert.equal(comment(race,p),intro);
+  at(race,0);
+  assert.equal(comment(race,p),'');
+  for(const beat of race.beats.slice(0,8)){
+    at(race,beat);
+    ride(race,p.id,hit);
+  }
+  assert.match(comment(race,p),/Achtmal/);
+  at(race,8500);
+  assert.equal(comment(race,p),'');
+  at(race,12000);
+  p.bonusAt=race.now;
+  assert.equal(comment(race,p),'','no repeat for the same event type');
+  p.clearAt=race.now;
+  assert.match(comment(race,p),/Latte/);
+  p.finishAt=race.now;
+  assert.equal(comment(race,p),'');
+  assert.match(comment({...race,startAt:race.now+3000},{...p,finishAt:null},true),/another round/i);
+});
 
 test('faster start and 5, rest, 3, rest, 5 at 120 BPM with no double credit or passive penalty', () => {
   const race = raceFor('ab'), [a, b] = race.players;
@@ -285,6 +412,10 @@ test('a left or right swipe hits the adjacent active jockey and only the victimâ
   const race = raceFor('abcd'), [a, b, c, d] = race.players;
   at(race, 500);
   a.distance += 30;
+  assert.equal(rival(race,b,'left'),undefined);
+  assert.match(ride(race,b.id,swipe('left')),/Gerte/);
+  assert.equal(b.strikes,1);
+  a.distance-=30;
   assert.equal(rival(race, b, 'left'), a);
   assert.equal(rival(race, b, 'right'), c);
   for (const side of ['left', 'LEFT', null, 1, {}, 'none']) {
@@ -292,31 +423,34 @@ test('a left or right swipe hits the adjacent active jockey and only the victimâ
     assert.equal(a.attackUsed, false);
   }
   ride(race, b.id, {...swipe('left'), target: d.id});
+  assert.equal(a.incoming.id,b.id);
+  assert.equal(a.kickAt,null);
+  ride(race, c.id, swipe('right'));
+  at(race,1200);
   assert.equal(a.attackedBy, b.id);
   assert.equal(a.kickAt, race.now);
   assert.ok(a.speed < 0);
   assert.equal(b.kickAt, null);
   assert.equal(b.attackSide, 'left');
-  assert.equal(b.attackAt, race.now);
+  near(b.attackAt, race.now-race.warning);
   assert.equal(b.attackUsed, true);
   ride(race, b.id, swipe('right'));
   assert.equal(c.attackedBy, null);
-  ride(race, c.id, swipe('right'));
   assert.equal(d.attackedBy, c.id);
   assert.equal(c.attackSide, 'right');
   assert.equal(d.stunAt, race.now);
   assert.equal(d.kickAt, race.now);
   assert.equal(c.kickAt, null);
   const before = d.distance;
-  at(race, 700.01);
+  at(race, 1400.01);
   assert.ok(d.distance < before);
   assert.equal(d.speed, BASE / 2);
-  at(race, 1000);
+  at(race, 1500);
   ride(race, a.id, hit);
   ride(race, d.id, swipe('left'));
   assert.equal(a.level, 0);
   assert.equal(d.attackUsed, false);
-  at(race, 1500);
+  at(race, 2500);
   ride(race, a.id, hit);
   assert.equal(a.level, 1);
   near(a.speed, cruise(1));
@@ -332,13 +466,15 @@ test('offline riders, retirements and finishers are skipped, shielded targets re
   c.dnf = true;
   assert.equal(rival(race, a, 'right'), d);
   ride(race, a.id, swipe('right'));
+  at(race,1000);
   assert.equal(d.attackedBy, a.id);
   at(race, 1600);
   assert.match(ride(race, e.id, swipe('left')), /geschÃ¼tzt/);
   assert.equal(d.attackedBy, a.id);
   assert.equal(e.attackUsed, false);
-  at(race, 2301);
+  at(race, 3001);
   ride(race, e.id, swipe('left'));
+  at(race,3702);
   assert.equal(d.attackedBy, e.id);
   assert.equal(e.attackUsed, true);
 });
@@ -419,6 +555,69 @@ function room(t, session, onStart) {
   return {game, results, join, host: join('host'), tick: t => now = 3000 + t};
 }
 
+test('only the host sets the track and riding styles, while fans can only react',t=>{
+  const {game,host,join,tick}=room(t,false)
+  const guest=join('guest'),viewer=new Socket()
+  game.watch(viewer,user('viewer'))
+  host.command('course',{id:'quick'})
+  guest.command('course',{id:'long'})
+  host.command('course',{id:'unknown'})
+  viewer.command('start')
+  assert.equal(guest.state.course,'quick')
+  host.command('bot',{action:'add',level:2})
+  const id=host.state.players[2].id
+  host.command('bot',{action:'style',id,style:'jumper'})
+  guest.command('bot',{action:'style',id,style:'fighter'})
+  host.command('bot',{action:'style',id,style:'invalid'})
+  host.command('bot',{action:'add',level:0})
+  assert.ok(guest.state.players.slice(2).every(p=>p.persona==='jumper'&&p.botLevel===2))
+  host.command('start')
+  host.command('course',{id:'long'})
+  viewer.command('attack',{side:'right'})
+  tick(400)
+  guest.command('react',{kind:'boo',id:'host'})
+  viewer.command('react',{kind:'html',id:'host'})
+  host.command('hit')
+  assert.equal(host.state.reaction,undefined)
+  assert.equal(host.state.players[0].hitCount,1)
+  viewer.command('react',{kind:'cheer',id:'host'})
+  viewer.command('react',{kind:'boo',id:'host'})
+  game.updateUser(user('guest'))
+  assert.equal(host.state.reaction.kind,'cheer')
+  assert.equal(host.state.course,'quick')
+  assert.equal(host.state.players.length,4)
+  assert.equal(host.state.players[0].energy,12)
+})
+
+test('clean, perfect and last-moment takeoff give distinct rewards',()=>{
+  for(const [age,grade,energy] of [[560,'safe',8],[380,'perfect',15],[160,'risk',8]]){
+    const race=raceFor('a'),p=race.players[0],crossing=arrival(race.hurdles[0])
+    at(race,crossing-age)
+    ride(race,p.id,jump)
+    at(race,crossing+1)
+    assert.equal(p.jumpGrade,grade)
+    assert.equal(p.energy,energy)
+    near(p.speed,grade==='risk'?BASE*1.06:BASE)
+    at(race,crossing+1250)
+    near(p.speed,BASE)
+  }
+})
+
+test('portraits are cosmetic, bounded and only editable for your own seat before the start',t=>{
+  const {host,join}=room(t,false)
+  const guest=join('guest')
+  const [a,b]=host.state.players
+  host.command('portrait',{index:1})
+  guest.command('portrait',{index:21,id:a.id})
+  for(const index of [22,-1,1.5,null,'3',false])guest.command('portrait',{index})
+  assert.deepEqual(host.state.players.map(p=>[p.name,p.portrait]),[[a.name,1],[b.name,21]])
+  host.command('portrait',{index:0})
+  assert.equal(guest.state.players[0].portrait,undefined)
+  host.command('start')
+  guest.command('portrait',{index:10})
+  assert.equal(host.state.players[1].portrait,21)
+})
+
 test('only the host can configure bots between races and human players have priority', t => {
   const {game, join, host, tick} = room(t, false);
   const add = level => host.command('bot', {action:'add', level});
@@ -446,8 +645,10 @@ test('only the host can configure bots between races and human players have prio
   assert.equal(late.state.spectators, 1);
   tick(500);
   guest.command('attack', {side:'right'});
+  tick(1201);
+  guest.command('jump');
   game.updateUser(user('guest'));
-  assert.equal(host.state.players[2].attackedBy, 'guest');
+  assert.equal(host.state.players[2].received,1);
   tick(LIMIT);
   host.command('hit');
   assert.equal(host.state.players[2].id, id);
@@ -483,6 +684,38 @@ test('AI uses the normal race clock and three distinct timing and jumping profil
   }
 });
 
+test('AI rounds early and late taps symmetrically on the 20 ms clock', () => {
+  for (const sign of [0, 1]) {
+    const race = makeRace([{...user('bot'),botLevel:0}], 0);
+    // Attack plan, then a takeoff and its timing for every hurdle.
+    const choices = [...Array(2 + 2 * race.hurdles.length).fill(.25), .9, .99, sign];
+    raceClock(race, () => choices.shift() ?? .5)(race.startAt + race.interval + 100);
+    const [p] = race.players;
+    assert.equal(p.hitCount, 1);
+    assert.equal(p.offset, sign ? 80 : -80);
+  }
+});
+
+test('AI still spends full gauges early on the long course and saves one for defence', () => {
+  for (const persona of ['tactics','late']) {
+    const race = makeRace([{...user('bot'),botLevel:1,persona}, user('human')], 0, true, 'long');
+    const [p] = race.players;
+    const step = raceClock(race, () => .5);
+    p.energy = 100;
+    step(race.startAt + 900);
+    assert.ok(p.turboUntil > race.now);
+    step(p.turboUntil);
+    p.energy = 100;
+    race.players[1].distance = p.distance;
+    ride(race, 'human', swipe('left'));
+    assert.ok(p.incoming);
+    step(race.now + 20);
+    assert.equal(p.incoming, null);
+    assert.equal(p.defended, 1);
+    assert.equal(p.energy, 0);
+  }
+});
+
 test('bots take podium places but only humans enter session scoring and dashboard reports', t => {
   const starts=[];
   const {host, tick, results}=room(t, true, ids=>starts.push(ids));
@@ -514,6 +747,8 @@ test('room locks a session finish, replaces stale sockets, accepts reconnect, re
   viewer.command('attack', {side: 'left'});
   second.command('attack', {side: 'right'});
   host.command('hit');
+  tick(1201);
+  host.command('jump');
   second.close(1006);
   assert.equal(host.state.players[1].online, false);
   const back = join('a');

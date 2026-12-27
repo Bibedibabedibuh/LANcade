@@ -228,6 +228,11 @@ const heads=[
   ['#29ecaf','#0993a0','#fff495'],['#dc9055','#9d4f42','#ffe3ad'],
   ['#9f8ce6','#49418b','#f34385'],['#ffe448','#ff8a43','#f7546d']
 ]
+export function headPreview(canvas,avatar){
+  const c=canvas.getContext('2d')
+  c.translate(10,12);c.scale(3.2,3.2)
+  head(c,{avatar},0,false,false)
+}
 function head(c,player,effort,fall,win){
   const n=player.balance?1:Math.abs(player.avatar|0)%heads.length
   const [a,b,d]=heads[n]
@@ -510,7 +515,7 @@ function actorLayout(scene,state,time){
 function tag(c,scene,a,myId,time,english){
   if(a.p.preview||a.fall)return
   const {p,scale,palette}=a
-  const local=p.id===myId
+  const local=p.id===myId&&globalThis.lcPersonal?.mark!==false
   const size=limit(5.3+scale*1.25,7,10)
   c.font='900 '+size+'px Arial, sans-serif'
   c.textBaseline='middle'
@@ -591,14 +596,17 @@ export function drawScene(canvas,state,myId,timeMs){
   const age=time-scene.finishedAt
   const release=state.winner?limit((age-.33)/.94):0
   const {actors,scale}=actorLayout(scene,state,time)
+  const style=globalThis.lcPersonal?.avatar
+  if(style)for(const actor of actors)if(actor.p.id===myId)actor.p={...actor.p,avatar:style-1}
   const english=document.documentElement.lang==='en'
   c.save()
   c.imageSmoothingEnabled=false
   c.scale(canvas.width/w,canvas.height/h)
   c.drawImage(scene.image,0,0)
-  atmosphere(c,scene,time,state.winner)
+  const reduced=globalThis.LANcadeMotion?.matches
+  atmosphere(c,scene,reduced?0:time,state.winner)
   for(const a of actors){
-    effects(c,scene,a,time)
+    if(!reduced)effects(c,scene,a,time)
     if(a.fall)continue
     if(a.p.preview){c.save();c.globalAlpha=.6}
     athlete(c,a,false)
@@ -614,7 +622,7 @@ export function drawScene(canvas,state,myId,timeMs){
   for(const a of actors){
     if(!state.winner||state.winner===a.p.team)tag(c,scene,a,myId,time,english)
   }
-  if(state.winner&&age<4){
+  if(!reduced&&state.winner&&age<4){
     for(const f of scene.flecks){
       const y=age*scene.h*(.47+f.v*.58)-f.y
       const x=f.x+sin(5*age+f.y)*12

@@ -43,7 +43,7 @@ test('Nur der Host darf vor dem Start gültige Grenzen setzen. Revanche übernim
   let now=0
   const room=createGame({host:roster[0],clock:()=>now})
   try{
-    room.connect(host,roster[0]);room.connect(guest,roster[1])
+    room.connect(host,roster[0]);room.connect(guest,roster[1]);host.cmd('mode',0)
     guest.cmd('duration',300);guest.cmd('goal',7)
     assert.equal(host.state.duration,0);assert.equal(host.state.goal,0)
     host.emit('message',JSON.stringify({type:'add',level:1}))

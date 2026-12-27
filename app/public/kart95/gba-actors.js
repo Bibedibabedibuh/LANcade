@@ -31,6 +31,7 @@ function stone(o,tick,flip){
   o.lift=Math.min(limit(t-rise,64)*.2,limit(fall+8-t,8)*1.6)
   o.crushing=t>=fall&&t<=fall+8
   o.landed=t===fall+8
+  if(t>=fall+8&&t<fall+22)o.impactAge=t-fall-8
   o.shake=t>=rise-36&&t<rise||t>=fall-36&&t<fall
   o.solid=o.lift<2.1
   o.shadow=true

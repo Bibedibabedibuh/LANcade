@@ -1,5 +1,5 @@
 import {interact} from './features.js'
-import {ground,mechanisms,carried,within} from './blue-motion.js'
+import {ground,mechanisms,carried,within,boardTilt} from './blue-motion.js'
 import {islandAt,insideLoop} from './workshop.js'
 import {R,HZ,courses,clamp,zoneAt,slope,near,fraction,inPool} from './courses.js'
 
@@ -9,6 +9,31 @@ const dt=1/HZ
 // All four sails share one phase, including on reconnect and during replay.
 export const rotor=(mill,tick)=>mill.phase+tick*2*Math.PI/(HZ*mill.period)
 export const blocked=(mill,tick)=>Math.abs(Math.sin(2*rotor(mill,tick)))<.52
+function reflect(p,nx,ny,dot){
+  // Equal angles on passive rails. A grazing hit loses less energy.
+  const keep=Math.sqrt(1-(1-.82**2)*dot*dot/(p.vx*p.vx+p.vy*p.vy))
+  p.vx=(p.vx-2*dot*nx)*keep
+  p.vy=(p.vy-2*dot*ny)*keep
+}
+function postHit(p,o,ox,oy){
+  const r=o.r+R,dx=p.x-o.x,dy=p.y-o.y
+  if(dx*dx+dy*dy>=r*r)return ''
+  // Backtrack to first contact instead of reflecting on one of the
+  // polygon chords retained for route planning.
+  const vx=p.x-ox,vy=p.y-oy,a=vx*vx+vy*vy,b=dx*vx+dy*vy
+  const back=a?clamp((b+Math.sqrt(b*b+a*(r*r-dx*dx-dy*dy)))/a,0,1):0
+  const x=dx-back*vx,y=dy-back*vy,d=Math.hypot(x,y)||1,nx=x/d,ny=y/d
+  p.x=o.x+nx*r;p.y=o.y+ny*r
+  const dot=p.vx*nx+p.vy*ny
+  if(dot>=0)return ''
+  reflect(p,nx,ny,dot)
+  const push=o.k==='k'?Math.min(265,Math.max(0,850-speed(p))):0
+  p.vx+=push*nx;p.vy+=push*ny
+  p.x+=back*p.vx*dt;p.y+=back*p.vy*dt
+  if(dot>=-12&&!push)return ''
+  p.banks++
+  return push?'bumper':'bank'
+}
 // Test against all four moving spars, including the glancing velocity of
 // the contact point. The renderer uses the same radius, thickness and phase.
 function bladeContact(c,p,tick){
@@ -74,8 +99,9 @@ export function launch(p,angle,power){
 }
 // At 120 Hz a ball travels at most 7.5 units per step, below even one radius.
 // Water uses a centre crossing, rails use the closest point on the segment.
-export function fly(p,hole,gateOpen,tick=0){
+export function fly(p,hole,gateOpen,tick=0,tilt){
   const c=courses[hole]
+  if(c.plan===19)p.tilt=tilt??boardTilt(c.parts[0],[p],p.tilt)
   return c.feature?interact(advance,c,p,hole,tick):advance(p,hole,gateOpen,tick)
 }
 function advance(p,hole,gateOpen,tick){
@@ -83,8 +109,8 @@ function advance(p,hole,gateOpen,tick){
   if(p.convey)return carried(c,p,tick)
   if(p.transit){
     const ride=p.transit,t=Math.max(0,++ride.step/ride.duration),ch=c.channels[ride.index]
-    p.x=ride.x+(ch.out.x-ride.x)*t
-    p.y=ride.y+(ch.out.y-ride.y)*t+4*ch.bend*t*(1-t)
+    p.x=ride.x+(ch.out.x-(ch.platform?ch.x:ride.x))*t
+    p.y=ride.y+(ch.out.y-(ch.platform?ch.y:ride.y))*t+4*ch.bend*t*(1-t)
     if(t<1)return ''
     p.inside=false
     p.transit=null
@@ -103,7 +129,7 @@ function advance(p,hole,gateOpen,tick){
   }else{
     if(p.inside){event='exit';p.inside=false}
     const zone=zoneAt(hole,ox,oy)
-    const friction=c.parts?ground(c,p):zone?.surface==='ice'?102:zone?.surface==='carpet'?345:zone?.surface==='sand'?580:240
+    const friction=c.parts?ground(c,p):zone?.surface==='ice'?102:zone?.surface==='carpet'?345:zone?.surface==='sand'?960:240
     const [ax,ay]=slope(hole,ox,oy,zone??null)
     p.vx+=ax*dt
     p.vy+=ay*dt
@@ -154,10 +180,15 @@ function advance(p,hole,gateOpen,tick){
       return 'load'
     }
     const e=mechanisms(c,p,tick,ox,oy)
-    if(e==='water'||p.inside)return e
+    if(e==='water'||e==='fall'||p.inside)return e
     if(e)event=e
   }
+  if(c.posts)for(const o of c.posts){
+    const hit=postHit(p,o,ox,oy)
+    if(hit)event=hit
+  }
   for(const w of near(c,p)){
+    if(w.obj?.r)continue
     if(w.cliff&&p.x>589&&p.x<1251||c.plan===30&&w.obj===c.parts[0]&&p.z>=30)continue
     const t=fraction(w,p),dx=p.x-w.x-t*w.dx,dy=p.y-w.y-t*w.dy
     const d2=dx*dx+dy*dy
@@ -171,12 +202,7 @@ function advance(p,hole,gateOpen,tick){
     p.x+=nx*(R-d)
     p.y+=ny*(R-d)
     if(dot<0){
-      p.vx-=1.82*dot*nx
-      p.vy-=1.82*dot*ny
-      if(w.obj?.k==='k'){
-        const push=Math.min(265,Math.max(0,850-speed(p)))
-        p.vx+=push*nx;p.vy+=push*ny
-      }
+      reflect(p,nx,ny,dot)
       if(dot< -12){event='bank';p.banks++}
     }
   }
@@ -252,7 +278,7 @@ export function cup(p,hole){
   return ''
 }
 export function preview(ball,hole,angle,power,gateTicks,tick=0){
-  const p={x:ball.x,y:ball.y,broken:ball.broken,lit:ball.lit},points=[]
+  const p={x:ball.x,y:ball.y,broken:ball.broken,lit:ball.lit,tilt:ball.tilt},points=[]
   launch(p,angle,power)
   let airborne=false
   for(let n=0;n<360&&p.rolling;n++){
@@ -267,7 +293,7 @@ export function preview(ball,hole,angle,power,gateTicks,tick=0){
       continue
     }
     if(n%4===0||event)points.push([p.x,p.y])
-    if(['water','gate','jump','tunnel','blade','load','blocked'].includes(event)||p.banks>1||cup(p,hole)||points.length>=22)break
+    if(['water','fall','gate','jump','tunnel','blade','load','blocked'].includes(event)||p.banks>1||cup(p,hole)||points.length>=22)break
   }
   return points
 }

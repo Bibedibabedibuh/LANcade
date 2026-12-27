@@ -71,13 +71,13 @@ export function advanceItemGuard(p){
 // Timestamp on both seats so a hit between LAN snapshots is audible
 // at the kart and to the firing player, including the last hit of a heat.
 export function itemFeedback(r,p,owner,kind){
+  const sound=[3,5,6,12,17,27].includes(kind)?'shellhit':'itemspin'
+  p.itemHit=r.tick;p.hitSound=sound
+  if(owner&&owner!==p){owner.strike=r.tick;owner.strikeSound=sound}
   if(!r.settings.preset)return
   recovery(r,p,owner)
   if(r.looseCoins&&(kind===16||p.cpuStart))p.shellLoss=true
   if(r.settings.bonusAwards&&owner&&owner!==p&&[3,5,6,9,17].includes(kind))owner.directHits=(owner.directHits||0)+1
-  const sound=[3,5,6,17,27].includes(kind)?'shellhit':'itemspin'
-  p.itemHit=r.tick;p.hitSound=sound
-  if(owner&&owner!==p){owner.strike=r.tick;owner.strikeSound=sound}
 }
 export function scoreHit(p,owner){
   if(p.balloons!=null){
@@ -139,8 +139,9 @@ export function startMushroom(r,p){
     p.heading=p.dir
   }
 }
-function fire(r,p,back){
-  const k=p.item
+// Ground activations never borrow the inventory, even for one tick.
+export function fire(r,p,back,ground=0){
+  const k=ground||p.item
   if(r.settings.bonusAwards&&[3,5,6,9,17].includes(k))p.shots=(p.shots||0)+1
   if(k===1){
     // The step following item use consumes the first timer unit.
@@ -165,7 +166,7 @@ function fire(r,p,back){
     r.starMusic={tick:r.tick,delay:r.starMusic?.tick===r.tick?7:5,active:true}
     p.starClock=((r.starPhase??r.matchClock??r.road.art?.matchClock??0)+r.tick-1)&7
   }else if(k===20){
-    p.coins=Math.min(p.coinLimit??99,p.coins+2)
+    p.coins=p.coinBoostLimit?p.coins+2:Math.min(99,p.coins+2)
     p.coinPrize=r.tick
   }else if(k===21){
     // Both HUDs receive the palette event, including the user of the bolt.
@@ -177,6 +178,7 @@ function fire(r,p,back){
       // $80:EA60 sets the loss and size flags even during a jump.
       // Rotation starts on the ground, independently of the size timer.
       cancelDrift(q)
+      if(r.settings.lightningDrops)r.policy?.loseItem?.(r,q)
       q.mini=q.lightning&&q.mini?Math.max(q.mini,1023):ticks.lightning
       if(r.settings.preset)q.zappedAt=r.tick
       q.lightning=q.shockPending=q.shellLoss=true
@@ -186,6 +188,8 @@ function fire(r,p,back){
     }
   }else if(k===22){
     p.ink=0
+    // A loose Boo grants intangibility without replacing a held item.
+    if(ground){p.ghost=ticks.ghost;return}
     const targets=r.players.filter(q=>q!==p&&!ally(p,q)&&racing(q)&&!q.itemGuard&&(q.item||q.pending)&&!q.ghost&&!q.star)
     const q=targets[Math.floor(Math.random()*targets.length)]
     if(r.settings.enabled===classicItems)return stealSlot(p,q)
@@ -203,8 +207,8 @@ function fire(r,p,back){
     const target=k!==17?null:r.settings.mode==='race'&&r.players.length===2?
       r.players.find(q=>q!==p&&!ally(p,q)&&racing(q)):ahead(r,p)
     addProjectile(r,launch(p,k,back&&k!==17,target))
-  }else return r.policy?.items?.fire(r,p,back)
-  consume(p)
+  }else return r.policy?.items?.fire(r,p,back,ground)
+  if(!ground)consume(p)
 }
 export function interact(r,p,keys,collectNow=true){
   if(p.expiry&&r.tick>=p.expiry)equip(p,0)
@@ -254,7 +258,7 @@ export function interact(r,p,keys,collectNow=true){
   }
   if(p.crush||p.rescue||p.water||p.waterExit||p.spin||p.rocket||p.balloonFlight)return
   if(p.barrel)return
-  if(p.tail&&pressed){
+  if(p.tail&&!p.groundTail&&pressed){
     if(!p.tailCooldown){p.tailSwing=p.deluxeItems?48:24;p.tailCooldown=60;p.tailShot=r.tick}
     return
   }
@@ -333,12 +337,12 @@ export function collect(r,p,coinsOnly=false){
     }else{
       // $81:B7C1 replaces the previous lost-coin animation at $0FC0.
       delete p.coinLoss
-      if(p.coinLimit===10){
+      if(p.coinBoostLimit){
+        p.coins++
         p.coinPickup=r.tick
         // A small tapering pulse, independent of mushroom and drift timers.
         p.coinPulse=12
-      }
-      p.coins=Math.min(p.coinLimit??99,p.coins+1)
+      }else p.coins=Math.min(99,p.coins+1)
     }
     if(item.box)road.setPanel?.(item.cell,false)
     else road.setCoin?.(item.cell,false)

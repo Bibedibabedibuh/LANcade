@@ -4,6 +4,7 @@ import {terrainSounds} from '../app/public/kart95/terrain-sounds.js'
 
 const documentStub={addEventListener(){},getElementById(){return this}}
 globalThis.document=documentStub
+globalThis.window={addEventListener(){}}
 globalThis.fetch=async url=>({ok:true,arrayBuffer:async()=>url})
 export function mixer(bank){
   const events=[]

@@ -1,9 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 54" fill="none">
-<g transform="translate(8 1) skewX(-10)">
-<path d="M5 18h63v4h5v25h-5v4H5v-4H0V22h5Z" fill="#11899d"/>
-<path d="M5 14h63v4h5v25h-5v4H5v-4H0V18h5Z" fill="#7efed6"/>
-<path d="M5 18h63v24H5Z" fill="#102535"/>
-<path fill="#f3ffff" d="M9 21h6v4H9zm9 0h6v4h-6zm9 0h6v4h-6zm9 0h6v4h-6zm9 0h6v4h-6zm9 0h10v4H54zM9 28h10v4H9zm13 0h6v4h-6zm9 0h6v4h-6zm9 0h6v4h-6zM9 35h8v4H9zm11 0h30v4H20z"/>
-<path fill="#79ffb9" d="M49 28h6v4h-6zm9 0h6v4h-6zm-5 7h11v4H53Z"/>
-<path d="M35 0h4v4h4v4h-4v4h-4V8h-4V4h4ZM18 3h3v3h3v3h-3v3h-3V9h-3V6h3zm34 0h3v3h3v3h-3v3h-3V9h-3V6h3Z" fill="#ffce5c"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="#00001f">
+  <path fill="#50f5c6" stroke="#00001f" stroke-width="10" stroke-linejoin="round"
+        d="M75 91C87 63 101 55 120 55C137 55 141 64 154 64H166C179 64 184 55 201 55
+           C227 55 236 77 244 117C254 168 251 201 217 201
+           C188 201 187 168 165 168H132C109 168 108 201 79 201
+           C54 201 45 185 50 157H13Q5 157 7 149L10 138Q12 130 20 130H58L66 116H33
+           Q25 116 28 108L31 99Q33 91 41 91Z"/>
+  <rect x="106" y="84" width="22" height="62" rx="3"/>
+  <rect x="86" y="104" width="62" height="22" rx="3"/>
+  <circle cx="185" cy="130" r="15"/>
+  <circle cx="214" cy="101" r="15"/>
+</svg>

@@ -72,15 +72,15 @@ h2,#menu aside p{margin:0}
 #players .line:has(.team) b{min-width:80px}
 #balance{align-self:start;font-size:14px}
 #survivalOptions .wave-count{grid-column:1/-1}
-:is(#roundOptions,#survivalOptions){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-:is(#roundOptions,#survivalOptions) label{display:grid;min-width:0;gap:4px;color:#ffda8b;font-size:14px;font-weight:700}
-:is(#roundOptions,#survivalOptions) select{width:100%;min-width:0;font:600 14px var(--lc-body);height:36px}
-:is(#roundOptions,#survivalOptions) select:disabled{opacity:1;color:#e3eaf5}
+:is(#roundOptions,#survivalOptions,#missionOptions){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+:is(#roundOptions,#survivalOptions,#missionOptions) label{display:grid;min-width:0;gap:4px;color:#ffda8b;font-size:14px;font-weight:700}
+:is(#roundOptions,#survivalOptions,#missionOptions) select{width:100%;min-width:0;font:600 14px var(--lc-body);height:36px}
+:is(#roundOptions,#survivalOptions,#missionOptions) select:disabled{opacity:1;color:#e3eaf5}
 #toggles #mouseAim{max-width:100%}
 #toggles #speedLabel{width:100%;font-size:14px;gap:8px;flex-wrap:wrap}
 #sensitivity{flex:1;min-width:60px;width:90px;accent-color:var(--lc-mint)}
 #gain{min-width:4ch;color:#ffda8b;font-variant-numeric:tabular-nums}
-@media(max-width:440px){:is(#roundOptions,#survivalOptions){grid-template-columns:1fr}}
+@media(max-width:440px){:is(#roundOptions,#survivalOptions,#missionOptions){grid-template-columns:1fr}}
 #play #hud #clock.final{border-color:#ff7f46;box-shadow:0 0 15px #e8592855}
 #pickup,#signal{position:absolute;pointer-events:none;bottom:3%;left:50%;transform:translateX(-50%);background:#121c1ded;border:1px solid #bf9053;color:#ffe1a0;font-size:clamp(11px,1vw,17px);padding:5px 12px;border-radius:8px;font-weight:700}
 #signal{top:3%;bottom:auto;color:#baffea}

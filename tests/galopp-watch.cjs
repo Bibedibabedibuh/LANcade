@@ -65,9 +65,11 @@ async function test(){
   await host.click(enter)
   await rider.click(enter)
   await h.locator('#riders li').filter({hasText:'Mika'}).waitFor()
-  await h.locator('#botLevel').selectOption('2')
   await h.locator('#addBot').click()
   await h.locator('#riders .bot').waitFor()
+  await h.locator('#riders .room-seat-toggle').click()
+  await h.locator('#riders select:not([data-style])').selectOption('2')
+  await until(()=>state.players[2].botLevel===2,'individual difficulty')
   await readyAll(host,rider)
   await h.locator('#start').click()
   await viewer.locator(enter).filter({hasText:'Zuschauen'}).click()
@@ -165,6 +167,13 @@ async function test(){
   await v.locator('#watchLeft').click()
   await check(2)
   console.log('PASS live places, direct selection, rank navigation, independent toggle and active rider')
+  await viewer.keyboard.press('t')
+  await v.locator('[data-fan=pick]:disabled').waitFor()
+  await pad(0)
+  await pad(null)
+  await h.locator('#reaction').filter({hasText:'Mika'}).waitFor()
+  await v.locator('[data-fan=auto]').click()
+  assert.equal(await v.locator('[data-fan=auto]').getAttribute('aria-pressed'),'true')
   if(process.argv.includes('--shots')){
     for(const [width,height] of [[375,720],[720,375],[1280,800]]){
       await viewer.setViewportSize({width,height})
@@ -176,6 +185,7 @@ async function test(){
   await viewer.setViewportSize({width:1280,height:800})
   await list.waitFor()
   await row(1).click()
+  assert.equal(await v.locator('[data-fan=auto]').getAttribute('aria-pressed'),'false')
   await check(1)
   await row(2).click()
   await check(2)
@@ -202,7 +212,7 @@ async function test(){
     await v.locator('#watchLeft').click()
     await check(1)
   }
-  assert.deepEqual(sent,[])
+  assert.deepEqual(sent,[{type:'react',kind:'cheer',id:state.players[1].id}])
   assert.deepEqual(errors,[])
   console.log('PASS spectator camera, rider markers, mouse, keyboard, controller, live remap, no riding commands, '+(process.argv.includes('--full')?'finish':'forfeit'))
 }

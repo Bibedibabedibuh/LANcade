@@ -23,6 +23,29 @@ sealed class UpdateWindow : Form {
 
     [STAThread]
     static int Main(string[] args) {
+#if BRIDGE
+        if (args.Length < 2 || args[0] != "--update-parent") {
+            try {
+                string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LANcade","Updates");
+                Directory.CreateDirectory(dir);
+                string helper=Path.Combine(dir,"Upgrade-"+Guid.NewGuid().ToString("N")+".exe");
+                File.Copy(Application.ExecutablePath,helper);
+                string flags=String.Join(" ",new[]{"--test","--desktop","--no-browser"}.Where(args.Contains));
+                using (var child=Process.Start(new ProcessStartInfo(helper,"--update-parent "+Process.GetCurrentProcess().Id+" "+flags) {
+                    UseShellExecute=false, RedirectStandardOutput=true
+                })) {
+                    string line;
+                    while ((line=child.StandardOutput.ReadLine())!=null) if(line=="INSTALL") return 0;
+                    child.WaitForExit();
+                    return child.ExitCode;
+                }
+            } catch (Exception) {
+                MessageBox.Show("Bitte lade das Windows-Vollpaket von GitHub herunter.","LANcade");
+                return 1;
+            }
+        }
+        args=args.Skip(1).ToArray();
+#endif
         int pid;
         if (args.Length==0 || !Int32.TryParse(args[0],out pid)) return 1;
         Application.EnableVisualStyles();
@@ -158,10 +181,14 @@ sealed class UpdateWindow : Form {
             if (IsDisposed) return;
             Version latest=release.Number();
             Version required=Updates.Minimum(directory,latest);
+#if BRIDGE
+            if (latest < installed || latest < new Version(1,30,0)) throw new InvalidDataException("Das Vollpaket ist noch nicht verfügbar.");
+#else
             if (installed>=required) {
                 Finish(diagnostic ? "CURRENT "+installed+" GITHUB "+latest : "READY",0);
                 return;
             }
+#endif
             if (diagnostic) { Finish("REQUIRED "+required,2); return; }
             if (latest<required) throw new InvalidDataException("Die benötigte Version "+required+" ist auf GitHub nicht mehr als aktuell markiert.");
             var asset=release.Package();
@@ -181,7 +208,9 @@ sealed class UpdateWindow : Form {
             Version minimum;
             try { minimum=Updates.Minimum(directory,null); }
             catch { Error("Die gespeicherte Update-Version konnte nicht gelesen werden.",false); return; }
+#if !BRIDGE
             if (!diagnostic && Updates.CanPlayOffline(installed,minimum,e)) { Finish("OFFLINE",0); return; }
+#endif
             bool denied=e is UnauthorizedAccessException && e.Message.StartsWith("GitHub");
             string reason=e is InvalidDataException || e is TimeoutException || denied ? e.Message :
                 e is HttpRequestException || e is OperationCanceledException ? "Keine Verbindung zu GitHub. Prüfe deinen Internetzugang." :

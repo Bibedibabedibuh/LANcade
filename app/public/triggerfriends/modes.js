@@ -1,6 +1,6 @@
 import {roundRules,compare} from './rules.js'
 
-export const modes=['Deathmatch','Last Tail Standing','Zombie Survival']
+export const modes=['Deathmatch','Last Tail Standing','Zombie Survival','DE · Bomb Defusal','CS · Hostage Rescue']
 export const teams=['Blau','Orange']
 export const colors=['#73d6ff','#ffab61']
 export const livesOptions=Array.from({length:10},(_,i)=>i+1)
@@ -26,11 +26,11 @@ export function survivalRules(n,{waveDuration=0,strength=0,zombieCount=0}={}){
 }
 export function modeRules(n,settings={}){
   const mode=modes[settings.mode]?settings.mode:0
-  const teamPlay=mode!==2&&settings.teams===1
-  const lives=mode===2?1:mode===1&&livesOptions.includes(settings.lives)?settings.lives:mode===1?3:0
+  const teamPlay=mode>=3||mode!==2&&settings.teams===1
+  const lives=mode>=2?1:mode===1&&livesOptions.includes(settings.lives)?settings.lives:mode===1?3:0
   const {seconds,target}=mode?{seconds:0,target:0}:roundRules(n,settings)
   const auto=teamPlay&&!settings.goal?Math.min(50,Math.round(target*Math.max(1,n/4))):target
-  return {mode,teamPlay,lives,seconds,target:auto,...(mode===2?survivalRules(n,settings):{})}
+  return {mode,teamPlay,friendlyFire:(teamPlay||mode===2)&&settings.friendlyFire===1?1:0,lives,seconds,target:auto,...(mode===2?survivalRules(n,settings):{})}
 }
 export const allied=(a,b)=>a!==b&&a.team!=null&&a.team===b.team
 

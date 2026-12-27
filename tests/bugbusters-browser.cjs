@@ -20,6 +20,14 @@ async function run(){
  browser=await chromium.launch({channel:'chrome'})
  async function player(name){
   const page=await browser.newPage({viewport:{width:1366,height:768},hasTouch:!seats})
+  if(process.env.PIXEL_FAST)await page.addInitScript(()=>{
+   window.musicChanges=[]
+   const target=AudioParam.prototype.setTargetAtTime
+   AudioParam.prototype.setTargetAtTime=function(value,time,ramp){
+    if(ramp===.012)window.musicChanges.push(value)
+    return target.call(this,value,time,ramp)
+   }
+  })
   if(process.env.PIXEL_REMATCH)await page.addInitScript(()=>{
    const active=new Set(),schedule=window.setInterval,cancel=window.clearInterval
    window.setInterval=(callback,delay,...args)=>{
@@ -48,17 +56,148 @@ async function run(){
  assert.equal((await host.locator('[data-game=bugbusters] h3').textContent()).trim(),'PIXEL PLAGUE')
  await enter(host)
  const h=frame(host)
+ const addBot=async(level,i=0)=>{
+  await h.locator('[data-bot-action=add]').click()
+  const row=h.locator('#roster .player:has(select[data-bot])').nth(i)
+  await row.locator('.room-seat-toggle').click()
+  const field=row.locator('select[data-bot]')
+  await field.selectOption(level)
+  await field.locator('option[value="'+level+'"]:checked').waitFor({state:'attached'})
+ }
  await h.locator('.room-settings-title').waitFor()
  assert.equal(await h.locator('title').textContent(),'Pixel Plague')
+ assert.equal(await h.locator('#split,#roster .assist').count(),0)
+ assert.deepEqual(await host.evaluate(()=>{
+  const keys=window.LANcadeKeys
+  return [keys.action('bugbusters','KeyC'),keys.action('bugbusters','Space'),
+   Object.hasOwn(keys.padLayout('bugbusters'),'split')]
+ }),[null,'drop',false])
+ const checkTips=async room=>{
+  const info=room.locator('#modeInfo'),hint=room.locator('#lc-hint')
+  const field=room.locator('#ghost')
+  const tip=await field.getAttribute('aria-description')
+  assert.ok(tip?.length>30)
+  await field.locator('..').hover()
+  await hint.filter({hasText:tip}).waitFor()
+  await room.locator('.room-settings-title').hover()
+  await room.locator('#shell').press('Tab')
+  await hint.filter({hasText:tip}).waitFor()
+  await info.hover()
+  await hint.waitFor()
+  const all=await hint.textContent()
+  const modes=await room.locator('#mode option').evaluateAll(options=>options.map(o=>[o.textContent,o.title]))
+  assert.equal(modes.length,9)
+  for(const [name,tip] of modes)assert.ok(tip.length>15&&all.includes(name+' – '+tip),name)
+  await room.locator('#mode').hover({force:true})
+  const selected=await room.locator('#mode option:checked').getAttribute('title')
+  await hint.filter({hasText:selected}).waitFor()
+  await room.locator('.room-settings-title').hover()
+ }
+ await checkTips(h)
+ if(process.env.PIXEL_FAST){
+  const {plan}=await import('../app/games/bugbusters/cpu.mjs')
+  const frames=[]
+  const watch=page=>page.on('websocket',socket=>{
+   if(socket.url().includes('/socket/bugbusters'))socket.on('framereceived',({payload})=>{
+    const s=JSON.parse(payload)
+    if(s.phase==='running')frames.push(s)
+   })
+  })
+  await h.locator('#bugs').selectOption('9')
+  await addBot('0')
+  await h.locator('#roster .player').nth(1).waitFor()
+  await readyAll(host)
+  await h.locator('#start').click()
+  await h.locator('#play').waitFor()
+  const spectator=await player('Test Spectator')
+  watch(spectator);await enter(spectator,true)
+  const speed=h.locator('#botSpeed'),remote=frame(spectator).locator('#botSpeed')
+  await h.locator('#field').click()
+  assert.ok(await speed.isHidden())
+  const keys={left:'a',right:'d',cw:'w',ccw:'e',drop:'Space'}
+  let pair=0
+  const deadline=Date.now()+50000
+  while(Date.now()<deadline){
+   const s=frames.at(-1),p=s?.players[0]
+   if(s?.canSpeed)break
+   if(s?.time>=0&&p.active&&p.pair!==pair){
+    pair=p.pair
+    const board={grid:new Uint8Array(Buffer.from(p.grid,'base64')),active:p.active,opt:s.options,pairs:p.next,index:0}
+    for(const action of plan(board,2,()=>0))await host.keyboard.press(keys[action])
+   }
+   await host.waitForTimeout(30)
+  }
+  await speed.waitFor()
+  assert.equal(frames.at(-1).players[0].left,0)
+  const music=()=>h.locator('#field').evaluate(()=>window.musicChanges)
+  assert.deepEqual(await music(),[1])
+  await shot('bots')
+  await host.keyboard.press('Space')
+  await remote.waitFor()
+  await speed.filter({hasText:'Zurück auf 1×'}).waitFor()
+  assert.ok(await remote.isDisabled())
+  assert.equal(frames.at(-1).rate,8)
+  await speed.click()
+  await remote.waitFor({state:'hidden'})
+  await h.locator('#botSpeed[aria-pressed=false]').waitFor()
+  assert.equal(frames.at(-1).rate,1)
+  assert.deepEqual(await music(),[1])
+  await speed.click()
+  await remote.waitFor()
+  await speed.filter({hasText:'Zurück auf 1×'}).waitFor()
+  await shot('fast')
+  await speed.waitFor({state:'hidden',timeout:4500})
+  assert.deepEqual(await music(),[1,0])
+  await h.locator('.lc-show').waitFor()
+  assert.deepEqual(errors,[])
+  return console.log('Pixel Plague music and bot speed OK')
+ }
+ if(process.env.PIXEL_FINALE){
+  const guest=await player('Test Beta')
+  await enter(guest)
+  const g=frame(guest)
+  await g.locator('#mode:disabled').waitFor()
+  const fuse=process.env.PIXEL_FINALE==='fuse'
+  await h.locator('#mode').selectOption(fuse?'sprint':'last')
+  await g.locator('#mode option[value="'+(fuse?'sprint':'last')+'"]:checked').waitFor({state:'attached'})
+  await readyAll(host,guest)
+  await h.locator('#start').click()
+  await h.locator('#play').waitFor()
+  await h.locator('#field').click()
+  await host.waitForTimeout(3150)
+  for(let n=0;n<18;n++){
+   await host.keyboard.press('Space')
+   await host.waitForTimeout(130)
+   if(/NIEDERLAGE|Sicherung/.test(await h.locator('#feedback').textContent()))break
+  }
+  if(fuse){
+   await h.locator('#feedback').filter({hasText:'Sicherung.'}).waitFor({state:'attached'})
+   await host.waitForTimeout(1150)
+   await shot('fuse')
+   await h.locator('#feedback').filter({hasText:'Sicherung zurückgesetzt'}).waitFor({state:'attached'})
+   await shot('reset')
+  }else{
+   await h.locator('#feedback').filter({hasText:'NIEDERLAGE'}).waitFor({state:'attached'})
+   await g.locator('#feedback').filter({hasText:'SIEG'}).waitFor({state:'attached'})
+   await host.waitForTimeout(1350)
+   assert(await h.locator('.lc-show').isHidden())
+   assert(await g.locator('.lc-show').isHidden())
+   await shot('defeat')
+   if(process.env.BUG_SHOTS)await guest.screenshot({path:'out/bugbusters-victory.png'})
+   await h.locator('.lc-show').waitFor()
+   await g.locator('.lc-show').waitFor()
+   assert(await h.locator('#play').isHidden())
+  }
+  assert.deepEqual(errors,[])
+  return console.log('Pixel Plague transition OK',process.env.PIXEL_FINALE)
+ }
  const mode=process.env.PIXEL_MODE
  if(mode){
   await h.locator('#mode').selectOption(mode)
   await h.locator('#start:disabled').waitFor()
   await h.locator('#bugs').selectOption('9')
-  await h.locator('#botLevel').selectOption('2')
-  await h.locator('[data-bot-action=add]').click()
-  await h.locator('#start:enabled').waitFor()
-  await h.locator('[aria-controls="room-page-1"]').click()
+  await addBot('2')
+  await h.locator('[aria-controls="room-page-0"]').click()
   await h.locator('#four').check()
   await h.locator('#seconds').selectOption('60')
   await readyAll(host)
@@ -88,11 +227,7 @@ async function run(){
  }
  if(process.env.PIXEL_REMATCH){
   await h.locator('#bugs').selectOption('9')
-  await h.locator('#botLevel').selectOption('2')
-  for(let i=1;i<=2;i++){
-   await h.locator('[data-bot-action=add]').click()
-   await h.locator('#roster .player').nth(i).waitFor()
-  }
+  for(let i=0;i<2;i++)await addBot('2',i)
   for(const start of ['#start','#again']){
    await readyAll(host)
    await h.locator(start).click()
@@ -123,7 +258,7 @@ async function run(){
   }
   if(seats===2)assert.equal(await h.locator('#bugs option:checked').innerText(),'15 viruses')
   if(seats===12){
-   await h.locator('[aria-controls="room-page-1"]').click()
+   await h.locator('[aria-controls="room-page-0"]').click()
    await h.locator('#seconds').selectOption('0')
    await h.locator('#four').check()
   }
@@ -132,7 +267,14 @@ async function run(){
   await h.locator('#play').waitFor()
   await host.waitForTimeout(3930)
   const field=h.locator('#field')
-  assert.equal(await field.getAttribute('width'),'1536')
+  assert.ok(await field.evaluate(c=>{
+   const ctx=c.getContext('2d')
+   const {width:w,height:h}=c
+   // The graphics filter must receive a complete image, including the
+   // boss halo and both outer edges on wide screens.
+   return Math.abs(w/h-innerWidth/innerHeight)<.005&&
+    [0,Math.floor(w*.12),w-1].every(x=>ctx.getImageData(x,h/2,1,1).data[3]===255)
+  }))
   await shot('view-'+seats)
   if(seats===1){
    const face=()=>field.evaluate(c=>c.getContext('2d').getImageData(80,210,346,312).data.join(''))
@@ -159,20 +301,18 @@ async function run(){
  await shot('setup')
  await h.locator('#mode').selectOption('short')
  await h.locator('#start:disabled').waitFor()
- await h.locator('#botLevel').selectOption('2')
- await h.locator('[data-bot-action=add]').click()
- await h.locator('#start:enabled').waitFor()
+ await addBot('2')
  const guest=await player('Test Beta')
  await enter(guest)
  const g=frame(guest)
  await g.locator('#mode:disabled').waitFor()
  assert.equal(await g.locator('#mode').inputValue(),'short')
+ assert.equal(await g.locator('#split,#roster .assist').count(),0)
+ await checkTips(g)
  await h.locator('#bugs').selectOption('9')
  if(process.env.PIXEL_FOCUS){
   await h.locator('#mode').selectOption('focus')
-  await h.locator('#roster .assist input').first().check()
-  await g.locator('#roster .assist input:disabled:checked').waitFor({state:'attached'})
-  await h.locator('[aria-controls="room-page-1"]').click()
+  await h.locator('[aria-controls="room-page-0"]').click()
   await h.locator('#four').check()
   await h.locator('#repeat').check()
   await h.locator('#seconds').selectOption('60')

@@ -1,4 +1,4 @@
-name: LANcade Windows
+name: LANcade Windows und Android
 
 on:
   push:
@@ -14,9 +14,10 @@ jobs:
   build:
     name: Windows-EXE bauen und testen
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
       sha256: ${{ steps.package.outputs.sha256 }}
+      full: ${{ steps.package.outputs.full }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,20 +39,68 @@ jobs:
         id: package
         run: |
           .\build\PackageRelease.ps1
+          $full = (Get-FileHash -Path 'dist/Windows-LANcade-*-Desktop.zip').Hash.ToLowerInvariant()
+          "full=$full" >> $env:GITHUB_OUTPUT
           $hash = (Get-FileHash -Path 'dist/LANcade-*-Desktop.zip' -Algorithm SHA256).Hash
           "sha256=$($hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         with:
           name: LANcade-Windows-${{ github.run_attempt }}
-          path: dist/LANcade-*-Desktop.zip
+          path: dist/*-Desktop.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  android:
+    name: Android ARM64 bauen und signieren
+    runs-on: windows-2025
+    timeout-minutes: 30
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.sign.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: Android SDK und NDK vorbereiten
+        run: |
+          "JAVA_HOME=$env:JAVA_HOME_21_X64" >> $env:GITHUB_ENV
+          & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;29.0.14206865'
+          if ($LASTEXITCODE) { throw 'SDK installation failed' }
+      - name: Updater testen und APK bauen
+        run: |
+          ./android/Test-Updates.ps1
+          ./android/Build.ps1 -Unsigned
+      - name: APK signieren und Zertifikat prüfen
+        id: sign
+        if: github.repository == 'Bibedibabedibuh/LANcade' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          LANCADE_ANDROID_KEYSTORE: ${{ secrets.LANCADE_ANDROID_KEYSTORE }}
+          LANCADE_ANDROID_PASSWORD: ${{ secrets.LANCADE_ANDROID_PASSWORD }}
+        run: |
+          $version = (Get-Content -Raw app/package.json | ConvertFrom-Json).version
+          $apk = "out/android/LANcade-$version-Android.apk"
+          ./android/Sign.ps1 -InputFile out/android/unsigned.apk -OutputFile $apk
+          $hash = (Get-FileHash $apk).Hash.ToLowerInvariant()
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
+        if: steps.sign.outcome == 'success'
+        with:
+          name: LANcade-Android-${{ github.run_attempt }}
+          path: out/android/LANcade-*-Android.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
 
   release:
     name: Neue Version veröffentlichen
-    needs: build
+    needs: [build, android]
     if: github.repository == 'Bibedibabedibuh/LANcade' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -70,11 +119,13 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.build.outputs.artifact }}
+          artifact-ids: ${{ needs.build.outputs.artifact }},${{ needs.android.outputs.artifact }}
           merge-multiple: true
           path: dist
       - name: Version vergleichen und geprüftes Paket freigeben
         env:
           GH_TOKEN: ${{ github.token }}
+          APK_SHA256: ${{ needs.android.outputs.sha256 }}
+          FULL_SHA256: ${{ needs.build.outputs.full }}
           ZIP_SHA256: ${{ needs.build.outputs.sha256 }}
         run: node build/PublishRelease.mjs

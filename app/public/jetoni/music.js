@@ -51,7 +51,7 @@
   function init(){
     bus=audio.createGain();bus.gain.value=0;
     const filter=audio.createBiquadFilter();filter.frequency.value=3700;
-    bus.connect(filter).connect(audio.destination);
+    if(globalThis.LANcadeAudio?.music!==false)bus.connect(filter).connect(audio.destination);
     echo=audio.createDelay();echo.delayTime.value=unit*3;
     const tap=audio.createGain();tap.gain.value=.18;
     echo.connect(tap).connect(bus);
@@ -111,19 +111,22 @@
     if(bus){bus.gain.cancelScheduledValues(audio.currentTime);bus.gain.setTargetAtTime(0,audio.currentTime,.009)}
   }
   function play(){
-    if(exited||!enabled||document.hidden||!audio||audio.state!=='running'||timer)return;
+    if(exited||!(window.lancadeRoomMusic??enabled)||document.hidden||!audio||audio.state!=='running'||timer)return;
     if(!bus)init();
     const now=audio.currentTime;
     bus.gain.cancelScheduledValues(now);bus.gain.setTargetAtTime(.24,now,.14);
     schedule();timer=setInterval(schedule,90)
   }
   function unlock(){
-    if(exited||document.hidden||(!enabled&&muted))return;
+    if(exited||document.hidden||(!(window.lancadeRoomMusic??enabled)&&muted))return;
     try{
       if(!audio)audio=new AudioContext();
       if(audio.state==='running')play();else audio.resume().then(play).catch(()=>{})
     }catch{}
   }
+  window.addEventListener('lancaderoommusic',({detail})=>{
+    if(detail??enabled)unlock();else pause()
+  });
   music.onclick=()=>{enabled=!enabled;localStorage.jwMusic=enabled?'1':'0';icons();if(enabled)unlock();else pause()};
   speaker.onclick=()=>{muted=!muted;localStorage.mute=+muted;icons();unlock();tone(782)};
   for(const button of [music,speaker])button.onkeydown=e=>{if(e.code==='Space')e.stopPropagation()};
@@ -158,7 +161,7 @@ function arcadeCue(kind){
     amp.gain.setValueAtTime(0,t);
     amp.gain.linearRampToValueAtTime(level,t+.004);
     amp.gain.exponentialRampToValueAtTime(.00001,t+length);
-    osc.connect(amp).connect(audio.destination);osc.start(t);osc.stop(t+length+.002)
+    if(globalThis.LANcadeAudio?.effects!==false)osc.connect(amp).connect(audio.destination);osc.start(t);osc.stop(t+length+.002)
   }
   if(kind==='miss'){
     ping('triangle',532,132,0,.19,.042);

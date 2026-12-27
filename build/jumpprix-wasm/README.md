@@ -1,4 +1,4 @@
-# Jump Prix · WebAssembly bauen
+# Jump Mania · WebAssembly bauen
 
 Die Quellen und der Werkzeugcache liegen unter `out/jumpprix`. Zum Spielen mit der gebauten EXE wird nur die geprüfte US-Cartridge auf dem Host benötigt. Für einen Neubau aus den Quellen unter Windows x64 werden folgende Verzeichnisse benötigt.
 
@@ -20,11 +20,26 @@ Der erste Aufruf erzeugt mittels Rust-Analyse, Codegenerator und titelabhängige
 
 ## Laufzeit
 
-- `players.c` liest die Grafikzeiger, setzt die Spielerpaletten und zeichnet die lokalen Figuren. Der Build erzeugt die geänderte Kopie von `ppu.c` unter `out/`. Die Engine-Quellen bleiben unverändert.
-- `browser.c` registriert den Frame-Treiber mit dem PPU-Renderer und der Stereoausgabe. Der native Codepfad und die Interpreterbrücke werden zusammen gelinkt.
+- `players.c` bereitet Posen, Paletten und Ersatzgrafiken für die Figuren vor. Die in `appearance.h` beschriebenen Daten liefern auch die HUD-Kacheln und die Cape-Position direkt an den Szenenadapter. Nur der Vergleichsbau bindet `reference.c` ein, um die Änderungen am ursprünglichen Grafikspeicher nachzustellen.
+- `browser.c` übergibt die Spielzustände während des ursprünglichen DMA- und IRQ-Ablaufs an `scene.c`. Dieser Adapter wandelt den Grafikzustand in Kachelstreifen, Sprite-Zeilen, Farbtabellen und sichtbare Bereiche um. Er übernimmt die originalen Sprite-Limits, die Fenster und die Mode-7-Transformation.
+- `renderer.c` verwendet ausschließlich die Datenstrukturen aus `renderer.h` und die C-Standardbibliothek. Er berechnet die Sichtbarkeit, Mosaike, Farben und das Ausgabebild. Das Spiel benötigt weiterhin die Speicher- und Registerschnittstellen der PPU. Der bisherige Aufruf von `ppu_runLine` zum Zeichnen entfällt.
+- `jp_compose` mischt im Browser die LANcade-Ebene mit dem Spielbild. Die Maske enthält die sichtbare Ebene, den Fensterzustand und die Helligkeit jedes Pixels. Das Referenzbild der Prüfinstanz bleibt unverändert.
 - `disabled.c` ersetzt genau die deaktivierten Desktop-, Diagnose-, Erweiterungschip- und Mod-Schnittstellen des festgelegten Builds. Beim Wechsel der Engine die Signaturen prüfen. Der Linker bricht bei unaufgelösten Funktionen oder Signaturabweichungen ab. Nur die SHA-256-Funktion zur Erkennung des Spielabbilds wird vom Host importiert. Die übrigen Imports sind WASI-Funktionen. Der Browser erhält eine bereits initialisierte Instanz als Speicherabzug.
 - `app/public/jumpprix/machine.js` bindet das Modul ohne Dateizugriff ein. `app/public/jumpprix/local.js` verarbeitet lokale Eingaben, Bild und Audio. `app/games/jumpprix/recomp.mjs` erstellt die privaten Prüfinstanzen und Startzustände. Die Übernahme eines Speicherabzugs ist nur innerhalb desselben Modulbuilds vorgesehen.
 - Der direkte Modus von Phase 1 bleibt Referenz. Die Datei `docs/Jump-Prix.md` erläutert die gemessenen Unterschiede und die Wertungsregeln.
+
+## Bildvergleich
+
+Für einen direkten Vergleich mit der bisherigen WebAssembly-Ausgabe nach dem normalen Build diese Befehle im Projektstamm ausführen.
+
+```powershell
+python -B build/jumpprix-wasm/build.py --reference
+node tests/jumpprix-renderer.mjs
+node tests/jumpprix-renderer.mjs --zones
+node tests/jumpprix-renderer.mjs --ending
+```
+
+Das gesonderte Modul `world-reference.wasm` wird nur für die Tests verwendet. Der Paketbau übernimmt nur `world.wasm`. Der Vergleich prüft alle RGB-Werte vor den lokalen Einblendungen sowie WRAM und PCM pro Bild. Die Zonenprüfung umfasst 14 Leveleinstiege, alle 19 Kostüme und eine zusätzliche Prüfung der Sprite-Maske. Mit `--zones --all` prüft der Test die Einstiege aller 70 Gebiete. Die Schlusssequenzen starten aus gezielt gesetzten Spielzuständen. Die Läufe decken Stichproben ab und ersetzen keinen vollständigen Durchlauf auf Originalhardware.
 
 ## Prüfen
 

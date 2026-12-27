@@ -198,6 +198,7 @@ function runner(c,p,t,x,y,size,own,fx,crowd,labels=true,classic=false,labelOffse
   c.translate(x,y)
   c.scale(size/32,size/32)
   if(crowd&&!own)c.globalAlpha=.42
+  if(!own)c.globalAlpha*=(globalThis.lcPersonal?.opacity??100)/100
   if(p.guard>t&&fx&&t%8<3)c.globalAlpha*=.62
   if(p.reset>t)c.globalAlpha*=.38
   if(!jump)box(c,-7,0,14,1,'#19113077')
@@ -267,7 +268,7 @@ function runner(c,p,t,x,y,size,own,fx,crowd,labels=true,classic=false,labelOffse
     }
   }
   if(p.carry)shell(c,p.carry,0,dir*14,big?-3:0,dir<0,classic)
-  if(labels&&own){
+  if(labels&&own&&globalThis.lcPersonal?.mark!==false){
     c.translate(labelOffset,(big?-2:10)-(p.riding?12:0))
     if(p.online===false)badge(c,'…',0,-43)
     else{
@@ -281,7 +282,7 @@ function runner(c,p,t,x,y,size,own,fx,crowd,labels=true,classic=false,labelOffse
     }
     c.translate(-labelOffset,(big?2:-10)+(p.riding?12:0))
     if(p.air)for(let i=-4;i<=4;i++)box(c,i,3+Math.abs(i),1,3,gold)
-  }else if(labels&&!crowd)badge(c,p.rank+'. '+p.name.slice(0,9),0,-41,ink,white)
+  }else if(labels&&!own&&!crowd&&globalThis.lcPersonal?.names!==false)badge(c,p.rank+'. '+p.name.slice(0,9),0,-41,ink,white)
   c.restore()
 }
 const world=new Image()
@@ -503,7 +504,7 @@ function platform(c,s,a,x,z,y,H,row,me,fx){
     sprite(c,(lit?40:48)+(fx?Math.floor(Math.max(0,s.t)/4)%8:0),mid-8,at(mid)-3)
     if(!active(s,b))badge(c,'↓',x+36,top-10)
   }
-
+  
   if(type==='fan'&&fanOn(s.t)){
     for(let j=0;j<6;j++)box(c,mid-15+j*6,top-6-((fx?s.t:0)+j*13)%28,2,5,white)
   }

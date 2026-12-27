@@ -21,15 +21,22 @@ function example(){
  b.active.i=11*W+3;b.inbox=[{x:0,c:1,at:1}]
  return b
 }
-test('reference move: bridge vs two waves, three bugs and a counter',()=>{
- for(const cut of [false,true]){
-  const b=example()
-  assert.deepEqual(land(b.grid,b.active,cut),[75,cut?58:76])
-  b.act(cut?'split':'drop',3000);resolve(b)
-  assert.equal(b.left,cut?5:8);assert.equal(b.charge,cut?3:4)
-  assert.equal(b.wave,cut?2:0);assert.equal(b.counter(),cut?1:0)
-  assert.equal(b.inbox.length,cut?0:1)
- }
+test('one end supports the whole pair over a ledge, including on hard drop',()=>{
+ const b=example()
+ assert.deepEqual(land(b.grid,b.active),[75,76])
+ assert.ok(b.act('drop',3000));resolve(b)
+ assert.equal(b.left,8);assert.equal(b.wave,0)
+ assert.equal(partner(b.grid[75]),1);assert.equal(partner(b.grid[76]),-1)
+ assert.equal(b.grid[58],0)
+ assert.equal(b.counter(),0);assert.equal(b.inbox.length,1)
+})
+test('a half released by a match still drops and chains into a counter',()=>{
+ const b=example()
+ b.active=null
+ b.grid[75]=1;b.grid[58]=2
+ b.resolve(true);resolve(b)
+ assert.equal(b.left,5);assert.equal(b.wave,2)
+ assert.equal(b.counter(),1);assert.equal(b.inbox.length,0)
 })
 test('turns keep a fixed footprint, reversing colours after two turns',()=>{
  for(const a of ['cw','ccw']){
@@ -52,12 +59,11 @@ test('airborne pairs never hard drop after sliding off a ledge',()=>{
  assert.equal(b.active.i,3*W+3);assert.equal(b.used,0)
  assert.equal(b.lock,0)
 })
-test('wall kicks, invalid splits and bounded contact deadline',()=>{
+test('wall kicks and bounded contact deadline',()=>{
  const b=board(),p={i:9,d:1,a:2,b:3}
  assert.deepEqual(move(b.grid,p,'cw'),{...p,i:1,d:2})
  assert.deepEqual(move(b.grid,{...p,i:17},'cw'),{...p,i:8,d:2})
  assert.equal(move(b.grid,p,'left'),p)
- assert.equal(b.act('split',0),false);assert.equal(b.charge,4)
  b.active.i=4
  for(let i=0;i<165;i++){
   if(i%15===0)b.act(i%2?'right':'left',i*10)
@@ -144,7 +150,7 @@ test('shared sequences, legal openings, full deterministic solutions for both or
 test('fuse preserves targets, clears top four rows and uses no extra pair',()=>{
  const b=board()
  b.grid[121]=1;b.grid[0]=6;b.spawn()
- assert.equal(b.phase,'fuse');assert.equal(b.charge,0)
+ assert.equal(b.phase,'fuse')
  resolve(b);b.spawn();assert.equal(b.index,2);assert.equal(b.grid[0],6)
 })
 test('chains send two, four or six chips after defence, even on a chip-only chain',()=>{
@@ -211,7 +217,7 @@ test('all modes settle with 12 seats and compatible party result groups',()=>{
 test('green survives rotation, separation, falling and clearing in all four orientations',()=>{
  for(let d=0;d<4;d++){
   const g=grid(),p={i:100,a:GREEN,b:GREEN,d}
-  assert.ok(place(g,p,false))
+  assert.ok(place(g,p))
   const [a,b]=land(grid(),p)
   assert.equal(partner(g[a]),b-a)
   assert.equal(partner(g[b]),a-b)
@@ -258,12 +264,14 @@ test('a warning received during a cascade waits for control to return',()=>{
  b.spawn(18000);b.lastLock=19000
  assert.equal(b.receive(20490),false);assert.equal(b.receive(20500),true)
 })
-test('one additional splitter charge is usable once, never with the splitter off',()=>{
- const g=grid();g[4]=5
- for(const split of [false,true]){
-  const b=new Board({grid:g,pairs:[[2,1]]},{...defaults,split},true)
-  assert.equal(b.act('split',0),split)
-  assert.equal(b.charge,split?4:0);assert.equal(b.reserve,false)
-  if(split){b.spawn();assert.ok(b.act('split',1));assert.equal(b.charge,0)}
- }
+test('retired commands cannot move a pair or restore player bonuses',()=>{
+ const m=match(),p=m.players[0],b=p.board
+ const before={...b.active}
+ m.time=10
+ m.input(p,{pair:b.index,round:m.round,seq:1,action:'split'})
+ assert.equal(p.queue.length,0)
+ assert.equal(b.act('split',0),false)
+ assert.deepEqual(b.active,before)
+ assert.ok(!('split' in defaults))
+ for(const q of m.view().players)for(const key of ['charge','reserve','bonus'])assert.ok(!(key in q))
 })

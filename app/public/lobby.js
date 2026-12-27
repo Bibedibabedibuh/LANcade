@@ -20,8 +20,8 @@ titles.jetpackjumble='Jetpack Jumble'
 genres.jetpackjumble='Jetpack-Rennen'
 titles.hoehenrausch='POGO RUSH'
 genres.hoehenrausch='Sprungrennen'
-titles.triggerfriends='Trigger Tails'
-genres.triggerfriends='Arena & Koop · Cartoon-Gewalt'
+titles.triggerfriends='Trigger Squad'
+genres.triggerfriends='Taktik · Arena · Koop'
 titles.toyboxtnt='Toybox TNT'
 genres.toyboxtnt='Bomben & Cartoon-Blut'
 titles.thronewars='Castle Wars'
@@ -152,6 +152,7 @@ const party=window.PARTY={
     party.keys.open(game||'lobby',command)
   },
   get id(){return me?.id},
+  isLocalPlayer(id){return !!id&&(me?.id===id||me?.portraitKey===id)},
   get linked(){return !!me?.linked},
   get preferenceProfile(){
     return me?.keyProfile?'dashboard.'+me.keyProfile:me?.name&&'local.'+me.name.toLowerCase()

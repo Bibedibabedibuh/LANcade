@@ -3,7 +3,7 @@ import {openingGrid,gridLoad,gridBudget} from './grid-budget.mjs'
 import {beachOverrun} from './display-load.mjs'
 import {planRecovery,moveRecovery} from '../../public/kart95/rescue.js'
 import {unit,rivalRamp,scale,turnUnit,integrate,vector,recoilSpeed,reflectWall,rebound,recover,collide,flatten,pipeContact,moleContact,plantContact,kartOverlap} from '../../public/kart95/physics.js'
-import {course,angle,raceTime,clockLimit,pickups,advanceDriver,beginCoinStep,resetKart,cancelDrift,LEFT,RIGHT,GAS,BRAKE,FIRE,classicItems} from '../../public/kart95/track-core.js'
+import {course,angle,raceTime,clockLimit,pickups,advanceDriver,starIce,beginCoinStep,resetKart,cancelDrift,LEFT,RIGHT,GAS,BRAKE,FIRE,classicItems} from '../../public/kart95/track-core.js'
 import {opponents,avoidance,gapLimits,rivals} from '../../public/kart95/rules.js'
 import {draw} from './random.mjs'
 import {circuitContact} from './circuit-actors.mjs'
@@ -202,9 +202,14 @@ function recordStomps(r,objects){
     for(const o of objects){
       const dx=o.x-p.x,dy=(o.y-p.y)*flip
       // Repeated animation slots can also land across the course.
-      if(dx*dx+dy*dy>90*90)continue
+      const d2=dx*dx+dy*dy
+      if(d2>90*90)continue
       const s=project(axes,Math.round(dx*10),Math.round(dy*10))[0]
+      // The projection alone rejects close impacts just behind the kart.
+      // Keep those audible and use the distant sample at the edge of earshot.
       if(s>=64&&s<320)size=Math.max(size,s)
+      else if(d2<=16*16)size=Math.max(size,160)
+      else if(s<64)size=Math.max(size,64)
     }
     if(!size)continue
     p.stompTick=r.tick
@@ -1075,13 +1080,14 @@ function steerOpponent(p,r){
   // A wall first reflects the incoming vector, then applies the same
   // restitution as a human kart. The CPU retains its engine and steering
   // angle for eight further ticks and continues sampling the route.
-  const tile=road.surface(p.x,p.y-probe)
+  let tile=road.surface(p.x,p.y-probe)
   const legacy=r.settings.cc>2||!road.art.navigation.pace
   // A low jumper first tests the wall at its incoming height.
   // A rival high enough to clear the wall keeps its airborne vector.
   // BGcheck skips both the wall test and the saved map address above
   // height 3. After a jump the last tested cell may be many tiles away.
   const above=p.cpuRamp!=null&&p.rampZ>=1024
+  if(!above)tile=starIce(p,road,tile,p.y-probe)
   const wall=tile>=128&&!legacy&&!above
   const cell=road.tileIndex(p.x,p.y-probe)
   const jumpDelta=cell-(p.cpuGroundCell??road.tileIndex(x,y-probe))
@@ -1097,6 +1103,7 @@ function steerOpponent(p,r){
   }
   p.cpuWallTicks=wall?(p.cpuWallTicks||0)+1:0
   if(wall){
+    if(p.cpuWallTicks===1){p.wallHit=(p.wallHit||0)+1;p.wallMaterial=tile}
     // On the impact tick $5A preempts the decrement of $5E.
     if(priorLock>1)p.contactLock=priorLock
     const vertical=road.surface(p.x,y-probe)>=128
@@ -1304,7 +1311,6 @@ function mapLeft(p,r){
 function contacts(r,schoolPanels){
   function feedback(a,b){
     r.policy?.items?.passCloud(r,a,b)
-    if(!r.settings.preset)return
     for(const [p,q] of [[a,b],[b,a]]){
       p.kartHit=r.tick
       p.kartSound=q.bot==null?'kartvs':'kartcpu'
@@ -1319,6 +1325,7 @@ function contacts(r,schoolPanels){
   const order=r.matchOrder
   if(order!=null&&(!r.road.arena||!order||(r.tick&1)))r.matchOrder=contactOrder(r)
   weapons(r)
+  if(r.looseItems?.length)r.policy.updateDrops(r)
   if(r.fish)updateSchools(r)
   if(schoolPanels)for(const p of schoolPanels)collect(r,p)
   if(r.moles&&!r.moles.shared&&r.tick>0)advanceMoles(r.moles)
@@ -1328,7 +1335,7 @@ function contacts(r,schoolPanels){
   if(blocks?.some(b=>b.phase===3&&b.timer===14))
     recordStomps(r,r.road.obstacles.filter((_,slot)=>{
       const b=blocks[slot&3]
-      return b.phase===3&&b.timer===14&&!r.road.actorEvents?.[slot]
+      return b.phase===3&&b.timer===14&&!r.road.obstacles[slot].hidden&&!r.road.actorEvents?.[slot]
     }))
   else if(gba?.some(o=>o.landed))recordStomps(r,gba.filter(o=>o.landed))
   if(r.road.obstacles)for(const p of r.players){
@@ -1380,7 +1387,11 @@ function contacts(r,schoolPanels){
           }else pipeContact(p,[obj],true)
         }
         else if(r.moles)moleContact(p,r.moles.shared)
-        else if((r.road.groupAt||r.road.dx)&&r.road.art.objectType===4)plantContact(p)
+        else if((r.road.groupAt||r.road.dx)&&r.road.art.objectType===4){
+          const bump=p.bump
+          plantContact(p)
+          if(!bump&&p.bump)p.propHit=r.tick
+        }
         else if(obj.dxRow===11){
           if(p.air||p.rampZ||p.water||p.spin||p.rocket||p.crush)continue
           cancelDrift(p)
@@ -2104,7 +2115,7 @@ export function step(r,inputs){
       else collect(r,p)
     }
     if(p.breakIndex!=null){
-      r.road.hitBlock(p.breakIndex)
+      r.road.hitBlock(p.breakIndex,p.star,r.tick)
       p.breakIndex=null
     }
     // The stripe test still runs on water and while Lakitu carries a kart.

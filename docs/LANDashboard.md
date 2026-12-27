@@ -58,6 +58,7 @@ Galaxy Brawl nutzt den Originalton für Jäger, Markierungen und Rangverlauf. De
 
 LANdash prüft den vollständigen Spielplan schon beim ersten Import. Alle 22 Kennungen sind im Einzelspiel zulässig. Castle Carnage (`castle`) und Castle Wars (`thronewars`) sind die beiden Ausnahmen für Party-Sessions. Die Kennung bleibt bei einer Änderung des Anzeigenamens erhalten.
 
+
 Minigolf Mayhem meldet den gewählten Kurs mit einer, drei oder neun Bahnen als eine Ergebnisrunde. Die Aufgabe einer einzelnen Bahn bleibt eine reguläre Wertung. Nur der Ausstieg aus der ganzen Partie zählt als DNF. Bots belegen Plätze, erscheinen aber nicht als Teilnehmer. Einzeltraining mit nur einem Menschen bleibt lokal.
 
 Pixel Plague (unveränderte Kennung `bugbusters`) meldet pro Partie eine Ergebnisrunde. Sprint, Kurzschluss und Infektionsherde berücksichtigen Zielzeit, verbleibende Ziele und Überläufe. Virus Rush zählt beseitigte Viren und danach weniger Überläufe. Last System Standing und Infection Royale werten Überlebenszeit vor beseitigten Viren. Ausscheiden im Spiel ist kein DNF. Bei Shared Memory, Hot Swap und Boss Infection teilen sich die aktiven Spieler bei Erfolg Platz eins. Bei einer Niederlage bleiben die Platzgruppen leer. Ehrenpreise geben keine Punkte. Vor Auslieferung muss LANdash die Kennung in beiden Spielplänen akzeptieren und den Anzeigenamen Pixel Plague verwenden.

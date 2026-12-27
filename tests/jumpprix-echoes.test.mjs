@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {motion,groups,footY} from '../app/public/jumpprix/echoes.js'
+import {stamp,spriteLayer} from '../app/public/jumpprix/sprites.js'
+import {motion,groups,footY,drawPins} from '../app/public/jumpprix/echoes.js'
 import {fps} from '../app/public/jumpprix/machine.js'
 import {place} from '../app/public/jumpprix/goals.js'
 import {zones} from '../app/public/jumpprix/zones.js'
@@ -77,4 +78,80 @@ test('Group nearby bots and mark shared entrances, preferring a human in the sam
   assert.equal(map.pins.get(42).count,12)
   assert.equal(map.pins.get(42).p,guest)
   assert.equal(map.runners.length,0)
+})
+
+test('Composed poses retain their alpha, blend with rings and stop at the map and HUD edges',()=>{
+  const pose=new Uint32Array(64*80).fill(0xff0000ff)
+  const frame=new Uint32Array(256*224)
+  const at=(x,y)=>frame[y*256+x]
+  stamp(frame,pose,-15,3,.5,true)
+  assert.equal(at(16,40),0)
+  assert.equal(at(17,39),0)
+  assert.equal(at(17,40),0x800000ff)
+  frame[40*256+17]=0xffff0000
+  stamp(frame,pose,17,40,.5,true)
+  assert.equal(at(17,40),0xff7f0080)
+  stamp(frame,pose,235,203,1,true)
+  assert.equal(at(238,205),0xff0000ff)
+  assert.equal(at(239,205),0)
+  assert.equal(at(238,206),0)
+  stamp(frame,pose,250,10,1,false)
+  assert.equal(at(255,39),0)
+  assert.equal(at(255,40),0xff0000ff)
+  assert.equal(at(0,41),0)
+})
+
+test('Map labels stay inside the frame even at the edges',()=>{
+  const ctx={save(){},restore(){},fillRect(){}}
+  for(const x of [17,238])for(const y of [40,205]){
+    const placed=[]
+    drawPins(ctx,new Map([[42,{p:{...guest,name:'Jo',mapX:x,mapY:y},count:1}]]),{cx:0,cy:0},placed)
+    assert.equal(placed.length,1)
+    const box=placed[0]
+    assert.ok(box.left-box.width/2>=51 && box.left+box.width/2<=717)
+    assert.ok(box.top>=120 && box.top+box.height<=618)
+  }
+})
+
+test('Local plane reuses poses and invalidates rings on capture, travel and transfer',()=>{
+  let reads=0
+  const pixels=new Uint8ClampedArray(64*80*4)
+  pixels.fill(255,4*(63*64+32),4*(63*64+33))
+  const cell={save(){},restore(){},translate(){},clearRect(){},drawImage(){},getImageData(){
+    reads++;return {data:pixels}
+  }}
+  globalThis.document={createElement:()=>({getContext:()=>cell})}
+  globalThis.Image=class {naturalWidth=32;addEventListener(){}}
+  try{
+    const layer=spriteLayer(),out=new Uint8ClampedArray(256*224*4)
+    const at=(x,y)=>[...out.slice(4*(y*256+x),4*(y*256+x+1))]
+    const users=[{id:'one',profileColor:'#2468ac'},{id:'two',profileColor:'#abcdef'}]
+    const state=owner=>({round:1,players:users,match:{ids:[42],sites:{42:{owner}}}})
+    const map=(s,cx=0)=>{
+      layer.begin(out)
+      layer.territories(null,s,{map:1,cx,cy:0},[])
+    }
+    const s=state('one')
+    map(s)
+    assert.deepEqual(at(146,136),[36,104,172,255])
+    for(let i=0;i<20;i++){
+      map(s)
+      layer.actor(null,{skin:0,action:1},true,i,90+i,80,.5)
+      assert.deepEqual(at(90+i,79),[255,255,255,128])
+      assert.equal(at(89+i,79)[3],0)
+    }
+    assert.equal(reads,1)
+    layer.actor(null,{skin:0,action:2},true,22,80,80,.5)
+    assert.equal(reads,2)
+    map(s,32)
+    assert.equal(at(146,136)[3],0)
+    assert.deepEqual(at(114,136),[36,104,172,255])
+    map(state('two'))
+    assert.deepEqual(at(146,136),[171,205,239,255])
+    map(state(null))
+    assert.equal(at(146,136)[3],0)
+  }finally{
+    delete globalThis.document
+    delete globalThis.Image
+  }
 })

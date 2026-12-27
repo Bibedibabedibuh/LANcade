@@ -160,7 +160,9 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     }else if(!owner)return
     else if(m.type==='bot'&&roster().length<12){
       do {
-        bots.push({id:'bot'+(++serial),name:'Bot '+serial,ship:serial%3,bot:1,team:roster().length%2})
+        const previous=bots.at(-1)
+        const team=previous&&settings.mode==='team'?previous.team:roster().length%2
+        bots.push({id:'bot'+(++serial),name:'Bot '+serial,ship:previous?.ship??serial%3,bot:previous?.bot??1,team})
       } while(m.fill===true&&roster().length<12)
     }else if(m.type==='remove'&&b)bots.splice(bots.indexOf(b),1)
     else if(m.type==='ai'&&b&&safeInt(m.value,2))b.bot=m.value

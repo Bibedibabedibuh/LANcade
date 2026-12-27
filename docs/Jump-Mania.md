@@ -4,13 +4,14 @@ Wer bei Ablauf der Uhr nach den Auszeichnungen die meisten Punkte hat, gewinnt. 
 
 ## Eine Runde einrichten
 
-Der Host stellt 3 bis 90 Minuten ein. Für einen ersten Versuch eignen sich 15 Minuten, zwei Zonen und vier Spieler. Für ein größeres Feld bietet sich die ganze Welt mit 74 Eingängen an. Bei einer Teilwelt wählt der Host die erste Zone und die Anzahl. Es folgen die Zonen in der Reihenfolge des Auswahlmenüs. Nach der Special Zone beginnt die Liste wieder mit Yoshi’s Island.
+Der Host stellt 3 bis 90 Minuten ein. Für einen ersten Versuch eignen sich 15 Minuten, zwei Zonen und vier Spieler. Für ein größeres Feld bietet sich die ganze Welt mit 70 Eingängen an. Bei einer Teilwelt wählt der Host die erste Zone und die Anzahl. Es folgen die Zonen in der Reihenfolge des Auswahlmenüs. Nach der Special Zone beginnt die Liste wieder mit Yoshi’s Island.
 
 **World Domination** verteilt verschiedene Disziplinen auf geeignete Level. **Nur Bestzeiten** wertet überall die Laufzeit. Die **Missionsrunde** bleibt als separates Spiel mit der bisherigen Aufgabenfolge verfügbar.
 
 ## Unterwegs
 
-- Die Karte startet mit allen spielbaren Wegen. Die Top Secret Area bleibt gesperrt. Der Geheimausgang im Donut Ghost House zählt für die Wertung, öffnet aber keinen Weg dorthin. Das Steuerkreuz folgt den Originalwegen. Benutze B für Röhren, Sterne und Leveleingänge. Auch zerstörte Schlösser, Festungen und Schalterpaläste sind wieder spielbar. Im Palast lässt sich der jeweilige Schalter bei jedem Versuch erneut drücken.
+- Die Karte startet mit allen spielbaren Wegen. Die Top Secret Area bleibt gesperrt. Der Geheimausgang im Donut Ghost House zählt für die Wertung, öffnet aber keinen Weg dorthin. Das Steuerkreuz folgt den Originalwegen. Benutze B für Röhren, Sterne und Leveleingänge. Schlösser und Festungen kannst du erneut betreten. Nach einem Abschluss geht es ohne Speicherdialog weiter.
+- Die vier Schalterpaläste und die Wege dorthin entfallen. Die farbigen Schalterblöcke sind von Anfang an aktiv. Ausgänge, die zuvor zu einem Palast führten, zählen weiterhin für die Wertung.
 - Auf der Karte laufen die kleinen Spielfiguren 50 % schneller als im Original. Die normalen Farben und Gegner bleiben auch nach Abschluss der Special Zone erhalten.
 - Links findest du die Schnellreise, rechts die Rangliste unter den Levelinfos. Auf schmalen Bildschirmen öffnest du beides über den Stern oder Tab. Wähle einen Eintrag und drücke am Eingang B. Mit Q und R oder L und R am Controller wechselst du zwischen Eingängen.
 - Freie Gebiete zeigen den ursprünglichen Kartenpunkt. Nach einer Eroberung erhält der Punkt einen Ring in der Profilfarbe des Besitzers. Ohne Profilfarbe vergibt das Spiel eine Ersatzfarbe. Schlösser tragen eine goldene Krone. Gekreuzte Schwerter zeigen laufende Angriffe, Sterne zeigen Bonusgebiete. Klicke auf der Weltkarte rechts auf ein Bonusgebiet, um es direkt zu starten.

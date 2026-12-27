@@ -45,9 +45,10 @@ const mapButtons=Object.entries(mapChoices).map(([key,title])=>{
   $('mapChoices').append(button)
   return button
 })
-const key=name=>'lancade.aimgott.'+name+'.'+(party?.name||'').toLowerCase()
-function save(name,value){try{localStorage.setItem(key(name),value)}catch{}}
-function read(name){try{return localStorage.getItem(key(name))}catch{return null}}
+const localName=(party?.name||'').toLowerCase()
+const key=(name,profile=localName)=>'lancade.aimgott.'+name+'.'+profile
+function save(name,value,profile){try{localStorage.setItem(key(name,profile),value)}catch{}}
+function read(name,profile){try{return localStorage.getItem(key(name,profile))}catch{return null}}
 function notice(value,delay){
   clearTimeout(noticeTimer)
   setText($('notice'),value)
@@ -70,10 +71,11 @@ $('audio').onclick=()=>{
 window.addEventListener('pointerdown',unlock,{capture:true})
 window.addEventListener('keydown',unlock,{capture:true})
 function syncMusic(){
-  const play=connected&&!document.hidden&&(state?.phase==='lobby'||active(state))
+  const play=connected&&!document.hidden&&(state?.phase==='lobby'?window.lancadeRoomMusic!==false:active(state))
   if(play&&!muted&&!music.ctx)unlock()
   music.play(play)
 }
+window.addEventListener('lancaderoommusic',syncMusic)
 document.addEventListener('visibilitychange',syncMusic)
 function updatePadKeys(){
   const keys=party?.keys
@@ -159,22 +161,24 @@ for(const button of sides)button.onclick=()=>{
 }
 function mapHint(){
   const hint=$('mapHint')
-  hint.textContent=id!==state.hostId?'Der Host wählt':$('padSetup').hidden?'':hint.dataset.button+' · Karte wechseln'
-  $('modeHint').textContent=id!==state.hostId?'Der Host wählt':$('padSetup').hidden?'':$('modeHint').dataset.button+' · Modus wechseln'
+  hint.textContent=id!==state.hostId||$('padSetup').hidden?'':hint.dataset.button+' · Karte wechseln'
+  $('modeHint').textContent=id!==state.hostId||$('padSetup').hidden?'':$('modeHint').dataset.button+' · Modus wechseln'
 }
 $('addBot').onclick=()=>send({type:'bot',level:Number($('botLevel').value)})
 function bindSpeed(key,slider,number,initial){
   const pad=key==='padSensitivity'
+  const profile=party?.preferenceProfile??localName
   function set(value,editing=false){
     if(!Number.isFinite(value))value=range[key]??initial
     range[key]=Math.round(10*Math.max(.1,Math.min(10,value)))/10
     slider.value=range[key]
     if(!editing)number.value=range[key].toFixed(1)
     if(pad)setText($('padLive'),range[key].toFixed(1).replace('.',','))
-    save(key,range[key])
+    save(key,range[key],profile)
     practice.reset(pad)
   }
-  set(Number(read(key))||initial)
+  // Import the old display-name setting once, then follow the LANcade profile.
+  set(Number(read(key,profile)??read(key))||initial)
   slider.oninput=()=>set(slider.valueAsNumber)
   number.oninput=()=>{if(number.validity.valid)set(number.valueAsNumber,true)}
   number.onchange=number.onblur=()=>set(number.valueAsNumber)
@@ -259,7 +263,6 @@ $('start').onclick=e=>{
   send({type:'start'})
   $('start').blur()
 }
-$('back').onclick=()=>party.back()
 $('resume').onclick=capture
 function zoom(){
   if(!active(state)||!self()||state.stage!==3||state.nextStageAt)return
@@ -365,13 +368,11 @@ function results(){
 }
 function panel(){
   const players=state.players, viewer=!self(), host=id===state.hostId
-  modes.show(state.mode,host,state.custom,state.savedRules)
+  modes.show(state.mode,host,state.custom)
   $('teams').checked=state.teams
   $('teams').disabled=!host
   const missingSide=state.teams&&new Set(players.filter(p=>p.online).map(p=>p.side)).size<2
-  $('teamInfo').hidden=!state.teams
-  $('teamInfo').textContent=missingSide?'Beide Teams brauchen mindestens einen Spieler oder Bot.':
-    'CT gegen T · Punkte zählen gemeinsam. Sabotage trifft nur das andere Team.'
+  $('teamWarning').hidden=!missingSide
   for(const button of mapButtons){
     button.disabled=!host
     button.setAttribute('aria-pressed',String(button.dataset.map===state.map))
@@ -423,7 +424,6 @@ function panel(){
   $('start').disabled=!connected||missingSide
   $('wait').hidden=!$('start').hidden
   $('wait').textContent=viewer?'Du schaust zu.':'Warte auf den Host'
-  $('back').hidden=state.session
 }
 
 function standings(valid){
@@ -554,7 +554,7 @@ function controller(t){
     $('padSetup').hidden=!pad
     if(state?.phase==='lobby'){
       mapHint()
-      modes.rules.show(state.custom,id===state.hostId,state.savedRules)
+      modes.show(state.mode,connected&&id===state.hostId,state.custom)
     }
     $('padSettings').hidden=!pad
     $('inputHelp').hidden=!!pad
@@ -663,6 +663,7 @@ function connect(){
     clearTimeout(timer)
     if(ws!==socket||stopping)return
     connected=false;release()
+    if(state?.phase==='lobby')modes.show(state.mode,false,state.custom)
     $('start').disabled=true
     music.play(false)
     if(code>=4001&&code<=4004){

@@ -7,37 +7,46 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="extras.css">
 <link rel="stylesheet" href="finale.css">
+<script src="/ui.js" defer></script>
 <script type="module" src="game.js"></script>
 <link rel="stylesheet" href="/ui.css">
-<script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="brickstorm">
 <canvas id="sky" width="480" height="270"></canvas>
 <main class="lc-setup" id="menu" hidden>
 <header><canvas class="logo" width="384" height="75" aria-label="BRICKSTORM"></canvas>
-<div><button id="chooseArena" title="Arena auswählen"><span>Arena · </span><b id="arenaName"></b></button><button class="help">? Regeln</button><button class="sound">♫ Audio</button></div></header>
+<div><button class="help">? Regeln</button><button class="sound">♫ Audio</button></div></header>
 <div id="setup">
 <section>
 <button id="settingTips" aria-haspopup="dialog" aria-controls="settingGuide">ⓘ Tipps</button>
-<h2 class="lc-heading">Spielregeln</h2>
-<div class="choices" id="rules">
+<div id="arenaSettings">
+<h3 id="arenaTitle">Arenen</h3>
+<div id="scenes" role="group" aria-labelledby="arenaTitle"></div>
+</div>
+<div id="modeSettings">
+<h3 id="modeTitle">Spielmodus</h3>
+<div class="choices" id="rules" role="group" aria-labelledby="modeTitle">
 <button value="classic" data-tip="Jeder baut auf dem eigenen Feld. Es gibt keine Angriffe, Störreihen oder Extras.">Klassisch</button>
 <button value="battle" data-tip="Räumst du 2, 3 oder 4 Reihen auf einmal ab, schickst du deinem Ziel bei einfacher Stärke 1, 2 oder 4 Störreihen.">Battle</button>
 <button value="storm" data-tip="Wie Battle, dazu 24 Extras für Angriff und Abwehr. Alle 10 bis 15 Steine erscheint ein magischer Kern. Räume das markierte Quadrat ab, um ein Extra zu erhalten.">Power-ups</button>
 </div>
 <p id="description"></p>
-<h2 class="lc-heading">Spielziel</h2>
-<div class="choices" id="goal">
+<h3 id="goalTitle">Spielziel</h3>
+<div class="choices" id="goal" role="group" aria-labelledby="goalTitle">
 <button value="last" data-tip="Wer zuletzt übrig bleibt, gewinnt. Ohne Sudden Death entscheidet bei Zeitablauf die Punktzahl unter den Überlebenden.">Last Man Standing</button>
 <button value="score" data-tip="Die höchste Punktzahl gewinnt. Wer ausscheidet, behält seine Punkte. Die Runde endet bei Zeitablauf oder wenn alle ausgeschieden sind.">Score Attack</button>
 <button value="team" data-tip="Blau gegen Rot. Das letzte Team im Spiel gewinnt. Bei Zeitablauf zählen zuerst die Überlebenden pro Team, dann die Teampunkte.">Team Battle</button>
 </div>
 <p id="objective"></p>
-<div id="settings">
+</div>
+<div id="parameters">
+<h3 id="parameterTitle">Parameter</h3>
+<div id="settings" role="group" aria-labelledby="parameterTitle">
 <label data-tip="Je höher die Startstufe, desto schneller fallen die Steine. Alle 30 Sekunden und nach jeweils 10 abgeräumten Reihen steigt das Tempo um eine Stufe.">Starttempo<select id="speed"></select></label>
 <label data-tip="So viele Minuten läuft die Uhr pro Runde. Mit Sudden Death beginnt danach die Verlängerung.">Rundendauer<select id="minutes"></select></label>
 <label data-tip="Legt fest, wie viele Siege für die Partie nötig sind. Bei 3 gewinnt, wer zuerst 3 Runden für sich entscheidet.">Gewinnrunden<select id="wins"></select></label>
 <label data-tip="Multipliziert die Zahl der Störreihen pro Angriff. Bei 2× werden aus 2 Reihen 4, maximal sind es 10. In Klassisch gibt es keine Störreihen.">Störreihen<select id="strength"></select></label>
+</div>
 </div>
 <div id="options">
 <label data-tip="Alle Spieler und Bots bekommen dieselben Steine in derselben Reihenfolge. Angriffe wie Mutation können einzelne Folgen verändern."><input type="checkbox" id="same">Gleiche Folge</label>
@@ -104,16 +113,14 @@
 </main>
 <div id="roundFinish" role="status" hidden><div><i aria-hidden="true">✦</i><b>Runde beendet</b><span>Platzierungen</span></div></div>
 <div id="results" hidden></div>
-<dialog id="gallery">
-<form method="dialog"><button>Fertig</button></form>
-<h2>Arenen</h2><p>Der Host wählt Kulisse und Musik für alle. Die Regeln bleiben gleich.</p>
-<div id="scenes"></div>
-</dialog>
 <dialog id="audio">
 <form method="dialog"><button>Fertig</button></form><h2>Audio</h2>
 <label>Musik <input type="range" min="0" max="100" id="musicVolume"><output></output></label>
 <label>Effekte <input type="range" min="0" max="100" id="fxVolume"><output></output></label>
+<div id="musicSelection">
+<label>Genre <select id="genre"><option value="tetris">Tetris</option><option value="modern">Modern</option></select></label>
 <label>Soundtrack <select id="track"></select></label>
+</div>
 <p id="nowPlaying"></p>
 <button id="mute">Stummschalten</button>
 </dialog>

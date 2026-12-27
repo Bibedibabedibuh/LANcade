@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><script src="/language.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Trigger Tails · LANcade</title>
+<title>Trigger Squad · LANcade</title>
 <link rel="stylesheet" href="/ui.css">
-<link rel="stylesheet" href="./game.css">
+<link rel="stylesheet" href="./game.css"><link rel="stylesheet" href="./mission.css">
 <script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="triggerfriends">
@@ -13,12 +13,12 @@
   <div id="cover">
     <div class="copy">
       <small id="district"></small>
-      <h1>Trigger <em>Tails</em></h1>
-      <p>Licht aus, Korken los! Folge dem Lichtkegel, rutsch durch die Klapptür und erwische die anderen von der Seite.</p>
+      <h1>Trigger <em>Squad</em></h1>
+      <p>Zwei Teams. Ein Einsatz. Sichere die Bombenplätze oder bring die Geiseln in Sicherheit.</p>
     </div>
   </div>
   <aside class="lc-setup lc-card">
-    <div class="bar"><h2 class="lc-heading">An der Werkbank</h2><b class="lc-count" id="count"></b></div>
+    <div class="bar"><h2 class="lc-heading">Einsatzteam</h2><b class="lc-count" id="count"></b></div>
     <div id="botSetup"><select id="difficulty" aria-label="Bot-Stärke"></select><button id="add">+ Bot</button><button id="fill">Auffüllen</button></div>
     <button id="balance" hidden>Teams gleichmäßig verteilen</button>
     <div id="players"></div>
@@ -29,6 +29,16 @@
         <label>Aufteilung<select id="teams"><option value="0">Jeder gegen jeden</option><option value="1">Zwei Teams</option></select></label>
         <label hidden>Leben pro Spieler<select id="lives"></select></label>
       </div>
+      <label id="fireRule" hidden><input type="checkbox" id="friendlyFire" data-room-checkbox> Friendly Fire</label>
+      <div id="missionOptions" hidden>
+        <label>Rundensiege<select id="winTarget"></select></label>
+        <label>Einsatzdauer<select id="roundTime"></select></label>
+        <label>Kaufzeit<select id="buyTime"></select></label>
+        <label>Seitenwechsel<select id="switchAt"></select></label>
+        <label>Bombentimer<select id="fuse"></select></label>
+        <label>Platzieren<select id="plantTime"></select></label>
+        <label>Entschärfen<select id="defuseTime"></select></label>
+      </div>
       <div id="survivalOptions" hidden>
         <label>Wellendauer<select id="waveDuration"><option value="0">Automatisch</option></select></label>
         <label>Zombie-Stärke<select id="strength"><option value="0">Automatisch</option></select></label>
@@ -37,7 +47,7 @@
       <p id="objective"></p>
       <div id="mapChoice">
         <canvas id="preview" width="720" height="360" aria-label="Kartenvorschau"></canvas>
-        <div><select id="arenaChoice" aria-label="Karte"></select><select id="layout" aria-label="Grundriss"><option value="0">Klassisch</option><option value="1">Querwege</option></select><p id="route"></p></div>
+        <div><select id="arenaChoice" aria-label="Karte"></select><select id="layout" aria-label="Waffenverteilung"><option value="0">Klassisch</option><option value="1">Alternativ</option></select><p id="route"></p></div>
       </div>
       <div id="roundOptions">
         <label>Rundendauer<select id="duration"><option value="0">Automatisch</option></select></label>
@@ -46,9 +56,8 @@
       <div class="mapInfo"><b id="arena"></b><button id="help">Regeln & Waffen</button></div>
     </div>
     <p id="controls"></p>
-    <p id="warning">Cartoon-Gewalt mit Blut und Körperteilen. Darstellung und Ton gelten nur für dein Gerät.</p>
-    <div id="prefs"><div id="toggles"><select id="gore" aria-label="Cartoon-Gewalt"><option value="2">Volle Effekte</option><option value="1">Reduziert</option><option value="0">Blutfrei</option></select>
-    <select id="mouseAim" aria-label="Mausziel"><option value="1">Freies Fadenkreuz</option><option value="0">Mausrichtung</option></select>
+    <p id="warning">Bluteffekte sind einstellbar. Die höchste Stufe zeigt auch Körperteile und blutige Fußspuren. Darstellung und Ton gelten nur für dein Gerät.</p>
+    <div id="prefs"><div id="toggles"><label>Bluteffekte <select id="gore" aria-label="Bluteffekte"><option value="0">Keins</option><option value="1">Normal</option><option value="2">Lächerlich viel</option></select></label><label><span id="personalAimLabel">Mausziel</span><select id="mouseAim" aria-label="Mausziel"><option value="1">Freies Fadenkreuz</option><option value="0">Mausrichtung</option></select></label>
     <label>Ton <input id="sound" type="range" min="0" max="100" aria-label="Lautstärke"></label>
     <label id="speedLabel">Mausempfindlichkeit <input id="sensitivity" type="range" min="25" max="200" step="5" aria-label="Mausempfindlichkeit"><output id="gain" for="sensitivity"></output></label></div></div>
     <button class="lc-start" id="start" disabled>Runde starten</button><p id="wait"></p>
@@ -59,22 +68,25 @@
     <strong id="health"></strong><button id="ammo" title="Nachladen"><canvas id="rack" width="184" height="54"></canvas><span id="load"></span></button><time id="clock"></time>
     <b id="leader"></b><button id="list" aria-label="Rangliste">☰</button><button id="options" aria-label="Darstellung und Ton">⚙</button>
   </header>
+  <aside id="shop" hidden><div><strong id="wallet"></strong><button data-order="quick">Schnellkauf</button><button data-order="rebuy">Wiederkauf</button><button id="leaveShop">B · Schließen</button></div><div id="shopItems"></div></aside>
   <div id="field">
     <canvas id="board" aria-label="Arena"></canvas>
+    <div id="botCall" hidden></div>
     <div id="signal" hidden></div><div id="pickup" hidden></div>
     <div id="message" hidden></div><div id="rankings" hidden></div>
   </div>
 </section>
-<dialog id="rules"><h2>Nachtschicht</h2>
+<dialog id="rules"><h2>Trigger Squad</h2>
 <p id="limitsText"></p>
-<p>Du bleibst auch am Kartenrand in der Bildmitte. Dein Lichtkegel folgt deinem Ziel. Hinter dir siehst du nur in der Nähe. Wände, Pfeiler, geschlossene Türen und Kisten verdecken Gegner. Kisten splittern nach 40 Schaden. Klapptüren öffnen sich von selbst. Rutschen schützt nicht vor Treffern.</p>
+<div id="arcadeGuide"><p>Du bleibst auch am Kartenrand in der Bildmitte. Dein Lichtkegel folgt deinem Ziel. Hinter dir siehst du nur in der Nähe. Wände, Pfeiler, geschlossene Türen und Kisten verdecken Gegner. Kisten splittern nach 40 Schaden. Klapptüren öffnen sich von selbst. Rutschen schützt nicht vor Treffern.</p>
 <p>Hitscan trifft sofort. Ziele direkt auf die Figur. Projektile haben Flugzeit. Halte bei laufenden Gegnern vor und weiche seitlich aus.</p>
 <p>Laufe über die leuchtenden Platten. Zu deiner Pistole passen zwei Spezialwaffen. Die neue Waffe bleibt zunächst im Gepäck. Der nächste Wechsel zieht sie. Ist die Tasche voll, tauscht du nach 0,35 s auf der Platte eine inaktive Spezialwaffe. Beim Wiedereinstieg nach 1,5 s hast du wieder die Pistole. Der Schutz endet beim Schießen oder nach 0,9 s.</p>
 <p>Beim Schleichen bleiben deine Schritte lautlos. Geräusche hinter Wänden klingen gedämpft. Bei stummem Ton zeigen Pfeile die grobe Richtung. Die Variante „Querwege“ spiegelt den Grundriss und ändert Deckung und Waffenverteilung.</p>
-<p>Bewege das freie Fadenkreuz auf dein Ziel. Der erste Linksklick bindet die Maus und aktiviert deine Mausempfindlichkeit. Esc gibt sie frei. Die Öffnung zeigt die Streuung an, ein goldener Ring den Nachladefortschritt und grüne Striche einen sichtbaren Treffer. Bei „Mausrichtung“ bestimmt die letzte Mausbewegung die Schussrichtung.</p>
-<p id="bindings"></p><div id="arsenal"></div>
+<p>Mit dem Mausrad zoomst du die Kamera. Halte Umschalt gedrückt und drehe das Mausrad, um die 3D-Ansicht zu neigen. Der Waffenzoom bleibt unabhängig davon.</p>
+<p>Bewege das freie Fadenkreuz auf dein Ziel. Der erste Linksklick bindet die Maus und aktiviert deine Mausempfindlichkeit. Esc gibt sie frei. Der helle Fächer zeigt Schussrichtung und Streuung. Orange Kreise markieren den Wirkungsbereich. Die Öffnung des Fadenkreuzes zeigt die Streuung an, ein goldener Ring den Nachladefortschritt und grüne Striche einen sichtbaren Treffer. Bei „Mausrichtung“ bestimmt die letzte Mausbewegung die Schussrichtung.</p>
+<div id="arsenal"></div></div><div id="tacticalGuide" hidden></div><p id="bindings"></p>
 <form method="dialog"><button>Verstanden</button></form></dialog>
-<dialog id="preferences"><h2>Darstellung & Ton</h2><p>Enthält übertriebene Cartoon-Gewalt mit Blut und Körperteilen.</p>
+<dialog id="preferences"><h2>Darstellung & Ton</h2><p>Die Bluteffekte gelten nur für dein Gerät. Die höchste Stufe zeigt auch Körperteile und blutige Fußspuren.</p>
 <div id="inside"></div><form method="dialog"><button>Zurück</button></form></dialog>
 <output id="notice" hidden></output>
 <script type="module" src="./client.js"></script>

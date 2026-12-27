@@ -2,6 +2,9 @@
 #include "smw_rtl.h"
 #include "snes/ppu.h"
 #include "snes/snes.h"
+#include "snes/interp_bridge.h"
+#include "apu_frame_clock.h"
+#include "renderer.h"
 
 #define API(x) __attribute__((export_name(#x)))
 static uint8 rom[524288];
@@ -16,11 +19,28 @@ API(image) uint8 *image(void){return rom;}
 API(video) uint32_t *video(void){return pixels;}
 API(audio) int16_t *audio(void){return pcm;}
 API(ram) uint8 *ram(void){return g_ram;}
+// A retry reuses the level music bank. At $00:9702 the level loader
+// normally uploads it again, silencing the SPC even for the same song.
+// Resume at the next JSR so the loader still selects the destination music.
+static int retrying;
+// The synchronous loader simulates many video periods inside one displayed
+// frame. Keep the SPC on the presentation clock during that step, or the
+// bounded audio queue drops about 430 ms. CPU and physics clocks stay intact.
+static uint64_t audio_limit,audio_skipped;
+static uint64_t audio_clock(uint64_t start,uint32_t lead){
+  uint64_t time=start+lead;
+  if(audio_limit && time>audio_limit)time=audio_limit;
+  return time-audio_skipped;
+}
+static void keep_level_music(CpuState *cpu,uint32_t pc){
+  if(retrying)interp_bridge_pre_opcode_redirect(pc+3);
+}
 API(boot) int boot(void){
   extern void jp_init(const uint8_t *);
   jp_init(rom);
   RtlRegisterGame(&game);
-  return SnesInit(rom,sizeof(rom))!=NULL;
+  return SnesInit(rom,sizeof(rom))!=NULL &&
+         interp_bridge_add_pre_opcode_hook(0x009702,keep_level_music);
 }
 void jp_sample(void);
 void jp_prepare(void);
@@ -43,19 +63,23 @@ static int wide_origin(void){
   if(x>width-328)return x+400-width;
   return 72;
 }
-// Render only the status lines twice near an edge, before the hardware
-// raster advances. Keep the native view exact without a second game tick.
+// The frame driver advances IRQ and DMA as usual. The scene adapter
+// consumes the prepared draw state instead of rendering a PPU image.
 static int reserve_slot,hud_lines;
+static uint8_t coverage[JP_WIDTH*JP_HEIGHT];
+// Use the same rendered scanline as the paper at the top of the map.
+// The live brightness register may already belong to the next frame.
+// Read-only visibility for client effects. No changes to the verified frame.
+API(visibility) const uint8_t *jp_visibility(void){return coverage;}
+API(frameLight) unsigned frame_light(void){return coverage[0]>>4;}
+static uint32_t presentation[JP_WIDTH*JP_HEIGHT];
+API(presentation) uint32_t *jp_presentation(void){return presentation;}
+API(compose) void compose(int actors){jp_compose(pixels,coverage,presentation,actors);}
+void jp_line(Ppu *,int,uint32_t *,uint8_t *,uint32_t *,int,int,int);
 void SmwRendererCaptureLine(Ppu *ppu,int line){
-  if(!expand || origin<0 || origin==72 || line<1 || line>hud_lines)return;
-  PpuSetWidescreenHudAlwaysVisible(ppu,false);
-  PpuSetWidescreenHudSplit(ppu,0,0,0);
-  PpuSetWsHudOamShift(ppu,0);
-  ppu_renderRasterLine(ppu,line);
-  memcpy(pixels+256*(line-1),wide+400*(line-1)+origin,1024);
-  PpuSetWidescreenHudAlwaysVisible(ppu,true);
-  PpuSetWidescreenHudSplit(ppu,hud_lines+1,1,255);
-  if(reserve_slot>=0)PpuSetWsHudOamShiftRange(ppu,reserve_slot,1);
+  int row=line?line-1:0;
+  jp_line(ppu,line,pixels+256*row,coverage+256*row,
+          origin<0?NULL:wide+400*row,origin,line<=hud_lines,reserve_slot);
 }
 // The guest's HDMA window can only express 0..255. Continue its arcs
 // into the margins after preserving the original pixels for verification.
@@ -94,13 +118,6 @@ static void finish_window(void){
 static void draw_wide(void){
   // The course-clear text shares the status layer.
   hud_lines=g_ram[0x1493]?120:40;
-  PpuSetExtraSpace(g_ppu,72);
-  PpuSetWidescreenViewAnchor(g_ppu,true);
-  PpuSetExtraSideSpace(g_ppu,origin,144-origin,0);
-  if(origin==16 && !(g_ram[0x5b]&1))
-    PpuSetWidescreenLayerWorldMirrorBand(g_ppu,0,0,224,0,512);
-  // Extend layer 3 scenery (e.g. water), keeping the status bar unique.
-  PpuSetWidescreenBg3Widen(g_ppu,40);
   reserve_slot=-1;
   if(g_ram[0xdc2]){
     for(int i=0;i<128;i++){
@@ -108,19 +125,54 @@ static void draw_wide(void){
       if((pos&255)==120 && (pos>>8)>=12 && (pos>>8)<=18){reserve_slot=i;break;}
     }
   }
-  PpuBeginDrawing(g_ppu,(uint8_t*)wide,1600,kPpuRenderFlags_NewRenderer);
   SmwDrawPpuFrame();
-  for(int y=origin==72?0:hud_lines;y<224;y++)memcpy(pixels+256*y,wide+400*y+origin,1024);
   finish_window();
-  PpuSetWidescreenHudAlwaysVisible(g_ppu,false);
-  PpuSetWidescreenHudSplit(g_ppu,0,0,0);
-  PpuSetWsHudOamShift(g_ppu,0);
-  PpuSetExtraSpace(g_ppu,0);
-  PpuSetWidescreenBg3Widen(g_ppu,0);
 }
 // The verifier and browser checkpoint this state with the rest of the reactor.
 // The unmodified reference run calls step without enabling the race rules.
 int jp_race,jp_contact;
+// Native overworld coordinates. Layer 1 uses four 16x16 pages per map,
+// Layer 2 uses four 32x32 pages of little-endian tile and palette words.
+static void clear_node(int sub,int x,int y){
+  int i=sub*1024+(y/16)*512+(x/16)*256+(y%16)*16+x%16;
+  g_ram[0xc800+i]=g_ram[0xd000+i]=g_ram[0xd800+i]=0;
+}
+static void terrain(int sub,int x,int y,uint16_t tile){
+  int i=0x14000+2*(sub*4096+(y/32)*2048+(x/32)*1024+(y%32)*32+x%32);
+  g_ram[i]=tile;
+  g_ram[i+1]=tile>>8;
+}
+void jp_trim_map(void){
+  // Yellow: retire both ends of the submap crossing and the walking tiles.
+  for(int y=0;y<=6;y++)clear_node(1,4,y);
+  clear_node(1,3,6);
+  clear_node(1,3,7);
+  for(int y=17;y<=20;y++)clear_node(0,2,y);
+  // Even the unexplored map has ladders and a dark path painted on it.
+  // Keep the mountain lake and use the surrounding cliff and grass tiles.
+  for(int y=0;y<3;y++)
+    for(int x=6;x<=11;x++)terrain(1,x,y,0x1069);
+  for(int y=7;y<=9;y++)
+    for(int x=7;x<=10;x++)terrain(1,x,y,0x1069);
+  for(int y=10;y<=15;y++){
+    int x=y<12?8:y<14?7:6;
+    terrain(1,x,y,0x1071);
+    terrain(1,x+1,y,y==12||y==15?0x1058:0x1071);
+  }
+  for(int y=38;y<=48;y++){
+    terrain(0,4,y,0x1c69);
+    terrain(0,5,y,0x1c69);
+    if(y==45||y==46){
+      terrain(0,3,y,0x1c69);
+      terrain(0,6,y,0x1c69);
+    }
+  }
+  // Green, red and blue: remove the palace and every intermediate step.
+  clear_node(0,1,13);clear_node(0,2,13);
+  clear_node(1,9,16);clear_node(1,10,16);
+  clear_node(1,10,17);clear_node(1,10,18);
+  clear_node(1,11,26);clear_node(1,12,26);
+}
 static int stun,frames=-1,credit;
 int jp_seconds;
 // The verifier and the browser can resync the display to the match clock.
@@ -151,7 +203,7 @@ static void retry_course(void){
   if(g_ram[0x13ce])g_ram[0x1ea2+id]|=0x40;
   g_ram[0x71]=g_ram[0x141a]=g_ram[0x1496]=g_ram[0x9d]=0;
   g_ram[0x19]=g_ram[0x187a]=g_ram[0x0dc1]=g_ram[0x13c7]=0;
-  g_ram[0x1dfb]=0;
+  retrying=1;
   g_ram[0x100]=15;
 }
 static void race_result(int music){
@@ -161,11 +213,11 @@ static void race_result(int music){
   jp_seconds=(int)(frames/60.0988)-credit;
   if(g_ram[0x100]!=20){stun=0;return;}
   if(g_ram[0x71]==9){
-    if(!jp_contact){stun=0;retry_course();return;}
     // Cancel the death song before the next audio transfer. Do not
     // reissue the old song at recovery, which would restart the track.
     g_ram[0x1dfb]=0;
     g_ram[0xdda]=music;
+    if(!jp_contact){stun=0;retry_course();return;}
     g_ram[0x71]=g_ram[0x1496]=g_ram[0x9d]=0;
     g_ram[0x7b]=g_ram[0x7d]=0;
     stun=180;
@@ -198,15 +250,23 @@ API(predict) void predict(uint32_t keys){
 API(step) int step(uint32_t keys,int race){
   static double frac;
   jp_race=race;
+  if(!race||g_ram[0x100]<15||g_ram[0x100]>=20)retrying=0;
   jp_contact=0;
   int music=g_ram[0xdda];
   if(race){
     no_message();
     if(stun&&g_ram[0x100]==20)keys=0;
   }
-  PpuBeginDrawing(g_ppu,(uint8_t*)pixels,1024,kPpuRenderFlags_NewRenderer);
   jp_sample();
+  if(retrying){
+    audio_limit=g_cpu.master_cycles+RTL_MASTER_CYCLES_PER_FRAME;
+    RtlSetCpuAccessClockHook(audio_clock);
+  }
   RtlRunFrame(keys);
+  if(audio_limit){
+    if(g_cpu.master_cycles>audio_limit)audio_skipped+=g_cpu.master_cycles-audio_limit;
+    audio_limit=0;
+  }
   if(race)race_result(music);
   jp_prepare();
   origin=wide_origin();

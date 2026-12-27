@@ -79,7 +79,8 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       while(clients.size+bots.length<max){
         let n=1
         while(bots.some(b=>b.id==='cpu-'+n))n++
-        bots.push({id:'cpu-'+n,name:'Bot '+n,level:msg.level,avatar:n%5})
+        const previous=bots.at(-1)
+        bots.push({id:'cpu-'+n,name:'Bot '+n,level:previous?.level??msg.level,handicap:previous?.handicap??0,avatar:n%5})
       }
     }
   }

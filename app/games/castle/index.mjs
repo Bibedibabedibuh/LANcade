@@ -31,7 +31,10 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
  }
  function add(id,name,bot=false){
   const slot=Array.from({length:12},(_,i)=>i).find(i=>!seats.some(s=>s.slot===i))
-  if(slot!==undefined)seats.push({id,name,slot,k:slot%heroes.length,team:slot%2+1,bot,botLevel:bot?defaultBotLevel:undefined})
+  if(slot===undefined)return
+  const previous=bot?seats.findLast(s=>s.bot):undefined
+  const team=previous&&config.mode===2?previous.team:slot%2+1
+  seats.push({id,name,slot,k:previous?.k??slot%heroes.length,team,bot,botLevel:bot?(previous?.botLevel??defaultBotLevel):undefined})
  }
  function reportFrame(){
   return {type:'report',...battle.report,...podium.snapshot()}

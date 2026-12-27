@@ -88,7 +88,7 @@ function visuals(passed){
   return [map,hash(game.video())]
 }
 assert.deepEqual(visuals(false),visuals(true),'post-Special palette or Koopa graphics')
-assert.equal(r[0x1f2e],95)
+assert.equal(r[0x1f2e],87)
 const lives=r[0xdbe]
 const time=()=>{
   const stripe=[]
@@ -121,7 +121,7 @@ r[0x96]=20;r[0x97]=1;r[0x7d]=16
 for(let n=0;n<33;n++)step(0)
 assert.deepEqual([word(150),r[0x1471],r[0x1426]],[305,1,0])
 step(8192);wait()
-assert.equal(r[0x1f2e],95)
+assert.equal(r[0x1f2e],87)
 for(let i=0;i<30;i++)step(0)
 assert.equal(game.video()[150*256+169],0xffefb5)
 console.log('PASS palette, roads, walking and entry, signed TIME, solid message box and retreat')
@@ -151,20 +151,65 @@ assert.equal(stun(),0)
 console.log('PASS nonlethal contact, 180 locked frames, recovery and checkpoint replay')
 
 enter(42)
-// Put a solid moving Layer 2 ceiling above the original floor. Let bank
-// 00 detect the actual two-sided collision, without forcing a death state.
-for(let n=0;n<45;n++)step(0)
-r[0x5b]=0x80;r[0x28]=244;r[0x29]=255
-for(let i=0;i<16;i++){
-  const tile=0xe300+23*16+i
-  r[tile]=0x30;r[tile+65536]=1
+// Compare the actual stereo output with an uninterrupted run from the
+// same snapshot. A valid song number alone does not mean the SPC is playing.
+function checkRetryMusic(cause,trigger,midwayX){
+  const before=game.memory().slice(),song=r[0xdda],level=r[0x13bf]
+  assert.ok(song>0 && song<0x40)
+  let restarted=false
+  function listen(){
+    return Array.from({length:160},()=>{
+      const count=step(0)
+      if(!restarted&&r[256]===15){
+        restarted=true
+        if(cause==='crush')assert.equal(r[0x77]&0x1c,0x1c)
+      }
+      assert.equal(r[0xdda],song)
+      return game.audio(count).slice()
+    })
+  }
+  const uninterrupted=listen()
+  assert.equal(restarted,false)
+  for(const mid of [0,1]){
+    game.memory().set(before)
+    r[0x13ce]=mid
+    restarted=false
+    trigger()
+    const retry=listen()
+    assert.ok(restarted,cause+' did not trigger a retry')
+    assert.deepEqual([r[256],r[0x13bf],word(148),r[0xdbe]],[20,level,mid?midwayX:16,lives])
+    // Allow <1 ms of sample phase drift, but no silence, seek or restart.
+    for(const start of [0,32,64,96,128]){
+      let best=0
+      for(let offset=-30;offset<=30;offset++){
+        let aa=0,bb=0,ab=0
+        for(let i=start;i<start+32;i++){
+          const a=uninterrupted[i],b=retry[i]
+          for(let j=60;j<a.length-60;j+=5){
+            const x=a[j],y=b[j+2*offset]
+            aa+=x*x;bb+=y*y;ab+=x*y
+          }
+        }
+        if(aa&&bb)best=Math.max(best,ab/Math.sqrt(aa*bb))
+      }
+      assert.ok(best>.9,cause+' music at frame '+start+' midway='+mid+' correlation='+best)
+    }
+  }
+  game.memory().set(before)
+  console.log('PASS continuous music at start and midway after '+cause)
 }
-step(0)
-assert.equal(r[0x77]&0x1c,0x1c)
-assert.equal(r[256],15)
-for(let n=0;n<300&&r[256]!==20;n++)step(0)
-assert.deepEqual([r[256],r[0x13bf],word(148),r[0xdbe]],[20,42,16,lives])
-console.log('PASS crush between moving ceiling and floor')
+for(let n=0;n<45;n++)step(0)
+checkRetryMusic('crush',()=>{
+  // Put a moving Layer 2 ceiling above the floor and let the game detect
+  // the two-sided collision, without forcing a death state.
+  r[0x5b]=0x80;r[0x28]=244;r[0x29]=255
+  for(let i=0;i<16;i++){
+    const tile=0xe300+23*16+i
+    r[tile]=0x30;r[tile+65536]=1
+  }
+},2320)
+for(let n=0;n<45;n++)step(0)
+checkRetryMusic('pit fall',()=>{r[0x97]=2;r[0x96]=12},2320)
 for(const mid of [0,1,1]){
   r[0x13ce]=mid
   r[0x97]=2;r[0x96]=12
@@ -178,6 +223,7 @@ step(8192);wait()
 enter(37)
 for(let n=0;n<560;n++)step(0)
 // Drop into Iggy's first lava pool, with the original collision routine.
+checkRetryMusic('lava',()=>{r[0x94]=224},1808)
 r[0x94]=224
 for(let n=0;n<60&&r[256]===20;n++)step(0)
 assert.equal(r[256],15)

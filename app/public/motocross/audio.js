@@ -10,7 +10,7 @@ export function bikeAudio(button){
     if(!ctx){
       ctx=new AudioContext()
       volume=ctx.createGain()
-      volume.connect(ctx.destination)
+      if(globalThis.LANcadeAudio?.effects!==false)volume.connect(ctx.destination)
       const low=ctx.createBiquadFilter()
       low.frequency.value=270
       motor=ctx.createOscillator()

@@ -387,6 +387,7 @@ export function renderArena(ctx, state = {}, options = {}) {
   // Sparks, angular impact flashes and energy attacks.
   for (const e of state.effects || []) {
     if (e.type === "area" || e.type === "shockwave") continue;
+    if (globalThis.LANcadeMotion?.matches && e.type !== "text") continue;
     const [x, y] = toScreen(e.x || 0, e.y || 0),
       age = e.age || 0,
       color = e.color || "#ffe4a0";

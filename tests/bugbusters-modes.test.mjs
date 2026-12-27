@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Match} from '../app/games/bugbusters/match.mjs'
 import {lines,settle} from '../app/games/bugbusters/board.mjs'
 import {faces} from '../app/public/bugbusters/effects.js'
+import {ending} from '../app/public/bugbusters/finale.js'
 import {BUG,H,W,defaults,delta,coop,newModes} from '../app/public/bugbusters/rules.js'
 
 function game(mode,n=3,opt={}){
@@ -12,6 +13,53 @@ function game(mode,n=3,opt={}){
  return m
 }
 function step(m,n=1){while(n-->0)m.step()}
+
+test('Bot speed requires only bots left and resets at the end of the round',()=>{
+ const m=game('last',4),[a,b,c,d]=m.players
+ c.level=0;d.level=2
+ a.outAt=0;b.offline=14000
+ assert.equal(m.view().canSpeed,false)
+ b.quit=true
+ assert.equal(m.view().canSpeed,true)
+ m.rate=8;step(m)
+ assert.equal(m.view().rate,8)
+ c.outAt=m.time;step(m)
+ assert.equal(m.phase,'finished')
+ assert.equal(m.view().rate,1)
+ assert.equal(m.view().canSpeed,false)
+})
+test('Hot Swap restores normal speed on the exact step a human receives a playable board',()=>{
+ const m=game('swap',2),[human,cpu]=m.players
+ cpu.level=0
+ Object.assign(human.board,{left:0,finish:1,active:null,phase:'settled'})
+ step(m)
+ assert.equal(m.view().canSpeed,true)
+ m.rate=8;m.time=14980;step(m)
+ assert.equal(m.rate,8)
+ step(m)
+ assert.equal(m.time,15000)
+ assert.equal(m.rate,1)
+ assert.equal(m.view().canSpeed,false)
+ assert.ok(human.board.active)
+})
+
+test('Finale respects solo timeout, shared victory, defeat and personal rank after spectating',()=>{
+ const player={left:1,rank:1,finish:null},state={options:{...defaults},players:[player],closingStart:320}
+ const result=()=>ending(state,player,false,de=>de)
+ assert.equal(result().won,false)
+ state.players.push({rank:2})
+ assert.equal(result().won,true)
+ Object.assign(player,{rank:2,finish:15000,left:0})
+ assert.equal(result().won,false)
+ for(const mode of ['boss','shared','swap']){
+  state.options.mode=mode
+  state.progress={won:false,left:1,total:18}
+  assert.equal(result().won,false)
+  state.progress={won:true,left:0,total:18}
+  assert.equal(result().won,true)
+  assert.equal(result().start,320)
+ }
+})
 
 test('Boss Infection previews each mutation without changing the volley or consuming RNG',()=>{
  for(const tier of [1,2,3]){

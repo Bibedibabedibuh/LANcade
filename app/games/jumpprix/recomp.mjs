@@ -1,3 +1,5 @@
+import {streamCodec} from '../../public/jumpprix/stream.js'
+import {tileIndex} from '../../public/jumpprix/pixels.js'
 import {zones,zonePad,startZone,zoneStep} from '../../public/jumpprix/zones.js'
 import {areaFor} from '../../public/jumpprix/territories.js'
 import {lines} from './lines.mjs'
@@ -20,38 +22,46 @@ function verify(machine,bootPad,controller){
   const hash=data=>createHash('sha256').update(data).digest()
   const game=machine(module,{rom,hash,snapshot})
   if(!snapshot){
-    for(let i=1;i<=1990;i++)game.step(bootPad(i))
+    // Enable map rules after the intro skip, before the first map upload.
+    for(let i=1;i<=1990;i++)game.step(bootPad(i),i>1755?1:0)
     if(game.ram()[256]!==14||game.ram()[0x13d9]!==3)throw Error('SMW start')
     port.postMessage(game.memory())
     return
   }
-  startZone(game.ram(),area)
+  const stream=streamCodec(tileIndex)
+  let initial=true
   const bot=difficulty==null?null:controller(difficulty,area,Math.random,machine(module,{snapshot}))
   port.on('message',({keys,map,watch,skin,goal,time})=>{
+    if(map)game.share(map)
+    if(keys!==null)game.costume(skin)
+    if(initial){
+      // Finish the initial map redraw before the first checkpoint. Joiners
+      // already have the shared exits above. Later warps keep their fades.
+      const r=game.ram()
+      startZone(r,area)
+      for(let i=0;r[256]!==14||r[0x13d9]!==3||game.frameLight()!==15;i++){
+        if(i>=180)throw Error('SMW map startup')
+        zoneStep(game,area,0)
+      }
+      initial=false
+    }
     if(keys===null){
       port.postMessage({checkpoint:deflateSync(game.memory(),{level:1})})
       return
     }
-    if(map)game.share(map)
-    game.costume(skin)
     const r=game.ram()
     if(bot&&goal)keys=bot(r,goal)
     if(time)game.raceTime(...time)
     const n=zoneStep(game,area,keys)
     const frame={ram:game.read(Buffer.alloc(199))}
     if(watch){
-      const src=game.video(),pixels=new Uint16Array(src.length)
-      for(let i=0;i<src.length;i++){
-        const c=src[i]
-        pixels[i]=(c>>8&0xf800)|(c>>5&0x7e0)|(c>>3&31)
-      }
-      frame.video=new Uint8Array(pixels.buffer)
+      frame.video=stream.encode(game,watch)
       frame.pcm=game.audio(n)
     }
-    port.postMessage(frame)
+    port.postMessage(frame,watch?[frame.video.buffer]:[])
   })
 }
-const workerCode=[mapRoute,zonePad,startZone,zoneStep].join('\n')+
+const workerCode=[streamCodec,tileIndex,mapRoute,zonePad,startZone,zoneStep].join('\n')+
   '\nconst botNavigator='+navigator+',botRoutes='+JSON.stringify(routes)+',botLines='+JSON.stringify(lines)+
   ';const fields='+JSON.stringify(fields)+';('+verify+')('+machine+','+bootPad+','+controller+')'
 let cached
@@ -93,7 +103,7 @@ export function localRecomp(rom){
         if(frame.ram)frame.ram=Buffer.from(frame.ram)
         if(frame.pcm){
           frame.rate=32040;frame.pcm=Buffer.from(frame.pcm.buffer,frame.pcm.byteOffset,frame.pcm.byteLength)
-          frame.video=Buffer.from(frame.video)
+          frame.video=Buffer.from(frame.video.buffer,frame.video.byteOffset,frame.video.byteLength)
         }
         q.resolve(frame)
       })

@@ -1,5 +1,16 @@
 // All art is painted on a low-resolution grid. The riders are made in layers so
 // knees, hooves, reins, saddle and the jockey can move independently.
+import {arcadeKit} from './portraits.js'
+
+const hairColours={
+  auburn:   ['#421c2c','#883730','#e97541'],
+  chestnut: ['#502330','#a55436','#ffad62'],
+  platinum: ['#ae755c','#ffda94','#fffce4'],
+  black:    ['#25182e','#46304b','#99608c'],
+  copper:   ['#702839','#cc6031','#ffc572'],
+  espresso: ['#2c1728','#5c2c30','#bb6747'],
+  honey:    ['#955039','#f39e45','#ffe99b']
+}
 export const silks = [
   ['#ff4a39','#a21b46','#ffae52'], ['#27e3ef','#255bba','#affffa'],
   ['#fe78cc','#9a2778','#ffcaeb'], ['#b589ff','#6035af','#f1dbff'],
@@ -53,7 +64,7 @@ function sample(keys,t){
   const i=Math.floor(t), f=t-i
   return keys[i].map((n,j)=>round(n+(keys[(i+1)%keys.length][j]-n)*f))
 }
-function paint(id,frame,pose,arm,suit){
+function paint(id,frame,pose,arm,suit,kit){
   const ctx=tile(112,122)
   ctx.translate(56,7)
   const run=pose==='run', hop=pose==='jump', buck=pose==='kick'
@@ -207,10 +218,19 @@ function paint(id,frame,pose,arm,suit){
   ctx.translate(sway,rider)
   // Narrow racing saddle, breeches, bent knees and brass stirrups.
   halves(()=>{
-    p(ink,-1,34,10,34,16,39,19,44,17,50,14,46,9,49,-1,49)
-    p('#9485ac',0,36,9,36,15,40,17,45,14,44,9,47,0,47)
-    p(silver,1,36,9,36,14,40,11,44,2,46)
-    p(paper,2,36,9,36,12,39,10,42,3,43)
+    if(kit){
+      p(ink,0,33,9,33,15,38,19,43,18,49,15,46,11,49,0,49)
+      p('#87769d',0,35,9,35,14,39,17,44,14,44,10,47,0,47)
+      p(silver,0,36,10,36,14,41,10,45,0,46)
+      p(paper,1,37,9,36,12,40,9,43,1,44)
+      p(shade,11,36,14,38,18,44,16,44,12,40)
+      r(kit.trim,14,41,2,2)
+    }else{
+      p(ink,-1,34,10,34,16,39,19,44,17,50,14,46,9,49,-1,49)
+      p('#9485ac',0,36,9,36,15,40,17,45,14,44,9,47,0,47)
+      p(silver,1,36,9,36,14,40,11,44,2,46)
+      p(paper,2,36,9,36,12,39,10,42,3,43)
+    }
     r(ink,15,44,5,11);r('#46324a',17,46,2,7)
     r(ink,15,53,7,5);r(gold,19,49,2,8);r(gold,16,56,5,1)
   })
@@ -229,6 +249,25 @@ function paint(id,frame,pose,arm,suit){
     ctx.restore()
   }
   halves(sign=>{
+    if(kit){
+      // Fitted racing silks. Keep the shoulder and glove anchors aligned
+      // with the independent stroke animation and the reins.
+      if(sign<0||arm!=='stroke'){
+        p(ink,9,14,15,17,21,28,25,30,25,36,19,37,12,29,9,23)
+        p(shade,10,16,14,18,20,29,23,31,20,34,14,27)
+        p(base,11,17,14,18,19,28,17,29,13,24)
+        p(paper,14,20,16,22,13,25,12,22)
+        r(ink,20,31,5,5);r('#776385',21,31,3,2)
+      }
+      p(ink,0,12,8,12,14,16,13,23,10,30,13,37,0,38)
+      p(shade,0,14,8,14,12,17,11,23,8,30,11,36,0,36)
+      p(base,0,15,7,15,11,18,10,22,7,29,8,34,0,35)
+      p(kit.trim,4,14,8,14,14,17,13,19,8,16,4,16)
+      p(rim,2,17,8,17,10,19,7,19)
+      p(kit.trim,10,24,8,30,10,34,8,34,7,30)
+      r(ink,0,34,10,3);r(kit.trim,0,34,9,1)
+      return
+    }
     if(sign>0&&arm==='stroke'){
       p(ink,0,12,9,13,15,17,13,39,0,40)
       p(shade,0,14,8,14,14,18,11,37,0,37)
@@ -247,12 +286,46 @@ function paint(id,frame,pose,arm,suit){
   p(paper,0,19,6,19,2,24,6,24,-4,33,-1,27,-6,27)
   // Helmet, centre stripe, rear fastening and hair.
   ctx.translate(-sway,0)
-  r(ink,-8,12,16,6);r('#64383e',-6,13,12,3)
+  r(ink,-8,12,16,6);r(kit?hairColours[kit.hair][1]:'#64383e',-6,13,12,3)
   r(ink,-11,4,22,11);r(ink,-9,1,18,15);r(ink,-5,-1,10,2)
   r(shade,-9,5,18,9);r(shade,-7,3,14,11);r(base,-7,2,14,8)
   r(base,-9,5,18,5);r(base,-4,1,8,2);r(rim,-7,4,3,3);r(paper,-6,4,2,1)
   r(silver,-2,2,4,12);r(paper,-2,1,4,9)
   r(ink,-10,10,20,3);r('#585166',-9,10,18,1);r(gold,-2,10,4,3);r(ink,-1,11,2,1)
+  if(kit){
+    const [shadow,colour,light]=hairColours[kit.hair]
+    // Twin stripes continue the jacket piping over the helmet.
+    halves(()=>{
+      r(kit.trim,3,2,2,4);r(kit.trim,4,6,2,4)
+      r(shadow,1,13,8,3);r(colour,4,13,4,2)
+    })
+    const twin=kit.style==='braids',braid=twin||kit.style==='braid'
+    const waves=kit.style==='waves'
+    // Locks trail the head, with a delayed swing and lift over a fence.
+    // Sweep them to the side to leave the lightning emblem legible.
+    for(const side of twin?[-1,1]:[kit.side]){
+      const locks=[]
+      const length=twin?16:waves?23:20
+      for(let i=0;i<=length;i++){
+        const t=i/length, lag=phase-3*t
+        const swing=t*(sin(lag)*(run?5:1)+lift*6+kick*9)
+        const curl=braid?sin(i*1.35):waves?2*sin(12*t+.8*sin(lag)):0
+        const x=side*round((twin?7:5)+(twin?5:8)*sin(t*2.35)+swing+curl)
+        const y=14+i-round(t*t*(lift*13+kick*16+(run?3+2*cos(lag):0)))
+        const w=braid?(i%4===2?3:2):round((waves?5:3)*sin(Math.PI*t**.75))+1
+        locks.push([x,y,w])
+      }
+      for(const [x,y,w] of locks)r(ink,x-w-1,y-1,2*w+3,4)
+      for(const [i,[x,y,w]] of locks.entries()){
+        r(shadow,x-w,y,2*w+1,2)
+        r(colour,x-w+1,y,w+1,2)
+        if(w>=4)r(colour,x+w-1,y,1,2)
+        if((i+1)%(braid?4:8)<(braid?2:5))r(light,x-w+1,y,w>3?2:1,1)
+      }
+      const [x,y,w]=braid?locks.at(-4):locks[0]
+      r(ink,x-w,y-1,2*w+1,4);r(kit.trim,x-w,y,2*w+1,2);r(paper,x-w+1,y,2,1)
+    }
+  }
   ctx.restore()
   return {image:ctx.canvas,top:7+rider+round(36*lean),squash:1-lean}
 }
@@ -270,10 +343,11 @@ function horse(player,now,racing,stroke=false) {
     :Math.floor((now/190)+player.lane*3)%12
   const arm=stroke?'stroke':ago(player.attackAt)<400?player.attackSide:'idle'
   const id=player.avatar%silks.length
-  const key=id+':'+frame+':'+pose+':'+arm+':'+silkColor(player)
+  const kit=arcadeKit(player.portrait)
+  const key=id+':'+frame+':'+pose+':'+arm+':'+silkColor(player)+':'+(kit?.name??'')
   if(!atlas.has(key)){
     if(atlas.size>320)atlas.delete(atlas.keys().next().value)
-    atlas.set(key,paint(id,frame,pose,arm,riderSilks(player)))
+    atlas.set(key,paint(id,frame,pose,arm,riderSilks(player),kit))
   }
   return atlas.get(key)
 }

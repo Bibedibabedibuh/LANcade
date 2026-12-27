@@ -117,7 +117,7 @@ export function navigator(skill,area,random,scratch,book,lines){
     const stage=choices[(offset+attempt)%choices.length]
     if(r&&goal==='key'){
       // Reach the prerequisite through a real course in this zone.
-      const prep=stage===9&&r[25]!==2?3:stage===62&&!r[0x1f2a]?63:
+      const prep=stage===9&&r[25]!==2?3:
         (stage===89||stage===90)&&!r[0xdc1]?84:null
       if(prep&&stops.includes(prep)){pending=stage;return prep}
     }

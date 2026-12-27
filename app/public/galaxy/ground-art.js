@@ -228,7 +228,7 @@ export function drawGround(c,ground,time,top=0,stage=0){
           rect(c,x+d*10-1,v,2,1,'#b19e7752')
         }
       }
-      const flash=hitAt>=0&&age<.075
+      const flash=!globalThis.LANcadeMotion?.matches&&hitAt>=0&&age<.075
       if(flash)c.filter='brightness(1.7)'
       c.drawImage(model??sprite(type,false),x-64,y-48)
       if(type==='tank'){

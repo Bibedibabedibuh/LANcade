@@ -81,7 +81,7 @@ test('One optional line per actual course and mirror, collected individually and
       Object.assign(p,coin,{s})
       collectLine(r)
     }
-    assert.equal(p.coins,10)
+    assert.equal(p.coins,11)
     assert.equal(p.linePrize,100)
     assert.equal(p.turbo,30)
     assert.ok(!q.lineMask)

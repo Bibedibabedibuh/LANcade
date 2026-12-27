@@ -742,7 +742,7 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
     if(type==='sniper'&&e[11]!==undefined)railgun(c,x,y+railMuzzle,e[11],ready)
     if(type==='core'||type==='guard')bossJets(c,w.stage,type,x,y,time)
     wake(c,e,time)
-    if(flash)c.filter=type==='core'||type==='guard'?'brightness(1.24)':'brightness(1.6)'
+    if(flash&&shake)c.filter=type==='core'||type==='guard'?'brightness(1.24)':'brightness(1.6)'
     enemyPart(c,sprite,e,w.stage,poses[i],core)
     if(flash)c.filter='none'
     if(type==='core'){

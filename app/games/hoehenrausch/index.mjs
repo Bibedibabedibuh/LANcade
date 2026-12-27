@@ -109,7 +109,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
         while(bots.length+clients.size<12){
           let n=1
           while(bots.some(b=>b.id==='hr-ki-'+n))n++
-          bots.push({id:'hr-ki-'+n,name:'Bot '+n,bot:msg.level})
+          bots.push({id:'hr-ki-'+n,name:'Bot '+n,bot:bots.at(-1)?.bot??msg.level})
           if(msg.action==='add')break
         }
       }

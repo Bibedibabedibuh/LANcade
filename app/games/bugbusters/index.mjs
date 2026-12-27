@@ -1,12 +1,10 @@
 import {Presentation} from '../../presentation.mjs'
-import {defaults,choices} from '../../public/bugbusters/rules.js'
+import {defaults,choices,closingMs} from '../../public/bugbusters/rules.js'
 import {Match} from './match.mjs'
 
-export function createGame({host,session,hasDashboardEvent=()=>false,beforeStart,onStart,onChange,onAbort,onResult,broadcastView}){
+export function createGame({host,session,beforeStart,onStart,onChange,onAbort,onResult,broadcastView}){
  const options={...defaults},clients=new Map(),bots=[],show=new Presentation(session)
  let match,round=0,closed=false,previous=0,carry=0,frame=0
- const assisted=new Set()
- const canAssist=()=>!session&&!hasDashboardEvent()&&options.split
  const seats=()=>[...clients.values()].sort((a,b)=>Number(b.id===host.id)-Number(a.id===host.id)).concat(bots).slice(0,12)
  const find=id=>match?.players.find(p=>p.id===id)
  function trim(){
@@ -14,8 +12,8 @@ export function createGame({host,session,hasDashboardEvent=()=>false,beforeStart
  }
  function publish(change=false){
   if(closed)return
-  const state=match?.view()??{phase:'waiting',players:seats().map(({id,name,level})=>({id,name,level,bonus:canAssist()&&assisted.has(id)}))}
-  const data=JSON.stringify({...state,options,session,canAssist:canAssist(),report:show.snapshot()})
+  const state=match?.view()??{phase:'waiting',players:seats().map(({id,name,level})=>({id,name,level}))}
+  const data=JSON.stringify({...state,options,session,report:show.snapshot()})
   for(const {ws} of clients.values())if(ws.readyState===1&&!(ws.bufferedAmount>65536))ws.send(data)
   broadcastView?.(data)
   if(change)onChange?.()
@@ -27,9 +25,15 @@ export function createGame({host,session,hasDashboardEvent=()=>false,beforeStart
    if(match?.phase==='running')match.input(p,m)
    return
   }
+  if(m.type==='speed'){
+   if(leader&&match?.botsOnly&&m.round===match.round&&[1,8].includes(m.speed)){
+    match.rate=m.speed;publish()
+   }
+   return
+  }
   if(!leader||match&&(!show.done||session))return
   if(m.type==='start'){
-   const roster=seats().map(p=>({...p,bonus:canAssist()&&assisted.has(p.id)}))
+   const roster=seats()
    if(!roster.length||options.mode!=='sprint'&&roster.length<2)return
    show.stop()
    match=new Match(roster,options,++round,options.repeat?match?.seed:undefined)
@@ -42,14 +46,11 @@ export function createGame({host,session,hasDashboardEvent=()=>false,beforeStart
    options[m.key]=m.value
    if(options.mode==='rush'&&!options.seconds)options.seconds=120
   }
-  else if(m.type==='assist'&&canAssist()&&clients.has(m.id)&&typeof m.value==='boolean'){
-   if(m.value)assisted.add(m.id)
-   else assisted.delete(m.id)
-  }else if(m.type==='bot'){
+  else if(m.type==='bot'){
    if(m.action==='remove')bots.pop()
    else if(['add','fill'].includes(m.action)&&[0,1,2].includes(m.level)){
     const max=m.action==='fill'?12:Math.min(12,seats().length+1)
-    while(seats().length<max)bots.push({id:'bugbot'+bots.length,name:'Bot '+(bots.length+1),level:m.level})
+    while(seats().length<max)bots.push({id:'bugbot'+bots.length,name:'Bot '+(bots.length+1),level:bots.at(-1)?.level??m.level})
    }else if(m.action==='level'&&[0,1,2].includes(m.level)){
     const b=bots.find(b=>b.id===m.id)
     if(b)b.level=m.level
@@ -62,10 +63,11 @@ export function createGame({host,session,hasDashboardEvent=()=>false,beforeStart
   const now=performance.now(),delta=Math.min(500,now-previous)
   previous=now;carry+=delta;frame+=delta
   for(const p of match.players)if(p.level==null&&!clients.has(p.id)&&p.outAt==null&&(!p.finished||options.mode==='swap')&&(p.offline+=delta)>=15000)p.quit=true
-  while(carry>=10){
-   carry-=10;match.step()
+  // Keep the 10 ms simulation steps. Network, reconnect and podium use real time.
+  while(carry>=10/match.rate){
+   carry-=10/match.rate;match.step()
    if(match.phase==='finished'){
-    show.begin(match.players.length,match.awards,publish,950)
+    show.begin(match.players.length,match.awards,publish,closingMs)
     const humans=match.players.filter(p=>p.level==null)
     onResult?.({participants:humans.map(p=>p.id),places:match.places,dnfIds:humans.filter(p=>p.quit).map(p=>p.id),presentationDone:show.finished})
     publish(true);return
@@ -75,7 +77,6 @@ export function createGame({host,session,hasDashboardEvent=()=>false,beforeStart
  },20)
  function remove(id,quit){
   clients.delete(id)
-  if(quit)assisted.delete(id)
   const p=find(id)
   if(p){
    p.queue.length=0

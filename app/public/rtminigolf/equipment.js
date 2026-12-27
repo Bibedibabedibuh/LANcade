@@ -107,12 +107,9 @@ const heraldry=[
   ['#07123b','#224aa4','#619ce8','#12265f','#2a58c0'],
   ['#391251','#9e1d87','#ea71db','#5a1468','#d139bf']
 ]
-export function flag(g,c,phase,card=false){
+export function holeBase(g,c,phase,card=false){
   const [x,y]=c.cup,theme=c.scene==null?0:c.theme
   const motion=Math.sin(phase),size=card?1.38:1
-  const silver=['#393032','#f6f7e7','#998e79','#30282a']
-  const brass=['#5f3413','#fff8b6','#dc9131','#693319']
-  const alloy=theme?brass:silver
   g.save();g.translate(x,y);g.scale(size,size)
   g.lineJoin=g.lineCap='round'
   g.beginPath();g.moveTo(0,0);g.lineTo(66,34);g.lineTo(119,28+motion*3);g.lineTo(42,22);g.closePath()
@@ -120,36 +117,78 @@ export function flag(g,c,phase,card=false){
   g.beginPath();g.moveTo(0,0);g.lineTo(70,36);g.lineWidth=4;g.strokeStyle='#17101d68';g.stroke()
   ellipse(g,0,1,26,23,'#160d167d')
   ellipse(g,0,0,24,21,gradient(g,['#54342a','#a5814b','#fff4c9'],-5,-22,5,20))
-  ellipse(g,0,0,21,18.5,gradient(g,['#05040a','#0d0a14','#453630'],0,-10,0,22))
-  ellipse(g,0,2,17,14,'#07040b')
+  ellipse(g,0,0,21,18.5,gradient(g,['#080518f5','#130d1dec','#463644bf'],0,-18,0,18))
+  const depth=g.createRadialGradient(0,-2,2,0,-2,18)
+  depth.addColorStop(0,'#01000aff');depth.addColorStop(.7,'#090414de');depth.addColorStop(1,'#06020b00')
+  ellipse(g,0,0,20,18,depth)
   if(theme===2){
     g.shadowBlur=12;g.shadowColor='#ffbf5b'
     g.beginPath();g.ellipse(0,0,30,26,0,0,tau)
     g.setLineDash([6,5]);g.strokeStyle='#ffdc78';g.lineWidth=2;g.stroke()
     g.setLineDash([]);g.shadowColor='transparent'
   }
-  g.fillStyle=gradient(g,alloy,-3,0,3,0);g.fillRect(-3,-102,6,108)
-  for(const v of [-98,-57,0])g.fillRect(-5,v,10,5)
-  ellipse(g,0,-103,6,6,gradient(g,brass,-5,-108,5,-102))
+  g.restore()
+}
+export function flag(g,c,phase,card=false){
+  const [x,y]=c.cup,theme=c.theme,motion=Math.sin(phase),size=card?1.38:1
+  const brass=['#623216','#fff8b6','#dc9131','#693319']
+  const alloy=[['#393032','#f6f7e7','#998e79','#30282a'],brass,['#192442','#bffff9','#709cba','#34264c']][theme]
+  g.save();g.translate(x,y);g.scale(size,size)
+  g.lineJoin=g.lineCap='round'
+  g.fillStyle='#241829';g.fillRect(-4,-105,8,110)
+  g.fillStyle=gradient(g,alloy,-3,0,3,0);g.fillRect(-3,-102,6,107)
+  g.fillStyle=gradient(g,brass,-6,0,6,0)
+  for(const v of [-102,-60,-54,-2])g.fillRect(-5,v,10,4)
+  if(theme===0){
+    for(let i=0;i<3;i++){g.fillStyle='#af2516';g.fillRect(-3,-48+i*16,6,7)}
+  }
+  if(theme===2){
+    g.shadowColor='#88ffe9';g.shadowBlur=6
+    g.beginPath();g.moveTo(0,-120);g.lineTo(7,-110);g.lineTo(0,-101);g.lineTo(-7,-110);g.closePath()
+    g.fillStyle=gradient(g,['#379ab8','#caffff','#68fbff','#224380'],-7,0,7,0);g.fill()
+    g.strokeStyle='#352341';g.lineWidth=1.5;g.stroke();g.shadowBlur=0
+  }else ellipse(g,0,-106,6,6,gradient(g,brass,-5,-110,5,-104))
   const banner=new Path2D()
   const wave=u=>Math.sin(phase+u*5)*5*u
   for(let i=0;i<=30;i++){
     const u=i/30
-    banner.lineTo(3+u*64,-99+wave(u)+u*9)
+    banner.lineTo(3+u*66,-99+wave(u)+u*7)
   }
   for(let i=30;i>=0;i--){
     const u=i/30
-    banner.lineTo(3+u*64,-56+wave(u)-u*(theme===0?29:7)-(theme&&u>.66?(u-.66)*35:0))
+    const tail=theme===0?u*29:theme===1?u*6+Math.max(0,u-.75)*37:u*5+Math.max(0,u-.63)*56
+    banner.lineTo(3+u*66,-56+wave(u)-tail)
   }
   banner.closePath()
   g.shadowColor='#16080b8c';g.shadowBlur=4;g.shadowOffsetY=3
   g.fillStyle=gradient(g,heraldry[theme],-6+motion*8,-80,66,-89);g.fill(banner)
   g.shadowColor='transparent'
+  g.save();g.clip(banner)
+  for(let i=0;i<22;i++){
+    const u=i/22
+    g.beginPath();g.moveTo(3,-98+43*u)
+    for(let j=1;j<=16;j++)g.lineTo(3+4.2*j,-98+43*u+wave(j/16)+j*.34)
+    g.strokeStyle=i%2?'#ffffff20':'#24051d33';g.lineWidth=.85;g.stroke()
+  }
+  g.fillStyle=gradient(g,['#1d0b2555','#ffffff45','#40133055','#fff3b940','#12042777'],5,-90,64,-79+motion*9)
+  g.fillRect(2,-105,70,62)
+  g.restore()
   g.strokeStyle=theme?'#ffd477':'#fff2c2';g.lineWidth=2;g.stroke(banner)
+  g.setLineDash([2,3]);g.strokeStyle='#49283d99';g.lineWidth=1;g.stroke(banner);g.setLineDash([])
+  for(const y of [-96,-62])ellipse(g,5,y,2.4,2.4,'#ffe7a4')
   g.translate(25,-79+wave(.35))
   g.fillStyle=theme?'#ffe591':'#fffbea'
   if(theme===0){
-    g.rotate(.22);g.fillRect(-12,-15,6,31)
+    g.rotate(.18)
+    for(let i=0;i<2;i++){
+      g.beginPath();g.moveTo(-12+i*10,-10);g.lineTo(-4+i*10,0);g.lineTo(-12+i*10,10)
+      g.lineWidth=4;g.strokeStyle='#fff9dc';g.stroke()
+    }
+  }else if(theme===1){
+    g.translate(2,0)
+    g.beginPath();g.moveTo(-12,-9);g.lineTo(-6,-3);g.lineTo(0,-12);g.lineTo(6,-3);g.lineTo(12,-9)
+    g.lineTo(9,6);g.lineTo(-9,6);g.closePath();g.fill()
+    g.fillRect(-9,8,18,3);ellipse(g,0,0,2.5,2.5,'#294c8f')
   }else{
     g.beginPath()
     for(let i=0;i<16;i++){

@@ -1,5 +1,7 @@
 import {points,atPoint,castles,houses,forts,colors,disciplines,titles,clock,resultText} from './territories.js'
 import {place} from './goals.js'
+import {badge as challengeIcon,reorder} from './badges.js'
+import {mapWindow} from './echoes.js'
 import {fps} from './machine.js'
 
 const el=id=>document.getElementById(id)
@@ -33,9 +35,10 @@ export function flags(travel,view,close,retreatKey){
   rail.append(picker)
   function show(state,me,watching){
     const {players,match,t}=state,{sites,event,ids,seconds}=match
+    const pane=el('adventure'),modern=pane.dataset.graphics!=='original'
     const focused=atPoint(me,ids),site=sites[focused],lookup=id=>players.find(p=>p.id===id)
     const active=me?.run,final=event?.kind==='final',recent=match.history[0]
-    const danger=players.find(p=>p.online&&p.run&&sites[p.run.id]?.owner===me?.id&&p.id!==me?.id)
+    const danger=me&&players.find(p=>p.online&&p.run&&sites[p.run.id]?.owner===me.id&&p.id!==me.id)
     const attacks=players.filter(p=>p.online&&p.run&&sites[p.run.id]?.owner&&sites[p.run.id].owner!==p.id)
     if(round!==state.round){oldEvent=null;round=state.round;notice=0;lastAttack=null;signature=null;missed=null}
     const timer=el('objective').firstElementChild
@@ -45,36 +48,52 @@ export function flags(travel,view,close,retreatKey){
     const time=active?((t-active.start)/fps-active.credit).toFixed(1).replace('.',',')+' s':''
     const metric=active&&!['ride','speed','boss'].includes(site?.rule)?active.value+' · ':''
     const header=active?disciplines[site?.rule]+' · '+metric+time:site?name(focused)+' · '+disciplines[site.rule]:'World Domination'
+    const symbol=site?.rule||''
+    if(modern&&timer.dataset.discipline!==symbol){
+      timer.dataset.discipline=symbol
+      timer.querySelector('canvas')?.remove()
+      if(symbol)timer.append(challengeIcon(symbol))
+    }
     const message=danger?'⚔ '+name(danger.run.id):event&&!final?eventInfo(event):''
     content(timer.children[1],message&&seconds%6<2?message:header)
     const meter=el('objective').lastElementChild
     meter.max=final?Math.round(fps*120):match.end
     meter.value=match.end-t
-    const key=[state.round,focused,me?.id,me?.scene,me?.missed?.t,active?.flawless,seconds,recent?.n,event?.until,scores.hidden,players.map(p=>[p.id,p.run?.id,p.online,p.points,p.scene,p.level].join('.')).join(',')].join('/')
+    const ready=el('boot').hidden
+    const key=[state.round,ready,focused,me?.id,me?.scene,me?.missed?.t,active?.flawless,seconds,recent?.n,event?.until,scores.hidden,players.map(p=>[p.id,p.run?.id,p.online,p.points,p.scene,p.level].join('.')).join(',')].join('/')
     if(key===signature)return
     signature=key
     const alert=el('earned')
-    let popup=''
+    let popup='',icon=''
     if(recent&&recent.n!==notice){
       notice=recent.n
+      if(recent.old!==recent.player)icon='capture'
       popup=lookup(recent.player)?.name+' · '+name(recent.id)+' +'+recent.points
     }
-    if(danger&&lastAttack!==danger.run.id)popup='⚔ '+danger.name+' greift '+name(danger.run.id)+' an'
+    if(danger&&lastAttack!==danger.run.id){
+      icon=''
+      popup='⚔ '+danger.name+' greift '+name(danger.run.id)+' an'
+    }
     lastAttack=danger?.run.id
-    if(event&&event.until!==oldEvent){oldEvent=event.until;popup=eventInfo(event)}
+    if(event&&event.until!==oldEvent){oldEvent=event.until;icon=event.kind;popup=eventInfo(event)}
     if(me?.missed&&me.missed.t!==missed){
       missed=me.missed.t
-      if(t-missed<120)popup=name(me.missed.id)+' · '+me.missed.reason
+      if(t-missed<120){icon='';popup=name(me.missed.id)+' · '+me.missed.reason}
     }
-    if(popup){content(alert,popup);alert.hidden=false;alert.dataset.until=t+120}
+    if(popup){
+      alert.textContent=popup
+      if(icon&&pane.dataset.graphics==='ultra')alert.prepend(challengeIcon(icon))
+      alert.hidden=false;alert.dataset.until=t+120
+    }
     else if(t>Number(alert.dataset.until||0))alert.hidden=true
     const sorted=players.slice().sort((a,b)=>a.rank-b.rank)
     const makeRow=p=>{
       const row=node('button'),color=paint(p,players)
+      row.dataset.seat=p.id
       row.style.setProperty('--flag',color)
       row.className='flag-row'+(p.id===me?.id?' mine':'')
       const head=node('span');head.className='head';head.style.backgroundPositionY=(-p.skin*32)+'px'
-      const note=attacks.includes(p)?'⚔ ':''
+      const note=attacks.includes(p)?'⚔ ':'' 
       const rank=p.projected&&final?' → '+p.projected:''
       const loc=p.scene==='level'?' · '+place(p):''
       const detail=p.online?note+'○ '+(p.held||0)+' · +'+(p.income||0)+'/min'+loc:'Offline'
@@ -86,7 +105,7 @@ export function flags(travel,view,close,retreatKey){
     }
     const board=el('board')
     content(board.firstElementChild,final?'Rang → Prognose':'Rangliste')
-    board.querySelector('section').replaceChildren(...sorted.map(makeRow))
+    reorder(board.querySelector('section'),sorted.map(makeRow),pane.classList.contains('animated'))
     const [label,title,tip,area,count,head,list]=el('brief').children
     content(label,site?disciplines[site.rule]:'World Domination')
     content(title,site?name(focused):'Offene Welt')
@@ -100,11 +119,16 @@ export function flags(travel,view,close,retreatKey){
     const eventTitle=event&&titles[event.kind]+' · +'+event.bonus+' · '+clock((event.until-t)/fps)
     const missedStars=event?.kind==='stars'&&active&&!active.flawless&&event.targets.includes(active.id)
     const task=event&&eventTask(event,lookup(event.leader)?.name)+(missedStars?' In diesem Versuch kannst du noch das Gebiet erobern, der Bonus ist verloren.':'')
-    if(event)count.replaceChildren(node('b',eventTitle),node('span',task))
+    if(event){
+      const heading=node('b',eventTitle)
+      if(modern)heading.prepend(challengeIcon(event.kind))
+      count.replaceChildren(heading,node('span',task))
+    }
     else content(count,ids.filter(id=>!sites[id].owner).length+' freie Gebiete')
     head.hidden=!event&&!attacks.length&&!match.history.length
     content(head,event?'Bonusgebiete':attacks.length?'Angriffe':'Eroberungen')
-    const onMap=me?.scene==='map',side=scores.hidden
+    const onMap=ready&&me?.scene==='map',side=scores.hidden
+    const hint=ready&&me?.scene==='level'?retreatKey()+' · Zurück zur Karte':'Weltkarte'
     const attackRows=attacks.map(p=>node('p',p.name+' ⚔ '+name(p.run.id)))
     if(event){
       // Keep button identity across clock updates and keyboard navigation.
@@ -125,11 +149,11 @@ export function flags(travel,view,close,retreatKey){
     }else list.replaceChildren(...(attacks.length?attackRows:match.history.map(a=>node('p',lookup(a.player)?.name+' · '+name(a.id)+' +'+a.points))))
     const container=side?rail:scores
     if(picker.parentElement!==container)container.append(picker)
-    content(rail.querySelector('p'),watching?'Zuschauermodus':onMap?'Ziel wählen, mit B betreten':retreatKey()+' · Zurück zur Karte')
+    content(rail.querySelector('p'),watching?'Zuschauermodus':onMap?'Ziel wählen, mit B betreten':hint)
     if(!side){
       content(scores.querySelector('p'),[desc+mine,event?eventTitle+' · '+task+' '+event.targets.map(name).join(', '):'',final?'Pfeil = erwarteter Endrang bei gleichbleibendem Besitz, vor Auszeichnungen.':''].filter(Boolean).join(' · '))
       scores.querySelector('section').replaceChildren(...sorted.map(makeRow))
-      content(scores.querySelector(':scope > small'),watching?'Spieler zum Zuschauen wählen':onMap?'Schnellreise · Level wählen, dann mit B betreten':retreatKey()+' · Zurück zur Karte')
+      content(scores.querySelector(':scope > small'),watching?'Spieler zum Zuschauen wählen':onMap?'Schnellreise · Level wählen, dann mit B betreten':hint)
     }
     picker.hidden=!side&&(watching||!onMap)
     if(!picker.hidden){
@@ -183,12 +207,11 @@ const attack=[
   '   #wwww#   ','  # #ww# #  ',' #y#wwww#y# ','  #yw##wy#  ',
   ' #r#y##y#r# ','#r# #  # #r#','##        ##'
 ]
-function badge(ctx,rows,x,y){
+function badge(pixel,rows,x,y){
   const colors={'#':'#000',y:'#ffdf28',o:'#ef8c00',r:'#f84030',w:'#fff'}
   rows.forEach((row,j)=>{
     for(let i=0;i<row.length;i++)if(row[i]!==' '){
-      ctx.fillStyle=colors[row[i]]
-      ctx.fillRect(x+i,y+j,1,1)
+      pixel(x+i,y+j,colors[row[i]])
     }
   })
 }
@@ -197,48 +220,83 @@ function badge(ctx,rows,x,y){
 function ring(half){
   return half.concat([...half].reverse())
 }
-const smallRing=ring([
-  '     ###','   ##www','  #wwppp',' #wppppp',' #wppp  ','#wppp   ','#wpp    '
+// Half-widths in map pixels. Inset the silhouette twice to get the
+// black contour and the white highlight of the native water marker.
+// A pair masks asymmetric left/right edges of the original facade.
+function rim(top,widths,cutout){
+  const inset=a=>a.map((w,j)=>Math.max(0,Math.min(w-1,a[j-1]??0,a[j+1]??0)))
+  const white=inset(widths),fill=inset(white)
+  const half=Math.max(...widths)
+  const rows=widths.map((w,j)=>{
+    const hole=cutout[j]??0
+    const [left,right]=Array.isArray(hole)?hole:[hole,hole]
+    let row=''
+    for(let i=-half;i<half;i++){
+      const d=i<0?-i:i+1
+      row+=d>w||d<=(i<0?left:right)?' ':d>white[j]?'#':d>fill[j]?'w':'p'
+    }
+    return row
+  })
+  return {top,rows,half}
+}
+const small=rim(-8,ring([3,5,6,7,7,8,8]),ring([0,0,0,0,2,3,4]))
+// $67 and $69 have a 12×10 animated centre with a stepped outline.
+const largeRing=rim(-11,
+  ring([3,6,8,9,10,10,10,11,11,11]),
+  ring([0,0,0,0,0,2,4,5,6,6]))
+// The house narrows below the eaves. Towers extend to the shrubs,
+// while fortresses span the full tile.
+const houseRing=rim(-3,
+  [9,10,11,12,13,13,13,13,13,13,12,12,11,10,8,5],
+  [8,8,8,8,8,6,6,[6,7],[7,8],[6,7]])
+const castleRing=rim(-4,
+  [9,11,12,13,14,14,14,14,14,14,14,13,13,12,11,9,6],
+  [7,7,7,[7,8],8,8,8,8,8,[6,7],4])
+const fortRing=rim(-3,
+  [9,11,12,13,13,14,14,14,14,14,13,13,12,11,9,6],
+  Array(10).fill(8))
+// Two separate landings. The front staircase runs right down to the
+// next castle's crown, so only flank it and keep the centre open.
+const stairs=rim(-2,[10,12,13,14,14,14,14,13,12,10],Array(10).fill(8))
+const backDoor=rim(-10,
+  [9,11,12,13,13,14,14,14,14,13,13,12,11,9,6],
+  [8,8,8,8,8,8,7,6,4])
+const sunken=rim(-1,[10,11,11,12,12,12,11,11,10,9,8,6,4],Array(8).fill(8))
+const marker=new Map([
+  ...[46,57,62,66].map(id=>[id,largeRing]),
+  ...houses.map(id=>[id,houseRing]),
+  ...castles.map(id=>[id,castleRing]),
+  ...forts.map(id=>[id,fortRing]),
+  [49,stairs],[50,backDoor],[9,sunken],[29,sunken]
 ])
-const largeRing=ring([
-  '       ###','     ##www','   ##wwppp','  #wwppppp',' #wppppp  ',
-  ' #wppp    ','#wppp     ','#wpp      ','#wpp      '
-])
-// Foreshortened rim behind a 16px facade. Keep the entrance, door and
-// steps unobstructed. The two sunken courses also fill their entire tile.
-const doorstep=[
-  '  ##        ',' #wp        ',' #wp        ','#wpp        ',
-  '#wpp        ','#wpp        ',' #wp        ',' #wp        ',
-  '  #wpppppppp','   #wwpppppp','    ##wwpppp','      ##wwww','        ####'
-]
-const largePoints=new Set([46,57,62,66]) // Layer 1 tiles $67 and $69
-const buildings=new Set([...castles,...forts,...houses,8,20,63,69,9,29])
-function ownedGround(ctx,x,y,color,me,id){
-  const rows=buildings.has(id)?doorstep:largePoints.has(id)?largeRing:smallRing
-  // Bowser's gates sit higher. Leave space below the stairs for Larry's crown.
-  const top=rows===doorstep?(id===50?-9:id===49?-7:-1):-1-rows.length/2
-  const dx=me.x-me.cx-x,dy=me.y-me.cy-y
+function ownedGround(pixel,x,y,color,me,{rows,top,half}){
+  const dx=me&&me.x-me.cx-x,dy=me&&me.y-me.cy-y
   for(let j=0;j<rows.length;j++){
     const row=rows[j],v=j+top
     for(let i=0;i<row.length;i++){
-      if(row[i]===' ')continue
-      ctx.fillStyle=row[i]==='#'?'#000':row[i]==='w'?'#f7f7f7':color
-      // The local player is already part of the SNES frame.
-      const u=i-row.length
-      for(const col of [u,-1-u]){
-        if(v>=dy-12&&v<dy+7&&Math.abs(col-dx)<7)continue
-        ctx.fillRect(x+col,y+v,1,1)
-      }
+      const u=i-half
+      // The unmasked canvas path reserves space around the player.
+      if(row[i]===' '||me&&v>=dy-12&&v<dy+7&&Math.abs(u-dx)<7)continue
+      pixel(x+u,y+v,row[i]==='#'?'#000':row[i]==='w'?'#f7f7f7':color)
     }
   }
 }
-export function drawTerritories(ctx,state,me,placed){
-  const {match,players}=state
-  // The black map frame occupies columns 16/239 and rows 39/206.
-  const left=17,right=239,top=40,bottom=206
+export function drawTerritories(ctx,state,me,placed,masked=false){
   ctx.save()
   ctx.scale(3,3)
-  ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip()
+  territoryPixels(state,me,placed,masked,(x,y,color)=>{
+    ctx.fillStyle=color
+    ctx.fillRect(x,y,1,1)
+  })
+  ctx.restore()
+}
+
+export function territoryPixels(state,me,placed,masked,write){
+  const {match,players}=state
+  const {left,right,top,bottom}=mapWindow
+  function pixel(x,y,color){
+    if(x>=left&&x<right&&y>=top&&y<bottom)write(x,y,color)
+  }
   for(const id of match.ids){
     const [m,tx,ty]=points[id]
     if(me.map!==m)continue
@@ -248,25 +306,26 @@ export function drawTerritories(ctx,state,me,placed){
     const attacked=p&&players.some(a=>a.online&&a.id!==p.id&&a.run?.id===id)
     const hot=match.event?.targets.includes(id)
     const castle=castles.includes(id)
-    if(p)ownedGround(ctx,x,y,paint(p,players),me,id)
+    const ground=marker.get(id)??small
+    if(p)ownedGround(pixel,x,y,paint(p,players),masked?null:me,ground)
     if(castle){
-      // The Front Door is part of Bowser's taller, multi-tile castle.
-      const roof=id===49?48:id===50?25:17
+      // Bowser has two roof heights. Larry’s crown sits one pixel lower
+      // to clear the last step of the Front Door directly above it.
+      const roof=id===49?48:id===50?25:id===52?16:17
       const cx=Math.max(left+7,Math.min(right-7,x))
       const cy=Math.max(top,y-roof-crown.length-1)
-      badge(ctx,crown,cx-7,cy)
+      badge(pixel,crown,cx-7,cy)
       placed.push({left:cx*3,top:cy*3,width:14*3,height:crown.length*3})
     }
     if(!attacked&&!hot)continue
     // Keep special markers beside the entrance, clear of the ownership ring.
     const width=attacked&&hot?24:12
     const height=12
-    const gap=castle?15:p&&largePoints.has(id)?11:9
+    const gap=castle?15:p?ground.half+1:9
     const bx=x+gap+width<right?x+gap:x-gap-width
     const by=Math.max(top+1,y-5-height-(castle?6:0))
-    if(attacked)badge(ctx,attack,bx,by)
-    if(hot)badge(ctx,bonus,bx+(attacked?12:0),by)
+    if(attacked)badge(pixel,attack,bx,by)
+    if(hot)badge(pixel,bonus,bx+(attacked?12:0),by)
     placed.push({left:(bx+width/2)*3,top:by*3,width:width*3,height:height*3})
   }
-  ctx.restore()
 }

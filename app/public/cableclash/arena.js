@@ -27,29 +27,24 @@ export function gates({w,h,options}){
   return {cols:openings(w,dense),rows:openings(h,dense)}
 }
 
-// Half of the maze, rotated 180 degrees for the opposite starting side.
-// The outer lanes keep the two spawn areas connected even with walls on.
+// Walls lie on a three-cell pitch, leaving two clear lanes at every turn.
+// Rotate the upper half to give both starting sides the same layout.
 const halfMaze=[
-  '................',
-  '...###...#####..',
-  '...#.#...#...#..',
-  '.###.#.###.#.#..',
-  '...#...#...#....',
-  '.#.#####.#####..',
-  '.#.......#......',
-  '.###.###.#.####.',
-  '...#.#...#....#.',
-  '.....#.#####..#.'
+  '...####..#######',
+  '...#..#..#.....#',
+  '...#..#..#.....#',
+  '####..#..####..#',
+  '......#.....#...',
+  '......#.....#...',
+  '####..#..#######'
 ]
+export const mazeLeft=w=>(w-halfMaze[0].length)/2
 export function mazeCells(w,h){
   const result=[]
+  const top=h/2-halfMaze.length-1
   for(const [y,row] of halfMaze.entries())for(let x=0;x<row.length;x++){
     if(row[x]!=='#')continue
-    const c=y*w+(w-row.length)/2+x
-    result.push(c,w*h-1-c)
-  }
-  if(h>20){
-    const c=10*w+w/2-2
+    const c=(top+y)*w+mazeLeft(w)+x
     result.push(c,w*h-1-c)
   }
   return result

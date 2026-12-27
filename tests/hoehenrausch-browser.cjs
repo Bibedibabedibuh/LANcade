@@ -76,7 +76,6 @@ async function run(){
     await h.locator('#add').click()
     await h.locator('#start:enabled').waitFor()
     if(mode==='assist'){
-      await h.locator('.room-tab').nth(1).click()
       for(const value of [0,2]){
         await h.locator('#assist').selectOption(String(value))
         await until(()=>state.settings.assist===value)

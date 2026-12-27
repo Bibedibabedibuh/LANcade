@@ -27,7 +27,7 @@ function unlock(){
     audio=new AudioContext()
     master=audio.createGain()
     master.gain.value=.36
-    master.connect(audio.destination)
+    if(globalThis.LANcadeAudio?.effects!==false)master.connect(audio.destination)
   }
   if(audio.state==='suspended')audio.resume().catch(()=>{})
 }
@@ -181,6 +181,9 @@ function report(received){
     again:host()?()=>send({type:'lobby',round:state.round}):null,againLabel:'Neue Teams',
     back:()=>party.back(),backLabel:'Zur Lobby'})
 }
+const pullInfo=document.createElement('small')
+$('personal').append(pullInfo)
+let pullStart
 function receive(next){
   const now=performance.now(),changed=state?.phase!==next.phase||state.round!==next.round
   const previousHits=state&&me()?.hits
@@ -203,7 +206,13 @@ function receive(next){
     resize()
   }
   if(state.phase==='lobby')return menu()
+  if(changed)pullStart=now
+  const p=globalThis.lcPersonal,own=me()
   hud()
+  $('personal').hidden=!own||!(p?.pulls||p?.stats)
+  $('hits').hidden=$('personal').firstElementChild.hidden=p?.pulls===false
+  pullInfo.hidden=!own||!p?.stats
+  if(!pullInfo.hidden)text(pullInfo,(1000*own.hits/Math.max(1000,now-pullStart)).toFixed(1)+'/s')
   if(!changed&&me()?.hits>previousHits){
     // Only the server can confirm a pull. The button reacts immediately.
     tone(182,67,.12,.58)

@@ -51,6 +51,53 @@ test('Deluxe AI clears the crossings and hedge forks using controller inputs',()
   }
 })
 
+test('Wario Rally 2 bots recover from item hits on both jumps',t=>{
+  let seed
+  t.mock.method(Math,'random',()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296))
+  const track=tracks.indexOf(dx(35)),input=new Map()
+  // The original two sequences end in a ricochet on lap three. Forced
+  // draws also exercise a failed takeoff and a short second crossing.
+  for(const mirror of [false,true])for(const bot of [0,1,2])for(const sequence of [153,191,3,12,13,17,19,26]){
+    seed=Math.imul(sequence,0x9e3779b9)>>>0
+    const r=makeRace([{...roster[0],bot}],{mode:'race',track,cc:1,laps:3,preset:'custom',enabled:deluxeItems,mirror,weather:'clear'})
+    r.itemRandom.seed=0x4975
+    const [p]=r.players
+    for(let i=0;i<12000&&p.finish==null;i++){
+      if(sequence<32&&(r.tick===160||r.tick===1040||r.tick===1980))equip(p,sequence)
+      step(r,input)
+    }
+    const label='sequence='+sequence+' bot='+bot+' mirror='+mirror+' at '+p.x+','+p.y
+    assert.ok(p.finish!=null&&!p.dnf,label)
+    assert.equal(p.lap,3,label)
+  }
+})
+
+test('Wario Rally 2 distinguishes flying, aborted and short jumps from isolated landings',()=>{
+  for(const mirror of [false,true]){
+    const r=start(dx(35),mirror),{road}=r,flip=mirror?-1:1
+    for(const [x,y,s,lower] of [[34,-90,867,214],[-14,-88,869,262],[31,81,1522,1039]]){
+      const pose={x,y:y*flip,s:road.length+s,side:0,padBot:true}
+      const projection=road.locate(pose)
+      assert.ok(Math.abs(projection.s-road.length-lower)<7)
+      assert.ok(Math.abs(road.locate({...pose,air:4,rampZ:900}).s-pose.s)<7)
+      assert.ok(Math.abs(road.locate({...pose,s:projection.s}).s-projection.s)<2)
+    }
+    assert.ok(road.locate({x:40,y:-105.22*flip,s:852,side:0,padBot:true}).s>840)
+    assert.equal(road.rallySection(-48,-124*flip),0)
+    assert.equal(road.rallySection(32,-90*flip),1)
+    assert.equal(road.rallySection(32,81*flip),2)
+    const p=r.players[0]
+    r.tick=1
+    Object.assign(p,{x:-48,y:-124*flip,s:710,side:35,gate:2,linePass:0})
+    step(r,inputs)
+    assert.ok(p.rescue>0&&p.fall.target.s<710)
+    for(let i=0;i<300&&p.rescue;i++)step(r,inputs)
+    assert.equal(p.rescue,0)
+    assert.equal(road.rallySection(p.x,p.y),1)
+    assert.equal(p.lap,0)
+  }
+})
+
 test('Surface changes are consistent on host and mirror clients',()=>{
   for(const id of [25,35,45,27,40])for(const mirror of [false,true]){
     const t=maps.find(t=>t.id==='dx-'+id),r=start(t,mirror)
@@ -328,3 +375,5 @@ test('Ten minutes of native Deluxe movement survive packing and seeking',()=>{
     assert.equal(crc32(data),expected,id)
   }
 })
+
+

@@ -29,8 +29,8 @@ const fork=()=>machine(mod,{snapshot:seed.memory()})
 const home=seed.ram()
 assert.ok(rest(home))
 assert.deepEqual(buildings(home),intact)
-assert.equal(home[0x1f2e],95)
-assert.equal(Array.from(home.slice(0x1f02,0x1f11),v=>v.toString(2)).join('').match(/1/g).length,95)
+assert.equal(home[0x1f2e],87)
+assert.equal(Array.from(home.slice(0x1f02,0x1f11),v=>v.toString(2)).join('').match(/1/g).length,87)
 assert.ok(area.ids.every(id=>home[0x1ea2+id]&128))
 
 // Use accelerated walking to traverse the bank 04 graph in the scratch
@@ -56,7 +56,7 @@ for(const node of queue){
   }
 }
 assert.deepEqual(area.ids.filter(id=>!visited.has(id)),[])
-assert.equal(visited.has(3),false)
+for(const id of [3,8,20,63,69])assert.equal(visited.has(id),false,'closed node '+id)
 {
   const game=fork(),r=game.ram(),step=k=>zoneStep(game,area,k)
   step(travel+3)
@@ -72,47 +72,71 @@ assert.equal(visited.has(3),false)
   assert.ok(rest(r))
   assert.deepEqual([r[0x1f1f],r[0x1f21],r[0x1ea5],r[0x1ea6]&8,r[0x1f03]&8],[5,10,0,0,0])
 }
-console.log('PASS 95 events, all 74 courses reachable without fast travel')
-const switches=[8,20,69,63]
+assert.equal(area.ids.length,70)
+console.log('PASS 87 events, all 70 courses reachable without fast travel')
+const branches=[[41,20,16,1],[9,8,64,2],[60,63,128,2],[68,69,128,2]]
+for(const [id,palace,dir,exit] of [...branches,[43],[37],[11]]){
+  const game=fork(),r=game.ram(),step=k=>zoneStep(game,area,k)
+  if(palace){
+    assert.equal(r.subarray(0xd000,0xd800).includes(palace),false)
+    step(travel+palace)
+    assert.ok(rest(r))
+    assert.equal(r[0x1f1f],home[0x1f1f])
+    assert.equal(r[0x1ea2+palace],0)
+  }
+  step(travel+id)
+  for(let n=0;n<200&&!rest(r);n++)step(0)
+  if(dir){
+    assert.equal(r[0x1ea2+id]&(128/dir),0)
+    step(dir)
+    assert.ok(rest(r),'closed approach '+id)
+  }
+  for(let n=0;n<310&&r[256]!==20;n++)step(n===1?1:0)
+  assert.equal(r[0x13bf],id)
+  assert.equal(r[256],20)
+  // Feed the native post-goal state. No controller input to dismiss prompts.
+  r[0xdd5]=exit||1;r[0x1de9]=1;r[0x13ce]=1;r[256]=11
+  if(!palace)r[0x13ca]=1 // request the normal post-clear save prompt
+  for(let n=0;n<180;n++){
+    step(0)
+    assert.ok(r[256]!==14||r[0x1b87]===0,'unexpected overworld prompt '+id)
+  }
+  assert.ok(rest(r),'map ready without confirmation '+id)
+  if(!palace){
+    assert.equal(r[0x13ca],0)
+    assert.equal(r[0x1f49+id],home[0x1ea2+id],'save buffer retained '+id)
+  }
+  assert.equal(r[0x1ea2+id],home[0x1ea2+id])
+  assert.deepEqual(r.slice(0x1f02,0x1f11),home.slice(0x1f02,0x1f11))
+  if(palace){
+    assert.deepEqual([r[0x1f11],r[0x1f1f],r[0x1f21]],points[id])
+    assert.equal(r.subarray(0xd000,0xd800).includes(palace),false)
+    step(dir)
+    assert.ok(rest(r))
+  }
+}
+console.log('PASS palace routes disabled, normal and secret exits, no Save & Continue')
 for(const id of area.ids){
   const game=fork(),r=game.ram()
   zoneStep(game,area,travel+id)
   for(let n=0;n<200&&(r[256]!==14||r[0x13d9]!==3);n++)zoneStep(game,area,0)
   assert.ok(rest(r))
-  const replay=switches.includes(id)||castles.includes(id)||forts.includes(id)
+  const replay=castles.includes(id)||forts.includes(id)
   if(replay)assert.deepEqual(buildings(r),intact)
   for(let t=0;t<310&&r[256]!==20;t++)zoneStep(game,area,t===1?1:0)
   assert.deepEqual([r[256],r[0x13bf]],[20,id])
-  assert.deepEqual([...r.slice(0x1f27,0x1f2b)],switches.map(n=>Number(n!==id)))
+  assert.deepEqual([...r.slice(0x1f27,0x1f2b)],[1,1,1,1])
   if(replay){
     // Let the castle intro finish, then leave with Start + Select.
     for(let n=0;n<1000&&!rest(r);n++)zoneStep(game,area,r[0x13d4]?4:n%60===37?8:0)
     assert.ok(rest(r),'return to map '+id)
     assert.deepEqual(buildings(r),intact)
-    assert.equal(r[0x1f2e],95)
+    assert.equal(r[0x1f2e],87)
     assert.deepEqual([...r.slice(0x1f27,0x1f2b)],[1,1,1,1])
     for(let t=0;t<310&&r[256]!==20;t++)zoneStep(game,area,t===1?1:0)
     assert.deepEqual([r[256],r[0x13bf]],[20,id])
-    assert.deepEqual([...r.slice(0x1f27,0x1f2b)],switches.map(n=>Number(n!==id)))
+    assert.deepEqual([...r.slice(0x1f27,0x1f2b)],[1,1,1,1])
     console.log('Re-entered',id)
-    if(switches.includes(id)){
-      // Skip the approach by starting a pipe transition at screen 2.
-      // The game loads the real second room and handles the jump and exit.
-      const step=key=>zoneStep(game,area,key)
-      r[0x95]=2;r[0x71]=6;r[0x89]=0;r[0x88]=2
-      for(let n=0;n<50&&r[256]===20;n++)step(0)
-      for(let n=0;n<280&&r[256]!==20;n++)step(0)
-      for(let n=0;n<500&&r[0x94]+256*r[0x95]<580;n++)step(128)
-      for(let n=0;n<150&&!r[0x1493];n++)step(n<15?129:1)
-      assert.ok(r[0x13d2]&&r[0x1493],'switch exit '+id)
-      assert.deepEqual([...r.slice(0x1f27,0x1f2b)],[1,1,1,1])
-      for(let n=0;n<1500&&!rest(r);n++)step(n%40===5?1:0)
-      assert.ok(rest(r))
-      assert.equal(r[0x1f2e],95)
-      for(let n=0;n<310&&r[256]!==20;n++)step(n%60===3?1:0)
-      assert.deepEqual([r[256],r[0x13bf],r[0x1f27+switches.indexOf(id)]],[20,id,0])
-      console.log('Replayed after switch exit',id)
-    }
   }
 }
 console.log('Open entrances',area.ids.length)

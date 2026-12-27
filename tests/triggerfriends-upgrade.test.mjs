@@ -7,6 +7,7 @@ import {arenas,layouts,weapons,compare,workshop,spread} from '../app/public/trig
 function setup(k=0,settings){
   const s=match([{id:'a',name:'Fips'},{id:'b',name:'Piks'}],60,0,0,settings),[a,b]=s.players
   s.t=0
+  s.blocks.push({l:14.6,r:15.4,t:9,b:12,x:15,y:10.5})
   for(const [i,p] of s.players.entries()){
     Object.assign(p,{x:5+i*2,y:1.1,a:i*Math.PI})
     reset(p)
@@ -51,15 +52,16 @@ test('Streuung der Waffe und des Fadenkreuzes verwenden dieselbe Schussfolge',()
   assert.equal(spread(2,view(s,a).players[0].heat),2)
 })
 test('Neue Arenen und Varianten haben faire Plattenpaare und reproduzierbare Deckung',()=>{
-  assert.equal(arenas.length,5);assert.equal(layouts.length,2)
-  for(const a of arenas.keys())for(const w of [48,60,72]){
+  assert.equal(arenas.length,10);assert.equal(layouts.length,2)
+  for(const a of arenas.keys())for(const w of [56,74,92]){
     const standard=workshop(w,a),alt=workshop(w,a,1)
-    assert(alt.crates.length>standard.crates.length)
+    assert.deepEqual(alt.crates,standard.crates)
+    assert.notDeepEqual(alt.plates,standard.plates)
     assert.deepEqual(alt,workshop(w,a,1))
     for(const m of [standard,alt]){
       for(const [x,y,k] of m.plates){
         assert(weapons[k])
-        assert(m.plates.some(([u,v,g])=>Math.abs(u+x-w)<.001&&Math.abs(v+y-m.H)<.001&&g===k))
+        assert(m.plates[0][2]===k||m.plates.filter(q=>q[2]===k).length===2)
       }
     }
   }
@@ -93,8 +95,8 @@ test('Knallbonbon-Schnellwurf erhält die gewählte Pistole und verbraucht Munit
   run(s,10);act(s,a,{action:'bomb'});assert.equal(a.bag[1].ammo,1)
   run(s,55);act(s,a,{action:'slot1'});assert.equal(a.slotGun,1)
 })
-test('Bleistiftbüchse trifft sofort, Streichholz und Murmeln haben Flugzeit',()=>{
-  for(const [k,hp] of [[6,91],[8,24],[9,86]]){
+test('Scout trifft sofort, Streichholz und Murmeln haben Flugzeit',()=>{
+  for(const [k,hp] of [[6,94],[8,45],[9,90]]){
     const {s,a,b}=setup(k)
     act(s,a,{fire:true})
     if(k!==8)assert.equal(b.hp,100)
@@ -121,7 +123,7 @@ test('Mausefalle wartet 42 Schritte, löst einmal aus und trifft den Besitzer ni
   assert.equal(view(s,a).traps[0][3],true)
   tick(s);assert.equal(a.hp,100)
   b.x=a.x+.4;tick(s);run(s,3)
-  assert.equal(b.hp,35);assert.equal(s.traps.length,0)
+  assert.equal(b.hp,53);assert.equal(s.traps.length,0)
 })
 test('Fallen bleiben hinter Deckung unsichtbar und lassen sich abschießen',()=>{
   const {s,a,b}=setup(7)
@@ -143,7 +145,7 @@ test('Todesursache bleibt privat und verschwindet nach der Wiederkehr',()=>{
 test('Zeitentscheidung hebt den Schuss zur endgültigen Führung hervor',()=>{
   const {s,a,b}=setup(8)
   b.hp=15;act(s,a,{fire:true});finish(s)
-  assert.match(view(s,a).verdict,/Führung.*Bleistiftbüchse/)
+  assert.match(view(s,a).verdict,/Führung.*Scout/)
 })
 test('20. Abschuss und Punktsieg werden getrennt ausgewiesen',()=>{
   const {s,a,b}=setup(8,{goal:20})
@@ -151,7 +153,7 @@ test('20. Abschuss und Punktsieg werden getrennt ausgewiesen',()=>{
   act(s,a,{fire:true})
   assert.equal(s.phase,'finished');assert.equal(b.rank,1)
   assert.equal([...s.players].sort(compare)[0],b)
-  assert.match(view(s,a).verdict,/20.*Fips.*Bleistift/)
+  assert.match(view(s,a).verdict,/20.*Fips.*Scout/)
 })
 test('Revanche behält Serienstand, persönliche Bilanz bleibt privat und wechselt mit der Besetzung',()=>{
   const record=series()

@@ -11,7 +11,7 @@ const touch=false
 const levels=['Leicht','Mittel','Schwer'],held=new Map()
 let camera={}
 let socket,stopped=false,seq=0,pending=[],id,state,old,received,follow,last,mode,layout={},padBefore=new Set()
-let fx=!matchMedia('(prefers-reduced-motion: reduce)').matches,music=true
+let music=true
 const time=ms=>Math.floor(Math.round(ms)/60000)+':'+(Math.round(ms)%60000/1000).toFixed(3).replace('.',',').padStart(6,'0')
 const me=()=>state?.players.find(p=>p.id===id)
 const ranked=()=>state.players.slice().sort((a,b)=>a.rank-b.rank||(a.finish??0)-(b.finish??0))
@@ -295,7 +295,7 @@ function display(now){
     return copy
   })
   const focus=focusPlayer(),p=s.players[focus.slot],watch=watching()
-  const feet=draw($('world'),s,p,!watch,fx,touch&&!watch,camera)
+  const feet=draw($('world'),s,p,!watch,!LANcadeMotion.matches,touch&&!watch,camera)
   // Keep the landing cue clear of the runner during high jumps.
   const hintBox=$('hint')
   if(feet<.28+51/camera.height)hintBox.classList.add('below')
@@ -313,7 +313,7 @@ function display(now){
   const effect=shooting?'Feuerblume':mouth==='key'?'Schlüssel':mouth?'Ausspucken':p.carry==='key'?'Schlüssel':p.carry==='switch'?'P-Schalter':p.carry?'Werfen':reserve?'Reserve':
     p.shield>elapsed?'Schild':p.star>elapsed?'Superstern':
     p.boost>elapsed||charged?'Münzschub':p.riding?'Yoshi':p.cape?'Cape-Feder':ITEMS[p.item]||(p.big?'Superpilz':'Kein Item')
-  inventory($('itemIcon'),icon,elapsed,fx,!!s.actors)
+  inventory($('itemIcon'),icon,elapsed,!LANcadeMotion.matches,!!s.actors)
   text($('itemName'),effect)
   const timer=p.shield>elapsed?p.shield:p.boost
   const shots=shooting?s.fireballs.filter(r=>r.owner===p.slot&&r.burst==null).length:0

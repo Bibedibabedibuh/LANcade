@@ -43,6 +43,18 @@ const dialog=$('retroDialog'),body=$('retroBody')
 const en=()=>document.documentElement.lang==='en'
 const t=(de,english)=>en()?english:de
 let game=null,key='',prefs={games:{}},room,preview,previewFrame,draft,reset=false
+// Motion is profile-wide, independent of custom per-game display presets.
+const motion=window.LANcadeMotion
+const effective=p=>motion.matches&&p.noise?{...p,noise:0}:p
+function motionLabels(){
+  $('effectsNormal').ariaPressed=String(!motion.matches)
+  $('effectsReduced').ariaPressed=String(motion.matches)
+  $('retro-noise').disabled=motion.matches
+}
+motion.addEventListener('change',()=>{
+  if(dialog.open)motionLabels()
+  room?.apply(dialog.open?draft:current())
+})
 const standard=()=>preset(pixelGames.has(game)?'sharp':'original')
 const shared=()=>prefs.global||standard()
 const current=()=>prefs.games[game]?.inherited?shared():prefs.games[game]||shared()
@@ -56,6 +68,7 @@ function profile(id){
   try{
     const saved=key&&JSON.parse(localStorage.getItem(key))
     prefs.global=valid(saved?.global)
+    if(typeof saved?.reduced==='boolean')prefs.reduced=saved.reduced
     for(const name of Object.keys(fields)){
       const custom=valid(saved?.games?.[name])
       if(custom)prefs.games[name]={...custom,inherited:saved.games[name].inherited===true}
@@ -71,6 +84,7 @@ function profile(id){
       }
     }
   }catch{}
+  motion.use(prefs.reduced)
   room?.apply(current())
 }
 function same(p){
@@ -204,7 +218,7 @@ function attach(frame){
   observer.observe(doc.body,{attributes:true,attributeFilter:['class']})
   win.addEventListener('resize',refresh)
   doc.addEventListener('visibilitychange',refresh)
-  room={target,apply(p){settings=p;refresh()},dispose(){
+  room={target,apply(p){win.LANcadeMotion?.use(motion.matches);settings=effective(p);refresh()},dispose(){
     for(const name of pointerEvents)win.removeEventListener(name,unwarp,true)
     observer.disconnect();win.cancelAnimationFrame(raf);remove();surface?.dispose()
     win.removeEventListener('keydown',shortcut,true)
@@ -270,6 +284,7 @@ function open(){
   const doc=$('game').querySelector('iframe')?.contentDocument
   if(doc?.pointerLockElement)doc.exitPointerLock()
   if(doc?.fullscreenElement)doc.exitFullscreen().catch(()=>{})
+  let reduced=prefs.reduced
   let inherited=!!game&&(!prefs.games[game]||prefs.games[game].inherited)
   let custom=prefs.games[game]&&{...prefs.games[game]}
   draft={...current()}
@@ -281,6 +296,13 @@ function open(){
   dialog.querySelector('.x').ariaLabel=t('Schließen','Close')
   body.innerHTML=`
     <div class="retro-head"><div class="retro-kicker"></div><h2 id="retroTitle">${t('Grafik & Retro','Graphics & Retro')}</h2></div>
+    <section class="retro-effects">
+      <div><h3 id="effectsTitle">${t('Grafische Effekte','Visual effects')}</h3>
+        <p id="effectsHint">${t('Für alle Spiele auf diesem Gerät. Reduziert Kamerabeben, Lichtblitze und Partikel.','For all games on this device. Reduces camera shake, flashes and particles.')}</p></div>
+      <div class="retro-mode" role="group" aria-labelledby="effectsTitle" aria-describedby="effectsHint">
+        <button id="effectsNormal">Normal</button><button id="effectsReduced">${t('Reduziert','Reduced')}</button>
+      </div>
+    </section>
     ${game?`<div class="retro-mode" role="group" aria-label="${t('Grafikeinstellungen','Graphics settings')}">
       <button id="retroGlobal">${t('Global nutzen','Use global')}</button>
       <button id="retroCustom">${t('Eigene Einstellungen','Custom settings')}</button>
@@ -331,6 +353,8 @@ function open(){
     dos:t('Reduzierte VGA-Farbpalette mit klaren Konturen.','Reduced VGA palette with crisp edges.')
   }
   function show(){
+    motion.use(reduced)
+    motionLabels()
     const auto=reset
     if(game){
       $('retroGlobal').ariaPressed=String(inherited)
@@ -346,7 +370,7 @@ function open(){
     $('retroInfo').textContent=auto?t('Automatisch · Sharp Bilinear für Pixelspiele, sonst Original.','Automatic · Sharp Bilinear for pixel games, otherwise Original.'):(same(draft)?'':t('Angepasst · ','Custom · '))+desc[draft.id]
     $('retroScope').textContent=!game?t('Globaler Standard. Eigene Spieleinstellungen bleiben erhalten.','Global default. Custom game settings are preserved.'):
       inherited?t('Folgt dem globalen Profil. Änderungen gelten nur für dieses Spiel.','Follows the global profile. Edits apply only to this game.'):
-      t('Nur für dieses Spiel. Globale Änderungen haben hier keine Wirkung.','Only for this game. Global changes do not affect it.')
+      t('Dieses Filterprofil gilt nur für dieses Spiel.','This filter preset applies only to this game.')
     room?.apply(draft)
   }
   for(const [id,[title]] of Object.entries(presets)){
@@ -362,15 +386,18 @@ function open(){
     row.querySelector('input').oninput=e=>{edit();draft[name]=e.target.valueAsNumber;show()}
     $(i<3?'retroSliders':'retroExtra').append(row)
   }
+  $('effectsNormal').onclick=()=>{reduced=false;show()}
+  $('effectsReduced').onclick=()=>{reduced=true;show()}
   $('retroMenu').onchange=e=>{edit();draft.menus=e.target.checked;show()}
   $('retroCancel').onclick=()=>dialog.close()
   $('retroReset').onclick=()=>{
     reset=!game
+    if(!game)reduced=undefined
     draft=standard()
     show()
   }
   $('retroApply').onclick=()=>{
-    const updated={...prefs,games:{...prefs.games}}
+    const updated={...prefs,reduced,games:{...prefs.games}}
     if(!game){
       updated.global=reset?null:draft
       for(const id of pending)updated.games[id]={...prefs.games[id],inherited:true}
@@ -407,14 +434,15 @@ function open(){
       last=now
       let image=room?.target()
       if(!image?.clientWidth||!image.clientHeight)image=fallback
-      if(!image.dataset.retroSource)image.composeFrame?.(draft)
+      const settings=effective(draft)
+      if(!image.dataset.retroSource)image.composeFrame?.(settings)
       const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height
-      const config=JSON.stringify(draft)+innerWidth+','+innerHeight
-      if(w&&h&&image.complete!==false&&(image.tagName==='CANVAS'||draft.noise||image!==lastImage||lastConfig!==config)){
+      const config=JSON.stringify(settings)+innerWidth+','+innerHeight
+      if(w&&h&&image.complete!==false&&(image.tagName==='CANVAS'||settings.noise||image!==lastImage||lastConfig!==config)){
         lastImage=image;lastConfig=config
         const box=$('retroPreview'),scale=Math.min(box.clientWidth/w,box.clientHeight/h)
         preview.canvas.style.width=w*scale+'px';preview.canvas.style.height=h*scale+'px'
-        preview.paint(image,draft,w*scale,h*scale,now,true)
+        preview.paint(image,settings,w*scale,h*scale,now,true)
       }
     }
     previewFrame=requestAnimationFrame(render)
@@ -425,6 +453,7 @@ dialog.addEventListener('close',()=>{
   dialog.classList.remove('retro-large')
   dialog.oncancel=null
   cancelAnimationFrame(previewFrame)
+  motion.use(prefs.reduced)
   room?.apply(current())
 })
 function labels(){

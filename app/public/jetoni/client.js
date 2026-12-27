@@ -1,12 +1,13 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let S,mode='',exited=false,lane=2,board=$('board'),ctx=board.getContext('2d'),shown='',prev='',seen=0,creditSeen=0,noticeSeen='',active=[],discs=[],sceneTime=0,lastSync=0;
-let calm=localStorage.calm==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches&&localStorage.calm!=='0',audio,muted=localStorage.mute==='1';
+let calm=LANcadeMotion.matches,audio,muted=localStorage.mute==='1';
+LANcadeMotion.addEventListener('change',()=>{calm=LANcadeMotion.matches})
 function tone(freq,d=.09,v=.034,delay=0){
   if(muted||!audio||document.hidden)return;
   const time=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain();
   osc.type='square';osc.frequency.value=freq;gain.gain.setValueAtTime(v,time);gain.gain.exponentialRampToValueAtTime(.0001,time+d);
-  osc.connect(gain);gain.connect(audio.destination);osc.start(time);osc.stop(time+d)
+  osc.connect(gain);if(globalThis.LANcadeAudio?.effects!==false)gain.connect(audio.destination);osc.start(time);osc.stop(time+d)
 }
 document.addEventListener('pointerdown',()=>{if(exited)return;try{if(!audio&&!muted)audio=new AudioContext();audio?.resume().catch(()=>{})}catch{}},{passive:true});
 function sound(){ $('sound').textContent=muted?'×♫':'♫';$('sound').title=muted?'Ton an':'Ton aus'}
@@ -129,7 +130,7 @@ function frame(t){
   const coins=discs.map(([x,y,k,id,x0,y0,z,z0])=>{
     let u=Math.min(1,Math.max(0,elapsed/132));return [x0+(x-x0)*u,y0+(y-y0)*u,k,id,z0+(z-z0)*u]
   });
-  drawBoard(ctx,{color:seatColor(S.me),pot:S.pot,coins,...trayState(sceneTime+elapsed,t),push:.72+.68*Math.cos((sceneTime+elapsed)*pi/1150)},t,lane,render,calm)
+  drawBoard(ctx,{color:seatColor(S.me),pot:S.pot,coins,ownDrops,...trayState(sceneTime+elapsed,t),push:.72+.68*Math.cos((sceneTime+elapsed)*pi/1150)},t,lane,render,calm)
   shopFrame(t)
 }
 let drawAt=0;
@@ -139,6 +140,7 @@ function loop(t){
   if(t-drawAt>=(calm?98:39)){frame(t);drawAt=t}
   requestAnimationFrame(loop)
 }
+const ownDrops=new Set()
 function rank(){
   const rows=$('rows'),sorted=S.players.slice().sort((a,b)=>b.score-a.score);
   // Keep the meters mounted while scores change, including during a gift click.
@@ -173,6 +175,9 @@ function rank(){
       gauge.classList.toggle('high',value>=65)
     }
   });
+  const profit=me().score-(S.startCash??0)
+  $('profit').hidden=!globalThis.lcPersonal?.profit||S.startCash==null
+  $('profit').textContent=(document.documentElement.lang==='en'?'Net ':'Bilanz ')+(profit>0?'+':'')+profit
   $('debt').hidden=me().cash===me().score;$('debt').textContent='Mit offenen Krediten · '+me().score+' netto';
 }
 function sync(d){
@@ -186,7 +191,7 @@ function sync(d){
   }
   if(!old?.players||old.round!==d.round){
     stopVictory();deliveries=[];queue=[];$('toast').hidden=true;
-    seen=old?.players?0:d.events.at(-1)?.seq||0;creditSeen=old?.players?0:d.loans.at(-1)?.seq||0;lane=d.lane;active=[];discs=[];latest=0;
+    seen=old?.players?0:d.events.at(-1)?.seq||0;creditSeen=old?.players?0:d.loans.at(-1)?.seq||0;lane=d.lane;active=[];discs=[];ownDrops.clear();latest=0;
     fixedLane=false;resetBoardFX();resetTray();$('banner').hidden=true;
     closeDialog()
     if(d.watch){
@@ -194,6 +199,11 @@ function sync(d){
     }
   }
   if(d.coins){
+    // Each flight keeps its id as it lands on the pusher. Do not mark
+    // starting coins or another player's redirected drops.
+    const liveIds=new Set(d.coins.map(a=>a[3]))
+    for(const f of d.flights||[])if(f.src===d.me){ownDrops.add(f.id);liveIds.add(f.id)}
+    for(const id of ownDrops)if(!liveIds.has(id))ownDrops.delete(id)
     const from=new Map(discs.map(a=>[a[3],a]));
     discs=d.coins.map(([x,y,k,id,z])=>{let before=from.get(id);return [x/100,y/100,k,id,before?.[0]??x/100,before?.[1]??y/100,z,before?.[6]??z]});
     lastSync=performance.now();sceneTime=d.clock

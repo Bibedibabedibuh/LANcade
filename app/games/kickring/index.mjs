@@ -1,5 +1,6 @@
 import {Presentation,honors} from '../../presentation.mjs'
 import { Match, names, clamp, empty, TACKLE_STUN_MS, MAX_TEAMS } from '../../public/kickring/game.js'
+import { kickringPortraits } from '../../public/kickring/portraits.js'
 
 // Each tab talks directly to the LAN server. A player's numeric ID is private
 // to this match and is never the cookie used to resume a party session.
@@ -66,7 +67,10 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     const data=match?match.frame():{teams:roster().map(t=>({...t,f:0}))}
     for(const peer of peers.values()){
       const seat=seats.get(peer.id)
-      if(seat&&data.teams[seat.k]?.id===peer.id)data.teams[seat.k].partyId=peer.portraitKey
+      if(seat&&data.teams[seat.k]?.id===peer.id){
+        data.teams[seat.k].partyId=peer.portraitKey
+        if(peer.face)data.teams[seat.k].face=peer.face
+      }
     }
     const frame = JSON.stringify({ report:podium.snapshot(),num, sec, size, obstacles, fields: 1, ballCount, stunMs, round, paused,
       ...data })
@@ -144,6 +148,13 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     if (!seat) return
     // Apply each tap to the current roster, even if several arrive per frame.
     // The engine plays every empty team, so keep two teams and every human.
+    if(m.type==='portrait'){
+      if(!match&&Number.isInteger(m.face)&&m.face>=0&&m.face<=kickringPortraits.length&&m.face!==(peer.face||0)){
+        peer.face=m.face
+        push()
+      }
+      return
+    }
     if (m.type === 'bot') {
       if (peer.uid !== host.id || match) return
       if (m.action === 'add' && num < MAX_TEAMS) num++

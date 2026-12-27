@@ -23,9 +23,11 @@ export class Sound{
     osc.stop(t+len)
   }
   play(name){
+    if(globalThis.LANcadeAudio?.effects===false)return
     patterns[name]?.forEach((hz,i)=>this.tone(hz,.14,.065,i*.065,name==='crash'||name==='self'?'square':'sine'))
   }
   music(time,end){
+    if(globalThis.LANcadeAudio?.music===false)return
     const late=end-time<=15000
     const b=Math.floor(time/(late?166:220))
     if(b===this.beat)return

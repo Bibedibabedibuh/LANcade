@@ -1,5 +1,5 @@
-import {weapon} from './wood.js'
-import {dist,trace,sees} from './rules.js'
+import {weapon} from './field.js'
+import {dist,trace,sees,clear} from './rules.js'
 const tau=Math.PI*2
 // Read the Toybox TNT sheet directly. Its renderer assumes a tile grid and
 // a document-relative path, while this game uses continuous world units.
@@ -21,6 +21,7 @@ export const fxReady=sheet.decode().then(()=>{
   }
 })
 function prop(c,name,size){
+  if(!sprites[name])return
   const tile=sprites[name],unit=size/Math.max(tile.width,tile.height)
   const w=tile.width*unit,h=tile.height*unit
   c.drawImage(tile,-w/2,-h/2,w,h)
@@ -132,6 +133,19 @@ export function effects(){
       parts.push({type,x,y,k,t,life,z,up,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
         spin:speed?(random()-.5)*17:0,a:type==='present'?0:angle})
     }
+    function scatter(){
+      for(const type of ['bone','heart','eye','eye','coil','bone','bone','bone','coil']){
+        const paired=k===3&&type==='eye'
+        push(type,paired?9:3+random()*3,paired?a+(parts.length%2?.09:-.09):a+(random()-.5)*3.5,3,paired?5:4+random()*3)
+      }
+    }
+    // Tactical mode has its own wall-clipped splashes. Reuse the arcade
+    // debris physics and the shoe contact area without drawing a second pool.
+    if(kind==='remains'&&full){
+      pools.push({x,y,t,contact:true})
+      if(pools.length>24)pools.shift()
+      scatter()
+    }
     if(kind==='burst'||kind==='impact'||kind==='break'){
       const blast=kind==='burst'
       if(!scars.some(v=>dist(v,{x,y})<(blast?.65:.16)&&v.blast===blast)){
@@ -167,10 +181,7 @@ export function effects(){
         if(full){
           if(k===0)push('nose',2,a,2,4)
           if(k===2)push('bow',7,a,3,3)
-          for(const type of ['bone','heart','eye','eye','coil','bone','bone','bone','coil']){
-            const paired=k===3&&type==='eye'
-            push(type,paired?9:3+random()*3,paired?a+(parts.length%2?.09:-.09):a+(random()-.5)*3.5,3,paired?5:4+random()*3)
-          }
+          scatter()
         }
       }
     }else if(kind==='burst'||kind==='break'){
@@ -197,7 +208,7 @@ export function effects(){
       }).slice(-cap)
     }
   }
-  function draw(c,t,s,prefs,blocks,me,player){
+  function draw(c,t,s,prefs,blocks,me,player,gear){
     if(mode!==prefs.gore){reset();mode=prefs.gore}
     const dt=Math.max(0,Math.min(.045,(t-last)/60));last=t
     const visible=o=>!player||me&&sees(blocks,me,o)
@@ -214,9 +225,13 @@ export function effects(){
     pools=pools.filter(m=>t-m.t<(mode===2?1080:720))
     marks=marks.filter(m=>t-m.t<720&&(m.box==null||!(s.broken>>m.box&1))).slice(-192)
     if(mode===2)for(const p of s.players){
-      if(p.x==null)continue
-      if(pools.some(m=>dist(p,m)<1.25))feet.set(p.id,{x:p.x,y:p.y,n:9})
+      if(p.x==null||p.alive===false){feet.delete(p.id);continue}
+      const prev=feet.get(p.id)
+      if(prev&&(t-prev.t>12||dist(prev,p)>1.5))feet.delete(p.id)
+      if(pools.some(m=>dist(p,m)<1.25&&clear(blocks,p,m)))
+        feet.set(p.id,{x:p.x,y:p.y,n:9,t})
       const f=feet.get(p.id)
+      if(f)f.t=t
       if(f&&f.n&&dist(f,p)>.39){
         if(dist(f,p)>1.5){feet.delete(p.id);continue}
         const a=Math.atan2(p.y-f.y,p.x-f.x)+Math.PI/2,offset=f.n%2?.14:-.14
@@ -224,7 +239,7 @@ export function effects(){
         marks.push({x:p.x+Math.cos(a)*offset,y:p.y+Math.sin(a)*offset,t,a,foot:f.n--})
       }
     }
-    for(const list of [pools,marks])for(const m of list)if(visible(m)){
+    for(const list of [pools,marks])for(const m of list)if(!m.contact&&visible(m)){
       const age=Math.max(0,(t-m.t)/60)
       c.save();c.translate(m.x,m.y)
       c.globalAlpha=Math.min(1,((m.pool&&mode===2?18:12)-age)*.55)*(mode===1?.4:1)
@@ -279,7 +294,8 @@ export function effects(){
         }
         if(p.type!=='jet')p.a+=dt*p.spin
       }
-      if(!visible(p))continue
+      if(!visible(p)||p.type==='flash'&&globalThis.LANcadeMotion?.matches)continue
+      if(p.type==='gear'&&gear){gear(p);continue}
       if(p.type==='eye'||p.type==='heart'||p.type==='coil'||p.type==='bone'){
         oval(c,p.x,p.y+.08,.16,.07,'#28080677')
       }
@@ -293,5 +309,5 @@ export function effects(){
       c.restore()
     }
   }
-  return {draw,add,reset}
+  return {draw,add,reset,active:()=>!!(parts.length||marks.length||pools.length)}
 }

@@ -36,7 +36,7 @@ export function collectLine(r){
       if(p.lineMask&(1<<i)||Math.hypot(p.x-coin.x,p.y-coin.y)>2.25)continue
       p.lineMask|=1<<i
       delete p.coinLoss
-      p.coins=Math.min(p.coinLimit,p.coins+1)
+      p.coins++
       p.coinPickup=r.tick;p.coinPulse=12
       if(p.lineMask===7){
         p.linePrize=r.tick

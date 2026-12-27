@@ -14,8 +14,10 @@ const $=id=>document.getElementById(id)
 const element=(tag,str)=>{const el=document.createElement(tag);el.textContent=str;return el}
 const display=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
 const podium=gameReport('Tank Tantrum'),art=painter($('field'))
-const prefs={music:true,sound:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,say:true}
+const prefs={music:true,sound:true,say:true}
 try{const saved=JSON.parse(localStorage.getItem('kessel.v1'));for(const key of Object.keys(prefs))if(typeof saved?.[key]==='boolean')prefs[key]=saved[key]}catch{}
+Object.defineProperty(prefs,'reduced',{get:()=>LANcadeMotion.matches,enumerable:true})
+LANcadeMotion.addEventListener('change',()=>$('play').classList.toggle('reduced',prefs.reduced))
 const sound=audio(prefs),cam=camera($('mapNav'))
 const badges=feedback($('awards'),$('field'),sound,prefs)
 const duels=rivalry($('rivalry'),sound,prefs)
@@ -99,12 +101,13 @@ function menu(){
   for(const k of ['map','duration','wind','bounty','mode','teams','tiebreak']){
     const el=$(k==='mode'?'variant':k)
     el.disabled=!host
-    el.value=state.settings[k]
-    el.onchange=()=>send({type:'settings',[k]:Number(el.value)})
+    const prop=el.type==='checkbox'?'checked':'value'
+    el[prop]=state.settings[k]
+    el.onchange=()=>send({type:'settings',[k]:Number(el[prop])})
   }
   $('region').textContent=maps[state.settings.map]
   document.body.style.backgroundImage='url('+state.settings.map+'.png)'
-  document.querySelector('.preview img').src=state.settings.map?state.settings.map+'.png':'/rohrArt.webp'
+  document.querySelector('.preview img').src=state.settings.map+'.png'
 }
 
 function report(){

@@ -44,7 +44,7 @@ export function createMusic(ctx){
       return
     }
     if(!bus){
-      bus=ctx.createGain();bus.connect(ctx.destination)
+      bus=ctx.createGain();if(globalThis.LANcadeAudio?.music!==false)bus.connect(ctx.destination)
       next=now+.02
     }
     urgent=dangerMusic(board,urgent)

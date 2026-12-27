@@ -1,5 +1,6 @@
 import { Presentation } from '../../presentation.mjs'
 import {characters} from '../../public/jumpprix/characters.js'
+import {weather,daylight} from '../../public/jumpprix/climate.js'
 import {zones} from '../../public/jumpprix/zones.js'
 import {createWorld} from './world.mjs'
 const online=c=>c.ws?.readyState===1
@@ -8,10 +9,20 @@ const valid=l=>Number.isInteger(l)&&l>=0&&l<=2
 export function createGame({host,session=false,onChange,beforeStart,onStart,onResult,onJoin,onEnd,worldCore,broadcastView}){
   const seats=new Map([[host.id,profile(host)]]),bots=[],report=new Presentation(session)
   let state,closed=false,round=0,zone='all',world,total=5,minutes=15,mode='mixed',events=true
+  const climate={weather:'clear',daylight:'cycle'}
   let areaCount=1
   const viewers=new Map()
   const liveWorld=()=>state?.phase==='world'
   const find=id=>state?.players.find(p=>p.id===id)
+  // Only encode a seat with an audience. Before the first camera choice
+  // (or after a disconnect) allow the first available frame to take over.
+  function hasViewers(id){
+    for(const options of viewers.values()){
+      const focus=options.id??options.current
+      if(id===focus||!find(focus)?.online)return true
+    }
+    return false
+  }
   function lineup(){
     const humans=[...seats.values()].filter(online).map(c=>({...profile(c),online:true}))
     const free=Array.from({length:12},(_,i)=>i).filter(i=>!humans.some(p=>p.avatar===i))
@@ -36,7 +47,7 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
     const players=state?.players??lineup()
     const reserved=state?undefined:[...seats.values()].filter(c=>c.choice!=null)
       .map(c=>({id:c.id,name:c.name,skin:c.choice}))
-    const data=JSON.stringify({type:'state',state:{phase:'lobby',worldAvailable:!!worldCore,zone,total,minutes,areaCount,mode,events,...state,players,reserved,report:report.snapshot(),hostId:host.id,session}})
+    const data=JSON.stringify({type:'state',state:{phase:'lobby',worldAvailable:!!worldCore,zone,total,minutes,areaCount,mode,events,...climate,...state,players,reserved,report:report.snapshot(),hostId:host.id,session}})
     for(const c of seats.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
     broadcastView?.(data)
     if(!frame)onChange?.()
@@ -70,7 +81,7 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
       while(seats.size+bots.length<12){
         let n=1
         while(bots.some(b=>b.id==='jumpprix-ki-'+n))n++
-        bots.push({id:'jumpprix-ki-'+n,name:'Bot '+n,level:m.level})
+        bots.push({id:'jumpprix-ki-'+n,name:'Bot '+n,level:bots.at(-1)?.level??m.level})
         if(m.action==='add')break
       }
     }
@@ -96,6 +107,11 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
       if(Number.isInteger(m.total)&&m.total>=1&&m.total<=99){total=m.total;mode='missions'}
       return broadcast()
     }
+    if(!state&&m.type==='climate'){
+      const options=m.field==='weather'?weather:m.field==='daylight'?daylight:null
+      if(options&&typeof m.value==='string'&&Object.hasOwn(options,m.value))climate[m.field]=m.value
+      return broadcast()
+    }
     if(!state&&m.type==='domination'){
       if(['mixed','speed','missions'].includes(m.mode))mode=m.mode
       if(Number.isInteger(m.minutes)&&m.minutes>=3&&m.minutes<=90)minutes=m.minutes
@@ -112,7 +128,7 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
       const team=lineup()
       if(worldCore&&team.length){
         report.stop()
-        world=createWorld({team,core:worldCore,hasViewers:()=>viewers.size>0,round:++round,zone,total,seats,notify:broadcast,
+        world=createWorld({team,core:worldCore,hasViewers,round:++round,zone,total,seats,notify:broadcast,
           domination:mode==='missions'?null:{minutes,mode,events,count:areaCount},
           abort:message=>onEnd?.(message),
           view:(entries,send)=>{
@@ -122,6 +138,7 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
               // Local players submit on different display ticks. Missing
               // one sample is not a request to change spectator camera.
               if(!target&&find(focus)?.online)continue
+              if(!target)delete options.id
               const [player,frame]=target??entries[0]
               if(player.id!==options.current){
                 options.current=player.id

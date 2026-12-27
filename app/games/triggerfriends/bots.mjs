@@ -1,6 +1,52 @@
+import {contact} from './bot-radio.mjs'
 import {allied} from '../../public/triggerfriends/modes.js'
-import {follow} from '../../public/triggerfriends/camera.js'
+import {follow,inFrame} from '../../public/triggerfriends/camera.js'
 import {dist,clear,sees,fits,solids,weapons} from '../../public/triggerfriends/rules.js'
+
+// Ticks at 60 Hz. Keep bot-only fights and survival allies on their own pace.
+const duels=[
+  {reaction:48,burst:2,pause:34,miss:.52,angle:.105},
+  {reaction:33,burst:3,pause:28,miss:.42,angle:.092},
+  {reaction:21,burst:5,pause:15,miss:.17,angle:.044}
+]
+// A lateral aiming error keeps close-range fire from snapping to the centre.
+export function aimError(level,distance){
+  const {miss,angle}=duels[level]
+  return Math.atan2(miss+distance*angle,Math.max(1,distance))
+}
+export function burstReady(bot,t){
+  return bot.exposure&&t>=bot.exposure.next
+}
+// Count actual shots, never aim checks (which can run twice in one tick).
+export function firedAtHuman(bot,t){
+  const e=bot.exposure
+  if(!e)return
+  const {burst,pause}=duels[bot.level]
+  if(++e.shots>=burst){
+    e.shots=0
+    e.next=t+pause
+  }
+}
+export function mayEngage(s,bot,target,width,visible){
+  if(!target?.alive||target.level!=null||target.zombie){
+    bot.exposure=null
+    return !!target?.alive
+  }
+  if(!inFrame(target,bot,width)||!visible(target,bot)){
+    bot.exposure=null
+    return false
+  }
+  const last=bot.exposure
+  if(!last||last.id!==target.id||last.tick<s.t-1){
+    bot.exposure={id:target.id,next:s.t+duels[bot.level].reaction,shots:0}
+  }
+  bot.exposure.tick=s.t
+  return burstReady(bot,s.t)
+}
+export function arcadeAim(s,p){
+  const victim=s.actors.find(q=>q.slot===p.brain.target)
+  return mayEngage(s,p,victim===p?null:victim,s.map.view,(q,b)=>sees(s.blocks,q,b))
+}
 
 // Half-field navigation grid. The doors open on approach. Rebuild only when a crate breaks.
 export function navigation(s,breakCrates=false){
@@ -81,26 +127,35 @@ export function think(s,p){
   const delay=[20,13,9][l]
   b.next=t+delay
   const visible=q=>q.x>=screen.x&&q.x<=screen.x+screen.w&&q.y>=screen.y&&q.y<=screen.y+screen.h&&sees(s.blocks,p,q)
-  const foe=s.actors.filter(q=>q!==p&&!allied(p,q)&&q.alive&&q.shield<=t&&visible(q)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
+  const foes=s.actors.filter(q=>q!==p&&!allied(p,q)&&q.alive&&q.shield<=t&&visible(q)).sort((a,b)=>dist(p,a)-dist(p,b))
+  const foe=foes[0]
   const danger=s.shots.find(q=>q.k===4&&!allied(q.owner,p)&&dist(q,p)<2.65&&visible(q))
   const nav=navigation(s)
   let a=p.a,fire=false,action='',move
   if(foe){
     const d=dist(p,foe)
+    const human=foe.level==null&&!foe.zombie
     b.search=t+660
     b.last={x:foe.x,y:foe.y,until:t+90}
-    if(b.target!==foe.slot){b.target=foe.slot;b.ready=t+delay}
+    if(b.target!==foe.slot){contact(s,p,foes);b.target=foe.slot;b.ready=t+delay}
     const gun=p.bag[p.slotGun],w=weapons[gun.k]
     const optimal=p.bag.findIndex(g=>g.k&&g.ammo&&g.k!==7&&d<=weapons[g.k].range+(g.k===4?1:0)&&
       (g.k!==4||d>3)&&(g.k!==1||d<3)&&(g.k!==8||d>3))
-    if(optimal>=0&&optimal!==p.slotGun)action='slot'+optimal
+    // Crossing a weapon's preferred range while taking cover must not
+    // repeatedly cancel an empty pistol's reload.
+    if(optimal>=0&&optimal!==p.slotGun&&!(human&&p.loading&&gun.k===0&&!gun.ammo))action='slot'+optimal
     const lead=l===2&&w.type==='Projektil'?Math.min(.4,d/w.speed):0
-    a=Math.atan2(foe.y-p.y+foe.vy*lead,foe.x-p.x+foe.vx*lead)+(s.random()*2-1)*[12,7,4][l]*Math.PI/180
+    const error=human?aimError(l,d):[12,7,4][l]*Math.PI/180
+    a=Math.atan2(foe.y-p.y+foe.vy*lead,foe.x-p.x+foe.vx*lead)+(s.random()*2-1)*error
     if(!action&&gun.k&&(d>w.range+.5||gun.k===4&&d<3||gun.k===7)&&!p.spin)action='slot0'
     fire=t>=b.ready&&d<=w.range+(gun.k===4?1:0)&&!action
     if(p.loading||l>0&&p.hp<35&&s.random()<.5)b.hide=cover(s,p,foe)
     if(!p.loading&&p.hp>=35)b.hide=null
-    if(b.hide&&dist(p,b.hide)>.55)move=nav.follow(p,b.hide)
+    // At short range, plant the feet to aim. Running past the human or
+    // repeatedly crossing the edge of their view would restart every burst.
+    if(human&&d>1.75&&p.exposure?.id!==foe.id)move=foe
+    else if(human&&d<=Math.min(3.6,w.range)&&!p.loading)move=p
+    else if(b.hide&&dist(p,b.hide)>.55)move=nav.follow(p,b.hide)
     else{
       const side=Math.sin(t*.05+p.slot)>0?1:-1
       const angle=a+(d>(gun.k===5?.8:gun.k===1?2:5)?.25:d<2&&gun.k!==5?2.45:1.55)*side
@@ -114,7 +169,16 @@ export function think(s,p){
       // Route costs depend only on public geometry, never on a hidden opponent.
       const small=s.players.length<=4||s.mode===1&&s.players.filter(v=>v.alive).length<=4
       const sites=s.pads.filter(q=>q!==b.goal&&dist(p,q)>1)
-      if(small&&t>=(b.search??Math.max(0,p.born)+660)){
+      // Several teammates can survive against one stationary opponent.
+      // Divide the known spawn rooms between scouts after a quiet spell.
+      if(s.mode===1&&t>=1800&&t>=(b.search??0)){
+        const side=p.team??p.id
+        const sweeps=s.sweeps??=new Map()
+        const index=sweeps.get(side)??p.slot
+        const [x,y]=s.map.starts[index]
+        sweeps.set(side,(index+1)%s.map.starts.length)
+        b.goal={x,y};b.search=t+240
+      }else if(small&&t>=(b.search??Math.max(0,p.born)+660)){
         // Search all public spawn rooms in order after an extended lull.
         // No access to unseen occupants or their actual spawn index.
         const index=b.patrol??(p.slot%s.map.starts.length)
@@ -126,7 +190,10 @@ export function think(s,p){
         sites.sort((a,b)=>nav.route(a)[cell]-nav.route(b)[cell])
         b.goal=sites[Math.floor(s.random()*Math.min(3,sites.length))]
       }else b.goal=sites[Math.floor(s.random()*sites.length)]
-      b.until=t+(small?300:245)
+      // A far spawn on the larger mission maps can take more than five
+      // seconds to reach. Do not abandon the route halfway through.
+      const distance=nav.route(b.goal)[nav.cell(p)]/2
+      b.until=t+Math.max(small?300:245,Math.min(1800,Math.ceil(distance*16)+90))
     }
     move=nav.follow(p,b.last?.until>t?b.last:b.goal)
     a=Math.atan2(move.y-p.y,move.x-p.x)+Math.sin(t*.048+p.slot)*.73

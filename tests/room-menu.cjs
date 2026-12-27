@@ -52,7 +52,7 @@ async function run(){
       }
     }finally{delete navigator.getGamepads}
   })
-  await h.locator('#room-page-1:visible').waitFor()
+  await h.locator(id==='galaxy'?'#room-page-help:visible':'#room-page-1:visible').waitFor()
   await h.locator('.room-tab').first().click()
   await guest.click('[data-game='+id+'] .enter')
   const g=guest.frameLocator('#game iframe')
@@ -79,10 +79,11 @@ async function run(){
   await h.locator('#room-page-2 [data-bot-action=add]').click()
   await h.locator('.room-lobby-count').filter({hasText:'3/'}).waitFor()
   if(id==='castle'){
+   await h.locator('.room-member:has(select[data-hero]) .room-seat-toggle').click()
    await h.locator('.room-lobby select[data-hero]:enabled').waitFor()
    assert.equal(await g.locator('.room-lobby select[data-hero]').count(),0)
   }
-  for(const i of [1,0]){
+  for(const i of id==='galaxy'?[0]:[1,0]){
    await g.locator('.room-tab').nth(i).click()
    await g.locator('#room-page-'+i+':visible').waitFor()
    assert.ok(await g.locator('#room-page-2').isVisible())

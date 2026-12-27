@@ -18,7 +18,7 @@ let browser
 async function run(){
   const url=await ready
   browser=await chromium.launch({channel:'chrome',headless:true})
-  const host=await browser.newPage({hasTouch:true,viewport:{width:1366,height:768}})
+  const host=await browser.newPage({hasTouch:true,reducedMotion:'no-preference',viewport:{width:1366,height:768}})
   host.on('pageerror',e=>errors.push(e.message))
   host.setDefaultTimeout(15000)
   if(process.env.RETRO_CPU)await host.addInitScript(()=>{
@@ -36,6 +36,15 @@ async function run(){
   console.log('Renderer',await host.locator('#retroPreview canvas').getAttribute('data-retro-surface'))
   if(process.env.RETRO_CPU)assert.equal(await host.locator('#retroPreview canvas').getAttribute('data-retro-surface'),'software')
   assert.equal(await host.locator('#retroProfiles button').count(),9)
+  const reduced=page=>page.evaluate(()=>LANcadeMotion.matches&&document.documentElement.hasAttribute('data-reduced-effects'))
+  assert.equal(await reduced(host),false)
+  await host.emulateMedia({reducedMotion:'reduce'})
+  await host.waitForSelector('#effectsReduced[aria-pressed=true]')
+  await host.emulateMedia({reducedMotion:'no-preference'})
+  await host.waitForSelector('#effectsNormal[aria-pressed=true]')
+  await host.click('#effectsReduced')
+  assert.equal(await reduced(host),true)
+  if(process.env.LC_INSPECT)await host.screenshot({path:'shots/retro-effects.png'})
   await host.click('#retroExtra summary')
   assert.equal(await host.locator('#retroDialog input[type=range]').count(),10)
   for(const p of await host.locator('#retroProfiles button').all()){
@@ -52,12 +61,14 @@ async function run(){
   await host.click('#lobbyGraphics')
   assert.equal(await host.getAttribute('[data-preset=arcade]','aria-pressed'),'true')
   assert.equal(await host.inputValue('#retro-lines'),'36')
+  assert.equal(await host.getAttribute('#effectsReduced','aria-pressed'),'true')
   await host.click('#retroCancel')
   for(const name of ['Kira','Mika']){
     await host.click('#profile');await host.fill('#nick',name);await host.click('#saveName')
     await host.waitForSelector('#who',{state:'hidden'})
     await host.click('#lobbyGraphics')
     assert.equal(await host.getAttribute('[data-preset=arcade]','aria-pressed'),String(name==='Mika'))
+    assert.equal(await reduced(host),name==='Mika')
     await host.keyboard.press('Escape')
   }
   for(const width of [390,768,1366]){
@@ -67,7 +78,7 @@ async function run(){
     await host.click('#retroCancel')
   }
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(e=>e.dataset.game))
-  assert.equal(ids.length,22)
+  assert.equal(ids.length,23)
   for(const id of ids){
     if(process.env.RETRO_ONLY&&!process.env.RETRO_ONLY.split(',').includes(id))continue
     console.log('Retro',id)
@@ -76,14 +87,20 @@ async function run(){
     await host.waitForSelector('#roomLoad',{state:'hidden'})
     const frame=host.frames()[1]
     await frame.waitForSelector('.lc-wall [data-profile=arcade]')
+    assert.equal(await reduced(frame),true,id+' global reduction')
+    assert.equal(await frame.locator('#shake,#speedFx,#calm,#reduced,#reduce,button#fx').count(),0,id)
     if(id==='galaxy'){
       await host.keyboard.press('F4')
       await host.waitForSelector('#retroDialog[open]')
       assert.equal(await host.inputValue('#retro-lines'),'36')
+      await host.click('#effectsNormal')
+      assert.equal(await reduced(frame),false)
+      assert.equal(await host.getAttribute('#retroGlobal','aria-pressed'),'true')
       await host.click('[data-preset=original]')
       await frame.waitForSelector('[data-retro-surface]',{state:'detached'})
       await host.click('#retroCancel')
       await frame.waitForSelector('.lc-wall [data-profile=arcade]')
+      assert.equal(await reduced(frame),true,'Cancel restores reduced effects')
       await host.click('#gameGraphics')
       assert.equal(await host.getAttribute('#retroGlobal','aria-pressed'),'true')
       await host.click('[data-preset=green]')
@@ -91,7 +108,7 @@ async function run(){
       await host.click('#retroApply')
       await frame.waitForSelector('.lc-wall [data-profile=green]')
     }
-    if(id==='jumpprix')await frame.locator('#zone').selectOption('all')
+    if(id==='jumpprix'&&await frame.locator('#zone').count())await frame.locator('#zone').selectOption('all')
     await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
     await frame.locator('.lc-bots button').first().click()
     await require('./ready-all.cjs')(host)
@@ -105,7 +122,16 @@ async function run(){
         return {key:el.id,profile:layer.dataset.profile,delta:Math.max(...['x','y','width','height'].map(k=>Math.abs(a[k]-b[k]))),width:b.width}
       })
       console.log(result.key,result.delta,result.width)
+      assert.equal(await reduced(frame),true,id+' reduced in round')
       if(id==='galaxy'){
+        await host.keyboard.press('F4')
+        await host.click('#effectsNormal')
+        assert.equal(await reduced(frame),false)
+        await host.click('#retroApply')
+        await host.keyboard.press('F4')
+        assert.equal(await host.getAttribute('#effectsNormal','aria-pressed'),'true')
+        await host.click('#effectsReduced')
+        await host.click('#retroApply')
         await host.keyboard.press('F4')
         await host.click('[data-preset=tv]')
         await frame.waitForSelector('[data-profile=tv]')

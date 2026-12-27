@@ -19,7 +19,7 @@ if (!$Archive) {
 }
 if ((Get-FileHash -LiteralPath $Archive).Hash -ne $expected) { throw 'Invalid release archive' }
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.Windows.Forms.dll "/win32icon:$root\build\keyboard.ico" "/out:$dest\Jump Prix.new.exe" "$PSScriptRoot\Launcher.cs"
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.Windows.Forms.dll "/win32icon:$root\app\public\favicon.ico" "/out:$dest\Jump Prix.new.exe" "$PSScriptRoot\Launcher.cs"
 if ($LASTEXITCODE) {throw 'Phase 1 launcher build failed'}
 Expand-Archive -LiteralPath $Archive -DestinationPath "$dest\windows" -Force
 foreach ($file in @('original.ini','original.toml','Start-hier.txt')) {
@@ -42,7 +42,7 @@ if (Test-Path -LiteralPath $Snes9x) {
         throw 'Unexpected Snes9x license'
     }
     Copy-Item -LiteralPath $notice -Destination "$dest\windows\Snes9x-LICENSE.txt" -Force
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /define:SNES /reference:System.Windows.Forms.dll "/win32icon:$root\build\keyboard.ico" "/out:$dest\SNES-Original.new.exe" "$PSScriptRoot\Launcher.cs" "$PSScriptRoot\Cartridge.cs" "$PSScriptRoot\SnesWindow.cs"
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /define:SNES /reference:System.Windows.Forms.dll "/win32icon:$root\app\public\favicon.ico" "/out:$dest\SNES-Original.new.exe" "$PSScriptRoot\Launcher.cs" "$PSScriptRoot\Cartridge.cs" "$PSScriptRoot\SnesWindow.cs"
     if ($LASTEXITCODE) {throw 'Reference launcher build failed'}
     Move-Item -LiteralPath "$dest\SNES-Original.new.exe" -Destination "$dest\SNES-Original.exe" -Force
     Write-Output "$dest\SNES-Original.exe"

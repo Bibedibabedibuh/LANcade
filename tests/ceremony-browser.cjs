@@ -36,7 +36,7 @@ async function test(){
     await guest.click(card+' .enter')
     if(game==='dagebaem'){
       await h.locator('#readyCount').filter({hasText:'/ 2'}).waitFor()
-      await h.locator('[aria-controls="room-page-1"]').click()
+      await h.locator('#room-page-0 .sizes').waitFor()
       await h.locator('[data-count="2"]').click()
       await readyAll(browser)
       await h.locator('#playBtn').click()
@@ -48,7 +48,9 @@ async function test(){
     }else{
       await h.locator('#roster').filter({hasText:'Mika'}).waitFor()
       await h.locator('[aria-controls="room-page-help"]').click()
-      await h.locator('#help').hover()
+      await h.locator('#room-page-help [data-topic=mode]>summary').click()
+      await h.locator('#room-page-help #roles').waitFor()
+      await h.locator('.room-lobby [data-bot-action=add]').hover()
       await h.locator('[role=tooltip]').waitFor()
       await h.locator('[aria-controls="room-page-0"]').click()
       await h.locator('#minutes [data-value="60"]').click()

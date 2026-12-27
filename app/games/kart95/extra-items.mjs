@@ -117,9 +117,9 @@ function megaContact(r,a,b){
   return true
 }
 
-function fire(r,p,back){
-  const k=p.item
-  if(k===14&&r.objects.some(o=>o.kind===14&&o.owner===p.n))return
+function fire(r,p,back,ground=0){
+  const k=ground||p.item
+  if(k===14&&!ground&&r.objects.some(o=>o.kind===14&&o.owner===p.n))return
   if(k===28){
     if(p.air||p.rampZ||p.hopZ)return
     cancelDrift(p)
@@ -127,6 +127,7 @@ function fire(r,p,back){
     p.heading=p.dir;p.turn=p.rack=p.lean=p.hopV=p.hopZ=0
     p.slide=p.skid=p.slideTime=p.hopping=p.hopZ=p.ink=0
   }else if(k===29){
+    if(ground&&!p.tail)p.groundTail=true
     p.tail=180;p.tailSwing=p.deluxeItems?48:24;p.tailShot=r.tick;p.tailCooldown=60
     return
   }else if(k===23){
@@ -144,6 +145,7 @@ function fire(r,p,back){
     p.cloud=480;p.cloudOwner=p.n;p.cloudLock=r.tick
   }else if(k===7||k===11){
     startMushroom(r,p)
+    if(ground&&k===11){p.boost=180;return}
     if(k===11){p.expiry||=r.tick+360;return}
   }else if(k===8){
     p.blooperLaunch=r.tick
@@ -211,14 +213,15 @@ function fire(r,p,back){
     if(k===14){
       // The remaining throws travel with the boomerang. A new pickup
       // or roulette can occupy the slot while it is away.
+      if(ground)return
       r.objects.at(-1).remaining=p.ammo-1
       equip(p,0)
       return
     }
   }
-  consume(p)
+  if(!ground)consume(p)
 }
-function blast(r,o,owner,radius){
+export function blast(r,o,owner,radius){
   if(owner?.deluxeItems)owner.dxBoom=r.tick
   o.kind=explosion;o.life=24;o.radius=radius
   for(const q of r.players)if(distance(o,q)<radius*radius)strike(r,q,owner,o.kind)
@@ -311,6 +314,9 @@ function defendKarts(r){
     if(p.tail){
       p.tail--
       if(p.tailCooldown)p.tailCooldown--
+      if(p.groundTail&&!p.tailCooldown){
+        p.tailSwing=p.deluxeItems?48:24;p.tailCooldown=60;p.tailShot=r.tick
+      }
       if(p.tailSwing){
         p.tailSwing--
         const a=p.dir+Math.PI+p.tailSwing*Math.PI/12
@@ -333,7 +339,8 @@ function defendKarts(r){
       }
       if(!p.tail){
         p.tailSwing=p.tailCooldown=0
-        if(p.item===29)equip(p,0)
+        if(p.groundTail)delete p.groundTail
+        else if(p.item===29)equip(p,0)
       }
     }
     if(p.rocket){
@@ -345,6 +352,7 @@ function defendKarts(r){
       const missile=r.objects.find(o=>o.life>0&&o.flight==null&&o.owner!==p.n&&!ally(p,players[o.owner-1])&&![12,27,explosion].includes(o.kind)&&(!dx||shotHeight(o)<=0x420)&&distance(o,shield)<3)
       if(missile){
         if([6,17].includes(missile.kind))p.parryTick=r.tick
+        p.blockHit=r.tick
         missile.life=0;consume(p,i);continue
       }
       const q=players.find(q=>q!==p&&!ally(q,p)&&!q.itemGuard&&vulnerable(q)&&distance(q,shield)<3)

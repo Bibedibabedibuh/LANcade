@@ -13,8 +13,10 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   const humans=()=>[...clients.values()].filter(online)
   function lineup(){
     const available=new Set(animals.keys())
+    // A personal pick survives profile updates and reconnects. Bots fill the gaps.
+    for(const c of clients.values())available.delete(c.figure)
     return [...clients.values(),...bots].map((c,slot)=>{
-      const avatar=available.has(c.avatar)?c.avatar:available.values().next().value
+      const avatar=c.figure??(available.has(c.avatar)?c.avatar:available.values().next().value)
       available.delete(avatar)
       return {id:c.id,name:c.level==null?c.name:animals[avatar]+' · Bot',level:c.level,avatar,slot,online:c.level!=null||online(c)}
     })
@@ -64,6 +66,15 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(game)input(game,rider(c.id),m)
       return
     }
+    if(m.type==='figure'){
+      if(game||!Number.isInteger(m.avatar)||m.avatar<0||m.avatar>=animals.length)return
+      const occupied=lineup().find(p=>p.avatar===m.avatar)
+      if(occupied&&occupied.level==null&&occupied.id!==c.id)return
+      if(c.figure===m.avatar)return
+      c.figure=m.avatar
+      broadcast()
+      return
+    }
     const owner=c.id===host.id
     if(game?.phase==='finished')show.handle(m,owner,!!rider(c.id)&&!rider(c.id).dnf)
     if(!owner)return
@@ -84,7 +95,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
         else if(m.type==='add'||m.type==='fill'){
           do{
             if(clients.size+bots.length>=12)break
-            bots.push({id:'toyboxtnt-bot-'+(++serial),level:m.level})
+            bots.push({id:'toyboxtnt-bot-'+(++serial),level:bots.at(-1)?.level??m.level})
           }while(m.type==='fill')
         }
       }else return

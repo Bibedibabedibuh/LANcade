@@ -1,5 +1,5 @@
-import {arenas,arenaFlags,happenings,mazeCells,powers,preset} from './arena.js'
-import {collectible,drawGates} from './renderer.js'
+import {arenas,arenaFlags,happenings,powers,preset} from './arena.js'
+import {collectible,arenaPreview} from './renderer.js'
 
 const $=id=>document.getElementById(id)
 function element(tag,text=''){
@@ -13,41 +13,6 @@ function icon(key){
   const g=canvas.getContext('2d')
   g.translate(22,22)
   collectible(g,key)
-  return canvas
-}
-function preview(key){
-  const canvas=element('canvas')
-  canvas.width=210
-  canvas.height=90
-  const g=canvas.getContext('2d')
-  g.fillStyle='#071325'
-  g.fillRect(0,0,210,90)
-  for(let x=5;x<210;x+=10)for(let y=5;y<90;y+=10){
-    g.fillStyle='#223753'
-    g.fillRect(x,y,2,2)
-  }
-  g.strokeStyle='#405b77'
-  g.lineWidth=3
-  g.strokeRect(2,2,206,86)
-  g.fillStyle='#f9a353'
-  if(key==='maze')for(const c of mazeCells(38,20))g.fillRect((c%38)*5.5,Math.floor(c/38)*4.5,5.5,4.5)
-  if(key==='serverroom')for(const x of [70,123])for(const y of [11,56]){
-    for(let i=0;i<4;i++)g.fillRect(x,y+i*6,17,5)
-  }
-  g.lineWidth=7
-  g.lineJoin=g.lineCap='round'
-  for(const flip of [false,true]){
-    g.save()
-    if(flip){g.translate(210,90);g.rotate(Math.PI)}
-    g.strokeStyle=flip?'#ff637f':'#26e8ce'
-    g.beginPath();g.moveTo(18,18);g.lineTo(32,18);g.lineTo(32,65)
-    g.lineTo(45,65);g.stroke()
-    g.restore()
-  }
-  if(key==='infinity'){
-    g.scale(210/(18*44),90/(11*44))
-    drawGates(g,{w:18,h:11,options:preset(key)},true)
-  }
   return canvas
 }
 export function setupArena(send){
@@ -73,8 +38,8 @@ export function setupArena(send){
       for(const flag of arenaFlags)$(flag).checked=map[flag]
       send({type:'config',arena:key})
     }
-    label.append(input,preview(key),element('span',name))
-    $('maps').append(label)
+    label.append(input,arenaPreview(key),element('span',name))
+    $('mapChoices').append(label)
   }
   for(const [key,[name,color,description]] of Object.entries(powers)){
     const row=element('span'),title=element('strong',name)

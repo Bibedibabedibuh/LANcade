@@ -1,6 +1,6 @@
 // The race runs in metres with +Y up. Scenery is cached in looping layers,
 // while the ground, ramps and wheels use exactly the simulation coordinates.
-import {ground, RADIUS, WHEELBASE, LENGTH, checkpoints, obstacles, ramps,
+import {createRider,ground, RADIUS, WHEELBASE, LENGTH, checkpoints, obstacles, ramps,
   bridges,deepSnow,snowballs,ballX,springs,iceFields,avalanche,gust,recovery} from './physics.js'
 import {tile,noise,path,shape,line,circle,fade} from './vector.js'
 import {landscapes} from './landscapes.js'
@@ -588,9 +588,10 @@ function randomPreview(width,height){
 
 export function createScene(canvas){
   const g=canvas.getContext('2d',{alpha:false})
-  let layers,theme,strip
+  let layers,theme,strip,randomDesign
   function setDesign(id,preview){
-    if(id==='random'){
+    randomDesign=id==='random'
+    if(randomDesign){
       strip??=randomPreview(preview.width,preview.height)
       const ctx=preview.getContext('2d')
       ctx.resetTransform()
@@ -607,6 +608,36 @@ export function createScene(canvas){
       // Crop the sky and foreground to frame the landmarks on a wide card.
       ctx.setTransform(1,0,0,1,0,-36)
       backdrop(ctx,layers,preview.width,340,0,0,0,theme)
+    }
+  }
+  // A fixed section of the real track. Never advance the race camera or its traces.
+  function previewRace(view,accent,ownName){
+    const ctx=view.getContext('2d'),pref=globalThis.lcPersonal||{}
+    const w=600,h=168,x=16,base=137,z=46*100/(pref.camera||100)
+    ctx.setTransform(view.width/w,0,0,view.height/h,0,0)
+    ctx.lineJoin=ctx.lineCap='round'
+    if(randomDesign)ctx.drawImage(strip,0,0,w,h)
+    else backdrop(ctx,layers,w,h,x,0,0,theme)
+    ctx.save()
+    ctx.translate(w/2-x*z,base);ctx.scale(z,z)
+    track(ctx,x-w/2/z,x+w/2/z,(h-base)/z,randomDesign?landscapes.alpine:theme)
+    ctx.restore()
+    for(const own of [false,true]){
+      const r=createRider({id:own?'self':'bot'})
+      r.x=x+(own?-2.45:2.45)
+      const colour=own?accent||mint:riderColor(r.id,'self')
+      const px=w/2+(r.x-x)*z,py=base-r.y*z
+      ctx.save()
+      ctx.translate(px,py);ctx.scale(z,z)
+      if(!own)ctx.globalAlpha=.46*(pref.opacity??100)/100
+      ctx.fillStyle='#12284460'
+      ctx.beginPath();ctx.ellipse(0,RADIUS,.96,.092,0,0,tau);ctx.fill()
+      ctx.scale(.01,.01)
+      motorcycle(ctx,r,0,colour,own&&pref.mark!==false)
+      ctx.restore()
+      const top=py-1.55*z
+      if(own&&pref.mark)shape(ctx,colour,[px-8,top-9,px+8,top-9,px,top],ink,1)
+      if(pref.names!==false)nameTag(ctx,own?ownName:'Bot',px-46,top-6,colour,own)
     }
   }
   const traces=new Map()
@@ -635,7 +666,8 @@ export function createScene(canvas){
     const air=Math.max(0,p.y-ground(p.x)-RADIUS)
     const punch=p.landing==='perfect'&&p.grounded?clamp(1-(clock-p.landedAt)*4):0
     const speed=clamp(Math.abs(p.vx)/22)
-    const scale=photo?Math.min(w/9,h/6):Math.min(w/((w<h?7.4:14)+speed*(w<h?2:6)+air*.5),h/(7.3+speed*1.35+air*1.2))
+    const pref=globalThis.lcPersonal||{}
+    const scale=photo?Math.min(w/9,h/6):Math.min(w/((w<h?7.4:14)+speed*(w<h?2:6)+air*.5),h/(7.3+speed*1.35+air*1.2))*100/(pref.camera||100)
     const target=clamp((ground(p.x+5)-p.y+RADIUS)*.034,h<430?-.19:-.31,h<430?.04:.15)
     // Keep the horizon stable over bumps and pull out on bigger jumps.
     const blend=restart?1:1-Math.exp(-dt*8)
@@ -679,7 +711,7 @@ export function createScene(canvas){
       if(trace.event!==r.event){trace.event=r.event;trace.born=t}
       const angle=r.angle
       g.save()
-      if(!focus)g.globalAlpha=stagger?.55:clamp(Math.abs(p.x-r.x)*.18,.15,.46)
+      if(!focus)g.globalAlpha=(stagger?.55:clamp(Math.abs(p.x-r.x)*.18,.15,.46))*(pref.opacity??100)/100
       if(stagger)g.translate(.6*stagger*clamp((LENGTH-p.x)/12),-.24*stagger)
       const floor=-ground(r.x)
       g.beginPath()
@@ -712,7 +744,7 @@ export function createScene(canvas){
         const a=1-punch
         circle(g,x+(noise(i)-.6)*130*a,34-125*noise(i+8)*a+80*a*a,punch*5,theme.spray[i%2])
       }
-      motorcycle(g,r,t,colour,focus)
+      motorcycle(g,r,t,colour,focus&&pref.mark!==false)
       g.restore()
       const x=px+(r.x-p.x)*z,y=offset-(r.y+1.66)*z-21
       if(!r.crash&&r.name&&(focus||Math.abs(x-px)>98)&&(!focus||riders.length>1)){
@@ -726,10 +758,12 @@ export function createScene(canvas){
       labels.push({name,x:px+Math.max(84,z*.6*Math.min(3,pack.length)),y:py-2.22*z-21,
         colour:riderColor(lead.id,p.id),focus:false})
     }
-    for(const label of labels){
+    if(pref.mark&& !photo)shape(g,riderColor(p.id,p.id),[px-8,py-2*z-21,px+8,py-2*z-21,px,py-2*z-12])
+    if(pref.names!==false)for(const label of labels){
       if(label.y<82||label.y>h-44||label.x<43||label.x>w-43)continue
       nameTag(g,label.name,label.x,label.y,label.colour,label.focus)
     }
+    if(globalThis.LANcadeMotion?.matches)return
     const rain=theme===landscapes.city
     for(let i=0;i<54;i++){
       const layer=.3+noise(i+89)*.7
@@ -738,5 +772,5 @@ export function createScene(canvas){
       line(g,theme.particle,rain?1:1.1+layer,[x,y,x+speed*8*layer,y-(rain?14:1)])
     }
   }
-  return {draw,reset,setDesign}
+  return {draw,reset,setDesign,previewRace}
 }

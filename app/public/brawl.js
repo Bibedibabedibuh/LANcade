@@ -7,9 +7,13 @@ window.createBrawl=function({keys,send,editName,active}){
   const byAction=Object.fromEntries(buttons.map(b=>[b.dataset.brawl,b]))
   const actors=new Map(),held=new Map()
   const audio=window.BrawlAudio
-  const musicButton=$('#lobbyMusic')
-  let music=true
-  let self,latest,muted=false,noticeTimer,driveTimer,moveTimer,lastMove=0,dir=0
+  const musicButton=$('#lobbyMusic'),mixButton=$('#jazzMix')
+  let jazzMix=false
+  const menu=$('#partyAudio'),track=$('#partyTrack')
+  const settings=window.LANcadeAudio={music:true,effects:true}
+  for(const [id,item] of Object.entries(audio.tracks))track.add(new Option(item.title,id))
+  track.add(new Option('Zufallswiedergabe','shuffle'),1)
+  let self,latest,noticeTimer,driveTimer,moveTimer,lastMove=0,dir=0
   let lastAction=-Infinity,lastJump=-Infinity,tabFocus=false
   const canPlay=()=>active()&&!document.hidden&&!document.querySelector('dialog[open]')&&actors.has(self)
   const nameOf=id=>actors.get(id)?.user.name||'Jemand'
@@ -23,32 +27,51 @@ window.createBrawl=function({keys,send,editName,active}){
     clearTimeout(noticeTimer)
     noticeTimer=setTimeout(()=>{n.hidden=true},1650)
   }
-  function volume(){
-    audio.mute(muted)
-    audio.setMusic(music)
-    musicButton.disabled=muted
-    musicButton.setAttribute('aria-pressed',String(music&&!muted))
-    musicButton.title=muted?'Lobby-Ton ist aus':music?'Jazz ausschalten':'Jazz einschalten'
-    sound.setAttribute('aria-pressed',String(!muted))
-    sound.title=muted?'Lobby-Ton einschalten':'Lobby-Ton ausschalten'
-    sound.querySelector('use').setAttribute('href',muted?'#quiet':'#speaker')
-  }
   try{
-    muted=localStorage.getItem('lancade.lobby.muted')==='1'
-    music=localStorage.getItem('lancade.lobby.jazz')!=='0'
+    const saved=JSON.parse(localStorage.getItem('lancade.audio.v1'))
+    const muted=localStorage.getItem('lancade.lobby.muted')==='1'
+    settings.effects=saved?saved.effects!==false:!muted
+    settings.music=saved?saved.music!==false:!muted&&localStorage.getItem('lancade.lobby.jazz')!=='0'
+    jazzMix=saved?.jazzMix===true
+    if(saved?.track==='shuffle'||Object.hasOwn(audio.tracks,saved?.track))track.value=saved.track
   }catch{}
+  function describe(state){
+    const shuffle=track.value==='shuffle'
+    const song=audio.tracks[shuffle?audio.current:track.value]
+    const info=shuffle?(state==='playing'?song.title:'Alle Titel in zufälliger Reihenfolge'):song.description
+    $('#trackDescription').textContent=state==='loading'?'Musik wird geladen …':state==='error'?'Musik konnte nicht geladen werden.':info
+  }
+  describe()
+  window.addEventListener('lobbytrack',({detail})=>{
+    if(detail.id===track.value||track.value==='shuffle')describe(detail.state)
+  })
+  function volume(save=false){
+    audio.mute(!settings.effects)
+    mixButton.hidden=track.value==='jazz'
+    mixButton.setAttribute('aria-pressed',String(jazzMix))
+    audio.setTrack(track.value,jazzMix)
+    audio.setMusic(settings.music)
+    musicButton.setAttribute('aria-pressed',String(settings.music))
+    sound.setAttribute('aria-pressed',String(settings.effects))
+    const silent=!settings.effects&&!settings.music
+    menu.classList.toggle('silent',silent)
+    menu.querySelector('use').setAttribute('href',silent?'#quiet':'#speaker')
+    if(save){
+      try{localStorage.setItem('lancade.audio.v1',JSON.stringify({...settings,track:track.value,jazzMix}))}catch{}
+      unlock()
+    }
+  }
   volume()
-  musicButton.onclick=()=>{
-    music=!music;volume()
-    if(music)audio.unlock()
-    try{localStorage.setItem('lancade.lobby.jazz',music?'1':'0')}catch{}
-  }
+  menu.onclick=()=>$('#audioSettings').showModal()
+  track.onchange=()=>{describe();volume(true)}
+  mixButton.onclick=()=>{jazzMix=!jazzMix;volume(true)}
+  musicButton.onclick=()=>{settings.music=!settings.music;volume(true)}
   sound.onclick=()=>{
-    muted=!muted;volume()
-    if(!muted){audio.unlock();audio.play('jump')}
-    try{localStorage.setItem('lancade.lobby.muted',muted?'1':'0')}catch{}
+    settings.effects=!settings.effects
+    volume(true)
+    if(settings.effects)audio.play('jump')
   }
-  function unlock(){if(!muted&&!$('#home').hidden)audio.unlock()}
+  function unlock(){if((settings.music||settings.effects)&&!$('#home').hidden)audio.unlock()}
   for(const name of ['pointerdown','keydown'])window.addEventListener(name,unlock,{capture:true,passive:true})
 
   function addActor(user){
@@ -140,7 +163,7 @@ window.createBrawl=function({keys,send,editName,active}){
   new ResizeObserver(layout).observe(stage)
   function gasBurst(actor){
     const cloud=actor.node.querySelector('.puff')
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    if(globalThis.LANcadeMotion?.matches)return
     for(let i=0;i<24;i++){
       const spark=i%3===0,bit=document.createElement('i')
       bit.className=spark?'gasSpark':'gasCloud'
@@ -196,7 +219,7 @@ window.createBrawl=function({keys,send,editName,active}){
     if(was==null||!active())return
     audio.play(n?'beer':'pizza')
     notice(down?'Sechs Bier! Jetzt wird gerobbt.':n?'Prost!':'Pizza für alle! Wieder fit!')
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    if(globalThis.LANcadeMotion?.matches)return
     for(const {node} of actors.values()){
       if(node.hidden)continue
       const treat=document.createElement('i')
@@ -288,7 +311,7 @@ window.createBrawl=function({keys,send,editName,active}){
     const id=b.dataset.brawl
     b.append(document.createElement('kbd'))
     b.onpointerdown=e=>{
-      if(e.button!==0)return
+      if(e.button!==0||e.pointerType==='touch')return
       e.preventDefault()
       b.setPointerCapture(e.pointerId)
       b.classList.add('pressed')
@@ -331,3 +354,4 @@ window.createBrawl=function({keys,send,editName,active}){
   for(const dialog of document.querySelectorAll('dialog'))observer.observe(dialog,{attributes:true,attributeFilter:['open']})
   return {frame,roster,stop}
 }
+

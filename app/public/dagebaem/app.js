@@ -556,7 +556,7 @@ function begin(state) {
     .querySelectorAll(".fighter-card,[data-size],[data-count],[data-mode]")
     .forEach((b) => (b.disabled = true));
   $("arena").scrollIntoView({
-    behavior: matchMedia("(prefers-reduced-motion:reduce)").matches
+    behavior: globalThis.LANcadeMotion?.matches
       ? "instant"
       : "smooth",
     block: "start",
@@ -759,8 +759,8 @@ function refreshRoom() {
       min: normalizedCount(2) - humanCount(),
       onChange: action => setCount(action === "fill" ? MAX_PLAYERS : count + (action === "add" ? step : -step)),
     });
-    $("roomStatus").textContent = room.players.length + " / " + MAX_PLAYERS + " Plätze · " + bots +
-      (bots === 1 ? " Bot" : " Bots") + (room.spectators ? " · " + room.spectators + " schauen zu" : "");
+    $("roomStatus").hidden = !room.spectators;
+    $("roomStatus").textContent = room.spectators + " schauen zu";
     $("roomPlayers").replaceChildren(
       ...room.players.map((p) => {
         const el = document.createElement("div");

@@ -3,13 +3,15 @@
 #include "smw_rtl.h"
 #include "snes/ppu.h"
 #include "players.h"
+#include "appearance.h"
 #include "custom.h"
 #include <string.h>
 
-static unsigned skin, count;
+static unsigned skin;
+unsigned jp_count;
 extern int jp_race,jp_seconds;
 static uint16_t surface[2][64*64], luigi[2][10];
-static PpuExtraObject actor[2];
+JpActor jp_actor[2];
 uint8_t jp_hide[128], jp_tint[128];
 uint16_t *jp_green, jp_map[16];
 static unsigned action;
@@ -37,9 +39,9 @@ static void replace(int i){
 }
 
 static void draw(int i,int x,int y,int size,int frame,int flip){
-  if(frame<0||frame>=JP_count||count>=2)return;
+  if(frame<0||frame>=JP_count||jp_count>=2)return;
   unsigned index=skin*JP_count+frame;
-  uint16_t *out=surface[count];
+  uint16_t *out=surface[jp_count];
   memset(out,0,size*size*2);
   const uint16_t *src=bank+start[index], *end=bank+start[index+1];
   while(src<end){
@@ -55,8 +57,8 @@ static void draw(int i,int x,int y,int size,int frame,int flip){
       out[pos]=color;
     }
   }
-  actor[count++]=(PpuExtraObject){.x=x,.y=y,.width=size,.height=size,.stride=size,
-    .priority=(attr(i)>>4)&3,.math=(attr(i)>>3)&1,.oamSlot=i,.order=1,.pixels=out};
+  jp_actor[jp_count++]=(JpActor){.x=x,.y=y,.width=size,.height=size,.stride=size,
+    .priority=(attr(i)>>4)&3,.math=(attr(i)>>3)&1,.slot=i,.order=1,.pixels=out};
 }
 
 static int form(void){
@@ -162,7 +164,7 @@ static void whole_pose(int slot,int x,int y,int flip){
   int sheet=jp_layout[pack]&127;
   int index=jp_cells[140*sheet+pose+(suit?70:0)];
   const uint8_t *cell=jp_frames+65536*sheet+512*index;
-  uint16_t *out=surface[count];
+  uint16_t *out=surface[jp_count];
   int top=index==111?8:0;
   if(top){
     memset(out,0,32*top*2);
@@ -175,8 +177,8 @@ static void whole_pose(int slot,int x,int y,int flip){
     unsigned code=(cell[i>>1]>>(4*(i&1)))&15;
     out[32*top+(flip?i^31:i)]=code?32768|ink[code]:0;
   }
-  actor[count++]=(PpuExtraObject){.x=x,.y=y-top,.width=32,.height=32+top,.stride=32,
-    .priority=(attr(slot)>>4)&3,.math=(attr(slot)>>3)&1,.oamSlot=slot,.order=1,.pixels=out};
+  jp_actor[jp_count++]=(JpActor){.x=x,.y=y-top,.width=32,.height=32+top,.stride=32,
+    .priority=(attr(slot)>>4)&3,.math=(attr(slot)>>3)&1,.slot=slot,.order=1,.pixels=out};
 }
 
 static void imported_player(int map){
@@ -222,8 +224,6 @@ static void imported_player(int map){
     if(!map&&!riding){x=flight_x-8;y=flight_y+1;}
     whole_pose(anchor,x,y,attr(anchor)&64);
   }
-  // The PPU activates its per-pixel OBJ color buffer with extra objects.
-  if(!count){actor[0]=(PpuExtraObject){0};count=1;}
 }
 void jp_sample(void){
   if(jp_set[skin])sample_tiles();
@@ -234,11 +234,8 @@ void jp_sample(void){
   riding=g_ram[0x187a];
   fire=g_ram[0x19]==3;
 }
-// Kirby is only 15px tall in both forms. Move the hanging cape out
-// from behind the body for this render pass, including the ninth X bit.
-static int moved_cape=-1;
-static uint16_t old_xy;
-static uint8_t old_high;
+// A short body leaves the cape partly hidden. Offset its display position only.
+int jp_cape_slot=-1, jp_cape_x;
 static void player(int map){
   // Select the actual pair, including poses shifted by holding a sprite.
   int first=map?0x78:0x40,last=map?0x7e:0x4e;
@@ -273,13 +270,9 @@ static void player(int map){
         int t=tile(j);
         if(!flying&&(t==4||t==127||t==0x4a||t==0x4b||t==0x5a||t==0x5b)){
           if(jp_cloth[16*skin+15]&&!g_ram[0x1490])jp_tint[j]=6;
-          if(skin==12&&t==4&&moved_cape<0){
-            int pos=(xof(j)+((attr(anchor)&64)?-5:5))&511,bit=(j%4)*2;
-            moved_cape=j;
-            old_xy=g_ppu->oam[2*j];
-            old_high=g_ppu->highOam[j/4];
-            g_ppu->oam[2*j]=(old_xy&0xff00)|(pos&255);
-            g_ppu->highOam[j/4]=(old_high&~(1<<bit))|((pos>>8)<<bit);
+          if(skin==12&&t==4&&jp_cape_slot<0){
+            jp_cape_slot=j;
+            jp_cape_x=xof(j)+((attr(anchor)&64)?-5:5);
           }
         }else if(flying||j==i+2||j==i+3)replace(j);
       }
@@ -314,22 +307,22 @@ static void small_walker(void){
     action=step+1;
     if(enter)action=200+32-enter;
     if(enter==32)break;
-    int slot=count;
+    int slot=jp_count;
     draw(i,xof(i)-8,yof(i)-16-(skin==9&&step),32,step,heading);
-    if(water&&count>slot){
+    if(water&&jp_count>slot){
       // The feet align at row 31. Ignore the transparent margin above
       // the head so short and tall characters sink by the same fraction.
       int first=0;
       while(first<32*32&&!surface[slot][first])first++;
       int cut=(first/32+33)/2;
-      actor[slot].height=cut;
-      actor[slot].y=yof(i+2)-cut;
+      jp_actor[slot].height=cut;
+      jp_actor[slot].y=yof(i+2)-cut;
       // Map actions 120..185 encode visible rows and the ripple frame.
       action=120+2*cut+(tile(i+2)&1);
-    }else if(enter&&count>slot){
+    }else if(enter&&jp_count>slot){
       // Scale the same idle pose toward the entrance, anchored at the feet.
       int n=32-enter;
-      PpuExtraObject *o=&actor[slot];
+      JpActor *o=&jp_actor[slot];
       uint16_t *pixels=surface[slot];
       for(int y=0;y<n;y++)for(int x=0;x<n;x++)
         pixels[y*n+x]=pixels[((2*y+1)*16/n)*32+(2*x+1)*16/n];
@@ -375,28 +368,25 @@ static const uint8_t glyphs[26][6]={
   ['U'-65]={27,27,27,27,27,14}, ['W'-65]={17,17,21,21,31,10},
   ['Y'-65]={27,27,14,6,6,6}
 };
-static uint16_t old_label[40],old_cells[5];
-static int label;
+JpHud jp_hud;
 static void status(void){
   static const char *names[]={"","","PEACH","YOSHI","TOAD","WARIO","DK",NULL,"KOOPA",NULL,NULL,"DAISY",
     "KIRBY","CTOAD","TOADSW","WALUIGI","TAILS","SONIC","WARIO"};
   // CGRAM subpalette and ink. Keep black outlines; no shared color writes.
   static const uint8_t pal[]={2,2,3,2,6,7,7,6,2,3,2,7,3,2,7,3,7,6,7};
   static const uint8_t ink[]={2,3,3,3,2,3,2,2,3,2,3,3,2,2,3,2,3,2,3};
-  uint16_t *map=g_ppu->vram+0x5042,*chr=g_ppu->vram+0x4180;
-  for(int i=0;i<5;i++)if(map[i]!=0x2830+i)return;
-  label=1;
-  memcpy(old_cells,map,sizeof old_cells);
-  memcpy(old_label,chr,sizeof old_label);
-  for(int i=0;i<5;i++)map[i]=0x2030+i+(pal[skin]<<10);
+  for(int i=0;i<5;i++)if(g_ppu->vram[0x5042+i]!=0x2830+i)return;
+  jp_hud.label=1;
+  uint16_t *chr=jp_hud.name;
+  for(int i=0;i<5;i++)jp_hud.cells[i]=0x2030+i+(pal[skin]<<10);
   if(jp_set[skin]&&skin!=5){
-    memcpy(chr,jp_names+80*pack,sizeof old_label);
+    memcpy(chr,jp_names+80*pack,sizeof jp_hud.name);
     // Wario has no GFX28 and uses the generated lettering below.
     return;
   }
   if(skin==1){
     // GFX28 includes Luigi's original lettering in tiles $40..$44.
-    memcpy(chr,g_ppu->vram+0x4200,sizeof old_label);
+    memcpy(chr,g_ppu->vram+0x4200,sizeof jp_hud.name);
     return;
   }
   const char *name=names[skin];
@@ -416,30 +406,25 @@ static void status(void){
     }
   }
 }
-static uint16_t old_time[4],old_dash[8];
-static int timer;
 static void show_time(void){
-  uint16_t *v=g_ppu->vram,*digits=v+0x5073;
+  const uint16_t *v=g_ppu->vram;
   if(v[0x5053]!=0x3c3d||v[0x5054]!=0x3c3e||v[0x5055]!=0x3c3f)return;
-  memcpy(old_time,digits,sizeof old_time);
+  uint16_t *digits=jp_hud.digits;
   for(int i=0;i<4;i++)digits[i]=0x38fc;
-  timer=1;
+  jp_hud.timer=1;
   int neg=jp_seconds<0,n=neg?-jp_seconds:jp_seconds;
   if(n>9999)n=9999;
   int end=n>=1000?3:n>=100||neg?2:1;
   do{digits[end--]=0x3c00+n%10;n/=10;}while(n&&end>=0);
   if(neg&&end>=0){
-    static const uint16_t dash[8]={0,0,0x7e,0x3c7e,0x3c7e,0x7e,0,0};
-    memcpy(old_dash,v+0x41a8,sizeof old_dash);
-    memcpy(v+0x41a8,dash,sizeof dash);
     digits[end]=0x3c35;
-    timer=2;
+    jp_hud.timer=2;
   }
 }
 void jp_prepare(void){
   int mode=g_ram[0x100], map=mode>=0x0c&&mode<=0x0f;
   if(jp_race&&mode==20)show_time();
-  action=count=0;
+  action=jp_count=0;
   if(jp_set[skin]&&mode>=0x0c&&mode<=0x29){
     pack=jp_set[skin]-1;
     jp_ending=mode>=0x19;
@@ -447,7 +432,6 @@ void jp_prepare(void){
     if(!map)status();
     imported_player(map);
     if(map&&jp_race)small_walker();
-    PpuSetExtraObjects(g_ppu,actor,count);
     return;
   }
   if(skin>=12 && mode>=0x19 && mode<=0x29){
@@ -459,10 +443,9 @@ void jp_prepare(void){
       draw(0,63,122,32,JP_ending+6,0);
       for(int y=0;y<64;y++)for(int x=0;x<64;x++)
         surface[1][64*y+x]=surface[0][32*(y/2)+x/2];
-      actor[0].pixels=surface[1];
-      actor[0].stride=actor[0].width=actor[0].height=64;
+      jp_actor[0].pixels=surface[1];
+      jp_actor[0].stride=jp_actor[0].width=jp_actor[0].height=64;
     }
-    if(count)PpuSetExtraObjects(g_ppu,actor,count);
     return;
   }
   if(!map&&(mode<0x11||mode>0x18))return;
@@ -470,7 +453,6 @@ void jp_prepare(void){
     if(!map)action=prepared+1;
     if(map&&jp_race){
       small_walker();
-      if(count)PpuSetExtraObjects(g_ppu,actor,count);
     }
     return;
   }
@@ -481,29 +463,13 @@ void jp_prepare(void){
   if(skin==1){
     // Use the original player shapes and the ROM's second player colors.
     if(!map&&g_ram[0x1490])memset(jp_tint,0,sizeof jp_tint);
-    actor[0]=(PpuExtraObject){0};count=1;
+    jp_count=0;
   }
   if(map&&jp_race)small_walker();
-  if(count)PpuSetExtraObjects(g_ppu,actor,count);
 }
 void jp_restore(void){
-  if(timer){
-    memcpy(g_ppu->vram+0x5073,old_time,sizeof old_time);
-    if(timer==2)memcpy(g_ppu->vram+0x41a8,old_dash,sizeof old_dash);
-    timer=0;
-  }
-  jp_ending=0;
-  if(moved_cape>=0){
-    g_ppu->oam[2*moved_cape]=old_xy;
-    g_ppu->highOam[moved_cape/4]=old_high;
-    moved_cape=-1;
-  }
-  if(label){
-    memcpy(g_ppu->vram+0x5042,old_cells,sizeof old_cells);
-    memcpy(g_ppu->vram+0x4180,old_label,sizeof old_label);
-    label=0;
-  }
-  if(count)PpuSetExtraObjects(g_ppu,NULL,0);
+  jp_hud.label=jp_hud.timer=jp_ending=0;
+  jp_cape_slot=-1;
   if(skin||jp_race){
     memset(jp_hide,0,sizeof jp_hide);memset(jp_tint,0,sizeof jp_tint);
   }

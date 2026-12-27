@@ -63,7 +63,7 @@
   <div id="mapBox"><canvas id="mini" width="516" height="288" hidden aria-label="Minikarte, zum Verschieben klicken oder ziehen"></canvas></div>
   <div id="scrollPanel">
   <section id="setup" class="lc-setup">
-    <div class="row"><h2 class="lc-heading" id="title">Plätze</h2><select id="size" aria-label="Spieler inklusive Bots"></select></div>
+    <div class="row"><label for="size" id="title">Plätze</label><select id="size" aria-label="Spieler inklusive Bots"></select></div>
     <p>Nach der Fertigstellung bildet jedes Gebäude alle 15 Sekunden eine Einheit aus. Deine Truppen kämpfen selbst. Das letzte Team mit einer Burg gewinnt.</p>
     <label id="playerRaceSetting">Dein Volk <select id="playerRace"></select></label>
     <div id="botControls"></div>
@@ -77,8 +77,8 @@
     <div id="rules">
       <div id="warModes" role="group" aria-label="Spielmodus">
         <button data-layout="ffa" disabled>Jeder gegen jeden</button>
-        <button data-layout="single" disabled>Teamspiel Einzelburg</button>
-        <button data-layout="shared" disabled>Teamspiel Teamburg</button>
+        <button data-layout="single" disabled>Team Einzelburg</button>
+        <button data-layout="shared" disabled>Team Gruppenburg</button>
       </div>
       <div class="row"><label for="teams">Teams</label><select id="teams"></select></div>
       <small id="layoutInfo"></small>

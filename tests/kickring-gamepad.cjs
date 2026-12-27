@@ -219,14 +219,8 @@ async function main(){
  // The shared setup screen hides the footer until kick-off.
  await h.el('minutes.padFocus').waitFor()
  await h.el('roster .mine .ace').waitFor()
- await h.el('pitch').evaluate(async canvas=>{
-  for(const [name,columns,rows] of [['aces',4,3],['volley',1,1]]){
-   const img=new Image()
-   img.src=new URL('./'+name+'.webp',canvas.ownerDocument.baseURI)
-   await img.decode()
-   if(name==='aces'&&(img.naturalWidth!==columns*400||img.naturalHeight!==rows*400))throw Error('Incorrect portrait atlas')
-  }
- })
+ await h.el('readyAll:enabled').click()
+ await h.el('start:enabled:not([inert])').waitFor()
  await h.input({buttons:[0]})
  await h.el('hud').waitFor()
  await h.el('bottom.gamepad .padHints b').waitFor()

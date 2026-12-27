@@ -9,18 +9,21 @@
 .sceneTop button:hover{background:#242947}
 #rosterButton svg{width:16px}
 #rosterButton:not([data-busy=""]):after{content:attr(data-busy);color:var(--sub)}
-#brawlSound{width:36px;padding:0}
-#brawlStage .sceneTop{gap:7px}
-#lobbyMusic{margin-left:auto;color:var(--accent);gap:6px}
-#lobbyMusic[aria-pressed=true] .off{display:none}
-#lobbyMusic[aria-pressed=false],#lobbyMusic:disabled{color:var(--sub)}
-@container party (max-width:480px){
-  #lobbyMusic b{display:none}
-}
+#partyAudio{margin-left:auto;color:var(--accent);gap:7px}
+#partyAudio.silent{color:var(--sub)}
+#audioSettings{width:min(390px,94vw);padding:24px}
+#audioSettings p{color:var(--sub);font-size:15px;margin:6px 24px 18px 0}
+#audioSettings .audio-switch{width:100%;padding:12px 14px;background:#1a253e;border:1px solid #405072;border-radius:10px;justify-content:space-between;margin:8px 0;font-weight:700}
+#audioSettings .audio-switch:hover{border-color:var(--accent)}
+.audio-switch::after{content:'';width:42px;height:24px;border-radius:16px;background:radial-gradient(circle at 12px 50%,#eef3ff 8px,transparent 9px),#485674}
+.audio-switch[aria-pressed=true]::after{background:radial-gradient(circle at 30px 50%,#10273a 8px,transparent 9px),var(--accent)}
+#audioSettings label{display:block;color:var(--sub);font-size:15px;margin:20px 0 6px}
+#audioSettings select{width:100%}
+#trackDescription{margin-top:8px;color:var(--accent);font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums}
+@container party (max-width:480px){#partyAudio b{display:none}}
 @media(max-width:360px){
   #rosterButton:not([data-busy=""]):after{display:none}
 }
-#brawlSound[aria-pressed=false]{color:#ffb1b8}
 #brawlNotice{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:12;max-width:90%;width:max-content;border-radius:9px;padding:8px 13px;background:#100e26f5;font-weight:650;font-size:14px;text-align:center;pointer-events:none}
 #people{display:block;position:absolute;inset:0;min-height:0;padding:0}
 #people .person{position:absolute;bottom:5px;width:92px;left:-46px;max-width:none;transition:transform 55ms linear;user-select:none;isolation:isolate;outline-offset:-1px}
@@ -190,3 +193,4 @@
   #brawlNotice{font-size:13px;top:40px}
   #prize{width:30px;height:32px;left:-15px;bottom:5px}
 }
+

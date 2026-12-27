@@ -23,7 +23,7 @@ Set-Content -LiteralPath $metadata -Encoding ascii -Value @"
 "@
 & "$build\CompileDesktop.ps1"
 & "$build\CompileUpdater.ps1" -OutputFile "$build\desktop\LANcadeUpdate.exe"
-& $compiler /nologo /codepage:65001 /target:exe "/out:$tool" "/win32icon:$build\keyboard.ico" "$build\Brand.cs" $metadata
+& $compiler /nologo /codepage:65001 /target:exe "/out:$tool" "/win32icon:$PSScriptRoot\app\public\favicon.ico" "$build\Brand.cs" $metadata
 if ($LASTEXITCODE) {throw 'Windows-Icon konnte nicht gebaut werden.'}
 $runtime = Join-Path $PSScriptRoot 'runtime'
 $target = Join-Path $runtime 'LANcade.exe'

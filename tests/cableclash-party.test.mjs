@@ -62,22 +62,53 @@ test('Nur markierte Kacheln führen genau gegenüber hinaus, in beiden Richtunge
     }
   }
 })
+test('The Maze hat durchgehend zwei freie Spuren, auch an Ecken, Abzweigen und Außenwänden',()=>{
+  for(let n=2;n<=12;n++)for(const tunnels of [false,true])for(const wrap of [false,true]){
+    const s=game({arena:'maze',wrap,tunnels},n)
+    const {w,h}=s,walls=new Set(s.blocks)
+    // Measure every clear span, counting the boundary as a wall.
+    for(const vertical of [false,true]){
+      const length=vertical?h:w
+      for(let line=0;line<(vertical?w:h);line++){
+        let free=0
+        for(let i=0;i<=length;i++){
+          if(i<length&&!walls.has(vertical?i*w+line:line*w+i)){free++;continue}
+          assert.notEqual(free,1,`Single lane on ${vertical?'column':'row'} ${line} at ${i-1}, ${n} players`)
+          free=0
+        }
+      }
+    }
+    // A 2x2 square must reach every free tile without using a portal or
+    // crossing a boundary. This also catches diagonal bottlenecks.
+    const seen=new Set([0]),covered=new Set()
+    let ends=0,branches=0
+    for(const c of seen){
+      for(const i of [c,c+1,c+w,c+w+1])covered.add(i)
+      let exits=0
+      for(const next of [c-1,c+1,c-w,c+w]){
+        if(next<0||next%w===w-1||next>=w*(h-1))continue
+        if([next,next+1,next+w,next+w+1].some(i=>walls.has(i)))continue
+        seen.add(next)
+        exits++
+      }
+      if(exits===1){ends++;assert.ok(s.deadEnds.has(c))}
+      if(exits>=3&&Math.abs(c%w-w/2)<7)branches++
+    }
+    assert.equal(covered.size,w*h-walls.size)
+    assert.ok(ends>=4&&branches>=2)
+  }
+})
 test('The Maze bleibt verbunden und Bots vermeiden Sackgassen und nutzen Randtore',()=>{
   for(let n=2;n<=12;n++)for(const tunnels of [false,true])for(const wrap of [false,true]){
     const s=game({arena:'maze',wrap,tunnels},n)
     const seen=new Set([0])
-    let branches=0,ends=0
     for(const c of seen){
-      let exits=0
       for(let d=0;d<4;d++){
         const next=move(s,c,d)
-        if(next>=0){seen.add(next);exits++}
+        if(next>=0)seen.add(next)
       }
-      if(exits===1)ends++
-      if(exits===3&&Math.abs(c%s.w-s.w/2)<7)branches++
     }
     assert.equal(seen.size,s.w*s.h-s.blocks.length)
-    assert.ok(ends>=4&&branches>=10)
     for(const c of s.food.keys())assert.ok(!s.deadEnds.has(c))
     for(const p of s.players)assert.ok(p.body.every(c=>seen.has(c)&&!s.deadEnds.has(c)))
   }

@@ -1,3 +1,5 @@
+import {blocked} from './ultra-ground.js'
+import {noise,puddleDarkening,waterOverlay} from './materials.js'
 import {trialGroups} from './rules.js'
 
 // The match packs omit the non-colliding timbers. Their full coordinates
@@ -147,7 +149,8 @@ export function terrainMask(road){
   const mask=new Uint8Array(width*width)
   for(let i=0;i<mask.length;i++){
     const tile=road.surface((i%width+.5)*cell-edge,(Math.floor(i/width)+.5)*cell-edge)
-    if(tile===34||tile===92)mask[i]=1
+    if(tile===22)mask[i]=6
+    else if(tile===34||tile===92)mask[i]=1
     else if(tile===36)mask[i]=2
     else if(tile===78&&road.art.theme===4)mask[i]=3
     else if(tile>=64&&tile<80)mask[i]=4
@@ -155,6 +158,48 @@ export function terrainMask(road){
   }
   surfacesByRoad.set(road,mask)
   return mask
+}
+
+// Some packs use a shaded liquid tile as the outer frame. Extend the
+// typical adjacent liquid instead. Only identical frame tiles may change.
+export function matchLiquidEdge(pixels,mask,left,top,stride=2048){
+  const n=Math.sqrt(mask.length),size=stride/n,edge=top*stride+left
+  const kind=mask[top/size*n+left/size]
+  if(kind!==1&&kind!==2)return false
+  function brightness(at){
+    let sum=0
+    for(let y=0;y<size;y++,at+=stride)for(let x=0;x<size;x++){
+      const c=pixels[at+x]
+      sum+=(c&255)+(c>>8&255)+(c>>16&255)
+    }
+    return sum/(size*size)
+  }
+  const rim=[],inner=[]
+  function sample(x,y,dx,dy){
+    if(mask[y*n+x]!==kind)return
+    const at=y*size*stride+x*size
+    if(mask[(y+dy)*n+x+dx]===kind){
+      const offset=at+size*(dy*stride+dx)
+      inner.push({offset,value:brightness(offset)})
+    }
+    for(let j=0;j<size;j++)for(let i=j*stride;i<j*stride+size;i++){
+      if(pixels[at+i]!==pixels[edge+i])return
+    }
+    rim.push(at)
+  }
+  for(let i=0;i<n;i++){
+    sample(i,0,0,1);sample(i,n-1,0,-1)
+    if(i>0&&i<n-1){sample(0,i,1,0);sample(n-1,i,-1,0)}
+  }
+  if(!rim.length||inner.length<8)return false
+  inner.sort((a,b)=>a.value-b.value)
+  const {offset,value}=inner[inner.length>>1]
+  if(value-brightness(edge)<36)return false
+  for(const at of rim)for(let j=0;j<size;j++){
+    const start=offset+j*stride
+    pixels.copyWithin(at+j*stride,start,start+size)
+  }
+  return true
 }
 
 const surfaceAt=(mask,tx,ty)=>mask.length===65536?mask[(ty>>3)*256+(tx>>3)]:mask[(ty>>4)*128+(tx>>4)]
@@ -177,7 +222,7 @@ export function headlightAt(cam,x,y){
   for(let i=0;i<lamps.length;i+=4){
     const dx=x-lamps[i],dy=y-lamps[i+1],cos=lamps[i+2],sin=lamps[i+3]
     const d=dx*cos+dy*sin
-    if(d>.3&&d<52)light=Math.max(light,beam(d,dy*cos-dx*sin))
+    if(d>.3&&d<52&&!blocked(cam,i/4,dx,dy))light=Math.max(light,beam(d,dy*cos-dx*sin))
   }
   return light
 }
@@ -202,7 +247,8 @@ export function nightPixel(rgb,x,y,cam,floor=true){
       blue=Math.max(blue,power*exhaust[i+2])
     }
     if(d<=.3||d>=52)continue
-    light=Math.max(light,beam(d,dy*cos-dx*sin))
+    const side=dy*cos-dx*sin
+    if(Math.abs(side)<1.35+d*.38&&!blocked(cam,i/4,dx,dy))light=Math.max(light,beam(d,side))
   }
   if(floor&&cam.mask){
     const density=cam.mask.length===65536?2.5:5
@@ -215,26 +261,27 @@ export function nightPixel(rgb,x,y,cam,floor=true){
   const lit=(a.beams??night)*light,dark=1-lit
   const gray=(.2126*r+.7152*g+.0722*b)*(1-a.saturation)
   const gain=dark*a.gain
-  return 0xff000000|Math.min(255,(gray+a.saturation*r)*gain*(1-.62*night)+dark*a.r+lit*r+red*night*255)|
-    Math.min(255,(gray+a.saturation*g)*gain*(1-.46*night)+dark*a.g+lit*g+green*night*255)<<8|
-    Math.min(255,(gray+a.saturation*b)*gain*(1-.10*night)+dark*a.b+lit*b+blue*night*255)<<16
+  const scatter=cam.ultra&&floor?lit*(1-.72*light)*(.045+.19*cam.fog)*255:0
+  return 0xff000000|Math.min(255,(gray+a.saturation*r)*gain*(1-.62*night)+dark*a.r+lit*r+red*night*255+scatter*.99)|
+    Math.min(255,(gray+a.saturation*g)*gain*(1-.46*night)+dark*a.g+lit*g+green*night*255+scatter*.93)<<8|
+    Math.min(255,(gray+a.saturation*b)*gain*(1-.10*night)+dark*a.b+lit*b+blue*night*255+scatter*.73)<<16
 }
 
-export function surfacePixel(rgb,tx,ty,cam){
-  const k=surfaceAt(cam.mask,tx,ty)
+export function surfacePixel(rgb,tx,ty,cam,sx=tx,sy=ty){
+  const k=surfaceAt(cam.mask,sx,sy)
   if(!k||k>=5)return rgb
   const density=cam.mask.length===65536?2.5:5
   const x=(tx-1024)/density,y=(ty-1024)/density
   let r=0,g=0,b=0
   if(k===1||k===2){
     const value=Math.sin((tx|0)*.32+(ty|0)*.57+cam.clock)+Math.sin((ty|0)*.8-cam.clock)
-    if(k===1){r=g=b=value>1.55?39:value< -1.5?-13:0}
+    if(k===1){r=g=b=waterOverlay*(value>1.55?39:value< -1.5?-13:0)}
     else{r=39+value*14;g=16+value*6}
   }
   for(let i=0;i<cam.glows.length;i+=4){
     const dx=x-cam.glows[i],dy=y-cam.glows[i+1],radius=cam.glows[i+2]
     const power=1-(dx*dx+dy*dy)/(radius*radius)
-    if(power<=0)continue
+    if(power<=0||cam.occlusion&&blocked(cam,(cam.lamps.length+i)/4,dx,dy))continue
     const light=power*power*114,kind=cam.glows[i+3]
     r+=light*(kind===2?.22:1);g+=light*(kind===1?.37:.76);b+=light*(kind===2?1:.13)
   }
@@ -259,6 +306,132 @@ uniform bool enhancedTerrain;
 uniform float waveTime;
 uniform int glowCount;
 uniform vec4 glows[8];
+uniform sampler2D details;
+uniform sampler2D pattern;
+uniform sampler2D panoramaMap;
+uniform vec3 panoramaView;
+uniform vec3 grade;
+uniform vec4 climate;
+uniform vec3 sunParams;
+uniform vec4 eye;
+float field(vec2 p){return textureLod(pattern,(p+.5)/128.,0.).r;}
+uniform sampler2D tracksMap;
+uniform sampler2D lightDepthMap;
+uniform vec4 air;
+uniform vec3 fogColor;
+const float waterOverlay=${waterOverlay};
+uniform float markTime;
+uniform float canopy;
+bool hiddenLight(int i,vec2 rel){
+  if(dot(rel,rel)<.01)return false;
+  int b=int(floor(fract(atan(rel.y,rel.x)/6.2831853)*128.));
+  float d=texelFetch(lightDepthMap,ivec2(b,i),0).r*63.75;
+  return dot(rel,rel)>d*d;
+}
+vec3 environment(vec3 base,vec3 source,float k,vec2 uv,bool outside){
+  float depth=1./gl_FragCoord.w;
+  vec2 p=floor(world*2.5)*.4;
+  float t=climate.x;
+  vec3 tone=base;
+  if(k<5.||k==6.){
+    bool space=air.w>.5&&k==4.;
+    if(k==1.||k==2.||space||k==6.){
+      // Quantized palette phases retain the native texel boundaries.
+      float speed=k==1.?2.6:1.75;
+      float phase=dot(p,vec2(.53,.28))-speed*t;
+      float wave=floor(4.+4.*sin(phase))/8.;
+      if(k==1.){
+        float flow=field(p*vec2(1.6,3.8)-t*vec2(5.,1.4));
+        // Foam blends into the crests instead of stacking two bright layers.
+        float crest=smoothstep(.57,.82,flow+wave*.13);
+        float foam=air.z>.5?smoothstep(.8,1.04,flow+wave*.27):0.;
+        tone+=waterOverlay*mix(vec3(.11,.18,.2)*crest,vec3(.23,.29,.31),foam);
+      }else{
+        float weight=k==2.?1.:.77;
+        vec3 glow=k==2.?vec3(1.,.36,.06):source;
+        tone=max(tone,source*(.8+.22*wave)*weight)+glow*(.06+.19*wave);
+        if(space)tone=mix(tone,tone.gbr,.13*wave);
+      }
+    }
+    if(k==0.||k==3.||k==4.){
+      if(canopy>0.){
+        float leaves=field(p*1.1+vec2(t*.45,0.))+.13*field(p*6.+t*.67);
+        tone*=1.-.16*sunParams.x*smoothstep(.67,.79,leaves);
+      }
+      if(k==3.){
+        float seam=abs(field(p*1.7)-.48);
+        if(seam<.008&&field(p*.67)>.65)tone*=vec3(.69,.77,.91);
+      }
+      vec4 mark=outside?vec4(0.):textureLod(tracksMap,uv,0.);
+      float kind=floor(mark.r*255.+.5);
+      float age=max(0.,markTime-dot(floor(mark.ba*255.+.5),vec2(1.,256.)));
+      float lifetime=kind==4.?180.:kind==3.?245.:kind==2.?1060.:2800.;
+      float strength=mark.g*max(0.,1.-age/lifetime);
+      if(kind==1.||kind==3.)tone*=1.-strength*(kind==1.?.46:.27);
+      if(kind==2.)tone=mix(tone,vec3(.36,.21,.094),strength*.72);
+      if(air.x>0.){
+        float cover=air.x*(k==4.?.36:.75)*(.6+field(p*3.));
+        if(kind==4.)cover*=1.-strength;
+        tone=mix(tone,vec3(.86,.93,1.)*(1.-night*.53),min(cover,1.));
+      }
+    }
+  }
+  // Pixel bloom only samples the emissive road. Ordinary white paint and
+  // sprites cannot create halos. Each tap is a whole source texel group.
+  if((air.w>.5||k==2.||k==6.)&&k!=5.&&depth<95.){
+    vec2 d=vec2(2./1024.,0.);
+    vec3 glow=vec3(0.);
+    for(int i=0;i<4;i++){
+      vec2 tap=uv+(i==0?d:i==1?-d:i==2?d.yx:-d.yx);
+      vec3 rgb=textureLod(ground,tap,0.).rgb;
+      glow+=rgb*smoothstep(.72,.96,max(rgb.r,max(rgb.g,rgb.b)));
+    }
+    tone+=floor(glow*4.)*(.009*(1.-smoothstep(50.,95.,depth)));
+  }
+  return mix(tone,fogColor,air.y*smoothstep(18.,153.,depth));
+}
+vec3 finishMaterial(vec3 base,vec2 uv,float k,float lit,vec2 dx,vec2 dy){
+  vec4 detail=textureGrad(details,uv,dx,dy);
+  float nearWeight=1.-smoothstep(24.,92.,1./gl_FragCoord.w);
+  vec2 normal=(detail.xy*255.-128.)/128.;
+  vec2 p=floor(world*2.5)*.4;
+  float time=climate.x;
+  float rain=climate.y;
+  float pool=0.;
+  if(climate.z>0.&&k==4.){
+    float edge=.77-climate.z*.31;
+    pool=smoothstep(edge,edge+.1,field(p*4.7))*climate.z;
+  }
+  float shade=1.;
+  if(climate.w>0.){
+    float cloud=field(p*.29+time*vec2(.9,.35));
+    shade-=.16*climate.w*smoothstep(.37,.67,cloud);
+  }
+  float rough=k==1.?.13:k==3.?.18:detail.b;
+  float gloss=mix(1.-rough*(1.-rain*.65),.96,pool);
+  if(k==1.||k==2.||pool>.0){
+    float ripple=field(p*2.+time*vec2(.8,-1.7))-.5;
+    normal+=vec2(ripple,-ripple*.7)*.53;
+  }
+  float relief=dot(normal,vec2(.19,.13))*sunParams.x+lit*dot(normal,-eye.zw)*.24;
+  vec3 tone=base*grade*detail.a*shade*(1.+nearWeight*relief)*(1.-${puddleDarkening}*pool);
+  float reflection=gloss*gloss*(.045+nearWeight*max(0.,dot(normal,eye.zw))*.30+pool*.10);
+  vec3 sky=mix(vec3(.79,.91,1.),vec3(1.,.64,.36),sunParams.y);
+  if(sunParams.z>.5&&gloss>.4&&k!=2.){
+    float glint=field(p*vec2(.52,1.3)+time*.3);
+    reflection+=gloss*gloss*(smoothstep(.53,.73,glint)*.085+lit*.07);
+    // Invert the elevation of the visible sky strip about the horizon.
+    vec2 delta=world-eye.xy;
+    float slope=dot(delta,vec2(-eye.w,eye.z))*gl_FragCoord.w;
+    float column=panoramaView.x+slope*panoramaView.y+normal.x*6.;
+    float row=clamp(107.-panoramaView.z*gl_FragCoord.w+normal.y*8.,2.,107.);
+    vec3 mirrored=textureLod(panoramaMap,vec2(column/1024.,row/120.),0.).rgb;
+    float strength=(k==1.?.22*waterOverlay:k==3.?.19:.05+.21*pool)*gloss;
+    tone=mix(tone,mirrored*mix(vec3(1.),vec3(.23,.32,.49),night),strength);
+  }
+  if(k==1.)reflection*=waterOverlay;
+  return tone+sky*reflection*(1.-night*.72*(1.-lit));
+}
 out vec4 color;
 void main(){
   vec2 uv=material.xy;
@@ -268,9 +441,9 @@ void main(){
   vec4 pixel=material.w>.5?texture(objects,at):textureGrad(ground,at,dx,dy);
   if(pixel.a<.5)discard;
   vec3 surface=pixel.rgb*material.z;
-  float k=material.w<.5&&!outside?floor(textureLod(surfaceMask,material.xy,0.).r*255.+.5):0.;
+  float k=material.w<.5?floor(textureLod(surfaceMask,at,0.).r*255.+.5):0.;
+  float light=0.;
   if(lighting.z>0.&&k<8.){
-    float light=0.;
     vec3 spill=vec3(0.);
     for(int i=0;i<lightCount;i++){
       vec2 rel=world-lamps[i].xy;
@@ -286,29 +459,44 @@ void main(){
       if(d<.3||d>52.)continue;
       float side=abs(dot(rel,vec2(-dir.y,dir.x)));
       float radius=1.35+d*.38;
+      if(side>=radius)continue;
+      if(enhancedTerrain&&sunParams.z>.5&&hiddenLight(i,rel))continue;
       float beam=(1.-smoothstep(.42*radius,radius,side))*smoothstep(.3,2.,d)*(1.-smoothstep(10.,52.,d));
       light=max(light,beam);
     }
     vec3 ambient=mix(vec3(dot(surface,vec3(.2126,.7152,.0722))),surface,lighting.x);
     ambient=ambient*lighting.y*(1.-night*vec3(.62,.46,.10))+tint;
     surface=mix(ambient,surface,lighting.z*light);
+    // One continuous scattering term for the strongest visible beam.
+    // Overlapping headlamps share a falloff instead of stacking white bands.
+    if(enhancedTerrain&&sunParams.z>.5&&light>0.&&k!=5.&&material.w<.5){
+      float scatter=lighting.z*light*(1.-.72*light)*(.045+.19*air.y);
+      surface+=vec3(.99,.93,.73)*scatter;
+    }
     if(!outside&&material.w<.5&&k<4.5)surface+=night*spill;
   }
-  if(enhancedTerrain&&material.w<.5&&!outside&&k<8.){
+  if(enhancedTerrain&&material.w<.5&&k<8.){
+    if(k!=5.)surface=finishMaterial(surface,at,k,light*lighting.z,dx,dy);
     if(k==1.||k==2.){
       vec2 cell=floor(material.xy*2048.);
-      float wave=sin(dot(cell,vec2(.32,.57))+waveTime)+sin(cell.y*.8-waveTime);
-      if(k==1.)surface+=vec3(wave>1.55?.15:wave< -1.5?-.05:0.);
+      float variation=field(floor(world*2.5)*.8+climate.x*vec2(1.,-.7))-.5;
+      float wave=sin(dot(cell,vec2(.32,.57))+waveTime)+sin(cell.y*.8-waveTime)+variation*.9;
+      if(k==1.)surface+=waterOverlay*vec3(wave>1.55?.15:wave< -1.5?-.05:0.);
       else surface+=vec3(.16,.06,0.)*(1.+wave*.35);
     }
     for(int i=0;i<glowCount;i++){
       vec2 delta=(world-glows[i].xy)/glows[i].z;
       float power=max(0.,1.-dot(delta,delta));
+      if(sunParams.z>.5&&power>0.&&hiddenLight(lightCount+i,world-glows[i].xy))continue;
       vec3 tint=glows[i].w>1.5?vec3(.22,.76,1.):glows[i].w>.5?vec3(1.,.37,.13):vec3(1.,.76,.13);
+      if(sunParams.z>.5&&glows[i].w==0.)tint=.66+.34*cos(floor(climate.x*7.)*1.57+vec3(0.,2.,4.));
       surface+=tint*power*power*.45;
     }
   }
-  float fade=outside?smoothstep(65.,415.,1./gl_FragCoord.w):0.;
+  if(enhancedTerrain&&sunParams.z>.5&&k<8.)surface=environment(surface,pixel.rgb,material.w>.5?5.:k,at,outside);
+  // Match the native surface right across the seam even at grazing angles.
+  vec2 beyond=max(-uv,uv-1.);
+  float fade=outside?smoothstep(0.,12.*borderTile.z,max(beyond.x,beyond.y))*smoothstep(65.,415.,1./gl_FragCoord.w):0.;
   color=vec4(surface,1.)*(1.-fade);
 }`
 
@@ -336,6 +524,35 @@ function renderer(el){
   const lighting=loc('lighting'),tint=loc('tint')
   const borderTile=loc('borderTile')
   const enhanced=loc('enhancedTerrain'),wave=loc('waveTime'),glows=loc('glows[0]'),glowCount=loc('glowCount')
+  const grade=loc('grade'),climate=loc('climate'),sunParams=loc('sunParams')
+  const panoramaView=loc('panoramaView')
+  gl.activeTexture(gl.TEXTURE5)
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+  gl.uniform1i(loc('panoramaMap'),5)
+  const canopy=loc('canopy')
+  const air=loc('air'),fogColor=loc('fogColor'),markTime=loc('markTime')
+  let lastAtlas
+  for(const slot of [6,7]){
+    gl.activeTexture(gl.TEXTURE0+slot)
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+    gl.uniform1i(loc(slot===6?'tracksMap':'lightDepthMap'),slot)
+  }
+  let lastDetails,lastSky
+  for(const slot of [3,4]){
+    gl.activeTexture(gl.TEXTURE0+slot)
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,slot===3?gl.NEAREST:gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,slot===3?gl.NEAREST_MIPMAP_NEAREST:gl.LINEAR)
+    gl.uniform1i(loc(slot===3?'details':'pattern'),slot)
+    if(slot===4)gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,128,128,0,gl.RED,gl.UNSIGNED_BYTE,noise)
+    else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+  }
   gl.activeTexture(gl.TEXTURE2)
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
@@ -409,8 +626,8 @@ function renderer(el){
     const a=cam.ambient||neutral
     gl.uniform3f(lighting,a.saturation,a.gain,a.beams??cam.night??0)
     gl.uniform3f(tint,a.r/255,a.g/255,a.b/255)
+    gl.uniform1i(lightCount,cam.lamps.length/4)
     if(a.beams||cam.night){
-      gl.uniform1i(lightCount,cam.lamps.length/4)
       if(cam.lamps.length){
         gl.uniform4fv(lamps,cam.lamps)
         gl.uniform4fv(exhaust,cam.exhaust)
@@ -418,6 +635,49 @@ function renderer(el){
     }
     gl.uniform1i(enhanced,cam.deluxe?1:0)
     if(cam.deluxe){
+      if(lastDetails!==cam.details){
+        gl.activeTexture(gl.TEXTURE3)
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1024,0,gl.RGBA,gl.UNSIGNED_BYTE,cam.details)
+        gl.generateMipmap(gl.TEXTURE_2D)
+        gl.activeTexture(gl.TEXTURE0)
+        lastDetails=cam.details
+      }
+      if(cam.sky){
+        if(cam.sky!==lastSky){
+          gl.activeTexture(gl.TEXTURE5)
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cam.sky)
+          gl.activeTexture(gl.TEXTURE0)
+          lastSky=cam.sky
+        }
+        gl.uniform3f(panoramaView,cam.skyCenter,cam.gba?cam.fx*546/cam.f:1024/(2*Math.PI),cam.height*546)
+      }
+      const l=cam.light
+      if(l.ultra){
+        const {atlas,occlusion}=cam
+        gl.activeTexture(gl.TEXTURE6)
+        if(lastAtlas!==atlas||atlas.dirty.has(-1)){
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1024,0,gl.RGBA,gl.UNSIGNED_BYTE,atlas.pixels)
+          lastAtlas=atlas
+        }else if(atlas.dirty.size){
+          gl.pixelStorei(gl.UNPACK_ROW_LENGTH,1024)
+          for(const page of atlas.dirty){
+            const x=(page&15)*64,y=(page>>4)*64
+            gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,64,64,gl.RGBA,gl.UNSIGNED_BYTE,atlas.pixels,(y*1024+x)*4)
+          }
+          gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0)
+        }
+        atlas.dirty.clear()
+        gl.activeTexture(gl.TEXTURE7)
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,128,20,0,gl.RED,gl.UNSIGNED_BYTE,occlusion)
+        gl.activeTexture(gl.TEXTURE0)
+        gl.uniform4f(air,cam.snow,cam.fog,+(l.style.type==='beach'),+cam.space)
+        gl.uniform1f(canopy,+cam.canopy)
+        gl.uniform3fv(fogColor,cam.fogColor)
+        gl.uniform1f(markTime,atlas.clock)
+      }
+      gl.uniform3fv(grade,l.style.gain)
+      gl.uniform4f(climate,l.time,l.rain,l.pools,l.clouds)
+      gl.uniform3f(sunParams,l.sun,l.dusk,+l.ultra)
       gl.uniform1f(wave,cam.clock)
       gl.uniform1i(glowCount,cam.glows.length/4)
       if(cam.glows.length)gl.uniform4fv(glows,cam.glows)

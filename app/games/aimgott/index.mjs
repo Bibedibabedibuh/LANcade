@@ -152,7 +152,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
         do {
           let n = 1;
           while (bots.some(p => p.id === 'bot-' + n)) n++;
-          bots.push({id: 'bot-' + n, name: 'Bot ' + n, botLevel: msg.level, side: n % 2 ? 't' : 'ct', online: true});
+          bots.push({id: 'bot-' + n, name: 'Bot ' + n, botLevel: bots.at(-1)?.botLevel ?? msg.level, side: n % 2 ? 't' : 'ct', online: true});
         } while (msg.fill === true && clients.size + bots.length < CAPACITY);
       }
     }

@@ -1,4 +1,4 @@
-import {H,stride,W,BUG,COLOR,warningMs,remaining,LINK,JUNK,partner,land,place,move,fits} from '../../public/bugbusters/rules.js'
+import {H,stride,W,BUG,COLOR,warningMs,fuseMs,remaining,LINK,JUNK,partner,place,move,fits} from '../../public/bugbusters/rules.js'
 
 import {hotspots} from './layouts.mjs'
 
@@ -64,13 +64,12 @@ export function settle(g,oneRow=false,owners,moving){
  return moved
 }
 export class Board{
- constructor({grid,pairs,arena,slot},opt,bonus=false){
+ constructor({grid,pairs,arena,slot},opt){
   this.arena=arena;this.slot=slot
   this.grid=arena?grid:grid.slice();this.pairs=pairs;this.opt=opt
   this.width=stride(grid);this.pending=this.stage=0;this.kills=0;this.pressure=0;this.damage=0
   this.targets=opt.mode==='focus'?hotspots(grid):null
-  this.reserve=!!(bonus&&opt.split)
-  this.left=arena?.left??opt.bugs;this.charge=opt.split?4:0
+  this.left=arena?.left??opt.bugs
   this.index=this.used=this.faults=this.best=this.blocked=this.sent=this.wave=0
   this.inbox=[];this.events=[];this.serial=0
   this.spawn()
@@ -87,7 +86,7 @@ export class Board{
   const W=this.width,entry=this.arena?this.arena.entry(this):121
   if(entry===null){this.phase='waiting';return}
   if(!fits(this.grid,entry,0)||this.grid.subarray(W*H).some(Boolean)){
-   this.phase='fuse';this.delay=3000;this.charge=0;this.faults++;this.event('fuse',this.grid[entry]?entry%W:this.grid[entry+1]?(entry+1)%W:this.grid.findIndex((v,i)=>i>=W*H&&v)%W);return
+   this.phase='fuse';this.delay=fuseMs;this.faults++;this.event('fuse',this.grid[entry]?entry%W:this.grid[entry+1]?(entry+1)%W:this.grid.findIndex((v,i)=>i>=W*H&&v)%W);return
   }
   const [a,b]=this.pairAt(this.index++)
   this.active={a,b,i:entry,d:0}
@@ -97,15 +96,9 @@ export class Board{
  }
  act(a,now){
   if(!this.active)return false
-  if(a==='drop'||a==='split'){
-   const cut=a==='split'
-   if(this.arena&&!this.arena.canDrop(this,cut))return false
-   const cells=land(this.grid,this.active,cut)
-   if((cut&&this.charge!==4)||!place(this.grid,this.active,cut))return false
-   if(cut){
-    this.charge=this.reserve?4:0
-    this.reserve=false
-   }
+  if(a==='drop'){
+   if(this.arena&&!this.arena.canDrop(this))return false
+   const cells=place(this.grid,this.active)
    if(this.arena)for(const i of cells)this.arena.owners[i]=this.slot+1
    this.used++;this.active=null;this.event(a,0,{cells});this.lastLock=now
    this.resolve(true);return true
@@ -148,6 +141,7 @@ export class Board{
   }else if(this.phase!=='settled'&&(this.delay-=10)<=0){
    if(this.phase==='fuse'){
     erase(this.grid,Array.from({length:this.grid.length-W*10},(_,i)=>W*10+i),this.arena?.owners)
+    this.event('reset')
     this.resolveFalling()
    }else if(this.phase==='flash'){
     const before=remaining(this)
@@ -158,7 +152,6 @@ export class Board{
     this.kills+=bugs
     if(this.opt.mode==='boss'&&this.own)this.damage+=2*bugs+this.wave
     this.cleared+=bugs;this.left-=bugs
-    if(this.opt.split)this.charge=Math.min(4,this.charge+bugs)
     if(this.own)this.best=Math.max(this.best,this.wave)
     this.event('clear',this.wave,{cells,team,bugs})
     const left=remaining(this)

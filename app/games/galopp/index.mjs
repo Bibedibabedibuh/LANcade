@@ -1,4 +1,8 @@
-import {Presentation,honors} from '../../presentation.mjs'
+import { racePortraits } from '../../public/galopp/portraits.js';
+import {personas} from '../../public/galopp/personas.js'
+import {getCourse} from '../../public/galopp/courses.js'
+import {Presentation} from '../../presentation.mjs'
+import {raceAwards} from './awards.mjs'
 import { makeRace, ride, rival } from './race.mjs';
 import { raceClock, validLevel } from './bots.mjs';
 
@@ -15,6 +19,7 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
   const podium=new Presentation(session)
   const clients = new Map([[host.id, seat(host)]]);
   const bots = [];
+  let course='classic';
   let race = null, advanceTo, closed = false;
   const running = () => race && race.phase !== 'finished';
   const rider = id => race?.players.find(p => p.id === id);
@@ -22,15 +27,16 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
   function trimBots() {
     bots.splice(Math.max(0, CAPACITY - clients.size));
   }
-  function configureBot({action, level, id}) {
+  function configureBot({action, level, id,style}) {
     const index = bots.findIndex(b => b.id === id);
     if (action === 'remove' && index >= 0) bots.splice(index, 1);
     else if (action === 'level' && index >= 0 && validLevel(level)) bots[index].botLevel = level;
+    else if(action==='style'&&index>=0&&personas.some(([key])=>key===style))bots[index].style=style;
     else if (['add','fill'].includes(action) && validLevel(level) && clients.size + bots.length < CAPACITY) {
       do {
         let n = 1;
         while (bots.some(b => b.id === 'galopp-ki-' + n)) n++;
-        bots.push({id: 'galopp-ki-' + n, name: 'Bot ' + n, botLevel: level});
+        bots.push({id: 'galopp-ki-' + n, name: 'Bot ' + n, botLevel: bots.at(-1)?.botLevel ?? level,style:bots.at(-1)?.style??'mix'});
       } while (action === 'fill' && clients.size + bots.length < CAPACITY);
     } else return;
     changed();
@@ -38,7 +44,8 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
   function lineup(humans) {
     const colors = Array.from({length: CAPACITY}, (_, i) => i).filter(i => !humans.some(p => p.avatar === i));
     return humans.map(c => ({id:c.id, name:c.name, avatar:c.avatar, online:online(c)}))
-      .concat(bots.map((bot, i) => ({...bot, online:true, avatar:colors[i]})));
+      .concat(bots.map((bot, i) => ({...bot, online:true, avatar:colors[i],
+        persona:bot.style==='mix'?personas[1+i%(personas.length-1)][0]:bot.style})));
   }
   function status() {
     const players = race?.players ?? seats().concat(bots);
@@ -50,7 +57,7 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     };
   }
   function broadcast(frame = false, recipient = null) {
-    const state = race ?? makeRace(lineup(seats()), clock(), false);
+    const state = race ?? makeRace(lineup(seats()), clock(), false,course);
     let spectators = 0;
     for (const c of clients.values()) {
       if (online(c) && !state.players.some(p => p.id === c.id && !p.dnf)) spectators++;
@@ -58,7 +65,9 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     const players = state.players.map(rider => {
       // Share the score as runs, not a second copy of every 500 ms timestamp
       // for all twelve lanes. A reconnect always gets the complete score.
-      const {beats,planAt,plannedFences,flatRun,...p}=rider;
+      const {beats,planAt,plannedFences,flatRun,history,...p}=rider;
+      const portrait=clients.get(p.id)?.portrait
+      if(portrait)p.portrait=portrait
       const groups=[];
       for(const at of beats){
         const tail=groups.at(-1);
@@ -80,9 +89,7 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
   }
   function step(now) {
     if (!running() || !advanceTo(now)) return;
-    podium.begin(race.players.length,honors(race.players.filter(p=>!p.dnf),[
-      ['perfects','Taktgefühl','Perfekte Treffer'],['bestCombo','Im Flow','Beste Serie'],['cleared','Sprungtalent','Übersprungene Hürden']
-    ]),()=>broadcast())
+    podium.begin(race.players.length,raceAwards(race),()=>broadcast(),race.photo?3800:0)
     // Send the photo finish before the party changes rooms. A race cannot
     // transition to finished a second time on another input, tick or close.
     broadcast();
@@ -115,7 +122,7 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     client.ws = null;
     if (p) p.online = false;
     if (client.id !== host.id) {
-      // Reloading on a phone keeps the same horse and the single attack.
+      // Reloading keeps the same horse and remaining charges.
       if (explicit || (race && !p) || (!race && !seats().includes(client))) return remove(client);
       client.timeout = setTimeout(() => remove(client), 15000).unref();
     }
@@ -128,10 +135,32 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     disconnect(client, true);
     ws?.close(4004);
   }
+  // Audience sockets get no access to the rider/host command dispatcher.
+  function react(client,msg){
+    if(!running()||msg?.type!=='react'||!['cheer','boo','laugh'].includes(msg.kind))return;
+    const own=rider(client.id),target=rider(msg.id),now=clock();
+    if(own&&!own.dnf&&own.finishAt==null||!target||target.dnf||target.finishAt!=null)return;
+    if(now<(client.reactAfter??0)||now<(race.reaction?.at??-Infinity)+500)return;
+    client.reactAfter=now+1800;
+    race.reaction={id:target.id,kind:msg.kind,at:now};
+  }
   function handle(client, msg) {
     const error = message => send(client, {type: 'error', message});
     podium.handle(msg,client.id===host.id,!!rider(client.id))
     if (msg.type === 'leave') return leave(client);
+    if(msg.type==='react')return react(client,msg);
+    if(msg.type==='course'){
+      if(client.id!==host.id)return error('Nur der Host darf die Strecke wählen.');
+      if(!race&&getCourse(msg.id)&&course!==msg.id){course=msg.id;changed()}
+      return;
+    }
+    if(msg.type==='portrait'){
+      if(!race&&seats().includes(client)&&Number.isInteger(msg.index)&&msg.index>=0&&msg.index<=racePortraits.length&&msg.index!==(client.portrait||0)){
+        client.portrait=msg.index
+        broadcast()
+      }
+      return
+    }
     if (msg.type === 'bot') {
       if (client.id !== host.id) return error('Nur der Host darf die Bots einstellen.');
       if (!race) configureBot(msg);
@@ -143,12 +172,12 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
       const roster = [...clients.values()].filter(online).slice(0, CAPACITY);
       podium.stop()
       trimBots();
-      race = msg.type === 'start' ? makeRace(lineup(roster), clock()) : null;
+      race = msg.type === 'start' ? makeRace(lineup(roster), clock(),true,course) : null;
       advanceTo = race && raceClock(race);
       if(race)onStart?.(roster.map(p=>p.id),3000);
       return changed();
     }
-    if (!running() || !['hit','attack','jump'].includes(msg.type) || !rider(client.id)) return;
+    if (!running() || !['hit','attack','parry','jump','turbo'].includes(msg.type) || !rider(client.id)) return;
     if (step(clock())) return;
     const reason = ride(race, client.id, msg, client.rtt);
     if (reason) error(reason);
@@ -167,6 +196,13 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
   }
   function watch(ws,user) {
     send({ws},{type:'welcome',id:user.id});
+    const viewer={id:user.id}
+    ws.on('message',raw=>{
+      if(closed||ws.readyState!==1||raw.length>256)return
+      let msg
+      try{msg=JSON.parse(raw)}catch{return}
+      react(viewer,msg)
+    })
     broadcast();
   }
   function connect(ws, user) {

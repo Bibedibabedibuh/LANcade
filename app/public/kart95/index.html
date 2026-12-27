@@ -24,8 +24,8 @@
     <h2 class="lc-heading">Fahrer wählen</h2>
     <div class="driver-choice"><canvas width="96" height="96" id="driverPic"></canvas><button id="driver">Fahrer wählen</button></div>
     <p id="controls"></p>
-    <label class="setting" data-tip="Nur auf diesem Gerät. Enhanced ergänzt Rennhinweise und Partikel. Deluxe erweitert auch Licht, Umgebung und Kamera.">Grafikprofil
-      <select id="graphics"><option value="classic">Classic</option><option value="enhanced">Enhanced</option><option value="deluxe" selected>Deluxe</option></select>
+    <label class="setting" data-tip="Nur auf diesem Gerät. Enhanced ergänzt Rennhinweise und Partikel. Deluxe ergänzt Licht, Materialien und Kamera. Ultra ergänzt Licht- und Itemeffekte, Spiegelungen, Wetter, bleibende Reifenspuren und streckenspezifische Details.">Grafikprofil
+      <select id="graphics"><option value="classic">Classic</option><option value="enhanced">Enhanced</option><option value="deluxe" selected>Deluxe</option><option value="ultra">Ultra</option></select>
     </label>
     <div class="setting"><label><input type="checkbox" id="automatic"> Dauer-Gas</label><button id="setupSound">Ton an</button></div>
   </section>
@@ -53,12 +53,12 @@
     <label class="setting"><span>Mirror · Strecke spiegeln</span><input id="mirror" type="checkbox"></label>
     <label class="setting" data-tip="Pro Runde eine breite Kurve mit drei markierten Münzen. Sammle alle drei für einen blauen Turbo bei aktivem Drift-Turbo."><span>Münzlinie außen</span><input id="coinLine" type="checkbox"></label>
     <label class="setting" data-tip="Das kleine Reserve-Item rückt nach, wenn das große verbraucht ist."><span>Zwei Items</span><input id="doubleItems" type="checkbox"></label>
+    <label class="setting" data-tip="Ein Blitz entfernt das aktive Item. Mit 50 % Chance landet es als Falle oder Soforteffekt auf der Strecke. Die Reserve bleibt erhalten."><span>Itemverlust bei Blitz</span><input id="lightningDrops" type="checkbox"></label>
     <label class="setting" data-tip="Bei größerem Abstand zur Spitze steigt die Chance auf Aufholitems."><span>Items nach Rückstand</span><input id="gapItems" type="checkbox"></label>
     <label class="setting" data-tip="Dasselbe Item wird bei der nächsten Auslosung seltener."><span>Wiederholungsschutz</span><input id="repeatGuard" type="checkbox"></label>
     <label class="setting" data-tip="Gib beim zweiten roten Licht Gas und halte es bis zum Start. Je genauer, desto stärker der Schub."><span>Start-Turbo</span><input id="startTurbo" type="checkbox"></label>
     <label class="setting" data-tip="Bleib eine Sekunde dicht hinter einem Kart, dann schere mit Schub aus."><span>Windschatten</span><input id="slipstream" type="checkbox"></label>
     <label class="setting" data-tip="Jede Funkenfarbe hat ihren eigenen Ton."><span>Drift-Signale</span><input id="driftSounds" type="checkbox"></label>
-    <label class="setting" data-tip="Fahrtwind und Motor reagieren auf das Tempo. Beim Boost sprühen Funken, zwei Flammen pulsieren und die Kamera zieht sich kurz zurück."><span>Tempoeffekte</span><input id="speedFx" type="checkbox"></label>
     <label class="setting" data-tip="Bis zu sechs Auszeichnungen bringen je einen Rennpunkt."><span>Bonuspunkte</span><input id="bonusAwards" type="checkbox"></label>
     <label class="setting"><span>3-Stufen-Drift-Turbo</span><input id="driftTurbo" type="checkbox" checked></label>
     <button id="items">Items</button>

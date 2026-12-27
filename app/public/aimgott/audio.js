@@ -209,7 +209,7 @@ export class Soundtrack {
   }
   sync(){
     if(!this.ctx) return
-    const active = this.playing && !this.muted && this.ctx.state === 'running'
+    const active = globalThis.LANcadeAudio?.music!==false && this.playing && !this.muted && this.ctx.state === 'running'
     if(!!this.timer === !!active) return
     this.music.gain.setTargetAtTime(active ? 1 : 0,this.ctx.currentTime,.02)
     clearInterval(this.timer)
@@ -258,6 +258,7 @@ export class Soundtrack {
     this.trigger(name,weapon,this.ctx.currentTime+delay)
   }
   trigger(name,weapon,t){
+    if(globalThis.LANcadeAudio?.effects===false)return
     const sampleAt = (buffer,at,pitch,volume) => {
       const source = this.ctx.createBufferSource(), gain = this.ctx.createGain()
       source.buffer = buffer

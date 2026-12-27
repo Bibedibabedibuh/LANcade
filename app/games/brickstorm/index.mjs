@@ -65,7 +65,10 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
           while(seats().length<limit){
             let i=1
             while(bots.some(b=>b.id==='bot'+i))i++
-            bots.push({id:'bot'+i,name:'Bot '+i,level:m.level,team:balance()})
+            const previous=bots.at(-1),id='bot'+i
+            const team=previous&&options.goal==='team'?previous.team:balance()
+            if(previous&&handicaps.has(previous.id))handicaps.set(id,handicaps.get(previous.id))
+            bots.push({id,name:'Bot '+i,level:previous?.level??m.level,team})
           }
         }
       }else if(m.type==='start'){

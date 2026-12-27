@@ -94,7 +94,7 @@ for(let t=1;t<=6901;t++){
   console.log(result)
   report.push(result)
 }
-// Match every opaque pixel of the actual PPU output against the race and
+// Match every opaque pixel of the new renderer against the race and
 // echo sheets. Sample both map directions, both sizes, fire and all six
 // cape poses. Full cells have a one-pixel vertical offset in flight.
 for(const id of [2,3,4,5,7,9,10,11,12,13,14,15,16,17,18]){
@@ -140,7 +140,7 @@ assert.deepEqual([position(other).x,position(other).y,other[20],other[21]],[152,
 const png=(dir,name)=>'data:image/png;base64,'+file(dir+name+'.png').toString('base64')
 const shots=report.map(r=>({...r,snes:png(base,'SNES-'+r.label),recomp:png(base,'Recomp-'+r.label),wasm:png(dir,'WASM-'+r.label)}))
 writeFileSync(dir+'Vergleich.html',`<!doctype html><html lang="de"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jump Prix · Bildvergleich</title>
+<title>Jump Mania · Bildvergleich</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:clamp(16px,4vw,48px);background:#0d1528;color:#eef4ff;font:16px/1.5 system-ui;max-width:1220px}
 header{color:#71efcf;font-weight:800;text-transform:uppercase;letter-spacing:.1em}h1{font-size:clamp(24px,4vw,42px);margin:8px 0}
@@ -150,17 +150,17 @@ main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1
 figure{margin:0}img{width:100%;image-rendering:pixelated;display:block}figcaption{padding:9px 0;font-weight:700}
 output{color:#ffdc76;font-weight:700;font-variant-numeric:tabular-nums}small{color:#adc0de}
 </style>
-<header>LANcade · Jump Prix</header><h1>Was ändert sich im Browser?</h1>
+<header>LANcade · Jump Mania</header><h1>Der neue Renderer im Bildvergleich</h1>
 <p>5 Stichproben aus demselben Lauf mit 6.901 Bildern. Wähle eine Szene und die Vergleichsversion.</p>
 <nav id="list"></nav>
-<div class="bar"><label for="ref">Referenz</label><select id="ref"><option value="snes">SNES-Original.exe</option><option value="recomp">Jump Prix.exe · Windows</option></select></div>
+<div class="bar"><label for="ref">Referenz</label><select id="ref"><option value="recomp">Windows-Recompilation</option><option value="snes">SNES-Original.exe (Snes9x)</option></select></div>
 <main><figure><figcaption id="caption"></figcaption><img id="left" alt="Referenzbild"></figure>
-<figure><figcaption>WebAssembly · Browserkern</figcaption><img id="right" alt="WebAssembly-Bild"></figure></main>
+<figure><figcaption>Jump Mania · WebAssembly</figcaption><img id="right" alt="WebAssembly-Bild"></figure></main>
 <output id="result"></output><p id="note"></p>
 <small>256 × 224 Pixel · 15-Bit-SNES-Farben · Messung bei gleicher Bildnummer. Unterschiedliches Timing kann auch bei gleichen Sprites viele Pixel verändern. Die HTML-Datei bleibt lokal.</small>
 <script>
 const shots=${JSON.stringify(shots)}, el=id=>document.getElementById(id)
-let index=2
+let index=1
 function render(){
  const s=shots[index],ref=el('ref'),diff=ref.value==='snes'?s.SNES:s.Recomp
  el('left').src=s[ref.value];el('right').src=s.wasm

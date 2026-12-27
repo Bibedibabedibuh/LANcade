@@ -60,6 +60,9 @@ export class RaceMusic {
   }
   stop(){
     this.origin=null
+    this.intensity=0
+    this.stage=0
+    this.neon=false
     this.next=null
     if(this.bus){this.bus.disconnect();this.bus=null}
   }
@@ -87,6 +90,7 @@ export class RaceMusic {
     }
   }
   synth(bus,t,type,from,to,duration,volume,attack=.004){
+    if(volume<=0)return
     const c=this.ctx, osc=c.createOscillator(), envelope=c.createGain()
     osc.type=type
     osc.frequency.setValueAtTime(from,t)
@@ -132,6 +136,7 @@ export class RaceMusic {
     noise.start(t);noise.stop(t+.1)
   }
   step(n,t){
+    if(globalThis.LANcadeAudio?.music===false)return
     if(!this.bus){
       this.bus=this.ctx.createGain()
       this.bus.gain.value=.63 // -4 dB for the backing track, independent of hit feedback
@@ -144,10 +149,17 @@ export class RaceMusic {
     if(tick){
       play('sine',175,44,.205,.28,.002)
       if(n<0||this.beats===null||this.beats.includes(n*this.half))
-        play('triangle',down?1568:1175,710,.07,down ? .245 : .20,.001)
+        play('triangle',down?1568:1175,710,.07,(down ? .245 : .20)*(globalThis.lcPersonal?.beat??100)/100,.001)
       if(n<0)play('square',n%4===0?494:330,330,.11,.056)
     }
     if(n<0)return
+    if(this.stage>=1&&down)this.drum(t,3600,.038,.15)
+    if(this.stage>=3&&tick)this.drum(t+this.half/2000,5300,.026,.062)
+    if(this.neon&&!tick)this.note(t,'sawtooth',hz(chords[bar][0]+12),.11,.018)
+    // Double the existing bass and accent the offbeat as the streak grows.
+    if(this.intensity>=1&&tick)this.drum(t,3600,.032,.06)
+    if(this.intensity>=2&&!tick)this.note(t,'triangle',hz(chords[bar][0]+24),.11,.05)
+    if(this.intensity===3)this.drum(t+this.half/2000,5300,.04,.055)
     if(i===2||i===6){
       this.drum(t,1250,.116,.14)
       play('triangle',240,110,.095,.105)
@@ -175,6 +187,7 @@ export class RaceMusic {
     if(bar===7&&i===7)for(const d of [.075,.151])this.drum(t+d,1950,.055,.075)
   }
   stroke(grade,beatMs,index=0,t){
+    if(globalThis.LANcadeAudio?.effects===false)return
     if(!this.enabled||!this.ctx)return
     if(t==null){
       if(this.ctx.state!=='running')return
@@ -206,6 +219,7 @@ export class RaceMusic {
     }
   }
   effect(hz,duration=.08,volume=.04,to=hz,delay=0){
+    if(globalThis.LANcadeAudio?.effects===false)return
     if(this.enabled&&this.ctx?.state==='running')
       this.synth(this.mix,this.ctx.currentTime+delay,'triangle',hz,to,duration,volume)
   }

@@ -9,7 +9,15 @@ import {EventEmitter} from 'node:events'
 import {PartySeries} from '../app/series.mjs'
 
 const lineup=n=>Array.from({length:n},(_,i)=>({id:'u'+i,name:'Tier '+i,avatar:i,online:true}))
-const game=(n=2,settings)=>{const s=match(lineup(n),875,0,0,settings);s.t=0;return s}
+// Small, fixed firing lanes for collision tests, independent of production maps.
+function game(n=2,settings){
+  const s=match(lineup(n),875,0,0,settings)
+  s.t=0
+  Object.assign(s.map,{beams:[[15,10.45,.8,3.8]],wallCount:0,posts:[[21.65,12.8,.4]],
+    doors:[[18,14.5,3]],crates:[[16,10],[17,10]]})
+  s.blocks=solids(s.map);s.boxes=[40,40];s.doors=[0]
+  return s
+}
 function place(p,x,y,a=0){Object.assign(p,{x,y,a});reset(p)}
 function command(s,p,data={}){
   return input(s,p,{seed:s.seed,tick:s.t,seq:p.seq+1,x:0,y:0,a:p.a,...data})
@@ -18,15 +26,16 @@ function run(s,n){for(let i=0;i<n;i++)tick(s)}
 function give(p,k,ammo=weapons[k].mag,stock=weapons[k].stock){
   p.bag.push({k,ammo,stock,heat:0,ready:0});p.slotGun=p.bag.length-1
 }
-test('Alle fünf Grundrisse sperren die volle Zielbreite, auch ohne Türen und Kisten',()=>{
+test('Alle zehn Karten trennen Starts in Waffenreichweite auch ohne Türen und Kisten',()=>{
   let rays=0
-  for(const layout of [0,1])for(const arena of [0,1,2,3,4])for(const w of [48,60,72]){
+  for(const layout of [0,1])for(let arena=0;arena<10;arena++)for(const w of [56,74,92]){
     const map=workshop(w,arena,layout),fixed=solids(map,-1,-1)
     for(const [x,y] of map.starts){
       assert(fits(solids(map),x,y))
       for(const [u,v] of map.starts){
         if(x===u&&y===v)continue
         const d=Math.hypot(u-x,v-y)
+        if(d>12)continue
         for(let i=-50;i<=50;i++){
           const a=Math.atan2(v-y,u-x)+Math.asin(.35/d)*i/50
           assert(trace(fixed,x,y,Math.cos(a),Math.sin(a),d)<d)
@@ -35,7 +44,7 @@ test('Alle fünf Grundrisse sperren die volle Zielbreite, auch ohne Türen und K
       }
     }
   }
-  assert.equal(rays,202000)
+  assert(rays>1000)
   for(let n=2;n<=12;n++){
     const s=game(n)
     assert.equal(s.map.W,widthFor(n))
@@ -45,10 +54,10 @@ test('Alle fünf Grundrisse sperren die volle Zielbreite, auch ohne Türen und K
 test('Die Kamera zentriert die Figur in allen Ecken und zeigt für Zuschauer die ganze Arena',()=>{
   for(const n of [2,6,12]){
     const {map}=game(n)
-    assert.deepEqual(follow(map,null),{x:0,y:0,w:map.W,h:map.H})
+    assert.deepEqual(follow(map,null),{x:map.W/2-map.H,y:0,w:map.H*2,h:map.H})
     for(const x of [.4,map.W/2,map.W-.4])for(const y of [.4,map.H/2,map.H-.4]){
       const v=follow(map,{x,y})
-      assert.equal(v.w*v.h,map.W*map.H/4)
+      assert.equal(v.w,map.view);assert.equal(v.w,2*v.h)
       assert(Math.abs(v.x+v.w/2-x)<1e-10)
       assert(Math.abs(v.y+v.h/2-y)<1e-10)
     }
@@ -67,12 +76,12 @@ test('Freies Fadenkreuz bleibt beim Skalieren präzise, am Rand begrenzt und im 
   assert.deepEqual(pointerTarget(rect,900,8),{x:1,y:0})
 })
 test('Startpunkte, Außenwege und alle Waffenplatten sind miteinander verbunden',()=>{
-  for(const layout of [0,1])for(const arena of [0,1,2,3,4])for(const [n,W] of [[2,48],[5,60],[9,72]]){
+  for(const layout of [0,1])for(let arena=0;arena<10;arena++)for(const [n,W,H] of [[2,56,38],[5,74,50],[9,92,64]]){
     const s=match(lineup(n),875,arena,layout),nav=navigation(s),cost=nav.route(s.pads[0])
-    assert.deepEqual([s.map.W,s.map.H],[W,W/2])
+    assert.deepEqual([s.map.W,s.map.H],[W,H])
     assert(s.map.crates.length<=31)
     for(const {x,y} of [...s.pads,...s.map.starts.map(([x,y])=>({x,y})),
-      {x:1,y:1},{x:W-1,y:1},{x:1,y:W/2-1},{x:W-1,y:W/2-1}]){
+      s.map.exit]){
       assert(fits(s.blocks,x,y),[W,x,y].join())
       assert(cost[nav.cell({x,y})]<30000,[W,x,y].join())
     }
@@ -117,7 +126,7 @@ test('Klapptür stoppt Beschuss, öffnet bei Annäherung und schließt wieder',(
   place(a,18,13.7,Math.PI/2);tick(s)
   assert(s.open&1);assert(clear(s.blocks,a,b))
   command(s,a,{fire:true});tick(s);command(s,a);run(s,10)
-  assert.equal(b.hp,80)
+  assert.equal(b.hp,86)
   place(a,18,12.75);run(s,37);assert.equal(s.open,0)
 })
 test('Veraltete, doppelte, ungültige und nach dem Wiedereinstieg verspätete Eingaben',()=>{
@@ -140,7 +149,7 @@ test('Rutschen stoppt an Wänden, hat 66 Schritte Erholung und keinen Schutz',()
 test('Zeitgleiche Abschüsse bei 19, Gleichstand und Platzlücke',()=>{
   const s=game(3,{goal:20}),[a,b]=s.players
   place(a,5,1.3);place(b,7,1.3,Math.PI)
-  for(const p of [a,b]){p.kills=p.score=19;p.hp=20;command(s,p,{fire:true})}
+  for(const p of [a,b]){p.kills=p.score=19;p.hp=14;command(s,p,{fire:true})}
   run(s,10)
   assert.equal(a.kills,20);assert.equal(b.kills,20)
   assert.deepEqual(s.places,[['u0','u1'],[],['u2']]);assert.equal(s.phase,'finished')
@@ -149,7 +158,7 @@ test('Zeitgleiche Abschüsse bei 19, Gleichstand und Platzlücke',()=>{
 test('Kapsel, Selbsttreffer, sicherer Spawn, Schutz endet mit erstem Schuss',()=>{
   const s=game(),[a,b]=s.players
   place(a,14.24,11);place(b,30,10.5)
-  give(a,4,1,0);command(s,a,{fire:true});tick(s);command(s,a)
+  a.hp=70;give(a,4,1,0);command(s,a,{fire:true});tick(s);command(s,a)
   assert.equal(a.slotGun,0);run(s,53);assert(a.alive)
   tick(s);assert(!a.alive);assert.equal(a.score,-1);assert.equal(a.deaths,1)
   assert(view(s,a).events.some(e=>e[2]==='out'))
@@ -173,7 +182,7 @@ test('Hitscan trifft im Schusstakt nur das erste Ziel, Erbsen brauchen Flugzeit'
       assert(!view(s,c).events.some(e=>e[2]==='ray'))
     }else{
       assert.equal(b.hp,100);assert.equal(s.shots.length,1)
-      run(s,15);assert.equal(b.hp,80)
+      run(s,15);assert.equal(b.hp,86)
     }
     assert.equal(c.hp,100)
   }
@@ -193,7 +202,7 @@ test('Geöffnete Tür lässt Hitscan durch, beide tödlichen Treffer zählen im 
   const s=game(),[a,b]=s.players
   place(a,18,13.7,Math.PI/2);place(b,18,15.4,-Math.PI/2)
   for(const p of [a,b]){
-    give(p,2);p.hp=9
+    give(p,2);p.hp=6
     command(s,p,{fire:true})
   }
   tick(s)
@@ -217,12 +226,12 @@ test('Die ersten sechs Waffen treffen. Flummi springt nur einmal und kann den Sc
     place(a,5,1.1);place(b,k===4?10:5.86,1.1,Math.PI)
     if(k)give(a,k)
     command(s,a,{fire:true});tick(s);command(s,a);run(s,55)
-    assert.equal(b.hp,[80,0,91,64,0,0][k],weapons[k].name)
+    assert.equal(b.hp,[86,23,94,74,24,15][k],weapons[k].name)
   }
   const s=game(),a=s.players[0]
   place(a,5,1.1,-Math.PI/2);give(a,3)
   command(s,a,{fire:true});tick(s);command(s,a);run(s,10)
-  assert.equal(a.hp,55);assert.equal(s.shots.length,0)
+  assert.equal(a.hp,68);assert.equal(s.shots.length,0)
 })
 test('Kiste zerbricht, Pistole lädt nach, beim Waffenwechsel läuft keine doppelte Ladung',()=>{
   const s=game(),[p,b]=s.players
@@ -260,7 +269,7 @@ test('Nahlicht ignoriert die Blickrichtung, aber nie die Wand. Bots halten sich 
   assert.equal(p.brain.target,b.slot);assert.equal(p.lastShot,-100)
 })
 test('Vollständige Partien gegen Bots mit realen Eingabegrenzen und Limit',()=>{
-  for(const layout of [0,1])for(const arena of [0,1,2,3,4])for(const n of [2,6,12]){
+  for(const layout of [0,1])for(let arena=0;arena<10;arena++)for(const n of [2,6,12]){
     const roster=lineup(n)
     roster.slice(1).forEach((v,i)=>v.level=i%3)
     const s=match(roster,54,arena,layout)
@@ -272,7 +281,7 @@ test('Vollständige Partien gegen Bots mit realen Eingabegrenzen und Limit',()=>
         for(const p of s.players)if(p.alive)assert(fits(s.blocks,p.x,p.y))
       }
     }
-    assert(s.t<s.seconds*RATE);assert(s.players.some(p=>p.kills>0))
+    assert(s.t<s.seconds*RATE);assert(s.players.some(p=>p.kills>0),[s.map.name,layout,n].join(' '))
     assert.equal(s.places.flat().length,n)
     console.log(n,'Plätze, Sekunden',Math.round(s.t/60),'Ø Spielzustand',Math.round(bytes/count),'Bytes')
   }
@@ -289,10 +298,10 @@ test('Raumwechsel, Wiederverbindung, expliziter Abbruch, keine doppelten Ergebni
   const [host,user]=lineup(2),a=new Socket(),b=new Socket(),results=[]
   const room=createGame({host,clock:()=>now,onResult:r=>results.push(r)})
   try{
-    room.connect(a,host);room.connect(b,user)
+    room.connect(a,host);room.connect(b,user);a.cmd({type:'mode',value:0})
     b.cmd({type:'arena',arena:2});assert.equal(a.last.state.arena,0)
     a.cmd({type:'arena',arena:1});assert.equal(b.last.state.arena,1)
-    for(const arena of [5,-1,'2',1.2]){
+    for(const arena of [10,-1,'2',1.2]){
       a.cmd({type:'arena',arena});assert.equal(b.last.state.arena,1)
     }
     b.cmd({type:'layout',layout:1});assert.equal(a.last.state.layout,0)

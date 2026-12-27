@@ -1,6 +1,6 @@
 import {tile,piece,magicCore} from './art.js'
 import {shapes,W,H,FLOOR,CORE,LOCK_MS,PICKUP_MS,TRAIL_MS} from './pieces.js'
-const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+const reduce=globalThis.LANcadeMotion
 
 // Pre-render the bevels once for all twelve boards.
 const sprites=Array.from({length:FLOOR+1},(_,id)=>{
@@ -17,6 +17,7 @@ const sprites=Array.from({length:FLOOR+1},(_,id)=>{
   }
   return c
 })
+import {tileDetail} from '../personal-preview.js'
 export function draw(c,p,main=false,aim=-1){
   const g=c.getContext('2d'),s=c.width/W
   const now=performance.now()/1000
@@ -28,8 +29,9 @@ export function draw(c,p,main=false,aim=-1){
   c.classList.toggle('shield',!!p.effects.Schild&&!p.out)
   g.fillStyle='#0a0c26'
   g.fillRect(0,0,c.width,c.height)
-  if(main){
-    g.fillStyle='#1a1b3d'
+  const pref=globalThis.lcPersonal||{}
+  if(main&&pref.grid!==2){
+    g.fillStyle=pref.grid===1?'#6075ac':'#1a1b3d'
     for(let i=0;i<H;i++){
       g.fillRect(0,i*s,c.width,1)
       if(i<W)g.fillRect(i*s,0,1,c.height)
@@ -56,6 +58,7 @@ export function draw(c,p,main=false,aim=-1){
   const cores=[]
   const block=(id,x,y)=>{
     g.drawImage(sprites[id&(CORE-1)],x*s,y*s,s,s)
+    tileDetail(g,pref,x*s,y*s,s,id&(CORE-1))
     if(id&CORE)cores.push([x,y])
   }
   const rise=p.rise&&motion?p.rise.count*(p.rise.time/340)**2:0
@@ -89,7 +92,7 @@ export function draw(c,p,main=false,aim=-1){
     const pulse=motion ? .17*Math.sin(Math.PI*Math.min(1,t*1.65))**2:0
     const glow=.09+pulse+.48*t**3
     for(const [i,[x,y]] of shapes[p.type][p.rotation].cells.entries()){
-      if(main){
+      if(main&&pref.ghost!==false){
         g.strokeStyle='#c1e8ff99';g.lineWidth=2
         g.strokeRect((p.x+x)*s+2,(p.ghost+y)*s+2,s-4,s-4)
         if(i===p.core&&p.y!==p.ghost)magicCore(g,(p.x+x+.2)*s,(p.ghost+y+.2)*s,s*.6)
@@ -107,11 +110,11 @@ export function draw(c,p,main=false,aim=-1){
     }
   }
   for(const [x,y] of cores)magicCore(g,x*s,y*s,s)
-  if(p.flash){
+  if(p.flash&&motion){
     const magic=p.flash.magic
     g.fillStyle=(magic?'rgba(26,212,255,':'rgba(255,255,190,')+.34*(p.flash.time/520)**5+')'
     for(const y of p.flash.rows)g.fillRect(0,y*s,W*s,s)
-    if(motion)for(const y of p.flash.rows)debris(g,s,5,y+.5,1-p.flash.time/520,5,magic)
+    for(const y of p.flash.rows)debris(g,s,5,y+.5,1-p.flash.time/520,5,magic)
   }
   if(p.blast){
     const {x,y,time}=p.blast
@@ -255,5 +258,5 @@ export function queue(c,types,position=1,core=-1,sideways=false){
   if(c.width!==(sideways?600:120)){c.width=sideways?600:120;c.height=sideways?72:360}
   const g=c.getContext('2d')
   g.clearRect(0,0,c.width,c.height)
-  types.forEach((type,i)=>piece(g,type,sideways?60+i*120:60,sideways?36:36+i*72,type===11?22:24,0,i+1===position?core:-1))
+  types.slice(0,[5,3,1][globalThis.lcPersonal?.next]??5).forEach((type,i)=>piece(g,type,sideways?60+i*120:60,sideways?36:36+i*72,type===11?22:24,0,i+1===position?core:-1))
 }

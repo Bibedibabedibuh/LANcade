@@ -1,3 +1,4 @@
+import {windAt} from './materials.js'
 import {climateFlags} from './climate-table.js'
 
 // Keep the existing lobby and LAN keys for plain weather and plain lighting.
@@ -81,18 +82,20 @@ export function ambientLight({kind,intensity,night,dusk},tick){
 // Integrate distance between render samples. Multiplying the entire
 // race clock by the current speed would teleport every flake on braking.
 const travel=new WeakMap()
-function particleTravel(layer,state,tick,focus){
+function particleTravel(layer,state,tick,focus,crosswind){
   const prev=travel.get(layer)
   const speed=Math.min(1.7,Math.max(0,focus?.v||0)/30)*(focus?.reverseSpeed?-1:1)
   let distance=0
   if(prev&&prev.round===state.round&&tick>=prev.tick){
     distance=prev.distance+Math.min(6,tick-prev.tick)*(prev.speed+speed)/2
   }
-  travel.set(layer,{tick,distance,speed,round:state.round})
-  return {distance,speed}
+  const delta=prev&&prev.round===state.round?Math.max(0,Math.min(6,tick-prev.tick)):0
+  const drift=crosswind==null?tick:(prev?.drift??tick)+delta*crosswind
+  travel.set(layer,{tick,distance,speed,round:state.round,drift})
+  return {distance,speed,drift}
 }
 
-export function paintWeather(screen,layer,state,tick,road,focus){
+export function paintWeather(screen,layer,state,tick,road,focus,yaw){
   const sky=state.settings.sky||'clear'
   if(sky==='clear'){
     layer.hidden=true
@@ -107,7 +110,9 @@ export function paintWeather(screen,layer,state,tick,road,focus){
   if(intensity&&['rain','snow','sand'].includes(kind)){
     const mod=(a,b)=>a-b*Math.floor(a/b)
     const sand=kind==='sand',snow=kind==='snow'
-    const motion=particleTravel(layer,state,tick,focus)
+    const wind=windAt(tick/60)
+    const crosswind=yaw==null?undefined:wind.x*Math.sin(yaw)-wind.y*Math.cos(yaw)
+    const motion=particleTravel(layer,state,tick,focus,crosswind)
     const count=Math.ceil(w*(sand?1.06:snow?.35:.49))
     for(let i=0;i<count;i++){
       const speed=.45+(i*79%113)/112
@@ -115,7 +120,7 @@ export function paintWeather(screen,layer,state,tick,road,focus){
       // grow and fan out faster. Reverse gear reverses only this flow.
       const depth=sand?0:mod(i*.618+motion.distance*.018*speed,1)
       const spread=1+depth*depth*1.6
-      const x=w/2+spread*(mod(i*179.53-tick*speed*(sand?5:snow?.27:1.55)+(snow?Math.sin(i+tick*.04)*6:0),w+12)-6-w/2)
+      const x=w/2+spread*(mod(i*179.53-motion.drift*speed*(sand?5:snow?.27:1.55)+(snow?Math.sin(i+tick*.04)*6:0),w+12)-6-w/2)
       const y=65+spread*(mod(i*i*27.13+tick*speed*(sand?.35:snow?.83:5.7),h+10)-70)
       if(x< -8||y< -8||x>w+8||y>h+8)continue
       c.fillStyle=sand?(i%2?'#ffde8a':'#a9672e'):snow?'#fff':'#cfeaff'
@@ -126,7 +131,7 @@ export function paintWeather(screen,layer,state,tick,road,focus){
       else if(sand)c.fillRect(x|0,y|0,3*n,1)
       else{
         const flow=depth*motion.speed
-        const dx=-.38+(x-w/2)*flow*.009,dy=1+(y-65)*flow*.009
+        const dx=-.38*(crosswind??1)+(x-w/2)*flow*.009,dy=1+(y-65)*flow*.009
         const steps=2+n+Math.floor(Math.abs(flow)*3)
         for(let j=0;j<steps;j++)c.fillRect(Math.round(x+j*dx),Math.round(y+j*dy),1,2)
       }

@@ -25,6 +25,14 @@
 #retroProfiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
 .retro-mode{display:flex;gap:7px;margin:0 26px 15px}
 .retro-mode button{flex:1}
+#retroDialog .retro-effects{display:flex;align-items:center;gap:14px;justify-content:space-between;margin:0 26px 16px;padding-bottom:14px;border-bottom:1px solid #364364}
+#retroDialog .retro-effects h3{margin:0}
+#retroDialog .retro-effects p{margin:4px 0 0}
+.retro-effects .retro-mode{margin:0;flex:0 0 225px}
+@media(max-width:620px){
+  #retroDialog .retro-effects{display:block;margin-inline:16px}
+  .retro-effects .retro-mode{margin-top:10px}
+}
 .retro-mode button,#retroProfiles button,#retroDialog .soft{border:1px solid #3c4b6d;background:#222e49;border-radius:9px;color:#e3eafe;font-weight:650;font-size:15px;line-height:1.14;min-height:41px;padding:5px 3px}
 .retro-mode button:hover,#retroProfiles button:hover,#retroDialog .soft:hover{border-color:var(--accent)}
 .retro-mode button[aria-pressed=true],#retroProfiles button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:#143c40}

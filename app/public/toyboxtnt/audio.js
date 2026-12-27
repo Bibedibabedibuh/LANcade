@@ -7,7 +7,7 @@ export function unlock(){
     ctx=new AudioContext()
     master=ctx.createGain();master.gain.value=.28
     const limiter=ctx.createDynamicsCompressor()
-    master.connect(limiter).connect(ctx.destination)
+    if(globalThis.LANcadeAudio?.effects!==false)master.connect(limiter).connect(ctx.destination)
   }
   if(ctx.state==='suspended')ctx.resume()
 }

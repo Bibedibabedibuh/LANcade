@@ -2,7 +2,7 @@
 body.lc-pre[data-ui]{
   --room-inset:clamp(12px,1.15vw,22px);
   --room-frame-pad:6px;
-  --room-title-size:clamp(20px,1.6vw,28px);
+  --room-title-size:25px;
   --room-title-height:max(30px,calc(1.1 * var(--room-title-size)));
   --room-control:#202e49;
   --room-field:#0e172c;
@@ -10,7 +10,7 @@ body.lc-pre[data-ui]{
   --room-text:#e6eeff;
   --room-muted:#b8c7df;
   --room-radius:8px;
-  --room-control-height:36px;
+  --room-control-height:38px;
   --room-control-font:650 15px/1.2 var(--lc-body);
 }
 body.lc-pre .room-grid>.room-leftover,
@@ -73,33 +73,25 @@ body.lc-ui.lc-pre[data-ui] .lc-config .room-lobby-title{
 body.lc-pre .room-lobby :is(.lc-count,#count,.lc-heading:not(.room-lobby-title):not(:has(.handicap-title))){
   display:none!important
 }
-body.lc-pre .room-lobby :is(#players,#roster,#riders,#names,#pilots,#roomPlayers,#seats,#lineup .slots,#waiting:has(>span)){
-  display:grid;grid-template-columns:minmax(0,1fr);gap:5px
+/* Fade the shared options once, leaving the title and help at full contrast. */
+body.lc-pre .room-guest .room-settings-pane #room-page-0,
+body.lc-pre .room-guest .room-settings-pane #room-page-1:has(input:not([type=hidden]),select,textarea,button,[role=switch],[role=checkbox],[role=radio],[role=slider]){
+  opacity:.5
 }
-.room-readonly{margin:0;color:var(--lc-muted);font:600 14px/1.35 var(--lc-body)}
-.room-settings-pane:has(#room-page-help:not([hidden]))>.room-readonly{display:none}
-body.lc-pre .room-client .room-host-only{display:none!important}
-body.lc-ui.lc-pre .room-client .room-settings-pane :is(select:disabled,input[readonly]){
-  appearance:none;color:var(--lc-ink);background:#152139;cursor:default
-}
-body.lc-ui.lc-pre .room-client .room-settings-pane button:disabled[aria-pressed=false]{opacity:.64}
 .room-client .room-lobby-title{order:-2}
-.room-client .room-dock{order:-1;border-top:0;padding-top:0}
 body:not(.lc-pre) .room-player-keys,
 body:not(.lc-pre) .room-preview>:not(.arena,#field){display:none!important}
 .room-preview{display:contents}
 .room-lobby :is(.line,.row,.person,.player,.slot,.who){min-width:0;max-width:100%;overflow-wrap:anywhere}
 .room-lobby [data-room-ready=ready]{--room-vote-color:#70ec9c}
 .room-lobby [data-room-ready=pending]{--room-vote-color:#ffcf61}
-.room-lobby #waiting:has(>span){display:grid;gap:5px}
-.room-lobby #waiting>span{display:block;text-align:left}
-body.lc-ui.lc-pre[data-ui] .room-lobby .room-member{
-  box-sizing:border-box;min-height:36px;padding:5px 8px;
-  border-radius:var(--room-radius);background-color:#1b2942
+.room-lobby{container:roomLineup / inline-size;--seat-height:41px}
+.room-lobby #waiting>span{display:flex;align-items:center;text-align:left}
+body.lc-pre[data-ui=kickring] .room-lobby .who .ace{width:38px;height:38px;margin-block:-2px}
+body.lc-pre[data-ui=triggerfriends] .room-lobby #players .line:has(.team){
+  flex-wrap:nowrap;gap:4px
 }
-body.lc-ui.lc-pre[data-ui] .room-lobby .room-member[data-room-ready]{
-  border-inline-start:3px solid var(--room-vote-color);padding-inline-start:8px
-}
+body.lc-pre[data-ui=triggerfriends] .room-lobby #players .line:has(.team) b{min-width:4em}
 .room-menu .room-content{flex:1;min-width:0;min-height:0;scrollbar-width:thin;scrollbar-color:#506383 transparent}
 .room-menu .room-page:not([hidden]){display:flex;flex-direction:column;gap:12px}
 .room-menu .room-page>*{flex:none;min-width:0;max-width:100%;overflow-wrap:anywhere}
@@ -274,16 +266,9 @@ body.lc-pre[data-ui=motocross] #setup #room-page-1 ol{margin:0;padding-left:22px
 body.lc-pre[data-ui=motocross] #setup #room-page-1 li{margin-bottom:10px}
 body.lc-pre[data-ui=panic] #menu .room-choice #guide{margin:0;padding:12px 0;border-top:none}
 body.lc-pre[data-ui=panic] #menu .room-choice .sound{align-self:start}
-body.lc-pre[data-ui=panic] #menu .room-page #modes{flex:none}
-body.lc-pre[data-ui=panic] #menu .room-page #modes button{min-height:54px;padding:7px 10px}
-body.lc-pre[data-ui=panic] #menu .room-page #modes button b{font-size:20px;margin-bottom:1px}
-body.lc-pre[data-ui=panic] #menu .room-page #playSettings{order:1}
+body.lc-pre[data-ui=panic] #modes.host-fields{--host-columns:repeat(2,minmax(0,1fr))}
 body.lc-pre[data-ui=cableclash] #maps>.lc-heading{display:none}
 body.lc-pre[data-ui=triggerfriends] #menu .room-choice #preview{width:100%;height:auto}
-body.lc-pre[data-ui] .room-lobby #room-page-2>:is(#botSetup,#botControls,#bots,#botTools,#cpu,.lc-bots,#fighterBots){
-  order:-1
-}
-body.lc-pre[data-ui] .room-lobby #room-page-2 .lc-bots{flex-shrink:0}
 body.lc-pre[data-ui=galaxy] #hangar.room-menu .column:is(.room-choice,.room-side){border:0;box-shadow:none;background:none}
 #hangar.room-menu #ships{margin-block:14px 18px}
 #fighterName{font:700 21px var(--lc-display);border-top:1px solid var(--lc-edge);padding-top:14px;color:var(--lc-mint)}
@@ -370,9 +355,7 @@ body.lc-ui.lc-pre[data-ui=thronewars] .room-preview #field{height:clamp(200px,44
   body.lc-ui.lc-pre[data-ui=kickring] .room-special-grid>.room-preview>.arena{min-height:0}
 }
 
-.room-round-terms:not([hidden]){display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:0}
-.room-round-terms dd{margin:0;font-weight:700}
-body.lc-ui.lc-pre[data-ui] .room-choice .room-player-tools :is(#audio,#sound,#soundBtn,#mixBtn,#settings,#options,#shake,button){
+body.lc-ui.lc-pre[data-ui] .room-choice .room-player-tools :is(#audio,#sound,#soundBtn,#mixBtn,#settings,#options,button){
   position:static;inset:auto;min-height:var(--room-control-height);margin:0
 }
 body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane .room-page,.room-player-tools,.room-lobby .room-management)
@@ -454,33 +437,50 @@ body.lc-ui.lc-pre[data-ui] .room-player-tools>button>*{display:none!important}
 body.lc-ui.lc-pre[data-ui] .room-player-tools>button::before{
   /* Native audio labels can create an extra grid row even at font-size zero. */
   content:"";position:absolute;inset:0;margin:auto;width:24px;height:22px;background:currentColor;
+  -webkit-mask:var(--room-icon) center/contain no-repeat;
   mask:var(--room-icon) center/contain no-repeat
 }
 .room-player-keys{--room-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none'%3E%3Crect x='1' y='5' width='22' height='14' rx='3'/%3E%3Cpath d='M4 9h2m1 0h2m1 0h2m1 0h2m1 0h2m1 0h1M4 12h2m1 0h2m1 0h2m1 0h2m1 0h2m1 0h1M7 15h10'/%3E%3C/svg%3E")}
 .room-sound{--room-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='2' fill='none'%3E%3Cpath d='M2 9h4l6-5v16l-6-5H2zM15 8q4 4 0 8m3-11q7 7 0 14'/%3E%3C/svg%3E")}
 .room-sound.room-muted{--room-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='2' fill='none'%3E%3Cpath d='M2 9h4l6-5v16l-6-5H2zM16 9l6 6m0-6-6 6'/%3E%3C/svg%3E")}
-.room-audio-panel:popover-open{
-  display:grid;gap:12px;min-width:220px;color:var(--room-text);background:#152139;
-  padding:18px;border:1px solid var(--room-border);border-radius:12px
-}
-.room-audio-panel :is(div,label){display:flex;align-items:center;gap:12px;justify-content:space-between}
 body.lc-ui.lc-pre[data-ui] .room-choice :is(#bindings,.brief #keys,.intro,.brief>h1,.brief>.kicker,.brief>.line:empty),
 body.lc-ui.lc-pre[data-ui] .room-help :is(#bindings,.helpMark),
-body.lc-ui.lc-pre[data-ui] .room-page .helpMark,
-body.lc-ui.lc-pre[data-ui] .room-fixed[hidden]{display:none!important}
+body.lc-ui.lc-pre[data-ui] .room-page .helpMark{display:none!important}
 body.lc-ui.lc-pre[data-ui] .room-help{
-  display:grid;grid-template-columns:minmax(0,1fr);gap:18px;line-height:1.45
+  display:grid;grid-template-columns:minmax(0,1fr);gap:0;line-height:1.45
 }
+body.lc-ui.lc-pre[data-ui] .room-quick-guide{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-bottom:18px;
+  color:#e1ebff;font:500 16px/1.45 var(--lc-body);text-align:left
+}
+body.lc-ui.lc-pre[data-ui] .room-quick-guide>.room-help-heading{
+  margin:0;padding:0;border:0;background:none;letter-spacing:.02em;
+  font:750 20px/1.15 var(--lc-display);color:var(--lc-mint);text-transform:uppercase
+}
+body.lc-ui.lc-pre[data-ui] .room-quick-guide>.room-help-heading:not(:first-child){margin-top:10px}
+body.lc-ui.lc-pre[data-ui] .room-quick-guide :is(p,ol,li){
+  display:block;margin:0;padding:0;background:none;border:0;font:inherit;color:inherit;text-align:inherit
+}
+body.lc-ui.lc-pre[data-ui] .room-quick-guide .room-guide-steps{padding-left:1.45em;list-style:decimal}
+body.lc-ui.lc-pre[data-ui] .room-guide-steps>li{display:list-item;padding-left:4px}
+body.lc-ui.lc-pre[data-ui] .room-guide-steps>li+li{margin-top:7px}
+body.lc-ui.lc-pre[data-ui] .room-guide-steps>li::marker{font-weight:800;color:var(--lc-mint)}
+body.lc-ui.lc-pre[data-ui] .room-help>.room-help-more{
+  min-width:0;margin:0;padding:0;background:none;border:0;border-top:var(--room-line);border-radius:0
+}
+body.lc-ui.lc-pre[data-ui] .room-help-more>summary{
+  display:list-item;list-style:revert;cursor:pointer;text-align:left;padding:11px 2px;margin:0;
+  color:#e1ebff;font:700 16px/1.35 var(--lc-body)
+}
+body.lc-ui.lc-pre[data-ui] .room-help-more>summary:is(:hover,:focus-visible),
+body.lc-ui.lc-pre[data-ui] .room-help-more>summary::marker{color:var(--lc-mint)}
+body.lc-ui.lc-pre[data-ui] .room-help-more>summary:focus-visible{outline:2px solid var(--lc-mint);outline-offset:-2px}
 body.lc-ui.lc-pre[data-ui] .room-help-section{
-  display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start;padding-bottom:14px;
   font:500 15px/1.45 var(--lc-body);color:#cddbf1
 }
-.room-help-section:not(:has(>:not(h3,[hidden],:empty))){display:none!important}
-.room-help-section+.room-help-section{border-top:var(--room-line);padding-top:14px}
-body.lc-ui.lc-pre[data-ui] .room-help-section>.room-help-heading{
-  margin:0;letter-spacing:.02em;font:750 20px/1.15 var(--lc-display);
-  color:var(--lc-mint);text-transform:uppercase
-}
+.room-help-links:not(:has(>button,>:not([hidden],:empty))),
+.room-help-more:not(:has(>.room-help-section>:not([hidden],:empty))){display:none!important}
 body.lc-ui.lc-pre[data-ui] .room-help-section>:is(p,ol,dl,small,#guide,.guide,.instructions,#roles,#fighterInfo){
   position:static;max-height:none;min-height:0;margin:0;background:none;
   padding:0;border:0;box-shadow:none;max-width:100%;font:inherit;color:inherit
@@ -511,8 +511,6 @@ body.lc-ui.lc-pre[data-ui] .room-page :is(#room,#roomInfo,#mapChoice,#waiting.ca
 body.lc-ui.lc-pre[data-ui=jetoni] .room-lobby-title{padding-inline-end:44px}
 body.lc-ui.lc-pre[data-ui=jetoni] .room-rail .room-tabs{gap:6px}
 body.lc-pre[data-ui=jetoni] .room-menu #waiting .room-member{opacity:1}
-body.lc-ui.lc-pre[data-ui] .room-lobby .room-member:not([data-room-ready]){border-inline-start:0!important}
-body.lc-ui.lc-pre[data-ui] .room-lobby .room-member[data-room-ready]{border-inline-start:3px solid var(--room-vote-color)!important}
 body.lc-pre[data-ui] .room-help :is(#rules li,.instructions p,#rules p)>b:first-child{white-space:nowrap;flex-shrink:0}
 body.lc-pre[data-ui=brickstorm] #room .lc-heading:has(.handicap-title){
   background:none;border:0;padding:0;margin:0
@@ -542,13 +540,532 @@ body.lc-pre:is([data-ui=jetpackjumble],[data-ui=hoehenrausch]) #roster .room-col
 }
 body.lc-pre .room-lobby .room-member.me:not(:focus-visible){outline:none}
 body.lc-pre[data-ui=galopp] #riders .room-colored{--silk:var(--room-color)!important}
-body.lc-ui.lc-pre[data-ui] .room-lobby .room-member[data-room-ready]:not(.lc-dark-color){
-  background:#1b2942!important;box-shadow:none!important;border-block:1px solid transparent;border-inline-end:1px solid transparent
-}
-
 /* The same map summary is already displayed in #composition. */
 body.lc-ui.lc-pre[data-ui=thronewars] #seed{display:none!important}
 body.lc-ui.lc-pre[data-ui=dagebaem] .room-help #controlsHelp{width:auto;height:auto;padding:6px 12px}
 @media (max-width:1300px){
   body.lc-ui.lc-pre[data-ui=kickring] .room-page #fieldOptions{grid-template-columns:minmax(0,1fr);padding:0}
 }
+
+/* Game styles also target IDs and inline layouts. Keep the shared control
+   contract in one layer, scoped to the two settings columns. Artwork, map
+   previews and character cards retain their own proportions. */
+@layer room-controls {
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) {
+    --field-label:600 15px/1.3 var(--lc-body);
+    --field-gap:6px;
+    & :is(button,input,select):focus-visible {
+      outline:2px solid var(--lc-mint)!important;outline-offset:2px!important
+    }
+    & label:not(:has(input[type=radio])) {
+      font:var(--field-label)!important;letter-spacing:normal!important;text-transform:none!important;
+      color:var(--room-muted)!important;text-align:left!important;min-width:0!important
+    }
+    & label:not([hidden]):has(>select):not(:has(input)) {
+      display:flex!important;flex-direction:column!important;align-items:stretch!important;
+      justify-content:start!important;gap:var(--field-gap)!important;height:auto!important;
+      background:none!important;border:0!important;padding:0!important;margin:0!important
+    }
+    & label>select {width:100%!important}
+    & :is(select,input[type=text],input[type=number],input:not([type])) {
+      box-sizing:border-box!important;flex-shrink:0!important;
+      min-width:0!important;max-width:100%!important;height:var(--room-control-height)!important;
+      min-height:var(--room-control-height)!important;margin:0!important;padding:0 9px!important;
+      font:var(--room-control-font)!important;text-align:left!important;text-align-last:left!important;
+      letter-spacing:normal!important;text-transform:none!important;text-shadow:none!important;
+      background:var(--room-field)!important;color:var(--room-text)!important;
+      border:1px solid var(--room-border)!important;border-radius:var(--room-radius)!important;
+      box-shadow:none!important;color-scheme:dark
+    }
+    & select option {font:var(--room-control-font)!important;background:var(--room-field);color:var(--room-text)}
+    & input[type=number] {text-align:center!important;text-align-last:center!important;padding:0 4px!important}
+    & input[type=range] {
+      appearance:auto!important;accent-color:var(--lc-mint)!important;min-width:0!important;
+      height:var(--room-control-height)!important;margin:0!important;padding:0!important;
+      background:none!important;border:0!important;cursor:pointer
+    }
+    & input[type=checkbox] {
+      appearance:auto!important;accent-color:var(--lc-mint)!important;color-scheme:dark;
+      box-sizing:border-box!important;flex:0 0 18px!important;width:18px!important;height:18px!important;
+      min-width:18px!important;min-height:18px!important;padding:0!important;margin:0!important;
+      cursor:pointer;order:-1!important
+    }
+    & label:not([hidden]):has(>input[type=checkbox]) {
+      display:flex!important;align-items:center!important;justify-content:flex-start!important;
+      min-height:var(--room-control-height)!important;box-sizing:border-box!important;gap:8px!important;
+      margin:0!important;padding:7px 9px!important;border-radius:var(--room-radius)!important;
+      border:1px solid var(--room-border)!important;background:var(--room-field)!important;
+      overflow-wrap:anywhere;cursor:pointer
+    }
+    & label:has(>input[type=checkbox]:checked) {
+      background:#143d40!important;border-color:#326460!important;color:var(--room-text)!important
+    }
+    & label:has(>input[type=checkbox])>span {font:inherit!important;color:inherit!important}
+    & :is(select,input,button):disabled {cursor:default!important}
+    & :is(select,input[type=number],input[type=text]):disabled {color:var(--room-muted)!important;opacity:1!important}
+    & button:not(.personal-card,[data-map],.lc-start,.fighter-card,#enlarge,#modeInfo,#wide,#nickProfile):not(:has(img,canvas,svg)):not(:is(#roster,#ships,#cast,.tools) button) {
+      box-sizing:border-box!important;min-width:0!important;max-width:100%!important;
+      height:auto!important;min-height:var(--room-control-height)!important;margin:0!important;
+      padding:6px 9px!important;font:var(--room-control-font)!important;letter-spacing:normal!important;
+      text-align:center!important;white-space:normal!important;overflow-wrap:anywhere;
+      text-transform:none!important;text-shadow:none!important;box-shadow:none!important;
+      color:var(--room-text)!important;background:var(--room-control)!important;
+      border:1px solid var(--room-border)!important;border-radius:var(--room-radius)!important;
+      &:is(.active,.selected,.on,[aria-pressed=true]){
+        background:#143d40!important;color:var(--lc-mint)!important;border-color:var(--lc-mint)!important
+      }
+      &:enabled:hover{border-color:var(--lc-mint)!important;filter:brightness(1.1)}
+      & :is(b,strong,span):not(.lc-tint){font:inherit!important;letter-spacing:inherit!important;text-transform:inherit!important}
+    }
+    & :is(select,input[type=text],input[type=number]):enabled:hover,
+    & label:has(>input[type=checkbox]:enabled):hover{border-color:var(--lc-mint)!important}
+    & :is(.choices,.segmented,.choice,.room-actions){gap:var(--field-gap)!important;align-items:stretch!important}
+  }
+  body.lc-pre[data-ui=brickstorm] .room-settings-pane #options:not([hidden]),
+  body.lc-pre[data-ui=kart95] .room-settings-pane #extraRules:not([hidden]),
+  body.lc-pre[data-ui=cableclash] .room-settings-pane :is(#extras,#arena):not([hidden]) {
+    display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))!important;
+    align-items:stretch!important;gap:6px!important;margin:0!important
+  }
+  body.lc-pre[data-ui=brickstorm] .room-settings-pane #options>:not(label){grid-column:1/-1}
+  body.lc-pre[data-ui=aimgott] #ruleGroups label+label{margin-top:6px!important}
+  body.lc-pre .room-native-audio[hidden]{display:none!important}
+  body.lc-pre .room-tabs .room-sound[aria-pressed=true]{
+    color:var(--lc-mint)!important;border-color:var(--lc-mint)!important;background:#143d40!important
+  }
+}
+
+/* One scroll area: seats, bot bar, clear-all and other room actions.
+   Keep the game's parent nodes for mode visibility, input events and shortcuts. */
+@layer roomRoster {
+  .room-lobby .room-dock>.lc-start{order:10!important;margin:0!important;min-height:46px!important}
+  .room-lobby .room-dock #readyStrip :is(#readyCount,#readyHint,#readyNames,#readyNames span){
+    font:inherit!important;letter-spacing:normal!important;text-transform:none!important
+  }
+  .room-lobby .room-dock #readyStrip #readyCount{font-weight:750!important}
+  .room-lobby .room-dock>#readyStrip{order:9!important}
+  body.lc-ui.lc-pre[data-ui] .room-lobby #room-page-2 {
+    display:flex!important;flex-direction:column!important;gap:12px!important;
+    padding:0!important;margin:0!important;min-width:0!important;
+    & :is(#room,#botSetup,#botControls,#bots,#botTools,#cpu,#roomInfo,#lineup):not(.lc-bots,[hidden]),
+    & #bots>.line:not([hidden]), & #cpu>.line:not([hidden]),
+    & >div:has(>#roster):not([hidden]){display:contents!important}
+    & >:is(header,.row,.line,.bar):has(>#count,>#seats.lc-count,>.lc-heading):not(:has(#size)),
+    & >.row:has(>#heading), & #cpuTitle, & #roomInfo>.field-label,
+    & #watch:empty, & #botList:empty, & .room-duplicate {display:none!important}
+    & .lc-bots:not([hidden]){
+      order:1!important;margin:0!important;flex:none!important;
+      display:grid!important;grid-template-columns:auto 1fr 1fr 1.3fr!important;
+      box-sizing:border-box!important;align-items:center!important;gap:6px!important;
+      width:100%!important;padding:6px!important;min-height:54px!important
+    }
+    & .lc-bots [data-bot-action]{
+      min-width:0!important;min-height:40px!important;padding:5px 2px!important;
+      width:100%!important;height:100%!important;font:700 15px/1.1 var(--lc-body)!important;
+      white-space:normal!important;overflow-wrap:normal!important
+    }
+    & .room-list:not([hidden]):not(:empty){
+      display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:5px!important;
+      width:100%!important;min-width:0!important;box-sizing:border-box!important;
+      height:auto!important;min-height:0!important;max-height:none!important;
+      flex:none!important;align-content:start!important;overflow:visible!important;
+      padding:0!important;margin:0!important;border:0!important;background:none!important;
+      box-shadow:none!important;list-style:none!important
+    }
+    & .room-member{
+      width:100%!important;max-width:100%!important;min-width:0!important;
+      box-sizing:border-box!important;margin:0!important;padding:3px 8px!important;
+      height:var(--seat-height)!important;min-height:var(--seat-height)!important;
+      border:0!important;box-shadow:none!important;border-radius:var(--room-radius)!important;
+      background:#1b2942!important;align-items:center!important;gap:6px!important;
+      font:600 15px/1.2 var(--lc-body)!important;text-align:left!important
+    }
+    & .room-member[data-room-ready]{border-inline-start:3px solid var(--room-vote-color)!important}
+    & .room-member.empty{background:transparent!important;border:1px dashed var(--lc-edge)!important}
+    & .room-name{
+      min-width:0!important;max-width:100%!important;white-space:nowrap!important;
+      font:700 15px/1.2 var(--lc-body)!important;letter-spacing:normal!important;
+      text-transform:none!important;overflow:hidden!important;text-overflow:ellipsis!important
+    }
+    & .room-member>.room-name{flex:1 1 4em!important}
+    & .room-member .lc-portrait{height:20px!important;width:20px!important;vertical-align:middle!important}
+    & .room-member>small, & .room-member>.tag{
+      font:600 13px/1.15 var(--lc-body)!important;text-transform:none!important;
+      margin:0!important;white-space:nowrap!important
+    }
+    & .room-member select, & #size, & #botControls>#level {
+      align-items:center!important;flex-direction:row!important;
+      box-sizing:border-box!important;min-width:0!important;min-height:34px!important;
+      height:34px!important;max-height:34px!important;margin:0!important;
+      padding:3px 6px!important;border-radius:8px!important;
+      background-color:var(--room-field)!important;border:1px solid var(--room-border)!important;
+      font:600 14px/1.2 var(--lc-body)!important;box-shadow:none!important;
+      white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important
+    }
+    & .room-member:not(.seat-expanded)>select:only-of-type:not(.handicap,.team,[data-team],[data-key],[data-role=team]){
+      width:min(120px,44%)!important;max-width:44%!important;flex:0 0 auto!important
+    }
+    & .room-member>.team{width:var(--seat-choice,53px)!important}
+    & .room-member>.handicap{width:var(--seat-choice,52px)!important}
+    & .room-remove{
+      box-sizing:border-box!important;flex:0 0 30px!important;width:30px!important;
+      height:30px!important;min-width:0!important;min-height:0!important;padding:0!important;
+      margin:0!important;order:5!important;display:grid!important;place-items:center!important;
+      background:#243453!important;color:#f1f5ff!important;box-shadow:none!important;
+      border:1px solid #859fc253!important;border-radius:8px!important;
+      font:700 17px/1 var(--lc-body)!important
+    }
+    & .room-remove:enabled:hover{color:#ffb6bf!important;border-color:#ff8599!important;background:#482635!important}
+    & :is(#invite,#clear,#clearBots,#manage,#practice,#training), & #join,
+    & >.row:has(#size), & >.field-label, & >.segmented.players, & #roomStatus,
+    & #watch, & #audience{order:2!important;margin:0!important}
+    & #balance{order:3!important;margin:0!important}
+    & :is(#invite,#clear,#clearBots,#manage,#practice,#training){
+      width:100%!important;min-height:36px!important;padding:6px 8px!important;
+      border-radius:8px!important;border:1px solid var(--room-border)!important;
+      background:#243453!important;color:#f1f5ff!important;font:700 14px/1.2 var(--lc-body)!important;
+      text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important
+    }
+    & .room-management{order:5!important;margin:4px 0 0!important}
+    & .room-management .room-name{font:inherit!important}
+    & :is(#botSetup,#bots,#botTools,#botControls) :is(#botLevel,#difficulty,label[for=level]:not(.lc-bot-level)){display:none!important}
+  }
+  body.lc-pre:not([data-ui=kart95],[data-ui=funtracks]) .room-lobby #room-page-2 select#level{display:none!important}
+  body.lc-pre:is([data-ui=kart95],[data-ui=funtracks]) .room-lobby #room-page-2{
+    & .lc-bot-level{order:0!important;margin:0 0 -7px!important}
+    & #level{order:0!important}
+  }
+  body.lc-pre[data-ui=brickstorm] .room-lobby #room-page-2 #room>.lc-heading{
+    order:-1!important;margin:0 0 -8px!important;padding:0!important;border:0!important;min-height:0!important
+  }
+  body.lc-pre[data-ui=panic] .room-lobby #room-page-2 #botList.room-list:not(:empty){margin-top:-7px!important}
+  body.lc-pre[data-ui=thronewars] .room-lobby #room-page-2 #size{width:85px!important}
+  @container roomLineup (max-width:268px){
+    body.lc-ui.lc-pre[data-ui] .room-lobby #room-page-2 .lc-bots:not([hidden]){
+      grid-template-columns:auto 1fr 1fr!important;
+      & [data-bot-action=fill]{grid-column:1/-1!important;min-height:32px!important}
+    }
+  }
+}
+
+/* Personal controls always wrap in their own column. Game maps, art and
+   live previews can keep their intrinsic aspect ratio. */
+@layer room-controls {
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice{
+    & .personal-controls{
+      display:flex;flex-direction:column;gap:12px;flex:none;
+      width:100%;min-width:0;box-sizing:border-box;container:personal / inline-size
+    }
+    & .personal-label{font:var(--field-label);color:var(--room-muted);margin:0;padding:0;text-align:left}
+    & .personal-field{width:100%;box-sizing:border-box}
+    & label.personal-field:has(>input[type=range]), & #personal label:has(>input[type=range]), & label#speedLabel:not([hidden]){
+      display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:0 10px!important;
+      margin:0!important;align-items:center!important;
+      & input{grid-row:2!important;grid-column:1/-1!important;width:100%!important}
+      & output{grid-area:1/2!important;font:var(--field-label)!important;color:var(--lc-mint)!important}
+    }
+    & .personal-cards,& #cast{
+      display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,74px),1fr))!important;
+      gap:7px!important;max-height:none!important;margin:0!important;overflow:visible!important
+    }
+    & .personal-more>summary{
+      cursor:pointer;padding:9px 12px;color:var(--room-text);font:var(--field-label);
+      border:1px solid var(--room-border);border-radius:var(--room-radius);background:var(--room-field)
+    }
+    & .personal-more>summary:hover{border-color:var(--lc-mint)}
+    & .personal-more[open]>summary{margin-bottom:7px}
+    & #cast{grid-template-columns:repeat(auto-fit,minmax(min(100%,82px),1fr))!important}
+    & :is(.personal-card,#cast button){
+      position:relative;display:flex!important;flex-direction:column;gap:5px!important;
+      align-items:center!important;justify-content:center!important;min-width:0!important;height:auto!important;
+      font:700 14px/1.1 var(--lc-body)!important;text-transform:none!important;letter-spacing:normal!important;
+      padding:6px 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;
+      border-radius:var(--room-radius)!important;border:1px solid var(--room-border)!important;
+      color:var(--room-text)!important;background:var(--room-field)!important;box-shadow:none!important;
+      &:disabled{opacity:.52!important}
+      &:enabled:hover{border-color:var(--lc-mint)!important}
+      &[aria-pressed=true]{color:var(--lc-mint)!important;border-color:var(--lc-mint)!important;background:#143d40!important}
+      &[aria-pressed=true]::after{
+        content:'✓';position:absolute;top:3px;right:3px;border-radius:50%;background:var(--lc-mint);
+        color:#09262a;font:900 12px/16px system-ui;width:16px;text-align:center
+      }
+    }
+    & .personal-icon{display:grid;place-items:center;width:min(100%,54px);aspect-ratio:1;height:auto;
+      background-size:contain;background-position:center;background-repeat:no-repeat;image-rendering:pixelated;font-size:26px}
+    & .personal-preview,& #sample,& #preview,& #practice{
+      width:100%!important;max-width:100%!important;box-sizing:border-box!important;
+      border:1px solid var(--room-border)!important;border-radius:var(--room-radius)!important
+    }
+    & .personal-preview{display:block;height:auto!important;background:#0a1527}
+    & .personal-reset{width:100%!important;flex:none;order:50!important}
+    & #skin{display:none!important}
+    & .choose:has(#skin){grid-template-columns:1fr!important}
+    & #skinLabel{pointer-events:none}
+    & #toggles:has(#mouseAim){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important;gap:10px!important}
+    & #personal label:has(input[type=checkbox]), & label:has(>#automatic){width:100%!important}
+  }
+  body.lc-ui.lc-pre[data-ui=kart95] .lc-config .room-choice .driver-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  body.lc-ui.lc-pre:is([data-ui=galopp],[data-ui=kickring]) .lc-config .room-choice .personal-cards{
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr))!important
+  }
+  body.lc-pre:is([data-ui=galopp],[data-ui=kickring]) .personal-icon{width:min(100%,76px)!important}
+  body.lc-ui.lc-pre[data-ui=thronewars] .lc-config .room-choice #field{flex:none!important;min-height:230px!important;height:clamp(240px,32vh,390px)!important}
+  body.lc-pre[data-ui=rtminigolf] .room-choice #coast{flex:none!important}
+}
+
+body.lc-pre[data-ui=dagebaem] #fighters .fighter-details,
+body.lc-pre[data-ui=dagebaem] #fighters .stats{flex-wrap:wrap;min-width:0;gap:8px}
+body.lc-pre[data-ui=kickring] .personal-icon{image-rendering:auto}
+body.lc-pre:is([data-ui=kickring],[data-ui=galopp]) .personal-card span{min-height:2.2em;display:grid;place-items:center}
+body.lc-pre:is([data-ui=kickring],[data-ui=galopp]) .personal-card{justify-content:start!important}
+
+
+body.lc-pre[data-ui] .room-choice .personal-icon .lc-portrait{width:100%;height:auto;margin:0}
+body.lc-pre[data-ui] .room-choice .driver-shortcuts{flex:none}
+body.lc-pre[data-ui] .room-choice .driver-shortcuts canvas{width:44px;height:40px;image-rendering:pixelated}
+body.lc-pre[data-ui=galaxy] .room-choice #ships button{overflow-wrap:normal;word-break:normal}
+body.lc-pre[data-ui=triggerfriends] .room-choice #speedLabel{width:100%;grid-column:1/-1}
+body.lc-pre[data-ui=triggerfriends] .room-choice #mouseAim{margin-top:0}
+body.lc-pre[data-ui] .room-choice :is(#lookPreview,#sample,.preview img,.stage){border-radius:var(--room-radius)}
+
+
+/* Host sections share a single scroll area. Only actual settings appear
+   here. A folded group keeps the original game inputs in the DOM. */
+@layer room-controls {
+  body.lc-ui.lc-pre[data-ui] .room-tabs .room-tab[hidden]{display:none!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-settings-pane :is(#room-page-0,#room-page-1){
+    --host-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));
+    & :is(.host-title,h3,legend,.field-label,.label){
+      font:700 17px/1.2 var(--lc-display)!important;color:var(--room-text)!important;
+      text-align:left!important;text-transform:none!important;letter-spacing:normal!important;
+      margin:0!important;padding:0!important;border:none!important
+    }
+    & #raceOptions .lc-heading{border:0!important;padding:0!important;font:var(--field-label)!important}
+    & .host-title{grid-column:1/-1}
+    & #raceMode:has(select){grid-template-columns:1fr!important;gap:6px!important}
+    & #raceMode select{width:100%!important}
+    & .choices:has(#scoreMode){display:grid!important;grid-template-columns:var(--host-columns)!important}
+    & :is(#maps #mapChoices,#modes #modeChoices):has(#openRules,[data-map]){
+      grid-template-columns:repeat(4,minmax(0,1fr))!important
+    }
+    @media (max-width:1460px){
+      & :is(#maps #mapChoices,#modes #modeChoices):has(#openRules,[data-map]){
+        grid-template-columns:repeat(2,minmax(0,1fr))!important
+      }
+    }
+    & .host-title:not(:first-child){padding-top:8px!important}
+    & :is(.host-fields,#parameterFields,#mapChoice>div:first-child,#missionOptions:has(#fuse),#roundOptions,#survivalOptions):not([hidden],[inert]){
+      display:grid!important;grid-template-columns:var(--host-columns)!important;
+      gap:10px!important;align-items:start!important;margin-inline:0!important;padding:0!important;min-width:0!important
+    }
+    & .host-extra-rules{--host-columns:repeat(2,minmax(0,1fr))}
+    & .host-fields>*{min-width:0!important}
+    & .host-fields label:has(>input[type=checkbox]){
+      flex-wrap:nowrap!important;align-self:stretch!important
+    }
+    & .host-fields label:has(>input[type=checkbox])>span{min-width:0!important;white-space:normal!important}
+    & .host-fold>summary+.host-fields:not([hidden]){margin-top:10px!important}
+    & .host-fields.extraRules:not(:has(label:not([hidden]))){display:none!important}
+    & #warModes button[data-layout]{
+      padding-inline:2px!important;text-wrap:balance;overflow-wrap:normal!important;
+      font-size:clamp(12px,5cqi,15px)!important
+    }
+    & #warModes+.row.host-fields:not([hidden]){grid-template-columns:1fr!important;gap:6px!important}
+    & #warModes+.row.host-fields select{width:100%!important}
+    & .pair.host-fields select{flex:none!important}
+    & .worlds{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:1fr}
+    & .worlds button{display:grid!important;align-content:center;gap:3px}
+    & .worlds small{font:600 14px/1.2 var(--lc-body);color:var(--room-muted)}
+    & .worlds button:last-child{grid-column:auto!important}
+    & #rules:has(#seconds):not(:has(#contact)){display:block!important}
+    & #rules:has(#seconds) label{width:100%!important}
+    & #courseRow{margin-top:0!important}
+    & :is(.host-caption:has(select[hidden]),.host-title:has(+label[hidden]),label[hidden]){
+      display:none!important
+    }
+    & .host-fold{
+      margin:0!important;border:0!important;padding:0!important;min-width:0!important
+    }
+    & .host-fold>summary{
+      display:flex!important;align-items:center!important;gap:8px!important;
+      padding:8px 10px!important;border-radius:var(--room-radius)!important;
+      color:var(--room-text)!important;border:1px solid var(--room-border)!important;
+      background:var(--room-control)!important;cursor:pointer;list-style:none;
+      min-height:var(--room-control-height);box-sizing:border-box;font:var(--room-control-font)!important
+    }
+    & .host-fold>summary::after{
+      content:"";width:7px;height:7px;border:solid var(--lc-mint);border-width:0 2px 2px 0;
+      flex:none;margin:-3px 4px 0 auto;transform:rotate(45deg)
+    }
+    & .host-fold[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+    & .host-fold>summary:is(:hover,:focus-visible){border-color:var(--lc-mint)!important}
+    & .host-fold>summary ~ :not(.host-fields){margin-top:10px!important}
+    & .host-fold>summary :is(b,.host-current,#powerCount),& #ruleGroups h3 output{
+      color:var(--lc-mint)!important;font:700 15px/1.25 var(--lc-body)!important;margin-left:auto!important;
+      text-align:right!important;font-variant-numeric:tabular-nums
+    }
+    & .host-fold>summary:has(b,.host-current,#powerCount)::after{margin-left:5px}
+    & .host-facts{margin:0;display:grid;grid-template-columns:auto 1fr;gap:12px 20px;align-items:baseline}
+    & .host-facts dt{color:var(--room-muted);font:var(--field-label)}
+    & .host-facts dd{margin:0;color:var(--room-text);font:var(--room-control-font);text-align:right}
+    & #ruleGroups h3{display:flex;align-items:center;gap:10px}
+    & #openRules::after{content:" ↗";color:var(--lc-mint)}
+    & #powerRules{border:0!important;padding:0!important;margin:0!important}
+    & #options>.host-title,& #parameterFields>label:has(#mode){grid-column:1/-1}
+    & #parameterFields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    & #advancedSettings{display:grid;gap:10px}
+    & #missionOptions:has(#contest),& #visionSettings{
+      display:grid!important;grid-template-columns:1fr!important;gap:6px!important;padding:0!important
+    }
+    & #missionOptions:has(#contest) select,& #visionSettings select{width:100%!important;margin-bottom:6px!important}
+    & #mapChoice>div:first-child{width:100%!important}
+    & #stages{max-height:none;overflow:visible}
+  }
+}
+
+/* Headers and bottom actions stay on the same baseline in all three panes. */
+body.lc-pre[data-ui] .room-personal-body{
+  display:flex;flex-direction:column;min-width:0;gap:16px;
+  scrollbar-width:thin;scrollbar-color:#506383 transparent;
+  & >*{flex:none;min-width:0;max-width:100%}
+}
+@media(min-width:960px) and (min-height:520px){
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice{
+    display:flex!important;flex-direction:column!important;overflow:hidden!important;
+    & >.room-personal-body{min-height:0;flex:1 1 0%!important;overflow:auto;overscroll-behavior:contain}
+    & >:is(.spread,.section-heading){flex:none;min-height:var(--room-title-height)}
+  }
+}
+@layer room-controls {
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) {
+    & .room-actions button:not([hidden]), & button.personal-reset:not([hidden]){
+      height:38px!important;min-height:38px!important;flex:1 1 0!important;font:var(--room-control-font)!important
+    }
+    & button.personal-reset:not([hidden]){flex:0 0 38px!important}
+    & .room-personal-body .personal-label{
+      margin:0!important;padding:0!important;border:none!important;background:none!important;
+      color:var(--room-text)!important;font:700 17px/1.2 var(--lc-display)!important;
+      letter-spacing:normal!important;text-transform:none!important
+    }
+    & .personal-controls{gap:8px}
+    & .personal-label:not(:first-child){margin-top:8px!important}
+    & .personal-gallery>summary{
+      display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;
+      border:1px solid var(--room-border);background:var(--room-field);
+      border-radius:var(--room-radius);padding:6px 10px;font:var(--field-label);
+      & >span:first-child{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
+      & >span:last-child{color:var(--lc-mint);font-size:14px;text-align:right}
+      & .personal-icon{flex:none;width:42px!important}
+      & >span:last-child{flex:0 0 min(45%,130px);overflow-wrap:normal}
+      & >span:first-child{overflow-wrap:normal}
+      &:hover{border-color:var(--lc-mint)}
+    }
+    & .personal-gallery[open]>*+*{margin-top:8px!important}
+    & :is(.personal-card,#cast button)>span:last-child{
+      display:grid;place-items:center;min-height:2.2em;line-height:1.1!important
+    }
+    & :is(#ships,#fighterGrid,#roster,#characters) :is(button,.fighter-card){
+      position:relative;border:1px solid var(--room-border)!important;border-radius:var(--room-radius)!important;
+      box-shadow:none!important;
+      &:is(.on,.selected,.active,[aria-pressed=true]){
+        border-color:var(--lc-mint)!important;box-shadow:inset 0 0 0 1px var(--lc-mint)!important;
+        &::after{
+          content:'✓'!important;position:absolute!important;inset:4px 4px auto auto!important;z-index:2;
+          box-sizing:border-box!important;border:0!important;border-radius:50%!important;padding:0!important;
+          background:var(--lc-mint)!important;color:#09262a!important;font:900 12px/16px system-ui!important;
+          width:16px!important;height:16px!important;text-align:center!important
+        }
+      }
+    }
+    & .selected-fighter{display:none!important}
+    & .special-preview,& .fighter-details{
+      background:none!important;box-shadow:none!important;border:0!important;
+      padding:0!important;margin:0!important;flex-wrap:wrap!important;gap:8px!important
+    }
+    & #fighterGrid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr))!important;gap:8px!important}
+    & #fighterGrid .fighter-card{
+      & .fighter-label{
+        background:transparent!important;color:inherit!important;height:auto!important;min-height:62px;
+        padding:5px!important;border:0!important;white-space:normal!important;
+        & strong{white-space:normal!important;overflow-wrap:normal!important}
+        & span{color:var(--room-muted)!important;text-transform:none!important;font:500 13px/1.1 var(--lc-body)!important}
+      }
+      background:var(--room-field)!important;color:var(--room-text)!important;
+      &.selected{background:#143d40!important}
+      & strong,& .fighter-name{font:700 14px/1.1 var(--lc-body)!important;text-transform:none!important;letter-spacing:normal!important}
+    }
+    & .room-map{display:grid;gap:8px}
+    & .room-map :is(.arena,#field){
+      width:100%!important;height:clamp(250px,38vh,450px)!important;
+      min-height:0!important;position:relative!important;border-radius:var(--room-radius)!important
+    }
+    & .host-fold #preview{display:block;width:100%!important;max-width:100%!important;height:auto!important}
+    & #prefs #gore{display:none!important}
+    & #prefs:has(#showBlood),& #prefs label:has(#showBlood){display:flex!important;width:100%!important}
+    & #modeSettings #rules button{padding-inline:3px!important;overflow-wrap:normal!important}
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-guest .room-settings-pane :is(#room-page-0,#room-page-1){
+    & :is(select,input:not([type=radio])):disabled, & input[readonly]{
+      opacity:1!important;color:var(--room-text)!important;-webkit-text-fill-color:currentColor!important
+    }
+    & label:has(>input:disabled){cursor:default!important;opacity:1!important}
+    & button:disabled{opacity:1!important}
+  }
+}
+
+
+/* Native selects keep their handlers and their place in keyboard order. */
+@layer roomRoster {
+  body.lc-ui.lc-pre[data-ui] .room-lobby #room-page-2 {
+    & .room-member{
+      display:flex!important;flex-wrap:nowrap!important;
+      & .room-seat-label{display:none!important}
+      &.seat-expanded .room-seat-label{
+        display:block!important;order:6!important;flex:0 0 100%!important;
+        font:600 14px/1.2 var(--lc-body)!important;color:var(--room-muted)!important;text-align:left!important
+      }
+      & .room-bot-name::before{
+        content:'BOT';display:inline-block;margin-inline-end:4px;
+        color:var(--room-muted);font:700 11px/1.2 var(--lc-body);vertical-align:1px
+      }
+      & .room-seat-toggle{
+        display:var(--seat-toggle,none)!important;order:2!important;width:auto!important;
+        flex:0 1 auto!important;max-width:40%!important;min-width:32px!important;
+        height:34px!important;min-height:0!important;padding:0 24px 0 7px!important;
+        position:relative;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+        font:600 14px/1.2 var(--lc-body)!important;color:var(--room-text)!important;
+        background:var(--room-field)!important;border:1px solid var(--room-border)!important;
+        border-radius:8px!important;box-shadow:none!important;
+        &::after{content:'';position:absolute;right:11px;top:50%;width:7px;height:7px;
+          margin-top:-6px;
+          border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
+        &[aria-expanded=true]::after{transform:translateY(4px) rotate(225deg)}
+      }
+      /* Keep the native value and ::picker-icon on the same baseline. */
+      & >select:not([hidden]){display:inline-flex!important}
+      &:has(.room-seat-toggle):not(.seat-expanded)>select:not([hidden]){display:var(--seat-field,inline-flex)!important}
+      &.seat-expanded{
+        height:auto!important;flex-wrap:wrap!important;padding-block:7px!important;
+        & >select{order:6!important;flex:0 0 100%!important;width:100%!important;max-width:100%!important}
+      }
+      &.seat-multiple{--seat-toggle:block;--seat-field:none}
+    }
+    & #teams h3{min-height:2.4em;display:grid;align-items:center;font:700 15px/1.2 var(--lc-body)!important;margin:0}
+    & #teams .room-member{padding-inline:5px!important;gap:3px!important}
+    & #teams .room-member small{font-size:12px!important}
+    & .room-member>.pilot+em{display:none!important}
+  }
+  @container roomLineup (max-width:295px){
+    body.lc-ui.lc-pre[data-ui] .room-lobby #room-page-2 .room-member:has(.room-seat-toggle){
+      --seat-toggle:block;--seat-field:none;
+      & .room-seat-toggle{max-width:32px!important;font-size:0!important}
+    }
+  }
+  body.lc-pre[data-ui=kart95] .room-lobby #room-page-2 #players{order:-1!important}
+  body.lc-pre:is([data-ui=brickstorm],[data-ui=rtminigolf]) .room-lobby #room-page-2 :is(#invite,#join),
+  body.lc-pre[data-ui=dagebaem] .room-dock #leaveRoomBtn,
+  body.lc-pre[data-ui=jetoni] .room-dock #leave,
+  body.lc-pre[data-ui=jetoni] #overlay .modal:has(.room-settings-pane)>#close{display:none!important}
+}
+body.lc-ui.lc-pre[data-ui] .room-tabs button.room-tab{box-sizing:border-box;height:38px!important;min-height:38px!important;padding:4px 6px!important}
+body.lc-ui.lc-pre[data-ui] .room-dock #readyStrip :is(#readyToggle,#readyAll){align-self:stretch!important;height:auto!important}

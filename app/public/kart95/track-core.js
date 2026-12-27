@@ -129,7 +129,21 @@ export function course(index=0,mirror=false,mode='race'){
     // the western exit is unambiguously back on the earlier stretch.
     const rejoin=road.dx===24&&!p.air&&!p.rampZ&&p.x< -112&&p.x> -124&&
       p.y*flip> -17&&p.y*flip<0&&wrap(p.s,length)>865&&wrap(p.s,length)<930
-    const base=Math.floor((rejoin?Math.floor(p.s/length)*length+500:p.s)/step)
+    // On Wario Rally 2 a short jump lands between the two solid walls.
+    // The lower road runs west (s + x ~= 248). Project the bot back onto
+    // that road on touchdown, keeping the lap and the physical kart intact.
+    let exit=rejoin?500:null
+    if(road.rallySection&&p.padBot&&!p.air&&!p.rampZ&&!p.hopZ){
+      const along=wrap(p.s,length),y=p.y*flip
+      const section=road.rallySection(p.x,p.y-.4*flip)
+      // Use actual connectivity: an oblique jump can land well beyond
+      // either side of the ramp, or just across the far wall.
+      const pastRamp=y>=-99.2||p.x<6.4&&y>=-105.6||p.x>=57.6
+      if(section===1&&along>800&&along<910&&pastRamp)exit=248-p.x
+      // At the second crossing the lower road runs south (s - y ~= 958).
+      if(section===2&&along>1490&&along<1550&&p.x>=19.2)exit=958+y
+    }
+    const base=Math.floor((exit==null?p.s:Math.floor(p.s/length)*length+exit)/step)
     const radius=Math.abs(p.side)>22?Math.min(96,Math.floor(count*.1)):4
     for(let i=base-radius;i<=base+radius;i++){
       const a=nodes[wrap(i,count)],x=p.x-a.x,y=p.y-a.y
@@ -193,8 +207,8 @@ export function course(index=0,mirror=false,mode='race'){
     cells[index]=cfg.blockTypes?.[stage-1]??(cells[index]===130?32:78)
     road.blockStages[n]=stage
   }
-  road.hitBlock=index=>{
-    if(!cfg.blockTypes)return road.breakBlock(index)
+  road.hitBlock=(index,star=false,tick)=>{
+    if(!cfg.blockTypes||star&&cells[index]===132)return road.breakBlock(index,4,tick)
     if(slots[write])return
     slots[write]={index,stage:0}
     write=(write+1)&7
@@ -359,8 +373,8 @@ export function rescuePose(remaining){
     arrive:phase(20,59),depart:phase(249,270)
   }
 }
-function beginRescue(p,road,tile){
-  const plan=planRecovery(p,road,tile)
+function beginRescue(p,road,tile,returnPoint){
+  const plan=returnPoint?null:planRecovery(p,road,tile)
   const {dx,dy}=p
   cancelDrift(p);clearMotion(p)
   // $1022/$1024 retain this tick's vector on entry into the void.
@@ -373,9 +387,9 @@ function beginRescue(p,road,tile){
     p.rescue=plan.duration+1
     p.fall=plan
     p.water=p.waterZ=p.waterV=p.waterExit=0
-  }else if(tile===32||tile===40||tile===34||tile===36){
+  }else if(returnPoint||tile===32||tile===40||tile===34||tile===36){
     p.rescue=recoveryTicks
-    p.fall={x:p.x,y:p.y,dir:p.dir,target:landing(p,road),water:tile===34,lava:tile===36}
+    p.fall={x:p.x,y:p.y,dir:p.dir,target:returnPoint??landing(p,road),water:tile===34,lava:tile===36}
     p.water=p.waterZ=p.waterV=p.waterExit=0
   }
 }
@@ -655,6 +669,15 @@ function wallContact(p,tile){
   p.wallHit=(p.wallHit||0)+1
   p.wallMaterial=tile
 }
+// BGcheck-p.asm ice_block: queue the final tile and skip BG_mirror
+// while invincible. Never mutate the shared map during client prediction.
+export function starIce(p,road,tile,probe){
+  if(tile!==132||!p.star)return tile
+  const index=road.tileIndex(p.x,probe)
+  if(p.breakIndex!==index)wallContact(p,tile)
+  p.breakIndex=index
+  return road.art?.blockTypes?.[3]??78
+}
 function takeoffSound(p,sound){
   p.takeoffCount=(p.takeoffCount||0)+1
   p.takeoffSound=sound
@@ -778,7 +801,8 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
     const x=p.x,y=p.y,swimming=p.water,facing=p.dir
     p.x+=p.dx*unit;p.y+=p.dy*unit
     const probe=p.y-probeOffset
-    const t=road.surface(p.x,probe)
+    const raw=road.surface(p.x,probe)
+    const t=p.waterZ>=1024?raw:starIce(p,road,raw,probe)
     if(gba)p.floorTile=t
     const shore=t<32||t>=64&&t<128
     const landing=p.water<0&&!p.waterBump&&p.waterZ+p.waterV-26<0
@@ -884,12 +908,8 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
       }
       tile=p.material??64
     }
-    if(tile===132&&p.star&&!p.air&&!p.rampZ){
-      wallContact(p,tile)
-      p.breakIndex=road.tileIndex(p.x,p.y)
-      tile=78
-    }
   }
+  if(!(p.hopZ>=1024||p.rampZ>=1024))tile=starIce(p,road,tile,p.y-probeOffset)
   // A class-8A plant owns the sand pit. The host resolves its capture
   // against the authored tile, with no second Lakitu rescue on the client.
   if(tile===42&&road.art?.id==='gba-10')tile=82
@@ -926,6 +946,9 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
       p.launch=Math.max(p.launch,12)
       if(!p.air)p.air=15
     }
+    // Rolling backwards over a Rally jump must not repeatedly relaunch
+    // the kart or trigger a forward boost before it can take a run-up.
+    if(road.dx===35&&p.reverseSpeed&&(tile===22||tile===28))tile=76
     if(tile===22&&!p.air&&!p.star&&!p.spin){
       if(gba&&!p.onFloorBoost)p.floorBoost=(p.floorBoost||0)+1
       p.ink=0
@@ -996,7 +1019,10 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
     // the table entirely (mirror_error), so there is no entry normal.
     const face=rampDelta<0?Math.max(0,-rampDelta-122):rampDelta===1?0:rampDelta-126
     const xFace=face===0||face===4,yFace=face===2||face===6
-    const buried=p.embeddedLanding||firstLow&&!(face>=0&&face<8)
+    // A low landing inside a thick Rally wall can reflect between two
+    // solid cells forever. Use the existing embedded-landing escape.
+    const trapped=road.dx===35&&p.impact===1&&road.surface(x,y-probeOffset)>=128
+    const buried=p.embeddedLanding||trapped||firstLow&&!(face>=0&&face<8)
     if(buried){
       const flip=road.mirror?-1:1
       const cell=v=>Math.floor((v/.4+512+1e-8)/8)
@@ -1090,6 +1116,12 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
   // the void on the next step, using the new movement vector.
   // The two takeoff steps still have zero height, even after the
   // upward impulse has been set. A gap can interrupt that hop.
+  // No driving route out of this island. Lakitu returns any stranded
+  // driver to a safe run-up behind them, with the usual recovery cost.
+  if(road.rallySection&&!p.air&&!p.rampZ&&!p.hopZ&&!p.launch&&road.rallySection(p.x,p.y-probeOffset)===0){
+    beginRescue(p,road,tile,road.safe(p.s-24,0,true))
+    return
+  }
   const gap=tile===32||tile===40
   const grounded=gap?!landed&&(!p.air||p.hopping&&p.air>=17):!p.air
   if(tile>=32&&tile<64&&grounded&&!p.launch&&!featherLanding&&!rampLanding){

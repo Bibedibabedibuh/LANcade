@@ -1,8 +1,10 @@
+import {cameraScale} from '../../public/triggerfriends/camera.js'
+import {initComms,updateComms,report,teamCall} from './bot-radio.mjs'
 import {listen,eliminated,verdict,updateLead} from './rounds.mjs'
 import {allied,modeRules,standings,sideOrder} from '../../public/triggerfriends/modes.js'
 import {bites,horde,waveAt,waveSize} from './survival.mjs'
-import {RATE,RADIUS,workshop,widthFor,solids,dist,trace,clear,sees,fits,weapons,spread,clamp} from '../../public/triggerfriends/rules.js'
-import {navigation,think} from './bots.mjs'
+import {playerDamage,RATE,RADIUS,workshop,widthFor,solids,dist,trace,clear,sees,fits,weapons,spread,clamp} from '../../public/triggerfriends/rules.js'
+import {navigation,think,arcadeAim,firedAtHuman} from './bots.mjs'
 
 const gun=k=>({k,ammo:weapons[k].mag,stock:k?weapons[k].stock:-1,ready:0,heat:0})
 const steps=seconds=>Math.round(seconds*RATE)
@@ -14,7 +16,7 @@ function spawn(s,p,index,first=false){
   const [x,y]=s.map.starts[index]
   s.used[index]++
   Object.assign(p,{x,y,a:Math.atan2(s.map.H/2-y,s.map.W/2-x),vx:0,vy:0,alive:true,hp:100,
-    shield:first?0:s.t+54,born:s.t,bag:[gun(0)],slotGun:0,loading:0,ready:0,spin:null,
+    shield:first?0:s.t+54,born:s.t,bag:[gun(0)],slotGun:0,loading:0,ready:0,spin:null,exposure:null,
     sliding:0,recover:0,collect:null,quiet:false,cues:[],newGun:null,recent:0,cause:null,stepAt:0,brain:{next:0},hit:-100,confirmed:-100,lastShot:-100})
   reset(p)
 }
@@ -25,7 +27,7 @@ export function match(roster,seed,arena=0,layout=0,settings={}){
   const s={map,arena,layout,...modeRules(roster.length,settings),zombies:[],spawned:0,waveSpawned:0,traps:[],decisions:[],seed,random,t:-180,phase:'play',shots:[],events:[],serial:0,
     doors:map.doors.map(()=>0),open:0,broken:0,boxes:map.crates.map(()=>40),blocks:solids(map),
     pads:map.plates.map(([x,y,k])=>({x,y,k,at:0})),used:map.starts.map(()=>0)}
-  const order=(!arena&&map.starts.length===12?[0,1,2,3,4,5,6,10,11,7,8,9]:map.starts.map((_,i)=>i)).slice(0,roster.length)
+  const order=map.starts.map((_,i)=>i).slice(0,roster.length)
   if(roster.length===2&&seed%2)order.splice(0,2,2,3)
   for(let i=order.length-1;i>0;i--){
     const j=Math.floor(random()*(i+1))
@@ -44,6 +46,7 @@ export function match(roster,seed,arena=0,layout=0,settings={}){
     spawn(s,p,order[slot],true)
     return p
   })
+  initComms(s)
   if(s.mode===2&&s.players.length>1){
     const origin=s.players[0],placed=[origin]
     for(const p of s.players.slice(1)){
@@ -67,6 +70,7 @@ export function input(s,p,m){
     !Number.isInteger(m.tick)||m.tick>s.t+4||m.tick<s.t-30||![m.x,m.y,m.a].every(Number.isFinite)||
     Math.abs(m.x)>1||Math.abs(m.y)>1||Math.abs(m.a)>7||m.tick<p.born)return false
   p.seq=m.seq;p.last=s.t
+  p.cameraScale=cameraScale(m.cameraScale)
   if(m.fire===true&&!p.control.fire&&s.t>=0)p.tap=true
   const action=['slide','swap','reload','bomb','slot0','slot1','slot2'].includes(m.action)?m.action:p.control.action
   p.control={x:m.x,y:m.y,a:m.a,quiet:m.quiet===true,fire:m.fire===true,action}
@@ -204,17 +208,24 @@ function act(s,p){
       p.loading=0
     }
     if(!g.ammo||c.action==='reload')reload(s,p,g)
-    if((p.tap||c.fire)&&g.ammo&&!p.loading&&s.t>=g.ready&&s.t>=p.ready)shoot(s,p,g)
+    const allowed=p.level==null||g.k===7||arcadeAim(s,p)
+    if(allowed&&(p.tap||c.fire)&&g.ammo&&!p.loading&&s.t>=g.ready&&s.t>=p.ready){
+      shoot(s,p,g)
+      if(p.level!=null&&g.k!==7)firedAtHuman(p,s.t)
+    }
   }
   p.tap=false;c.action=''
 }
+const protectedAlly=(s,p,q)=>!s.friendlyFire&&allied(p,q)
 function harm(s,target,q,amount,angle){
-  if(s.t<target.shield||allied(q.owner,target))return
+  if(s.t<target.shield||protectedAlly(s,q.owner,target))return
   const source=q.owner
+  // PvP balance is independent of zombie health, bite damage and crate strength.
+  if(!source.zombie&&!target.zombie)amount=playerDamage(amount)
   // Only confirm damage already observable by this player. In particular a
   // ricochet, trap or blast behind a wall must not provide a scouting signal.
   if(source!==target&&source.alive&&!source.zombie&&source.level==null&&
-    Math.abs(source.x-target.x)<=s.map.W/4&&Math.abs(source.y-target.y)<=s.map.H/4&&
+    Math.abs(source.x-target.x)<=s.map.view/2&&Math.abs(source.y-target.y)<=s.map.view/4&&
     sees(s.blocks,source,target))source.confirmed=s.t
   let entries=s.hits.get(target)
   if(!entries){entries=new Map();s.hits.set(target,entries)}
@@ -248,12 +259,12 @@ function resolveShot(s,q){
   const step=w.type==='Hitscan'?w.range:Math.min(w.range-q.travel,w.speed/RATE),hit={}
   let length=trace(s.blocks,q.x,q.y,q.dx,q.dy,step,hit),victim
   if(!capsule)for(const trap of s.traps){
-    if(trap.end<=s.t||allied(q.owner,trap.owner)||trap.owner===q.owner&&s.t<trap.armed)continue
+    if(trap.end<=s.t||protectedAlly(s,q.owner,trap.owner)||trap.owner===q.owner&&s.t<trap.armed)continue
     const u=trap.x-q.x,v=trap.y-q.y,d=u*q.dx+v*q.dy
     if(d>=0&&d<length&&Math.abs(u*q.dy-v*q.dx)<.28){victim=trap;length=d}
   }
   if(!capsule)for(const p of s.actors){
-    if(allied(q.owner,p)||!p.alive||p===q.owner&&!q.bounce)continue
+    if(protectedAlly(s,q.owner,p)||!p.alive||p===q.owner&&!q.bounce)continue
     const x=p.x-q.x,y=p.y-q.y,proj=x*q.dx+y*q.dy
     const d=RADIUS**2-(x*q.dy-y*q.dx)**2
     if(d<0||proj<0&&dist(q,p)>RADIUS)continue
@@ -294,13 +305,13 @@ function combat(s){
   s.traps=s.traps.filter(o=>{
     if(o.end<=s.t||o.owner.dnf)return false
     if(o.armed>s.t)return true
-    const p=s.actors.find(v=>v.alive&&v!==o.owner&&!allied(o.owner,v)&&dist(v,o)<.65&&clear(s.blocks,o,v))
+    const p=s.actors.find(v=>v.alive&&v!==o.owner&&!protectedAlly(s,o.owner,v)&&dist(v,o)<.65&&clear(s.blocks,o,v))
     if(!p)return true
     harm(s,p,o,65,Math.atan2(p.y-o.y,p.x-o.x));emit(s,'snap',o,7)
     return false
   })
   for(const p of s.players)if(p.alive&&p.spin){
-    for(const v of s.actors)if(v.alive&&v!==p&&!allied(p,v)&&dist(v,p)<=1.25&&clear(s.blocks,p,v)&&!(p.spin.next.get(v)>s.t)){
+    for(const v of s.actors)if(v.alive&&v!==p&&!protectedAlly(s,p,v)&&dist(v,p)<=1.25&&clear(s.blocks,p,v)&&!(p.spin.next.get(v)>s.t)){
       p.spin.next.set(v,s.t+11)
       harm(s,v,{owner:p,k:5,id:p.spin.id},24,Math.atan2(v.y-p.y,v.x-p.x))
     }
@@ -311,16 +322,20 @@ function combat(s){
     const {q,angle}=hits[0],killer=q.owner
     for(const h of hits){
       p.hp-=h.amount
-      if(h.q.owner!==p)h.q.owner.damage+=h.amount
+      if(h.q.owner!==p&&!allied(h.q.owner,p))h.q.owner.damage+=h.amount
     }
     p.hit=s.t;p.hitBy=q.k
-    if(p.hp>0){emit(s,'hit',p,q.k,angle);continue}
+    if(p.hp>0){
+      if(!p.zombie&&p.hp<=35)report(s,p,'help')
+      emit(s,'hit',p,q.k,angle);continue
+    }
     p.hp=0;p.alive=false;p.deaths++;p.revive=s.t+90;p.spin=null
     if(killer===p){p.self++;p.score--}
-    else if(!killer.zombie){killer.kills++;killer.score++;if(q.bounce)killer.ricochets++}
+    else if(!killer.zombie&&!allied(killer,p)){killer.kills++;killer.score++;if(q.bounce)killer.ricochets++;report(s,killer,'down')}
     if(!p.zombie){
       if(s.mode&&--p.lives===0){p.outAt=s.t;p.revive=null}
       if(killer.zombie)p.cause={bite:true}
+      else if(allied(killer,p))p.cause={k:q.k,bounce:!!q.bounce,self:false,friendly:true}
       else eliminated(s,p,killer,q)
     }
     emit(s,'out',p,q.k,angle)
@@ -396,6 +411,7 @@ export function tick(s){
   doors(s)
   for(const p of s.players)if(p.alive)act(s,p)
   combat(s)
+  updateComms(s)
   if(s.mode===2){
     if(!s.players.some(p=>p.alive))finish(s)
   }else if(s.mode===1){
@@ -414,7 +430,7 @@ export function view(s,viewer){
   const watching=viewer?.outAt!=null?s.players.find(p=>p.alive&&(viewer.team==null||allied(viewer,p))):null
   const eye=watching||viewer
   const visible=q=>!eye||eye.alive&&sees(s.blocks,eye,q)
-  const info={phase,seed,t,arena,seconds,target,mode:s.mode,teamPlay:s.teamPlay,lives:s.lives}
+  const info={phase,seed,t,arena,seconds,target,mode:s.mode,teamPlay:s.teamPlay,friendlyFire:s.friendlyFire,lives:s.lives}
   if(s.mode===2){
     info.waveSeconds=s.waveSeconds
     info.zombiePower=s.zombiePower
@@ -437,7 +453,7 @@ export function view(s,viewer){
     }
     if(!p.alive||p!==viewer&&!visible(p))return row
     return {...row,x:round(p.x),y:round(p.y),a:round(p.a),hp:p.hp,k:p.bag[p.slotGun].k,
-      shield:p.shield,hit:p.hit,hitBy:p.hitBy,shot:p.lastShot,loading:p.loading,spin:!!p.spin,slide:p.sliding,walk:!!(p.vx||p.vy)}
+      shield:p.shield,hit:p.hit,hitBy:p.hitBy,shot:p.lastShot,loading:p.loading,spin:!!p.spin,slide:p.sliding,stride:p.vx||p.vy?round(Math.atan2(p.vy,p.vx)):p.a,walk:!!(p.vx||p.vy)}
   })
   if(done)return {...info,players,wins:s.wins,recap:viewer?.recap,verdict:verdict(s)}
   const shots=s.shots.filter(visible).map(q=>[round(q.x),round(q.y),q.k,round(Math.atan2(q.dy,q.dx)),q.end,q.id])
@@ -451,5 +467,5 @@ export function view(s,viewer){
     id:z.id,avatar:z.avatar,x:round(z.x),y:round(z.y),a:round(z.a),hp:z.hp,maxHP:z.maxHP,
     hit:z.hit,bite:z.bite,walk:!!(z.vx||z.vy)
   }))
-  return {...info,layout:s.layout,broken,open,players,watching:watching?.id,shots,events,pads,traps,cues:eye?.alive?eye.cues:[]}
+  return {...info,botCall:teamCall(s,viewer),layout:s.layout,broken,open,players,watching:watching?.id,shots,events,pads,traps,cues:eye?.alive?eye.cues:[]}
 }

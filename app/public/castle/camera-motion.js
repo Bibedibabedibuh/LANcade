@@ -13,8 +13,9 @@ export function cameraMotion(v,dt,pan){
  const key=code=>Number(v.keys.has('Arrow'+code))
  const dx=key('Right')-key('Left'),dy=key('Down')-key('Up')
  const k=630/Math.max(1,Math.hypot(dx,dy)),scale=v.scale||1
- const x=scrollMultiplier*(dx*k+(pan?.x||0)/scale)
- const y=scrollMultiplier*(dy*k+(pan?.y||0)/scale)
+ const speed=scrollMultiplier*(globalThis.lcPersonal?.scroll??100)/100
+ const x=speed*(dx*k+(pan?.x||0)/scale)
+ const y=speed*(dy*k+(pan?.y||0)/scale)
  if(x||y)v.travel=null
  if(v.travel){
   const g=v.travel

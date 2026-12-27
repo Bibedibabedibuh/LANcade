@@ -10,7 +10,7 @@ import {merge} from '../app/games/jumpprix/world.mjs'
 const mod=await WebAssembly.compile(readFileSync('out/jumpprix/wasm/world.wasm'))
 const rom=readFileSync(process.env.LANCADE_SMW_ROM||'C:/Temp/Super Mario World (USA).sfc')
 const seed=machine(mod,{rom,hash:d=>createHash('sha256').update(d).digest()})
-for(let i=1;i<=1990;i++)seed.step(bootPad(i))
+for(let i=1;i<=1990;i++)seed.step(bootPad(i),i>1755?1:0)
 const fresh=()=>machine(mod,{snapshot:seed.memory()})
 const rest=r=>r[256]===14&&r[0x13d9]===3
 const point=r=>[r[0x1f11],r[0x1f1f],r[0x1f21]]
@@ -43,7 +43,11 @@ for(const area of Object.values(zones)){
 }
 
 const island=zones.island,host=fresh(),guest=fresh(),ref=fresh(),r=host.ram()
-startZone(r,island)
+for(const g of [host,guest,ref]){
+  startZone(g.ram(),island)
+  assert.ok(rest(g.ram()))
+  for(const id of [8,20,63,69])assert.equal(g.ram().subarray(0xd000,0xd800).includes(id),false)
+}
 const before=r.slice()
 for(const pad of [1,2,256,512,16,32,64,128,129]){
   assert.equal(zonePad(r,island,pad),pad)

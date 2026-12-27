@@ -81,6 +81,7 @@ function bomb(c,b,t,x,y,full,mine){
   // Use the body of the wooden bomb with a live fuse tied to the server clock.
   c.save();c.beginPath();c.rect(x-.55,y-.375,1.1,.94);c.clip()
   sprite(c,2,x,y-.07,size,size*1.27);c.restore()
+  if(mine&&globalThis.lcPersonal?.bomb)label(c,lcPersonal.bomb===1?'★':'ϟ',x,y+.05,.36)
   if(b.pierce)drawItem(c,'pierce',x-.22,y+.18,.39)
   if(b.disguise&&mine)drawItem(c,'decoy',x+.28,y-.24,.38)
   if(b.remote){
@@ -234,7 +235,12 @@ export function renderer(canvas){
         drawItem(c,e.item,.5+a%s.w*(1-u)+tx*u,.5+Math.floor(a/s.w)*(1-u)+ty*u,.74-.45*f)
       }
       if(e.kind==='comeback'&&age<.5)ring(c,e.k%s.w+.5,Math.floor(e.k/s.w)+.5,full ? .36+age:.52,'#a1fff1',.08)
-      if(e.kind==='blast')blast(c,e,s,age,full)
+      if(e.kind==='blast'){
+        c.save()
+        if(globalThis.lcPersonal?.blast)c.filter=lcPersonal.blast===1?'hue-rotate(170deg)':'hue-rotate(260deg)'
+        blast(c,e,s,age,full)
+        c.restore()
+      }
       if(e.kind==='crack'&&full&&age<.45)crack(c,e,s,age)
     }
     illuminate(c,s,t,full)
@@ -284,7 +290,7 @@ export function renderer(canvas){
         c.strokeStyle='#80ffff';c.lineWidth=.065;c.beginPath();c.arc(0,0,.44,0,tau);c.stroke()
       }
       c.fillStyle='#210d0477';c.beginPath();c.ellipse(0,.29,.39,.17,0,0,tau);c.fill()
-      if(mine){
+      if(mine&&globalThis.lcPersonal?.mark!==false){
         const rim=c.createLinearGradient(0,-.5,0,.5)
         rim.addColorStop(0,'#fffada');rim.addColorStop(.55,'#fff6b8');rim.addColorStop(1,'#ffb431')
         ring(c,0,0,.465,rim,.057)

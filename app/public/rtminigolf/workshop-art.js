@@ -1,6 +1,7 @@
 import {W,H} from './courses.js'
 import {courtBase,movingParts} from './blue-art.js'
 import {rotor} from './flight.js'
+import {panel,boss,stud} from './materials.js'
 
 function outline(loop){
   const p=new Path2D()
@@ -41,37 +42,32 @@ function block(g,points,theme){
   const [x,y,a,b,u,v]=points,w=Math.hypot(a-x,b-y),h=Math.hypot(u-a,v-b)
   g.save()
   g.translate((u+x)/2,(v+y)/2);g.rotate(Math.atan2(b-y,a-x))
-  if(h>w)g.rotate(Math.PI/2)
-  const l=Math.max(w,h),t=Math.min(w,h)
-  g.shadowColor='#210d0a99';g.shadowBlur=9;g.shadowOffsetY=9
-  bar(g,-l/2,-t/2,l,t,'#351c10')
-  g.shadowColor='transparent'
-  bar(g,3-l/2,3-t/2,l-6,t-6,gradient(g,t,['#ffa844','#935023','#603919','#bb7843']))
-  bar(g,6-l/2,9-t/2,l-12,t-18,theme?'#59391f':'#333639')
-  if(!theme){
-    const n=Math.floor(l/39)
-    for(let i=0;i<n;i++){
-      g.save();g.translate((i-(n-1)/2)*(l-36)/n,0)
-      g.transform(1,0,-.55,1,0,0)
-      bar(g,-8,10-t/2,16,t-20,'#ffc347');g.restore()
-    }
-  }
-  for(const s of [-1,1]){
-    const x=(l/2-9)*s
-    bar(g,x-7,-t/2,14,t,'#47342d')
-    for(const dir of [-1,1])disk(g,x,dir*(t/2-9),3,'#ffdea2')
-  }
+  panel(g,w,h,theme)
   g.restore()
 }
-function ramp(g,r){
+function ramp(g,r,theme){
   const w=r.length,h=r.width
   g.save()
   g.translate(r.x,r.y);g.rotate(r.angle)
   const p=new Path2D()
   p.moveTo(-w*.5,-h*.43);p.lineTo(.3*w,-h*.5);p.lineTo(.3*w,h*.5);p.lineTo(-w*.5,h*.43);p.closePath()
-  g.shadowColor='#0f133f99';g.shadowBlur=12;g.shadowOffsetY=7
-  g.fillStyle=gradient(g,h,['#183045','#216387','#184466','#13233b']);g.fill(p)
+  g.save()
+  g.shadowColor='#0f133fa8';g.shadowBlur=14;g.shadowOffsetY=9
+  g.transform(1.19,.13,0,1,w*.095,w*.065)
+  g.fillStyle='#160f2799';g.fill(p)
+  g.restore()
+  bar(g,.3*w,-h/2,12,h,gradient(g,h,['#4a2b18','#8a6337','#2d1f25']))
+  const tones=[['#152231','#437589','#2f495b','#13192b'],['#472618','#b6834e','#814626','#351618'],['#191633','#5d5093','#383973','#16142c']]
+  g.fillStyle=gradient(g,h,tones[theme]);g.fill(p)
   g.shadowColor='transparent'
+  g.save();g.clip(p)
+  for(let i=-w/2;i<w*.3;i+=14){
+    bar(g,i,-h/2,2,h,'#04051977');bar(g,i+2,-h/2,2,h,'#fff6b833')
+  }
+  const light=g.createLinearGradient(-w/2,0,.3*w,0)
+  light.addColorStop(0,'#110e2a41');light.addColorStop(1,'#fff6b747')
+  g.fillStyle=light;g.fill(p)
+  g.restore()
   stroke(g,p,'#183446',8);stroke(g,p,'#dec187',4)
   for(const x of [-43,-6]){
     const a=new Path2D()
@@ -81,7 +77,7 @@ function ramp(g,r){
   bar(g,w*.3-6,-h*.5,12,h,'#4d3518')
   bar(g,w*.3-4,-h*.5+2,8,h-4,'#ffd963')
   for(const s of [-1,1])for(const x of [-60,-25,12,43]){
-    disk(g,x,s*(68+x*.068),6,'#183647');disk(g,x,s*(68+x*.068),3.7,'#88fffe')
+    stud(g,x,s*(68+x*.068),5)
   }
   g.restore()
 }
@@ -106,12 +102,11 @@ function mill(g,m,tick){
     disk(g,m.r-m.half,0,10,'#edb744')
     disk(g,m.r-m.half,0,5,'#8e411e')
   }
-  for(const [r,t] of [[39,'#452209'],[34,'#dda23c'],[29,'#673c1e'],[23,'#0e3974'],[14,'#ffe193']])disk(g,0,0,r,t)
-  for(let i=0;i<8;i++){g.rotate(Math.PI/4);disk(g,0,-26,3,'#ffdd7a')}
+  boss(g,39,1)
   g.restore()
 }
 let cache,previous
-export function drawPlan(g,c,image,tick,focus){
+export function drawPlan(g,c,image,tick,focus,players,less){
   if(!image.naturalWidth)return
   if(previous!==c){
     cache??=document.createElement('canvas')
@@ -126,8 +121,11 @@ export function drawPlan(g,c,image,tick,focus){
     for(const p of land)exterior.addPath(p)
     a.fillStyle=c.shores?'#070a2415':'#22183238';a.fill(exterior,'evenodd')
     if(c.shores){
-      for(const p of land)stroke(a,p,'#c7fff1',3)
-      for(const r of c.ramps)ramp(a,r)
+      for(const [i,p] of land.entries()){
+        a.fillStyle=i===1?'#fffbd64d':'#1f173935';a.fill(p)
+        stroke(a,p,i===1?'#ffffdc':'#c7fff1',i===1?6:3)
+      }
+      for(const r of c.ramps)ramp(a,r,c.theme)
     }else{
       curb(a,land[0],c.theme)
       for(const loop of c.edges.slice(1))block(a,loop,c.theme)
@@ -136,6 +134,6 @@ export function drawPlan(g,c,image,tick,focus){
     previous=c
   }
   g.drawImage(cache,0,0)
-  if(c.parts)movingParts(g,c,Math.max(0,tick),focus)
+  if(c.parts)movingParts(g,c,Math.max(0,tick),focus,players,less)
   if(c.sails)mill(g,c.sails,tick)
 }

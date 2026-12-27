@@ -1,15 +1,20 @@
 import {rosterBots} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 const podium=gameReport('Galopp Blitz')
-import { Track } from './track.js'
+import { Track, replayFence } from './track.js'
 import { replay, silkColor } from './sprites.js'
 import { RaceMusic } from './music.js'
+import { raceCommentary } from './commentary.js'
+import {showPhoto} from './photo.js'
+import {personas,personaLabel} from './personas.js'
+import {courses} from './courses.js'
 
 const $=id=>document.getElementById(id)
 const party=window.parent.PARTY
 if(!party)location.replace('/')
 const track=new Track($('track'))
-const actions=['left','crop','jump','right']
+const commentary=raceCommentary()
+const actions=['left','crop','jump','right','turbo']
 const sideButtons=['left','right']
 const time=ms=>(ms/1000).toFixed(2).replace('.',',')+' s'
 const text=(el,value)=>{ if(el.textContent!==value)el.textContent=value }
@@ -26,6 +31,9 @@ const impactCanvas=$('impact').querySelector('canvas'), impactLabel=$('impact').
 let id, state, received, socket, stopping=false, retry=0, retryTimer
 let watching=false, focusId, noticeTimer, nextBeat, lastSignal, live=false
 let watchList=[]
+let automatic=false,switchAt=0,prediction,reactAfter=0
+const fanButtons=Array.from(document.querySelectorAll('[data-fan]'))
+const reactions={cheer:'👏',boo:'👎',laugh:'😂'}
 let sound=true,origin=null,practice=null,practiceTimer,practiceBeat=-1
 const music=new RaceMusic()
 const lamps=Array.from({length:10},()=>document.querySelector('.beats').appendChild(document.createElement('i')))
@@ -55,10 +63,11 @@ function stopPractice(){
   $('listen').setAttribute('aria-pressed','false')
   $('listen').classList.remove('tick')
   text($('listen').firstElementChild,'♫ Takt proben')
-  text($('listen').lastElementChild,'120 BPM')
+  music.intensity=0
+  text($('listen').lastElementChild,60000/state.interval+' BPM')
 }
 function verdict(ms){
-  return Math.abs(ms)<=state.perfect?'Perfekt!':Math.abs(ms)<=state.window?'Im Takt!':ms<0?'Zu früh!':'Zu spät!'
+  return Math.abs(ms)<=state.divine?'Göttlich!':Math.abs(ms)<=state.perfect?'Perfekt!':Math.abs(ms)<=state.window?'Im Takt!':ms<0?'Zu früh!':'Zu spät!'
 }
 function phraseAt(beats,index){
   let first=index, last=index
@@ -100,17 +109,20 @@ function send(data){
 function act(action){
   const button=$(action)
   if(!live||state?.phase!=='race'||watchList.length||watching||$('actions').hidden||button.disabled)return
-  send(action==='crop'?{type:'hit'}:action==='jump'?{type:'jump'}:{type:'attack',side:action})
+  if(sideButtons.includes(action)){
+    const warning=state.players.find(p=>p.id===id)?.incoming
+    send(warning?{type:'parry',side:action,warning:warning.at}:{type:'attack',side:action})
+  }else send({type:action==='crop'?'hit':action})
   button.classList.add('pressed')
   setTimeout(()=>button.classList.remove('pressed'),90)
 }
 const padDefaults={
-  galopp:{crop:[0],jump:[1,12],left:[4,14],right:[5,15]},
+  galopp:{crop:[0],jump:[1,12],left:[4,14],right:[5,15],turbo:[2]},
   galoppMenu:{crop:[0],jump:[1],left:[4,14],right:[5,15],start:[9],addBot:[3]},
-  galoppWatch:{left:[4,14],right:[5,15],ranks:[3],up:[12,34],down:[13,35]},
+  galoppWatch:{left:[4,14],right:[5,15],ranks:[3],up:[12,34],down:[13,35],auto:[9],pick:[8],cheer:[0],boo:[1],laugh:[2]},
   galoppReport:{crop:[0],jump:[1,12],details:[2],start:[9]}
 }
-const defaultLabels={crop:'A',jump:'B',left:'LB',right:'RB',start:'Start',details:'X',addBot:'Y',ranks:'Y',up:'Kreuz ↑',down:'Kreuz ↓'}
+const defaultLabels={crop:'A',jump:'B',left:'LB',right:'RB',start:'Start',details:'X',addBot:'Y',ranks:'Y',up:'Kreuz ↑',down:'Kreuz ↓',turbo:'X'}
 const padLayouts={}
 let padIndex=null,held=null,usingPad=false,previousLayout
 function loadBindings(){
@@ -135,7 +147,7 @@ function keys(){
     const label=party?.keys?.label('galopp',key)||({left:'A',right:'D',crop:'Leertaste',jump:'W'})[key]
     const hint=usingPad?race(key):label.split(' / ')[0]
     text($(key).querySelector('kbd'),hint)
-    $(key).title=label+' · Gamepad '+padLabel('galopp',key)
+    $(key).setAttribute('aria-description',label+' · Gamepad '+padLabel('galopp',key))
     if($(key+'Key'))text($(key+'Key'),hint)
   }
   for(const side of sideButtons){
@@ -148,6 +160,12 @@ function keys(){
   const watchKey=key=>usingPad?primary('galoppWatch',key):
     party?.keys?.label('galoppWatch',key)?.split(' / ')[0]||({ranks:'R',up:'↑',down:'↓'})[key]
   text($('toggleStandings').querySelector('kbd'),watchKey('ranks'))
+  for(const button of fanButtons){
+    const key=button.dataset.fan
+    const hint=watchKey(key)||key
+    button.dataset.key=hint
+    button.title=(button.getAttribute('aria-label')||button.textContent)+' · '+hint
+  }
   $('toggleStandings').title='Rangliste · '+watchKey('ranks')+' · Reiter wählen mit '+watchKey('up')+' / '+watchKey('down')
   $('start').dataset.pad=menu('start')
   $('listen').firstElementChild.dataset.pad=menu('crop')
@@ -224,8 +242,8 @@ window.addEventListener('blur',()=>{held=null})
 window.addEventListener('lancade-keys',loadBindings)
 window.addEventListener('keydown',event=>{
   if(event.defaultPrevented||(event.ctrlKey&&!event.code.startsWith('Control'))||event.metaKey||event.altKey)return
+  if(parent.document.querySelector('dialog[open]')||document.querySelector('dialog[open]'))return
   if(watchList.length){
-    if(parent.document.querySelector('dialog[open]'))return
     const action=party.keys.action('galoppWatch',event.code)
     if(!action)return
     event.preventDefault()
@@ -247,7 +265,7 @@ window.addEventListener('keydown',event=>{
   if(!event.repeat)act(key)
 })
 for(const button of $('watch').querySelectorAll('button')){
-  button.onclick=()=>watchAction(button.dataset.side)
+  button.onclick=()=>watchAction(button.dataset.side||button.dataset.fan)
 }
 $('toggleStandings').onclick=()=>watchAction('ranks')
 compactRanks.addEventListener('change',()=>showRanks(!compactRanks.matches))
@@ -262,6 +280,38 @@ for(const key of actions){
   button.addEventListener('contextmenu',event=>event.preventDefault())
 }
 $('start').onclick=()=>send({type:'start'})
+const en=document.documentElement.lang==='en'
+const courseTips={
+  classic:['Fünf Schläge, Pause, drei Schläge.','Five beats, rest, three beats.'],
+  quick:['Kurzer Sprint mit zwei Hürden.','Short sprint over two hurdles.'],
+  long:['Ruhiger Takt auf der Langstrecke.','Steady beat over a long distance.'],
+  rails:['Alle 70 Meter eine Hürde ab Meter 470.','Hurdles every 70 metres from 470 m.'],
+  night:['Flutlicht und Neonspuren.','Floodlights and neon trails.'],
+  party:['Alle 8 Treffer ein Seitenhieb, 30 m Reichweite.','One whip charge every 8 hits, 30 m range.'],
+  hell:['Wechselnde Serien mit bis zu sieben Schlägen.','Varying patterns of up to seven beats.'],
+  photo:['50 % mehr Windschattenbonus.','50% stronger drafting bonus.']
+}
+for(const course of courses){
+  const option=new Option(course.names[Number(en)],course.id)
+  option.dataset.tip=courseTips[course.id][Number(en)]
+  $('course').add(option)
+}
+$('course').onchange=()=>send({type:'course',id:$('course').value})
+function showCourse(host){
+  $('course').disabled=!host||!live
+  $('course').value=state.course
+  const bpm=60000/state.interval+' BPM'
+  if(practice===null)text($('listen').lastElementChild,bpm)
+  if($('courseMap').dataset.course===state.course)return
+  $('courseMap').dataset.course=state.course
+  text($('event'),state.trackLength+' m · '+bpm+' · '+state.hurdles.length+(en?' hurdles':' Hürden'))
+  $('courseMap').replaceChildren(...state.hurdles.map(m=>{
+    const rail=document.createElement('i')
+    rail.style.left=m/state.trackLength*100+'%'
+    return rail
+  }))
+  text($('courseHint'),courseTips[state.course][Number(en)])
+}
 $('addBot').onclick=()=>send({type:'bot',action:'add',level:Number($('botLevel').value)})
 const difficulty=level=>$('botLevel').options[level]?.text
 function botControls(row,p){
@@ -274,10 +324,38 @@ function botControls(row,p){
   remove.textContent='×'
   remove.setAttribute('aria-label',p.name+' entfernen')
   remove.onclick=()=>send({type:'bot',action:'remove',id:p.id})
-  row.append(select,remove)
+  const style=document.createElement('select')
+  style.dataset.style=''
+  style.setAttribute('aria-label',(en?'Riding style of ':'Reitstil von ')+p.name)
+  for(const [key] of personas)style.add(new Option(personaLabel(key,document.documentElement.lang==='en'),key))
+  style.value=p.style
+  style.onchange=()=>send({type:'bot',action:'style',id:p.id,style:style.value})
+  row.append(select,style,remove)
 }
 
+import {racePortraits,portraitStyle} from './portraits.js'
+function raceName(p){
+  const name=racePortraits[p.portrait-1]?.split('|')
+  return name?.[document.documentElement.lang==='en'?1:0]||name?.[0]||p.name
+}
+function badge(el,p){
+  if(p.portrait)portraitStyle(el,p.portrait-1)
+  else el.style.backgroundImage=''
+}
+let sentPortrait
+function publishPortrait(){
+  const index=globalThis.lcPersonal?.star
+  if(!live||index==null||state?.phase!=='lobby'||sentPortrait===index||watching)return
+  sentPortrait=index
+  send({type:'portrait',index})
+}
+window.addEventListener('lancadepersonalchange',publishPortrait)
+const raceBadge=document.createElement('div')
+raceBadge.className='race-badge'
+raceBadge.append(document.createElement('i'),document.createElement('span'))
+$('hud').append(raceBadge)
 function panel(){
+  publishPortrait()
   const host=state.hostId===id
   const riders=state.players.slice()
   if(state.phase==='finished'){
@@ -285,10 +363,12 @@ function panel(){
       detail:p.perfects+' perfekt · Beste Serie '+p.bestCombo+' · '+p.cleared+' / '+state.hurdles.length+' Hürden',
       values:[p.perfects,p.cleared,p.finishAt!=null?time(p.finishAt-state.startAt):'DNF']}))
     podium.present({rows,report:state.report,host,session:state.session,canAdvance:!watching,send,
-      columns:['Perfekt','Hürden','Zeit'],meta:state.trackLength+' m',again:host&&(()=>send({type:'start'})),
+      columns:['Perfekt','Hürden','Zeit'],meta:prediction?
+        (state.winners.includes(prediction)?(en?'Correct pick!':'Richtig getippt!'):(en?'Pick · ':'Tipp · '))+riders.find(p=>p.id===prediction)?.name:
+        state.trackLength+' m',again:host&&(()=>send({type:'start'})),
       back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startboxen':'Zur Lobby',
-      stats:box=>box.append(statistics(['Platz','Name','Perfekt','Serie','Hürden','Zeit'],rows.map(p=>({
-        values:[p.rank||'–',p.name,p.perfects,p.bestCombo,p.cleared,p.values[2]]})))),
+      stats:box=>box.append(statistics(['Platz','Name','Perfekt','Göttlich','Serie','Hürden','Paraden','Zeit'],rows.map(p=>({
+        values:[p.rank||'–',p.name,p.perfects,p.divines,p.bestCombo,p.cleared,p.defended,p.values[2]]})))),
       onCue:({done})=>{if(done)(state.winners.includes(id)?[440,550,660,880,1100]:[660,550,440]).forEach((v,i)=>tone(v,.28,.085,v,i*.11))}
     })
     return
@@ -298,22 +378,30 @@ function panel(){
   $('botSetup').hidden=!host
   rosterBots($('addBot'),{host,players:riders,isBot:p=>p.botLevel!=null,disabled:!live,
     remove:id=>send({type:'bot',action:'remove',id}),fill:()=>send({type:'bot',action:'fill',level:Number($('botLevel').value)})})
-  $('event').textContent=state.trackLength+' m · Rhythmusrennen'
+  showCourse(host)
   $('riders').replaceChildren()
   for(const p of riders){
     const row=document.createElement('li')
+    row.dataset.roomPlayer=p.id
     row.style.setProperty('--silk',silkColor(p))
     row.classList.toggle('self',id===p.id)
     row.classList.toggle('win',state.winners.includes(p.id))
     const bib=document.createElement('b'),name=document.createElement('span'),more=document.createElement('small')
     bib.textContent=String(p.lane+1).padStart(2,'0')
     name.textContent=p.name+(id===p.id?' (du)':'')
+    if(p.portrait){
+      bib.textContent=''
+      bib.className='race-portrait'
+      badge(bib,p)
+      name.textContent=p.name+' · '+raceName(p)
+      name.title=name.textContent
+    }
     row.append(bib,name)
     if(p.botLevel!=null){
       row.classList.add('bot')
       if(host)botControls(row,p)
       else{
-        more.textContent=difficulty(p.botLevel)
+        more.textContent=difficulty(p.botLevel)+' · '+personaLabel(p.persona,document.documentElement.lang==='en')
         row.append(more)
       }
     }else{
@@ -344,7 +432,11 @@ function follow(focus,reset=false){
   }
   state.beats=focus.groups.flatMap(([at,n])=>Array.from({length:n},(_,i)=>at+i*state.interval))
   const distance=focus.distance
-  music.sync(origin,state.interval,distance>=state.trackLength-200?2:distance>=state.trackLength/2?1:0,reset,state.beats)
+  music.stage=distance>=state.trackLength-150?4:distance>=state.trackLength*.6875?3:
+    distance>=state.trackLength*.4375?2:distance>=state.trackLength*.1875?1:0
+  music.neon=state.course==='night'
+  music.intensity=focus.turboUntil>state.now?3:focus.perfectRun>=8?2:focus.perfectRun>=4?1:0
+  music.sync(origin,state.interval,music.stage===4?2:music.stage>=2?1:0,reset,state.beats)
 }
 function nextRider(side){
   const lane=state.players.find(p=>p.id===focusId)?.lane??-1
@@ -357,9 +449,45 @@ function showRanks(open){
   $('toggleStandings').setAttribute('aria-expanded',String(open))
   if(open)rankRows.get(focusId)?.scrollIntoView({block:'nearest'})
 }
+function setDirector(on){
+  automatic=on
+  switchAt=0
+  fanButtons[0].setAttribute('aria-pressed',String(on))
+}
+function director(){
+  if(!automatic||state.now<switchAt||state.phase!=='race')return
+  // Hold a shot for several seconds. Prefer a pending clash or a rider
+  // actually closing the distance on an opponent.
+  const action=watchList.find(p=>p.incoming||age(state.now,p.crashAt)<300)
+  let best=Infinity,choice
+  for(const a of watchList)for(const b of watchList){
+    const gap=b.distance-a.distance
+    if(gap>0&&gap<12&&a.speed>b.speed){
+      const eta=gap/(a.speed-b.speed)
+      if(eta<best&&eta<3){best=eta;choice=a}
+    }
+  }
+  if(action||choice){
+    switchAt=state.now+3200
+    return action||choice
+  }
+}
 function watchAction(action){
   if(!watchList.length||!live)return
   if(action==='ranks')return showRanks($('liveRanks').hidden)
+  if(action==='auto')return setDirector(!automatic)
+  if(action==='pick'){
+    if(!fanButtons[1].disabled)prediction=focusId
+    return
+  }
+  if(Object.hasOwn(reactions,action)){
+    if(state.now>=reactAfter&&watchList.some(p=>p.id===focusId)){
+      send({type:'react',kind:action,id:focusId})
+      reactAfter=state.now+1800
+    }
+    return
+  }
+  setDirector(false)
   let rider
   if(sideButtons.includes(action))rider=nextRider(action)
   else if(action==='up'||action==='down'){
@@ -380,6 +508,7 @@ function rankingButton(riderId){
   button.onclick=()=>{
     const rider=watchList.find(p=>p.id===riderId)
     if(!live||!rider)return
+    setDirector(false)
     follow(rider)
     if(compactRanks.matches)showRanks(false)
   }
@@ -401,8 +530,9 @@ function updateRanks(){
     const [rank,silk,name,metric]=button.children
     text(rank,p.dnf?'–':String(p.liveRank))
     if(silk.style.getPropertyValue('--silk')!==silkColor(p))silk.style.setProperty('--silk',silkColor(p))
-    if(name.textContent!==p.name){
-      text(name,p.name)
+    if(name.textContent!==raceName(p)){
+      badge(silk,p)
+      text(name,raceName(p))
       button.title=p.name+' · Bahn '+(p.lane+1)
     }
     text(metric,p.dnf?'Aus':p.finishAt!=null?'✓ '+time(p.finishAt-state.startAt):Math.floor(p.distance)+' m')
@@ -422,10 +552,22 @@ function snapshot(next){
   const before=state
   received=performance.now()
   state=next
+  if(before?.startAt!==state.startAt){
+    prediction=null
+    reactAfter=0
+    setDirector(false)
+  }
   const player=state.players.find(p=>p.id===id&&!p.dnf)
   const playing=state.phase==='countdown'||state.phase==='race'
-  if(practice!==null&&state.phase!=='lobby')stopPractice()
+  if(practice!==null&&(state.phase!=='lobby'||before?.course!==state.course))stopPractice()
   watching=!player
+  const portrait=player?.portrait
+  raceBadge.hidden=!portrait||player.finishAt!=null
+  if(portrait&&raceBadge.dataset.index!==String(portrait)){
+    raceBadge.dataset.index=portrait
+    badge(raceBadge.firstChild,player)
+    text(raceBadge.lastChild,raceName(player))
+  }
   const wasWatching=watchList.length>0
   watchList=playing&&(watching||player.finishAt!=null)
     ?state.players.filter(p=>!p.dnf&&p.finishAt==null):[]
@@ -439,7 +581,7 @@ function snapshot(next){
     // Keep the rider's own finish celebration unless they switch sooner.
     const celebrating=player?.finishAt!=null&&focusId===id&&age(state.now,player.finishAt)<2300
     const focus=watchList.length&&!celebrating
-      ?watchList.find(p=>p.id===focusId)??nextRider('right'):player
+      ?director()??watchList.find(p=>p.id===focusId)??nextRider('right'):player
     follow(focus??state.players[0],reset)
   }else{
     focusId=player?.id??state.players[0]?.id
@@ -449,6 +591,7 @@ function snapshot(next){
     }
   }
   if(change){
+    showPhoto(state,tone,id)
     document.body.classList.toggle('playing',playing)
     $('banner').hidden=state.phase!=='lobby'
     $('panel').hidden=state.phase!=='lobby'
@@ -472,8 +615,12 @@ function snapshot(next){
     rankRows.clear()
     $('liveRanks').replaceChildren()
   }
-  if(playing)updateRanks()
-  else panel()
+  if(playing){
+    updateRanks()
+    const line=commentary(state,player,en)
+    text($('commentary'),line)
+    visible($('commentary'),!!line)
+  }else panel()
   if(!wasWatching&&watchList.length)showRanks(!compactRanks.matches)
   if(!player||!playing||watchList.length)return
   const previous=before?.players.find(p=>p.id===id)
@@ -485,6 +632,9 @@ function snapshot(next){
     music.stroke('miss',Math.max(0,player.missAt-state.startAt))
   if(player.jumpAt!=null&&player.jumpAt!==previous?.jumpAt&&age(state.now,player.jumpAt)<180)tone(350,.22,.07,1080)
   if(player.clearAt!=null&&player.clearAt!==previous?.clearAt&&age(state.now,player.clearAt)<180)tone(1568,.22,.07)
+  if(previous&&player.turboUntil>previous.turboUntil)tone(170,.42,.09,1220)
+  if(player.incoming&&player.incoming.at!==previous?.incoming?.at)tone(680,.18,.07,270)
+  if(player.parryAt!=null&&player.parryAt!==previous?.parryAt)tone(890,.21,.08,1820)
   const signal=player.kickAt??-1
   if(signal>=0&&signal!==player.missAt&&signal!==lastSignal&&lastSignal!=null&&age(state.now,signal)<200){
     tone(220,.35,.12,80)
@@ -500,6 +650,12 @@ function controls(focus,now,hot,group){
   if(!playing){
     $('jumpCue').hidden=true
     const own=state.players.find(p=>p.id===id)
+    const pick=fanButtons[1]
+    pick.disabled=!!prediction||focus.finishAt!=null||standings[0].distance>=state.trackLength/2
+    const chosen=prediction===focusId
+    if(pick.getAttribute('aria-pressed')!==String(chosen))pick.setAttribute('aria-pressed',String(chosen))
+    text(pick,prediction?'★ '+(state.players.find(p=>p.id===prediction).lane+1):en?'Pick':'Tipp')
+    for(const button of fanButtons.slice(2))button.disabled=state.now<reactAfter||focus.finishAt!=null
     const seconds=Math.max(0,Math.ceil((state.endAt-now)/1000))
     visible($('watchTime'),own?.finishAt!=null)
     if(own?.finishAt!=null)text($('watchTime'),'Im Ziel · '+time(own.finishAt-state.startAt)+' · Noch max. '+seconds+' s')
@@ -512,6 +668,13 @@ function controls(focus,now,hot,group){
   }
   const stun=age(now,focus.stunAt)<800,kick=age(now,focus.kickAt)<600
   const blocked=state.phase!=='race'||stun||kick||!live
+  const turbo=$('turbo'),remaining=focus.turboUntil-now
+  turbo.disabled=blocked||focus.energy<100||remaining>0
+  const charge=remaining>0?remaining/40:focus.energy
+  turbo.style.setProperty('--charge',Math.floor(charge)+'%')
+  turbo.classList.toggle('boost',remaining>0)
+  text(buttons.turbo,remaining>0?'Turbo · '+(remaining/1000).toFixed(1)+' s':focus.energy>=100?'Turbo bereit':
+    Math.floor(focus.energy)+' %'+(focus.wind?(en?' · Draft +':' · Wind +')+focus.wind+'%':''))
   const crop=$('crop')
   crop.disabled=blocked
   crop.classList.toggle('now',hot&&!blocked)
@@ -530,20 +693,41 @@ function controls(focus,now,hot,group){
   jump.classList.toggle('now',takeOff)
   jump.classList.toggle('near',ms<1900)
   const approaching=ms<1650&&ms>state.jump.late&&available&&(takeOff||group.rest)
-  text(buttons.jump,cleared?'Geschafft!':crash?'Gerissen!':age(now,focus.jumpAt)<state.jump.duration?'In der Luft':
-    takeOff?'Spring!':toFence<80?'In '+Math.ceil(toFence)+' m':focus.distance<state.trackLength/2?'Ab '+state.trackLength/2+' m':focus.cleared+' / '+state.hurdles.length)
+  text(buttons.jump,cleared?({risk:'Knapp! +6%',perfect:'Perfekt!',safe:'Geschafft!'})[focus.jumpGrade]:crash?'Gerissen!':age(now,focus.jumpAt)<state.jump.duration?'In der Luft':
+    takeOff?'Spring!':toFence<80?'In '+Math.ceil(toFence)+' m':focus.nextHurdle===0?'Ab '+state.hurdles[0]+' m':focus.cleared+' / '+state.hurdles.length)
   visible($('jumpCue'),approaching)
-  text($('jumpCue'),takeOff?(usingPad?$('jumpKey').textContent+' · Spring!':'↑ Spring!'):'Hürde · '+Math.ceil(toFence)+' m')
+  text($('jumpCue'),takeOff?$('jumpKey').textContent+' · Spring!':'Hürde · '+Math.ceil(toFence)+' m')
+  $('jumpCue').classList.toggle('sweet',takeOff&&Math.abs(ms-380)<=60)
+  $('jumpCue').classList.toggle('risk',takeOff&&ms<=195)
   $('jumpCue').classList.toggle('now',takeOff)
   for(const side of sideButtons){
     const target=state.players.find(p=>p.id===focus[side+'Id'])
-    const protectedNow=target&&age(now,target.stunAt)<2000
-    $(side).disabled=blocked||focus.attackUsed||!target||protectedNow
-    text(buttons[side],focus.attackUsed?'Verbraucht':!target?'–':protectedNow?'Geschützt':'1× '+target.name)
+    const protectedNow=target&&(target.incoming||Math.max(target.turboUntil,target.shieldUntil)>now)
+    const defend=focus.incoming?.side===side
+    const delay=focus.incoming?.at-now
+    $(side).classList.toggle('warn',defend)
+    $(side).classList.toggle('parry',defend&&delay<=350&&!focus.incoming.tried)
+    $(side).disabled=blocked||(focus.incoming?!defend||focus.incoming.tried:
+      !focus.strikes||age(now,focus.attackAt)<900||!target||!!protectedNow)
+    text(buttons[side],defend?focus.incoming.tried?'Zu früh!':delay>350?'Achtung!':delay<=140?'Konter!':'Parade!':
+      !focus.strikes?'Verbraucht':!target?'–':protectedNow?'Geschützt':focus.strikes+'× '+target.name)
   }
 }
 
 function overlay(focus,now,hot){
+  const reaction=state.reaction
+  const fan=age(now,reaction?.at)<1550&&state.players.find(p=>p.id===reaction.id)
+  visible($('reaction'),!!fan)
+  if(fan)text($('reaction'),reactions[reaction.kind]+'  '+fan.name)
+  const finale=focus.distance>=state.trackLength-150&&focus.finishAt==null
+  visible($('sprint'),finale)
+  if(finale){
+    const distance=state.players[focus.lane].distance
+    const rival=state.players.filter(q=>!q.dnf&&q.id!==focus.id&&q.finishAt==null)
+      .sort((a,b)=>Math.abs(a.distance-distance)-Math.abs(b.distance-distance))[0]
+    const gap=rival?Math.round((rival.distance-distance)*10)/10:0
+    text($('sprint'),(en?'Final sprint':'Endspurt')+(rival?' · '+rival.name+' '+(gap>0?'+':'')+gap.toFixed(1)+' m':'!'))
+  }
   text($('rank'),String(focus.liveRank))
   text($('field'),' / '+state.players.length)
   text($('speed'),String(Math.round(Math.max(0,focus.speed)*3.6)))
@@ -576,30 +760,40 @@ function overlay(focus,now,hot){
     lamps[i].classList.toggle('beat',n===nextBeat&&hot)
   }
   text($('phrase'),group.done?'Zielgerade':group.rest?'Pause':group.count===10?'Finale':group.count+'er')
-  text($('chain'),group.rest&&!group.done?'Dann '+group.count+'×':focus.combo?'Serie ×'+focus.combo:'120 BPM')
+  text($('chain'),group.rest&&!group.done?'Dann '+group.count+'×':focus.combo?'Serie ×'+focus.combo:60000/state.interval+' BPM')
+  $('pulse').style.visibility=globalThis.lcPersonal?.pulse===false?'hidden':''
   $('pulse').classList.toggle('fire',focus.combo>=8||group.count===10)
   $('pulse').classList.toggle('rest',group.rest)
   controls(focus,now,hot,group)
   const cue=$('cue'),kick=age(now,focus.kickAt)<600,stun=age(now,focus.stunAt)<800
   const hit=age(now,focus.lastHitAt)<285
   const extra=age(now,focus.bonusAt)<390
-  const message=stun?'Getroffen!':kick?focus.crashAt===focus.kickAt?'Hürde gerissen!':focus.restMiss?'Pause verpasst!':verdict(focus.offset):
-    extra?'Serie! +2':hit?verdict(focus.offset):''
+  const warning=focus.incoming
+  const message=warning?(warning.side==='left'?'◀ ':'▶ ')+(warning.tried?'Zu früh!':warning.at-now>350?'Achtung!':warning.at-now>140?'Parade!':'Konter!'):
+    age(now,focus.parryAt)<650?focus.parryAt===focus.counterAt?'Nicht mit mir!':'Pariert!':
+    stun?'Getroffen!':kick?focus.crashAt===focus.kickAt?'Hürde gerissen!':focus.restMiss?'Pause verpasst!':verdict(focus.offset):
+    extra?'Serie! +2':hit&&focus.lastBeat===0&&Math.abs(focus.offset)<=state.perfect?'Raketenstart!':hit?verdict(focus.offset):''
   visible(cue,!!message&&elapsed>370&&focus.finishAt==null&&$('jumpCue').hidden)
   text(cue,message)
-  cue.classList.toggle('bad',stun||kick)
+  cue.classList.toggle('bad',stun||kick||warning?.at-now>350)
   cue.classList.toggle('ready',!kick&&!stun&&(extra||hit&&Math.abs(focus.offset)<=state.perfect))
 
   // Both involved screens get the same side-view action cut-in.
-  const victim=state.players.find(q=>q.attackedBy===focus.id&&age(now,q.stunAt)<980)
-  const target=age(now,focus.stunAt)<980?focus:victim
+  const replayMs=watchList.length?1650:980
+  const victim=state.players.find(q=>q.attackedBy===focus.id&&age(now,q.stunAt)<replayMs)
+  const target=age(now,focus.stunAt)<replayMs?focus:victim||
+    (watchList.length&&state.players.find(q=>age(now,q.stunAt)<replayMs))
   const attacker=target&&state.players.find(p=>p.id===target.attackedBy)
-  visible($('impact'),!!attacker)
+  const crash=watchList.length&&state.players.find(q=>age(now,q.crashAt)<replayMs)
+  visible($('impact'),!!attacker||!!crash)
   if(attacker){
-    const side=attacker.attackSide
+    const side=target.lane<attacker.lane?'left':'right'
     $('impact').classList.toggle('flip',side==='right')
     text(impactLabel,side==='right'?attacker.name+' → '+target.name:target.name+' ← '+attacker.name)
-    replay(impactCanvas,attacker,target,age(now,target.stunAt))
+    replay(impactCanvas,{...attacker,attackSide:side},target,age(now,target.stunAt)*980/replayMs)
+  }else if(crash){
+    text(impactLabel,crash.name+' · '+(en?'Replay':'Zeitlupe'))
+    replayFence(impactCanvas,crash,age(now,crash.crashAt)/replayMs)
   }
 }
 let lastDraw=0
@@ -643,6 +837,7 @@ function connect(){
     if(msg.type==='welcome'){
       clearTimeout(timeout)
       id=msg.id
+      sentPortrait=undefined
       live=true
       retry=0
       notice('')

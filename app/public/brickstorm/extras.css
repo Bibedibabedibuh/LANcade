@@ -19,12 +19,31 @@
 #chaosEmpty{display:block;color:var(--gold);margin-top:6px}
 #statTable tbody th small{max-width:min(235px,36vw);white-space:normal;line-height:1.2;margin-top:3px}
 #guide summary{cursor:pointer;color:var(--gold);margin-bottom:12px}
-#gallery{width:min(890px,95vw);max-width:95vw}
-#scenes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-#scenes button{min-width:0;padding:5px 5px 8px;line-height:1.2}
-#scenes canvas{width:100%;display:block;image-rendering:pixelated;margin-bottom:8px;border-radius:4px}
-#scenes button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#49355b}
-#arenaName,#showRanks[aria-expanded=true]{color:var(--gold)}
+#setup :is(#arenaSettings,#modeSettings,#parameters) h3{margin:0 0 6px;font-size:16px;line-height:1.2}
+#setup #modeSettings #goalTitle{margin-top:12px}
+#parameters #settings{padding-top:0;border:0}
+#arenaSettings{container-type:inline-size}
+#scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#scenes button{position:relative;display:flex;align-items:end;justify-content:center;isolation:isolate;overflow:hidden;
+  min-width:0;aspect-ratio:5/3;min-height:60px;width:100%;margin:0;padding:0;border:1px solid var(--room-border);border-radius:var(--room-radius);
+  color:white;background:#101932;font:700 clamp(12px,3.2cqw,16px)/1.12 var(--head);text-shadow:0 1px 3px #000}
+#scenes canvas{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+#scenes span{width:100%;padding:20% 2px 5px;background:linear-gradient(transparent,#071220e8 70%);white-space:normal}
+#scenes button:enabled:hover{border-color:var(--lc-mint);filter:brightness(1.16)}
+#scenes button[aria-pressed=true]{border-color:var(--lc-mint);outline:1px solid var(--lc-mint);outline-offset:-2px;opacity:1}
+#scenes button[aria-pressed=true]::after{content:'✓';position:absolute;top:3px;right:3px;border-radius:50%;background:var(--lc-mint);color:#082336;width:18px;font:900 14px/18px sans-serif;text-shadow:none}
+@container (max-width:329px){
+ #scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #scenes button{aspect-ratio:2/1;font-size:14px}
+}
+@media(max-width:540px){
+ #scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #scenes button{aspect-ratio:2/1;font-size:14px}
+}
+#musicSelection{display:grid;gap:12px;width:100%;min-width:0}
+#musicSelection label{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+#musicSelection select{width:100%;min-width:0;text-overflow:ellipsis}
+#showRanks[aria-expanded=true]{color:var(--gold)}
 #playingRanks{align-self:center;display:flex;flex-direction:column;max-height:99cqh;min-height:0;min-width:0;background:#101230f5;border:2px solid #575789;border-radius:8px;padding:8px}
 #playingRanks h2{font-size:19px;margin:2px 3px 6px}
 #playingRanks small{padding:6px 3px 0;color:#bdcbee;font-size:12px}
@@ -53,11 +72,8 @@
  #scoreRows>div{padding-block:3px}
 }
 @media(max-width:700px){
- #scenes{grid-template-columns:repeat(2,1fr)}
- #gallery p{font-size:13px;margin:8px 0}
  #menu header{flex-wrap:wrap;justify-content:center}
  #menu header>div{flex-wrap:wrap;justify-content:center}
- #chooseArena span{display:none}
  #scoreRows>div{font-size:12px}
  #play nav{flex-wrap:wrap;width:100%}
  #play .roundInfo{flex:0 0 100%;height:26px;font-size:13px}

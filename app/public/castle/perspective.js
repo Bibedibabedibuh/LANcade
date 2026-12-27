@@ -11,7 +11,7 @@ export function readPitch(){
   const saved=localStorage.getItem('castle.pitch')
   if(saved!=null&&Number.isFinite(+saved))return clamp(Math.round(+saved),0,maxPitch)
  }catch{}
- return matchMedia('(prefers-reduced-motion: reduce)').matches?0:10
+ return globalThis.LANcadeMotion?.matches?0:10
 }
 export function savePitch(value){
  const pitch=clamp(Math.round(value),0,maxPitch)

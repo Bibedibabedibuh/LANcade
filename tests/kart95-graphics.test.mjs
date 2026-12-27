@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {raceEffects,protectionAlpha,suspension,pointLights} from '../app/public/kart95/race-effects.js'
-import {surfacePixel,terrainMask,nightPixel,markPanel,headlightAt} from '../app/public/kart95/scene3d.js'
+import {matchLiquidEdge,surfacePixel,terrainMask,nightPixel,markPanel,headlightAt} from '../app/public/kart95/scene3d.js'
 import {ambientLight} from '../app/public/kart95/weather.js'
 import {layeredSky} from '../app/public/kart95/scenery.js'
 import {boostAnimation,boostColor,boostLight,paintBoost} from '../app/public/kart95/boost-effects.js'
@@ -15,6 +15,27 @@ test('Alpine Pass does not move snow caps with the cloud layer',()=>{
   for(const i of [24,31,37])for(const mirror of [false,true]){
     const sky=layeredSky(strip,course(i,mirror))
     assert.equal(sky({tick:900,x:30,y:100},0),strip)
+  }
+})
+test('Ghost panoramas keep faces and shadows together across camera angles',()=>{
+  const strip={}
+  for(const i of [2,6,17,53,65,70,74,85,94])for(const mirror of [false,true]){
+    const sky=layeredSky(strip,course(i,mirror))
+    for(const angle of [0,1.3,-2.7])assert.equal(sky({tick:715,x:84,y:-166},angle),strip)
+  }
+})
+test('Liquid continuation replaces only the dark outer frame, including mirrored borders',()=>{
+  for(const kind of [1,2])for(const y of [0,14]){
+    const mask=new Uint8Array(64).fill(kind),pixels=new Uint32Array(256)
+    mask[3]=5
+    for(let j=2;j<14;j++)pixels.fill(0xff2288ff,j*16+2,j*16+14)
+    pixels[9]=42
+    assert.ok(matchLiquidEdge(pixels,mask,0,y,16))
+    assert.equal(pixels[y*16],0xff2288ff)
+    assert.equal(pixels[6],0)
+    assert.equal(pixels[8],0)
+    assert.equal(pixels[9],42)
+    assert.equal(matchLiquidEdge(pixels,mask,0,y,16),false)
   }
 })
 test('Beams and active panels preserve native colour during rain and at night',()=>{

@@ -1,3 +1,4 @@
+import {shotSample} from './ultra-items.js'
 import {BRAKE,tyreSlip,booHidden,explosion} from './track-core.js'
 import {teamColors,turboColors,driftThresholds} from './item-catalog.js'
 import {screenPoint} from './scene3d.js'
@@ -43,23 +44,29 @@ export function raceEffects(){
       const contact=p.kartHit===state.tick||p.impact>0&&!old?.impact
       const spring=landed||contact?t:old?.spring
       karts.set(p.n,{x,y,dir:p.dir,time:t,skid,air:!!(p.air||p.rampZ||p.hopZ),impact:p.impact,spring,images})
-      if(skid&&connected&&old.skid)marks.push({a:old,b:{x,y,dir:p.dir},time:t})
+      if(!cam.ultra&&skid&&connected&&old.skid)marks.push({a:old,b:{x,y,dir:p.dir},time:t})
     }
     while(marks.length&&(t-marks[0].time>180||marks.length>540))marks.shift()
     const active=new Set()
     for(const o of state.objects){
-      if(!shell(o.kind)||o.serial==null||o.flight!=null)continue
+      const extra=cam.ultra&&!state.reduced&&(o.kind===31||o.kind===9)
+      if((!shell(o.kind)&&!extra)||o.serial==null||o.flight!=null)continue
       active.add(o.serial)
       const prev=shots.get(o.serial)
       const trail=prev?.trail||[]
+      if(cam.ultra&&!state.reduced&&o.kind!==12){
+        const sample=shotSample(o,prev,t)
+        if(sample)trail.push(sample)
+        while(trail.length&&t-trail[0].time>12)trail.shift()
+      }
       if(o.kind===12){
         trail.push({x:o.x,y:o.y,time:t})
         while(trail.length&&t-trail[0].time>12)trail.shift()
       }
-      shots.set(o.serial,{x:o.x,y:o.y,kind:o.kind,life:o.life,trail})
+      shots.set(o.serial,{x:o.x,y:o.y,kind:o.kind,life:o.life,trail,bounced:o.bounced,dx:prev?o.x-prev.x:0,dy:prev?o.y-prev.y:0})
     }
     for(const [id,q] of shots)if(!active.has(id)){
-      if(q.life>1||q.kind===12)bursts.push({...q,time:t})
+      if(shell(q.kind)&&(q.life>1||q.kind===12))bursts.push({...q,time:t})
       shots.delete(id)
     }
     while(bursts.length&&t-bursts[0].time>24)bursts.shift()
@@ -95,7 +102,10 @@ export function raceEffects(){
     c.restore()
   }
   function particles(project,cam){
-    for(const q of shots.values())for(const pos of q.trail)project({...pos,age:cam.tick-pos.time},'blueTrail')
+    for(const q of shots.values()){
+      if(q.kind!==12&&(!cam.ultra||cam.light.reduced))continue
+      for(const pos of q.trail)project({...pos,age:cam.tick-pos.time},q.kind===12?'blueTrail':'ultraTrail')
+    }
     for(const q of bursts)project({...q,age:cam.tick-q.time},'shards')
   }
   return {update,groundPass,particles,karts}
@@ -125,10 +135,11 @@ export function sparkleCoin(c,tick,x){
     sparkle(c,Math.cos(a)*.89,Math.sin(a)*.82,r,'#ffe049')
   }
 }
-export function smoke(c,o){
+export function smoke(c,o,cam){
   const t=clamp(1-o.life/24)
+  const drift=cam?.wind?(cam.wind.y*cam.cos-cam.wind.x*cam.sin)*t*t*2.5:0
   for(let j=0;j<12;j++){
-    const a=j*2.4,x=Math.cos(a)*o.radius*(.22+.55*t),y=-o.radius*(.25+t*.5+.35*Math.sin(a))
+    const a=j*2.4,x=drift+Math.cos(a)*o.radius*(.22+.55*t),y=-o.radius*(.25+t*.5+.35*Math.sin(a))
     const r=o.radius*(.08+.14*t)
     c.globalAlpha=.8*Math.sin(t*Math.PI)
     for(let i=-2;i<=2;i++){
@@ -231,6 +242,7 @@ export function pointLights(state,focus,cam){
   for(const o of state.objects){
     if(o.kind===explosion)add(o,o.radius*(.55+o.life/25),1)
     if(o.kind===12)add(o,6,2)
+    if(cam.ultra&&(o.kind===9||o.kind===31))add(o,4,1)
   }
   for(const p of state.players)if(visible(p,focus)){
     if(p.star)add(p,7+Math.sin(cam.tick*.25),0)

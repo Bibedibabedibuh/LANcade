@@ -5,6 +5,7 @@ import {items,curses,vicePoints,useMode} from './items.js'
 import {icon,cardsReady} from './icons.js'
 import {sampleGate} from './wood.js'
 import {renderer,face,ready} from './board.js'
+import {animalsReady} from './animals.js'
 import {audio,unlock} from './audio.js'
 import {itemGuide,scoreTable,liveRanks} from './panels.js'
 
@@ -12,7 +13,7 @@ const $=id=>document.getElementById(id),game='toyboxtnt',party=parent.PARTY
 if(!party)location.replace('/')
 const show=gameReport('Toybox TNT'),board=renderer($('board'))
 let state,ws,received=0,id,seq=0,stopped=false,noticeTimer,retry
-const motion=matchMedia('(prefers-reduced-motion:reduce)')
+const motion=globalThis.LANcadeMotion
 const prefs={gore:true,fx:!motion.matches,sound:true}
 motion.addEventListener('change',()=>{prefs.fx=!motion.matches})
 const actions=['up','right','down','left'],keys=new Map()
@@ -26,7 +27,9 @@ function note(text,delay=0){
   $('notice').textContent=text;$('notice').hidden=!text
   if(delay)noticeTimer=setTimeout(()=>note(''),delay)
 }
+$('showBlood').onchange=()=>$('gore').click()
 function updatePref(k){
+  if(k==='gore')$('showBlood').checked=prefs.gore
   $(k).textContent=(k==='sound'?'Ton ':'Blut ')+(prefs[k]?'an':'aus')
   $(k).setAttribute('aria-pressed',String(prefs[k]))
 }
@@ -57,7 +60,11 @@ const descriptions={
   team:'Rot gegen Blau. Dein Team gewinnt gemeinsam, wenn nur noch eure Farbe lebt. Eigene Bomben bleiben gefährlich, die deiner Mitspieler im Team nicht.',
   hot:'Gib die Bombe durch Berührung weiter. Du läufst mit ihr 15 % schneller. Nach der Übergabe gilt eine Sekunde Sperre. Nach neun Sekunden scheidet der Träger aus.'
 }
-for(const [key,name] of Object.entries(modes))$('mode').add(new Option(name,key))
+for(const [key,name] of Object.entries(modes)){
+  const option=new Option(name,key)
+  option.dataset.tip=descriptions[key]
+  $('mode').add(option)
+}
 $('mode').onchange=()=>send({type:'mode',mode:$('mode').value})
 $('start').onclick=()=>send({type:'start'})
 $('help').onclick=()=>$('rules').showModal()
@@ -79,7 +86,35 @@ function controls(){
   if(state?.mode==='hot'){$('controls').textContent='Nur laufen und ausweichen. Die Lunte läuft beim Wechsel weiter.';return}
   $('controls').textContent=name('up')+' · '+name('left')+' · '+name('down')+' · '+name('right')+' zum Laufen, auch diagonal. '+name('bomb')+' legt eine Bombe. '+name('use')+' aktiviert ein Extra.'
 }
+const picker=$('characters')
+const english=document.documentElement.lang==='en'
+picker.ariaLabel=english?'Choose your character':'Spielfigur wählen'
+picker.translate=false
+function createCharacters(){
+  animals.forEach((name,avatar)=>{
+    const button=document.createElement('button')
+    button.type='button'
+    button.dataset.avatar=avatar
+    button.append(face(avatar),name)
+    button.onclick=()=>send({type:'figure',avatar})
+    picker.append(button)
+  })
+}
+function showCharacters(){
+  const mine=own()
+  picker.hidden=!mine||party.watching
+  if(picker.hidden)return
+  for(const button of picker.children){
+    const avatar=Number(button.dataset.avatar)
+    const owner=state.players.find(p=>p.avatar===avatar&&p.level==null)
+    button.disabled=!!owner&&owner.id!==id
+    button.ariaPressed=String(avatar===mine.avatar)
+    button.title=button.disabled?(english?'Taken by ':'Belegt von ')+owner.name:animals[avatar]
+    button.ariaLabel=animals[avatar]+(button.disabled?' · '+button.title:'')
+  }
+}
 function lobby(){
+  showCharacters()
   const n=state.players.length
   $('count').textContent=n+' / 12'
   $('botSetup').hidden=!host()
@@ -444,7 +479,8 @@ function connect(){
   }
 }
 addEventListener('pagehide',()=>{stopped=true;clearTimeout(retry);ws?.close()})
-await ready
+await Promise.all([ready,animalsReady])
+createCharacters()
 $('sample').append(sampleGate())
 connect()
 requestAnimationFrame(frame)

@@ -16,7 +16,6 @@ export const arcadeOptions = {
     ['#bugs','Besatz','So viele Viren sitzen zu Beginn auf jeder Platine.','Viruses','Number of viruses on each board at the start.'],
     ['#speed','Starttempo','Die Chips fallen alle 30 Sekunden etwas schneller.','Starting speed','Chips fall slightly faster every 30 seconds.'],
     ['#seconds','Zeitlimit','Endlos schaltet das Zeitlimit aus. Virus Rush braucht eine feste Rundendauer. Im Sprint, Kurzschluss und bei Infektionsherden bleiben nach dem ersten Zielabschluss maximal zehn Sekunden.','Time limit','Endless disables the timer. Virus Rush needs a duration. Sprint, Short Circuit and Hotspots give up to ten seconds after the first finish.'],
-    ['#split','Trenner','Trenne waagerechte Chips über einer Stufe. Vier Viren laden den Trenner wieder auf. In freien Runden kann der Host einzelnen Spielern eine Extraladung geben.','Splitter','Split horizontal chips above a step. Four viruses refill the splitter. The host can give individual players an extra charge in casual games.'],
     ['#four','4. Farbe · Giftgrün','Eine vierte Farbe mit Pluszeichen erschwert das Bilden von Reihen.','4th colour · Toxic green','Adds a fourth colour with a plus symbol, making matches harder.'],
     ['#repeat','Gleiches Feld bei Revanche','Für die direkte Revanche bleiben Viren, Ziele und Chipfolge gleich.','Same board on rematch','Keep viruses, targets and chip order for the next rematch.']
   ],
@@ -39,9 +38,14 @@ export const arcadeOptions = {
     ['#roster .mine ~ select.handicap', 'Dein Handicap', 'Jede Stufe füllt zu Beginn eine Reihe bis auf eine Lücke, bei null bleibt das Feld leer.', 'Your handicap', 'Each level adds one starting row with a gap, while zero leaves your board empty.'],
     ['#auto', 'Auto-Handicap', 'Nach einem Sieg startest du mit einer Reihe mehr, nach einer Niederlage mit einer weniger.', 'Auto handicap', 'Start with one extra row after a win or one fewer after a loss.'],
     ['#roster .mine ~ select[data-team]', 'Dein Team', 'Im Team Battle teilt der Host die Plätze auf Blau und Rot auf.', 'Your team', 'In Team Battle the host assigns players to Blue and Red.'],
-    ['#arenaName', 'Arena', 'Die Arena bestimmt die Kulisse und Musik für alle.', 'Arena', 'The arena sets the scenery and music for everyone.']
+    ['#scenes button[aria-pressed=true]', 'Arena', 'Die Arena bestimmt die Kulisse und Musik für alle.', 'Arena', 'The arena sets the scenery and music for everyone.']
   ],
   cableclash: [
+    ['#cableStyle', 'Kabeldesign', 'Wähle die Oberfläche deines Kabels. Alle Mitspieler sehen das Muster.', 'Cable design', 'Choose the pattern everyone sees on your cable.'],
+    ['#plugStyle', 'Steckerdesign', 'Wähle den Stecker an der Spitze deines Kabels. Seine Trefferfläche bleibt gleich.', 'Plug design', 'Pick the plug at the head of your cable. Its hitbox stays the same.'],
+    ['#highlight', 'Eigenes Kabel hervorheben', 'Eine leuchtende oder pulsierende Kontur hilft dir, dein Kabel zu verfolgen.', 'Highlight your cable', 'Use a glowing or pulsing outline to track your cable.'],
+    ['#nameTags', 'Spielernamen anzeigen', 'Zeige Namen neben den Steckern, wenn dort Platz ist. Die Rangliste bleibt sichtbar.', 'Show player names', 'Show names beside plugs when there is room. The leaderboard stays visible.'],
+    ['#gridStyle', 'Spielfeldraster', 'Ändere den Kontrast der Rasterlinien oder blende das Raster aus. Die Durchgänge bleiben markiert.', 'Board grid', 'Adjust the contrast or hide the grid. Edge openings stay marked.'],
     ['#duration', 'Rundendauer', 'Nach dieser Zeit wertet das Spiel alle Kabel gleichzeitig aus.', 'Round length', 'When time runs out, all cables are scored at once.'],
     ['#mode', 'Siegbedingung', 'Endlänge, gesammelte Glieder oder beides mit dreifacher Endlänge.', 'Win condition', 'Final length, links collected, or links collected plus triple final length.'],
     ['#maps label:has(:checked)', 'Arena', 'Wähle Classic, Infinity, Serverroom oder The Maze. Die Regeln gelten für jede Arena.', 'Arena', 'Choose Classic, Infinity, Serverroom or The Maze. The rules work in every arena.'],
@@ -80,13 +84,16 @@ export const arcadeOptions = {
   ],
   galaxy: [
     ['select[data-option=minutes]', 'Spielzeit', 'Die Uhr läuft beim Wiedereinstieg weiter, im Endlosmodus beendet der Host die Runde.', 'Time limit', 'The clock keeps ticking during respawns and the host ends the round in Endless.'],
-    ['select[data-option=mode]', 'Modus', 'Je nach Modus zählen Punkte, Flugstrecke, besiegte Bosse oder das Teamergebnis.', 'Mode', 'Compete for points, distance, boss kills or the best team score.'],
-    ['select[data-option=stage]', 'Startsektor', 'Alle starten im selben Sektor mit dem dazugehörigen Endboss.', 'Starting sector', 'Everyone starts in the same sector and faces its boss.'],
+    ['#modeChoices button', 'Modus', 'Je nach Modus zählen Punkte, Flugstrecke, besiegte Bosse oder das Teamergebnis.', 'Mode', 'Compete for points, distance, boss kills or the best team score.'],
+    ['#sectorChoices button', 'Startsektor', 'Alle starten im selben Sektor mit dem dazugehörigen Endboss.', 'Starting sector', 'Everyone starts in the same sector and faces its boss.'],
     ['#ships [aria-pressed=true] b', 'Dein Jäger', 'Jedes Schiff hat eine eigene Spezialwaffe, Energie und Fluggeschwindigkeit.', 'Your fighter', 'Ships differ in their special weapons, energy and flight speed.'],
     ['select[data-option=respawn]', 'Wiedereinstieg', 'So viele Sekunden wartest du nach einem Abschuss, bevor du mit voller Energie zurückkehrst.', 'Respawn delay', 'After getting shot down, wait this many seconds to return with full energy.'],
     ['select[data-option=difficulty]', 'Gegner', 'Auf höheren Stufen feuern die Gegner im Sektor häufiger und ihre Schüsse fliegen schneller.', 'Enemies', 'At higher levels enemies fire more often and their shots travel faster.'],
     ['select[data-option=catchup]', 'Aufholhilfe', 'Wähle bessere Beute bei Rückstand, mehr Sabotage gegen die Spitze oder beides.', 'Catch-up help', 'Choose better loot for trailing pilots, more sabotage against leaders or both.'],
     ['', 'Teams', 'Im Team Battle verteilt der Host die Piloten auf Blau und Rot und jedes Team sammelt gemeinsam Punkte.', 'Teams', 'In Team Battle the host assigns pilots to Blue and Red and each team shares its score.']
   ],
-  galopp: []
+  galopp: [
+    ['#course','Rennstrecke','Die Strecke legt Distanz, Takt, Hürden und Sonderregeln für alle fest.','Race track','The track sets distance, tempo, hurdles and special rules for everyone.'],
+    ['#riders select[data-style]','Reitstil','Wähle die Taktik pro Bot unabhängig von seiner Stärke. Abwechslung verteilt die Stile der Reihe nach.','Riding style','Choose each bot’s tactics independently of difficulty. Mixed assigns different styles in order.']
+  ]
 }

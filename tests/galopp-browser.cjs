@@ -49,15 +49,47 @@ async function test(){
   await listen.click()
   assert.equal(await listen.getAttribute('aria-pressed'),'true')
   await keys.press('Space')
-  assert.match(await listen.locator('b').textContent(),/^(Perfekt|Im Takt|Zu früh|Zu spät|Pause)!$/)
-  await audio.click()
-  assert.equal(await audio.getAttribute('aria-pressed'),'false')
-  assert.equal(await listen.getAttribute('aria-pressed'),'false')
-  await audio.click()
-  assert.equal(await audio.getAttribute('aria-pressed'),'true')
+  assert.match(await listen.locator('b').textContent(),/^(Göttlich|Perfekt|Im Takt|Zu früh|Zu spät|Pause)!$/)
   assert.equal(hits,0)
+  // Keep the player, lane, frame and silks fixed. A portrait switch must
+  // invalidate the rider image in every pose, including the side-hit replay.
+  const variants=await game.locator('body').evaluate(async()=>{
+    const {drawHorse,replay,tile}=await import('./sprites.js')
+    const player={avatar:0,lane:0,distance:0,attackSide:'right'}
+    const poses=[{}, {lastHitAt:900}, {jumpAt:600}, {kickAt:800}, {attackAt:900}]
+    const c=tile(112,122),cut=tile(156,82)
+    return [...poses,null].map(pose=>{
+      const render=portrait=>{
+        const p={...player,...pose,portrait}
+        if(!pose){
+          replay(cut.canvas,p,{...player,lane:1},160)
+          return cut.canvas.toDataURL()
+        }
+        c.clearRect(0,0,112,122)
+        c.save()
+        c.translate(56,114)
+        drawHorse(c,p,1000,true,1,40)
+        c.restore()
+        return c.canvas.toDataURL()
+      }
+      const images=[render(0),...Array.from({length:12},(_,i)=>render(10+i))]
+      return [new Set(images).size,images[0]===render(0)]
+    })
+  })
+  for(const pose of variants)assert.deepEqual(pose,[13,true])
+  await game.locator('.personal-gallery > summary').click()
+  await game.locator('.personal-card').getByText('Elsa Jean').click()
+  await until(()=>rider.portrait===12,'portrait broadcast')
   await readyAll(browser)
   await game.locator('#start').click()
+  await game.locator('#commentary:visible').waitFor()
+  assert.equal(await game.locator('.race-badge span').textContent(),'Elsa Jean')
+  // The shared room UI restores the in-game sound button at countdown.
+  assert.equal(await listen.getAttribute('aria-pressed'),'false')
+  await audio.click()
+  assert.equal(await audio.getAttribute('aria-pressed'),'false')
+  await audio.click()
+  assert.equal(await audio.getAttribute('aria-pressed'),'true')
   await until(()=>state?.phase==='race','gate')
   assert.equal(state.players.length,1)
   assert.equal(state.interval,500)
@@ -87,6 +119,7 @@ async function test(){
   await play(8,3)
   await until(()=>rider.bestCombo===8,'five plus three hits')
   assert.equal(rider.level,9)
+  await game.locator('#commentary').filter({hasText:'Achtmal'}).waitFor({timeout:300})
   await beat(10,75)
   await snap('ride')
   // This fresh press lands exactly on a quarter note, but the chart calls
@@ -111,8 +144,24 @@ async function test(){
   assert.equal(rider.combo,5)
   assert.equal(rider.bestCombo,8)
   assert.equal(rider.level,13)
+  // Keep the 120 BPM test on the real server grid until a boost is available.
+  for(let n=0;n<12&&rider.energy<100;n++){
+    const times=rider.groups.flatMap(([ms,count])=>Array.from({length:count},(_,i)=>ms+i*state.interval))
+    const next=times.find(t=>start+t>performance.now()+120)
+    if(!next)break
+    await beat(next/state.interval)
+    await keys.press('Space')
+    await sleep(100)
+  }
+  await game.locator('#turbo:enabled').waitFor()
+  await keys.press('e')
+  await until(()=>rider.turboUntil>state.now,'turbo')
+  assert.equal(rider.energy,0)
+  assert.ok(rider.speed>rider.cruise)
+  await game.locator('#turbo.boost').waitFor()
+  await snap('boost')
   assert.deepEqual(errors,[])
-  console.log('PASS solo, practice, sound toggle, 5 / rest / 3 / rest / 5, streak bonus, held Space, rest penalty and W jump')
+  console.log('PASS 12 rider styles, replay, commentary, solo, practice, sound toggle, 5 / rest / 3 / rest / 5, streak bonus, held Space, rest penalty and W jump')
 }
 test().catch(error=>{
   console.error(error,errors,{hits,rider})

@@ -29,11 +29,11 @@ export function audio(prefs){
     g.connect(p).connect(bus);o.start(t);o.stop(t+duration+.01)
   }
   function chime(notes){
-    if(!ctx||!prefs.sound||document.hidden)return
+    if(!ctx||globalThis.LANcadeAudio?.effects===false||!prefs.sound||document.hidden)return
     notes.forEach((f,i)=>note(f,f,.21,.115,'triangle',0,.055+i*.076))
   }
   function cue(key,pan=0,w=0){
-    if(!ctx||!prefs.sound||document.hidden)return
+    if(!ctx||globalThis.LANcadeAudio?.effects===false||!prefs.sound||document.hidden)return
     const v=.12-.065*Math.abs(pan)
     if(key==='fire'){
       note(175,36,.25,v,'triangle',pan);note(weapons[w].pitch,190,.32,v*.3,'sine',pan)
@@ -70,7 +70,7 @@ export function audio(prefs){
     }
   }
   function play(map,finale){
-    if(!ctx||!prefs.music||document.hidden||ctx.currentTime<next)return
+    if(!ctx||globalThis.LANcadeAudio?.music===false||!prefs.music||document.hidden||ctx.currentTime<next)return
     const n=[110,98,123.47][map],i=beat++%32
     next=ctx.currentTime+[.16,.19,.14][map]*(finale?.77:1)
     if(finale&&i%2===0)note(155,41,.16,.08,'triangle')

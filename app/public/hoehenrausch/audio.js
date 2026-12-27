@@ -20,6 +20,7 @@ export function musicBox(){
     osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+length+.01)
   }
   function cue(id){
+    if(globalThis.LANcadeAudio?.effects===false)return
     if(id==='ready'){
       // One quiet ping with a short, glassy overtone. Leave the music running.
       note(1040,0,.17,.095)
@@ -39,6 +40,7 @@ export function musicBox(){
   }
   const score=[12,19,21,24,16,19,9,16,19,24,28,21,5,12,17,19,24,26,7,14,19,23,26,19]
   function play(last,flow){
+    if(globalThis.LANcadeAudio?.music===false)return
     if(!ac||!enabled||!melody||ac.currentTime<next)return
     const n=score[i%score.length],f=220*2**(n/12)
     note(f,0,.62,.088);note(f*2.01,0,.25,.021)

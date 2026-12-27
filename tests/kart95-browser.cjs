@@ -1005,7 +1005,7 @@ async function run(){
   }
   if(process.env.KART_GRAPHICS==='1'){
     assert.equal(await frame.inputValue('#graphics'),'deluxe')
-    for(const profile of ['classic','enhanced','deluxe']){
+    for(const profile of ['classic','enhanced','deluxe','ultra']){
       await frame.selectOption('#graphics',profile)
       assert.equal(await frame.evaluate(()=>localStorage.getItem('kart95.graphics')),profile)
       assert.equal(state.settings.graphics,undefined)
@@ -1025,7 +1025,7 @@ async function run(){
     await until(()=>state.tick>0)
     await host.keyboard.down('ShiftLeft')
     await until(()=>state.tick>=107)
-    await shot('deluxe')
+    await shot('ultra')
     await host.keyboard.up('ShiftLeft')
     assert.deepEqual(errors,[])
     console.log('PASS graphics, countdown and driving',await frame.getAttribute('#screen','data-renderer'))
@@ -1042,7 +1042,7 @@ async function run(){
     await until(()=>state.settings.laps===8)
     await frame.selectOption('#weather','progressive')
     await until(()=>state.settings.weather==='progressive')
-    await frame.locator('.room-tab').nth(1).click()
+    await frame.locator('#room-page-0 .host-fold summary').click()
     for(const [index,choices] of [
       [21,['clear','dusk','night','random','progressive']],
       [41,['clear','rain','random']],[45,['clear']],[89,['clear','random']]
@@ -1051,7 +1051,6 @@ async function run(){
       assert.deepEqual(await frame.locator('#localSky option').evaluateAll(a=>a.map(o=>o.value)),['inherit',...choices])
     }
     for(const [index,sky] of [[12,'snow'],[25,'sand'],[2,'clear'],[19,'clear'],[0,'rain-dusk'],[0,'rain']]){
-      await frame.locator('.room-tab').nth(1).click()
       await frame.selectOption('#skyTrack',String(index))
       if(index===2||index===19)assert.deepEqual(await frame.locator('#localSky option').evaluateAll(a=>a.map(o=>o.value)),['inherit','clear'])
       await frame.selectOption('#localSky',sky)
@@ -1490,7 +1489,7 @@ async function run(){
       // Isolate readback so Chrome does not change rendering backends
       // between runs in response to repeated getImageData on the game.
       const copy=document.createElement('canvas'),c=copy.getContext('2d',{alpha:false,willReadFrequently:true})
-
+  
       for(const mirror of [false,true]){
         const road=course(0,mirror,'trial'),draw=view(el,road,0)
         const art=road.art

@@ -5,6 +5,29 @@ const cache=new Map()
 const badges={4:[12,49],5:[41,49],6:[70,49],7:[99,49],8:[99,70],
   11:[70,70],12:[41,70],13:[12,91],14:[308,49],15:[279,49]}
 const inventory=new Map()
+let autopilot
+export function autopilotSprite(){return autopilot}
+
+// The supplied 12-row badge is a white outline on a black slot. The
+// on-track silhouette needs opaque dark pixels inside that outline.
+function bodySprite(source){
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=20
+  const c=tile.getContext('2d')
+  for(let y=4;y<16;y++){
+    let left=20,right=-1
+    for(let x=0;x<20;x++)if(source.data[(y*20+x)*4+3]){
+      left=Math.min(x,left);right=x
+    }
+    for(let x=left;x<=right;x++){
+      const rim=source.data[(y*20+x)*4+3]
+      c.fillStyle=rim?'#fffef1':y<8?'#343953':'#12152a'
+      c.fillRect(x,y,1,1)
+    }
+  }
+  outline(tile)
+  return tile
+}
 function outline(el){
   const tile=document.createElement('canvas')
   tile.width=tile.height=20
@@ -15,6 +38,7 @@ function outline(el){
   el.getContext('2d').drawImage(tile,0,0)
 }
 export function loadItemSheet(url,ready){
+  autopilot=null
   if(!url)return
   const sheet=new Image()
   sheet.onload=()=>{
@@ -26,6 +50,7 @@ export function loadItemSheet(url,ready){
       const pixels=c.getImageData(0,0,20,20)
       const data=pixels.data
       for(let j=0;j<data.length;j+=4)if(!(data[j]|data[j+1]|data[j+2]))data[j+3]=0
+      if(+id===13)autopilot=bodySprite(pixels)
       c.putImageData(pixels,0,0)
       outline(el)
       inventory.set(+id,el)

@@ -57,6 +57,16 @@ test('Dropped coins do not alter pickup slots, cannot be farmed mid-flight and h
   for(const kart of r.players)Object.assign(kart,{x:next.x,y:next.y})
   r.tick=next.land+29
   collectLooseCoins(r)
+  assert.equal(q.coins,11)
+  assert.equal(r.looseCoins.length,0)
+  // The ten-coin rival can recover the drop. Isolate owner cooldown next.
+  p.coins=1
+  spillCoins(r,p)
+  const [last]=r.looseCoins
+  Object.assign(p,{x:last.x,y:last.y})
+  q.x=p.x+5
+  r.tick=last.land+29
+  collectLooseCoins(r)
   assert.equal(r.looseCoins.length,1)
   r.tick++
   collectLooseCoins(r)

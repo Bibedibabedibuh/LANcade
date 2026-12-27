@@ -44,6 +44,7 @@ export function circuitContact(r,p,actors){
       continue
     }
     if(p.shield||p.contactLock||p.spin||p.impact)continue
+    const oldPipe=p.pipeHit
     switch(o.type){
       case 3:
         if(p.shyTicks||p.air)continue
@@ -94,6 +95,8 @@ export function circuitContact(r,p,actors){
         pipeContact(p,[o])
         if(!p.contactLock)continue
     }
+    // Preserve the HUD impact stamp, but the pipe already has its own sound.
+    if(oldPipe!==p.pipeHit)p.propContact=r.tick
     p.kartHit=r.tick;p.kartSound='kartcpu'
     p.hitSide=Math.sign(dy*Math.cos(p.dir)-dx*Math.sin(p.dir))
     return

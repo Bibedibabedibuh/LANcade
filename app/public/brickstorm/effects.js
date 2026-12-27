@@ -1,6 +1,6 @@
 import {FLIGHT_MS,W} from './pieces.js'
 const canvas=document.getElementById('trails'),g=canvas.getContext('2d')
-const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const reduced=globalThis.LANcadeMotion
 let last=0,flight=[],frame=0
 export function clearFlights(){
   flight=[];last=0

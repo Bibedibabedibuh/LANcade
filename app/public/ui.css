@@ -96,6 +96,11 @@ body.lc-ui {
   font:600 14px/1.35 var(--lc-body);background:#0b1125;color:var(--lc-ink);
   text-align:left;overflow-wrap:anywhere;white-space:pre-line;box-shadow:var(--lc-shadow)
 }
+html[data-reduced-effects] :is(body,body *),
+html[data-reduced-effects] *::before,html[data-reduced-effects] *::after {
+  animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;
+  transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important
+}
 @media (prefers-reduced-motion:reduce) {
   .lc-ui :is(button,.card,dialog,.lc-show *) {transition:none!important;animation:none!important}
 }

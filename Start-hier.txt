@@ -1,5 +1,11 @@
-LANcade 1.29.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+LANcade 1.30.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 22 Spiele mit bis zu zwölf Spielern
+
+Updates für Windows und Android
+Windows prüft beim normalen Start auf Pflichtupdates. Beim Start über
+LANlib übernimmt LANlib die Aktualisierung. Auf Android ab 9 (ARM64)
+installiert ihr die Release-APK beim ersten Mal selbst. Danach lädt
+LANcade Updates von GitHub. Bestätigt die Installation in Android.
 
 Grafik und Retro · F4
 Öffne „Grafik“ in der Party-Lobby für den globalen Standard.
@@ -47,11 +53,18 @@ im Reiter des Spiels. Dort schreiben Spieler und Zuschauer des Raums. Beim Schli
 Im Spielraum
 Jedes Spiel öffnet direkt sein Hauptmenü mit allen Einstellungen.
 Über das Tastatursymbol oder F2 änderst du deine Tasten.
-Alle Spiele haben drei Reiter.
-„Spiel“ zeigt die Grundeinstellungen, „Regeln“ die Sonderregeln und
-„Spieler“ die Aufstellung und die Bot-Verwaltung. Je nach Spiel
-kann die Raumleitung mit „Standard“ die Regeln
-zurücksetzen oder mit „Letzte Runde“ die zuletzt genutzten laden.
+Jedes Spiel hat eigene Lobbymusik. In der Party-Lobby wählst du
+unter „Audio“ zwischen Jazz Lounge und zehn weiteren Musikschleifen.
+„Zufallswiedergabe“ mischt alle elf Titel nach jedem Durchlauf neu.
+Mit „Jazzfassungen“ spielt ein virtuelles Jazzensemble die zehn Titel.
+Mit dem Lautsprecher neben der Tastatur schaltest du für dieses Spiel
+die Lobbymusik ein oder aus. Die Effekte bleiben dabei hörbar.
+Links bearbeitet die Raumleitung „Einstellungen“ und „Regeln“.
+„Hilfe“ erklärt das Ziel, die ersten Schritte und die Wertung.
+Weitere Tipps und Erklärungen kannst du aufklappen.
+In der Mitte findest du „Deine Einstellungen“, rechts die Spieler und Bots.
+Je nach Spiel kann die Raumleitung mit „Standard“ die Regeln zurücksetzen
+oder mit „Letzte Runde“ die zuletzt genutzten laden.
 Mit „+ Bot“ und „− Bot“ ändert die Raumleitung die Anzahl. „Auffüllen“ besetzt
 freie Plätze. Direkt über „Runde starten“ drückt ihr einzeln „Bereit“
 oder die Raumleitung wählt „Alle bereitstellen“. Bis zum Start kann jeder seine Zusage zurücknehmen.
@@ -80,7 +93,7 @@ Aim Gott, BRICKSTORM, Castle Carnage, Dagestan Octagon, Galaxy Brawl, Galopp Bli
 Jetoni Wars Finale, Kickring, Panel panic und Castle Wars sind weiter dabei.
 
 Die neun Spiele Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Mania, Minigolf
-Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Tails sind
+Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Squad sind
 Testkandidaten und noch nicht fertig entwickelte Prototypen. Regeln,
 Balance und Bedienung können sich ändern.
 
@@ -100,7 +113,19 @@ Fahre mit A/D, ziele mit Maus oder Pfeiltasten und halte Linksklick oder J
 zum Laden. Loslassen feuert. Rechtsklick oder K aktiviert den Schild.
 Mit der Leertaste springst du. Abschüsse und Vorlagen bringen Punkte.
 
-Trigger Tails
+Trigger Squad
+DE ist vorausgewählt. T platziert die Bombe, CT entschärft sie.
+In CS eskortiert CT beide Geiseln zum grünen EVAC-Kreis. T verteidigt.
+Je fünf Karten pro Modus. Ein Leben pro Runde. Fünf Siege gewinnen das
+Match. Nach vier Runden wechseln die Seiten. Der Host kann die Zeiten,
+die Siegzahl und den Seitenwechsel unter Regeln ändern.
+B öffnet den Shop. Halte E im Stand am Ziel oder bei einer Waffe.
+WASD bewegt, die Maus zielt, Linksklick feuert, Rechtsklick zoomt.
+Umschalt schleicht, Strg duckt, Q wechselt, G legt die Primärwaffe ab.
+1 bis 3 wählen Waffen, 4 wirft eine Granate, 5 wechselt den Typ.
+R lädt nach, M zeigt die Karte und Tab die Wertung.
+
+Arena und Koop
 Unter Spiel wählt der Host den Modus. Deathmatch und Last Tail Standing
 laufen einzeln oder in zwei Teams. Unter Spieler teilt der Host Blau und
 Orange ein. Verbündete verletzen sich nicht.
@@ -117,8 +142,8 @@ Spielfeld. Esc gibt sie frei. In den Einstellungen kannst du die
 Empfindlichkeit anpassen oder mit „Mausrichtung“ wie bisher in die
 Richtung der letzten Mausbewegung zielen.
 Q zieht die neue Waffe oder wechselt, 1 bis 3 wählen direkt. Umschalt
-lässt dich rutschen und R lädt nach. C schleicht, G wirft ein vorhandenes
-Knallbonbon. Der Host wählt aus fünf Karten mit je zwei Varianten.
+lässt dich rutschen und R lädt nach. C schleicht, G wirft eine vorhandene
+Granate. Der Host wählt aus fünf Karten mit je zwei Varianten.
 Im Deathmatch stellt der Host die Dauer (30 Sekunden bis 5 Minuten) und das
 Abschusslimit (1 bis 50 oder ohne Limit) getrennt ein. „Auto“ passt die
 Werte an alle aktiven Plätze einschließlich Bots an. Die meisten Punkte
@@ -149,18 +174,17 @@ In den letzten zwei Minuten geben drei markierte Gebiete Bonuspunkte.
 
 Minigolf Mayhem
 Dust & Docks, Road to Empire und Runes of Dusk haben je 14 Bahnen.
-Im Mayhem Marathon spielst du alle 42 Löcher. In der Schnupperrunde
-lernst du jede Welt auf einer Bahn kennen. Alle fünf Runden kannst du
-auch allein trainieren. Klicke auf eine Vorschau für die Bahnregeln.
+Im Mayhem Marathon spielst du alle 42 Löcher. Du kannst jeden Kurs
+allein trainieren. Klicke auf eine Vorschau für die Bahnregeln.
 Bei Sprüngen zeigt der türkise Ring die Landung, ein rotes Kreuz warnt
-vor Wasser. Gleich beschriftete Röhren gehören zusammen. Am Tresor
+vor Wasser. Gleichfarbige Röhren gehören zusammen. Am Tresor
 muss jeder Ball einen eigenen Schalterkontakt erzielen.
-Unter Classic im Kurs „Fischereihafen · 1 Loch“ kannst du direkt allein trainieren.
 Ziehe die Kugel auf der hellen Matte oder halte F und nutze die Pfeile.
-Am Gamepad Y halten und den linken Stick bewegen. Rohr A führt ins
-untere Becken, das schmale Rohr B zur Fahne auf der anderen Mole.
-Der Host wählt die kurze Küsten- oder Hindernisrunde oder neun Löcher an der Nordseeküste,
-am Alpenpass oder im Oasentempel und schaltet Ballkontakte an oder aus.
+Am Gamepad Y halten und den linken Stick bewegen.
+Der Host wählt den Kurs und schaltet Ballkontakte an oder aus.
+Nach jeder Bahn bleibt der Zwischenstand stehen, bis der Host „Weiter“ drückt.
+Helle Bereiche liegen höher. Die Treppe zeigt die Höhe relativ zum Abschlag.
+Auf Fähren und Aufzügen muss der Ball liegen bleiben, damit er mitfährt.
 Die Kursvorschau zeigt alle Bahnen des gewählten Kurses. Je nach Wertung
 gewinnen die wenigsten Schläge oder die kürzeste Gesamtzeit bis zum Einlochen.
 Sobald nur noch Bots spielen, kann der Host auf achtfaches Tempo umschalten.
@@ -168,7 +192,6 @@ Bei der Windmühle auf die Lücke achten, Tunnel mittig treffen und Schanzen
 mit Anlauf nehmen. Alle spielen gleichzeitig. Mit A/D zielen, W/S dosieren,
 Shift für Feinschritte halten und mit der Leertaste schlagen. Alternativ mit
 der Maus zielen und klicken oder Stick und Schlagfläche verwenden.
-Für die übrigen Kurse ohne Gäste über „+ Bot“ einen Bot hinzufügen.
 
 POGO RUSH
 Lenke mit A/D, Pfeiltasten oder Gamepad. Du hüpfst automatisch.
@@ -205,19 +228,19 @@ eine Kachel. Die Regel „Wormholes“ verbindet gleichfarbige Tunnelöffnungen.
 Orange gestreifte Blöcke sind Hindernisse. Power-ups,
 Ereignisse und Restlänge lassen sich einzeln abschalten. Netzwerk-Lag
 bremst dich, Overclock beschleunigt alle anderen für fünf Sekunden.
-Die Erklärungen aller Effekte findest du unter „Alle Einstellungen“.
+Die Erklärungen findest du unter „Hilfe“.
 
 Aim Gott
 Vor dem Start wählt der Host eine der sieben Karten oder „Zufall“ für alle.
 Bei „Zufall“ spielt ihr jede der sechs Runden auf einer anderen Karte.
 Klicke auf das Vorschaubild oder wechsle am Gamepad mit B zur nächsten Karte.
 Jede Karte hat eigene Ansichten für Pistole, Gewehr und AWP.
-Unter „Deine Seite“ schaltet der Host den Teammodus ein (Gamepad L3).
+Unter „Regeln“ schaltet der Host den Teammodus ein (Gamepad L3).
 CT und T sammeln jeweils gemeinsam Punkte. Bots füllen die kleinere Seite
 auf. Beide Seiten müssen besetzt sein. Sabotage trifft nur Gegner.
 Mit LT/L2 wechselst du vor dem Start den Modus. Klassisch geht bis drei
 Treffer. Arcade, Chaos und Eskalation gehen bis fünf Punkte pro Runde.
-Mit „Regeln anpassen“ wählt der Host direkt 1 bis 99 Punkte pro Runde
+Unter „Regeln“ wählt der Host 1 bis 99 Punkte pro Runde
 sowie die gewünschten Extras. Für Power-ups,
 Sabotage und besondere Zielscheiben regelst du die Häufigkeit getrennt
 von 0,25× bis 2×. Bei 1× bleibt das gewohnte Tempo erhalten.
@@ -467,6 +490,9 @@ PARTY-SESSION
 
 TOYBOX TNT
 
+Wähle unter „Deine Einstellungen“ dein Holztier. Ausgegraute Tiere sind
+bereits belegt. Bots geben ihre Figur bei deiner Auswahl automatisch frei.
+
 1. Zwei bis zwölf Holztiere spielen drei Durchgänge. Für eine Einzelpartie
    gegen Bots wähle „+ Bot“ oder „Auffüllen“. Der Host stellt die Stärke ein.
 2. Bewege dich mit WASD, Pfeiltasten, linkem Stick oder Steuerkreuz. Du kannst diagonal laufen und zwischen Feldern anhalten.
@@ -535,8 +561,6 @@ Spiele. Wer diese zuerst entfernt, gewinnt. Bei Zeitablauf zählen die
 verbleibenden Herde und dann die Überläufe.
 Unter Regeln kannst du eine vierte Farbe (Giftgrün, Pluszeichen) und
 das gleiche Startfeld samt Chipfolge für die direkte Revanche aktivieren.
-Im freien Spiel ohne LANdash-Event kann der Host bei aktivem Trenner
-einzelnen Spielern eine zusätzliche Ladung geben.
 Sprint für 1–12 Spieler, Kurzschluss für 2–12 inklusive Bots. Vier gleiche
 Farben waagerecht oder senkrecht entfernen die Viren. Wer alle Viren zuerst
 beseitigt, gewinnt. Ketten wehren im Kurzschluss Störchips ab und schicken
@@ -544,8 +568,13 @@ die übrigen Impulse zum Ziel. Zweierketten erzeugen 2 Störchips, Dreierketten
 4 und längere Ketten 6. Nach Zeitablauf zählen Restviren und Überläufe.
 
 A/D bewegen, W/E drehen, S beschleunigen, ↑ oder Leertaste sofort ablegen.
-C trennt einen waagerechten Chip über einer Stufe. Vier Viren laden den
-Trenner wieder auf. Q wechselt die Ansicht, Tab zeigt die Rangliste.
+Bei der Landung hält ein gestütztes Ende den ganzen Doppelchip.
+Verschwindet eine Hälfte in einer Reihe, kann die andere nachrutschen.
+Q wechselt die Ansicht, Tab zeigt die Rangliste.
+Die Musik läuft bis zum gemeinsamen Rundenende weiter. Sind nur noch Bots
+aktiv, kann der Host mit „Bots 8×“ oder der Taste für „Sofort ablegen“
+zwischen 1× und 8× wechseln. Sobald bei Hot Swap wieder ein Mensch spielt,
+kehrt die Runde automatisch zu 1× zurück.
 Tastatur und Gamepad unter F2 anpassen.
 
 BRICKSTORM
@@ -592,8 +621,11 @@ BRICKSTORM
 8. Mit „Weiter“ deckt ihr gemeinsam die Auszeichnungen auf. Bonuspunkte
    mehrerer Titel werden addiert und können Plätze ändern. „Statistik“ zeigt
    alle 23 Titel und die Rundenwerte. Ein Stern markiert die Titelgewinner.
-9. Unter „Arena“ wählt der Host eine von acht Kulissen mit eigener Musik.
-   „Audio“ regelt Musik und Effekte.
+9. Unter „Arenen“ wählt der Host eine von acht Bildkarten.
+   Unter „Deine Einstellungen“ wählst du Genre und Soundtrack.
+   „Zufällig“ spielt pro Runde ein Stück aus dem gewählten Genre.
+   „Tetris“ enthält drei Remixe, „Modern“ acht Arenastücke und
+   „Passend zur Arena“. Im Spiel regelt „Audio“ Musik und Effekte.
 10. In den Spieloptionen kann der Host Fever, Comeback und Finale einzeln
     ein- und ausschalten. Standardmäßig sind alle drei aktiv.
     Drei Abräumzüge in Folge starten Fever mit 10 Sekunden doppelten
@@ -736,7 +768,9 @@ Nutzt die Buttons unter euren Figuren oder die Tastatur.
 • G oder „Bier ausgeben“ lässt alle schwanken. Nach sechs Bier robbt ihr
   auf dem Bauch. Mit „Pizza für alle“ steht ihr wieder auf.
 • J für die Faust, K zum Schubsen
-• B zum Rülpsen, F zum Furzen. Der Lautsprecher schaltet den Lobby-Ton aus.
+• B zum Rülpsen, F zum Furzen. Unter „Audio“ oben rechts
+  schaltest du Musik und Effekte für alle Spiele getrennt ein und aus
+  und wählst die Musik der Party-Lobby.
 • Mit E oder „Aufheben“ schnappt ihr euch das rosa Wurfobjekt aus Jetoni
   Wars. Noch einmal drücken zum Werfen. Im Stand zielt ihr auf die nächste
   Person, beim Laufen in Laufrichtung. Es gibt nur ein Exemplar.

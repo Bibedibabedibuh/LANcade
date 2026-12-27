@@ -1,10 +1,15 @@
+import {courseTitle} from './interludes.js'
+import {scoreCounter,reorder} from './badges.js'
+import {remaster,profile,reduced} from './remaster.js'
 import {zones} from './zones.js'
-import {customCape} from './characters.js'
+import {spriteLayer} from './sprites.js'
 import {localPlay} from './local.js'
-import {tag} from './machine.js'
+import {tag,framePose} from './machine.js'
+import {streamCodec} from './stream.js'
+import {tileIndex} from './pixels.js'
 import {goals,place,progress} from './goals.js'
-import {motion,groups,drawPins,footY,sign,lineWidth,pixelLine} from './echoes.js'
-import {flags,drawTerritories} from './flags.js'
+import {mapWindow,motion,groups,drawPins,footY,sign,lineWidth,pixelLine} from './echoes.js'
+import {flags} from './flags.js'
 import {scene} from './scene.js'
 
 const widescreenEnabled=false
@@ -12,18 +17,6 @@ const buttons=['jump','use','select','start','up','down','left','right','spin','
 const bit=k=>1<<buttons.indexOf(k)
 const el=id=>document.getElementById(id)
 const text=(node,value)=>{if(node.textContent!==value)node.textContent=value}
-const finale=new Image()
-finale.src='./ending.png'
-const atlas=new Image(),fire=new Image(),items=new Image(),flight=new Image()
-const moves=new Image(),capes=new Image()
-capes.src='./capes.png'
-moves.src='./moves.png'
-atlas.src='./native.png';fire.src='./fire.png';items.src='./items.png';flight.src='./flight.png'
-const palette=new Uint32Array(65536)
-for(let i=0;i<65536;i++){
-  const r=i>>11,g=i>>5&63,b=i&31
-  palette[i]=0xff000000|((b<<3|b>>2)<<16)|((g<<2|g>>4)<<8)|(r<<3|r>>2)
-}
 
 export function adventure(send,keys,music){
   const pane=document.createElement('section')
@@ -44,7 +37,7 @@ export function adventure(send,keys,music){
     <div id="picture">
       <canvas id="snes" width="256" height="224" aria-label="Super Mario World"></canvas>
       <canvas id="echoes" width="768" height="672" aria-hidden="true"></canvas>
-      <div id="boot">Weltkarte wird geladen …</div>
+      <div id="boot" role="status">Weltkarte wird geladen …</div>
       <div id="earned" role="status" hidden></div>
     </div>
     <div class="wing" id="rightWing">
@@ -55,7 +48,8 @@ export function adventure(send,keys,music){
     </aside></div></div>
     <aside id="scores" hidden><div><strong>Punktestand</strong><button aria-label="Schließen">×</button></div><p></p><section></section><small></small></aside>`
   el('stage').append(pane)
-  scene(pane)
+  const setLight=scene(pane)
+  const score=scoreCounter(el('points'))
   const screen=el('snes').getContext('2d',{alpha:false}),img=screen.createImageData(256,224)
   const rgb=new Uint32Array(img.data.buffer),ctx=el('echoes').getContext('2d')
   ctx.imageSmoothingEnabled=false
@@ -100,7 +94,7 @@ export function adventure(send,keys,music){
     if(h[5])play(new Int16Array(data,16,h[5]/2),h[4])
   }
   function play(pcm,rate=32040){
-    if(!sound||!pcm.length||ctxAudio?.state!=='running'||document.hidden)return
+    if(globalThis.LANcadeAudio?.effects===false||globalThis.LANcadeAudio?.music===false||!sound||!pcm.length||ctxAudio?.state!=='running'||document.hidden)return
     const n=pcm.length/2
     const now=ctxAudio.currentTime
     if(nextAudio>now+.048)return
@@ -130,15 +124,18 @@ export function adventure(send,keys,music){
     const {goal,number,total,history}=state.match
     const box=el('board').querySelector('section')
     const sorted=state.players.slice().sort((a,b)=>b.points-a.points||b.progress-a.progress)
+    const byId=new Map([...box.children].map(row=>[row.dataset.seat,row]))
+    const rows=[]
     let rank=1
     for(const [i,p] of sorted.entries()){
       if(i&&p.points!==sorted[i-1].points)rank=i+1
-      let row=box.children[i]
+      let row=byId.get(String(p.id))
       if(!row){
         row=document.createElement('button')
+        row.dataset.seat=p.id
         row.innerHTML='<small></small><span class="head"></span><strong></strong><b></b><em></em><progress></progress><span class="location"></span>'
-        box.append(row)
       }
+      rows.push(row)
       const [rankLabel,icon,name,points,amount,meter,location]=row.children
       text(rankLabel,String(rank));text(name,p.name);text(points,p.points+' ★')
       location.hidden=!p.online||p.scene!=='level'||self()?.scene!=='map'
@@ -150,7 +147,8 @@ export function adventure(send,keys,music){
       text(amount,p.online?progress(goal,p.progress):'Offline')
       meter.max=goals[goal].target;meter.value=p.progress
     }
-    while(box.children.length>sorted.length)box.lastChild.remove()
+    if(rows.length!==box.children.length||rows.some((row,i)=>row!==box.children[i]))
+      reorder(box,rows,pane.classList.contains('animated'))
     const signature=[state.round,number,state.zone,state.exits].join('/')
     if(lastBrief===signature)return
     lastBrief=signature
@@ -195,7 +193,34 @@ export function adventure(send,keys,music){
   el('points').onclick=toggleScores
   el('scores').querySelector('button').onclick=toggleScores
 
-  const local=localPlay(send,(pixels,seq,pose)=>{
+  // Match the tile grid. The separate 3x plane is for labels and controls.
+  const sprites=spriteLayer()
+  let picture
+  let visuals,viewer,scoreOwner,title
+  const graphics=()=>watching?'ultra':profile()
+  function display(pixels,seq,pose,compose,game){
+    // The loading title is drawn in bright letters on black for one frame.
+    // Keep its surrounding paper dark until the destination fades in.
+    setLight(pose.mode===18?0:pose.light)
+    // Switch the level frame while the image is dark, before fading back in.
+    if(pose.mode===12||pose.mode===13)pane.classList.remove('inLevel')
+    if(pose.mode===18||pose.mode===19)pane.classList.add('inLevel')
+    if(compose){
+      format(false)
+      const setting=graphics()
+      const raw=compose(rgba=>{
+        const used=ghosts(pose,rgba)
+        if(setting!=='original')visuals.mark(rgba,used)
+        return used
+      })
+      if(setting==='ultra')title(ctx,pose,seq,reduced(),!el('earned').hidden)
+      const data=visuals.draw(raw,pose,seq,state,game,setting)
+      if(picture?.data.buffer!==data.buffer)picture=new ImageData(data,256,224)
+      screen.putImageData(picture,0,0)
+      el('snes').dataset.frame=seq
+      el('boot').hidden=true
+      return
+    }
     const expanded=pixels.length===largeRGB.length,out=expanded?largeRGB:rgb
     format(expanded)
     for(let i=0;i<out.length;i++){
@@ -205,7 +230,8 @@ export function adventure(send,keys,music){
     screen.putImageData(expanded?large:img,0,0)
     el('snes').dataset.frame=seq
     ghosts(pose);el('boot').hidden=true
-  },play,message=>{text(el('boot'),message);el('boot').hidden=false},wide)
+  }
+  const local=localPlay(send,display,play,message=>{text(el('boot'),message);el('boot').hidden=false},wide)
 
   const territory=flags(local.travel,id=>send({type:'view',id}),toggleScores,()=>keys.label('jumpprixWorld','retreat'))
   let track,recordTrack
@@ -213,11 +239,20 @@ export function adventure(send,keys,music){
     const fresh=!state||s.round!==state.round
     state=s;id=uid;watching=!s.players.some(p=>p.id===uid)
     if(fresh){
+      const timer=el('objective').firstElementChild
+      timer.querySelector('canvas')?.remove()
+      delete timer.dataset.discipline
+      visuals=remaster();title=courseTitle()
+      pane.dataset.graphics=graphics()
+      pane.classList.toggle('animated',graphics()!=='original'&&!reduced())
+      setLight(15)
+      pane.classList.remove('inLevel')
       track=motion()
       recordTrack=motion()
       territory.reset()
       pane.classList.toggle('domination',!!s.match.domination)
       const board=el('board')
+      board.querySelector('section').replaceChildren()
       text(el('leftWing').firstElementChild,s.match.domination?'Schnellreise':'Rangliste')
       text(el('rightWing').firstElementChild,s.match.domination?'Spielstand':'Mission')
       if(s.match.domination)el('brief').append(board)
@@ -236,7 +271,17 @@ export function adventure(send,keys,music){
     if(!watching)local.update(s,self())
     pane.hidden=false
     const {goal,number,total,history}=s.match,p=self(),g=goals[goal]
-    text(el('points').firstElementChild,String(p?.points||0))
+    score(p?.points||0,!fresh&&p?.id===scoreOwner&&pane.classList.contains('animated'))
+    scoreOwner=p?.id
+    if(pane.classList.contains('animated')){
+      // Low frequency glints in the side paper and the remaining time bar.
+      const phase=Math.floor(s.t/6)%44
+      if(pane.dataset.phase!==String(phase)){
+        pane.dataset.phase=phase
+        pane.style.setProperty('--glint',Math.min(110,phase*5-5)+'%')
+        pane.style.setProperty('--paperAlpha',String(.94+.06*Math.cos(phase*Math.PI/22)))
+      }
+    }
     if(s.match.domination){
       const ghost=p?.ghost
       recordTrack.push({round:s.round,t:s.t,players:ghost?[{...ghost,id:'record',scene:'level',level:p.level,online:true}]:[]},performance.now())
@@ -260,14 +305,15 @@ export function adventure(send,keys,music){
     scores();rails()
   }
 
-  function ghosts(pose){
+  function ghosts(pose,rgba){
+    sprites.begin(rgba)
     ctx.clearRect(0,0,ctx.canvas.width,672)
     const owner=self()
-    if(!owner||!atlas.naturalWidth)return
+    if(!owner)return false
     const me=pose||owner
     const map=me.scene==='map'
     if(map||me.scene==='level')pane.classList.toggle('inLevel',!map)
-    if(!map&&me.scene!=='level')return
+    if(!map&&me.scene!=='level')return false
     const labels=[],placed=[]
     const {runners,pins}=groups(state.players,owner,me,track,performance.now())
     if(!map&&owner.ghost?.room===me.room&&owner.level===me.level){
@@ -279,69 +325,28 @@ export function adventure(send,keys,music){
     const protect=(x,y,w,h)=>placed.push({left:x*3,top:(y-h)*3,width:w*3,height:h*3})
     protect(ownX,ownY+2,map?22:36,map?28:52)
     ctx.save()
-    if(map&&state.match.domination)drawTerritories(ctx,state,me,placed)
-    if(!map){
-      ctx.beginPath();ctx.rect(0,120,ctx.canvas.width,552);ctx.clip()
-    }
+    if(map&&state.match.domination)sprites.territories(ctx,state,me,placed)
+    ctx.beginPath()
+    const {left:l,top:t,right:r,bottom:b}=mapWindow
+    if(map)ctx.rect(l*3,t*3,(r-l)*3,(b-t)*3)
+    else ctx.rect(0,120,ctx.canvas.width,552)
+    ctx.clip()
     for(const {p,count} of runners){
       const x=p.x-me.cx+(map?0:8)+shift,y=footY(p)-me.cy
       if(x< -12||x>ctx.canvas.width/3+12||y<0||y>256)continue
       const distance=Math.hypot(me.x-p.x,(ownY-y)*.65)
-      const opacity=map?.93:Math.min(1,Math.max(0,(distance-15)/18))*(p.record?.64:p.difficulty==null?.43:.31)
+      const opacity=(map?.93:Math.min(1,Math.max(0,(distance-15)/18))*(p.record?.64:p.difficulty==null?.43:.31))*((globalThis.lcPersonal?.opacity??95)/95)
       if(!opacity)continue
-      const center=map?x+(ownX<220?17:-17)*Math.max(0,1-distance/18):x
-      // The verifier reports the same atlas cell used by the local PPU.
-      const cell=(p.action||0)-1
-      const drawY=p.mounted&&!map?-10:0
-      ctx.save()
-      ctx.translate(Math.round(center*3),Math.round(y*3));ctx.scale(p.right?-3:3,3)
-      ctx.globalAlpha=p.stun&&(state.t&4)?opacity*.25:opacity
-      if(p.record)ctx.filter='sepia(1) saturate(4) brightness(1.25)'
-      const big=!map&&!!p.power,flame=big&&p.power===3&&fire.naturalWidth
-      const stride=Math.min(p.step,big?2:1)
-      const frame=map?0:p.mounted?p.tongue?20:18:p.air?p.falling?12:11:stride
-      if(!map&&p.mounted&&items.naturalWidth)ctx.drawImage(items,(p.tongue?6:stride)*32,32,32,32,-16,-32,32,32)
-      if(map&&p.action>=120&&p.action<186){
-        // Same crop and wake phase as the other player's overworld sprite.
-        const cut=(p.action-120)>>1,wideWake=p.action&1
-        ctx.drawImage(atlas,0,p.skin*64,32,cut,-16,-cut-3,32,cut)
-        ctx.fillStyle='#fff'
-        ctx.fillRect(-7,-3,14,1)
-        ctx.fillRect(-5,-2,10,1)
-        ctx.fillRect(-7-wideWake,-1,2,1);ctx.fillRect(5+wideWake,-1,2,1)
-        ctx.fillRect(-3,wideWake,6,1)
-      }else if(map){
-        const pose=cell===1?1:0,size=p.action>=200?p.action-200:32
-        if(size)ctx.drawImage(atlas,pose*32,p.skin*64,32,32,-size/2,-size-(p.skin===9&&pose?1:0),size,size)
-      }else if(!map&&cell>=65&&cell<71&&flight.naturalWidth){
-        ctx.drawImage(flight,(cell-65)*48,p.skin*48,48,48,-24,-40,48,48)
-      }else if(!map&&cell<0&&p.power===2&&p.flight>=1&&p.flight<=6&&flight.naturalWidth){
-        ctx.drawImage(flight,(p.flight-1)*48,p.skin*48,48,48,-24,-40,48,48)
-      }else{
-        if(!map&&p.power===2&&items.naturalWidth){
-          ctx.save();ctx.scale(-1,1)
-          const custom=customCape(p.skin)&&capes.naturalWidth
-          ctx.drawImage(custom?capes:items,(p.air?7+(state.t>>2)%4:0)*32,custom?p.skin*32:64,32,32,p.skin===12?-26:-24,drawY-(p.air?51:36),32,32)
-          ctx.restore()
-        }
-        if(!map&&cell>=101&&cell<108&&finale.naturalWidth){
-          ctx.drawImage(finale,(cell-101)*32,p.skin*32,32,32,-16,-32,32,32)
-        }else if(!map&&cell>=0&&cell<42){
-          ctx.drawImage(atlas,cell%21*32,(2*p.skin+Math.floor(cell/21))*32,32,32,-16,-32+drawY,32,32)
-        }else if(!map&&cell>=42&&cell<65&&fire.naturalWidth){
-          ctx.drawImage(fire,(cell-42)*32,p.skin*32,32,32,-16,-32+drawY,32,32)
-        }else if(!map&&p.skin>=2&&cell>=71&&cell<95&&moves.naturalWidth){
-          ctx.drawImage(moves,(cell-71)%8*32,(3*p.skin+Math.floor((cell-71)/8))*32,32,32,-16,-32+drawY,32,32)
-        }else ctx.drawImage(flame?fire:atlas,frame*32,32*(flame?p.skin:2*p.skin+Number(big)),32,32,-16,-32+drawY,32,32)
-      }
-      ctx.restore()
-      const height=map?22:(big?29:22)-drawY
+      const center=map?x+(ownX<(l+r)/2?17:-17)*Math.max(0,1-distance/18):x
+      const blink=!p.stun?1:globalThis.LANcadeMotion?.matches ? .65:state.t&4 ? .25:1
+      sprites.actor(ctx,p,map,state.t,center,y,opacity*blink)
+      const height=map?22:(p.power?29:22)+(p.mounted?10:0)
       protect(center,y,map?16:26,height)
       const name=map?p.name+(count>1?' +'+(count-1):''):count>1?'×'+count:p.difficulty==null?p.name:''
-      if(name&&(map||distance>36))labels.push({name,center:center*3,y:(y-height)*3-32})
+      if(globalThis.lcPersonal?.names!==false&&name&&(map?p.action<200||!p.action:distance>36))labels.push({name,center:center*3,y:(y-height)*3-32})
     }
     if(map){
-      drawPins(ctx,pins,me,placed)
+      if(globalThis.lcPersonal?.names!==false)drawPins(ctx,pins,me,placed)
     }else if(me.stun){
       const x=Math.max(24,Math.min(ctx.canvas.width-24,Math.round(ownX*3)))
       const y=Math.max(120,Math.min(636,Math.round((ownY-20)*3)-36))
@@ -353,31 +358,40 @@ export function adventure(send,keys,music){
     }
     for(const label of labels){
       const width=Math.min(216,lineWidth(label.name))
-      const left=Math.max(width/2,Math.min(ctx.canvas.width-width/2,label.center))
+      const left=Math.max((map?l*3:0)+width/2,Math.min((map?r*3:ctx.canvas.width)-width/2,label.center))
       const top=Math.round(label.y)
-      if(top<(map?90:122)||top>640||placed.some(p=>Math.abs(p.left-left)<(width+p.width)/2+2&&
+      if(top<(map?t*3:122)||top>(map?b*3-28:640)||placed.some(p=>Math.abs(p.left-left)<(width+p.width)/2+2&&
         top+29>p.top&&top<p.top+p.height+2))continue
       placed.push({width,left,top,height:27})
       sign(ctx,left,top,width,28)
       pixelLine(ctx,label.name,left,top+7,width,map?'#ffe840':'#fff')
     }
     ctx.restore()
+    return sprites.active()
   }
 
   async function decode(){
     working=true
     while(pending){
       const {data,t,epoch}=pending;pending=null
+      const h=new Uint16Array(data,0,8)
+      let payload=new Uint8Array(data,16+h[5])
+      if(h[6])try{
+        const stream=new Blob([payload]).stream().pipeThrough(new DecompressionStream('deflate'))
+        payload=new Uint8Array(await new Response(stream).arrayBuffer())
+      }catch{
+        if(current===epoch)send({type:'viewerFormat',raw:true})
+        continue
+      }
       try{
-        const h=new Uint16Array(data,0,8),payload=new Uint8Array(data,16+h[5])
-        const buffer=h[6]?await new Response(new Blob([payload]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer():data
         if(!state||current!==epoch||shown>=t)continue
-        const src=new Uint16Array(buffer,h[6]?0:payload.byteOffset)
-        if(src.length!==rgb.length)throw Error('SNES frame')
-        for(let i=0;i<src.length;i++)rgb[i]=palette[src[i]]
-        screen.putImageData(img,0,0);shown=t
-        ghosts();el('boot').hidden=true
-      }catch{send({type:'viewerFormat',raw:true})}
+        viewer??=streamCodec(tileIndex).viewer()
+        const seq=viewer.read(payload)
+        display(null,seq,framePose(viewer),viewer.compose,viewer)
+        shown=t
+      }catch(error){
+        console.error(error)
+      }
     }
     working=false
   }
@@ -386,7 +400,9 @@ export function adventure(send,keys,music){
     const [round,t]=new Uint32Array(data,0,2)
     if(round===tag)return local.load(data)
     if(round!==state.round||document.hidden)return
-    audio(data,new Uint16Array(data,0,8))
+    const header=new Uint16Array(data,0,8)
+    if(!watching||header[5]%4||16+header[5]>=data.byteLength)return
+    audio(data,header)
     pending={data,t,epoch:current}
     if(!working)decode()
   }
@@ -403,6 +419,7 @@ export function adventure(send,keys,music){
   let prevRetreat=false
   function clear(){down.clear();gamepad=0;prevPad=prevRetreat=false;sendPad()}
   function close(){
+    sprites.begin(null);picture=viewer=visuals=null
     local.close();clear();state=null;current++;pending=null;pane.hidden=true
     clearTimeout(notice);nextAudio=0;ctxAudio?.suspend().catch(()=>{})
   }
@@ -456,5 +473,10 @@ export function adventure(send,keys,music){
     if(next!==gamepad){gamepad=next;sendPad()}
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()})
-  return {update,frame,close,clear,key,poll,tick:local.tick,wake,setSound,raw,view:uid=>{selected=uid}}
+  function view(uid){
+    if(selected===uid)return
+    selected=uid;current++;shown=0;pending=null
+    visuals=remaster();title=courseTitle();recordTrack=motion()
+  }
+  return {update,frame,close,clear,key,poll,tick:local.tick,wake,setSound,raw,view}
 }

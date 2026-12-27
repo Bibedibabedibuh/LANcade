@@ -182,29 +182,28 @@ function landscape(id){
   return c
 }
 
-const cache=[]
+const cards=[]
 let selected=-1
 export function showArena(id){
   if(selected===id)return
   selected=id
   const canvas=document.getElementById('sky')
-  canvas.getContext('2d').drawImage(cache[id]??=landscape(id),0,0)
+  canvas.getContext('2d').drawImage(cards[id].firstElementChild,0,0)
   canvas.dataset.arena=arenas[id]
-  document.getElementById('arenaName').textContent=arenas[id]
-  for(const [i,b] of [...document.getElementById('scenes').children].entries())b.setAttribute('aria-pressed',i===id)
+  cards.forEach((card,i)=>card.setAttribute('aria-pressed',i===id))
 }
-export function arenaPicker(host,select){
-  const dialog=document.getElementById('gallery')
+export function arenaPicker(select){
   const box=document.getElementById('scenes')
-  document.getElementById('chooseArena').onclick=()=>{
-    if(!box.childElementCount)arenas.forEach((name,i)=>{
-      const b=document.createElement('button')
-      b.append(cache[i]??=landscape(i),name)
-      b.disabled=!host()
-      b.setAttribute('aria-pressed',i===selected)
-      b.onclick=()=>{select(i);dialog.close()}
-      box.append(b)
-    })
-    dialog.showModal()
-  }
+  arenas.forEach((name,i)=>{
+    const card=document.createElement('button'),title=document.createElement('span')
+    title.textContent=name
+    title.translate=false
+    card.type='button'
+    card.disabled=true
+    card.setAttribute('aria-label',name)
+    card.append(landscape(i),title)
+    card.onclick=()=>select(i)
+    cards.push(card)
+    box.append(card)
+  })
 }

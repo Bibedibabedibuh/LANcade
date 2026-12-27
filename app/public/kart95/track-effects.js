@@ -1,9 +1,32 @@
+import {rainRing} from './ultra-air.js'
+import {wetPatch} from './materials.js'
 import {screenPoint} from './scene3d.js'
 
 const clamp=t=>Math.max(0,Math.min(1,t))
 function dot(c,x,y,width,height,color){
   c.fillStyle=color
   c.fillRect(Math.round(x*12)/12,Math.round(y*12)/12,width/12,height/12)
+}
+
+// Projected at the base of a falling block, using its shared landing clock.
+export function stoneImpact(c,age,reduced){
+  if(!(age>=0&&age<14))return
+  const t=age/14
+  c.save()
+  const alpha=c.globalAlpha
+  c.globalAlpha=alpha*(1-t)**2
+  dot(c,-2.25,-.11,54,3,'#fff6b8')
+  if(!reduced)for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      const x=side*(1.25+.13*i+t*(1.1+.36*i)),h=(i*3%5)*.19+.23
+      const y=-4*t*(1-t)*h
+      c.globalAlpha=alpha*(1-t*t)*.95
+      dot(c,x-.29,y,7,4,'#a69b90')
+      dot(c,x-.22,y-.16,5,3,'#fff1d2')
+      dot(c,x*1.1,y*1.45-.18,2,2,i%2?'#ffcd76':'#837468')
+    }
+  }
+  c.restore()
 }
 
 // The two wheels emit a short, deterministic burst on the green light.
@@ -103,6 +126,7 @@ export function weatherFootprints(c,road,cam,weather){
       c.fillRect(u,v,size,Math.max(1,size>>1))
     }else{
       const r=Math.max(1,Math.round((.07+.45*age)*pt.scale))
+      if(cam.ultra&&(tile===34||tile===92||wetPatch(x,y,cam.light)>.12))rainRing(c,u,v,r*1.6,c.globalAlpha)
       const rise=Math.round(.28*pt.scale*Math.sin(age*Math.PI))
       c.fillStyle='#c1eaff'
       c.fillRect(u-r,v,2,1);c.fillRect(u+r,v,2,1)

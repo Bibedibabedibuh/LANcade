@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {domination,allowance} from '../app/games/jumpprix/domination.mjs'
-import {areaFor,points} from '../app/public/jumpprix/territories.js'
+import {areaFor,points,houses,castles,forts} from '../app/public/jumpprix/territories.js'
 import {fps} from '../app/public/jumpprix/machine.js'
 import {position,gains} from '../app/games/jumpprix/world.mjs'
 import {drawTerritories,eventTask} from '../app/public/jumpprix/flags.js'
@@ -23,11 +23,14 @@ function round(minutes=15,mode='speed'){
 }
 test('World Domination covers all translevels including external submaps',()=>{
   const area=areaFor('all')
-  assert.equal(new Set(area.ids).size,74)
-  assert.ok(!area.ids.includes(3))
-  assert.equal(points[20][0],0)
+  assert.equal(new Set(area.ids).size,70)
+  for(const id of [3,8,20,63,69]){
+    assert.ok(!area.ids.includes(id))
+    assert.equal(points[id],undefined)
+    assert.equal(area.nodes[id],undefined)
+  }
   assert.equal(points[47][0],4)
-  assert.deepEqual(areaFor('island').ids,[42,39,38,37,41,20])
+  assert.deepEqual(areaFor('island').ids,[42,39,38,37,41])
   assert.deepEqual(areaFor('special',2).selected,['special','island'])
   assert.ok(areaFor('island',2).ids.includes(47))
 })
@@ -55,24 +58,58 @@ test('Only captured courses have a player-colored ring around the original marke
     assert.equal(pixels.get([i,-3-j].join()),color)
   }
 })
-test('Large dots, doors and facades stay visible within the owner rim',()=>{
-  for(const id of [46,57,62,66,4,37,11,49,50,20,9,29]){
+test('Owner rims follow the native outlines of large dots, houses and castles',()=>{
+  const color='#2468ac'
+  const large=[46,57,62,66]
+  for(const id of [...large,...houses,...castles,...forts,9,29]){
     const [map,x,y]=points[id],cx=x*16+8-120,cy=y*16+8-112
-    const state={players:[{id:'A',profileColor:'#2468ac'}],match:{ids:[id],sites:{[id]:{owner:'A'}}}}
+    const site={},state={players:[{id:'A',profileColor:color}],match:{ids:[id],sites:{[id]:site}}}
     const pixels=new Map()
     const ctx={save(){},restore(){},scale(){},beginPath(){},rect(){},clip(){},
-      fillRect(i,j,w,h){if(w===1&&h===1)pixels.set([i-120,j-112].join(),this.fillStyle)}}
-    drawTerritories(ctx,state,{map,cx,cy,x:0,y:0},[])
-    if([46,57,62,66].includes(id)){
-      assert.equal(pixels.get('-7,-1'),'#2468ac')
-      assert.equal(pixels.get('0,4'),'#2468ac')
-      assert.ok(!pixels.has('-6,-1')&&!pixels.has('0,3'))
-    }else{
-      const base=id===50?-1:id===49?1:7
-      assert.equal(pixels.get('0,'+base),'#2468ac')
-      assert.equal(pixels.get('-10,'+(base-4)),'#2468ac')
-      for(let j=base-16;j<base;j++)for(let i=-8;i<8;i++)assert.equal(pixels.has(i+','+j),false)
+      fillRect(i,j){pixels.set([i-120,j-112].join(),this.fillStyle)}}
+    const draw=(x=0,y=0)=>drawTerritories(ctx,state,{map,cx,cy,x,y},[])
+    const pixel=(i,j)=>pixels.get([i,j].join())
+    const clear=(left,right,top,bottom)=>{
+      for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++)
+        assert.equal(pixel(i,j),undefined,'covered '+id+' at '+i+','+j)
     }
+    draw()
+    assert.ok(![...pixels.values()].includes(color))
+    site.owner='A'
+    draw()
+    if(large.includes(id)){
+      // Preserve every row of the native 12×10 animated dot, including its black outline.
+      ;[2,4,5,6,6,6,6,5,4,2].forEach((w,j)=>clear(-w,w-1,j-6,j-6))
+      assert.deepEqual([-11,-10,-9,-8,-7].map(i=>pixel(i,-1)),['#000','#f7f7f7',color,color,color])
+      assert.equal(pixel(0,6),color)
+    }else if(id===49){
+      clear(-8,7,-4,6)
+      assert.equal(pixel(-11,2),color)
+      assert.equal(pixel(10,2),color)
+    }else if(id===50){
+      clear(-8,7,-10,-5)
+      clear(-4,3,-4,-2)
+      assert.equal(pixel(0,-1),color)
+    }else{
+      if(houses.includes(id)){
+        clear(-8,7,-9,1)
+        clear(-6,5,2,6)
+        assert.equal(pixel(-7,3),color)
+        assert.equal(pixel(6,3),color)
+      }else if(castles.includes(id)){
+        clear(-7,6,-15,-1)
+        clear(-8,7,0,4)
+        clear(-4,3,5,6)
+        assert.equal(pixel(-12,1),color)
+      }else clear(-8,7,-8,6)
+      assert.equal(pixel(-10,3),color)
+      assert.equal(pixel(0,7),color)
+      assert.equal(pixel(0,9),color)
+    }
+    pixels.clear()
+    draw(x*16+8,y*16+8)
+    clear(-6,6,-12,6)
+    assert.ok([...pixels.values()].includes(color),'owner still visible at '+id)
   }
 })
 test('Crown and both badges fit inside the map at the edges',()=>{

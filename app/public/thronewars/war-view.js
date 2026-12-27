@@ -230,6 +230,9 @@ export class WarView{
     this.state=state
     const self=state?.players[this.room.side]
     this.timers=self&&!state.order?self.plots.map((b,i)=>b&&productionTimers(b,state.tick,self.full?.[i],state.end)):[]
+    const mapSize=globalThis.lcPersonal?.map||0
+    this.mini.style.scale=String([1,.8,1.1][mapSize])
+    this.mini.style.maxWidth=mapSize===2?'90%':''
     this.mini.hidden=!state||this.overview
     this.current=new Map(state?.units.map(u=>[u[0],u]))
   }
@@ -471,6 +474,10 @@ export class WarView{
     const owner=u[1],color=colors[this.room.slots[owner].team]
     this.scene.depth?.anchor(c,px,py)
     c.fillStyle=color
+    if(globalThis.lcPersonal?.units&&owner===this.room.side&&!this.room.watch&&u[10]!==5){
+      c.save();c.strokeStyle='#fff';c.lineWidth=1.5/this.z
+      c.beginPath();c.ellipse(px,py,12,7,0,0,7);c.stroke();c.restore()
+    }
     if(u[10]===5){
       const ours=owner===this.room.side&&!this.room.watch
       c.save()

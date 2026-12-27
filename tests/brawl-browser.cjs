@@ -90,8 +90,7 @@ async function controls(p) {
     const box=await button.boundingBox()
     assert(box.x>=-1&&box.x+box.width<=p.page.viewportSize().width+1,id+' clipped')
   }
-  assert(await p.page.isVisible('#brawlSound'))
-  assert(await p.page.isVisible('#lobbyMusic'))
+  assert(await p.page.isVisible('#partyAudio'))
   assert(await p.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow')
 }
 // Check what the other browser actually received. A short action might already
@@ -129,14 +128,16 @@ async function run(){
   await controls(guest)
   await snap(host,'desktop')
   await snap(guest,'narrow')
-  // A touch-enabled PC must ignore both touch commands and emulated clicks.
+  // Touch navigation must not accidentally trigger brawl commands.
   const initialSound=await g.getAttribute('#brawlSound','aria-pressed')
   guest.sent.length=0
   await g.tap(control('left'))
   await g.tap(control('punch'))
-  await g.tap('#brawlSound')
+  await g.tap('#partyAudio')
+  if(await g.isVisible('#audioSettings'))await g.click('#audioSettings .x')
   await g.tap('#chatToggle')
-  await g.waitForTimeout(200)
+  await g.waitForSelector('#chatPanel:not([inert])')
+  await g.tap('#chatClose')
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),initialSound)
   assert.equal(await g.getAttribute('#chatToggle','aria-expanded'),'false')
   assert(!guest.sent.some(m=>m.type==='brawl'&&(m.attack||m.jump||m.dir)),'touch command leaked into brawl')
@@ -197,12 +198,14 @@ async function run(){
     }
     assert.equal(new Set(sounds.filter(s=>actions.includes(s.action)).map(s=>s.duration)).size,actions.length)
   }
+  await g.click('#partyAudio')
+  assert.equal(await g.inputValue('#partyTrack'),'jazz')
   const audio=await g.getAttribute('#brawlSound','aria-pressed')
   assert(['true','false'].includes(audio))
   await g.click('#brawlSound')
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),String(audio==='false'))
-  assert(await g.isDisabled('#lobbyMusic'))
-  await g.waitForFunction(()=>window.jazzVolume?.value<.01)
+  assert(await g.isEnabled('#lobbyMusic'))
+  await g.waitForFunction(()=>window.jazzVolume?.value>.5)
   assert(await g.evaluate(()=>{
     const count=window.sounds.length
     BrawlAudio.play('throw')
@@ -214,6 +217,7 @@ async function run(){
   await g.click('#lobbyMusic')
   await g.waitForFunction(()=>window.jazzVolume.value<.01)
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),'true')
+  await g.click('#audioSettings .x')
   for(const [width,height] of [[320,600],[844,390],[390,844]]){
     await g.setViewportSize({width,height})
     await controls(guest)
@@ -295,3 +299,4 @@ run().catch(async error=>{
   if(guest)await snap(guest,'error-guest').catch(()=>{})
   process.exitCode=1
 }).finally(async()=>{if(browser)await browser.close();server.kill()})
+

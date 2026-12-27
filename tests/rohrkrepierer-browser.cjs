@@ -385,7 +385,6 @@ async function run(){
   if(mode==='duel'){
     await h.locator('#map').selectOption('1')
     await until(()=>state?.settings.map===1)
-    await h.locator('.room-tab[aria-controls="room-page-1"]').click()
     await h.locator('#bounty').selectOption('1')
     await until(()=>state?.settings.bounty===1)
   }

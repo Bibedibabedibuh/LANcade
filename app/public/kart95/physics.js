@@ -707,7 +707,7 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
   const gba=p.gbaDriver!=null
   // 803C1BC. The custom 200cc class keeps the highest original terrain
   // adjustment. Surface thresholds never increase the kart's own ceiling.
-  const top=p.coinLimit===10?base*(1+.006*Math.min(10,p.coins)):base+Math.min(10,p.coins)*8
+  const top=p.coinBoostLimit?base*(1+.006*Math.min(p.coinBoostLimit,p.coins)):base+Math.min(10,p.coins)*8
   const limit=!dirt?top:gba?Math.min(top,limits[p.gbaDriver][(tile-84)>>1]*16+offsets[Math.min(2,cc)]):
     engine.terrain[(tile-84)>>1]*16+engineClasses[cc].terrain
   const pulse=!powered&&!dirt&&!p.star&&!p.mini&&!p.spin&&!p.impact&&!p.bump&&gas&&!brake?(p.coinPulse||0)/12:0

@@ -2,6 +2,10 @@
 // One-shot commands use port 0. Continuous sounds use port 1 with
 // engine revs on port 2. Shared by the ROM importer and both players.
 export const terrainSounds={
+  // Sub_sound.asm sound_rankup / sound_rankdown, USA ROM $4D99B.
+  passBowser:{command:0x51,file:'pass-bowser'},
+  passDK:{command:0x5c,file:'pass-dk'},
+  passYoshi:{command:0x50,file:'pass-yoshi'},
   woodskid:{command:0x2c00,file:'wood-skid',gain:3},
   roadskid:{command:0x2100,file:'road-skid'},
   brake:{command:0x2000,file:'brake'},

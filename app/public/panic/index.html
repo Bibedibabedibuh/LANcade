@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Panel panic</title>
 <link rel="stylesheet" href="style.css">
+<script src="/ui.js" defer></script>
 <script type="module" src="game.js"></script>
 <link rel="stylesheet" href="/ui.css">
-<script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="panic">
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -18,16 +18,14 @@
       <div class="line"><h2 class="lc-heading">Am Start <em class="lc-count" id="count"></em></h2></div>
       <div id="names"></div>
       <p id="watch"></p>
-      <div id="playSettings">
-      <label id="speedRow" for="speed">
-        <span>Starttempo <small id="pace"></small></span>
-        <select id="speed" aria-label="Startgeschwindigkeit"></select>
-      </label>
-      <label for="gameLevel">
-        <span>Spielstufe <small id="levelInfo"></small></span>
-        <select id="gameLevel" aria-label="Spielstufe"></select>
-      </label>
+      <div id="playSettings" class="host-fields">
+        <label id="speedRow" for="speed">Starttempo<select id="speed"></select></label>
+        <label for="gameLevel">Spielstufe<select id="gameLevel"></select></label>
       </div>
+      <dl id="modeDetails" class="room-option-help">
+        <dt id="paceTitle">Starttempo</dt><dd id="pace"></dd>
+        <dt>Spielstufe</dt><dd id="levelInfo"></dd>
+      </dl>
       <section id="balance" hidden>
         <button id="balanceToggle" aria-expanded="false" aria-controls="balanceBody"><span>Handicap</span><span id="balanceSummary"></span></button>
         <div id="balanceBody" hidden>
@@ -43,11 +41,11 @@
     </section>
     <section class="settings">
       <div class="line"><h2 class="lc-heading">Spielmodus</h2><button class="sound">Ton an</button></div>
-      <div id="modes">
-        <button data-mode="endless"><svg viewBox="0 0 24 24"><path d="M12 12C-1 -5 -1 29 12 12S25 29 12 12Z"/></svg><span><b>Endless</b>Immer schneller bis zum Überlauf</span><em>Solo</em></button>
-        <button data-mode="time"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m0 4v4l3 2M18 8l2-2"/></svg><span><b>Time Attack</b>In zwei Minuten die meisten Punkte</span><em>1–12</em></button>
-        <button data-mode="royale"><svg viewBox="0 0 24 24"><path d="M5 17 2 6l6 5 4-8 4 8 6-5-3 11zM6 21h12"/></svg><span><b>Battle Royale</b>Duell oder große Runde mit Bots und Gästen</span><em>2–12</em></button>
-        <button data-mode="training"><svg viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/></svg><span><b>Training</b>Mit Tipps und ohne Zeitdruck</span><em>Solo</em></button>
+      <div id="modes" class="host-fields" role="group" aria-label="Spielmodus">
+        <button data-mode="endless" data-seats="Solo" data-help="Immer schneller bis zum Überlauf">Endless</button>
+        <button data-mode="time" data-seats="1–12" data-help="In zwei Minuten die meisten Punkte">Time Attack</button>
+        <button data-mode="royale" data-seats="2–12" data-help="Duell oder große Runde mit Bots und Gästen">Battle Royale</button>
+        <button data-mode="training" data-seats="Solo" data-help="Mit Tipps und ohne Zeitdruck">Training</button>
       </div>
       <section id="cpu" aria-labelledby="cpuTitle" hidden>
         <div class="line"><h3 id="cpuTitle">Bots</h3><button id="clearBots" hidden>Alle Bots entfernen</button></div>

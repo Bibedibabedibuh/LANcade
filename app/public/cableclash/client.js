@@ -2,6 +2,7 @@ import {rosterBots} from '../bot-controls.js'
 import {Renderer,colors,symbols,collectible} from './renderer.js'
 import {Sound} from './audio.js'
 import {setupArena,configure,competition,showClock} from './hud.js'
+import {preferences} from './preferences.js'
 import {arenaFlags,extras,move,adjacent,powers,phased} from './arena.js'
 import {gameReport,statistics} from '../ceremony.js'
 
@@ -13,6 +14,7 @@ const rules={
   collected:['Gesammelt','Wer in der ganzen Runde die meisten Glieder sammelt, gewinnt.'],
   combined:['3 × Länge + Gesammelt','Gesammelte Glieder plus dreifache Endlänge. Die größte Summe gewinnt.']
 }
+for(const option of $('mode').options)option.dataset.tip=rules[option.value][1]
 document.querySelectorAll('.loot canvas').forEach((canvas,i)=>{
   const g=canvas.getContext('2d')
   g.translate(22,22)
@@ -32,9 +34,12 @@ const format=ms=>[Math.floor(seconds(ms)/60),seconds(ms)%60].map(n=>String(n).pa
 const byRank=(a,b)=>(a.rank??99)-(b.rank??99)
 let ws,state,me,id,host,watch,seq=0,stopped=false,retry,stamp=0,until=0,held=false
 let turns=[],turnTick=0
-let padLayout,previous=new Set(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+let padLayout,previous=new Set()
 const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
 setupArena(send)
+renderer.reduced=LANcadeMotion.matches
+LANcadeMotion.addEventListener('change',()=>{renderer.reduced=LANcadeMotion.matches})
+const looks=preferences(party,send,renderer)
 const start=()=>send({type:'start',serial:state.round})
 const active=()=>state?.phase==='running'
 function setupControls(){
@@ -156,6 +161,7 @@ function update(s){
   const fresh=s.round!==last?.round||last?.phase!==s.phase
   seq=Math.max(seq,me?.ack??0)
   show('menu',s.phase==='lobby')
+  looks.update(me,s.phase==='lobby')
   show('game',active())
   show('tools',s.phase!=='finished')
   if(s.phase==='finished')return results()
@@ -171,7 +177,7 @@ function update(s){
     $('grid').style.aspectRatio=s.w+'/'+s.h
     document.activeElement?.blur()
   }
-  renderer.set(s,id,reduced)
+  renderer.set(s,id,LANcadeMotion.matches)
   text('place',me?(me.rank||'–')+' / '+s.players.length:'Live')
   text('points',me?.points??Math.max(...s.players.map(p=>p.points)))
   if(fresh||!me?.body.length)turns=[]
@@ -280,7 +286,7 @@ function frame(now){
   poll()
   const delta=Math.max(0,now-stamp)
   const left=state.end-state.time-(state.countdown?0:delta)
-  showClock(state,me,left,sound,reduced)
+  showClock(state,me,left,sound,LANcadeMotion.matches)
   text('time',format(left))
   $('time').classList.toggle('late',left<=15000)
   show('countdown',state.countdown>0)

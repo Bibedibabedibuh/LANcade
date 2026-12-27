@@ -204,7 +204,7 @@ function feedback(g,p,fx,now,age){
 
 // Warn only the stacks that are approaching the ceiling. The pulse follows
 // simulation time so it freezes with a paused round.
-const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const reduced=globalThis.LANcadeMotion
 function bounce(p,now,moving){
   const lift=Array(6).fill(0)
   if(reduced.matches||p.out)return lift
@@ -245,6 +245,7 @@ function tumble(g,i,ms,block){
 
 // Logical board coordinates are in hundredths of a tile. The final 40 units
 // show the next row, with the whole row visible as the stack rises.
+import {tileDetail} from '../personal-preview.js'
 export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
   const lost=loss!==null
   shake(canvas,loss)
@@ -273,8 +274,10 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
   }
   g.save();g.translate(10,70);g.beginPath();g.rect(0,0,600,1240);g.clip()
   g.fillStyle='#0a0c28';g.fillRect(0,0,600,1240)
+  const pref=globalThis.lcPersonal||{}
   const offset=p.rise*100
-  for(let i=0;i<78;i++){
+  if(pref.grid===1){g.fillStyle='#516398';g.fillRect(0,0,600,1240)}
+  if(pref.grid!==2)for(let i=0;i<78;i++){
     const x=i%6*100,y=Math.floor(i/6)*100-offset
     g.fillStyle=(i+Math.floor(i/6))%2?'#15173b':'#111233'
     g.fillRect(x+1,y+1,98,98)
@@ -315,6 +318,7 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
     if(i>=72)g.globalAlpha=.54
     if(lost){g.save();tumble(g,i,loss,false)}
     g.drawImage(sprites[id],x,y,s,s)
+    tileDetail(g,pref,x,y,s,Number(id))
     if(lost)g.restore()
     g.globalAlpha=1
   }
@@ -351,7 +355,7 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
   if(!p.out&&!lost){
     const x=p.x*100+2,y=p.y*100-offset+2
     g.lineJoin='round'
-    for(const [color,width] of [['#140b33',20],['white',11]]){
+    for(const [color,width] of [['#140b33',20],[['white','#89ffee','#ffcf4e'][pref.cursor||0],11]]){
       g.beginPath();g.roundRect(x,y,196,96,14);g.strokeStyle=color;g.lineWidth=width;g.stroke()
     }
     for(const dx of [0,196])for(const dy of [0,96])box(g,x+dx-10,y+dy-10,20,20,5,'#fff16e')
@@ -366,5 +370,5 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
     g.beginPath();g.roundRect(7,7,606,1306,21)
     g.strokeStyle='#ff415d';g.lineWidth=7;g.stroke()
   }
-  if(main&&!lost&&!p.out&&p.online)feedback(g,p,fx,now,age)
+  if(main&&!lost&&!p.out&&p.online&&(pref.chains!==false||!(fx?.m?.chain>1)))feedback(g,p,fx,now,age)
 }

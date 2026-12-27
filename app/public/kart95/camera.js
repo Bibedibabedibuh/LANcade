@@ -20,7 +20,7 @@ export function speedCamera(){
   function reset(){offset=velocity=0}
   function sample(p,profile,enabled,dt){
     if(!enabled||profile==='classic'){reset();return 0}
-    const deluxe=profile==='deluxe'
+    const deluxe=profile==='deluxe'||profile==='ultra'
     const speed=Math.max(0,Math.min(1,(p.v-14)/20))
     // At boost speed the ordinary zoom contributes ~.07. Reach the
     // preview's .28 pullback in about 17 ticks and settle over 35 ticks.
@@ -122,3 +122,4 @@ export function floorPoint(rows,x,y){
   const u=x-rows[lo]*(1-f)-rows[hi]*f,v=y-rows[lo+1]*(1-f)-rows[hi+1]*f
   return [(dx*u+dy*v)/(dx*dx+dy*dy),lo/4+f]
 }
+

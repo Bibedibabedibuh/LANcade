@@ -3,7 +3,7 @@ import {BUG,COLOR,H,W,delta,hues,remaining,coop,survival,compareRace} from './ru
 // Fixed seats make the same opponent easy to follow after a change of rank.
 // Miniatures share the authoritative grids but omit costly shadows and hints.
 export function monitor(art,actors,t){
- const {g,txt,center,box,line,dot,piece,colors,white,accent,yellow,red,ink}=art
+ const {g,txt,center,box,line,piece,colors,white,accent,yellow,red}=art
  function label(name,x,y,width,size,color){
   let s=name
   g.font='800 '+size+'px Barlow'
@@ -54,9 +54,8 @@ export function monitor(art,actors,t){
   txt(t('NÄCHSTE CHIPS','NEXT CHIPS'),left,206,16,accent)
   p.next.forEach(([a,b],i)=>piece(left+i*96,225,42,a,b,v.prefs.shell))
   const u=left+227
-  txt(o.split?t('TRENNER','SPLITTER')+(p.reserve?' +1':''):t('BESTE KETTE','BEST CHAIN'),u,206,16,accent)
-  if(o.split)for(let i=0;i<4;i++)dot(u+11+i*36,245,10,i<p.charge?accent:ink,'#ccfffd',1.6)
-  else txt('×'+p.best,u,245,27,yellow)
+  txt(t('BESTE KETTE','BEST CHAIN'),u,206,16,accent)
+  txt(p.best?'×'+p.best:'–',u,245,27,yellow)
   line([left,282,right,282],'#a0f4e469')
   txt(team?t('TEAM','TEAM'):t('GEGNER','RIVALS'),left,307,18,accent)
   txt(mode==='boss'?t('SCHADEN','DAMAGE'):mode==='rush'||survival(mode)?t('BESEITIGT','CLEARED'):p.targets?t('RESTHERDE','HOTSPOTS LEFT'):t('RESTVIREN','VIRUSES LEFT'),right,307,15,white,'right')

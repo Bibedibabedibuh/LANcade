@@ -1,6 +1,7 @@
 import {GAS,BRAKE,FIRE,BACK,DRIFT,LEFT,RIGHT,REVERSE,classicItems,courseFish} from '../../public/kart95/track-core.js'
 import {unit,scale} from '../../public/kart95/physics.js'
 import {drive} from '../../public/kart95/driving-extras.js'
+import {canTouchDrop} from './lightning-drops.mjs'
 import {collectLine} from './coin-line.mjs'
 import {threats,liveDriver} from '../../public/kart95/race-feedback.js'
 import {steeringError,approachBend} from './simulation.mjs'
@@ -112,6 +113,8 @@ function jumpTarget(p,road,ahead){
     const flip=road.mirror?-1:1,y=p.y*flip
     if(p.x>13&&p.x<51&&y> -151&&y< -106&&Math.sin(p.dir)*flip>.5)
       return {x:33,y:(y+20)*flip,gas:true}
+    if(p.x> -39&&p.x<14&&y>64&&y<96&&Math.cos(p.dir)>.5)
+      return {x:p.x+20,y:81*flip,gas:true}
   }
   if(road.dx===49){
     // Leave room for the stationary ghosts on the inside of the bend.
@@ -155,6 +158,7 @@ function chooseLine(p,r,level){
     (road.art.objectType===1?[]:road.actorEvents?road.obstacles.filter((_,i)=>!road.actorEvents[i]):road.obstacles??[])
   const rivals=r.players.filter(q=>q.n!==p.n&&liveDriver(q)&&!q.rescue)
   const nearby=r.pickups.filter(o=>!o.wait&&(o.box?!p.item&&!p.roll||r.settings.doubleItems&&!p.reserve:p.coins<10)&&distance(o,p)<reach*reach)
+  const loose=r.looseItems?.filter(o=>r.tick-o.land>=level.reaction&&distance(o,p)<reach*reach&&canTouchDrop(r,p,o))
   const chase=outsideLine(p,r,level,rivals,hazards)
   const lanes=chase?[r.line.offset,0,3*flip,-3*flip]:[0,3*flip,-3*flip,6*flip,-6*flip]
   let best=Infinity,chosen=0
@@ -170,6 +174,8 @@ function chooseLine(p,r,level){
       if(hazards.some(o=>distance(o,a)<12)||r.objects.some(o=>o.owner!==p.n&&distance(o,a)<12))cost+=22
       for(const q of rivals)if(!p.star&&distance(q,a)<15)cost+=5
       for(const o of nearby)if(distance(o,a)<7)cost-=o.box?4:1.5
+      if(loose)for(const o of loose)if(distance(o,a)<(o.trap?11:5))
+        cost+=o.trap?12+5*p.bot:-(4+2*p.bot)
     }
     if(cost<best){best=cost;chosen=side}
   }
@@ -257,11 +263,29 @@ function useItem(p,r,level){
 export function planBot(p,r){
   const level=skill[p.bot]
   if(r.road.dx===35){
-    // Wario Rally 2 needs the full pad after a collision. Back off
-    // the short dirt ramp until the kart reaches the boost again.
+    // After landing on the lower road, discard the target across the wall.
+    if(p.progressS-p.s>r.road.length/4){
+      p.progressAt=null
+      p.lineTarget=null
+    }
+    // A hit can leave a kart against the first wall of either jump.
+    // Back up across the whole strip to gain enough speed on the next run.
     const flip=r.road.mirror?-1:1,y=p.y*flip
-    if(p.x>15&&p.x<48&&y> -116&&y< -104&&Math.sin(p.dir)*flip>.65&&
-      (p.impact||p.reverseSpeed||p.progressAt!=null&&r.tick-p.progressAt>60)&&!p.boost)return REVERSE
+    const vertical=p.x>12&&p.x<52&&y> -143&&y< -103
+    const horizontal=p.x> -26&&p.x<16&&y>64&&y<96
+    if(vertical||horizontal){
+      const offset=vertical?y+115.2:p.x-3.2
+      const facing=vertical?Math.sin(p.dir)*flip:Math.cos(p.dir)
+      const stalled=p.progressAt!=null&&r.tick-p.progressAt>60
+      if(offset>=0&&facing>.45&&(p.impact||stalled)&&!p.boost)p.retryRally=true
+      if(p.retryRally){
+        const error=steeringError(p,vertical?{x:p.x*2-33,y:(y+22)*flip}:{x:p.x+22,y:p.y*2-81*flip})
+        return REVERSE|(Math.abs(error)<.04?0:error>0?LEFT:RIGHT)
+      }
+    }else if(p.retryRally){
+      delete p.retryRally
+      p.progressAt=null
+    }
   }
   if(r.road.dx===24){
     // A hit on the turbo strip can drop the kart onto the lower road.
@@ -286,7 +310,11 @@ export function planBot(p,r){
       p.progressAt=r.tick;p.progressS=p.s
     }else if(r.tick-p.progressAt>120){
       const bypass=r.road.dx===49&&jumpTarget(p,r.road,16)
-      const error=steeringError(p,bypass||r.road.at(p.progressS+38))
+      // A distant target barely changes the steering angle after a
+      // head-on rebound. Aim through the gap between the Rally obstacles.
+      const flip=r.road.mirror?-1:1
+      const gap=r.road.dx===35&&p.x>6&&p.x<51&&p.y*flip> -8&&p.y*flip<12
+      const error=steeringError(p,gap?{x:29,y:15*flip}:bypass||r.road.at(p.progressS+38))
       const steer=Math.abs(error)<.04?0:error>0?RIGHT:LEFT
       const speed=Math.abs(error)>.48?4.5:10
       return steer|(p.v>speed?BRAKE:GAS)|useItem(p,r,level)

@@ -46,13 +46,13 @@ test('Opening route choices vary without losing alternate attempts',()=>{
 
 test('Key routes prepare equipment, return to their target and skip completed setups',()=>{
   for(const [zone,target,prep,flag,value] of [
-    ['donut',9,3,25,2],['vanilla',62,63,0x1f2a,1],
+    ['donut',9,3,25,2],
     ['star',89,84,0xdc1,1],['star',90,84,0xdc1,1]
   ]){
     const r=new Uint8Array(0x20000)
     const stops=zones[zone].levels.map(n=>Array.isArray(n)?n[1]:n)
     // Exercise the alternate opening choice with all stops available.
-    const dice=[0,({9:0,62:0,89:.6,90:.9})[target]]
+    const dice=[0,({9:0,89:.6,90:.9})[target]]
     const bot=navigator(2,zones[zone],()=>dice.shift()??.46,null,routes,lines)
     assert.equal(bot.destination(zone,'key',0,stops,r),prep)
     r[flag]=value
@@ -64,6 +64,9 @@ test('Key routes prepare equipment, return to their target and skip completed se
   }
 })
 
+test('Vanilla Dome 1 needs no detour to the removed red palace',()=>{
+  assert.equal(guide(zones.vanilla).destination('vanilla','key',0,[62,63],new Uint8Array(0x20000)),62)
+})
 test('Life routes select the collection stage in each zone and return for a lost mount',()=>{
   for(const [zone,stage] of Object.entries({island:42,donut:3,vanilla:1,twin:14,forest:66,chocolate:28,valley:55,star:84,special:76})){
     const r=new Uint8Array(0x20000),bot=guide(zones[zone])

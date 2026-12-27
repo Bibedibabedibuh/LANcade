@@ -89,13 +89,33 @@ export function machine(module,{rom,hash,snapshot}){
       if(redraw){r[0x1f2e]=exits;r[0x100]=11}
       return true
     }
-    return {read,share,ram,predict:x.predict,step:x.step,costume:x.costume,action:x.action,raceTime:x.raceTime,stun:x.stun,
+    // Only the local browser adds the other seats. The output buffer is
+    // separate from video(), so presentation cannot feed back into replay.
+    let rgba
+    function compose(actors){
+      if(rgba?.buffer!==x.memory.buffer)rgba=new Uint8ClampedArray(x.memory.buffer,x.presentation(),256*224*4)
+      // Let the browser write the sprite plane directly into the output buffer.
+      if(typeof actors==='function')actors=actors(rgba)
+      else if(actors)rgba.set(actors)
+      x.compose(+!!actors)
+      return rgba
+    }
+    return {read,share,ram,compose,visibility:()=>new Uint8Array(x.memory.buffer,x.visibility(),256*224),frameLight:x.frameLight,predict:x.predict,step:x.step,costume:x.costume,action:x.action,raceTime:x.raceTime,stun:x.stun,
       memory:()=>new Uint8Array(x.memory.buffer),
       widescreen:x.widescreen,wideOrigin:x.wideOrigin,
       wideVideo:()=>new Uint32Array(x.memory.buffer,x.wideVideo(),400*224),
       video:()=>new Uint32Array(x.memory.buffer,x.video(),256*224),
       audio:n=>new Int16Array(x.memory.buffer,x.audio(),n*2)}
   }
+}
+// Use the camera and signed coordinates belonging to this exact frame.
+export function framePose(game,origin=0){
+  const r=game.ram(),signed=i=>(r[i]|r[i+1]<<8)<<16>>16
+  const mode=r[256],map=mode===14||mode===15&&game.action()>=200
+  return {light:game.frameLight(),mode,origin,scene:map?'map':mode===20?'level':'other',
+    map:r[0x1f11],level:r[0x13bf],room:r[0xce]|r[0xcf]<<8|r[0xd0]<<16,
+    cx:signed(0x1a),cy:signed(0x1c),x:signed(map?0x1f17:0x94),y:signed(map?0x1f19:0x96),
+    mounted:!!r[0x187a],stun:game.stun()}
 }
 export function bootPad(t){
   if(t>=440&&t<443||t>=550&&t<552||t>=740&&t<742)return 8

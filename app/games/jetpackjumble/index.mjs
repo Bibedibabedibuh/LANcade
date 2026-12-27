@@ -7,7 +7,7 @@ const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar})=>({id,name,avatar})
 export function createGame({host,session=false,broadcastView,onChange,beforeStart,onStart,onResult,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
-  let game,epoch,closed=false,round=0,mode='party'
+  let game,epoch,closed=false,round=0,mode='party',repeat=false
   const rider=id=>game?.players.find(p=>p.id===id)
   const trim=()=>bots.splice(Math.max(0,12-clients.size))
   function lineup(){
@@ -24,7 +24,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
   function publish(frame=false){
     if(closed)return
     const state={phase:status().phase,round,session,hostId:host.id,players:game?.players??lineup(),
-      seed:game?.seed,tick:game?.tick,mode,report:show.snapshot()}
+      seed:game?.seed,tick:game?.tick,mode,repeat,report:show.snapshot()}
     const data=JSON.stringify({type:'state',state})
     broadcastView?.(data)
     for(const c of clients.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
@@ -67,6 +67,10 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       }
     }
     if(!boss)return
+    if(!game&&msg.type==='repeat'&&typeof msg.value==='boolean'){
+      repeat=msg.value
+      return publish()
+    }
     if(!game&&msg.type==='mode'&&typeof msg.mode==='string'&&Object.hasOwn(modes,msg.mode)){
       mode=msg.mode
       return publish()
@@ -91,7 +95,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
         while(bots.length+clients.size<12){
           let n=1
           while(bots.some(b=>b.id==='jj-ki-'+n))n++
-          bots.push({id:'jj-ki-'+n,name:'Bot '+n,bot:msg.level})
+          bots.push({id:'jj-ki-'+n,name:'Bot '+n,bot:bots.at(-1)?.bot??msg.level})
           if(msg.action==='add')break
         }
       }

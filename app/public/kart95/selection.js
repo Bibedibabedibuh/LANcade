@@ -43,6 +43,37 @@ export function selections(send){
   const buttons=new Map(),styles=$('skins'),picks=new Map()
   const options=i=>s?.extendedDrivers===false?[]:variants(i,catalog?.naturalWidth,guests?.naturalWidth)
   const skinFor=i=>picks.get(i)
+  // Common choice cards for the base drivers. The full garage remains
+  // available for extended packs, variants, handling and keyboard controls.
+  const quick=document.createElement('div')
+  quick.className='personal-cards driver-shortcuts'
+  quick.setAttribute('role','group')
+  quick.ariaLabel=document.documentElement.lang==='en'?'Driver':'Fahrer'
+  $('driver').parentElement.before(quick)
+  const driverKey='lancade.driver.'+(parent.PARTY?.preferenceProfile||'guest')
+  let remembered,first
+  try{remembered=JSON.parse(localStorage.getItem(driverKey))}catch{}
+  function requestDriver(value,skin){
+    if(occupied.has(value)||!buttons.has(value))return
+    send({type:'driver',value,skin})
+    try{localStorage.setItem(driverKey,JSON.stringify({value,skin}))}catch{}
+  }
+  const quickCards=drivers.slice(0,8).map((name,i)=>{
+    const b=document.createElement('button'),pic=document.createElement('canvas'),title=document.createElement('span')
+    b.type='button';b.className='personal-card'
+    pic.width=44;pic.height=40;title.textContent=name
+    b.append(pic,title)
+    b.onclick=()=>requestDriver(i)
+    quick.append(b)
+    return b
+  })
+  function updateQuick(){
+    quickCards.forEach((b,i)=>{
+      b.disabled=$('driver').disabled||occupied.has(i)
+      b.ariaPressed=String(i===chosen)
+      portrait(b.firstChild,i,i===chosen?chosenSkin:undefined,5)
+    })
+  }
   const columns=4,aside=garage.querySelector('aside')
   let pageSize=2*columns
   const ordered=()=>Array.from(grid.children).sort((a,b)=>a.style.order-b.style.order)
@@ -108,7 +139,7 @@ export function selections(send){
     }
   }
   // The selection and the large portrait use the same five steps from flank to front.
-  const poses=new Map(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const poses=new Map(),reduced=globalThis.LANcadeMotion
   let animation
   function rotate(){
     animation=null
@@ -194,6 +225,7 @@ export function selections(send){
     // Loading order on LAN clients must not change the order in the garage.
     for(let i=8;i<drivers.length;i++)if(buttons.has(i))grid.append(buttons.get(i))
     paint()
+    updateQuick()
     fitGarage()
   }
   function installGuests(url,catalogUrl){
@@ -211,7 +243,7 @@ export function selections(send){
     fitGarage()
     button?.focus({preventScroll:true});pageLabel()
   }
-  $('confirmDriver').onclick=()=>{send({type:'driver',value:selected,skin:skinFor(selected)});garage.close()}
+  $('confirmDriver').onclick=()=>{requestDriver(selected,skinFor(selected));garage.close()}
   function route(i){
     track=i
     choose(stages,i-cupFor(i).first)
@@ -317,8 +349,15 @@ export function selections(send){
     }
     if(!garage.open)selected=chosen
     else display(selected)
-    $('driver').textContent='Fahrer · '+driverName(chosen,chosenSkin)+' ›'
+    $('driver').textContent=(document.documentElement.lang==='en'?'All drivers':'Alle Fahrer')+' · '+driverName(chosen,chosenSkin)+' ›'
     $('driver').disabled=!p
+    updateQuick()
+    if(p&&first==null){
+      first={value:chosen,skin:chosenSkin}
+      const preferred=remembered?.value
+      if(Number.isInteger(preferred)&&(preferred!==chosen||remembered.skin!==chosenSkin))requestDriver(preferred,remembered.skin)
+      document.querySelector('.personal-reset')?.addEventListener('click',()=>requestDriver(first.value,first.skin))
+    }
     $('track').textContent=(s.mode==='cup'?'Cup · '+cupFor(s.track).name:(s.mode==='arena'?'Arena · ':s.mode==='series'?'Erste Strecke · ':'Strecke · ')+tracks[s.track].name)+' ›'
     if(courses.open&&!host)current()
   }

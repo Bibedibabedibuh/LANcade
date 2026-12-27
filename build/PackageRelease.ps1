@@ -32,7 +32,7 @@ $expected = @{
 }
 
 $dir = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory))
-$target = Join-Path $dir.FullName "LANcade-$version-Desktop.zip"
+$target = Join-Path $dir.FullName "Windows-LANcade-$version-Desktop.zip"
 $temp = "$target.$([guid]::NewGuid().ToString('N')).tmp"
 try {
   # Use standard Deflate with a larger search budget for the embedded Node runtime.
@@ -48,7 +48,7 @@ try {
       if ($LASTEXITCODE) { throw 'ZIP compression failed.' }
     } finally { Pop-Location }
   } finally { $stage.Delete($true) }
-  if ((Get-Item -LiteralPath $temp).Length -gt 256MB) { throw 'ZIP exceeds updater limit.' }
+  if ((Get-Item -LiteralPath $temp).Length -gt 512MB) { throw 'ZIP exceeds updater limit.' }
   $zip = [IO.Compression.ZipFile]::OpenRead($temp)
   try {
     if ($zip.Entries.Count -ne 2) { throw 'Unexpected ZIP contents.' }
@@ -66,3 +66,12 @@ try {
   if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp }
 }
 Write-Output "$(Split-Path -Leaf $target)  SHA256 $((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash)"
+
+# Pre-1.30 clients can only download LANcade-*.zip up to 256 MiB.
+$bridge = Join-Path $dir.FullName "LANcade-$version-Desktop.zip"
+$launcher = Join-Path $PSScriptRoot 'desktop/LANcade.exe'
+& "$PSScriptRoot/CompileUpdater.ps1" -Bridge -OutputFile $launcher
+$meta = (Get-Item $launcher).VersionInfo
+if ($meta.ProductName -ne 'LANcade' -or $meta.FileVersion -ne "$version.0") {throw 'Invalid compatibility launcher'}
+Compress-Archive -LiteralPath $launcher -DestinationPath $bridge -Force
+if ((Get-Item $bridge).Length -gt 256MB) {throw 'Invalid compatibility ZIP'}

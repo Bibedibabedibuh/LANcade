@@ -26,10 +26,10 @@ export const areas=['Dinosaur Land','Yoshi’s Island','Vanilla Dome','Forest of
 // US overworld translevels (bank 04, LevelNames). Room IDs change inside a course.
 const stages={
   1:'Vanilla Secret 2',2:'Vanilla Secret 3',3:'Top Secret Area',4:'Donut Ghost House',
-  5:'Donut Plains 3',6:'Donut Plains 4',7:'#2 Morton’s Castle',8:'Green Switch Palace',
+  5:'Donut Plains 3',6:'Donut Plains 4',7:'#2 Morton’s Castle',
   9:'Donut Plains 2',10:'Donut Secret 1',11:'Vanilla Fortress',12:'Butter Bridge 1',
   13:'Butter Bridge 2',14:'#4 Ludwig’s Castle',15:'Cheese Bridge Area',16:'Cookie Mountain',
-  17:'Soda Lake',19:'Donut Secret House',20:'Yellow Switch Palace',21:'Donut Plains 1',
+  17:'Soda Lake',19:'Donut Secret House',21:'Donut Plains 1',
   24:'Sunken Ghost Ship',26:'#6 Wendy’s Castle',27:'Chocolate Fortress',28:'Chocolate Island 5',
   29:'Chocolate Island 4',31:'Forest Fortress',32:'#5 Roy’s Castle',33:'Choco-Ghost House',
   34:'Chocolate Island 1',35:'Chocolate Island 3',36:'Chocolate Island 2',37:'#1 Iggy’s Castle',
@@ -38,9 +38,9 @@ const stages={
   47:'Donut Secret 2',49:'Front Door',50:'Back Door',51:'Valley of Bowser 4',
   52:'#7 Larry’s Castle',53:'Valley Fortress',55:'Valley of Bowser 3',56:'Valley Ghost House',
   57:'Valley of Bowser 2',58:'Valley of Bowser 1',59:'Chocolate Secret',60:'Vanilla Dome 2',
-  61:'Vanilla Dome 4',62:'Vanilla Dome 1',63:'Red Switch Palace',64:'#3 Lemmy’s Castle',
+  61:'Vanilla Dome 4',62:'Vanilla Dome 1',64:'#3 Lemmy’s Castle',
   65:'Forest Ghost House',66:'Forest of Illusion 1',67:'Forest of Illusion 4',68:'Forest of Illusion 2',
-  69:'Blue Switch Palace',70:'Forest Secret Area',71:'Forest of Illusion 3',73:'Funky',
+  70:'Forest Secret Area',71:'Forest of Illusion 3',73:'Funky',
   74:'Outrageous',75:'Mondo',76:'Groovy',78:'Gnarly',79:'Tubular',80:'Way Cool',
   81:'Awesome',84:'Star World 2',86:'Star World 3',88:'Star World 1',89:'Star World 4',90:'Star World 5'
 }

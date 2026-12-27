@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Galaxy Brawl · LANcade</title>
 <link rel="stylesheet" href="style.css">
+<script src="/ui.js" defer></script>
 <script type="module" src="client.js"></script>
 <link rel="stylesheet" href="/ui.css">
-<script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="galaxy" data-goal="Fliege durch die Sektoren und erfülle das Ziel deines Modus.">
 <main>
@@ -15,7 +15,6 @@
 <h1>GALAXY <em>BRAWL</em></h1>
 <div class="tools">
 <button id="audio" aria-pressed="true" data-tip="Schaltet Musik, Soundeffekte und Sprachmeldungen für dich ein oder aus.">♫ Ton</button>
-<button id="shake" aria-pressed="true" data-tip="Lässt die Kamera bei Treffern und großen Explosionen kurz beben.">Beben</button>
 <button id="guide" data-tip="Öffnet das Flughandbuch mit Einstellungen, Steuerung, Extras und Auszeichnungen.">Hilfe</button>
 <button id="stop" hidden>Runde beenden</button>
 </div>
@@ -26,7 +25,18 @@
 <div id="ships"></div>
 <strong id="fighterName"></strong><p id="fighterInfo"></p>
 <div id="flightRules"></div>
-<div id="settings"></div>
+<div id="sectorSettings">
+<h3 id="sectorTitle">Startsektor</h3>
+<div id="sectorChoices" role="group" aria-labelledby="sectorTitle"></div>
+</div>
+<div id="modeSettings">
+<h3 id="modeTitle">Spielmodus</h3>
+<div id="modeChoices" class="choices" role="group" aria-labelledby="modeTitle"></div>
+</div>
+<div id="parameters">
+<h3 id="parameterTitle">Parameter</h3>
+<div id="settings" role="group" aria-labelledby="parameterTitle"></div>
+</div>
 <p id="objective"></p>
 <p id="bonusPreview" data-tip="Der erste Titel bringt Punkte. Bei Rückstand können zwei weitere zählen. Der Wert richtet sich nach der tatsächlich gespielten Zeit."></p>
 </div>

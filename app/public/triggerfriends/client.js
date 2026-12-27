@@ -1,23 +1,32 @@
 import {rosterBots} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
-import {aim,pointerTarget,moveTarget} from './camera.js'
+import {aim,pointerTarget,moveTarget,cameraWheel,cameraStep,cameraPitch} from './camera.js'
 import {mouseDirection} from './aim.js'
 import {modes,teams,colors,elapsed,startProblem,standings,modeRules,livesOptions,waveDurations,zombieStrengths,zombieCounts,survivalRules} from './modes.js'
-import {compare,arenas,levels,animals,weapons,widthFor,RATE,durations,goals,clamp} from './rules.js'
-import {icon} from './wood.js'
+import {compare,arenas,levels,weapons,playerDamage,RATE,durations,goals,clamp} from './rules.js'
+import {icon} from './field.js'
+import {options,operation,missions,equipment,available,calls} from './operations.js'
+import {tacticalRenderer,tacticalPreview} from './squad.js'
 import {preview,renderer,face,ready,rack} from './board.js'
-import {sound,unlock} from './sound.js'
+import {botLines} from './bot-lines.js'
+import {sound,unlock,startSounds,stopSounds,volume} from './sound.js'
 
 const $=id=>document.getElementById(id),game='triggerfriends',party=parent.PARTY
 if(!party)location.replace('/')
-const show=gameReport('Trigger Tails'),board=renderer($('board'))
+const show=gameReport('Trigger Squad'),classic=renderer($('board')),squad=tacticalRenderer($('board'))
+let board=classic
+const tactical=()=>state?.mode>=3
+const maps=()=>tactical()?missions(state.mode):arenas
+const mapName=()=>maps()[state.arena][0]
 let state,ws,id,seq=0,stopped=false,noticeTimer,retry,layout
 const own=()=>state?.players.find(p=>p.id===id)
 const host=()=>state?.hostId===id
 const active=()=>state?.phase==='play'&&!party.watching&&own()?.alive
 const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
 const motion=mouseDirection()
-const prefs={mouseAim:1,sensitivity:100,gore:matchMedia('(prefers-reduced-motion: reduce)').matches?1:2,sound:55}
+const camera={scale:1,pitch:cameraPitch(),targetPitch:cameraPitch()}
+const reduced=globalThis.LANcadeMotion
+const prefs={mouseAim:1,sensitivity:100,gore:1,sound:55}
 for(const k of Object.keys(prefs)){
   try{
     const v=localStorage.getItem('htf.'+k)
@@ -26,6 +35,7 @@ for(const k of Object.keys(prefs)){
   $(k).value=prefs[k]
   $(k).oninput=()=>{
     prefs[k]=+$(k).value
+    if(k==='sound')volume(prefs.sound)
     if(k==='mouseAim'){releaseMouse();controls()}
     if(k==='sensitivity')$('gain').textContent=prefs.sensitivity+' %'
     try{localStorage.setItem('htf.'+k,$(k).value)}catch{}
@@ -48,11 +58,89 @@ $('start').onclick=()=>send({type:'start'})
 $('help').onclick=()=>{$('rules').showModal()}
 $('options').onclick=()=>{reset();$('inside').append($('toggles'));$('preferences').showModal()}
 $('preferences').onclose=()=>$('prefs').append($('toggles'))
-arenas.forEach(([name],i)=>$('arenaChoice').add(new Option(name,String(i))))
+for(const [key,[,values]] of Object.entries(options)){
+  const el=$(key)
+  for(const n of values)el.add(new Option(!n?'Aus':key==='winTarget'?n:key==='switchAt'?'Nach Runde '+n:n+' s',String(n)))
+  el.onchange=()=>send({type:key,value:+el.value})
+}
+const departments=[
+  ['Pistolen & MPs',[1,13,2,12]],['Gewehre',[15,4,14,16,5,17]],
+  ['Schwere Waffen',[3,18,19]],['Schutzausrüstung',[6,22,7]],['Granaten',[10,9,8,21]]
+]
+for(const [title,items] of departments){
+  const group=document.createElement('section'),heading=document.createElement('h3')
+  heading.textContent=title;group.append(heading)
+  for(const k of items){
+    const {name,price,damage,mag}=equipment[k],btn=document.createElement('button')
+    btn.dataset.order='buy'+k
+    btn.append(icon(k,true),name)
+    const amount=document.createElement('b');amount.textContent='$'+price;btn.append(amount)
+    if(mag)btn.title=damage+' Schaden · '+mag+' Schuss'
+    group.append(btn)
+  }
+  $('shopItems').append(group)
+}
+const offers=$('shopItems').querySelectorAll('button')
+const descriptions={
+  6:'Erneuert deine Weste auf 100 Rüstung',7:'Verkürzt die Entschärfung',
+  8:'Verursacht Flächenschaden',9:'Verdeckt Sichtlinien',10:'Blendet Spieler im Wirkungsbereich',
+  21:'Blockiert Wege mit Feuer',22:'Schützt bei Kopftreffern'
+}
+const detail=document.createElement('div')
+detail.id='shopDetail'
+$('shop').append(detail)
+let offer
+function inspectOffer(button){
+  if(!button||button.hidden)return
+  const p=own(),k=Number(button.dataset.order.slice(3)),w=equipment[k]
+  const owned=w.mag?p.guns[w.slot]?.k===k:k===6?p.armor>=100:k===7?p.kit:k===22?p.helmet:p.utility.includes(k)
+  const left=p.cash-w.price
+  const name=document.createElement('strong'),stats=document.createElement('span'),cost=document.createElement('b')
+  name.textContent=w.name
+  stats.textContent=w.mag?w.mag+' Schuss   ·   '+(w.reload/RATE).toFixed(1).replace('.',',')+' s Nachladen':descriptions[k]
+  cost.textContent=owned?'Ausgerüstet':left<0?'Fehlen $'+(-left):'Rest $'+left
+  cost.className=left<0&&!owned?'short':''
+  detail.replaceChildren(icon(k,true),name,stats,cost)
+  offer=button
+}
+for(const btn of offers){
+  btn.addEventListener('pointerenter',()=>inspectOffer(btn))
+  btn.addEventListener('focus',()=>inspectOffer(btn))
+}
+function shopping(on){
+  $('shop').hidden=!on
+  if(on){releaseMouse();reset()}
+}
+$('shop').onclick=e=>{
+  const order=e.target.closest('button')?.dataset.order
+  if(order)command(order,true)
+  else if(e.target.id==='leaveShop')shopping(false)
+  canvas.focus()
+}
+function squadHud(s,was){
+  const p=own()
+  if(s.stage==='buy'&&was?.round!==s.round){releaseMouse();reset();angle=p?.a||0}
+  if(!p?.alive||s.stage!=='buy')shopping(false)
+  else{
+    if(was?.round!==s.round||was.seed!==s.seed)shopping(true)
+    setText('wallet',(p.role?'T':'CT')+'   $'+p.cash+'   ·   '+Math.ceil((s.until-s.t)/60)+' s')
+    const update=was?.round!==s.round||was.seed!==s.seed||was.players.find(q=>q.id===id)?.cash!==p.cash
+    for(const btn of offers){
+      const k=+btn.dataset.order.slice(3)
+      btn.hidden=k===7&&(s.mode!==3||p.role===1)
+      btn.disabled=!available(s,p,k)
+    }
+    if(update||!offer)inspectOffer(offer&&!offer.hidden?offer:[...offers].find(btn=>!btn.disabled)||offers[0])
+  }
+  canvas.style.cursor=p?.alive&&s.stage==='live'?'none':'auto'
+  if(!$('rankings').hidden&&s.t%10===0)rankings()
+  signals(s,p)
+}
 $('layout').onchange=()=>send({type:'layout',layout:+$('layout').value})
 $('arenaChoice').onchange=()=>send({type:'arena',arena:+$('arenaChoice').value})
 const clockText=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
 $('balance').onclick=()=>send({type:'balance'})
+$('friendlyFire').onchange=()=>send({type:'friendlyFire',value:+$('friendlyFire').checked})
 $('teams').onchange=()=>send({type:'teams',value:+$('teams').value})
 for(const [field,values,format] of [['mode',modes.keys(),n=>modes[n]],['lives',livesOptions,String],['duration',durations,clockText],['goal',goals,String],
   ['waveDuration',waveDurations,n=>n+' s'],['strength',zombieStrengths,n=>n+' %'],['zombieCount',zombieCounts,String]]){
@@ -71,29 +159,49 @@ function limits(){
   $('survivalOptions').hidden=state.mode!==2
   $('roundOptions').hidden=state.mode!==0
   $('lives').parentElement.hidden=state.mode!==1
-  $('teams').parentElement.hidden=state.mode===2
+  $('teams').parentElement.hidden=state.mode>=2
+  $('fireRule').hidden=!state.teamPlay&&state.mode!==2
+  $('missionOptions').hidden=!tactical()
+  $('arcadeGuide').hidden=tactical();$('tacticalGuide').hidden=!tactical()
+  for(const k of Object.keys(options)){
+    $(k).value=state[k];$(k).disabled=!host()
+    $(k).parentElement.hidden=state.mode===4&&['plantTime','defuseTime','fuse'].includes(k)
+  }
   $('balance').hidden=!host()||!state.teamPlay
   $('duration').options[0].text='Auto · '+clockText(auto.seconds)
   $('goal').options[0].text='Auto · '+target
-  for(const k of ['duration','goal','mode','teams','lives','waveDuration','strength','zombieCount']){
-    $(k).value=String(state[k])
+  for(const k of ['duration','goal','mode','teams','friendlyFire','lives','waveDuration','strength','zombieCount']){
+    if(k==='friendlyFire')$(k).checked=!!state[k]
+    else $(k).value=String(state[k])
     $(k).disabled=!host()
   }
-  const grouping=state.teamPlay?'Team Blau gegen Team Orange. Kein Schaden an Verbündeten. ':'Jeder gegen jeden. '
+  const grouping=state.teamPlay?'Team Blau gegen Team Orange. ':'Jeder gegen jeden. '
   const objective=state.mode===2?'Ihr habt je ein Leben. '+(state.growHorde?
     'Jede Welle bringt mehr und stärkere Zombies.':'Alle '+state.waveSeconds+' Sekunden kommt eine neue Welle mit '+state.firstWave+(state.firstWave===1?' Zombie.':' Zombies.')):
     grouping+(state.mode===1?'Wer zuletzt übrig bleibt, gewinnt. Kein Zeitlimit.':
     'Die meisten Punkte gewinnen. '+(state.target?'Rundenende nach '+state.target+' Abschüssen pro '+(state.teamPlay?'Team.':'Spieler.'):'Es zählt nur die Zeit.'))
-  $('objective').textContent=objective
-  $('limitsText').textContent=objective+' '+(state.mode===0?
+  const rule=state.teamPlay||state.mode===2?fireText(state):''
+  $('objective').textContent=objective+rule
+  $('limitsText').textContent=objective+rule+' '+(state.mode===0?
     'Spielzeit '+clockText(state.seconds)+' Min. Ein Abschuss bringt einen Punkt, ein tödlicher Selbsttreffer kostet einen. Bei Gleichstand zählen weniger Tode.':
     state.mode===1?'Jeder startet mit '+state.lives+' Leben. Nach dem letzten Leben schaust du zu.':
     'Die Zombie-Stärke bestimmt Lebenspunkte, Bissschaden und Tempo. Überlebende Zombies bleiben. Eine feste Anzahl gilt für jede Welle. Auto zählt Spieler und Bots beim Start und erhöht die Anzahl je Welle um 20 % des Startwerts, gerundet auf ganze Zombies. Die Obergrenze liegt bei 120 neuen Zombies pro Welle und 54 gleichzeitig aktiven Gegnern.')
 }
+function fireText(s){
+  return s.friendlyFire?' Friendly Fire an. Teamtreffer verursachen Schaden. Teamabschüsse bringen keine Punkte.':' Friendly Fire aus. Verbündete sind geschützt.'
+}
+function missionText(){
+  const s=state
+  const mission=s.mode===3?'T platziert die Bombe bei A oder B. CT verteidigt und entschärft.':'CT bringt beide Geiseln zu EVAC. T verteidigt bis zum Ablauf der Zeit.'
+  $('objective').textContent=mission+' '+s.winTarget+' Rundensiege zum Sieg.'+fireText(s)
+  $('limitsText').textContent=mission+' Ein Leben pro Runde. Sind alle Gegner ausgeschaltet, gewinnt dein Team. Eine aktive Bombe muss trotzdem entschärft werden.'+fireText(s)
+  $('tacticalGuide').textContent='B öffnet den Shop während der Kaufphase. Überlebende behalten ihre Ausrüstung. Ein Seitenwechsel setzt das Startgeld auf $800 zurück. Halte E im Stand am Ziel. '+(s.mode===3?'Das Kit halbiert die Entschärfungszeit. Laufe über eine verlorene Bombe, um sie aufzunehmen.':'Eskortiere die Geiseln bis zum grünen Kreis am CT-Start. Nach dem Tod der Begleitung warten sie am Ort.')+' Türen öffnen automatisch. Fenster lassen sich zerschießen. Rauch versperrt die Sicht. Beim Laufen streuen Schüsse stärker.'
+}
 function guide(){
+  $('arsenal').replaceChildren()
   for(const [k,w] of weapons.entries()){
     const line=document.createElement('p'),title=document.createElement('b')
-    title.textContent=w.name+' · '+w.type+' · '+w.damage+' Schaden · '+w.mag+' + '+(isFinite(w.stock)?w.stock:'∞')
+    title.textContent=w.name+' · '+w.type+' · '+(state.mode===2?w.damage:playerDamage(w.damage))+' Schaden · '+w.mag+' + '+(isFinite(w.stock)?w.stock:'∞')
     line.append(icon(k),title,document.createElement('br'),w.hint)
     $('arsenal').append(line)
   }
@@ -103,26 +211,45 @@ function controls(){
   $('speedLabel').hidden=!prefs.mouseAim
   $('gain').textContent=prefs.sensitivity+' %'
   $('controls').textContent='Laufen mit '+['up','left','down','right'].map(key).join(' · ')+'. Zielen per '+(prefs.mouseAim?'freiem Fadenkreuz':'Mausbewegung')+', Pfeiltasten oder rechtem Stick. Feuer mit '+key('fire')+'.'
-  $('bindings').textContent='Kombi '+key('combo')+' kurz zum Wechseln, mit Laufrichtung zum Rutschen. Wechsel '+key('swap')+', Rutschen '+key('slide')+', Nachladen '+key('reload')+', Ziel fixieren '+key('lock')+'. Schleichen '+key('quiet')+', Knallbonbon werfen '+key('bomb')+', Direktwahl '+['slot0','slot1','slot2'].map(key).join(' / ')+'. F2 ändert die Belegung.'
+  if(tactical()){
+    $('bindings').textContent='E Interaktion · B Kaufen · G Primärwaffe ablegen · Q Wechsel · 1 Pistole · 2 Primärwaffe · 3 Messer · 4 Granate werfen · 5 Granate wechseln · R Nachladen · Shift Schleichen · Strg Ducken · Rechtsklick Visier · Tab Wertung · M Karte'
+    $('controls').textContent+=' E halten für Missionsaktionen. B öffnet den Shop, M die Karte.'
+    return
+  }
+  $('bindings').textContent='Kombi '+key('combo')+' kurz zum Wechseln, mit Laufrichtung zum Rutschen. Wechsel '+key('swap')+', Rutschen '+key('slide')+', Nachladen '+key('reload')+', Ziel fixieren '+key('lock')+'. Schleichen '+key('quiet')+', Granate werfen '+key('bomb')+', Direktwahl '+['slot0','slot1','slot2'].map(key).join(' / ')+'. F2 ändert die Belegung.'
 }
 function lobby(){
+  // Keep the usual support bots in co-op. Existing seats keep the host's choice.
+  if($('difficulty').dataset.mode!==String(state.mode)){
+    $('difficulty').value=state.mode===2?'1':'0'
+    $('difficulty').dataset.mode=state.mode
+  }
   const n=state.players.length
   limits()
   $('count').textContent=n+' / 12'
   $('botSetup').hidden=!host()
   rosterBots($('add'),{host:host(),players:state.players,isBot:p=>p.level!=null,
     remove:id=>send({type:'remove',id}),fill:$('fill')})
-  const w=widthFor(n)
-  const [name,hint]=arenas[state.arena]
+  const map=operation(state.mode,state.arena,n)
+  const w=map.W
+  const [name,hint]=maps()[state.arena]
+  if($('arenaChoice').dataset.mode!==String(state.mode)){
+    $('arenaChoice').replaceChildren(...maps().map(([name],i)=>new Option(name,String(i))))
+    $('arenaChoice').dataset.mode=state.mode
+  }
+  $('layout').hidden=tactical()
+  if(tactical())missionText()
   $('arenaChoice').value=String(state.arena)
   $('arenaChoice').disabled=!host()
   $('layout').value=String(state.layout||0);$('layout').disabled=!host()
   $('route').textContent=hint
   $('district').textContent=name.toUpperCase()+'   /   '+(state.mode===2?'1':'2')+'–12 SPIELER'
-  $('arena').textContent=w+' × '+w/2+' Felder'
-  const canvas=$('preview'),key=w+'-'+state.arena+'-'+state.layout
+  $('arena').textContent=w+' × '+map.H+' Felder'
+  const canvas=$('preview'),key=state.mode+'-'+w+'-'+state.arena+'-'+state.layout
   if(canvas.dataset.map!==key){
-    preview(canvas,n,state.arena,state.layout);canvas.dataset.map=key
+    if(tactical())tacticalPreview(canvas,state.mode,state.arena,n)
+    else preview(canvas,n,state.arena,state.layout)
+    canvas.dataset.map=key
   }
   $('start').hidden=!host()
   const problem=startProblem(state)
@@ -134,13 +261,14 @@ function lobby(){
     const row=document.createElement('div'),b=document.createElement('b')
     row.className='line'+(id===p.id?' mine':'')
     const name=p.name+(id===p.id?' (du)':'')+(p.online?'':' · offline')
-    b.textContent=name;b.title=animals[p.avatar]
+    b.textContent=name;b.title=calls[p.avatar]
     if(p.level==null)party.portrait(b,p.id)
-    row.append(face(p.avatar),b)
+    row.append(face(p.avatar,p.role??p.team),b)
     if(state.teamPlay){
       const team=document.createElement('select')
       team.className='team';team.setAttribute('aria-label','Team '+name)
-      teams.forEach((v,i)=>team.add(new Option(v,String(i))))
+      const labels=tactical()?['CT','T']:teams
+      labels.forEach((v,i)=>team.add(new Option(v,String(i))))
       team.value=p.team;team.style.color=colors[p.team];team.disabled=!host()
       team.onchange=()=>send({type:'team',id:p.id,value:+team.value})
       row.append(team)
@@ -162,24 +290,24 @@ function lobby(){
 function results(){
   const coop=state.mode===2,last=state.mode===1,team=state.teamPlay
   const sides=standings(state)
-  const unit=coop?'Sekunden':last?'Leben':'Punkte'
+  const unit=tactical()?'Runden':coop?'Sekunden':last?'Leben':'Punkte'
   const total=p=>sides.find(side=>side.team===p.team)
   const rows=state.players.map(p=>({...p,own:p.id===id,hint:p.dnf?'Aufgegeben':team?'Team '+teams[p.team]:levels[p.level],
     values:coop?[Math.floor((p.outAt??state.t)/RATE),p.kills,p.damage]:[last?p.lives:p.score,p.kills,p.deaths],
-    amount:coop?Math.floor(state.t/RATE):last?(team?total(p)?.lives:p.lives):(team?total(p)?.score:p.score),
+    amount:tactical()?p.score:coop?Math.floor(state.t/RATE):last?(team?total(p)?.lives:p.lives):(team?total(p)?.score:p.score),
     detail:coop?elapsed(p.outAt??state.t)+' überlebt · '+p.kills+' Zombies':p.kills+' Abschüsse · '+p.deaths+' Tode',
-    icon:()=>face(p.avatar)})).sort((a,b)=>(a.rank??99)-(b.rank??99))
+    icon:()=>face(p.avatar,p.role??p.team)})).sort((a,b)=>(a.rank??99)-(b.rank??99))
   const series=state.wins?'Seriensiege · '+state.players
     .map((p,i)=>({name:p.name,wins:state.wins[i],own:p.id===id}))
     .filter(p=>p.wins||p.own).sort((a,b)=>b.wins-a.wins)
     .map(p=>p.name+' '+p.wins).join('  /  '):''
   show.present({rows,report:state.report,host:host(),session:state.session,canAdvance:!party.watching,send,
-    columns:coop?['Sekunden','Zombies','Schaden']:[unit,'Abschüsse','Tode'],unit,meta:modes[state.mode]+' · '+arenas[state.arena][0]+(coop?' · '+state.waveSeconds+' s · '+state.zombiePower+' % · '+(state.growHorde?'ab ':'')+state.firstWave+(state.firstWave===1?' Zombie':' Zombies'):''),
+    columns:coop?['Sekunden','Zombies','Schaden']:[unit,'Abschüsse','Tode'],unit,meta:modes[state.mode]+' · '+mapName()+(coop?' · '+state.waveSeconds+' s · '+state.zombiePower+' % · '+(state.growHorde?'ab ':'')+state.firstWave+(state.firstWave===1?' Zombie':' Zombies'):''),
     again:host()&&(()=>send({type:'start',seed:state.seed})),againLabel:'Revanche',
-    back:host()?()=>send({type:'lobby'}):()=>party.back(),backLabel:host()?'Werkbank':'Zur Lobby',
-    summary:()=>coop?{name:'Welle '+state.wave,label:'Gemeinsam überlebt',info:state.verdict}:
+    back:host()?()=>send({type:'lobby'}):()=>party.back(),backLabel:host()?'Einsatzraum':'Zur Lobby',
+    summary:()=>tactical()?{label:'Match',name:state.verdict,info:state.reason}:coop?{name:'Welle '+state.wave,label:'Gemeinsam überlebt',info:state.verdict}:
       team?{label:'Teamwertung',name:state.verdict.split(' · ')[0],info:sides.map(v=>teams[v.team]+' '+(last?v.lives:v.score)).join(' · ')}:{info:state.verdict},
-    description:coop?'Die Zeit des letzten Überlebenden zählt für alle.':last?'Wer zuletzt ausscheidet, steht weiter oben.':(team?'Es zählt die Summe im Team. ':'')+'Abschüsse minus tödliche Selbsttreffer. Bei Gleichstand gewinnen weniger Tode.',
+    description:tactical()?'Rundensiege zählen für das gesamte Team.':coop?'Die Zeit des letzten Überlebenden zählt für alle.':last?'Wer zuletzt ausscheidet, steht weiter oben.':(team?'Es zählt die Summe im Team. ':'')+'Abschüsse minus tödliche Selbsttreffer. Bei Gleichstand gewinnen weniger Tode.',
     onStep:({done})=>{
       const extra=show.extra
       extra.hidden=!done||!series
@@ -196,17 +324,47 @@ function results(){
       for(const line of [state.verdict,...(state.recap||[]),series].filter(Boolean)){
         const p=document.createElement('p');p.textContent=line;box.append(p)
       }
+      if(tactical()){
+        box.append(statistics(['Platz','Name','Runden','Abschüsse','Tode','Missionen','Schaden'],rows.map(p=>({values:[p.rank,p.name,p.score,p.kills,p.deaths,p.missions,p.damage]}))))
+        return
+      }
       box.append(statistics(['Platz','Name','Punkte','Abschüsse','Tode','Selbst','Abpraller','Schaden','Rutschen'],
       rows.map(p=>({values:[p.rank,p.name,p.score,p.kills,p.deaths,p.self,p.ricochets,p.damage,p.slides]}))))}})
 }
+function squadRankings(){
+  const list=$('rankings')
+  list.replaceChildren()
+  function row(tag,...cells){
+    const line=document.createElement(tag)
+    for(const value of cells){
+      const cell=document.createElement('span')
+      cell.textContent=value;line.append(cell)
+    }
+    list.append(line)
+    return line
+  }
+  row('header',mapName()+'   /   Runde '+state.round,'Status','Ziele','Kills','Tode')
+  for(const role of [0,1]){
+    const roster=state.players.filter(q=>q.role===role).sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths)
+    if(!roster.length)continue
+    const heading=row('strong',role?'Terroristen':'Counter-Terroristen',state.score[roster[0].team]+' R.')
+    heading.style.color=role?'#ffae79':'#9ed0ff'
+    for(const p of roster){
+      const line=row('div',p.name,p.dnf?'Aus':p.alive?'Aktiv':'Tot',p.missions,p.kills,p.deaths)
+      line.classList.toggle('out',!p.alive)
+      line.classList.toggle('local',p.id===id)
+    }
+  }
+}
 function rankings(){
+  if(tactical())return squadRankings()
   $('rankings').replaceChildren(state.mode===2?'Zombies · Zeit':state.mode===1?'Leben · Abschüsse':'Punkte · Tode')
   const active=standings(state).flatMap(side=>side.members.sort(compare))
   for(const p of [...active,...state.players.filter(p=>p.dnf)]){
     const row=document.createElement('div'),name=document.createElement('span')
     name.textContent=(state.teamPlay?teams[p.team]+' · ':'')+p.name
     if(state.teamPlay)name.style.color=colors[p.team]
-    row.append(face(p.avatar),name,p.dnf?'Aufgegeben':state.mode===2?p.kills+' · '+elapsed(p.outAt??state.t):
+    row.append(face(p.avatar,p.role??p.team),name,p.dnf?'Aufgegeben':state.mode===2?p.kills+' · '+elapsed(p.outAt??state.t):
       state.mode===1?p.lives+' · '+p.kills:p.score+' · '+p.deaths)
     $('rankings').append(row)
   }
@@ -220,7 +378,7 @@ function signals(s,p){
     if(key<=lastNoise)continue
     lastNoise=key
     if(prefs.sound||!band)continue
-    const name=({step:'Schritte',shot:'Schuss',door:'Tür',slide:'Rutschen',burst:'Explosion',break:'Splitter',load:'Nachladen',snap:'Falle'})[type]
+    const name=({step:'Schritte',shot:'Schuss',door:'Tür',slide:'Rutschen',burst:'Explosion',break:'Splitter',load:'Nachladen',snap:'Falle',close:'Tür',glass:'Glas',throw:'Granate',plant:'Platzieren',disarm:'Entschärfen',explosion:'Explosion',hit:'Treffer',stab:'Treffer',helmet:'Helm',armor:'Rüstung',out:'Abschuss'})[type]||'Geräusch'
     const el=$('signal')
     el.textContent=(pan<0?'◀ ':pan>0?'▶ ':'◆ ')+name+(wall?' · gedämpft':band===1?' · nah':' · fern')
     el.hidden=false;clearTimeout(soundTimer);soundTimer=setTimeout(()=>el.hidden=true,620)
@@ -242,7 +400,7 @@ function hud(){
   $('clock').classList.toggle('final',!s.mode&&left<=20)
   const life=s.mode===1?p?.lives+' Leben':s.mode===2?p?.kills+' Zombies':p?.score+' P.'
   const watching=s.players.find(v=>v.id===s.watching)
-  setText('health',p?.outAt!=null?'Ausgeschieden':p?(s.teamPlay?teams[p.team]+' · ':'')+'♥ '+(p.hp||0)+' · '+life:'Zuschauen')
+  setText('health',p?.outAt!=null?'Ausgeschieden':p?(s.teamPlay?teams[p.team]+' · ':'')+'♥ '+(p.hp||0)+' · '+life+(s.friendlyFire?' · FF AN':''):'Zuschauen')
   $('health').style.color=s.teamPlay&&p?colors[p.team]:''
   if(s.mode===2){
     const alive=s.players.filter(v=>v.lives&&!v.dnf).length
@@ -264,13 +422,13 @@ function hud(){
     const key=p.index+':'+p.bag.map(g=>g[0]).join()
     if(key!==rackKey){rack($('rack'),p);rackKey=key}
   }
-  setText('load',p?.alive?weapons[k].name+' · '+weapons[k].type+'  '+(p.loading>s.t?'↻ '+((p.loading-s.t)/60).toFixed(1)+' s':n+' / '+(r<0?'∞':r)):watching?'Du folgst '+watching.name:arenas[s.arena][0])
+  setText('load',p?.alive?weapons[k].name+' · '+weapons[k].type+'  '+(p.loading>s.t?'↻ '+((p.loading-s.t)/60).toFixed(1)+' s':n+' / '+(r<0?'∞':r)):watching?'Du folgst '+watching.name:mapName())
   const msg=$('message')
   msg.hidden=s.t>=0&&(!p||p.alive||p.outAt!=null)
-  if(!msg.hidden)msg.textContent=s.t<0?(p?animals[p.avatar]+' · ':'')+Math.ceil(-s.t/60):'Zurück in '+Math.max(0,(p.revive-s.t)/60).toFixed(1)+' s'
+  if(!msg.hidden)msg.textContent=s.t<0?(p?calls[p.avatar]+' · ':'')+Math.ceil(-s.t/60):'Zurück in '+Math.max(0,(p.revive-s.t)/60).toFixed(1)+' s'
   if(!msg.hidden&&!p?.alive&&p?.cause){
     const w=weapons[p.cause.k]
-    msg.textContent=(p.cause.self?'Selbsttreffer · ':'')+w.name+(p.cause.bounce?' · Abpraller':'')+'\n'+w.hint+'\n'+msg.textContent
+    msg.textContent=(p.cause.self?'Selbsttreffer · ':p.cause.friendly?'Teamtreffer · ':'')+w.name+(p.cause.bounce?' · Abpraller':'')+'\n'+w.hint+'\n'+msg.textContent
   }
   if(!$('rankings').hidden&&s.t%10===0)rankings()
 }
@@ -290,13 +448,33 @@ function size(){
   board.resize()
 }
 new ResizeObserver(size).observe($('field'))
+// The server repeats a short subtitle across snapshots. Play it only once.
+let lastBotCall
+function teamRadio(s){
+  const line=s.botCall
+  const el=$('botCall')
+  el.hidden=!line
+  if(!line||line.at===lastBotCall)return
+  lastBotCall=line.at
+  const bot=s.players.find(p=>p.id===line.id)
+  if(!bot||!botLines[line.key]){el.hidden=true;return}
+  el.textContent='◉  '+bot.name.replace(/ · Bot$/,'')+'  ·  '+botLines[line.key][1]
+  if(s.t-line.at<25)sound('bot',line.key,{sound:prefs.sound,voiceIndex:bot.avatar})
+}
 let firstPlay=true
 function snapshot(s){
   const was=state
   state=s
+  if(!was||was.mode!==s.mode)guide()
+  if(was?.phase==='play'&&(s.phase!=='play'||(board===squad)!==tactical()))board.release()
+  board=tactical()?squad:classic
+  $('play').classList.toggle('mission',tactical())
   const changed=was?.phase!==s.phase||was?.seed!==s.seed
   if(changed){
-    if(s.phase!=='play')releaseMouse()
+    if(s.phase!=='play'){stopSounds();releaseMouse();shopping(false)}
+    else startSounds(mapName(),prefs)
+    $('message').hidden=true
+    lastBotCall=null;$('botCall').hidden=true
     $('menu').hidden=s.phase!=='lobby'
     $('play').hidden=s.phase!=='play'
     for(const d of [$('rules'),$('preferences')])d.close()
@@ -305,7 +483,7 @@ function snapshot(s){
     size()
     if(s.phase==='play'){
       $('board').style.cursor=own()?'none':'auto'
-      $('board').setAttribute('aria-label',arenas[s.arena][0])
+      $('board').setAttribute('aria-label',mapName())
       lastTop=null;lastNoise=0;lastPickup=0;$('pickup').hidden=$('signal').hidden=true;note('')
       angle=own()?.a||0;locked=false;reset()
       if(firstPlay&&party.watching&&was?.phase!=='lobby'){
@@ -326,9 +504,11 @@ function snapshot(s){
       releaseMouse();reset()
       note(own().cause?.bite?'Von Zombies erwischt':'Ausgeschieden',1500)
     }
-    hud()
+    if(tactical())squadHud(s,was)
+    else hud()
     if(!was?.players.find(v=>v.id===id)?.alive&&active()){angle=own().a;motion.reset()}
     board.accept(s,id,prefs,sound)
+    teamRadio(s)
   }
 }
 
@@ -344,12 +524,13 @@ function command(action='',force=false){
     if(ax||ay){angle=Math.atan2(ay,ax);cursor=null}
     else if(cursor)angle=aim(cursor,angle)
   }
-  if(combo&&(x||y)){action='slide';combo=false}
-  const fire=!!value('fire'),quiet=!!value('quiet')
-  const a=Math.round(angle*1000)/1000,now=performance.now(),next=[x,y,a,fire,quiet].join()
+  if(!tactical()&&combo&&(x||y)){action='slide';combo=false}
+  const fire=!!value('fire'),quiet=!!value('quiet')||tactical()&&!!value('slide')
+  const use=!!(value('use')||value('combo')),zoom=!!(value('zoom')||value('lock')),crouch=!!value('crouch')
+  const a=Math.round(angle*1000)/1000,now=performance.now(),next=[x,y,a,fire,quiet,use,zoom,crouch].join()
   if(!force&&!action&&(now-sent<12||next===last&&now-sent<135))return
   last=next;sent=now
-  send({type:'input',tick:state.t,seed:state.seed,seq:++seq,x,y,a,fire,quiet,action})
+  send({type:'input',tick:state.t,seed:state.seed,seq:++seq,x,y,a,fire,quiet,use,zoom,crouch,action,cameraScale:camera.scale,pitch:camera.targetPitch})
 }
 function reset(){
   keys.clear();held.clear();axes={};combo=false;cursor=null;motion.reset()
@@ -358,6 +539,13 @@ function reset(){
 function press(key){
   unlock()
   if(key==='ranks')return toggle()
+  if(tactical()){
+    if(key==='shop'&&state.stage==='buy')return shopping($('shop').hidden)
+    if(key==='bomb')key='drop'
+    if(key==='quick'&&state.stage==='buy')shopping(false)
+    command(['swap','reload','slot0','slot1','slot2','drop','throw','cycle','quick'].includes(key)?key:'',true)
+    return
+  }
   if(key==='lock'){locked=!locked;motion.reset()}
   if(key==='combo')combo=true
   command(['swap','slide','reload','bomb','slot0','slot1','slot2'].includes(key)?key:'',true)
@@ -368,7 +556,8 @@ function release(key){
 }
 function down(code,e){
   if(modal()||$('play').hidden)return
-  const key=party.keys.action(game,code)
+  const missionKeys={Mouse2:'zoom'}
+  const key=tactical()&&missionKeys[code]||party.keys.action(game,code)
   if(!key)return
   e.preventDefault()
   if(keys.has(code)||e.repeat)return
@@ -378,7 +567,7 @@ function up(code){
   const key=keys.get(code)
   if(keys.delete(code))release(key)
 }
-addEventListener('keydown',e=>{if(!e.metaKey&&!e.ctrlKey&&!e.altKey)down(e.code,e)})
+addEventListener('keydown',e=>{if(!e.metaKey&&(!e.ctrlKey||tactical())&&!e.altKey)down(e.code,e)})
 addEventListener('keyup',e=>up(e.code))
 addEventListener('blur',()=>{releaseMouse();reset()})
 addEventListener('lancade-keys',()=>{reset();controls();layout=null})
@@ -408,6 +597,13 @@ function mouse(e){
   if(a!=null){angle=a;cursor=null}
 }
 const canvas=$('board')
+canvas.addEventListener('wheel',e=>{
+  if(modal()||$('play').hidden||e.ctrlKey||e.metaKey)return
+  e.preventDefault()
+  cameraWheel(camera,e,canvas.clientHeight)
+  note(e.shiftKey?'Kameraneigung · '+Math.round(camera.targetPitch)+'°':'Kamera · '+Math.round(camera.scale*100)+' %',850)
+  command('',true)
+},{passive:false})
 // Pointer Lock delivers mousemove even in browsers that suppress pointermove.
 canvas.onpointermove=e=>{if(!document.pointerLockElement)mouse(e)}
 canvas.onmousemove=e=>{if(document.pointerLockElement===canvas)mouse(e)}
@@ -476,10 +672,13 @@ function frame(now){
   if(state){
     poll()
     if(!$('play').hidden){
-      const next=board.prepare(state,id,now)
+      cameraStep(camera,now,reduced.matches)
+      prefs.cameraScale=camera.scale
+      prefs.tilt=camera.pitch*Math.PI/180
+      const next=board.prepare(state,id,now,camera.scale)
       if(modal()){if(!paused){releaseMouse();reset()}paused=true}
       else {paused=false;command()}
-      board.draw(state,id,next,prefs,angle,locked,cursor)
+      board.draw(state,id,next,prefs,angle,locked,cursor,!!value('map'))
     }
   }
   requestAnimationFrame(frame)
@@ -497,15 +696,14 @@ function connect(){
   }
   socket.onclose=({code})=>{
     if(stopped||socket!==ws)return
-    releaseMouse();reset();$('start').disabled=true
+    stopSounds();releaseMouse();reset();$('start').disabled=true
     if(code>=4001&&code<=4004){note(code===4002?'In einem anderen Tab aktiv.':'Spiel geschlossen.');return}
     note('Verbindung unterbrochen · Verbinde erneut …')
     retry=setTimeout(connect,650)
   }
 }
-addEventListener('pagehide',()=>{releaseMouse();stopped=true;clearTimeout(retry);ws?.close()})
+addEventListener('pagehide',()=>{stopSounds();releaseMouse();stopped=true;clearTimeout(retry);ws?.close()})
 await ready
-guide()
 controls()
 connect()
 requestAnimationFrame(frame)

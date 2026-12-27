@@ -32,9 +32,11 @@ export function effects(c,now,{from,to,progress},reduced){
     const length=(reduced?14:24+Math.sin(age*1.23)*2+Math.cos(age*.78)*2)*size
     c.save()
     c.translate(x,y)
-    glow(-2,6,6+size*10,outer)
+    const flame=me&&globalThis.lcPersonal?.flame
+    const tint=flame===1?'#4ed4ff':flame===2?'#e961ff':outer
+    glow(-2,6,6+size*10,tint)
     // The hot core stays attached to the nozzle. Outer flame trails behind.
-    for(const [color,f,w] of [[outer,1,4],[inner,.74,3.2],[white,.48,1.8]]){
+    for(const [color,f,w] of [[tint,1,4],[flame?'#e4faff':inner,.74,3.2],[white,.48,1.8]]){
       const h=length*f,bend=h*.36
       c.fillStyle=color;c.beginPath();c.moveTo(-w,0)
       c.quadraticCurveTo(-w-1,h*.45,-bend,h)

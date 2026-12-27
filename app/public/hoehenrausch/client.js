@@ -27,8 +27,9 @@ const art=painter($('tower'),p=>{
 })
 const demo=painter($('sample'))
 const pickups=pickupPanel($('pickups'),$('legend'))
-const options={music:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,contrast:false,large:false,opacity:95,audio:true,landing:true}
+const options={music:true,contrast:false,large:false,opacity:95,audio:true,landing:true}
 try{Object.assign(options,JSON.parse(localStorage.getItem('hoehenrausch.v1')))}catch{}
+Object.defineProperty(options,'reduced',{get:()=>LANcadeMotion.matches,enumerable:true})
 function prefs(){
   sound.set(options.audio,options.music)
   $('audio').setAttribute('aria-pressed',String(options.audio))
@@ -95,9 +96,9 @@ function menu(){
     $(key).value=value
   }
   display($('distance'),state.settings.seconds<120?'Kurzrunde bis zum Zeitlimit':'Andocken ab '+goal(state.settings)+' m')
-  $('courseRow').hidden=state.session||(!host&&!state.course)
-  $('course').readOnly=!host
-  $('randomize').hidden=!host
+  $('courseRow').hidden=state.session
+  $('course').disabled=!host
+  $('randomize').disabled=!host
   if(!host||document.activeElement!==$('course'))
     $('course').value=state.course
   $('count').textContent=all.length+' / 12'

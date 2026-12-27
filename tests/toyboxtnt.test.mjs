@@ -445,3 +445,29 @@ for(const n of [1,2]){
     assert(round.awards.every(a=>round.participantIds.includes(a.playerId)))
   })
 }
+
+test('personal animal choices are exclusive, survive profile updates and replace bot picks',t=>{
+  const [host,guest]=roster(2)
+  const room=createGame({host})
+  t.after(()=>room.close())
+  function join(user){
+    const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,close(){this.emit('close')},
+      send(raw){this.state=JSON.parse(raw).state},input(m){this.emit('message',JSON.stringify(m))}})
+    room.connect(ws,user)
+    return ws
+  }
+  const h=join(host),g=join(guest)
+  h.input({type:'fill',level:1})
+  g.input({type:'figure',id:host.id,avatar:9})
+  h.input({type:'figure',avatar:9})
+  for(const avatar of [-1,12,1.3,'4',null])g.input({type:'figure',avatar})
+  room.updateUser({...guest,name:'Ada',avatar:3})
+  const back=join(guest)
+  h.input({type:'figure',avatar:6})
+  assert.deepEqual(back.state.players.slice(0,2).map(p=>p.avatar),[6,9])
+  assert.equal(new Set(h.state.players.map(p=>p.avatar)).size,12)
+  h.input({type:'start'})
+  back.input({type:'figure',avatar:1})
+  assert.equal(h.state.phase,'play')
+  assert.deepEqual(h.state.players.slice(0,2).map(p=>p.avatar),[6,9])
+})

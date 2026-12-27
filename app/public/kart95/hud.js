@@ -319,20 +319,25 @@ function lanHud(c,art,font,road,state,focus,shown,compact){
     }
   }
   if(!trial&&!road.arena){
-    const coins=Math.min(10,Math.max(0,focus.hudCoins??focus.coins??0))
-    const x=mid-(s.doubleItems?139:106)
-    c.fillStyle='#002929';c.fillRect(x-2,17,68,20)
-    tile(88,24,x,19,8,8,2);tile(80,24,x+16,19,8,8,2)
-    for(const [i,d] of [Math.floor(coins/10),coins%10].entries()){
-      if(!coins&&(tick&8))c.drawImage(warningDigit(font),x+32+16*i,19,16,16)
-      else tile(8*d,24,x+32+16*i,19,8,8,2)
+    const coins=Math.max(0,focus.hudCoins??focus.coins??0)
+    const value=String(coins).padStart(2,'0')
+    // Keep the right edge clear of the active item and reserve slot.
+    const right=mid-(s.doubleItems?75:42)
+    const scale=16*(value.length+2)<=right-4?2:1
+    const size=8*scale,width=size*(value.length+2),x=right-width,y=27-size/2
+    c.fillStyle='#002929';c.fillRect(x-2,17,width+4,20)
+    tile(88,24,x,y,8,8,scale);tile(80,24,x+size,y,8,8,scale)
+    for(let i=0;i<value.length;i++){
+      const left=x+size*(i+2)
+      if(!coins&&(tick&8))c.drawImage(warningDigit(font),left,y,size,size)
+      else tile(8*Number(value[i]),24,left,y,8,8,scale)
     }
     const age=tick-focus.coinChanged
     if(enhanced&&age>=0&&age<48&&focus.coinDelta){
       const label=(focus.coinDelta>0?'+':'')+focus.coinDelta
       const y=39+(state.reduced?0:Math.round(4*Math.max(0,1-age/12)))
-      c.fillStyle='#061524';c.fillRect(x+48-label.length*3,y,label.length*6+5,11)
-      pixelText(c,label,x+51-label.length*3,y+2,focus.coinDelta>0?'#ffe75c':'#ff7365')
+      c.fillStyle='#061524';c.fillRect(right-16-label.length*3,y,label.length*6+5,11)
+      pixelText(c,label,right-13-label.length*3,y+2,focus.coinDelta>0?'#ffe75c':'#ff7365')
     }
   }
   if(trial)return

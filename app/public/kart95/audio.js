@@ -1,6 +1,7 @@
 import {packs,cupFor,tracks,BRAKE} from './track-core.js'
 import {scale} from './physics.js'
 import {terrainSounds} from './terrain-sounds.js'
+import {engineFamily,passSound,traffic} from './rival-audio.js'
 import {soundDriver} from './drivers.js'
 import {circuitContact,circuitDriver,circuitTire,circuitWall} from './gba-surfaces.js'
 import {fallVoices,panelVoices,themes,repeats} from './gba-materials.js'
@@ -43,6 +44,8 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     [key,{url:terrainAssets?.get(file)??'./'+file+'.ogg',loopStart:0,loopEnd:command>255?1.2:0}]))
   let ctx,bus,bank,state,focus,last,preview,muted=false,marker='',resultTimer,finalTimer,lastFinalTick=-1
   // Camera changes reset the mixer, but a finish cue belongs to the whole heat.
+  const localCore=!lobby
+  let stompVoice=0,lastPass=-Infinity
   let flagRound=null,whistleRound=null,contact=null
   const files=new Map(),voices=new Map()
   const $=id=>document.getElementById(id)
@@ -57,7 +60,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
         console.warn(err)
       })
       files.set(clip.url,buffer)
-      if(files.size>24)files.delete(files.keys().next().value)
+      if(files.size>40)files.delete(files.keys().next().value)
     }
     return files.get(clip.url)
   }
@@ -72,6 +75,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     }
   }
   function breeze(amount){
+    if(globalThis.LANcadeAudio?.effects===false)return
     if(!amount||!ctx.createBuffer||!ctx.createBiquadFilter){stop('wind');return}
     if(!voices.has('wind')){
       const node=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain()
@@ -90,21 +94,24 @@ export function kartAudio({lobby=true,terrainAssets}={}){
   function reset(){
     clearTimeout(resultTimer);clearTimeout(finalTimer);finalTimer=null
     for(const slot of voices.keys())stop(slot)
-    marker='';last=null;lastFinalTick=-1;contact=null
+    marker='';last=null;lastFinalTick=-1;contact=null;lastPass=-Infinity
   }
-  function play(slot,key,gain=1,rate=1,repeat=false,event,elapsed=0){
+  function play(slot,key,gain=1,rate=1,repeat=false,event,elapsed=0,pan){
+    if(globalThis.LANcadeAudio?.[slot==='music'?'music':'effects']===false)return
     const clip=key==='horn'?{url:'./super-horn.wav'}:key==='fireball'?{url:'./fire-flower.ogg'}:terrain[key]??bank?.[key]??(key?.startsWith('dx')?packs.find(p=>p.id==='deluxe')?.audio?.[key]:null)
     if(!ctx||muted||!clip)return
     const old=voices.get(slot)
     if(repeat&&old?.url===clip.url&&(event==null||old.event===event)){
+      Object.assign(old,{rate,gain,pan})
       if(old.node){
+        old.stereo?.pan.setTargetAtTime(pan,ctx.currentTime,.035)
         old.node.playbackRate.setTargetAtTime(rate,ctx.currentTime,.045)
         old.level.gain.setTargetAtTime(gain,ctx.currentTime,.02)
       }
       return
     }
     stop(slot)
-    const voice={url:clip.url,event,requested:ctx.currentTime}
+    const voice={url:clip.url,event,rate,gain,pan,requested:ctx.currentTime}
     voices.set(slot,voice)
     load(clip).then(buffer=>{
       if(voices.get(slot)!==voice)return
@@ -114,10 +121,16 @@ export function kartAudio({lobby=true,terrainAssets}={}){
       if(clip.loopEnd){
         node.loop=true;node.loopStart=clip.loopStart;node.loopEnd=Math.min(buffer.duration,clip.loopEnd)
       }
-      node.playbackRate.value=rate;level.gain.value=gain
-      node.connect(level).connect(bus)
+      node.playbackRate.value=voice.rate;level.gain.value=voice.gain
+      node.connect(level)
+      if(voice.pan!=null&&ctx.createStereoPanner){
+        voice.stereo=ctx.createStereoPanner()
+        voice.stereo.pan.value=voice.pan
+        level.connect(voice.stereo)
+        voice.stereo.connect(bus)
+      }else level.connect(bus)
       node.onended=()=>{
-        node.disconnect();level.disconnect()
+        node.disconnect();level.disconnect();voice.stereo?.disconnect()
         if(voices.get(slot)===voice)voices.delete(slot)
       }
       // Joining or unmuting mid-star should not replay its opening.
@@ -144,8 +157,11 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     cue('finish',.85)
   }
   function mix(s,p){
-    const stateTick=state?.tick??-1
-    state=s;focus=p
+    const before=state,stateTick=state?.tick??-1
+    // The local core passes live references. Preserve the previous
+    // positions and event counters just like two separate LAN snapshots.
+    state=localCore&&s?.players?{...s,players:s.players.map(q=>({...q}))}:s
+    focus=p
     if(!s){reset();bank=null;flagRound=null;return}
     if(s.phase==='lobby')flagRound=null
     const lobby=s.phase==='lobby'||s.ballot?.raceNumber===1,track=tracks[s.settings.track]
@@ -155,7 +171,8 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     if(!ctx||!bank||muted)return
     if(lobby){
       if(marker!=='lobby'){reset();marker='lobby'}
-      song(isMenu()?'menu':'title')
+      if(window.lancadeRoomMusic===false)stop('music')
+      else song(isMenu()?'menu':'title')
       return
     }
     if(!p)return
@@ -253,6 +270,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
       }else if(s.tick< -100)cue('start',.85)
     }
     const previous=last?.id===p.id?last:null
+    if(!previous)lastPass=-Infinity
     last=p
     const modern=s.settings.preset&&s.settings.preset!=='snes'
     const finalRate=modern?1.18:1.14
@@ -309,7 +327,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
         }
       }
     }
-    const family=[0,2,1,3,0,2,1,3][soundDriver(p.driver)]
+    const family=engineFamily(p)
     // Countdown and a bogged start can rev while road speed is still zero.
     const revs=Math.min(1,Math.max(0,((p.revs??256)-256)/(0x3000-256)))
     const speed=s.settings.speedFx&&!p.rescue?Math.max(0,Math.min(1,(p.v-14)/20)):0
@@ -323,6 +341,11 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     else stop('warning')
     const circuit=gba&&themes[track.id]!=null&&bank['floor-70']
     const floor=(song,gain=.65)=>cue('floor-'+song,gain)
+    const wallKey=q=>circuit?'floor-'+(q.wallMaterial===132?124:circuitWall(track.id)):wallSounds[(q.wallMaterial&6)>>1]
+    const {engine,events,pass}=traffic(s,p,before,previous,wallKey)
+    if(engine)play('rival','motor'+engine.family,engine.gain,engine.rate,true,undefined,0,engine.pan)
+    else stop('rival')
+    for(const [slot,fx] of events)play('near-'+slot,fx.key,fx.gain,1,false,undefined,0,fx.pan)
     const ground=tyreSound(p,track.theme)
     const tire=circuit&&!p.rescue&&!p.rocket&&!p.crush&&!p.moleTicks&&p.finish==null&&
       circuitTire(p,track.id,p.held&BRAKE,p.v/scale)
@@ -346,6 +369,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     const fired=key=>p[key]!=null&&p[key]!==previous[key]
     if(fired('coinPrize')||fired('coinPickup')||p.coins>previous.coins)cue('coin')
     if(p.coinPrize!=null&&s.tick>=p.coinPrize+8&&(stateTick<p.coinPrize+8))play('coin-2','coin',.7)
+    if(fired('groundPickup'))cue('slotend',.48)
     if(fired('panelHit')||p.pending&&!previous.pending)cue('item')
     if(p.roll>0&&!p.moleTicks)play('roulette','roulette',.48,1,true)
     else{
@@ -384,10 +408,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     else if(fired('fireShot')&&!fired('dxThrow'))cue('fireball',.72)
     else if(!p.feather&&p.ammo<previous.ammo&&![15,19,20,27,29,30,31].includes(previous.item)&&
       !(p.deluxeItems&&[9,10,12,14,25].includes(previous.item)))cue('throw',.48)
-    if(fired('wallHit')){
-      if(circuit)floor(p.wallMaterial===132?124:circuitWall(track.id),.78)
-      else cue(wallSounds[(p.wallMaterial&6)>>1],.78)
-    }
+    if(fired('wallHit'))play('wall-hit',wallKey(p),.78)
     if(circuit&&fired('floorCue'))floor(p.floorSound)
     if(circuit&&themes[track.id]===8&&p.water>=137&&previous.water<137)floor(182)
     // Crash_pole itself has no dedicated command. Use the existing
@@ -398,11 +419,17 @@ export function kartAudio({lobby=true,terrainAssets}={}){
       const gain=.6*(1-Math.hypot(q.x-p.x,q.y-p.y)/45)
       if(gain>0)cue(q.poleSound,gain)
     }
-    if(fired('stompTick'))cue(p.stompSound,.72)
-    if(fired('pipeHit'))cue('shell',.78)
-    else if(fired('kartHit'))cue(p.kartSound,.84)
+    // The three samples already encode distance. Keep their transients
+    // above the engine and allow consecutive landings to overlap.
+    if(p.stompTick>stateTick&&p.stompTick<=s.tick&&p.stompSound){
+      play('stomp-'+(stompVoice++%3),p.stompSound,2.1)
+    }
+    if(fired('propHit'))play('enemy-hit','kartcpu',.77)
+    if(fired('blockHit'))play('defense','shellhit',.78)
+    if(fired('pipeHit'))play('prop-hit','shell',.78)
+    if(fired('kartHit')&&p.kartHit!==p.propContact)play('kart-hit',p.kartSound,.84)
     if(circuit&&p.grabTicks&&!previous.grabTicks)floor(162)
-    else if(fired('itemHit'))cue(p.hitSound,.88)
+    if(fired('itemHit'))play('item-hit',p.hitSound,.88)
     else if(p.spin>previous.spin&&ground!=='groundspin'&&!p.floorSpin)cue('spin')
     const lifted=q=>q.fall?.water&&q.fall.duration&&q.fall.duration+1-q.rescue>=q.fall.wait-27
     const emerging=lifted(p)&&!lifted(previous)||p.waterExit&&!previous.waterExit||previous.water>0&&!p.water&&!p.rescue
@@ -436,9 +463,13 @@ export function kartAudio({lobby=true,terrainAssets}={}){
       floor(125,.8)
       floor(panelVoices[circuitDriver(p)][p.mini?1:0],.52)
     }else if(p.turbo>previous.turbo||p.boost>previous.boost+5)cue('boost',.85)
-    if(fired('strike'))cue(p.strikeSound,.84)
+    if(fired('strike'))play('strike',p.strikeSound,.84)
     else if(p.hits>previous.hits&&!fired('kartHit'))cue('shell')
-    if(modern?fired('passAt'):p.rank<previous.rank)cue('pass',.58)
+    const gained=modern?fired('passAt'):p.rank<previous.rank
+    if((gained||pass)&&s.tick-lastPass>24){
+      play('rank-change',gained?passSound(p):pass,.73)
+      lastPass=s.tick
+    }
     if(!p.mini&&previous.mini)cue('grow',.45)
   }
   function unlock(context){
@@ -452,6 +483,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     if(muted)reset()
     else update(state,focus)
   }
+  if(lobby)window.addEventListener('lancaderoommusic',()=>update(state,focus))
   if(!lobby)return {update,unlock,mute,reset,get active(){return !!bank}}
   $('pack').addEventListener('change',()=>{
     preview=$('pack').value;update(state,focus);cue('select')

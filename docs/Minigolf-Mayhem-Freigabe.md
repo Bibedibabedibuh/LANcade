@@ -1,6 +1,6 @@
 # Minigolf Mayhem · 42 Bahnen
 
-Die drei Themenkurse sind direkt in den Einstellungen wählbar. Im **Mayhem Marathon** spielst du die Spalten nacheinander von links nach rechts. Unter **Schnupperrunde** kannst du die drei fett markierten Bahnen spielen. Die Nummer vor dem Namen stammt aus der [Bahnenwerkstatt](Minigolf-Mayhem-Werkstatt.html). Die vorherigen Themenkurse findest du im Auswahlmenü unter **Classic**.
+Die drei Themenkurse sind direkt in den Einstellungen wählbar. Im **Mayhem Marathon** spielst du die Spalten nacheinander von links nach rechts. Die drei ursprünglich freigegebenen Bahnen sind fett markiert. Die Nummer vor dem Namen stammt aus der [Bahnenwerkstatt](Minigolf-Mayhem-Werkstatt.html).
 
 ## Kursfolge
 
@@ -23,7 +23,7 @@ Alle 42 mit fünf Sternen bewerteten Pläne sind berücksichtigt, auch die 15 au
 | 13 | 45 Die Zahnreihe | 39 Fährbetrieb | 49 Rundlauf |
 | 14 | 47 Das Tresorschloss | 41 Drei Etagen | 50 Alles auf eine Linie |
 
-## Schnupperrunde
+## Die drei Beispielbahnen
 
 1. **Bankgeschäft** · Par 2. Die schrägen Banden sollen sich vom Boden und den Mauern außerhalb der Straße abheben. Teste zwei einfache Putts mit Ablage in der Ecke und einen direkten Schlag über die untere Bande.
 2. **Windmühle** · Par 2. Vier Flügel drehen sich einmal in fünf Sekunden. Der Ball reagiert auf die Bewegung der Flügel. Achte beim Zielen auf den freien Durchlass unter der Nabe.
@@ -98,7 +98,7 @@ Create one original fullscreen 16:9 horizontal video game environment texture. A
 
 </details>
 
-### Motive der Schnupperrunde
+### Motive der Beispielbahnen
 
 Die drei ursprünglichen Bahnen verwenden je ein eigenes Hintergrundbild. Die weiteren 39 Bahnen verwenden neun neue Umgebungsmotive. Das Spiel zeichnet die individuelle Bahn, Banden, Hindernisse, Ball, Zielhilfe und Fahne in derselben Koordinatenebene. Die Terrainpfeile zeigen bergauf in Gold und bergab in Türkis. Die Einfahrt in eine Röhre trägt einen goldenen Pfeil nach unten, der Ausgang einen türkisen Pfeil nach oben.
 

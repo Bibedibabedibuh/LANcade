@@ -1,5 +1,8 @@
-import {flag,sphere} from './equipment.js'
+import {holeBase,flag,sphere} from './equipment.js'
+import {boss} from './materials.js'
 import {drawPlan} from './workshop-art.js'
+import {local,cover,pose} from './blue-motion.js'
+import {grassFringe} from './surface-art.js'
 import {trackRoll} from './roll.js'
 import {site,backdrop,motion,mechanisms} from './world-art.js'
 import {HZ,courses,W,H,clamp,narrow,onMat} from './courses.js'
@@ -9,11 +12,6 @@ import {deg,preview} from './flight.js'
 
 export const colors=['#fffdf1','#ff615c','#48e6ff','#ffd741','#c092ff','#ff76be','#84f575','#ff934d','#8fb6ff','#ffd0a1','#9eeeda','#fea6bb']
 const ink='#15394f',cream='#fff1cf',gold='#ffd76d',red='#af3d23'
-const images=[0,1,2,"sea0","sea1","sea2"].map(i=>{const a=new Image();a.src=i+'.webp';return a})
-const harbor=new Image()
-harbor.src='harbor.png'
-const courtyard=new Image()
-courtyard.src='dust.png'
 const canvas=document.querySelector('#course'),ctx=canvas.getContext('2d')
 let screen,scale=1,rotation=0,camera
 function line(points,color,width=2,dash=[]){
@@ -44,15 +42,11 @@ function label(x,y,t,z=22,bg=cream,fg=ink){
   ctx.restore()
 }
 function background(hole){
-  const c=courses[hole]
-  if(c.art==='dust')return courtyard
-  if(c.scene!=null)return site(c.scene)
-  if(c.channels)return harbor
-  return images[c.theme==null?hole:3+c.theme]
+  return site(courses[hole].scene)
 }
-function landscape(g,hole,tick,focus,less){
+function landscape(g,hole,tick,focus,less,players){
   const c=courses[hole],image=background(hole)
-  if(c.plan)return drawPlan(g,c,image,tick,focus)
+  if(c.plan)return drawPlan(g,c,image,tick,focus,players,less)
   if(c.scene!=null){
     backdrop(g,c)
     motion(g,c,tick,focus,less)
@@ -89,6 +83,7 @@ export function paintCard(card,hole){
     g.lineWidth=5;g.strokeStyle='#231722';g.beginPath();g.arc(0,0,31,0,Math.PI*2);g.stroke()
     sphere(g,31,colors[0])
     g.restore()
+    holeBase(g,c,0,true)
     flag(g,c,0,true)
     card.dataset.ready='true'
   }
@@ -103,7 +98,25 @@ export function paintCard(card,hole){
 }
 function terrain(s,less,now,focus){
   const c=courses[s.hole]
-  landscape(ctx,s.hole,s.tick,focus,less)
+  landscape(ctx,s.hole,s.tick,focus??s.players.find(p=>!p.done&&p.tilt!=null),less,s.players)
+  if(c.posts?.length)for(const e of s.events){
+    if(e.type!=='bumper')continue
+    const t=(s.tick-e.t)/36
+    if(t<0||t>=1)continue
+    const post=c.posts.find(o=>o.k==='k'&&Math.hypot(o.x-e.x,o.y-e.y)<o.r+24)
+    if(!post)continue
+    ctx.save();ctx.translate(post.x,post.y)
+    const pulse=Math.sin(t*Math.PI*2.7)*(1-t)**2
+    if(!less)boss(ctx,post.r*(1+.21*pulse),c.theme,true)
+    ctx.globalAlpha=(1-t)**2
+    dot(0,0,post.r*(less?1:1+t*.9),'transparent','#fffabb',7)
+    dot(0,0,.58*post.r,'#fff6acb0')
+    if(!less)for(let i=0;i<9;i++){
+      const a=i*Math.PI*2/9,r=post.r*(1.1+t*.9)
+      line([r*Math.cos(a),r*Math.sin(a),(r+12)*Math.cos(a),(r+12)*Math.sin(a)],'#ffda62',4)
+    }
+    ctx.restore()
+  }
   if(c.art==='dust'||c.scene!=null){
     if(focus&&!focus.shots){
       const {x,y,w,h}=c.mat
@@ -148,7 +161,7 @@ function terrain(s,less,now,focus){
       dot(ch.out.x,ch.out.y,51+Math.sin(now/100)*6,'transparent',ch.color,4)
     }
   }
-  if(s.hole===2){
+  if(!c.plan&&s.hole===2){
     // Wide open ramp overlays the illustrated diagonal. The lower rail continues to the shore.
     ctx.save()
     ctx.beginPath()
@@ -196,7 +209,7 @@ function terrain(s,less,now,focus){
     line([x-56,y-105,x+56,y-105],ink,8)
     line([x-56,y-105,x-56+(active?left/(4*HZ):1)*112,y-105],gold,4)
   }
-  flag(ctx,c,less?0:now/330)
+  holeBase(ctx,c,less?0:now/330)
   if(!less&&!c.channels&&c.scene==null&&c.art!=='dust'){
     // Circular ripples and foam on open sea, away from the putting surface.
     const water=[[[276,186],[1360,209],[1237,130]],[[732,555],[914,632],[838,367]],[[239,392],[1096,318],[1201,592]]]
@@ -235,7 +248,8 @@ function ball(p,s,mine,less,watched){
     }
   }
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-rotation)
-  if(p.inside){
+  if(p.deckScale)ctx.scale(p.deckScale,p.deckScale)
+  else if(p.inside){
     ctx.globalAlpha*=.73
     ctx.scale(.8,.8)
   }
@@ -246,7 +260,8 @@ function ball(p,s,mine,less,watched){
     line([0,0,0,-height],cream,2,[3,6])
     ctx.translate(0,-height);ctx.scale(size,size)
   }
-  if(mine||watched){
+  const pref=globalThis.lcPersonal||{}
+  if(mine?pref.mark!==false:watched){
     ctx.setLineDash([r*1.72,r*.87])
     dot(0,0,r*1.65,'transparent','#130d1bcb',5)
     dot(0,0,r*1.65,'transparent',gold,2.8)
@@ -264,7 +279,15 @@ function ball(p,s,mine,less,watched){
   if(safe&&s.contacts&&!p.inside&&!p.z){
     ctx.setLineDash([4,5]);dot(0,0,r*1.27,'transparent','#17101cc4',3.5);dot(0,0,r*1.27,'transparent','#fff',2);ctx.setLineDash([])
   }
-  sphere(ctx,r,color,p.slot+1,rolls.get(p.slot).q,p.z>0,rotation)
+  if(mine&&pref.ball===1)dot(0,0,r,color,ink,2)
+  else sphere(ctx,r,color,p.slot+1,rolls.get(p.slot).q,p.z>0,rotation)
+  if(mine&&pref.ball===2)dot(0,0,r,'transparent','#adfff7',4)
+  if(mine&&pref.pattern)label(0,0,pref.pattern===1?'○':'★',r,'white')
+  if(!p.z&&!p.inside)for(const o of courses[s.hole].parts??[]){
+    if(o.k!=='z')continue
+    const density=cover(o,...local(o,p))
+    if(density)grassFringe(ctx,r,density)
+  }
   ctx.restore()
 }
 function point(x,y){return new DOMPoint(x,y).matrixTransform(screen)}
@@ -341,9 +364,13 @@ export function draw(s,hero,follow,aim,less,now,overview,effects=[]){
       }
       gap+=Math.hypot(x-px,y-py);px=x;py=y
       if(gap>12&&Math.hypot(x-hero.x,y-hero.y)>46+len){
-        dot(x,y,4.4,kind==='air'?'#65faed':'white',ink,1.5);gap=0
+        const style=globalThis.lcPersonal?.line
+        if(style===2)line([x,y,x+8*Math.cos(a),y+8*Math.sin(a)],'white',4)
+        else dot(x,y,style===1?6:4.4,style===1?gold:kind==='air'?'#65faed':'white',ink,1.5)
+        gap=0
       }
     }
+    if(globalThis.lcPersonal?.power)label(hero.x,hero.y+50,Math.round(power)+' %',19,gold)
     arrow(hero.x+35*Math.cos(a),hero.y+35*Math.sin(a),a,len,gold,7)
   }
   if(!less)for(const e of s.events){
@@ -367,24 +394,47 @@ export function draw(s,hero,follow,aim,less,now,overview,effects=[]){
   // Use interpolated world positions even when overlapping balls share a label.
   for(const p of s.players)rolls.set(p.slot,trackRoll(rolls.get(p.slot),p,s,less))
   if(!less)for(const e of effects)sink(e,now)
-  const alive=s.players.filter(p=>!p.done&&!p.reset&&!p.dnf)
+  if(!less)for(const p of s.players){
+    if(p.done||p.dnf)continue
+    const drain=p.convey?.kind==='drain'
+    if(!drain&&!(p.reset&&courses[s.hole].plan===20))continue
+    const n=drain?p.convey.n:s.tick-p.reset+Math.round(1.2*HZ)
+    if(n<0||n>=54)continue
+    const x=drain?p.convey.sx:p.x,y=drain?p.convey.sy:p.y
+    const opening=courses[s.hole].parts.find(o=>drain?o.k==='a'&&Math.hypot(o.x-x,o.y-y)<=o.r+1:o.k==='c')
+    if(!opening)continue
+    const f=n/54
+    sink({x:x+(opening.x-x)*f*.66,y:y+(opening.y-y)*f*.66,slot:p.slot,start:now-n,duration:54},now)
+  }
+  const alive=s.players.filter(p=>!p.done&&!p.reset&&!p.dnf&&
+    p.convey?.kind!=='drain'&&(!p.transit||courses[s.hole].channels[p.transit.index].platform))
   const tee=alive.filter(p=>!p.shots)
   // Keep the focused ball in front. Number tags share a row when several
   // players follow the same line during the protected start.
   const groups=[]
   for(const p of alive.sort((a,b)=>Number(b===focus)-Number(a===focus))){
-    let x=p.x,y=p.y
+    let x=p.x,y=p.y,deckScale
+    if(p.transit){
+      const b=pose(courses[s.hole].channels[p.transit.index].platform,s.tick)
+      deckScale=b.scale
+      x=b.x+(x-b.x)*deckScale;y=b.y+(y-b.y)*deckScale
+    }
+    if(courses[s.hole].plan===19){
+      const board=courses[s.hole].parts[0]
+      if(Math.abs(x-board.x)<=board.w/2&&Math.abs(y-board.y)<=board.h/2)
+        y+=(x-board.x)*(focus?.tilt??p.tilt??-1)*.061
+    }
     if(!p.shots&&tee.length>1&&p!==focus&&!courses[s.hole].mat){
       const n=tee.indexOf(p),a=n*2*Math.PI/tee.length+Math.PI*.13
       const radius=Math.max(98,43/scale)
       x+=radius*Math.cos(a);y+=radius*Math.sin(a)
       line([p.x,p.y,x,y],ink,1.3,[2,6])
     }
-    const group=groups.find(q=>Math.abs(p.z-q.p.z)<25&&Math.hypot(q.x-x,q.y-y)<Math.max(33,22/scale))
+    const group=groups.find(q=>(p.z>0)===(q.p.z>0)&&Math.abs(p.z-q.p.z)<25&&Math.hypot(q.x-x,q.y-y)<Math.max(33,22/scale))
     if(group)group.extra.push(p.slot)
-    else groups.push({p,x,y,extra:[]})
+    else groups.push({p,x,y,deckScale,extra:[]})
   }
-  for(const {p,x,y,extra} of groups.reverse()){
+  for(const {p,x,y,extra,deckScale} of groups.reverse().sort((a,b)=>a.p.z-b.p.z)){
     if(extra.length&&courses[s.hole].mat&&!p.shots){
       label(x-48,y,'+'+extra.length,16)
     }else if(extra.length){
@@ -399,9 +449,10 @@ export function draw(s,hero,follow,aim,less,now,overview,effects=[]){
       }
     }
     if(!s.contacts&&p!==focus&&focus)ctx.globalAlpha=.5
-    ball({...p,x,y},s,p===hero,less,follow===p.slot)
+    ball({...p,x,y,deckScale},s,p===hero,less,follow===p.slot)
     ctx.globalAlpha=1
   }
+  flag(ctx,courses[s.hole],less?0:now/330)
   if(vertical&&courses[s.hole].scene==null&&courses[s.hole].gate&&point(...courses[s.hole].gate).y<top+54){
     const t=new DOMPoint(w/2,top+24).matrixTransform(screen.inverse())
     label(t.x,t.y,s.gate>s.tick&&s.tick>=0?'TOR ↖  '+((s.gate-s.tick)/HZ).toFixed(1)+' s':'TOR ↑',21)

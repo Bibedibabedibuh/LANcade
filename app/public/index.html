@@ -16,6 +16,7 @@
 <script src="/art.js" defer></script>
 <script src="/keys.js" defer></script>
 <script src="/lobby-jazz.js" defer></script>
+<script src="/lobby-tracks.js" defer></script>
 <script src="/brawl-audio.js" defer></script>
 <script src="/brawl.js" defer></script>
 <script src="/series.js" defer></script>
@@ -61,7 +62,7 @@
 </defs></svg>
 <div id="home">
 <header><div class="wrap top">
-<div id="brand"><img src="/logo.svg" alt=""><b>LAN<i>CADE</i></b><small id="lobbyVersion" title="Version der Lobby"></small></div>
+<div id="brand"><img src="/lancade-logo.webp" alt="LANcade" width="960" height="144"><small id="lobbyVersion" title="Version der Lobby"></small></div>
 <div class="grow"></div>
 <button id="language" type="button" class="language" translate="no" title="Deutsch / English" aria-label="Deutsch / English"><span lang="de">DE</span><span lang="en">EN</span></button>
 <button class="subtle" id="other" hidden>Party beitreten <svg><use href="#arrow"/></svg></button>
@@ -86,11 +87,7 @@
 <canvas id="skyline" aria-hidden="true"></canvas>
 <div class="sceneTop">
 <button id="rosterButton" aria-haspopup="dialog" title="Alle Spieler anzeigen"><i class="dot"></i><b id="total">0 online</b><svg><use href="#users"/></svg><span id="myPing" class="ping">– ms</span></button>
-<button id="lobbyMusic" aria-label="Jazz-Lounge-Musik" aria-pressed="true">
-  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/><path class="off" d="M3 3l18 18"/></svg>
-  <b>Jazz</b>
-</button>
-<button id="brawlSound" aria-label="Lobby-Ton" aria-pressed="true"><svg><use href="#speaker"/></svg></button>
+<button id="partyAudio" aria-haspopup="dialog" aria-controls="audioSettings" aria-label="Audio"><svg><use href="#speaker"/></svg><b>Audio</b></button>
 </div>
 <div id="people"></div>
 <div id="prize" hidden aria-label="Dildo Deluxe"></div>
@@ -169,9 +166,9 @@
 <div class="bottom"><div class="facts"><span>Bomben &amp; Cartoon-Blut</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Toybox TNT für alle schließen" aria-label="Toybox TNT schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="triggerfriends" class="card">
-<div class="art"><canvas id="triggerArt" width="960" height="494"></canvas><h3>TRIGGER <span>TAILS</span></h3></div>
-<div class="bottom"><div class="facts"><span>Arena & Koop · Cartoon-Gewalt</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
-<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Trigger Tails für alle schließen" aria-label="Trigger Tails schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<div class="art"><canvas id="triggerArt" width="960" height="494"></canvas><h3>TRIGGER <span>SQUAD</span></h3></div>
+<div class="bottom"><div class="facts"><span>Taktik · Arena · Koop</span><span><svg><use href="#users"/></svg><b>1–12</b></span></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Trigger Squad für alle schließen" aria-label="Trigger Squad schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="hoehenrausch" class="card">
 <div class="art"><canvas id="pogoArt" width="960" height="494"></canvas><h3>POGO <span>RUSH</span></h3></div>
 <div class="bottom"><div class="facts"><span>Sprungrennen</span><span><svg><use href="#users"/></svg><b>2–12</b></span></div>
@@ -268,6 +265,17 @@
     </button>
   </div>
 </aside>
+<dialog id="audioSettings" aria-labelledby="audioTitle">
+<button class="x" aria-label="Schließen">×</button>
+<h2 id="audioTitle">Audio</h2>
+<p>Für die Party-Lobby und alle Spiele auf diesem Gerät</p>
+<button id="lobbyMusic" class="audio-switch" aria-pressed="true">Musik</button>
+<button id="brawlSound" class="audio-switch" aria-pressed="true">Soundeffekte</button>
+<label for="partyTrack">Musik der Party-Lobby</label>
+<select id="partyTrack" aria-describedby="trackDescription"></select>
+<div id="trackDescription" role="status"></div>
+<button id="jazzMix" class="audio-switch" aria-pressed="false" hidden>Jazzfassungen</button>
+</dialog>
 <dialog id="scoresDialog" aria-labelledby="scoreTitle">
 <button class="x" aria-label="Schließen">×</button>
 <h2 id="scoreTitle">Punktestand</h2>
@@ -289,7 +297,7 @@
 <button data-bind="tauziehen">Gib ihm Tauziehen</button>
 <button data-bind="hoehenrausch">POGO RUSH</button>
 <button data-bind="toyboxtnt">Toybox TNT</button>
-<button data-bind="triggerfriends">Trigger Tails</button>
+<button data-bind="triggerfriends">Trigger Squad</button>
 <button data-bind="aimgott">Aim Gott</button>
 <button data-bind="galaxy">Galaxy</button>
 <button data-bind="bugbusters">Pixel Plague</button>
@@ -459,7 +467,7 @@
 <p><strong>So zielst du</strong><br>Beweg die Maus, bis die Scheibe im festen Fadenkreuz ist, und schieß mit Linksklick. Esc gibt die Maus frei. Ein Klick ins Spielfeld fängt sie wieder ein. Deine Mausempfindlichkeit stellst du von 0,1 bis 10,0 ein. Voreingestellt ist 2,5. Ohne Maussperre klickst du direkt auf die Scheibe. Mit WASD oder den Pfeiltasten zielst du frei, mit der Leertaste schießt du. Nach einem Fehlschuss hängt die Wartezeit von deiner Waffe ab. Jede Runde beginnt ohne Zoom. Mit der AWP wechselst du per Rechtsklick, Z oder „Zoom“ erst auf Stufe 1, dann auf Stufe 2 und zurück zur normalen Sicht.</p>
 <p><strong>Lobby-Action</strong><br>Lauf auf jemanden zu und schubs ihn oder schwing die Faust. Das rosa Wurfobjekt aus Jetoni Wars gibt es nur einmal. Geh hin, wähle „Aufheben“ und dann „Werfen“. Im Stand zielst du automatisch auf die nächste Person. „Rülpsen“ und „Furzen“ haben zwei Sekunden gemeinsame Pause. Über den Lautsprecher schaltest du den Lobby-Ton für dich aus.</p>
 <p><strong>Deine Tasten</strong><br>Über das Tastatursymbol kannst du für jedes Spiel eigene Tasten wählen. Deine Belegung wird unter deinem Spielernamen im Browser gespeichert.</p>
-<p><strong>Trigger Tails</strong><br>Jeder gegen jeden im Dunkeln. Mit WASD laufen und mit der Maus zielen. Nur im Licht siehst du Gegner. Wände, Kisten und geschlossene Türen versperren die Sicht. Enthält Cartoon-Gewalt mit Blut und Körperteilen. Die Darstellung lässt sich vor dem Spielen und Zuschauen lokal ändern.</p>
+<p><strong>Trigger Squad</strong><br>Spielt um Bombenplätze oder Geiseln in zwei Teams. WASD bewegt, die Maus zielt, B öffnet den Shop und E führt Missionsaktionen aus. Alternativ stehen Deathmatch, Last Tail Standing und Zombie Survival zur Auswahl. Blut und Treffer lassen sich lokal reduzieren oder abschalten.</p>
 <p><strong>Toybox TNT</strong><br>Leg Bomben, dreh die Weichen und bring deine Freunde zur Explosion. Mit WASD oder den Pfeiltasten laufen, mit der Leertaste eine Bombe legen. Erst mit dem Kickenden Schuh kannst du Bomben schubsen. Der Host kann bis zu elf Bots hinzufügen. Das Spiel zeigt übertriebene Cartoon-Gewalt. Blut kannst du auf deinem Gerät ausschalten.</p>
 <p><strong>Jetoni Wars</strong><br>Mit „+ Bot“ holst du dir einen Gegner in die Lobby. Lege Rundendauer und Start-Jetonis fest. Sobald alle bereit sind, startet der Host die Runde. Du kannst auch mit Bots trainieren.</p>
 <p><strong>Beitreten</strong><br>Verbinde deinen PC mit dem Netzwerk des Hosts. Öffne den Einladungslink oder die Gästeadresse im Browser.</p>

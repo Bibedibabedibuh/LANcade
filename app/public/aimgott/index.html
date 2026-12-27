@@ -89,12 +89,12 @@
       <div id="audience" hidden></div>
       <section id="loadout">
         <div class="row"><h3>Deine Seite</h3>
-          <label id="teamToggle"><input type="checkbox" id="teams" disabled> Teammodus</label>
+          <label id="teamToggle"><input type="checkbox" id="teams" aria-describedby="teamInfo" disabled> Teammodus</label>
         </div>
-        <p id="teamInfo" hidden></p>
+        <p id="teamInfo">CT gegen T · Punkte zählen gemeinsam. Sabotage trifft nur das andere Team.<strong id="teamWarning" hidden>Beide Teams brauchen mindestens einen Spieler oder Bot.</strong></p>
         <div class="choice">
-          <button data-side="ct" aria-pressed="true"><b>CT</b> M4</button>
-          <button data-side="t" aria-pressed="false"><b>T</b> Kalaschnikow</button>
+          <button data-side="ct" aria-pressed="true"><b>CT</b> Counter Terrorist</button>
+          <button data-side="t" aria-pressed="false"><b>T</b> Terrorist</button>
         </div>
       </section>
       <div id="settings">
@@ -128,7 +128,6 @@
       <footer>
         <button class="lc-start" id="start" disabled>Runde starten</button>
         <b id="wait" hidden></b>
-        <button id="back" class="secondary">Zur Party-Lobby</button>
       </footer>
       <section id="customRules" aria-labelledby="customTitle" hidden>
         <form id="ruleForm">
@@ -141,10 +140,6 @@
                 <input id="roundGoal" type="number" inputmode="numeric" min="1" step="1" required>
                 <button type="button" id="more" aria-label="Einen Punkt mehr">+</button>
               </div>
-            </div>
-            <div class="row" id="ruleActions">
-              <button id="closeRules" type="button">Abbrechen</button>
-              <button id="applyRules" type="submit">Übernehmen</button>
             </div>
             <p id="customHint"></p>
           </header>

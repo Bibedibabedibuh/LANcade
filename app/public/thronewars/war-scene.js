@@ -83,7 +83,7 @@ export class WarScene{
     this.map=view.map
     this.theme=biome(view.map.land)
     this.config={land:view.map.land,wait:0,gore:view.room.options.gore??0}
-    this.reduced=matchMedia('(prefers-reduced-motion: reduce)')
+    this.reduced=globalThis.LANcadeMotion
     this.pitch=readPitch()
     this.keys={has:key=>view.keys.has(key.slice(5).toLowerCase())}
     this.vx=this.vy=0

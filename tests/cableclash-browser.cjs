@@ -151,7 +151,7 @@ async function run(){
     await h.locator('#powers:not(:checked)').waitFor({state:'attached'})
     await h.locator('#powers').check()
     await h.locator('#powers:checked').waitFor({state:'attached'})
-    await tab(h,2)
+    await tab(h,0)
     await h.locator('#players .line').first().waitFor()
     guest=await page(url+'?spiel=kabelsalat','Mika')
     const g=guest.frameLocator('iframe')
@@ -175,16 +175,28 @@ async function run(){
       await g.locator('#'+key+':checked').waitFor({state:'attached'})
     }
     await shot(guest,'arena-setup-mobile')
-    await g.locator('#rule').filter({hasText:'die meisten Glieder'}).waitFor()
+    await g.locator('#rule').filter({hasText:'die meisten Glieder'}).waitFor({state:'attached'})
     assert.equal(await g.locator('#mode').inputValue(),'collected')
     assert.ok(await g.locator('#mode').isDisabled())
+    const hostLook={cableStyle:'neon',plugStyle:'fiber',highlight:'glow',nameTags:'all',gridStyle:'contrast'}
+    const guestLook={cableStyle:'pixel',plugStyle:'usb',highlight:'pulse',nameTags:'off',gridStyle:'off'}
+    for(const [frame,look] of [[h,hostLook],[g,guestLook]]){
+      for(const [key,option] of Object.entries(look))await frame.locator('#'+key).selectOption(option)
+    }
     await readyAll(browser)
     await h.locator('#start').click()
     await h.locator('#countdown').waitFor({state:'visible'})
     await h.locator('#countdown').waitFor({state:'hidden'})
     assert.equal(host.state.players.length,8)
     assert.equal(host.state.end,90000)
+    assert.equal(host.state.options.arena,'maze')
     assert.equal(host.state.options.mode,'collected')
+    for(const [page,id,look] of [[host,guest.uid,guestLook],[guest,host.uid,hostLook]]){
+      const other=page.state.players.find(p=>p.id===id)
+      assert.equal(other.cableStyle,look.cableStyle)
+      assert.equal(other.plugStyle,look.plugStyle)
+      for(const key of ['highlight','nameTags','gridStyle'])assert.ok(!(key in other))
+    }
     assert.ok(host.state.options.wrap&&host.state.blocks.length&&host.state.portals.length===6)
     assert.deepEqual(guest.state.portals,host.state.portals)
     assert.deepEqual(guest.state.blocks,host.state.blocks)
@@ -234,7 +246,6 @@ async function run(){
     await h.locator('#players .line').nth(1).waitFor({state:'attached'})
   }else{
     await host.click(card)
-    await tab(h,2)
     await h.locator('#fill').click()
     await h.locator('#players .line').nth(11).waitFor()
     await h.locator('#players select').first().selectOption('2')

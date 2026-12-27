@@ -4,9 +4,10 @@ import {palette} from './art.js'
 import {cast} from './viruses.js'
 import {boards} from './board.js'
 import {hud} from './hud.js'
-import {hues,goal,remaining,coop,newModes,survival} from './rules.js'
+import {hues,goal,remaining,newModes,survival} from './rules.js'
+import {finale} from './finale.js'
 
-const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const reduced=globalThis.LANcadeMotion
 const narrow=matchMedia('(max-aspect-ratio: 6/5)')
 const t=(de,en)=>document.documentElement.lang==='en'?en:de
 export function sample(el,shell,four){
@@ -24,19 +25,30 @@ export function renderer(canvas){
  const {library,restored,info,attack,clock}=hud(art,actors,t)
  const opponents=monitor(art,actors,t)
  const {g,txt,center,box,group,piece,white,accent,yellow,red}=art
- const ocean=document.getElementById('ocean'),sea=palette(ocean)
- let view,lastDraw=0,reaction,winAt=null
- // Draw the environment independently from the fixed-aspect playfield.
- function backdrop(){
-  const ratio=innerWidth/innerHeight,w=Math.max(1440,810*ratio)
-  const height=Math.min(1440,Math.round(innerHeight*devicePixelRatio))
-  const width=Math.round(height*ratio)
+ const ocean=document.createElement('canvas'),sea=palette(ocean)
+ const finish=finale(art,actors,restored)
+ let view,lastDraw=0,reaction
+ // The retro filter samples #field alone. Blend glows and antialiased
+ // edges against an opaque background before passing it the frame.
+ function backdrop(compact){
+  const vw=compact?720:1440,vh=compact?1296:810
+  const ratio=Math.max(1,innerWidth)/Math.max(1,innerHeight)
+  const width=Math.min(4096,Math.round(Math.max(compact?720:1536,ratio*(compact?1296:864))))
+  const height=Math.min(4096,Math.max(1,Math.round(width/ratio)))
   if(ocean.width!==width||ocean.height!==height){
+   canvas.width=width;canvas.height=height
    ocean.width=width;ocean.height=height
+   const w=Math.max(1440,810*width/height)
+   sea.g.fillStyle='#030f24'
+   sea.g.fillRect(0,0,width,height)
    sea.g.setTransform(height/810,0,0,height/810,(width-w*height/810)/2,0)
    sea.background(w)
   }
-  g.clearRect(0,0,1440,1296)
+  g.resetTransform()
+  g.drawImage(ocean,0,0)
+  const scale=Math.min(width/vw,height/vh)
+  g.setTransform(scale,0,0,scale,(width-vw*scale)/2,(height-vh*scale)/2)
+  g.lineJoin='round';g.lineCap='round'
  }
  function mascot(v,x,y,z){
   const sec=v.ms/1000
@@ -86,7 +98,7 @@ export function renderer(canvas){
   feedback(v,49,94,47)
  }
  function memory(v){
-  const {p,progress,players,compact,overview,options}=v
+  const {p,progress,players,compact,overview}=v
   if(!compact&&progress.width<=18&&!overview){
    const size=progress.width===12?49:42
    const x=(1440-size*progress.width)/2
@@ -126,7 +138,7 @@ export function renderer(canvas){
   g.save()
   g.beginPath();g.rect(x-18,y-20,visible*s+36,s*14+42);g.clip()
   v.preview=[w/2-60,h-94]
-  grid(p,x-start*s,y,s,v)
+  grid(p,x-start*s,y,s,{...v,viewport:{x,w:visible*s}})
   g.restore()
   if(cols>visible){
    box(x,y-23,visible*s,5,'#114c64')
@@ -135,7 +147,7 @@ export function renderer(canvas){
   const u=h-94
   txt(progress.left+' / '+progress.total+t(' VIREN',' VIRUSES'),36,u,26*f,accent)
   p.next.forEach(([a,b],i)=>piece(w/2+(i?10:-106),u-22,46,a,b,v.prefs.shell))
-  const status=options.split?t('TRENNER ','SPLITTER ')+p.charge+'/4'+(p.reserve?' +1':''):players.length+t(' SPIELER',' PLAYERS')
+  const status=players.length+t(' SPIELER',' PLAYERS')
   txt(status,w-36,u,22*f,white,'right')
   if(v.team)center(v.team.map(i=>players.find(q=>q.field===i)?.name.slice(0,3).toUpperCase()).join(' + '),w/2,u+39,19,yellow)
   else if(reaction?.msg)center(reaction.msg,w/2,u+39,19,accent)
@@ -150,7 +162,7 @@ export function renderer(canvas){
   grid(p,72,200,64,v)
   txt(t('DANACH','NEXT'),38,1150,20,accent)
   p.next.forEach(([a,b],i)=>piece(132+i*102,1128,45,a,b,v.prefs.shell))
-  if(options.split)txt(t('TRENNER','SPLITTER')+'  '+p.charge+'/4'+(p.reserve?'  +1':''),411,1152,20,accent)
+  txt(t('BESTE KETTE','BEST CHAIN')+(p.best?'  ×'+p.best:'  –'),411,1152,20,accent)
   const evt=v.progress,mode=options.mode
   const status=mode==='boss'?'Boss '+evt.tier+' · '+evt.left+' HP':mode==='swap'?t('Feld ','Board ')+p.field+' · '+evt.left+t(' Viren',' viruses'):mode==='rush'?p.kills+t(' entfernt',' cleared'):survival(mode)?evt.alive+t(' im Spiel',' still in'):t('Bibliothek','Library')+'  '+Math.round(v.ratio*100)+' %'
   txt(status,38,1208,23,accent)
@@ -158,51 +170,17 @@ export function renderer(canvas){
   attack(v,315,1206)
   feedback(v,72,200,64)
  }
- function finish(v){
-  const {p,compact,ratio,options}=v,x=compact?360:720,y=compact?760:495
-  const team=coop(options.mode)
-  const cleared=team?v.progress.won:newModes[options.mode]?p.rank===1:p.finish!=null
-  winAt??=v.now
-  const f=v.still?1:Math.min(1,(v.now-winAt)/875)
-  if(cleared){
-   const cy=y-225
-   if(f<.8)group(x,cy,2.9*(1-f*f),()=>actors.boss('finish',0,options.mode==='boss'?v.progress.tier:1))
-   if(!v.still)for(let i=0;i<130;i++){
-    const r=f*(130+i%29*16),u=x+Math.sin(i*2.4)*r,a=cy+Math.cos(i*2.4)*r
-    const c=[accent,white,yellow,red][i%4]
-    if(i%5===0)center(i%2,u,a,22,c)
-    else box(u,a,4+i%11,4+i%11,c)
-   }
-  }else mascot(v,x,y-225,2.7)
-  if(cleared&&!newModes[options.mode]){
-   restored(v,x,y+223)
-  }
-  group(x,y,compact?.78:1,()=>{
-   box(-405,-50,810,220,'#031932ef',26,accent,2)
-   center(v.mode,0,-8,24,accent)
-   center(team?(cleared?t('GEMEINSAM GESCHAFFT','TEAM VICTORY'):t('ZEIT ABGELAUFEN','TIME UP')):newModes[options.mode]?(cleared?t('SIEG','VICTORY'):t('RUNDE BEENDET','ROUND OVER')):cleared?t('BIBLIOTHEK BEREINIGT','LIBRARY CLEAN'):t('RUNDE BEENDET','ROUND OVER'),0,57,51,white)
-   center(newModes[options.mode]?(team?Math.round(v.ratio*100)+' % · '+t('Teamfortschritt','Team progress'):p.kills+t(' Viren beseitigt',' viruses cleared')):p.name.slice(0,18)+'  ·  '+(goal(options)-remaining(p))+' / '+goal(options)+'  ·  '+(cleared?(p.finish/1000).toFixed(2)+' s':Math.round(ratio*100)+' %'),0,126,25,accent)
-  })
- }
  function draw(now=performance.now()){
   if(!view||canvas.parentElement.hidden||document.hidden)return
   lastDraw=now
   const v=view
   v.now=now;v.still=reduced.matches;v.ms=v.still?0:now
   v.compact=narrow.matches
-  const w=v.compact?720:1536
-  if(canvas.width!==w){
-   canvas.width=w;canvas.height=v.compact?1296:864
-   canvas.parentElement.classList.toggle('compact',v.compact)
-  }
-  g.setTransform(w/ (v.compact?720:1440),0,0,w/(v.compact?720:1440),0,0)
-  g.lineJoin='round';g.lineCap='round'
   if(reaction&&now>reaction.until)reaction=null
   v.cues=effects.live(now)
   v.team=v.cues.findLast(e=>e.team?.length>1)?.team
-  const lostNow=v.outro&&v.p.outAt===v.time&&survival(v.options.mode)
-  const final=!lostNow&&(v.outro||!coop(v.options.mode)&&v.p.finish!=null&&!v.spectating)
-  backdrop()
+  const final=v.outro
+  backdrop(v.compact)
   if(final)finish(v)
   else if(v.options.mode==='shared')memory(v)
   else if(v.overview){
@@ -232,7 +210,7 @@ export function renderer(canvas){
    draw()
   },
   tick(now){if(view&&now-lastDraw>=32&&!reduced.matches)draw(now)},
-  reset(){view=null;reaction=null;effects.reset();winAt=null},
+  reset(){view=null;reaction=null;effects.reset()},
   react(pose,msg,chain,count,ms=780){reaction={pose,msg,chain,until:performance.now()+ms}},
   cue:effects.cue,
   draw

@@ -47,7 +47,10 @@ export function palette(canvas){
    if(circuit)for(const d of [-1,1])line([d*(w/2-7),-6,d*(w/2-7),4,d*(w/2-13),10],'#b4faff',2)
    for(const [p,k] of b?[[-z/2,a],[z/2,b]]:[[0,a]])group(p,0,1,()=>{
     if(gel){dot(0,0,h*.35,colors[k]);oval(-6,-8,5,2,white)}
-    symbol(0,0,k,h*.21,gel?ink:colors[k])
+    const p=globalThis.lcPersonal
+    if(p?.finish===1)for(const d of [-1,1])line([d*h*.34,-h*.23,d*h*.34,h*.23],'#fff9',h*.065)
+    if(p?.finish===2)for(const d of [-1,1])dot(d*h*.34,0,h*.07,'#fff')
+    symbol(0,0,k,p?.symbols?h*.29:h*.21,p?.symbols?'#fff':gel?ink:colors[k])
    },v?-Math.PI/2:0)
   },v?Math.PI/2:0)
  }

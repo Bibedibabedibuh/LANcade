@@ -33,9 +33,8 @@ export class Arena{
    return p.i===a.i||j===a.i||p.i===k||j===k
   })
  }
- canDrop(b,split){
-  const cells=land(this.grid,b.active,split)
-  if(!cells)return false
+ canDrop(b){
+  const cells=land(this.grid,b.active)
   const {i,d}=b.active
   const starts=[i,i+delta(d,this.width)]
   return !this.boards.some(other=>{
@@ -76,27 +75,23 @@ export function sharedPlan(b,level,rng){
    const next=move(grid,p,a)
    if(next!==p&&!arena.collides(b,next))q.push({p:next,path:path.concat(a)})
   }
-  for(const cut of b.charge===4?[false,true]:[false]){
-   const pos=land(grid,p,cut)
-   if(!pos)continue
-   const g=grid.slice()
-   place(g,p,cut)
-   let score=-path.length-Number(cut)*12
-   for(const i of pos){
-    score-=Math.floor(i/w)**2
-    for(const d of [1,w]){
-     let run=1,virus=0
-     for(const sign of [-1,1])for(let j=1;j<=3;j++){
-      const k=i+d*j*sign
-      if(d===1&&Math.floor(k/w)!==Math.floor(i/w)||(g[k]&COLOR)!==(g[i]&COLOR))break
-      if(g[k]&BUG)virus++
-      run++
-     }
-     if(run>1)score+=(run>=4?100:run*5)*(1+virus)
+  const g=grid.slice()
+  const pos=place(g,p)
+  let score=-path.length
+  for(const i of pos){
+   score-=Math.floor(i/w)**2
+   for(const d of [1,w]){
+    let run=1,virus=0
+    for(const sign of [-1,1])for(let j=1;j<=3;j++){
+     const k=i+d*j*sign
+     if(d===1&&Math.floor(k/w)!==Math.floor(i/w)||(g[k]&COLOR)!==(g[i]&COLOR))break
+     if(g[k]&BUG)virus++
+     run++
     }
+    if(run>1)score+=(run>=4?100:run*5)*(1+virus)
    }
-   options.push({score,path:path.concat(cut?'split':'drop')})
   }
+  options.push({score,path:path.concat('drop')})
  }
  options.sort((a,b)=>b.score-a.score)
  return options[Math.floor(rng()*Math.min(3-level,options.length))].path

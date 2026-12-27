@@ -31,6 +31,10 @@ export const raceOptions = {
       'Replay the course', 'Keep the same obstacles for the rematch or get a new random course.']
   ],
   jumpprix: [
+    ['#weather','Wetter','Wähle die Kulisse im Freien. Wechselhaft ändert das Wetter im Lauf der Runde. Die Steuerung bleibt gleich.',
+      'Weather','Choose an outdoor effect. Variable weather changes during the round. Controls stay the same.'],
+    ['#daylight','Tageszeit','Der Tagesverlauf folgt der Rundenzeit oder den Missionszielen. Innenräume behalten ihr eigenes Licht. Das Grafikprofil Original blendet die Effekte aus.',
+      'Time of day','The cycle follows round time or mission progress. Interiors keep their own lighting. Original graphics disable these effects.'],
     ['#track','Rennstrecke','Wähle die Strecke für alle Fahrer.','Race course','Choose the course for all racers.'],
     ['#contest','Spielmodus','Erobert Gebiete mit wechselnden Disziplinen oder Bestzeiten. In der Missionsrunde zählen gemeinsame Ziele.',
       'Game mode','Capture stages with challenges or fast times, or play shared missions.'],
@@ -90,8 +94,6 @@ export const raceOptions = {
       'Slipstream', 'Follow closely for one second, then pull out to pass.'],
     ['#driftSounds', 'Drift-Signale', 'Jede Funkenfarbe hat ihren eigenen Ton.',
       'Drift cues', 'Each spark colour has its own sound.'],
-    ['#speedFx', 'Tempoeffekte', 'Fahrtwind und Motor reagieren auf das Tempo. Beim Boost sprühen Funken, zwei Flammen pulsieren und die Kamera zieht sich kurz zurück.',
-      'Speed effects', 'Wind and engine respond to your speed. Boosts add a burst of sparks, pulsing exhaust flames and a brief camera pullback.'],
     ['#bonusAwards', 'Bonuspunkte', 'Bis zu sechs Auszeichnungen bringen je einen Rennpunkt.',
       'Bonus points', 'Up to six awards give one point each, with a limit of two per driver.'],
     ['#coinLine', 'Münzlinie außen', 'Sammle in einer Kurve pro Runde alle drei türkis markierten Münzen. Bei aktivem Drift-Turbo gibt es dafür einen blauen Schub.',

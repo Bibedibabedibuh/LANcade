@@ -1,6 +1,7 @@
 import {Presentation} from '../../presentation.mjs'
 import {defaults,modes} from './board.mjs'
 import {arenaFlags,preset,extras} from '../../public/cableclash/arena.js'
+import {publicStyles,validStyle} from '../../public/cableclash/styles.js'
 import {titles} from './events.mjs'
 import {createRound,advance,input,interval,rank} from './simulation.mjs'
 
@@ -15,7 +16,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   const player=id=>game?.players.find(p=>p.id===id)
   const humans=()=>[...clients.values()].filter(online)
   function lineup(){
-    return [...clients.values(),...bots].map((c,slot)=>({...seat(c),slot,botLevel:c.botLevel,online:c.botLevel!=null||online(c)}))
+    return [...clients.values(),...bots].map((c,slot)=>({...seat(c),...c.design,slot,botLevel:c.botLevel,online:c.botLevel!=null||online(c)}))
   }
   function status(){
     const roster=game?.players??lineup()
@@ -73,6 +74,13 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   }
   function handle(c,ws,m){
     const owner=c.id===host.id,p=player(c.id)
+    if(m.type==='design'){
+      if(game||!publicStyles.every(key=>validStyle(key,m[key])))return
+      if(publicStyles.every(key=>c.design?.[key]===m[key]))return
+      c.design={cableStyle:m.cableStyle,plugStyle:m.plugStyle}
+      broadcast(true)
+      return
+    }
     if(m.type==='turn'){
       if(!game||game.finished||m.round!==round||!p||p.dnf)return
       update()
@@ -108,7 +116,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
           do{
             if(clients.size+bots.length>=12)break
             const name=botNames.find(n=>!bots.some(b=>b.id==='cableclash-'+n))
-            bots.push({id:'cableclash-'+name,name:name+' · Bot',botLevel:m.level})
+            bots.push({id:'cableclash-'+name,name:name+' · Bot',botLevel:bots.at(-1)?.botLevel??m.level})
           }while(m.type==='fill')
         }else return
       }else return

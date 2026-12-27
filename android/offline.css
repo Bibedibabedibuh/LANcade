@@ -1,0 +1,11 @@
+#scene, #role, #status, #hostingActions, #other, #miniInvite, #hostingNotice, #dashboardBanner,
+#chatToggle, #share, #gameChat, #dashboardOpen, #modes, .accountLinks, .guestDivider, .accountHint,
+#rosterButton, #tip, #hint, .title .grow { display:none !important }
+#home .section { display:none }
+#home .title { margin:18px 0 }
+#home .title h1 { font-size:26px }
+#home .games { grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; padding-bottom:28px }
+#home .card .bottom { padding:10px }
+#home .card:focus-within { outline:4px solid #50f5c6; outline-offset:3px }
+#home .card .enter { min-height:40px }
+#home .card .facts { font-size:13px }

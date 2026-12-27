@@ -35,24 +35,43 @@ export function cupScreen(canvas,s,leaders,local,footer,reduced){
     pixelText(c,str,x+1,y+1,'#080827',width)
     pixelText(c,str,x,y,ink,width)
   }
+  const back=document.createElement('canvas')
+  let side
   function backdrop(){
-    rect(0,0,256,224,'#fff')
-    for(let y=0;y<224;y+=4)for(let x=y%8;x<256;x+=8)rect(x,y,4,4,'#c8d0f4')
+    // Extend the 4px checkerboard without stretching the 256x224 panel.
+    const extra=Math.max(0,Math.round(112*canvas.clientWidth/(canvas.clientHeight||224)-128))
+    if(side===extra)return
+    side=extra
+    canvas.width=256+2*side
+    c.imageSmoothingEnabled=false
+    c.translate(side,0)
+    rect(-side,0,canvas.width,224,'#fff')
+    const start=-8*Math.ceil(side/8)
+    for(let y=0;y<224;y+=4)for(let x=start+y%8;x<256+side;x+=8)rect(x,y,4,4,'#c8d0f4')
+    for(const dir of [-1,1])if(side){
+      const x=dir<0?0:256
+      const fade=c.createLinearGradient(x,0,x+dir*side,0)
+      fade.addColorStop(0,'#05052200')
+      fade.addColorStop(.55,'#050522ad')
+      fade.addColorStop(1,'#050522')
+      rect(dir<0?-side:256,0,side,224,fade)
+    }
     rect(8,15,240,200,'#07052d')
     for(let x=8;x<248;x++){
       const y=Math.round(148-17*Math.abs(Math.sin(x*.044))**4-6*Math.cos(x*.092))
       rect(x,y,1,215-y,'#535581')
     }
     for(let i=0;i<32;i++)rect(10+(i*113%235),19+(i*71%112),1,1,'#8983bf')
+    back.width=canvas.width;back.height=224
+    back.getContext('2d').drawImage(canvas,0,0)
   }
-  backdrop()
-  const back=document.createElement('canvas')
-  back.width=256;back.height=224;back.getContext('2d').drawImage(canvas,0,0)
   return ms=>{
+    backdrop()
     const race=ms<2250,sorted=ms>=4320
     const t=reduced?0:ms*.06
     const accent=race?'#ed2439':'#007bff'
-    c.drawImage(back,0,0)
+    c.drawImage(back,-side,0)
+    c.save();c.beginPath();c.rect(0,0,256,224);c.clip()
     if(badge.naturalWidth)for(let i=0;i<6;i++)c.drawImage(badge,idx%cols*size,Math.floor(idx/cols)*size,size,size,
       23+(i%3)*16+(i>=3?162:0),23,16,16)
     const title=race?'RESULTS':'STANDINGS'
@@ -111,5 +130,6 @@ export function cupScreen(canvas,s,leaders,local,footer,reduced){
     const note=sorted&&rows.some(r=>r.p.gpBonus)?'+1 BONUSVERSUCH':footer
     rect(8,200,240,15,'#15133e')
     text(note,128-Math.min(114,note.length*3),204,'#fff2a1')
+    c.restore()
   }
 }

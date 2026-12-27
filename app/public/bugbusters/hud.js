@@ -3,7 +3,7 @@ import {compareRace,newModes,coop,survival,hues,remaining,goal,BUG,COLOR,warning
 export const ordered=(players,mode)=>players.slice().sort((a,b)=>compareRace(a,b,mode))
 export const standing=(players,p,mode)=>1+players.filter(q=>compareRace(q,p,mode)<0).length
 export function hud(art,cast,t){
- const {g,txt,center,box,line,dot,glow,piece,poly,group,white,accent,yellow,red,blue}=art
+ const {g,txt,center,box,line,glow,piece,poly,group,white,accent,yellow,red,blue}=art
  const names=['Brickstorm','Galaxy Brawl','Cable Clash']
  const virusCount=n=>n+' '+(n===1?t('Virus','virus'):t('Viren','viruses'))
  const clock=sec=>Number.isFinite(sec)?Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'):'∞'
@@ -95,14 +95,7 @@ export function hud(art,cast,t){
   line([x-3,y+329,x+314,y+329],'#a0f4e469')
   txt(t('N Ä C H S T E   C H I P S','N E X T   C H I P S'),x,y+384,18,accent)
   p.next.forEach(([a,b],i)=>piece(x+1+i*154,y+421,61,a,b,prefs.shell))
-  if(options.split){
-   txt(t('TRENNER','SPLITTER')+(p.reserve?'   +1':''),x+2,y+540,22,white)
-   for(let i=0;i<4;i++){
-    const u=x+20+51*i
-    if(i<p.charge)glow(u,y+591,28,'#42fff48b')
-    dot(u,y+591,13,i<p.charge?accent:'#0c374a','#ceffff',2)
-   }
-  }else txt(t('BESTE KETTE','BEST CHAIN')+'   ×'+p.best,x,y+551,22,white)
+  txt(t('BESTE KETTE','BEST CHAIN')+(p.best?'   ×'+p.best:'   –'),x,y+551,22,white)
  }
  function attack(v,x,y){
   const {p,time,players}=v

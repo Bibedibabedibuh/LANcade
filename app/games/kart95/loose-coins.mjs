@@ -3,7 +3,7 @@ import {distance,racing} from './items.mjs'
 
 // Try the rear fan first, then rotate it away from walls and gaps.
 // Use world coordinates so mirrored tracks and spectator cameras agree.
-function landing(road,p,i,placed){
+export function landing(road,p,i,placed){
   const origin=p.heading??p.dir
   const side=(i%2?1:-1)*(road.mirror?-1:1)
   const angle=origin+Math.PI+side*(i<2?.62:1.55)
@@ -35,7 +35,7 @@ export function spillCoins(r,p){
   dropCoins(r,p,before-p.coins)
 }
 export function dropCoins(r,p,count){
-  const placed=[]
+  const placed=r.looseItems?.slice()??[]
   for(let i=0;i<count;i++){
     const {x,y}=landing(r.road,p,i,placed)
     placed.push({x,y})
@@ -50,7 +50,7 @@ export function collectLooseCoins(r){
     if(age>=600)return false
     let best,d2=4
     for(const p of r.players){
-      if(!racing(p)||p.air||p.spin||p.rocket||p.crush||p.coins>=p.coinLimit)continue
+      if(!racing(p)||p.air||p.spin||p.rocket||p.crush)continue
       if(p.n===coin.owner&&age<30)continue
       const d=distance(p,coin)
       if(d<d2){best=p;d2=d}

@@ -5,7 +5,7 @@ import {logo,piece} from './art.js'
 import {powers,selfPowers,enabledPowers,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,FAST_SPEED,events,FEVER_GOAL,FEVER_MS,OUTRO_MS} from './pieces.js'
 import {queue,draw} from './render.js'
 import {watchPad,menuAction} from './gamepad.js'
-import {play,tone,intensity,powerSound,coreSound,countdown,fanfare} from './music.js'
+import {play,tone,intensity,powerSound,coreSound,countdown,fanfare,setMusicArena} from './music.js'
 import {arenaPicker,showArena} from './arenas.js'
 import {ranking} from './rank.js'
 import {titles} from './standings.js'
@@ -28,7 +28,6 @@ let host=party.host
 window.addEventListener('partyreadychange',()=>{
   if(host===party.host)return
   host=party.host
-  $('scenes').replaceChildren()
   if(state?.phase==='waiting')menu()
   else if(state?.report&&!$('results').hidden)report(state,you,host,send)
 })
@@ -70,7 +69,7 @@ function endScreen(){
 }
 function finishAnimation(){
   const overlay=$('roundFinish'),start=performance.now()-OUTRO_MS-state.report.elapsed
-  const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+  const motion=!globalThis.LANcadeMotion?.matches
   if(overlay.hidden){
     overlay.hidden=false
     const age=OUTRO_MS+state.report.elapsed
@@ -109,12 +108,13 @@ function connect(){
     cancelAnimationFrame(outroFrame)
     state=msg
     showArena(msg.options.arena)
+    setMusicArena(msg.options.arena)
     if(changed){
       stop()
       stopReport()
       clearFlights()
       aimLaser(null)
-      $('audio').close();$('gallery').close()
+      $('audio').close()
       $('guide').close();$('settingGuide').close();$('cancel').close()
       $('menu').hidden=state.phase!=='waiting'
       $('roundFinish').hidden=true
@@ -139,7 +139,7 @@ function connect(){
     if(e.code!==4002)setTimeout(connect,900)
   }
 }
-arenaPicker(()=>host,value=>send('set',{key:'arena',value}))
+arenaPicker(value=>send('set',{key:'arena',value}))
 for(const c of document.querySelectorAll('.logo'))logo(c)
 for(const b of document.querySelectorAll('.help'))b.onclick=()=>{stop();$('guide').showModal()}
 $('close').onclick=()=>$('guide').close()
@@ -169,6 +169,7 @@ const powerChecks=Object.entries(powers).map(([name,text])=>{
   entry.append(icon,info)
   const copy=entry.cloneNode(true)
   info.querySelector('small').remove()
+  entry.dataset.tip=text
   $('items').append(copy)
   input.type='checkbox'
   input.id='power'+name
@@ -210,6 +211,7 @@ for(const entry of document.querySelectorAll('#setup .choices button, #settings 
   const control=entry.control||entry
   control.dataset.tip=entry.dataset.tip
   control.setAttribute('aria-description',entry.dataset.tip)
+  if(entry.closest('#powerChoices'))continue // Already listed in the power-up guide.
   tips.append(node('dt',entry.textContent.trim()),node('dd',entry.dataset.tip))
 }
 $('settingTips').onclick=()=>{
@@ -243,9 +245,16 @@ for(const [key,input] of checks){
 }
 function menu(){
   const {options:o,players,session}=state
-  for(const key of ['rules','goal'])for(const b of $(key).children)b.setAttribute('aria-pressed',b.value===o[key])
+  for(const card of $('scenes').children)card.disabled=!host
+  for(const key of ['rules','goal'])for(const b of $(key).children){
+    b.disabled=!host
+    b.setAttribute('aria-pressed',b.value===o[key])
+  }
   $('description').textContent=hints[o.rules]
-  for(const key of Object.keys(selectors))$(key).value=o[key]
+  for(const key of Object.keys(selectors)){
+    $(key).disabled=!host
+    $(key).value=o[key]
+  }
   $('strength').disabled=!host||o.rules==='classic'
   $('chaosSettings').hidden=!o.chaos
   const available=availableEvents(powerSettings(o,host)?o.rules:'battle')
@@ -587,7 +596,7 @@ function announce(text){
   clearTimeout(calloutTimer)
   label($('callout'),text)
   $('callout').hidden=false
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)animateCallout()
+  if(!globalThis.LANcadeMotion?.matches)animateCallout()
   calloutTimer=setTimeout(()=>$('callout').hidden=true,1050)
 }
 function animateCallout(){

@@ -21,10 +21,19 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
       seats.splice(i,1);slots.splice(i,1)
     }
     while(seats.length<count){
+      const previous=slots[seats.lastIndexOf(null)]
       seats.push(null)
       const next=formation(seats.length,teams,shared).at(-1)
+      if(previous){
+        next.difficulty=previous.difficulty
+        next.race=previous.race
+      }
       if(!shared||slots.some(s=>s.castle===next.castle&&s.team!==next.team)){
         next.castle=Array.from({length:12},(_,i)=>i).find(i=>!slots.some(s=>s.castle===i))
+      }
+      if(previous&&mode==='custom'){
+        next.team=previous.team
+        next.castle=previous.castle
       }
       slots.push(next)
     }

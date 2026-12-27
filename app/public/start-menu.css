@@ -1,6 +1,37 @@
 @import url("/ui-tokens.css");
 @import url("/start-screen.css");
 
+/* Keep native selection and keyboard handling, but let the browser paint
+   the open list in the page's colours instead of using an OS popup. */
+@supports (appearance:base-select) {
+  select:not([multiple],[size]:not([size="1"])) {
+    appearance:base-select;align-items:center;
+    &::picker(select) {
+      appearance:base-select;background:#0e172c;color:var(--lc-ink);
+      border:1px solid var(--lc-edge);border-radius:var(--lc-control);
+      padding:0;box-shadow:0 6px 18px #02051466;
+      max-block-size:min(50dvh,22rem);scrollbar-color:#526084 #0f1526
+    }
+    &::picker-icon {
+      content:"";flex:none;width:6px;height:6px;margin:-3px 2px 0 auto;
+      border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)
+    }
+    & option {padding:6px 10px;line-height:1.25;text-shadow:none;cursor:pointer}
+    & option:disabled {opacity:.55;cursor:default}
+  }
+  /* A block layout would put the picker icon below the value. */
+  .lc-ui .lc-config :is(label,#settings) select:not([hidden],[multiple],[size]) {
+    display:inline-flex
+  }
+}
+
+/* Show a single highlight on hover, keyboard focus or the current value. */
+select option:enabled:hover,
+select:not(:has(option:enabled:hover)) option:enabled:focus,
+select:not(:has(option:enabled:is(:hover,:focus))) option:enabled:checked {
+  background:#89FFEE!important;color:#0e172c!important;outline:none
+}
+
 /* Shared pre-game controls. Keep the artwork, preview and playing surface local. */
 .lc-ui[data-ui] .lc-setup {
   --lc-field-height:36px;
@@ -58,7 +89,7 @@
   &:enabled:active {transform:translateY(1px)}
   &:disabled {opacity:.55;cursor:default;box-shadow:none}
 }
-.lc-ui[data-ui] :is(.lc-setup,.lc-config) button.lc-start:enabled::before {
+.lc-ui[data-ui] :is(.lc-setup,.lc-config) button.lc-start::before {
   content:"";width:.65em;height:.8em;background:currentColor;flex:none;
   clip-path:polygon(0 0,100% 50%,0 100%)
 }
@@ -92,8 +123,6 @@
 .lc-ui[data-ui=dagebaem] .lc-setup :is(.index-number,.tiny-octagon) {display:none}
 .lc-ui[data-ui=galopp] .lc-setup .eyebrow::after {display:none}
 .lc-ui[data-ui=thronewars] .lc-setup .lc-start {width:100%}
-.lc-ui[data-ui=panic] .lc-setup #playSettings {border-color:var(--lc-edge);background-color:#10172b}
-.lc-ui[data-ui=panic] .lc-setup #playSettings select {background:var(--lc-raised);color:var(--lc-ink);border-color:#445373}
 .lc-ui[data-ui=jetoni] #body.lc-setup:has(.join-logo)>h2 {padding:0;border:0;text-align:center}
 
 @media(max-height:780px),(max-width:680px){

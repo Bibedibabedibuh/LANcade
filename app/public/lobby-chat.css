@@ -71,18 +71,18 @@ body:has(>#chatPanel:not([inert])){--dock:var(--chat-width)}
 #stage #chatToggle:hover{background:#233653}
 #stage #chatToggle span{display:none}
 /* POGO RUSH has a full-height course map on the right. */
-#stage:has(iframe[src="/hoehenrausch/"]) #chatToggle{top:auto;height:min(40px,7vh)}
+#stage:has(iframe[src="/hoehenrausch/"]:not(.room-open)) #chatToggle{top:auto;height:min(40px,7vh)}
 /* Keep the score column on the right of the Cable Clash arena unobstructed. */
-#stage:has(iframe[src="/cableclash/"]) #chatToggle{
+#stage:has(iframe[src="/cableclash/"]:not(.room-open)) #chatToggle{
   left:0;right:auto;border:1px solid #465477;border-left:0;border-radius:0 13px 13px 0;
   padding:0;width:38px
 }
-#stage:has(iframe[src="/cableclash/"]) #chatUnread{left:auto;right:-7px}
+#stage:has(iframe[src="/cableclash/"]:not(.room-open)) #chatUnread{left:auto;right:-7px}
 @media (max-width:950px){
-  #stage:has(iframe[src="/cableclash/"]) #chatToggle{top:116px;bottom:auto;height:36px}
+  #stage:has(iframe[src="/cableclash/"]:not(.room-open)) #chatToggle{top:116px;bottom:auto;height:36px}
 }
 @media(max-aspect-ratio:1/1){
-  #stage:has(iframe[src="/cableclash/"]) #chatToggle{top:44px;bottom:auto;left:92px;height:34px;border-radius:9px;border-left:1px solid #465477}
+  #stage:has(iframe[src="/cableclash/"]:not(.room-open)) #chatToggle{top:44px;bottom:auto;left:92px;height:34px;border-radius:9px;border-left:1px solid #465477}
 }
 /* In narrow windows slide the full-size view aside instead of squeezing its controls. */
 @media(max-width:719px){

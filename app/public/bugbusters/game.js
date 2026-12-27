@@ -1,9 +1,10 @@
 import {gameReport,statistics} from '../ceremony.js'
 import {botControls} from '../bot-controls.js'
-import {BUG,H,stride,move,land,remaining,goal,coop,survival,newModes} from './rules.js'
+import {BUG,H,stride,move,remaining,goal,coop,survival,newModes,closingMs} from './rules.js'
 import {sample,renderer} from './render.js'
 import {ordered} from './hud.js'
-import {mixer,contribute,fx,music,toggle,sound,unlock} from './audio.js'
+import {contribute,fx,music,toggle,sound,unlock} from './audio.js'
+import {ending} from './finale.js'
 
 const party=parent.PARTY
 if(!party)location.replace('/?spiel=bugbusters')
@@ -12,15 +13,32 @@ const node=(tag,cls)=>{const el=document.createElement(tag);el.className=cls;ret
 const text=(el,value)=>{if(el.textContent!==String(value))el.textContent=value}
 const t=(de,en)=>document.documentElement.lang==='en'?en:de
 const podium=gameReport('Pixel Plague')
-const prefs={},held=new Map(),sessionKeys=['mode','bugs','speed','seconds','split','four','repeat']
+const prefs={},held=new Map(),sessionKeys=['mode','bugs','speed','seconds','four','repeat']
 let state,ws,you,seq=0,pending=[],viewId,overview=false,lastEvent=0,focus=null
 let lastStep=-1,closing,reportHost
 const screen=renderer($('field'))
 const self=()=>state?.players.find(p=>p.id===you)
 const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
 const start=()=>{unlock();send({type:'start'})}
-mixer()
+const ghostTip=t('Die gestrichelte Vorschau zeigt, wo dein Doppelchip landet. Auf einer Stufe trägt ein Ende den ganzen Chip.','The dashed preview shows where your pair will land. On a ledge, one end supports the whole pair.')
+$('ghost').dataset.tip=ghostTip
+$('ghost').closest('label').dataset.tip=ghostTip
+$('ghost').setAttribute('aria-description',ghostTip)
 $('start').onclick=start
+const botSpeed=$('botSpeed')
+function toggleSpeed(){
+ if(party.host&&state?.canSpeed)send({type:'speed',round:state.round,speed:state.rate===8?1:8})
+}
+botSpeed.onclick=toggleSpeed
+function showSpeed(){
+ const fast=state.rate===8,control=party.host&&!!self()
+ botSpeed.hidden=!state.canSpeed||(!control&&!fast)
+ if(botSpeed.hidden)return
+ botSpeed.disabled=!control
+ botSpeed.ariaPressed=String(fast)
+ const label=fast?t('Bots 8×  ·  Zurück auf 1×','Bots 8×  ·  Back to 1×'):'▶▶  Bots 8×'
+ text(botSpeed,control?label+'  ·  '+party.keys.label('bugbusters','drop'):'▶▶  Bots 8×')
+}
 $('audio').ariaPressed=String(sound())
 $('audio').onclick=()=>{$('audio').ariaPressed=String(toggle());fx('move')}
 $('ghost').checked=prefs.ghost=localStorage['bugbusters.ghost']!=='0'
@@ -36,6 +54,7 @@ $('shell').onchange=()=>{
  sample($('sample'),prefs.shell,state?.options.four)
 }
 $('shell').onchange()
+window.addEventListener('lancadepersonalchange',()=>$('shell').onchange())
 for(const key of sessionKeys)$(key).onchange=()=>{
  const el=$(key),value=el.type==='checkbox'?el.checked:key==='mode'?el.value:Number(el.value)
  send({type:'set',key,value})
@@ -50,6 +69,41 @@ const modeHelp={
  last:['Überlebe die Störwellen. Die rote Grenze sinkt. Wer sie nach einer Ablage berührt oder überläuft, scheidet aus.','Survive interference waves. Locking a piece in the descending red zone or overflowing knocks you out.'],
  rush:['Entferne vor Ablauf der Zeit die meisten Viren. Alle sieben Sekunden kommen zwei hinzu. Bei Gleichstand gewinnt, wer seltener überläuft.','Clear the most viruses before time runs out. Two more appear every seven seconds. Fewer overloads break ties.'],
  royale:['Überlebe Störwellen und die sinkende rote Grenze. Mit jedem Ausfall steigen Falltempo und Angriffsstärke.','Survive waves and the descending red zone. Each elimination increases speed and attack strength.']
+}
+const modeTips={
+ sprint:['Wer zuerst alle Viren entfernt, gewinnt.','Be the first to clear all viruses.'],
+ short:['Räume dein Feld zuerst. Ketten blocken Störchips und schicken den Rest zum Gegner.','Clear your board first. Chains block incoming chips and send the rest to a rival.'],
+ focus:['Entferne die drei nummerierten Viren. Alle anderen sind optional.','Clear the three numbered viruses. The others are optional.'],
+ last:['Überlebe als Letzter die Störwellen und die sinkende rote Grenze.','Be the last survivor as waves hit and the red ceiling drops.'],
+ rush:['Entferne die meisten Viren vor Ablauf der Zeit. Alle sieben Sekunden kommen zwei hinzu.','Clear the most viruses before time runs out. Two more arrive every seven seconds.'],
+ royale:['Bleib als Letzter im Spiel. Jeder Ausfall erhöht Tempo und Angriffsstärke.','Be the last one standing. Each elimination speeds up play and strengthens attacks.'],
+ shared:['Spielt gleichzeitig auf einem gemeinsamen Feld und entfernt alle Viren.','Play on one shared board at the same time and clear every virus.'],
+ swap:['Bereinigt alle Felder. Alle 15 Sekunden übernehmt ihr das nächste Feld samt Chip.','Clean every board. Every 15 seconds you inherit the next board and its falling chip.'],
+ boss:['Besiegt den Boss in drei Phasen. Viren und Ketten verursachen Schaden.','Defeat the boss across three phases. Clear viruses and build chains to deal damage.']
+}
+const modeSelect=$('mode'),modeInfo=$('modeInfo')
+modeInfo.ariaLabel=t('Spielmodi vergleichen','Compare game modes')
+function describeModes(){
+ const groups=Array.from(modeSelect.children,group=>{
+  const rows=Array.from(group.children,option=>{
+   const tip=t(...modeTips[option.value])
+   if(option.title!==tip)option.title=tip
+   return option.textContent+' – '+tip
+  })
+  return group.label+'\n'+rows.join('\n')
+ })
+ modeInfo.dataset.tip=groups.join('\n\n')
+ const selected=modeSelect.selectedOptions[0]
+ if(!selected)return
+ modeSelect.dataset.tip=selected.textContent+'\n'+selected.title
+ modeSelect.setAttribute('aria-description',selected.title)
+}
+modeSelect.addEventListener('input',describeModes)
+// The shared tooltip normally opens on hover or keyboard focus. A click
+// also gives the comparison button keyboard focus on touch devices.
+modeInfo.onclick=()=>{
+ modeInfo.blur()
+ modeInfo.focus({focusVisible:true,preventScroll:true})
 }
 function objectives(state){
  const {options:{mode},progress}=state,team=coop(mode),heat=survival(mode)
@@ -74,6 +128,7 @@ function lobby(){
   if($(key).type==='checkbox')$(key).checked=o[key]
   else $(key).value=o[key]
  }
+ describeModes()
  const short=o.mode==='short',focus=o.mode==='focus',blocked=o.mode!=='sprint'&&players.length<2
  $('seconds').querySelector('[value="0"]').disabled=o.mode==='rush'
  sample($('sample'),prefs.shell,o.four)
@@ -81,21 +136,13 @@ function lobby(){
  $('botSetup').hidden=!host
  $('start').hidden=!host;$('start').disabled=!host||blocked
  text($('waiting'),blocked?t('Füge einen Bot hinzu oder wechsle zu Sprint.','Add a bot or switch to Sprint.'):'')
- text($('playHint'),o.split?t('Trenne einen waagerechten Doppelchip über einer Stufe. Vier entfernte Viren laden den Trenner auf.','Split a horizontal chip over a step. Clear four viruses to recharge.'):t('Ein gestütztes Ende trägt die andere Hälfte.','One supported end holds up the other half.'))
+ text($('playHint'),t('Der Doppelchip bleibt bei der Landung verbunden. Verschwindet eine Hälfte in einer Reihe, kann die andere nachrutschen.','The pair stays connected when it lands. Clearing one half lets the other fall.'))
  text($('modeHint'),modeHelp[o.mode]?t(...modeHelp[o.mode]):focus?t('Entferne die drei nummerierten Viren. Jeder befreit ein Spiel. Die anderen Viren können dir beim Aufbau von Ketten helfen.','Remove the three numbered viruses. Each restores a game. Use the other viruses to build chains.'):short?t('Zweierketten erzeugen 2 Störchips, Dreierketten 4 und längere Ketten 6. Zuerst wehrst du ankommende Störchips ab. Der Rest fällt beim nächsten Gegner ins Feld.','Chains of 2, 3 or more clears generate 2, 4 or 6 chips respectively. They cancel incoming chips first. The rest fall on your next opponent.'):t('Alle erhalten dieselbe Platine und Chipfolge. Nach der ersten Reparatur bleiben höchstens zehn Sekunden.','Everyone gets the same board and chips. Up to ten seconds remain after the first repair.'))
  const count=players.filter(p=>p.level!=null).length
  botControls($('botControls'),{host,count,limit:12-players.length+count,onChange:action=>send({type:'bot',action,level:+$('botLevel').value})})
  $('roster').replaceChildren(...players.map(p=>{
   const row=node('div','player'),span=node('span','nick')
   row.dataset.roomPlayer=p.id;name(span,p);row.append(span)
-  if(state.canAssist&&p.level==null){
-   const label=node('label','assist'),el=node('input','')
-   el.type='checkbox';el.disabled=!host;el.checked=!!p.bonus
-   el.setAttribute('aria-label',p.name+t(' · Extra-Trenner',' · Extra splitter'))
-   el.onchange=()=>send({type:'assist',id:p.id,value:el.checked})
-   label.title=t('Ein zusätzlicher voller Trenner für diese Person','One extra full splitter for this player')
-   label.append(el,t('+1 Trenner','+1 splitter'));row.append(label)
-  }
   if(p.level!=null){
    const el=$('botLevel').cloneNode(true)
    el.dataset.bot=p.id;el.removeAttribute('id');el.value=p.level;el.disabled=!host
@@ -120,8 +167,8 @@ function result(){
   columns:extra?.columns??[unit,'Zielzeit','Überläufe'],unit:extra?.unit??unit,summary:extra?.summary,meta:newModes[state.options.mode]||'',
   description:extra?extra.description:focus?t('Es zählen Zielzeit, verbleibende Infektionsherde und danach Überläufe.','Ranked by finish time, remaining hotspots, then overloads.'):'Zuerst zählt die Zielzeit, bei offenen Feldern zählen Restviren und Überläufe.',
   again:host&&start,againLabel:'Revanche',back:host&&(()=>send({type:'lobby'})),backLabel:'Aufstellung',
-  stats:box=>box.append(statistics(['Platz','Name',...(extra?.columns??[unit,'Zielzeit','Überläufe']),'Chips',...(extra?[]:['Kette']),'Abwehr',t('Gesendet','Sent'),t('Ausgleich','Handicap')],
-   rows.map((r,i)=>({values:[r.rank||'–',r.name,...r.values,sorted[i].used,...(extra?[]:[sorted[i].best]),sorted[i].blocked,sorted[i].sent,sorted[i].bonus?"+1":"–"]})))),
+  stats:box=>box.append(statistics(['Platz','Name',...(extra?.columns??[unit,'Zielzeit','Überläufe']),'Chips',...(extra?[]:['Kette']),'Abwehr',t('Gesendet','Sent')],
+   rows.map((r,i)=>({values:[r.rank||'–',r.name,...r.values,sorted[i].used,...(extra?[]:[sorted[i].best]),sorted[i].blocked,sorted[i].sent]})))),
   onCue:({cue})=>fx(cue)})
 }
 function switchView(){
@@ -168,7 +215,7 @@ function tracks(before,msg){
     if(data?.team)for(const slot of data.team)contribute(players.find(r=>r.field===slot)?.id)
    }
    if(q.id===focus)continue
-   if(mode==='shared'&&['clear','land','split','drop'].includes(kind)){
+   if(mode==='shared'&&['clear','land','drop','reset'].includes(kind)){
     screen.cue(kind,n,data)
     fx(kind,n,{...data,remote:true})
    }else if(mode==='boss'&&kind==='block'&&data?.full){
@@ -182,15 +229,16 @@ function render(previous){
  const spectating=!mine||mine.quit||mine.outAt!=null||mine.finish!=null
  const active=players.find(q=>!q.quit&&q.outAt==null&&q.finish==null)
  const follow=mine?.outAt!=null&&time-mine.outAt>=850||mine?.finish!=null&&options.mode==='swap'
- const p=(spectating&&get(viewId))||(!follow&&mine)||active||players[0]
+ const outro=phase==='finished'
+ const p=outro?(mine||players.find(q=>q.rank===1)||players[0]):(spectating&&get(viewId))||(!follow&&mine)||active||players[0]
  if(!p)return
  const rival=!spectating&&get(viewId)
- const outro=phase==='finished'
  if(focus!==p.id||previous&&previous.field!==p.field){
   safe=0;danger=false
   screen.reset();focus=p.id;lastEvent=p.events.at(-1)?.[0]||0
   text($('feedback'),'')
- }else if(previous){
+ }else if(previous&&!outro){
+  if(p.fuse&&previous.fuse&&Math.ceil(previous.fuse/1000)>Math.ceil(p.fuse/1000))fx('tick',Math.ceil(p.fuse/1000))
   if(options.mode==='shared'&&p.active&&p.pair!==previous.pair)screen.cue('spawn')
   if(!newModes[options.mode]){
    for(let i=0;i<3;i++){
@@ -199,11 +247,11 @@ function render(previous){
    }
   }
  }
- for(const [id,kind,n,data] of p.events)if(id>lastEvent){
+ for(const [id,kind,n,data] of p.events)if(!outro&&id>lastEvent){
   lastEvent=id
   screen.cue(kind,n,data)
-  if(kind!=='finish'&&!(outro&&state.progress.won)&&!(kind==='out'&&p.events.some(e=>e[0]===id-1&&e[1]==='fuse')))fx(kind,n,data)
-  if(kind==='drop'||kind==='split'){
+  if(kind!=='finish'&&!(kind==='out'&&p.events.some(e=>e[0]===id-1&&e[1]==='fuse')))fx(kind,n,data)
+  if(kind==='drop'){
    const high=p.grid.subarray(stride(p.grid)*(H-3)).some(Boolean)
    if(high){danger=true;safe=0}
    else if(++safe>=2)danger=false
@@ -218,6 +266,8 @@ function render(previous){
   if(kind==='attack')react('spit',t('IM ANFLUG','INCOMING')+' ×'+n)
   if(kind==='last')react('panic',p.targets?t('LETZTER HERD!','LAST HOTSPOT!'):t('NUR NOCH 1 VIRUS!','LAST VIRUS!'))
   if(kind==='fuse'||kind==='out')react('panic','')
+  if(kind==='fuse'&&p.fuse)text($('feedback'),t('Sicherung. Die oberen vier Reihen werden in drei Sekunden geleert.','Fuse tripped. The top four rows will clear in three seconds.'))
+  if(kind==='reset')text($('feedback'),t('Sicherung zurückgesetzt.','Fuse reset.'))
  }
  if(!$('table').hidden){
   $('table').replaceChildren(...ordered(players,options.mode).map(v=>{
@@ -225,9 +275,13 @@ function render(previous){
    line.append(label,v.quit?'DNF':v.outAt!=null?t('Ausgeschieden','Eliminated'):newModes[options.mode]?options.mode==='boss'?v.damage+' HP':v.kills+t(' entfernt',' cleared'):v.finish!=null?(v.finish/1000).toFixed(2)+' s':remaining(v)+' '+(v.targets?t('Herde','targets'):v.left===1?'Virus':t('Viren','viruses')));return line
   }))
  }
- screen.update({p,rival,progress:state.progress,players,time,end,options,overview,prefs,outro,following:follow&&!overview,spectating:spectating&&(!mine||!!viewId||overview||mine.quit)})
+ const finale=outro?ending(state,p,!mine,t):null
+ if(finale)text($('feedback'),finale.title+' · '+finale.detail)
+ screen.update({p,rival,progress:state.progress,players,time,end,options,overview,prefs,outro,finale,following:follow&&!overview,spectating:spectating&&(!mine||!!viewId||overview||mine.quit)})
  const ratio=state.progress.total?1-state.progress.left/state.progress.total:Math.max(0,1-remaining(p)/goal(options))
- music(!outro&&time>=0&&p.finish==null,{last:end-time<=15000,ratio,danger,boss:options.mode==='boss'?state.progress.tier:0})
+ showSpeed()
+ music(!outro&&time>=0,{last:end-time<=15000,ratio,danger,boss:options.mode==='boss'?state.progress.tier:0})
+ return finale
 }
 function receive(msg){
  if(msg.you){you=msg.you;state=null;return}
@@ -257,12 +311,12 @@ function receive(msg){
  if(msg.phase==='finished'&&!outro){$('play').hidden=true;return result()}
  if(outro){
   const start=performance.now()
-  tracks(before,msg)
-  const win=coop(msg.options.mode)?msg.progress.won:newModes[msg.options.mode]?self()?.rank===1:self()?.finish!=null&&previous?.finish==null
-  if(win&&before?.phase==='running'&&msg.report.elapsed<=-850)fx('finish')
-  render(previous);music(false)
+  msg.closingStart=start-(closingMs+msg.report.elapsed)
+  $('table').hidden=true
+  const finale=render(previous)
+  if(finale&&before?.phase==='running'&&msg.report.elapsed<-closingMs+500)fx(finale.won?'victory':'defeat')
   closing=setTimeout(()=>{
-   state.report.elapsed+=performance.now()-start
+   state.report.elapsed=Math.max(0,state.report.elapsed+performance.now()-start)
    $('play').hidden=true;screen.reset();result()
   },-msg.report.elapsed)
   return
@@ -275,7 +329,7 @@ function receive(msg){
  }
  tracks(before,msg)
  render(previous)
- if(p?.finish!=null&&previous?.finish==null&&!coop(msg.options.mode))fx('finish')
+ if(p?.finish!=null&&before?.players.find(q=>q.id===you)?.finish==null&&!coop(msg.options.mode))fx('finish')
  if(swap&&p){fx('swap');screen.cue('swap')}
  if(swap&&p)react('idle',t('WECHSEL · FELD ','SWAP · BOARD ')+p.field)
 }
@@ -294,18 +348,16 @@ function action(a){
  if(state?.phase!=='running')return
  if(a==='watch')return switchView()
  if(a==='ranks'){$('table').hidden=false;render();return}
+ if(a==='drop'&&state.canSpeed)return toggleSpeed()
  const p=self()
  if(!p?.active||p.quit||state.time<0||state.time>=state.end)return
- if(a==='split'&&(p.charge!==4||!land(p.grid,p.active,true))){
-  react('idle',t('Trennung nicht möglich','Cannot split'));return
- }
  const m={type:'input',seq:++seq,pair:p.pair,round:state.round,action:a}
  send(m)
  if(state.options.mode==='shared'){
-  if(!['drop','split','down'].includes(a)&&performance.now()-lastStep>95){fx(a);lastStep=performance.now()}
+  if(!['drop','down'].includes(a)&&performance.now()-lastStep>95){fx(a);lastStep=performance.now()}
   return
  }
- if(a==='drop'||a==='split'){p.active=null;return}
+ if(a==='drop'){p.active=null;return}
  pending.push(m)
  const next=move(p.grid,p.active,a)
  if(next!==p.active){

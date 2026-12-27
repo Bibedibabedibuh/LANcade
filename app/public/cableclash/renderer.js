@@ -1,4 +1,4 @@
-import {gates,powers} from './arena.js'
+import {gates,mazeCells,powers} from './arena.js'
 export const colors=['#24efd7','#ff566e','#ffbe27','#b587ff','#ff862d','#42adff','#a2e34c','#ff87d8','#e5ebfa','#eeaf91','#71bfbc','#d4d157']
 export const symbols=['»','●','▰','+','×','◇',':','Ⅱ','○','▪','▲','–']
 const ink='#060e1e',white='#fffcf0'
@@ -89,8 +89,34 @@ export function collectible(g,value){
     label(g,'3',0,3,23,ink)
   }
 }
-function plug(g,c,own){
+function plug(g,c,own,style){
   if(own)box(g,-23,-22,46,44,9,white,ink,2)
+  if(style==='usb'){
+    box(g,-21,-16,23,32,5,c,ink,3)
+    box(g,1,-13,20,26,2,'#d9e7ff',ink,2)
+    for(const y of [-8,3])box(g,9,y,6,5,1,ink)
+    path(g,[[-15,-7],[-7,0],[-15,7]],ink,4)
+    box(g,-21,-16,23,32,5,metal(g))
+    return
+  }
+  if(style==='hdmi'){
+    path(g,[[-12,-17],[13,-17],[22,-10],[22,10],[13,17],[-12,17],[-12,-17]],ink,3,'#ffcb59')
+    box(g,5,-11,11,22,2,ink)
+    for(let y=-8;y<10;y+=4)box(g,8,y,6,2,0,'#ffe398')
+    box(g,-21,-18,22,36,4,c,ink,3)
+    for(const x of [-16,-10,-4])box(g,x,-13,3,26,1,ink)
+    return
+  }
+  if(style==='fiber'){
+    for(const y of [-9,9]){
+      box(g,-2,y-5,23,10,3,'#e1faff',ink,2)
+      box(g,-15,y-8,25,16,3,c,ink,3)
+      box(g,12,y-4,5,8,1,'#00cbff')
+      box(g,-9,y-4,12,8,1,ink)
+    }
+    box(g,-22,-12,9,24,3,c,ink,2)
+    return
+  }
   box(g,-22,-14,18,28,4,c,ink,3)
   for(let i=-19;i<=-11;i+=4)box(g,i,-13,2,26,1,'#0007')
   box(g,-13,-18,30,36,4,c,ink,3)
@@ -118,19 +144,41 @@ function weave(g){
   }
   box(g,-22,-13,44,26,0,metal(g,13))
 }
-const bands=[]
-function bandSprite(slot){
-  if(!bands[slot]){
+function pattern(g,slot,style){
+  const c=colors[slot]
+  if(style==='neon'){
+    box(g,-22,-11,44,22,4,'#061328')
+    for(const y of [-6,6])box(g,-22,y-1.5,44,3,1,c)
+    // The local x-axis follows the cable from the plug towards the tail.
+    path(g,[[6,-8],[-3,0],[6,8]],white,4)
+  }else if(style==='industrial'){
+    for(const x of [-18,-11,8,15])box(g,x,-13,4,26,1,ink)
+    box(g,-6,-15,12,30,2,'#94a9bb',ink,2)
+    box(g,-22,-13,44,26,0,metal(g))
+    for(const y of [-10,10])box(g,-2,y-2,4,4,2,ink)
+  }else if(style==='pixel'){
+    for(let i=0;i<5;i++)for(let j=0;j<3;j++){
+      if((i+j)%2===0)box(g,-20+i*8,-12+j*8,8,8,0,j===1?'#070f27bb':'#fff9')
+    }
+  }else if(style==='glitch'){
+    for(const [x,y,w,tint] of [[-21,-11,22,ink],[3,5,17,'#fc409a'],[-15,8,11,white],[-8,-5,19,'#2bfaff'],[-4,1,24,ink],[14,-10,7,white]]){
+      box(g,x,y,w,4,0,tint)
+    }
+  }else{weave(g);band(g,slot)}
+}
+const bands=new Map()
+function bandSprite(slot,style){
+  const key=slot+':'+style
+  if(!bands.has(key)){
     const canvas=document.createElement('canvas')
     canvas.width=44
     canvas.height=34
     const g=canvas.getContext('2d')
     g.translate(22,17)
-    weave(g)
-    band(g,slot)
-    bands[slot]=canvas
+    pattern(g,slot,style)
+    bands.set(key,canvas)
   }
-  return bands[slot]
+  return bands.get(key)
 }
 const mix=(a,b,t)=>a+(b-a)*t
 const between=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t)]
@@ -237,20 +285,29 @@ function trace(g,points){
   }
   g.lineTo(...points[last])
 }
-function line(g,points,slot,own=false,pose){
+function line(g,points,slot,own=false,pose,design={},glow=0){
   const c=colors[slot],last=points.length-1
   const angle=i=>Math.atan2(points[i][1]-points[i-1][1],points[i][0]-points[i-1][0])
   g.lineJoin=g.lineCap='round'
   g.beginPath()
   if(pose?.runs)for(const run of pose.runs)trace(g,run)
   else trace(g,points)
+  if(own&&glow){
+    g.save()
+    g.strokeStyle=c
+    g.shadowColor=c
+    g.shadowBlur=14*glow
+    g.lineWidth=42+7*glow
+    g.stroke()
+    g.restore()
+  }
   for(const [width,color] of [[own?42:34,ink],[own?38:29,own?white:ink],[32,ink],[27,c],[17,'#fff3']]){
     g.strokeStyle=color
     g.lineWidth=width
     g.stroke()
   }
   if(pose){
-    const sprite=bandSprite(slot)
+    const sprite=bandSprite(slot,design.cableStyle)
     for(const {point,angle,width,opacity} of pose.marks){
       local(g,...point,angle,1,()=>{
         g.globalAlpha*=opacity
@@ -259,7 +316,14 @@ function line(g,points,slot,own=false,pose){
     }
   }else for(let i=1;i<last;i++){
     if(angle(i)!==angle(i+1))continue
-    local(g,...points[i],angle(i),1,()=>{weave(g);band(g,slot)})
+    local(g,...points[i],angle(i),1,()=>pattern(g,slot,design.cableStyle))
+  }
+  if(own&&globalThis.lcPersonal?.pattern)for(let i=1;i<last;i++){
+    local(g,...points[i],angle(i),1,()=>{
+      g.fillStyle='#061328b8'
+      if(lcPersonal.pattern===1)g.fillRect(-3,-13,6,26)
+      else{g.beginPath();g.arc(0,0,6,0,Math.PI*2);g.fill()}
+    })
   }
   function cap([x,y],angle,draw){
     local(g,x,y,angle,1,draw)
@@ -270,7 +334,13 @@ function line(g,points,slot,own=false,pose){
     if(y<22||y>height-22)local(g,x,y+(y<22?height:-height),angle,1,draw)
   }
   cap(points[last],pose?.tailAngle??angle(last)+Math.PI,()=>end(g,c))
-  cap(points[0],pose?.headAngle??angle(1)+Math.PI,()=>plug(g,c,own))
+  cap(points[0],pose?.headAngle??angle(1)+Math.PI,()=>{ 
+    plug(g,c,own,design.plugStyle)
+    if(own&&globalThis.lcPersonal?.plug){
+      g.textAlign='center';g.fillStyle='white';g.font='bold 20px sans-serif'
+      g.fillText(lcPersonal.plug===1?'★':'ϟ',0,7)
+    }
+  })
 }
 
 const socketColor=(arena,c)=>['#c386ff','#34deff','#ff77ac'][arena.portals.indexOf(c)>>1]
@@ -334,16 +404,17 @@ export function drawGates(g,s,preview=false){
     mark(w*44,(y+.5)*44,Math.PI/2,'#56eaff')
   }
 }
-function grid(w,h,arena){
+function grid(w,h,arena,style){
   const canvas=document.createElement('canvas')
   canvas.width=w*44
   canvas.height=h*44
   const g=canvas.getContext('2d')
   g.fillStyle='#0a1120'
   g.fillRect(0,0,canvas.width,canvas.height)
-  for(let i=0;i<w*h;i++){
+  for(let i=0;style!=='off'&&i<w*h;i++){
     const x=i%w*44,y=Math.floor(i/w)*44
-    box(g,x+1,y+1,42,42,5,'#132134','#29394e',1.3)
+    const contrast=style==='contrast'
+    box(g,x+1,y+1,42,42,5,'#132134',contrast?'#6785a8':'#29394e',contrast?2.4:1.3)
     box(g,x+18,y+19,8,6,1,'#09111e','#26354a')
   }
   if(arena){
@@ -355,6 +426,75 @@ function grid(w,h,arena){
     })
   }
   return canvas
+}
+function glowStrength(view,now,reduced){
+  if(view.highlight==='pulse'&&!reduced)return .6+.4*Math.sin(now*Math.PI/800)
+  return view.highlight==='glow'||view.highlight==='pulse'?1:0
+}
+function tagText(name){
+  const chars=Array.from(name)
+  return chars.length>12?chars.slice(0,11).join('')+'…':name
+}
+function nameTag(g,name,x,y,radius,slot,own){
+  box(g,x-radius,y-14,radius*2,28,6,own?white:ink,own?ink:colors[slot],2)
+  label(g,name,x,y,19,own?ink:white)
+}
+const sampleGrids=new Map()
+export function drawLook(canvas,player,view,now,reduced){
+  if(!sampleGrids.has(view.gridStyle))sampleGrids.set(view.gridStyle,grid(11,4,null,view.gridStyle))
+  const g=canvas.getContext('2d'),slot=player?.slot??0
+  g.drawImage(sampleGrids.get(view.gridStyle),0,0)
+  const pose=cablePose({body:[30,29,28,27,26,25,14,13,12],dir:0},null,11,1)
+  line(g,pose.points,slot,true,pose,view,glowStrength(view,now,reduced))
+  local(g,440,110,0,1.1,()=>chip(g))
+  if(view.nameTags!=='off'&&player){
+    const name=tagText(player.name)
+    g.font='900 19px Arial'
+    const radius=g.measureText(name).width/2+10
+    nameTag(g,name,Math.min(374,canvas.width-radius-8),54,radius,slot,true)
+  }
+}
+// Static close-ups with the same plugs, barriers and pickups as the game.
+export function arenaPreview(key){
+  const [w,h]=key==='maze'?[26,20]:key==='serverroom'?[16,11]:[12,8]
+  const canvas=grid(w,h),g=canvas.getContext('2d')
+  const point=([x,y])=>[(x+.5)*44,(y+.5)*44]
+  const cable=(slot,...cells)=>line(g,cells.map(point),slot)
+  const wall=(x,y)=>local(g,...point([x,y]),0,1,()=>barrier(g))
+  const pickup=(x,y)=>local(g,...point([x,y]),0,1.15,()=>chip(g))
+  if(key==='maze'){
+    for(const c of mazeCells(w,h))wall(c%w,Math.floor(c/w))
+    cable(0,[6,6],[5,6],[4,6],[3,6],[2,6],[2,7],[2,8],[2,9],[2,10],[2,11])
+    cable(1,[19,9],[20,9],[21,9],[22,9],[23,9],[23,8],[23,7],[23,6],[23,5])
+    pickup(8,6)
+  }else if(key==='serverroom'){
+    for(const x of [3,4,11,12])for(const y of [1,2,3,6,7,8])wall(x,y)
+    cable(0,[7,4],[6,4],[5,4],[4,4],[3,4],[2,4],[1,4],[1,3],[1,2])
+    cable(1,[9,3],[9,2],[9,1],[9,0])
+    pickup(8,5)
+  }else if(key==='infinity'){
+    const options={arena:key}
+    const [y]=gates({w,h,options}).rows
+    cable(0,[3,y],[2,y],[1,y],[0,y],[-1,y])
+    cable(0,[w,y],[w-1,y],[w-2,y],[w-3,y],[w-4,y],[w-4,y+1],[w-4,y+2])
+    cable(1,[5,4],[5,5],[5,6],[6,6],[7,6])
+    pickup(5,y)
+    drawGates(g,{w,h,options},true)
+  }else{
+    cable(0,[4,3],[3,3],[2,3],[2,2],[2,1],[1,1],[0,1])
+    cable(1,[7,3],[7,2],[7,1],[8,1],[9,1],[10,1],[10,2],[10,3],[10,4])
+    pickup(5,2)
+    pickup(8,4)
+  }
+  // Downsample once so small cards retain the stripes on the barriers.
+  const card=document.createElement('canvas')
+  card.setAttribute('aria-hidden','true')
+  card.width=240
+  card.height=Math.round(card.width*h/w)
+  const ctx=card.getContext('2d')
+  ctx.imageSmoothingQuality='high'
+  ctx.drawImage(canvas,0,0,card.width,card.height)
+  return card
 }
 // Follow the server cadence instead of restarting the animation at packet arrival.
 // Retain the previous step briefly when the next packet arrives early.
@@ -382,6 +522,7 @@ export class Motion{
 }
 export class Renderer{
   constructor(canvas){
+    this.view={}
     this.canvas=canvas
     this.g=canvas.getContext('2d')
     this.effects=[]
@@ -398,8 +539,9 @@ export class Renderer{
     this.dirty=true
     this.id=id
     this.reduced=reduced
-    if(!this.base||previous?.round!==s.round||this.base.width!==s.w*44){
-      this.base=grid(s.w,s.h,s)
+    if(!this.base||previous?.round!==s.round||this.base.width!==s.w*44||this.gridStyle!==this.view.gridStyle){
+      this.gridStyle=this.view.gridStyle
+      this.base=grid(s.w,s.h,s,this.gridStyle)
       this.canvas.width=s.w*44
       this.canvas.height=s.h*44
     }
@@ -427,7 +569,8 @@ export class Renderer{
       collectible(g,value)
     })
     const occupied=new Set(s.players.flatMap(p=>p.body))
-    let tag
+    const tags=[]
+    const glow=glowStrength(this.view,now,this.reduced)
     for(const p of s.players){
       const own=this.id===p.id
       if(own&&p.crashCell!=null&&s.time-p.crashAt<1300)local(g,...at(p.crashCell),0,1,()=>{
@@ -461,7 +604,7 @@ export class Renderer{
         g.stroke()
         g.shadowBlur=0
       }
-      line(g,points,p.slot,own,pose)
+      line(g,points,p.slot,own,pose,p,glow)
       g.restore()
       local(g,...points[0],0,1,()=>{
         if(p.firewall||p.safe>s.time||p.ghost>s.time||p.magnet>s.time){
@@ -476,27 +619,10 @@ export class Renderer{
           path(g,[[-13,y+5],[-16,y-8],[-6,y-2],[0,y-12],[6,y-2],[16,y-8],[13,y+5],[-13,y+5]],ink,2,'#ffc540')
         }
       })
-      if(own){
-        const [x,y]=points[0]
-        // Keep the label out of a contested gap or a nearby player's face.
-        const offsets=p.dir%2?[[-59,0],[59,0]]:[[0,-42],[0,42]]
-        for(const [dx,dy] of offsets){
-          const tx=x+dx,ty=y+dy
-          if(tx<33||tx>this.canvas.width-33||ty<15||ty>this.canvas.height-15)continue
-          let clear=true
-          for(let row=Math.floor((ty-14)/44);row<=Math.floor((ty+14)/44);row++){
-            for(let col=Math.floor((tx-32)/44);col<=Math.floor((tx+32)/44);col++){
-              const c=row*s.w+col
-              if(occupied.has(c)||s.food.includes(c)||s.blocks.includes(c)||s.portals.includes(c))clear=false
-            }
-          }
-          if(!clear)continue
-          tag=()=>{
-            box(g,tx-32,ty-14,64,28,5,white,ink,2)
-            label(g,'DU',tx,ty,21,ink)
-          }
-          break
-        }
+      if(this.view.nameTags==='all'||own&&this.view.nameTags!=='off'){
+        const tag={p,own,head:points[0]}
+        if(own)tags.unshift(tag)
+        else tags.push(tag)
       }
     }
     if(s.portals.some(c=>occupied.has(c))){
@@ -509,7 +635,35 @@ export class Renderer{
       })
     }
     if(s.options.wrap)drawGates(g,s)
-    tag?.()
+    // Reserve room for the local name first. Leave pickups, plugs, gates
+    // and other names readable even when players are tightly grouped.
+    if(tags.length){
+      for(const cell of [...s.food,...s.blocks,...s.portals])occupied.add(cell)
+      if(s.options.wrap){
+        const {cols,rows}=gates(s)
+        for(const x of cols){occupied.add(x);occupied.add(x+s.w*(s.h-1))}
+        for(const y of rows){occupied.add(y*s.w);occupied.add((y+1)*s.w-1)}
+      }
+      for(const {p,own,head:[x,y]} of tags){
+        const name=tagText(p.name)
+        g.font='900 19px Arial'
+        const radius=Math.ceil(g.measureText(name).width/2)+10
+        const side=radius+33
+        const offsets=p.dir%2?[[-side,0],[side,0],[0,-58],[0,58]]:[[0,-58],[0,58],[-side,0],[side,0]]
+        for(const [dx,dy] of offsets){
+          const tx=x+dx,ty=y+dy
+          if(tx<radius+1||tx>this.canvas.width-radius-1||ty<15||ty>this.canvas.height-15)continue
+          const cells=[]
+          for(let row=Math.floor((ty-14)/44);row<=Math.floor((ty+14)/44);row++){
+            for(let col=Math.floor((tx-radius)/44);col<=Math.floor((tx+radius)/44);col++)cells.push(row*s.w+col)
+          }
+          if(cells.some(c=>occupied.has(c)))continue
+          for(const cell of cells)occupied.add(cell)
+          nameTag(g,name,tx,ty,radius,p.slot,own)
+          break
+        }
+      }
+    }
     this.effects=this.effects.filter(e=>now-e.born<560)
     this.dirty=s.players.some(p=>now<this.motions[p.slot].current.end)||this.effects.length>0
     for(const e of this.effects){

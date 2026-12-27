@@ -1,3 +1,7 @@
+import {describeModes} from './room-modes.js'
+import {hostLayout} from './host-layout.js'
+import {personalSettings} from './personal-settings.js'
+import {refreshRoster} from './room-roster.js'
 import {buildRoomHelp} from './room-help.js'
 import {roomTools} from './room-tools.js'
 import {arcadeOptions} from './options-arcade.js'
@@ -7,16 +11,6 @@ import {raceOptions} from './options-race.js'
 export const roomOptions={...arcadeOptions,...battleOptions,...raceOptions}
 const menus=new WeakMap()
 export const roomMenuFor=root=>menus.get(root)
-
-const rosterRows={
-  aimgott:'#players>.line',bugbusters:'#roster>.player',brickstorm:'#roster>.player',cableclash:'#players>.line',
-  castle:'#lineup .slot',dagebaem:'#roomPlayers>.room-player',galaxy:'#pilots>.person',
-  galopp:'#riders>li',hoehenrausch:'#roster>.person',jetoni:'#waiting>span',
-  jetpackjumble:'#roster>.person',jumpprix:'#players>.player',kart95:'#players>div',
-  kickring:'#roster>.who',motocross:'#roster>.seat',panic:'#names>span',
-  rohrkrepierer:'#roster>.person',rtminigolf:'#roster>.who',tauziehen:'#teams .seat',
-  thronewars:'#seats>.seat',toyboxtnt:'#players>.line',triggerfriends:'#players>.line'
-}
 
 const normalize=value=>value.trim().replace(/[.!…]+$/,'').replace(/\s+/g,' ').toLowerCase()
 const opponent='Lade jemanden ein oder füge einen Bot hinzu.'
@@ -55,9 +49,6 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
   const settingsHeading=make('h2','lc-heading room-settings-title')
   settingsHeading.id='room-settings-title'
   settingsPane.setAttribute('aria-labelledby',settingsHeading.id)
-  const readOnly=make('p','room-readonly',t('Die Raumleitung legt die Spielregeln fest.','The room leader sets the game rules.'))
-  readOnly.translate=false
-  readOnly.hidden=true
   const content=make('div','room-content')
   const lobby=make('section','room-lobby')
   const lobbyHeading=make('h2','lc-heading room-lobby-title',t('Spieler','Players'))
@@ -97,6 +88,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
   tabs.append(lobbyLink)
 
   function open(index){
+    if(index===1&&tabs.children[1].hidden)index=0
     panels.forEach((panel,i)=>{
       panel.hidden=i!==index
       tabs.children[i].setAttribute('aria-pressed',String(i===index))
@@ -115,6 +107,8 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
   const end=make('button','soft',t('Raum schließen','Close room'))
   end.onclick=()=>party.closeRoom()
   management.append(leader,end)
+  const profile=personal.querySelector('#nickProfile')
+  if(profile)management.prepend(profile)
   lineup.append(management)
 
   const actions=make('div','room-actions')
@@ -124,7 +118,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
   open(0)
   dock.append(...footer,status)
   if(start)dock.append(start)
-  settingsPane.append(settingsHeading,readOnly,content,actions)
+  settingsPane.append(settingsHeading,content,actions)
   if(personal){
     const heading=personal.querySelector(':scope > .lc-heading,:scope > .spread > .lc-heading,:scope > .section-heading h2')
       ??make('h2','lc-heading')
@@ -134,12 +128,14 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
   }
   side.replaceChildren(settingsPane,lobby)
   panels[2].replaceChildren(buildRoomHelp({scope,id,make,t,help,options}))
-  const tools=roomTools({id,party,t,make,tabs,personal,localTools})
-  // Some games use fixed rules or only expose changes for certain modes.
-  const fixed=make('button','room-fixed',t('Feste Regeln · Hilfe öffnen','Fixed rules · Open help'))
-  fixed.onclick=()=>open(2)
-  panels[1].append(fixed)
-  if(id==='tauziehen')panels[0].append(make('span','room-format',t('Teamduell · 2 Teams','Team duel · 2 teams')))
+  const initPersonal=personalSettings({id,party,t,make,personal})
+  // Scroll only the contents. Leave live playfields at their native anchors.
+  const body=make('div','room-personal-body')
+  body.append(...[...personal.children].filter(el=>!el.matches('.room-player-title,:has(.room-player-title),.personal-reset,.arena,#field')))
+  personal.append(body)
+  const tools=roomTools({id,party,t,make,tabs,personal:body,main:panels[0],localTools})
+  const layout=hostLayout({id,scope,main:panels[0],rules:panels[1],lineup,make,t})
+  tabs.children[1].hidden=!layout.separate
   // Wide screens put this navigation against the left edge of the setup.
   // On narrower screens it is the first row of the game panel.
   const grid=personal?.parentElement===side.parentElement?side.parentElement:scope
@@ -160,6 +156,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
   restore.dataset.tip=t('Lädt die zuletzt auf diesem Gerät gestarteten Spielregeln.','Load the rules last used on this device.')
 
   function describeOptions(){
+    describeModes(id,panels[0],t)
     for(const [selector,label,tip,enLabel,enTip] of options){
       if(!selector)continue
       for(const field of scope.querySelectorAll(selector)){
@@ -198,7 +195,6 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
     if(!isHost()||!hasSettings()||!values)return
     pending=null
     settings.apply(values,current)
-    open(0)
   }
   reset.onclick=()=>load(settings?.defaults())
   restore.onclick=()=>load(last)
@@ -232,53 +228,30 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
     dock.classList.toggle('room-opponent-detail',strip?.dataset.notice==='opponent'&&!!reason&&!duplicate)
   }
 
-  function markReadyPlayers(){
-    const votes=party.roomVotes()
-    for(const row of lineup.querySelectorAll(rosterRows[id])){
-      row.classList.add('room-member')
-      const player=row.dataset.roomPlayer??row.dataset.lcPlayer??row.querySelector('[data-lc-player]')?.dataset.lcPlayer
-      const color=party.playerColor(player)
-      const name=row.matches('[data-lc-player]')?row:row.querySelector('[data-lc-player],#nick')??
-        (id==='kart95'?row.querySelector('span'):id==='thronewars'?row.querySelector('b'):null)
-      if(name&&player){
-        name.classList.add('room-name')
-        party.tintName(name,player)
-      }
-      if(color)row.style.setProperty('--room-color',color)
-      else row.style.removeProperty('--room-color')
-      row.classList.toggle('room-colored',!!color)
-      const ready=votes.get(player)
-      if(ready===undefined)delete row.dataset.roomReady
-      else row.dataset.roomReady=ready?'ready':'pending'
-    }
-  }
-
   function refresh(){
     const host=isHost()
-    const activeRule=node=>node!==fixed&&!node.hidden&&(host||!node.classList.contains('room-host-only'))
-    fixed.toggleAttribute('hidden',[...panels[1].children].some(activeRule))
+    layout.refresh?.(host)
     const name=party.roomLeader
     if(leaderName.textContent!==(name??''))leaderName.textContent=name??''
     leader.hidden=!name
     party.tintName(leaderName,party.roomLeaderId)
-    const profile=personal.querySelector('#nickProfile')
-    if(profile)party.tintName(profile,party.id)
+    if(profile){
+      const inLeader=host&&!profile.hidden
+      if(inLeader&&profile.parentElement!==leader)leader.append(profile)
+      if(!inLeader&&profile.parentElement!==management)management.prepend(profile)
+      leaderName.toggleAttribute('hidden',inLeader)
+      party.tintName(profile,party.id)
+    }
     end.toggleAttribute('hidden',!party.canCloseRoom)
     management.toggleAttribute('hidden',!name&&end.hidden)
     side.classList.toggle('room-guest',!host)
     scope.classList.toggle('room-client',!host)
-    readOnly.toggleAttribute('hidden',host||!hasSettings())
     reset.toggleAttribute('hidden',!host||!hasSettings())
     restore.toggleAttribute('hidden',reset.hidden||!last)
-    const count=scope.querySelector('.lc-count')?.textContent.replaceAll(' ','')
-    const bots=Number(lineup.querySelector('.lc-bot-count b')?.textContent)||0
-    const humans=party.ready?.players.length||0
-    const capacity=party.gameInfo(id)?.range.split('–').at(-1)
-    const filled=playerCount??party.roomSeats??(count?.includes('/')?count:humans?(humans+bots)+'/'+capacity:'')
+    const filled=refreshRoster(lineup,id,party,playerCount,t)
     if(occupancy.textContent!==filled)occupancy.textContent=filled
     occupancy.toggleAttribute('hidden',!filled)
     refreshNotices()
-    markReadyPlayers()
   }
 
   const observer=new MutationObserver(records=>{
@@ -309,6 +282,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
       tabs.hidden=!show
       tools.show(show)
       if(show){
+        initPersonal?.()
         describeOptions()
         refresh()
         return
@@ -322,6 +296,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
       open(0)
     },
     dispose(){
+      initPersonal?.dispose()
       tools.dispose()
       settings?.cancel?.()
       start?.removeEventListener('click',startRound,{capture:true})

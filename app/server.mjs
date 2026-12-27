@@ -2,7 +2,7 @@ import http from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs';
 import { isSea, getAsset, getAssetKeys } from 'node:sea';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +56,11 @@ games.set('kart95',kart95);
 games.set('rohrkrepierer',rohrkrepierer);
 games.set('rtminigolf',rtminigolf);
 games.set('triggerfriends',triggerfriends);
+// The Android APK runs the simulation in its own process. Only this app's
+// WebView gets the per-launch cookie needed for HTTP and WebSocket requests.
+const handheld = !isSea() && process.argv.includes('--handheld');
+const localKey = handheld && randomBytes(32).toString('hex');
+if(handheld)games.delete('jetoni');
 const seriesGames = new Map(games);
 games.set('castle',castle);
 games.set('thronewars',thronewars);
@@ -66,7 +71,7 @@ const options = new Set(process.argv.slice(2));
 const version = JSON.parse(isSea() ? getAsset('package.json','utf8') :
     readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
 const signature = 'LANcade-'+version;
-const test = options.has('--test');
+const test = handheld || options.has('--test');
 const desktop = !options.has('--no-browser') && (options.has('--desktop') || (isSea() && !test));
 const automatic = desktop || (!test && !options.has('--no-browser'));
 let activateDesktop;
@@ -95,7 +100,7 @@ for (const name of files) {
   if(!name.split('/').every(part=>/^[\w-][\w.-]*$/.test(part)))continue;
   const type=mime[extname(name)];
   if (!type) continue;
-  const data = isSea() ? Buffer.from(getAsset('public/'+name)) : readFileSync(new URL(name,root));
+  let data = isSea() ? Buffer.from(getAsset('public/'+name)) : readFileSync(new URL(name,root));
   assets.set('/'+name,{data,type,etag:'"'+createHash('sha256').update(data).digest('hex').slice(0,20)+'"'});
 }
 
@@ -126,7 +131,7 @@ function privateIp(ip) {
   return a===127 || a===10 || a===172 && b>=16 && b<32 || a===192 && b===168 || a===169 && b===254;
 }
 function networks() {
-  if(test && desktop)return; // A loopback-only desktop must not advertise LAN invitations.
+  if(handheld || (test && desktop))return; // A loopback-only desktop must not advertise LAN invitations.
   const list=[];
   for(const [name,addrs] of Object.entries(networkInterfaces())) {
     for(const {address,family,internal} of addrs) {
@@ -156,6 +161,7 @@ function forwarded(req){
 }
 function local(req) {return !req.socket.encrypted&&req.socket.remoteAddress==='127.0.0.1' && req.headers.host==='127.0.0.1:'+port && !forwarded(req)}
 function permitted(req) {
+  if(handheld)return local(req) && (req.headers.cookie||'').split(/;\s*/).includes('lcOffline='+localKey);
   if(external(req))return true;
   if(req.socket.encrypted)return false;
   if(hostingMode==='internet')return local(req);
@@ -175,6 +181,7 @@ function makeUser(host=false,scope=null){
   return u;
 }
 const boss=makeUser(true);
+if(handheld)boss.name='Odin';
 boss.device='host';
 const users=()=>[...sessions.values()];
 const dashboard=new Dashboard({
@@ -804,6 +811,7 @@ function lobby(ws,u){
     let msg;try{msg=JSON.parse(raw)}catch{return}
     if(!msg || typeof msg!=='object')return;
     const {type}=msg,game=gameId(msg.game);
+    if(handheld && ['external','publicIp','network','dashboard','checkAccess'].includes(type))return;
     const error=message=>send(ws,{type:'error',message});
     if(type==='ping'){send(ws,{type:'pong'});return}
     if(type==='checkAccess'){
@@ -1047,6 +1055,11 @@ function failure(err){
 }
 server.on('error',failure);
 server.on('listening',()=>{
+  if(handheld){
+    writeFileSync('ready.tmp',port+' '+localKey);
+    renameSync('ready.tmp','ready');
+    return;
+  }
   networks();
   const url='http://127.0.0.1:'+port+'/';
   if(desktop){

@@ -41,9 +41,39 @@ function actorSampler(data){
     o.hidden=o.dxRow===5&&z>=20480
   }
 }
+// Rally 2 has fully enclosed dirt islands that can only be reached by
+// flying over a wall. Flood from BOTH sections of the racing line so the
+// lower roads and all connected off-road shortcuts remain playable.
+function rallySections(road,cells){
+  const connected=new Uint8Array(cells.length),queue=[]
+  let section=0
+  function visit(i){
+    if(cells[i]<128&&!connected[i]){
+      connected[i]=section
+      queue.push(i)
+    }
+  }
+  for(const s of [210,1040]){
+    const {x,y}=road.at(s)
+    section++
+    visit(road.tileIndex(x,y))
+    while(queue.length){
+      const i=queue.pop()
+      visit(i-128);visit(i+128)
+      if(i%128)visit(i-1)
+      if(i%128<127)visit(i+1)
+    }
+  }
+  return (x,y)=>{
+    const i=road.tileIndex(x,y)
+    return cells[i]<128?connected[i]:undefined
+  }
+}
+
 export function installDeluxe(road,cells){
   const id=road.dx=+road.art.id.slice(3)
   if(road.arena)return
+  if(id===35)road.rallySection=rallySections(road,cells)
   const row=id===47?14:rows[id-20],rally=row===4,tiles=road.art.dxTiles
   const changes=road.dxChanges=[]
   const pits=[]
@@ -106,3 +136,4 @@ export function installDeluxe(road,cells){
   }
   road.updateDeluxe(-1)
 }
+

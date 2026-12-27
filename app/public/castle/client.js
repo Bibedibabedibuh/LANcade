@@ -111,11 +111,15 @@ function unlock(){
   audio=castleAudio(sound)
   audio.mute(muted)
   music=musicPlayer()
-  music.mute(muted)
+  music.mute(muted||window.lancadeRoomMusic===false)
   music.change(phase)
  }else music.resume()
  if(sound.state==='suspended')sound.resume()
 }
+window.addEventListener('lancaderoommusic',({detail})=>{
+    if(detail&&window.AudioContext)unlock()
+    music?.mute(muted||detail===false)
+  })
 document.addEventListener('pointerdown',unlock)
 document.addEventListener('keydown',unlock)
 const position=(k,n,rows)=>k%n*100/(n-1)+'% '+Math.floor(k/n)*100/(rows-1)+'%'
@@ -282,7 +286,15 @@ function setup(){
  menu.update(host,c,seats.length+'/12',needsTeam?(seats.length<2?'Füge unter „Spieler“ einen Bot hinzu oder wähle eine gemeinsame Burg.':'Teile die Spieler auf zwei Teams auf.'):'')
  $('start').disabled=!host||!!needsTeam
  const fields=Object.entries(settings)
- html('advancedSettings','<div class="grid">'+fields.filter(([k])=>!basic.has(k)).map(battlefieldSetting).join('')+'</div>')
+ const sections=[
+  ['Wellen und Ende','Waves and endgame',['boss','finale']],
+  ['Wirtschaft','Economy',['gold','xp','speed']],
+  ['Burg','Castle',['gate','base']],
+  ['Sicht und Darstellung','Vision and presentation',['fog','gore']]
+ ]
+ html('advancedSettings',sections.map(([de,en,keys])=>
+  '<div class="host-title" role="heading" aria-level="3" translate="no">'+(document.documentElement.lang==='en'?en:de)+'</div>'+
+  '<div class="host-fields">'+keys.map(k=>battlefieldSetting([k,settings[k]])).join('')+'</div>').join(''))
  html('settings','<div class="grid"><button id="enlarge" aria-haspopup="dialog" aria-label="'+mapTitle(c.layout)+' vergrößern" data-tip="Karte vergrößern"><canvas id="preview" width="416" height="896"></canvas></button>'+fields.filter(([k])=>basic.has(k)).map(battlefieldSetting).join('')+'</div>')
  routePreview($('preview'),mapFor(c.layout,c.land))
  $('enlarge').onclick=()=>{

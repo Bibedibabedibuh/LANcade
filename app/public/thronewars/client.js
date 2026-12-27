@@ -25,7 +25,7 @@ function notice(msg){
 function tone(hz,duration=.24){
   if(!audio||!sound)return
   const o=audio.createOscillator(),v=audio.createGain()
-  o.type='triangle';o.frequency.value=hz;o.connect(v);v.connect(audio.destination)
+  o.type='triangle';o.frequency.value=hz;o.connect(v);if(globalThis.LANcadeAudio?.effects!==false)v.connect(audio.destination)
   v.gain.value=.1;v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration)
   o.start();o.stop(audio.currentTime+duration)
 }

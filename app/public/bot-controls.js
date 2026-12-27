@@ -3,9 +3,10 @@
 const controls = new WeakMap()
 
 function create(container, add, remove, fill) {
-  // Use the room's existing select, including its options and listeners.
+  // Super Kart has a single level for the whole grid. Other games
+  // keep their original select as the template and default for new bots.
   const difficulty=container.parentElement?.querySelector(':scope > select:is(#level,#botLevel,#difficulty)[aria-label]')
-  if(difficulty?.id&&!difficulty.labels.length){
+  if(['kart95'].includes(document.body.dataset.ui)&&difficulty?.id&&!difficulty.labels.length){
     const label=document.createElement('label')
     label.className='lc-bot-level'
     label.htmlFor=difficulty.id

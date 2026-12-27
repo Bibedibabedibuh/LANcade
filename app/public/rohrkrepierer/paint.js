@@ -28,6 +28,7 @@ function label(c,text,x,y,size,color=ice){
   c.fillStyle=color;c.textAlign='center';c.font='bold '+size+'px Barlow, sans-serif';c.fillText(text,x,y)
 }
 // Draw in screen pixels so the readout stays small and upright at any zoom.
+import {sight} from '../personal-preview.js'
 export function muzzleStatus(canvas,view,p,L,power,cooldown){
   if(p.dead||p.dnf)return
   const tip=muzzle(p,L,power)
@@ -45,6 +46,9 @@ export function muzzleStatus(canvas,view,p,L,power,cooldown){
   const accent=cooldown||power===100?gold:p.since!=null?mint:ice
   c.save()
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
+  if(globalThis.lcPersonal){
+    c.save();c.translate(x,y);c.scale(.65,.65);sight(c,lcPersonal,4,accent);c.restore()
+  }
   box(c,cx-half,cy-size*.72,half*2,size*1.44,4,'#041221ed',accent)
   label(c,cooldown?cooldown+' s':power+'%',cx,cy+size*.35,size,accent)
   c.restore()
@@ -109,7 +113,12 @@ export function tank(c,p,L,t,own=false,reduced=false,size=L){
     }
     glow(c,-13,-23,18,'#b7ffff88');c.restore()
   }
-  vehicle(c,p,t,own,reduced,size)
+  const pref=own&&globalThis.lcPersonal
+  vehicle(c,p,t,own&&pref?.mark!==false,reduced,size)
+  if(pref?.tank===1)box(c,-19,-9,38,10,3,p.color,ink)
+  if(pref?.tank===2)shape(c,'M-21 -2L-10 -12H10L21 -2Z',p.color,ink)
+  if(pref?.paint===1)for(const x of [-9,-3,3,9])box(c,x,-8,2,6,0,'#fff9')
+  if(pref?.paint===2)for(const x of [-10,-4,2,9])orb(c,x,-6+(x%3),2.6,'#03152399')
   c.restore()
 }
 function zone(c,g,z,t,reduced){
@@ -437,7 +446,7 @@ export function painter(canvas){
         if(p.streak?.[focus.slot]>=2)insignia(c,p.x+22,y,'nemesis')
         if(focus.streak?.[p.slot]>=3)insignia(c,p.x+22,y,'domination')
       }
-      if(own)shape(c,'M'+p.x+' '+(y+14)+'l-5 -6h10Z',ice,ink)
+      if(own&&globalThis.lcPersonal?.mark!==false)shape(c,'M'+p.x+' '+(y+14)+'l-5 -6h10Z',ice,ink)
       else{c.fillStyle=p.color;c.fillRect(p.x-10,y+8,p.hp*.2,1.9)}
     }
     if(!options.poster){

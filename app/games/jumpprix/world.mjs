@@ -221,7 +221,7 @@ export function createWorld({core,team,round,zone='all',first=zone==='all'||zone
       e.player.seq++
       const {run}=e.player
       const time=run?[state.t+1-run.start,run.credit]:undefined
-      try{return await e.machine.step(mask,versions[v],hasViewers(),e.player.skin,domination&&e.bot?game.botPlan(e.player):match.goal,time)}
+      try{return await e.machine.step(mask,versions[v],hasViewers(e.player.id)?e.player.seq:false,e.player.skin,domination&&e.bot?game.botPlan(e.player):match.goal,time)}
       catch{error(e)}
     }))
     if(stopped)return

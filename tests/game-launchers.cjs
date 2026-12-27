@@ -22,6 +22,7 @@ async function run(){
   const host=await browser.newPage({hasTouch:true,viewport:{width:1366,height:768}})
   host.on('pageerror',e=>errors.push(e.message))
   host.setDefaultTimeout(15000)
+  if(process.env.LC_ROOM_AUDIO)await require('./room-audio.cjs').instrument(host)
   await host.goto(url)
   await host.click('#profile')
   await host.fill('#nick','Mika')
@@ -41,13 +42,13 @@ async function run(){
     assert.equal(await frame.locator('.room-lobby [data-room-ready]').count(),1,id+' human readiness marker')
     await frame.waitForSelector('.lc-pre .lc-identity')
     assert.equal(await frame.locator('.room-choice :is(.room-binding,.room-shortcuts,kbd:visible)').count(),0,id+' personal bindings')
-    assert.equal(await frame.locator('button#fx,input#reduced,input#reduce,button#calm').count(),0,id+' effect switches')
+    assert.equal(await frame.locator('button#fx,input#reduced,input#reduce,button#calm,#shake,#speedFx').count(),0,id+' effect switches')
     await frame.waitForSelector('.lc-config #room-page-2 .lc-bots:not([hidden])',{state:'attached'})
     if(id==='bugbusters')assert.equal(await frame.locator('#touch:visible').count(),0,id)
     else assert.equal(await frame.locator('#touch,#touchControls,#dpad,#stickZone,#touchPause,#mobile,.hand .stick,#adventure #pad,.dpad,.abxy').count(),0,id)
     assert(await host.locator('#gameGraphics').isVisible(),id)
     // Every setup pane ignores touch input, including synthetic mouse clicks.
-    const tab=frame.locator('.room-tab').nth(1)
+    const tab=frame.locator('.room-tab:visible').nth(1)
     await frame.evaluate(()=>{
       window.touchEventsSeen=[]
       for(const type of ['pointerdown','pointerup','mousedown','click']){
@@ -62,21 +63,70 @@ async function run(){
       if(await frame.locator('#zone').count())await frame.locator('#zone').selectOption('vanilla')
       else await frame.locator('#track').selectOption('grove')
     }
+    const toggle=frame.locator('.room-tabs .room-sound')
+    assert.equal(await toggle.getAttribute('aria-pressed'),'true',id)
+    await toggle.click()
+    assert.equal(await toggle.getAttribute('aria-pressed'),'false',id)
+    await toggle.click()
+    assert.equal(await toggle.getAttribute('aria-pressed'),'true',id)
+    if(process.env.LC_ROOM_AUDIO)await require('./room-audio.cjs').check(frame,id,toggle)
     const tabs=frame.locator('.room-tab')
-    assert.deepEqual(await tabs.allTextContents(),['Einstellungen','Regeln','Hilfe'],id)
+    const separate=['aimgott','brickstorm','cableclash','castle','kart95','triggerfriends'].includes(id)
+    assert.deepEqual(await frame.locator('.room-tab:visible').allTextContents(),
+      separate?['Einstellungen','Regeln','Hilfe']:['Einstellungen','Hilfe'],id)
     assert.equal(await frame.locator('.room-player-title').textContent(),'Deine Einstellungen',id)
-    for(const index of [2,1,0]){
+    for(const index of separate?[2,1,0]:[2,0]){
       await tabs.nth(index).click()
       assert.equal(await frame.locator('.room-settings-title').textContent(),['Einstellungen','Regeln','Hilfe'][index],id)
       const page=frame.locator(index===2?'#room-page-help':'#room-page-'+index)
       assert(await page.isVisible(),id+' tab '+index)
       assert((await page.innerText()).trim(),id+' empty tab '+index)
+      if(index!==2){
+        const issues=await frame.evaluate(()=>{
+          const columns='.room-settings-pane,.room-choice'
+          const issues=[]
+          for(const el of document.querySelectorAll('select:enabled:not([multiple],[size])')){
+            if(!el.offsetWidth)continue
+            const style=getComputedStyle(el)
+            if(style.appearance!=='base-select'||!style.display.includes('flex')||style.alignItems!=='center')
+              issues.push(el.id+' dropdown layout')
+            const selected=el.selectedOptions[0]
+            if(selected?.matches(':enabled')&&getComputedStyle(selected).backgroundColor!=='rgb(137, 255, 238)')
+              issues.push(el.id+' selected option')
+          }
+          for(const el of document.querySelectorAll(':is('+columns+') :is(select,input,label,button)')){
+            if(!el.offsetWidth||el.type==='radio'||el.querySelector('input[type=radio]'))continue
+            const s=getComputedStyle(el)
+            if(el.matches('input[type=checkbox]')){
+              if(el.offsetWidth!==18||el.offsetHeight!==18)issues.push(el.id+' checkbox size')
+            }else if(el.matches('select,input[type=text],input[type=number],input[type=range]')){
+              if(el.offsetHeight!==38)issues.push(el.id+' field height')
+            }else if(!el.matches('label,.room-actions button'))continue
+            if(!el.matches('input')&&(!s.fontFamily.includes('Barlow')||s.fontSize!=='15px'))issues.push(el.id+' font')
+          }
+          return issues
+        })
+        assert.deepEqual(issues,[],id+' controls')
+      }
+      if(index===2){
+        const intro=page.locator('.room-quick-guide')
+        assert.deepEqual(await intro.locator('h3').allTextContents(),['Dein Ziel','So spielst du','So gewinnst du'],id)
+        assert.equal(await intro.locator('ol>li:visible').count(),2,id)
+        assert.equal(await intro.locator('p:visible').count(),2,id)
+        assert.equal(await intro.evaluate(e=>e.scrollWidth>e.clientWidth+1),false,id+' guide overflow')
+        const more=page.locator('details.room-help-more:visible').first()
+        await more.locator('>summary').click()
+        assert(await more.locator('>.room-help-section').isVisible(),id+' guide details')
+        await more.locator('>summary').click()
+      }
       assert(await frame.locator('.room-lobby #room-page-2').isVisible(),id+' persistent player lobby')
       assert(await frame.locator('.room-lobby .lc-bots').isVisible(),id+' bot controls on tab '+index)
       assert(await frame.locator('.lc-config .lc-start').isVisible(),id+' start on tab '+index)
     }
     assert.equal(await frame.locator('.lc-guide,.lc-lineup,.lc-options,.lc-compact').count(),0,id)
     assert.equal(await host.locator('#roomOptions,#autoTimer').count(),0,id)
+    if(id==='aimgott')assert(await frame.locator('#mapChoices [data-map]').evaluateAll(buttons=>
+      buttons.length>0&&buttons.every(button=>getComputedStyle(button).backgroundImage.includes('url('))),id+' map artwork')
     if(id==='castle')assert.equal(await frame.locator('#settings select,#advancedSettings select').count(),15)
     await frame.evaluate(async()=>{
       await document.fonts.ready
@@ -160,6 +210,114 @@ async function run(){
       }
     }
     await host.setViewportSize({width:1366,height:768})
+    // Compare the same lobby before and after the roster starts scrolling.
+    const seats=frame.locator('.room-lobby .room-member:visible')
+    const seatHeight=async()=>{
+      const heights=await seats.evaluateAll(rows=>{
+        const lobby=document.querySelector('.room-lobby')
+        const count=parseInt(lobby.querySelector('.room-lobby-count').textContent,10)
+        const occupied=rows.filter(row=>!row.classList.contains('empty')).length
+        if(count!==occupied)throw Error('Occupancy '+count+' for '+occupied+' seats')
+        const toolbar=lobby.querySelector('.lc-bots')
+        const management=lobby.querySelector('.room-management')
+        const boxes=rows.map(row=>row.getBoundingClientRect())
+        if(!toolbar?.offsetHeight)throw Error('Missing host bot actions')
+        const bar=toolbar.getBoundingClientRect()
+        if(boxes.some(box=>box.bottom>bar.top+1))throw Error('Bot actions above last seat')
+        const clear=lobby.querySelector('#clear,#clearBots')
+        if(clear?.offsetHeight){
+          const gap=clear.getBoundingClientRect().top-bar.bottom
+          if(gap<0||gap>13)throw Error('Clear bots must follow bot actions, gap '+gap)
+        }
+        if(management?.offsetHeight&&management.getBoundingClientRect().top<bar.bottom-1)
+          throw Error('Room management above bot actions')
+        if(management?.offsetHeight&&boxes.some(box=>box.bottom>management.getBoundingClientRect().top+1))
+          throw Error('Room management above last seat')
+        for(const toggle of lobby.querySelectorAll('.room-seat-toggle')){
+          if(toggle.offsetWidth&&toggle.scrollWidth>toggle.clientWidth+1)
+            throw Error('Clipped seat details button')
+        }
+        for(const button of lobby.querySelectorAll('.room-remove')){
+          if(button.offsetHeight&&(button.offsetHeight!==30||button.offsetWidth!==30||!button.ariaLabel))
+            throw Error('Remove button size or accessible name')
+        }
+        return rows.map(row=>row.offsetHeight)
+      }).catch(error=>{throw Error(id+' '+error.message)})
+      assert(heights[0]===41,id+' missing or nonstandard seats '+heights)
+      assert(heights.every(h=>h===heights[0]),id+' mixed seat heights '+heights)
+      return heights[0]
+    }
+    const originalHeight=await seatHeight()
+    const globalLevel=frame.locator('.room-lobby select:is(#level,#botLevel,#difficulty):visible')
+    assert.equal(await globalLevel.count(),['kart95','funtracks'].includes(id)?1:0,id+' global bot strength')
+    if(id==='motocross'||id==='panic'){
+      const before=await seats.count()
+      await frame.locator('.room-lobby [data-bot-action=add]').click()
+      await seats.nth(before).waitFor()
+      await frame.locator('.room-lobby .room-remove').last().click()
+      await seats.nth(before).waitFor({state:'hidden'})
+      assert.equal(await seatHeight(),originalHeight,id+' after removing a bot')
+    }
+    if(id==='brickstorm'){
+      assert.equal(originalHeight,41)
+      for(const size of [2,3,4,3,2,1]){
+        const action=size>await seats.count()?'add':'remove'
+        await frame.locator('.room-lobby [data-bot-action='+action+']').click()
+        await frame.waitForFunction(n=>document.querySelectorAll('.room-lobby .room-member').length===n,size)
+        assert.equal(await seatHeight(),originalHeight,id+' seats '+size)
+      }
+    }
+    const fill=frame.locator('.room-lobby [data-bot-action=fill]')
+    if(await fill.isVisible()&&await fill.isEnabled()){
+      const individual=!['dagebaem','tauziehen','jetoni','kickring','kart95','funtracks'].includes(id)
+      const add=frame.locator('.room-lobby [data-bot-action=add]')
+      const skill='select:is([aria-label*="Stufe"],[aria-label*="Stärke"],[aria-label*="Schwierigkeit"])'
+      const inherited=[]
+      if(individual){
+        const index=await seats.count()
+        await add.click()
+        const previous=seats.nth(index)
+        await previous.waitFor()
+        const details=previous.locator('.room-seat-toggle:visible')
+        if(await details.count())await details.click()
+        const special={brickstorm:'.handicap',castle:'[data-hero]',galaxy:'select[aria-label^="Schiff"]',thronewars:'select[data-key=race]'}
+        for(const selector of [skill,special[id]].filter(Boolean)){
+          const field=previous.locator(selector)
+          const value=await field.evaluate(el=>el.options[el.selectedIndex===0?1:0].value)
+          await field.selectOption(value)
+          inherited.push([selector,value])
+        }
+        if(await details.count())await details.click()
+        await add.click()
+        await seats.nth(index+1).waitFor()
+        for(const [selector,value] of inherited){
+          assert.equal(await seats.nth(index+1).locator(selector).inputValue(),value,id+' add inherits '+selector)
+        }
+      }
+      const before=await seats.count()
+      await fill.click()
+      await seats.nth(before).waitFor()
+      assert.equal(await seatHeight(),originalHeight,id+' filled seats')
+      // Change a real bot after filling. Team, vehicle and handicap selectors
+      // may share the same row, so locate the difficulty by accessible name.
+      if(individual){
+        for(const [selector,value] of inherited){
+          assert.equal(await seats.last().locator(selector).inputValue(),value,id+' fill inherits '+selector)
+        }
+        const toggle=frame.locator('.room-member:has(select:is([aria-label*="Stufe"],[aria-label*="Stärke"],[aria-label*="Schwierigkeit"])) .room-seat-toggle:visible').first()
+        if(await toggle.count())await toggle.click()
+        const level=frame.locator('.room-member').getByRole('combobox',{name:/Stufe|Stärke|Schwierigkeit/i}).first()
+        await level.waitFor({timeout:3000})
+        assert(await level.evaluate(el=>{
+          const css=getComputedStyle(el)
+          return css.display.includes('flex')&&css.alignItems==='center'&&css.flexDirection==='row'
+        }),id+' bot difficulty and arrow alignment')
+        const next=await level.evaluate(el=>el.options[(el.selectedIndex+1)%el.options.length].value)
+        assert.notEqual(await level.inputValue(),next,id+' difficulty choices')
+        await level.selectOption(next)
+        assert.equal(await level.inputValue(),next,id+' individual bot strength')
+      }
+    }
     await host.click('#share')
     assert.equal(await host.locator('#invite[open] .inviteOptions>section').count(),2)
     assert.equal(await frame.locator('.roomInvite,#qr,script[src*=\"room-qr\"]').count(),0,id)

@@ -36,7 +36,8 @@ export async function partyClients(t,{exe}={}){
       sockets.push(ws)
       const c={ws,frames:0,send:m=>ws.send(JSON.stringify(m))}
       ws.on('error',e=>errors.push(e.message))
-      ws.on('message',raw=>{
+      ws.on('message',(raw,binary)=>{
+        if(binary&&id==='funtracks'){c.scene=raw;return}
         const m=JSON.parse(raw)
         if(m.type==='denied'||m.type==='error'&&!c.expectError)errors.push(m.message)
         if(m.type==='state')c.frames++

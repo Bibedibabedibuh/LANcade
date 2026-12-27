@@ -15,7 +15,6 @@ const order=(list,rng)=>{
 }
 function ruleFor(id,rng){
   if(castles.includes(id)||forts.includes(id))return 'boss'
-  if([8,20,63,69].includes(id))return 'speed'
   if(id===42)return 'ride'
   if(id===21)return 'coins'
   if(id===62)return 'dragons'
@@ -214,7 +213,7 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
     let plan=plans.get(p.id)
     if(p.scene!=='map')return plan||{id:p.level,goal:'exit'}
     if(plan&&!plan.entered&&t-plan.at<clock(15))return plan
-    const known=[1,4,10,13,15,19,21,29,35,36,42,43,51,55,56,60,61,63,65,66,67,68,71,81,86,88]
+    const known=[1,4,10,13,15,19,21,29,35,36,42,43,51,55,56,60,61,65,66,67,68,71,81,86,88]
     const st=get(p.id)
     const choices=ids.map(id=>{
       const target=owner(id)

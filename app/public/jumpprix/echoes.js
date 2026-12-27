@@ -1,6 +1,9 @@
 import {fps} from './machine.js'
 import {place} from './goals.js'
 
+// Half-open native pixel bounds inside the black overworld frame.
+export const mapWindow={left:17,top:40,right:239,bottom:206}
+
 // SMW raises the player's $96 anchor by one tile while riding Yoshi.
 const footOffset=p=>p.scene==='map'?8:p.mounted?48:32
 export const footY=p=>p.y+footOffset(p)
@@ -115,19 +118,21 @@ export function drawPins(ctx,pins,me,placed){
   ctx.save()
   ctx.textAlign='center'
   const people=placed.slice()
+  const l=mapWindow.left*3,r=mapWindow.right*3,t=mapWindow.top*3,b=mapWindow.bottom*3
   for(const {p,count} of pins.values()){
     const x=(p.mapX-me.cx)*3,y=(p.mapY-me.cy)*3
-    if(x<42||x>726||y<90||y>600)continue
+    if(x<l||x>=r||y<t||y>=b)continue
     const who=count>1&&p.difficulty!=null?count+' Bots':p.name+(count>1?' +'+(count-1):''),where=place(p)
     const width=Math.min(300,Math.max(lineWidth(who),lineWidth(where)))
-    const left=Math.max(width/2+6,Math.min(ctx.canvas.width-width/2-6,x))
+    const left=Math.max(l+width/2+3,Math.min(r-width/2-3,x))
     // Choose the closest clear row. If there is no space, keep a small
     // marker at the entrance. The complete list is always under the star.
     const occupied=people.find(a=>Math.abs(a.left-x)<a.width/2+6&&y>=a.top-6&&y<=a.top+a.height+6)
     const above=Math.round(occupied?occupied.top-14:y-3),below=Math.round(occupied?occupied.top+occupied.height+14:y-3)
-    const top=[above-100,below+40,above-165,below+105].find(t=>t>=120&&t<=543&&
-      !placed.some(a=>Math.abs(a.left-left)<(width+a.width)/2+4&&t<a.top+a.height+4&&a.top<t+62))
-    const tip=top>y?below:above
+    const top=[above-100,below+40,above-165,below+105].find(row=>row>=t+3&&row<=b-61&&
+      !placed.some(a=>Math.abs(a.left-left)<(width+a.width)/2+4&&row<a.top+a.height+4&&a.top<row+62))
+    const tip=Math.max(t+9,Math.min(b-9,top>y?below:above))
+    if(top===undefined&&occupied&&tip>=occupied.top&&tip<occupied.top+occupied.height)continue
     ctx.fillStyle='#000'
     ctx.fillRect(x-9,tip-9,18,18)
     ctx.fillStyle='#ffe840';ctx.fillRect(x-5,tip-5,10,10)

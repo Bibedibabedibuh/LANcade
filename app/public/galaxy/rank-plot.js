@@ -124,6 +124,6 @@ export function showRace({rows,report,time,settings,id}){
   resize=new ResizeObserver(draw)
   resize.observe(canvas)
   el('replayRanks').onclick=play
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){progress=1;draw()}
+  if(globalThis.LANcadeMotion?.matches){progress=1;draw()}
   else play()
 }

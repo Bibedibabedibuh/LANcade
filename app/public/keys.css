@@ -58,9 +58,6 @@
 }
 @media(max-width:350px){
   #playing{display:none}
-  #brand img{display:none}
-  #brand{grid-template-columns:auto}
-  #lobbyVersion{grid-column:1}
   #keyRows button{font-size:12px}
 }
 @media(min-height:681px) and (max-height:820px){
@@ -101,3 +98,4 @@
   #keyNote{grid-area:5/2;min-height:0;font-size:13px;line-height:1.2}
   #keyFooter{grid-area:6/2}
 }
+

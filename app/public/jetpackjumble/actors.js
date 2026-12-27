@@ -52,6 +52,12 @@ export function actors(c,atlas,sprite,fx,time,reduced){
     const falling=poses.naturalWidth&&(p.vy< -9&&!p.down||time-p.hit<24)
     if(!falling)fx.jet(-13,10,m.power,p.slot,me)
     pose((falling?72:0)+a,me,0,0,falling?35:36,falling?35:32)
+    if(me&&globalThis.lcPersonal?.pack){
+      c.fillStyle='#142437';c.fillRect(-18,-5,9,15)
+      c.fillStyle=parent.PARTY.playerColor(p.id)||'#82ffed'
+      if(lcPersonal.pack===1)c.fillRect(-17,-4,7,10)
+      else for(const x of [-17,-13])c.fillRect(x,-4,3,13)
+    }
   }
   function buggy(p,m,me,bounce){
     const airborne=p.y>.2
@@ -135,6 +141,8 @@ export function actors(c,atlas,sprite,fx,time,reduced){
     const age=time-p.hit
     c.save()
     c.translate(x,y)
+    const style=me&&globalThis.lcPersonal
+    if(style?.avatar)p={...p,avatar:style.avatar-1}
     fx.shield(p);fx.rush(p,me)
     if(time>=0&&p.ghost>time){
       fx.glow(0,0,24,'#ae86ff')

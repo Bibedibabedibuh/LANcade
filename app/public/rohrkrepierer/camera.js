@@ -39,7 +39,7 @@ export function camera(canvas){
   function update(g,p,mark,t,dt,reduced){
     const shot=g.shots.findLast(b=>b.owner===p.slot)||g.zones.findLast(z=>z.owner===p.slot&&z.w!==NAPALM)
     const target=mode==='track'&&!zoomed&&!reduced&&(shot||(mark&&t-mark.t<100&&mark))
-    let w=width,x=p.x+(p.angle<90?1:-1)*w*.16,y=p.y-w*.35
+    let w=mode==='track'&&!zoomed?clamp(normal*(globalThis.lcPersonal?.camera??100)/100,closest,W):width,x=p.x+(p.angle<90?1:-1)*w*.16,y=p.y-w*.35
     if(mode==='all'){w=W;x=W/2}
     else if(mode==='tanks'){({w,x,y}=tankFrame(g.players,p))}
     else if(mode==='manual'){x=manualX;y=g.columns[Math.floor(x/2)][0]-w*.35}

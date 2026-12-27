@@ -7,7 +7,7 @@ import {deathPicker,deathProfile} from './deaths.js'
 export function castleAudio(ctx){
  const cache=new Map(),active=new Set(),again=new Map()
  const output=ctx.createDynamicsCompressor()
- output.connect(ctx.destination)
+ if(globalThis.LANcadeAudio?.effects!==false)output.connect(ctx.destination)
  let generation=0,muted=false,warnings=new AttackWarnings()
  function load(id){
   if(!cache.has(id)){

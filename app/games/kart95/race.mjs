@@ -4,6 +4,7 @@ import {desertSuns} from './deluxe-sun.mjs'
 import {deluxeStage} from '../../public/kart95/deluxe.js'
 import {gridThrottle,knockout,raceEvents,lineup} from './race-extras.mjs'
 import {spillCoins,dropCoins,collectLooseCoins} from './loose-coins.mjs'
+import {loseItem,updateDrops} from './lightning-drops.mjs'
 import {coinLine,collectLine} from './coin-line.mjs'
 import {drive} from '../../public/kart95/track.js'
 import {createRace,step as simulate} from './simulation.mjs'
@@ -14,7 +15,7 @@ import {extraItems} from './extra-items.mjs'
 import {deadline,gridOffset,afterFinish} from './lan-rules.mjs'
 export * from './simulation.mjs'
 
-const policy=Object.freeze({drive,spillCoins,dropCoins,items:extraItems,afterFinish,correctPhoto:true})
+const policy=Object.freeze({drive,spillCoins,dropCoins,loseItem,updateDrops,items:extraItems,afterFinish,correctPhoto:true})
 const modernPolicy=Object.freeze({...policy,planBot})
 const modern=s=>!!s.preset&&s.preset!=='snes'
 function attach(race){
@@ -29,10 +30,10 @@ export function makeRace(roster,settings,transitionSeed,retry=false){
   if(race.road.dx||settings.enabled===deluxeItems)for(const p of race.players)p.deluxeItems=true
   if(elimination){race.cutAt=1200;race.end=null}
   if(settings.bonusAwards)for(const p of race.players)p.gridS=p.s
-  // Live rooms opt into the ten-coin economy. Unmodified reference
+  // Only the speed bonus stops at ten coins. Unmodified reference
   // replays (no room preset) retain the cartridge's fixed speed steps.
   if(settings.preset)for(const p of race.players){
-    p.coinLimit=10
+    p.coinBoostLimit=10
     // Turning off bonus turbos in a custom room keeps the same controls.
     if(modern(settings)&&settings.driftTurbo===false)p.driftControl=true
   }

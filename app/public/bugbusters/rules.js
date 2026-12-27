@@ -6,6 +6,7 @@ export const hues=four=>four?[1,2,3,GREEN]:[1,2,3]
 export const remaining=p=>p.targets?p.targets.filter(i=>p.grid[i]&BUG).length:p.left
 export const goal=o=>o.mode==='focus'?3:o.bugs
 export const warningMs=2500
+export const closingMs=3600,fuseMs=3000
 export const stride=grid=>grid.length/(H+2)
 export const delta=(d,w)=>d===1?-w:d===3?w:offset[d]
 export const partner=(v,w=W)=>delta(wire.indexOf(v&LINK),w)||0
@@ -21,8 +22,8 @@ export function compareRace(a,b,mode){
  if(survival(mode))return (b.outAt??Infinity)-(a.outAt??Infinity)||b.kills-a.kills
  return (a.finish??Infinity)-(b.finish??Infinity)||remaining(a)-remaining(b)||(remaining(a)?a.faults-b.faults:0)
 }
-export const defaults={mode:'sprint',bugs:15,speed:650,seconds:120,split:true,four:false,repeat:false}
-export const choices={mode:['sprint','short','focus',...Object.keys(newModes)],bugs:[9,15,24],speed:[900,650,425],seconds:[60,120,180,300,420,600,0],split:[false,true],four:[false,true],repeat:[false,true]}
+export const defaults={mode:'sprint',bugs:15,speed:650,seconds:120,four:false,repeat:false}
+export const choices={mode:['sprint','short','focus',...Object.keys(newModes)],bugs:[9,15,24],speed:[900,650,425],seconds:[60,120,180,300,420,600,0],four:[false,true],repeat:[false,true]}
 export function fits(grid,i,d){
  const W=stride(grid),j=i+delta(d,W)
  return i>=0&&i<grid.length&&j>=0&&j<grid.length&&Math.abs(i%W-j%W)<=1&&!grid[i]&&!grid[j]
@@ -36,30 +37,22 @@ export function move(grid,p,a){
   const j=base-Math.min(0,delta(dir,W))
   if(fits(grid,j,dir))return {...p,i:j,d:dir}
   if(!(dir%2)&&base%W&&fits(grid,j-1,dir))return {...p,i:j-1,d:dir}
- }else{
+ }else if(a==='left'||a==='right'||a==='down'){
   const k=a==='left'?-1:a==='right'?1:-W
   if(Math.abs((i+k)%W-i%W)<=1&&fits(grid,i+k,d))return {...p,i:i+k}
  }
  return p
 }
-export function land(grid,p,split=false){
+export function land(grid,p){
  const W=stride(grid)
- let i=p.i,j=i+delta(p.d,W)
- if(split){
-  if(p.d%2)return null
-  while(i>=W&&!grid[i-W])i-=W
-  while(j>=W&&!grid[j-W])j-=W
-  if(Math.abs(i-j)===1)return null
- }else{
-  while(fits(grid,i-W,p.d)){i-=W;j-=W}
- }
- return [i,j]
+ let i=p.i
+ while(fits(grid,i-W,p.d))i-=W
+ return [i,i+delta(p.d,W)]
 }
-export function place(g,p,split){
- const cells=land(g,p,split)
- if(!cells)return false
+export function place(g,p){
+ const cells=land(g,p)
  const [i,j]=cells
- g[i]=p.a|(split?0:wire[p.d])
- g[j]=p.b|(split?0:wire[(p.d+2)%4])
- return true
+ g[i]=p.a|wire[p.d]
+ g[j]=p.b|wire[(p.d+2)%4]
+ return cells
 }

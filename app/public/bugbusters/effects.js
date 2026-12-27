@@ -32,7 +32,7 @@ export function faces(p,ms,still){
 
 export function sparks(art){
  const {g,line,white,accent,yellow,red,colors,box,glow,dot,center,piece}=art
- const duration={clear:550,drop:180,split:320,land:165,attack:450,block:470,infect:480,spawn:450,swap:1150,royale:650,repair:1050,mutation:800}
+ const duration={clear:550,drop:180,land:165,attack:450,block:470,infect:480,spawn:450,swap:1150,royale:650,repair:1050,mutation:800,reset:480}
  let cues=[]
  function cue(kind,n,data={}){
   if(duration[kind])cues.push({kind,n,...data,at:performance.now()})
@@ -87,18 +87,11 @@ export function sparks(art){
    }
    // Clip local feedback so even a scrolled twelve-player board is safe.
    g.beginPath();g.rect(x,y,w*s,H*s);g.clip()
-   if(kind==='drop'||kind==='land'||kind==='split'){
+   if(kind==='drop'||kind==='land'){
     for(const i of cells){
      const u=X(i),a=Y(i)+s*.41
      glow(u,a,s*.62*(1-f)+1,'#b1fffe96')
      line([u-s*.36,a-s*.23*(1-f),u+s*.36,a],white,2)
-    }
-    if(kind==='split'){
-     const u=(X(cells[0])+X(cells[1]))/2,a=Math.min(...cells.map(Y))
-     for(const side of [-1,1]){
-      const z=u+side*s*.21*f
-      line([z,a-s*.41,z-side*3,a,z,a+s*.41],accent,3)
-     }
     }
     if(kind==='land'&&e.next!=null)wire(X(cells[0]),Y(cells[0]),X(e.next),Y(e.next),f,'#ffffff')
    }
@@ -106,6 +99,13 @@ export function sparks(art){
     const u=X(i),a=y+(Y(i)-y)*f,c=colors[p.grid[i]&COLOR]||red
     for(let k=0;k<4;k++)box(u-6,a-k*12,12,8,k?c:white,2)
     glow(u,a,s*.62,c+'99')
+   }
+   if(kind==='reset'){
+    g.globalAlpha=1-f
+    const scan=y+4*s*(1-f)
+    box(x,y,w*s,scan-y,'#60ffdb38')
+    line([x,scan,right,scan],accent,5)
+    for(let i=0;i<w*3;i++)box(x+(i+.5)*s/3,scan+(i*17%s)*f,4,8,white)
    }
    if(kind==='clear'){
     g.globalAlpha=1-f

@@ -134,7 +134,7 @@ export class Field{
   this.arrivals=new Map()
   this.fadingLoot=[]
   this.regeneration=new Map()
-  this.reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  this.reduced=globalThis.LANcadeMotion
   this.pitch=0
   const tall=this.map.H>this.map.W*2
   mini.height=tall?324:144;mini.width=Math.round(mini.height*this.map.W/this.map.H)
@@ -688,6 +688,7 @@ export class Field{
    }
    if((a.boss||a.champion!=null)&&!a.hidden)bossAura(c,x,y,size,now,this.reduced.matches)
    else if(!marked&&a.elite&&!a.hidden)oval(c,x,y,size*.48,tint,.48,2)
+   if(player&&a.id===hero.id&&globalThis.lcPersonal?.mark)oval(c,x,y,size*.56,tint,1,3)
    if(marked)outline(c,x,py-size*.29,size*.93,size,enemy?'#ff473b':(player?a.id:a.owner)===hero.id?'#75ff60':'#ffdd45',this.scale)
    if(a.guard||a.stun)oval(c,x,py-size*.31,size*.65,'#9bfbffab',1,1.5)
     if(a.fury||a.raid===0){c.save();c.filter='sepia(1) saturate(6) hue-rotate(320deg)'}

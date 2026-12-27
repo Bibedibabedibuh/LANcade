@@ -86,7 +86,7 @@ function horizon(w,h,dusk=false){
   return c.canvas
 }
 
-function stand(){
+function stand(cheer=false){
   const c=tile(120,72)
   box(c,ink,0,21,120,51)
   box(c,'#524171',0,24,120,38)
@@ -94,6 +94,10 @@ function stand(){
     box(c,ink,0,27+i*5,120,2)
     for(let j=0;j<29;j++){
       const q=j+i*38
+      if(cheer){
+        box(c,cream,j*4,25+i*5,1,3)
+        box(c,yellow,j*4+3,25+i*5,1,3)
+      }
       box(c,['#f9a491','#fff2c0','#ee6b6c','#45d1cd','#ffb549','#997da2'][Math.floor(rnd(q*3)*6)],j*4+rnd(q*5),27+i*5,2,2)
     }
   }
@@ -115,7 +119,7 @@ function stand(){
   for(let j=0;j<24;j++)box(c,'#ffeca4',2+j*5,21,3,1)
   return c.canvas
 }
-const grandstand=stand()
+const grandstand=stand(),cheering=stand(true)
 
 function tower(c,x,y,z){
   const h=65*z
@@ -288,6 +292,19 @@ function hurdle(c,x,y,span,k,mode,crash){
   }
 }
 
+export function replayFence(canvas,p,t){
+  const c=canvas.getContext('2d')
+  c.imageSmoothingEnabled=false
+  box(c,'#733759',0,0,156,82)
+  box(c,'#d87744',0,30,156,52)
+  const age=t*760
+  hurdle(c,78,59,.8*174,.8,1,age)
+  c.save()
+  c.translate(78,78)
+  drawHorse(c,{...p,kickAt:0,attackAt:null,jumpAt:null,lastHitAt:null,missAt:null},age,true,.65,40)
+  c.restore()
+}
+
 export class Track {
   constructor(canvas){
     this.canvas=canvas
@@ -310,9 +327,12 @@ export class Track {
     const {phase,startAt,trackLength,players}=state
     const lobby=phase==='lobby', running=phase==='race'
     const elapsed=startAt==null?-3000:now-startAt
-    const lane=Math.min(h*.60,w*.68)
+    const motion=!globalThis.LANcadeMotion?.matches
+    const sprint=clamp(1-(trackLength-focus.distance)/150,0,1)
+    const zoomIn=motion?1+.085*sprint:1
+    const lane=Math.min(h*.60,w*.68)*zoomIn
     const center=round(w*.5), ground=round(h*(w<h?.766:.796))
-    const size=Math.min(lane/174,h/276)
+    const size=Math.min(lane/174,h/276*zoomIn)
     const distance=focus.distance
     const laneX=i=>center+(i-focus.lane)*lane
     // Separate perspective for both sides permits a working first or last stall.
@@ -321,7 +341,8 @@ export class Track {
     const Z=d=>12/(12+d-distance)
     const start=Z(4)
     c.drawImage(this.bg,0,0)
-    const dusk=clamp((distance/trackLength-.32)*1.6,0,1)
+    const night=state.course==='night'
+    const dusk=night?1:clamp((distance/trackLength-.32)*1.6,0,1)
     if(dusk){
       c.globalAlpha=dusk
       c.drawImage(this.dusk,0,0)
@@ -333,10 +354,10 @@ export class Track {
       const z=(y-top)/(ground-top), d=distance+12/z-12
       const band=Math.floor(d*.38)%2===0
       const a=X(left,z),b=X(right,z), span=lane*z
-      box(c,band?'#8fbd50':'#a3c657',0,y,w,1)
-      box(c,band?'#a34e49':'#ad574b',a,y,b-a,1)
-      box(c,band?'#cd7043':'#d87648',center-span*.5,y,span,1)
-      box(c,band?'#de814d':'#e68b52',center-span*.35,y,span*.7,1)
+      box(c,night?band?'#203064':'#282f6b':band?'#8fbd50':'#a3c657',0,y,w,1)
+      box(c,night?'#542655':band?'#a34e49':'#ad574b',a,y,b-a,1)
+      box(c,night?band?'#34eedd':'#159bdb':band?'#cd7043':'#d87648',center-span*.5,y,span,1)
+      box(c,night?'#573681':band?'#de814d':'#e68b52',center-span*(night?.48:.35),y,span*(night?.96:.7),1)
       box(c,'#703345',a,y,5*z,1)
       box(c,'#703345',b-5*z,y,5*z,1)
       if(z>.04&&Math.floor(d*1.35)%3){
@@ -369,9 +390,9 @@ export class Track {
         const x=center+sign*(edge+76*size)*z
         const zoom=z*size
         const a=sign>0?x:x-134*zoom
-        c.drawImage(grandstand,round(a),round(Y(z)-98*zoom),round(134*zoom),round(78*zoom))
+        c.drawImage(sprint?cheering:grandstand,round(a),round(Y(z)-98*zoom),round(134*zoom),round(78*zoom))
         tower(c,x,Y(z)-18*zoom,2.3*zoom)
-        if(trackLength-distance<200&&zoom>.19&&running){
+        if(trackLength-distance<200&&zoom>.19&&running&&!globalThis.LANcadeMotion?.matches){
           const flash=Math.floor(now/150)+sign+d
           const fx=a+(9+113*rnd(flash*11))*zoom,fy=Y(z)-(43+24*rnd(flash*3))*zoom
           const length=(2+6*(1-now%150/150))*zoom
@@ -418,7 +439,7 @@ export class Track {
       label(c,'ZIEL',ink,center,Y(fin)-180*z,20*z)
     }
     const aimed=!focus.dnf&&focus.finishAt==null&&phase!=='finished'
-    const speed=focus.cruise
+    const speed=Math.max(focus.speed,focus.cruise)
     const next=state.hurdles[focus.nextHurdle]
     const eta=(next-distance)*1000/speed
     const canJump=aimed&&focus.speed>=speed&&eta>=state.jump.late&&eta<=state.jump.early&&
@@ -477,6 +498,7 @@ export class Track {
       const k=z*size,x=X(laneX(p.lane),z),y=Y(z)
       if(x+50*k<0||x-50*k>w||y>h+110*k)continue
       const moving=running&&p.finishAt==null
+      const boosted=moving&&p.turboUntil>now
       const kicking=p.kickAt!=null&&now-p.kickAt<600
       const stun=p.stunAt!=null&&now-p.stunAt<800
       const progress=p.jumpAt==null?Infinity:(now-p.jumpAt)/state.jump.duration
@@ -489,7 +511,7 @@ export class Track {
           const s=(now/420+i/10)%1
           const q=(i%2?-1:1)*k
           const r=(2+s*(kicking?10:4))*k
-          box(c,i%3?'#ffc775a1':'#ffeba2ab',x+q*(11+s*24),y+9*s*k-sin(s*3)*(kicking?19:8)*k,r,r*.75)
+          box(c,boosted?i%3?yellow:cream:i%3?'#ffc775a1':'#ffeba2ab',x+q*(11+s*24),y+9*s*k-sin(s*3)*(kicking?19:8)*k,r,boosted&&motion?r*2:r*.75)
         }
         if(landing)for(let i=0;i<18;i++){
           const dx=(i%2?1:-1)*(10+landing*(12+i*2))
@@ -525,9 +547,18 @@ export class Track {
       }
     }
     if(aimed&&!lobby){
+      if(motion&&running&&(sprint||focus.turboUntil>now)){
+        for(let i=0;i<24;i++){
+          const t=(now/490+rnd(i*17))%1
+          const dx=(i%2?-1:1)*(.36+.2*t)*w
+          const dy=(rnd(i*13)-.5)*h*(.34+t)
+          const x=center+dx,y=h*.5+dy
+          polygon(c,focus.turboUntil>now?'#ffde5999':'#fffccc70',x,y,x+dx*.17,y+dy*.17,x,y+1.6)
+        }
+      }
       const pulse=Math.max(0,1-Math.abs(elapsed-(state.beats[beat]??Infinity))/state.window)
       const last=Math.max(focus.lastHitAt??-Infinity,focus.missAt??-Infinity)
-      const flash=clamp(1-(now-last)/225,0,1)
+      const flash=globalThis.LANcadeMotion?.matches?0:clamp(1-(now-last)/225,0,1)
       const color=last===focus.missAt?'#ff365e':last===focus.bonusAt||Math.abs(focus.offset)<=state.perfect?yellow:'#28ffcd'
       beatTarget(c,center,ground,lane,size,pulse,hot,flash,color)
     }

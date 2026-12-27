@@ -15,7 +15,7 @@ const meters=(m,d=1)=>m.toFixed(d).replace('.',',')+' m'
 const podium=gameReport('Jetpack Jumble'),sound=musicBox()
 const board=document.querySelector('.board')
 const symbols=['●','▲','✦','■','◆','✚','⬟','○','»','✖','▼','=']
-const options={music:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,contrast:false,large:false,opacity:95,audio:true}
+const options={music:true,contrast:false,large:false,opacity:95,audio:true}
 const optionKey='jetpackjumble.v1'
 try{
   const legacy=localStorage.getItem('duesenchaos.v1')
@@ -25,6 +25,7 @@ try{
     localStorage.removeItem('duesenchaos.v1')
   }
 }catch{}
+Object.defineProperty(options,'reduced',{get:()=>LANcadeMotion.matches,enumerable:true})
 function prefs(){
   sound.set(options.audio,options.music)
   $('audio').setAttribute('aria-pressed',String(options.audio))
@@ -52,7 +53,7 @@ const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
 const start=()=>send({type:'start',round:state.round,same:$('repeat').checked})
 $('mode').onchange=()=>send({type:'mode',mode:$('mode').value})
 const bot=(action,id,level=Number($('level').value))=>send({type:'bot',action,id,level})
-$('repeat').closest('label').classList.add('room-host-only')
+$('repeat').onchange=()=>send({type:'repeat',value:$('repeat').checked})
 $('start').onclick=start
 $('add').onclick=()=>bot('add')
 $('clear').onclick=()=>bot('clear')
@@ -78,6 +79,7 @@ function menu(){
   $('start').disabled=!n
   $('mode').disabled=!host
   $('mode').value=state.mode
+  if(!host)$('repeat').checked=state.repeat
   $('modeHint').textContent=state.mode==='party'?'Fünf Items, vier Ereignisse und Aufholchancen.':'Gleiche Chancen ohne Party-Items und Aufholhilfen.'
   $('waiting').textContent=!host?'Warte auf den Host':n===1?'Solo · 120 Sekunden auf Distanz':''
   const rows=all.map((p,i)=>{

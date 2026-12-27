@@ -35,6 +35,83 @@ async function checkHeader(frame){
   })
   assert.ok(gaps.every(n=>Math.abs(n)<.1),'header edges and shadow '+gaps)
 }
+// Hold the first compilation so even fast machines show the loading screen.
+async function checkLoading(frame){
+  const scene=frame.locator('#scene')
+  await frame.locator('#boot').waitFor({state:'visible'})
+  await frame.locator('#travelRail [data-dest]').first().waitFor()
+  const preview=await scene.evaluate(async canvas=>{
+    await document.fonts.ready
+    canvas.composeFrame({smooth:0})
+    const picture=document.getElementById('picture'),boot=document.getElementById('boot')
+    const ctx=canvas.getContext('2d')
+    return {
+      video:getComputedStyle(picture.querySelector('canvas')).visibility,
+      background:getComputedStyle(picture).backgroundColor,
+      font:getComputedStyle(boot).fontFamily,
+      paper:Array.from(ctx.getImageData(canvas.width/2,canvas.height/4,1,1).data),
+      image:canvas.toDataURL()
+    }
+  })
+  fs.writeFileSync(output+'/loading-retro.png',Buffer.from(preview.image.split(',')[1],'base64'))
+  await host.screenshot({path:output+'/loading.png'})
+  assert.equal(preview.video,'hidden')
+  assert.equal(preview.background,'rgba(0, 0, 0, 0)')
+  assert.match(preview.font,/JumpPixel/)
+  assert.ok(['222,206,173,255','255,255,255,255'].includes(preview.paper.join(',')))
+  assert.doesNotMatch(await frame.locator('#travelRail p').innerText(),/Zurück zur Karte/)
+  assert.equal(await frame.locator('[data-dest]:enabled,[data-bonus]:enabled').count(),0)
+  // Cover the complete opening redraw (formerly 70 frames including black).
+  const start=await frame.locator('#snes').evaluate(canvas=>new Promise(resolve=>{
+    const pane=document.getElementById('adventure'),colors=new Set()
+    const ctx=canvas.getContext('2d')
+    const observer=new MutationObserver(()=>{
+      const rgb=ctx.getImageData(0,0,1,1).data.slice(0,3)
+      colors.add([rgb.join(','),getComputedStyle(pane).backgroundColor].join('/'))
+      if(Number(canvas.dataset.frame)>=90){
+        observer.disconnect()
+        clearTimeout(timeout)
+        resolve([...colors])
+      }
+    })
+    const timeout=setTimeout(()=>{observer.disconnect();resolve(['opening map timeout'])},40000)
+    observer.observe(canvas,{attributes:true,attributeFilter:['data-frame']})
+    window.resumeJump()
+  }))
+  assert.deepEqual(start,['222,206,173/rgb(222, 206, 173)'],'opening map must stay fully lit')
+}
+
+// Check the full fade in both the DOM and the frame used by retro filters.
+// Sample at the top corners, clear of the white motifs and the map window.
+async function checkMapFade(frame,dest){
+  const {stages,preview}=await frame.locator('#snes').evaluate(async (c,id)=>{
+    const pane=document.getElementById('adventure'),scene=document.getElementById('scene')
+    const samples=[]
+    const pixel=(canvas,x,y)=>Array.from(canvas.getContext('2d').getImageData(x,y,1,1).data.slice(0,3)).join(', ')
+    let last,preview
+    document.querySelector('#travelRail [data-dest="'+id+'"]').click()
+    for(let i=0;i<180;i++){
+      await new Promise(requestAnimationFrame)
+      const color=pixel(c,0,0)
+      if(color===last)continue
+      last=color
+      const style=getComputedStyle(pane).backgroundColor
+      scene.composeFrame({smooth:0})
+      if(!preview&&color!=='222, 206, 173'&&color!=='0, 0, 0')preview=scene.toDataURL()
+      const box=scene.getBoundingClientRect(),v=c.getBoundingClientRect()
+      const y=Math.round((v.top-box.top+4)*scene.height/box.height)
+      const check=x=>pixel(scene,Math.round((x-box.left)*scene.width/box.width),y)
+      samples.push([color,style,check(v.left-2),check(v.right+2)])
+      if(samples.length>2&&color==='222, 206, 173')break
+    }
+    return {stages:samples,preview}
+  },dest)
+  if(preview)fs.writeFileSync(output+'/map-fade-'+dest+'.png',Buffer.from(preview.split(',')[1],'base64'))
+  assert.ok(new Set(stages.map(a=>a[0])).size>=6,'missing fade '+JSON.stringify(stages))
+  for(const [color,css,left,right] of stages)
+    assert.deepEqual([css,left,right],['rgb('+color+')',color,color],'paper color at both seams')
+  console.log('PASS matching paper in '+stages.length+' transition frames')
+}
 async function checkOriginal(frame){
   await checkHeader(frame)
   await frame.locator('#snes[width="256"][height="224"]').waitFor()
@@ -100,8 +177,8 @@ async function run(){
   host=await open()
   const h=host.frameLocator('iframe')
   const page=async index=>{
-    if(!await h.locator('#room-page-'+index).isVisible())
-      await h.locator('.room-tab[aria-controls="room-page-'+index+'"]').click()
+    const tab=h.locator('.room-tab[aria-controls="room-page-'+index+'"]')
+    if(await tab.isVisible()&&!await h.locator('#room-page-'+index).isVisible())await tab.click()
   }
   if(process.argv[3]==='series'){
     await host.click('#seriesMode')
@@ -139,9 +216,74 @@ async function run(){
   assert.equal(await h.locator('#track,#firstGoal').count(),0)
   await h.locator('#zone').waitFor()
   assert.equal(await h.locator('#zone option').count(),10)
+  if(process.argv[3]==='effects'){
+    await host.setViewportSize({width:1720,height:940})
+    const setting=h.locator('[data-personal="remaster"]')
+    await setting.selectOption('1')
+    await h.locator('#weather').selectOption('rain')
+    await h.locator('#daylight').selectOption('night')
+    await until(()=>state.weather==='rain'&&state.daylight==='night')
+    await host.screenshot({path:output+'/fx-lobby.png'})
+    await readyAll(host)
+    await h.locator('#start').click()
+    await h.locator('#adventure[data-graphics=ultra].animated').waitFor()
+    await h.locator('#travelRail [data-dest="21"]:enabled').waitFor({timeout:40000})
+    await host.screenshot({path:output+'/fx-map.png'})
+    await h.locator('[data-dest="21"]').click()
+    await until(()=>state.players[0].map===0&&state.players[0].scene==='map')
+    await sleep(400)
+    await host.keyboard.press('Space',{delay:85})
+    await until(()=>state.players[0].run?.id===21)
+    await h.locator('#objective .challenge-icon').waitFor()
+    await sleep(380)
+    await host.screenshot({path:output+'/fx-night.png'})
+    const duration=await h.locator('#snes').evaluate(async canvas=>{
+      const start=performance.now(),frame=+canvas.dataset.frame
+      for(let i=0;i<120;i++)await new Promise(requestAnimationFrame)
+      return [Math.round(performance.now()-start),+canvas.dataset.frame-frame]
+    })
+    await host.click('#gameGraphics')
+    await host.click('[data-preset=crt]')
+    await host.click('#retroApply')
+    await h.locator('[data-retro-surface]').waitFor()
+    await sleep(500)
+    await host.screenshot({path:output+'/fx-crt.png'})
+    const spectator=await open(true,'Publikum')
+    await spectator.click('[data-game=jumpprix] .watch')
+    const watch=spectator.frameLocator('iframe')
+    await watch.locator('#snes[data-engine=viewer]').waitFor()
+    await watch.locator('#boot').waitFor({state:'hidden'})
+    await watch.locator('#adventure[data-graphics=ultra]').waitFor()
+    // Compare the actual display before the optional CRT. The running
+    // competition clock in the upper HUD may be ahead on the local client.
+    const sample=canvas=>new Promise(resolve=>{
+      const samples={},ctx=canvas.getContext('2d')
+      const observer=new MutationObserver(()=>{
+        const pixels=new Uint32Array(ctx.getImageData(0,40,256,184).data.buffer)
+        let hash=0
+        for(let i=0;i<pixels.length;i++)hash=Math.imul(hash^pixels[i],16777619)
+        samples[canvas.dataset.frame]=hash
+      })
+      observer.observe(canvas,{attributes:true,attributeFilter:['data-frame']})
+      setTimeout(()=>{observer.disconnect();resolve(samples)},1650)
+    })
+    const [local,remote]=await Promise.all([h,watch].map(f=>f.locator('#snes').evaluate(sample)))
+    const common=Object.keys(remote).filter(key=>key in local)
+    const same=common.filter(key=>remote[key]===local[key])
+    console.log('Live Ultra identical scene frames',same.length,'/',common.length)
+    assert.ok(common.length>=10&&same.length>=common.length*.90)
+    assert.ok(new Set(Object.values(remote)).size>5)
+    await spectator.screenshot({path:output+'/fx-watch.png'})
+    assert.equal(state.players.length,1)
+    await spectator.close()
+    assert.deepEqual(errors,[])
+    console.log('PASS Ultra, weather, local personal settings, discipline icon and CRT. 120 RAF (ms, game frames)',duration)
+    return
+  }
   if(['domination','final','markers','retro'].includes(process.argv[3])){
     const full=process.argv[3]==='final'
     const markers=process.argv[3]==='markers'
+    if(process.env.JP_ULTRA)await h.locator('[data-personal="remaster"]').selectOption('1')
     await host.setViewportSize({width:1920,height:940})
     if(full)await h.locator('#zone').selectOption('island')
     await page(1)
@@ -159,16 +301,29 @@ async function run(){
     await h.locator('#minutes').selectOption('3')
     await until(()=>state.mode===(full||markers?'speed':'mixed')&&state.minutes===3)
     await host.screenshot({path:output+'/dom-lobby.png'})
-    if(!await h.locator('#level').isVisible())await h.getByText(/^Spieler ·/).first().click()
-    await h.locator('#level').selectOption({index:2})
     await h.locator('#add').click()
     await until(()=>state.players.length===2)
+    await h.locator('select[aria-label^="Stärke "]:visible').first().selectOption({index:2})
+    await until(()=>state.players[1].level===2)
     await readyAll(host)
+    if(process.argv[3]==='retro')await h.locator('body').evaluate(()=>{
+      const compile=WebAssembly.compile
+      const wait=new Promise(resolve=>{window.resumeJump=resolve})
+      WebAssembly.compile=async bytes=>{
+        WebAssembly.compile=compile
+        await wait
+        return compile(bytes)
+      }
+    })
     await h.locator('#start').click()
+    if(process.argv[3]==='retro')await checkLoading(h)
     await until(()=>state.t>60,40000)
     await h.locator('#boot').waitFor({state:'hidden'})
-    assert.equal(state.match.ids.length,full?6:74)
-    assert.equal(await h.locator('[data-dest="3"]').count(),0)
+    assert.equal(state.match.ids.length,full?5:70)
+    for(const id of [3,8,20,63,69]){
+      assert.equal(state.match.ids.includes(id),false)
+      assert.equal(await h.locator('[data-dest="'+id+'"],[data-bonus="'+id+'"]').count(),0)
+    }
     await h.locator('#travelRail [data-dest="42"]:enabled').waitFor()
     assert.ok(await h.locator('#brief #board').isVisible())
     await sleep(350)
@@ -206,7 +361,7 @@ async function run(){
       await h.locator('#scores button').first().click()
       await profile('tv')
       await capture('tv')
-      await h.locator('#travelRail [data-dest="42"]').click()
+      await checkMapFade(h,42)
       await until(()=>state.players[0].x===152)
       await profile('original')
       assert.equal(await h.locator('#adventure').evaluate(el=>getComputedStyle(el).opacity),'1')
@@ -228,7 +383,7 @@ async function run(){
         await host.screenshot({path:output+'/dom-map-'+width+'.png'})
       }
       await host.setViewportSize({width:1920,height:940})
-      await h.locator('[data-dest="17"]').click()
+      await checkMapFade(h,17)
       await until(()=>state.players[0].map===0&&state.players[0].action>=120&&state.players[0].action<186)
       await sleep(350)
       await host.screenshot({path:output+'/dom-swimming.png'})
@@ -276,12 +431,21 @@ async function run(){
         x:box.x+(152-hero().cx-48)*scale,y:box.y+(136-hero().cy-90)*scale,
         width:110*scale,height:116*scale}})
       const color=hero().profileColor||'#ff5555'
-      const samples=await h.locator('#echoes').evaluate((c,[x,y])=>{
-        const pixel=(i,j)=>'#'+Array.from(c.getContext('2d').getImageData((x+i)*3,(y+j)*3,1,1).data.slice(0,3),v=>v.toString(16).padStart(2,'0')).join('')
+      const samples=await h.locator('#snes').evaluate((c,[x,y])=>{
+        const pixel=(i,j)=>'#'+Array.from(c.getContext('2d').getImageData(x+i,y+j,1,1).data.slice(0,3),v=>v.toString(16).padStart(2,'0')).join('')
         return [pixel(-6,-1),pixel(5,-1),pixel(0,-6),pixel(0,3),
           pixel(-8,-1),pixel(-7,-1),pixel(0,4),pixel(0,5)]
       },[152-hero().cx,136-hero().cy])
-      assert.deepEqual(samples,[...Array(4).fill(color.toLowerCase()),'#000000','#f7f7f7','#f7f7f7','#000000'])
+      // In Ultra the glint rotates over a short arc of the ring. At least
+      // three cardinal samples retain the original profile color.
+      const base=color.toLowerCase(),ring=samples.slice(0,4)
+      const glint=amount=>'#'+[255,255,239].map((target,i)=>{
+        const src=parseInt(base.slice(1+i*2,3+i*2),16)
+        return Math.floor(src+(target-src)*amount).toString(16).padStart(2,'0')
+      }).join('')
+      const palette=process.env.JP_ULTRA?[base,glint(.34),glint(.65)]:[base]
+      assert.ok(ring.filter(c=>c===base).length>=3&&ring.every(c=>palette.includes(c)),ring.join(' '))
+      assert.deepEqual(samples.slice(4),['#000000','#f7f7f7','#f7f7f7','#000000'])
       await until(()=>state.match.event?.kind==='final',120000)
       const target=state.match.event.targets[0]
       await host.screenshot({path:output+'/dom-events.png'})
@@ -344,21 +508,23 @@ async function run(){
     await sleep(500)
     await host.screenshot({path:output+'/dom-pins.png'})
     assert.deepEqual(errors,[])
-    console.log('PASS Jump Mania · 74 courses · fast travel · Vanilla Dome',state.players[1].personality,state.players[1].level)
+    console.log('PASS Jump Mania · 70 courses · fast travel · Vanilla Dome',state.players[1].personality,state.players[1].level)
     return
   }
   if(process.argv[3]==='crowd'){
     await host.setViewportSize({width:2552,height:1276})
-    if(!await h.locator('#level').isVisible())await h.getByText(/^Spieler ·/).first().click()
-    await h.locator('#level').selectOption({index:2})
     await h.locator('#fill').click()
     await until(()=>state.players.length===12)
+    for(let i=0;i<11;i++){
+      await h.locator('select[aria-label^="Stärke "]:visible').nth(i).selectOption({index:2})
+      await until(()=>state.players[i+1].level===2)
+    }
     await readyAll(host)
     await h.locator('#start').click()
-    await until(()=>state.t>30,30000)
+    await until(()=>state.t>120&&state.players[0].scene==='map',30000)
     await h.locator('#boot').waitFor({state:'hidden'})
     await h.locator('#picture').click()
-    await host.keyboard.press('ArrowRight',{delay:80})
+    await host.keyboard.press('ArrowRight',{delay:120})
     await until(()=>state.players[0].x===152)
     await until(()=>state.players.filter(p=>p.scene==='level').length>=8,30000)
     await host.screenshot({path:output+'/map-crowd.png'})
@@ -483,7 +649,15 @@ async function run(){
   const ghost=()=>m.locator('#echoes').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x))
   await sleep(350)
   assert.equal(await m.locator('#snes').getAttribute('data-engine'),'wasm')
-  assert.ok(await ghost())
+  // The host's Sonic sprite is composited into the game plane. Labels
+  // on the separate canvas may be suppressed when both players overlap.
+  const blue=await m.locator('#snes').evaluate((c,[x,y])=>{
+    const pixels=c.getContext('2d').getImageData(x-8,y-22,16,22).data
+    let count=0
+    for(let i=0;i<pixels.length;i+=4)if(pixels[i+2]>pixels[i]+60&&pixels[i+2]>pixels[i+1]+24)count++
+    return count
+  },[player().x-player().cx+17,player().y-player().cy+8])
+  assert.ok(blue>6,'visible map guest '+blue)
   console.log('fps',Math.round((state.t-t)*1000/(performance.now()-start)),frames)
   await mobile.screenshot({path:output+'/handy.png'})
   await host.screenshot({path:output+'/karte.png'})
@@ -505,6 +679,24 @@ async function run(){
   },[guest().mapX-player().cx,guest().mapY-player().cy])
   await host.screenshot({path:output+'/map-guests.png'})
   assert.equal(await ghost(),false)
+  const spectator=await open(true,'Publikum')
+  await spectator.addInitScript(()=>{window.DecompressionStream=undefined})
+  await spectator.click('[data-game=jumpprix] .watch')
+  const w=spectator.frameLocator('iframe')
+  await w.locator('#points').waitFor()
+  await w.locator('#boot').waitFor({state:'hidden'})
+  assert.equal(await w.locator('#pad').isVisible(),false)
+  await w.locator('#points').click()
+  await w.locator('#scores section button').filter({hasText:'Mika'}).click()
+  await w.locator('#objective small').filter({hasText:'Mika'}).waitFor()
+  await w.locator('#adventure.inLevel[data-graphics=ultra]').waitFor()
+  assert.equal(await w.locator('#snes').evaluate(()=>typeof DecompressionStream),'undefined')
+  const seq=await w.locator('#snes').getAttribute('data-frame')
+  await sleep(250)
+  assert.ok(+await w.locator('#snes').getAttribute('data-frame')>+seq)
+  console.log('PASS raw Ultra stream and focus switch from map to level')
+  assert.equal(state.players.length,2)
+  await spectator.close()
   await h.locator('#picture').click()
   await host.keyboard.press('ArrowRight')
   await until(()=>player().x===152)
@@ -525,17 +717,6 @@ async function run(){
   await m.locator('#worldSound').click()
   assert.equal(await m.locator('#worldSound').getAttribute('aria-pressed'),'false')
   await m.locator('#worldSound').click()
-  const spectator=await open(true,'Publikum')
-  await spectator.click('[data-game=jumpprix] .watch')
-  const w=spectator.frameLocator('iframe')
-  await w.locator('#points').waitFor()
-  await w.locator('#boot').waitFor({state:'hidden'})
-  assert.equal(await w.locator('#pad').isVisible(),false)
-  await w.locator('#points').click()
-  await w.locator('#scores section button').filter({hasText:'Mika'}).click()
-  await w.locator('#objective small').filter({hasText:'Mika'}).waitFor()
-  assert.equal(state.players.length,2)
-  await spectator.close()
   await mobile.setViewportSize({width:390,height:844})
   await sleep(250)
   await checkOriginal(m)

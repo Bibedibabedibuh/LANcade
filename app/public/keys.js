@@ -10,8 +10,9 @@
     triggerfriends:{
       up:['Nach oben','KeyW'],left:['Nach links','KeyA'],down:['Nach unten','KeyS'],right:['Nach rechts','KeyD'],
       aimU:['Nach oben zielen','ArrowUp'],aimL:['Nach links zielen','ArrowLeft'],aimD:['Nach unten zielen','ArrowDown'],aimR:['Nach rechts zielen','ArrowRight'],
-      fire:['Feuern','Mouse0','Space'],combo:['Wechseln / Rutschen','Mouse2','KeyE'],swap:['Waffe wechseln','KeyQ'],slide:['Rutschen','ShiftLeft'],
-      quiet:['Schleichen','KeyC'],bomb:['Knallbonbon werfen','KeyG'],slot0:['Pistole','Digit1'],slot1:['Waffe 2','Digit2'],slot2:['Waffe 3','Digit3'],
+      fire:['Feuern','Mouse0','Space'],combo:['Interagieren / Arena-Kombi','Mouse2','KeyE'],swap:['Waffe wechseln','KeyQ'],slide:['Rutschen','ShiftLeft'],
+      quiet:['Schleichen','KeyC'],bomb:['Ablegen / Arena-Granate','KeyG'],
+      crouch:['Ducken','ControlLeft','ControlRight'],shop:['Kaufmenü','KeyB'],map:['Karte','KeyM'],throw:['Granate werfen','Digit4'],cycle:['Granate wechseln','Digit5'],slot0:['Pistole','Digit1'],slot1:['Waffe 2','Digit2'],slot2:['Waffe 3','Digit3'],
       lock:['Zielrichtung feststellen','KeyF'],reload:['Nachladen','KeyR'],ranks:['Rangliste','Tab']},
     motocross:{gas:['Gas','KeyW','ArrowUp'],brake:['Bremse','KeyS','ArrowDown'],back:['Zurücklehnen','KeyA','ArrowLeft'],forward:['Vorlehnen','KeyD','ArrowRight'],nitro:['Nitro','Space'],ranks:['Rangliste','Tab']},
     jetpackjumble:{thrust:['Schub halten','Space','ArrowUp'],ranks:['Rangliste','Tab']},
@@ -57,7 +58,7 @@
       ...Object.fromEntries([1,2,3,4,5,6].map(i=>['Digit'+i,['Gegenstand '+i,'Digit'+i,'Numpad'+i]]))},
     bugbusters:{left:['Nach links','KeyA','ArrowLeft'],right:['Nach rechts','KeyD','ArrowRight'],
       down:['Schneller fallen','KeyS','ArrowDown'],cw:['Rechts drehen','KeyW'],ccw:['Links drehen','KeyE','KeyZ'],
-      drop:['Sofort ablegen','ArrowUp','Space'],split:['Chip trennen','KeyC'],watch:['Ansicht wechseln','KeyQ'],ranks:['Rangliste','Tab']},
+      drop:['Sofort ablegen','ArrowUp','Space'],watch:['Ansicht wechseln','KeyQ'],ranks:['Rangliste','Tab']},
     brickstorm:{...directions,up:['Rechts drehen','KeyW'],down:['Schneller fallen','KeyS','ArrowDown'],
       ccw:['Links drehen','KeyE','KeyZ'],drop:['Drop','ArrowUp'],hold:['Stein parken','Space'],
       target:['Ziel wechseln','KeyQ'],...Object.fromEntries([1,2,3].map(i=>['slot'+i,['Extra '+i,'Digit'+i,'Numpad'+i]]))},
@@ -69,9 +70,10 @@
       throw:['Aufheben / Werfen','KeyE'],burp:['Rülpsen','KeyB'],fart:['Furzen','KeyF'],beer:['Bier ausgeben / Pizza für alle','KeyG']},
     aimgott:{...directions,shoot:['Schießen','Space'],zoom:['AWP-Zoom','KeyZ']},
     galopp:{crop:['Gerte im Takt','Space'],left:['Jockey links','KeyA','ArrowLeft'],right:['Jockey rechts','KeyD','ArrowRight'],
-      jump:['Über die Hürde','KeyW','ArrowUp']},
+      jump:['Über die Hürde','KeyW','ArrowUp'],turbo:['Ekstase-Turbo','KeyE']},
     galoppWatch:{left:['Vorheriger Reiter','KeyA','ArrowLeft'],right:['Nächster Reiter','KeyD','ArrowRight'],
-      ranks:['Rangliste ein / aus','KeyR'],up:['Rangliste nach oben','ArrowUp'],down:['Rangliste nach unten','ArrowDown']},
+      ranks:['Rangliste ein / aus','KeyR'],up:['Rangliste nach oben','ArrowUp'],down:['Rangliste nach unten','ArrowDown'],
+      auto:['Regie ein / aus','KeyC'],pick:['Siegertipp','KeyT'],cheer:['Anfeuern','Digit1'],boo:['Ausbuhen','Digit2'],laugh:['Lachen','Digit3']},
     kickring:{...directions,play:['Schuss / Grätsche','Space'],shoot:['Nur schießen','KeyJ'],
       tackle:['Nur grätschen','KeyK'],sprint:['Sprint','ShiftLeft','ShiftRight'],
       ranks:['Rangliste','KeyR'],pause:['Pause (Host)','KeyP']},
@@ -100,7 +102,7 @@
     kart95Menu:{...menuNavigation},
     triggerfriends:{...padDirections,aimL:['Nach links zielen','Pad36'],aimR:['Nach rechts zielen','Pad37'],aimU:['Nach oben zielen','Pad38'],aimD:['Nach unten zielen','Pad39'],
       fire:['Feuern','Pad7'],combo:['Wechseln / Rutschen','Pad5'],swap:['Waffe wechseln','Pad3'],slide:['Rutschen','Pad4'],
-      quiet:['Schleichen','Pad10'],bomb:['Knallbonbon werfen','Pad1'],
+      quiet:['Schleichen','Pad10'],bomb:['Ablegen / Arena-Granate','Pad1'],quick:['Schnellkauf','Pad0'],throw:['Granate werfen','Pad11'],map:['Karte','Pad9'],
       lock:['Zielrichtung feststellen','Pad6'],reload:['Nachladen','Pad2'],ranks:['Rangliste','Pad8']},
     triggerfriendsMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3'],stats:['Statistik','Pad2']},
     motocross:{gas:['Gas','Pad7','Pad0'],brake:['Bremse','Pad6','Pad2'],back:['Zurücklehnen','Pad14','Pad32'],forward:['Vorlehnen','Pad15','Pad33'],nitro:['Nitro','Pad1'],ranks:['Rangliste','Pad3']},
@@ -154,7 +156,7 @@
       teams:['Teammodus','Pad10'],addBot:['Bot hinzufügen','Pad2'],removeBot:['Bot entfernen','Pad3'],start:['Runde starten','Pad9'],
       slower:['Empfindlichkeit senken','Pad4'],faster:['Empfindlichkeit erhöhen','Pad5'],
       shoot:['Fadenkreuz zentrieren','Pad0','Pad7'],map:['Karte wechseln','Pad1'],mode:['Spielmodus wechseln','Pad6'],
-      rules:['Eigene Regeln öffnen oder übernehmen','Pad11'],
+      rules:['Eigene Regeln öffnen oder schließen','Pad11'],
       aimLeft:aimDirections.left,aimRight:aimDirections.right,aimUp:aimDirections.up,aimDown:aimDirections.down
     },
     aimgottReport:{
@@ -162,7 +164,7 @@
       reportBack:['Schließen / Zurück','Pad1'],again:['Neue Runde','Pad9']
     },
     galopp:{
-      crop:['Gerte im Takt','Pad0'],jump:['Über die Hürde','Pad1','Pad12'],
+      crop:['Gerte im Takt','Pad0'],jump:['Über die Hürde','Pad1','Pad12'],turbo:['Ekstase-Turbo','Pad2'],
       left:['Jockey links','Pad4','Pad14'],right:['Jockey rechts','Pad5','Pad15']
     },
     galoppMenu:{
@@ -170,14 +172,15 @@
       left:['Vorherige Bot-Stärke','Pad4','Pad14'],right:['Nächste Bot-Stärke','Pad5','Pad15'],start:['Runde starten','Pad9']
     },
     galoppWatch:{left:['Vorheriger Reiter','Pad4','Pad14'],right:['Nächster Reiter','Pad5','Pad15'],
-      ranks:['Rangliste ein / aus','Pad3'],up:['Rangliste nach oben','Pad12','Pad34'],down:['Rangliste nach unten','Pad13','Pad35']},
+      ranks:['Rangliste ein / aus','Pad3'],up:['Rangliste nach oben','Pad12','Pad34'],down:['Rangliste nach unten','Pad13','Pad35'],
+      auto:['Regie ein / aus','Pad9'],pick:['Siegertipp','Pad8'],cheer:['Anfeuern','Pad0'],boo:['Ausbuhen','Pad1'],laugh:['Lachen','Pad2']},
     galoppReport:{
       crop:['Weiter / Endstand','Pad0'],jump:['Schließen / Zurück','Pad1','Pad12'],
       details:['Statistik umschalten','Pad2'],start:['Neues Rennen','Pad9']
     },
     bugbusters:{left:['Nach links','Pad14','Pad32'],right:['Nach rechts','Pad15','Pad33'],
       down:['Schneller fallen','Pad13','Pad35'],cw:['Rechts drehen','Pad0'],ccw:['Links drehen','Pad1'],
-      drop:['Sofort ablegen','Pad12','Pad6'],split:['Chip trennen','Pad2'],watch:['Ansicht wechseln','Pad3'],ranks:['Rangliste','Pad8']},
+      drop:['Sofort ablegen','Pad12','Pad6'],watch:['Ansicht wechseln','Pad3'],ranks:['Rangliste','Pad8']},
     brickstormMenu:{
       previous:['Nach oben','Pad12','Pad34'],down:padDirections.down,left:padDirections.left,right:padDirections.right,
       slot1:['Feld zurück','Pad4'],slot2:['Feld weiter','Pad5'],
@@ -361,19 +364,13 @@
         for(const code of base[id].filter(Boolean))seen.add(code)
         continue
       }
-      if(table===games&&!pair&&['castle','thronewars','kickring','galoppWatch','toyboxtnt','rohrkrepierer','rohrkrepiererWatch'].includes(game)){
+      if(table===games&&!pair&&['castle','thronewars','kickring','galopp','galoppWatch','toyboxtnt','rohrkrepierer','rohrkrepiererWatch'].includes(game)){
         const reserved=new Set(Object.values(saved).flat())
         const free=[...base[id],'KeyG','KeyT','KeyU','KeyV','KeyI','KeyP','KeyO','KeyM','KeyN','KeyJ','KeyL',
           ...Object.keys(names).filter(k=>!k.startsWith('Mouse'))].filter(k=>k&&!seen.has(k)&&!reserved.has(k))
         if(!free.length)return defaults(game)
         base[id]=[free[0],free.includes(base[id][1])?base[id][1]:null]
         for(const code of base[id].filter(Boolean))seen.add(code)
-        continue
-      }
-      if(table===games&&game==='galopp'&&id==='jump'&&!pair){
-        // Keep custom 1.5 controls, even when W or Up is already in use.
-        const free=['KeyW','ArrowUp','KeyJ','KeyK','KeyL','Enter','KeyF','ShiftRight'].filter(code=>!seen.has(code))
-        base.jump=[free[0],free[1]||null]
         continue
       }
       if(!Array.isArray(pair)||pair.length!==2||!allowed(pair[0])||!(pair[1]===null||allowed(pair[1])))return defaults(game,table)

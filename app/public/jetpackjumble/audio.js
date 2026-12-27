@@ -48,12 +48,13 @@ export function musicBox(){
       air.buffer=noise;air.loop=true
       filter.type='bandpass';filter.frequency.value=960;filter.Q.value=.7
       jet=ctx.createGain();jet.gain.value=0
-      osc.connect(jet);air.connect(filter);filter.connect(jet);jet.connect(bus)
+      osc.connect(jet);air.connect(filter);filter.connect(jet);if(globalThis.LANcadeAudio?.effects!==false)jet.connect(bus)
       osc.start();air.start()
     }
     if(ctx.state==='suspended')ctx.resume().catch(()=>{})
   }
   function note(hz,len=.1,volume=.04,type='triangle',delay=0,to=hz,output=bus){
+    if(output===bus&&globalThis.LANcadeAudio?.effects===false)return
     if(!ctx||!enabled||ctx.state!=='running')return
     const gain=ctx.createGain(),t=ctx.currentTime+delay
     const hiss=type==='noise'
@@ -140,7 +141,7 @@ export function musicBox(){
     const beat=t<finale?Math.floor(t/12):finale/12+Math.floor((t-finale)/10)
     if(last===beat)return
     last=beat
-    if(!music)return
+    if(!music||globalThis.LANcadeAudio?.music===false)return
     const song=(hz,len,v,type='triangle',delay=0,to=hz)=>note(hz,len,v,type,delay,to,musicBus)
     const l=level(t),i=beat%16
     const root=[110,98,130.81,146.83][l]*[1,.75,.891,1.123][Math.floor(beat/16)%4]

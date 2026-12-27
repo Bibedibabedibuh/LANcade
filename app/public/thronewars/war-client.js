@@ -314,7 +314,7 @@ function assignments(){
       input.title='Schwierigkeit · Leicht reagiert langsamer, Schwer passt den Bau an die Gegner an.'
       input.disabled=!host||watch
       input.onchange=()=>send({type:'assign',index:i,key:'difficulty',value:+input.value})
-      heading.append(input)
+      row.append(input)
     }
     for(const [key,title,values] of [['race','Volk',races],['team','Team',numberList(12).map(j=>'Team '+(j+1))],['castle','Burg',numberList(12).map(j=>'Burg '+(j+1))]]){
       const input=node('select')

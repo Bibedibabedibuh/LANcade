@@ -1,4 +1,4 @@
-import {adjacent,gates,mazeCells,preset,powers} from '../../public/cableclash/arena.js'
+import {adjacent,gates,mazeCells,mazeLeft,preset,powers} from '../../public/cableclash/arena.js'
 export {move} from '../../public/cableclash/arena.js'
 
 export const modes=['length','collected','combined']
@@ -104,7 +104,7 @@ export function initial(roster,options,rng){
     const left=!!(k%2)===flip,dir=left?0:2
     const y=n===2?(k?h-3:2):1+Math.round(k*(h-3)/(n-1))
     const start=n===2?5:length+Math.floor((baseW-20)/5)
-    const x=options.arena==='maze'?Math.min(start,w/2-13):start
+    const x=options.arena==='maze'?Math.min(start,mazeLeft(w)-6):start
     const head=y*w+(left?x:w-1-x)
     const body=Array.from({length},(_,i)=>head+(left?-i:i))
     s.food.set(head+(left?3:-3),{value:1,until:12000})
@@ -122,23 +122,33 @@ export function initial(roster,options,rng){
   refill(s)
   return s
 }
-// Peel blind alleys back to their first junction. Both portal mouths
-// remain exits. No food or automatic respawn should lure a bot inside.
+// A two-lane dead end has no single tile with just one exit. Peel the
+// graph of clear 2x2 squares, then keep junction tiles on the main route.
 function deadEnds(s){
-  const closed=new Set(s.blocks),ends=new Set()
+  const {w,h,wallSet}=s,paths=new Set(),ends=new Set()
+  const square=c=>[c,c+1,c+w,c+w+1]
+  for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){
+    const c=y*w+x
+    if(square(c).every(i=>!wallSet.has(i)))paths.add(c)
+  }
+  const exits=new Set(s.portals)
+  if(s.options.wrap){
+    for(const x of s.gates.cols){exits.add(x);exits.add((h-1)*w+x)}
+    for(const y of s.gates.rows){exits.add(y*w);exits.add((y+1)*w-1)}
+  }
   let changed
   do{
     changed=false
-    for(let c=0;c<s.w*s.h;c++){
-      if(closed.has(c)||s.portals.includes(c))continue
-      let exits=0
-      for(let d=0;d<4;d++){
-        const next=adjacent(s,c,d,s.options.wrap)
-        if(next>=0&&!closed.has(next))exits++
-      }
-      if(exits<2){closed.add(c);ends.add(c);changed=true}
+    for(const c of paths){
+      if([c-1,c+1,c-w,c+w].filter(i=>paths.has(i)).length>=2)continue
+      const tiles=square(c)
+      if(tiles.some(i=>exits.has(i)))continue
+      paths.delete(c)
+      for(const i of tiles)ends.add(i)
+      changed=true
     }
   }while(changed)
+  for(const c of paths)for(const i of square(c))ends.delete(i)
   return ends
 }
 export function occupied(s,allowGates=false){

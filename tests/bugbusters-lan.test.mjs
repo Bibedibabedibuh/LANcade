@@ -4,6 +4,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {partyClients} from './party-clients.mjs'
 import readyPlayers from './ready-players.cjs'
 import {plan} from '../app/games/bugbusters/cpu.mjs'
+import {closingMs} from '../app/public/bugbusters/rules.js'
 
 test('Pixel Plague session: simultaneous starts, rejoin, podium and automatic transition',async t=>{
  const {join,until}=await partyClients(t,{exe:process.env.BUG_EXE})
@@ -51,7 +52,7 @@ test('Pixel Plague session: simultaneous starts, rejoin, podium and automatic tr
   if(s.time>=0&&p.active&&p.pair!==pair){
    pair=p.pair
    // Like the client and Board, use value-copying Uint8Array.slice for each candidate.
-   const board={grid:new Uint8Array(Buffer.from(p.grid,'base64')),charge:p.charge,active:p.active,opt:s.options,pairs:p.next,index:0}
+   const board={grid:new Uint8Array(Buffer.from(p.grid,'base64')),active:p.active,opt:s.options,pairs:p.next,index:0}
    for(const action of plan(board,2,()=>0))a.send({type:'input',action,pair,round:s.round,seq:++seq})
   }
   await wait(25)
@@ -62,7 +63,9 @@ test('Pixel Plague session: simultaneous starts, rejoin, podium and automatic tr
  assert.deepEqual(a.latest.players.map(p=>p.rank),b.latest.players.map(p=>p.rank))
  assert.deepEqual(a.latest.report.awards,b.latest.report.awards)
  assert.equal(a.latest.session,true)
- await wait(3900)
+ assert.ok(a.latest.report.elapsed<0&&a.latest.report.elapsed>=-closingMs)
+ assert.ok(Math.abs(a.latest.report.elapsed-b.latest.report.elapsed)<200)
+ await wait(a.latest.report.duration-a.latest.report.elapsed+150)
  for(let i=0;i<5&&party.state.series?.phase==='result';i++){
   const {step,round}=a.latest.report
   a.send({type:'nextAward',step,round})

@@ -93,14 +93,14 @@ test('Eight-lap result tiles fit without overlapping the heading or total',()=>{
   assert.equal(y.length,11)
   assert.ok(y.every((n,i)=>n>=0&&n<=104&&(!i||n-y[i-1]>=8)))
 })
-test('Full inventory consumes the coin, gives a short boost and preserves a longer one',()=>{
+test('Every pickup increases the coin total, gives a short boost and preserves a longer one',()=>{
   const r=start(),p=r.players[0]
   r.panelPhase=0
-  for(const [coins,boost,expected] of [[9,0,0],[10,0,0],[10,25,25]]){
+  for(const [coins,boost,expected] of [[9,0,0],[10,0,0],[99,25,25]]){
     const coin=r.pickups.find(o=>!o.box&&!o.wait)
     Object.assign(p,{coins,boost,x:coin.x,y:coin.y+.4})
     collect(r,p)
-    assert.equal(p.coins,10)
+    assert.equal(p.coins,coins+1)
     assert.equal(p.boost,expected)
     assert.equal(p.coinPulse,12)
     assert.ok(coin.wait)

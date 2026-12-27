@@ -38,17 +38,27 @@ export function awards(players){
 export class Match{
  constructor(seats,opt,round,seed=Math.floor(Math.random()*4294967296)){
   this.opt={...opt};this.round=round;this.seed=seed;this.time=-3000;this.end=opt.seconds?opt.seconds*1000:Infinity
-  this.phase='running';this.rng=random(seed^717)
+  this.phase='running';this.rate=1;this.rng=random(seed^717)
   const start=deal(seed,opt.bugs,opt.four)
   if(opt.mode==='shared'){
    this.arena=new Arena(seats.length,opt,this.rng)
    start.arena=this.arena;start.grid=this.arena.grid
   }
-  this.players=seats.map(({id,name,level,bonus},i)=>({id,name,level,bonus,offline:0,ack:0,queue:[],rng:random(seed+i),board:new Board({...start,slot:i},opt,bonus)}))
+  this.players=seats.map(({id,name,level},i)=>({id,name,level,offline:0,ack:0,queue:[],rng:random(seed+i),board:new Board({...start,slot:i},opt)}))
   if(this.arena)this.arena.boards=this.players.map(p=>p.board)
   newRound(this)
   this.ring=shuffle(this.players.slice(),this.rng)
   this.bag=[];this.targets()
+ }
+ get botsOnly(){
+  if(this.phase!=='running'||this.time<0||this.time>=this.end)return false
+  let botPlaying=false
+  for(const p of this.players){
+   if(p.quit||p.outAt!=null||p.finished)continue
+   if(p.level==null)return false
+   botPlaying=true
+  }
+  return botPlaying
  }
  targets(){
   const live=this.ring.filter(p=>!done(p))
@@ -58,7 +68,7 @@ export class Match{
  input(p,m){
   if(!p||!p.board.active||done(p)||this.time<0||this.time>=this.end||m.round!==this.round||m.pair!==serial(p)||
     !Number.isSafeInteger(m.seq)||m.seq<=p.ack||p.queue.length>=12||
-    !['left','right','down','cw','ccw','drop','split'].includes(m.action))return
+    !['left','right','down','cw','ccw','drop'].includes(m.action))return
   p.queue.push(m);p.ack=m.seq
  }
  attack(p,n){
@@ -88,7 +98,7 @@ export class Match{
    // Keep steering while another player's chain is resolving. Placements
    // wait for the next stable grid, so no cells can change under a clear.
    const next=p.queue[0]
-   if(b.active&&next&&!['drop','split'].includes(next.action)){
+   if(b.active&&next&&next.action!=='drop'){
     p.queue.shift()
     if(next.pair===serial(p))b.act(next.action,this.time)
     p.processed=next.seq
@@ -158,15 +168,17 @@ export class Match{
    if(!coop(this.opt.mode))this.places=rank(this.players)
    this.awards=awards(this.opt.mode==='swap'?this.players.map(p=>({...p,board:{...p.board,...p.totals}})):this.players)
   }
+  // Hot Swap can hand an unfinished field back to a human within this tick.
+  if(this.rate!==1&&!this.botsOnly)this.rate=1
  }
  view(){
   const mode=this.opt.mode
-  return {phase:this.phase,round:this.round,time:this.time,end:Number.isFinite(this.end)?this.end:null,
+  return {phase:this.phase,round:this.round,rate:this.rate,canSpeed:this.botsOnly,time:this.time,end:Number.isFinite(this.end)?this.end:null,
    progress:modeView(this),players:this.players.map(p=>{
    const b=p.board,stats=mode==='swap'?p.totals:b
-   return {id:p.id,name:p.name,level:p.level,rank:p.rank,quit:p.quit,bonus:p.bonus,reserve:b.reserve,targets:b.targets,balance:b.balance,target:p.target?.id,
+   return {id:p.id,name:p.name,level:p.level,rank:p.rank,quit:p.quit,targets:b.targets,balance:b.balance,target:p.target?.id,
     grid:this.arena&&p!==this.players[0]?undefined:Buffer.from(b.grid).toString('base64'),active:p.quit?null:b.active,pair:serial(p),next:[b.pairAt(b.index),b.pairAt(b.index+1)],
-    hits:this.arena?.owner?.hits??b.hits,events:b.events,sent:b.sent,cleared:b.cleared,left:b.left,charge:b.charge,inbox:b.inbox,ack:p.processed??0,
+    hits:this.arena?.owner?.hits??b.hits,events:b.events,sent:b.sent,cleared:b.cleared,left:b.left,inbox:b.inbox,ack:p.processed??0,
     aim:mode==='boss'&&this.nextEvent<this.end&&this.nextEvent-this.time<=1100?volley(this,b,this.tier,this.wave+1).map(chip=>chip.x):undefined,
     field:b.field,kills:stats.kills,damage:b.damage,outAt:p.outAt,stage:b.stage,
     finish:continuous(mode)?null:b.finish,faults:stats.faults,fuse:b.phase==='fuse'&&p.outAt==null?b.delay:0,best:stats.best,blocked:b.blocked,used:stats.used}

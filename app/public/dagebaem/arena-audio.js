@@ -85,8 +85,8 @@ export function arenaAudio() {
         fx = ctx.createGain();
         track = ctx.createGain();
         fx.gain.value = track.gain.value = 0;
-        fx.connect(ctx.destination);
-        track.connect(ctx.destination);
+        if(globalThis.LANcadeAudio?.effects!==false)fx.connect(ctx.destination);
+        if(globalThis.LANcadeAudio?.music!==false)track.connect(ctx.destination);
         ctx.onstatechange = mix;
         mix();
       }

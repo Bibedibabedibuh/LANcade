@@ -4,16 +4,29 @@
 .cooperative #stage>#world,.cooperative #settings{display:none}
 @font-face{font-family:JumpPixel;src:url(./pixel.ttf) format("truetype");font-display:swap}
 #adventure{--bar:64px;--gold:#ffdf42;--ink:#080810;--rim:#52678a;
-  --paper:#decead;--shade:#7b6b4a;--mint:#83f5c5;--pixel:JumpPixel,monospace;
+  --paper:#decead;--pattern:#fff;--caption:#000;--shade:#7b6b4a;--midShade:#a59473;--edgeShade:#bdad8c;--mint:#83f5c5;--pixel:JumpPixel,monospace;
   --unit:clamp(2px,calc((100dvh - var(--bar))/224),6px);
   --ratio:calc(8/7);--frame:0px;
   --game-height:min(100dvh - var(--bar),100vw / var(--ratio));
   --game-width:calc(var(--game-height)*var(--ratio));
-  --shadow:calc(var(--unit)*6) calc(var(--unit)*6) var(--shade),calc(var(--unit)*7) calc(var(--unit)*7) #a59473,calc(var(--unit)*8) calc(var(--unit)*8) #bdad8c;
+  --shadow:calc(var(--unit)*6) calc(var(--unit)*6) var(--shade),calc(var(--unit)*7) calc(var(--unit)*7) var(--midShade),calc(var(--unit)*8) calc(var(--unit)*8) var(--edgeShade);
   position:absolute;inset:0;display:grid;grid-template-rows:var(--bar) minmax(0,1fr);
   padding-top:calc((100dvh - var(--bar) - var(--game-height))/2);
-  background:var(--paper) url(./map-paper.svg) center top / calc(var(--unit)*96) calc(var(--unit)*80);
+  background:var(--paper);
   color:#fbfcff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#adventure::before{content:"";position:absolute;inset:0;pointer-events:none;background:var(--pattern);
+  mask:url(./map-paper.svg) center top / calc(var(--game-height)*96/224) calc(var(--game-height)*80/224) repeat}
+#adventure.animated::before{opacity:var(--paperAlpha,1)}
+#objective .challenge-icon{order:-1}
+#statTable .challenge-icon{width:18px;height:18px;vertical-align:middle;image-rendering:pixelated;margin-right:.45em}
+#statTable .award-star{animation:jp-award 2.2s steps(4) infinite}
+@keyframes jp-award{0%,34%,100%{filter:none}17%{filter:brightness(1.7);transform:scale(1.17)}}
+#brief .challenge-icon{vertical-align:middle;margin-right:.42em}
+#adventure .challenge-icon{width:1.12em;height:1.12em;image-rendering:pixelated;flex:none}
+#adventure.animated #points.gain b{color:var(--gold)}
+#adventure.animated #points.gain::before{filter:brightness(1.55)}
+#adventure.animated #objective progress::-webkit-progress-value{
+  background:linear-gradient(to right,var(--gold) var(--glint),#fffada var(--glint) calc(var(--glint) + 5%),var(--gold) calc(var(--glint) + 5%))}
 #adventure header{display:flex;align-items:center;justify-content:center;gap:clamp(8px,1.4vw,22px);
   width:min(100%,calc(var(--game-width) + 2*var(--frame)));justify-self:center;z-index:1;
   padding:4px 12px;background:#000;border:3px solid #000;box-shadow:inset 0 0 0 2px #fff;font-variant-numeric:tabular-nums}
@@ -21,9 +34,9 @@
   font-family:var(--pixel);font-weight:400;font-synthesis:none}
 #adventure button{font-weight:850;line-height:1;cursor:pointer;background:#213353;
   color:#fff;border:1px solid var(--rim);border-bottom-width:3px;touch-action:none;min-width:0}
-#objective{flex:1;min-width:0;display:grid;gap:6px}
+#objective{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 #objective>div{display:flex;align-items:center;gap:14px;font-size:clamp(16px,1.35vw,22px)}
-#objective strong{flex:1;line-height:1.1}
+#objective strong{flex:1;min-width:0;line-height:1.1}
 #objective small,#objective b{color:var(--mint);line-height:1.15;white-space:nowrap}
 #objective progress{display:block;width:100%;height:6px;border:0;border-radius:0;background:#41415a;overflow:hidden;mask:repeating-linear-gradient(90deg,black 0 12px,transparent 12px 14px)}
 #objective progress::-webkit-progress-bar{background:#41415a}
@@ -31,12 +44,12 @@
 #objective progress::-moz-progress-bar{background:var(--gold)}
 #adventure #points,#adventure #worldSound{display:flex;align-items:center;justify-content:center;gap:6px;
   padding:0 8px;height:40px;font-size:24px;color:#fff;background:#000;border:0;border-radius:0;box-shadow:none}
-#adventure #points::before,.wing .cap::before{
+#adventure #points::before,.wing .cap::before,#boot::before{
   content:"";display:inline-block;width:32px;height:32px;background:url(./objects.png) 0 -278px;image-rendering:pixelated;flex:none}
 #adventure #worldSound{width:38px;background:#189cf7;border:3px solid #1052b5;box-shadow:inset 3px 3px #8cefff,inset -3px -3px #005ac6;color:#000;font-size:22px}
 #adventure #worldSound[aria-pressed=false]{text-decoration:line-through;background:#adadad;border-color:#525252;box-shadow:inset 3px 3px #fff,inset -3px -3px #737373}
 #adventure header button:is(:hover,:focus-visible){outline:2px solid var(--gold);outline-offset:1px}
-#screen{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;min-height:0}
+#screen{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;min-height:0}
 #adventure:has(#picture.wide){--ratio:calc(400/224)}
 
 #adventure #wide{height:40px;padding:0 10px;color:#c4daff;font-size:14px;white-space:nowrap;min-width:7em}
@@ -46,10 +59,10 @@
 #leftWing{grid-area:1/1}
 #rightWing{grid-area:1/3}
 .wing .cap{display:flex;align-items:center;gap:.45em;align-self:end;justify-self:start;margin:0 0 .25em;
-  color:#000;background:var(--paper);font-size:clamp(18px,6.6cqw,28px);line-height:1.1;text-transform:uppercase;letter-spacing:.04em}
+  color:var(--caption);background:var(--paper);font-size:clamp(18px,6.6cqw,28px);line-height:1.1;text-transform:uppercase;letter-spacing:.04em}
 #leftWing .cap::before{background:url(./items.png) no-repeat -16px -32px / 1024px 256px}
-.wing>.rail{grid-row:2;min-height:0;overflow:auto;overscroll-behavior:contain;
-  padding:clamp(10px,5cqw,21px);background:#000;border:var(--unit) solid #000;
+.wing>.rail{grid-row:2;min-height:0;overflow:auto;overscroll-behavior:contain;padding:clamp(10px,5cqw,21px)}
+.wing>.rail,#boot{background:#000;border:var(--unit) solid #000;
   box-shadow:inset 0 0 0 2px #fff,var(--shadow);scrollbar-width:thin;scrollbar-color:#decead #000}
 #leftWing>#board>h2{display:none}
 @container (width < 240px){
@@ -91,20 +104,20 @@
 #brief button[data-bonus]:enabled::after{content:'▶';color:var(--gold);font-size:.76em}
 #brief button[data-bonus]:enabled:is(:hover,:focus-visible){background:#263c59;color:white}
 #brief button[data-bonus]:disabled{opacity:1;cursor:default}
-#picture{grid-area:1/2;align-self:start;position:relative;width:var(--game-width);height:var(--game-height);
-  background:var(--paper)}
+#picture{grid-area:1/2;align-self:start;position:relative;width:var(--game-width);height:var(--game-height)}
+#picture:has(#boot:not([hidden])) canvas{visibility:hidden}
 #adventure.inLevel{--frame:var(--unit)}
-#adventure.inLevel #picture{box-shadow:0 0 0 var(--frame) #000,var(--shadow)}
+#adventure.inLevel #picture:has(#boot[hidden]){box-shadow:0 0 0 var(--frame) #000,var(--shadow)}
 #picture canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
 #snes{image-rendering:pixelated}
 #scene{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;z-index:4}
 .cooperative #scene{display:block}
 /* Keep the real controls in the layout for scrolling, keyboard and clicks. */
 #adventure:has(~ #scene[data-retro-source]){opacity:0}
-#boot,#earned{position:absolute;left:50%;transform:translateX(-50%);top:45%;background:#102444f7;
-  color:#f3f7ff;border:2px solid #8eaccf;border-radius:10px;box-shadow:0 4px #0006;
-  padding:10px 18px;font-weight:800;text-align:center;width:max-content;max-width:95%}
-#earned{top:12%;color:#ffe840;background:#080810;border:3px solid white;border-radius:0;box-shadow:0 0 0 3px #000;line-height:1.15}
+#boot,#earned{position:absolute;left:50%;text-align:center;width:max-content;max-width:95%}
+#boot:not([hidden]){display:flex;align-items:center;gap:12px;top:50%;transform:translate(-50%,-50%);
+  color:#fff;font:400 clamp(18px,2.7dvh,28px)/1.25 var(--pixel);padding:16px 22px;max-width:min(90%,30em)}
+#earned{transform:translateX(-50%);padding:10px 18px;font-weight:800;top:12%;color:#ffe840;background:#080810;border:3px solid white;border-radius:0;box-shadow:0 0 0 3px #000;line-height:1.15}
 #scores{position:absolute;z-index:3;top:calc(var(--bar) + 4px);left:50%;transform:translateX(-50%);width:min(440px,96%);
   padding:12px 16px 16px;border:1px solid var(--rim);border-radius:14px;background:#0d192df7;box-shadow:0 14px 40px #0007;
   max-height:calc(100% - var(--bar) - 8px);overflow:auto;touch-action:pan-y}
@@ -155,6 +168,9 @@
 #adventure.domination #scores .flag-row small{grid-column:1}
 #adventure.domination #scores>small{display:block;margin-bottom:8px}
 #adventure.domination #scores>div{position:sticky;top:-12px;background:#0d192d;z-index:1;padding:5px 0}
+#earned .challenge-icon{vertical-align:middle;margin-right:.55em}
+#adventure.animated #earned .challenge-icon{animation:jpBadgeBounce .78s steps(6) infinite}
+@keyframes jpBadgeBounce{0%,65%,100%{transform:translateY(0)}30%{transform:translateY(-.22em)}}
 #adventure.domination #earned{white-space:normal;max-width:90%}
 #adventure #scores #destinations small{grid-area:2/1/3/3;text-align:left;color:#c8daf1}
 #adventure #scores #destinations button:hover{background:#375575}

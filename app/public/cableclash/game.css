@@ -20,7 +20,7 @@ h1 span,.badge span{color:var(--signal)}
 .instructions b{font:800 21px var(--lc-display);color:var(--lc-gold)}
 .instructions strong{color:white;font-size:1.1em}
 aside{padding:clamp(14px,1.6vw,32px);display:flex;flex-direction:column;gap:14px;min-height:440px;overflow:auto}
-aside header,#botSetup,#settings,.line{display:flex;align-items:center;gap:8px}
+aside header,#botSetup,#parameterFields,.line{display:flex;align-items:center;gap:8px}
 aside header{justify-content:space-between}
 #settings label{flex:1;min-width:0;font-size:14px;font-weight:600}
 #settings select{display:block;width:100%;margin-top:4px}
@@ -177,15 +177,34 @@ aside header{justify-content:space-between}
  #scoreRows .row{height:clamp(17px,(97dvh - var(--field) - 268px)/6,25px)}
 }
 
-#maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0;margin:0 0 12px;padding:0;border:0}
-#maps legend{margin-bottom:8px}
-#maps label{position:relative;text-align:center;display:grid;gap:4px;padding:6px;border:1px solid #435877;border-radius:9px;background:#0e192d;cursor:pointer;font:700 15px var(--lc-body)}
-#maps canvas{width:100%;height:clamp(35px,6dvh,68px);border-radius:4px}
+#maps,#settings{container-type:inline-size;min-width:0}
+#cablePrefs{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;width:100%;container-type:inline-size}
+#lookPreview{width:100%;height:auto;border-radius:var(--room-radius,9px);border:1px solid var(--room-border,#485766);background:#0a1120}
+#cablePrefs .lookFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#cablePrefs h3{margin:4px 0 0;padding-top:14px;border-top:1px solid var(--room-border,#485766);font-size:16px}
+#cablePrefs p{color:var(--room-muted,#c0cee6);font-size:14px;line-height:1.35}
+@container (max-width:255px){#cablePrefs .lookFields{grid-template-columns:1fr}}
+#maps h3,#settings h3{margin:0 0 6px;font-size:16px;line-height:1.2;font-weight:700}
+#mapChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#maps label{position:relative;display:flex;align-items:end;justify-content:center;isolation:isolate;overflow:hidden;
+  min-width:0;height:clamp(60px,8.5vh,88px);border:1px solid var(--room-border,#485766);border-radius:var(--room-radius,9px);
+  background:#101932;color:white;font:800 clamp(12px,1vw,15px)/1.15 var(--lc-body);text-shadow:0 1px 3px #000;cursor:pointer}
+#maps canvas{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;image-rendering:auto}
+#maps span{display:flex;align-items:end;justify-content:center;width:100%;height:100%;padding:0 2px 4px;
+  background:linear-gradient(transparent 27%,#071220f5);text-align:center}
 #maps input{position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer;opacity:0}
-#maps label:has(:checked){background:#13393e;color:var(--signal);border-color:var(--signal)}
-#maps label:has(:checked)::after{position:absolute;content:"✓";bottom:5px;right:6px;color:#0a1c2a;background:var(--signal);width:19px;border-radius:5px;pointer-events:none}
-#maps label:focus-within{outline:2px solid white}
+#maps label:has(:checked){border-color:var(--lc-mint);outline:1px solid var(--lc-mint);outline-offset:-2px}
+#maps label:has(:checked)::after{position:absolute;content:"✓";top:3px;right:3px;border-radius:50%;background:var(--lc-mint);
+  color:#082336;width:17px;line-height:17px;text-align:center;text-shadow:none;pointer-events:none}
+#maps label:has(:focus-visible){outline:2px solid var(--lc-mint);outline-offset:2px}
+#maps label:has(:enabled):hover{filter:brightness(1.15)}
 #maps input:disabled{cursor:default}
+@container (max-width:345px){
+  #mapChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #maps label{height:auto;aspect-ratio:2/1}
+  #parameterFields{flex-wrap:wrap}
+  #parameterFields label:last-child{flex-basis:100%}
+}
 body.lc-pre[data-ui=cableclash] #menu #intro{justify-content:safe center;overflow:visible}
 body.lc-pre[data-ui=cableclash] #menu aside{gap:10px;height:auto;min-height:0}
 #menu .instructions p{padding:9px 0;font-size:clamp(14px,1vw,17px)}

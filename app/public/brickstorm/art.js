@@ -16,7 +16,7 @@ export function tile(g,id,x,y,s){
   if(id>=12){r(4,4,4,4,'#19132b');r(5,5,3,2,'#ffffff62')}
 }
 // The dark rim keeps the light readable even on cyan pieces.
-const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+const reduced=globalThis.LANcadeMotion
 export function magicCore(g,x,y,s){
   const t=reduced?.matches?0:performance.now()/1000
   const pulse=.5+.5*Math.sin(5.5*t)

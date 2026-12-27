@@ -78,6 +78,9 @@ race_bank('bank00_part01',[('L_8E28_M1X1:', 'L_8E28_M1X1: if(jp_race)goto L_8E6F
 # graphics from the active event bits, without restoring an old save
 # ($A0F3) or enabling the dark continue-screen color math ($A105).
 race_bank('bank00_part04',[
+    # Both map layers have now been rebuilt. Edit them before the PPU upload.
+    ('L_A12A_M1X1:', '''L_A12A_M1X1:
+    if(jp_race){extern void jp_trim_map(void);jp_trim_map();}'''),
     ('goto L_A11B_M1X1; }','if(jp_race)goto L_A101_M1X1; goto L_A11B_M1X1; }'),
     ('L_A105_M1X1:', '''L_A105_M1X1:
     if(jp_race && !cpu_read8(cpu,cpu->DB,0x13c9)){
@@ -85,11 +88,13 @@ race_bank('bank00_part04',[
       cpu_write_x_x(cpu,0x15);
       goto L_A11B_M1X1;
     }''')])
-# Bank 04, CheckIfDestroyTileEventIsActive. The first two entries in
-# $04:E5A7 are switch palaces. Treat fortress and castle tiles (2..4)
-# as no match before either half is replaced or the demolition starts.
+# UpdateSaveBuffer ($04:904F) keeps the in-memory progress, but never
+# queues the Save & Continue window in a match. No synthetic button input.
+prompt='cpu_write8(cpu, cpu->DB, (uint16)(0x1b87), _v7);'
+race_bank('bank04_part02',[(prompt,'if(!jp_race)'+prompt)])
+# Bank 04, CheckIfDestroyTileEventIsActive. No ruins or demolitions.
 race_bank('bank04_part0c',[('L_E6B3_M1X0:',
-    'L_E6B3_M1X0: if(jp_race && cpu->X>=2)goto L_E684_M1X0;')])
+    'L_E6B3_M1X0: if(jp_race)goto L_E684_M1X0;')])
 # Sprite B9 still runs SolidSprite ($01B44F) on all four faces. Cancel its
 # bump timer before the draw offset and delayed message/sound are evaluated.
 race_bank('bank03_part01',[('L_8D73_M1X1:', '''L_8D73_M1X1:
@@ -98,43 +103,65 @@ race_bank('bank03_part01',[('L_8D73_M1X1:', '''L_8D73_M1X1:
 # call to the kill routine (crushing, timeout, lava) must restart the room.
 race_bank('bank00_part0e',[('RecompReturn _tc = DamagePlayer_Kill_M1X1(cpu);',
     'jp_contact=1; RecompReturn _tc = DamagePlayer_Kill_M1X1(cpu);')])
-sources+=[here/'browser.c',here/'disabled.c',here/'players.c']
+sources+=[here/'browser.c',here/'disabled.c',here/'players.c',here/'renderer.c',here/'scene.c']
 if not (w/'custom.h').exists():
     sys.exit('Run build/jumpprix-sprites.cjs with the local player archives first')
 pack(root,w/'players.h')
-# Leave the sprite scanline budget, depth and clipping in the stock renderer.
-# At the final pixel write only, let the costume mask suppress the old body.
-ppu=w/'ppu.c'
-native=(a/'snes/ppu.c').read_text()
-site='if (pixel == 0) continue;\n        if (ws_clip_left'
-assert native.count(site)==1
-body=('extern unsigned char jp_hide[128],jp_tint[128]; extern unsigned jp_ending; extern unsigned jp_plane(int,int,int,unsigned); extern unsigned short jp_color(int,int,int);\n'+native.replace(site,
-      'if (pixel == 0 || jp_hide[slot]) continue;\n        if (ws_clip_left'))
-fetch='uint32 plane = addr[0] | addr[8] << 16;'
-assert body.count(fetch)==1
-body=body.replace(fetch,fetch+'''
-            if (jp_tint[index>>1]>=3 || jp_ending)
-              plane=jp_plane(index>>1,usedTile,row,plane);''')
-write='dst[0] = z + pixel;\n                if(ppu->extraObjectCount)'
-assert body.count(write)==1
-body=body.replace(write,'''dst[0] = z + pixel;
-                if(ppu->extraObjectCount)
-                  ppu->objectColors[dst-ppu->objBuffer.data]=jp_color(slot,pixel,usedTile);
-                if(ppu->extraObjectCount)''')
-if not ppu.exists() or ppu.read_text()!=body:ppu.write_text(body)
-sources[sources.index(a/'snes/ppu.c')]=ppu
-flags+=['-I',str(w)]
+# The optional comparison module uses the previous rasterizer. None of its
+# sprite or pixel patches are applied to the shipped game.
+reference='--reference' in sys.argv
+if reference:
+    # At the final pixel write only, let the costume mask suppress the old body.
+    ppu=w/'reference_ppu.c'
+    native=(a/'snes/ppu.c').read_text()
+    site='if (pixel == 0) continue;\n        if (ws_clip_left'
+    assert native.count(site)==1
+    body=('extern unsigned char jp_hide[128],jp_tint[128]; extern unsigned jp_ending; extern unsigned jp_plane(int,int,int,unsigned); extern unsigned short jp_color(int,int,int);\n'+native.replace(site,
+          'if (pixel == 0 || jp_hide[slot]) continue;\n        if (ws_clip_left'))
+    fetch='uint32 plane = addr[0] | addr[8] << 16;'
+    assert body.count(fetch)==1
+    body=body.replace(fetch,fetch+'''
+                if (jp_tint[index>>1]>=3 || jp_ending)
+                  plane=jp_plane(index>>1,usedTile,row,plane);''')
+    write='dst[0] = z + pixel;\n                if(ppu->extraObjectCount)'
+    assert body.count(write)==1
+    body=body.replace(write,'''dst[0] = z + pixel;
+                    if(ppu->extraObjectCount)
+                      ppu->objectColors[dst-ppu->objBuffer.data]=jp_color(slot,pixel,usedTile);
+                    if(ppu->extraObjectCount)''')
+    if not ppu.exists() or ppu.read_text()!=body:ppu.write_text(body)
+    sources[sources.index(a/'snes/ppu.c')]=ppu
+flags+=['-I',str(w),'-I',str(here)]
 # The generated dispatcher expects a RecompReturn also for unused sprite $36.
 # Its implementation only calls Die. Leave the upstream worktree untouched.
-rtl=w/'smw_rtl.c'
+rtl=w/('reference_rtl.c' if reference else 'smw_rtl.c')
 body=(s/'src/smw_rtl.c').read_text().replace('void SmwRejectUnusedSprite36','RecompReturn SmwRejectUnusedSprite36')
+site='    ppu_runLine(g_ppu, i);'
+assert body.count(site)==1
+# SmwRendererCaptureLine now emits the game scene directly.
+if reference:
+    hook='    SmwRendererCaptureLine(g_ppu, i);'
+    assert body.count(hook)==1
+    body=body.replace(hook,'')
+    sources.append(here/'reference.c')
+    driver=w/'reference_browser.c'
+    before=(here/'browser.c').read_text().replace('  jp_sample();',
+        '  PpuBeginDrawing(g_ppu,(uint8_t*)pixels,1024,kPpuRenderFlags_NewRenderer);\n  jp_sample();')
+    before=before.replace('else SmwDrawPpuFrame();','else {extern void jp_reference_frame(void);jp_reference_frame();}')
+    if not driver.exists() or driver.read_text()!=before:driver.write_text(before)
+    sources[sources.index(here/'browser.c')]=driver
+else:
+    body=body.replace(site,'')
 if not rtl.exists() or rtl.read_text()!=body:rtl.write_text(body)
 sources[sources.index(s/'src/smw_rtl.c')]=rtl
 headers=max(f.stat().st_mtime for d in (here/'include',gen,a,s/'src') for f in d.rglob('*.h'))
 def compile(p):
-    o=obj/(p.stem+'.o')
+    # Legacy generated ppu.c used the same stem as the stock device file.
+    o=obj/('device_ppu.o' if p==a/'snes/ppu.c' else p.stem+'.o')
     if not p.exists():return (p,'missing')
-    if '--clean' not in sys.argv and o.exists() and o.stat().st_mtime>max(p.stat().st_mtime,headers,max((w/'players.h').stat().st_mtime,(w/'custom.h').stat().st_mtime) if p.stem=='players' else 0):return o
+    deps=(here/'renderer.h').stat().st_mtime if p.stem in ('scene','renderer','browser','reference_browser') else 0
+    if p.stem in ('scene','players','reference'):deps=max(deps,(here/'appearance.h').stat().st_mtime)
+    if '--clean' not in sys.argv and o.exists() and o.stat().st_mtime>max(p.stat().st_mtime,headers,deps,max((w/'players.h').stat().st_mtime,(w/'custom.h').stat().st_mtime) if p.stem=='players' else 0):return o
     res=sp.run([clang,*flags,'-c',str(p),'-o',str(o)],stdout=sp.PIPE,stderr=sp.STDOUT)
     if res.returncode:
         msg=res.stdout.decode(errors='replace')
@@ -150,4 +177,4 @@ if __name__=='__main__':
     for k,v in errors.items():print(k,', '.join(v[:8]),len(v))
     print(len(out),'sources')
     if errors:sys.exit(1)
-    sp.run([clang,'-mexec-model=reactor','-O2','-Wl,-z,stack-size=2097152','-Wl,--allow-undefined-file='+str(here/'imports.txt'),'-Wl,--fatal-warnings','-lwasi-emulated-process-clocks','-o',str(w/'world.wasm'),*map(str,out)],check=True)
+    sp.run([clang,'-mexec-model=reactor','-O2','-Wl,-z,stack-size=2097152','-Wl,--allow-undefined-file='+str(here/'imports.txt'),'-Wl,--fatal-warnings','-lwasi-emulated-process-clocks','-o',str(w/('world-reference.wasm' if reference else 'world.wasm')),*map(str,out)],check=True)

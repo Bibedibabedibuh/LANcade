@@ -29,7 +29,7 @@ function setupDuration(){
     $('cashMore').disabled=balance>=Number(cash.max);
     cash.setAttribute('aria-invalid',String(!cash.validity.valid));
     const m=parseTime(f.value);
-    hint.textContent=m?'Spielzeit · '+durationLabel(m):'Gib 1 min bis 24 h ein, z. B. 20min oder 1h.';
+    hint.textContent=m?'':'Gib 1 min bis 24 h ein, z. B. 20min oder 1h.';
     f.setAttribute('aria-invalid',String(!m));
     return m
   }

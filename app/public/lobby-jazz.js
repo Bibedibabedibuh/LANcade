@@ -1,7 +1,7 @@
 'use strict'
 // Original 32-bar lounge arrangement. Each line is an eight-bar phrase.
 // MIDI: bass root, second bass note, and the four notes under the right hand.
-window.createLobbyJazz=function(ctx){
+globalThis.createLobbyJazz=function(ctx,done){
   const beat=60/76,barSeconds=4*beat
   const chords={
     F9: [41,48,57,60,64,67], D7: [38,45,54,60,63,69],
@@ -87,7 +87,13 @@ window.createLobbyJazz=function(ctx){
     if(buffer===keys||buffer===vibes)stereo.connect(room)
     voices.add(src)
     src.onended=()=>voices.delete(src)
-    src.start(time)
+    // When resuming mid-bar, skip notes that already ended.
+    const age=Math.max(0,ctx.currentTime-time)
+    if((length&&age>=length+.2)||age*src.playbackRate.value>=buffer.duration){
+      voices.delete(src)
+      return
+    }
+    src.start(Math.max(ctx.currentTime,time),age*src.playbackRate.value)
     if(length){
       gain.gain.setTargetAtTime(0,time+length,.035)
       src.stop(time+length+.2)
@@ -116,27 +122,41 @@ window.createLobbyJazz=function(ctx){
       note(vibes,at(e)+.033,e%2 ? .022 : .027,line[i+1]-72,.26,at(line[i+2]??(e+4))-at(e))
     }
   }
-  let timer,nextBar=0,nextTime
+  let timer,nextBar,origin,elapsed=0
   function schedule(){
-    if(nextTime<ctx.currentTime)nextTime=ctx.currentTime+.03
-    if(nextTime>ctx.currentTime+.4)return
-    bar(nextBar,nextTime)
-    nextBar=(nextBar+1)%form.length
-    nextTime+=barSeconds
+    const now=ctx.currentTime
+    // Skip missed bars if timers were throttled while audio kept running.
+    nextBar=Math.max(nextBar,Math.floor((now-origin)/barSeconds))
+    const nextTime=origin+nextBar*barSeconds
+    if(done&&nextBar>=form.length){
+      if(now>=origin+form.length*barSeconds){
+        stop()
+        volume.disconnect()
+        done()
+      }
+      return
+    }
+    if(nextTime>now+.4)return
+    bar(nextBar%form.length,nextTime)
+    nextBar++
   }
   function play(){
     if(timer)return
     volume.gain.cancelScheduledValues(ctx.currentTime)
     volume.gain.setValueAtTime(0,ctx.currentTime)
     volume.gain.setTargetAtTime(1,ctx.currentTime,.25)
-    nextTime=ctx.currentTime+.04
-    schedule()
+    origin=ctx.currentTime+.04-elapsed
+    if(done)volume.gain.setTargetAtTime(0,Math.max(ctx.currentTime,origin+form.length*barSeconds-.6),.14)
+    nextBar=Math.floor(elapsed/barSeconds)
     timer=setInterval(schedule,165)
+    schedule()
   }
   function stop(){
     if(!timer)return
     clearInterval(timer);timer=null
     const now=ctx.currentTime
+    elapsed=Math.max(0,now-origin)
+    volume.gain.cancelScheduledValues(now)
     volume.gain.setTargetAtTime(0,now,.04)
     for(const voice of voices)voice.stop(now+.2)
   }

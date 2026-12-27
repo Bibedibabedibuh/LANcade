@@ -371,6 +371,41 @@ class Wire extends EventEmitter{
   command(type,params={}){this.emit('message',JSON.stringify({type,...params}))}
   close(){this.readyState=3;this.emit('close')}
 }
+test('Nur eigene Designs werden geteilt und bleiben nach Wiederverbindung und Start erhalten',()=>{
+  const host=new Wire(),guest=new Wire(),viewer=new Wire(),back=new Wire()
+  const room=createGame({host:humans[0],clock:()=>0,broadcastView:data=>viewer.send(data)})
+  const style={cableStyle:'neon',plugStyle:'fiber'}
+  const local={highlight:'pulse',nameTags:'all',gridStyle:'contrast'}
+  try{
+    room.connect(host,humans[0])
+    room.connect(guest,humans[1])
+    room.watch(viewer,humans[2])
+    const options=host.state.options,original=host.state.players[0]
+    guest.command('design',{id:humans[0].id,...style,...local})
+    assert.deepEqual(host.state.players[0],original)
+    for(const bad of [{cableStyle:'__proto__'},{plugStyle:['usb']},{plugStyle:'unknown'}]){
+      guest.command('design',{...style,...bad})
+    }
+    const check=wire=>{
+      const p=wire.state.players.find(p=>p.id===humans[1].id)
+      assert.equal(p.cableStyle,style.cableStyle)
+      assert.equal(p.plugStyle,style.plugStyle)
+      for(const key of Object.keys(local))assert.ok(!(key in p))
+      assert.deepEqual(wire.state.options,options)
+    }
+    check(host)
+    check(viewer)
+    guest.close()
+    room.connect(back,humans[1])
+    check(back)
+    host.command('start',{serial:0})
+    assert.equal(host.state.phase,'running')
+    back.command('design',{cableStyle:'pixel',plugStyle:'usb'})
+    room.updateUser(humans[1])
+    check(host)
+    check(viewer)
+  }finally{room.close()}
+})
 test('12 Menschen, Wiederverbindung, keine fremden Starts, Ergebnis genau einmal',()=>{
   let t=0
   const results=[],wires=humans.map(()=>new Wire())

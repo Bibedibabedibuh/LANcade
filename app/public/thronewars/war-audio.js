@@ -81,7 +81,7 @@ export function warSounds(audio){
 }
 
 export function gameAudio(){
-  let ctx,audio,music,sounds,muted=false,phase='setup'
+  let ctx,audio,music,sounds,muted=false,phase='throneSetup'
   function change(next){
     if(phase===next)return
     phase=next
@@ -93,7 +93,7 @@ export function gameAudio(){
       audio=castleAudio(ctx)
       sounds=warSounds(audio)
       music=score()
-      audio.mute(muted);music.mute(muted)
+      audio.mute(muted);music.mute(muted||window.lancadeRoomMusic===false)
       music.change(phase)
     }else music.resume()
     if(ctx.state==='suspended')ctx.resume()
@@ -111,6 +111,10 @@ export function gameAudio(){
       btn.ariaPressed=String(!muted)
     }
   }
+  window.addEventListener('lancaderoommusic',({detail})=>{
+    if(detail&&window.AudioContext)unlock()
+    music?.mute(muted||detail===false)
+  })
   document.addEventListener('pointerdown',unlock)
   document.addEventListener('keydown',unlock)
   document.addEventListener('click',e=>{
@@ -119,7 +123,7 @@ export function gameAudio(){
   window.addEventListener('pagehide',stop)
   return {
     stop,
-    setup(){if(phase!=='setup')audio?.stop();change('setup')},
+    setup(){if(phase!=='throneSetup')audio?.stop();change('throneSetup')},
     frame(old,state,room,view){
       if(!state.order)change(battleMusic(room.options.land))
       else if(!old?.order)stop()

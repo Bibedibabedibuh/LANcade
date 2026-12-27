@@ -1,0 +1,44 @@
+#play{background:#071019}
+#play #board{outline:0;box-shadow:none;border-radius:0}
+#play.mission{position:relative}
+#play.mission #hud{position:absolute;z-index:3;top:1%;right:1%;padding:0}
+#play.mission #hud>:not(#list,#options){display:none}
+#play.mission #hud :is(#list,#options){padding:4px;min-height:32px;font-size:17px;border-radius:2px;background:#141810ce;border:1px solid #d5c28570;color:#f7d492}
+#shop,.mission #rankings{font:14px Arial,sans-serif;background:linear-gradient(120deg,#30362cfa,#151914fa);color:#edeedc;border:1px solid #84846e;border-radius:2px;box-shadow:0 12px 70px #000b}
+#shop{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:4;width:min(1040px,93vw);max-height:76vh;overflow:auto;padding:clamp(8px,1.3vw,18px)}
+#shop>div:first-child{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #aca68166;padding-bottom:12px}
+#wallet{flex:1;font-size:clamp(15px,1.5vw,22px);color:#ffd47d;white-space:nowrap}
+#shopItems{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 10px}
+#shopItems section:nth-child(-n+2),#shopItems section:last-child{grid-row:span 2}
+#shopItems h3{margin:14px 0 7px;text-transform:uppercase;letter-spacing:1.3px;font-size:12px;color:#edce8f;text-align:left}
+#play #shop button{background:#484d40;color:inherit;box-shadow:none;border:1px solid #81847177;border-radius:1px;font:bold 14px Arial,sans-serif}
+#play #shopItems button{display:flex;align-items:center;width:100%;margin-bottom:3px;gap:5px;font-size:13px;padding:4px;min-height:39px;background:#1419108f}
+#play #shop button:disabled{opacity:.55}
+#shop button b{margin-left:auto;color:#ffd47d}
+#play #shop button:enabled:is(:hover,:focus-visible){background:#6b6541;border-color:#ffc85a}
+#shop canvas{width:32px;height:30px}
+.mission #rankings{width:min(94%,650px);padding:14px}
+.mission #rankings :is(div,strong,header){display:grid;grid-template-columns:minmax(0,1fr) 15% repeat(3,10%);gap:2px;font:normal clamp(12px,1.2vw,16px) Arial,sans-serif;padding:clamp(3px,.62vh,7px) 7px}
+.mission #rankings span:not(:first-child){text-align:center}
+.mission #rankings strong,.mission #rankings header{font-weight:bold;background:#11160fd4;color:#ffce72}
+.mission #rankings strong{margin-top:8px}
+.mission #rankings .out{color:#aaa99c}
+.mission #rankings .local{background:#e8c56826;box-shadow:inset 3px 0 #ffce72}
+@media(max-width:940px){#shopItems{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){#shopItems{grid-template-columns:1fr}}
+#menu #players .line .team{width:82px}
+#menu #preview{object-fit:contain}
+#menu .copy h1{color:#f3f5ef;text-transform:uppercase}
+#menu .copy h1 em{color:#ffb64f}
+#play:not(.mission) #hud>*{background:#0b1c28;border:1px solid #315265;border-radius:3px}
+#rules #tacticalGuide{line-height:1.55}
+#botCall{position:absolute;bottom:26%;left:2%;pointer-events:none;background:#11160fdd;color:#e5eaca;border-left:3px solid #d6bd82;padding:6px 10px;font:600 clamp(11px,1vw,16px) system-ui;max-width:65%;text-wrap:balance}
+
+#shopDetail{margin-top:12px;padding:4px 10px;display:flex;align-items:center;gap:12px;min-height:44px;background:#10150fd4;border-left:3px solid #d5aa62;font-size:14px}
+#shopDetail strong,#shopDetail b{color:#ffcf77}
+#shopDetail b{margin-left:auto;white-space:nowrap}
+#shopDetail b.short{color:#ff9e7a}
+#shopDetail span{color:#dad8c7}
+#play #shopItems button:disabled:hover{opacity:.9;border-color:#aaa183}
+@media(min-width:941px){#shopItems section:nth-child(4){grid-column:4;grid-row:span 2}}
+@media(max-width:940px){#shopItems section:last-child{grid-row:span 1}#shopDetail{position:sticky;bottom:0;background:#10150f;flex-wrap:wrap;font-size:12px;gap:5px}}

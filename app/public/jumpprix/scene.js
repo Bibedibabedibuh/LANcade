@@ -1,8 +1,29 @@
+// Match renderer.c's 5-bit light calculation, including the rounding at
+// each fade step. CSS brightness() would leave a different shade at the seam.
+const shades=Array.from({length:16},(_,light)=>{
+  const color=(...channels)=>'#'+channels.map(c=>{
+    const v=Math.floor((c*light+7)/15)
+    return ((v<<3)|(v>>2)).toString(16).padStart(2,'0')
+  }).join('')
+  return {paper:color(27,25,21),pattern:color(31,31,31),shade:color(15,13,9),
+    midShade:color(20,18,14),edgeShade:color(23,21,17),caption:light<9?'#fff':'#000'}
+})
+
 // One texture for the retro renderer. Keep the DOM as the source of layout,
 // text, player colors, clipping and input, including in the enlarged preview.
 export function scene(pane){
   const canvas=()=>document.createElement('canvas')
-  const frame=canvas(),base=canvas(),zoom=canvas()
+  const frame=canvas(),base=canvas(),zoom=canvas(),tile=canvas()
+  tile.width=96;tile.height=80
+  const pattern=tile.getContext('2d')
+  let colors=shades[15]
+  function setLight(level){
+    const next=shades[level]
+    if(!next||next===colors)return
+    colors=next
+    for(const [key,value] of Object.entries(colors))pane.style.setProperty('--'+key,value)
+    invalidate()
+  }
   frame.id='scene'
   frame.setAttribute('aria-hidden','true')
   pane.after(frame)
@@ -11,7 +32,7 @@ export function scene(pane){
   const meter=pane.querySelector('header progress')
   const out=frame.getContext('2d',{alpha:false}),ui=base.getContext('2d',{alpha:false})
   const images={}
-  let dirty=true,hover,view,bar,origin
+  let moving=false,dirty=true,hover,view,bar,origin
   const invalidate=()=>{dirty=true}
   for(const name of ['map-paper.svg','racers.png','objects.png','items.png']){
     const img=images[name]=new Image()
@@ -56,6 +77,10 @@ export function scene(pane){
     const {x,y,width:w,height:h}=rect
     fill(c,'#41415a',x,y,w,h)
     fill(c,el===meter?'#ffdf42':'#73e7c7',x,y,w*el.position,h)
+    if(el===meter&&pane.classList.contains('animated')){
+      const left=w*(Number(pane.dataset.phase)*.05-.05)
+      if(left>=0&&left<w*el.position)fill(c,'#fffada',x+left,y,Math.min(w*.05,w*el.position-left),h)
+    }
     if(el===meter)for(let i=12;i<w;i+=14)fill(c,'#000',x+i,y,2,h)
   }
   const range=document.createRange()
@@ -93,8 +118,9 @@ export function scene(pane){
     const rect=box(el),{x,y,width:w,height:h}=rect
     if(!w||!h||y>=clip.bottom||rect.bottom<=clip.top)return
     const css=getComputedStyle(el)
+    if(el.tagName==='CANVAS'){c.drawImage(el,x,y,w,h);return}
     if(el.tagName==='PROGRESS')return progress(c,rect,el)
-    const rail=el.matches('.wing>.rail'),header=el.tagName==='HEADER'
+    const rail=el.matches('.wing>.rail,#boot'),header=el.tagName==='HEADER'
     const b=parseFloat(css.borderTopWidth)
     c.save()
     if(rail)shadow(c,rect,b)
@@ -123,7 +149,7 @@ export function scene(pane){
       const sheet=images['racers.png'],unit=sheet.naturalWidth/8
       if(unit)c.drawImage(sheet,0,-parseFloat(css.backgroundPositionY)*unit/32,unit,unit,x,y,w,h)
     }
-    if(el.id==='points'||el.classList.contains('cap')){
+    if(el.matches('#points,.cap,#boot')){
       const left=el.parentElement.id==='leftWing',icon=images[left?'items.png':'objects.png']
       const size=getComputedStyle(el,'::before').transform==='none'?32:24
       const scale=icon.naturalWidth/(left?1024:icon.naturalWidth)
@@ -148,7 +174,7 @@ export function scene(pane){
     }
   }
   function shadow(c,{x,y,width,height},unit){
-    for(const [d,color] of [[8,'#bdad8c'],[7,'#a59473'],[6,'#7b6b4a']])
+    for(const [d,color] of [[8,colors.edgeShade],[7,colors.midShade],[6,colors.shade]])
       fill(c,color,x+unit*d,y+unit*d,width,height)
   }
   function refresh(w,h){
@@ -157,31 +183,27 @@ export function scene(pane){
     ui.setTransform(base.width/w,0,0,base.height/h,0,0)
     ui.translate(-origin.x,-origin.y)
     ui.imageSmoothingEnabled=false
-    fill(ui,'#decead',origin.x,origin.y,w,h)
-    const paper=images['map-paper.svg'],tw=unit*96,th=unit*80
-    if(paper.naturalWidth)for(let y=0;y<h;y+=th)for(let x=(w/2-tw/2)%tw-tw;x<w;x+=tw)
-      ui.drawImage(paper,origin.x+x,origin.y+y,tw,th)
-    if(pane.classList.contains('inLevel')){
+    fill(ui,colors.paper,origin.x,origin.y,w,h)
+    const paper=images['map-paper.svg'],tw=view.height*96/224,th=view.height*80/224
+    if(paper.naturalWidth&&tw>0){
+      pattern.clearRect(0,0,96,80)
+      pattern.drawImage(paper,0,0)
+      pattern.globalCompositeOperation='source-in'
+      fill(pattern,colors.pattern,0,0,96,80)
+      pattern.globalCompositeOperation='source-over'
+      ui.globalAlpha=pane.classList.contains('animated')?Number(pane.style.getPropertyValue('--paperAlpha')||1):1
+      for(let y=0;y<h;y+=th)for(let x=(w/2-tw/2)%tw-tw;x<w;x+=tw)
+        ui.drawImage(tile,origin.x+x,origin.y+y,tw,th)
+      ui.globalAlpha=1
+    }
+    if(get('boot').hidden&&pane.classList.contains('inLevel')){
       shadow(ui,view,unit)
       outline(ui,'#000',view.x-unit,view.y-unit,view.width+2*unit,view.height+2*unit,unit)
     }
     for(const el of pane.querySelectorAll('header,.wing'))paint(ui,el,origin)
     dirty=false
   }
-  frame.composeFrame=settings=>{
-    const w=frame.clientWidth,h=frame.clientHeight
-    if(!w||!h)return
-    const scale=Math.min(devicePixelRatio,Math.sqrt(2304000/(w*h)),4096/Math.max(w,h))
-    const width=Math.round(w*scale),height=Math.round(h*scale)
-    if(frame.width!==width||frame.height!==height||origin?.width!==w||origin?.height!==h){
-      frame.width=base.width=width;frame.height=base.height=height
-      dirty=true
-    }
-    if(dirty)refresh(w,h)
-    out.resetTransform();out.drawImage(base,0,0)
-    out.setTransform(width/w,0,0,height/h,0,0)
-    out.translate(-origin.x,-origin.y)
-    progress(out,bar,meter)
+  function drawVideo(settings,scale){
     // Integer nearest enlargement before the final bilinear scale retains
     // the original SNES pixel edges in the Sharp profile.
     const factor=Math.max(1,Math.floor(view.width*scale/snes.width))
@@ -199,9 +221,30 @@ export function scene(pane){
     out.drawImage(video,view.x,view.y,view.width,view.height)
     out.imageSmoothingEnabled=false
     out.drawImage(echoes,view.x,view.y,view.width,view.height)
+  }
+  frame.composeFrame=settings=>{
+    const w=frame.clientWidth,h=frame.clientHeight
+    if(!w||!h)return
+    const scale=Math.min(devicePixelRatio,Math.sqrt(2304000/(w*h)),4096/Math.max(w,h))
+    const width=Math.round(w*scale),height=Math.round(h*scale)
+    if(frame.width!==width||frame.height!==height||origin?.width!==w||origin?.height!==h){
+      frame.width=base.width=width;frame.height=base.height=height
+      dirty=true
+    }
+    // Include intermediate ranking positions in the single filtered image.
+    if(dirty||moving){
+      moving=pane.querySelector('#board').getAnimations({subtree:true}).length>0
+      refresh(w,h)
+    }
+    out.resetTransform();out.drawImage(base,0,0)
+    out.setTransform(width/w,0,0,height/h,0,0)
+    out.translate(-origin.x,-origin.y)
+    progress(out,bar,meter)
+    if(get('boot').hidden)drawVideo(settings,scale)
     for(const id of ['boot','earned','scores']){
       const el=get(id)
       if(!el.hidden)paint(out,el,origin)
     }
   }
+  return setLight
 }

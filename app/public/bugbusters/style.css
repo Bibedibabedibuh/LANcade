@@ -2,6 +2,9 @@
 [hidden]{display:none!important}
 body{margin:0;background:#080e20;color:#f6f8ff;font-family:Barlow,sans-serif}
 #settings,#rules,#personal,#roster{display:grid;gap:10px}
+#modeField{position:relative}
+#modeField #modeInfo{position:absolute;right:2px;top:0;width:19px;height:19px;min-height:0;min-width:0;padding:0;border:1px solid currentColor;border-radius:50%;background:#10243a;color:#60ffdb;font:700 14px/17px Barlow,sans-serif;cursor:help}
+body[data-ui=bugbusters]:has(#modeInfo[aria-describedby]) #lc-hint{max-width:min(440px,92vw);line-height:1.55}
 #settings label,#rules label:has(select),#personal label:has(select){display:grid;gap:5px}
 #personal label:has(input),#rules label:has(input){display:flex;align-items:center;gap:8px}
 #personal input[type=range]{width:45%;margin-left:auto;accent-color:#60ffdb}
@@ -13,12 +16,11 @@ body{margin:0;background:#080e20;color:#f6f8ff;font-family:Barlow,sans-serif}
 #table,#error{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;min-width:min(360px,92vw);line-height:1.65}
 #error{background:#1b2642;padding:20px}
 #play{position:fixed;inset:0;display:grid;place-items:center;isolation:isolate;overflow:hidden;font:700 18px/1.1 Barlow,sans-serif}
-#ocean{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-#field{width:min(100vw,calc(100dvh * 16/9));height:auto;max-height:100%;display:block}
-#play.compact #field{width:min(100vw,calc(100dvh * 5/9))}
+#field{display:block;width:100vw;height:100dvh}
+#botSpeed{position:absolute;bottom:.6dvh;left:50%;transform:translateX(-50%);height:clamp(26px,4.4dvh,42px);padding:0 16px;border:1px solid #60ffdb;border-radius:8px;background:#08233c;color:#60ffdb;font:700 clamp(14px,2.25dvh,19px)/1 Barlow,sans-serif;white-space:nowrap;cursor:pointer}
+#botSpeed:hover,#botSpeed[aria-pressed=true]{background:#60ffdb;color:#06213a;box-shadow:0 0 16px #60ffdb55}
+#botSpeed:disabled{opacity:1;cursor:default}
 #feedback{position:absolute;clip-path:inset(100%);height:1px;overflow:hidden}
 #table{background:#0d1334f7;border:3px solid #6b81b1;border-radius:12px;padding:12px 18px;max-height:90vh;overflow:auto}
 #table>div{display:flex;align-items:center;justify-content:space-between;gap:14px}
 #table span{max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#roster .assist{display:flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap;cursor:pointer}
-#roster .assist input{margin:0}

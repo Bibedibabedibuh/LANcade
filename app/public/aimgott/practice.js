@@ -107,6 +107,7 @@ export function practiceField(canvas,range){
   })
   window.addEventListener('blur',stop)
   window.addEventListener('pagehide',stop)
+  window.addEventListener('lancadepersonalchange',draw)
   new ResizeObserver(resize).observe(canvas)
   window.addEventListener('resize',resize)
   function setPadHint(label){

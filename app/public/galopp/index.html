@@ -22,6 +22,9 @@
           <div class="stat pace"><label id="level"></label><strong id="speed"></strong><small> km/h</small></div>
         </div>
         <div id="count" hidden></div>
+        <div id="sprint" hidden></div>
+        <div id="reaction" hidden></div>
+        <div id="commentary" hidden></div>
         <div id="cue" hidden></div>
         <div id="pulse" aria-hidden="true">
           <span id="phrase">5er</span>
@@ -53,8 +56,16 @@
           <button id="watchRight" data-side="right" aria-label="Nächster Reiter">
             <kbd></kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg>
           </button>
+          <section id="fanbar" aria-label="Tribüne">
+            <button data-fan="auto" aria-pressed="false">Regie</button>
+            <button data-fan="pick" aria-pressed="false">Tipp</button>
+            <button data-fan="cheer" aria-label="Anfeuern">👏</button>
+            <button data-fan="boo" aria-label="Ausbuhen">👎</button>
+            <button data-fan="laugh" aria-label="Lachen">😂</button>
+          </section>
         </div>
         <div id="actions" hidden>
+          <button id="turbo"><b>⚡ Ekstase <kbd></kbd></b><small></small></button>
           <button id="left" class="strike">
             <b><span>◀</span> Links <kbd></kbd></b><small></small>
           </button>
@@ -74,7 +85,12 @@
     </div>
     <aside class="lc-setup" id="panel" hidden>
       <section>
-        <div class="eyebrow"><span id="event">1.600 m · Rhythmusrennen</span></div>
+        <div id="courseSettings">
+          <label class="room-field"><span>Rennstrecke</span><select id="course"></select></label>
+          <div class="eyebrow"><span id="event"></span></div>
+          <div id="courseMap" aria-hidden="true"></div>
+          <small id="courseHint"></small>
+        </div>
         <div class="row"><h2 class="lc-heading" id="heading">Startboxen</h2><b class="lc-count" id="seats"></b></div>
         <div id="botSetup" hidden>
           <select id="botLevel" aria-label="Bot-Stärke">
@@ -88,9 +104,10 @@
         <ol id="riders"></ol>
         <p id="audience" hidden></p>
         <div id="rules">
-          <p><span>1</span><em><b>5 Schläge · Pause · 3 Schläge · Pause</b><br>Drück bei jedem Blitz <strong id="cropKey">Leertaste</strong> oder „Gerte“. In der Pause aussetzen. Acht Treffer in Folge geben extra Tempo.</em></p>
-          <p><span>2</span><em><b>Gerte, dann Sprung</b><br>Ab der Hälfte kommen acht Hürden. Bei „Spring!“ <strong id="jumpKey">W</strong> oder „Sprung“ drücken. Zum Schluss zehn Blitze am Stück!</em></p>
-          <p><span>3</span><em><b>Ein Seitenhieb pro Rennen</b><br>Mit „Links“ oder „Rechts“ bringst du den anderen Jockey aus dem Takt.</em></p>
+          <p><span>1</span><em><b>Gerte im Takt</b><br>Bei jedem Blitz <strong id="cropKey">Leertaste</strong> drücken. In den Pausen aussetzen. Acht Treffer in Folge geben extra Tempo.</em></p>
+          <p><span>2</span><em><b>Gerte, dann Sprung</b><br>Bei „Spring!“ <strong id="jumpKey">W</strong> drücken. Grün gibt extra Energie, Orange einen kurzen Temposchub.</em></p>
+          <p><span>3</span><em><b>Ekstase-Turbo</b><br>Bei voller Leiste mit <strong id="turboKey">E</strong> vier Sekunden beschleunigen und Angriffe abwehren.</em></p>
+          <p><span>4</span><em><b>Seitenhieb und Parade</b><br>Links oder rechts angreifen. Bei einer Warnung die angezeigte Seite drücken, sobald sie grün wird. Ganz spät gelingt der Konter.</em></p>
           <p id="padHelp"><em><b>Gamepad</b> · <strong id="padHint"></strong></em></p>
         </div>
       </section>
@@ -101,6 +118,9 @@
       </footer>
     </aside>
   </main>
+  <div id="photo" hidden>
+    <div><h2>Fotofinish</h2><canvas width="480" height="180"></canvas><strong></strong></div>
+  </div>
   <button id="audio" aria-label="Musik und Effekte" aria-pressed="true" title="Musik und Effekte">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 9H7L12 5V19L7 15H3Z"/>
@@ -110,6 +130,5 @@
   </button>
   <div id="notice" role="status">Verbindung zum Rennstall …</div>
   <script type="module" src="./client.js"></script>
-
 </body>
 </html>

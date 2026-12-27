@@ -485,11 +485,12 @@ export function painter(canvas,onCharged){
       }
       if(ready)springFlash(shaft)
     }
-    const pic=images['rider'+p.slot]
-    const [feet,hand,row]=anchors[p.slot]
+    const slot=own&&!options.follow&&globalThis.lcPersonal?.avatar?lcPersonal.avatar-1:p.slot
+    const pic=images['rider'+slot]
+    const [feet,hand,row]=anchors[slot]
     const width=Math.min(1.48,1.1*(pic.naturalWidth/pic.naturalHeight||1))
     if(own){c.shadowColor='#fff4c4';c.shadowBlur=options.large?13:5}
-    sprite('rider'+p.slot,(.5-feet)*width,-shaft-.515,width,1.12)
+    sprite('rider'+slot,(.5-feet)*width,-shaft-.515,width,1.12)
     c.shadowBlur=0
     const gripX=(hand-feet)*width,gripY=-shaft+.045-(1-row)*1.12
     line(0,-shaft+.035,gripX,gripY,.092,ready?'#09359a':'#49241a')

@@ -1,3 +1,5 @@
+import {roomMusic} from './room-music.js'
+
 // Keep the native audio handlers, preferences and gamepad shortcuts. The
 // original locations are needed again when a round replaces the lobby.
 const audioSelector={
@@ -6,7 +8,7 @@ const audioSelector={
   rtminigolf:'#audioOn',triggerfriends:'#sound'
 }
 
-export function roomTools({id,party,t,make,tabs,personal,localTools}){
+export function roomTools({id,party,t,make,tabs,personal,main,localTools}){
   const toolbar=make('div','room-player-tools')
   const keys=make('button','room-player-keys')
   keys.setAttribute('aria-label',t('Tastenbelegung','Key bindings'))
@@ -20,59 +22,50 @@ export function roomTools({id,party,t,make,tabs,personal,localTools}){
     control.before(anchor)
     moves.push({control,container,anchor})
   }
-  for(const control of localTools)move(control,personal)
+
   if(id==='dagebaem')move(document.querySelector('.arena-panel'),personal)
-  const detailButton={galaxy:'#guide',kickring:'#help'}[id]
-  if(detailButton)move(document.querySelector(detailButton),document.querySelector('.room-help-section'))
-  const sound=document.querySelector(audioSelector[id]??'button#audio,button#sound')
-  const label=t('Musik und Effekte','Music and effects')
-  let audio=sound,popup
-  if(id==='triggerfriends'||id==='jetoni'){
-    audio=make('button','')
-    popup=make('div','room-audio-panel')
-    popup.popover='auto'
-    popup.append(make('strong','',label))
-    audio.popoverTargetElement=popup
-    toolbar.append(audio,popup)
-    if(id==='triggerfriends')move(sound.closest('label'),popup)
-    else for(const button of [document.getElementById('music'),sound]){
-      const row=make('div','',button.ariaLabel)
-      popup.append(row)
-      move(button,row)
-    }
-  }else if(id==='rtminigolf'){
-    audio=make('button','')
-    audio.onclick=()=>sound.click()
-    toolbar.append(audio)
-  }else move(sound,toolbar)
-  const oldLabel=audio.ariaLabel,oldTitle=audio.title
-  const sync=()=>{
-    if(id==='rtminigolf'&&audio.ariaPressed!==String(sound.checked))audio.ariaPressed=String(sound.checked)
-    const muted=audio.getAttribute('aria-pressed')==='false'||/^(Ton aus|Sound off|♫ (Aus|Off))$/i.test(audio.textContent.trim())
-    audio.classList.toggle('room-muted',muted)
+  const map={
+    kickring:['.arena','Spielfeld','Pitch'],
+    thronewars:['#field','Aufstellung','Deployment'],
+    rohrkrepierer:['.preview','Schauplatz','Battlefield']
+  }[id]
+  if(map){
+    const box=make('section','room-map')
+    box.append(make('h3','host-title',t(map[1],map[2])))
+    main.append(box)
+    move(document.querySelector(map[0]),box)
   }
-  const observer=new MutationObserver(sync)
+  const stored=make('div','room-native-audio')
+  const detailButton={galaxy:'#guide',kickring:'#help'}[id]
+  if(detailButton){
+    const link=make('button','room-manual',id==='galaxy'?t('Spielhandbuch öffnen','Open game manual'):t('Steuerung und Regeln im Detail','Controls and rules in detail'))
+    const original=document.querySelector(detailButton)
+    link.onclick=()=>original.click()
+    document.querySelector('.room-help-links').append(link)
+    move(original,stored)
+  }
+  const sound=document.querySelector(audioSelector[id]??'button#audio,button#sound')
+  // Keep the game's controls and shortcuts intact for the actual round.
+  stored.hidden=true
+  for(const control of localTools)move(control,stored)
+  const audio=make('button','room-sound')
+  toolbar.append(audio,stored)
+  const music=roomMusic(id,audio,t)
+  if(id==='triggerfriends')move(sound.closest('label'),stored)
+  else if(id!=='rtminigolf')move(sound,stored)
+  if(id==='jetoni')move(document.getElementById('music'),stored)
+  if(id==='brickstorm')move(document.getElementById('musicSelection'),personal)
   function show(visible){
     for(const {control,container,anchor} of moves){
-      if(visible&&control.matches('.arena-panel'))personal.querySelector('.section-heading').after(control)
-      else if(visible)container.append(control)
+      if(visible&&control.matches('.arena-panel'))personal.prepend(control)
+      else if(visible)container.insertBefore(control,container.querySelector(':scope > .personal-controls'))
       else anchor.after(control)
     }
-    audio.classList.toggle('room-sound',visible)
-    audio.ariaLabel=visible?label:oldLabel
-    audio.title=visible?label:oldTitle
-    if(visible){
-      sync()
-      sound.addEventListener('change',sync)
-      observer.observe(audio,{attributes:true,attributeFilter:['aria-pressed'],childList:true,subtree:true})
-    }else{
-      observer.disconnect()
-      sound.removeEventListener('change',sync)
-      if(popup?.matches(':popover-open'))popup.hidePopover()
-    }
+    music.show(visible)
   }
   return {show,dispose(){
     show(false)
+    music.dispose()
     for(const {anchor} of moves)anchor.remove()
   }}
 }

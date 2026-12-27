@@ -13,6 +13,7 @@ const fromSpec=spec=>{
   const [k,x,y,...p]=spec.split(' '),[a,b,c=0,d,e]=p.map(Number)
   const o={k,x:X(+x),y:Y(+y)}
   if('bwsizfgycqT'.includes(k))Object.assign(o,{w:a*S,h:b*S,a:'cqT'.includes(k)?0:c*rad,period:c})
+  if(k==='f')o.r=Math.min(o.w,o.h)/2
   if('udjv'.includes(k))Object.assign(o,{w:(k==='j'?46:k==='v'?37:65)*S,h:(k==='j'?45:50)*S,a:a*rad})
   if('oka'.includes(k))o.r=a*S
   if(k==='l')Object.assign(o,{u:X(a),v:Y(b),period:c,w:48*S,h:44*S})
@@ -38,6 +39,13 @@ export const newCourts=blueprints.map(({id,theme,name,par,ends,objects,tip,miss,
   const court={name,plan:id,theme,par,tee,cup,angle:angle[id]??0,tip,miss,scene:'-map'+locations.findIndex(ids=>ids.includes(id)),
     mat:{x:tee[0]-38,y:tee[1]-48,w:76,h:96},edges,land:edges.length,parts,water:[],zones:[],mills:[],routes:routes.map(point)}
   const channels=[]
+  court.posts=parts.filter(o=>o.k==='o'||o.k==='k')
+  if(id===21){
+    // Join the four corners of the crossing along the upper road.
+    // The lower path crosses underground via the B portals.
+    court.bridge=[[678,471,838,597],[838,343,998,471]]
+    edges.push(...court.bridge)
+  }
   for(const o of parts){
     if('bok'.includes(o.k)){o.loop=boundary(o);edges.push(o.loop)}
     if(o.k==='j'){
@@ -59,3 +67,4 @@ export const newCourts=blueprints.map(({id,theme,name,par,ends,objects,tip,miss,
   if(channels.length)court.channels=channels
   return court
 })
+

@@ -1,7 +1,7 @@
 import {explosion,rect,glow,hash} from './art.js'
 import {W,H,finaleDuration} from './rules.js'
 
-const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+const reduced=globalThis.LANcadeMotion
 // Fuse fires, paired engine failures, reactor breach, secondary explosions.
 const charges=[
   [0,0,0,24,.4],[.11,-21,6,24,.44],[.21,17,-8,32,.48],
@@ -10,6 +10,11 @@ const charges=[
   [.92,18,49,32,.53],[1.08,-27,-34,24,.49]
 ]
 export function detonation(c,{id,t,x,y}){
+  if(reduced?.matches){
+    glow(c,x,y,76,'#ff6c153f')
+    explosion(c,x,y,Math.min(1,t/finaleDuration),42)
+    return
+  }
   const age=t-.57
   const fire=Math.max(0,1-Math.abs(age)*1.6)
   c.save()
@@ -51,7 +56,7 @@ export function detonation(c,{id,t,x,y}){
     rect(c,u,v,w,1,hot?'#fff5b4':i%2?'#bdbdc5':'#e26f32')
   }
   // One short warm flash, clipped to the battlefield behind the pilot.
-  if(!reduced?.matches&&age>-.04&&age<.24){
+  if(age>-.04&&age<.24){
     c.globalAlpha=.6*(age<0?1+age/.04:(1-age/.24)**2)
     rect(c,0,0,W,H,'#fff5d5')
   }

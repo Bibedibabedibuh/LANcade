@@ -1,3 +1,4 @@
+import {remixes} from './remixes.js'
 import {arenas} from './pieces.js'
 // Original eight-bar themes. A pulse lead trades phrases with a triangle bass,
 // a quieter offbeat voice and short noise bursts from a single reusable buffer.
@@ -43,6 +44,12 @@ theme('Münzregen',.135,[36,40,41,43,33,40,41,43],[
 theme('Sudden Death · Alarmstufe Rot',.111,[38,38,39,33,38,34,31,33],[
   [12,0,12,13,12,7,3,7],[12,15,12,19,18,15,12,7],[16,12,7,12,16,12,7,12],[4,7,10,13,16,14,13,7]])
 const arenaTracks=[0,2,1,3,5,6,7,8]
+const remixIds=remixes.map(song=>tracks.push(song)-1)
+// Keep existing track IDs valid for saved audio preferences.
+const ARENA=-2,TETRIS_RANDOM=-4,MODERN_RANDOM=-5
+const tetrisModes=[TETRIS_RANDOM,...remixIds]
+const modernModes=[ARENA,MODERN_RANDOM,...arenaTracks]
+let cursor=0
 const cues={
   Schwerkraft:['triangle',79,72,67,60,48],Zeitlupe:['sine',88,83,81,76],
   Lückenbüßer:['square',64,67,71,76],Stromausfall:['sawtooth',67,55,43,31],
@@ -70,26 +77,48 @@ export function coreSound(rewarded){
   tone(100,.5,.33,.018,'sine')
 }
 const $=id=>document.getElementById(id)
-const settings={musicVolume:58,fxVolume:75,track:-2,mute:false}
+const settings={musicVolume:58,fxVolume:75,track:TETRIS_RANDOM,mute:false}
 const storage='brickstorm.audio.v1'
 try{
   const saved=JSON.parse(localStorage.getItem(storage))
   for(const key of Object.keys(settings))if(typeof saved?.[key]===typeof settings[key])settings[key]=saved[key]
 }catch{}
-let ctx,music,fx,noise,playing=false,beat=0,next=0,current=-1,duel=false,danger=0,rotation=0
+// Migrate the former cycle choices (-1 Modern, -3 Tetris) within their genre.
+if(settings.track===-1)settings.track=MODERN_RANDOM
+if(!tetrisModes.includes(settings.track)&&!modernModes.includes(settings.track))settings.track=TETRIS_RANDOM
+const genreOf=id=>tetrisModes.includes(id)?'tetris':'modern'
+const selections={tetris:TETRIS_RANDOM,modern:ARENA}
+selections[genreOf(settings.track)]=settings.track
+const randomMode=()=>settings.track===TETRIS_RANDOM||settings.track===MODERN_RANDOM
+let randomTrack
+function startSelection(){
+  if(!randomMode())return
+  const list=settings.track===TETRIS_RANDOM?remixIds:arenaTracks
+  randomTrack=list[Math.floor(Math.random()*list.length)]
+}
+let ctx,music,fx,noise,playing=false,beat=0,next=0,current=-1,duel=false,danger=0
 let arena=0,sudden=false,combo=0,tense=0,quiet=false,fever=false
+let inRoom=false
+window.addEventListener('lancaderoommusic',({detail})=>{
+  inRoom=detail===true
+  if(inRoom){
+    unlock()
+  }
+  if(!playing){current=-1;next=beat=0}
+  mix()
+})
 function mix(){
   if(!ctx)return
   for(const [gain,key] of [[music,'musicVolume'],[fx,'fxVolume']]){
-    gain.gain.setTargetAtTime(settings.mute||gain===music&&quiet?0:settings[key]/100,ctx.currentTime,.015)
+    gain.gain.setTargetAtTime(settings.mute||gain===music&&(quiet||window.lancadeRoomMusic===false)?0:settings[key]/100,ctx.currentTime,.015)
   }
 }
 function unlock(){
   if(!window.AudioContext)return
   if(!ctx){
     ctx=new AudioContext()
-    music=ctx.createGain();music.connect(ctx.destination)
-    fx=ctx.createGain();fx.connect(ctx.destination)
+    music=ctx.createGain();if(globalThis.LANcadeAudio?.music!==false)music.connect(ctx.destination)
+    fx=ctx.createGain();if(globalThis.LANcadeAudio?.effects!==false)fx.connect(ctx.destination)
     noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.065),ctx.sampleRate)
     const samples=noise.getChannelData(0)
     for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*(1-i/samples.length)**3
@@ -137,15 +166,22 @@ export function fanfare(won,elapsed=0){
     tone(n&&n-12,Math.max(0,delay),.48,.12,'triangle',music)
   })
 }
-export function play(on,scene=0){
-  if(on){unlock();rotation=Math.floor(Math.random()*4)}
+export function setMusicArena(scene){
   arena=scene
-  duel=sudden=quiet=false
+}
+export function play(on,scene=0){
+  if(on){
+    unlock()
+    startSelection()
+  }
+  arena=scene
+  duel=sudden=quiet=fever=false
   combo=tense=danger=0
-  mix()
   playing=on;current=-1;next=beat=0
+  mix()
 }
 export function intensity(height,two,streak,overtime,decisive,hot){
+  if(!playing)return
   fever=hot
   duel=two
   sudden=overtime
@@ -154,23 +190,82 @@ export function intensity(height,two,streak,overtime,decisive,hot){
   if(quiet!==decisive){quiet=decisive;mix()}
 }
 function track(){
+  // A random pick stays in the requested genre even in a two-player finale.
+  if(randomMode())return randomTrack
   if(sudden)return 9
   if(duel)return 4
-  if(settings.track===-2)return arenaTracks[arena]
-  return settings.track===-1?rotation:settings.track
+  if(settings.track===ARENA)return arenaTracks[arena]
+  return settings.track
+}
+// Schedule the supplied MIDI voices in eighth-note windows. The sound palette,
+// percussion and dynamics change for each mix. Timing stays relative to the beat.
+const colours=[
+  ['square','triangle','triangle'],
+  ['triangle','square','sawtooth'],
+  ['sine','triangle','triangle']
+]
+function remixStep(song,d,step){
+  const mixId=current-remixIds[0],tick=beat*48
+  const pulse=beat%2===0
+  // A changes metre twice per 137-beat section. C stays in triple time.
+  const at=beat/2%137
+  const phase=mixId===0?(at<116?at%4:at<119?at-116:(at-119)%2):beat/2%(mixId===2?3:4)
+  const kick=phase===0||mixId===1&&phase===2
+  if(kick){
+    const drum=ctx.createOscillator(),gain=ctx.createGain()
+    drum.frequency.setValueAtTime(136,next)
+    drum.frequency.exponentialRampToValueAtTime(42,next+.095)
+    gain.gain.setValueAtTime(mixId===2?.085:.14,next)
+    gain.gain.exponentialRampToValueAtTime(.0001,next+.18)
+    drum.connect(gain);gain.connect(music);drum.start(next);drum.stop(next+.18)
+  }
+  if(!kick&&(pulse||mixId===1||fever||tense>.4)){
+    const hat=ctx.createBufferSource(),gain=ctx.createGain()
+    hat.buffer=noise
+    hat.playbackRate.value=pulse&&mixId!==2?.7:2.1
+    gain.gain.value=(pulse?.04:.018)*(1+.4*tense)
+    hat.connect(gain);gain.connect(music);hat.start(next)
+  }
+  while(cursor<song.events.length&&song.events[cursor][0]<tick+48){
+    const [start,voice,n,length,vel]=song.events[cursor++]
+    const when=d+(start-tick)*step/48
+    const duration=Math.max(.07,length*step/48)
+    const type=colours[mixId][voice]
+    const level=[.10,.062,.105][voice]*(vel/64)*(type==='square'||type==='sawtooth'?.54:1)
+    tone(n,when,duration*1.65,level,type,music)
+    if(voice===2){
+      tone(n-12,when,duration*1.35,.105,'sine',music)
+    }else if(!voice){
+      tone(n,when+.006,duration*.85,.045,'triangle',music)
+      if(mixId===2||combo>=2||fever)tone(n,when+step*.75,duration,.025,'sine',music)
+      if(combo>=4||fever)tone(n+12,when,duration,.019,'triangle',music)
+    }
+  }
+}
+function advance(length,step){
+  beat=(beat+1)%length
+  next+=step
+  if(!beat)cursor=0
 }
 setInterval(()=>{
-  if(!playing||settings.mute||ctx?.state!=='running')return
+  if((!playing&&!inRoom)||settings.mute||ctx?.state!=='running')return
   if(current!==track()){
-    current=track();beat=0;next=Math.max(next,ctx.currentTime)
+    current=track();beat=cursor=0;next=Math.max(next,ctx.currentTime)
     $('nowPlaying').textContent=tracks[current].name
   }
   const song=tracks[current]
   next=Math.max(next,ctx.currentTime)
   while(next<ctx.currentTime+.12){
-    const i=beat%8,d=next-ctx.currentTime,root=song.bass[Math.floor(beat/8)]
+    const d=next-ctx.currentTime
     // Ease tempo and harmonies up or down without restarting the bar.
     tense+=(danger-tense)*.18
+    if(song.events){
+      const step=30/song.bpm/(1+.14*tense+(fever?.06:0))
+      remixStep(song,d,step)
+      advance(song.beats*2,step)
+      continue
+    }
+    const i=beat%8,root=song.bass[Math.floor(beat/8)]
     const step=song.speed/(1+.38*tense+(fever ? .12 : 0))
     if(fever)tone(root+[24,31,36,31][i%4],d,.13,.035,'triangle',music)
     if(tense>.03){
@@ -189,8 +284,7 @@ setInterval(()=>{
       g.gain.value=i%4?.04:.08
       src.connect(g);g.connect(music);src.start(next)
     }
-    beat=(beat+1)%64;next+=step
-    if(!beat&&settings.track===-1&&!duel&&!sudden){rotation=arenaTracks[(arenaTracks.indexOf(rotation)+1)%arenaTracks.length];break}
+    advance(64,step)
   }
 },45)
 function save(){
@@ -207,16 +301,34 @@ for(const key of ['musicVolume','fxVolume']){
   slider.oninput=()=>{settings[key]=+slider.value;refresh();save()}
   slider.onchange=()=>tone(76,0,.24,.1,'triangle',key==='fxVolume'?fx:music)
 }
-$('track').add(new Option('Passend zur Arena',-2))
-$('track').add(new Option('Alle im Wechsel',-1))
-arenaTracks.forEach((id,i)=>$('track').add(new Option(tracks[id].name+' · '+arenas[i],id)))
-$('track').value=settings.track
-$('track').onchange=()=>{settings.track=+$('track').value;save();$('nowPlaying').textContent=tracks[track()].name}
+const genre=$('genre'),soundtrack=$('track')
+function updateTracks(){
+  const tetris=genre.value==='tetris'
+  const titles={
+    [ARENA]:'Passend zur Arena',
+    [TETRIS_RANDOM]:'Zufällig',[MODERN_RANDOM]:'Zufällig'
+  }
+  soundtrack.replaceChildren(...(tetris?tetrisModes:modernModes).map(id=>{
+    const name=titles[id]??tracks[id].name+(tetris?'':' · '+arenas[arenaTracks.indexOf(id)])
+    return new Option(name,id)
+  }))
+  soundtrack.value=selections[genre.value]
+}
+function chooseTrack(){
+  selections[genre.value]=settings.track=+soundtrack.value
+  startSelection()
+  save()
+  $('nowPlaying').textContent=tracks[track()].name
+}
+genre.value=genreOf(settings.track)
+updateTracks()
+startSelection()
+genre.onchange=()=>{updateTracks();chooseTrack()}
+soundtrack.onchange=chooseTrack
 $('mute').onclick=()=>{settings.mute=!settings.mute;save();tone(76)}
 document.addEventListener('click',e=>{
   if(!e.target.closest('.sound'))return
-  if(!playing)arena=Math.max(0,arenas.indexOf($('sky').dataset.arena))
-  $('nowPlaying').textContent=playing?tracks[track()].name:'Finale und Sudden Death haben eigene Musik.'
+  $('nowPlaying').textContent=tracks[track()].name
   $('audio').showModal()
 })
 save()

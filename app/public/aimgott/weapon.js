@@ -480,7 +480,7 @@ export function drawWeapon(c,w,h,t,recoil=0,swayX=0,swayY=0,locked=false,weapon=
   c.translate(Math.sin(t*1.6)*1.3-swayX*9,6+Math.cos(t*2.9)*1.1-swayY*6)
   if (recoil>0) {
     const [x,y]=gun(c,recoil,locked,weapon)
-    if (recoil>.48)flash(c,x,y,recoil)
+    if (!globalThis.LANcadeMotion?.matches&&recoil>.48)flash(c,x,y,recoil)
   } else idle(c,locked,weapon)
   c.restore()
 }

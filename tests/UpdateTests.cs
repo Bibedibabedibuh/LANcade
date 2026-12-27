@@ -202,6 +202,14 @@ class UpdateTests {
             Console.WriteLine("PASS startup gate, failed download, repeated offline check, lost access, stale feed");
             var asset=AssetFor(Zip);
             Reject(()=>new Release{assets=new[]{asset,asset}}.Package());
+            var full=AssetFor(Zip);
+            full.name="Windows-LANcade-1.30.0-Desktop.zip";
+            full.size=320L*1024*1024;
+            var combined=new Release{tag_name="desktop-1.30.0",assets=new[]{asset,full}};
+            Assert(combined.Package()==full,"Prefer full Windows ZIP over compatibility launcher");
+            Reject(()=>new Release{tag_name="desktop-1.30.0",assets=new[]{asset}}.Package());
+            full.size=513L*1024*1024;
+            Reject(()=>combined.Package());
             var staged=Path.Combine(Root,"temp.exe");
             using (var f=File.OpenRead(Zip)) {
                 var invalid=AssetFor(Zip);

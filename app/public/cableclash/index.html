@@ -16,7 +16,22 @@
       <h1>Cable <span>Clash</span></h1>
       <p>Friss dich lang, schneide den anderen den Weg ab und schlängle dich durch die letzte Lücke.</p>
     </div>
-    <fieldset id="maps"><legend class="lc-heading">Arena</legend></fieldset>
+    <section id="maps" aria-labelledby="arenaTitle">
+      <h3 id="arenaTitle">Arenen</h3>
+      <div id="mapChoices" role="radiogroup" aria-labelledby="arenaTitle"></div>
+    </section>
+    <div id="cablePrefs">
+      <canvas id="lookPreview" width="484" height="176" aria-label="Vorschau"></canvas>
+      <div class="lookFields">
+        <label>Kabeldesign<select id="cableStyle"></select></label>
+        <label>Steckerdesign<select id="plugStyle"></select></label>
+      </div>
+      <p>Dein Kabel und deinen Stecker sehen alle Mitspieler.</p>
+      <h3>Nur auf deinem Bildschirm</h3>
+      <label>Eigenes Kabel hervorheben<select id="highlight"></select></label>
+      <label>Spielernamen anzeigen<select id="nameTags"></select></label>
+      <label>Spielfeldraster<select id="gridStyle"></select></label>
+    </div>
     <div class="instructions">
       <p><b>01</b><span><strong>Lenken</strong><br><span id="controls"></span> · Keine Kehrtwende.</span></p>
       <p><b>02</b><span><strong>Glieder sammeln</strong>
@@ -34,15 +49,18 @@
   </section>
   <aside class="lc-setup lc-card">
     <header><h2 class="lc-heading">Am Switch</h2><b id="count" class="lc-count"></b></header>
-    <div id="settings">
-      <label>Dauer<select id="duration"><option value="60">60 s</option><option value="90">90 s</option><option value="120" selected>120 s</option><option value="180">180 s</option></select></label>
-      <label>Tempo<select id="speed"><option value="0">Gemütlich</option><option value="1" selected>Normal</option><option value="2">Schnell</option></select></label>
-      <label>Siegbedingung<select id="mode">
-        <option value="length">Endlänge</option>
-        <option value="collected">Gesammelt</option>
-        <option value="combined">Kombination</option>
-      </select></label>
-    </div>
+    <section id="settings" aria-labelledby="parameterTitle">
+      <h3 id="parameterTitle">Parameter</h3>
+      <div id="parameterFields">
+        <label>Dauer<select id="duration"><option value="60">60 s</option><option value="90">90 s</option><option value="120" selected>120 s</option><option value="180">180 s</option></select></label>
+        <label>Tempo<select id="speed"><option value="0">Gemütlich</option><option value="1" selected>Normal</option><option value="2">Schnell</option></select></label>
+        <label>Siegbedingung<select id="mode">
+          <option value="length">Endlänge</option>
+          <option value="collected">Gesammelt</option>
+          <option value="combined">Kombination</option>
+        </select></label>
+      </div>
+    </section>
     <p id="rule"></p>
     <fieldset id="arena">
       <legend>Spielfeld</legend>

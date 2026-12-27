@@ -1,3 +1,6 @@
+import {profile,reduced} from './remaster.js'
+import {badge} from './badges.js'
+import {weather,daylight} from './climate.js'
 import {rosterBots} from '../bot-controls.js'
 import {characters} from './characters.js'
 import {zones} from './zones.js'
@@ -82,11 +85,15 @@ $('zone').onchange=()=>send({type:'zone',zone:$('zone').value})
 $('minutes').replaceChildren(...Array.from({length:88},(_,i)=>new Option((i+3)+' min',String(i+3))))
 $('areaCount').replaceChildren(...Array.from({length:8},(_,i)=>new Option(i?(i+1)+' Zonen':'1 Zone',String(i+1))))
 for(const key of ['contest','minutes','events','areaCount'])$(key).onchange=()=>send({type:'domination',mode:$('contest').value,minutes:+$('minutes').value,events:$('events').value==='on',count:+$('areaCount').value})
+for(const [field,choices] of Object.entries({weather,daylight})){
+  $(field).replaceChildren(...Object.entries(choices).map(([id,label])=>new Option(label,id)))
+  $(field).onchange=()=>send({type:'climate',field,value:$(field).value})
+}
 $('targetCount').replaceChildren(...Array.from({length:99},(_,i)=>new Option(String(i+1),String(i+1))))
 $('targetCount').onchange=()=>send({type:'goals',total:+$('targetCount').value})
 const cast=characters.map((name,i)=>{
   const button=node('button')
-  button.append(portrait(i))
+  button.append(portrait(i),node('span',name))
   button.onclick=()=>choose(i)
   $('cast').append(button)
   return button
@@ -110,6 +117,10 @@ function setup(){
   $('areaCount').value=state.areaCount
   $('contest').value=state.mode
   $('events').value=state.events?'on':'off'
+  for(const field of ['weather','daylight']){
+    $(field).value=state[field]
+    $(field).disabled=!boss
+  }
   $('distance').textContent=$('contest').selectedOptions[0].text
   for(const key of ['contest','minutes','events','targetCount','zone','areaCount']){
     $(key).disabled=!boss
@@ -152,7 +163,16 @@ function results(){
     podium.extra.replaceChildren()
     return podium.present({host,session,rows,report,send,canAdvance:!!me(),columns:['Eroberungen','Bonus','Punkte'],
       meta:'World Domination · '+state.match.ids.length+' Level · '+state.minutes+' min',
-      stats:box=>box.append(statistics(['Spieler','Auszeichnungen','Bonus','Punkte'],rows.map(p=>({values:[p.name,p.awards.map(k=>awards[k]).join(', ')||'–',p.extra,p.points]})))),
+      stats:box=>{
+        const table=statistics(['Spieler','Auszeichnungen','Bonus','Punkte'],rows.map(p=>({values:[p.name,p.awards.map(k=>awards[k]).join(', ')||'–',p.extra,p.points]})))
+        if(profile()!=='original')rows.forEach((p,i)=>{
+          if(!p.awards.length)return
+          const icon=badge('score')
+          if(!reduced())icon.classList.add('award-star')
+          table.tBodies[0].rows[i].cells[1].prepend(icon)
+        })
+        box.append(table)
+      },
       again:host&&(()=>send({type:'start'})),againLabel:'Revanche',
       back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startfeld':'Zur Lobby',
       description:'Gebietspunkte und Eroberungen zählen zusammen. Pro Auszeichnung gibt es fünf zusätzliche Punkte.'})

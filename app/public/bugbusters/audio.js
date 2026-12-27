@@ -1,29 +1,14 @@
 import {BUG,COLOR} from './rules.js'
 // Original sixteen-bar score, synthesized locally. UI, game and score use
 // separate buses so the shared report never has to wait for a music tail.
-let ctx,master,score,actions,voices,duck,mutant,bed
+let ctx,master,actions,voices,duck,mutant,bed
 let enabled=localStorage.bugAudio!=='off',playing=false,beat=0,next=0
 let state={},bar={},helpers=new Map(),voiceAt=-1,index=0
-const level=k=>Math.min(100,Math.max(0,Number(localStorage['bugbusters.'+k]??80)||0))
-const mix={music:level('music'),effects:level('effects'),lan:localStorage['bugbusters.lan']==='1'}
 const hz=midi=>440*2**((midi-69)/12)
 const gain=(parent,level=1)=>{
  const bus=ctx.createGain()
  bus.gain.value=level;bus.connect(parent)
  return bus
-}
-export function mixer(){
- for(const key of Object.keys(mix)){
-  const el=document.getElementById('mix-'+key)
-  if(key==='lan')el.checked=mix.lan
-  else el.value=mix[key]
-  el.oninput=()=>{
-   mix[key]=key==='lan'?el.checked:Number(el.value)
-   localStorage['bugbusters.'+key]=Number(mix[key])
-   if(ctx&&key!=='lan')(key==='music'?score:actions).gain.setTargetAtTime(mix[key]/100,ctx.currentTime,.01)
-  }
-  el.onchange=()=>{unlock();if(key==='effects')fx('drop')}
- }
 }
 export const sound=()=>enabled
 export function unlock(){
@@ -34,8 +19,9 @@ export function unlock(){
   limiter.threshold.value=-16;limiter.ratio.value=7;limiter.attack.value=.004
   limiter.connect(ctx.destination)
   master=gain(limiter,.68)
-  actions=gain(master,mix.effects/100);voices=gain(actions)
-  score=gain(master,mix.music/100);duck=gain(score);bed=gain(duck,Number(playing));mutant=gain(bed)
+  actions=gain(master,globalThis.LANcadeAudio?.effects===false?0:.8);voices=gain(actions)
+  const score=gain(master,globalThis.LANcadeAudio?.music===false?0:.8)
+  duck=gain(score);bed=gain(duck,Number(playing));mutant=gain(bed)
  }
  if(ctx.state==='suspended')ctx.resume()
 }
@@ -59,7 +45,7 @@ function dip(bus,t,low,hold){
 }
 function voice(t,c){
  if(t<voiceAt)return
- voiceAt=t+(mix.lan?3.5:1.75)
+ voiceAt=t+1.75
  const f=({1:344,2:491,3:202,64:276}[c]||125)*[1.07,.91,1][index++%3]
  const count=c===3?4:c?2:3
  for(let i=0;i<count;i++){
@@ -70,16 +56,13 @@ function voice(t,c){
 }
 export function fx(kind,n=0,data={}){
  if(!enabled||ctx?.state!=='running')return
- const t=ctx.currentTime+.006,quiet=mix.lan?.28:1
- const play=(f,len,v,dt=0,type,end)=>note(f,len,v*(data.remote?quiet*.55:1),t+dt,type,end)
+ const t=ctx.currentTime+.006
+ const play=(f,len,v,dt=0,type,end)=>note(f,len,v*(data.remote?.55:1),t+dt,type,end)
  const chime=(keys,dt=0)=>keys.forEach((k,i)=>play(hz(k),.31,.109,dt+i*.074,'sine'))
  switch(kind){
-  case 'left':case 'right':case 'move':play(703,.056,.059*quiet,0,'triangle',252);break
+  case 'left':case 'right':case 'move':play(703,.056,.059,0,'triangle',252);break
   case 'cw':case 'ccw':
    play(412,.084,.085);play(kind==='cw'?701:301,.115,.09,.04);break
-  case 'split':
-   for(const [i,f] of [1621,2338,3088,1933].entries())play(f,.16,.054,i*.023,'sine',f*.85)
-   break
   case 'land':case 'drop':
    play(174,.23,kind==='drop'?.32:.19,0,'sine',53);play(1030,.064,.061,0,'triangle',310);break
   case 'clear':{
@@ -98,7 +81,22 @@ export function fx(kind,n=0,data={}){
     play(94,.18,.27,.055,'triangle',31);play(311,.11,.08,.105,'triangle',70)
    }
    break
-  case 'attack':case 'fuse':case 'out':case 'infect':case 'royale':case 'mutation':
+  case 'fuse':
+   dip(duck,t,.38,.35)
+   play(236,.42,.13,0,'triangle',60);play(530,.2,.08,.13,'square',230);break
+  case 'tick':play(480+90*(3-n),.14,.085);break
+  case 'reset':play(96,.33,.2,0,'sine',390);play(990,.21,.08,.15);break
+  case 'victory':
+   play(212,.65,.14,0,'triangle',1150);play(196,.42,.26,.62,'sine',38)
+   chime([72,76,79,86],.94);chime([79,84,88],1.53);break
+  case 'defeat':
+   play(230,1.14,.1,0,'sawtooth',41);play(145,1.3,.24,.14,'sine',31)
+   for(let i=0;i<4;i++){
+    play(193-i*16,.22,.11,.93+i*.18,'triangle',71)
+    play(365-i*27,.15,.046,.95+i*.18,'sawtooth',166)
+   }
+   break
+  case 'attack':case 'out':case 'infect':case 'royale':case 'mutation':
    dip(duck,t,.42,.25)
    play(214,.27,.068,0,'sawtooth',96)
    play(kind==='royale'?217+n*40:161,.31,.11,.084,'triangle',kind==='mutation'?490:80)

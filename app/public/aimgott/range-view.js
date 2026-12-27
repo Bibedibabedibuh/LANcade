@@ -13,7 +13,9 @@ export async function lockMouse(canvas){
     await canvas.requestPointerLock()
   }
 }
+import {sight} from '../personal-preview.js'
 export function drawCrosshair(c,hit=false,locked=false,zoom=0,recoil=0){
+  if(globalThis.lcPersonal&&!hit&&!zoom)return sight(c,lcPersonal,4+recoil*8,locked?'#ff8b38':null)
   c.shadowColor='#000';c.shadowBlur=2
   if(!zoom||hit){
     if(hit)c.rotate(Math.PI/4)

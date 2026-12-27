@@ -2,8 +2,9 @@ import {gameReport,statistics} from '../ceremony.js'
 import {botControls} from '../bot-controls.js'
 const podium=gameReport('Kickring')
 import { hypot, clamp, sizes, obstacleTypes, TEAM_SIZE, TACKLE_STUN_MS, MAX_TEAMS, colors, mult } from './game.js'
-import { $, scene, me, setFrame, playEvents } from './render.js'
+import { $, scene, me, faces, setFrame, playEvents } from './render.js'
 import { readPad } from './gamepad.js'
+import {kickringPortraits,displayPortrait} from './portraits.js'
 
 const party = window.parent.PARTY
 if (!party) location.replace('/')
@@ -14,7 +15,7 @@ function portrait(k){
  const face=document.createElement('span')
  face.className='ace'
  face.setAttribute('aria-hidden','true')
- face.style.backgroundPosition=(k%4*100/3)+'% '+(Math.floor(k/4)*50)+'%'
+ displayPortrait(face,faces[k])
  return face
 }
 let sound=true,audio,host=!!party?.host,id=host?0:null,socket,prev=''
@@ -26,7 +27,7 @@ function tone(freq,end,dur,volume,type='sine',delay=0){
  let o=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime+delay
  o.type=type;o.frequency.setValueAtTime(freq,now);o.frequency.exponentialRampToValueAtTime(end,now+dur)
  gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+dur)
- o.connect(gain);gain.connect(audio.destination);o.start(now);o.stop(now+dur+.02)
+ o.connect(gain);if(globalThis.LANcadeAudio?.effects!==false)gain.connect(audio.destination);o.start(now);o.stop(now+dur+.02)
 }
 let noiseBuffer
 function noise(freq,dur,vol,attack=.006){
@@ -40,7 +41,7 @@ function noise(freq,dur,vol,attack=.006){
  source.buffer=noiseBuffer;filter.type='bandpass';filter.frequency.value=freq;filter.Q.value=.75
  amp.gain.setValueAtTime(.0001,now);amp.gain.linearRampToValueAtTime(vol,now+attack)
  amp.gain.exponentialRampToValueAtTime(.0001,now+dur)
- source.connect(filter);filter.connect(amp);amp.connect(audio.destination)
+ source.connect(filter);filter.connect(amp);if(globalThis.LANcadeAudio?.effects!==false)amp.connect(audio.destination)
  source.start(now);source.stop(now+dur)
 }
 function audioFX(type){
@@ -152,12 +153,34 @@ function rankLine(t,index,all){
  d.querySelector('.times').before(details)
  return d
 }
+const lineup=document.createElement('div')
+lineup.className='lineup'
+lineup.setAttribute('aria-hidden','true')
+const middle=(kickringPortraits.length-1)/2
+for(const [i,p] of kickringPortraits.entries()){
+ const img=document.createElement('img')
+ img.src=p.file;img.alt=''
+ if(i!==middle&&Boolean(p.facesRight)!==(i<middle))img.style.transform='scaleX(-1)'
+ lineup.append(img)
+}
+$('brand').after(lineup)
+let sentFace
+function publishFace(){
+ const face=globalThis.lcPersonal?.face
+ if(face==null||face===sentFace||!scene||scene.p||me<0||socket?.readyState!==1)return
+ sentFace=face
+ send({type:'portrait',face})
+}
+window.addEventListener('lancadepersonalchange',publishFace)
 function row(t,k,live){
  let mine=t.id==id,d=document.createElement('div')
  d.className='who'+(mine?' mine':'')
  if(!live&&t.partyId)d.dataset.roomPlayer=t.partyId
  d.style.setProperty('--team',colors[k])
- d.append(portrait(k))
+ const pick=t.face?faces[k]:null
+ const avatar=portrait(k)
+
+ d.append(avatar)
  if(mine&&!live&&!party.linked){
   let inp=document.createElement('input');inp.value=t.name;inp.maxLength=14;inp.id='nick';inp.setAttribute('aria-label','Dein Name')
   inp.onfocus=()=>inp.select()
@@ -167,7 +190,7 @@ function row(t,k,live){
   d.append(inp)
   let pen=document.createElement('label');pen.htmlFor='nick';pen.innerHTML=icon('pen',15,'#99aac5');d.append(pen)
  }else{
-  let n=document.createElement('span');n.className='nick';n.textContent=t.name;party.portrait(n,t.partyId);d.append(n)
+  let n=document.createElement('span');n.className='nick';n.textContent=pick?pick.name+' · '+t.name:t.name;party.portrait(n,t.partyId);d.append(n)
  }
  if(live)d.insertAdjacentHTML('beforeend','<span class="times '+(t.c>=2?'hot':'')+'">×'+mult(t)+'</span><span class="score">'+t.pts+'</span>')
  else d.insertAdjacentHTML('beforeend','<span class="tag '+(mine?'me':'')+'">'+(mine?'DU':t.id==-1?'BOT':'LAN')+'</span>')
@@ -182,6 +205,7 @@ function receive(s){
  if(!s.teams)return
  let start=s.p&&scene?.round!=s.round
  setFrame(s,id,start||!s.p)
+ publishFace()
  if(s.end){
   setRanks(false)
   const rows=s.teams.map((t,k)=>({...t,id:k,icon:()=>portrait(k),own:k===me,hint:t.id===-1?'Bot':'',
@@ -229,7 +253,7 @@ function receive(s){
    controls.querySelector('[data-bot-action=remove]').id='minus'
   }
   $('amount').textContent=s.num+' Teams'
-  $('humans').textContent=humans+' / '+s.num+' besetzt'
+  $('humans').textContent=humans<s.num?(s.num-humans)+' '+(s.num-humans===1?'Bot':'Bots'):''
   let last=document.activeElement,editing=last?.id=='nick'
   if(!editing)$('roster').replaceChildren(...s.teams.map((t,k)=>row(t,k,false)))
   for(let field of ['size','obstacles','ballCount','minutes','stunMs'])for(let b of $(field).children){
@@ -244,7 +268,7 @@ function receive(s){
  $('time').textContent=clock;$('time').style.color=sec<=15?'#ff6461':'white'
  $('mini').textContent=clock+(mine?'  •  '+mine.pts+' Pkt.  ×'+mult(mine):'')
  let sorted=s.teams.slice().sort((a,b)=>b.pts-a.pts)
- let tk=JSON.stringify(sorted.map(t=>[t.name,t.c,t.pts,t.goals,t.id,s.teams.indexOf(t)]))
+ let tk=JSON.stringify(sorted.map(t=>[t.name,t.face,t.c,t.pts,t.goals,t.id,s.teams.indexOf(t)]))
  if(tk!==tableKey){
   tableKey=tk;$('table').replaceChildren(...sorted.map(t=>row(t,s.teams.indexOf(t),true)))
   $('rankRows').replaceChildren(...sorted.map(rankLine))
@@ -414,7 +438,7 @@ function resume(){
  }
  socket.onopen=()=>{
   if(current!==socket)return
-  prev='';infoKey=''
+  prev='';infoKey='';sentFace=undefined
   send({type:'join'})
  }
  socket.onclose=e=>{

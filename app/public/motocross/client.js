@@ -18,6 +18,12 @@ const goals={
   elimination:'Erreicht die Spitze eine markierte Flagge, scheidet der Letzte aus. Bei Gleichstand bleiben beide im Rennen.',
   sudden:'Der erste Sturz beendet deine Fahrt. Gewinne im Ziel oder bleib als Letzter auf dem Bike.'
 }
+for(const option of $('raceMode').options)option.dataset.tip=goals[option.value]
+function previewRace(){
+  const view=$('racePreview')
+  if(view&&state?.phase==='lobby')scene.previewRace(view,party.playerColor(party.id),document.documentElement.lang==='en'?'You':'Du')
+}
+window.addEventListener('lancadepersonalchange',previewRace)
 let replay=[],photoEnd=0
 const format=s=>s==null?'–':s.toFixed(2).replace('.',document.documentElement.lang==='en'?'.':',')+' s'
 let ws,id,state,previous,received=0,stopped=false,watch=false,retry,noticeTimer,follow,signalUntil=0
@@ -91,7 +97,10 @@ function menu(){
       level.setAttribute('aria-label','Bot-Stärke für '+p.name)
       level.value=String(p.bot)
       level.onchange=()=>changeBot('level',p.id,Number(level.value))
-      row.append(level)
+      const remove=node('button','×')
+      remove.type='button'
+      remove.onclick=()=>changeBot('remove',p.id)
+      row.append(level,remove)
     }else if(!p.online||p.id===id||p.bot!=null){
       row.append(node('small',!p.online?'Offline':p.id===id?'Du':levels[p.bot]))
     }
@@ -322,6 +331,7 @@ function receive(next){
   const old=state
   state=next
   if(old?.design!==next.design)scene.setDesign(next.design,$('landscape'))
+  if(old?.design!==next.design||old?.phase!==next.phase)previewRace()
   if(next.phase==='running'&&next.mode!=='freestyle'&&next.players.some(p=>p.x>LENGTH-15)){
     const first=Math.min(...next.players.map(p=>p.finish??Infinity))
     if(next.elapsed-first<.24){

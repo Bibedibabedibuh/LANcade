@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
+import {tacticalMatch,tacticalTick} from '../app/games/triggerfriends/tactics.mjs'
 import {Dashboard} from '../app/dashboard.mjs'
 import {PartySeries} from '../app/series.mjs'
 import {Match} from '../app/games/bugbusters/match.mjs'
@@ -50,6 +51,37 @@ for(const mode of choices.mode)test('Pixel Plague '+mode+' exports only human pl
   assert.deepEqual(body.players.map(p=>p.profileId),people.map(p=>p.dashboardProfile.profileId))
   assert.deepEqual(body.rounds[0].awards.map(a=>a.place),coop(mode)?[1,1]:[1,3])
   assert.deepEqual(body.players.map(p=>p.totalPoints),coop(mode)?[5,5]:[5,1])
+})
+
+for(const mode of [3,4])test('Trigger Squad '+(mode===3?'DE':'CS')+' exports one match with tied teammates and no Cup grant',async()=>{
+  const people=Array.from({length:4},(_,i)=>({id:randomUUID(),name:'Test '+i,team:i%2,dashboardProfile:{profileId:String(i+1).repeat(32)}}))
+  const game=tacticalMatch([...people,{id:'htf-bot-1',level:1,team:0,name:'Bot'}],42,0,{mode,winTarget:2,switchAt:1})
+  while(game.phase!=='finished'){
+    if(game.stage==='live')for(const p of game.players)if(p.team===1)p.alive=false
+    tacticalTick(game)
+  }
+  assert.equal(game.round,2)
+  const sent=[]
+  const api=new Dashboard({store:{load(){},save(){}},request:async body=>{
+    sent.push(body)
+    return {sessionId:body.sessionId,storedRevision:body.revision,result:'accepted'}
+  }})
+  api.schedule=()=>{}
+  api.data.event={connectionId:'test'}
+  const ids=people.map(p=>p.id),report=api.begin(['triggerfriends'],people,null)
+  report.start(0,0,ids)
+  report.finish({participants:ids,places:game.places,dnfIds:[]})
+  await api.flush()
+  const body=sent.at(-1)
+  assert.equal(body.grantId,null)
+  assert.equal(body.rounds.length,1)
+  assert.equal(body.rounds[0].gameId,'triggerfriends')
+  assert.deepEqual(body.rounds[0].participantIds,ids)
+  assert.deepEqual(body.players.map(p=>p.profileId),people.map(p=>p.dashboardProfile.profileId))
+  // Three winners including a bot leave fourth place outside the podium.
+  assert.deepEqual(game.places[3],[ids[1],ids[3]])
+  assert.deepEqual(body.rounds[0].awards.map(a=>a.place),[1,1])
+  assert.deepEqual(body.players.map(p=>p.totalPoints),[5,0,5,0])
 })
 
 test('LANdash contract covers every lobby card once and only supported party games',()=>{

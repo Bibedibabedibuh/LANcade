@@ -5,7 +5,7 @@ import {navigator as botNavigator,routes as botRoutes} from './routes.mjs'
 // ahead. Each edge must be opened in $1EA2 and accepted by bank 04.
 export function mapRoute(r,scratch,stops,id,target,visits){
   if(id===target)return 0
-  if(id===40&&!scratch)return target===41||target===20?64:128
+  if(id===40&&!scratch)return target===41?64:128
   const allowed=stage=>!stops||stops.includes(stage)
   const q=scratch?.ram(),queue=[{state:r,id,first:0}],seen=new Set([id])
   let best,score=Infinity

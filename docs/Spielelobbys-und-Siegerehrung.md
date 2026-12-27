@@ -31,11 +31,24 @@ beispiel: {
 | --- | --- |
 | `pane`, optional `base` | Äußere Lobby und gegebenenfalls innerer Container. Bei abweichendem Sichtbarkeitswechsel `visible` verwenden. Bei neu erzeugtem Inhalt `dynamic` wie bei Jetoni verwenden. |
 | `game` | Grundoptionen und Vorschauen unter **Einstellungen**. |
-| `rules` | Änderbare Zusatzregeln unter **Regeln**. Bei festen Regeln auf die Hilfe verweisen. |
+| `rules` | Zusatzregeln im passenden Umfang. Die Platzierung übernimmt das Host-Layout. |
 | `choice` | Persönliche Auswahl wie Figur, Fahrzeug oder Empfindlichkeit unter **Deine Einstellungen**. Der Host ist ebenfalls Spieler. |
 | `players` | Teilnehmer, Teams, Bot-Stärke und Bot-Aktionen unter **Spieler**. |
 | `footer` | Aktuelle Startvoraussetzungen und spielabhängige Warnungen. |
-| `goal`, `tip` | Kurzes Ziel neben dem Titelbild und der Einstieg in die Hilfe. |
+| `goal`, `tip` | Kurzes Ziel neben dem Titelbild und optional ein zusätzlicher Spieltipp. |
+
+### Aufbau der Host-Spalte
+
+Trage das Spiel in [host-layout.js](../app/public/host-layout.js) ein. Ordne zuerst Modus und Teams, dann Karte oder Strecke mit Vorschau, danach Ziel, Dauer und Startwerte an. Erklärungen gehören in die Hilfe. Direkte Startwarnungen bleiben bei der betroffenen Entscheidung oder beim Start.
+
+| Variante | Einsatz | Beispiele |
+| --- | --- | --- |
+| `inline` | Kurze Zusatzoptionen direkt bei der Grundauswahl | Galopp Blitz, Kickring, Toybox TNT, Galaxy Brawl |
+| `group` | Zusatzregeln unter einer festen Überschrift mit direkt sichtbaren Feldern | Pogo Rush, Tank Tantrum |
+| `tab` | Mehrere eigene Themen oder ein umfangreicher Editor rechtfertigen **Regeln** | Aim Gott, Brickstorm, Cable Clash, Castle Carnage, Super Kart ’95, Trigger Squad |
+| `fixed` | Feste Spielfakten, ohne leeren Regel-Tab | Tauziehen |
+
+Verschiebe die ursprünglichen Felder nach dem Aufbau der Hilfe. Behalte IDs, Eventhandler, Gültigkeitsprüfungen und Serverzuständigkeit bei. Bei dynamisch gerenderten Gruppen bleiben die Container bestehen. Nutze `host-title`, `host-fields` und `host-fold` für Zwischenüberschriften, Feldgruppen und aufklappbare Inhalte. Halte den Zustand von Vorschauen, Zählern und abhängigen Gruppen auch für Gäste aktuell. Lokale Ansichtswahlen wie die Wettervorschau dürfen Gäste bedienen. Gruppenaktionen ändern nur freigegebene Felder. Beim Zurücksetzen bleibt der aktive Tab erhalten.
 
 Für eigene Zustandsmodelle `custom: true` wählen, [roomMenu](../app/public/room-menu.js) mit den vorhandenen DOM-Knoten aufrufen und nach jedem bestätigten Zustand `update(host, values, count, blocked)` ausführen. Beim Ersetzen der Ansicht `dispose()` aufrufen. Bei einer verspäteten Initialisierung den Wechsel über `lancaderoommenu` melden.
 
@@ -43,13 +56,32 @@ Für eigene Zustandsmodelle `custom: true` wählen, [roomMenu](../app/public/roo
 
 - Ab 960 × 520 Pixeln verfügbarer Spielfläche stehen die drei Spalten nebeneinander. In kleineren Ansichten bleiben sie in gleicher Reihenfolge untereinander erreichbar. **Spieler** springt dort zur Liste.
 - Auf breiten Bildschirmen stehen Genre, Titel, Spielerzahl und Kurzbeschreibung rechtsbündig unten links vor dem abgedunkelten Bild. Das Seitenmenü beginnt 8 Pixel unter der Unterkante der linken Überschrift. Sein Hintergrund geht ohne Trennlinie in die erste Spalte über.
-- Nur die linke Spalte wechselt zwischen **Einstellungen**, **Regeln** und **Hilfe**. Ihre Überschrift folgt dem aktiven Tab. Alle Spalten übernehmen Flächen, Innenabstände, Trennlinien, Typografie, Fokus und Buttonzustände aus [room-menu.css](../app/public/room-menu.css). Begrenze Spiel-CSS auf eigene Komponenten. Prüfe besonders Regeln für `section`, `aside` und `button`.
-- Unter **Hilfe** stehen Tastenbelegung und Musik nebeneinander. [room-tools.js](../app/public/room-tools.js) verbindet die Originalsteuerung mit den gemeinsamen Symbolen. Verwende `button#audio` oder `button#sound` oder ergänze `audioSelector`. Das Symbol bleibt bei jedem Zustand zentriert. Die Belegung für Tastatur und Gamepad gehört in [keys.js](../app/public/keys.js) und den über das Tastatursymbol oder F2 erreichbaren Dialog. Keine Belegungslisten in der mittleren Spalte.
-- Respektiere die Systemeinstellung `prefers-reduced-motion` und bestehende Nutzerpräferenzen. Verzichte auf eigene Schaltflächen für „Effekte reduzieren“. Spielabhängige Inhaltsfilter bleiben eigenständige Optionen.
-- Nutze für jede Spielerzeile einen Selektor in `rosterRows` in [room-menu.js](../app/public/room-menu.js) und eine stabile Spieler-ID über `data-room-player` oder `data-lc-player`. Nutze `party.portrait`, `party.tintName` und `party.playerColor` für die gewählte Farbe oder die Profilfarbe aus LANDashboard. Die linke Markierung ist bei Bereitschaft grün, sonst gelb. Bots haben keine Bereitschaftsmarkierung.
+- Nur die linke Spalte wechselt zwischen **Einstellungen**, gegebenenfalls **Regeln** und **Hilfe**. Ihre Überschrift folgt dem aktiven Tab. Alle Spalten übernehmen Flächen, Innenabstände, Trennlinien, Typografie, Fokus und Buttonzustände aus [room-menu.css](../app/public/room-menu.css). Begrenze Spiel-CSS auf eigene Komponenten. Prüfe besonders Regeln für `section`, `aside` und `button`.
+- Unter **Hilfe** stehen Tastenbelegung und Lobbymusik nebeneinander. [room-tools.js](../app/public/room-tools.js) stellt die Originalsteuerung bei Rundenbeginn wieder her. [room-music.js](../app/public/room-music.js) speichert die Musikwahl je Spiel und Gerät. Spiele mit eigener Audio-Engine in `nativeRoomMusic` eintragen und `lancaderoommusic` am Musikkanal auswerten. `true` startet die Lobbymusik, `false` pausiert sie und `null` übergibt die Steuerung ans Spiel. Effekte laufen unabhängig davon. Für jedes andere Spiel ein eigenes Thema in [room-themes.js](../app/public/room-themes.js) anlegen. [room-score.js](../app/public/room-score.js) spielt es offline ab. Der Lounge-Jazz ist der Party-Lobby vorbehalten. Verwende `button#audio` oder `button#sound` oder ergänze `audioSelector`. Das Symbol bleibt bei jedem Zustand zentriert. Die Belegung für Tastatur und Gamepad gehört in [keys.js](../app/public/keys.js) und den über das Tastatursymbol oder F2 erreichbaren Dialog. Keine Belegungslisten in der mittleren Spalte.
+- Die Toolbar steuert unter **Grafik → Grafische Effekte** die Darstellung aller Spiele pro lokalem Profil. Ohne eigene Auswahl gilt `prefers-reduced-motion`. Lade `/ui.js` vor dem Spielmodul. Lies beim Zeichnen `window.LANcadeMotion.matches` oder reagiere auf dessen `change`-Ereignis. CSS nutzt `html[data-reduced-effects]`. Vermeide eigene Effektschalter und gespeicherte Einzelwerte. Reduziere Kamerabeben, Lichtblitze und dekorative Bewegung, erhalte spielrelevante Signale, Dauer und Sichtbehinderungen. Inhaltsfilter, Audio und Spielregeln bleiben eigenständig.
+- Im dreispaltigen Layout bleiben Überschriften und untere Aktionen sichtbar. Scrolle für die persönlichen Optionen ausschließlich `.room-personal-body`. Der persönliche Standardknopf bleibt direkt in `.room-choice`. Nutze für längere Figurenlisten `.personal-gallery` mit der aktuellen Auswahl in der Zusammenfassung.
+- Jeder auswählbare Spielmodus bekommt eine kurze Erklärung zu Ziel und Besonderheit auf Deutsch und Englisch. Nutze vorhandene Spieltexte als `data-tip` auf dem jeweiligen Button oder `option`. Ergänze fehlende Texte in [room-modes.js](../app/public/room-modes.js) anhand der stabilen Optionswerte. [ui.js](../app/public/ui.js) zeigt beim geschlossenen Feld die aktive Wahl und bei geöffneter Liste die einzelne Zeile. Prüfe Maus, Pfeiltasten und die gesperrte Gastansicht in [room-host-layout.cjs](../tests/room-host-layout.cjs).
+- Für die persönliche Rennansicht zeichnet [Mini Motocross](../app/public/motocross/scene.js) Landschaft, Strecke und Motorräder mit den Zeichenfunktionen des Rennens. Vorschauen reagieren auf lokale Einstellungen und die bestätigte Streckenwahl, ohne den Spielzustand fortzuschreiben.
+- Gemeinsame Karten und Feldvorschauen stehen bei den Host-Optionen. Verschiebe laufende Spielflächen in [room-tools.js](../app/public/room-tools.js) nur für die Dauer der Lobby und verwende beim Start den ursprünglichen DOM-Knoten. Lokale Zieltests, Figuren und Fahrzeuge bleiben in der persönlichen Spalte.
+- Für Gäste und Zuschauer zeigt das Framework den Inhalt von **Einstellungen** und Regelbereiche mit Bedienelementen mit 50 % Deckkraft. Vermeide eine zweite Abdunklung einzelner gesperrter Felder. Überschriften der Spalten, Hilfe und persönliche Optionen behalten ihre volle Deckkraft.
+- **Spieler** folgt dem Aufbau von Galaxy Brawl. Zeige oben die belegten Plätze einschließlich Bots und die Kapazität des aktuellen Modus. Leere Plätze und Zuschauer zählen nicht mit. Die Bereitschaft zählt nur teilnehmende Menschen.
+- Platziere die Botleiste mit **+ Bot**, **− Bot** und **Auffüllen** unter der Spielerliste, direkt über **Alle Bots entfernen**, sofern dieser Button vorhanden ist. Danach folgen spielspezifische Aktionen und die Raumleitung. Bereitschaft und Start bleiben am unteren Rand.
+- Beim Hinzufügen und Auffüllen übernimmt der Server die einstellbaren Werte des letzten noch vorhandenen Bots. Ohne Vorgänger gelten die Startwerte. Kopiere nur die vorgesehenen Optionen. IDs, Namen und exklusive Figuren werden neu vergeben. Automatische Aufstellungen richten sich weiterhin nach dem Spielmodus.
+- Stärke, Team, Handicap oder Figur gehören, soweit individuell einstellbar, in die jeweilige Zeile. Nur Spiele mit einer gemeinsamen Stärke wie Super Kart ’95 zeigen dafür eine zentrale Auswahl.
+- Registriere den Zeilenselektor in `rows` und bei Bedarf den Namensselektor in `names` in [room-roster.js](../app/public/room-roster.js) und eine stabile Spieler-ID über `data-room-player` oder `data-lc-player`. Nutze `party.portrait`, `party.tintName` und `party.playerColor` für die gewählte Farbe oder die Profilfarbe aus LANDashboard. Die linke Markierung ist bei Bereitschaft grün, sonst gelb. Bots haben keine Bereitschaftsmarkierung.
+- Spieler und Bots belegen in derselben Liste immer gleich hohe Plätze. Die gemeinsame Klasse `.room-member` verwendet 41 CSS-Pixel. Mehrere Auswahlen oder eine lange Bot-Stärke bei wenig Platz öffnet `.room-seat-toggle` direkt in der betroffenen Zeile. Behalte die originalen `select`-Elemente als direkte Kinder mit sprechender Beschriftung. Richte Wert und Pfeil in einer gemeinsamen Zeile vertikal mittig aus. Die übrigen Plätze bleiben 41 Pixel hoch. Prüfe die Liste mit einem Spieler und mit voller Besetzung.
+
+### Deine Einstellungen
+
+- Definiere lokale Schalter, Auswahllisten, Regler und Porträtkarten in [personal-options.js](../app/public/personal-options.js). Gib die Beschriftung auf Deutsch und Englisch an. Der erste Listenwert ist der Standard. Halte die Reihenfolge gespeicherter Werte stabil.
+- [personal-settings.js](../app/public/personal-settings.js) verwaltet die Auswahl je Spiel und lokalem Profil. **Standard** in der Mitte setzt nur die persönlichen Optionen zurück. Die linke Spalte speichert weiterhin ausschließlich gemeinsame Regeln. Bedienelemente für Musik und Tastenzuweisungen bleiben im Seitenmenü.
+- Nutze für Vorschauen [personal-preview.js](../app/public/personal-preview.js). Binde jede Einstellung an die Darstellung der laufenden Partie an. Lokale Optionen dürfen weder Physik noch Wertung, Trefferflächen oder Rechte verändern. Bei gemeinsam sichtbaren Porträts nur einen gültigen Index für den eigenen Platz in der Lobby übertragen. Profilnamen bleiben für LANdash und Wertungen erhalten.
+- Prüfe mit `node tests/room-personal.cjs` die mittlere Spalte für Host und Gast, schmale Fenster, Gastrechte und Rücksetzen. Mit `LC_TEST_PLAY=1` startet der Test auch Runden mit veränderten Werten. Als Argument akzeptiert er die lokale Windows-EXE.
 
 ### Optionen, Rechte und Hinweise
 
+1. Hinterlege in [room-guides.js](../app/public/room-guides.js) für Deutsch und Englisch je vier kurze Texte mit insgesamt höchstens 75 Wörtern. Beschreibe aus Spielersicht das Ziel, die erste Aktion, was danach passiert und wie die Wertung funktioniert. Gib bei unterschiedlichen Spielabläufen eigene Einstiege an. Ergänzungen bleiben in den aufklappbaren Bereichen.
+1. Verwende für Host und persönliche Einstellungen die gemeinsame Gestaltung in `@layer room-controls` aus [room-menu.css](../app/public/room-menu.css). Nutze Beschriftungen über Auswahlfeldern und linksbündige Checkboxen mit anklickbarem Label. Normale Felder sind 38 px hoch, Checkboxen 18 px groß. Buttons dürfen für mehrzeilige Beschriftungen wachsen. Grafische Auswahlkarten behalten ihr Seitenverhältnis.
 1. Ergänze je Option genau einen Eintrag in einem der Kataloge [Arcade](../app/public/options-arcade.js), [Kampf](../app/public/options-battle.js) oder [Rennen](../app/public/options-race.js). Das Format ist `[Selektor, Titel DE, Hilfe DE, Titel EN, Hilfe EN]`. Ordne dynamische Erklärungen in [room-help.js](../app/public/room-help.js) den Bereichen `play`, `mode` oder `extra` zu. Ergänze die weiteren Texte in [english.js](../app/public/english.js). Hinweise auf fehlende Gegner oder fehlende Bereitschaft erscheinen nur einmal.
 2. Hinterlege die serverseitigen Standardwerte in `nativePresets` in [room-settings.js](../app/public/room-settings.js). Verwende `fields` für Eingabefelder, `groups` für Button-Gruppen und `radios` für Optionsfelder. Zusammengesetzte Werte können über `registerRoomSettings(id, {defaults, read, apply, cancel})` angebunden werden. Prüfe abhängige Werte nach jeder Serverantwort.
 3. **Standard** und **Letzte Runde** betreffen die Spielregeln. Persönliche Optionen, Namen, Bots und Sitzverteilung bleiben getrennt. Auch ein Start per Tastatur oder Gamepad muss denselben Startpfad auslösen. Bei einem eigenen Startpfad meldet `lancaderoundrequest` am Startknopf den Startversuch.
@@ -106,10 +138,13 @@ Aus dem Projektverzeichnis mit Node.js, Playwright und Chrome
 ```powershell
 node --test tests/room-options.test.mjs tests/readiness.test.mjs tests/presentation.test.mjs
 $env:LC_ALL_ROOMS = '1'
+$env:LC_ROOM_AUDIO = '1'
 ./Build.ps1
+node tests/room-scores.cjs
 node tests/game-launchers.cjs ./runtime/LANcade.exe
 node tests/room-ready-browser.cjs ./runtime/LANcade.exe
 node tests/room-settings-browser.cjs ./runtime/LANcade.exe
+node tests/room-host-layout.cjs ./runtime/LANcade.exe
 node tests/ceremony-rooms.cjs ./runtime/LANcade.exe
 node tests/ceremony-browser.cjs ./runtime/LANcade.exe
 node tests/desktop.cjs ./runtime/LANcade.exe

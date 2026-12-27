@@ -1,6 +1,6 @@
 // Run from the repository root with Playwright and local Chrome.
 const readyAll=require('./ready-all.cjs')
-// node tests/rtminigolf-browser.cjs [runtime/LANcade.exe] [--art|--modes|--series|--full|--bots|--play|--tour=1..15 [--solo]]
+// node tests/rtminigolf-browser.cjs [runtime/LANcade.exe] [--art|--modes|--series|--full|--bots|--play|--tour=1..4 [--solo]]
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const path=require('node:path')
@@ -12,11 +12,11 @@ const full=process.argv.includes('--full'), series=process.argv.includes('--seri
 const server=spawn(exe?path.resolve(exe):process.execPath,exe?['--test']:['app/server.mjs','--test'],{windowsHide:true})
 const tour=Number(process.argv.find(a=>a.startsWith('--tour='))?.split('=')[1])
 const solo=process.argv.includes('--solo')
-const holeCount=tour===5||tour===10?1:tour===4||tour===11?3:tour===9?27:tour===15?42:tour>=12?14:9
+const holeCount=tour===4?42:14
 const play=process.argv.includes('--play')
 const modes=process.argv.includes('--modes')
 const art=process.argv.includes('--art')
-const folder=path.resolve('out/rtminigolf',exe?'runtime':'source',art?'art':modes?'modes':solo?'solo':tour?'tour'+tour:full?'full':series?'series':bots?'bots':play?'play':'duel')
+const folder=path.resolve('out/rtminigolf',exe?'runtime':'source',art?'courses-42':modes?'modes':solo?'solo':tour?'tour'+tour:full?'full':series?'series':bots?'bots':play?'play':'duel')
 fs.mkdirSync(folder,{recursive:true})
 let address='',browser,state,host,guest,spectator
 const errors=[],pages=[]
@@ -82,9 +82,8 @@ async function puttCourseHole(){
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   while(!state.players[0].done){
     const player=state.players[0]
-    const sample=tour===4&&!player.shots
-    const {angle,power}=sample?[{angle:0,power:85},{angle:-8,power:68},{angle:4.5,power:90}][state.index]:
-      botPlan({...state,random},{...player,level:2})
+    const {angle,power,wait}=botPlan({...state,random},{...player,level:2})
+    if(wait){await sleep(wait*1000/120);continue}
     const a=angle*Math.PI/180,r=Math.max(power,18)/100
     await f.evaluate(async axes=>{
       window.mockPad.axes=axes
@@ -99,119 +98,10 @@ async function puttCourseHole(){
     await until(async()=>await el(host,'#percent').textContent()===power+' %','power '+power)
     await host.keyboard.press('Space')
     await until(()=>state.players[0].shots>player.shots,'stroke')
-    if(sample){
-      if(state.index===0){
-        await until(()=>state.events.some(e=>['pass','blade'].includes(e.type)),'windmill')
-        await snap(host,'windmill')
-      }else if(state.index===1){
-        await until(()=>state.players[0].inside&&state.players[0].x>760,'tunnel')
-        await snap(host,'tunnel')
-      }else{
-        await until(()=>state.players[0].z>50,'airborne')
-        await snap(host,'jump')
-        await until(()=>state.events.some(e=>e.type==='land'),'landing')
-      }
-    }
     await until(()=>!state.players[0].rolling&&!state.players[0].reset,'settle')
   }
   assert(state.players[0].holed,'failed to sink '+state.hole)
   console.log('PASS holed',state.hole,state.players[0].shots)
-}
-async function playThrough(){
-  const shots=[[[27,90]],[[0,70],[-44.25,33],[4.75,27]],[[-14.5,67],[-25.75,55],[-56,23]]]
-  for(let i=0;i<3;i++){
-    await until(()=>state.hole===i&&state.phase==='playing','start '+i,20000)
-    const box=await el(host,'#course').boundingBox()
-    const scale=Math.min(box.width/1672,box.height/941)
-    for(let n=0;n<shots[i].length;n++){
-      const [a,power]=shots[i][n],angle=a*Math.PI/180
-      await until(()=>!state.players[0].rolling&&!state.players[0].reset,'settle')
-      const p=state.players[0]
-      const x=box.x+box.width/2+scale*(p.x-836+power*5.3*Math.cos(angle))
-      const y=box.y+box.height/2+scale*(p.y-470.5+power*5.3*Math.sin(angle))
-      await host.mouse.move(x,y)
-      await sleep(100)
-      assert.equal(await el(host,'#percent').textContent(),power+' %')
-      await snap(host,'aim-'+(i+1)+'-'+(n+1))
-      await host.mouse.click(x,y)
-      await until(()=>state.players[0].shots===n+1,'stroke')
-      await until(()=>!state.players[0].rolling,'settle')
-    }
-    assert(state.players[0].holed,'failed to sink '+JSON.stringify(state.players[0]))
-    await el(host,'#replay').click()
-    await sleep(420)
-    await snap(host,'replay-'+i)
-    await retire(guest)
-    console.log('PASS holed',i+1,state.players[0].shots)
-  }
-  await el(host,'#skipReport').click()
-  await el(host,'#nextAward').click()
-  await sleep(550)
-  await snap(host,'award')
-  await el(host,'#nextAward').click()
-  await el(host,'#again').waitFor()
-  await sleep(500)
-  await snap(host,'final')
-  assert.equal(state.players[0].holes,3)
-  assert.deepEqual(errors,[])
-}
-async function harbor(){
-  const box=await el(host,'#course').boundingBox()
-  const scale=Math.min(box.width/1672,box.height/941)
-  const point=(x,y)=>[box.x+box.width/2+scale*(x-836),box.y+box.height/2+scale*(y-470.5)]
-  await host.bringToFront()
-  await host.mouse.move(...point(1340,688))
-  await host.mouse.down()
-  await host.mouse.move(...point(1440,688),{steps:5})
-  await host.mouse.up()
-  await until(()=>Math.abs(state.players[0].x-1440)<=1,'drag to B')
-  assert.equal(state.players[0].shots,0)
-  await host.keyboard.down('f')
-  await host.keyboard.press('ArrowLeft')
-  await host.keyboard.up('f')
-  await until(()=>state.players[0].x<1437,'keyboard placement')
-  const game=await (await host.locator('iframe').elementHandle()).contentFrame()
-  await game.evaluate(()=>{window.mockPad.buttons[3].pressed=true;window.mockPad.axes[0]=-1})
-  await until(()=>state.players[0].x<1410,'gamepad placement')
-  await game.evaluate(()=>{window.mockPad.buttons[3].pressed=false;window.mockPad.axes[0]=0})
-  await host.mouse.click(...point(1440,688))
-  await until(()=>Math.abs(state.players[0].x-1440)<=1,'return to B')
-  if(guest){
-    const b=await el(guest,'#course').boundingBox()
-    const s=Math.min(b.width/941,(b.height-151)/1672)
-    await guest.mouse.click(b.x+b.width/2+s*(688-470.5),b.y+63+(b.height-151)/2-s*(1235-836))
-    await until(()=>Math.abs(state.players[1].x-1235)<4,'mouse placement')
-    await snap(guest,'portrait')
-    assert.equal(state.players[1].shots,0)
-    await guest.setViewportSize({width:844,height:390})
-    await sleep(220)
-    await snap(guest,'landscape')
-  }
-  await host.mouse.move(...point(1440,317))
-  await until(async()=>await el(host,'#percent').textContent()==='70 %','power')
-  await snap(host,'aim')
-  await host.mouse.click(...point(1440,317))
-  await until(()=>state.players[0].transit?.index===1,'B')
-  await snap(host,'passage')
-  await until(()=>state.players[0].holed,'ace')
-  if(solo){
-    assert(await el(host,'#play').isVisible())
-    await sleep(115)
-    await snap(host,'sink')
-  }
-  if(guest)await retire(guest)
-  await until(()=>state.phase==='finished','harbor end')
-  assert.equal(state.players[0].total,1)
-  await el(host,'#skipReport').click()
-  await el(host,'#again').waitFor()
-  if(solo)assert((await el(host,'#results').textContent()).includes('Gesamtzeit'))
-  await snap(host,'result')
-  await readyAll(browser)
-  await el(host,'#again').click()
-  await until(()=>state.round===2&&state.phase==='countdown','harbor rematch')
-  assert.equal(state.players[0].x,1340)
-  assert.deepEqual(errors,[])
-  console.log('PASS harbor, placement, B, ace, results, rematch')
 }
 async function scenery(){
   const page=await browser.newPage({viewport:{width:1440,height:810}})
@@ -243,8 +133,46 @@ async function scenery(){
       for(let k=0;k<still.length;k+=4)if(Math.abs(still[k]-current[k])>50)changed++
       if(changed<20)throw Error('Ball markings barely move '+[x,y,changed])
     }
-    const holes=[...tours[9].holes,...tours[15].holes]
+    const holes=tours[3].holes
     await Promise.all([mechanisms,...holes.map(h=>site(courses[h].scene))].map(i=>i.decode()))
+    const canvas=document.querySelector('#course')
+    function render(id,player,events=[],tick=120,less=false){
+      const hole=courses.findIndex(c=>c.plan===id)
+      const p=player&&{z:0,slot:0,shots:1,gate:0,rolling:false,...player}
+      view.draw({hole,players:p?[p]:[],tick,events,contacts:true},null,null,null,less,1000,true)
+      return canvas.toDataURL()
+    }
+    for(const id of [5,18,37]){
+      for(const less of [true,false]){
+        if((render(id,null,[],0,less)===render(id,null,[],80,less))!==less)
+          throw Error('Incorrect wind/water animation '+id)
+      }
+    }
+    if(render(20,null,[],0)===render(20,null,[],270)||render(20,null,[],270)===render(20,null,[],340))
+      throw Error('Missing hinge motion')
+    if(render(20,{x:848,y:477,reset:390},[],270)===render(20,null,[],270))
+      throw Error('Falling ball invisible')
+    if(render(29,{x:450,y:470,convey:{kind:'drain',n:65,sx:529,sy:474}})!==render(29,null))
+      throw Error('Drained ball crosses course on return')
+    window.detail=(id,player,tick)=>{render(id,player,[],tick)}
+    if(render(8,null)!==render(8,{x:820,y:400,inside:true,transit:{index:0}}))
+      throw Error('Tunnel passenger visible')
+    if(render(39,null)===render(39,{x:590,y:650,inside:true,transit:{index:0}}))
+      throw Error('Ferry passenger invisible')
+    if(render(19,{x:260,y:467,tilt:-1})===render(19,{x:260,y:467,tilt:1}))
+      throw Error('Seesaw does not tilt')
+    const bumper=courses.find(c=>c.plan===10).posts[0]
+    if(render(10,null)===render(10,null,[{type:'bumper',t:114,x:bumper.x-bumper.r-14,y:bumper.y}]))
+      throw Error('Bumper impact invisible')
+    const [cx,cy]=courses[0].cup
+    const sample=()=>{
+      const x=Math.round((cx+20)*canvas.width/1672),y=Math.round((cy-78)*canvas.height/941)
+      return canvas.getContext('2d').getImageData(x,y,1,1).data.toString()
+    }
+    render(1,null)
+    const fabric=sample()
+    render(1,{x:cx+20,y:cy-78})
+    if(sample()!==fabric)throw Error('Ball covers flag')
     window.show=(hole,tick,reduced)=>{
       const c=courses[hole],[x,y]=c.tee
       const p={x,y,z:0,slot:0,shots:0,gate:0,rolling:false}
@@ -253,11 +181,18 @@ async function scenery(){
     }
     window.gallery=i=>{
       document.body.style.cssText='margin:0;display:grid;grid-template-columns:repeat(3,480px)'
-      document.body.replaceChildren(...tours[i+12].holes.map(h=>view.courseCard(h)))
+      document.body.replaceChildren(...tours[i].holes.map(h=>view.courseCard(h)))
     }
     return holes
   })
-  assert.equal(holes.length,69)
+  assert.equal(holes.length,42)
+  for(const [name,id,p,t] of [
+    ['grass',39,{x:1226,y:275},120],['ferry',39,{x:844,y:464,inside:true,transit:{index:0}},243],
+    ['trapdoor',20,{x:848,y:477,reset:390},271],['switch',47,{x:692,y:218},120]
+  ]){
+    await page.evaluate(args=>window.detail(...args),[id,p,t])
+    await snap(page,name)
+  }
   for(const [i,h] of holes.entries()){
     await page.evaluate(h=>{
       // Suppress cosmetic motion in both frames so the fluttering flag
@@ -279,7 +214,7 @@ async function scenery(){
     await snap(page,['dust-and-docks','road-to-empire','runes-of-dusk'][i])
   }
   assert.deepEqual(errors,[])
-  console.log('PASS 27 classic and 42 new courts, reduced motion, moving obstacles and 3 preview grids')
+  console.log('PASS 42 courts, wind, water, hatch, drain, flag, tunnel, ferry, seesaw, bumper, reduced motion, moving obstacles and 3 preview grids')
 }
 async function run(){
   await until(()=>address.includes('http://127.0.0.1:'),'server')
@@ -290,7 +225,7 @@ async function run(){
   assert.equal(await card.locator('h3').textContent(),'MINIGOLF MAYHEM')
   assert.equal(await card.locator('.end').getAttribute('aria-label'),'Minigolf Mayhem schließen')
   assert.equal(await host.locator('[data-bind=rtminigolf]').textContent(),'Minigolf Mayhem')
-  if(tour===4||tour===10){
+  if(modes){
     await host.evaluate(()=>document.fonts.ready.then(()=>true))
     await until(()=>card.locator('#golfArt').evaluate(canvas=>{
       const ctx=canvas.getContext('2d')
@@ -320,7 +255,7 @@ async function run(){
     if(guest)await guest.click(enter)
   }
   await el(host,'#start').waitFor()
-  if(tour===10){
+  if(modes){
     const wallpaper=await el(host,'.lc-wall img').evaluate(async img=>{
       await img.decode()
       return {url:new URL(img.src).pathname,width:img.naturalWidth}
@@ -345,7 +280,7 @@ async function run(){
   }
   await until(()=>state?.players.length===(full||bots?12:solo?1:2),'roster')
   if(!series&&!full&&!bots){
-    await el(host,'.room-tab').nth(1).click()
+    await el(host,'#room-page-0 .host-fold summary').click()
     await el(host,'.room-player-keys:visible,#bindings:visible').first().click()
     await host.locator('#keySettings[open]').waitFor()
     await host.click('#keyDone')
@@ -353,16 +288,22 @@ async function run(){
   await el(host,'.room-tab').first().click()
   if(modes){
     const {courses,tours}=await import('../app/public/rtminigolf/courses.js')
+    assert.equal(state.tour,0)
+    for(const page of [host,guest]){
+      assert.deepEqual(await el(page,'#tour option').allTextContents(),[
+        'Dust & Docks · 14 Löcher','Road to Empire · 14 Löcher','Runes of Dusk · 14 Löcher','Mayhem Marathon · 42 Löcher'
+      ])
+      assert.equal(await el(page,'#tour optgroup').count(),1)
+      assert.equal(await el(page,'[data-world]').count(),4)
+    }
     for(const [i,t] of tours.entries()){
-      if(i>=12){
-        const key='[data-world="'+i+'"]'
-        assert(await el(guest,key).isDisabled())
-        await el(host,key).click()
-      }else await el(host,'#tour').selectOption(String(i))
+      const key='[data-world="'+i+'"]'
+      assert(await el(guest,key).isDisabled())
+      await el(host,key).click()
       for(const page of [host,guest]){
         await until(async()=>await el(page,'#stages[data-tour="'+i+'"] canvas[data-ready]').count()===t.holes.length,'previews '+i)
         assert.deepEqual(await el(page,'#stages span').allTextContents(),t.holes.map(h=>courses[h].name))
-        if(i>=12&&await el(page,'#stages').isVisible()){
+        if(await el(page,'#stages').isVisible()){
           const clipped=await el(page,'#stages figure').evaluateAll(rows=>rows.filter(r=>r.scrollHeight>r.clientHeight+1).map(r=>r.innerText))
           assert.deepEqual(clipped,[],'full preview captions for '+t.name)
         }
@@ -370,19 +311,19 @@ async function run(){
         assert(data.every(image=>image.length>15000))
         assert.equal(new Set(data).size,t.holes.length)
       }
-      if(i===1||i===3||i>=6)await snap(host,'preview-'+i)
-      if(i===6){
-        if(!await el(host,'#stages').isVisible())await el(host,'.room-tab').nth(1).click()
+      await snap(host,'preview-'+i)
+      if(i===0){
+        if(!await el(host,'#stages').isVisible())await el(host,'#room-page-0 .host-fold summary').click()
         await el(host,'#stages figure').nth(4).click()
-        assert.match(await el(host,'#detail h2').textContent(),/Office Hours/)
+        assert((await el(host,'#detail h2').textContent()).includes(courses[t.holes[4]].name))
         await el(host,'#nextHole').click()
         await el(host,'#nextHole').click()
-        assert.match(await el(host,'#detail h2').textContent(),/Warehouse Raid/)
+        assert((await el(host,'#detail h2').textContent()).includes(courses[t.holes[6]].name))
         await el(host,'#detail form button').click()
         await el(host,'.room-tab').first().click()
       }
     }
-    await el(host,'#tour').selectOption('0')
+    await el(host,'[data-world="0"]').click()
     await el(host,'#scoreMode').selectOption('time')
     await until(()=>guest.golf.scoring==='time','guest scoring')
     assert(await el(guest,'#scoreMode').isDisabled())
@@ -390,17 +331,16 @@ async function run(){
     await until(()=>state.players.length===3,'bot added')
   }
   if(tour){
-    if(tour>=12)await el(host,'[data-world="'+tour+'"]').click()
-    else await el(host,'#tour').selectOption(String(tour))
-    await until(()=>state.tour===tour,'host course')
+    await el(host,'[data-world="'+(tour-1)+'"]').click()
+    await until(()=>state.tour===tour-1,'host course')
   }
   if(solo){
     await el(host,'#scoreMode').selectOption('time')
     await until(()=>state.scoring==='time','solo time')
   }
-  if(tour&&guest){
-    await until(()=>guest.golf?.tour===tour,'guest course')
-    if(!await el(host,'#contacts').isVisible())await el(host,'.room-tab').nth(1).click()
+  if((tour||play)&&guest){
+    await until(()=>guest.golf?.tour===(tour?tour-1:0),'guest course')
+    await el(host,'.room-tab').first().click()
     await el(host,'#contacts').uncheck()
     await el(host,'.room-tab').first().click()
     await until(()=>guest.golf?.contacts===false,'guest contacts')
@@ -432,64 +372,38 @@ async function run(){
     await until(()=>state.phase==='break','break')
     assert.equal(state.speed,1)
     await until(async()=>/80,000 s/.test(await el(host,'#midRanks').textContent()),'time penalty')
+    // Let the last cup animation complete before inspecting the overlay.
+    await el(host,'#continueHole').waitFor({state:'visible'})
+    await el(guest,'#awaitHost').waitFor({state:'visible'})
     await snap(host,'break')
+    assert(await el(guest,'#continueHole').isHidden())
+    assert(await el(guest,'#awaitHost').isVisible())
+    await sleep(6500)
+    assert.equal(state.phase,'break')
+    await el(host,'#continueHole').click()
     await until(()=>state.index===1,'new hole')
     assert.equal(state.speed,1)
     assert.deepEqual(errors,[])
     console.log('PASS all course previews, time scoring, host 8x and reset')
     return
   }
-  if(tour===10&&solo){
-    const box=await el(host,'#course').boundingBox()
-    const scale=Math.min(box.width/1672,box.height/941)
-    const point=(x,y)=>[box.x+box.width/2+scale*(x-836),box.y+box.height/2+scale*(y-470.5)]
-    await host.bringToFront()
-    await host.mouse.move(...point(235,660))
-    await host.mouse.down()
-    await host.mouse.move(...point(235,618),{steps:6})
-    await host.mouse.up()
-    await until(()=>Math.abs(state.players[0].y-618)<=1,'Dust tee')
-    assert.equal(state.players[0].shots,0)
-    const a=-14.75*Math.PI/180
-    const target=point(235+81*5.3*Math.cos(a),618+81*5.3*Math.sin(a))
-    await host.mouse.move(...target)
-    await until(async()=>await el(host,'#percent').textContent()==='81 %','Dust aim')
-    await snap(host,'dust')
-    await host.mouse.click(...target)
-    await until(()=>state.phase==='finished','Dust cup')
-    assert.equal(state.players[0].holes,1)
-    assert.equal(state.players[0].shots,1)
-    assert.deepEqual(errors,[])
-    console.log('PASS Dust free placement and ace with mouse')
-    return
-  }
-  if(tour===5){
-    await snap(host,'start')
-    return harbor()
-  }
-  if(tour){
+  if(tour||play){
     const ids=new Set()
     for(let i=0;i<holeCount;i++){
       await until(()=>state.index===i&&state.phase==='playing','hole '+i,20000)
-      assert.equal(state.contacts,false)
+      if(guest)assert.equal(state.contacts,false)
       ids.add(state.hole)
       await sleep(350)
       await snap(host,'bahn-'+(i+1))
-      if(i===2){
+      if(guest&&i===2){
         await snap(guest,'portrait')
         await el(guest,'#overview').click()
         await sleep(180)
         await snap(guest,'overview')
-        if(tour===4){
-          await el(guest,'#course').press('Space')
-          await until(()=>guest.golf.players[1].reset>0,'water entry')
-          await sleep(120)
-          await snap(guest,'splash')
-          await until(()=>!guest.golf.players[1].reset,'reset')
-        }
       }
       await puttCourseHole()
-      await retire(guest)
+      if(guest)await retire(guest)
+      if(i+1<holeCount)await el(host,'#continueHole').click()
     }
     await until(()=>state.phase==='finished','course end')
     assert.equal(ids.size,holeCount)
@@ -500,10 +414,9 @@ async function run(){
     await sleep(300)
     await snap(host,'stats')
     assert.deepEqual(errors,[])
-    console.log('PASS',tour,Array.from(ids),'guest, no contacts, all holes and results')
+    console.log('PASS',tour,Array.from(ids),'all holes and results')
     return
   }
-  if(play)return playThrough()
   await snap(host,'tee')
   if(guest){
     await el(guest,'#course').waitFor()
@@ -532,7 +445,7 @@ async function run(){
     return
   }
   await sleep(850)
-  await snap(host,'feierabend')
+  await snap(host,'bankgeschaeft')
   if(!series&&!bots&&!solo){
     const uid=guest.uid
     guest.golf=null
@@ -546,7 +459,7 @@ async function run(){
     await snap(spectator,'watch')
     console.log('PASS F2, reconnect, mouse, spectator')
   }
-  for(let i=0;i<3;i++){
+  for(let i=0;i<holeCount;i++){
     await until(()=>state?.hole===i&&state.phase==='playing','course '+i,120000)
     if(i===1){
       await host.bringToFront()
@@ -557,17 +470,18 @@ async function run(){
       await f.evaluate(()=>window.mockPad.buttons[0].pressed=false)
       await sleep(480)
       if(guest)await el(guest,'#course').press('Space')
-      await snap(host,'kippsteg')
-      if(guest)await snap(guest,'kippsteg-phone')
+      await snap(host,'pfoertner')
+      if(guest)await snap(guest,'pfoertner-phone')
     }else if(i===2){
       await el(host,'#course').click({position:{x:610,y:444}})
       await until(()=>state.players[0].shots===1,'mouse')
-      await snap(host,'rinne')
+      await snap(host,'nadel')
     }
     await sleep(600)
     for(const p of guest?[host,guest]:[host]){
       if(!state.players.find(q=>q.id===p.uid).done)await retire(p)
     }
+    if(i+1<holeCount)await el(host,'#continueHole').click({timeout:110000})
     console.log('PASS hole',i+1, state.tick)
   }
   await until(()=>state.phase==='finished','end',110000)
@@ -593,7 +507,7 @@ async function run(){
     await el(host,'#again').click()
     await until(()=>state.round===2&&state.phase==='countdown','rematch')
   }
-  console.log('PASS three holes, mouse, simulated pad, ceremony, stats, '+(series?'round transition':'rematch'))
+  console.log('PASS 14 holes, mouse, simulated pad, ceremony, stats, '+(series?'round transition':'rematch'))
 }
 run().catch(async e=>{
   console.error(e,errors)

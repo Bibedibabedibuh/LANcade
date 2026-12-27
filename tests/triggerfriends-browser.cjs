@@ -5,7 +5,7 @@ const WebSocket=require('../app/node_modules/ws')
 const extraSockets=[]
 const {spawn}=require('node:child_process')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
-const root=path.resolve(__dirname,'..'),shots=path.join(root,'out','trigger-tails')
+const root=path.resolve(__dirname,'..'),shots=path.join(root,'out','trigger-squad')
 const exe=process.argv[2]&&path.resolve(process.argv[2])
 const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{cwd:root,windowsHide:true})
 const errors=[]
@@ -76,20 +76,17 @@ async function joinGuest(local,index){
 async function checkHeadings(page){
   const png=await page.evaluate(async()=>{
     const {renderer,ready,face}=await import('/triggerfriends/board.js')
-    const {animals}=await import('/triggerfriends/rules.js')
+    const {calls:animals}=await import('/triggerfriends/operations.js')
     await ready
-    const canvas=document.querySelector('canvas'),board=renderer(canvas)
+    const canvas=document.querySelector('canvas'),board=renderer(canvas,{use3d:false})
     const ctx=canvas.getContext('2d'),draw=ctx.drawImage.bind(ctx),prefs={gore:0,sound:0}
     // Observe the actual image, source cell and mirroring sent to Canvas.
     const seen=[]
     ctx.drawImage=(img,...args)=>{
-      if(img.src?.includes('/toyboxtnt/animals')||img.src?.includes('/triggerfriends/animals-')){
+      if(img.src?.endsWith('/operators.png')){
         const m=ctx.getTransform()
-        const dir=img.src.endsWith('-back.webp')?0:
-          img.src.endsWith('-ne.webp')?(m.a<0?7:1):
-          img.src.endsWith('-side.webp')?(m.a<0?6:2):
-          img.src.endsWith('-se.webp')?(m.a<0?5:3):4
-        seen.push([Math.round(args[0]/362)+4*args[1]/362,dir])
+        const dir=(Math.round(Math.atan2(m.b,m.a)*4/Math.PI)+8)%8
+        seen.push([Math.round(args[0]*4/img.width)+4*Math.round(args[1]*3/img.height),dir])
       }
       draw(img,...args)
     }
@@ -112,7 +109,7 @@ async function checkHeadings(page){
         const next=board.prepare(s,'a',0)
         seen.length=0
         board.draw(s,'a',next,prefs,a,false)
-        if(seen.length!==1||seen[0][0]!==i||seen[0][1]!==dir)throw Error('Local '+i+'/'+dir+' '+seen)
+        if(seen.length!==1||seen[0][0]!==i%2*4+i%4||seen[0][1]!==dir)throw Error('Local '+i+'/'+dir+' '+seen)
         const size=canvas.width/24*2.95
         c.drawImage(canvas,(canvas.width-size)/2,(canvas.height-size)/2,size,size,99+dir*120,top,116,116)
       }
@@ -128,12 +125,12 @@ async function checkHeadings(page){
       board.accept(s,null,prefs,()=>{})
       seen.length=0
       board.draw(s,null,board.prepare(s,null,0),prefs,0,false)
-      if(seen.length!==12||seen.some(([avatar,d],i)=>avatar!==i||d!==dir))throw Error('Remote '+deg+' '+JSON.stringify(seen))
+      if(seen.length!==12||seen.some(([avatar,d],i)=>avatar!==i%2*4+i%4||d!==dir))throw Error('Remote '+deg+' '+JSON.stringify(seen))
     }
     return poster.toDataURL()
   })
   fs.writeFileSync(path.join(shots,'Blickrichtungen.png'),Buffer.from(png.split(',')[1],'base64'))
-  console.log('PASS 12 Tiere × 8 lokale Ansichten und je 24 übertragene Zielwinkel')
+  console.log('PASS 12 Plätze × 8 lokale Ansichten und je 24 übertragene Zielwinkel')
 }
 // Separate canvas so the steady-state frame test never changes the match.
 async function loadTest(url,mobile){
@@ -154,17 +151,8 @@ async function loadTest(url,mobile){
           Object.defineProperty(ctx,'state',{value:'running'})
           window.AudioContext=class{constructor(){return ctx}}
           const {unlock,sound}=await import('/triggerfriends/sound.js?check='+results.length)
-          let decoded
-          const ready=new Promise(resolve=>decoded=resolve)
-          const decode=ctx.decodeAudioData.bind(ctx)
-          ctx.decodeAudioData=async data=>{
-            const b=await decode(data)
-            setTimeout(decoded,0)
-            return b
-          }
           unlock()
-          await Promise.race([ready,new Promise((_,no)=>setTimeout(()=>no(Error('Foley nicht geladen')),5000))])
-          sound('step',0,{sound:volume},pan,band,wall)
+          await sound('step',0,{sound:volume},pan,band,wall)
           const buffer=await ctx.startRendering()
           results.push([0,1].map(i=>buffer.getChannelData(i).reduce((s,v)=>s+v*v,0)))
         }
@@ -203,7 +191,7 @@ async function loadTest(url,mobile){
           fx.draw(c,t,s,prefs,[],null,false)
         }
         c.restore()
-        c.fillText(['Volle Effekte','Reduziert','Blutfrei'][i],160+320*i,702)
+        c.fillText(['Lächerlich viel','Normal','Keins'][i],160+320*i,702)
         const layer=document.createElement('canvas'),g=layer.getContext('2d')
         layer.width=layer.height=160
         g.translate(80,80);g.scale(35,35)
@@ -318,9 +306,9 @@ async function test(){
   host=await page(url)
   const enter='[data-game=triggerfriends] .enter',h=frame(host)
   const card=host.locator('article[data-game=triggerfriends]')
-  assert.equal(await card.locator('h3').textContent(),'TRIGGER TAILS')
-  assert.equal(await card.locator('.end').getAttribute('aria-label'),'Trigger Tails schließen')
-  assert.equal(await host.locator('[data-bind=triggerfriends]').textContent(),'Trigger Tails')
+  assert.equal(await card.locator('h3').textContent(),'TRIGGER SQUAD')
+  assert.equal(await card.locator('.end').getAttribute('aria-label'),'Trigger Squad schließen')
+  assert.equal(await host.locator('[data-bind=triggerfriends]').textContent(),'Trigger Squad')
   await card.screenshot({path:path.join(shots,'Spielkarte.png')})
 
   const mode=process.env.HTF||'duel',solo=mode==='solo',full=mode==='full'
@@ -334,6 +322,220 @@ async function test(){
     }
     requestAnimationFrame(step)
   }))
+  const benchmark=mode==='squad'||mode==='office'
+  const network=benchmark&&process.env.HTF_NET==='12'
+  if(mode==='de'||mode==='cs'||mode==='classic'||benchmark){ 
+    guest=await page(local,'Mira')
+    // Track only actual Web Audio starts. Preloading a file alone is insufficient.
+    await host.addInitScript(()=>{
+      if(!location.pathname.includes('/triggerfriends/'))return
+      window.startedClips=[]
+      const names=new WeakMap()
+      const read=Response.prototype.arrayBuffer,decode=BaseAudioContext.prototype.decodeAudioData
+      const start=AudioBufferSourceNode.prototype.start
+      Response.prototype.arrayBuffer=async function(){
+        const data=await read.call(this)
+        names.set(data,this.url.split('/').pop())
+        return data
+      }
+      BaseAudioContext.prototype.decodeAudioData=async function(data,...args){
+        const buffer=await decode.call(this,data,...args)
+        names.set(buffer,names.get(data))
+        return buffer
+      }
+      AudioBufferSourceNode.prototype.start=function(...args){
+        start.apply(this,args)
+        if(names.has(this.buffer))window.startedClips.push(names.get(this.buffer))
+      }
+    })
+    await host.click(enter)
+    await wait(()=>state?.phase==='lobby')
+    await guest.click(enter)
+    await wait(()=>state.players.length===2)
+    assert.equal(state.mode,3)
+    const target=mode==='de'||mode==='squad'?3:mode==='cs'||mode==='office'?4:0
+    const g=frame(guest)
+    await h.locator('#mode').selectOption(String(target))
+    await wait(()=>state.mode===target)
+    const change=async (key,value)=>{
+      const el=h.locator('#'+key)
+      if(!await el.isVisible())await h.locator('.room-tab').nth(1).click()
+      if(key==='friendlyFire')await el.setChecked(!!value)
+      else await el.selectOption(String(value))
+      await wait(()=>state[key]===value)
+    }
+    const selected=process.env.HTF_ARENA==null?null:Number(process.env.HTF_ARENA)
+    if(selected!=null)assert(network&&Number.isInteger(selected)&&selected>=0&&selected<5)
+    for(const a of selected==null?[4,3,2,1,0]:[selected]){
+      await h.locator('#arenaChoice').selectOption(String(a))
+      await wait(()=>state.arena===a)
+      if(target){
+        await h.locator('#preview[data-map^="'+target+'-56-'+a+'-"]').waitFor({state:'attached'})
+        const title=await h.locator('#arenaChoice option:checked').textContent()
+        const png=await h.locator('#preview').evaluate(el=>el.toDataURL())
+        fs.writeFileSync(path.join(shots,(target===3?'DE':'CS')+'-'+title+'-Map.png'),Buffer.from(png.split(',')[1],'base64'))
+      }
+    }
+    if(target===4&&selected==null){
+      await h.locator('#arenaChoice').selectOption('1')
+      await wait(()=>state.arena===1)
+    }
+    const clients=network?await Promise.all(Array.from({length:10},(_,i)=>joinGuest(local,i+1))):[]
+    if(benchmark){
+      if(!network)await h.locator('#fill').click()
+      await wait(()=>state.players.length===12)
+      if(!network)assert.equal(state.players.filter(p=>p.level===0).length,10)
+    }
+    await snap(host,mode+'-Lobby')
+    if(target){
+      assert.equal(state.friendlyFire,0)
+      await change('friendlyFire',1)
+      assert(await g.locator('#friendlyFire').isDisabled())
+      await g.locator('#friendlyFire').evaluate(el=>{if(!el.checked)throw Error('Missing rule on guest')})
+      await change('winTarget',1)
+      await change('buyTime',5)
+      await change('roundTime',45)
+      assert(await g.locator('#winTarget').isDisabled())
+      assert.equal(await h.locator('#fuse').isHidden(),target===4)
+    }else await change('duration',30)
+    await snap(host,mode+'-Regeln')
+    await readyAll.socketPlayers(host,'triggerfriends',clients)
+    await readyAll(browser)
+    await h.locator('#start').click()
+    await wait(()=>state.phase==='play')
+    if(target){
+      assert.equal(await h.locator('#shopItems section').count(),5)
+      assert.equal(await h.locator('#shopItems [data-order]').count(),20)
+      if(target===4)assert(await h.locator('#shop [data-order=buy7]').isHidden())
+      await h.locator('#shop [data-order=buy6]').click()
+      await wait(()=>state.players[0].armor===100)
+      await h.locator('#shop [data-order=buy4]').hover()
+      await h.locator('#shopDetail strong').filter({hasText:'M4A1'}).waitFor()
+      assert.match(await h.locator('#shopDetail b').textContent(),/Fehlen/)
+      await snap(host,mode+'-Kauf')
+      await wait(()=>state.stage==='live')
+      assert.equal(state.radio.text,'Move out')
+      if(network){
+        const field=h.locator('#board')
+        await field.hover()
+        await host.mouse.wheel(0,-120)
+        await h.locator('#notice').filter({hasText:'Kamera · 114 %'}).waitFor({timeout:3000})
+        await host.keyboard.down('Shift')
+        await host.mouse.wheel(0,120)
+        await host.keyboard.up('Shift')
+        await h.locator('#notice').filter({hasText:'Kameraneigung · 21°'}).waitFor({timeout:3000})
+        await host.keyboard.down('Shift')
+        await host.mouse.wheel(0,-120)
+        await host.keyboard.up('Shift')
+        await host.mouse.wheel(0,180)
+        await h.locator('#notice').filter({hasText:'Kamera · 100 %'}).waitFor({timeout:3000})
+        await h.locator('#options').click()
+        const intensity=h.locator('#preferences #gore')
+        await intensity.waitFor()
+        assert.deepEqual(await intensity.locator('option').allTextContents(),['Keins','Normal','Lächerlich viel'])
+        assert.equal(await intensity.inputValue(),'1')
+        for(const value of ['0','1','2']){
+          await intensity.selectOption(value)
+          assert.equal(await intensity.evaluate(el=>el.ownerDocument.defaultView.localStorage.getItem('htf.gore')),value)
+        }
+        await h.locator('#preferences button').click()
+        await h.locator('#list').click()
+        assert.equal(await h.locator('#rankings div').count(),12)
+        assert.equal(await h.locator('#rankings strong').count(),2)
+        assert.equal(await h.locator('#rankings .local').count(),1)
+        await snap(host,mode+'-Teams')
+        await h.locator('#list').click()
+      }
+      assert.equal(await h.locator('#board').evaluate(el=>!!el.ownerDocument.defaultView.speechSynthesis?.speaking),false)
+    }
+    const startX=state.players[0].x
+    await h.locator('#board').focus()
+    let seq=0
+    const load=network&&setInterval(()=>{
+      seq++
+      clients.forEach((ws,i)=>{
+        const a=i*Math.PI/5+seq*.035
+        ws.cmd({type:'input',seq,tick:state.t,seed:state.seed,x:Math.cos(a),y:Math.sin(a),a,fire:seq%6===0})
+      })
+    },33)
+    load?.unref?.()
+    if(benchmark){
+      assert.equal(state.players.length,12)
+      for(const client of [h,g]){
+        assert.equal(await client.locator('#board').getAttribute('data-renderer'),'webgl2')
+        assert.equal(await client.locator('#board').getAttribute('data-actors'),'3d')
+      }
+      await h.locator('#board').evaluate(el=>{
+        const ctx=el.getContext('2d'),draw=ctx.drawImage
+        window.frames3d=[]
+        // Count only completed composites of the actual WebGL playfield.
+        ctx.drawImage=function(...args){
+          const result=draw.apply(this,args)
+          if(args[0] instanceof HTMLCanvasElement&&args[0].getContext('webgl2'))window.frames3d.push(performance.now())
+          return result
+        }
+        window.finish3d=()=>{
+          ctx.drawImage=draw
+          const t=window.frames3d
+          const dt=t.slice(1).map((v,i)=>v-t[i]).sort((a,b)=>a-b)
+          const ms=t.at(-1)-t[0]
+          return {gpu:el.dataset.gpu,canvas:[el.width,el.height],frames:t.length,ms:Math.round(ms),
+            fps:+(1000*dt.length/ms).toFixed(1),p95ms:+dt[Math.floor(dt.length*.95)].toFixed(2),maxMs:+dt.at(-1).toFixed(2)}
+        }
+      })
+    }
+    await host.keyboard.down(target===3?'a':'d')
+    await host.waitForTimeout(1800)
+    await host.keyboard.up(target===3?'a':'d')
+    if(target)assert((state.players[0].x-startX)*(target===3?-1:1)>1)
+    await snap(host,mode+'-Einsatz')
+    await host.keyboard.press('Space')
+    if(target){
+      await host.keyboard.down('m')
+      await snap(host,mode+'-Karte')
+      await host.keyboard.up('m')
+      await wait(()=>state.players[0].guns[0].ammo<12||!state.players[0].alive)
+    }
+    if(benchmark){
+      for(const key of (network?['w','s','s','w','a','d','w','s']:['w','s','s','w'])){
+        await host.keyboard.down(key)
+        await host.waitForTimeout(1450)
+        await host.keyboard.up(key)
+      }
+      const result=await h.locator('#board').evaluate(()=>window.finish3d())
+      assert(result.frames>0&&result.ms>=7000)
+      console.log('3D',mode,result)
+      if(network){
+        clearInterval(load)
+        assert(clients.every(ws=>ws.state.state.phase==='play'&&ws.traffic>10000))
+        assert.deepEqual(errors,[])
+        console.log('PASS',mode,'12 connected clients',seq,'commands per socket')
+      }
+      if(selected!=null)assert.equal(state.arena,selected)
+      const filename=mode+(selected??'')+(network?'-network':'')+'-12.json'
+      fs.writeFileSync(path.join(shots,filename),JSON.stringify({actors:'3d',players:12,clients:network?12:2,bots:network?0:10,...result},null,2))
+      if(network)return
+    }else console.log('FPS',await measure(host))
+    await wait(()=>state.phase==='finished',102000)
+    await host.waitForTimeout(1000)
+    await snap(host,mode+'-Ergebnis')
+    if(target){
+      const clips=await h.locator('#board').evaluate(el=>el.ownerDocument.defaultView.startedClips)
+      console.log('Audio starts',clips?.length,'distinct',new Set(clips).size)
+      for(const file of ['locknload.wav','weapon_confirm.wav','moveout.wav','usp_unsil-1.wav',target===3?'lightwind.wav':'air_conditioner_loop_1.wav']){
+        assert(clips?.includes(file),'Missing playback '+file+' / '+[...new Set(clips)])
+      }
+      if(mode==='squad'){
+        assert(clips.some(file=>['guarding_a.wav','guarding_b.wav'].includes(file)),'No defence call')
+        assert(clips.some(file=>['roger.wav','roger_that.wav','affirmative.wav'].includes(file)),'No team acknowledgement')
+      }
+      assert.equal(clips.filter(file=>file==='moveout.wav').length,1)
+      assert(clips.some(file=>['ctwin.wav','terwin.wav','bombdef.wav','rescued.wav'].includes(file)))
+    }
+    assert.deepEqual(errors,[])
+    console.log('PASS',mode,state.verdict)
+    return
+  }
   if(['zombie','coop','team','last'].includes(mode)){
     const coop=mode==='zombie'||mode==='coop',last=mode==='last'
     if(mode!=='zombie')guest=await page(local,'Mira')
@@ -345,6 +547,7 @@ async function test(){
       await wait(()=>state?.players.length===2)
     }
     if(guest&&!coop){
+      await h.locator('#mode').selectOption('0')
       await guest.click(enter)
       await wait(()=>state?.players.length===2)
       assert(await frame(guest).locator('#mode').isDisabled())
@@ -358,6 +561,9 @@ async function test(){
       await wait(()=>state.players[1].team===1)
       await h.locator('#fill').click()
       await wait(()=>state.players.length===12)
+      assert.equal(state.players.filter(p=>p.level===0).length,10)
+      const difficulty=h.locator('#players select[aria-label^="Stärke "]').first()
+      assert.deepEqual(await difficulty.evaluate(el=>Array.from(el.options,o=>o.text)),['Leicht','Mittel','Schwer'])
       assert.equal(state.players.filter(p=>p.team===0).length,6)
       if(last){
         // Keep the two idle test clients on the same side so two stationary
@@ -372,6 +578,7 @@ async function test(){
     }
     await h.locator('#mode').selectOption(coop?'2':last?'1':'0')
     await wait(()=>state.mode===(coop?2:last?1:0))
+    if(!coop)await h.locator('.room-tab').nth(1).click()
     if(last){
       await h.locator('#lives').selectOption('1')
       await wait(()=>state.lives===1)
@@ -388,6 +595,7 @@ async function test(){
       await h.locator('.room-tab').first().click()
     }
     if(coop){
+      await h.locator('.room-tab').nth(1).click()
       assert(await h.locator('#teams').isHidden())
       const multi=mode==='coop'
       assert.equal(await h.locator('#waveDuration option:checked').textContent(),multi?'Auto · 20 s':'Auto · 25 s')
@@ -471,9 +679,10 @@ async function test(){
     await host.click('#seriesStart')
   }else await host.click(enter)
   await h.locator('#arenaChoice').waitFor()
-  assert.equal(await host.locator('#playing').textContent(),'Trigger Tails')
-  assert.equal(await h.locator('#cover h1').textContent(),'Trigger Tails')
-  assert.equal(await h.locator('title').textContent(),'Trigger Tails · LANcade')
+  await h.locator('#mode').selectOption('0')
+  assert.equal(await host.locator('#playing').textContent(),'Trigger Squad')
+  assert.equal(await h.locator('#cover h1').textContent(),'Trigger Squad')
+  assert.equal(await h.locator('title').textContent(),'Trigger Squad · LANcade')
   if(full)await guest.click(enter)
   if(solo){await h.locator('#room-page-2').scrollIntoViewIfNeeded();await h.locator('#fill').click();await h.locator('.room-tab').first().click()}
   if(guest)await frame(guest).locator('#players .line').nth(1).waitFor({state:'attached'})
@@ -487,12 +696,12 @@ async function test(){
   await host.bringToFront()
   const chosen=full?4:solo?3:0
   if(guest){assert(await frame(guest).locator('#arenaChoice').isDisabled());assert(await frame(guest).locator('#layout').isDisabled())}
-  for(const layout of full?[0,1]:[0])for(const arena of full?[0,1,2,3,4]:[chosen]){
+  for(const layout of full?[0,1]:[0])for(const arena of full?Array.from({length:10},(_,i)=>i):[chosen]){
     await h.locator('#layout').selectOption(String(layout))
     await wait(()=>state.layout===layout)
     await h.locator('#arenaChoice').selectOption(String(arena))
     await wait(()=>state.arena===arena)
-    const key=(full||solo?72:48)+'-'+arena+'-'+layout
+    const key='0-'+(full||solo?92:56)+'-'+arena+'-'+layout
     await h.locator('#preview[data-map="'+key+'"]').waitFor({state:'attached'})
     if(guest)await frame(guest).locator('#preview[data-map="'+key+'"]').waitFor({state:'attached'})
     const png=await h.locator('#preview').evaluate(el=>el.toDataURL())
@@ -501,6 +710,7 @@ async function test(){
   const seats=state.players.length
   assert.deepEqual([state.seconds,state.target],seats===12?[150,14]:[120,6])
   if(guest)for(const id of ['duration','goal'])assert(await frame(guest).locator('#'+id).isDisabled())
+  await h.locator('.room-tab').nth(1).click()
   await h.locator('#duration').selectOption('30')
   await wait(()=>state.seconds===30&&state.target===(seats===12?3:2))
   await h.locator('#goal').selectOption('-1')
@@ -511,7 +721,8 @@ async function test(){
     await h.locator('#goal').selectOption('0')
     await wait(()=>state.seconds===150&&state.target===14)
   }
-  await h.locator('.room-tab').nth(1).click()
+  await h.locator('.room-tab').last().click()
+  await h.locator('details[data-topic=extra] summary').click()
   await h.locator('#help').click()
   assert.equal(await h.locator('#arsenal canvas').count(),10)
   await h.locator('#arsenal').screenshot({path:path.join(shots,'Waffen.png')})

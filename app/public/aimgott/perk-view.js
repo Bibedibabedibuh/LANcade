@@ -28,6 +28,7 @@ function guide(mode,custom){
 }
 export function modeControls(send){
   const rules=customRules(send)
+  el('openRules').dataset.tip=MODES.custom.info
   const buttons=Object.entries(MODES).filter(([mode])=>mode!=='custom').map(([mode,info])=>{
     const button=document.createElement('button')
     button.textContent=info.name
@@ -45,8 +46,8 @@ export function modeControls(send){
       const index=buttons.findIndex(b=>b.dataset.mode===mode)
       buttons[(index+1)%buttons.length].click()
     },
-    show(mode,host,custom,savedRules){
-      rules.show(custom,host,savedRules)
+    show(mode,host,custom){
+      rules.show(mode,host,custom)
       for(const b of buttons){
         b.disabled=!host
         b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
@@ -187,7 +188,9 @@ export function vision(c,w,h,player,now){
   if(!status||status.until<=now)return
   const age=now-status.start,remaining=status.until-now
   if(effect(player,'flash',now)){
-    c.fillStyle='rgba(255,244,208,'+((.25+.66*Math.exp(-age/2000))*Math.min(1,age/120,remaining/1400))+')'
+    // Keep the same loss of visibility without the bright full-screen flash.
+    const veil=globalThis.LANcadeMotion?.matches?'rgba(40,48,66,':'rgba(255,244,208,'
+    c.fillStyle=veil+((.25+.66*Math.exp(-age/2000))*Math.min(1,age/120,remaining/1400))+')'
     c.fillRect(0,0,w,h)
   }
   if(effect(player,'smoke',now)){

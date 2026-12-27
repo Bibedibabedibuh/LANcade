@@ -188,7 +188,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
       do {
         let n = 1
         while (bots.some(b => b.id === 'motocross-bot-' + n)) n++
-        bots.push({id: 'motocross-bot-' + n, name: 'Bot ' + n, bot: level})
+        bots.push({id: 'motocross-bot-' + n, name: 'Bot ' + n, bot: bots.at(-1)?.bot ?? level})
       } while (action === 'fill' && users.size + bots.length < CAPACITY)
     } else return
     publish()

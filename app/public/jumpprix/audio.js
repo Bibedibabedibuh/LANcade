@@ -63,7 +63,7 @@ function sound(name){
   const buf=clips.get(name)
   if(!enabled||ctx?.state!=='running'||!buf)return
   const src=ctx.createBufferSource()
-  src.buffer=buf;src.connect(master);src.start()
+  src.buffer=buf;if(globalThis.LANcadeAudio?.effects!==false)src.connect(master);src.start()
 }
 let backing
 function classicMusic(s,p){
@@ -93,7 +93,7 @@ async function music(name,classic=false){
   src.buffer=buf;src.loop=name!=='clear';src.loopStart=points[name]||0
   volume.gain.value=0
   volume.gain.linearRampToValueAtTime(src.loop ? .56 : .78,t+(src.loop ? .3 : .04))
-  volume.connect(master)
+  if(globalThis.LANcadeAudio?.music!==false)volume.connect(master)
   current={src,volume,name}
   if(pair){
     // Both SPC renders start at sample zero on the same audio clock.

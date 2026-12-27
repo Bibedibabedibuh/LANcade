@@ -1,5 +1,5 @@
 import {zones,zoneStep} from './zones.js'
-import {machine,tag,fps} from './machine.js'
+import {framePose,machine,tag,fps} from './machine.js'
 import {areaFor,travel} from './territories.js'
 
 let compiled
@@ -86,13 +86,8 @@ export function localPlay(send,show,play,loading,wide){
       }
       if(!masks.length)return
       post({type:'steps',seq:start,masks,v:world.mapVersion||0})
-      const r=game.ram()
-      const signed=i=>(r[i]|r[i+1]<<8)<<16>>16
-      const map=r[0x100]===14,level=r[0x100]===20
-      const origin=expand&&level?game.wideOrigin():-1
-      show(origin>=0?game.wideVideo():game.video(),seq,{origin:Math.max(0,origin),scene:map?'map':level?'level':'other',map:r[0x1f11],level:r[0x13bf],
-        room:r[0xce]|r[0xcf]<<8|r[0xd0]<<16,cx:signed(0x1a),cy:signed(0x1c),
-        x:signed(map?0x1f17:0x94),y:signed(map?0x1f19:0x96),mounted:!!r[0x187a],stun:game.stun()})
+      const origin=expand&&game.ram()[256]===20?game.wideOrigin():-1
+      show(origin>=0?game.wideVideo():null,seq,framePose(game,Math.max(0,origin)),origin<0?game.compose:null,game)
     }catch(err){
       console.error(err);game=null
       loading('Spiel angehalten. Tritt über die Lobby erneut bei.')

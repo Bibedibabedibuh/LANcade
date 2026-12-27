@@ -1,10 +1,14 @@
 import { TAU, sin, cos, clamp, colors, TEAM_SIZE, arena, at, lineup, ballStart, dist, mult } from './game.js'
+import {teamPortraits,imageFor} from './portraits.js'
+import {athlete} from './players.js'
 
-const art = new Image()
-art.src = './aces.webp'
-const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let faces=[]
+const stands=new Image()
+stands.onload=()=>{cache=''}
+stands.src='./stands.webp'
+const reducedMotion=globalThis.LANcadeMotion
 const $=id=>document.getElementById(id),canvas=$('pitch'),ctx=canvas.getContext('2d'),bg=document.createElement('canvas')
-let c=ctx,W=0,H=0,dpr=1,R=0,Y=.84,X0=0,Y0=0,ar,cache='',scene=null,me=0,tick=0,fx=[],trail=[],shake=0,cin=null,mark=0
+let c=ctx,W=0,H=0,dpr=1,pad=0,R=0,Y=.84,X0=0,Y0=0,ar,cache='',scene=null,me=0,tick=0,fx=[],trail=[],shake=0,cin=null,mark=0
 const ink='#070f22',lime='#d6ff00'
 function box(x,y,w,h,fill){c.fillStyle=fill;c.fillRect(x,y,w,h)}
 function shape(a,fill,line,lw=1,closed=true){
@@ -32,31 +36,24 @@ let seed=123
 function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
 function local(s){c.save();c.transform(-s.y,s.x,-s.x,-s.y,s.x*s.d,s.y*s.d)}
 function stadium(){
- c=bg.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);seed=201
- box(0,0,W,H,'#0e1931')
+ c=bg.getContext('2d');c.setTransform(dpr,0,0,dpr,pad*dpr,pad*dpr);seed=201
+ box(-pad,-pad,W+2*pad,H+2*pad,'#0e1931')
  let n=scene.num,vs=ar.v,min=Math.min(...vs.map(p=>p.y)),max=Math.max(...vs.map(p=>p.y)),w=Math.max(...vs.map(p=>p.x))*2,h=max-min
  Y=clamp(H/W*w/h*1.14,.76,.98)
- R=Math.min(W/(w+120),(H-58)/((h+112)*Y))
- X0=W/2;Y0=H/2-5-(max+min)*R*Y/2
+ R=Math.min(W/(w+154),(H-58)/((h+136)*Y))
+ X0=W/2;Y0=H/2+5-(max+min)*R*Y/2
  c.translate(X0,Y0);c.scale(R,R*Y)
  let poly=vs.flatMap(p=>[p.x,p.y]),span=Math.max(W/R,H/(R*Y))*1.3
- // Rows of supporters behind the boards
+ // Tile the illustrated grandstand along each side, clipped at the corners.
+ const crowd=stands.naturalWidth&&c.createPattern(stands,'repeat')
+ if(crowd)crowd.setTransform(new DOMMatrix().translate(-365,-38).scale(.57))
  for(let s of ar.sides){
   local(s)
   let col=colors[s.t<0?0:s.t],slope=n==2?1:Math.tan(Math.PI/n)
-  shape([-s.w,0,s.w,0,s.w+span*slope,-span,-s.w-span*slope,-span],'#132548');c.clip()
-  for(let j=0;j<span/13;j++){
-   let y=-48-j*14
-   box(-span,y+6,span*2,4,'#050e20')
-   if(j%8==6){box(-span,y-3,span*2,7,'#405370');continue}
-   for(let x=-span;x<span;x+=11){
-    if(Math.abs(x%207)<14)continue
-    let a=x+rnd()*3,b=y+rnd()*5,clr=rnd()<.42?col:['#425695','#9caac4','#e9ecff','#667db2','#253766'][Math.floor(rnd()*5)]
-    box(a-4,b,9,7,clr);box(a-3,b-5,6,6,rnd()<.48?'#ac7556':'#f3bf98');box(a-3,b-7,6,3,rnd()<.8?'#141c36':clr)
-    if(rnd()<.24){box(a-6,b-4,2,8,clr);box(a+5,b-4,2,8,clr)}
-   }
-  }
-  box(-span,-span,span*2,span,'#09184399')
+  shape([-s.w,0,s.w,0,s.w+span*slope,-span,-s.w-span*slope,-span],crowd||'#234579');c.clip()
+  let shade=c.createLinearGradient(0,-35,0,-300)
+  shade.addColorStop(0,'#1b397b33');shade.addColorStop(1,'#02133da8')
+  box(-span,-span,span*2,span,shade)
   // Reflections of the floodlights in the stands.
   for(let j=0;j<20;j++){
    let x=(rnd()-.5)*s.w*3,y=-60-rnd()*180
@@ -80,29 +77,38 @@ function stadium(){
   for(let j=0;j<blocks;j++){
    let x=(j-(blocks-1)/2)*(s.w*2/blocks)
    if(s.t>=0&&Math.abs(x)<ar.g+28)continue
-   box(x-43,-31,86,17,j%2?'#124ece':'#ffd93d')
-   word(j%2?'KICKRING':'»  »  »',x,-22,13,j%2?'#fff':ink)
+   const team=colors[s.t]||'#2662db'
+   box(x-45,-32,90,20,j%2?'#1644ae':'#fffbea')
+   if(j%2)word('KICKRING',x,-22,14,'white')
+   else for(let offset of [-24,0,24]){
+    const a=x+offset
+    shape([a-10,-30,a+1,-30,a+11,-22,a+1,-14,a-10,-14,a,-22],team,ink,.7)
+   }
   }
   c.restore()
  }
  shape(poly,'#177c55','#80ebb4',22);shape(poly,'#229958','#156d46',18)
  c.save();c.clip()
- let sw=62
- for(let j=-12;j<12;j++)box(j*sw,-750,sw,1500,j%2?'#15935e':'#20a961')
- for(let i=0;i<26000;i++){
-  let x=(rnd()*1100-550)*ar.scale,y=(rnd()*1100-550)*ar.scale
-  box(x,y,1+rnd()*5,1+rnd()*2,rnd()<.5?'#002d2822':'#baff8c21')
+ // Sunlit grass with a painted blue shadow under the roof.
+ let sw=72
+ for(let j=-11;j<11;j++)box(j*sw,-750,sw,1500,j%2?'#36b867':'#41c36b')
+ for(let i=0;i<12800;i++){
+  const x=(rnd()*1100-550)*ar.scale,y=(rnd()*1100-550)*ar.scale
+  const l=2+5*rnd()
+  shape([x,y,x-l,y-l*.4,x-2,y-1,x+1,y-l*.6,x+2,y],rnd()<.5?'#00584128':'#f9ff9d38')
  }
- let g=c.createRadialGradient(-60,-80,60,0,0,510*ar.scale)
- g.addColorStop(0,'#b3ff4a2d');g.addColorStop(.6,'#00452d03');g.addColorStop(1,'#002651aa');box(-650,-650,1300,1300,g)
- for(let j of [-1,1]){
-  let x=ar.scale*j*310
-  for(let d of [0,76,108])shape([x+280+d,-650,x+280+d+(d?14:62),-650,x-280+d+(d?14:62),650,x-280+d,650],'#fdffd812')
+ let g=c.createRadialGradient(-100,-115,40,0,0,530*ar.scale)
+ g.addColorStop(0,'#f8ff702d');g.addColorStop(.58,'#05713d0a');g.addColorStop(1,'#0038667a')
+ box(-680,-680,1360,1360,g)
+ shape(poly,null,'#063d6747',46)
+ for(let x of [-390,-365,-205,187,209,307]){
+  let width=x===-365||x===209?92:12
+  shape([x+390,-650,x+390+width,-650,x-390+width,650,x-390,650],'#fffcc914')
  }
  let white='#eaffebbc'
  if(n==2)line([0,-400,0,400],white,2.4)
  else for(let v of vs)line([0,0,v.x,v.y],'#edffdb36',1.8)
- oval(0,0,n==3?43:61,n==3?43:61,'#239257',white,3)
+ oval(0,0,n==3?43:61,n==3?43:61,'#056b5638',white,3)
  oval(0,0,4,4,white)
  for(let v of vs)oval(v.x,v.y,19,19,null,white,2)
  for(let s of ar.goals){
@@ -114,23 +120,62 @@ function stadium(){
   oval(0,h*.72,3,3,white);c.restore()
  }
  c.restore();shape(poly,null,'#f3fff2',3)
- for(let s of ar.goals){
-  local(s);let w=ar.g
-  box(-w,-32,2*w,32,'#06162b');box(-w-5,-34,w*2+10,5,colors[s.t])
-  box(-w-5,-30,2*w+10,30,colors[s.t]+'44');c.restore()
- }
- c.setTransform(dpr,0,0,dpr,0,0)
- // Stadium lights
- for(let x of [W*.09,W*.91])for(let y of [H*.155,H*.845]){
-  let sign=(x<W/2?1:-1)*(y<H/2?1:-1)
-  c.save();c.translate(x,y);c.rotate(-.53*sign);let z=Math.min(1,W/850)
-  c.scale(z,z);box(-33,-17,66,34,'#0e1a34')
-  for(let i=0;i<5;i++)for(let j of [-1,1]){
-   box(-29+i*12,j*7-5,10,10,'#c7eaff');box(-27+i*12,j*7-4,6,8,'white')
-  }
-  c.globalCompositeOperation='lighter';glow(0,0,81,'#7cbeffbc');c.restore()
+ for(const s of ar.goals)net(s)
+ c.setTransform(dpr,0,0,dpr,pad*dpr,pad*dpr)
+ const scale=clamp(Math.min(W/1100,H/760),.30,1.20)
+ const inset=Math.min(W*.26,Math.max(160+53*scale,W*.14))
+ const edge=clamp((H-h*R*Y)*.24,56*scale,H*.2)
+ for(const x of [inset,W-inset]){
+  floodlight(x,edge,scale)
+  floodlight(x,H-edge,scale)
  }
  c=ctx
+}
+// The corner rigs are painted into the cached stadium. Their beams point
+// toward midfield even on a tall screen, and fade before the centre spot.
+function floodlight(x,y,scale){
+ c.save();c.translate(x,y)
+ c.rotate(Math.atan2(H/2-y,W/2-x)-Math.PI/2)
+ c.scale(scale,scale)
+ const length=Math.hypot(H/2-y,W/2-x)/scale*.87
+ const beam=c.createLinearGradient(0,0,0,length)
+ beam.addColorStop(0,'#e1faff75');beam.addColorStop(.24,'#c4f7ff26');beam.addColorStop(1,'#a8e7ff00')
+ shape([-45,0,45,0,154,length,-154,length],beam)
+ for(let j of [-1,1]){
+  shape([j*32,0,j*40,0,j*130,length,j*103,length],beam)
+  shape([j*10,0,j*15,0,j*30,length,j*14,length],beam)
+ }
+ // Steel truss, brackets, an angled hood and three staggered lamp banks.
+ for(let j of [-1,1]){
+  line([j*12,-145,j*12,-16],ink,7)
+  line([j*11,-145,j*11,-16],'#7795bc',3)
+  line([j*13,-55,j*36,-18],ink,6)
+  line([j*13,-55,j*36,-18],'#729fcd',2)
+  for(let n=0;n<4;n++)line([j*11,-24-n*28,-j*11,-52-n*28],'#95b3d9',2)
+ }
+ c.lineJoin='round'
+ shape([-51,-20,-41,-30,42,-30,51,-20,46,19,40,25,-40,25,-46,19],'#112749',ink,3)
+ shape([-51,-20,-41,-30,42,-30,51,-20],'#80a6d9',ink,1.7)
+ line([-45,-24,44,-24],'#dbfaff',2)
+ shape([-50,-19,50,-19,46,19,-46,19],'#175198','#b6ddff',2)
+ for(let row=-1;row<=1;row++)for(let col=-3;col<=3;col++){
+  const lx=col*(13.4-row*.48),ly=row*12
+  oval(lx,ly,6.1,5.9,'#94ecff','#0c3268',1.7)
+  oval(lx,ly+.5,4.6,4.3,'#fff')
+ }
+ c.globalCompositeOperation='lighter'
+ glow(0,5,106,'#489fff9e')
+ for(let j of [-1,1])glow(29*j,3,44,'#4fcaff8e')
+ c.restore()
+ // Optical streaks stay horizontal, independent of tower rotation.
+ c.save();c.translate(x,y);c.scale(scale,scale)
+ c.globalCompositeOperation='lighter'
+ const dx=x<W/2?16:-16,dy=y<H/2?11:-11
+ c.translate(dx,dy)
+ shape([-89,0,-6,-2,0,-38,3,-2,89,0,4,2,0,38,-3,2],'#eefeffc7')
+ shape([-33,-26,0,-2,31,-21,3,1,29,25,0,3,-26,20,-2,1],'#a2edff8a')
+ glow(0,0,24,'#fbfff7')
+ c.restore()
 }
 function obstacle(o){
  let r=o.r,lit=o.electric,col=lit?'#4efbff':'#ffb32e'
@@ -155,157 +200,173 @@ function obstacle(o){
  else{oval(0,0,r*.27,r*.27,'#8293ac',ink,1.2);line([-3,2,3,-2],ink,2)}
  c.restore()
 }
+// The white goal line stays at y=0. Only the net behind the rigid frame
+// follows the impact, with the mesh pinned to both posts and the crossbar.
 function net(s,amount=0,u=0){
  local(s)
- let w=ar.g,col=colors[s.t],stretch=x=>amount*43*Math.max(0,1-Math.abs(x-u)/(w*.96))
- c.lineCap='round'
- for(let i=0;i<=6;i++){
-  let a=[]
-  for(let j=0;j<=20;j++){let x=(j/10-1)*w;a.push(x,-3-i*(30+stretch(x))/6)}
-  line(a,i==6?col:'#ffffff93',i==6?4:1.2)
+ const w=ar.g,col=colors[s.t],back=w-10,roof=-27,depth=47
+ c.lineJoin='round';c.lineCap='round'
+ const shade=c.createLinearGradient(0,-depth,0,1)
+ shade.addColorStop(0,'#1c3462');shade.addColorStop(.58,'#101d39')
+ shade.addColorStop(1,'#0e5b55')
+ shape([-w,0,-w-3,roof,-back,-depth,back,-depth,w+3,roof,w,0],shade,ink,3)
+ shape([-w,0,-back,-20,back,-20,w,0],col+'62')
+ shape([-back,-depth,back,-depth,w+3,roof,-w-3,roof],'#abe2ff59')
+ line([-back,-depth,back,-depth],col,6)
+ line([-back,-depth+2,back,-depth+2],'#fff9',1)
+ // Project a woven grid over the roof and the sloped back of the net.
+ const cols=Math.round(w/4)*2,rows=9
+ const points=[]
+ for(let j=0;j<=rows;j++){
+  const t=j/rows,row=[]
+  for(let i=0;i<=cols;i++){
+   const a=2*i/cols-1,x=a*(w-10*t)
+   const hit=amount*Math.max(0,1-Math.abs(x-u)/50)**2*Math.min(1,(w-Math.abs(a*w))/9)
+   const bend=hit*t*(2-t)*19
+   row.push([x+(u-x)*hit*.4,-depth*t-2*(1-a*a)*sin(t*Math.PI)-bend])
+  }
+  points.push(row)
  }
- for(let j=0;j<=20;j++){
-  let x=(j/10-1)*w;line([x,0,x,-33-stretch(x)],'#e5fdffab',1.4)
- }
- line([-w,0,-w,-33,w,-33,w,0],col,6)
- line([-w,0,w,0],'#0007',7);line([-w,0,w,0],'white',4)
- for(let j of [-1,1])oval(j*w,0,5,5,'#fff',col,2)
- c.restore()
-}
-// Skin, shadow, hair and reflected light, in the same team order as aces.webp.
-const styles=[
- ['#ffb879','#c9633e','#101438','#294ecd'],['#ffbf95','#c06a4b','#8b0b25','#ff3433'],
- ['#cb8146','#8c462e','#f6a71a','#fff28c'],['#ffcfad','#dc876e','#331749','#ad69ce'],
- ['#ffcda3','#cd7650','#bdd3ee','#fff'],['#ba6534','#763824','#34172a','#884343'],
- ['#ffc5a4','#d67259','#bb104d','#ff6081'],['#ffaa6c','#bd603d','#143529','#7cda62'],
- ['#ffc38e','#ca6642','#111843','#424cb3'],['#ffc898','#cd6b42','#9b2717','#ff6726'],
- ['#b56338','#7b382c','#e4c69d','#fff3c9'],['#f7a262','#ba583e','#4c1a17','#ab5234']
-]
-function head(k,keeper,stun,yell,wind){
- const [skin,shade,hair,shine]=styles[k]
- if(k===3||k===9){
-  shape([-3,-9,-11,-16,-20,-14,-26,-4,-18,-9,-21,4+wind,-13,-2,-10,5,-4,-5],hair,ink,1.5)
-  line([-7,-10,-14,-13,-20,-9],shine,2)
- }
- if(k===6)shape([-10,-8,-16,7,-9,6,-5,9,3,7,-1,-9],hair,ink,1.4)
- oval(0,-1,10,10,hair,ink,1.5)
- shape([-7,-7,8,-8,10,0,11,2,9,3,8,7,4,10,-4,7,-9,2],skin,ink,1.5)
- shape([-7,-6,8,-7,9,-3,1,-2,-2,3,4,9,-5,6,-8,2],shade)
- oval(-6,2,2.4,3,skin,ink,1)
- if(stun)line([-1,0,4,2,-1,3],ink,2)
- else{
-  for(const x of [0,7]){
-   c.save();c.translate(x,0);if(x)c.scale(.56,.9)
-   shape([-2,-1,5,0,4,3,0,3],'white',ink,.8)
-   oval(2.7,1.1,1.55,2.2,ink);oval(3,0,.65,.7,'white')
-   line([-3,-3,5,-.4],ink,1.6);c.restore()
+ c.beginPath()
+ for(let j=0;j<rows;j++){
+  for(let i=0;i<cols;i++){
+   const offset=(i+j)%2
+   const a=points[j][i+offset],b=points[j+1][i+1-offset]
+   c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])
   }
  }
- if(k===11)line([5,3,9,3],'white',1.8)
- if(yell){oval(5,6,2.5,2.1,'#81222b',ink,1);line([3.5,5,6.6,5],'white',1)}
- else line([3,6,7,5],ink,1.3)
- if(k===2||k===10){
-  for(let i=0;i<7;i++){
-   let x=i*3-9,y=-6-4*sin(i*Math.PI/6),r=k===2?4:2.4
-   oval(x,y,r,r,hair,ink,.8);line([x-2,y,x-1,y-2,x+1,y-2],shine,1.4)
+ c.strokeStyle=amount?'#fff':'#cde9ffcc';c.lineWidth=1.3;c.stroke()
+ for(let i=0;i<=cols;i+=4){
+  const lane=[]
+  for(const row of points)lane.push(...row[i])
+  line(lane,'#c7e9ff80',.9)
+ }
+ if(amount){
+  const rim=points[rows].flat()
+  line(rim,col,3);line(rim,'white',1)
+  c.globalAlpha=clamp(amount,0,1)
+  glow(u,-depth,55,col)
+  for(let i=0;i<11;i++){
+   const a=Math.PI*(1+i/10),l=amount*(40+i%3*13)
+   shape([u,-34,u+l*cos(a),-34+l*sin(a),u+4,-34],'#fff9')
   }
-  if(k===10)line([-10,-1,-7,-4,-7,-2,-4,-5],'#ffd481',1)
- }else if(k===3||k===6||k===9){
-  shape([-8,2,-12,-6,-8,-12,1,-14,9,-10,12,-2,6,-7,4,-2,2,-7,-3,-1,-3,-6],hair,ink,1.4)
-  line([-9,-5,-5,-10,3,-11,7,-8],shine,2)
-  if(k===6)for(let y of [-8,-5])line([-10,y,-6,y+1],'#ffda45',1.6)
- }else{
-  let peak=k===1||k===7?5:0
-  shape([-7,1,-14,-3,-10,-5,-18,-11,-9,-10,-14,-16-peak,-4,-12,-4,-17-peak,2,-13,8,-17,7,-12,15,-11,10,-7,13,-2,6,-6,5,-2,1,-6,-4,0,-4,-5],hair,ink,1.4)
-  shape([-15,-10,-6,-9,-10,-13,1,-9,-6,-7],shine)
-  shape([0,-14-peak,4,-10,11,-11,5,-8],shine)
+  c.globalAlpha=1
  }
- if(k===0||k===5||k===8){
-  let ribbon=k===0?'#29edff':colors[k]
-  shape([-8,-5,-17,-5+wind,-25,-1+wind,-18,-1+wind,-24,5+wind,-9,-2],ribbon,ink,1.2)
-  line([-10,-2,-5,-5,3,-6,9,-5],ribbon,3)
+ for(const j of [-1,1]){
+  const x=w*j,b=back*j
+  shape([x,0,b,-20,b,-depth,x+3*j,roof],col+'80')
+  line([x,0,b,-20,b,-depth,x+3*j,roof],'#cbe6ff',2.4)
+  line([x,0,b,-depth],col,2)
+  shape([x-6,1,x+6,1,x+13,11,x,9],'#06132b44')
  }
- if(keeper)line([-10,-3,-5,-5,5,-6,13,-5],colors[k],2)
-}
-function athlete(p,k,keeper,charging){
- let [,,dx,,stun,dash,sp,kick]=p
- let [skin,shade]=styles[k],col=colors[k],kit=keeper?'#14233d':col
- let running=sp>25&&!dash&&!stun,phase=tick*.022+k,step=running?sin(phase):0
- let bob=running?Math.abs(step)*2.5:sin(tick*.004+k)*.6
- let strike=kick?sin(Math.min(1,kick/16)*Math.PI*.82):0
- c.save();c.lineJoin='round';c.lineCap='round'
- if(dx<0)c.scale(-1,1)
- if(stun){c.translate(0,-15-14*Math.abs(sin(stun/50*Math.PI)));c.rotate(stun>20?stun*.27:-1.45);c.translate(0,21)}
- if(dash){c.translate(0,-7);c.rotate(-1.06);c.translate(0,11)}
- c.translate(0,-bob)
- // The planted foot stays low while the opposite knee drives forward.
+ // White enamel, blue shadow edge and team tape.
+ line([-w,0,w,0],'#eefaff',2.5)
+ const frame=[-w,0,-w-3,roof,w+3,roof,w,0]
+ line(frame,ink,9);line(frame,'#8cb0db',6.6)
+ line([-w-1,0,-w-4,roof-1,w+2,roof-1,w-1,0],'white',4)
  for(let j of [-1,1]){
-  let swing=step*j,up=running?Math.max(0,cos(phase)*j):0
-  let knee=5*j+swing*8+up*6,ky=-9-up*5,foot=6*j+swing*13-up*10,fy=-2-up*8
-  if(j===1&&strike){knee+=strike*8;ky-=strike*9;foot=7+strike*17;fy-=strike*21}
-  if(j===-1&&charging){foot=-15;fy=-13}
-  if(dash){knee=j*8;foot=j*6;fy=j>0?-1:-9}
-  let leg=[4*j,-18,knee,ky,foot,fy]
-  line(leg,ink,8);line(leg,j<0?shade:skin,5)
-  line([knee,ky+1,foot,fy],kit,5);line([knee-1,ky,knee+1,ky],'white',2)
-  line([foot-1,fy,foot+4,fy],ink,6);line([foot,fy+1,foot+4,fy+1],'white',1.4)
+  const x=j*w
+  line([x,-1,x+1*j,-8],col,6)
+  line([x+3*j,roof,x-10*j,roof],col,6)
+  oval(x,0,4,2.4,'white',ink,.8)
+  const f=x+2*j
+  shape([f-12,roof,f-2,roof-2,f,roof-11,f+2,roof-2,f+12,roof,f+2,roof+2,f,roof+9,f-2,roof+2],'#fffd')
  }
- c.translate(0,-19);c.rotate(dash?.4:charging?-.28:strike?-.36*strike:running?.33:.08)
- function arm(j){
-  let swing=step*j,elbow=j*12-swing*4,y=-7+swing*4,x=j*14-swing*8,handY=-1+swing*7
-  if(keeper){x=j*18;handY=-17-7*strike;y=-10}
-  if(strike&&!keeper||dash){x=j*20;y=-11;handY=-14+j*3}
-  const a=[j*6,-13,elbow,y,x,handY]
-  line(a,ink,7.5);line(a,j<0?skin:shade,4.8)
-  line([j*6,-13,(j*6+elbow)/2,(-13+y)/2],kit,6)
-  oval(x,handY,keeper?4.6:2.9,keeper?5.3:3,keeper?'white':skin,ink,1.3)
-  if(keeper)line([x-3,handY+2,x+3,handY+2],col,2)
- }
- arm(1)
- shape([-7,-3,7,-3,10,5,2,7,0,4,-2,7,-10,5],keeper?col:'#172650',ink,1.7)
- line([-7,0,-8,4],'white',1.5)
- shape([-7,-16,5,-16,9,-12,6,-2,8,1,-8,1,-6,-5,-10,-12],kit,ink,1.8)
- shape([-8,-13,-3,-7,-5,-2,4,0,-7,0,-6,-6],'#08153980')
- line([-7,-13,-3,-15,2,-10,6,-14],keeper?col:'white',2.2)
- shape([2,-10,-2,-5,2,-5,0,-1,6,-7,3,-7,5,-10],keeper?col:k===8?ink:'white')
- arm(-1)
- c.translate(1,-23);c.rotate(running?-.15:0)
- head(k,keeper,stun,!!(strike||charging),sin(phase)*2)
  c.restore()
 }
 function player(p,k,i,t,lobby){
  let [x,y,dx,dy,stun,dash,sp]=p,active=i===0,isMe=k==me&&active,charging=t.charge>.05&&active
  c.save();c.translate(x,y);c.scale(1,1/Y)
- let z=clamp(1.02/R,.85,1.32)*(scene.num>=6?.8:1)/Math.pow(ar.scale,.35)
+ let z=clamp(1.06/R,.84,1.28)*(scene.num>=6?.69:scene.num>2?.9:1)/Math.pow(ar.scale,.35)
  c.scale(z,z)
- oval(1,3,16,6,'#031d27a3')
- if(active&&!lobby||isMe)oval(0,2,18,8,null,isMe?lime:'#fff9',isMe?3:1.4)
- if((dash||sp>220)&&!stun&&!reducedMotion.matches){
-  c.save();c.translate(0,dash?-8:-18);c.rotate(Math.atan2(dy*Y,dx))
-  for(let j=-2;j<=2;j++){
-   let l=26+((tick*.23+j*13)%24),y=j*5
-   shape([-l,y,-8,y-1,-3,y+1],j%2?'#ffffffcc':colors[k]+'bf')
+ // Cast two angled shadows in the light from the opposite corners.
+ for(const j of [-1,1])shape([-8,1,7,0,25*j,12,30*j,18,22*j,20,14*j,13],'#092d5557')
+ oval(1,3,18,6,'#031d27a3')
+ const prefs=globalThis.lcPersonal||{}
+ if(isMe?prefs.mark!==false:active&&!lobby)oval(0,2,18,8,null,isMe?lime:'#fff9',isMe?3:1.4)
+ const motion=!reducedMotion.matches
+ if(motion&&(dash||sp>210)&&!stun){
+  c.save();c.translate(0,dash?-8:-24);c.rotate(Math.atan2(dy*Y,dx))
+  for(let j=-3;j<=3;j++){
+   const l=37+((tick*.22+j*21)%33),v=j*6
+   shape([-l,v,-10,v-1.6,1,v+1],j%2?'#ffffffca':colors[k]+'bf')
+  }
+  c.restore()
+ }
+ if(motion&&(dash||sp>160||p[7])&&!stun){
+  c.save();if(dx<0)c.scale(-1,1)
+  for(let j=0;j<7;j++){
+   const f=(tick*.004+j*.381)%1
+   const x=-12-(dash?48:26)*f,y=2-(5+j%4*3)*sin(Math.PI*f)
+   shape([x,y,x-5,y-5,x+1,y-2,x+4,y],j%2?'#e1ff80':'#14734a')
   }
   c.restore()
  }
  if(charging){
-  glow(0,-22,46,'#ffd609aa')
-  for(let q=0;q<7;q++){let a=tick*.017+q*.9;line([21*cos(a),-20+24*sin(a),17*cos(a+.3),-20+20*sin(a+.3),27*cos(a+.6),-20+31*sin(a+.6)],'#fff15a',2)}
+  glow(0,-35,60,'#ffb826c0')
+  for(let j=0;j<8;j++){
+   const f=motion?(tick*.004+j*.618)%1:.43
+   const x=(j%2?1:-1)*(20+j%4*3),y=-f*62
+   shape([x,y+12,x*.86,y-7,x,y-2,x*.83,y-25,x*1.12,y-1,x,y-4],j%3?'#fff785':'white')
+  }
  }
- athlete(p,k,!active,charging)
+ if(motion&&p[7]&&active){
+  c.save();if(dx<0)c.scale(-1,1)
+  c.translate(0,-34)
+  const angle=-1.24+(13-p[7])*.025
+  for(let j=0;j<3;j++){
+   c.beginPath();c.arc(0,0,45+j*4,angle+j*.25,1.4-j*.31)
+   c.arc(0,0,40+j*5,1.4-j*.31,angle+j*.25,true)
+   c.fillStyle=j===1?'#fff':colors[k]+'af';c.fill()
+  }
+  c.restore()
+ }
+ // Keepers shuffle along the line facing the pitch. Only the replay turns
+ // them toward a missed ball, without moving the simulated player.
+ let dive=0,angle=0
+ if(!active){
+  const side=ar.goals[k]
+  if(motion&&scene.goal?.against===k){
+   const target=at(side,scene.goal.u,-45)
+   const age=2.05-scene.delay
+   dive=clamp(Math.min(age*5,scene.delay*3),0,1)
+   dive*=2-dive
+   dx=target.x-x;dy=target.y-y
+   // At the end lines a straight dive would hide the face behind the ball.
+   // Show a lateral reach past it, keeping the keeper upright in projection.
+   if(Math.abs(side.y)>.95){
+    dx=dx>0?-1:1
+    angle=side.y<0?1.02:1.55
+    if(side.y<0)c.translate(dx*30*dive,0)
+   }else angle=clamp(1.18+Math.atan2(dy*Y,Math.abs(dx)),.6,1.65)
+   dy=clamp(dy*.25,-10,10)
+  }else if(Math.abs(side.x)>.1)dx=-side.x*10
+  p=[x,y,dx,dy,stun,dash,sp,p[7]]
+ }
+ athlete(c,p,k,!active,charging,faces[k],tick,dive,angle)
  if(active&&(isMe||t.c>=2)){
-  let h=(dash||stun?-50:-73)-(charging?5:0)
-  if(isMe)shape([-8,h,8,h,0,h+9],lime,ink,1.8)
-  let txt=lobby?'DU':t.c>=2?'×'+mult(t):''
+  let h=Math.max((dash||stun?-65:-112)-(charging?5:0),18-(Y0+y*R*Y)/(z*R))
+  if(isMe&&prefs.mark!==false)shape([-8,h,8,h,0,h+9],lime,ink,1.8)
+  let txt=lobby&&prefs.mark!==false?'DU':t.c>=2?'×'+mult(t):''
   if(txt)word(txt,0,h-9,15,lobby?lime:'#ffdc4c',4,'bold')
  }
- if(charging){box(-17,-66,34,4,ink);box(-16,-65,32*Math.min(1,t.charge/.54),2,'#ffec36')}
+ if(active&&!lobby&&prefs.names)word(t.face?faces[k].name:t.name.slice(0,12),0,20,13,'#fff',3,'bold')
+ if(charging){box(-18,-105,36,5,ink);box(-17,-104,34*Math.min(1,t.charge/.54),3,'#ffec36')}
  c.restore()
 }
 function football(x,y,r,angle){
- c.save();c.translate(x,y);c.rotate(angle)
- oval(0,0,r,r,'#fff',ink,r*.15);oval(-r*.08,-r*.05,r*.34,r*.34,ink)
- for(let i=0;i<5;i++){c.rotate(TAU/5);line([0,0,r*.76,0],'#465675',r*.074);shape([r*.64,0,r*.9,-.31*r,r,0,r*.9,.31*r],ink)}
+ c.save();c.translate(x,y);c.scale(r,r)
+ oval(0,0,1,1,'#fffcf4',ink,.14)
+ c.save();c.rotate(angle)
+ for(let i=0;i<5;i++){
+  c.rotate(TAU/5);line([.28,0,.8,0],'#45435b',.07)
+  shape([.64,0,.87,-.33,1,0,.87,.33],ink)
+ }
+ shape([.38,0,.12,.36,-.31,.22,-.31,-.22,.12,-.36],ink)
+ c.restore()
+ c.beginPath();c.arc(0,0,1,-.38,2.77);c.quadraticCurveTo(.47,.95,.93,-.37)
+ c.fillStyle='#15388660';c.fill()
+ oval(-.34,-.51,.24,.1,'#ffffffc0')
  c.restore()
 }
 // The ball's current direction controls the vanishing point of the speed lines.
@@ -345,12 +406,22 @@ function sparks(f){
  if(f.text)word(f.text,0,-39-h*42,Math.min(1,.65+h*3)*(f.type=='hit'?25:18),f.type=='save'?lime:'#ffe636',4)
  c.restore()
 }
-// Every panel crops its own atlas cell without stretching the drawing.
 function closeUp(k,x,y,w,h,mirror,push=0){
  c.save();c.beginPath();c.rect(x,y,w,h);c.clip()
  c.translate(x+w/2,y+h/2);if(mirror)c.scale(-1,1)
- let side=Math.max(w,h)*(1+push)
- c.drawImage(art,k%4*400,Math.floor(k/4)*400,400,400,-side*.5,-side*.47,side,side)
+ const gradient=c.createLinearGradient(-w/2,-h/2,w/2,h/2)
+ gradient.addColorStop(0,ink);gradient.addColorStop(.68,colors[k]);gradient.addColorStop(1,'#fff')
+ box(-w/2,-h/2,w,h,gradient)
+ for(let j=0;j<20;j++){
+  const y=h*((j*.712)%1-.5)
+  shape([-w/2,y,-w/2,y+2+j%5,w/2,y-h*.3],'#ffffff80')
+ }
+ const pick=faces[k],photo=imageFor(pick)
+ const side=Math.max(w,h)*(1+push)
+ if(photo.naturalWidth){
+  if(!pick.facesRight)c.scale(-1,1)
+  c.drawImage(photo,-side*.5,-side*.5,side,side)
+ }
  c.restore()
 }
 const moves=['Blitzschuss','Feuerstoß','Tigerpranke','Schattenstoß','Eislanze','Giftzahn','Sternenfall','Wirbelsturm','Polarlicht','Kometenstoß','Sturzflug','Donnerschlag']
@@ -363,8 +434,8 @@ function headline(label,x,y,w,h,color){
  c.restore()
 }
 function ribbon(goal,age){
- const k=goal?goal.k:cin.k,phase=goal?(age-.19)/1.62:age/.32
- if(k<0||!art.naturalWidth)return false
+ const k=goal?goal.k:cin.k,phase=goal?(age-.55)/1.34:age/.32
+ if(k<0||!imageFor(faces[k]).naturalWidth)return false
  if(phase<=0||phase>=1)return true
  const f=reducedMotion.matches?1:clamp(Math.min(phase,1-phase)*8,0,1)
  const w=W*1.08,h=Math.min(W*.32,H*(goal?.41:.26))
@@ -428,28 +499,33 @@ function draw(ts){
  let key=[w,h,scene.num,scene.size,scene.obstacles,devicePixelRatio].join()
  if(key!=cache){
   cache=key;W=w;H=h;dpr=Math.min(devicePixelRatio,2)
-  canvas.width=bg.width=Math.round(w*dpr);canvas.height=bg.height=Math.round(h*dpr)
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
+  // Extra stands keep the frame filled when panning to a goal at the edge.
+  pad=Math.ceil(Math.min(w,h)*.14)
+  bg.width=Math.round((w+2*pad)*dpr);bg.height=Math.round((h+2*pad)*dpr)
   ar=arena(scene.num,scene.size,scene.obstacles);stadium()
  }
  let lobby=!scene.p,g=scene.goal,age=g?2.05-scene.delay:0,s=g?ar.goals[g.against]:null
  c.setTransform(dpr,0,0,dpr,0,0);c.save();shake*=reducedMotion.matches?0:.84
- let z=1+(g&&!reducedMotion.matches?.58*clamp(Math.min(age*4,(2-age)*3),0,1):0)
- let focus=g?at(s,g.u):{x:0,y:0}
- c.translate((Math.random()-.5)*shake-(z-1)*(X0+focus.x*R),(Math.random()-.5)*shake-(z-1)*(Y0+focus.y*R*Y))
- c.scale(z,z);c.drawImage(bg,0,0,W,H);c.translate(X0,Y0);c.scale(R,R*Y)
+ if(g&&!reducedMotion.matches){
+  const f=clamp(Math.min(age*4.6,(2.05-age)*2.8),0,1),pan=f*(2-f),z=1+1.12*pan
+  const focus=at(s,g.u,-21)
+  const shift=(size,p,dir)=>clamp((1-z)*p+pan*(size*(.5+dir*.20)-p),(1-z)*size-pad*z,pad*z)
+  c.translate(shift(W,X0+focus.x*R,s.x),shift(H,Y0+focus.y*R*Y,s.y))
+  c.scale(z,z)
+ }
+ c.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake)
+ c.drawImage(bg,-pad,-pad,W+2*pad,H+2*pad);c.translate(X0,Y0);c.scale(R,R*Y)
  let balls=scene.balls||Array.from({length:scene.ballCount},(_,i)=>{
   let pos=ballStart(i,scene.ballCount);return [pos.x,pos.y,-1]
  })
  let shots=balls.map((b,index)=>{
   let goal=g||b[8],age=goal?(g?2.05-scene.delay:1.15-b[7]):0
-  let bulge=goal?Math.min(age*7,1)*(.6+.4*Math.cos(age*18)*Math.exp(-age*2)):0
-  let pos=goal?at(ar.goals[goal.against],goal.u,-bulge*38-4):{x:b[0],y:b[1]}
+  let bulge=goal?clamp(age*7,0,1)*(.56+.44*Math.cos((age-.14)*19)*Math.exp(-Math.max(0,age-.14)*3)):0
+  let pos=goal?at(ar.goals[goal.against],goal.u,-bulge*46-5):{x:b[0],y:b[1]}
   return {b,index,pos,goal,age,bulge}
  })
- for(let side of ar.goals){
-  let hit=shots.find(q=>q.goal?.against===side.t)
-  net(side,hit?.bulge||0,hit?.goal.u||0)
- }
+ for(const hit of shots)if(hit.goal)net(ar.goals[hit.goal.against],hit.bulge,hit.goal.u)
  let figures=ar.posts.map(o=>({p:[o.x,o.y],o}))
  scene.teams.forEach((t,k)=>{
   let side=ar.goals[k]
@@ -492,6 +568,7 @@ function draw(ts){
  let rad=clamp(10/R,8,14)*(goal?1+bulge*.68:1)
  if(b[3]||goal||b[4]){glow(0,0,47,'#ffce17');oval(0,0,rad+4,rad+4,null,'#fffd88',2)}
  oval(1,5,rad+2,rad*.66,'#061b2b88');football(0,-2,rad,lobby?0:ts*.013)
+ if(globalThis.lcPersonal?.ball)oval(0,-2,rad+5,rad+5,null,'#ffe774',2.5)
  c.restore()
  }
  fx=fx.filter(f=>ts-f.born<1250);fx.forEach(sparks)
@@ -521,16 +598,20 @@ function draw(ts){
    headline(g.k<0?'EIGENTOR!':(g.reb?'ABSTAUBER!':'TOR!')+' +'+g.points,W/2,H*.48,W*.86,size,'#ffdf23')
    word(scene.teams[g.against].name+' −1',W/2,H*.48+size*.76,Math.max(14,size*.24),'white',5,'bold')
   }
- }else if(scene.delay>.8&&art.naturalWidth)faceOff()
+ }else if(scene.delay>.8&&faces.every(p=>imageFor(p).naturalWidth))faceOff()
  else if(scene.delay>0)word(scene.delay<=.72?'LOS!':Math.ceil(scene.delay),W/2,H/2,Math.min(105,W*.18),lime,8)
 }
 requestAnimationFrame(draw)
 
 function setFrame(next,id,reset) {
  if(reset){mark=0;fx=[];trail=[];cin=null;shake=0}
+ if(!scene||scene.num!==next.num||next.teams.some((t,k)=>t.face!==scene.teams[k]?.face)){
+  faces=teamPortraits(next.teams)
+  faces.forEach(imageFor)
+ }
  scene=next;me=scene.teams.findIndex(t=>t.id===id)
 }
 function playEvents(audioFX){
  for(let e of scene.ev)if(e[0]>mark){addFX(e);audioFX(e[1]);mark=e[0]}
 }
-export { $, scene, me, setFrame, playEvents }
+export { $, scene, me, faces, setFrame, playEvents }

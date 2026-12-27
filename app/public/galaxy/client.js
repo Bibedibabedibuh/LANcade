@@ -105,11 +105,7 @@ const shipTips=[
 const lootTip='Bei Rückstand geben Kapseln und Reparaturen zusätzlich eine Nova und 250 Punkte. Kapseln reparieren dann auch dein Schiff. Grüne Bonusgegner bringen beim Abschuss eine Waffenstufe.'
 const rankTip='Bots und automatische Zielwahl greifen häufiger die vorderen Plätze an. Du kannst dein Ziel weiterhin selbst wählen.'
 function setupTips(s,solo){
-  const [sector,boss]=levels[s.stage]
   return {
-    mode:'Legt das Ziel der Runde fest. '+modes[s.mode][1]+(s.mode==='team'?' Beide Teams brauchen mindestens einen Piloten.':
-      solo&&s.mode==='sabotage'?' Solo gibt es keine Sabotageziele.':''),
-    stage:'Alle starten in „'+sector+'“. Der Endboss heißt '+boss+'. Nach Sektor 10 folgt wieder Sektor 1.',
     minutes:s.mode==='endless'?'In Endless läuft die Runde, bis der Host sie beendet.':
       'Die Uhr startet nach dem Countdown und läuft auch während des Wiedereinstiegs weiter. Der Host kann die Runde früher beenden.',
     respawn:'So lange pausiert deine Strecke nach einem Abschuss. Du verlierst rund 35 % deiner Ausbaustufen, auf Bullet Hell 50 %. Nach dem Wiedereinstieg hast du acht Sekunden für die Bergung.',
@@ -130,10 +126,51 @@ function select(parent,title,choices,value,fn,disabled,description,key){
 }
 const list=a=>a.map((name,i)=>[i,name])
 const numbered=(n,unit)=>Array.from({length:n},(_,i)=>[i+1,(i+1)+' '+unit])
+function choice(parent,key,value,name){
+  const btn=node('button',name,el(parent))
+  btn.type='button'
+  btn.dataset.option=key
+  btn.value=value
+  btn.onclick=()=>send('config',{key,value})
+  return btn
+}
+const sectors=levels.map(([name],i)=>{
+  const btn=choice('sectorChoices','stage',i,'')
+  btn.dataset.map=levelNumber(i)
+  btn.setAttribute('aria-label',levelNumber(i)+' · '+name)
+  const image=node('img','',node('picture','',btn))
+  image.alt=''
+  image.draggable=false
+  image.src='sectors.webp'
+  image.style.left=-(i%5)*100+'%'
+  image.style.top=-Math.floor(i/5)*100+'%'
+  node('span',name,btn).translate=false
+  return btn
+})
+const modeButtons=Object.entries(modes).map(([key,[name]])=>choice('modeChoices','mode',key,name))
+function updateChoices(s,host,solo){
+  const en=document.documentElement.lang==='en'
+  for(const btn of [...sectors,...modeButtons]){
+    btn.disabled=!host
+    btn.setAttribute('aria-pressed',String(s[btn.dataset.option])===btn.value)
+  }
+  for(const btn of sectors){
+    const [sector,boss]=levels[btn.value]
+    tip(btn,en?'Everyone starts in '+sector+'. Boss: '+boss+'. Sector 1 follows sector 10.':
+      'Alle starten in „'+sector+'“. Der Endboss heißt '+boss+'. Nach Sektor 10 folgt wieder Sektor 1.')
+  }
+  for(const btn of modeButtons){
+    const goal=modes[btn.value][1]
+    let text=window.lancadeText?.(goal)??goal
+    if(btn.value==='team')text+=en?' Each team needs at least one pilot.':' Beide Teams brauchen mindestens einen Piloten.'
+    if(solo&&btn.value==='sabotage')text+=en?' No sabotage targets in solo play.':' Solo gibt es keine Sabotageziele.'
+    tip(btn,text)
+  }
+}
 el('ships').closest('section .column').classList.add('room-choice')
 const menu=roomMenu({
-  root:el('hangar'),start:el('start'),localTools:[el('shake')],
-  side:el('pilots').parentNode,game:[el('settings'),el('objective'),el('bonusPreview')],
+  root:el('hangar'),start:el('start'),
+  side:el('pilots').parentNode,game:[el('sectorSettings'),el('modeSettings'),el('parameters'),el('objective'),el('bonusPreview')],
   rules:[el('flightRules')],players:[el('bot'),el('count').parentNode,el('pilots')],
   footer:[el('hint')],
   help:['Wähle einen Jäger. Jeder hat eine eigene Spezialwaffe. Sammle Extras, weiche dem Beschuss aus und besiege die Bosse.',
@@ -166,16 +203,15 @@ function hangar(){
   el('settings').replaceChildren()
   el('flightRules').replaceChildren()
   const solo=rows.length===1,tips=setupTips(s,solo)
+  updateChoices(s,host,solo)
   for(const [key,title,values] of [
-    ['mode','Modus',Object.entries(modes).map(([k,a])=>[k,a[0]])],
-    ['stage','Startsektor',list(levels.map(([name],i)=>(i+1)+' · '+name))],
     ['minutes','Spielzeit',s.mode==='endless'?[[s.minutes,'Unbegrenzt']]:numbered(60,'min')],
     ['respawn','Neustart nach',numbered(15,'s')],
     ['difficulty','Gegner',list(difficulties)],['catchup','Aufholhilfe',list(catchup)]
   ]){
     const l=node('label',title,el(['respawn','catchup'].includes(key)?'flightRules':'settings'))
     l.dataset.tip=tips[key]
-    select(l,title,values,s[key],v=>send('config',{key,value:key==='mode'?v:+v}),!host||key==='minutes'&&s.mode==='endless',tips[key],key)
+    select(l,title,values,s[key],v=>send('config',{key,value:+v}),!host||key==='minutes'&&s.mode==='endless',tips[key],key)
   }
   el('objective').textContent=modes[s.mode][1]
   el('pilots').replaceChildren()
@@ -188,7 +224,10 @@ function hangar(){
     name.style.color=pilotColor(a)
     party.portrait(name,a.id)
     const update=type=>v=>send(type,{id:a.id,value:+v})
-    if(team)select(line,'Team '+a.name,list(['Blau','Rot']),a.team,update('team'),!host,'Blau gegen Rot. Alle Punkte eines Teams zählen zusammen.')
+    if(team){
+      select(line,'Team '+a.name,list(['Blau','Rot']),a.team,update('team'),!host,'Blau gegen Rot. Alle Punkte eines Teams zählen zusammen.')
+      line.lastElementChild.dataset.role='team'
+    }
     if(a.bot>=0){
       select(line,'Schiff '+a.name,list(ships.map(a=>a.name)),a.ship,update('ship'),!host,shipTips[a.ship])
       select(line,'Stufe '+a.name,list(ai),a.bot,update('ai'),!host,'Je stärker der Bot, desto schneller reagiert er und desto genauer zielt er. Das gilt nur für diesen Piloten.')
@@ -331,7 +370,7 @@ el('guide').onclick=()=>{
   if(!guide.hidden){
     const list=guide.querySelector('dl')
     list.replaceChildren()
-    for(const control of document.querySelectorAll('#ships button,#settings select,#bot,#bonusPreview')){
+    for(const control of document.querySelectorAll('#ships button,#sectorChoices [aria-pressed=true],#modeChoices [aria-pressed=true],#settings select,#flightRules select,#bot,#bonusPreview')){
       node('dt',control.getAttribute('aria-label')||control.querySelector('b,strong')?.textContent||control.textContent,list)
       node('dd',control.dataset.tip,list)
     }
@@ -341,7 +380,7 @@ el('guide').onclick=()=>{
   el('help').showModal()
 }
 const enabled=id=>el(id).getAttribute('aria-pressed')==='true'
-const switches=['audio','shake']
+const switches=['audio']
 const preferences=()=>Object.fromEntries(switches.map(k=>[k,enabled(k)]))
 const defaults=preferences()
 let preferenceKey
@@ -444,7 +483,7 @@ function frame(now){
     if(dirty||sliding)rankCells=rankLayout(display,shortcuts,now,rankCells)
     if(dirty||visible||ghostsFading){
       ghostsFading=animateGhosts(ghostMotion,rows,own,now)
-      render(ctx,display,target,enabled('shake'),hud,shortcuts,ghostMotion,rankCells)
+      render(ctx,display,target,!LANcadeMotion.matches,hud,shortcuts,ghostMotion,rankCells)
       output.drawImage(ctx.canvas,0,0,canvas.width,canvas.height)
     }else if(sliding&&state.freeze===undefined)drawRanks(hud,display,target,shortcuts,rankCells)
     if(rows.length>1&&(dirty||arrowsMoving||botFrame||ghostsFading))arrowsMoving=drawBorders(borders,display,arrowMotion,now,ghostMotion)

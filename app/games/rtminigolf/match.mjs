@@ -2,7 +2,7 @@ import {R,HZ,courses,tours,distance,narrow,onMat} from '../../public/rtminigolf/
 import {launch,fly,cup,speed} from '../../public/rtminigolf/flight.js'
 import {remaining} from './routes.mjs'
 import {botPlan} from './bots.mjs'
-import {wakeOnSurface} from '../../public/rtminigolf/blue-motion.js'
+import {wakeOnSurface,boardTilt} from '../../public/rtminigolf/blue-motion.js'
 
 const time=t=>Math.round(t*HZ)
 function begin(m){
@@ -11,13 +11,14 @@ function begin(m){
   m.tick=-time(3)
   m.gate=0
   m.waters=0
+  m.tilt=courses[m.hole].plan===19?-1:undefined
   m.events=[]
   const [x,y]=courses[m.hole].tee
   m.overlaps=new Set()
   for(const p of m.players){
     Object.assign(p,{x,y,vx:0,vy:0,rolling:false,shots:0,launched:null,done:!!p.dnf,holed:false,
       readyAt:0,gate:0,ghost:0,reset:0,shield:0,hits:[],helper:null,contact:false,banks:0,rim:false,z:0,vz:0,inside:false,
-      safe:{x,y},version:p.version+1,botAt:null,waited:false,clap:null,transit:null,ride:null,convey:null,tipped:false,wait:0,lit:false,broken:false})
+      safe:{x,y},version:p.version+1,botAt:null,landedAt:null,clap:null,transit:null,ride:null,convey:null,tilt:m.tilt,wait:0,lit:false,key:null,broken:false})
   }
 }
 export function match(roster,round,seconds=80,random=Math.random,{tour=0,contacts=true,scoring='strokes'}={}){
@@ -48,7 +49,6 @@ export function shoot(m,p,cmd){
   p.contact=false
   p.helper=null
   p.botAt=null
-  p.waited=false
   if(!courses[m.hole].shores&&!narrow(m.hole,p)&&
     !(courses[m.hole].plan===25&&Math.abs(p.x-826)<215))p.safe={x:p.x,y:p.y}
   launch(p,cmd.angle,cmd.power)
@@ -109,7 +109,9 @@ export function result(players,scoring='strokes'){
   return {places,participants:humans.map(p=>p.id),dnfIds:humans.filter(p=>p.dnf).map(p=>p.id)}
 }
 function solid(m,p){
-  if(p.z>0||p.inside)return false
+  // A pair already overlapping at touchdown must first separate before
+  // it can exchange an impulse. collide() records the pair even on this tick.
+  if(p.z>0||p.landedAt===m.tick||p.inside)return false
   if(p.done||p.dnf||p.reset||p.ghost>m.tick||p.shield>m.tick||p.launched==null)return false
   const c=courses[m.hole]
   if(m.tick-p.launched<time(.8)||onMat(c,p)||Math.hypot(p.x-c.tee[0],p.y-c.tee[1])<65)return false
@@ -174,14 +176,21 @@ function move(m,p,active){
     return
   }
   if(!p.rolling)return
-  const type=fly(p,m.hole,active,m.tick)
+  const airborne=p.z>0
+  const type=fly(p,m.hole,active,m.tick,m.contacts?m.tilt:undefined)
+  if(airborne&&p.z===0)p.landedAt=m.tick
   if(type)event(m,p,type)
-  if(type==='water'){
+  if(type==='water'||type==='fall'){
     p.reset=m.tick+time(1.2)
     p.z=p.vz=0
     p.rolling=false;p.vx=p.vy=0
-    p.splashes++
-    m.waters++
+    if(type==='fall'){
+      const [x,y]=courses[m.hole].tee
+      p.safe={x,y}
+    }else{
+      p.splashes++
+      m.waters++
+    }
     return
   }
   if(type==='gate'&&!active&&!courses[m.hole].feature)(m.contacts?m:p).gate=m.tick+time(4)
@@ -190,19 +199,24 @@ function move(m,p,active){
   if(type==='land'&&courses[m.hole].plan===44&&p.x>665&&p.x<976)p.safe={x:780,y:477}
   if(type==='land'&&courses[m.hole].plan===50&&p.x>845)p.safe={x:940,y:685}
 }
+export function nextHole(m){
+  if(m.phase!=='break')return false
+  m.hole=tours[m.tour].holes[++m.index]
+  begin(m)
+  return true
+}
 export function step(m){
-  if(m.phase==='finished')return
+  if(m.phase==='finished'||m.phase==='break')return
   m.tick++
-  if(m.phase==='break'){
-    if(m.tick>=m.resume){m.hole=tours[m.tour].holes[++m.index];begin(m)}
-    return
-  }
   if(m.tick<0)return
   m.phase='playing'
   while(m.events.length&&m.events[0].t<m.tick-48)m.events.shift()
   const gateOpen=m.tick<m.gate
+  const board=courses[m.hole].plan===19?courses[m.hole].parts[0]:null
+  if(board&&m.contacts)m.tilt=boardTilt(board,m.players,m.tilt)
   const moving=[]
   for(const p of m.players){
+    if(board&&(m.contacts||!p.rolling))p.tilt=m.contacts?m.tilt:boardTilt(board,[p],p.tilt)
     if(p.done||p.dnf)continue
     if(!p.rolling&&wakeOnSurface(courses[m.hole],p,m.tick)){
       p.rolling=true;p.slow=0;p.version++;p.botAt=null
@@ -222,22 +236,14 @@ export function step(m){
   if(m.players.every(p=>p.done||p.dnf)){
     m.speed=1
     m.phase=m.index===tours[m.tour].holes.length-1||m.players.every(p=>p.dnf)?'finished':'break'
-    m.resume=m.tick+time(6)
     return
   }
   for(const p of m.players){
     if(p.level==null||!ready(p))continue
     p.botAt??=m.tick+time([1.8,1,.7][p.level]+m.random()*[1.7,1.2,.8][p.level])
     if(m.tick<p.botAt)continue
-    // Let a visible leader switch the gate first when close to the crossing.
-    // The delay is bounded, even if a ball subsequently stalls on the bridge.
-    if(m.contacts&&p.level&&!p.waited&&m.hole===1&&p.x<540&&m.gate<=m.tick&&m.limit-m.tick>time(6)&&
-      m.tick===p.botAt&&m.players.some(q=>q!==p&&!q.done&&q.rolling&&q.x>930&&q.x<1070&&q.vx>260&&Math.abs(q.y-448)<30)){
-      p.waited=true
-      p.botAt=m.tick+time(.42)
-      continue
-    }
     const cmd=botPlan(m,p)
+    if(cmd.wait){p.botAt=m.tick+cmd.wait;break}
     shoot(m,p,{...cmd,round:m.round,hole:m.hole,version:p.version})
     break // stagger simultaneous planning work
   }

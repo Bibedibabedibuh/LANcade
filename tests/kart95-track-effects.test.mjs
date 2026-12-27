@@ -52,7 +52,7 @@ test('Rainbow blocks drop only the coins actually debited and cannot double-char
   }
 })
 test('A stone landing selects one near, middle or distant cue, including in Mirror',()=>{
-  for(const mirror of [false,true])for(const [range,tone] of [[6,'stompNear'],[30,'stompMid'],[65,'stompFar'],[110,undefined]]){
+  for(const mirror of [false,true])for(const [range,tone] of [[-10,'stompNear'],[6,'stompNear'],[30,'stompMid'],[65,'stompFar'],[88,'stompFar'],[110,undefined]]){
     const r=makeRace([{id:1,driver:0,profile:0,online:true}],{track:3,mode:'race',mirror,cc:1,laps:3,preset:'custom'})
     const p=r.players[0],flip=mirror?-1:1
     r.tick=40
@@ -65,6 +65,17 @@ test('A stone landing selects one near, middle or distant cue, including in Mirr
     for(let i=0;i<5;i++)step(r,new Map())
     assert.equal(p.stompTick,tick)
   }
+})
+test('Stone impacts survive skipped frames and each recorded landing plays once',async()=>{
+  const [r,p]=solo(3)
+  const {events,send}=mixer(packs[0].audio)
+  const emit=()=>send({settings:r.settings,phase:'running',round:1,tick:r.tick},{...p})
+  await emit()
+  Object.assign(r.stones[0],{z:10,v:-64,phase:2})
+  for(let i=0;i<3;i++)step(r,new Map())
+  await emit()
+  await emit()
+  assert.deepEqual(events.filter(e=>e.key.startsWith('stomp')).map(e=>e.key),['stompNear'])
 })
 test('An attached mole overrides the ground cue until a star removes it',()=>{
   const [r,p]=solo(7)

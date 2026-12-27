@@ -1,9 +1,11 @@
+import {landscape} from './materials.js'
+
 // Split the original sky strip by palette. Keep silhouettes fixed on the
 // near plane, and move the clouds and distant details behind them.
 export function layeredSky(source,road){
-  // On Alpine Pass the snow caps and clouds share colours. Moving one
-  // palette layer also moves pieces of the mountains across the skyline.
-  if(road.art.key.startsWith('horizons/')&&road.art.name.startsWith('Alpine Pass'))return ()=>source
+  // Ghost outlines and faces, like Alpine snow caps, span both palette
+  // groups. Keep each panorama intact while the camera turns.
+  if(['wood','mountain'].includes(landscape(road).type))return ()=>source
   const copy=()=>{
     const el=document.createElement('canvas')
     el.width=source.width;el.height=source.height
@@ -26,7 +28,7 @@ export function layeredSky(source,road){
     for(let i=y*1024;i<(y+1)*1024;i++){
       const r=a.data[4*i],g=a.data[4*i+1],blue=a.data[4*i+2]
       const cloud=r>216&&g>205&&blue>197
-      const distant=theme===7||theme===5&&classic||theme===0&&classic&&blue>32||
+      const distant=theme===7||theme===5&&classic||
         theme===6&&classic&&r>170&&g<162||theme===1&&!classic&&blue>=g&&r>90||
         theme===3&&!classic&&r>242||theme===5&&!classic&&r>22&&blue>46||
         theme===4&&classic&&blue>200||cloud
@@ -55,7 +57,7 @@ export function scenery(c,road,cam,yaw,horizon){
   const {w,tick:t}=cam
   const name=road.name
   const ember=name.startsWith('Bowser Castle'),space=name.startsWith('Rainbow')
-  const fog=name.startsWith('Ghost'),frost=/^(Vanilla|Frigid|Alpine)/.test(name)
+  const wood=cam.light.style.type==='wood',fog=name.startsWith('Ghost'),frost=/^(Vanilla|Frigid|Alpine)/.test(name)
   const jungle=/^(Evening|Jungle|Rice)/.test(name)
   const desert=/^(Sparkle|Choco|Sunrise)/.test(name)
   c.save()
@@ -63,7 +65,7 @@ export function scenery(c,road,cam,yaw,horizon){
     for(let i=0;i<5;i++){
       const u=((i*163+t*.14-yaw*112)%900+900)%900-90
       for(let j=0;j<7;j++){
-        c.fillStyle='#bad6ff0b'
+        c.fillStyle=wood?'#1010100b':'#bad6ff0b'
         c.fillRect(Math.floor(u+j*6),horizon-5+Math.round(3*Math.sin(i+j*.4)),111-12*j,5)
       }
     }
@@ -75,7 +77,7 @@ export function scenery(c,road,cam,yaw,horizon){
     const phase=((t*.008+i*.618)%1+1)%1
     const y=Math.floor(horizon*(space?.1+.85*((i*17)%47)/47:ember||jungle?1.18-phase*.92:frost?phase*1.32:.55+phase*.52))
     c.globalAlpha=(space?.68:.45)*(.55+.45*Math.sin(i+t*.08))
-    c.fillStyle=ember?'#ff8b27':space?'#ffbaff':frost?'#fff':jungle||fog?'#e7ff76':desert?'#ffca81':'#ffeaa2'
+    c.fillStyle=wood?cam.light.style.particle:ember?'#ff8b27':space?'#ffbaff':frost?'#fff':jungle||fog?'#e7ff76':desert?'#ffca81':'#ffeaa2'
     c.fillRect(x,y,space||jungle?3:2,1)
     if(space||ember||jungle)c.fillRect(x+1,y-1,1,3)
   }

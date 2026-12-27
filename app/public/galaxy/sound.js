@@ -70,7 +70,7 @@ function music(){
   }
 }
 function say(text,priority=false){
-  if(!enabled||!ctx||!window.speechSynthesis)return
+  if(globalThis.LANcadeAudio?.effects===false||!enabled||!ctx||!window.speechSynthesis)return
   const local=speechSynthesis.getVoices().filter(v=>v.localService)
   const voice=local.find(v=>v.lang.startsWith('en'))||local.find(v=>v.lang.startsWith('de'))
   if(!voice)return
@@ -92,8 +92,8 @@ export const sound={
     if(!ctx){
       ctx=new AudioContext()
       master=ctx.createGain();master.gain.value=.46;master.connect(ctx.destination)
-      musicBus=ctx.createGain();musicBus.gain.value=musicLevel;musicBus.connect(master)
-      effectsBus=ctx.createGain();effectsBus.gain.value=effectsLevel;effectsBus.connect(master)
+      musicBus=ctx.createGain();musicBus.gain.value=window.lancadeRoomMusic===false?0:musicLevel;if(globalThis.LANcadeAudio?.music!==false)musicBus.connect(master)
+      effectsBus=ctx.createGain();effectsBus.gain.value=effectsLevel;if(globalThis.LANcadeAudio?.effects!==false)effectsBus.connect(master)
       syncLocal()
       setInterval(music,50)
     }
@@ -203,3 +203,10 @@ export const sound={
     }
   }
 }
+
+window.addEventListener('lancaderoommusic',({detail})=>{
+  if(detail)sound.unlock()
+  if(!musicBus)return
+  musicBus.gain.cancelScheduledValues(ctx.currentTime)
+  musicBus.gain.setTargetAtTime(detail===false?0:musicLevel,ctx.currentTime,.01)
+})

@@ -54,18 +54,18 @@ test('LAN reverse decelerates independently and slip effects stop in the air',()
   assert.equal(tyreSlip({v:16,drift:true,air:1}),false)
 })
 
-test('Coin award caps at ten, each adds 0.6 percent of unladen top speed',()=>{
+test('Coin award counts past ten, only the first ten add 0.6 percent each',()=>{
   const r=race(),p=r.players[0]
   p.coins=9;equip(p,20);tick(r,FIRE)
-  assert.equal(p.coins,10)
+  assert.equal(p.coins,11)
   let base
-  for(let coins=0;coins<=10;coins++){
+  for(const coins of [0,1,2,3,4,5,6,7,8,9,10,11,100,1000]){
     const run=race(1),kart=run.players[0]
     kart.coins=coins
     // Keep the kart on the same straight tile until engine force settles.
     for(let n=0;n<1300;n++){kart.x=166.7;kart.y=5;tick(run,GAS)}
     base??=kart.v
-    assert.ok(Math.abs(kart.v/base-1-coins*.006)<.002)
+    assert.ok(Math.abs(kart.v/base-1-Math.min(coins,10)*.006)<.002)
   }
 })
 

@@ -69,6 +69,7 @@ function sync(){
   if(show===body.classList.contains('lc-pre'))return
   wall.hidden=!show
   body.classList.toggle('lc-pre',show)
+  window.frameElement?.classList.toggle('room-open',show)
   if(show)pane.scrollTop=0
 }
 const observer=new MutationObserver(sync)

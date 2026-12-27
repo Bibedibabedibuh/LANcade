@@ -1,3 +1,5 @@
+import {options,defaults,calls} from '../../public/triggerfriends/operations.js'
+import {tacticalMatch,tacticalTick,tacticalInput,tacticalView} from './tactics.mjs'
 import {randomInt} from 'node:crypto'
 import {Presentation,honors} from '../../presentation.mjs'
 import {series} from './rounds.mjs'
@@ -10,7 +12,7 @@ const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
 export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
-  const record=series(),settings={duration:0,goal:0,mode:0,teams:0,lives:3,waveDuration:0,strength:0,zombieCount:0}
+  const record=series(),settings={...defaults,duration:0,goal:0,mode:3,teams:0,friendlyFire:0,lives:3,waveDuration:0,strength:0,zombieCount:0}
   let game,arena=0,layout=0,closed=false,started=0,steps=0,serial=0,training=false
   const rider=id=>game?.players.find(p=>p.id===id)
   const humans=()=>[...clients.values()].filter(online)
@@ -22,10 +24,10 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     return seats.map((c,slot)=>{
       const side=c.team??Number(balance[0]>balance[1])
       if(c.team==null)balance[side]++
-      const team=settings.mode===2?0:settings.teams?side:null
+      const team=settings.mode===2?0:settings.mode>=3||settings.teams?side:null
       const avatar=available.has(c.avatar)?c.avatar:available.values().next().value
       available.delete(avatar)
-      return {team,id:c.id,name:c.level==null?c.name:animals[avatar]+' · Bot',level:c.level,avatar,slot,online:c.level!=null||online(c)}
+      return {team,id:c.id,name:c.level==null?c.name:calls[avatar]+' · Bot',level:c.level,avatar,slot,online:c.level!=null||online(c)}
     })
   }
   function status(){
@@ -39,7 +41,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     const lobby=game?null:{phase:'lobby',arena,layout,players:lineup(),...settings,
       ...modeRules(humans().length+bots.length,settings),lives:settings.lives}
     function packet(p){
-      const state=game?view(game,p):lobby
+      const state=game?(game.mode>=3?tacticalView:view)(game,p):lobby
       return JSON.stringify({type:'state',state:{...state,session,hostId:host.id,report:show.snapshot()}})
     }
     for(const c of clients.values()){
@@ -52,12 +54,15 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     if(!game||closed||game.phase==='finished')return
     const target=Math.floor((clock()-started)*RATE/1000)
     while(steps<target&&game.phase!=='finished'){
-      tick(game);steps++
+      if(game.mode>=3)tacticalTick(game);else tick(game)
+      steps++
     }
     if(game.phase!=='finished')return
     const players=game.players,people=players.filter(p=>p.level==null)
-    if(!session)record(game)
-    show.begin(players.length,honors(players.filter(p=>!p.dnf),[
+    if(!session&&game.mode<3)record(game)
+    show.begin(players.length,honors(players.filter(p=>!p.dnf),game.mode>=3?[
+      ['missions','Spezialist','Missionsaktionen'],['clutches','Letzter im Team','Allein gegen mehrere gewonnen'],['damage','Volltreffer','Schaden an Gegnern']
+    ]:[
       ['ricochets','Über Bande','Abschüsse nach Abprall'],['damage','Holzwurm','Schaden an Gegnern'],
       ['slides','Parkettprofi','Rutschmanöver']
     ]),()=>broadcast())
@@ -70,16 +75,16 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     const issue=startProblem({...modeRules(players.length,settings),players})
     if(issue)return send(ws,{type:'error',message:issue})
     show.stop()
-    game=match(players,randomInt(0x7fffffff),arena,layout,settings)
+    game=settings.mode>=3?tacticalMatch(players,randomInt(0x7fffffff),arena,settings):match(players,randomInt(0x7fffffff),arena,layout,settings)
     training=!session&&humans().length===1
     started=clock();steps=0
-    if(!training)onStart?.(humans().map(c=>c.id),3000)
+    if(!training)onStart?.(humans().map(c=>c.id),settings.mode>=3?settings.buyTime*1000:3000)
     broadcast()
   }
   function handle(c,ws,m){
     if(m.type==='input'){
       advance()
-      if(game)input(game,rider(c.id),m)
+      if(game)(game.mode>=3?tacticalInput:input)(game,rider(c.id),m)
       return
     }
     const owner=c.id===host.id
@@ -94,17 +99,23 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       show.stop();game=null;broadcast()
     }else if(!game){
       const idx=bots.findIndex(b=>b.id===m.id)
-      if(m.type==='arena'&&Number.isInteger(m.arena)&&arenas[m.arena])arena=m.arena
+      if(m.type==='arena'&&Number.isInteger(m.arena)&&arenas[m.arena]&&(settings.mode<3||m.arena<5))arena=m.arena
       else if(m.type==='layout'&&Number.isInteger(m.layout)&&layouts[m.layout])layout=m.layout
       else if(m.type==='duration'&&(m.value===0||durations.includes(m.value)))settings.duration=m.value
       else if(m.type==='goal'&&(m.value===0||m.value===-1||goals.includes(m.value)))settings.goal=m.value
-      else if(m.type==='mode'&&Number.isInteger(m.value)&&modes[m.value])settings.mode=m.value
+      else if(m.type==='mode'&&Number.isInteger(m.value)&&modes[m.value]){
+        if(settings.mode===4&&m.value<3)arena+=5
+        if(m.value>=3)arena%=5
+        settings.mode=m.value
+      }
       else if(m.type==='teams'&&[0,1].includes(m.value))settings.teams=m.value
+      else if(m.type==='friendlyFire'&&[0,1].includes(m.value))settings.friendlyFire=m.value
       else if(m.type==='waveDuration'&&(m.value===0||waveDurations.includes(m.value)))settings.waveDuration=m.value
       else if(m.type==='zombieCount'&&(m.value===0||zombieCounts.includes(m.value)))settings.zombieCount=m.value
       else if(m.type==='strength'&&(m.value===0||zombieStrengths.includes(m.value)))settings.strength=m.value
       else if(m.type==='lives'&&livesOptions.includes(m.value))settings.lives=m.value
-      else if(m.type==='team'&&settings.teams&&settings.mode!==2&&[0,1].includes(m.value)){
+      else if(Object.hasOwn(options,m.type)&&options[m.type][1].includes(m.value))settings[m.type]=m.value
+      else if(m.type==='team'&&(settings.mode>=3||settings.teams)&&settings.mode!==2&&[0,1].includes(m.value)){
         const seat=clients.get(m.id)||bots[idx]
         if(!seat)return
         for(const p of lineup())(clients.get(p.id)||bots.find(b=>b.id===p.id)).team=p.team
@@ -118,7 +129,8 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
         else if(m.type==='add'||m.type==='fill'){
           do{
             if(clients.size+bots.length>=12)break
-            bots.push({id:'htf-bot-'+(++serial),level:m.level})
+            const previous=bots.at(-1)
+            bots.push({id:'htf-bot-'+(++serial),level:previous?.level??m.level,team:previous?.team})
           }while(m.type==='fill')
         }
       }else return

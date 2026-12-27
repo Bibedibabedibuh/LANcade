@@ -20,6 +20,29 @@ function trap(s,owner,p){
 }
 function run(s,n){for(let i=0;i<n&&s.phase==='play';i++)tick(s)}
 
+test('Deathmatch und Last Tail Standing · Leicht lässt Zeit für Gegenwehr',()=>{
+  for(const mode of [0,1]){
+    const seats=roster(2)
+    seats[1].level=0
+    const s=match(seats,42,0,0,{mode}),[human,bot]=s.players
+    s.t=0;s.blocks=[];s.map.doors=[]
+    place(human,10,10)
+    place(bot,15,10)
+    bot.a=Math.PI
+    bot.bag.push({k:2,ammo:24,stock:48,heat:0,ready:0})
+    bot.slotGun=1
+    const shots=[]
+    for(let i=0;i<100;i++){
+      // Keep the strafing bot inside the same firing lane for the entire burst.
+      bot.x=15;bot.y=10
+      tick(s)
+      if(bot.lastShot===s.t)shots.push(s.t)
+    }
+    assert.equal(shots[0],49)
+    assert.equal(shots[2]-shots[1],34)
+  }
+})
+
 test('Team Deathmatch summiert Abschüsse und vergibt geteilte Plätze',()=>{
   const s=game(4,{teams:1,goal:2}),[a,b,c,d]=s.players
   trap(s,a,b);tick(s)
@@ -35,7 +58,7 @@ test('Verbündete blockieren keine Schüsse und sind vor Fallen, Explosionen und
   a.bag.push({k:8,ammo:2,stock:2,heat:0,ready:0});a.slotGun=1
   assert(input(s,a,{seq:1,tick:s.t,seed:s.seed,x:0,y:0,a:0,fire:true}))
   tick(s)
-  assert.equal(b.hp,24);assert.equal(c.hp,100)
+  assert.equal(b.hp,45);assert.equal(c.hp,100)
   a.spin={next:new Map(),id:10,end:30}
   s.traps.push({owner:a,x:c.x,y:c.y,armed:0,end:90,k:7,id:8})
   s.shots.push({owner:a,k:4,x:c.x,y:c.y,end:1,id:9})
@@ -274,8 +297,8 @@ test('Nur der Host ändert Modus, Leben und Teams. Leere Gegenseite blockiert de
   const room=createGame({host:a})
   try{
     room.connect(host,a);room.connect(guest,b)
-    guest.cmd('mode',2);host.cmd('mode',4);host.cmd('lives',0)
-    assert.equal(host.state.mode,0);assert.equal(host.state.lives,3)
+    guest.cmd('mode',2);host.cmd('mode',5);host.cmd('lives',0)
+    assert.equal(host.state.mode,3);assert.equal(host.state.lives,3)
     host.cmd('mode',1);host.cmd('teams',1);host.cmd('lives',7)
     guest.cmd('team',0,b.id)
     assert.equal(host.state.players[1].team,1)
@@ -285,4 +308,26 @@ test('Nur der Host ändert Modus, Leben und Teams. Leere Gegenseite blockiert de
     assert.equal(guest.state.mode,1);assert.equal(guest.state.phase,'play')
     assert.equal(guest.state.players[1].lives,7)
   }finally{room.close()}
+})
+
+for(const mode of [0,1,2])test('Friendly Fire · Teamtreffer in Modus '+mode+' zählen nicht als Abschuss',()=>{
+  const s=game(4,{mode,teams:1,friendlyFire:1}),[a,b,c]=s.players
+  place(a,4);place(c,5);place(b,7)
+  c.hp=10
+  a.bag.push({k:8,ammo:2,stock:2,heat:0,ready:0});a.slotGun=1
+  input(s,a,{seq:1,tick:s.t,seed:s.seed,x:0,y:0,a:0,fire:true})
+  tick(s)
+  assert.equal(view(s,a).friendlyFire,1)
+  assert.equal(c.alive,false);assert.equal(b.hp,100)
+  assert.equal(a.kills,0);assert.equal(a.damage,0);assert.equal(a.score,0)
+  assert.equal(c.cause.friendly,true)
+})
+
+test('Last Tail Standing · zehn Bots finden auch zwei reglose Gegner in äußeren Startbereichen',()=>{
+  const players=roster(12).map((p,i)=>({...p,team:i===1?0:i===2?1:i%2,level:i<2?undefined:1}))
+  for(let arena=0;arena<10;arena++){
+    const s=match(players,100+arena,arena,0,{mode:1,lives:1,teams:1})
+    run(s,240*RATE)
+    assert.equal(s.phase,'finished',s.map.name)
+  }
 })

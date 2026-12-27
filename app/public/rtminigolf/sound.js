@@ -25,6 +25,6 @@ export function sound(type,own=true){
     gain.gain.setValueAtTime(.0001,at)
     gain.gain.exponentialRampToValueAtTime(own?.105:.024,at+.005)
     gain.gain.exponentialRampToValueAtTime(.0001,at+len*1.6)
-    osc.connect(gain).connect(ctx.destination);osc.start(at);osc.stop(at+len*1.7)
+    if(globalThis.LANcadeAudio?.effects!==false)osc.connect(gain).connect(ctx.destination);osc.start(at);osc.stop(at+len*1.7)
   })
 }
