@@ -31,11 +31,19 @@ async function run(){
     return p
   }
   const host=await player('',1600)
-  for(const width of [1600,1366,1100,900,720,390]){
+  for(const width of [1920,1600,1366,1100,900,720,390,320]){
     await host.setViewportSize({width,height:900})
+    await host.locator('[data-game=cableclash] .facts .card-rating').waitFor()
     const diffs=await host.evaluate(async()=>{
       await document.fonts.ready
       const cards=[...document.querySelectorAll('#gameCards article.card')]
+      for(const c of cards){
+        const rating=c.querySelector('.facts .card-rating')
+        if(!rating||rating.hidden||c.querySelector('.art .card-rating')||!c.querySelector('.card-count').hidden)
+          throw Error('Unexpected card facts for '+c.dataset.game)
+        rating.querySelector('strong').textContent='4,8'
+        rating.querySelector('span').textContent='(123)'
+      }
       const measure=c=>[c,...c.querySelectorAll('.art,h3,.actions')].flatMap(el=>{
         const {x,y,width,height}=el.getBoundingClientRect()
         return [x,y,width,height]
@@ -47,12 +55,18 @@ async function run(){
           c.querySelector('.end').hidden=kind!=='mine'
           c.querySelector('.watch').hidden=kind!=='open'
           c.querySelector('.facts span').textContent=kind==='done'?'Runde beendet':'Offen'
+          const count=c.querySelector('.card-count')
+          count.hidden=false
+          count.textContent='12 / 12'
           const faces=c.querySelector('.roomFaces')
           faces.hidden=false
           faces.innerHTML='<span class="avatar"></span>'
         }
         cards.forEach((c,i)=>{
           const now=measure(c)
+          const facts=c.querySelector('.facts'),rating=c.querySelector('.card-rating').getBoundingClientRect()
+          if(facts.scrollWidth>facts.clientWidth+1||Math.abs(rating.right-facts.getBoundingClientRect().right)>1)
+            diffs.push([kind,c.dataset.game,'rating overflow',facts.scrollWidth,facts.clientWidth])
           if(now.some((n,k)=>Math.abs(n-before[i][k])>0.5))diffs.push([kind,c.dataset.game,before[i],now])
         })
       }

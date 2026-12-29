@@ -1,3 +1,4 @@
+import {shortFinale} from './rivalry.js'
 import {ceremony} from '../ceremony.js'
 import {achievementPoints} from '../galaxy/results.js'
 import {standings,metric,seconds,number,SURVIVAL_BONUS,titles as achievements} from './standings.js'
@@ -58,7 +59,7 @@ export function createReport({host,send,icons,titles,note}){
     const unit=achievementPoints(elapsed/1000)
     view.update({host:host(),session,send,awards,count:players.length,
       timing:{...report,elapsed:report.elapsed+performance.now()-received},
-      meta:titles[mode]+' · '+Math.floor(Math.max(0,elapsed)/60000)+':'+String(Math.floor(Math.max(0,elapsed)/1000)%60).padStart(2,'0'),
+      meta:shortFinale(state)||titles[mode]+' · '+Math.floor(Math.max(0,elapsed)/60000)+':'+String(Math.floor(Math.max(0,elapsed)/1000)%60).padStart(2,'0'),
       canAdvance:players.some(p=>p.id===you&&!p.quit),again:host()&&(()=>send('reset')),
       columns:battle?['Aus nach','Bonus','Wertung']:['Basis','Bonus','Gesamt'],
       description:solo?'Solo-Runde · Persönliche Statistik':

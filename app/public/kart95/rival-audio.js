@@ -10,7 +10,7 @@ const live=q=>q.online!==false&&!q.eliminated&&!q.dnf&&q.finish==null&&!q.ghost&
 // listener's heading rather than the rotating spectator camera.
 export function traffic(s,p,before,previous,wallKey){
   const events=new Map()
-  let engine,pass
+  let engine,pass,star
   if(s.tick<0||p.finish!=null||p.dnf||p.eliminated)return {events}
   const dt=previous?s.tick-before.tick:0
   const compare=dt>0&&dt<=15&&before.tick>=0
@@ -31,6 +31,7 @@ export function traffic(s,p,before,previous,wallKey){
       engine={d,pan,family:engineFamily(q),gain:(7-band)*.012,
         rate:(.45+Math.max(0,q.v||0)*.031)*(1+.15*doppler)}
     }
+    if(q.star&&(!star||d<star.d))star={d,pan,gain:.48*(1-d/36),seat:seat(q)}
     if(!tracked)continue
     // Sub_sound.asm sound_rankdown selects the kart now one place ahead.
     if(lost&&q.rank===p.rank-1&&old.rank>previous.rank)pass=voice(q)
@@ -47,6 +48,6 @@ export function traffic(s,p,before,previous,wallKey){
     if(q.dxClash!==p.dxClash)impact('clash','dxclash','dxClash')
     if(q.dxBoom!==p.dxBoom)impact('boom','dxboom','dxBoom')
   }
-  return {engine,events,pass}
+  return {engine,events,pass,star}
 }
 export const passSound=p=>voice(p)??'pass'

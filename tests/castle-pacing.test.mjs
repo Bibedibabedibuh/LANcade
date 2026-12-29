@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Battle} from '../app/games/castle/battle.mjs'
-import {waveSize,valid,manaRegen,settings,defaults,researchCost,researchLock,nextXP,upgrade} from '../app/public/castle/rules.js'
+import {waveSize,valid,manaRegen,settings,defaults,researchCost,researchLock,nextXP,upgrade,lastFlag} from '../app/public/castle/rules.js'
 import {phaseFor,paceFor,researchSeconds,upgradeSeconds,combatWave,stoneQuota} from '../app/public/castle/pacing.js'
 
 function start(waves,n=1,xp=100){
- return new Battle({...defaults,mode:0,waves,xp},
+ return new Battle({...defaults,mode:waves===lastFlag?1:0,waves,xp},
   Array.from({length:n},(_,slot)=>({slot,k:slot%9,id:String(slot)})))
 }
 test('Jede Spieldauer verwendet in Vorschau und Simulation denselben Ausbauplan',()=>{
@@ -14,7 +14,7 @@ test('Jede Spieldauer verwendet in Vorschau und Simulation denselben Ausbauplan'
  assert.deepEqual(paceFor(benchmark).stages.map(s=>s.cost),[4,71,195,391])
  assert.deepEqual([0,1,2,3,4,5,6].map(i=>researchSeconds(i)),[90,150,240,90,120,150,90])
  for(const waves of settings.waves[1]){
-  const game=start(waves),t=game.teams[0],p=paceFor(t)
+  const game=start(waves,waves===lastFlag?2:1),t=game.teams[0],p=paceFor(t)
   assert.equal(t.waves,waves)
   assert.equal(t.stone,p.openingStone)
   const snap=JSON.parse(JSON.stringify(game.snapshot(t))).team

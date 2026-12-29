@@ -41,6 +41,8 @@ beispiel: {
 
 Trage das Spiel in [host-layout.js](../app/public/host-layout.js) ein. Ordne zuerst Modus und Teams, dann Karte oder Strecke mit Vorschau, danach Ziel, Dauer und Startwerte an. Erklärungen gehören in die Hilfe. Direkte Startwarnungen bleiben bei der betroffenen Entscheidung oder beim Start.
 
+Bei Galaxy Brawl wählt die Raumleitung zuerst den Startsektor, danach den Spielmodus und die Parameter. Die Sektorvorschau ist ab 1200 Pixeln Fensterbreite beim Betreten geöffnet. Gäste können die Vorschau auf- und zuklappen.
+
 | Variante | Einsatz | Beispiele |
 | --- | --- | --- |
 | `inline` | Kurze Zusatzoptionen direkt bei der Grundauswahl | Galopp Blitz, Kickring, Toybox TNT, Galaxy Brawl |
@@ -53,6 +55,14 @@ Verschiebe die ursprünglichen Felder nach dem Aufbau der Hilfe. Behalte IDs, Ev
 Für eigene Zustandsmodelle `custom: true` wählen, [roomMenu](../app/public/room-menu.js) mit den vorhandenen DOM-Knoten aufrufen und nach jedem bestätigten Zustand `update(host, values, count, blocked)` ausführen. Beim Ersetzen der Ansicht `dispose()` aufrufen. Bei einer verspäteten Initialisierung den Wechsel über `lancaderoommenu` melden.
 
 ### Darstellung und Bedienung
+
+Unter Tastenbelegung und Musik bindet [room-tools.js](../app/public/room-tools.js) die [Spielbewertung](../app/public/room-rating.js) einmal pro Lobby ein. Host und Gäste können nur mit einem angemeldeten LANdash-Konto bewerten. Zuschauer und lokale Profile sehen den Durchschnitt und die Stimmenzahl. Die Namen der Bewertenden sind nur mit gültiger Anmeldung sichtbar.
+
+[game-ratings.mjs](../app/game-ratings.mjs) zählt pro Spiel eine Stimme je LANdash-Konto. Das gemeinsame Tabmenü bietet vor der ersten Stimme **Jetzt bewerten!** und fünf Sterne. Ein Klick auf den Durchschnitt öffnet die Auswahl erneut. Spielkarten und Spielräume verwenden denselben [LANdash-Durchschnitt](LANDashboard.md#gemeinsamer-bewertungsstand) mit der Anzahl der Stimmen in Klammern. Bei verbundenem Profil zeigt der Tooltip im Spielraum die Nicknames der Bewertenden. Angemeldete Spieler sehen diese auch auf den Spielkarten. Solange kein globaler Stand vorliegt, zählen für den lokalen Durchschnitt nur Profilstimmen.
+
+Bei der Rückkehr zur Party-Lobby fragt LANcade nach einer Bewertung, wenn der Spieler bei LANdash angemeldet ist, bei diesem Besuch mitgespielt und noch keine Stimme abgegeben hat. **Später** und Escape schließen die Frage ohne Wertung. Sie erscheint frühestens nach dem nächsten Mitspielen erneut. Zuschauer, reine Menübesuche und automatische Rundenwechsel in einer Party-Session bleiben ohne Abfrage. Der Server erkennt die Teilnahme in der Phase `running` über `playerIds` oder `portraitKeys`. Prüfe den Ablauf mit `tests/exit-rating.cjs`.
+
+Der Windows-Host speichert die Bewertungen mit Anzeigenamen lokal unter `%LOCALAPPDATA%\LANcade\ratings.json` und synchronisiert Profilstimmen über [LANdash](LANDashboard.md#persönliche-spielbewertungen). Testserver und der eigenständige Handheld-Server halten lokale Stimmen im Arbeitsspeicher. Raumwechsel, Standardwerte und Revanchen setzen keine Stimmen zurück. Prüfe neue Lobbys mit `tests/room-host-layout.cjs`, die Sichtbarkeit mit `tests/guest-boundary.test.mjs` und die Speicherung mit `tests/game-ratings.test.mjs`.
 
 - Ab 960 × 520 Pixeln verfügbarer Spielfläche stehen die drei Spalten nebeneinander. In kleineren Ansichten bleiben sie in gleicher Reihenfolge untereinander erreichbar. **Spieler** springt dort zur Liste.
 - Auf breiten Bildschirmen stehen Genre, Titel, Spielerzahl und Kurzbeschreibung rechtsbündig unten links vor dem abgedunkelten Bild. Das Seitenmenü beginnt 8 Pixel unter der Unterkante der linken Überschrift. Sein Hintergrund geht ohne Trennlinie in die erste Spalte über.

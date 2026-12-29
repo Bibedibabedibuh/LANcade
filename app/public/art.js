@@ -157,7 +157,7 @@ function covers(){
   const duel=new Image()
   duel.onload=()=>$('#throneArt').getContext('2d').drawImage(duel,0,0,960,494)
   duel.src='/thronewars/duel.png'
-  for(const id of ['kickArt','fightArt','jetoniArt','galoppArt','aimgottArt','galaxyArt','panicArt','brickArt','bugbustersArt','castleArt','toyboxtntArt','triggerArt','motocrossArt','jetpackjumbleArt','pogoArt','cableclashArt','jumpprixArt','tauziehenArt']){
+  for(const id of ['kickArt','fightArt','jetoniArt','galoppArt','aimgottArt','galaxyArt','panicArt','brickArt','bugbustersArt','castleArt','toyboxtntArt','triggerArt','funtracksArt','motocrossArt','jetpackjumbleArt','pogoArt','cableclashArt','jumpprixArt','tauziehenArt']){
     const node=$('#'+id),image=new Image()
     if(!node)continue
     image.onload=()=>node.getContext('2d').drawImage(image,0,0)

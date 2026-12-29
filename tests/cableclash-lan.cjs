@@ -85,6 +85,8 @@ async function run(){
   const g=guests[0]
   g.send({...turn,seq:2})
   await until(()=>g.ack.accepted===false)
+  assert.equal(g.ack.requestSeq,2)
+  assert.equal(g.ack.seq,1)
   g.sock.terminate()
   await until(()=>h.state.players.some(p=>!p.online))
   const back=g.reconnect()

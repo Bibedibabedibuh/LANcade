@@ -2,12 +2,34 @@
 export const DX=[0,1,0,-1,1,1,-1,-1], DY=[-1,0,1,0,-1,1,1,-1]
 export const directionOf=(x,y)=>x>0?(y<0?4:y>0?5:1):x<0?(y<0?7:y>0?6:3):y<0?0:y>0?2:-1
 export const FUSE=144, FIRE=18, RATE=60
+export const FAST_FORWARD=8
+export function botsOnly(s){
+  if(s?.phase!=='play'||s.t<0)return false
+  let bots=0
+  for(const p of s.players){
+    if(p.dnf)continue
+    // A disconnected seat may return. Revenge ghosts can still intervene.
+    if(p.level==null&&(p.alive||p.ghost))return false
+    if(p.level!=null&&p.alive)bots++
+  }
+  return bots>=2
+}
+export const WARNING_TICKS=42
+export const concealed=(b,slot,t)=>b.disguise&&b.owner!==slot&&b.at-t>WARNING_TICKS
 export const modes={classic:'Classic',revenge:'Revenge',team:'Team TNT',hot:'Hot Potato'}
 export const teams=['Rot','Blau']
 export const allied=(a,b)=>a.team!=null&&a.team===b.team&&a!==b
 export const facing8=[0,2,4,6,1,3,5,7]
-export const finale=s=>s.showdown?.final??((s.w>=17?120:90)*RATE+(s.extraTime||0))
+export const finale=s=>s.mode==='hot'?Infinity:s.showdown?.final??((s.w>=17?120:90)*RATE+(s.extraTime||0))
+export const GATE_LOCK=90
+export const gateExit=incoming=>(incoming+3)%4
 export const GHOST_COOLDOWN=8*RATE,FLIGHT=75
+export const canLand=(s,t)=>t+FLIGHT<finale(s)
+export function ghostStatus(s,p){
+  if(!canLand(s,Math.max(s.t,p.ghost.ready)))return 'Finale'
+  if(p.ghost.ready>s.t)return Math.ceil((p.ghost.ready-s.t)/RATE)+' s'
+  return aim(s,p.ghost).k<0?'Kein Ziel':'Bereit'
+}
 // A continuous clockwise rail. Each side aims perpendicular to the edge.
 export function aim(s,g){
   const {w,h}=s,r=g.rail
@@ -41,9 +63,12 @@ export function blocked(s,k,p){
   return k<0||'#X'.includes(s.grid[k])||(!p?.wallPass&&'+E'.includes(s.grid[k]))||
     (!p?.bombPass&&s.bombs.some(b=>b.k===k))
 }
-export function route(s,k,d,n){
+export function route(s,k,d,n,instant=false){
   const path=[]
   for(let i=0;i<n;i++){
+    // A Roller Skate crosses every tile in one tick. For ordinary kicks
+    // future cells can cool down before the bomb gets there.
+    if(instant&&(Array.isArray(s.fire)?s.fire.includes(k):s.fire.has(k)))break
     const t=next(s,k,d)
     if(blocked(s,t)||s.players.some(p=>p.alive&&cell(s,p)===t))break
     path.push(t);k=t

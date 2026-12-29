@@ -62,9 +62,14 @@ body.pad-connected :is(button,select):focus{outline:2px solid var(--mint);outlin
 #botList>div{display:flex;gap:6px;align-items:center;font-size:15px;font-weight:700;white-space:nowrap;padding:4px 6px;background:#312d62;border-radius:10px}
 #botList select{flex:1;padding:5px 2px;font-size:14px}
 #botList button{padding:0 6px;font-size:20px;line-height:28px;color:#ff9baf}
-#links{display:grid;gap:6px;font-weight:700}
-#links div{display:flex;align-items:center;justify-content:space-between;background:#161335df;border-radius:9px;color:var(--muted);gap:8px;padding:6px 10px}
-#links b{font-size:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#links{display:grid;gap:4px;font-weight:700;align-items:center;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+#direction{text-align:center;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#links b.changed{background:#fff3;color:white;box-shadow:0 0 0 3px currentColor;border-radius:4px}
+#links div{display:flex;align-items:center;flex-direction:column;background:#161335df;border-radius:9px;color:var(--muted);gap:2px;padding:5px;font-size:13px}
+#links b{font-size:21px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#links span{white-space:nowrap}
+#links span[data-seat]::after{content:" " attr(data-seat);color:white}
+#direction{max-width:82px}
 #target{color:var(--gold)}
 #attacker{color:#ff6779}
 .other[data-role=target]{outline:3px solid var(--gold);outline-offset:-3px}
@@ -84,15 +89,35 @@ body.pad-connected :is(button,select):focus{outline:2px solid var(--mint);outlin
 #play{height:100dvh;display:flex;align-items:center;justify-content:center;gap:clamp(12px,3vw,50px);--board:min(45dvh,52vw);padding:8px}
 #hud{width:clamp(200px,21vw,265px);display:flex;flex-direction:column;gap:clamp(9px,1.8vh,22px)}
 #hud .logo{font-size:clamp(32px,3.8vw,48px);margin-bottom:10px}
-.stats{padding:18px;display:grid;gap:14px;border-radius:16px}
+.stats{padding:18px;display:grid;gap:14px;border-radius:16px;
+  background:linear-gradient(125deg,#2c2765fa,#111232f7 80%);
+  box-shadow:inset 0 2px #cdd9ff3d,0 4px #110c32,0 12px 30px #09051b73}
 .stats h2{color:var(--mint);padding-bottom:12px;border-bottom:1px solid var(--line)}
 .stats div{display:flex;align-items:center;justify-content:space-between;gap:6px}
 small{font-weight:700;color:var(--muted)}
 .stats small{text-transform:uppercase;letter-spacing:.07em}
+#clockLabel:has(+ #rescue:not([hidden])){display:none}
+#rescue{padding:3px 6px;border-radius:6px;border:1px solid var(--mint);background:#103439;color:var(--mint);
+  font:800 16px/1.05 var(--title);letter-spacing:0;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-reduced-effects]) #rescue{animation:rescuePulse 1.1s ease-out}
+  @keyframes rescuePulse{8%{box-shadow:0 0 13px #71ffdbb0;background:#19565b}}
+}
 strong{font-variant-numeric:tabular-nums}
 #score{color:var(--gold)}
-#rule{text-shadow:0 2px 3px #100a29;font-size:16px;color:#fff}
-.controls,.options{display:flex;gap:6px}
+#rule{background:#121234dc;border-radius:10px;padding:9px 12px;
+  font-size:15px;line-height:1.35;color:#fff}
+.controls,.options,#watchTools{display:flex;gap:6px}
+#watchTools:not(:has(button:not([hidden]))),.practicing #fast{display:none}
+#hud #practice,#retry{background:#71ffdb;color:#141238}
+#hud #fast{font-size:13px}
+#hud:has(#practice:not([hidden])) #rule{font-size:13px}
+#task{position:absolute;inset:10% 5% auto;text-align:center;container-type:inline-size}
+#goal{color:var(--mint);font-size:clamp(16px,9cqw,32px)}
+#task p{margin:3% auto;font-size:clamp(12px,5.5cqw,19px);max-width:28ch;text-wrap:balance}
+#retry{padding:3% 6%;font-size:clamp(12px,5.5cqw,18px)}
+.practicing .stats div:nth-child(n+3){display:none}
+.departure{position:fixed;left:6px;top:calc(6px + var(--slot)*21dvh);width:min(6vw,9dvh);pointer-events:none;z-index:1}
 #play:has(#hint:not([hidden])) .controls{display:grid;grid-template-columns:repeat(2,1fr)}
 #hint{grid-column:1/-1}
 #hud button{flex:1;padding:9px 5px}
@@ -102,10 +127,14 @@ strong{font-variant-numeric:tabular-nums}
 .options button{font-size:14px}
 #boards{width:var(--board);position:relative;max-height:100%}
 canvas{display:block}
-#field,.other{width:100%;border-radius:14px;box-shadow:0 10px 26px #0a031f87}
-#field{touch-action:none;cursor:pointer}
+#field,.other{width:100%;aspect-ratio:620/1320;border-radius:14px;box-shadow:0 10px 26px #0a031f87}
+#field{touch-action:none;cursor:pointer;box-shadow:0 0 0 3px #10092e,0 12px 30px #080320aa}
 #rivals{width:min(32vw,43dvh);max-height:100%;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:7px;justify-content:center;overflow:auto}
 .other{min-width:0;border-radius:7px;cursor:zoom-in}
+.seat{min-width:0}
+.seat::before{content:attr(data-seat);display:block;text-align:center;color:#ddd9ff;background:#161335df;border-radius:5px;font:800 13px/15px var(--title)}
+.seat:has([data-role=target])::before{background:var(--gold);color:var(--ink)}
+.seat:has([data-role=attacker])::before{background:#ff8596;color:var(--ink)}
 .other:focus-visible,body.pad-connected .other:focus{outline:3px solid white;outline-offset:-3px}
 #preview{background:none;border:none;box-shadow:none;padding:0;width:min(78vw,40dvh);cursor:zoom-out}
 #preview canvas,#preview button{width:100%}
@@ -145,15 +174,20 @@ dialog::backdrop{background:#08051fb8}
   #play,#play.multi{--board:min(calc((100dvh - 120px)*.46),95vw);padding:55px 6px 57px;gap:7px}
   #play.multi{--board:min(calc((100dvh - 120px)*.46),72vw)}
   #play:has(#links:not([hidden])){--board:min(calc((100dvh - 153px)*.46),72vw);padding-top:88px}
-  #links{position:absolute;inset:52px 5px auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;font-size:12px}
-  #links div{min-width:0;padding:4px 7px;gap:4px}
+  #links{position:absolute;inset:52px 5px auto;grid-template-columns:minmax(0,1fr) minmax(50px,max-content) minmax(0,1fr);align-items:center;gap:4px;font-size:12px}
+  #direction{max-width:26vw}
+  #links div{min-width:0;flex-direction:row;justify-content:center;padding:4px;gap:4px}
+  #links span{font:700 14px/1 var(--title)}
   #links b{font-size:16px}
-  #fast{position:absolute;bottom:6px;left:5px;width:54%;height:43px}
+  #watchTools{position:absolute;bottom:6px;left:5px;width:54%;height:43px}
+  .departure{top:88px;width:min(9vw,6dvh);left:auto;right:calc(7px + var(--slot)*10vw)}
+  #hud #fast{font-size:11px;line-height:1.04}
   #hud{display:contents}
   #hud .logo,.stats h2,#rule,.controls small{display:none}
   .stats{position:absolute;inset:4px 5px auto;display:flex;justify-content:space-around;gap:4px;padding:4px;border-radius:11px}
   .stats div{flex-direction:column;gap:1px}
   .stats small{font-size:11px}
+  #rescue{font-size:12px;padding:0 3px}
   .stats strong{font-size:21px}
   .controls,.options{position:absolute;bottom:6px;gap:4px;height:43px}
   .controls{left:5px;right:43%}
@@ -163,6 +197,8 @@ dialog::backdrop{background:#08051fb8}
   #hud button{font-size:clamp(11px,3.45vw,15px);padding:4px 2px}
   #rivals,#play.duel #rivals{width:21vw;grid-template-columns:1fr;gap:4px;scrollbar-width:thin}
   #rivals:has(:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* Leave room for six rows of seat labels and the controls on short phones. */
+  #play:not(.finale) #rivals:has(>.seat:nth-child(11)){max-width:max(58px,calc((100dvh - 270px)*.156 + 4px))}
   #banner{font-size:28px}
 }
 @media(orientation:landscape) and (max-height:480px){
@@ -177,34 +213,41 @@ dialog::backdrop{background:#08051fb8}
   .stats h2{font-size:20px;padding-bottom:5px}
 }
 @media(max-width:355px){
+  #rescue{font-size:11px;padding:0 1px}
   #botList{grid-template-columns:1fr}
 }
 
 /* Preserve the playing side when the final pair replaces the thumbnail grid. */
-#play.finale{--board:min(46dvh,calc((94vw - clamp(200px,21vw,265px) - 16px)/2));gap:2vw}
-#play.finale #rivals{width:var(--board);grid-template-columns:minmax(0,1fr);gap:0;overflow:hidden}
+#play.finale:where(:not(.fromRing,.practicing)){--board:min(46dvh,calc((94vw - clamp(200px,21vw,265px) - 16px)/2));gap:2vw}
+#play.finale:where(:not(.fromRing,.practicing)) #rivals{width:var(--board)}
+#play.finale #rivals{grid-template-columns:minmax(0,1fr);gap:0;overflow:hidden}
+#play.finale.practicing #rivals{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 #play.finale .other{border-radius:14px}
 #play.finale .other[data-role=rival]:not(:focus){outline:3px solid var(--gold);outline-offset:-3px}
 #play.finale #links{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;
   gap:4px;border:1px solid #645b92;border-radius:10px;padding:8px;
   background:linear-gradient(105deg,#153f48,#181632 48%,#533448)}
-#play.finale #links div:last-child{order:-1}
 #play.finale #links div{min-width:0;padding:0;justify-content:center;background:none}
 #play.finale #links span{display:none}
-#play.finale #links::before{content:'VS';font:800 21px/1 var(--title);color:white;transform:skewX(-10deg)}
+#play.finale #direction{font:800 21px/1 var(--title);color:white;transform:skewX(-10deg)}
 #play.finale #attacker{color:var(--mint)}
 #play.finalWatch #boards{display:contents}
 #play.finalWatch #field,#play.finalWatch .stats div:nth-child(n+3){display:none}
 #play.finalWatch #rivals{width:calc(2 * var(--board) + 2vw);gap:2vw;grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(prefers-reduced-motion:no-preference){
-  #play.finale #links{animation:finalPair 1.8s ease-out}
+  #play.announce #links{animation:finalPair 1.8s ease-out}
   @keyframes finalPair{0%{transform:translateY(-6px)}20%{filter:brightness(1.45);transform:translateY(0)}100%{filter:brightness(1)}}
 }
 @media(max-width:780px) and (orientation:portrait),(max-width:520px){
-  #play.finale:has(#links){--board:min(calc((100dvh - 155px)*.46),46vw);padding-top:88px}
+  #play.finale:where(:not(.fromRing,.practicing)):has(#links){--board:min(calc((100dvh - 155px)*.46),46vw);padding-top:88px}
+  #play.finale.practicing #rivals{grid-template-columns:minmax(0,1fr)}
   #play.finale #links{padding:4px}
-  #play.finale #links::before{content:'FINALE';font-size:17px}
+  #play.finale #direction{font-size:0}
+  #play.finale #direction::before{content:'FINALE';font-size:17px}
+  #rivalNotice{top:auto;bottom:56px;font-size:16px}
 }
 @media(orientation:landscape) and (max-height:480px) and (min-width:521px){
-  #play.finale{--board:min(44dvh,29vw)}
+  #play.finale:where(:not(.fromRing,.practicing)){--board:min(44dvh,29vw)}
+  #task p{display:none}
+  #retry{margin-top:5px}
 }

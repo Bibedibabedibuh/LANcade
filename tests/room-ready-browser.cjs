@@ -33,7 +33,7 @@ async function enter(page,id){
 
 async function allRooms(host,guest,count){
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(c=>c.dataset.game))
-  assert.ok(new Set(ids).size>=22)
+  assert.ok(new Set(ids).size>=23)
   for(const id of ids){
     console.log('Checking room',id)
     const h=await enter(host,id),g=await enter(guest,id)

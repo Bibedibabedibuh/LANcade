@@ -13,8 +13,8 @@ let browser,url='',state,gate=Infinity
 const errors=[]
 server.stdout.on('data',d=>url+=d)
 server.stderr.on('data',d=>errors.push(String(d)))
-async function until(check,label){
-  for(let i=0;i<500;i++){
+async function until(check,label,attempts=500){
+  for(let i=0;i<attempts;i++){
     assert.deepEqual(errors,[])
     const result=check()
     if(result)return result
@@ -70,16 +70,17 @@ async function changeLayout(host){
       await page.selectOption('#keyNote select','Pad'+code)
     }
   }
-  await change('galoppMenu',{start:32,crop:7})
+  await change('galoppMenu',{start:32,crop:7,training:10,padTest:6})
   await change('galopp',{turbo:6,crop:2,jump:39,right:7})
   await change('galoppReport',{crop:3,details:6,start:4})
   assert.equal(await game.locator('#start').getAttribute('data-pad'),'LS ←')
   assert.equal(await game.locator('#listen span').getAttribute('data-pad'),'RT')
+  assert.equal(await game.locator('#trainJump').getAttribute('data-pad'),'L3')
   assert.equal(await game.locator('#again').getAttribute('data-pad'),'LB')
   assert.deepEqual(await game.locator('#actions kbd').allTextContents(),['LT','LB','X','RS ↓','RT'])
 }
 async function test(){
-  const address=await until(()=>url.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0],'server')
+  const address=await until(()=>url.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0],'server',3000)
   browser=await chromium.launch({channel:process.env.LANCADE_BROWSER||'chrome',headless:true})
   const host=await player(address)
   await host.press(4)
@@ -116,10 +117,26 @@ async function test(){
   await guest.press(3)
   await guest.press(9)
   assert.deepEqual(guest.sent,[])
+  await host.press(8)
+  await host.game.locator('#padDialog[open]').waitFor()
+  await host.set([0])
+  await host.set([0])
+  await host.set([])
+  assert.equal(await host.game.locator('#padCount').textContent(),'1 / 10')
+  assert.match(await host.game.locator('#padTime').textContent(),/ms$/)
+  await host.press(3)
+  await host.press(9)
+  await host.press(1)
+  await host.game.locator('#padDialog').waitFor({state:'hidden'})
+  assert.deepEqual(host.sent,[])
   await host.press(0)
   assert.equal(await host.game.locator('#listen').getAttribute('aria-pressed'),'true')
   await host.press(0)
   assert.match(await host.game.locator('#listen b').textContent(),/!$/)
+  await host.game.locator('#tapAck').filter({hasText:/^\d+ ms$/}).waitFor()
+  assert.deepEqual(host.sent,[{type:'rehearse',seq:1},{type:'rehearse',seq:2}])
+  assert.deepEqual(guest.sent,[])
+  host.sent.length=0
   await host.page.keyboard.press('F2')
   await host.page.locator('dialog[open]').waitFor()
   if(remap)await changeLayout(host)
@@ -129,6 +146,15 @@ async function test(){
   await host.set([remap?32:9])
   await host.set([])
   if(remap)await host.press(9)
+  assert.deepEqual(host.sent,[])
+  await host.press(remap?10:2)
+  await host.game.locator('#jumpDialog[open]').waitFor()
+  await host.press(remap?39:1)
+  await host.game.locator('#trainAction').filter({hasText:'Warten'}).waitFor()
+  await host.press(remap?39:1)
+  assert.ok(await host.game.locator('#trainAction').isDisabled())
+  await host.press(remap?2:0)
+  await host.game.locator('#jumpDialog').waitFor({state:'hidden'})
   assert.deepEqual(host.sent,[])
   await readyAll(browser)
   await host.press(remap?32:9)
@@ -146,7 +172,8 @@ async function test(){
   await host.set([hit,jump])
   await until(()=>state.players[0].jumpAt!=null,'jump')
   await sleep(1250)
-  assert.deepEqual(host.sent.map(m=>m.type),['start','hit','jump'])
+  const {startAt}=state
+  assert.deepEqual(host.sent,[{type:'start'},{type:'hit',startAt},{type:'jump',startAt}])
   await host.set(null)
   assert.equal(await host.game.locator('#crop kbd').textContent(),'Leertaste')
   await host.set([hit])
@@ -154,21 +181,24 @@ async function test(){
   await host.press(4) // no rider on the left
   await host.press(right)
   await until(()=>state.players[1].attackedBy===state.players[0].id,'right attack')
-  assert.deepEqual(host.sent.slice(3),[{type:'attack',side:'right'}])
+  assert.deepEqual(host.sent.slice(3),[{type:'attack',side:'right',startAt}])
   await guest.game.locator('#left:enabled').waitFor()
   await guest.press(12)
   await guest.press(14)
   await until(()=>state.players[0].attackedBy===state.players[1].id,'left attack')
-  assert.deepEqual(guest.sent,[{type:'jump'},{type:'attack',side:'left'}])
+  assert.deepEqual(guest.sent,[{type:'jump',startAt},{type:'attack',side:'left',startAt}])
   await until(()=>state.players[4].hitCount>0,'AI riding')
   assert.deepEqual(strengths(),[0,1,2])
   console.log('PASS mixed AI, host controls, gamepad setup and guest view')
   assert.deepEqual(errors,[])
   console.log('PASS gamepad practice, host start, dialog, countdown, rhythm, held buttons, reconnect, jump and both attacks')
   if(process.argv.includes('--full')){
-    await host.game.locator('#results:visible').waitFor({timeout:120000})
+    // The report is already mounted under a possible 3.8 s photo finish.
+    // Its skip command is accepted only once the presentation starts.
+    await host.game.locator('#skipReport:visible').waitFor({timeout:120000})
     assert.ok(state.players.slice(2).every(p=>p.nextHurdle===8&&p.place&&p.hitCount>0))
     await host.press(remap?3:0)
+    await until(()=>host.sent.some(m=>m.type==='skipReport'),'skip presentation by gamepad')
     await host.game.locator('#nextAward:visible:enabled').waitFor()
     await host.press(remap?6:2)
     await host.game.locator('#statistics[open]').waitFor()

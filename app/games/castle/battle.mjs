@@ -4,6 +4,8 @@ import {rescueThreshold,keepFactor,teamPressure,fieldRamp,fieldPressure,laneReli
 import {paceFor,stagesFor,buildingCost,researchCost,quarry,quarrySeconds,buildingCurrency,buildingFunds,repairCost,repairCooldown,repairAmount,spellCooldown,curseCooldown,counterCooldown} from '../../public/castle/rules.js'
 import {pickupRadius,upgradeSeconds,armory,apothecary,arcana,isStore,vendorFor,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen} from '../../public/castle/rules.js'
 import {Vision} from './vision.mjs'
+import {lastFlag} from '../../public/castle/rules.js'
+import {TeamCalls} from './team-calls.mjs'
 import {fireRadius,fireDelay,CELL,courtyardRadius,courtyardOnly,repairKit,serviceStatus} from '../../public/castle/rules.js'
 import {torsoHeight,shotRange,enemyRange,petReach} from '../../public/castle/units.js'
 import {spriteRow,windupTicks} from '../../public/castle/melee.js'
@@ -155,7 +157,9 @@ const point=({x,y})=>({x,y})
 // Record actual HP changes separately, even when both occur in one tick.
 // Stat changes, summons, respawns and despawns deliberately bypass this.
 const changes=new WeakMap()
-function changeHealth(a,delta){
+// Source metadata must not change the existing damage/position tuples.
+const hitOwner=Symbol('hitOwner')
+function changeHealth(a,delta,slot){
  if(!delta)return
  const previous=Math.round(a.hp)
  a.hp+=delta
@@ -165,8 +169,9 @@ function changeHealth(a,delta){
  if(!amount)return
  // Preserve hit order, including repeated hits from the same attacker.
  const entries=changes.get(a)
- if(entries)entries.push(amount)
- else changes.set(a,[amount])
+ const entry=slot==null?amount:{amount,slot}
+ if(entries)entries.push(entry)
+ else changes.set(a,[entry])
 }
 function hitCastle(t,amount){
  if(t.hp>0&&!t.shield)changeHealth(t,-Math.min(t.hp,amount))
@@ -184,8 +189,10 @@ function healthNumbers(t,mobs,pets){
   if(!entries)continue
   changes.delete(a)
   if(a.escaped||!detectable(t,a))continue
-  for(const amount of entries){
+  for(const entry of entries){
+   const amount=entry.amount??entry
    const row=[a.id,Math.max(0,-amount),Math.max(0,amount)]
+   if(entry.slot!=null)Object.defineProperty(row,hitOwner,{value:entry.slot})
    // Keep the last known position for lethal hits, even on a new unit.
    if(a.hp<=0&&group!==t.buildings)row.push(Math.round(a.x),Math.round(a.y))
    result.push(row)
@@ -218,7 +225,13 @@ function payBuilding(t,h,k,amount){
 function refund(t,h,site,share=1){
  payBuilding(t,h,site.k,-Math.floor(site.paid*share))
 }
+// Deferred casts and building reservations can outlive the click. Symbol keys
+// keep the private response out of team snapshots and the serialized queue.
+const receipt=Symbol('castReceipt')
 function interrupt(t,h,order){
+ h[receipt]?.('cancelled')
+ delete h[receipt]
+ for(const queued of h.orders)queued[receipt]?.('cancelled')
  t.swings.delete(h)
  t.nav.routes.delete(h)
  if(h.constructing){
@@ -227,7 +240,10 @@ function interrupt(t,h,order){
   t.nav.refresh()
   h.constructing=null
  }
- for(const plan of h.buildQueue)refund(t,h,plan)
+ for(const plan of h.buildQueue){
+  refund(t,h,plan)
+  plan[receipt]?.('cancelled')
+ }
  h.site=null;h.orders.length=0
  Object.assign(h,{goal:null,target:null,autoTarget:null,channel:null,hold:false,attackMove:false,patrol:null,follow:null,castOrder:null},order)
 }
@@ -239,6 +255,7 @@ function beginOrder(h,order,map){
  h.patrol=order.patrol?point(h):null
  h.follow=order.follow??null
  h.castOrder=order.castOrder??null
+ if(order[receipt])h[receipt]=order[receipt]
  h.attackMove=!!order.attackMove
  h.target=order.target??null
  h.hold=false;h.autoTarget=null
@@ -306,7 +323,7 @@ function inReach(t,a,m,reach,melee){
  return near(a,m,reach)&&(!melee||t.nav.strikeClear(a,m))
 }
 function fx(t,type,p,r,color,to,actor=type==='shot'?p:null,event){
- if(t.fx.length<100)t.fx.push({type,...point(p),r,color,to:to&&point(to),actor:actor?.id,...event,victim:type==='blood'?p.id:undefined})
+ if(t.fx.length<100)t.fx.push({type,...point(p),r,color,to:to&&point(to),actor:actor?.id,...event,victim:type==='blood'?p.id:event?.victim})
 }
 // A wind-up is a cancellable action of a living attacker, unlike a missile.
 // Only the phase and the facing point cross the network.
@@ -357,7 +374,7 @@ function launch(t,from,to,projectile,options,apply){
   height:tower?40:torsoHeight(from),endHeight:ground?6:torsoHeight(to)}
  const target=ground?null:to
  t.missiles.push({view,target,deaths:target?.deaths,apply,color,r})
- fx(t,'shot',from,5,color,to,chain?null:from,{projectile,windup,skill,action})
+ fx(t,'shot',from,5,color,to,chain?null:from,{projectile,windup,skill,action,victim:target?.id})
 }
 function activeTarget({target,deaths,lost}){
  return !lost&&target&&target.hp>0&&!target.dead&&!target.escaped&&target.deaths===deaths
@@ -373,10 +390,18 @@ export function advanceMissiles(t){
  for(const shot of t.missiles.splice(0)){
   const {view,target,apply,r,color}=shot
   const valid=!target||activeTarget(shot)
-  if(target&&valid)view.to=point(target)
+  const revealed=!target||detectable(t,target)
+  // Never interpolate from an unseen coordinate if the target reappears.
+  if(target&&valid&&revealed)view.to=point(target)
   if(++view.age<view.windup+view.steps){t.missiles.push(shot);continue}
-  fx(t,'impact',view.to,r,color,null,null,{projectile:view.projectile,height:view.endHeight})
-  if(valid)apply(view.to)
+  // Never publish the tracked position of an unseen target. A shell
+  // aimed at the ground has no target and still lands at its fixed point.
+  if(revealed)
+   fx(t,'impact',view.to,r,color,null,null,{projectile:view.projectile,height:view.endHeight,victim:target?.id})
+  // Targeted attacks need the defenders' sight at contact, including
+  // chained shots. Enemy healing and attacks on defenders use their own side.
+  if(!revealed&&view.projectile!=='heal'&&t.mobs.includes(target))continue
+  if(valid)apply(revealed?view.to:point(target))
  }
 }
 function revive(t,h){
@@ -474,7 +499,7 @@ function hurt(m,value,h,source='hero',element){
  if(m.hp<=0)return
  const armor=titanPower(m)===0&&!element ? .5 : 1
  const amount=Math.min(m.hp,value*armor*(m.exposed?1.25:1)*(order(m)===5?.8:1)*(element&&m.resist===element?.35:1)*(m.trait==='Panzer'&&element!=='arcane'?.75:1))
- changeHealth(m,-amount)
+ changeHealth(m,-amount,h.slot)
  const r=h.record
  r.damage+=amount
  if(m.hp>0||m.raised)return amount
@@ -541,6 +566,9 @@ export class Battle{
  constructor(config,seats,arena=mapFor){
   const layout=layoutId(config.layout)
   this.c={...config,layout};this.map=arena(layout,config.land)
+  this.lastFlag=config.waves===lastFlag
+  if(this.lastFlag)Object.assign(this.c,{waves:100,finale:2})
+  this.horizon=this.lastFlag?Infinity:config.waves||Infinity
   this.nextFast=17;this.fastWave=0
   this.teams=[];this.tick=0;this.wave=0;this.pause=config.wait;this.remaining=0;this.winners=null
   for(const s of seats){
@@ -558,6 +586,7 @@ export class Battle{
     Object.defineProperty(t,'graves',{value:[]})
     Object.defineProperty(t,'fallen',{get:()=>t.graves.length})
     Object.defineProperty(t,'signals',{value:new Map()})
+    Object.defineProperty(t,'calls',{value:new TeamCalls()})
     Object.defineProperty(t,'nav',{value:new Navigation(field,t)})
     Object.defineProperty(t,'swings',{value:new Map()})
     Object.defineProperty(t,'missiles',{value:[]})
@@ -565,13 +594,15 @@ export class Battle{
    }
    t.heroes.push(makeHero(s,t,t.nav.map.end,t.heroes.length))
   }
+  if(this.lastFlag&&this.teams.length<2)throw new Error('Letzte Fahne benötigt mindestens zwei Parteien.')
   for(const t of this.teams)t.fog?.refresh(t)
  }
  team(id){return this.teams.find(t=>t.heroes.some(h=>h.id===id))}
- command(id,m){
+ command(id,m,onOrder){
   const t=this.team(id),h=t?.heroes.find(a=>a.id===id)
   if(!h||!t.hp||this.winners)return
   const {type,i}=m
+  if(type==='call'||type==='acceptCall'||type==='cancelCall')return t.calls.command(t,h,m,this.tick)
   if(type==='ping'){
    if(!inside(m,t.nav.map)||this.tick-(t.signals.get(id)?.tick??-Infinity)<5)return
    t.signals.delete(id)
@@ -687,6 +718,7 @@ export class Battle{
    if(completedWaves(this)<next.wave)return 'Erst nach Welle '+next.wave
    if(t.stone<next.cost)return 'Zu wenig Stein · '+next.cost+' Stein benötigt'
    t.stone-=next.cost
+   if(!t.castle)t.outpostBy=h.slot
    t.expansion=next.seconds*100/this.c.speed
    return
   }
@@ -694,7 +726,8 @@ export class Battle{
    if(i===id||!t.heroes.some(a=>a.id===i&&alive(a)))return 'Wähle einen lebenden Verbündeten'
    return issue(t,h,t.nav.map,{follow:i},m.append)
   }
-  if((type==='move'||type==='patrol')&&inside(m,t.nav.map)){
+  if(type==='move'||type==='patrol'){
+   if(!inside(m,t.nav.map))return 'Ziel außerhalb der Karte'
    const patrol=type==='patrol'
    if(patrol&&!m.append&&near(h,m,32))return 'Patrouillenziel zu nah'
    const order={goal:point(m),attackMove:patrol||!!m.attack,patrol}
@@ -722,15 +755,21 @@ export class Battle{
   if(type==='cast'){
    if(!activeSkills.includes(i))return 'Unbekannte Fähigkeit'
    // An aimed spell may require a walk. Only the cast itself spends mana and starts recovery.
-   if(activeSkills.includes(i)&&aimed(h.k,i)&&inside(m,t.nav.map)){
+   if(aimed(h.k,i)){
+    if(!inside(m,t.nav.map))return 'Ziel außerhalb der Karte'
     const error=spellError(h,i)
     if(error)return error
-    if(m.append||!near(h,m,castRange(h)))return issue(t,h,t.nav.map,{castOrder:i,goal:point(m)},m.append)
+    if(m.append||!near(h,m,castRange(h))){
+     const order={castOrder:i,goal:point(m)}
+     if(onOrder)order[receipt]=onOrder
+     return issue(t,h,t.nav.map,order,m.append)
+    }
     if(h.castOrder!=null)interrupt(t,h)
    }
    return cast(t,h,i,m,t.nav.map,true)
   }
-  if(type==='build'&&index(i,buildings.length)){
+  if(type==='build'){
+   if(!index(i,buildings.length))return 'Unbekanntes Gebäude'
    if(!unlocked(t,i))return 'Benötigt '+buildingLock(t,i)
    const error=blocked(t.nav.map,t,m,i,h)
    if(error)return error
@@ -738,6 +777,7 @@ export class Battle{
    if(buildingFunds(t,h,i)<price)return 'Zu wenig '+buildingCurrency(i)
    const site={...buildSite(m),k:i,paid:price}
    if(h.bot)site.ordered=this.tick
+   if(onOrder)site[receipt]=onOrder
    const failure=issue(t,h,t.nav.map,{site},m.append||h.site||h.constructing)
    if(failure)return failure
    payBuilding(t,h,i,price)
@@ -1027,7 +1067,7 @@ export class Battle{
   changeHealth(h,-damage);h.record.taken+=damage
 
   if(h.hp<=0){
-   h.hp=0;h.bulwark=0;h.braced=false;h.still=0;h.encore=0;h.repeat=null;h.flower=null;h.bones=[];h.dead=respawnTime(h);h.deaths++;interrupt(t,h)
+   h.hp=0;h.bulwark=0;h.braced=false;h.still=0;h.encore=0;h.repeat=null;h.flower=null;h.bones=[];h.dead=respawnTime(h);delete h.savedBy;h.deaths++;interrupt(t,h)
    if(h.artifact===6&&!h.phoenix){h.dead=1;h.phoenix=180}
    for(const p of t.pets)if(p.owner===h.id&&personal(p)&&p.hp>0)this.strike(t,{},p,p.hp)
    fx(t,'blood',h,1.8)
@@ -1037,9 +1077,11 @@ export class Battle{
   corpse(t,m)
   if(!m.raised)t.kills++
   // The victim can be gone before the first client frame that shows it.
-  const death={deathSkin:m.skin,boss:m.boss||undefined}
-  if(!m.boss&&reinforcements[m.skin]?.id==='ballista')fx(t,'ring',m,36,'#ff9944',null,null,{action:'blast',...death})
-  else fx(t,'blood',m,m.boss?2.3:m.elite?1.5:1,null,null,null,death)
+  if(detectable(t,m)){
+   const death={deathSkin:m.skin,boss:m.boss||undefined}
+   if(!m.boss&&reinforcements[m.skin]?.id==='ballista')fx(t,'ring',m,36,'#ff9944',null,null,{action:'blast',...death})
+   else fx(t,'blood',m,m.boss?2.3:m.elite?1.5:1,null,null,null,death)
+  }
   if(m.summoned||m.copy)return
   // Reserve each corpse once, even when several casters are in range.
   const caster=!m.boss&&!m.hunt&&this.wave>=38&&nearest(m,t.mobs,ritualRange,
@@ -1155,7 +1197,9 @@ export class Battle{
    }else{
     h.channel.approach=false
     if(!(h.channel.time=decay(h.channel.time))){
-     revive(t,a);h.channel=null;t.crystals--;h.record.revives++
+     t.calls.rescued(h,a,this.tick)
+     revive(t,a);a.savedBy=h.slot;t.crystals--;h.record.revives++
+     for(const helper of t.heroes)if(helper.channel?.id===a.id)helper.channel=null
     }
    }
    return
@@ -1166,11 +1210,13 @@ export class Battle{
   if(!h.goal&&!h.target&&h.follow==null&&h.orders.length)nextOrder(t,h,t.nav.map)
   if(h.castOrder!=null){
    const goal=h.goal,i=h.castOrder
-   if(spellError(h,i)){h.castOrder=h.goal=null;return}
-   if(!near(h,goal,castRange(h))&&!t.nav.walk(h,goal,speed))return
+   const error=spellError(h,i)
+   if(!error&&!near(h,goal,castRange(h))&&!t.nav.walk(h,goal,speed))return
    h.castOrder=h.goal=null
    t.nav.routes.delete(h)
-   cast(t,h,i,goal,t.nav.map)
+   const reason=error||cast(t,h,i,goal,t.nav.map)
+   h[receipt]?.(reason?'failed':'cast',reason)
+   delete h[receipt]
    return
   }
   // Close the distance first. A guard fights within its leash and catches up
@@ -1192,11 +1238,14 @@ export class Battle{
    if(!work||!near(h,work,.01)||occupiedSite(t,site,h)||fieldError(t.nav.map.field,t,site)){
     if(h.bot)h.failedSite={...point(site),retry:this.tick+500}
     refund(t,h,site)
+    site[receipt]?.('refunded','Bauplatz nicht mehr frei oder erreichbar · '+site.paid+' '+(site.k<13?'Gold':'Stein')+' zurück')
     h.site=h.goal=null
     nextOrder(t,h,t.nav.map)
     return
    }
    h.site=h.goal=null
+   site[receipt]?.('building')
+   delete site[receipt]
    h.constructing=++t.serial
    t.buildings.push({...site,id:h.constructing,owner:h.id,time:(site.k>=13?5:3)*100/this.c.speed,level:1,shot:0})
    t.nav.refresh()
@@ -1666,9 +1715,9 @@ export class Battle{
     }
    }
   }
-  if(profile.expert&&i<7&&own.length>=3&&!threat&&t.castle>=2&&this.wave<(this.c.waves||Infinity)-4&&!serviceStatus(t,7,h))i=7
+  if(profile.expert&&i<7&&own.length>=3&&!threat&&t.castle>=2&&this.wave<this.horizon-4&&!serviceStatus(t,7,h))i=7
   if(steward&&profile.curse&&t.castle>=4&&own.length>=2&&(t.competitive||profile.expert&&t.tech[1]&&t.stone>=buildingCost(t,16)+repairCost)&&!serviceStatus(t,16))i=16
-  if(steward&&profile.expert&&t.castle>=2&&this.wave+3<(this.c.waves||Infinity)){
+  if(steward&&profile.expert&&t.castle>=2&&this.wave+3<this.horizon){
    const pit=t.buildings.find(b=>b.k===quarry)
    if(!serviceStatus(t,quarry)&&own.length>=2)i=quarry
    else if(pit&&!pit.time&&!upgradeLock(t,pit)&&t.stone>=upgrade(pit,t)+12)this.command(h.id,{type:'upgrade',b:pit.id})
@@ -1753,7 +1802,7 @@ export class Battle{
    const jobs=Math.max(1,Math.floor(t.buildings.filter(b=>b.k<7).length*.35))
    const canUpgrade=b=>!(b.k===6&&(prepare||t.mobs.some(m=>m.k===4)))&&b.level<limit(t,b.k)&&!b.time&&budget>=upgrade(b,t)&&
     (b.k>=7||active<jobs&&(!urgent||t.buildings.some(a=>a.k<7&&a!==b&&!a.time)))
-   const mine=own.find(b=>b.k===7&&canUpgrade(b)&&this.wave+4<(this.c.waves||Infinity))
+   const mine=own.find(b=>b.k===7&&canUpgrade(b)&&this.wave+4<this.horizon)
    const b=mine??nearest(h,own,Infinity,b=>b.k!==7&&canUpgrade(b))
    if(b)this.command(h.id,{type:'upgrade',b:b.id})
   }
@@ -1774,7 +1823,7 @@ export class Battle{
   const m=(urgent&&nearest(t.nav.map.end,t.mobs,265,valid))||
    (profile.expert&&target&&valid(target)&&target)||nearest(h,t.mobs,Math.min(attackRange(h,t),castRange(h)),valid)||
    (profile.expert&&t.heroes.length>1&&nearest(watch,t.mobs,215,valid))||
-   nearest(t.nav.map.end,t.mobs,this.wave===(this.c.waves||Infinity)&&!this.remaining?Infinity:profile.reach,valid)||
+   nearest(t.nav.map.end,t.mobs,this.wave===this.horizon&&!this.remaining?Infinity:profile.reach,valid)||
    (relieve&&nearest(t.nav.map.end,t.mobs,680,valid))||
    (t.heroes.length>1&&t.mobs.length>=90&&nearest(t.nav.map.end,t.mobs,assistRadius,a=>a.focus!=null&&valid(a)&&t.heroes.some(ally=>ally.id===a.focus&&alive(ally))))
   if(m){
@@ -1833,6 +1882,7 @@ export class Battle{
     if(!t.delay)t.expansion=decay(t.expansion)
     if(!t.expansion){
      t.castle++
+     delete t.outpostBy
      this.fortify(t)
      if(stagesFor(t)[t.castle])t.expansionCD=paceFor(t).breakTime
      fx(t,'level',t.nav.map.end,115,'#ffcb51')
@@ -1997,18 +2047,22 @@ export class Battle{
   const leaders=standings(this.report).filter(r=>r.rank===1&&(r.alive||this.report.endless&&this.c.mode))
   this.winners=[...new Set(leaders.map(r=>r.team))]
  }
- snapshot(t){
+ snapshot(t,privateSignals=true){
   const round=Math.round,vision=t.fog?.snapshot(t)
   const mobs=t.mobs.filter(m=>visible(t,m)),seen=new Set(mobs.map(m=>m.id))
   const hidden=new Set(t.mobs.filter(m=>!seen.has(m.id)).map(m=>m.id))
   const within=p=>!t.fog||t.fog.sees(p)
   const disclosed=f=>!hidden.has(f.actor)&&!hidden.has(f.victim)&&within(f)&&(!f.to||within(f.to))
   const fx=t.fx.filter(disclosed)
+  // Parallel indices survive fast-forward concatenation. Keep source slots
+  // private to the team. Only the fact that it was a mob hit matters to viewers.
+  const numberOwners=t.numbers?.some(row=>row[hitOwner]!=null)
+   ?t.numbers.map(row=>row[hitOwner]==null?null:privateSignals?row[hitOwner]:-1):undefined
   const missiles=t.missiles.filter(s=>!hidden.has(s.target?.id)).map(flightView).filter(disclosed)
   const swings=swingViews(t,hidden).filter(s=>!hidden.has(s.actor)&&within(s.to))
   return {tempo:this.tempo??1,tick:this.tick,wave:this.wave,nextFast:this.nextFast,fastWave:this.fastWave,finalBoss:!!this.finalBoss,pause:this.pause,pausedBy:this.pausedBy,waveLeft:Math.max(0,Math.ceil(((this.waveEnd??0)-this.tick)/10)),remaining:this.remaining+t.portalQueue.waiting.length,winners:this.winners,
    scores:this.teams.map(a=>({id:a.id,hp:a.hp,fallen:a.fallen,eclipse:a.eclipse,maxHp:a.maxHp,fall:a.fall||0,kills:a.kills,breaches:a.breaches,rush:a.rush,ban:a.ban,night:a.night,portal:a.portal,ward:a.ward,goldCurse:a.goldCurse,boneRain:a.boneRain,echo:a.echo,delay:a.delay,protection:a.protection,players:a.heroes.map(h=>[h.name,h.level,h.deaths,h.slot,h.record.kills])})),
-   team:{...t,hasWaveTargets:t.mobs.some(a=>!a.summoned&&!a.stasis&&a.hp>0),fields:t.fields.filter(within).map(({hit,saved,...f})=>f),fires:t.fires.filter(within),bosses:t.mobs.filter(m=>m.boss&&m.hp>0&&(!m.invisible||seen.has(m.id))).map(({id,skin,k,hp,max,trait,crown,titan,phase,role,raid,call,meals})=>({id,skin,k,hp:round(hp),max,trait,crown,titan,phase,role,raid,call,meals,boss:true})),drops:t.drops.filter(within),signals:[...t.signals.values()].filter(p=>this.tick-p.tick<50),vision,horde:t.mobs.length,fx,swings,missiles,heroes:t.heroes.map(h=>({...h,record:undefined,x:round(h.x),y:round(h.y),hp:round(h.hp),mp:round(h.mp)})),
+   team:{...t,numberOwners,hasWaveTargets:t.mobs.some(a=>!a.summoned&&!a.stasis&&a.hp>0),fields:t.fields.filter(within).map(({hit,saved,...f})=>f),fires:t.fires.filter(within),bosses:t.mobs.filter(m=>m.boss&&m.hp>0&&(!m.invisible||seen.has(m.id))).map(({id,skin,k,hp,max,trait,crown,titan,phase,role,raid,call,meals})=>({id,skin,k,hp:round(hp),max,trait,crown,titan,phase,role,raid,call,meals,boss:true})),drops:t.drops.filter(within),signals:privateSignals?t.calls.snapshot(t.signals,this.tick):[],vision,horde:t.mobs.length,fx,swings,missiles,heroes:t.heroes.map(h=>({...h,record:undefined,x:round(h.x),y:round(h.y),hp:round(h.hp),mp:round(h.mp)})),
     mobs:mobs.map(m=>({id:m.id,k:m.k,raid:m.raid,call:m.raid!=null?m.call:undefined,fury:m.fury||undefined,flock:m.flock,skin:m.skin,role:m.role,brood:m.brood,hunt:m.hunt,dmg:round(attackPower(m)),order:order(m),raised:m.raised||undefined,
      rite:m.rite&&within(m.rite.fallen)?{...point(m.rite.fallen),time:m.rite.time}:undefined,spent:m.role==='raiser'&&!!m.calls||undefined,path:m.path,aim:m.aim,incantation:m.incantation,silence:m.muted||m.silence,x:round(m.x),y:round(m.y),hp:round(m.hp),max:m.max,boss:m.boss,crown:m.crown,titan:m.titan,phase:m.phase,meals:m.meals,elite:m.elite,trait:m.trait,
      arrival:m.arrived===this.tick?(m.summoned?'rift':'gate'):undefined,

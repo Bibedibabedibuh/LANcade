@@ -3,7 +3,7 @@ import {openingGrid,gridLoad,gridBudget} from './grid-budget.mjs'
 import {beachOverrun} from './display-load.mjs'
 import {planRecovery,moveRecovery} from '../../public/kart95/rescue.js'
 import {unit,rivalRamp,scale,turnUnit,integrate,vector,recoilSpeed,reflectWall,rebound,recover,collide,flatten,pipeContact,moleContact,plantContact,kartOverlap} from '../../public/kart95/physics.js'
-import {course,angle,raceTime,clockLimit,pickups,advanceDriver,starIce,beginCoinStep,resetKart,cancelDrift,LEFT,RIGHT,GAS,BRAKE,FIRE,classicItems} from '../../public/kart95/track-core.js'
+import {course,angle,raceTime,clockLimit,pickups,advanceDriver,starIce,beginCoinStep,resetKart,cancelDrift,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,classicItems} from '../../public/kart95/track-core.js'
 import {opponents,avoidance,gapLimits,rivals} from '../../public/kart95/rules.js'
 import {draw} from './random.mjs'
 import {circuitContact} from './circuit-actors.mjs'
@@ -1841,10 +1841,18 @@ export function advanceLap(r,p,previousY,previousS){
   const gate=road.length*p.gate/4
   const passed=previousS<gate&&p.s>=gate
   if(line){
+    // Transport and the release snap are not driving. Keep reverse
+    // crossings and repayment of a backwards pass, but never award a
+    // lap or a checkpoint for a LAN rescue, including a crushed kart.
+    const carried=r.settings.preset&&(p.rescue||p.rescueCost===2||p.crush?.hoist&&!p.crush.hoist.landed)
     // Keep the quarter gates for rescue placement, independent of lap credit.
-    if(p.gate%4&&passed)p.gate++
+    if(!carried&&p.gate%4&&passed)p.gate++
     const pass=stripe(road,p.x,p.y,previousY)
-    if(!pass)return
+    if(!pass||carried&&pass>0&&p.gate&&p.linePass>=p.lap)return
+    // An outside fall on the final approach can already be beyond the
+    // stripe's Y without having crossed it. Returning to the grid here
+    // must not force another whole lap to pay for a fictitious reverse.
+    if(carried&&pass<0&&p.gate&&p.gate%4===0&&p.linePass===p.lap)return
     p.linePass+=pass
     if(p.linePass<0||p.linePass<=p.lap&&p.gate)return
     p.gate=4*p.linePass+1
@@ -2017,15 +2025,23 @@ export function step(r,inputs){
   // Never run the roulette, tap edge or bot decision twice in one tick.
   // In Match Race the second port has already advanced when port one
   // fires. A bolt from port one reaches its first decrement one tick later.
-  const early=lightning&&!(r.duel&&r.settings.enabled===classicItems)?new Map():null
+  // Sample the whole field at one position. Same-tick defences and other
+  // horns must be armed before a hit can interrupt a later controller.
+  const horns=r.policy?.items?.soundHorn&&r.players.some(p=>{
+    if(!active(p)||!p.online||!(p.item===15||!p.item&&p.reserve===15&&!p.reserveRoll))return false
+    const input=inputs.get(p.id)
+    return p.bot!=null||((input?.keys&~p.held)|input?.tap)&(FIRE|BACK)
+  })?[]:null
+  const early=horns||lightning&&!(r.duel&&r.settings.enabled===classicItems)?new Map():null
   if(early)for(const p of padOrder){
     if(!active(p)||!p.online)continue
     const input=inputs.get(p.id)
     const keys=p.bot!=null?botKeys(p,r):(input?.keys|input?.tap)
     if(input)p.held&=~input.tap
     early.set(p,keys)
-    interact(r,p,keys,false)
+    interact(r,p,keys,false,horns)
   }
+  if(horns)for(const source of horns)r.policy.items.soundHorn(r,source)
   for(const p of padOrder){
     if(!active(p)){
       // A finished rival keeps rolling under zone control. Its recorded
@@ -2176,6 +2192,9 @@ export function step(r,inputs){
   }
   for(const p of r.players)if(p.online&&!p.dnf&&p.finish==null)wheels(p,r.tick)
   if(decided)return decideMatch(r)
+  if(r.starMusic?.active)for(const p of r.players){
+    if(p.starAt!=null&&p.starEnd==null&&(!active(p)||!p.star))p.starEnd=r.tick
+  }
   if(r.starMusic?.active&&!r.players.some(p=>active(p)&&p.star)){
     r.starMusic={tick:r.tick,delay:6,active:false}
   }
@@ -2188,7 +2207,10 @@ export function step(r,inputs){
   const sorted=r.players.slice().sort((a,b)=>{
     if(r.cutAt){
       if(a.dnf||b.dnf)return Number(!!a.dnf)-Number(!!b.dnf)
-      if(a.eliminated||b.eliminated)return (b.eliminated??Infinity)-(a.eliminated??Infinity)
+      if(a.eliminated||b.eliminated)return (b.eliminated??Infinity)-(a.eliminated??Infinity)||a.rank-b.rank
+      // A disconnected kart retains its seat during the reconnect grace
+      // period but cannot knock the last connected driver out of the race.
+      if(a.online!==b.online)return Number(!!b.online)-Number(!!a.online)
     }
     if(r.settings.preset&&!r.road.arena&&!r.duel&&r.road.art.finish&&!a.dnf&&!b.dnf&&
         a.finish==null&&b.finish==null&&(a.linePass<0||b.linePass<0)){
@@ -2214,7 +2236,7 @@ export function step(r,inputs){
     if(p.cpuStart&&!p.dnf&&r.queue.style)p.cpuStyle=cpuStyle(p,r,sorted)
   }
   for(const p of sorted)if(p.gpAge===0){
-    p.gpOut=p.rank>roadProfile(r.road).rules.gpQualifiers
+    p.gpOut=!r.settings.preset&&p.rank>roadProfile(r.road).rules.gpQualifiers
     if(gp&&p.gpOut&&p.bot==null&&r.gpAttempts>0){
       p.gpDecision={start:r.gpAttempts,remaining:r.gpAttempts,ready:false}
     }

@@ -1,4 +1,4 @@
-import {W,H,G,ax,clamp,surface,foamY,bed,muzzle,charge,weapons,ground,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,TELEPORT,tiers,rarity,allies} from './rules.js'
+import {W,H,G,ax,clamp,surface,floor,foamY,bed,muzzle,charge,weapons,ground,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,TELEPORT,tiers,rarity,allies} from './rules.js'
 import {vehicle} from './vehicle.js'
 const ink='#041221',ice='#ddffff',mint='#73ffde',gold='#ffd27c'
 function shape(c,d,fill,edge,width=1){
@@ -29,80 +29,157 @@ function label(c,text,x,y,size,color=ice){
 }
 // Draw in screen pixels so the readout stays small and upright at any zoom.
 import {sight} from '../personal-preview.js'
-export function muzzleStatus(canvas,view,p,L,power,cooldown){
+export function muzzleLayout(canvas,view,p,L,power,cooldown){
   if(p.dead||p.dnf)return
   const tip=muzzle(p,L,power)
   const w=canvas.clientWidth,h=canvas.clientHeight
   const x=(tip.x-view.x)*w/view.w,y=(tip.y-view.y)*h/view.h
   if(x<0||x>w||y<0||y>h||!w||!h)return
-  const c=canvas.getContext('2d'),size=clamp(w/115,11,15)
-  const half=size*1.55,side=tip.vx<0?-1:1
+  const size=clamp(w/115,11,15)
+  const text=cooldown?cooldown+' s':p.hint==='…'?'…':(p.hint?'↻ ':'')+power+'%'
+  const half=size*(p.hint==='↻'?2.15:1.55),side=tip.vx<0?-1:1
   // Keep the first trajectory dots clear. At steep angles sit beside the barrel.
   const steep=Math.abs(tip.vy)>.66*Math.abs(tip.vx)
   let cx=x+side*(steep?half+size*.7:size*.65)
   if(steep&&(cx<half+2||cx>w-half-2))cx=x-side*(half+size*.7)
   cx=clamp(cx,half+2,w-half-2)
   const cy=clamp(y+(steep?size*.25:-size*1.55),size,h-size)
-  const accent=cooldown||power===100?gold:p.since!=null?mint:ice
+  const accent=cooldown||power===100?gold:p.since!=null||p.hint?mint:ice
+  // Use the very same bounds in world space when placing damage numbers.
+  const bounds={x:view.x+cx*view.w/w,y:view.y+cy*view.h/h,
+    hw:(half+5)*view.w/w,hh:(size*.72+5)*view.h/h}
+  return {x,y,w,h,size,half,cx,cy,accent,text,bounds}
+}
+export function muzzleStatus(canvas,layout,denied,reduced){
+  if(!layout)return
+  const {x,y,w,h,size,half,cx,cy,accent,text}=layout
+  const c=canvas.getContext('2d')
   c.save()
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
   if(globalThis.lcPersonal){
     c.save();c.translate(x,y);c.scale(.65,.65);sight(c,lcPersonal,4,accent);c.restore()
   }
   box(c,cx-half,cy-size*.72,half*2,size*1.44,4,'#041221ed',accent)
-  label(c,cooldown?cooldown+' s':power+'%',cx,cy+size*.35,size,accent)
+  label(c,text,cx,cy+size*.35,size,accent)
+  if(denied){
+    c.globalAlpha=reduced?1:Math.min(1,denied*1.4)
+    c.beginPath();c.roundRect(cx-half-3,cy-size*.72-3,half*2+6,size*1.44+6,6)
+    c.strokeStyle='#fff3bb';c.lineWidth=2;c.stroke()
+  }
   c.restore()
 }
 function hash(n){const k=Math.sin(n*23.63)*42861;return k-Math.floor(k)}
 
-// Rock facets are fixed in world coordinates. Only the cutout and contour
-// lines need rebuilding when a shell removes material.
+// Facets, faults and mineral inclusions belong to the map, never to the
+// camera or the crater. Bake them once into the existing texture.
+const strata=[
+  {pitch:35,height:19,shear:-.58,rock:['#193348','#10253c','#183044','#0c1a2c','#244159'],
+    edge:'#96ffef',cap:'#439f9c',vein:'#53ecda',shade:'#061629'},
+  {pitch:24,height:42,shear:.32,rock:['#486da8','#204c7d','#286292','#467fc0','#193d69'],
+    edge:'#f4ffff',cap:'#95e6ff',vein:'#8dfaff',shade:'#112e59'},
+  {pitch:31,height:27,shear:-.18,rock:['#4b3141','#291e30','#191a2b','#392634','#281d2c'],
+    edge:'#ffe7a9',cap:'#d66540',vein:'#ff6727',shade:'#180f20'}
+]
 function rock(c,map){
-  const palette=[['#172c42','#102137','#0c192b','#0c1726','#21374d'],['#355679','#1e3c60','#204260','#2f5372','#192e49'],['#3a2734','#241e30','#1a1b29','#422b39','#322230']][map]
-  const point=(i,j)=>[i*28+hash(i+j*37)*25,j*27+hash(j+i*47)*24]
+  const {pitch,height,shear,rock:palette,vein,edge,shade}=strata[map]
+  function point(i,j){
+    const y=j*height+hash(j+i*47)*height*.7
+    return [i*pitch+hash(i+j*37)*pitch*.76+(y-460)*shear,y+9*Math.sin(i*.62+j*.44)]
+  }
   c.fillStyle=ink;c.fillRect(0,0,W,H)
-  for(let j=5;j<H/27;j++)for(let i=-1;i<W/28;i++){
-    const a=point(i,j),b=point(i+1,j),d=point(i,j+1),e=point(i+1,j+1)
-    for(const [k,v] of [a,e].entries()){
-      const color=palette[Math.floor(hash(i*37+j*521+k)*palette.length)]
-      shape(c,'M'+v+'L'+b+' '+d+'Z',color,color,.55)
+  const faults=new Path2D()
+  c.lineJoin='round'
+  for(let j=Math.floor(240/height);j<=H/height;j++)for(let i=-8;i<W/pitch+8;i++){
+    const a=point(i,j),b=point(i+1,j),d=point(i,j+1),e=point(i+1,j+1),n=i*37+j*521
+    const color=palette[Math.floor(hash(n)*palette.length)]
+    c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineTo(...e);c.lineTo(...d);c.closePath()
+    c.fillStyle=color;c.fill();c.strokeStyle=shade;c.lineWidth=.85;c.stroke()
+    const split=hash(n+1)>.5
+    c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineTo(...(split?e:d))
+    c.fillStyle=hash(n+2)>.5?'#c4faff14':'#00051c35';c.fill()
+    // Chipped bevels pick up skylight on one side of the fracture.
+    const w=hash(n+3)*(map===1?4:2.6)
+    c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineTo(b[0]-w,b[1]+w)
+    c.fillStyle=edge+'38';c.fill()
+    if(hash(n+4)>.948){
+      const side=split?1:-1
+      faults.moveTo(...a);faults.lineTo(...d);faults.lineTo(...point(i+side,j+2))
+      if(w>1.3)faults.lineTo(...point(i+side,j+3))
     }
   }
-  for(let i=0;i<155;i++){
-    const x=hash(i+8)*W,y=340+hash(100+i)*315
-    const light=map===1?'#70cdff':'#ff7935'
-    glow(c,x,y,15,light+'47')
-    shape(c,'M'+x+' '+y+'l-3 6 -7 3 -6 15m16 -24 7 -5 3 -7',null,light+'ab',.68)
+  if(map===2){
+    c.strokeStyle='#ff33001c';c.lineWidth=8;c.stroke(faults)
+    c.strokeStyle='#fa45164f';c.lineWidth=3;c.stroke(faults)
   }
-  c.fillStyle=grad(c,330,715,'#03122200','#030c1966','#020913ee');c.fillRect(0,210,W,H)
+  c.strokeStyle=vein+(map===2?'d4':'60');c.lineWidth=map===2?1.1:.7;c.stroke(faults)
+  // Batches of small mineral chips break up large uninterrupted planes.
+  for(let i=0;i<720;i++){
+    const x=hash(i+7)*W,y=298+hash(i+1501)*318
+    c.fillStyle=i%3?shade+'85':edge+'5a'
+    for(let k=0;k<4;k++){
+      const size=.6+hash(i*41+k)*1.6
+      c.fillRect(x+hash(i*17+k)*13,y+hash(i*11+k)*7,size,size*.74)
+    }
+  }
+  c.fillStyle=grad(c,315,715,'#03122200','#030c1945','#020913ee');c.fillRect(0,210,W,H)
 }
-function land(c,g,texture){
-  const cols=g.columns,map=g.settings.map,line=['#59f7eb','#afffff','#ff9965'][map]
-  c.clearRect(0,0,W,H);c.save();c.beginPath()
-  cols.forEach((a,i)=>{for(let k=0;k<a.length;k+=2)c.rect(i*2,a[k],2,(a[k+1]??H)-a[k])})
+// The client replaces individual columns between full snapshots. Compare with
+// the last drawn state, since several network updates can precede one frame.
+function terrainRange(cols,previous){
+  const n=cols.length
+  if(!previous||previous.length!==n)return [0,n]
+  function same(i){
+    const a=cols[i],b=previous[i]
+    return a===b||a.length===b.length&&a.every((v,k)=>v===b[k])
+  }
+  let lo=0,hi=n
+  while(lo<n&&same(lo))lo++
+  if(lo===n)return [0,0]
+  while(hi>lo&&same(hi-1))hi--
+  // Keep the alternating facets on their original grid and cover nearby edges.
+  return [Math.max(0,(lo&~1)-10),Math.min(n,((hi+1)&~1)+10)]
+}
+function land(c,g,texture,lo,hi){
+  const cols=g.columns,map=g.settings.map,{edge,cap,shade}=strata[map]
+  // Draw past both clip edges so the contour joins survive a partial repaint.
+  const from=Math.max(0,lo-16),to=Math.min(cols.length,hi+16)
+  c.save()
+  c.beginPath();c.rect(lo*2,0,(hi-lo)*2,H);c.clip()
+  c.clearRect(lo*2,0,(hi-lo)*2,H);c.beginPath()
+  for(let i=from;i<to;i++){
+    const a=cols[i]
+    for(let k=0;k<a.length;k+=2)c.rect(i*2,a[k],2,(a[k+1]??H)-a[k])
+  }
   c.clip();c.drawImage(texture,0,0,W,H)
-  let core='M0 '+H
-  for(let i=0;i<cols.length;i+=2)core+='L'+i*2+' '+bed(i,map)
-  shape(c,core+'L'+W+' '+H+'Z','#02091680')
-  for(const [offset,alpha] of [[1,'ff'],[3,'80'],[13,'68'],[16,'49'],[20,'3a'],[42,'35'],[44,'25']]){
+  let core='M'+from*2+' '+H
+  for(let i=from;i<to;i+=2)core+='L'+i*2+' '+bed(i,map)
+  shape(c,core+'L'+to*2+' '+H+'Z','#02091680')
+  // Nested, irregular bands expose a fresh lip at any height. Use absolute
+  // sample indices so partial and full rebuilds have identical grain.
+  c.lineJoin='round'
+  for(const [depth,width,color] of [[9,16,shade+'c0'],[5,9,cap+'73'],[2,4,cap],[.65,1.55,edge]]){
     c.beginPath()
-    for(let i=0;i<cols.length;i++){
-      const avg=(cols[Math.max(0,i-2)][0]+cols[i][0]+cols[Math.min(i+2,cols.length-1)][0])/3
-      c.lineTo(i*2,offset+(offset<4?cols[i][0]:avg+Math.sin(i*.085)*4))
+    for(let i=from;i<to;i++){
+      const drift=depth>2?depth*(.19*Math.sin(i*.27)+.25*hash(i)):0
+      c.lineTo(i*2+1,cols[i][0]+depth+drift)
     }
-    c.strokeStyle=line+alpha;c.lineWidth=offset===1?2:.72;c.stroke()
+    c.strokeStyle=color;c.lineWidth=width;c.stroke()
   }
-  for(let i=0;i<cols.length;i+=2){
-    const y=cols[i][0],x=i*2
-    shape(c,'M'+x+' '+y+'l10 0 -7 '+(hash(i)*9+2)+'z',hash(i+7)>.49?'#e1ffff75':'#03121e88')
+  c.beginPath()
+  for(let i=from;i<to;i+=2){
+    const y=cols[i][0]+1,x=i*2,h=hash(i+7)
+    c.moveTo(x,y);c.lineTo(x+2+h*6,y+1)
+    c.lineTo(x+(map===1?5:-2),y+2+h*h*(map===1?18:8))
+    c.closePath()
   }
+  c.fillStyle=edge+(map===1?'9c':'69');c.fill()
   c.restore()
 }
-export function tank(c,p,L,t,own=false,reduced=false,size=L){
+export function tank(c,p,L,t,own=false,reduced=false,size=L,hit=0){
   const scale=L/40
   c.save();c.translate(p.x,p.y-4*scale);c.scale(scale,scale)
   c.lineJoin='round'
-  if(t>=0&&(p.shield>t||p.safe>t)){
+  if(!p.dead&&t>=0&&(p.shield>t||p.safe>t)){
     const r=36
     c.save();c.translate(0,-6)
     if(p.safe>t)c.setLineDash([4,3])
@@ -114,7 +191,8 @@ export function tank(c,p,L,t,own=false,reduced=false,size=L){
     glow(c,-13,-23,18,'#b7ffff88');c.restore()
   }
   const pref=own&&globalThis.lcPersonal
-  vehicle(c,p,t,own&&pref?.mark!==false,reduced,size)
+  vehicle(c,p,t,own&&pref?.mark!==false,reduced,size,hit)
+  if(p.dead){c.restore();return}
   if(pref?.tank===1)box(c,-19,-9,38,10,3,p.color,ink)
   if(pref?.tank===2)shape(c,'M-21 -2L-10 -12H10L21 -2Z',p.color,ink)
   if(pref?.paint===1)for(const x of [-9,-3,3,9])box(c,x,-8,2,6,0,'#fff9')
@@ -131,8 +209,13 @@ function zone(c,g,z,t,reduced){
       const y=surface(g,x),phase=reduced?0:t*.18
       const h=12+hash(Math.floor(x))*9+Math.sin(phase+x)*5
       glow(c,x,y-6,21,'#ff600091')
-      shape(c,'M'+(x-6)+' '+(y+2)+'q-2 -6 8 -'+h+'q-1 6 5 '+h+'Z','#ff551d')
-      orb(c,x,y-3,4,'#ffdd61')
+      const lean=clamp(g.wind,-5,5)+Math.sin(phase*.65+x)*3
+      c.beginPath();c.moveTo(x-6,y+1)
+      c.bezierCurveTo(x-9,y-h*.6,x+lean,y-h*.5,x+lean,y-h)
+      c.bezierCurveTo(x+lean+2,y-h*.45,x+8,y-h*.4,x+5,y+1)
+      c.fillStyle=grad(c,y-h,y,'#ff4726','#ff791c','#ffe472');c.fill()
+      c.beginPath();c.moveTo(x-3,y);c.quadraticCurveTo(x-5,y-3,x+lean*.4,y-h*.56)
+      c.lineTo(x+3,y);c.fillStyle='#fffbab';c.fill()
     }
   }else{
     const y=surface(g,z.x)
@@ -156,7 +239,15 @@ function zone(c,g,z,t,reduced){
   }
   c.restore()
 }
-function burst(c,e,age,reduced){
+function burst(c,e,age,reduced,light,map){
+  if(age<0||age>=(e.w===NUKE?54:34))return
+  if(light&&!reduced&&age<24&&e.w!==3){
+    c.save()
+    c.globalCompositeOperation='screen'
+    c.globalAlpha=.72*(1-age/24)**2
+    glow(c,e.x,e.y,Math.min(190,72+(weapons[e.w]?.r||27)*1.25),'#ff9637')
+    c.restore()
+  }
   if(e.w===NUKE){
     const k=clamp(age/54,0,1),h=reduced?80:50+115*k
     c.save();c.translate(e.x,e.y);c.globalAlpha=1-k*k
@@ -174,17 +265,49 @@ function burst(c,e,age,reduced){
   const {x,y}=e,foam=e.w===3,r=(weapons[e.w]?.r||27)*(1-k**4)+4
   c.save();c.globalAlpha=k
   glow(c,x,y,1.85*r,foam?'#fff39e':'#ff6c17')
-  if(!reduced)for(let i=0;i<22;i++){
-    const a=hash(i+e.id)*Math.PI*2,m=r*(.6+hash(i)*1.55)
-    const dx=m*Math.cos(a),dy=m*Math.sin(a)
-    orb(c,x+dx,y+dy+age*age*.026,hash(i*7)*2+.6,i%2?gold:'#191c2c')
-    if(i%3)shape(c,'M'+(x+dx*.7)+' '+(y+dy*.7)+'l'+dx*.28+' '+dy*.28,null,ice,k*1.2)
+  // Phase and direction are keyed to the event, independent of frame rate.
+  const seed=e.id||0
+  if(!reduced&&!foam){
+    for(let i=0;i<5;i++){
+      const u=hash(i+seed*3)
+      orb(c,x+(u-.5)*r*1.55,y-r*(.2+hash(i+seed)*.6)-age*.68,
+        r*(.24+u*.16),'#25243888','#ff934d80',1)
+    }
+    // Batch the bright streaks and ejected fragments by material.
+    for(let pass=0;pass<2;pass++){
+      c.beginPath()
+      for(let i=0;i<10;i++){
+        const n=seed*31+2*i+pass,a=hash(n)*Math.PI*2,m=r*(.8+hash(n+41)*1.29)
+        const dx=m*Math.cos(a),dy=m*Math.sin(a),fall=age*age*.026
+        const px=x+dx,py=y+dy+fall
+        c.moveTo(px,py)
+        if(pass){
+          const w=.85+hash(n+12)*2.1
+          c.lineTo(px-w,py+w);c.lineTo(px+w,py+w*1.8);c.closePath()
+        }else c.lineTo(px-dx*k*.33,py-dy*k*.33-fall*.2)
+      }
+      if(pass){c.fillStyle=strata[map].shade;c.fill()}
+      else{c.strokeStyle='#ffea9b';c.lineWidth=1.6*k;c.stroke()}
+    }
   }
-  for(let j=0;j<9;j++){
-    const a=j*2.4
-    orb(c,x+Math.cos(a)*r*.55,y+Math.sin(a)*r*.5,r*(.28+hash(j)*.25)*k,foam?'#fff7b2':j%2?'#ff8b21':'#ffca4e')
+  if(foam){
+    for(let j=0;j<9;j++){
+      const a=j*2.4
+      orb(c,x+Math.cos(a)*r*.55,y+Math.sin(a)*r*.5,r*(.28+hash(j)*.25)*k,'#fff7b2')
+    }
+  }else{
+    const heat=c.createRadialGradient(x,y,0,x,y,r*1.12)
+    heat.addColorStop(0,'#ffffea');heat.addColorStop(.55,'#ffcf49')
+    heat.addColorStop(.85,'#ff681e');heat.addColorStop(1,'#fb4324')
+    c.beginPath()
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12+seed*.83
+      const length=r*(i%2 ? .56+.16*k : .76+hash(seed+i)*.57)
+      c.lineTo(x+length*Math.cos(a),y+length*Math.sin(a))
+    }
+    c.closePath();c.fillStyle=heat;c.fill()
   }
-  orb(c,x,y,r*k*.7,'#ffffe3')
+  orb(c,x,y,r*k*.55,'#ffffe3')
   c.restore()
 }
 function infantry(c,g,t,reduced){
@@ -297,23 +420,63 @@ export function hazards(g,p){
   }
   return warnings.sort((a,b)=>a.u-b.u).slice(0,2)
 }
+// Six small sprites cover all three rarities, landed and airborne.
+const pods=new Map()
+function pod(tier,air){
+  const key=tier*2+Number(air)
+  if(pods.has(key))return pods.get(key)
+  const color=tiers[tier].color,top=air?70:12,half=air?32:17
+  const tile=document.createElement('canvas')
+  tile.width=half*8;tile.height=(top+12)*4
+  const c=tile.getContext('2d')
+  c.scale(4,4);c.translate(half,top);c.lineJoin='round'
+  if(air){
+    const cords='M-12 -7L-29 -41M-9 -7L-16 -40M-7 -7L-5 -41M7 -7L5 -41M9 -7L16 -40M12 -7L29 -41'
+    shape(c,cords,null,ink,1.35);shape(c,cords,null,'#edffff',.74)
+    const dome='M-30 -40C-27 -77 27 -77 30 -40Q23 -45 16 -40Q10 -44 5 -40Q0 -44 -5 -40Q-10 -44 -16 -40Q-23 -45 -30 -40Z'
+    shape(c,dome,grad(c,-68,-40,ice,color,color,'#2c2851'),ink,1.4)
+    for(let i=0;i<2;i++){
+      c.scale(-1,1)
+      shape(c,'M5 -40Q6 -58 0 -67Q13 -65 16 -40Q10 -44 5 -40Z',grad(c,-65,-40,ice,'#fff8cd','#9caac5'),ink,.52)
+      shape(c,'M16 -40Q15 -56 6 -65Q19 -57 21 -42Z','#09153752')
+      shape(c,'M1 -66Q21 -62 27 -46Q22 -61 11 -64Z','#fffb')
+    }
+    shape(c,'M-27 -51Q-11 -58 0 -55Q14 -57 27 -51',null,'#fffa',1.35)
+  }
+  box(c,-14,-10,28,20,2,grad(c,-10,10,color,'#344762',ink),ink)
+  box(c,-15,-10,30,5,1.4,grad(c,-10,-5,ice,color,'#364159'),ink)
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1)
+    shape(c,'M8 -10H12V6H14V10H7V7H8Z',grad(c,-10,9,ice,'#415576','#131d32',color),ink,.9)
+    shape(c,'M11 -3H14V5H11Z',color)
+    c.restore()
+  }
+  box(c,-7,-4,14,12,1.6,ink,color)
+  for(let i=0;i<=tier;i++)box(c,(i-tier/2)*4-1.3,-1.7,2.6,7.4,.6,color)
+  const draw=ctx=>ctx.drawImage(tile,-half,-top,half*2,top+12)
+  pods.set(key,draw)
+  return draw
+}
 function supply(c,a,t,reduced){
   const tier=rarity(a.w),color=tiers[tier].color
   c.save();c.translate(a.x,a.y)
-  if(a.air){
-    if(!reduced)c.rotate(Math.sin(t*.047+a.id)*.09)
-    shape(c,'M-12 -7L-29 -41M-7 -7L-10 -41M7 -7L10 -41M12 -7L29 -41',null,'#f1ffff',1)
-    shape(c,'M-30 -40C-27 -77 27 -77 30 -40Q19 -46 10 -40Q0 -46 -10 -40Q-20 -46 -30 -40Z',color,ink,1.4)
-    shape(c,'M-20 -43Q-16 -65 0 -67Q-9 -63 -10 -40ZM20 -43Q16 -65 0 -67Q9 -63 10 -40Z','#fffbe1')
-    shape(c,'M-28 -49Q0 -58 28 -49',null,'#fff6',1.8)
-  }
+  if(a.air&&!reduced)c.rotate(Math.sin(t*.047+a.id)*.09)
   glow(c,0,0,26+tier*9+(reduced?0:3*Math.sin(t*.09)),color+'c4')
-  box(c,-14,-10,28,20,2,grad(c,-10,10,ice,color,'#14283d'),ink)
-  box(c,-15,-9,30,4,1,color,ink)
-  for(const x of [-11,8])box(c,x,-10,3,20,1,ink)
-  for(let i=0;i<=tier;i++)box(c,(i-tier/2)*4-1.4,-3,2.8,9,.7,ink)
+  pod(tier,!!a.air)(c)
   if(a.contested)shape(c,'M-12 -24L-7 -18 0 -26 7 -18 12 -24 9 -13H-9Z',gold,ink)
   c.restore()
+}
+// Trace the top of solid slices under each footprint. Skip gaps at ledges
+// and shorten the shadow on the unsupported end of a tilted vehicle.
+function contact(c,g,x,y,r,tilt){
+  const slope=Math.tan(tilt)
+  c.beginPath()
+  for(let i=Math.max(0,Math.floor((x-r)/2));i<Math.min(g.columns.length,(x+r)/2);i++){
+    const dx=i*2+1-x,h=floor(g.columns,g.foam,i*2,g.tick)
+    const depth=1-(dx/r)**2-Math.abs(h-y-dx*slope)/12
+    if(depth>0)c.rect(i*2,h,2,depth*5)
+  }
+  c.fillStyle='#02091caa';c.fill()
 }
 function insignia(c,x,y,kind){
   c.save();c.translate(x,y)
@@ -366,14 +529,18 @@ export function painter(canvas){
   const layer=()=>{const el=document.createElement('canvas');el.width=W*1.5;el.height=H*1.5;const ctx=el.getContext('2d');ctx.scale(1.5,1.5);return ctx}
   const tex=layer(),rockLayer=layer()
   const bg=[0,1,2].map(n=>{const img=new Image();img.src='/rohrkrepierer/'+n+'.png';return img})
-  let lastMap,lastTerrain,lastRound
+  let lastMap,lastTerrain,lastRound,previous
+  const damageSides=new Map()
   return (g,focus,t,options,alerts=[],mark,view)=>{
     const map=g.settings.map
     c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
-    if(map!==lastMap){rock(tex,map);lastMap=map;lastTerrain=null}
-    if(lastTerrain!==g.rev||lastRound!==g.round){
-      lastRound=g.round
-      land(rockLayer,g,tex.canvas);lastTerrain=g.rev
+    if(map!==lastMap){rock(tex,map);lastMap=map;previous=null}
+    if(lastRound!==g.round||g.rev<lastTerrain){previous=null;damageSides.clear()}
+    if(!previous||lastTerrain!==g.rev){
+      const [lo,hi]=terrainRange(g.columns,previous)
+      if(hi>lo)land(rockLayer,g,tex.canvas,lo,hi)
+      previous=g.columns.slice()
+      lastRound=g.round;lastTerrain=g.rev
     }
     c.fillStyle=ink;c.fillRect(0,0,W,H)
     if(bg[map].naturalWidth){
@@ -386,6 +553,8 @@ export function painter(canvas){
     c.drawImage(rockLayer.canvas,0,0,W,H)
     c.fillStyle='#030b17';c.fillRect(0,H-.5,W,view.h)
     const {L}=g
+    // Include the full extent of glows, trails and debris. HUD warnings stay live.
+    const outside=(x,pad)=>x<view.x-pad||x>view.x+view.w+pad
     for(const f of g.foam){
       c.save();c.globalAlpha=t<f.ready?.45:t>f.end-120?.62:.96
       for(let j=0;j<f.size;j+=4){
@@ -396,6 +565,8 @@ export function painter(canvas){
     }
     for(const z of g.zones)zone(c,g,z,t,options.reduced)
     for(const a of g.packs){
+      if(outside(a.x,80))continue
+      if(!a.air)contact(c,g,a.x,a.y+10,18,0)
       supply(c,a,t,options.reduced)
       if(a.contested&&a.air){
         const y=surface(g,a.x)
@@ -407,21 +578,29 @@ export function painter(canvas){
     infantry(c,g,t,options.reduced)
     const hot=new Set(alerts.map(a=>a.b.id))
     for(const b of g.shots){
-      shot(c,b,g.wind,hot.has(b.id),options.reduced||g.shots.length>7&&!hot.has(b.id),t,options.reduced)
+      if(!outside(b.x,240)){
+        const danger=hot.has(b.id)
+        shot(c,b,g.wind,danger,options.reduced||g.shots.length>7&&!danger,t,options.reduced)
+      }
       if(b.y<view.y&&b.owner===focus?.slot)shape(c,'M'+clamp(b.x,view.x+9,view.x+view.w-9)+' '+(view.y+view.h*.12)+'l-6 7h12Z',gold,ink)
     }
-    for(const e of g.events)if(e.type==='impact'||e.type==='ko')burst(c,e,t-e.t,options.reduced)
+    for(const e of g.events)if(e.type==='impact'||e.type==='ko'){
+      if(outside(e.x,e.w===NUKE?420:280))continue
+      burst(c,e,t-e.t,options.reduced,options.light!==false,map)
+    }
     for(const {x} of alerts){
       const y=surface(g,x)
       shape(c,'M'+x+' '+(y+4)+'l-9 16h18Z',gold,ink,1.3);label(c,'!',x,y+18,12,ink)
     }
-    if(focus&&!focus.dead&&!options.poster){
+    const occupied=options.readout?[options.readout]:[]
+    if(focus&&!focus.dead&&!options.poster&&!options.targeting){
       const a=muzzle(focus,L,charge(focus,t))
       for(let j=0;j<8;j++){
         const d=(j+.6)*.029
         const x=a.x+a.vx*d+ax(g.wind)*d*d*.5,y=a.y+a.vy*d+G*d*d*.5
         if(ground(g.columns,g.foam,x,y,t))break
         orb(c,x,y,2.3-j*.11,ice,ink,1)
+        occupied.push({x,y,hw:3,hh:3})
       }
       if(mark&&t-mark.t<600){
         const {x,y}=mark
@@ -429,16 +608,35 @@ export function painter(canvas){
       }
     }
     const labels=[]
+    const zoom=clamp(view.w/(canvas.clientWidth||canvas.width)*1.03,1,2.4)
     for(const p of [...g.players.filter(p=>p!==focus),...(focus?[focus]:[])]){
-      if(p.dead||p.dnf)continue
-      tank(c,p,L,t,p===focus,options.reduced,L*sx)
-      if(options.poster)continue
+      if(p.dnf||outside(p.x,130))continue
+      const impact=!options.poster&&g.events.findLast(e=>e.type==='hit'&&e.i===p.slot&&e.n>0)
+      const age=impact?t-impact.t:Infinity
+      const duration=p.dead?12:24
+      const hit=age>=0&&age<duration?(options.reduced ? .8 : Math.min(1,2*(1-age/duration))):0
+      if(p.dead&&!hit)continue
+      if(!outside(p.x,100)){
+        if(!p.dead&&!p.air)contact(c,g,p.x,p.y,L*.54,p.tilt||0)
+        tank(c,p,L,t,p===focus,options.reduced,L*sx,hit)
+      }
+      if(p.dead||options.poster)continue
       const own=focus===p
-      let y=Math.min(p.y-L*.85-15,muzzle(p,L,0).y-18)
-      while(labels.some(a=>Math.abs(p.x-a.x)<35&&Math.abs(y-a.y)<19))y-=20
-      labels.push({x:p.x,y})
       const name=(own&&!options.watch?'DU':String(p.slot+1))+(p.team!=null?' T'+(p.team+1):'')
       const w=(own?31:21)+(p.team!=null?18:0)
+      const half=w*zoom/2
+      const tip=muzzle(p,L,0)
+      // Move the marker away from steep shots, keeping the barrel and
+      // ballistic overlay in their original world coordinates.
+      const steep=own&&-tip.vy>Math.abs(tip.vx)*.66
+      const offset=steep?(tip.vx<0?1:-1)*Math.max(0,half+6*zoom-Math.abs(tip.x-p.x)):0
+      const x=own&&p.x>=view.x&&p.x<=view.x+view.w
+        ?clamp(p.x+offset,view.x+half+1,view.x+view.w-half-1):p.x+offset
+      let y=Math.min(p.y-L*.85-15*zoom,tip.y-18*zoom)
+      while(labels.some(a=>Math.abs(x-a.x)<Math.max(35*zoom,half+a.half+2*zoom)&&Math.abs(y-a.y)<19*zoom))y-=20*zoom
+      labels.push({x,y,half})
+      occupied.push({x,y,hw:half,hh:10*zoom})
+      if(zoom>1||x!==p.x){c.save();c.translate(x,y);c.scale(zoom,zoom);c.translate(-p.x,-y)}
       box(c,p.x-w/2,y-9,w,16,4,ink,own?ice:p.color)
       label(c,name,p.x,y+3,11)
       if(g.wanted===p.slot)insignia(c,p.x,y-19,'crown')
@@ -446,13 +644,49 @@ export function painter(canvas){
         if(p.streak?.[focus.slot]>=2)insignia(c,p.x+22,y,'nemesis')
         if(focus.streak?.[p.slot]>=3)insignia(c,p.x+22,y,'domination')
       }
-      if(own&&globalThis.lcPersonal?.mark!==false)shape(c,'M'+p.x+' '+(y+14)+'l-5 -6h10Z',ice,ink)
+      if(own&&globalThis.lcPersonal?.mark!==false){
+        const pointer=p.x+(p.x-x)*.6/zoom
+        shape(c,'M'+pointer+' '+(y+14)+'L'+(p.x-5)+' '+(y+8)+'h10Z',ice,ink)
+      }
       else{c.fillStyle=p.color;c.fillRect(p.x-10,y+8,p.hp*.2,1.9)}
+      if(zoom>1||x!==p.x)c.restore()
     }
     if(!options.poster){
-      const positions=[]
+      for(const [id,entry] of damageSides)if(t-entry.t>=52)damageSides.delete(id)
+      // Move the entire box above any conflicting label, dot or readout.
+      function place(x,y,hw,hh){
+        let overlap
+        do{
+          overlap=occupied.find(a=>Math.abs(a.x-x)<a.hw+hw+2&&Math.abs(a.y-y)<a.hh+hh+2)
+          if(overlap)y=overlap.y-overlap.hh-hh-3
+        }while(overlap)
+        occupied.push({x,y,hw,hh})
+        return y
+      }
       for(const e of g.events){
         const age=t-e.t
+        if(e.type==='block'&&age<39){
+          const target=g.players[e.i]
+          if(target.shield>t&&age<14.4&&!target.dead){
+            const k=age/14.4,r=L*.9
+            c.save();c.translate(target.x,target.y-L*.25);c.scale(e.side,1)
+            c.globalAlpha=options.reduced?1:Math.min(1,(1-k)*1.5)
+            c.beginPath();c.arc(0,0,r,-1,1)
+            c.strokeStyle='#c8fdff';c.lineWidth=3.5*zoom;c.stroke()
+            if(!options.reduced)for(const a of [-.65,0,.65]){
+              const d=r+4+12*k
+              orb(c,d*Math.cos(a),d*Math.sin(a),2.3*(1-k),'#79eaff')
+            }
+            c.restore()
+          }
+          if(!options.watch&&focus&&e.i!==focus.slot&&e.shooters.includes(focus.slot)){
+            const x=e.x,y=place(x,e.y-L*1.2-15*zoom,10*zoom,11*zoom)
+            c.save();c.translate(x,y);c.scale(zoom,zoom)
+            shape(c,'M0 -9L8 -6Q9 5 0 10Q-9 5 -8 -6Z','#0a344e','#a6f6ff',1.8)
+            shape(c,'M-4 -1L-1 2L4 -3',null,'#a6f6ff',1.7)
+            c.restore()
+          }
+        }
         if(e.type==='rival'&&e.i===focus?.slot&&age<52&&['revenge','king','bounty','denied'].includes(e.kind)){
           const other=g.players[e.other]
           insignia(c,other.x,other.y-L*1.35,e.kind==='king'||e.kind==='bounty'?'crown':e.kind)
@@ -462,12 +696,27 @@ export function painter(canvas){
           portal(c,e.x,e.y,age,options.reduced)
         }
         if(e.type==='hit'&&age<52){
-          const color=e.i===focus?.slot?'#ff8d88':e.direct?gold:mint
+          const color=e.i===(options.ownSlot??focus?.slot)?'#ff8d88':e.direct?gold:mint
           const size=clamp(view.w/70,13,28)*(e.direct?1.18:1)
-          const x=e.x+(e.x>view.x+view.w*.86?-1:1)*(L*.42+size)
+          const dx=L*.42+size
+          const own=e.i===focus?.slot&&!focus.dead
+          let side=e.x>view.x+view.w*.86?-1:1
+          if(own){
+            if(!damageSides.has(e.id)){
+              side=focus.angle>90?1:-1
+              if(e.x+side*dx<view.x+size*1.4||e.x+side*dx>view.x+view.w-size*1.4)side=-side
+              damageSides.set(e.id,{t:e.t,side})
+            }
+            side=damageSides.get(e.id).side
+          }
+          const x=own&&e.x>=view.x&&e.x<=view.x+view.w?
+            clamp(e.x+side*dx,view.x+size*1.4,view.x+view.w-size*1.4):e.x+side*dx
           let y=e.y-L*.69-(options.reduced?10:age*.74)
-          while(positions.some(a=>Math.abs(x-a.x)<size*3&&Math.abs(y-a.y)<size*1.35))y-=size*1.4
-          positions.push({x,y})
+          if(zoom>1){
+            for(const a of labels)if(Math.abs(a.x-x)<size*1.4+Math.max(a.half,24*zoom)&&Math.abs(a.y-y)<100*zoom)
+              y=Math.min(y,a.y-15*zoom-size*.5)
+          }
+          y=place(x,y-size*.36,size*1.37,size*.64)+size*.36
           c.save();c.globalAlpha=clamp((52-age)/14,0,1)
           box(c,x-size*1.37,y-size,size*2.74,size*1.28,4,'#041323ed',color)
           label(c,'−'+e.n,x,y,size,color)

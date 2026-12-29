@@ -1,6 +1,8 @@
 import {Presentation,honors} from '../../presentation.mjs'
 import {randomInt} from 'node:crypto'
 import {War} from './war.mjs'
+import {rangeErrors} from './champions.mjs'
+import {balancedLineup} from '../../public/thronewars/lineup.js'
 import {formation,checkSetup,lands,botLevels,goreLevels,buildTicks} from '../../public/thronewars/kingdoms.js'
 
 export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange}){
@@ -8,7 +10,7 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
   const peers=new Map(), seats=[{id:host.id,name:host.name},null,null,null]
   const options={grouped:true,land:0,duration:720,gore:0}
   let teams=2,shared=true,slots=formation(seats.length,teams,shared)
-  let mode='shared'
+  let mode='shared',revision=0,readyRevision=0
   function arrange(){
     shared=mode==='shared'
     const layout=formation(slots.length,mode==='ffa'?slots.length:teams,shared)
@@ -54,10 +56,11 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
     return i<0?Math.max(0,side(host.id)):i
   }
   function announce(){
+    if(!battle)revision++
     for(const [id,ws] of peers){
       const sideIndex=viewSide(id)
       send(ws,{type:'room',watch:side(id)<0,host:id===host.id,side:sideIndex,seats,slots,seed,
-        teams,shared,mode,phase:phase(),speed,options,round})
+        teams,shared,mode,phase:phase(),speed,options,round,revision})
     }
     onChange()
   }
@@ -75,18 +78,26 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
       buildings:plots.filter(Boolean).map(({kind,level,ready})=>({kind,level,...construction(ready,battle.byId.get(castle))}))}))
     for(const [id,ws] of peers){
       if(!raw.order&&ws.bufferedAmount>131072)continue
-      const team=slots[viewSide(id)].team
-      const players=raw.players.map(p=>raw.order||p.team===team?p:publicPlayers[p.id])
-      const forts=raw.forts.map(f=>f.shop&&!raw.order&&battle.byId.get(f.id).team!==team?
-        {...f,shop:undefined,market:construction(f.shop.ready,f)}:f)
-      const seat=side(id)
+      // The camera follows a seat for spectators, but grants no team access.
+      const seat=side(id),team=slots[seat]?.team
+      const players=raw.players.map(p=>p.team===team||raw.order&&seat>=0?p:
+        raw.order?{...publicPlayers[p.id],damage:p.damage,kills:p.kills}:publicPlayers[p.id])
+      const forts=raw.forts.map(f=>{
+        if((!f.shop&&!f.expansion)||battle.byId.get(f.id).team===team)return f
+        // The public report needs the visible construction stage, never the builder.
+        return {...f,expansion:f.expansion?{ready:f.expansion.ready}:null,
+          shop:undefined,market:f.shop?construction(f.shop.ready,f):undefined}
+      })
       const cues=raw.cues?.filter(([type,owner])=>type!=='bounty'||owner===seat)
-      send(ws,{...raw,forts,players,cues,report})
+      const reserves=seat>=0&&!raw.order?battle.flagReserves(battle.players[seat]).map(u=>u.id):undefined
+      send(ws,{...raw,forts,players,cues,report,reserves})
     }
   }
   function handle(id,ws,m){
     if(!m||typeof m!=='object'||peers.get(id)!==ws)return
-    podium.handle(m,id===host.id,side(id)>=0)
+    // The ceremony has its own round counter (an aborted game skips it).
+    if(podium.handle(m,id===host.id,side(id)>=0))return
+    if(m.round!==undefined&&m.round!==round)return
     if(id===host.id){
       if(m.type==='reset'){
         podium.stop();onAbort?.();battle=null
@@ -94,7 +105,16 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
         announce();return
       }
       if(!battle){
-        if(m.type==='bot'){
+        if(m.type==='balance'){
+          const next=m.revision===revision&&balancedLineup(slots,seats,shared)
+          if(!next)return send(ws,{type:'error',message:'Aufstellung geändert. Bitte erneut prüfen.'})
+          slots=next
+          while(seats.length<slots.length)seats.push(null)
+          teams=new Set(slots.map(s=>s.team)).size
+          const standard=formation(slots.length,teams,shared)
+          if(slots.some((s,i)=>s.castle!==standard[i].castle||s.team!==standard[i].team))mode='custom'
+          readyRevision++
+        }else if(m.type==='bot'){
           if(m.action==='add'&&seats.length<12)resize(seats.length+1)
           else if(m.action==='remove'&&seats.length>2&&seats.includes(null))resize(seats.length-1)
           else if(m.action==='fill')resize(12)
@@ -142,8 +162,29 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
       slots[m.index].race=m.value;announce();return
     }
     if(!battle||battle.order||side(id)<0)return
-    const message=battle.command(side(id),m)
-    if(message)send(ws,{type:'error',message})
+    const player=battle.players[side(id)],oldTarget=player.target
+    const message=battle.command(player.id,m)
+    // Private receipts bridge the gap to the next shared frame. Never broadcast
+    // orders, rejected casts or the player's intended destination.
+    if(Number.isSafeInteger(m.seq)&&m.seq>0){
+      const ward=m.type==='spell'&&m.spell==='ward'
+      const skill=m.type==='hero'&&m.action==='skill'
+      const route=m.type==='hero'&&['attack','castle','move','stop'].includes(m.action)
+      if(ward||skill||route){
+        const fort=ward&&battle.byId.get(m.to)
+        const blocked=fort?.wardReady>battle.tick&&player.cooldowns.ward<=battle.tick
+        return send(ws,{type:'commandResult',seq:m.seq,tick:battle.tick,message,
+          range:skill&&rangeErrors.includes(message),blocked,
+          goal:route&&!message?player.hero.goal:undefined})
+      }
+    }
+    if(message)return send(ws,{type:'error',message})
+    // Confirm each order directly, even when two commands arrive within one frame.
+    if(m.type==='target'||m.type==='spell'&&m.spell==='courier'){
+      const flag=m.type==='target'
+      const affected=flag?(oldTarget===m.to?0:player.dispatched):player.redirected
+      send(ws,{type:'orderResult',flag,to:m.to,affected})
+    }
   }
 
   const timer=setInterval(()=>{
@@ -173,7 +214,7 @@ export function createGame({beforeStart,onStart,onResult,onAbort,host,onChange})
     leaderChanged:announce,
     status(){
       const players=seats.filter(Boolean)
-      return {count:players.length,max:seats.length,phase:phase(),names:players.map(s=>s.name),playerIds:players.map(s=>s.id)}
+      return {count:players.length,max:seats.length,phase:phase(),names:players.map(s=>s.name),playerIds:players.map(s=>s.id),readyRevision}
     },
     watch(ws,u){
       peers.set(u.id,ws)

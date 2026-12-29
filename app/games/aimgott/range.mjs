@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Extras, applyItem, botSpread } from './extras.mjs';
+import { newMarks, recordShot } from './marks.mjs';
 import { contains, defaultRules, effect, sizeOf, teamScores } from '../../public/aimgott/perks.js';
 import { cooldown, DISTANCES, radiusX, radiusY, targetAt } from '../../public/aimgott/geometry.js';
 
 export const CAPACITY = 12;
 const COUNTDOWN = 3000, LIMIT = 180000, BREAK = 1500, FRAME_GRACE = 120;
+const LATE_WINDOW = 500;
 const FIELDS = {
   1: {left: .193, top: .29, width: .614, height: .317, slot: 6000, period: 3100, dx: .065, dy: .095},
   2: {left: .21, top: .30, width: .58, height: .24, slot: 6000, period: 4150, dx: .049, dy: .070},
@@ -157,6 +159,26 @@ export class ShootingRange {
     this.bots = this.state.players.filter(p => p.botLevel != null);
     this.botShots = [];
     this.paths = new Map();
+    // Keep private shot outcomes outside the shared state and the scoring path.
+    this.endedTargets = new Map();
+    this.lateCounts = new Map();
+    this.marks = new Map(roster.map(p => [p.id, newMarks()]));
+  }
+
+  rememberTarget(target, at, winnerId = null) {
+    if (!target || this.state.now - at > LATE_WINDOW) return;
+    this.endedTargets.set(target.id, {at, winnerId, notified: new Set()});
+  }
+
+  reportLate(id, targetId, notify) {
+    const ended = this.endedTargets.get(targetId);
+    if (!ended || ended.winnerId === id || ended.notified.has(id)) return;
+    ended.notified.add(id);
+    const counts = this.lateCounts.get(id) ?? {claimed: 0, expired: 0};
+    counts[ended.winnerId === null ? 'expired' : 'claimed']++;
+    this.lateCounts.set(id, counts);
+    const {roundId, leg} = this.state;
+    notify({type: 'lateShot', roundId, leg, targetId, winnerId: ended.winnerId});
   }
 
   finishLeg(at) {
@@ -165,6 +187,8 @@ export class ShootingRange {
     const best = Math.max(0, ...active.map(p => p.kills));
     const leaders = active.filter(p => p.kills === best);
     s.winners.push(best && leaders.length === 1 ? leaders[0].id : null);
+    if (s.extra) this.rememberTarget(s.extra, Math.min(at, s.extra.until));
+    this.rememberTarget(s.target, at);
     s.target = null;
     this.pending = null;
     this.extras?.finish(s);
@@ -202,6 +226,9 @@ export class ShootingRange {
     const s = this.state;
     if (s.phase === 'finished') return false;
     s.now = Math.max(s.now, now);
+    for (const [id, ended] of this.endedTargets) {
+      if (s.now - ended.at > LATE_WINDOW) this.endedTargets.delete(id);
+    }
     for (const p of s.players) {
       if (p.aim && s.now - p.aim.at > 850) p.aim = null;
       if (p.lastMiss && s.now - p.lastMiss.at >= 450) delete p.lastMiss;
@@ -218,6 +245,7 @@ export class ShootingRange {
         s.nextStageAt = 0;
         if (s.leg === 6) {
           s.phase = 'finished';
+          for (const p of s.players) p.marks = this.marks.get(p.id);
           s.places = s.teams ? teamPlaces(s.players) : rank(s.players);
           return true;
         }
@@ -235,6 +263,7 @@ export class ShootingRange {
       }
       s.phase = 'running';
       s.number++;
+      this.rememberTarget(s.target, at);
       s.target = null;
       this.pending = null;
       this.nextAt = at + 650 + Math.floor(this.random() * 1001);
@@ -312,9 +341,11 @@ export class ShootingRange {
     return fired;
   }
 
-  shoot(id, {roundId, targetId, x, y, aimAt}) {
+  shoot(id, {roundId, leg, targetId, x, y, aimAt}, notify) {
     const s = this.state;
-    if (s.phase !== 'running' || s.nextStageAt || roundId !== s.roundId ||
+    // Older clients omit leg. A delayed empty shot has no target ID to
+    // distinguish it from a new shot after a weapon change.
+    if (s.phase !== 'running' || roundId !== s.roundId || (leg !== undefined && leg !== s.leg) ||
         (aimAt !== undefined && !Number.isFinite(aimAt)) ||
         !validPoint(x, y)) return;
     const p = s.players.find(player => player.id === id);
@@ -326,23 +357,32 @@ export class ShootingRange {
     const t = targetAt(extra ? s.extra : s.target, at);
     // A null ID is a deliberate shot at an empty range. Late packets for
     // claimed or expired targets are harmless and carry no penalty.
-    if (targetId !== null && (!t || targetId !== t.id)) return;
+    if (targetId !== null && (!t || targetId !== t.id)) {
+      if (notify && p.botLevel == null) this.reportLate(id, targetId, notify);
+      return;
+    }
+    if (s.nextStageAt) return;
     p.aim = {x, y, at: s.now};
     p.cooldownUntil = s.now + cooldown(s.stage, p.side);
     p.shots++;
+    const marks = this.marks.get(id);
     if (!t || targetId === null || !contains(t, {x,y}, sizeOf(t,p,s.now))) {
+      recordShot(marks, s.stage, {miss: true});
       p.misses++;
       if (p.botLevel != null) p.lastMiss = p.aim;
       return 'miss';
     }
     const ms = Math.round(s.now - t.shownAt);
+    this.rememberTarget(t, s.now, id);
     if (extra) {
-      const result = applyItem(s, p, t.kind, this.random);
+      const {sabotaged, ...result} = applyItem(s, p, t.kind, this.random);
+      recordShot(marks, s.stage, {kind: t.kind, sabotaged});
       s.lastHit = {id:t.id, x:t.x, y:t.y, depth:t.depth, playerId:id, at:s.now, ms, item:t.kind, ...result};
       s.extra = null;
       if (reachedGoal(s, p)) this.finishLeg(s.now);
       return 'hit';
     }
+    recordShot(marks, s.stage, {ms});
     p.score++;
     p.kills++;
     p.bestMs = Math.min(p.bestMs ?? Infinity, ms);

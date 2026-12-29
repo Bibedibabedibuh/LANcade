@@ -4,10 +4,10 @@ import {unitSize,flightHeight} from './units.js'
 
 // Trace only the open water, excluding the bridge apron and the bank tiles.
 // The same shoreline clips the mirrored actors and every strip of reflected light.
-export function waterSurface(map){
+export function waterSurface(map,{crop=false}={}){
  const {stride,codes}=terrainFor(map),mask=new Path2D(),bands=[],columns=[]
  const wet=k=>+(codes[k]<=2)
- let top=map.H,bottom=0
+ let top=map.H,bottom=0,minX=map.W,maxX=0
  for(let x=0;x<map.W;x+=4){
   const u=(x+2)/32,k=Math.floor(u),s=u-k
   const at=y=>wet(k+y*stride)*(1-s)+wet(k+y*stride+1)*s
@@ -18,6 +18,7 @@ export function waterSurface(map){
     !map.bridges.some(b=>Math.abs(x+2-b.x)<b.halfWidth+16&&Math.abs(y+2-b.y)<b.halfLength)
    if(water&&start<0)start=y
    if(!water&&start>=0){
+    minX=Math.min(minX,x);maxX=Math.max(maxX,x+4)
     mask.rect(x,start,4,y-start)
     columns.push({x,y:start,h:y-start})
     top=Math.min(top,start);bottom=Math.max(bottom,y)
@@ -26,6 +27,11 @@ export function waterSurface(map){
   }
  }
  for(let y=top;y<bottom;y+=4)bands.push(y)
+ // Only allocate the occupied river corridor on the tall Castle Wars
+ // maps. Keep a four-pixel guard on either side for moving scanlines.
+ // The path, lights and all object coordinates remain in world space.
+ const origin=crop&&bands.length?Math.max(0,minX-4):0
+ const width=crop&&bands.length?Math.min(map.W,maxX+4)-origin:map.W
  const image=document.createElement('canvas'),g=image.getContext('2d')
  const shores=[]
  for(const column of columns){
@@ -33,12 +39,17 @@ export function waterSurface(map){
   if(last&&last.x+last.w===column.x&&last.y===column.y&&last.h===column.h)last.w+=4
   else shores.push({...column,w:4})
  }
- image.width=map.W;image.height=Math.max(1,bottom-top)
  return function reflect(c,v,t,now,alpha,colors){
   if(v.top>bottom||v.top+v.h<top||!bands.length)return
+  // The final pass is clipped to the water mask. Allow for the moving
+  // reflection strips and fractional camera edges before skipping it.
+  const left=v.left-8,right=v.left+v.w+8,near=v.top-8,far=v.top+v.h+8
+  if(!shores.some(b=>b.x+b.w>=left&&b.x<=right&&b.y+b.h>=near&&b.y<=far))return
+  if(image.width!==width)image.width=width
+  if(image.height!==bottom-top)image.height=bottom-top
   const time=v.reduced.matches?0:now/1000
-  g.setTransform(1,0,0,1,0,-top)
-  g.clearRect(0,top,image.width,image.height)
+  g.setTransform(1,0,0,1,-origin,-top)
+  g.clearRect(origin,top,image.width,image.height)
   g.imageSmoothingEnabled=false
   // Sample the already drawn shore, including its current tiles and shadows.
   const m=c.getTransform()
@@ -82,7 +93,7 @@ export function waterSurface(map){
    if(y<v.top-4||y>v.top+v.h)continue
    const offset=Math.round(1.7*Math.sin(y*.38+time*3)+1.2*Math.sin(y*.71-time*2))
    c.globalAlpha=.31+.07*Math.sin(y*.7+time*3)
-   c.drawImage(image,0,y-top,image.width,4,offset,y,image.width,4)
+   c.drawImage(image,0,y-top,image.width,4,origin+offset,y,image.width,4)
   }
   c.globalCompositeOperation='lighter'
   for(const l of v.lights){

@@ -6,12 +6,67 @@ import {deal,layout} from '../app/games/bugbusters/layouts.mjs'
 import {plan} from '../app/games/bugbusters/cpu.mjs'
 import {W,SIZE,defaults,land,move,partner,BUG,LINK,GREEN,COLOR,hues,remaining,place} from '../app/public/bugbusters/rules.js'
 import {PartySeries} from '../app/series.mjs'
+import {example as exercise,preview} from '../app/public/bugbusters/practice.js'
+import {counterWindow} from '../app/public/bugbusters/hud.js'
 
 const grid=()=>new Uint8Array(SIZE)
 const board=(g=grid(),bugs=8)=>new Board({grid:g,pairs:Array(200).fill([1,2])},{...defaults,bugs})
 const seats=['a','b','c'].map(id=>({id,name:id}))
 const match=()=>new Match(seats,{...defaults,mode:'short'},1,43)
 const resolve=b=>{for(let i=0;b.phase!=='settled'&&i<1000;i++)b.advance(i*10);assert.equal(b.phase,'settled')}
+test('practice: every displayed clear and falling row agrees with the live Board',()=>{
+ for(const bridge of [false,true]){
+  const {grid,pair}=exercise(bridge)
+  assert.equal(preview(grid,pair).at(-1).stage,'retry')
+  const b=board(grid,bridge?6:2)
+  b.active=pair
+  for(const key of bridge?['left','cw','cw']:['left','ccw'])b.act(key,0)
+  const frames=preview(grid,b.active)
+  assert.deepEqual(exercise(bridge).grid,grid)
+  assert.equal(frames.at(-1).stage,'done')
+  assert.equal(frames.filter(f=>f.stage==='fall').length,bridge?3:0)
+  b.act('drop',0)
+  const clears=[],falls=[]
+  for(let i=0;i<200&&b.phase!=='settled';i++){
+   if(b.phase==='flash'&&b.delay===150)clears.push(b.hits.slice())
+   const before=b.grid.slice(),phase=b.phase
+   b.advance(10*i)
+   if(phase==='gravity'&&before.some((c,j)=>c!==b.grid[j]))falls.push(b.grid.slice())
+  }
+  assert.deepEqual(frames.filter(f=>f.stage==='match').map(f=>f.cells),clears)
+  assert.deepEqual(frames.filter(f=>f.stage==='fall').map(f=>f.grid),falls)
+  assert.deepEqual(frames.at(-1).grid,b.grid)
+  assert.equal(b.wave,bridge?2:1)
+  assert.equal(b.left,0)
+ }
+})
+test('counter window: shield boundary, next pair, staggered packets and later placement',()=>{
+ const t=de=>de,p={inbox:[]},label=ms=>counterWindow(p,ms,t)?.label
+ assert.match(label(9990),/Startschutz/)
+ assert.equal(label(10000),undefined)
+ p.inbox=[{at:null}]
+ assert.match(label(13000),/nächstem Chip/)
+ p.inbox=[{at:10000},{at:10000},{at:10500}]
+ assert.match(label(12499),/2 von 3.*0,1 s/)
+ assert.match(label(12500),/bei Ablage/)
+})
+test('counter: only delivered chips count, even with partial capacity or protection',()=>{
+ for(const [time,capacity,sent,reason] of [[9990,6,0,'shield'],[10000,6,2,undefined],[10000,1,1,'space'],[10000,0,0,'space']]){
+  const m=match(),p=m.players[0],b=p.board,dest=p.target.board
+  m.time=time-10
+  Object.assign(b,{active:null,own:true,phase:'settled',wave:3,multi:0,cleared:1,inbox:[{x:0,c:1},{x:1,c:2}]})
+  dest.inbox=[0,1,2,3,6,7].slice(0,6-capacity).map(x=>({x,c:1,at:0}))
+  m.step()
+  assert.deepEqual(b.balance,{at:time,wave:3,total:4,blocked:2,to:p.target.id,sent,reason})
+  assert.equal(dest.inbox.length,6-capacity+sent)
+  assert.equal(b.sent,sent)
+  assert.equal(m.view().players[0].lastBlock,undefined)
+  const previous=b.balance
+  b.balance=null
+  m.phase='finished'
+  assert.deepEqual(m.view().players[0].lastBlock,previous)
+ }
+})
 function example(){
  const g=grid()
  for(const [x,y,v] of [[2,5,5],[3,2,6],[4,8,7],[7,3,5],[8,6,6],

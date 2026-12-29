@@ -86,3 +86,4 @@ for(const [i,o] of plans.entries()){
   }
 }
 console.log(n+' Wege, '+shots+' Schläge, '+aces+' Asse. Keine voraktivierte Weiche.')
+

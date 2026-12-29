@@ -1,7 +1,33 @@
 import {arenas,arenaFlags,happenings,powers,preset} from './arena.js'
 import {collectible,arenaPreview} from './renderer.js'
+import {speedFeedback} from './feedback.js'
+import {displayName} from './names.js'
 
 const $=id=>document.getElementById(id)
+const english=document.documentElement.lang==='en'
+const causes=english?{
+  edge:'Outer wall',obstacle:'Obstacle',self:'Own cable',cable:'Other cable',headOn:'Head-on',collision:'Collision'
+}:{
+  edge:'Außenwand',obstacle:'Hindernis',self:'Eigenes Kabel',cable:'Fremdes Kabel',headOn:'Gegenverkehr',collision:'Kollision'
+}
+export const atBuzzer=english?'No cable at the buzzer':'Bei Abpfiff ohne Kabel'
+export function shieldText(protection){
+  if(protection==='firewall')return english?'Firewall used up':'Firewall verbraucht'
+  if(protection==='spawn')return english?'Respawn protection':'Startschutz aktiv'
+  return english?'Collision blocked':'Kollision abgefangen'
+}
+export function crashText(crash,atEnd){
+  const reason=causes[crash.reason]??causes.collision
+  const next=atEnd?atBuzzer:english?'Respawn with '+crash.carry+' segments':'Neustart mit '+crash.carry+' Gliedern'
+  return reason+' · '+next
+}
+export function crashSummary(crash,atEnd){
+  const note=element('p',(english?'Your last crash at ':'Dein letzter Crash bei ')+crash.before+
+    (english?' segments · ':' Gliedern · ')+crashText(crash,atEnd))
+  note.className='lastCrash'
+  note.translate=false
+  return note
+}
 function element(tag,text=''){
   const node=document.createElement(tag)
   node.textContent=text
@@ -60,7 +86,11 @@ export function configure(options,host){
   }
   $('powerHelp').hidden=!options.powers
   $('eventHelp').hidden=!options.events
-  $('returnInfo').textContent=options.retain?'Du behältst ein Viertel deiner Länge, mindestens vier Glieder.':'Du startest wieder mit vier Gliedern.'
+  $('returnInfo').textContent=english?
+    (options.retain?'Keep 25%, rounded down, at least 4 segments (32 → 8).':'Restart with 4 segments (32 → 4).')+
+    ' Your length is zero while waiting, even at the buzzer.':
+    (options.retain?'Du behältst 25 %, abgerundet, mindestens 4 Glieder (32 → 8).':'Du startest mit 4 Gliedern neu (32 → 4).')+
+    ' Während du wartest, zählt deine Länge als 0, auch beim Abpfiff.'
 }
 
 let rival,announced,flash='',until=0,lastBeep=0
@@ -80,21 +110,49 @@ export function competition(s,last,me,fresh,sound){
     const overtaken=me&&previous&&ranked.find(p=>p.rank>me.rank&&last.players.find(q=>q.id===p.id)?.rank<previous.rank)
     if(was?.rank>1&&ranked[1]?.rank!==1){
       announced=leader.id
-      flash=leader.name+' übernimmt die Führung!'
+      flash=displayName(leader)+' übernimmt die Führung!'
       until=s.time+1700
       sound.play('lead')
     }else if(overtaken){
       announced=null
-      flash=overtaken.name+' überholt! ↑ '+me.rank
+      flash=displayName(overtaken)+' überholt! ↑ '+me.rank
       until=s.time+1200
       sound.play('pass')
     }
   }
   const gap=rival?me.points-rival.points:0
   $('chase').classList.toggle('close',!!rival&&Math.abs(gap)<=3)
-  $('chase').textContent=s.time<until?flash:rival?
-    (gap===0?'Gleichauf mit ':gap<0?(-gap)+' P. bis ':'+'+gap+' P. vor ')+rival.name:''
+  const message=s.time<until?flash:rival?
+    (gap===0?'Gleichauf mit ':gap<0?(-gap)+' P. bis ':'+'+gap+' P. vor ')+displayName(rival):''
+  if($('chase').textContent!==message)$('chase').textContent=message
   return rival?.id
+}
+export function showTurns(queue,rejected){
+  const root=$('turns'),labels=[]
+  const status=english?['Pending','Accepted','Rejected']:['Vorgemerkt','Angenommen','Abgelehnt']
+  for(const [i,node] of Array.from(root.children).entries()){
+    const turn=queue[i]??(i===queue.length?rejected:null)
+    node.hidden=!turn
+    if(!turn)continue
+    const kind=turn===rejected?2:turn.confirmed?1:0
+    node.dataset.state=['pending','accepted','rejected'][kind]
+    node.style.setProperty('--angle',turn.dir*90+'deg')
+    labels.push(status[kind]+' '+['→','↓','←','↑'][turn.dir])
+  }
+  root.hidden=!labels.length
+  root.setAttribute('aria-label',labels.join(', '))
+}
+export function showSpeed(events,slot){
+  const hints=speedFeedback(events,slot,english)
+  if(!hints.length)return false
+  const node=$('speedNote')
+  node.replaceChildren(...hints.map(value=>element('b',value)))
+  if(hints.length===1){
+    const lag=events.some(e=>e.slot===slot&&e.power==='lag')
+    node.prepend(element('strong',lag?(english?'Network lag':'Netzwerk-Lag'):'Overclock'))
+  }
+  node.hidden=false
+  return true
 }
 function updatePowers(p,time){
   const root=$('effects')
@@ -107,7 +165,9 @@ function updatePowers(p,time){
       const row=element('span')
       row.style.color=color
       row.title=name
-      row.append(icon(key==='safe'?'firewall':key),element('em',name),element('b'))
+      const label=key==='clock'?'+25 %':key==='lag'?'−30 %':name
+      if(label!==name)row.className='speed'
+      row.append(icon(key==='safe'?'firewall':key),element('em',label),element('b'))
       return row
     }))
   }
@@ -119,6 +179,16 @@ function updatePowers(p,time){
 }
 export function showClock(s,me,left,sound,reduced){
   const time=s.end-left,seconds=Math.ceil(left/1000)
+  const dial=$('finalDial')
+  if(dial.hidden!==(left>15000))dial.hidden=left>15000
+  if(left<=15000){
+    const value=String(Math.max(0,seconds))
+    if($('dialValue').textContent!==value){
+      $('dialTitle').textContent=english?'FINAL':'FINALE'
+      $('dialValue').textContent=value
+      $('finalArc').setAttribute('stroke-dashoffset',15-Number(value))
+    }
+  }
   $('game').classList.toggle('final',left<=15000)
   $('game').classList.toggle('reduced',reduced)
   $('game').classList.toggle('last',left<=5000)

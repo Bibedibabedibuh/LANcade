@@ -1,6 +1,6 @@
 import {randomInt} from 'node:crypto'
 import {Presentation,honors} from '../../presentation.mjs'
-import {animals,levels,RATE,modes} from '../../public/toyboxtnt/rules.js'
+import {animals,levels,RATE,modes,botsOnly,FAST_FORWARD} from '../../public/toyboxtnt/rules.js'
 import {match,tick,input,view} from './game.mjs'
 
 const online=c=>c.ws?.readyState===1
@@ -8,17 +8,27 @@ const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
 export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
-  let game,closed=false,switches=true,mode=session?'classic':'revenge',started=0,steps=0,serial=0,training=false
+  let game,closed=false,switches=true,mode=session?'classic':'revenge',serial=0,training=false
+  let lastTime=0,credit=0,fast=false
   const rider=id=>game?.players.find(p=>p.id===id)
   const humans=()=>[...clients.values()].filter(online)
+  let teamRevision=0,friendly=false
+  function seatsChanged(){
+    teamRevision++
+    friendly=false
+  }
+  const uneven=()=>mode==='team'&&(humans().length+bots.length)%2===1
   function lineup(){
     const available=new Set(animals.keys())
     // A personal pick survives profile updates and reconnects. Bots fill the gaps.
     for(const c of clients.values())available.delete(c.figure)
+    let activeSlot=0
     return [...clients.values(),...bots].map((c,slot)=>{
       const avatar=c.figure??(available.has(c.avatar)?c.avatar:available.values().next().value)
       available.delete(avatar)
-      return {id:c.id,name:c.level==null?c.name:animals[avatar]+' · Bot',level:c.level,avatar,slot,online:c.level!=null||online(c)}
+      const playing=c.level!=null||online(c)
+      const team=mode==='team'&&playing?activeSlot++%2:undefined
+      return {id:c.id,name:c.level==null?c.name:animals[avatar]+' · Bot',level:c.level,avatar,slot,team,online:playing}
     })
   }
   function status(){
@@ -29,17 +39,31 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   }
   function broadcast(frame=false){
     if(closed)return
-    const state=game?view(game):{phase:'lobby',players:lineup(),mode}
+    const state=game?view(game):{phase:'lobby',players:lineup(),mode,teamRevision,friendly}
+    if(game?.friendly)state.friendly=true
+    if(fast)state.fast=true
     const data=JSON.stringify({type:'state',state:{...state,switches,session,hostId:host.id,report:show.snapshot()}})
     for(const c of clients.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
     broadcastView?.(data)
     if(!frame)onChange?.()
   }
+  function plantResult(p,seq,result){
+    send(clients.get(p.id)?.ws,{type:'plantResult',seed:game.seed,round:game.round,slot:p.slot,seq,result})
+  }
   function advance(){
     if(!game||closed||game.phase==='finished')return
-    const target=Math.floor((clock()-started)*RATE/1000)
-    while(steps<target&&game.phase!=='finished'){
-      tick(game);steps++
+    const now=clock()
+    // One tick costs 1000 units. Preserve fractional ticks across speed changes.
+    credit+=(now-lastTime)*RATE*(fast?FAST_FORWARD:1)
+    lastTime=now
+    while(credit>=1000&&game.phase!=='finished'){
+      credit-=1000
+      tick(game,plantResult)
+      if(fast&&!botsOnly(game)){
+        // The remainder of this interval already belongs to normal time.
+        credit/=FAST_FORWARD
+        fast=false
+      }
     }
     if(game.phase!=='finished')return
     const players=game.players,people=players.filter(p=>p.level==null)
@@ -50,13 +74,17 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     broadcast()
     if(!training)onResult?.({places:game.places,participants:people.map(p=>p.id),dnfIds:people.filter(p=>p.dnf).map(p=>p.id)})
   }
-  function start(c,ws){
+  function start(c,ws,revision){
     if(closed||c.ws!==ws||!online(c)||game&&(session||game.phase!=='finished'))return
+    if(teamRevision!==revision||uneven()&&(session||!friendly))
+      return send(ws,{type:'error',message:'Besetzung geändert. Bitte die Teams erneut prüfen.'})
     if(humans().length+bots.length<2)return send(ws,{type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'})
     show.stop()
     game=match(lineup().filter(p=>p.online),randomInt(0x7fffffff),switches,mode)
-    training=!session&&humans().length===1
-    started=clock();steps=0
+    game.friendly=uneven()
+    training=!session&&(game.friendly||humans().length===1)
+    friendly=false
+    lastTime=clock();credit=0;fast=false
     if(!training)onStart?.(humans().map(c=>c.id),3000)
     broadcast()
   }
@@ -78,16 +106,37 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     const owner=c.id===host.id
     if(game?.phase==='finished')show.handle(m,owner,!!rider(c.id)&&!rider(c.id).dnf)
     if(!owner)return
-    if(m.type==='start'){
+    if(m.type==='fast'){
+      advance()
+      if(!botsOnly(game)||m.seed!==game.seed||m.round!==game.round||
+        typeof m.enabled!=='boolean'||m.enabled===fast)return
+      fast=m.enabled
+      broadcast(true)
+    }else if(m.type==='start'){
       if(game&&(session||game.phase!=='finished'||m.seed!==game.seed))return
-      const gate=!session&&humans().length===1?beforePractice:beforeStart
-      if(gate)gate(ws,()=>start(c,ws))
-      else start(c,ws)
+      if(!game&&m.revision!=null&&m.revision!==teamRevision)
+        return send(ws,{type:'error',message:'Besetzung geändert. Bitte die Plätze erneut prüfen.'})
+      if(game&&mode==='team'&&(game.friendly||uneven())){
+        show.stop();game=null;seatsChanged();broadcast();return
+      }
+      if(uneven()&&(session||!friendly))return send(ws,{type:'error',message:'Bitte zuerst die Teams ausgleichen.'})
+      const revision=teamRevision
+      const gate=!session&&(humans().length===1||uneven())?beforePractice:beforeStart
+      if(gate)gate(ws,()=>start(c,ws,revision))
+      else start(c,ws,revision)
     }else if(m.type==='lobby'&&!session&&game?.phase==='finished'){
-      show.stop();game=null;broadcast()
+      show.stop();game=null;seatsChanged();broadcast()
     }else if(!game){
       const idx=bots.findIndex(b=>b.id===m.id)
-      if(m.type==='switches')switches=m.enabled===true
+      if(m.type==='friendly'&&!session&&uneven()&&m.revision===teamRevision){
+        teamRevision++
+        friendly=m.enabled===true
+        broadcast();return
+      }
+      if(m.type==='balance'&&uneven()&&m.revision===teamRevision&&clients.size+bots.length<12&&Number.isInteger(m.level)&&levels[m.level]){
+        bots.push({id:'toyboxtnt-bot-'+(++serial),level:m.level})
+      }
+      else if(m.type==='switches')switches=m.enabled===true
       else if(m.type==='mode'&&typeof m.mode==='string'&&Object.hasOwn(modes,m.mode))mode=m.mode
       else if(m.type==='remove'&&idx>=0)bots.splice(idx,1)
       else if(Number.isInteger(m.level)&&levels[m.level]){
@@ -99,20 +148,27 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
           }while(m.type==='fill')
         }
       }else return
+      seatsChanged()
       broadcast()
     }
   }
   function remove(c){
     if(closed||c.ws||c.id===host.id)return
+    advance()
     clients.delete(c.id)
+    seatsChanged()
     const p=rider(c.id)
     if(p&&game.phase!=='finished')p.dnf=true
     broadcast()
   }
   function disconnect(c,explicit){
+    // Apply the same clock boundary as for a direction change. A close between
+    // broadcasts must not retroactively erase elapsed movement or a placed bomb.
+    advance()
+    seatsChanged()
     c.ws=null;clearTimeout(c.timer)
     const p=rider(c.id)
-    if(p){p.dir=-1;p.action=false;p.use=false;p.online=false}
+    if(p){p.dir=-1;p.action=false;p.plantSeq=null;p.use=false;p.online=false}
     if(explicit&&c.id!==host.id)return remove(c)
     if(c.id!==host.id)c.timer=setTimeout(()=>remove(c),15000).unref()
     broadcast()
@@ -130,14 +186,16 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   }
   function connect(ws,user){
     if(closed||!clients.has(user.id)&&(game||clients.size>=12))return ws.close(4001)
+    advance()
     const c=clients.get(user.id)||seat(user)
+    seatsChanged()
     clearTimeout(c.timer)
     const old=c.ws;c.ws=ws
     clients.set(c.id,c)
     if(old&&old!==ws)old.close(4002)
     if(!game)bots.splice(12-clients.size)
     const p=rider(c.id)
-    if(p){p.online=true;p.seq=-1;p.dir=-1;p.action=false;p.use=false}
+    if(p){p.online=true;p.seq=-1;p.dir=-1;p.action=false;p.plantSeq=null;p.use=false}
     ws.on('close',()=>{if(!closed&&ws===c.ws)disconnect(c,false)})
     ws.on('message',raw=>{
       if(closed||ws!==c.ws||raw.length>512)return

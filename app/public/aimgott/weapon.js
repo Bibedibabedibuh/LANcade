@@ -441,14 +441,19 @@ function flash(c,x,y,kick) {
   heat.addColorStop(1,'#ff5e0000')
   c.fillStyle=heat
   c.fillRect(-size,-size,size*2,size*2)
-  c.rotate(kick*3)
-  for(let i=0;i<11;i++){
+  // The incandescent core fades first, then a few short-lived sparks
+  // move away from the muzzle. Both are sampled from the recoil clock.
+  const age=1-Math.sqrt(kick)
+  c.rotate(kick*.8)
+  for(let i=0;i<9;i++){
     c.rotate(2.4)
-    const length=(24+(i*29%49))*kick
+    const length=(19+(i*29%39))*kick
     c.fillStyle=i%2?'#fffbd9f5':'#ffd877be'
     c.beginPath()
-    c.moveTo(-2,-9);c.lineTo(length*.5,-4);c.lineTo(length,2);c.lineTo(13,5);c.lineTo(0,12)
+    c.moveTo(-2,-9);c.quadraticCurveTo(13,-3,length,2);c.lineTo(13,5);c.lineTo(0,12)
     c.fill()
+    c.fillStyle='#ffda8f'
+    c.fillRect(22+i*23%37+age*141,0,2+i%5,1.3)
   }
   c.restore()
 }

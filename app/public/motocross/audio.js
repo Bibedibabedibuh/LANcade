@@ -39,31 +39,33 @@ export function bikeAudio(button){
     }
     if(ctx.state==='suspended')ctx.resume().catch(()=>{})
   }
-  function tone(hz,end,offset,duration,type='sine'){
+  function tone(hz,end,offset,duration,type='sine',db=0){
     if(!ctx||!enabled)return
     const osc=ctx.createOscillator(),env=ctx.createGain(),t=ctx.currentTime+offset
     osc.type=type
     osc.frequency.setValueAtTime(hz,t)
     osc.frequency.exponentialRampToValueAtTime(end,t+duration)
     env.gain.setValueAtTime(0,t)
-    env.gain.linearRampToValueAtTime(.42,t+.009)
+    env.gain.linearRampToValueAtTime(.42*10**(db/20),t+.009)
     env.gain.exponentialRampToValueAtTime(.001,t+duration)
     osc.connect(env).connect(volume)
     osc.start(t)
     osc.stop(t+duration)
   }
   function cue(key){
-    if(key==='crash')tone(140,32,0,.42,'sawtooth')
+    if(key==='crash')tone(140,32,0,.42,'sawtooth',-6)
     if(key==='trick'||key==='finish'){
       const notes=key==='finish'?[392,494,587,784,988]:[587,784,988]
       notes.forEach((f,i)=>tone(f,f,i*.08,.24,'triangle'))
     }
     if(key==='go')tone(880,880,0,.42)
     if(key==='count')tone(440,440,0,.19)
+    if(key==='startWarning')tone(540,370,0,.16,'triangle')
+    if(key==='bank')tone(780,1080,0,.1,'triangle')
     if(key==='jump')tone(80,230,0,.22,'triangle')
-    if(key==='land')tone(105,45,0,.13,'triangle')
-    if(key==='perfect'){tone(175,38,0,.27,'triangle');tone(430,1450,.04,.22)}
-    if(key==='boost')tone(120,670,0,.48,'sawtooth')
+    if(key==='land')tone(105,45,0,.13,'triangle',-4)
+    if(key==='perfect'){tone(175,38,0,.27,'triangle',-4);tone(430,1450,.04,.22,'sine',-4)}
+    if(key==='boost')tone(120,670,0,.48,'sawtooth',-4)
     if(key==='break'||key==='snow')tone(310,44,0,.22,'square')
   }
   function engine(p,gas){

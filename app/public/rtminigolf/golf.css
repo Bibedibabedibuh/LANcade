@@ -95,6 +95,11 @@ figcaption{overflow-wrap:anywhere;font-weight:800;text-align:center;padding:4px 
 #meters small b{float:right;font-size:1.2em;color:var(--ink);letter-spacing:0}
 #bar{width:clamp(115px,14vw,250px);height:clamp(12px,1.35vw,22px);border-radius:6px;background:#d6bd8b;overflow:hidden;position:relative;margin-top:7px}
 #bar i{display:block;height:100%;background:#c44727}
+#shots{position:relative}
+#shots[data-signal]:after{position:absolute;left:100%;top:0;margin-left:.15em;font-size:.72em}
+#shots[data-signal=pending]:after{content:'◔'}
+#shots[data-signal=accepted]:after{content:'✓'}
+#shots[data-signal=ready]:after{content:'◎'}
 #bar:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#fff1cfa6 calc(10% - 2px) 10%)}
 #keyboard{font-weight:800;font-size:clamp(14px,1.22vw,22px)}
 #keyboard kbd{background:var(--red);color:var(--paper);border:none}
@@ -125,6 +130,49 @@ figcaption{overflow-wrap:anywhere;font-weight:800;text-align:center;padding:4px 
 #interlude.intro{pointer-events:none;top:24%;padding:10px;width:min(420px,70vw)}
 #interlude.intro p{margin:4px 0;font-size:15px}
 #midRanks>div{min-height:34px;padding:3px;border-top:1px solid #d8be97}
+.golfLegend,.golfLegend>span{display:flex;align-items:center;gap:6px}
+.golfLegend{flex-wrap:wrap;gap:6px 12px;font-size:14px;line-height:1.3}
+.golfLegend b,.golfBest{background:#ffda79;color:#12394f;border-radius:4px;padding:2px 6px;white-space:nowrap}
+.golfLegend .golfHeight{background:#15394f;color:#ffd76d;display:inline-flex;align-items:center;gap:4px}
+.golfHeight:before{content:"";width:13px;height:11px;background:currentColor;clip-path:polygon(0 100%,0 76%,32% 76%,32% 38%,67% 38%,67% 0,100% 0,100% 22%,83% 22%,83% 60%,50% 60%,50% 100%)}
+.golfBest{display:inline-block;font:700 16px/1.1 "Segoe UI Symbol",sans-serif;border:1px solid #ba7928;margin-right:5px}
+#bestLegend,#rankNote{font-size:14px;padding:4px 0 8px;font-weight:650}
+#rankNote{margin-top:5px;border-top:1px solid var(--rim);padding:8px;overflow-wrap:anywhere}
+#interlude:not(.intro){width:min(560px,96vw);display:flex;flex-direction:column}
+#interlude:not(.intro)>:not(#midRanks){flex-shrink:0}
+#midRanks{overflow-y:auto;min-height:0;overscroll-behavior:contain}
+#interlude.intro .rankHeading button{display:none}
+#interlude:not(.intro) .rankHeading{display:grid;align-items:center;grid-template-columns:52px 1fr 52px}
+.rankHeading h2{grid-area:1/2}
+.rankHeading button{min-height:34px;padding:3px;background:var(--ink);color:var(--paper);font-variant-numeric:tabular-nums}
+#ranksUp{grid-area:1/1}
+#ranksDown{grid-area:1/3}
+#midRanks:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+#midRanks .ownScore{background:#ffde935e;box-shadow:inset 3px 0 #ad6428}
+#rankNote{max-height:22dvh;overflow-y:auto}
+body:has(#interlude:not(.intro):not([hidden])) #toast{display:none}
+@media(max-height:500px){
+ #interlude:not(.intro){padding:8px 12px;max-height:94dvh}
+ #interlude:not(.intro) h2{font-size:19px}
+ #interlude:not(.intro) p{margin-block:2px;font-size:14px}
+ #bestLegend{padding:1px 0 3px}
+ #continueHole{margin-top:5px}
+ #rankNote{margin:0;padding:4px}
+}
+#midRanks small{display:flex;align-items:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+#midRanks strong{color:var(--ink)!important}
+#midRanks .rankInfo{cursor:pointer;min-height:31px;min-width:32px;padding:0 4px;margin-left:4px;background:var(--ink);color:var(--paper);font:700 18px "Segoe UI Symbol",sans-serif}
+#myBest{display:block;position:sticky;left:0;max-width:100%;margin-bottom:10px;white-space:normal;background:#ffda79;color:#15394f}
+#statTable td:focus{outline:2px solid #ffda79;outline-offset:-3px}
+#penalty strong{font-size:1.25em;color:#ffda79}
+@media(max-width:540px){
+ #interlude:not(.intro){padding:10px}
+ #midRanks>div{display:grid;grid-template-columns:22px 30px 1fr;gap:1px 5px}
+ #midRanks small{grid-column:3;text-align:left;font-size:14px}
+ #midRanks .num{grid-row:span 2}
+ #midRanks .rankInfo{margin-left:8px}
+ #midRanks strong{font-size:16px}
+}
 dialog{max-width:min(94vw,540px);width:100%;max-height:90dvh;padding:20px}
 dialog p{margin-block:14px;line-height:1.38;color:#e3e8fa}
 dialog label{margin-right:15px;display:inline-flex;align-items:center;gap:5px}

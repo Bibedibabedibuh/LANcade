@@ -1,12 +1,47 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {Dashboard} from '../app/dashboard.mjs'
 import {partyClients} from './party-clients.mjs'
 import readyPlayers from './ready-players.cjs'
 import {PartySeries} from '../app/series.mjs'
-import {COUNTDOWN, LEAD, drawTeams, startRound, advance, result} from '../app/games/tauziehen/rules.mjs'
+import {COUNTDOWN, LEAD, drawTeams, startRound, advance, connection, tap, result} from '../app/games/tauziehen/rules.mjs'
 
 const game = 'tauziehen'
 const list = [game, game]
+
+test('LANdash keeps both team winners after reconnect, without AUTO or a Cup grant', async () => {
+  const people = [1, 2, 3].map(i => ({id: randomUUID(), name: 'Test ' + i,
+    dashboardProfile: {profileId: String(i).repeat(32)}}))
+  const ids = people.map(p => p.id)
+  let now = 0, body
+  const api = new Dashboard({clock: () => now, store: {load() {}, save() {}}, request: async data => {
+    body = data
+    return {sessionId: data.sessionId, storedRevision: data.revision, result: 'accepted'}
+  }})
+  api.schedule = () => {}
+  api.data.event = {connectionId: 'test'}
+  const report = api.begin([game], people)
+  const duel = startRound(drawTeams(people, () => .99), 1, now)
+  report.start(0, COUNTDOWN, ids)
+  now += COUNTDOWN
+  for (let i = 0; i < 34; i++) tap(duel, ids[0], now += 100)
+  connection(duel, ids[0], false, now)
+  report.pause(true)
+  connection(duel, ids[0], true, now += 8000)
+  report.pause(false)
+  tap(duel, ids[0], now += 100)
+  advance(duel, now += 160)
+  report.finish(result(duel.state))
+  await api.flush()
+  const [round] = body.rounds
+  assert.equal(body.grantId, null)
+  assert.equal(round.gameId, game)
+  assert.equal(round.durationSeconds, 4)
+  assert.deepEqual(round.participantIds, ids)
+  assert.deepEqual(round.awards.map(a => [a.playerId, a.place, a.awardedPoints]),
+    [[ids[0], 1, 5], [ids[1], 2, 3], [ids[2], 1, 5]])
+})
 
 test('a session duel continues after the leader quits and only the remaining player scores', async t => {
   const {join, until} = await partyClients(t)

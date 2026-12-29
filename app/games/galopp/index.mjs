@@ -146,6 +146,12 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
   }
   function handle(client, msg) {
     const error = message => send(client, {type: 'error', message});
+    // Private lobby echo. Never feed rehearsal timings back into race RTT.
+    if(msg.type==='rehearse'){
+      if(!race && Number.isSafeInteger(msg.seq) && msg.seq>0)
+        send(client,{type:'rehearsed',seq:msg.seq,ping:client.lastPing})
+      return
+    }
     podium.handle(msg,client.id===host.id,!!rider(client.id))
     if (msg.type === 'leave') return leave(client);
     if(msg.type==='react')return react(client,msg);
@@ -178,6 +184,9 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
       return changed();
     }
     if (!running() || !['hit','attack','parry','jump','turbo'].includes(msg.type) || !rider(client.id)) return;
+    // Echoed round identity only. Legacy clients omit it, and only the
+    // server clock and measured RTT may determine the time of an action.
+    if (msg.startAt !== undefined && msg.startAt !== race.startAt) return;
     if (step(clock())) return;
     const reason = ride(race, client.id, msg, client.rtt);
     if (reason) error(reason);
@@ -212,6 +221,8 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     clearTimeout(client.timeout);
     client.ws = ws;
     client.rtt = 0;
+    client.lastPing = null;
+    client.sent = null;
     clients.set(client.id, client);
     if (!race) trimBots();
     if (old && old !== ws) old.close(4002);
@@ -221,6 +232,7 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
       const delay = clock() - client.sent;
       client.sent = null;
       if (delay < 0 || delay > 500) return;
+      client.lastPing = delay;
       samples.push(delay);
       if (samples.length > 5) samples.shift();
       client.rtt = Math.min(...samples);

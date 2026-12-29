@@ -1,3 +1,12 @@
+// The final pair can start and finish between two network updates.
+export function shortFinale({duelAt,duelIds,elapsed,players}){
+  if(duelAt==null||duelIds?.length!==2||elapsed-duelAt>=5000)return ''
+  const names=duelIds.map(id=>players.find(p=>p.id===id)?.name)
+  if(!names.every(Boolean))return ''
+  const duration=((elapsed-duelAt)/1000).toLocaleString('de-DE',{maximumFractionDigits:2})
+  return 'Finale · '+names.join(' gegen ')+' · '+duration+' s'
+}
+
 // Compare authoritative snapshots. Joining, reconnecting and report updates
 // should never replay a knockout or announce the initial assignment.
 export function rivalryNews(before,after,you){

@@ -1,9 +1,14 @@
 // The race runs in metres with +Y up. Scenery is cached in looping layers,
 // while the ground, ramps and wheels use exactly the simulation coordinates.
-import {createRider,ground, RADIUS, WHEELBASE, LENGTH, checkpoints, obstacles, ramps,
-  bridges,deepSnow,snowballs,ballX,springs,iceFields,avalanche,gust,recovery} from './physics.js'
+import {createRider,ground, RADIUS, WHEELBASE, LENGTH, checkpoints, obstacles, jumps,
+  water,tunnel,target,between,
+  bridges,deepSnow,snowballs,ballX,springs,iceFields,avalanche,gust,recovery,startMark} from './physics.js'
 import {tile,noise,path,shape,line,circle,fade} from './vector.js'
 import {landscapes} from './landscapes.js'
+import {paintSubsoil} from './terrain.js'
+import {stadium} from './grandstand.js'
+import {pennant,ramp,ford,splash,wake} from './course-art.js'
+import {turnBadge} from './feedback.js'
 
 const mint='#54ffce', ink='#101d34'
 const colours=['#ff5272','#ffd543','#88c8ff','#da8cff','#ff9943','#b7f04e','#ff7cc2','#6e92ff']
@@ -99,14 +104,19 @@ function backdrop(g,layers,w,h,pan,lift,t,theme){
       g.save();g.scale(s,s)
       const width=w/s
       line(g,'#37506b',2,[0,292,width,292-width*.105])
-      for(let u=-((pan*8-t*8)%350);u<width;u+=350){
-        if(u<0)continue
+      for(let u=-((pan*8-t*8)%350)-350;u<width+24;u+=350){
+        if(u<-24)continue
         const v=292-u*.105
-        line(g,'#395168',3,[u-5,v,u,v+3,u,v+16])
-        shape(g,'#bd4251',[u-19,v+15,u+19,v+15,u+22,v+36,u+16,v+42,u-17,v+42,u-22,v+36],'#34465b',2)
-        g.fillStyle='#283e5b'
-        for(let k=-1;k<=1;k++)g.fillRect(u-5+k*12,v+19,10,12)
-        line(g,'#fff1d2',3,[u-18,v+14,u+18,v+14])
+        g.save();g.translate(u,v)
+        line(g,'#395168',3,[-7,1,7,-1,0,4,0,10,8,15])
+        shape(g,'#9b3147',[-19,15,19,15,22,36,16,42,-17,42,-22,36],'#34465b',2)
+        shape(g,'#dd4750',[-19,16,12,16,14,39,-17,39,-21,34])
+        shape(g,'#283e5b',[-17,18,17,18,19,31,-19,31])
+        shape(g,'#739ebb',[-17,18,7,18,-8,24,-19,30])
+        for(const x of [-7,6])line(g,'#c63b47',2,[x,17,x,32])
+        line(g,'#fff1d2',3,[-18,14,18,14])
+        line(g,'#ffb168',1.8,[-18,34,11,34])
+        g.restore()
       }
       g.restore()
     }
@@ -122,32 +132,8 @@ function barrier(g,x,y,w,rotation){
   for(let u=-.45;u<w;u+=.47)shape(g,'#ffcb25',[u,.26,u+.22,.26,u+.41,.02,u+.19,.02])
   g.restore()
 }
-function ramp(g,{x,end}){
-  const n=Math.ceil((end-x)/1.4)
-  g.save()
-  const top=[]
-  for(let i=0;i<=n*4;i++){
-    const u=x+(end-x)*i/(n*4)
-    top.push(u,-ground(u))
-  }
-  shape(g,'#303f55',[...top,end,-ground(x)+.4,x,-ground(x)+.4])
-  for(let i=0;i<n;i++){
-    const u=x+(end-x)*i/n,v=x+(end-x)*(i+1)/n
-    const a=-ground(u)+.28,b=-ground(v)+.28,c=-ground(x)+.3
-    if(b<c){
-      line(g,'#64798b',.12,[u,a,v,c,v,b,u,c])
-      line(g,'#99a9b5',.045,[u,a-.02,v,c-.03,v,b,u,c])
-      circle(g,v,c-.08,.055,'#b3c5cd')
-    }
-    const angle=Math.atan2(b-a,v-u)
-    barrier(g,u,a-.28,Math.hypot(v-u,b-a)+.018,angle)
-  }
-  line(g,'#c7e4f7',.055,top)
-  line(g,'#16263d',.045,top)
-  g.restore()
-}
-function track(g,left,right,bottom,theme){
-  const [base,dark,mid,light,lower,edge,capColour,top]=theme.soil
+function track(g,left,right,bottom,theme,cache){
+  const [base,,,,lower,edge,capColour,top]=theme.soil
   if(left<9){
     // The starting grid recedes into the background under the ghosts.
     shape(g,capColour,[-6,.07,-3.8,-.81,5.1,-.81,9,.07])
@@ -162,42 +148,21 @@ function track(g,left,right,bottom,theme){
     const u=i/8
     ridge.push(u,-ground(u))
   }
-  const cap=depth=>ridge.map((v,i)=>i%2?v+depth*(.83+noise(Math.round(ridge[i-1]*8))*.28):v)
+  const thickness=[]
+  for(let i=0;i<ridge.length;i+=2)thickness.push(theme===landscapes.city?1:.83+noise(ridge[i]*8)*.28)
+  const cap=depth=>ridge.map((v,i)=>i%2?v+depth*thickness[i>>1]:v)
   shape(g,base,[...ridge,right+1,bottom+1,left-1,bottom+1])
   g.save();g.clip()
-  for(let i=Math.floor(left)-3;i<right+3;i++){
-    const a=-ground(i),v=1+noise(i)*1.8
-    if(theme===landscapes.city){
-      const b=-ground(i+1)
-      shape(g,dark,[i,a,i+1,b,i+1,b+1.35,i,a+1.35],base,.045)
-      line(g,mid,.11,[i,a+1.3,i+1,b+1.3,i+1,b+3,i,a+1.3])
-      line(g,dark,.14,[i,a+3,i+1,b+3])
-      line(g,i%4?light:edge,.06,[i+.14,a+.93,i+.84,b+.93])
-      continue
-    }
-    shape(g,dark,[i-1,a+.5,i+1.6,a+.5,i+.8,a+v+.3,i-.3,a+v+1])
-    shape(g,mid,[i-1,a+.5,i+1,a+.43,i+.55,a+v,i-.1,a+v+.5])
-    shape(g,light,[i+.8,a+.38,i,a+v+.05,i-.4,a+.68])
-    for(let k=0;k<6;k++){
-      const u=i+noise(i*k+101),y=a+.44+noise(i+k+.7)*2.8
-      circle(g,u,y,.019+noise(i*k)*.043,k%2?light:base)
-    }
-  }
-  // Vary thickness and icicles independently of the visible collision line.
-  if(theme===landscapes.alpine)for(let i=Math.floor(left*3);i<right*3;i++){
-    const u=i/3,y=-ground(u),d=.43+noise(i+40)*.82
-    shape(g,'#629dc4',[u-.16,y+.28,u+.13,y+.28,u+.01,y+d])
-    shape(g,'#bdeeff',[u-.12,y+.29,u-.02,y+.27,u,y+d-.08])
-  }
+  paintSubsoil(g,left,right,theme,cache)
   line(g,lower,.45,cap(.39))
   line(g,edge,.38,cap(.26))
   line(g,capColour,.29,cap(.15))
   line(g,top,.21,ridge)
   g.restore()
   line(g,theme.rim,.035,ridge)
-  for(const r of ramps){
+  for(const r of jumps){
     if(r.end<left||r.x>right)continue
-    ramp(g,r)
+    ramp(g,r,theme)
   }
   for(const o of obstacles){
     if(o.x<left-o.width||o.x>right+o.width)continue
@@ -220,69 +185,76 @@ function track(g,left,right,bottom,theme){
     g.restore()
   }
 }
-function banner(g,x,finish,passed,t){
-  // The flag frames the rider at rest, including after a respawn.
-  const pole=finish?x:x-1.6
-  g.save();g.translate(pole,-ground(pole))
-  const h=finish?4.7:3.1,c=passed?mint:'#ff3b48'
+function finishGate(g){
+  const h=4.7
+  g.save();g.translate(LENGTH,-ground(LENGTH))
   line(g,'#17243b',.1,[0,0,0,-h])
   for(let k=0;k<5;k++)line(g,'#e0f0f9',.058,[0,-.22-k*.48,0,-.43-k*.48])
-  if(finish){
-    for(let i=0;i<8;i++)for(let j=0;j<4;j++){
-      g.fillStyle=(i+j)%2?ink:'#f7ffff'
-      g.fillRect(i*.3,-h+j*.3,.305,.305)
-    }
-    barrier(g,-.18,-h+1.25,2.77,0)
-    line(g,ink,.1,[2.4,-h,2.4,-ground(x+2.4)+ground(x)])
-  }else{
-    const wav=Math.sin(t*5+x)*.1
-    shape(g,c,[0,-h,1.43,-h+.09+wav,1.03,-h+.41+wav,1.34,-h+.79+wav,0,-h+.7],ink,.025)
-    line(g,passed?ink:'#fff',.085,[.3,-h+.14,.54,-h+.35,.3,-h+.56])
-    line(g,passed?ink:'#fff',.085,[.68,-h+.14,.91,-h+.35,.68,-h+.56])
+  for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+    g.fillStyle=(i+j)%2?ink:'#f7ffff'
+    g.fillRect(i*.3,-h+j*.3,.305,.305)
   }
+  barrier(g,-.18,-h+1.25,2.77,0)
+  line(g,ink,.1,[2.4,-h,2.4,-ground(LENGTH+2.4)+ground(LENGTH)])
   g.restore()
 }
 function direction(g,x){
   g.save();g.translate(x,-ground(x))
-  line(g,'#475572',.077,[0,0,0,-1.17])
-  shape(g,'#ffbe28',[-.62,-1.5,.62,-1.5,.62,-.82,-.62,-.82],ink,.05)
-  for(let i=-1;i<=1;i++)line(g,ink,.11,[i*.34-.1,-1.38,i*.34+.09,-1.16,i*.34-.1,-.94])
+  line(g,ink,.105,[0,0,0,-1.17])
+  line(g,'#88a4b9',.04,[-.02,0,-.02,-1.17])
+  shape(g,'#ffda45',[-.62,-1.42,-.54,-1.5,.54,-1.5,.62,-1.42,.62,-.9,.54,-.82,-.54,-.82,-.62,-.9],ink,.06)
+  shape(g,'#ffa024',[-.59,-.98,.59,-1.17,.59,-.91,.54,-.85,-.54,-.85,-.59,-.91])
+  line(g,'#fff3a7',.037,[-.52,-1.45,.52,-1.45])
+  for(const a of [-.48,-.14,.2])shape(g,ink,[a,-1.37,a+.13,-1.37,a+.31,-1.16,a+.13,-.95,a,-.95,a+.16,-1.16])
   g.restore()
 }
 
-function stadium(g,left,right,t){
-  if(right<LENGTH-290)return
-  for(let i=Math.floor((left-6)/6);i*6<right+5;i++){
-    const x=i*6
-    if(x<LENGTH-290)continue
-    g.save();g.translate(x,-ground(x)-.3)
-    g.globalAlpha=.83
-    if(i%3===0){
-      line(g,steel,.14,[0,0,0,-6])
-      shape(g,ink,[-.95,-6.5,.95,-6.5,.82,-5.7,-.82,-5.7])
-      for(let j=-2;j<=2;j++)circle(g,j*.33,-6.1,.135,'#fffada')
-      shape(g,'#fff9ce38',[-1,-6,1,-6,4,0,-4,0])
-    }
-    shape(g,'#355471',[0,-2.6,6,-2.6,6,14,0,14])
-    for(let j=0;j<3;j++){
-      const base=-2.3+j*.8
-      line(g,ice,.07,[0,base,6,base])
-      for(let k=0;k<15;k++){
-        const n=i*100+j*15+k,a=k*.4+.2,y=base-.38+.09*Math.sin(t*8+n)
-        const c=n%3?steel:colours[Math.floor(noise(n)*8)]
-        line(g,c,.18,[a-.18,y-.1,a,y+.18,a+.17,y-.2])
-        circle(g,a,y,.16,ink)
-        line(g,snow,.06,[a-.1,y-.08,a+.1,y-.08])
-      }
-    }
-    g.globalAlpha=1
-    g.fillStyle=ink;g.fillRect(0,-.8,6,.8)
-    for(let k=0;k<6;k++)shape(g,i%2?mint:'#ff9751',[k,-.2,k+.5,-.65,k+.8,-.65,k+.3,-.2])
-    g.restore()
+function cavern(g,theme){
+  const {start:a,end:b,roof}=tunnel
+  const [stone,dark,mid,light,,rim]=theme.soil,y=-roof
+  g.save();g.translate(a,y)
+  const w=b-a
+  g.fillStyle=fade(g,0,13,ink,dark,mid)
+  g.fillRect(0,0,w,14)
+  const ridge=[0,-1,1.3,-2.62,3.8,-3.15,5.4,-4.75,8.5,-4.22,10,-4.46,13.8,-3.14,w,-1.15]
+  shape(g,mid,[...ridge,w,0,0,0])
+  for(let j=2;j<ridge.length;j+=2){
+    const x=ridge[j-2],h=ridge[j-1],v=ridge[j],k=ridge[j+1]
+    shape(g,light,[x,h,v,k,x+.23,h*.57])
+    shape(g,dark,[x+.23,h*.57,v,k,v-.35,-.4,x,-.4])
   }
+  line(g,rim,.14,ridge)
+  for(let i=0;i<w;i+=2){
+    const h=3+noise(i)*8
+    shape(g,stone,[i,0,i+2,0,i+1.6,h*.68,i+.5,h])
+    shape(g,ink,[i,0,i+1,0,i+.5,h])
+    const u=i+1
+    shape(g,fade(g,.1,6,'#ffd26255','#ffd26200'),[u-.26,0,u+.26,0,u+1.6,6,u-1.6,6])
+    line(g,'#fff6b8',.13,[u-.28,0,u+.28,0])
+  }
+  line(g,rim,.11,[0,-1.04,w,-1.04])
+  g.fillStyle=stone;g.fillRect(0,-1,w,.7)
+  barrier(g,0,-.31,w,0)
+  for(const x of [.65,w-.65])shape(g,'#ffb32f',[x-.42,-.9,x,-.62,x+.42,-.9,x+.42,-.66,x,-.37,x-.42,-.66])
+  g.restore()
 }
-
-function features(g,left,right,t,p,theme){
+function landingZone(g,time){
+  const {start,end,margin}=target
+  for(let x=start-margin;x<end+margin;x++){
+    const y=-ground(x),v=-ground(x+1),hit=between(x,target)
+    shape(g,hit?'#08625b':'#733838',[x,y,x+1,v,x+1,v+.45,x,y+.45])
+    line(g,hit?mint:'#ff7254',.105,[x,y,x+1,v])
+    if(hit)line(g,mint,.07,[x+.32,y+.18,x+.5,y+.33,x+.68,y+.18])
+    else for(let j=0;j<6;j++){
+      const u=x+noise(x*6+j)
+      circle(g,u,-ground(u)+noise(j)*.38,.05+noise(j-x)*.065,j%2?'#ee8149':'#b55837')
+    }
+  }
+  for(const x of [start,end])pennant(g,x,1.72,time,true,'target')
+}
+function features(g,left,right,t,p,theme,motion){
+  if(left<water.end&&right>water.start)ford(g,motion,theme)
+  if(left<target.end+target.margin&&right>target.start-target.margin)landingZone(g,motion)
   const alpine=theme===landscapes.alpine
   const [dust,spray]=theme.spray
   for(const x of iceFields){
@@ -355,7 +327,7 @@ const wheel=RADIUS*100,half=WHEELBASE*50
 // Snow light on the upper planes, blue reflected light underneath.
 const vermilion='#fa603b'
 const deep='#13263d',steel='#476582',ice='#a6cee2',snow='#f4fbfc'
-function tyre(g,x,turn){
+function tyre(g,x,turn,reflection){
   g.save();g.translate(x,0)
   g.save();g.rotate(turn)
   // Open spokes let the snow and the moving tree line show through.
@@ -370,7 +342,7 @@ function tyre(g,x,turn){
   g.restore()
   circle(g,0,0,wheel-10,null,steel,3)
   g.beginPath();g.arc(0,0,wheel-10,-2.8,-.4)
-  g.strokeStyle=ice;g.lineWidth=2.3;g.stroke()
+  g.strokeStyle=reflection;g.lineWidth=2.3;g.stroke()
   circle(g,0,0,11,steel,deep,2)
   shape(g,ice,[-10,-2,-6,-9,4,-10,10,-4,1,-6])
   circle(g,0,0,6,deep)
@@ -383,7 +355,7 @@ function segment(g,x,y,u,v){
   g.save();g.translate(x,y);g.rotate(Math.atan2(v-y,u-x))
   g.scale(Math.hypot(u-x,v-y)/40,1)
 }
-function helmet(g,paint){
+function helmet(g,paint,reflection){
   // Shell, snow-lit crown and the cutout below the peak.
   shape(g,deep,[-22,-4,-18,-14,-9,-21,6,-22,17,-17,22,-9,16,3,26,6,24,15,12,20,1,13,-12,14,-20,8])
   shape(g,paint,[-21,-4,-16,-14,-8,-19,6,-20,17,-15,20,-10,0,-6,-9,11,-18,6])
@@ -393,14 +365,14 @@ function helmet(g,paint){
   shape(g,ice,[-21,0,-4,-4,-7,-1,-20,3])
   shape(g,'#ea872e',[2,-6,20,-9,17,0,10,5,4,3])
   shape(g,'#ffd978',[2,-6,20,-9,18,-5,4,1])
-  shape(g,'#fff9df',[5,-6,12,-7,7,-2])
+  shape(g,reflection,[3,-6,19,-9,15,-6,10,-5,6,0])
   shape(g,paint,[0,3,11,7,26,4,23,14,13,18,4,12])
   shape(g,snow,[0,3,11,7,26,4,24,8,11,11])
   shape(g,deep,[13,13,21,10,20,13,14,15])
   shape(g,deep,[-5,-8,11,-15,32,-17,35,-13,15,-11,2,-6])
   shape(g,snow,[-5,-8,11,-16,32,-17,16,-14])
 }
-function rider(g,p,paint,trim,delta,time,fall){
+function rider(g,p,paint,trim,delta,time,fall,reflection){
   const speed=clamp(Math.abs(p.vx)/18),turn=clamp(p.spin/6,-1,1)
   const spring=p.grounded?speed*(Math.sin(time*28)+Math.cos(time*18))*1.65:-5
   const crouch=p.grounded?0:clamp(-p.vy/13,-.65,1)
@@ -449,7 +421,7 @@ function rider(g,p,paint,trim,delta,time,fall){
   shape(g,ice,[-11,5,22,6,16,8,-11,7])
   g.restore()
   g.save();g.translate(sx+12,sy-21);g.rotate(.05+turn*.28)
-  helmet(g,paint)
+  helmet(g,paint,reflection)
   g.restore()
   segment(g,sx,sy,ex,ey)
   shape(g,deep,[-12,-5,-4,-12,12,-12,44,-8,48,4,35,11,7,13,-9,9])
@@ -466,14 +438,15 @@ function rider(g,p,paint,trim,delta,time,fall){
   g.restore()
   g.restore()
 }
-function motorcycle(g,p,time,colour,focus){
+function motorcycle(g,p,time,colour,focus,theme,compression=0){
+  const reflection=theme?.sun||snow
   const paint=focus?vermilion:colour,trim=focus?colour:snow
   const turn=p.x/RADIUS
-  const delta=p.grounded?Math.sin(p.x*3.2)*2:-3
+  const delta=p.grounded?Math.sin(p.x*3.2)*2+compression*9:-3
   const fall=p.crash?clamp((recovery-p.crash)/.58):0
   g.save()
   if(fall){g.translate(-20*fall,-60*Math.sin(fall*Math.PI)-36*fall);g.rotate(-fall*2.85)}
-  tyre(g,-half,turn);tyre(g,half,turn)
+  tyre(g,-half,turn,reflection);tyre(g,half,turn,reflection)
   // Chain and swingarm pivot about the rear axle as the suspension moves.
   line(g,deep,2,[-half,-10,-15,-19+delta,-12,-4+delta,-half,10])
   shape(g,deep,[-half-3,-4,-15,-18+delta,-7,-4+delta,-half,5])
@@ -510,7 +483,7 @@ function motorcycle(g,p,time,colour,focus){
   shape(g,'#e89b35',[33,-75,42,-74,62,-31,54,-32])
   shape(g,'#ffe095',[33,-75,37,-73,56,-36,52,-38])
   shape(g,ice,[53,-37,64,-32,half+3,-delta,half-4,-delta])
-  shape(g,snow,[53,-37,61,-33,half-4,-delta])
+  shape(g,reflection,[53,-37,61,-33,half-4,-delta])
   circle(g,half,-delta,5,deep)
   circle(g,half,-delta,2.6,ice)
   shape(g,deep,[39,-48,71,-55,104,-50,115,-40,80,-44,50,-38])
@@ -523,7 +496,7 @@ function motorcycle(g,p,time,colour,focus){
   shape(g,ice,[42,-74,54,-62,62,-54,51,-53])
   shape(g,paint,[45,-72,55,-74,57,-70,48,-68])
   g.restore();g.restore()
-  rider(g,p,paint,trim,delta,time,fall)
+  rider(g,p,paint,trim,delta,time,fall,reflection)
 }
 
 function ribbon(g,points,colour){
@@ -543,14 +516,48 @@ function ribbon(g,points,colour){
   circle(g,x,y/.4,.21,'#fff6bb')
   g.restore()
 }
-function burst(g,age,x,y,colour){
-  for(let i=0;i<23;i++){
-    const u=x+(noise(i)-.44)*age*8,v=-y-age*(noise(i+9)*9-age*9.5)
-    line(g,i%3?colour:'#fff',.055,[u,v,u+noise(i)*.15,v-.08])
+function impact(g,r,age){
+  if(age<0||age>=.14)return
+  const roof=r.crashCause==='ceiling'
+  const x=roof?clamp(r.x,tunnel.start,tunnel.end):r.x
+  const y=roof?-tunnel.roof:-r.y
+  g.save()
+  g.globalAlpha*=1-age/.14
+  for(let i=0;i<4;i++){
+    const a=(i+.5)*Math.PI/4,u=Math.cos(a),v=Math.sin(a)*(roof?1:-1)
+    const d=.12+age*5
+    line(g,i%2?'#ff8b1e':'#ffed99',.075,[x+d*u,y+d*v,x+(d+.29)*u,y+(d+.29)*v])
   }
+  g.restore()
+}
+function finishBurst(g,r,age){
+  if(age<0||age>=.66)return
+  for(let i=0;i<10;i++){
+    const u=r.x+(noise(i)-.44)*age*8,v=-r.y-age*(noise(i+9)*9-age*9.5)
+    line(g,i%3?mint:'#fff',.055,[u,v,u+noise(i)*.15,v-.08])
+  }
+}
+function drawTurns(g,badge,x,y){
+  const accent=badge.landed?mint:'#ffdc80'
+  const fg=badge.landed?ink:accent
+  g.save()
+  g.translate(x,y)
+  circle(g,0,0,17,badge.landed?mint:ink,ink,2)
+  g.save()
+  if(badge.back)g.scale(-1,1)
+  g.beginPath()
+  g.arc(0,0,12,-.72,Math.PI*1.5)
+  g.strokeStyle=fg;g.lineWidth=2;g.stroke()
+  shape(g,fg,[-1,-16,6,-12,-1,-8])
+  g.restore()
+  g.font='900 14px "Segoe UI",sans-serif'
+  g.textAlign='center';g.textBaseline='middle'
+  g.fillStyle=fg;g.fillText(badge.count,0,1)
+  g.restore()
 }
 function spray(g,p,t,theme){
   const u=p.x-Math.cos(p.angle)*WHEELBASE*.5
+  if(between(p.x,water))return splash(g,p,t,theme)
   const y=-ground(u)
   for(let i=0;i<32;i++){
     const age=(noise(i)+t*(1.9+noise(i+2)))%1
@@ -560,12 +567,42 @@ function spray(g,p,t,theme){
     line(g,theme.spray[i%2],.05+noise(i-7)*.07,[x,v,x-.18*age,v+.033])
   }
 }
-function nameTag(g,name,x,y,colour,focus){
+// The projected shadow follows the trail even when the bike rotates in the air.
+function bikeShadow(g,r){
+  const floor=-ground(r.x)
+  const clearance=Math.max(0,r.y+floor-RADIUS)
+  const strength=1/(1+clearance*.36)
+  const slope=Math.atan((ground(r.x-.42)-ground(r.x+.42))/.84)
+  g.save()
+  g.globalAlpha*=strength
+  g.beginPath()
+  g.ellipse(r.x,floor+.015,.66+.35*strength,.16-.06*strength,slope,0,tau)
+  g.fillStyle='#10162a62';g.fill()
+  if(r.grounded&&!r.crash){
+    const dx=WHEELBASE*.5*Math.cos(r.angle),dy=WHEELBASE*.5*Math.sin(r.angle)
+    for(const side of [-1,1]){
+      const x=r.x+side*dx,y=-ground(x)
+      if(r.y+side*dy+y-RADIUS>=.1)continue
+      g.beginPath();g.ellipse(x,y,.205,.048,slope,0,tau)
+      g.fillStyle='#0c1026ac';g.fill()
+    }
+  }
+  g.restore()
+}
+function riderMarker(g,x,y,colour){
+  shape(g,colour,[x-9,y-3,x+9,y-3,x,y+8],ink,2)
+}
+function nameTag(g,name,x,y,colour,focus,count=0){
   g.font='800 13px "Segoe UI",sans-serif'
   g.textAlign='center';g.textBaseline='middle'
-  const w=Math.min(116,g.measureText(name).width+18)
+  const extra=count?32:0
+  const w=Math.min(116,g.measureText(name).width+18+extra)
   shape(g,focus?mint:ink,[x-w/2,y-11,x+w/2,y-11,x+w/2,y+10,x+5,y+10,x,y+16,x-5,y+10,x-w/2,y+10],ink,1.1)
-  g.fillStyle=focus?ink:colour;g.fillText(name,x,y,w-12)
+  g.fillStyle=focus?ink:colour;g.fillText(name,x-extra/2,y,w-12-extra)
+  if(count){
+    g.fillStyle=ink;g.fillRect(x+w/2-extra,y-9,extra-2,17)
+    g.fillStyle=mint;g.fillText('+'+count,x+w/2-extra/2-1,y,extra-4)
+  }
 }
 
 // A single cached strip shows all possible landscapes without revealing the draw.
@@ -588,6 +625,7 @@ function randomPreview(width,height){
 
 export function createScene(canvas){
   const g=canvas.getContext('2d',{alpha:false})
+  const terrain={paths:new Map()}
   let layers,theme,strip,randomDesign
   function setDesign(id,preview){
     randomDesign=id==='random'
@@ -620,7 +658,7 @@ export function createScene(canvas){
     else backdrop(ctx,layers,w,h,x,0,0,theme)
     ctx.save()
     ctx.translate(w/2-x*z,base);ctx.scale(z,z)
-    track(ctx,x-w/2/z,x+w/2/z,(h-base)/z,randomDesign?landscapes.alpine:theme)
+    track(ctx,x-w/2/z,x+w/2/z,(h-base)/z,randomDesign?landscapes.alpine:theme,terrain)
     ctx.restore()
     for(const own of [false,true]){
       const r=createRider({id:own?'self':'bot'})
@@ -628,24 +666,24 @@ export function createScene(canvas){
       const colour=own?accent||mint:riderColor(r.id,'self')
       const px=w/2+(r.x-x)*z,py=base-r.y*z
       ctx.save()
-      ctx.translate(px,py);ctx.scale(z,z)
+      ctx.translate(w/2-x*z,base);ctx.scale(z,z)
       if(!own)ctx.globalAlpha=.46*(pref.opacity??100)/100
-      ctx.fillStyle='#12284460'
-      ctx.beginPath();ctx.ellipse(0,RADIUS,.96,.092,0,0,tau);ctx.fill()
+      bikeShadow(ctx,r)
+      ctx.translate(r.x,-r.y)
       ctx.scale(.01,.01)
-      motorcycle(ctx,r,0,colour,own&&pref.mark!==false)
+      motorcycle(ctx,r,0,colour,own&&pref.mark!==false,randomDesign?null:theme)
       ctx.restore()
-      const top=py-1.55*z
-      if(own&&pref.mark)shape(ctx,colour,[px-8,top-9,px+8,top-9,px,top],ink,1)
-      if(pref.names!==false)nameTag(ctx,own?ownName:'Bot',px-46,top-6,colour,own)
+      const top=Math.max(13,py-1.66*z-21)
+      if(pref.names!==false)nameTag(ctx,own?ownName:'Bot',px,top,colour,own)
+      else if(own&&pref.mark)riderMarker(ctx,px,top,colour)
     }
   }
   const traces=new Map()
-  let previous=0,z=0,vertical=0,current=null
+  let previous=0,z=0,vertical=0,current=null,compactUntil=0
   function reset(){
-    traces.clear();previous=z=vertical=0;current=null
+    traces.clear();previous=z=vertical=compactUntil=0;current=null
   }
-  function draw(riders,focusId,timeMs,raceTime,cut,photo=false){
+  function draw(riders,focusId,timeMs,raceTime,cut,photo=false,sudden=false,local=true){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
     const dpr=Math.min(window.devicePixelRatio||1,2,Math.max(1,1920/w))
@@ -664,39 +702,57 @@ export function createScene(canvas){
     previous=t;current=p.id
     const clock=raceTime??p.elapsed
     const air=Math.max(0,p.y-ground(p.x)-RADIUS)
-    const punch=p.landing==='perfect'&&p.grounded?clamp(1-(clock-p.landedAt)*4):0
+    const reduced=globalThis.LANcadeMotion?.matches
+    const age=clock-p.landedAt
+    const landing=!reduced&&!photo&&p.grounded&&!p.crash&&p.finish==null&&p.landing&&age>=0&&age<.18
+    const compression=landing?Math.min(age/.06,(.18-age)/.12):0
+    const punch=p.landing==='perfect'?compression:0
     const speed=clamp(Math.abs(p.vx)/22)
     const pref=globalThis.lcPersonal||{}
     const scale=photo?Math.min(w/9,h/6):Math.min(w/((w<h?7.4:14)+speed*(w<h?2:6)+air*.5),h/(7.3+speed*1.35+air*1.2))*100/(pref.camera||100)
-    const target=clamp((ground(p.x+5)-p.y+RADIUS)*.034,h<430?-.19:-.31,h<430?.04:.15)
+    const tilt=clamp((ground(p.x+5)-p.y+RADIUS)*.034,h<430?-.19:-.31,h<430?.04:.15)
     // Keep the horizon stable over bumps and pull out on bigger jumps.
     const blend=restart?1:1-Math.exp(-dt*8)
-    z+=(scale-z)*blend;vertical+=(target-vertical)*blend
-    const px=w*(photo?.48:w<h?.32:.284)+punch*9,py=h*(.62+vertical)+punch*5,offset=py+p.y*z
+    z+=(scale-z)*blend;vertical+=(tilt-vertical)*blend
+    const px=w*(photo?.48:w<h?.32:.284)+punch*9
+    const py=h*(.62+vertical)+punch*5,offset=py+p.y*z
     const left=p.x-px/z,right=p.x+(w-px)/z,bottom=(h-offset)/z
     backdrop(g,layers,w,h,p.x,p.y,t,theme)
     g.save();g.translate(px-p.x*z,offset);g.scale(z,z)
-    stadium(g,left,right,t)
+    const motion=reduced?0:t
+    stadium(g,left,right,motion)
+    if(sudden&&left<startMark+1.7&&right>startMark-.12)pennant(g,startMark,2.18,motion,true,'start')
     for(const x of checkpoints)if(x>left-2&&x<right+2){
-      banner(g,x,false,p.checkpoint>=x,t)
+      pennant(g,x-1.6,3.1,motion,p.checkpoint>=x)
       if(x===cut)line(g,'#ff456d',.09,[x,-ground(x),x,-ground(x)-4.5])
     }
-    if(right>LENGTH-1)banner(g,LENGTH,true,true,t)
-    for(const r of ramps){
+    if(right>LENGTH-1)finishGate(g)
+    for(const r of jumps){
       if(r.x-5<right&&r.x-5>left-1)direction(g,r.x-5)
     }
-    track(g,left,right,bottom,theme)
+    if(left<tunnel.end&&right>tunnel.start)cavern(g,theme)
+    track(g,left,right,bottom,theme,terrain)
     if(photo)line(g,'#ffe97b',.028,[LENGTH,-ground(LENGTH)+.15,LENGTH,-ground(LENGTH)-4])
-    features(g,left,right,clock,p,theme)
-    // At a shared start, show a short staggered grid behind the active
-    // rider. Fade the offset out as soon as the riders separate.
+    features(g,left,right,clock,p,theme,motion)
+    // Keep virtual offsets and labels away from the actual clearance and flags.
+    const reserved=[]
+    function reserve(a,b,top,base){
+      reserved.push({left:px+(a-p.x)*z,right:px+(b-p.x)*z,top:offset-top*z,bottom:offset-base*z})
+    }
+    if(right>=tunnel.start&&left<=tunnel.end)reserve(tunnel.start,tunnel.end,tunnel.roof+1,tunnel.roof-.15)
+    for(const x of [target.start,target.end]){
+      if(right>=x&&left<=x+1)reserve(x-.1,x+1,ground(x)+1.8,ground(x))
+    }
+    const blocked=(x,y)=>reserved.find(o=>x+60>=o.left&&x-60<=o.right&&y+19>=o.top&&y-13<=o.bottom)
+    if(reserved.some(o=>o.left<=px+Math.max(4*z,150)&&o.right>=px-2*z))compactUntil=t+.12
+    const compact=t<compactUntil
     const visible=[],pack=[]
     for(const r of riders){
       if(r===p||r.x<left-2||r.x>right+2)continue
       const gap=Math.hypot(p.x-r.x,p.y-r.y)
       if(gap<.88&&Math.abs(r.angle-p.angle)<.22&&!p.crash&&!r.crash){
         pack.push(r)
-        if(pack.length<=3)visible.unshift({r,offset:pack.length*clamp(1-gap/.88)})
+        if(!compact&&pack.length<=3)visible.unshift({r,offset:pack.length*clamp(1-gap/.88)})
       }else if(!visible.some(o=>Math.abs(o.r.x-r.x)<.09&&Math.abs(o.r.y-r.y)<.09&&Math.abs(o.r.angle-r.angle)<.2)){
         visible.push({r})
       }
@@ -713,11 +769,8 @@ export function createScene(canvas){
       g.save()
       if(!focus)g.globalAlpha=(stagger?.55:clamp(Math.abs(p.x-r.x)*.18,.15,.46))*(pref.opacity??100)/100
       if(stagger)g.translate(.6*stagger*clamp((LENGTH-p.x)/12),-.24*stagger)
-      const floor=-ground(r.x)
-      g.beginPath()
-      g.ellipse(r.x,floor+.015,.96,.092,-(r.grounded?angle:0),0,tau)
-      g.fillStyle='#12284460';g.fill()
-      if(Math.abs(r.vx)>6&&!r.crash){
+      bikeShadow(g,r)
+      if(!reduced&&Math.abs(r.vx)>6&&!r.crash){
         const x=r.x-Math.cos(angle)*.92-Math.sin(angle)*.48
         const y=-r.y+Math.sin(angle)*.92-Math.cos(angle)*.48
         if(trace.points.at(-1)?.[2]!==t)trace.points.push([x,y,t])
@@ -733,41 +786,70 @@ export function createScene(canvas){
         g.restore()
         if(focus&&r.grounded)spray(g,r,t,theme)
       }else trace.points.length=0
-      if(focus&&t-trace.born<.66&&['trick','crash','finish'].includes(r.feedback)){
-        burst(g,t-trace.born,r.x,r.y,r.feedback==='crash'?'#ff8b1e':mint)
-      }
+      if(focus&&r.crash&&!reduced)impact(g,r,t-trace.born)
+      if(focus&&r.feedback==='finish'&&!reduced)finishBurst(g,r,t-trace.born)
       g.translate(r.x,-r.y)
       const settle=r.crash?clamp((recovery-r.crash)/.4):0
       g.rotate(-Math.atan2(Math.sin(angle),Math.cos(angle))*(1-settle));g.scale(.01,.01)
-      if(r.boost)shape(g,'#ffd164',[-90,-56,-143-12*Math.sin(44*t),-49,-106,-48,-120,-42,-90,-46])
-      if(focus&&punch)for(const x of [-half,half])for(let i=0;i<18;i++){
-        const a=1-punch
-        circle(g,x+(noise(i)-.6)*130*a,34-125*noise(i+8)*a+80*a*a,punch*5,theme.spray[i%2])
+      if(r.boost){
+        const ignition=reduced?0:clamp((r.boost-1.19)/.16)
+        const tail=-143-ignition*42-(reduced?0:12*Math.sin(44*t))
+        shape(g,'#ff912a',[-90,-58,tail,-49,-106,-48,-125,-40,-90,-45])
+        shape(g,'#fff6a4',[-90,-54,tail*.82,-50,-90,-47])
+        if(focus&&ignition)for(let i=0;i<6;i++){
+          circle(g,tail-40*noise(i),-50+(noise(i+9)-.5)*22,ignition*3,'#ffdb79')
+        }
       }
-      motorcycle(g,r,t,colour,focus&&pref.mark!==false)
+      if(focus&&landing&&(punch||p.feedback==='trick'))for(const x of [-half,half])for(let i=0;i<5;i++){
+        const a=age/.18
+        circle(g,x+Math.sign(x)*noise(i)*80*a,34-110*noise(i+8)*a+60*a*a,(1-a)*5,theme.spray[i%2])
+      }
+      motorcycle(g,r,t,colour,focus&&pref.mark!==false,theme,focus?compression:0)
       g.restore()
       const x=px+(r.x-p.x)*z,y=offset-(r.y+1.66)*z-21
       if(!r.crash&&r.name&&(focus||Math.abs(x-px)>98)&&(!focus||riders.length>1)){
         if(focus||!labels.some(o=>Math.abs(o.x-x)<112&&Math.abs(o.y-y)<35))labels.push({name:r.name,x,y,colour,focus})
       }
     }
+    if(p.grounded&&!p.crash&&between(p.x,water))wake(g,p,motion,theme)
     g.restore()
-    if(pack.length){
+    if(pack.length&&!compact){
       const lead=pack[Math.min(pack.length,3)-1]
       const name=pack.length===1?lead.name:'+'+pack.length
       labels.push({name,x:px+Math.max(84,z*.6*Math.min(3,pack.length)),y:py-2.22*z-21,
         colour:riderColor(lead.id,p.id),focus:false})
     }
-    if(pref.mark&& !photo)shape(g,riderColor(p.id,p.id),[px-8,py-2*z-21,px+8,py-2*z-21,px,py-2*z-12])
+    // The own name already points at the bike. Keep the pack count clear of it.
+    const own=pref.names!==false&&labels.find(label=>label.focus)
+    if(own){
+      own.x=clamp(own.x,61,w-61)
+      if(compact)own.count=pack.length
+      const overlap=blocked(own.x,own.y)
+      if(overlap)own.y=overlap.top-21
+      own.y=clamp(own.y,82,h-44)
+      if(blocked(own.x,own.y))own.y=py+1.35*z+20
+      for(const label of labels){
+        if(label.focus||Math.abs(label.x-own.x)>=120||Math.abs(label.y-own.y)>=32)continue
+        label.y=own.y>=118?own.y-36:own.y+36
+      }
+    }else if(pref.mark&&!photo&&!blocked(px,py-1.66*z-21)){
+      riderMarker(g,px,py-1.66*z-21,mint)
+    }
     if(pref.names!==false)for(const label of labels){
       if(label.y<82||label.y>h-44||label.x<43||label.x>w-43)continue
-      nameTag(g,label.name,label.x,label.y,label.colour,label.focus)
+      if(!blocked(label.x,label.y))nameTag(g,label.name,label.x,label.y,label.colour,label.focus,label.count)
     }
-    if(globalThis.LANcadeMotion?.matches)return
+    const turns=local&&!photo&&turnBadge(p,clock)
+    if(turns){
+      const x=Math.max(21,px-1.75*z-23),y=clamp(py-.4*z,82,h-90)
+      drawTurns(g,turns,x,blocked(x,y)?py+1.1*z:y)
+    }
+    if(reduced)return
     const rain=theme===landscapes.city
     for(let i=0;i<54;i++){
       const layer=.3+noise(i+89)*.7
       const x=((noise(i)*w-p.x*layer*24-t*11)%w+w)%w
+      if(between(p.x+(x-px)/z,tunnel))continue
       const y=(noise(i-4)*h+t*(rain?485:27)*layer+p.y*8+h)%h
       line(g,theme.particle,rain?1:1.1+layer,[x,y,x+speed*8*layer,y-(rain?14:1)])
     }

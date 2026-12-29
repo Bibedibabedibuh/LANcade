@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { isIPv4 } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -12,6 +13,8 @@ import { WebSocketServer } from 'ws';
 import { hostingConfig,publicIPv4 } from './hosting.mjs';
 import { httpsGateway } from './https-gateway.mjs';
 import { Brawl } from './brawl.mjs';
+import { gameRatings } from './game-ratings.mjs';
+import { createViewBroadcast } from './view-broadcast.mjs';
 import { createGame as kickring } from './games/kickring/index.mjs';
 import { createGame as dagebaem } from './games/dagebaem/index.mjs';
 import { createGame as jetoni } from './games/jetoni/index.mjs';
@@ -19,12 +22,13 @@ import { createGame as rohrkrepierer } from './games/rohrkrepierer/index.mjs';
 import { createGame as rtminigolf } from './games/rtminigolf/index.mjs';
 import { createGame as galopp } from './games/galopp/index.mjs';
 import { createGame as jumpprix } from './games/jumpprix/index.mjs';
-import { createGame as jumpRace } from './games/jumpprix/race-room.mjs';
 import { localWorld } from './games/jumpprix/snes.mjs';
 import { createGame as kart95 } from './games/kart95/index.mjs';
 import { createGame as cableclash } from './games/cableclash/index.mjs';
 import { createGame as tauziehen } from './games/tauziehen/index.mjs';
 import { createGame as hoehenrausch } from './games/hoehenrausch/index.mjs';
+import { createGame as funtracks } from './games/funtracks/index.mjs';
+import { raceAsset, available as funTracksAvailable } from './games/funtracks/engine.mjs';
 import { createGame as motocross } from './games/motocross/index.mjs';
 import { createGame as jetpackjumble } from './games/jetpackjumble/index.mjs';
 import { createGame as toyboxtnt } from './games/toyboxtnt/index.mjs';
@@ -48,6 +52,7 @@ const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp,aimgott,ga
 games.set('bugbusters',bugbusters);
 games.set('hoehenrausch',hoehenrausch);
 games.set('motocross',motocross);
+if(funTracksAvailable)games.set('funtracks',funtracks);
 games.set('jetpackjumble',jetpackjumble);
 games.set('cableclash',cableclash);
 games.set('tauziehen',tauziehen);
@@ -56,11 +61,13 @@ games.set('kart95',kart95);
 games.set('rohrkrepierer',rohrkrepierer);
 games.set('rtminigolf',rtminigolf);
 games.set('triggerfriends',triggerfriends);
-// The Android APK runs the simulation in its own process. Only this app's
-// WebView gets the per-launch cookie needed for HTTP and WebSocket requests.
+// The WebView always uses authenticated loopback. LAN hosting adds a separate
+// guest listener bound to the private address selected by the Android service.
 const handheld = !isSea() && process.argv.includes('--handheld');
 const localKey = handheld && randomBytes(32).toString('hex');
-if(handheld)games.delete('jetoni');
+const handheldLan = handheld && process.env.LANCADE_HANDHELD_ADDRESS;
+if(handheldLan && (!isIPv4(handheldLan) || !privateIp(handheldLan) || /^(127\.|169\.254\.)/.test(handheldLan)))
+  throw Error('Ungültige LAN-Adresse');
 const seriesGames = new Map(games);
 games.set('castle',castle);
 games.set('thronewars',thronewars);
@@ -72,6 +79,7 @@ const version = JSON.parse(isSea() ? getAsset('package.json','utf8') :
     readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
 const signature = 'LANcade-'+version;
 const test = handheld || options.has('--test');
+const ratings=gameRatings(!test&&process.env.LOCALAPPDATA?join(process.env.LOCALAPPDATA,'LANcade'):null);
 const desktop = !options.has('--no-browser') && (options.has('--desktop') || (isSea() && !test));
 const automatic = desktop || (!test && !options.has('--no-browser'));
 let activateDesktop;
@@ -101,18 +109,16 @@ for (const name of files) {
   const type=mime[extname(name)];
   if (!type) continue;
   let data = isSea() ? Buffer.from(getAsset('public/'+name)) : readFileSync(new URL(name,root));
+  if(handheld&&name==='index.html'){
+    data=Buffer.from(data.toString().replace('<html ', '<html data-handheld="'+(handheldLan?'lan':'offline')+'" '));
+  }else if(!funTracksAvailable&&name==='index.html'){
+    data=Buffer.from(data.toString().replace(/<article data-game="funtracks"[\s\S]*?<\/article>/,'')
+      .replace(/<button data-bind="funtracks">[^<]*<\/button>/,''));
+  }
   assets.set('/'+name,{data,type,etag:'"'+createHash('sha256').update(data).digest('hex').slice(0,20)+'"'});
 }
 
-// Choose matching room and client once per server process.
 const jumpWorld=localWorld();
-if(!jumpWorld){
-  games.set('jumpprix',jumpRace);
-  seriesGames.set('jumpprix',jumpRace);
-  const prefix='/jumpprix/race/';
-  for(const [name,file] of assets)if(name.startsWith(prefix))
-    assets.set('/jumpprix/'+name.slice(prefix.length),file);
-}
 
 const kartRoot=isSea()?dirname(process.execPath):process.cwd();
 const kartFolder=join(kartRoot,'kart95-packs');
@@ -161,7 +167,13 @@ function forwarded(req){
 }
 function local(req) {return !req.socket.encrypted&&req.socket.remoteAddress==='127.0.0.1' && req.headers.host==='127.0.0.1:'+port && !forwarded(req)}
 function permitted(req) {
-  if(handheld)return local(req) && (req.headers.cookie||'').split(/;\s*/).includes('lcOffline='+localKey);
+  if(handheld){
+    if(req.socket.localAddress==='127.0.0.1')
+      return local(req) && (req.headers.cookie||'').split(/;\s*/).includes('lcOffline='+localKey);
+    return !!handheldLan && req.socket.localAddress===handheldLan && !forwarded(req) &&
+      privateIp(req.socket.remoteAddress||'') && !req.socket.remoteAddress.startsWith('127.') &&
+      req.headers.host===handheldLan+':'+req.socket.localPort;
+  }
   if(external(req))return true;
   if(req.socket.encrypted)return false;
   if(hostingMode==='internet')return local(req);
@@ -181,12 +193,12 @@ function makeUser(host=false,scope=null){
   return u;
 }
 const boss=makeUser(true);
-if(handheld)boss.name='Odin';
+if(handheld)boss.name=process.env.LANCADE_HANDHELD_NAME||'Handheld';
 boss.device='host';
 const users=()=>[...sessions.values()];
 const dashboard=new Dashboard({
   store:test?{load(){},save(){}}:dashboardStore(),
-  request:test?async()=>{throw Error('Offline test')}:undefined,
+  request:test&&!(handheldLan&&process.env.LANCADE_NATIVE_DIR)?async()=>{throw Error('Offline test')}:undefined,
   users,notify(user){
     if(user)syncProfile(user);
     for(const u of user?[user]:sessions.values())if(!u.scope)for(const ws of u.party)send(ws,dashboardState(u));
@@ -209,7 +221,7 @@ function taken(u,name){
 }
 function selfIdentity(u){
   const keyProfile=u.dashboardProfile&&createHash('sha256').update('keys:'+u.dashboardProfile.profileId).digest('hex');
-  return {type:'me',...identity(u),keyProfile,nameConflict:u.nameConflict,playOnly:!!u.scope};
+  return {type:'me',...identity(u),keyProfile,nameConflict:u.nameConflict,playOnly:(handheld&&!handheldLan)||!!u.scope};
 }
 function publishIdentity(u){
   const player=identity(u);
@@ -218,6 +230,7 @@ function publishIdentity(u){
   for(const s of u.party){
     send(s,selfIdentity(u));
     welcomeChat(s,u);
+    syncRatings(s,u);
   }
   refresh();
   for(const room of rooms.values())room.updateUser?.(player);
@@ -237,6 +250,8 @@ function syncProfile(u){
     delete u.picture;
   }
   publishIdentity(u);
+  syncAccountRatings(u);
+  scheduleRatingRefresh();
 }
 function identify(req) {
   const key=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1);
@@ -269,10 +284,12 @@ function page(req,res){
   res.setHeader('Set-Cookie',cookies);
   return true;
 }
-// The Jump Prix invite is the mobile entry point. Other games keep their
+// The Jump Mania invite is the mobile entry point. Other games keep their
 // desktop restriction, including on direct socket connections.
 const phoneBrowser=req=>/iPhone|iPod|Windows Phone|Android.*Mobile|Opera Mini|BlackBerry|webOS/i.test(req.headers['user-agent']||'');
-const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,res)=>{
+const httpOptions={headersTimeout:10000,requestTimeout:12000};
+const server=http.createServer(httpOptions,serve);
+function serve(req,res){
   const fail=(n,msg)=>{res.writeHead(n,{'Content-Type':'text/plain; charset=utf-8'});res.end(msg)};
   if(!permitted(req))return fail(403,'Dieser Zugang ist für die Party nicht freigegeben.');
   if(req.method!=='GET' && req.method!=='HEAD')return fail(405,'GET erforderlich.');
@@ -288,6 +305,15 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
     const image=identify(req)?.name&&users().find(u=>u.picture?.path===path)?.picture;
     if(!image)return fail(404,'Nicht gefunden.');
     return servePortrait(image,req,res);
+  }
+  if(/^\/funtracks\/(?:(?:preview|ignition|retro|music)\/[0-7]|cover\/[01]|fx\/[0-9]{1,3}|sound\/[0-9]|(?:car|engine)\/(?:[0-9]|10))$/.test(path)){
+    if(!identify(req)?.name)return fail(404,'Nicht gefunden.');
+    const [,game,kind,id]=path.split('/');
+    let body;
+    try{body=raceAsset(kind,Number(id))}catch{return fail(404,'Spielpaket fehlt.')}
+    res.writeHead(200,{'Content-Type':kind==='car'?'image/png':(kind==='engine'||kind==='fx')?'application/octet-stream':kind==='sound'?'audio/wav':kind==='music'?'audio/ogg':'image/jpeg',
+      'Content-Length':body.length,'Cache-Control':'private, no-store','Cross-Origin-Resource-Policy':'same-origin'});
+    return res.end(req.method==='HEAD'?undefined:body);
   }
   if(path==='/health')return res.end('OK');
   path=path.replace(/^\/([a-z][a-z0-9]*)\//,(_,id)=>'/'+gameId(id)+'/');
@@ -319,7 +345,7 @@ const server=http.createServer({headersTimeout:10000,requestTimeout:12000},(req,
   res.setHeader('Content-Type',file.type);
   res.setHeader('Content-Length',file.data.length);
   res.end(req.method==='HEAD'?undefined:file.data);
-});
+}
 server.maxConnections=480;
 const wss=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false});
 const gateway=httpsGateway(server,{
@@ -385,12 +411,25 @@ function send(ws,data){
   if(ws.readyState===1&&ws.bufferedAmount<131072)ws.send(JSON.stringify(data));
 }
 let hostExitTimer;
+function releaseGameTab(u,game,prompt){
+  const owner=u.gameTabs.get(game);
+  u.gameTabs.delete(game);
+  if(!prompt||!owner?.played||owner.watch||!hasRatingAccess(u)||roomRating(game,u).mine)return;
+  const ws=[...u.party].find(peer=>peer.protocol===owner.tab);
+  if(!ws)return;
+  // Send after the room's closing snapshot, so the lobby can show the dialog.
+  queueMicrotask(()=>{
+    if(ws.readyState!==1||u.gameTabs.has(game)||!hasRatingAccess(u))return;
+    ws.exitRating={game,profile:u.dashboardProfile.profileId};
+    send(ws,{type:'ratingOffer',game});
+  });
+}
 function closeRoom(id) {
   const room=rooms.get(id);
   if(!room)return;
   rooms.delete(id);
   for(const u of sessions.values()){
-    u.gameTabs.delete(id);
+    releaseGameTab(u,id,!series);
     const s=u.playing.get(id);
     u.playing.delete(id);
     if(s)s.close(4001,'Spiel geschlossen');
@@ -403,11 +442,13 @@ function leave(u,id,tab){
   const owner=u.gameTabs.get(id);
   if(!owner||owner.tab!==tab||(!tab&&u.party.size>1))return;
   const room=rooms.get(id);
-  u.gameTabs.delete(id);
+  releaseGameTab(u,id,true);
   const s=u.playing.get(id);
   u.playing.delete(id);
   if(s){room?.audience.delete(s);s.close(4004,'Lobby')}
   if(owner.watch)return;
+  // Timed games may have reached the deadline since their last broadcast.
+  room?.beforeLeave?.();
   const running=room?.status().phase==='running';
   if(running)room.left.add(u.id);
   room?.disconnected.delete(u.id);
@@ -487,11 +528,7 @@ function openRoom(game,owner=null,leader=boss){
   }
   // Read-only connections stay outside every game's player list and scoring.
   const audience=new Map();
-  function broadcastView(data){
-    if(!audience.size)return;
-    if(typeof data==='function')data=data();
-    for(const ws of audience.keys())if(ws.readyState===1&&ws.bufferedAmount<131072)ws.send(data);
-  }
+  const broadcastView=createViewBroadcast(audience);
   const reportResult=result=>left.size?{...result,dnfIds:[...new Set([...(result.dnfIds||[]),...left])]}:result;
   let starters;
   const left=new Set(),disconnected=new Set();
@@ -690,6 +727,12 @@ setInterval(()=>{
 let last='';
 function refresh(force=false) {
   const state=snapshot(),json=JSON.stringify(state);
+  // Practice and late joins don't always appear in the scored round's onStart.
+  for(const u of sessions.values())for(const [id,visit] of u.gameTabs){
+    if(visit.watch||visit.played||!u.playing.has(id))continue;
+    const room=state.active[id];
+    if(room?.phase==='running'&&(room.playerIds?.includes(u.id)||room.portraitKeys?.includes(u.portraitKey)))visit.played=true;
+  }
   if(!force && json===last)return;
   last=json;
   // Stamp only outgoing changes so clients can draw the countdown locally,
@@ -729,6 +772,59 @@ function welcomeChat(ws,u){
 function inRoom(ws,u,game){
   const socket=u.playing.get(game);
   return rooms.has(game)&&socket?.readyState===1&&socket.protocol===ws.protocol;
+}
+function syncRatings(ws,u){
+  if(ws.exitRating&&(!hasRatingAccess(u)||ws.exitRating.profile!==u.dashboardProfile.profileId)){
+    ws.exitRating=null;
+    send(ws,{type:'ratingOffer',game:null});
+  }
+  if(u.name)send(ws,{type:'cardRatings',ratings:Object.fromEntries([...games.keys()].map(id=>[id,ratings.card(id,hasRatingAccess(u))]))});
+  for(const id of u.playing.keys())if(inRoom(ws,u,id))send(ws,roomRating(id,u));
+}
+function hasRatingAccess(u){
+  return !!(!u.scope&&u.party.size&&u.dashboardProfile?.profileId&&u.dashboardProfile!==u.expiredRatingsProfile&&dashboard.data.links[u.device]);
+}
+function ratingToken(){
+  const member=users().find(hasRatingAccess);
+  return member&&dashboard.data.links[member.device];
+}
+function roomRating(game,u){
+  return ratings.result(game,u,hasRatingAccess(u));
+}
+async function requestRatings(data,token){
+  try{return await dashboard.request(data,token)}
+  catch(error){
+    if(token&&[401,403,410].includes(error.status)){
+      for(const u of users())if(dashboard.data.links[u.device]===token){
+        u.expiredRatingsProfile=u.dashboardProfile;
+        for(const ws of u.party)syncRatings(ws,u);
+      }
+      scheduleRatingRefresh();
+    }
+    throw error;
+  }
+}
+let ratingTimer;
+function scheduleRatingRefresh(){
+  if(test||ratingTimer)return;
+  ratingTimer=setTimeout(()=>{
+    ratingTimer=null;
+    const token=ratingToken();
+    ratings.refresh(data=>requestRatings(data,token),games,publishRating,!!token);
+  },150).unref();
+}
+function publishRating(game){
+  const cards={type:'cardRatings',ratings:{[game]:ratings.card(game,false)}};
+  const linked={type:'cardRatings',ratings:{[game]:ratings.card(game,true)}};
+  for(const peer of sessions.values())for(const tab of peer.party){
+    if(peer.name)send(tab,hasRatingAccess(peer)?linked:cards);
+    if(inRoom(tab,peer,game))send(tab,roomRating(game,peer));
+  }
+}
+function syncAccountRatings(u){
+  if(!hasRatingAccess(u))return;
+  const token=dashboard.data.links[u.device];
+  ratings.synchronize(u,data=>requestRatings(data,token),games,publishRating,scheduleRatingRefresh);
 }
 function sendHistory(ws,u,history,game){
   send(ws,{type:'chatHistory',game,messages:u.scope?history.filter(m=>m.id>u.scope.after):history});
@@ -796,10 +892,14 @@ function lobby(ws,u){
   }
   refresh(true);
   welcomeChat(ws,u);
+  syncRatings(ws,u);
+  syncAccountRatings(u);
+  if(u.dashboardProfile)scheduleRatingRefresh();
   if(u.name&&!u.playing.size)sendArena(ws,JSON.stringify(brawl.frame()));
   ws.on('close',()=>{
     missedFrames.delete(ws);
     u.party.delete(ws);u.seen=Date.now();
+    if(u.dashboardProfile&&!u.party.size)scheduleRatingRefresh();
     if(u===boss&&!boss.party.size){
       clearTimeout(hostExitTimer);
       hostExitTimer=setTimeout(()=>{if(!boss.party.size){configureHosting(null,{mode:'lan',address:''});}},5000).unref();
@@ -811,7 +911,10 @@ function lobby(ws,u){
     let msg;try{msg=JSON.parse(raw)}catch{return}
     if(!msg || typeof msg!=='object')return;
     const {type}=msg,game=gameId(msg.game);
-    if(handheld && ['external','publicIp','network','dashboard','checkAccess'].includes(type))return;
+    if(handheld && ['external','publicIp','network','checkAccess'].includes(type))return;
+    // LANdash profiles live only for this Android party. No event keys or Cup submissions.
+    if(handheld&&type==='dashboard'&&(!handheldLan||
+      !['loginStart','loginCancel','pair','profile','unlink'].includes(msg.action)))return;
     const error=message=>send(ws,{type:'error',message});
     if(type==='ping'){send(ws,{type:'pong'});return}
     if(type==='checkAccess'){
@@ -877,6 +980,21 @@ function lobby(ws,u){
     }
     if(type==='external' && u===boss)return configureHosting(ws,msg);
     if(!games.has(game))return;
+    if(type==='rateGame'||type==='exitRating'){
+      if(!hasRatingAccess(u))return;
+      if(type==='exitRating'){
+        const offer=ws.exitRating;
+        if(offer?.game!==game)return;
+        ws.exitRating=null;
+        if(msg.stars==null)return;
+        if(offer.profile!==u.dashboardProfile?.profileId||roomRating(game,u).mine)return;
+      }else if(!inRoom(ws,u,game)||u.gameTabs.get(game)?.watch)return;
+      if(ratings.vote(game,u,msg.stars)){
+        publishRating(game);
+        syncAccountRatings(u);
+      }else send(ws,roomRating(game,u));
+      return;
+    }
     if(type==='ready'||type==='readyAll'){
       if(type==='readyAll'&&u.id!==rooms.get(game)?.leaderId)return;
       const room=rooms.get(game);
@@ -919,7 +1037,8 @@ function lobby(ws,u){
     if(type==='close'&&(u.host||u.id===rooms.get(game)?.leaderId)){closeRoom(game);refresh()}
   });
 }
-server.on('upgrade',(req,socket,head)=>{
+server.on('upgrade',upgrade);
+function upgrade(req,socket,head){
   socket.on('error',()=>{});
   if(!permitted(req)||req.headers.origin!==(external(req)?'https://':'http://')+req.headers.host || wss.clients.size>=256)
     return socket.destroy();
@@ -954,14 +1073,19 @@ server.on('upgrade',(req,socket,head)=>{
     const watch=asViewer(room,u,requested);
     const old=u.playing.get(id);
     if(old){room.audience.delete(old);old.close(4002,'Anderer Tab')}
-    u.gameTabs.set(id,{tab:ws.protocol,watch});
+    const previous=u.gameTabs.get(id);
+    u.gameTabs.set(id,{tab:ws.protocol,watch,played:!watch&&previous?.played===true&&previous.tab===ws.protocol});
+    for(const tab of u.party)if(tab.protocol===ws.protocol)tab.exitRating=null;
     if(watch){
       room.audience.set(ws,u.portraitKey);
     }else{
       room.disconnected.delete(u.id);
     }
     u.playing.set(id,ws);
-    for(const tab of u.party)if(inRoom(tab,u,id))sendHistory(tab,u,room.chat,id);
+    for(const tab of u.party)if(inRoom(tab,u,id)){
+      sendHistory(tab,u,room.chat,id);
+      send(tab,roomRating(id,u));
+    }
     for(const tab of u.party)missedFrames.delete(tab);
     ws.on('close',()=>{
       room.audience.delete(ws);
@@ -976,7 +1100,7 @@ server.on('upgrade',(req,socket,head)=>{
     else {room.connect(ws,{...identity(u),host:room.leaderId===u.id});room.joined(u)}
     refresh();
   });
-});
+}
 setInterval(()=>refresh(),500).unref();
 function measurePing(ws){
   ws.pingStart=performance.now();
@@ -1011,6 +1135,12 @@ setInterval(()=>{
 },8000).unref();
 
 function openBrowser(url){
+  if(process.platform==='darwin'&&automatic){
+    const browser=spawn('/usr/bin/open',[url],{stdio:'ignore',detached:true});
+    browser.on('error',()=>console.warn('LANcade im Browser öffnen: '+url));
+    browser.unref();
+    return;
+  }
   if(!automatic)return;
   const proc=spawn((process.env.SystemRoot||'C:\\Windows')+'\\System32\\rundll32.exe',['url.dll,FileProtocolHandler',url],{windowsHide:true,stdio:'ignore',detached:true});
   proc.on('error',()=>console.log('Bitte die Host-Adresse im Browser öffnen.'));
@@ -1054,10 +1184,34 @@ function failure(err){
   }).catch(next);
 }
 server.on('error',failure);
+function handheldReady(){
+  writeFileSync('ready.tmp',port+' '+localKey);
+  renameSync('ready.tmp','ready');
+}
 server.on('listening',()=>{
+  if(!test){
+    scheduleRatingRefresh();
+    setInterval(()=>{
+      if(users().some(u=>u.party.size))scheduleRatingRefresh();
+    },60000).unref();
+  }
   if(handheld){
-    writeFileSync('ready.tmp',port+' '+localKey);
-    renameSync('ready.tmp','ready');
+    if(!handheldLan)return handheldReady();
+    const guests=http.createServer(httpOptions,serve);
+    guests.maxConnections=server.maxConnections;
+    guests.on('upgrade',upgrade);
+    let guestPort=8787;
+    guests.on('error',err=>{
+      if(!guests.listening && ['EADDRINUSE','EACCES'].includes(err.code) && guestPort<8816)
+        return guests.listen(++guestPort,handheldLan);
+      writeFileSync('failed',err.message);
+    });
+    guests.once('listening',()=>{
+      chosen='http://'+handheldLan+':'+guestPort+'/';
+      origins=[{name:'LAN',url:chosen}];
+      handheldReady();
+    });
+    guests.listen(guestPort,handheldLan);
     return;
   }
   networks();

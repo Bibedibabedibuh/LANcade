@@ -93,6 +93,18 @@ test('Keine Zahlen für unsichtbare Gegner oder Gegner im Nebel, auch bei tödli
  }
 })
 
+test('Serienschaden bleibt pro Ziel getrennt, heilt nicht gegen und startet nach 400 ms neu',()=>{
+ const f=new HealthNumbers(),previous=new Map(),heroes=[{id:'a'}]
+ f.update(1,[['a',3,0],[7,1,0],[null,5,0]],previous,0,heroes)
+ f.update(2,[['a',0,8],['a',9,0],[7,2,0],[null,15,0]],previous,150,heroes)
+ f.update(3,[['a',6,0]],previous,399,heroes)
+ f.update(4,[['a',5,0]],previous,400,heroes)
+ const values=id=>f.stacks.get(id).lines.map(l=>l.text)
+ assert.deepEqual(values('a'),['−18','+8','−5'])
+ assert.deepEqual(values(7),['−3'])
+ assert.deepEqual(values(null),['−20'])
+})
+
 test('Trefferfolge · einzelne Zeilen, jüngster Wert unten, Bewegung in Schrägsicht und Ausblenden',()=>{
  const f=new HealthNumbers(),previous=new Map(),paint=[]
  const c={save(){},restore(){},resetTransform(){},strokeText(){},canvas:{width:800,height:480},
@@ -101,8 +113,8 @@ test('Trefferfolge · einzelne Zeilen, jüngster Wert unten, Bewegung in Schräg
   reduced:{matches:false},depth:{project:(x,y)=>({x:x+50,y:y+30,k:1})}}
  f.update(1,[[1,11,0]],previous,0)
  f.update(1,[[1,11,0]],previous,10)
- f.update(2,[[1,9,0],[1,0,5]],previous,100)
- f.draw(c,view,300)
+ f.update(2,[[1,9,0],[1,0,5]],previous,450)
+ f.draw(c,view,700)
  assert.deepEqual(paint.map(p=>p.text),['−11','−9','+5'])
  assert.ok(paint.every(p=>p.x===250))
  assert.ok(paint[0].y<paint[1].y&&paint[1].y<paint[2].y)
@@ -112,7 +124,7 @@ test('Trefferfolge · einzelne Zeilen, jüngster Wert unten, Bewegung in Schräg
  f.draw(c,view,1900)
  assert.equal(paint[3].x,paint[0].x+30)
  assert.ok(paint[3].y<paint[0].y&&paint[3].alpha<paint[0].alpha)
- f.draw(c,view,2400)
+ f.draw(c,view,2700)
  assert.equal(paint.length,6)
  assert.equal(f.stacks.size,0)
 })

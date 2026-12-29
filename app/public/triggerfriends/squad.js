@@ -2,12 +2,12 @@ import {sector,tracerLine} from './feedback.js'
 import {bloodEffects} from './blood.js'
 import {hudHistory} from './hud-events.js'
 import {hud,sights} from './mission-hud.js'
-import {box,dot,glow,label,soldier,terrain,crate,gate,weapon,tau} from './field.js'
+import {box,dot,glow,label,soldier,terrain,fallbackTerrain,crate,gate,weapon,tau} from './field.js'
 import {casualties} from './operators.js'
 import {muzzle} from './armament.js'
 import {fieldReady} from './field.js'
 import {operation,cone,reach,viewWidth,spatialMap,shotPattern,equipment,blastRadius} from './operations.js'
-import {solids,trace,clamp} from './rules.js'
+import {solids,nearbySolids,trace,clamp,throwTarget} from './rules.js'
 import {colors} from './modes.js'
 
 function mapFor(mode,index,n){return {...operation(mode,index,n),rescue:mode===4}}
@@ -33,11 +33,12 @@ function weather(c,map,t,viewX,viewW){
   c.strokeStyle=rain?'#cff2ff59':'#ffffffaa';c.lineWidth=rain?.8:1.75;c.stroke()
 }
 export function tacticalRenderer(canvas){
-  const c=canvas.getContext('2d'),base=document.createElement('canvas'),field=canvas.parentElement
+  const c=canvas.getContext('2d'),floor=fallbackTerrain(),field=canvas.parentElement
   const deaths=casualties(),blood=bloodEffects()
   let scenery,history={}
   function release(){
     blood.reset()
+    floor.clear()
     scenery?.dispose()
     scenery=null
     m=current=prev=null
@@ -50,6 +51,7 @@ export function tacticalRenderer(canvas){
       if(m!==map)return
       scenery=module.spatialScene(map)
       if(scenery){
+        floor.clear()
         canvas.dataset.renderer='webgl2'
         canvas.dataset.gpu=scenery.info
       }
@@ -66,7 +68,7 @@ export function tacticalRenderer(canvas){
     if(s.seed!==current?.seed){
       release()
       m=mapFor(s.mode,s.arena,s.players.length)
-      base.width=m.W*44;base.height=m.H*44;terrain(base,m);loadScene(m);stamp='';last=0;resize()
+      loadScene(m);stamp='';last=0;resize()
     }
     if(s.round!==current?.round||s.seed!==current?.seed){decals=[];blood.reset();beep=0;opened=m.doors.map((_,i)=>s.open>>i&1);current=null}
     if(stamp!==[s.open,s.broken].join()){
@@ -77,6 +79,7 @@ export function tacticalRenderer(canvas){
     prev=current;current=s;received=performance.now()
     const player=s.players.find(p=>p.id===id),before=prev?.players.find(p=>p.id===id)
     if(player?.alive&&before?.alive){
+      if(prefs.missionHelp&&player.interruption&&player.interruption.t!==before.interruption?.t)sound('interrupted',0,prefs)
       if(s.stage==='buy'&&player.cash<before.cash)sound(player.kit&&!before.kit?'equip':'confirm',0,prefs)
       if(s.stage==='live'&&prev.stage==='live'){
         if(player.weapon!==before.weapon)sound(player.weapon===20?'knife':'swap',0,prefs)
@@ -133,23 +136,29 @@ export function tacticalRenderer(canvas){
     }
     const shot=s.events.find(e=>e.type==='shot'&&e.k!==20&&t-e.t<4)
     const stains=blood.active(prefs.gore)?ctx=>blood.draw(ctx,t,prefs.gore,x,y,w,w/2,{players:actors,broken:s.broken},blocks):null
-    const spatial=scenery?.paint(c,me,w,opened,s.broken,shot,people.concat(deaths.list),t,s.drops,s.grenades,s.planted||s.loose,prefs.tilt??.411,stains)
+    const spatial=scenery?.paint(c,me,w,opened,s.broken,shot,people.concat(deaths.list),t,s.drops,s.grenades,s.planted||s.loose,prefs.tilt??.411,stains,blood.airborne)
     canvas.dataset.actors=spatial?'3d':'2d'
     if(!spatial){
       canvas.dataset.renderer='2d'
-      c.drawImage(base,0,0,m.W,m.H)
+      c.drawImage(floor.get(m,44),0,0,m.W,m.H)
       m.crates.forEach(([u,v],i)=>{if(!(s.broken>>i&1))crate(c,u,v,i>=m.windows,m.name,i)})
       m.doors.forEach(([u,v,a],i)=>gate(c,u,v,a,opened[i]))
     }
     if(!spatial)stains?.(c)
     for(const e of decals){
       if(e.end)dot(c,e.end.x,e.end.y,.055,'#140c05bb')
-      box(c,e.x+Math.sin(e.id)*.5,e.y+.37,.11,.047,'#ffe684')
+      const age=t-e.t
+      if(age<96){
+        c.globalAlpha=.78*Math.min(1,(96-age)/70)
+        box(c,e.x+Math.sin(e.id)*.5,e.y+.37,.089,.039,'#e1b658')
+        c.globalAlpha=1
+      }
     }
     c.beginPath();c.rect(x,y,w,w/2)
+    const limit=reach(me),nearby=nearbySolids(blocks,me.x,me.y,limit)
     for(let i=0;i<=300;i++){
       const a=me.a-cone+i/300*tau,dx=Math.cos(a),dy=Math.sin(a)
-      const d=trace(blocks,me.x,me.y,dx,dy,i/300*tau<2*cone?reach(me):2.2)
+      const d=trace(nearby,me.x,me.y,dx,dy,i/300*tau<2*cone?limit:2.2)
       c[i?'lineTo':'moveTo'](me.x+dx*d,me.y+dy*d)
     }
     c.closePath();c.fillStyle=spatial?'#07102a37':'#020b17a5';c.fill('evenodd')
@@ -158,7 +167,12 @@ export function tacticalRenderer(canvas){
       const aim=shotPattern(me,equipment[me.weapon])
       const mark=cursor||fallback(angle)
       const length=w*Math.hypot(mark.x-.5,(mark.y-.5)/2)
-      sector(c,blocks,me,aim.angle,aim.spread,Math.min(aim.range,reach(me),Math.max(3.2,length)),z)
+      if(prefs.throwing&&me.utility.length){
+        const q=throwTarget(blocks,me,angle,cursor?length:7.5)
+        sector(c,blocks,me,angle,0,q.d,z)
+        sector(c,blocks,q,0,Math.PI,blastRadius[me.utility[0]],z,true,me.utility[0])
+        dot(c,q.x,q.y,.13,gold,'#1c130a')
+      }else sector(c,blocks,me,aim.angle,aim.spread,Math.min(aim.range,reach(me),Math.max(3.2,length)),z)
     }
     for(const g of s.grenades)if(blastRadius[g.k])sector(c,blocks,g,0,Math.PI,blastRadius[g.k],z,true)
     if(!spatial)for(const g of s.grenades)dot(c,g.x,g.y,.16,'#28291e',gold)
@@ -176,12 +190,13 @@ export function tacticalRenderer(canvas){
       if(mine||p.team===me.team){
         if(spatial){
           c.beginPath();c.arc(p.x,p.y,.675,p.a+.32,p.a+tau-.32)
-          c.strokeStyle=mine?'#ffffffde':colors[p.role];c.lineWidth=.043;c.stroke()
+          c.lineWidth=Math.max(.098,4/z);c.strokeStyle='#04121bd6';c.stroke()
+          c.strokeStyle=mine?'#ffffffde':colors[p.role];c.lineWidth=Math.max(.054,2/z);c.stroke()
         }else dot(c,p.x,p.y,.62,null,mine?'white':colors[p.role],.052)
       }
       if(!spatial)soldier(c,p,t)
       if(!mine&&p.team===me.team){
-        const name=p.name.replace(/ · Bot$/,'').slice(0,12),half=(name.length*4+5)/z
+        const name=p.name.replace(/ · Bot$/,'').slice(0,12),half=(name.length*4+8)/z
         for(const offset of [-1,1,-1.7,1.7]){
           const y=p.y+offset
           if(captions.some(q=>Math.abs(p.x-q.x)<half+q.half&&Math.abs(q.y-y)<16/z))continue
@@ -190,8 +205,9 @@ export function tacticalRenderer(canvas){
         }
       }
     }
+    if(!spatial)blood.spray2d(c,t)
     for(const q of captions){
-      box(c,q.x-q.half,q.y-8/z,q.half*2,16/z,panel)
+      box(c,q.x-q.half,q.y-8/z,q.half*2,16/z,'#0c111bef')
       label(c,q.name,q.x,q.y,12/z,colors[q.role])
     }
     const bomb=s.planted||s.loose
@@ -211,23 +227,41 @@ export function tacticalRenderer(canvas){
       if(e.type==='burst'&&blastRadius[e.k])sector(c,blocks,e,0,Math.PI,blastRadius[e.k],z,true)
       if(e.type==='burst')glow(c,e.x,e.y,age*.26,'#ffb83dca')
     }
-    for(const q of s.zones)for(let i=0;i<24;i++){
-      const a=i*2.4+t*.007
-      glow(c,q.x+Math.cos(a)*i*.1,q.y+Math.sin(a)*i*.1,1.6,q.k===9?'#9ca8a9ff':'#ff611acc')
+    for(const q of s.zones){
+      // The visible cloud and fire cannot extend beyond the preview contour.
+      c.save();c.beginPath()
+      for(let j=0;j<64;j++){
+        const a=tau*j/64,u=Math.cos(a),v=Math.sin(a)
+        const d=trace(blocks,q.x,q.y,u,v,q.radius)
+        c.lineTo(q.x+u*d,q.y+v*d)
+      }
+      c.closePath();c.clip()
+      for(let i=0;i<24;i++){
+        const a=i*2.4+t*.007
+        glow(c,q.x+Math.cos(a)*i*.1,q.y+Math.sin(a)*i*.1,1.6,q.k===9?'#9ca8a9ff':'#ff611acc')
+      }
+      c.restore()
+      if(q.k===21){
+        sector(c,blocks,q,0,Math.PI,q.radius,z,true)
+        box(c,q.x-19/z,q.y-10/z,38/z,20/z,panel)
+        label(c,Math.max(0,(q.until-t)/60).toFixed(1)+' s',q.x,q.y,12/z,gold)
+      }
     }
     c.setTransform(canvas.width/960,0,0,canvas.width/960,0,0)
     const reduced=globalThis.LANcadeMotion?.matches
     if(!reduced)weather(c,m,t,x,w)
     if(me.flash>t){
       const veil=reduced?'rgba(40,48,66,':'rgba(255,255,255,'
-      box(c,0,0,960,480,veil+Math.min(1,(me.flash-t)/28)+')')
+      box(c,0,0,960,480,veil+Math.min(.85,(me.flash-t)/28)+')')
+      box(c,410,178,140,21,panel)
+      label(c,'GEBLENDET · '+((me.flash-t)/60).toFixed(1)+' s',480,189,12,gold)
     }
-    hud(c,s,me,id,m,big,history)
-    if(!big&&me.id===id&&me.alive&&s.stage==='live'){
+    hud(c,s,me,id,m,big,history,prefs)
+    if(!big&&me.id===id&&me.alive&&(s.stage==='live'||me.confirmed!=null)){
       const q=cursor||fallback(angle)
       sights(c,me,s,history,q.x*960,q.y*480,locked)
     }
   }
   function fallback(a){return {x:.5+Math.cos(a)*.14,y:.5+Math.sin(a)*.28}}
-  return {resize,accept,release,prepare:(s,id,now)=>now,draw,fallback}
+  return {resize,accept,release,width:()=>viewWidth(m),prepare:(s,id,now)=>now,draw,fallback}
 }

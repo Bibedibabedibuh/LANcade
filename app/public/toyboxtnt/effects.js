@@ -10,14 +10,14 @@ const frames={
   pool:[8,655,292,264],spray:[319,633,303,298],drop:[694,645,176,272],drip:[943,656,300,254],
   eye:[29,966,251,260],bone:[298,966,325,263],coil:[632,958,305,272],heart:[955,937,281,315]
 }
-export function prop(c,id,x,y,size,angle=0){
+export function prop(c,id,x,y,size,angle=0,source=sheet){
   const frame=frames[id],scale=size/Math.max(frame[2],frame[3])
   const w=frame[2]*scale,h=frame[3]*scale
   if(angle){
     c.save();c.translate(x,y);c.rotate(angle)
-    c.drawImage(sheet,...frame,-w/2,-h/2,w,h)
+    c.drawImage(source,...frame,-w/2,-h/2,w,h)
     c.restore()
-  }else c.drawImage(sheet,...frame,x-w/2,y-h/2,w,h)
+  }else c.drawImage(source,...frame,x-w/2,y-h/2,w,h)
 }
 
 // One cached falloff for both the hot core and the light spilling onto the wood.
@@ -25,15 +25,34 @@ const light=document.createElement('canvas')
 light.width=light.height=160
 const lamp=light.getContext('2d')
 const glow=lamp.createRadialGradient(80,80,0,80,80,80)
-glow.addColorStop(0,'#fff4aa')
-glow.addColorStop(.21,'#ffb229c9')
-glow.addColorStop(.43,'#ff720572')
-glow.addColorStop(.72,'#ff4a001e')
+glow.addColorStop(0,'#fff0ad')
+glow.addColorStop(.1,'#ffb634c9')
+glow.addColorStop(.24,'#ff85107a')
+glow.addColorStop(.44,'#ff58033c')
+glow.addColorStop(.72,'#ff450012')
 glow.addColorStop(1,'#ff400000')
 lamp.fillStyle=glow
 lamp.fillRect(0,0,160,160)
 
-export function illuminate(c,s,t,full){
+// Bake only the active fire sprites, once per design change. Smoke, debris
+// and scorch marks stay neutral. Classic needs no additional canvas.
+const classic={sheet,light}
+let tinted
+function fireArt(style){
+  if(!style){tinted=null;return classic}
+  if(tinted?.style===style)return tinted
+  function tint(image,w,h){
+    const canvas=document.createElement('canvas')
+    canvas.width=w;canvas.height=h
+    const ctx=canvas.getContext('2d')
+    ctx.filter=style===1?'hue-rotate(170deg)':'hue-rotate(260deg)'
+    ctx.drawImage(image,0,0,w,h,0,0,w,h)
+    return canvas
+  }
+  return tinted={style,sheet:tint(sheet,940,616),light:tint(light,160,160)}
+}
+
+export function illuminate(c,s,t,full,style){
   // Overlapping blasts share a light source per cell, even in a long chain.
   let lights
   for(const e of s.events){
@@ -49,21 +68,20 @@ export function illuminate(c,s,t,full){
     }
   }
   if(!lights)return
+  const lamp=fireArt(style).light
   c.save()
   c.globalCompositeOperation='lighter'
   for(const [k,power] of lights){
     const x=k%s.w+.5,y=Math.floor(k/s.w)+.5
-    c.globalAlpha=power*.55
-    c.drawImage(light,x-1.72,y-1.72,3.44,3.44)
-    c.globalAlpha=power*.69
-    c.drawImage(light,x-.64,y-.64,1.28,1.28)
+    c.globalAlpha=power*.72
+    c.drawImage(lamp,x-1.72,y-1.72,3.44,3.44)
   }
   c.restore()
 }
 
 // Place overlapping fireballs on each actual ray segment, including bends.
 // Only pale smoke and a fading char mark remain once the fire stops hurting.
-export function blast(c,e,s,age,full){
+export function blast(c,e,s,age,full,style){
   const x=e.k%s.w+.5,y=Math.floor(e.k/s.w)+.5
   const t=age*RATE/FIRE
   if(t>=1){
@@ -76,22 +94,23 @@ export function blast(c,e,s,age,full){
     return
   }
   const swell=full?Math.sin(Math.PI*t):.6
+  const art=fireArt(style).sheet
   for(const path of e.paths){
     let prevX=x,prevY=y
     for(let i=1;i<path.length;i++){
       const k=path[i],px=k%s.w+.5,py=Math.floor(k/s.w)+.5
       const angle=(k%7)*.7+(full?t*.42:0)
-      prop(c,'puff',(prevX+px)/2,(prevY+py)/2,.72+.18*swell,-angle)
-      prop(c,i===path.length-1?'flare':'puff',px,py,.98+.16*swell,angle)
-      if(full)prop(c,'spark',px,py,.32+.24*swell,-angle)
+      prop(c,'puff',(prevX+px)/2,(prevY+py)/2,.72+.18*swell,-angle,art)
+      prop(c,i===path.length-1?'flare':'puff',px,py,.98+.16*swell,angle,art)
+      if(full)prop(c,'spark',px,py,.32+.24*swell,-angle,art)
       prevX=px;prevY=py
     }
   }
-  prop(c,'flare',x,y,1.17+.28*swell,full?t*.55:0)
-  prop(c,'flash',x,y,.83+.17*swell,full?-t*.44:0)
+  prop(c,'flare',x,y,1.17+.28*swell,full?t*.55:0,art)
+  prop(c,'flash',x,y,.83+.17*swell,full?-t*.44:0,art)
   if(full)for(let i=0;i<8;i++){
     const a=2.4*i+e.k,r=.35+t*(.4+i%3*.29)
-    prop(c,'spark',x+Math.cos(a)*r,y+Math.sin(a)*r,.22*(1-t)+.05,a)
+    prop(c,'spark',x+Math.cos(a)*r,y+Math.sin(a)*r,.22*(1-t)+.05,a,art)
   }
 }
 export function crack(c,e,s,age){

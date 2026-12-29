@@ -8,7 +8,10 @@ import { raceClock } from '../app/games/galopp/bots.mjs';
 import { PartySeries } from '../app/series.mjs';
 import { raceCommentary } from '../app/public/galopp/commentary.js';
 import { courses } from '../app/public/galopp/courses.js';
+import { jump as windowMs, jumpGrade, jumpPosition, jumpStops } from '../app/public/galopp/jump.js';
 import { raceAwards } from '../app/games/galopp/awards.mjs';
+import { timingStats } from '../app/public/galopp/practice.js';
+import { samplePad } from '../app/public/galopp/pad.js';
 import { arcadeKit, historicalNames, racePortraits } from '../app/public/galopp/portraits.js';
 
 const user = id => ({id, name: id.toUpperCase(), avatar: 3});
@@ -555,6 +558,144 @@ function room(t, session, onStart) {
   return {game, results, join, host: join('host'), tick: t => now = 3000 + t};
 }
 
+test('one press across alternate buttons, release hysteresis and short taps',()=>{
+  const layout=[['crop',[0,33]]],pad={buttons:[{pressed:false}],axes:[0]}
+  let prev=new Set()
+  function sample(button,axis){
+    pad.buttons[0].pressed=button
+    pad.axes[0]=axis
+    const now=samplePad(pad,layout,prev)
+    const fired=now.has('crop')&&!prev.has('crop')
+    prev=now
+    return fired
+  }
+  assert.equal(sample(true,0),true)
+  assert.equal(sample(true,.8),false)
+  assert.equal(sample(false,.4),false)
+  assert.equal(sample(false,.51),false)
+  assert.equal(sample(false,.34),false)
+  assert.equal(sample(false,.56),true)
+  sample(false,0)
+  for(const ms of [35,70,120]){
+    let fired=0
+    for(let t=0;t<100*(ms+55);t+=12)fired+=Number(sample(t%(ms+55)<ms,0))
+    assert.equal(fired,100)
+  }
+})
+
+test('a late reply cannot replace the last rehearsal reading, even after reset',()=>{
+  const fields={},sent=[]
+  const root={querySelector:id=>fields[id]??={}}
+  const stats=timingStats(root,false,m=>sent.push(m))
+  stats.tap(300,-22)
+  stats.tap(450,17)
+  assert.equal(fields['#tapOffset'].textContent,'+17 ms')
+  stats.confirm({seq:1,ping:111},465)
+  assert.equal(fields['#tapAck'].textContent,'…')
+  stats.confirm({seq:2,ping:25},481)
+  assert.equal(fields['#tapAck'].textContent,'31 ms')
+  assert.equal(fields['#tapPing'].textContent,'25 ms')
+  stats.reset()
+  stats.tap(600,2,true)
+  stats.confirm({seq:2,ping:200},700)
+  assert.equal(fields['#tapOffset'].textContent,'Pause')
+  assert.equal(fields['#tapAck'].textContent,'…')
+  assert.deepEqual(sent,[1,2,3].map(seq=>({type:'rehearse',seq})))
+  stats.reset()
+})
+
+test('rehearsal echoes only sequence and measured ping to the lobby sender',t=>{
+  const {host,tick,game}=room(t,false)
+  const ws=new Socket(),messages=[]
+  ws.ping=data=>ws.token=data
+  ws.send=data=>messages.push(JSON.parse(data))
+  game.connect(ws,user('probe'))
+  const before=host.state
+  messages.length=0
+  tick(-2976)
+  ws.emit('pong',ws.token)
+  for(const seq of [undefined,0,-1,'1',2.4,1])ws.command('rehearse',{seq,ping:999})
+  assert.deepEqual(messages,[{type:'rehearsed',seq:1,ping:24}])
+  assert.equal(host.state,before)
+  host.command('start')
+  messages.length=0
+  ws.command('rehearse',{seq:2})
+  assert.deepEqual(messages,[])
+})
+
+test('fractional clocks and measured RTT preserve inclusive beat windows',()=>{
+  for(const ms of [15,40,95])for(const side of [-1,1])for(const delta of [-.001,0,.001]){
+    const r=makeRace([user('a')],.15),p=r.players[0]
+    const lag=20.13,offset=side*(ms+delta)
+    at(r,r.interval+lag+offset)
+    ride(r,'a',hit,lag)
+    assert.deepEqual([p.divines,p.perfects,p.hitCount],[15,40,95].map(n=>Number(Math.abs(offset)<=n)),String(offset))
+  }
+})
+
+test('parry and counter include their last allowed millisecond with fractional RTT',()=>{
+  for(const left of [350.001,350,349.999,140.001,140,139.999]){
+    const r=raceFor('ab'),[a,b]=r.players,lag=20.13
+    at(r,500)
+    ride(r,a.id,swipe('right'))
+    at(r,1200-left+lag)
+    ride(r,b.id,{type:'parry',side:'left',warning:b.incoming.at},lag)
+    assert.equal(b.defended,Number(left<=350))
+    assert.equal(a.attackedBy,left<=140?'b':null)
+  }
+})
+
+test('interpolated jumps keep their grade and reward at every boundary',()=>{
+  for(const c of courses)for(const step of [17,40,100]){
+    for(const edge of [125,195,320,440,640])for(const delta of [-.001,0,.001]){
+      const r=makeRace([user('a')],0,true,c.id),p=r.players[0]
+      const t=arrival(c.hurdles[0]),ms=edge+delta
+      for(let elapsed=0;elapsed<t-ms;elapsed+=step)at(r,elapsed)
+      at(r,t-ms)
+      ride(r,'a',jump)
+      at(r,t+1)
+      const grade=ms<125||ms>640?null:ms<=195?'risk':ms>=320&&ms<=440?'perfect':'safe'
+      assert.deepEqual([p.jumpGrade,p.energy,p.riskUntil>0],[grade,grade==='perfect'?15:grade?8:0,grade==='risk'],
+        [c.id,step,ms].join(' '))
+    }
+  }
+})
+
+for(const threshold of [1,500])test('strict finish boundary at '+threshold+' ms on every course',()=>{
+  for(const c of courses)for(const delta of [-.001,0,.001])for(const ids of ['ab','ba']){
+    const r=makeRace(ids.split('').map(user),0,true,c.id)
+    const gap=threshold+delta
+    for(const p of r.players){
+      p.distance=c.length-BASE*(1+(p.id==='b'?gap/1000:0))
+      p.nextHurdle=c.hurdles.length
+    }
+    at(r,2000)
+    assert.deepEqual(r.winners,gap<1?['a','b']:['a'],c.id+' '+gap)
+    assert.equal(!!r.photo,gap<500,c.id+' '+gap)
+    assert.equal(raceAwards(r).some(a=>a.name==='Fotomodell'),gap>=1)
+  }
+})
+
+test('a late command from the previous race cannot score in a rematch',t=>{
+  const {host,join,tick,results}=room(t,false)
+  const guest=join('guest')
+  host.command('start')
+  const previous=host.state.startAt
+  tick(LIMIT+1000)
+  host.command('hit')
+  assert.equal(results.length,1)
+  host.command('start')
+  const {startAt}=host.state
+  tick(startAt-3000+500)
+  for(const type of ['jump','attack','hit'])guest.command(type,{startAt:previous,side:'left'})
+  host.command('hit',{startAt})
+  const p=host.state.players[1]
+  assert.deepEqual([p.hitCount,p.jumpAt,p.attackUsed],[0,null,false])
+  assert.equal(host.state.players[0].hitCount,1)
+  guest.command('hit') // previous clients do not include a race identifier
+  assert.equal(guest.state.players[1].hitCount,1)
+})
+
 test('only the host sets the track and riding styles, while fans can only react',t=>{
   const {game,host,join,tick}=room(t,false)
   const guest=join('guest'),viewer=new Socket()
@@ -587,6 +728,16 @@ test('only the host sets the track and riding styles, while fans can only react'
   assert.equal(host.state.course,'quick')
   assert.equal(host.state.players.length,4)
   assert.equal(host.state.players[0].energy,12)
+})
+
+test('jump scale runs from early to late and matches the scoring boundaries',()=>{
+  assert.equal(jumpPosition(windowMs.early),'0%')
+  assert.equal(jumpPosition(windowMs.late),'100%')
+  assert.deepEqual(jumpStops,[440,320,195].map(jumpPosition))
+  for(const [ms,grade] of [[640,'safe'],[441,'safe'],[440,'perfect'],[320,'perfect'],
+    [319,'safe'],[196,'safe'],[195,'risk'],[125,'risk']]){
+    assert.equal(jumpGrade(ms),grade)
+  }
 })
 
 test('clean, perfect and last-moment takeoff give distinct rewards',()=>{

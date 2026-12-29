@@ -1,5 +1,5 @@
 import {Presentation} from '../../presentation.mjs'
-import {HZ,modes,finishMs} from '../../public/jetpackjumble/rules.js'
+import {HZ,modes,finishMs,rocketReportTicks} from '../../public/jetpackjumble/rules.js'
 import {awardsFor} from './specials.mjs'
 import {race,tick,result} from './race.mjs'
 
@@ -27,7 +27,16 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       seed:game?.seed,tick:game?.tick,mode,repeat,report:show.snapshot()}
     const data=JSON.stringify({type:'state',state})
     broadcastView?.(data)
-    for(const c of clients.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
+    for(const c of clients.values()){
+      if(!online(c)||frame&&c.ws.bufferedAmount>=65536)continue
+      // One private result on the same packet as the confirmed world state.
+      // Spectators and opponents always receive the shared snapshot.
+      const report=c.rocket
+      c.rocket=null
+      if(report&&report.round===round&&state.phase==='running'&&state.tick-report.at<rocketReportTicks)
+        c.ws.send(JSON.stringify({type:'state',state,rocket:report}))
+      else c.ws.send(data)
+    }
     if(!frame)onChange?.()
   }
   function advance(){
@@ -49,6 +58,10 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     show.stop()
     game=race(roster,same&&game?game.seed:Math.floor(Math.random()*4294967296),mode)
     round++
+    game.onRocket=(source,target,at,outcome)=>{
+      const c=clients.get(source.id)
+      if(c&&online(c))c.rocket={round,source:source.slot,target:target.slot,at,outcome}
+    }
     epoch=clock()+3000
     onStart?.(roster.filter(p=>p.bot==null).map(p=>p.id),3000)
     publish()
@@ -110,12 +123,19 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     publish()
   }
   function disconnect(c,explicit){
+    // Settle elapsed ticks with the controls and roster valid at that time.
+    advance()
+    c.rocket=null
     c.ws=null
     const p=rider(c.id)
     if(p){p.tap=p.down=false;p.online=false}
     if(c.id!==host.id){
       if(explicit)return drop(c)
-      c.timeout=setTimeout(()=>drop(c),15000).unref()
+      c.timeout=setTimeout(()=>{
+        if(closed||online(c)||clients.get(c.id)!==c)return
+        advance()
+        drop(c)
+      },15000).unref()
     }
     publish()
   }
@@ -138,8 +158,10 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     publish(true)
   }
   function connect(ws,user){
+    if(rider(user.id))advance()
     const c=clients.get(user.id)??seat(user)
     const old=c.ws
+    c.rocket=null
     clearTimeout(c.timeout)
     c.ws=ws
     clients.set(c.id,c)

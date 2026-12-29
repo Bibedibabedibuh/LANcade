@@ -4,7 +4,8 @@ import {Surface,sky,actor,land,lava,tileIndex,rgb,blue} from '../app/public/jump
 import {weatherSurface,landscape} from '../app/public/jumpprix/landscapes.js'
 import {lighting} from '../app/public/jumpprix/lighting.js'
 import {reactions} from '../app/public/jumpprix/reactions.js'
-import {environment,outdoors} from '../app/public/jumpprix/atmosphere.js'
+import {atmosphere,environment,outdoors} from '../app/public/jumpprix/atmosphere.js'
+import {contacts} from '../app/public/jumpprix/contacts.js'
 import {remaster} from '../app/public/jumpprix/remaster.js'
 import {diorama,contested} from '../app/public/jumpprix/diorama.js'
 import {travelEffects} from '../app/public/jumpprix/interludes.js'
@@ -82,6 +83,56 @@ test('Ultra keeps moving lights and shadows continuous across solid Map16 cells'
   s.kind[129*256+124]=actor
   lighting(s,f)
   assert.notEqual(s.pixels[129*256+124],bg)
+})
+test('Moonbeams keep the same centre behind a passing Boo and ignore stray white pixels',()=>{
+  const {s,f}=fixture('ghost')
+  const frame=0x082939
+  for(const x of [98,106])for(const y of [71,87]){
+    for(let d=-1;d<=12;d++)for(let u=-1;u<=4;u++)
+      f.base[(y+d)*256+x+u]=d<0||d===12||u<0||u===4?frame:0xffffff
+  }
+  const beam=123*256+94
+  lighting(s,f)
+  const original=s.pixels[beam]
+  assert.notEqual(original,bg)
+  s.pixels.fill(bg)
+  for(let y=70;y<=99;y++)s.kind.fill(actor,y*256+96,y*256+104)
+  lighting(s,f)
+  assert.equal(s.pixels[beam],original)
+  s.pixels.fill(bg)
+  f.base.fill(0x213152)
+  f.base.fill(0xffffff,80*256+100,80*256+104)
+  f.base.fill(0xffffff,81*256+100,81*256+104)
+  lighting(s,f)
+  assert.ok(s.pixels.every(p=>p===bg))
+})
+test('Ultra marine depth affects distant blue only and stays still in reduced motion',()=>{
+  const {s,f}=fixture('deep')
+  f.calm=true;f.time=0
+  const near=180*256+54
+  s.kind[near]=land;s.kind[near+1]=actor
+  atmosphere(s,f)
+  assert.equal(s.pixels[near],bg)
+  assert.equal(s.pixels[near+1],bg)
+  assert.notEqual(s.pixels[near+2],s.pixels[50*256+56])
+  const first=s.pixels.slice()
+  s.pixels.fill(bg);f.seq++
+  atmosphere(s,f)
+  assert.deepEqual(s.pixels,first)
+})
+test('Ultra shadows follow the slope and stop short of unsupported pixels',()=>{
+  const {s,r,f}=fixture('plains')
+  f.x=127;f.y=150
+  r[0x1c800+tileIndex(r,127,144)]=1
+  for(let x=120;x<=133;x++){
+    const y=147+Math.floor((x-120)/2)
+    for(let j=0;j<4;j++)s.kind[(y+j)*256+x]=land
+  }
+  contacts().draw(s,f)
+  assert.notEqual(s.pixels[150*256+127],bg)
+  assert.notEqual(s.pixels[149*256+124],bg)
+  assert.equal(s.pixels[147*256+127],bg)
+  assert.equal(s.pixels[151*256+128],bg)
 })
 test('Ultra sprite events survive the spectator packet and expire without touching simulation',()=>{
   const stream=streamCodec(tileIndex),viewer=stream.viewer()

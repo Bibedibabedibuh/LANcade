@@ -79,7 +79,16 @@ export function ranked(players){
 export const lengthFor=n=>n<=4?52:n<=8?42:36
 export const ax=wind=>wind*3
 export const rad=a=>a*Math.PI/180
-export const charge=(p,t)=>p.since==null||t-p.since<9?p.power:clamp(Math.round((t-p.since)*100/96),10,100)
+export const CHARGE_TICKS=9
+export const charge=(p,t)=>p.since==null||t-p.since<CHARGE_TICKS?p.power:clamp(Math.round((t-p.since)*100/96),10,100)
+// Only an acknowledged press and a completed server tick can switch from
+// repeat to charge. Local time controls the hint, never the shot strength.
+export function chargePreview(p,tick,pressSeq,elapsed,stale){
+  if(!stale&&p.seq>=pressSeq&&p.since!=null&&tick-p.since>=CHARGE_TICKS)
+    return {since:p.since,hint:''}
+  const repeat=!stale&&elapsed<(CHARGE_TICKS-1)*1000/HZ
+  return {since:null,hint:repeat?'↻':'…'}
+}
 export const speed=(w,power)=> (55+power*5.8)*weapons[w].speed
 export function muzzle(p,L,power){
   const a=rad(p.angle),c=Math.cos(a),s=Math.sin(a),v=speed(p.weapon,power)
@@ -112,6 +121,15 @@ export function surface(g,x){
   // The tracks rotate around their centre. On an even slope, support is
   // halfway between both wheels. A narrow lip can support one track.
   return Math.min(floor(g.columns,g.foam,x,g.tick),(left+right)/2,Math.min(left,right)+u*.8)
+}
+// The preview and the authoritative move use the same track support and clearance.
+export function teleportLanding(g,p,x){
+  const {L}=g
+  if(!Number.isFinite(x)||x<L/2||x>W-L/2||Math.abs(x-p.x)<L*.5)return null
+  const y=surface(g,x)
+  if(Math.abs(surface(g,x-L*.35)-surface(g,x+L*.35))>L*.55)return null
+  if(g.players.some(q=>q!==p&&!q.dead&&!q.dnf&&Math.abs(q.x-x)<L&&Math.abs(q.y-y)<L))return null
+  return {x,y}
 }
 export function steer(g,p){
   const {L}=g,d=p.dir,old=p.x

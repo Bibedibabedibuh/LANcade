@@ -76,8 +76,19 @@ export function buildLandmarks(m,{box,cyl,decal,plant}){
           box(x,y+s*d*.45,1.65,w,.08,.062,zinc)
           box(x+s*w*.37,y,.14,.12,d+.06,1.6,0xc6872d)
         }
-        box(x,y,1.682,w*.41,d*.48,.035,ivory)
-        for(let j=0;j<9;j++)box(x+(j-4)*w*.035,y,1.723,j%3?.025:.063,d*.31,.012,iron)
+        // A small shipping slip and raised twist locks leave the ribs visible.
+        const label=x+w*.2
+        box(label,y,1.682,w*.23,d*.32,.035,ivory)
+        for(let j=0;j<7;j++)box(label+(j-3)*w*.025,y,1.722,j%3?.021:.051,d*.18,.012,iron)
+        for(const side of sides){
+          box(x+w*.37*side,y,1.679,.104,d+.02,.055,0xc6872d)
+          for(const end of sides){
+            const u=x+side*(w/2-.157),v=y+end*(d/2-.161)
+            box(u,v,1.677,.295,.277,.097,zinc)
+            box(u,v,1.775,.139,.091,.012,iron)
+          }
+        }
+        for(let j=0;j<3;j++)box(x-w*.23,y+(j-1)*.142,1.68,w*(j===1?.146:.104),.075,.031,0xe6cc94)
         break
       }
       case 'files':{

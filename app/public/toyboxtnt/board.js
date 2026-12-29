@@ -1,8 +1,9 @@
-import {cell,closing,route,FUSE,walk,finale,next,DX,aim,FLIGHT} from './rules.js'
+import {cell,closing,route,FUSE,FIRE,RATE,walk,finale,next,DX,aim,FLIGHT,canLand,concealed,WARNING_TICKS} from './rules.js'
 import {drawItem,woodHeart} from './icons.js'
 import {spill} from './splatter.js'
 import {blast,crack,illuminate,fxReady} from './effects.js'
 import {gate,woodReady} from './wood.js'
+import {paintSurface,closedCell} from './surfaces.js'
 import {animal} from './animals.js'
 import {animal8,animals8Ready} from '../triggerfriends/animals-eight.js'
 
@@ -14,6 +15,7 @@ const tau=Math.PI*2
 function sprite(c,i,x,y,w,h=w){
   c.drawImage(tiles,...crops[i],x-w/2,y-h/2,w,h)
 }
+function plank(c){sprite(c,3,0,0,1.005)}
 export function face(i){
   const el=document.createElement('canvas')
   el.width=el.height=96
@@ -44,11 +46,15 @@ function ring(c,x,y,r,color,width,end=tau){
 function spirits(c,s,id,t,full){
   for(const p of s.players.filter(p=>p.ghost&&!p.dnf).sort((a,b)=>(a.id===id)-(b.id===id))){
     const mine=p.id===id,{x,y,k,d}=aim(s,p.ghost)
-    if(mine&&k>=0&&t+FLIGHT<finale(s)){
+    if(mine&&k>=0&&canLand(s,Math.max(t,p.ghost.ready))){
       const tx=k%s.w+.5,ty=Math.floor(k/s.w)+.5
       const col=p.ghost.ready<=t?'#80fffb':'#efe2ad'
       c.save();c.setLineDash([.07,.2]);line(c,[[x,y],[tx,ty]],col,.054);c.restore()
+      c.save()
+      if(p.ghost.ready>t)c.setLineDash([.18,.12])
       ring(c,tx,ty,.38,'#0c272e',.104);ring(c,tx,ty,.38,col,.055)
+      c.restore()
+      if(!p.returned)woodHeart(c,tx+.32,ty-.32)
       for(const sign of [-1,1]){
         line(c,[[tx+.21*sign,ty],[tx+.51*sign,ty]],col,.06)
         line(c,[[tx,ty+.21*sign],[tx,ty+.51*sign]],col,.06)
@@ -73,15 +79,65 @@ function spirits(c,s,id,t,full){
     }
   }
 }
+// The same threshold reveals a decoy and starts its visible countdown.
+const warning=document.createElement('canvas')
+warning.width=warning.height=128
+const lamp=warning.getContext('2d')
+const glow=lamp.createRadialGradient(64,64,0,64,64,64)
+glow.addColorStop(0,'#ff630000')
+glow.addColorStop(.47,'#ff8b09cc')
+glow.addColorStop(.6,'#ff4910a0')
+glow.addColorStop(1,'#ff4a0000')
+lamp.fillStyle=glow
+lamp.fillRect(0,0,128,128)
+
+// One soft contact patch for moving pieces. A kicked bomb leaves its
+// shadow on the board, even at the highest point of a jump.
+const contact=document.createElement('canvas')
+contact.width=contact.height=128
+const shadow=contact.getContext('2d')
+const falloff=shadow.createRadialGradient(64,64,0,64,64,64)
+falloff.addColorStop(0,'#1c0903ce')
+falloff.addColorStop(.52,'#210c058b')
+falloff.addColorStop(.78,'#240f073d')
+falloff.addColorStop(1,'#240f0700')
+shadow.fillStyle=falloff
+shadow.fillRect(0,0,128,128)
+
+// Most bombs rest on the ground. Bake the clipped body with its shadow
+// at atlas resolution instead of setting a new clip for every bomb/frame.
+function bombBody(c,size){
+  c.save();c.beginPath();c.rect(-.55,-.375,1.1,.94);c.clip()
+  sprite(c,2,0,-.07,size,size*1.27)
+  c.restore()
+}
+let grounded
+function groundedBomb(){
+  if(grounded)return grounded
+  grounded=document.createElement('canvas')
+  grounded.width=grounded.height=550
+  const c=grounded.getContext('2d')
+  c.scale(500,500);c.translate(.55,.5)
+  c.drawImage(contact,-.42,.16,.93,.4)
+  bombBody(c,.78)
+  return grounded
+}
+
 // Bomb fuses remain legible above the blast and fragment layers.
-function bomb(c,b,t,x,y,full,mine){
-  const left=Math.max(0,b.at-t),urgent=left<=42
+function bomb(c,b,t,x,y,full,mine,design,lift=0){
+  const left=Math.max(1,b.at-t),urgent=!b.remote&&left<=WARNING_TICKS
   if(b.disguise&&!mine&&!urgent){card(c,b.disguise,x,y+(full ? .035*Math.sin(t*.1) : 0));return}
   const size=urgent&&full ? .83+.045*Math.cos(t*.55) : .78
-  // Use the body of the wooden bomb with a live fuse tied to the server clock.
-  c.save();c.beginPath();c.rect(x-.55,y-.375,1.1,.94);c.clip()
-  sprite(c,2,x,y-.07,size,size*1.27);c.restore()
-  if(mine&&globalThis.lcPersonal?.bomb)label(c,lcPersonal.bomb===1?'★':'ϟ',x,y+.05,.36)
+  if(urgent)c.drawImage(warning,x-.69,y-lift-.65,1.38,1.38)
+  if(lift){
+    c.drawImage(contact,x-.42,y+.16,.93,.4)
+    y-=lift
+    c.save();c.translate(x,y);bombBody(c,size);c.restore()
+  }else{
+    const scale=size/.78
+    c.drawImage(groundedBomb(),x-.55*scale,y-.5*scale,1.1*scale,1.1*scale)
+  }
+  if(mine&&design)label(c,design===1?'★':'ϟ',x,y+.05,.36)
   if(b.pierce)drawItem(c,'pierce',x-.22,y+.18,.39)
   if(b.disguise&&mine)drawItem(c,'decoy',x+.28,y-.24,.38)
   if(b.remote){
@@ -101,7 +157,56 @@ function bomb(c,b,t,x,y,full,mine){
   }
   c.beginPath();c.arc(x,y+.045,.37,-Math.PI/2,tau*left/FUSE-Math.PI/2)
   c.lineWidth=.057;c.strokeStyle=urgent?'#fff5b4':'#ffb341';c.stroke()
-  if(urgent)label(c,(Math.ceil(left/6)/10).toFixed(1).replace('.',','),x,y+.075,.34)
+  if(urgent){
+    circle(c,x,y+.05,.293,'#221108df')
+    label(c,(Math.ceil(left/6)/10).toFixed(1).replace('.',','),x,y+.075,.375)
+  }
+}
+function playerBase(c,marked,top){
+  c.drawImage(contact,-.46,.08,.98,.46)
+  if(!marked)return
+  const rim=c.createLinearGradient(0,-.5,0,.5)
+  rim.addColorStop(0,'#fffada');rim.addColorStop(.55,'#fff6b8');rim.addColorStop(1,'#ffb431')
+  ring(c,0,0,.465,rim,.057)
+  c.beginPath();c.moveTo(-.145,top*1.32);c.lineTo(.145,top*1.32);c.lineTo(0,top*.92);c.closePath()
+  c.lineWidth=.066;c.strokeStyle='#39200a';c.stroke();c.fillStyle='#ffed8a';c.fill()
+}
+
+// The upper-right rim stays clear of the timer below and the team badge on the left.
+function plantMarker(c,x,y,mark,size){
+  const pending=mark==='pending',placed=mark==='placed'
+  c.save();c.translate(x+.34,y-.33)
+  const r=Math.max(.15,Math.min(.24,7/size))
+  c.scale(r,r)
+  c.lineCap='round';c.lineJoin='round'
+  if(pending){
+    ring(c,0,0,.8,'#ffecaf',.33,Math.PI)
+  }else{
+    circle(c,0,0,1.08,'#ffe7a4')
+    circle(c,0,0,.91,placed?'#086450':'#9e3020')
+    line(c,placed?[[-.5,0],[-.15,.39],[.52,-.4]]:[[-.5,0],[.5,0]],'#fff9e2',.29)
+  }
+  c.restore()
+}
+
+// A frozen sample uses the same art, scale and compositing order as a match.
+export function drawPreview(canvas,p={},avatar){
+  avatar??=Number(document.querySelector('#characters [aria-pressed=true]')?.dataset.avatar??0)
+  canvas.dataset.avatar=avatar
+  const c=canvas.getContext('2d'),scale=canvas.width/6
+  c.save();c.translate(-scale/2,canvas.height/2-1.5*scale);c.scale(scale,scale)
+  c.lineJoin='round';c.lineCap='round'
+  paintSurface(c,7,3,0,plank)
+  const event={kind:'blast',k:10,paths:[[10,9],[10,11]],t:0}
+  const scene={w:7,events:[event]}
+  const age=.125
+  blast(c,event,scene,age,true,p.blast)
+  illuminate(c,scene,age*RATE,true,p.blast)
+  bomb(c,{k:8,at:90},0,1.35,1.5,true,true,p.bomb)
+  c.translate(5.65,1.56)
+  playerBase(c,p.mark!==false,-.54)
+  animal8(c,avatar,0,-.035,.88,4)
+  c.restore()
 }
 // Centres of the painted eyes in each front-facing toy.
 const eyes=[[.025,.03,.085],[0,-.07,.108],[0,-.05,.094],[0,.065,.078],
@@ -129,7 +234,9 @@ export function renderer(canvas){
   const c=canvas.getContext('2d',{alpha:false}),field=canvas.closest('#field')
   const positions=new Map()
   let lastTime=0,lastRound,lastSeed
-  let scale=0,size=0,base,cache='',stains,stainKey,rim=0
+  const floor=document.createElement('canvas'),base=document.createElement('canvas')
+  let scale=0,size=0,layout,cache,stains,stainKey,rim=0
+  let crate,post,pad
   function resize(s){
     const width=field.clientWidth
     const height=field.clientHeight
@@ -142,47 +249,53 @@ export function renderer(canvas){
     const panels=height>=480&&width>=1100&&available>=natural*.88
     size=Math.max(1,panels?Math.min(natural,available):natural)
     scale=Math.ceil(Math.min(devicePixelRatio,2)*size)
-    if(canvas.width!==scale*w||canvas.height!==scale*h){
-      canvas.width=scale*w;canvas.height=scale*h;cache=''
+    const tag=[s.w,s.h,rim,scale].join('/')
+    if(layout!==tag){
+      layout=tag
+      canvas.width=base.width=floor.width=scale*w
+      canvas.height=base.height=floor.height=scale*h
+      cache=stains=stainKey=null
+      pad=Math.ceil(scale*.34)
+      paintFloor(s)
+      crate=obstacle(0)
+      post=obstacle(1)
     }
     canvas.style.width=size*w+'px';canvas.style.height=size*h+'px'
     return panels?Math.floor((width-size*w)/2)-32:0
   }
+  function paintFloor(s){
+    const g=floor.getContext('2d');g.scale(scale,scale)
+    g.translate(rim,rim)
+    paintSurface(g,s.w,s.h,rim,plank)
+  }
+  // Bake each shadow once at the board's pixel scale. Keep its soft edges
+  // outside the cell, including where two adjacent objects overlap.
+  function obstacle(index){
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=scale+2*pad
+    const g=tile.getContext('2d')
+    g.translate(pad,pad);g.scale(scale,scale)
+    g.shadowColor='#220b04ac';g.shadowBlur=scale*.095;g.shadowOffsetX=scale*.05;g.shadowOffsetY=scale*.09
+    if(index===1)sprite(g,1,.5,.46,.88,.97)
+    else sprite(g,0,.5,.474,.94,.98)
+    return tile
+  }
   function background(s){
     if(cache===s.grid)return
     cache=s.grid;stainKey=null
-    base=document.createElement('canvas');base.width=canvas.width;base.height=canvas.height
-    const g=base.getContext('2d');g.scale(scale,scale)
-    g.translate(rim,rim)
-    if(rim){
-      g.fillStyle='#163332';g.fillRect(-1,-1,s.w+2,s.h+2)
-      g.save();g.strokeStyle='#b5945d';g.lineWidth=.043
-      g.beginPath();g.roundRect(-.5,-.5,s.w+1,s.h+1,.52);g.stroke()
-      g.strokeStyle='#fff3c377';g.lineWidth=.11;g.setLineDash([.04,.46]);g.stroke()
-      g.restore()
-    }
-    g.fillStyle='#4b4c29';g.fillRect(0,0,s.w,s.h)
+    const g=base.getContext('2d')
+    g.drawImage(floor,0,0)
     for(let k=0;k<s.grid.length;k++){
-      const x=k%s.w,y=Math.floor(k/s.w)
-      g.save();g.translate(x+.5,y+.5);g.scale(k%3?1:-1,k%2?-1:1)
-      sprite(g,3,0,0,1.005)
-      g.fillStyle=k%3?'#1f58422b':'#163f352b';g.fillRect(-.5,-.5,1,1)
-      g.fillStyle='#fff7bf44';g.fillRect(-.5,-.5,1,.014)
-      g.strokeStyle='#27180345';g.lineWidth=.019;g.strokeRect(-.5,-.5,1,1)
-      g.restore()
-    }
-    const shade=g.createRadialGradient(s.w/2,s.h/2,.5,s.w/2,s.h/2,s.w*.61)
-    shade.addColorStop(0,'#ffdc8109');shade.addColorStop(1,'#29100452')
-    g.fillStyle=shade;g.fillRect(0,0,s.w,s.h)
-    g.shadowColor='#220b04ac';g.shadowBlur=scale*.095;g.shadowOffsetX=scale*.05;g.shadowOffsetY=scale*.09
-    for(let k=0;k<s.grid.length;k++){
-      const obj=s.grid[k],x=k%s.w+.5,y=Math.floor(k/s.w)+.5
-      if(obj==='#')sprite(g,1,x,y-.04,.88,.97)
-      if('+E'.includes(obj))sprite(g,0,x,y-.026,.94,.98)
-      if(obj==='X'){g.fillStyle='#27130d';g.fillRect(x-.51,y-.51,1.02,1.02)}
+      const obj=s.grid[k],x=(k%s.w+rim)*scale,y=(Math.floor(k/s.w)+rim)*scale
+      if(obj==='#'||obj==='+'||obj==='E')g.drawImage(obj==='#'?post:crate,x-pad,y-pad)
+      if(obj==='X'){
+        g.save();g.scale(scale,scale);g.translate(rim,rim)
+        closedCell(g,s,k,k%s.w,Math.floor(k/s.w))
+        g.restore()
+      }
     }
   }
-  function draw(s,id,dt,prefs,dir){
+  function draw(s,id,dt,prefs,dir,plantMark){
     if(!size)resize(s)
     background(s)
     const t=s.t+dt,full=prefs.fx,outs=s.events.filter(e=>e.kind==='out')
@@ -221,6 +334,9 @@ export function renderer(canvas){
       c.fillStyle='#ef2c1f88';c.fillRect(x,y,1,1)
       for(let j=0;j<3;j++)line(c,[[x+j*.33,y+.93],[x+j*.33+.33,y+.07]],'#ffd477',.08)
     }
+    for(const [k,g] of Object.entries(s.gates)){
+      c.save();c.translate(k%s.w+.5,Math.floor(k/s.w)+.5);gate(c,g,frozen,full);c.restore()
+    }
     for(const [k,item] of Object.entries(s.items)){
       if(s.fire.includes(+k))continue
       const x=k%s.w+.5,y=Math.floor(k/s.w)+.5+(full ? .035*Math.sin(t*.1) : 0)
@@ -236,23 +352,22 @@ export function renderer(canvas){
       }
       if(e.kind==='comeback'&&age<.5)ring(c,e.k%s.w+.5,Math.floor(e.k/s.w)+.5,full ? .36+age:.52,'#a1fff1',.08)
       if(e.kind==='blast'){
-        c.save()
-        if(globalThis.lcPersonal?.blast)c.filter=lcPersonal.blast===1?'hue-rotate(170deg)':'hue-rotate(260deg)'
-        blast(c,e,s,age,full)
-        c.restore()
+        // Extrapolate animation, never a transition to safety. Otherwise a
+        // late frame shows smoke followed by fire on the next live snapshot.
+        const hold=s.phase==='play'&&s.t<e.t+FIRE&&t>=e.t+FIRE&&s.fire.includes(e.k)
+        blast(c,e,s,hold?(FIRE-1)/RATE:age,full,globalThis.lcPersonal?.blast)
       }
       if(e.kind==='crack'&&full&&age<.45)crack(c,e,s,age)
     }
-    illuminate(c,s,t,full)
-    for(const [k,g] of Object.entries(s.gates)){
-      c.save();c.translate(k%s.w+.5,Math.floor(k/s.w)+.5);gate(c,g,frozen);c.restore()
-    }
+    illuminate(c,s,t,full,globalThis.lcPersonal?.blast)
     for(const b of s.bombs){
       const pushed=full&&s.events.findLast(e=>e.kind==='push'&&e.k===b.k&&t-e.t<(e.frames||7))
       const f=pushed?1-(t-pushed.t)/(pushed.frames||7):0
       const x=b.k%s.w+.5,y=Math.floor(b.k/s.w)+.5
       const lift=pushed?.jump ? .8*Math.sin(f*Math.PI) : 0
-      bomb(c,b,frozen,pushed?x+(pushed.from%s.w+.5-x)*f:x,pushed?y+(Math.floor(pushed.from/s.w)+.5-y)*f-lift:y,full,s.players[b.owner].id===id)
+      const bx=pushed?x+(pushed.from%s.w+.5-x)*f:x
+      const by=pushed?y+(Math.floor(pushed.from/s.w)+.5-y)*f:y
+      bomb(c,b,frozen,bx,by,full,s.players[b.owner].id===id,globalThis.lcPersonal?.bomb,lift)
     }
     for(const p of s.players.filter(p=>p.alive).sort((a,b)=>(a.id===id)-(b.id===id)||a.y-b.y)){
       const mine=p.id===id,v={...p}
@@ -276,8 +391,9 @@ export function renderer(canvas){
         if(u<1)for(let j=-1;j<2;j++)circle(c,v.dust.x+j*u*.29,v.dust.y-u*.18,.105*(1-u),'#f4d396ad')
       }
       if(mine&&p.kick&&p.roll&&dir>=0&&dir<4){
-        const b=s.bombs.find(b=>b.k===next(s,cell(s,v),dir))
-        if(b)for(const k of route(s,b.k,dir,4))circle(c,k%s.w+.5,Math.floor(k/s.w)+.5,.088,'#fff39c')
+        const bombs=s.bombs.filter(b=>!concealed(b,p.slot,frozen))
+        const b=bombs.find(b=>b.k===next(s,cell(s,v),dir))
+        if(b)for(const k of route({...s,bombs},b.k,dir,4,true))circle(c,k%s.w+.5,Math.floor(k/s.w)+.5,.088,'#fff39c')
       }
       c.save();c.translate(x,y)
       if(p.team!=null){
@@ -289,22 +405,15 @@ export function renderer(canvas){
         circle(c,0,0,.47,'#5bf8fa66')
         c.strokeStyle='#80ffff';c.lineWidth=.065;c.beginPath();c.arc(0,0,.44,0,tau);c.stroke()
       }
-      c.fillStyle='#210d0477';c.beginPath();c.ellipse(0,.29,.39,.17,0,0,tau);c.fill()
-      if(mine&&globalThis.lcPersonal?.mark!==false){
-        const rim=c.createLinearGradient(0,-.5,0,.5)
-        rim.addColorStop(0,'#fffada');rim.addColorStop(.55,'#fff6b8');rim.addColorStop(1,'#ffb431')
-        ring(c,0,0,.465,rim,.057)
-        const top=y<.7 ? .54 : -.54
-        c.beginPath();c.moveTo(-.145,top*1.32);c.lineTo(.145,top*1.32);c.lineTo(0,top*.92);c.closePath()
-        c.lineWidth=.066;c.strokeStyle='#39200a';c.stroke();c.fillStyle='#ffed8a';c.fill()
-      }
+      playerBase(c,mine&&globalThis.lcPersonal?.mark!==false,y<.7 ? .54 : -.54)
       const moving=p.dir>=0&&s.phase==='play'&&s.t>=0
       if(moving&&full){
         c.translate(0,-Math.abs(Math.sin(t*.22))*.066)
         c.rotate(.1*Math.sin(t*.22)+DX[p.dir]*.13)
       }
       if(!p.online||p.curse==='ghost')c.globalAlpha=.54
-      const panic=full&&((p.carrying&&s.hot.at-t<120)||s.bombs.some(b=>!b.remote&&b.at-t<45&&Math.hypot(b.k%s.w-v.x,Math.floor(b.k/s.w)-v.y)<1.6))
+      const panic=full&&((p.carrying&&s.hot.at-t<120)||s.bombs.some(b=>!b.remote&&b.at-t<45&&
+        !concealed(b,mine?p.slot:null,frozen)&&Math.hypot(b.k%s.w-v.x,Math.floor(b.k/s.w)-v.y)<1.6))
       const cheer=full&&s.events.find(e=>e.kind==='cheer'&&e.slot===p.slot&&t-e.t<30)
       const happy=full&&p.lastItem&&!p.lastItem.capped&&t-p.lastItem.t<24
       if(panic)c.translate(Math.sin(t*1.3)*.033,0)
@@ -323,22 +432,25 @@ export function renderer(canvas){
         const a=(full?t*.054:0)+j*Math.PI
         woodHeart(c,x+.44*Math.cos(a),y-.09+.36*Math.sin(a))
       }
+      if(mine&&plantMark)plantMarker(c,x,y,plantMark,size)
       const under=s.bombs.find(b=>b.k===cell(s,p))
-      if(under?.disguise&&s.players[under.owner].id!==id&&under.at-frozen>42)continue
+      if(under&&concealed(under,mine?p.slot:null,frozen))continue
       if(under?.remote)drawItem(c,'remote',x+.28,y+.21,.43)
       else if(under){
         const small=size<32
         circle(c,x+.29,y+.24,small ? .26 : .19,'#a5120b')
-        label(c,(Math.max(0,Math.ceil((under.at-frozen)/6))/10).toFixed(1).replace('.',','),x+.29,y+.24,small ? .31 : .21)
+        label(c,(Math.max(1,Math.ceil((under.at-frozen)/6))/10).toFixed(1).replace('.',','),x+.29,y+.24,small ? .31 : .21)
       }
     }
     // Keep the direction and cooldown readable even with a toy on the plate.
     for(const [key,g] of Object.entries(s.gates)){
       const k=Number(key)
-      if(s.bombs.some(b=>b.k===k)||s.players.some(p=>p.alive&&cell(s,p)===k)){
+      // Real cards and decoys must give the same clue. Never expose a hidden player.
+      if((s.items[k]&&!s.fire.includes(k))||s.bombs.some(b=>b.k===k)||
+          s.players.some(p=>p.alive&&(p.id===id||p.curse!=='ghost')&&cell(s,p)===k)){
         c.save();c.translate(k%s.w+.21,Math.floor(k/s.w)+.78)
         const zoom=size<32 ? .69 : .55
-        c.scale(zoom,zoom);gate(c,g,frozen);c.restore()
+        c.scale(zoom,zoom);gate(c,g,frozen,full);c.restore()
       }
     }
     if(rim)spirits(c,s,id,t,full)

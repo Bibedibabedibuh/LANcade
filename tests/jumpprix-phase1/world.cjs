@@ -22,7 +22,7 @@ async function until(test,ms=12000){
     if(test())return
     await sleep(30)
   }while(Date.now()<end)
-  throw Error('timeout '+test+' '+JSON.stringify(state).slice(0,900))
+  throw Error('timeout '+test+' '+(state?JSON.stringify(state).slice(0,900):'server exit='+server.exitCode))
 }
 async function checkHeader(frame){
   const gaps=await frame.locator('#adventure').evaluate(game=>{
@@ -121,7 +121,7 @@ async function checkOriginal(frame){
   assert.ok(await frame.locator('#picture').evaluate(p=>Math.abs(p.clientWidth/p.clientHeight-8/7)<.01))
 }
 async function run(){
-  await until(()=>log.match(/http:\/\/127\.0\.0\.1:\d+\//))
+  await until(()=>log.match(/http:\/\/127\.0\.0\.1:\d+\//),exe?45000:12000)
   const url=log.match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
   browser=await chromium.launch({channel:'chrome',headless:true})
   const card='[data-game=jumpprix] .enter'
@@ -181,6 +181,7 @@ async function run(){
     if(await tab.isVisible()&&!await h.locator('#room-page-'+index).isVisible())await tab.click()
   }
   if(process.argv[3]==='series'){
+    await host.setViewportSize({width:1920,height:940})
     await host.click('#seriesMode')
     await host.click(card);await host.click(card)
     await host.click('#publishPlan')
@@ -190,10 +191,10 @@ async function run(){
     await page(1)
     await h.locator('#contest').selectOption('missions')
     await h.locator('#targetCount').selectOption('1')
-    await h.locator('#room-page-2').scrollIntoViewIfNeeded()
-    await h.locator('#level').selectOption({index:2})
     await h.locator('#add').click()
     await until(()=>state.players.length===2&&state.total===1)
+    await h.locator('select[aria-label^="Stärke "]:visible').first().selectOption({index:2})
+    await until(()=>state.players[1].level===2)
     await readyAll(host)
     await h.locator('#start').click()
     await until(()=>state.phase==='finished',60000)
@@ -237,11 +238,23 @@ async function run(){
     await h.locator('#objective .challenge-icon').waitFor()
     await sleep(380)
     await host.screenshot({path:output+'/fx-night.png'})
+    const inks=await h.locator('#board .flag-row.mine').evaluate(row=>[
+      getComputedStyle(row).borderLeftColor,getComputedStyle(row.querySelector('strong')).color
+    ])
+    if(!state.players[0].profileColor||state.players[0].profileColor.toLowerCase()==='#ff5555'){
+      assert.deepEqual(inks,['rgb(255, 85, 85)','rgb(255, 187, 187)'])
+    }
     const duration=await h.locator('#snes').evaluate(async canvas=>{
       const start=performance.now(),frame=+canvas.dataset.frame
+      let writes=0
+      const observer=new MutationObserver(records=>{writes+=records.length})
+      observer.observe(document.getElementById('boot'),{attributeFilter:['hidden']})
       for(let i=0;i<120;i++)await new Promise(requestAnimationFrame)
-      return [Math.round(performance.now()-start),+canvas.dataset.frame-frame]
+      observer.disconnect()
+      return [Math.round(performance.now()-start),+canvas.dataset.frame-frame,writes]
     })
+    assert.ok(duration[1]>0)
+    assert.equal(duration[2],0,'no cache invalidation from an already hidden loading message')
     await host.click('#gameGraphics')
     await host.click('[data-preset=crt]')
     await host.click('#retroApply')
@@ -277,7 +290,7 @@ async function run(){
     assert.equal(state.players.length,1)
     await spectator.close()
     assert.deepEqual(errors,[])
-    console.log('PASS Ultra, weather, local personal settings, discipline icon and CRT. 120 RAF (ms, game frames)',duration)
+    console.log('PASS Ultra, weather, local personal settings, discipline icon and CRT. 120 RAF (ms, game frames, hidden writes)',duration)
     return
   }
   if(['domination','final','markers','retro'].includes(process.argv[3])){
@@ -560,12 +573,13 @@ async function run(){
     await host.setViewportSize({width:1920,height:940})
     await h.locator('#zone').selectOption('vanilla')
     await until(()=>state.zone==='vanilla')
-    if(!await h.locator('#level').isVisible())await h.getByText(/^Spieler ·/).first().click()
     for(let i=0;i<3;i++){
-      await h.locator('#level').selectOption({index:i})
       await h.locator('#add').click()
       await until(()=>state.players.length===i+2)
+      await h.locator('select[aria-label^="Stärke "]:visible').nth(i).selectOption({index:i})
+      await until(()=>state.players[i+1].level===i)
     }
+    assert.deepEqual(state.players.slice(1).map(p=>p.level),[0,1,2])
     await host.screenshot({path:output+'/zone-lobby.png'})
     await readyAll(host)
     await h.locator('#start').click()
@@ -581,6 +595,7 @@ async function run(){
     await checkOriginal(h)
     await host.screenshot({path:output+'/zone-level.png'})
     await host.click('#gameKeys')
+    await host.locator('[data-layout="jumpprixWorld"]').click()
     await host.locator('#keyRows [data-action=spin]').waitFor()
     await host.click('#keyDone')
     await host.click('#gameGraphics')
@@ -687,6 +702,10 @@ async function run(){
   await w.locator('#boot').waitFor({state:'hidden'})
   assert.equal(await w.locator('#pad').isVisible(),false)
   await w.locator('#points').click()
+  assert.equal(await w.locator('#jpTiming').isVisible(),false)
+  await w.locator('#scores button[aria-label="Schließen"]').focus()
+  await spectator.keyboard.press('Tab')
+  assert.ok(await w.locator('#scores button[data-seat]:focus').count())
   await w.locator('#scores section button').filter({hasText:'Mika'}).click()
   await w.locator('#objective small').filter({hasText:'Mika'}).waitFor()
   await w.locator('#adventure.inLevel[data-graphics=ultra]').waitFor()
@@ -726,6 +745,11 @@ async function run(){
   assert.equal(await m.locator('#snes').evaluate(()=>localStorage.getItem('jumpprix.wide')),'1')
   await m.locator('#points').click()
   await m.locator('#scores').waitFor()
+  await m.locator('#jpTiming summary').click()
+  await m.locator('#jpTiming input').check()
+  await m.locator('#jpTiming output').filter({hasText:'Bestätigung'}).waitFor()
+  await m.locator('#jpTiming input').uncheck()
+  assert.equal(await m.locator('#jpTiming output').innerText(),'')
   await mobile.goto('about:blank')
   await until(()=>guest().online===false)
   await mobile.goBack()
@@ -734,7 +758,7 @@ async function run(){
   await checkOriginal(m)
   assert.equal(guest().x,16)
   assert.equal(frames,1)
-  console.log('PASS Jump Prix','WASM',state.t,'ticks',frames,'binary packets')
+  console.log('PASS Jump Mania','WASM',state.t,'ticks',frames,'binary packets')
   assert.deepEqual(errors,[])
 }
 run().catch(async e=>{

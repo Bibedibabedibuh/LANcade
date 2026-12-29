@@ -11,7 +11,7 @@ function node(tag,cls,label){
 
 export function canPick(state,id){
   const ballot=state.ballot
-  return ballot?.winner===null&&ballot.entries.some(e=>e.id===id&&e.track==null)
+  return ballot?.winner===null&&ballot.entries.some(e=>e.id===id&&e.track==null&&!e.abstained)
 }
 
 // The host supplies the winning seat and the time left. The travelling
@@ -25,34 +25,30 @@ export function voteScreen(box,s,id,end,openPicker,reduced){
   header.append(node('span','',heading),title,clock)
   const grid=node('div','voteGrid'),footer=node('footer','')
   footer.setAttribute('role','status')
-  const tickets=[]
+  const tickets=[],answered=entries.filter(e=>e.track!=null||e.abstained).length
   for(const entry of entries){
-    if(!collecting&&entry.track==null)continue
+    if(entry.track==null)continue
     const player=s.players.find(p=>p.id===entry.id)
     const card=node('article','voteTicket')
     const name=node('strong','',player.name+(entry.id===id?' · Du':''))
     card.append(name)
-    if(entry.track==null){
-      card.classList.add('waiting')
-      card.append(node('span','',player.online?'Wählt …':'Verbindung getrennt'))
-    }else{
-      const track=tracks[entry.track],scene=node('div','voteScene')
-      const canvas=node('canvas','landscape'),kart=node('canvas','voter'),map=node('canvas','outline')
-      canvas.width=288;canvas.height=96
-      kart.width=kart.height=80
-      map.width=map.height=135
-      scene.append(canvas,kart,map)
-      portrait(kart,player.driver,player.skin)
-      mapView(map.getContext('2d'),course(entry.track,s.settings.mirror))
-      const bg=artImage(track.background)
-      const paint=()=>canvas.getContext('2d').drawImage(bg,0,28,192,80,0,0,288,96)
-      if(bg.naturalWidth)paint()
-      else bg.addEventListener('load',paint,{once:true})
-      card.append(scene,node('small','',packNames.get(cupFor(entry.track).pack)),node('b','',track.name))
-      tickets.push(card)
-    }
+    const track=tracks[entry.track],scene=node('div','voteScene')
+    const canvas=node('canvas','landscape'),kart=node('canvas','voter'),map=node('canvas','outline')
+    canvas.width=288;canvas.height=96
+    kart.width=kart.height=80
+    map.width=map.height=135
+    scene.append(canvas,kart,map)
+    portrait(kart,player.driver,player.skin)
+    mapView(map.getContext('2d'),course(entry.track,s.settings.mirror))
+    const bg=artImage(track.background)
+    const paint=()=>canvas.getContext('2d').drawImage(bg,0,28,192,80,0,0,288,96)
+    if(bg.naturalWidth)paint()
+    else bg.addEventListener('load',paint,{once:true})
+    card.append(scene,node('small','',packNames.get(cupFor(entry.track).pack)),node('b','',track.name))
+    tickets.push(card)
     grid.append(card)
   }
+  if(collecting&&answered<entries.length)grid.append(node('article','voteTicket waiting','Wahl läuft …'))
   grid.style.setProperty('--cols',Math.min(4,Math.max(1,Math.ceil(Math.sqrt(grid.childElementCount)))))
   if(collecting){
     if(canPick(s,id)){
@@ -60,7 +56,7 @@ export function voteScreen(box,s,id,end,openPicker,reduced){
       button.id='nextCourse'
       button.onclick=()=>openPicker(s)
       footer.append(button)
-    }else footer.textContent='Warte auf die übrigen Fahrer …'
+    }else footer.textContent=entries.some(e=>e.id===id&&e.abstained)?'Du bist offen · Kein eigenes Los':'Warte auf die Auslosung …'
   }else if(!tickets.length){
     grid.append(node('strong','', 'Keine Vorschläge · Zufallsauswahl'))
   }
@@ -84,7 +80,7 @@ export function voteScreen(box,s,id,end,openPicker,reduced){
       const seconds=Math.ceil(left/1000)
       if(previous!==seconds){
         previous=seconds
-        clock.textContent=tickets.length+' / '+entries.length+' · '+seconds+' s'
+        clock.textContent=answered+' / '+entries.length+' · '+seconds+' s'
       }
       const progress=heading+' · '+clock.textContent
       if(pickTitle.textContent!==progress)pickTitle.textContent=progress

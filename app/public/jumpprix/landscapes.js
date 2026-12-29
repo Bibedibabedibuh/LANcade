@@ -83,10 +83,14 @@ export function weatherSurface(s,f){
       const lip=tile===0x25&&tileAt(f.r,cx+x,cy+y+1)===0x100
       if(kind[i]===land&&tile>0&&tile<0x100&&!foliage&&!lip)continue
       if(foliage&&kind[i-256]===land)continue
-      const a=wrap(t+(x+cx)*41+(y+cy)*11,81)
-      if(a<8&&noise(x+cx)>.24){
-        const h=a*.13*(8-a)
-        for(const d of [-1,1])s.dot(x+d*a*.49+w.wind*a*.45,y-h-1,white,(1-a/9)*w.power)
+      // Independent, world-locked impacts instead of a travelling dotted
+      // line (neighbouring pairs used to be just one tick apart).
+      const seed=noise((x+cx)+(y+cy)*8191)
+      const a=wrap(t+Math.floor(seed*113),w.kind==='storm'?73:113)
+      if(a<8&&seed>.25){
+        const h=a*(.07+.10*seed)*(8-a)
+        const tint=kind[i]===water?frost:white
+        for(const d of [-1,1])s.dot(x+d*a*.37+w.wind*a*.35,y-h-1,tint,(1-a/9)*w.power,true)
       }
       if(!foliage)break
     }

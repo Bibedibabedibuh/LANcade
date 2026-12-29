@@ -4,11 +4,12 @@
 const fields={
   aimgott:'range',bugbusters:'field',brickstorm:'field',cableclash:'grid',castle:'world',dagebaem:'gameCanvas',
   galaxy:'game',galopp:'track',hoehenrausch:'tower',jetoni:'board',jetpackjumble:'race',
-  jumpprix:'scene',kart95:'screen',kickring:'pitch',motocross:'race',panic:'field',
+  jumpprix:'scene',kart95:'screen',kickring:'pitch',funtracks:'race',motocross:'race',panic:'field',
   rohrkrepierer:'field',rtminigolf:'course',tauziehen:'canyon',thronewars:'world',
   toyboxtnt:'board',triggerfriends:'board'
 }
-const pixelGames=new Set(['bugbusters','brickstorm','cableclash','galaxy','galopp','hoehenrausch','jetpackjumble','jumpprix','panic','rohrkrepierer','toyboxtnt','triggerfriends'])
+// Galopp renders its own pixel grid directly, without a second filter frame.
+const pixelGames=new Set(['bugbusters','brickstorm','cableclash','galaxy','hoehenrausch','jetpackjumble','jumpprix','panic','rohrkrepierer','toyboxtnt','triggerfriends'])
 const presets={
   original:['Original',{}],
   pixel:['Pixel Perfect',{smooth:0}],

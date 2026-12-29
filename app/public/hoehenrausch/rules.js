@@ -1,27 +1,37 @@
 // Distances in metres, simulation time in ticks. Client and server share all trajectories.
 export const HZ=60,W=14.7,V=13,SPEED=7,CHARGE=144
+export const POWER_COOLDOWN=3*HZ
 export const DOCK=42,HATCH=1.55
+export const LANDING_TICKS=18
 export const FINAL=15*HZ
 export const finale=(s,t)=>t>=s.seconds*HZ-FINAL
 export const oreVisible=(a,s,t)=>a.gems&&(!a.finale||finale(s,t))
 export const defaults={seconds:120,contact:1,powers:1,hazards:1,assist:1}
-// All three aids use the same tier. A saved best and the points earned so far
-// keep an intentional fall from unlocking a shortcut.
+// The server decides eligibility from best height and points. Context only
+// changes the normal tier, never the gap thresholds or the respawn delay.
 export const aids=[
   {rate:1,reset:48},
   {start:10,stop:6,rate:4/3,reset:30,every:4,half:.6,rise:3.4},
   {start:6,stop:3,rate:1.6,reset:18,every:3,half:.85,rise:3.8}
 ]
-export function updraft(p,a){
-  const aid=aids[p.assist]
-  if(p.assist&&a.kind==='step'&&a.y>p.safeY&&a.y%(1.5*aid.every)===0)return aid
+const detourAid={rate:1.2}
+const sparseAid={...aids[1],every:8}
+export const RECOVERY=4*HZ
+export function activeAid(p,t){
+  if(p.assist!==1||t<p.recoverUntil)return aids[p.assist??0]
+  if(t<p.detourUntil)return detourAid
+  return p.sparseWind?sparseAid:aids[1]
+}
+export function updraft(p,a,t){
+  const aid=activeAid(p,t)
+  if(aid.every&&a.kind==='step'&&a.y>p.safeY&&a.y%(1.5*aid.every)===0)return aid
 }
 export const durations=[60,90,120,150,180]
 // Art uses a 180-unit sky. Keep all splits fixed even if the ship is farther
 // away. Sprints follow the first part of the 120 s climb without docking.
-export const distance=s=>s.seconds*3
+export const distance=s=>s.seconds>=120&&s.powers===0?s.seconds*2.6:s.seconds*3
 export const goal=s=>s.seconds<120?Infinity:s.target??distance(s)
-const section=s=>Math.max(distance(defaults),distance(s))/4
+const section=s=>(s.seconds<120?distance(defaults):distance(s))/4
 export const scale=s=>section(s)/45
 export const marks=s=>[1,2,3].map(i=>i*section(s)).filter(m=>m<distance(s))
 export function altitude(y,s){
@@ -66,7 +76,8 @@ export function tower(seed,s=defaults){
     if(Math.abs(x+sign*dx-W/2)>5.45)sign=-sign
     x+=sign*dx
     const gap=goal(s)-y
-    const kind=gap>6&&n%9===5?(h<75?'mushroom':'boost'):'step'
+    const spring=h<75?'mushroom':'boost'
+    const kind=gap>6&&n%9===5?spring:'step'
     // At every fork two consecutive lines of ledges share the same ascent.
     // Their horizontal offsets mirror each other across the wrap boundary.
     const branch=n>=12&&n%10>=2&&n%10<=4&&gap>6
@@ -83,7 +94,15 @@ export function tower(seed,s=defaults){
     if(branch){
       a.safeRoute=true
       const step=n%10-2
-      const superOre=step===2&&(Math.floor(n/10)+seed)%3===1
+      const fork=Math.floor(n/10)+seed
+      const starFork=fork%3===1
+      const superOre=step===2&&starFork
+      // Only reward an empty middle ledge if the third step still fits
+      // before the final six metres. Preserve the late triple-uranium drops.
+      if(s.powers===0&&s.assist!==2&&step===1&&!starFork&&gap>6+1.5&&!a.gems&&!a.item)a.gems=1
+      // Offer a visible launch opposite every other star, using the zone's
+      // usual spring. Keep pad IDs and the course random stream unchanged.
+      if(superOre&&fork%6===1)a.kind=spring
       add({x:wrap(x+W/2),y:y+.18,w:1.6,side:true,risk:true,
         kind:['crack','rail','lift'][step],gems:superOre?6:step===0?3:1,superOre})
       continue
@@ -138,8 +157,13 @@ export const chargeLevel=(p,t)=>charged(p,t)?1:Math.max(0,1-(p.ready-t)/CHARGE)
 export const effect=(p,t,key)=>p.bad===key&&t<p.until
 // A charge can become ready in flight. One second impulse per take-off,
 // even with the triple spring. Do not cut short a faster launch.
-export const canDouble=(p,t)=>t>0&&charged(p,t)&&!p.doubled&&!p.cannon&&!p.pipe&&!p.reset&&
-  !p.dnf&&p.finish==null&&p.vy<10&&!effect(p,t,'rubber')
+export function jumpStatus(p,t){
+  if(t<=0||p.cannon||p.pipe||p.reset||p.dnf||p.finish!=null||effect(p,t,'rubber'))return 'blocked'
+  if(p.doubled)return 'land'
+  if(!charged(p,t))return 'charge'
+  return p.vy<10?'double':'wait'
+}
+export const canDouble=(p,t)=>jumpStatus(p,t)==='double'
 function collect(p,a,t){
   if(a.gems){p.uranium+=a.gems;p.gemAt=t;if(a.superOre)p.superOre++}
   else if(bad(a)){
@@ -167,7 +191,7 @@ export function launch(p,t,height,type){
   if(height>2.5||type==='double')p.boosts++
 }
 export function bounce(p,a,t,gap){
-  const draft=gap!=null&&updraft(p,a)
+  const draft=gap!=null&&updraft(p,a,t)
   // Only actual landings count. Portals, tube exits and respawns cannot
   // farm Flow. Compare the nominal height so riding a lift is not a combo.
   if(gap!=null){
@@ -214,34 +238,48 @@ export function portalTarget(p,pads,t,s){
   }
   return target
 }
+const actionBlocked=(p,t)=>t<=0||p.reset||p.pipe||p.finish!=null||p.dnf
+// Preview and execute the same action. Only a successful use consumes the slot.
+export function powerAction(p,pads,t,s){
+  if(!p.stock||t<p.powerReady||p.cannon||actionBlocked(p,t)||p.type==='shot'&&p.vy>0)return
+  if(p.stock==='portal'){
+    const pad=portalTarget(p,pads,t,s)
+    if(pad)return {pad}
+  }else if(p.stock==='jet'){
+    const rise=Math.min(8,goal(s)-5-p.y)
+    if(rise>0)return {rise}
+  }
+}
 export function command(p,pads,t,s,key){
-  if(t<=0||p.reset||p.pipe||p.finish!=null||p.dnf)return
   if(key==='jump'){
-    if(!canDouble(p,t))return
+    const status=jumpStatus(p,t)
+    if(status!=='double')return status
     p.doubled=true
     if(p.triple>0)p.triple--
     p.ready=t+CHARGE
-    return launch(p,t,2.5,'double')
+    launch(p,t,2.5,'double')
+    return status
   }
-  if(key!=='action'||p.type==='shot'&&p.vy>0&&!p.cannon)return
+  if(key!=='action')return
   if(p.cannon){
+    if(actionBlocked(p,t))return
     const angle=aim(pads[p.cannon],t)
     p.vx=20*Math.tan(angle)
     p.cannon=null
     p.shots++
     p.pushEnd=t;p.immune=t+HZ
     return launch(p,t,10,'shot')
-  }else if(p.stock==='portal'){
-    const a=portalTarget(p,pads,t,s)
-    if(!a)return
+  }
+  const action=powerAction(p,pads,t,s)
+  if(!action)return
+  if(action.pad){
+    const a=action.pad
     p.x=at(a,t);p.y=high(a,t);p.vx=0;p.cam=p.y-3.4
     p.warp=t
     bounce(p,a,t)
-  }else if(p.stock==='jet'){
-    const rise=Math.min(8,goal(s)-5-p.y)
-    if(rise<=0)return
-    launch(p,t,rise,'jet')
-  }else return
+  }else launch(p,t,action.rise,'jet')
+  p.powerReady=t+POWER_COOLDOWN
+  p.usedPower=p.stock
   p.stock=null
 }
 function horizontal(p,t,dt){
@@ -253,7 +291,7 @@ function horizontal(p,t,dt){
   p.x=wrap(p.x+p.vx*dt+(t<p.pushEnd?p.push/12:0))
 }
 // Find the first nominal height in a variable-density fork.
-function index(pads,y){
+export function firstPadAtOrAbove(pads,y){
   let lo=0,hi=pads.length
   while(lo<hi){
     const i=(lo+hi)>>1
@@ -267,7 +305,7 @@ export function fly(p,pads,t,s=defaults){
   // Only award the extra fraction of each tick spent catching up. Keep
   // earned charge when the aid ends. Fifteenths represent both rates exactly.
   if((p.assist||p.flow>=10)&&p.ready>t&&!p.triple){
-    const earlier=p.ready-(aids[p.assist].rate-1)-(p.flow>=10 ? .2 : 0)
+    const earlier=p.ready-(activeAid(p,t).rate-1)-(p.flow>=10 ? .2 : 0)
     p.ready=Math.max(t,Math.round(earlier*15)/15)
   }
   if(p.pipe){
@@ -306,7 +344,7 @@ export function fly(p,pads,t,s=defaults){
   }
   const floor=p.safeY-4
   let hit
-  for(let i=index(pads,p.y-2.5);i<pads.length;i++){
+  for(let i=firstPadAtOrAbove(pads,p.y-2.5);i<pads.length;i++){
     const a=pads[i]
     if(a.y>Math.max(lastY,p.y)+2.6)break
     const y=high(a,t),x=at(a,t)
@@ -318,16 +356,24 @@ export function fly(p,pads,t,s=defaults){
     const from=lastY-high(a,t-1),to=p.y-y
     if(from< -1e-8||to>1e-8||from<=to)continue
     const f=Math.max(0,Math.min(1,from/(from-to)))
-    const gap=Math.abs(delta(lastX+delta(p.x,lastX)*f,at(a,t-1+f)))
-    if(gap<=a.w/2+.24&&(!hit||f<hit.f))hit={p,a,gap,f}
+    const offset=delta(lastX+delta(p.x,lastX)*f,at(a,t-1+f))
+    const gap=Math.abs(offset)
+    if(gap<=a.w/2+.24&&(!hit||f<hit.f))hit={p,a,gap,offset,f}
   }
-  if(hit)return hit
+  if(hit){
+    // A magnet pickup alone, a portal exit or bouncing in place is not a detour.
+    if(s.assist===1&&hit.a.risk&&hit.a.y>p.flowY&&taken(p,hit.a)&&t>=(p.recoverUntil??0)){
+      p.detourUntil=t+(s.powers===0?6:3)*HZ
+    }
+    return hit
+  }
   if(p.net&&p.y<floor+1&&p.vy<0){
     p.net=false;p.y=floor+1;p.rescues++
     launch(p,t,5,'net')
   }else if(p.y<floor){
     if(p.flow<20)p.flow=Math.max(0,p.flow-4)
     p.falls++;p.reset=t+aids[p.assist].reset;p.vx=p.vy=0
+    if(s.assist===1)p.recoverUntil=p.reset+RECOVERY
   }
 }
 export function landing(p,pads,t,s){
@@ -339,7 +385,34 @@ export function landing(p,pads,t,s){
     if(probe.reset||probe.finish!=null)return
   }
 }
-export const score=p=>Math.round(p.best/10)+(p.uranium||0)*25
+// Standard rounds have a fixed rate. Only the isolated trial can override it.
+export const DOCK_RATE=125
+export const trialRates=[0,100,DOCK_RATE]
+export function timeRate(settings){
+  if(!(settings.seconds>=120))return 0
+  const rate=settings.timeRate??DOCK_RATE
+  return trialRates.includes(rate)?rate:0
+}
+// Keep the planned limit even when everyone boards early. Round only once.
+export function timePoints(settings,tick){
+  if(tick==null||tick<0)return 0
+  return Math.round(Math.max(0,settings.seconds*HZ-tick)*timeRate(settings)/HZ)
+}
+export function heightRate(s){
+  if(!(s.seconds<120))return 10
+  return s.powers===0&&s.assist!==2?40:35
+}
+const heightPoints=p=>Math.round(p.best*(p.heightRate??10)/100)
+const cargoPoints=p=>(p.uranium||0)*25
+export const score=p=>heightPoints(p)+cargoPoints(p)+(p.timeBonus??0)
+// Match the vertical bounds used for remote riders in paint.draw.
+export function crownGap(me,leader,settings){
+  if(!me||!leader||me.id===leader.id||me.dnf||me.finish!=null||leader.dnf)return 0
+  const y=V+bottom(me,settings)-leader.y
+  if(leader.finish==null&&y>=0&&y<=V+2)return 0
+  return Math.max(0,score(leader)-score(me))
+}
+export const breakdown=p=>({height:heightPoints(p),cargo:cargoPoints(p),time:p.timeBonus??0,total:score(p)})
 export function compare(a,b){
   return Number(!!a.dnf)-Number(!!b.dnf)||score(b)-score(a)||b.best-a.best||(a.finish??Infinity)-(b.finish??Infinity)||0
 }
@@ -350,4 +423,17 @@ export function ranked(players){
     if(i&&compare(p,rows[i-1]))rank=i+1
     return {...p,rank:p.dnf?null:rank}
   })
+}
+
+// Use the very same sorted rows as the ceremony, including skipped ranks.
+export function placement(rows,id){
+  const me=rows.find(p=>p.id===id)
+  if(!me)return null
+  if(!me.rank)return {me,reason:'dnf'}
+  const shared=rows.some(p=>p!==me&&p.rank===me.rank)
+  const rival=me.rank===1?rows.find(p=>p.rank>1):rows.findLast(p=>p.rank&&p.rank<me.rank)
+  if(!rival)return {me,shared,reason:shared?'tie':'solo'}
+  const diff=score(me)-score(rival)
+  const reason=diff?'points':me.best!==rival.best?'height':'finish'
+  return {me,shared,rival,diff,reason}
 }

@@ -1,5 +1,5 @@
 import {Presentation} from '../../presentation.mjs'
-import {HZ,decodeCourse,defaults,durations,command} from '../../public/hoehenrausch/rules.js'
+import {HZ,decodeCourse,defaults,durations,command,trialRates} from '../../public/hoehenrausch/rules.js'
 import {race,tick,result,distinctions} from './race.mjs'
 
 const online=c=>c.ws?.readyState===1
@@ -8,6 +8,10 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
   let game,epoch,closed=false,round=0,course=''
   const settings={...defaults}
+  // The host can only choose a rate on a separate offline, loopback test server.
+  const flags=process.argv.slice(2)
+  const trial=!session&&flags.includes('--test')&&flags.includes('--pogo-time-trial')&&!flags.includes('--handheld')
+  if(trial)settings.timeRate=0
   const rider=id=>game?.players.find(p=>p.id===id)
   const trim=()=>bots.splice(Math.max(0,12-clients.size))
   function lineup(){
@@ -31,7 +35,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     const state={settings:game?.settings??settings,phase:status().phase,round,session,hostId:host.id,players:game?.players??lineup(),course,
       seed:game?.seed,tick:game?.tick,end:game?.end,comebacks:game?.comebacks,changes,report:show.snapshot()}
     const data=JSON.stringify({type:'state',state})
-    broadcastView?.(data)
+    broadcastView?.(data,!!game?.done&&!frame)
     for(const c of clients.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
     if(!frame)onChange?.()
   }
@@ -47,7 +51,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     game.comebacks=comebacks
     show.begin(game.players.length,awards,()=>publish(true))
     publish()
-    onResult?.({...result(game.players),presentationDone:show.finished})
+    if(!trial)onResult?.({...result(game.players),presentationDone:show.finished})
   }
   function start(ws,same){
     if(closed||clients.get(host.id)?.ws!==ws||game&&(!game.done||session))return
@@ -59,7 +63,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     game=race(roster,seed??Math.floor(Math.random()*4294967296),settings)
     round++
     epoch=clock()+3000
-    onStart?.(roster.filter(p=>p.bot==null).map(p=>p.id),3000)
+    onStart?.(trial?[]:roster.filter(p=>p.bot==null).map(p=>p.id),3000)
     publish()
   }
   function handle(c,msg){
@@ -71,13 +75,19 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       advance()
       if(!game.done&&msg.tick>=game.tick-30){
         p.dir=msg.dir;p.seq=msg.seq;p.inputAt=game.tick
-        command(p,game.pads,game.tick,settings,msg.key)
+        const status=command(p,game.pads,game.tick,game.settings,msg.key)
+        // A later steering packet can acknowledge several different jump attempts.
+        if(msg.key==='jump'&&online(c))c.ws.send(JSON.stringify({
+          type:'jumpResult',round,seq:p.seq,tick:game.tick,status
+        }))
       }
     }
     if(!boss)return
-    if(msg.type==='settings'&&!game&&msg.round===round&&Object.hasOwn(defaults,msg.key)){
-      if((msg.key==='seconds'?durations:[0,1,2]).includes(msg.value)){
+    if(msg.type==='settings'&&!game&&msg.round===round&&typeof msg.key==='string'&&Object.hasOwn(settings,msg.key)){
+      const allowed=msg.key==='timeRate'?trialRates:msg.key==='seconds'?durations:[0,1,2]
+      if(allowed.includes(msg.value)){
         settings[msg.key]=msg.value
+        if(trial&&settings.seconds<120)settings.timeRate=0
         publish()
       }
       return
@@ -124,13 +134,20 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     publish()
   }
   function disconnect(c,explicit){
+    // Settle all ticks up to the disconnect before clearing the held
+    // direction or marking a rider as withdrawn.
+    advance()
     c.ws=null
     const p=rider(c.id)
     if(p){p.dir=0;p.online=false}
-    if(c.id!==host.id){
-      if(explicit)return drop(c)
-      c.timeout=setTimeout(()=>drop(c),15000).unref()
-    }
+    if(explicit)return drop(c)
+    // The party may hand leadership to a guest during this grace period.
+    // Start the same 15 s deadline at socket loss for the outgoing host.
+    c.timeout=setTimeout(()=>{
+      if(c.id===host.id)return
+      advance()
+      drop(c)
+    },15000).unref()
     publish()
   }
   function leave(user){
@@ -153,6 +170,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
   }
   function connect(ws,user){
     const c=clients.get(user.id)??seat(user)
+    if(game&&!online(c))advance()
     const old=c.ws
     clearTimeout(c.timeout)
     c.ws=ws
@@ -181,5 +199,6 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     for(const c of clients.values()){clearTimeout(c.timeout);c.ws?.close(4001)}
     clients.clear()
   }
-  return {status,watch,connect,leave,close,updateUser,presentationDone:show.finished}
+  return {status,watch,connect,beforeLeave:advance,leave,close,updateUser,
+    leaderChanged:()=>publish(),presentationDone:show.finished}
 }

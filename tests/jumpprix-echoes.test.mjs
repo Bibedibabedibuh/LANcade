@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {stamp,spriteLayer} from '../app/public/jumpprix/sprites.js'
-import {motion,groups,footY,drawPins} from '../app/public/jumpprix/echoes.js'
+import {motion,groups,footY,drawPins,recoveryMark,labelCoversActor} from '../app/public/jumpprix/echoes.js'
 import {fps} from '../app/public/jumpprix/machine.js'
 import {place} from '../app/public/jumpprix/goals.js'
 import {zones} from '../app/public/jumpprix/zones.js'
@@ -9,6 +9,46 @@ import {position} from '../app/games/jumpprix/world.mjs'
 
 const guest={id:'guest',online:true,scene:'level',room:1,map:1,level:42,x:10,y:20,mapX:152,mapY:136}
 const now=t=>t*1000/fps
+
+test('A nameplate yields to visible enemies and items without wrapping at the screen edge',()=>{
+  const mask=new Uint8Array(256*224).fill(0xf1)
+  const covered=()=>labelCoversActor(mask,576,390,216)
+  assert.equal(covered(),false)
+  mask[132*256+184]=0xf4
+  assert.equal(covered(),true)
+  mask[132*256+184]=0xf0
+  mask[132*256+255]=0xe4
+  assert.equal(covered(),false)
+  assert.equal(labelCoversActor(mask,36,390,72),false)
+  assert.equal(labelCoversActor(mask,732,390,72),true)
+})
+
+test('Release under the feet follows simulation frames, including sparse spectator updates',()=>{
+  const ram=new Uint8Array(256)
+  for(const stride of [1,3,4]){
+    const mark=recoveryMark()
+    assert.equal(mark(guest,48,ram),0)
+    for(let seq=49;seq<229;seq+=stride)assert.equal(mark({...guest,stun:229-seq},seq,ram),0)
+    assert.equal(mark(guest,229,ram),1)
+    assert.equal(mark(guest,232,ram,true),1)
+    const fading=mark(guest,232,ram,false)
+    assert.ok(fading>0&&fading<1)
+    assert.equal(mark(guest,237,ram),0)
+    assert.equal(mark(guest,241,ram),0)
+  }
+})
+
+test('Release cannot cross a jump, another hit, a room transition or a fresh timeline',()=>{
+  for(const stop of [{room:2},{level:43},{scene:'other'},{stun:180},{jump:true},{reset:true}]){
+    const mark=recoveryMark(),ram=new Uint8Array(256)
+    mark({...guest,stun:3},226,ram)
+    assert.ok(mark(guest,230,ram)>0)
+    if(stop.jump){ram[0x72]=1;ram[0x7d]=208}
+    assert.equal(mark({...guest,...stop},stop.reset?1:231,ram),0)
+    ram.fill(0)
+    assert.equal(mark(guest,232,ram),0)
+  }
+})
 
 test('Yoshi’s Island 2 keeps ghost feet on the same ground through mounting and dismounting',()=>{
   const track=motion()

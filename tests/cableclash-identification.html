@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cable Clash · Zeilentest</title>
+<link rel="stylesheet" href="../app/public/cableclash/game.css">
+<style>
+  :root{--lc-display:Arial,sans-serif;--lc-gold:#ffcb54;--lc-ink:#fff}
+  body{display:grid;place-items:center;min-height:100dvh;color:#ebf4ff;font:16px/1.45 Arial,sans-serif;overflow:auto}
+  main{width:min(94vw,480px);padding:12px}
+  h1{font-size:23px}
+  small{color:#8eafcc}
+  h1,p{margin:8px 0}
+  button{padding:10px 16px}
+  #highscores{position:static;transform:none;width:min(255px,90vw);margin:auto}
+  #scoreRows button{width:100%;border:0;border-radius:0;background:#0b1525}
+  #scoreRows button:hover{outline:2px solid white;outline-offset:-2px}
+  #scoreRows button b{text-align:left}
+  #scoreRows button.row{height:clamp(23px,5dvh,42px);font-size:clamp(13px,2.4dvh,19px)}
+  #scoreRows{display:block}
+  #target{color:var(--signal);font-weight:bold}
+  #note{font-size:14px;color:#b9c9de}
+  @media(max-height:500px){
+    main:has(#highscores:not([hidden])){width:min(96vw,680px);display:grid;grid-template-columns:1fr 255px;align-items:end;gap:4px 16px}
+    #highscores{grid-area:1/2/5/3}
+    #scoreRows button.row{height:7.5dvh}
+    #target{align-self:start}
+  }
+</style>
+<main>
+  <small>CABLE CLASH · ZEILENTEST</small>
+  <h1 id="question"></h1>
+  <p id="target"></p>
+  <section id="highscores" hidden><div id="scoreRows"></div></section>
+  <p id="note"></p>
+  <button id="next"></button>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const colors=['#24efd7','#ff566e','#ffbe27','#b587ff','#ff862d','#42adff','#a2e34c','#ff87d8','#e5ebfa','#eeaf91','#71bfbc','#d4d157']
+const symbols=['»','●','▰','+','×','◇',':','Ⅱ','○','▪','▲','–']
+const scores=[[],[]]
+const first=Math.random()<.5?0:1
+let trial=0,timeout
+function screen(title,target,note,button){
+  $('question').textContent=title
+  $('target').textContent=target
+  $('note').textContent=note
+  $('next').hidden=!button
+  $('next').textContent=button||''
+  $('highscores').hidden=!!button
+}
+function ready(){
+  if(trial===16){
+    const hits=i=>scores[i].filter(Boolean).length
+    screen('Ergebnis nach acht Personen','Mit Kürzel '+hits(1)+' / 8 · Ohne Kürzel '+hits(0)+' / 8',
+      'Richtige Zeile innerhalb von zwei Sekunden. '+(hits(1)>=7?'Ziel erreicht.':'Ziel verfehlt. Kürzel erneut prüfen.')+
+      ' Jede Person sah beide Varianten, die Reihenfolge wechselte. Die Stichprobe erlaubt nur eine erste Einschätzung.','Neu starten')
+    $('next').onclick=()=>location.reload()
+    return
+  }
+  screen('Person '+(1+Math.floor(trial/2))+' von 8 · Versuch '+(trial%2+1)+' von 2','',
+    'Merke dir dein Kabel. Nach dem Crash hast du zwei Sekunden, um deine Zeile anzutippen.'+
+    (trial%2?'':' Bitte an eine neue Person weitergeben. Beide Versuche ohne Hilfe spielen. Die Auswertung bleibt bis zum Schließen lokal.'),'Bereit')
+}
+function begin(){
+  const variant=first^(trial%2)^(Math.floor(trial/2)%2)
+  const slots=Array.from({length:12},(_,i)=>i)
+  const own=Math.floor(Math.random()*12)
+  for(let i=11;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    ;[slots[i],slots[j]]=[slots[j],slots[i]]
+  }
+  const label=i=>variant?String.fromCharCode(65+i):symbols[i]
+  const name=i=>(trial%2?'PixelSurfer':'PixelRunner')+String(i+1).padStart(2,'0')
+  screen('Dein Kabel',label(own)+' · '+name(own),'','…')
+  $('target').style.color=colors[own]
+  $('next').hidden=true
+  let active=false,start
+  function finish(ok){
+    if(!active)return
+    active=false
+    clearTimeout(timeout)
+    scores[variant].push(ok&&performance.now()-start<=2000)
+    trial++
+    ready()
+  }
+  $('scoreRows').replaceChildren(...slots.map((slot,i)=>{
+    const row=document.createElement('button')
+    row.className='row'+(slot===own?' mine':'')
+    const mine=slot===own
+    row.innerHTML='<span class="position">'+(i+1)+'</span><span class="marker" style="background:'+colors[slot]+'">'+label(slot)+'</span>'+
+      '<b>'+(mine&&variant?'Du · ':'')+name(slot)+(mine&&!variant?' · Du':'')+'</b><span class="cableLength">'+(18-i)+'</span><span class="score">'+(18-i)+'</span>'
+    row.onclick=()=>finish(mine)
+    return row
+  }))
+  setTimeout(()=>requestAnimationFrame(()=>{
+    screen('Crash · Welche Zeile gehört mir?',variant?label(own)+' · Eigenes Kabel':'Eigenes Kabel','')
+    $('target').style.color='#ffbc7a'
+    active=true
+    start=performance.now()
+    timeout=setTimeout(()=>finish(false),2000)
+  }),1700)
+}
+$('next').onclick=begin
+ready()
+</script>
+</html>

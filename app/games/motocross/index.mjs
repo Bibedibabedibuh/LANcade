@@ -1,11 +1,20 @@
 import {Presentation} from '../../presentation.mjs'
-import {HZ, createRider, step, botInput, compare, draft, modes, designs, checkpoints} from '../../public/motocross/physics.js'
+import {HZ, createRider, step, botInput, compare, draft, modes, designs, checkpoints, startMark, startWindow, settleWheelie} from '../../public/motocross/physics.js'
 
 const CAPACITY = 12, COUNTDOWN = 3, LIMIT = 120, OVERTIME = 25, GRACE = 15000
 const profile = ({id, name, avatar}) => ({id, name, avatar})
 const online = c => c.ws?.readyState === 1
 const idle = {gas: false, brake: false, forward: false, back: false}
 const active = p => !p.dnf && p.finish == null && p.out == null
+
+// Keep the per-ramp history server-side. Only the rider receives the summary.
+function recordCrash(history,p){
+  const cause=p.crashCause
+  const stats=history[cause]??={cause,count:0,ramps:{},ramp:p.crashRamp}
+  const n=stats.ramps[p.crashRamp]=(stats.ramps[p.crashRamp]??0)+1
+  if(n>stats.ramps[stats.ramp])stats.ramp=p.crashRamp
+  p.crashOccurrence=++stats.count
+}
 
 // Keep the original seat order stable for the camera, rider colours and reconnects.
 function rank(players, mode) {
@@ -41,7 +50,7 @@ export function medals(players) {
   for(const [name,goal,value,unit=''] of [
     ['Überflieger','Längster Sprung',p=>Math.round(p.longest*10)/10,' m'],
     ['Zirkusdirektor','Gelandete Saltos',p=>p.flips],
-    ['Krankenhausreif','Meiste Stürze',p=>p.crashes],
+    ['Saubere Serie','Gute oder perfekte Landungen in Folge',p=>p.bestClean>=3?p.bestClean:0],
     ['Präzisionsfahrer','Perfekte Landungen',p=>p.perfect],
     ['Sicher ist sicher','Sturzfrei ohne Salto',p=>!p.crashes&&!p.flips&&p.longest>0?1:0],
     ['Comeback-König','Aufgeholte Plätze',p=>p.comeback],
@@ -57,7 +66,15 @@ export function medals(players) {
 function knockout(race) {
   const field=race.players.filter(active)
   if(race.mode==='sudden'){
-    for(const p of field)if(p.crash)p.out=race.tick
+    for(const p of field){
+      // Check the deadline after movement so crossing on the final tick counts.
+      if(p.x>=startMark)p.started=true
+      if(p.crash)p.out=race.tick
+      else if(!p.started&&race.tick>=startWindow*HZ){
+        p.noStart=true
+        p.dnf=true
+      }
+    }
   }else if(race.mode==='elimination'&&race.cuts.length&&field.some(p=>p.x>=race.cuts[0])){
     race.cuts.shift()
     // At a dead heat nobody is dropped by connection or seat order.
@@ -67,7 +84,8 @@ function knockout(race) {
   }
   if(race.mode==='sudden'||race.mode==='elimination'){
     const left=race.players.filter(p=>!p.dnf&&p.out==null)
-    if(left.length===1&&race.players.length>1&&active(left[0]))left[0].survived=true
+    if(left.length===1&&race.players.length>1&&active(left[0])&&
+      (race.mode!=='sudden'||left[0].started))left[0].survived=true
   }
 }
 
@@ -100,15 +118,24 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
       remaining: race?.done ? 0 : (race?.end ?? LIMIT * HZ) / HZ - elapsed, report: show.snapshot()}
     const data = JSON.stringify({type: 'state', state})
     broadcastView?.(data)
-    const send = ws => {
-      if (ws?.readyState === 1 && (!frame || !(ws.bufferedAmount >= 65536))) ws.send(data)
+    const send = (ws,tip) => {
+      if (ws?.readyState === 1 && (!frame || !(ws.bufferedAmount >= 65536)))
+        ws.send(tip?JSON.stringify({type:'state',state:{...state,tip}}):data)
     }
-    for (const c of users.values()) send(c.ws)
+    for (const c of users.values()) {
+      send(c.ws,race?.tips?.get(c.id))
+    }
     for (const ws of viewers) send(ws)
     if (!frame) onChange?.()
   }
   function finish() {
     race.done = true
+    race.tips=new Map()
+    for(const [id,history] of race.faults){
+      const top=Object.values(history).sort((a,b)=>b.count-a.count)[0]
+      if(top)race.tips.set(id,{cause:top.cause,count:top.count,ramp:top.ramp})
+    }
+    if(mode==='freestyle')for(const p of race.players)settleWheelie(p)
     if(mode!=='freestyle')for(const p of race.players)if(active(p)&&!p.survived)p.dnf=true
     const awards=medals(race.players)
     for(const a of awards)race.players.find(p=>p.id===a.id).bonus+=a.points
@@ -131,7 +158,12 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
         if (!active(p)) continue
         const c = users.get(p.id)
         const input = p.bot != null ? botInput(p, p.bot) : c?.expiresInput >= race.tick ? c.input : idle
-        step(p, input, mode)
+        const crashes=p.crashes
+        // A release can arrive in the same 60 Hz interval as a press. Preserve
+        // just that edge for one step. The latest throttle, lean and brake win.
+        const tap=c?.nitroTick===race.tick&&!input.nitro
+        step(p, tap?{...input,nitro:true}:input, mode)
+        if(c&&p.crashes!==crashes)recordCrash(race.faults.get(p.id),p)
         if (p.finish != null) race.end = Math.min(race.end, race.tick + OVERTIME * HZ)
       }
       knockout(race)
@@ -159,6 +191,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
       for (const c of users.values()) {
         if (!online(c)) users.delete(c.id)
         c.input = idle
+        c.nitroTick = null
         c.expiresInput = -Infinity
       }
       const players = roster.map(p => ({...createRider(p), ...p, dnf: false}))
@@ -169,7 +202,8 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
         const choices=Object.keys(designs).filter(id=>id!==lastDesign)
         lastDesign=choices[Math.floor(Math.random()*choices.length)]
       }else lastDesign=design
-      race = {players, mode, cuts, design:lastDesign, tick: -COUNTDOWN * HZ, epoch: clock() + COUNTDOWN * 1000,
+      race = {players, mode, cuts, design:lastDesign, faults:new Map(humans.map(p=>[p.id,{}])),
+        tick: -COUNTDOWN * HZ, epoch: clock() + COUNTDOWN * 1000,
         end: (mode==='freestyle'?90:LIMIT) * HZ, done: false, practice: solo}
       round++
       if (!solo) onStart?.(humans.map(p => p.id), COUNTDOWN * 1000)
@@ -223,6 +257,9 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     if (!running() || !active(p)) return
     const {gas, brake, forward, back, nitro=false} = msg
     if(typeof nitro!=='boolean')return
+    if(brake)c.nitroTick=null
+    else if(nitro&&!c.input.nitro&&race.tick>=0&&!p.crash&&!p.boost&&p.nitro>=30)
+      c.nitroTick=race.tick+1
     c.input = {gas, brake, forward, back, nitro}
     c.expiresInput = race.tick + HZ
   }
@@ -237,6 +274,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     advance(now)
     c.ws = null
     c.input = idle
+    c.nitroTick = null
     const p = rider(c.id)
     if (p) p.online = false
     if (explicit && c.id !== host.id) retire(c)
@@ -278,7 +316,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     }
     const c = users.get(user.id) ?? profile(user)
     const old = c.ws
-    Object.assign(c, profile(user), {ws, expires: undefined, input: idle})
+    Object.assign(c, profile(user), {ws, expires: undefined, input: idle, nitroTick:null})
     users.set(c.id, c)
     if (!race) bots.splice(CAPACITY - users.size)
     if (old && old !== ws) old.close(4002)

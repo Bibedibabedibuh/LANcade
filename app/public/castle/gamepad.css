@@ -1,0 +1,25 @@
+#padCursor {
+ --aim:#ffda85;
+ position:fixed;left:0;top:0;z-index:10000;pointer-events:none;
+ margin:14px 0 0 12px;padding:2px 6px;
+ color:var(--aim);background:#130e0ce6;border:1px solid #968365;
+ white-space:nowrap;font:bold 15px/1.2 Grenze,Georgia,serif;
+}
+#padCursor::before {
+ content:"";position:absolute;left:-23px;top:-25px;width:16px;height:16px;
+ border:2px solid var(--aim);border-radius:50%;
+ box-shadow:0 0 0 2px #100c08,inset 0 0 0 1px #100c08;
+ background:radial-gradient(var(--aim) 0 2px,#100c08 2px 3px,transparent 3px);
+}
+#padCursor.left {margin-left:0;translate:calc(-100% - 12px) 0}
+#padCursor.left::before {left:auto;right:-23px}
+#padCursor.above {margin-top:-41px}
+#padCursor.above::before {top:30px}
+#padCursor:is([data-action=attack],[data-action=blocked]) {--aim:#ff8171}
+#padCursor:is([data-action=move],[data-action=build],[data-action=revive]) {--aim:#85ff9f}
+#padCursor[data-action=cast] {--aim:#8de9ff}
+#match button.padTarget {outline:2px solid #ffdc8a;outline-offset:-3px}
+.padHelp {display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:12px}
+.padHelp :is(strong,small){grid-column:1/-1}
+.padHelp b {color:#ffd98b;font-weight:bold}
+

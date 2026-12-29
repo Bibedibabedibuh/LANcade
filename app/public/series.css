@@ -77,7 +77,6 @@ button.roundLine:hover,.roundLine.picked{border-color:var(--gold);background:#34
   .games .facts{gap:4px;font-size:14px;margin-bottom:12px}
   .games .facts>span{gap:4px}
   .games .facts b,.games .enter{font-size:14px}
-  .games .facts svg{display:none}
   .games .end{padding:7px}
 }
 @container party (width < 1041px){

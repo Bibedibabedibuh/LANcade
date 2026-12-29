@@ -68,6 +68,10 @@ body.lc-ui #garage.retro:has(#grid){border-radius:0;background:#404836;border:6p
 .retro footer{justify-content:space-between;font-size:.84em}
 .retro footer button{padding:6px 12px;border:0}
 .retro footer button:last-child{background:var(--accent);color:#110f23}
+@media(max-width:640px){
+  #courses footer:has(#abstainTrack:not([hidden])) #spec{display:none}
+  #courses footer:has(#abstainTrack:not([hidden])) button{padding-inline:5px}
+}
 #courses .selectBody{grid-template-columns:1.5fr 1fr;background:#070917}
 #courses section{display:grid;align-content:center;gap:1em;min-width:0}
 #pack{width:100%;font:inherit;font-size:.8em;color:#ffdc2f;background:#202842;border:2px solid #536280}
@@ -222,12 +226,16 @@ body.lc-ui .lc-show.kartResults{background:transparent}
 #info:empty,#notice:empty{display:none}
 #viewOptions{left:2%;top:16%;font-size:14px;display:flex;gap:4px;padding:3px}
 #viewOptions button{font-size:13px;border:0;background:#ffffff16;padding:5px;min-height:26px}
-#seriesProgress{position:absolute;top:100%;left:0;padding:3px 6px;white-space:nowrap;color:#ffdf49;background:#002929;font-weight:700}
+#viewDetails{position:absolute;top:100%;left:0;display:grid;grid-template-columns:max-content auto;align-items:center;gap:2px;margin-top:2px;text-shadow:none}
+#seriesProgress{padding:3px 6px;white-space:nowrap;color:#ffdf49;background:#002929;font-weight:700}
+#networkInfo{grid-column:1/-1;width:max-content;padding:5px 7px;background:#031324ed;color:#f5fbff;font:600 clamp(11px,1vw,15px)/1.28 var(--lc-display);font-variant-numeric:tabular-nums;white-space:pre}
+/* Leave the first 28 native pixels clear for the left shell warning. */
+@media(max-height:680px){
+  #race.rom-hud #networkInfo{margin-left:max(0px,calc(14 * var(--hud-px) - 2vw))}
+}
+#networkInfo::first-line{color:#60ffde;font-weight:900}
+#networkInfo.delayed::first-line{color:#ffbd55}
 #watch{top:77%;display:flex;gap:9px;align-items:center;font-size:.72em}
-#rankOut{left:50%;top:54%;transform:translate(-50%,-50%);z-index:5;width:min(90%,20em);text-align:center;background:#090e22f5;color:#fff;border:.13em solid #bec7dc;box-shadow:.24em .24em #050714;padding:.75em 1em;line-height:1.35}
-#rankOut strong{color:#ffdc54;text-transform:uppercase}
-#rankOutCount{font-size:.76em;margin:.32em 0}
-#rankOut button{font:inherit;font-size:.73em;padding:.45em 1.15em;color:#091127;background:#ffdc54;border:.12em solid #fff;border-radius:0}
 #between{inset:10% 12%;background:#10162eed;border-radius:16px;text-align:center;padding:24px;line-height:1.4;overflow:auto;white-space:pre-line;font-size:.86em}
 #notice{position:fixed;bottom:2%;left:50%;transform:translateX(-50%);padding:10px;background:#171d33;border-radius:7px;z-index:6}
 @media(max-width:740px){
@@ -249,7 +257,7 @@ body.lc-ui .lc-show.kartResults{background:transparent}
 #skyFx{inset:0;width:100%;height:100%;pointer-events:none}
 #race.rom-hud :is(#speed,#info,#slot){clip-path:inset(50%);pointer-events:none}
 #race.rom-hud #map,#race.rom-hud.leaders #map{left:1.75%;filter:drop-shadow(2px 2px #001118)}
-#race :is(#watch,#viewOptions,#viewOptions button,#watch button,#rankOut,#between){
+#race :is(#watch,#viewOptions,#viewOptions button,#watch button,#between){
   border-radius:0;background:#002929;color:white;font-family:monospace;font-style:normal;text-shadow:1px 1px #000
 }
 #race :is(#viewOptions,#watch){box-shadow:0 2px #001212,inset 0 2px #608984}

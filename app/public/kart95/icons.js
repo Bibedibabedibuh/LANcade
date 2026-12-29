@@ -37,6 +37,38 @@ function outline(el){
   c.globalCompositeOperation='source-over';c.drawImage(el,0,0)
   el.getContext('2d').drawImage(tile,0,0)
 }
+// Palette zero is transparent in the sheet, but the seams and underside of
+// a single shell must remain opaque over the road. Keep air outside each row.
+function inkGreenShell(tile){
+  const c=tile.getContext('2d')
+  const image=c.getImageData(0,0,20,20),d=image.data
+  for(let y=0;y<20;y++){
+    let left=20,right=-1
+    for(let x=0;x<20;x++)if(d[(y*20+x)*4+3]){
+      left=Math.min(left,x);right=x
+    }
+    for(let x=left+1;x<right;x++){
+      const i=(y*20+x)*4
+      if(!d[i+3]){d[i]=d[i+1]=d[i+2]=0;d[i+3]=255}
+    }
+  }
+  c.putImageData(image,0,0)
+  outline(tile)
+}
+
+const shellFrames=new WeakMap()
+export function greenShellFrame(sheet,row){
+  if(!shellFrames.has(sheet))shellFrames.set(sheet,new Map())
+  const frames=shellFrames.get(sheet)
+  if(!frames.has(row)){
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=20
+    tile.getContext('2d').drawImage(sheet,0,row*16,16,16,2,2,16,16)
+    inkGreenShell(tile)
+    frames.set(row,tile)
+  }
+  return frames.get(row)
+}
 export function loadItemSheet(url,ready){
   autopilot=null
   if(!url)return
@@ -68,6 +100,8 @@ function paintDeluxe(el,id){
   const c=el.getContext('2d')
   c.clearRect(0,0,20,20)
   c.drawImage(deluxe,n%4*16,(n>>2)*16,16,16,2,2,16,16)
+  if(id===3)inkGreenShell(el)
+  else if(id===12||id===33)outline(el)
   if(id===34){
     // The extra red pair uses the two-shell layout with the red shell palette.
     const image=c.getImageData(0,0,20,20),d=image.data
@@ -100,7 +134,8 @@ function sprite(el,id,badge){
     if(pixels.data[i]+pixels.data[i+1]+pixels.data[i+2]<65)pixels.data[i+3]=0
   }
   c.putImageData(pixels,0,0)
-  if(+id===12)outline(el)
+  if(id===3||id===5&&!badge)inkGreenShell(el)
+  else if(id===12||id===5)outline(el)
 }
 const drawnBadge=(id,badge)=>badge&&[9,10,16].includes(id)
 sprites.onload=()=>{for(const [k,c] of cache)if(!drawnBadge(k>>1,k%2))sprite(c,k>>1,k%2)}
@@ -198,7 +233,7 @@ export function icon(id,badge=true){
     r(17,11,2,8,white)
   }
   if(paintDeluxe(el,id)){cache.set(key,el);return el}
-  if(drawnBadge(id,badge))outline(el)
+  if(drawnBadge(id,badge)||(id===3||id===12)&&!sprites.naturalWidth)outline(el)
   else sprite(el,id,badge)
   cache.set(key,el)
   return el

@@ -24,6 +24,7 @@
     <div id="players"></div>
 
     <div id="settings">
+      <div id="briefing" hidden aria-live="polite"></div>
       <div id="modeOptions">
         <label>Spielmodus<select id="mode"></select></label>
         <label>Aufteilung<select id="teams"><option value="0">Jeder gegen jeden</option><option value="1">Zwei Teams</option></select></label>
@@ -58,6 +59,7 @@
     <p id="controls"></p>
     <p id="warning">Bluteffekte sind einstellbar. Die höchste Stufe zeigt auch Körperteile und blutige Fußspuren. Darstellung und Ton gelten nur für dein Gerät.</p>
     <div id="prefs"><div id="toggles"><label>Bluteffekte <select id="gore" aria-label="Bluteffekte"><option value="0">Keins</option><option value="1">Normal</option><option value="2">Lächerlich viel</option></select></label><label><span id="personalAimLabel">Mausziel</span><select id="mouseAim" aria-label="Mausziel"><option value="1">Freies Fadenkreuz</option><option value="0">Mausrichtung</option></select></label>
+    <label id="assistLabel">Erster Auftrag <select id="missionHelp" aria-label="Erster Auftrag"><option value="1">Ein</option><option value="0">Aus</option></select></label>
     <label>Ton <input id="sound" type="range" min="0" max="100" aria-label="Lautstärke"></label>
     <label id="speedLabel">Mausempfindlichkeit <input id="sensitivity" type="range" min="25" max="200" step="5" aria-label="Mausempfindlichkeit"><output id="gain" for="sensitivity"></output></label></div></div>
     <button class="lc-start" id="start" disabled>Runde starten</button><p id="wait"></p>
@@ -68,7 +70,14 @@
     <strong id="health"></strong><button id="ammo" title="Nachladen"><canvas id="rack" width="184" height="54"></canvas><span id="load"></span></button><time id="clock"></time>
     <b id="leader"></b><button id="list" aria-label="Rangliste">☰</button><button id="options" aria-label="Darstellung und Ton">⚙</button>
   </header>
-  <aside id="shop" hidden><div><strong id="wallet"></strong><button data-order="quick">Schnellkauf</button><button data-order="rebuy">Wiederkauf</button><button id="leaveShop">B · Schließen</button></div><div id="shopItems"></div></aside>
+  <aside id="shop" hidden>
+    <div><strong id="wallet"></strong><span id="teamKits"></span><button data-order="quick">Schnellkauf</button><button data-order="rebuy">Wiederkauf</button><button id="leaveShop">B · Schließen</button></div>
+    <div id="starter" hidden>
+      <div id="shopOrder"></div>
+      <div id="packages" role="group" aria-label="Kaufvorschläge"></div>
+    </div>
+    <div id="shopItems"></div>
+  </aside>
   <div id="field">
     <canvas id="board" aria-label="Arena"></canvas>
     <div id="botCall" hidden></div>
@@ -81,9 +90,9 @@
 <div id="arcadeGuide"><p>Du bleibst auch am Kartenrand in der Bildmitte. Dein Lichtkegel folgt deinem Ziel. Hinter dir siehst du nur in der Nähe. Wände, Pfeiler, geschlossene Türen und Kisten verdecken Gegner. Kisten splittern nach 40 Schaden. Klapptüren öffnen sich von selbst. Rutschen schützt nicht vor Treffern.</p>
 <p>Hitscan trifft sofort. Ziele direkt auf die Figur. Projektile haben Flugzeit. Halte bei laufenden Gegnern vor und weiche seitlich aus.</p>
 <p>Laufe über die leuchtenden Platten. Zu deiner Pistole passen zwei Spezialwaffen. Die neue Waffe bleibt zunächst im Gepäck. Der nächste Wechsel zieht sie. Ist die Tasche voll, tauscht du nach 0,35 s auf der Platte eine inaktive Spezialwaffe. Beim Wiedereinstieg nach 1,5 s hast du wieder die Pistole. Der Schutz endet beim Schießen oder nach 0,9 s.</p>
-<p>Beim Schleichen bleiben deine Schritte lautlos. Geräusche hinter Wänden klingen gedämpft. Bei stummem Ton zeigen Pfeile die grobe Richtung. Die Variante „Querwege“ spiegelt den Grundriss und ändert Deckung und Waffenverteilung.</p>
+<p>Beim Schleichen bleiben deine Schritte lautlos. Geräusche hinter Wänden klingen gedämpft. Bei stummem Ton zeigen Pfeile die grobe Richtung. Die Waffenverteilung „Alternativ“ ändert die Auswahl auf den Platten. Der Grundriss bleibt gleich.</p>
 <p>Mit dem Mausrad zoomst du die Kamera. Halte Umschalt gedrückt und drehe das Mausrad, um die 3D-Ansicht zu neigen. Der Waffenzoom bleibt unabhängig davon.</p>
-<p>Bewege das freie Fadenkreuz auf dein Ziel. Der erste Linksklick bindet die Maus und aktiviert deine Mausempfindlichkeit. Esc gibt sie frei. Der helle Fächer zeigt Schussrichtung und Streuung. Orange Kreise markieren den Wirkungsbereich. Die Öffnung des Fadenkreuzes zeigt die Streuung an, ein goldener Ring den Nachladefortschritt und grüne Striche einen sichtbaren Treffer. Bei „Mausrichtung“ bestimmt die letzte Mausbewegung die Schussrichtung.</p>
+<p>Bewege das freie Fadenkreuz auf dein Ziel. Der erste Linksklick bindet die Maus und aktiviert deine Mausempfindlichkeit. Esc gibt sie frei. Der helle Fächer zeigt Schussrichtung und Streuung. Orange Kreise markieren den Wirkungsbereich. Die Öffnung des Fadenkreuzes zeigt die Streuung an, ein goldener Ring den Nachladefortschritt. Ein blutroter Spritzer am Zielpunkt bestätigt deinen Treffer an einem sichtbaren Gegner. Bei „Mausrichtung“ bestimmt die letzte Mausbewegung die Schussrichtung.</p>
 <div id="arsenal"></div></div><div id="tacticalGuide" hidden></div><p id="bindings"></p>
 <form method="dialog"><button>Verstanden</button></form></dialog>
 <dialog id="preferences"><h2>Darstellung & Ton</h2><p>Die Bluteffekte gelten nur für dein Gerät. Die höchste Stufe zeigt auch Körperteile und blutige Fußspuren.</p>

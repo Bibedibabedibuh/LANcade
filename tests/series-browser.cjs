@@ -91,7 +91,16 @@ async function test(){
   assert.equal(guestRider.nextHurdle,0)
   await g.locator('#jump.now:enabled').click({timeout:300})
   console.log('Touch jump at',guestRider.distance.toFixed(2),'m before fence at 880 m')
-  await g.locator('#jump small').filter({hasText:'Geschafft!'}).waitFor()
+  // The actual takeoff determines the feedback. A perfect jump must pass
+  // only with the corresponding server grade and the matching visible label.
+  const feedback=g.locator('#jump small')
+  await feedback.filter({hasText:/^(Geschafft!|Perfekt!|Knapp! \+6%|Gerissen!)$/}).waitFor()
+  const age=guestRider.clearAt-guestRider.jumpAt
+  assert.ok(age>=125-1e-6&&age<=640+1e-6)
+  const grade=age<=195+1e-6?'risk':age>=320-1e-6&&age<=440+1e-6?'perfect':'safe'
+  assert.equal(guestRider.jumpGrade,grade)
+  assert.equal(await feedback.textContent(),{risk:'Knapp! +6%',perfect:'Perfekt!',safe:'Geschafft!'}[grade])
+  console.log('Confirmed jump',grade,age.toFixed(2),'ms')
   assert.ok(guestRider.cleared>=1)
   assert.ok(guestRider.distance>800)
   await snap(guest,'jump')

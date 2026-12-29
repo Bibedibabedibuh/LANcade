@@ -1,12 +1,26 @@
 import {points,atPoint,castles,houses,forts,colors,disciplines,titles,clock,resultText} from './territories.js'
 import {place} from './goals.js'
-import {badge as challengeIcon,reorder} from './badges.js'
+import {badge as challengeIcon,reorder,scoreRows} from './badges.js'
 import {mapWindow} from './echoes.js'
 import {fps} from './machine.js'
+import {ticks,effective} from './contest.js'
+import {guidance,explainFinish} from './target.js'
 
 const el=id=>document.getElementById(id)
 const name=id=>place({scene:'level',level:+id})
 const paint=(p,players)=>p?.profileColor||colors[players.indexOf(p)%colors.length]||'#fff'
+// Only lift name text on the dark scoreboard. Rings and stripes keep the profile hue.
+const linear=n=>n<11?n/3294.6:((n/255+.055)/1.055)**2.4
+export function nameInk(color){
+  const hex=color.slice(1).replace(/^(.)(.)(.)$/,'$1$1$2$2$3$3')
+  const raw=parseInt(hex,16)
+  for(let step=0;step<10;step++){
+    const lift=n=>Math.round(n+(255-n)*step/10)
+    const r=lift(raw>>16),g=lift(raw>>8&255),b=lift(raw&255)
+    if(.2126*linear(r)+.7152*linear(g)+.0722*linear(b)>=.55)return `rgb(${r},${g},${b})`
+  }
+  return '#fff'
+}
 const content=(element,label)=>{if(element.textContent!==label)element.textContent=label}
 function node(tag,label){
   const n=document.createElement(tag)
@@ -14,6 +28,18 @@ function node(tag,label){
   return n
 }
 const warning=(players,id)=>players.filter(p=>p.online&&p.run?.id===id)
+export function attackGroups(players,sites,seat){
+  const groups=new Map()
+  for(const p of players){
+    if(!p.online||!p.run)continue
+    const id=p.run.id,owner=sites[id]?.owner
+    if(!owner||owner===p.id)continue
+    if(!groups.has(id))groups.set(id,{id,mine:owner===seat,players:[]})
+    groups.get(id).players.push(p)
+  }
+  return [...groups.values()].sort((a,b)=>Number(b.mine)-Number(a.mine)||a.id-b.id)
+}
+const attackText=n=>n+(n===1?' Angriff':' Angriffe')
 const eventInfo=ev=>!ev?'':titles[ev.kind]+' +'+ev.bonus+(ev.kind==='stars'?' ohne Treffer':ev.kind==='bounty'?' gegen den Spitzenreiter':'')
 export function eventTask(ev,leader){
   const task={
@@ -23,99 +49,183 @@ export function eventTask(ev,leader){
     bounty:'Nimm '+(leader||'dem Spitzenreiter')+' eines der markierten Gebiete ab. Es muss beim Zieleinlauf noch diesem Spieler gehören.',
     border:'Erobere ein Gebiet in der markierten Gruppe.',
     stars:'Erobere eines der drei markierten Gebiete ohne Treffer. Auch wenn du Yoshi verlierst oder neu starten musst, entfällt der Bonus.',
-    final:'Erobere eines der drei markierten Gebiete vor Rundenende.'
+    final:'Erobere eines der drei markierten Gebiete. Der letzte Spieltick zählt mit.'
   }
   return task[ev.kind]+' Erreiche das Ziel vor Ablauf für '+ev.bonus+' Extrapunkte je Eroberung. Eigene Gebiete zählen nicht.'
 }
-export function flags(travel,view,close,retreatKey){
-  let signature,notice,oldEvent,round,lastAttack,missed
+export function flags(travel,view,close,keyLabel,cue){
+  let signature,notice,oldEvent,round,heard,followed,leading
+  let previousAttackers=new Set(),highlight,until=0
   const picker=node('section'),scores=el('scores')
+  const star=el('points'),badge=node('span'),warnings=node('span'),details=node('aside')
+  badge.className='attack-total'
+  warnings.className='attack-list'
+  details.className='attack-review'
+  star.append(badge)
+  const description=scores.querySelector(':scope > p')
+  function clearWarnings(){
+    previousAttackers.clear();highlight=null;until=0
+    badge.hidden=true
+    star.setAttribute('aria-label','Punktestand')
+    warnings.replaceChildren();details.replaceChildren()
+  }
+  clearWarnings()
+  const action=node('span'),numbers=node('span'),progress=node('span'),reward=node('span'),timeLine=node('span')
+  action.className='target-action'
+  numbers.className='target-details'
+  progress.className='target-progress'
+  reward.className='target-reward'
+  timeLine.className='target-time'
   picker.id='destinations'
   const rail=el('travelRail')
   rail.append(picker)
   function show(state,me,watching){
     const {players,match,t}=state,{sites,event,ids,seconds}=match
     const pane=el('adventure'),modern=pane.dataset.graphics!=='original'
-    const focused=atPoint(me,ids),site=sites[focused],lookup=id=>players.find(p=>p.id===id)
+    const report=me?.lastFinish
+    const result=report&&explainFinish(sites[report.id].rule,report)
+    const justFinished=result&&!me.run&&t-report.t<ticks(2)
+    const focused=justFinished?report.id:me?.run?.id??atPoint(me,ids),site=sites[focused],lookup=id=>players.find(p=>p.id===id)
+    const guide=justFinished?null:guidance(state,me,focused)
     const active=me?.run,final=event?.kind==='final',recent=match.history[0]
-    const danger=me&&players.find(p=>p.online&&p.run&&sites[p.run.id]?.owner===me.id&&p.id!==me.id)
-    const attacks=players.filter(p=>p.online&&p.run&&sites[p.run.id]?.owner&&sites[p.run.id].owner!==p.id)
-    if(round!==state.round){oldEvent=null;round=state.round;notice=0;lastAttack=null;signature=null;missed=null}
+    const attacks=attackGroups(players,sites,me?.id)
+    const danger=attacks.filter(a=>a.mine)
+    const total=danger.reduce((n,a)=>n+a.players.length,0)
+    const switched=round!==state.round||followed!==me?.id
+    if(round!==state.round){oldEvent=null;round=state.round;signature=null}
+    const lead=me?.rank===1
+    const alert=el('earned')
+    if(switched){
+      followed=me?.id;heard=report?.t;leading=lead
+      notice=recent?.n;alert.hidden=true;clearWarnings()
+    }
+    // Only a new attacker starts an emphasis. Reordering, leaving or replaying a
+    // snapshot must not restart it. Use the same clock as the host.
+    const keyOf=(a,p)=>a.id+'/'+p.id
+    const added=!switched&&danger.find(a=>a.players.some(p=>!previousAttackers.has(keyOf(a,p))))
+    previousAttackers=new Set(danger.flatMap(a=>a.players.map(p=>keyOf(a,p))))
+    if(added){highlight=added.id;until=t+ticks(1.2)}
+    if(t>=until||justFinished||!danger.some(a=>a.id===highlight))highlight=null
+    const onCourse=!!active||me?.scene!=='map'
+    if(!alert.hidden&&(t>=Number(alert.dataset.until)||alert.dataset.capture==='true'&&onCourse))alert.hidden=true
+    if(justFinished&&report.t!==heard&&report.status==='tie')cue?.('tie')
+    else if(lead!==leading&&me?.points>0)cue?.('lead')
+    heard=report?.t
+    leading=lead
     const timer=el('objective').firstElementChild
     el('adventure').classList.toggle('rush',final)
     content(timer.children[0],watching?me?.name||'Gast':final?'Final Rush':'○ '+(me?.held||0))
     content(timer.children[2],clock(seconds))
-    const time=active?((t-active.start)/fps-active.credit).toFixed(1).replace('.',',')+' s':''
-    const metric=active&&!['ride','speed','boss'].includes(site?.rule)?active.value+' · ':''
-    const header=active?disciplines[site?.rule]+' · '+metric+time:site?name(focused)+' · '+disciplines[site.rule]:'World Domination'
+    const time=active?(effective({time:t-active.start+1,credit:active.credit})/fps).toFixed(1).replace('.',',')+' s':''
+    const metric=active&&!['ride','speed','boss','tape'].includes(site?.rule)?active.value+' · ':''
+    const header=justFinished?result.headline+' · '+result.reason:active?
+      [disciplines[site.rule],metric+time,guide.short].filter(Boolean).join(' · '):site?name(focused)+' · '+disciplines[site.rule]:'World Domination'
     const symbol=site?.rule||''
     if(modern&&timer.dataset.discipline!==symbol){
       timer.dataset.discipline=symbol
       timer.querySelector('canvas')?.remove()
       if(symbol)timer.append(challengeIcon(symbol))
     }
-    const message=danger?'⚔ '+name(danger.run.id):event&&!final?eventInfo(event):''
-    content(timer.children[1],message&&seconds%6<2?message:header)
+    const message=total?'⚔ '+danger[0].players.length+' · '+name(danger[0].id):event&&!final?eventInfo(event):''
+    content(timer.children[1],!justFinished&&!active&&message&&seconds%6<2?message:header)
     const meter=el('objective').lastElementChild
     meter.max=final?Math.round(fps*120):match.end
     meter.value=match.end-t
     const ready=el('boot').hidden
-    const key=[state.round,ready,focused,me?.id,me?.scene,me?.missed?.t,active?.flawless,seconds,recent?.n,event?.until,scores.hidden,players.map(p=>[p.id,p.run?.id,p.online,p.points,p.scene,p.level].join('.')).join(',')].join('/')
+    // Keep the live comparison separate from the travel list and its keyboard focus.
+    const [label,title,tip,area,count,head,list]=el('brief').children
+    if(area.firstChild!==action)area.replaceChildren(action,numbers,progress,timeLine,reward,warnings)
+    const target=justFinished?result.headline:guide?.action||'10 Punkte/min pro Gebiet'
+    const duration=guide?.duration||''
+    const detail=justFinished?result.reason:guide?.details.join(' · ')||''
+    const prize=justFinished?result.detail:guide?.reward||''
+    content(action,target)
+    content(numbers,detail)
+    content(progress,guide?.progress||'')
+    content(timeLine,duration)
+    content(reward,prize)
+    const outcome=justFinished?report.status:''
+    if(action.dataset.outcome!==outcome)action.dataset.outcome=outcome
+    if(!scores.hidden){
+      const current=[target,detail,guide?.progress,duration,prize].filter(Boolean).join(' · ')
+      const previous=result&&!justFinished?'Letzter Lauf · '+name(report.id)+' · '+result.headline+' · '+result.reason+' · '+result.detail:''
+      content(review,[current,previous].filter(Boolean).join('\n'))
+    }
+    const key=[state.round,ready,focused,me?.id,me?.scene,report?.t,justFinished,active?.id,active?.flawless,seconds,recent?.n,event?.until,scores.hidden,highlight,total,players.map(p=>[p.id,p.name,p.run?.id,p.online,p.points,p.scene,p.level].join('.')).join(',')].join('/')
     if(key===signature)return
     signature=key
-    const alert=el('earned')
-    let popup='',icon=''
+    badge.hidden=!total
+    content(badge,total?'⚔ '+total:'')
+    badge.classList.toggle('urgent',highlight!=null)
+    star.setAttribute('aria-label','Punktestand'+(total?' · '+attackText(total)+' auf eigene Gebiete':''))
+    const summary=a=>name(a.id)+' · '+attackText(a.players.length)
+    const capture=a=>lookup(a.player)?.name+' · '+name(a.id)+' +'+a.points
+    const rows=attacks.map(a=>{
+      const row=node('span',name(a.id)+' · ')
+      row.append(node('span',attackText(a.players.length)))
+      row.classList.toggle('defend',a.mine)
+      row.classList.toggle('urgent',a.id===highlight)
+      return row
+    })
+    if(event&&recent)rows.push(node('span','Zuletzt · '+capture(recent)))
+    warnings.replaceChildren(...rows)
+    if(!scores.hidden){
+      details.replaceChildren(...attacks.map(a=>{
+        const row=node('p',a.players.map(p=>p.name).join(', '))
+        row.prepend(node('strong',(a.mine?'Dein Gebiet · ':'')+summary(a)))
+        return row
+      }))
+      if(recent)details.append(node('strong','Eroberungen'),...match.history.map(a=>node('p',capture(a))))
+    }
+    let popup='',icon='',mapCapture=false
     if(recent&&recent.n!==notice){
       notice=recent.n
-      if(recent.old!==recent.player)icon='capture'
-      popup=lookup(recent.player)?.name+' · '+name(recent.id)+' +'+recent.points
+      if(!onCourse){
+        mapCapture=true
+        if(recent.old!==recent.player)icon='capture'
+        popup=capture(recent)
+      }
     }
-    if(danger&&lastAttack!==danger.run.id){
-      icon=''
-      popup='⚔ '+danger.name+' greift '+name(danger.run.id)+' an'
-    }
-    lastAttack=danger?.run.id
-    if(event&&event.until!==oldEvent){oldEvent=event.until;icon=event.kind;popup=eventInfo(event)}
-    if(me?.missed&&me.missed.t!==missed){
-      missed=me.missed.t
-      if(t-missed<120){icon='';popup=name(me.missed.id)+' · '+me.missed.reason}
-    }
+    if(event&&event.until!==oldEvent){oldEvent=event.until;icon=event.kind;popup=eventInfo(event);mapCapture=false}
+    if(justFinished){popup='';alert.hidden=true}
     if(popup){
       alert.textContent=popup
       if(icon&&pane.dataset.graphics==='ultra')alert.prepend(challengeIcon(icon))
-      alert.hidden=false;alert.dataset.until=t+120
+      alert.hidden=false;alert.dataset.until=t+120;alert.dataset.capture=String(mapCapture)
     }
-    else if(t>Number(alert.dataset.until||0))alert.hidden=true
     const sorted=players.slice().sort((a,b)=>a.rank-b.rank)
-    const makeRow=p=>{
-      const row=node('button'),color=paint(p,players)
+    const renderRow=(row,p)=>{
+      const color=paint(p,players)
       row.dataset.seat=p.id
       row.style.setProperty('--flag',color)
+      row.style.setProperty('--ink',nameInk(color))
       row.className='flag-row'+(p.id===me?.id?' mine':'')
       const head=node('span');head.className='head';head.style.backgroundPositionY=(-p.skin*32)+'px'
-      const note=attacks.includes(p)?'⚔ ':'' 
+      const note=attacks.some(a=>a.players.includes(p))?'⚔ ':''
       const rank=p.projected&&final?' → '+p.projected:''
       const loc=p.scene==='level'?' · '+place(p):''
       const detail=p.online?note+'○ '+(p.held||0)+' · +'+(p.income||0)+'/min'+loc:'Offline'
-      row.append(node('small',p.rank+rank),head,node('strong',p.name),node('b',p.points+' ★'),node('em',detail))
+      row.replaceChildren(node('small',p.rank+rank),head,node('strong',p.name),node('b',p.points+' ★'),node('em',detail))
+      row.title=p.name+' · '+(p.personality?p.personality+' · ':'')+'Prognose '+(p.forecast||0)+' Punkte'
+    }
+    const makeRow=p=>{
+      const row=node('button')
+      renderRow(row,p)
       row.disabled=!watching||!p.online
       row.onclick=()=>view(p.id)
-      row.title=(p.personality?p.personality+' · ':'')+'Prognose '+(p.forecast||0)+' Punkte'
       return row
     }
     const board=el('board')
     content(board.firstElementChild,final?'Rang → Prognose':'Rangliste')
     reorder(board.querySelector('section'),sorted.map(makeRow),pane.classList.contains('animated'))
-    const [label,title,tip,area,count,head,list]=el('brief').children
     content(label,site?disciplines[site.rule]:'World Domination')
     content(title,site?name(focused):'Offene Welt')
-    const owner=lookup(site?.owner)
-    const desc=site?(owner?owner.name+' · '+resultText(site.rule,site.best):'Frei · +20 Punkte')+(site.rule==='ride'?' · Auf Yoshi ins Ziel reiten.':''):'Wähle einen Eingang auf der Karte oder per Schnellreise.'
-    content(tip,desc)
-    tip.style.color=owner?paint(owner,players):''
+    const owner=lookup(justFinished?report.owner:site?.owner)
+    const desc=site?(owner?owner.name+' · '+resultText(site.rule,justFinished?report.reference:site.best):''):'Wähle einen Eingang auf der Karte oder per Schnellreise.'
+    tip.style.color=owner?nameInk(paint(owner,players)):''
     const personal=me?.personal?.[focused]
-    const mine=personal?' · Eigener Rekord '+resultText(site.rule,personal):''
-    content(area,(active?(active.credit?'Zeitvorteil −'+active.credit+' s':'Kein Zeitvorteil'):site?warning(players,focused).length+' im Level':'10 Punkte/min pro Gebiet')+mine)
+    const mine=personal?'Eigener Rekord '+resultText(site.rule,personal):''
+    content(tip,site&&!justFinished&&!active?[desc,warning(players,focused).length+' im Level',mine].filter(Boolean).join(' · '):desc)
     const eventTitle=event&&titles[event.kind]+' · +'+event.bonus+' · '+clock((event.until-t)/fps)
     const missedStars=event?.kind==='stars'&&active&&!active.flawless&&event.targets.includes(active.id)
     const task=event&&eventTask(event,lookup(event.leader)?.name)+(missedStars?' In diesem Versuch kannst du noch das Gebiet erobern, der Bonus ist verloren.':'')
@@ -125,11 +235,11 @@ export function flags(travel,view,close,retreatKey){
       count.replaceChildren(heading,node('span',task))
     }
     else content(count,ids.filter(id=>!sites[id].owner).length+' freie Gebiete')
-    head.hidden=!event&&!attacks.length&&!match.history.length
-    content(head,event?'Bonusgebiete':attacks.length?'Angriffe':'Eroberungen')
+    head.hidden=!event&&!match.history.length
+    content(head,event?'Bonusgebiete':'Eroberungen')
     const onMap=ready&&me?.scene==='map',side=scores.hidden
-    const hint=ready&&me?.scene==='level'?retreatKey()+' · Zurück zur Karte':'Weltkarte'
-    const attackRows=attacks.map(p=>node('p',p.name+' ⚔ '+name(p.run.id)))
+    const hint=ready&&me?.scene==='level'?keyLabel('retreat')+' · Zurück zur Karte':'Weltkarte'
+    const enter=onMap&&!watching?'Ziel wählen, mit '+keyLabel('jump')+' betreten':''
     if(event){
       // Keep button identity across clock updates and keyboard navigation.
       const buttons=event.targets.map(id=>{
@@ -145,15 +255,14 @@ export function flags(travel,view,close,retreatKey){
       })
       if(buttons.some((b,i)=>list.children[i]!==b)||buttons.length!==list.querySelectorAll('button').length)list.replaceChildren(...buttons)
       for(const row of list.querySelectorAll('p'))row.remove()
-      list.append(...attackRows)
-    }else list.replaceChildren(...(attacks.length?attackRows:match.history.map(a=>node('p',lookup(a.player)?.name+' · '+name(a.id)+' +'+a.points))))
+    }else list.replaceChildren(...match.history.map(a=>node('p',capture(a))))
     const container=side?rail:scores
     if(picker.parentElement!==container)container.append(picker)
-    content(rail.querySelector('p'),watching?'Zuschauermodus':onMap?'Ziel wählen, mit B betreten':hint)
+    content(rail.querySelector('p'),watching?'Zuschauermodus':enter||hint)
     if(!side){
-      content(scores.querySelector('p'),[desc+mine,event?eventTitle+' · '+task+' '+event.targets.map(name).join(', '):'',final?'Pfeil = erwarteter Endrang bei gleichbleibendem Besitz, vor Auszeichnungen.':''].filter(Boolean).join(' · '))
-      scores.querySelector('section').replaceChildren(...sorted.map(makeRow))
-      content(scores.querySelector(':scope > small'),watching?'Spieler zum Zuschauen wählen':onMap?'Schnellreise · Level wählen, dann mit B betreten':hint)
+      content(description,[site?name(focused)+' · '+disciplines[site.rule]:'',desc,mine,event?eventTitle+' · '+task+' '+event.targets.map(name).join(', '):'',final?'Pfeil = erwarteter Endrang bei gleichbleibendem Besitz, vor Auszeichnungen.':''].filter(Boolean).join(' · '))
+      scoreRows(scores.querySelector('section'),sorted,watching,view,renderRow)
+      content(scores.querySelector(':scope > small'),watching?'Spieler zum Zuschauen wählen':onMap?'Schnellreise · '+enter:hint)
     }
     picker.hidden=!side&&(watching||!onMap)
     if(!picker.hidden){
@@ -184,7 +293,10 @@ export function flags(travel,view,close,retreatKey){
       }
     }
   }
-  return {show,reset(){signature=null;picker.hidden=true;picker.replaceChildren();delete picker.dataset.current;rail.append(picker)}}
+  const review=node('aside')
+  review.className='target-review'
+  description.before(review,details)
+  return {show,reset(){clearWarnings();signature=null;heard=null;followed=null;round=null;picker.hidden=true;picker.replaceChildren();delete picker.dataset.current;rail.append(picker)}}
 }
 
 const crown=[

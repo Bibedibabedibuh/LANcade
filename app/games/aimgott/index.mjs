@@ -1,4 +1,5 @@
-import { Presentation, honors } from '../../presentation.mjs';
+import { Presentation } from '../../presentation.mjs';
+import { markAwards } from './marks.mjs';
 import { maps, mapChoices } from '../../public/aimgott/maps.js';
 import { MODES, ITEMS, MAX_GOAL, defaultRules, validRates } from '../../public/aimgott/perks.js';
 import { BOT_LEVELS, CAPACITY, makeLobby, ShootingRange } from './range.mjs';
@@ -67,7 +68,8 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
     for (const {ws,id} of viewers) {
       if (ws.bufferedAmount > 65536 && running()) continue;
       const preview = round?.preview(id);
-      ws.send(preview ? JSON.stringify({type:'state', state:{...snapshot,preview}}) : data);
+      const lateCounts = state.phase === 'finished' ? round.lateCounts.get(id) : undefined;
+      ws.send(preview || lateCounts ? JSON.stringify({type:'state', state:{...snapshot,preview,lateCounts}}) : data);
     }
   }
   function changed() {
@@ -81,16 +83,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
     if (paused !== !!round.state.nextStageAt && running()) onPause?.(!paused);
     const {now, places, players} = round.state;
     if (!running()) {
-      const finalists = players.filter(p => !p.dnf).map(p => ({
-        ...p, wins: round.state.winners.filter(id => id === p.id).length,
-      }));
-      const awards = teams ? [] : honors(finalists, [['wins', 'Rundensieger', 'Meiste gewonnene Runden']]);
-      const fastest = finalists.filter(p => p.bestMs != null).sort((a,b) => a.bestMs - b.bestMs);
-      if (finalists.length > 1 && fastest.length && fastest[0].bestMs !== fastest[1]?.bestMs) {
-        awards.push({id: fastest[0].id, name: 'Blitzreaktion', goal: 'Schnellster Treffer',
-          result: fastest[0].bestMs + ' ms', points: 0, honor: true});
-      }
-      podium.begin(finalists.length, awards, broadcast);
+      podium.begin(players.filter(p => !p.dnf).length, markAwards(round.state), broadcast);
     }
     if (event || now - lastFrame >= 100) broadcast();
     if (!running()) {
@@ -228,10 +221,13 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
     if (msg.type !== 'shoot' || !running()) return;
     advance();
     if (closed || !running()) return;
-    const verdict = round.shoot(client.id, msg);
+    // Echo a local sequence only on private replies. It has no role in scoring.
+    const attempt = Number.isSafeInteger(msg.attempt) && msg.attempt > 0 ? msg.attempt : undefined;
+    const reply = data => send(client, {...data, attempt});
+    const verdict = round.shoot(client.id, msg, reply);
     if (verdict === 'hit' && round.state.nextStageAt) onPause?.(true);
     if (verdict === 'hit') broadcast();
-    if (verdict === 'miss') send(client, {type: 'miss', until: player(client.id).cooldownUntil});
+    if (verdict === 'miss') reply({type: 'miss', until: player(client.id).cooldownUntil});
   }
   function watch(ws,user) {
     send({ws},{type:'welcome',id:user.id});

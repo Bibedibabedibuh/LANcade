@@ -22,6 +22,29 @@ function attackSeed(kind){
   return Math.round(((desired-1013904223/2**32+1)%1)*2**32/1664525)
 }
 function run(g,frames){for(let i=0;i<frames;i++)tick(g)}
+test('Survival Phantom follows the corridor, falls back below 30% and checks jump landings',()=>{
+  function fly({mode='survival',bot=1,hp=22,bullet=false,ship=1}={}){
+    const g=match({mode})
+    const p=g.players[ship]
+    // This seeded decision attempts a jump. No wave or loot interferes.
+    Object.assign(p,{bot,hp,brain:1,wave:20,y:180,gap:100})
+    if(bullet)p.bullets.push({id:++p.uid,x:p.x,y:100,t:0,vx:0,vy:0})
+    if(bot<0)p.actions.special=true
+    tick(g)
+    return p
+  }
+  const cautious=fly({bullet:true})
+  assert.ok(Math.abs(cautious.aimX-100)<=22)
+  assert.equal(cautious.aimY,230)
+  assert.equal(cautious.special,0)
+  const clear=fly({hp:23})
+  assert.equal(clear.aimY,156)
+  assert.equal(clear.special,4.5)
+  assert.equal(fly({bot:-1,bullet:true}).special,4.5)
+  assert.equal(fly({mode:'score'}).aimY,262)
+  assert.equal(fly({mode:'score',bullet:true}).special,4.5)
+  assert.equal(fly({ship:0}).aimY,156)
+})
 test('eleven unique 500-point awards compare final statistics, keeping the original first kill',()=>{
   const g=match({},11)
   const [a,b,c,d,e,f,h,i,j,k,l]=g.players
@@ -66,7 +89,7 @@ test('each payout reorders the board without feeding back into the original stan
   }
   assert.deepEqual(scoreAt(rows,'team',g.awards,2).map(p=>p.rank),[1,1,2])
   assert.deepEqual(scoreAt(rows,'boss',g.awards,2).map(p=>p.slot),[1,0,2])
-  assert.deepEqual(scoreAt(rows,'survival',g.awards,2).map(p=>p.rank),[1,1,1])
+  assert.deepEqual(scoreAt(rows.map(p=>({...p,lives:3-p.slot})),'survival',g.awards,2).map(p=>p.slot),[0,1,2])
   assert.equal(standings(g)[0].score,800)
 })
 test('one skill bonus for the leader, a second earned bonus for the trailing pilot and all titles retained',()=>{
@@ -92,8 +115,8 @@ test('duration scales each award by completed seconds, with a two-minute floor',
     assert.equal(achievementPoints(seconds),expected)
   }
 })
-test('early stops and Endless use actual play time for bonuses, thresholds and score reveals',()=>{
-  for(const mode of ['score','sabotage','endless','boss']){
+test('early stops use actual play time for bonuses, thresholds and score reveals',()=>{
+  for(const mode of ['score','sabotage','boss']){
     const g=match({minutes:60,mode},3),[leader,mid,rear]=g.players
     leader.score=20000;mid.score=10000
     Object.assign(rear,{groundKills:2,loot:4,novaBest:3,earlyHits:1})
@@ -108,7 +131,7 @@ test('early stops and Endless use actual play time for bonuses, thresholds and s
     }
   }
 })
-test('scaled team awards use team totals and Survival keeps the original distance thresholds',()=>{
+test('scaled team awards use team totals and Survival uses reserve deficits',()=>{
   const g=match({mode:'team',minutes:20},4),[a,b,c,d]=g.players
   g.time=1200
   a.score=15000;c.score=10000;b.score=5000
@@ -117,11 +140,11 @@ test('scaled team awards use team totals and Survival keeps the original distanc
   assert.equal(rows.find(p=>p.slot===3).bonus,15000)
   assert.equal(rows.find(p=>p.slot===1).value,20000)
   g.mode='survival'
-  a.distance=b.distance=c.distance=1000
-  d.distance=640
+  g.time=60
+  d.deaths.push(120,240)
   const last=finalScores(g).at(-1)
-  assert.equal(last.bonus,15000)
-  assert.equal(last.value,640)
+  assert.equal(last.bonus,1500)
+  assert.equal(last.value,1)
   assert.equal(last.rank,4)
 })
 test('up to three earned titles pay 500 each in short games, using the original median throughout the reveal',()=>{
@@ -148,17 +171,16 @@ test('eligibility follows the original median and mode, independent of unequal t
   const bonus=mode=>{g.mode=mode;return finalScores(g).find(p=>p.slot===3).bonus}
   assert.equal(bonus('score'),1000)
   d.score=201
-  assert.equal(bonus('endless'),500)
+  assert.equal(bonus('score'),500)
   a.bosses=b.bosses=c.bosses=1
   assert.equal(bonus('boss'),1000)
   d.bosses=1
   assert.equal(bonus('boss'),500)
   d.score=200
   assert.equal(bonus('boss'),1000)
-  a.distance=b.distance=c.distance=300
-  d.distance=121
+  d.deaths=[]
   assert.equal(bonus('survival'),500)
-  d.distance=120
+  d.deaths.push(120)
   assert.equal(bonus('survival'),1000)
   b.team=0
   d.score=1400
@@ -170,7 +192,7 @@ test('eligibility follows the original median and mode, independent of unequal t
   assert.equal(bonus('team'),1500)
   a.bosses=b.bosses=c.bosses=3
   assert.equal(bonus('boss'),1500)
-  a.distance=b.distance=c.distance=480
+  d.deaths.push(480)
   assert.equal(bonus('survival'),1500)
 })
 test('Pechvogel starts after respawn protection and counts at most one hit per return',()=>{
@@ -285,14 +307,14 @@ test('salvage is personal and expires harmlessly eight active seconds after resp
   }
 })
 test('speed tiers affect combat awards only in point modes',()=>{
-  for(const mode of ['score','team','endless','survival','boss','sabotage']){
+  for(const mode of ['score','team','survival','boss','sabotage']){
     for(const [y,bonus] of [[141,0],[140,5],[61,5],[60,10]]){
       const g=match({mode,catchup:0}),[p]=g.players
       p.y=y;p.wave=20
       p.enemies.push({type:'dart',x:200,y:90,hp:0,max:5,w:10,h:10})
       p.items.push({type:'cash',x:p.x,y})
       tick(g)
-      assert.equal(p.score,450+(['score','team','endless'].includes(mode)?bonus:0),mode+' '+y)
+      assert.equal(p.score,450+(['score','team'].includes(mode)?bonus:0),mode+' '+y)
     }
   }
 })
@@ -358,8 +380,8 @@ test('catch-up targets require sustained deficit and grant a weapon level only o
     assert.equal(c.up[2],1)
   }
 })
-test('two final bonus targets, short incoming attacks only and no finale in Endless',()=>{
-  for(const mode of ['score','endless']){
+test('two final bonus targets, short incoming attacks only and no timed finale in Survival',()=>{
+  for(const mode of ['score','survival']){
     const g=match({mode,minutes:1,catchup:0}),[a,b]=g.players
     a.wave=b.wave=20
     for(const time of [45,51]){
@@ -584,7 +606,7 @@ test('fatal terrain pauses only its own instance, reduces equipment and permits 
   assert.equal(p.hp,100)
   assert.ok(p.distance>before)
 })
-test('rankings respect ties, team totals, boss kills and survival distance',()=>{
+test('rankings respect ties, team totals, boss kills and survival lives',()=>{
   const g=match({},4)
   g.players.forEach((p,i)=>{p.score=[5,5,0,1][i];p.bosses=i;p.distance=3-i})
   assert.deepEqual(standings(g).map(a=>a.rank),[1,1,3,4])
@@ -1196,7 +1218,7 @@ test('boss muzzle flash starts on the salvo tick and breakup keeps the defeated 
   }
 })
 test('all ten sectors spawn their guard and multipart boss and advance linearly',()=>{
-  const g=match({mode:'endless'}),p=g.players[0]
+  const g=match({mode:'survival'}),p=g.players[0]
   for(let i=0;i<10;i++){
     assert.equal(p.stage,i)
     p.scroll=1800;tick(g)
@@ -1297,14 +1319,14 @@ test('bonus drops are independent even with better loot enabled',()=>{
     assert.equal(p.distance-q.distance,type==='teleport'?180:0)
   }
 })
-test('a teleport skips one wave and updates survival rankings for its pilot only',()=>{
+test('a teleport skips one wave without advancing Survival rank',()=>{
   const g=match({mode:'survival'}),[p,q]=g.players
   p.items.push({type:'teleport',x:p.x,y:p.y})
   tick(g)
   assert.equal(p.scroll-q.scroll,180)
   assert.equal(p.wave,2)
   assert.equal(q.wave,1)
-  assert.equal(standings(g)[0].value,180)
+  assert.deepEqual(standings(g).map(a=>[a.value,a.rank]),[[3,1],[3,1]])
   tick(g)
   assert.equal(p.wave,2)
   assert.deepEqual(p.enemies,q.enemies)
@@ -1667,11 +1689,15 @@ test('each sector has a distinct 16-bar score with valid notes and a boss arrang
   })
   assert.equal(themes.size,10)
 })
-test('twelve independent AI pilots run all six modes with finite coordinates',()=>{
-  for(const mode of ['score','survival','team','boss','endless','sabotage']){
+test('twelve independent AI pilots run all five modes with finite coordinates',()=>{
+  for(const mode of ['score','survival','team','boss','sabotage']){
     const g=createMatch(roster.map((p,i)=>({...p,bot:i%3})),{minutes:1,mode,difficulty:3},1234)
     run(g,3800)
-    assert.equal(g.finished,mode!=='endless')
+    if(mode==='survival'){
+      for(let i=0;i<60*900&&!g.finished;i++)tick(g)
+      assert.ok(g.players.filter(p=>p.outAt==null).length<=1)
+    }
+    assert.equal(g.finished,true,mode)
     for(const a of standings(g)){
       assert.ok(Number.isFinite(a.x+a.y+a.best+a.score))
       assert.ok(a.best>0)
@@ -1680,7 +1706,7 @@ test('twelve independent AI pilots run all six modes with finite coordinates',()
 })
 test('a lone host can launch without bots except when Team Battle needs a second team',t=>{
   const host=roster[0]
-  for(const mode of ['score','survival','boss','endless','sabotage','team']){
+  for(const mode of ['score','survival','boss','sabotage','team']){
     const room=createGame({host})
     t.after(()=>room.close())
     const socket=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,close(){},send(m){this.frame=JSON.parse(m)}})

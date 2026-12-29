@@ -6,7 +6,7 @@ Der Standardmodus ist [World Domination](Jump-Mania.md). Die Beschreibungen der 
 
 Breitbild ist vorerst deaktiviert. Alle Geräte verwenden das Originalformat mit 256 × 224 Bildpunkten. Die Schaltfläche ist ausgeblendet. Gespeicherte Einstellungen bleiben erhalten und haben derzeit keine Wirkung.
 
-Der Browser führt den aus der US-Cartridge generierten Spielcode von [SuperMarioWorldRecomp 0.15.17](https://github.com/mstan/SuperMarioWorldRecomp/tree/v0.15.17) mit [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp/tree/af3c34538dcd59c0c690fac1a7f97945c1d7915a) aus. Die Spiellogik, die Interpreterpfade und die Audioausgabe bleiben erhalten. Für die Bildausgabe nutzt Jump Mania einen [eigenen Renderer](../build/jumpprix-wasm/renderer.c). Ein [Adapter](../build/jumpprix-wasm/scene.c) liest während des Spielablaufs die Kacheln, Paletten, Sprite-Daten, Fenster und Scrollwerte aus dem Grafikzustand der Recompilation. Er berücksichtigt Änderungen innerhalb eines Bildes. Die US-Cartridge wird weiterhin auf dem Host benötigt.
+Der Browser führt den aus der US-Cartridge generierten Spielcode von [SuperMarioWorldRecomp 0.15.17](https://github.com/mstan/SuperMarioWorldRecomp/tree/v0.15.17) mit [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp/tree/af3c34538dcd59c0c690fac1a7f97945c1d7915a) aus. Die Spiellogik, die Interpreterpfade und die Audioausgabe bleiben erhalten. Für die Bildausgabe nutzt Jump Mania einen [eigenen Renderer](../build/jumpprix-wasm/renderer.c). Ein [Adapter](../build/jumpprix-wasm/scene.c) liest während des Spielablaufs die Kacheln, Paletten, Sprite-Daten, Fenster und Scrollwerte aus dem Grafikzustand der Recompilation. Er berücksichtigt Änderungen innerhalb eines Bildes. Windows und Android laden Spielkern und vorbereiteten Startzustand aus dem privaten Verzeichnis `app/jumpprix-pack`. Die Builds prüfen Prüfsummen, Dekompression, WebAssembly und Weltkarte. Bei fehlenden Daten bricht der Paketbau ab. Der Startzustand enthält die vollständigen Cartridge-Bänke im Arbeitsspeicher der Engine. Die US-Cartridge wird separat nur zur Neuerzeugung benötigt.
 
 Der Renderer ordnet die Ebenen nach Priorität, mischt die Farben und berechnet die Helligkeit. Im Browser werden die Besitzmarkierungen und Mitspieler mit der Maske der lokalen Sprites zusammengesetzt. Text und Bedienelemente bleiben in einer eigenen Ebene. Der Host prüft die Partie unabhängig von diesen lokalen Einblendungen.
 
@@ -155,6 +155,7 @@ Die neun lokalen Archive heißen `Rosalina Player Sprite.zip`, `Vivian_v1.0.0.zi
 ```powershell
 node build/jumpprix-sprites.cjs "C:/Temp/Super Mario World (USA).sfc" "C:/Temp/supermariowar_2026-05-25_windows/supermariowar/data" "C:/Temp/SMW/JumpPrix" "C:/Temp/SMW/Players"
 python -B build/jumpprix-wasm/build.py
+node build/jumpmania.mjs "C:/Temp/Super Mario World (USA).sfc"
 node tests/jumpprix-wasm.mjs
 node tests/jumpprix-scenes.mjs
 node tests/jumpprix-bots.mjs
@@ -164,7 +165,7 @@ node tests/jumpprix-missions.mjs
 ./Build.ps1
 ```
 
-Der [WebAssembly-Bau](../build/jumpprix-wasm/README.md) benötigt zusätzlich die lokale Recompilation. Die Grafikgenerierung erzeugt neben den Rennbögen die Datei `out/jumpprix/wasm/custom.h` mit Kacheln und RGB555-Paletten. Die Archive bleiben außerhalb der Anwendung.
+Der [WebAssembly-Bau](../build/jumpprix-wasm/README.md) benötigt zusätzlich die lokale Recompilation. Die Grafikgenerierung erzeugt neben den Figurenbögen die Datei `out/jumpprix/wasm/custom.h` mit Kacheln und RGB555-Paletten. Die Archive bleiben außerhalb der Anwendung.
 
 Der Routentest prüft die Levelauswahl, die zulässigen Tasten und das Abbrechen einer geübten Folge bei einer abweichenden Position. Der Missionslauf startet eine eigene Spielinstanz pro Fall von der Karte und wertet die normalen Serverereignisse mit `gains` und `competition` aus. Die Standardprüfung verwendet „Schwer“ mit festen Zufallswerten für vergleichbare Versuche. Ein einzelner Erfolg belegt die Erreichbarkeit, keine Erfolgsquote über verschiedene Spielstände oder Schwierigkeitsgrade. „Ganze Welt“ ist kein Teil dieser Zonenmatrix. Dort hängen die verfügbaren Wege vom gemeinsamen Spielstand ab.
 

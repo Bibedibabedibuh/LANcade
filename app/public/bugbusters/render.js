@@ -9,6 +9,8 @@ import {finale} from './finale.js'
 
 const reduced=globalThis.LANcadeMotion
 const narrow=matchMedia('(max-aspect-ratio: 6/5)')
+const handheld=/Android|LANcadeHandheld|iPhone|iPad|iPod/i.test(navigator.userAgent)||
+ navigator.userAgentData?.mobile||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
 const t=(de,en)=>document.documentElement.lang==='en'?en:de
 export function sample(el,shell,four){
  const art=palette(el),actors=cast(art),list=hues(four)
@@ -22,7 +24,7 @@ export function sample(el,shell,four){
 
 export function renderer(canvas){
  const art=palette(canvas),actors=cast(art),effects=sparks(art),{grid}=boards(art,actors,t,effects)
- const {library,restored,info,attack,clock}=hud(art,actors,t)
+ const {library,restored,info,attack,clock,reserve}=hud(art,actors,t)
  const opponents=monitor(art,actors,t)
  const {g,txt,center,box,group,piece,white,accent,yellow,red}=art
  const ocean=document.createElement('canvas'),sea=palette(ocean)
@@ -30,10 +32,14 @@ export function renderer(canvas){
  let view,lastDraw=0,reaction
  // The retro filter samples #field alone. Blend glows and antialiased
  // edges against an opaque background before passing it the frame.
- function backdrop(compact){
+ function backdrop({compact,ms,still}){
   const vw=compact?720:1440,vh=compact?1296:810
   const ratio=Math.max(1,innerWidth)/Math.max(1,innerHeight)
-  const width=Math.min(4096,Math.round(Math.max(compact?720:1536,ratio*(compact?1296:864))))
+  // Keep the original minimum and handheld resolution. Limit only the extra
+  // desktop pixels, including when a window moves between different DPI displays.
+  const base=Math.max(compact?720:1536,ratio*(compact?1296:864))
+  const native=handheld?0:Math.min(innerWidth*devicePixelRatio,Math.sqrt(2304000*ratio))
+  const width=Math.min(4096,Math.round(Math.max(base,native)))
   const height=Math.min(4096,Math.max(1,Math.round(width/ratio)))
   if(ocean.width!==width||ocean.height!==height){
    canvas.width=width;canvas.height=height
@@ -46,6 +52,10 @@ export function renderer(canvas){
   }
   g.resetTransform()
   g.drawImage(ocean,0,0)
+  if(!still){
+   g.setTransform(height/810,0,0,height/810,0,0)
+   art.plankton(width*810/height,ms)
+  }
   const scale=Math.min(width/vw,height/vh)
   g.setTransform(scale,0,0,scale,(width-vw*scale)/2,(height-vh*scale)/2)
   g.lineJoin='round';g.lineCap='round'
@@ -67,20 +77,21 @@ export function renderer(canvas){
   group(x+shake,y+phase*4,z*((flinch?.9:1)-retreat),()=>actors.boss(pose,phase,tier,(target-4)/4),-.085+phase*.035)
  }
  function feedback(v,x,y,s){
-  if(!reaction?.msg||v.p.finish!=null)return
+  if(!reaction?.msg||v.p.finish!=null||v.following||v.swapWarning)return
   const big=reaction.chain&&!v.p.active
-  const cy=big?y+s*3.6:y-27
-  box(x+s*4.5-146,cy-(big?32:17),292,big?64:34,'#031932f5',10)
-  center(reaction.msg,x+s*4.5,cy,big?42:21,big?yellow:accent)
+  // Keep the entire grid readable even when the stack reaches the top.
+  const cy=v.rival&&!v.compact?20:y-27
+  box(x+s*4.5-146,cy-17,292,34,'#031932f5',10)
+  center(reaction.msg,x+s*4.5,cy,big?27:21,big?yellow:accent)
  }
  function regular(v){
   txt('P I X E L',73,63,29,accent,'left','Georgia',400)
   txt('Plague',67,132,99,white,'left','Georgia',400)
-  mascot(v,251,344,3.15)
+  mascot(v,251,348,v.options.mode==='boss'?2.78:3.05)
   library(v)
   grid(v.p,525,55,50,v)
   if(v.players.length>1){
-   opponents(v,clock)
+   opponents.panel(v,clock,reserve)
    attack(v,1026,751)
   }else{
    info(v)
@@ -93,8 +104,9 @@ export function renderer(canvas){
   grid(v.p,49,94,47,v,true)
   grid(v.rival,968,94,47,v,true)
   mascot(v,719,178,2.25)
-  group(589,257,.8,()=>info(v,0,72))
-  attack(v,565,755)
+  // Reserve two independent lines for target and counterattack below the chain.
+  group(600,265,.73,()=>info(v,0,72))
+  attack(v,600,755)
   feedback(v,49,94,47)
  }
  function memory(v){
@@ -107,7 +119,7 @@ export function renderer(canvas){
    group(0,0,factor,()=>{
     txt('P I X E L',59,64,28,accent,'left','Georgia',400)
     txt('Plague',54,132,95,white,'left','Georgia',400)
-    mascot(v,216,341,3)
+    mascot(v,216,348,2.95)
     txt(t('TEAMFORTSCHRITT','TEAM PROGRESS'),45,536,20,accent)
     txt(Math.round(v.ratio*100)+' %',359,536,24,white,'right')
     box(45,566,315,9,'#18566b',4)
@@ -119,7 +131,7 @@ export function renderer(canvas){
      txt(q.quit?'–':q.kills,359,row,23,tint,'right')
     })
    })
-   v.preview=[1440-302*factor,541*factor]
+   v.preview=[1440-363*factor,541*factor]
    grid(p,x,y,size,v)
    group(1440-396*factor,0,factor,()=>info(v,32,90))
    if(reaction?.msg)center(reaction.msg,720,y-34,20,accent)
@@ -136,8 +148,8 @@ export function renderer(canvas){
   center(p.name.slice(0,12),w/2,46,25*f,p.tint||accent)
   txt(clock(v.seconds),w-36,46,44*f,v.seconds<=10?red:white,'right')
   g.save()
-  g.beginPath();g.rect(x-18,y-20,visible*s+36,s*14+42);g.clip()
-  v.preview=[w/2-60,h-94]
+  g.beginPath();g.rect(x-18,y-20,visible*s+36,h-y+20);g.clip()
+  v.preview=[w/2-60,h-116]
   grid(p,x-start*s,y,s,{...v,viewport:{x,w:visible*s}})
   g.restore()
   if(cols>visible){
@@ -148,7 +160,8 @@ export function renderer(canvas){
   txt(progress.left+' / '+progress.total+t(' VIREN',' VIRUSES'),36,u,26*f,accent)
   p.next.forEach(([a,b],i)=>piece(w/2+(i?10:-106),u-22,46,a,b,v.prefs.shell))
   const status=players.length+t(' SPIELER',' PLAYERS')
-  txt(status,w-36,u,22*f,white,'right')
+  if(v.options.hold&&!overview)reserve(v,w-194,u-36)
+  else txt(status,w-36,u,22*f,white,'right')
   if(v.team)center(v.team.map(i=>players.find(q=>q.field===i)?.name.slice(0,3).toUpperCase()).join(' + '),w/2,u+39,19,yellow)
   else if(reaction?.msg)center(reaction.msg,w/2,u+39,19,accent)
  }
@@ -162,11 +175,12 @@ export function renderer(canvas){
   grid(p,72,200,64,v)
   txt(t('DANACH','NEXT'),38,1150,20,accent)
   p.next.forEach(([a,b],i)=>piece(132+i*102,1128,45,a,b,v.prefs.shell))
-  txt(t('BESTE KETTE','BEST CHAIN')+(p.best?'  ×'+p.best:'  –'),411,1152,20,accent)
+  if(options.hold)reserve(v,510,1110)
+  txt((options.hold?t('KETTE','CHAIN'):t('BESTE KETTE','BEST CHAIN'))+(p.best?'  ×'+p.best:'  –'),options.hold?362:411,1152,20,accent)
   const evt=v.progress,mode=options.mode
   const status=mode==='boss'?'Boss '+evt.tier+' · '+evt.left+' HP':mode==='swap'?t('Feld ','Board ')+p.field+' · '+evt.left+t(' Viren',' viruses'):mode==='rush'?p.kills+t(' entfernt',' cleared'):survival(mode)?evt.alive+t(' im Spiel',' still in'):t('Bibliothek','Library')+'  '+Math.round(v.ratio*100)+' %'
   txt(status,38,1208,23,accent)
-  if(evt.next)txt((mode==='swap'?t('Wechsel','Swap'):t('Welle','Wave'))+' · '+Math.max(0,Math.ceil((evt.next-v.time)/1000))+' s',38,1244,21,yellow)
+  if(evt.next&&!v.lastEventPassed)txt((mode==='swap'?t('Wechsel','Swap'):t('Welle','Wave'))+' · '+Math.max(0,Math.ceil((evt.next-v.time)/1000))+' s',38,1244,21,yellow)
   attack(v,315,1206)
   feedback(v,72,200,64)
  }
@@ -180,7 +194,8 @@ export function renderer(canvas){
   v.cues=effects.live(now)
   v.team=v.cues.findLast(e=>e.team?.length>1)?.team
   const final=v.outro
-  backdrop(v.compact)
+  backdrop(v)
+  if(final||v.compact||v.overview||v.rival||v.options.mode==='shared')opponents.reset()
   if(final)finish(v)
   else if(v.options.mode==='shared')memory(v)
   else if(v.overview){
@@ -191,11 +206,22 @@ export function renderer(canvas){
   else if(v.rival)duel(v)
   else regular(v)
   if(!final&&!v.overview){
+   if(v.series){
+    const {number,target,infection}=v.series
+    const wins=v.ownWins??v.p.wins
+    const score=infection==null?t('Siege ','Wins ')+wins+'/'+target:
+     wins+' : '+infection+t(' · Ziel ',' · Goal ')+target
+    const x=v.compact?153:222,y=v.compact?1270:782
+    box(x-147,y-18,294,36,'#031932e8',10,'#60ffdb55',1)
+    center(t('Runde ','Round ')+number+'  ·  '+score,x,y,20,yellow)
+   }
    const swap=v.options.mode==='swap'
-   const warn=swap&&v.progress.next-v.time<=3000&&v.progress.next<v.end
+   const warn=v.swapWarning
    if(warn||v.following){
     const message=warn?t('WECHSEL IN ','SWAP IN ')+Math.ceil((v.progress.next-v.time)/1000):
-     swap?t('FELD SAUBER · WARTE AUF WECHSEL','CLEAN · WAIT FOR SWAP'):t('AUSGESCHIEDEN · ZUSCHAUEN','ELIMINATED · WATCHING')
+     v.options.mode==='short'?t('FELD SAUBER · ZUSCHAUEN','CLEAN · WATCHING'):
+     !swap?t('AUSGESCHIEDEN · ZUSCHAUEN','ELIMINATED · WATCHING'):
+     v.lastEventPassed?t('FELD SAUBER · TEAM SPIELT','CLEAN · TEAM PLAYING'):t('FELD SAUBER · WARTE AUF WECHSEL','CLEAN · WAIT FOR SWAP')
     const x=v.compact?360:720,y=v.compact?166:29
     box(x-207,y-21,414,42,'#031932',9)
     center(message,x,y,21,warn?yellow:accent)
@@ -204,13 +230,20 @@ export function renderer(canvas){
  }
  return {
   update(input){
-   const {p,options,end,time}=input
-   view={...input,ratio:input.progress.total?1-input.progress.left/input.progress.total:Math.max(0,1-remaining(p)/goal(options)),seconds:Math.max(0,Math.ceil((end-Math.max(0,time))/1000)),
+   const {p,options,end,time,progress}=input
+   const lastEventPassed=end!=null&&progress.next>=end
+   const swapWarning=options.mode==='swap'&&!lastEventPassed&&progress.next-time<=3000
+   let guideStart
+   if(options.mode==='shared'&&time>=0&&p.active&&!p.quit&&!input.spectating&&!input.overview&&!input.outro&&!reduced.matches){
+    const same=view?.p.id===p.id&&view.p.pair===p.pair&&view.round===input.round&&view.guideStart!=null
+    guideStart=same?view.guideStart:performance.now()
+   }
+   view={...input,guideStart,lastEventPassed,swapWarning,ratio:progress.total?1-progress.left/progress.total:Math.max(0,1-remaining(p)/goal(options)),seconds:Math.max(0,Math.ceil((end-Math.max(0,time))/1000)),
     mode:newModes[options.mode]?.toUpperCase()||(options.mode==='short'?t('KURZSCHLUSS','SHORT CIRCUIT'):options.mode==='focus'?t('INFEKTIONSHERDE','HOTSPOTS'):'SPRINT')}
    draw()
   },
   tick(now){if(view&&now-lastDraw>=32&&!reduced.matches)draw(now)},
-  reset(){view=null;reaction=null;effects.reset()},
+  reset(){view=null;reaction=null;effects.reset();opponents.reset()},
   react(pose,msg,chain,count,ms=780){reaction={pose,msg,chain,until:performance.now()+ms}},
   cue:effects.cue,
   draw

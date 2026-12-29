@@ -76,6 +76,21 @@ export function zonePad(r,area,mask){
 // player during an overworld process, a warp or an ordinary level return.
 export function zoneStep(game,area,keys){
   const r=game.ram(),loading=r[0x100]===12
+  // Chocolate Island 2 reads the native timer digits at the second pipe
+  // ($05:DB82). The race clock replaces the countdown, leaving 300 (tens
+  // digit zero) permanently on the slow branch. Keep its private 40-frame
+  // cadence for both players and verifiers, without music or a time-out.
+  if(r[256]===20&&r[0x13bf]===36&&!r[0x1493]&&!r[0x9d]&&!r[0x13d4]){
+    if(!r[0xf30]){
+      r[0xf30]=39
+      const time=100*r[0xf31]+10*r[0xf32]+r[0xf33]
+      if(time>0){
+        r[0xf31]=Math.floor((time-1)/100)
+        r[0xf32]=Math.floor((time-1)/10)%10
+        r[0xf33]=(time-1)%10
+      }
+    }else r[0xf30]--
+  }
   // The verifier saw the finish. Skip only the event and automatic walk
   // to a removed destination (normal exit at Island 1, secret elsewhere).
   if(r[256]===11&&(r[0xdd5]===1&&r[0x13bf]===41||

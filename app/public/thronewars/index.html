@@ -41,7 +41,6 @@
   </div>
   <div id="mapCursor" hidden></div>
   <div id="captureHint" hidden>Esc · Maus freigeben</div>
-  <div id="overviewHint" hidden>Kartenübersicht · Ort zum Vergrößern wählen</div>
   <div id="heroHint" hidden>Held · Rechtsklick zum Befehlen</div>
   <button id="treasure" hidden title="Fundort zeigen · Mit dem Helden zur Kiste laufen">
     <img src="./arsenal/treasure.png" alt="">
@@ -52,6 +51,11 @@
   </div>
 
   <div id="battleInfo">
+    <div id="wardReply" role="status" hidden></div>
+    <div id="fortEffects" hidden>
+      <div id="wardState" hidden><span></span></div>
+      <div id="exhaustState" hidden><span></span></div>
+    </div>
     <div id="notice" role="status" hidden></div>
     <section id="forecast" hidden>
       <h3 id="targetName"></h3>
@@ -62,6 +66,7 @@
 <aside id="hud">
   <div id="mapBox"><canvas id="mini" width="516" height="288" hidden aria-label="Minikarte, zum Verschieben klicken oder ziehen"></canvas></div>
   <div id="scrollPanel">
+  <div id="overviewHint" hidden>Kartenübersicht · Ort zum Vergrößern wählen</div>
   <section id="setup" class="lc-setup">
     <div class="row"><label for="size" id="title">Plätze</label><select id="size" aria-label="Spieler inklusive Bots"></select></div>
     <p>Nach der Fertigstellung bildet jedes Gebäude alle 15 Sekunden eine Einheit aus. Deine Truppen kämpfen selbst. Das letzte Team mit einer Burg gewinnt.</p>
@@ -82,6 +87,33 @@
       </div>
       <div class="row"><label for="teams">Teams</label><select id="teams"></select></div>
       <small id="layoutInfo"></small>
+      <div id="teamBalance" hidden>
+        <table id="teamTotals">
+          <thead><tr><th scope="col">Team</th><th scope="col">Plätze</th><th scope="col">Burgen</th><th scope="col">Start-LP</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div id="balanceHint" hidden>
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path d="M8.6 3a1.6 1.6 0 0 1 2.8 0l7 12.1a1.6 1.6 0 0 1-1.4 2.4H3a1.6 1.6 0 0 1-1.4-2.4Z"/><path d="M10 7v4m0 3v.1"/>
+          </svg>
+          <div><strong id="balanceWarning"></strong><span id="balanceReason"></span></div>
+        </div>
+        <div id="balanceOffer">
+          <button id="reviewBalance" type="button" aria-controls="balancePreview" hidden>Ausgleich ansehen</button>
+        </div>
+        <div id="balancePreview" role="group" aria-labelledby="balanceTitle balanceResult" aria-describedby="balanceChanges balanceReset" tabindex="-1" hidden>
+          <div id="balanceHeading"><strong id="balanceTitle"></strong><span id="balanceResult"></span></div>
+          <ul id="balanceChanges"></ul>
+          <div id="balanceReset"></div>
+          <div id="balanceActions">
+            <button id="applyBalance" type="button" aria-describedby="balanceReset">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 8 4 4 8-8"/></svg>
+              <span>Übernehmen</span>
+            </button>
+            <button id="cancelBalance" type="button">Abbrechen</button>
+          </div>
+        </div>
+      </div>
       <small>Unter „Spieler“ kannst du Volk, Team und Burg einzeln anpassen. Freie Plätze spielen als Bots. Pro Burg ist nur ein Team möglich.</small>
     </div>
     <p id="guide">Bots übernehmen freie Plätze.</p>
@@ -95,9 +127,10 @@
   <section id="battle" hidden>
     <div id="status" class="cw-title"><div><h2 id="myKeep"></h2><div class="life"><span id="health"></span></div></div></div>
     <div id="orders">
-      <label for="destination">Marschziel</label>
-      <select id="destination"></select>
+      <label for="destination">Marschziel <span id="marchBasis"></span></label>
+      <select id="destination" aria-describedby="flagPreview"></select>
       <button id="locate" title="Ziel auf der Karte zeigen">Zeigen</button>
+      <small id="flagPreview"></small>
     </div>
     <nav id="warTabs" aria-label="Burgverwaltung">
       <button aria-controls="play">Bauen</button>
@@ -108,7 +141,7 @@
     <div id="play">
       <div id="firstBuild" hidden>
         <strong id="firstChoice"></strong>
-        <span>Deine Truppen ziehen automatisch los und kämpfen selbst.</span>
+        <span id="firstTiming"></span>
       </div>
       <button id="fortify" class="fort-build" disabled>
         <span><strong id="fortAction"></strong><small id="fortBonus"></small><span class="plot-meter build" id="fortTimer" hidden></span></span>
@@ -160,8 +193,11 @@
           <p id="heroStats"></p>
           <div id="heroActions"><button id="heroFocus">Zeigen</button><button id="heroStop">Halten</button><button id="heroHome">Heimkehr</button></div>
           <h3 id="heroSkill"></h3>
-          <p id="heroInfo"></p>
-          <button id="heroCast"></button>
+          <div id="skillCopy">
+            <p id="heroInfo"></p>
+            <div id="skillError" role="status" hidden></div>
+          </div>
+          <button id="heroCast" aria-describedby="skillError"></button>
         </div>
         <div id="heroRanks" hidden>
           <h3 id="rankTitle"></h3>
@@ -176,7 +212,8 @@
     <div id="magicPanel" hidden>
       <label for="redirect">Zielburg</label>
       <select id="redirect" title="Auch per Rechtsklick auf eine Burg wählbar"></select>
-      <button id="courier" disabled><span><strong>Feldbote</strong><small></small></span></button>
+      <button id="courier" disabled aria-describedby="courierPreview"><span><strong>Feldbote</strong><small></small></span></button>
+      <small id="courierPreview"></small>
       <button id="exhaust" disabled><span><strong>Erschöpfung</strong><small></small></span></button>
       <button id="rush" disabled><span><strong>Eilmarsch</strong><small></small></span></button>
       <button id="ward" disabled><span><strong>Belagerungsschutz</strong><small></small></span></button>

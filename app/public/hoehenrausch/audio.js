@@ -21,6 +21,15 @@ export function musicBox(){
   }
   function cue(id){
     if(globalThis.LANcadeAudio?.effects===false)return
+    if(id==='contact'){
+      note(175,0,.065,.083,'triangle')
+      return
+    }
+    if(id==='details'||id==='dock'){
+      note(720,0,.045,.055,'triangle')
+      if(id==='dock')note(360,.035,.075,.09,'triangle')
+      return
+    }
     if(id==='ready'){
       // One quiet ping with a short, glassy overtone. Leave the music running.
       note(1040,0,.17,.095)

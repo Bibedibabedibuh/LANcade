@@ -10,6 +10,10 @@ Unter **Deine Einstellungen → Grafikprofil** wählt jeder Spieler die Darstell
 
 **Bewegung und Lichtblitze reduzieren** beruhigt die zusätzlichen Animationen und deaktiviert die Gewitterblitze. Die Einstellung ändert keine Spielabläufe.
 
+In Enhanced und Ultra bleiben die oberen 36 Bildzeilen frei von zusätzlichen Nachtsternen und Niederschlag. Nachts behalten Figuren, Böden und Kartenwege mehr von ihrer eigenen Farbe. Der Himmel behält die bisherige Nachtstimmung. Das Profil Original zeigt das unveränderte Spielbild.
+
+In der Gebietsrangliste werden dunklere Namen für bessere Lesbarkeit aufgehellt. Der Streifen am Rang und der Besitzring auf der Weltkarte zeigen weiterhin die gewählte Spielerfarbe.
+
 ## Gemeinsame Einstellungen
 
 Die Raumleitung stellt das Wetter vor dem Start ein. Zur Auswahl stehen Sonnig, Bewölkt, Regen, Gewitter, Nebel, Schnee, Wind und Wechselhaft. Die Voreinstellung ist Sonnig. Wechselhaft nutzt die gemeinsame Rundenuhr. Innenräume behalten ihre eigene Beleuchtung.
@@ -23,6 +27,10 @@ Unter **Tageszeit** gibt es Tagesverlauf, Mittagssonne, Abendrot und Sternennach
 - Die Spielfigur wirbelt je nach Umgebung Gras, Staub oder Spritzer auf. Feuerbälle, Sterne, Kerzen und Lava erzeugen lokale Lichtquellen. Wettereinflüsse ändern weder die Bewegungen noch die Bodenhaftung.
 
 ## Zusätzliche Effekte in Ultra
+
+Die Kulisse erhält pro Bildzeile abgestufte Paletten. Unter Wasser wechseln die fernen Farben von Türkis zu Tiefblau. Das Abendlicht lässt im Wald mehr Grün stehen als auf offener Fläche. Sonnenstrahlen werden mit zunehmender Tiefe breiter und schwächer. Die sichtbaren Kanten von Spielfiguren, Plattformen und der Statusanzeige begrenzen diese Effekte.
+
+Im Geisterhaus bestimmen die sichtbaren Ecken der vier Fensterscheiben die Lichtquelle. Ein vorbeiziehender Geist kann deshalb eine Fensterhälfte verdecken, ohne dass der Strahl zur anderen Hälfte springt. Vollständig verdeckte Fenster geben keinen zusätzlichen Lichtschein ab. Auf Hängen folgt der Kontaktschatten jeder sichtbaren Bodenspalte innerhalb der tragenden Kachel. Regen trifft an unregelmäßig verteilten Stellen auf. Die Abstände der Grashalme und die Zeitpunkte der Spritzer hängen von der Position im Level ab.
 
 Beim Laufen biegen sich Grashalme und die Figur streift Blätter von Büschen. Landungen wirbeln je nach Untergrund Gras, Erde, Schnee oder Steinstaub auf. Yoshis Schritte wirbeln mehr Staub auf. Ein tief fliegendes Cape wirbelt Blätter oder Staub auf. Beim Eintauchen breiten sich Ringe auf dem Wasser aus.
 
@@ -67,7 +75,7 @@ Jedes Bild ist unabhängig dekodierbar. Ein Wechsel der Kamera verwirft alte Bil
 Für die Laufzeittests werden die lokalen Jump-Mania-Ressourcen benötigt. Der [WASM-Bau](../build/jumpprix-wasm/README.md) beschreibt die Voraussetzungen.
 
 - `node --test tests/jumpprix-ultra.test.mjs` prüft Lichtquellen, Wetter, regionale Kulissen, Power-ups, Zuschauerpakete, Besitzwechsel und die Sternenspur bei der Schnellreise.
-- `node --test tests/jumpprix-effects.test.mjs` prüft Optionen, Klima, Reflexionen und Gebietswechsel.
+- `node --test tests/jumpprix-effects.test.mjs` prüft Optionen, Nachtfarben, die freie Statuszone, den Namenskontrast, Reflexionen und den Wechsel zwischen leeren und belegten Mitspielerebenen.
 - `node tests/jumpprix-remaster.mjs --shots` vergleicht Original, Enhanced und Ultra von links nach rechts. Die Bilder liegen unter `out/jumpprix/remaster`. Die Feuerballprobe zeigt das Rohbild, die Umgebung ohne Projektillicht und die fertige Beleuchtung. Für Bilder wird pngjs benötigt. Der Test vergleicht außerdem die Ultra-Ausgabe und die Überblendung der Spielfiguren mit der Zuschaueransicht.
 - `node tests/jumpprix-renderer.mjs --zones` prüft RGB, Audio und Arbeitsspeicher gegen den separaten Referenzbau.
 - `node tests/jumpprix-phase1/world.cjs runtime/LANcade.exe effects` startet eine Ultra-Partie mit Nacht und Regen und prüft das Spiel, den CRT-Filter sowie die Bildübereinstimmung im Zuschauerfenster.

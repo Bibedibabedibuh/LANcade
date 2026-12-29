@@ -112,6 +112,8 @@ export const raceOptions = {
       'Match length', 'You have one, two, three or five minutes to score points.'],
     ['#ballCount .active', 'Bälle', 'Bis zu drei Bälle sind gleichzeitig im Spiel und jeder kann ein Tor erzielen.',
       'Balls', 'Up to three balls are in play at once, and each can score a goal.'],
+    ['#goalMs .active', 'Torjubel', 'Das erste Tor feiert ihr immer 2,05 Sekunden. Bei „Kurz“ dauert der Jubel danach nur 1,05 Sekunden. Bis zum Anstoß bleiben weitere 0,72 Sekunden.',
+      'Goal celebration', 'The first celebration always lasts 2.05 seconds. Short mode reduces later celebrations to 1.05 seconds. Kickoff follows after another 0.72 seconds.'],
     ['#stunMs .active', 'Betäubung nach Grätsche', 'Wer von einer Grätsche getroffen wird, bleibt 0,82, 1,3 oder 1,9 Sekunden liegen.',
       'Tackle stun', 'A slide tackle knocks a player down for 0.82, 1.3 or 1.9 seconds.'],
     ['#size .active', 'Spielfeldgröße', 'Auf einem kleinen Feld seid ihr schneller am Ball, auf einem großen habt ihr mehr Platz zum Ausweichen.',
@@ -119,10 +121,23 @@ export const raceOptions = {
     ['#obstacles .active', 'Hindernisse', 'Poller lenken Bälle ab, Flipper lassen Bälle und Spieler stärker abprallen.',
       'Obstacles', 'Posts deflect balls, while bumpers send balls and players bouncing back harder.']
   ],
+  funtracks: [
+    ['#raceMode','Rennmodus','Einzelrennen, Cup, Ausscheiden oder im freien Spiel Sprints auf Zeit.','Race mode','Single race, cup, elimination or timed sprints in free play.'],
+    ['#teamMode','Teammodus','Bei Sprints fährt jeder für sich. Bots füllen freie Teamplätze.','Team mode','Sprints are individual races. Bots fill vacant team seats.'],
+    ['#sprintMinutes','Fahrzeit','Alle fahren 3, 5 oder 8 Minuten ab Grün. Nur vollständige Runden zählen.','Time limit','Everyone drives for 3, 5 or 8 minutes from green. Only completed laps count.'],
+    ['#lapCount','Rundenzahl','Runden pro Strecke. Bei Last Car Driving endet das Rennen auch, wenn nur noch ein Fahrer oder Team übrig ist.','Lap count','Laps per track. Last Car Driving also ends when only one driver or team remains.'],
+    ['#track','Strecke','Im Cup ist dies die erste Strecke. Ihre Einstellungen gelten für alle acht Rennen.','Track','In the Cup this is the opening track. Its settings apply throughout the eight races.'],
+    ['#daylight','Tageszeit','Streckenvorgabe, Tag, Nacht oder ein gemeinsamer Sonnenuntergang über alle gewählten Runden.','Time of day','Track default, day, night or one shared sunset over all selected laps.'],
+    ['#mirror','Strecke spiegeln','Links- und Rechtskurven tauschen für alle Fahrer die Seiten.','Mirror track','All drivers see left and right turns swapped.'],
+    ['#weather','Wettereffekte','Regen, Schneefall oder Wüstenstaub je nach Strecke. Die Haftung bleibt gleich.','Weather effects','Rain, snow or desert dust depending on the circuit. Grip stays the same.'],
+    ['#level','Bot-Stärke','Die gewählte Klasse gilt für alle Computerfahrer.','Bot difficulty','The selected class applies to all computer drivers.'],
+    ['#obstacles','Hindernisse','Aktiviere die zusätzlichen Hindernisse der Strecke.','Obstacles','Enable the extra hazards on the course.'],
+    ['#car','Fahrzeug','Fahrzeuge dürfen mehrfach gewählt werden. Die Startnummer unterscheidet die Fahrer.','Car','Drivers can share a model. Each has a unique starting number.']
+  ],
   motocross: [
     ['#trackDesign','Streckendesign','„Zufällig“ wählt bei jedem Start für alle eine andere Landschaft als im letzten Rennen. Schanzen, Hindernisse und Fahrphysik bleiben gleich.',
       'Track scenery','Random picks one landscape for everyone at each start, excluding the previous race’s scenery. Ramps, obstacles and handling stay the same.'],
-    ['#raceMode','Rennmodus','Classic Race zählt die Zielzeit, Freestyle die Punkte nach 90 Sekunden. Bei Elimination scheidet am markierten Kontrollpunkt der Letzte aus, bei Sudden Death nach dem ersten Sturz.',
-      'Race mode','Classic Race rewards the fastest finish. Freestyle counts points after 90 seconds. Elimination drops the last rider at marked gates. Sudden Death ends your run on your first crash.']
+    ['#raceMode','Rennmodus','Classic Race zählt die Zielzeit, Freestyle die Punkte nach 90 Sekunden. Elimination streicht an markierten Flaggen den Letzten. In Sudden Death musst du in 6 Sekunden 10 m erreichen. Beim ersten Sturz bist du raus.',
+      'Race mode','Classic Race rewards the fastest finish. Freestyle counts points after 90 seconds. Elimination drops the last rider at marked gates. In Sudden Death reach 10 m in 6 seconds. Your first crash ends your run.']
   ]
 }

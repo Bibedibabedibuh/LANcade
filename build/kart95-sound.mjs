@@ -210,3 +210,4 @@ export function effects(r,only=null){
   starSong(r)
   for(const [i,index] of [2,3,23,24,0].entries())save(i===4?'skid':'motor'+i,brr(ram,index))
 }
+

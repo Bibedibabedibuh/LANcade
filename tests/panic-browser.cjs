@@ -68,6 +68,23 @@ async function run(){
   await host.getByText('2 online').waitFor()
   await snap(host,'lobby')
   const h=host.frameLocator('iframe'),g=guest.frameLocator('iframe')
+  const seats=n=>h.locator('.room-lobby-count').filter({hasText:new RegExp('^'+n+'\\s*/\\s*12$')}).waitFor()
+  const botLevel=async(n,level)=>{
+    const row=h.locator('#botList .room-member').filter({hasText:'Bot '+n})
+    const field=row.getByLabel('Stufe Bot '+n,{exact:true})
+    const toggle=row.locator('.room-seat-toggle')
+    await toggle.waitFor({state:'attached'})
+    if(!await field.isVisible())await toggle.click()
+    await field.selectOption(String(level))
+    await row.locator('.room-seat-toggle').filter({hasText:['Leicht','Mittel','Schwer','Profi'][level]}).waitFor({state:'attached'})
+  }
+  async function waitState(condition){
+    const end=Date.now()+6500
+    while(!condition(state)){
+      if(Date.now()>end)throw Error('Missing game state: '+condition)
+      await host.waitForTimeout(20)
+    }
+  }
   const options=async(page=host)=>{
     await page.frameLocator('iframe').locator('#modes').waitFor()
   }
@@ -117,11 +134,11 @@ async function run(){
   const currentRules=h.locator('details[data-topic=mode]')
   if(!await currentRules.evaluate(el=>el.open))await currentRules.locator('summary').click()
   await currentRules.getByText('6 Farben · 0,4 s Rettung').waitFor()
-  await currentRules.getByText('5,39 s pro Reihe').waitFor()
+  await currentRules.getByText('13,34 s pro Reihe').waitFor()
   await h.locator('[aria-controls="room-page-0"]').click()
   await h.locator('#addBot').click()
-  await h.getByLabel('Stufe Bot 1',{exact:true}).selectOption('3')
-  await h.getByText('2 / 12').waitFor()
+  await seats(2)
+  await botLevel(1,3)
   await h.locator('#balanceToggle').click()
   await h.getByLabel('Handicap Bot 1',{exact:true}).selectOption('-10')
   await h.locator('#balanceSummary').filter({hasText:'Bot 1 −10 %'}).waitFor()
@@ -142,6 +159,67 @@ async function run(){
   await h.locator('#field').evaluate(async(field,p)=>{
     const {draw}=await import('/panic/render.js')
     const {popTiming,popAt}=await import('/panic/rules.js')
+    const {sprites,miniSprite,scaledArt}=await import('/panic/art.js')
+    const {tileArt}=await import('/panic/tile-sets.js')
+    for(const id of [1,2,3,4,5,7,9]){
+      for(const size of [16,62]){
+        const tiles=new Set()
+        for(let style=0;style<=5;style++){
+          const tile=tileArt(id,style,size,size===16)
+          if(tile!==tileArt(id,style,size,size===16))throw Error('Tile cache miss')
+          tiles.add(tile.toDataURL())
+        }
+        if(tiles.size!==6)throw Error('Missing design for tile '+id+' at '+size+'px')
+      }
+    }
+    const panel=scaledArt(sprites[1],62)
+    if(panel.width!==64||panel!==scaledArt(sprites[1],60)||scaledArt(sprites[1],200)!==sprites[1])
+      throw Error('Unexpected sprite resolution or uncached level')
+    // Narrow thumbnails use cached silhouettes. Even at that width the
+    // player, zoom and final pair must retain full-size sprite artwork.
+    const sample=document.createElement('canvas'),parent=document.createElement('div')
+    parent.style.cssText='position:fixed;left:-600px;top:0'
+    parent.append(sample);document.body.append(parent)
+    const brush=sample.getContext('2d')
+    let first
+    brush.drawImage=image=>{first??=image}
+    for(const [size,cls,main,finale,small] of [
+      [90,'other',false,false,true],[130,'other',false,false,false],
+      [90,'',true,false,false],[90,'',false,false,false],[90,'other',false,true,false]
+    ]){
+      sample.style.width=size+'px';sample.className=cls;parent.classList.toggle('finale',finale)
+      first=null
+      draw(sample,{...p,cells:'1'+'0'.repeat(71),motions:[],blocks:[],warnings:[]},0,0,main)
+      if(first!==scaledArt(small?miniSprite(1):sprites[1],sample.width/6.2))
+        throw Error('Incorrect tile detail at '+size+'px')
+    }
+    // Both layers share one plate. Metal needs a separate warning pattern.
+    sample.className='';sample.style.width='310px'
+    const plates=[]
+    brush.drawImage=image=>plates.push(image)
+    const empty={...p,cells:'0'.repeat(72),next:'000000',motions:[],warnings:[],rise:0}
+    for(const type of [6,8,6])
+      draw(sample,{...empty,blocks:[{i:36,w:6,h:2,type}]},0,0,false)
+    if(plates.length!==6||plates[0]!==plates[1]||plates[0]!==plates[4]||plates[0]===plates[2])
+      throw Error('Incorrect cached barrier layers')
+    const motion=window.LANcadeMotion,original=motion.matches
+    try{
+      const timing=popTiming(3,1)
+      const pop={...timing,kind:'pop',chain:1,serial:1,indices:[36,37,38],count:3,
+        colors:'222',left:timing.duration-popAt(timing,1)+80}
+      const strikes=reduced=>{
+        motion.use(reduced)
+        const c=document.createElement('canvas')
+        c.style.width='310px';parent.append(c)
+        const g=c.getContext('2d')
+        let count=0
+        g.stroke=()=>count++
+        draw(c,{...empty,blocks:[],serial:1,motions:[pop],online:true},500,0,true)
+        return count
+      }
+      if(strikes(false)!==strikes(true)+1)throw Error('Incorrect pre-pop rim or reduced motion')
+    }finally{motion.use(original)}
+    parent.remove()
     const canvas=document.createElement('canvas')
     canvas.id='chainSample'
     canvas.style.cssText='position:fixed;top:0;left:0;width:310px;height:660px;z-index:999'
@@ -150,13 +228,31 @@ async function run(){
     const text=ctx.fillText.bind(ctx)
     ctx.fillText=(value,...args)=>{labels.push(String(value));text(value,...args)}
     for(const [chain,title] of [[2,'KETTE ×2'],[3,'KETTE ×3'],[4,'KETTE ×4'],[5,'FANTASTISCH!'],[7,'UNGLAUBLICH!'],[10,'PANEL PANIC!']]){
-      const timing=popTiming(3,1,0,chain)
+      const timing=popTiming(3,1)
       const pop={...timing,kind:'pop',chain,serial:chain,indices:[36,37,38],count:3,cleared:1,
         colors:'222',bonus:1000,left:timing.duration-popAt(timing,1)-100}
       labels.length=0
       draw(canvas,{...p,serial:chain,motions:[pop],y:8,rise:0,cells:'0'.repeat(37)+'22'+p.cells.slice(39)},chain*3000,0,true)
       if(!labels.includes(title))throw Error('Missing chain label '+title)
     }
+    const combo=document.createElement('canvas')
+    combo.id='comboSample'
+    combo.style.cssText=canvas.style.cssText
+    combo.style.left='630px'
+    document.body.append(combo)
+    const comboCtx=combo.getContext('2d'),write=comboCtx.fillText.bind(comboCtx)
+    comboCtx.fillText=(value,...args)=>{labels.push(String(value));write(value,...args)}
+    const timing=popTiming(6,1)
+    const hit={...timing,kind:'pop',chain:3,serial:11,indices:[42,43,44,48,49,50],
+      count:6,cleared:0,colors:'111222',bonus:500,left:timing.duration-300}
+    for(const reduced of [true,false]){
+      motion.use(reduced)
+      labels.length=0
+      draw(combo,{...p,serial:11,motions:[hit],x:3,y:9,rise:0,
+        cells:'0'.repeat(42)+'111345222451345251254315345251'},300,0,true)
+      if(!['6','×3'].every(s=>labels.includes(s)))throw Error('Missing simultaneous count or chain card')
+    }
+    motion.use(original)
     const rescue=document.createElement('canvas')
     rescue.id='rescueSample'
     rescue.style.cssText=canvas.style.cssText
@@ -170,15 +266,16 @@ async function run(){
     if(!labels.includes('GERETTET!'))throw Error('Missing last-second rescue')
   },state.players[0])
   await h.locator('#chainSample').screenshot({path:'shots/panic-chain.png'})
+  await h.locator('#comboSample').screenshot({path:'shots/panic-combo.png'})
   await h.locator('#rescueSample').screenshot({path:'shots/panic-rescue.png'})
-  await h.locator('#rescueSample,#chainSample').evaluateAll(nodes=>nodes.forEach(n=>n.remove()))
+  await h.locator('#rescueSample,#chainSample,#comboSample').evaluateAll(nodes=>nodes.forEach(n=>n.remove()))
   await host.waitForTimeout(2400)
   assert.ok(state.players[1].score>0)
   assert(await h.locator('#links').isHidden())
   await h.locator('#reset').click();await h.locator('#stop').click()
   await options()
   await h.locator('#clearBots').click()
-  await h.getByText('1 / 12').waitFor()
+  await seats(1)
   await h.locator('[data-mode=training]').click()
   await checkGuide(h,/ohne Zeitdruck.*anhebst/)
   await h.locator('#cpu').waitFor({state:'hidden'})
@@ -187,11 +284,16 @@ async function run(){
   await readyAll(browser)
   await pad([9]);await pad()
   await h.locator('#field').waitFor()
+  // Cursor movement must not replace unrelated HUD nodes on every snapshot.
+  await h.locator('#hud').evaluate(el=>{
+    el.stableLabels=['score','chain','level','pause'].map(id=>document.getElementById(id).firstChild)
+  })
   await host.keyboard.down('ArrowLeft')
-  await host.waitForTimeout(225)
+  await waitState(s=>s.players[0].x===0&&s.players[0].cursorSeq>=2)
   await host.keyboard.up('ArrowLeft')
   assert.equal(state.players[0].x,0)
   assert.ok(state.players[0].cursorSeq>=2)
+  assert(await h.locator('#hud').evaluate(el=>el.stableLabels.every(n=>n?.isConnected)))
   assert.equal(await h.locator('#swap small').textContent(),'Strg L / Strg R')
   await host.keyboard.press('Space')
   await host.keyboard.press('Enter')
@@ -210,18 +312,20 @@ async function run(){
   })
   await host.keyboard.press('ControlLeft')
   await h.locator('#score').filter({hasText:/[1-9]/}).waitFor()
-  await host.waitForTimeout(860)
+  // The first three PAL beats are 1.12, 1.28 and 1.44 s after recognition.
+  await waitState(s=>!s.players[0].motions.some(m=>m.kind==='pop'&&m.serial===1))
   const tones=await h.locator('#field').evaluate(c=>{c.restoreAudio();return c.tones})
-  const beats=tones.filter(t=>t.hz>=329&&t.hz<1000)
+  assert.equal(tones.filter(t=>t.hz===286).length,1,'one click for the confirmed exchange')
+  const beats=tones.filter(t=>[390,458,526].includes(t.hz))
   assert.ok(beats.length>=3,JSON.stringify(tones))
   assert.ok(beats[0].hz<beats[1].hz&&beats[1].hz<beats[2].hz)
-  assert.ok(beats[2].at-beats[0].at>.06)
+  assert.ok(Math.abs(beats[2].at-beats[0].at-.32)<.09,JSON.stringify(beats))
   assert.equal(swaps,1)
   await host.keyboard.press('ControlRight')
   await host.waitForTimeout(100)
   assert.equal(swaps,2)
   await pad([15])
-  await host.waitForTimeout(280)
+  await waitState(s=>s.players[0].x===4)
   await pad()
   await host.waitForTimeout(60)
   assert.equal(state.players[0].x,4)
@@ -235,7 +339,8 @@ async function run(){
   assert.equal(await h.locator('#swap small').textContent(),'A / B')
   await pad([4]);await host.waitForTimeout(150)
   assert.equal(state.players[0].raising,true)
-  await pad([],[0,0],false);await host.waitForTimeout(80)
+  await pad([],[0,0],false)
+  await waitState(s=>!s.players[0].raising)
   assert.equal(state.players[0].raising,false)
   await pad([9]);await pad()
   await h.getByRole('button',{name:'Weiter',exact:true}).waitFor()
@@ -250,7 +355,7 @@ async function run(){
   await host.waitForTimeout(350)
   assert.equal(state.players[0].raising,true)
   await host.keyboard.up('ShiftLeft')
-  await host.waitForTimeout(100)
+  await waitState(s=>!s.players[0].raising)
   assert.equal(state.players[0].raising,false)
   const stopped=state.players[0].rise
   await host.waitForTimeout(140)
@@ -295,7 +400,7 @@ async function run(){
   await host.waitForTimeout(100)
   assert.equal(swaps,5)
   assert.equal(await h.locator('#swap small').textContent(),'RT / B')
-  await pad([14]);await host.waitForTimeout(320);await pad()
+  await pad([14]);await waitState(s=>s.players[0].x===0);await pad()
   await host.waitForTimeout(80)
   assert.equal(state.players[0].x,0)
   await pad([],[1,0]);await pad()
@@ -323,10 +428,12 @@ async function run(){
   await h.locator('#field').waitFor()
   await h.locator('#banner').waitFor({state:'hidden'})
   // Fill the board through normal controls, then follow the real game-over transition.
-  for(let i=0;i<10&&!state.players[0].danger;i++){
+  for(let i=0;i<6&&!state.players[0].danger;i++){
+    const row=state.players[0].rowSeq
     await h.locator('#raise').click()
-    await host.waitForTimeout(260)
+    await waitState(s=>s.players[0].rowSeq>row||s.players[0].danger>0)
   }
+  await waitState(s=>s.players[0].danger>0)
   assert.ok(state.players[0].danger>0)
   await h.locator('#field').evaluate(c=>new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>{observer.disconnect();reject(Error('Missing shake'))},5500)
@@ -357,13 +464,14 @@ async function run(){
   await h.locator('#reset').click();await h.locator('#stop').click()
   await options()
   await h.locator('#clearBots').click()
-  await h.getByText('1 / 12').waitFor()
+  await seats(1)
   assert.equal(await h.locator('[data-mode]').count(),4)
   await h.locator('#addBot').click()
-  await h.getByLabel('Stufe Bot 1',{exact:true}).selectOption('3')
-  await h.locator('#difficulty').selectOption('0')
+  await seats(2)
+  await botLevel(1,3)
   await h.locator('#addBot').click()
-  await h.getByText('3 / 12').waitFor()
+  await seats(3)
+  await botLevel(2,0)
   await snap(host,'bots')
   await readyAll(browser)
   await h.locator('#start').click()
@@ -409,7 +517,7 @@ async function run(){
   await h.getByLabel('Bot 1 entfernen').click()
   await h.getByRole('button',{name:'Runde starten'}).waitFor()
   await guest.click('[data-game=panic] .enter')
-  await h.getByText('2 / 12').waitFor()
+  await seats(2)
   await h.locator('#balanceToggle').click()
   await h.getByLabel('Handicap Mika',{exact:true}).selectOption('-15')
   await g.locator('#balanceSummary').filter({hasText:'Mika −15 %'}).waitFor()
@@ -419,7 +527,7 @@ async function run(){
   await h.locator('#balanceReset').click()
   await h.locator('#balanceToggle').click()
   await options(guest)
-  await g.getByText('Mika · du').waitFor()
+  await g.getByText(/Mika · du/i).waitFor()
   await checkGuide(g,/Störblöcke.*Metall/)
   await h.locator('[data-mode=time]').click()
   await checkGuide(g,/zwei Minuten.*Punkte/)
@@ -466,6 +574,10 @@ async function run(){
     // At the same stack height, only the threatened column should bounce.
     const warning={...p,cells:'000000'+'100000'.repeat(5)+p.cells.slice(36),rise:0}
     const column=x=>ctx.getImageData(x,350,48,192).data
+    // Prime the readback path for the scaled canvases. Chrome otherwise
+    // rounds a few colour channels differently on the first frame.
+    draw(sample,warning,0,0,false)
+    column(6)
     draw(sample,warning,0,0,false)
     const high=column(6),low=column(206)
     draw(sample,warning,165,0,false)
@@ -500,12 +612,13 @@ async function run(){
   const before=state.players[1].cells
   const x=[0,1,2,3,4].find(i=>before[66+i]!==before[67+i])
   const sx=r.x+(x+.6)*tile,sy=r.y+(12.2-state.players[1].rise)*tile
-  const screen=await guest.context().newCDPSession(guest)
-  await screen.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:sx,y:sy}]})
-  await screen.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:sx+tile,y:sy}]})
-  await screen.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-  await screen.detach()
-  await host.waitForTimeout(200)
+  // The shared browser UI reserves touch for the handheld. Exercise the
+  // same drag gesture via the desktop pointer on a narrow guest screen.
+  await guest.mouse.move(sx,sy)
+  await guest.mouse.down()
+  await guest.mouse.move(sx+tile,sy)
+  await guest.mouse.up()
+  await waitState(s=>s.players[1].cells!==before)
   assert.notEqual(state.players[1].cells,before)
   await guest.reload()
   await g.locator('#field').waitFor()
@@ -518,7 +631,7 @@ async function run(){
   await guest.click('[data-game=panic] .enter')
   const players=await Promise.all(Array.from({length:10},(_,i)=>join(url,i+3)))
   const [player]=players
-  await h.getByText('12 / 12').waitFor()
+  await seats(12)
   await h.locator('#speed').selectOption('99')
   await readyAll.socketPlayers(host,'panic',players)
   await readyAll(browser)
@@ -560,6 +673,9 @@ async function run(){
   for(const guest of guests)guest.close()
   await host.click('#back')
   await host.click('[data-game=panic] .end');await host.click('#accept')
+  // The guest already dismissed a rating after the duel. Closing the room
+  // remotely can return directly to the lobby without another offer.
+  await guest.locator('#home').waitFor()
   await host.click('#seriesMode')
   await add();await add()
   await host.click('#publishPlan')

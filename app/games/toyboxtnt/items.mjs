@@ -1,5 +1,5 @@
-import {items,curses,vices,vicePoints,useMode} from '../../public/toyboxtnt/items.js'
-import {cell,next,route,blocked,finale,closing,FUSE} from '../../public/toyboxtnt/rules.js'
+import {items,curses,vices,vicePoints,useMode,pickupStat} from '../../public/toyboxtnt/items.js'
+import {cell,next,route,blocked,finale,closing,FUSE,concealed} from '../../public/toyboxtnt/rules.js'
 
 const pool=Object.keys(items).filter(i=>!vices.includes(i)&&!['skull','mystery','time'].includes(i))
 const pick=(s,a)=>a[Math.floor(s.random()*a.length)]
@@ -25,6 +25,7 @@ export function take(s,p,k,via){
   delete s.items[k]
   if(item==='mystery')item=pick(s,pool)
   if(item==='time'&&(s.showdown||s.extraTime||s.t>=finale(s)))item='suit'
+  const stat=pickupStat[item],before=p[stat]
   const capped=({speed:p.fast>=2,bomb:p.cap>=3,power:p.range>=4,full:p.range>=4,
     life:p.lives>=2,refill:p.lives>=2})[item]??(p[item]===true)
   if(vices.includes(item))p.vicePoints+=vicePoints(item)
@@ -46,7 +47,11 @@ export function take(s,p,k,via){
     default:p[item]=true
   }
   p.lastItem={item,t:s.t,capped}
-  s.events.push({kind:'take',k,t:s.t,slot:p.slot,item,via,capped})
+  // Capture the actual change before another pickup or hit can alter it in the same step.
+  const event={kind:'take',k,t:s.t,slot:p.slot,item,via,capped}
+  if(stat)Object.assign(event,{before,after:p[stat]})
+  if(item==='skull')event.curse=p.curse
+  s.events.push(event)
 }
 // Give direct pickups priority. Pull through an open path of up to two steps.
 export function attract(s,active){
@@ -132,7 +137,7 @@ export function use(s,p,pushed){
     for(let i=0;i<4;i++){
       const d=(first+i)%4
       const b=s.bombs.find(v=>v.k===next(s,k,d))
-      if(!b||pushed.has(b))continue
+      if(!b||pushed.has(b)||concealed(b,p.slot,s.t))continue
       let dest=b.k,landing
       for(let j=1;j<=3;j++){
         dest=next(s,dest,d)

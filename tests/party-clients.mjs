@@ -3,8 +3,9 @@ import {setTimeout as wait} from 'node:timers/promises'
 import WebSocket from '../app/node_modules/ws/wrapper.mjs'
 import assert from 'node:assert/strict'
 
-export async function partyClients(t,{exe}={}){
-  const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{
+export async function partyClients(t,{exe,ratings=false}={}){
+  const mocks=ratings?['--experimental-test-module-mocks','--disable-warning=ExperimentalWarning','--import','./tests/ratings-fixture.mjs']:[]
+  const server=spawn(exe||process.execPath,exe?['--test']:[...mocks,'app/server.mjs','--test'],{
     cwd:new URL('../',import.meta.url),windowsHide:true
   })
   const sockets=[],errors=[]
@@ -60,5 +61,5 @@ export async function partyClients(t,{exe}={}){
     p.expectError=false
     assert.match(p.error.message,/nicht bereit/)
   }
-  return {until,join,blocked}
+  return {url,until,join,blocked}
 }

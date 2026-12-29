@@ -106,10 +106,92 @@ function transport(x,y,tx,ty,rotation){
   return {across,negative,turning,travel:Math.max(frames,turning)}
 }
 
-export function planRecovery(p,road,tile){
+// A kart at rest must be able to roll away. Check the actual wheel probe
+// as well as the visible centre. Super Circuit samples directly under it.
+function clearRun(road,pos){
+  const offset=road.gba?0:road.mirror?-.4:.4
+  const dx=Math.cos(pos.dir),dy=Math.sin(pos.dir)
+  for(let n=0;n<=12;n++){
+    const x=pos.x+n*.8*dx,y=pos.y+n*.8*dy
+    const t=road.surface(x,y-offset)
+    // An authored ramp ahead is a valid exit (Bowser Castle 3). Avoid
+    // *spawning* on a launch, boost, oil slick or puddle.
+    if(t>=128||t>=32&&t<64||!n&&(t===16||t===22||t===24||t===28||road.gba&&t===0))return false
+    if(!n&&offset){
+      const center=road.surface(x,y)
+      if(center>=128||center>=32&&center<64)return false
+    }
+    if(road.rallySection?.(x,y-offset)===0)return false
+  }
+  return true
+}
+
+// On a bend the outside lane can already be past the stripe's Y before
+// crossing the marked portion. Use the unwrapped lap to disambiguate.
+function onFinalApproach(p,road){
+  return p.gate>0&&p.gate%4===0&&Math.abs(p.s-(p.lap+1)*road.length)<64
+}
+
+// Some Super Circuit jumps span two walls with apparently driveable
+// ground between them. From rest the kart needs the full boost strip
+// plus a run-up. Detect the ramp along the route, also in Mirror.
+function beforeJump(road,pos){
+  if(!road.gba||road.arena)return pos
+  let ramp,wall=false,walls=0
+  for(let d=-76;d<=132;d+=2){
+    const q=road.at(pos.s+d),tile=road.surface(q.x,q.y)
+    if(ramp==null){
+      if(d>56)break
+      if(tile!==16)continue
+      ramp=d
+    }
+    if(d-ramp>76)break
+    if(tile>=128&&!wall)walls++
+    if(walls===2&&d>=0&&tile>=128){
+      const s=pos.s+ramp-56
+      return {...road.at(s),s,side:0}
+    }
+    wall=tile>=128
+  }
+  return pos
+}
+
+// For packs without a usable native anchor, the path can curve across
+// the stripe even though the kart fell on the approach side (Boo Lake).
+export function recoveryLanding(p,road,pos){
+  pos=beforeJump(road,pos)
+  const flip=road.mirror?-1:1,line=road.art.finish
+  const pixel=.4*(road.art.resolution??1)
+  const lineY=line&&(line[1]-512)*pixel
+  const approaching=line&&p.gate&&p.gate%4!==1&&p.linePass===p.lap&&(p.y*flip>=lineY||onFinalApproach(p,road))&&
+    p.x>=(line[0]-512)*pixel-32&&p.x<(line[0]+line[2]-512)*pixel+32
+  const valid=q=>(!approaching||q.y*flip>=lineY+3.2||
+    q.x<(line[0]-512)*pixel||q.x>=(line[0]+line[2]-512)*pixel)&&clearRun(road,q)
+  if(valid(pos))return pos
+  // The GBA battle route is a guide rectangle, sometimes entirely in
+  // lava along one side. Prefer the nearest safe authored battle seat.
+  if(road.arena&&road.art.grid){
+    let best,distance=Infinity
+    for(const [x,y] of road.art.grid){
+      const q=road.world(x,y),d=Math.hypot(p.x-q.x,p.y-q.y)
+      q.dir=Math.atan2(-q.y,-q.x)
+      if(d<distance&&valid(q)){best=q;distance=d}
+    }
+    if(best)return {...best,s:road.locate({...best,s:p.s,side:23}).s,side:0}
+  }
+  // Stay on the same branch and only search backwards. road.safe can
+  // return its starting point when its limited search is exhausted.
+  for(let d=0;d<road.length;d+=2){
+    const s=pos.s-d,q=road.at(s)
+    if(valid(q))return {...q,s,side:0}
+  }
+  return pos
+}
+
+export function planRecovery(p,road,tile,protectFinish=false){
   const anchor=road.anchor?.(p)
   if(!anchor)return null
-  const [tx,ty,heading]=anchor,flip=road.mirror?-1:1
+  const [tx,anchorY,heading]=anchor,flip=road.mirror?-1:1
   // One final movement uses the incoming vector, then the kart stops.
   const abyss=tile===32||tile===40
   let lava=tile===36
@@ -133,6 +215,22 @@ export function planRecovery(p,road,tile){
   // A final displacement beyond the map replaces lava with tile $26.
   if(lava&&(x<0||y<0||x>=1024||y>=1024))lava=false
   const ix=Math.floor(x),iy=Math.floor(y)
+  // The carrier moves horizontally first, then vertically at tx. A zone
+  // anchor beyond the stripe would finish a live kart mid-lift. Retain the
+  // native path for a reverse crossing or repayment of a backwards pass.
+  let ty=anchorY
+  const line=road.art?.finish
+  if(protectFinish&&line&&p.gate&&p.gate%4!==1&&p.linePass===p.lap&&
+     (iy>=line[1]||raw(p.y*flip)>=line[1]||onFinalApproach(p,road))&&ty<line[1]&&
+     tx>=line[0]&&tx<line[0]+line[2]){
+    ty=line[1]+24
+    // Keep the run-up on the start straight, including narrow bridges.
+    for(;ty>line[1]+3;ty--){
+      const t=road.surface((tx+x-ix-512)*.4,(ty+y-iy-512)*.4*flip)
+      if(t>=64&&t<80)break
+    }
+    if(ty<=line[1]+3)return null
+  }
   const target={x:(tx+x-ix-512)*.4,y:(ty+y-iy-512)*.4*flip}
   const ground=road.surface(target.x,target.y)
   if(ground>=128||ground>=32&&ground<64)return null
@@ -152,6 +250,7 @@ export function planRecovery(p,road,tile){
   const height=abyss?48:7
   const duration=wait+travel+height*2+1
   target.dir=p.dir+flip*rotation*turnUnit
+  if(protectFinish&&!clearRun(road,target))return null
   // Project only onto the current part of the unwrapped lap. A rescue cannot
   // take a checkpoint without the next real crossing.
   const pt=road.locate({...target,s:p.s,side:23})

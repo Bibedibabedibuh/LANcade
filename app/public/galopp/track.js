@@ -1,4 +1,7 @@
-import { drawHorse, silkColor, tile } from './sprites.js'
+import { drawHorse, silkColor, tile, stridePhase } from './sprites.js'
+import { jumpGrade } from './jump.js'
+import { noise, panorama } from './panorama.js'
+import { beatCue, beatDistance } from './timing.js'
 
 const ink='#201835', yellow='#ffdb4b', cream='#fff8ce'
 const rnd=i=>((Math.imul(i,1597334677)>>>0)%1319)/1319
@@ -31,59 +34,32 @@ function label(ctx,text,color,x,y,size){
   ctx.fillText(text,round(x),round(y))
 }
 
-function horizon(w,h,dusk=false){
-  const c=tile(w,h), sky=c.createLinearGradient(0,0,0,h)
-  const x=w*.5, y=h*.7, radius=h*.29
-  sky.addColorStop(0,dusk?'#171346':'#5d56b8')
-  sky.addColorStop(.33,dusk?'#433589':'#da779f')
-  sky.addColorStop(.7,dusk?'#a556a1':'#ffb06a')
-  sky.addColorStop(1,dusk?'#ff8b89':'#ffed97')
-  box(c,sky,0,0,w,h)
-  if(dusk)for(let i=0;i<w/7;i++){
-    const sx=round(w*rnd(i*77+4)),sy=round(y*rnd(i*23+26))
-    box(c,i%3?'#ffc9ca':'#fff8df',sx,sy,1,1)
-    if(!(i%6)){
-      box(c,'#ffeebbbb',sx-1,sy,3,1)
-      box(c,'#ffeebbbb',sx,sy-1,1,3)
-    }
-  }
-  const rays=c.createRadialGradient(x,y,0,x,y,(dusk?.95:1.34)*h)
-  rays.addColorStop(0,dusk?'#ffd7af':'#ffffa8')
-  rays.addColorStop(.29,dusk?'#ff8b7188':'#ffb94b88')
-  rays.addColorStop(1,'#ff826400')
-  box(c,rays,0,0,w,h)
-  for(let i=-Math.floor(radius);i<=radius;i++){
-    const r=Math.sqrt(radius*radius-i*i)
-    if(i>0&&i%5===0)continue
-    box(c,dusk?'#ffb091':i<radius*.42?'#ffffbd':'#ffe987',x-r,y+i,r*2,1)
-  }
-  for(let i=0;i<38;i++){
-    const a=round(w*rnd(3*i+14)), b=round(h*(.08+rnd(i*7+123)*.58))
-    if(Math.abs(x-a)<radius+25)continue
-    const len=12+round(40*rnd(i*11))
-    box(c,'#b6518866',a,b,len,3)
-    box(c,'#ffb589',a+4,b+2,len+5,1)
-    box(c,'#ec829b',a+len*.5,b-3,8,4)
-    box(c,'#ffd09299',a-8,b+5,len*.6,1)
-    box(c,'#ffd09299',a-13,b+5,3,1)
-  }
-  // Layered ridgelines, with the sun setting into a gap above the finish.
-  for(let j=0;j<3;j++){
-    for(let i=0;i<w;i++){
-      const gap=Math.min(1,Math.abs(i-x)/h)
-      const crest=h*(.84+.058*j-gap*(.23-.05*j))
-        +sin(i*.042+j*7)*4+sin(i*.17+.31*j)*2+sin(i*.39)*1
-      const lit=sin(i*.042+3.1*j)<0
-      const ridge=dusk?[lit?'#a24887':'#cc5b87',lit?'#6c4084':'#844781',lit?'#332766':'#483575']:
-        [lit?'#cd687d':'#e17a7a',lit?'#a45478':'#c36880',lit?'#5c477a':'#825181']
-      box(c,ridge[j],i,crest,1,h)
-      if(j===2){
-        const tree=round(4*rnd(i*11))+1
-        box(c,dusk?'#21194e':'#48365d',i,crest-tree,1,tree+2)
-      }
-    }
-  }
+// Concentric, translucent pixel silhouettes keep a dark contact core on
+// clay and on the purple night track. One blit per visible horse.
+function shadowTile(){
+  const c=tile(76,24)
+  oval(c,'#190f3929',38,12,38,12)
+  oval(c,'#170e3444',38,12,32,9)
+  oval(c,'#170d3070',38,12,23,6)
   return c.canvas
+}
+const shadow=shadowTile()
+function hoofprints(c,x,y,k,p,now,boosted,kicking,night){
+  const phase=stridePhase(p,now)
+  for(const sign of [-1,1]){
+    // Left and right hind hooves plant 2.7 animation frames apart.
+    const age=(phase+1-(sign<0?6:8.7)/18)%1
+    if(age>.79)continue
+    for(let i=0;i<5;i++){
+      const t=age*1.52-i*.05
+      if(t<0||t>=1)continue
+      const dx=sign*(10+t*(14+i*4))
+      const dy=13*t-sin(t*Math.PI)*(5+i*2+(kicking?10:0))
+      const r=(1-t)*(i%2?4:6)*k
+      const color=boosted?(i%2?cream:yellow):night?(i%2?'#f3c7f2a0':'#b09bd588'):(i%2?'#ffe5aca8':'#ffc275a0')
+      box(c,color,x+dx*k-r/2,y+dy*k-r,r,boosted?r*1.7:r*.75)
+    }
+  }
 }
 
 function stand(cheer=false){
@@ -106,9 +82,12 @@ function stand(cheer=false){
   for(let i=0;i<3;i++){
     box(c,ink,3+i*40,16,2,39)
     box(c,'#8e4d72',4+i*40,16,1,39)
-    box(c,'#e9694e',2+i*40,59,36,9)
-    box(c,cream,6+i*40,61,24,1)
-    box(c,cream,6+i*40,64,16,1)
+    const x=2+i*40
+    box(c,i===1?'#357994':'#c53c5c',x,59,36,9)
+    for(let j=0;j<3;j++){
+      const u=x+6+j*9
+      polygon(c,cream,u,60,u+4,60,u+8,63,u+4,66,u,66,u+4,63)
+    }
     box(c,ink,17+i*40,1,1,20)
     box(c,'#ff5b50',18+i*40,1,11,7)
     box(c,cream,18+i*40,4,11,1)
@@ -121,16 +100,35 @@ function stand(cheer=false){
 }
 const grandstand=stand(),cheering=stand(true)
 
-function tower(c,x,y,z){
-  const h=65*z
-  box(c,ink,x-z,y-h,3*z,h)
-  box(c,'#b0757d',x+z,y-h,z,h)
-  box(c,'#614365',x-11*z,y-h,22*z,13*z)
-  box(c,'#ffb668',x-10*z,y-h+z,20*z,10*z)
-  for(let i=0;i<4;i++)for(let j=0;j<2;j++){
-    box(c,'#fffed9',x+(5*i-9)*z,y-h+z*(2+j*5),4*z,4*z)
+// Render the lattice, lamps and bounded light falloff once, not for each
+// distant mast each frame. The bottom of the texture is the ground anchor.
+function floodlight(night){
+  const c=tile(64,92)
+  box(c,ink,28,21,9,71)
+  box(c,'#635273',29,25,6,66)
+  box(c,'#cf8789',29,25,1,65)
+  for(let i=0;i<8;i++){
+    const y=26+i*8
+    for(let j=0;j<5;j++)box(c,'#ad8295',i%2?34-j:30+j,y+j,1,2)
   }
+  box(c,ink,25,89,15,3)
+  box(c,ink,19,21,27,17)
+  box(c,'#75638c',20,22,25,14)
+  box(c,ink,21,23,23,12)
+  if(night){
+    const glow=c.createRadialGradient(32,29,2,32,29,30)
+    glow.addColorStop(0,'#fff6b8eb')
+    glow.addColorStop(.38,'#ffb55677')
+    glow.addColorStop(1,'#ff637300')
+    box(c,glow,0,0,64,61)
+  }
+  for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+    box(c,night?'#ffc078':'#ffb578',23+5*i,24+6*j,4,5)
+    box(c,night?'#fffef3':'#fff3c9',23+5*i,24+6*j,4,4)
+  }
+  return c.canvas
 }
+const lamps=[floodlight(false),floodlight(true)]
 
 function gatePost(c,x,y,z){
   const height=z*194, width=17*z
@@ -246,6 +244,8 @@ function buildFence(focus,lit){
     box(c,cream,x-4,9,9,43)
     box(c,paint,x-4,15,9,8)
     box(c,paint,x-4,40,9,7)
+    box(c,'#72305066',x+2,10,3,40)
+    box(c,'#ffffffaa',x-4,16,1,29)
     box(c,ink,x-7,50,15,6)
     box(c,trim,x-5,50,11,4)
     box(c,ink,x-7,8,15,8)
@@ -260,6 +260,13 @@ function buildFence(focus,lit){
     const x=11+20*i
     polygon(c,paint,x+5,32,x+15,32,x+10,40,x,40)
     box(c,trim,x,39,11,1)
+  }
+  box(c,'#ffffffba',7,32,160,1)
+  box(c,'#61204d66',7,38,160,2)
+  for(const x of [7,165]){
+    box(c,ink,x-2,34,5,5)
+    box(c,'#e7ab87',x-1,35,3,3)
+    box(c,cream,x-1,35,2,1)
   }
   if(focus)for(const x of [20,154]){
     // Two forward arrows are deliberately unlike the round rhythm targets.
@@ -305,6 +312,37 @@ export function replayFence(canvas,p,t){
   c.restore()
 }
 
+const dayRoad=['#77a651','#90b457','#a34e49','#ad574b','#cd7043','#d87648','#de814d','#e68b52','#703345','#f4bd8c']
+const nightRoad=['#222e59','#282f65','#492656','#4e285b','#34eedd','#159bdb','#573681','#5d3984','#211e45','#c69bba']
+// Keep the same ground flecks in world space while the camera advances.
+const flecks=Array.from({length:170},(_,i)=>[noise(i)*69,(noise(i+251)-.5)*4])
+
+// Only opaque, one-pixel-high spans. Colour order preserves the original
+// layers (grass, track, lane, centre, edges, dashes) on every scanline.
+class RoadBatch {
+  constructor(lines){
+    // At most two edges and thirteen lane boundaries per row.
+    this.spans=dayRoad.map((_,i)=>new Int32Array(3*lines*(i===9?13:i===8?2:1)))
+    this.count=new Uint32Array(dayRoad.length)
+  }
+  add(index,x,y,width){
+    const row=this.spans[index], n=this.count[index]
+    row[n]=x
+    row[n+1]=y
+    row[n+2]=width
+    this.count[index]=n+3
+  }
+  paint(c,palette){
+    for(let i=0;i<palette.length;i++){
+      const row=this.spans[i],n=this.count[i]
+      if(!n)continue
+      c.fillStyle=palette[i]
+      for(let j=0;j<n;j+=3)c.fillRect(row[j],row[j+1],row[j+2],1)
+      this.count[i]=0
+    }
+  }
+}
+
 export class Track {
   constructor(canvas){
     this.canvas=canvas
@@ -314,19 +352,28 @@ export class Track {
   }
   resize(){
     const ratio=this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight)
-    this.h=this.canvas.height=round(clamp(220/ratio,280,414))
-    this.w=this.canvas.width=Math.max(1,round(this.h*ratio))
+    // Prefer whole screen pixels per track pixel on common display sizes.
+    // Bound the road buffer even on 4K monitors and high-DPI phones.
+    const target=clamp(220/ratio,280,414)
+    const pixels=this.canvas.clientHeight*(globalThis.devicePixelRatio||1)
+    const scale=Math.max(1,Math.floor(pixels/target))
+    const height=round(clamp(pixels/scale,target,Math.max(360,target)))
+    const width=Math.max(1,round(height*ratio))
+    if(width===this.w&&height===this.h&&!!this.road===(ratio>=1))return
+    this.h=this.canvas.height=height
+    this.w=this.canvas.width=width
     this.top=round(this.h*.31)
+    // Keep portrait's direct path: frame pacing varied in the narrow HUD test.
+    this.road=ratio>=1?new RoadBatch(this.h-this.top):null
     this.c.imageSmoothingEnabled=false
-    this.bg=horizon(this.w,this.top)
-    this.dusk=horizon(this.w,this.top,true)
+    this.bg=this.dusk=this.city=null
   }
-  draw(state,focus,now,beat,hot){
+  draw(state,focus,now,beat,hot,cue){
     const {w,h,c,top}=this
     if(!focus||!w)return
     const {phase,startAt,trackLength,players}=state
     const lobby=phase==='lobby', running=phase==='race'
-    const elapsed=startAt==null?-3000:now-startAt
+    const elapsed=cue?.elapsed??(startAt==null?-3000:now-startAt)
     const motion=!globalThis.LANcadeMotion?.matches
     const sprint=clamp(1-(trackLength-focus.distance)/150,0,1)
     const zoomIn=motion?1+.085*sprint:1
@@ -340,41 +387,63 @@ export class Track {
     const X=(x,z)=>center+(x-center)*z, Y=z=>top+(ground-top)*z
     const Z=d=>12/(12+d-distance)
     const start=Z(4)
-    c.drawImage(this.bg,0,0)
     const night=state.course==='night'
     const dusk=night?1:clamp((distance/trackLength-.32)*1.6,0,1)
-    if(dusk){
-      c.globalAlpha=dusk
-      c.drawImage(this.dusk,0,0)
-      c.globalAlpha=1
+    if(night){
+      c.drawImage(this.city??=panorama(w,top,true,true),0,0)
+    }else{
+      if(dusk<1)c.drawImage(this.bg??=panorama(w,top,false,false),0,0)
+      this.dusk??=panorama(w,top,true,false)
+      if(dusk){
+        c.globalAlpha=dusk
+        c.drawImage(this.dusk,0,0)
+        c.globalAlpha=1
+      }
     }
-    box(c,'#3f985a',0,top,w,h-top)
+    box(c,night?nightRoad[0]:'#799b51',0,top,w,1)
     // Low-res dirt strips and individual lane dashes scroll in world space.
+    const road=this.road,palette=night?nightRoad:dayRoad
+    const strip=(index,x,y,width)=>{
+      const left=round(x),pixels=round(width)
+      if(road){
+        if(pixels>0&&left<w&&left+pixels>0)road.add(index,left,y,pixels)
+      }else{
+        c.fillStyle=palette[index]
+        c.fillRect(left,y,pixels,1)
+      }
+    }
     for(let y=top+1;y<h;y++){
       const z=(y-top)/(ground-top), d=distance+12/z-12
-      const band=Math.floor(d*.38)%2===0
+      const band=Math.floor(d*.38)%2===0?0:1
       const a=X(left,z),b=X(right,z), span=lane*z
-      box(c,night?band?'#203064':'#282f6b':band?'#8fbd50':'#a3c657',0,y,w,1)
-      box(c,night?'#542655':band?'#a34e49':'#ad574b',a,y,b-a,1)
-      box(c,night?band?'#34eedd':'#159bdb':band?'#cd7043':'#d87648',center-span*.5,y,span,1)
-      box(c,night?'#573681':band?'#de814d':'#e68b52',center-span*(night?.48:.35),y,span*(night?.96:.7),1)
-      box(c,'#703345',a,y,5*z,1)
-      box(c,'#703345',b-5*z,y,5*z,1)
+      if(!road||round(a)>0||round(a)+round(b-a)<w)strip(band,0,y,w)
+      strip(2+band,a,y,b-a)
+      strip(4+band,center-span*.5,y,span)
+      strip(6+band,center-span*(night?.48:.35),y,span*(night?.96:.7))
+      strip(8,a,y,5*z)
+      strip(8,b-5*z,y,5*z)
       if(z>.04&&Math.floor(d*1.35)%3){
         const step=Math.max(1,round(3*size*z))
         const lo=Math.max(0,Math.floor(focus.lane+.5-center/span))
         const hi=Math.min(players.length,Math.ceil(focus.lane+.5+center/span))
-        for(let i=lo;i<=hi;i++)box(c,'#ffcf99',center+(i-.5-focus.lane)*span-step/2,y,step,1)
+        for(let i=lo;i<=hi;i++)strip(9,center+(i-.5-focus.lane)*span-step/2,y,step)
       }
     }
-    for(let j=0;j<170;j++){
-      const d=(rnd(j*97)*69-distance%69+69)%69-3
-      const z=12/(12+d), x=center+(rnd(j*31+52)-.5)*lane*4*z
+    road?.paint(c,palette)
+    const offset=69-distance%69
+    for(let j=0;j<flecks.length;j++){
+      const d=(flecks[j][0]+offset)%69-3
+      const z=12/(12+d), x=center+flecks[j][1]*lane*z
       const y=Y(z)
       if(x<0||x>w||y>h)continue
       const dirt=x>X(left,z)&&x<X(right,z)
-      const col=dirt?(j%2?'#ffcd866e':'#772f3b69'):(j%2?'#c9ee67':'#5d9040')
-      box(c,col,x,y,Math.max(1,4*z),Math.max(1,z))
+      const col=dirt?(j%2?'#ffcd866e':'#772f3b69'):
+        night?(j%2?'#495687':'#1a224b'):(j%2?'#c9de74':'#5b8047')
+      box(c,col,x,y,Math.max(1,(2+j%4)*z),Math.max(1,z))
+      if(z>.52){
+        if(dirt)box(c,col,x+3*z,y+2*z,2*z,z)
+        else box(c,col,x+z,y-2*z,z,2*z)
+      }
     }
     if(dusk){
       c.globalAlpha=.22*dusk
@@ -389,12 +458,15 @@ export class Track {
         const z=Z(d+26)
         const x=center+sign*(edge+76*size)*z
         const zoom=z*size
-        const a=sign>0?x:x-134*zoom
-        c.drawImage(sprint?cheering:grandstand,round(a),round(Y(z)-98*zoom),round(134*zoom),round(78*zoom))
-        tower(c,x,Y(z)-18*zoom,2.3*zoom)
+        if(x+74*zoom<0||x-74*zoom>w)continue
+        const a=sign>0?x:x-134*zoom,base=round(Y(z))
+        const height=round(84*zoom), mast=round(92*2.3*zoom)
+        box(c,'#29194066',a-5*zoom,base-zoom,144*zoom,5*zoom)
+        c.drawImage(sprint?cheering:grandstand,round(a),base-height,round(134*zoom),height)
+        c.drawImage(lamps[night?1:0],round(x-73.6*zoom),base-mast,round(147.2*zoom),mast)
         if(trackLength-distance<200&&zoom>.19&&running&&!globalThis.LANcadeMotion?.matches){
           const flash=Math.floor(now/150)+sign+d
-          const fx=a+(9+113*rnd(flash*11))*zoom,fy=Y(z)-(43+24*rnd(flash*3))*zoom
+          const fx=a+(9+113*rnd(flash*11))*zoom,fy=base-(24+26*rnd(flash*3))*zoom
           const length=(2+6*(1-now%150/150))*zoom
           box(c,cream,fx-length,fy-zoom,length*2,2*zoom)
           box(c,'white',fx-zoom,fy-length,2*zoom,length*2)
@@ -414,7 +486,7 @@ export class Track {
         if(i%4===0){
           box(c,ink,x,y-78*k,Math.max(1,2*k),44*k)
           const dx=Math.sign(edge-center)*22*k
-          polygon(c,i%8?yellow:'#f84053',x,y-78*k,x+dx,y-69*k+sin(now/140)*k*2,x,y-62*k)
+          polygon(c,i%8?yellow:'#f84053',x,y-78*k,x+dx,y-69*k+(motion?sin(now/140)*k*2:0),x,y-62*k)
         }
       }
       for(const lift of [14,29]){
@@ -429,14 +501,23 @@ export class Track {
       for(let j=0;j<3;j++){
         const parts=Math.max(12,players.length*12)
         const dx=(b-a)/parts
-        for(let i=0;i<parts;i++){
+        const first=Math.max(0,Math.floor(-a/dx))
+        const last=Math.min(parts,Math.ceil((w-a)/dx))
+        for(let i=first;i<last;i++){
           box(c,(i+j)%2?ink:cream,a+i*dx,Y(fin)+j*7*z,Math.ceil(dx),Math.ceil(7*z))
         }
       }
       for(const x of [a,b])gatePost(c,x,Y(fin),z)
-      box(c,ink,a,Y(fin)-193*z,b-a,26*z)
-      box(c,yellow,a,Y(fin)-190*z,b-a,20*z)
-      label(c,'ZIEL',ink,center,Y(fin)-180*z,20*z)
+      const beam=Y(fin)-180*z
+      box(c,ink,a,beam-14*z,b-a,28*z)
+      box(c,'#c1474c',a,beam-11*z,b-a,22*z)
+      box(c,yellow,a,beam-11*z,b-a,17*z)
+      box(c,cream,a,beam-11*z,b-a,3*z)
+      const scale=Math.max(.4,z)
+      box(c,ink,center-40*scale,beam-16*scale,80*scale,32*scale)
+      box(c,yellow,center-37*scale,beam-13*scale,74*scale,26*scale)
+      const english=document.documentElement.lang==='en'
+      label(c,english?'FINISH':'ZIEL',ink,center,beam+scale,(english?19:22)*scale)
     }
     const aimed=!focus.dnf&&focus.finishAt==null&&phase!=='finished'
     const speed=Math.max(focus.speed,focus.cruise)
@@ -450,9 +531,11 @@ export class Track {
         // the rider at its leading edge and slide past at the last safe jump.
         const far=Z(next-speed*state.jump.late/1000)
         const near=Z(Math.max(distance-3,next-speed*state.jump.early/1000))
+        const grade=canJump&&jumpGrade(eta)
+        const color=!canJump?'#fc4381':grade==='perfect'?'#6affdd':grade==='risk'?'#ff9864':'#ffe157'
         for(const sign of [-1,1]){
           const l=sign*lane
-          polygon(c,canJump?'#ffde30':'#fc4381',center+.42*l*near,Y(near),center+.49*l*near,Y(near),
+          polygon(c,color,center+.42*l*near,Y(near),center+.49*l*near,Y(near),
             center+.49*l*far,Y(far),center+.42*l*far,Y(far))
         }
       }
@@ -460,11 +543,13 @@ export class Track {
       // target. The signed time offset also carries missed marks behind us.
       for(let i=Math.min(beat+4,state.beats.length-1);i>=Math.max(0,beat-1);i--){
         if(state.beats[i]-elapsed>2350)continue
-        const t=state.beats[i]-Math.max(0,elapsed)
-        const ahead=t*speed/1000
+        // A beat travels the same visual distance at every tempo. Turbo,
+        // knockback and the opening gate cannot move it off its time grid.
+        const t=state.beats[i]-elapsed
+        const ahead=beatDistance(t,state.interval)
         if(ahead< -5||ahead>trackLength-distance)continue
         const z=12/(12+ahead)
-        stripe(c,center,Y(z),lane*z*.488,14*size*z,i===beat&&hot||i===focus.lastBeat)
+        stripe(c,center,Y(z),lane*z*.488,14*size*z,i===beat&&hot||i===focus.lastBeat&&t<=0)
       }
     }
     if(distance<6.4){
@@ -475,7 +560,7 @@ export class Track {
         gate(c,x,Y(start),size*start,lane/size,open,p.lane+1)
       }
     }
-    const order=players.slice()
+    const order=players.slice(),tags=[]
     // A rail occludes anyone who has crossed it, behind the horse otherwise.
     for(const [index,d] of state.hurdles.entries()){
       if(d-distance>=-5&&d-distance<=76)order.push({distance:d,fence:index})
@@ -505,14 +590,12 @@ export class Track {
       const height=progress>0&&progress<1?4*progress*(1-progress):0
       const body=y-50*k*height
       const landing=progress>=1&&progress<1.38?(progress-1)/.38:0
-      oval(c,height?'#40223355':'#40223388',x,y-4*k,(kicking?29:24-height*5)*k,7*k)
-      if(moving&&!height){
-        for(let i=0;i<10;i++){
-          const s=(now/420+i/10)%1
-          const q=(i%2?-1:1)*k
-          const r=(2+s*(kicking?10:4))*k
-          box(c,boosted?i%3?yellow:cream:i%3?'#ffc775a1':'#ffeba2ab',x+q*(11+s*24),y+9*s*k-sin(s*3)*(kicking?19:8)*k,r,boosted&&motion?r*2:r*.75)
-        }
+      const width=(kicking?86:76-height*21)*k
+      c.globalAlpha=1-height*.48
+      c.drawImage(shadow,round(x-width/2),round(y-15*k),round(width),round(24*k))
+      c.globalAlpha=1
+      if(moving&&!height&&motion&&k>.23){
+        if(!landing)hoofprints(c,x,y,k,p,now,boosted,kicking,night)
         if(landing)for(let i=0;i<18;i++){
           const dx=(i%2?1:-1)*(10+landing*(12+i*2))
           const dy=sin(landing*Math.PI)*(5+i%6*3)
@@ -536,15 +619,31 @@ export class Track {
           box(c,'white',xx-k,yy-k,2*k,2*k)
         }
       }
-      if(focus!==p&&z>.36&&Math.abs(center-x)>42*size){
+      if(focus!==p&&z>.36&&x>=0&&x<w){
         const text=p.name.length>9?p.name.substring(0,8)+'…':p.name
-        const width=7*text.length+10, py=body-123*k
-        if(x<0||x>w)continue
-        const nx=clamp(x,width/2,w-width/2)
-        box(c,ink,nx-width/2,py-7,width,14)
-        box(c,silkColor(p),nx-width/2,py+7,width,2)
-        label(c,text,'#fff',nx,py,11)
+        const half=round(3.5*text.length+5)
+        const nx=round(clamp(x,half+2,w-half-2))
+        if(Math.abs(center-nx)>half+32*size)
+          tags.push({p,text,half,x:nx,y:round(body-110*k-13)})
       }
+    }
+    // Reserve room for the closest competitors first. An overlapping pair
+    // gets a second line; keep the centre clear for the rider and cues.
+    for(let i=tags.length-1;i>=0;i--){
+      const tag=tags[i]
+      const {x,half,text,p}=tag
+      let j=tags.length-1
+      while(j>i){
+        const other=tags[j--]
+        if(Math.abs(x-other.x)<half+other.half+2&&Math.abs(tag.y-other.y)<18){
+          tag.y=other.y-18
+          j=tags.length-1 // Check the new row against all occupied tags.
+        }
+      }
+      if(tag.y<h*.22)continue
+      box(c,ink,x-half,tag.y-7,half*2,14)
+      box(c,silkColor(p),x-half,tag.y+7,half*2,2)
+      label(c,text,'#fff',x,tag.y,11)
     }
     if(aimed&&!lobby){
       if(motion&&running&&(sprint||focus.turboUntil>now)){
@@ -556,9 +655,10 @@ export class Track {
           polygon(c,focus.turboUntil>now?'#ffde5999':'#fffccc70',x,y,x+dx*.17,y+dy*.17,x,y+1.6)
         }
       }
-      const pulse=Math.max(0,1-Math.abs(elapsed-(state.beats[beat]??Infinity))/state.window)
+      const {pulse}=cue??beatCue(elapsed,state.beats[beat],state.interval)
       const last=Math.max(focus.lastHitAt??-Infinity,focus.missAt??-Infinity)
-      const flash=globalThis.LANcadeMotion?.matches?0:clamp(1-(now-last)/225,0,1)
+      const early=last===focus.lastHitAt&&elapsed<state.beats[focus.lastBeat]
+      const flash=!motion||early?0:clamp(1-(now-last)/225,0,1)
       const color=last===focus.missAt?'#ff365e':last===focus.bonusAt||Math.abs(focus.offset)<=state.perfect?yellow:'#28ffcd'
       beatTarget(c,center,ground,lane,size,pulse,hot,flash,color)
     }

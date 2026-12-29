@@ -1,12 +1,13 @@
 import {rosterBots} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
-import {levels,animals,finale,directionOf,DX,DY,timeLabel,aim,FLIGHT,RATE,modes,teams} from './rules.js'
-import {items,curses,vicePoints,useMode} from './items.js'
+import {levels,animals,finale,directionOf,DX,DY,timeLabel,ghostStatus,RATE,modes,teams,botsOnly,FAST_FORWARD} from './rules.js'
+import {items,useMode,pickupStat} from './items.js'
+import {placement,plantLabels,englishPlantLabels,availableBombs,localPickup,pickupLabel,inputDelay,INPUT_WAIT_MS} from './feedback.js'
 import {icon,cardsReady} from './icons.js'
-import {sampleGate} from './wood.js'
-import {renderer,face,ready} from './board.js'
+import {sampleGate,setupGateDemo} from './wood.js'
+import {renderer,face,ready,drawPreview} from './board.js'
 import {animalsReady} from './animals.js'
-import {audio,unlock} from './audio.js'
+import {audio,unlock,denied} from './audio.js'
 import {itemGuide,scoreTable,liveRanks} from './panels.js'
 
 const $=id=>document.getElementById(id),game='toyboxtnt',party=parent.PARTY
@@ -56,9 +57,9 @@ $('fill').onclick=() => send({type:'fill',level:+$('difficulty').value})
 $('switches').onchange=()=>send({type:'switches',enabled:$('switches').checked})
 const descriptions={
   classic:'Wer zuletzt übrig bleibt, gewinnt. Ausgeschiedene schauen bis zum nächsten Durchgang zu.',
-  revenge:'Ab drei Plätzen wirfst du nach dem Ausscheiden Geisterbomben. Ein Treffer bringt dich einmal zurück.',
+  revenge:'Ab drei Plätzen wirfst du nach dem Ausscheiden Geisterbomben. Ein Treffer kann dich einmal zurückholen, wenn ein sicherer Platz frei ist.',
   team:'Rot gegen Blau. Dein Team gewinnt gemeinsam, wenn nur noch eure Farbe lebt. Eigene Bomben bleiben gefährlich, die deiner Mitspieler im Team nicht.',
-  hot:'Gib die Bombe durch Berührung weiter. Du läufst mit ihr 15 % schneller. Nach der Übergabe gilt eine Sekunde Sperre. Nach neun Sekunden scheidet der Träger aus.'
+  hot:'Gib die Bombe durch Berührung weiter. Du läufst mit ihr 15 % schneller. Nach der Übergabe gilt eine Sekunde Sperre. Nach neun Sekunden scheidet der Träger aus. Auch im letzten Duell entscheidet nur die Lunte. Der Rand bleibt offen.'
 }
 for(const [key,name] of Object.entries(modes)){
   const option=new Option(name,key)
@@ -66,7 +67,7 @@ for(const [key,name] of Object.entries(modes)){
   $('mode').add(option)
 }
 $('mode').onchange=()=>send({type:'mode',mode:$('mode').value})
-$('start').onclick=()=>send({type:'start'})
+$('start').onclick=()=>send({type:'start',revision:state.teamRevision})
 $('help').onclick=()=>$('rules').showModal()
 $('guide').onclick=$('lookup').onclick=()=>$('catalog').showModal()
 await cardsReady
@@ -88,6 +89,45 @@ function controls(){
 }
 const picker=$('characters')
 const english=document.documentElement.lang==='en'
+if(english){
+  $('inputHint').textContent='The yellow signal icon by the clock means your input is still awaiting confirmation.'
+  $('stockHint').textContent='The first number beside the bomb shows how many you can place. On small screens it turns gold briefly when a bomb becomes available.'
+}
+for(const [level,name] of levels.entries()){
+  const button=document.createElement('button')
+  button.type='button';button.textContent=name
+  button.onclick=()=>send({type:'balance',level,revision:state.teamRevision})
+  $('balanceBots').append(button)
+}
+$('friendly').onclick=()=>send({type:'friendly',enabled:!state.friendly,revision:state.teamRevision})
+function teamPlan(n){
+  $('teamPlan').hidden=state.mode!=='team'
+  if($('teamPlan').hidden)return false
+  $('teamBars').replaceChildren(...teams.map((name,i)=>{
+    const side=state.players.filter(p=>p.team===i)
+    const people=side.filter(p=>p.level==null).length
+    const line=document.createElement('div'),label=document.createElement('b')
+    label.textContent=(i?'B · ':'A · ')+name+' ('+side.length+')'
+    line.className='team'+i
+    const parts=[people+(people===1?' Mensch':' Menschen')]
+    levels.forEach((v,l)=>{
+      const count=side.filter(p=>p.level===l).length
+      if(count)parts.push(count+' × '+v)
+    })
+    line.append(label,parts.join(' · '))
+    return line
+  }))
+  const odd=n%2===1,full=state.players.length>=12
+  $('teamActions').hidden=!host()||!odd
+  $('balanceTitle').hidden=$('balanceBots').hidden=full
+  $('friendly').hidden=state.session||n<3
+  $('friendly').ariaPressed=String(state.friendly)
+  $('friendly').textContent=state.friendly?'Ohne Wertung bestätigt · Widerrufen':'Ungleiche Teams ohne Wertung bestätigen'
+  $('teamHint').textContent=state.friendly?'Freundschaftsspiel · Ohne Wertung für LANdash und Cup':
+    !odd?'Beide Teams sind gleich groß.':(full?'Warte auf den reservierten Platz.':'Blau braucht noch eine Person oder einen Bot.')+
+    (state.session?' In der Session sind gleich große Teams erforderlich.':'')
+  return odd&&!state.friendly
+}
 picker.ariaLabel=english?'Choose your character':'Spielfigur wählen'
 picker.translate=false
 function createCharacters(){
@@ -104,6 +144,8 @@ function showCharacters(){
   const mine=own()
   picker.hidden=!mine||party.watching
   if(picker.hidden)return
+  const preview=document.querySelector('canvas.personal-preview')
+  if(preview&&preview.dataset.avatar!==String(mine.avatar))drawPreview(preview,globalThis.lcPersonal,mine.avatar)
   for(const button of picker.children){
     const avatar=Number(button.dataset.avatar)
     const owner=state.players.find(p=>p.avatar===avatar&&p.level==null)
@@ -133,8 +175,12 @@ function lobby(){
   $('guide').hidden=state.mode==='hot'
   $('switches').parentElement.hidden=state.mode==='hot'
   $('start').hidden=!host()
-  $('start').disabled=state.players.filter(p=>p.online).length<2
-  $('wait').textContent=host()?$('start').disabled?'Lade jemanden ein oder füge einen Bot hinzu.':'':party.watching?'Du schaust zu.':'Warte auf den Host'
+  const online=state.players.filter(p=>p.online).length
+  const blocked=teamPlan(online)
+  $('gateDemo').hidden=state.mode==='hot'||!state.switches
+  $('switchHint').hidden=$('gateDemo').hidden
+  $('start').disabled=online<2||blocked
+  $('wait').textContent=host()?blocked?'Teams an der Werkbank prüfen.':online<2?'Lade jemanden ein oder füge einen Bot hinzu.':'':party.watching?'Du schaust zu.':'Warte auf den Host'
   $('players').replaceChildren()
   for(const p of state.players){
     const row=document.createElement('div'),b=document.createElement('b')
@@ -143,10 +189,10 @@ function lobby(){
     b.textContent=name;b.title=animals[p.avatar]
     if(p.level==null)party.portrait(b,p.id)
     row.append(face(p.avatar),b)
-    if(state.mode==='team'){
+    if(p.team!=null){
       const badge=document.createElement('span')
-      badge.className='teamBadge team'+p.slot%2
-      badge.textContent=teams[p.slot%2];row.append(badge)
+      badge.className='teamBadge team'+p.team
+      badge.textContent=teams[p.team];row.append(badge)
     }
     if(p.level!=null&&host()){
       const sel=document.createElement('select'),del=document.createElement('button')
@@ -161,12 +207,12 @@ function lobby(){
   controls()
 }
 function results(){
-  const rows=state.players.map(p=>({...p,own:p.id===id,hint:p.dnf?'Aufgegeben':teams[p.team]??levels[p.level],
+  const rows=state.players.map(p=>({...p,own:p.id===id,hint:[teams[p.team],p.dnf?'Aufgegeben':levels[p.level]].filter(Boolean).join(' · '),
     values:[p.wins,p.sum,p.kills],amount:p.wins,detail:'Plätze '+p.rounds.map(v=>v??'–').join(' · ')+'   /   '+p.kills+' Treffer',
     icon:()=>face(p.avatar)})).sort((a,b)=>(a.rank??99)-(b.rank??99))
   show.present({rows,report:state.report,host:host(),session:state.session,canAdvance:!party.watching,send,
-    columns:['Siege','Summe','Treffer'],unit:'Siege',meta:'3 Durchgänge',
-    again:host()&&(()=>send({type:'start',seed:state.seed})),againLabel:'Revanche',
+    columns:['Siege','Summe','Treffer'],unit:'Siege',meta:state.friendly?'Freundschaftsspiel · Ohne Wertung':'3 Durchgänge',
+    again:host()&&(()=>send({type:'start',seed:state.seed})),againLabel:state.friendly?'Teams prüfen':'Revanche',
     back:host()?()=>send({type:'lobby'}):()=>party.back(),backLabel:host()?'Werkbank':'Zur Lobby',
     description:state.mode==='team'?descriptions.team:'Alleinsiege vor niedriger Rangsumme. Titel und Treffer verändern keinen Platz.',
     stats:box=>box.append(statistics(['Platz','Name','I','II','III','Siege','Summe','Bomben','Treffer','Selbst','Kette ≥3','Weiche','Knapp','Lasterpunkte'],
@@ -195,7 +241,86 @@ function rankings(){
 }
 function toggle(){if(!$('play').hidden){$('rankings').hidden=!$('rankings').hidden;if(!$('rankings').hidden)rankings()}}
 $('list').onclick=$('rankings').onclick=toggle
-let shownGear='',pickup='',avatar
+let shownGear='',avatar
+const attempt=placement(),delay=inputDelay(),lag=$('inputLag')
+lag.title=english?'Waiting for input confirmation':'Eingabe noch nicht bestätigt'
+lag.setAttribute('aria-label',lag.title)
+const compact=matchMedia('(max-width:980px), (max-height:500px)')
+let previousFree,refillTimer
+function resetFeedback(){
+  delay.clear()
+  lag.hidden=true
+  previousFree=undefined
+  clearTimeout(refillTimer)
+  $('supply').classList.remove('refill')
+}
+function supply(s,p){
+  const free=availableBombs(s,p)
+  if(previousFree===free&&$('bombLimit').textContent==='/'+p.cap)return
+  $('freeBombs').textContent=free
+  $('bombLimit').textContent='/'+p.cap
+  $('supply').classList.toggle('empty',free===0)
+  $('supply').title=english?free+' of '+p.cap+' bombs available':free+' von '+p.cap+' Bomben verfügbar'
+  clearTimeout(refillTimer)
+  const refill=compact.matches&&previousFree!=null&&free>previousFree&&s.phase==='play'
+  $('supply').classList.toggle('refill',refill)
+  if(refill)refillTimer=setTimeout(()=>$('supply').classList.remove('refill'),480)
+  previousFree=free
+}
+let plantTimer,plantMark,gainTimer,accentTimer,accent
+function clearPlant(){
+  clearTimeout(plantTimer)
+  attempt.clear()
+  plantMark=null
+  $('plantStatus').hidden=true
+  delete $('supply').dataset.plant
+}
+function plantCue(result,text){
+  plantMark=result
+  $('supply').dataset.plant=result
+  $('plantStatus').hidden=!text
+  $('plantStatus').textContent=text
+}
+function waitForPlant(){
+  clearPlant()
+  attempt.begin(state,own(),seq)
+  plantCue('pending','')
+  plantTimer=setTimeout(()=>{
+    plantCue('pending',english?'Waiting …':'Warte …')
+    plantTimer=setTimeout(clearPlant,1000)
+  },INPUT_WAIT_MS)
+}
+function plantResult(m){
+  if(!attempt.accept(m))return
+  delay.acknowledge(m.seq)
+  clearTimeout(plantTimer)
+  const ok=m.result==='placed'
+  plantCue(ok?'placed':'denied',(english?englishPlantLabels:plantLabels)[m.result])
+  if(!ok&&prefs.sound)denied()
+  plantTimer=setTimeout(clearPlant,ok?240:650)
+}
+function clearGain(){
+  clearTimeout(gainTimer);clearTimeout(accentTimer)
+  accent?.classList.remove('gainAccent')
+  $('gain').hidden=$('pickupBadge').hidden=true
+}
+function showGain(e){
+  clearGain()
+  const label=pickupLabel(e,english)+(e.others?' · +'+e.others:'')
+  $('pickupBadge').replaceChildren(icon(e.item))
+  $('gain').textContent=label
+  const name=items[e.item][0]
+  $('gain').title=(english?parent.LANcadeEnglish?.[name]??name:name)+' · '+label
+  $('gain').hidden=$('pickupBadge').hidden=false
+  if(prefs.fx)$('pickupBadge').firstChild.animate([
+    {transform:'translateY(12%) scale(.9)'},{transform:'none',offset:.17},{transform:'none'}
+  ],{duration:420,easing:'ease-out'})
+  const counter={cap:'capacity',range:'power',fast:'speed'}[pickupStat[e.item]]
+  accent=counter?$(counter).parentElement:$('pickupBadge')
+  accent.classList.add('gainAccent')
+  accentTimer=setTimeout(()=>accent.classList.remove('gainAccent'),420)
+  gainTimer=setTimeout(clearGain,1050)
+}
 function gearList(s,p){
   if(!p?.alive)return []
   const gear=['roll','kick','glove','remote','magnet','decoy','pierce','bombPass','wallPass','heart'].filter(id=>p[id])
@@ -218,7 +343,6 @@ function showdown(s){
     name.translate=false;name.textContent=p.name;name.title=p.name
     for(const [id,n] of [['bomb',p.cap],['power',p.range],['speed',p.fast]])extras.append(icon(id),String(n))
     extras.append(...gear.map(icon))
-    if(s.hot)extras.replaceChildren(p.carrying?'Bombe':'Flucht')
     box.replaceChildren(face(p.avatar),name,extras)
   }
 }
@@ -227,7 +351,7 @@ function equipment(s,p){
   $('use').hidden=!mode
   if(mode){
     const label=(party.keys.label(game,'use')+' · ')+
-      {stop:'Stopp',remote:'Zünden',glove:'Schlag'}[mode]
+      (english?{stop:'Stop',remote:'Detonate',glove:'Punch'}:{stop:'Stopp',remote:'Zünden',glove:'Schlag'})[mode]
     if($('use').textContent!==label)$('use').replaceChildren(icon(mode==='stop'?'kick':mode),label)
   }
   if(avatar!==p?.avatar||!$('portrait').childElementCount){
@@ -244,29 +368,32 @@ function equipment(s,p){
   if(!$('itemPanel').hidden)updateGuide(p,gear)
   $('player').classList.toggle('team0',p?.team===0)
   $('player').classList.toggle('team1',p?.team===1)
-  if(p?.alive){
-    const last=p.lastItem
-    if(last&&s.t-last.t<20&&pickup!==[s.seed,s.round,last.t].join('/')){
-      pickup=[s.seed,s.round,last.t].join('/')
-      note(last.capped?'Maximum erreicht':last.item==='skull'?curses[p.curse]:items[last.item][0],1050)
-      const points=vicePoints(last.item)
-      if(points)$('notice').append(' +'+points)
-      const badge=icon(last.item)
-      $('notice').prepend(badge)
-      if(prefs.fx){
-        const from=badge.getBoundingClientRect(),to=$('portrait').getBoundingClientRect()
-        const fly=badge.cloneNode()
-        fly.getContext('2d').drawImage(badge,0,0)
-        Object.assign(fly.style,{position:'fixed',pointerEvents:'none',zIndex:8,left:from.x+'px',top:from.y+'px',width:from.width+'px'})
-        document.body.append(fly)
-        fly.animate([{transform:'scale(1.3)'},{transform:'translate('+(to.x-from.x)+'px,'+(to.y-from.y)+'px) scale(.6)',opacity:.2}],{duration:420,easing:'ease-in'}).onfinish=()=>fly.remove()
-      }
-    }
-  }
   if(shownGear!==gear.join('/')){
     shownGear=gear.join('/')
     $('gear').replaceChildren(...gear.map(icon))
   }
+}
+const fastButton=$('fast'),fastSpeed=$('fastSpeed')
+fastSpeed.textContent=FAST_FORWARD+'×'
+function offerSpeed(s){
+  fastSpeed.hidden=!s.fast
+  fastButton.hidden=party.watching||!host()||!botsOnly(s)
+  if(fastButton.hidden)return
+  const key=party.keys.label(game,'use')
+  const title=s.fast?(english?'Normal speed':'Normaltempo'):(english?'Fast-forward bots':'Bots vorspulen')
+  const speed=(s.fast?1:FAST_FORWARD)+'×'
+  const hint=title+' · '+speed+' ('+key+')'
+  if(fastButton.title===hint)return
+  fastButton.title=hint
+  fastButton.setAttribute('aria-label',hint)
+  fastButton.setAttribute('aria-pressed',String(!!s.fast))
+  fastButton.querySelector('kbd').textContent=key
+  fastButton.querySelector('b').textContent=speed
+  fastButton.querySelector('span').textContent=title
+}
+fastButton.onclick=()=>{
+  if(!party.watching&&host()&&botsOnly(state))
+    send({type:'fast',seed:state.seed,round:state.round,enabled:!state.fast})
 }
 function hud(){
   const s=state,p=own(),now=Math.max(0,s.phase==='pause'?s.end-180:s.t)
@@ -277,28 +404,35 @@ function hud(){
   $('round').textContent=s.round+'/3'
   $('alive').textContent=countAlive+'/'+s.players.length
   equipment(s,p)
+  offerSpeed(s)
   if(!$('scorePanel').hidden)updateScores(s,id)
   showdown(s)
   const playing=p?.alive&&!party.watching
   const ghost=p?.ghost&&!party.watching
+  $('friendlyStatus').hidden=!s.friendly
   $('ghostStatus').hidden=!ghost
   $('portrait').classList.toggle('spectral',!!ghost)
   if(ghost){
-    const wait=Math.ceil((p.ghost.ready-s.t)/RATE)
-    const status=s.t+FLIGHT>=finale(s)?'–':wait>0?wait+' s':aim(s,p.ghost).k<0?'×':'Bereit'
-    if($('throwStatus').textContent!==status)$('throwStatus').textContent=status
+    const status=ghostStatus(s,p)
+    const role=english?(status==='Finale'?'Throws closed':p.returned?'Throws only':'Can return'):
+      (status==='Finale'?'Wurfzeit vorbei':p.returned?'Nur noch werfen':'Rückkehr möglich')
+    $('ghostHeart').hidden=status==='Finale'
+    $('ghostHeart').classList.toggle('spent',p.returned)
+    if($('returnStatus').textContent!==role)$('returnStatus').textContent=role
+    const throwLabel=english&&status==='Kein Ziel'?'No target':status
+    if($('throwStatus').textContent!==throwLabel)$('throwStatus').textContent=throwLabel
   }
   $('potato').hidden=!s.hot
   if(s.hot){
-    const carrier=s.players[s.hot.owner]
-    $('carrier').textContent=carrier.name
-    $('fuseTime').textContent=(Math.max(0,s.hot.at-Math.max(s.t,0))/RATE).toFixed(1)+' s'
+    const carrier=s.players[s.hot.owner],done=s.phase==='pause'
+    $('carrier').textContent=done?'Runde vorbei':carrier.name
+    $('fuseTime').textContent=done?'':(Math.ceil(Math.max(0,s.hot.at-now)/6)/10).toFixed(1).replace('.',',')+' s'
     $('potato').classList.toggle('mine',carrier===p)
   }
   $('stock').hidden=!playing||!!s.hot
   $('place').hidden=!!playing||!!ghost||!!s.hot
   if(playing){
-    $('capacity').textContent=(p.cap-s.bombs.filter(b=>b.owner===p.slot).length)+'/'+p.cap
+    if(!s.hot)supply(s,p)
     $('power').textContent=p.range
     $('speed').textContent=p.fast
   }else $('place').textContent=!p||party.watching?'Zuschauen':p.dnf?'Aufgegeben':s.mode==='team'&&s.phase==='play'?'Zuschauen':'Platz '+p.place
@@ -309,8 +443,17 @@ function hud(){
     const title=count?'Gleich knallt’s!':s.mode==='team'?(winners.length===s.players.length?'Unentschieden':winners[0].team?'Team Blau gewinnt!':'Team Rot gewinnt!'):winners.length>2?winners.length+' teilen Platz 1':winners.map(v=>v.name).join(' & ')||'Runde vorbei'
     const sub=document.createElement('small')
     sub.textContent=count?(p?p.name+'  ·  ':'')+Math.ceil(-s.t/60):(s.round===3?'Siegerehrung':'Nächster Durchgang')+' in '+Math.ceil((s.end-s.t)/60)
+    if(pause&&s.hot?.victim!=null){
+      const pass=document.createElement('small')
+      pass.textContent=s.hot.from==null?'Letzte Lunte ohne Übergabe':
+        'Letzte Übergabe · '+s.players[s.hot.from].name+' → '+s.players[s.hot.victim].name
+      msg.replaceChildren(title,pass,sub)
+    }else if(pause&&s.players.some(v=>v.returned)){
+      const back=document.createElement('small'),names=s.players.filter(v=>v.returned).map(v=>v.name)
+      back.textContent='Zurück im Spiel · '+(names.length>2?names.length+' Geister':names.join(' & '))
+      msg.replaceChildren(title,back,sub)
+    }else msg.replaceChildren(title,sub)
     msg.classList.toggle('winner',pause)
-    msg.replaceChildren(title,sub)
   }
   if(!$('rankings').hidden&&s.t%10<3)rankings()
 }
@@ -348,15 +491,22 @@ function hitFeedback(s,was){
 }
 function snapshot(s){
   const was=state
-  if(prefs.sound)audio(s,was)
   state=s;received=performance.now()
   const changed=was?.phase!==s.phase||was?.round!==s.round||was?.seed!==s.seed
+  const p=own()
+  const gain=party.watching?undefined:localPickup(s,was,p)
+  if(prefs.sound)audio(s,was,gain)
+  const previous=was?.players.find(v=>v.id===id)
+  if(changed||p?.alive!==previous?.alive||p?.slot!==previous?.slot||!!p?.ghost!==!!previous?.ghost){
+    resetFeedback();clearPlant();clearGain()
+  }else if(p)delay.acknowledge(p.seq)
+  if(gain)showGain(gain)
   $('menu').hidden=s.phase!=='lobby'
   $('play').hidden=!['play','pause'].includes(s.phase)
   hitFeedback(s,was)
   if(!changed&&!party.watching&&s.phase==='play'){
     const now=own(),before=was.players.find(p=>p.id===id)
-    if(now?.ghost&&!before?.ghost)note(now.returned?'Geist · keine Rückkehr mehr':'↔ Rand · ↕ Weite · Bombentaste zum Werfen',2600)
+    if(now?.ghost&&!before?.ghost)note(now.returned?'Geist · nur noch werfen':'↔ Rand · ↕ Weite · '+party.keys.label(game,'bomb')+' wirft',2600)
     if(now?.alive&&before?.ghost)note('Wieder da!',1300)
   }
   if(changed){
@@ -379,11 +529,14 @@ function snapshot(s){
 function combined(set){return directionOf(Number(set.has('right'))-set.has('left'),Number(set.has('down'))-set.has('up'))}
 function direction(){return padDir>=0?padDir:combined(new Set(keys.values()))}
 function command(bomb=false,force=false,use=false){
-  if(!active())return
+  if(use&&!fastButton.hidden){fastButton.click();return}
+  if(!active()||ws?.readyState!==1)return
   const dir=direction()
   if(!force&&!bomb&&!use&&dir===lastDir)return
   lastDir=dir
   send({type:'input',tick:state.t,round:state.round,seed:state.seed,seq:++seq,dir,bomb,use})
+  if(state.t>=0)delay.sent(seq,performance.now())
+  if(bomb&&own().alive&&state.t>=0&&!state.hot)waitForPlant()
 }
 function reset(){
   keys.clear();held.clear();padDir=-1;command(false,true)
@@ -455,7 +608,12 @@ function poll(){
 function frame(now){
   if(state){
     poll()
-    if(!$('play').hidden)board.draw(state,id,Math.min(5,Math.max(0,(now-received)*.06)),prefs,direction())
+    if(!$('play').hidden){
+      const hideLag=!delay.waiting(now)
+      if(lag.hidden!==hideLag)lag.hidden=hideLag
+      const ahead=Math.max(0,now-received)*RATE/1000*(state.fast?FAST_FORWARD:1)
+      board.draw(state,id,Math.min(5,ahead),prefs,direction(),plantMark)
+    }
   }
   requestAnimationFrame(frame)
 }
@@ -468,10 +626,12 @@ function connect(){
     const m=JSON.parse(data)
     if(m.type==='welcome'){id=m.id;note('');state=null}
     if(m.type==='state')snapshot(m.state)
+    if(m.type==='plantResult')plantResult(m)
     if(m.type==='error')note(m.message,2500)
   }
   socket.onclose=({code})=>{
     if(stopped||socket!==ws)return
+    resetFeedback();clearPlant();clearGain()
     reset();$('start').disabled=true
     if(code>=4001&&code<=4004){note(code===4002?'In einem anderen Tab aktiv.':'Spiel geschlossen.');return}
     note('Verbindung unterbrochen · Verbinde erneut …')
@@ -482,5 +642,9 @@ addEventListener('pagehide',()=>{stopped=true;clearTimeout(retry);ws?.close()})
 await Promise.all([ready,animalsReady])
 createCharacters()
 $('sample').append(sampleGate())
+setupGateDemo($('gateDemo'),$('gatePath'),motion,english)
+const ghostHeart=icon('heart')
+ghostHeart.removeAttribute('title')
+$('ghostHeart').append(ghostHeart)
 connect()
 requestAnimationFrame(frame)

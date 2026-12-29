@@ -1,3 +1,4 @@
+import {aimItem,blinkItem} from './item-input.js'
 import {cupScreen} from './cup-results.js'
 import {canPick,voteScreen} from './course-vote.js'
 import {selectableCourse,selectableCup,cupBoardMs,seriesDefaults,seriesMax} from './track.js'
@@ -6,15 +7,18 @@ import {roomMenu} from '../room-menu.js'
 import {botControls} from '../bot-controls.js'
 import {weatherNames,climates,paintWeather} from './weather.js'
 import {raceHud,statusStrip} from './hud.js'
+import {englishHud} from './hud-language.js'
 import {raceExtras,battleRequirement} from './track.js'
 import {startSignal} from './guide.js'
 import {threats,closestDuel,liveDriver} from './race-feedback.js'
+import {defenseKeyName,driftMarker,kartNames,rankLayout} from './action-feedback.js'
 import {spectatorCamera,victoryCamera} from './spectator-camera.js'
 import {raceTimeline,finishDrive} from './prediction.js'
+import {networkMeter,networkLines} from './network-info.js'
 import {speedCamera} from './camera.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {selections,portrait} from './selection.js'
-import {clockText as time,displayTime,clockLimit,raceTime,allItems,deluxeItems,itemEnabled,toggleItem,classicItems,classicOrder,stolenIcon,course,tracks,turboColors,turboLabels,cupFor,courseInCup,lanCupOrder,setExpansions,packs,items,colors,angle,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,REVERSE,DRIFT} from './track.js'
+import {clockText as time,displayTime,clockLimit,raceTime,allItems,deluxeItems,itemEnabled,toggleItem,classicItems,classicOrder,stolenIcon,course,tracks,cupFor,courseInCup,lanCupOrder,setExpansions,packs,items,colors,angle,LEFT,RIGHT,GAS,BRAKE,FIRE,BACK,REVERSE,DRIFT} from './track.js'
 import {mapView,view,preloadArt,itemSprite,artImage} from './view.js'
 import {icon,itemBadge,loadItemSheet,loadInventoryArt} from './icons.js'
 loadInventoryArt()
@@ -31,6 +35,7 @@ try{
 graphics.onchange=()=>{try{localStorage.setItem('kart95.graphics',graphics.value)}catch{}}
 const flags={left:LEFT,right:RIGHT,gas:GAS,brake:BRAKE,reverse:REVERSE,forward:256,down:512,drift:DRIFT,fire:FIRE,back:BACK}
 const keys=new Set()
+let usingPad=false,heldPadKey='',itemKeys
 let ws,id,state,road,draw,previous,stopped=false,seq=0,lastKeys=0,lastSent=0
 let manual=false,cutAt=0,opponent,watchList,intermission,follow,zoom=.5,zoomTarget=.5,gamepad=new Set(),bindings,noticeTimer,mask=classicItems
 let audio,motor,volume,muted=false,beat=-1
@@ -38,10 +43,33 @@ const soundtrack=kartAudio()
 let record,trace=[],saved=false
 const send=msg=>{if(ws?.readyState===1)ws.send(JSON.stringify(msg))}
 const mine=()=>state?.players.find(p=>p.id===id)
+let feedbackFloor=-Infinity
 const spectator=()=>!mine()||mine().eliminated||mine().dnf||mine().finish!=null||mine().duelAge!=null
-const gpFinish=p=>p?.winAge<180||p?.rollAge<105||p?.gpAge!=null&&(p.gpAge<240||!!p.gpDecision)
-const profile=()=>spectator()&&!mine()?.gpDecision?'kart95Watch':'kart95'
+const gpFinish=p=>p?.winAge<180||p?.rollAge<105||p?.gpAge!=null&&p.gpAge<240
+const profile=()=>spectator()?'kart95Watch':'kart95'
 const playing=()=>state?.phase==='running'&&!state.next
+const net=networkMeter(),netInfo=$('networkInfo')
+const netHelp=netInfo.title
+function networkLanguage(){
+  const en=englishHud()
+  netInfo.title=en?'Response measures the time from sending an input to its confirmation. P95 covers 95% of the last 60 confirmed inputs. Superseded inputs were confirmed with a newer one. The send queue is local to this device.':netHelp+' P95 zeigt die Zeit, in der 95 % der letzten 60 Eingaben bestätigt wurden.'
+}
+networkLanguage()
+addEventListener('lancadelanguage',networkLanguage)
+let synced=false,nextNetDraw=0
+const showNet=new URLSearchParams(location.search).get('net')==='1'
+function netFrame(now){
+  if(!showNet||!playing()||!synced)return
+  const role=spectator()?'watch':state.tick<0?'start':'driver'
+  net.frame(mine()?.seq,now,role)
+}
+function paintNetwork(now){
+  if(!showNet||now<nextNetDraw)return
+  nextNetDraw=now+32
+  const sample=net.sample(now,ws?.bufferedAmount??0)
+  netInfo.classList.toggle('delayed',['Verzögert','Keine Daten','Sendestau','Getrennt'].includes(sample.status))
+  text(netInfo,networkLines(sample,state.hostId===id,englishHud()))
+}
 function tone(freq,duration=.11,level=.045,type='square',channel='effects'){
   if(globalThis.LANcadeAudio?.[channel]===false)return
   if(!audio||muted)return
@@ -86,8 +114,22 @@ function notice(msg){
 function text(el,value){if(el.textContent!==value)el.textContent=value}
 function loadKeys(){
   bindings={kart95:party.keys.padLayout('kart95'),kart95Watch:party.keys.padLayout('kart95Watch')}
+  const labels=(action,pad)=> (pad?party.keys.padLabel('kart95',action):party.keys.label('kart95',action))
+    .split(' / ').map(defenseKeyName)
+  itemKeys={keyboard:new Map(),pad:new Map()}
+  for(const action of ['fire','back']){
+    const keyboard=labels(action,false),pad=labels(action,true)
+    party.keys.codes('kart95',action).forEach((code,i)=>itemKeys.keyboard.set(code,keyboard[i]))
+    bindings.kart95[action].forEach((code,i)=>itemKeys.pad.set(code,pad[i]))
+  }
   const key=k=>party.keys.label('kart95',k).split(' / ')[0]
   $('controls').textContent=key('gas')+' Gas · '+key('brake')+' Bremse · '+key('reverse')+' Rückwärts · '+key('left')+' / '+key('right')+' Lenken · '+key('drift')+' Sprung und Drift · '+key('fire')+' Item · '+key('forward')+' / '+key('down')+' Wurfrichtung · '+key('back')+' Rückwurf · '+key('camera')+' Kamera · Mausrad Zoom'
+}
+function defenseKey(){
+  // For release, show the physical control, even when W/S changed the
+  // transmitted throw direction or the second binding was used.
+  for(const code of keys)if(itemKeys.keyboard.has(code))return itemKeys.keyboard.get(code)
+  return heldPadKey||(usingPad?itemKeys.pad:itemKeys.keyboard).values().next().value
 }
 addEventListener('lancade-keys',loadKeys)
 const option=(key,value)=>send({type:'option',key,value})
@@ -196,7 +238,7 @@ $('seriesCount').replaceChildren(...Array.from({length:seriesMax-1},(_,i)=>new O
 for(const key of Object.keys(seriesDefaults)){
   $(key).onchange=e=>option(key,key==='seriesCount'?Number(e.target.value):e.target.value)
 }
-for(const key of ['mode','format','cc','laps','mirror','coinLine','driftTurbo',...switches]){
+for(const key of ['mode','format','compactKnockout','cc','laps','mirror','coinLine','driftTurbo',...switches]){
   $(key).onchange=e=>option(key,e.target.type==='checkbox'?e.target.checked:key==='mode'?e.target.value:Number(e.target.value))
 }
 for(const action of ['add','remove','fill','clear','level']){
@@ -204,19 +246,20 @@ for(const action of ['add','remove','fill','clear','level']){
 }
 
 $('start').onclick=()=>send({type:'start'})
-const kartDefaults={...Object.fromEntries(switches.map(key=>[key,raceExtras[key]])),format:0,mode:'race',...seriesDefaults,track:0,extendedDrivers:true,preset:'custom',cc:1,laps:3,
+const kartDefaults={...Object.fromEntries(switches.map(key=>[key,raceExtras[key]])),format:0,mode:'race',compactKnockout:false,...seriesDefaults,track:0,extendedDrivers:true,preset:'custom',cc:1,laps:3,
   enabled:classicItems,mirror:false,coinLine:false,driftTurbo:true,balloons:false,weather:'clear'}
 $('driver').closest('section').classList.add('room-choice')
 const kartMenu=roomMenu({
   root:$('setup'),start:$('start'),
   side:$('mode').closest('section'),
-  game:[$('mode').parentNode,$('format').parentNode,$('seriesCount').parentNode,$('seriesPick').parentNode,$('seriesPack').parentNode,
+  game:[$('mode').parentNode,$('format').parentNode,$('compactKnockout').parentNode,$('seriesCount').parentNode,$('seriesPick').parentNode,$('seriesPack').parentNode,
     $('world').parentNode,$('track'),$('preview').parentNode,$('summary'),$('cc').parentNode,$('weather').parentNode,
     $('field').parentNode,$('fieldHint')],
   rules:[$('preset').parentNode,$('mirror').parentNode,$('coinLine').parentNode,$('driftTurbo').parentNode,extraRules,$('skyTrack').parentNode,$('items')],
   players:[$('botControls'),$('count').parentNode,$('players'),$('clear')],
   help:['Im Grand Prix fährst du einen Cup. In der Rennserie bestimmt der Host, wie viele Rennen zählen und wer die Strecken wählt.',
-    'Gib beim zweiten roten Licht Gas. Bleib zum Überholen eine Sekunde dicht hinter einem Kart. Luftwirbel zeigen den Windschatten an.',
+    'Gib beim zweiten roten Licht Gas.',
+    'Bananen legst du hinter dir ab. Halte beim Einsatz die Vorwärtsrichtung, um sie nach vorne zu werfen.',
     'Bei Blitzverlust wirken schwebende Items sofort, auch mit belegten Pl\u00e4tzen. Fallen liegen direkt am Boden. Die Reserve ist vor dem Blitz gesch\u00fctzt.',
     'Unter Regeln kannst du zwei Items aktivieren. Erst wenn das große Item verbraucht ist, rückt die Reserve nach. Pro Rennen gibt es bis zu sechs Auszeichnungen mit je einem Punkt, höchstens zwei je Fahrer.',
     'Beim roten Warnpfeil die Itemtaste mit Banane oder Panzer halten. Die Super-Hupe wehrt auch den blauen Stachi ab, sobald er in Reichweite ist.',
@@ -225,7 +268,7 @@ const kartMenu=roomMenu({
     'Drifte in Kurven und sammle Münzen für mehr Tempo. Unter Regeln bestimmst du die Items, Spiegelung und das Wetter je Strecke.'],
   settings:{defaults:()=>kartDefaults,apply(values,now){
     for(const key of Object.keys(kartDefaults)){
-      if(state.session&&['mode','format'].includes(key)||values.preset!=='custom'&&['cc','laps','enabled','mirror','coinLine','driftTurbo','balloons',...switches].includes(key))continue
+      if(state.session&&['mode','format','compactKnockout'].includes(key)||values.preset!=='custom'&&['cc','laps','enabled','mirror','coinLine','driftTurbo','balloons',...switches].includes(key))continue
       const value=typeof values[key]===typeof kartDefaults[key]?values[key]:kartDefaults[key]
       if(value!==now[key]||key==='track'||values.preset!==now.preset)option(key,value)
     }
@@ -255,7 +298,7 @@ function setup(){
   for(const opt of world.options)opt.disabled=!packs.find(p=>p.id===opt.value).cups.some(c=>selectableCup(c)&&!!c.arena===(s.mode==='arena'))
   world.value=pack
   world.disabled=!boss||world.options.length<2
-  for(const key of ['mode','format','cc','laps','mirror','coinLine','driftTurbo',...switches]){
+  for(const key of ['mode','format','compactKnockout','cc','laps','mirror','coinLine','driftTurbo',...switches]){
     const el=$(key)
     el.disabled=!boss||key==='mode'&&state.session
     if(el.type==='checkbox')el.checked=s[key]
@@ -272,16 +315,18 @@ function setup(){
   world.parentNode.hidden=$('track').hidden=$('preview').parentNode.hidden=series&&s.seriesPick!=='host'
   $('coinLine').parentNode.hidden=trial||s.mode==='arena'
   $('format').parentNode.hidden=s.mode!=='race'||state.session
-  for(const key of switches)$(key).parentNode.hidden=trial&&key!=='driftSounds'||s.mode==='arena'&&['slipstream','gapItems','bonusAwards'].includes(key)
+  $('compactKnockout').parentNode.hidden=$('format').parentNode.hidden||s.format!==1
+  for(const key of switches)$(key).parentNode.hidden=trial&&key!=='driftSounds'||s.mode==='arena'&&['gapItems','bonusAwards'].includes(key)
   $('laps').hidden=s.mode==='arena'||s.mode==='race'&&s.format===1
   $('balloons').hidden=s.mode!=='arena'
   $('balloons').value=String(!!s.balloons)
   $('balloons').disabled=!boss
-  const requirement=battleRequirement(s,players.filter(p=>p.online).length)
+  const starters=players.filter(p=>p.online).length
+  const requirement=battleRequirement(s,starters)
   $('mode').querySelector('[value=trial]').disabled=players.length-bot>1
   updateSelections(s,mine(),boss,players)
   $('start').hidden=!boss;$('start').disabled=!boss||!!requirement
-  kartMenu.update(boss,{coinLine:false,format:0,...Object.fromEntries(switches.map(k=>[k,false])),...s},players.length+'/'+state.max,requirement)
+  kartMenu.update(boss,{coinLine:false,format:0,compactKnockout:false,...Object.fromEntries(switches.map(k=>[k,false])),...s},players.length+'/'+state.max,requirement)
   const driver=mine()
   if(driver)portrait($('driverPic'),driver.driver,driver.skin)
   $('botControls').hidden=!boss||trial
@@ -311,10 +356,12 @@ function setup(){
   $('variant').textContent=packs.find(p=>p.id===pack).name+' · '+(s.mirror?'Mirror':'Normal')
   $('summary').textContent=series?s.seriesCount+' Rennen · '+(s.laps===1?'1 Runde':s.laps+' Runden')+' pro Rennen · Gesamtwertung nach Punkten. '+
     (random?'Jede Strecke kommt einmal dran, bevor sich die Auswahl wiederholt.':s.seriesPick==='vote'?
-      'Vor jedem Rennen hat jeder Fahrer 30 Sekunden für einen Streckenvorschlag. Jeder Vorschlag ist ein Los.':
+      'Vor jedem Rennen bleiben 30 Sekunden. Jeder Vorschlag ist ein Los. „Bin offen“ zählt als Antwort ohne Los.':
       'Der Host wählt nach jedem Rennen die nächste Strecke.'):
     s.mode==='race'&&s.format?(requirement||(s.format===1?
-    'Nach 20 Sekunden scheidet das letzte Kart aus, danach alle 15 Sekunden. Wer übrig bleibt, gewinnt.':
+    s.compactKnockout&&starters>=8?
+      'Nach 20 Sekunden und dann alle 15 Sekunden scheiden die letzten zwei Karts aus. Ab fünf verbleibenden Karts trifft es nur noch das letzte.':
+      (s.compactKnockout?'Unter acht Startern gilt die normale Regel. ':'')+'Nach 20 Sekunden scheidet das letzte Kart aus, danach alle 15 Sekunden. Wer übrig bleibt, gewinnt.':
     s.format+' Teams · Reihum zugeteilt. Platzierungs- und Bonuspunkte zählen gemeinsam. Kein Eigenbeschuss oder Itemtausch.')):balloons?requirement||'Jeder Treffer kostet einen Ballon. Das letzte Kart mit Ballons gewinnt.':preview.arena?'90 Sekunden · Jeder Treffer zählt. Sammle Items und triff die anderen Karts.':trial?'Solo mit persönlichem Ghost · ohne Items und Punkte':s.mode==='cup'?
     cupFor(s.track).tracks.map(t=>t.name).join(' → '):'Münzen erhöhen dein Tempo. Halte die Sprungtaste in der Kurve zum Driften.'
 }
@@ -346,6 +393,15 @@ function watchDriver(players,now,cinema,tick){
   const current=active.find(p=>p.id===follow)
   if(current&&manual)return current
   manual=false
+  if(state.cut&&active.length){
+    const safe=state.cut.active-state.cut.count
+    const firstOut=active.find(p=>p.rank===safe+1)
+    const lastSafe=active.find(p=>p.rank===safe)
+    // Keep the camera on the same pair when the two exchange positions.
+    const target=firstOut&&current===lastSafe?lastSafe:firstOut||lastSafe||active[0]
+    opponent=(target===firstOut?lastSafe:firstOut)?.id
+    return target
+  }
   if(current&&(cinema?!director.due(tick):now<cutAt)&&(!opponent||active.some(p=>p.id===opponent)))return current
   if(!state.settings.preset||road.arena)return current||active.sort((a,b)=>a.rank-b.rank)[0]||players[0]
   const {driver,rival}=closestDuel(active)
@@ -388,12 +444,7 @@ $('race').addEventListener('wheel',e=>{
   setZoom(Math.round((zoomTarget+delta*.1)*1000)/1000)
 },{passive:false})
 $('prev').onclick=()=>cycle(-1);$('next').onclick=()=>cycle(1)
-function confirmRankOut(){
-  if(playing()&&mine()?.gpDecision?.ready)send({type:'confirmRankOut',round:state.round})
-}
-$('rankOutConfirm').onclick=confirmRankOut
 function press(action){
-  if(action==='gas'&&mine()?.gpDecision?.ready)return confirmRankOut()
   if(action==='camera')$('camera').click()
   if(action==='left')cycle(-1)
   if(action==='right')cycle(1)
@@ -401,15 +452,10 @@ function press(action){
 addEventListener('keydown',e=>{
   unlock()
   if(!playing())return
-  if(e.code==='Enter'&&mine()?.gpDecision?.ready){
-    e.preventDefault()
-    if(!e.repeat)confirmRankOut()
-    return
-  }
   const key=party.keys.action(profile(),e.code)
   if(!key)return
   e.preventDefault()
-  if(!e.repeat){keys.add(e.code);press(key);transmit()}
+  if(!e.repeat){usingPad=false;keys.add(e.code);press(key);transmit()}
 })
 addEventListener('keyup',e=>{keys.delete(e.code);transmit()})
 addEventListener('pointerdown',unlock)
@@ -418,32 +464,34 @@ function poll(){
   let pad
   try{pad=Array.from(navigator.getGamepads()).find(p=>p?.connected)}catch{}
   const now=new Set()
+  heldPadKey=''
+  if(!pad)usingPad=false
   if(pad&&document.hasFocus()){
     for(const [action,codes] of Object.entries(bindings[profile()])){
-      if(!codes.some(n=>n<32?pad.buttons[n]?.pressed:pad.axes[(n-32)>>1]*(n%2?1:-1)>.38))continue
-      now.add(action);if(!gamepad.has(action)){unlock();press(action)}
+      const code=codes.find(n=>n<32?pad.buttons[n]?.pressed:pad.axes[(n-32)>>1]*(n%2?1:-1)>.38)
+      if(code==null)continue
+      if(action==='fire'||action==='back')heldPadKey=itemKeys.pad.get(code)
+      now.add(action);if(!gamepad.has(action)){usingPad=true;unlock();press(action)}
     }
   }
   gamepad=now
 }
 function transmit(stop=false){
-  if(!playing()||spectator())return
+  if(!synced||ws?.readyState!==1||!playing()||spectator())return
   // Auto-throttle gives a normal start. Manual gas still works throughout
   // the countdown, including the original rev window.
   let bits=$('automatic').checked&&state.tick>=-60?GAS:0
   for(const key of keys)bits|=flags[party.keys.action('kart95',key)]
   for(const action of gamepad)bits|=flags[action]
   if(bits&REVERSE)bits&=~GAS
-  if(bits&(FIRE|BACK)){
-    if(bits&256)bits=(bits&~BACK)|FIRE
-    else if(bits&512)bits=(bits&~FIRE)|BACK
-  }
-  bits&=255
+  const rider=mine()
+  bits=aimItem(bits,rider?.item,lastKeys,rider?.trailing)
   if(stop||!document.hasFocus())bits=0
   const now=performance.now()
   if(lastKeys===bits&&now-lastSent<120)return
   lastKeys=bits;lastSent=now
   send({type:'input',keys:bits,seq:++seq,round:state.round})
+  if(showNet)net.sent(seq,now)
 }
 function recordKey(){
   const {track,mirror,laps,cc}=state.settings
@@ -530,7 +578,7 @@ function report(){
   podium.present({rows,report:state.report,host:boss,session:state.session,canAdvance:!party.watching,send,
     summary:teams?()=>({label:'Teamsieg',name:'Team '+state.teams[0].team,info:teams}):null,
     columns:['Treffer',road.arena&&state.settings.balloons?'Ballons':'Münzen',rows.some(p=>p.points!=null)?'Punkte':road.arena?'Platz':state.cutAt?'Dauer':'Zeit'],
-    meta:teams||(series?'Rennserie · '+(state.heat+1)+' Rennen':state.cutAt?'Last Kart Driving':cup?cupFor(state.settings.track).name+(state.attempts===0?' · Ausgeschieden':''):road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':'')),
+    meta:teams||(series?'Rennserie · '+(state.heat+1)+' Rennen':state.cutAt?'Last Kart Driving':cup?cupFor(state.settings.track).name:road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':'')),
     again:repeat?()=>rematch(false):null,againLabel:pending?'Abbrechen · warte auf Fahrer':'Revanche',
     onStep:({done})=>{
       if(done&&['deluxe','ultra'].includes(graphics.value)&&!reducedMotion.matches)celebratePodium(podium.root,state.round)
@@ -651,8 +699,11 @@ function hideBoard(){
   $('between').classList.remove('cupScreen','courseVote')
   $('between').hidden=true
 }
-function snapshot(s){
+function snapshot(s,joining=false){
   const fresh=!state||s.round!==state.round
+  if(joining||fresh||s.phase!=='running'||s.next){
+    feedbackFloor=s.tick??-Infinity
+  }
   if(victory&&(fresh||s.phase!=='finished')){
     victory=null
     $('race').classList.remove('winnerBackdrop')
@@ -661,22 +712,22 @@ function snapshot(s){
   if(board)hideBoard()
   if(reel&&(fresh||s.phase!=='finished'||!(s.report?.elapsed<0)))clearReel()
   const old=mine()
-  previous=fresh?null:state;state=s;timeline.accept(s,performance.now())
+  const received=performance.now()
+  previous=fresh?null:state;state=s;timeline.accept(s,received)
+  if(joining||fresh||!playing()){
+    net.reset();nextNetDraw=0
+    // A reloaded client may inherit an already acknowledged sequence.
+    // Do not mistake the previous socket's last ack for our first send.
+    if(joining)seq=Math.max(seq,mine()?.seq??0)
+  }
+  synced=true
+  netInfo.hidden=!showNet||!playing()
+  netFrame(received)
   $('setup').hidden=s.phase!=='lobby';$('race').hidden=s.phase==='lobby'
   $('seriesProgress').hidden=s.settings.mode!=='series'
   if(s.settings.mode==='series')text($('seriesProgress'),'Rennen '+(s.ballot?.raceNumber??s.heat+1)+'/'+s.settings.seriesCount)
   if(volume&&(!playing()||fresh))volume.gain.value=0
   const rider=mine()
-  const out=s.players.find(p=>p.gpDecision)
-  $('rankOut').hidden=!playing()||!out||out.gpAge<264
-  if(!$('rankOut').hidden){
-    const {start,ready}=out.gpDecision
-    text($('rankOutTitle'),start===1?'Ausgeschieden':'Nicht qualifiziert')
-    const count=start-1
-    text($('rankOutCount'),out.rank+'. Platz · '+(count?count+(count===1?' weiterer Versuch':' weitere Versuche'):'Keine Versuche mehr'))
-    $('rankOutConfirm').hidden=!ready||rider!==out
-    text($('rankOutConfirm'),(count?'Erneut starten':'Zur Wertung')+' · Enter / Gas')
-  }
   const heard=rider&&!rider.eliminated&&!rider.dnf&&(rider.finish==null||gpFinish(rider)||old?.finish==null||!playing())?rider:
     s.players.find(p=>p.id===follow&&!p.dnf&&!p.eliminated)||s.players.find(p=>p.rank===1)||s.players[0]
   soundtrack.update(s,heard,rider??null)
@@ -724,15 +775,10 @@ function snapshot(s){
   $('between').hidden=!s.next
   if(s.next){
     intermission=performance.now()+s.nextMs
-    const nextTrack=tracks[s.settings.mode==='series'?s.nextTrack:courseInCup(s.settings.track,s.retry?0:1)]
+    const nextTrack=tracks[s.settings.mode==='series'?s.nextTrack:courseInCup(s.settings.track,1)]
     if(nextTrack)preloadArt(nextTrack)
-    if(s.retry){
-      $('between').textContent=nextTrack.name+'\nNicht qualifiziert\n'+s.attempts+(s.attempts===1?' Versuch übrig':' Versuche übrig')+'\nErneuter Start'
-      return
-    }
     const cup=cupFor(s.settings.track)
-    const leaders=s.attempts==null?s.players.slice().sort(lanCupOrder(s.cup)):
-      s.cup.map(row=>s.players.find(p=>p.id===row.id))
+    const leaders=s.players.slice().sort(lanCupOrder(s.cup))
     if(s.cupBoard){
       const footer=nextTrack?'Weiter · '+nextTrack.name:s.settings.seriesPick==='vote'?'Weiter zur Spielerwahl':
         s.hostId===id?'Nächste Strecke wählen':'Host wählt die nächste Strecke'
@@ -740,11 +786,10 @@ function snapshot(s){
     }
     $('between').textContent=cup.name+' · '+(s.heat+1)+' / '+cup.tracks.length+'\n'+
       leaders.map(p=>p.name+'   '+p.points+(p.bonus?' (+'+p.bonus+' · '+s.awards.filter(a=>a.id===p.id).map(a=>a.name).join(', ')+')':'')+(p.dnf?' · DNF':'')).join('\n')+
-      (leaders.some(p=>p.gpBonus)?'\n+1 Bonusversuch · '+s.attempts+' Versuche übrig':'')+
       '\nWeiter auf '+nextTrack.name
     return
   }
-  if(rider?.parryTick!=null&&old&&rider.parryTick!==old.parryTick&&s.tick-rider.parryTick<10){
+  if(rider?.parryTick>feedbackFloor&&old&&rider.parryTick!==old.parryTick&&s.tick-rider.parryTick<10){
     tone(1175,.18,.05);tone(1760,.28,.05,'triangle')
   }
   if(old&&mine()){
@@ -792,6 +837,7 @@ function render(now){
   }
   if(!playing())return
   poll();transmit()
+  if(showNet)paintNetwork(performance.now())
   const watch=spectator()
   const {players,objects,renderTick,signalTick}=timeline.sample(now,road,watch?null:id,lastKeys)
   const own=players.find(p=>p.id===id)
@@ -819,7 +865,33 @@ function render(now){
   $('race').classList.toggle('trial-result',focus.finishAge>=244)
   $('race').classList.toggle('starting',!!road.art.lightArt&&signalTick<=103)
   const pullback=speedView.sample(focus,graphics.value,state.settings.speedFx&&!reducedMotion.matches&&!shot,elapsedTicks)
-  draw({...state,players,objects,renderTick,signalTick,shot,graphics:graphics.value,reduced:reducedMotion.matches},focus,Math.min(1,zoom+pullback),now,ghost)
+  const hud=$('raceHud'),race=$('race')
+  const compact=compactControls.matches
+  // One HUD texel covers an integer number of display pixels, including
+  // on a monitor with Windows scaling. Keep the centre on the grid.
+  const dpr=window.devicePixelRatio||1
+  const factor=Math.max(1,Math.floor(Math.min(race.clientWidth/448,race.clientHeight/(compact?316:224))*dpr))
+  const width=2*Math.max(224,Math.floor(race.clientWidth*dpr/(2*factor)))
+  const height=Math.max(compact?316:224,Math.floor(race.clientHeight*dpr/factor))
+  const display=Math.min(factor/dpr,race.clientWidth/width,race.clientHeight/height)
+  for(const layer of [hud,$('rankFx')]){
+    layer.style.width=width*display+'px'
+    layer.style.height=height*display+'px'
+  }
+  if(hud.width!==width||hud.height!==height){
+    hud.width=width;hud.height=height
+    race.style.setProperty('--hud-px',200/width+'vw')
+  }
+  const names=kartNames(players)
+  const rankBoard=rankLayout(names,width,height,compact,display)
+  // The world uses a 270-line projection, the HUD its own integer zoom.
+  // Suppress a plate if the standings would cover its identifying number.
+  const boardBounds=state.settings.preset&&state.settings.mode!=='trial'&&!(focus.finishAge>=244)&&{
+    left:(rankBoard.x-4)*display*sceneWidth/screen.clientWidth,
+    top:rankBoard.y*display*270/screen.clientHeight,
+    bottom:(rankBoard.y+rankBoard.height)*display*270/screen.clientHeight
+  }
+  const yaw=draw({...state,players,names,boardBounds,objects,renderTick,signalTick,shot,compact,graphics:graphics.value,reduced:reducedMotion.matches},focus,Math.min(1,zoom+pullback),now,ghost)
   paintWeather($('screen'),$('skyFx'),state,renderTick,road,shot?{v:shot.name==='trackside'?0:focus.v*Math.cos(shot.yaw-focus.dir)}:focus,
     graphics.value==='ultra'&&!reducedMotion.matches?shot?.yaw??focus.dir:undefined)
   mapView($('map').getContext('2d'),road,players,focus,graphics.value!=='classic')
@@ -839,30 +911,16 @@ function render(now){
     const pool=items.map((_,i)=>i).filter(i=>i&&itemEnabled(s.enabled,i))
     shown=pool[Math.floor(tick/4)%pool.length]
   }
+  slot.globalAlpha=blinkItem(signalTick,focus.rouletteAt,reducedMotion.matches)?.25:1
   if(shown===stolenIcon||classicOrder.includes(shown))itemSprite(slot,road,shown,0,0,20)
   else if(shown)slot.drawImage(itemBadge(shown)||icon(shown),0,0)
+  slot.globalAlpha=1
   $('slot').hidden=focus.duelAge!=null||s.mode==='trial'||!s.enabled
   const seconds=Math.max(0,Math.ceil((focus.expiry-signalTick)/60))
   text($('ammo'),focus.expiry&&focus.item===9?'×'+focus.ammo+'\u00a0·\u00a0'+seconds+'s':
     focus.expiry&&focus.item===11?seconds+'s':focus.ammo>1?'×'+focus.ammo:'')
-  const hud=$('raceHud'),race=$('race')
-  const compact=compactControls.matches
-  // One HUD texel covers an integer number of display pixels, including
-  // on a monitor with Windows scaling. Keep the centre on the grid.
-  const dpr=window.devicePixelRatio||1
-  const factor=Math.max(1,Math.floor(Math.min(race.clientWidth/448,race.clientHeight/(compact?316:224))*dpr))
-  const width=2*Math.max(224,Math.floor(race.clientWidth*dpr/(2*factor)))
-  const height=Math.max(compact?316:224,Math.floor(race.clientHeight*dpr/factor))
-  const display=Math.min(factor/dpr,race.clientWidth/width,race.clientHeight/height)
-  for(const layer of [hud,$('rankFx')]){
-    layer.style.width=width*display+'px'
-    layer.style.height=height*display+'px'
-  }
-  if(hud.width!==width||hud.height!==height){
-    hud.width=width;hud.height=height
-    race.style.setProperty('--hud-px',200/width+'vw')
-  }
-  const alerts=threats(state.objects,state.players.find(p=>p.id===focus.id),road)
+  const confirmed=state.players.find(p=>p.id===focus.id)
+  const alerts=threats(state.objects,confirmed,road,yaw)
   const alert=alerts[0]
   if(!alert)lastPulse=-Infinity
   else if(!watch&&tick-lastPulse>=5+alert.eta*.25){
@@ -872,7 +930,10 @@ function render(now){
   // The spectator controls can wrap on small screens. Reserve their
   // measured height in HUD pixels for countdown and finish messages.
   const watchBottom=$('watch').hidden?0:Math.ceil(($('watch').getBoundingClientRect().bottom-hud.getBoundingClientRect().top)/display)
-  const native=raceHud(hud,road,{players,own,graphics:graphics.value,reduced:reducedMotion.matches,watchBottom,cutAt:state.cutAt,signalTick,settings:s,battleTime,alerts,line:state.line,spectating},focus,shown,compact,$('rankFx'))
+  const hudState={players,names,rankBoard,own,graphics:graphics.value,reduced:reducedMotion.matches,watchBottom,display,cutAt:state.cutAt,
+    cut:state.cut,signalTick,settings:s,battleTime,alerts,line:state.line,spectating,feedbackFloor,confirmed,
+    keys:spectating?focus.held:lastKeys,defenseKey:alert&&!watch?defenseKey():undefined}
+  const native=raceHud(hud,road,hudState,focus,shown,compact,$('rankFx'))
   race.classList.toggle('rom-hud',native)
   race.classList.toggle('leaders',native&&s.mode==='cup'&&players.some(p=>p.finish!=null))
   if(native){
@@ -888,7 +949,10 @@ function render(now){
   const countdown=road.art.lightArt?'':tick<0?String(Math.ceil(-tick/60)):tick<44?'LOS!':''
   text($('lights'),intro?['Startampel','Rot','Zweimal Rot','Grün'][intro.stage]:'')
   text($('signal'),countdown||(focus.rescue&&!focus.fall?'Bergung':warning?'Achtung!':''))
-  const showStrip=()=>{if(native)statusStrip(hud,$('speed').textContent,$('info').textContent,$('info').style.color,compact)}
+  const showStrip=()=>{
+    const info=compact&&alert&&!spectating?'':$('info').textContent
+    if(native)statusStrip(hud,$('speed').textContent,info,$('info').style.color,compact,driftMarker(hudState,focus))
+  }
   if(gpFinish(focus)){
     text($('signal'),'')
     $('info').style.color=''
@@ -904,9 +968,8 @@ function render(now){
     return
   }
   const turbo=focus.spark||focus.turboLevel
-  const notice=focus.draftBoost?'Windschatten!':focus.finishAge!=null?(saved?'Neuer Rekord':'Ziel'):tick<0?road.name+(s.mirror?' · Mirror':''):wrongWay?'Falsche Richtung':remaining<=20?'Noch '+remaining+' s':focus.star?'Stern · '+Math.ceil(focus.star/60)+' s':focus.ghost?'Buu Huu · '+Math.ceil(focus.ghost/60)+' s':focus.mini?'Mini · '+Math.ceil(focus.mini/60)+' s':focus.rocket?'Autopilot':''
-  $('info').style.color=!notice&&turbo?turboColors[turbo]:''
-  text($('info'),notice||(turbo?turboLabels[turbo]:focus.item?items[focus.item]:focus.drift?'Drift':''))
+  const notice=focus.finishAge!=null?(saved?'Neuer Rekord':'Ziel'):tick<0?road.name+(s.mirror?' · Mirror':''):wrongWay?'Falsche Richtung':remaining<=20?'Noch '+remaining+' s':focus.star?'Stern · '+Math.ceil(focus.star/60)+' s':focus.ghost?'Buu Huu · '+Math.ceil(focus.ghost/60)+' s':focus.mini?'Mini · '+Math.ceil(focus.mini/60)+' s':focus.rocket?'Autopilot':''
+  text($('info'),notice||(turbo?'':focus.item?items[focus.item]:focus.drift?'Drift':''))
   showStrip()
 }
 function connect(){
@@ -941,13 +1004,15 @@ function connect(){
       }
       // Lobby changes, reconnects and results can share the same race tick.
       if(msg.state.revision<=revision)return
+      const joining=revision===0
       revision=msg.state.revision
-      snapshot(msg.state)
+      snapshot(msg.state,joining)
     }
     if(msg.type==='error')notice(msg.message)
   }
   ws.onclose=e=>{
     if(stopped||current!==ws)return
+    synced=false;net.reset();nextNetDraw=0
     if(volume)volume.gain.value=0
     soundtrack.update(null)
     if(e.code>=4001&&e.code<=4004){stopped=true;notice('Raum geschlossen');return}

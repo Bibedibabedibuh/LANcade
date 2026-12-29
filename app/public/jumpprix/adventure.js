@@ -1,5 +1,5 @@
 import {courseTitle} from './interludes.js'
-import {scoreCounter,reorder} from './badges.js'
+import {scoreCounter,reorder,scoreRows} from './badges.js'
 import {remaster,profile,reduced} from './remaster.js'
 import {zones} from './zones.js'
 import {spriteLayer} from './sprites.js'
@@ -8,7 +8,7 @@ import {tag,framePose} from './machine.js'
 import {streamCodec} from './stream.js'
 import {tileIndex} from './pixels.js'
 import {goals,place,progress} from './goals.js'
-import {mapWindow,motion,groups,drawPins,footY,sign,lineWidth,pixelLine} from './echoes.js'
+import {mapWindow,motion,groups,drawPins,footY,sign,lineWidth,pixelLine,recoveryMark,labelCoversActor} from './echoes.js'
 import {flags} from './flags.js'
 import {scene} from './scene.js'
 
@@ -46,8 +46,13 @@ export function adventure(send,keys,music){
       <small></small><h2></h2><p></p><strong></strong><div></div>
       <h3>Zuletzt gewonnen</h3><section></section>
     </aside></div></div>
-    <aside id="scores" hidden><div><strong>Punktestand</strong><button aria-label="Schließen">×</button></div><p></p><section></section><small></small></aside>`
+    <aside id="scores" hidden><div><strong>Punktestand</strong><button aria-label="Schließen">×</button></div><p></p><section></section>
+    <details id="jpTiming"><summary>Verbindungsdiagnose</summary>
+    <label><input type="checkbox"> Eingabezeiten messen</label>
+    <output></output><small>Median der letzten 256 Schritte bis zur Serverbestätigung. Das Bild wird lokal berechnet.</small>
+    <button type="button">Messdaten speichern</button></details><small></small></aside>`
   el('stage').append(pane)
+  const boot=el('boot')
   const setLight=scene(pane)
   const score=scoreCounter(el('points'))
   const screen=el('snes').getContext('2d',{alpha:false}),img=screen.createImageData(256,224)
@@ -168,20 +173,14 @@ export function adventure(send,keys,music){
     el('scores').querySelector('p').textContent=goals[state.match.goal].tip
     const rows=[...state.players].sort((a,b)=>b.points-a.points||b.progress-a.progress)
     const box=el('scores').querySelector('section')
-    for(const [i,p] of rows.entries()){
-      let row=box.children[i]
-      if(!row){
-        row=document.createElement('button');row.innerHTML='<span></span><small></small><b></b>'
-        box.append(row)
-      }
+    scoreRows(box,rows,watching,uid=>send({type:'view',id:uid}),(row,p)=>{
+      if(!row.firstChild)row.innerHTML='<span></span><small></small><b></b>'
       row.classList.toggle('mine',p.id===self()?.id)
-      row.disabled=!watching||!p.online
-      row.onclick=()=>send({type:'view',id:p.id})
+      row.title=p.name
       text(row.firstChild,p.name)
       text(row.children[1],p.online?place(p)+' · '+progress(state.match.goal,p.progress):'Offline')
       text(row.lastChild,p.points+' ★')
-    }
-    while(box.children.length>rows.length)box.lastChild.remove()
+    })
     text(el('scores').querySelector(':scope > small'),state.exits+(state.exits===1?' Ausgang · ':' Ausgänge · ')+(watching?'Zum Zuschauen Namen wählen':'Ein Punkt pro gewonnenem Ziel'))
   }
   function toggleScores(){
@@ -189,6 +188,8 @@ export function adventure(send,keys,music){
     el('points').setAttribute('aria-expanded',String(!hidden))
     if(state?.match.domination)territory.show(state,self(),watching)
     else scores()
+    const focus=hidden?el('points'):el('scores').querySelector('button')
+    focus.focus({preventScroll:true})
   }
   el('points').onclick=toggleScores
   el('scores').querySelector('button').onclick=toggleScores
@@ -196,9 +197,11 @@ export function adventure(send,keys,music){
   // Match the tile grid. The separate 3x plane is for labels and controls.
   const sprites=spriteLayer()
   let picture
-  let visuals,viewer,scoreOwner,title
+  let visuals,viewer,scoreOwner,title,recovery,source
   const graphics=()=>watching?'ultra':profile()
   function display(pixels,seq,pose,compose,game){
+    if(source!==game){source=game;recovery=recoveryMark()}
+    const release=recovery(pose,seq,game.ram(),reduced())
     // The loading title is drawn in bright letters on black for one frame.
     // Keep its surrounding paper dark until the destination fades in.
     setLight(pose.mode===18?0:pose.light)
@@ -209,7 +212,7 @@ export function adventure(send,keys,music){
       format(false)
       const setting=graphics()
       const raw=compose(rgba=>{
-        const used=ghosts(pose,rgba)
+        const used=ghosts(pose,rgba,release,game.visibility())
         if(setting!=='original')visuals.mark(rgba,used)
         return used
       })
@@ -218,7 +221,8 @@ export function adventure(send,keys,music){
       if(picture?.data.buffer!==data.buffer)picture=new ImageData(data,256,224)
       screen.putImageData(picture,0,0)
       el('snes').dataset.frame=seq
-      el('boot').hidden=true
+      // Rewriting hidden on every frame invalidates the cached CRT interface.
+      if(!boot.hidden)boot.hidden=true
       return
     }
     const expanded=pixels.length===largeRGB.length,out=expanded?largeRGB:rgb
@@ -229,20 +233,50 @@ export function adventure(send,keys,music){
     }
     screen.putImageData(expanded?large:img,0,0)
     el('snes').dataset.frame=seq
-    ghosts(pose);el('boot').hidden=true
+    ghosts(pose,null,release)
+    if(!boot.hidden)boot.hidden=true
   }
-  const local=localPlay(send,display,play,message=>{text(el('boot'),message);el('boot').hidden=false},wide)
+  const local=localPlay(send,display,play,message=>{text(boot,message);boot.hidden=false},wide)
+  const timing=el('jpTiming'),optIn=timing.querySelector('input'),save=timing.querySelector('button')
+  let nextReport=0
+  function reportTiming(){
+    const report=local.timing.report()
+    save.disabled=!report.history.length
+    text(timing.querySelector('output'),optIn.checked?report.text:'')
+    nextReport=performance.now()+400
+  }
+  timing.ontoggle=reportTiming
+  optIn.onchange=()=>{local.timing.enable(optIn.checked);reportTiming()}
+  save.onclick=()=>{
+    const blob=new Blob([JSON.stringify(local.timing.report())],{type:'application/json'})
+    const link=document.createElement('a')
+    link.download='jump-mania-latenz.json';link.href=URL.createObjectURL(blob)
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+  }
 
-  const territory=flags(local.travel,id=>send({type:'view',id}),toggleScores,()=>keys.label('jumpprixWorld','retreat'))
+  function finishCue(status){
+    if(!sound||ctxAudio?.state!=='running'||document.hidden||globalThis.LANcadeAudio?.effects===false)return
+    const tone=ctxAudio.createOscillator(),gain=ctxAudio.createGain(),now=ctxAudio.currentTime
+    tone.frequency.value=status==='tie'?410:880
+    gain.gain.setValueAtTime(.035,now)
+    gain.gain.exponentialRampToValueAtTime(.0001,now+(status==='tie'?.045:.11))
+    tone.connect(gain).connect(ctxAudio.destination)
+    tone.start(now);tone.stop(now+.12)
+  }
+  const territory=flags(local.travel,id=>send({type:'view',id}),toggleScores,key=>keys.label('jumpprixWorld',key),finishCue)
   let track,recordTrack
   function update(s,uid){
     const fresh=!state||s.round!==state.round
     state=s;id=uid;watching=!s.players.some(p=>p.id===uid)
     if(fresh){
+      timing.hidden=watching
+      timing.open=optIn.checked=false
+      local.timing.enable(false)
+      el('scores').querySelector('section').replaceChildren()
       const timer=el('objective').firstElementChild
       timer.querySelector('canvas')?.remove()
       delete timer.dataset.discipline
-      visuals=remaster();title=courseTitle()
+      visuals=remaster();title=courseTitle();source=null
       pane.dataset.graphics=graphics()
       pane.classList.toggle('animated',graphics()!=='original'&&!reduced())
       setLight(15)
@@ -261,7 +295,7 @@ export function adventure(send,keys,music){
       current++;shown=0;lastGoal=s.match.number;pending=null
       el('scores').hidden=el('earned').hidden=true
       el('points').setAttribute('aria-expanded','false')
-      el('boot').hidden=false;text(el('boot'),'Weltkarte wird geladen …')
+      boot.hidden=false;text(boot,'Weltkarte wird geladen …')
       format(false);lastBrief=null
       el('wide').hidden=!widescreenEnabled||watching
       el('snes').dataset.engine=watching?'viewer':'wasm'
@@ -269,6 +303,7 @@ export function adventure(send,keys,music){
     }
     track.push(s,performance.now())
     if(!watching)local.update(s,self())
+    if(!el('scores').hidden&&timing.open&&performance.now()>=nextReport)reportTiming()
     pane.hidden=false
     const {goal,number,total,history}=s.match,p=self(),g=goals[goal]
     score(p?.points||0,!fresh&&p?.id===scoreOwner&&pane.classList.contains('animated'))
@@ -305,7 +340,7 @@ export function adventure(send,keys,music){
     scores();rails()
   }
 
-  function ghosts(pose,rgba){
+  function ghosts(pose,rgba,release,visibility){
     sprites.begin(rgba)
     ctx.clearRect(0,0,ctx.canvas.width,672)
     const owner=self()
@@ -338,7 +373,7 @@ export function adventure(send,keys,music){
       const opacity=(map?.93:Math.min(1,Math.max(0,(distance-15)/18))*(p.record?.64:p.difficulty==null?.43:.31))*((globalThis.lcPersonal?.opacity??95)/95)
       if(!opacity)continue
       const center=map?x+(ownX<(l+r)/2?17:-17)*Math.max(0,1-distance/18):x
-      const blink=!p.stun?1:globalThis.LANcadeMotion?.matches ? .65:state.t&4 ? .25:1
+      const blink=!p.stun?1:reduced() ? .65:state.t&4 ? .25:1
       sprites.actor(ctx,p,map,state.t,center,y,opacity*blink)
       const height=map?22:(p.power?29:22)+(p.mounted?10:0)
       protect(center,y,map?16:26,height)
@@ -355,6 +390,15 @@ export function adventure(send,keys,music){
       ctx.fillStyle='#ff8040'
       ctx.fillRect(x-15,y+25,Math.ceil(me.stun/6),3)
       placed.push({left:x,top:y,width:48,height:36})
+    }else if(release){
+      const x=Math.round(ownX)*3,y=Math.round(ownY)*3
+      ctx.save()
+      ctx.globalAlpha=release
+      ctx.fillStyle='#080810'
+      ctx.fillRect(x-21,y,42,9)
+      ctx.fillStyle='#83f5c5'
+      ctx.fillRect(x-18,y+3,36,3)
+      ctx.restore()
     }
     for(const label of labels){
       const width=Math.min(216,lineWidth(label.name))
@@ -362,6 +406,7 @@ export function adventure(send,keys,music){
       const top=Math.round(label.y)
       if(top<(map?t*3:122)||top>(map?b*3-28:640)||placed.some(p=>Math.abs(p.left-left)<(width+p.width)/2+2&&
         top+29>p.top&&top<p.top+p.height+2))continue
+      if(!map&&labelCoversActor(visibility,left,top,width))continue
       placed.push({width,left,top,height:27})
       sign(ctx,left,top,width,28)
       pixelLine(ctx,label.name,left,top+7,width,map?'#ffe840':'#fff')
@@ -419,22 +464,31 @@ export function adventure(send,keys,music){
   let prevRetreat=false
   function clear(){down.clear();gamepad=0;prevPad=prevRetreat=false;sendPad()}
   function close(){
-    sprites.begin(null);picture=viewer=visuals=null
+    sprites.begin(null);picture=viewer=visuals=source=null
     local.close();clear();state=null;current++;pending=null;pane.hidden=true
     clearTimeout(notice);nextAudio=0;ctxAudio?.suspend().catch(()=>{})
   }
   function key(e,pressed){
+    // Release what actually went down, even after a modifier or binding change.
+    if(!pressed){
+      if(down.delete(e.code))sendPad()
+      return
+    }
     if(!state||e.ctrlKey||e.altKey||e.metaKey)return
+    if(!el('scores').hidden){
+      if(e.code==='Escape'){e.preventDefault();return toggleScores()}
+      if(el('scores').contains(e.target)&&['Tab','Enter','Space'].includes(e.code))return
+    }
     const action=keys.action(watching?'jumpprixWatch':'jumpprixWorld',e.code)
     if(!action)return
     e.preventDefault()
-    if(pressed&&!e.repeat){
+    if(!e.repeat){
       wake()
       if(action==='ranks')return toggleScores()
       if(watching)return cycle(action)
       if(action==='retreat')return local.retreat()
       if(buttons.includes(action))down.set(e.code,bit(action))
-    }else if(!pressed)down.delete(e.code)
+    }
     sendPad()
   }
   function cycle(action){
@@ -475,7 +529,7 @@ export function adventure(send,keys,music){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()})
   function view(uid){
     if(selected===uid)return
-    selected=uid;current++;shown=0;pending=null
+    selected=uid;current++;shown=0;pending=source=null
     visuals=remaster();title=courseTitle();recordTrack=motion()
   }
   return {update,frame,close,clear,key,poll,tick:local.tick,wake,setSound,raw,view}

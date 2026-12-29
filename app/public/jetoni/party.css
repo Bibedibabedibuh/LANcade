@@ -5,6 +5,7 @@
 .settings .time-options{margin:0 0 7px;gap:6px}
 .settings .time-options button{min-height:44px}
 #timeHint{color:var(--a)}
+#pushHint{grid-column:1/-1;font-size:13px;line-height:1.35;color:#c5d3ec;white-space:normal}
 .settings:has([aria-invalid=true])+#timeHint{color:#ffafcf}
 @media(max-height:700px){
   .modal:has(.lc-setup){padding:14px}
@@ -79,4 +80,99 @@
   header #logo{width:100%}
   header #clock{font-size:13px}
   header .row{grid-column:2;grid-row:1/3}
+}
+#clock.closing{color:var(--gold)}
+#drop.last-push:disabled{opacity:1;color:#ffdc91;background:#392844;border:2px solid #ffbd62;font-size:clamp(12px,3.8vw,16px);box-shadow:none;animation:none}
+#drop.last-push #dropInfo{display:none}
+#dropInfo{position:absolute;bottom:2px;left:3px;right:3px;height:10px;display:flex;align-items:center;justify-content:center;gap:5px;pointer-events:none}
+#slots i.pending{width:9px;height:9px;border:2px solid white;background:#642045;box-shadow:none}
+#drop:has(.pending):disabled:not(.last-push){background:#753568}
+#drop:has(#dropPeer:not([hidden])){padding-bottom:15px}
+#drop:has(#dropPeer:not([hidden])) #dropInfo{bottom:4px}
+#slots:has(.redirect){gap:3px}
+#dropPeer{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0;text-transform:none;text-shadow:none;background:#221637;color:#adfffb;border-radius:4px;font:700 11px/13px 'Segoe UI',sans-serif;padding:0 4px}
+#slots i.redirect{height:11px;width:14px;line-height:10px;color:#10243e;background:#79fff6;box-shadow:none;font-size:13px;font-style:normal;text-shadow:none}
+#slots i.incoming:before{content:'←'}
+#slots i.outgoing:before{content:'→'}
+/* Replace only the lettering above the pot digits, leaving the lanes free. */
+#stage,#wallet{container-type:inline-size}
+#jackNotice{position:absolute;top:2.5%;left:14%;width:72%;height:6.5%;display:flex;align-items:center;justify-content:center;gap:.45em;padding:0 2%;border:1px solid #ffc96a;border-radius:6px;background:#281336;color:#fff4d2;pointer-events:none;font-size:clamp(11px,4cqw,22px);white-space:nowrap}
+#jackName{overflow:hidden;text-overflow:ellipsis}
+#jackAmount{color:var(--gold)}
+#wallet:has(#jackWin:not([hidden])){background:#402444;border-radius:7px;box-shadow:0 0 0 2px var(--gold),0 0 13px #ffae456e}
+#wallet:has(#jackWin:not([hidden])) .balance{font-size:clamp(18px,21cqw,24px);line-height:1}
+#wallet:has(#jackWin:not([hidden])) #catchBonus{font-size:clamp(10px,11cqw,12px);line-height:1}
+#jackWin{display:block;padding:1px 0 2px;color:#ffeb86;font:900 clamp(10px,12cqw,14px)/1.1 'Segoe UI',sans-serif;white-space:nowrap}
+#bar[inert]{opacity:.64}
+
+/* Keep the real cabinet, tray and wallet interactive above the portrait shop. */
+#shopLane{display:none}
+@media(orientation:portrait) and (max-width:974px){
+  body:has(#overlay.shopSheet:not([hidden])){
+    --sheet:clamp(198px,31dvh,268px);
+    overflow:hidden
+  }
+  body:has(#overlay.shopSheet:not([hidden])) #app{
+    position:fixed;inset:0 0 var(--sheet);width:min(97vw,530px);
+    display:flex;flex-direction:column;justify-content:space-evenly;padding:0;gap:3px
+  }
+  #app:has(+.shopSheet:not([hidden])) :is(aside,#pocketShop,#feed,header .row){display:none}
+  #app:has(+.shopSheet:not([hidden])) header{display:flex;flex-wrap:nowrap;height:30px;min-height:0;margin:0 4px;gap:5px}
+  #app:has(+.shopSheet:not([hidden])) #logo{width:32%;max-width:150px}
+  #app:has(+.shopSheet:not([hidden])) #mode{display:none}
+  #app:has(+.shopSheet:not([hidden])) #shopLane{
+    display:block;color:#ffdd75;background:#3f294e;border-radius:8px;padding:4px 10px;font-size:14px
+  }
+  #app:has(+.shopSheet:not([hidden])) .layout{display:block}
+  #app:has(+.shopSheet:not([hidden])) .machine{gap:4px}
+  #app:has(+.shopSheet:not([hidden])) #stage{
+    width:min(100%,calc((100dvh - var(--sheet) - 105px)*.846));margin:auto
+  }
+  #app:has(+.shopSheet:not([hidden])) .controls{min-height:58px;padding:5px}
+  #overlay.shopSheet{
+    top:auto;height:var(--sheet);padding:0 4px 4px;backdrop-filter:none;background:none
+  }
+  .shopSheet .modal{
+    position:relative;width:min(100%,530px);height:100%;padding:0 8px 8px;
+    border-color:#76669a;box-shadow:0 -3px 14px #08051c66;overflow:hidden
+  }
+  .shopSheet #close{position:absolute;top:2px;right:5px;width:44px;margin:0;padding:0;z-index:1}
+  .shopSheet #body{height:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:48px 1fr 1fr;gap:5px}
+  .shopSheet #body h2{grid-area:1/1/2/2;align-self:center;margin:0;font-size:16px;letter-spacing:0;padding-left:4px}
+  .shopSheet #effects{grid-area:1/2/2/5;margin:0 43px 0 0;align-self:center;font-size:12px;line-height:1.2;max-height:44px;overflow:auto}
+  .shopSheet #mobileGoods{display:contents}
+  .shopSheet :is(.shelfLabel,.goods small,.buyControls,#body>small){display:none}
+  .shopSheet #mobileGoods .goods{
+    min-height:0;grid-template-columns:auto auto;justify-content:center;align-content:center;
+    padding:3px;gap:2px 6px;text-align:center;border-top:2px solid #ff88c8
+  }
+  .shopSheet #mobileGoods .goods.friendly{border-top-color:#61f5e1}
+  .shopSheet .goods canvas{width:clamp(28px,4.6dvh,45px);justify-self:center}
+  .shopSheet .goods b{font-size:14px;gap:3px}
+  .shopSheet .goods .token{width:10px;height:10px}
+  .shopSheet .goods span{grid-row:2;grid-column:1/-1}
+  .shopSheet .goods strong{font-size:clamp(10px,3.2vw,15px)}
+  .shopSheet #barHelp{font-size:12px;line-height:1.15;padding:3px;margin:0;color:#ffe995}
+  .shopSheet #body:has(.recipientList){grid-template-rows:46px auto auto minmax(0,1fr);gap:3px}
+  .shopSheet #body:has(.recipientList) h2{grid-area:1/2/2/5;margin-right:44px;text-align:center;font-size:15px}
+  .shopSheet #backToShop{grid-area:1/1/2/2;margin:2px 0 0;padding:1px;font-size:13px}
+  .shopSheet .shopChoice{grid-column:1/-1;margin:0;gap:6px}
+  .shopSheet .shopChoice canvas{width:32px}
+  .shopSheet .shopChoice p{margin:0;font-size:12px;line-height:1.2}
+  .shopSheet #shopHint{grid-column:1/-1;margin:1px 0;font-size:13px;line-height:1.2}
+  .shopSheet .recipientList{
+    grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;
+    align-content:start;grid-auto-rows:max-content;max-height:none;overscroll-behavior:contain;padding:2px 1px 6px
+  }
+  .shopSheet .shopLimit{grid-column:1/-1;font-size:11px;padding:0}
+  .shopSheet .shopPerson{position:relative;margin:0;display:block;padding:5px 6px 5px 10px;min-height:56px;font-size:14px;line-height:1.15}
+  .shopSheet .shopPerson i:first-child{position:absolute;left:2px;top:6px;bottom:6px;width:4px;height:auto}
+  .shopSheet .shopPerson small{font-size:11px;line-height:1.22}
+  .shopSheet .shopPerson b{display:block;font-size:12px}
+}
+@media(orientation:portrait) and (max-width:974px) and (max-height:720px){
+  .shopSheet .recipientList{grid-template-columns:1fr}
+  .shopSheet .shopLimit{order:1}
+  .shopSheet .shopPerson{display:grid;grid-template-columns:1fr auto;min-height:48px}
+  .shopSheet .shopChoice p{font-size:11px}
 }

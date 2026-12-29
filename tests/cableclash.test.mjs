@@ -8,12 +8,78 @@ import {createGame} from '../app/games/cableclash/index.mjs'
 import {enqueue,move,modes,respawns} from '../app/games/cableclash/board.mjs'
 import {forecast} from '../app/games/cableclash/bots.mjs'
 import {Motion,cablePose} from '../app/public/cableclash/renderer.js'
+import {TurnFeedback,speedFeedback} from '../app/public/cableclash/feedback.js'
 import {gates} from '../app/public/cableclash/arena.js'
 import {PartySeries} from '../app/series.mjs'
 import {Dashboard} from '../app/dashboard.mjs'
 
 const random=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const humans=Array.from({length:12},(_,i)=>({id:'person-'+i,name:'Test '+i,avatar:i}))
+test('Kurven bleiben bis zur Ausführung sichtbar, Ablehnungen verdrängen keine gültige Kurve',()=>{
+  const turns=new TurnFeedback(),p={body:[5],dir:0,steps:0}
+  turns.sync(p)
+  turns.predict(1,1)
+  turns.predict(2,2)
+  turns.predict(3,3)
+  assert.deepEqual(turns.preview(),[{dir:1,confirmed:false},{dir:2,confirmed:false}])
+  turns.acknowledge({seq:1,steps:0,queue:[1],accepted:true},2)
+  assert.deepEqual(turns.preview(),[{dir:1,confirmed:true},{dir:2,confirmed:false}])
+  turns.acknowledge({seq:2,steps:0,queue:[1,2],accepted:true},3)
+  turns.acknowledge({seq:3,steps:0,queue:[1,2],accepted:false},4)
+  assert.deepEqual(turns.rejected,{dir:3,until:164})
+  turns.sync({...p,steps:1,dir:1})
+  assert.deepEqual(turns.preview(),[{dir:2,confirmed:true}])
+  turns.predict(4,3)
+  assert.equal(turns.rejected,null)
+  turns.sync({...p,steps:2,dir:2})
+  assert.deepEqual(turns.preview(),[{dir:3,confirmed:false}])
+  turns.acknowledge({seq:4,steps:2,queue:[3],accepted:true},5)
+  turns.sync({...p,body:[],steps:3})
+  assert.deepEqual(turns.preview(),[])
+})
+test('Veraltete, doppelte und gleichgerichtete Befehle ändern keine neuere Bestätigung',()=>{
+  const turns=new TurnFeedback(),p={body:[5],dir:0,steps:3}
+  turns.sync(p)
+  turns.predict(1,0)
+  turns.acknowledge({seq:1,steps:3,queue:[],accepted:false},0)
+  assert.equal(turns.rejected,null)
+  turns.predict(2,2)
+  turns.acknowledge({seq:2,steps:3,queue:[],accepted:false},1)
+  assert.equal(turns.rejected.dir,2)
+  turns.predict(3,1)
+  turns.predict(4,3)
+  const stale={seq:2,requestSeq:3,steps:3,queue:[],accepted:false}
+  turns.acknowledge(stale,2)
+  assert.deepEqual(turns.preview(),[{dir:3,confirmed:false}])
+  turns.acknowledge({seq:4,steps:3,queue:[3],accepted:true},3)
+  assert.equal(turns.acknowledge(stale,4),false)
+  assert.deepEqual(turns.preview(),[{dir:3,confirmed:true}])
+  turns.sync(p,true)
+  assert.deepEqual(turns.preview(),[])
+})
+test('Tempoeffekte unterscheiden Auslöser, Betroffene und gleichzeitige Funde',()=>{
+  const clock={slot:0,power:'clock'},lag={slot:1,power:'lag'}
+  for(const n of [2,8]){
+    const hints=Array.from({length:n},(_,i)=>speedFeedback([clock],i))
+    assert.deepEqual(hints[0],['Andere +25 %'])
+    assert.equal(hints.filter(h=>h[0]==='Du +25 %').length,n-1)
+  }
+  assert.deepEqual(speedFeedback([lag],0),[])
+  assert.deepEqual(speedFeedback([clock,clock,lag],1),['Du +25 %','Du −30 %'])
+  assert.deepEqual(speedFeedback([clock,{...clock,slot:1}],0),['Andere +25 %','Du +25 %'])
+})
+test('Firewall leert die bisherige Warteschlange, aber eine spätere Bestätigung bleibt gültig',()=>{
+  const turns=new TurnFeedback()
+  turns.sync({body:[5],dir:0,steps:0})
+  turns.predict(1,1)
+  turns.predict(2,2)
+  turns.acknowledge({seq:2,steps:0,accepted:true,queue:[1,2]},0)
+  turns.predict(3,3)
+  turns.sync({body:[5],dir:2,steps:1},true)
+  assert.deepEqual(turns.preview(),[{dir:3,confirmed:false}])
+  turns.acknowledge({seq:3,steps:1,accepted:true,queue:[3]},1)
+  assert.deepEqual(turns.preview(),[{dir:3,confirmed:true}])
+})
 test('Kopf, Kabelmuster und Ende bewegen sich über das gesamte Schrittintervall',()=>{
   const prev={id:1,body:[24,23,22,21],dir:0}
   const p={id:1,body:[25,24,23,22],dir:0}
@@ -93,6 +159,7 @@ test('Offene Ränder verbinden alle vier Seiten und prüfen Zusammenstöße am Z
   opposing.options.wrap=true
   step(opposing)
   assert.ok(opposing.players.every(p=>p.crashes===1))
+  assert.ok(opposing.players.every(p=>p.lastCrash.reason==='headOn'))
   const wall=board([[0,59,58,57,56],[0,85,84,83,82]])
   wall.options.wrap=true
   step(wall)
@@ -116,6 +183,21 @@ test('Tunnel verbinden beide Richtungen, Gegenverkehr und besetzte Öffnungen ko
     assert.ok(forecast(blocked).opens[155]>1)
     step(blocked)
     assert.equal(blocked.players[0].crashes,1)
+    assert.equal(blocked.players[0].lastCrash.reason,'cable')
+  }
+})
+test('Tunnel nutzen den ganzen Bewegungsschritt bis zum Eingang in allen vier Richtungen',()=>{
+  const w=20,entry=110,exit=265,portals=[entry,exit]
+  const center=c=>[(c%w+.5)*44,(Math.floor(c/w)+.5)*44]
+  for(const [dir,delta] of [1,w,-1,-w].entries()){
+    const prev={id:1,dir,body:[1,2,3,4].map(n=>entry-n*delta)}
+    const next={...prev,body:[exit,...prev.body.slice(0,-1)]}
+    const start=center(prev.body[0]),end=center(entry)
+    for(let i=0;i<16;i++){
+      const t=i/16,pose=cablePose(next,prev,w,t,portals)
+      assert.deepEqual(pose.points[0],start.map((n,k)=>n+(end[k]-n)*t))
+    }
+    assert.deepEqual(cablePose(next,prev,w,1,portals).points[0],center(exit))
   }
 })
 test('Kabel bleiben an Rändern und Tunnelöffnungen in getrennten Abschnitten',()=>{
@@ -188,15 +270,34 @@ test('Platztausch, Selbstkollision, eigene Schwanzlücke, Wand und Schnitt',()=>
   const swap=board([[0,24,23,22,21],[2,25,26,27,28]])
   step(swap)
   assert.ok(swap.players.every(p=>p.crashes===1&&p.points===0))
+  assert.ok(swap.players.every(p=>p.lastCrash.reason==='headOn'))
   const s=board([[2,24,44,43,23,22],[2,70,90,89,69]])
   step(s)
   assert.equal(s.players[0].crashes,1)
+  assert.equal(s.players[0].lastCrash.reason,'self')
   assert.equal(s.players[1].gaps,1)
+  assert.equal(s.players[1].lastCrash,undefined)
   const hit=board([[0,24,23,22,21],[3,44,64,84,104],[2,40,41,42,43]])
   step(hit)
   assert.equal(hit.players[0].points,4)
   assert.equal(hit.players[1].crashes,1)
   assert.equal(hit.players[2].crashes,1)
+  assert.equal(hit.players[1].lastCrash.reason,'cable')
+  assert.equal(hit.players[2].lastCrash.reason,'edge')
+})
+test('Hindernis, unmarkierter Rand und mehrdeutige Kollisionen haben eigene Hinweise',()=>{
+  const s=board([[0,24,23,22,21],[2,40,41,42,43]])
+  s.options.wrap=true
+  s.blocks.push(25)
+  step(s)
+  assert.equal(s.players[0].lastCrash.reason,'obstacle')
+  assert.equal(s.players[1].lastCrash.reason,'edge')
+  const pile=board([[0,24,23,22,21],[2,26,27,28,29],[3,45,65,85,105]])
+  step(pile)
+  assert.ok(pile.players.every(p=>p.lastCrash.reason==='collision'))
+  const cross=board([[0,24,23,22,21],[0,26,25,45,65],[1,45,25,5,4]])
+  step(cross,[cross.players[0]])
+  assert.equal(cross.players[0].lastCrash.reason,'collision')
 })
 test('Zwei geplante Kurven, Eingabereihenfolge, verspätete Nachrichten',()=>{
   const s=board([[0,84,83,82,81],[0,164,163,162,161]]),p=s.players[0]
@@ -371,6 +472,43 @@ class Wire extends EventEmitter{
   command(type,params={}){this.emit('message',JSON.stringify({type,...params}))}
   close(){this.readyState=3;this.emit('close')}
 }
+test('Crash-Hinweis gehört nur dem eigenen Client, übersteht Reconnect und endet mit der Runde',()=>{
+  let t=0
+  const host=new Wire(),guest=new Wire(),back=new Wire(),viewer=new Wire()
+  const room=createGame({host:humans[0],clock:()=>t,broadcastView:data=>viewer.send(data)})
+  try{
+    room.connect(host,humans[0])
+    room.connect(guest,humans[1])
+    host.command('config',{duration:60,mode:'collected'})
+    host.command('start',{serial:0})
+    // Both initial lanes reach the wall after 13 steps. A stale input
+    // advances the room clock without changing either route.
+    const advanceTo=time=>{
+      t=time
+      host.command('turn',{seq:t,dir:1,steps:0,round:1})
+    }
+    advanceTo(5601)
+    const p=guest.state.players[1]
+    assert.equal(p.length,0)
+    assert.equal(p.points,p.collected)
+    assert.ok(p.collected>0)
+    assert.deepEqual(guest.state.lastCrash,{reason:'edge',before:6+p.collected,carry:p.carry})
+    assert.equal(viewer.state.lastCrash,undefined)
+    assert.ok(host.state.players.every(q=>!('lastCrash' in q)))
+    guest.close()
+    room.connect(back,humans[1])
+    assert.deepEqual(back.state.lastCrash,guest.state.lastCrash)
+    advanceTo(7601)
+    assert.equal(back.state.lastCrash,undefined)
+    advanceTo(63001)
+    assert.equal(back.state.phase,'finished')
+    assert.ok(back.state.lastCrash)
+    assert.equal(viewer.state.lastCrash,undefined)
+    host.command('start',{serial:1})
+    assert.equal(back.state.round,2)
+    assert.equal(back.state.lastCrash,undefined)
+  }finally{room.close()}
+})
 test('Nur eigene Designs werden geteilt und bleiben nach Wiederverbindung und Start erhalten',()=>{
   const host=new Wire(),guest=new Wire(),viewer=new Wire(),back=new Wire()
   const room=createGame({host:humans[0],clock:()=>0,broadcastView:data=>viewer.send(data)})
@@ -532,3 +670,110 @@ test('LANDashboard erhält nur die beiden Menschen, keine Trainingspartie',()=>{
     assert.equal(calls,1)
   }finally{room.close()}
 })
+test('Abpfiff vor Austritt am selben Zeitpunkt, Ergebnis genau einmal',()=>{
+  for(const delta of [-1,0,1]){
+    let t=0
+    const results=[],h=new Wire(),g=new Wire()
+    const room=createGame({host:humans[0],clock:()=>t,onResult:r=>results.push(r)})
+    try{
+      room.connect(h,humans[0])
+      room.connect(g,humans[1])
+      h.command('config',{duration:60})
+      h.command('start')
+      t=63000+delta
+      room.leave(humans[1])
+      t=63010
+      h.command('turn',{seq:1,steps:0,round:1,dir:1})
+      assert.equal(results.length,1)
+      assert.deepEqual(results[0].dnfIds,delta<0?[humans[1].id]:[])
+    }finally{room.close()}
+  }
+})
+test('Raumleitung prüft den Abpfiff vor dem DNF-Eintrag, Zuschauer bekommen den Endstand',()=>{
+  let t=0
+  const h=new Wire(),g=new Wire(),final=[],results=[]
+  const room=createGame({host:humans[0],clock:()=>t,onResult:r=>results.push(r),
+    broadcastView:(raw,force)=>{if(force)final.push(JSON.parse(raw).state)}})
+  try{
+    room.connect(h,humans[0])
+    room.connect(g,humans[1])
+    h.command('config',{duration:60})
+    h.command('start')
+    t=62999
+    room.beforeLeave?.()
+    assert.equal(room.status().phase,'running')
+    t=63000
+    room.beforeLeave?.()
+    assert.equal(room.status().phase,'finished')
+    room.leave(humans[1])
+    assert.equal(results.length,1)
+    assert.deepEqual(results[0].dnfIds,[])
+    assert.equal(final[0].phase,'finished')
+    assert.equal(final[0].ownQueue,undefined)
+    assert.equal(final[0].report.elapsed,-2200)
+    const round=h.state.report.round
+    h.command('skipReport',{round})
+    t+=1200
+    room.connect(new Wire(),humans[0])
+    assert.equal(final.at(-1).report.elapsed,-1000)
+  }finally{room.close()}
+})
+test('Wiederkehr stellt nur die eigene offene Doppelkurve wieder her',()=>{
+  const h=new Wire(),g=new Wire(),back=new Wire(),view=new Wire()
+  const room=createGame({host:humans[0],clock:()=>0,broadcastView:data=>view.send(data)})
+  try{
+    room.connect(h,humans[0])
+    room.connect(g,humans[1])
+    h.command('start')
+    for(const [i,dir] of [1,0].entries())g.command('turn',{seq:i+1,steps:0,round:1,dir})
+    g.close()
+    room.connect(back,humans[1])
+    assert.deepEqual(back.state.ownQueue,[1,0])
+    assert.equal(h.state.ownQueue,undefined)
+    assert.equal(view.state.ownQueue,undefined)
+    assert.ok(view.state.players.every(p=>!('queue' in p)))
+  }finally{room.close()}
+})
+test('Doppelkurve markiert den gemeinsamen Goldstecker und lässt ihn liegen',()=>{
+  const s=board([[0,87,86,85,84],[2,131,132,133,134]])
+  s.food.set(109,{value:3,until:5000})
+  s.players[0].queue=[1,0]
+  s.players[1].queue=[3,2]
+  advance(s,600)
+  assert.ok(s.players.every(p=>p.lastCrash.reason==='headOn'&&!p.length&&!p.collected))
+  assert.equal(s.food.get(109).value,3)
+  assert.deepEqual(s.players.map(p=>p.crashCell),[109,109])
+})
+test('Gemeinsame direkte Funde im Ghost Mode wechseln die Priorität wie Magneten',()=>{
+  for(const value of [1,2,3,10]){
+    const scores=[0,0]
+    for(const tick of [0,1]){
+      const s=board([[0,23,22,21,20],[2,25,26,27,28]])
+      s.tick=tick
+      for(const p of s.players)p.ghost=5000
+      s.food.set(24,{value,until:5000})
+      step(s)
+      assert.equal(s.events.filter(e=>e.kind==='eat').length,1)
+      for(const p of s.players)scores[p.slot]+=p.collected
+    }
+    assert.deepEqual(scores,[value,value])
+  }
+})
+test('Wiedereinstieg beginnt auch bei einem fremden Zwischenschritt mit einem vollen Intervall',()=>{
+  const s=board([[0,87,86,85,84],[2,131,132,133,134]])
+  s.players[0].queue=[1,0]
+  s.players[1].queue=[3,2]
+  advance(s,2000)
+  const [a,b]=s.players
+  b.due=s.nextMove=2199
+  advance(s,2199)
+  assert.equal(a.life,s.time)
+  assert.equal(a.due-s.time,a.interval)
+  const start=a.body[0]
+  assert.ok(input(s,a,{seq:1,steps:a.steps,dir:(a.dir+1)%4}))
+  advance(s,2199+a.interval-1)
+  assert.equal(a.body[0],start)
+  advance(s,2199+a.interval)
+  assert.notEqual(a.body[0],start)
+})
+

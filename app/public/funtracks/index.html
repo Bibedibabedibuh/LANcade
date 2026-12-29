@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"><script src="/language.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Turbo Rally · LANcade</title>
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/ui.js"></script>
+  <script type="module" src="client.js"></script>
+</head>
+<body class="lc-ui" data-ui="funtracks">
+  <header><button id="audio" aria-pressed="true">♫ Ton</button></header>
+  <main class="lc-setup" id="setup" hidden>
+    <div id="garage">
+      <label for="car" class="lc-heading">Fahrzeug</label>
+      <select id="car"></select>
+      <figure>
+        <img id="preview" width="640" height="400" alt="">
+        <canvas id="previewWeather" width="640" height="400" hidden aria-hidden="true"></canvas>
+        <figcaption>
+          <span id="trackName"></span>
+          <img id="vehicle" alt="" hidden>
+          <canvas id="paintedCar" role="img" width="480" height="260"></canvas>
+          <dl id="specs" aria-live="polite"></dl>
+        </figcaption>
+      </figure>
+      <div id="formatRule" hidden></div>
+    </div>
+    <div id="raceOptions">
+      <label for="raceMode">Rennmodus</label>
+      <select id="raceMode"><option value="solo">Einzelrennen</option><option value="cup">Cup · Alle 8 Strecken</option><option value="last">Last Car Driving</option><option value="sprint">Sprints</option></select>
+      <label for="teamMode">Teammodus</label>
+      <select id="teamMode"><option value="solo">Jeder für sich</option><option value="pairs">2er-Teams</option></select>
+      <label for="lapCount">Rundenzahl</label>
+      <select id="lapCount"><option>1</option><option selected>3</option><option>5</option></select>
+      <label for="sprintMinutes" hidden>Fahrzeit</label>
+      <select id="sprintMinutes" hidden><option value="3">3 min</option><option value="5" selected>5 min</option><option value="8">8 min</option></select>
+      <label for="boostMode">Turbo</label>
+      <select id="boostMode"><option value="classic">Classic</option><option value="expanded">Expanded</option></select>
+      <label for="track">Strecke</label><select id="track"></select>
+      <label for="daylight">Tageszeit</label>
+      <select id="daylight"><option value="original">Streckenvorgabe</option><option value="day">Tag</option><option value="night">Nacht</option><option value="cycle">Tag → Nacht</option></select>
+      <label><input id="mirror" type="checkbox"> Strecke spiegeln</label>
+      <label><input id="weather" type="checkbox"> Wettereffekte</label>
+      <label><input id="obstacles" type="checkbox" checked> Hindernisse</label>
+    </div>
+    <div id="countLine"><h2 class="lc-heading">Startplätze</h2><b id="count" class="lc-count"></b></div>
+    <div id="roster"></div>
+    <div id="botControls" hidden>
+      <select id="level" aria-label="Bot-Stärke"><option value="0">Leicht</option><option value="1">Mittel</option><option value="2">Schwer</option></select>
+      <div id="botBar"></div>
+      <button id="clearBots">Alle Bots entfernen</button>
+    </div>
+    <div id="waiting" role="status"></div>
+    <button class="lc-start" id="start" disabled>Runde starten</button>
+  </main>
+  <main id="play" hidden>
+    <div id="view">
+      <canvas id="race" width="1280" height="800" aria-label="Turbo Rally"></canvas>
+      <canvas id="labels" width="1280" height="800" aria-hidden="true"></canvas>
+      <canvas id="minimap" width="480" height="360" aria-label="Streckenkarte"></canvas>
+      <output id="cameraName" aria-live="polite" hidden></output>
+      <label id="director" hidden><span>Kamera</span><select id="follow"></select></label>
+      <button id="tvToggle" hidden aria-pressed="true">TV</button>
+      <aside id="tv" hidden><div id="broadcast"></div><div id="tower"></div><div id="forecast"></div></aside>
+      <div id="raceInfo" hidden></div>
+      <strong id="lights" hidden></strong>
+      <div id="draft" hidden><span></span><i></i></div>
+      <div id="boost">
+        <div id="feedback" aria-live="polite">
+          <span id="returning" hidden></span><span id="nitroGain" hidden></span><span id="boostHint" hidden></span>
+        </div>
+        <span id="nitro" hidden></span><i aria-hidden="true"></i>TURBO <span id="boostBar">
+          <meter id="charge" aria-label="Turbo" min="0" max="100"></meter>
+          <span id="fuel"></span><span id="reserve" hidden></span>
+        </span>
+      </div>
+    </div>
+    <div id="dash">
+      <button id="position" aria-controls="board"></button>
+      <b id="speed"></b><span id="driver"></span><time id="clock"></time>
+      <button id="retire">Aufgeben</button>
+    </div>
+    <div id="board" hidden></div>
+  </main>
+  <main id="interval" hidden>
+    <section><div id="nextBanner"><img id="nextPhoto" alt=""><small id="leg"></small><h1 id="nextTrack"></h1></div>
+      <div id="cupTable"></div><div id="legAwards"></div>
+    </section>
+  </main>
+  <output id="notice" hidden></output>
+</body>
+</html>

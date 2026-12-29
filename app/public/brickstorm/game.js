@@ -12,7 +12,9 @@ import {titles} from './standings.js'
 import {$,node,playerName,label} from './ui.js'
 import {watch,resetWatch} from './watch.js'
 import {report,stopReport} from './report.js'
-import {launch,collectLight,clearFlights} from './effects.js'
+import {collectLight,clearFlights} from './effects.js'
+import {attackSignals,clearAttack,showAttack} from './attacks.js'
+import {localDiagnostics} from './latency.js'
 
 const icons={Müll:'▤',Störreihen:'▲',Frost:'❄',Turbo:'»',Tausch:'⇄',Spiegel:'↔',Brocken:'▣',Mutation:'✦',Virus:'✹',Nebel:'≋',Meteoritenschauer:'☄',Stromausfall:'ϟ',
   Bombe:'✸',Schild:'⬡',Reinigung:'⇤',Magnet:'⇣',Schwerkraft:'▼',Zeitlupe:'◷',Lückenbüßer:'▦',Bumerang:'↩',Laser:'╫',Dynamit:'✷',Jackpot:'★',Zeitmaschine:'↶',Rettungsanker:'⚓'}
@@ -54,12 +56,22 @@ function showHints(gamepad){
   for(const key of document.querySelectorAll('[data-key] kbd'))key.textContent=keys(key.parentElement.dataset.key)
   updateAimHint()
 }
-let state,you,ws,focusId,main,others=[],outroFrame
+let state,you,ws,focusId,main,others=[],outroFrame,inputSeq=0
 let watching=false,laser,column=-1,calloutTimer,watchAt,wasSudden=false
 const portrait=matchMedia('(max-width:700px) and (orientation:portrait)')
 let finale=false,eventKey='',lastCount,hasPowers=false
-function send(type,data={}){
-  if(ws.readyState===1)ws.send(JSON.stringify({type,...data}))
+const diagnostics=localDiagnostics($)
+const inputTime=()=>diagnostics.active?performance.now():0
+function send(type,data={},start){
+  if(ws.readyState!==1)return
+  if(type==='input'){
+    data={...data,gameNo:state.gameNo,round:state.round,seq:++inputSeq}
+    if(diagnostics.active){
+      data.d=1
+      diagnostics.sent(data.seq,start)
+    }
+  }
+  ws.send(JSON.stringify({type,...data}))
 }
 function endScreen(){
   $('roundFinish').hidden=true
@@ -67,10 +79,41 @@ function endScreen(){
   $('results').hidden=false
   report(state,you,host,send)
 }
+const scorePrompt=$('scorePrompt')
+const english=document.documentElement.lang==='en'
+function answerScore(finish){
+  if(state?.scoreChoice?.id!==you||!scorePrompt.open)return
+  send('scoreChoice',{finish,gameNo:state.gameNo,round:state.round})
+}
+$('finishScore').onclick=()=>answerScore(true)
+$('continueScore').onclick=()=>answerScore(false)
+scorePrompt.oncancel=e=>{e.preventDefault();answerScore(false)}
+function showScoreChoice(){
+  const choice=state.scoreChoice
+  if(!choice||choice.id!==you){
+    if(scorePrompt.open)scorePrompt.close()
+    return
+  }
+  const left=seconds(choice.ms)
+  label($('scoreQuestion'),english
+    ?choice.win?'Victory! End the round?':'You lead! End the round?'
+    :choice.win?'Sieg! Runde beenden?':'Du führst! Runde beenden?')
+  label($('scoreHint'),english
+    ?choice.win?'You win this round if you stop now, including award bonuses.':'You lead on points. Award bonuses could still change the result.'
+    :choice.win?'Du liegst auch mit allen Boni auf Platz 1.':'Du führst nach Punkten. Die Auszeichnungen können die Platzierung noch ändern.')
+  label($('scoreTimeout'),(english?'Play resumes in ':'Automatisch weiterspielen in ')+left+' s')
+  if(scorePrompt.open)return
+  stop()
+  aimLaser(null)
+  $('finishScore').textContent=english?'Yes, end the round':'Ja, Runde beenden'
+  $('continueScore').textContent=english?'Keep playing for a high score':'Für den Highscore weiterspielen'
+  scorePrompt.showModal()
+}
 function finishAnimation(){
   const overlay=$('roundFinish'),start=performance.now()-OUTRO_MS-state.report.elapsed
   const motion=!globalThis.LANcadeMotion?.matches
   if(overlay.hidden){
+    if(!$('play').hidden)settleDuel()
     overlay.hidden=false
     const age=OUTRO_MS+state.report.elapsed
     overlay.style.setProperty('--age',-age+'ms')
@@ -99,9 +142,11 @@ function connect(){
   if(!parent.PARTY)return location.replace('/?spiel=brickstorm')
   ws=parent.PARTY.gameSocket(window)
   ws.onmessage=e=>{
+    const received=inputTime()
     const msg=JSON.parse(e.data)
     $('error').hidden=true
-    if(msg.you){you=msg.you;state=null;return}
+    if(msg.you){you=msg.you;state=null;scorePrompt.close();diagnostics.reset();return}
+    if(msg.gameNo!==state?.gameNo||msg.round!==state?.round)diagnostics.reset()
     const changed=msg.phase!==state?.phase||msg.round!==state?.round
     const ending=msg.report?.elapsed<0
     const keepField=ending&&state?.phase==='running'
@@ -113,6 +158,7 @@ function connect(){
       stop()
       stopReport()
       clearFlights()
+      clearAttack()
       aimLaser(null)
       $('audio').close()
       $('guide').close();$('settingGuide').close();$('cancel').close()
@@ -125,10 +171,12 @@ function connect(){
       play(state.phase==='running',state.options.arena)
       if(state.phase==='running')setup()
     }
+    showScoreChoice()
     if(state.phase==='waiting')menu()
     else if(state.phase==='running')update()
     else if(ending)finishAnimation()
     else endScreen()
+    if(diagnostics.active)diagnostics.updated(msg.d,received,msg.phase==='running'&&controllable())
   }
   ws.onclose=e=>{
     if([4001,4004].includes(e.code))return
@@ -141,7 +189,7 @@ function connect(){
 }
 arenaPicker(value=>send('set',{key:'arena',value}))
 for(const c of document.querySelectorAll('.logo'))logo(c)
-for(const b of document.querySelectorAll('.help'))b.onclick=()=>{stop();$('guide').showModal()}
+for(const b of document.querySelectorAll('.help'))b.onclick=()=>{stop();$('guide').showModal();diagnostics.details()}
 $('close').onclick=()=>$('guide').close()
 for(const [,name,description] of titles){
   const line=node('p')
@@ -296,6 +344,8 @@ function menu(){
       row.append(team)
     }
     if(p.cpu!==undefined){
+      // Handheld WebViews must not depend on the expandable seat controls.
+      if(navigator.userAgent.includes('LANcadeHandheld/1'))row.dataset.roomInline=''
       const select=$('difficulty').cloneNode(true)
       select.removeAttribute('id');select.value=p.cpu
       select.dataset.tip='Ändert die Stärke dieses Bots. Höhere Stufen reagieren schneller und machen weniger Fehler.'
@@ -349,12 +399,20 @@ function setup(){
   layout()
 }
 function isFinal(){
-  return !!state.finalists?.includes(focusId)&&state.finalists.every(id=>!player(id).out)
+  return !!state.finalists?.includes(focusId)
+}
+function settleDuel(){
+  // Keep the same canvases for both a continuing Score Attack and an
+  // immediate round outro. The opponent's grid can finish its loss effect.
+  const solo=finale&&!watching&&!player(focusId).out&&player(others[0].id).out
+  $('arena').classList.toggle('solo',solo)
+  $('east').inert=solo
+  return solo
 }
 function layout(){
   finale=isFinal()
   $('arena').classList.toggle('finale',finale)
-  const list=state.players.filter(p=>p.id!==focusId&&(!finale||!p.out))
+  const list=state.players.filter(p=>p.id!==focusId&&(!finale||state.finalists.includes(p.id)))
   $('target').querySelector('b').replaceChildren()
   $('target').querySelector('b').removeAttribute('title')
   others=list.map(p=>{
@@ -363,8 +421,8 @@ function layout(){
     b.className='rival'
     name.className='player-name'
     b.append(name,c,score)
-    b.onclick=()=>{
-      if(controllable())input('target',p.id)
+    b.onclick=e=>{
+      if(controllable())input('target',p.id,e.timeStamp)
       else{focusId=p.id;main=player(p.id);layout();update()}
     }
     return {id:p.id,b,c,name,score}
@@ -380,6 +438,10 @@ function layout(){
 }
 
 const seconds=ms=>Math.ceil(ms/1000)
+function remaining(ms){
+  const tenths=Math.ceil(ms/100)
+  return Math.floor(tenths/10)+(document.documentElement.lang==='en'?'.':',')+tenths%10+' s'
+}
 function showEvents(){
   const e=state.chaos
   $('eventBar').hidden=state.nextEvent==null
@@ -399,6 +461,7 @@ function showEvents(){
 }
 function update(){
   const {options:o,elapsed,players}=state,prior=main
+  attackSignals(state)
   main=player(focusId)
   const target=player(main.target),team=o.goal==='team',me=controllable()
   for(const p of players)p.loss=p.out?Math.min(1,(elapsed-p.eliminated)/900):0
@@ -413,11 +476,13 @@ function update(){
   label($('round'),watching?'Live':(main.id!==you?'Zuschauen':'Runde '+state.round)+(team?' · '+teamName[main.team]:''))
   const active=players.filter(p=>!p.out)
   if(isFinal()!==finale)layout()
+  const solo=settleDuel()
   const duel=active.length===2&&!!state.finalists
   if(duel){
     const remaining=state.finalIn
     label($('round'),'Finale'+(remaining!=null&&remaining<=o.minutes*60000-elapsed?' · '+seconds(remaining)+' s':''))
   }
+  if(state.scoreChoice)label($('round'),(english?'Decision · ':'Entscheidung · ')+seconds(state.scoreChoice.ms)+' s')
   showEvents()
   const height=p=>{
     const i=atob(p.grid).search(/[^\x00]/)
@@ -444,21 +509,21 @@ function update(){
   $('fast').setAttribute('aria-pressed',state.fast)
   $('timer').dataset.speed=state.fast?' · '+FAST_SPEED+'×':''
   const incoming=main.warning||main.incoming
-  $('counter').hidden=watching||!incoming||main.out
   if(watching){
-    launch(state.shots,watch(state,focus))
+    clearAttack()
+    watch(state,focus)
     return
   }
-  launch(state.shots,id=>id===main.id?$('field'):others.find(o=>o.id===id)?.c)
+  $('counter').hidden=!incoming||main.out
+  const sentResult=showAttack(state,main,prior,me)
   if(laser&&(main.inventory[+laser.at(-1)-1]!=='Laser'||main.effects.Frost))aimLaser(null)
   if(incoming){
     const {item,ms,rows,from}=incoming
     const name=player(from)?.name||'–'
-    const text=icons[item]+' '+item+(rows?' ×'+rows:'')+' · '+(ms/1000).toFixed(1).replace('.',',')+' s · '+name
+    const text=icons[item]+' '+item+(rows?' ×'+rows:'')+' · '+remaining(ms)+' · '+name
     $('counter').classList.toggle('extra',!!main.warning)
     label($('counter').firstElementChild,(rows?'Konter · ':'')+text)
     $('counter').lastElementChild.style.width=(100*ms/(rows?COUNTER_MS:FLIGHT_MS))+'%'
-    if(!prior.warning&&!prior.incoming)powerSound(item)
   }
   if(main.activation&&main.activation.n!==prior.activation?.n){
     const count=main.activation.n-(prior.activation?.n||0)
@@ -475,14 +540,15 @@ function update(){
   $('chance').hidden=!main.chance
   if(main.chance){
     if(!prior.chance){tone(60);tone(60,.18)}
-    label($('chance'),'Letzte Chance · '+main.chance.rows+(main.chance.rows===1?' Reihe':' Reihen')+' · '+seconds(main.chance.ms)+' s')
+    const {rows,ms}=main.chance
+    label($('chance').lastElementChild,rows+(rows===1?' Reihe':' Reihen')+' · '+remaining(ms))
   }
   $('banner').hidden=!count&&!main.out
   label($('banner'),count||'Ausgeschieden')
   const found=main.pickup?.items
   const released=main.pickup&&main.pickup.n!==prior.pickup?.n
   const notice=found?(!found.length?'Inventar voll':'✦ + '+(found.length===1?found[0]:found.length+' Extras')):
-    main.message||(main.flash?'+'+main.flash.total+(main.flash.total===1?' Reihe':' Reihen'):'')
+    sentResult||main.message||(main.flash?'+'+main.flash.total+(main.flash.total===1?' Reihe':' Reihen'):'')
   $('notice').hidden=!notice
   $('notice').classList.toggle('pickup',!!found)
   label($('notice'),notice)
@@ -491,7 +557,7 @@ function update(){
     main.untilCore===1?'Kern im nächsten Stein':'Kern in '+main.untilCore+' Steinen')
   for(const k of ['score','lines','level','combo'])label($(k),main[k].toLocaleString('de-DE'))
   $('hold').disabled=!me||main.held
-  $('target').hidden=!target
+  if(!solo)$('target').hidden=!target
   if(target){
     const cooldown=seconds(target.effects.Schutz||0)
     label($('target').firstElementChild,main.manual?'Fixiert':'Auto-Ziel')
@@ -532,13 +598,12 @@ function update(){
   else if(!released&&main.score>prior.score+1)tone(47)
   if(main.anim.rewind&&!prior.anim.rewind)announce('ZEITSPRUNG!')
   if(main.anim.rescue&&!prior.anim.rescue)announce('GERETTET!')
-  if(main.countered>prior.countered&&!main.flash?.perfect)announce('KONTER −'+(main.countered-prior.countered))
+  if(main.countered>prior.countered&&incoming?.rows&&!main.flash?.perfect)announce('KONTER −'+(main.countered-prior.countered))
   if(main.fever&&!prior.fever&&!main.flash?.perfect)announce('FEVER ×2')
   if(main.anim.comeback&&!prior.anim.comeback){
     announce('COMEBACK · −2 REIHEN')
     tone(76);tone(81,.1);tone(88,.2,.4)
   }
-  if(main.anim.block&&!prior.anim.block)tone(82,0,.24,.05,'square')
   draw($('field'),main,true,column)
   label($('previewLabel'),main.blackout?'Stromausfall':'Vorschau')
   $('preview').classList.toggle('blackout',main.blackout)
@@ -546,6 +611,7 @@ function update(){
   queue($('hold').querySelector('canvas'),[main.hold],1,main.holdCore)
   for(const {id,b,c,name,score} of others){
     const p=player(id),enemy=!team||p.team!==main.team,chosen=id===main.target
+    if(solo&&p.loss===1)continue
     const usable=!me||enemy&&!p.out&&o.rules!=='classic'
     b.classList.toggle('target',chosen)
     b.classList.toggle('enemy',usable)
@@ -583,14 +649,14 @@ function aimLaser(action){
   $('field').classList.toggle('aiming',!!action)
   if(state?.phase==='running'&&main&&!watching)draw($('field'),main,true,column)
 }
-function shoot(x){
-  if(laser&&x>=0&&x<10)send('input',{action:laser,column:x})
+function shoot(x,start){
+  if(laser&&x>=0&&x<10)send('input',{action:laser,column:x},start)
   aimLaser(null)
 }
 $('field').onpointerdown=e=>{
   if(!laser||!controllable())return
   const rect=$('field').getBoundingClientRect()
-  shoot(Math.floor((e.clientX-rect.left)*10/rect.width))
+  shoot(Math.floor((e.clientX-rect.left)*10/rect.width),e.timeStamp)
 }
 function announce(text){
   clearTimeout(calloutTimer)
@@ -603,10 +669,10 @@ function animateCallout(){
   $('callout').getAnimations().forEach(a=>a.cancel())
   $('callout').animate([{transform:'scale(.85)',filter:'brightness(1.7)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:240})
 }
-function input(action,id){
+function input(action,id,start=inputTime()){
   if(state?.phase!=='running'||!controllable()||state.elapsed<0||document.querySelector('dialog[open]'))return
   if(laser){
-    if(action==='drop'||action===laser)return shoot(column)
+    if(action==='drop'||action===laser)return shoot(column,start)
     if(action==='ccw')return aimLaser(null)
     if(action==='left'||action==='right'){
       column=(column+(action==='left'?9:1))%10
@@ -619,15 +685,15 @@ function input(action,id){
     if(!main.effects.Frost)aimLaser(action)
     return
   }
-  send('input',{action,id})
+  send('input',{action,id},start)
 }
 const held=new Map()
 function stop(code){
   if(code===undefined){for(const k of held.keys())stop(k);return}
   clearTimeout(held.get(code));held.delete(code)
 }
-function press(action,code){
-  stop(code);input(action)
+function press(action,code,start=inputTime()){
+  stop(code);input(action,undefined,start)
   if(!['left','right','down'].includes(action))return
   function move(){input(action);held.set(code,setTimeout(move,action==='down'?38:58))}
   held.set(code,setTimeout(move,action==='down'?60:165))
@@ -638,12 +704,12 @@ window.addEventListener('keydown',e=>{
   if(laser&&e.code==='Escape'){e.preventDefault();return aimLaser(null)}
   if(laser&&!action&&['Enter','NumpadEnter'].includes(e.code)){
     e.preventDefault()
-    if(!e.repeat)shoot(column)
+    if(!e.repeat)shoot(column,e.timeStamp)
     return
   }
   if(!action)return
   e.preventDefault()
-  if(!e.repeat)press(action,e.code)
+  if(!e.repeat)press(action,e.code,e.timeStamp)
 })
 window.addEventListener('keyup',e=>stop(e.code))
 window.addEventListener('blur',()=>stop())
@@ -681,10 +747,10 @@ function bindings(){
     b.onpointerdown=e=>{
       if(e.button)return
       b.setPointerCapture(e.pointerId)
-      press(action,e.pointerId)
+      press(action,e.pointerId,e.timeStamp)
     }
     b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>stop(e.pointerId)
-    b.onclick=e=>{if(!e.detail)input(action)}
+    b.onclick=e=>{if(!e.detail)input(action,undefined,e.timeStamp)}
   }
 }
 function padSurface(){
@@ -698,7 +764,9 @@ function padSurface(){
 watchPad(
   padSurface,
   (action,panel)=>{
+    const start=inputTime()
     showHints(true)
+    if(panel===scorePrompt&&action==='ccw')return answerScore(false)
     if(panel.id!=='play')return menuAction(panel,action)
     if(action==='start')return document.querySelector('nav .help').click()
     if(!controllable()){
@@ -709,7 +777,7 @@ watchPad(
     }
     if(action==='ranks')return $('showRanks').click()
     if(laser&&action==='ccw')return aimLaser(null)
-    press(action,'pad:'+action)
+    press(action,'pad:'+action,start)
   },
   action=>stop('pad:'+action),
   ()=>showHints(false),

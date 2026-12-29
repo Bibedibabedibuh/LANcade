@@ -81,7 +81,7 @@
 <footer><span id="waiting"></span><button class="primary lc-start" id="start">Runde starten</button></footer>
 </main>
 <main id="play" hidden>
-<nav><div class="roundInfo"><strong id="mode"></strong><span id="round"></span><div id="counter" hidden role="status"><span></span><i></i></div></div><b id="timer"></b><button id="showRanks" aria-controls="playingRanks">Rangliste</button><button id="watch" hidden>Live</button><button class="help" aria-label="Regeln">?</button><button class="sound">♫ Audio</button><button id="fast" hidden>Bots vorspulen</button><button id="abort">Abbruch</button></nav>
+<nav><div class="roundInfo"><strong id="mode"></strong><span id="round"></span><span id="latency" translate="no" hidden></span><div id="counter" hidden role="status"><span></span><i></i></div><span id="outcome" hidden role="status"></span></div><b id="timer"></b><button id="showRanks" aria-controls="playingRanks">Rangliste</button><button id="watch" hidden>Live</button><button class="help" aria-label="Regeln">?</button><button class="sound">♫ Audio</button><button id="fast" hidden>Bots vorspulen</button><button id="abort">Abbruch</button></nav>
 <div id="eventBar" hidden><b id="eventName"></b><span id="eventInfo"></span><b id="eventTime"></b></div>
 <div id="spectator" hidden>
 <section id="live"><h2>Live-Rangliste</h2><div id="liveRows"></div></section>
@@ -96,7 +96,7 @@
 <button data-key="hold" class="box" id="hold">Hold<canvas width="120" height="72"></canvas><kbd></kbd></button>
 <div id="effects"></div>
 </aside>
-<div id="center"><span id="finalName" class="player-name"></span><canvas id="field" width="360" height="720"></canvas><div id="banner"></div></div>
+<div id="center"><span id="finalName" class="player-name"></span><canvas id="field" width="360" height="720"></canvas><i id="attackEdge" hidden aria-hidden="true"></i><i id="sendEdge" hidden aria-hidden="true"></i><div id="banner"></div></div>
 <aside id="preview">
 <div class="box"><small id="previewLabel">Vorschau</small><canvas id="next" width="120" height="360"></canvas></div>
 <button id="target" data-key="target"><small>Ziel</small><b class="player-name"></b><span id="cooldown"></span><kbd></kbd></button>
@@ -105,7 +105,7 @@
 </div>
 <canvas id="trails" aria-hidden="true"></canvas>
 <div id="feedback" role="status">
-<span id="chance" hidden></span>
+<span id="chance" hidden><span>Letzte Chance · </span><b></b></span>
 <span id="aim" hidden>Laser · Spalte anklicken</span><strong id="callout" hidden></strong>
 <span id="notice" hidden></span><span id="coreHint" hidden></span>
 </div>
@@ -113,6 +113,14 @@
 </main>
 <div id="roundFinish" role="status" hidden><div><i aria-hidden="true">✦</i><b>Runde beendet</b><span>Platzierungen</span></div></div>
 <div id="results" hidden></div>
+<dialog id="scorePrompt" aria-labelledby="scoreQuestion" aria-describedby="scoreHint" translate="no">
+  <strong>★ SCORE ATTACK ★</strong>
+  <h2 id="scoreQuestion"></h2>
+  <p id="scoreHint"></p>
+  <button id="finishScore"></button>
+  <button id="continueScore" autofocus></button>
+  <small id="scoreTimeout"></small>
+</dialog>
 <dialog id="audio">
 <form method="dialog"><button>Fertig</button></form><h2>Audio</h2>
 <label>Musik <input type="range" min="0" max="100" id="musicVolume"><output></output></label>
@@ -131,6 +139,14 @@
 </dialog>
 <dialog id="guide">
 <button id="close">Schließen</button><h2>So spielst du</h2>
+<div id="diagnostics" translate="no">
+  <label><input type="checkbox" id="diagnosticsEnabled" aria-controls="timingPanel"><span id="diagnosticsTitle"></span></label>
+  <div id="timingPanel" hidden>
+    <table id="timingTable" aria-describedby="timingHelp"></table>
+    <div id="timingCount"></div>
+    <p id="timingHelp"></p>
+  </div>
+</div>
 <p>Das H neben einem Namen zeigt das Start-Handicap an. H3 bedeutet drei Startreihen. Bei einem leeren Startfeld entfällt der Hinweis.</p>
 <p>Fülle Reihen ohne Lücken. Links und rechts verschieben, ↓ beschleunigt, ↶ und ↷ drehen. Drop lässt den Stein auf seinen Schatten fallen. Mit Hold kannst du einmal pro Stein tauschen. Das Tempo steigt alle 30 Sekunden und alle zehn Reihen.</p>
 <p><b>Aufsetzen</b> · Der Stein pulsiert und wird vor dem Einrasten heller. Du hast eine halbe Sekunde Zeit. Erfolgreiches Verschieben oder Drehen startet die Zeit bis zu 15-mal neu. Sobald der Stein tiefer als zuvor fällt, bekommst du wieder 15 Versuche. Drop setzt ihn sofort fest.</p>

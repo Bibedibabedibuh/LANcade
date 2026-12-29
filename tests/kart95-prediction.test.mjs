@@ -228,3 +228,4 @@ test('wire precision, HUD jitter and same-step updates',()=>{
     assert.ok(Math.hypot(local.x-actual.x,local.y-actual.y)<.000071)
   }
 })
+

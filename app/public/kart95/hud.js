@@ -1,8 +1,11 @@
+import {blinkItem} from './item-input.js'
 import {teamColors,items} from './item-catalog.js'
 import {pixelText} from './pixel-type.js'
+import {hudLabel} from './hud-language.js'
 import {classicOrder,stolenIcon,displayTime,clockText} from './track-core.js'
 import {artImage,drawGuest,hasDriverArt} from './view.js'
 import {itemBadge,icon} from './icons.js'
+import {defenseHint,paintItemSignals,paintDriftMarker,rankLayout,compactInfoY,kartNames,paintKartNumber,paintCutWarning} from './action-feedback.js'
 
 // Upper and lower Match Race slots use distinct BG3 tiles. The existing
 // pack atlas carries P1. These 16-bit rows are the P2 ink masks from the
@@ -73,7 +76,7 @@ function tintCoins(canvas,ctx,x,y,age,port){
 // The top strip is BG3. The lower digits use the OBJ palette. Place
 // masks come from two HDMA window intervals per scanline.
 import {itemEnabled} from './item-catalog.js'
-function itemWindow(ctx,art,font,origin,focus,shown,enabled){
+function itemWindow(ctx,art,font,origin,focus,shown,enabled,dim=false){
   ctx.drawImage(font,96,5,32,19,origin,4,32,19)
   // The first icon replaces the initial placeholder tiles. Once used,
   // the empty slot stays black, including during roulette flashes.
@@ -85,6 +88,7 @@ function itemWindow(ctx,art,font,origin,focus,shown,enabled){
     ctx.fillRect(origin+8,7,16,14)
   }
   if(shown&&enabled){
+    if(dim){ctx.save();ctx.globalAlpha*=.25}
     const x=origin+8
 
     const triple=shown>=4&&shown<=7&&focus.item===shown&&focus.ammo>0
@@ -98,6 +102,7 @@ function itemWindow(ctx,art,font,origin,focus,shown,enabled){
       ctx.fillStyle='#000';ctx.fillRect(x+7,12,10,9)
       ctx.drawImage(font,8*focus.ammo,24,8,8,x+9,13,8,8)
     }
+    if(dim)ctx.restore()
   }
 }
 
@@ -239,10 +244,11 @@ function readyPulse(c,x,y,w,h,age){
 function edgeWarning(c,a,tick,reduced){
   const {width:w,height:h}=c.canvas
   const side=a.side||0
+  const above=a.above??a.blue
   const pulse=reduced?0:Math.round(2*Math.sin(tick*(a.eta<16?.56:.32)))
   c.save()
-  c.translate(side?(side<0?16:w-16):a.blue?(w>>1)+48:w>>1,side?Math.round(h*.31):a.blue?12:h-44)
-  c.rotate(side?-side*Math.PI/2:a.blue?Math.PI:0)
+  c.translate(side?(side<0?16:w-16):above?(w>>1)+48:w>>1,side?Math.round(h*.31):above?13:h-44)
+  c.rotate(side?-side*Math.PI/2:above?Math.PI:0)
   c.translate(0,pulse)
   for(const y of [-7,0]){
     for(let i=-8;i<=8;i++){
@@ -263,7 +269,7 @@ function edgeWarning(c,a,tick,reduced){
 function lanHud(c,art,font,road,state,focus,shown,compact){
   const {width:w,height:h}=c.canvas,mid=Math.floor(w/2),tick=state.signalTick
   const enhanced=state.graphics&&state.graphics!=='classic'
-  const s=state.settings,trial=s.mode==='trial'
+  const s=state.settings,trial=s.mode==='trial',reserveX=mid-50
   c.clearRect(0,0,w,h);c.imageSmoothingEnabled=false
   const tile=(sx,sy,dx,dy,a=8,b=16,scale=1)=>c.drawImage(font,sx,sy,a,b,dx,dy,a*scale,b*scale)
   const digits=(text,x,y,scale=1)=>{
@@ -276,38 +282,39 @@ function lanHud(c,art,font,road,state,focus,shown,compact){
     const time=displayTime(focus.hudClockTick??tick,focus.duelClock??focus.duelTime??focus.finish,focus.hudPort)
     digits(clockText(time).padStart(8,'0'),w-75,10)
   }else{
-    const label=focus.hits+' TREFFER'
+    const label=hudLabel(focus.hits+' TREFFER')
     pixelText(c,label,w-78,12)
     pixelText(c,state.battleTime,w-78,22,'#ffec68')
   }
   if(!trial&&s.enabled&&focus.duelAge==null){
+    const slide=s.doubleItems&&shown?Math.max(0,Math.min(1,1-(tick-(focus.promoted??-20))/12)):0
+    c.save();c.translate(mid-32,s.doubleItems?6:0);c.scale(2,2)
+    itemWindow(c,art,font,0,focus,slide?0:shown,true,blinkItem(tick,focus.rouletteAt,state.reduced))
+    c.restore()
+    if(enhanced&&focus.item)readyPulse(c,mid-33,s.doubleItems?13:7,66,40,tick-focus.itemReady)
+    // Both frames have transparent side padding. Overlap the visible corners by five pixels.
     if(s.doubleItems){
       let backup=focus.reserve||0
       if(focus.reserveRoll){
         const enabled=Array.from({length:items.length-1},(_,i)=>i+1).filter(k=>itemEnabled(s.enabled,k))
         backup=enabled[Math.floor(tick/4)%enabled.length]
       }
-      itemWindow(c,art,font,mid-67,{hudUsed:true},backup,true)
+      itemWindow(c,art,font,reserveX,{hudUsed:true},backup,true,blinkItem(tick,focus.reserveRouletteAt,state.reduced))
+      if(enhanced&&focus.reserve)readyPulse(c,reserveX-1,3,34,21,tick-focus.reserveReady)
     }
-    const slide=s.doubleItems&&shown?Math.max(0,Math.min(1,1-(tick-(focus.promoted??-20))/12)):0
-    c.save();c.translate(mid-32,s.doubleItems?6:0);c.scale(2,2)
-    itemWindow(c,art,font,0,focus,slide?0:shown,true)
-    c.restore()
     if(slide){
       // Move only the incoming badge, keeping both inventory frames fixed.
       const size=slide>.55?1:2
-      c.save();c.translate(mid-Math.round(51*slide)-16*size,33-Math.round(19*slide)-14*size)
+      c.save();c.translate(mid-Math.round((mid-reserveX-16)*slide)-16*size,33-Math.round(19*slide)-14*size)
       c.scale(size,size)
       c.beginPath();c.rect(6,5,20,19);c.clip()
       itemWindow(c,art,font,0,focus,shown,true)
       c.restore()
     }
-    if(enhanced&&focus.item)readyPulse(c,mid-33,s.doubleItems?13:7,66,40,tick-focus.itemReady)
-    if(enhanced&&s.doubleItems&&focus.reserve)readyPulse(c,mid-68,3,34,21,tick-focus.reserveReady)
     const power=focus.pow?25:focus.cloud?26:focus.mega?23:0
     if(power){
       const time=focus.pow||focus.cloud||focus.mega
-      const label=power===25?(time<16?'SPRUNG!':String(Math.ceil(time/(focus.deluxeItems?60:30)))):Math.ceil(time/60)+'S'
+      const label=power===25?(time<16?hudLabel('SPRUNG!'):String(Math.ceil(time/(focus.deluxeItems?60:30)))):Math.ceil(time/60)+'S'
       c.fillStyle='#061d24';c.fillRect(mid+34,8,27+6*label.length,22)
       c.drawImage(icon(power),mid+35,9)
       pixelText(c,label,mid+56,15,power===25?'#ff8250':'#ffea5e')
@@ -322,7 +329,7 @@ function lanHud(c,art,font,road,state,focus,shown,compact){
     const coins=Math.max(0,focus.hudCoins??focus.coins??0)
     const value=String(coins).padStart(2,'0')
     // Keep the right edge clear of the active item and reserve slot.
-    const right=mid-(s.doubleItems?75:42)
+    const right=s.doubleItems?reserveX-8:mid-42
     const scale=16*(value.length+2)<=right-4?2:1
     const size=8*scale,width=size*(value.length+2),x=right-width,y=27-size/2
     c.fillStyle='#002929';c.fillRect(x-2,17,width+4,20)
@@ -342,11 +349,18 @@ function lanHud(c,art,font,road,state,focus,shown,compact){
   }
   if(trial)return
   const mine=state.own||focus
-  let label='',color='#fff468'
+  let label='',color='#fff468',dangerFrom=Infinity
   if(state.cutAt&&tick>=0&&!(tick<58&&focus.startLevel)){
     const time=Math.max(0,Math.ceil((state.cutAt-tick)/60))
-    label=mine.eliminated&&tick-mine.eliminated<100?'AUSGESCHIEDEN · '+mine.rank+'. PLATZ':'LETZTES KART RAUS IN '+time+' S'
-    if(time<=5)color='#ff8661'
+    const cut=state.cut
+    label=(cut?.count===2?'LETZTE 2 KARTS RAUS IN ':'LETZTES KART RAUS IN ')+time+' S'
+    if(mine.eliminated&&tick-mine.eliminated<100)label='AUSGESCHIEDEN · '+mine.rank+'. PLATZ'
+    else if(cut&&time>=14&&state.players.filter(p=>p.eliminated===state.cutAt-900).length===2)
+      label='2 AUS · NOCH '+cut.active+' KARTS'
+    if(time<=5){
+      color='#ff8661'
+      if(cut&&cut.active>1)dangerFrom=cut.active-cut.count+1
+    }
   }else if(mine.finishTick!=null&&tick-mine.finishTick<150){
     const rival=state.players.find(q=>q!==mine&&q.finish!=null&&Math.abs(q.finish-mine.finish)<=100)
     label=(rival?'FOTOFINISH':mine.rank===1?'SIEG!':'ZIEL')+' · '+mine.rank+'. PLATZ'
@@ -356,28 +370,30 @@ function lanHud(c,art,font,road,state,focus,shown,compact){
     color=['','#54ddff','#ffa33d','#ff80d9'][focus.startLevel]
   }else if(s.laps>1&&tick-focus.finalAt<90)label='LETZTE RUNDE!'
   if(label){
+    label=hudLabel(label)
     const x=mid-label.length*3,y=Math.max((state.watchBottom||0)+8,state.alerts?.length?84:60)
     c.fillStyle='#061524';c.fillRect(x-7,y-4,label.length*6+14,16)
     c.fillStyle=color;c.fillRect(x-7,y-4,2,16);c.fillRect(x+5+label.length*6,y-4,2,16)
     pixelText(c,label,x,y,color)
   }
-  if(!state.spectating&&(!label||state.alerts?.length))feedback(c,art,state,focus,road,mid,tick)
+  if(!state.spectating){
+    if(!label||state.alerts?.length)feedback(c,art,state,focus,road,mid,tick)
+    if(s.enabled&&focus.duelAge==null&&focus.finish==null&&!focus.eliminated)paintItemSignals(c,state,state.confirmed??focus,mid)
+  }
   const ranks=[...state.players].sort((a,b)=>Number(!!a.dnf)-Number(!!b.dnf)||(a.rank||99)-(b.rank||99)||a.n-b.n)
-  const row=17,nameWidth=33
-  const width=nameWidth+36
-  const top=compact?43:31,below=compact?63:6
-  const scale=Math.min(1,(h-top-below)/(ranks.length*row+26))
-  const block=(ranks.length*row+26)*scale
-  const y=Math.max(top,Math.min(h-below-block,(h-block)/2))
-  c.save();c.translate(w-(compact?14:19)-Math.ceil(width*scale),Math.floor(y));c.scale(scale,scale)
+  const names=state.names??kartNames(state.players)
+  const board=state.rankBoard??rankLayout(names,w,h,compact,state.display)
+  const {scale,textX}=board,width=board.width/scale
+  c.save();c.translate(board.x,board.y);c.scale(scale,scale)
   const place=String(focus.rank||focus.n)
   c.fillStyle='#002929';c.fillRect(width-50,0,50,24)
   digits(place,width-22-place.length*12,0,1.5)
   pixelText(c,'/'+ranks.length,width-20,13,'#ffdf31',18)
   for(const [i,p] of ranks.entries()){
-    const dy=26+i*row
+    const dy=26+i*17
     const changing=tick-p.swapAt<30&&!p.eliminated
-    c.fillStyle=p.eliminated?'#293240':changing?p.gained>0?'#128251':'#953339':p.id===focus.id?'#ffd334':'#002929';c.fillRect(0,dy,width,16)
+    const danger=!p.eliminated&&!p.dnf&&p.rank>=dangerFrom
+    c.fillStyle=p.eliminated?'#293240':danger?'#992133':changing?p.gained>0?'#128251':'#953339':p.id===focus.id?'#ffd334':'#002929';c.fillRect(0,dy,width,16)
     c.fillStyle='#002929';c.fillRect(0,dy,32,16)
     if(p.dnf)pixelText(c,'-',6,dy+5,'#869a9a')
     else{
@@ -393,32 +409,44 @@ function lanHud(c,art,font,road,state,focus,shown,compact){
     }
     if(enhanced&&changing&&p.gained){
       const up=p.gained>0,label=(up?'+':'')+p.gained
-      const x=-16-label.length*6
-      c.fillStyle='#071823';c.fillRect(x-2,dy+1,-x-3,14)
+      const shift=danger?Math.ceil(15/scale):0
+      const x=-16-label.length*6-shift
+      c.fillStyle='#071823';c.fillRect(x-2,dy+1,-x-3-shift,14)
       c.fillStyle=up?'#72ffac':'#ff8073'
       for(let j=0;j<4;j++)c.fillRect(x+3-j,dy+(up?4+j:11-j),1+j*2,1)
       c.fillRect(x+2,dy+6,3,4)
       pixelText(c,label,x+9,dy+5,c.fillStyle)
     }
+    if(danger){
+      c.fillStyle='#ff5942';c.fillRect(-4,dy,4,16)
+      if(p.rank===dangerFrom){c.fillStyle='#ffda65';c.fillRect(-4,dy-1,width+4,2)}
+    }
     if(p.eliminated){c.fillStyle='#040a1099';c.fillRect(0,dy,width,16)}
-    const name=p.bot!=null&&/^bot [0-9]{2}$/i.test(p.name)?p.name.replace(' ',''):p.name||'CPU'
-    pixelText(c,Array.from(name).slice(0,5).join(''),35,dy+5,p.eliminated?'#899199':p.id===focus.id&&!changing?'#111522':p.dnf?'#869a9a':'white',nameWidth-2)
+    const {name,number}=names.get(p),center=Math.round((dy+8)*scale)
+    c.save();c.scale(1/scale,1/scale)
+    if(danger)paintCutWarning(c,center)
+    pixelText(c,name,textX,center-3,p.eliminated?'#899199':danger&&p.id===focus.id?'#fff468':p.id===focus.id&&!changing?'#111522':p.dnf?'#869a9a':'white',30)
+    paintKartNumber(c,number,board.width-17,center-5)
+    c.restore()
   }
   c.restore()
 }
 
-export function statusStrip(canvas,speed,info,ink,compact){
+export function statusStrip(canvas,speed,info,ink,compact,marker){
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height
   function strip(label,y,color){
     if(!label)return
+    label=hudLabel(label)
     const width=Math.min(w*.59,label.length*6+8)|0,x=(w-width)>>1
     c.fillStyle='#001214';c.fillRect(x,y,width,14)
     c.fillStyle='#326369';c.fillRect(x+1,y,width-2,1)
     pixelText(c,label,x+4,y+4,color,width-8)
+    return x
   }
   const base=h-(compact?70:19)
-  strip(speed,base,'#fff')
-  strip(info,compact?48:base-16,ink||'#ffe041')
+  const left=strip(speed,base,'#fff')
+  if(left!=null)paintDriftMarker(c,marker,left-19,base)
+  strip(info,compact?compactInfoY:base-16,ink||'#ffe041')
 }
 
 // Draw at native HUD resolution, below the inventory. Keep simultaneous
@@ -427,33 +455,45 @@ function feedback(c,art,state,p,road,mid,tick){
   const red=state.alerts?.find(a=>!a.blue),blue=state.alerts?.find(a=>a.blue)
   const alerts=[red,blue].filter(Boolean)
   for(const [i,a] of alerts.entries()){
-    const x=mid-46+(alerts.length===2?i*96-48:0),y=56
+    const x=mid-55+(alerts.length===2?i*114-57:0),y=56
     const color=a.blue?'#50ccff':'#ff5741'
-    c.fillStyle='#061524';c.fillRect(x,y,92,22)
-    c.fillStyle=color;c.fillRect(x,y+19,Math.max(2,Math.round(92*(1-a.eta/52))),3)
-    if(a.blue)c.drawImage(itemBadge(12)||icon(12),x+1,y,20,20)
+    c.fillStyle='#061524';c.fillRect(x,y,110,22)
+    c.fillStyle=color;c.fillRect(x,y+19,Math.max(2,Math.round(110*(1-a.eta/52))),3)
+    if(a.blue)c.drawImage(itemBadge(12)||icon(12),x+1,y,18,18)
     else {
       const sheet=artImage(art.sprites)
       if(sheet.naturalWidth)c.drawImage(sheet,classicOrder.indexOf(17)*16,0,16,14,x+3,y+2,16,14)
     }
-    const hold=!a.blue&&[2,3,17].includes(p.item)&&state.settings.preset!=='snes'
-    const label=a.horn?'HUPE!':hold?p.trailing?'SCHUTZ':'HALTEN':a.blue?'STACHI':'PANZER'
-    pixelText(c,label,x+24,y+6,a.horn?'#ffeb52':'#fff')
-    for(let j=0;j<5;j++){
-      if(a.side)c.fillRect(x+80+a.side*(4-j),y+9-j,1,j*2+1)
-      else c.fillRect(x+80-j,y+(a.blue?6+j:12-j),j*2+1,1)
+    const hint=defenseHint(state.confirmed??p,a,state.settings,state.keys,alerts)
+    const key=(hint==='HUPE!'||hint==='HALTEN'||hint==='LOSLASSEN')&&state.defenseKey
+    const label=hudLabel(key&&hint==='LOSLASSEN'?'LÖSEN':hint)
+    const cap=key?Math.min(70-label.length*6,Math.max(15,key.length*6+5)):0
+    let left=x+57-Math.floor((label.length*6+(cap?cap+4:0))/2)
+    if(cap){
+      c.fillStyle='#bb7d18';c.fillRect(left,y+4,cap,13)
+      c.fillStyle='#ffeb52';c.fillRect(left,y+2,cap,13)
+      pixelText(c,key,left+Math.max(2,Math.ceil((cap-key.length*6)/2)),y+5,'#081328',cap-4)
+      left+=cap+4
     }
+    pixelText(c,label,left,y+6,hint==='SCHUTZ'?'#61ffff':'#fff')
+    // Arrow points toward the threat, matching the edge chevrons.
+    c.save()
+    c.translate(x+101,y+9)
+    c.rotate(a.side?-a.side*Math.PI/2:(a.above??a.blue)?Math.PI:0)
+    c.fillStyle='#fff';c.fillRect(-1,-5,3,6)
+    for(let j=0;j<6;j++)c.fillRect(j-5,j,11-j*2,1)
+    c.restore()
   }
   if(state.graphics&&state.graphics!=='classic'){
     for(const a of alerts)edgeWarning(c,a,tick,state.reduced)
   }
   if(alerts.length)return
   const gap=state.line&&state.line.s+p.lap*road.length-p.s
-  const prize=tick-p.linePrize<55
-  if(tick-p.parryTick<44||prize||state.line&&gap<68&&gap>-14){
+  const prize=tick>=p.linePrize&&tick-p.linePrize<55
+  if(prize||state.line&&gap<68&&gap>-14){
     const count=p.lineLap===p.lap?[1,2,4].filter(bit=>p.lineMask&bit).length:0
-    const label=tick-p.parryTick<44?'ABGEWEHRT!':prize?p.driftTurbo?'LINIEN-TURBO':'3 MUENZEN':
-      (state.line.side<0?'LINKS ':'RECHTS ')+count+'/3'
+    const label=hudLabel(prize?p.driftTurbo&&!p.lineCoinsOnly?'LINIEN-TURBO':'3 MUENZEN':
+      (state.line.side<0?'LINKS ':'RECHTS ')+count+'/3')
     c.fillStyle='#061524';c.fillRect(mid-43,56,86,15)
     pixelText(c,label,mid-label.length*3,60,'#61ffff')
   }

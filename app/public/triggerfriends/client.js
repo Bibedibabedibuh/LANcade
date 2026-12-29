@@ -5,7 +5,8 @@ import {mouseDirection} from './aim.js'
 import {modes,teams,colors,elapsed,startProblem,standings,modeRules,livesOptions,waveDurations,zombieStrengths,zombieCounts,survivalRules} from './modes.js'
 import {compare,arenas,levels,weapons,playerDamage,RATE,durations,goals,clamp} from './rules.js'
 import {icon} from './field.js'
-import {options,operation,missions,equipment,available,calls} from './operations.js'
+import {options,operation,missions,equipment,available,calls,shotPattern,rifle,utilities} from './operations.js'
+import {assignment,starterOffers,repeatOrder} from './first-order.js'
 import {tacticalRenderer,tacticalPreview} from './squad.js'
 import {preview,renderer,face,ready,rack} from './board.js'
 import {botLines} from './bot-lines.js'
@@ -26,17 +27,18 @@ const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
 const motion=mouseDirection()
 const camera={scale:1,pitch:cameraPitch(),targetPitch:cameraPitch()}
 const reduced=globalThis.LANcadeMotion
-const prefs={mouseAim:1,sensitivity:100,gore:1,sound:55}
+const prefs={mouseAim:1,sensitivity:100,gore:1,sound:55,missionHelp:1}
 for(const k of Object.keys(prefs)){
   try{
     const v=localStorage.getItem('htf.'+k)
-    if(v!==null&&Number.isInteger(+v))prefs[k]=k==='sensitivity'?clamp(+v,25,200):clamp(+v,0,k==='mouseAim'?1:k==='gore'?2:100)
+    if(v!==null&&Number.isInteger(+v))prefs[k]=k==='sensitivity'?clamp(+v,25,200):clamp(+v,0,k==='mouseAim'||k==='missionHelp'?1:k==='gore'?2:100)
   }catch{}
   $(k).value=prefs[k]
   $(k).oninput=()=>{
     prefs[k]=+$(k).value
     if(k==='sound')volume(prefs.sound)
     if(k==='mouseAim'){releaseMouse();controls()}
+    if(k==='missionHelp')briefing()
     if(k==='sensitivity')$('gain').textContent=prefs.sensitivity+' %'
     try{localStorage.setItem('htf.'+k,$(k).value)}catch{}
   }
@@ -63,41 +65,74 @@ for(const [key,[,values]] of Object.entries(options)){
   for(const n of values)el.add(new Option(!n?'Aus':key==='winTarget'?n:key==='switchAt'?'Nach Runde '+n:n+' s',String(n)))
   el.onchange=()=>send({type:key,value:+el.value})
 }
-const departments=[
-  ['Pistolen & MPs',[1,13,2,12]],['Gewehre',[15,4,14,16,5,17]],
-  ['Schwere Waffen',[3,18,19]],['Schutzausrüstung',[6,22,7]],['Granaten',[10,9,8,21]]
-]
-for(const [title,items] of departments){
+const rifleCard=['Vorrücken','Kurze Feuerstöße','Streut im Dauerfeuer']
+const cards={
+  2:['Flanke','Präzise im Laufen','Ab 6 Feldern schwächer'],
+  3:['Tür stürmen','Breiter Schrotfächer','Langsamer Folgeschuss'],
+  4:rifleCard,14:rifleCard,
+  5:['Distanz','Nach kurzem Halt präzise','Lange Schusspause'],
+  19:['Deckungsfeuer','Stabil im Dauerfeuer','Träge beim Laufen'],
+  6:['Schutz','100 Rüstung inkl. Helm'],7:['Entschärfen','Halbe Entschärfungszeit'],
+  9:['Rauch','8 s Sichtschutz'],10:['Blitz','Kurzzeitig blenden'],21:['Brand','3 s Weg versperren']
+}
+function caption(title,body){
+  const el=document.createElement('span'),strong=document.createElement('strong')
+  strong.textContent=title
+  el.append(strong,body)
+  return el
+}
+// Both footprints show the first shot on the same angular scale.
+function spreadDiagram(w){
+  const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
+  canvas.className='pattern';canvas.width=280;canvas.height=70
+  for(const moving of [false,true]){
+    const {spread}=shotPattern({a:0,moving},w)
+    const x=moving?150:8,h=Math.tan(spread)*112
+    c.fillStyle=moving?'#f8b461':'#b8d7c3'
+    c.beginPath();c.moveTo(x,29);c.lineTo(x+112,29-h);c.lineTo(x+112,29+h);c.fill()
+    c.font='18px Arial';c.textAlign='center';c.fillText(moving?'Laufen':'Stand',x+56,69)
+  }
+  canvas.setAttribute('aria-label','Streuung im Stand und im Laufen')
+  return canvas
+}
+for(const [title,items] of [['Hauptwaffen',[2,3,4,14,5,19]],['Granaten · 1 Platz',utilities],['Ausrüstung',[6,7]]]){
   const group=document.createElement('section'),heading=document.createElement('h3')
   heading.textContent=title;group.append(heading)
   for(const k of items){
-    const {name,price,damage,mag}=equipment[k],btn=document.createElement('button')
+    const w=equipment[k],btn=document.createElement('button')
+    const [role,good,bad]=cards[k]
     btn.dataset.order='buy'+k
-    btn.append(icon(k,true),name)
-    const amount=document.createElement('b');amount.textContent='$'+price;btn.append(amount)
-    if(mag)btn.title=damage+' Schaden · '+mag+' Schuss'
+    const amount=document.createElement('b');amount.textContent='$'+w.price
+    btn.append(icon(k,true),caption(w.name,w.mag?role:good),amount)
+    if(w.mag){
+      const text=document.createElement('small')
+      text.append(good,document.createElement('br'),bad)
+      btn.append(spreadDiagram(w),text)
+    }
     group.append(btn)
   }
   $('shopItems').append(group)
 }
 const offers=$('shopItems').querySelectorAll('button')
-const descriptions={
-  6:'Erneuert deine Weste auf 100 Rüstung',7:'Verkürzt die Entschärfung',
-  8:'Verursacht Flächenschaden',9:'Verdeckt Sichtlinien',10:'Blendet Spieler im Wirkungsbereich',
-  21:'Blockiert Wege mit Feuer',22:'Schützt bei Kopftreffern'
-}
 const detail=document.createElement('div')
 detail.id='shopDetail'
 $('shop').append(detail)
-let offer
+let offer,replaceButton
+function clearReplacement(){
+  if(replaceButton)replaceButton.removeAttribute('data-confirm')
+  replaceButton=null
+}
 function inspectOffer(button){
   if(!button||button.hidden)return
+  if(button!==replaceButton)clearReplacement()
   const p=own(),k=Number(button.dataset.order.slice(3)),w=equipment[k]
-  const owned=w.mag?p.guns[w.slot]?.k===k:k===6?p.armor>=100:k===7?p.kit:k===22?p.helmet:p.utility.includes(k)
+  const owned=w.mag?p.guns[1]?.k===k:k===6?p.armor>=100:k===7?p.kit:p.utility.includes(k)
   const left=p.cash-w.price
   const name=document.createElement('strong'),stats=document.createElement('span'),cost=document.createElement('b')
   name.textContent=w.name
-  stats.textContent=w.mag?w.mag+' Schuss   ·   '+(w.reload/RATE).toFixed(1).replace('.',',')+' s Nachladen':descriptions[k]
+  const trade=utilities.includes(k)&&p.utility.length&&!owned
+  stats.textContent=trade?equipment[p.utility[0]].name+' ersetzen · '+(button===replaceButton?'Zum Bestätigen erneut wählen':'Keine Erstattung'):
+    w.mag?w.mag+' Schuss · '+(w.reload/RATE).toFixed(1).replace('.',',')+' s Nachladen · '+shotPattern({a:0},w).range+' Felder'+(!owned&&p.guns[1]?' · Ersetzt '+equipment[p.guns[1].k].name:''):cards[k][1]
   cost.textContent=owned?'Ausgerüstet':left<0?'Fehlen $'+(-left):'Rest $'+left
   cost.className=left<0&&!owned?'short':''
   detail.replaceChildren(icon(k,true),name,stats,cost)
@@ -108,27 +143,94 @@ for(const btn of offers){
   btn.addEventListener('focus',()=>inspectOffer(btn))
 }
 function shopping(on){
+  clearReplacement()
   $('shop').hidden=!on
-  if(on){releaseMouse();reset()}
+  if(on){releaseMouse();reset();$('shop').scrollTop=0}
+}
+function briefing(){
+  const p=own(),show=tactical()&&p&&!party.watching
+  $('assistLabel').hidden=!show
+  $('briefing').hidden=!show||!prefs.missionHelp
+  if(!show)return
+  const keys=party.keys
+  // Right mouse is reserved for zoom in tactical modes.
+  const keyboard=keys.label(game,'combo').split(' / ').filter((_,i)=>keys.codes(game,'combo')[i]!=='Mouse2')
+  prefs.useKey=[...keyboard,keys.padLabel(game,'combo')].filter(Boolean).join(' / ')||'F2 · Taste belegen'
+  prefs.bindings={}
+  for(const action of ['map','ranks','slot0','slot1','slot2','throw']){
+    prefs.bindings[action]=keys.label(game,action).split(' / ')[0]||keys.padLabel(game,action)||'–'
+  }
+  prefs.shopKey=keys.label(game,'shop')
+  $('leaveShop').textContent=(prefs.shopKey?prefs.shopKey+' · ':'')+'Schließen'
+  if(state.phase==='lobby'){
+    const role=p.team?'T':'CT'
+    setText('briefing',role+'   /   '+assignment(state,p,prefs.useKey))
+  }else if(state.stage==='buy'&&p.alive)showPackages(state,p)
+}
+function showPackages(s,p){
+  $('starter').hidden=false
+  $('shopOrder').hidden=!prefs.missionHelp
+  const list=$('packages')
+  list.replaceChildren()
+  $('shopOrder').textContent=assignment(s,p,prefs.useKey)
+  const quick=$('shop').querySelector('[data-order=quick]'),again=$('shop').querySelector('[data-order=rebuy]')
+  const packages=starterOffers(s,p),repeat=repeatOrder(s,p)
+  quick.disabled=!packages.length
+  quick.textContent=packages.length?'Schnellkauf · $'+packages[0].price:'Schnellkauf'
+  quick.title=packages[0]?.name||''
+  again.disabled=!repeat
+  again.textContent=repeat?'Wiederkauf · $'+repeat.price:'Wiederkauf'
+  again.title=repeat?repeat.items.map(k=>equipment[k].name).join(' + '):'Kein passender letzter Kauf'
+  if(p.starter){
+    list.textContent='✓ Ausgerüstet · Du kannst weiter einzeln einkaufen.'
+    return
+  }
+  for(const {name,items,price,action} of packages){
+    const button=document.createElement('button'),cost=document.createElement('b')
+    button.dataset.order=action
+    cost.textContent='$'+price+' · Rest $'+(p.cash-price)
+    button.append(icon(items[0],true),caption(name,items.map(k=>equipment[k].name).join(' + ')),cost)
+    button.title=items.map(k=>cards[k][1]).join(' · ')
+    button.setAttribute('aria-label',items.map(k=>equipment[k].name).join(' und ')+' für $'+price+' kaufen')
+    list.append(button)
+  }
+  if(!list.children.length)list.textContent='Kein weiterer Kaufvorschlag'
 }
 $('shop').onclick=e=>{
   const order=e.target.closest('button')?.dataset.order
-  if(order)command(order,true)
+  if(order){
+    if(e.detail>1&&e.target.closest('button')!==replaceButton)return
+    const button=e.target.closest('button'),k=+order.slice(3),p=own()
+    if(button.disabled)return
+    if(utilities.includes(k)&&p.utility.length){
+      if(button!==replaceButton){
+        clearReplacement();replaceButton=button
+        button.dataset.confirm='Ersetzen?'
+        inspectOffer(button)
+        return
+      }
+      command('replace:'+state.round+':'+p.utility[0]+':'+k,true)
+    }else command(order,true)
+    clearReplacement()
+  }
   else if(e.target.id==='leaveShop')shopping(false)
   canvas.focus()
 }
 function squadHud(s,was){
   const p=own()
+  if(s.stage!=='live'||!p?.alive)throwing=false
   if(s.stage==='buy'&&was?.round!==s.round){releaseMouse();reset();angle=p?.a||0}
   if(!p?.alive||s.stage!=='buy')shopping(false)
   else{
     if(was?.round!==s.round||was.seed!==s.seed)shopping(true)
     setText('wallet',(p.role?'T':'CT')+'   $'+p.cash+'   ·   '+Math.ceil((s.until-s.t)/60)+' s')
     const update=was?.round!==s.round||was.seed!==s.seed||was.players.find(q=>q.id===id)?.cash!==p.cash
+    if(update){clearReplacement();showPackages(s,p)}
+    $('teamKits').textContent=p.teamKits==null?'':'Kits im Team · '+p.teamKits
     for(const btn of offers){
       const k=+btn.dataset.order.slice(3)
-      btn.hidden=k===7&&(s.mode!==3||p.role===1)
-      btn.disabled=!available(s,p,k)
+      btn.hidden=k===7&&(s.mode!==3||p.role===1)||(k===4||k===14)&&k!==rifle(p.role)
+      btn.disabled=!available(s,p,k,true)
     }
     if(update||!offer)inspectOffer(offer&&!offer.hidden?offer:[...offers].find(btn=>!btn.disabled)||offers[0])
   }
@@ -194,8 +296,8 @@ function missionText(){
   const s=state
   const mission=s.mode===3?'T platziert die Bombe bei A oder B. CT verteidigt und entschärft.':'CT bringt beide Geiseln zu EVAC. T verteidigt bis zum Ablauf der Zeit.'
   $('objective').textContent=mission+' '+s.winTarget+' Rundensiege zum Sieg.'+fireText(s)
-  $('limitsText').textContent=mission+' Ein Leben pro Runde. Sind alle Gegner ausgeschaltet, gewinnt dein Team. Eine aktive Bombe muss trotzdem entschärft werden.'+fireText(s)
-  $('tacticalGuide').textContent='B öffnet den Shop während der Kaufphase. Überlebende behalten ihre Ausrüstung. Ein Seitenwechsel setzt das Startgeld auf $800 zurück. Halte E im Stand am Ziel. '+(s.mode===3?'Das Kit halbiert die Entschärfungszeit. Laufe über eine verlorene Bombe, um sie aufzunehmen.':'Eskortiere die Geiseln bis zum grünen Kreis am CT-Start. Nach dem Tod der Begleitung warten sie am Ort.')+' Türen öffnen automatisch. Fenster lassen sich zerschießen. Rauch versperrt die Sicht. Beim Laufen streuen Schüsse stärker.'
+  $('limitsText').textContent=mission+' Ein Leben pro Runde. Sind alle Gegner ausgeschaltet, gewinnt dein Team. Eine aktive Bombe muss trotzdem entschärft werden.'+fireText(s)+' Ein blutroter Spritzer am Zielpunkt bestätigt deinen Treffer an einem sichtbaren Gegner.'
+  $('tacticalGuide').textContent='Du startest mit Pistole und Messer. Wähle ein Paket oder kaufe einzeln. Der Schnellkauf nimmt das erste Paket. Weste und Helm teilen 100 Rüstung. Halte die Wurftaste für die Vorschau und lasse sie zum Werfen los. Du hast einen Granatenplatz. Am Pad links oder rechts auswählen und mit '+party.keys.padLabel(game,'quick')+' bestätigen. Überlebende behalten ihre Ausrüstung. Ein Seitenwechsel setzt das Startgeld auf $800 zurück. Halte die Interaktionstaste am Ziel, bleib stehen und schieße nicht. '+(s.mode===3?'Platzieren dauert '+s.plantTime+' s. Zum Entschärfen brauchst du '+s.defuseTime+' s, mit Kit '+s.defuseTime/2+' s. Bei „KNAPP“ bleibt höchstens eine Sekunde Reserve. Bei „ZU SPÄT“ endet die Zeit vor oder genau mit deiner Aktion. Laufe über eine verlorene Bombe, um sie aufzunehmen.':'Eskortiere die Geiseln bis zum grünen Kreis am CT-Start. Nach dem Tod der Begleitung warten sie am Ort.')+' Türen öffnen automatisch. Fenster lassen sich zerschießen. Rauch versperrt die Sicht. Beim Laufen streuen Schüsse stärker.'
 }
 function guide(){
   $('arsenal').replaceChildren()
@@ -207,13 +309,18 @@ function guide(){
   }
 }
 function controls(){
+  briefing()
   const key=k=>party.keys.label(game,k)
   $('speedLabel').hidden=!prefs.mouseAim
   $('gain').textContent=prefs.sensitivity+' %'
   $('controls').textContent='Laufen mit '+['up','left','down','right'].map(key).join(' · ')+'. Zielen per '+(prefs.mouseAim?'freiem Fadenkreuz':'Mausbewegung')+', Pfeiltasten oder rechtem Stick. Feuer mit '+key('fire')+'.'
   if(tactical()){
-    $('bindings').textContent='E Interaktion · B Kaufen · G Primärwaffe ablegen · Q Wechsel · 1 Pistole · 2 Primärwaffe · 3 Messer · 4 Granate werfen · 5 Granate wechseln · R Nachladen · Shift Schleichen · Strg Ducken · Rechtsklick Visier · Tab Wertung · M Karte'
-    $('controls').textContent+=' E halten für Missionsaktionen. B öffnet den Shop, M die Karte.'
+    const actions=[['shop','Kaufen'],['bomb','Primärwaffe ablegen'],['swap','Wechsel'],['slot0','Pistole'],
+      ['slot1','Primärwaffe'],['slot2','Messer'],['throw','Granate halten zum Zielen, loslassen zum Werfen'],
+      ['reload','Nachladen'],['quiet','Schleichen'],['crouch','Ducken'],['ranks','Wertung'],['map','Karte']]
+    $('bindings').textContent=[prefs.useKey+' Interaktion',...actions.map(([id,label])=>key(id)+' '+label),
+      key('slide')+' ebenfalls schleichen','Rechtsklick Visier'].join(' · ')
+    $('controls').textContent+=' '+prefs.useKey+' halten für Missionsaktionen. '+key('shop')+' öffnet den Shop, '+key('map')+' die Karte.'
     return
   }
   $('bindings').textContent='Kombi '+key('combo')+' kurz zum Wechseln, mit Laufrichtung zum Rutschen. Wechsel '+key('swap')+', Rutschen '+key('slide')+', Nachladen '+key('reload')+', Ziel fixieren '+key('lock')+'. Schleichen '+key('quiet')+', Granate werfen '+key('bomb')+', Direktwahl '+['slot0','slot1','slot2'].map(key).join(' / ')+'. F2 ändert die Belegung.'
@@ -471,6 +578,7 @@ function snapshot(s){
   $('play').classList.toggle('mission',tactical())
   const changed=was?.phase!==s.phase||was?.seed!==s.seed
   if(changed){
+    if(s.phase==='play')briefing()
     if(s.phase!=='play'){stopSounds();releaseMouse();shopping(false)}
     else startSounds(mapName(),prefs)
     $('message').hidden=true
@@ -507,13 +615,16 @@ function snapshot(s){
     if(tactical())squadHud(s,was)
     else hud()
     if(!was?.players.find(v=>v.id===id)?.alive&&active()){angle=own().a;motion.reset()}
+    // Resend held controls on the first live snapshot. Buy-phase input expires
+    // at this boundary, and unchanged controls would otherwise wait up to 135 ms.
+    if(tactical()&&s.stage==='live'&&was?.stage==='buy'&&!modal())command('',true)
     board.accept(s,id,prefs,sound)
     teamRadio(s)
   }
 }
 
 const keys=new Map()
-let angle=0,locked=false,cursor=null,held=new Set(),axes={},combo=false,last='',sent=0
+let throwing=false,angle=0,locked=false,cursor=null,held=new Set(),axes={},combo=false,last='',sent=0
 function modal(){return document.querySelector('dialog[open]')||parent.document.querySelector('dialog[open]')}
 function value(key){return Math.max(axes[key]||0,[...keys.values()].includes(key)?1:0)}
 function command(action='',force=false){
@@ -530,9 +641,16 @@ function command(action='',force=false){
   const a=Math.round(angle*1000)/1000,now=performance.now(),next=[x,y,a,fire,quiet,use,zoom,crouch].join()
   if(!force&&!action&&(now-sent<12||next===last&&now-sent<135))return
   last=next;sent=now
-  send({type:'input',tick:state.t,seed:state.seed,seq:++seq,x,y,a,fire,quiet,use,zoom,crouch,action,cameraScale:camera.scale,pitch:camera.targetPitch})
+  const throwRange=action==='throw'?grenadeDistance():undefined
+  send({type:'input',throwRange,tick:state.t,seed:state.seed,seq:++seq,x,y,a,fire,quiet,use,zoom,crouch,action,cameraScale:camera.scale,pitch:camera.targetPitch})
+}
+function grenadeDistance(){
+  if(!cursor)return 7.5
+  const width=squad.width()*(own().zoom?.71:1)/camera.scale
+  return width*Math.hypot(cursor.x-.5,(cursor.y-.5)/2)
 }
 function reset(){
+  throwing=false
   keys.clear();held.clear();axes={};combo=false;cursor=null;motion.reset()
   command('',true)
 }
@@ -541,9 +659,16 @@ function press(key){
   if(key==='ranks')return toggle()
   if(tactical()){
     if(key==='shop'&&state.stage==='buy')return shopping($('shop').hidden)
+    if(key==='throw'){
+      throwing=state.stage==='live'&&!!own()?.utility?.length
+      return
+    }
     if(key==='bomb')key='drop'
-    if(key==='quick'&&state.stage==='buy')shopping(false)
-    command(['swap','reload','slot0','slot1','slot2','drop','throw','cycle','quick'].includes(key)?key:'',true)
+    if(key==='quick'&&state.stage==='buy'){
+      if(!$('shop').hidden)$('shop').querySelector('[data-order=quick]').click()
+      return
+    }
+    command(['swap','reload','slot0','slot1','slot2','drop','quick'].includes(key)?key:'',true)
     return
   }
   if(key==='lock'){locked=!locked;motion.reset()}
@@ -551,6 +676,11 @@ function press(key){
   command(['swap','slide','reload','bomb','slot0','slot1','slot2'].includes(key)?key:'',true)
 }
 function release(key){
+  if(key==='throw'&&throwing){
+    throwing=false
+    if(!modal()&&tactical()&&state.stage==='live')command('throw',true)
+    return
+  }
   if(key==='combo'&&combo){combo=false;command('swap')}
   else command('',true)
 }
@@ -645,6 +775,17 @@ function menuAction(key){
   }
 }
 
+function shopFocus(key){
+  const sections=[$('packages'),...$('shopItems').children,$('shop').firstElementChild]
+  const rows=sections.map(el=>[...el.querySelectorAll('button:enabled:not([hidden])')]).filter(v=>v.length)
+  const row=Math.max(0,rows.findIndex(items=>items.includes(document.activeElement)))
+  const col=Math.max(0,rows[row].indexOf(document.activeElement))
+  const dy=key==='up'?-1:key==='down'?1:0
+  const dx=key==='left'?-1:key==='right'?1:0
+  const next=rows[(row+dy+rows.length)%rows.length]
+  next[dy?Math.min(col,next.length-1):(col+dx+next.length)%next.length].focus()
+}
+
 function poll(){
   let pad
   try{pad=navigator.getGamepads?.().find(v=>v?.connected!==false&&v)}catch{}
@@ -661,6 +802,11 @@ function poll(){
     }
     for(const key of now)if(!held.has(key)){
       if(profile!==game||modal())menuAction(key)
+      else if(!$('shop').hidden&&['left','right','up','down'].includes(key))shopFocus(key)
+      else if(key==='quick'&&!$('shop').hidden&&document.activeElement?.matches('#shop button:enabled')){
+        document.activeElement.click()
+      }
+      else if(key==='bomb'&&!$('shop').hidden)shopping(false)
       else press(key)
     }
   }
@@ -678,6 +824,7 @@ function frame(now){
       const next=board.prepare(state,id,now,camera.scale)
       if(modal()){if(!paused){releaseMouse();reset()}paused=true}
       else {paused=false;command()}
+      prefs.throwing=throwing
       board.draw(state,id,next,prefs,angle,locked,cursor,!!value('map'))
     }
   }

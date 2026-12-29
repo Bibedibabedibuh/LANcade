@@ -43,7 +43,7 @@ function room(t,track,mirror=false,laps=1,cc=1,trial=false){
   if(trial)send(0,{type:'option',key:'mode',value:'trial'})
   send(0,{type:'option',key:'track',value:track})
   // These replays pin frame-exact crossing and pickup times on the original racing line.
-  for(const [key,value] of Object.entries({laps,mirror,cc,enabled:1<<18,slipstream:false}))send(0,{type:'option',key,value})
+  for(const [key,value] of Object.entries({laps,mirror,cc,enabled:1<<18}))send(0,{type:'option',key,value})
   send(0,{type:'start'})
   assert.equal(state.players.length,users.length)
   assert.equal(state.settings.track,track)
@@ -626,3 +626,4 @@ for(const track of [0,24])for(const mirror of [false,true])test('12 seats across
   assert.deepEqual(order.map(p=>p.rank),Array.from({length:11},(_,i)=>i+1))
   assert.deepEqual(r.reports,[{participants:ids,dnfIds:[lost],places:[...order.map(p=>[p.id]),[]]}])
 })
+

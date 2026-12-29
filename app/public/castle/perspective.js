@@ -28,7 +28,7 @@ export function tiltCamera(view){
  if(!view.pitch||!view.canvas.width||!view.canvas.height)return false
  if(!view.renderer){
   view.projection=new Perspective(view.map)
-  try{view.renderer=terrainRenderer(view.projection)}catch(e){console.warn('3D-Kamera',e)}
+  try{view.renderer=terrainRenderer(view.projection,view.slopeLight)}catch(e){console.warn('3D-Kamera',e)}
  }
  if(!view.renderer||view.renderer.lost()){
   view.pitch=0;view.targetPitch=null;view.noDepth=true
@@ -168,7 +168,8 @@ void main(){
  terrain=position;
  uv=(position.xy-crop.xy)/crop.zw;
 }`
-const fragment=`#version 300 es
+const fragment=lit=>`#version 300 es
+${lit?'#define DIRECTIONAL':''}
 precision highp float;
 uniform sampler2D ground;
 in vec2 uv;
@@ -177,20 +178,29 @@ in vec3 terrain;
 uniform vec3 lens;
 void main(){
  vec3 n=normalize(cross(dFdy(terrain),dFdx(terrain)));
+ #ifdef DIRECTIONAL
+ // Warm key on the slope facing the light. Cool fill on the reverse
+ // facets keeps the palette legible without lighting the fog texture.
+ float shade=clamp(dot(n.xy,vec2(.24,.35))-.10*(1.-n.z),-.32,.22);
+ color=texture(ground,uv);
+ vec3 tint=mix(vec3(1.,.87,.58),vec3(1.,.95,.76),smoothstep(-.2,.15,shade));
+ color.rgb*=1.+shade*tint*lens.x;
+ #else
  float shade=clamp(dot(n.xy,vec2(-.34,-.53))-.14*(1.-n.z),-.39,.24);
  color=texture(ground,uv);
  color.rgb*=1.+shade*lens.x;
+ #endif
 }`
 
 // Upload just the visible, freshly tiled ground pass. No whole-map bitmap,
 // and no re-upload of the static elevation mesh as the camera moves.
-export function terrainRenderer(camera){
+export function terrainRenderer(camera,slopeLight=false){
  const surface=document.createElement('canvas'),canvas=document.createElement('canvas')
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false})
  if(!gl)return null
  const ctx=surface.getContext('2d',{alpha:false})
  const program=gl.createProgram()
- for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+ for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment(slopeLight)]]){
   const shader=gl.createShader(type)
   gl.shaderSource(shader,src);gl.compileShader(shader)
   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))

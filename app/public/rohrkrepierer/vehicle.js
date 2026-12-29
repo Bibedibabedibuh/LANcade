@@ -4,6 +4,11 @@ import {charge,rad} from './rules.js'
 // units above ground and the muzzle 142 units from it, as in rules.muzzle.
 const dark='#040c18',white='#efffff',steel='#7794ab'
 const tread='M-81 -17H81Q99 -16 88 1L76 13Q69 19 58 19H-60Q-71 19 -78 11L-90 -3Q-98 -17 -81 -17Z'
+const hull='M-98 -17L-91 -43 -65 -54H49L88 -40 101 -22 89 -9H15L7 -5H-30L-45 -10H-90Z'
+const hatch='M-46 -20L-37 -36H-15L-7 -26H19L29 -16Z'
+const dome='M-67 -7L-56 -23 -27 -30H14L41 -14 48 4 35 17H-39L-61 8Z'
+const barrel='M8 -15H60L72 -9H116L123 -14H140L143 -8V9L139 14H118L112 9H69L60 15H8Z'
+const shortBarrel='M6 -15H54L69 -9H110L118 -15H142V15H118L110 9H69L54 15H6Z'
 const belt='M-89 -4L-74 11Q-69 16 -59 16H59Q70 16 77 9L90 -5'
 const wheelX=[-64,-32,0,32,64]
 
@@ -39,7 +44,7 @@ function chassis(c,color,rim,small){
     disc(c,x,-1,2.3,white)
   }
   // Load-bearing frame and the separate front and rear armour skirts.
-  panel(c,'M-98 -17L-91 -43 -65 -54H49L88 -40 101 -22 89 -9H15L7 -5H-30L-45 -10H-90Z',alloy,rim,small?9:5)
+  panel(c,hull,alloy,rim,small?9:5)
   if(small){
     panel(c,'M-97 -20L-90 -42 -67 -52H53L85 -39 99 -23 91 -12H-89Z',enamel)
     panel(c,'M-91 -39L-58 -50H55L82 -39Z','#ffffff9c')
@@ -76,9 +81,9 @@ function chassis(c,color,rim,small){
 function turret(c,color,rim,small){
   const armor=finish(c,-33,21,'#e1faff',color,color,'#1d334a')
   panel(c,'M-48 12L-34 25H27L40 11Z',finish(c,11,25,steel,dark),dark,3)
-  panel(c,'M-46 -20L-37 -36H-15L-7 -26H19L29 -16Z','#304459',dark,3)
+  panel(c,hatch,'#304459',dark,3)
   panel(c,'M-37 -34H-17L-12 -29H-40Z',white)
-  panel(c,'M-67 -7L-56 -23 -27 -30H14L41 -14 48 4 35 17H-39L-61 8Z',armor,rim,small?8:5)
+  panel(c,dome,armor,rim,small?8:5)
   if(small){
     panel(c,'M-62 -8L-54 -20H-22L-29 -8Z',dark)
     return
@@ -98,11 +103,11 @@ function turret(c,color,rim,small){
 function rail(c,color,rim,small){
   const metal=finish(c,-10,11,white,'#8fa9bd','#26394c','#122336','#7190ad')
   if(small){
-    panel(c,'M6 -15H54L69 -9H110L118 -15H142V15H118L110 9H69L54 15H6Z',color,rim,7)
+    panel(c,shortBarrel,color,rim,7)
     panel(c,'M40 -6H114V4H40Z',dark)
     return
   }
-  panel(c,'M8 -15H60L72 -9H116L123 -14H140L143 -8V9L139 14H118L112 9H69L60 15H8Z',metal,rim,4)
+  panel(c,barrel,metal,rim,4)
   panel(c,'M9 -14H60L71 -8H119L122 -13H140L142 -8V8L139 13H119L113 8H69L60 14H9Z',null,dark,2)
   panel(c,'M19 -12H59L67 -6H30L24 3H14Z',color)
   panel(c,'M28 -4H116V4H28Z',dark)
@@ -144,14 +149,40 @@ function livery(color,own,size){
   return parts
 }
 
-export function vehicle(c,p,t,own,reduced,size){
-  const {color}=p,parts=livery(color,own,size)
+// Trace the actual parts under their paint. The dark outer edge separates
+// the bright contour from a blast, even when the tank is only a few pixels wide.
+let outlines
+function contour(c,tilt,aim,recoil,size,alpha,dead){
+  outlines??={body:new Path2D(tread+hull),head:new Path2D(hatch+dome),
+    gun:new Path2D(barrel),smallGun:new Path2D(shortBarrel)}
+  const small=size<48,unit=200/size
+  c.save()
+  c.globalAlpha*=alpha
+  for(const outer of [true,false]){
+    c.strokeStyle=outer?dark:'#fffbd4'
+    // At KO there is no painted hull on top to hide the inside of a stroke.
+    c.lineWidth=dead?(outer?5:2.5)*unit:(small?9:5)+(outer?8:5)*unit
+    c.save();c.rotate(tilt);c.stroke(outlines.body);c.restore()
+    c.save();c.translate(0,-58+recoil*3)
+    c.save();c.rotate(tilt*.55);c.stroke(outlines.head);c.restore()
+    c.rotate(-aim);c.translate(-recoil*18,0)
+    c.stroke(small?outlines.smallGun:outlines.gun)
+    c.restore()
+  }
+  c.restore()
+}
+
+export function vehicle(c,p,t,own,reduced,size,hit=0){
+  const {color}=p
   const side=p.angle>90?-1:1,tilt=(p.tilt||0)*side
   const aim=rad(side===1?p.angle:180-p.angle)
   const age=p.fired==null?-1:t-p.fired
   const recoil=reduced||age<0?0:Math.max(0,1-age/12)
   const power=p.since==null?0:charge(p,t)/100
   c.save();c.scale(side/5,.2)
+  if(hit)contour(c,tilt,aim,recoil,size,hit,p.dead)
+  if(p.dead){c.restore();return}
+  const parts=livery(color,own,size)
   c.save();c.rotate(tilt)
   if(!p.air){
     c.save();c.translate(0,19);c.scale(1,.13)

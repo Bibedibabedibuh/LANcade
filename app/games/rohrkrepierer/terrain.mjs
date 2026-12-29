@@ -28,13 +28,15 @@ export function settle(g){
     mark(g,i,a)
   }
 }
-export function crater(g,b,r){
+export function materialAt(g,x){
+  const i=col(x),depth=g.columns[i][0]-g.original[i]
+  return depth<40?1:depth<90?.75:.48
+}
+export function crater(g,b,r,material=materialAt(g,b.x)){
   const p=g.players[b.owner]
   // Loose surface, compact rock and a resistant basalt core. A full table
   // should still have summits to fight for in the final minute.
   const scale=clamp(Math.sqrt(6/g.players.length),.68,1)
-  const depth=g.columns[col(b.x)][0]-g.original[col(b.x)]
-  const material=depth<40?1:depth<90?.75:.48
   r*=[1,1.12,.91][g.map]*scale*material*(b.w===1?.95:b.w===2?.7:.84)
   for(let i=col(b.x-r);i<=col(b.x+r);i++){
     const dx=i*step-b.x

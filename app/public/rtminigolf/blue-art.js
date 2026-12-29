@@ -2,6 +2,8 @@ import {patch,airflow,ripples,shaft,hollow,bowlDepth} from './surface-art.js'
 import {pose,cycle,valley,hatch} from './blue-motion.js'
 import {bezel,boss,panel,stud} from './materials.js'
 import {W,H} from './courses.js'
+import {grain} from './stone.js'
+import {closing} from './closing.js'
 
 function rect(g,w,h,fill,border,r=7){
   g.beginPath();g.roundRect(-w/2,-h/2,w,h,r);g.fillStyle=fill;g.fill()
@@ -177,8 +179,7 @@ function pavingProjection(c){
     return [x+dx,y+dy]
   }
 }
-function pavingTile(g,project,x,y,w,h,r,fill,border){
-  g.beginPath()
+function pavingTile(g,project,x,y,w,h,r){
   g.moveTo(...project(x,y+r))
   for(const [cx,cy,stepX,stepY] of [[x,y,0,1],[x,y+h,1,0],[x+w,y+h,0,-1],[x+w,y,-1,0]]){
     const length=(stepX?w:h)-2*r
@@ -189,7 +190,7 @@ function pavingTile(g,project,x,y,w,h,r,fill,border){
     const px=ex+r*stepX,py=ey+r*stepY
     g.quadraticCurveTo(...project(px,py),...project(px+r*stepY,py-r*stepX))
   }
-  g.closePath();g.fillStyle=fill;g.fill();g.lineWidth=4;g.strokeStyle=border;g.stroke()
+  g.closePath()
 }
 function crossing(g,rails){
   g.save()
@@ -225,25 +226,25 @@ export function courtBase(g,c,image,outline,curb,block,ramp){
   g.translate(W/2,H/2);g.fillStyle=shade(g,H,...palette);g.fillRect(-W/2,-H/2,W,H);g.translate(-W/2,-H/2)
   let seed=c.plan
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const [tw,th]=[[122,74],[57,46],[102,87]][c.theme]
+  const [tw,th]=[[122,74],[69,48],[102,87]][c.theme]
   const project=pavingProjection(c)
+  const joint=['#9c502b30','#773e2539','#27568133'][c.theme]
+  const bevel=['#fff7dd8f','#fff2c58f','#ecffffa1'][c.theme]
   for(let j=0;j*th<H;j++)for(let x=(j%2?-tw/2:0);x<W;x+=tw){
-    g.save()
-    g.globalAlpha=.04+rand()*.05
-    const fill=rand()>.5?'#fff':'#975c25',border=c.theme===2?'#236489':'#b06022',r=c.theme===1?10:4
-    if(project){
-      g.globalAlpha*=1.28
-      pavingTile(g,project,x+1,j*th+1,tw-2,th-2,r,fill,border)
-    }else{
-      g.translate(x+tw/2,j*th+th/2)
-      rect(g,tw-2,th-2,fill,border,r)
-    }
+    const r=c.theme===1?6+rand()*6:3
+    const tile=new Path2D()
+    if(project)pavingTile(tile,project,x+1,j*th+1,tw-2,th-2,r)
+    else tile.roundRect(x+1,j*th+1,tw-2,th-2,r)
+    g.globalAlpha=.035+rand()*.105
+    g.fillStyle=rand()>.5?'#fff':c.theme===2?'#407ca1':'#975c25'
+    g.fill(tile)
+    g.globalAlpha=1
+    g.save();g.translate(1.6,2.1)
+    g.strokeStyle=bevel;g.lineWidth=1.8;g.stroke(tile)
     g.restore()
+    g.strokeStyle=joint;g.lineWidth=3;g.stroke(tile)
   }
-  for(let i=0;i<90000;i++){
-    g.fillStyle=i%2?'#fff8dd26':'#693b3014'
-    g.fillRect(rand()*W,rand()*H,1+rand()*2,1.3)
-  }
+  grain(g,c,W,H)
   elevation(g,c)
   for(const o of c.parts)if('iszfvy'.includes(o.k)||o.k==='g'&&c.plan===35)hazard(g,o,c.theme)
   g.restore()
@@ -279,24 +280,84 @@ export function courtBase(g,c,image,outline,curb,block,ramp){
     rect(g,19,o.h,'#1d334f88','#ffba41');g.restore()
   }
 }
+// Only blueprint dimensions enter this cache. Lift, rotation and tilt
+// are applied by the caller so animation never creates new wood textures.
+const decks=new Map()
+// Blend near and far penumbrae. Blur once on small masks rather than
+// filtering the whole backing canvas at the current device pixel ratio.
+const shadows=new Map()
+function deckShadow(g,o,z){
+  const key=o.w+'/'+o.h
+  let pair=shadows.get(key)
+  if(!pair){
+    pair=[4,17].map(blur=>{
+      const tile=document.createElement('canvas')
+      tile.width=Math.ceil(o.w/2)+80;tile.height=Math.ceil(o.h/2)+80
+      const a=tile.getContext('2d')
+      a.translate(-tile.width/2,tile.height/2)
+      a.shadowOffsetX=tile.width;a.shadowBlur=blur
+      a.shadowColor='#080523'
+      rect(a,o.w/2,o.h/2,'black')
+      return tile
+    })
+    shadows.set(key,pair)
+  }
+  const high=Math.min(z/106,1)
+  g.save();g.translate(z*.29,8+z*.42)
+  for(let i=0;i<2;i++){
+    g.globalAlpha=i?.44*high:.64*(1-high)
+    if(g.globalAlpha>0)g.drawImage(pair[i],-pair[i].width,-pair[i].height,pair[i].width*2,pair[i].height*2)
+  }
+  g.restore()
+}
 function deck(g,w,h){
+  const key=w+'/'+h
+  let tile=decks.get(key)
+  if(!tile){
+    tile=document.createElement('canvas')
+    tile.width=Math.ceil(w+44);tile.height=Math.ceil(h+44)
+    const a=tile.getContext('2d')
+    a.translate(tile.width/2,tile.height/2)
+    paintDeck(a,w,h)
+    decks.set(key,tile)
+  }
+  g.drawImage(tile,-tile.width/2,-tile.height/2)
+}
+function paintDeck(g,w,h){
   g.save()
   g.shadowColor='#1a1025ad';g.shadowBlur=9;g.shadowOffsetY=6
   rect(g,w,h,shade(g,h,'#63311b','#db9143','#7c4922'),dark)
   g.shadowColor='transparent'
   g.clip()
-  for(let x=7-w/2;x<w/2;x+=27){
-    line(g,[x,4-h/2,x,h/2-4],'#542b19',3)
-    line(g,[x+2,4-h/2,x+2,h/2-4],'#ffe19a99',2)
-    for(let i=0;i<5;i++){
-      const a=x+6+4*i,b=Math.sin(x+i)*h*.25
-      line(g,[a,b-36,a+1.5,b,a-1,b+35],i%2?'#59291656':'#ffeba535',1.8)
+  const boards=Math.round(w/28),pitch=(w-6)/boards
+  for(let j=0;j<boards;j++){
+    const x=3-w/2+j*pitch,knot=Math.sin(j*17+2)*h*.27
+    g.fillStyle=['#80391b40','#ffe27826','#51221733','#ad72361f'][j%4]
+    g.fillRect(x,2-h/2,pitch,h-4)
+    line(g,[x,4-h/2,x,h/2-4],'#4b221d',2.8)
+    line(g,[x+2,4-h/2,x+2,h/2-4],'#ffe19a99',1.8)
+    for(let i=0;i<9;i++){
+      const u=x+4+(pitch-7)*i/9
+      g.beginPath()
+      for(let y=-h/2;y<h/2;y+=3){
+        const curl=j%3===1?(i-4)*Math.exp(-((y-knot)**2)/182):0
+        g.lineTo(u+Math.sin(y*.083+j+i*.44)*1.3+curl,y)
+      }
+      g.strokeStyle=i%2?'#5020144d':'#fff09a36';g.lineWidth=i%3?.9:1.55;g.stroke()
+    }
+    if(j%3===1){
+      for(const r of [4,2]){
+        g.beginPath();g.ellipse(x+pitch*.5,knot,r,r*2,.09,0,tau)
+        g.strokeStyle='#652b1577';g.stroke()
+      }
     }
   }
   for(const s of [-1,1]){
     const y=s*(h/2-10)
     line(g,[5-w/2,y,w/2-5,y],dark,15)
-    line(g,[5-w/2,y,w/2-5,y],gold,9)
+    const metal=g.createLinearGradient(0,y-6,0,y+6)
+    for(const [t,col] of [[0,'#8e552b'],[.25,'#ffecaa'],[.4,'#e2a858'],[1,'#744225']])metal.addColorStop(t,col)
+    line(g,[5-w/2,y,w/2-5,y],metal,11)
     for(let x=12-w/2;x<w/2;x+=54)stud(g,x,y,4)
   }
   g.restore()
@@ -370,7 +431,26 @@ function trapdoor(g,o,t){
     }
   }
 }
-export function movingParts(g,c,t,focus,players=[],less=false){
+function warning(g,o,marker,less){
+  const horizontal=o.k==='q'||o.k==='m'&&o.dx
+  const length=horizontal?o.w:o.h
+  for(const end of marker.side?[marker.side]:[-1,1]){
+    g.save()
+    if(horizontal)g.rotate(-Math.PI/2)
+    g.translate(0,end*(length/2-20))
+    g.scale(1,marker.side?end:-end)
+    if(!less){
+      g.shadowColor='#ffad25'
+      g.shadowBlur=6+8*Math.min(1,24/marker.remaining)
+    }
+    rect(g,40,36,'#40251d','#e38d31',9)
+    g.shadowBlur=0
+    g.lineJoin=g.lineCap='round'
+    for(const y of [-10,1])line(g,[-11,y,0,y+8,11,y],'#ffdf78',5)
+    g.restore()
+  }
+}
+export function movingParts(g,c,t,focus,players=[],less=false,training=false){
   const ambient=less?0:t
   for(const o of c.parts)if(o.k==='w')ripples(g,o,ambient)
   const parts=c.channels?.some(q=>q.platform)?[...c.parts].sort((a,b)=>(pose(a,t).z||0)-(pose(b,t).z||0)):c.parts
@@ -378,12 +458,10 @@ export function movingParts(g,c,t,focus,players=[],less=false){
     const k=o.k
     if(!animated.includes(k))continue
     const b=pose(o,t)
+    const marker=training&&'mTcq'.includes(k)&&closing(c,o,t)
     g.save();g.translate(b.x,b.y);g.rotate(k==='p'?0:b.a||0)
     if(k==='l'){
-      g.save();g.translate(b.z*.29,8+b.z*.42)
-      g.shadowColor='#080523a0';g.shadowBlur=6+b.z*.22
-      rect(g,o.w,o.h,'#0e0b2666')
-      g.restore()
+      deckShadow(g,o,b.z)
       g.scale(b.scale,b.scale)
       g.save();g.translate(0,9);rect(g,o.w,o.h,'#63371d',dark);g.restore()
     }
@@ -392,7 +470,7 @@ export function movingParts(g,c,t,focus,players=[],less=false){
     if(k==='m'||k==='T'){
       const open=k==='T'&&(o.period?cycle(o,t)>=.5:focus?.lit)
       if(!open)panel(g,o.w,o.h,c.theme,true)
-      if(k==='T')for(const s of [-1,1]){
+      if(k==='T'&&!marker)for(const s of [-1,1]){
         g.save();g.translate(0,s*(o.h/2-15));round(g,14,'#916438',dark)
         round(g,10,open?cyan:'#ff4f28','#2b1d28')
         g.translate(-3,-4);round(g,3.5,'#fff4cd');g.restore()
@@ -405,6 +483,7 @@ export function movingParts(g,c,t,focus,players=[],less=false){
     }
     if(k==='y')seesaw(g,o,focus?.tilt??-1)
     if(k==='c')trapdoor(g,o,t)
+    if(marker)warning(g,o,marker,less)
     if(k==='p'){
       const x=o.x-b.x,y=o.y-b.y
       line(g,[0,0,x,y],dark,18);line(g,[0,0,x,y],gold,11)

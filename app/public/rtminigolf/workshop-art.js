@@ -2,6 +2,7 @@ import {W,H} from './courses.js'
 import {courtBase,movingParts} from './blue-art.js'
 import {rotor} from './flight.js'
 import {panel,boss,stud} from './materials.js'
+import {contact,grain} from './stone.js'
 
 function outline(loop){
   const p=new Path2D()
@@ -25,17 +26,32 @@ function gradient(g,size,colors){
   return f
 }
 function curb(g,p,theme){
-  const [ink,mid,light]=theme===0?['#422a25','#ac7140','#ffe2a1']:theme===2?['#241d41','#456876','#bdfde5']:['#392a20','#9c7353','#ffe8ac']
+  const [ink,mid,light,face]=[
+    ['#422a25','#ac7140','#ffe2a1','#66402c'],
+    ['#392a20','#ae7547','#ffe8ac','#844729'],
+    ['#241d41','#585784','#bdfde5','#283452']
+  ][theme]
+  contact(g,p,theme)
   g.save()
-  g.lineJoin='round'
+  g.lineJoin='round';g.lineCap='butt'
+  g.save();g.translate(1,5)
+  stroke(g,p,ink,28);stroke(g,p,face,23)
+  g.restore()
   stroke(g,p,ink,27)
-  stroke(g,p,mid,21)
-  stroke(g,p,light,14)
-  g.setLineDash([35,3]);stroke(g,p,mid,10);g.setLineDash([])
-  stroke(g,p,'#ffe9b680',6)
-  g.clip(p,'evenodd')
-  stroke(g,p,'#6c2c1233',44)
-  stroke(g,p,ink,12)
+  stroke(g,p,mid,22)
+  g.save();g.translate(-1,-1.5);stroke(g,p,light,18);g.restore()
+  stroke(g,p,face,15)
+  g.setLineDash(theme===1?[46,3]:[84,3])
+  stroke(g,p,mid,11)
+  g.setLineDash([])
+  stroke(g,p,theme===2?'#8efbed':light,theme===1?2:3)
+  // Brass rail straps, timber joints and paired silver inlays.
+  g.setLineDash([[11,163],[7,91],[4,5,4,103]][theme])
+  stroke(g,p,ink,22);stroke(g,p,mid,18)
+  g.lineDashOffset=-1
+  stroke(g,p,light,12)
+  g.setLineDash([2,theme===0?172:theme===1?96:114])
+  stroke(g,p,ink,5)
   g.restore()
 }
 function block(g,points,theme){
@@ -106,7 +122,7 @@ function mill(g,m,tick){
   g.restore()
 }
 let cache,previous
-export function drawPlan(g,c,image,tick,focus,players,less){
+export function drawPlan(g,c,image,tick,focus,players,less,training){
   if(!image.naturalWidth)return
   if(previous!==c){
     cache??=document.createElement('canvas')
@@ -122,11 +138,14 @@ export function drawPlan(g,c,image,tick,focus,players,less){
     a.fillStyle=c.shores?'#070a2415':'#22183238';a.fill(exterior,'evenodd')
     if(c.shores){
       for(const [i,p] of land.entries()){
+        a.save();a.clip(p);grain(a,c,W,H);a.restore()
+        contact(a,p,c.theme)
         a.fillStyle=i===1?'#fffbd64d':'#1f173935';a.fill(p)
         stroke(a,p,i===1?'#ffffdc':'#c7fff1',i===1?6:3)
       }
       for(const r of c.ramps)ramp(a,r,c.theme)
     }else{
+      a.save();a.clip(land[0],'evenodd');grain(a,c,W,H);a.restore()
       curb(a,land[0],c.theme)
       for(const loop of c.edges.slice(1))block(a,loop,c.theme)
     }
@@ -134,6 +153,6 @@ export function drawPlan(g,c,image,tick,focus,players,less){
     previous=c
   }
   g.drawImage(cache,0,0)
-  if(c.parts)movingParts(g,c,Math.max(0,tick),focus,players,less)
+  if(c.parts)movingParts(g,c,Math.max(0,tick),focus,players,less,training)
   if(c.sails)mill(g,c.sails,tick)
 }

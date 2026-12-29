@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {installPacks} from '../app/games/kart95/packs.mjs'
 import {roomRules} from '../app/games/kart95/room-rules.mjs'
 import {makeRace,step} from '../app/games/kart95/race.mjs'
-import {awardRace,raceScores,draft} from '../app/games/kart95/race-extras.mjs'
+import {awardRace,raceScores,knockout} from '../app/games/kart95/race-extras.mjs'
+import {raceFrame} from '../app/games/kart95/frame.mjs'
 import {collect,equip,interact,ahead,weapons,promote} from '../app/games/kart95/items.mjs'
 import {drawWeights} from '../app/games/kart95/extra-items.mjs'
 import {GAS,FIRE,allItems,classicItems,battleRequirement} from '../app/public/kart95/track.js'
@@ -20,9 +21,9 @@ test('Host settings persist across presets and reject invalid team grids',()=>{
   assert.equal(change('doubleItems',1),false)
   assert.ok(change('doubleItems',true))
   assert.ok(change('preset','snes'))
-  assert.ok(!s.gapItems&&!s.doubleItems&&!s.slipstream&&!s.startTurbo)
+  assert.ok(!s.gapItems&&!s.doubleItems&&!s.startTurbo)
   assert.ok(change('preset','custom'))
-  assert.ok(s.doubleItems&&s.repeatGuard&&s.slipstream)
+  assert.ok(s.doubleItems&&s.repeatGuard)
   for(const count of [2,3]){
     change('format',count)
     assert.ok(battleRequirement(s,5))
@@ -45,24 +46,6 @@ test('Three launch windows and false start share the engine boost path',()=>{
     speeds.push(p.v)
   }
   assert.ok(speeds[3]>speeds[2]&&speeds[2]>speeds[1]&&speeds[1]>speeds[0]&&speeds[4]<speeds[0],String(speeds))
-})
-test('Wind shadow needs continuous alignment and a clear stretch, then cools down',()=>{
-  const r=race(2),[p,q]=r.players
-  r.road.surface=()=>64
-  Object.assign(p,{x:10,y:15,s:12,v:22,dir:0})
-  Object.assign(q,{x:28,y:15,s:30,v:23,dir:0})
-  for(r.tick=0;r.tick<59;r.tick++)draft(r,p)
-  assert.equal(p.wake,59)
-  r.road.surface=()=>128
-  draft(r,p)
-  assert.equal(p.wake,55)
-  r.road.surface=()=>64
-  for(let i=0;i<5;i++)draft(r,p)
-  assert.equal(p.draftBoost,54)
-  p.draftBoost=0
-  draft(r,p);assert.equal(p.wake,0)
-  r.tick+=150;q.y+=8
-  draft(r,p);assert.equal(p.wake,0)
 })
 test('Draw weights keep disabled items out, honor the forced item and damp streaks at equal rank',()=>{
   const r=race(),[q,p]=r.players
@@ -133,6 +116,66 @@ test('Allies are skipped by aiming, horn, lightning, ink, stealing and projectil
     if(k===22)assert.equal(p.item,0)
   }
 })
+test('Compact knockout is opt-in and limited to Last Kart Driving',()=>{
+  const {settings,change}=roomRules(false)
+  assert.equal(change('compactKnockout',true),false)
+  assert.ok(change('format',1))
+  assert.equal(change('compactKnockout',1),false)
+  assert.ok(change('compactKnockout',true))
+  assert.equal(settings.compactKnockout,true)
+  assert.ok(change('format',2))
+  assert.ok(!settings.compactKnockout)
+  assert.equal(roomRules(true).change('compactKnockout',true),false)
+})
+for(const [n,remaining] of [[7,[6,5,4,3,2,1]],[8,[6,4,3,2,1]],[9,[7,5,4,3,2,1]],[12,[10,8,6,4,3,2,1]]]){
+  test('Compact field of '+n+' retains both exact places through the final duel',()=>{
+    const r=race(n,{format:1,compactKnockout:true})
+    for(const [i,left] of remaining.entries()){
+      assert.equal(r.cutAt,1200+i*900)
+      r.tick=r.cutAt-2;tick(r)
+      const {active,count}=raceFrame(r).cut
+      assert.equal(active-count,left)
+      tick(r)
+      assert.equal(r.players.filter(p=>!p.eliminated).length,left)
+      const out=r.players.filter(p=>p.eliminated===r.tick).map(p=>[p.id,p.rank])
+      assert.equal(out.length,count)
+      assert.equal(r.done,left===1)
+      tick(r)
+      for(const [id,rank] of out)assert.equal(r.players.find(p=>p.id===id).rank,rank)
+      assert.equal(new Set(r.players.map(p=>p.rank)).size,n)
+    }
+    if(n===12)assert.equal(r.players.find(p=>p.rank===1).survived,110*60)
+  })
+}
+test('One server cut removes both projectile sets, preserves reversed ranks and protects the last survivor',()=>{
+  const r=race(8,{format:1,compactKnockout:true})
+  const [last,second,winner]=r.players
+  r.players.forEach((p,i)=>p.rank=8-i)
+  r.objects=[last,second,winner].map(p=>({owner:p.n}))
+  r.tick=r.cutAt
+  knockout(r)
+  assert.deepEqual(r.objects,[{owner:winner.n}])
+  r.objects=[]
+  tick(r)
+  assert.deepEqual([last.rank,second.rank],[8,7])
+  for(const p of r.players)if(!p.eliminated&&p!==winner)p.dnf=true
+  r.tick=r.cutAt
+  knockout(r)
+  assert.equal(winner.survived,r.tick)
+  assert.ok(!winner.eliminated&&r.done)
+})
+test('A disconnect at the double cut and in the duel cannot eliminate the last online kart',()=>{
+  const r=race(8,{format:1,compactKnockout:true})
+  const survivor=r.players.at(-1)
+  for(const p of r.players)if(p!==survivor)p.online=false
+  while(!r.done){
+    r.tick=r.cutAt-1;tick(r)
+    assert.ok(!survivor.eliminated)
+    assert.ok(r.tick<=4800)
+  }
+  assert.equal(survivor.rank,1)
+  assert.equal(raceFrame(r).cut.count,0)
+})
 test('Last Kart Driving eliminates once per interval, freezes losing karts and finishes with unique places',()=>{
   for(const n of [2,12]){
     const r=race(n,{format:1,track:24})
@@ -145,17 +188,15 @@ test('Last Kart Driving eliminates once per interval, freezes losing karts and f
     assert.equal(r.players.find(p=>p.survived).rank,1)
   }
 })
-test('Full team races dispatch drafting, passes and awards through the live simulation in both packs',()=>{
+test('Full team races dispatch passes and awards through the live simulation in both packs',()=>{
   for(const [track,format] of [[0,2],[24,3]]){
     const roster=Array.from({length:12},(_,id)=>({id,driver:id,online:true,bot:id%3,profile:id%4}))
     const r=makeRace(roster,{...roomRules(false).settings,format,track,laps:1,enabled:0})
     const inputs=new Map()
-    let boosts=0
     while(!r.done&&r.tick<9000){
       step(r,inputs)
-      for(const p of r.players)if(p.draftAt===r.tick&&p.draftBoost)boosts++
     }
-    assert.ok(r.done&&boosts>0)
+    assert.ok(r.done)
     assert.ok(r.players.some(p=>p.passAt>0))
     assert.ok(r.players.every(p=>p.launchDistance>0))
     assert.equal(new Set(r.players.map(p=>p.rank)).size,12)

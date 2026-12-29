@@ -18,6 +18,37 @@ const legStart = leg => 3000 + (leg - 1) * (180000 + 1500);
 const stageStart = stage => legStart(stage * 2 - 1);
 const LAST = legStart(7);
 
+test('a late empty rifle shot cannot lock the AWP in the next leg', () => {
+  const range = rangeFor('a');
+  const s = range.state;
+  range.advance(legStart(4));
+  const pending = {...shot(s), leg: s.leg};
+  assert.equal(pending.targetId, null);
+  range.advance(legStart(5));
+  assert.equal(s.stage, 3);
+  assert.equal(range.shoot('a', pending), undefined);
+  assert.equal(s.players[0].shots, 0);
+  assert.equal(s.players[0].cooldownUntil, 0);
+  assert.equal(range.shoot('a', {...pending, leg: 5}), 'miss');
+});
+
+test('moving AWP plate expires at the slot boundary even with frame grace', () => {
+  for (const delta of [-1, 0, 1]) {
+    const range = rangeFor('a');
+    const s = range.state;
+    range.advance(legStart(6));
+    range.advance(legStart(6) + 650);
+    const end = legStart(6) + 9000;
+    const packet = {...shot(s, end - 45), leg: 6, aimAt: end - 45};
+    range.advance(end + delta);
+    const notes = [];
+    assert.equal(range.shoot('a', packet, msg => notes.push(msg)), delta < 0 ? 'hit' : undefined);
+    assert.equal(s.players[0].score, delta < 0 ? 1 : 0);
+    assert.equal(s.players[0].misses, 0);
+    assert.deepEqual(notes.map(m => m.winnerId), delta < 0 ? [] : [null]);
+  }
+});
+
 test('six-second slots, hidden delays, varying angles, three-minute leg limits and no overall cap', () => {
   const range = rangeFor('a', () => .99999);
   const s = range.state, ids = new Set();
@@ -337,6 +368,112 @@ function open(t, series, random = () => 0) {
   }
   return {room, results, pauses, starts, join, host: join('host'), at};
 }
+
+test('1,000 close races give a single private explanation without a second score, miss or lock', () => {
+  for (let n = 0; n < 1000; n++) {
+    const range = rangeFor('ab'), s = range.state, notices = [];
+    range.advance(3650);
+    const aim = shot(s), notify = data => notices.push(data);
+    const winner = n % 2 ? 'b' : 'a', second = n % 2 ? 'a' : 'b';
+    assert.equal(range.shoot(winner, aim), 'hit');
+    range.advance(3650 + [0, 40, 100, 500][n % 4]);
+    const before = structuredClone(s);
+    for (const id of [second, second, winner]) assert.equal(range.shoot(id, aim, notify), undefined);
+    assert.deepEqual(notices, [{type:'lateShot', roundId:s.roundId, leg:1, targetId:aim.targetId, winnerId:winner}]);
+    assert.deepEqual(s, before);
+    assert.equal(s.players.reduce((sum,p) => sum + p.score, 0), 1);
+    assert.equal(s.players.find(p => p.id === second).cooldownUntil, 0);
+  }
+});
+
+test('only eligible shooters hear about expired and round-winning targets, including in the break', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const {host, join, at} = open(t);
+  const second = join('second'), third = join('third');
+  host.command({type:'custom',activate:true,goal:1,enabled:[]});
+  host.command({type:'start'});
+  const viewer = join('viewer');
+  at(3650);
+  const expired = shot(host.state);
+  at(9040);
+  for (const patch of [{roundId:'old'},{targetId:'unknown'},{x:-1},{aimAt:'bad'}]) {
+    second.command({...expired,...patch});
+  }
+  viewer.command(expired);
+  second.command(expired);
+  second.command(expired);
+  assert.deepEqual(second.events, [{type:'lateShot',roundId:expired.roundId,leg:1,targetId:expired.targetId,winnerId:null}]);
+  at(9501);
+  third.command(expired);
+  at(9650);
+  const aim = shot(host.state);
+  host.command(aim);
+  assert.ok(host.state.nextStageAt);
+  at(9750);
+  second.command(aim);
+  viewer.command(aim);
+  assert.equal(second.events.length, 2);
+  assert.equal(second.events[1].winnerId, 'host');
+  assert.equal(second.events[1].targetId, aim.targetId);
+  assert.equal(second.state.lateCounts, undefined);
+  at(11200);
+  third.command(aim);
+  at(LAST);
+  assert.deepEqual(second.state.lateCounts, {claimed:1,expired:1});
+  assert.equal(second.state.players[1].shots, 0);
+  assert.equal(second.state.players[1].misses, 0);
+  for (const client of [host, third, viewer]) {
+    assert.deepEqual(client.events, []);
+    assert.equal(client.state.lateCounts, undefined);
+  }
+  host.command({type:'start'});
+  at(LAST + 3700);
+  second.command(aim);
+  assert.equal(second.events.length, 2);
+  assert.equal(second.state.lateCounts, undefined);
+});
+
+test('attempt numbers follow private replies only, even when two shooters use the same number', t => {
+  t.mock.timers.enable({apis: ['setInterval', 'setTimeout']});
+  const {host, join, at} = open(t);
+  const guest = join('guest');
+  host.command({type:'start'});
+  at(3650);
+  const aim = shot(host.state);
+  host.command({...aim,y:0,attempt:7});
+  assert.deepEqual(host.events,[{type:'miss',until:3870,attempt:7}]);
+  at(3870);
+  guest.command({...aim,attempt:7});
+  host.command({...aim,attempt:8});
+  assert.equal(host.events[1].type,'lateShot');
+  assert.equal(host.events[1].attempt,8);
+  assert.deepEqual(guest.events,[]);
+  assert.equal(JSON.stringify(guest.state).includes('"attempt"'),false);
+  at(4520);
+  host.command({...shot(host.state),y:0,attempt:{invalid:true}});
+  assert.deepEqual(host.events[2],{type:'miss',until:4740});
+});
+
+test('extra and main target keep independent outcomes, including delayed expiry ticks', () => {
+  const range = new ShootingRange(['a','b','c'].map(id=>({...user(id),online:true})),0,()=>0,'arcade');
+  const s = range.state, notices = [], notify = data => notices.push(data);
+  range.advance(4200);
+  const main = shot(s), extra = shot({...s,target:s.extra});
+  assert.equal(range.shoot('a', extra), 'hit');
+  assert.equal(range.shoot('b', main), 'hit');
+  range.advance(4300);
+  for (const aim of [extra,main]) range.shoot('c', aim, notify);
+  assert.deepEqual(notices.map(e=>e.winnerId), ['a','b']);
+  range.advance(9200);
+  const next = shot({...s,target:s.extra}), until = s.extra.until;
+  range.advance(until + 100);
+  range.shoot('b', next, notify);
+  assert.equal(notices[2].winnerId, null);
+  range.advance(until + 501);
+  range.shoot('a', next, notify);
+  assert.equal(notices.length, 3);
+  assert.equal(range.endedTargets.size, 0);
+});
 
 test('teammates share the goal on standard targets and tied teams share first place', () => {
   const people = ['a','b','c','d'].map((id,i)=>({...user(id),online:true,side:i<2?'ct':'t'}));

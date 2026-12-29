@@ -22,7 +22,7 @@
           <div class="stat pace"><label id="level"></label><strong id="speed"></strong><small> km/h</small></div>
         </div>
         <div id="count" hidden></div>
-        <div id="sprint" hidden></div>
+        <div id="sprint" hidden><span id="sprintLabel"></span><span id="sprintName" data-lc-player></span><span id="sprintGap"></span></div>
         <div id="reaction" hidden></div>
         <div id="commentary" hidden></div>
         <div id="cue" hidden></div>
@@ -31,7 +31,10 @@
           <div class="beats"></div>
           <span id="chain">120 BPM</span>
         </div>
-        <div id="jumpCue" hidden></div>
+        <div id="jumpCue" hidden>
+          <span id="jumpBinding" translate="no"></span><span id="jumpLabel" translate="no"></span>
+          <span id="guardCue" hidden translate="no"><kbd><span></span></kbd><strong></strong></span>
+        </div>
         <div id="impact" hidden>
           <canvas width="156" height="82" aria-label="Gertenschlag am Jockey"></canvas>
           <strong></strong>
@@ -113,11 +116,54 @@
       </section>
       <footer>
         <button id="listen" aria-pressed="false"><span>♫ Takt proben</span><b>120 BPM</b></button>
+        <div id="trainingTools" translate="no">
+          <label id="offsetControl"><span id="offsetLabel">Musikversatz</span><span id="offsetValue">0 ms</span>
+            <input id="musicOffset" type="range" min="-200" max="200" step="5" value="0" aria-labelledby="offsetLabel">
+          </label>
+          <label id="timingOption"><input id="timingEnabled" type="checkbox" checked><span>Taktabweichung und Ping anzeigen</span></label>
+          <div id="timingStats" hidden>
+            <div><small>Takt</small><b id="tapOffset"></b></div>
+            <div><small>Ping</small><b id="tapPing"></b></div>
+            <div><small>Antwort</small><b id="tapAck"></b></div>
+            <small id="tapHelp"></small>
+          </div>
+          <div class="training-actions">
+            <button type="button" id="trainJump" aria-haspopup="dialog">Sprungtraining</button>
+            <button type="button" id="padTest" aria-haspopup="dialog">Gamepad testen</button>
+          </div>
+        </div>
         <button class="lc-start" id="start" disabled>Runde starten</button>
         <div id="ready" hidden></div>
       </footer>
     </aside>
   </main>
+  <dialog class="training" id="jumpDialog" aria-labelledby="trainTitle" translate="no">
+    <div class="train-head"><h2 id="trainTitle">Sprungtraining</h2><span id="trainScore"></span></div>
+    <canvas id="trainCanvas" aria-hidden="true"></canvas>
+    <div class="train-controls">
+      <p id="trainTip"></p>
+      <div id="trainScale" aria-hidden="true"><i></i></div>
+      <div id="trainLegend"><span>Sicher</span><span>Perfekt</span><span>Risiko</span></div>
+      <p id="trainResult" role="status"></p>
+      <div class="training-actions">
+        <button id="trainAction" type="button" autofocus></button>
+        <button id="trainClose" type="button">Zurück</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog class="training" id="padDialog" aria-labelledby="padTitle" translate="no">
+    <h2 id="padTitle">Gamepad testen</h2>
+    <p id="padInstruction"></p>
+    <div class="pad-readout">
+      <strong id="padCount">0 / 10</strong>
+      <span id="padTime"></span>
+    </div>
+    <p id="padStatus" role="status"></p>
+    <div class="training-actions">
+      <button id="padReset" type="button">Neu zählen</button>
+      <button id="padClose" type="button">Zurück</button>
+    </div>
+  </dialog>
   <div id="photo" hidden>
     <div><h2>Fotofinish</h2><canvas width="480" height="180"></canvas><strong></strong></div>
   </div>

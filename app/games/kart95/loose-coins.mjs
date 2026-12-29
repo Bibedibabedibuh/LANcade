@@ -1,5 +1,5 @@
 import {applyShellLoss} from '../../public/kart95/track-core.js'
-import {distance,racing} from './items.mjs'
+import {distance,pickupCoin,racing} from './items.mjs'
 
 // Try the rear fan first, then rotate it away from walls and gaps.
 // Use world coordinates so mirrored tracks and spectator cameras agree.
@@ -56,10 +56,7 @@ export function collectLooseCoins(r){
       if(d<d2){best=p;d2=d}
     }
     if(!best)return true
-    delete best.coinLoss
-    best.coins++
-    best.coinPickup=r.tick
-    best.coinPulse=12
+    pickupCoin(r,best)
     return false
   })
 }

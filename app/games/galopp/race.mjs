@@ -1,5 +1,7 @@
 // Distances in metres, all times on the server's monotonic clock in ms.
 import {getCourse} from '../../public/galopp/courses.js';
+import {jump, jumpGrade, clearsJump, jumpEnergy} from '../../public/galopp/jump.js';
+import {ruleMs,samePlace} from '../../public/galopp/timing.js';
 const BASE=17;
 const KICK = 600, RECOIL = 200, STUN = 800, SHIELD = 2000;
 const TURBO=4000;
@@ -13,7 +15,6 @@ function charge(p,value,wind){
 // A constant music clock, with two silent quarters between the opening runs.
 const fenceRuns = [3,3,5,3,3,5,3,3];
 const flatRuns = [3,3,5,3,3,3,5,3];
-const jump = Object.freeze({duration:760, early:640, late:125, cooldown:1100});
 // Diminishing returns keep the last quarter playable even with a long streak.
 const cruise = level => BASE + level * .36 / (1 + level * .019);
 
@@ -124,13 +125,13 @@ function move(p,from,to,{trackLength:TRACK,hurdles}) {
       p.nextHurdle++;
       const age = p.jumpAt === null ? Infinity : from - p.jumpAt;
       // Repeated fractional movement can shift a boundary by a few nanoseconds.
-      if (age >= jump.late-1e-6 && age <= jump.early+1e-6) {
+      if (clearsJump(age)) {
         p.cleared++;
         p.clearAt = from;
-        p.jumpGrade=age<=195?'risk':Math.abs(age-380)<=60?'perfect':'safe';
+        p.jumpGrade=jumpGrade(age);
         if(p.jumpGrade==='risk')p.riskUntil=from+1200;
         if(p.jumpGrade==='perfect')p.perfectJumps++;
-        charge(p,p.jumpGrade==='perfect'?15:8,p.wind);
+        charge(p,jumpEnergy(p.jumpGrade),p.wind);
       } else {
         p.crashAt=from;
         buck(p,from);
@@ -195,12 +196,12 @@ export function advance(race, now) {
     .sort((a, b) => a.finishAt - b.finishAt);
   let rank = 0;
   for (const [i, p] of finishers.entries()) {
-    if (p.finishAt - finishers[rank].finishAt >= 1) rank = i;
+    if (!samePlace(p.finishAt,finishers[rank].finishAt)) rank = i;
     p.place = rank + 1;
     race.places[rank]?.push(p.id);
   }
   race.winners = race.places[0];
-  if(finishers.length>1&&finishers[1].finishAt-finishers[0].finishAt<500){
+  if(finishers.length>1&&ruleMs(finishers[1].finishAt-finishers[0].finishAt)<500){
     race.photo=finishers.slice(0,2).map(p=>({id:p.id,points:[...p.history,[p.finishAt,race.trackLength]]}));
   }
   return true;
@@ -247,7 +248,7 @@ export function ride(race, id, action, roundTrip = 0) {
     const BEAT=race.interval;
     const slot = Math.round(at/BEAT)*BEAT;
     const beat = p.beats.indexOf(slot);
-    const offset = at-slot;
+    const offset = ruleMs(at-slot);
     if (beat<0 || Math.abs(offset)>race.window) {
       p.missAt=now;
       p.restMiss=beat<0&&slot>0;
@@ -281,7 +282,7 @@ export function ride(race, id, action, roundTrip = 0) {
       const warning=p.incoming;
       if(!warning||warning.at!==action.warning||action.side!==warning.side||warning.tried)return;
       warning.tried=true;
-      const remaining=warning.at-now+lag;
+      const remaining=ruleMs(warning.at-now+lag);
       if(remaining>350)return 'Zu früh pariert!';
       p.parryAt=now;
       p.shieldUntil=now+SHIELD;

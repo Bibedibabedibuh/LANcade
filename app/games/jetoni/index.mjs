@@ -11,6 +11,17 @@ import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs'
 import {createInterface} from 'node:readline'
 
 function launch(){
+  const mobile=process.env.LANCADE_NATIVE_DIR
+  if(mobile&&!isSea()&&process.argv.includes('--handheld')){
+    return spawn(join(mobile,'libjetoni.so'),[],{
+      cwd:fileURLToPath(new URL('../../jetoni-runtime/',import.meta.url)),
+      env:{...process.env,LD_LIBRARY_PATH:mobile},stdio:['pipe','pipe','inherit']
+    })
+  }
+  if(process.platform==='darwin'){
+    return spawn(fileURLToPath(new URL('../../../out/jetoni-macos/JetoniEngine',import.meta.url)),
+      [],{stdio:['pipe','pipe','inherit']})
+  }
   let dir,exe
   const cleanup=()=>{
     if(!dir)return
@@ -23,7 +34,8 @@ function launch(){
       dir=mkdtempSync(join(tmpdir(),'LANcade-Game-'))
       exe=join(dir,'JetoniEngine.exe')
       writeFileSync(exe,binary,{flag:'wx'})
-    }else exe=fileURLToPath(new URL('../../../jetoni/JetoniEngine.exe',import.meta.url))
+    }else exe=process.argv.includes('--handheld')&&process.env.LANCADE_TEST_JETONI||
+      fileURLToPath(new URL('../../../jetoni/JetoniEngine.exe',import.meta.url))
     const worker=spawn(exe,[],{windowsHide:true,stdio:['pipe','pipe','ignore']})
     worker.once('close',cleanup)
     return worker
@@ -46,7 +58,9 @@ function command(raw){
   }
   if(msg.cmd==='buy'&&typeof msg.item==='string'&&/^[a-z]{1,14}$/.test(msg.item))input.item=msg.item
   if(msg.cmd==='remove'&&typeof msg.name==='string'&&msg.name.length<=64)input.name=msg.name
-  return {input,ack:Number.isSafeInteger(msg.idRequest)?msg.idRequest:null}
+  const action={input,ack:Number.isSafeInteger(msg.idRequest)?msg.idRequest:null}
+  if(input.cmd==='tray'&&msg.trayAck===true)action.trayAck=true
+  return action
 }
 
 export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEnd,onChange,session=false,onResult,onSingleResult}){
@@ -205,3 +219,4 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
   function updateUser({id,name}){post({op:'profile',id,name})}
   return {leaderChanged:()=>post({op:"leader",id:host.id}),presentationDone:podium.finished,status:()=>status,watch,connect,leave,close,updateUser}
 }
+

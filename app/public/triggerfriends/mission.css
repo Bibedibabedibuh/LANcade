@@ -5,18 +5,45 @@
 #play.mission #hud>:not(#list,#options){display:none}
 #play.mission #hud :is(#list,#options){padding:4px;min-height:32px;font-size:17px;border-radius:2px;background:#141810ce;border:1px solid #d5c28570;color:#f7d492}
 #shop,.mission #rankings{font:14px Arial,sans-serif;background:linear-gradient(120deg,#30362cfa,#151914fa);color:#edeedc;border:1px solid #84846e;border-radius:2px;box-shadow:0 12px 70px #000b}
-#shop{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:4;width:min(1040px,93vw);max-height:76vh;overflow:auto;padding:clamp(8px,1.3vw,18px)}
+#shop{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:4;width:min(1040px,93vw);max-height:min(92vh,98%);overflow:auto;padding:clamp(8px,1.3vw,18px)}
 #shop>div:first-child{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #aca68166;padding-bottom:12px}
 #wallet{flex:1;font-size:clamp(15px,1.5vw,22px);color:#ffd47d;white-space:nowrap}
-#shopItems{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 10px}
-#shopItems section:nth-child(-n+2),#shopItems section:last-child{grid-row:span 2}
-#shopItems h3{margin:14px 0 7px;text-transform:uppercase;letter-spacing:1.3px;font-size:12px;color:#edce8f;text-align:left}
-#play #shop button{background:#484d40;color:inherit;box-shadow:none;border:1px solid #81847177;border-radius:1px;font:bold 14px Arial,sans-serif}
-#play #shopItems button{display:flex;align-items:center;width:100%;margin-bottom:3px;gap:5px;font-size:13px;padding:4px;min-height:39px;background:#1419108f}
-#play #shop button:disabled{opacity:.55}
-#shop button b{margin-left:auto;color:#ffd47d}
-#play #shop button:enabled:is(:hover,:focus-visible){background:#6b6541;border-color:#ffc85a}
+#menu #briefing{grid-column:1/-1;font:600 15px/1.35 system-ui;color:#ffe9bb;background:#1a2228;border-left:3px solid #ffc669;padding:8px 11px;text-align:left}
+#starter{margin-top:9px;border-left:3px solid #e8bc70;background:#141910aa;padding:8px 10px}
+#shopOrder{font-weight:bold;line-height:1.35}
+#shopOrder:before{content:'◎';color:#ffd47d;margin-right:8px}
+#packages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:7px;color:#e3e7d5}
+#packages:not(:has(button)){display:block}
+#play #shop button{background:#484d40;color:inherit;box-shadow:none;border:1px solid #81847177;border-radius:2px;font:bold 14px Arial,sans-serif}
+#play #shop button:disabled{opacity:.75}
+#play #shop #packages button:is(:hover,:focus-visible){background:#63593a;border-color:#ffc85a}
+#play #shop #packages button:focus-visible{outline:2px solid #ffc85a}
+#play #shop button:enabled:is(:hover,:focus-visible),#play #shop #packages button:focus{background:#63593a;border-color:#ffc85a}
+#play #shop #packages button{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;align-items:center;padding:8px 10px;text-align:left;background-color:#394437;border-color:#a29d74;font-size:13px;white-space:normal}
+#shop button span{font-weight:normal;line-height:1.35;color:#dedfcf}
+#shop button strong{display:block;color:#ffefc9;font-size:15px}
+#shop button b{color:#ffd47d;white-space:nowrap}
+#packages b{grid-column:2}
+#packages canvas{grid-row:span 2}
+#teamKits{color:#d9dbc6;margin-right:10px}
 #shop canvas{width:32px;height:30px}
+#shopItems{display:grid;grid-template-columns:3fr 2fr;gap:0 8px}
+#shopItems section{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#shopItems section:first-child{grid-column:1/-1;grid-template-columns:repeat(5,minmax(0,1fr))}
+#shopItems section:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}
+#shopItems section:last-child:has(button[hidden]) button:not([hidden]){grid-column:1/-1}
+#shopItems h3{grid-column:1/-1;margin:13px 0 1px;text-transform:uppercase;letter-spacing:1.3px;font-size:12px;color:#edce8f;text-align:left}
+#play #shopItems button{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px;padding:8px 6px;font-size:12px;min-height:44px;background:#11170fd9;white-space:normal;text-align:left}
+#play #shopItems button[hidden]{display:none}
+#shopItems button strong{font-size:14px}
+#shopItems button small{grid-column:1/-1;line-height:1.4;font-size:12px;color:#dddac8;text-align:center}
+#shopItems canvas.pattern{grid-column:1/-1;width:90%;height:auto;margin:auto}
+#play #shopItems button[data-confirm]{border-color:#ffb357}
+#shopItems button[data-confirm]::after{content:attr(data-confirm);position:absolute;inset:0;background:#693c24;display:grid;place-items:center;color:#fff4dc;font-size:15px}
+#shopItems section:not(:first-child) button{grid-template-columns:auto 1fr}
+#shopItems section:not(:first-child) b{grid-column:2}
+#shopItems section:not(:first-child) canvas{grid-row:span 2}
+#shopItems section:not(:first-child) strong{font-size:13px}
 .mission #rankings{width:min(94%,650px);padding:14px}
 .mission #rankings :is(div,strong,header){display:grid;grid-template-columns:minmax(0,1fr) 15% repeat(3,10%);gap:2px;font:normal clamp(12px,1.2vw,16px) Arial,sans-serif;padding:clamp(3px,.62vh,7px) 7px}
 .mission #rankings span:not(:first-child){text-align:center}
@@ -24,8 +51,6 @@
 .mission #rankings strong{margin-top:8px}
 .mission #rankings .out{color:#aaa99c}
 .mission #rankings .local{background:#e8c56826;box-shadow:inset 3px 0 #ffce72}
-@media(max-width:940px){#shopItems{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:500px){#shopItems{grid-template-columns:1fr}}
 #menu #players .line .team{width:82px}
 #menu #preview{object-fit:contain}
 #menu .copy h1{color:#f3f5ef;text-transform:uppercase}
@@ -40,5 +65,25 @@
 #shopDetail b.short{color:#ff9e7a}
 #shopDetail span{color:#dad8c7}
 #play #shopItems button:disabled:hover{opacity:.9;border-color:#aaa183}
-@media(min-width:941px){#shopItems section:nth-child(4){grid-column:4;grid-row:span 2}}
-@media(max-width:940px){#shopItems section:last-child{grid-row:span 1}#shopDetail{position:sticky;bottom:0;background:#10150f;flex-wrap:wrap;font-size:12px;gap:5px}}
+@media(max-width:1050px){
+  #play #shopItems button{grid-template-columns:auto 1fr;padding:5px}
+  #shopItems button b{grid-column:2}
+  #shopItems button canvas:first-child{grid-row:span 2}
+  #shopItems button small{font-size:11px}
+  #shopItems section:first-child button span{font-size:11px}
+  #shopDetail{position:sticky;bottom:0;background:#10150f;flex-wrap:wrap;font-size:12px;gap:5px}
+  #play #shop #packages button{padding:5px;font-size:12px}
+  #shop #packages canvas{display:none}
+  #shop #packages button>*{grid-column:1/-1}
+}
+@media(max-width:780px){
+  #shopItems{grid-template-columns:1fr}
+  #shopItems section:first-child{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  #packages{grid-template-columns:1fr}
+  #shopItems section,#shopItems section:first-child{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #play #shop #packages button{grid-template-columns:1fr auto}
+  #shop #packages button span{grid-column:1}
+  #shop #packages button b{grid-column:2}
+}

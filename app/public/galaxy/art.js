@@ -11,22 +11,52 @@ export function bitmap(w,h){
   ctx.imageSmoothingEnabled=false
   return ctx
 }
+// One blade pitch loops seamlessly. Keep the hub and outer housing on
+// the map, and sample the moving blades only once per pixel and frame.
+let rotorStrip
+function ventilator(c,x,y,phase){
+  if(!rotorStrip){
+    const strip=bitmap(52*16,52)
+    const pixels=strip.createImageData(52*16,52)
+    const shades=[[22,24,32,255],[52,53,57,255],[81,83,91,255],[113,116,122,255],[150,150,149,255]]
+    for(let b=-26;b<26;b++)for(let a=-26;a<26;a++){
+      const d=Math.hypot(a,b)
+      if(d<10.5||d>26)continue
+      const turn=Math.atan2(b,a)*6/Math.PI+d*.052
+      const light=(a-b)/d
+      for(let j=0;j<16;j++){
+        const f=turn-j/16-Math.floor(turn-j/16)
+        const blade=f<.37?0:f<.48?1:f<.84?2:3
+        const index=blade+Number(blade>0&&light>.36)-Number(blade>0&&(d<12||d>24))
+        pixels.data.set(shades[index],4*((26+b)*pixels.width+26+a+j*52))
+      }
+    }
+    strip.putImageData(pixels,0,0)
+    rotorStrip=strip.canvas
+  }
+  c.drawImage(rotorStrip,phase*52,0,52,52,x-26,r(y)-26,52,52)
+}
 function details(c,s,top,time,offset){
   if(s===2){
     for(const [x,y] of docks){
       if(y<top-110||y>top+H+40)continue
       for(let i=0;i<17;i++){
         const a=x-106+Math.sin(i*12+time)*12,b=y-top-20+(i*19+time*11)%130
-        rect(c,a,b,4+i%5,1,'#aedce746')
+        const crest=Math.sin(time*2.7+i*19)*.5+.5
+        rect(c,a,b,3+i%5,1,'#aedce746')
+        if(crest>.36)rect(c,a+2,b-2,crest*5,1,'#d1f6fc87')
       }
     }
   }else if(s===3){
     for(let i=0;i<9;i++){
       const y=360+i*360-top
       if(y<-34||y>H+34)continue
-      for(const x of [38,411])for(let j=0;j<12;j++){
-        const a=j*Math.PI/6+time*.9
-        rect(c,x+29*Math.cos(a)-1,y+29*Math.sin(a)-1,3,2,j%3?'#ae6232':'#f2a351')
+      for(const x of [38,411]){
+        ventilator(c,x,y,Math.floor(time*24*(x===38?1:-1)+i*5)&15)
+        for(let j=0;j<12;j++){
+          const a=j*Math.PI/6
+          rect(c,x+29*Math.cos(a)-1,y+29*Math.sin(a)-1,3,2,j%3?'#ae6232':'#f2a351')
+        }
       }
     }
   }else if(s===9&&top<470){
@@ -175,9 +205,11 @@ function plateLighting(c){
     const grain=(hash(x,y)-.5)*.068
     const surface=(.98+bevel*.34+(x-y)*.00165+grain)*(occluded?.74:1)
     const glint=Math.max(0,1-2.8*Math.abs(bevel-.55))**2
-    const shine=occluded?0:glint*Math.min(1,l/125)*(24+metal*35)
+    const shine=occluded?0:glint*Math.min(1,l/125)*(28+metal*49)
+    // Narrow cool reflection along the shadow side of machined plates.
+    const reflected=occluded?0:Math.max(0,-bevel-.18)*Math.min(1,l/95)*metal
     for(let k=0;k<3;k++){
-      const v=px[j+k]*surface+shine*(.92+.06*k)
+      const v=px[j+k]*surface+shine*(.92+.06*k)+reflected*(9+14*k)
       px[j+k]=Math.round(v/5)*5
     }
   }
@@ -267,6 +299,29 @@ function atlas(type,s,pose=0,color='',stage){
 export function sprite(c,type,x,y,s=0,scale=1,pose=0,color,stage){
   const {img}=atlas(type,s,pose,color,stage),w=r(img.width*scale)
   c.drawImage(img,r(x-w/2),r(y-w/2),w,w)
+}
+// Reuse the silhouette already made for shadows. One scratch tile for
+// all paint schemes and poses, no canvas readback during flight.
+let reflection
+export function blastLight(c,p,stage,color,source,strength){
+  const {mask}=atlas('player',p.ship,p.bank??0,color,stage)
+  const n=mask.width,h=n/2
+  const tile=reflection??=bitmap(n,n)
+  tile.globalCompositeOperation='copy'
+  tile.drawImage(mask,0,0)
+  tile.globalCompositeOperation='source-in'
+  const angle=Math.atan2(source.y-p.y,source.x-p.x)
+  const dx=h*Math.cos(angle),dy=h*Math.sin(angle)
+  const g=tile.createLinearGradient(h-dx,h-dy,h+dx,h+dy)
+  g.addColorStop(0,'#ff592000')
+  g.addColorStop(.45,'#ff6d2226')
+  g.addColorStop(1,'#ffcf6eec')
+  rect(tile,0,0,n,n,g)
+  c.save()
+  c.globalAlpha*=strength
+  c.globalCompositeOperation='lighter'
+  c.drawImage(tile.canvas,r(p.x-h),r(p.y-h))
+  c.restore()
 }
 // Cut the final pose into panels and let the blast throw them outwards.
 // The same event ID keeps trajectories stable on all clients and replays.
@@ -449,6 +504,11 @@ export function background(c,s,offset,time){
     if(s===0&&Math.hypot(x+470,sy+30-offset*.29)<819)continue
     if(s===9&&Math.hypot(x-232,sy+img.naturalHeight-H-177-offset*.8)<81)continue
     rect(c,x,sy,1,1,j%5===0?'#b8e4ff':'#8cb0ca77')
+    if(j%23===0){
+      const lit=Math.sin(time*1.7+j)>.4?'#97c6ff8c':'#97c6ff41'
+      rect(c,x-1,sy,3,1,lit)
+      rect(c,x,sy-1,1,3,lit)
+    }
   }
   if(s===0||s===8){
     for(let i=0;i<4;i++){

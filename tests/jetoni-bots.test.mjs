@@ -108,8 +108,11 @@ test('Jetoni seats belong to humans first and bots never enter session IDs',work
   assert.equal(peer.view.me,1)
   assert.equal(peer.view.players.length,3)
   assert.equal(peer.view.players[2].bot,true)
-  await owner.command('give',{target:2,sum:5})
-  await peer.command('give',{target:2,sum:5})
+  for(const [target,player] of [owner,peer].entries()){
+    assert.match((await player.command('give',{target:2,sum:5})).error,/letzte Jetoni/)
+    assert.equal((await player.command('give',{target:2,sum:3})).players[target].cash,2)
+    await player.command('buy',{item:'coffee',target})
+  }
   await until(()=>results.length)
   assert.deepEqual(results,[{participants:['host-id','guest-id'],places:[[],['host-id','guest-id'],[]]}])
   assert.doesNotMatch(JSON.stringify([owner.view,game.status()]),/host-id|guest-id/)

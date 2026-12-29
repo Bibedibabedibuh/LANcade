@@ -1,5 +1,7 @@
 import {box,dot,weapon,tau} from './field.js'
-import {equipment,cone,shotPattern} from './operations.js'
+import {equipment,cone,shotPattern,settleTicks} from './operations.js'
+import {deadlineHint,interruptionTicks} from './hud-events.js'
+import {hitMarker} from './hit-marker.js'
 
 const amber='#ffce72',ivory='#fff4d9',team=['#9dcef8','#ffac76'],panel='#111510d9'
 const routes={
@@ -62,7 +64,7 @@ function radar(c,m,s,p,big){
     text(c,locationName(m,p),75,150,10,amber)
   }
 }
-function equipmentStrip(c,s,p,history){
+function equipmentStrip(c,s,p,history,bindings){
   // Fade back to the compact HUD without waiting for another server event.
   const age=s.t-history.swap
   if(!(age>=0&&age<90))return
@@ -73,7 +75,7 @@ function equipmentStrip(c,s,p,history){
     const y=287+j*28,active=j===p.slot
     box(c,802,y,145,26,active?'#64491aed':panel)
     if(active)box(c,802,y,3,26,amber)
-    text(c,j+1,816,y+13,11,amber)
+    text(c,bindings[j===3?'throw':'slot'+j]??j+1,816,y+13,11,amber,'center',24)
     c.save();c.translate(849,y+13);c.scale(39,26);weapon(c,g.k);c.restore()
     text(c,equipment[g.k].name,939,y+13,10,active?amber:ivory,'right',67)
   }
@@ -81,6 +83,10 @@ function equipmentStrip(c,s,p,history){
 }
 import {sight} from '../personal-preview.js'
 export function sights(c,me,s,history,x,y,locked){
+  if(s.stage==='result'){
+    hitMarker(c,s.t,me.confirmed,x,y)
+    return
+  }
   const zoom=me.zoom
   const pattern=shotPattern(me,equipment[me.weapon])
   const gap=Math.min(32,3+Math.tan(pattern.spread)*Math.hypot(x-480,y-240))
@@ -108,6 +114,11 @@ export function sights(c,me,s,history,x,y,locked){
   }
   dot(c,0,0,.94,ivory)
   }
+  if(me.weapon===5&&me.still<settleTicks){
+    c.beginPath();c.arc(0,0,22,-Math.PI/2,-Math.PI/2+tau*me.still/settleTicks)
+    c.lineWidth=2;c.strokeStyle=amber;c.stroke()
+    text(c,'HALTEN',0,35,10,amber)
+  }
   if(me.loading>s.t){
     const duration=equipment[me.weapon]?.reload
     if(duration){
@@ -117,8 +128,9 @@ export function sights(c,me,s,history,x,y,locked){
     }
   }
   c.restore()
+  hitMarker(c,s.t,me.confirmed,x,y)
 }
-function status(c,p,s,history){
+function status(c,p,s,history,bindings){
   const g=p.guns[p.slot],w=equipment[g.k],loading=p.loading>s.t
   const hp=p.hp<=25?'#ff7755':amber
   box(c,13,430,185,38,panel)
@@ -152,15 +164,60 @@ function status(c,p,s,history){
   }else text(c,'NAHKAMPF',890,450,13,amber)
   if(p.utility.length){
     box(c,753,405,194,21,panel)
-    text(c,'4  '+equipment[p.utility[0]].name,760,416,10,ivory,'left',93)
+    text(c,(bindings.throw??'4')+'  '+equipment[p.utility[0]].name,760,416,10,ivory,'left',93)
     for(const [i,k] of p.utility.entries()){
       c.save();c.translate(863+i*16,416);c.scale(17,19);weapon(c,k);c.restore()
       if(!i)box(c,856,423,14,1.5,amber)
     }
-    if(p.utility.length>1)text(c,'5',937,416,10,amber)
+    text(c,'Halten & zielen',911,416,9,amber,'center',69)
   }
 }
-export function hud(c,s,p,id,map,big,history={}){
+function actionHint(c,s,p,id,prefs){
+  const key=prefs.useKey||'E',mine=p.id===id&&p.alive
+  const task=mine&&s.stage==='live'&&p.task
+  const reason=mine&&prefs.missionHelp&&s.stage==='live'&&p.interruption?.reason
+  const hint=p.id!==id?'Beobachten · '+p.name:
+    task==='Waffe aufnehmen'?key+' antippen · Waffe aufnehmen':
+    task?key+' halten · '+task:
+    p.id===s.carrier?key+' am Ziel halten':s.mode===4&&!p.role?'Geiseln zu EVAC bringen':
+    '[ '+(prefs.bindings?.map??'M')+' ]  Karte      [ '+(prefs.bindings?.ranks??'Tab')+' ]  Team'
+  const assist=prefs.missionHelp&&task&&task!=='Waffe aufnehmen'
+  const extra=reason?(p.work?'Neustart · ':'Abbruch · ')+reason:assist&&!p.work?'Stehen bleiben und nicht schießen':''
+  box(c,332,444,296,23,panel)
+  text(c,hint,480,456,12,task?amber:ivory,'center',285)
+  if(extra){
+    // Keep the new progress ring and countdown unobstructed during a retry.
+    const y=p.work?391:430
+    c.save()
+    if(reason&&!globalThis.LANcadeMotion?.matches)c.globalAlpha*=Math.min(1,(interruptionTicks-(s.t-p.interruption.t))/9)
+    box(c,332,y-12,296,24,panel)
+    text(c,extra,480,y,13,reason?'#ffbb90':ivory,'center',285)
+    c.restore()
+  }
+  if(!p.work||!task)return
+  const deadline=deadlineHint(s,p),ink=deadline==='ZU SPÄT'?'#ff8b73':amber
+  if(deadline){
+    box(c,385,406,190,38,panel)
+    text(c,deadline,532,425,14,ink,'center',74)
+    box(c,490,414,1,22,'#fff3c144')
+  }
+  if(assist){
+    if(!deadline)box(c,425,406,110,38,panel)
+    c.save()
+    if(deadline)c.translate(-40,0)
+    c.lineWidth=4
+    c.strokeStyle='#665e49'
+    c.beginPath();c.arc(448,425,12,0,tau);c.stroke()
+    c.strokeStyle=ink
+    c.beginPath();c.arc(448,425,12,-tau/4,tau*(p.work/p.total-.25));c.stroke()
+    c.restore()
+  }else{
+    box(c,390,439,180,4,panel)
+    box(c,390,439,180*p.work/p.total,4,ink)
+  }
+  text(c,(Math.ceil((p.total-p.work)/6)/10).toFixed(1).replace('.',',')+' s',(assist?495:480)-(deadline?40:0),425,13,ivory)
+}
+export function hud(c,s,p,id,map,big,history={},prefs={}){
   const left=Math.max(0,Math.ceil((s.until-s.t)/60)),clock=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0')
   const ct=s.players.find(q=>!q.role)?.team??0
   box(c,366,9,228,33,panel)
@@ -178,7 +235,7 @@ export function hud(c,s,p,id,map,big,history={}){
     box(c,586,10,46,19,panel)
     text(c,'FF AN',609,20,11,'#ffb075')
   }
-  const msg=s.stage==='result'?s.reason:s.stage==='buy'?'KAUFPHASE   [ B ]':s.planted?'BOMBE AKTIV':map.rescue?'GEISELN   '+s.rescued+' / 2':s.carrier===id?'DU TRÄGST DIE BOMBE':s.loose?'BOMBE VERLOREN':p.role?'BOMBE PLATZIEREN':'PLÄTZE SICHERN'
+  const msg=s.stage==='result'?s.reason:s.stage==='buy'?'KAUFPHASE   [ '+(prefs.shopKey||'B')+' ]':s.planted?'BOMBE AKTIV':map.rescue?'GEISELN   '+s.rescued+' / 2':s.carrier===id?'DU TRÄGST DIE BOMBE':s.loose?'BOMBE VERLOREN':p.role?'BOMBE PLATZIEREN':'PLÄTZE SICHERN'
   box(c,379,43,202,18,'#11150fbd')
   text(c,'R'+s.round+'    /    '+msg,480,53,10,s.planted?'#ff9870':ivory,'center',194)
   if(s.t-s.radio.t<145&&s.stage!=='buy'){
@@ -197,16 +254,10 @@ export function hud(c,s,p,id,map,big,history={}){
     text(c,(v.head?'⊕ ':'')+v.to,847,y,11,ink(v.to),'left',94)
   })
   if(p.guns){
-    status(c,p,s,history)
-    if(!big)equipmentStrip(c,s,p,history)
-    const hint=p.id!==id?'Beobachten · '+p.name:p.task?'[ E ] halten · '+p.task:p.id===s.carrier?'[ E ] am Ziel halten':map.rescue&&!p.role?'Geiseln zu EVAC bringen':'[ M ]  Karte      [ TAB ]  Team'
-    box(c,390,444,180,23,panel)
-    text(c,hint,480,456,11,p.task?amber:ivory,'center',170)
-    if(p.work){
-      box(c,390,439,180,4,panel)
-      box(c,390,439,180*p.work/p.total,4,amber)
-      text(c,((p.total-p.work)/60).toFixed(1)+' s',480,429,11,ivory)
-    }
+    const bindings=prefs.bindings||{}
+    status(c,p,s,history,bindings)
+    if(!big)equipmentStrip(c,s,p,history,bindings)
+    if(s.stage==='live')actionHint(c,s,p,id,prefs)
   }
   if(big)box(c,0,0,960,480,'#050b0a7d')
   radar(c,map,s,p,big)

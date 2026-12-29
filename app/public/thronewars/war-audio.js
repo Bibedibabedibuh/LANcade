@@ -67,6 +67,7 @@ export function warSounds(audio){
     const cue=health(state)&&constructionCue(buildings(prev,old),buildings(p,state),side)
     if(cue?.kind==='done')audio.announce(cue.site.level>1?'hwrkdone':'pswrkdon')
     else if(cue)audio.play(construction[cue.kind],.4)
+    if(p.firstTrained&&!prev.firstTrained&&globalThis.lcPersonal?.firstWave!==false)audio.play('hcapture',.32)
     if(p.cooldowns.courier>prev.cooldowns.courier||p.cooldowns.rush>prev.cooldowns.rush)audio.play('haste')
     if(p.cooldowns.exhaust>prev.cooldowns.exhaust)audio.play('slow')
     if(p.treasure&&p.treasure.tick!==prev.treasure?.tick)audio.play('hrescue',.4)

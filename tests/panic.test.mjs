@@ -6,7 +6,9 @@ import {dangerMusic,createMusic} from '../app/public/panic/music.js'
 import {MAX_START,attackDelay,popAt,popTiming,SWAP,hoverMs,riseMs,speedAt,chainRows,comboBars} from '../app/public/panic/rules.js'
 import {createGame,ranking,finishStats} from '../app/games/panic/index.mjs'
 import {createGamepad,direction} from '../app/public/panic/gamepad.js'
-import {rivalryNews} from '../app/public/panic/rivalry.js'
+import {rivalryNews,shortFinale} from '../app/public/panic/rivalry.js'
+import {Practice,canPractice} from '../app/public/panic/practice.js'
+import {SwapFeedback,rescueAtClock,roomForCaption,matchBadges,popSounds} from '../app/public/panic/feedback.js'
 import {createCPU} from '../app/games/panic/cpu.mjs'
 import {awardRound,standings} from '../app/public/panic/standings.js'
 
@@ -45,7 +47,7 @@ test('Horizontal and vertical runs overlap once, no wrapping at the edge',()=>{
 test('Swap, fall, chain and attack strength',()=>{
   const b=board([[3,4,2,0,0,0],[1,1,2,1,2,3]])
   b.input({action:'swap',x:2,y:11})
-  assert.equal(run(b,2000),6)
+  assert.equal(run(b,3200),6)
   assert.equal(b.clears,6)
   assert.equal(b.score,90)
   assert.equal(b.best,2)
@@ -120,7 +122,7 @@ test('An independent swap can start a second clear during a chain without steali
   run(b,b.motion.left)
   assert.ok(b.motions.some(m=>m.kind==='hover'))
   assert.ok(b.motions.some(m=>m.kind==='pop'))
-  run(b,1300)
+  run(b,2000)
   assert.equal(b.best,2)
   assert.equal(b.score,120)
   assert.equal(b.attacks.length,1)
@@ -130,7 +132,7 @@ test('An unrelated manual drop during a clear has no inherited chain multiplier'
   const b=board([[1,0,0,0,0,0],[1,0,0,0,2,0],[1,0,0,0,2,2]])
   b.resolve()
   b.input({action:'swap',x:3,y:10})
-  run(b,1000)
+  run(b,2000)
   assert.equal(b.score,60)
   assert.equal(b.best,1)
   assert.equal(b.chain,0)
@@ -171,9 +173,11 @@ test('A three-link chain sends a single two-layer rigid block. One hit opens one
   const b=board([[4,5,2,3,3,0],[1,1,1,2,2,3]])
   b.mode='royale'
   b.resolve()
-  run(b,2000)
-  assert.equal(b.freeze,2400)
-  run(b,1100)
+  run(b,1700)
+  assert.equal(b.freeze,4000)
+  run(b,1700)
+  assert.equal(b.freeze,4500)
+  run(b,1480)
   assert.equal(b.best,3)
   assert.deepEqual(b.attacks,[{w:6,h:2,type:6,start:0,delay:560,chain:true}])
   const target=board([[1,1,2,1,0,0],[3,4,3,4,0,0]])
@@ -223,17 +227,18 @@ test('Big combos split into bars, lightning scales separately and chains reach t
   assert.deepEqual(lightning.attacks.map(a=>[a.type,a.w]),[[8,6],[8,6],[8,6]])
   assert.deepEqual([2,6,9,13,16].map(chainRows),[1,5,8,12,12])
 })
-test('The 99 speeds accelerate continuously between levels and stay bounded',()=>{
+test('PAL row periods, high speed plateau and independent Battle Royale progression',()=>{
   assert.equal(MAX_START,99)
-  assert.equal(riseMs(1),5900)
-  assert.ok(Math.abs(riseMs(99)-300)<.001)
+  assert.deepEqual([1,10,20,30,40,50,99].map(n=>riseMs(n)),[19080,8660,4310,2340,1260,860,860])
+  assert.equal(riseMs(1,'royale'),5140)
   for(let i=1;i<99;i++){
-    const next=riseMs(i+1)
-    assert.ok(next<riseMs(i)&&next>riseMs(i)*.96)
+    assert.ok(i<50?riseMs(i+1)<riseMs(i):riseMs(i+1)===860)
+    assert.ok(riseMs(i+1,'royale')<riseMs(i,'royale'))
   }
-  assert.equal(speedAt(10,'endless',1800),10.5)
+  assert.equal(speedAt(10,'endless',1800),10)
+  assert.equal(speedAt(10,'endless',1800,0,9),11)
   assert.equal(speedAt(10,'royale',1800),10.9)
-  assert.equal(speedAt(98,'time',120000),99)
+  assert.equal(speedAt(98,'time',120000,0,30),99)
   assert.equal(speedAt(99,'training',120000),1)
 })
 test('Combo stop protects the danger countdown and rise. Manual raise ends the stop',()=>{
@@ -244,12 +249,13 @@ test('Combo stop protects the danger countdown and rise. Manual raise ends the s
     b.danger=danger
     b.input({action:'swap',x:2,y:9})
     run(b,STEP+SWAP)
-    assert.equal(b.freeze,danger?2000:1000)
+    assert.equal(b.freeze,danger?3000:1500)
     const {rise,danger:before}=b
     run(b,900)
     assert.equal(b.rise,rise)
     assert.equal(b.danger,before)
     assert.ok(b.freeze>0)
+    run(b,b.motion.left)
     if(!danger)b.input({action:'raise'})
     else run(b,b.freeze)
     assert.equal(b.freeze,0)
@@ -270,9 +276,10 @@ test('Training waits for manual raise. Endless accelerates and overflow can be r
   run(b,150000)
   assert.equal(b.rise,0)
   b.input({action:'raise'})
-  run(b,320)
+  run(b,380)
   assert.equal(b.cells.filter(Boolean).length,42)
   b.mode='endless'
+  b.clears=9
   b.tick(90000)
   assert.ok(b.level>1)
   b.cells[0]=1
@@ -328,7 +335,7 @@ test('Only a successful clear within 2.5 seconds of manually adding rows earns r
   const lift=(b,count)=>{
     for(let i=0;i<count;i++){
       b.input({action:'raise'})
-      run(b,200)
+      run(b,380)
     }
   }
   for(const [mode,rows,age,height,extra] of [
@@ -463,6 +470,187 @@ function room(t,count){
     for(let i=0;i<ms;i+=STEP){clock+=STEP;loop()}
   }}
 }
+test('Only the requesting socket receives a single swap result, including under snapshot backpressure',t=>{
+  const {peers:[a,b],users,advance,join}=room(t,2)
+  const receipts=[]
+  function listen(ws){
+    const send=ws.send.bind(ws)
+    ws.send=data=>{
+      const m=JSON.parse(data)
+      if(m.type==='swapResult')receipts.push([ws===a,m])
+      else send(data)
+    }
+  }
+  listen(a);listen(b)
+  a.command('start')
+  advance(3000)
+  const {round,players}=a.state
+  const cells=players[0].cells
+  const x=[0,1,2,3,4].find(x=>cells[66+x]!==cells[67+x])
+  const swap=(swapId,y=11)=>a.command('input',{action:'swap',round,swapId,x,y})
+  a.bufferedAmount=70000
+  swap(1,1);swap(1,1);advance(STEP)
+  swap(2);swap(3);advance(STEP)
+  swap(4);advance(STEP)
+  assert.deepEqual(receipts.map(([own,m])=>[own,m.round,m.swapId,m.status,m.index,m.at]),[
+    [true,round,1,'blocked',6+x,20],[true,round,2,'replaced',66+x,20],[true,round,3,'swapped',66+x,40]
+  ])
+  const back=join(users[0]);listen(back)
+  advance(250)
+  assert.equal(receipts.length,3)
+  back.command('input',{action:'swap',round:round-1,swapId:1,x,y:1})
+  advance(STEP)
+  assert.equal(receipts.length,3)
+  back.command('input',{action:'swap',round,swapId:1,x,y:1})
+  advance(STEP)
+  assert.equal(receipts.length,4)
+  assert.equal(receipts[3][1].status,'blocked')
+})
+test('Accepted, empty, reserved and buffered pairs each resolve once without changing timing',()=>{
+  for(let n=0;n<20;n++){
+    const b=board([[1,2,3,4,5,1]])
+    const got=[]
+    const swap=(x,y)=>b.input({action:'swap',x,y},(status,i)=>got.push([status,i]))
+    swap(1,2);run(b,STEP)
+    swap(1,11);run(b,STEP)
+    assert.equal(b.motion.left,SWAP)
+    swap(2,11);swap(3,11)
+    run(b,SWAP)
+    assert.equal(b.stats.swaps,1)
+    run(b,STEP+SWAP)
+    assert.deepEqual(got,[['blocked',13],['swapped',67],['replaced',68],['swapped',69]])
+    assert.equal(b.score,0)
+    assert.equal(b.stats.swaps,2)
+    const locked=board([[1,1,2,1,2,3]])
+    locked.input({action:'swap',x:2,y:11})
+    run(locked,STEP+SWAP)
+    locked.input({action:'swap',x:2,y:11},(status,i)=>got.push([status,i]))
+    run(locked,STEP)
+    assert.deepEqual(got.at(-1),['blocked',68])
+    assert.equal(got.length,5)
+    assert.equal(locked.stats.swaps,1)
+  }
+})
+test('Swap markers stay with the submitted pair, clear on release and never replay a click',()=>{
+  const f=new SwapFeedback(),b=board([[1,2,3,4,5,1]])
+  const id=f.request({x:1,y:11},0)
+  assert.equal(f.current(500).status,'pending')
+  const second=f.request({x:2,y:11},501)
+  assert.ok(f.result({swapId:id,index:67,status:'swapped'},502))
+  assert.equal(f.current(503).index,68)
+  assert.equal(f.result({swapId:id,status:'swapped'},504),false)
+  assert.equal(f.result({swapId:second,status:'blocked',index:68,at:120},505),false)
+  assert.equal(f.current(508,b,120).status,'blocked')
+  assert.equal(f.current(520,b,140),null)
+  const next=f.request(b,530)
+  assert.ok(f.result({swapId:next,status:'swapped',index:60},560))
+  assert.equal(f.current(699).index,60)
+  assert.equal(f.current(700),null)
+  const last=f.request(b,750)
+  f.reset()
+  assert.equal(f.result({swapId:last,status:'swapped'},760),false)
+  assert.equal(f.current(761),null)
+})
+test('A pending marker and a receipt track the same visible row, even ahead of a snapshot',()=>{
+  const f=new SwapFeedback(),id=f.request({x:0,y:3,rowSeq:5},0)
+  assert.equal(f.current(10,{rowSeq:6}).index,12)
+  f.result({swapId:id,index:12,rowSeq:6,status:'swapped'},20)
+  assert.equal(f.current(22,{rowSeq:5}).index,18)
+  assert.equal(f.current(25,{rowSeq:6}).index,12)
+  assert.equal(f.current(26,{rowSeq:9}),null)
+})
+test('Clock carries the rescue only if both caption positions are occupied',()=>{
+  const p={...board([]).view(),online:true,warnings:[{w:3}],rescue:{close:true,left:1100,bonus:1000}}
+  assert.ok(roomForCaption(p))
+  assert.equal(rescueAtClock(p,0),'')
+  p.cells='1'+p.cells.slice(1)
+  assert.equal(rescueAtClock(p,0),'Gerettet! +1 s')
+  assert.equal(rescueAtClock({...p,warnings:[]},0),'')
+  assert.equal(rescueAtClock({...p,danger:20},0),'')
+  assert.equal(rescueAtClock({...p,out:true},0),'')
+  assert.equal(rescueAtClock(p,1100),'')
+  p.rescue.bonus=0
+  assert.equal(rescueAtClock(p,200),'Gerettet!')
+  p.rescue.close=false
+  assert.equal(rescueAtClock(p,200),'')
+})
+test('Dragging the same pair across a lift gives the keyboard chain, attack and rescue window',()=>{
+  function play(delay,pointer){
+    const b=new Board(10,'royale',99),other=new Board(10,'royale')
+    for(let t=-1880;t<=0;t+=STEP){
+      if((t+1880)%380===0)b.input({action:'raise'})
+      b.tick(t)
+    }
+    b.input({action:'select',x:0,y:3})
+    const events=[]
+    for(let t=20;t<=5200;t+=STEP){
+      if(t===delay+STEP)b.input({action:'swap',...pointer&&{x:0,y:3,rowSeq:5}},
+        (status,i)=>events.push([t,status,i]))
+      b.tick(t);other.tick(t);b.sendTo(other,'p0')
+    }
+    return {events,best:b.best,score:b.score,out:b.out,sent:b.stats.sent,received:other.stats.received,
+      grid:b.view().cells,target:other.view().cells}
+  }
+  for(const t of [820,840,860,880]){
+    const keys=play(t,false)
+    if(t===860)assert.deepEqual([keys.score,keys.best,keys.received,keys.out],[129,2,6,false])
+    assert.deepEqual(play(t,true),keys,'release at '+t+' ms')
+  }
+})
+test('An absolute selection follows lifts once and never targets a lost row or a future row',()=>{
+  const b=new Board(10,'training')
+  b.input({action:'raise'});run(b,380)
+  b.input({action:'select',x:1,y:5,rowSeq:0})
+  assert.equal(b.y,4)
+  for(const [rowSeq,y] of [[0,0],[2,8],[-1,8],[.5,8],[null,8]]){
+    b.input({action:'swap',x:1,y,rowSeq})
+    assert.equal(b.pending,null)
+    assert.equal(b.y,4)
+  }
+  b.input({action:'select',x:3,y:9})
+  assert.equal(b.y,9)
+})
+test('A duplicated directional input cannot move twice, even if an older step arrives later',t=>{
+  const {peers:[a],advance}=room(t,2)
+  a.command('start');advance(3000)
+  for(const seq of [2,2,1])a.command('input',{action:'right',seq,round:1})
+  advance(STEP)
+  assert.equal(a.state.players[0].x,3)
+  assert.equal(a.state.players[0].cursorSeq,2)
+})
+test('Explicit round tags protect cursor, manual lift and release, legacy inputs remain supported',t=>{
+  const {peers:[a],advance}=room(t,2)
+  a.command('start');advance(3000)
+  a.command('input',{action:'raise',held:true,round:0})
+  a.command('input',{action:'right',seq:7,round:0})
+  advance(STEP)
+  assert.equal(a.state.players[0].raising,false)
+  assert.equal(a.state.players[0].x,2)
+  a.command('input',{action:'raise',held:true})
+  a.command('input',{action:'raiseEnd',round:0})
+  advance(STEP)
+  assert.equal(a.state.players[0].raising,true)
+})
+for(const offset of [-STEP,0,STEP])test('Time Attack settles a second link at 120000 ms '+offset,t=>{
+  const {peers:[a],results,advance}=room(t,1)
+  // Hold a known two-link puzzle until the last second. The actual board
+  // simulation, round clock and result delivery then run normally.
+  const tick=Board.prototype.tick,start=120000-1740+offset
+  t.mock.method(Board.prototype,'tick',function(now,...args){
+    if(now<start)return 0
+    if(now===start){
+      this.cells.fill(0)
+      this.cells.splice(60,12,3,4,2,0,0,0,1,1,2,1,2,3)
+      this.input({action:'swap',x:2,y:11})
+    }
+    return tick.call(this,now,...args)
+  })
+  a.command('start')
+  advance(3000+120000+STEP)
+  assert.equal(a.state.phase,'finished')
+  const p=a.state.players[0]
+  assert.deepEqual([p.score,p.best,results.length],offset<=0?[90,2,1]:[30,1,1])
+})
 test('Time Attack ends at two minutes and reports once even after a reset attempt',t=>{
   t.mock.method(Math,'random',()=>8/4294967296)
   const {peers:[host],results,advance}=room(t,1)
@@ -574,13 +762,13 @@ test('All five handicaps change only automatic rise, including in an accelerated
     assert.ok(Math.abs(b.rise-normal.rise*(1+percent/100))<1e-8)
     b.rise=0;b.input({action:'raise'})
     run(b,100)
-    assert.equal(b.rise,.5)
+    assert.equal(b.rise,100/380)
   }
   assert.equal(speedAt(1,'royale',60000,59980),31)
   assert.equal(speedAt(1,'royale',60000,60000),32)
   assert.equal(speedAt(1,'royale',63000,63000),34.5)
   assert.equal(speedAt(98,'royale',80000,80000),99)
-  assert.equal(speedAt(1,'time',72000,72000),21)
+  assert.equal(speedAt(1,'time',72000,72000,18),3)
 })
 test('Knockout follows the actual ceiling block, never an announced or waiting attack',()=>{
   const source=board([]),target=board([])
@@ -640,6 +828,46 @@ test('Fixed unique targets survive consecutive departures and the final duel',t=
   assert.equal(host.state.duelAt,100)
   game.leave(users[4])
   assert.ok(host.state.players.every(p=>!p.target))
+  assert.deepEqual(host.state.duelIds,['0','4'])
+  const end={...host.state,elapsed:820}
+  assert.equal(shortFinale(end),'Finale · '+end.players[0].name+' gegen '+end.players[4].name+' · 0,72 s')
+  assert.equal(shortFinale({...end,elapsed:5500}),'')
+  assert.equal(shortFinale({...end,duelAt:null}),'')
+})
+test('Practice needs an eliminated participant in a live group, never a spectator or a quitter',()=>{
+  const players=[{id:'a',out:true},{id:'b'},{id:'c'}]
+  for(const mode of ['time','royale']){
+    const state={players,mode,phase:'running'}
+    assert.ok(canPractice(state,'a'))
+    for(const id of ['b','c','spectator'])assert.ok(!canPractice(state,id))
+    for(const patch of [{phase:'finished'},{phase:'waiting'},{mode:'training'},{players:players.slice(0,2)},
+      {players:[{id:'a',out:true,quit:true},...players.slice(1)]}])assert.ok(!canPractice({...state,...patch},'a'))
+  }
+})
+test('Local puzzles have a verified chain, no lift or attack, and count only legal swaps',()=>{
+  function swap(p,i){
+    p.input('swap',{x:i%6,y:Math.floor(i/6)})
+    for(let n=0;n<65;n++)p.advance(100)
+  }
+  for(const [index,solution] of [[56],[62,63],[60,55]].entries()){
+    const p=new Practice(index)
+    const initial=p.view().cells
+    assert.equal(matches(p.board.cells).size,0)
+    p.input('raise')
+    swap(p,0)
+    assert.equal(p.left,3+index)
+    assert.equal(p.view().cells,initial)
+    assert.equal(p.view().next,'000000')
+    for(const i of solution)swap(p,i)
+    assert.ok(p.done&&p.solved)
+    assert.equal(p.left,3+index-solution.length)
+    assert.equal(p.board.attacks.length,0)
+    assert.equal(new Practice(index).view().cells,initial)
+  }
+  const p=new Practice()
+  for(let j=0;j<5;j++)swap(p,36)
+  assert.ok(p.done&&!p.solved)
+  assert.equal(p.left,0)
 })
 test('Only host configures bots, new guests replace bots, CPU never takes a human award',t=>{
   t.mock.method(Math,'random',()=>.5)
@@ -810,22 +1038,27 @@ test('Time-lag landings a tick apart advance a shared chain and send one rectang
   b.mode='royale'
   b.resolve()
   b.attacks.length=0
-  run(b,b.motion.duration+hoverMs(1)+3*STEP)
+  run(b,b.motion.duration+hoverMs(1)+4*STEP)
   assert.equal(b.chain,2)
   run(b,STEP)
   assert.equal(b.chain,3)
   assert.equal(b.attacks.length,0)
-  run(b,1000)
+  run(b,1480)
   assert.deepEqual(b.attacks.map(a=>[a.w,a.h]),[[6,2]])
   assert.equal(b.stats.chains,1)
 })
-test('Popped gaps accept a swap as soon as the first beat and never erase the replacement',()=>{
+test('A popped gap is locked until the last panel, then accepts a swap before the fall',()=>{
   const b=board([[0,5,0,0,0,0],[4,1,1,1,2,3]])
   b.resolve()
   run(b,popAt(b.motion,1))
   b.input({action:'swap',x:0,y:11})
+  run(b,STEP)
+  assert.equal(b.cells[67],0)
+  assert.equal(b.stats.swaps,0)
+  run(b,b.motion.left)
+  b.input({action:'swap',x:0,y:11})
   run(b,STEP+SWAP)
-  assert.equal(b.motion.kind,'pop')
+  assert.equal(b.motion.kind,'hover')
   assert.equal(b.cells[67],4)
   run(b,500)
   assert.deepEqual(b.cells.slice(66),[0,4,0,0,2,3])
@@ -850,7 +1083,7 @@ test('An active CPU setup only uses reachable cursor moves while the first group
     b.x=3;b.y=11
     b.resolve()
     const cpu=createCPU(level,3)
-    for(let t=0;t<900;t+=STEP){
+    for(let t=0;t<=1660;t+=STEP){
       cpu(b,t);b.tick(t)
       if(t===200&&level===3){
         assert.equal(b.motion.kind,'pop')
@@ -864,10 +1097,10 @@ test('An active CPU setup only uses reachable cursor moves while the first group
 test('Held raise carries across rows, can stop mid-row and keeps a tap to advance one row',()=>{
   const b=board([])
   b.input({action:'raise',held:true})
-  run(b,480)
+  run(b,900)
   b.input({action:'raiseEnd'})
   const rise=b.rise
-  assert.ok(Math.abs(rise-.4)<.001)
+  assert.ok(Math.abs(rise-140/380)<.001)
   assert.equal(b.y,7)
   run(b,600)
   assert.equal(b.rise,rise)
@@ -893,8 +1126,8 @@ test('The game profile determines rescue, stop time, colours and pop speed indep
       const b=new Board(42,'endless',speed,level)
       b.cells.fill(0);b.cells.fill(1,68)
       b.resolve()
-      assert.equal(b.freeze,[1400,1000,700][level])
-      assert.equal(b.motion.duration,[1120,900,560][level])
+      assert.equal(b.freeze,[2000,1500,1000][level])
+      assert.equal(b.motion.duration,[1920,1600,1280][level])
     }
   }
 })
@@ -995,7 +1228,7 @@ test('Two setups combine on simultaneous landing, staggered follow-ups join the 
     b.mode='royale'
     b.resolve()
     if(stagger)b.input({action:'swap',x:4,y:11})
-    run(b,3200)
+    run(b,4400)
     assert.equal(b.best,stagger?3:2)
     assert.equal(b.stats.chains,1)
     assert.deepEqual(b.attacks.filter(a=>a.w===6).map(a=>a.h),[stagger?2:1])
@@ -1004,9 +1237,9 @@ test('Two setups combine on simultaneous landing, staggered follow-ups join the 
 test('Normal allows a late setup 600 ms into a three-panel clear',()=>{
   const b=board([[4,5,2,0,0,0],[1,1,1,2,3,2]])
   b.resolve()
-  assert.equal(b.motion.duration,760)
+  assert.equal(b.motion.duration,1440)
   run(b,600)
-  assert.deepEqual(b.cells.slice(66,69),[0,0,1])
+  assert.deepEqual(b.cells.slice(66,69),[1,1,1])
   b.input({action:'swap',x:4,y:11})
   run(b,STEP+SWAP)
   assert.equal(b.motion.kind,'pop')
@@ -1024,14 +1257,14 @@ test('The target sees the chain grow before one final attack, including a target
       b.tick(i);target.tick(i);b.sendTo(target)
     }
   }
-  tick(first,960)
+  tick(first,1700)
   assert.deepEqual(first.view().warnings,[{w:6,h:1,type:6,chain:true,building:true}])
   assert.equal(first.incoming.length,0)
-  tick(next,1060)
+  tick(next,1700)
   assert.deepEqual(next.view().warnings,[{w:6,h:2,type:6,chain:true,building:true}])
   assert.equal(b.stats.sent,0)
   assert.equal(next.stats.received,0)
-  tick(next,980)
+  tick(next,1480)
   assert.equal(b.chain,0)
   assert.equal(next.view().warnings.length,1)
   assert.equal(next.view().warnings[0].building,false)
@@ -1071,29 +1304,86 @@ test('Split bars build one at a time and keep their spacing after a long defende
   assert.equal(target.stats.received,7)
   assert.equal(target.incoming.length,0)
 })
-test('Combo windows grow by 150 ms on Normal, chain preparation caps at 400 ms and garbage keeps its beat',()=>{
-  assert.deepEqual([3,4,5,6].map(n=>popTiming(n,1).duration),[760,900,1060,1200])
-  for(const [level,[flash,beat]] of [[400,120],[300,100],[200,60]].entries()){
+test('PAL clear frames for each difficulty, VS adjustment and independent garbage cadence',()=>{
+  assert.deepEqual([3,4,5,6].map(n=>popTiming(n,1).duration),[1440,1600,1760,1920])
+  for(const [level,[flash,first,interval,beat]] of [[44,69,9,120],[36,56,8,100],[28,43,7,60]].entries()){
     for(let n=3;n<=72;n++){
       const timing=popTiming(n,level,0)
-      assert.equal(timing.duration%STEP,0)
-      assert.ok(Math.abs(timing.duration-(flash+n*beat*1.5))<=STEP/2)
-      for(const depth of [2,3,4,5,6,10]){
-        const follow=popTiming(n,level,0,depth)
-        assert.equal(follow.duration,timing.duration+Math.min(4,depth-1)*100)
-        assert.equal(popAt(follow,n),follow.duration)
-      }
+      assert.equal(popAt(timing,0),flash*STEP)
+      assert.equal(popAt(timing,1),first*STEP)
+      assert.equal(timing.duration,(first+(n-1)*interval)*STEP)
+      assert.equal(popAt(timing,n),timing.duration)
+      assert.equal(popTiming(n,level,0,'royale').duration,timing.duration+(level===1?40:0))
       assert.equal(popTiming(n,level,6).duration,timing.duration+6*beat)
     }
   }
 })
-test('A setup begun 820 ms after the match can still catch the landing on Normal',()=>{
+test('PAL three-link replay keeps the recognition, removal and gravity frames at each link',()=>{
+  // The sixth ordinary colour is 9 in Panel Panic. 6 is reserved for junk.
+  for(const [level,links,release,falls] of [
+    [1,[4,87,170],[76,159,242],[85,168,251,252,253]],
+    [2,[4,69,134],[61,126,191],[67,132,197,198,199]]
+  ]){
+    const b=board(['000002','219509','354412','943529','245449','953232'].map(s=>Array.from(s,Number)))
+    b.gameLevel=level
+    b.input({action:'swap',x:1,y:10})
+    const starts=[],ends=[],drops=[]
+    for(let frame=0;frame<260;frame++){
+      const prev=b.motion?.kind,serial=b.serial
+      b.tick(frame*STEP)
+      if(b.serial!==serial)starts.push(frame)
+      if(prev==='pop'&&b.motion?.kind!=='pop')ends.push(frame)
+      if(b.motion?.kind==='fall')drops.push(frame)
+    }
+    assert.deepEqual(starts,links)
+    assert.deepEqual(ends,release)
+    assert.deepEqual(drops,falls)
+    assert.equal(b.best,3)
+  }
+})
+test('Simultaneous runs, L, T and cross combos count every intersection once',()=>{
+  for(const [rows,total] of [
+    [['111234','222451'],6], [['100000','100000','111000'],5],
+    [['111000','010000','010000'],5], [['212000','111000','313000'],5],
+    [['111111'],6], [['111111','222222'],12]
+  ]){
+    const b=board(rows.map(s=>Array.from(s,Number)))
+    assert.equal(matches(b.cells).size,total)
+  }
+  const b=board([[1,1,1,3,4,5],[2,2,2,4,5,1]])
+  b.resolve()
+  assert.equal(b.stats.combos,1)
+  assert.deepEqual(matchBadges(b.motion),['6'])
+  assert.deepEqual(matchBadges({...b.motion,chain:3}),['6','×3'])
+  assert.deepEqual(matchBadges({count:3,chain:2}),['×2'])
+  assert.deepEqual(matchBadges({count:3,chain:1}),[])
+})
+test('Audio cues separate combo, chain and individual pops without replay on duplicate views',()=>{
+  const timing=popTiming(4,1),played=new Map(),notes=[]
+  const m={...timing,kind:'pop',chain:2,serial:1,count:4,left:timing.duration}
+  const hear=t=>{
+    m.left=timing.duration-t
+    for(let i=0;i<2;i++)popSounds(played,[m],0,(hz,delay,duration,volume,end)=>notes.push([t+delay*1000,hz,end,volume]))
+  }
+  hear(0)
+  assert.equal(notes.length,3)
+  assert.ok(notes[0][1]>notes[0][2]&&notes[1][1]<notes[1][2])
+  for(let t=20;t<timing.duration;t+=20)hear(t)
+  const hits=notes.filter(n=>n[3]===.12)
+  assert.deepEqual(hits.map(n=>n[0]),[1120,1280,1440,1600])
+  assert.ok(hits.every((n,i)=>!i||n[1]>hits[i-1][1]))
+  popSounds(played,[],0,()=>assert.fail())
+  assert.equal(played.size,0)
+  hear(1000)
+  assert.equal(notes.length,8)
+})
+test('A setup begun 1.56 seconds after the match can still catch the landing on Normal',()=>{
   const b=board([[4,5,2,0,0,0],[1,1,1,2,3,2]])
   b.resolve()
-  run(b,820)
+  run(b,1560)
   assert.equal(b.motion.kind,'hover')
   b.input({action:'swap',x:4,y:11})
-  run(b,STEP+SWAP)
+  run(b,100)
   assert.equal(b.best,2)
   assert.equal(b.score,90)
 })

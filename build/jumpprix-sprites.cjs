@@ -207,7 +207,6 @@ const custom=require('./jumpprix-sheets.cjs')({characters,poses,fire,flight,move
 ending.save('ending.png')
 for(const id of custom.flight)imported.add(id)
 for(const [id,name] of characters.entries())if(id>=2&&!imported.has(id)&&!custom.ids.has(id))buildActor(poses,skin(...skins[name]),name,id,flight,fire,moves,walkers)
-walkers.save('walkers.png')
 capes.save('capes.png')
 moves.save('moves.png')
 fire.save('fire.png')
@@ -240,18 +239,6 @@ function scene(level){
  }
 }
 // Layer 2 stores two 16x27 screens as length-prefixed literal and repeated runs.
-function layer(addr){
- let p=file(0xc0000+addr),out=[]
- while(out.length<864&&(rom[p]!==255||rom[p+1]!==255)){
-   const h=rom[p++],v=rom[p++]
-   for(let j=0;j<=(h&127);j++)out.push((addr>=0xe8fe?256:0)+(h>=128||!j?v:rom[p++]))
- }
- if(out.length<864)throw Error('Incomplete layer')
- return out.slice(0,864)
-}
-// Map16 definitions are little-endian top left, bottom left, top right, bottom right.
-// Select shared or tileset-specific entries using the bitmask in bank 05.
-
 function foreground(style){
  let shared=file(0xd8000),local=file(0xd0000+rom.readUInt16LE(file(0x58000)+2*style))
  const out=[]
@@ -289,51 +276,7 @@ function paintTile(offset,groups,palettes,pixel,style,phase=0){
  }
 }
 
-const levels=[0x105,0xc6,0x11e,0xc2,0x007,0x101,0x004,0x0be,0x10b,0x12b,0x125,0x1c6]
-const animatedScenes=[3,5,6,8]
-const worlds=bitmap(1024,2848+6*432)
-for(const [i,level] of levels.entries()){
- const {address,groups,palettes,backdrop,style}=scene(level)
- const panel=animatedScenes.indexOf(i),map=layer(address)
- for(let phase=0;phase<(panel<0?1:4);phase++){
-   const left=(phase?panel:i)%2*512
-   const top=phase?2848+((phase-1)*2+(panel>>1))*432:(i>>1)*432
-   map.forEach((index,pos)=>{
-     const x=left+(pos%16)*16+(pos>=432?256:0),y=top+Math.floor(pos%432/16)*16
-     paintTile(file(0xd9100)+index*8,groups,palettes,(u,v,c)=>worlds.pixel(x+u,y+v,c||backdrop),style,phase)
-   })
- }
-}
-// Surface and solid fill of the castle lava share foreground palette 3.
-const castle=scene(0x101),castleTiles=foreground(castle.style)
-for(let i=0;i<5;i++)paintTile(castleTiles[i===4?0x1ff:4],castle.groups,castle.palettes,
- (u,v,c)=>pixel((8+i)*16+u,tilesY+48+v,c),castle.style,i%4)
-// 64 foreground metatiles per row. The visible playfield is laid out in course.js.
-const ground=[0x100,0x145,0x148,0x3f,0x41,0x42,0x43,0x40,0x14b,0x14c,0x150,0x151,0x14d,0x14e,0x14f,0x106]
-const details=[...Array.from({length:16},(_,n)=>0x73+n),...Array.from({length:12},(_,n)=>0x153+n),
-  0x107,0x108,0x109,0x10a,0x130,0x133,0x134,0x135,0x136,0x137,0x138,0x139,
-  0x16a,0x16b,0x16c,0x16d,0x6,0x30,0x105,0x12e]
-const rows=[0x105,0x11e,0xc2,0x7,0xbe,0x10b,0x12b,0x125,0x4,0x101,0x1c6,0x1c]
-for(const [row,level] of rows.entries()){
- const {style,groups,palettes}=scene(level)
- const offsets=foreground(style)
- ;[...ground,...details].forEach((n,x)=>{
-   paintTile(offsets[n],groups,palettes,(u,v,c)=>worlds.pixel(x*16+u,2592+row*16+v,c))
- })
-}
-// Bushes, hills, and the unobstructed slope pieces for the small foreground details.
-const decor=[...Array.from({length:28},(_,i)=>0x4a+i),0x6e,0x6f,0x91,0x92,
-  ...Array.from({length:12},(_,i)=>0x170+i),...Array.from({length:12},(_,i)=>0x180+i),
-  0x13,0x14,0x15,0x16,0x17,0x18,0x2d,0x2e] // Dragon coin, upper and lower halves
-for(const [row,level] of [0x105,0xc2,0x10b,0x1c].entries()){
- const {style,groups,palettes}=scene(level)
- palettes[6][4]=pal('FlashingColors',row,1)[0]
- const offsets=foreground(style)
- decor.forEach((n,x)=>paintTile(offsets[n],groups,palettes,(u,v,c)=>worlds.pixel(x*16+u,2784+row*16+v,c)))
-}
 actors.save('racers.png')
-worlds.save('worlds.png')
-require('./jumpprix-foes.cjs')({rom,file,bitmap,tile,pal})
 addresses.BerryColors=0x3674
 require('./jumpprix-items.cjs')({rom,file,flight,tile,pal,itemSheet,playerGfx,imported,scene,foreground,paintTile})
-require('./jumpprix-classics.cjs')({rom,file,scene,layer,foreground,paintTile,bitmap,pal})
+

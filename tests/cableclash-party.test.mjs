@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createRound,advance,interval,step,input} from '../app/games/cableclash/simulation.mjs'
 import {refill,respawns,direct} from '../app/games/cableclash/board.mjs'
 import {forecast,plan} from '../app/games/cableclash/bots.mjs'
-import {drawGates} from '../app/public/cableclash/renderer.js'
+import {drawGates,magnetPose} from '../app/public/cableclash/renderer.js'
 import {attract,take,titles,updateEvent} from '../app/games/cableclash/events.mjs'
 import {arenas,happenings,mate,move} from '../app/public/cableclash/arena.js'
 
@@ -171,11 +171,42 @@ test('Magnet sammelt nur Glieder im Radius ein, einmalig und ohne Jackpot',()=>{
   attract(s);attract(s)
   assert.equal(a.pending,3)
   assert.equal(a.collected,3)
+  assert.deepEqual(s.events.filter(e=>e.kind==='eat'),[
+    {kind:'eat',slot:a.slot,cell:51,amount:1,attractedTo:50},
+    {kind:'eat',slot:a.slot,cell:52,amount:2,attractedTo:50}
+  ])
   s.time=5000
   s.food.set(51,{value:3})
   attract(s)
   assert.equal(a.collected,3)
   assert.equal(s.food.size,4)
+})
+test('Magnet meldet nur das gewinnende Kabel und trennt direkte Treffer',()=>{
+  const s=game(),[a,b]=s.players
+  a.body=[50,49,48,47]
+  b.body=[52,53,54,55]
+  a.magnet=b.magnet=5000
+  s.food=new Map([[51,{value:3}],[50,{value:1}]])
+  take(s,a,50)
+  attract(s)
+  assert.equal(s.events[0].attractedTo,undefined)
+  assert.equal(s.events.length,2)
+  const e=s.events[1]
+  assert.equal(e.attractedTo,s.players[e.slot].body[0])
+  assert.equal(a.collected+b.collected,4)
+})
+test('Magnet folgt dem Stecker, nimmt den kurzen Randweg und überspringt keine Tunnelstrecke',()=>{
+  const s=game({arena:'infinity'})
+  const from=[22,110],target=[18*44-22,110]
+  const half=magnetPose(s,from,target,target,.5)
+  assert.equal(half.x,11)
+  assert.ok(Math.abs(half.y-110)<5)
+  const end=magnetPose(s,from,target,[target[0]-20,110],1)
+  assert.equal(end.x,-42)
+  assert.ok(end.scale<half.scale)
+  const jump=magnetPose(s,[110,110],[154,110],[440,330],1)
+  assert.equal(jump.x,154)
+  assert.equal(jump.y,110)
 })
 test('Firewall rettet einmal, Ghost Mode erlaubt nur fremde Kabel',()=>{
   const s=game(),[a,b]=s.players
@@ -186,6 +217,8 @@ test('Firewall rettet einmal, Ghost Mode erlaubt nur fremde Kabel',()=>{
   a.body=[17,16,15,14];a.dir=0
   step(s,[a])
   assert.equal(a.firewall,false)
+  assert.equal(s.events.at(-1).protection,'firewall')
+  assert.equal(a.lastCrash,undefined)
   assert.equal(a.body[0],17)
   a.dir=0
   step(s,[a])
@@ -206,12 +239,22 @@ test('Firewall rettet einmal, Ghost Mode erlaubt nur fremde Kabel',()=>{
   step(s,[a])
   assert.equal(b.kills,1)
 })
+test('Startschutz schont die Firewall und überschreibt keinen Crash',()=>{
+  const s=game(),[p]=s.players
+  Object.assign(p,{body:[17,16,15,14],dir:0,safe:1500,firewall:true})
+  step(s,[p])
+  assert.equal(s.events.at(-1).protection,'spawn')
+  assert.equal(p.firewall,true)
+  assert.equal(p.crashes,0)
+  assert.equal(p.lastCrash,undefined)
+})
 test('32 Glieder werden zu acht oder vier, dazu 1,5 s Schutz und ein erreichbares Fundstück',()=>{
   for(const retain of [false,true]){
     const s=game({retain}),[p]=s.players
     p.body=[17,16,15,14];p.pending=28;p.dir=0
     step(s,[p])
     assert.equal(p.crashCell,17)
+    assert.deepEqual(p.lastCrash,{reason:'edge',before:32,carry:retain?8:4})
     assert.equal(p.back,1500)
     s.time=1000
     respawns(s)
@@ -219,6 +262,7 @@ test('32 Glieder werden zu acht oder vier, dazu 1,5 s Schutz und ein erreichbare
     respawns(s)
     assert.equal(p.safe,3000)
     assert.equal(p.body.length+p.pending,retain?8:4)
+    assert.equal(p.lastCrash.carry,p.body.length+p.pending)
     assert.equal(p.collected,0)
     assert.ok(s.food.has(p.body[0]+[1,s.w,-1,-s.w][p.dir]*3))
   }

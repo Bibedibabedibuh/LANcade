@@ -1,5 +1,22 @@
 body.lc-pre #menu #setup .choices button{white-space:normal;min-width:0;font-size:clamp(14px,1.3vw,18px)}
 body.lc-pre #menu #setup .choices{align-items:stretch}
+/* Keep the handheld bot controls on a single seat, including Team Battle.
+   Use flat selectors for Android WebViews without CSS nesting. */
+@layer brickstormHandheld {
+  body.lc-pre #roster .player[data-room-inline]{
+    display:flex!important;align-items:center!important;gap:3px!important;padding-inline:4px!important;
+    min-width:0!important;height:41px!important;box-sizing:border-box!important
+  }
+  #roster [data-room-inline] canvas{display:none!important}
+  #roster [data-room-inline] .room-name{flex:1 1 auto!important;min-width:0!important;font-size:14px!important}
+  #roster [data-room-inline] select{
+    display:inline-flex!important;flex:0 0 74px!important;width:74px!important;min-width:0!important;
+    height:34px!important;padding:0 2px!important;font-size:13px!important;box-sizing:border-box!important
+  }
+  #roster [data-room-inline] select[data-team]{flex-basis:54px!important;width:54px!important}
+  #roster [data-room-inline] select.handicap{flex-basis:41px!important;width:41px!important}
+  #roster [data-room-inline] .room-remove{order:5!important;flex:0 0 30px!important}
+}
 body.lc-pre #menu #setup #goal button:first-child{flex-grow:1.45}
 body.lc-pre #menu #setup #settings select{min-width:66px}
 body.lc-pre #menu #setup #options label{font-size:clamp(12px,1.1vw,16px)}
@@ -18,19 +35,29 @@ body.lc-pre #menu #setup #options label{font-size:clamp(12px,1.1vw,16px)}
 #fever.hot{background:#762838;color:#fff4ab;box-shadow:0 0 7px #ff875d}
 #play #center.hot{box-shadow:0 0 0 3px #fff599,0 0 0 6px #ff9634,0 0 24px 6px #ff74219c}
 #feedback #chance{background:#802446;color:#fff;flex:none;border-inline:2px solid #ffab84}
-#feedback:has(#chance:not([hidden])) :is(#coreHint,#notice,#callout){display:none}
+#chance b{font-weight:inherit;font-variant-numeric:tabular-nums}
+#feedback:has(#chance:not([hidden])) #coreHint,
+#feedback:has(#chance:not([hidden])):has(#callout:not([hidden])) #notice{display:none}
+#feedback:has(#chance:not([hidden])) #callout{flex:0 1 auto}
 #preview.blackout #previewLabel{color:#ffa980;letter-spacing:0;font-size:clamp(10px,1.3vw,16px)}
 #preview.blackout #next{background:repeating-linear-gradient(135deg,#0d0e25 0 6px,#151737 6px 12px);opacity:.85}
 #eventList b{color:var(--blue)}
 #finalName{display:none}
+#scorePrompt{width:min(410px,92vw);text-align:center;border-color:var(--blue)}
+#scorePrompt strong{color:var(--gold);letter-spacing:.13em}
+#scorePrompt h2{margin:12px 0 6px;font-size:clamp(23px,5vw,32px)}
+#scorePrompt p{margin:0 auto 15px;max-width:34ch;line-height:1.35}
+#scorePrompt button{display:block;width:100%;margin:8px 0;padding:10px;font-size:16px;white-space:normal}
+#scorePrompt #continueScore{background:#113d43;color:#85ffdc;border-color:#65ffdc}
+#scorePrompt small{display:block;margin-top:12px;font-variant-numeric:tabular-nums;color:#c0d0f0}
 
 /* The two canvases share a single dimension, including when ranks are open. */
-#play #arena.finale{display:grid;grid-template-columns:min(12vw,128px) auto auto min(12vw,128px);justify-content:center;align-content:stretch;gap:16px}
-#play #arena.finale:has(#playingRanks:not([hidden])){grid-template-columns:min(23vw,245px) min(12vw,128px) auto auto min(12vw,128px)}
+#play #arena.finale{--duel-gap:16px;--duel-width:min(34vw,calc(49cqh - 16px));display:grid;grid-template-columns:min(12vw,128px) auto auto min(12vw,128px);justify-content:center;align-content:stretch;gap:var(--duel-gap)}
+#play #arena.finale:has(#playingRanks:not([hidden])){--duel-width:min(21vw,calc(49cqh - 16px));grid-template-columns:min(23vw,245px) min(12vw,128px) auto auto min(12vw,128px)}
 #arena.finale #west{display:none}
 #arena.finale #preview{order:1}
-#arena.finale #center,#arena.finale #east{position:relative;align-self:center;margin-top:30px;width:min(34vw,calc(49cqh - 16px));aspect-ratio:1/2}
-#arena.finale:has(#playingRanks:not([hidden])) :is(#center,#east){width:min(21vw,calc(49cqh - 16px))}
+#arena.finale #center,#arena.finale #east{position:relative;align-self:center;margin-top:30px;width:var(--duel-width);aspect-ratio:1/2}
+#arena.finale:has(#playingRanks:not([hidden])) :is(#center,#east){width:var(--duel-width)}
 #arena.finale #east{display:block;box-shadow:0 0 0 3px #ff8899,0 0 0 6px var(--ink)}
 #arena.finale #east .rival{display:block;width:100%;max-width:none;height:100%;border:0;border-radius:0;padding:0;box-shadow:none;background:none;opacity:1}
 #arena.finale #east canvas{display:block;width:100%;height:100%;max-height:none;object-fit:fill}
@@ -38,12 +65,26 @@ body.lc-pre #menu #setup #options label{font-size:clamp(12px,1.1vw,16px)}
 #arena.finale #finalName{width:100%}
 #arena.finale .rival .player-name{left:0;width:62%;color:#ffa7b5;justify-content:flex-start}
 #arena.finale .rival>span:last-child{right:0;width:38%;justify-content:end;color:var(--gold)}
+/* Leave the grid tracks in place. Only the surviving group moves, so the
+   well, landing marker and pointer hit area keep the same scale. */
+#arena.finale.solo :is(#east,#target){visibility:hidden;opacity:0;pointer-events:none}
+html:not([data-reduced-effects]) #arena.finale.solo :is(#east,#target){
+ transition:opacity 360ms ease-in 60ms,visibility 0s 420ms
+}
+html:not([data-reduced-effects]) #arena.finale.solo :is(#center,#stats,#playingRanks,#preview){
+ translate:var(--duel-shift) 0;
+ transition:translate 560ms cubic-bezier(.42,0,.24,1) 340ms
+}
+#arena.finale.solo{--duel-shift:calc((var(--duel-width) + var(--duel-gap)) / 2)}
+#arena.finale.solo #preview{--duel-shift:calc((var(--duel-width) + var(--duel-gap)) / -2)}
 @media(max-height:520px) and (orientation:landscape){
  #stats{gap:3px}
  #fever{padding:1px 0 6px}
- #play #arena.finale{gap:9px}
+ #play #arena.finale{--duel-gap:9px}
 }
 @media(max-width:700px) and (orientation:portrait){
+ #arena.finale.solo #center{--duel-shift:calc(25cqw + 3px)}
+ #arena.finale.solo :is(#stats,#preview,#playingRanks){--duel-shift:0px}
  #play #arena.finale,#play #arena.finale:has(#playingRanks:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;grid-template-rows:minmax(0,1fr) 62px 38px;justify-items:center}
  #play #arena.finale:has(#playingRanks:not([hidden])){grid-template-rows:minmax(0,1fr) 62px 38px 16%}
  #play #arena.finale :is(#center,#east){display:block;grid-area:1/1;width:min(44vw,calc(50cqh - 76px));height:auto;margin-top:24px;justify-self:center}
@@ -63,5 +104,7 @@ body.lc-pre #menu #setup #options label{font-size:clamp(12px,1.1vw,16px)}
  #arena.finale #target small{display:none}
  #arena.finale #playingRanks{grid-row:4}
  #eventBar{font-size:13px;gap:6px}
- #feedback:has(#aim:not([hidden])) #chance{display:none}
+ #feedback:has(#chance:not([hidden])){font-size:clamp(12px,3.8vw,16px);gap:4px}
+ #feedback:has(#chance:not([hidden]))>*{padding-inline:4px}
+ #feedback:has(#aim:not([hidden])) #chance>span{display:none}
 }

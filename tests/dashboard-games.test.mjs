@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {tacticalMatch,tacticalTick} from '../app/games/triggerfriends/tactics.mjs'
+import {settle as raceResult} from '../app/games/funtracks/index.mjs'
 import {Dashboard} from '../app/dashboard.mjs'
 import {PartySeries} from '../app/series.mjs'
+import {result as motocrossResult} from '../app/games/motocross/index.mjs'
 import {Match} from '../app/games/bugbusters/match.mjs'
+import {createMatch as galaxyMatch,finalScores as galaxyScores,tick as galaxyTick} from '../app/games/galaxy/engine.mjs'
 import {defaults,choices,coop} from '../app/public/bugbusters/rules.js'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
@@ -14,6 +17,63 @@ const soloOnly=new Set(['castle','thronewars'])
 const schema=JSON.parse(read('docs/landashboard/session-v1.schema.json'))
 const single=schema.$defs.round.properties.gameId.enum
 const party=schema.allOf.find(rule=>rule.if?.properties?.mode?.const==='single').else.properties.rounds.items.properties.gameId.enum
+
+test('Galaxy Survival reports elimination places once, including bot gaps, without a Cup grant',async()=>{
+  const people=[1,2].map(n=>({id:randomUUID(),name:'Test '+n,dashboardProfile:{profileId:String(n).repeat(32)}}))
+  const ids=people.map(p=>p.id)
+  const game=galaxyMatch([...people,{id:'bot',bot:1}],{mode:'survival'},42)
+  game.time=241
+  for(const p of game.players)p.wave=20
+  for(const p of [game.players[1],game.players[2]]){
+    p.hp=1
+    p.bullets.push({id:++p.uid,x:p.x,y:p.y,vx:0,vy:0,t:0})
+    p.think=10
+    p.aimX=p.x;p.aimY=p.y
+    galaxyTick(game)
+  }
+  assert.ok(game.finished)
+  const places=[]
+  for(const p of galaxyScores(game))(places[p.rank-1]??=[]).push(p.id)
+  const sent=[]
+  const api=new Dashboard({store:{load(){},save(){}},request:async body=>{
+    sent.push(body)
+    return {sessionId:body.sessionId,storedRevision:body.revision,result:'accepted'}
+  }})
+  api.schedule=()=>{}
+  api.data.event={connectionId:'test'}
+  const report=api.begin(['galaxy'],people,null)
+  report.start(0,0,ids)
+  report.finish({participants:ids,places,dnfIds:[]})
+  await api.flush()
+  const body=sent.at(-1)
+  assert.equal(body.grantId,null)
+  assert.equal(body.rounds.length,1)
+  assert.equal(body.rounds[0].gameId,'galaxy')
+  assert.deepEqual(body.rounds[0].dnfIds??[],[])
+  assert.deepEqual(body.rounds[0].awards.map(a=>a.place),[1,3])
+  assert.deepEqual(body.players.map(p=>p.totalPoints),[5,1])
+})
+
+test('Mini Motocross exports a Sudden Death round with no starters without a podium or cup grant',async()=>{
+  const people=[1,2].map(n=>({id:randomUUID(),name:'Test '+n,dashboardProfile:{profileId:String(n).repeat(32)}}))
+  const ids=people.map(p=>p.id)
+  const result=motocrossResult(ids.map(id=>({id,dnf:true,noStart:true,x:0})), 'sudden')
+  let body
+  const api=new Dashboard({store:{load(){},save(){}},request:async data=>{
+    body=data
+    return {sessionId:data.sessionId,storedRevision:data.revision,result:'accepted'}
+  }})
+  api.schedule=()=>{}
+  api.data.event={connectionId:'test'}
+  const report=api.begin(['motocross'],people,null)
+  report.start(0,0,ids)
+  report.finish(result)
+  await api.flush()
+  assert.equal(body.grantId,null)
+  assert.deepEqual(body.rounds[0].participantIds,ids)
+  assert.deepEqual(body.rounds[0].dnfIds,ids)
+  assert.deepEqual(body.rounds[0].awards,[])
+})
 
 for(const mode of choices.mode)test('Pixel Plague '+mode+' exports only human places and no automatic cup grant',async()=>{
   const people=[1,2].map(n=>({id:randomUUID(),name:'Test '+n,dashboardProfile:{profileId:String(n).repeat(32)}}))
@@ -84,6 +144,53 @@ for(const mode of [3,4])test('Trigger Squad '+(mode===3?'DE':'CS')+' exports one
   assert.deepEqual(body.players.map(p=>p.totalPoints),[5,0,5,0])
 })
 
+test('Turbo Rally keeps a bot win, tied humans and a retirement without a Cup grant',async()=>{
+  const people=[1,2,3].map(n=>({id:randomUUID(),name:'Test '+n,dashboardProfile:{profileId:String(n).repeat(32)}}))
+  const ids=people.map(p=>p.id)
+  const result=raceResult([{id:'bot',bot:0,finish:120000,slot:3},
+    ...ids.map((id,slot)=>({id,slot,finish:slot===2?null:123456}))])
+  let body
+  const api=new Dashboard({store:{load(){},save(){}},request:async data=>{
+    body=data
+    return {sessionId:data.sessionId,storedRevision:data.revision,result:'accepted'}
+  }})
+  api.schedule=()=>{}
+  api.data.event={connectionId:'test'}
+  const report=api.begin(['funtracks'],people,null)
+  report.start(0,0,ids)
+  report.finish(result)
+  await api.flush()
+  assert.equal(body.grantId,null)
+  assert.equal(body.rounds[0].gameId,'funtracks')
+  assert.deepEqual(body.rounds[0].participantIds,ids)
+  assert.deepEqual(body.rounds[0].awards.map(a=>a.place),[2,2])
+  assert.deepEqual(body.players.map(p=>p.totalPoints),[3,3,0])
+  assert.deepEqual(body.players.map(p=>p.profileId),people.map(p=>p.dashboardProfile.profileId))
+})
+
+test('Turbo Rally reports all twelve synthetic profiles and the podium in finishing order',async()=>{
+  const people=Array.from({length:12},(_,i)=>({id:randomUUID(),name:'Test '+i,dashboardProfile:{profileId:(i+1).toString(16).repeat(32)}}))
+  const ids=people.map(p=>p.id)
+  const result=raceResult(ids.map((id,slot)=>({id,slot,finish:120000-slot*1000})))
+  let body
+  const api=new Dashboard({store:{load(){},save(){}},request:async data=>{
+    body=data
+    return {sessionId:data.sessionId,storedRevision:data.revision,result:'accepted'}
+  }})
+  api.schedule=()=>{}
+  api.data.event={connectionId:'test'}
+  const report=api.begin(['funtracks'],people,null)
+  report.start(0,0,ids)
+  report.finish(result)
+  await api.flush()
+  assert.equal(body.grantId,null)
+  assert.equal(body.rounds[0].gameId,'funtracks')
+  assert.deepEqual(body.rounds[0].participantIds,ids.toReversed())
+  assert.deepEqual(body.rounds[0].awards.map(a=>a.playerId),ids.toReversed().slice(0,3))
+  assert.deepEqual(body.players.map(p=>p.totalPoints),[0,0,0,0,0,0,0,0,0,1,3,5])
+  assert.deepEqual(body.players.map(p=>p.profileId),people.map(p=>p.dashboardProfile.profileId))
+})
+
 test('LANdash contract covers every lobby card once and only supported party games',()=>{
   assert.ok(lobby.length)
   assert.equal(new Set(lobby).size,lobby.length)
@@ -134,3 +241,77 @@ test('LANdash receives each single game and the full party plan, including prior
   assert.ok(sent.every(s=>s.grantId===null))
   assert.deepEqual(api.data.outbox,{})
 })
+
+test('Turbo Rally shares team ranks, sends no extra award fields and keeps DNF outside the podium',async()=>{
+  const people=Array.from({length:6},(_,i)=>({id:randomUUID(),name:'Pair '+i,dashboardProfile:{profileId:String(i+1).repeat(32)}}))
+  const drivers=people.map(({id},slot)=>({id,slot,team:1+slot%3,finish:slot===5?null:60000+slot*800,
+    splits:[21100+slot*320,41500+slot*375],peak:120+slot,firstRank:6-slot}))
+  const result=raceResult(drivers)
+  let body
+  const api=new Dashboard({store:{load(){},save(){}},request:async data=>{
+    body=data
+    return {sessionId:data.sessionId,storedRevision:data.revision,result:'accepted'}
+  }})
+  api.schedule=()=>{}
+  api.data.event={connectionId:'test'}
+  const report=api.begin(['funtracks'],people,null)
+  report.start(0,0,people.map(p=>p.id))
+  report.finish(result)
+  await api.flush()
+  const round=body.rounds[0]
+  assert.equal(body.grantId,null)
+  assert.deepEqual(round.dnfIds,[people[5].id])
+  assert.equal(round.awards.length,5)
+  for(const a of round.awards){
+    assert.equal(a.place,drivers.find(p=>p.id===a.playerId).rank)
+    assert.equal(a.awardedPoints,[0,5,3,1][a.place])
+  }
+})
+
+
+import {cupStage,lastStanding,sprintResult} from '../app/games/funtracks/formats.mjs'
+for(const pairs of [false,true])for(const mode of (pairs?['cup','last']:['cup','last','sprint']))test('Turbo Rally '+mode+(pairs?' pairs':' solo')+' exports one podium with normal LANdash points',async()=>{
+  const people=Array.from({length:4},(_,i)=>({id:randomUUID(),name:'Test '+i,dashboardProfile:{profileId:String(i+1).repeat(32)}}))
+  let drivers=people.map(({id},slot)=>({id,slot,team:pairs?1+slot%2:undefined,rank:slot+1,history:[]}))
+  let result
+  if(mode==='cup'){
+    for(let i=0;i<8;i++){
+      drivers=drivers.map(({id,slot,team,history,cupPoints,cupWins,cupFinishes})=>({
+        id,slot,team,history,cupPoints,cupWins,cupFinishes,finish:slot===3||slot===0&&i===7?null:60000+slot*800
+      }))
+      result=cupStage(drivers).result
+    }
+    assert.equal(drivers[0].rank,1)
+  }else if(mode==='sprint'){
+    for(const p of drivers)if(p.slot!==3)p.bestLap=20000+p.slot*28
+    result=sprintResult(drivers).result
+    assert.equal(drivers[0].rank,1)
+  }else{
+    drivers[1].outAt=28000
+    drivers[2].outAt=20000
+    drivers[3].dnf=true
+    result=lastStanding(drivers,28000).result
+  }
+  let body
+  const api=new Dashboard({store:{load(){},save(){}},request:async data=>{
+    body=data
+    return {sessionId:data.sessionId,storedRevision:data.revision,result:'accepted'}
+  }})
+  api.schedule=()=>{}
+  api.data.event={connectionId:'test'}
+  const report=api.begin(['funtracks'],people,null)
+  report.start(0,0,people.map(p=>p.id))
+  report.finish(result)
+  await api.flush()
+  assert.equal(body.grantId,null)
+  assert.equal(body.rounds.length,1)
+  const [round]=body.rounds
+  assert.deepEqual(round.dnfIds,[people[3].id])
+  assert.equal(round.awards.length,3)
+  if(pairs)assert.deepEqual(drivers.map(p=>p.rank),[1,2,1,null])
+  for(const a of round.awards){
+    assert.equal(a.place,drivers.find(p=>p.id===a.playerId).rank)
+    assert.equal(a.awardedPoints,[0,5,3,1][a.place])
+  }
+})
+

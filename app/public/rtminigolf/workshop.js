@@ -72,3 +72,4 @@ export function islandAt(c,x,y){
   return c.shores.findIndex(loop=>insideLoop(loop,x,y))
 }
 export const examples=[bank,mill,islands]
+

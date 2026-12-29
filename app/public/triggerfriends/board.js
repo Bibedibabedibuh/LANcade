@@ -1,13 +1,14 @@
 import {heldItem} from './armament.js'
 import {casualties,infectedGlow} from './operators.js'
 import {bloodEffects} from './blood.js'
+import {hitMarker} from './hit-marker.js'
 import {sector,tracerLine} from './feedback.js'
 import {spatialScene} from './spatial.js'
 import {colors,teams} from './modes.js'
 import {defaultTarget,follow} from './camera.js'
-import {RATE,workshop,widthFor,weapons,spread,solids,trace,sees,clamp,NEAR,REACH,HALF} from './rules.js'
+import {RATE,workshop,widthFor,weapons,spread,solids,nearbySolids,trace,sees,clamp,NEAR,REACH,HALF} from './rules.js'
 import {effects,fxReady} from './effects.js'
-import {fieldReady,terrain,crate,gate,weapon,pickup,soldier,portrait} from './field.js'
+import {fieldReady,terrain,fallbackTerrain,crate,gate,weapon,pickup,soldier,portrait} from './field.js'
 export const ready=Promise.all([fieldReady,fxReady])
 export const face=portrait
 const tau=Math.PI*2,ink='#101411',cream='#fff5cf',gold='#ffd46b'
@@ -153,10 +154,7 @@ function label(c,p,mine,z,view,px,reserved){
 // on each ray. Never use the light texture as a substitute for host visibility.
 function illuminate(c,base,blocks,p,map,view,broken,spatial){
   const {x,y,a}=p
-  // Only test solids whose bounding box intersects the light's reach.
-  const nearby=blocks.filter(o=>o.radius
-    ?Math.abs(o.x-x)<=REACH+o.radius&&Math.abs(o.y-y)<=REACH+o.radius
-    :o.l<=x+REACH&&o.r>=x-REACH&&o.t<=y+REACH&&o.b>=y-REACH)
+  const nearby=nearbySolids(blocks,x,y,REACH)
   c.save()
   c.beginPath()
   for(let i=0;i<=300;i++){
@@ -204,18 +202,17 @@ function reticle(c,x,y,px,p,t,locked){
     ring(c,0,0,gap+10,'#07101ad9',4)
     ring(c,0,0,gap+10,gold,2,part)
   }
-  if(p.confirmed>=0&&t-p.confirmed<9){
-    c.rotate(Math.PI/4);ticks(gap+2,gap+8,'#75ffca')
-  }
   c.restore()
 }
 
 export function renderer(canvas,{use3d=true}={}){
-  const c=canvas.getContext('2d',{alpha:false}),base=document.createElement('canvas'),field=canvas.parentElement
+  const c=canvas.getContext('2d',{alpha:false}),floor=fallbackTerrain(),field=canvas.parentElement
   const fx=effects(),deaths=casualties(),blood=bloodEffects(),debris={gore:0}
   let layer
   function release(){
     layer?.dispose()
+    blood.reset()
+    floor.clear()
     layer=seed=nowState=null
     canvas.dataset.actors='2d'
   }
@@ -231,14 +228,11 @@ export function renderer(canvas,{use3d=true}={}){
   function accept(s,id,prefs,sound){
     if(seed!==s.seed){
       seed=s.seed;lastCue=lastEvent=0;map=workshop(widthFor(s.players.length),s.arena,s.layout)
-      layer?.dispose();layer=null;blood.reset()
+      layer?.dispose();layer=null;blood.reset();floor.clear()
       if(use3d){
         try{layer=spatialScene(map)}catch(error){console.warn('Trigger Squad 3D',error)}
       }
       nowState=null;opened=map.doors.map(()=>0);fx.reset();resize()
-      const tile=clamp(Math.round(canvas.width*2/map.W),24,56)
-      base.width=map.W*tile;base.height=map.H*tile
-      terrain(base,map)
       focus=view=lastFrame=null;frames=[]
     }
     if(!nowState||nowState.broken!==s.broken||nowState.open!==s.open)blocks=solids(map,s.broken,s.open)
@@ -325,10 +319,12 @@ export function renderer(canvas,{use3d=true}={}){
     }
     const center=me?{...me,alive:true}:{x:view.x+view.w/2,y:view.y+view.h/2}
     const stains=blood.active(prefs.gore)?ctx=>blood.draw(ctx,t,prefs.gore,view.x,view.y,view.w,view.h,s,blocks):null
-    const mesh=!!layer?.paint(c,center,view.w,opened,s.broken,null,rigs.concat(deaths.list),t,drops,[],null,prefs.tilt,stains)
+    const mesh=!!layer?.paint(c,center,view.w,opened,s.broken,null,rigs.concat(deaths.list),t,drops,[],null,prefs.tilt,stains,blood.airborne)
     canvas.dataset.renderer=mesh?'webgl2':'2d'
     canvas.dataset.actors=mesh?'3d':'2d'
+    let base
     if(!mesh){
+      base=floor.get(map,clamp(Math.round(canvas.width*2/map.W),24,56))
       ground(c,base,map,view,s.broken)
       c.fillStyle=own?'#020a1cb5':'#02101b58';c.fillRect(view.x,view.y,view.w,view.h)
     }
@@ -375,6 +371,7 @@ export function renderer(canvas,{use3d=true}={}){
     }
     for(const p of infected)zombie(c,p,t,z,mesh)
     for(const actor of shown)figure(c,actor,actor.id===id,t,z,locked,mesh)
+    if(!mesh)blood.spray2d(c,t)
     c.restore()
     c.lineWidth=.09;c.strokeStyle='#966438';c.strokeRect(0,0,map.W,map.H)
     const target=me&&s.watching==null&&(cursor||fallback(angle))
@@ -389,7 +386,12 @@ export function renderer(canvas,{use3d=true}={}){
       reserved.push({x:view.x+target.x*view.w,y:view.y+target.y*view.h,w:18/px,h:18/px})
     }
     for(const p of shown)label(c,p,p.id===id,z,view,px,reserved)
-    if(target)reticle(c,view.x+target.x*view.w,view.y+target.y*view.h,px,own,t,locked)
+    if(target){
+      const x=target.x*960,y=target.y*480
+      c.setTransform(canvas.width/960,0,0,canvas.width/960,0,0)
+      reticle(c,x,y,cssWidth/960,own,t,locked)
+      hitMarker(c,s.t,own.confirmed,x,y)
+    }
   }
   return {resize,accept,prepare,fallback,draw,release}
 }

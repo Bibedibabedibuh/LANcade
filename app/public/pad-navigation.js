@@ -8,6 +8,7 @@
     rtminigolf:[['results'],['setup'],['watchBar']],
     tauziehen:[['setup','header']],
     cableclash:[['results'],['menu']],
+    funtracks:[['setup','header']],
     motocross:[['setup','header']],
     jetpackjumble:[['setup','header']],
     hoehenrausch:[['setup','header']],
@@ -87,6 +88,8 @@
         return
       }
       let next=doc.querySelector('dialog[open]'),extra
+      // The practice board uses the player's in-game bindings, including A/B for rotation.
+      if(game==='bugbusters'&&next?.id==='practice'){blocked=true;panel=null;return}
       if(!next)for(const [id,other] of menus[game]){
         const node=doc.getElementById(id)
         if(node&&!node.hidden){next=node;extra=other;break}

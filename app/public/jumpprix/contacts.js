@@ -13,7 +13,8 @@ function shadow(s,f,x,y,size,light){
   const u=x-cx
   if(u<0||u>255||y-cy>223||y-cy<0)return
   let floor=(y+4)&~15
-  if(floor<y-4)floor+=16
+  // On a slope the feet can already be inside the first solid cell.
+  if(floor<y-4&&(!f.ultra||!solid(tileAt(r,x,floor))))floor+=16
   for(;floor<y+91;floor+=16)if(solid(tileAt(r,x,floor)))break
   if(floor>=y+91||floor-cy>=224)return
   const v=floor-cy,gap=Math.max(0,floor-y)
@@ -23,11 +24,23 @@ function shadow(s,f,x,y,size,light){
   for(let dx=-radius;dx<=radius;dx++){
     const sx=u+dx+offset
     if(sx<0||sx>=256)continue
+    let surface=v
+    if(f.ultra){
+      // Follow each visible column of the supporting tile. Do not project
+      // a horizontal strip through a ledge or onto a neighbouring bush.
+      if(!solid(tileAt(r,sx+cx,floor)))continue
+      while(surface<v+16&&s.kind[surface*256+sx]!==land)surface++
+      if(surface>=v+16||surface+cy<y-4)continue
+    }
     for(let dy=0;dy<3;dy++){
-      const i=(v+dy)*256+sx
+      const i=(surface+dy)*256+sx
       if(s.kind[i]!==land)continue
       const d=(dx/radius)**2+dy*.29
-      if(d<1.1)s.pixels[i]=mix(s.pixels[i],rgb(13,9,39),(d<.48?.47:.24)*(1-gap/110))
+      if(f.ultra){
+        const height=Math.max(0,surface+cy-y)
+        if(d<1&&(s.pixels[i]&0xffffff)&&height<91)
+          s.pixels[i]=mix(s.pixels[i],rgb(13,9,39),(.12+.46*(1-d))*(1-height/102))
+      }else if(d<1.1)s.pixels[i]=mix(s.pixels[i],rgb(13,9,39),(d<.48?.47:.24)*(1-gap/110))
     }
   }
 }
@@ -94,9 +107,12 @@ function scenery(s,f){
       const step=f.weather.kind==='wind'?.16:.054
       const bend=Math.round(Math.sin((f.ultra?time*.05+f.weather.drift*.06:time*step)+u*.16))
       for(const dx of [3,11]){
-        if(s.kind[y*256+x+dx]!==land)continue
-        s.dot(x+dx,y-1,grass,.79,true)
-        s.dot(x+dx+bend,y-2,grass,.66,true)
+        const seed=f.ultra?noise(u+dx+v*113):0
+        const px=x+dx+Math.floor(seed*4),i=y*256+px
+        if(px<0||px>255||s.kind[i]!==land)continue
+        const lip=f.ultra&&s.kind[i-256]===land&&f.base[i-256]===0?1:0
+        s.dot(px,y-1-lip,grass,.79,true)
+        if(seed<.73)s.dot(px+bend,y-2-lip,grass,.66,true)
       }
     }
     if(solid(tileAt(r,u,v+16)))continue

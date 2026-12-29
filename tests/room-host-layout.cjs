@@ -46,6 +46,16 @@ async function run(){
   if(process.env.LC_ONLY&&!process.env.LC_ONLY.split(',').includes(id))continue
   console.log('Checking',id)
   const h=await enter(host,id),g=await enter(guest,id)
+  for(const frame of [h,g]){
+    const average=frame.locator('.room-tabs .room-average[aria-disabled=true]')
+    await average.waitFor()
+    assert.equal(await frame.locator('.room-stars:visible,.room-rate-now:visible').count(),0)
+    assert.equal(await frame.locator('.room-vote-count').textContent(),'(0)')
+    assert.match(await average.getAttribute('aria-description'),/LANdash anmelden/)
+    assert(await average.isDisabled())
+    await average.dispatchEvent('click')
+    assert.equal(await frame.locator('.room-stars:visible').count(),0)
+  }
   const separate=['aimgott','brickstorm','cableclash','castle','kart95','triggerfriends'].includes(id)
   for(const frame of [h,g]){
     assert.equal(await frame.locator('.room-tab:visible').count(),separate?3:2,id)
@@ -68,6 +78,16 @@ async function run(){
           assert.equal(await field.locator('xpath=ancestor::details').count(),0)
           assert(await field.evaluate(el=>el.getBoundingClientRect().bottom<=
             el.closest('.room-content').getBoundingClientRect().bottom+1),id+' fits without scrolling '+key)
+        }
+        if(id==='rohrkrepierer'){
+          const layout=await page.locator('#tiebreak').evaluate(input=>{
+            const label=input.closest('label')
+            const text=document.createRange()
+            text.selectNodeContents(label)
+            const lines=[...text.getClientRects()].filter(r=>r.left>=input.getBoundingClientRect().right&&r.width>0)
+            return {full:Math.abs(label.offsetWidth-label.parentElement.clientWidth)<=1,lines:lines.length}
+          })
+          assert.deepEqual(layout,{full:true,lines:1},'Sudden Death spans both columns on one line')
         }
       }
       for(const summary of await page.locator('details.host-fold:not([open])>summary:visible').all())await summary.click()
@@ -103,9 +123,9 @@ async function run(){
   const choices={
     aimgott:['#modeChoices [data-mode]',5],brickstorm:['#rules button,#goal button',6],
     bugbusters:['#mode option',9],cableclash:['#mode option',3],castle:['select[data-key=mode] option',3],
-    dagebaem:['.mode-options [data-mode]',4],galaxy:['#modeChoices button',6],galopp:['#course option',8],
+    dagebaem:['.mode-options [data-mode]',4],galaxy:['#modeChoices button',5],galopp:['#course option',8],
     jetpackjumble:['#mode option',2],jumpprix:['#contest option',3],kart95:['#mode option,#format option,#balloons option',11],
-    motocross:['#raceMode option',4],panic:['#modes button',4],rohrkrepierer:['#variant option',4],
+    funtracks:['#raceMode option',4],motocross:['#raceMode option',4],panic:['#modes button',4],rohrkrepierer:['#variant option',4],
     rtminigolf:['#scoreMode option',2],thronewars:['#warModes button',3],
     toyboxtnt:['#mode option',4],triggerfriends:['#mode option,#teams option',7]
   }[id]
@@ -118,6 +138,30 @@ async function run(){
       assert(tips.every(text=>text?.length>=12),id+' missing mode tooltip '+JSON.stringify(tips))
       assert.equal(new Set(tips).size,count,id+' distinct mode tooltips')
     }
+  }
+  if(id==='funtracks'){
+    const mode=h.locator('#raceMode'),hint=h.locator('#lc-hint')
+    await mode.click()
+    for(const row of await mode.locator('option').all()){
+      await row.hover()
+      await hint.filter({hasText:await row.getAttribute('data-tip')}).waitFor()
+    }
+    await host.keyboard.press('Escape')
+    await mode.click()
+    await host.keyboard.press('ArrowDown')
+    await hint.filter({hasText:await mode.locator('option').nth(1).getAttribute('data-tip')}).waitFor()
+    await host.keyboard.press('Escape')
+    assert.equal(await mode.inputValue(),'solo')
+    await mode.selectOption('sprint')
+    await h.locator('#sprintMinutes:enabled').waitFor()
+    await h.locator('#sprintMinutes').selectOption('8')
+    await g.locator('#sprintMinutes:disabled option[value="8"]:checked').waitFor({state:'attached'})
+    assert.ok(await h.locator('#lapCount').isHidden())
+    await mode.selectOption('solo')
+    await h.locator('#lapCount:enabled').waitFor()
+    const guestMode=g.locator('#raceMode:disabled')
+    await guestMode.hover()
+    await g.locator('#lc-hint').filter({hasText:await guestMode.locator('option:checked').getAttribute('data-tip')}).waitFor()
   }
   if(id==='motocross'){
     const mode=h.locator('#raceMode'),hint=h.locator('#lc-hint')
@@ -179,6 +223,26 @@ async function run(){
       await g.locator(selector+'[aria-pressed=true]:disabled').waitFor()
       assert.equal(await g.locator('#warModes [aria-pressed=true]').count(),1)
     }
+    const original=await h.locator('#size').inputValue()
+    await h.locator('#size').selectOption('3')
+    await g.locator('#balanceHint').getByText(/Ungleiche Teams/).waitFor()
+    assert.deepEqual(await g.locator('#teamTotals thead th').allTextContents(),['Team','Plätze','Burgen','Start-LP'])
+    assert.deepEqual(await g.locator('#teamTotals tbody tr').last().locator('td').allTextContents(),['1','1','1500'])
+    assert.equal(await g.locator('#reviewBalance').isVisible(),false)
+    await h.locator('#reviewBalance').click()
+    assert.equal(await h.locator('#balanceResult').innerText(),'2 gegen 2')
+    assert.equal(await h.locator('#balanceChanges li').count(),1)
+    assert.match(await h.locator('#balanceChanges').innerText(),/Bot 4/)
+    assert.equal(await h.locator('#balanceChanges li>span').last().innerText(),'Team 2 · Burg 2')
+    assert.ok(await h.locator('#teamBalance').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    await h.locator('#cancelBalance').click()
+    assert.equal(await h.locator('#size').inputValue(),'3')
+    await h.locator('#reviewBalance').click()
+    await h.locator('#applyBalance').click()
+    await g.locator('#balanceHint').waitFor({state:'hidden'})
+    assert.deepEqual(await g.locator('#teamTotals tbody tr').last().locator('td').allTextContents(),['2','1','3000'])
+    assert.equal(await h.locator('#size').inputValue(),'4')
+    if(original!=='4')await h.locator('#size').selectOption(original)
   }
   if(id==='jetpackjumble'){
     await h.locator('#repeat').check()
@@ -254,12 +318,20 @@ async function run(){
     await g.locator('#switches:disabled').waitFor()
   }
   if(id==='triggerfriends'){
+    await h.locator('#briefing').filter({hasText:'Sichere A und B'}).waitFor()
+    await h.locator('#missionHelp').selectOption('0')
+    assert(await h.locator('#briefing').isHidden())
+    await g.locator('#briefing').filter({hasText:'Bring die Bombe'}).waitFor()
+    await h.locator('#missionHelp').selectOption('1')
     await h.locator('#mode').selectOption('2')
     await g.locator('#layout:disabled').waitFor()
+    assert(await g.locator('#briefing').isHidden())
+    assert(await h.locator('#missionHelp').isHidden())
     await g.locator('[aria-controls="room-page-1"]').click()
     await g.locator('#waveDuration:disabled').waitFor()
     assert(await g.locator('#fuse').isHidden())
     await h.locator('#mode').selectOption('4')
+    await h.locator('#briefing').filter({hasText:'EVAC'}).waitFor()
     await g.locator('#winTarget:disabled').waitFor()
     assert(await g.locator('#room-page-1 .host-title:visible').filter({hasText:'Bombe'}).isHidden())
     await h.locator('#mode').selectOption('3')
@@ -293,6 +365,9 @@ async function run(){
    await page.click('#back')
    if(await page.isVisible('#accept'))await page.click('#accept')
    await page.waitForSelector('#home:visible')
+   const card=page.locator('.card[data-game='+id+'] .card-rating')
+   await card.waitFor()
+   assert.equal(await card.textContent(),'–(0)',id)
   }
   const end=host.locator('[data-game='+id+'] .end')
   if(await end.isVisible()){

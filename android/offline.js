@@ -2,6 +2,11 @@
 ;(() => {
   // Menu focus belongs to the room once its iframe is mounted.
   const home = document.querySelector('#home')
+  if(document.documentElement.dataset.handheld === 'lan'){
+    document.querySelector('#who .accountHint').textContent='Dein LANdash-Profil gilt für diese Party. Die Anmeldung endet mit dem Android-Host.'
+  }
+  if(document.documentElement.dataset.handheld === 'offline') home.querySelector('h1').textContent='Offline spielen'
+  if (!navigator.userAgent.includes('LANcadeHandheld/1')) return
   const cards = [...document.querySelectorAll('#gameCards article .enter')]
   let previous = []
   function poll() {
@@ -20,7 +25,10 @@
     const current = cards.indexOf(document.activeElement)
     if (!step && !pressed[0] && !pressed[9]) return
     if (!step && current >= 0) return cards[current].click()
-    const next = cards[current < 0 ? 0 : Math.min(cards.length-1, Math.max(0,current+step))]
+    let index = current < 0 ? 0 : current+step
+    while (step && cards[index]?.disabled) index += step
+    const next = cards[index]
+    if (!next || next.disabled) return
     next?.focus({preventScroll:true})
     next?.closest('article').scrollIntoView({block:'nearest'})
   }

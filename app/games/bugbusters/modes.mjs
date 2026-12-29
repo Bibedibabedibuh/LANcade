@@ -17,9 +17,10 @@ export function newRound(m){
 export function rotate(m){
  const fields=m.players.map(p=>p.board)
  for(const [i,p] of m.players.entries()){
+  m.discardInputs(p,'handover')
   p.board=fields[(i+1)%fields.length]
   p.finished=p.board.finish!=null&&p.board.phase==='settled'
-  p.turn++;p.queue.length=0;p.planned=null;p.moves=[];p.progress=p.board.index
+  p.turn++;p.planned=null;p.moves=[];p.progress=p.board.index
   p.lastLeft=null
  }
  m.nextEvent+=swapMs

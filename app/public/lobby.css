@@ -13,7 +13,7 @@ h1,h2,h3{font-family:var(--head);font-weight:800;line-height:1}
 .grow{flex:1}
 .wrap{width:min(1310px,92%);margin:auto}
 header{border-bottom:1px solid #262940;background:#0b0e1cd9}
-.top,.section,.title,.actions,.facts,.sceneTop,.sceneTop span,.soft,footer,#role,#status,.facts>span{display:flex;align-items:center}
+.top,.section,.title,.actions,.sceneTop,.sceneTop span,.soft,footer,#role,#status,.facts>span{display:flex;align-items:center}
 .top{height:78px;gap:24px}
 .language{display:inline-flex;flex:none;gap:1px;padding:3px;border-radius:10px;background:#1a2038;border:1px solid #353d5c;color:#b5beda;font-size:13px;font-weight:800}
 .language span{padding:7px;border-radius:6px;line-height:1}
@@ -106,10 +106,8 @@ article:has(.enter:not(:disabled):hover) canvas{transform:scale(1.05)}
 .art h3{color:white;font-size:min(12.7cqw,68px);letter-spacing:-.02em;white-space:nowrap;position:absolute;bottom:3%;left:5.5%;text-shadow:0 4px 0 #080c18,0 6px 15px #10102b}
 .art h3 span{color:var(--tone)}
 .bottom{padding:8px 20px 20px}
-.facts{justify-content:space-between;font-size:16px;color:#c1c6df;margin-bottom:18px;gap:7px}
-.facts>span{gap:7px}
+.facts{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;min-height:28px;font-size:16px;color:#c1c6df;margin-bottom:18px;gap:7px}
 .facts b{font-size:15px;white-space:nowrap}
-.facts svg{width:18px;height:18px}
 .actions{gap:9px}
 .enter,.primary,#accept{flex:1;min-height:47px;font-weight:800;font-size:17px;border-radius:10px;gap:9px;background:var(--tone,var(--accent));color:#0c1323}
 .enter:disabled{color:#a6abc4;background:#242a40;font-size:16px}
@@ -304,9 +302,8 @@ article.card{flex-direction:row;border-radius:14px;min-height:130px}
 .art:after{background:linear-gradient(90deg,transparent 70%,var(--panel)),linear-gradient(0deg,#0b1021e8,transparent 65%)}
 .art h3{bottom:11%}
 .bottom{flex:1;display:flex;justify-content:center;flex-direction:column;margin:0;padding:13px 12px 13px 6px}
-.facts{font-size:15px;gap:6px;flex-direction:column;align-items:flex-start;margin-bottom:11px}
+.facts{font-size:15px;gap:6px;margin-bottom:11px}
 .facts b{font-size:13px}
-.facts svg{width:15px;height:15px}
 .actions{gap:5px}
 .enter,.enter:disabled{font-size:14px;min-height:42px;gap:4px}
 .enter svg{width:15px}
@@ -359,17 +356,50 @@ article.card[data-room=done]{--room:#abbad7}
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   box-shadow:inset 0 0 0 1px var(--room)
 }
-/* Reserve the same row for the player range and occupied seats. */
-.card .facts>span:last-child{min-height:28px}
+/* Keep the rating in the same column when a room opens or the plan changes. */
+.card .facts>span:first-child{overflow-wrap:anywhere}
+.card-count{margin-right:4px}
+.card-rating:not([hidden]){
+  grid-column:3;justify-self:end;display:flex;align-items:center;gap:5px;
+  padding:5px 9px;border-radius:20px;background:#0b1225ed;color:#ffda76;
+  box-shadow:inset 0 0 0 1px #ffffff24;font:700 14px/18px var(--lc-body);
+  font-variant-numeric:tabular-nums;white-space:nowrap
+}
+.card-rating:before,.exit-stars label:before{content:'';width:15px;height:15px;background:currentColor;
+  clip-path:polygon(50% 1%,65% 33%,100% 38%,74% 63%,80% 98%,50% 81%,20% 98%,26% 63%,0 38%,35% 33%)}
+#exitRating{width:min(380px,94%);text-align:center}
+#exitRatingGame{color:var(--lc-mint);font-size:16px}
+#exitRatingTitle{padding:0;margin-top:8px;font-size:clamp(23px,6vw,29px);line-height:1.12;text-wrap:balance}
+.exit-stars{display:flex;justify-content:center;margin:16px 0 22px}
+.exit-stars label{position:relative;display:grid;place-items:center;width:52px;min-height:48px;color:#586784;border-radius:10px}
+.exit-stars label:before{width:76%;height:auto;aspect-ratio:1}
+.exit-stars input{position:absolute;inset:0;opacity:0;height:100%;margin:0}
+.exit-stars label:has(:focus-visible){outline:2px solid white}
+.exit-stars label:is(:has(:checked),:has(~ label :checked)){color:#ffda76}
+@media (hover:hover){
+  .exit-stars:has(label:hover) label{color:#586784}
+  .exit-stars:has(label:hover) label:is(:hover,:has(~ label:hover)){color:#ffda76}
+}
+#exitRating .actions button{flex:1;min-height:44px}
+#sendRating:disabled{opacity:.45}
+.card-rating span{font-size:13px;color:#d4dff2;font-weight:600}
+@container (max-width:245px){
+  .card-rating:not([hidden]){font-size:13px;padding:3px 6px;gap:4px}
+}
+@container (min-width:206px) and (max-width:285px){
+  .games .card .facts{grid-template-columns:minmax(0,1fr) auto;min-height:2lh;row-gap:0}
+  .card .facts .card-rating{grid-column:2;grid-row:1 / 3}
+  .card .facts>span:first-child:has(+.card-count[hidden]){grid-row:1 / 3}
+  .card-count{grid-column:1}
+}
 .roomBadge{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:7px;
   background:#080e1cf5;color:var(--room);padding:5px 10px;border-radius:8px;
   font:800 13px Barlow;letter-spacing:.07em;text-transform:uppercase;pointer-events:none}
 .roomBadge:before{content:'';background:currentColor;width:8px;height:8px;border-radius:50%;animation:roomPulse 3s ease-in-out infinite}
 @keyframes roomPulse{50%{box-shadow:0 0 9px 2px currentColor}}
 .card[data-room] .facts>span:first-child{color:var(--room);font-weight:700}
-.card[data-room] .facts>span:last-child{color:white}
-.card[data-room] .facts svg{display:none}
-.roomFaces{display:flex;padding-left:6px;align-items:center}
+.card[data-room] .card-count{color:white}
+.roomFaces{position:absolute;left:10px;top:41px;display:flex;padding-left:6px;align-items:center}
 .roomFaces :is(.avatar,small){box-sizing:border-box;width:28px;height:28px;border-radius:50%;border:2px solid #11192c;margin-left:-6px;background:#293957;object-fit:cover}
 .roomFaces small{font:700 12px/24px Barlow;text-align:center}
 #home #gameCards .card button.end{position:absolute;right:8px;top:8px;background:#0b1225e8;height:35px;width:35px;padding:4px;z-index:1}
@@ -389,17 +419,15 @@ article.card[data-room=done]{--room:#abbad7}
   .card .actions button.watch svg{width:21px}
 }
 @container(max-width:205px){
-  .card .facts>span:first-child{min-height:2lh}
-  .card .facts{flex-direction:column;align-items:flex-start;gap:3px}
+  .card .facts>span:first-child{grid-column:1 / -1;min-height:2lh}
+  .card .facts{gap:3px}
   .lc-ui .card .actions:has(.watch:not([hidden])) button.enter{font-size:14px}
   .card .actions:has(.watch:not([hidden])) .enter svg{display:none}
-  .card .facts>span:last-child{min-height:23px}
   .roomFaces :is(.avatar,small){width:23px;height:23px;line-height:19px}
 }
 @container(max-width:139px){
   .card .actions:has(.watch:not([hidden])){grid-template-columns:1fr 36px;gap:4px}
   #home .card .actions:has(.watch:not([hidden])) button.enter{font-size:12px}
-  .card .facts>span:last-child{min-height:20px}
   .roomFaces :is(.avatar,small){width:20px;height:20px;line-height:16px}
 }
 
@@ -407,7 +435,7 @@ article.card[data-room=done]{--room:#abbad7}
   #home #gameCards .card button.end{top:auto;bottom:5px;left:5px;right:auto;width:31px;height:31px}
   #golfArt{height:min(100%,65cqw);mask-image:linear-gradient(black 70%,transparent)}
   #gameCards .card .actions button.enter{min-height:47px}
-  .card .facts>span:first-child{min-height:2lh}
+  .roomFaces{top:32px;left:7px}
   .card .art h3{bottom:38px}
   .roomBadge{font-size:11px;top:7px;left:7px;padding:4px 7px}
 }

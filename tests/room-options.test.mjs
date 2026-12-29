@@ -15,6 +15,9 @@ test('every game declares its room options with German and English help',()=>{
   assert.deepEqual(Object.keys(layouts).sort(),games)
   assert.deepEqual(rooms.filter(([,entries])=>!entries.length).map(([id])=>id).sort(),['tauziehen'])
   assert.ok(roomOptions.galopp.some(([selector])=>selector==='#course'))
+  for(const field of ['#raceMode','#teamMode','#lapCount','#sprintMinutes','#mirror','#daylight','#weather']){
+    assert.ok(roomOptions.funtracks.some(([selector])=>selector===field),field)
+  }
   for(const [id,entries] of rooms){
     for(const entry of entries){
       assert.equal(entry.length,5,id)
@@ -28,7 +31,7 @@ test('every game declares its room options with German and English help',()=>{
 })
 
 test('every room has a short goal, two steps and scoring in both languages',()=>{
-  assert.deepEqual(Object.keys(roomGuides).sort(),[...Object.keys(layouts),'jumpprixRace'].sort())
+  assert.deepEqual(Object.keys(roomGuides).sort(),Object.keys(layouts).sort())
   for(const [id,guide] of Object.entries(roomGuides)){
     for(const lines of [guide.de,guide.en]){
       assert.equal(lines.length,4,id)

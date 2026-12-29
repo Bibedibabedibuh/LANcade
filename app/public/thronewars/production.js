@@ -1,5 +1,24 @@
 import {buildTicks,productionTicks} from './kingdoms.js'
 
+// An upgrade restarts this building's clock. Another plot may now finish first.
+export function firstWave(p,tick,end,speed=1){
+  if(p.firstTrained!=null)return
+  const en=globalThis.document?.documentElement.lang==='en'
+  let plot,at=Infinity,build=buildTicks
+  for(const [i,b] of p.plots.entries()){
+    if(!b)continue
+    const next=b.ready+productionTicks*(1+Math.max(0,Math.floor((tick-b.ready)/productionTicks)))
+    if(next<at){plot=i;at=next;build=Math.max(0,b.ready-tick)}
+  }
+  const train=plot==null||build?productionTicks:at-tick
+  const stage=p.plots[plot]?.upgrading?(en?'Upgrade':'Ausbau'):(en?'Build':'Bau')
+  const duration=t=>Math.ceil(t/10)+' s'
+  const timing=(build?stage+' '+duration(build)+' → ':'')+(en?'Train ':'Ausbildung ')+duration(train)
+  const status=plot==null?'':at>end?(en?'Round ends first':'Rundenende vor Ausbildung'):
+    p.full?.[plot]?(en?'Waiting · 3/3 in field':'Wartet · 3/3 im Feld'):''
+  return {plot,status,timing:timing+(speed===2&&plot!=null?' · ≈'+duration((build+train)/2)+' real':'')}
+}
+
 export function buildTimer(b,tick,duration=buildTicks){
   if(!b||tick>=b.ready)return null
   const remaining=b.ready-tick

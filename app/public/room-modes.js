@@ -1,5 +1,13 @@
 // Bind to stable values, never translated labels or the order of options.
 const groups={
+  funtracks:{
+    '#raceMode option':{
+      sprint:['Fahre in der vorgegebenen Zeit beliebig viele Runden. Deine schnellste vollständige Runde zählt.','Run as many laps as you can before time expires. Your quickest complete lap counts.'],
+      solo:['Fahre die gewählte Rundenzahl. Zielplatz und Auszeichnungen bestimmen deine Rennpunkte.','Race the selected number of laps. Finish position and awards determine your race points.'],
+      cup:['Der Cup startet auf der Strecke in der Vorschau. Rennpunkte und Boni zählen über alle acht Strecken.','The Cup starts on the track shown in the preview. Race points and bonuses add up across all eight tracks.'],
+      last:['Nach 20 Sekunden scheidet der Letzte aus, danach alle 8 Sekunden. Der letzte Fahrer oder das letzte Team gewinnt, alternativ der erste Zieleinlauf.','The last car drops out after 20 seconds, then every 8 seconds. Last car or team left wins, or finish first.']
+    }
+  },
   castle:{
     'select[data-key=mode] option':{
       0:['Verteidigt gemeinsam eine Burg gegen die angreifenden Wellen.','Defend a single castle together against the incoming waves.'],

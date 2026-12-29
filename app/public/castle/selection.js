@@ -39,7 +39,9 @@ export function boxHitsHero(hero,poses,{origin,end},depth){
 }
 
 // Hit test from foreground to background, using interpolated screen poses.
-export function pick(team,map,p,poses,depth){
+// A selected hero cannot target itself. For contextual orders only, let
+// the pointer hit the ground or another unit under its moving sprite.
+export function pick(team,map,p,poses,depth,throughHero){
  const mouse=depth?.project(p.x,p.y)
  // Invert the sprite's billboard at its foot, independently of the slope
  // below its roof, banner or head.
@@ -51,7 +53,7 @@ export function pick(team,map,p,poses,depth){
  for(const kind of ['heroes','mobs','pets','buildings']){
   let target,best=Infinity
   for(const a of team[kind]){
-   if(a.hidden)continue
+   if(a.hidden||(kind==='heroes'&&throughHero!=null&&a.id===throughHero))continue
    const pos=poses?.get(a.id)??a
    const size=kind==='buildings'?70:Math.max(30,pos.size??unitSize(a,kind==='heroes'?0:1))
    const d=hitDistance(pos,size,local(pos))

@@ -1,5 +1,5 @@
 // Store rank changes only. The first element is elapsed milliseconds,
-// followed by one rank per immutable seat. Bound memory in Endless.
+// followed by one rank per immutable seat. Bound memory in long matches.
 export function recordRanks(g,rows){
   const n=rows.length,last=g.history.at(-1)
   if(last&&rows.every(p=>last[1+p.slot]===p.rank))return

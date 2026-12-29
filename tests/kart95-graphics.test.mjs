@@ -4,12 +4,34 @@ import {raceEffects,protectionAlpha,suspension,pointLights} from '../app/public/
 import {matchLiquidEdge,surfacePixel,terrainMask,nightPixel,markPanel,headlightAt} from '../app/public/kart95/scene3d.js'
 import {ambientLight} from '../app/public/kart95/weather.js'
 import {layeredSky} from '../app/public/kart95/scenery.js'
+import {panorama} from '../app/public/kart95/race-art.js'
 import {boostAnimation,boostColor,boostLight,paintBoost} from '../app/public/kart95/boost-effects.js'
 import {installPacks} from '../app/games/kart95/packs.mjs'
 import {makeRace,step} from '../app/games/kart95/race.mjs'
 import {course,tracks,classicItems} from '../app/public/kart95/track.js'
 
 installPacks('app/kart95-packs',new Map())
+test('All Super Circuit backdrops rotate as intact panoramas in both directions',()=>{
+  const strip={}
+  for(let i=48;i<92;i++)for(const mirror of [false,true]){
+    const sky=layeredSky(strip,course(i,mirror))
+    for(const [x,y,tick,yaw] of [[0,0,0,0],[20,262,0,0],[114,510,960,2.1],[-100,36,3200,-1.7]])
+      assert.equal(sky({x,y,tick},yaw),strip,tracks[i].name)
+  }
+})
+test('GBA camera pans across the strip seam and returns after a full turn',()=>{
+  const sky={},cam={w:720,f:546,fx:464}
+  function columns(angle){
+    const result=[]
+    panorama({drawImage(src,x){assert.equal(src,sky);result.push(x%512)}},sky,cam,angle,108,true)
+    return result
+  }
+  const start=columns(0)
+  assert.equal(start.length,720)
+  for(let i=1;i<start.length;i++)assert.equal(start[i],(start[i-1]+1)%512)
+  assert.notDeepEqual(columns(Math.PI),start)
+  for(const dir of [-1,1])assert.deepEqual(columns(dir*2*Math.PI),start)
+})
 test('Alpine Pass does not move snow caps with the cloud layer',()=>{
   const strip={}
   for(const i of [24,31,37])for(const mirror of [false,true]){
@@ -93,7 +115,7 @@ test('Boost flames follow the released stage or active mushroom, not charge or s
   assert.equal(boostColor(p),0)
   const colors=['','#19beff','#ff8a15','#ff4dc2','#ffcd08']
   for(const [color,boost] of [[1,{turbo:15,turboLevel:1}],[2,{turbo:80,turboLevel:2}],
-    [3,{turbo:130,turboLevel:3}],[4,{boost:32,turbo:10,turboLevel:2}],[1,{draftBoost:30}],[1,{snesBoost:10}]]){
+    [3,{turbo:130,turboLevel:3}],[4,{boost:32,turbo:10,turboLevel:2}],[1,{snesBoost:10}]]){
     const sample=boostAnimation(),drawn=new Set()
     const state={settings:{speedFx:true},graphics:'deluxe',tick:80}
     sample(state,{...p,...boost})

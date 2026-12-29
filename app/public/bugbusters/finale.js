@@ -3,6 +3,20 @@ import {coop,remaining,goal,survival,hues,closingMs} from './rules.js'
 // Keep the local outcome separate from whichever board the camera followed.
 export function ending(state,p,watching,t){
  const {options,players,progress}=state,mode=options.mode,team=coop(mode)
+ if(state.series){
+  const {number,target,infection,pause}=state.series
+  const won=infection!=null?(pause&&!team?p.finish!=null:!!progress.won):p.rank===1
+  const title=watching&&infection==null?(pause?t('RUNDENENDE','ROUND OVER'):t('ENDSTAND','FINAL SCORE')):
+   pause?(won?t('RUNDENSIEG','ROUND WIN'):t('RUNDE VERLOREN','ROUND LOST')):
+   won?t('GESAMTSIEG','MATCH WON'):t('NIEDERLAGE','DEFEAT')
+  const leaders=players.filter(q=>q.rank===1)
+  const winner=leaders.length===1?leaders[0].name.slice(0,14):t('Gleichstand','Tie')
+  const score=infection!=null?p.wins+' : '+infection+t(' gegen die Infektion',' vs infection'):
+   winner+'  ·  '+(leaders[0]?.wins??0)+'/'+target+t(' Siege',' wins')+
+    (!watching&&!won?t('  ·  Du ','  ·  You ')+p.wins+'/'+target:'')
+  return {won,title,detail:score,start:state.closingStart,
+   caption:t('RUNDE ','ROUND ')+number+(pause?t('  ·  WEITER MIT RUNDE ','  ·  NEXT ROUND ')+(number+1):'  ·  '+t('ENDSTAND','FINAL SCORE'))}
+ }
  const won=team?!!progress.won:players.length===1?p.finish!=null:p.rank===1
  const title=team?(won?t('TEAM-SIEG','TEAM VICTORY'):t('TEAM-NIEDERLAGE','TEAM DEFEAT')):
   watching?t('RUNDENENDE','ROUND OVER'):won?t('SIEG','VICTORY'):t('NIEDERLAGE','DEFEAT')
@@ -113,8 +127,8 @@ export function finale(art,actors,restored){
     const panel=[-383,234,383,234,416,267,416,384,383,417,-383,417,-416,384,-416,267]
     poly(panel,grad(0,234,0,417,won?'#064055':'#551839','#04132f'),color,2)
     for(const side of [-1,1])line([side*245,234,side*383,234,side*416,267],color,6)
-    center(v.mode,0,266,22,color)
-    center(title,0,323,64,white)
+    center(v.finale.caption||v.mode,0,266,22,color)
+    center(title,0,323,title.length>13?50:64,white)
     center(detail,0,387,25,color)
     g.restore()
    }

@@ -56,7 +56,8 @@ async function run(){
     await host.click('#keyDone')
     await press()
     await tap(13)
-    assert.ok(await h.locator(setup+' :focus').count(),game+' menu navigation')
+    // The shared tab bar is mounted outside the game-specific setup panel.
+    assert.ok(await h.locator(setup+' :focus, body > .room-rail > .room-tabs .room-tab:focus').count(),game+' menu navigation')
     const select=h.locator(setup+' select:enabled:visible').first()
     await select.focus()
     await select.evaluate(el=>el.selectedIndex=Array.from(el.options).findIndex(o=>!o.disabled))
@@ -68,18 +69,24 @@ async function run(){
     await host.waitForTimeout(100)
     assert.ok(await select.evaluate(el=>el===document.activeElement),game+' selection retained')
     if(game==='galaxy'){
-      await h.locator('#guide').focus()
+      await h.locator('[aria-controls="room-page-help"]').focus()
       await tap(0)
-      assert.ok(await h.locator('#help').isHidden())
+      assert.ok(await h.locator('#room-page-help').isHidden())
       await tap(3)
-      await h.locator('#help').waitFor()
-      await tap(11)
-      await h.locator('#help').waitFor({state:'hidden'})
+      await h.locator('#room-page-help').waitFor()
+      await h.locator('[aria-controls="room-page-0"]').focus()
+      await tap(3)
+      await h.locator('#room-page-help').waitFor({state:'hidden'})
       await h.locator('#bot').click()
     }
     if(game==='castle'){
+      await h.locator('#enlarge').focus()
+      await tap(3)
+      await h.locator('#mapPreview').waitFor()
+      await tap(11)
+      await h.locator('#mapPreview').waitFor({state:'hidden'})
       await h.locator('#add').click()
-      await h.locator('[data-bot]').first().waitFor()
+      await h.locator('[data-bot]').first().waitFor({state:'attached'})
     }
     await tap(9)
     assert.ok(await h.locator(setup).isVisible())
@@ -97,9 +104,13 @@ async function run(){
     console.log('PASS '+game+' remapped menu, stick, start')
     await host.click('#back')
     if(await host.isVisible('#confirm'))await host.click('#accept')
-    await host.click('[data-game="'+game+'"] .end')
-    await host.click('#accept')
-    await host.locator('[data-game="'+game+'"] .end').waitFor({state:'hidden'})
+    await host.locator('#game').waitFor({state:'hidden'})
+    const end=host.locator('[data-game="'+game+'"] .end')
+    if(await end.isVisible()){
+      await end.click()
+      await host.click('#accept')
+      await end.waitFor({state:'hidden'})
+    }
   }
   assert.deepEqual(errors,[])
 }

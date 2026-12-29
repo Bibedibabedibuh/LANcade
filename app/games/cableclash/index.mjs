@@ -1,6 +1,6 @@
 import {Presentation} from '../../presentation.mjs'
 import {defaults,modes} from './board.mjs'
-import {arenaFlags,preset,extras} from '../../public/cableclash/arena.js'
+import {arenaFlags,preset,extras,closingMs} from '../../public/cableclash/arena.js'
 import {publicStyles,validStyle} from '../../public/cableclash/styles.js'
 import {titles} from './events.mjs'
 import {createRound,advance,input,interval,rank} from './simulation.mjs'
@@ -10,7 +10,7 @@ const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,message)=>{if(ws?.readyState===1)ws.send(JSON.stringify(message))}
 const botNames=['Ping','Crimp','Patch','Switch','Proxy','Router','Byte','Port','Modem','Jitter','Loop']
 export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
-  const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
+  const show=new Presentation(session,clock),clients=new Map([[host.id,seat(host)]]),bots=[]
   const options={...defaults}
   let game,startAt,closed=false,round=0,training=false,lastCountdown
   const player=id=>game?.players.find(p=>p.id===id)
@@ -24,21 +24,31 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       names:roster.map(p=>p.name),playerIds:roster.filter(p=>p.botLevel==null&&!p.dnf).map(p=>p.id),
       spectate:true,replaceable:!game&&bots.length>0,needsBot:!game&&roster.filter(p=>p.online).length<2,training}
   }
-  function broadcast(frame=false){
+  function broadcast(frame=false,resumeId){
     if(closed)return
     const state={phase:status().phase,options,
       session,round,training,hostId:host.id,report:show.snapshot()}
     if(game){
       const {time,w,h,tick,end,players,portals,blocks}=game
       Object.assign(state,{time,w,h,portals,blocks,tick,end,interval:interval(game),countdown:Math.max(0,startAt-clock()),
-        players:players.map(({queue,pending,due,...p})=>p),food:[...game.food.keys()],
+        players:players.map(({queue,pending,due,lastCrash,...p})=>p),food:[...game.food.keys()],
         values:Object.fromEntries([...game.food].filter(([,item])=>item.value>1).map(([c,item])=>[c,item.value])),
         active:game.active,upcoming:game.upcoming,powerCells:Object.fromEntries([...game.food].filter(([,v])=>v.power).map(([c,v])=>[c,v.power])),
         events:game.events})
     }else state.players=lineup()
     const data=JSON.stringify({type:'state',state})
-    for(const c of clients.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
-    broadcastView?.(data)
+    for(const c of clients.values()){
+      if(!online(c)||frame&&c.ws.bufferedAmount>=65536)continue
+      // Include the personal note on reconnect as well. Active players and
+      // spectators still share the pre-serialized public snapshot.
+      const p=player(c.id)
+      const lastCrash=p?.lastCrash&&!p.dnf&&(game.finished||!p.body.length)?p.lastCrash:undefined
+      const ownQueue=p&&c.id===resumeId&&!game.finished&&p.queue.length?p.queue:undefined
+      if(lastCrash||ownQueue){
+        send(c.ws,{type:'state',state:{...state,lastCrash,ownQueue}})
+      }else c.ws.send(data)
+    }
+    broadcastView?.(data,state.phase==='finished')
     if(!frame)onChange?.()
   }
   function update(){
@@ -55,7 +65,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     if(!game.finished)return broadcast(true)
     const people=game.players.filter(p=>p.botLevel==null)
     const awards=titles(game.players,game.rng)
-    show.begin(game.players.length,awards,()=>broadcast())
+    show.begin(game.players.length,awards,()=>broadcast(),closingMs)
     broadcast()
     if(!training)onResult?.({places:game.places,participants:people.map(p=>p.id),dnfIds:people.filter(p=>p.dnf).map(p=>p.id)})
   }
@@ -85,7 +95,10 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(!game||game.finished||m.round!==round||!p||p.dnf)return
       update()
       const accepted=input(game,p,m)
-      send(ws,{type:'ack',seq:p.ack,round,tick:game.tick,steps:p.steps,accepted,queue:p.queue})
+      // A stale request leaves the processed sequence unchanged. Echo its own
+      // number separately so the client can retire just that prediction.
+      send(ws,{type:'ack',seq:p.ack,requestSeq:Number.isSafeInteger(m.seq)?m.seq:null,
+        round,tick:game.tick,steps:p.steps,accepted,queue:p.queue})
       return
     }
     if(game?.finished)show.handle(m,owner,!!p&&!p.dnf)
@@ -123,8 +136,14 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       broadcast()
     }
   }
+  function beforeLeave(){
+    // The timer may not have processed the buzzer yet. Settle the round
+    // before applying a leave or a reconnect timeout at or after the deadline.
+    if(game&&!game.finished&&clock()-startAt>=game.end)update()
+  }
   function remove(c){
     if(closed||c.ws||c.id===host.id||clients.get(c.id)!==c)return
+    beforeLeave()
     clients.delete(c.id)
     const p=player(c.id)
     if(p&&!game.finished){
@@ -146,13 +165,13 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     if(c.id!==host.id)c.timer=setTimeout(()=>remove(c),15000).unref()
     broadcast()
   }
-  function updateUser(user){
+  function updateUser(user,resumeId){
     const c=clients.get(user.id)
     if(!c)return
     Object.assign(c,seat(user))
     const p=player(c.id)
     if(p)Object.assign(p,seat(user),{online:online(c)})
-    broadcast()
+    broadcast(false,resumeId)
   }
   function connect(ws,user){
     if(closed||!clients.has(user.id)&&clients.size>=12)return ws.close(4001)
@@ -171,7 +190,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(typeof m?.type==='string')handle(c,ws,m)
     })
     send(ws,{type:'welcome',id:c.id})
-    updateUser(user)
+    updateUser(user,c.id)
   }
   function watch(ws,user){
     send(ws,{type:'welcome',id:user.id,watch:true})
@@ -192,5 +211,5 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     for(const c of clients.values()){clearTimeout(c.timer);c.ws?.close(4001)}
     clients.clear()
   }
-  return {connect,watch,leave,close,updateUser,status,presentationDone:show.finished}
+  return {connect,watch,beforeLeave,leave,close,updateUser,status,presentationDone:show.finished}
 }

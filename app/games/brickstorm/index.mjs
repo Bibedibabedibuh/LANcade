@@ -6,7 +6,8 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
   const clients=new Map(),bots=[],options={...defaults}
   const handicaps=new Map()
   const podium=new Presentation(session)
-  let match,closed=false,previous=performance.now(),carry=0,fast=false
+  let choice,askedRound
+  let match,gameNo=0,closed=false,previous=performance.now(),carry=0,fast=false
   const phase=()=>!match?'waiting':match.phase==='break'?'running':match.phase
   const seats=()=>[...clients.values()].sort((a,b)=>Number(b.id===host.id)-Number(a.id===host.id)).concat(bots).slice(0,12)
   const roster=()=>match?.players||seats()
@@ -16,15 +17,28 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     const removed=bots.splice(Math.max(0,12-clients.size-Number(!clients.has(host.id))))
     for(const bot of removed)handicaps.delete(bot.id)
   }
-  function send(ws,data){
-    if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(data)
+  function send(ws,data,client){
+    if(ws.readyState!==1||ws.bufferedAmount>=65536)return
+    // Private [signed sequence, milliseconds on host] pairs. Keep the shared
+    // snapshot serialized once, even when several players are measuring.
+    const pending=client?.timings
+    if(pending?.length){
+      if(match?.round===client.timingRound&&gameNo===client.timingGame){
+        const now=performance.now()
+        for(let i=1;i<pending.length;i+=2)pending[i]=Math.round(now-pending[i])
+        data=data.slice(0,-1)+',"d":'+JSON.stringify(pending)+'}'
+      }
+      pending.length=0
+    }
+    ws.send(data)
   }
   function broadcast(change=false){
     const frame=match?match.view():{phase:'waiting',players:lineup().map(({level,...p})=>({...p,cpu:level}))}
     frame.report=podium.snapshot()
-    const data=JSON.stringify({...frame,session,options,fast})
+    if(choice)frame.scoreChoice={id:choice.id,win:choice.win,ms:Math.max(0,choice.until-performance.now())}
+    const data=JSON.stringify({...frame,gameNo,session,options,fast})
     broadcastView?.(data)
-    for(const c of clients.values())send(c.ws,data)
+    for(const c of clients.values())send(c.ws,data,c)
     if(change)onChange()
   }
   function endRound(){
@@ -38,10 +52,52 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
         participants:match.players.filter(p=>p.level===undefined).map(p=>p.id),presentationDone:podium.finished})
     }
   }
+  function winsWithBonuses(id){
+    const {order}=match.roundResult()
+    return order[0].id===id&&order[1]?.rank!==1
+  }
+  function offerFinish(now){
+    if(askedRound===match.round)return
+    const id=match.scoreLeader()
+    if(!id||!clients.has(id))return
+    choice={id,win:winsWithBonuses(id),until:now+10000}
+    askedRound=match.round
+    carry=0
+    onPause?.(true)
+  }
+  function answer(finish){
+    choice=null
+    previous=performance.now()
+    if(finish){
+      match.finishRound()
+      endRound()
+    }else onPause?.(false)
+    broadcast(match.phase==='finished')
+  }
   function command(c,m){
     if(!m||typeof m!=='object')return
+    if(m.type==='scoreChoice'){
+      if(!choice||choice.id!==c.id||m.gameNo!==gameNo||m.round!==match.round||typeof m.finish!=='boolean')return
+      return answer(m.finish&&performance.now()<choice.until)
+    }
     if(m.type==='input'){
-      match?.input(match.players.find(p=>p.id===c.id),m.action,m.id,m.column)
+      if(choice||!match||m.gameNo!==undefined&&m.gameNo!==gameNo||m.round!==undefined&&m.round!==match.round)return
+      // Optional for older clients. Sequence numbers are scoped to this socket.
+      if(m.seq!==undefined){
+        if(!Number.isSafeInteger(m.seq)||m.seq<=(c.lastInput??0))return
+        c.lastInput=m.seq
+      }
+      const p=match.players.find(p=>p.id===c.id)
+      if(m.d!==1||!m.seq||!p||match.phase!=='running')return match.input(p,m.action,m.id,m.column)
+      const received=performance.now(),before=p.board.inputs
+      match.input(p,m.action,m.id,m.column)
+      if(c.timingGame!==gameNo||c.timingRound!==match.round){
+        c.timings=[]
+        c.timingGame=gameNo
+        c.timingRound=match.round
+      }
+      if(c.timings.length>=128)c.timings.splice(0,2)
+      c.timings.push(p.board.inputs>before?m.seq:-m.seq,received)
       return
     }
     if(podium.active){
@@ -66,7 +122,8 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
             let i=1
             while(bots.some(b=>b.id==='bot'+i))i++
             const previous=bots.at(-1),id='bot'+i
-            const team=previous&&options.goal==='team'?previous.team:balance()
+            // A single addition copies the last seat. Bulk fill balances each new seat.
+            const team=!m.fill&&previous&&options.goal==='team'?previous.team:balance()
             if(previous&&handicaps.has(previous.id))handicaps.set(id,handicaps.get(previous.id))
             bots.push({id,name:'Bot '+i,level:previous?.level??m.level,team})
           }
@@ -74,11 +131,13 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       }else if(m.type==='start'){
         const players=lineup()
         if(players.length<2||options.goal==='team'&&new Set(players.map(p=>p.team)).size<2)return
+        gameNo++
+        askedRound=undefined
         match=new Match(players,options)
         onStart?.(players.filter(p=>p.level===undefined).map(p=>p.id))
         previous=performance.now();carry=0
       }else return
-    }else if(m.type==='reset'&&!session){onAbort?.();match=null;podium.stop();fast=false;trim()}
+    }else if(m.type==='reset'&&!session){onAbort?.();match=null;choice=null;podium.stop();fast=false;trim()}
     else if(m.type==='fast'&&match.phase==='running'&&match.players.every(p=>p.level!==undefined||p.board.out)){
       fast=!fast
       carry%=40
@@ -90,6 +149,10 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     if(phase()!=='running')return
     const now=performance.now(),delta=Math.min(500,now-previous)
     previous=now
+    if(choice){
+      if(now>=choice.until)return answer(false)
+      return broadcast()
+    }
     if(podium.active&&!podium.done)return
     for(const p of match.players){
       if(p.level!==undefined||clients.has(p.id))continue
@@ -104,6 +167,10 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       carry-=40
       if(wasRunning&&match.phase!=='running'){endRound();break}
       if(match.phase==='running'&&podium.active){podium.stop();onPause?.(false)}
+      if(options.goal==='score'){
+        offerFinish(now)
+        if(choice)break
+      }
       if(fast&&performance.now()-now>=24)break
     }
     const done=match.phase==='finished'
@@ -114,6 +181,15 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     if(quit)handicaps.delete(id)
     const p=match?.players.find(p=>p.id===id)
     if(quit&&p&&phase()==='running')p.quit=p.board.out=true
+    if(quit&&choice&&p){
+      if(choice.id===id){
+        choice=null
+        onPause?.(false)
+      }else{
+        match.trackRanks()
+        choice.win=winsWithBonuses(choice.id)
+      }
+    }
     broadcast(true)
   }
   return {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {relief} from '../app/public/triggerfriends/surface.js'
+import {relief,floorFinish,partitionLights} from '../app/public/triggerfriends/surface.js'
 import {Scene} from '../app/public/triggerfriends/three.module.min.js'
 import {company} from '../app/public/triggerfriends/operators.js'
 
@@ -16,6 +16,30 @@ test('Surface relief wraps each axis separately on rectangular floors',()=>{
   assert(at(1,0)[0]>128&&at(width-1,0)[0]<128)
   assert(at(0,1)[1]<128&&at(0,height-1)[1]>128)
   assert.deepEqual(at(width-1,height-1),[128,128,255,255])
+})
+
+test('Finish mask follows clipped canal tiles, not bridges, paint or grass',()=>{
+  const width=10,height=6,mask=floorFinish(width,height,2)
+  mask.paint(9,-1,-1,8,6)
+  mask.paint(9,1,0,2,3,true)
+  mask.paint(13,.5,1,3,1)
+  const surface={width,height,getContext:()=>({getImageData:()=>({data:new Uint8Array(4*width*height)})})}
+  const packed=relief(surface,.005,mask.data)
+  const at=(x,y)=>packed[(y*width+x)*4+3]
+  assert.equal(at(2,0),255)
+  assert.equal(at(5,5),255)
+  assert(at(3,2)<180&&at(3,2)>at(0,0))
+  assert.equal(at(6,0),at(9,5))
+  assert.deepEqual(packed.filter((_,i)=>i%4!==3),relief(surface,.005).filter((_,i)=>i%4!==3))
+})
+
+test('Office wall fixtures and light pools share spacing and warm wing threshold',()=>{
+  const lights=[]
+  const collect=(...args)=>lights.push(args)
+  partitionLights(42,8,1,2,1,collect)
+  assert.equal(lights.length,0)
+  partitionLights(42,8,12,2,1,collect)
+  assert.deepEqual(lights,[[39,9,false,6],[45,9,true,6]])
 })
 
 test('Local light changes visible uniforms independently of pose and is reset between frames',()=>{

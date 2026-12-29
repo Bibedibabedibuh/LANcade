@@ -1,5 +1,6 @@
 import {frames} from './sprites.js'
 import {ease} from './motion.js'
+import {TOP} from './rules.js'
 
 const poses=new Image()
 poses.src='poses.png'
@@ -29,7 +30,7 @@ export function actors(c,atlas,sprite,fx,time,reduced){
     if(me)c.drawImage(outlined(sheet,box,id),x-w*8/15,y-h*8/15,w*16/15,h*16/15)
     else c.drawImage(sheet,...box,x-w/2,y-h/2,w,h)
   }
-  function courier(p,m,me,bounce){
+  function courier(p,m,me,bounce,localThrust,stale){
     const a=p.avatar%12
     if(time<=0||p.y===0){
       const step=p.ground/5.6,phase=step%1
@@ -50,7 +51,7 @@ export function actors(c,atlas,sprite,fx,time,reduced){
       return
     }
     const falling=poses.naturalWidth&&(p.vy< -9&&!p.down||time-p.hit<24)
-    if(!falling)fx.jet(-13,10,m.power,p.slot,me)
+    if(!falling&&!stale&&p.tube<=time&&p.y<TOP)fx.jet(-13,10,m.power,p.slot,me,p.y,me?localThrust:p.down)
     pose((falling?72:0)+a,me,0,0,falling?35:36,falling?35:32)
     if(me&&globalThis.lcPersonal?.pack){
       c.fillStyle='#142437';c.fillRect(-18,-5,9,15)
@@ -134,7 +135,7 @@ export function actors(c,atlas,sprite,fx,time,reduced){
     pose(p.avatar%12,me,0,-8,25,22)
     sprite(27+(reduced?0:4*Math.floor(time/5%3)),0,5,48)
   }
-  return function actor(p,m,x,y,me){
+  return function actor(p,m,x,y,me,{localThrust=p.down,follow=false,stale=false,finish}={}){
     if(!atlas.naturalWidth)return
     const land=time-m.contact
     const bounce=reduced?0:m.depth*Math.sin(.53*land)*Math.exp(-land*.14)*3
@@ -159,7 +160,15 @@ export function actors(c,atlas,sprite,fx,time,reduced){
       case 2:spring(p,m,me,bounce);break
       case 3:manta(p,m,me);break
       case 4:board(p,m,me);break
-      default:courier(p,m,me,bounce)
+      default:
+        courier(p,m,me,bounce,localThrust,stale)
+        // The small core confirms input, even during the separate recoil pose.
+        // It has no attack animation and a server acknowledgement cannot replay it.
+        if(me&&!follow&&!finish&&!stale&&localThrust&&time>0&&p.tube<=time){
+          // The recoil sheet puts the bell further inboard than the flying pose.
+          const recoil=poses.naturalWidth&&p.y>0&&age<24&&!style?.pack
+          fx.core(recoil?-9:-13,recoil?12:10.5,p.y)
+        }
     }
     c.restore()
   }

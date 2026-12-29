@@ -193,3 +193,20 @@ test('Persönliche Förderung zahlt jede Sekunde, pausiert im Tod und behält Br
  assert.equal(h.gold-gold,6)
  assert.equal(t.heroes[1].gold,460)
 })
+
+test('Rechtsklick trifft durch den eigenen Helden das tatsächliche Ziel, Linksklick wählt ihn aus',()=>{
+ const {b,t,h}=team(),mob=b.spawn(t,0)
+ const p={x:304,y:200}
+ const poses=new Map([[h.id,p],[mob.id,p]])
+ const select=()=>pick(t,b.map,p,poses)
+ const command=()=>context(pick(t,b.map,p,poses,null,h.id),true,t,b.map)
+ assert.deepEqual(select(),{kind:'heroes',id:h.id})
+ assert.equal(command(),'attack')
+ mob.hidden=true
+ assert.equal(command(),'move')
+ poses.set(t.heroes[1].id,{...p,x:p.x+4})
+ assert.equal(command(),'follow')
+ t.heroes[1].dead=12
+ assert.equal(command(),'revive')
+ assert.deepEqual(select(),{kind:'heroes',id:h.id})
+})

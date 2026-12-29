@@ -2,7 +2,7 @@
 :root{color-scheme:dark;--gold:#ffda50;--blue:#77e6ff;--ink:#0c0c2b;--panel:#151639f7;--edge:#56558b;--head:"Barlow Condensed",sans-serif}
 [hidden]{display:none!important}
 body{margin:0;color:white;background:var(--ink);font:600 16px Barlow,sans-serif}
-#sky{position:fixed;inset:0;z-index:-1;width:100%;height:100%;image-rendering:pixelated}
+#sky{position:fixed;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
 body:has(#play:not([hidden])) #sky{filter:brightness(.62)}
 button,select{font:700 16px Barlow,sans-serif;color:white;background:#2c3060;border:2px solid #6168a0;border-bottom:4px solid #151534;box-shadow:0 2px #09091e;cursor:pointer;padding:7px 12px;border-radius:6px;touch-action:manipulation}
 button:hover:enabled,select:hover:enabled{border-color:var(--blue);background:#414683}
@@ -66,11 +66,18 @@ nav b{font:800 24px/1 var(--head);color:var(--gold);min-width:56px;text-align:ce
 nav button{font-size:14px;padding:4px 9px}
 #arena{width:100%;flex:1;min-height:0;display:grid;grid-template-columns:1fr min(12vw,128px) auto min(12vw,128px) 1fr;gap:14px;container-type:size}
 #center{position:relative;width:min(49cqh,45vw);aspect-ratio:1/2;align-self:center;box-shadow:0 0 0 3px #98dcff,0 0 0 6px #181433,0 6px 0 6px #241846}
-#field{width:100%;height:100%;display:block}
+#field{width:100%;height:100%;display:block;box-shadow:0 0 18px #3eaaff44}
 #banner{position:absolute;inset:42% 0 auto;background:#120d30ed;text-align:center;padding:8px 0;font:800 clamp(18px,4vw,36px) var(--head);color:var(--gold);overflow-wrap:anywhere}
 #stats,#preview{align-self:center;position:relative;display:flex;flex-direction:column;gap:12px;min-width:0;align-items:center}
 .box,#target{width:100%;padding:6px;text-align:center}
 .box{max-width:min(100%,24cqh)}
+#play .box{
+  background:linear-gradient(155deg,#23335a,#111632 52%,#1c1738);
+  border-color:#526694;
+  box-shadow:inset 0 2px #82d5ff3d,inset 0 -3px #090b22,0 0 0 3px var(--ink),0 6px 0 #090b22a8;
+}
+#play .box small{text-shadow:0 2px #07122c}
+#play .box b{text-shadow:0 3px #090b22}
 .box small,#target small,#hold{font:800 clamp(13px,3.3cqh,19px)/1 var(--head);text-transform:uppercase;color:var(--blue);letter-spacing:.7px;display:block}
 .box b{display:block;color:white;font:800 clamp(15px,5cqh,31px)/1 var(--head);margin:2px 0 6px}
 #score{color:var(--gold)}

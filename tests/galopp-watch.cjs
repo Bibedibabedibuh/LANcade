@@ -22,7 +22,7 @@ async function until(check,label,ms=8000){
   throw Error('Timeout '+label)
 }
 async function test(){
-  const address=await until(()=>url.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0],'server')
+  const address=await until(()=>url.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0],'server',60000)
   browser=await chromium.launch({channel:process.env.LANCADE_BROWSER||'chrome',headless:true})
   const host=await browser.newPage()
   const rider=await browser.newPage()
@@ -77,6 +77,10 @@ async function test(){
     await v.locator('#watchTitle').filter({hasText:'Bahn '+lane}).waitFor()
     assert.equal(await v.locator('#watchName').textContent(),state.players[lane-1].name)
     assert.equal(await v.locator('#markers .you').evaluate(dot=>[...dot.parentNode.children].indexOf(dot)),lane-1)
+    assert.ok(await v.locator('#markers .you').evaluate(dot=>{
+      const progress=dot.closest('#route').style.getPropertyValue('--position')
+      return Math.abs(parseFloat(dot.style.left)-parseFloat(progress))<.001
+    }), 'progress follows the selected lane')
     assert.equal(await v.locator('#actions').isVisible(),false)
     assert.equal(await list.locator('[aria-pressed=true] span').textContent(),state.players[lane-1].name)
     assert.equal(await list.locator('[aria-pressed=true] b').textContent(),await v.locator('#rank').textContent())

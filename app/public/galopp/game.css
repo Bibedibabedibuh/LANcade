@@ -197,16 +197,20 @@ footer button,#ready { min-height:46px;padding:10px;text-align:center }
   #actions #turbo { min-width:0;padding-inline:7px;gap:6px;max-width:70vw }
   #actions #turbo b { flex-direction:row }
 }
-#sprint { position:absolute;top:22%;left:50%;translate:-50% 0;max-width:87%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--navy);color:var(--gold);padding:3px 12px;font:800 clamp(14px,2.6vh,24px) var(--display);transform:skewX(-9deg) }
+#sprint { position:absolute;top:22%;left:50%;translate:-50% 0;max-width:87%;display:flex;white-space:pre;background:var(--navy);color:var(--gold);padding:3px 12px;font:800 clamp(14px,2.6vh,24px) var(--display);transform:skewX(-9deg) }
+#sprintName { overflow:hidden;text-overflow:ellipsis }
+#sprintLabel,#sprintGap { flex:none }
+#sprintGap { color:var(--light) }
 #jumpCue.now.sweet { background:var(--mint) }
 #jumpCue.now.risk { background:#ff9864 }
 @media(max-height:500px) and (min-aspect-ratio:1/1){
-  #sprint { left:3%;translate:0;top:36%;max-width:28%;padding:3px 6px }
-  #actions #turbo { left:0;translate:0;min-width:0;gap:4px;padding-inline:6px;max-width:34vw }
+  #sprint { left:3%;translate:0;top:36%;max-width:max(28%,165px);padding:3px 6px }
+  #actions #turbo { left:0;translate:-2vw 0;min-width:0;gap:4px;padding-inline:6px;max-width:34vw }
   #actions #turbo kbd { display:none }
 }
 #actions #crop { background:var(--mint);color:var(--navy) }
 #actions #crop.now { background:var(--gold);box-shadow:0 4px var(--navy),0 0 22px #fff68e }
+#actions #crop.pressed { outline:3px solid white;outline-offset:-5px }
 #actions #crop:disabled { background:#e9dfc6;color:#514464 }
 #actions #crop.bad { background:#ff8c70;color:var(--navy) }
 #actions #crop.rest { background:#383553;color:#ddd5f9;border-color:#938bb5 }
@@ -214,8 +218,62 @@ footer button,#ready { min-height:46px;padding:10px;text-align:center }
 #listen b { font-size:14px;color:var(--mint) }
 #listen.tick { background:var(--mint);color:var(--navy) }
 #listen.tick b { color:inherit }
+#trainingTools { display:grid;gap:8px;min-width:0 }
+#offsetControl { display:grid;grid-template-columns:1fr auto;align-items:center;font-size:14px;min-width:0 }
+#offsetValue { color:var(--mint);font-variant-numeric:tabular-nums }
+#musicOffset { grid-column:1/-1;width:100%;margin:0;accent-color:var(--mint) }
+.training-actions { display:flex;flex-wrap:wrap;gap:8px }
+#timingOption { display:flex;align-items:center;gap:7px;min-height:28px;font-size:14px;cursor:pointer }
+#timingOption input { width:17px;height:17px;margin:0 }
+.training-actions button { min-height:42px;padding:8px;flex:1 1 105px;border:1px solid #625a87;background:#302d56;font-size:15px }
+body.gamepad .training-actions button[data-pad]::before { content:attr(data-pad);margin-right:6px;color:var(--mint) }
+dialog.training { width:min(440px,94vw);max-height:94dvh;padding:clamp(12px,3vh,24px);border:2px solid #7769ab;border-radius:16px;background:var(--navy);color:var(--light);text-align:center;overflow:auto;box-shadow:0 12px 48px #07061ac9 }
+dialog.training::backdrop { background:#08071ad9 }
+.training h2 { font:800 clamp(22px,5vh,32px)/1.1 var(--display);text-transform:uppercase;color:var(--gold);margin:0 }
+.training p { margin:12px 0;font-size:16px;line-height:1.3 }
+.pad-readout { display:grid;place-items:center;gap:4px;padding:12px;background:#0d0d24;border-radius:12px;font-variant-numeric:tabular-nums }
+#padCount { color:var(--mint);font:800 40px/1 var(--display) }
+#padTime { min-height:1.3em }
+#jumpDialog { width:min(514px,96vw);max-height:96dvh;padding:14px;grid-template-columns:minmax(0,1fr) }
+#jumpDialog[open] { display:grid;gap:12px }
+.train-head { display:flex;gap:8px;align-items:center;justify-content:space-between }
+#trainScore { font-weight:800;font-size:15px;white-space:nowrap;color:var(--mint) }
+@media(max-width:420px){
+  #jumpDialog .train-head h2 { font-size:clamp(20px,6.6vw,26px) }
+}
+#trainCanvas { height:clamp(115px,32dvh,230px);width:100%;min-width:0;border-radius:8px }
+.train-controls { min-width:0;align-self:center }
+#trainTip,#trainResult { font-weight:700;font-size:clamp(14px,2.4vh,18px);margin:0 }
+#trainResult { display:grid;place-items:center;min-height:3em;font-variant-numeric:tabular-nums }
+#trainScale { position:relative;margin:14px 6px 6px;height:13px;border-radius:4px;
+  background:linear-gradient(to right,var(--gold) var(--stop0),var(--mint) var(--stop0) var(--stop1),var(--gold) var(--stop1) var(--stop2),#ff9864 var(--stop2)) }
+#trainScale i { position:absolute;left:var(--pin,0%);top:-5px;height:23px;width:7px;translate:-50% 0;border-radius:3px;border:2px solid white;background:#17162e }
+#trainLegend { display:flex;justify-content:space-between;gap:4px;color:var(--gold);font-size:14px;font-weight:800 }
+#trainLegend span:nth-child(2) { color:var(--mint) }
+#trainLegend span:last-child { color:#ff9864 }
+#jumpDialog #trainAction { --fill:var(--gold);--fg:var(--navy);font-size:17px;transition:none }
+#jumpDialog #trainAction[data-grade=perfect] { --fill:var(--mint) }
+#jumpDialog #trainAction[data-grade=risk] { --fill:#ff9864 }
+#trainClose { flex:0 1 auto;min-width:72px }
+@media(max-height:520px) and (min-aspect-ratio: 1/1){
+  #jumpDialog { width:min(860px,100vw - 90px);grid-template-columns:1fr 1.15fr;padding:10px }
+  #jumpDialog[open] { gap:8px }
+  .train-head { grid-column:1/-1 }
+  #trainCanvas { height:clamp(170px,60dvh,260px) }
+}
+#timingStats { display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:9px;border-radius:10px;background:#100f26;color:var(--light);font-variant-numeric:tabular-nums }
+#timingStats div { display:grid;text-align:center;gap:2px }
+#timingStats b { font-size:15px;color:var(--mint) }
+#timingStats small { font-size:12px;line-height:1.3;color:#dfdcf7 }
+#tapHelp { grid-column:1/-1;text-align:center }
 #pulse { display:flex;align-items:center;gap:11px;width:max-content;position:absolute;top:15.5%;left:50%;transform:translateX(-50%) skewX(-9deg);padding:6px 12px;font:800 clamp(14px,2vh,20px)/1 var(--display);text-transform:uppercase;background:#17162eeb;color:var(--mint);border-bottom:2px solid currentColor }
 #pulse.fire { color:var(--gold) }
+#count.prepare { font-size:clamp(34px,8vh,64px) }
+#pulse::before,#pulse::after { content:"";position:absolute;bottom:-2px;height:3px;width:50%;background:white;transform:scaleX(var(--approach,0)) }
+#pulse::before { left:0;transform-origin:left }
+#pulse::after { right:0;transform-origin:right }
+:root[data-reduced-effects] #pulse::before,:root[data-reduced-effects] #pulse::after { display:none }
+@media (prefers-reduced-motion:reduce) { #pulse::before,#pulse::after { display:none } }
 #pulse.rest { color:#e1dcfa;background:#282240f2 }
 #phrase { color:var(--light) }
 #pulse.rest #phrase { color:var(--gold) }
@@ -227,7 +285,53 @@ footer button,#ready { min-height:46px;padding:10px;text-align:center }
 #jumpCue.now,#actions #jump.now { color:var(--navy);background:var(--gold);box-shadow:0 4px var(--navy),0 0 28px #ffe157ce }
 #actions #jump.near { border-color:var(--gold) }
 #actions #jump:enabled:not(.now) { background:#534184;color:white }
-#jumpCue.now { font-size:clamp(28px,5.7vh,54px) }
+#jumpCue.now { font-size:clamp(28px,5.7vh,54px);min-width:5.7em;text-align:center }
+#jumpCue.now::before,#jumpCue.now::after {
+  content:'';position:absolute;top:calc(100% + 3px);pointer-events:none
+}
+#jumpCue.now::before {
+  left:-2px;right:-2px;height:7px;border:2px solid var(--navy);
+  background:linear-gradient(to right,var(--gold) var(--stop0),var(--mint) var(--stop0) var(--stop1),
+    var(--gold) var(--stop1) var(--stop2),#ff9864 var(--stop2))
+}
+#jumpCue.now::after {
+  left:var(--pin);width:4px;height:13px;border:1px solid white;
+  transform:translate(-50%,-2px);background:var(--navy)
+}
+@media(max-width:600px){
+  #jumpCue.now { font-size:clamp(20px,7vw,32px) }
+}
+/* The warning sits outside the scale, so its width never moves the timing pin. */
+#jumpCue { display:flex;justify-content:center;width:max-content;max-width:42vw }
+#jumpCue.now { min-width:min(5.7em,42vw);padding-inline:.25em }
+#jumpBinding { overflow:hidden;text-overflow:ellipsis }
+#jumpLabel { white-space:pre }
+#guardCue {
+  --offset:calc(100% + max(13px,.7em));
+  position:absolute;right:var(--offset);top:50%;transform:translateY(-50%);
+  width:min(23vw,5.5em);display:grid;grid-template-columns:100%;justify-items:center;gap:2px;
+  padding:.15em .2em;background:var(--navy);color:#ff998b;
+  font:800 clamp(14px,min(4.5vw,3vh),32px)/1 var(--display);
+  border:2px solid currentColor;box-shadow:0 3px var(--navy)
+}
+#guardCue.right { right:auto;left:var(--offset) }
+#guardCue kbd { display:flex;gap:3px;font:inherit;max-width:100%;padding:1px 3px }
+#guardCue kbd span { overflow:hidden;text-overflow:ellipsis }
+#guardCue kbd::before { content:'◀' }
+#guardCue.right kbd::before { content:none }
+#guardCue.right kbd::after { content:'▶' }
+#guardCue strong { font:inherit }
+#guardCue[data-phase=parry],#guardCue[data-phase=counter] {
+  color:var(--navy);background:var(--mint);border-color:white
+}
+#guardCue[data-phase=parry] strong { border-bottom:2px solid }
+#guardCue[data-phase=counter] strong { border-bottom:4px double }
+#guardCue[data-phase=done] { color:var(--mint) }
+@media(max-width:360px) {
+  #guardCue { font-size:clamp(12px,4vw,14px) }
+}
+#cue.fence-result { top:31%;font-size:clamp(22px,min(7vw,5vh),48px) }
+#hud:has(#guardCue:not([hidden])) #commentary { visibility:hidden }
 #markers::before { content:'';position:absolute;top:-3px;left:50%;height:calc(100% + 6px);width:3px;background:var(--gold) }
 body:has(#impact:not([hidden])) #pulse { visibility:hidden }
 @media(max-width:580px) { body:not(.gamepad) #actions kbd { display:none } }
@@ -278,10 +382,11 @@ body:has(#impact:not([hidden])) #pulse { visibility:hidden }
   #actions { width:81%;bottom:3%;max-width:600px;font-size:16px }
   #actions b { gap:3px }
   #actions kbd { font-size:10px }
-  #pulse { top:19%;gap:6px;padding:3px 7px;font-size:12px }
+  #pulse { top:17%;gap:6px;padding:3px 7px;font-size:12px }
   .beats i { width:8px }
-  #jumpCue { top:37%;font-size:18px }
+  #jumpCue { top:32%;font-size:18px }
   #jumpCue.now { font-size:21px }
+  #hud:has(#jumpCue:not([hidden])) #commentary { display:none }
   #listen { min-height:30px;font-size:14px;padding-block:5px }
   #actions button { min-height:40px;padding:3px }
   #actions small { font-size:12px }

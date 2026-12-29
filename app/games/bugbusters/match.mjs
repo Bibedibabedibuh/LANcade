@@ -2,11 +2,11 @@ import {Board,attackLimit} from './board.mjs'
 import {deal,random,shuffle} from './layouts.mjs'
 import {bot} from './cpu.mjs'
 import {Arena} from './shared.mjs'
+import {actions,serial} from './input-trace.mjs'
 import {newRound,hazards,outcome,modeView,volley,reseed,grow} from './modes.mjs'
-import {W,H,hues,remaining,coop,survival,continuous,compareRace} from '../../public/bugbusters/rules.js'
+import {W,H,hues,remaining,coop,survival,continuous,compareRace,protectionMs} from '../../public/bugbusters/rules.js'
 
 const done=p=>p.quit||p.outAt!=null||p.finished||p.board.finish!=null&&!continuous(p.board.opt.mode)
-const serial=p=>p.turn*1000000+p.board.index
 function compare(a,b){
  return compareRace({...a.board,quit:a.quit,outAt:a.outAt},{...b.board,quit:b.quit,outAt:b.outAt},a.board.opt.mode)
 }
@@ -66,14 +66,52 @@ export class Match{
   if(this.opt.mode==='short'&&live.length>1)live.forEach((p,i)=>p.target=live[(i+1)%live.length])
  }
  input(p,m){
-  if(!p||!p.board.active||done(p)||this.time<0||this.time>=this.end||m.round!==this.round||m.pair!==serial(p)||
-    !Number.isSafeInteger(m.seq)||m.seq<=p.ack||p.queue.length>=12||
-    !['left','right','down','cw','ccw','drop'].includes(m.action))return
+  const reason=!p?'unknown-seat':m.round!==this.round?'wrong-round':
+   this.phase!=='running'||this.time>=this.end?'ended':this.time<0?'countdown':
+   m.pair!==serial(p)?'wrong-pair':done(p)?'inactive':!p.board.active?'no-pair':
+   !Number.isSafeInteger(m.seq)?'invalid-seq':m.seq===p.ack?'duplicate':m.seq<p.ack?'old-seq':
+   !actions.has(m.action)?'invalid-action':m.action==='hold'&&!this.opt.hold?'hold-disabled':null
+  if(reason)return this.trace?.record(this,p,m,reason)
+  if(p.queue.length>=12){
+   this.trace?.record(this,p,m,'busy')
+   this.receipt(p,m,'busy')
+   return
+  }
   p.queue.push(m);p.ack=m.seq
+  this.trace?.record(this,p,m,'queued')
+ }
+ discardInputs(p,reason){
+  if(this.trace)for(const m of p.queue)this.trace.record(this,p,m,reason)
+  p.queue.length=0
+ }
+ receipt(p,m,status){
+  // Keep the outcome separate from the shared event stream. A slow socket
+  // must not accumulate replies indefinitely or evict gameplay events.
+  p.replies??=[]
+  p.replies.push({seq:m.seq,pair:m.pair,field:p.board.field,status})
+  if(p.replies.length>32)p.replies.shift()
+ }
+ applyInput(p){
+  const m=p.queue.shift()
+  const current=m.pair===serial(p)
+  const applied=current&&p.board.act(m.action,this.time)
+  p.processed=m.seq
+  const status=!current?'stale':applied?'applied':'blocked'
+  this.trace?.record(this,p,m,status)
+  if(this.arena)this.receipt(p,m,status)
+ }
+ takeReplies(p){
+  const replies=p.replies||[]
+  p.replies=undefined
+  const head=p.queue[0]
+  if(this.arena?.owner&&this.arena.owner!==p.board&&head?.action==='drop'&&head.pair===serial(p)){
+   replies.push({seq:head.seq,pair:head.pair,field:p.board.field,status:'waiting'})
+  }
+  return replies
  }
  attack(p,n){
   const dest=p.target?.board
-  if(!dest||this.time<10000||done(p))return
+  if(!dest||this.time<protectionMs||done(p))return
   const heights=shuffle([0,1,2,3,6,7,8],this.rng).map(x=>{
    let h=H
    while(h&&!dest.grid[(h-1)*W+x])h--
@@ -98,22 +136,14 @@ export class Match{
    // Keep steering while another player's chain is resolving. Placements
    // wait for the next stable grid, so no cells can change under a clear.
    const next=p.queue[0]
-   if(b.active&&next&&next.action!=='drop'){
-    p.queue.shift()
-    if(next.pair===serial(p))b.act(next.action,this.time)
-    p.processed=next.seq
-   }
+   if(b.active&&next&&next.action!=='drop')this.applyInput(p)
    return
   }
   if(this.time>=this.end&&['fall','fuse','waiting','settled'].includes(b.phase))return
   const {kills,faults,used,index}=b
   if(this.time<this.end){
    if(p.level!=null||p.quit&&mode==='swap')bot(p,this.time)
-   if(p.queue.length){
-    const m=p.queue.shift()
-    if(m.pair===serial(p))b.act(m.action,this.time)
-    p.processed=m.seq
-   }
+   if(p.queue.length)this.applyInput(p)
   }
   b.advance(this.time)
   if(arena){
@@ -123,22 +153,26 @@ export class Match{
    }
    if(arena.owner===b)arena.owner=null
   }
-  if(b.finish!=null&&!continuous(mode)&&!coop(mode))this.end=Math.min(this.end,b.finish+10000)
+  if(b.finish!=null&&(mode==='sprint'||mode==='focus'))this.end=Math.min(this.end,b.finish+10000)
   if(b.phase==='settled'){
    const power=b.counter()
+   if(mode==='short'&&(power||b.defence))attacks.set(p,{power,blocked:b.defence,wave:b.wave})
    if(b.finish!=null&&!continuous(mode)){
     p.finished=true;b.event('finish')
    }else if(this.time<this.end){
     if(b.finish!=null)reseed(this,b)
-    if(mode==='short'&&(power||b.defence))attacks.set(p,{power,blocked:b.defence})
     if(mode==='rush')grow(this,b)
     if(!b.own||!b.receive(this.time))b.spawn(this.time)
     if(arena&&b.phase==='fuse')arena.owner=b
    }
   }
   if(mode==='swap'){
-   p.totals.kills+=b.kills-kills;p.totals.used+=b.used-used;p.totals.faults+=b.faults-faults
-   if(b.own&&b.wave&&b.phase==='gravity')p.totals.best=Math.max(p.totals.best,b.wave)
+   // A placement can keep clearing on another player's turn.
+   if(b.used!==used)b.placementTotals=p.totals
+   const credit=b.own&&b.placementTotals?b.placementTotals:p.totals
+   credit.kills+=b.kills-kills
+   if(b.own&&b.wave&&b.phase==='gravity')credit.best=Math.max(credit.best,b.wave)
+   p.totals.used+=b.used-used;p.totals.faults+=b.faults-faults
    // Completion belongs to the field, not to the current controller.
    p.finished=b.finish!=null&&b.phase==='settled'
   }
@@ -156,15 +190,21 @@ export class Match{
   for(const p of this.players)this.advancePlayer(p,attacks)
   this.targets()
   for(const p of this.ring)if(attacks.has(p)){
-   const {power,blocked}=attacks.get(p)
-   const sent=power?this.attack(p,power)||0:0
-   p.board.balance={at:this.time,total:power+blocked,blocked,sent,to:p.target?.id}
+   const {power,blocked,wave}=attacks.get(p)
+   // A final clear can still block. It never sends chips after completion.
+   const ended=done(p)||this.time>=this.end
+   const sent=power&&!ended?this.attack(p,power)||0:0
+   const reason=sent===power?undefined:ended?'end':this.time<protectionMs?'shield':!p.target?'target':'space'
+   p.board.balance={at:this.time,total:power+blocked,blocked,sent,to:p.target?.id,reason,wave}
+   if(blocked)p.board.lastBlock=p.board.balance
   }
   hazards(this)
-  const expired=this.players.every(p=>p.quit||p.finished||p.outAt!=null||
+  // In Hot Swap a vacated seat still carries a playable team board.
+  const expired=this.players.every(p=>(p.quit&&this.opt.mode!=='swap')||p.finished||p.outAt!=null||
    this.time>=this.end&&['fall','fuse','settled','waiting'].includes(p.board.phase))
   if(outcome(this,expired)){
    this.phase='finished'
+   for(const p of this.players)this.discardInputs(p,'round-end')
    if(!coop(this.opt.mode))this.places=rank(this.players)
    this.awards=awards(this.opt.mode==='swap'?this.players.map(p=>({...p,board:{...p.board,...p.totals}})):this.players)
   }
@@ -177,6 +217,8 @@ export class Match{
    progress:modeView(this),players:this.players.map(p=>{
    const b=p.board,stats=mode==='swap'?p.totals:b
    return {id:p.id,name:p.name,level:p.level,rank:p.rank,quit:p.quit,targets:b.targets,balance:b.balance,target:p.target?.id,
+    lastBlock:this.phase==='finished'?b.lastBlock:undefined,
+    ...(this.opt.hold&&{reserve:b.reserve,canHold:!p.quit&&b.holdEntry()!=null}),
     grid:this.arena&&p!==this.players[0]?undefined:Buffer.from(b.grid).toString('base64'),active:p.quit?null:b.active,pair:serial(p),next:[b.pairAt(b.index),b.pairAt(b.index+1)],
     hits:this.arena?.owner?.hits??b.hits,events:b.events,sent:b.sent,cleared:b.cleared,left:b.left,inbox:b.inbox,ack:p.processed??0,
     aim:mode==='boss'&&this.nextEvent<this.end&&this.nextEvent-this.time<=1100?volley(this,b,this.tier,this.wave+1).map(chip=>chip.x):undefined,

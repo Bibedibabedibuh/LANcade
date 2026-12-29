@@ -132,6 +132,8 @@
                 ><i class="energy-track"><i id="energyFill"></i></i>
               </div>
               <div class="move-status" id="moveStatus">
+                <output id="strikeResult" translate="no" hidden></output>
+                <span id="jumpReady"><span data-bind="jump"></span> ↑</span>
                 <span id="normalReady"><span data-bind="normal"></span> <b>HIT</b></span
                 ><span id="areaReady"><span data-bind="area"></span> <b>AREA</b></span
                 ><span id="specialReady"><span data-bind="special"></span> <b>SUPER</b></span>
@@ -349,6 +351,7 @@
       <p class="help-note">
         Attacken laden kurz nach; deine Spezialenergie regeneriert
         sich automatisch.
+        <span id="hitRules" translate="no"></span>
       </p>
       <button class="primary" data-close>VERSTANDEN <span>↗</span></button>
     </dialog>

@@ -52,7 +52,27 @@ export function mist(x,y){
   return ((noise[c+a]*(1-u)+noise[c+b]*u)*(1-v)+(noise[d+a]*(1-u)+noise[d+b]*u)*v)/255
 }
 
-// RG = signed normal XY, B = roughness, A = accessibility. SNES maps
+// The waterline runs through mixed tiles. Store distance in the roughness
+// channel on beaches, where water and dry sand use fixed roughness anyway.
+// 0 = open water, 255 = dry land. A step is one native SNES pixel.
+function bakeShore(data){
+  const stride=1024*4
+  function spread(i,j){
+    const a=data[i],b=data[j]
+    if(a<128)data[i]=Math.max(a,Math.min(120,b-16))
+    else data[i]=Math.min(a,Math.max(136,b+16))
+  }
+  for(let i=2;i<data.length;i+=4){
+    if(i>=stride)spread(i,i-stride)
+    if(i&(stride-4))spread(i,i-4)
+  }
+  for(let i=data.length-2;i>0;i-=4){
+    if(i<data.length-stride)spread(i,i+stride)
+    if((i&(stride-4))!==stride-4)spread(i,i+4)
+  }
+}
+
+// RG = signed normal XY, B = roughness or shore, A = accessibility. SNES maps
 // are doubled on upload. Each pair of texels yields one native sample.
 export function bakeMaterials(road,pixels,style){
   const width=128*(road.art.resolution??1),cell=1024/width
@@ -67,6 +87,8 @@ export function bakeMaterials(road,pixels,style){
     height[i]=((rgb&255)*2+((rgb>>8)&255)*5+((rgb>>16)&255))>>3
   }
   const relief=style.relief,rough=style.rough*255
+  const asphalt=style.type==='asphalt'
+  const beach=style.type==='beach'
   for(let i=0;i<height.length;i++){
     const x=i&1023,y=i>>10,u=x%cell,v=y%cell
     const k=(y/cell|0)*width+(x/cell|0)
@@ -83,8 +105,25 @@ export function bakeMaterials(road,pixels,style){
     data[4*i]=128+Math.max(-90,Math.min(90,((l-r)*.74+grain*.14)*relief))
     data[4*i+1]=128+Math.max(-90,Math.min(90,((a-b)*.74-grain*.12)*relief))
     data[4*i+2]=Math.min(255,rough+grain*.2+cavity*.23)
-    data[4*i+3]=255-Math.min(104,contact*contact*55+Math.min(36,cavity*.48*relief))
+    // Break up uniform asphalt at two scales. Bake once in world space so the
+    // hardware mip chain removes grain at distance. Keep paint and kerbs clean.
+    let aggregate=0
+    if(asphalt&&!barriers[k]&&height[i]>60&&height[i]<182){
+      const rgb=pixels[(y<<12)+2*x],g=rgb>>8&255
+      if(Math.abs((rgb&255)-g)+Math.abs((rgb>>16&255)-g)<12){
+        const patch=noise[((y&127)<<7)+(x&127)]
+        const hash=Math.imul(i^i>>>11,0x45d9f3b)
+        const grit=(Math.imul(hash^hash>>>16,0x45d9f3b)>>>25)-64
+        aggregate=Math.max(0,Math.min(18,6+(patch-128)*.09+grit*.095))
+      }
+    }
+    if(beach){
+      const rgb=pixels[(y<<12)+2*x],blue=rgb>>16&255
+      data[4*i+2]=blue>(rgb&255)+22&&blue>=(rgb>>8&255)?0:255
+    }
+    data[4*i+3]=255-Math.min(104,contact*contact*55+Math.min(36,cavity*.48*relief)+aggregate)
   }
+  if(beach)bakeShore(data)
   return data
 }
 
@@ -130,11 +169,18 @@ export function materialPixel(rgb,tx,ty,cam,depth,sx=tx,sy=ty){
   const close=clamp((92-depth)/68)
   const nx=(d[i]-128)/128,ny=(d[i+1]-128)/128
   const pool=k===4?wetPatch(x,y,l):0
-  const rough=k===1?.13:k===3?.18:d[i+2]/255
+  const beach=l.style.type==='beach'
+  const rough=k===1?.13:k===3?.18:beach?l.style.rough:d[i+2]/255
   const gloss=(1-rough*(1-.65*l.rain))*(1-pool)+.96*pool
   const cloud=l.clouds?smooth((mist(x*.29+l.time*.9,y*.29+l.time*.35)-.37)/.3)*l.clouds:0
-  const light=(1+close*(nx*.19+ny*.13)*l.sun)*(1-.16*cloud)*(1-puddleDarkening*pool)*d[i+3]/255
-  const highlight=(k===1?waterOverlay:1)*gloss*gloss*(12+close*Math.max(0,nx*cam.cos+ny*cam.sin)*76+pool*26)*(1-.72*l.night)
+  let light=(1+close*(nx*.19+ny*.13)*l.sun)*(1-.16*cloud)*(1-puddleDarkening*pool)*d[i+3]/255
+  let highlight=(k===1?waterOverlay:1)*gloss*gloss*(12+close*Math.max(0,nx*cam.cos+ny*cam.sin)*76+pool*26)*(1-.72*l.night)
+  if(beach&&(k===1||k===4)&&close>0&&d[i+2]>0&&d[i+2]<255){
+    const dist=(d[i+2]-128)/16
+    const edge=dist+1.5-2*Math.sin(l.time*2.6+x*.46+y*.31)
+    light*=1-.14*close*smooth(dist+.5)*smooth((6-dist)/4)
+    highlight+=75*l.sun*close*smooth(1-Math.abs(edge)*.68)
+  }
   const gain=l.style.gain
   if(cam.skyPixels&&gloss>.4&&k!==2){
     const slope=((y-cam.y)*cam.cos-(x-cam.x)*cam.sin)/depth

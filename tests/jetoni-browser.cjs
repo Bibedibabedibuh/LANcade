@@ -63,12 +63,18 @@ async function player(browser,url,name,width,height,touch=false){
       const d=JSON.parse(payload)
       if(d.error)errors.push(name+' '+d.error)
       if(d.key||d.urls)errors.push('Standalone credentials or address list in game state')
+      if(d.trayAck){
+        assert.deepEqual(Object.keys(d).sort(),['ack','clock','holdUntil','round','trayAck','trayAnchor'])
+        return // The checks below deliberately wait for the next full game state.
+      }
+      if(p.d?.round!==d.round)p.winnings=0
+      for(const e of d.events||[])if(e.a===d.me&&['win','prize','jack'].includes(e.type))p.winnings+=e.n
       p.d=d
       for(const e of d.events||[])if(e.type==='drop'&&e.a===d.me)p.drops.push(e.b)
     })
   })
   await page.goto(url)
-  if(!touch)await page.click('#profile')
+  if(new URL(url).hostname==='127.0.0.1')await page.click('#profile')
   await page.fill('#nick',name)
   await page.click('#saveName')
   await page.locator('#who').waitFor({state:'hidden'})
@@ -160,6 +166,48 @@ async function remapPad(host,{step,tap}){
   await tap(1)
 }
 
+// Check the rendered slot and chevron before any coins can obscure them.
+async function expectLaneMarker(host,expected){
+  const game=host.page.frames().find(frame=>frame.url().includes('/jetoni/'))
+  await game.waitForFunction(expected=>{
+    const board=document.querySelector('#board')
+    const strip=board.getContext('2d').getImageData(0,256,board.width,25)
+    const gold=(x,y)=>{
+      const offset=4*(y*strip.width+Math.floor(x))
+      const [r,g,b]=strip.data.subarray(offset,offset+3)
+      return r>240&&g>215&&b<195
+    }
+    return [0,1,2,3,4].every(i=>{
+      const x=235+107.5*i
+      return gold(x,0)===(i===expected)&&gold(x,24)===(i===expected)
+    })
+  },expected)
+}
+
+// Sample the stationary coin bed, excluding the moving tray and pusher.
+async function checkCoinStyles(host){
+  const game=host.page.frames().find(frame=>frame.url().includes('/jetoni/'))
+  const style=host.frame.locator('[data-personal="token"]')
+  const original=await game.evaluate(()=>LANcadeMotion.matches)
+  await game.evaluate(()=>LANcadeMotion.use(true))
+  const sample=async value=>{
+    await style.selectOption(value)
+    return game.evaluate(async()=>{
+      const start=performance.now()
+      while(performance.now()-start<180)await new Promise(requestAnimationFrame)
+      const image=document.querySelector('#board').getContext('2d').getImageData(310,620,280,140)
+      return image.data.reduce((sum,v)=>sum+v,0)
+    })
+  }
+  try{
+    const classic=await sample('0')
+    assert.equal(new Set([classic,await sample('1'),await sample('2')]).size,3)
+    assert.equal(await sample('0'),classic)
+  }finally{
+    await game.evaluate(value=>LANcadeMotion.use(value),original)
+  }
+}
+
 async function trainingPad(host){
   const h=host.frame
   const pad=await controller(host)
@@ -237,6 +285,12 @@ async function main(){
     assert(await guest.page.locator(card+' .enter').isEnabled())
     await host.page.click(card+' .enter')
     await host.wait(d=>d.mode==='lobby','initial lobby')
+    const marker=h.locator('[data-personal="lane"]')
+    await expectLaneMarker(host,2)
+    await marker.uncheck()
+    await expectLaneMarker(host,-1)
+    await marker.check()
+    await checkCoinStyles(host)
     await h.locator('#room-page-2').scrollIntoViewIfNeeded()
     await h.locator('#practice').click()
     await host.wait(d=>d.mode==='demo'&&d.training,'training')
@@ -246,6 +300,11 @@ async function main(){
     assert.equal(host.d.players[0].name,'Jörg')
     assert.equal(host.d.players.filter(p=>p.bot).length,3)
     assert.equal(host.d.startCash,50)
+    await expectLaneMarker(host,2)
+    for(const lane of [3,4,0,1,2]){
+      await h.locator('#drop').press('ArrowRight')
+      await expectLaneMarker(host,lane)
+    }
     await snap(host.page,'training')
     await trainingPad(host)
 
@@ -279,26 +338,32 @@ async function main(){
     await other.wait(d=>d.mode==='lobby'&&d.me===2,'direct join')
     await host.wait(d=>d.players.length===3,'third seat')
     await snap(host.page,'lobby')
-    await other.frame.locator('#leave').click()
+    await other.page.locator('#back').click()
     await other.page.waitForSelector('#home:visible')
     await host.wait(d=>d.players.length===2,'guest quit')
     const pad=await controller(host)
-    await pad.tap(12)
-    await h.locator('#rubberBand[data-pad-choice]').waitFor()
-    await pad.tap(12)
+    // Shared room controls also participate in D-pad traversal.
+    async function selectSetting(id,button=13){
+      for(let i=0;i<36;i++){
+        if(await h.locator('#'+id+'[data-pad-choice]').isVisible())return
+        await pad.tap(button)
+      }
+      throw Error('Gamepad cannot select '+id+' from '+await h.locator('[data-pad-choice]').evaluateAll(els=>els.map(el=>el.id||el.className)))
+    }
+    await selectSetting('rubberBand',12)
+    await selectSetting('startCash',12)
     await pad.tap(14)
     assert.equal(await h.locator('#startCash').inputValue(),'49')
-    for(let i=0;i<4;i++)await pad.tap(13)
-    await h.locator('#practice[data-pad-choice]').waitFor()
+    await selectSetting('practice')
     await pad.tap(0)
     await h.locator('#confirmPractice').waitFor()
     await pad.tap(1)
-    await h.locator('#start[data-pad-choice]').waitFor()
-    for(let i=0;i<3;i++)await pad.tap(13)
-    await h.locator('#mins[data-pad-choice]').waitFor()
+    await selectSetting('start')
+    await selectSetting('mins')
     await pad.remove()
     await h.locator('#mins').fill('20min')
-    assert.equal(await g.locator('#rubberBand').count(),0)
+    await h.locator('#pushHint').waitFor()
+    await g.locator('#rubberBand:disabled').waitFor({state:'attached'})
     assert(await h.locator('#rubberBand').isChecked())
     await h.locator('#rubberBand').uncheck()
     await h.locator('#startCash').fill('35')
@@ -365,7 +430,15 @@ async function main(){
     assert.equal(guest.d.fx.buffWait,0)
     await h.locator('[data-gift="1"]').click()
     await h.locator('#sum').fill('35')
+    assert.equal(await h.locator('#sum').getAttribute('max'),'34')
+    assert(await h.locator('#send').isDisabled())
+    await h.locator('#sum').fill('34')
+    assert.match(await h.locator('#giftPreview').textContent(),/1 verfügbar · 1 netto/)
+    await h.locator('#sum').fill('33')
     await h.locator('#send').click()
+    await host.wait(d=>d.players[0].cash===2&&d.players[1].cash===68,'gift leaves playable cash')
+    await h.locator('[data-product="coffee"]').click()
+    await h.locator('[data-send="0"]').click()
     await h.locator('#skipReport').waitFor()
     const reportPad=await controller(host)
     await reportPad.tap(0)
@@ -387,9 +460,62 @@ async function main(){
     await h.locator('#start:enabled').waitFor()
     await other.page.waitForSelector(card+' .enter:enabled')
     await h.locator('#rubberBand').check()
+    const timed=process.env.JETONI_TIMED==='1'
+    if(timed)await h.locator('#mins').fill('1min')
     await readyAll(browser)
     await h.locator('#start').click()
     await guest.wait(d=>d.mode==='run'&&d.rubberBand===true,'re-enable catch-up')
+    if(timed){
+      assert.equal(guest.d.minutes,1)
+      await h.locator('#social').click()
+      await h.locator('#loan').click()
+      assert.equal(await h.locator('#sum').getAttribute('max'),'34')
+      await h.locator('#sum').fill('35')
+      assert(await h.locator('#send').isDisabled())
+      await h.locator('#sum').fill('10')
+      await h.locator('#send').click()
+      await guest.wait(d=>d.notes.some(n=>n.type==='loan'),'loan pending')
+      await g.locator('#social').click()
+      await g.locator('[data-a="rate"]').click()
+      assert.match(await g.locator('#total').textContent(),/25 verfügbar · 36 netto/)
+      await g.locator('#send').click()
+      await host.wait(d=>d.notes.some(n=>n.type==='offer'),'loan offered')
+      await h.locator('#social').click()
+      assert.match(await h.locator('[data-transfer]').textContent(),/45 verfügbar · 34 netto/)
+      await h.locator('[data-a="ok"]').click()
+      await guest.wait(d=>d.players[1].cash===25,'loan paid')
+      await h.locator('#close').click()
+      await g.locator('#close').click()
+      await h.locator('#clock.closing').waitFor({timeout:65000})
+      await host.wait(d=>d.left<=1100,'last second')
+      await h.locator('#auto').click()
+      await host.wait(d=>d.players[0].cash===44&&d.occupied===1,'last throw paid')
+      await g.locator('#social').click()
+      for(const p of [host,guest]){
+        await p.wait(d=>d.lastPush,'settling')
+        assert.equal(p.d.mode,'run')
+        assert.equal(p.d.movingBoards,1)
+        assert.equal(p.d.auto,false)
+        await p.frame.locator('#drop:disabled').waitFor()
+        assert.equal(await p.frame.locator('#dropText').textContent(),'Letzter Schub')
+        assert(await p.frame.locator('#overlay').isHidden())
+      }
+      await h.locator('#tray').press('KeyD')
+      await host.wait(d=>d.holdUntil>d.clock,'steer after gong')
+      await Promise.all([snap(host.page,'last-push'),snap(guest.page,'last-push-mobile')])
+      for(const p of [host,guest]){
+        await p.wait(d=>d.mode==='done','timed finish')
+        assert.equal(p.d.survivor,-1)
+        assert.equal(p.d.players[0].inserted,1)
+        // A redirected coin may pay the neighbour instead of the thrower.
+        assert.deepEqual(p.d.players.map(a=>a.score),[33+host.winnings,36+guest.winnings])
+        assert.equal(p.d.notes.length,0)
+      }
+      assert.deepEqual(host.d.players.map(p=>p.score),guest.d.players.map(p=>p.score))
+      assert.deepEqual(errors,[])
+      console.log('PASS Jetoni loan, last push, steering and timed results')
+      return
+    }
     await host.page.click('#back')
     await host.page.click('#accept')
     await host.page.waitForSelector('#home:visible')
@@ -411,4 +537,5 @@ async function main(){
     if(browser)await browser.close()
   }
 }
-main().catch(error=>{console.error(error);process.exitCode=1})
+module.exports={start,player,card,errors,source,out}
+if(require.main===module)main().catch(error=>{console.error(error);process.exitCode=1})

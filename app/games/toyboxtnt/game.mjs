@@ -3,7 +3,7 @@ import {ghosts,endGhosts} from './revenge.mjs'
 import {startPotato,passPotato,chase} from './potato.mjs'
 import {think} from './bots.mjs'
 import {explode,hits} from './blast.mjs'
-import {finale,closing,cell,route,walk,RATE} from '../../public/toyboxtnt/rules.js'
+import {finale,closing,cell,route,walk,RATE,GATE_LOCK} from '../../public/toyboxtnt/rules.js'
 import {resetGear,take,attract,ailments,kick,rollBombs,use,bombSpec} from './items.mjs'
 
 export function match(roster,seed,switches=true,mode='classic'){
@@ -31,7 +31,7 @@ function begin(s){
     resetGear(p)
     Object.assign(p,{x:k%s.w,y:Math.floor(k/s.w),alive:!p.dnf,place:null,onGate:null,
       ghost:null,returned:false,outAt:null,facing:4,carrying:false,
-      dir:-1,heading:-1,action:false,push:0,locked:false,lastInput:null,recent:[],brain:{next:1+Math.floor(s.random()*18)}})
+      dir:-1,heading:-1,action:false,plantSeq:null,push:0,locked:false,lastInput:null,recent:[],brain:{next:1+Math.floor(s.random()*18)}})
   }
   if(s.mode==='hot')startPotato(s)
 }
@@ -44,7 +44,11 @@ export function input(s,p,msg){
   if(p.dir!==msg.dir){p.push=0;p.locked=false}
   p.dir=msg.dir
   if(s.mode!=='hot'&&s.t>=0){
-    if(msg.bomb===true)p.action=true
+    if(msg.bomb===true){
+      p.action=true
+      // Multiple presses in one step share one attempt. Direction updates have their own seq.
+      if(p.alive)p.plantSeq=msg.seq
+    }
     if(msg.use===true&&p.alive)p.use=true
   }
   return true
@@ -52,8 +56,11 @@ export function input(s,p,msg){
 function plant(s,p){
   p.action=false
   const k=cell(s,p)
-  if(s.bombs.some(b=>b.k===k)||s.bombs.filter(b=>b.owner===p.slot).length>=p.cap)return
-  if(p.curse==='jam'||s.grid[k]!=='.')return
+  const under=s.bombs.find(b=>b.k===k)
+  if(under)return under.disguise&&under.owner!==p.slot?'blocked':'occupied'
+  if(s.bombs.filter(b=>b.owner===p.slot).length>=p.cap)return 'empty'
+  if(p.curse==='jam')return 'jam'
+  if(s.grid[k]!=='.')return 'blocked'
   const bomb=bombSpec(s,p,k)
   if(p.decoy){
     bomb.disguise=['power','speed','bomb','heart'][Math.floor(s.random()*4)]
@@ -61,6 +68,7 @@ function plant(s,p){
   }
   s.bombs.push(bomb)
   p.laid++;s.events.push({kind:'plant',t:s.t,k})
+  return 'placed'
 }
 function move(s,p,pushed){
   const before=cell(s,p),wall=walk(s,p,p.dir),k=cell(s,p)
@@ -70,7 +78,7 @@ function move(s,p,pushed){
     else if(!p.roll){
       if(kick(s,b,p)){pushed.add(b);p.locked=true}
     }else if(++p.push>=11){
-      const path=route(s,wall,p.dir,4)
+      const path=route(s,wall,p.dir,4,true)
       if(path.length){
         pushed.add(b);b.k=path.at(-1)
         s.events.push({kind:'push',k:b.k,from:wall,t:s.t})
@@ -87,7 +95,7 @@ function move(s,p,pushed){
   if(g&&p.onGate!==k&&Math.hypot(p.x-Math.round(p.x),p.y-Math.round(p.y))<.39){
     p.onGate=k
     if(s.t>=g.until){
-      g.d=(g.d+1)%4;g.until=s.t+90;g.by=p.slot
+      g.d=(g.d+1)%4;g.until=s.t+GATE_LOCK;g.by=p.slot
       s.events.push({kind:'gate',k,t:s.t})
     }
   }
@@ -107,7 +115,7 @@ export function standings(s){
 function settle(s){
   const alive=s.players.filter(p=>p.alive)
   const team=s.mode==='team',decided=team?new Set(alive.map(p=>p.team)).size<2:alive.length<=1
-  if(!decided&&!s.showdown&&s.players.length>=4&&alive.length===2&&s.t<finale(s)){
+  if(!s.hot&&!decided&&!s.showdown&&s.players.length>=4&&alive.length===2&&s.t<finale(s)){
     const final=Math.min(finale(s),s.t+25*RATE)
     const rings=Number(final-s.t>=10*RATE)+Number(final-s.t>=19*RATE)
     s.showdown={start:s.t,final,rings}
@@ -129,7 +137,7 @@ function settle(s){
   }
   s.phase='pause';s.end=s.t+180
 }
-export function tick(s){
+export function tick(s,onPlant){
   if(s.phase==='finished')return
   s.t++
   if(s.phase==='pause'){
@@ -171,7 +179,11 @@ export function tick(s){
   }
   const pushed=new Set()
   for(const p of active)if(p.use)use(s,p,pushed)
-  for(const p of active)if(p.action)plant(s,p)
+  for(const p of active)if(p.action){
+    const result=plant(s,p)
+    if(p.plantSeq!=null)onPlant?.(p,p.plantSeq,result)
+    p.plantSeq=null
+  }
   for(const p of active)move(s,p,pushed)
   attract(s,active)
   rollBombs(s)
@@ -183,5 +195,5 @@ export function view(s){
   return {w,h,t,round,seed,phase,bombs,gates,items,end,extraTime:s.extraTime,grid:s.grid.join(''),fire:[...s.fire.keys()],
     mode:s.mode,hot:s.hot,revenge:s.revenge,throws:s.throws,showdown:s.showdown,
     events:s.events.filter(e=>e.kind!=='clear'&&(e.kind==='out'||t-e.t<=30)),
-    players:s.players.map(({brain,recent,action,use,push,locked,onGate,lastInput,...p})=>p)}
+    players:s.players.map(({brain,recent,action,plantSeq,use,push,locked,onGate,lastInput,...p})=>p)}
 }

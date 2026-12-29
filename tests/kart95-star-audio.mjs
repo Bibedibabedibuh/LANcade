@@ -24,8 +24,10 @@ for(const pack of ['classic','horizons']){
       {mode:'arena',track:data.index,cc:1,laps:5,enabled:classicItems,driftTurbo:false})
     r.tick=0
     ;[r.itemRandom.seed,r.panelPhase,r.coinPhase,r.starPhase]=data.initial
-    const listeners=[mixer(world.audio),mixer(world.audio)]
-    const sparse=mixer(world.audio)
+    // This trace records one physical SNES sound bus. The two independent
+    // network clients are covered separately in kart95-star-contact.
+    const listeners=[mixer(world.audio,{lobby:false}),mixer(world.audio,{lobby:false})]
+    const sparse=mixer(world.audio,{lobby:false})
     let high=0,sum=0,first=null,wrong=0,padChanges=0
     const expected=[]
     for(const [index,row] of frames.entries()){

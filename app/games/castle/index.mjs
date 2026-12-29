@@ -1,4 +1,4 @@
-import {tempos} from '../../public/castle/rules.js'
+import {tempos,lastFlag} from '../../public/castle/rules.js'
 import {Presentation} from '../../presentation.mjs'
 import {standings} from '../../public/castle/results.js'
 import {Battle} from './battle.mjs'
@@ -6,7 +6,7 @@ import {defaults,valid,heroes,botLevels,defaultBotLevel,mapLand} from '../../pub
 
 export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,host,onChange}){
  const peers=new Map(), seats=[], config={...defaults}
- const audience=new Set(),views=new Map()
+ const audience=new Set(),views=new Map(),lastCommand=new WeakMap()
  const podium=new Presentation()
  let closed=false
  let customLand=false
@@ -26,7 +26,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
  }
  function announce(){
   broadcastView?.(()=>JSON.stringify(viewerRoom()))
-  for(const [id,ws] of peers)send(ws,{type:'room',id,host:host.id===id,phase:phase(),config,seats})
+  for(const [id,ws] of peers)send(ws,{type:'room',id,host:host.id===id,phase:phase(),config,seats},true)
   onChange()
  }
  function add(id,name,bot=false){
@@ -36,13 +36,14 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   const team=previous&&config.mode===2?previous.team:slot%2+1
   seats.push({id,name,slot,k:previous?.k??slot%heroes.length,team,bot,botLevel:bot?(previous?.botLevel??defaultBotLevel):undefined})
  }
- function reportFrame(){
-  return {type:'report',...battle.report,...podium.snapshot()}
+ function reportFrame(id){
+  const rescues=id==null?[]:battle.team(id).calls.forPlayer(seat(id).slot)
+  return {type:'report',...battle.report,...podium.snapshot(),rescues}
  }
  function publishReport(){
   const json=JSON.stringify(reportFrame())
   broadcastView?.(json)
-  for(const ws of peers.values())send(ws,json,true)
+  for(const [id,ws] of peers)send(ws,reportFrame(id),true)
  }
  function beginReport(){
   podium.begin(battle.report.entries.length,battle.report.awards,publishReport,0,{round})
@@ -52,7 +53,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   ending.ready=true
   const json=JSON.stringify({type:'decision',round})
   broadcastView?.(json)
-  for(const ws of peers.values())send(ws,json)
+  for(const ws of peers.values())send(ws,json,true)
  }
  function changeView(ws,m,id){
   if(!battle||battle.report||!Number.isInteger(m.slot))return
@@ -85,10 +86,11 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   const frames=new Map()
   function sendView(ws,id){
    const view=views.get(ws),team=battle.team(view??id)
-   const key=view??team
-   if(!frames.has(key))frames.set(key,JSON.stringify({type:'state',view,...battle.snapshot(team)}))
-   // The pause frame is the last one before the timer stops publishing.
-   send(ws,frames.get(key),!!battle.pausedBy)
+   const own=view==null&&!audience.has(ws)
+   const key=own?team:view??null
+   if(!frames.has(key))frames.set(key,JSON.stringify({type:'state',round,view,...battle.snapshot(team,own)}))
+   // Paused and final frames have no periodic successor to recover from a skip.
+   send(ws,frames.get(key),!!battle.pausedBy||!!battle.winners)
   }
   for(const [id,ws] of peers)sendView(ws,id)
   for(const ws of audience)sendView(ws,host.id)
@@ -129,6 +131,28 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
     return
    }
    if(m.type==='view'&&battle.pausedBy&&m.slot===s.slot){views.delete(ws);publish();return}
+   // Only the issuing socket gets feedback. The simulation snapshots stay
+   // shared per team and reconnecting never replays old acknowledgements.
+   if(m.seq!=null&&['move','patrol','follow','attack','revive','cast','stop','build'].includes(m.type)){
+    // WebSocket preserves order. A gap is valid, a replay is not a new order.
+    if(!Number.isSafeInteger(m.seq)||m.seq<=0||m.round!=null&&m.round!==round)return
+    const last=lastCommand.get(ws)
+    if(last?.round===round&&m.seq<=last.seq)return
+    const seq=m.seq
+    lastCommand.set(ws,{round,seq})
+    const reply=(status,message,position)=>{
+     if(peers.get(id)===ws)send(ws,{type:'receipt',round,seq,status,message,position,tick:m.trace===true?battle.tick:undefined},true)
+    }
+    const team=battle.team(id),hero=team?.heroes.find(a=>a.id===id)
+    if(battle.pausedBy||views.has(ws)||!hero||!team.hp||battle.winners)
+     return reply('failed',battle.pausedBy?'Spiel pausiert':'Befehl nicht verfügbar')
+    const count=hero.orders.length,casts=hero.record.casts
+    const reason=battle.command(id,m,reply)
+    if(reason)return reply('failed',reason)
+    if(hero.orders.length>count)return reply('queued',undefined,hero.orders.length)
+    reply(m.type==='cast'?(hero.record.casts===casts?'approach':'cast'):'accepted')
+    return
+   }
    if(battle.pausedBy)return
    if(m.type==='view')return changeView(ws,m,id)
    if(m.type==='champion'&&m.targetSlot!=null){
@@ -151,6 +175,8 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    else if(m.type==='botLevel'&&a?.bot&&Number.isInteger(m.level)&&m.level>=0&&m.level<botLevels.length)a.botLevel=m.level
    else if(m.type==='team'&&a&&Number.isInteger(m.team)&&m.team>=1&&m.team<=12)a.team=m.team
    else if(m.type==='set'&&typeof m.key==='string'&&valid(m.key,m.value)){
+    if(m.key==='waves'&&m.value===lastFlag&&!config.mode)return error('Letzte Fahne benötigt mindestens zwei Parteien.')
+    if(m.key==='mode'&&!m.value&&config.waves===lastFlag)config.waves=0
     if(m.key==='land')customLand=true
     if(m.key==='layout'&&!customLand)config.land=mapLand(m.value)
     config[m.key]=m.value
@@ -195,9 +221,9 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
    })
    ws.on('close',()=>{audience.delete(ws);views.delete(ws)})
    send(ws,viewerRoom())
-   if(battle)send(ws,{type:'state',...battle.snapshot(battle.team(host.id))})
+   if(battle)send(ws,{type:'state',round,...battle.snapshot(battle.team(host.id),false)})
    if(podium.active)send(ws,reportFrame(),true)
-   if(ending?.ready)send(ws,{type:'decision',round})
+   if(ending?.ready)send(ws,{type:'decision',round},true)
   },
   connect(ws,u){
    if(!seat(u.id)){
@@ -226,9 +252,9 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
     },16000).unref()
    })
    announce()
-   if(battle)send(ws,{type:'state',...battle.snapshot(battle.team(u.id))})
-   if(podium.active)send(ws,reportFrame(),true)
-   if(ending?.ready)send(ws,{type:'decision',round})
+   if(battle)send(ws,{type:'state',round,...battle.snapshot(battle.team(u.id))})
+   if(podium.active)send(ws,reportFrame(u.id),true)
+   if(ending?.ready)send(ws,{type:'decision',round},true)
   },
   leaderChanged(){
    announce()

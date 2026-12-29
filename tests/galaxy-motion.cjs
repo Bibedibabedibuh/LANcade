@@ -212,11 +212,16 @@ async function run(){
     }
     return Buffer.from(racer.getImageData(6,6,174,52).data)
   }
+  // A rival gaining metres alone cannot change Survival rank.
+  for(const p of showcase.players.slice(2))p.deaths.push(300)
   const first=position(18,712.1)
+  assert.deepEqual(position(18.05,713),first)
+  local.deaths.push(712)
   const down=position(18.1,713,'position-down')
   assert.ok(down.includes(Buffer.from([255,81,102,255])))
   assert.ok(!position(18.4,714).equals(down))
   assert.deepEqual(position(18.6,715),down)
+  opponent.deaths.push(715)
   const up=position(19,712.9,'position-up')
   assert.ok(up.includes(Buffer.from([84,255,153,255])))
   local.score+=100
@@ -296,9 +301,25 @@ async function run(){
   }
   tick(race)
   const rails=[bitmap(1280,72),bitmap(1280,72)]
+  {
+    const scene=createMatch(names.map((name,i)=>({name,id:'high'+i})),{mode:'boss'},60412)
+    scene.time=0
+    tick(scene)
+    const p=scene.players[0]
+    p.y=18
+    p.bullets.push({id:++p.uid,x:232,y:258,vx:0,vy:0,t:0})
+    for(const x of [15,232,449]){
+      p.x=x
+      const state={rows:standings(scene),world:view(p),settings:scene,time:scene.time,marks:names.map(()=>[])}
+      render(raceScene,state,null,false,hud,[])
+      const center=x===232?232:x===15?27:437
+      assert.equal(hud.getImageData(center*2,36,1,1).data[3],0,'top flight path is clear')
+      if(x===232)assert.equal(hud.getImageData(464,516,1,1).data[3],0,'bullet above callsign')
+    }
+  }
   const framed=bitmap(1280,864)
   const cameraFrames=[],preview=bitmap(640,432),motion={}
-  const cameraState={rows:standings(race).slice(3,10),world:view(leader),settings:{mode:'survival',minutes:5},marks:names.map(()=>[])}
+  const cameraState={rows:standings(race).filter(a=>a.slot<=6),world:view(leader),settings:{mode:'survival',minutes:5},marks:names.map(()=>[])}
   const localRow=cameraState.rows.find(a=>a.slot===leader.slot)
   cameraState.rows.forEach((a,i)=>{a.rank=i+1;a.lock=0})
   for(let i=0;i<90;i++){
@@ -309,7 +330,7 @@ async function run(){
       a.x=Math.round(232+175*Math.sin(angle+.93*a.slot))
       const gap=60+45*Math.sin(angle+a.slot)
       a.distance=localRow.distance+(a.slot%2?gap:-gap)
-      a.value=Math.floor(a.distance)
+      a.value=a.score=Math.floor(a.distance)
     }
     cameraState.rows.sort((a,b)=>b.distance-a.distance)
     cameraState.rows.forEach((a,i)=>{a.rank=i+1})
@@ -368,13 +389,13 @@ async function run(){
   }
   await sharp(Buffer.concat(slideFrames),{raw:{width:1280,height:144*slideFrames.length,channels:4,pageHeight:144}})
     .webp({lossless:true,effort:2,loop:0,delay:slideFrames.map(()=>25)}).toFile(output('caption-slide.webp'))
-  const rankFrames=[],sidebar={...demo,rows:demo.rows.map(a=>({...a,lock:0}))}
+  const rankFrames=[],sidebar={...demo,settings:{mode:'score',minutes:5},rows:demo.rows.map(a=>({...a,lock:0}))}
   let cells=[]
   for(let i=0;i<160;i++){
     for(const a of sidebar.rows){
       const gap=a.slot?26-a.slot*14:-15*Math.cos(i*Math.PI/80)
       a.distance=5000+i+gap
-      a.value=Math.floor(a.distance)
+      a.value=a.score=Math.floor(a.distance)
     }
     sidebar.rows.sort((a,b)=>b.value-a.value||a.slot-b.slot)
     sidebar.rows.forEach((a,j)=>{a.rank=j&&a.value===sidebar.rows[j-1].value?sidebar.rows[j-1].rank:j+1})
@@ -443,7 +464,9 @@ async function run(){
     render(c,state,'b',false,hud)
     if(frame===110){
       assert.equal(state.world.alert.kind,5)
-      assert.deepEqual([...hud.getImageData(191,6,1,1).data],[255,102,81,255])
+      assert.equal(hud.getImageData(191,6,1,1).data[3],0)
+      drawBorders(rails,state,{},frame*60)
+      assert.deepEqual([...rails[0].getImageData(979,6,1,1).data],[255,121,91,255])
       const nova=hud.getImageData(1150,150,108,18).data
       assert.ok(nova.some((v,i)=>i%4===0&&v===86&&nova[i+1]===234&&nova[i+2]===255))
     }

@@ -16,7 +16,7 @@ function fillShop(root){
   root.querySelectorAll('[data-product]').forEach(b=>b.onclick=()=>shopChoice(b.dataset.product));
   paintItems(performance.now())
 }
-let shopPainting=-1,shopWidgets=[],lastBarTime=0,sendPending=false;
+let shopPainting=-1,shopWidgets=[],lastBarTime=0;
 function paintItems(t){
   shopWidgets=[...document.querySelectorAll('[data-art]')];
   shopPainting=-1;shopFrame(t)
@@ -44,6 +44,8 @@ function statusText(f,mini=false){
 function pocketShop(){
   if(!S?.players)return;
   modal('pocket','Shop','<p id="effects"></p><div class="shelves" id="mobileGoods"></div><button class="full" id="barHelp">Pegel und Shop-Regeln</button>');
+  positionPurchase();
+  focusShopTitle();
   fillShop($('mobileGoods'));on('barHelp',effectsHelp);syncShop(S)
 }
 function effectsHelp(){
@@ -53,34 +55,36 @@ function effectsHelp(){
     '<p>Zwischen deinen Käufen liegen immer mindestens 2 Sekunden.</p><button id="backShop" class="full pink">Zum Shop</button>');
   on('backShop',()=>{if(innerWidth<975)pocketShop();else closeDialog()});syncShop(S)
 }
+function focusShopTitle(){
+  const heading=$('body').querySelector('h2');
+  heading.tabIndex=-1;
+  heading.focus({preventScroll:true})
+}
 function shopChoice(id){
   if(mode==='done')return result();
   if(mode==='lobby')return toast('Der Shop öffnet mit dem Start.');
   const index=shopItems.findIndex(x=>x[0]===id),item=shopItems[index],price=S.prices[id];
   const options=S.players.filter(p=>index>=3||p.id!==S.me).sort((a,b)=>Number(b.id===S.me)-Number(a.id===S.me));
-  sendPending=false;
   modal('purchase',item[1]+' <span class="price"><i class="token"></i>'+price+'</span>',
-    '<div class="shopChoice">'+artTag(id)+'<p>'+item[3]+'</p></div><small>Empfänger anklicken zum Kaufen</small><p id="shopHint"></p><div class="recipientList" data-choice="'+id+'">'+
+    '<div class="shopChoice">'+artTag(id)+'<p>'+item[3]+'</p></div><small>Empfänger anklicken zum Kaufen</small><p id="shopHint" role="status"></p><div class="recipientList" data-choice="'+id+'">'+
     '<div class="shopLimit">'+(index<3?'2 Debuffs · 12 s Pause':'2 Buffs · 6 s Pause')+' pro Person</div>'+
     options.map(p=>'<button class="shopPerson '+(p.id===S.me?'mine':'')+'" data-send="'+p.id+'"><i style="background:'+seatColor(p.id)+'"></i><span>'+esc(p.id===S.me?'Für mich':p.name)+'<small></small><small class="slotsTaken"></small></span><b></b></button>').join('')+
     '</div><div class="buyControls"><span id="laneKeys"></span> Bahn <b id="selectedSlot">'+(lane+1)+'</b> · <span id="buyDropKey"></span> Einwerfen</div><button id="backToShop" class="full">'+(innerWidth<975?'Zum Shop':'Abbrechen')+'</button>');
   shopKeyHints();
+  focusShopTitle();
   positionPurchase();
   paintItems(performance.now());
   on('backToShop',()=>{if(innerWidth<975)pocketShop();else closeDialog()});
   document.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>{
-    if(sendPending||b.disabled)return;
-    const target=+b.dataset.send;sendPending=true;
-    for(const row of document.querySelectorAll('[data-send]'))row.disabled=true;
-    request('buy',{item:id,target},()=>{sendPending=false;if(shown==='purchase'&&b.isConnected)closeDialog()});
-    setTimeout(()=>{if(b.isConnected&&sendPending){sendPending=false;syncShop(S)}},4500)
+    if(b.disabled)return;
+    request('buy',{item:id,target:+b.dataset.send},()=>{if(shown==='purchase'&&b.isConnected)closeDialog()})
   });
   syncShop(S)
 }
 function shopKeyHints(){
   if($('laneKeys'))$('laneKeys').textContent=jetoniPadActive?padLabel('shopLeft')+' / '+padLabel('shopRight'):jetoniKeyLabel('left')+' '+jetoniKeyLabel('right');
   if($('buyDropKey'))$('buyDropKey').textContent=jetoniPadActive?padLabel('shopDrop'):jetoniKeyLabel('drop');
-  if(S?.fx)$('drop').title=jetoniKeyLabel('drop')+' · '+S.occupied+' von '+S.fx.cap+' Plätzen belegt'
+  if(S?.fx)$('drop').title=S.lastPush?'Der letzte Schub zählt noch.':(jetoniPadActive?padLabel('drop'):jetoniKeyLabel('drop'))+' · '+$('drop').getAttribute('aria-description')
 }
 window.addEventListener('lancade-keys',shopKeyHints);
 function recipientLimit(id,f){
@@ -94,27 +98,62 @@ function recipientLimit(id,f){
   const reason=active?'bereits aktiv':!cure&&f.buffs>=2?'voll':wait?'Pause':cure?'Pegel senken':'';
   return {wait,note:f.buffs+'/2 Buffs'+(reason?' · '+reason:'')}
 }
+let blockedAccent;
+function markDropBlocked(){
+  if(calm||blockedAccent?.playState==='running')return;
+  blockedAccent=$('drop').animate([{outline:'2px solid #fff4bb'},{outline:'2px solid transparent'}],240)
+}
+function syncDrop(d){
+  const f=d.fx,button=$('drop'),open=pendingDrops();
+  const blocked=f.block>0,delay=d.rest>0,empty=me().cash<=0;
+  const full=d.occupied>=f.cap,waiting=!full&&(d.occupied+open>=f.cap||!empty&&!availableCash());
+  const playing=mode==='run'||mode==='demo';
+  const label=d.lastPush?'Letzter Schub':mode==='done'?'Ergebnis':mode==='lobby'?'Lobby':
+    blocked?'Pause '+seconds(f.block)+' s':full?'Raster voll':waiting?'Warten …':
+    empty?'Betteln':delay?'Warten …':'Einwerfen';
+  button.disabled=playing&&(d.lastPush||full||waiting||blocked||delay&&!empty);
+  button.classList.toggle('locked',button.disabled);button.classList.toggle('boosted',!!f.speed);
+  button.classList.toggle('stunned',blocked);button.classList.toggle('bust',empty&&playing);
+  if($('dropText').textContent!==label)$('dropText').textContent=label;
+  // A redirected coin occupies one place at both ends. Never infer ownership from an ack.
+  const peers=new Set(),details=[d.occupied+' von '+f.cap+' Plätzen belegt'];
+  if(open)details.push(open+' ausstehend');
+  const slots=$('slots');
+  while(slots.children.length<d.occupied+open)slots.append(document.createElement('i'));
+  [...slots.children].forEach((light,i)=>{
+    const flight=d.flights?.[i],redirect=flight&&flight.src!==flight.dst;
+    light.hidden=i>=Math.max(d.occupied+open,f.cap);
+    let style=i<d.occupied?'lit':i<d.occupied+open?'pending':'';
+    if(redirect){
+      const incoming=flight.dst===d.me,name=pname(incoming?flight.src:flight.dst);
+      style+=incoming?' redirect incoming':' redirect outgoing';
+      peers.add(name);
+      details.push((incoming?'von ':'an ')+name)
+    }
+    if(light.className!==style)light.className=style
+  });
+  const peer=$('dropPeer'),names=[...peers].join(', ');
+  peer.hidden=!names;
+  if(peer.textContent!==names)peer.textContent=names;
+  button.setAttribute('aria-description',details.join(' · '));
+  shopKeyHints();
+}
 function syncShop(d){
   if(!$('goods').children.length)fillShop($('goods'));
-  const f=d.fx,cash=me().cash;
-  const full=d.occupied>=f.cap,blocked=f.block>0,delay=d.rest>0,empty=cash<=0;
-  const playing=mode==='run'||mode==='demo';
-  const label=mode==='done'?'Ergebnis':mode==='lobby'?'Lobby':blocked?'Pause '+seconds(f.block)+' s':full?'Raster voll':empty?'Betteln':delay?'Warten …':'Einwerfen';
-  $('drop').disabled=playing&&(full||blocked||delay&&!empty);
-  $('drop').classList.toggle('locked',$('drop').disabled);$('drop').classList.toggle('boosted',!!f.speed);
-  $('drop').classList.toggle('stunned',blocked);$('drop').classList.toggle('bust',empty&&playing);
-  if($('dropText').textContent!==label)$('dropText').textContent=label;
-  shopKeyHints();
-  [...$('slots').children].forEach((light,i)=>{light.hidden=i>=Math.max(d.occupied,f.cap);light.classList.toggle('lit',i<d.occupied)});
+  const f=d.fx,cash=availableCash();
+  syncDrop(d);
   $('tankFill').style.width=f.alcohol+'%';$('level').textContent=f.alcohol+' / 100';
   $('conditions').textContent=statusText(f);$('miniStatus').textContent=statusText(f,true);
   $('tray').setAttribute('aria-valuenow',Math.round((trayState(d.clock,performance.now()).catchX-d.catchWidth/2)*100/(14-d.catchWidth)));
   if($('effects'))$('effects').textContent=statusText(f,true);
   document.querySelectorAll('[data-product]').forEach(b=>b.classList.toggle('costly',cash<d.prices[b.dataset.product]));
   if(shown!=='purchase')return;
-  if(d.error)sendPending=false;
+  const sendPending=[...pending.values()].some(task=>task.round===d.round&&task.cmd==='buy');
   const id=document.querySelector('[data-choice]').dataset.choice,price=d.prices[id];
-  const hint=cash<price?'Dir fehlen '+(price-cash)+' Jetonis.':f.cooldown?'Nächster Kauf in '+seconds(f.cooldown)+' s':'Dir bleiben '+(cash-price)+' Jetonis.';
+  const reserved=me().cash-cash;
+  const hint=reserved>0?(document.documentElement.lang==='en'?
+    reserved+' pending · '+cash+' available':reserved+' vorgemerkt · '+cash+' verfügbar'):
+    cash<price?'Dir fehlen '+(price-cash)+' Jetonis.':f.cooldown?'Nächster Kauf in '+seconds(f.cooldown)+' s':'Dir bleiben '+(cash-price)+' Jetonis.';
   if($('shopHint').textContent!==hint)$('shopHint').textContent=hint;
   for(let b of document.querySelectorAll('[data-send]')){
     const p=d.players[+b.dataset.send],state=p.fx;
@@ -129,9 +168,22 @@ function syncShop(d){
   }
 }
 function positionPurchase(){
-  if(innerWidth>=975&&shown==='purchase'){
-    const edge=Math.round(board.getBoundingClientRect().left)-10;
-    $('overlay').style.setProperty('--shop-right',edge+'px')
+  if(shown!=='purchase'&&shown!=='pocket')return;
+  const docked=matchMedia('(orientation:portrait) and (max-width:974px)').matches;
+  $('app').inert=!docked&&shown==='pocket';
+  $('body').parentElement.setAttribute('aria-modal',String(!docked));
+  if(docked){
+    updateShopLane();
+    return
+  }
+  const rect=board.getBoundingClientRect();
+  $('overlay').style.setProperty('--shop-left',Math.ceil(rect.right)+5+'px');
+  $('overlay').style.setProperty('--shop-right',Math.round(rect.left)-10+'px')
+}
+function updateShopLane(){
+  const value=String(lane+1);
+  for(const node of [$('shopLane').firstElementChild,$('selectedSlot')]){
+    if(node&&node.textContent!==value)node.textContent=value
   }
 }
 on('meter',effectsHelp);on('pocketShop',pocketShop);

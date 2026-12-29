@@ -2,8 +2,9 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {climate,weather} from '../app/public/jumpprix/climate.js'
 import {remaster} from '../app/public/jumpprix/remaster.js'
-import {actor,sky,water,lava,materials,Surface,rgb} from '../app/public/jumpprix/pixels.js'
-import {liquids} from '../app/public/jumpprix/atmosphere.js'
+import {actor,sky,land,water,lava,materials,Surface,rgb,mix} from '../app/public/jumpprix/pixels.js'
+import {atmosphere,liquids,motes} from '../app/public/jumpprix/atmosphere.js'
+import {nameInk} from '../app/public/jumpprix/flags.js'
 import {roomOptions} from '../app/public/room-menu.js'
 import {personalOptions} from '../app/public/personal-options.js'
 
@@ -25,6 +26,59 @@ test('Weather follows the room clock, respects reduced flashes and supports miss
   assert.equal(climate({...shared,match:{number:4,total:4}}).night,1)
   const kinds=Array.from({length:10},(_,i)=>climate({...shared,t:2700*i+420,weather:'auto'}).kind)
   assert.deepEqual(new Set(kinds),new Set(Object.keys(weather).filter(k=>k!=='auto')))
+})
+
+test('Scoreboard brightens dark names and keeps already bright colors',()=>{
+  assert.equal(nameInk('#ff5555'),'rgb(255,187,187)')
+  assert.equal(nameInk('#f55'),nameInk('#ff5555'))
+  assert.equal(nameInk('#fff'),'rgb(255,255,255)')
+  assert.equal(nameInk('#ffda74'),'rgb(255,218,116)')
+})
+
+test('Night leaves the sky ramp intact and separates terrain, actors and the map',()=>{
+  const c=rgb(255,190,120),tint=rgb(19,24,91),i=96*256+60
+  for(const map of [false,true]){
+    const s=new Surface()
+    s.pixels.fill(c)
+    s.kind.set([sky,land,actor],i)
+    // Use a negative shade to isolate the night mix from the moving cloud layer.
+    const weather={kind:'clear',night:1,shade:-.043,warm:0,flash:0}
+    atmosphere(s,{env:'island',time:0,cx:0,cy:0,map,weather,calm:true})
+    const shade=Math.floor(96/6)*.3
+    assert.equal(s.pixels[i],mix(c,rgb(5+shade*3,11+shade*3,76+shade*5),.885-shade*.017))
+    assert.equal(s.pixels[i+1],mix(c,tint,.68*(map?.74:.84)*.6))
+    assert.equal(s.pixels[i+2],map?c:mix(c,tint,.19*.5*.6))
+  }
+})
+
+test('Storm, snow, wind and stars leave the first 36 lines clear of particles',()=>{
+  const s=new Surface()
+  s.kind.fill(sky)
+  for(const kind of ['rain','storm','snow','wind','clear']){
+    const weather={kind,power:1,wind:1,drift:150,rain:['storm','rain'].includes(kind)}
+    for(const ultra of [true,false]){
+      s.pixels.fill(0)
+      const f={weather,ultra,env:'island',cx:0,cy:0,time:120}
+      motes(s,f)
+      assert.ok(s.pixels.subarray(0,36*256).every(c=>!c))
+      assert.ok(s.pixels.subarray(36*256).some(Boolean))
+    }
+  }
+  // Observe star placement independently of the continuous night sky tint.
+  const stars=[]
+  s.dot=(x,y)=>stars.push(y)
+  atmosphere(s,{time:20,cx:0,cy:0,env:'island',weather:{night:1,shade:0},calm:true})
+  assert.ok(stars.length>0&&stars.every(y=>y>=36))
+})
+
+test('Dry frames skip liquid work without losing Enhanced underwater caustics',()=>{
+  const s=new Surface(),c=rgb(24,16,40)
+  s.kind.fill(land);s.pixels.fill(c)
+  const f={env:'deep',time:12,cx:0,cy:0,map:false}
+  liquids(s,{...f,ultra:true})
+  assert.ok(s.pixels.every(p=>p===c))
+  liquids(s,{...f,ultra:false})
+  assert.ok(s.pixels.some(p=>p!==c))
 })
 
 test('Water mirrors a sprite on liquid only and leaves silhouettes and window masks intact',()=>{
@@ -69,6 +123,10 @@ test('Ownership pulses and bonus animations are local and keep the original fram
   const render=()=>new Uint32Array(fx.draw(s.rgba,p,120,state,game,'enhanced',false).buffer).slice()
   const normal=render()
   assert.equal(normal[index],red)
+  fx.mark(mark,false)
+  assert.notEqual(render()[index],red,'previous overlay is ignored on an empty frame')
+  fx.mark(mark,true)
+  assert.deepEqual(render(),normal)
   state.players[1].run={id:42}
   assert.notEqual(render()[index],red)
   state.match.event={targets:[42],kind:'final'}

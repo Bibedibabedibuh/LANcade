@@ -4,7 +4,7 @@ import {support,strike,impact,strength} from './abilities.mjs'
 import {battleCredit,train} from './hero-levels.mjs'
 import {shopAt} from './merchant.mjs'
 import {bonus,shopCost,builderBusy} from '../../public/thronewars/gear.js'
-import {arena,marchPath,checkSetup,distance,troops,waveTicks,unitStats,buildTicks,productionTicks,fortStages,fortBuildTicks,spells,killGold} from '../../public/thronewars/kingdoms.js'
+import {arena,marchPath,checkSetup,distance,troops,waveTicks,unitStats,buildTicks,productionTicks,fortStages,fortBuildTicks,spells,killGold,waypointRadius,fortAttackRange} from '../../public/thronewars/kingdoms.js'
 import {windupTicks} from '../../public/castle/melee.js'
 import {mobRadius} from '../../public/castle/units.js'
 import {acquire} from './acquire.mjs'
@@ -12,6 +12,11 @@ import {approach} from './flank.mjs'
 import {treasures,announceTreasure,collectTreasure} from './treasure.mjs'
 
 const alive=a=>a.hp>0
+function freeGuard(u,p,tick){
+  return u.owner===p.id&&u.kind!==5&&alive(u)&&u.to===p.castle&&
+    (u.guarding||u.route.length===1)&&!u.attack&&!u.reload&&
+    !(u.stunned>tick||u.engagedUntil>tick)
+}
 // The first two plans pair a heavy front or a support unit with a siege engine.
 const plans=[[0,1,2,4],[0,1,3,4],[0,2,1,3],[2,1,2,4],[0,1,1,3],
   [0,2,2,1],[1,1,2,4],[0,2,3,4],[0,1,3,3],[0,0,1,4]]
@@ -87,6 +92,9 @@ export class War{
   nextEnemy(p){
     return nearest(this.forts.filter(f=>alive(f)&&f.team!==p.team),this.byId.get(p.castle))?.id??p.castle
   }
+  flagReserves(p){
+    return this.units.filter(u=>freeGuard(u,p,this.tick))
+  }
   setTarget(p,to){
     if(p.target===to)return
     p.target=to
@@ -94,10 +102,7 @@ export class War{
     if(to===p.castle)return
     // The flag reaches reserves at their own gate. Orders in the field still
     // require a courier, including troops returning along a road.
-    for(const u of this.units){
-      if(u.owner!==p.id||u.kind===5||!u.hp||u.to!==p.castle||
-         !(u.guarding||u.route.length===1)||u.attack||u.reload||
-         u.stunned>this.tick||u.engagedUntil>this.tick)continue
+    for(const u of this.flagReserves(p)){
       u.route=marchPath(this.map,p)
       u.way=1
       u.to=to
@@ -178,6 +183,10 @@ export class War{
           kind=enemy.filter(u=>u.range>100).length*2>=enemy.length?2:3
         }else kind=plot===0?0:1
       }
+      // React only to visible heavy troops marching on this gate. Keep the
+      // original plans intact for later builds, stand-ins and other lanes.
+      if(computerSeat&&!easy&&plot===1&&p.plots[0].kind===0&&
+        this.units.some(u=>u.kind===2&&u.team!==p.team&&u.to===home.id&&alive(u)))kind=0
       if(p.gold>=troops[kind].cost)this.command(p.id,{type:'build',kind,plot})
     }else if(computerSeat&&p.hero&&!home.shop){
       if(p.gold>=shopCost)this.command(p.id,{type:'shop'})
@@ -218,6 +227,7 @@ export class War{
       if(guard)this.units.splice(this.units.indexOf(guard),1)
       const spot=this.spawnPoint(base.gate,p)
       if(!spot)return
+      p.firstTrained??=this.tick
       const spec=troops[b.kind],stats=unitStats(b.kind,p.race,b.level)
       // Orders belong to this unit from here on. Changing the flag never edits a march.
       this.units.push({...spot,id:++this.uid,owner:p.id,team:p.team,home:p.castle,to:p.target,
@@ -306,7 +316,7 @@ export class War{
     const path=u.route
     const melee=u.kind===0||u.kind===2
     const enemy=acquire(this,u,melee?144:u.range)
-    const fortRange=u.range+105+(u.kind===4?190:0)
+    const fortRange=fortAttackRange(u.kind,u.range)
     const fort=dest.team!==u.team&&alive(dest)&&distance(u,dest)<=fortRange?dest:null
     const returning=enemy&&enemy.id===u.attacker&&u.retaliateUntil>this.tick
     const victim=u.kind===4&&fort&&!returning?fort:enemy||fort
@@ -336,7 +346,7 @@ export class War{
     }
     let goal=enemy
     if(!goal){
-      while(u.way<path.length&&distance(u,path[u.way])<30)u.way++
+      while(u.way<path.length&&distance(u,path[u.way])<waypointRadius)u.way++
       goal=path[u.way]
       if(!goal){
         // A fallen target ends the original mission. Surviving troops then return.

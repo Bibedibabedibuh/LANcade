@@ -28,42 +28,24 @@ export function gridThrottle(r,inputs){
 }
 
 const steady=p=>racing(p)&&p.v>=10&&!p.spin&&!p.wrong&&!p.rocket&&!p.impact&&!p.crush&&!p.reverseSpeed&&!p.air
-export function draft(r,p){
-  if(!steady(p)||p.boost||p.turbo||p.draftBoost||p.draftUntil>r.tick){
-    if(p.wake)p.wake=0
-    return
-  }
-  let leader,nearest=32
-  for(const q of r.players){
-    if(q===p||!steady(q)||q.s<=p.s||q.s-p.s>38||Math.cos(q.dir-p.dir)<.90)continue
-    const x=q.x-p.x,y=q.y-p.y,c=Math.cos(q.dir),s=Math.sin(q.dir)
-    const gap=x*c+y*s
-    if(gap<3||gap>=nearest||Math.abs(x*s-y*c)>2.6+gap*.04)continue
-    let clear=true
-    for(let d=1;d<gap;d+=1.5){
-      const tile=r.road.surface(p.x+x*d/gap,p.y+y*d/gap)
-      if(tile>=128||tile>=32&&tile<64){clear=false;break}
-    }
-    if(clear){leader=q;nearest=gap}
-  }
-  if(!leader){if(p.wake)p.wake=Math.max(0,p.wake-4);return}
-  p.wake=leader.n===p.tow?(p.wake||0)+1:1
-  p.tow=leader.n
-  if(p.wake>=60){
-    p.wake=0;p.draftBoost=54;p.draftUntil=r.tick+144;p.draftAt=r.tick
-  }
+export function nextCut(r){
+  const active=r.players.filter(p=>!p.eliminated&&!p.dnf).length
+  const count=active<2?0:r.settings.compactKnockout&&r.players.length>=8&&active>=6?2:1
+  return {count,active}
 }
 
 export function knockout(r){
-  const field=r.players.filter(p=>!p.eliminated&&!p.dnf).sort((a,b)=>a.rank-b.rank)
-  if(field.length>1&&r.tick>=r.cutAt){
-    const last=field.pop()
-    last.eliminated=r.tick
+  let {active,count}=nextCut(r)
+  if(active>1&&r.tick>=r.cutAt){
+    // Both places come from the same authoritative tick, before any removal.
+    const out=r.players.filter(p=>!p.eliminated&&!p.dnf).sort((a,b)=>b.rank-a.rank).slice(0,count)
+    for(const p of out)p.eliminated=r.tick
     r.cutAt+=900
-    r.objects=r.objects.filter(o=>o.owner!==last.n)
+    r.objects=r.objects.filter(o=>!out.some(p=>p.n===o.owner))
+    active-=out.length
   }
-  if(field.length<=1){
-    if(field.length)field[0].survived=r.tick
+  if(active<=1){
+    if(active)r.players.find(p=>!p.eliminated&&!p.dnf).survived=r.tick
     r.done=true
   }
 }
@@ -75,11 +57,10 @@ export function raceEvents(r){
   const front=Math.max(...r.players.filter(q=>!q.dnf&&!q.eliminated).map(q=>q.s))
   for(const p of r.players){
     if(p.reserve){
-      if(p.reserveRoll)p.reserveRoll--
+      if(p.reserveRoll&&!--p.reserveRoll)p.reserveRouletteAt=r.tick
       promote(r,p)
     }
     if(!roadRace||p.dnf||p.eliminated||p.finish!=null&&p.finishTick!==r.tick)continue
-    if(s.slipstream)draft(r,p)
     if(p.lastRank!=null&&p.rank!==p.lastRank){
       p.swapAt=r.tick
       p.gained=p.lastRank-p.rank
@@ -91,8 +72,6 @@ export function raceEvents(r){
     p.lastRank=p.rank
     if(!r.cutAt&&p.lap===s.laps-1&&p.finalAt==null)p.finalAt=r.tick
     if(!s.bonusAwards)continue
-    if(p.coinPickup===r.tick)p.collected=(p.collected||0)+1
-    if(p.parryTick===r.tick)p.blocks=(p.blocks||0)+1
     if(p.itemHit===r.tick)p.lastHit=r.tick
     p.cleanRun=Math.max(p.cleanRun||0,r.tick-(p.lastHit||0))
     if(r.tick>=90){
@@ -132,7 +111,11 @@ export function awardRace(players){
   for(const [i,p] of field.entries()){
     p.bonus=0;p.gain=Math.max(0,p.gridRank-p.rank)
     const next=field[i+1]
-    if(next?.finish!=null&&p.finish!=null&&next.finish>p.finish&&next.finish-p.finish<=500)p.photo=next.finish-p.finish
+    delete p.photo
+    if(p.rank===1&&next?.rank===2&&p.finish!=null&&next.finish!=null){
+      const gap=next.finish-p.finish
+      if(gap>0&&gap<=500)p.photo=gap
+    }
     if(p.shots>=3)p.accuracy=Math.round(100*(p.directHits||0)/p.shots)
   }
   if(field.length>=2)for(const [key,name,goal,unit='',div=1] of categories){

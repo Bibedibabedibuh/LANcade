@@ -27,9 +27,10 @@ async function join(origin,i){
   function channel(key){
     const sock=new WebSocket(origin.replace('http','ws')+'/socket/'+key,{origin,headers:{Cookie}})
     sockets.push(sock)
-    const client={frames:0,send:m=>sock.send(JSON.stringify(m))}
+    const client={frames:0,timings:[],send:m=>sock.send(JSON.stringify(m))}
     sock.on('message',raw=>{
       const m=JSON.parse(raw)
+      if(m.d)client.timings.push(...m.d)
       if(m.type==='error')errors.push(m.message)
       if(m.you)client.id=m.you
       else if(m.type)client[m.type]=m
@@ -80,9 +81,21 @@ async function run(){
   assert.ok(h.latest.players.every(p=>p.untilCore>=9&&p.untilCore<=14&&p.inventory.every(v=>v===null)))
   all.forEach((c,i)=>{
     c.send({type:'input',action:i%2?'left':'right'})
-    c.send({type:'input',action:'drop'})
+    const drop={type:'input',action:'drop',seq:i+1,gameNo:c.latest.gameNo,round:c.latest.round}
+    if(i%2===0)drop.d=1
+    c.send(drop)
+    c.send(drop)
   })
   await until(()=>all.every(c=>c.latest.players.every(p=>p.score>0)))
+  all.forEach((c,i)=>{
+    assert.ok(c.latest.players.every(p=>p.pieces===1))
+    if(i%2)assert.deepEqual(c.timings,[])
+    else{
+      assert.equal(c.timings.length,2)
+      assert.equal(c.timings[0],i+1)
+      assert.ok(c.timings[1]>=0)
+    }
+  })
   const original=guests[0]
   const before=h.latest.players.find(p=>p.id===original.id)
   const back=original.reconnect()
@@ -91,8 +104,24 @@ async function run(){
   assert.equal(back.latest.players.find(p=>p.id===back.id).grid,before.grid)
   back.send({type:'input',action:'hold'})
   await until(()=>h.latest.players.find(p=>p.id===back.id).held)
+  // Spread the guest's pieces over both edges, everyone else stacks in the middle.
+  const connected=[h,back,...guests.slice(1)]
+  for(let i=0;i<14;i++){
+    for(let n=0;n<6;n++)back.send({type:'input',action:i%2?'left':'right'})
+    back.send({type:'input',action:'drop'})
+  }
+  for(const c of connected)if(c!==back)for(let i=0;i<20;i++)c.send({type:'input',action:'drop'})
+  await until(()=>connected.every(c=>c.latest.scoreChoice?.id===back.id))
+  const {gameNo,round,elapsed}=back.latest
+  back.send({type:'scoreChoice',gameNo,round,finish:true})
+  await until(()=>connected.every(c=>c.latest.phase==='finished'))
+  for(const c of connected){
+    assert.equal(c.latest.elapsed,elapsed)
+    assert.deepEqual(c.latest.places,back.latest.places)
+    assert.ok(c.latest.report)
+  }
   assert.deepEqual(errors,[])
-  console.log('PASS 12 clients, chaos schedule, target assignment, identical sequence, inputs, reconnect, hold')
+  console.log('PASS 12 clients, chaos schedule, target assignment, identical sequence, inputs, reconnect, hold, Score Attack finish')
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{
   for(const s of sockets)s.terminate()

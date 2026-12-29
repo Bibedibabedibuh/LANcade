@@ -2,14 +2,85 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
-import {tower,safePath,stable,HZ,delta,absent,fly,bounce,jumper,ranked,command,courseCode,decodeCourse,landing,defaults,charged,score,marks,goal,high,at,portalTarget,aim,updraft,names} from '../app/public/hoehenrausch/rules.js'
+import {tower,safePath,stable,HZ,delta,absent,fly,bounce,jumper,ranked,command,courseCode,decodeCourse,landing,defaults,charged,score,marks,goal,high,at,portalTarget,aim,updraft,activeAid,names} from '../app/public/hoehenrausch/rules.js'
 import {newPickups,hints} from '../app/public/hoehenrausch/pickups.js'
+import {springFeedback,recentContact} from '../app/public/hoehenrausch/feedback.js'
 import {race,tick,land,result,contacts,updateAssists,trackPlaces,distinctions} from '../app/games/hoehenrausch/race.mjs'
 import {FINAL,oreVisible,distance,altitude,W,travel,HATCH,DOCK} from '../app/public/hoehenrausch/rules.js'
 import {createGame} from '../app/games/hoehenrausch/index.mjs'
+import {duels} from './hoehenrausch-routes.mjs'
 import {PartySeries} from '../app/series.mjs'
 const roster=n=>Array.from({length:n},(_,i)=>({id:'s'+i,name:'Test '+i,avatar:i}))
 const finish=g=>{while(!g.done)tick(g);return g.players}
+test('Jedes Startplatzpaar spielt denselben Turm mit vertauschten Routen',()=>{
+  for(let n=2;n<=12;n++){
+    const schedule=[...duels(n)]
+    const counts=Array.from({length:n},()=>Array(n).fill(0))
+    assert.ok(schedule.length>=48)
+    for(let i=0;i<schedule.length;i+=2){
+      const {seed,risk,safe}=schedule[i]
+      assert.notEqual(risk,safe)
+      assert.deepEqual(schedule[i+1],{seed,risk:safe,safe:risk})
+      counts[risk][safe]++
+      counts[safe][risk]++
+    }
+    assert.ok(counts[0][1]>0)
+    counts.forEach((row,i)=>row.forEach((count,j)=>assert.equal(count,i===j?0:counts[0][1])))
+  }
+})
+test('40 Punkte je Meter nur im Sprint ohne Power-ups bei Aus und Normal',()=>{
+  for(const seconds of [60,90,120,150,180])for(const assist of [0,1,2])for(const powers of [0,1,2]){
+    const g=race(roster(2),43,{seconds,assist,powers}),[a,b]=g.players
+    const boosted=seconds<120&&powers===0&&assist!==2
+    const rate=seconds>=120?10:boosted?40:35
+    Object.assign(a,{best:10002,uranium:4})
+    Object.assign(b,{best:9936,uranium:5})
+    const snapshot=JSON.parse(JSON.stringify(g.players))
+    const height=rate===40?4001:rate===35?3501:1000
+    assert.deepEqual(breakdown(snapshot[0]),{height,cargo:100,time:0,total:height+100})
+    const winner=boosted?a.id:b.id
+    assert.equal(ranked(snapshot)[0].id,winner)
+    assert.deepEqual(result(g.players).places[0],[winner])
+  }
+})
+test('Sprint und UFO-Rennen werten Besthöhe in Server, Snapshot und Platzierung gleich',()=>{
+  for(const seconds of [60,90,120,150,180]){
+    const g=race(roster(2),43,{seconds}),[a,b]=g.players
+    Object.assign(a,{best:10002,uranium:4})
+    Object.assign(b,{best:9902,uranium:5})
+    const height=seconds<120?3501:1000
+    const snapshot=JSON.parse(JSON.stringify(g.players))
+    assert.deepEqual(breakdown(snapshot[0]),{height,cargo:100,time:0,total:height+100})
+    const first=seconds<120?a.id:b.id
+    assert.equal(ranked(snapshot)[0].id,first)
+    assert.deepEqual(result(g.players).places[0],[first])
+  }
+})
+test('Ohne Power-ups bleiben Zonen, Turm und Halbzeitreserve synchron',()=>{
+  for(const seconds of [60,90,120,150,180]){
+    const g=race(roster(3),358,{seconds,powers:0}),s=g.settings
+    if(seconds<120){
+      assert.equal(goal(s),Infinity)
+      assert.deepEqual(marks(s),marks({seconds}))
+      continue
+    }
+    const base=goal(s)
+    assert.equal(base,({120:312,150:390,180:468})[seconds])
+    const splits=marks(s)
+    assert.deepEqual(splits,[base/4,base/2,base*.75])
+    splits.forEach((y,i)=>assert.equal(altitude(y,s),45*(i+1)))
+    g.tick=g.end/2-1
+    for(const p of g.players)p.best=(base/2+24)*100
+    tick(g)
+    assert.equal(goal(s),base+48-18)
+    assert.equal(altitude(goal(s),s),180)
+    assert.deepEqual(marks(s),splits)
+    assert.deepEqual(g.pads,tower(g.seed,s))
+    assert.ok(safePath(g.pads))
+    assert.ok(g.pads.every(a=>a.side||!a.item))
+    assert.equal(g.pads.at(-1).x,W/2)
+  }
+})
 test('Alle Strecken haben einen durchgehenden, sicheren Weg und korrekte Zonen',()=>{
   for(const seconds of [60,90,120,150,180]){
     const s={...defaults,seconds}
@@ -148,6 +219,16 @@ test('Gabelungen bieten eine breite Alternative und einmaliges Superuran für 15
     }
     const rare=risky.filter(a=>a.superOre)
     assert.ok(Math.abs(rare.length-risky.length/9)<1)
+    for(let i=0;i<rare.length;i++){
+      const wide=pads[rare[i].id-1]
+      if(i>0)assert.ok(wide.kind!=='step'||pads[rare[i-1].id-1].kind!=='step')
+      if(wide.kind==='step')continue
+      assert.equal(wide.kind,altitude(wide.y,defaults)<75?'mushroom':'boost')
+      const rider=person()
+      bounce(rider,wide,42,0)
+      assert.equal(rider.type,wide.kind)
+      assert.ok(Math.abs(rider.vy**2/40-5)<1e-8)
+    }
     for(const p of [person(),person()]){
       const a=rare[0]
       Object.assign(p,{x:a.x,y:high(a,1),vy:0,best:18000})
@@ -157,7 +238,41 @@ test('Gabelungen bieten eine breite Alternative und einmaliges Superuran für 15
     }
   }
 })
-test('Zusätzliches Uran wird erst ab der letzten Viertelminute sichtbar und erreichbar',()=>{
+test('Nur freie mittlere Tritte vollständiger Gabelungen ohne Stern erhalten ein zusätzliches Uran',()=>{
+  for(const seconds of [60,90,120,150,180])for(let seed=0;seed<6;seed++){
+    const s={...defaults,seconds,powers:0}
+    const party=tower(seed,{...s,assist:2}),pads=tower(seed,s)
+    assert.deepEqual(tower(seed,{...s,assist:0}),pads)
+    assert.ok(safePath(pads))
+    const expected=structuredClone(party)
+    let extra
+    for(const a of expected){
+      if(!a.safeRoute||expected[a.id+1].kind!=='rail')continue
+      // The centre row never has ordinary ore in Party. Keep finale drops.
+      assert.equal(a.gems,a.finale?3:undefined)
+      const last=expected[a.id+3]
+      if(!last?.risk||last.kind!=='lift'||last.superOre||a.gems)continue
+      a.gems=1
+      extra??=pads[a.id]
+    }
+    assert.deepEqual(pads,expected)
+    assert.ok(extra&&oreVisible(extra,s,1))
+    for(const p of [person(),person()]){
+      Object.assign(p,{x:extra.x,y:extra.y+.15,vy:0,best:Math.ceil(extra.y+1)*100})
+      const before=score(p)
+      fly(p,pads,1,s);fly(p,pads,2,s)
+      assert.equal(score(p)-before,25)
+      assert.equal(p.uranium,1)
+      assert.equal(p.detourUntil,undefined)
+    }
+    for(const powers of [1,2]){
+      const normal=tower(seed,{...s,powers})
+      assert.deepEqual(normal,tower(seed,{...s,powers,assist:2}))
+      for(const a of normal)if(a.safeRoute&&normal[a.id+1].kind==='rail')assert.notEqual(a.gems,1)
+    }
+  }
+})
+test('Finale Dreiergruppen werden erst in der letzten Viertelminute sichtbar und erreichbar',()=>{
   assert.equal(FINAL,15*HZ)
   for(const seconds of [60,90,120,150,180]){
     const s={...defaults,seconds},pads=tower(2,s),p=person(),a=pads.find(a=>a.finale)
@@ -262,8 +377,53 @@ test('Taschenportal nimmt den höchsten sichtbaren tragenden Tritt, Jetpack spar
   assert.equal(p.y,10.5)
   assert.equal(p.stock,null)
   p.y=goal(defaults)-8;p.stock='jet'
-  command(p,pads,70,defaults,'action')
+  command(p,pads,60+3*HZ-1,defaults,'action')
+  assert.equal(p.stock,'jet')
+  command(p,pads,60+3*HZ,defaults,'action')
+  assert.equal(p.stock,null)
   assert.equal(Math.round(p.vy**2/40),3)
+})
+test('Jetpack und Portal teilen sich genau drei Sekunden Sperrzeit pro Spieler, Aufnehmen bleibt möglich',()=>{
+  const pads=tower(4),p=person(),q=person()
+  p.stock=q.stock='jet'
+  command(p,pads,60,defaults,'action')
+  assert.equal(p.powerReady,240)
+  assert.equal(p.usedPower,'jet')
+  assert.equal(p.stock,null)
+  pads[0].item='portal'
+  fly(p,pads,61,defaults)
+  assert.equal(p.stock,'portal')
+  command(q,pads,61,defaults,'action')
+  assert.equal(q.powerReady,241)
+  for(let t=61;t<240;t++)command(p,pads,t,defaults,'action')
+  assert.equal(p.stock,'portal')
+  assert.equal(p.powerReady,240)
+  command(p,pads,240,defaults,'action')
+  assert.equal(p.warp,240)
+  assert.equal(p.usedPower,'portal')
+  assert.equal(p.stock,null)
+  assert.equal(p.powerReady,420)
+})
+test('Fehlversuche lösen keine Sperre aus, Kanone und Doppelsprung sind unabhängig',()=>{
+  const pads=tower(4),p=person()
+  p.stock='portal'
+  command(p,[],150,defaults,'action')
+  assert.equal(p.stock,'portal')
+  assert.equal(p.powerReady,undefined)
+  p.stock='jet';p.y=goal(defaults)-5
+  command(p,pads,151,defaults,'action')
+  assert.equal(p.stock,'jet')
+  assert.equal(p.powerReady,undefined)
+  p.y=0
+  command(p,pads,152,defaults,'action')
+  p.vy=1
+  assert.equal(command(p,pads,200,defaults,'jump'),'double')
+  p.stock='portal'
+  bounce(p,pads.find(a=>a.kind==='cannon'),210)
+  command(p,pads,220,defaults,'action')
+  assert.equal(p.type,'shot')
+  assert.equal(p.powerReady,332)
+  assert.equal(p.stock,'portal')
 })
 test('Magnet für 600 Ticks, persönliche Kristalle, keine doppelte Beute, Vorschau ohne Nebenwirkungen',()=>{
   const pads=tower(4),a=pads[0],p=person(),q=person()
@@ -313,6 +473,59 @@ test('Drei Kontakte mit Startschutz und 48 Ticks Trefferpause',()=>{
   g.tick++;contacts(g);assert.equal(p.heads,1)
   q.type='double';p.vy=1;q.vy=10
   g.tick+=48;contacts(g);assert.equal(p.push,.8)
+})
+test('Seitlicher Stoß, Kopfsprung und Stoß von unten markieren beide Rollen auch am Rand',()=>{
+  for(const sign of [-1,1])for(const seam of [true,false]){
+    const g=race(roster(2),17),[high,low]=g.players
+    low.x=seam?(sign===1?W-.1:.1):W/2
+    high.x=seam?(sign===1?.1:W-.1):low.x+.2*sign
+    Object.assign(low,{vx:5*sign,y:1})
+    high.y=1.1
+    g.tick=180;contacts(g)
+    assert.deepEqual(high.impact,{kind:'side',dir:sign,hit:true})
+    assert.deepEqual(low.impact,{kind:'side',dir:-sign,hit:false})
+    assert.equal(Math.sign(high.push),sign)
+    assert.ok(recentContact(high,188))
+    assert.ok(!recentContact(high,189))
+    assert.ok(!recentContact({...high,reset:210},180))
+    high.y=2;high.vy=-2
+    g.tick+=48;contacts(g)
+    assert.deepEqual(high.impact,{kind:'head',hit:false})
+    assert.deepEqual(low.impact,{kind:'head',hit:true})
+    low.vy=9;low.type='double';high.vy=0
+    g.tick+=48;contacts(g)
+    assert.deepEqual(high.impact,{kind:'lift',dir:sign,hit:true})
+    assert.deepEqual(low.impact,{kind:'lift',dir:sign,hit:false})
+    assert.equal(high.push,.8*sign)
+  }
+})
+test('Sprungzeichen trennen Tastendruck, Sperrgrund und erfolgreiche Bestätigung',()=>{
+  const feedback=springFeedback(),p=Object.assign(person(),{ready:602,vy:-2})
+  for(const [status,changes] of [['charge',{}],['land',{doubled:true}],['wait',{ready:1,vy:11}],['blocked',{bad:'rubber',until:800}]]){
+    const q={...p,...changes}
+    feedback.press(1,0)
+    assert.equal(feedback.sample(15,q,600).mark,'press')
+    assert.equal(command(q,[],600,defaults,'jump'),status)
+    feedback.answer({seq:1,status},25)
+    assert.equal(feedback.sample(30,q,600).mark,status)
+    assert.equal(feedback.sample(175,q,600).mark,undefined)
+    assert.equal(q.jumps,0)
+  }
+  feedback.press(2,200)
+  feedback.answer({seq:1,status:'charge'},210)
+  assert.equal(feedback.sample(211,p,602).hold,true)
+  assert.equal(feedback.sample(300,p,602).hold,false)
+  feedback.press(3,400)
+  feedback.answer({seq:3,status:'double'},407)
+  assert.ok(feedback.sample(410,p,602).hold)
+  assert.equal(command(p,[],602,defaults,'jump'),'double')
+  const preview=feedback.sample(420,p,605)
+  p.seq=3;p.launch=605
+  const confirmed=feedback.sample(450,p,606)
+  assert.ok(!confirmed.hold&&confirmed.ringAge>preview.ringAge)
+  assert.ok(feedback.sample(670,p,608).ringAge>=14)
+  feedback.press(4,700);feedback.reset()
+  assert.equal(feedback.sample(710,p,610).mark,undefined)
 })
 test('Fangnetz verbraucht sich einmal, Absturz behält Uran und Besthöhe',()=>{
   const pads=tower(3),p=person()
@@ -377,6 +590,184 @@ class Socket extends EventEmitter{
   close(){this.readyState=3;this.emit('close')}
   msg(m){this.emit('message',Buffer.from(JSON.stringify(m)))}
 }
+test('Austritt vor dem letzten Tick ist eine Aufgabe, ab dem Abpfiff bleibt der Platz erhalten',()=>{
+  for(const ms of [-1,0,1,16]){
+    let now=0
+    const [host,user]=roster(2),h=new Socket(),u=new Socket(),results=[]
+    const room=createGame({host,clock:()=>now,onResult:r=>results.push(r)})
+    try{
+      room.connect(h,host);room.connect(u,user)
+      h.msg({type:'settings',round:0,key:'seconds',value:60})
+      h.msg({type:'start',round:0})
+      // The timer has not run since the penultimate snapshot.
+      now=62980
+      h.msg({type:'move',dir:0,round:1,tick:h.state.tick,seq:1})
+      now=63000+ms
+      room.leave(user)
+      assert.equal(h.state.tick,ms<0?3599:3600)
+      assert.equal(!!h.state.players[1].dnf,ms<0)
+      now=63050
+      h.msg({type:'move',dir:1,round:1,tick:h.state.tick,seq:2})
+      assert.deepEqual(results.map(r=>r.dnfIds),[ms<0?[user.id]:[]])
+    }finally{room.close()}
+  }
+})
+test('Vor dem Party-Austritt steht der Endstand auch bei voller Zuschauer-Warteschlange fest',()=>{
+  const [host,user]=roster(2),h=new Socket(),u=new Socket(),results=[],frames=[]
+  let now=0
+  const room=createGame({host,session:true,clock:()=>now,onResult:r=>results.push(r),
+    broadcastView:(data,final)=>{if(final)frames.push(JSON.parse(data).state)}})
+  try{
+    room.connect(h,host);room.connect(u,user)
+    h.msg({type:'start',round:0})
+    now=123000
+    room.beforeLeave?.()
+    assert.equal(room.status().phase,'finished')
+    assert.equal(frames[0]?.tick,7200)
+    room.leave(user)
+    assert.deepEqual(results.map(r=>r.dnfIds),[[]])
+  }finally{room.close()}
+})
+test('100 Party-Abgänge je Seite des Abpfiffs mit Leitungswechsel und blockierter Sendeschlange',t=>{
+  t.mock.timers.enable({apis:['setInterval','setTimeout']})
+  for(const ms of [-1,1])for(let i=0;i<100;i++){
+    const [old,next,guest]=roster(3),host={...old}
+    const series=new PartySeries(['hoehenrausch','hoehenrausch'],new Map([['hoehenrausch',true]]),old.id)
+    for(const p of [old,next,guest])series.choose(p,0)
+    const started=new Set([old.id,next.id,guest.id])
+    series.start(started)
+    const sockets=[new Socket(),new Socket(),new Socket()]
+    let now=0,count=0
+    const left=new Set()
+    const room=createGame({host,session:true,clock:()=>now,onResult:r=>{
+      count++
+      assert.equal(series.finish(r,started,left),true)
+      assert.deepEqual(r.dnfIds,ms<0?[guest.id]:[])
+    }})
+    try{
+      for(const [k,p] of [old,next,guest].entries())room.connect(sockets[k],p)
+      const [h,a,b]=sockets
+      h.msg({type:'settings',round:0,key:'seconds',value:60})
+      h.msg({type:'start',round:0})
+      now=4000
+      h.close()
+      Object.assign(host,next)
+      room.leaderChanged()
+      assert.equal(a.state.hostId,next.id)
+      const back=new Socket()
+      room.connect(back,old)
+      assert.ok(back.state.players[0].online)
+      back.bufferedAmount=65536+i
+      now=62980
+      t.mock.timers.tick(50)
+      assert.equal(a.state.tick,3598)
+      assert.ok(back.state.tick<3598)
+      now=63000+ms*(1+i%16)
+      // Same order as server.leave, including the independent series exit list.
+      room.beforeLeave()
+      if(room.status().phase==='running')left.add(guest.id)
+      room.leave(guest)
+      now=63100
+      t.mock.timers.tick(100)
+      assert.equal(count,1)
+      assert.equal(back.state.phase,'finished')
+      assert.equal(back.state.tick,3600)
+      assert.deepEqual(back.state.players,a.state.players)
+      assert.equal(series.history.length,1)
+      assert.equal(series.history[0].awards.some(row=>row.id===guest.id),ms>0)
+      assert.equal(b.readyState,3)
+    }finally{room.close()}
+  }
+})
+test('Die Rückkehrfrist des alten Hosts läuft ab Verbindungsabbruch und wird bei Rückkehr aufgehoben',t=>{
+  t.mock.timers.enable({apis:['setInterval','setTimeout']})
+  for(const reconnect of [false,true]){
+    const [old,next]=roster(2),host={...old},h=new Socket(),a=new Socket()
+    let now=0
+    const room=createGame({host,clock:()=>now})
+    try{
+      room.connect(h,old);room.connect(a,next)
+      h.msg({type:'start',round:0})
+      now=4000
+      h.close()
+      now+=5000;t.mock.timers.tick(5000)
+      Object.assign(host,next)
+      room.leaderChanged()
+      assert.equal(a.state.hostId,next.id)
+      now+=9999;t.mock.timers.tick(9999)
+      assert.ok(!a.state.players[0].dnf)
+      const back=new Socket()
+      if(reconnect)room.connect(back,old)
+      now++;t.mock.timers.tick(1)
+      assert.equal(!!a.state.players[0].dnf,!reconnect)
+      assert.equal(a.state.players[0].online,reconnect)
+      now=123000;t.mock.timers.tick(50)
+      if(reconnect){
+        back.msg({type:'start',round:1})
+        assert.equal(a.state.round,1)
+      }
+      a.msg({type:'start',round:1,same:true})
+      assert.equal(a.state.round,reconnect?2:1)
+    }finally{room.close()}
+  }
+})
+test('Zwei Landungen mit Stoß auf derselben Eiskante behalten ihre eigenen Treffer',()=>{
+  const g=race(roster(2),decodeCourse('0012345'))
+  const a=g.pads.find(a=>a.y===90)
+  g.tick=1800
+  for(const [i,p] of g.players.entries())Object.assign(p,{
+    x:a.x+(i?.5:-.5),y:a.y+(i?.16:.02),vy:-3,vx:i?-2:2,dir:i?-1:1,base:91.5,safe:a.id,safeY:90
+  })
+  while(g.tick<1803)tick(g)
+  assert.equal(a.hit,1803)
+  assert.deepEqual(g.players.map(p=>p.bump),[1803,1803])
+  assert.deepEqual(g.players.map(p=>p.foot?.tick),[1801,1803])
+  assert.ok(g.players.every(p=>p.foot.id===a.id))
+  assert.ok(g.players[0].foot.x<0&&g.players[1].foot.x>0)
+  while(g.tick<1819)tick(g)
+  assert.ok(!g.players[0].foot&&g.players[1].foot)
+})
+test('Extra und Sturz zählen bis einschließlich Tick 3600, danach ist die Wertung eingefroren',()=>{
+  for(const offset of [-1,0,1]){
+    const g=race(roster(2),decodeCourse('0012345'),{seconds:60})
+    const a=g.pads.find(a=>stable(a)&&a.gems===1),[p,q]=g.players
+    g.tick=g.end-2
+    Object.assign(p,{x:a.x,y:a.y+.8+(2+offset)/10,vy:-6})
+    Object.assign(q,{x:1,y:-4+(2+offset)/10,vy:-6})
+    tick(g);tick(g)
+    const final=structuredClone(g.players)
+    tick(g)
+    assert.deepEqual(g.players,final)
+    assert.equal(p.gemAt,offset<=0?3600+offset:undefined)
+    assert.equal(q.falls,offset<=0?1:0)
+    assert.equal(p.uranium,q.falls)
+  }
+})
+test('Jeder gültige Sprungversuch erhält genau eine private Antwort, auch im selben Tick',async t=>{
+  const [host,user]=roster(2),h=new Socket(),u=new Socket()
+  let now=0
+  const room=createGame({host,clock:()=>now})
+  t.after(()=>room.close())
+  for(const socket of [h,u]){
+    socket.replies=[]
+    socket.send=raw=>{
+      const m=JSON.parse(raw)
+      if(m.state)socket.state=m.state
+      if(m.type==='jumpResult')socket.replies.push(m)
+    }
+  }
+  room.connect(h,host);room.connect(u,user)
+  h.msg({type:'start',round:0})
+  const jump=seq=>h.msg({type:'move',dir:0,round:1,tick:h.state.tick,key:'jump',seq})
+  now=5300
+  await wait(100)
+  jump(1)
+  now=5420
+  jump(2);jump(2);jump(3)
+  assert.deepEqual(h.replies.map(m=>[m.round,m.seq,m.tick,m.status]),
+    [[1,1,138,'charge'],[1,2,145,'double'],[1,3,145,'land']])
+  assert.deepEqual(u.replies,[])
+})
 test('Gäste ersetzen KIs bis zum zwölften Platz, Aufgeben hebt die Belegung für die Revanche auf',async t=>{
   const users=roster(12),sockets=users.map(()=>new Socket()),h=sockets[0]
   let now=0
@@ -547,6 +938,100 @@ test('Kein Gummiband durch Ausfälle, vor dem Ziel, in den letzten fünf Sekunde
   updateAssists(short)
   assert.equal(short.players[0].assist,1)
 })
+test('Normale Hilfe unterscheidet Uranlandung, Magnetfund und wiederholte Landung',()=>{
+  const g=race(roster(2),21),[p,leader]=g.players
+  const a=g.pads.find(a=>a.risk)
+  g.tick=600
+  leader.best=8000
+  updateAssists(g)
+  const landOn=(q,t)=>{
+    Object.assign(q,{x:a.x,y:a.y+.02,vy:-5})
+    const hit=fly(q,g.pads,t,g.settings)
+    assert.equal(hit.a,a)
+    bounce(q,a,t,hit.gap)
+  }
+  Object.assign(p,{magnet:900,x:a.x+1.3,y:a.y+.2,vy:1})
+  fly(p,g.pads,g.tick,g.settings)
+  assert.equal(p.uranium,3)
+  assert.equal(p.detourUntil,undefined)
+  landOn(p,601)
+  assert.equal(p.detourUntil,601+3*HZ)
+  assert.equal(activeAid(p,602).rate,1.2)
+  assert.equal(updraft(p,{kind:'step',y:24},602),undefined)
+  const snapshot=JSON.parse(JSON.stringify(p))
+  snapshot.ready=800
+  fly(snapshot,[],602,g.settings)
+  assert.equal(snapshot.ready,799.8)
+  landOn(p,690)
+  assert.equal(p.detourUntil,601+3*HZ)
+  assert.equal(activeAid(p,p.detourUntil).rate,4/3)
+  assert.ok(updraft(p,{kind:'step',y:24},p.detourUntil))
+  const miss=person()
+  Object.assign(miss,{x:a.x+.9,y:a.y+.02,vy:-5})
+  assert.equal(fly(miss,g.pads,601,g.settings).a,a)
+  assert.equal(miss.detourUntil,undefined)
+})
+test('Ohne Power-ups halbiert sich die Felddichte. Nach einem Sturz gilt wieder volle Hilfe',()=>{
+  const g=race(roster(2),21,{powers:0}),[p,leader]=g.players
+  const a=g.pads.find(a=>a.risk),step=y=>({kind:'step',y})
+  g.tick=600;leader.best=8000;updateAssists(g)
+  assert.equal(updraft(p,step(6),600),undefined)
+  assert.equal(updraft(p,step(12),600).rise,3.4)
+  Object.assign(p,{x:a.x,y:a.y+.02,vy:-5})
+  const hit=fly(p,g.pads,600,g.settings)
+  bounce(p,a,600,hit.gap)
+  assert.equal(p.detourUntil,600+6*HZ)
+  assert.equal(updraft(p,step(24),601),undefined)
+  p.y=-4.1;p.vy=-4
+  fly(p,g.pads,700,g.settings)
+  assert.equal(p.reset,730)
+  assert.equal(p.recoverUntil,730+4*HZ)
+  assert.equal(activeAid(p,p.reset).rate,4/3)
+  assert.ok(updraft(p,step(30),p.recoverUntil-1))
+  assert.equal(updraft(p,step(30),p.recoverUntil),undefined)
+  g.tick=g.end-5*HZ;p.recoverUntil=g.end
+  updateAssists(g)
+  assert.equal(activeAid(p,g.tick).rate,1)
+  assert.equal(updraft(p,step(36),g.tick),undefined)
+})
+test('Nur der getroffene Spieler bekommt Schutz, ein Treffer allein aktiviert keine Hilfe',()=>{
+  for(const kind of ['side','head','lift']){
+    const g=race(roster(2),92,{powers:0}),[attacker,victim]=g.players
+    g.tick=600
+    attacker.detourUntil=victim.detourUntil=800
+    if(kind==='side'){attacker.vx=4;victim.x+=.45}
+    if(kind==='head'){attacker.y=1;attacker.vy=-5}
+    if(kind==='lift'){victim.y=1;victim.vy=0;attacker.vy=6;attacker.type='double'}
+    contacts(g)
+    assert.equal(victim.impact.kind,kind)
+    assert.equal(victim.recoverUntil,600+4*HZ)
+    assert.equal(attacker.recoverUntil,undefined)
+    updateAssists(g)
+    assert.equal(activeAid(victim,601).rate,1)
+    attacker.best=3000
+    updateAssists(g)
+    assert.equal(activeAid(victim,601).rate,4/3)
+    assert.equal(updraft(victim,{kind:'step',y:6},601).rise,3.4)
+  }
+})
+test('Party und Aus ignorieren die Anpassungen mit und ohne Power-ups',()=>{
+  for(const assist of [0,2])for(const powers of [0,1,2]){
+    const g=race(roster(2),42,{assist,powers}),[p,leader]=g.players
+    g.tick=600;leader.best=8000;updateAssists(g)
+    assert.equal(p.sparseWind,undefined)
+    const a=g.pads.find(a=>a.risk)
+    Object.assign(p,{x:a.x,y:a.y+.02,vy:-5})
+    const hit=fly(p,g.pads,600,g.settings)
+    bounce(p,a,600,hit.gap)
+    assert.equal(p.detourUntil,undefined)
+    assert.equal(activeAid(p,601).rate,assist?1.6:1)
+    assert.equal(updraft(p,{kind:'step',y:27},601)?.rise,assist?3.8:undefined)
+    p.y=-4.1;p.vy=-4
+    fly(p,g.pads,630,g.settings)
+    assert.equal(p.recoverUntil,undefined)
+    assert.equal(p.reset,630+(assist?18:48))
+  }
+})
 test('Aufwind belohnt eine neue präzise Landung, ohne Zusatzpunkte oder Stapeln',()=>{
   const p=person(),a={id:6,x:p.x,y:6,kind:'step'}
   p.assist=1
@@ -615,4 +1100,155 @@ test('Blockierte Items und vorhergesagte Landungen erzeugen kein Aufnahmefeedbac
   assert.deepEqual(newPickups([],p.taken,pads),[])
   fly(p,pads,22)
   assert.deepEqual(newPickups([],p.taken,pads),[a])
+})
+
+import {timePoints,breakdown,placement,crownGap} from '../app/public/hoehenrausch/rules.js'
+
+test('Standardrennen vergeben 125 Punkte pro Restsekunde nur beim Andocken, mit 2–12 Plätzen',()=>{
+  for(let n=2;n<=12;n++)for(const seconds of [60,90,120,150,180]){
+    const g=race(roster(n),22,{seconds})
+    assert.equal(timePoints(g.settings,g.end-60),seconds>=120?125:0)
+    if(seconds<120)continue
+    g.tick=g.end-242
+    const a=g.players[0],b=g.players[1]
+    Object.assign(a,{x:W/2,y:goal(g.settings)-.05,vy:9,uranium:4})
+    Object.assign(b,{x:W/2+HATCH+.01,y:a.y,vy:9})
+    tick(g)
+    assert.equal(a.timeBonus,502)
+    assert.equal(score(a),seconds*30+100+502)
+    assert.equal(b.finish,null)
+    assert.equal(b.timeBonus,undefined)
+    finish(g)
+    assert.equal(a.timeBonus,502)
+    assert.equal(timePoints(g.settings,g.end),0)
+    assert.equal(timePoints(g.settings,g.end-1),2)
+    assert.deepEqual(result(g.players).places[0],[a.id])
+  }
+})
+test('Die kleine Krone zeigt nur den Punkterückstand außerhalb der Kamera',()=>{
+  const [me,lead]=roster(2).map(jumper)
+  Object.assign(me,{cam:80,y:84,best:9000,uranium:4})
+  Object.assign(lead,{y:94,best:10000,uranium:2})
+  const gap=()=>crownGap(me,lead,defaults)
+  assert.equal(gap(),50)
+  for(const y of [93,84,78]){lead.y=y;assert.equal(gap(),0)}
+  lead.y=77.9
+  assert.equal(gap(),50)
+  lead.uranium=0
+  assert.equal(gap(),0)
+  Object.assign(lead,{y:90,finish:6960,timeBonus:500})
+  assert.equal(gap(),500)
+  assert.equal(crownGap(me,me,defaults),0)
+  assert.equal(crownGap(me,undefined,defaults),0)
+  lead.dnf=true
+  assert.equal(gap(),0)
+  lead.dnf=false
+  me.finish=7000
+  assert.equal(gap(),0)
+})
+
+test('Zeit im Tank zählt nur den bestätigten Einstieg bis zum geplanten Ende',()=>{
+  for(const seconds of [120,150,180])for(const timeRate of [0,100,125]){
+    const g=race(roster(2),22,{seconds,timeRate}),[a,b]=g.players
+    g.tick=g.end-242
+    for(const p of [a,b])Object.assign(p,{y:goal(g.settings)-.05,x:W/2,vy:9,uranium:4})
+    tick(g)
+    const bonus=Math.round(241*timeRate/HZ)
+    assert.equal(a.finish,g.end-241)
+    assert.equal(a.timeBonus,bonus)
+    finish(g)
+    assert.equal(g.tick,a.finish+DOCK)
+    const height=seconds*30
+    assert.deepEqual(breakdown(a),{height,cargo:100,time:bonus,total:height+100+bonus})
+    assert.equal(ranked([a,b])[1].rank,1)
+  }
+  for(const settings of [{seconds:120,timeRate:0},{seconds:90,timeRate:125},{seconds:120,timeRate:1}]){
+    assert.equal(timePoints(settings,1),0)
+  }
+  const g=race(roster(2),22,{seconds:120,timeRate:125})
+  g.tick=g.end-100
+  assert.ok(finish(g).every(p=>p.finish==null&&breakdown(p).time===0))
+  assert.equal(timePoints(g.settings,g.end+1),0)
+  assert.equal(timePoints(g.settings,null),0)
+})
+test('Zeitpunkte beeinflussen Rang, Aufholprüfung und Ergebnis gemeinsam',()=>{
+  const g=race(roster(2),11,{seconds:120,timeRate:125}),[a,b]=g.players
+  g.tick=g.end-601
+  Object.assign(a,{y:goal(g.settings)-.05,x:W/2,vy:9})
+  Object.assign(b,{best:goal(g.settings)*100-1500,uranium:20})
+  tick(g)
+  tick(g)
+  assert.equal(b.assist,1)
+  assert.equal(score(a)-score(b),900)
+  assert.equal(ranked(g.players)[0].id,a.id)
+  assert.deepEqual(result(g.players).places,[[a.id],[b.id]])
+  finish(g)
+  assert.equal(a.timeBonus,1250)
+  assert.equal(b.finish,null)
+  assert.equal(b.timeBonus,undefined)
+})
+test('Wertung erklärt den unmittelbar besseren Rang, Gleichstand und Rückzug',()=>{
+  const [a,b,c,d,e]=roster(5).map(p=>({...p,best:20000,uranium:20}))
+  b.best=19500;b.uranium=23
+  e.dnf=true;e.best=30000
+  const compare=(id,list=[a,b,c,d,e])=>placement(ranked(list),id)
+  assert.equal(compare(b.id).diff,25)
+  assert.equal(compare(a.id).diff,-25)
+  assert.equal(compare(c.id).shared,true)
+  assert.equal(compare(d.id).rival.id,b.id)
+  assert.equal(compare(e.id).reason,'dnf')
+  assert.equal(compare('spectator'),null)
+  assert.equal(compare(a.id,[a,e]).reason,'solo')
+  assert.equal(compare(a.id,[a,c,d]).reason,'tie')
+  b.best=a.best-1;b.uranium=20
+  assert.equal(compare(b.id).me.rank,4)
+  assert.equal(compare(b.id).reason,'height')
+  b.best=a.best;b.finish=1000
+  assert.equal(compare(a.id).reason,'finish')
+  a.finish=1001
+  assert.equal(compare(a.id).reason,'finish')
+  assert.equal(compare(c.id).rival.id,a.id)
+  a.finish=b.finish
+  assert.equal(compare(a.id).shared,true)
+})
+test('Nur ein lokaler Teststart darf die feste Rate ändern und unterdrückt den Ergebnisexport',async t=>{
+  const [host,user]=roster(2)
+  const setting=(value,key='timeRate')=>({type:'settings',round:0,key,value})
+  let now=0
+  const results=[]
+  function open(flags,session=false){
+    const args=process.argv
+    try{
+      process.argv=[...args.slice(0,2),...flags]
+      const room=createGame({host,session,clock:()=>now,onResult:r=>results.push(r)})
+      t.after(()=>room.close())
+      const h=new Socket(),u=new Socket()
+      room.connect(h,host);room.connect(u,user)
+      return [h,u]
+    }finally{process.argv=args}
+  }
+  const flags=['--test','--pogo-time-trial']
+  for(const [h] of [open([]),open(flags.slice(1)),open(['--test']),open(flags,true),open([...flags,'--handheld'])]){
+    h.msg(setting(0))
+    assert.ok(!Object.hasOwn(h.state.settings,'timeRate'))
+    assert.equal(timePoints(h.state.settings,7140),125)
+  }
+  const [h,u]=open(flags)
+  u.msg(setting(100))
+  h.msg(setting(999))
+  assert.equal(h.state.settings.timeRate,0)
+  h.msg(setting(125))
+  assert.equal(u.state.settings.timeRate,125)
+  h.msg(setting(90,'seconds'))
+  h.msg(setting(100))
+  assert.equal(h.state.settings.timeRate,0)
+  h.msg(setting(120,'seconds'))
+  h.msg(setting(100))
+  h.msg({type:'start',round:0})
+  h.msg({...setting(125),round:1})
+  now=124000
+  await wait(180)
+  assert.equal(h.state.phase,'finished')
+  assert.equal(u.state.settings.timeRate,100)
+  assert.deepEqual(results,[])
 })

@@ -74,6 +74,37 @@ async function run(){
   if(editable){
     const initial=await h.locator('body').evaluate(()=>({...window.lcPersonal}))
     assert.ok(Object.keys(initial).length,id+' no values')
+    if(id==='panic'){
+      const preview=h.locator('canvas.personal-preview')
+      const pixels=()=>preview.evaluate(c=>c.toDataURL())
+      const baseline=await pixels()
+      const expected=await preview.evaluate(async c=>{
+        const {drawPreview}=await import('/panic/render.js')
+        const sample=c.cloneNode()
+        drawPreview(sample,window.lcPersonal)
+        return sample.toDataURL()
+      })
+      assert.equal(baseline===expected,true,'Panel Panic preview must use the game artwork')
+      const designs=h.locator('[data-personal=block]')
+      const previews=new Set([baseline])
+      assert.equal(await designs.locator('option').count(),6)
+      assert.equal(await designs.locator('option[value="5"]').textContent(),'Super Mario World')
+      for(let style=1;style<=5;style++){
+        await designs.selectOption(String(style))
+        previews.add(await pixels())
+      }
+      assert.equal(previews.size,6,'Each Panel Panic design needs its own preview')
+      await h.locator('.personal-reset').click()
+      assert.ok(await pixels()===baseline,'Reset to Classic')
+      for(const key of ['symbols','cursor','grid']){
+        const field=h.locator('[data-personal='+key+']')
+        if(key==='symbols')await field.check()
+        else await field.selectOption('2')
+        assert.ok(await pixels()!==baseline,'Preview must reflect '+key)
+        await h.locator('.personal-reset').click()
+        assert.ok(await pixels()===baseline,'Preview reset after '+key)
+      }
+    }
     const gallery=h.locator('.personal-gallery')
     if(await gallery.count())await gallery.locator(':scope > summary').click()
     if(id==='galopp'){
@@ -149,7 +180,7 @@ async function run(){
     if(checks.length)errors.push([id,checks])
     const original=await g.locator('body').evaluate(()=>({...window.lcPersonal}))
     assert.deepEqual(original,initial,id+' guest values')
-    if(!process.env.LC_TEST_PLAY&&['galopp','kickring','hoehenrausch','brickstorm'].includes(id)){
+    if(!process.env.LC_TEST_PLAY&&['galopp','kickring','hoehenrausch','brickstorm','panic'].includes(id)){
       const saved=await h.locator('body').evaluate(()=>({...window.lcPersonal}))
       await host.click('#back')
       if(await host.isVisible('#accept'))await host.click('#accept')

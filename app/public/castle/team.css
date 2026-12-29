@@ -1,0 +1,30 @@
+#settings .goalNote{display:block;color:#cad7ec;line-height:1.25;margin-top:.5em}
+#setup #settings [data-cmd=soloCastle]{margin-top:.55em;color:var(--lc-mint);width:100%}
+#flagConfirm{background:#121c31;color:#f5f8ff;border:1px solid #485b79;border-radius:14px;max-width:min(90vw,430px);padding:1.4em}
+#flagConfirm::backdrop{background:#020818bc}
+#flagConfirm h2{color:#75ffde;margin:0}
+#flagConfirm p{line-height:1.5}
+#flagConfirm button{padding:.65em 1em}
+#outpost,#callMenu{background:var(--tablet);border:1px solid var(--trim);box-shadow:var(--engraved)}
+#match #outpost{position:absolute;left:10px;bottom:10px;width:min(385px,calc(100% - var(--rail) - 40px));display:flex;align-items:flex-start;padding:5px}
+#match #outpostFocus{display:flex;align-items:center;text-align:left;gap:12px;padding:6px;flex:1;background:none;color:var(--gleam);font:600 clamp(14px,1.17vw,18px)/1.1 Grenze,Georgia,serif}
+#match #outpostFocus:disabled{opacity:1;cursor:default;border:0;box-shadow:none;filter:none}
+#match #outpostFocus:enabled,#match .expandAction:focus{outline:2px solid #ffdc72;outline-offset:-2px;background:#57421b85}
+#outpost small{display:block;color:#f1e4cd;font:14px/1.23 system-ui;margin-top:3px}
+#match #hideOutpost{padding:1px;width:24px;min-height:24px}
+#outpost .stones{display:grid;grid-template-columns:repeat(2,12px);gap:2px;transform:rotate(45deg);margin:0 6px}
+.stones i{height:12px;border:1px solid #a48d65;background:linear-gradient(-45deg,#ffdf81 var(--fill),#25232a var(--fill));box-shadow:inset 1px 1px #fff3,1px 1px #000}
+#match #callMenu{position:fixed;z-index:45;padding:5px;display:grid;gap:3px}
+#match #callMenu button{min-width:9em;padding:.35em;color:var(--gleam);text-align:left}
+#teamMarkers{position:absolute;inset:0;pointer-events:none}
+#match #teamMarkers button{position:absolute;inset:0 auto auto 0;pointer-events:auto;background:var(--tablet);border:1px solid var(--owner);color:var(--owner);width:180px;height:31px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;font:600 16px/1.15 Grenze,Georgia,serif;box-shadow:var(--engraved)}
+#match #teamMarkers button:disabled{opacity:1;pointer-events:none;filter:none}
+#match :is(#teamMarkers button,#outpost,#callMenu)[hidden]{display:none}
+#match #teamMarkers button:hover{outline:1px solid #ffda80}
+#battleEnd.lastFlag .endRibbon i{background:none;mix-blend-mode:normal;animation:none;width:76px;height:77px;box-shadow:none}
+#battleEnd.lastFlag .endRibbon i:before,#battleEnd.lastFlag .endRibbon i:after{content:"";position:absolute;left:10px;top:3px;width:5px;height:73px;background:linear-gradient(90deg,#9b6024,#fff4ae,#cf8c30)}
+#battleEnd.lastFlag .endRibbon i:after{left:15px;top:7px;width:56px;height:40px;clip-path:polygon(0 0,100% 0,70% 50%,100% 100%,0 100%);background:linear-gradient(100deg,#b87920,#ffe693 40%,#db941d 80%)}
+@media(max-width:850px){
+ #match #outpost{width:min(310px,80%);bottom:4px;left:4px}
+ #outpost small{font-size:12px}
+}

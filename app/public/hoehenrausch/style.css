@@ -92,7 +92,6 @@ progress{width:100%;height:.65em;accent-color:var(--honey)}
  #watch{bottom:10px}
 }
 @media(max-width:700px){
- #results .lc-actions:has(#rematch:not([hidden])) #reportNote{display:none}
  #rematch{order:-1;flex-basis:100%;padding:0}
  .shell{grid-template-columns:1fr}
  #setup{padding:41px 8px 10px}
@@ -108,8 +107,7 @@ progress{width:100%;height:.65em;accent-color:var(--honey)}
 @media(max-height:540px) and (orientation:landscape){
  #split{top:9%;font-size:13px}
  #tower{height:100%;width:66.667dvh;top:50%}
- .mini{left:1%;transform:none;width:28%;top:6%;padding:8px}
- .spring{top:34%}
+ .mini{left:1%;transform:none;width:28%;padding:8px}
  #watch{left:1%;transform:none;max-width:30%;gap:4px;padding:5px}
  #watch button{padding:6px}
  #arrival{white-space:normal}
@@ -128,6 +126,26 @@ progress{width:100%;height:.65em;accent-color:var(--honey)}
 .alt span,.alt strong{font-family:var(--lc-display)}
 #gap{color:#b4ff61}
 #fire{color:#ffe49e}
+#powerButton{right:4%;bottom:3%;width:12.2vw;font-size:min(1.95dvh,1.04vw);display:flex;align-items:center;justify-content:center;gap:.45em;padding:.6em;min-height:4.5em;line-height:1.15;opacity:1}
+#powerIcon{width:3em;height:3em;object-fit:contain;filter:drop-shadow(0 2px 2px #100f21aa)}
+#powerName{display:block;color:var(--honey);font-size:.92em}
+#powerHint{display:inline-block;font-size:1.18em;font-weight:900;color:var(--aqua)}
+#powerButton:disabled{filter:saturate(30%)}
+#powerButton.released{filter:none;outline:2px solid #affff0;box-shadow:0 0 1.15em #53fff3}
+#powerButton.released:not(.still){animation:power-ready .48s ease-out}
+@keyframes power-ready{
+  0%{box-shadow:0 0 0 .1em #fff7cc,0 0 1.4em #65ffff}
+  35%{transform:scale(1.06)}
+  100%{box-shadow:0 0 0 .85em transparent,0 0 1.15em #53fff3}
+}
+@media(aspect-ratio > 5/4) and (height > 540px){
+  #powerButton:not([hidden]) + .spring{bottom:calc(3% + 5.2em);line-height:1.12;padding:.74em .55em}
+}
+@media(max-aspect-ratio:5/4),(max-height:540px){
+  #powerButton{right:max(46px,5%);bottom:2%;width:auto;min-width:50px;min-height:48px;padding:.4em .65em;outline-offset:-.2em;font-size:13px}
+  #powerIcon{width:2.5em;height:2.5em}
+  #powerButton:has(img:not([hidden])) #powerName{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
 #wind{font-size:.87em;color:#82fff4;font-weight:800}
 @media(max-aspect-ratio:5/4){.spring{flex-wrap:wrap;row-gap:2px}}
 #item,#status{font-size:.89em}
@@ -137,7 +155,7 @@ progress{width:100%;height:.65em;accent-color:var(--honey)}
  .mini{padding:8px;outline:none}
 }
 @media(max-height:540px) and (orientation:landscape){
- .spring{top:28%;bottom:auto;max-width:19%;display:block}
+ .spring{max-width:22%;display:block}
 }
 @media(max-width:520px){#rules label{flex-direction:column}#rules select{width:100%}}
 
@@ -182,6 +200,11 @@ progress{width:100%;height:.65em;accent-color:var(--honey)}
 }
 @media(max-width:550px){#legend{grid-template-columns:1fr}}
 .rank.leader i{color:transparent;background:url(art/crown.webp) center/contain no-repeat;width:1.28em}
+.chase{color:var(--honey);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chase:empty{display:none}
+.chase::before{content:"";display:inline-block;width:1.35em;height:1.1em;background:url(art/crown.webp) center/contain no-repeat;vertical-align:-.14em;margin-right:.32em}
+#chase{margin-top:.4em;padding-top:.45em;border-top:1px solid #86614d;text-align:center}
+#compactChase{font-size:.87em;margin-left:.3em}
 #flow{left:1.25%;width:12.9em;bottom:40%;pointer-events:none}
 #flow span{font-weight:900;color:#89edff;letter-spacing:.08em}
 #flow b{float:right}
@@ -199,7 +222,67 @@ progress{width:100%;height:.65em;accent-color:var(--honey)}
   #countdown{top:auto;bottom:126px;font-size:15px}
 }
 @media(max-height:540px) and (orientation:landscape){
-  #play #flow{top:50%;max-width:23%}
+  /* Let long item lists move Flow down instead of covering it. The
+     playing surface and the other HUD elements stay absolutely positioned. */
+  #play:not([hidden]){display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+  #play :is(#compact,#effects,#flow){position:relative;inset:auto;flex:none;margin-left:1%;z-index:1}
+  #play #compact{order:-2;margin-top:3dvh}
+  #play #effects{order:-1}
+  #play #flow{max-width:23%}
   #countdown{top:3%;bottom:auto}
   .finale #split{top:17%}
+}
+.board .line img{vertical-align:middle}
+#results .lc-extra{order:-3;flex:1 0 100%;min-width:0}
+#results .lc-actions:has(#rematch:not([hidden])) #reportNote{display:none}
+@media(min-width:821px){
+  #results:has(.pogo-verdict) :is(#ranks,#medals){max-height:clamp(180px,100dvh - 500px,532px)}
+}
+#timeTrial,#scoreExample{grid-column:1/-1}
+#timeTrial[hidden]{display:none!important}
+#trialInfo,#scoreExample{display:block;font-size:14px;line-height:1.35;color:var(--lc-mint)}
+#trialInfo{margin-top:5px;color:var(--lc-muted)}
+#results .pogo-verdict{
+  display:flex;align-items:center;width:100%;gap:12px;padding:9px 14px;min-height:42px;
+  background:#102a38;border:1px solid #438580;border-radius:12px;color:var(--lc-ink);
+  font:600 15px/1.3 var(--lc-body);text-align:left;overflow-wrap:anywhere;box-shadow:none
+}
+#results .pogo-verdict:is(:hover,:focus-visible){border-color:var(--lc-mint);background:#143c47}
+.pogo-verdict b{margin-right:auto}
+.pogo-sum{color:var(--lc-gold);white-space:nowrap}
+.pogo-open{color:var(--lc-mint);white-space:nowrap}
+.pogo-report{
+  position:sticky;left:0;width:100%;padding:14px;margin-bottom:12px;background:#102633;
+  border:1px solid #37606b;border-radius:14px;font:600 15px/1.35 var(--lc-body);overflow-wrap:anywhere
+}
+.pogo-report strong{font-size:18px;color:var(--lc-mint)}
+.pogo-reason{margin:4px 0 10px}
+.pogo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:right;font-variant-numeric:tabular-nums}
+.pogo-grid.alone{grid-template-columns:1fr 1fr}
+.pogo-grid>*{padding:5px 2px;border-top:1px solid #ffffff20}
+.pogo-grid span:first-child,.pogo-grid span[class^=pogo-]{text-align:left}
+.pogo-grid img{width:1em;vertical-align:middle;margin-right:.25em}
+.pogo-height{color:#8fdbff}
+.pogo-cargo{color:#c0f684}
+.pogo-time{color:var(--lc-gold)}
+.pogo-total{font-weight:900}
+.pogo-grid b.pogo-total{color:var(--lc-ink)}
+.pogo-rule{color:var(--lc-muted);margin-top:8px}
+@media(max-width:740px),(max-height:580px){
+  #results .pogo-verdict{min-height:34px;padding:6px 9px;font-size:13px;gap:6px}
+  .pogo-sum{display:none}
+  .pogo-report{padding:8px;font-size:13px}
+  .pogo-grid small{font-size:11px}
+}
+@media(max-height:500px){
+  #results #statistics{padding:9px 14px;max-height:97dvh}
+  #results #statistics form{margin-bottom:5px;font-size:18px}
+  #results #scoring{max-width:none;margin:4px 0 0;font-size:12px}
+  #results .pogo-report{padding:5px 8px}
+  #results .pogo-report strong{display:none}
+  #results .pogo-reason{margin:0 0 4px}
+  #results .pogo-grid>*{padding-block:3px}
+  #results .pogo-grid small{display:inline;margin-left:6px}
+  #results .lc-actions{padding:6px;gap:6px}
+  #results #reportNote{display:none}
 }

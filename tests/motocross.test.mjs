@@ -214,6 +214,45 @@ test('Freestyle läuft 90 Sekunden, zählt weitere Runden und vergibt Titel nur 
   assert.equal(results.length,1)
 })
 
+test('Freestyle vergibt keine Sterne für wiederholte Wheelie-Stürze und belohnt saubere Landungen',t=>{
+  const {host,join,advance,results}=setup(t)
+  const guest=join(1)
+  host.input({type:'mode',mode:'freestyle'})
+  host.input({type:'start'})
+  advance(3000)
+  for(let i=0;i<90;i++){
+    host.input(drive)
+    guest.input({...drive,back:true})
+    advance(1000)
+  }
+  const [clean,failed]=host.state.players
+  assert.ok(clean.bestClean>=3&&failed.crashes>10)
+  assert.equal(failed.tricks,0)
+  assert.equal(failed.pending,0)
+  assert.ok(host.state.report.awards.some(a=>a.name==='Saubere Serie'&&a.id===clean.id&&a.points===50))
+  assert.ok(!host.state.report.awards.some(a=>a.name==='Krankenhausreif'))
+  assert.deepEqual(results[0].places,[[clean.id],[failed.id]])
+})
+
+test('Freestyle zählt bei Zeitende nur offene Wheelies am Boden',t=>{
+  const {host,join,advance}=setup(t)
+  const guest=join(1)
+  host.input({type:'mode',mode:'freestyle'})
+  host.input({type:'start'})
+  advance(3000+87000)
+  const wheelie={...drive,back:true}
+  guest.input(wheelie)
+  advance(1000)
+  for(let i=0;i<2;i++){
+    host.input(wheelie)
+    guest.input(wheelie)
+    advance(1000)
+  }
+  const [ground,air]=host.state.players
+  assert.ok(ground.grounded&&!air.grounded)
+  assert.deepEqual([ground.tricks,ground.pending,air.tricks,air.pending],[25,0,0,0])
+})
+
 test('Elimination braucht Gegner, wahrt Gleichstand und lässt den letzten Fahrer gewinnen',t=>{
   const {host,join,advance,results}=setup(t)
   host.input({type:'mode',mode:'elimination'})
@@ -235,6 +274,22 @@ test('Elimination braucht Gegner, wahrt Gleichstand und lässt den letzten Fahre
   assert.deepEqual(results[0].dnfIds,[])
 })
 
+test('Sturzhilfe zählt Wiederholungen und sendet die Statistik nur an den betroffenen Fahrer',t=>{
+  const {host,join,advance}=setup(t)
+  const guest=join(1)
+  host.input({type:'start'})
+  advance(3000)
+  for(let i=0;i<34;i++){
+    guest.input({...drive,back:true})
+    advance(500)
+  }
+  const rider=guest.state.players[1]
+  assert.ok(rider.crashOccurrence>=3)
+  advance(120000)
+  assert.deepEqual(guest.state.tip,{cause:'spin',count:rider.crashOccurrence,ramp:1})
+  assert.equal(host.state.tip,undefined)
+})
+
 test('Sudden Death scheidet beim ersten Sturz aus und wertet die Überlebenden',t=>{
   const {host,join,advance,results}=setup(t)
   const guest=join(1)
@@ -249,6 +304,66 @@ test('Sudden Death scheidet beim ersten Sturz aus und wertet die Überlebenden',
   assert.ok(host.state.players[0].survived)
   assert.equal(host.state.players[1].crashes,1)
   assert.deepEqual(results[0].places,[['p0'],['p1']])
+})
+
+test('Sudden Death ohne Starter endet nach sechs Sekunden ohne Platz und ohne Titel',t=>{
+  const {host,join,advance,results}=setup(t)
+  join(1)
+  host.input({type:'mode',mode:'sudden'})
+  host.input({type:'start'})
+  advance(8999)
+  assert.equal(host.state.phase,'running')
+  advance(1)
+  assert.equal(host.state.elapsed,6)
+  assert.ok(host.state.players.every(p=>p.dnf&&p.noStart&&!p.survived))
+  assert.deepEqual(host.state.report.awards,[])
+  assert.deepEqual(results,[{participants:['p0','p1'],places:[],dnfIds:['p0','p1']}])
+  advance(5000)
+  assert.equal(results.length,1)
+})
+
+for(const delayed of [false,true])test('Sudden Death wartet nach einem Sturz auf die Startmarke · '+(delayed?'später Start':'Stillstand'),t=>{
+  const {host,join,advance,results}=setup(t)
+  const guest=join(1)
+  host.input({type:'mode',mode:'sudden'})
+  host.input({type:'start'})
+  advance(3000)
+  for(let i=0;i<4;i++){guest.input({...drive,back:true});advance(1000)}
+  assert.ok(host.state.players[1].out)
+  assert.equal(host.state.phase,'running')
+  assert.equal(results.length,0)
+  if(delayed)host.input(drive)
+  advance(1000)
+  assert.equal(host.state.phase,'running')
+  if(delayed)host.input(drive)
+  advance(1000)
+  assert.equal(host.state.phase,'finished')
+  const p=host.state.players[0]
+  if(delayed){
+    assert.ok(p.x>=10&&p.survived&&p.started)
+    assert.deepEqual(results[0].places,[['p0'],['p1']])
+  }else{
+    assert.ok(p.noStart&&!p.survived)
+    assert.deepEqual(results[0].dnfIds,['p0'])
+    assert.deepEqual(results[0].places,[['p1']])
+  }
+})
+
+test('Sudden Death übernimmt die Startmarke bei Wiederverbindung und lässt Bots regulär starten',t=>{
+  const {host,join,advance}=setup(t)
+  const guest=join(1)
+  host.input({type:'mode',mode:'sudden'})
+  host.bot('add',0)
+  host.input({type:'start'})
+  advance(3000)
+  for(let i=0;i<2;i++){guest.input(drive);advance(1000)}
+  guest.close()
+  advance(2000)
+  const back=join(1)
+  advance(2000)
+  const [idle,rider,bot]=back.state.players
+  assert.ok(idle.noStart&&rider.started&&rider.online&&bot.started)
+  assert.equal(back.state.phase,'running')
 })
 
 test('Zeitgleich im Ziel löst Foto-Finish aus und lässt den geteilten Sieg bestehen',t=>{
@@ -282,10 +397,14 @@ test('Elimination entscheidet bei identischen Positionen nicht nach Sitzreihenfo
 })
 
 test('Titel verlangen eindeutige Bestwerte, keine Boni für DNF',()=>{
-  const a={id:'a',airtime:8,longest:15,flips:2,perfect:3,best:300,crashes:1,comeback:3}
+  const a={id:'a',airtime:8,longest:15,flips:2,perfect:3,best:300,crashes:1,comeback:3,bestClean:3}
   const b={id:'b',airtime:7,longest:12,flips:0,perfect:0,best:0,crashes:0,comeback:0}
   const awards=medals([a,b,{...a,id:'c',dnf:true}])
   assert.equal(awards.length,8)
+  assert.ok(awards.some(t=>t.name==='Saubere Serie'&&t.points===50))
+  for(const pair of [[{...a,bestClean:2},b],[a,{...b,bestClean:3}]]){
+    assert.ok(!medals(pair).some(t=>t.name==='Saubere Serie'))
+  }
   assert.equal(awards.filter(t=>t.id==='b').length,1)
   assert.deepEqual(medals([a,{...a,id:'d'}]),[])
 })
@@ -346,6 +465,67 @@ test('Reconnect übernimmt den Fahrer, Ausstieg und Zeitlimit ergeben DNF', t =>
   assert.equal(host.state.phase, 'finished')
   assert.deepEqual(results, [{participants: ['p0', 'p1'], places: [], dnfIds: ['p0', 'p1']}])
 })
+
+// A clean backflip funds the next jump without editing the authoritative state.
+function fundedRider(t){
+  const {host,join,advance}=setup(t)
+  const guest=join(1)
+  host.input({type:'start'})
+  advance(3000)
+  let time=0
+  for(const ms of [0,800,1600,2400,2484,3151,3900,4700,5500,6300,6500]){
+    advance(ms-time)
+    host.input({...drive,back:ms===2484})
+    time=ms
+  }
+  assert.equal(host.state.players[0].nitro,40)
+  assert.equal(host.state.players[0].flips,1)
+  return {host,guest,advance,join}
+}
+
+test('ein kurzer Luftschub hebt das Bike für Host und Gast identisch an',t=>{
+  const {host,guest,advance}=fundedRider(t)
+  advance(700)
+  const before=host.state.players[0]
+  assert.ok(!before.grounded&&before.angle>0)
+  host.input({...drive,nitro:true})
+  advance(5)
+  host.input(drive)
+  advance(35)
+  const after=host.state.players[0]
+  assert.equal(after.nitro,10)
+  assert.ok(after.vx>before.vx&&after.vy>before.vy)
+  assert.deepEqual(guest.state.players[0],after)
+})
+
+test('ein kurzer Nitroimpuls zwischen Physikschritten kostet genau einmal 30',t=>{
+  const {host,advance}=fundedRider(t)
+  host.input({...drive,nitro:true})
+  host.input({...drive,nitro:true})
+  advance(5)
+  host.input(drive)
+  advance(35)
+  const p=host.state.players[0]
+  assert.equal(p.nitro,10)
+  assert.ok(p.boost>1.3)
+  advance(1400)
+  assert.equal(host.state.players[0].boost,0)
+})
+
+for(const reason of ['Bremse','Trennung','anderer Tab','alte Runde','beim Druck gebremst']){
+  test('kein nachgeholter Schub bei '+reason,t=>{
+    const {host,advance,join}=fundedRider(t)
+    host.input({...drive,nitro:true,round:reason==='alte Runde'?0:1,brake:reason==='beim Druck gebremst'})
+    if(reason==='Trennung')host.close()
+    const current=['Trennung','anderer Tab'].includes(reason)?join(0):host
+    current.input({...drive,brake:reason==='Bremse'})
+    advance(40)
+    current.input(drive)
+    advance(80)
+    assert.equal(current.state.players[0].nitro,40)
+    assert.equal(current.state.players[0].boost,0)
+  })
+}
 
 test('Solo auch ohne Bot, Revanche nur über die Lobby, Abbruch beendet alle Sockets', t => {
   let votes = 0

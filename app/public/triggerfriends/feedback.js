@@ -2,9 +2,9 @@ import {trace,clamp} from './rules.js'
 
 // All preview rays use public map geometry only. Actual hits are drawn
 // separately, from the server-filtered events of the current perspective.
-export function sector(c,blocks,p,angle,spread,range,px,radial=false){
+export function sector(c,blocks,p,angle,spread,range,px,radial=false,grenade){
   const n=radial?64:spread>.07?20:8
-  const ink=radial?'#ffac60':'#ffe19a'
+  const ink=radial?(grenade===9?'#9bdefb':grenade===10?'#fff5b0':'#ffac60'):'#ffe19a'
   c.save();c.translate(p.x,p.y)
   function ray(a){
     const u=Math.cos(a),v=Math.sin(a)
@@ -15,8 +15,8 @@ export function sector(c,blocks,p,angle,spread,range,px,radial=false){
   if(!radial)c.moveTo(0,0)
   for(let i=0;i<=n;i++)c.lineTo(...ray(angle+spread*(2*i/n-1)))
   c.closePath()
-  c.fillStyle=radial?'#ff7b192b':'#ffce6119';c.fill()
-  c.strokeStyle=radial?'#ffb35ed9':'#ffe29e82'
+  c.fillStyle=radial?ink+'2b':'#ffce6119';c.fill()
+  c.strokeStyle=radial?ink+'d9':'#ffe29e82'
   c.lineWidth=1.35/px;c.setLineDash([5/px,4/px]);c.stroke()
   if(!radial){
     const [x,y]=ray(angle)

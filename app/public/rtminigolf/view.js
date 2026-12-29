@@ -4,16 +4,19 @@ import {drawPlan} from './workshop-art.js'
 import {local,cover,pose} from './blue-motion.js'
 import {grassFringe} from './surface-art.js'
 import {trackRoll} from './roll.js'
-import {site,backdrop,motion,mechanisms} from './world-art.js'
+import {site,backdrop,motion,legacyProps} from './world-art.js'
 import {HZ,courses,W,H,clamp,narrow,onMat} from './courses.js'
 import {green} from './greens.js'
 import {sails} from './obstacles.js'
 import {deg,preview} from './flight.js'
+import {placeTag,accents} from './feedback.js'
 
 export const colors=['#fffdf1','#ff615c','#48e6ff','#ffd741','#c092ff','#ff76be','#84f575','#ff934d','#8fb6ff','#ffd0a1','#9eeeda','#fea6bb']
 const ink='#15394f',cream='#fff1cf',gold='#ffd76d',red='#af3d23'
 const canvas=document.querySelector('#course'),ctx=canvas.getContext('2d')
 let screen,scale=1,rotation=0,camera
+let tagScene
+const tagSides=new Map()
 function line(points,color,width=2,dash=[]){
   ctx.beginPath();ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=width
   for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1])
@@ -44,9 +47,9 @@ function label(x,y,t,z=22,bg=cream,fg=ink){
 function background(hole){
   return site(courses[hole].scene)
 }
-function landscape(g,hole,tick,focus,less,players){
+function landscape(g,hole,tick,focus,less,players,training=false){
   const c=courses[hole],image=background(hole)
-  if(c.plan)return drawPlan(g,c,image,tick,focus,players,less)
+  if(c.plan)return drawPlan(g,c,image,tick,focus,players,less,training)
   if(c.scene!=null){
     backdrop(g,c)
     motion(g,c,tick,focus,less)
@@ -90,18 +93,21 @@ export function paintCard(card,hole){
   const image=background(hole)
   delete card.dataset.ready
   const loaded=()=>{
-    if(courses[hole].scene==null||mechanisms.complete)paint()
-    else mechanisms.addEventListener('load',paint,{once:true})
+    const c=courses[hole]
+    const sheet=!c.plan&&c.scene!=null?legacyProps():null
+    if(!sheet||sheet.complete)paint()
+    else sheet.addEventListener('load',paint,{once:true})
   }
   if(image.naturalWidth)loaded()
   else image.addEventListener('load',loaded,{once:true})
 }
-function terrain(s,less,now,focus){
+function terrain(s,less,now,focus,highlights){
   const c=courses[s.hole]
-  landscape(ctx,s.hole,s.tick,focus??s.players.find(p=>!p.done&&p.tilt!=null),less,s.players)
-  if(c.posts?.length)for(const e of s.events){
+  const training=!s.session&&s.players.length===1&&s.phase==='playing'
+  landscape(ctx,s.hole,s.tick,focus??s.players.find(p=>!p.done&&p.tilt!=null),less,s.players,training)
+  if(c.posts?.length)for(const e of highlights){
     if(e.type!=='bumper')continue
-    const t=(s.tick-e.t)/36
+    const t=e.age/36
     if(t<0||t>=1)continue
     const post=c.posts.find(o=>o.k==='k'&&Math.hypot(o.x-e.x,o.y-e.y)<o.r+24)
     if(!post)continue
@@ -111,8 +117,8 @@ function terrain(s,less,now,focus){
     ctx.globalAlpha=(1-t)**2
     dot(0,0,post.r*(less?1:1+t*.9),'transparent','#fffabb',7)
     dot(0,0,.58*post.r,'#fff6acb0')
-    if(!less)for(let i=0;i<9;i++){
-      const a=i*Math.PI*2/9,r=post.r*(1.1+t*.9)
+    for(let i=0;i<e.count;i++){
+      const a=i*Math.PI*2/e.count,r=post.r*(1.1+t*.9)
       line([r*Math.cos(a),r*Math.sin(a),(r+12)*Math.cos(a),(r+12)*Math.sin(a)],'#ffda62',4)
     }
     ctx.restore()
@@ -238,13 +244,46 @@ function terrain(s,less,now,focus){
   }
 }
 const rolls=new Map()
-function ball(p,s,mine,less,watched){
+// One sprite per slot, at the exact subpixel position and opacity. Keep
+// markers and terrain outside it. A moving camera would rebuild it every frame.
+const stillBalls=new Map()
+let fixedView=false
+function renderBall(p,r,color){
+  const q=rolls.get(p.slot).q
+  if(!fixedView||p.rolling||p.inside||p.z||p.transit||p.ride||p.convey||!document.fonts.check('900 20px Barlow'))
+    return sphere(ctx,r,color,p.slot+1,q,p.z>0,rotation)
+  const m=ctx.getTransform(),px=Math.floor(m.e),py=Math.floor(m.f)
+  const key=[r,color,rotation,ctx.globalAlpha,m.a,m.b,m.c,m.d,m.e-px,m.f-py,...q].join(',')
+  let row=stillBalls.get(p.slot)
+  if(!row||row.key!==key){
+    const half=Math.ceil(r*Math.hypot(m.a,m.b)*1.6)+22
+    const tile=row?.tile??document.createElement('canvas')
+    tile.width=tile.height=2*half
+    const g=tile.getContext('2d')
+    g.setTransform(m.a,m.b,m.c,m.d,half+m.e-px,half+m.f-py)
+    g.globalAlpha=ctx.globalAlpha
+    sphere(g,r,color,p.slot+1,q,false,rotation)
+    row={key,tile,half}
+    stillBalls.set(p.slot,row)
+  }
+  ctx.save();ctx.resetTransform();ctx.globalAlpha=1
+  ctx.drawImage(row.tile,px-row.half,py-row.half);ctx.restore()
+}
+function ball(p,s,mine,less,watched,signal){
   const color=colors[p.slot],r=Math.max(18,10.5/scale)
   if(!less&&p.rolling&&!p.inside){
-    const l=110/Math.max(900,Math.hypot(p.vx,p.vy))
-    for(const width of [-7,0,7]){
-      const a=Math.atan2(p.vy,p.vx),x=p.x-width*Math.sin(a),y=p.y+width*Math.cos(a)
-      line([x,y,x-p.vx*l,y-p.vy*l],color+'cb',width?2.3:5)
+    const length=110*Math.min(1,Math.hypot(p.vx,p.vy)/900)
+    if(length>r){
+      // The trail belongs to the ball, not its ground projection during a jump.
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-rotation)
+      ctx.translate(0,-(p.z||0)*1.12)
+      ctx.rotate(rotation+Math.atan2(p.vy,p.vx))
+      const trail=ctx.createLinearGradient(-length,0,-r*.6,0)
+      trail.addColorStop(0,color+'00');trail.addColorStop(1,color+'d9')
+      ctx.beginPath();ctx.moveTo(-length,0);ctx.lineTo(-r*.6,-r*.56);ctx.lineTo(-r*.6,r*.56)
+      ctx.fillStyle=trail;ctx.fill()
+      line([-length,0,-r*.6,0],trail,3.5)
+      ctx.restore()
     }
   }
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-rotation)
@@ -256,22 +295,19 @@ function ball(p,s,mine,less,watched){
   if(p.z>0){
     const height=p.z*1.12,size=1+p.z/220
     ctx.beginPath();ctx.ellipse(0,0,r*.98,r*.55,0,0,Math.PI*2)
-    ctx.fillStyle='#19233099';ctx.fill()
+    ctx.fillStyle='#101828c9';ctx.fill()
+    // Keep the projection legible on dark water even at overview scale.
+    ctx.lineWidth=Math.max(1.6,1.25/scale);ctx.strokeStyle='#c2edff9e';ctx.stroke()
     line([0,0,0,-height],cream,2,[3,6])
     ctx.translate(0,-height);ctx.scale(size,size)
   }
   const pref=globalThis.lcPersonal||{}
   if(mine?pref.mark!==false:watched){
-    ctx.setLineDash([r*1.72,r*.87])
+    const status=mine?signal:''
+    ctx.setLineDash(status==='pending'?[r*4,r*1.18]:status==='ready'?[]:[r*1.72,r*.87])
     dot(0,0,r*1.65,'transparent','#130d1bcb',5)
-    dot(0,0,r*1.65,'transparent',gold,2.8)
+    dot(0,0,r*1.65,'transparent',status==='ready'?'#86ffeb':gold,2.8)
     ctx.setLineDash([])
-    if(!mine||!p.rolling){
-      const offset=rotation||courses[s.hole].mat&&!p.shots?1:-1
-      ctx.save();ctx.translate(0,offset*r*3.3);ctx.rotate(rotation)
-      label(0,0,mine?'DU':'#'+(p.slot+1),19,gold)
-      ctx.restore()
-    }
   }
   const safe=p.ghost>s.tick||p.shield>s.tick||!p.shots||s.tick-p.launched<96||onMat(courses[s.hole],p)||
     Math.hypot(p.x-courses[s.hole].tee[0],p.y-courses[s.hole].tee[1])<65||
@@ -280,7 +316,7 @@ function ball(p,s,mine,less,watched){
     ctx.setLineDash([4,5]);dot(0,0,r*1.27,'transparent','#17101cc4',3.5);dot(0,0,r*1.27,'transparent','#fff',2);ctx.setLineDash([])
   }
   if(mine&&pref.ball===1)dot(0,0,r,color,ink,2)
-  else sphere(ctx,r,color,p.slot+1,rolls.get(p.slot).q,p.z>0,rotation)
+  else renderBall(p,r,color)
   if(mine&&pref.ball===2)dot(0,0,r,'transparent','#adfff7',4)
   if(mine&&pref.pattern)label(0,0,pref.pattern===1?'○':'★',r,'white')
   if(!p.z&&!p.inside)for(const o of courses[s.hole].parts??[]){
@@ -296,7 +332,7 @@ export function mouse(x,y){
   return new DOMPoint(x,y).matrixTransform(screen.inverse())
 }
 export function orient(){return rotation}
-function sink(e,now){
+function sink(e,now,drops=0){
   const t=clamp((now-e.start)/e.duration,0,1),water=e.type==='water'
   const r=Math.max(18,10.5/scale)*(1-t*t)
   if(!r)return
@@ -306,16 +342,38 @@ function sink(e,now){
   ctx.restore()
   ctx.globalAlpha=Math.sqrt(t)
   dot(0,t*8,r,water?'#135978':'#070918')
-  if(water){
+  if(water&&drops){
     ctx.globalAlpha=1-t
-    for(let i=0;i<16;i++){
-      const a=i*2.4,v=45+13*(i%5)
-      dot(Math.cos(a)*v*t,(160*t-100-v*Math.abs(Math.sin(a)))*t,3+i%4,i%2?'#abf1ff':'white','#2489aa',1)
+    const radius=11+59*Math.sqrt(t)
+    ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2)
+    ctx.strokeStyle='#1059738a';ctx.lineWidth=6*(1-t);ctx.stroke()
+    ctx.strokeStyle='#c9ffff';ctx.lineWidth=3*(1-t);ctx.stroke()
+    for(let i=0;i<drops;i++){
+      const a=i*2.4,d=(29+8*(i%5))*t+7
+      const x=Math.cos(a)*d,y=Math.sin(a)*d-(110+27*(i%4))*t*(1-t)
+      const size=(2+i%4)*(1-.55*t)
+      dot(x,y,size,'#80e6ff','#196d97',1)
+      dot(x-size*.28,y-size*.34,size*.55,'#f1ffff')
     }
   }
   ctx.restore()
 }
-export function draw(s,hero,follow,aim,less,now,overview,effects=[]){
+// A small hand points into the mat from the side opposite the initial aim.
+const handShape=new Path2D('M-3 -1 Q-3 -4 0 -4 Q3 -4 3 -1 L3 7 Q6 4 8 8 Q11 6 13 10 Q18 8 18 14 L17 21 L14 27 L0 27 L-10 15 Q-12 10 -8 10 L-3 14 Z')
+function teeHand(x,y,angle){
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.rotate(-rotation)
+  const side=Math.cos(angle*deg+rotation)>0?-1:1
+  ctx.scale(side/scale,1/scale)
+  ctx.translate(Math.max(15,21*scale),-5)
+  ctx.rotate(-.43)
+  ctx.lineWidth=3;ctx.strokeStyle=ink;ctx.fillStyle=cream
+  ctx.stroke(handShape);ctx.fill(handShape)
+  line([1,23,15,23],gold,3)
+  ctx.restore()
+}
+export function draw(s,hero,follow,aim,less,now,overview,effects=[],hand=false,signal='',extraTicks=0){
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,devicePixelRatio)
   if(!w||!h)return
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
@@ -337,13 +395,20 @@ export function draw(s,hero,follow,aim,less,now,overview,effects=[]){
   }else if(vertical)scale=Math.min(w/H,area/W)
   if(!camera||camera.hole!==s.hole||less||!focus?.rolling)camera={x,y,hole:s.hole}
   else {camera.x+=(x-camera.x)*.24;camera.y+=(y-camera.y)*.24}
+  const previous=screen
   screen=new DOMMatrix().translate(w/2,top+area/2).rotate(rotation/deg).scale(scale).translate(-camera.x,-camera.y)
+  fixedView=previous&&previous.e===screen.e&&previous.f===screen.f&&previous.a===screen.a&&previous.b===screen.b
   ctx.setTransform(dpr,0,0,dpr,0,0)
   ctx.clearRect(0,0,w,h)
   ctx.transform(screen.a,screen.b,screen.c,screen.d,screen.e,screen.f)
   ctx.lineCap=ctx.lineJoin='round';ctx.textAlign='center';ctx.textBaseline='middle'
   if(!s.contacts)s={...s,gate:focus?.gate??0}
-  terrain(s,less,now,focus)
+  const highlights=accents(s.events,s.tick+extraTicks,focus?.slot,less)
+  terrain(s,less,now,focus,highlights)
+  const protect=(x,y,r)=>{const pos=point(x,y);return {x:pos.x,y:pos.y,r}}
+  const circles=[protect(...courses[s.hole].cup,Math.max(32*scale,20))]
+  const pref=globalThis.lcPersonal||{}
+  const teeAim=aim&&hero&&!hero.shots&&courses[s.hole].mat
   if(aim&&hero){
     const {angle,power}=aim
     const points=preview(hero,s.hole,angle,power,s.gate-s.tick,s.tick)
@@ -351,8 +416,10 @@ export function draw(s,hero,follow,aim,less,now,overview,effects=[]){
     const a=angle*deg
     const end=points.at(-1)??[hero.x,hero.y]
     const len=Math.max(16,Math.min(28+power*1.24,(end[0]-hero.x)*Math.cos(a)+(end[1]-hero.y)*Math.sin(a)-41))
+    for(let d=35;d<35+len+10;d+=10)circles.push(protect(hero.x+d*Math.cos(a),hero.y+d*Math.sin(a),16*scale))
     for(const [x,y,kind] of points){
       if(kind==='land'||kind==='water'){
+        circles.push(protect(x,y,23*scale))
         const wet=kind==='water',color=wet?'#ff785f':'#45ffdf'
         dot(x,y,18,'#0f2239bc',ink,8)
         dot(x,y,18,'transparent',color,4)
@@ -370,30 +437,42 @@ export function draw(s,hero,follow,aim,less,now,overview,effects=[]){
         gap=0
       }
     }
-    if(globalThis.lcPersonal?.power)label(hero.x,hero.y+50,Math.round(power)+' %',19,gold)
     arrow(hero.x+35*Math.cos(a),hero.y+35*Math.sin(a),a,len,gold,7)
   }
-  if(!less)for(const e of s.events){
-    const age=s.tick-e.t
-    if(age<0||age>44||!['water','rim','bank','cup','click','blade','land','jump','exit','glass','ring','light','blocked'].includes(e.type))continue
-    ctx.globalAlpha=1-age/45
-    if((courses[s.hole].art==='dust'||courses[s.hole].scene<=2&&!courses[s.hole].plan)&&e.type==='bank'){
-      for(let j=0;j<12;j++){
-        const d=age*(.5+j%4*.31)
-        dot(e.x+d*Math.cos(2.4*j),e.y+d*Math.sin(2.4*j)-age*.45,2+j%3+age*.07,j%2?'#fbdfa496':'#a16a3970')
+  effects=Array.from(effects)
+  for(const e of highlights){
+    if(e.type==='bumper')continue
+    const {age,count}=e
+    if(e.type==='rim'&&e.local){
+      const [x,y]=courses[s.hole].cup,a=Math.atan2(e.y-y,e.x-x)
+      ctx.save();ctx.translate(x,y);ctx.rotate(a)
+      ctx.globalAlpha=less?1:1-age/24
+      for(const [color,width] of [[ink,9],[gold,5]]){
+        ctx.beginPath();ctx.arc(0,0,34,-.53,.53)
+        ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()
       }
-    }else dot(e.x,e.y,13+age*1.26,'transparent',e.type==='water'?'#9ae9ff':e.type==='blade'?'#ff6339':cream,4)
+      for(let j=0;j<count;j++)dot(40+age*.9,(j-1)*(9+age*.5),3,gold,ink,1)
+      ctx.restore()
+      continue
+    }
+    if(less)continue
+    if(e.type==='water'){
+      // Replays only have the event. In live play draw the splash once.
+      if(effects.some(f=>f.type==='water'&&f.slot===e.slot))continue
+    }
+    ctx.globalAlpha=1-age/45
+    dot(e.x,e.y,13+age*1.26,'transparent',e.type==='water'?'#9ae9ff':e.type==='blade'?'#ff6339':cream,4)
 
-    if(e.type==='glass')for(let j=0;j<14;j++){
+    if(e.type==='glass')for(let j=0;j<count;j++){
       const x=e.x+age*(1+Math.sin(j)*1.9),y=e.y+Math.cos(j*2.7)*age*2
       line([x,y,x+8,y-7,x+5,y+4,x,y],'#c4faff',2)
     }
-    if(e.type==='cup')for(let j=0;j<12;j++)dot(e.x+Math.sin(j*3.66)*age*2,e.y+Math.cos(j*3.66)*age*2-age,5,colors[j])
+    if(e.type==='cup')for(let j=0;j<count;j++)dot(e.x+Math.sin(j*3.66)*(35+age*2),e.y+Math.cos(j*3.66)*(35+age*2),5,colors[j])
     ctx.globalAlpha=1
   }
   // Use interpolated world positions even when overlapping balls share a label.
   for(const p of s.players)rolls.set(p.slot,trackRoll(rolls.get(p.slot),p,s,less))
-  if(!less)for(const e of effects)sink(e,now)
+  if(!less)for(const e of effects)sink(e,now,highlights.find(f=>f.type==='water'&&f.slot===e.slot&&f.t===e.t)?.count)
   if(!less)for(const p of s.players){
     if(p.done||p.dnf)continue
     const drain=p.convey?.kind==='drain'
@@ -434,24 +513,62 @@ export function draw(s,hero,follow,aim,less,now,overview,effects=[]){
     if(group)group.extra.push(p.slot)
     else groups.push({p,x,y,deckScale,extra:[]})
   }
-  for(const {p,x,y,extra,deckScale} of groups.reverse().sort((a,b)=>a.p.z-b.p.z)){
-    if(extra.length&&courses[s.hole].mat&&!p.shots){
-      label(x-48,y,'+'+extra.length,16)
-    }else if(extra.length){
-      ctx.save();ctx.translate(x,y);ctx.rotate(-rotation)
-      const gap=Math.max(32,26/scale),cols=Math.min(5,extra.length)
-      const dy=point(x,y).y<h*.6?1:-1
-      line([0,0,0,dy*gap*2],ink,2)
+  const scene=[s.round,s.hole,vertical,focus?.slot].join('/')
+  if(scene!==tagScene){tagSides.clear();tagScene=scene}
+  const boxes=[],bounds={left:4,right:w-4,top:top+4,bottom:h-foot-4}
+  for(const group of groups){
+    const {p,x,y,deckScale}=group
+    const size=(deckScale??1)*(1+(p.z||0)/220)
+    const anchor=protect(x,y,Math.max(18*scale,10.5)*size*(p===focus?1.85:1.15))
+    anchor.y-=(p.z||0)*1.12*scale
+    circles.push(anchor)
+    group.anchor=anchor
+  }
+  // Place complete rows in screen space before rotating back into world space.
+  for(const {p,extra,anchor} of groups){
+    if(anchor.x<0||anchor.x>w||anchor.y<top||anchor.y>h-foot)continue
+    const tag=(items,z,key,preferred,leader=false)=>{
+      z=Math.max(z,13/scale)
+      ctx.save();ctx.font='800 '+z+'px Barlow'
+      const gap=4,cell=Math.max(...items.map(([t])=>ctx.measureText(t).width+z*1.1))*scale+gap
       ctx.restore()
-      for(const [i,slot] of extra.entries()){
-        const u=(i%cols-(cols-1)/2)*gap*1.25,v=dy*gap*(2+Math.floor(i/cols))
-        label(x+(vertical?-v:u),y+(vertical?u:v),String(slot+1),17,colors[slot])
+      const width=cell*items.length-gap,height=z*1.5*scale
+      const box=placeTag(anchor,width,height,bounds,circles,boxes,tagSides.get(key)??preferred)
+      if(!box)return false
+      tagSides.set(key,box.side)
+      if(leader){
+        const x=clamp(anchor.x,box.x-box.hw,box.x+box.hw),y=clamp(anchor.y,box.y-box.hh,box.y+box.hh)
+        const a=mouse(anchor.x,anchor.y),b=mouse(x,y)
+        const cup=circles[0]
+        if(Math.hypot(anchor.x-cup.x,anchor.y-cup.y)>cup.r+anchor.r+12)
+          line([a.x,a.y,b.x,b.y],ink,1.6/scale)
       }
+      for(const [i,[text,color]] of items.entries()){
+        const pos=mouse(box.x+cell*(i-(items.length-1)/2),box.y)
+        label(pos.x,pos.y,text,z,color)
+      }
+      return true
     }
+    const mat=courses[s.hole].mat&&!p.shots
+    const count='●● '+extra.length
+    if(p===hero||p.slot===follow){
+      const text=[p===hero?pref.mark!==false&&!p.rolling&&'DU':'#'+(p.slot+1),
+        p===hero&&aim&&pref.power&&Math.round(aim.power)+' %',
+        mat&&extra.length&&count].filter(Boolean).join(' · ')
+      if(text)tag([[text,gold]],19,'focus',vertical||mat?'below':'above')
+      if(mat)continue
+    }
+    if(!extra.length)continue
+    const key=p.slot
+    if(mat||extra.length>5||!tag(extra.map(slot=>[String(slot+1),colors[slot]]),17,key,'right',true))
+      tag([[count,cream]],16,key,'right',true)
+  }
+  for(const {p,x,y,deckScale} of groups.reverse().sort((a,b)=>a.p.z-b.p.z)){
     if(!s.contacts&&p!==focus&&focus)ctx.globalAlpha=.5
-    ball({...p,x,y,deckScale},s,p===hero,less,follow===p.slot)
+    ball({...p,x,y,deckScale},s,p===hero,less,follow===p.slot,signal)
     ctx.globalAlpha=1
   }
+  if(hand&&teeAim)teeHand(hero.x,hero.y,aim.angle)
   flag(ctx,courses[s.hole],less?0:now/330)
   if(vertical&&courses[s.hole].scene==null&&courses[s.hole].gate&&point(...courses[s.hole].gate).y<top+54){
     const t=new DOMPoint(w/2,top+24).matrixTransform(screen.inverse())

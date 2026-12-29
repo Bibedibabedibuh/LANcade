@@ -48,22 +48,44 @@ function bulb(x,y,r,on,c){
   oval(x,y-r*.16,r*.68,r*.66,on?'#ffffdd':'#b7898c');
   oval(x-r*.25,y-r*.44,r*.29,r*.22,'#fff9')
 }
-function metalCoin(i){
-  const [a,b,c,d]=[['#ff9b06','#fff682','#ffd02f','#b45b08'],['#ffbd12','#fff6bd','#ffe464','#d5710b'],['#eb7805','#ffdf53','#ffac0c','#a64402']][i];
+// The three dies have different relief angles, but share the same light source.
+function metalCoin(i,stamp=0){
+  const [amber,cream,gold,bronze]=[
+    ['#ef8410','#fff6b8','#ffce46','#9d3c09'],
+    ['#ffa726','#ffffdc','#ffe87c','#b05c12'],
+    ['#e76a0e','#ffe79a','#ffb632','#902d0c']
+  ][i];
   return sprite(124,116,()=>{
     g.translate(62,48);
-    oval(0,19,58,39,'#32120cd0');
-    oval(0,12,55,39,gx(-55,110,d,a,b,a,d,c,d),'#722800',3);
-    for(let j=0;j<=32;j++){
-      const t=pi*j/32,x=54*Math.cos(t),y=38*Math.sin(t);
-      rect(x-1,y,2,11,0,j%2?'#80300080':'#ffff9a99')
+    oval(1,18,59,42,'#210c2490');
+    oval(0,14,56,40,gx(-55,110,bronze,amber,cream,amber,bronze,'#703017',gold,bronze),'#47162a',4);
+    for(let j=1;j<24;j++){
+      const t=pi*j/24,x=54*Math.cos(t),y=38*Math.sin(t);
+      rect(x-1.6,y,3.2,12,0,'#5e190c99');
+      rect(x+1.6,y,1.8,11,0,'#fff6b28a')
     }
-    oval(0,0,55,39,grad(-42,-36,38,32,b,c,a,b,c,d),'#ffdf69',2);
-    oval(0,0,46,32,gy(-32,64,d,a,b),'#ffef7f',1.8);
-    oval(0,2,42.5,29.5,grad(30,-23,-10,28,c,a,c,b));
+    oval(0,0,55,39,grad(-42,-36,38,32,gold,cream,amber,bronze,gold,cream,amber),gold,2);
+    oval(0,0,46,32,gy(-32,64,bronze,amber,cream),'#863000',2);
+    oval(0,2,42,29,grad(-30,-25,19,30,amber,gold,gold,amber));
     g.save();g.scale(1,.72);
-    star(0,4,30,b);star(0,-1,30,d);star(0,1,26,gy(-20,42,a,c,d));g.restore();
-    g.beginPath();g.ellipse(0,0,51,36,0,3.54,4.75);g.strokeStyle='#fffcc7';g.lineWidth=4;g.stroke()
+    if(stamp===2){
+      poly([0,-31,28,0,0,35,-28,0],cream);
+      poly([0,-35,28,-4,0,31,-28,-4],'#61220d')
+    }else{
+      if(!stamp)g.rotate([0,.31,-.23][i]);
+      star(0,4,33,cream);
+      star(0,-1,33,stamp?'#61220d':bronze);
+      if(!stamp){
+        // Alternating faces of a raised, five-pointed star.
+        star(0,0,28,amber);
+        for(let j=0;j<5;j++){
+          poly([0,0,0,-28,9,-12],j<2?gold:cream);
+          g.rotate(2*pi/5)
+        }
+      }
+    }
+    g.restore();
+    g.beginPath();g.ellipse(0,0,51,36,0,3.54,4.75);g.strokeStyle='#fffde4';g.lineWidth=4;g.stroke()
   })
 }
 function figure(id){

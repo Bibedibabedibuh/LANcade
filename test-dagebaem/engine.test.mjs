@@ -41,6 +41,49 @@ test("twelve players using eight fighters spawn in all three octagonal arenas", 
   }
 });
 
+test("all free-for-all seats start outside even the longest ordinary reach", () => {
+  const reach = 75 + Math.max(...FIGHTERS.map(f => f.range)) * 6;
+  for (const size of Object.keys(ARENAS)) for (let n = 2; n <= 12; n++) {
+    const s = createMatch(players(n), {size});
+    for (const p of s.players) for (const q of s.players) {
+      if (p !== q) assert(Math.hypot(p.x-q.x, p.y-q.y) > reach, size + " / " + n);
+    }
+    const positions = s.players.map(p => [p.x,p.y]);
+    s.phase = "fight";
+    tickMatch(s);
+    s.players.forEach((p,i) => assert(Math.hypot(p.x-positions[i][0],p.y-positions[i][1]) < 1e-8));
+  }
+});
+
+test("three opposing sides have rotationally equal opening distances", () => {
+  for (const size of Object.keys(ARENAS)) for (const teamSize of [1,2,3,4]) {
+    const s = createMatch(players(3 * teamSize), {
+      size, mode:teamSize === 1 ? "ffa" : "teams", teamSize,
+    });
+    const closest = [0,1,2].map(i => {
+      const distances = [];
+      for (let j=i; j<s.players.length; j+=3) for (let k=(i+1)%3; k<s.players.length; k+=3) {
+        const a=s.players[j], b=s.players[k];
+        distances.push(Math.hypot(a.x-b.x, a.y-b.y));
+      }
+      return Math.min(...distances);
+    });
+    assert(Math.max(...closest)-Math.min(...closest) < 1e-8, size + " / " + teamSize);
+    assert(Math.min(...closest) > 135);
+  }
+});
+
+test("three equidistant bots each face a different opponent on their first decision", () => {
+  for (const size of Object.keys(ARENAS)) {
+    const s = createMatch(players(3).map(p => ({...p, bot:true})), {size});
+    s.phase = "fight";
+    tickMatch(s, {}, 0);
+    const turns = s.players.map(p => Math.sign(p.x*p.aimY - p.y*p.aimX));
+    assert.equal(new Set(turns).size, 1);
+    assert.notEqual(turns[0], 0);
+  }
+});
+
 test("countdown prevents damage and movement before fight starts", () => {
   const state = createMatch(players());
   const x = state.players[0].x;
@@ -132,7 +175,12 @@ test("twelve bots complete a match with valid health and arena bounds", () => {
   for (let i = 0; i < 4700 && state.phase !== "finished"; i++)
     tickMatch(state, {});
   assert.equal(state.phase, "finished");
-  assert.ok(state.players.some((p) => p.id === state.winnerId));
+  if (state.simultaneousKO) {
+    assert.equal(state.winnerId, null);
+    assert.ok(state.players.every(p => p.hp === 0));
+  } else {
+    assert.ok(state.players.some(p => p.id === state.winnerId && p.hp > 0));
+  }
   assert.ok(
     state.players.every(
       (p) =>
@@ -302,7 +350,7 @@ test("team timeout uses normalized health over all starting members including KO
   assert.equal(tied.winnerTeamId, "blue");
 });
 
-test("full bot team rounds complete and report a surviving winning team", () => {
+test("full bot team rounds report a surviving team or a simultaneous KO", () => {
   for (const teamSize of [2, 3, 4]) {
     const state = createMatch(
       players(12).map((p) => ({ ...p, bot: true })),
@@ -311,6 +359,12 @@ test("full bot team rounds complete and report a surviving winning team", () => 
     for (let i = 0; i < 4700 && state.phase !== "finished"; i++)
       tickMatch(state);
     assert.equal(state.phase, "finished");
+    if (state.simultaneousKO) {
+      assert.equal(state.winnerTeamId, null);
+      assert.equal(state.winnerId, null);
+      assert.ok(state.players.every(p => p.hp === 0));
+      continue;
+    }
     assert.ok(TEAMS.some((team) => team.id === state.winnerTeamId));
     assert.equal(
       state.players.find((p) => p.id === state.winnerId).teamId,

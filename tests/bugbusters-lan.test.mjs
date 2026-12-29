@@ -5,6 +5,44 @@ import {partyClients} from './party-clients.mjs'
 import readyPlayers from './ready-players.cjs'
 import {plan} from '../app/games/bugbusters/cpu.mjs'
 import {closingMs} from '../app/public/bugbusters/rules.js'
+import {EventEmitter} from 'node:events'
+import {createGame} from '../app/games/bugbusters/index.mjs'
+
+for(const phase of ['lobby','result'])test('Pixel Plague recovers '+phase+' once after backpressure',t=>{
+ let tick,now=0,results=0
+ t.mock.method(globalThis,'setInterval',fn=>{tick=fn})
+ t.mock.method(performance,'now',()=>now)
+ const host={id:'a',name:'A'},guest={id:'b',name:'B'}
+ const game=createGame({host,onResult(){results++}})
+ t.after(()=>game.close())
+ function seat(user){
+  const frames=[]
+  const ws=Object.assign(new EventEmitter(),{readyState:1,frames,send:s=>frames.push(JSON.parse(s))})
+  game.connect(ws,user)
+  return ws
+ }
+ const a=seat(host),b=seat(guest)
+ const send=m=>a.emit('message',JSON.stringify(m))
+ if(phase==='lobby')b.bufferedAmount=70000
+ send({type:'set',key:'mode',value:'swap'})
+ send({type:'set',key:'seconds',value:60})
+ b.bufferedAmount=0
+ tick()
+ assert.equal(b.frames.at(-1).options.mode,'swap')
+ assert.equal(b.frames.at(-1).options.seconds,60)
+ if(phase==='lobby')return
+ send({type:'start'})
+ b.bufferedAmount=70000
+ for(let i=0;i<130;i++){now+=500;tick()}
+ assert.equal(results,1)
+ assert.equal(b.frames.at(-1).phase,'running')
+ b.bufferedAmount=0
+ tick();tick()
+ assert.equal(b.frames.filter(f=>f.phase==='finished').length,1)
+ assert.deepEqual(b.frames.at(-1).players,a.frames.at(-1).players)
+ assert.equal(b.frames.at(-1).report.elapsed,a.frames.at(-1).report.elapsed+2000)
+ assert.equal(results,1)
+})
 
 test('Pixel Plague session: simultaneous starts, rejoin, podium and automatic transition',async t=>{
  const {join,until}=await partyClients(t,{exe:process.env.BUG_EXE})

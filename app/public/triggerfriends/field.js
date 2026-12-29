@@ -63,6 +63,25 @@ function prop(c,k,x,y,w,h=w){
   const u=props.width/4,v=props.height/4
   c.drawImage(props,k%4*u+4,Math.floor(k/4)*v+4,u-8,v-8,x-w/2,y-h/2,w,h)
 }
+// One full-map bitmap per renderer, only while drawing in 2D.
+export function fallbackTerrain(){
+  let canvas
+  return {
+    get(map,tile){
+      if(!canvas){
+        canvas=document.createElement('canvas')
+        canvas.width=map.W*tile
+        canvas.height=map.H*tile
+        terrain(canvas,map)
+      }
+      return canvas
+    },
+    clear(){
+      if(canvas)canvas.width=0
+      canvas=null
+    }
+  }
+}
 export function terrain(canvas,m){
   const c=canvas.getContext('2d'),{W,H,arena=0,name}=m
   c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)

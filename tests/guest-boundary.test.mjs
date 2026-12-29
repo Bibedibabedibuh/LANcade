@@ -112,10 +112,28 @@ test('LANcade serves game assets and keeps guest rights separate from the host',
     assert.deepEqual(guest.state.active, {})
     assert.equal(guest.state.series, null)
     assert.equal(guest.chatHistory, undefined)
+    assert.equal(guest.cardRatings, undefined)
   })
 
   guest.send({type:'name', name:'Lou'})
   await until(() => guest.me.name === 'Lou' && guest.state.active[game])
+  await t.test('local hosts and visitors cannot rate without LANdash', async () => {
+    guest.send({type:'rateGame', game, stars:1})
+    guest.send({type:'exitRating', game, stars:1})
+    guest.send({type:'ping'})
+    await until(() => guest.pong)
+    delete guest.pong
+    assert.equal(guest.gameRating,undefined)
+    assert.deepEqual(guest.cardRatings.ratings[game],{average:null,count:0})
+    host.send({type:'rateGame', game, stars:5, linked:true, canRate:true})
+    delete host.pong
+    host.send({type:'ping'})
+    await until(() => host.pong&&host.gameRating)
+    assert.equal(host.gameRating.canRate,false)
+    assert.equal(host.gameRating.mine,null)
+    assert.deepEqual(host.cardRatings.ratings[game],{average:null,count:0})
+    assert.equal(guest.gameRating,undefined)
+  })
   await t.test('a named guest can lead a new room but cannot administer other rooms, external access or sessions', async () => {
     // Documentation address sent as a setting only. No connection is made.
     guest.send({type:'external', address:'203.0.113.8'})
@@ -147,6 +165,15 @@ test('LANcade serves game assets and keeps guest rights separate from the host',
     await until(() => player.welcome && player.state && owner.state?.state.players.length === 2)
     assert.equal(player.welcome.id, guest.me.id)
     assert.equal(player.state.state.hostId, host.me.id)
+    await until(() => guest.gameRating)
+    assert.equal(guest.gameRating.canRate,false)
+    assert.equal(guest.gameRating.mine,null)
+    guest.send({type:'rateGame', game, stars:2})
+    delete guest.pong
+    guest.send({type:'ping'})
+    await until(()=>guest.pong)
+    assert.equal(guest.cardRatings.ratings[game].count,0)
+    assert.deepEqual(host.gameRating.names,[])
     await readyPlayers(game, [{party:host}, {party:guest}], until)
     owner.send({type:'start', round:owner.state.state.round})
     await until(() => player.state.state.phase === 'running')

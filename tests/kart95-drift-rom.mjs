@@ -56,3 +56,4 @@ for(const pack of ['classic','horizons']){
 }
 assert.equal(rows.length,136)
 assert.ok(rows.every(r=>!r.firstError))
+

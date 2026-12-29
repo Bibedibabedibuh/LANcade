@@ -1,4 +1,4 @@
-import {W,H,shapes,enabledPowers,FLOOR,CORE,PICKUP_MS,LOCK_MS,MAX_RESETS,FEVER_MS,FEVER_GOAL,TRAIL_MS} from '../../public/brickstorm/pieces.js'
+import {W,H,shapes,enabledPowers,FLOOR,CORE,PICKUP_MS,LOCK_MS,MAX_RESETS,FEVER_MS,FEVER_GOAL,TRAIL_MS,CLEAR_MS,BLAST_RADIUS,SETTLE_RADIUS} from '../../public/brickstorm/pieces.js'
 
 // Keep a unique identity above the wire byte, even when two players swap piles.
 let coreSerial=0
@@ -37,13 +37,16 @@ export function settle(grid,loose=()=>true){
     }
   }
 }
-export function collapse(grid,chain){
+export function collapse(grid,chain,removed){
   const waves=[]
   do{
     const rows=[]
     for(let y=0;y<H;y++){
       if(grid[y*W]!==FLOOR&&grid.subarray(y*W,y*W+W).every(Boolean)){
         rows.push(y)
+        // The CPU also calls collapse for hypothetical moves. Only real
+        // clears need the original tile colours, in wave and row order.
+        if(removed)for(let x=0;x<W;x++)removed.push(grid[y*W+x]&(CORE-1))
         grid.copyWithin(W,0,y*W)
         grid.fill(0,0,W)
       }
@@ -209,7 +212,7 @@ export class Board{
     else if(this.peak)this.recovery=Math.max(this.recovery,this.peak-height)
   }
   get limit(){return H-this.floor}
-  get critical(){return this.grid.subarray(0,5*W).some(Boolean)}
+  get critical(){return this.grid.subarray(0,Math.min(5,this.limit)*W).some(Boolean)}
   get multiplier(){return this.fever||this.event==='Goldrausch'?2:1}
   get blackout(){return !!this.effects.Stromausfall||this.event==='Stromausfall'}
   checkChance(){
@@ -256,7 +259,8 @@ export class Board{
   resolve(placed=false,coresBefore,forceChain=false){
     const before=coresBefore??(this.coreRng?locateCores(this.grid):null)
     const danger=this.critical
-    const waves=collapse(this.grid,forceChain||this.options.chain)
+    const removed=[],chain=forceChain||this.options.chain
+    const waves=collapse(this.grid,chain,removed)
     if(waves.length){
       if(!this.combo)this.comboStart=this.clock
       else this.comboTime=Math.max(this.comboTime,this.clock-this.comboStart)
@@ -280,7 +284,10 @@ export class Board{
         this.countered+=n
         this.anim.counter=680
       }
-      this.flash={rows:waves[0],waves:waves.length,time:520,perfect,bonus,total}
+      this.flash={rows:waves[0],waves:waves.length,time:CLEAR_MS,perfect,bonus,total,
+        tiles:Buffer.from(removed).toString('base64'),chain:chain||undefined,
+        cascades:waves.length>1?waves.slice(1):undefined}
+      this.clearGrid=Buffer.from(this.grid).toString('base64')
       if(danger)this.coldLines+=total
       if(this.options.fever&&placed&&!this.fever&&++this.heat>=FEVER_GOAL){
         this.fever=FEVER_MS
@@ -335,8 +342,8 @@ export class Board{
       const x=this.x+Math.floor(this.shape.w/2)
       const y=Math.min(H-1,this.ghost+this.shape.h)
       const distance=(i,j)=>(x-i)**2+(y-j)**2
-      for(let k=0;k<this.limit*W;k++)if(distance(k%W,Math.floor(k/W))<=9)grid[k]=0
-      settle(grid,(i,j)=>distance(i,j)<=36)
+      for(let k=0;k<this.limit*W;k++)if(distance(k%W,Math.floor(k/W))<=BLAST_RADIUS**2)grid[k]=0
+      settle(grid,(i,j)=>distance(i,j)<=SETTLE_RADIUS**2)
       this.blast={x,y,time:420}
     }else if(item==='Reinigung'){
       for(let i=0;i<grid.length;i+=W){
@@ -453,8 +460,11 @@ export class Board{
     const next=blackout?[]:Array.from({length:5},(_,i)=>this.queued(i))
     const nextCore=untilCore<=5?this.coreIndex(next[untilCore-1]):-1
     // Buffer.from(typedArray) sends just the low byte of each cell.
-    return {grid:Buffer.from(this.grid).toString('base64'),type,x,y,rotation,ghost:this.ghost,hold,held,lock:this.lock,
+    const grid=Buffer.from(this.grid).toString('base64')
+    // A second placement, swap or incoming garbage takes visual priority.
+    const clear=flash&&grid!==this.clearGrid?{...flash,tiles:undefined}:flash
+    return {grid,type,x,y,rotation,ghost:this.ghost,hold,held,lock:this.lock,
       anim,trail:anim.drop?this.trail:undefined,beam,virusCell,rise,incoming,warning:this.warning,activation:this.activation,anchor,reflect,floor,critical,
-      score,lines,combo,level,out,effects,inventory,flash,blast,core,holdCore,untilCore,nextCore,pickup,next,blackout,fever,heat,chance}
+      score,lines,combo,level,out,effects,inventory,flash:clear,blast,core,holdCore,untilCore,nextCore,pickup,next,blackout,fever,heat,chance}
   }
 }

@@ -99,6 +99,7 @@ export function createWorld({core,team,round,zone='all',first=zone==='all'||zone
   const versions=[Buffer.from(map)]
   const state={zone,phase:'world',round,t:0,players:[],match,loading:true,exits:0}
   let serial=0,deadline=0,heartbeat=0,clock,stopped=false,version=0,timer,busy=false
+  let flushAt=Infinity
   const active=e=>engines.get(e.player.id)===e
   const send=(ws,frame,raw=false)=>{
     if(ws?.readyState!==1||ws.bufferedAmount>131072)return
@@ -122,6 +123,8 @@ export function createWorld({core,team,round,zone='all',first=zone==='all'||zone
     abort('Der SNES-Kern wurde beendet. Prüfe die US-ROM und starte die Runde erneut.')
   }
   function restart(e){
+    const seat=seats.get(e.player.id)
+    if(seat)delete seat.timings
     e.queue=[];e.playing=false;e.request=false;e.sent=false
     e.player.epoch=++serial
   }
@@ -150,7 +153,8 @@ export function createWorld({core,team,round,zone='all',first=zone==='all'||zone
         seq!==e.player.seq+e.queue.length||masks.length+e.queue.length>32||
         masks.some(k=>!Number.isInteger(k)||k<0||(k>=4096?k!==8192&&!match.ids?.includes(k-4096):(k&48)===48||(k&192)===192)))return
       e.lastVersion=v
-      for(const mask of masks)e.queue.push({mask,v})
+      const received=m.trace===true?performance.now():null
+      for(const mask of masks)e.queue.push({mask,v,received})
     }
   }
   function join(user){
@@ -212,24 +216,47 @@ export function createWorld({core,team,round,zone='all',first=zone==='all'||zone
       const now=performance.now()
       // Re-send the last verified sequence even if every browser has hit
       // the prediction limit during a transient network stall.
-      if(live.length&&now>=heartbeat){notify(true);heartbeat=now+300}
+      if(live.length&&(now>=heartbeat||now>=flushAt)){
+        notify(true)
+        flushAt=Infinity
+        if(now>=heartbeat)heartbeat=now+300
+      }
       busy=false;clock=now-state.t*1000/fps
       timer=setTimeout(run,live.length?5:100).unref();return
     }
     const frames=await Promise.all(entries.map(async e=>{
-      const {mask,v}=e.bot?{mask:0,v:version}:e.queue.shift()
-      e.player.seq++
+      // The head stays reserved while the worker runs. An intervening
+      // broadcast must still pair the previous seq with the previous pose.
+      const input=e.bot?{mask:0,v:version}:e.queue[0]
+      const {mask,v}=input
       const {run}=e.player
       const time=run?[state.t+1-run.start,run.credit]:undefined
-      try{return await e.machine.step(mask,versions[v],hasViewers(e.player.id)?e.player.seq:false,e.player.skin,domination&&e.bot?game.botPlan(e.player):match.goal,time)}
+      try{
+        if(input.received!=null)input.begin=performance.now()
+        const frame=await e.machine.step(mask,versions[v],hasViewers(e.player.id)?e.player.seq+1:false,e.player.skin,domination&&e.bot?game.botPlan(e.player):match.goal,time)
+        if(input.received!=null)input.end=performance.now()
+        return frame
+      }
       catch{error(e)}
     }))
     if(stopped)return
     state.t++
     const events=[],present=[]
     for(const [i,e] of entries.entries()){
-      if(!frames[i]||!active(e)||!e.player.online)continue
+      // A transient disconnect preserves this console. Its already executed
+      // step belongs to this tick, even if the socket went away in between.
+      if(!frames[i]||!active(e))continue
       const frame=frames[i],r=frame.ram,p=e.player
+      const input=!e.bot&&e.queue.shift()
+      p.seq++
+      if(input?.end!=null&&p.online){
+        const seat=seats.get(p.id)
+        if(seat){
+          const samples=seat.timings??=[]
+          samples.push([p.seq,input.received,input.begin,input.end])
+          if(samples.length>32)samples.shift()
+        }
+      }
       const delta=gains(e.prev,r)
       events.push(domination?[p,e.prev,r,delta]:[p,delta])
       if(!domination&&merge(map,r)){
@@ -249,7 +276,14 @@ export function createWorld({core,team,round,zone='all',first=zone==='all'||zone
         stop();state.phase='finished';finish(rankWorld(state.players));return
       }
     }
-    if(won||state.t%4===1)notify(true)
+    if(won||state.t%4===1){
+      notify(true)
+      flushAt=Infinity
+    }else if(flushAt===Infinity){
+      // When input stops between two regular broadcasts, flush the partial
+      // interval by its normal deadline instead of waiting for the heartbeat.
+      flushAt=performance.now()+3*1000/fps
+    }
     const visible=present.filter(([,f])=>f.video)
     if(visible.length)view(visible,send)
     busy=false;schedule()

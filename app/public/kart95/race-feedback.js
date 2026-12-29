@@ -1,11 +1,13 @@
 import {unit,scale} from './physics.js'
+import {hornRadius} from './item-input.js'
 
 // ETA in simulation ticks. Use route distance to reject a parallel straight
 // and actual velocity to reject a red shell already moving away.
-export function threats(objects,p,road){
+export function threats(objects,p,road,yaw=p?.dir){
   if(!p||p.finish!=null||p.dnf||p.ghost||p.star||p.rocket||p.rescue)return []
   const alerts=[]
   const cos=Math.cos(p.dir),sin=Math.sin(p.dir)
+  const rightX=-Math.sin(yaw),rightY=Math.cos(yaw)
   for(const o of objects){
     const blue=o.kind===12
     if(o.life<=0||o.flight!=null||o.back||(!blue&&o.kind!==17&&o.kind!==6)||(o.lock||o.target)!==p.n)continue
@@ -24,8 +26,12 @@ export function threats(objects,p,road){
       eta=Math.max(0,Math.max(d,gap)-1.8)/closing
       if(eta>48)continue
     }
-    const offset=y*cos-x*sin
-    alerts.push({serial:o.serial,blue,eta,side:blue||Math.abs(offset)<.9?0:Math.sign(offset),horn:p.item===15&&d<=12})
+    // The camera lags behind steering. Only the screen direction uses
+    // its yaw. Closing speed and the horn window stay in world space.
+    const offset=x*rightX+y*rightY
+    const side=blue||Math.abs(offset)<.9?0:Math.sign(offset)
+    const above=blue||!side&&x*rightY-y*rightX>0
+    alerts.push({serial:o.serial,blue,eta,side,above,horn:p.item===15&&d<=hornRadius})
   }
   return alerts.sort((a,b)=>a.eta-b.eta)
 }

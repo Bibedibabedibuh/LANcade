@@ -1,6 +1,7 @@
 import {Presentation} from '../../presentation.mjs'
 import {roundAwards} from './awards.mjs'
-import {HZ,lead} from '../../public/rohrkrepierer/rules.js'
+import {HZ,lead,TEAMS} from '../../public/rohrkrepierer/rules.js'
+import {rotation,teamPlan} from './lineup.mjs'
 import {match,tick,input,result} from './engine.mjs'
 
 const online=c=>c.ws?.readyState===1
@@ -8,6 +9,16 @@ const seat=({id,name,avatar,profileColor})=>({id,name,avatar,profileColor})
 export function createGame({host,session=false,broadcastView,onChange,beforeStart,onStart,onResult,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
   const settings={map:0,duration:180,wind:5,bounty:2,mode:0,teams:2,tiebreak:0}
+  const rotate=rotation()
+  let composition,revision=0,confirmed=-1
+  function preview(roster=lineup().filter(p=>p.online)){
+    const key=JSON.stringify([settings.mode,settings.teams,roster.map(p=>[p.id,p.bot])])
+    if(key!==composition){composition=key;revision++}
+    if(settings.mode!==TEAMS)return
+    const plan=teamPlan(roster,settings.teams)
+    return {...plan,revision,blocked:!!plan.missing&&!session&&confirmed!==revision,
+      canAdd:!game&&!session&&clients.size+bots.length+plan.missing<=12,level:bots.at(-1)?.bot}
+  }
   let version=-1,fullAt=-1
   let game,epoch,closed=false,round=0
   const rider=id=>game?.players.find(p=>p.id===id)
@@ -30,8 +41,9 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     if(game&&!full&&game.rev!==version){
       game.changes.forEach((v,i)=>{if(v>version)changes.push([i,game.columns[i]])})
     }
-    const players=game?game.players.map(({damage,records,hit,think,moveUntil,want,goal,last,profileColor,...p})=>p):lineup()
+    const players=game?game.players.map(({damage,records,hit,think,moveUntil,want,goal,last,profileColor,salvo,comparison,loss,lastKO,block,absorb,...p})=>p):lineup()
     const state={phase:status().phase,round,session,hostId:host.id,players,settings,report:show.snapshot()}
+    if(!game||game.done)state.plan=preview()
     if(game){
       state.wanted=lead(players,game.bounty).wanted
       const {last,sudden,spinAt,roulette,nextRoll}=game
@@ -41,11 +53,25 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       if(full)fullAt=tick
       version=rev
     }
-    const data=JSON.stringify({type:'state',state},(_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*100)/100:v)
-    broadcastView?.(data)
+    const encode=state=>JSON.stringify({type:'state',state},(_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*100)/100:v)
+    const shared=encode(state)
+    let recovery
+    // Both channels can reuse the same public baseline. Never cache personal data.
+    const snapshot=()=>!game||full?shared:(recovery??=encode({...state,columns:game.columns,changes:[]}))
+    broadcastView?.(shared,!!game?.done&&!frame,snapshot)
     for(const c of clients.values())if(online(c)){
-      if(!frame||c.ws.bufferedAmount<65536)c.ws.send(data)
-      else version=-1
+      if(!frame||c.ws.bufferedAmount<65536){
+        // A skipped delta invalidates only this socket's terrain baseline.
+        const data=c.needsFull?snapshot():shared
+        c.needsFull=false
+        const p=rider(c.id)
+        const comparison=!game?.done&&p?.comparison||undefined
+        const lastKO=p?.lastKO
+        const block=p?.block&&!game.done&&game.tick-p.block.t<39?p.block:undefined
+        // Append private fields only to the owner's copy of the shared frame.
+        c.ws.send(comparison||lastKO||block?data.slice(0,-2)+',"personal":'+JSON.stringify({comparison,lastKO,block})+'}}':data)
+      }
+      else c.needsFull=true
     }
     if(!frame)onChange?.()
   }
@@ -60,12 +86,13 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     publish()
     onResult?.({...result(game.players),presentationDone:show.finished})
   }
-  function start(ws){
+  function start(ws,expected){
     if(closed||clients.get(host.id)?.ws!==ws||game&&(!game.done||session))return
     const roster=lineup().filter(p=>p.online)
+    if(preview(roster)?.blocked||expected!==revision)return publish()
     if(roster.length<2)return ws.send(JSON.stringify({type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'}))
     show.stop()
-    game=match(roster,settings,Math.floor(Math.random()*4294967296))
+    game=match(roster,settings,Math.floor(Math.random()*4294967296),settings.mode===TEAMS?undefined:rotate(roster))
     round++
     epoch=clock()+3000
     onStart?.(roster.filter(p=>p.bot==null).map(p=>p.id),3000)
@@ -79,6 +106,10 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       input(game,p,msg)
     }
     if(!boss)return
+    if(msg.type==='acceptTeams'&&(!game||game.done)&&preview()?.blocked&&msg.revision===revision){
+      confirmed=revision
+      return publish()
+    }
     if(!game&&msg.type==='settings'){
       for(const [k,allowed] of Object.entries({map:[0,1,2],duration:[120,180,240,300],wind:[0,2,5,8],
         bounty:[0,1,2],mode:[0,1,2,3],teams:[2,3,4],tiebreak:[0,1]}))
@@ -86,7 +117,8 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       publish()
     }
     if(msg.type==='start'&&(!game||game.done&&!session)&&msg.round===round){
-      const ws=c.ws,run=()=>{if(round===msg.round)start(ws)}
+      if(preview()?.blocked)return publish()
+      const ws=c.ws,expected=revision,run=()=>{if(round===msg.round)start(ws,expected)}
       return beforeStart?beforeStart(ws,run):run()
     }
     if(msg.type==='lobby'&&game?.done&&!session){
@@ -101,12 +133,14 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     else if(msg.action==='remove'&&i>=0)bots.splice(i,1)
     else if([0,1,2].includes(msg.level)){
       if(msg.action==='level'&&i>=0)bots[i].bot=msg.level
-      if(['add','fill'].includes(msg.action)){
-        while(bots.length+clients.size<12){
+      if(['add','fill','balance'].includes(msg.action)){
+        const plan=msg.action==='balance'?preview():null
+        if(msg.action==='balance'&&(!plan?.canAdd||!plan.missing||msg.revision!==revision))return publish()
+        let remaining=plan?.missing??(msg.action==='add'?1:12)
+        while(remaining-->0&&bots.length+clients.size<12){
           let n=1
           while(bots.some(b=>b.id==='rk-ki-'+n))n++
           bots.push({id:'rk-ki-'+n,name:['Kalle','Schorsch','Lotte','Rudi','Erna','Bo','Inge','Otto','Willi','Pia','Theo'][n-1],bot:bots.at(-1)?.bot??msg.level})
-          if(msg.action==='add')break
         }
       }
     }
@@ -145,7 +179,6 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
   }
   function watch(ws,user){
     ws.send(JSON.stringify({type:'welcome',id:user.id,watch:true}))
-    version=-1
     publish(true)
   }
   function connect(ws,user){

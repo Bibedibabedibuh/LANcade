@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="report.css">
 <link rel="stylesheet" href="battle-ui.css">
 <link rel="stylesheet" href="command.css">
+<link rel="stylesheet" href="team.css">
+<link rel="stylesheet" href="gamepad.css">
 <script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="castle" data-goal="Verteidige deine Burg gegen die anrückenden Wellen.">
@@ -28,13 +30,20 @@
 </main>
 <main id="match" class="sidebar" hidden>
  <div id="view"><canvas id="world"></canvas><div id="hint"></div>
+  <div id="outpost" hidden>
+   <button id="outpostFocus"><span class="stones" aria-hidden="true"></span><span><strong></strong><small></small></span></button>
+   <button id="hideOutpost" aria-label="Vorpostenhilfe dauerhaft ausblenden" title="Dauerhaft ausblenden · über ? wieder einblenden">×</button>
+  </div>
+  <div id="teamMarkers"></div>
   <section id="titanBar" aria-label="Titanen"></section>
   <div id="battleInfo"><div id="notice"></div><aside id="liveRank" aria-label="Aktueller Rang nach Burgleben und Abschüssen"></aside>
   <section id="forecast" aria-label="Wellenvorschau"></section>
   <section id="bossCards" aria-label="Aktive Bosse"></section>
   <nav id="decisions" aria-label="Entscheidungen und Beobachter"></nav></div>
  </div>
+ <div id="padCursor" hidden aria-hidden="true"></div>
  <div id="top"></div>
+ <div id="callMenu" role="group" aria-label="Teamruf wählen" hidden></div>
  <div id="hud">
   <div id="mapBox"><canvas width="240" height="144" id="mini"></canvas></div>
   <div id="status"></div><div id="actions"></div><div id="bag"></div>
@@ -47,6 +56,12 @@
 </dialog>
 </main>
 <div id="result" hidden></div>
+<dialog id="flagConfirm" aria-labelledby="flagTitle">
+ <form method="dialog">
+  <h2 id="flagTitle">Letzte Fahne</h2>
+  <p></p><button value="cancel">Zurück</button> <button value="start" class="primary">Runde starten</button>
+ </form>
+</dialog>
 <div id="battleEnd" role="status" hidden>
  <div class="endRibbon"><span class="crestLight"><i aria-hidden="true"></i></span><strong></strong><small></small></div>
 </div>

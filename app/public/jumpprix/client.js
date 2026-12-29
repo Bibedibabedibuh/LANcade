@@ -6,7 +6,8 @@ import {characters} from './characters.js'
 import {zones} from './zones.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {adventure} from './adventure.js'
-import {goals} from './goals.js'
+import {goals,place} from './goals.js'
+import {explainFinish} from './target.js'
 import {awards,areaFor} from './territories.js'
 const party=parent.PARTY, $=id=>document.getElementById(id),game='jumpprix'
 const podium=gameReport('Jump Mania'),keys=party?.keys
@@ -53,7 +54,9 @@ function bindings(){
     ['Weltkarte','Alle Level sind offen. Mit '+sw('l')+' / '+sw('r')+' wechselst du Eingänge. Über den Stern reist du direkt zu einem Level.'],
     ['Gebiete','Der Farbring am Level zeigt, wem es gehört. Übertriff die Leistung des Besitzers oder sei bei gleicher Leistung schneller. Jeder Ausgang zählt. Power-ups bleiben erhalten.'],
     ['Punkte','Freies Gebiet +20, Übernahme +35, erster Schlosssieg +30. Jedes Gebiet bringt 10 Punkte pro Minute. Jede Auszeichnung bringt 5 Punkte.'],
-    ['Zeitvorteil','Du startest pro voller Besitzminute eine Sekunde früher. Hintere Plätze erhalten zusätzlich bis zu drei Sekunden.'],
+    ['Zeitvorteil','Beim Angriff zählt pro voller Besitzminute eine Sekunde, auf hinteren Plätzen bis zu drei weitere. Ein Besitzerwechsel hebt den Abzug auf. Bei gleicher Leistung musst du die Zeit unterbieten.'],
+    ['Gleichstand','Bei gleichzeitigem Zieleinlauf zählt zuerst die Leistung, dann die Zeit nach Abzug, dann die reine Laufzeit. Bei völligem Gleichstand bleibt der Besitz unverändert. Freie Gebiete bleiben frei.'],
+    ['Sammelzeit','Münzen, Drachenmünzen, Punkte, Kombos und Items zählen in den ersten 180 Sekunden. Danach kannst du den Lauf noch abschließen.'],
     ['Final Rush','In den letzten zwei Minuten bringen drei markierte Gebiete bei der Eroberung je 30 Zusatzpunkte. Die Rangprognose geht von gleichbleibendem Besitz aus.'])
   if(state?.mode!=='missions'&&state?.events)rules.push(
     ['Weltereignisse','Alle drei Minuten erhalten markierte Gebiete bis zu 90 Sekunden lang einen Eroberungsbonus.'],
@@ -172,6 +175,11 @@ function results(){
           table.tBodies[0].rows[i].cells[1].prepend(icon)
         })
         box.append(table)
+        const finishes=rows.filter(p=>p.lastFinish?.t===state.match.end)
+        if(finishes.length)box.append(statistics(['Letzter Spieltick','Ergebnis'],finishes.map(p=>{
+          const r=p.lastFinish,info=explainFinish(state.match.sites[r.id].rule,r)
+          return {values:[p.name+' · '+place({scene:'level',level:r.id}),info.headline+' · '+info.reason+' · '+info.detail]}
+        })))
       },
       again:host&&(()=>send({type:'start'})),againLabel:'Revanche',
       back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startfeld':'Zur Lobby',
@@ -264,7 +272,10 @@ function connect(){
     const m=JSON.parse(e.data)
     if(m.type==='welcome'){id=m.watch?null:m.id;$('notice').hidden=true;if(m.watch)send({type:'viewerFormat',raw:snes.raw})}
     if(m.type==='view')snes.view(m.id)
-    if(m.type==='state')snapshot(m.state)
+    if(m.type==='state'){
+      if(m.timings)m.state.timings=m.timings
+      snapshot(m.state)
+    }
   }
   ws.onclose=e=>{
     if(stopped||socket!==ws)return

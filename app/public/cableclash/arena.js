@@ -50,6 +50,7 @@ export function mazeCells(w,h){
   return result
 }
 export const extras=['powers','events','retain']
+export const closingMs=2200
 export const powers={
   magnet:['Magnet','#ff7692','Zieht Glieder im Umkreis von zwei Feldern an (5 s).'],
   firewall:['Firewall','#ffad45','Fängt eine Kollision ab.'],

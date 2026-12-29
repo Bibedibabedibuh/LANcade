@@ -47,6 +47,11 @@ function options(grid,start,opt,targets){
 export function plan(b,level,rng){
  if(b.arena)return sharedPlan(b,level,rng)
  const first=options(b.grid,b.active,b.opt,b.targets)
+ if(b.opt.hold&&level&&b.holdEntry?.()!=null){
+  const [a,c]=b.reserve||b.pairAt(b.index)
+  const alternative=options(b.grid,{i:121,d:0,a,b:c},b.opt,b.targets)
+  if(alternative[0].score>first[0].score+60)return ['hold']
+ }
  if(!level)return first[Math.floor(rng()*Math.min(3,first.length))].path
  // Keep only the best few candidates at each horizon.
  let frontier=first.slice(0,6).map(v=>({...v,root:v.path}))

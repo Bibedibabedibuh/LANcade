@@ -126,6 +126,12 @@ export function fits(blocks,x,y,r=RADIUS){
   }
   return true
 }
+// Keep every solid whose bounding box intersects the light's reach.
+export function nearbySolids(blocks,x,y,range){
+  return blocks.filter(o=>o.radius
+    ?Math.abs(o.x-x)<=range+o.radius&&Math.abs(o.y-y)<=range+o.radius
+    :o.l<=x+range&&o.r>=x-range&&o.t<=y+range&&o.b>=y-range)
+}
 // Return first entry along a unit ray. Only bullets need the surface normal.
 export function trace(blocks,x,y,dx,dy,max,hit){
   const ix=1/(dx||1e-12),iy=1/(dy||1e-12)
@@ -155,4 +161,13 @@ export function clear(blocks,p,q){
 export function sees(blocks,p,q){
   const d=dist(p,q)
   return d<=REACH&&(d<=NEAR||(q.x-p.x)*Math.cos(p.a)+(q.y-p.y)*Math.sin(p.a)>=Math.cos(HALF)*d)&&clear(blocks,p,q)
+}
+
+// Same finite throw ray for the reticle, bot decisions and the server.
+// A small inset keeps the burst on the near side of a solid.
+export function throwTarget(blocks,p,angle,requested){
+  const length=Number.isFinite(requested)?clamp(requested,.5,9):7.5
+  const dx=Math.cos(angle),dy=Math.sin(angle)
+  const d=Math.min(length,Math.max(0,trace(blocks,p.x,p.y,dx,dy,length+.08)-.08))
+  return {x:p.x+d*dx,y:p.y+d*dy,d}
 }

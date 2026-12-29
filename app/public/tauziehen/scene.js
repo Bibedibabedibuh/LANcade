@@ -469,14 +469,15 @@ function actorLayout(scene,state,time){
     empty.push({id:null,avatar:1,preview:true})
   }
   const count=Math.max(1,...teams.map(t=>t.length))
-  const scale=Math.min(h*.0095,w*.0067,w*.297/(count*24))
+  // Leave room for the back player's scarf and the front player's glove.
+  const scale=Math.min(h*.0095,w*.0067,w*.297/(count*24),edge/((count-1)*24+42))
   const actors=[]
   const age=time-scene.finishedAt
   for(const [side,team] of teams.entries()){
     const dir=side?-1:1,span=(team.length-1)*24*scale
-    const near=(w*.397+span)/2
+    const near=Math.min((w*.397+span)/2,edge-20*scale)
     const toward=dir*scene.pull
-    const distance=toward>0?edge-near-7*scale:Math.min(near-span-15*scale-w*.01,w*.073)
+    const distance=toward>0?edge-near-17*scale:Math.min(near-span-18*scale,w*.073)
     const losing=!!state.winner&&state.winner!==(side?'right':'left')
     for(const [i,seat] of team.entries()){
       const p=seat.replacement??seat
@@ -521,14 +522,14 @@ function tag(c,scene,a,myId,time,english){
   c.textBaseline='middle'
   c.textAlign='center'
   const max=scale*23-7
-  let name=p.balance?'BOT':local?(english?'YOU':'DU'):p.name||''
-  if(c.measureText(name).width>max){
+  let name=p.balance?'AUTO':local?(english?'YOU':'DU'):p.name||''
+  if(!p.balance&&c.measureText(name).width>max){
     const letters=Array.from(name)
     const end=max<22?'':'…'
     while(letters.length>1&&c.measureText(letters.join('')+end).width>max)letters.pop()
     name=letters.join('')+end
   }
-  const half=Math.ceil(c.measureText(name).width/2)+2
+  const half=Math.ceil(Math.min(max,c.measureText(name).width)/2)+2
   const x=r(limit(a.x,half+1,scene.w-half-1))
   const y=r(scene.ground-34*scale-size-(local?11:5))
   const color=local?'#ffeb52':p.bot?'#aaf3e9':palette.bright
@@ -536,7 +537,7 @@ function tag(c,scene,a,myId,time,english){
   box(c,x-half,y,2*half,size+4,local?color:palette.shadow)
   box(c,x-half,y+size+3,2*half,1,local?'#ff962d':palette.light)
   c.fillStyle=local?ink:color
-  c.fillText(name,x,y+size/2+2)
+  c.fillText(name,x,y+size/2+2,max)
   if(local){
     const top=y+size+6+r(sin(6*time))
     for(let i=0;i<5;i++){

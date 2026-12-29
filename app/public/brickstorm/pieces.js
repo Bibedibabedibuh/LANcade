@@ -1,9 +1,10 @@
 export const W=10,H=20,FAST_SPEED=60
-export const TRAIL_MS=320,OUTRO_MS=1600
+export const TRAIL_MS=320,CLEAR_MS=520,OUTRO_MS=1600
 export const LOCK_MS=500,MAX_RESETS=15
-export const FLOOR=14,COUNTER_MS=3000,FLIGHT_MS=1200
+export const FLOOR=14,COUNTER_MS=3000,FLIGHT_MS=1200,RESULT_MS=1200
 // The low nibble is the tile type. The next bit marks a magic core.
 export const CORE=16
+export const BLAST_RADIUS=3,SETTLE_RADIUS=6
 export const PICKUP_MS=1600
 export const FEVER_MS=10000,FEVER_GOAL=3
 export const events={

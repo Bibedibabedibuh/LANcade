@@ -1,6 +1,6 @@
-import {W,H,levels,vanguard,ships,pilotColor,upgrades,guns,attacks,upgradeValue,speedBonus,speedPercent,secondsRemaining,upgradeLimit,weaponLevels,maxNova,debuffDuration,trackingTime,throttle,cashPoints,waveDistance,railMuzzle,openSpace,levelNumber,countdown,seekerKind,seekerInterval} from './rules.js'
+import {W,H,reserveInterval,spectatorCooldown,levels,vanguard,ships,pilotColor,upgrades,guns,attacks,upgradeValue,speedBonus,speedPercent,secondsRemaining,upgradeLimit,weaponLevels,maxNova,debuffDuration,trackingTime,throttle,cashPoints,waveDistance,railMuzzle,openSpace,levelNumber,countdown,seekerKind,seekerInterval} from './rules.js'
 import {installed,upgradeHint,salvageLabel,attackFlight,scrap} from './feedback.js'
-import {sprite,glow,shadow,explosion,hullDamage,ellipse,breakup} from './art.js'
+import {bitmap,sprite,glow,shadow,explosion,hullDamage,ellipse,breakup,blastLight} from './art.js'
 import {environment} from './environment.js'
 import {structures} from './sites.js'
 import {pickup,pickupColor} from './pickups.js'
@@ -268,7 +268,7 @@ export function rankAt(cells,x,y){
 function ui(c,state,p,target,keys){
   const box=hudBox
   const {world:w,rows,settings:s,time}=state
-  const x=W+10,t=s.mode==='endless'?Math.max(0,time):Math.max(0,Math.ceil(s.minutes*60-Math.max(0,time)))
+  const x=W+10,t=s.mode==='survival'?Math.max(0,time+1e-8):Math.max(0,Math.ceil(s.minutes*60-Math.max(0,time)))
   box(c,W,0,176,H,'#10121b')
   for(let i=0;i<6;i++)box(c,W+i,0,1,H,['#07080f','#272b36','#747784','#454855','#30313e','#07080f'][i])
   for(let y=4;y<H;y+=4)box(c,W+1,y,4,1,'#181922')
@@ -284,13 +284,14 @@ function ui(c,state,p,target,keys){
     box(c,581,22,58*(leftTime%1),2,accent)
     label(c,clock(Math.ceil(leftTime)),610,18,pulse>.66?ink:accent,14+pulse*(leftTime<=5?4:2),'center')
   }else label(c,clock(t),631,17,amber,13,'right')
-  label(c,String(p.score).padStart(8,'0'),x,47,'#923c1e',20)
+  const score=String(p.score).padStart(8,'0')
+  label(c,score,x,47,'#923c1e',20,'left',117/score.length)
   const gold=c.createLinearGradient(0,29*c.canvas.height/H,0,45*c.canvas.height/H)
   gold.addColorStop(0,'#ffec9e')
   gold.addColorStop(.46,'#ffbd55')
   gold.addColorStop(.47,'#ffa33c')
   gold.addColorStop(1,'#ff8744')
-  label(c,String(p.score).padStart(8,'0'),x,45,gold,20)
+  label(c,score,x,45,gold,20,'left',117/score.length)
   label(c,'#'+p.rank,630,46,amber,18,'right')
   const hp=w.hp/ships[p.ship].hp
   const critical=!p.dead&&hp>0&&hp<lowEnergy
@@ -306,6 +307,14 @@ function ui(c,state,p,target,keys){
     box(c,center-1,59,2,2,'#260815')
   }
   label(c,ships[p.ship].name.toUpperCase(),x,61,pilotInk(pilotColor(p)))
+  if(p.lives!=null){
+    for(let i=0;i<3;i++){
+      const left=x+51+i*9,lit=i<p.lives
+      const color=lit?(p.lives===1?pink:aqua):'#37465c'
+      for(let j=0;j<4;j++)box(c,left+3-j,53+2*j,1+2*j,2,color)
+      box(c,left+2,59,3,2,'#10121b')
+    }
+  }
   label(c,energy,630,61,critical?'#ff6468':ink,10,'right')
   gauge(c,x,65,156,6,hp,critical?'#ff3547':'#64e5ac')
   for(let j=1;j<26;j++)box(c,x+6*j,65,.65,6,'#131720')
@@ -317,20 +326,26 @@ function ui(c,state,p,target,keys){
   gauge(c,x,89,74,3,rockets?1-reload:0,lockColor)
   gauge(c,x+82,89,74,3,1-w.special/4.5,amber)
   label(c,status,x,103,rockets&&w.effect!==1?lockColor:frost,9)
-  label(c,w.special?'SPEZ. '+w.special.toFixed(1):'SPEZIAL OK',x+82,103,frost,9)
+  const jam=w.effect===1
+  const specialLeft=jam?w.afflicted:w.special
+  label(c,specialLeft?(jam?'STOP ':'SPEZ. ')+secondsLeft(specialLeft):'SPEZIAL OK',x+82,103,jam?pink:frost,9)
   if(rows.length===1){
     label(c,'ABSCHÜSSE '+p.kills,x,122,aqua,9)
     label(c,'TODE '+p.deaths,630,122,amber,9,'right')
     box(c,x,128,156,1,'#27354a')
   }else{
-    label(c,leftTime<=1?'GESPERRT':leftTime<=6?'KURZANGRIFF':'SABOTAGE',x,120,w.attack===100?amber:frost)
-    label(c,Math.floor(w.attack)+'%',630,120,ink,10,'right')
-    gauge(c,x,125,156,4,w.attack/100,amber)
+    const charge=w.observer?.attack??w.attack
+    const blocked=w.observer&&(p.dead||p.lock)
+    label(c,blocked||leftTime<=1?'GESPERRT':leftTime<=6?'KURZANGRIFF':'SABOTAGE',x,120,blocked?pink:charge===100?amber:frost)
+    const chargeLabel=w.observer&&charge<100?Math.ceil((100-charge)*spectatorCooldown/100)+' s':Math.floor(charge)+'%'
+    label(c,chargeLabel,630,120,ink,10,'right')
+    gauge(c,x,125,156,4,charge/100,amber)
   }
   const compact=keys&&rows.length>5
   label(c,'#  LV PILOT',x,143,frost,9)
-  label(c,compact?'#  LV PILOT':({survival:'STRECKE',team:'TEAM',boss:'BOSSE'})[s.mode]||'PUNKTE',
-    compact?x+82:630,143,frost,9,compact?'left':'right')
+  const unit=({survival:'LEBEN',team:'TEAM',boss:'BOSSE'})[s.mode]||'PUNKTE'
+  const objective=compact?unit+' '+p.value:unit
+  label(c,objective,630,143,compact?aqua:frost,9,'right',88/objective.length)
   if(keys){
     const top=329-keys.length*10.8
     box(c,x-3,top-1,162,1,'#597080')
@@ -352,6 +367,7 @@ function ui(c,state,p,target,keys){
   box(c,x-2,335,160,.5,'#7292ac')
   label(c,'STEUERUNG',x+6,350,aqua,11)
   label(c,keys?'▼':'▲',624,350,aqua,13,'right')
+  if(w.observer)return
   let left=5
   const widths=[63,96,56,70,102,69]
   upgrades.forEach((name,i)=>{
@@ -384,21 +400,21 @@ export function drawRanks(c,state,target,keys,cells=rankLayout(state,keys)){
     if(s.mode==='team')box(c,l+width-2,y,2,height-1,a.team?pink:aqua)
     const baseline=y+(keys?9:height<17?8:10)
     label(c,a.rank,l+4,baseline,frost,9)
-    const wait=a.lock>0?a.lock+'s':a.lock?'AKT':a.dead?'KO':''
+    const wait=a.outAt!=null?'AUS':a.lock>0?a.lock+'s':a.lock?'AKT':a.dead?'KO':''
     box(c,l+17,baseline-8,14,9,'#081220')
     label(c,levelNumber(a.stage),l+24,baseline,ink,9,'center')
     if(focus)label(c,'›',l+31,baseline,amber,8)
-    const end=l+(compact?width-4:101)
+    const end=l+(compact?width-4:Math.min(101,156-String(a.value).length*6.3))
     const room=(wait?end-22:compact?end:l+width-10-String(a.value).length*6.3)-(l+36)
     const chars=Array.from(a.name??'')
     const limit=Math.max(1,Math.floor(room/5))
-    const name=chars.length>limit&&a.bot>=0?a.name.replace('Bot ','B').slice(-limit):chars.slice(0,limit).join('')
+    const name=chars.length>limit&&a.bot>=0?a.name.replace('Bot ','B').slice(-limit):callsign(chars,limit)
     label(c,name,l+36,baseline,pilotInk(color),keys?9:10,'left',room/Math.max(1,Array.from(name).length))
     if(wait){
       box(c,end-20,baseline-8,20,9,'#301e31')
       label(c,wait,end-1,baseline,pink,9,'right')
     }
-    if(!compact)label(c,a.value,630,baseline,ink,10,'right')
+    if(!compact)label(c,a.value,630,baseline,a.lives===1?pink:a.lives===0?frost:ink,10,'right')
     if(!keys){
       const unit=Math.min(1,(height-9)/9),track=y+height-1-5*unit
       box(c,l+3,track,156*a.distance/max,1,color+'90')
@@ -592,7 +608,7 @@ export function interpolateBots(previous,rows,t){
     return {...a,x:b.x+(a.x-b.x)*t,y:b.y+(a.y-b.y)*t,bank:round(2*(b.bank+(a.bank-b.bank)*t))/2}
   })
 }
-// Match the whole metre in the HUD and Survival standings. Different flight
+// Match the whole metre on the HUD. Different flight
 // speeds almost never produce identical fractional distances.
 export function alongside(a,p){
   return a.slot!==p.slot&&!p.dead&&!a.dead&&a.stage===p.stage&&a.sector===p.sector&&
@@ -635,7 +651,13 @@ export function animateGhosts(motion,rows,p,now){
   }
   return moving
 }
-function ghosts(c,hud,rows,p,target,dx,motion){
+// Preserve distinguishing suffixes when a squad shares a long prefix.
+function callsign(chars,limit){
+  if(chars.length<=limit)return chars.join('')
+  if(limit<5)return chars.slice(-limit).join('')
+  return chars.slice(0,limit-3).join('')+'…'+chars.slice(-2).join('')
+}
+function ghosts(c,hud,rows,p,target,dx,motion,bullets){
   const opacity=a=>motion?motion.pilots.get(a.slot)?.alpha??0:Number(alongside(a,p))
   const others=rows.filter(a=>opacity(a)>0).sort((a,b)=>
     Number(b.id===target)-Number(a.id===target)||a.slot-b.slot)
@@ -651,14 +673,14 @@ function ghosts(c,hud,rows,p,target,dx,motion){
   // Keep individual callsigns legible when pilots share a launch position.
   const placed=[]
   for(const a of others){
-    const text=a.name.slice(0,16),color=pilotColor(a)
     const stacked=overlaps(a,p)||others.some(b=>overlaps(a,b))
+    const text=callsign(Array.from(a.name),stacked&&others.length>3?8:16),color=pilotColor(a)
     const half=Math.ceil(text.length*2.85)+4+(stacked?7:0)
     const min=inset+half+2-dx,max=W-inset-half-2-dx
     const anchor=Math.max(min,Math.min(max,a.x))
     for(let i=0;i<48;i++){
       const y=a.y+(i%2?27:-25)+(i%2?1:-1)*Math.floor(i/2)*13
-      if(y<39||y>335||y<55&&anchor+dx-half<91)continue
+      if(y<39||y>(p.y<70?297:335)||y<55&&anchor+dx-half<91)continue
       const line=placed.filter(b=>Math.abs(b.y-y)<12)
       const x=[anchor,...line.flatMap(b=>[b.x-b.half-half-2,b.x+b.half+half+2])].find(x=>
         x>=min&&x<=max&&Math.abs(x-anchor)<=84&&
@@ -685,6 +707,28 @@ function ghosts(c,hud,rows,p,target,dx,motion){
       break
     }
   }
+  // The scene and high-resolution callsigns use separate canvases. Reveal
+  // hostile rounds through the labels without moving the labels each frame.
+  if(hud!==c&&placed.length){
+    const sx=hud.canvas.width/640,sy=hud.canvas.height/H
+    for(const [,kind,x,y] of bullets){
+      const r=kind?12:5
+      if(placed.some(a=>Math.abs(a.x-x)<a.half+r&&Math.abs(a.y-3-y)<6+r))
+        hud.clearRect(Math.floor((x-r)*sx),Math.floor((y-r)*sy),Math.ceil((2*r+1)*sx),Math.ceil((2*r+1)*sy))
+    }
+  }
+}
+// One dark pixel around the original 7×7 core keeps it visible over lava and snow.
+let bulletSprite
+function makeBullet(){
+  const c=bitmap(9,9)
+  box(c,0,2,9,5,'#30112c')
+  box(c,2,0,5,9,'#30112c')
+  box(c,1,1,7,7,'#30112c')
+  box(c,1,2,7,5,'#8a3515');box(c,2,1,5,7,'#d9580d')
+  box(c,2,2,5,5,'#ffab16');box(c,3,3,3,3,'#fff180')
+  box(c,4,1,1,7,'#fff0ab');box(c,1,4,7,1,'#fff0ab')
+  return c.canvas
 }
 export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,rankCells){
   if(hud!==c)hud.clearRect(0,0,hud.canvas.width,hud.canvas.height)
@@ -722,7 +766,7 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
     if(!p.dead)shadow(c,'player',p.x,p.y,p.ship,p.bank)
     c.restore()
   }
-  ghosts(c,hud,rows,p,target,dx,ghostMotion)
+  ghosts(c,hud,rows,p,target,dx,ghostMotion,w.bullets)
   for(const f of w.fx)if(f.hull)breakup(c,f,w.stage,bossPose(w.stage,time-f.t))
   if(core&&[5,7].includes(w.stage)){
     for(const [,type,x,y] of w.enemies)if(type==='pod'){
@@ -771,6 +815,17 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
     if(type==='pod')gauge(hud,x-13,y-22,26,2,e[6]/e[7],pink)
   }
   if(final)detonation(c,final)
+  // Keep the fireball behind the pilot. Only the strongest nearby blast
+  // lights the fuselage, even in a chain reaction.
+  let source,strength=0
+  for(const f of w.fx){
+    if(f===final||(f.type!=='boom'&&f.type!=='hit'))continue
+    blast(c,f)
+    if(!shake||p.dead||f.t>=.36)continue
+    const reach=24+f.size*1.6
+    const light=(1-f.t/.36)*(1-Math.hypot(f.x-p.x,f.y-p.y)/reach)
+    if(light>strength){source=f;strength=light}
+  }
   for(const item of w.items){
     if(item.type==='salvage')salvageLabel(hud,item,w)
     else if(w.effect===7){
@@ -816,6 +871,7 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
     if(w.hp<ships[p.ship].hp*lowEnergy)damageSmoke(c,x+jets[p.ship],y+12,time,8)
     if(w.safe&&Math.sin(time*37)>0)c.globalAlpha=.55
     sprite(c,'player',x,y,p.ship,1,bank,pilotColor(p),w.stage)
+    if(source)blastLight(c,p,w.stage,pilotColor(p),source,strength)
     controls(c,x,y,bank,p.ship,time,w.slow)
     if(w.up[1]===weaponLevels-1)gunPods(c,x,y,bank,w.weapon,time,w.muzzle)
     c.globalAlpha=1
@@ -827,6 +883,20 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
   }
   if(w.pending)attackFlight(c,p,rows,w.pending,false,dx)
   if(w.outgoing)attackFlight(c,p,rows,w.outgoing,true,dx)
+  for(const f of w.fx){
+    if(f.type==='seekers'){
+      if(f.t<.15)glow(c,f.x,f.y-7,18*(1-f.t/.15),lockColor)
+      continue
+    }
+    if(f.type==='boom'||f.type==='hit'||f.type==='installed'||f===final||f.type==='ground'||f.type==='special'||f.type==='formation'||f.type==='arcade'||f.type==='maximum')continue
+    blast(c,f)
+    if(f.pickup==='teleport'||f.pickup==='cash'){
+      const text=f.pickup==='cash'?'+'+cashPoints:'+'+waveDistance+' m'
+      const x=Math.max(inset+26-dx,Math.min(W-inset-26-dx,f.x)),y=Math.max(45,f.y-26-36*f.t)
+      hudBox(hud,x-24,y-10,48,13,'#080c1ae0')
+      label(hud,text,x,y,pickupColor(f.pickup),11,'center')
+    }
+  }
   for(const [id,homing,x,y] of w.bullets){
     if(homing===2){scrap(c,id,x,y,time);continue}
     if(homing){
@@ -835,23 +905,8 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
       box(c,x,y-10,1,5,'#fff8b6')
       for(const d of [-1,1])box(c,x+d*4-1,y-7,3,5,pink)
     }
-    box(c,x-3,y-2,7,5,'#8a3515');box(c,x-2,y-3,5,7,'#d9580d')
-    box(c,x-2,y-2,5,5,'#ffab16');box(c,x-1,y-1,3,3,'#fff180')
-    box(c,x,y-3,1,7,'#fff0ab');box(c,x-3,y,7,1,'#fff0ab')
-  }
-  for(const f of w.fx){
-    if(f.type==='seekers'){
-      if(f.t<.15)glow(c,f.x,f.y-7,18*(1-f.t/.15),lockColor)
-      continue
-    }
-    if(f.type==='installed'||f===final||f.type==='ground'||f.type==='special'||f.type==='formation'||f.type==='arcade'||f.type==='maximum')continue
-    blast(c,f)
-    if(f.pickup==='teleport'||f.pickup==='cash'){
-      const text=f.pickup==='cash'?'+'+cashPoints:'+'+waveDistance+' m'
-      const x=Math.max(inset+26-dx,Math.min(W-inset-26-dx,f.x)),y=Math.max(45,f.y-26-36*f.t)
-      hudBox(hud,x-24,y-10,48,13,'#080c1ae0')
-      label(hud,text,x,y,pickupColor(f.pickup),11,'center')
-    }
+    bulletSprite??=makeBullet()
+    c.drawImage(bulletSprite,round(x)-4,round(y)-4)
   }
   if(w.shade>0){
     c.globalAlpha=w.shade*w.shade*(3-2*w.shade)
@@ -877,85 +932,79 @@ export function render(c,state,target,shake,hud=c,keys=null,ghostMotion=null,ran
   sideRails(c)
   overlay(hud,state,p,target,keys,dx)
   drawRanks(hud,state,target,keys,rankCells)
-  if(state.freeze!==undefined)finishFrame(hud,state.freeze)
+  if(state.freeze!==undefined)finishFrame(hud,state.freeze,state.settings.mode)
 }
 const debuffText=['Steuerung umgekehrt','Waffen blockiert','Gegner im Anflug','Tempo -52 %','Upgrade verloren','Sicht eingeschränkt','Zielverfolgung','Extras weichen aus','Träge Steuerung','Trümmern ausweichen','Unregelmäßiges Feuer']
 const secondsLeft=left=>(Math.ceil(left*10-1e-8)/10).toFixed(1).replace('.',',')+' s'
-function alarmBanner(c,w,y){
-  const {kind,from,t}=w.alert
-  const duration=debuffDuration[kind]
-  const tracking=kind===6&&w.missiles?.length?Math.max(...w.missiles):0
-  const left=duration?w.afflicted:tracking
-  const total=duration||(tracking?trackingTime:0)
-  let detail=debuffText[kind]
-  if(kind===4)detail=w.theft??detail
-  if(kind===6&&!tracking)detail=w.missiles?.length?'Geradeausflug':'Verfolgung beendet'
-  if(kind===2)detail=w.reinforcements+' zusätzliche Gegner'
-  const accent='#ff6651'
-  // Two brief pulses on the side rails leave the combat area unobstructed.
+// The combat area only gets a cue inside the two non-playable rails.
+function alarmRails(c,w){
+  const flight=w.pending
+  if(!flight&&!w.alert)return
+  const t=flight?flight.t:w.alert.t
+  const color=flight?amber:pink
+  const reduced=globalThis.LANcadeMotion?.matches
   c.save()
-  c.globalAlpha=Math.max(0,1-t/.86)*(.76+.24*Math.cos(t*17))
+  c.globalAlpha=reduced?.7:.35+.6*Math.max(0,1-t/.4)
   for(const x of [2,W-inset+2]){
-    hudBox(c,x,29,8,H-29,accent)
-    for(let i=2;i<18;i++)hudBox(c,x,20*i+round(10*t),8,4,'#ffec9b')
+    hudBox(c,x,44,8,262,color)
+    for(const y of [65,175,285]){
+      hudBox(c,x+3,y,2,7,'#210f1a')
+      hudBox(c,x+3,y+9,2,2,'#210f1a')
+    }
   }
   c.restore()
-  hudBox(c,95,y,274,40,accent)
-  hudBox(c,96,y+1,272,38,'#210f1a')
-  hudBox(c,96,y+1,272,15,t<.18?'#bb302a':'#83232b')
-  for(let i=0;i<3;i++){
-    const x=100+6*i
-    for(let j=-4;j<=4;j++)hudBox(c,x-Math.abs(j)+4,y+8+j,2,1,amber)
-  }
-  label(c,'SYSTEM ERROR',124,y+13,'#fff4c4',11)
-  label(c,'von '+from.slice(0,16),363,y+13,ink,11,'right')
-  const text=attacks[kind].toUpperCase()+' · '+detail
-  label(c,text,101,y+31,'#fff9e9',13,'left',(total?211:261)/text.length)
-  if(total){
-    label(c,secondsLeft(left),363,y+31,amber,12,'right')
-    gauge(c,101,y+34,262,3,left/total,amber)
-  }
 }
-function warnings(c,w,boss){
-  // Fixed between the distance and speed readouts, below a boss gauge.
-  let y=boss?24:2
+const shortName=(name,limit)=>Array.from(name||'').slice(0,limit).join('')
+export function borderNotice(w,ahead,selected){
+  if(!ahead){
+    if(w.targetRefused)return {title:'ZIEL NICHT VERFÜGBAR',detail:'Ladung behalten',color:amber}
+    const send=w.outgoing
+    if(send?.kind!=null)return {title:attacks[send.kind].toUpperCase(),detail:'→ '+send.name,color:aqua,fill:1-send.t}
+    if(selected&&!selected.dead&&!selected.lock)
+      return {title:'ZIEL GEWÄHLT',detail:selected.name,color:pilotInk(pilotColor(selected))}
+    return
+  }
   if(w.pending){
     const {from,t}=w.pending
-    hudBox(c,115,y,234,30,'#311620f5')
-    hudBox(c,115,y,234,2,amber)
-    hudBox(c,115,y+28,234*t,2,pink)
-    label(c,'! SABOTAGE INCOMING !',232,y+13,Math.sin(t*21)>0?ink:amber,12,'center')
-    label(c,'VON '+from.slice(0,20).toUpperCase(),232,y+25,ink,10,'center')
-    y+=32
+    return {title:'! SABOTAGE',detail:'Von '+shortName(from,20),color:amber,time:secondsLeft(1-t),fill:1-t}
   }
-  const alarm=w.alert?.kind
-  if(w.alert){
-    alarmBanner(c,w,y)
-    y+=42
+  const tracking=w.missiles?.length?Math.max(...w.missiles):0
+  const kind=w.alert?.kind??(w.effect>=0?w.effect:w.missiles?.length?6:w.theft?4:w.reinforcements?2:-1)
+  if(kind<0)return
+  const duration=kind===6&&tracking?trackingTime:debuffDuration[kind]
+  const left=kind===6?tracking:w.afflicted
+  const from=w.alert?.from||w.attacker
+  let detail=debuffText[kind]
+  if(kind===4)detail=w.theft||detail
+  if(kind===6&&!tracking)detail=w.missiles?.length?'Geradeausflug':'Verfolgung beendet'
+  if(kind===2)detail=w.reinforcements+' zusätzliche Gegner'
+  // Preserve the full explanation and timer. Only shorten the callsign.
+  if(from)detail=shortName(from,Math.max(3,24-detail.length))+' · '+detail
+  return {title:attacks[kind].toUpperCase(),detail,color:pink,
+    time:duration?secondsLeft(left):'',fill:duration?left/duration:undefined}
+}
+function borderStatus(c,w,ahead,count,selected){
+  const info=borderNotice(w,ahead,selected)
+  const dir=ahead?1:-1
+  for(let j=0;j<5;j++)for(const d of [-1,1]){
+    hudBox(c,W+12+d*j,(info?9:17)+dir*(j-2),2,2,aqua)
   }
-  function row(title,detail,left=0,duration=0){
-    const height=duration?22:16
-    hudBox(c,95,y,274,height-1,'#0e1221e6')
-    hudBox(c,95,y,2,height-1,pink)
-    label(c,title.toUpperCase(),101,y+12,pink,9,'left',76/title.length)
-    label(c,detail,182,y+12,ink,Math.min(10,(duration?209:284)/detail.length))
-    if(duration){
-      label(c,secondsLeft(left),364,y+12,amber,10,'right')
-      gauge(c,101,y+15,262,3,left/duration,amber)
-    }
-    y+=height
+  label(c,count,info?W+12:631,info?29:23,count?ink:'#506d86',info?11:14,info?'center':'right')
+  if(!info){
+    label(c,ahead?'VORAUS':'HINTER DIR',W+26,22,frost,11)
+    return
   }
-  if(w.effect>=0&&w.effect!==alarm){
-    const from=w.attacker?' · '+w.attacker.slice(0,8):''
-    row(attacks[w.effect],debuffText[w.effect]+from,w.afflicted,debuffDuration[w.effect])
-  }
-  if(w.missiles?.length&&alarm!==6){
-    const left=Math.max(...w.missiles)
-    row('Lenkrakete',w.missiles.length+' × '+(left>0?'Zielverfolgung':'Geradeausflug'),left,left?trackingTime:0)
-  }
-  if(w.reinforcements&&alarm!==2)row('Verstärkung',w.reinforcements+' zusätzliche Gegner im Anflug')
-  if(w.theft&&alarm!==4)row('Diebstahl',w.theft+'  ·  sofort')
-  if(w.enemies.some(([,type,,y])=>type==='wall'&&y>=-17&&y<100)){
+  const {title,detail,time,color,fill}=info
+  hudBox(c,W+25,1,151,34,ahead?'#281826':'#102b39')
+  hudBox(c,W+25,1,2,34,color)
+  label(c,title,W+33,14,color,10,'left',(time?99:140)/title.length)
+  if(time)label(c,time,635,14,ink,10,'right')
+  label(c,detail,W+33,28,ink,9,'left',140/Array.from(detail).length)
+  if(fill!=null)hudBox(c,W+27,33,149*Math.max(0,Math.min(1,fill)),2,color)
+}
+function warnings(c,w,y,wall){
+  alarmRails(c,w)
+  if(wall){
     hudBox(c,95,y,274,17,'#400c19f7')
     label(c,'BLOCKADE · KONTAKT TÖDLICH',232,y+13,'#ffdd9c',12,'center')
     y+=18
@@ -966,6 +1015,41 @@ function warnings(c,w,boss){
     y+=20
   }
   return y
+}
+// Keep the line of fire, nearby enemy rounds and the ship silhouette clear.
+export function specialPosition(w,x,y,dx){
+  for(const [l,t] of [[x+22,y-8],[x-130,y-8],[x-54,y+26],[x-54,y-42]]){
+    if(l<inset+2||l+108>W-inset-2||t<45||t+16>323)continue
+    const overlaps=([,,px,py,width=12,height=12])=>
+      px+dx+width/2>=l-3&&px+dx-width/2<=l+111&&py+height/2>=t-3&&py-height/2<=t+19
+    if(!w.bullets.some(overlaps)&&!w.enemies.some(overlaps))return [l,t]
+  }
+}
+function specialNotice(c,hint,w,p,dx){
+  const x=round(p.x+dx),y=round(p.y)
+  if(hint.pending){
+    for(const d of [-1,1]){
+      const l=x+19*d
+      hudBox(c,l,y-5,1,11,ink)
+      for(const t of [y-5,y+5])hudBox(c,l-(d>0?3:0),t,4,1,ink)
+    }
+    return
+  }
+  const jam=hint.reason==='jam',color=jam?pink:amber
+  const pos=specialPosition(w,x,y,dx)
+  const [l,t]=pos??[W+91,93]
+  const text=(jam?(pos?'Waffen aus ':'STOP '):pos?'Spezial in ':'In ')+secondsLeft(hint.left)
+  c.save()
+  c.globalAlpha=hint.alpha
+  hudBox(c,l,t,pos?108:76,pos?16:12,'#101929f5')
+  hudBox(c,l,t,2,pos?16:12,color)
+  const cy=t+(pos?8:6)
+  hudBox(c,l+7,cy-5,5,6,color)
+  hudBox(c,l+8,cy-4,3,4,'#101929')
+  hudBox(c,l+5,cy-1,9,6,color)
+  hudBox(c,l+9,cy,1,3,'#101929')
+  label(c,text,l+17,cy+4,color,pos?10:9,'left',(pos?89:57)/text.length)
+  c.restore()
 }
 function passNotice(c,event,rows,y,final){
   const other=rows.find(p=>p.slot===event.slot)
@@ -1035,7 +1119,7 @@ function orderCaptions(markers){
 }
 export function edgeMarkers(rows,p,team,previous,{elapsed,now,ghostMotion}={}){
   const markers=[],dx=cameraOffset(p.x)
-  const rivals=rows.filter(a=>a.slot!==p.slot&&(!team||a.team!==p.team))
+  const rivals=rows.filter(a=>a.outAt==null&&a.slot!==p.slot&&(!team||a.team!==p.team))
   for(const ahead of [true,false]){
     const group=[]
     for(const a of rivals){
@@ -1158,14 +1242,14 @@ function drawTriangles(c,group,ahead){
     c.restore()
   }
 }
-export function drawBorders(borders,state,motion,now,ghostMotion){
+export function drawBorders(borders,state,motion,now,ghostMotion,selected){
   const p=state.rows.find(a=>a.slot===state.world.slot)
   const elapsed=motion?.time==null?null:now-motion.time
   const markers=edgeMarkers(state.rows,p,state.settings.mode==='team',motion?.pilots,{elapsed,now,ghostMotion})
   const moving=motion&&animateArrows(motion,markers,now)
   for(const [index,c] of borders.entries()){
     c.logicalHeight=band
-    const ahead=index===0,edge=ahead?band-1:0,dir=ahead?1:-1
+    const ahead=index===0,edge=ahead?band-1:0
     const group=markers.filter(m=>m.ahead===ahead)
     hudBox(c,0,0,640,band,'#08101d')
     hudBox(c,0,edge,W,1,'#426079')
@@ -1175,12 +1259,7 @@ export function drawBorders(borders,state,motion,now,ghostMotion){
     }
     hudBox(c,W,0,640-W,band,'#111f31')
     hudBox(c,W,edge,640-W,1,'#3b5166')
-    for(let j=0;j<5;j++)for(const d of [-1,1]){
-      hudBox(c,W+12+d*j,17+dir*(j-2),2,2,aqua)
-    }
-    label(c,ahead?'VORAUS':'HINTER DIR',W+26,22,frost,11)
-    const count=group.filter(m=>m.live).length
-    label(c,count,631,23,count?ink:'#506d86',14,'right')
+    borderStatus(c,!ahead&&state.world.observer?state.world.observer:state.world,ahead,group.filter(m=>m.live).length,selected)
     const y=ahead?1:18
     // Keep the stacking order stable through a crossing. Newly appearing
     // cards slide out from behind existing ones as space opens up.
@@ -1237,16 +1316,14 @@ function finalRival(c,state,p,y,left){
   const others=state.rows.filter(a=>a.slot!==p.slot&&(mode!=='team'||a.team!==p.team))
   const rival=others.filter(a=>a.rank<p.rank).at(-1)??others[0]
   if(!rival&&left<28)return y
-  const below=p.y<y+36&&p.x>90&&p.x<374
-  const next=below?y:y+18
-  if(below)y=301
+  const next=y+18
   hudBox(c,109,y,246,16,'#111424ef')
   if(!rival||left>=28){
     label(c,'FINALE · 30 SEKUNDEN',232,y+12,amber,11,'center')
   }else{
     const diff=p.value-rival.value
     const gap=mode==='boss'&&!diff?p.score-rival.score:diff
-    const unit=mode==='survival'?' m':mode==='boss'&&diff?' B':' P'
+    const unit=mode==='boss'&&diff?' B':' P'
     const text=gap?(gap>0?'+':'')+gap+unit:'GLEICHAUF'
     hudBox(c,109,y,3,16,pilotColor(rival))
     label(c,'#'+rival.rank+' '+rival.name.slice(0,16),117,y+12,pilotInk(pilotColor(rival)),10)
@@ -1257,17 +1334,20 @@ function finalRival(c,state,p,y,left){
 function overlay(c,state,p,target,keys,dx){
   const {world:w,time}=state,box=hudBox
   const multi=state.rows.length>1
-  if(multi)positionBadge(c,p,state.settings.mode==='team'?2:state.rows.length,time)
   const big=w.enemies.find(a=>a[1]==='guard'||a[1]==='core')
-  if(big){
-    box(c,95,2,274,20,'#0b1528de')
-    label(c,(w.boss===1?'Vorhut · '+vanguard[w.stage]:levels[w.stage][1]).toUpperCase(),232,13,ink,10,'center')
-    gauge(c,102,16,260,4,big[6]/big[7],pink)
-  }else{
+  // Keep the entire upper flight path usable, including both cropped corners.
+  const high=!p.dead&&p.y<70
+  c.save()
+  if(high&&p.x+dx<115)c.translate(0,round(288*c.canvas.height/H))
+  if(multi)positionBadge(c,p,state.settings.mode==='team'?2:state.rows.length,time)
+  if(!big){
     const y=multi?29:3
     box(c,3,y,87,14,'#030815b0')
     label(c,'S'+levelNumber(w.stage)+'  '+Math.floor(p.distance)+' m',8,y+11,ink)
   }
+  c.restore()
+  c.save()
+  if(high&&p.x+dx>347)c.translate(0,round(288*c.canvas.height/H))
   box(c,372,3,90,25,'#030815c0')
   label(c,'Geschwindigkeit',417,13,ink,9,'center')
   const velocity=time<0?0:w.speed??throttle(p.y)
@@ -1277,16 +1357,40 @@ function overlay(c,state,p,target,keys,dx){
     box(c,372,28,90,14,'#173329ec')
     label(c,'PUNKTE +'+bonus+' %',417,39,'#70ffc3',10,'center')
   }
-  let top=warnings(c,w,big)
+  c.restore()
   const leftTime=secondsRemaining(state.settings,time)
+  const wall=w.enemies.some(([,type,,y])=>type==='wall'&&y>=-17&&y<100)
+  const maximum=w.fx.find(f=>f.type==='maximum')
+  const maxed=maximum&&w.up[1]===weaponLevels-1&&!p.dead
+  const height=(big?22:0)+(wall?18:0)+(w.notice?20:0)+(leftTime<=30?18:0)+(w.pass?21:0)+(maxed?23:0)
+  const lower=!p.dead&&p.y<height+26&&p.x+dx>68&&p.x+dx<396
+  let top=lower?335-height:2
+  if(big){
+    box(c,95,top,274,20,'#0b1528de')
+    label(c,(w.boss===1?'Vorhut · '+vanguard[w.stage]:levels[w.stage][1]).toUpperCase(),232,top+11,ink,10,'center')
+    gauge(c,102,top+14,260,4,big[6]/big[7],pink)
+    top+=22
+  }
+  top=warnings(c,w,top,wall)
   if(leftTime<=30)top=finalRival(c,state,p,top,leftTime)
   if(w.pass)top=passNotice(c,w.pass,state.rows,top,leftTime<=15)
-  const maximum=w.fx.find(f=>f.type==='maximum')
-  if(maximum&&w.up[1]===weaponLevels-1&&!p.dead){
+  if(maxed){
     maximumBanner(c,top,w.weapon,maximum.t)
     top+=23
   }
-  arcadeBonuses(c,w.fx,dx,top)
+  arcadeBonuses(c,w.fx,dx,lower?2:top)
+  if(w.gap!=null){
+    // The tightest obstacles leave 66 - 19 - 6 = 41 pixels per side.
+    // Indicate the route, not a promise of immunity from enemy fire.
+    const x=w.gap+dx
+    box(c,x-41,0,82,3,'#062331')
+    box(c,x-40,0,80,2,aqua)
+    for(const d of [-1,1]){
+      for(let j=0;j<2;j++)for(let i=-3;i<=3;i++)
+        box(c,x+d*(33-j*6+Math.abs(i)),4+i,3,1,ink)
+      for(let j=0;j<5;j++)box(c,x+d*(44+j*5),0,3,3,amber)
+    }
+  }
   for(const e of w.enemies){
     if(!lateralJets[e[1]])continue
     const dir=Math.sign(e[9]),y=e[3]
@@ -1310,15 +1414,43 @@ function overlay(c,state,p,target,keys,dx){
       box(c,x+j-1,322+j+7*i,3,2,color)
     }
   }
-  if(p.dead){
+  if(p.outAt!=null)message(c,'AUSGESCHIEDEN','Survival · '+clock(p.outAt))
+  else if(p.dead){
     const cause={wall:'Blockade',rock:'Asteroid',mine:'Mine',collision:'Gegner',Schrottregen:'Schrottregen'}[w.cause]
     message(c,'SCHIFF ZERSTÖRT',(cause?cause+' · ':'')+'Wiedereinstieg in '+p.dead+' s')
   }
   if(!p.dead)levelIntro(c,w,p,time)
+  if(state.settings.mode==='survival')survivalHud(c,state,p)
   ui(c,state,p,target,keys)
+  if(state.specialHint&&!p.dead&&!w.startIn&&time>=0&&state.freeze==null)specialNotice(c,state.specialHint,w,p,dx)
 }
 
-function finishFrame(c,f){
+function survivalHud(c,{world:w,time,rows,id},p){
+  const me=rows.find(a=>a.id===id)
+  const left=rows.filter(a=>a.outAt==null).length
+  if(w.observer){
+    if(time-me.outAt<2&&p.outAt==null){
+      message(c,'AUSGESCHIEDEN','Platz '+me.rank+' · Kamera mit Zieltaste wechseln')
+    }
+    hudBox(c,0,338,W,22,'#111424f5')
+    label(c,'AUS · #'+me.rank,10,353,pink,11)
+    label(c,'KAMERA · '+p.name,79,353,pilotInk(pilotColor(p)),10,'left',190/(9+Array.from(p.name).length))
+    label(c,'ZIEL WECHSELT KAMERA',W-10,353,amber,10,'right')
+  }else if(time>=0&&p.lives){
+    const ms=Math.round(time*1000)
+    const interval=reserveInterval*1000
+    const expiry=interval-ms%interval
+    const warn=p.lives>1&&expiry<=10000
+    const expired=ms>=interval&&ms%interval<2000&&p.deaths+Math.floor(ms/interval)<3
+    const text=warn?'-1 LEBEN IN '+Math.ceil(expiry/1000)+' s':
+      expired?'RESERVE VERFALLEN':p.lives===1?'LETZTES LEBEN':p.lives+' LEBEN'
+    const y=!p.dead&&p.y>270?48:318
+    hudBox(c,4,y,150,16,'#090f1fea')
+    label(c,text,9,y+12,warn||expired||p.lives===1?pink:aqua,10)
+    if(rows.length>1)label(c,left+'/'+rows.length,149,y+12,ink,9,'right')
+  }
+}
+function finishFrame(c,f,mode){
   c.save()
   c.globalAlpha=.6*Math.max(0,1-f*5)
   hudBox(c,0,0,640,H,ink)
@@ -1330,6 +1462,6 @@ function finishFrame(c,f){
   hudBox(c,0,H-h-1,640,1,amber)
   c.globalAlpha=Math.min(1,f*5,(1-f)*6)
   hudBox(c,214,158,212,42,'#070d1af0')
-  label(c,'ZEIT ABGELAUFEN',320,186,amber,19,'center')
+  label(c,mode==='survival'?'RUNDENENDE':'ZEIT ABGELAUFEN',320,186,amber,19,'center')
   c.restore()
 }

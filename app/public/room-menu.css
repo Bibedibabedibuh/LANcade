@@ -209,6 +209,7 @@ body.lc-ui .room-management button.soft{min-height:36px;width:auto;padding:5px 1
 }
 /* Keep both ends of the rail visible in wide, low windows. */
 @media(min-width:960px) and (min-height:520px) and (max-height:650px){
+  body.lc-ui.lc-pre[data-ui]>.room-rail .room-tabs{gap:4px;--room-tab-height:34px}
   body.lc-ui.lc-pre[data-ui]>.room-rail .lc-genre{font-size:14px}
   body.lc-ui.lc-pre[data-ui]>.room-rail .lc-capacity{font-size:16px}
   body.lc-ui.lc-pre[data-ui]>.room-rail .room-goal{font-size:15px;margin-top:8px}
@@ -427,6 +428,53 @@ body.lc-ui.lc-pre[data-ui] .room-rail .lc-identity{width:100%;padding-inline-end
 body.lc-ui.lc-pre[data-ui] .room-tabs .room-player-tools{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex:none;width:100%
 }
+@layer room-controls {
+  body.lc-ui.lc-pre[data-ui] .room-tabs .room-rating{
+    --gold:#ffda76;
+    box-sizing:border-box;flex:none;width:100%;height:36px;
+    border:1px solid var(--room-border);border-radius:8px;
+    background:var(--room-field);color:var(--room-text);
+    &[hidden],& [hidden]{display:none!important}
+    & .room-stars:not([hidden]){display:flex;height:100%;padding-inline:3px}
+    &:has(.room-rate-now:not([hidden])){height:56px}
+    & .room-rate-now:not([hidden])+.room-stars{height:30px}
+    & button.room-rate-now:not([hidden]){
+      width:100%!important;height:24px!important;color:var(--lc-mint)!important;
+      font-size:14px!important;padding-top:4px!important
+    }
+    & .room-rate-now:hover{text-decoration:underline!important}
+    @media(min-width:960px) and (max-height:650px){
+      &:has(.room-rate-now:not([hidden])){height:43px}
+      & button.room-rate-now:not([hidden]){height:19px!important;font-size:13px!important}
+      & .room-rate-now:not([hidden])+.room-stars{height:22px}
+    }
+    & button:not([hidden]){
+      display:flex!important;align-items:center!important;justify-content:center!important;
+      position:static!important;flex:1 1 0!important;min-width:0!important;
+      width:auto!important;height:100%!important;min-height:0!important;
+      margin:0!important;padding:0!important;border:none!important;border-radius:6px!important;
+      background:none!important;box-shadow:none!important;text-shadow:none!important;
+      color:#aabbd6!important;transform:none!important;cursor:pointer;
+      font:700 15px/1 var(--lc-body)!important;letter-spacing:normal!important
+    }
+    & button:focus-visible{outline:2px solid var(--lc-mint)!important;outline-offset:-2px}
+    & .room-star{
+      display:block;flex:none;width:19px;height:19px;background:currentColor;
+      clip-path:polygon(50% 1%,65% 33%,100% 38%,74% 63%,80% 98%,50% 81%,20% 98%,26% 63%,0 38%,35% 33%)
+    }
+    & .room-stars:not(:has(:hover,:focus-visible)) .rated,
+    & .room-stars button:is(:hover,:has(~ button:hover)),
+    & .room-stars:not(:hover) button:is(:focus-visible,:has(~ button:focus-visible)){
+      color:var(--gold)!important
+    }
+    & .room-average:not([hidden]){
+      width:100%!important;gap:7px;white-space:nowrap!important;color:var(--gold)!important
+    }
+    & .room-average[aria-disabled=true]{cursor:default}
+    & .room-average[aria-disabled=false]:hover{background:var(--room-control)!important}
+    & .room-vote-count{color:var(--room-muted);font:600 13px/1 var(--lc-body)}
+  }
+}
 body.lc-ui.lc-pre[data-ui] .room-tabs .room-player-tools>button{
   display:grid!important;place-items:center;position:relative!important;inset:auto!important;
   box-sizing:border-box;width:100%!important;height:36px!important;min-height:36px;
@@ -551,58 +599,60 @@ body.lc-ui.lc-pre[data-ui=dagebaem] .room-help #controlsHelp{width:auto;height:a
    contract in one layer, scoped to the two settings columns. Artwork, map
    previews and character cards retain their own proportions. */
 @layer room-controls {
-  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) {
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice){
     --field-label:600 15px/1.3 var(--lc-body);
     --field-gap:6px;
-    & :is(button,input,select):focus-visible {
-      outline:2px solid var(--lc-mint)!important;outline-offset:2px!important
-    }
-    & label:not(:has(input[type=radio])) {
-      font:var(--field-label)!important;letter-spacing:normal!important;text-transform:none!important;
-      color:var(--room-muted)!important;text-align:left!important;min-width:0!important
-    }
-    & label:not([hidden]):has(>select):not(:has(input)) {
-      display:flex!important;flex-direction:column!important;align-items:stretch!important;
-      justify-content:start!important;gap:var(--field-gap)!important;height:auto!important;
-      background:none!important;border:0!important;padding:0!important;margin:0!important
-    }
-    & label>select {width:100%!important}
-    & :is(select,input[type=text],input[type=number],input:not([type])) {
-      box-sizing:border-box!important;flex-shrink:0!important;
-      min-width:0!important;max-width:100%!important;height:var(--room-control-height)!important;
-      min-height:var(--room-control-height)!important;margin:0!important;padding:0 9px!important;
-      font:var(--room-control-font)!important;text-align:left!important;text-align-last:left!important;
-      letter-spacing:normal!important;text-transform:none!important;text-shadow:none!important;
-      background:var(--room-field)!important;color:var(--room-text)!important;
-      border:1px solid var(--room-border)!important;border-radius:var(--room-radius)!important;
-      box-shadow:none!important;color-scheme:dark
-    }
-    & select option {font:var(--room-control-font)!important;background:var(--room-field);color:var(--room-text)}
-    & input[type=number] {text-align:center!important;text-align-last:center!important;padding:0 4px!important}
-    & input[type=range] {
-      appearance:auto!important;accent-color:var(--lc-mint)!important;min-width:0!important;
-      height:var(--room-control-height)!important;margin:0!important;padding:0!important;
-      background:none!important;border:0!important;cursor:pointer
-    }
-    & input[type=checkbox] {
-      appearance:auto!important;accent-color:var(--lc-mint)!important;color-scheme:dark;
-      box-sizing:border-box!important;flex:0 0 18px!important;width:18px!important;height:18px!important;
-      min-width:18px!important;min-height:18px!important;padding:0!important;margin:0!important;
-      cursor:pointer;order:-1!important
-    }
-    & label:not([hidden]):has(>input[type=checkbox]) {
-      display:flex!important;align-items:center!important;justify-content:flex-start!important;
-      min-height:var(--room-control-height)!important;box-sizing:border-box!important;gap:8px!important;
-      margin:0!important;padding:7px 9px!important;border-radius:var(--room-radius)!important;
-      border:1px solid var(--room-border)!important;background:var(--room-field)!important;
-      overflow-wrap:anywhere;cursor:pointer
-    }
-    & label:has(>input[type=checkbox]:checked) {
-      background:#143d40!important;border-color:#326460!important;color:var(--room-text)!important
-    }
-    & label:has(>input[type=checkbox])>span {font:inherit!important;color:inherit!important}
-    & :is(select,input,button):disabled {cursor:default!important}
-    & :is(select,input[type=number],input[type=text]):disabled {color:var(--room-muted)!important;opacity:1!important}
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) :is(button,input,select):focus-visible{
+    outline:2px solid var(--lc-mint)!important;outline-offset:2px!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) label:not(:has(input[type=radio])){
+    font:var(--field-label)!important;letter-spacing:normal!important;text-transform:none!important;
+    color:var(--room-muted)!important;text-align:left!important;min-width:0!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) label:not([hidden]):has(>select):not(:has(input)){
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    justify-content:start!important;gap:var(--field-gap)!important;height:auto!important;
+    background:none!important;border:0!important;padding:0!important;margin:0!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) label>select{width:100%!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) :is(select,input[type=text],input[type=number],input:not([type])){
+    box-sizing:border-box!important;flex-shrink:0!important;
+    min-width:0!important;max-width:100%!important;height:var(--room-control-height)!important;
+    min-height:var(--room-control-height)!important;margin:0!important;padding:0 9px!important;
+    font:var(--room-control-font)!important;text-align:left!important;text-align-last:left!important;
+    letter-spacing:normal!important;text-transform:none!important;text-shadow:none!important;
+    background:var(--room-field)!important;color:var(--room-text)!important;
+    border:1px solid var(--room-border)!important;border-radius:var(--room-radius)!important;
+    box-shadow:none!important;color-scheme:dark
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) select option{font:var(--room-control-font)!important;background:var(--room-field);color:var(--room-text)}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) input[type=number]{text-align:center!important;text-align-last:center!important;padding:0 4px!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) input[type=range]{
+    appearance:auto!important;accent-color:var(--lc-mint)!important;min-width:0!important;
+    height:var(--room-control-height)!important;margin:0!important;padding:0!important;
+    background:none!important;border:0!important;cursor:pointer
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) input[type=checkbox]{
+    appearance:auto!important;accent-color:var(--lc-mint)!important;color-scheme:dark;
+    box-sizing:border-box!important;flex:0 0 18px!important;width:18px!important;height:18px!important;
+    min-width:18px!important;min-height:18px!important;padding:0!important;margin:0!important;
+    cursor:pointer;order:-1!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) label:not([hidden]):has(>input[type=checkbox]){
+    display:flex!important;align-items:center!important;justify-content:flex-start!important;
+    min-height:var(--room-control-height)!important;box-sizing:border-box!important;gap:8px!important;
+    margin:0!important;padding:7px 9px!important;border-radius:var(--room-radius)!important;
+    border:1px solid var(--room-border)!important;background:var(--room-field)!important;
+    overflow-wrap:anywhere;cursor:pointer
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) label:has(>input[type=checkbox]:checked){
+    background:#143d40!important;border-color:#326460!important;color:var(--room-text)!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) label:has(>input[type=checkbox])>span{font:inherit!important;color:inherit!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) :is(select,input,button):disabled{cursor:default!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) :is(select,input[type=number],input[type=text]):disabled{color:var(--room-muted)!important;opacity:1!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) {
     & button:not(.personal-card,[data-map],.lc-start,.fighter-card,#enlarge,#modeInfo,#wide,#nickProfile):not(:has(img,canvas,svg)):not(:is(#roster,#ships,#cast,.tools) button) {
       box-sizing:border-box!important;min-width:0!important;max-width:100%!important;
       height:auto!important;min-height:var(--room-control-height)!important;margin:0!important;
@@ -748,62 +798,74 @@ body.lc-ui.lc-pre[data-ui=dagebaem] .room-help #controlsHelp{width:auto;height:a
   }
 }
 
-/* Personal controls always wrap in their own column. Game maps, art and
+/* Keep the control rows, gallery and scrolling rules flat for Android WebViews
+   that ignore nested selectors. Personal controls always wrap in their own column. Game maps, art and
    live previews can keep their intrinsic aspect ratio. */
 @layer room-controls {
-  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice{
-    & .personal-controls{
-      display:flex;flex-direction:column;gap:12px;flex:none;
-      width:100%;min-width:0;box-sizing:border-box;container:personal / inline-size
-    }
-    & .personal-label{font:var(--field-label);color:var(--room-muted);margin:0;padding:0;text-align:left}
-    & .personal-field{width:100%;box-sizing:border-box}
-    & label.personal-field:has(>input[type=range]), & #personal label:has(>input[type=range]), & label#speedLabel:not([hidden]){
-      display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:0 10px!important;
-      margin:0!important;align-items:center!important;
-      & input{grid-row:2!important;grid-column:1/-1!important;width:100%!important}
-      & output{grid-area:1/2!important;font:var(--field-label)!important;color:var(--lc-mint)!important}
-    }
-    & .personal-cards,& #cast{
-      display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,74px),1fr))!important;
-      gap:7px!important;max-height:none!important;margin:0!important;overflow:visible!important
-    }
-    & .personal-more>summary{
-      cursor:pointer;padding:9px 12px;color:var(--room-text);font:var(--field-label);
-      border:1px solid var(--room-border);border-radius:var(--room-radius);background:var(--room-field)
-    }
-    & .personal-more>summary:hover{border-color:var(--lc-mint)}
-    & .personal-more[open]>summary{margin-bottom:7px}
-    & #cast{grid-template-columns:repeat(auto-fit,minmax(min(100%,82px),1fr))!important}
-    & :is(.personal-card,#cast button){
-      position:relative;display:flex!important;flex-direction:column;gap:5px!important;
-      align-items:center!important;justify-content:center!important;min-width:0!important;height:auto!important;
-      font:700 14px/1.1 var(--lc-body)!important;text-transform:none!important;letter-spacing:normal!important;
-      padding:6px 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;
-      border-radius:var(--room-radius)!important;border:1px solid var(--room-border)!important;
-      color:var(--room-text)!important;background:var(--room-field)!important;box-shadow:none!important;
-      &:disabled{opacity:.52!important}
-      &:enabled:hover{border-color:var(--lc-mint)!important}
-      &[aria-pressed=true]{color:var(--lc-mint)!important;border-color:var(--lc-mint)!important;background:#143d40!important}
-      &[aria-pressed=true]::after{
-        content:'✓';position:absolute;top:3px;right:3px;border-radius:50%;background:var(--lc-mint);
-        color:#09262a;font:900 12px/16px system-ui;width:16px;text-align:center
-      }
-    }
-    & .personal-icon{display:grid;place-items:center;width:min(100%,54px);aspect-ratio:1;height:auto;
-      background-size:contain;background-position:center;background-repeat:no-repeat;image-rendering:pixelated;font-size:26px}
-    & .personal-preview,& #sample,& #preview,& #practice{
-      width:100%!important;max-width:100%!important;box-sizing:border-box!important;
-      border:1px solid var(--room-border)!important;border-radius:var(--room-radius)!important
-    }
-    & .personal-preview{display:block;height:auto!important;background:#0a1527}
-    & .personal-reset{width:100%!important;flex:none;order:50!important}
-    & #skin{display:none!important}
-    & .choose:has(#skin){grid-template-columns:1fr!important}
-    & #skinLabel{pointer-events:none}
-    & #toggles:has(#mouseAim){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important;gap:10px!important}
-    & #personal label:has(input[type=checkbox]), & label:has(>#automatic){width:100%!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-controls{
+    display:flex;flex-direction:column;gap:12px;flex:none;
+    width:100%;min-width:0;box-sizing:border-box;container:personal / inline-size
   }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-label{font:var(--field-label);color:var(--room-muted);margin:0;padding:0;text-align:left}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-field{width:100%;box-sizing:border-box}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice label.personal-field:has(>input[type=range]),
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice #personal label:has(>input[type=range]),
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice label#speedLabel:not([hidden]){
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:0 10px!important;
+    margin:0!important;align-items:center!important;
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice :is(label.personal-field:has(>input[type=range]),#personal label:has(>input[type=range]),label#speedLabel:not([hidden])) input{
+    grid-row:2!important;grid-column:1/-1!important;width:100%!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice :is(label.personal-field:has(>input[type=range]),#personal label:has(>input[type=range]),label#speedLabel:not([hidden])) output{
+    grid-area:1/2!important;font:var(--field-label)!important;color:var(--lc-mint)!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-cards,
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice #cast{
+    display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,74px),1fr))!important;
+    gap:7px!important;max-height:none!important;margin:0!important;overflow:visible!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-more>summary{
+    cursor:pointer;padding:9px 12px;color:var(--room-text);font:var(--field-label);
+    border:1px solid var(--room-border);border-radius:var(--room-radius);background:var(--room-field)
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-more>summary:hover{border-color:var(--lc-mint)}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-more[open]>summary{margin-bottom:7px}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice #cast{grid-template-columns:repeat(auto-fit,minmax(min(100%,82px),1fr))!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice :is(.personal-card,#cast button){
+    position:relative;display:flex!important;flex-direction:column;gap:5px!important;
+    align-items:center!important;justify-content:center!important;min-width:0!important;height:auto!important;
+    font:700 14px/1.1 var(--lc-body)!important;text-transform:none!important;letter-spacing:normal!important;
+    padding:6px 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;
+    border-radius:var(--room-radius)!important;border:1px solid var(--room-border)!important;
+    color:var(--room-text)!important;background:var(--room-field)!important;box-shadow:none!important;
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice :is(.personal-card,#cast button):disabled{opacity:.52!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice :is(.personal-card,#cast button):enabled:hover{border-color:var(--lc-mint)!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice :is(.personal-card,#cast button)[aria-pressed=true]{color:var(--lc-mint)!important;border-color:var(--lc-mint)!important;background:#143d40!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice :is(.personal-card,#cast button)[aria-pressed=true]::after{
+    content:'✓';position:absolute;top:3px;right:3px;border-radius:50%;background:var(--lc-mint);
+    color:#09262a;font:900 12px/16px system-ui;width:16px;text-align:center
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-icon{
+    display:grid;place-items:center;width:min(100%,54px);aspect-ratio:1;height:auto;
+    background-size:contain;background-position:center;background-repeat:no-repeat;image-rendering:pixelated;font-size:26px
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-preview,
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice #sample,
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice #preview,
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice #practice{
+    width:100%!important;max-width:100%!important;box-sizing:border-box!important;
+    border:1px solid var(--room-border)!important;border-radius:var(--room-radius)!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-preview{display:block;height:auto!important;background:#0a1527}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .personal-reset{width:100%!important;flex:none;order:50!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice #skin{display:none!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice .choose:has(#skin){grid-template-columns:1fr!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice #skinLabel{pointer-events:none}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice #toggles:has(#mouseAim){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important;gap:10px!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice #personal label:has(input[type=checkbox]),
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice label:has(>#automatic){width:100%!important}
   body.lc-ui.lc-pre[data-ui=kart95] .lc-config .room-choice .driver-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))!important}
   body.lc-ui.lc-pre:is([data-ui=galopp],[data-ui=kickring]) .lc-config .room-choice .personal-cards{
     grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr))!important
@@ -859,6 +921,7 @@ body.lc-pre[data-ui] .room-choice :is(#lookPreview,#sample,.preview img,.stage){
       gap:10px!important;align-items:start!important;margin-inline:0!important;padding:0!important;min-width:0!important
     }
     & .host-extra-rules{--host-columns:repeat(2,minmax(0,1fr))}
+    & .host-extra-rules>label:has(>#tiebreak){grid-column:1/-1}
     & .host-fields>*{min-width:0!important}
     & .host-fields label:has(>input[type=checkbox]){
       flex-wrap:nowrap!important;align-self:stretch!important
@@ -927,43 +990,44 @@ body.lc-pre[data-ui] .room-choice :is(#lookPreview,#sample,.preview img,.stage){
 body.lc-pre[data-ui] .room-personal-body{
   display:flex;flex-direction:column;min-width:0;gap:16px;
   scrollbar-width:thin;scrollbar-color:#506383 transparent;
-  & >*{flex:none;min-width:0;max-width:100%}
 }
+body.lc-pre[data-ui] .room-personal-body >*{flex:none;min-width:0;max-width:100%}
 @media(min-width:960px) and (min-height:520px){
   body.lc-ui.lc-pre[data-ui] .lc-config .room-choice{
     display:flex!important;flex-direction:column!important;overflow:hidden!important;
-    & >.room-personal-body{min-height:0;flex:1 1 0%!important;overflow:auto;overscroll-behavior:contain}
-    & >:is(.spread,.section-heading){flex:none;min-height:var(--room-title-height)}
   }
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice >.room-personal-body{min-height:0;flex:1 1 0%!important;overflow:auto;overscroll-behavior:contain}
+  body.lc-ui.lc-pre[data-ui] .lc-config .room-choice >:is(.spread,.section-heading){flex:none;min-height:var(--room-title-height)}
 }
 @layer room-controls {
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .room-actions button:not([hidden]),
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) button.personal-reset:not([hidden]){
+    height:38px!important;min-height:38px!important;flex:1 1 0!important;font:var(--room-control-font)!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) button.personal-reset:not([hidden]){flex:0 0 38px!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .room-personal-body .personal-label{
+    margin:0!important;padding:0!important;border:none!important;background:none!important;
+    color:var(--room-text)!important;font:700 17px/1.2 var(--lc-display)!important;
+    letter-spacing:normal!important;text-transform:none!important
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .personal-controls{gap:8px}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .personal-label:not(:first-child){margin-top:8px!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .personal-gallery>summary{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;
+    border:1px solid var(--room-border);background:var(--room-field);
+    border-radius:var(--room-radius);padding:6px 10px;font:var(--field-label);
+  }
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .personal-gallery>summary >span:first-child{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .personal-gallery>summary >span:last-child{color:var(--lc-mint);font-size:14px;text-align:right}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .personal-gallery>summary .personal-icon{flex:none;width:42px!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .personal-gallery>summary >span:last-child{flex:0 0 min(45%,130px);overflow-wrap:normal}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .personal-gallery>summary >span:first-child{overflow-wrap:normal}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .personal-gallery>summary:hover{border-color:var(--lc-mint)}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) .personal-gallery[open]>*+*{margin-top:8px!important}
+  body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) :is(.personal-card,#cast button)>span:last-child{
+    display:grid;place-items:center;min-height:2.2em;line-height:1.1!important
+  }
   body.lc-ui.lc-pre[data-ui] .lc-config :is(.room-settings-pane,.room-choice) {
-    & .room-actions button:not([hidden]), & button.personal-reset:not([hidden]){
-      height:38px!important;min-height:38px!important;flex:1 1 0!important;font:var(--room-control-font)!important
-    }
-    & button.personal-reset:not([hidden]){flex:0 0 38px!important}
-    & .room-personal-body .personal-label{
-      margin:0!important;padding:0!important;border:none!important;background:none!important;
-      color:var(--room-text)!important;font:700 17px/1.2 var(--lc-display)!important;
-      letter-spacing:normal!important;text-transform:none!important
-    }
-    & .personal-controls{gap:8px}
-    & .personal-label:not(:first-child){margin-top:8px!important}
-    & .personal-gallery>summary{
-      display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;
-      border:1px solid var(--room-border);background:var(--room-field);
-      border-radius:var(--room-radius);padding:6px 10px;font:var(--field-label);
-      & >span:first-child{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
-      & >span:last-child{color:var(--lc-mint);font-size:14px;text-align:right}
-      & .personal-icon{flex:none;width:42px!important}
-      & >span:last-child{flex:0 0 min(45%,130px);overflow-wrap:normal}
-      & >span:first-child{overflow-wrap:normal}
-      &:hover{border-color:var(--lc-mint)}
-    }
-    & .personal-gallery[open]>*+*{margin-top:8px!important}
-    & :is(.personal-card,#cast button)>span:last-child{
-      display:grid;place-items:center;min-height:2.2em;line-height:1.1!important
-    }
     & :is(#ships,#fighterGrid,#roster,#characters) :is(button,.fighter-card){
       position:relative;border:1px solid var(--room-border)!important;border-radius:var(--room-radius)!important;
       box-shadow:none!important;
@@ -1067,5 +1131,5 @@ body.lc-pre[data-ui] .room-personal-body{
   body.lc-pre[data-ui=jetoni] .room-dock #leave,
   body.lc-pre[data-ui=jetoni] #overlay .modal:has(.room-settings-pane)>#close{display:none!important}
 }
-body.lc-ui.lc-pre[data-ui] .room-tabs button.room-tab{box-sizing:border-box;height:38px!important;min-height:38px!important;padding:4px 6px!important}
+body.lc-ui.lc-pre[data-ui] .room-tabs button.room-tab{box-sizing:border-box;height:var(--room-tab-height,38px)!important;min-height:var(--room-tab-height,38px)!important;padding:4px 6px!important}
 body.lc-ui.lc-pre[data-ui] .room-dock #readyStrip :is(#readyToggle,#readyAll){align-self:stretch!important;height:auto!important}

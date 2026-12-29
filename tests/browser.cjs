@@ -70,14 +70,18 @@ let host,guest,other,b
   assert(await guest.locator('.enter').first().isEnabled())
   await host.waitForFunction(()=>document.querySelector('#total').textContent==='2 online')
   await snap(guest,'guest')
-  assert.equal(await host.locator('#brand b').textContent(),'LANCADE')
+  assert.equal(await host.locator('#brand img').getAttribute('alt'),'LANcade')
   for(const page of [host,guest]){
    assert.equal(await page.title(),lobbyTitle)
    assert.equal(await page.textContent('#lobbyVersion'),version)
    assert(await page.isVisible('#lobbyVersion'))
-   const ranges=await page.locator('article[data-game]').evaluateAll(cards=>
-    cards.map(c=>[c.dataset.game,c.querySelector('.facts b').textContent]))
-   for(const [id,range] of ranges)assert.equal(range,id==='hoehenrausch'?'2–12':'1–12',id)
+   const cards=await page.locator('article[data-game]').evaluateAll(cards=>
+    cards.map(c=>[c.dataset.game,c.querySelector('.card-count').hidden,
+      !!c.querySelector('.facts .card-rating'),window.PARTY.gameInfo(c.dataset.game).range]))
+   for(const [id,hidden,rating,range] of cards){
+    assert.ok(hidden&&rating,id)
+    assert.equal(range,id==='hoehenrausch'?'2–12':'1–12',id)
+   }
   }
   assert.equal(await guest.locator('#intro').textContent(),'LANCADE')
   const checkSidebar=(page,selector)=>page.waitForFunction(selector=>{
@@ -162,7 +166,7 @@ let host,guest,other,b
    await g.locator(activeStun(ms)).waitFor()
   }
   await host.mouse.move(10,10)
-  await h.locator('#lobby').screenshot({path:path.join(out,'kick-stun.png'),animations:'disabled'})
+  await host.locator('iframe').screenshot({path:path.join(out,'kick-stun.png'),animations:'disabled'})
   await guest.setViewportSize({width:844,height:390})
   await snap(guest,'ksettings')
   await host.click('#back')
@@ -244,7 +248,8 @@ let host,guest,other,b
   await guest.click('#chatToggle')
   assert.deepEqual(await guest.locator('#chatLog p').allTextContents(),['Wer spielt <b>mit</b>?','Ich!'])
   await guest.click('#chatClose')
-  await guest.locator('[data-game=kickring] .facts b').filter({hasText:'1–12'}).waitFor()
+  await guest.locator('[data-game=kickring] .card-count').waitFor({state:'hidden'})
+  await guest.locator('[data-game=kickring] .facts .card-rating').waitFor()
   await host.click(go('dagebaem'))
   await h.locator('#playBtn:enabled').waitFor()
   assert.equal(await h.locator('.roomInvite').count(),0,'Dagestan Octagon arena stays clear of QR overlays')

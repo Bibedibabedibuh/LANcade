@@ -95,6 +95,47 @@
 #match #decisions button{color:var(--gleam)}
 #match #hint{white-space:normal;width:max-content;max-width:90%;font:600 1em Grenze,Georgia,serif;background:var(--tablet)}
 #match #hint:empty{display:none}
+#orderTiming table{width:100%;margin:.5em 0;border-collapse:collapse;font-size:.92em;font-variant-numeric:tabular-nums}
+#orderTiming caption{text-align:left;color:var(--gleam);font-weight:bold;padding-block:.3em}
+#orderTiming :is(th,td){text-align:right;padding:.25em .4em;border-bottom:1px solid #80613d80}
+#orderTiming th:first-child{text-align:left}
+#orderTiming tbody th{font-weight:normal}
+#orderTiming td{white-space:nowrap;color:#ffe4a0}
+#hint .buildRejection{display:block;color:#ffaf8a;border-bottom:1px solid #916741;padding-bottom:.18em;margin-bottom:.2em}
+#orderNotice{
+ position:absolute;bottom:12%;left:12px;max-width:min(90%,25em);pointer-events:none;
+ padding:.38em .8em;border:1px solid #ca8951;box-shadow:0 2px 6px #000b,inset 0 0 0 2px #32170e;
+ background:#1d100dec;color:#ffb99b;font:700 1.05em/1.2 Grenze,Georgia,serif
+}
+#orderNotice.success{color:#b6ffb1;border-color:#96c886;background:#0d2114ef}
+#match.sidebar #orderNotice{bottom:auto;top:36%}
+.heroPortrait{position:relative}
+.heroPortrait>.focusIcon{grid-area:1/1}
+.heroPortrait :is(.rescueClock,.rescueSeal,.spellSeal){
+ position:absolute;grid-area:1/1;align-self:end;justify-self:center;z-index:1;
+ pointer-events:none;font:700 1em/1.16 Grenze,Georgia,serif;color:#fff4bf;
+ text-shadow:1px 1px 2px #000,-1px -1px 2px #000;background:#130f09ed;
+ border:1px solid #d6aa59;box-shadow:0 0 0 1px #110c06
+}
+.heroPortrait .rescueClock{
+ min-width:3em;width:100%;text-align:center;white-space:nowrap;
+ background:linear-gradient(90deg,#286237 var(--saved),#120f0dec var(--saved))
+}
+.heroPortrait .rescueSeal{border-radius:50%;width:1.55em;text-align:center;line-height:1.42}
+.heroPortrait .done{background:#1b5328;color:#bcffaf}
+.heroPortrait .broken{color:#ffa392;border-style:dashed}
+.heroPortrait .spellSeal{justify-self:end;line-height:0}
+#match #hud .heroPortrait .spellSeal .ability{margin:0;width:1.65em;aspect-ratio:46/38}
+@media (prefers-reduced-motion:no-preference){
+ .rescueSeal.pulse{animation:rescuePulse .5s ease-out}
+ .rescueSeal.pulse::before{
+  content:"";position:absolute;left:50%;top:50%;width:2px;height:2px;pointer-events:none;
+  box-shadow:0 -16px #fff4ad,14px -8px #afff8f,14px 8px #fff4ad,0 16px #afff8f,-14px 8px #fff4ad,-14px -8px #afff8f;
+  animation:rescueSparks .65s ease-out both
+ }
+ @keyframes rescueSparks{from{transform:scale(.6)}to{opacity:0;transform:scale(1.7)}}
+ @keyframes rescuePulse{from{box-shadow:0 0 0 1px #141008,0 0 12px 4px #a5ff7e}to{box-shadow:0 0 0 1px #141008}}
+}
 #match:not([hidden])~#lc-hint{
  font:600 16px/1.26 Grenze,Georgia,serif;color:#ffebbe;border-radius:0;border:1px solid #ca9f5d;
  background:linear-gradient(#1b1715e6,#100d0df5),var(--stone);box-shadow:inset 0 0 0 2px #302318,0 3px 12px #000b

@@ -6,7 +6,7 @@ export const battleOptions = {
   ],
   rohrkrepierer: [
     ['#variant', 'Spielmodus', 'Spielt auf Punkte, mit drei Leben, in Teams oder mit einer gemeinsamen Zufallswaffe.', 'Game mode', 'Play for points, with three lives, in teams or with a shared random weapon.'],
-    ['#teamField:not([hidden]) #teams', 'Teams', 'Die Panzer werden gleichmäßig auf bis zu vier Teams verteilt.', 'Teams', 'Tanks are distributed evenly across up to four teams.'],
+    ['#teamField:not([hidden]) #teams', 'Teams', 'Prüft unter Spieler, wer in welchem Team startet. Bei ungleichen Teams kann der Host die Aufstellung vor dem Start anpassen.', 'Teams', 'Check the lineup under Players. The host can adjust uneven teams before the round starts.'],
     ['#tiebreak', 'Sudden Death', 'Bei Gleichstand kämpfen die Führenden bis zu 30 Sekunden mit 40 HP und Standardkanonen weiter.', 'Sudden Death', 'Tied leaders play up to 30 more seconds with 40 HP and standard cannons.'],
     ['#duration', 'Rundendauer', 'Ihr habt zwei bis fünf Minuten, um mit Abschüssen und Vorlagen zu punkten.', 'Round length', 'You have two to five minutes to score kills and assists.'],
     ['#map', 'Schauplatz', 'Derselbe Schuss reißt auf Eisbruch die größten Krater und auf Glutstrom die kleinsten.', 'Map', 'The same shot leaves the biggest craters on Icebreaker and the smallest on Ember Flow.'],

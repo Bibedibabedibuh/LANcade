@@ -90,6 +90,11 @@ export function sound(kind,k,settings,pan=0,band=0,wall=false,indoors=false){
   volume(settings.sound)
   if(silent())return
   const mix={pan,band,wall},now=ctx.currentTime
+  if(kind==='interrupted'){
+    if(now-(recent.get(kind)??-1)<.125)return
+    recent.set(kind,now)
+    return play(effects.confirm,{gain:.082,rate:.72})
+  }
   if(kind==='bot'){
     const line=botLines[k]
     if(!line||channel&&!botVoice||now<nextWarning)return

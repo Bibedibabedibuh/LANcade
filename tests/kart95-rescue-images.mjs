@@ -85,3 +85,4 @@ for(const key of ['before','now']){
   console.log(key,values.length,values.reduce((n,r)=>n+r.rgb,0)/values.length,
     'line',lines.map(r=>r.line).join(','),'gap',lines.map(r=>r.gap).join(','),'red',lines.map(r=>r.red).join(','))
 }
+

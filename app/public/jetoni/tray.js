@@ -13,7 +13,7 @@ function steer(x,send){
   previewTray=Math.min(14-S.catchWidth/2,Math.max(S.catchWidth/2,x));
   previewUntil=performance.now()+265;
   if(send||performance.now()-moveSent>70){
-    moveSent=performance.now();request('tray',{tray:Math.round(previewTray*100)})
+    moveSent=performance.now();request('tray',{tray:Math.round(previewTray*100),trayAck:true})
   }
 }
 function steerTray(e,send){

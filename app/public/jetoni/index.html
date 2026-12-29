@@ -103,7 +103,7 @@ aside,.machine{gap:9px}.controls{padding:7px 3px;min-height:60px}.balance{font-s
 @media(max-width:410px){#clock{font-size:15px;letter-spacing:0}header .row{flex-shrink:0}#logo{max-width:calc(96vw - 196px)}.settings{gap:7px}.settings input{padding:7px}.time-options small{font-size:13px}}
 #drop{position:relative;padding-top:4px;padding-bottom:10px}
 #drop.locked{opacity:1;background:linear-gradient(#b13475,#842862);color:#ffd9e8;font-size:16px;box-shadow:0 3px #661648}
-#slots{position:absolute;bottom:4px;left:0;right:0;display:flex;justify-content:center;gap:6px;pointer-events:none}
+#slots{display:flex;align-items:center;gap:6px}
 #slots i{border-radius:8px;width:17px;height:5px;background:#810847;box-shadow:0 1px #ff96bf}
 #slots i.lit{background:#ffef83;box-shadow:0 0 7px #ffdb2e}
 #don{display:flex;align-items:center;text-align:left;gap:11px;padding:3px 13px;border:1px solid #ae6297;background:linear-gradient(112deg,#451746,#311736 56%,#662653);min-height:60px}
@@ -144,6 +144,7 @@ aside,.machine{gap:9px}.controls{padding:7px 3px;min-height:60px}.balance{font-s
 <header>
 <canvas id="logo" width="928" height="164" aria-label="Jetoni Wars"></canvas>
 <div><div id="mode">Arcade</div><div id="clock">05:00</div></div>
+<span id="shopLane">Bahn <b>3</b></span>
 <div class="row"><button id="restart" title="Runde neu starten" aria-label="Restart" hidden><span>↻</span> <b>Restart</b></button><button id="lan">LAN</button><button id="sound" aria-label="Ton">♫</button><button id="help" aria-label="Spielregeln">?</button></div>
 </header>
 <div class="layout">
@@ -151,8 +152,16 @@ aside,.machine{gap:9px}.controls{padding:7px 3px;min-height:60px}.balance{font-s
 <button id="meter" aria-label="Dein Pegel und aktive Effekte"><span class="meter-title"><span>DEIN PEGEL</span><b id="level">0 / 100</b></span><i class="tank"><i id="tankFill"></i></i><small id="conditions">Nüchtern · 3 Plätze</small></button>
 </section>
 <section class="machine">
-<div id="stage"><canvas id="board" width="900" height="1061" aria-label="Bahn anklicken zum Einwerfen"></canvas><div id="tray" role="slider" aria-keyshortcuts="A D" aria-label="Fangschale ziehen oder mit A und D bewegen" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div><div id="banner" hidden></div></div>
-<div class="controls"><div><div class="balance"><i class="token"></i><span id="cash">50</span></div><small id="catchBonus" hidden></small></div><button id="drop" class="pink" aria-keyshortcuts="Space ArrowDown"><span id="dropText">Einwerfen</span><span id="slots" aria-hidden="true"><i></i><i></i><i></i><i hidden></i></span></button><button id="auto">AUTO</button></div>
+<div id="stage"><canvas id="board" width="900" height="1061" aria-label="Bahn anklicken zum Einwerfen"></canvas><div id="tray" role="slider" aria-keyshortcuts="A D" aria-label="Fangschale ziehen oder mit A und D bewegen" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div><div id="banner" hidden></div>
+  <div id="jackNotice" role="status" hidden><bdi id="jackName" translate="no"></bdi><span id="jackAmount"></span></div>
+</div>
+<div class="controls">
+  <div id="wallet"><div class="balance"><i class="token"></i><span id="cash">50</span></div><small id="catchBonus" hidden></small><span id="jackWin" role="status" hidden></span></div>
+  <button id="drop" class="pink" aria-keyshortcuts="Space ArrowDown"><span id="dropText">Einwerfen</span>
+    <span id="dropInfo" aria-hidden="true"><span id="slots"><i></i><i></i><i></i><i hidden></i></span><bdi id="dropPeer" translate="no" hidden></bdi></span>
+  </button>
+  <button id="auto">AUTO</button>
+</div>
 <button id="pocketShop"><b>★ SHOP</b><span id="miniStatus">Pegel 0 · 3 Plätze</span><span>›</span></button>
 <div id="feed">Bahn anklicken oder auf „Einwerfen“ drücken.</div>
 </section>

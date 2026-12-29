@@ -1,20 +1,39 @@
 import {Presentation} from '../../presentation.mjs'
 import {defaults,choices,closingMs} from '../../public/bugbusters/rules.js'
 import {Match} from './match.mjs'
+import {localTrace} from './input-trace.mjs'
+import {Series} from './series.mjs'
 
 export function createGame({host,session,beforeStart,onStart,onChange,onAbort,onResult,broadcastView}){
  const options={...defaults},clients=new Map(),bots=[],show=new Presentation(session)
- let match,round=0,closed=false,previous=0,carry=0,frame=0
+ const trace=localTrace()
+ let match,series,round=0,closed=false,previous=0,carry=0,frame=0,resumeAt=0
  const seats=()=>[...clients.values()].sort((a,b)=>Number(b.id===host.id)-Number(a.id===host.id)).concat(bots).slice(0,12)
  const find=id=>match?.players.find(p=>p.id===id)
  function trim(){
   bots.splice(Math.max(0,12-clients.size-Number(!clients.has(host.id))))
  }
+ function snapshot(){
+  const state=match?.view()??{phase:'waiting',players:seats().map(({id,name,level})=>({id,name,level}))}
+  if(series)series.decorate(state,resumeAt?Math.max(1,Math.ceil(resumeAt-performance.now())):0)
+  return {...state,options,session,report:show.snapshot()}
+ }
  function publish(change=false){
   if(closed)return
-  const state=match?.view()??{phase:'waiting',players:seats().map(({id,name,level})=>({id,name,level}))}
-  const data=JSON.stringify({...state,options,session,report:show.snapshot()})
-  for(const {ws} of clients.values())if(ws.readyState===1&&!(ws.bufferedAmount>65536))ws.send(data)
+  const view=snapshot()
+  const data=JSON.stringify(view)
+  for(const c of clients.values()){
+   const {ws,id}=c
+   if(ws.readyState!==1)continue
+   c.pending=ws.bufferedAmount>65536
+   if(c.pending)continue
+   const p=match?.phase==='running'?find(id):null
+   if(p?.replies||p?.queue.length){
+    const replies=match.takeReplies(p)
+    if(replies.length){ws.send(JSON.stringify({...view,replies}));continue}
+   }
+   ws.send(data)
+  }
   broadcastView?.(data)
   if(change)onChange?.()
  }
@@ -22,7 +41,7 @@ export function createGame({host,session,beforeStart,onStart,onChange,onAbort,on
   const leader=c.id===host.id,p=find(c.id)
   if(show.handle(m,leader,!!p&&!p.quit))return
   if(m.type==='input'){
-   if(match?.phase==='running')match.input(p,m)
+   match?.input(p,m)
    return
   }
   if(m.type==='speed'){
@@ -36,11 +55,13 @@ export function createGame({host,session,beforeStart,onStart,onChange,onAbort,on
    const roster=seats()
    if(!roster.length||options.mode!=='sprint'&&roster.length<2)return
    show.stop()
-   match=new Match(roster,options,++round,options.repeat?match?.seed:undefined)
+   match=new Match(roster,options,++round,options.repeat?(series?.seed??match?.seed):undefined)
+   series=options.wins>1?new Series(match):null
+   match.trace=trace
    previous=performance.now();carry=frame=0
    onStart?.([...clients.keys()],3000)
   }else if(m.type==='lobby'&&match){
-   show.stop();match=null;trim();onAbort?.()
+   show.stop();match=null;series=null;trim();onAbort?.()
   }else if(match)return
   else if(m.type==='set'&&Object.hasOwn(choices,m.key)&&choices[m.key].includes(m.value)){
    options[m.key]=m.value
@@ -58,19 +79,46 @@ export function createGame({host,session,beforeStart,onStart,onChange,onAbort,on
   }else return
   publish(true)
  }
+ function present(){
+  show.begin(match.players.length,match.awards,publish,closingMs,{round:match.round})
+  const humans=match.players.filter(p=>p.level==null)
+  onResult?.({participants:humans.map(p=>p.id),places:match.places,dnfIds:humans.filter(p=>p.quit).map(p=>p.id),presentationDone:show.finished})
+  publish(true)
+ }
  const timer=setInterval(()=>{
-  if(match?.phase!=='running')return
+  if(resumeAt){
+   if(performance.now()<resumeAt)return
+   resumeAt=0
+   // A player may have left during the intermission.
+   if(series.finishIfDecided(match))return present()
+   match=series.next(match)
+   round=match.round
+   previous=performance.now();carry=frame=0
+   publish();return
+  }
+  if(match?.phase!=='running'){
+   // Idle lobbies and podiums have no periodic snapshots. Catch up only
+   // the affected socket, with the current presentation clock.
+   let data
+   for(const c of clients.values())if(c.pending&&c.ws.readyState===1&&c.ws.bufferedAmount<=65536){
+    c.ws.send(data??=JSON.stringify(snapshot()))
+    c.pending=false
+   }
+   return
+  }
   const now=performance.now(),delta=Math.min(500,now-previous)
   previous=now;carry+=delta;frame+=delta
-  for(const p of match.players)if(p.level==null&&!clients.has(p.id)&&p.outAt==null&&(!p.finished||options.mode==='swap')&&(p.offline+=delta)>=15000)p.quit=true
+  for(const p of match.players)if(p.level==null&&!clients.has(p.id)&&(series||p.outAt==null&&(!p.finished||options.mode==='swap'))&&(p.offline+=delta)>=15000)p.quit=true
   // Keep the 10 ms simulation steps. Network, reconnect and podium use real time.
   while(carry>=10/match.rate){
    carry-=10/match.rate;match.step()
    if(match.phase==='finished'){
-    show.begin(match.players.length,match.awards,publish,closingMs)
-    const humans=match.players.filter(p=>p.level==null)
-    onResult?.({participants:humans.map(p=>p.id),places:match.places,dnfIds:humans.filter(p=>p.quit).map(p=>p.id),presentationDone:show.finished})
-    publish(true);return
+    trace?.flush()
+    if(series&&!series.settle(match)){
+     resumeAt=performance.now()+closingMs
+     publish();return
+    }
+    return present()
    }
   }
   if(frame>=50){frame%=50;publish()}
@@ -79,8 +127,9 @@ export function createGame({host,session,beforeStart,onStart,onChange,onAbort,on
   clients.delete(id)
   const p=find(id)
   if(p){
-   p.queue.length=0
-   if(quit&&match.phase==='running'&&p.outAt==null&&(!p.finished||options.mode==='swap'))p.quit=true
+   match.discardInputs(p,quit?'left':'disconnect')
+   p.replies=undefined
+   if(quit&&(resumeAt||match.phase==='running'&&(series||p.outAt==null&&(!p.finished||options.mode==='swap'))))p.quit=true
   }
   publish(true)
  }
@@ -112,9 +161,13 @@ export function createGame({host,session,beforeStart,onStart,onChange,onAbort,on
   },
   status(){
    const list=match?.players??seats(),people=list.filter(p=>p.level==null)
-   return {phase:match?.phase??'waiting',count:list.length,max:12,names:people.map(p=>p.name),
+   return {phase:resumeAt?'running':match?.phase??'waiting',count:list.length,max:12,names:people.map(p=>p.name),
     playerIds:people.map(p=>p.id),spectate:true,replaceable:!match&&bots.length>0}
   },
-  close(){closed=true;clearInterval(timer);show.stop();clients.clear()}
+  close(){
+   closed=true;clearInterval(timer);show.stop();clients.clear()
+   if(trace&&match)for(const p of match.players)match.discardInputs(p,'closed')
+   trace?.flush()
+  }
  }
 }

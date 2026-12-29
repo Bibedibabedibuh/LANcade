@@ -28,6 +28,7 @@ function enterDuel(g,finalists){
   const width=Math.min(W-240,1040+150*(finalists.length-2))
   for(const p of g.players){
     const i=finalists.findIndex(q=>q.slot===p.slot)
+    p.comparison=p.salvo=p.block=null
     p.out=i<0;p.dead=p.out?g.end+1:0;p.since=null;p.dir=0;p.weapon=0
     p.special=null;p.reserve=[];p.shield=p.absorb=0
     if(p.out)continue

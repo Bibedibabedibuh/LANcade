@@ -42,13 +42,44 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
       names:roster.map(p=>p.name),replaceable:!state&&bots.length>0,
       playerIds:roster.filter(p=>p.difficulty==null&&seats.has(p.id)).map(p=>p.id)}
   }
+  // Only the requesting socket receives its own durations. The host clock
+  // never has to agree with the browser clock, even after a delayed flush.
+  function deliver(c,data){
+    if(c.timings?.length){
+      const now=performance.now()
+      const samples=c.timings.splice(0).map(([seq,at,start,end])=>
+        [seq,...[start-at,end-start,now-end].map(ms=>Math.round(ms*100)/100)])
+      data='{"timings":'+JSON.stringify(samples)+','+data.slice(1)
+    }
+    c.ws.send(data)
+  }
+  // Keep only the newest complete snapshot for a congested seat. If the
+  // queue drains between ticks, no other client needs a second broadcast.
+  function flush(c){
+    c.retry=null
+    if(closed||!online(c)||!c.pending)return
+    if(c.ws.bufferedAmount>=65536){
+      c.retry=setTimeout(flush,40,c).unref()
+      return
+    }
+    deliver(c,c.pending)
+    c.pending=null
+  }
   function broadcast(frame=false){
     if(closed)return
     const players=state?.players??lineup()
     const reserved=state?undefined:[...seats.values()].filter(c=>c.choice!=null)
       .map(c=>({id:c.id,name:c.name,skin:c.choice}))
     const data=JSON.stringify({type:'state',state:{phase:'lobby',worldAvailable:!!worldCore,zone,total,minutes,areaCount,mode,events,...climate,...state,players,reserved,report:report.snapshot(),hostId:host.id,session}})
-    for(const c of seats.values())if(online(c)&&(!frame||c.ws.bufferedAmount<65536))c.ws.send(data)
+    for(const c of seats.values())if(online(c)){
+      if(frame&&c.ws.bufferedAmount>=65536){
+        c.pending=data
+        c.retry??=setTimeout(flush,40,c).unref()
+      }else{
+        clearTimeout(c.retry);c.retry=c.pending=null
+        deliver(c,data)
+      }
+    }
     broadcastView?.(data)
     if(!frame)onChange?.()
   }
@@ -58,6 +89,8 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
     broadcast()
   }
   function disconnect(c,explicit){
+    delete c.timings
+    clearTimeout(c.retry);c.retry=c.pending=null
     c.ws=null
     const p=find(c.id)
     if(liveWorld())world.leave(c.id)
@@ -210,7 +243,7 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
   function close(){
     closed=true;report.stop()
     world?.stop();viewers.clear()
-    for(const c of seats.values()){clearTimeout(c.timer);c.ws?.close(4001)}
+    for(const c of seats.values()){clearTimeout(c.timer);clearTimeout(c.retry);c.ws?.close(4001)}
     seats.clear()
   }
   return {connect,watch,leave,close,status,updateUser,leaderChanged:()=>broadcast(),presentationDone:report.finished}

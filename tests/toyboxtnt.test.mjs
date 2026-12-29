@@ -7,8 +7,9 @@ import {createGame} from '../app/games/toyboxtnt/index.mjs'
 import {arena} from '../app/games/toyboxtnt/arena.mjs'
 import {explode,rays} from '../app/games/toyboxtnt/blast.mjs'
 import {forecast} from '../app/games/toyboxtnt/bots.mjs'
-import {next,cell,closing,FUSE,walk,speed,finale,HALF,timeLabel,RATE,aim,FLIGHT,GHOST_COOLDOWN} from '../app/public/toyboxtnt/rules.js'
+import {next,cell,closing,FUSE,walk,speed,finale,HALF,timeLabel,RATE,aim,FLIGHT,GHOST_COOLDOWN,gateExit,GATE_LOCK,ghostStatus,botsOnly} from '../app/public/toyboxtnt/rules.js'
 import {items,vices,useMode} from '../app/public/toyboxtnt/items.js'
+import {placement,localPickup,pickupLabel,availableBombs,inputDelay} from '../app/public/toyboxtnt/feedback.js'
 import {take,drop} from '../app/games/toyboxtnt/items.mjs'
 import {PartySeries} from '../app/series.mjs'
 import {Dashboard} from '../app/dashboard.mjs'
@@ -128,6 +129,18 @@ test('all eight movement directions retain the last facing in idle multiplayer s
     assert.equal(view(s).players[0].facing,[0,2,4,6,1,3,5,7][dir])
   }
 })
+test('all four switch previews match ray turns and only accept the marked inlet',()=>{
+  const s=setup(4),k=at(s,5,4)
+  for(let d=0;d<4;d++){
+    s.gates[k]={d,until:0}
+    assert.equal(gateExit(d),[3,0,1,2][d])
+    for(let incoming=0;incoming<4;incoming++){
+      const start=next(s,k,(incoming+2)%4)
+      const path=rays(s,{k:start,range:2}).paths.find(p=>p[1]===k)
+      assert.deepEqual(path,[start,k,next(s,k,d===incoming?gateExit(d):incoming)])
+    }
+  }
+})
 test('corner buffering, timed gate lock, caps, final band and timeout tie',()=>{
   const s=setup(),p=s.players[0],q=s.players[1]
   Object.assign(p,{x:3.72,y:3,heading:1})
@@ -135,6 +148,7 @@ test('corner buffering, timed gate lock, caps, final band and timeout tie',()=>{
   assert.equal(p.x,3.72);assert(p.y<3)
   p.x=4;p.y=3;const k=cell(s,p);s.gates[k]={d:1,until:0}
   tick(s);assert.equal(s.gates[k].d,2)
+  assert.equal(s.gates[k].until-s.t,GATE_LOCK);assert.equal(GATE_LOCK,1.5*RATE)
   Object.assign(q,{x:4,y:3})
   tick(s);assert.equal(s.gates[k].d,2)
   q.dir=1;run(s,14);q.dir=-1;run(s,77);q.dir=3;run(s,14);q.dir=-1
@@ -266,14 +280,17 @@ test('ghost throws have a full warning, a fixed cooldown and just one comeback p
   const kill=who=>{s.bombs.push({owner:who.slot,k:cell(s,who),at:s.t+1,range:1});tick(s)}
   grant(s,p,'full');grant(s,p,'magnet');kill(p)
   assert(!p.alive&&p.ghost);assert.equal(p.place,4)
+  assert.equal(ghostStatus(s,p),'1 s')
   assert(shoot());tick(s);assert.equal(s.throws.length,0)
   run(s,RATE)
   Object.assign(p.ghost,{rail:5.5,depth:4})
   assert.equal(aim(s,p.ghost).k,at(s,5,3))
+  assert.equal(ghostStatus(s,p),'Bereit')
   assert(shoot());tick(s)
   const thrown=s.throws[0]
   assert.equal(thrown.at,s.t+FLIGHT);assert.equal(thrown.range,1)
   assert.equal(p.ghost.ready,s.t+GHOST_COOLDOWN)
+  assert.equal(ghostStatus(s,p),'8 s')
   Object.assign(q,{x:6,y:3})
   assert(shoot());run(s,FLIGHT-1)
   assert(q.alive&&!p.alive);assert.equal(s.throws.length,1)
@@ -282,6 +299,7 @@ test('ghost throws have a full warning, a fixed cooldown and just one comeback p
   assert.equal(p.place,null);assert.equal(q.place,4)
   assert(!p.magnet&&!p.ghost&&p.range===2&&p.shield>s.t&&!s.fire.has(cell(s,p)))
   run(s,91);kill(p);assert(p.ghost&&!p.alive)
+  assert(view(s).players[p.slot].returned)
   const deadline=finale(s)
   run(s,RATE)
   Object.assign(r,{x:5,y:3});grant(s,r,'heart')
@@ -289,6 +307,56 @@ test('ghost throws have a full warning, a fixed cooldown and just one comeback p
   assert(!r.heart&&!p.alive&&p.ghost)
   run(s,deadline-s.t)
   assert(s.players.every(v=>!v.ghost));assert(!shoot())
+})
+test('Revenge shows only possible throws, including the last valid landing tick',()=>{
+  for(const delta of [0,1]){
+    const s=setup(4,'revenge'),p=s.players[0]
+    p.alive=false
+    const last=finale(s)-FLIGHT-1
+    p.ghost={rail:3.5,depth:2,ready:last+1}
+    assert.equal(ghostStatus(s,p),'Finale')
+    p.ghost.ready=last
+    s.t=last
+    s.grid.fill('#');assert.equal(ghostStatus(s,p),'Kein Ziel')
+    s.grid.fill('.');assert.equal(ghostStatus(s,p),'Bereit')
+    s.t=last+delta-1;p.action=true;tick(s)
+    assert.equal(s.throws.length,1-delta)
+    assert.equal(ghostStatus(s,p),'Finale')
+  }
+})
+test('returning with two older bombs never displays a negative stock or grants a free bomb',()=>{
+  const s=setup(3,'revenge'),[p,q,r]=s.players
+  Object.assign(p,{cap:3,x:1,y:1});Object.assign(q,{x:6,y:3,heart:true});Object.assign(r,{x:10,y:6})
+  s.bombs=[{k:1+2*s.w,owner:1,range:1,at:1},{k:0,owner:0,range:1,at:143},{k:1,owner:0,range:1,at:144}]
+  run(s,60);Object.assign(p.ghost,{rail:5.5,depth:4});p.action=true
+  run(s,1+FLIGHT)
+  assert(p.alive&&p.returned);assert.equal(p.cap,1);assert.equal(s.bombs.length,2)
+  assert.equal(availableBombs(view(s),p),0)
+  p.action=true;tick(s);assert.equal(p.laid,0)
+  run(s,6);assert.equal(availableBombs(view(s),p),1)
+})
+test('a disguised card cannot preempt the remote or attract the glove before its warning',()=>{
+  const s=setup(),[p]=s.players
+  Object.assign(p,{x:4,y:3,heading:1,glove:true,remote:true})
+  const decoy={k:at(s,5,3),disguise:'power',owner:1,range:1,at:44}
+  s.bombs=[decoy,{owner:0,k:0,range:1,remote:true,at:500}]
+  assert.equal(useMode(s,p),'remote')
+  p.use=true;tick(s)
+  assert.equal(s.bombs.length,1);assert.equal(decoy.k,at(s,5,3))
+  assert.equal(useMode(s,p),undefined)
+  tick(s);assert.equal(useMode(s,p),'glove')
+  p.use=true;tick(s);assert.notEqual(decoy.k,at(s,5,3))
+})
+test('a ghost can return on a heart hit, but not during shield protection',()=>{
+  for(const shield of [0,100]){
+    const s=setup(4,'revenge'),[p,q]=s.players
+    p.alive=false;p.ghost={rail:.5,depth:2,ready:480}
+    grant(s,q,'heart');q.shield=shield
+    s.throws.push({k:cell(s,q),owner:p.slot,range:1,ghost:true,at:1})
+    tick(s)
+    assert(q.alive);assert.equal(p.returned,!shield);assert.equal(q.heart,!!shield)
+    if(!shield)assert.equal(p.shield,s.t+90)
+  }
 })
 test('showdown after two simultaneous exits winds down early without reopening the rim',()=>{
   const s=setup(4),[a,b,p,q]=s.players
@@ -329,6 +397,42 @@ test('Hot Potato transfers on touch, keeps the fuse, prevents bounce and elimina
   assert(p.alive&&!q.alive);assert.equal(s.players.filter(v=>v.carrying).length,1)
   assert.equal(p.kills,1)
 })
+test('Hot Potato keeps every post until the last fuse for all lobby sizes',()=>{
+  for(let n=2;n<=12;n++){
+    const s=match(roster(n),282,true,'hot'),grid=s.grid.slice()
+    assert.deepEqual(s.gates,{})
+    assert.deepEqual(s.bands,{})
+    for(let i=1;i<n;i++){
+      assert.equal(s.hot.at,9*RATE*i)
+      s.t=s.hot.at-1;tick(s)
+      assert.equal(s.showdown,null);assert.deepEqual(s.grid,grid)
+      assert.equal(s.players.filter(p=>p.alive).length,n-i)
+    }
+    assert.equal(s.phase,'pause')
+  }
+})
+test('Hot Potato resolves expiry before contact and handles either duellist leaving',()=>{
+  for(const delta of [-1,0,1]){
+    const s=setup(2,'hot'),p=s.players[s.hot.owner],q=s.players[1-p.slot]
+    if(delta===1){s.t=s.hot.at-1;tick(s)}
+    else s.t=s.hot.at+delta-1
+    Object.assign(q,{x:p.x,y:p.y})
+    tick(s);tick(s)
+    assert.equal(s.hot.victim,delta<0?q.slot:p.slot)
+    assert.equal(s.hot.from,delta<0?p.slot:undefined)
+    assert.equal(s.phase,'pause')
+  }
+  for(const slot of [0,1]){
+    const s=setup(2,'hot')
+    s.players[slot].dnf=true;s.t=s.hot.at-1;tick(s)
+    assert.equal(s.phase,'pause');assert.equal(s.hot.victim,undefined)
+    assert.equal(s.players[1-slot].wins,1)
+  }
+  const s=setup(4,'hot'),p=s.players[s.hot.owner]
+  p.dnf=true;tick(s)
+  assert(!p.carrying&&!p.alive);assert(s.players[s.hot.owner].alive)
+  assert.equal(s.hot.at,s.t+9*RATE)
+})
 test('magnet respects walls, reach and curses, decoy spends one successful plant even with a remote',()=>{
   const s=setup(),p=s.players[0]
   Object.assign(p,{x:4,y:3})
@@ -353,6 +457,89 @@ for(const mode of ['classic','revenge','team','hot']){
     assert.equal(new Set(s.places.flat()).size,12)
   })
 }
+test('eight simultaneous presses give seven placements and one private rejection on a shared cell',()=>{
+  const s=setup(8),[first,second]=s.players,replies=[]
+  Object.assign(second,{x:first.x,y:first.y})
+  const press=(p,seq,bomb=true)=>input(s,p,{seed:s.seed,round:s.round,tick:s.t,seq,dir:-1,bomb})
+  for(const p of s.players.slice().reverse())assert(press(p,1))
+  assert(press(second,2));assert(press(second,3,false))
+  assert(view(s).players.every(p=>!('plantSeq' in p)))
+  const receive=(p,seq,result)=>replies.push([p.slot,seq,result])
+  tick(s,receive);tick(s,receive)
+  assert.equal(s.bombs.length,7)
+  assert.equal(replies.length,8)
+  assert.deepEqual(replies[1],[1,2,'occupied'])
+  assert.equal(replies.filter(r=>r[2]==='placed').length,7)
+  assert(s.bombs.every(b=>b.at===FUSE+1))
+  assert(!view(s).events.some(e=>e.result))
+})
+test('placement distinguishes jams, walls, stock and concealed bombs without signalling automatic actions',()=>{
+  const s=setup(),[p,q]=s.players,k=cell(s,p),answers=[]
+  const receive=(_,seq,result)=>answers.push(result)
+  const press=()=>{
+    assert(input(s,p,{seed:s.seed,round:1,tick:s.t,dir:-1,seq:answers.length+1,bomb:true}))
+    tick(s,receive)
+  }
+  p.curse='jam';p.until=99;press()
+  p.curse=null;p.wallPass=true;s.grid[k]='+';press()
+  s.grid[k]='.';s.bombs=[{k,at:150,owner:q.slot,disguise:'power'}];press()
+  s.bombs=[];press()
+  p.x=5;p.y=3;press()
+  s.bombs=[];p.curse='auto';s.t=23;tick(s,receive)
+  assert.equal(s.bombs.length,1)
+  assert.deepEqual(answers,['jam','blocked','blocked','placed','empty'])
+})
+test('only outstanding local inputs warn after 180 ms, including when snapshots skip sequences',()=>{
+  const monitor=inputDelay()
+  assert(!monitor.waiting(1000))
+  monitor.sent(7,1000);monitor.sent(8,1100)
+  monitor.acknowledge(6)
+  assert(!monitor.waiting(1179))
+  assert(monitor.waiting(1180))
+  monitor.acknowledge(7)
+  assert(!monitor.waiting(1181))
+  assert(monitor.waiting(1280))
+  monitor.sent(9,1290)
+  monitor.acknowledge(9)
+  assert(!monitor.waiting(1600))
+  for(let i=0;i<100;i++)monitor.sent(10+i,2000+i)
+  assert(monitor.waiting(2180),'newer presses must not postpone the first warning')
+  monitor.acknowledge(108)
+  assert(!monitor.waiting(2181));assert(monitor.waiting(2279))
+  monitor.clear();assert(!monitor.waiting(2280))
+  monitor.sent(110,3000)
+  assert(monitor.waiting(3200));assert(!monitor.waiting(5500))
+})
+test('only the current placement response is displayed once, including after a reconnect',()=>{
+  const cue=placement(),s=setup(),p=s.players[0]
+  const reply={seed:s.seed,round:1,slot:0,seq:8,result:'placed'}
+  cue.begin(s,p,7);cue.begin(s,p,8)
+  for(const other of [{slot:1},{round:2},{seed:11},{seq:7},{result:'unknown'}])assert(!cue.accept({...reply,...other}))
+  assert(cue.accept(reply));assert(!cue.accept(reply))
+  cue.begin(s,p,8);cue.clear();assert(!cue.accept(reply))
+})
+test('own pickup wins over seven other sounds, and simultaneous same-stat finds combine once',()=>{
+  const s=setup(8),p=s.players[7],prev=view(s)
+  s.t=1
+  for(const other of s.players.slice(0,7))grant(s,other,'heart')
+  grant(s,p,'power')
+  const event=localPickup(view(s),prev,p)
+  assert.equal(event.slot,7);assert.equal(pickupLabel(event),'Reichweite 2 → 3')
+  assert.equal(pickupLabel(event,true),'Range 2 → 3')
+  const k=cell(s,p)
+  s.items[k]='power';take(s,p,k,k)
+  assert.equal(pickupLabel(localPickup(view(s),prev,p)),'Reichweite 2 → 4')
+  const before=view(s)
+  assert(!localPickup(view(s),before,p));assert(!localPickup(view(s),null,p))
+  s.t++;grant(s,p,'power')
+  assert.equal(pickupLabel(localPickup(view(s),before,p)),'Maximum erreicht')
+  s.t++;grant(s,p,'refill');p.lives--
+  assert.equal(pickupLabel(s.events.at(-1)),'Leben 0 → 2')
+  for(const item of Object.keys(items)){
+    grant(s,p,item)
+    assert.doesNotMatch(pickupLabel(s.events.at(-1)),/undefined|NaN/)
+  }
+})
 test('duplicate, late and previous round inputs cannot plant bombs',()=>{
   const s=setup(),p=s.players[0],m={seed:s.seed,round:1,tick:0,seq:4,dir:2,bomb:true}
   assert(input(s,p,m));assert(!input(s,p,m))
@@ -377,6 +564,222 @@ test('LANDashboard schema includes Toybox TNT in both game modes',()=>{
   const party=schema.allOf.find(rule=>rule.if?.properties?.mode?.const==='single').else
   for(const entry of [schema.$defs.round,party.properties.rounds.items])
     assert(entry.properties.gameId.enum.includes('toyboxtnt'))
+})
+function teamRoom(t,n,options={}){
+  const people=roster(12),room=createGame({host:people[0],...options})
+  t.after(()=>room.close())
+  function join(i){
+    const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,
+      send(raw){const {state}=JSON.parse(raw);if(state)this.state=state},
+      close(){this.readyState=3;this.emit('close')},
+      input(type,params={}){this.emit('message',JSON.stringify({type,revision:this.state.teamRevision,...params}))}})
+    room.connect(ws,people[i])
+    return ws
+  }
+  const peers=Array.from({length:n},(_,i)=>join(i)),host=peers[0]
+  host.input('mode',{mode:'team'})
+  return {host,peers,join,room}
+}
+test('bot fast-forward excludes active humans, reserved seats, ghosts and intermissions',()=>{
+  assert(!botsOnly(null))
+  for(const mode of ['classic','team','revenge','hot']){
+    const s=setup(4,mode),[host,guest,a,b]=s.players
+    a.level=0;b.level=2
+    host.alive=false
+    guest.online=false
+    assert(!botsOnly(s))
+    guest.alive=false
+    assert(botsOnly(view(s)))
+    guest.ghost={ready:100}
+    assert(!botsOnly(s))
+    guest.dnf=true
+    assert(botsOnly(s))
+    a.alive=false
+    assert(!botsOnly(s))
+    a.alive=true
+    s.phase='pause'
+    assert(!botsOnly(s))
+  }
+})
+test('host can run the same bot finish at 8x, with a normal pause and fresh round',t=>{
+  let now=0,watched
+  const {host,peers,room}=teamRoom(t,2,{clock:()=>now,broadcastView:data=>watched=JSON.parse(data).state})
+  const inspect=()=>{
+    host.input('input')
+    room.watch({send(){}},{id:'watch'})
+    assert.deepEqual(host.state,peers[1].state)
+    assert.deepEqual(host.state,watched)
+    return watched
+  }
+  host.input('mode',{mode:'classic'})
+  host.input('fill',{level:1})
+  const seats=host.state.players
+  host.input('start')
+  const seed=host.state.seed,fast={seed,round:1,enabled:true}
+  const reference=match(seats,seed,true,'classic')
+  now=3000
+  host.input('fast',fast)
+  assert(!inspect().fast)
+  run(reference,180)
+  const press={seed,round:1,tick:0,seq:1,bomb:true,dir:-1}
+  for(const [i,peer] of peers.entries()){
+    peer.input('input',press)
+    assert(input(reference,reference.players[i],press))
+  }
+  now=5500
+  assert.equal(inspect().t,150)
+  assert(botsOnly(watched))
+  peers[1].input('fast',fast)
+  host.input('fast',{...fast,seed:seed+1})
+  host.input('fast',{...fast,round:2})
+  host.input('fast',{...fast,enabled:8})
+  assert(!inspect().fast)
+  host.input('fast',fast)
+  host.input('fast',fast)
+  assert.equal(watched.fast,true)
+  now+=100
+  host.input('fast',{...fast,enabled:false})
+  assert.equal(inspect().t,198)
+  assert(!watched.fast)
+  now+=100
+  host.input('fast',fast)
+  assert.equal(inspect().t,204)
+  while(reference.phase==='play')tick(reference)
+  // Cross the last accelerated tick and 1.2 real seconds in the same advance.
+  now+=Math.ceil((reference.t-204)*1000/480)+1200
+  assert.equal(inspect().phase,'pause')
+  assert(!watched.fast)
+  assert.equal(watched.t,reference.t+72)
+  assert.deepEqual(watched.players.map(p=>[p.place,p.wins,p.kills,p.laid]),
+    reference.players.map(p=>[p.place,p.wins,p.kills,p.laid]))
+  now+=1850
+  assert.equal(inspect().round,2)
+  assert.equal(watched.t,3)
+  assert(!watched.fast)
+})
+test('disconnect and socket replacement respect the last elapsed tick before clearing input',t=>{
+  for(const replace of [false,true])for(const ms of [0,16,17,25,39]){
+    let now=0
+    const {host,peers,join}=teamRoom(t,2,{clock:()=>now})
+    host.input('start')
+    now=3000
+    peers[1].input('input',{seq:1,tick:0,round:1,seed:host.state.seed,bomb:true,dir:1})
+    now+=ms
+    if(!replace)peers[1].close()
+    const back=join(1)
+    assert.equal(back.state.t,Math.floor(ms*RATE/1000))
+    assert.equal(back.state.bombs.length,Number(ms>=17))
+    assert.equal(back.state.players[1].dir,-1)
+    now=3050
+    host.input('input',{})
+    join(1)
+    assert.equal(host.state.players[1].laid,Number(ms>=17))
+  }
+})
+test('a roller kick ignites on the first live cell, never behind the flame or the corner crate',()=>{
+  for(const offset of [1,2,3,4,5]){
+    const s=setup(3),[p,q,r]=s.players,k=at(s,4,4)
+    Object.assign(p,{x:3.21,y:4,dir:1,kick:true,roll:true,push:10})
+    Object.assign(q,{x:10,y:2});Object.assign(r,{x:10,y:6})
+    s.bombs=[{k,range:2,at:80,owner:1}]
+    s.grid[k+4]='E'
+    s.fire.set(k+offset,{until:15,sources:[{owner:2,until:15}]})
+    tick(s)
+    if(offset<=3){
+      assert.equal(s.events.find(e=>e.kind==='blast')?.k,k+offset)
+      assert.equal(s.bombs.length,0)
+    }else assert.equal(s.bombs[0].k,k+3)
+  }
+})
+test('two directions on a crate corner resolve one kick, one chain and one self hit',()=>{
+  for(const atTick of [1,2,3]){
+    const s=setup(12),[p,q]=s.players,k=at(s,6,4)
+    Object.assign(p,{x:4.21,y:4,dir:1,kick:true})
+    Object.assign(q,{x:8.79,y:4,dir:3})
+    s.grid[k+2]='+'
+    s.grid[k-s.w]='E'
+    s.bombs=[{k:k-1,owner:0,range:2,at:120},{k:k+2*s.w,owner:1,range:2,at:atTick},{k:k+1,owner:1,range:2,at:110}]
+    run(s,atTick)
+    assert.equal(s.events.filter(e=>e.kind==='push').length,1)
+    assert.equal(s.events.filter(e=>e.kind==='blast'&&e.t===atTick).length,3)
+    assert.equal(s.items[k-s.w],'bomb')
+    assert.equal(s.grid[k+2],'.');assert(!s.fire.has(k+3))
+    assert(!p.alive&&q.alive);assert.equal(p.self,1);assert.equal(q.chain,3)
+  }
+})
+test('placement acknowledgments are private and a replacement socket cannot inherit a pending press',t=>{
+  let now=0
+  const views=[],results=[]
+  const {host,peers,join}=teamRoom(t,2,{clock:()=>now,broadcastView:data=>views.push(JSON.parse(data))})
+  const listen=ws=>{
+    const send=ws.send.bind(ws)
+    ws.send=raw=>{
+      const m=JSON.parse(raw)
+      if(m.type==='plantResult')results.push([ws===host?'host':'guest',m.slot,m.seq,m.result])
+      send(raw)
+    }
+  }
+  peers.forEach(listen)
+  host.input('start')
+  const press={seed:host.state.seed,round:1,tick:0,dir:-1,seq:1,bomb:true}
+  now=3000
+  host.input('input',press);peers[1].input('input',press)
+  const back=join(1);listen(back)
+  now+=20;back.input('input',{...press,tick:1})
+  assert.deepEqual(results,[['host',0,1,'placed']])
+  now+=20;host.input('input',{...press,tick:2,bomb:false,seq:2})
+  assert.deepEqual(results,[['host',0,1,'placed'],['guest',1,1,'placed']])
+  assert(views.every(v=>v.type==='state'&&v.state.players.every(p=>!('plantSeq' in p))))
+})
+test('Team TNT requires equal sides in sessions and starts exactly the previewed teams',t=>{
+  for(let n=3;n<=12;n++){
+    const {host,peers}=teamRoom(t,n,{session:true})
+    if(n%2){
+      peers[1].input('balance',{level:1})
+      host.input('friendly',{enabled:true});host.input('start')
+      assert.equal(host.state.phase,'lobby');assert.equal(host.state.players.length,n)
+      host.input('balance',{level:n%3})
+      assert.equal(host.state.players.at(-1).level,n%3)
+      assert.equal(host.state.players.at(-1).team,1)
+    }
+    const sides=()=>peers[1].state.players.map(p=>[p.id,p.team])
+    const before=sides()
+    host.input('start')
+    assert.equal(host.state.phase,'play');assert.deepEqual(sides(),before)
+    assert.equal(before.filter(([,team])=>team===0).length,before.length/2)
+  }
+})
+test('Team TNT revokes consent on player, connection or bot changes and rejects stale starts',t=>{
+  let launch
+  const {host,peers,join}=teamRoom(t,3,{beforeStart:(ws,start)=>launch=start})
+  const confirm=()=>host.input('friendly',{enabled:true})
+  peers[1].input('friendly',{enabled:true});host.input('start')
+  assert.equal(host.state.phase,'lobby')
+  confirm();assert(peers[1].state.friendly)
+  const revision=host.state.teamRevision
+  join(3);assert(!host.state.friendly)
+  host.input('start',{revision});assert(!launch)
+  host.input('start');assert(launch)
+  peers[1].close();launch()
+  assert.equal(host.state.phase,'lobby')
+  assert.deepEqual(host.state.players.map(p=>p.team),[0,undefined,1,0])
+  host.input('friendly',{enabled:true,revision});assert(!host.state.friendly)
+  confirm();join(1);assert(!host.state.friendly)
+  host.input('add',{level:0});confirm()
+  const id=host.state.players.at(-1).id
+  host.input('level',{id,level:2});assert(!host.state.friendly)
+  confirm();host.input('remove',{id});assert(!host.state.friendly)
+})
+test('Team TNT friendly games use readiness without official starts, results or automatic rematches',t=>{
+  let now=0,checks=0
+  const {host,peers}=teamRoom(t,3,{clock:()=>now,beforePractice:(ws,start)=>{checks++;start()},
+    beforeStart:()=>assert.fail('ranked gate'),onStart:()=>assert.fail('ranked start'),onResult:()=>assert.fail('ranked result')})
+  host.input('friendly',{enabled:true});host.input('start')
+  assert.equal(checks,1);assert(peers[2].state.friendly)
+  now=500000;host.input('input')
+  assert.equal(host.state.phase,'finished');assert(host.state.friendly)
+  host.input('start',{seed:host.state.seed})
+  assert.equal(host.state.phase,'lobby');assert(!host.state.friendly)
 })
 test('12 human sockets, read-only viewer, replacement, stale input, exactly one result',t=>{
   let now=0,viewer,results=[]

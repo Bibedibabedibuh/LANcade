@@ -1,6 +1,6 @@
 // Height comes only from the unpainted material. Stencils, lighting and
 // contact shadows must not turn into bumps when a muzzle flash goes off.
-export function relief(c,strength){
+export function relief(c,strength,finish){
   const {width:w,height:h}=c
   const src=c.getContext('2d').getImageData(0,0,w,h).data
   const out=new Uint8Array(src.length)
@@ -11,10 +11,41 @@ export function relief(c,strength){
       const dx=(src[row+(x?u-4:w*4-4)]-src[row+(x<w-1?u+4:0)])*strength
       const dy=(src[down+u]-src[up+u])*strength
       const f=127/Math.sqrt(1+dx*dx+dy*dy)
-      out[i]=128+dx*f;out[i+1]=128+dy*f;out[i+2]=128+f;out[i+3]=255
+      out[i]=128+dx*f;out[i+1]=128+dy*f;out[i+2]=128+f
+      out[i+3]=finish?finish[y*w+x]:255
     }
   }
   return out
+}
+
+// Alpha of the floor normal map carries specular response. The upper
+// band is reserved for the canals. Decks overwrite it just like the albedo.
+const finishes=[34,58,14,30,87,159,138,27,19,6,43,32,5,65,112,21]
+export function floorFinish(w,h,scale){
+  const data=new Uint8Array(w*h)
+  return {data,paint(id,x,y,width,height,water=false){
+    const left=Math.max(0,Math.round(x*scale)),right=Math.min(w,Math.round((x+width)*scale))
+    const end=Math.min(h,Math.round((y+height)*scale))
+    if(right<=left)return
+    for(let j=Math.max(0,Math.round(y*scale));j<end;j++)
+      data.fill(water?255:finishes[id],j*w+left,j*w+right)
+  }}
+}
+
+// Bake a penumbra in ground units. A single path per band keeps joining
+// walls from stacking dark patches. Doors and breakable props stay dynamic.
+export function contactShade(m,p){
+  const solids=m.beams.filter((_,i)=>i<m.wallCount||i>=m.beams.length-m.features.length)
+  p.save()
+  p.fillStyle='#100f1c'
+  for(const [spread,weight] of [[1.24,.043],[.88,.054],[.61,.067],[.4,.079],[.24,.105],[.125,.19],[.058,.29]]){
+    p.globalAlpha=weight
+    p.beginPath()
+    for(const [x,y,w,d] of solids)
+      p.roundRect(x-w/2-spread,y-d/2-spread,w+2*spread,d+2*spread,spread)
+    p.fill()
+  }
+  p.restore()
 }
 
 // Overlay several scales of mineral mottling and wear, fixed to the map.
@@ -76,6 +107,14 @@ const palettes={
   Headquarters:['#add9ff','#183353',.46],Mercato:['#ffe9b0','#592d1d',.29],
   Airlift:['#c9eeff','#192740',.43],Homestead:['#ffd28a','#412a21',.37]
 }
+export function partitionLights(x,y,w,d,a,visit){
+  if(w<=1.65)return
+  const count=Math.ceil(w/6)
+  for(let j=0;j<count;j++){
+    const u=x+w*((j+.5)/count-.5)
+    visit(u,y+d/2,u>42*a,w/count)
+  }
+}
 export function localLight(m){
   const c=document.createElement('canvas'),k=12
   c.width=m.W*k;c.height=m.H*k
@@ -91,14 +130,24 @@ export function localLight(m){
   for(const [x,y,w,d] of m.beams.slice(0,m.wallCount)){
     pool(x/a,y/b,Math.min(5,1.8+w/a*.28+d/b*.28),shade,.57)
   }
+  // Match the wall fixtures modelled by partition(), including the warmer
+  // meeting wing. Their spill also tints uniforms passing underneath.
+  if(m.name==='Headquarters')m.beams.slice(0,28).forEach(([x,y,w,d],i)=>{
+    if(i===14)return // reception desk
+    partitionLights(x,y,w,d,a,(u,v,warm)=>{
+      p.save();p.translate(u/a,v/b);p.scale(1.46,1)
+      pool(0,.35,1.05,warm?'#ffc269':'#99deff',.62)
+      p.restore()
+    })
+  })
   for(const [x,y,w,d,slant,n] of windows[m.name]){
     const cell=w/n
-    pool(x+w/2,y+d*.42,w*.59,ink,.25)
+    pool(x+w/2,y+d*.42,w*.59,ink,.33)
     p.save()
     p.transform(1,0,slant,1,x,y)
     const g=p.createLinearGradient(0,0,0,d)
     g.addColorStop(0,ink+'68');g.addColorStop(.24,ink);g.addColorStop(.69,ink+'a0');g.addColorStop(1,ink+'00')
-    p.fillStyle=g;p.globalAlpha=power
+    p.fillStyle=g;p.globalAlpha=power*1.35
     for(let i=0;i<n;i++){
       p.fillRect(i*cell+.05,0,cell-.14,d*.31)
       p.fillRect(i*cell+.05,d*.31+.09,cell-.14,d*.69-.09)
@@ -129,7 +178,7 @@ export function localLight(m){
   const data=p.getImageData(0,0,c.width,c.height).data
   return {
     bake(ctx){
-      ctx.save();ctx.globalCompositeOperation='overlay';ctx.globalAlpha=.78
+      ctx.save();ctx.globalCompositeOperation='overlay';ctx.globalAlpha=.94
       ctx.drawImage(c,0,0,m.W,m.H);ctx.restore()
     },
     sample(x,y,color){

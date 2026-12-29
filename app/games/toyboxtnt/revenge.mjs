@@ -1,4 +1,4 @@
-import {aim,cell,DX,DY,finale,FLIGHT,GHOST_COOLDOWN,RATE} from '../../public/toyboxtnt/rules.js'
+import {aim,cell,DX,DY,finale,FLIGHT,GHOST_COOLDOWN,RATE,canLand} from '../../public/toyboxtnt/rules.js'
 import {resetGear,safeSpot} from './items.mjs'
 
 // Project a player onto the nearest side of the arena.
@@ -40,7 +40,7 @@ export function ghosts(s){
     }
     if(!p.action)continue
     p.action=false
-    if(s.t<g.ready||s.t+FLIGHT>=finale(s))continue
+    if(s.t<g.ready||!canLand(s,s.t))continue
     const {x,y,k}=aim(s,g)
     if(k<0)continue
     g.ready=s.t+GHOST_COOLDOWN

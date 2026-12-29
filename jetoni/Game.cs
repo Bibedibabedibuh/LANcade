@@ -77,6 +77,11 @@ partial class Game {
     public bool bustEnd;
     public int survivor=-1;
     public bool Active {get{return mode=="run"||mode=="demo";}}
+    // Keep the room running until all accepted throws have settled.
+    public bool LastPush {get{return Active&&end!=0&&time>=end;}}
+    public int MovingBoards {
+        get{return players.Count(p=>p.until>time||flights.Any(f=>f.dst==p.id));}
+    }
     public double Push {get{return .72+.68*Math.Cos(time*Math.PI/1150);}}
     int Goal(){return rng.Next(68,166);}
     public Game(){nextPrize=Goal();}
@@ -143,11 +148,18 @@ partial class Game {
         }
         Credit(p,amount);
     }
+    static string TransferError(Player payer,int amount){
+        if(amount<1||amount>50)return "Bitte 1 bis 50 Jetonis wählen.";
+        if(amount>=payer.cash)return "Der letzte Jetoni bleibt beim Geber. Höchstens "+Math.Max(0,payer.cash-1)+" möglich.";
+        return "";
+    }
     public string Deal(Player p,Input c){
         if(!Active||end==0)return "Die Runde läuft noch nicht.";
+        if(LastPush)return "Letzter Schub – die Kasse ist geschlossen.";
         if(c.cmd=="give"){
             if(c.target<0||c.target>=players.Count||c.target==p.id)return "Wähle einen Mitspieler.";
-            if(c.sum<1||c.sum>50||c.sum>p.cash)return "Betrag nicht verfügbar.";
+            string error=TransferError(p,c.sum);
+            if(error!="")return error;
             p.cash-=c.sum;Credit(players[c.target],c.sum);GiftRecord(p,players[c.target],c.sum);Log("gift",p.id,c.target,c.sum);
             return "";
         }
@@ -158,7 +170,8 @@ partial class Game {
             if(notes.Any(a=>a.from==p.id&&a.to==q.id&&a.type!="debt"))return "Es gibt schon eine Anfrage.";
             if(c.cmd=="loan"&&p.used.Contains(q.id))return "Bei diesem Spieler hattest du schon einen Kredit.";
             if(c.cmd=="beg"&&p.beg>time)return "Warte kurz, bevor du wieder bettelst.";
-            if(c.sum<1||c.sum>50)return "Ungültiger Betrag.";
+            string error=TransferError(q,c.sum);
+            if(error!="")return error;
             if(c.cmd=="beg")p.beg=time+15000;
             var req=new Note{id=++seq,from=p.id,to=q.id,type=c.cmd,sum=c.sum,expire=time+60000};
             notes.Add(req);
@@ -178,7 +191,9 @@ partial class Game {
             notes.Remove(n);
             return "Die Anfrage ist verfallen. Der Spieler hat wieder Jetonis.";
         }
-        if(lender.cash<n.sum)return "Dafür fehlen Jetonis.";
+        // Offers do not reserve cash. Recheck the payer even when the borrower accepts.
+        string problem=TransferError(lender,n.sum);
+        if(problem!="")return problem;
         if(c.cmd=="counter"&&!offer)return "Kein Gegenangebot möglich."; if(n.type=="loan"||c.cmd=="counter"){
             if(c.rate<0||c.rate>50)return "Zins zwischen 0 und 50 % wählen.";
             n.rate=c.rate;n.due=n.sum+(n.sum*n.rate+99)/100;n.type=offer?"counter":"offer";n.expire=time+60000; if(offer&&lender.bot)return Deal(lender,new Input{cmd=c.rate>=5?"ok":"no",id=n.id});
@@ -337,7 +352,17 @@ partial class Game {
         if(!Active||end==0)return;
         Land();notes.RemoveAll(n=>n.type!="debt"&&n.expire<=ms);
         RunRaids(ms>=end);
-        if(ms>=end){Finish();return;}
+        if(LastPush){
+            // Settle raids at the gong, then keep the tray and existing effects live.
+            raids.Clear();
+            notes.RemoveAll(n=>n.type!="debt");
+            foreach(var p in players){
+                p.auto=false;
+                if(p.until>ms)Solve(p);
+            }
+            if(flights.Count==0&&players.All(p=>p.until<=ms))Finish();
+            return;
+        }
         foreach(var p in players){
             if(p.until>ms)Solve(p);
             if(p.cash==0&&!p.broke&&p.until<=ms&&FlightCount(p)==0){

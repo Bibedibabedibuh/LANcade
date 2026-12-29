@@ -20,10 +20,11 @@ async function until(fn,ms=15000){
   throw Error('Timeout '+fn+' '+log)
 }
 async function run(){
-  await until(()=>/http:\/\/127\.0\.0\.1:\d+\//.test(log))
+  await until(()=>/http:\/\/127\.0\.0\.1:\d+\//.test(log),60000)
   const url=log.match(/http:\/\/127\.0\.0\.1:\d+\//)[0],invite=url.replace('127.0.0.1','localhost')
   browser=await chromium.launch({channel:'chrome',headless:true})
-  const host=await browser.newPage({viewport:{width:1536,height:926}})
+  const host=await browser.newPage({viewport:{width:1536,height:926},
+    ...mode==='touch'?{hasTouch:true,userAgent:'Mozilla/5.0 LANcadeHandheld/1'}:{}})
   const open='[data-game=rohrkrepierer] .enter',h=host.frameLocator('iframe')
   const snap=(name,page=host)=>page.screenshot({path:dir+mode+'-'+name+'.png'})
   function listen(page){
@@ -36,11 +37,15 @@ async function run(){
     })
   }
   listen(host)
+  if(mode==='edge-en')await host.addInitScript(()=>localStorage.setItem('lancade.language','en'))
   await host.addInitScript(()=>{
+    if(navigator.userAgent.includes('LANcadeHandheld/1'))return
     window.mockButtons=[]
-    Object.defineProperty(navigator,'getGamepads',{value:()=>[{mapping:'standard',connected:true,buttons:window.mockButtons,axes:[]}]})
+    window.mockAxes=[0,0,0,0]
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[{mapping:'standard',connected:true,buttons:window.mockButtons,axes:window.mockAxes}]})
     const draw=CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+      if(this.canvas.id==='field'&&text==='−90')this.canvas.dataset.lossColor=this.fillStyle
       if(this.canvas.id==='field'&&/^\d+(%|,\d s)$/.test(text))this.canvas.dataset.muzzle=text
       return draw.call(this,text,...args)
     }
@@ -50,6 +55,145 @@ async function run(){
   await host.locator(open+':enabled').waitFor()
   assert.equal(await host.locator('[data-game=rohrkrepierer] h3').textContent(),'TANK TANTRUM')
   assert.equal(await host.locator('[data-bind=rohrkrepierer]').textContent(),'Tank Tantrum')
+  if(mode==='pad'){
+    const migrated=await host.evaluate(()=>{
+      const keys=window.LANcadeKeys
+      const layout=keys.padLayout('rohrkrepierer')
+      const old=Object.fromEntries(Object.entries(layout).map(([name,[a,b]])=>[name,['Pad'+a,b==null?null:'Pad'+b]]))
+      delete old.raise;delete old.lower
+      Object.assign(old,{more:['Pad12',null],less:['Pad13',null],shield:['Pad10',null]})
+      localStorage.setItem('lancade.keys.v1.padtest',JSON.stringify({padBindings:{rohrkrepierer:old}}))
+      keys.profile('padtest')
+      return keys.padLayout('rohrkrepierer')
+    })
+    assert.deepEqual([migrated.raise,migrated.lower,migrated.more,migrated.less,migrated.shield],[[12],[13],[34],[35],[10]])
+  }
+  if(mode==='renderer'){
+    const {match}=await import('../app/games/rohrkrepierer/engine.mjs')
+    const {TEAMS}=await import('../app/public/rohrkrepierer/rules.js')
+    const g=match(Array.from({length:12},(_,i)=>({id:String(i)})),{mode:TEAMS,wind:0},314159)
+    const results=await host.evaluate(async g=>{
+      const {painter,muzzleLayout}=await import('/rohrkrepierer/paint.js')
+      const canvas=document.createElement('canvas')
+      canvas.width=1280;canvas.height=720
+      canvas.style.cssText='position:fixed;inset:0;z-index:10000;width:1280px;height:720px'
+      document.body.append(canvas)
+      const c=canvas.getContext('2d',{willReadFrequently:true}),draw=painter(canvas)
+      await Promise.all([0,1,2].map(n=>{
+        const im=new Image();im.src='/rohrkrepierer/'+n+'.png';return im.decode()
+      }))
+      const view={x:0,y:-340,w:2400,h:1350},p=g.players[0]
+      const render=(options={},v=view)=>draw(g,p,g.tick,options,[],null,v)
+      const pixels=()=>c.getImageData(0,0,canvas.width,canvas.height).data
+      function diff(a,b){
+        let changed=0
+        for(let i=0;i<a.length;i+=4)if(Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]))>12)changed++
+        return changed
+      }
+      // Reuse the outer array as in receive(), skip revisions, then force a
+      // full repaint of the same state and compare the resulting pixels.
+      render()
+      const seams=[]
+      for(const i of [1,599,1198,602]){
+        g.columns[i-1]=[402,423,480]
+        g.columns[i]=[530]
+        g.columns[i+1]=[510]
+        g.rev+=3;render()
+        const partial=pixels()
+        g.round++;render()
+        seams.push(diff(partial,pixels()))
+      }
+      g.columns=structuredClone(g.columns);g.rev++;render()
+      const first=pixels()
+      g.settings.map=1;render()
+      const mapDiff=diff(first,pixels())
+      const texts=[],write=c.fillText
+      c.fillText=function(text,x,y,...args){
+        const m=this.getTransform()
+        texts.push({text,x:m.a*x+m.e,y:m.d*y+m.f,size:parseFloat(this.font.split(' ')[1])*m.d})
+        return write.call(this,text,x,y,...args)
+      }
+      const [a,b]=g.players
+      Object.assign(a,{x:1180,y:420,angle:52})
+      Object.assign(b,{x:1250,y:420,angle:52})
+      g.events=[{type:'hit',x:a.x,y:a.y,i:0,t:g.tick,n:14}]
+      render()
+      const team=texts.find(t=>t.text==='DU T1'),other=texts.find(t=>t.text==='2 T2'),hit=texts.find(t=>t.text==='−14')
+      g.events=[{type:'impact',w:0,x:830,y:400,id:123,t:g.tick-4}]
+      render({light:false});const unlit=pixels()
+      render();const light=diff(unlit,pixels())
+      render({reduced:true});const reduced=pixels()
+      render({reduced:true,light:false});const reducedDiff=diff(reduced,pixels())
+      texts.length=0
+      const close={x:870,y:70,w:660,h:371.25}
+      render({},close)
+      const local=texts.map(t=>t.text),noShot=pixels()
+      g.shots=[{id:1,w:0,x:100,y:5,vx:50,vy:0,owner:0}]
+      render({},close)
+      const arrow=diff(noShot,pixels())
+      g.shots=[]
+      const steep=[]
+      for(const angle of [82,90,98]){
+        a.angle=angle;texts.length=0;render({},close)
+        const mark=texts.find(t=>t.text==='DU T1')
+        const center=(a.x-close.x)*canvas.width/close.w
+        // The entire team badge must clear the vertical line through the pivot.
+        steep.push(Math.abs(center-mark.x)-24.5*canvas.width/close.w)
+      }
+      a.angle=52;render()
+      const overlaps=[]
+      let id=200
+      for(const v of [view,close,{x:700,y:80,w:960,h:540}]){
+        for(const reduced of [true,false])for(const angle of [0,52,82,90,98,128,180]){
+          a.angle=angle
+          const layout=muzzleLayout(canvas,v,a,g.L,68,'3,0')
+          g.events=[{id:id++,type:'hit',x:a.x,y:a.y,i:0,t:g.tick,n:45,direct:true}]
+          for(const age of [0,4,12,24,38]){
+            texts.length=0
+            draw(g,a,g.tick+age,{reduced,readout:layout.bounds},[],null,v)
+            const label=texts.find(t=>t.text==='−45')
+            const {x,y,hw,hh}=layout.bounds
+            const dx=Math.abs((x-v.x)*canvas.width/v.w-label.x)
+            const dy=Math.abs((y-v.y)*canvas.height/v.h-(label.y-label.size*.36))
+            if(dx<hw*canvas.width/v.w+label.size*1.37&&dy<hh*canvas.height/v.h+label.size*.64)
+              overlaps.push({angle,age,reduced,w:v.w})
+          }
+        }
+      }
+      // Same blast, wind, pose and event ids. Only a hit that removes HP
+      // should change the pixels on the tank. Damage labels sit outside the crop.
+      const contour=(age,n,reduced=false,dead=false)=>{
+        a.angle=90
+        a.dead=dead?g.tick+120:0
+        g.events=[{id:5000,type:'impact',w:7,x:a.x,y:a.y,i:1,t:g.tick}]
+        if(n===0)g.events.push({id:5001,type:'block',x:a.x,y:a.y,i:a.slot,t:g.tick,side:1,shooters:[1]})
+        if(n>0)g.events.push({id:5002,type:'hit',x:a.x,y:a.y,i:a.slot,t:g.tick,n})
+        draw(g,a,g.tick+age,{reduced},[],null,close)
+        const k=canvas.width/close.w
+        return c.getImageData((a.x-close.x-8)*k,(a.y-close.y-41)*k,16*k,42*k).data
+      }
+      const change=(age,n,reduced,dead)=>diff(contour(age,null,reduced,dead),contour(age,n,reduced,dead))
+      const contourPixels=[change(4,30),change(4,0),change(24,30),change(4,30,true),
+        change(4,30,false,true),change(12,30,false,true)]
+      contour(4,30)
+      return {seams,mapDiff,team,other,hit,local,light,reducedDiff,arrow,steep,overlaps,contourPixels}
+    },JSON.parse(JSON.stringify({...g,tick:60,round:1,settings:{map:0}})))
+    console.log(results)
+    assert.ok(results.seams.every(n=>n<10))
+    assert.ok(results.mapDiff>10000)
+    assert.ok(results.team.size>=11&&Math.abs(results.team.y-results.other.y)>16)
+    assert.ok(results.hit.y<Math.min(results.team.y,results.other.y)-10)
+    assert.ok(results.local.includes('DU T1')&&results.local.length<12)
+    assert.ok(results.steep.every(gap=>gap>0))
+    assert.deepEqual(results.overlaps,[])
+    assert.ok(results.light>200&&results.reducedDiff===0&&results.arrow>0)
+    const [hurt,blocked,expired,reduced,fatal,gone]=results.contourPixels
+    assert.ok(hurt>100&&reduced>100&&fatal>100)
+    assert.deepEqual([blocked,expired,gone],[0,0,0])
+    await host.locator('body > canvas').screenshot({path:dir+'renderer-teams.png'})
+    assert.deepEqual(errors,[])
+    return
+  }
   if(mode==='effects'){
     // Keep this deterministic, independent of which weapons the live server drops.
     const {match,tick}=await import('../app/games/rohrkrepierer/engine.mjs')
@@ -199,11 +343,13 @@ async function run(){
     console.log('OK · Endspurt, letzter Schuss, Sudden Death und automatisches Zuschauen')
     return
   }
-  if(mode==='reserve'||mode==='combat'){
+  if(mode==='edge'||mode==='edge-en'||mode==='refill'||mode==='pad'||mode==='touch'||mode==='reserve'||mode==='combat'||mode==='recap'||mode==='feel'){
     // Keep the new weapons on screen together, using the real engine and client.
     const {match,tick,input,resolve}=await import('../app/games/rohrkrepierer/engine.mjs')
     const {SHEEP,BANANA,SQUAD,NAPALM,surface,drops,BOUNCE,STRIKE,TELEPORT,lead}=await import('../app/public/rohrkrepierer/rules.js')
-    const g=match([{id:'a',name:'Pilot'},{id:'b',name:'Blitz'}],{wind:0})
+    const edge=mode==='edge'||mode==='edge-en'
+    const g=edge||mode==='refill'?match(Array.from({length:12},(_,i)=>({id:'s'+i,name:'Wolkenkratzer'+(10+i)})),{mode:1,wind:8},4141)
+      :match([{id:'a',name:'Pilot'},{id:'b',name:'Blitz'}],{wind:0})
     g.tick=60;g.dropAt=Infinity
     g.columns=g.columns.map((_,i)=>[Math.round(420+30*Math.cos(i*.024))])
     const [me,enemy]=g.players
@@ -214,6 +360,14 @@ async function run(){
       g.shots.push({w,x,y:surface(g,x)-1,vx:10,vy:130,id:++g.serial,born:1,owner:0,origin:160,angle:52,power:60})
     }
     for(let i=0;i<64;i++)tick(g)
+    if(edge||mode==='touch'||mode==='refill'){
+      await host.setViewportSize({width:844,height:390})
+      Object.assign(g,{tick:60,end:660,shots:[],events:[],squads:[],zones:[]})
+      g.columns=g.columns.map((_,i)=>[i<604?420:480])
+      g.original=g.columns.map(a=>a[0])
+      Object.assign(me,{x:1196,y:420,lives:1,hp:90,lock:0})
+      Object.assign(enemy,{x:950,y:420,score:123})
+    }
     if(mode==='combat'){
       Object.assign(g,{tick:g.contestAt-1,wind:5,events:[],shots:[],squads:[]})
       Object.assign(me,{special:TELEPORT,reserve:[SHEEP,BOUNCE,STRIKE]})
@@ -223,13 +377,22 @@ async function run(){
       for(const [w,x] of [[5,302],[SQUAD,750]])g.packs.push({id:++g.serial,x,y:241,air:true,end:g.end,w})
       g.packs[0].y=330
     }
+    if(mode==='feel'){
+      Object.assign(g,{tick:60,shots:[],events:[],squads:[]})
+      Object.assign(me,{angle:0,goal:0,weapon:0,power:68,hp:100})
+    }
+    if(mode==='pad'){
+      Object.assign(g,{tick:60,shots:[],events:[],squads:[],zones:[]})
+      Object.assign(me,{angle:128,goal:128,weapon:0,power:68,special:TELEPORT,reserve:[],lock:90})
+    }
     let publish
     const fireActions=[]
     await host.routeWebSocket('**/socket/rohrkrepierer*',ws=>{
-      publish=()=>ws.send(JSON.stringify({type:'state',state:{...g,wanted:lead(g.players,g.bounty).wanted,phase:'running',round:1,settings:{map:0},hostId:me.id}}))
+      publish=()=>ws.send(JSON.stringify({type:'state',state:{...g,personal:{block:me.block,comparison:me.comparison,lastKO:me.lastKO},wanted:lead(g.players,g.bounty).wanted,phase:'running',round:1,settings:{map:0},hostId:me.id}}))
       ws.onMessage(raw=>{
         const m=JSON.parse(raw)
         if(['down','up','trigger'].includes(m.action))fireActions.push(m.action)
+        if(mode==='feel'&&m.action==='down')g.tick=62
         if(m.type==='input'){input(g,me,m);publish()}
       })
       ws.send(JSON.stringify({type:'welcome',id:me.id}))
@@ -237,6 +400,229 @@ async function run(){
     })
     await host.click(open)
     const item=w=>h.locator('#reserve button[data-id="'+w+'"]')
+    if(mode==='pad'){
+      const field=h.locator('#field'),cursor=h.locator('#reticle')
+      await field.waitFor()
+      const frame=host.frames().find(f=>f.url().includes('/rohrkrepierer/'))
+      const button=(i,pressed)=>frame.evaluate(([i,pressed])=>window.mockButtons[i]={pressed},[i,pressed])
+      const stick=(i,value)=>frame.evaluate(([i,value])=>window.mockAxes[i]=value,[i,value])
+      await frame.evaluate(()=>window.focus())
+      await button(12,true);await until(()=>me.goal===90)
+      await button(12,false);await button(13,true);await until(()=>me.goal>95)
+      await button(13,false);assert.equal(me.power,68)
+      await stick(2,1);await until(()=>me.goal===0);await stick(2,0)
+      await button(12,true);await until(()=>me.goal>6);await button(12,false)
+      await button(13,true);await until(()=>me.goal<3);await button(13,false)
+      assert.equal(me.power,68)
+      await stick(1,-1);await until(()=>me.power>69);await stick(1,0)
+      await button(4,true);await until(()=>me.weapon===TELEPORT);await button(4,false)
+      await cursor.waitFor()
+      await button(7,true);await sleep(180);await button(7,false);await sleep(120)
+      assert.equal(me.special,TELEPORT);assert.equal(me.since,null)
+      g.tick=95;publish()
+      const start=(await cursor.boundingBox()).x
+      await stick(2,1);await sleep(290);await stick(2,0)
+      assert.ok((await cursor.boundingBox()).x>start+20)
+      const beforeKey=(await cursor.boundingBox()).x
+      await host.keyboard.down('ArrowLeft');await sleep(160);await host.keyboard.up('ArrowLeft')
+      await snap('crosshair')
+      const box=await field.boundingBox(),spot=await cursor.boundingBox()
+      assert.ok(spot.x<beforeKey)
+      const x=(spot.x+spot.width/2-box.x)*2400/box.width
+      await button(7,true);await sleep(180);await button(7,false)
+      await until(()=>me.special===null)
+      assert.ok(Math.abs(me.x-x)<1)
+      await cursor.waitFor({state:'hidden'})
+      assert.deepEqual(fireActions,[])
+      assert.deepEqual(errors,[])
+      console.log('OK · D-Pad, linker Stick, Teleport mit rechtem Stick und RT')
+      return
+    }
+    if(mode==='refill'){
+      await h.locator('#field').waitFor()
+      assert.equal(await item(TELEPORT).count(),0)
+      Object.assign(me,{lives:2,hp:1,safe:0})
+      resolve(g,[{id:++g.serial,owner:1,target:0,w:0,x:me.x,y:me.y-10,origin:enemy.x}])
+      publish()
+      await h.locator('#banner').filter({hasText:'Wiedereinstieg'}).waitFor()
+      for(let i=0;i<120;i++)tick(g)
+      assert.equal(me.dead,0)
+      publish()
+      await item(TELEPORT).filter({hasText:'+1'}).waitFor()
+      assert.equal(await item(TELEPORT).getAttribute('aria-pressed'),'false')
+      await snap('last-life')
+      await item(TELEPORT).click()
+      await until(()=>me.weapon===TELEPORT)
+      for(let i=0;i<180;i++)tick(g)
+      publish()
+      await item(TELEPORT).filter({hasText:'×1'}).waitFor()
+      const cursor=h.locator('#reticle'),field=h.locator('#field')
+      await cursor.waitFor()
+      const box=await field.boundingBox()
+      const point=x=>host.mouse.move(box.x+x*box.width/2400,box.y+box.height*.52)
+      await point(me.x)
+      await h.locator('#reticle.blocked').waitFor()
+      await snap('blocked')
+      await host.keyboard.press('KeyJ')
+      assert.ok(me.special===TELEPORT||me.reserve.includes(TELEPORT))
+      await host.keyboard.press('Digit1')
+      await cursor.waitFor({state:'hidden'})
+      await item(TELEPORT).click()
+      await cursor.waitFor()
+      const {teleportLanding}=await import('../app/public/rohrkrepierer/rules.js')
+      const x=Array.from({length:20},(_,i)=>200+i*90).find(x=>teleportLanding(g,me,x))
+      await point(x)
+      await h.locator('#reticle:not(.blocked)').waitFor()
+      await snap('crosshair')
+      await host.mouse.down();await host.mouse.up()
+      await until(()=>g.events.some(e=>e.type==='warp'&&e.i===me.slot))
+      assert.ok(Math.abs(me.x-x)<4)
+      assert.equal(g.shots.some(s=>s.w===TELEPORT),false)
+      await item(TELEPORT).waitFor({state:'detached'})
+      assert.deepEqual(errors,[])
+      console.log('OK · letzter Teleport, Hinweis, Auswahl und Verbrauch')
+      return
+    }
+    if(mode==='touch'){
+      const field=h.locator('#field')
+      await field.waitFor()
+      await h.locator('#life').filter({hasText:'90'}).waitFor()
+      const box=await field.boundingBox()
+      const x=box.x+box.width*.36,y=box.y+box.height*.52
+      const session=await host.context().newCDPSession(host)
+      await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
+      await until(()=>me.since===g.tick)
+      await session.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]})
+      // The next input is an ordered barrier, so cancellation must already have arrived.
+      await field.press('KeyK')
+      await until(()=>me.shield>0)
+      assert.equal(me.since,null)
+      assert.equal(me.shots,0)
+      await host.touchscreen.tap(x,y)
+      await until(()=>me.shots===1)
+      assert.deepEqual(fireActions,['down','down','up'])
+      g.tick=me.lock;me.special=TELEPORT;publish()
+      await item(TELEPORT).tap()
+      await h.locator('#reticle').waitFor()
+      await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
+      await session.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]})
+      await field.press('KeyK')
+      assert.equal(me.special,TELEPORT)
+      await host.touchscreen.tap(x,y)
+      await until(()=>me.shots===2)
+      assert.ok(Math.abs(me.x-2400*.36)<4)
+      assert.deepEqual(errors,[])
+      console.log('OK · Handheld, Touchabbruch und erneutes Feuern')
+      return
+    }
+    if(edge){
+      const field=h.locator('#field')
+      await field.waitFor()
+      resolve(g,[7,SHEEP].map((w,i)=>({id:++g.serial,owner:i+1,target:0,w,x:1196+i*2,y:405,origin:950})))
+      publish()
+      await h.locator('#watch').waitFor()
+      await field.locator('xpath=self::*[@data-loss-color]').waitFor()
+      const notice=h.locator('#elimination')
+      await notice.filter({hasText:mode==='edge'?'Du bist raus · Du schaust #2 zu':'You’re out · Watching #2'}).waitFor()
+      for(const [width,height] of [[844,390],[1280,720],[1920,1080],[390,844],[844,390]]){
+        await host.setViewportSize({width,height})
+        const info=await field.evaluate(async canvas=>{
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+          const box=id=>document.getElementById(id).getBoundingClientRect()
+          const r=box('feedback')
+          const collisions=['phase','watch','hud','reserve','nav','vitals','options','banner'].filter(id=>{
+            const q=box(id)
+            return q.width&&q.height&&r.left<q.right&&r.right>q.left&&r.top<q.bottom&&r.bottom>q.top
+          })
+          const w=box('watch'),wanted=box('wanted')
+          if(w.left<wanted.right&&w.right>wanted.left&&w.top<wanted.bottom&&w.bottom>wanted.top)collisions.push('watch/wanted')
+          return {recap:box('feedback').height>0,overlap:box('phase').bottom>w.top,
+            collisions,inside:r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,
+            loss:canvas.dataset.lossColor,foreign:box('awards').height>0}
+        })
+        await snap('ko-'+width)
+        assert.deepEqual(info,{recap:true,overlap:false,loss:'#ff8d88',foreign:false,collisions:[],inside:true})
+      }
+      assert.match(await h.locator('#feedback').textContent(),/−78.*−12/)
+      await h.locator('#next').click()
+      await h.locator('#follow').filter({hasText:'Wolkenkratzer12'}).waitFor()
+      await notice.filter({hasText:'#3'}).waitFor()
+      await h.locator('#options').click()
+      await h.locator('#say').uncheck()
+      await h.locator('#prefs form button').click()
+      await h.locator('#feedbackText:empty').waitFor({state:'attached'})
+      assert.equal(await notice.isVisible(),true)
+      g.tick=me.lastKO.t+120
+      publish()
+      await notice.waitFor({state:'hidden'})
+      assert.equal(await h.locator('#watch').isVisible(),true)
+      assert.deepEqual(errors,[])
+      console.log('OK · eigenes KO, Zuschauerwechsel, vier Größen, Sprüche aus und Ablauf')
+      return
+    }
+    if(mode==='feel'){
+      await h.locator('#field').waitFor()
+      await host.keyboard.down('KeyJ')
+      await until(()=>me.since===62)
+      g.tick=69;publish()
+      await h.locator('#power').filter({hasText:/↻ 68 %|…/}).waitFor()
+      assert.equal(await h.locator('#pressure').evaluate(el=>el.style.getPropertyValue('--pct')),'68%')
+      await host.keyboard.up('KeyJ')
+      await until(()=>me.shots===1)
+      assert.equal(me.power,68)
+      await h.locator('#reload').waitFor()
+      // Record the short flash inside the frame instead of polling it
+      // across the browser connection after it may already be gone.
+      await h.locator('#reload').evaluate(el=>{
+        new MutationObserver(()=>{
+          if(el.classList.contains('denied'))el.dataset.flashed='yes'
+        }).observe(el,{attributes:true,attributeFilter:['class']})
+      })
+      await host.keyboard.down('KeyJ')
+      await h.locator('#reload[data-flashed=yes]:not(.denied)').waitFor()
+      await host.keyboard.up('KeyJ')
+      assert.deepEqual(fireActions,['down','up'])
+      g.shots=[];g.tick+=10;me.shield=g.tick+90;me.absorb=50
+      const hit=()=>resolve(g,[{id:++g.serial,owner:1,target:0,w:0,x:me.x,y:me.y-10,origin:enemy.x}])
+      hit();publish()
+      await h.locator('#feedback.guarded').filter({hasText:'45 geblockt'}).waitFor()
+      assert.equal(me.hp,100)
+      g.tick+=12;hit();publish()
+      await h.locator('#feedback.guarded').filter({hasText:/^5 geblockt$/}).waitFor()
+      assert.equal(me.hp,60)
+      await snap('partial')
+      g.tick+=39;publish()
+      await h.locator('#feedback.guarded').waitFor({state:'detached'})
+      assert.deepEqual(errors,[])
+      console.log('OK · Wiederholung, gesperrtes Feuer, Voll- und Teilblock')
+      return
+    }
+    if(mode==='recap'){
+      await h.locator('#field').waitFor()
+      Object.assign(me,{power:75,comparison:{w:2,angle:52,power:68,t:g.tick,x:430,y:406,origin:160,kind:'middle'}})
+      publish()
+      await h.locator('#last').filter({hasText:'+7 %'}).waitFor()
+      await snap('shot')
+      await h.locator('#options').click()
+      await h.locator('#compare').uncheck()
+      await h.locator('#last:empty').waitFor({state:'attached'})
+      await h.locator('#compare').check()
+      await h.locator('#prefs form button').click()
+      await host.setViewportSize({width:390,height:844})
+      me.comparison.moved=true
+      publish()
+      await h.locator('#last').filter({hasText:'Standort geändert'}).waitFor()
+      await snap('moved')
+      me.hp=6
+      resolve(g,[{id:++g.serial,owner:1,target:0,w:0,x:me.x,y:me.y-10,origin:enemy.x}])
+      publish()
+      await h.locator('#feedback').filter({hasText:'Blitz ✦ Kesselbolzen −6'}).waitFor()
+      assert.equal(await h.locator('#elimination').textContent(),'')
+      await snap('ko')
+      assert.deepEqual(errors,[])
+      console.log('OK · HUD +7, Standort, Option, KO')
+      return
+    }
     if(mode==='combat'){
       await h.locator('#incoming').waitFor()
       assert.match(await h.locator('#wanted').textContent(),/Blitz.*\+2/)
@@ -271,6 +657,8 @@ async function run(){
       assert.equal(await h.locator('#mobile').count(),0)
       assert.equal(await h.locator('#reduced').count(),0)
       assert.equal(await h.locator('#play.reduced').count(),1)
+      assert.equal(await h.locator('#light').isDisabled(),true)
+      assert.equal(await h.locator('#light').isChecked(),false)
       await h.locator('#prefs form button').click()
       await host.setViewportSize({width:390,height:844})
       await snap('mobile')
@@ -325,6 +713,9 @@ async function run(){
     assert.equal(me.special,BANANA)
     await h.locator('#options').click()
     assert.equal(await h.locator('#mobile').count(),0)
+    assert.equal(await h.locator('#light').isChecked(),true)
+    await h.locator('#light').uncheck()
+    assert.equal(await h.locator('#light').evaluate(()=>JSON.parse(localStorage.getItem('kessel.v1')).light),false)
     await h.locator('#prefs form button').click()
     await host.setViewportSize({width:390,height:844})
     await item(SQUAD).click()
@@ -364,6 +755,33 @@ async function run(){
   assert.equal(await host.locator('#roomTitle').textContent(),'Tank Tantrum')
   assert.equal(await h.locator('#setup h1').textContent(),'TANK TANTRUM')
   assert.equal(await h.locator('title').textContent(),'Tank Tantrum · Kesselcup')
+  if(mode==='check'){
+    await h.locator('#variant').selectOption('2')
+    await h.locator('#room-page-2').scrollIntoViewIfNeeded()
+    for(let n=2;n<=5;n++){
+      await h.locator('#add').click()
+      await until(()=>state?.players.length===n)
+    }
+    await h.locator('#lineup button').filter({hasText:'3 gegen 2'}).waitFor()
+    assert.ok(await h.locator('#start').isDisabled())
+    assert.ok(await h.locator('#readyToggle').isHidden())
+    await snap('uneven')
+    await h.locator('#lineup button').filter({hasText:'+ 1 Bot'}).click()
+    await until(()=>state.plan.sizes.join()==='3,3')
+    await h.locator('#start:enabled').waitFor()
+    await snap('even')
+    await h.locator('#add').click()
+    await h.locator('#lineup button').filter({hasText:'bestätigen'}).click()
+    await until(()=>state.players.length===7&&!state.plan.blocked)
+    const plan=state.plan.members
+    await readyAll(browser)
+    await h.locator('#start:enabled').click()
+    await until(()=>state.phase==='running')
+    assert.deepEqual(state.players.map(({id,team})=>({id,team})),plan)
+    assert.deepEqual(errors,[])
+    console.log('OK · Teamcheck')
+    return
+  }
   if(mode==='phone'){
     await host.keyboard.press('F2')
     await host.locator('#keySettings[open]').waitFor()
@@ -392,13 +810,13 @@ async function run(){
   await h.locator('#room-page-2').scrollIntoViewIfNeeded()
   if(!guest)await h.locator('#add').click()
   if(!['duel','session','loot'].includes(mode)){
-    await h.locator('#level').selectOption('2')
-    await h.locator('#add').click()
-    await h.locator('#level').selectOption('0')
-    await h.locator('#add').click()
-    await h.locator('#level').selectOption('1')
     await h.locator('#fill').click()
     await until(()=>state?.players.length===12)
+    // Difficulty is now set per seat in the shared lobby.
+    for(const [i,level] of [2,0].entries()){
+      await h.locator('#roster select[data-bot]').nth(i).selectOption(String(level))
+      await until(()=>state.players.filter(p=>p.bot!=null)[i]?.bot===level)
+    }
   }
   await snap('setup')
   await readyAll(browser)
@@ -546,6 +964,13 @@ async function run(){
     await snap('places')
     if(mode==='full')await h.locator('#skipReport').click()
     await h.locator('#details').click({timeout:30000})
+    if(mode==='full'){
+      assert.match(await h.locator('#reportMeta').textContent(),/4 gegen 4 gegen 4/)
+      if(state.personal?.lastKO){
+        await h.locator('#lastKO summary').click()
+        await h.locator('#lastKO p').waitFor()
+      }
+    }
     await snap('stats')
     await h.locator('#statistics button').click()
     assert.ok(state.report.awards.length<=5&&state.report.awards.every(a=>a.honor&&a.points===0))

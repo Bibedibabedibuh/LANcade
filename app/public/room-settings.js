@@ -5,7 +5,7 @@ import {chaosOptions} from './brickstorm/chaos-options.js'
 // Keep the default values independent of the current room and its leader.
 export const nativePresets={
   galopp:{fields:{course:'classic'}},
-  bugbusters:{fields:{mode:'sprint',bugs:'15',speed:'650',seconds:'120',four:false,repeat:false}},
+  bugbusters:{fields:{mode:'sprint',bugs:'15',speed:'650',seconds:'120',wins:'1',hold:false,four:false,repeat:false}},
   brickstorm:{
     groups:{rules:['#rules','value','storm'],goal:['#goal','value','last']},
     fields:{speed:'2',minutes:'3',wins:'1',strength:'1',same:true,extra:false,chain:false,
@@ -21,11 +21,12 @@ export const nativePresets={
   hoehenrausch:{fields:{seconds:'120',contact:'1',powers:'1',assist:'1',hazards:'1',course:''}},
   jetoni:{fields:{mins:'5 min',startCash:'50',rubberBand:true}},
   jetpackjumble:{fields:{mode:'party'}},
-  jumpprix:{fields:{track:'cloud',zone:'all',targetCount:'5',minutes:'15',events:'on',areaCount:'1',contest:'mixed',weather:'clear',daylight:'cycle'}},
+  jumpprix:{fields:{zone:'all',targetCount:'5',minutes:'15',events:'on',areaCount:'1',contest:'mixed',weather:'clear',daylight:'cycle'}},
   kickring:{groups:{
     size:['#size','value','1'],ballCount:['#ballCount','value','1'],obstacles:['#obstacles','value','0'],
-    minutes:['#minutes','value','120'],stunMs:['#stunMs','value','820']
+    minutes:['#minutes','value','120'],stunMs:['#stunMs','value','820'],goalMs:['#goalMs','value','2050']
   }},
+  funtracks:{fields:{raceMode:'solo',sprintMinutes:'5',track:'0',daylight:'original',mirror:false,weather:false,obstacles:true}},
   motocross:{fields:{raceMode:'classic',trackDesign:'alpine'}},
   panic:{groups:{modes:['#modes','mode','time']},fields:{speed:'1',gameLevel:'1'}},
   rohrkrepierer:{fields:{variant:'0',teams:'2',map:'0',duration:'180',wind:'5',bounty:'2',tiebreak:false}},

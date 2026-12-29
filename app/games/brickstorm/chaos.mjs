@@ -34,6 +34,10 @@ export class Chaos{
         if(this.name==='Blitzduell')b.duelStart=b.lines
       }
     }else if(now>=this.end){
+      // Inputs since the previous tick still belong to the closing duel.
+      // Resolve them before clearing duel state, before this tick's gravity.
+      this.resolve(now,players)
+      if(now<this.end)return
       for(const {board:b} of players)b.event=null
       this.schedule(this.start+30000+Math.floor(Math.random()*30001))
     }
@@ -41,7 +45,7 @@ export class Chaos{
   resolve(now,players){
     if(this.name!=='Blitzduell'||!this.end||this.result)return
     // Every board is evaluated together. Simultaneous winners all get the prize.
-    const winners=players.filter(p=>!p.quit&&p.board.lines-p.board.duelStart>=4)
+    const winners=players.filter(p=>!p.quit&&p.board.event==='Blitzduell'&&p.board.lines-p.board.duelStart>=4)
     if(!winners.length)return
     for(const p of winners)p.board.score+=1000
     this.result=winners.map(p=>p.name).join(' & ')

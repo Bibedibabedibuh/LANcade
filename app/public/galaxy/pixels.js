@@ -1,6 +1,7 @@
 // Original 5 x 7 glyphs. Each number is one row, most significant bit first.
 // Keep the strokes hard-edged at fractional zoom by snapping both endpoints.
 const font={
+  '…':[0,0,0,0,0,0,21],
   A:[14,17,17,31,17,17,17],B:[30,17,17,30,17,17,30],C:[15,16,16,16,16,16,15],
   D:[30,17,17,17,17,17,30],E:[31,16,16,30,16,16,31],F:[31,16,16,30,16,16,16],
   G:[15,16,16,23,17,17,15],H:[17,17,17,31,17,17,17],I:[14,4,4,4,4,4,14],
@@ -84,13 +85,20 @@ digits.forEach((g,i)=>detailed.set(font[i],g))
 const runs=new Map()
 function spans(rows,width){
   if(!runs.has(rows)){
-    const parts=[]
+    const parts=[],last=new Map()
     rows.forEach((value,j)=>{
       for(let i=0;i<width;){
         if(!(value&(1<<(width-1-i)))){i++;continue}
         const start=i++
         while(i<width&&(value&(1<<(width-1-i))))i++
-        parts.push([start,i,j])
+        // Join identical runs on adjacent rows before snapping their outer edges.
+        const key=start*(width+1)+i,prev=last.get(key)
+        if(prev&&prev[3]===j)prev[3]++
+        else{
+          const part=[start,i,j,j+1]
+          parts.push(part)
+          last.set(key,part)
+        }
       }
     })
     runs.set(rows,parts)
@@ -127,9 +135,9 @@ export function label(c,value,x,y,color='#edf5ff',size=10,align='left',maxAdvanc
       continue
     }
     const width=Math.max(cols,round((i+1)*advance)-round(i*advance)-Math.max(1,round(advance/(baseCols+1))))
-    for(const [a,b,j] of spans(hd?refine(g,baseCols):g,cols)){
+    for(const [a,b,j,end] of spans(hd?refine(g,baseCols):g,cols)){
       const l=round(a*width/cols),t=round(j*height/rows)
-      c.fillRect(left+l,top+t,round(b*width/cols)-l,round((j+1)*height/rows)-t)
+      c.fillRect(left+l,top+t,round(b*width/cols)-l,round(end*height/rows)-t)
     }
   }
 }

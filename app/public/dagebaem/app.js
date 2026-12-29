@@ -15,6 +15,16 @@ import { renderArena, portraitSVG } from "./renderer.js";
 const $ = (id) => document.getElementById(id);
 const party = window.parent.PARTY;
 const audio = arenaAudio();
+const english = document.documentElement.lang === "en";
+const damageFormat = new Intl.NumberFormat(english ? "en" : "de", {
+  maximumFractionDigits: 2,
+});
+const scoring = english
+  ? "Damage counts HP actually lost. Simultaneous hits share it proportionally. Only the single largest contribution earns the KO. Only displayed values are rounded."
+  : "Als Schaden zählen verlorene LP. Gleichzeitige Treffer teilen sie anteilig. Den K.o. erhält nur, wer eindeutig am meisten dazu beiträgt. Nur die Anzeige rundet.";
+$("hitRules").textContent = english
+  ? "Gold arrows mark your health bar. The outline shows your input. The message above your keys shows the result and your share of damage. Crouching reduces punches and sweeps, but specials break through. Release crouch to attack. Attacks in the same step count together. If the last opponents fall together, they share first place."
+  : "Goldene Pfeile markieren deinen LP-Balken. Der Rahmen zeigt deinen Tastendruck. Über den Tasten siehst du das Ergebnis und deinen Schadensanteil. Ducken schwächt Schläge und Flächenangriffe ab. Spezialangriffe kommen durch. Zum Angreifen aufstehen. Treffer im selben Spielschritt zählen gleichzeitig. Fallen die letzten Gegner zusammen, teilen sie sich Platz eins.";
 if (!party) location.replace("/");
 let watching = false;
 let selected = "mcgregor",
@@ -198,7 +208,7 @@ function updatePreview() {
     large: "GROSSE ARENA",
   }[size];
   refreshModeControls();
-  updateTeamLegend(preview);
+  if (!match) updateTeamLegend(preview);
 }
 function allowedCounts(nextMode = mode, nextSize = teamSize) {
   const step = nextMode === "ffa" ? 1 : nextSize;
@@ -252,7 +262,8 @@ function refreshModeControls() {
 }
 function updateTeamLegend(state) {
   const legend = $("teamLegend");
-  legend.hidden = state.mode !== "teams";
+  const hidden = state.mode !== "teams";
+  if (legend.hidden !== hidden) legend.hidden = hidden;
   if (legend.hidden) return;
   const activeTeams = TEAMS.filter((team) =>
     state.players.some((p) => p.teamId === team.id),
@@ -337,7 +348,52 @@ function loadPadLayouts() {
     report: party.keys.padLayout("dagebaemReport"),
   };
 }
-const padTaps = new Set();
+const taps = new Map();
+const tapActions = ["jump", "normal", "area", "special"];
+const inputLights = new Map();
+function lightOff(action) {
+  clearTimeout(inputLights.get(action));
+  inputLights.delete(action);
+  $(action + "Ready").classList.remove("pressed");
+}
+function tap(action, pad) {
+  if (!tapActions.includes(action) || !online || watching || match?.phase !== "fight" ||
+      !match.players.some(p => p.id === localId && p.hp > 0)) return;
+  taps.set(action, { at: performance.now(), pad });
+  clearTimeout(inputLights.get(action));
+  $(action + "Ready").classList.add("pressed");
+  inputLights.set(action, setTimeout(() => lightOff(action), 100));
+}
+function discardPadTaps() {
+  for (const [action, press] of taps) if (press.pad) taps.delete(action);
+}
+let lastRound = 0, lastStrike = -1, strikeTimer;
+function hideStrike() {
+  clearTimeout(strikeTimer);
+  $("strikeResult").hidden = true;
+}
+function confirmStrike(msg) {
+  // One attack per seat per tick, including multi-target attacks.
+  if (msg.round < lastRound || (msg.round === lastRound && msg.tick <= lastStrike)) return;
+  lastRound = msg.round;
+  lastStrike = msg.tick;
+  if (match?.phase !== "fight" || watching || document.hidden ||
+      document.querySelector("dialog[open]")) return;
+  lightOff(msg.action);
+  const result = $("strikeResult");
+  const parts = [];
+  if (msg.hits) parts.push(english ? (msg.hits === 1 ? "Hit" : msg.hits + " hits")
+    : (msg.hits === 1 ? "Treffer" : msg.hits + " Treffer"));
+  if (msg.blocks) parts.push(msg.blocks === 1 && !msg.hits ?
+    (english ? "Blocked" : "Geblockt") : msg.blocks + (msg.blocks === 1 ? " Block" : " Blocks"));
+  if (parts.length) parts.push(damageFormat.format(msg.damage) + (english ? " HP" : " LP"));
+  result.textContent = parts.join(" · ") || (english ? "Miss" : "Vorbei");
+  result.dataset.kind = msg.hits ? "hit" : msg.blocks ? "block" : "miss";
+  result.hidden = false;
+  if (diagnostic) diagnostic.strike = msg;
+  clearTimeout(strikeTimer);
+  strikeTimer = setTimeout(hideStrike, 320);
+}
 function showPadHints(active) {
   if (usingPad === active) return;
   usingPad = active;
@@ -377,7 +433,7 @@ function pollPad() {
     padPhase = phase;
     padDirection = "";
     previousPad = {};
-    padTaps.clear();
+    discardPadTaps();
     updateKeyHints();
   }
   const pad = currentPad(padLayouts[phase], previousPad);
@@ -386,7 +442,7 @@ function pollPad() {
     previousPad = {};
     padDirection = "";
     waitForRelease = false;
-    padTaps.clear();
+    discardPadTaps();
     return;
   }
   const last = previousPad;
@@ -398,7 +454,7 @@ function pollPad() {
     if (focused && !waitForRelease && pressed(phase === "report" ? "reportBack" : "close")) dialog.close();
     waitForRelease = active;
     padDirection = "";
-    padTaps.clear();
+    discardPadTaps();
     return;
   }
   if (waitForRelease && active) return;
@@ -424,17 +480,19 @@ function pollPad() {
     }
   } else if (match?.phase === "fight") {
     // Keep short taps between the display frames and the 30 Hz input packets.
-    for (const action of ["jump", "normal", "area", "special"])
-      if (pressed(action)) padTaps.add(action);
+    for (const action of tapActions)
+      if (pressed(action) && ![...keys.values()].includes(action)) tap(action, true);
     return pad;
   }
 }
 function input(pad) {
-  if (document.querySelector("dialog[open]")) return {};
+  if (document.querySelector("dialog[open]")) return { cancel: true };
   // Keep both physical keys until released, even when they share an action.
   const held = new Set(keys.values());
-  for (const action of padTaps) held.add(action);
-  padTaps.clear();
+  const impulses = {};
+  const now = performance.now();
+  for (const [action, press] of taps) if (now - press.at < 100) impulses[action] = true;
+  taps.clear();
   if (pad) {
     for (const action of combatActions) if (pad[action]) held.add(action);
   }
@@ -445,6 +503,7 @@ function input(pad) {
     y += pad.y;
   }
   return {
+    taps: impulses,
     x: Math.max(-1, Math.min(1, x)),
     y: Math.max(-1, Math.min(1, y)),
     normal: held.has("normal"),
@@ -508,16 +567,22 @@ window.addEventListener("keydown", (e) => {
   if (action) {
     e.preventDefault();
     showPadHints(false);
-    if (!e.repeat) keys.set(e.code, action);
+    if (!e.repeat) {
+      if (![...keys.values()].includes(action) && !previousPad[action]) tap(action, false);
+      keys.set(e.code, action);
+    }
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 function clearInput() {
-  padTaps.clear();
+  taps.clear();
+  for (const action of inputLights.keys()) lightOff(action);
+  hideStrike();
   keys.clear();
   if (online && room && !watching)
     send({
       type: "input",
+      cancel: true,
       x: 0,
       y: 0,
       jump: false,
@@ -548,7 +613,6 @@ function begin(state) {
   $("playerHud").hidden = watching;
   $("modeTag").textContent =
     state.mode === "teams" ? `${state.teamSize}ER TEAMS` : "ALLE GEGEN ALLE";
-  updateTeamLegend(state);
   $("playBtn").disabled = true;
   $("playBtn").innerHTML = "KAMPF LÄUFT <span>◉</span>";
   window.focus();
@@ -599,67 +663,90 @@ $("exitBtn").onclick = $("leaveRoomBtn").onclick = async () => {
   party.back();
 };
 function showResult() {
+  if (!match.report) return;
   const host=room?.hostId===localId,team=match.mode==='teams'
+  const report = {
+    ...match.report,
+    awards: match.report.awards.map(a => ({ ...a, result: damageFormat.format(a.result) })),
+  };
   const rows=match.players.map(p=>{
     const fighter=FIGHTERS.find(f=>f.id===p.fighterId)?.name
     const group=team?TEAMS.find(t=>t.id===p.teamId)?.name:''
     return {...p,own:p.id===localId,hint:group||fighter,detail:[group,fighter,p.kills+' K.o.'].filter(Boolean).join(' · '),
-      values:[p.kills,Math.round(p.damage),Math.round(100*p.hp/p.maxHp)+' %']}
+      values:[p.kills,damageFormat.format(p.damage),Math.round(100*p.hp/p.maxHp)+' %']}
   }).sort((a,b)=>a.rank-b.rank)
-  podium.present({rows,report:match.report,send,host,session:party.session,canAdvance:!watching,
+  podium.present({rows,report,description:scoring,send,host,session:party.session,canAdvance:!watching,
     columns:['K.o.','Schaden','LP'],again:host&&(()=>send({type:'start'})),back:host&&(()=>send({type:'lobby'})),
-    summary:leaders=>team?{label:new Set(leaders.map(p=>p.teamId)).size===1?'Siegerteam':'Geteilter Sieg',
-      name:[...new Set(leaders.map(p=>p.hint))].join(' & '),info:leaders.map(p=>p.name).join(' · ')}:null,
+    summary: leaders => {
+      const simultaneous = match.simultaneousKO && leaders.length > 1;
+      if (!team && !simultaneous) return null;
+      const names = team ? [...new Set(leaders.map(p => p.hint))] : leaders.map(p => p.name);
+      return {
+        label: team && names.length === 1 ? "Siegerteam" : "Geteilter Sieg",
+        name: names.join(" & "),
+        info: simultaneous
+          ? (english ? "Simultaneous KO · Shared first place" : "Gleichzeitig K.o. · Geteilter erster Platz")
+          : leaders.map(p => p.name).join(" · "),
+      };
+    },
     stats:box=>box.append(statistics(['Platz','Name',team?'Team':'Figur','K.o.','Schaden','Gesundheit'],
       rows.map(p=>({values:[p.rank,p.name,p.hint,...p.values]}))))
   })
 }
+// Compare the source label, since language.js can translate the displayed text.
+const hudLabels = new WeakMap();
+function hudText(el, value) {
+  if (hudLabels.get(el) === value) return;
+  hudLabels.set(el, value);
+  el.textContent = value;
+}
 function updateHud() {
   if (!match) return;
   updateTeamLegend(match);
-  $("timer").textContent =
-    Math.floor(Math.ceil(match.time) / 60)
-      .toString()
-      .padStart(2, "0") +
-    ":" +
-    (Math.ceil(match.time) % 60).toString().padStart(2, "0");
-  $("aliveLabel").textContent =
-    watching ? "DU SCHAUST ZU" : match.players.filter((p) => p.hp > 0).length + " IM RING";
-  $("countdown").hidden = match.phase !== "countdown";
-  if (match.phase === "countdown")
-    $("countdown").textContent = Math.max(1, Math.ceil(match.countdown));
-  const me = match.players.find((p) => p.id === localId);
+  const seconds = Math.ceil(match.time - 1e-9);
+  hudText($("timer"), String(Math.floor(seconds / 60)).padStart(2, "0") +
+    ":" + String(seconds % 60).padStart(2, "0"));
+  const countdown = $("countdown");
+  const hideCountdown = match.phase !== "countdown";
+  if (countdown.hidden !== hideCountdown) countdown.hidden = hideCountdown;
+  if (!hideCountdown) hudText(countdown, Math.max(1, Math.ceil(match.countdown - 1e-9)));
+  const me = !watching && match.players.find((p) => p.id === localId);
+  let status = "DU SCHAUST ZU";
+  if (me && me.hp <= 0 && match.phase === "fight") {
+    status = match.mode === "teams" && match.players.some(p => p.teamId === me.teamId && p.hp > 0)
+      ? "K.O. · DEIN TEAM KÄMPFT WEITER"
+      : "K.O. · DU SCHAUST ZU";
+  } else if (!watching) {
+    status = match.players.filter((p) => p.hp > 0).length + " IM RING";
+  }
+  hudText($("aliveLabel"), status);
+  $("moveStatus").hidden = !me || me.hp <= 0;
   if (me) {
-    $("hudFighter").textContent = fighterLabel(
-      FIGHTERS.find((f) => f.id === me.fighterId),
-    );
-    $("hpValue").textContent = Math.round((me.hp / me.maxHp) * 100) + "%";
+    hudText($("hudFighter"), fighterLabel(FIGHTERS.find((f) => f.id === me.fighterId)));
+    hudText($("hpValue"), Math.round((me.hp / me.maxHp) * 100) + "%");
     $("hpFill").style.width = (me.hp / me.maxHp) * 100 + "%";
-    $("energyValue").textContent = Math.floor(me.energy) + " / 100";
+    hudText($("energyValue"), Math.floor(me.energy) + " / 100");
     $("energyFill").style.width = me.energy + "%";
+    const recovery = ["normal", "area", "special"].includes(me.action) ? me.actionTime : 0;
     for (const [action, label] of [
       ["normal", "HIT"],
       ["area", "AREA"],
       ["special", "SUPER"],
     ]) {
-      const remaining = me.cooldowns[action];
-      const ready = remaining <= 0 && (action !== "special" || me.energy >= 60);
+      const remaining = Math.max(me.cooldowns[action], recovery, me.stun);
+      const guarding = me.action === "crouch";
+      const ready = !guarding && remaining <= 0 && (action !== "special" || me.energy >= 60);
       const el = $(action + "Ready");
       el.classList.toggle("not-ready", !ready);
       const state = remaining > 0
-        ? remaining.toFixed(1) + "s"
+        ? (Math.ceil(remaining * 10 - 1e-9) / 10).toFixed(1) + "s"
+        : guarding ? (english ? "GUARD" : "DECKUNG")
         : action === "special" && me.energy < 60
           ? "60 EN"
           : label;
-      if (el.lastElementChild.textContent !== state)
-        el.lastElementChild.textContent = state;
+      hudText(el.lastElementChild, state);
     }
   }
-  if (me?.hp <= 0 && match.phase === "fight")
-    $("aliveLabel").textContent =
-      match.mode === "teams"
-        ? "K.O. · DEIN TEAM KÄMPFT WEITER"
-        : "K.O. · DU SCHAUST ZU";
   if (match.phase === "finished" && lastPhase !== "finished") {
     document.body.classList.add("round-over");
     document
@@ -675,9 +762,12 @@ function updateHud() {
   }
   lastPhase = match.phase;
 }
+let diagnostic = null;
 function send(data) {
   if (data.type === "input" && socket?.bufferedAmount > 4096) return;
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data));
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  if (diagnostic && data.type === "input") data.seq = ++diagnostic.seq;
+  socket.send(JSON.stringify(data));
 }
 let retry = 0, retryTimer, stopping = false;
 function connect() {
@@ -691,6 +781,7 @@ function connect() {
     const msg = JSON.parse(data);
     if (msg.type === "welcome") {
       localId = msg.id;
+      diagnostic = msg.trace ? { seq: 0 } : null;
       clearTimeout(timeout);
       if (retry) toast("Wieder verbunden.");
       retry = 0;
@@ -712,9 +803,17 @@ function connect() {
       const me = room.players.find(p => p.id === localId);
       if (me && (wasNew || me.fighterId !== selected)) selectFighter(me.fighterId, false);
       refreshRoom();
+      if (match && wasWatching !== watching) {
+        $("playerHud").hidden = watching || match.phase === "finished";
+        updateHud();
+      }
+    } else if (msg.type === "strike") {
+      confirmStrike(msg);
     } else if (msg.type === "state") {
+      if (diagnostic) diagnostic.round = msg.round;
       if (!match || !online || (match.phase === "finished" && msg.state.phase !== "finished")) begin(msg.state);
       else match = msg.state;
+      updateHud();
       audio.update(match);
       if(match.phase==="finished")showResult();
     } else if (msg.type === "error") {
@@ -873,12 +972,21 @@ function frame(timestamp) {
     renderArena(ctx, match || preview, {
       width: rect.width,
       height: rect.height,
+      pixelRatio: dpr,
       time: seconds,
       localId,
       preview: !match,
     });
+    if (diagnostic && match && !watching && !document.hidden &&
+        (diagnostic.drawn !== match.tick || diagnostic.lastRound !== diagnostic.round)) {
+      const { round, strike } = diagnostic;
+      const visible = strike?.round === round && strike.tick <= match.tick && !$("strikeResult").hidden;
+      send({ type: "frame", round, tick: match.tick, strike: visible ? strike.seq : undefined });
+      diagnostic.drawn = match.tick;
+      diagnostic.lastRound = round;
+      if (visible) diagnostic.strike = null;
+    }
   }
-  updateHud();
   requestAnimationFrame(frame);
 }
 selectFighter("mcgregor");

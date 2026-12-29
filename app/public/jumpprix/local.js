@@ -1,6 +1,7 @@
 import {zones,zoneStep} from './zones.js'
 import {framePose,machine,tag,fps} from './machine.js'
 import {areaFor,travel} from './territories.js'
+import {inputTiming} from './timing.js'
 
 let compiled
 async function inflate(bytes){
@@ -11,10 +12,12 @@ async function inflate(bytes){
 // Local simulation never waits for a response to an individual button.
 // Keep a small, bounded lead over the independent replay on the host.
 export function localPlay(send,show,play,loading,wide){
+  const timing=inputTiming()
   let seat,world,game,seq,epoch,round,mask=0,edge=0,next=0,generation=0
   let area,destination,launch
   const post=msg=>send({...msg,epoch,round})
   function close(){
+    timing.reset()
     generation++;seat=game=world=null;epoch=round=null;mask=edge=next=destination=launch=0
   }
   function update(s,player){
@@ -31,6 +34,7 @@ export function localPlay(send,show,play,loading,wide){
       post({type:'copy',cached:!!compiled})
     }
     world=s;seat=player
+    timing.receive(s.timings,seat.seq)
   }
   async function load(data){
     const token=generation
@@ -53,7 +57,7 @@ export function localPlay(send,show,play,loading,wide){
       loading('Laden fehlgeschlagen. Tritt erneut bei.')
     }
   }
-  function pad(keys){edge|=keys&~mask;mask=keys}
+  function pad(keys){if(keys!==mask)timing.change();edge|=keys&~mask;mask=keys}
   function tick(now){
     if(!game||!world.go||document.hidden){next=0;return}
     if(!next||now-next>120)next=now
@@ -61,6 +65,7 @@ export function localPlay(send,show,play,loading,wide){
     game.widescreen(+expand)
     try{
       while(now>=next&&masks.length<6&&seq-seat.seq<24){
+        timing.sample(seq+1)
         let keys=mask|edge
         if((keys&48)===48)keys&=~48
         if((keys&192)===192)keys&=~192
@@ -85,7 +90,8 @@ export function localPlay(send,show,play,loading,wide){
         masks.push(keys);next+=1000/fps;seq++
       }
       if(!masks.length)return
-      post({type:'steps',seq:start,masks,v:world.mapVersion||0})
+      timing.sent(start+1,seq)
+      post({type:'steps',seq:start,masks,v:world.mapVersion||0,trace:timing.enabled||undefined})
       const origin=expand&&game.ram()[256]===20?game.wideOrigin():-1
       show(origin>=0?game.wideVideo():null,seq,framePose(game,Math.max(0,origin)),origin<0?game.compose:null,game)
     }catch(err){
@@ -93,10 +99,10 @@ export function localPlay(send,show,play,loading,wide){
       loading('Spiel angehalten. Tritt über die Lobby erneut bei.')
     }
   }
-  return {update,load,close,pad,tick,
-    retreat(){if(game?.ram()[256]===20)destination=8192},
+  return {update,load,close,pad,tick,timing,
+    retreat(){if(game?.ram()[256]===20){timing.change();destination=8192}},
     travel(id,start=false){
       if(!area?.ids?.includes(id)||game?.ram()[256]!==14)return
-      destination=travel+id;launch=start?id:0
+      timing.change();destination=travel+id;launch=start?id:0
     }}
 }

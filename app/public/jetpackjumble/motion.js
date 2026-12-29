@@ -1,4 +1,4 @@
-import {HZ,END,TOP,fly,clamp,level,hallTicks} from './rules.js'
+import {HZ,END,TOP,fly,eject,ventAt,clamp,level,hallTicks} from './rules.js'
 
 // Ease the display clock towards each 25 Hz snapshot. Keep the agreed six-tick
 // prediction limit during packet loss. Only the local drawing copy advances.
@@ -10,13 +10,18 @@ export function displayTick(tick,received,time,previous,painted){
   return clamp(projected+clamp((target-projected)*.15,-.14,.14),Math.max(tick,previous),limit)
 }
 
-export function preview(src,tick,frame,down=src.down){
+function project(p,t,hazards){
+  if(p.dnf||t<=0)return
+  if(p.ride&&p.until<=t)eject(p,t)
+  fly(p,t,ventAt(p,hazards))
+}
+export function preview(src,tick,frame,down=src.down,hazards=[]){
   const p={...src,down}
   const whole=Math.floor(frame)
-  for(let n=tick+1;n<=whole;n++)fly(p,n)
+  for(let n=tick+1;n<=whole;n++)project(p,n,hazards)
   if(frame>whole){
     const future={...p}
-    fly(future,whole+1)
+    project(future,whole+1,hazards)
     for(const k of ['x','y','vy'])p[k]+=(future[k]-p[k])*(frame-whole)
   }
   return p
@@ -80,7 +85,6 @@ export class Motion {
         event('arc')
       }
       if(p.coins>old.coins)event('coin')
-      if(p.boosts>old.boosts)event('boost')
       if(p.drafts>old.drafts)event('draft')
       if(p.hit>old.hit)event('impact')
       else if(p.broken>old.broken)event('wreck')
@@ -90,7 +94,8 @@ export class Motion {
     }
     m.flip=time-m.turn<12 ? m.flipFrom+(+p.invert-m.flipFrom)*ease((time-m.turn)/12) : +p.invert
     const power=p.down&&!p.ride&&p.y>0?1:0
-    m.power+=(power-m.power)*(1-Math.exp(-dt/(power?1.6:3)))
+    // At 60 Hz the exhaust falls below its draw threshold after ~85 ms.
+    m.power+=(power-m.power)*(1-Math.exp(-dt/(power?1.6:1.8)))
     const pitch=[.014,.011,.003,.017,0][p.ride]
     m.tilt+=(clamp(-p.vy*pitch,-.32,.32)-m.tilt)*(1-Math.exp(-dt/4))
     m.prev=p

@@ -1,4 +1,4 @@
-// Optional fixture test. Run after galaxy-audio-import.py, with an optional EXE.
+// Exercise the bundled Raptor tracks and effects, optionally against a built EXE.
 const {chromium}=require('playwright')
 const {spawn}=require('node:child_process')
 const path=require('node:path')
@@ -44,7 +44,7 @@ async function run(){
       }
     })
   })
-  assert.equal(advertised,true,'local audio fixture is missing or incomplete')
+  assert.equal(advertised,true,'Raptor audio is missing or incomplete')
   const result=await page.evaluate(async()=>{
     const {sound}=await import('/galaxy/sound.js')
     const {trackFor,localFiles}=await import('/galaxy/local-audio.js')

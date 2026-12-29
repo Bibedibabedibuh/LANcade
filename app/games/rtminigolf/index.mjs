@@ -6,12 +6,22 @@ const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
 const seat=({id,name,avatar})=>({id,name,avatar})
 const validLevel=n=>Number.isInteger(n)&&n>=0&&n<3
 
-export function createGame({host,session=false,beforePractice,onChange,beforeStart,onStart,onResult,broadcastView,clock=()=>performance.now()}){
+export function createGame({host,session=false,beforePractice,onChange,beforeStart,onStart,onResult,broadcastView,clock=()=>performance.now(),random=Math.random}){
   const people=new Map([[host.id,seat(host)]]),bots=[],podium=new Presentation(session)
   let m,closed=false,round=0,seconds=80,tour=0,contacts=true,epoch=0,ticks=0,botId=0,training=false
   let scoring='strokes'
   const running=()=>m&&m.phase!=='finished'
   const player=id=>m?.players.find(p=>p.id===id)
+  // Spectators have two transports. The room broadcasts ordinary views,
+  // while late arrivals from a locked roster are sent directly here.
+  const viewers=new Map(),deferred=new Map()
+  function flushViews(){
+    for(const [ws,payload] of deferred){
+      if(ws.readyState===1&&ws.bufferedAmount>=65536)continue
+      deferred.delete(ws)
+      if(ws.readyState===1)ws.send(payload)
+    }
+  }
   function lineup(){
     const humans=[...people.values()].map(p=>({...seat(p),online:p.ws?.readyState===1}))
     const unused=Array.from({length:12},(_,i)=>i).filter(i=>!humans.some(p=>p.avatar===i))
@@ -33,8 +43,16 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     const payload=JSON.stringify({type:'state',state},(key,value)=>
       ['helper','hits','safe','botAt','landedAt','rim','slow','contact'].includes(key)?undefined:
         typeof value==='number'&&!Number.isInteger(value)?Math.round(value*100)/100:value)
+    for(const [ws,local] of viewers){
+      // Check before broadcastView fills the shared socket. Only retain the
+      // latest non-frame update, since no new frames follow a break or result.
+      deferred.delete(ws)
+      if(ws.readyState!==1)continue
+      if(ws.bufferedAmount>=(local?65536:131072)){
+        if(!frame)deferred.set(ws,payload)
+      }else if(local)ws.send(payload)
+    }
     broadcastView?.(payload)
-    for(const ws of late)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(payload)
     for(const {ws} of people.values())if(ws?.readyState===1&&(!frame||ws.bufferedAmount<65536))ws.send(payload)
   }
   function changed(){broadcast();onChange?.()}
@@ -87,7 +105,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     const roster=lineup().filter(q=>q.online)
     if(roster.length<2&&(session||!tours[tour].solo))return send(ws,{type:'error',message:'Lade jemanden ein oder füge einen Bot hinzu.'})
     podium.stop()
-    m=match(roster,++round,seconds,Math.random,{tour,contacts,scoring})
+    m=match(roster,++round,seconds,random,{tour,contacts,scoring})
     epoch=clock();ticks=0
     const participants=roster.filter(q=>q.level==null).map(q=>q.id)
     training=!session&&participants.length===1
@@ -192,16 +210,14 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     send(ws,{type:'welcome',id:p.id})
     updateUser(user)
   }
-  const late=new Set()
   function watch(ws,user,local=false){
     send(ws,{type:'welcome',id:user.id,watching:true})
-    if(local){
-      late.add(ws)
-      ws.on('close',()=>late.delete(ws))
-    }
+    viewers.set(ws,local)
+    ws.on('close',()=>{viewers.delete(ws);deferred.delete(ws)})
     broadcast()
   }
   const timer=setInterval(()=>{
+    if(deferred.size)flushViews()
     if(!closed&&running()&&m.phase!=='break'){
       advance()
       if(running()&&m.phase!=='break')broadcast(true)
@@ -210,7 +226,8 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
   function close(){
     closed=true;clearInterval(timer);podium.stop()
     for(const p of people.values()){clearTimeout(p.timer);p.ws?.close(4001)}
-    for(const ws of late)ws.close(4001)
+    for(const [ws,local] of viewers)if(local)ws.close(4001)
+    viewers.clear();deferred.clear()
     people.clear()
   }
   return {connect,watch,close,status,updateUser,leave,presentationDone:podium.finished}

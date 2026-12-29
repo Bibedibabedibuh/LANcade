@@ -44,6 +44,9 @@ export function audio(prefs){
     }else if(key==='warp'||key==='guide'){
       note(240,1750,.36,v,'sine',pan)
       note(1220,390,.26,v*.6,'triangle',pan,.14)
+    }else if(key==='block'){
+      note(1420,860,.16,.042,'triangle')
+      note(2180,1750,.075,.016,'sine')
     }else if(key==='pulse'){
       note(1400,320,.1,v*.42,'triangle',pan)
     }else if(key==='deploy'){

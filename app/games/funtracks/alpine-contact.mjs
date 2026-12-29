@@ -1,0 +1,75 @@
+import {main,position,radius,snowLine,rampRise,branches,count} from '../../public/funtracks/alpine.js'
+import {groundSampler,trailHeight,landscape,valleyRandom,grassReach} from '../../public/funtracks/alpine-land.js'
+
+let valley
+export function prepareValley(){
+  return valley??=groundSampler(landscape(valleyRandom()))
+}
+export function grassHeight(x,z){
+  return prepareValley()(x,z)
+}
+
+// Keep the diagonal and vertex order of the road quad in alpine-art.js.
+// Interpolate the lateral coordinate as well as elevation, including bends.
+const strips=main.map((road,i)=>{
+  const next=main[(i+1)%count]
+  const a=[...position(road,-radius),-radius,i],b=[...position(road,radius),radius,i]
+  const c=[...position(next,radius),radius,i+1],d=[...position(next,-radius),-radius,i+1]
+  return [[a,b,c],[a,c,d]]
+})
+const pavement=groundSampler(strips,(a,b,c,s,t,y)=>{
+  const interpolate=k=>a[k]+(b[k]-a[k])*s+(c[k]-a[k])*t
+  const side=interpolate(3)
+  return {y:y+rampRise(interpolate(4),side),code:y>snowLine?4:Math.abs(side)>131?1:0}
+})
+
+function contact(x,z,branch,meadow){
+  const road=pavement(x,z)
+  if(road)return road
+  if(meadow){
+    const y=grassHeight(x,z)
+    if(y!=null)return {y,code:1}
+  }
+  if(!branch)return null
+  const y=trailHeight(branch,x,z)
+  return y==null?null:{y,code:y>snowLine?4:1}
+}
+
+const clamp=v=>Math.min(.95,Math.max(-.95,v))
+function tilt(last,target){
+  return last==null?target:last+Math.max(-.1,Math.min(.1,target-last))
+}
+
+// The native car uses the model's four body corners, widening its probes
+// with speed. If a probe misses the deck, retry the set at half spread.
+export function wheelContacts(p,x,z,y){
+  const {corners,lastContact}=p
+  if(lastContact&&(p.flight||p.lift||p.leap||p.drop))return lastContact
+  const at=(p.index%count+count)%count
+  const meadow=!p.short&&grassReach(at,Math.sign(p.side))>0
+  const branch=p.short?p.branch:branches.find(b=>at>=b.from-3&&at<=b.to+3)
+  const u=Math.cos(p.yaw),v=Math.sin(p.yaw)
+  const spread=1+Math.abs(p.speed)/220
+  const heights=[],codes=[]
+  let scale=1
+  for(;scale>=.5;scale-=.5){
+    for(let j=0;j<4;j++){
+      const a=corners[2*j]*spread*scale,b=corners[2*j+1]*spread*scale
+      const hit=contact(x+a*u-b*v,z+a*v+b*u,branch,meadow)
+      if(!hit&&scale===1)break
+      // The jump lip and the open bridge edge may have no triangle below
+      // a tyre. Leave takeoff and falling to the track's ballistic rules.
+      heights[j]=hit?.y??y
+      codes[j]=hit?.code??lastContact?.codes[j]??(y>snowLine?4:p.short?1:0)
+    }
+    if(heights.length===4)break
+  }
+  // Match the native longitudinal and transverse grade limits. Its roll
+  // calculation uses the unexpanded body width and a factor of 0.6.
+  const [rl,rr,fr,fl]=heights
+  const length=(corners[6]-corners[0])*spread*scale
+  const width=(corners[3]-corners[1])*scale
+  const pitch=tilt(lastContact?.pitch,Math.asin(clamp((rl+rr-fr-fl)/2/length)))
+  const roll=tilt(lastContact?.roll,Math.asin(-.6*clamp((rr+fr-rl-fl)/2/width)))
+  return {codes,pitch,roll}
+}

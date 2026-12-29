@@ -1,4 +1,4 @@
-import {distance,troops} from '../../public/thronewars/kingdoms.js'
+import {distance,troops,infantryPair} from '../../public/thronewars/kingdoms.js'
 
 // Keep one expiry per strength so weaker effects resume after a stronger one ends.
 export function enchant(unit,effect,power,until){
@@ -80,10 +80,17 @@ export function strike(w,u,t){
   }
   let damage=base
   if(!t.owners){
+    // At contact, one nearby friendly infantryman is enough. Never stack by head count.
+    const paired=u.kind===0&&t.kind===2&&w.units.some(v=>v!==u&&v.kind===0&&v.team===u.team&&
+      v.hp>0&&distance(v,t)<=infantryPair.radius)
     if(u.kind===0&&u.race&&!u.struck.has(t.id)){
       u.struck.add(t.id)
       damage=Math.round(damage*1.5)
       flash(w,u,'+50%')
+    }
+    if(paired){
+      damage=Math.round(damage*(1+infantryPair.bonus/100))
+      flash(w,u,'⚔')
     }
     if(u.kind===2&&!u.race&&!u.charged){
       u.charged=true

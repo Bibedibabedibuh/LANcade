@@ -1,4 +1,4 @@
-// Playwright + Chrome. Exercise all 21 rooms and their invitation dialog.
+// Exercise the packaged world with a host and a guest.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const path=require('node:path')
@@ -34,14 +34,17 @@ async function run(){
   for(const page of [host,guest]){
     await page.click('[data-game=jumpprix] .enter')
     await page.waitForSelector('#roomLoad',{state:'hidden'})
-    await page.frameLocator('#game iframe').locator('body[data-race]').waitFor()
+    const frame=page.frameLocator('#game iframe')
+    await frame.locator('#contest').waitFor({state:'attached'})
+    assert.equal(await frame.locator('#track').count(),0)
+    assert.deepEqual(await frame.locator('#contest option').evaluateAll(nodes=>nodes.map(el=>el.value)),['mixed','speed','missions'])
   }
   await require('./ready-all.cjs')(host,guest)
   await host.frameLocator('#game iframe').locator('#start').click()
-  for(const page of [host,guest])await page.frameLocator('#game iframe').locator('body.playing #hud').waitFor({timeout:10000})
+  for(const page of [host,guest])await page.frameLocator('#game iframe').locator('#snes[data-engine="wasm"]').waitFor({timeout:30000})
   await host.waitForTimeout(1200)
   assert.deepEqual(errors,[])
-  console.log('PASS Jump Prix race on two clients without a local world')
+  console.log('PASS Jump Mania · two clients with the embedded world')
 }
 run().catch(e=>{console.error(e.message,JSON.stringify(errors));process.exitCode=1})
  .finally(async()=>{await browser?.close();server.kill()})

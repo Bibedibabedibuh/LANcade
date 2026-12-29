@@ -24,6 +24,7 @@
       <label>Kurs <select id="tour"></select></label>
       <label><input id="contacts" type="checkbox" checked> Ballkontakte <span id="mode"></span></label>
       <label class="row">Wertung<select id="scoreMode"><option value="strokes">Wenigste Schläge</option><option value="time">Kürzeste Gesamtzeit</option></select></label>
+      <div id="golfLegend" class="golfLegend"></div>
     </div>
     <div id="stages" aria-label="Kursvorschau"></div>
     <div class="row"><button id="guide">Bahnregeln</button><button id="bindings">F2 · Tasten</button><button id="invite">Einladen</button></div>
@@ -63,7 +64,13 @@
   </div>
   <div id="callout" hidden></div>
   <div id="interlude" class="paper" hidden>
-    <h2></h2><p></p><div id="midRanks"></div>
+    <div class="rankHeading">
+      <button id="ranksUp" type="button" aria-controls="midRanks" hidden></button>
+      <h2></h2>
+      <button id="ranksDown" type="button" aria-controls="midRanks" hidden></button>
+    </div>
+    <p></p><div id="bestLegend" hidden></div><div id="midRanks" role="region"></div>
+    <div id="rankNote" hidden role="status"></div>
     <button id="continueHole" hidden>Weiter</button>
     <p id="awaitHost" hidden>Der Host startet die nächste Bahn.</p>
   </div>
@@ -77,7 +84,9 @@
   <p>Du spielst die Kugel mit dem Doppelring. Sobald sie ruht, darfst du schlagen. Die Punkte zeigen den ersten Teil deines Schlags und höchstens eine Bande.</p>
   <p id="controls"></p>
   <p id="placeInfo"></p>
-  <p>Wähle mit der Maus Richtung und Abstand, klicke zum Schlagen. Mausrad dosiert fein, Rechtsklick oder Esc bricht ab. Am Gamepad zielst du mit dem linken Stick und bestätigst separat. Im Hochformat zeigt ⊟ die ganze Bahn.</p>
+  <div id="helpLegend" class="golfLegend"></div>
+  <label><input id="showHand" type="checkbox" checked><span id="handLabel"></span></label>
+  <p id="mouseInfo"></p>
   <p id="holeTip"></p>
   <p>Höhere Ebenen sind heller. Goldene Pfeile zeigen bergauf, hellblaue bergab. Die Treppe zeigt die Höhe relativ zum Abschlag. +2 bedeutet zwei Stufen höher. Eis verlängert den Rollweg, Sand bremst stark.</p>
   <p>Auf Fähren und Aufzügen muss dein Ball zum Stillstand kommen. Beim Drehteller lenken nur die Arme und die Nabe den Ball ab.</p>
@@ -89,6 +98,6 @@
   <label><input id="audioOn" type="checkbox" checked> Ton</label>
   <button id="giveup">Bahn aufgeben</button>
 </dialog>
-<dialog id="confirm"><p>Diese Bahn mit elf Schlägen abschließen?</p><form method="dialog" class="row"><button>Zurück</button><button id="yes">Bahn aufgeben</button></form></dialog>
+<dialog id="confirm" aria-labelledby="giveupTitle" aria-describedby="penalty"><h2 id="giveupTitle"></h2><p id="penalty"></p><form method="dialog" class="row"><button>Zurück</button><button id="yes">Bahn aufgeben</button></form></dialog>
 <div id="toast" hidden role="status"></div>
 </body></html>

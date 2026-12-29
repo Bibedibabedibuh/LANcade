@@ -4,21 +4,23 @@ import {actionPass,coinGlint,snowCap,starOutline,wheelEffects,hazardLight,projec
 import {lens} from './ultra-air.js'
 import {landscape,lightFrame,bakeMaterials,materialPixel,reflectionAt} from './materials.js'
 import {pixelText} from './pixel-type.js'
+import {placeKartLabels,paintKartNumber,kartNames} from './action-feedback.js'
 import {poleFlight} from './pole-flight.js'
 import {circuitFloorEffects} from './gba-floor-effects.js'
 import {snesFloorEffects} from './snes-floor-effects.js'
 import {shadow,spray,shellPose,prizeCoins,explosionFrame,panorama} from './race-art.js'
 import {tyreSurface,tyreSlip,crushPose,lightningSize,scatteredCoins,lostCoinPose,rescuePose,behind,classicOrder,booHidden,stolenIcon,explosion,courseFish,pickups,wrap,orbit} from './track-core.js'
 import {layeredSky,scenery} from './scenery.js'
-import {raceEffects,paintParticle,sparkleCoin,smoke,kartFloor,kartAura,driftProgress,protectionAlpha,suspension,pointLights} from './race-effects.js'
+import {raceEffects,paintParticle,flyingCoinScale,coinSparkles,sparkleCoin,smoke,kartFloor,hornSprites,kartAura,driftProgress,protectionAlpha,suspension,pointLights} from './race-effects.js'
+import {flatPixel} from './flat-sprites.js'
 import {matchLiquidEdge,terrainMask,surfacePixel,nightPixel,markPanel,headlightAt} from './scene3d.js'
 import {colors,turboColors,teamColors} from './item-catalog.js'
 import {guestStart,guestRow,kirby,catalogStart,catalogRow,catalogCell,deluxeRow} from './drivers.js'
 import {startSignal,finishFlag,finishTiles,duelTiles,victoryPose} from './guide.js'
 import {cameraPose} from './camera.js'
 import {boostAnimation,boostLight,paintBoost} from './boost-effects.js'
-import {terrain,screenPoint,gridSignal,wallTop,softwareBorders} from './scene3d.js'
-import {icon,itemBadge,autopilotSprite} from './icons.js'
+import {terrainRenderer,screenPoint,gridSignal,wallTop,softwareBorders} from './scene3d.js'
+import {icon,itemBadge,autopilotSprite,greenShellFrame} from './icons.js'
 import {atmosphere,ambientLight} from './weather.js'
 import {recoveryAnimation,rescueSprites} from './rescue.js'
 import {stoneImpact,launchBurst,weatherFootprints,waterContact} from './track-effects.js'
@@ -118,6 +120,12 @@ function worldItems(sheet){
   return c.canvas
 }
 export function itemSprite(c,road,id,x,y,size){
+  if(id===3||id===5){
+    // Reserve the rim on both sides, also for the individual orbiting shells.
+    const pad=size/16
+    c.drawImage(icon(3),1,1,18,18,x-pad,y-pad,size+pad*2,size+pad*2)
+    return
+  }
   if(itemBadge(id)&&classicOrder.includes(id)){
     c.drawImage(itemBadge(id),2,2,16,16,x,y,size,size)
     return
@@ -219,17 +227,18 @@ function deluxeActor(c,img,o,tick,cam){
   }
 }
 
-function floor(road,edgeX,edgeY){
+function floor(road,edgeX,edgeY,software){
   const c=canvas(2048,2048)
   c.imageSmoothingEnabled=false
   if(road.mirror){c.translate(0,2048);c.scale(1,-1)}
   c.drawImage(artImage(road.art.ground),0,0,2048,2048)
-  // Pre-filter distant road pixels once. Nearest sampling of the full map
-  // would skip whole rows of tiles as the camera moves near the horizon.
   const image=c.getImageData(0,0,2048,2048)
   const levels=[new Uint32Array(image.data.buffer)]
   levels.edgeColor=levels[0][edgeY*2048+edgeX]
-  if(matchLiquidEdge(levels[0],terrainMask(road),edgeX,edgeY))c.putImageData(image,0,0)
+  const changed=matchLiquidEdge(levels[0],terrainMask(road),edgeX,edgeY)
+  // WebGL generates its own mipmaps. Only the software sampler reads these levels.
+  if(!software)return levels
+  if(changed)c.putImageData(image,0,0)
   let src=c.canvas
   for(const size of [1024,512,256]){
     const target=canvas(size,size)
@@ -320,6 +329,17 @@ function sign(c,type,tick){
   }
 }
 
+const borderedLayouts=new WeakMap()
+function borderedLayout(src){
+  if(!borderedLayouts.has(src)){
+    const c=canvas(132,132)
+    for(const [x,y] of [[1,2],[2,1],[2,3],[3,2]])c.drawImage(src,x,y)
+    c.globalCompositeOperation='source-in';c.fillStyle='#06132b';c.fillRect(0,0,132,132)
+    c.globalCompositeOperation='source-over';c.drawImage(src,2,2)
+    borderedLayouts.set(src,c.canvas)
+  }
+  return borderedLayouts.get(src)
+}
 const layouts=new WeakMap()
 function schematic(road){
   if(layouts.has(road))return layouts.get(road)
@@ -397,7 +417,10 @@ export function mapView(c,road,players=[],focus,teams=false){
   c.translate(c.canvas.width/2,c.canvas.height/2)
   const scale=Math.min(c.canvas.width,c.canvas.height)/135
   c.scale(scale,scale)
-  c.drawImage(schematic(road),-64,-64)
+  const outlined=focus&&!road.arena
+  const layout=schematic(road)
+  if(outlined)c.drawImage(borderedLayout(layout),-66,-66)
+  else c.drawImage(layout,-64,-64)
   for(const p of [...players.filter(p=>p!==focus),focus]){
     if(!p||p.eliminated||p.dnf||p.balloons===0||p!==focus&&booHidden(p))continue
     const x=Math.round(p.x/road.mapUnit),y=Math.round(p.y/road.mapUnit)
@@ -406,7 +429,8 @@ export function mapView(c,road,players=[],focus,teams=false){
     c.save();c.translate(x,y);c.scale(me?.75:.5,me?.75:.5)
     if(me){
       const dx=Math.cos(p.dir),dy=Math.sin(p.dir)
-      for(let i=8;i<14;i++)box(c,Math.round(dx*i)-1,Math.round(dy*i)-1,3,3,'#ffec35')
+      if(outlined)for(let i=8;i<17;i++)box(c,Math.round(dx*i)-2,Math.round(dy*i)-2,5,5,'#06132b')
+      for(let i=8;i<(outlined?17:14);i++)box(c,Math.round(dx*i)-1,Math.round(dy*i)-1,3,3,'#ffec35')
     }
     const ring=teams&&p.team?teamColors[p.team]:me?'#ffec35':'#10142a'
     if(teams&&p.team)for(let i=-11;i<=11;i++){
@@ -524,7 +548,7 @@ export function view(el,road,enabled){
   const starStrip=starStrips(road.art?.starArt&&artImage(road.art.starArt))
   if(road.art.panelArt&&road.art.drops.length)pending.push(artImage(road.art.panelArt))
   if(road.art.blockArt)pending.push(artImage(road.art.blockArt))
-  let ground,sky,paintPanels,paintBlocks
+  let ground,sky,paintPanels,paintBlocks,gpuFloor
   const lights=road.art.lightArt&&artImage(road.art.lightArt)
   const lakitu=road.art.lakitu&&artImage(road.art.lakitu)
   const objects=road.arena||road.art.start||road.art.grid?[]:[{...road.at(0),type:'gate'}],drops=pickups(road,enabled)
@@ -565,7 +589,7 @@ export function view(el,road,enabled){
   const boost=boostAnimation()
   const thrusts=new Map(),exhaust=new Float32Array(12*4)
   const officials=new Map()
-  let imprint
+  let imprint,rim
   const style=landscape(road)
   let plane,pixels,software,borderCells,skyLayers,details
   return function draw(state,focus,zoom,time,ghost){
@@ -590,16 +614,19 @@ export function view(el,road,enabled){
     c.imageSmoothingEnabled=false
     reset()
     const sunny=!!sunFloor&&state.settings?.sky==='progressive'&&state.skyProgress>=.55
-    if(!ground||sunlight!==sunny){
-      if(pending.some(img=>!img.naturalWidth)){
-        box(c,0,0,w,h,'#10142d');c.fillStyle='#fff';c.textAlign='center';c.font='bold 14px Arial'
-        c.fillText(pending.some(i=>i.complete&&!i.naturalWidth)?'Paket konnte nicht geladen werden':'Lade Strecke …',w/2,h/2)
-        return
-      }
+    if(!ground&&pending.some(img=>!img.naturalWidth)){
+      box(c,0,0,w,h,'#10142d');c.fillStyle='#fff';c.textAlign='center';c.font='bold 14px Arial'
+      c.fillText(pending.some(i=>i.complete&&!i.naturalWidth)?'Paket konnte nicht geladen werden':'Lade Strecke …',w/2,h/2)
+      return
+    }
+    const drawTerrain=terrainRenderer(el)
+    const gpu=!!drawTerrain
+    if(!ground||sunlight!==sunny||gpuFloor!==gpu){
       sunlight=sunny
+      gpuFloor=gpu
       const layer=sunny?{...road,art:{...road.art,ground:sunFloor,background:road.art.sunSky}}:road
       details=null
-      ground=floor(layer,edgeX,edgeY);sky=skyline(layer);skyLayers=null
+      ground=floor(layer,edgeX,edgeY,!gpu);sky=skyline(layer);skyLayers=null
       paintDeluxe=!sunny?deluxePainter(road,ground,alternate):null
       paintPanels=panelPainter(road,ground,enabled)
       paintBlocks=blockPainter(road,ground,edgeX,edgeY)
@@ -654,7 +681,8 @@ export function view(el,road,enabled){
     Object.assign(cam,{deluxe,ultra,edgeX,edgeY,edgeSize})
     if(enhanced)effects.update(state,focus,road,cam)
     floorFx?.update(state,road,yaw)
-    if(deluxe||ambient.beams)cam.mask=terrainMask(road)
+    if(enhanced&&state.players.some(p=>p.horn))cam.flats=hornSprites(state.players,focus,!shot&&!fly?pose:null)
+    if(deluxe||ambient.beams||cam.flats)cam.mask=terrainMask(road)
     if(deluxe){
       skyLayers??=layeredSky(sky,road)
       cam.light=lightFrame(style,weather,clock,ultra,state.reduced)
@@ -688,7 +716,7 @@ export function view(el,road,enabled){
     }
     if(night)box(c,0,0,w,h,'rgba(5,14,57,'+night*.74+')')
     if(ambient.skyTint)box(c,0,0,w,h,ambient.skyTint)
-    const gpu=terrain(c,road,cam,ground[0],sheet,dirty)
+    drawTerrain?.(c,road,cam,ground[0],sheet,dirty)
     if(el.dataset.camera!==(shot?.name||(fly?'grid':'drive')))el.dataset.camera=shot?.name||(fly?'grid':'drive')
     el.dataset.renderer=gpu?'webgl2':'software'
     if(!gpu){
@@ -705,6 +733,7 @@ export function view(el,road,enabled){
         pixels=new Uint32Array(plane.data.buffer)
       }
       const density=5/(road.art.resolution??1)
+      const maskWidth=cam.flats?Math.sqrt(cam.mask.length):0
       for(let i=0,k=0;i<plane.height;i++){
         const depth=f*height/(i+1+horizon-vanish)
         const dx=-sin*depth/fx*density,dy=cos*depth/fx*density
@@ -721,6 +750,8 @@ export function view(el,road,enabled){
           const shaded=ambient.beams?nightPixel(rgb,(tx-1024)/density,(ty-1024)/density,cam,!gap&&!outside):rgb
           const surface=deluxe&&!gap?surfacePixel(materialPixel(shaded,tx,ty,cam,depth,sx,sy),tx,ty,cam,sx,sy):shaded
           let tone=ultra&&!gap?ultraPixel(surface,rgb,tx,ty,cam,depth,sx,sy):surface
+          if(cam.flats&&!gap&&!outside&&cam.mask[Math.floor(ty*maskWidth/2048)*maskWidth+Math.floor(tx*maskWidth/2048)]!==5)
+            tone=flatPixel(tone,cam.flats,(tx-1024)/density,(ty-1024)/density)
           if(outside&&!gap){
             const fog=fade(Math.max(-tx,-ty,tx-2048,ty-2048)/(12*edgeSize))*fade((depth-65)/350)
             tone=0xff000000|((tone&255)*(1-fog)+(edgeColor&255)*fog)|
@@ -754,7 +785,9 @@ export function view(el,road,enabled){
       if(!pt)return
       const {z,u,v,scale}=pt
       if((kind==='obstacle'||kind==='scenery')&&z>=445)return
-      if(!duel&&(kind==='kart'||kind==='ghost')&&z<(fly?3:shot?12:back-2.2))return
+      // A pursuing kart can still be in frame several lengths behind the target.
+      // Let the projected sprite bounds below clip the chase view.
+      if(!duel&&(kind==='kart'||kind==='ghost')&&(fly||shot)&&z<(fly?3:12))return
       if(shot&&!centre&&z<8)return
       // Keep raised and oversized GBA sprites until their last visible
       // pixel leaves the frame, even when the base is already below it.
@@ -855,8 +888,11 @@ export function view(el,road,enabled){
         u:Math.round(u+arc.x*unit),v:Math.round(v+(arc.y-20)*unit)})
     }
     list.sort((a,b)=>b.z-a.z)
+    const coinTick=state.renderTick??state.tick
+    const sparks=coinSparkles(list,coinTick,state.compact,state.reduced)
+    if(state.labels!==false)placeKartLabels(list,focus,w,h,state.names??kartNames(state.players),state.boardBounds)
     if(ultra)actionPass(c,cam,list)
-    for(const {o,kind,z,u,v,scale,thrust} of list){
+    for(const {o,kind,z,u,v,scale,thrust,plate} of list){
       c.save()
       if(gpu&&kind!=='sign'&&z>2&&!(o===focus&&(shot||focus.winAge!=null))){
         // Keep airborne items and the top of a driver visible above
@@ -876,6 +912,11 @@ export function view(el,road,enabled){
       c.translate(u,v);c.scale(scale,scale)
       if(kind==='scenery'||kind==='obstacle'||kind==='sign')shadeSprite(o)
       c.globalAlpha=kind==='obstacle'||kind==='scenery'?1-fade((z-220)/225):1
+      if(!shot&&!fly&&o!==focus&&kind==='kart'&&z<back){
+        // Preserve the driver's silhouette when a pursuing kart crosses the camera.
+        const overlap=1-fade(Math.abs(u-w/2)/(scale*2.6))
+        c.globalAlpha*=1-.56*overlap*fade((back-z)/2)
+      }
       if(shot&&o!==focus&&kind==='kart'&&z<28&&Math.abs(u-w/2)<scale*2)c.globalAlpha=.52
       if(kind==='ultraTrail')projectileTrail(c,o)
       else if(kind==='pole'){
@@ -935,16 +976,24 @@ export function view(el,road,enabled){
           for(let i=0;i<4;i++)box(c,-.16*(4-i),-2.65+i*.15,.32*(4-i),.15,'#41fcff')
         }
         const hover=1.14+(o.lift||0)-.15*Math.sin(time/180+o.x)
+        const coinScale=flyingCoinScale(scale,h,o.land-coinTick)
         castShadow(c,cam,.68,hover,true)
         if(ultra&&!o.box)mirrorSprite(c,cam,road,o,z,()=>{
+          c.translate(0,-hover)
+          c.scale(coinScale,coinScale)
           if(coinArt?.naturalWidth){
             const tile=wrap(Math.floor((state.renderTick??state.tick)/4+o.x),3)
-            c.drawImage(coinArt,tile*16,0,16,16,-.8,-hover-.8,1.6,1.6)
-          }else if(sheet?.naturalWidth)c.drawImage(worldItems(sheet),112,0,16,16,-.8,-hover-.8,1.6,1.6)
+            c.drawImage(coinArt,tile*16,0,16,16,-.8,-.8,1.6,1.6)
+          }else if(sheet?.naturalWidth)c.drawImage(worldItems(sheet),112,0,16,16,-.8,-.8,1.6,1.6)
         })
         c.translate(0,-hover)
-        if(ultra&&!o.box)coinGlint(c,cam.light.time*60,o.x)
-        if(enhanced&&o.land!=null)sparkleCoin(c,clock,o.x)
+        if(coinScale<1){
+          c.scale(coinScale,coinScale)
+          c.globalAlpha*=fade(coinScale*1.6)
+        }
+        const count=o.land>coinTick||state.reduced?sparks:3
+        if(ultra&&!o.box&&count===3)coinGlint(c,cam.light.time*60,o.x)
+        if(enhanced&&o.land!=null)sparkleCoin(c,clock,o.x,count)
         if(o.box){
           c.rotate(Math.sin(time/320)*.2)
           box(c,-.81,-.81,1.62,1.62,'#fff');box(c,-.73,-.73,1.46,1.46,'#24ede5')
@@ -979,10 +1028,17 @@ export function view(el,road,enabled){
           const pose=shellPose(o.kind,o.back&&o.kind===3?6:o.age||0)
           const row=shell?pose.row:o.rival?({2:0,3:1,16:2,9:3,4:4})[o.kind]:o.kind===2?0:1
           const reflect=shell?pose.flip:o.kind===3&&!!((state.tick-1)&16)
-          if(ultra)mirrorSprite(c,cam,road,o,z,()=>c.drawImage(art,0,row*16,16,16,-size/2,-size-lift*.4/256,size,size))
+          const green=o.kind===3||o.kind===5?greenShellFrame(art,row):null
+          const drawFrame=y=>{
+            if(green){
+              const pad=size/16
+              c.drawImage(green,1,1,18,18,-size/2-pad,y-pad,size+pad*2,size+pad*2)
+            }else c.drawImage(art,0,row*16,16,16,-size/2,y,size,size)
+          }
+          if(ultra)mirrorSprite(c,cam,road,o,z,()=>drawFrame(-size-lift*.4/256))
           c.translate(0,-lift*.4/256)
           c.scale(reflect?-1:1,flying?-1:1)
-          c.drawImage(art,0,row*16,16,16,-size/2,flying?0:-size,size,size)
+          drawFrame(flying?0:-size)
         }else if(o.kind===explosion){
           if(enhanced)smoke(c,o,cam)
           const size=Math.max(3,o.radius*1.65)
@@ -1253,7 +1309,9 @@ export function view(el,road,enabled){
           const echo=deluxe&&!state.reduced&&p.turbo&&history?.images.length
           const frozen=trail?.frozen&&!flat&&!star&&size>8
           const outline=ultra&&p.star&&!frozen&&!wave&&!p.rescue&&!p.water
-          if(frozen||(reflect||echo||outline)&&!flat&&kind==='kart'&&!p.rescue&&!p.water&&size>8){
+          const rimLight=deluxe&&!p.star&&!frozen&&!flat&&!p.rescue&&!p.water&&kind==='kart'
+            ?Math.max(night,weather.dusk)*fade((size-12)/16):0
+          if(frozen||(reflect||echo||outline||rimLight)&&!flat&&kind==='kart'&&!p.rescue&&!p.water&&size>8){
             // Reflect the actual driver frame, including alternate guest outfits.
             imprint??=canvas(32,32)
             imprint.imageSmoothingEnabled=false
@@ -1274,6 +1332,19 @@ export function view(el,road,enabled){
                 c.drawImage(imprint.canvas,0,i*4,32,4,shift,(i-8)*size/8,size,size/8)
               }
               c.restore()
+            }
+            // Subtract a shifted copy from the current pose before the boost
+            // tint. Only a single pixel inside the upper silhouette catches light.
+            if(rimLight){
+              rim??=canvas(32,32)
+              rim.clearRect(0,0,32,32)
+              rim.drawImage(imprint.canvas,0,0)
+              rim.globalCompositeOperation='destination-out'
+              rim.drawImage(imprint.canvas,1,1)
+              rim.globalCompositeOperation='source-in'
+              rim.fillStyle='rgb('+Math.round(255-94*night)+',206,'+Math.round(135+120*night)+')'
+              rim.fillRect(0,0,32,32)
+              rim.globalCompositeOperation='source-over'
             }
             if(echo){
               imprint.globalCompositeOperation='source-atop'
@@ -1332,6 +1403,12 @@ export function view(el,road,enabled){
           if(!flat&&!guest&&!star&&p.wheelDark&&wheelArt?.naturalWidth&&p.driver<8)
             c.drawImage(wheelArt,celebrate?640:frame*32,p.driver*32,32,32,left,top,size,size)
           if(ambient.beams)c.filter='none'
+          if(rimLight){
+            c.save()
+            c.globalAlpha*=.33*rimLight
+            c.drawImage(rim.canvas,0,0,32,24,left,top,size,size*.75)
+            c.restore()
+          }
           if(frozen){
             imprint.save()
             imprint.globalCompositeOperation='source-atop'
@@ -1376,11 +1453,12 @@ export function view(el,road,enabled){
           }
           c.restore()
         }
-        if(state.labels!==false&&p!==focus&&p.rollAge==null&&z<46&&kind!=='ghost'){
+        if(plate){
           c.restore();c.save()
-          const y=Math.round(v-2.5*scale)-12,l=Math.min(90,String(p.name).length*6)
-          box(c,Math.round(u-l/2)-3,y,l+6,11,['#002929','#9c252d','#10488f','#146839'][p.team||0])
-          pixelText(c,p.name,u-l/2,y+2,'#fff',l)
+          const {x,y,width,name,number}=plate
+          box(c,x,y,width,11,['#002929','#9c252d','#10488f','#146839'][p.team||0])
+          pixelText(c,name,x+3,y+2,'#fff',30)
+          paintKartNumber(c,number,x+width-15,y)
         }
       }
       if(o.impactAge!=null&&(kind==='obstacle'||kind==='scenery'))stoneImpact(c,o.impactAge,state.reduced)
@@ -1391,15 +1469,6 @@ export function view(el,road,enabled){
     // External cameras do not inherit effects attached to the driver's visor.
     if(shot)return
     if(ultra)lens(c,cam)
-    if(focus.wake||focus.draftBoost){
-      const power=focus.draftBoost?1:focus.wake/60
-      for(const sign of [-1,1])for(let i=0;i<3;i++)for(let j=0;j<13;j++){
-        const t=(now*.044+i/3)%1,a=j*.41+now*.14
-        const x=w/2+sign*(25+47*t+(4+j*.44)*Math.cos(a))
-        const y=foot-62+t*55+6*Math.sin(a)
-        box(c,Math.round(x),Math.round(y),2,1,power>.8?'#dfffff':'#a2e8ff99')
-      }
-    }
     const pickup=Math.floor(now-focus.coinPickup)
     if(coinArt?.naturalWidth&&pickup>=0&&pickup<33){
       const t=pickup+1,y=Math.round(foot+(-28+(-1536*t+48*t*(t-1))/256)*ref)
@@ -1479,5 +1548,6 @@ export function view(el,road,enabled){
       }
       c.restore()
     }
+    return yaw
   }
 }

@@ -1,3 +1,4 @@
+import {rainRing} from './water-detail.js'
 import {daylight} from './daylight.js'
 import {waveTicks} from './rules.js'
 export const weatherTypes=['rain','snow','mist','embers','dust','ash']
@@ -79,7 +80,7 @@ export function clouds(c,view,now){
  c.imageSmoothingEnabled=false
  const opacity=.06+.14*(a.strength*(1-u)+b.strength*u)
  drift(c,view,now*.001,'shadow',0,opacity*(1-.45*night))
- drift(c,view,now*.001,'shadow',1,opacity*.65)
+ if(view.graphics?.level!==0)drift(c,view,now*.001,'shadow',1,opacity*.65)
  c.restore()
 }
 const patterns={
@@ -118,7 +119,9 @@ function precipitation(c,v,t,rain,opacity){
  const {depth,left,top,w,h,scale}=v
  const wind=Math.sin(t*.59)*18
  c.save();c.resetTransform()
- for(const [x0,y0,phase,layer] of seeds){
+ const count=v.graphics?.level===0?90:seeds.length
+ for(let i=0;i<count;i++){
+  const [x0,y0,phase,layer]=seeds[i]
   const cycle=t*(rain?1.08+layer*.6:.16+layer*.14)+phase
   const n=Math.floor(cycle),age=cycle-n
   const fall=rain ? .84 : .96,progress=Math.max(0,1-age/fall)
@@ -132,6 +135,10 @@ function precipitation(c,v,t,rain,opacity){
   const startX=left-32+mod(x-left+32,period),startY=top-40+mod(y-top+40,period)
   for(let a=startX;a<left+w+36;a+=period)for(let b=startY;b<top+h+height+40;b+=period){
    const p=depth?depth.project(a,b,depth.mesh.height(a,b)+height):{x:(a-left)*scale,y:(b-top)*scale,k:scale}
+   if(rain&&age>fall&&v.graphics?.level>0&&v.water?.contains(a,b)){
+    rainRing(c,p,age)
+    continue
+   }
    const k=p.k*size
    c.drawImage(img,Math.round(p.x),Math.round(p.y),Math.max(1,Math.round(img.width*k)),Math.max(1,Math.round(img.height*k)))
   }

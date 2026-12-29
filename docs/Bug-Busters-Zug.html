@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bug Busters · Ein Zug, zwei Wege</title>
+<link rel="stylesheet" href="../app/public/dagebaem/fonts.css">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#78ffd1;--gold:#ffda79;--dim:#b2bdd8;--head:"Barlow Condensed","Arial Narrow",sans-serif}
+body{margin:0;color:#f6f8ff;background:radial-gradient(ellipse at 30% 45%,#202c53,transparent 58%),#0a0e1e;font:500 17px/1.42 Barlow,"Segoe UI",sans-serif}
+main{width:min(980px,94%);margin:auto;padding:20px 0}
+header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #384361;padding:0 0 16px}
+.logo{font:900 italic 38px/.95 var(--head);letter-spacing:-1px;text-shadow:0 3px #4955a8,0 6px #060919;transform:skewX(-5deg)}
+.logo b{color:var(--gold);text-shadow:0 3px #b64829,0 6px #060919}
+small,h3,footer{font:700 15px/1.1 var(--head);letter-spacing:1.6px;text-transform:uppercase;color:var(--dim)}
+.panel{display:grid;grid-template-columns:46% 1fr;align-items:center;gap:4%;padding:24px 0}
+.machine{width:min(100%,max(300px,49vh));margin:auto;background:linear-gradient(145deg,#283962,#151c32);border:2px solid #50638e;box-shadow:0 5px #090e20,inset 0 2px #ffffff18,0 18px 36px #06091870;border-radius:16px;padding:12px}
+.row{padding:0 6px 10px;font:700 20px/1.2 var(--head);text-transform:uppercase}
+.row span:last-child{color:var(--gold)}
+svg{display:block;width:100%;height:auto;background:#090f23;border-radius:6px;outline:2px solid #080b19}
+.meter{margin:14px 5px 2px;display:flex;align-items:center;gap:6px;color:var(--mint);font:700 17px/1 var(--head);letter-spacing:1px;text-transform:uppercase}
+.meter i{background:#080e25;height:9px;flex:1;transform:skew(-14deg);border-radius:1px}
+.meter .lit{background:var(--mint);box-shadow:0 0 12px #78ffd145}
+h1,h2{font:800 clamp(32px,4vw,48px)/1 var(--head);margin:8px 0 14px;text-transform:uppercase}
+h2{font-size:28px;color:var(--mint);margin:7px 0}
+p{margin:0;color:#cad3ee}
+h3{margin:0;color:var(--mint)}
+.choices{display:flex;gap:12px;margin:22px 0 16px}
+button{color:#f6f8ff;background:#222e49;border:1px solid #50638e;box-shadow:0 3px #050919;border-radius:9px;padding:12px 14px;font:700 18px/1.2 var(--head);cursor:pointer}
+button:hover:enabled,button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button:disabled{opacity:.42;cursor:default}
+.choices button{flex:1;padding:15px 3px;text-transform:uppercase;letter-spacing:.6px}
+#split{background:var(--gold);border-color:#ffe594;color:#251830;box-shadow:0 3px #a84a26}
+.info{background:linear-gradient(145deg,#1b2844,#12182c);border:1px solid #384361;border-radius:14px;min-height:164px;padding:18px}
+nav{margin:14px 0}
+#reset{margin-right:auto}
+.legend{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--dim);margin-top:24px}
+.legend strong{font-size:20px;vertical-align:middle}
+footer{padding-top:16px;border-top:1px solid #384361;font-size:13px}
+@media(max-width:720px){
+main{padding:12px 0}.panel{display:flex;flex-direction:column;padding:14px 0;gap:18px}.machine{width:min(88%,266px);padding:9px}.row{font-size:16px}.logo{font-size:28px}
+header small{font-size:12px}.choices{margin:12px 0}.info{min-height:0}section{width:100%}h1{font-size:26px;margin:4px 0 8px}p{font-size:16px}.legend{margin-top:12px}nav button{padding:10px}footer{font-size:11px}}
+@media(min-width:721px){
+.machine{width:min(100%,max(238px,calc((100vh - 282px)*.643)))}
+}
+@media(min-width:721px) and (max-height:680px){
+main{padding:9px 0}header{padding-bottom:10px}.panel{padding:12px 0;grid-template-columns:37% 1fr}
+.machine{width:min(100%,max(208px,calc((100vh - 200px)*.643)));padding:8px}.row{font-size:16px;padding-bottom:5px}.meter{margin-top:7px;font-size:15px}
+h1{font-size:29px;margin:6px 0}h2{font-size:22px}p{font-size:16px}.info{min-height:120px;padding:12px}.choices,nav{margin:10px 0}.choices button,button{padding:9px}.legend{margin-top:10px}footer{padding-top:8px}
+}
+@media(max-width:720px){
+.machine{width:min(80%,222px,29vh)}.panel{gap:12px}.row{padding-bottom:6px}.meter{margin-top:8px}
+section{display:flex;flex-direction:column}section>h3{display:none}section>p{order:5}section>.legend{order:6}
+section>h1{margin:auto}.choices{margin:8px 0}.row,.meter{font-size:14px}
+.info{padding:10px 14px}h2{font-size:22px}.choices button{padding:11px 2px;font-size:16px}nav{margin:9px 0}
+}
+</style>
+<main>
+<header><div class="logo">BUG <b>BUSTERS</b></div><small>LANcade &nbsp; / &nbsp; Zugstudie 01</small></header>
+<div class="panel">
+<div class="machine">
+<div class="row"><span id="bugs"></span><span id="incoming"></span></div>
+<svg id="screen" viewBox="0 0 360 560" role="img" aria-label="Platine mit neun Spalten und vierzehn Reihen"></svg>
+<div class="meter"><span>Trenner</span><i></i><i></i><i></i><i></i><span id="charge"></span></div>
+</div>
+<section>
+<h3>Kurzschluss &nbsp; / &nbsp; Kettenreaktion</h3>
+<h1>Brücke oder Trennung?</h1>
+<p>Vier gleiche Farben in einer Linie räumen auch die Bugs mit Augen ab. Ein Störchip ist unterwegs. Schaffst du zwei Löschwellen mit einem Zug, wehrst du ihn ab.</p>
+<div class="choices"><button id="whole">Am Stück ablegen</button><button id="split">Chip trennen</button></div>
+<div class="info" aria-live="polite"><small id="phase"></small><h2 id="title"></h2><p id="desc"></p></div>
+<nav><button id="reset">↺ Anfang</button><button id="prev">‹ Zurück</button><button id="next">Weiter ›</button></nav>
+<div class="legend"><span><strong style="color:#ff7788">◆</strong> Koralle</span><span><strong style="color:#53dbff">●</strong> Cyan</span><span><strong style="color:#ffda65">▲</strong> Gold</span></div>
+</section>
+</div>
+<footer><span>Entwurf · Ein vorbereiteter Spielzug</span><span>Schrittweise abspielbar</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const colors={r:['#ff7889','#b63658','#ffe0df'],c:['#52dcff','#2375c1','#d4faff'],g:['#ffda65','#ce6c29','#fff9bd']}
+const symbol={r:'<path d="M0 -8L8 0 0 8 -8 0Z"/>',c:'<circle r="7"/>',g:'<path d="M0 -8L8 6H-8Z"/>'}
+function tile(x,y,k,bug=false,ghost=false){
+ const [face,shadow,shine]=colors[k]
+ const body=bug?
+  '<path fill="'+shadow+'" d="M-17 -9H17V11H12V16H-12V11H-17Z"/>'+
+  '<path fill="'+face+'" d="M-18 -5H-14V-11H-9V-15H-13V-18H-7V-13H7V-18H13V-15H9V-11H14V-5H18V6H13V11H-13V6H-18Z"/>'+
+  '<path fill="#10152e" d="M-13 -6H13V4H-13Z"/><path fill="#fff" d="M-9 -4H-4V2H-9ZM4 -4H9V2H4Z"/><g transform="translate(0 9) scale(.5)">'+symbol[k]+'</g>':
+  '<rect x="-18" y="-18" width="36" height="36" rx="8" fill="'+shadow+'"/><rect x="-17" y="-17" width="34" height="30" rx="7" fill="'+face+'"/><path stroke="'+shine+'" stroke-width="3" d="M-12 -11H9"/>'+symbol[k]
+ return '<g transform="translate('+(x*40-20)+' '+(580-y*40)+')" fill="#14203b">'+(ghost?'<rect x="-16" y="-16" width="32" height="32" rx="7" fill="none" stroke="'+face+'" stroke-width="2" stroke-dasharray="4 4"/>':body)+'</g>'
+}
+const wire=(x,y)=>'<path d="M'+(x*40-9)+' '+(580-y*40)+'h18" stroke="#edf6ff" stroke-width="6"/>'
+const steps=[
+ ['Zwei Höhen, ein Chip','Links steht ein goldener Bug im Weg. Rechts wartet ein cyanfarbenes Dreierpaket. Wähle oben eine Ablage oder gehe mit „Weiter“ durch die Trennung.'],
+ ['Die Brücke hält','Links liegt der Chip auf. Rechts bleibt er zwei Felder über seinem Ziel hängen. Der Trenner bleibt geladen, der Störchip kommt durch.'],
+ ['Die Lücke schließt sich','Die linke Hälfte landet auf dem Bug. Die rechte fällt allein weiter und vervollständigt die cyanfarbene Viererreihe.'],
+ ['Erste Welle · 1 Bug','Die vier cyanfarbenen Felder sind weg. Der goldene Nachbar verliert seine Verbindung und fällt zwei Felder tief.'],
+ ['Zweite Welle · 2 Bugs','Vier goldene Felder stehen jetzt übereinander. Die zweite Welle liefert einen Impuls für die Abwehr.'],
+ ['Störchip abgewehrt','Drei Bugs weniger, drei von vier Segmenten wieder voll. Der Impuls fängt den Angriff ab. Der nächste Bug lädt den Trenner vollständig.']
+]
+let step=0
+function draw(n){
+ step=n
+ let cells=[[2,5,'r',1],[3,2,'c',1],[4,8,'g',1],[7,3,'r',1],[8,6,'c',1],
+  [1,1,'g'],[1,2,'r'],[2,1,'c'],[2,2,'g'],[2,3,'r'],[3,1,'r'],[4,1,'c'],[4,2,'g'],[4,3,'r'],[7,1,'c'],[8,1,'g'],[8,2,'r'],[9,1,'c'],[9,2,'c'],[9,3,'g']]
+ if(n<3)cells.push([5,4,'c',1],[5,5,'c'],[5,6,'c'])
+ if(n<5)cells.push([6,1,'g',1],[6,2,'g',1],[6,3,'g'],[6,n<4?6:4,'g'])
+ cells.push([4,n?9:12,'r'])
+ if(n<3)cells.push([5,[12,9,7][n],'c'])
+ if(!n)cells.push([4,9,'r',false,true],[5,7,'c',false,true])
+ let scene='<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#293555"/><circle cx="20" cy="20" r="1.4" fill="#263250"/></pattern></defs><rect width="360" height="560" fill="url(#grid)"/>'
+ scene+=cells.map(t=>tile(...t)).join('')
+ if(n<2)scene+=wire(4,n?9:12)
+ if(n<3)scene+=wire(5,6)
+ if(n===2||n===4)scene+='<rect x="'+(n===2?160:200)+'" y="'+(n===2?280:400)+'" width="40" height="160" fill="#ffffff1c" stroke="white" stroke-width="3" rx="7"/>'
+ if(n===3)scene+='<path d="M220 363v29m-8 -8 8 8 8 -8" fill="none" stroke="#ffda65" stroke-width="4"/>'
+ $('screen').innerHTML=scene
+ $('bugs').textContent=cells.filter(t=>t[3]).length+' Bugs übrig'
+ $('incoming').textContent=n===5?'✓ Abgewehrt':n===1?'1 trifft ein':'1 im Anflug'
+ const power=[4,4,0,1,1,3][n]
+ $('charge').textContent=power+'/4'
+ document.querySelectorAll('.meter i').forEach((el,i)=>el.classList.toggle('lit',i<power))
+ $('phase').textContent=n<2?['Ausgangslage','Ohne Trennung · Ende'][n]:'Mit Trennung · '+(n-1)+' / 4'
+ $('title').textContent=steps[n][0]
+ $('desc').textContent=steps[n][1]
+ $('prev').disabled=$('reset').disabled=!n
+ $('next').disabled=n===1||n===5
+}
+$('whole').onclick=()=>draw(1)
+$('split').onclick=()=>draw(2)
+$('reset').onclick=()=>draw(0)
+$('next').onclick=()=>draw(step?step+1:2)
+$('prev').onclick=()=>draw(step<=2?0:step-1)
+draw(0)
+</script>
+</html>

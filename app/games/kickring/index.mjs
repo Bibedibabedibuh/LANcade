@@ -1,16 +1,17 @@
 import {Presentation,honors} from '../../presentation.mjs'
-import { Match, names, clamp, empty, TACKLE_STUN_MS, MAX_TEAMS } from '../../public/kickring/game.js'
+import { Match, names, clamp, empty, TACKLE_STUN_MS, MAX_TEAMS, CLASSIC_GOAL_MS, SHORT_GOAL_MS } from '../../public/kickring/game.js'
 import { kickringPortraits } from '../../public/kickring/portraits.js'
 
 // Each tab talks directly to the LAN server. A player's numeric ID is private
 // to this match and is never the cookie used to resume a party session.
 export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, host, session = false, onResult }) {
+  const timing = process.argv.includes('--test') && process.env.LANCADE_KICKRING_TIMING === '1'
   const podium=new Presentation(session)
   const peers = new Map()
   const seats = new Map()
   let nextId = 0, closed = false, loop = null, retry = null
   let match = null, paused = false, round = 0, inputs = {}
-  let num = 2, sec = 120, size = 1, obstacles = 0, ballCount = 1, stunMs = TACKLE_STUN_MS[0]
+  let num = 2, sec = 120, size = 1, obstacles = 0, ballCount = 1, stunMs = TACKLE_STUN_MS[0], goalMs = CLASSIC_GOAL_MS
 
   function updateUser(user) {
     const peer=peers.get(user.id)
@@ -72,14 +73,23 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
         if(peer.face)data.teams[seat.k].face=peer.face
       }
     }
-    const frame = JSON.stringify({ report:podium.snapshot(),num, sec, size, obstacles, fields: 1, ballCount, stunMs, round, paused,
-      ...data })
+    const snapshot = { report:podium.snapshot(),num, sec, size, obstacles, fields: 1, ballCount, stunMs, goalMs, round, paused,
+      ...data }
+    const frame = JSON.stringify(snapshot)
     broadcastView?.(frame)
     // Skip stale frames on a slow phone. Retry even the last paused or final
     // frame once its connection has caught up.
-    for (const { ws } of peers.values()) {
+    for (const { ws, id } of peers.values()) {
       if (ws?.readyState !== 1) continue
-      if (ws.bufferedAmount < 64000) ws.send(frame)
+      if (ws.bufferedAmount < 64000) {
+        // Only the submitting test client gets its timestamps. Keep the
+        // broadcast and all other clients on the normal wire format.
+        const probe = timing && inputs[id]?.probe
+        if (probe?.step) {
+          ws.send(JSON.stringify({...snapshot,probe:{...probe,sent:performance.now()}}))
+          delete inputs[id].probe
+        } else ws.send(frame)
+      }
       else if (!retry) retry = setTimeout(() => { retry = null; push() }, 200)
     }
   }
@@ -99,7 +109,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
       // A suspended browser must not leave the joystick stuck. A missing input
       // means CPU control to the Kickring engine.
       for (const peer of peers.values()) {
-        if (inputs[peer.id] && now - peer.inputAt > 1500) delete inputs[peer.id]
+        if (inputs[peer.id] && now - peer.inputAt > 1500) clearInput(peer)
       }
       while (acc >= 1/60) {
         match.update(1/60, inputs)
@@ -131,12 +141,25 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     }, 8)
   }
 
+  function clearInput(peer) {
+    delete inputs[peer.id]
+    // Replacing a controller is not a button release. Never transfer its charge
+    // or buffered shot to a new socket or to the temporary CPU player.
+    const team = match?.teams[seats.get(peer.id)?.k]
+    if (team?.id === peer.id) {
+      team.charge = 0
+      team.request = null
+      team.old = empty()
+      team.ack = null
+    }
+  }
   function resetInput(peer) {
     if (!seats.has(peer.id)) return
+    clearInput(peer)
     if (peer.ws) {
       inputs[peer.id] = empty()
       peer.inputAt = performance.now()
-    } else delete inputs[peer.id]
+    }
   }
 
   const axis = x => Number.isFinite(x) ? clamp(x,-1,1) : 0
@@ -165,14 +188,26 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     }
     if (m.type === 'input') {
       if (!match || match.ended || paused) return
+      if (m.round !== undefined && m.round !== round) return
+      if (m.seq !== undefined) {
+        if (!Number.isSafeInteger(m.seq) || m.seq <= peer.seq) return
+        peer.seq = m.seq
+      }
       const x = axis(m.x), y = axis(m.y), d = Math.max(1,Math.hypot(x,y))
       const old = inputs[id] || empty()
       // Latch taps between the simulation's 60 Hz ticks, even on a touch
       // screen where press and release arrive in the same packet burst.
       inputs[id] = { x:x/d, y:y/d, a:!!m.a, run:!!m.run,
+        press:Number.isSafeInteger(m.press)&&m.press>0?m.press:old.press,
         shoot:!!m.shoot, shotTap:old.shotTap || (!old.shoot && !!m.shoot), tackle:old.tackle || !!m.tackle,
         tap:old.tap || (!old.a && !!m.a) }
       peer.inputAt = performance.now()
+      if (timing) {
+        // A tackle is followed immediately by the held state. Preserve its
+        // marker until the simulation consumes it, including through freezes.
+        if (m.probe && Number.isSafeInteger(m.seq)) inputs[id].probe = {seq:m.seq,received:peer.inputAt}
+        else if (old.probe) inputs[id].probe = old.probe
+      }
       return
     }
     if (peer.uid !== host.id && ![undefined,'join'].includes(m.type)) return
@@ -187,6 +222,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
         if ([0,1,2].includes(m.obstacles)) obstacles = m.obstacles
         if ([1,2,3].includes(m.ballCount)) ballCount = m.ballCount
         if (TACKLE_STUN_MS.includes(m.stunMs)) stunMs = m.stunMs
+        if ([CLASSIC_GOAL_MS,SHORT_GOAL_MS].includes(m.goalMs)) goalMs = m.goalMs
       }
     }
     if (peer.uid === host.id) {
@@ -202,7 +238,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
       }
       if (m.type === 'start' && (!match || match.ended)) {
         podium.stop()
-        match = new Match(roster(),sec,size,obstacles,ballCount,stunMs)
+        match = new Match(roster(),sec,size,obstacles,ballCount,stunMs,goalMs)
         onStart?.([...peers.values()].filter(p=>seats.has(p.id)).map(p=>p.uid))
         round++
         paused = false
@@ -224,7 +260,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
 
   function remove(peer) {
     clearTimeout(peer.timer)
-    delete inputs[peer.id]
+    clearInput(peer)
     if (peer.uid === host.id) return
     peers.delete(peer.uid)
     if (seats.delete(peer.id)) {
@@ -253,6 +289,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     if (closed) return ws.close(4001)
     const peer = register(user), previous = peer.ws
     peer.ws = ws
+    peer.seq = 0
     clearTimeout(peer.timer)
     peer.timer = null
     if (previous && previous !== ws) previous.close(4002)
@@ -263,7 +300,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     ws.on('close', () => {
       if (peer.ws !== ws || closed) return
       peer.ws = null
-      delete inputs[peer.id]
+      clearInput(peer)
       expire(peer)
     })
     ws.on('message', raw => {
@@ -278,7 +315,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
       if(peer.uid===host.id&&data?.type==='start'&&beforeStart)return beforeStart(ws,()=>handle(peer,data))
       handle(peer,data)
     })
-    ws.send(JSON.stringify({id:peer.id}))
+    ws.send(JSON.stringify(timing ? {id:peer.id,timing:true} : {id:peer.id}))
     push()
   }
   function leave(user) {

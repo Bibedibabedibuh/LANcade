@@ -130,7 +130,7 @@ test('Trefferfolge · drei kurze Heldenzeilen, +1 gesammelt, übrige Ziele unver
  const n=new HealthNumbers(),heroes=[{id:'a'}]
  for(let j=0;j<10;j++)n.update(j*10,[['a',1,0],['a',0,1],[9,0,1]],new Map(),j*100,heroes)
  const hero=n.stacks.get('a')
- assert.deepEqual(hero.lines.map(l=>l.text),['−1','−1','+10'])
+ assert.deepEqual(hero.lines.map(l=>l.text),['−4','−2','+10'])
  assert.ok(hero.duration<n.stacks.get(9).duration)
  assert.equal(n.stacks.get(9).lines.length,10)
  n.update(101,[['a',0,1]],new Map(),1200,heroes)

@@ -3,6 +3,8 @@ window.createDashboardUI=function({send,show,toast,connected}){
   const el=id=>document.getElementById(id)
   const dialog=el('dashboardDialog')
   let info,me,mode,popup,launching=false,cancelOnReconnect=false
+  const handheld=navigator.userAgent.includes('LANcadeHandheld/1')
+  if(handheld)el('loginBrowser').target='_self'
   function closePendingTab(){
     // Only the local waiting page belongs to us. Leave the Dashboard tab alone.
     try{if(popup?.location.href==='about:blank')popup.close()}catch{}
@@ -16,7 +18,10 @@ window.createDashboardUI=function({send,show,toast,connected}){
     dialog.setAttribute('data-login','')
     el('loginHint').textContent='Melde dich im Browser an und bestätige nur, wenn beide Codes übereinstimmen. LANcade übernimmt dein Profil automatisch.'
     try{
-      if(window.LANcadeWindow){
+      if(handheld){
+        // The app opens only a tapped, validated LANdash link in the system browser.
+        return
+      }else if(window.LANcadeWindow){
         // The desktop handles this user gesture and opens the verified URL in the default browser.
         window.open(location.origin+'/#lancade-login','_blank','noopener')
       }else{

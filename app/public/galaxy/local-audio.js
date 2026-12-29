@@ -1,4 +1,4 @@
-// Optional test assets. The game still works with the original synth alone.
+// The release includes the Raptor tracks and effects. Keep the synth as a fallback.
 const hangar=4
 const stages=[5,6,7,8,9,10,11,12,2,14]
 const effects=[1,2,3,4,5,6,8,9,11,12,13,14,18]

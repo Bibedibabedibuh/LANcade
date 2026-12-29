@@ -1,4 +1,6 @@
 import {lines as botLines} from './lines.mjs'
+import {approaches} from './approaches.mjs'
+import {regular} from './regular.mjs'
 import {navigator as botNavigator,routes as botRoutes} from './routes.mjs'
 
 // Search from the actual standing tile. Only the private predictor walks
@@ -47,8 +49,52 @@ export function controller(skill,area,random=Math.random,scratch=null,walk=mapRo
   let turn=0,attempt=0,target=null,egg=0,dialog=0,pace=0,run=false
   const pause=()=>reaction*2+Math.floor(random()*reaction*3)
   // Decisions are private to this seat. The worker serializes this whole function.
-  const stops=area?.levels?.map(v=>Array.isArray(v)?v[1]:v)
+  const stops=area?.levels?.map(v=>Array.isArray(v)?v[1]:v).filter(id=>id!==3||walk!==mapRoute)
   const guide=botNavigator(skill,area,random,scratch,botRoutes,botLines)
+  let approachRoom,section,move,remaining,buttons,bossPhase,previousRoom
+  let releaseEarly=0,variedJump=false
+  // Practise one room at a time. Never correct the actor's position. A
+  // missed landing, lost power or collision hands control to live steering.
+  function practise(r,rooms,room,x,y){
+    if(approachRoom!==room){
+      approachRoom=room
+      move=remaining=0
+      // The two halls before Bowser share a spawn point. Vanilla Dome 1
+      // returns to the main cavern after the underground pipe section.
+      const options=rooms.filter(([key])=>key===room)
+      const second=previousRoom===0xe0e8||previousRoom===0xccba||previousRoom===0xcb01
+      const entry=options[options.length>1&&second?1:0]
+      previousRoom=room
+      section=entry?.[1]===r[25]?entry[2]:null
+    }
+    if(!section)return
+    if(!remaining){
+      const step=section[move++]
+      if(!step||Math.abs(x-step[0])>7||Math.abs(y-step[1])>9){
+        section=null
+        return
+      }
+      buttons=step[2];remaining=step[3]
+      releaseEarly=0
+      // Vary the height of a long, ordinary jump at most once per run.
+      // Keep the takeoff and next steering cue intact. Never shorten
+      // a cape glide, spin, swim, carry or a jump in a boss arena.
+      // Leave enough height for a raised landing after the apex,
+      // especially on the way back past the doors of Donut Secret House.
+      if(!variedJump&&buttons&B&&!(buttons&(A|up|32))&&remaining>=19&&
+          (section[move+1]?.[1]??y)>=y-16&&
+          remaining<=32&&!(section[move]?.[2]&B)&&!r[0x72]&&!r[0x75]&&
+          !r[0x1470]&&!r[0x187a]&&r[25]<2&&r[93]>1&&y>64){
+        variedJump=true
+        // After a miss, commit to the full jump on the next attempt.
+        const margin=[5,4,3][skill]
+        if(random()<[.5,.32,.16][skill])
+          releaseEarly=1+Math.floor(random()*margin)
+      }
+    }
+    remaining--
+    return remaining<releaseEarly?buttons&~B:buttons
+  }
   const zone=({42:'island',21:'donut',62:'vanilla',15:'twin',66:'forest',34:'chocolate',58:'valley',88:'star',78:'special'})[stops?.[0]]
   const islands=[42,66,84],coins=[42,21,62,15,66,34,58,88,78]
   const onFoot=goal=>['spinCoins','coins','sprint','dragons','set'].includes(goal)||goal==='lives'&&zone==='island'
@@ -60,6 +106,7 @@ export function controller(skill,area,random=Math.random,scratch=null,walk=mapRo
   }
   const visits=new Map()
   let noProgress=0,furthest=0,lastRoom,retreat=0
+  let recovery=0,tries=0,peakY,scroll,backtrack
   let leave=0,entryLives=0,entryCoins=0,approach,entering
   let idle=0,landmark,mission,stage=0,entryX,plan='',delay=0,dive=0,lastStop=-1,departure=0
   function navigate(r,read,goal){
@@ -121,6 +168,33 @@ export function controller(skill,area,random=Math.random,scratch=null,walk=mapRo
     return x+v*Math.abs(v)/64>target?left:right
   }
   const east=right|Y,west=left|Y
+  // Improvise after losing the timing of the final battle. Stomp a
+  // walking Mechakoopa, pick it up and release Run while looking up.
+  function roof(r,x,y,air){
+    if(frames%reaction)return mask
+    const sx=i=>(r[0xe4+i]+256*r[0x14e0+i])<<16>>16
+    const sy=i=>(r[0xd8+i]+256*r[0x14d4+i])<<16>>16
+    const toward=tx=>x<tx-6?right:x>tx+6?left:0
+    const jump=air?mask&B:mask&B?0:B
+    const boss=sx(9)
+    if(r[0x1470]){
+      if(boss>0&&boss<256&&Math.abs(x-boss)<42){
+        if(air&&y<124)return up
+        return Y|jump|toward(boss)
+      }
+      return Y|toward(Math.min(207,Math.max(48,boss)))
+    }
+    let toy,near=256
+    for(let i=0;i<12;i++){
+      const status=r[0x14c8+i],d=Math.abs(sx(i)-x)
+      if(sx(i)<0||sx(i)>255||sy(i)<0||sy(i)>212)continue
+      if(status===8&&r[0x9e+i]===0xa1&&d<52&&sy(i)>120)
+        return jump|toward(x<128?195:60)
+      if(r[0x9e+i]===0xa2&&(status===8||status===9)&&d<near){toy=i;near=d}
+    }
+    if(toy!=null)return toward(sx(toy))|Y|(r[0x14c8+toy]===8&&near<50?jump:0)
+    return toward(Math.abs(boss-x)<50&&sy(9)>95?(boss>128?40:210):128)
+  }
   // $CE identifies the loaded sprite list, including rooms sharing a
   // translevel. Use entry position as well for the looping stairs.
   function route(r,room,x,y,v,dy,goal){
@@ -182,13 +256,25 @@ export function controller(skill,area,random=Math.random,scratch=null,walk=mapRo
     if(id===88&&room===0xe1c5){
       // Stay over the breakable shaft. Re-press spin on landing, then
       // hold run to pick up the key and turn back towards the lock.
+      if(goal==='regular'){
+        if(y<145&&x<300)return east
+        if(x<350&&y<336)return align(x,v,320,!r[0x72]&&frames%8<4?A:0)
+        if(y<405)return east
+        if(y>840&&y<970)return align(x,v,248)
+        if(y>=970&&y<1200)return align(x,v,248,!r[0x72]&&frames%8<4?A:0)
+        if(y>=1200&&y<1335)return align(x,v,360)
+        if(y>=1430&&y<1550)return align(x,v,248,!r[0x72]&&frames%8<4?A:0)
+        if(y>=1550&&y<2010)return align(x,v,472,!r[0x72]&&frames%8<4?A:0)
+        if(y>2400)return align(x,v,472,32)
+        return align(x,v,358,!r[0x72]&&frames%8<4?A:0)
+      }
       if(y>=659)return r[0x1470]?west:Y
       if(y<145&&x<414)return east
       if(y<148&&x<461)return right
       return align(x,v,466,!r[0x72]&&frames%8<4?A:0)
     }
     if(id===21&&room===0xc6d5){
-      if(!plan&&x<175&&['key','fly','exit','feather','coins','sprint'].includes(goal))plan='cape'
+      if(!plan&&x<175&&['key','fly','exit','regular','feather','coins','sprint'].includes(goal))plan='cape'
       if(plan!=='cape')return
       if(!stage&&r[25]!==2&&x<420){
         // Brake before the flashing Super Koopa, stomp and catch its feather.
@@ -205,8 +291,19 @@ export function controller(skill,area,random=Math.random,scratch=null,walk=mapRo
       if(stage===1&&x<231)return east
       stage=2
       const flight=r[0x1407]
+      // The green switch staircase ends at the key. After landing keep
+      // holding run, not jump: a fresh jump would vault over the lock.
+      if(goal==='regular'&&x>4510){
+        if(y>150)return east|(x>4710&&x<4770?B:0)
+        if(y>=122||stage===3){
+          stage=3
+          return x>4550?west:Y
+        }
+        return right|(x>4525&&x<4600&&(r[0x72]||!(mask&B))?B:0)
+      }
+      if(x>4480&&goal==='key'&&r[0x1470])return x>4640?west:east
       if(!flight)return east|B
-      if(x>4160&&goal==='key'){
+      if(x>4160&&(goal==='key'||area?.ids)){
         // A deeper last swoop puts the key on our trajectory. Never
         // release Y between grabbing it and passing the keyhole.
         if(x>=4480&&y<110||r[0x1470])return east
@@ -221,6 +318,7 @@ export function controller(skill,area,random=Math.random,scratch=null,walk=mapRo
         if(entryX>1500){
           // Return above the false ceiling. Pass the first door on the
           // way to the hidden exit. Two separate jumps clear the stairs.
+          if(goal==='regular'&&x<960)return align(x,v,896)
           if(x<350)return align(x,v,288)
           if(x<=1613&&!r[0x72])stage=1
           const jump=x<=1630&&x>1560&&(y>250||stage===1)||
@@ -264,17 +362,36 @@ export function controller(skill,area,random=Math.random,scratch=null,walk=mapRo
     const task=typeof goal==='object'?goal:null
     if(task)goal=task.goal
     if(task&&mode===20){
-      const room=read(0xce),x=read(0x94)
-      if(room!==lastRoom||x>furthest+16){
-        lastRoom=room;furthest=x;noProgress=0
+      const room=read(0xce),x=read(0x94)<<16>>16,y=read(0x96)<<16>>16
+      if(room!==lastRoom){
+        lastRoom=room;furthest=backtrack=x;peakY=y;scroll=read(26);noProgress=tries=recovery=0
       }
-      if(!r[0x1493]&&!r[0x141c]&&++noProgress>1800){
-        // Use the ordinary pause/exit sequence if this approach has stalled.
-        return ++retreat%20===1?(r[0x13d4]?4:8):0
+      // Vertical towers, return trips and autoscrollers can progress
+      // without ever exceeding the previous rightmost position.
+      if(x>furthest+16||x<backtrack-32||read(26)>scroll+32||
+          (r[0x5b]&1)&&([24,88].includes(task.id)?y>peakY+32:y<peakY-32)){
+        if(x>furthest+16){furthest=x;backtrack=x}
+        else if(x<backtrack-32)backtrack=x
+        scroll=Math.max(scroll,read(26));peakY=y;noProgress=tries=0
+      }
+      // In the arena the camera stays still. Count changes of phase
+      // and successful throws, including the long pauses between waves.
+      const onRoof=room===0xe1c0&&(task.id===49||task.id===50)
+      if(onRoof){
+        const phase=r[0x14b4]*256+r[0x14b2]
+        if(phase!==bossPhase){bossPhase=phase;noProgress=0}
+      }
+      if(onRoof&&approachRoom===room&&section&&move<section.length)noProgress=0
+      if(!r[0x1493]&&!r[0x1434]&&!r[0x141c]&&++noProgress>(onRoof?3600:1800)){
+        return ++retreat%20===1?8192:0
       }
       if(task.id===42&&goal==='berries'&&r[0x187a]&&x>4582&&x<4670)return right|Y|B
     }else if(mode===14){noProgress=furthest=retreat=0;lastRoom=null}
     if(mode!==scene){
+      approachRoom=null
+      // Mode 15 also loads the castle entrance and interior doors.
+      // Only returning to the map starts a new attempt.
+      if(mode===14){bossPhase=previousRoom=undefined;variedJump=false}
       guide.reset()
       entering=null
       leave=0
@@ -302,7 +419,7 @@ export function controller(skill,area,random=Math.random,scratch=null,walk=mapRo
       if(task){
         const [map,x,y]=area.nodes[task.id]
         if(r[0x1f11]!==map||r[0x1f1f]!==x||r[0x1f21]!==y)return 4096+task.id
-        if(botLines[task.id]&&(r[20]&31)!==27){wait=0;return 0}
+        if((botLines[task.id]||approaches[task.id])&&(r[20]&31)!==27){wait=0;return 0}
         guide.enter(task.id,goal,attempt++,r[25])
         return B
       }
@@ -336,9 +453,29 @@ export function controller(skill,area,random=Math.random,scratch=null,walk=mapRo
     if(!air&&previous===x&&mask&192)stuck++
     else stuck=0
     previous=x
-    const practised=guide.follow(r,goal)
+    const rooms=task&&(goal==='regular'?regular[id]:goal==='exit'?approaches[id]:null)
+    if(rooms){
+      const input=practise(r,rooms,read(206),x<<16>>16,y<<16>>16)
+      if(input!=null){wait=0;return mask=input}
+      if((id===49||id===50)&&read(206)===0xe1c0&&r[0x9e+9]===0xa0)
+        return mask=roof(r,x,y,air)
+    }
+    const practised=guide.follow(r,goal==='supply'?'lives':goal)
     if(practised!=null){wait=0;return mask=practised}
     if(wait-->0)return 0
+    // Break out of oscillation at a ledge with a short run-up. Don't
+    // interfere with a carry, a swim, a climb or a practised door route.
+    if(task&&!botRoutes[id]&&!r[0x75]&&!r[0x74]&&!r[0x1470]&&!r[0x1407]){
+      if(!recovery&&!air&&tries<3&&noProgress>120+tries*190+reaction*3){
+        recovery=72+Math.floor(random()*12);tries++
+      }
+      if(recovery){
+        recovery--
+        if(recovery>=65&&x-read(26)>50)return mask=west
+        if(recovery>=48)return mask=east
+        return mask=east|(tries===2?A:B)
+      }
+    }else recovery=0
     // A missed step must not leave the pad held against a wall forever.
     if(!landmark||Math.abs(landmark.x-x)+Math.abs(landmark.y-y)>24){
       landmark={x,y};idle=0

@@ -1,5 +1,6 @@
 import {W,H,length,waveDistance,cashPoints,ships,defaults,attacks,mount,speedBonus,secondsRemaining,maxNova,debuffDuration,trackingTime,upgrades,guns,throttle,openSpace,sabotageTarget,railMuzzle,railDuration,warpDuration,countdown,finaleDuration,seekerKind,seekerInterval} from '../../public/galaxy/rules.js'
 import {recordRanks} from './race.mjs'
+import {livesLeft,spectatorCooldown} from '../../public/galaxy/rules.js'
 import {plasmaPorts,laserPorts,laserLength,spreadCount,primaryRadius} from '../../public/galaxy/rules.js'
 import {available,activateUpgrade,advanceUpgrade,gainUpgrade,wreckage} from './equipment.mjs'
 import {combatPoints,surface,groundBlast,strafe,groundFire,clearLane,shotContact} from './ground.mjs'
@@ -106,10 +107,30 @@ function bonus(p,x,y,source,anchored=false){
   const type=bonuses[Math.floor(random(roll)*bonuses.length)]
   p.items.push({x,y,type,anchored})
 }
+const laneCenter=(p,n)=>85+((n*79+p.stage*113+p.sector*23)%290)
+function approachingGap(g,p){
+  if(g.mode==='boss'||p.dead||p.boss||p.wave>=length/waveDistance)return
+  const code=routes[p.stage][p.wave]
+  if(code!=='3'&&code!=='8')return
+  const distance=p.wave*waveDistance-p.scroll
+  if(distance<0||distance>60)return
+  const center=laneCenter(p,p.wave)
+  // Stations can suppress the entire obstacle row in space.
+  if(openSpace(p.stage)){
+    const at={stage:p.stage,scroll:p.wave*waveDistance}
+    for(let x=19;x<W;x+=39){
+      const gap=Math.abs(x-center)
+      if(gap>=66&&clearLane(at,x,-18))return center
+      if(code==='8'&&gap>104&&(clearLane(at,x,-54)||gap>144&&clearLane(at,x,-90)))return center
+    }
+    return
+  }
+  return center
+}
 function wave(p,n){
   const s=p.stage,code=routes[s][n],pattern=Number(code),sign=n%2?1:-1
   const side=sign>0?60:W-60
-  const center=85+((n*79+s*113+p.sector*23)%290)
+  const center=laneCenter(p,n)
   // Rear flights announce their lanes before crossing the lower HUD.
   if(n===4+s%3||n===14+s%4){
     const rear=p.enemies.length
@@ -207,7 +228,7 @@ function attack(g,p,id){
   if(p.attack<100||id==null||p.outgoing||remaining<=1)return
   const q=rivals(g,p).find(a=>a.id===id)
   if(!q){
-    if(p.bot<0)note(p,'Ziel nicht verfügbar')
+    if(p.bot<0)p.targetRefused=1
     return
   }
   // Claim the target before the next pilot acts, even within the same tick.
@@ -217,10 +238,11 @@ function attack(g,p,id){
   const ahead=q.distance>p.distance||(q.distance===p.distance&&q.slot>p.slot)
   q.sabotagesTaken++
   q.pending={id:q.sabotagesTaken,slot:p.slot,from:p.name??'Pilot',ahead:!ahead,t:0,kind}
-  p.outgoing={slot:q.slot,ahead,t:0,x:p.x,y:p.y}
+  p.outgoing={slot:q.slot,kind,name:q.name,ahead,t:0,x:p.x,y:p.y}
+  p.targetRefused=0
   p.attack=0
+  if(p.outAt!=null)p.spectatorSince=g.time
   if(g.mode==='sabotage')p.score+=300
-  note(p,attacks[kind]+' → '+q.name)
 }
 function impact(g,q){
   const {slot,kind:type,from,id}=q.pending
@@ -294,6 +316,19 @@ function fireAuxiliary(p){
     shot(p,a.x,a.y,0,-300,0,.8)
   }
 }
+// Two presses can arrive within one tick. Only the first can launch.
+function answerSpecial(p,ids,launch){
+  if(!ids)return
+  const results=p.specialResults??=[]
+  for(const id of ids){
+    if(results.length>=32)break
+    if(launch)results.push({id,launch})
+    else if(p.effect===1)results.push({id,reason:'jam',left:p.afflicted})
+    else results.push({id,reason:'reload',left:p.special})
+    launch=undefined
+  }
+}
+const jumpY=y=>Math.max(22,y-80)
 function controls(g,p,stepTime){
   const k=p.keys,a=p.actions
   p.actions={}
@@ -320,7 +355,7 @@ function controls(g,p,stepTime){
   if(a.sabotage)attack(g,p,a.target)
   if(a.upgrade)activateUpgrade(p)
   p.speedBonus=speedBonus(g.mode,flightSpeed(p))
-  if(p.effect===1)return
+  if(p.effect===1)return answerSpecial(p,a.specialIds)
   if(k.fire||a.fire){
     if((p.effect===10?p.ignition:p.cd)<=0)firePrimary(p)
     if(p.cd<=0){
@@ -331,14 +366,15 @@ function controls(g,p,stepTime){
   if(a.special&&p.special<=0){
     p.special=4.5
     const launch={type:'special',id:++p.uid,t:0,x:p.x,y:p.y,ship:p.ship}
+    answerSpecial(p,a.specialIds,launch.id)
     p.fx.push(launch)
     if(p.ship===1){
-      p.y=Math.max(22,p.y-80)
+      p.y=jumpY(p.y)
       launch.endY=p.y
       p.speedBonus=speedBonus(g.mode,flightSpeed(p))
       for(let i=-1;i<=1;i++)shot(p,p.x+10*i,p.y,0,-420,1,6,true)
     }else for(let i=-4;i<=4;i++)shot(p,p.x,p.y,i*70,-222,p.ship===0?3:2,p.ship===0?3:6,true)
-  }
+  }else if(a.special)answerSpecial(p,a.specialIds)
   if(a.nova&&p.nova){
     p.nova--
     effect(p,p,'nova',200)
@@ -368,7 +404,8 @@ function damage(g,p,n,cause){
   p.hp=Math.max(0,p.hp-n)
   effect(p,p,'hit')
   if(p.hp){p.safe=.52;return}
-  p.dead=g.respawn
+  if(g.mode==='survival'&&livesLeft(p,g.time)===1)eliminate(g,p)
+  else p.dead=g.respawn
   p.shots=p.shots.filter(b=>b.kind!==seekerKind)
   p.recentKills.length=0
   p.velocityX=p.velocityY=0
@@ -376,6 +413,18 @@ function damage(g,p,n,cause){
   p.deaths.push(round(p.distance))
   wreckage(p,g.difficulty)
   effect(p,p,'boom',38)
+}
+export function eliminate(g,p){
+  if(p.outAt!=null)return
+  p.outAt=p.spectatorSince=Math.max(0,g.time)
+  p.dead=g.respawn
+  p.attack=0
+  p.keys={}
+  p.actions={}
+  if(p.pending){
+    g.players[p.pending.slot].outgoing=undefined
+    p.pending=undefined
+  }
 }
 function award(p,o,title,points){
   points=combatPoints(p,points)
@@ -388,6 +437,9 @@ function miss(p,e){
 }
 function destroy(p,e,time){
   effect(p,e,'boom',e.w*1.3)
+  // Surviving mounts break up with the hull. Only directly destroyed
+  // mounts earn kills, points and progress towards the next pickup.
+  if(e.cleanup)return
   p.kills++
   combatPoints(p,e.max*10+50)
   if(e.bonus==='bonus')award(p,e,'BONUSZIEL',150)
@@ -398,7 +450,7 @@ function destroy(p,e,time){
       p.hint={slot,weapon:true,t:0}
     }else award(p,e,'BONUSZIEL',150)
   }
-  if(!terrain.includes(e.type)&&!e.cleanup){
+  if(!terrain.includes(e.type)){
     const times=p.recentKills
     while(times.length&&time-times[0]>3+1e-8)times.shift()
     times.push(time)
@@ -615,8 +667,10 @@ function railDistance(e,p){
   return dx*sin+dy*cos<0?Infinity:Math.abs(dx*cos-dy*sin)
 }
 function advanceEnemies(g,p,t,scroll){
-  const level=g.difficulty,rate=[1.6,1,.82,.65][level]
-  const speed=[61,84,108,124][level]+Math.min(65,p.sector*5)
+  // Ramp smoothly through the last reserve, without unbounded bullet speeds.
+  const pressure=g.mode==='survival'?3*g.time/(360+g.time):0
+  const level=g.difficulty,rate=[1.6,1,.82,.65][level]/(1+.5*pressure)
+  const speed=[61,84,108,124][level]+Math.min(65,p.sector*5)+30*pressure
   const core=p.enemies.find(e=>e.type==='core')
   for(const e of p.enemies){
     if(e.hp<=0){destroy(p,e,g.time);continue}
@@ -766,7 +820,7 @@ function brain(g,p){
     if(i.type==='salvage')return available(p,i.slot)
     return i.y>80&&i.y<310&&d>0&&(i.type!=='nova'||p.nova<maxNova)
   })
-  const goal=loot.find(i=>i.type===(g.mode==='survival'?'teleport':'cash'))||loot[0]||
+  const goal=loot.find(i=>i.type===(g.mode==='survival'?'repair':'cash'))||loot[0]||
     p.enemies.filter(e=>activeTarget(e)&&e.y<p.y&&e.y>0&&e.type!=='wall').sort((a,b)=>near(p,a)-near(p,b))[0]||
     p.ground.find(a=>a.hp>0&&a.y>0&&a.y<p.y-20)
   let x=goal?.x??232,y=g.mode==='survival'?156:262
@@ -794,6 +848,17 @@ function brain(g,p){
       y=Math.min(325,p.y+26)
     }
   }
+  let special=r<.24+d*.21
+  if(g.mode==='survival'&&p.ship===1){
+    // Use the corridor shown on the HUD, with the usual steering error.
+    if(p.gap!=null)x=p.gap
+    if(p.hp<ships[p.ship].hp*.3)y=Math.max(230,y)
+    if(special&&p.special<=0){
+      // Allow for movement between deciding and executing the jump.
+      const landing={x:p.x,y:jumpY(p.y)}
+      if(p.enemies.some(e=>collision(landing,e,15))||p.bullets.some(b=>near(b,landing)<18))special=false
+    }
+  }
   const err=(r-.5)*[100,44,12][d]
   p.aimX=clamp(x+err,15,W-15)
   p.aimY=clamp(y,18,H-18)
@@ -806,7 +871,7 @@ function brain(g,p){
     target=sabotageTarget(targets,p.brain/4294967296)
   }
   const canUpgrade=available(p,p.cursor)
-  p.actions={upgrade:canUpgrade&&(r>.44||p.cursor===5),special:r<.24+d*.21,
+  p.actions={upgrade:canUpgrade&&(r>.44||p.cursor===5),special,
     nova:danger>=4-d&&r<.6,sabotage:r<.27+d*.27,target:target?.id}
 }
 const weaponSlot=p=>[1,2,3,4,5].find(i=>available(p,i))
@@ -834,6 +899,23 @@ function bonusTargets(g,p){
   drone.bonus='weapon';drone.cd=Infinity
 }
 function step(g,p){
+  if(p.targetRefused)p.targetRefused=Math.max(0,p.targetRefused-dt)
+  if(p.outAt!=null){
+    const elapsed=g.time-p.spectatorSince
+    p.attack=elapsed+1e-8>=spectatorCooldown?100:100*elapsed/spectatorCooldown
+    if(p.actions.sabotage)attack(g,p,p.actions.target)
+    else if(p.bot>=0&&p.attack===100){
+      p.think-=dt
+      if(p.think<=0){
+        p.think=1
+        const targets=rivals(g,p)
+        const target=g.catchup&2?sabotageTarget(targets,random(p)):targets[Math.floor(random(p)*targets.length)]
+        if(target)attack(g,p,target.id)
+      }
+    }
+    p.actions={}
+    return
+  }
   if(p.hint&&(p.hint.t+=dt)>=1.25)p.hint=undefined
   if(p.alert&&(p.alert.t+=dt)>=1.65)p.alert=undefined
   for(const f of p.fx)f.t+=dt
@@ -858,7 +940,7 @@ function step(g,p){
   }
   if(p.dead){
     p.actions={}
-    if((p.dead-=dt)<=0){
+    if((p.dead-=dt)<=1e-8){
       p.dead=0;p.hp=ships[p.ship].hp;p.life=0;p.x=232;p.y=292;p.safe=1.7;p.trail=[];p.bank=0
       p.respawnWindow=2/dt
       p.lastHit=null
@@ -941,11 +1023,13 @@ export function tick(g){
   if(g.time<0)return
   g.leader=Math.max(...g.players.map(p=>metric(g,p)))
   const rows=standings(g)
-  const span=Math.max(1,(rows.at(-1)?.rank??1)-1)
+  const lastRank=rows.findLast(p=>p.outAt==null)?.rank??1
+  const span=Math.max(1,lastRank-1)
   for(const row of rows){
     const pilot=g.players[row.slot]
+    if(pilot.outAt!=null)continue
     pilot.rank=row.rank
-    if(row.rank>1&&row.rank===rows.at(-1).rank)pilot.lastTicks++
+    if(row.rank>1&&row.rank===lastRank)pilot.lastTicks++
     pilot.rankFraction=(row.rank-1)/span
     if(pilot.lockUntil&&!row.lock)pilot.lockUntil=0
   }
@@ -956,7 +1040,10 @@ export function tick(g){
     g.players[flight.slot].outgoing.t=flight.t
     if(flight.t>=1-1e-8)impact(g,q)
   }
-  for(const p of g.players)step(g,p)
+  for(const p of g.players){
+    step(g,p)
+    p.gap=approachingGap(g,p)
+  }
   recordRanks(g,standings(g))
   // Resolve the first kill only after every pilot has played this tick.
   if(g.firstKill===undefined&&g.players.some(p=>p.kills)){
@@ -964,7 +1051,11 @@ export function tick(g){
     g.firstKill=pilots.length===1?pilots[0].slot:null
     g.firstKillTime=g.time
   }
-  if(secondsRemaining(g,g.time)<=0){g.time=g.minutes*60;g.finished=true}
+  if(g.mode==='survival'){
+    // Resolve every pilot in the same tick before deciding the last survivor.
+    const alive=g.players.filter(p=>p.outAt==null).length
+    g.finished=alive<=(g.players.length===1?0:1)
+  }else if(secondsRemaining(g,g.time)<=0){g.time=g.minutes*60;g.finished=true}
 }
 const metrics={
   first:(p,g)=>Number(g.firstKill===p.slot),
@@ -990,7 +1081,7 @@ function bonusLimits(rows,mode,unit){
   const limits=[]
   for(const p of rows){
     // One regular award plus up to two earned catch-up awards.
-    const step=mode==='survival'?waveDistance:unit
+    const step=mode==='survival'?1:unit
     let extra=Math.floor((middle-p.value)/step)
     if(mode==='boss'){
       extra=a.bosses===b.bosses&&p.bosses===middle
@@ -1020,7 +1111,7 @@ export function finalScores(g){
   return scoreAt(rows,g.mode,g.awards,g.awards.length)
 }
 function metric(g,p){
-  if(g.mode==='survival')return Math.floor(p.distance)
+  if(g.mode==='survival')return livesLeft(p,g.time)
   if(g.mode==='boss')return p.bosses*1000000+p.score
   if(g.mode==='team')return g.players.reduce((sum,q)=>sum+(q.team===p.team?q.score:0),0)
   return p.score
@@ -1029,7 +1120,8 @@ export function standings(g){
   const rows=g.players.map(p=>{
     const {id,name,slot,ship,score,kills,team,bosses,stage,bot}=p
     return {id,name,slot,ship,color:p.color,score,kills,team,bosses,stage,sector:p.sector,bot,bank:round(p.bank*2)/2,x:round(p.x),y:round(p.y),
-      lock:targetLock(g,p),dead:Math.ceil(p.dead),distance:p.distance,best:Math.floor(p.best),deaths:p.deaths.length,last:p.deaths.at(-1)}
+      lives:g.mode==='survival'?livesLeft(p,g.time):undefined,outAt:p.outAt,
+      lock:targetLock(g,p),dead:p.dead?Math.ceil(p.dead-1e-8):0,distance:p.distance,best:Math.floor(p.best),deaths:p.deaths.length,last:p.deaths.at(-1)}
   })
   return rankRows(rows,g.mode)
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {padActions} from '../app/public/brickstorm/gamepad.js'
 import {Board,collapse} from '../app/games/brickstorm/board.mjs'
-import {CORE,powers,TRAIL_MS} from '../app/public/brickstorm/pieces.js'
+import {CORE,powers,TRAIL_MS,CLEAR_MS} from '../app/public/brickstorm/pieces.js'
 import {Match,defaults,configure} from '../app/games/brickstorm/match.mjs'
 import {createGame} from '../app/games/brickstorm/index.mjs'
 import {PartySeries} from '../app/series.mjs'
@@ -175,6 +175,27 @@ test('core stays with one cell through mutation, hold and rotation, and pays onl
   b.resolve()
   assert.equal(b.inventory[1],null)
 })
+test('a clear keeps the old tiles for painting only, even across separated rows',()=>{
+  const b=new Board(defaults,14)
+  b.grid.fill(3,160,170)
+  b.grid.fill(4,180,190)
+  b.grid[170]=5
+  b.grid[193]=2
+  b.grid[150]=7
+  b.resolve()
+  const {flash}=b.view()
+  assert.deepEqual(flash.rows,[16,18])
+  assert.equal(flash.time,CLEAR_MS)
+  assert.deepEqual([...Buffer.from(flash.tiles,'base64')],[...Array(10).fill(3),...Array(10).fill(4)])
+  assert.deepEqual([b.lines,b.grid[170],b.grid[180],b.grid[193]],[2,7,5,2])
+  b.input('left')
+  assert.equal(b.view().flash.tiles,flash.tiles)
+  b.input('drop')
+  assert.equal(b.pieces,1,'no waiting for animation')
+  assert.equal(b.view().flash.tiles,undefined,'never move a later piece with the previous stack')
+  b.tick(CLEAR_MS,CLEAR_MS)
+  assert.equal(b.view().flash,null)
+})
 test('chain reactions pay per core and a full inventory is preserved',()=>{
   const b=new Board({...defaults,chain:true},12)
   b.grid.fill(1,190)
@@ -183,6 +204,8 @@ test('chain reactions pay per core and a full inventory is preserved',()=>{
   b.grid[171]|=CORE
   b.resolve()
   assert.equal(b.flash.waves,2)
+  assert.deepEqual(b.view().flash.cascades,[[19]])
+  assert.deepEqual([...Buffer.from(b.view().flash.tiles,'base64')],[...Array(10).fill(1),...Array(10).fill(2)])
   assert.deepEqual(b.pickup.cells,[171,190])
   assert.equal(b.flash.magic,true)
   assert.deepEqual(b.pickup.slots,[0,1])
@@ -461,6 +484,8 @@ test('counter window cancels rows one for one, only actual hits count',()=>{
     assert.ok(m.hit(a,'Störreihen',n))
     for(let i=0;i<74;i++)m.step(40)
     assert.equal(b.board.incoming.ms,40)
+    const id=b.board.incoming.n
+    assert.equal(m.view().shots[0].result,undefined)
     b.board.grid.fill(4,190)
     b.board.resolve()
     assert.equal(b.board.countered,1)
@@ -471,7 +496,64 @@ test('counter window cancels rows one for one, only actual hits count',()=>{
     assert.equal(b.blocks,2-n)
     assert.equal(a.attacks,n-1)
     assert.equal(b.taken,n-1)
+    const [shot]=m.view().shots
+    assert.equal(shot.n,id)
+    assert.equal(shot.ended,3000)
+    assert.equal(shot.rows,n-1)
+    assert.equal(shot.result,n===1?'counter':'hit')
   }
+})
+
+test('eight simultaneous drops keep the warning until each confirmed impact',()=>{
+  const m=match(8)
+  for(const p of m.players){
+    const b=p.board
+    b.spawn(2)
+    for(let i=180;i<200;i++)if(![4,5].includes(i%10))b.grid[i]=1
+    b.grid[170]=3
+    m.input(p,'drop')
+  }
+  m.step(40)
+  const ids=m.players.map(p=>p.board.incoming.n)
+  assert.equal(new Set(ids).size,8)
+  advance(m,2960)
+  assert.equal(m.shots.length,8)
+  assert.ok(m.shots.every(s=>!s.result&&s.ms===40))
+  assert.ok(m.players.every(p=>!p.taken))
+  m.step(40)
+  assert.ok(m.players.every(p=>p.taken===1&&!p.board.incoming))
+  assert.deepEqual(m.shots.map(s=>s.n),ids.sort((a,b)=>a-b))
+  assert.ok(m.shots.every(s=>s.result==='hit'&&s.ended===3040&&s.rows===1))
+  advance(m,1200)
+  assert.equal(m.shots.length,0)
+})
+
+test('immediate and late shields resolve one shot and never produce a later hit',()=>{
+  for(const delay of [0,200,2960]){
+    const m=match(),[a,b]=m.players
+    if(!delay)use(m,'Schild',1)
+    m.hit(a,'Störreihen',1)
+    if(delay){
+      advance(m,delay)
+      use(m,'Schild',1)
+      m.step(40)
+    }
+    assert.equal(b.board.incoming,null)
+    assert.deepEqual(m.shots.map(s=>[s.n,s.result,s.ended]),[[1,'block',delay?delay+40:0]])
+    advance(m,3040)
+    assert.equal(b.blocks,1)
+    assert.equal(b.taken,0)
+    assert.equal(m.shots.length,0)
+  }
+})
+
+test('a swap cancelled because the sender left is not a hit',()=>{
+  const m=match(3),[a,b]=m.players
+  assert.ok(m.hit(a,'Tausch'))
+  a.board.out=true
+  advance(m,1200)
+  assert.equal(m.shots[0].result,'cancel')
+  assert.equal(b.taken,0)
 })
 
 test('Perfect Clear requires a placement, pays at the level of that drop and ignores solid floor',()=>{
@@ -496,7 +578,10 @@ test('Bumerang returns one attack without recursion, Mutation replaces exactly t
   const next=a.board.queue.slice(3)
   use(m,'Bumerang');use(m,'Bumerang',1);use(m,'Mutation')
   assert.equal(m.shots.length,2)
+  assert.deepEqual(m.shots.map(s=>[s.n,s.result]),[[1,'reflect'],[2,undefined]])
+  assert.equal(a.board.warning.n,2)
   advance(m,1200)
+  assert.deepEqual(m.shots.map(s=>[s.n,s.result]),[[2,'hit']])
   assert.equal(b.board.reflect,false)
   assert.equal(a.board.reflect,true)
   assert.equal(b.blocks,1);assert.equal(b.attacks,1)
@@ -851,6 +936,38 @@ test('Fotofinish checks the 5% boundary, not a tie, survival advantage or team r
   assert.equal(a.total,1500)
 })
 
+test('room rejects repeated and stale tagged drops and restores the current state after backpressure',t=>{
+  let now=0,tick
+  t.mock.method(performance,'now',()=>now)
+  t.mock.method(globalThis,'setInterval',fn=>{tick=fn})
+  const room=createGame({host:roster[0],onChange(){}})
+  const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,send(raw){this.frame=JSON.parse(raw)}})
+  const send=msg=>ws.emit('message',JSON.stringify(msg))
+  const advance=()=>{now+=40;tick()}
+  function start(){
+    send({type:'start'})
+    for(let i=0;i<75;i++)advance()
+  }
+  try{
+    room.connect(ws,roster[0])
+    send({type:'bot',level:1})
+    start()
+    const drop={type:'input',action:'drop',seq:1,round:1,gameNo:ws.frame.gameNo}
+    ws.bufferedAmount=65536
+    send(drop);send(drop);send({...drop,round:0,seq:2});advance()
+    assert.equal(ws.frame.players[0].pieces,0)
+    ws.bufferedAmount=0;advance()
+    assert.equal(ws.frame.players[0].pieces,1)
+    send({...drop,seq:3});send({...drop,seq:2});advance()
+    assert.equal(ws.frame.players[0].pieces,2)
+    send({type:'reset'});start()
+    send({...drop,seq:4});advance()
+    assert.equal(ws.frame.players[0].pieces,0)
+    send({type:'input',action:'drop'});advance()
+    assert.equal(ws.frame.players[0].pieces,1)
+  }finally{room.close()}
+})
+
 test('host can toggle 60× speed only after humans are out',t=>{
   let now=0,tick
   t.mock.method(performance,'now',()=>now)
@@ -879,7 +996,46 @@ test('host can toggle 60× speed only after humans are out',t=>{
     send({type:'fast'})
     advance()
     assert.equal(ws.frame.elapsed-start,2440)
+    send({type:'fast'})
+    send({type:'reset'})
+    send({type:'start'})
+    advance()
+    assert.equal(ws.frame.fast,false)
+    assert.equal(ws.frame.elapsed,-2960)
   }finally{room.close()}
+})
+
+test('Team Battle fills the smaller side each time without reassigning existing seats',()=>{
+  for(const teams of [[0],[0,1],[1,1,1],[0,0,0,0,0,0,0]]){
+    const room=createGame({host:roster[0],onChange(){}})
+    const clients=teams.map((_,i)=>{
+      const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,send(raw){this.frame=JSON.parse(raw)}})
+      room.connect(ws,roster[i])
+      return ws
+    })
+    const host=clients[0],send=m=>host.emit('message',JSON.stringify(m))
+    try{
+      send({type:'set',key:'goal',value:'team'})
+      teams.forEach((team,i)=>send({type:'team',id:roster[i].id,team}))
+      if(teams.length>2){
+        send({type:'bot',level:2})
+        send({type:'team',id:'bot1',team:1})
+        send({type:'handicap',id:'bot1',value:4})
+      }
+      const before=host.frame.players
+      send({type:'bot',level:0,fill:true})
+      const players=host.frame.players
+      assert.equal(players.length,12)
+      assert.deepEqual(players.slice(0,before.length),before)
+      assert.equal(players.filter(p=>p.team===0).length,Math.max(6,teams.filter(t=>t===0).length))
+      for(const p of players.slice(before.length)){
+        assert.equal(p.cpu,teams.length>2?2:0)
+        assert.equal(p.handicap,teams.length>2?4:0)
+      }
+      send({type:'bot',level:1,fill:true})
+      assert.deepEqual(host.frame.players,players)
+    }finally{room.close()}
+  }
 })
 
 test('room validates host options, reserves seats, reconnects and replaces bots',()=>{

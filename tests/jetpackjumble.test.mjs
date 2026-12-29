@@ -128,14 +128,14 @@ test('party uses stable human IDs, skips bots for payment and settles once',()=>
   assert.equal(s.players.get(c.id).points,6)
   assert.equal(s.players.get(d.id).points,0)
 })
-test('LANdashboard outbox contains the settled human results and excludes the starting countdown',()=>{
+for(const mode of ['classic','party'])test('LANdash receives human results without countdown · '+mode,()=>{
   let time=0,saved
   const api=new Dashboard({store:{load:()=>null,save:data=>{saved=structuredClone(data)}},clock:()=>time})
   clearTimeout(api.timer)
   api.schedule=()=>{}
   api.data.event={connectionId:'test'}
   const [a,b,c]=seats(3)
-  const g=race([a,b,{...c,bot:2}],4423)
+  const g=race([a,b,{...c,bot:2}],4423,mode)
   const r=api.begin(['jetpackjumble'],[a,b],null)
   r.start(0,3000,[a.id,b.id])
   forward(g,END+180)

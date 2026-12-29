@@ -4,14 +4,66 @@ const amber=rgb(255,154,57),moon=rgb(149,184,255)
 const spectrum=[gold,blue,rgb(255,96,180),rgb(119,242,88)]
 const warm=rgb(255,203,87)
 
+// A window consists of four 4x12 panes with a four-pixel mullion.
+// Either half can locate its centre, even when a Boo hides the other.
+function windows(s,{base,cx,cy,r},lamp){
+  const {kind,pixels}=s
+  // Each visible corner votes for the four possible window centres.
+  // An actor covering a pane must never be mistaken for its dark frame.
+  const votes=s.windowVotes??=new Map()
+  votes.clear()
+  for(let y=40;y<224;y++)for(let x=1;x<255;x++){
+    const i=y*256+x
+    if(base[i]!==0xffffff||kind[i]!==sky)continue
+    const a=base[i-1]===0x082939?1:base[i+1]===0x082939?-1:0
+    const b=base[i-256]===0x082939?1:base[i+256]===0x082939?-1:0
+    if(!a||!b)continue
+    const right=x+(a===1?6:3),bottom=y+(b===1?14:3)
+    for(let v=bottom;v>=bottom-16;v-=16)for(let u=right;u>=right-8;u-=8){
+      if(u<0||u>=256||v<40||v>=224)continue
+      const key=v*256+u
+      votes.set(key,(votes.get(key)||0)+1)
+    }
+  }
+  for(const [key,count] of votes){
+    const u=key&255,v=key>>8
+    if(count<3||u<2||u>254||v<42)continue
+    if((votes.get(key-8)||0)>count||(votes.get(key+8)||0)>count||
+       (votes.get(key-4096)||0)>count||(votes.get(key+4096)||0)>count)continue
+    // Reject a shifted copy that accounts for only one row or column.
+    let visible=0,miss=0
+    for(let dy=-14;dy<=13;dy+=16)for(let dx=-6;dx<=2;dx+=8){
+      for(let j=0;j<12;j+=5)for(let k=0;k<4;k+=3){
+        if(u+dx+k<0||u+dx+k>=256)continue
+        const i=key+(dy+j)*256+dx+k
+        if(kind[i]!==sky)continue
+        if(base[i]===0xffffff)visible++
+        else miss++
+      }
+    }
+    if(visible<3||miss)continue
+    lamp(u,v,31,blue,.19)
+    // Split the shaft at the mullion and broaden its edges down the wall.
+    for(let d=0;d<92&&v+12+d<224;d++){
+      const mid=u-1-(d>>2),width=6+(d>>3),gain=.24*(1-d/92)
+      if(mid+width<0)break
+      if(mid>=0&&kind[(v+12+d)*256+mid]!==sky){
+        const t=tileAt(r,cx+mid,cy+v+12+d)
+        if(t>=256&&t<512)break
+      }
+      for(let dx=-width;dx<=width;dx++){
+        const px=mid+dx,j=(v+12+d)*256+px
+        if(px<0||px>255||kind[j]!==sky||base[j]===0xffffff)continue
+        const edge=width-Math.abs(dx)
+        const mask=Math.abs(dx)<2?.24:edge<2?.32:edge<4?.67:1
+        pixels[j]=mix(pixels[j],moon,gain*mask)
+      }
+    }
+  }
+}
+
 export function lighting(s,f){
   const {pixels,kind}=s,{r,time,cx,cy,env,weather:w,base}=f
-  // Only the shafts from ghost house windows stop at masonry.
-  function windowBlocked(x,y){
-    const u=(x&~3)+2,v=(y&~3)+2
-    const t=tileAt(r,cx+u,cy+v)
-    return t>=256&&t<512&&kind[v*256+u]!==sky
-  }
   const sources=[]
   function lamp(x,y,radius,hue,gain,moving=false){
     if(x< -radius||x>255+radius||y<40-radius||y>223+radius)return
@@ -53,16 +105,16 @@ export function lighting(s,f){
   }
   const crystal=env==='vanilla'||env==='cave',haunted=env==='ghost'
   const hot=haunted||env==='castle'||env==='valley'
+  if(haunted)windows(s,f,lamp)
   const lights=[]
   const stride=crystal?1:2
   if(hot||crystal)for(let y=42;y<218&&lights.length<9;y+=stride)for(let x=2;x<254&&lights.length<9;x+=stride){
     const i=y*256+x,p=base[i],k=kind[i]
-    const pane=haunted&&k===sky&&p===0xffffff&&base[i+256]===p
     const torch=hot&&k===actor&&p===0xff8c00
     // The white tip is unique to the hanging crystal. The lighter blue
     // of the surrounding ice covers entire walls in Vanilla Dome.
     const gem=crystal&&k===sky&&p===0xeff7ff
-    if(!(pane||torch||gem)||lights.some(a=>(a.x-x)**2+(a.y-y)**2<24**2))continue
+    if(!(torch||gem)||lights.some(a=>(a.x-x)**2+(a.y-y)**2<24**2))continue
     if(torch){
       // A single orange pixel on a passing sprite is not a torch.
       if(base[i-1]!==p&&base[i+1]!==p&&base[i-256]!==p&&base[i+256]!==p)continue
@@ -73,22 +125,16 @@ export function lighting(s,f){
       if(block)continue
     }
     lights.push({x,y})
-    const beat=Math.sin(time*.28+x)+Math.cos(time*.15-y)
+    const beat=Math.sin(time*.23+(x+cx)*.11)+Math.cos(time*.13-(y+cy)*.09)
     const reflected=gem&&sources.find(a=>(x-a.x)**2+(y-a.y)**2<64**2)
-    lamp(x,y,gem?19:29,reflected?mix(blue,reflected.hue,.58):gem||pane?blue:amber,(torch?.51:reflected?.52:.16)+.035*beat)
+    lamp(x,y,gem?19:29,reflected?mix(blue,reflected.hue,.58):gem?blue:amber,(torch?.51:reflected?.52:.16)+.035*beat)
     if(gem&&(reflected||beat>1.82))s.star(x,y,white,.88)
-    if(pane)for(let j=2;j<79&&y+j<224;j++){
-      const u=x-(j>>2)
-      if(u<0||windowBlocked(u,y+j))break
-      for(let dx=-3-(j>>4);dx<5;dx++)if(u+dx>=0&&kind[(y+j)*256+u+dx]===sky)
-        s.dot(u+dx,y+j,moon,(dx===-2?.25:.14)*(1-j/80),true)
-    }
     x+=20
   }
   // Heat is emitted by exposed lava only. Sample along its upper edge.
-  for(let x=4;x<256;x+=12)for(let y=44;y<224;y++){
+  if(kind.indexOf(lava,44*256)>=0)for(let x=(4-cx%12+12)%12;x<256;x+=12)for(let y=44;y<224;y++){
     const i=y*256+x
-    if(kind[i]===lava&&kind[i-256]!==lava)lamp(x,y-2,31,fire,.155+.03*Math.sin(time*.1+x))
+    if(kind[i]===lava&&kind[i-256]!==lava)lamp(x,y-2,31,fire,.155+.03*Math.sin(time*.1+(x+cx)*.13))
   }
   const sun=['island','forest','twin','donut','chocolate','special'].includes(env)&&!w.rain&&w.kind!=='snow'
   if(sun){

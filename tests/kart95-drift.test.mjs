@@ -199,7 +199,7 @@ test('Speed zoom eases into and out of overlapping boosts independently of refre
     const draw=()=>view.sample(p,'deluxe',true,dt)
     for(let i=0;i<120/dt;i++)draw()
     const base=draw()
-    for(const type of ['turbo','boost','draftBoost','snesBoost','rocket']){
+    for(const type of ['turbo','boost','snesBoost','rocket']){
       p[type]=1
       let previous=base
       for(let i=0;i<60/dt;i++){

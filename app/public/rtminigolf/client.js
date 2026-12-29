@@ -4,16 +4,37 @@ import {courses,tours,HZ,clamp,onMat} from './courses.js'
 import {deg} from './flight.js'
 import {draw,courseCard,paintCard,colors,mouse,orient} from './view.js'
 import {sound,unlock} from './sound.js'
+import {directions,HeldControls} from './controls.js'
+import {bestCards,personalBest,tieReason} from './scorecard.js'
 
 const $=id=>document.getElementById(id),party=parent.PARTY,keys=party.keys
-const report=gameReport('Minigolf Mayhem'),held=new Set()
+const report=gameReport('Minigolf Mayhem')
+const keyboard=new HeldControls(adjust),padKeys=new HeldControls(adjust)
+let down=new Set(),locked=true,stick=null,stickBlocked=true
+function resetPad(){
+  padKeys.reset();locked=true;stick=null;stickBlocked=true
+}
+function resetInput(){
+  keyboard.reset();resetPad();drag=null
+}
+function advanceInput(now){
+  if(!canAim()||open())return resetInput()
+  keyboard.advance(now)
+  if(!padKeys.advance(now))return resetPad()
+  while(stick&&stick.next<now){
+    nudge(stick.x*6,stick.y*6)
+    stick.next+=32
+  }
+}
 const open=()=>document.querySelector('dialog[open]')||parent.document.querySelector('dialog[open]')
 let socket,id,watch=false,state,hero,seq=0,pending,follow=null,aim,layout,noticeTimer,previous,received=0,lastEvent=0
 let history=[],replay=0,stopping=false,previousClock,scoreKey
+let syncing=true,ignoreThrough=0,pausedAt=0,readyUntil=0,acceptedUntil=0
 let tee,drag=null,dirty=false,lastPlace=0
 let endTimer,finishAt=0
 const effects=new Map()
 const timed=()=>state.scoring==='time'
+const tr=(de,en)=>document.documentElement.lang==='en'?en:de
 const metric=()=>timed()?'Gesamtzeit':'Schläge'
 const rules=()=> (timed()?'Die kürzeste Gesamtzeit gewinnt.':'Die wenigsten Schläge gewinnen.')+
   ' Bei Gleichstand zählen mehr geschaffte Löcher, dann der kürzere Restweg und zuletzt '+(timed()?'weniger Schläge.':'die kürzere Zeit.')+
@@ -22,7 +43,7 @@ const host=()=>state?.hostId===id&&!watch
 const send=obj=>{if(socket?.readyState===1)socket.send(JSON.stringify(obj))}
 const active=()=>hero&&!hero.done&&!hero.dnf
 const live=()=>active()&&['countdown','playing'].includes(state.phase)
-const canAim=()=>live()&&!hero.rolling&&!hero.reset&&!pending
+const canAim=()=>live()&&!syncing&&socket?.readyState===1&&!hero.rolling&&!hero.reset&&!pending
 const canPlace=()=>canAim()&&!hero.shots&&courses[state.hole].mat
 const seconds=t=>(t/HZ).toFixed(3).replace('.',',')+' s'
 const strokes=n=>n+(n===1?' Schlag':' Schläge')
@@ -55,13 +76,55 @@ function settings(){
   const label=k=>keys.label('rtminigolf',k)
   $('keyShot').textContent=label('shot')
   $('keyPlace').textContent=label('place')
-  $('placeInfo').textContent='Auf allen Bahnen mit Abschlagmatte kannst du vor dem ersten Schlag auf die helle Matte klicken oder den Ball ziehen. Halte '+label('place')+' oder am Gamepad die Platzierungstaste und nutze die Richtungen. Gleichfarbige Röhren gehören zusammen.'
-  $('controls').textContent='Drehen mit '+label('left')+' und '+label('right')+', Stärke mit '+label('up')+' und '+label('down')+'. Für Feinschritte '+label('fine')+' halten. Schlag mit '+label('shot')+', Rangliste mit '+label('ranks')+'.'
-  held.clear()
+  const pad=k=>keys.padLabel('rtminigolf',k)
+  $('placeInfo').textContent=tr(
+    'Vor dem ersten Schlag kannst du den Ball auf der hellen Matte anklicken und ziehen. Halte '+label('place')+' oder am Gamepad '+pad('place')+' und nutze die Richtungen. Gleichfarbige Röhren gehören zusammen.',
+    'Before the first shot, click or drag on the light mat. Hold '+label('place')+' or '+pad('place')+' on the gamepad and use the directions. Matching pipe colours go together.')
+  $('placeInfo').textContent+=tr(
+    ' Im Einzeltraining warnen goldene Doppelwinkel, kurz bevor sich ein Durchgang schließt, eine Falltür öffnet oder eine Brücke dreht.',
+    ' In solo practice, gold chevrons warn you just before a passage closes, a trapdoor opens or a bridge turns.')
+  $('mouseInfo').textContent=tr(
+    'Bewege die Maus zum Zielen. Ein Linksklick außerhalb des Abschlags schlägt sofort. Mit dem Mausrad dosierst du fein, mit Rechtsklick oder Esc brichst du ab. Am Gamepad zielst du mit dem Stick und schlägst mit '+pad('shot')+'. Im Hochformat zeigt ⊟ die ganze Bahn.',
+    'Move the mouse to aim. Left-click outside the tee to shoot immediately. Fine-tune with the wheel, cancel with right-click or Esc. Aim with the stick and shoot with '+pad('shot')+'. In portrait, ⊟ shows the whole hole.')
+  $('controls').textContent=tr(
+    'Drehen mit '+label('left')+' und '+label('right')+', Stärke mit '+label('up')+' und '+label('down')+'. Für Feinschritte '+label('fine')+' halten. Schlag mit '+label('shot')+', Rangliste mit '+label('ranks')+'.',
+    'Aim with '+label('left')+' and '+label('right')+', adjust power with '+label('up')+' and '+label('down')+'. Hold '+label('fine')+' for fine control. Shoot with '+label('shot')+', standings with '+label('ranks')+'.')
+  resetInput()
 }
 settings()
 addEventListener('lancade-keys',settings)
 const prefPrefix='rtminigolf.'+party.preferenceProfile+'.'
+const handKey=prefPrefix+'teeHand.'
+let input=matchMedia('(pointer:coarse)').matches?'touch':'mouse'
+const seen=new Set(['touch','mouse','keys','pad'].filter(type=>localStorage.getItem(handKey+type)==='1'))
+$('showHand').checked=localStorage.getItem(handKey+'enabled')!=='false'
+$('handLabel').textContent=tr('Hand beim ersten Abschlag je Eingabeart','Show hand at first tee per input type')
+$('showHand').onchange=()=>{
+  localStorage.setItem(handKey+'enabled',$('showHand').checked)
+  if($('showHand').checked){
+    seen.clear()
+    for(const type of ['touch','mouse','keys','pad'])localStorage.removeItem(handKey+type)
+  }
+}
+function used(type){
+  input=type
+  if(!canPlace()||seen.has(type)||!$('showHand').checked)return
+  seen.add(type)
+  localStorage.setItem(handKey+type,'1')
+}
+function pennant(){
+  const flag=node('span','⚑','golfBest')
+  flag.setAttribute('role','img')
+  flag.setAttribute('aria-label',tr('Bahnbestwert','Hole best'))
+  return flag
+}
+for(const legend of [$('golfLegend'),$('helpLegend')]){
+  for(const [icon,text] of [['●● 2',tr('2 weitere Bälle','2 more balls')],['+2',tr('2 Stufen höher','2 levels up')],[null,tr('Bahnbestwert','Hole best')]]){
+    const item=node('span')
+    item.append(icon?node('b',icon,icon==='+2'?'golfHeight':''):pennant(),text)
+    legend.append(item)
+  }
+}
 $('audioOn').checked=localStorage.getItem(prefPrefix+'audioOn')!=='false'
 $('audioOn').onchange=()=>localStorage.setItem(prefPrefix+'audioOn',$('audioOn').checked)
 $('guide').onclick=$('options').onclick=()=>{
@@ -69,7 +132,18 @@ $('guide').onclick=$('options').onclick=()=>{
   $('holeTip').textContent=courses[state.hole]?.tip??tours[state.tour].intro
   $('help').showModal()
 }
-$('giveup').onclick=()=>{$('help').close();$('confirm').showModal()}
+function penalty(){
+  const limit=state.seconds+' s',count=tr('11 Schläge','11 strokes')
+  return (timed()?[limit,count]:[count,limit]).join(' · ')
+}
+$('giveup').onclick=()=>{
+  $('giveupTitle').textContent=tr('Bahn aufgeben?','Give up this hole?')
+  $('penalty').replaceChildren(node('strong',penalty()),node('br'),
+    tr('Diese Werte ersetzen dein Ergebnis auf dieser Bahn. Die Uhr läuft weiter.',
+       'These values replace your score on this hole. The clock keeps running.'))
+  $('help').close()
+  $('confirm').showModal()
+}
 $('yes').onclick=()=>{if(active())send(command('giveup'))}
 $('bindings').onclick=()=>party.openKeys()
 $('invite').onclick=()=>party.invite()
@@ -171,6 +245,37 @@ function setup(){
     return row
   }))
 }
+function showCards(box,tour,rows){
+  const holes=tour.holes.map(index=>courses[index])
+  const bests=holes.map((_,i)=>bestCards(rows,i,timed()))
+  const value=c=>timed()?seconds(c.ticks):c.shots
+  const table=statistics(['Name',...holes.map((_,i)=>String(i+1)),'Restweg','Schläge','Zeit','Bande','Hilfe','Wasser','Endspurt'],rows.map(p=>({slot:p.slot,
+    values:[p.name,...holes.map((_,i)=>{
+      const card=p.cards[i]
+      return card?(card.holed?'':'× ')+value(card):'–'
+    }),metres(p.rest),p.total,seconds(p.elapsed),p.banked,p.assists,p.splashes,p.ice]})))
+  const body=table.tBodies[0]
+  rows.forEach((p,r)=>bests.forEach((ids,i)=>{
+    if(ids.has(p.id))body.rows[r].cells[i+1].prepend(pennant())
+  }))
+  const best=personalBest(hero,bests,holes,timed())
+  if(best){
+    const i=best.index,card=hero.cards[i]
+    const title=best.win?tr('Dein erster Bahnbestwert','Your first hole best'):
+      timed()?tr('Deine schnellste Bahn','Your fastest hole'):tr('Dein bestes Ergebnis zu Par','Your best score relative to par')
+    const detail=timed()?seconds(card.ticks):tr(strokes(card.shots),card.shots+(card.shots===1?' stroke':' strokes'))+' · Par '+holes[i].par
+    const jump=node('button',title+' · '+(i+1)+' · '+holes[i].name+' · '+detail)
+    jump.id='myBest'
+    jump.onclick=()=>{
+      const cell=body.rows[rows.findIndex(p=>p.id===hero.id)].cells[i+1]
+      cell.tabIndex=-1
+      cell.focus({preventScroll:true})
+      cell.scrollIntoView({block:'nearest',inline:'center'})
+    }
+    box.append(jump)
+  }
+  box.append(table)
+}
 function present(){
   const tour=tours[state.tour]
   const rows=state.ranking.map(({id:pid,rank})=>{
@@ -182,12 +287,21 @@ function present(){
     meta:tour.name+' · '+metric(),send,again:host()?()=>send({type:'start',round:state.round}):null,againLabel:'Revanche',
     back:host()?()=>send({type:'lobby',round:state.round}):null,backLabel:'Zum Abschlag',
     description:rules(),
-    stats:box=>box.append(statistics(['Name',...tour.holes.map((_,i)=>String(i+1)),'Restweg','Schläge','Zeit','Bande','Hilfe','Wasser','Endspurt'],rows.map(p=>({slot:p.slot,
-      values:[p.name,...tour.holes.map((_,i)=>{
-        const card=p.cards[i]
-        return card?(card.holed?'':'× ')+(timed()?seconds(card.ticks):card.shots):'–'
-      }),metres(p.rest),p.total,seconds(p.elapsed),p.banked,p.assists,p.splashes,p.ice]}))))
+    stats:box=>showCards(box,tour,rows)
   })
+}
+function explanation(p,other){
+  const key=tieReason(p,other,timed())
+  if(!key)return ''
+  if(key==='shared')return tr('Gleicher Rang mit ','Tied with ')+other.name+'.'
+  const [first,second]=p.rank<other.rank?[p,other]:[other,p]
+  const why={
+    holes:tr('mehr eingelochte Bälle','more holes completed'),
+    rest:tr('kürzerer Restweg','shorter remaining distance'),
+    shots:tr('weniger Schläge','fewer strokes'),
+    time:tr('kürzere Gesamtzeit','shorter total time')
+  }[key]
+  return first.name+tr(' vor ',' ahead of ')+second.name+' · '+why+'.'
 }
 function scores(mid=false){
   const box=$(mid?'midRanks':'scores')
@@ -208,10 +322,37 @@ function scores(mid=false){
     return
   }
   if(!mid)scoreKey=key
-  box.replaceChildren(...rows.map(p=>{
+  const winners=mid&&bestCards(rows,state.index,timed())
+  if(mid){
+    $('bestLegend').hidden=!winners.size
+    $('bestLegend').replaceChildren(pennant(),tr('Bahnbestwert · ohne Zusatzpunkte','Hole best · no bonus points'))
+    $('rankNote').hidden=true
+  }
+  box.replaceChildren(...rows.map((p,i)=>{
     const row=node(mid?'div':'button')
+    if(mid&&p.id===id)row.classList.add('ownScore')
     row.append(node('b',p.rank?p.rank+'.':'–'),badge(p.slot),name(p),node('small',summary(p)))
-    if(!mid){
+    if(mid&&!p.dnf){
+      const info=[]
+      if(winners.has(p.id))row.lastElementChild.prepend(pennant())
+      if(!p.cards[state.index]?.holed)info.push(tr('× Nicht eingelocht. Gewertet werden ','× Unfinished hole. Score applied ')+penalty()+'.')
+      for(const other of [rows[i-1],rows[i+1]]){
+        const reason=explanation(p,other)
+        if(reason)info.push(reason)
+      }
+      if(info.length){
+        const detail=node('button','ⓘ','rankInfo')
+        detail.setAttribute('aria-label',p.name+' · '+info.join(' '))
+        detail.setAttribute('aria-controls','rankNote')
+        detail.onclick=()=>{
+          const note=$('rankNote'),text=info.join(' ')
+          note.hidden=!note.hidden&&note.textContent===text
+          note.textContent=text
+          if(!note.hidden)note.scrollIntoView({block:'nearest'})
+        }
+        row.lastElementChild.append(detail)
+      }
+    }else if(!mid){
       row.onclick=()=>{if(!active()&&!p.done){follow=p.slot;replay=0;watchHud()}$('board').close()}
     }
     return row
@@ -254,9 +395,23 @@ function onEvent(e){
     finishAt=Math.max(finishAt,received+duration)
   }
   const own=e.slot===hero?.slot
+  if(own&&e.type==='shot'){
+    // A bump also increments version. Only a counted, server-issued shot confirms.
+    if(!pending||pending.round!==state.round||pending.hole!==state.hole||
+       hero.version<=pending.version||hero.shots<=pending.shots)return
+    pending=null
+    acceptedUntil=received+156
+  }
+  if(own&&e.type==='ready')readyUntil=received+(LANcadeMotion.matches?650:150)
   if(e.type==='gate'&&!state.contacts&&e.slot!==(follow??hero?.slot))return
-  sound(e.type==='bumper'?'bank':e.type,own||e.type==='gate')
-  if(e.type==='blade'&&own)notice('Vom Flügel erwischt!',950)
+  sound(e.type==='bumper'?'bank':e.type,own||(!hero&&follow===e.slot)||e.type==='gate')
+  if(e.type==='blade'&&own){
+    const c=courses[state.hole]
+    notice(c.sails||c.mills?.length?tr('Vom Flügel erwischt!','Hit by a blade!'):
+      c.parts?.some(o=>o.k==='m')?tr('Vom Schieber getroffen!','Hit by a slider!'):
+      c.parts?.some(o=>o.k==='p')?tr('Vom Pendel getroffen!','Hit by a pendulum!'):
+      tr('Vom Dreharm getroffen!','Hit by a rotating arm!'),950)
+  }
   if(e.type==='clap')notice(state.players[e.slot].name+' applaudiert!')
   if(e.type==='water'&&state.waters===3)notice('Der Platzwart holt schon den Kescher …')
   else if(e.type==='water'&&own)notice('Ab ins Wasser! Zurück ans Ufer.')
@@ -266,23 +421,66 @@ function onEvent(e){
   if(e.type==='cup'&&e.other===hero?.slot)notice('Teamwork? Du hast '+state.players[e.slot].name+' eingelocht!')
   if(e.type==='miss'&&own&&hero.shots===10)notice('Der Platzwart holt den größeren Eimer …')
 }
+const rankList=$('midRanks')
+function rankHints(){
+  const box=rankList.getBoundingClientRect(),rows=Array.from(rankList.children)
+  const above=rankList.scrollTop>1?rows.filter(r=>r.getBoundingClientRect().top<box.top-1).length:0
+  const below=rankList.scrollHeight-rankList.scrollTop-rankList.clientHeight>1?
+    rows.filter(r=>r.getBoundingClientRect().bottom>box.bottom+1).length:0
+  rankList.tabIndex=above||below?0:-1
+  rankList.setAttribute('aria-label',tr('Zwischenstand','Standings'))
+  for(const [button,n,up] of [[$('ranksUp'),above,true],[$('ranksDown'),below,false]]){
+    if(!n&&document.activeElement===button)rankList.focus({preventScroll:true})
+    button.hidden=!n
+    if(!n)continue
+    button.textContent=up?'↑ '+n:n+' ↓'
+    button.title=up?tr('Weitere Plätze oben','More places above'):tr('Weitere Plätze unten','More places below')
+    button.setAttribute('aria-label',button.title+' ('+n+')')
+  }
+}
+for(const [id,direction] of [['ranksUp',-1],['ranksDown',1]]){
+  $(id).onclick=()=>{
+    const row=rankList.firstElementChild.offsetHeight
+    rankList.scrollTop+=direction*Math.max(row,rankList.clientHeight-row)
+    rankHints()
+  }
+}
+rankList.addEventListener('scroll',rankHints)
+new ResizeObserver(rankHints).observe(rankList)
+function revealScore(){
+  $('interlude').hidden=false
+  const ranks=$('midRanks'),own=ranks.querySelector('.ownScore')
+  ranks.scrollTop=own?own.getBoundingClientRect().top-ranks.getBoundingClientRect().top+ranks.scrollTop-ranks.clientHeight/2:0
+  rankHints()
+}
 function receive(s){
   const fresh=!state||s.round!==state.round||s.hole!==state.hole
   const changed=fresh||s.phase!==state.phase
   previous=fresh?null:state
   state=s;received=performance.now()
   hero=watch?null:s.players.find(p=>p.id===id)
+  if(fresh)ignoreThrough=0
+  if(syncing){
+    syncing=false
+    ignoreThrough=s.events?.at(-1)?.n??0
+    previous=null
+  }
+  if(ignoreThrough&&s.events)s.events=s.events.filter(e=>e.n>ignoreThrough)
   const lobby=s.phase==='lobby',finished=s.phase==='finished'
   if(!lobby&&$('detail').open)$('detail').close()
   $('setup').hidden=!lobby
   $('play').hidden=lobby||finished
   if(changed){
+    pausedAt=s.phase==='break'||finished?received:0
     clearTimeout(endTimer);endTimer=null
-    if(fresh){effects.clear();finishAt=0}
+    if(fresh){
+      effects.clear();finishAt=readyUntil=acceptedUntil=0
+      clearTimeout(noticeTimer);$('toast').hidden=true
+    }
     for(const d of document.querySelectorAll('dialog[open]'))d.close()
     if(!finished)report.stop()
     if(s.phase==='break')replay=0
-    held.clear();pending=null;scoreKey=null
+    resetInput();pending=null;scoreKey=null
     if(fresh){
       const course=courses[s.hole]
       overview(!!course?.mat)
@@ -298,6 +496,10 @@ function receive(s){
   if(lobby)return setup()
   if(changed)$('scoreRules').textContent=rules()
   for(const e of s.events)onEvent(e)
+  if(pending&&pending.version!==hero?.version)pending=null
+  if(!canAim()){resetInput();readyUntil=0}
+  const shots=String(hero?.shots??0)
+  if($('shots').textContent!==shots)$('shots').textContent=shots
   if(finished){
     if(finishAt>received){
       $('play').hidden=false
@@ -309,7 +511,6 @@ function receive(s){
     }
     return
   }
-  if(pending&&pending.version!==hero?.version)pending=null
   if(hero?.shots){tee=null;dirty=false;drag=null}
   $('placeHint').hidden=!canPlace()
   if(hero&&!previous?.players[hero.slot]?.done){
@@ -323,11 +524,18 @@ function receive(s){
   if(pause||countdown){
     $('interlude').querySelector('h2').textContent=pause?'Zwischenstand':courses[s.hole].name+' · '+Math.ceil(-s.tick/HZ)
     $('continueHole').hidden=!pause||!host()
-    if(pause&&received<finishAt)endTimer??=setTimeout(()=>{$('interlude').hidden=false},finishAt-received)
+    if(pause&&received<finishAt)endTimer??=setTimeout(revealScore,finishAt-received)
     $('awaitHost').hidden=!pause||host()
-    $('interlude').querySelector('p').textContent=pause?'Bahn '+(s.index+1)+' abgeschlossen · '+metric()+' und Gesamtstand':courses[s.hole].tip
-    if(pause&&changed)scores(true)
+    $('interlude').querySelector('p').textContent=pause?
+      tr('Bahn '+(s.index+1)+' · '+(timed()?'Zeit':'Schläge')+' und Gesamtstand',
+         'Hole '+(s.index+1)+' · '+(timed()?'Time':'Strokes')+' and total'):courses[s.hole].tip
     $('midRanks').hidden=!pause
+    if(pause){
+      scores(true)
+      if(changed&&received>=finishAt)revealScore()
+      else rankHints()
+    }
+    if(!pause)$('bestLegend').hidden=$('rankNote').hidden=true
   }
   const left=Math.max(0,Math.ceil(s.seconds-s.tick/HZ)),clock=countdown?Math.ceil(-s.tick/HZ):left
   if(previousClock!==clock&&!pause&&(countdown||left<=5||left===s.seconds))sound(countdown||left<=5?'countdown':'go')
@@ -342,7 +550,6 @@ function receive(s){
     if(follow!=null&&s.players[follow].done)follow=null
     watchHud()
   }
-  $('shots').textContent=hero?.shots??0
   if($('board').open)scores()
 }
 function connect(){
@@ -352,13 +559,20 @@ function connect(){
   ws.onmessage=({data})=>{
     if(socket!==ws)return
     const msg=JSON.parse(data)
-    if(msg.type==='welcome'){id=msg.id;watch=!!msg.watching;pending=null;tee=null;dirty=false;drag=null;$('toast').hidden=true}
+    if(msg.type==='welcome'){
+      id=msg.id;watch=!!msg.watching;pending=null;tee=null;dirty=false;resetInput()
+      syncing=true;effects.clear();finishAt=readyUntil=acceptedUntil=0
+      $('toast').hidden=true
+    }
     if(msg.type==='state')receive(msg.state)
     if(msg.type==='error')notice(msg.message)
-    if(msg.type==='reject'&&pending?.seq===msg.seq){pending=null;notice('Bitte neu zielen.')}
+    if(msg.type==='reject'&&pending&&pending.seq===msg.seq){
+      pending=null;notice(tr('Neu zielen','Aim again'),900)
+    }
   }
   ws.onclose=({code})=>{
     if(socket!==ws||stopping)return
+    syncing=true;resetInput();pending=null
     $('start').disabled=true
     if(code>=4001&&code<=4004)return
     notice('Verbindung wird wiederhergestellt …',4000)
@@ -370,10 +584,14 @@ function command(type){
     tee:hero.shots?undefined:tee??undefined,
     angle:Math.round(aim.angle*4)/4,power:Math.round(aim.power)}
 }
-function hit(){
+function hit(now){
+  advanceInput(now)
   if(!canAim()||drag!=null||state.phase!=='playing'||open()||socket.readyState!==1)return
-  pending=command('shot')
-  send(pending)
+  const cmd=command('shot')
+  pending={...cmd,sent:performance.now(),shots:hero.shots}
+  readyUntil=acceptedUntil=0
+  resetInput()
+  send(cmd)
 }
 function abort(){
   if(!canAim())return
@@ -400,39 +618,45 @@ function adjust(key,fine,placing=false){
   aim.angle=(aim.angle+(key==='left'?-turn:key==='right'?turn:0))%360
   aim.power=clamp(aim.power+(key==='up'?1:key==='down'?-1:0)*(fine?1:2),3,100)
 }
-function action(k){
+function action(k,now){
   if(k==='ranks')return $('liveRanks').click()
   if(k==='options')return $('options').click()
   if(!active()&&['left','right'].includes(k))return cycle(k==='left'?-1:1)
-  if(k==='shot')hit()
+  if(k==='shot')hit(now)
   if(k==='cancel')abort()
 }
-let repeat=0
 addEventListener('keydown',e=>{
   if(!state||$('play').hidden||open()||e.altKey||e.ctrlKey||e.metaKey)return
+  if(rankList.contains(e.target)&&/^(Arrow|Page|Home|End|Space)/.test(e.code))return
   if(!live()&&document.activeElement?.matches('button')&&['Space','Enter'].includes(e.code))return
   const k=e.code==='Escape'?'cancel':keys.action('rtminigolf',e.code)
   if(!k)return
   e.preventDefault()
   if(e.repeat)return
-  held.add(k)
-  action(k)
-  if(['left','right','up','down'].includes(k)){adjust(k,held.has('fine'),held.has('place'));repeat=performance.now()+240}
+  used('keys')
+  if(canAim())keyboard.press(k,e.timeStamp)
+  action(k,e.timeStamp)
 })
-addEventListener('keyup',e=>held.delete(keys.action('rtminigolf',e.code)))
-addEventListener('blur',()=>held.clear())
+addEventListener('keyup',e=>{
+  if(!canAim()||open())return resetInput()
+  keyboard.release(keys.action('rtminigolf',e.code),e.timeStamp)
+})
+addEventListener('blur',resetInput)
+document.addEventListener('visibilitychange',resetInput)
+document.addEventListener('beforetoggle',e=>{if(e.newState==='open')resetInput()},true)
 for(const event of ['pointerdown','keydown'])addEventListener(event,unlock,{capture:true})
 function vector(x,y,span){
   if(Math.hypot(x,y)<.01||!canAim())return
   aim={angle:(Math.atan2(y,x)-orient())/deg,power:clamp(Math.round(Math.hypot(x,y)/span*100),3,100)}
 }
 function pointer(e){
+  advanceInput(e.timeStamp)
   if(drag===e.pointerId){
     const p=mouse(e.clientX,e.clientY)
     if(p)setTee(p.x,p.y)
     return
   }
-  if(e.pointerType==='touch'||!canAim()||held.has('fine')||open())return
+  if(e.pointerType==='touch'||!canAim()||keyboard.keys.has('fine')||open())return
   const p=mouse(e.clientX,e.clientY)
   if(!p||canPlace()&&overTee(p))return
   const from=tee??hero
@@ -445,6 +669,8 @@ function overTee(p){
 $('course').onpointermove=pointer
 $('course').onlostpointercapture=e=>{if(drag===e.pointerId)drag=null}
 $('course').onpointerdown=e=>{
+  advanceInput(e.timeStamp)
+  used(e.pointerType==='touch'?'touch':'mouse')
   if(canPlace()&&e.button===0){
     const p=mouse(e.clientX,e.clientY)
     if(p&&overTee(p)){
@@ -456,33 +682,40 @@ $('course').onpointerdown=e=>{
   }
   if(e.pointerType==='touch')return
   if(e.button===2)abort()
-  if(e.button===0)hit()
+  if(e.button===0)hit(e.timeStamp)
 }
 $('course').oncontextmenu=e=>e.preventDefault()
-$('course').onwheel=e=>{e.preventDefault();adjust(e.deltaY<0?'up':'down',true)}
-let down=new Set(),locked=true
+$('course').onwheel=e=>{e.preventDefault();advanceInput(e.timeStamp);used('mouse');adjust(e.deltaY<0?'up':'down',true)}
 function poll(now){
-  if(!navigator.getGamepads||!live()||!document.hasFocus()||open()){locked=true;return}
+  if(!navigator.getGamepads||!live()||!document.hasFocus()||open())return resetPad()
   let pad
-  try{pad=Array.from(navigator.getGamepads()).find(p=>p?.mapping==='standard')}catch{return}
-  if(!pad){locked=true;return}
+  try{pad=Array.from(navigator.getGamepads()).find(p=>p?.mapping==='standard')}catch{return resetPad()}
+  if(!pad)return resetPad()
+  if(locked)input='pad'
   const value=n=>n<32?Number(pad.buttons[n]?.pressed||false):(pad.axes[(n-32)>>1]||0)*(n%2?1:-1)
   const current=new Set(),analog={}
   for(const [k,codes] of Object.entries(layout)){
     if(codes.some(n=>n<32&&value(n)>.5))current.add(k)
     analog[k]=Math.max(0,...codes.filter(n=>n>=32).map(value))
-    if(!['left','right','up','down'].includes(k)&&analog[k]>.6)current.add(k)
+    if(!directions.includes(k)&&analog[k]>.6)current.add(k)
   }
+  const x=analog.right-analog.left,y=analog.down-analog.up
+  if(Math.hypot(x,y)<=.16)stickBlocked=false
   if(!locked){
-    const x=analog.right-analog.left,y=analog.down-analog.up
-    if(Math.hypot(x,y)>.16&&!current.has('fine')){
+    for(const k of down)if(!current.has(k))padKeys.release(k,now)
+    for(const k of ['fine','place'])if(current.has(k))padKeys.press(k,now)
+    if(!stickBlocked&&Math.hypot(x,y)>.16&&!current.has('fine')){
+      used('pad')
       if(current.has('place')&&canPlace()){
-        if(now>=repeat){nudge(x*6,y*6);repeat=now+32}
-      }else vector(x,y,1)
-    }
+        if(!stick)nudge(x*6,y*6)
+        stick={x,y,next:stick?.next??now+32}
+      }else {stick=null;vector(x,y,1)}
+    }else stick=null
+    for(const k of directions)if(current.has(k)&&!down.has(k))padKeys.press(k,now)
     for(const k of current)if(!down.has(k)){
-      unlock();action(k)
-      if(['left','right','up','down'].includes(k)){adjust(k,current.has('fine'),current.has('place'));repeat=now+240}
+      used('pad')
+      unlock();action(k,now)
+      if(locked)return
     }
   }
   locked=false;down=current
@@ -490,12 +723,8 @@ function poll(now){
 function render(now){
   requestAnimationFrame(render)
   if(!state||$('play').hidden)return
-  poll(now)
-  if(now>=repeat&&!open()){
-    const pressed=locked?held:new Set([...held,...down])
-    for(const k of ['up','down','left','right'])if(pressed.has(k))adjust(k,pressed.has('fine'),pressed.has('place'))
-    repeat=now+32
-  }
+  advanceInput(now)
+  if(canAim())poll(now)
   let frame=state
   if(replay){
     const index=Math.floor((now-replay)/75)
@@ -518,12 +747,17 @@ function render(now){
   }
   for(const [slot,e] of effects)if(now-e.start>=e.duration)effects.delete(slot)
   const marker=hero&&(replay||live()||effects.has(hero.slot))?frame.players[hero.slot]:null
-  draw(frame,marker,replay?null:follow,canAim()?aim:null,LANcadeMotion.matches,now,$('overview').getAttribute('aria-pressed')==='true',replay?[]:effects.values())
+  const hand=canPlace()&&$('showHand').checked&&!seen.has(input)
+  const signal=replay||!live()?'':pending?'pending':now<acceptedUntil?'accepted':now<readyUntil&&canAim()?'ready':''
+  if($('shots').dataset.signal!==signal)$('shots').dataset.signal=signal
+  const extraTicks=pausedAt&&!replay?Math.max(0,now-pausedAt)*HZ/1000:0
+  draw(frame,marker,replay?null:follow,canAim()?aim:null,LANcadeMotion.matches,now,$('overview').getAttribute('aria-pressed')==='true',replay?[]:effects.values(),hand,signal,extraTicks)
   const percent=Math.round(aim.power)+' %'
   if($('percent').textContent!==percent){
     $('percent').textContent=percent;$('bar').firstElementChild.style.width=Math.round(aim.power)+'%'
   }
-  const status=replay?'Zeitlupe':!live()?'':hero.reset?(courses[state.hole].plan===20?'Falltür · Rücksetzung':'Wasser · Rücksetzung'):hero.shield>state.tick&&state.tick>=0?'Zielschutz aktiv':''
+  const status=replay?'Zeitlupe':!live()?'':pending?(now-pending.sent>=180?tr('Gesendet','Sent'):''):
+    hero.reset?(courses[state.hole].plan===20?'Falltür · Rücksetzung':'Wasser · Rücksetzung'):hero.shield>state.tick&&state.tick>=0?'Zielschutz aktiv':''
   if($('callout').textContent!==status){$('callout').hidden=!status;$('callout').textContent=status}
 }
 addEventListener('pagehide',()=>{stopping=true;socket?.close()})

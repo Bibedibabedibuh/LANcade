@@ -33,7 +33,9 @@ button[aria-pressed=true]{color:var(--cyan);background-color:#113145;border-colo
 #hangar :is(#sectorSettings,#modeSettings,#parameters) h3{margin:0 0 6px;font-size:16px;line-height:1.2}
 #sectorSettings,#modeSettings{container-type:inline-size}
 #sectorChoices,#modeChoices{display:grid;gap:6px;grid-template-columns:repeat(5,minmax(0,1fr))}
-#modeChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+#modeChoices{grid-template-columns:repeat(6,minmax(0,1fr))}
+#modeChoices button{grid-column:span 2}
+#modeChoices button:nth-last-child(-n+2){grid-column:span 3}
 #sectorChoices button{
   position:relative;display:flex;align-items:end;overflow:hidden;isolation:isolate;width:100%;aspect-ratio:1;min-height:86px;
   margin:0;padding:0;border:1px solid var(--room-border);border-radius:var(--room-radius);
@@ -46,9 +48,13 @@ button[aria-pressed=true]{color:var(--cyan);background-color:#113145;border-colo
 #sectorChoices button:hover:enabled{border-color:var(--lc-mint);filter:brightness(1.16)}
 #sectorChoices button[aria-pressed=true]{border-color:var(--lc-mint);box-shadow:inset 0 0 0 1px var(--lc-mint);opacity:1}
 #sectorChoices button[aria-pressed=true]::after{content:'✓';position:absolute;top:3px;right:3px;border-radius:50%;background:var(--lc-mint);color:#082336;width:18px;font:900 14px/18px sans-serif;text-shadow:none}
-@container (max-width:339px){
-  #sectorChoices,#modeChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #sectorChoices button{aspect-ratio:6/5;font-size:15px}
+@media (width < 1200px){
+  @container (max-width:339px){
+    #sectorChoices,#modeChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #modeChoices button:nth-child(n){grid-column:span 1}
+    #modeChoices button:last-child{grid-column:1/-1}
+    #sectorChoices button{aspect-ratio:6/5;font-size:15px}
+  }
 }
 #objective,#hint{color:var(--muted);font-size:15px;line-height:1.35;margin-top:14px}
 #bonusPreview,#bonusDetails{color:var(--amber);font-size:15px;margin-top:6px;line-height:1.35;font-variant-numeric:tabular-nums}

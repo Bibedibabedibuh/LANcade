@@ -330,6 +330,10 @@ function paint(id,frame,pose,arm,suit,kit){
   return {image:ctx.canvas,top:7+rider+round(36*lean),squash:1-lean}
 }
 
+// The hoof spray and the cached poses use the same stride clock.
+export function stridePhase(player,now){
+  return player.stride??(now/900+player.distance/16+player.lane*.37)%1
+}
 function horse(player,now,racing,stroke=false) {
   const ago=stamp=>stamp==null?Infinity:now-stamp
   const buck=ago(player.kickAt)
@@ -339,7 +343,7 @@ function horse(player,now,racing,stroke=false) {
   // stride as well as increasing cadence. A boost never skips a whole pose.
   const frame=pose==='kick'?round(buck/600*12)
     :pose==='jump'?round(jump/760*16)
-    :pose==='run'?Math.floor((now/900+player.distance/16+player.lane*.37)*18)%18
+    :pose==='run'?Math.floor(stridePhase(player,now)*18)
     :Math.floor((now/190)+player.lane*3)%12
   const arm=stroke?'stroke':ago(player.attackAt)<400?player.attackSide:'idle'
   const id=player.avatar%silks.length
@@ -369,9 +373,9 @@ function hand(t){
   const x=blend(3), y=blend(4), angle=blend(5)
   return {elbowX:blend(1),elbowY:blend(2),x,y,tipX:x+27*sin(angle),tipY:y-27*cos(angle)}
 }
-function cropStroke(c,suit,t,miss,perfect,bonus){
+function cropStroke(c,suit,t,miss,perfect,bonus,pending){
   const [base,shade,rim]=suit
-  const color=miss?'#ff365e':perfect||bonus?'#ffcf32':'#28ffcd'
+  const color=pending?paper:miss?'#ff365e':perfect||bonus?'#ffcf32':'#28ffcd'
   const tip=hand(t)
   const {elbowX:ex,elbowY:ey,x,y,tipX:u,tipY:v}=tip
   c.lineCap=c.lineJoin='round'
@@ -412,7 +416,7 @@ function cropStroke(c,suit,t,miss,perfect,bonus){
   c.fillRect(round(x)-4,round(y)-4,8,8)
   c.fillStyle=rim
   c.fillRect(round(x)-2,round(y)-3,4,2)
-  if(t<112)return
+  if(t<112||pending)return
   const f=(t-112)/238, rays=bonus?14:perfect?10:7
   c.translate(22,61)
   c.globalAlpha*=Math.min(1,(1-f)*2)
@@ -439,15 +443,18 @@ function cropStroke(c,suit,t,miss,perfect,bonus){
 // Keep the gallop atlas independent of the swing time and its scoring colour.
 export function drawHorse(c,p,now,moving,k,perfectWindow){
   const hit=p.lastHitAt??-Infinity, miss=p.missAt??-Infinity
-  const at=Math.max(hit,miss), age=now-at
-  const stroke=moving&&age>=0&&age<350&&at>=(p.kickAt??-Infinity)&&at>(p.attackAt??-Infinity)
+  // The local press starts at contact. Confirmation changes the colour
+  // of this same swing without starting the animation again.
+  const at=Math.max(hit,miss), local=p.swingAge!=null
+  const age=local?112+p.swingAge:now-at
+  const stroke=moving&&age>=0&&age<350&&(local||at>=(p.kickAt??-Infinity)&&at>(p.attackAt??-Infinity))
   const {image,top,squash}=horse(p,now,moving,stroke)
   c.drawImage(image,round(-56*k),round(-114*k),round(112*k),round(122*k))
   if(!stroke)return
   c.save()
   c.translate(0,round((top-114)*k))
   c.scale(k,k*squash)
-  cropStroke(c,riderSilks(p),age,at===miss,Math.abs(p.offset)<=perfectWindow,at===p.bonusAt)
+  cropStroke(c,riderSilks(p),age,at===miss,Math.abs(p.offset)<=perfectWindow,at===p.bonusAt,p.pending)
   c.restore()
 }
 

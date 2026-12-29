@@ -1,3 +1,5 @@
+import {pickupCoin,racing} from './items.mjs'
+
 // Select one wide bend. Test the ribbon at kart-width intervals, including
 // the approach and exit. Never change ROM tiles or shared pickup slots.
 export function coinLine(r){
@@ -30,17 +32,19 @@ export function coinLine(r){
 export function collectLine(r){
   const {line,road}=r
   for(const p of r.players){
-    if(p.eliminated||p.finish!=null||p.dnf||p.rescue||p.rocket||p.air||p.spin||p.wrong||Math.abs(p.s-p.lap*road.length-line.s)>32)continue
+    if(p.lineCoinsOnly&&r.tick-p.linePrize>=55)delete p.lineCoinsOnly
+    if(!racing(p)||p.crush||p.rocket||p.air||p.spin||p.wrong||Math.abs(p.s-p.lap*road.length-line.s)>32)continue
     if(p.lineLap!==p.lap){p.lineLap=p.lap;p.lineMask=0}
     for(const [i,coin] of line.coins.entries()){
       if(p.lineMask&(1<<i)||Math.hypot(p.x-coin.x,p.y-coin.y)>2.25)continue
       p.lineMask|=1<<i
-      delete p.coinLoss
-      p.coins++
-      p.coinPickup=r.tick;p.coinPulse=12
+      pickupCoin(r,p)
       if(p.lineMask===7){
         p.linePrize=r.tick
-        if(p.driftTurbo&&p.turbo<30&&p.turboLevel<=1){p.turbo=30;p.turboLevel=1}
+        if(p.driftTurbo&&p.turbo<30&&p.turboLevel<=1){
+          p.turbo=30;p.turboLevel=1
+          delete p.lineCoinsOnly
+        }else p.lineCoinsOnly=true
       }
     }
   }

@@ -4,6 +4,7 @@ window.createSeriesUI=function({titles,send,openGame,toast,confirmChoice,show,sv
   const root=$('#series')
   const cover={kickring:'kickArt',dagebaem:'fightArt',jetoni:'jetoniArt',galopp:'galoppArt',aimgott:'aimgottArt',galaxy:'galaxyArt',panic:'panicArt',bugbusters:'bugbustersArt',brickstorm:'brickArt',toyboxtnt:'toyboxtntArt'}
   cover.triggerfriends='triggerArt'
+  cover.funtracks='funtracksArt'
   cover.motocross='motocrossArt'
   cover.jetpackjumble='jetpackjumbleArt'
   cover.hoehenrausch='pogoArt'

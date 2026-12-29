@@ -21,6 +21,103 @@ const ready=new Promise((resolve,reject)=>{
 })
 const frame=p=>p.frameLocator('iframe')
 const snap=(p,name)=>p.screenshot({path:path.join(shots,name+'.png')})
+async function openGuide(h){
+  await h.getByRole('button',{name:'Hilfe',exact:true}).click()
+  const extra=h.locator('details[data-topic=extra]')
+  if(!await extra.evaluate(el=>el.open))await extra.locator('summary').click()
+  await h.locator('#guide').click()
+}
+async function checkRendering(h){
+  const sample=h.locator('canvas.personal-preview')
+  await h.locator('canvas.personal-preview[data-avatar]').waitFor({state:'attached'})
+  const pixels=()=>sample.evaluate(el=>el.toDataURL())
+  let last=await pixels()
+  for(const [key,value] of [['bomb','1'],['blast','1'],['blast','2'],['bomb','2'],['mark',null]]){
+    const control=h.locator('[data-personal='+key+']')
+    if(value)await control.selectOption(value)
+    else await control.evaluate(el=>el.click())
+    const updated=await pixels()
+    assert(updated!==last,'Unchanged preview for '+key+' '+value)
+    last=updated
+  }
+  await h.locator('#characters button[data-avatar="1"]').click()
+  await h.locator('canvas.personal-preview[data-avatar="1"]').waitFor({state:'attached'})
+  assert((await pixels())!==last,'Stale character in preview')
+  const preview=await h.locator('#board').evaluate(async el=>{
+    const {renderer,ready}=await import('./board.js')
+    await ready
+    const root=document.createElement('div')
+    document.body.append(root)
+    const field=document.createElement('div'),canvas=document.createElement('canvas')
+    root.attachShadow({mode:'open'}).append(field)
+    field.id='field';field.style.cssText='position:fixed;left:-2000px;width:916px;height:516px'
+    field.append(canvas)
+    const board=renderer(canvas),ctx=canvas.getContext('2d')
+    const s={w:9,h:5,grid:'.'.repeat(45),phase:'play',seed:42,round:1,t:100,events:[],
+      gates:{},items:{},bombs:[],fire:[],players:[{id:'other',alive:false}],throws:[]}
+    const draw=()=>board.draw(s,'local',0,{fx:false,gore:false},-1)
+    const pixel=(x,y)=>ctx.getImageData(x*canvas.width/9,y*canvas.height/5,1,1).data.slice(0,3).join()
+    const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+    const proto=CanvasRenderingContext2D.prototype,original=proto.drawImage
+    let tiles=0
+    proto.drawImage=function(source,...args){
+      if(source.src?.endsWith('/tiles.webp'))tiles++
+      return original.call(this,source,...args)
+    }
+    try{
+      board.resize(s);draw()
+      const bare=pixel(4.5,2.5),initial=tiles
+      check(initial>0,'Missing floor')
+      for(const obj of ['+','#','E','X','.']){
+        s.grid='.'.repeat(22)+obj+'.'.repeat(22);draw()
+        check((pixel(4.5,2.5)===bare)===(obj==='.'),'Stale cell '+obj)
+        check(tiles===initial,'Repainted tile atlas on a grid change')
+      }
+      s.revenge=true;board.resize(s);draw()
+      check(canvas.width*7===canvas.height*11&&tiles>initial,'Revenge rim not rebuilt')
+      s.revenge=false;board.resize(s);draw()
+      check(pixel(4.5,2.5)===bare,'Wrong floor after resize')
+      const b={k:22,owner:0,at:143}
+      s.bombs=[b];draw()
+      const edge=pixel(5.02,2.5)
+      b.at=142;draw()
+      const lit=pixel(5.02,2.5)
+      check(lit!==edge,'Missing warning at 42 ticks')
+      b.remote=true;draw()
+      check(pixel(5.02,2.5)===edge,'Remote bomb has a false warning')
+      b.remote=false;b.disguise='power';b.at=143;draw()
+      check(pixel(5.02,2.5)===edge,'Early warning on disguised bomb')
+      s.gates[22]={d:1,until:150};draw()
+      const disguised=canvas.toDataURL()
+      s.bombs=[];s.items[22]='power';draw()
+      check(disguised===canvas.toDataURL(),'Gate marker reveals a decoy')
+      s.players.push({id:'local',slot:1,x:3,y:2,alive:true,online:true,avatar:0,facing:4,dir:-1,kick:true,roll:true})
+      const aim=()=>board.draw(s,'local',0,{fx:false,gore:false},1)
+      aim()
+      const realCard=canvas.toDataURL()
+      s.items={};s.bombs=[b];aim()
+      check(realCard===canvas.toDataURL(),'Roller route reveals a decoy')
+      s.players.pop()
+      s.items={};s.gates={};s.bombs=[b]
+      b.at=142;draw()
+      check(pixel(5.02,2.5)===lit,'Decoy did not reveal its warning')
+      // The client may extrapolate 5 ticks, then receive a snapshot only
+      // 3 ticks ahead. A confirmed live flame must not blink off and on.
+      s.bombs=[];s.fire=[22];s.events=[{kind:'blast',k:22,t:86,paths:[]}]
+      board.draw(s,'local',5,{fx:false,gore:false},-1)
+      check(pixel(4.5,2.5)!==bare,'Flame gone during prediction before confirmed expiry')
+      s.t=103;draw()
+      check(pixel(4.5,2.5)!==bare,'Missing last tick of fire')
+      s.t=104;s.fire=[];draw()
+      check(pixel(4.5,2.5)===bare,'Flame remained after expiry')
+      s.t=100;s.events=[]
+      s.bombs=[{k:20,owner:0,at:143},{k:22,owner:0,at:130},{k:24,owner:0,at:110}]
+      draw()
+      return canvas.toDataURL()
+    }finally{proto.drawImage=original;root.remove()}
+  })
+  fs.writeFileSync(path.join(shots,'Bombenwarnung.png'),Buffer.from(preview.split(',')[1],'base64'))
+}
 async function checkPanels(h,g,n){
   await h.locator('#itemPanel').waitFor()
   await h.locator('#scoreRows .scoreRow').nth(n-1).waitFor()
@@ -97,6 +194,289 @@ async function test(){
   assert.equal(await host.locator('[data-bind=toyboxtnt]').textContent(),'Toybox TNT')
   assert.equal(await card.locator('.end').getAttribute('aria-label'),'Toybox TNT schließen')
   assert.equal(await card.locator('#toyboxtntArt').count(),1)
+  if(process.env.TOYBOXTNT_FAST){
+    await host.click(enter)
+    guest=await page(local+'?spiel=toyboxtnt','Mira')
+    const g=frame(guest)
+    await g.locator('#players .line').nth(1).waitFor({state:'attached'})
+    await h.locator('#mode').selectOption('classic')
+    await h.locator('#fill').click()
+    await wait(()=>state.players.length===12)
+    await readyAll(browser)
+    await h.locator('#start').click()
+    await wait(()=>state.t>=1)
+    const button=h.locator('#fast')
+    assert(await button.isHidden())
+    await h.locator('#board').press('Space')
+    await wait(()=>!state.players[0].alive)
+    assert(state.players[1].alive)
+    assert(await button.isHidden())
+    await g.locator('#board').press('Space')
+    await button.waitFor()
+    assert(await g.locator('#fast').isHidden())
+    assert(!state.fast)
+    await snap(host,'Bots-Vorspulen')
+    await button.click()
+    await g.locator('#fastSpeed').waitFor()
+    assert.equal(await g.locator('#fastSpeed').textContent(),'8×')
+    assert.equal(await button.getAttribute('aria-pressed'),'true')
+    await snap(host,'Bots-8x')
+    await host.keyboard.press('KeyE')
+    await g.locator('#fastSpeed').waitFor({state:'hidden'})
+    await wait(()=>!state.fast)
+    for(const [width,height] of [[390,844],[568,320],[844,390],[1280,720]]){
+      await host.setViewportSize({width,height})
+      assert(await button.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&
+        b.getBoundingClientRect().right<=document.querySelector('#list').getBoundingClientRect().left))
+      if(width===844)await snap(host,'Bots-Handheld')
+    }
+    await button.click()
+    await wait(()=>state.fast)
+    await wait(()=>state.phase==='pause',26000)
+    assert(!state.fast)
+    await button.waitFor({state:'hidden'})
+    await wait(()=>state.round===2)
+    assert(!state.fast)
+    assert(await button.isHidden())
+    assert.deepEqual(errors,[])
+    console.log('PASS host-only 8x, guest indicator, normal speed, handheld, pause and next round')
+    return
+  }
+  if(process.env.TOYBOXTNT_HUD){
+    // Hold actual incoming frames in FIFO order on the host only.
+    await host.addInitScript(()=>{
+      window.WebSocket=class extends WebSocket{
+        constructor(...args){
+          super(...args)
+          if(!this.url.endsWith('/socket/toyboxtnt'))return
+          const queue=[]
+          this.addEventListener('message',e=>{
+            if(window.hold){queue.push(e.data);e.stopImmediatePropagation()}
+          })
+          window.release=()=>{
+            window.hold=false
+            for(const data of queue.splice(0))this.dispatchEvent(new MessageEvent('message',{data}))
+          }
+        }
+      }
+    })
+    await host.click(enter)
+    guest=await page(local+'?spiel=toyboxtnt','Mira')
+    const g=frame(guest)
+    await g.locator('#players .line').nth(1).waitFor({state:'attached'})
+    await h.locator('#mode').selectOption('classic')
+    await readyAll(browser)
+    await h.locator('#start').click()
+    await host.bringToFront()
+    const board=h.locator('#board'),supply=h.locator('#supply'),lag=h.locator('#inputLag')
+    await board.click()
+    await wait(()=>state.t>=1)
+    for(const [width,height] of [[390,844],[568,320],[844,390],[1280,720],[844,390]]){
+      await host.setViewportSize({width,height})
+      const box=await supply.evaluate(el=>{
+        const free=document.getElementById('freeBombs'),limit=document.getElementById('bombLimit')
+        return {fits:el.scrollWidth<=el.clientWidth+1,bigger:free.offsetHeight>limit.offsetHeight}
+      })
+      assert(box.fits,'stock overflow at '+width)
+      if(width<=980)assert(box.bigger,'free count must stand out at '+width)
+    }
+    const value=h.locator('#capacity')
+    assert.equal(await value.textContent(),'1/1')
+    const clock=await h.locator('#clock').boundingBox()
+    assert(await lag.isHidden())
+    await board.evaluate(()=>window.hold=true)
+    // A movement press and release should warn even without a placement.
+    await host.keyboard.press('ArrowUp')
+    await lag.waitFor()
+    assert(await g.locator('#inputLag').isHidden())
+    assert.deepEqual(await h.locator('#clock').boundingBox(),clock)
+    for(const [width,height] of [[568,320],[390,844],[844,390]]){
+      await host.setViewportSize({width,height})
+      const badge=await lag.boundingBox(),time=await h.locator('#clock').boundingBox()
+      assert(badge&&badge.x>=0&&badge.x+badge.width<=time.x,'signal covers clock at '+width)
+    }
+    await board.evaluate(()=>window.release())
+    await lag.waitFor({state:'hidden'})
+    await board.evaluate(()=>window.hold=true)
+    await host.keyboard.press('Space')
+    await h.locator('#plantStatus').filter({hasText:'Warte'}).waitFor()
+    await lag.waitFor()
+    assert.equal(await value.textContent(),'1/1','pending is not a confirmed bomb')
+    await snap(host,'Handheld-Warten')
+    await board.evaluate(()=>window.release())
+    await lag.waitFor({state:'hidden'})
+    await h.locator('#supply.empty').waitFor()
+    assert.equal(await value.textContent(),'0/1')
+    await snap(host,'Handheld-Leer')
+    const left=state.players[0].x<state.w/2
+    await host.keyboard.down('ArrowUp')
+    await wait(()=>state.players[0].y<=2.15)
+    await host.keyboard.up('ArrowUp')
+    const side=left?'ArrowLeft':'ArrowRight'
+    await host.keyboard.down(side)
+    await wait(()=>left?state.players[0].x<=1.2:state.players[0].x>=8.8)
+    await host.keyboard.up(side)
+    await h.locator('#supply.refill').waitFor()
+    assert.equal(await value.textContent(),'1/1')
+    await snap(host,'Handheld-Bereit')
+    await h.locator('#supply.refill').waitFor({state:'hidden'})
+    assert(await lag.isHidden())
+    assert(await g.locator('#supply.refill').isHidden())
+    assert.deepEqual(errors,[])
+    console.log('PASS handheld stock, private input delay, FIFO recovery, spent and restored bomb')
+    return
+  }
+  if(process.env.TOYBOXTNT_RENDER){
+    await host.click(enter)
+    await h.locator('#players .line').first().waitFor({state:'attached'})
+    await checkRendering(h)
+    assert.deepEqual(errors,[])
+    console.log('PASS personal preview, floor cache, board resize, fuse warning, remote and decoy')
+    return
+  }
+  if(process.env.TOYBOXTNT_TEAMS){
+    await host.click(enter)
+    guest=await page(local+'?spiel=toyboxtnt','Mira')
+    const g=frame(guest)
+    await g.locator('#players .line').nth(1).waitFor({state:'attached'})
+    const other=await joinGuest(local,1)
+    await wait(()=>state.players.length===3)
+    await h.locator('#mode').selectOption('team')
+    await h.locator('#teamActions').waitFor()
+    await g.locator('#teamBars').waitFor()
+    assert.equal(await g.locator('#teamActions').isVisible(),false)
+    assert.equal(await h.locator('#start').isDisabled(),true)
+    assert.match(await g.locator('#teamBars').innerText(),/Rot \(2\)/)
+    await h.locator('#friendly').click()
+    await g.locator('#teamHint').filter({hasText:'Ohne Wertung'}).waitFor()
+    await snap(host,'Team-Werkbank')
+    if(process.env.TOYBOXTNT_FRIENDLY){
+      await readyAll.socketPlayers(host,'toyboxtnt',[other])
+      await readyAll(browser)
+      await h.locator('#start').click()
+      await g.locator('#friendlyStatus').waitFor()
+      assert(state.friendly&&state.players.length===3)
+      assert.deepEqual(errors,[])
+      console.log('PASS host and guests start an explicitly unranked match')
+      return
+    }
+    await h.locator('#balanceBots button').nth(2).click()
+    await wait(()=>state.players.length===4&&!state.friendly)
+    await g.locator('#teamBars').filter({hasText:'Sprengmeister'}).waitFor()
+    assert.deepEqual(state.players.map(p=>p.team),[0,1,0,1])
+    await h.locator('#switches').uncheck()
+    await h.locator('#gateDemo').waitFor({state:'hidden'})
+    await h.locator('#switches').check()
+    for(const direction of ['Norden → Osten','Osten → Süden','Süden → Westen','Westen → Norden']){
+      await h.locator('#gateDemo').click()
+      assert.equal(await h.locator('#gatePath').textContent(),direction)
+    }
+    await host.waitForTimeout(700)
+    await snap(host,'Team-Ausgleich')
+    await readyAll.socketPlayers(host,'toyboxtnt',[other])
+    await readyAll(browser)
+    await h.locator('#start').click()
+    await wait(()=>state.phase==='play')
+    assert.deepEqual(state.players.map(p=>p.team),[0,1,0,1])
+    assert.deepEqual(errors,[])
+    console.log('PASS team preview, friendly consent, explicit bot, switch demo, host and guest')
+    return
+  }
+  if(process.env.TOYBOXTNT_FEEDBACK){
+    // Compare the actual waveform for the last of eight players with their own isolated pickup.
+    const sound=await host.evaluate(async()=>{
+      const {localPickup}=await import('/toyboxtnt/feedback.js')
+      const events=Array.from({length:8},(_,slot)=>({kind:'take',slot,t:1,item:slot===7?'life':'speed'}))
+      const render=async(list,n)=>{
+        const {audio,unlock}=await import('/toyboxtnt/audio.js?mix='+n)
+        const offline=new OfflineAudioContext(1,22050,44100)
+        Object.defineProperty(offline,'state',{value:'running'})
+        const real=window.AudioContext
+        window.AudioContext=class{constructor(){return offline}}
+        try{
+          unlock()
+          const s={phase:'play',t:1,events:list,bombs:[]},prev={...s,t:0}
+          audio(s,prev,localPickup(s,prev,{slot:7,alive:true}))
+          audio(s,s)
+          return (await offline.startRendering()).getChannelData(0)
+        }finally{window.AudioContext=real}
+      }
+      const own=await render([events[7]],1),mix=await render(events,2),other=await render([events[0]],3)
+      const peak=signal=>signal.reduce((max,v)=>Math.max(max,Math.abs(v)),0)
+      return {signal:peak(own),mixDiff:peak(mix.map((v,i)=>v-own[i])),otherDiff:peak(mix.map((v,i)=>v-other[i]))}
+    })
+    assert(sound.signal>.01&&sound.mixDiff<.00001&&sound.otherDiff>.01,JSON.stringify(sound))
+    await host.click(enter)
+    guest=await page(local+'?spiel=toyboxtnt','Mira')
+    const g=frame(guest)
+    await g.locator('#players .line').nth(1).waitFor({state:'attached'})
+    const others=await Promise.all(Array.from({length:6},(_,i)=>joinGuest(local,i+1)))
+    await wait(()=>state.players.length===8)
+    await h.locator('#mode').selectOption('classic')
+    await readyAll.socketPlayers(host,'toyboxtnt',others)
+    await readyAll(browser)
+    await h.locator('#start').click()
+    await wait(()=>state.t>=1)
+    await host.bringToFront()
+    await h.locator('#board').click()
+    const {x,y}=state.players[0],dy=y===2?1:-1
+    const status=h.locator('#plantStatus')
+    await host.keyboard.press('Space')
+    await status.filter({hasText:'Gelegt'}).waitFor()
+    await snap(host,'Eigene-Bombe')
+    await host.keyboard.press('Space')
+    await status.filter({hasText:'Belegt'}).waitFor()
+    assert.equal(await g.locator('#plantStatus').isVisible(),false)
+    assert(others.every(p=>!p.plantResult))
+    await snap(host,'Feld-belegt')
+    // The guaranteed crate is two cells outwards. Take the bend to avoid the blast.
+    const move=async(axis,sign,target)=>{
+      const key='Arrow'+(axis==='x'?(sign>0?'Right':'Left'):(sign>0?'Down':'Up'))
+      await host.keyboard.down(key)
+      await wait(()=>sign*(state.players[0][axis]-target)>=-.12)
+      await host.keyboard.up(key)
+    }
+    await move('x',1,x+1)
+    await host.keyboard.press('Space')
+    await status.filter({hasText:'Vorrat leer'}).waitFor()
+    await move('y',dy,y+dy)
+    await wait(()=>!state.bombs.length&&!state.fire.length)
+    assert(state.players[0].alive)
+    await move('x',-1,x)
+    await move('y',-dy,y-2*dy)
+    await h.locator('#gain').filter({hasText:'Bomben 1 → 2'}).waitFor()
+    assert.equal(await g.locator('#gain').isVisible(),false)
+    await snap(host,'Doppellunte')
+    await h.locator('#gain').waitFor({state:'hidden'})
+    assert.equal(await h.locator('#capacity').textContent(),'2/2')
+    for(const [width,height] of [[844,390],[390,844],[521,310],[568,320]]){
+      await host.setViewportSize({width,height})
+      const overflow=await h.locator('#hud').evaluate(async hud=>{
+        const {pickupLabel,plantLabels}=await import('./feedback.js')
+        const {items}=await import('./items.js')
+        const {icon}=await import('./icons.js')
+        const el=id=>hud.querySelector('#'+id)
+        const gain=el('gain'),badge=el('pickupBadge'),word=el('plantStatus')
+        gain.hidden=badge.hidden=word.hidden=false
+        badge.replaceChildren(icon('speed'))
+        const bad=[]
+        for(const item of Object.keys(items)){
+          gain.textContent=pickupLabel({item,before:1,after:2,curse:'slow'})
+          if(gain.scrollWidth>gain.clientWidth+1)bad.push(gain.textContent)
+        }
+        for(const label of Object.values(plantLabels)){
+          word.textContent=label
+          if(word.scrollWidth>word.clientWidth+1)bad.push(label)
+        }
+        gain.hidden=badge.hidden=word.hidden=true
+        return bad
+      })
+      assert.deepEqual(overflow,[],width+'px '+overflow.join(', '))
+    }
+    assert.deepEqual(errors,[])
+    console.log('PASS private placement, occupied cell, empty stock and guaranteed upgrade with eight players')
+    return
+  }
   if(process.env.TOYBOXTNT_MODE){
     const mode=process.env.TOYBOXTNT_MODE
     await host.click(enter)
@@ -126,6 +506,15 @@ async function test(){
       await snap(host,'Hot-Potato')
       await wait(()=>state.players.filter(p=>p.alive).length===3)
       assert.equal(state.players.filter(p=>p.carrying).length,1)
+      await wait(()=>state.players.filter(p=>p.alive).length===2)
+      await wait(()=>state.t>=26*60)
+      assert.equal(state.showdown,null)
+      assert(!state.grid.includes('X'))
+      await snap(host,'Luntenduell')
+      await wait(()=>state.phase==='pause')
+      assert.equal(state.players.filter(p=>p.alive).length,1)
+      assert.equal(state.end,30*60)
+      await h.locator('#message').filter({hasText:'Letzte Lunte ohne Übergabe'}).waitFor()
     }else{
       await g.locator('#board').press('Space')
       await wait(()=>state.bombs.length===2)
@@ -135,6 +524,8 @@ async function test(){
       assert.equal(await h.locator('#scoreRows .out').count(),2)
       if(mode==='revenge'){
         await h.locator('#ghostStatus').waitFor()
+        assert.equal(await h.locator('#returnStatus').textContent(),'Rückkehr möglich')
+        await h.locator('#ghostHeart').waitFor()
         await wait(()=>state.t>=state.players[0].ghost.ready)
         const rail=state.players[0].ghost.rail
         await host.keyboard.down('ArrowRight')
@@ -142,6 +533,7 @@ async function test(){
         await host.keyboard.up('ArrowRight')
         await host.keyboard.press('Space')
         await wait(()=>state.throws.length===1)
+        assert.match(await h.locator('#throwStatus').textContent(),/\d s/)
         await snap(host,'Geisterwurf')
         await snap(guest,'Geisterwurf-Handy')
         await wait(()=>!state.throws.length)
@@ -236,8 +628,7 @@ async function test(){
     await watcher.click(enter)
     await frame(watcher).locator('#wait').filter({hasText:'Du schaust zu'}).waitFor({state:'attached'})
     await host.bringToFront()
-    await h.getByRole('button',{name:'Regeln',exact:true}).click()
-    await h.locator('#guide').click()
+    await openGuide(h)
     assert.equal(await h.locator('#tiles canvas').count(),26)
     assert.match(await h.locator('#tiles').innerText(),/Kickender Schuh/i)
     await snap(host,'Extras')
@@ -274,6 +665,9 @@ async function test(){
     await g.locator('#nickname').filter({hasText:'Mira'}).waitFor()
     await frame(watcher).locator('#nickname').filter({hasText:'Tribüne'}).waitFor()
     await guest.waitForTimeout(140);await snap(guest,'Holz-Hochformat')
+    const toggle=await guest.locator('#chatToggle').boundingBox()
+    const arena=await g.locator('#board').boundingBox()
+    assert(toggle&&toggle.y>=arena.y+arena.height&&toggle.y+toggle.height<=740,'Chat covers the portrait arena')
     await guest.setViewportSize({width:844,height:390})
     await wait(()=>state.phase==='play'&&state.t>=0)
     assert.equal(state.players.filter(p=>p.level!=null).length,0)
@@ -321,8 +715,7 @@ async function test(){
     await host.click(enter);await h.locator('#fill').click()
     await wait(()=>state?.players.length===12)
     await snap(host,'Werkbank')
-    await h.getByRole('button',{name:'Regeln',exact:true}).click()
-    await h.locator('#guide').click()
+    await openGuide(h)
     await snap(host,'Extras')
     await h.locator('#catalog button').click()
     await readyAll(browser)

@@ -1,15 +1,26 @@
 import {actors} from './actors.js'
+import {hallArt} from './hallArt.js'
+import {drawBelt,drawPipe,drawPortal} from './machinery.js'
+import {drawPanel} from './instruments.js'
+import {guidance,passSource,distance} from './guidance.js'
 import {Motion,hallTransition,blend} from './motion.js'
 import {effects} from './effects.js'
 import {frames} from './sprites.js'
-import {level,hallTicks,shape,ranked,rides,tips,worlds,END,HZ,TOP,activeEvent,eventAt,events,finale,stageOf,radius,powerFor,available,trailAt,rearView} from './rules.js'
+import {cm,level,hallTicks,shape,ranked,rides,tips,worlds,END,HZ,TOP,activeEvent,eventAt,events,finale,stageOf,radius,powerFor,available,trailAt,rearView,lockTicks} from './rules.js'
 const texture=src=>{const img=new Image();img.src=src+'.png';return img}
 const halls=[0,1,2,3].map(i=>texture('hall'+i))
 export const color=p=>parent.PARTY.playerColor(p.id)||['#ff7155','#65e8ff','#ff9cca','#b8a2ff','#ffda4c','#a8f663','#ff995c','#fcfbf2','#51efcb','#deb583','#c2b9ff','#ebff83'][p.avatar]||'#fff'
 const cream='#fff0c8',white='#fff'
 let c,L,transition,now,floor,ac,shade,fx,actor,reduced,history,lastTrack,event,windHint
 function at(x,y,ang,cb,z=1){c.save();c.translate(x,y);c.rotate(ang);c.scale(z,z);cb();c.restore()}
-function t(s,x,y,size,color=white,al='center',font='Barlow Condensed'){c.textAlign=al;c.fillStyle=color;c.font="800 "+size+'px "'+font+'"';c.textBaseline='middle';c.fillText(s,x,y)}
+function t(s,x,y,size,color=white,maxWidth){
+  c.textAlign='center';c.textBaseline='middle';c.fillStyle=color
+  c.font='800 '+size+'px "Barlow Condensed"'
+  if(maxWidth===undefined)return c.fillText(s,x,y)
+  // Measure the localized label, including long vehicle instructions.
+  if(size>10&&c.measureText(s).width>maxWidth)c.font='800 10px "Barlow Condensed"'
+  c.fillText(s,x,y,maxWidth)
+}
 
 const W='#fffefa',K='#090d21',F='#ff8132',G='#ffd12c',BL='#3ed0fb',M='#78ffd1',T='#344467',H='#bfe5f6',R='#ff394d'
 const floors=[227,223,230,232],shades=['#3268a2','#ad5d32','#398689','#a428b2'],accents=[BL,'#ffb14d',M,'#ff79f7']
@@ -36,6 +47,53 @@ function coin(x,y,spin=0){
   const width=[13,12,8,4,8,12,13][spin]
   sprite(12,x,y,width,13)
   if(spin===1)star(x-3,y-4,W,2)
+}
+// Reveal two sections of the actual minted edge. Leave the pilot visible
+// through the centre, and keep the highlight in the sheet's upper-left corner.
+const rimMask=new Path2D()
+for(const a of [-2.32,Math.PI-2.32]){
+  rimMask.moveTo(7.8*Math.cos(a-1.17),7.8*Math.sin(a-1.17))
+  rimMask.arc(0,0,7.8,a-1.17,a+1.17)
+  rimMask.arc(0,0,5.25,a+1.17,a-1.17,true)
+  rimMask.closePath()
+}
+function coinRims(candidates,shown,p,m,track,X){
+  const previous=m.rims
+  m.rims=new Map()
+  for(const {i,x,y} of candidates){
+    if(m.rims.size===2)break
+    const covered=shown.some(a=>a!==p&&Math.abs(X(a.x)-x)<(a.ride?22:14)&&Math.abs(Y(a.y)-y)<(a.ride?19:14))
+    const atTick=covered?now:previous?.get(i)
+    if(atTick==null||now-atTick>=3||p.shot&&Math.abs(Y(p.shot.y)-y)<13)continue
+    if(nearDanger(track,p,x,y,X))continue
+    m.rims.set(i,atTick)
+    c.save()
+    c.globalAlpha=1-(now-atTick)/3
+    c.translate(x,y)
+    c.lineWidth=1.1;c.lineJoin='round';c.strokeStyle=K;c.stroke(rimMask)
+    c.save()
+    c.clip(rimMask)
+    sprite(12,0,0,15,15)
+    c.restore()
+    fx.spark(-5,-4.5,2.1,W)
+    c.restore()
+  }
+}
+function nearDanger(track,p,x,y,X){
+  const overlaps=s=>x>=Math.min(X(s.x1),X(s.x2))-22&&x<=Math.max(X(s.x1),X(s.x2))+22&&
+    y>=Math.min(Y(s.y1),Y(s.y2))-22&&y<=Math.max(Y(s.y1),Y(s.y2))+22
+  for(let i=p.passed;track.hazards[i]?.x<p.x+53;i++){
+    const a=track.hazards[i],dx=X(a.x)-124
+    if(a.kind==='rocket'||a.kind==='salvo'){
+      if(Math.abs(x-124-dx*1.4)<34&&Math.abs(y-Y(a.y))<19)return true
+    }else if(a.kind==='press'){
+      if(Math.abs(x-X(a.x))<32)return true
+    }else if(a.kind!=='vent'){
+      const s=shape(a,now)
+      if(overlaps(s)||s.twin&&overlaps(s.twin))return true
+    }
+  }
+  return false
 }
 function npc(x,mode=0){
   q(x-10,floor-1,21,2,'#0e12276c')
@@ -97,16 +155,7 @@ function chevron(x,y,col,size=3){
   fx.line(x-size,y+size,x,y,1.8,col)
 }
 function portal(x,y,col){
-  fx.glow(x,y,21,col)
-  c.save();c.translate(x,y);c.scale(.53,1)
-  fx.arc(0,0,17,5,K)
-  fx.arc(0,0,17,3,col)
-  for(let i=0;i<3;i++){
-    const start=i*2.094+(reduced?0:now*.07)
-    fx.arc(0,0,17,1.5,W,start,start+.9)
-  }
-  c.restore()
-  for(let i=0;i<2;i++)chevron(x-2+5*i,y,W)
+  drawPortal(c,fx,x,y,col,reduced?0:Math.max(0,now))
 }
 function powerIcon(x,y,key){
   const col={homing:'#ff705b',drive:G,portal:'#ce87ff',ghost:'#b6adff',super:M}[key]
@@ -135,36 +184,24 @@ function pickup(x,y,item,p){
     return
   }
   if(item.kind==='warp'){
+    for(let i=-1;i<=1;i++)fx.line(x+10,y+i*4,x+42,y+i*4,i?1:2,i?'#c279ff80':'#edaaff')
+    if(!reduced)chevron(x+14+now%24,y,W,3)
     portal(x,y,'#df8aff');portal(x+52.5,y,'#df8aff')
-    fx.line(x+10,y,x+42,y,1,'#edafffcc')
     return
   }
-  if(item.kind==='belt'){
-    box(x-6,floor-3,92,9,K)
-    q(x-4,floor-2,88,2,M)
-    for(let j=0;j<7;j++)chevron(x+12*j+(reduced?0:now%10),floor+2,G,2)
-    return
-  }
-  if(item.kind==='tube'){
-    const dir=item.y<11?-1:1
-    for(const [width,col] of [[25,K],[22,'#2fb7ff'],[19,'#123952'],[14,'#287ca9']]){
-      c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+50,y+dir*40,x+96,y)
-      c.lineWidth=width;c.strokeStyle=col;c.stroke()
-    }
-    for(let i=0;i<6;i++){
-      const u=(i+(reduced ? .5 : now%16/16))/6
-      chevron(x+u*96,y+dir*80*u*(1-u),M,4)
-    }
-    portal(x,y,BL);portal(x+96,y,BL)
-    return
-  }
+  if(item.kind==='belt')return drawBelt(c,fx,x,floor,reduced?6:Math.max(0,now))
+  if(item.kind==='tube')return drawPipe(c,fx,x,y,item.y<11?-1:1,reduced?8:Math.max(0,now))
   const car=item.kind==='car'
   const id=car?23+item.ride:({bag:13,magnet:14,shield:15})[item.kind]
   const phase=reduced?0:now*.045
   y+=Math.sin(phase*2)*1.5
   fx.glow(x,y,26,M)
-  fx.arc(x,y,18,1,'#94ffed')
-  c.fillStyle='#061d34c7';c.fill()
+  fx.arc(x,y,18,1.5,'#94ffed')
+  const glass=c.createLinearGradient(x-10,y-15,x+5,y+18)
+  glass.addColorStop(0,'#4aa3b8ed');glass.addColorStop(.38,'#0c2e4ade')
+  glass.addColorStop(.8,'#071931ea');glass.addColorStop(1,'#21778bed')
+  c.fillStyle=glass;c.fill()
+  fx.arc(x,y,15.5,1.6,'#ddffffb0',3.65,4.35)
   for(let j=0;j<3;j++){
     const angle=phase+j*Math.PI*2/3
     fx.arc(x,y,19,1.6,W,angle,angle+.6)
@@ -174,16 +211,24 @@ function pickup(x,y,item,p){
   if(item.kind==='bag')t('+5',x,y+12,10,W)
 }
 const nums=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001001001001','111101111101111','111101111001111']
+// Cache the pixel geometry once. Colour and scale still belong to each instrument.
+const digitPaths=nums.map(bits=>{
+  const path=new Path2D()
+  for(let i=0;i<bits.length;i++)if(bits[i]==='1')path.rect(i%3,Math.floor(i/3),1,1)
+  return path
+})
+const stripe=new Path2D()
+for(let j=0;j<3;j++)for(let i=0;i<5;i++)stripe.rect(6*j+i-1,Math.round(3*i/4)-1,2,2)
 function digits(s,x,y,size,color){
-for(let ch of s){if(ch===':'){q(x,y+size,size,size,color);q(x,y+size*3,size,size,color);x+=size*2;continue}
-nums[+ch].split('').forEach((a,i)=>{if(a==='1')q(x+(i%3)*size,y+Math.floor(i/3)*size,size,size,color)})
-x+=4*size
-}}
+  c.save();c.fillStyle=color;c.translate(x,y);c.scale(size,size)
+  for(const ch of s){
+    if(ch===':'){c.fillRect(0,1,1,1);c.fillRect(0,3,1,1);c.translate(2,0)}
+    else{c.fill(digitPaths[+ch]);c.translate(4,0)}
+  }
+  c.restore()
+}
 function panel(x,y,w,h,acc){
-let z=L===3?1:L===2?5:3
-box(x,y,w,h,K,z);box(x+1,y+1,w-2,h-2,shade,z);box(x+2,y+2,w-4,h-4,'#0c142b',z)
-q(x+6,y+1,w-12,1,acc)
-if(L===1)for(let j of [x+3,x+w-5])for(let i of [y+3,y+h-5])q(j,i,2,2,ac)
+  drawPanel(c,x,y,w,h,acc)
 }
 
 
@@ -233,6 +278,13 @@ function scenery(p,options){
     for(let j=40;j<floor;j+=52)q(x-2,j,5,12,ac)
   }
   q(0,0,480,270,options.contrast?'#050d23ac':'#030c2430')
+  // Leave the runway, pickups and warning lights at their original brightness.
+  if(!options.contrast&&event!=='alarm'){
+    const wash=c.createLinearGradient(0,35,0,floor)
+    wash.addColorStop(0,'#07112700');wash.addColorStop(.28,'#0610253c')
+    wash.addColorStop(.79,'#05102849');wash.addColorStop(1,'#060c1f00')
+    q(0,35,480,floor-35,wash)
+  }
   if(event==='alarm'){
     q(0,0,480,270,'#060820ac')
     for(let i=0;i<4;i++){
@@ -244,10 +296,15 @@ function scenery(p,options){
   if(!reduced&&(event==='turbo'||now>END-300)){
     for(let i=0;i<15;i++)q((i*103+480000-now*9)%540,42+i*13,15+i,1,'#c6faff52')
   }
-  for(let i=0;i<4;i++){
-    const x=Math.floor((1800+i*120-p.x*7.5)%480+480)%480
-    q(x,floor+1,19,2,ac)
-    for(let j=0;j<3;j++)rod(x+6*j,floor+6,x+6*j+4,floor+9,G,2)
+  hallArt(c,p.x,floor,transition,reduced,options.contrast,event==='alarm')
+  for(let x=5-Math.round(p.x*7.5)%120;x<480;x+=120){
+    if(x< -18)continue
+    if(Number.isInteger(floor)){
+      c.save();c.fillStyle=G;c.translate(x,floor+6);c.fill(stripe);c.restore()
+    }else{
+      // During a wipe the floor moves by thirds. Snap each pixel individually.
+      for(let j=0;j<3;j++)rod(x+6*j,floor+6,x+6*j+4,floor+9,G,2)
+    }
   }
   if(options.reduced)return
   for(let i=0;i<3;i++){
@@ -261,18 +318,30 @@ function scenery(p,options){
       })
     }
   }
-  particles(from,scroll,1-progress)
-  if(progress)particles(to,scroll,progress)
+  if(event!=='alarm'&&!options.contrast){
+    particles(from,p.x,1-progress)
+    if(progress)particles(to,p.x,progress)
+  }
 }
-function particles(world,scroll,opacity){
-  c.globalAlpha=opacity
-  for(let i=0;i<22;i++){
-    const x=(i*89+4800-scroll*2)%480
-    const y=floor-((now*.48+i*39)%175)
-    if(world===1)q(x,y,1,2,i%2?F:G)
-    if(world===2){circle(x,y,2,'#67faff77');px(x-1,y-1,W)}
-    if(world===3)q(x,42+i*7,2,2,i%2?'#fe72cc':BL)
-    if(world===0&&i%5===0)q((x+now*.7)%480,127,7,2,'#b4eeff88')
+function particles(world,distance,opacity){
+  // Continuous world-space positions avoid popping when the wall wraps.
+  for(let i=0;i<20;i++){
+    const depth=i%3,phase=now*.036+i*3.1
+    const age=(now*(.0017+.0005*depth)+i*.387)%1
+    const x=(i*191+Math.sin(phase)*4-distance*(1.9+.43*depth))%504
+    const u=(x+504)%504-12,y=floor-8-age*178
+    c.globalAlpha=opacity*Math.min(1,age*8,(1-age)*6)*(.35+depth*.18)
+    if(world===0){
+      q(u,y,depth===2?3:1,1,'#c7efff')
+    }else if(world===1){
+      q(u,y,1,3+depth,F);px(u,y,'#ffec92')
+    }else if(world===2){
+      fx.arc(u,y,1+depth*.65,.6,'#80faff');px(u-1,y-1,W)
+    }else{
+      const col=i%2?'#fe72cc':BL
+      q(u,y,2,2,col)
+      if(i%4===0){q(u-2,y,6,1,col);q(u,y-2,1,6,col)}
+    }
   }
   c.globalAlpha=1
 }
@@ -319,11 +388,18 @@ function hazard(a,X){
   }else if(a.kind==='salvo'||a.kind==='rocket'){
     missile(x+(x-124)*.4,y,x>152)
   }else if((a.kind==='laser'||a.kind==='switch')&&!s.live){
+    const left=X(s.x1),right=X(s.x2)
     if(s.warn){
-      for(let j=-42;j<=42;j+=9)q(x+j,y,6,2,R)
-      for(const side of [-1,1])fx.glow(x+side*44,y,4+12*(cycle-18)/72,R)
+      // Switches charge on each 120-tick half-cycle. Match the live endpoints.
+      const charge=a.kind==='switch'?(now+a.phase)%120/65:(cycle-18)/72
+      for(let j=left+8;j<right-7;j+=9)q(j,y-1,5,2,R)
+      for(const u of [left,right])fx.glow(u,y,reduced?10:4+12*charge,R)
+      for(const u of [left,right]){
+        fx.arc(u,y,11.5,2,K)
+        fx.arc(u,y,11.5,1.5,'#ffb03c',-Math.PI/2,Math.PI*(2*charge-.5))
+      }
     }
-    for(const j of [-44,44])hub(x+j,y,false)
+    hub(left,y,false);hub(right,y,false)
   }else wire(X(s.x1),Y(s.y1),X(s.x2),Y(s.y2),a.kind==='laser'||a.kind==='switch'||!!s.twin)
 }
 function wake(a,X,active){
@@ -336,13 +412,20 @@ function wake(a,X,active){
   c.lineCap='round'
   c.beginPath()
   for(let j=0;j<a.length;j+=2)c.lineTo(X(a[j]),Y(a[j+1]))
-  c.strokeStyle='#04142ac0';c.lineWidth=20;c.stroke()
-  c.strokeStyle=fade;c.lineWidth=17;c.stroke()
-  c.strokeStyle='#05425ddd';c.lineWidth=12;c.stroke()
-  for(let j=2;j<a.length;j+=6){
-    const u=reduced?0:now%14/14
-    const x=X(a[j-2]+(a[j]-a[j-2])*u),y=Y(a[j-1]+(a[j+1]-a[j-1])*u)
-    chevron(x,y,active?G:W,4)
+  c.strokeStyle='#04142abd';c.lineWidth=19;c.stroke()
+  c.strokeStyle=fade;c.lineWidth=16;c.stroke()
+  c.strokeStyle=active?'#063549fb':'#05394aef';c.lineWidth=12;c.stroke()
+  // Sweep along the full polyline, matching the tangent of each segment.
+  // The old markers repeated the first third of each three-segment span.
+  const spacing=Math.min(3,a.length/2-1)
+  const phase=reduced?0:now/9%spacing
+  for(let u=phase;u<a.length/2-1;u+=spacing){
+    const j=Math.floor(u)*2,f=u%1
+    const x=X(a[j]),y=Y(a[j+1]),dx=X(a[j+2])-x,dy=Y(a[j+3])-y
+    c.save();c.translate(x+dx*f,y+dy*f);c.rotate(Math.atan2(dy,dx))
+    chevron(2,0,active?G:W,3.5)
+    if(active)chevron(-2,0,M,3.5)
+    c.restore()
   }
   c.restore()
 }
@@ -350,17 +433,34 @@ function pilot(p,x,me,options){
   const y=Y(p.y)
   const m=history.states.get(p.id)
   const grounded=Math.max(0,1-p.y/8)
-  if(grounded>0&&!reduced){
-    c.fillStyle='#06112770'
-    c.beginPath();c.ellipse(x,floor,16*grounded,2,0,0,Math.PI*2);c.fill()
+  if(grounded>0){
+    const radius=(p.ride===1||p.ride===4?23:16)*(.72+.28*grounded)
+    c.save();c.globalAlpha*=grounded
+    c.fillStyle='#040d2159'
+    c.beginPath();c.ellipse(x,floor,radius+4,2.7,0,0,Math.PI*2);c.fill()
+    c.fillStyle='#02071da0'
+    c.beginPath();c.ellipse(x,floor,radius,1.2,0,0,Math.PI*2);c.fill()
+    c.restore()
   }
-  actor(p,m,x,y,me)
+  actor(p,m,x,y,me,options)
   const a=me?(options.large?18:13):5
   const h=y<(p.ride?82:70)?y+27:y-(p.ride?42:31)
   if(me){
-    box(x-a,h-7,2*a,14,K,2);box(x-a+1,h-6,2*a-2,12,W,2)
+    box(x-a,h-7,2*a,14,K,3);box(x-a+1,h-6,2*a-2,12,W,2)
+    q(x-a+3,h-6,2*a-6,1,ac)
+    if(!p.chain&&!p.charge){
+      const side=h<y?1:-1
+      for(let j=0;j<4;j++)q(x-4+j,h+side*(6+j),8-2*j,1,K)
+      q(x-2,h+side*7,4,1,W)
+    }
     if(options.follow){
       for(let j=0;j<5;j++)q(x-5+j,h-2+j,10-j*2,1,K)
+    }
+    else if(options.en){
+      // Same seven-pixel lettering as the German pilot marker.
+      q(x-10,h-3,2,3,K);q(x-6,h-3,2,3,K);q(x-9,h,4,1,K);q(x-8,h+1,2,3,K)
+      q(x-3,h-3,6,7,K);q(x-1,h-2,2,5,W)
+      q(x+4,h-3,2,6,K);q(x+8,h-3,2,6,K);q(x+5,h+2,4,2,K)
     }
     else{
       q(x-7,h-3,5,7,K);q(x-3,h-2,2,5,K);q(x-5,h-2,2,5,W)
@@ -370,12 +470,12 @@ function pilot(p,x,me,options){
     if(p.charge)q(x-a,h+7,2*a*p.charge/36,2,G)
   }else box(x-4,y-21,8,3,color(p))
 }
-function feedback(p,m){
-  if(now>=0&&now-p.bonusAt<42){
+function feedback(p,m,advice,passed,en){
+  if(!advice.alarm&&now>=0&&now-p.bonusAt<42){
     const tier={5:'NICE!',10:'GREAT!',20:'MAGNET!',30:'ENERGIE!',50:'JACKPOT!'}[p.bonus]
     panel(310,31,82,15,G)
     t(tier,351,38,10,G)
-    if(!reduced)for(let i=0;i<(p.bonus===50?15:5);i++){
+    if(!reduced)for(let i=0,n=fx.take(p.bonus===50?15:5);i<n;i++){
       const u=(now-p.bonusAt)/42
       const x=351+Math.cos(i*2.4)*u*48,y=40+Math.sin(i*2.4)*u*36+u*u*18
       if(p.bonus===50)sprite(12,x,y,8,8)
@@ -383,12 +483,14 @@ function feedback(p,m){
     }
   }
   const age=now-p.coinAt
-  if(age>=0&&age<22){
+  if(!advice.alarm&&age>=0&&age<22){
     if(!reduced){
-      for(const e of m.events){
+      for(let j=m.events.length-1;j>=0;j--){
+        const e=m.events[j]
         if(e.kind!=='coin')continue
         const u=(now-e.at)/20
         if(u<0||u>=1)continue
+        if(!fx.take(1))break
         const x=139+270*u*u,y=17+(Y(e.y)-17)*(1-u)**2
         c.save();c.globalAlpha=.85
         fx.glow(x,y,7,G);sprite(12,x,y,8)
@@ -416,6 +518,10 @@ function feedback(p,m){
   }else if(loss<42){
     label=m.loss||'ABGEFEDERT!'
     if(m.loss==='SCHROTT!')col=G
+  }else if(advice.alarm)return
+  else if(passed){
+    const name=shortName(passed.name,12)
+    label=en?'Passed '+name:'An '+name+' vorbei'
   }else if(now-p.extraAt<44){
     label=({car:rides[p.ride]?.toUpperCase(),shield:'LUFTPOLSTER',magnet:'MAGNET',bag:'+5 MÜNZEN'})[p.extra]
   }else if(now-p.flashAt<40)label=p.flash
@@ -428,35 +534,56 @@ function feedback(p,m){
     c.font='800 14px "Barlow Condensed"'
     c.lineWidth=3.4;c.strokeStyle=K;c.lineJoin='round'
     c.textAlign='center';c.textBaseline='middle'
-    c.strokeText(label,124,y)
-    t(label,124,y,14,col)
+    c.strokeText(label,124,y,192)
+    c.fillStyle=col;c.fillText(label,124,y,192)
     c.restore()
   }
 }
-function incoming(p){
+function shortName(name,limit){
+  const letters=Array.from(name||'')
+  return letters.length<=limit?name:letters.slice(0,limit-1).join('')+'…'
+}
+function incoming(p,alarm){
   if(!p.shot)return
   const y=Y(p.shot.y),left=p.shot.at-now
-  const x=124+Math.max(0,Math.min(1,left/62))*332
-  const col=left>62?G:R
+  const tracking=alarm==='target'
+  const x=tracking?456:124+Math.max(0,Math.min(1,left/lockTicks))*332
+  const col=tracking?G:R
   for(let j=135;j<x;j+=11)q(j,y,6,1,col)
   fx.arc(124,y,14,1.5,col)
   fx.glow(x,y,19,col)
-  sprite(left>62?23:16,x,y,left>62?24:40)
+  if(tracking){
+    box(x-11,y-11,22,22,K,4)
+    fx.arc(x,y,7,1.5,G)
+    for(const dir of [-1,1]){
+      q(x+dir*7-2,y-1,4,2,G)
+      q(x-1,y+dir*7-2,2,4,G)
+    }
+    q(x-1,y-1,2,2,W)
+  }else sprite(16,x,y,40)
 }
-function hud(p,list,options){
+function hud(p,list,options,advice={}){
   const rank=list.find(a=>a.id===p.id)?.rank||1
   const seconds=Math.ceil(Math.max(0,END-Math.max(0,now))/HZ)
   panel(5,5,113,24,ac);panel(202,5,76,24,ac);panel(398,5,77,24,G)
   panel(121,5,78,24,'#ff9348')
-  t(p.combo>=20?'ADRENALIN ×2':'ADRENALIN',160,14,9,p.combo>=20?G:cream)
+  t(p.combo>=20?'ADRENALIN ×2':'ADRENALIN',160,14,10,p.combo>=20?G:cream,72)
   q(126,21,68,4,T);q(126,21,68*(p.adrenaline>now&&now>0?1:p.energy/100),4,F)
   const ready=stageOf(p.chain)
   panel(281,5,114,24,M)
   const wind=p.wind>now&&now>0
+  const source=ready&&list.find(q=>q.slot===p.source&&!q.dnf)
+  const compact=reduced||source&&c.canvas.clientWidth>0&&c.canvas.clientWidth<760
   const label=list.length===1?'KOMBO '+p.combo:wind?'SCHUB '+p.windLevel:
     p.cool>now&&now>0?'WIND · '+Math.ceil((p.cool-now)/60)+' s':
-    ready?'RAUS FÜR SCHUB '+ready:p.chain?'SPUR HALTEN':'WINDSCHATTEN'
-  t(label,338,14,10,ready||wind?G:M)
+    source&&!compact?shortName(source.name,12)+' · '+(options.en?'L':'S')+ready:
+    ready?(options.en?'LEVEL ':'STUFE ')+ready:p.chain?(options.en?'TRAIL':'SPUR'):'WINDSCHATTEN'
+  if(source){
+    box(286,8,15,12,color(source))
+    box(287,9,13,10,K)
+    sprite(source.avatar%12,293.5,14,13,12)
+  }
+  t(label,source?347:338,14,11,ready||wind?G:M,source?87:108)
   const slots=list.length===1?[10,20,50]:[18,42,72]
   const count=list.length===1?p.combo:p.chain
   for(let i=0;i<slots.length;i++){
@@ -468,11 +595,12 @@ function hud(p,list,options){
   const e=eventAt(lastTrack,now)
   let banner=e?events[e.kind].toUpperCase()+(now<e.start?' IN '+Math.ceil((e.start-now)/60):' · '+Math.ceil((e.end-now)/60)+' s'):''
   if(now>=finale)banner=seconds>15?'ENDSPURT!':seconds>10?'SPRINTRINGE OFFEN':seconds+' s · FINALE'
-  if(p.shot)banner=p.shot.at-now>62?'ZIELERFASSUNG':'HÖHE WECHSELN!'
+  if(advice.alarm)banner=advice.banner
   if(options.finish)banner=reduced||options.finish.u>.5?'ZIEL':'ZEITLUPE'
   if(banner){
-    panel(173,32,134,18,p.shot?R:G)
-    t(banner,240,41,12,p.shot?'#ff947d':G)
+    const locked=advice.alarm==='locked'
+    panel(173,32,134,18,locked?R:G)
+    t(banner,240,41,12,locked?'#ff947d':G,124)
   }
   digits(String(rank),11,11,rank>9?2:3,G)
   t('/ '+list.length,39,17,12,W);q(51,11,1,13,T)
@@ -482,28 +610,44 @@ function hud(p,list,options){
   for(let j=0;j<10;j++)q(445+j%5*5,12+Math.floor(j/5)*6,4,4,j<p.coins%10?G:T)
   panel(5,242,135,22,ac)
   c.globalAlpha=Math.min(1,Math.abs(transition.progress-.5)*5)
-  t(worlds[L].toUpperCase(),72,253,11,W)
+  t(worlds[L].toUpperCase(),72,253,12,W,128)
   c.globalAlpha=1
   for(let j=0;j<4;j++){
     q(11+31*j,261,29,2,T)
     q(11+31*j,261,29*Math.max(0,Math.min(1,now/hallTicks-j)),2,j<L?W:ac)
   }
-  const gap=(list[0].x-p.x).toFixed(1).replace('.',',')
-  panel(376,242,99,22,ac);t(list.length===1?'SOLO':rank===1?'SPITZE':'−'+gap+' m',425,253,12,G)
-  let info=now<0?tips[0]:p.chain?ready?'Spur verlassen für Schub · Stufe '+ready:'Windschatten · In der Spur bleiben':
-    p.shot?'Rakete · Höhe wechseln!':
+  const gap=cm(list[0])-cm(list.find(a=>a.id===p.id)??p)
+  panel(376,242,99,22,ac)
+  const position=options.gapLabel??(list.length===1?'SOLO':rank===1?'SPITZE':'−'+distance(gap,options.en))
+  const local=/^P\d/.test(position)
+  if(local){
+    const dir=position.includes('+')?1:-1
+    at(386,253,dir*Math.PI/2,()=>chevron(2,0,M,3.5))
+  }
+  t(position,local?430:425,253,12,G,local?78:89)
+  const info=now<0?tips[0]:advice.alarm?'':advice.info??(
     now-p.hit<60?'Tempoverlust':now-p.boom<55?'Kurz geschützt':
-    p.ride?rides[p.ride]+' · '+tips[p.ride]:p.ghost>now?'Ghost Mode · '+Math.ceil((p.ghost-now)/60)+' s':
+    p.ghost>now?'Ghost Mode · '+Math.ceil((p.ghost-now)/60)+' s':
     p.superUntil>now?'Super Magnet · '+Math.ceil((p.superUntil-now)/60)+' s':p.drive>now?'Overdrive':
     wind?'» Windschatten «':windHint?'Türkisfarbenen Pfeilen folgen':
     p.deflect?'Raketenabwehr bereit':p.boost>now?'» Münzschub «':
-    p.magnet>now?'Magnet · '+Math.ceil((p.magnet-now)/HZ)+' s':p.shield?'Luftpolster aktiv':now<360?'Loslassen zum Sinken':''
-  if(info){panel(145,242,226,22,ac);t(info,258,253,10,M)}
+    p.magnet>now?'Magnet · '+Math.ceil((p.magnet-now)/HZ)+' s':p.shield?'Luftpolster aktiv':now<360?'Loslassen zum Sinken':'')
+  if(info){panel(145,242,226,22,ac);t(info,258,253,12,M,220)}
   if(p.ride){
     const remaining=Math.max(0,p.until-now)
     q(151,261,214,2,T);q(151,261,214*remaining/900,2,remaining<120?G:ac)
   }
-  if(p.catchup){
+  if(options.rocket&&!advice.alarm&&!options.follow){
+    c.save()
+    c.globalAlpha=options.rocket.alpha
+    panel(5,31,112,18,G)
+    // Match the distance instrument's inset, enamel stripe and divider.
+    q(31,35,1,10,T);q(32,35,1,10,K)
+    fx.glow(24,40,5,G)
+    sprite(16,18,40,19)
+    t(options.rocket.text.toUpperCase(),73,40,11,G,76)
+    c.restore()
+  }else if(p.catchup){
     panel(5,31,112,14,M)
     t(['','SAMMELRADIUS +','OVERDRIVE +','AUFHOLRING','AUFHOLKAPSEL'][p.catchup],61,38,9,M)
   }
@@ -519,8 +663,10 @@ function hud(p,list,options){
       for(const x of [219,443])star(x,104,G,3)
       c.restore()
     }
+  }else if(now<0){
+    panel(197,99,86,52,ac);t(Math.ceil(-now/HZ),240,124,32,W)
   }else if(now<42){
-    panel(197,99,86,52,ac);t(now<0?Math.ceil(-now/HZ):'LOS!',240,124,32,W)
+    panel(208,33,64,21,G);t('LOS!',240,43,16,G)
   }
 }
 export function draw(canvas,track,players,p,tick,options){
@@ -529,11 +675,11 @@ export function draw(canvas,track,players,p,tick,options){
   if(lastTrack!==track){history=new Motion();lastTrack=track}
   transition=hallTransition(tick)
   event=activeEvent(track,now)
-  fx=effects(c,now,transition,reduced)
-  actor=actors(c,atlas,sprite,fx,now,reduced)
-  for(const a of players)history.sample(a,now)
   const {from,to,progress}=transition
   floor=Math.round(3*(floors[from]+(floors[to]-floors[from])*progress))/3
+  fx=effects(c,now,transition,reduced,floor,p)
+  actor=actors(c,atlas,sprite,fx,now,reduced)
+  for(const a of players)history.sample(a,now)
   shade=tint(shades);ac=tint(accents)
   const X=x=>124+(x-p.x)*7.5
   scenery(p,options)
@@ -551,21 +697,27 @@ export function draw(canvas,track,players,p,tick,options){
       actor(a,history.states.get(a.id),X(a.x),Y(a.y),false)
     }
     c.globalAlpha=1
-    actor(p,history.states.get(p.id),124,Y(p.y),true)
+    actor(p,history.states.get(p.id),124,Y(p.y),true,options)
     windHint=false
     hud(p,ranked(players),options)
     return
   }
+  // The pipe exit is 96 logical pixels past its entrance. Keep the entire
+  // machine on screen without extending the host's coin history.
+  const candidates=[]
   let first=p.next
-  while(first>0&&track.items[first-1].x>=p.x-rearView)first--
+  while(first>0&&track.items[first-1].x>=p.x-rearView-96/7.5)first--
   for(let i=first;track.items[i]?.x<p.x+52;i++){
     const item=track.items[i],x=X(item.x),y=Y(item.y)
+    if(item.x<p.x-rearView&&item.kind!=='tube'&&item.kind!=='warp'&&item.kind!=='belt')continue
     if(item.kind==='coin'){
       if(i<p.next&&p.picked.some(([index])=>index===i))continue
       const pull=i>=p.next&&now>0&&radius(p,now)>3&&Math.abs(item.y-p.y)<=radius(p,now)?Math.max(0,1-Math.max(0,item.x-p.x)/8)**2:0
       if(item.risk)fx.arc(x,y,8,1,G)
       if(event==='rush')sprite(12,x+3,y-4,10,10)
-      coin(x,y+(Y(p.y)-y)*pull,reduced?0:Math.floor((now+i*4)/5)%7)
+      const cy=y+(Y(p.y)-y)*pull
+      coin(x,cy,reduced?0:Math.floor((now+i*4)/5)%7)
+      if(players.length>1&&i>=p.next&&x>124&&x<490)candidates.push({i,x,y:cy})
     }
     else if(i>=p.next||['belt','tube','warp'].includes(item.kind))pickup(x,y,item,p)
   }
@@ -582,20 +734,32 @@ export function draw(canvas,track,players,p,tick,options){
     const overlap=shown.filter(b=>Math.abs(X(a.x)-X(b.x))<25&&Math.abs(Y(a.y)-Y(b.y))<34).length
     if(overlap>=2&&a.slot!==p.source){grouped++;continue}
     shown.push(a)
-    c.globalAlpha=options.opacity/100*(overlap ? .36 : 1)
+    // Fade neighbours around the current camera target, including spectator mode.
+    const proximity=Math.max(0,Math.min(1,2-Math.hypot((a.x-p.x)/4.3,(a.y-p.y)/5.5)))
+    c.globalAlpha=options.opacity/100*(overlap ? .36 : 1)*(1-.56*proximity)
     fx.bursts(history.states.get(a.id),X,Y,floor,false)
     pilot(a,X(a.x),false,options)
-    if(a.shieldPop)fx.pop(a.shieldPop,X,Y)
+    if(a.shieldPop)fx.pop(a.shieldPop,X,Y,false)
     c.globalAlpha=1
   }
-  for(let i=p.passed;track.hazards[i]?.x<p.x+53;i++)hazard(track.hazards[i],X)
   const m=history.states.get(p.id)
+  if(candidates.length||m.rims?.size)coinRims(candidates,shown,p,m,track,X)
+  for(let i=p.passed;track.hazards[i]?.x<p.x+53;i++)hazard(track.hazards[i],X)
   fx.bursts(m,X,Y,floor,true)
-  incoming(p)
+  const advice=guidance(p,options.tick??now,options.en)
+  incoming(p,advice.alarm)
   pilot(p,124,true,options)
-  for(const [index,at] of p.picked)fx.glitter(track.items[index],at,X,Y)
+  for(let j=p.picked.length-1;j>=0;j--){
+    const [index,at]=p.picked[j]
+    if(now-at>=19)break
+    fx.glitter(track.items[index],at,X,Y)
+  }
   if(p.shieldPop)fx.pop(p.shieldPop,X,Y)
-  if(grouped){box(61,Y(p.y)-7,25,14,K);t('+'+grouped,73,Y(p.y),10)}
-  feedback(p,m)
-  hud(p,ranked(players),options)
+  if(grouped){
+    const y=Y(p.y)
+    box(75,y-7,23,14,K,3);q(76,y-4,1,8,ac);t('+'+grouped,87,y,10,W)
+  }
+  const list=options.standings??ranked(players)
+  feedback(p,m,advice,passSource(p,list,now),options.en)
+  hud(p,list,options,advice)
 }

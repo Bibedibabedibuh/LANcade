@@ -29,6 +29,10 @@ jobs:
           package-manager-cache: false
       - name: LANcade.exe bauen
         run: .\Build.ps1 -NodeExe (Get-Command node.exe).Source
+      - name: Audio und Turbo Rally in der Windows-EXE prüfen
+        run: |
+          $env:LANCADE_TEST_EXE = (Resolve-Path runtime/LANcade.exe).Path
+          node --test tests/release-audio.test.mjs tests/turbo-rally-release.test.mjs
       - name: Spiele, Lobby und Veröffentlichungslogik testen
         run: node --test tests/*.test.mjs test-dagebaem/*.test.mjs test-kickring/*.cjs test-kickring/network.mjs
       - name: Updater und Jetoni-Engine testen
@@ -86,6 +90,7 @@ jobs:
           $version = (Get-Content -Raw app/package.json | ConvertFrom-Json).version
           $apk = "out/android/LANcade-$version-Android.apk"
           ./android/Sign.ps1 -InputFile out/android/unsigned.apk -OutputFile $apk
+          ./android/Test-RallyPackage.ps1 -Apk $apk
           $hash = (Get-FileHash $apk).Hash.ToLowerInvariant()
           "sha256=$hash" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

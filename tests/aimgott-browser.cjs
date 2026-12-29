@@ -54,7 +54,7 @@ function reticleX(preview){
     const {data}=c.getImageData(0,0,canvas.width,canvas.height)
     let min=Infinity,max=0
     for(let i=0;i<data.length;i+=4){
-      if(data[i]===109&&data[i+1]===255&&data[i+2]===132){
+      if(data[i]===118&&data[i+1]===255&&data[i+2]===137){
         const x=i/4%canvas.width
         min=Math.min(min,x);max=Math.max(max,x)
       }
@@ -72,8 +72,12 @@ async function gamepadRun(){
   await connect()
   const press=async(index,ms=90)=>field.evaluate(async(el,[index,ms])=>{
     const pad=window.pad
+    // Sample a neutral frame after focus changes, then keep the press
+    // across a rendered frame even if the browser stalls past the timer.
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+    await frame()
     pad.buttons[index]={pressed:true}
-    await new Promise(resolve=>setTimeout(resolve,ms))
+    await Promise.all([new Promise(resolve=>setTimeout(resolve,ms)),frame().then(frame)])
     pad.buttons[index]={pressed:false}
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   },[index,ms])
@@ -277,6 +281,8 @@ async function mapRun(url,phone){
     await phone.locator('[data-map='+map+'][aria-pressed=true]:disabled').waitFor()
     assert.equal(other.map,map)
   }
+  await phone.locator('.room-tab').getByText('Hilfe',{exact:true}).click()
+  await phone.locator('[data-topic=mode]>summary').click()
   await phone.locator('#randomInfo:visible').waitFor()
   await snap(host,'maps')
   await snap(guest,'phone-maps')
@@ -325,6 +331,15 @@ async function mapRun(url,phone){
         }
         const sprites=[...document.querySelectorAll('#camera .neighbor')]
         if(sprites.length!==2)throw Error('Missing firing lanes '+map)
+        const shadows=[...document.querySelectorAll('#camera .groundShadow')]
+        if(shadows.length!==4||shadows.filter(s=>s.matches('.laneShadow')).length!==2||
+           shadows.some(s=>getComputedStyle(s).pointerEvents!=='none'))throw Error('Invalid shadows '+[map,stage])
+        const sky=document.querySelectorAll('#camera .sky')
+        const casts=document.querySelectorAll('#camera .laneShadow canvas')
+        if(sky.length!==(map==='atrium'?0:1)||casts.length!==2*sky.length)
+          throw Error('Exterior lighting leaked across maps '+[map,stage])
+        if(sky.length&&(sky[0].offsetWidth>4096||box(sky[0]).width<innerWidth))
+          throw Error('Sky layout exceeds texture budget or misses viewport '+map)
         for(const [i,sprite] of sprites.entries()){
           const transform=sprite.style.transform
           const start=box(sprite)
@@ -349,6 +364,9 @@ async function mapRun(url,phone){
             state.target={id:++tested,x,y,depth}
             draw()
             const disc=view.yard.disc,b=box(disc)
+            if(!getComputedStyle(disc).boxShadow.includes('17, 25, 35'))
+              throw Error('Missing dark outer edge '+[map,depth])
+            if(Math.abs(b.width-2*.49*view.f/depth)>.05)throw Error('Rim changed plate size '+[map,depth])
             if(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)!==disc)
               throw Error('Obstructed plate '+[map,depth,x,y])
           }
@@ -362,10 +380,71 @@ async function mapRun(url,phone){
     draw()
     const size=()=>view.yard.disc.getBoundingClientRect().width
     const normal=size()
+    // At 94 m the CSS bevel alone can shrink below one pixel. Check both
+    // screen-space strokes and the empty centre without a spectator reticle.
+    const saved=state.target
+    for(const kind of [null,'skull','jackpot']){
+      const plate={id:'edge',x:.5,y:.5,depth:kind?30:94,kind}
+      state.target=kind?null:plate
+      state.extra=kind?plate:null
+      view.draw(state,'awp',performance.now(),false,player.id,true)
+      const {width,height}=view.canvas
+      const pixels=view.ctx.getImageData(Math.floor(width/2)-20,Math.floor(height/2)-20,40,40).data
+      let light=0,dark=0
+      for(let i=0;i<pixels.length;i+=4){
+        if(pixels[i+3]<120)continue
+        if(pixels[i]>220&&pixels[i+2]>200)light++
+        if(pixels[i]<45&&pixels[i+2]<65)dark++
+      }
+      if(!light||!dark||pixels[4*(20*40+20)+3])throw Error('Invalid plate rim '+[kind,light,dark])
+    }
+    state.target=saved
+    state.extra=null
+    draw()
+    // Measure the remote reticle in canvas space, including its centre and opacity.
+    const sight=count=>{
+      const ctx=document.createElement('canvas').getContext('2d')
+      let mark
+      ctx.stroke=()=>{
+        const {a,e,f}=ctx.getTransform()
+        mark={x:e,y:f,scale:a,alpha:ctx.globalAlpha}
+      }
+      const group=Array.from({length:count},(_,i)=>({id:i+1}))
+      Object.assign(group[1],{online:true,ink:'#ff0088',aim:{x:.6,y:.5,at:now}})
+      view.otherSights(ctx,{...state,players:group},0,player.id,.016)
+      if(ctx.getTransform().a!==1||ctx.globalAlpha!==1)throw Error('Reticle changed HUD drawing state')
+      return mark
+    }
+    const small=sight(4),large=sight(5)
+    if(small.x!==large.x||small.y!==large.y||small.scale!==1||small.alpha!==1||
+       Math.abs(large.scale-.8)>.001||Math.abs(large.alpha-.9)>.001)throw Error('Crowded sight projection')
+    if(document.querySelectorAll('#camera .laneShadow').length!==1)throw Error('Stale lane shadow')
+    const wall=document.querySelector('#camera canvas[width="2304"][height="600"]')
+    const sky=document.querySelector('#camera .sky')
+    const sample=()=>wall.getContext('2d').getImageData(64,64,16,16).data.join()
+    const first=sample()
+    state.stage=2
+    draw()
+    state.stage=1
+    draw()
+    if(!wall.isConnected||sample()!==first)throw Error('Repeated lighting on weapon change')
+    if(!sky.isConnected)throw Error('Unnecessary sky rebuild on weapon change')
+    const shadow=view.yard.discShadow
+    const transform=shadow.style.transform
+    const original=state.target
+    state.target={...original,x:.58}
+    draw()
+    if(shadow.hidden||shadow.style.transform===transform)throw Error('Shadow did not follow moving target')
+    const reach=shadow.style.getPropertyValue('--cast')
+    state.target={...original,y:.56}
+    draw()
+    if(!reach||shadow.style.getPropertyValue('--cast')===reach)throw Error('Static stand shadow')
+    state.target=original
     for(const kind of Object.keys(ITEMS)){
       state.extra={id:kind,kind,x:.31,y:.5,depth:13}
       draw()
       const extra=view.yard.extra
+      if(view.yard.extraShadow.hidden)throw Error('Missing extra shadow '+kind)
       if(extra.hidden||getComputedStyle(extra,':after').height==='0px')throw Error('Missing stand '+kind)
       if(kind==='skull'){
         if(Math.abs(size()-extra.getBoundingClientRect().width)>.01||!getComputedStyle(extra,':before').backgroundImage.includes('skull.svg'))
@@ -376,12 +455,14 @@ async function mapRun(url,phone){
     state.extra=null
     player.buff=status('eagle')
     draw()
+    if(!view.yard.extraShadow.hidden)throw Error('Extra shadow stayed visible')
     if(Math.abs(size()/normal-1.3)>.01)throw Error('Adlerauge scale')
     player.buff=status('wall')
     state.preview={...state.target,until:now+400}
     state.target=null
     draw()
     if(!view.yard.disc.matches('.preview:not([hidden])'))throw Error('Missing early outline')
+    if(!shadow.hidden)throw Error('Shadow revealed a preview')
     state.preview=null
     draw()
     if(!view.yard.disc.hidden)throw Error('Outline stayed visible')
@@ -495,8 +576,26 @@ async function soundRun(phone){
   console.log('PASS lobby music, mute, one local and one 30% remote sound per miss and hit')
 }
 async function teamRun(phone){
+  const late=process.argv.includes('--late')
+  if(late)await game.locator('#range').evaluate(()=>{
+    // Let each real host shot arrive just after the server retires its target.
+    Element.prototype.requestPointerLock=()=>Promise.reject(new Error('unsupported'))
+    const send=WebSocket.prototype.send
+    WebSocket.prototype.send=function(data){
+      const msg=JSON.parse(data)
+      if(msg.type!=='shoot')return send.call(this,data)
+      const release=event=>{
+        const packet=JSON.parse(event.data)
+        if(packet.type!=='state'||packet.state.target?.id===msg.targetId)return
+        this.removeEventListener('message',release)
+        send.call(this,data)
+      }
+      this.addEventListener('message',release)
+    }
+  })
   await game.locator('.room-tab').first().click()
-  await game.locator('#room-page-help #teamInfo').waitFor({state:'attached'})
+  await game.locator('#room-page-0 #teamToggle + #teamInfo').waitFor()
+  await phone.locator('#room-page-0 #teamInfo').waitFor()
   assert.match(await game.locator('#teamInfo').innerText(),/Punkte zählen gemeinsam/)
   await game.locator('#teams').check()
   await wait(()=>state.teams&&other.teams,'team switch')
@@ -513,19 +612,44 @@ async function teamRun(phone){
   await readyAll(browser)
   await game.locator('#start').click()
   await phone.locator('#range').click()
-  await wait(()=>other.target,'team target')
+  await wait(()=>state.target&&other.target?.id===state.target.id,'team target')
   assert.equal(await phone.locator('#scoreLabel').textContent(),'Team T')
   assert.equal(await game.locator('#standings div').count(),2)
-  const b=await phone.locator('#disc').boundingBox()
+  if(late){
+    // Both targets are stationary. Measure the first before the narrow
+    // release window so a layout round trip cannot run past expiry.
+    const box=()=>game.locator('#disc:visible').boundingBox()
+    const fire=b=>host.mouse.click(b.x+b.width/2,b.y+b.height/2)
+    const firstId=state.target.id,firstBox=await box()
+    // Click near the end of the six-second slot, within the client's reply window.
+    await wait(()=>state.now-state.startAt>=5300,'last 700 ms of first slot')
+    assert.equal(state.target?.id,firstId)
+    await fire(firstBox)
+    await game.locator('#lateShot:text("Ziel abgelaufen")').waitFor()
+    assert.equal(await phone.locator('#lateShot').textContent(),'')
+    await wait(()=>state.target&&other.target?.id===state.target.id,'next target')
+    await fire(await box())
+  }
+  // The socket observer can see the target one frame before the guest does.
+  const b=await wait(()=>phone.locator('#disc:visible').boundingBox(),'visible team target')
   await guest.mouse.click(b.x+b.width/2,b.y+b.height/2)
   await wait(()=>state.winners[0]==='t'&&other.nextStageAt,'team victory')
+  if(late){
+    const name=game.locator('#lateShot bdi')
+    await name.waitFor()
+    assert.equal(await name.textContent(),other.players[1].name)
+    assert.ok(await name.evaluate((el,color)=>getComputedStyle(el).color.replaceAll(' ','')===parent.PARTY.playerInk(color),other.players[1].color))
+    assert.equal(await phone.locator('#lateShot').textContent(),'')
+    assert.equal(state.players[0].shots,0)
+    assert.equal(state.players[0].cooldownUntil,0)
+    await snap(host,'late')
+  }
   await game.locator('#change:visible').waitFor()
   assert.match(await game.locator('#change').textContent(),/Team T gewinnt/)
   await snap(host,'team-win')
   for(let leg=2;leg<=6;leg++){
     await wait(()=>other.leg===leg&&other.target,'team leg '+leg)
-    await phone.locator('#disc:visible').waitFor()
-    const plate=await phone.locator('#disc').boundingBox()
+    const plate=await wait(()=>phone.locator('#disc:visible').boundingBox(),'visible team target '+leg)
     await guest.mouse.click(plate.x+plate.width/2,plate.y+plate.height/2)
     await wait(()=>other.winners.length===leg,'phone team winner')
   }
@@ -536,6 +660,12 @@ async function teamRun(phone){
   assert.equal(await game.locator('.lc-hero .champ').textContent(),'Team T')
   await game.locator('#details').click()
   assert.match(await game.locator('#statistics').textContent(),/Fehlschüsse/)
+  if(late){
+    assert.match(await game.locator('#statistics').textContent(),/Schon getroffen 1 · Ziel abgelaufen 1/)
+    assert.equal(other.lateCounts,undefined)
+    assert.equal(await game.locator('#lateShot').textContent(),'')
+    console.log('PASS private late shots, winner color, expiry and separate personal counts')
+  }
   await game.locator('#statistics button').first().click()
   await snap(host,'team-final')
   assert.deepEqual(errors,[])
@@ -619,7 +749,7 @@ async function customRun(phone){
   await wait(()=>state.extra?.kind==='magnet'&&other.target,'configured power')
   assert.deepEqual(other.custom.rates,rates)
   assert.equal(await phone.locator('#goal').textContent(),'/1')
-  const b=await phone.locator('#disc').boundingBox()
+  const b=await wait(()=>phone.locator('#disc:visible').boundingBox(),'visible custom target')
   await guest.mouse.click(b.x+b.width/2,b.y+b.height/2)
   await wait(()=>state.unlock==='gold'&&other.nextStageAt,'one point wins')
   await wait(()=>state.leg===2&&other.extra?.kind==='gold','selected special only')
@@ -765,7 +895,7 @@ async function run(){
   assert.ok(await phone.locator('[data-map=kasbah]').isDisabled())
   if(process.argv.includes('--maps'))return mapRun(url,phone)
   if(process.argv.includes('--sound'))return soundRun(phone)
-  if(process.argv.includes('--teams'))return teamRun(phone)
+  if(process.argv.includes('--teams')||process.argv.includes('--late'))return teamRun(phone)
   if(process.argv.includes('--custom'))return customRun(phone)
   if(process.argv.includes('--effects'))return effectRun(phone,process.argv.includes('--sabotage')?'smoke':'eagle')
   if(process.argv.includes('--powers'))return powerRun(phone)
@@ -782,15 +912,23 @@ async function run(){
   await wait(()=>state.players[1].side==='t','side')
   for(const frame of [game,phone])await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
   assert.equal(await phone.locator('#botControls').isVisible(),false)
+  async function setBotLevel(index,level){
+    const row=game.locator('#players .bot').nth(index)
+    const field=row.locator('select')
+    await field.waitFor({state:'attached'})
+    if(!await field.isVisible())await row.locator('.room-seat-toggle').click()
+    await field.selectOption(String(level))
+  }
   for(const level of [0,1,2]){
-    await game.locator('#botLevel').selectOption(String(level))
     await game.locator('#addBot').click()
+    await wait(()=>other?.players.length===3+level,'add bot')
+    await setBotLevel(level,level)
     await wait(()=>other?.players[2+level]?.botLevel===level,'bot on both screens')
   }
   assert.deepEqual(await phone.locator('#players .bot small:last-child').allTextContents(),['Leicht','Mittel','Schwer'])
   await snap(host,'bots')
   await snap(guest,'phone-bots')
-  await game.locator('#players .bot select').first().selectOption('1')
+  await setBotLevel(0,1)
   await wait(()=>other.players[2].botLevel===1,'level change')
   if(process.argv.includes('--bots')){
     await readyAll(browser)
@@ -813,6 +951,7 @@ async function run(){
     await wait(()=>other.players.length===n+1,'remove bot')
   }
   for(const frame of [game,phone])await frame.locator('.room-tab').first().click()
+  await phone.locator('#speed').fill('5')
   await phone.locator('#value').fill('1.7')
   await phone.locator('#value').blur()
   await game.locator('#value').fill('3.2')
@@ -901,8 +1040,7 @@ async function run(){
   const guestShot=async()=>{
     const hit=other.players[1].score
     await wait(()=>state.target?.id&&other.target?.id===state.target.id,'same target on phone')
-    await phone.locator('#disc:visible').waitFor()
-    const box=await phone.locator('#disc').boundingBox()
+    const box=await wait(()=>phone.locator('#disc:visible').boundingBox(),'visible target on phone')
     assert.ok(box&&box.x>0&&box.y>0&&box.x+box.width<390)
     await guest.mouse.click(box.x+box.width/2,box.y+box.height/2)
     await wait(()=>other.players[1].score===hit+1,'mouse hit',1800)
@@ -1025,6 +1163,8 @@ async function run(){
   await wait(async()=>!(await locked()),'mouse released')
   await game.locator('#nextAward').waitFor()
   assert.equal(state.report.awards[0].name,'Rundensieger')
+  assert.ok(state.report.awards.some(a=>a.name==='Meisterschütze'&&a.result==='100 %'&&a.honor&&a.points===0))
+  assert.deepEqual(other.report.awards,state.report.awards)
   await phone.locator('#nextAward').click()
   await game.locator('#medals .lc-medal').first().waitFor()
   for(let i=1;i<=state.report.awards.length;i++)await game.locator('#nextAward').click()
@@ -1032,6 +1172,13 @@ async function run(){
   assert.equal(await game.locator('#ranks .first span:last-child').textContent(),'18')
   await game.locator('#details').click()
   assert.equal(await game.locator('#statTable tbody tr').count(),2)
+  const stats=game.locator('#statTable .aimStats')
+  assert.equal(await stats.locator('tbody tr.own td').nth(4).locator('small').textContent(),'6/6')
+  assert.match(await stats.innerText(),/Trefferquote/)
+  await phone.locator('#details').click()
+  await phone.locator('#statTable .aimStats').waitFor()
+  assert.ok(await phone.locator('#statTable').evaluate(n=>n.scrollWidth<=n.clientWidth+1))
+  await phone.locator('#statistics button').click()
   await game.locator('#statistics button').click()
   await snap(host,'result')
   await snap(guest,'phone-result')

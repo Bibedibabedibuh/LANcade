@@ -6,7 +6,7 @@ const documentStub={addEventListener(){},getElementById(){return this}}
 globalThis.document=documentStub
 globalThis.window={addEventListener(){}}
 globalThis.fetch=async url=>({ok:true,arrayBuffer:async()=>url})
-export function mixer(bank){
+export function mixer(bank,options){
   const events=[]
   const context={
     currentTime:0,decodeAudioData:async url=>({duration:120,url}),
@@ -24,7 +24,7 @@ export function mixer(bank){
       stop(){this.onended()}
     })
   }
-  const audio=kartAudio()
+  const audio=kartAudio(options)
   audio.unlock(context)
   return {events,audio,async send(s,p){
     context.currentTime=s.tick/60

@@ -114,3 +114,4 @@ for(const mirror of [false,true]){
  assert.equal(exact,32)
  assert.ok(cases.every(r=>r.motion.every(v=>v.route==null)))
 }
+

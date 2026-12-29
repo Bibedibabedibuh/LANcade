@@ -38,11 +38,17 @@ export function patch(g,o){
       alpha=density**.55*(.91+.09*grain)
     }else if(water){
       const d=edge(u,v)
-      const shallows=Math.exp(-Math.max(0,d)/24)
+      const shallows=Math.exp(-Math.max(0,d)/31)
       const glint=wave*5+grain*9+13*Math.sin(.06*v+Math.sin(.034*u))
       const swell=Math.sin(u*.084+.7*wave)+Math.cos(v*.093-wave*.45)
       const caustic=Math.pow(Math.abs(Math.cos(swell+wave*.38)),22)*(10+shallows*40)
-      r=6+shallows*22+caustic;c=80+shallows*105+glint+caustic;b=107+shallows*76+glint+caustic
+      // Recessed waterline, with a bright broken meniscus inside the bank.
+      const bank=Math.exp(-Math.max(0,d)/7)
+      const foam=unit(1-Math.abs(d-9-wave*2)/3)*unit(.45+wave*.3+grain*.65)
+      const edgeLight=foam*135-bank*86
+      r=7+shallows*20+caustic+foam*166
+      c=72+shallows*111+glint+caustic+edgeLight
+      b=102+shallows*83+glint+caustic+edgeLight
       alpha=unit(d)*.97
     }else if(grass){
       const light=wave*7+grain*32
@@ -187,21 +193,50 @@ export function grassFringe(g,r,density){
     blade(g,rand()*36-18,15+rand()*5,8+rand()*5,rand()*9-4,1.8,greens[Math.floor(rand()*6)])
   g.restore()
 }
+// Two scrolling scales of a seamless interference pattern deform the
+// apparent caustic network. One shared texture, no live pixel readbacks.
+let caustics
+function lightTile(){
+  const tile=document.createElement('canvas'),n=256
+  tile.width=tile.height=n
+  const a=tile.getContext('2d'),img=a.createImageData(n,n)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const u=x*tau/n,v=y*tau/n
+    const p=Math.sin(4*u+1.6*Math.cos(3*v+u))+Math.sin(5*v+Math.sin(3*u-2*v))
+    const q=Math.cos(3*u-4*v+.7*Math.sin(5*v))+Math.sin(2*u+3*v)
+    const edge=unit(1-Math.abs(p+.46*q)/.23)
+    const i=4*(y*n+x)
+    img.data[i]=140;img.data[i+1]=246;img.data[i+2]=255
+    img.data[i+3]=edge*edge*(35+15*q)
+  }
+  a.putImageData(img,0,0)
+  return tile
+}
 export function ripples(g,o,t){
   const {w,h}=o
   g.save();g.translate(o.x,o.y);g.rotate(o.a)
   g.beginPath();g.roundRect(-w/2,-h/2,w,h,17);g.clip()
+  caustics??=lightTile()
+  g.fillStyle=g.createPattern(caustics,'repeat')
+  for(const [scale,x,y,alpha] of [[1,t*.081,t*.046,.9],[1.51,-t*.048,t*.062,.57]]){
+    g.save()
+    const u=x%256,v=y%256
+    g.scale(scale,scale);g.translate(u,v)
+    g.globalAlpha=alpha
+    g.fillRect(-w/2/scale-u,-h/2/scale-v,w/scale,h/scale)
+    g.restore()
+  }
   g.lineCap='round'
   const rand=random(102)
-  for(let i=0;i<w*h/790;i++){
+  for(let i=0;i<w*h/2250;i++){
     const f=(t/(190+rand()*150)+rand())%1
     const u=(rand()-.5)*w+22*(f-.5),v=(rand()-.5)*h+15*(f-.5)
-    const a=3+rand()*14,b=4*Math.sin(i+f*tau)
-    g.globalAlpha=Math.sin(f*Math.PI)*(.16+.48*rand())
+    const a=2+rand()*11,b=4*Math.sin(i+f*tau)
+    g.globalAlpha=Math.sin(f*Math.PI)**2*(.22+.58*rand())
     g.strokeStyle=i%4?'#adebe6':'#f1ffff';g.lineWidth=i%3+1
     g.beginPath();g.moveTo(u-a,v);g.bezierCurveTo(u-a*.43,v+b,u,v-b,u+a,v+1);g.stroke()
     if(i%4===0){
-      g.beginPath();g.ellipse(u,v+6,a*(.5+f),3+f*3,-.17,.35,2.7);g.stroke()
+      g.beginPath();g.ellipse(u,v+5,a*(.4+f),2+f*2,-.17,.35,2.7);g.stroke()
     }
   }
   g.restore()
@@ -215,6 +250,12 @@ export function airflow(g,{w,h},t){
     g.beginPath();g.moveTo(u-l,v+6);g.quadraticCurveTo(u-l*.4,v-6,u,v)
     g.strokeStyle='#18334e77';g.lineWidth=5;g.stroke()
     g.strokeStyle='#fffef1';g.lineWidth=2.6;g.stroke()
+    if(i%4===0){
+      g.beginPath();g.moveTo(u-10,v-7);g.lineTo(u+1,v);g.lineTo(u-10,v+7)
+      g.strokeStyle='#184668d8';g.lineWidth=6;g.stroke()
+      g.strokeStyle='#e7fffe';g.lineWidth=2.6;g.stroke()
+      continue
+    }
     g.beginPath();g.ellipse(u,v,7,3,.18,0,tau);g.fillStyle=i%6?'#ffffff':'#ab6526';g.fill()
   }
 }
@@ -230,13 +271,25 @@ export function shaft(g,r){
   const wall=g.createLinearGradient(0,-r,0,r)
   wall.addColorStop(0,'#050818');wall.addColorStop(.5,'#162238');wall.addColorStop(1,'#567381')
   circle(0,0,r,wall)
-  for(let i=0;i<18;i++){
-    const a=i*tau/18,x=Math.cos(a)*r,y=Math.sin(a)*r
-    g.beginPath();g.moveTo(x,y);g.lineTo(x*.62,y*.62-r*.18)
-    g.strokeStyle='#0811279c';g.lineWidth=2.5;g.stroke()
+  // The cut stones taper toward the shaft. Keep the outside lip circular,
+  // even where the inner wall disappears into the shade of the far rim.
+  const rand=random(205)
+  for(let row=0;row<3;row++){
+    const radius=r*(1-.142*row)
+    for(let i=0;i<18;i++){
+      const a=(i+.5*(row%2))*tau/18,end=a+tau/18
+      g.beginPath()
+      g.arc(0,-row*r*.067,radius,a,end)
+      g.arc(0,-(row+1)*r*.067,radius-r*.142,end,a,true)
+      g.closePath()
+      g.fillStyle=rand()>.5?'#b9e8ff24':'#24173442';g.fill()
+      g.strokeStyle='#040e2270';g.lineWidth=1.6;g.stroke()
+      g.beginPath();g.arc(0,-row*r*.067,radius-1,a+.018,end-.018)
+      g.strokeStyle='#b8f5ff55';g.lineWidth=1.35;g.stroke()
+    }
   }
   const depth=g.createRadialGradient(0,-r*.15,0,0,-r*.15,r*.91)
-  depth.addColorStop(0,'#000109');depth.addColorStop(.79,'#050819');depth.addColorStop(1,'#060c1c22')
+  depth.addColorStop(0,'#000109');depth.addColorStop(.6,'#050819');depth.addColorStop(1,'#060c1c22')
   circle(0,-r*.15,r*.91,depth)
 }
 

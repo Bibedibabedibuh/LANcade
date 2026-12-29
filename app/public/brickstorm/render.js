@@ -1,60 +1,152 @@
-import {tile,piece,magicCore} from './art.js'
-import {shapes,W,H,FLOOR,CORE,LOCK_MS,PICKUP_MS,TRAIL_MS} from './pieces.js'
+import {spritesFor,palette,piece,magicCore} from './art.js'
+import {shapes,W,H,CORE,LOCK_MS,PICKUP_MS,TRAIL_MS,CLEAR_MS,BLAST_RADIUS,SETTLE_RADIUS} from './pieces.js'
+import {drawClear,fallingRows} from './row-clear.js'
+import {tileDetail} from '../personal-preview.js'
 const reduce=globalThis.LANcadeMotion
 
-// Pre-render the bevels once for all twelve boards.
-const sprites=Array.from({length:FLOOR+1},(_,id)=>{
-  if(!id)return null
-  const c=document.createElement('canvas')
-  c.width=c.height=36
-  tile(c.getContext('2d'),id,0,0,36)
-  if(id===FLOOR){
-    const g=c.getContext('2d')
-    for(let i=0;i<32;i+=4){
-      g.fillStyle=i%8?'#ffbf35':'#21102e'
-      g.fillRect(i+2,15,4,8)
+export function drawPreview(canvas,pref){
+  const g=canvas.getContext('2d'),s=56
+  g.save()
+  g.imageSmoothingEnabled=false
+  g.fillStyle='#0a102d';g.fillRect(0,0,canvas.width,canvas.height)
+  g.translate(20,0)
+  if(pref.grid!==2){
+    g.fillStyle=pref.grid===1?'#6075ac':'#8caaff23'
+    for(let i=0;i<=W;i++)g.fillRect(i*s,0,1,canvas.height)
+    for(let i=1;i<3;i++)g.fillRect(-20,i*s,canvas.width,1)
+  }
+  for(const [type,x,y] of [[3,1,1],[4,6,0]]){
+    for(const [dx,dy] of shapes[type][2].cells){
+      const a=(x+dx)*s,b=(y+dy)*s
+      if(pref.ghost!==false&&type===4)ghost(g,a,b+s,s)
+      g.drawImage(spritesFor(s)[type],a,b,s,s)
+      tileDetail(g,pref,a,b,s,type)
     }
   }
-  return c
-})
-import {tileDetail} from '../personal-preview.js'
+  g.restore()
+}
+function ghost(g,left,top,s){
+  g.fillStyle='#8de5ff1f'
+  g.fillRect(left+2,top+2,s-4,s-4)
+  g.strokeStyle='#a2e8ffdd';g.lineWidth=3
+  g.strokeRect(left+2,top+2,s-4,s-4)
+}
+// Retain one opaque backing at the primary field’s native size.
+let well
+function backdrop(g,c,grid){
+  if(well?.width!==c.width||well.height!==c.height||well.grid!==grid){
+    well=document.createElement('canvas')
+    well.width=c.width;well.height=c.height;well.grid=grid
+    const bg=well.getContext('2d'),s=c.width/W
+    const color=bg.createLinearGradient(0,0,0,c.height)
+    color.addColorStop(0,'#142146')
+    color.addColorStop(.52,'#0a102d')
+    color.addColorStop(1,'#180f35')
+    bg.fillStyle=color;bg.fillRect(0,0,c.width,c.height)
+    const inset=bg.createLinearGradient(0,0,c.width,0)
+    for(const i of [0,1]){
+      inset.addColorStop(i,'#03041fc9')
+      inset.addColorStop(i ? .91 : .09,'#03041f00')
+    }
+    bg.fillStyle=inset;bg.fillRect(0,0,c.width,c.height)
+    if(grid!==2){
+      for(let i=1;i<H;i++){
+        bg.fillStyle=grid===1?'#6075ac':'#8caaff23'
+        bg.fillRect(0,i*s,c.width,1)
+        if(i<W)bg.fillRect(i*s,0,1,c.height)
+        if(i%5===0){
+          bg.fillStyle='#82d5ff'
+          bg.fillRect(0,i*s-1,5,3);bg.fillRect(c.width-5,i*s-1,5,3)
+        }
+      }
+    }
+  }
+  g.drawImage(well,0,0)
+}
+
+// One fading light ribbon per occupied column, behind both the stack and ghost.
+function dropTrail(g,s,{type,rotation,x,y,end},time){
+  const shape=shapes[type][rotation],t=time/TRAIL_MS
+  const bottom=(end+shape.h)*s
+  const top=bottom-(end+shape.h-y)*s*t
+  const light=g.createLinearGradient(0,top,0,bottom)
+  light.addColorStop(0,'#'+palette[type]+'00')
+  light.addColorStop(.88,'#'+palette[type]+'72')
+  light.addColorStop(1,'#e1ffffc9')
+  g.save()
+  g.globalAlpha=Math.min(1,t*3)
+  g.fillStyle=light
+  for(let i=0;i<shape.w;i++){
+    const left=(x+i)*s
+    g.fillRect(left+1,top,s-2,bottom-top)
+    g.fillRect(left+s*.18,top,s*.08,bottom-top)
+    const start=top+(bottom-top)*((i*3+1)%5)/8
+    g.fillRect(left+s*.81,start,s*.06,bottom-start)
+  }
+  g.restore()
+}
+// Keep only the identity of the pixels already on each canvas.
+const canvases=new WeakMap()
+function canvasState(c){
+  let state=canvases.get(c)
+  if(!state){
+    state={}
+    canvases.set(c,state)
+    c.addEventListener('contextrestored',()=>{state.key=null})
+  }
+  return state
+}
+function staticRival(p){
+  return !p.out&&!p.rise&&!p.virusCell&&!p.flash&&!p.blast&&!p.pickup&&!p.beam&&
+    !p.incoming&&!p.reflect&&!p.fever&&p.core<0&&
+    !Object.keys(p.anim).length&&!Object.keys(p.effects).length
+}
 export function draw(c,p,main=false,aim=-1){
+  const cache=canvasState(c)
+  if(cache.frame){cancelAnimationFrame(cache.frame);cache.frame=0}
+  const age=p.flash?CLEAR_MS-p.flash.time:CLEAR_MS
+  // Interpolate the large boards between 40 ms snapshots. Network time can
+  // advance the effect, but a delayed packet must never rewind the sweep.
+  if(!p.flash||!p.flash.tiles||p.out||reduce.matches||!c.isConnected||c.width<240){
+    cache.clear=null
+    return paint(c,p,main,aim,cache,age)
+  }
+  const now=performance.now()
+  const key=p.id+'|'+p.lines
+  if(cache.clear!==key){
+    cache.clear=key
+    cache.start=now-age
+  }else cache.start=Math.min(cache.start,now-age)
+  function frame(){
+    const elapsed=performance.now()-cache.start
+    paint(c,p,main,aim,cache,elapsed)
+    cache.frame=elapsed<CLEAR_MS&&c.isConnected&&!reduce.matches?requestAnimationFrame(frame):0
+  }
+  frame()
+}
+function paint(c,p,main,aim,cache,age){
+  const pref=globalThis.lcPersonal||{}
+  const key=!main&&aim<0&&staticRival(p)
+    ?[p.id,p.x,p.y,p.rotation,p.type,p.critical,c.width,c.height,pref.symbols,pref.block].join('|')
+    :null
+  if(key&&cache.key===key&&cache.grid===p.grid)return
+  cache.key=null
   const g=c.getContext('2d'),s=c.width/W
-  const now=performance.now()/1000
   const motion=!reduce.matches
+  const now=motion?performance.now()/1000:0
   const a=p.anim
-  const impact=Math.max(p.rise?.time/340||0,p.blast?.time/420||0,a.dynamite/500||0,a.swap/600||0)
+  const impact=Math.max(p.blast?.time/420||0,a.dynamite/500||0)
   c.style.transform=main&&motion&&impact?'translate('+Math.sin(now*104)*impact*5+'px,'+Math.cos(now*85)*impact*4+'px)':''
   c.classList.toggle('danger',p.critical&&!p.out)
   c.classList.toggle('shield',!!p.effects.Schild&&!p.out)
-  g.fillStyle='#0a0c26'
-  g.fillRect(0,0,c.width,c.height)
-  const pref=globalThis.lcPersonal||{}
-  if(main&&pref.grid!==2){
-    g.fillStyle=pref.grid===1?'#6075ac':'#1a1b3d'
-    for(let i=0;i<H;i++){
-      g.fillRect(0,i*s,c.width,1)
-      if(i<W)g.fillRect(i*s,0,1,c.height)
-    }
+  c.classList.toggle('reflect',!!p.reflect&&!p.out)
+  const sprites=spritesFor(s)
+  if(main)backdrop(g,c,pref.grid)
+  else{
+    g.fillStyle='#0a0c26'
+    g.fillRect(0,0,c.width,c.height)
   }
-  // Draw behind the new piece and the pile. The upper afterimages expire first.
-  if(motion&&a.drop&&p.trail){
-    const {type,rotation,x,y,end}=p.trail
-    const fade=1-a.drop/TRAIL_MS
-    const cells=shapes[type][rotation].cells
-    const span=end-y+shapes[type][rotation].h
-    g.save()
-    for(let row=y;row<end;row++){
-      for(const [dx,dy] of cells){
-        const depth=(row+dy-y+1)/span
-        const alpha=Math.min(1,Math.max(0,(depth-fade)*5))
-        if(!alpha)continue
-        g.globalAlpha=alpha*(.07+.19*depth)
-        g.drawImage(sprites[type],(x+dx)*s,(row+dy)*s,s,s)
-      }
-    }
-    g.restore()
-  }
+  if(motion&&a.drop&&p.trail)dropTrail(g,s,p.trail,a.drop)
   const cores=[]
   const block=(id,x,y)=>{
     g.drawImage(sprites[id&(CORE-1)],x*s,y*s,s,s)
@@ -65,10 +157,13 @@ export function draw(c,p,main=false,aim=-1){
   const loss=motion?p.loss??0:0
   const seed=p.id.charCodeAt(0)+p.id.charCodeAt(p.id.length-1)
   const data=atob(p.grid)
+  const clearing=p.flash&&age<CLEAR_MS&&!p.out
+  const falling=clearing&&motion&&!rise&&fallingRows(p.flash,age)
   for(let i=0;i<data.length;i++){
     let id=data.charCodeAt(i)
     if(!id)continue
-    let x=i%W,y=Math.floor(i/W)+rise
+    const row=Math.floor(i/W)
+    let x=i%W,y=falling?falling[row]:row+rise
     if(loss){
       const t=Math.max(0,loss-(i*17%29)/100)
       x+=t*(seed%3===0?(x-4.5)*2:Math.sin(seed+i*37)*6)
@@ -86,16 +181,41 @@ export function draw(c,p,main=false,aim=-1){
     }
     block(id,x,y)
   }
+  if(p.fever&&motion&&!p.out){
+    for(let i=0;i<24;i++){
+      const size=s*(.05+.06*(i%3))
+      g.fillStyle=i%3?'#fff5b4':'#ffb22b'
+      g.fillRect(i%2?0:c.width-size,c.height-(now*5+i*3.71)%H*s,size,size)
+    }
+  }
+  if(clearing){
+    // Keep the new piece in front of the previous clear. Exclude the
+    // translucent landing cells too, so sparks cannot fill the outline.
+    g.save()
+    if(main&&!p.out&&pref.ghost!==false&&p.y!==p.ghost){
+      g.beginPath()
+      g.rect(0,0,c.width,c.height)
+      for(const [x,y] of shapes[p.type][p.rotation].cells)g.rect((p.x+x)*s,(p.ghost+y)*s,s,s)
+      g.clip('evenodd')
+    }
+    drawClear(g,s,p.flash,age,motion,c.width>=240,pref)
+    g.restore()
+  }
   if(!p.out){
     const grounded=main&&p.y===p.ghost&&!p.effects.Frost
     const t=Math.min(1,(p.lock||0)/LOCK_MS)
     const pulse=motion ? .17*Math.sin(Math.PI*Math.min(1,t*1.65))**2:0
     const glow=.09+pulse+.48*t**3
     for(const [i,[x,y]] of shapes[p.type][p.rotation].cells.entries()){
-      if(main&&pref.ghost!==false){
-        g.strokeStyle='#c1e8ff99';g.lineWidth=2
-        g.strokeRect((p.x+x)*s+2,(p.ghost+y)*s+2,s-4,s-4)
-        if(i===p.core&&p.y!==p.ghost)magicCore(g,(p.x+x+.2)*s,(p.ghost+y+.2)*s,s*.6)
+      if(main&&pref.ghost!==false&&p.y!==p.ghost){
+        // The landing marker represents the *settled* grid even while a row
+        // above it is falling through that position. Keep the outline legible.
+        if(falling){
+          const left=(p.x+x)*s,top=(p.ghost+y)*s
+          g.drawImage(well,left,top,s,s,left,top,s,s)
+        }
+        ghost(g,(p.x+x)*s,(p.ghost+y)*s,s)
+        if(i===p.core)magicCore(g,(p.x+x+.2)*s,(p.ghost+y+.2)*s,s*.6)
       }
       block(p.type,p.x+x,p.y+y)
       if(grounded){
@@ -109,22 +229,25 @@ export function draw(c,p,main=false,aim=-1){
       if(i===p.core)cores.push([p.x+x,p.y+y])
     }
   }
+  // Embedded cores pulse even when neither the grid nor the piece has moved.
+  if(key&&!cores.length){cache.key=key;cache.grid=p.grid}
   for(const [x,y] of cores)magicCore(g,x*s,y*s,s)
-  if(p.flash&&motion){
-    const magic=p.flash.magic
-    g.fillStyle=(magic?'rgba(26,212,255,':'rgba(255,255,190,')+.34*(p.flash.time/520)**5+')'
-    for(const y of p.flash.rows)g.fillRect(0,y*s,W*s,s)
-    for(const y of p.flash.rows)debris(g,s,5,y+.5,1-p.flash.time/520,5,magic)
-  }
   if(p.blast){
     const {x,y,time}=p.blast
     const t=1-time/420
-    g.fillStyle='rgba(255,198,58,'+time/640+')'
-    g.beginPath();g.arc((x+.5)*s,(y+.5)*s,t*4*s,0,Math.PI*2);g.fill()
-    for(const radius of [3,6]){
-      g.strokeStyle=radius===3?'#fff5b0':'#ffb541';g.lineWidth=s*(1-t)*.35
-      g.beginPath();g.arc((x+.5)*s,(y+.5)*s,radius*Math.sqrt(t),0,Math.PI*2);g.stroke()
+    const cx=(x+.5)*s,cy=(y+.5)*s,scale=s*(motion?1-(1-t)**4:1)
+    g.save()
+    g.fillStyle='rgba(255,198,58,'+time/1150+')'
+    g.beginPath();g.arc(cx,cy,motion?t*4*s:BLAST_RADIUS*s,0,Math.PI*2);g.fill()
+    for(const radius of [BLAST_RADIUS,SETTLE_RADIUS]){
+      const outer=radius===SETTLE_RADIUS
+      g.globalAlpha=(outer ? .75 : 1)*(1-t*t)
+      g.lineWidth=Math.max(1,s*(outer ? .05 : .085))
+      g.strokeStyle=outer?'#ffb541':'#fff5b0'
+      if(outer)g.setLineDash([s*.24,s*.16])
+      g.beginPath();g.arc(cx,cy,radius*scale,0,Math.PI*2);g.stroke()
     }
+    g.restore()
     if(motion)debris(g,s,x+.5,y+.5,t,2)
   }
   if(a.rewind){
@@ -169,41 +292,34 @@ export function draw(c,p,main=false,aim=-1){
       g.lineWidth=.06*s;g.strokeStyle='#e7ffff';g.stroke()
     }
   }
-  if(a.swap||a.block||a.rescue){
-    const t=1-(a.swap/600||a.block/550||a.rescue/900)
+  if(a.rescue&&motion){
+    const t=1-a.rescue/900
     for(let i=0;i<3;i++){
       g.beginPath();g.moveTo(5*s,0)
       for(let j=1;j<=20;j++)g.lineTo((5+Math.sin(j*17+i+Math.floor(now*20))*3)*s,j*s)
       g.strokeStyle=i===0?'#fff':'#66eaff';g.lineWidth=s*.12*(1-t);g.stroke()
     }
-    if(motion)debris(g,s,5,9,t,5)
+    debris(g,s,5,9,t,5)
   }
   if(a.dynamite&&motion)debris(g,s,5,H-p.floor-2,1-a.dynamite/500,5)
   if(p.beam||aim>=0){
-    const col=p.beam?.column??aim,opacity=p.beam?p.beam.time/400:.32
-    g.fillStyle='rgba(255,62,104,'+opacity+')'
-    g.fillRect(col*s,0,s,(H-p.floor)*s)
-    g.fillStyle='#fff9ab';g.fillRect((col+.47)*s,0,.06*s,(H-p.floor)*s)
-  }
-  if(p.effects.Schild||p.reflect){
-    g.strokeStyle=p.reflect?'#ffda50':'#7efcff'
-    g.lineWidth=s*(.11+.045*Math.sin(now*7))
-    g.strokeRect(s*.12,s*.12,c.width-s*.24,c.height-s*.24)
-    for(let i=0;i<12;i++){
-      g.fillStyle='#fff'
-      g.fillRect(i%2?c.width-5:1,(i*31+now*58)%c.height,4,6)
+    const x=(p.beam?.column??aim)*s,h=(H-p.floor)*s
+    const energy=g.createLinearGradient(x,0,x+s,0)
+    energy.addColorStop(0,'#ff175440');energy.addColorStop(.38,'#ff215fa0')
+    energy.addColorStop(.5,'#ffb975');energy.addColorStop(.62,'#ff215fa0')
+    energy.addColorStop(1,'#ff175440')
+    g.save()
+    g.globalAlpha=p.beam?p.beam.time/400:.65
+    g.fillStyle=energy;g.fillRect(x,0,s,h)
+    g.fillStyle='#ff5379'
+    for(const dx of [0,s-2])g.fillRect(x+dx,0,2,h)
+    g.fillStyle='#fff9cc'
+    g.fillRect(x+s*.46,0,.08*s,h)
+    for(let i=0;i<3;i++){
+      const w=s*(.8-.22*i)
+      for(const y of [i*3,h-3-i*3])g.fillRect(x+(s-w)/2,y,w,3)
     }
-  }
-  if(p.incoming?.rows){
-    g.fillStyle='#ff4949'
-    g.fillRect(0,(H-p.floor-p.incoming.rows)*s,s*.32,p.incoming.rows*s)
-  }
-  if(p.fever&&motion&&!p.out){
-    for(let i=0;i<24;i++){
-      const size=s*(.05+.06*(i%3))
-      g.fillStyle=i%3?'#fff5b4':'#ffb22b'
-      g.fillRect(i%2?0:c.width-size,c.height-(now*5+i*3.71)%H*s,size,size)
-    }
+    g.restore()
   }
   if(p.out){
     g.fillStyle='#0c082e88';g.fillRect(0,0,c.width,c.height)
@@ -244,9 +360,9 @@ function coreBurst(g,s,at,t){
 }
 const fragments=['#7afaff','#ffd94a','#ff8741','#fff','#ed80ff']
 const sparks=['#99fdff','#00baff','#688eff','#fff','#00ffff']
-function debris(g,s,x,y,t,width,magic=false){
+function debris(g,s,x,y,t,width,magic=false,count=54){
   g.save();g.globalAlpha=Math.max(0,1-t*t)
-  for(let i=0;i<54;i++){
+  for(let i=0;i<count;i++){
     const u=Math.sin(i*17),v=Math.cos(i*43)
     g.fillStyle=(magic?sparks:fragments)[i%5]
     const dx=x+width*u+v*t*4,dy=y+t*(u*4-7)+9*t*t
@@ -255,8 +371,15 @@ function debris(g,s,x,y,t,width,magic=false){
   g.restore()
 }
 export function queue(c,types,position=1,core=-1,sideways=false){
-  if(c.width!==(sideways?600:120)){c.width=sideways?600:120;c.height=sideways?72:360}
+  const cache=canvasState(c)
+  const limit=[5,3,1][globalThis.lcPersonal?.next]??5
+  const width=sideways?600:120
+  if(c.width!==width){c.width=width;c.height=sideways?72:360;cache.key=null}
+  const visible=types.slice(0,limit)
+  const key=core>=0&&position<=visible.length?null:[c.width,c.height,...visible].join('|')
+  if(key&&cache.key===key)return
   const g=c.getContext('2d')
   g.clearRect(0,0,c.width,c.height)
-  types.slice(0,[5,3,1][globalThis.lcPersonal?.next]??5).forEach((type,i)=>piece(g,type,sideways?60+i*120:60,sideways?36:36+i*72,type===11?22:24,0,i+1===position?core:-1))
+  visible.forEach((type,i)=>piece(g,type,sideways?60+i*120:60,sideways?36:36+i*72,type===11?22:24,0,i+1===position?core:-1))
+  cache.key=key
 }

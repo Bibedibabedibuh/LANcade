@@ -1,68 +1,12 @@
-import {H,stride,W,BUG,COLOR,warningMs,fuseMs,remaining,LINK,JUNK,partner,place,move,fits} from '../../public/bugbusters/rules.js'
+import {H,stride,W,warningMs,fuseMs,remaining,JUNK,place,move,fits} from '../../public/bugbusters/rules.js'
+import {lines,erase,settle} from '../../public/bugbusters/resolution.js'
+export {lines,erase,settle}
 
 import {hotspots} from './layouts.mjs'
 
 const rowMs=100
 export const attackLimit=6
 
-export function lines(g){
- const W=stride(g),SIZE=g.length,hits=new Set()
- let count=0
- for(let i=0;i<SIZE;i++){
-  const c=g[i]&COLOR
-  if(!c)continue
-  for(const k of [1,W]){
-   const len=k===1?W-i%W:(SIZE-i+W-1)/W|0
-   if(len<4||((k!==1||i%W)&&(g[i-k]&COLOR)===c))continue
-   let n=1
-   while(n<len&&(g[i+n*k]&COLOR)===c)n++
-   if(n>=4){count++;for(let j=0;j<n;j++)hits.add(i+j*k)}
-  }
- }
- return {cells:[...hits],count}
-}
-export function erase(g,cells,owners){
- let bugs=0
- for(const i of cells){
-  if(g[i]&BUG)bugs++
-  if(g[i]&LINK)g[i+partner(g[i],stride(g))]&=~LINK
-  g[i]=0
-  if(owners)owners[i]=0
- }
- return bugs
-}
-export function settle(g,oneRow=false,owners,moving){
- const W=stride(g),SIZE=g.length
- let moved=false
- // Lower objects move first. A horizontal bridge stays up if either end is supported.
- for(let i=W;i<SIZE;i++){
-  const v=g[i],k=partner(v,W)
-  if(!v||v&BUG||k<0)continue
-  let j=i
-  while(j>=W&&!g[j-W]&&(k!==1||!g[j+1-W])){
-   j-=W
-   if(oneRow)break
-  }
-  if(j===i)continue
-  // Update ownership before writing a vertical pair over its lower cell.
-  if(owners){
-   const a=owners[i],b=owners[i+k]
-   owners[i]=owners[i+k]=0
-   owners[j]=a;owners[j+k]=b
-  }
-  if(moving){
-   moving.delete(i);moving.delete(i+k)
-   moving.add(j);moving.add(j+k)
-  }
-  const other=g[i+k]
-  g[i]=0
-  if(k)g[i+k]=0
-  g[j]=v
-  if(k)g[j+k]=other
-  moved=true
- }
- return moved
-}
 export class Board{
  constructor({grid,pairs,arena,slot},opt){
   this.arena=arena;this.slot=slot
@@ -71,6 +15,7 @@ export class Board{
   this.targets=opt.mode==='focus'?hotspots(grid):null
   this.left=arena?.left??opt.bugs
   this.index=this.used=this.faults=this.best=this.blocked=this.sent=this.wave=0
+  this.reserve=null;this.exchanges=0
   this.inbox=[];this.events=[];this.serial=0
   this.spawn()
  }
@@ -88,14 +33,39 @@ export class Board{
   if(!fits(this.grid,entry,0)||this.grid.subarray(W*H).some(Boolean)){
    this.phase='fuse';this.delay=fuseMs;this.faults++;this.event('fuse',this.grid[entry]?entry%W:this.grid[entry+1]?(entry+1)%W:this.grid.findIndex((v,i)=>i>=W*H&&v)%W);return
   }
-  const [a,b]=this.pairAt(this.index++)
-  this.active={a,b,i:entry,d:0}
+  if(this.displaced){
+   this.enter(entry,this.displaced)
+   this.displaced=null
+  }else{
+   this.held=false
+   this.enter(entry,this.pairAt(this.index++))
+  }
   // A warning received while watching a cascade only starts ticking now.
   for(const chip of this.inbox)chip.at??=now
+ }
+ enter(entry,[a,b]){
+  this.active={a,b,i:entry,d:0}
   this.fall=this.lock=this.resets=this.age=0;this.touched=false
+ }
+ holdEntry(){
+  if(!this.opt.hold||this.held||!this.active)return null
+  const i=this.arena?this.arena.entry(this):121
+  return i!=null&&fits(this.grid,i,0)&&!this.grid.subarray(this.width*H).some(Boolean)?i:null
  }
  act(a,now){
   if(!this.active)return false
+  if(a==='hold'){
+   const entry=this.holdEntry()
+   if(entry==null)return false
+   const old=this.reserve
+   this.reserve=[this.active.a,this.active.b]
+   // A swap gets a fresh input identity without advancing the deal.
+   if(old)this.exchanges++
+   this.enter(entry,old||this.pairAt(this.index++))
+   this.held=true
+   this.event('hold',Number(!!old))
+   return true
+  }
   if(a==='drop'){
    if(this.arena&&!this.arena.canDrop(this))return false
    const cells=place(this.grid,this.active)

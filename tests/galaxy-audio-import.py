@@ -1,4 +1,4 @@
-"""Prepare the optional local audio fixture. Reads only the supplied shareware
+"""Rebuild the bundled Galaxy Brawl audio. Reads only the supplied shareware
 data file, without installing or running anything from the distribution.
 
 Usage: python tests/galaxy-audio-import.py <raptor12.zip> <ffmpeg.exe>

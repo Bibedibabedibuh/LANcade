@@ -21,6 +21,9 @@ export const mapTitle=id=>maps.get(layoutId(id)).name
 export const mapLand=id=>maps.get(layoutId(id)).land
 export const colors=['#63bdff','#ff5555','#69ef83','#ffcd57','#ce81ff','#47efdc','#ff84be','#ff8a45','#b5e04f','#a19cff','#fff5d5','#ba8961']
 export const heroColor=hero=>globalThis.parent?.PARTY?.playerColor?.(hero.id)||colors[hero.slot]
+// Lobby value only. The simulation uses the continuous-stream finale.
+export const lastFlag=-1
+export const flagGoal='Unbegrenzte Wellen. Sobald nur noch eine Burg steht, gewinnt sie und die Runde endet.'
 export const settings={
  mode:['Spielmodus',['Gemeinsame Burg','Jeder für sich','Teamkampf'],1,
   'Ihr verteidigt eine Burg gemeinsam, jeder eine eigene oder eine Burg pro Team. Die Teams legt der Host unter „Spieler“ fest.'],
@@ -33,8 +36,8 @@ export const settings={
   'An zeigt die Sicht eurer Einheiten und Gebäude. Aus zeigt die ganze Karte. Schattenbosse und Sonnenfinsternis können die Sicht vorübergehend einschränken. Unsichtbare Gegner brauchen immer ein Wachauge.'],
  difficulty:['Schwierigkeit',['Leicht','Normal','Schwer'],1,
   'Leicht verringert Gegnerzahl, Leben und Schaden. Auf Schwer steigt der zusätzliche Druck ab Welle 3 bis Welle 10. Gegnerleben und Schaden hängen auch von der Teamgröße bei Spielstart ab. Die Bot-Stärke unter „Spieler“ ändert nur das Verhalten der Helden.'],
- waves:['Wellen',[0,1,3,5,10,15,20,25,30,40,50,60,80,100],0,
-  'Endlos läuft bis zum Fall der letzten Burg. Ab Welle 101 beginnt die Apokalypse. Ein Wellenlimit verkürzt nur die Partie. Kosten, Zeiten, Freischaltungen und Heldenentwicklung folgen immer dem 100-Wellen-Plan.'],
+ waves:['Wellen',[0,lastFlag,1,3,5,10,15,20,25,30,40,50,60,80,100],0,
+  'Endlosrekord läuft bis zum Fall aller Burgen. Letzte Fahne endet mit der letzten stehenden Burg und braucht mindestens zwei Parteien. Bei einem Wellenlimit gilt die gewählte Endphase. Die Entwicklung folgt immer dem 100-Wellen-Plan.'],
  wait:['Vorbereitung (s)',[5,10,15,20,30,45,60,90],10,
   'Zeit zum Positionieren vor der ersten Welle. Der Vorposten kostet vier Stein. Die ersten zwölf regulären Abschüsse liefern dafür vier Stein. Alle 50 Sekunden wechselt der Gegnertyp. Gegner früherer Wellen marschieren weiter.'],
  finale:['Endphase',['Burgwertung','Endgegner','Endlosstrom'],0,

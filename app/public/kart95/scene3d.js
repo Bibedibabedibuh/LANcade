@@ -1,6 +1,7 @@
 import {blocked} from './ultra-ground.js'
 import {noise,puddleDarkening,waterOverlay} from './materials.js'
 import {trialGroups} from './rules.js'
+import {flatDensity,flatSize,atlasWidth,atlasHeight,hornAtlas} from './flat-sprites.js'
 
 // The match packs omit the non-colliding timbers. Their full coordinates
 // are retained in the course's time-trial object table.
@@ -132,6 +133,7 @@ uniform vec4 lens;
 uniform float drop;
 out vec4 material;
 out vec2 world;
+out float wallHeight;
 void main(){
   vec2 delta=position.xy-eye.xy;
   float depth=dot(delta,eye.zw);
@@ -140,6 +142,7 @@ void main(){
                    depth*1.00278164-2.00278164,depth);
   material=atlas;
   world=position.xy;
+  wallHeight=position.z/1.6;
 }`
 // Surface classes use the mirrored collision map, never the RGB of an item or wall.
 const surfacesByRoad=new WeakMap()
@@ -291,9 +294,13 @@ export function surfacePixel(rgb,tx,ty,cam,sx=tx,sy=ty){
 const fragment=`#version 300 es
 precision highp float;
 uniform sampler2D ground;
+uniform sampler2D flatAtlas;
+uniform int flatCount;
+uniform vec4 flats[12];
 uniform sampler2D objects;
 in vec4 material;
 in vec2 world;
+in float wallHeight;
 uniform float night;
 uniform vec3 lighting;
 uniform vec3 tint;
@@ -312,7 +319,7 @@ uniform sampler2D panoramaMap;
 uniform vec3 panoramaView;
 uniform vec3 grade;
 uniform vec4 climate;
-uniform vec3 sunParams;
+uniform vec4 sunParams;
 uniform vec4 eye;
 float field(vec2 p){return textureLod(pattern,(p+.5)/128.,0.).r;}
 uniform sampler2D tracksMap;
@@ -407,7 +414,8 @@ vec3 finishMaterial(vec3 base,vec2 uv,float k,float lit,vec2 dx,vec2 dy){
     float cloud=field(p*.29+time*vec2(.9,.35));
     shade-=.16*climate.w*smoothstep(.37,.67,cloud);
   }
-  float rough=k==1.?.13:k==3.?.18:detail.b;
+  bool beach=sunParams.w>.5;
+  float rough=k==1.?.13:k==3.?.18:beach?.93:detail.b;
   float gloss=mix(1.-rough*(1.-rain*.65),.96,pool);
   if(k==1.||k==2.||pool>.0){
     float ripple=field(p*2.+time*vec2(.8,-1.7))-.5;
@@ -415,6 +423,20 @@ vec3 finishMaterial(vec3 base,vec2 uv,float k,float lit,vec2 dx,vec2 dy){
   }
   float relief=dot(normal,vec2(.19,.13))*sunParams.x+lit*dot(normal,-eye.zw)*.24;
   vec3 tone=base*grade*detail.a*shade*(1.+nearWeight*relief)*(1.-${puddleDarkening}*pool);
+  if(beach&&(k==1.||k==4.)&&nearWeight>0.&&detail.b>0.&&detail.b<1.){
+    float dist=(detail.b*255.-128.)/16.;
+    float edge=dist+1.5-2.*sin(time*2.6+dot(p,vec2(.46,.31)));
+    float wet=smoothstep(-.5,.5,dist)*(1.-smoothstep(2.,6.,dist));
+    float foam=1.-smoothstep(.0,1.47,abs(edge));
+    tone*=1.-nearWeight*wet*vec3(.17,.14,.10);
+    tone+=vec3(.23,.32,.35)*sunParams.x*nearWeight*foam;
+  }
+  // Grazing light catches wet ridges along the road, not the full beam.
+  if(rain>0.&&lit>0.&&k==4.&&nearWeight>0.){
+    float streak=field(p*vec2(4.5,2.4)+normal*3.);
+    float glint=smoothstep(.57,.80,streak)*(.55+pool*.45);
+    tone+=vec3(.23,.19,.12)*rain*lit*nearWeight*glint;
+  }
   float reflection=gloss*gloss*(.045+nearWeight*max(0.,dot(normal,eye.zw))*.30+pool*.10);
   vec3 sky=mix(vec3(.79,.91,1.),vec3(1.,.64,.36),sunParams.y);
   if(sunParams.z>.5&&gloss>.4&&k!=2.){
@@ -476,6 +498,15 @@ void main(){
     if(!outside&&material.w<.5&&k<4.5)surface+=night*spill;
   }
   if(enhancedTerrain&&material.w<.5&&k<8.){
+    // Side quads already have directional shading. The rolled edge stays
+    // attached to the stone while it falls, without changing its silhouette.
+    if(material.z<.99){
+      float visible=1.-smoothstep(38.,104.,1./gl_FragCoord.w);
+      float lip=smoothstep(.83,.91,wallHeight);
+      float foot=1.-smoothstep(.0,.48,wallHeight);
+      surface*=1.+visible*(.18*lip-.24*foot);
+      surface+=visible*lip*.07*sunParams.x*vec3(1.,.96,.81);
+    }
     if(k!=5.)surface=finishMaterial(surface,at,k,light*lighting.z,dx,dy);
     if(k==1.||k==2.){
       vec2 cell=floor(material.xy*2048.);
@@ -494,6 +525,15 @@ void main(){
     }
   }
   if(enhancedTerrain&&sunParams.z>.5&&k<8.)surface=environment(surface,pixel.rgb,material.w>.5?5.:k,at,outside);
+  // Sample flat sprites in track space, before depth testing the walls.
+  if(flatCount>0&&!outside&&material.w<.5&&wallHeight==0.&&k!=5.){
+    for(int i=0;i<flatCount;i++){
+      vec2 texel=(world-flats[i].xy)*${flatDensity}.+${flatSize/2}.;
+      if(any(lessThan(texel,vec2(0.)))||any(greaterThanEqual(texel,vec2(${flatSize}.))))continue;
+      vec4 ink=texelFetch(flatAtlas,ivec2(flats[i].zw+floor(texel)),0);
+      surface=mix(surface,ink.rgb,ink.a);
+    }
+  }
   // Match the native surface right across the seam even at grazing angles.
   vec2 beyond=max(-uv,uv-1.);
   float fade=outside?smoothstep(0.,12.*borderTile.z,max(beyond.x,beyond.y))*smoothstep(65.,415.,1./gl_FragCoord.w):0.;
@@ -521,6 +561,8 @@ function renderer(el){
   const night=gl.getUniformLocation(program,'night'),lamps=gl.getUniformLocation(program,'lamps[0]')
   const lightCount=gl.getUniformLocation(program,'lightCount'),exhaust=gl.getUniformLocation(program,'exhaust[0]')
   const loc=name=>gl.getUniformLocation(program,name)
+  const flatCount=loc('flatCount'),flats=loc('flats[0]')
+  let flatTexture
   const lighting=loc('lighting'),tint=loc('tint')
   const borderTile=loc('borderTile')
   const enhanced=loc('enhancedTerrain'),wave=loc('waveTime'),glows=loc('glows[0]'),glowCount=loc('glowCount')
@@ -572,12 +614,12 @@ function renderer(el){
   }
   gl.activeTexture(gl.TEXTURE0)
   gl.enable(gl.DEPTH_TEST)
-  canvas.onwebglcontextlost=e=>e.preventDefault()
-  canvas.onwebglcontextrestored=()=>surfaces.delete(el)
+  // Allow recovery. A restored context has lost all programs, buffers and textures.
+  canvas.addEventListener('webglcontextlost',event=>event.preventDefault())
+  canvas.addEventListener('webglcontextrestored',()=>surfaces.delete(el))
   const drop=gl.getUniformLocation(program,'drop')
   let last,texture,mesh,count,falling
-  return (ctx,road,cam,pixels,sheet,dirty)=>{
-    if(gl.isContextLost())return false
+  const draw=(ctx,road,cam,pixels,sheet,dirty)=>{
     if(canvas.width!==el.width||canvas.height!==el.height){
       canvas.width=el.width;canvas.height=el.height
       gl.viewport(0,0,canvas.width,canvas.height)
@@ -620,6 +662,20 @@ function renderer(el){
     }
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     gl.uniform4f(eye,cam.x,cam.y,cam.cos,cam.sin)
+    gl.uniform1i(flatCount,cam.flats?.length/4||0)
+    if(cam.flats?.length){
+      if(!flatTexture){
+        flatTexture=gl.createTexture()
+        gl.activeTexture(gl.TEXTURE8)
+        gl.bindTexture(gl.TEXTURE_2D,flatTexture)
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,atlasWidth,atlasHeight,0,gl.RGBA,gl.UNSIGNED_BYTE,hornAtlas())
+        gl.uniform1i(loc('flatAtlas'),8)
+        gl.activeTexture(gl.TEXTURE0)
+      }
+      gl.uniform4fv(flats,cam.flats)
+    }
     gl.uniform4f(lens,2*cam.fx/cam.w,2*cam.f/cam.h,1-2*cam.vanish/cam.h,cam.height)
     gl.uniform1f(night,cam.night||0)
     gl.uniform4f(borderTile,cam.edgeX/2048,cam.edgeY/2048,cam.edgeSize/2048,0)
@@ -677,7 +733,7 @@ function renderer(el){
       }
       gl.uniform3fv(grade,l.style.gain)
       gl.uniform4f(climate,l.time,l.rain,l.pools,l.clouds)
-      gl.uniform3f(sunParams,l.sun,l.dusk,+l.ultra)
+      gl.uniform4f(sunParams,l.sun,l.dusk,+l.ultra,+(l.style.type==='beach'))
       gl.uniform1f(wave,cam.clock)
       gl.uniform1i(glowCount,cam.glows.length/4)
       if(cam.glows.length)gl.uniform4fv(glows,cam.glows)
@@ -689,18 +745,18 @@ function renderer(el){
       gl.drawArrays(gl.TRIANGLES,block.first,30)
     }
     ctx.drawImage(canvas,0,0,cam.w,cam.h)
-    return true
   }
+  return {gl,draw}
 }
 export function fallDistance(block,tick){
   const age=block.start==null?(block.stage-1)*8:Math.max(0,tick-block.start)
   return .028*age*age
 }
-export function terrain(ctx,road,cam,pixels,sheet,dirty){
-  const el=ctx.canvas
+// Select once per frame before preparing the floor and its dynamic layers.
+export function terrainRenderer(el){
   if(!surfaces.has(el))surfaces.set(el,renderer(el))
-  const draw=surfaces.get(el)
-  return draw&&draw(ctx,road,cam,pixels,sheet,dirty)
+  const surface=surfaces.get(el)
+  return surface&&!surface.gl.isContextLost()?surface.draw:null
 }
 
 // Canvas fallback for WebGL-disabled clients. Project the visible faces

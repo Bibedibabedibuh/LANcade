@@ -64,9 +64,13 @@ test('Original GP attacks share two slots, preserve orbit phase and reset per ra
       Object.assign(p,{star:32,dx:128,dy:64*flip,mini:0,shield:0,spin:0,contactLock:0,banana:0,shellSpin:0,
         inDir:p.dir,inSpeed:5,inX:128,inY:64*flip})
       weapons(r)
-      assert.equal(o.flight,undefined)
+      assert.equal(o.flight,256)
+      assert.ok(!p.spin&&!p.mini)
       p.star=0
-      Object.assign(o,{px:Math.round((p.x/.4+512)*256),py:Math.round((p.y*flip/.4+512)*256)})
+      // Only a fresh hazard can hit after the star wears off.
+      weapons(r)
+      assert.ok(!p.spin&&!p.mini)
+      Object.assign(o,{flight:undefined,vz:0,px:Math.round((p.x/.4+512)*256),py:Math.round((p.y*flip/.4+512)*256)})
       weapons(r)
       assert.ok(o.flight>0)
       if(kind===16)assert.deepEqual([p.mini,p.dx,p.dy],[1088,64,32*flip])

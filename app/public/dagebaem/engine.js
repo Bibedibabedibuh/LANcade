@@ -298,6 +298,14 @@ export function createMatch(
   teamSize = [2, 3, 4].includes(Number(teamSize)) ? Number(teamSize) : 2;
   players = normalizeRoster(players, { mode, teamSize });
   const arena = ARENAS[size];
+  // Equal angles on the short axis used to put some seats within a free
+  // standing punch. Spread the two flanks and widen only crowded small rings.
+  const crowded = size === "small" && mode === "ffa" && players.length >= 9;
+  const spawnRadius = crowded ? 0.65 + Math.max(0, players.length - 10) * 0.05 : 0.65;
+  // With three sides an ellipse makes the top group the nearest opponent
+  // of both others. Use a circle in world units for this formation only.
+  const sides = mode === "teams" ? players.length / teamSize : players.length;
+  const spawnWidth = sides === 3 ? arena.ry : arena.rx;
   return {
     phase: "countdown",
     time: 150,
@@ -315,12 +323,13 @@ export function createMatch(
         FIGHTERS.find((f) => f.id === resolveFighterId(player.fighterId)) ||
         FIGHTERS[0];
       const teamCount = players.length / teamSize;
-      const angle =
+      const baseAngle =
         mode === "teams"
           ? -Math.PI / 2 +
             ((index % teamCount) * Math.PI * 2) / teamCount +
             (Math.floor(index / teamCount) - (teamSize - 1) / 2) * 0.24
           : -Math.PI / 2 + (index * Math.PI * 2) / players.length;
+      const angle = crowded ? baseAngle + 0.1 * Math.sin(2 * baseAngle) : baseAngle;
       const maxHp = 180 + fighter.power * 10;
       return {
         id: player.id,
@@ -328,8 +337,8 @@ export function createMatch(
         fighterId: fighter.id,
         bot: !!player.bot,
         teamId: player.teamId,
-        x: Math.cos(angle) * arena.rx * 0.65,
-        y: Math.sin(angle) * arena.ry * 0.65,
+        x: Math.cos(angle) * spawnWidth * spawnRadius,
+        y: Math.sin(angle) * arena.ry * spawnRadius,
         hp: maxHp,
         maxHp,
         energy: 100,
@@ -360,23 +369,37 @@ function distance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-function enemies(state, player) {
+// Canonical iteration for equally distant targets, bot RNG and body separation.
+// Keep the original roster order for the UI and never use it to settle a hit.
+function byId(a, b) {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+function nearestEnemies(state, player) {
   return state.players.filter(
     (p) =>
       p.id !== player.id &&
       p.hp > 0 &&
       (state.mode !== "teams" || p.teamId !== player.teamId),
-  );
+  ).sort((a, b) => distance(a, player) - distance(b, player) || byId(a, b));
 }
 
-function botControls(state, player, dt) {
+function botControls(state, player, dt, random) {
   player.botThink -= dt;
   player.botAttackWait = Math.max(0, player.botAttackWait - dt);
   if (player.botThink > 0) return player.botInput;
-  player.botThink = 0.2 + Math.random() * 0.18;
-  const targets = enemies(state, player);
-  targets.sort((a, b) => distance(a, player) - distance(b, player));
-  const target = targets[0];
+  player.botThink = 0.2 + random() * 0.18;
+  const targets = nearestEnemies(state, player);
+  let target = targets[0];
+  // Break equidistant bot choices in a consistent direction around the ring.
+  // Position noise or roster IDs must not focus both neighbours on one side.
+  const threeSides = state.players.length === (state.mode === "teams" ? state.teamSize * 3 : 3);
+  if (threeSides && targets.length > 1) {
+    const nearest = distance(player, target);
+    const turn = p => player.x * p.y - player.y * p.x;
+    for (let i = 1; i < targets.length && distance(player, targets[i]) - nearest < 1e-8; i++)
+      if (turn(targets[i]) > turn(target)) target = targets[i];
+  }
   if (!target) return {};
   const d = distance(player, target);
   const dx = (target.x - player.x) / (d || 1),
@@ -392,17 +415,17 @@ function botControls(state, player, dt) {
     player.energy >= 60 &&
     player.cooldowns.special <= 0 &&
     !(special.groundOnly && target.z > 28) &&
-    Math.random() < 0.18;
+    random() < 0.18;
   const wantsArea =
     ready &&
     !wantsSpecial &&
     d < 125 &&
-    (near >= 2 ? Math.random() < 0.5 : Math.random() < 0.14);
+    (near >= 2 ? random() < 0.5 : random() < 0.14);
   const wantsNormal = ready && !wantsSpecial && !wantsArea && d < 95;
   if (wantsSpecial || wantsArea || wantsNormal)
-    player.botAttackWait = 1.6 + Math.random() * 1.4;
+    player.botAttackWait = 1.6 + random() * 1.4;
   const guarding =
-    d < 120 && player.botAttackWait > 0.5 && Math.random() < 0.18;
+    d < 120 && player.botAttackWait > 0.5 && random() < 0.18;
   const strafe = d < 100 && !ready ? 0.45 : 0;
   player.botInput = {
     x: (d > 70 ? dx : 0) - dy * strafe,
@@ -410,18 +433,15 @@ function botControls(state, player, dt) {
     normal: wantsNormal,
     area: wantsArea,
     special: wantsSpecial,
-    jump: d < 150 && player.botAttackWait > 0.5 && Math.random() < 0.06,
+    jump: d < 150 && player.botAttackWait > 0.5 && random() < 0.06,
     crouch: guarding,
   };
   return player.botInput;
 }
 
-function specialAttack(state, player, fighter) {
+function specialAttack(state, player, fighter, hits, dashes) {
   const special = SPECIALS[fighter.id];
-  if (player.cooldowns.special > 0 || player.energy < 60) return false;
-  const targets = enemies(state, player).sort(
-    (a, b) => distance(a, player) - distance(b, player),
-  );
+  const targets = nearestEnemies(state, player);
   let aimLength = Math.hypot(player.aimX, player.aimY);
   let dx = aimLength > 0.01 ? player.aimX / aimLength : player.facing;
   let dy = aimLength > 0.01 ? player.aimY / aimLength : 0;
@@ -447,22 +467,17 @@ function specialAttack(state, player, fighter) {
   player.aimY = dy;
   if (Math.abs(dx) > 0.05) player.facing = dx > 0 ? 1 : -1;
   const origin = { x: player.x, y: player.y };
+  // A dash sweeps from the common starting position. Its landing must not
+  // move the target of an opponent who is striking on this same tick.
+  const destination = { ...origin };
   if (special.dash) {
-    player.x += dx * special.dash;
-    player.y += dy * special.dash;
-    clampToArena(player, state.size);
+    destination.x += dx * special.dash;
+    destination.y += dy * special.dash;
+    clampToArena(destination, state.size);
+    dashes.push({ player, destination });
   }
-  const dashDistance = distance(origin, player);
+  const dashDistance = distance(origin, destination);
   const reach = special.range + dashDistance;
-  if (special.groundOnly) {
-    player.z = 0;
-    player.vz = 0;
-  }
-  if (special.leap) {
-    player.z = Math.max(player.z, special.leap);
-    player.vz = Math.max(player.vz, 235);
-    player.cooldowns.jump = Math.max(player.cooldowns.jump, 1);
-  }
   player.energy -= 60;
   player.cooldowns.special = special.cooldown;
   player.action = "special";
@@ -479,8 +494,8 @@ function specialAttack(state, player, fighter) {
     z: player.z,
     dx,
     dy,
-    toX: player.x,
-    toY: player.y,
+    toX: destination.x,
+    toY: destination.y,
     dashDistance,
     color,
     radius: reach,
@@ -503,49 +518,21 @@ function specialAttack(state, player, fighter) {
       if (d > reach) continue;
       if (!special.radial && d > 0.01 && along / d < special.cone) continue;
     }
-    target.hp = Math.max(0, target.hp - special.damage);
-    player.damage += special.damage;
-    target.energy = Math.min(100, target.energy + 5);
-    target.x += (d > 0.01 ? tx / d : dx) * special.knockback;
-    target.y += (d > 0.01 ? ty / d : dy) * special.knockback;
-    clampToArena(target, state.size);
-    target.stun = special.kind === "beam" ? 0.2 : 0.32;
-    target.action = target.hp === 0 ? "ko" : "hurt";
-    target.actionTime = 0.2;
-    effect(state, {
-      type: target.hp === 0 ? "ko" : "hit",
-      x: target.x,
-      y: target.y,
-      z: target.z + 45,
-      color,
-      damage: special.damage,
-      life: 0.6,
+    addHit(hits, target, {
+      player, color, damage: special.damage, force: special.knockback,
+      dx: d > 0.01 ? tx / d : dx, dy: d > 0.01 ? ty / d : dy,
+      stun: special.kind === "beam" ? 0.2 : 0.32,
     });
-    if (target.hp === 0) {
-      player.kills++;
-      effect(state, {
-        type: "text",
-        text: "K.O.",
-        x: target.x,
-        y: target.y,
-        color: "#ffcf52",
-        life: 1.6,
-      });
-    }
   }
-  return true;
 }
 
-function attack(state, player, type, fighter) {
-  if (type === "special") return specialAttack(state, player, fighter);
+function attack(state, player, type, fighter, hits) {
   const isArea = type === "area";
-  if (player.cooldowns[type] > 0) return false;
   player.cooldowns[type] = isArea ? 1.8 : 0.38;
   player.action = type;
   player.actionTime = isArea ? 0.48 : 0.22;
   const reach = isArea ? 135 : 75 + fighter.range * 6;
-  const targets = enemies(state, player);
-  targets.sort((a, b) => distance(a, player) - distance(b, player));
+  const targets = nearestEnemies(state, player);
   // Soft aim makes depth movement playable with a keyboard.
   const aimTarget = targets.find(
     (p) =>
@@ -584,76 +571,167 @@ function attack(state, player, type, fighter) {
     const blocked = target.action === "crouch";
     const raw = isArea ? 14 + fighter.power * 2 : 8 + fighter.power * 2;
     const damage = Math.round(raw * (blocked ? 0.28 : 1));
-    target.hp = Math.max(0, target.hp - damage);
-    player.damage += damage;
-    player.energy = Math.min(100, player.energy + 7);
-    target.energy = Math.min(100, target.energy + 5);
-    const knockback = blocked ? 5 : isArea ? 33 : 14;
-    target.x += ((target.x - player.x) / (d || 1)) * knockback;
-    target.y += ((target.y - player.y) / (d || 1)) * knockback;
-    clampToArena(target, state.size);
-    target.stun = blocked ? 0 : 0.12;
-    target.action = target.hp === 0 ? "ko" : blocked ? "crouch" : "hurt";
-    target.actionTime = 0.2;
-    effect(state, {
-      type: target.hp === 0 ? "ko" : blocked ? "block" : "hit",
-      x: target.x,
-      y: target.y,
-      z: target.z + 45,
-      color: fighter.color,
-      damage,
-      life: 0.6,
+    addHit(hits, target, {
+      player, blocked, color: fighter.color, damage, force: blocked ? 5 : isArea ? 33 : 14,
+      dx: (target.x - player.x) / (d || 1), dy: (target.y - player.y) / (d || 1),
+      stun: blocked ? 0 : 0.12,
     });
-    if (target.hp === 0) {
-      player.kills++;
-      effect(state, {
-        type: "text",
-        text: "K.O.",
-        x: target.x,
-        y: target.y,
-        color: "#ffcf52",
-        life: 1.6,
-      });
-    }
+    player.energy = Math.min(100, player.energy + 7);
     if (!isArea) break;
   }
-  return true;
 }
 
-export function tickMatch(state, inputs = {}, dt = 1 / 30) {
+// A target has one LP loss per tick. No attacker can spend those LP twice.
+// Cooldowns, energy costs and attack geometry are fixed before resolving hits.
+function addHit(hits, target, hit) {
+  if (!hits.has(target)) hits.set(target, []);
+  hits.get(target).push(hit);
+}
+
+function resolveHits(state, hits, receipts) {
+  for (const [target, group] of hits) {
+    const total = group.reduce((sum, h) => sum + h.damage, 0);
+    const loss = Math.min(target.hp, total);
+    let x = 0, y = 0, limit = 0, stun = 0;
+    let best = null, tied = false;
+    for (const hit of group) {
+      const credit = loss * hit.damage / total;
+      hit.player.damage += credit;
+      const receipt = receipts?.get(hit.player);
+      if (receipt) {
+        if (hit.blocked) receipt.blocks++;
+        else receipt.hits++;
+        receipt.damage += credit;
+      }
+      if (!best || hit.damage > best.damage) {
+        best = hit;
+        tied = false;
+      } else if (hit.damage === best.damage) tied = true;
+      x += hit.dx * hit.force;
+      y += hit.dy * hit.force;
+      limit = Math.max(limit, hit.force);
+      stun = Math.max(stun, hit.stun);
+    }
+    const scale = limit / Math.max(limit, Math.hypot(x, y));
+    target.x += x * scale;
+    target.y += y * scale;
+    clampToArena(target, state.size);
+    target.hp -= loss;
+    target.energy = Math.min(100, target.energy + 5 * group.length);
+    target.stun = Math.max(target.stun, stun);
+    const ko = target.hp === 0;
+    target.action = ko ? "ko" : stun ? "hurt" : "crouch";
+    target.actionTime = 0.2;
+    effect(state, {
+      type: ko ? "ko" : stun ? "hit" : "block",
+      x: target.x, y: target.y, z: target.z + 45,
+      color: tied ? "#ffcf52" : best.color,
+      damage: loss, life: 0.6,
+    });
+    if (ko) {
+      if (!tied) best.player.kills++;
+      effect(state, {
+        type: "text", text: "K.O.", x: target.x, y: target.y,
+        color: "#ffcf52", life: 1.6,
+      });
+    }
+  }
+}
+
+// Ignore only floating point noise from summing ratios and fractional credits.
+export function compareScore(a, b) {
+  return Math.abs(a - b) < 1e-10 ? 0 : b - a;
+}
+
+function compareSurvivors(a, b) {
+  return compareScore(a.health, b.health) || b.kills - a.kills ||
+    compareScore(a.damage, b.damage);
+}
+
+// The simulation, ceremony and party results use the same ranking criteria.
+// In a team every starting seat counts, even a bot or a knocked-out player.
+export function fightStandings(state, eliminated) {
+  const groups = new Map();
+  for (const p of state.players) {
+    const key = state.mode === "teams" ? p.teamId : p.id;
+    if (!groups.has(key)) groups.set(key, {
+      key, members: [], health: 0, kills: 0, damage: 0, out: 0,
+    });
+    const group = groups.get(key);
+    group.members.push(p);
+    group.health += p.hp / p.maxHp;
+    group.kills += p.kills;
+    group.damage += p.damage;
+    group.out = Math.max(group.out, eliminated?.get(p.id) ?? 0);
+  }
+  const entries = [...groups.values()];
+  for (const group of entries) group.health /= group.members.length;
+  for (const group of entries) {
+    group.rank = 1 + entries.filter(other =>
+      !group.health && !other.health ? other.out > group.out :
+        compareSurvivors(other, group) < 0
+    ).length;
+  }
+  return entries;
+}
+
+function finishMatch(state) {
+  state.phase = "finished";
+  const leaders = fightStandings(state).filter(g => g.rank === 1 && g.health > 0);
+  if (leaders.length !== 1) return;
+  const [winner] = leaders;
+  if (state.mode === "teams") state.winnerTeamId = winner.key;
+  const representatives = winner.members.filter(p => p.hp > 0)
+    .map(p => ({ ...p, health: p.hp / p.maxHp }))
+    .sort((a, b) => compareSurvivors(a, b) || byId(a, b));
+  state.winnerId = representatives[0].id;
+}
+
+// Repeated subtraction of 1/30 leaves about 6e-12 s after 150 seconds.
+// Snap only the numerical residue so the last legal step still resolves.
+function remaining(seconds, dt) {
+  const left = seconds - dt;
+  return left > 1e-9 ? left : 0;
+}
+
+export function tickMatch(state, inputs = {}, dt = 1 / 30, onAttack, random = Math.random) {
   if (!state || state.phase === "finished") return state;
   dt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   state.tick++;
   for (const e of state.effects) e.age += dt;
   state.effects = state.effects.filter((e) => e.age < e.life).slice(-80);
   if (state.phase === "countdown") {
-    state.countdown = Math.max(0, state.countdown - dt);
+    state.countdown = remaining(state.countdown, dt);
     if (state.countdown <= 0) state.phase = "fight";
     return state;
   }
-  state.time = Math.max(0, state.time - dt);
-  for (const player of state.players) {
-    const fighter =
-      FIGHTERS.find((f) => f.id === player.fighterId) || FIGHTERS[0];
+  state.time = remaining(state.time, dt);
+  const players = [...state.players].sort(byId);
+  const actions = [];
+  for (const player of players) {
     for (const key of Object.keys(player.cooldowns))
-      player.cooldowns[key] = Math.max(0, player.cooldowns[key] - dt);
+      player.cooldowns[key] = remaining(player.cooldowns[key], dt);
     player.energy = Math.min(100, player.energy + dt * 7);
-    player.actionTime = Math.max(0, player.actionTime - dt);
-    player.stun = Math.max(0, player.stun - dt);
+    player.actionTime = remaining(player.actionTime, dt);
+    player.stun = remaining(player.stun, dt);
     if (player.z > 0 || player.vz > 0) {
       player.z = Math.max(0, player.z + player.vz * dt);
       player.vz -= 1050 * dt;
       if (player.z === 0) player.vz = 0;
     }
-    if (player.hp <= 0) {
-      player.action = "ko";
-      continue;
-    }
-    const input = player.bot
-      ? botControls(state, player, dt)
-      : (inputs instanceof Map ? inputs.get(player.id) : inputs[player.id]) ||
-        {};
-    if (player.stun > 0) continue;
+    if (player.hp <= 0) player.action = "ko";
+  }
+
+  // All bots see the same positions. Capture decisions before moving anyone.
+  const controls = players.map(player => {
+    if (player.hp <= 0) return null;
+    if (player.bot) return botControls(state, player, dt, random);
+    return (inputs instanceof Map ? inputs.get(player.id) : inputs[player.id]) || {};
+  });
+  for (const [index, player] of players.entries()) {
+    const input = controls[index];
+    if (!input || player.stun > 0) continue;
+    const fighter = FIGHTERS.find(f => f.id === player.fighterId) || FIGHTERS[0];
     let ix = Math.max(-1, Math.min(1, Number(input.x) || 0));
     let iy = Math.max(-1, Math.min(1, Number(input.y) || 0));
     const magnitude = Math.hypot(ix, iy);
@@ -694,20 +772,47 @@ export function tickMatch(state, inputs = {}, dt = 1 / 30) {
         player.action = "jump";
       }
       if (!crouching) {
-        if (input.special && attack(state, player, "special", fighter)) {
-          /* special has priority */
-        } else if (input.area && attack(state, player, "area", fighter)) {
-          /* area */
-        } else if (input.normal) attack(state, player, "normal", fighter);
+        const { cooldowns } = player;
+        if (input.special && cooldowns.special <= 0 && player.energy >= 60) {
+          const special = SPECIALS[fighter.id];
+          if (special.groundOnly) player.z = player.vz = 0;
+          if (special.leap) {
+            player.z = Math.max(player.z, special.leap);
+            player.vz = Math.max(player.vz, 235);
+            cooldowns.jump = Math.max(cooldowns.jump, 1);
+          }
+          actions.push({ player, fighter, type: "special" });
+        } else if (input.area && cooldowns.area <= 0) {
+          actions.push({ player, fighter, type: "area" });
+        } else if (input.normal && cooldowns.normal <= 0) {
+          actions.push({ player, fighter, type: "normal" });
+        }
       }
     }
     clampToArena(player, state.size);
   }
+
+  // Positions, guard and jump height now stay fixed until every attack
+  // has been tested. Nobody gains energy or loses their turn from a new hit.
+  if (actions.length) {
+    // Keep individual contributions out of the shared state and spectator feed.
+    const receipts = onAttack && new Map();
+    const hits = new Map(), dashes = [];
+    for (const { player, fighter, type } of actions) {
+      if (receipts && !player.bot)
+        receipts.set(player, { action: type, hits: 0, blocks: 0, damage: 0 });
+      if (type === "special") specialAttack(state, player, fighter, hits, dashes);
+      else attack(state, player, type, fighter, hits);
+    }
+    for (const { player, destination } of dashes) Object.assign(player, destination);
+    resolveHits(state, hits, receipts);
+    if (receipts) for (const [player, receipt] of receipts) onAttack(player.id, receipt);
+  }
   // Gentle body separation keeps players readable without trapping them.
-  for (let i = 0; i < state.players.length; i++)
-    for (let j = i + 1; j < state.players.length; j++) {
-      const a = state.players[i],
-        b = state.players[j];
+  for (let i = 0; i < players.length; i++)
+    for (let j = i + 1; j < players.length; j++) {
+      const a = players[i],
+        b = players[j];
       if (a.hp <= 0 || b.hp <= 0 || Math.abs(a.z - b.z) > 25) continue;
       const d = distance(a, b);
       if (d < 35) {
@@ -722,41 +827,14 @@ export function tickMatch(state, inputs = {}, dt = 1 / 30) {
         clampToArena(b, state.size);
       }
     }
-  const alive = state.players.filter((p) => p.hp > 0);
+  const alive = players.filter((p) => p.hp > 0);
   const aliveTeams = new Set(alive.map((p) => p.teamId));
   if (
     (state.mode === "teams" ? aliveTeams.size <= 1 : alive.length <= 1) ||
     state.time <= 0
   ) {
-    state.phase = "finished";
-    let contenders = alive;
-    if (state.mode === "teams") {
-      const rankedTeams = TEAMS.filter((team) => aliveTeams.has(team.id))
-        .map((team) => {
-          const members = state.players.filter((p) => p.teamId === team.id);
-          return {
-            id: team.id,
-            health:
-              members.reduce((sum, p) => sum + p.hp / p.maxHp, 0) /
-              members.length,
-            kills: members.reduce((sum, p) => sum + p.kills, 0),
-            damage: members.reduce((sum, p) => sum + p.damage, 0),
-          };
-        })
-        .sort(
-          (a, b) =>
-            b.health - a.health || b.kills - a.kills || b.damage - a.damage,
-        );
-      state.winnerTeamId = rankedTeams[0]?.id || null;
-      contenders = alive.filter((p) => p.teamId === state.winnerTeamId);
-    }
-    const ranked = [...contenders].sort(
-      (a, b) =>
-        b.hp / b.maxHp - a.hp / a.maxHp ||
-        b.kills - a.kills ||
-        b.damage - a.damage,
-    );
-    state.winnerId = ranked[0]?.id || null;
+    state.simultaneousKO = !alive.length && actions.length >= 2;
+    finishMatch(state);
   }
   return state;
 }

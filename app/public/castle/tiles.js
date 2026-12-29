@@ -40,7 +40,7 @@ const terrainLookup=groups.map(tables=>{
  }
  return lookup
 })
-export function groundTiles(grid,sites=[]){
+export function groundTiles(grid,sites=[],vary=false){
  const {land,cols,types,ids}=grid,stride=cols+1
  const codes=groundCodes(grid,sites)
  const lookup=terrainLookup[biome(land)],result=new Uint16Array(ids.length)
@@ -49,13 +49,75 @@ export function groundTiles(grid,sites=[]){
   const key=codes[k]|codes[k+1]<<4|codes[k+stride]<<8|codes[k+stride+1]<<12
   const variants=lookup.get(key)
   if(!variants)throw Error('CV4 '+key.toString(16))
-  result[i]=variants[types[ids[i]].variant%variants.length]
+  let start=types[ids[i]].variant%variants.length
+  // Only fully covered soil or grass cells are interchangeable. Keep the
+  // corner mask, shoreline and directional transitions exactly as authored.
+  if(vary&&variants.length>4&&key===codes[k]*0x1111&&codes[k]>=3&&codes[k]<=6){
+   // The first three variants are the quiet ground textures. Only thin
+   // repeated detail motifs, leaving the weighting of those textures alone.
+   const x=i%cols,id=variants[start]
+   if(start>=3){
+    avoid:for(let y=0;y<=2;y++)for(let dx=-2;dx<=(y?2:-1);dx++){
+     if(x+dx<0||x+dx>=cols||id!==result[i-y*cols+dx])continue
+     start=(Math.imul(i+1,2654435761)>>>16)%3
+     break avoid
+    }
+   }
+  }
+  result[i]=variants[start]
  }
  return result
 }
-export function tileLayer(map,land){
+// One screen-sized, pixel-aligned copy per playing field. Only tile art belongs
+// here. Reflections, fog, buildings and lighting still run on every frame.
+export class GroundBuffer{
+ constructor(maxPixels=12*1024*1024){
+  this.maxPixels=maxPixels
+ }
+ // Sites are fixed for the lifetime of a Castle Wars map. Replacing the
+ // list (or the tile layer) invalidates the static image.
+ draw(layer,c,left,top,w,h,sites){
+  const {width,height}=c.canvas
+  if(!width||!height||width*height>this.maxPixels){
+   if(this.view)this.release()
+   return layer.draw(c,left,top,w,h,sites)
+  }
+  const {a,d,e,f}=c.getTransform()
+  const old=this.view
+  if(!old||old.layer!==layer||old.sites!==sites||old.left!==left||old.top!==top||old.w!==w||old.h!==h||
+     old.width!==width||old.height!==height||old.a!==a||old.d!==d||old.e!==e||old.f!==f){
+   this.view={layer,sites,left,top,w,h,width,height,a,d,e,f}
+   this.valid=false
+   return layer.draw(c,left,top,w,h,sites)
+  }
+  if(!this.buffer){
+   const canvas=document.createElement('canvas')
+   this.buffer=canvas.getContext('2d')
+   if(!this.buffer)return layer.draw(c,left,top,w,h,sites)
+   canvas.addEventListener('contextrestored',()=>{this.valid=false})
+  }
+  const g=this.buffer
+  if(g.isContextLost?.())return layer.draw(c,left,top,w,h,sites)
+  if(!this.valid){
+   if(g.canvas.width!==width)g.canvas.width=width
+   if(g.canvas.height!==height)g.canvas.height=height
+   g.resetTransform();g.clearRect(0,0,width,height)
+   g.setTransform(a,0,0,d,e,f)
+   layer.draw(g,left,top,w,h,sites)
+   this.valid=true
+  }
+  c.save();c.resetTransform();c.drawImage(g.canvas,0,0);c.restore()
+ }
+ release(){
+  if(this.buffer)this.buffer.canvas.width=0
+  this.view=this.buffer=null
+  this.valid=false
+ }
+}
+
+export function tileLayer(map,land,{vary=false}={}){
  const grid=tileMap(map,land),{cols,rows,ids,types}=grid
- let ground=groundTiles(grid),signature=''
+ let ground=groundTiles(grid,[],vary),signature=''
  const src=texture(land),bridges=bridgeTiles(map,grid)
  const elevations=map.relief&&reliefTiles(map,land)
  const cache=new Map()
@@ -86,7 +148,7 @@ export function tileLayer(map,land){
   const current=sites.map(b=>b.x+','+b.y).join('|')
   if(!elevations&&current!==signature){
    signature=current
-   ground=groundTiles(grid,sites)
+   ground=groundTiles(grid,sites,vary)
    cells=Array.from(ground,(_,i)=>tile(i))
   }
   const x0=Math.max(0,Math.floor(left/SIZE)),x1=Math.min(cols,Math.ceil((left+w)/SIZE))

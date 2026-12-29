@@ -281,5 +281,9 @@ window.createLobbyChat=({send,connected,player})=>{
     }
     try{if(storageKey&&localStorage.getItem(storageKey)==='1')expand()}catch{}
   }
-  return {identify,receive,room,channel,offline:()=>status('Verbindung wird wiederhergestellt …')}
+  function recent(){
+    return [lobby,local].filter(Boolean).flatMap(c=>c.entries.slice(-12).map(({time,author,text})=>
+      ({time,name:author.name,text,room:!!c.game}))).sort((a,b)=>a.time-b.time).slice(-12)
+  }
+  return {identify,receive,room,channel,recent,offline:()=>status('Verbindung wird wiederhergestellt …')}
 }

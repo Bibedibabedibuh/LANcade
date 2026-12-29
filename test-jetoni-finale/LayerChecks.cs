@@ -71,7 +71,9 @@ class LayerChecks {
         Check(p.cash==2&&h.FlightCount(p)==1,"Revived player cannot throw");
         var third=h.players[2];
         third.cash=50;
-        Check(h.Deal(third,new Input{cmd="give",target=1,sum=50})==""&&third.cash==0&&q.cash==h.startCash+47,
+        Check(h.Deal(third,new Input{cmd="give",target=1,sum=50})!=""&&third.cash==50,"Last token was given away");
+        third.cash=51;
+        Check(h.Deal(third,new Input{cmd="give",target=1,sum=50})==""&&third.cash==1&&q.cash==h.startCash+47,
               "Maximum gift of 50 did not transfer exactly once");
     }
     static void Bust(){

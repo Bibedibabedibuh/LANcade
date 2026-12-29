@@ -40,12 +40,12 @@ export function tyreSound(p,theme){
 // ($43). Two commands are already in every pack under other names.
 const wallSounds=['wall','woodwall','item','item']
 export function kartAudio({lobby=true,terrainAssets}={}){
-  const terrain=Object.fromEntries(Object.entries(terrainSounds).map(([key,{file,command}])=>
-    [key,{url:terrainAssets?.get(file)??'./'+file+'.ogg',loopStart:0,loopEnd:command>255?1.2:0}]))
-  let ctx,bus,bank,state,focus,last,preview,muted=false,marker='',resultTimer,finalTimer,lastFinalTick=-1
+  const terrain=Object.fromEntries(Object.entries(terrainSounds).map(([key,{file,command,loopStart=0,loopEnd=command>255?1.2:0}])=>
+    [key,{url:terrainAssets?.get(file)??'./'+file+'.ogg',loopStart,loopEnd}]))
+  let ctx,bus,bank,state,focus,listener,last,preview,muted=false,marker='',resultTimer,finalTimer,lastFinalTick=-1
   // Camera changes reset the mixer, but a finish cue belongs to the whole heat.
   const localCore=!lobby
-  let stompVoice=0,lastPass=-Infinity
+  let stompVoice=0,lastPass=-Infinity,lastStrike=-Infinity
   let flagRound=null,whistleRound=null,contact=null
   const files=new Map(),voices=new Map()
   const $=id=>document.getElementById(id)
@@ -94,7 +94,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
   function reset(){
     clearTimeout(resultTimer);clearTimeout(finalTimer);finalTimer=null
     for(const slot of voices.keys())stop(slot)
-    marker='';last=null;lastFinalTick=-1;contact=null;lastPass=-Infinity
+    marker='';last=null;lastFinalTick=-1;contact=null;lastPass=lastStrike=-Infinity
   }
   function play(slot,key,gain=1,rate=1,repeat=false,event,elapsed=0,pan){
     if(globalThis.LANcadeAudio?.[slot==='music'?'music':'effects']===false)return
@@ -146,6 +146,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
   const cue=(key,gain=.7,rate=1)=>play('fx-'+key,key,gain,rate)
   const song=(name,rate=1)=>play('music',name,.68,rate,true)
   function update(s,p,local=p){
+    listener=local
     mix(s,p)
     if(!s||s.phase==='lobby'){whistleRound=null;return}
     // Play $68 after a possible mixer reset, even on the first frame of
@@ -270,16 +271,20 @@ export function kartAudio({lobby=true,terrainAssets}={}){
       }else if(s.tick< -100)cue('start',.85)
     }
     const previous=last?.id===p.id?last:null
-    if(!previous)lastPass=-Infinity
+    // One signal per crossing, including snapshots that skip the exact tick.
+    if(s.cutAt&&before?.cutAt===s.cutAt&&stateTick<s.cutAt-300&&s.tick>=s.cutAt-300)cue('select',.73,1.35)
+    if(!previous)lastPass=lastStrike=-Infinity
     last=p
     const modern=s.settings.preset&&s.settings.preset!=='snes'
     const finalRate=modern?1.18:1.14
     const final=!s.cutAt&&s.settings.laps>1&&p.lap===s.settings.laps-1
     if(s.tick>=0){
-      if(!signal||s.tick>=85||s.starMusic?.active)stop('fx-start')
-      // SNES $0E18: command 8 is shared by both players. Command 4
-      // starts the arena theme from the beginning after the last star.
-      const change=bank.star&&s.starMusic
+      // The reference console shares one music bus. In a LAN room the
+      // soundtrack belongs to this driver, independently of camera focus.
+      const personal=listener?.starAt==null?null:listener.starEnd!=null?
+        {tick:listener.starEnd,active:false,delay:6}:{tick:listener.starAt,active:true,delay:5}
+      const change=bank.star&&(localCore||!s.players?s.starMusic:personal)
+      if(!signal||s.tick>=85||change?.active)stop('fx-start')
       const elapsed=change?(s.tick-change.tick-change.delay)/60:0
       if(gba){
         // MP2K raises sequencer tempo without pitching up the instruments.
@@ -342,7 +347,9 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     const circuit=gba&&themes[track.id]!=null&&bank['floor-70']
     const floor=(song,gain=.65)=>cue('floor-'+song,gain)
     const wallKey=q=>circuit?'floor-'+(q.wallMaterial===132?124:circuitWall(track.id)):wallSounds[(q.wallMaterial&6)>>1]
-    const {engine,events,pass}=traffic(s,p,before,previous,wallKey)
+    const {engine,events,pass,star}=traffic(s,p,before,previous,wallKey)
+    if(star&&(!localCore||!s.starMusic?.active))play('rival-star','rivalStar',star.gain,1,true,star.seat,0,star.pan)
+    else stop('rival-star')
     if(engine)play('rival','motor'+engine.family,engine.gain,engine.rate,true,undefined,0,engine.pan)
     else stop('rival')
     for(const [slot,fx] of events)play('near-'+slot,fx.key,fx.gain,1,false,undefined,0,fx.pan)
@@ -371,10 +378,12 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     if(p.coinPrize!=null&&s.tick>=p.coinPrize+8&&(stateTick<p.coinPrize+8))play('coin-2','coin',.7)
     if(fired('groundPickup'))cue('slotend',.48)
     if(fired('panelHit')||p.pending&&!previous.pending)cue('item')
+    const reserveDone=fired('reserveRouletteAt')&&!p.moleTicks
+    if(reserveDone)cue('slotend')
     if(p.roll>0&&!p.moleTicks)play('roulette','roulette',.48,1,true)
     else{
       stop('roulette')
-      if(previous.roll>0&&!p.moleTicks)cue('slotend')
+      if((previous.roll>0||fired('rouletteAt'))&&!p.moleTicks){if(!reserveDone)cue('slotend')}
       else if(p.item!==previous.item&&p.item)cue('select')
     }
     if(fired('hornShot'))cue('horn',.84)
@@ -429,7 +438,10 @@ export function kartAudio({lobby=true,terrainAssets}={}){
     if(fired('pipeHit'))play('prop-hit','shell',.78)
     if(fired('kartHit')&&p.kartHit!==p.propContact)play('kart-hit',p.kartSound,.84)
     if(circuit&&p.grabTicks&&!previous.grabTicks)floor(162)
-    if(fired('itemHit'))play('item-hit',p.hitSound,.88)
+    if(fired('itemHit')){
+      stop('strike')
+      play('item-hit',p.hitSound,.88)
+    }
     else if(p.spin>previous.spin&&ground!=='groundspin'&&!p.floorSpin)cue('spin')
     const lifted=q=>q.fall?.water&&q.fall.duration&&q.fall.duration+1-q.rescue>=q.fall.wait-27
     const emerging=lifted(p)&&!lifted(previous)||p.waterExit&&!previous.waterExit||previous.water>0&&!p.water&&!p.rescue
@@ -458,12 +470,17 @@ export function kartAudio({lobby=true,terrainAssets}={}){
       }else cue('move',.85,1+p.spark*.26)
     }
     if(s.tick>=0&&previous&&stateTick<0&&p.startLevel)cue('select',.75,.72+p.startLevel*.26)
-    if(fired('draftAt'))cue('boost',.68,1.26)
     if(circuit&&fired('floorBoost')){
       floor(125,.8)
       floor(panelVoices[circuitDriver(p)][p.mini?1:0],.52)
     }else if(p.turbo>previous.turbo||p.boost>previous.boost+5)cue('boost',.85)
-    if(fired('strike'))play('strike',p.strikeSound,.84)
+    if(fired('strike')){
+      // Prioritise personal damage. Bundle successive hits within 120 ms.
+      if(!fired('itemHit')&&p.strike-lastStrike>=8&&(p.itemHit==null||p.strike-p.itemHit>=6)){
+        play('strike',p.strikeSound,.42,1.35)
+        lastStrike=p.strike
+      }
+    }
     else if(p.hits>previous.hits&&!fired('kartHit'))cue('shell')
     const gained=modern?fired('passAt'):p.rank<previous.rank
     if((gained||pass)&&s.tick-lastPass>24){
@@ -475,25 +492,25 @@ export function kartAudio({lobby=true,terrainAssets}={}){
   function unlock(context){
     if(!ctx){
       ctx=context;bus=ctx.createGain();bus.gain.value=.85;bus.connect(ctx.destination)
-      update(state,focus)
+      update(state,focus,listener)
     }
   }
   function mute(value){
     muted=value
     if(muted)reset()
-    else update(state,focus)
+    else update(state,focus,listener)
   }
-  if(lobby)window.addEventListener('lancaderoommusic',()=>update(state,focus))
+  if(lobby)window.addEventListener('lancaderoommusic',()=>update(state,focus,listener))
   if(!lobby)return {update,unlock,mute,reset,get active(){return !!bank}}
   $('pack').addEventListener('change',()=>{
-    preview=$('pack').value;update(state,focus);cue('select')
+    preview=$('pack').value;update(state,focus,listener);cue('select')
   })
   for(const name of ['courses','inventory','garage']){
-    $(name).addEventListener('close',()=>{preview=null;update(state,focus)})
+    $(name).addEventListener('close',()=>{preview=null;update(state,focus,listener)})
   }
   document.addEventListener('click',e=>{
     if(state?.phase!=='lobby'||!e.target.closest('button'))return
-    update(state,focus)
+    update(state,focus,listener)
     cue(e.target.closest('[data-cmd=close]')?'back':'select',.6)
   })
   document.addEventListener('focusin',e=>{

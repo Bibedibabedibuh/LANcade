@@ -139,7 +139,7 @@ test('An instant bolt can scatter another kart inventory without skipping or con
   for(let i=0;i<60;i++)step(r,new Map())
   assert.ok(r.players.every(p=>Number.isFinite(p.x+p.y+p.v)))
 })
-test('A star protects against all new stationary traps in the live collision pass',()=>{
+test('A star clears the contacted stationary trap without leaving a second hit behind',()=>{
   for(const id of [9,12,27,32,33,34,4,5,6]){
     const r=race()
     const [a,b]=r.players
@@ -148,9 +148,10 @@ test('A star protects against all new stationary traps in the live collision pas
     Object.assign(a,{x:o.x,y:o.y,star:90,shield:0})
     r.tick=o.land-1
     step(r,new Map())
-    assert.ok(!a.spin&&!a.itemHit&&r.looseItems.includes(o))
+    assert.ok(!a.spin&&!a.itemHit&&!r.looseItems.includes(o))
+    assert.equal(a.blockHit,r.tick)
     a.star=0
     step(r,new Map())
-    assert.ok(a.spin&&a.itemHit===r.tick&&!r.looseItems.includes(o))
+    assert.ok(!a.spin&&!a.itemHit)
   }
 })

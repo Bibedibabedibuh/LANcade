@@ -1,11 +1,14 @@
 import {rosterBots} from '../bot-controls.js'
-import {scenery,draw,levels,LOSS_MS} from './render.js'
+import {draw,levels,LOSS_MS} from './render.js'
+import {scenery} from './sky.js'
 import {createReport} from './report.js'
 import {sprites} from './art.js'
 import {createMusic} from './music.js'
 import {createGamepad} from './gamepad.js'
+import {Practice,canPractice} from './practice.js'
+import {SwapFeedback,rescueAtClock,popSounds} from './feedback.js'
 import {drawFlights,rivalryNews} from './rivalry.js'
-import {MAX_START,riseMs,difficulties,cursorStep,popAt,FAST_FORWARD,STEP,FINAL_RAMP_MS,handicaps} from './rules.js'
+import {MAX_START,riseMs,difficulties,cursorStep,FAST_FORWARD,STEP,FINAL_RAMP_MS,handicaps} from './rules.js'
 
 const $=id=>document.getElementById(id)
 const party=parent.PARTY
@@ -16,58 +19,37 @@ const matchRule='Tausche zwei Steine nebeneinander, um mindestens drei gleiche S
 const modeGuides={
   endless:`Halte den oberen Rand frei, während der Stapel immer schneller steigt. ${matchRule} Mit einer Kette oder mindestens vier Steinen auf einmal stoppst du den Anstieg kurz.`,
   time:`Sammle in zwei Minuten möglichst viele Punkte. ${matchRule} Bilden nachrutschende Steine eine neue Reihe, startet eine Kette und du erhältst mehr Punkte.`,
-  royale:`Überlebe länger als deine Gegner. ${matchRule} Vierer und Ketten schicken Störblöcke an dein Ziel, drei Blitze schicken Metall. Scheidet dein Ziel aus, greifst du dessen Ziel an.`,
+  royale:`Überlebe länger als deine Gegner. ${matchRule} Vierer und Ketten schicken Störblöcke, drei Blitze schicken Metall. Die Pfeile zeigen, wer dich angreift und wen du angreifst. Scheidet dein Ziel aus, übernimmst du dessen Ziel.`,
   training:`Übe ohne Zeitdruck. ${matchRule} Plane den Tausch so, dass beim Nachrutschen eine weitere Reihe entsteht. So löst du eine Kette aus. Der Stapel steigt nur, wenn du ihn anhebst.`
 }
 let state,you,ws,received=0,main,others=[],drag,noticeTimer
 let sound=true,audio,music,lastScore=0,lastCount=0
 const losses=new Map(),reducedMotion=globalThis.LANcadeMotion
 let showResultsAt=0
-let finalAt=0,rivalTimer
+let rivalTimer,practice,practiceAt=0
+const departing=new Map()
 const boards=new Map()
+const swaps=new SwapFeedback()
 function unlock(){
   if(!sound||!window.AudioContext)return
   audio??=new AudioContext()
   music??=createMusic(audio)
   if(audio.state==='suspended')audio.resume().catch(()=>{})
 }
-function note(freq,delay=0,duration=.11,volume=.14){
+function note(freq,delay=0,duration=.11,volume=.14,end){
   if(!sound||audio?.state!=='running')return
   const t=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain()
   osc.type='triangle';osc.frequency.value=freq
+  if(end){
+    osc.frequency.setValueAtTime(freq,t)
+    osc.frequency.exponentialRampToValueAtTime(end,t+duration*.65)
+  }
   gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
   osc.connect(gain);if(globalThis.LANcadeAudio?.effects!==false)gain.connect(audio.destination);osc.start(t);osc.stop(t+duration)
 }
 // Schedule only the next beat, so a pause or a new round cannot leave a
 // long sequence playing. Concurrent groups each have their own note index.
 const played=new Map()
-const scale=[0,2,4,7,9]
-function popSounds(age){
-  if(state.paused||main.out)return
-  for(const m of main.motions){
-    if(m.kind!=='pop')continue
-    let n=played.get(m.serial)??0
-    while(n<m.count){
-      const delay=popAt(m,n+1)-(m.duration-m.left+age)
-      if(delay>50)break
-      if(delay>=-45){
-        const pitch=scale[n%5]+12*Math.floor(n/5)+2*(m.chain-1)
-        const hz=(m.shock?523.25:329.63)*2**(Math.min(32,pitch)/12)
-        const at=Math.max(0,delay)/1000,last=n===m.count-1
-        note(hz,at,last ? .19 : .105)
-        if(last&&m.chain>=4){
-          note(hz/2,at,.28,.09)
-          if(m.chain>=5)note(hz/4,at,.34,.075)
-          if(m.chain>=7)note(hz*.75,at,.3,.06)
-          if(m.chain>=10)note(hz*.375,at,.42,.055)
-        }
-      }
-      n++
-    }
-    played.set(m.serial,n)
-  }
-  for(const id of played.keys())if(!main.motions.some(m=>m.serial===id))played.delete(id)
-}
 window.addEventListener('pointerdown',unlock)
 window.addEventListener('keydown',unlock)
 for(const b of document.querySelectorAll('.sound'))b.onclick=()=>{
@@ -107,18 +89,26 @@ function showResults(){
 }
 function connect(){
   if(!parent.PARTY)return location.replace('/?spiel=panic')
+  let first=true
   ws=parent.PARTY.gameSocket(window)
   ws.onmessage=e=>{
     const msg=JSON.parse(e.data)
     if(msg.you){you=msg.you;return}
+    if(msg.type==='swapResult'){
+      if(msg.round===state?.round&&!practice&&swaps.result(msg,performance.now()))note(286,0,.08,.07)
+      return
+    }
     if(msg.hint!==undefined)return notice(msg.hint<0?'Kein direkter Treffer. Hebe eine Reihe an.':'Tausche das markierte Paar!')
     const changed=msg.phase!==state?.phase||msg.round!==state?.round
     received=performance.now()
-    const news=rivalryNews(state,msg,you)
+    const live=!changed&&!first&&msg.phase==='running'
+    const news=first?[]:rivalryNews(state,msg,you)
+    first=false
     if(changed&&msg.phase!=='finished'){
       $('rivalNotice').hidden=true
       $('flights').replaceChildren()
-      finalAt=0
+      for(const canvas of departing.values())canvas.remove()
+      departing.clear()
     }
     if(news.length){
       clearTimeout(rivalTimer)
@@ -127,12 +117,14 @@ function connect(){
       rivalTimer=setTimeout(()=>$('rivalNotice').hidden=true,2400)
     }
     trackLosses(msg,received)
-    if(msg.phase==='running'&&msg.duelAt!=null&&(changed||state?.duelAt==null)){
-      const tumble=!changed&&!reducedMotion.matches&&msg.players.some(p=>losses.get(p.id)===received)
-      finalAt=received+(tumble?LOSS_MS:0)
-    }
+    const wasPracticing=!!practice
     state=msg
-    if(changed||state.paused)pendingMoves=[]
+    if(practice&&(changed||!canPractice(state,you)))setPractice(null)
+    if(changed||state.paused){
+      pendingMoves=[]
+      swaps.reset()
+    }
+    if(changed)$('rescue').hidden=true
     if(changed){
       report.stop()
       showResultsAt=0
@@ -147,13 +139,14 @@ function connect(){
       if(state.phase==='finished'){
         // The server has already settled the round. Only defer its presentation.
         const end=Math.max(...losses.values())+LOSS_MS
-        if(end>received){
+        if(end>received&&!wasPracticing){
           showResultsAt=end
           main=state.players.find(p=>p.id===main.id)
           $('play').hidden=false
           $('results').hidden=true
           $('play').querySelector('.controls').hidden=true
           $('pause').hidden=$('reset').hidden=$('fast').hidden=true
+          $('practice').hidden=true
           $('banner').hidden=true
           $('score').textContent=main.score.toLocaleString('de-DE')
           if(state.mode==='time'&&state.elapsed>=120000)$('clock').textContent='0:00'
@@ -161,11 +154,14 @@ function connect(){
       }
     }
     if(state.phase==='waiting')menu()
-    else if(state.phase==='running')update()
+    else if(state.phase==='running')update(live)
     else if(!changed&&!showResultsAt)report.update(state,you,received)
   }
   ws.onclose=e=>{
     releaseControls()
+    swaps.reset()
+    if(practice)setPractice(null)
+    $('practice').hidden=true
     pendingMoves=[]
     music?.(null)
     if(e.code===4002)return notice('Das Spiel ist in einem anderen Tab geöffnet.')
@@ -281,10 +277,12 @@ function menu(){
   const grace=((battle?d.battle:d.solo)/1000).toLocaleString(english?'en':'de-DE')
   $('levelInfo').textContent=d.colors+(english?' colors':' Farben')+(mode==='training'?'':' · '+grace+(english?' s to recover':' s Rettung'))
   $('speed').value=state.startLevel
-  const pace=(riseMs(state.startLevel)/1000).toFixed(2)
+  const pace=(riseMs(state.startLevel,mode)/1000).toFixed(2)
   $('pace').textContent=english?pace+' s per row':pace.replace('.',',')+' s pro Reihe'
   const guide=$('modeGuide')
-  if(guide.textContent!==modeGuides[mode])guide.textContent=modeGuides[mode]
+  const help=modeGuides[mode]+(players.length>=3&&['time','royale'].includes(mode)?
+    ' Nach deinem Aus kannst du zuschauen oder ohne Wertung Ketten üben.':'')
+  if(guide.textContent!==help)guide.textContent=help
   botMenu()
   balanceMenu()
   for(const b of modes){
@@ -345,6 +343,15 @@ function keys(){
 function watching(){return main.id!==you||main.out}
 function watchHint(){
   const label=id=>party.keys.padLabel('panicWatch',id)
+  $('practice').textContent=practice?'Zuschauen':'Üben'
+  if(padActive&&!$('practice').hidden&&watchLayout.practice){
+    $('practice').textContent+=' · '+(practice?party.keys.padLabel('panic','back'):label('practice'))
+  }
+  if(practice){
+    $('rule').textContent=padActive?party.keys.padLabel('panic','hint')+' Aufgabe · '+party.keys.padLabel('panic','back')+' Zuschauen':
+      'Die Runde läuft weiter. Mit Esc kehrst du zur Liveansicht zurück.'
+    return
+  }
   const hints=['Du schaust zu.']
   if(padActive&&watchLayout.preview){
     if(others.length>1)hints.push(label('left')+' / '+label('right')+' Feld wählen')
@@ -357,12 +364,18 @@ window.addEventListener('lancade-keys',()=>{keys();releaseControls()})
 keys()
 $('preview').onclick=()=>$('preview').close()
 $('preview').onclose=()=>{
-  if(state.phase==='running'&&watching()&&padActive){
-    others.find(o=>o.id===$('preview').dataset.id)?.c.focus()
-  }else document.activeElement?.blur()
+  if(state.phase==='running'&&watching()&&!practice){
+    const selected=others.find(o=>o.id===$('preview').dataset.id&&!o.c.hidden)
+    if(!selected||padActive){
+      (selected??others.find(o=>!o.c.hidden))?.c.focus({preventScroll:true})
+      return
+    }
+  }
+  document.activeElement?.blur()
 }
 function setup(){
   played.clear()
+  hudValues.clear()
   main=state.players.find(p=>p.id===you)||state.players[0]
   lastScore=main.score;lastCount=0
   others=state.players.filter(p=>p!==main).map(p=>{
@@ -379,7 +392,15 @@ function setup(){
     }
     return {id:p.id,c}
   })
-  $('rivals').replaceChildren(...others.map(o=>o.c))
+  // Keep the seat visible even when incoming blocks take over the name rail.
+  $('rivals').replaceChildren(...others.map(({id,c})=>{
+    if(state.mode!=='royale'||others.length<2)return c
+    const seat=document.createElement('div')
+    seat.className='seat'
+    seat.dataset.seat='#'+(state.players.findIndex(p=>p.id===id)+1)
+    seat.append(c)
+    return seat
+  }))
   boards.clear()
   boards.set(main.id,field)
   for(const {id,c} of others)boards.set(id,c)
@@ -387,8 +408,11 @@ function setup(){
   $('rivals').style.setProperty('--cols',others.length<=1?1:others.length<=4?2:others.length<=9?3:4)
   $('play').className=others.length===1?'multi duel':others.length?'multi':''
   $('mode').textContent=titles[state.mode]
-  $('targetRole').textContent='Ziel'
-  $('attackerRole').textContent='Angreifer'
+  $('direction').textContent=main.id===you?'→ du →':'→ '+main.name+' →'
+  for(const id of ['attacker','target']){
+    delete $(id).dataset.player
+    $(id).classList.remove('changed')
+  }
   $('clockLabel').textContent=state.mode==='time'?'Restzeit':'Zeit'
   $('trainingResult').hidden=!host||state.mode!=='training'
   $('hint').hidden=state.mode!=='training'
@@ -401,58 +425,104 @@ function setup(){
     state.mode==='time'?'Sammle in zwei Minuten möglichst viele Punkte. Vierer und Ketten stoppen den Anstieg. Die Uhr läuft weiter.':
     'Vierer und Ketten stoppen den Anstieg. Am oberen Rand bleiben dir '+(main.grace/1000).toLocaleString('de-DE')+' s für die Rettung.'
 }
-function updateTargets(){
+// Compare the source strings. The shared translator may already have
+// replaced the visible text between two 20 ms snapshots.
+const hudValues=new Map()
+function hudText(id,value){
+  const text=String(value)
+  if(hudValues.get(id)===text)return
+  hudValues.set(id,text)
+  $(id).textContent=text
+}
+function setHidden(el,hidden){
+  if(el.hidden!==hidden)el.hidden=hidden
+}
+function updateTargets(live){
   const {players}=state
   const finale=$('play').classList.contains('finale')
   const left=finale&&main.out?players.find(p=>!p.out):main
-  const target=players.find(p=>p.id===left.target)
+  const target=left?.target&&players.find(p=>p.id===left.target)
   const attacker=finale?left:players.find(p=>p.target===main.id)
-  $('links').hidden=!target
-  if(target){
-    $('target').textContent=target.name
-    $('attacker').textContent=attacker.name
+  setHidden($('links'),!target)
+  if(target&&attacker){
+    for(const [id,p] of [['target',target],['attacker',attacker]]){
+      const el=$(id)
+      if(el.dataset.player!==p.id){
+        if(live&&!finale&&el.dataset.player){
+          el.classList.add('changed')
+          clearTimeout(el.highlight)
+          el.highlight=setTimeout(()=>el.classList.remove('changed'),1600)
+        }else el.classList.remove('changed')
+        el.dataset.player=p.id
+        el.previousElementSibling.dataset.seat='#'+(players.indexOf(p)+1)
+        hudText(id,p.name)
+        el.title=p.name
+      }
+    }
   }
-  if(finale)$('mode').textContent=state.elapsed-state.duelAt>=FINAL_RAMP_MS?'Finale · Tempo ↑':'Finale'
+  if(finale)hudText('mode',state.elapsed-state.duelAt>=FINAL_RAMP_MS?'Finale · Tempo ↑':'Finale')
   for(const {id,c} of others){
     const role=finale?(id===target?.id?'rival':'finalist'):id===target?.id?'target':id===attacker?.id?'attacker':''
     if(c.dataset.role!==role)c.dataset.role=role
   }
-  $('fast').hidden=!host||!players.every(p=>p.out||p.cpuLevel!==undefined)
-  $('fast').textContent=state.fast?'Normales Tempo':'Bot-Finale vorspulen · '+FAST_FORWARD+'×'
+  setHidden($('fast'),!host||!players.every(p=>p.out||p.cpuLevel!==undefined))
+  setHidden($('practice'),!canPractice(state,you))
+  hudText('fast',state.fast?'Normales Tempo':'Bot-Finale vorspulen · '+FAST_FORWARD+'×')
 }
-function enterFinale(){
-  finalAt=0
+function enterFinale(announce){
   const live=state.players.filter(p=>!p.out)
   if(live.length!==2)return
+  const refocus=$('preview').open||document.activeElement?.classList.contains('other')
   $('preview').close()
   $('play').classList.add('finale')
-  $('play').classList.toggle('finalWatch',main.out)
+  $('rivals').replaceChildren(...others.map(o=>o.c))
+  $('attacker').classList.remove('changed')
+  $('target').classList.remove('changed')
+  $('play').classList.toggle('fromRing',!watching()&&state.players.length>2)
+  $('play').classList.toggle('finalWatch',main.out&&!practice)
+  $('direction').textContent='VS'
+  if(announce){
+    $('play').classList.add('announce')
+    note(784,0,.24,.1)
+    for(const [id,time] of losses){
+      if(received-time>=LOSS_MS)continue
+      const c=document.createElement('canvas')
+      c.className='departure'
+      c.setAttribute('aria-hidden','true')
+      c.style.setProperty('--slot',departing.size)
+      departing.set(id,c)
+      boards.set(id,c)
+      $('play').append(c)
+    }
+  }
   for(const {id,c} of others)c.hidden=!live.some(p=>p.id===id)
+  if(refocus&&!practice)others.find(o=>!o.c.hidden)?.c.focus({preventScroll:true})
   $('rivals').scrollTop=0
-  updateTargets()
   if(watching())watchHint()
   else $('rule').textContent='Nach einer Minute steigt das Tempo im Finale alle drei Sekunden um eine zusätzliche Stufe.'
 }
-function update(){
+function update(live){
   const prior=main
   main=state.players.find(p=>p.id===main.id)
   const {elapsed,paused,mode}=state
-  if(paused||main.out)releaseControls()
+  if(paused||main.out&&!practice)releaseControls()
+  if(main.out&&!prior.out)swaps.reset()
   pendingMoves=pendingMoves.filter(m=>m.seq>main.cursorSeq)
   const fastHidden=$('fast').hidden
-  updateTargets()
+  if(state.duelAt!=null&&!$('play').classList.contains('finale'))enterFinale(live)
+  updateTargets(live)
   if(watching()&&(prior.out!==main.out||fastHidden!==$('fast').hidden||prior===main))watchHint()
   const seconds=mode==='time'?Math.ceil((120000-Math.max(0,elapsed))/1000):Math.floor(Math.max(0,elapsed)/1000)
-  $('clock').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
-  $('score').textContent=main.score.toLocaleString('de-DE')
-  $('level').textContent=main.level+(main.handicap?' · '+signed(main.handicap):'')
-  $('chain').textContent='×'+main.best
-  $('pause').textContent=paused?'Weiter':'Pause'
-  $('pause').disabled=elapsed<0
-  $('play').querySelector('.controls').hidden=watching()
+  hudText('clock',Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'))
+  hudText('score',main.score.toLocaleString('de-DE'))
+  hudText('level',main.level+(main.handicap?' · '+signed(main.handicap):''))
+  hudText('chain','×'+main.best)
+  hudText('pause',paused?'Weiter':'Pause')
+  if($('pause').disabled!==(elapsed<0))$('pause').disabled=elapsed<0
+  setHidden($('play').querySelector('.controls'),watching())
   const count=Math.max(0,Math.ceil(-elapsed/1000))
-  $('banner').hidden=!paused&&!count
-  $('banner').textContent=paused?'Pause':count
+  setHidden($('banner'),!paused&&!count)
+  hudText('banner',paused?'Pause':count)
   if(count!==lastCount){note(count?392:784,0,.26);lastCount=count}
   if(main.incoming>prior.incoming){note(208);note(156,.1)}
   if(main.score!==lastScore){
@@ -462,14 +532,59 @@ function update(){
   }
 }
 const field=$('field')
+function setPractice(next){
+  releaseControls()
+  swaps.reset()
+  pendingMoves=[]
+  practice=next
+  played.clear()
+  practiceAt=performance.now()
+  $('play').classList.toggle('practicing',!!practice)
+  $('play').classList.toggle('finalWatch',!practice&&main.out&&$('play').classList.contains('finale'))
+  $('task').hidden=!practice
+  field.setAttribute('aria-label',practice?'Übung · ohne Wertung':'Spielfeld')
+  if(state.phase==='running')watchHint()
+}
+$('practice').onclick=()=>{
+  if(canPractice(state,you)&&ws.readyState===1)setPractice(practice?null:new Practice())
+}
+$('retry').onclick=()=>{
+  if(practice)setPractice(new Practice(practice.index+Number(practice.done&&practice.solved)))
+}
+function drawPractice(now,playing){
+  const {board}=practice
+  if(playing&&!$('preview').open&&!$('cancel').open){
+    practice.advance(Math.max(0,now-practiceAt))
+    popSounds(played,board.motions,practice.carry,note)
+  }
+  practiceAt=now
+  const success=practice.done&&practice.solved
+  hudText('goal',practice.done?(success?'Kette geschafft!':'Keine Züge mehr'):'Schaffe eine Zweierkette')
+  hudText('taskHelp',success?'Der zweite Treffer kam durch das Nachrutschen.':
+    'Räume drei Steine ab, damit beim Nachrutschen ein zweiter Treffer entsteht.')
+  hudText('retry',(success?'Nächste Aufgabe':'Neu starten')+(padActive?' · '+party.keys.padLabel('panic','hint'):''))
+  draw(field,practice.view(),practice.elapsed,practice.carry,true,null,swaps.current(now,board,practice.elapsed))
+}
 function input(action,pos){
+  if(practice){
+    if(state.paused||$('cancel').open||$('preview').open||!practice.left||practice.solved)return
+    if(action!=='swap')return practice.input(action,pos)
+    const swapId=swaps.request(pos??practice.board,performance.now())
+    practice.input(action,pos,(status,index)=>{
+      if(swaps.result({swapId,status,index,rowSeq:practice.board.rowSeq,at:practice.elapsed},performance.now()))note(286,0,.08,.04)
+    })
+    return
+  }
   if(state?.phase!=='running'||main.id!==you||main.out||state.paused||state.elapsed<0||$('cancel').open)return
   if(directions.includes(action)){
     pos={seq:++seq}
     pendingMoves.push({seq,action})
   }else if(pos?.x!==undefined)pendingMoves=[]
-  send('input',{action,...pos})
-  if(action==='swap')note(286,0,.08)
+  if(action==='swap'){
+    if(ws.readyState!==1)return
+    const swapId=swaps.request(pos??predicted(),performance.now())
+    send('input',{action,...pos,swapId,round:state.round})
+  }else send('input',{action,...pos,round:state.round})
 }
 let repeat,seq=0,pendingMoves=[]
 const directions=['left','right','up','down'],held=new Map(),lifts=new Set()
@@ -481,10 +596,10 @@ function beginRaise(key){
   lifts.add(key)
 }
 function endRaise(key,cancel=false){
-  if(lifts.delete(key)&&!lifts.size)send('input',{action:'raiseEnd',held:!cancel})
+  if(lifts.delete(key)&&!lifts.size)send('input',{action:'raiseEnd',held:!cancel,round:state.round})
 }
 function releaseControls(){
-  clearTimeout(repeat);held.clear()
+  clearTimeout(repeat);held.clear();drag=null
   for(const key of lifts)endRaise(key,true)
 }
 function move(delay){
@@ -506,32 +621,37 @@ window.addEventListener('keyup',e=>{
 window.addEventListener('keydown',e=>{
   if(padActive){padActive=false;keys()}
   if(state?.phase!=='running'||e.metaKey||e.altKey||$('cancel').open||$('preview').open)return
+  if(practice&&e.code==='Escape'){
+    e.preventDefault();setPractice(null);return
+  }
   if(e.ctrlKey&&e.code!=='ControlLeft'&&e.code!=='ControlRight')return
   const action=party.keys.action('panic',e.code)
   if(!action)return
   e.preventDefault()
-  if(e.repeat||state.paused||state.elapsed<0||main.out)return
-  if(action==='raise')beginRaise(e.code)
+  if(e.repeat||state.paused||state.elapsed<0||watching()&&!practice)return
+  if(action==='raise'&&!practice)beginRaise(e.code)
   else if(directions.includes(action)){
     held.set(e.code,action);move(120)
   }else input(action)
 })
 field.onpointerdown=e=>{
-  if(drag||e.button!==0||main.out||main.id!==you)return
+  if(drag||e.button!==0||watching()&&!practice)return
   const r=field.getBoundingClientRect(),tile=r.width/6.2
-  const x=Math.floor((e.clientX-r.left)/tile-.1),y=Math.floor((e.clientY-r.top)/tile-.7+main.rise)
+  const x=Math.floor((e.clientX-r.left)/tile-.1),y=Math.floor((e.clientY-r.top)/tile-.7+(practice?.board??main).rise)
   if(x<0||x>=6||y<0||y>=12)return
   field.setPointerCapture(e.pointerId)
-  drag={x,y,id:e.pointerId,start:e.clientX,tile}
+  drag={x,y,id:e.pointerId,start:e.clientX,tile,rowSeq:(practice?.board??main).rowSeq}
 }
 field.onpointercancel=()=>drag=null
 field.onpointerup=e=>{
   if(!drag||drag.id!==e.pointerId)return
-  const {x,y,start,tile}=drag,dx=e.clientX-start
+  const {x,y,start,tile,rowSeq}=drag,dx=e.clientX-start
+  const cursor=practice?.board??main
+  const currentY=rowSeq===undefined?y:y-(cursor.rowSeq-rowSeq)
   drag=null
-  if(Math.abs(dx)>tile*.23)input('swap',{x:x-(dx<0?1:0),y})
-  else if(main.y===y&&(main.x===x||main.x+1===x))input('swap',{x:main.x,y})
-  else input('select',{x:Math.min(4,x),y})
+  if(Math.abs(dx)>tile*.23)input('swap',{x:x-(dx<0?1:0),y,rowSeq})
+  else if(cursor.y===currentY&&(cursor.x===x||cursor.x+1===x))input('swap',{x:cursor.x,y,rowSeq})
+  else input('select',{x:Math.min(4,x),y,rowSeq})
 }
 function padMenu(action,root){
   if(root.id==='statistics'){
@@ -589,6 +709,12 @@ const gamepad=createGamepad({
     if(state.phase==='waiting')return padMenu(action,$('menu'))
     if(state.phase==='finished')return padMenu(action,$('results'))
     if(action==='pause'&&!$('pause').hidden)return $('pause').click()
+    if(practice){
+      if(action==='back')return setPractice(null)
+      if(action==='hint')return $('retry').click()
+      return input(action)
+    }
+    if(action==='practice'&&!$('practice').hidden)return $('practice').click()
     if(action==='back'&&!$('reset').hidden)return $('reset').click()
     if(action==='fast'&&!$('fast').hidden)return $('fast').click()
     if(watching())return padWatch(action)
@@ -607,14 +733,13 @@ function pollPad(now){
     const dialog=document.querySelector('dialog[open]')
     if(dialog)mode=dialog.id
     else if(state.phase!=='running')mode=state.phase
-    else if(state.elapsed>=0)mode=watching()?'watch':state.paused?'paused':'play'
+    else if(state.elapsed>=0)mode=practice?'practice':watching()?'watch':state.paused?'paused':'play'
   }
-  gamepad(now,pads,mode,mode==='watch'?watchLayout:['play','paused'].includes(mode)?padLayout:menuLayout)
+  gamepad(now,pads,mode,mode==='watch'?watchLayout:['play','paused','practice'].includes(mode)?padLayout:menuLayout)
 }
 let lastPreview=0
 function frame(now){
   pollPad(now)
-  if(finalAt&&now>=finalAt&&state.phase==='running')enterFinale()
   const playing=state?.phase==='running'&&!state.paused&&state.elapsed>=0&&ws.readyState===1
   const finalists=state?.phase==='running'&&state.duelAt!=null?state.players.filter(p=>!p.out):[]
   const finale=finalists.length===2
@@ -624,12 +749,21 @@ function frame(now){
   if(state?.phase==='running'||showResultsAt){
     const age=state.paused?0:Math.min(state.fast?STEP:80,Math.max(0,now-received))*(state.fast?FAST_FORWARD:1)
     const clock=state.elapsed+age
-    if(!showResultsAt)popSounds(age)
+    if(playing&&!showResultsAt&&!practice&&!main.out)popSounds(played,main.motions,age,note)
     const loss=p=>losses.has(p.id)?Math.max(0,now-losses.get(p.id)):null
-    draw(field,predicted(),clock,age,true,loss(main))
+    const local=predicted()
+    const rescue=practice||showResultsAt||watching()?'':rescueAtClock(local,age)
+    setHidden($('rescue'),!rescue)
+    if(rescue)hudText('rescue',rescue)
+    if(practice)drawPractice(now,playing)
+    else draw(field,local,clock,age,true,loss(main),swaps.current(now,local,state.elapsed))
     function opponent(canvas,id){
       const p=state.players.find(p=>p.id===id)
       draw(canvas,p,clock,age,false,loss(p))
+    }
+    for(const [id,c] of departing){
+      if(now-losses.get(id)<LOSS_MS)opponent(c,id)
+      else{c.remove();departing.delete(id)}
     }
     if(state.duelAt!=null||others.length===1||now-lastPreview>=65){
       for(const {id,c} of others)if(!c.hidden)opponent(c,id)

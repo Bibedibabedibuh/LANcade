@@ -6,6 +6,7 @@ import {achievements,achievementPoints,scoreAt} from './results.js'
 import {bitmap,sprite,terrain,prepareBoss} from './art.js'
 import {render,drawBorders,clock,rankLayout,rankAt,drawRanks,interpolateBots,animateGhosts} from './render.js'
 import {sound} from './sound.js'
+import {specialFeedback} from './special.js'
 import {showRace} from './rank-plot.js'
 import {pickupIcon} from './pickups.js'
 
@@ -64,7 +65,9 @@ function fitHud(){
 new ResizeObserver(fitHud).observe(canvas)
 window.addEventListener('resize',fitHud)
 let state,ws,target,previous='',padTarget=false,dirty=false,manualTarget=false
-let targetRoll
+let targetRoll,targetUntil=0
+const special=specialFeedback()
+let showingSpecial=false
 const send=(type,data={})=>{if(ws?.readyState===1)ws.send(JSON.stringify({type,...data}))}
 function node(tag,text,parent){
   const n=document.createElement(tag)
@@ -79,15 +82,15 @@ function bonusInfo(){
   if(!state)return
   const {phase,settings:s,time}=state
   const preview=phase==='lobby'
-  const endless=preview&&s.mode==='endless'
-  const unit=achievementPoints(preview?(endless?0:s.minutes*60):time)
-  const prefix=preview?(endless?'Endless · Startwert':'Bei '+s.minutes+' min'):phase==='running'?'Aktuell':'Rundenende'
+  const survival=preview&&s.mode==='survival'
+  const unit=achievementPoints(preview?(survival?0:s.minutes*60):time)
+  const prefix=preview?(survival?'Survival · Startwert':'Bei '+s.minutes+' min'):phase==='running'?'Aktuell':'Rundenende'
   const solo=state.rows.length===1
   const text=prefix+' · '+formatPoints(unit)+(solo?' Punkte für den ersten Titel':' Punkte pro Titel · bis zu '+formatPoints(unit*3)+' Punkte')
   if(text===lastBonusInfo)return
   lastBonusInfo=text
   el('bonusDetails').textContent=text
-  if(preview)el('bonusPreview').textContent=endless?'Achievements · ab 500 Punkten pro Titel · 250 Punkte pro Minute':'Achievements · '+text
+  if(preview)el('bonusPreview').textContent=survival?'Achievements · ab 500 Punkten pro Titel · 250 Punkte pro Minute':'Achievements · '+text
   goals.forEach((line,i)=>{
     const a=achievements[i]
     line.textContent=a.name+' · '+a.goal+' (+'+formatPoints(unit)+')'
@@ -106,7 +109,7 @@ const lootTip='Bei Rückstand geben Kapseln und Reparaturen zusätzlich eine Nov
 const rankTip='Bots und automatische Zielwahl greifen häufiger die vorderen Plätze an. Du kannst dein Ziel weiterhin selbst wählen.'
 function setupTips(s,solo){
   return {
-    minutes:s.mode==='endless'?'In Endless läuft die Runde, bis der Host sie beendet.':
+    minutes:s.mode==='survival'?'Kein Zeitlimit. Das letzte Schiff gewinnt. Solo spielst du bis zum letzten Abschuss.':
       'Die Uhr startet nach dem Countdown und läuft auch während des Wiedereinstiegs weiter. Der Host kann die Runde früher beenden.',
     respawn:'So lange pausiert deine Strecke nach einem Abschuss. Du verlierst rund 35 % deiner Ausbaustufen, auf Bullet Hell 50 %. Nach dem Wiedereinstieg hast du acht Sekunden für die Bergung.',
     difficulty:'Höhere Stufen erhöhen Feuerrate und Schusstempo der Gegner im Level. Die Stärke der Bots wählst du separat.',
@@ -177,6 +180,7 @@ const menu=roomMenu({
     'Das Flughandbuch unter Hilfe erklärt Waffen und Wertung. Im Teammodus müssen beide Teams besetzt sein.'],
   settings:{defaults:()=>ruleDefaults,apply(values,now){
     for(const key of Object.keys(ruleDefaults)){
+      if(key==='mode'&&!Object.hasOwn(modes,values[key]))continue
       if(typeof values[key]===typeof ruleDefaults[key]&&values[key]!==now[key])send('config',{key,value:values[key]})
     }
   }}
@@ -205,13 +209,13 @@ function hangar(){
   const solo=rows.length===1,tips=setupTips(s,solo)
   updateChoices(s,host,solo)
   for(const [key,title,values] of [
-    ['minutes','Spielzeit',s.mode==='endless'?[[s.minutes,'Unbegrenzt']]:numbered(60,'min')],
+    ['minutes','Spielzeit',s.mode==='survival'?[[s.minutes,'Unbegrenzt']]:numbered(60,'min')],
     ['respawn','Neustart nach',numbered(15,'s')],
     ['difficulty','Gegner',list(difficulties)],['catchup','Aufholhilfe',list(catchup)]
   ]){
     const l=node('label',title,el(['respawn','catchup'].includes(key)?'flightRules':'settings'))
     l.dataset.tip=tips[key]
-    select(l,title,values,s[key],v=>send('config',{key,value:+v}),!host||key==='minutes'&&s.mode==='endless',tips[key],key)
+    select(l,title,values,s[key],v=>send('config',{key,value:+v}),!host||key==='minutes'&&s.mode==='survival',tips[key],key)
   }
   el('objective').textContent=modes[s.mode][1]
   el('pilots').replaceChildren()
@@ -252,11 +256,11 @@ const tools=el('guide').parentNode
 podium.extra.append(el('race'))
 function results(){
   const {rows,host,session,settings:{mode},report}=state
-  const unit={team:'Team',survival:'Meter',boss:'Bosse'}[mode]||'Punkte'
+  const unit={team:'Team',survival:'Flugzeit',boss:'Bosse'}[mode]||'Punkte'
   podium.actions.prepend(el('guide'))
   podium.update({count:rows.length,host,session,timing:report,awards:report.awards.map(a=>({...a,id:a.slot})),
     canAdvance:host||rows.some(p=>p.id===state.id),send,meta:modes[mode][0],identity:'Pilot',
-    again:host&&(()=>send('lobby')),columns:[mode==='team'?'Pilot':'Basis','Bonus',unit],
+    again:host&&(()=>send('lobby')),columns:mode==='survival'?['Punkte','Bonus',unit]:[mode==='team'?'Pilot':'Basis','Bonus',unit],
     rank:paid=>scoreAt(rows,mode,report.awards,paid).map(p=>({...p,own:p.id===state.id,partyId:p.id,id:p.slot,
       detail:'Level '+levelNumber(p.stage)+' · '+levels[p.stage][0]+' · '+ships[p.ship].name,
       hint:mode==='team'?(p.team?'Rot':'Blau'):'LV '+levelNumber(p.stage)+' · '+p.kills+' Abschüsse',
@@ -266,7 +270,7 @@ function results(){
         sprite(ship.getContext('2d'),'player',24,25,p.ship,1,0,pilotColor(p))
         return ship
       },
-      values:[mode==='team'?p.score:p.base,bonus(p.bonus),p.value]})),
+      values:mode==='survival'?[p.score,bonus(p.bonus),clock(p.outAt??state.time)]:[mode==='team'?p.score:p.base,bonus(p.bonus),p.value]})),
     summary:leaders=>rows.length===1?{label:'Soloflug'}:mode==='team'&&leaders.length<rows.length?
       {label:'Siegerteam',name:'Team '+(leaders[0].team?'Rot':'Blau'),info:leaders.map(p=>p.name).join(' · ')}:null,
     stats:(box,ranked)=>{
@@ -284,13 +288,18 @@ function results(){
 }
 function candidates(){
   const me=state.rows.find(a=>a.id===state.id)
+  if(me?.outAt!=null)return state.rows.filter(a=>a.outAt==null)
   return state.rows.filter(a=>a!==me&&!a.dead&&!a.lock&&(state.settings.mode!=='team'||a.team!==me?.team))
 }
-function nextTarget(){
-  manualTarget=true
-  const rows=candidates()
-  target=rows[(rows.findIndex(a=>a.id===target)+1)%rows.length]?.id
+function selectTarget(row){
+  target=row?.id
+  manualTarget=!!row
+  targetUntil=row?performance.now()+1650:0
   dirty=true
+}
+function nextTarget(){
+  const rows=candidates()
+  selectTarget(rows[(rows.findIndex(a=>a.id===target)+1)%rows.length])
 }
 function update(next){
   const changed=next.phase!==state?.phase
@@ -300,14 +309,23 @@ function update(next){
     frameSpan=botFrame?Math.max(16,Math.min(67,(next.time-state.time)*1000)):33
     receivedAt=now
   }
+  if(next.world?.slot!==state?.world?.slot){
+    if(!next.world?.observer||!state?.world?.observer)targetUntil=0
+    manualTarget=false
+    special.reset()
+    arrowMotion={}
+    ghostMotion={}
+  }
   if(changed||next.world?.attack<state?.world?.attack)targetRoll=Math.random()
   state=next
   const play=state.phase==='running'
-  el('stop').hidden=!play||!state.host
-  el('stop').disabled=!play||!(state.time>0)
+  el('stop').hidden=!play||!state.host||state.settings.mode==='survival'&&state.rows.length>1
+  el('stop').disabled=el('stop').hidden||!(state.time>0)
   if(state.phase==='lobby'||el('help').open)bonusInfo()
   el('status').hidden=true
   if(changed){
+    targetUntil=0
+    special.reset()
     document.body.classList.toggle('flying',play)
     el('hangar').hidden=state.phase!=='lobby'
     el('battle').hidden=!play
@@ -335,7 +353,12 @@ function update(next){
     prepareBoss(state.world.stage)
     terrain((state.world.stage+1)%levels.length)
     const available=candidates()
-    if(!available.some(a=>a.id===target)){
+    if(state.world.observer){
+      const watched=available.find(a=>a.slot===state.world.slot)
+      if(!manualTarget||!available.some(a=>a.id===target))target=watched?.id
+      manualTarget=true
+    }else if(!available.some(a=>a.id===target)){
+      targetUntil=0
       manualTarget=false
       target=available[0]?.id
     }
@@ -346,6 +369,7 @@ function update(next){
   else{
     results()
   }
+  if(special.update(state,performance.now()))sound.blocked()
   sound.update(state)
 }
 function connect(){
@@ -354,6 +378,10 @@ function connect(){
   sock.onmessage=e=>update(JSON.parse(e.data))
   sock.onclose=e=>{
     if(sock!==ws)return
+    targetUntil=0
+    special.reset()
+    reset()
+    dirty=true
     sound.update({phase:'disconnected'})
     el('status').hidden=false
     el('status').textContent='Verbindung getrennt'
@@ -364,6 +392,7 @@ el('start').onclick=()=>send('start')
 el('bot').onclick=()=>send('bot')
 el('stop').onclick=()=>{if(confirm('Runde jetzt beenden und Ergebnis werten?'))send('stop')}
 el('guide').onclick=()=>{
+  if(active())reset()
   bonusInfo()
   const guide=el('hangarGuide')
   guide.hidden=state?.phase!=='lobby'
@@ -379,6 +408,9 @@ el('guide').onclick=()=>{
     .map(([k,v])=>v+' '+party.keys.label('galaxy',k)).join('  ·  ')
   el('help').showModal()
 }
+el('help').addEventListener('close',()=>{
+  if(active())canvas.focus({preventScroll:true})
+})
 const enabled=id=>el(id).getAttribute('aria-pressed')==='true'
 const switches=['audio']
 const preferences=()=>Object.fromEntries(switches.map(k=>[k,enabled(k)]))
@@ -413,7 +445,9 @@ function input(){
   const text=JSON.stringify([keys,target])
   if(previous===text)return
   previous=text
-  send('input',{keys,target})
+  const specialId=state.world.observer?undefined:special.input(keys.includes('special'),performance.now())
+  if(specialId)dirty=true
+  send('input',{keys,target,specialId})
 }
 function reset(){previous='';sources.clear();input()}
 function bind(code,down){
@@ -436,11 +470,12 @@ window.addEventListener('pointerdown',sound.unlock)
 window.addEventListener('keydown',sound.unlock)
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
+  if(!active())return
   const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*640/b.width,y=(e.clientY-b.top)*360/b.height
   if(x>=W){
     const slot=rankAt(rankCells,x,y)
     const a=state.rows.find(row=>row.slot===slot)
-    if(candidates().includes(a)){manualTarget=true;target=a.id;input();dirty=true}
+    if(candidates().includes(a)){selectTarget(a);input()}
   }
 }
 canvas.onmousedown=e=>{
@@ -476,17 +511,24 @@ function pollPad(accept=true){
 function frame(now){
   if(state?.phase==='running'){
     pollPad()
-    const rows=displayedRows(now),display=rows===state.rows?state:{...state,rows}
+    const rows=displayedRows(now),specialHint=special.current(now)
+    const display=rows===state.rows&&!specialHint?state:{...state,rows,specialHint}
     const own=rows.find(p=>p.slot===state.world.slot)
     const visible=botFrame&&rows.some(p=>p.bot>=0&&ghostMotion.pilots?.has(p.slot))
     const sliding=rankCells.some(cell=>cell.moving)
     if(dirty||sliding)rankCells=rankLayout(display,shortcuts,now,rankCells)
-    if(dirty||visible||ghostsFading){
+    if(dirty||visible||ghostsFading||showingSpecial&&!specialHint){
+      showingSpecial=!!specialHint
       ghostsFading=animateGhosts(ghostMotion,rows,own,now)
       render(ctx,display,target,!LANcadeMotion.matches,hud,shortcuts,ghostMotion,rankCells)
       output.drawImage(ctx.canvas,0,0,canvas.width,canvas.height)
     }else if(sliding&&state.freeze===undefined)drawRanks(hud,display,target,shortcuts,rankCells)
-    if(rows.length>1&&(dirty||arrowsMoving||botFrame||ghostsFading))arrowsMoving=drawBorders(borders,display,arrowMotion,now,ghostMotion)
+    const expired=targetUntil>0&&now>=targetUntil
+    if(expired)targetUntil=0
+    if(rows.length>1&&(dirty||arrowsMoving||botFrame||ghostsFading||expired)){
+      const selected=targetUntil&&state.freeze==null?rows.find(a=>a.id===target):undefined
+      arrowsMoving=drawBorders(borders,display,arrowMotion,now,ghostMotion,selected)
+    }
     if(rows===state.rows)botFrame=null
     dirty=false
   }

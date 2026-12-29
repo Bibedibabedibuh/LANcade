@@ -64,10 +64,10 @@ export function createGamepad({press,release,connected}){
       for(const action of current){
         if(!last.has(action)){
           press(action)
-          if(action===next)repeatAt=now+(mode==='play'?120:310)
+          if(action===next)repeatAt=now+(mode==='play'||mode==='practice'?120:310)
         }else if(action===next&&repeatAt&&now>=repeatAt){
           press(action)
-          repeatAt=now+(mode==='play'?45:105)
+          repeatAt=now+(mode==='play'||mode==='practice'?45:105)
         }
       }
     }

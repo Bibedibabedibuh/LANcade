@@ -9,4 +9,7 @@ Start-hier.txt text eol=crlf
 *.ogg binary
 *.wav binary
 *.kart95 binary
+resources/turbo-rally/** binary
+resources/turbo-rally/sha256.json text eol=lf diff
+resources/turbo-rally/NOTICES.txt text eol=lf diff
 app/node_modules/ws/** linguist-vendored

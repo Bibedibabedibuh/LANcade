@@ -22,6 +22,72 @@ function storm(name,options={}){
   return m
 }
 
+test('Blitzduell pays simultaneous fourth rows once, including the final open tick',()=>{
+  for(const time of [49920,49960,50000,50040]){
+    const m=storm('Blitzduell')
+    m.elapsed=time-40
+    m.step(40)
+    for(const p of m.players.slice(0,2)){
+      const b=p.board
+      b.lines=3
+      b.spawn(1)
+      b.grid.fill(4,190,193)
+      b.grid.fill(4,197)
+      m.input(p,'drop')
+      assert.equal(b.lines,4)
+    }
+    const before=m.players.map(p=>p.board.score)
+    for(let i=0;i<80;i++)m.step(40)
+    const bonus=time<50000?1000:0
+    assert.deepEqual(m.players.map((p,i)=>p.board.score-before[i]),[bonus,bonus,0],'clear at '+time)
+  }
+})
+
+test('return flight starts at full duration independent of seat order',()=>{
+  for(const sender of [0,1])for(const rows of [0,2]){
+    const m=room(),p=m.players[sender],q=m.players[1-sender]
+    assert.ok(m.hit(p,rows?'Störreihen':'Frost',rows,q))
+    q.board.reflect=true
+    m.step(40)
+    const duration=rows?3000:1200
+    assert.equal((p.board.incoming||p.board.warning).ms,duration)
+    assert.equal(p.board.effects.Schutz,duration)
+    for(let t=40;t<duration;t+=40)m.step(40)
+    assert.equal(p.taken,0)
+    m.step(40)
+    assert.equal(p.taken,1)
+  }
+})
+
+test('solid floor alone cannot spend the one comeback opportunity',()=>{
+  const b=new Board(defaults,480)
+  b.spawn(2)
+  b.garbage(16,true)
+  b.checkChance()
+  assert.equal(b.chanceUsed,false)
+  b.grid[30]=1
+  b.checkChance()
+  assert.equal(b.chance.rows,2)
+  assert.ok(b.grid.slice(40).every(n=>n===FLOOR))
+})
+
+test('Fever and Goldrausch on the final drop pay exactly twice before awards',()=>{
+  const m=storm('Goldrausch',{goal:'score',minutes:1})
+  const p=m.players[0],b=p.board
+  m.elapsed=59960
+  m.chaos.end=60000
+  b.fever=40;b.spawn(2)
+  for(let i=180;i<200;i++)if(![4,5].includes(i%10))b.grid[i]=3
+  m.input(p,'drop')
+  m.step(40)
+  assert.equal(b.score,72+1800+9000)
+  assert.equal(m.phase,'finished')
+  const total=b.score+m.awards.filter(a=>a.id===p.id).reduce((v,a)=>v+a.points,0)
+  m.input(p,'drop');m.step(40)
+  assert.equal(p.total,total)
+  assert.equal(b.pieces,1)
+})
+
 test('all eight Fever, comeback and finale combinations keep the other rules intact',()=>{
   const keys=['fever','comeback','finale']
   for(const key of keys)assert.equal(defaults[key],true)

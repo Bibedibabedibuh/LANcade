@@ -1,4 +1,5 @@
 import {roomMusic} from './room-music.js'
+import {roomRating} from './room-rating.js'
 
 // Keep the native audio handlers, preferences and gamepad shortcuts. The
 // original locations are needed again when a round replaces the lobby.
@@ -50,6 +51,7 @@ export function roomTools({id,party,t,make,tabs,personal,main,localTools}){
   for(const control of localTools)move(control,stored)
   const audio=make('button','room-sound')
   toolbar.append(audio,stored)
+  const rating=roomRating(tabs,party,make,t)
   const music=roomMusic(id,audio,t)
   if(id==='triggerfriends')move(sound.closest('label'),stored)
   else if(id!=='rtminigolf')move(sound,stored)
@@ -62,10 +64,12 @@ export function roomTools({id,party,t,make,tabs,personal,main,localTools}){
       else anchor.after(control)
     }
     music.show(visible)
+    if(visible)rating.refresh()
   }
   return {show,dispose(){
     show(false)
     music.dispose()
+    rating.dispose()
     for(const {anchor} of moves)anchor.remove()
   }}
 }

@@ -1,3 +1,4 @@
+import {concealed} from './rules.js'
 // The same catalogue drives drops, the in-game guide, pickup feedback and HUD.
 export const items={
   bomb:['Doppellunte','Eine Bombe mehr, bis zu drei.'],
@@ -29,11 +30,13 @@ export const items={
 }
 // Row order in cards-vices.webp also determines each pickup's value.
 export const vices=['cigarette','beer','cannabis','whisky','pills','syringe']
+export const pickupStat={speed:'fast',bomb:'cap',power:'range',full:'range',life:'lives',refill:'lives'}
 export const vicePoints=id=>(vices.indexOf(id)+1)*100
 export const curses={slow:'Schneckentempo',rush:'Temporausch',auto:'Dauerfeuer',jam:'Luntensperre',short:'Miniflamme',ghost:'Geist'}
 export function useMode(s,p){
   if(!p?.alive)return
   if(s.bombs.some(b=>b.kicker===p.slot&&b.slide!=null))return 'stop'
-  if(p.glove&&s.bombs.some(b=>Math.abs(b.k%s.w-Math.round(p.x))+Math.abs(Math.floor(b.k/s.w)-Math.round(p.y))===1))return 'glove'
+  if(p.glove&&s.bombs.some(b=>!concealed(b,p.slot,s.t)&&
+    Math.abs(b.k%s.w-Math.round(p.x))+Math.abs(Math.floor(b.k/s.w)-Math.round(p.y))===1))return 'glove'
   if(p.remote&&s.bombs.some(b=>b.owner===p.slot&&b.remote))return 'remote'
 }

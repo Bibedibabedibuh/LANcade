@@ -22,7 +22,11 @@ let music=new Soundtrack(), muted=false
 let state,id,socket,stopping=false,connected=false,attempts=0,retry,noticeTimer
 let received=0,missUntil=0,lastCount,messageUntil=0,previousList='',direct=false
 let paintedTarget=null,paintedExtra=null,paintedAt=0
+let attempt=0,pendingShot,privateUntil=0
+const shotReplyTimeout=1500 // Allow for the return trip, including during automatic fire.
 let cursor,lastAim,aimSentAt=-Infinity
+let pan
+const handheld=navigator.userAgent.includes('LANcadeHandheld/1')
 const active=s=>s?.phase==='countdown'||s?.phase==='running'
 const self=()=>state?.players.find(p=>p.id===id&&!p.dnf)
 const estimate=()=>state.now+Math.min(125,performance.now()-received)
@@ -122,7 +126,7 @@ function updateKeys(){
   $('shootKey').textContent=label('shoot')
   $('zoomKey').textContent=label('zoom')
   $('trigger').textContent=' / '+label('shoot')+' · Esc für Maus'
-  range.down.clear()
+  range.down.clear();range.shooting=false;pan=null
   updatePadKeys()
 }
 updateKeys()
@@ -168,17 +172,20 @@ $('addBot').onclick=()=>send({type:'bot',level:Number($('botLevel').value)})
 function bindSpeed(key,slider,number,initial){
   const pad=key==='padSensitivity'
   const profile=party?.preferenceProfile??localName
-  function set(value,editing=false){
+  function set(value,editing=false,notify=true){
     if(!Number.isFinite(value))value=range[key]??initial
     range[key]=Math.round(10*Math.max(.1,Math.min(10,value)))/10
+    const changed=slider.valueAsNumber!==range[key]
     slider.value=range[key]
     if(!editing)number.value=range[key].toFixed(1)
     if(pad)setText($('padLive'),range[key].toFixed(1).replace('.',','))
     save(key,range[key],profile)
+    // Number fields and pad shortcuts also change the slider tracked by the profile.
+    if(notify&&changed)slider.dispatchEvent(new Event('change',{bubbles:true}))
     practice.reset(pad)
   }
   // Import the old display-name setting once, then follow the LANcade profile.
-  set(Number(read(key,profile)??read(key))||initial)
+  set(Number(read(key,profile)??read(key))||initial,false,false)
   slider.oninput=()=>set(slider.valueAsNumber)
   number.oninput=()=>{if(number.validity.valid)set(number.valueAsNumber,true)}
   number.onchange=number.onblur=()=>set(number.valueAsNumber)
@@ -200,7 +207,15 @@ function tune(open){
 $('tune').onclick=()=>tune($('tune').getAttribute('aria-expanded')!=='true')
 function settings(){
   const playing=active(state)
-  const mouse=playing&&self()&&!range.firstPerson&&!direct
+  const touch=playing&&self()&&!range.firstPerson&&handheld
+  const mouse=playing&&self()&&!range.firstPerson&&!direct&&!handheld
+  $('touchHint').hidden=!touch
+  if(touch){
+    const english=document.documentElement.lang==='en'
+    $('touchHint').textContent=state.stage===3
+      ?(english?'Swipe in zoom · Tap to shoot':'Im Zoom wischen · Tippen zum Schießen')
+      :(english?'Tap to shoot':'Tippen zum Schießen')
+  }
   tune(false)
   $('mouseTools').hidden=!mouse
   $('audio').hidden=range.locked
@@ -211,6 +226,7 @@ function settings(){
 }
 function padAim(enabled){
   if(range.gamepad===enabled)return
+  pan=null
   range.gamepad=enabled
   if(enabled){
     range.keyboard=false
@@ -220,7 +236,7 @@ function padAim(enabled){
 }
 let capturing=false
 async function capture(){
-  if(range.locked||direct||capturing)return
+  if(range.locked||direct||capturing||handheld)return
   tune(false)
   capturing=true
   try{
@@ -236,10 +252,12 @@ async function capture(){
   }finally{capturing=false}
 }
 function release(){
+  pan=null
   range.down.clear();range.shooting=false
   if(range.locked)document.exitPointerLock()
 }
 document.addEventListener('pointerlockchange',()=>{
+  pan=null
   cursor=null
   range.keyboard=false
   range.down.clear();range.shooting=false
@@ -252,6 +270,7 @@ document.addEventListener('mousemove',e=>{
   range.mouse(e)
 })
 window.addEventListener('blur',()=>{
+  pan=null
   cursor=null
   readPad(null,null)
   range.down.clear();range.shooting=false
@@ -266,29 +285,63 @@ $('start').onclick=e=>{
 $('resume').onclick=capture
 function zoom(){
   if(!active(state)||!self()||state.stage!==3||state.nextStageAt)return
+  pan=null
   range.cycle()
 }
 $('zoom').onclick=zoom
-function shoot(event){
+function shotWait(p,now,t){
+  // The prediction and the server deadline live on different clocks.
+  return Math.max(0,range.nextShot-t,Math.max(missUntil,p.cooldownUntil)-now)
+}
+function weaponStatus(p,wait){
+  const gauge=$('chamber')
+  const activeShot=p&&state.phase==='running'&&!state.nextStageAt
+  if(gauge.hidden!==!activeShot)gauge.hidden=!activeShot
+  const loading=activeShot&&wait>0
+  $('weapon').classList.toggle('loading',!!loading)
+  setText($('status'),!p?'Zuschauer':titles[gun()]+(loading&&state.stage===3?' · Laden':''))
+  const seconds=loading&&state.stage===3?Math.ceil(wait/100)/10:0
+  setText($('reloadTime'),seconds?seconds.toFixed(1).replace('.',document.documentElement.lang==='en'?'.':',')+' s':'')
+  if(!activeShot)return
+  const percent=loading?Math.max(0,Math.floor(100*(1-wait/cooldown(state.stage,p.side)))):100
+  if(gauge.getAttribute('aria-valuenow')!==String(percent)){
+    gauge.setAttribute('aria-valuenow',percent)
+    gauge.style.setProperty('--ready',percent+'%')
+  }
+}
+function shoot(event,tap){
   if(!connected||state?.phase!=='running'||state.nextStageAt)return
   const p=self(),now=estimate(),t=performance.now()
-  if(!p||t<range.nextShot||now<Math.max(missUntil,p.cooldownUntil))return
+  if(!p||shotWait(p,now,t)>0)return
   let point=range.point(t,event)
   if(!point)return
   const extra=contains(paintedExtra,point,sizeOf(paintedExtra,p,now))
   const target=extra?paintedExtra:paintedTarget
+  if(tap&&target?.id!==tap.targetId)return
   if(!extra&&!range.firstPerson&&effect(p,'magnet',now)&&contains(target,point,1.55)){
     point={x:point.x+(target.x-point.x)*.36,y:point.y+(target.y-point.y)*.36}
   }
   range.nextShot=t+cooldown(state.stage,p.side)
   range.fire(t,gun())
   music.effect('shoot',gun())
+  clearPrivateShot()
+  pendingShot={attempt:++attempt,targetId:target?.id??null,at:t}
+  weaponStatus(p,range.nextShot-t)
   // Match a moving plate to the actual frame the player saw. Never transfer
   // a click to a different target received between two animation frames.
-  send({type:'shoot',roundId:state.roundId,targetId:target?.id??null,
+  send({type:'shoot',roundId:state.roundId,leg:state.leg,targetId:pendingShot.targetId,attempt,
     aimAt:target?.motion?paintedAt:undefined,...point})
 }
+function movePan(e){
+  if(!pan||pan.id!==e.pointerId)return
+  const dx=e.clientX-pan.x,dy=e.clientY-pan.y
+  if(!pan.dragged&&Math.hypot(dx,dy)<6)return
+  pan.dragged=true
+  range.pan(dx,dy)
+  pan.x=e.clientX;pan.y=e.clientY
+}
 $('range').addEventListener('pointermove',e=>{
+  if(pan){movePan(e);return}
   if(e.isPrimary&&!range.firstPerson)cursor={clientX:e.clientX,clientY:e.clientY}
 })
 $('range').addEventListener('pointerleave',()=>{cursor=null})
@@ -296,21 +349,42 @@ $('range').addEventListener('pointerdown',e=>{
   if(!e.isPrimary||!active(state)||!self())return
   e.preventDefault()
   padAim(false)
-  if(e.pointerType==='mouse'&&!range.locked&&!direct){capture();return}
+  if(e.pointerType==='mouse'&&!range.locked&&!direct&&!handheld){capture();return}
   if(e.button===2){zoom();return}
   if(e.button!==0)return
-  if(!range.locked)range.keyboard=false
+  if(!range.locked&&range.keyboard){
+    range.keyboard=false
+    range.down.clear()
+    settings()
+  }
   range.shooting=range.locked&&state.stage===2
+  if(range.zoom&&!range.locked){
+    // Only release can distinguish tapping from dragging the scope.
+    cursor=null
+    const point=range.point(performance.now(),e)
+    const extra=point&&contains(paintedExtra,point,sizeOf(paintedExtra))
+    pan={id:e.pointerId,x:e.clientX,y:e.clientY,targetId:(extra?paintedExtra:paintedTarget)?.id}
+    if(e.isTrusted)range.canvas.setPointerCapture(e.pointerId)
+    return
+  }
   shoot(e)
 })
 window.addEventListener('pointerup',e=>{
   range.shooting=false
+  if(!pan||pan.id!==e.pointerId)return
+  movePan(e)
+  const tap=pan
+  pan=null
+  if(!tap.dragged)shoot(e,tap)
 })
-window.addEventListener('pointercancel',()=>{range.shooting=false})
+window.addEventListener('pointercancel',()=>{pan=null;range.shooting=false})
+$('range').addEventListener('lostpointercapture',()=>{pan=null})
+window.addEventListener('resize',()=>{pan=null})
 $('range').addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
   if(!active(state)||!self()||e.defaultPrevented||e.metaKey||e.altKey||(e.ctrlKey&&!e.code.startsWith('Control'))||e.target.tagName==='INPUT')return
   if(e.code==='Escape'){
+    pan=null
     padAim(false)
     range.keyboard=false;range.shooting=false;range.down.clear();settings()
     return
@@ -319,6 +393,7 @@ window.addEventListener('keydown',e=>{
   if(!action)return
   e.preventDefault()
   if(e.repeat)return
+  pan=null
   padAim(false)
   if(action==='zoom'){zoom();return}
   range.keyboard=true
@@ -338,6 +413,74 @@ function feedback(message,kind='',ms=1600,source){
   else setText($('feedback'),message)
   $('feedback').className=kind
   messageUntil=performance.now()+ms
+}
+function clearPrivateShot(){
+  privateUntil=0
+  pendingShot=null
+  $('lateShot').replaceChildren()
+}
+function privateShot(msg){
+  const t=performance.now(),p=self()
+  if(!pendingShot||state.phase!=='running'||!p||t-pendingShot.at>shotReplyTimeout||
+     (msg.attempt!==undefined&&msg.attempt!==pendingShot.attempt))return
+  const box=$('lateShot')
+  const miss=msg.type==='miss'
+  if(miss){
+    box.textContent='Daneben!'
+  }else{
+    if(msg.roundId!==state.roundId||msg.leg!==state.leg||!pendingShot.targetId||
+       msg.targetId!==pendingShot.targetId)return
+    const winner=state.players.find(q=>q.id===msg.winnerId)
+    if(msg.winnerId!==null&&!winner)return
+    if(winner)box.replaceChildren('Schon getroffen',' · ',playerName(winner))
+    else box.textContent='Ziel abgelaufen'
+    // Release only this prediction. A confirmed cooldown still takes precedence.
+    range.nextShot=0
+    weaponStatus(p,shotWait(p,estimate(),t))
+  }
+  pendingShot=null
+  box.classList.toggle('miss',miss)
+  box.style.opacity=1
+  privateUntil=t+(miss?450:1000)
+}
+function shotStatistics(rows,byId,unit){
+  const players=[...rows.map(r=>byId.get(r.id)),...state.players.filter(p=>p.dnf)]
+  const labels=['Name','Trefferquote','Pistole','Gewehr','AWP','Beste Serie','Bestzeit','Ø Reaktion','Fehlschüsse','Totenkopf','Sabotagen','Rundensiege',unit]
+  const samples=players.map(p=>p.marks?[{hits:p.marks.hits,shots:p.shots},...p.marks.weapons]:[])
+  const percent=({hits,shots})=>shots?(100*hits/shots).toLocaleString(document.documentElement.lang,{maximumFractionDigits:1})+' %':'–'
+  const table=statistics(labels,players.map((p,i)=>{
+    const m=p.marks
+    const average=m?.timedHits?Math.round(m.totalMs/m.timedHits):null
+    return {values:[p.name,...(m?samples[i].map(percent):['–','–','–','–']),m?.longest,best(p.bestMs),best(average),
+      p.misses,m?.skulls,m?.sabotages,rows[i]?.values[0]??'–',p.score]}
+  }))
+  table.className='aimStats'
+  const detail=(cell,text)=>{
+    const sub=document.createElement('small')
+    sub.textContent=text
+    cell.append(sub)
+  }
+  players.forEach((p,i)=>{
+    const row=table.tBodies[0].rows[i],cells=row.cells
+    if(p.id===id)row.classList.add('own')
+    cells[0].setAttribute('translate','no')
+    const name=document.createElement('bdi')
+    name.textContent=p.name
+    cells[0].replaceChildren(name)
+    detail(cells[0],(p.dnf?'DNF':'#'+rows[i].rank)+' · '+p.side.toUpperCase())
+    samples[i].forEach(({hits,shots},j)=>{
+      const gun=j===2?(p.side==='ct'?'M4':'AK')+' · ':''
+      detail(cells[j+1],gun+hits+'/'+shots)
+    })
+    // Keep headers next to their values when the table wraps on a phone.
+    for(let j=1;j<cells.length;j++){
+      const label=document.createElement('span')
+      label.textContent=labels[j]
+      label.setAttribute('aria-hidden','true')
+      cells[j].prepend(label)
+    }
+  })
+  return table
 }
 function results(){
   const host=id===state.hostId
@@ -361,10 +504,15 @@ function results(){
     }):undefined,again:host&&$('start').onclick,
     back:host&&(()=>send({type:'lobby'})),backLabel:'Zum Schießstand',
     description:teams?'Die Teamwertung zählt alle Punkte aus sechs Runden. Die Tabelle zeigt den Beitrag jedes Spielers.':'Alle '+unit+' aus sechs Runden zählen. Bei Gleichstand wird der Platz geteilt. Ehrentitel geben keine Zusatzpunkte.',
-    stats:box=>box.append(statistics(['Platz','Name','Seite','Fehlschüsse','Rundensiege','Bestzeit',unit],[
-      ...rows.map(r=>({values:[r.rank,r.name,byId.get(r.id).side.toUpperCase(),byId.get(r.id).misses,...r.values]})),
-      ...state.players.filter(p=>p.dnf).map(p=>({values:['–',p.name,p.side.toUpperCase(),p.misses,'Aufgegeben',best(p.bestMs),p.score]}))
-    ]))})
+    stats:box=>{
+      box.append(shotStatistics(rows,byId,unit))
+      if(state.lateCounts){
+        const note=document.createElement('p')
+        note.append('Deine ungewerteten Versuche',' · ','Schon getroffen',' '+state.lateCounts.claimed+' · ',
+          'Ziel abgelaufen',' '+state.lateCounts.expired)
+        box.append(note)
+      }
+    }})
 }
 function panel(){
   const players=state.players, viewer=!self(), host=id===state.hostId
@@ -466,6 +614,7 @@ function snapshot(next,firstState){
   if(state.map!==prev?.map)$('viewport').dataset.scene=state.map
   received=performance.now()
   if(active(state)&&(state.roundId!==prev?.roundId||state.leg!==prev?.leg)){
+    pan=null
     practice.stop()
     paintedTarget=paintedExtra=null
     lastAim=null;aimSentAt=-Infinity
@@ -479,7 +628,8 @@ function snapshot(next,firstState){
     if(state.phase==='countdown')feedback(maps[state.map],'hit',state.startAt-state.now)
     else feedback(state.leg===1?'':roundLabel(state.leg),'hit',650)
   }
-  if(state.phase!==prev?.phase||state.leg!==prev?.leg){
+  if(state.phase!==prev?.phase||state.leg!==prev?.leg||state.roundId!==prev?.roundId){
+    clearPrivateShot()
     if(state.phase!=='lobby')modes.rules.close()
     document.body.classList.toggle('playing',active(state))
     // Keep readiness in the parent during the ceremony, above the modal result.
@@ -497,7 +647,7 @@ function snapshot(next,firstState){
   if(prev?.phase==='finished')podium.stop()
   if(!active(state)){panel();return}
   if(state.target&&state.target.id!==prev?.target?.id){
-    if(estimate()>=missUntil)feedback('')
+    feedback('')
     music.effect('appear')
   }else if(prev?.target&&state.number!==prev.number)feedback('Zeit vorbei', 'miss',640)
   const hit=state.lastHit
@@ -611,7 +761,12 @@ function render(t){
   const p=self(),now=estimate(),countdown=state.phase==='countdown'
   // Give the winning hit a moment at the centre before showing the round result.
   $('change').hidden=!state.nextStageAt||now-state.lastHit?.at<520
-  const lock=Math.max(p?.cooldownUntil??0,missUntil)-now
+  const lock=p?shotWait(p,now,performance.now()):0
+  if(privateUntil){
+    const box=$('lateShot'),fade=box.classList.contains('miss')?90:150
+    if(t>=privateUntil)clearPrivateShot()
+    else if(privateUntil-t<fade&&!globalThis.LANcadeMotion?.matches)box.style.opacity=(privateUntil-t)/fade
+  }
   if(t>messageUntil)setText($('feedback'),'')
   const s=Math.ceil(Math.max(0,state.endAt-Math.max(now,state.startAt))/1000)
   setText($('clock'),Math.floor(s/60)+':'+String(s%60).padStart(2,'0'))
@@ -624,8 +779,7 @@ function render(t){
       setText($('count'),count)
     }
   }
-  $('weapon').classList.toggle('miss',lock>0)
-  setText($('status'),!p?'Zuschauer':titles[gun()]+(lock>0&&state.stage===3?' · Laden':''))
+  weaponStatus(p,lock)
   paintedTarget=targetAt(state.target,now)
   paintedExtra=state.extra?.until>now?targetAt(state.extra,now):null
   paintedAt=now
@@ -653,16 +807,18 @@ function connect(){
       snapshot(msg.state,firstState)
       firstState=false
       syncMusic()
+    }else if(msg.type==='lateShot'){
+      privateShot(msg)
     }else if(msg.type==='miss'){
       missUntil=msg.until
-      feedback('Daneben!', 'miss', 450)
+      privateShot(msg)
       music.effect('miss')
     }else if(msg.type==='error')notice(msg.message,2500)
   }
   ws.onclose=({code})=>{
     clearTimeout(timer)
     if(ws!==socket||stopping)return
-    connected=false;release()
+    connected=false;release();clearPrivateShot()
     if(state?.phase==='lobby')modes.show(state.mode,false,state.custom)
     $('start').disabled=true
     music.play(false)

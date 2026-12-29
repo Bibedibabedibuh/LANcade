@@ -322,7 +322,8 @@ async function test(){
     }
     requestAnimationFrame(step)
   }))
-  const benchmark=mode==='squad'||mode==='office'
+  const arcade=['deathmatch12','last12','survival12'].indexOf(mode)
+  const benchmark=mode==='squad'||mode==='office'||arcade>=0
   const network=benchmark&&process.env.HTF_NET==='12'
   if(mode==='de'||mode==='cs'||mode==='classic'||benchmark){ 
     guest=await page(local,'Mira')
@@ -353,10 +354,16 @@ async function test(){
     await guest.click(enter)
     await wait(()=>state.players.length===2)
     assert.equal(state.mode,3)
-    const target=mode==='de'||mode==='squad'?3:mode==='cs'||mode==='office'?4:0
+    const target=mode==='de'||mode==='squad'?3:mode==='cs'||mode==='office'?4:Math.max(0,arcade)
+    const tactical=target>=3
     const g=frame(guest)
     await h.locator('#mode').selectOption(String(target))
     await wait(()=>state.mode===target)
+    if(tactical){
+      await h.locator('#briefing').filter({hasText:target===3?'Sichere A und B':'EVAC'}).waitFor()
+      await g.locator('#briefing').filter({hasText:target===3?'Bring die Bombe':'Bewache beide'}).waitFor()
+      assert.match(await h.locator('#briefing').textContent(),/E \/ RB/)
+    }else await h.locator('#briefing').waitFor({state:'hidden'})
     const change=async (key,value)=>{
       const el=h.locator('#'+key)
       if(!await el.isVisible())await h.locator('.room-tab').nth(1).click()
@@ -365,11 +372,11 @@ async function test(){
       await wait(()=>state[key]===value)
     }
     const selected=process.env.HTF_ARENA==null?null:Number(process.env.HTF_ARENA)
-    if(selected!=null)assert(network&&Number.isInteger(selected)&&selected>=0&&selected<5)
+    if(selected!=null)assert(network&&Number.isInteger(selected)&&selected>=0&&selected<(tactical?5:10))
     for(const a of selected==null?[4,3,2,1,0]:[selected]){
       await h.locator('#arenaChoice').selectOption(String(a))
       await wait(()=>state.arena===a)
-      if(target){
+      if(tactical){
         await h.locator('#preview[data-map^="'+target+'-56-'+a+'-"]').waitFor({state:'attached'})
         const title=await h.locator('#arenaChoice option:checked').textContent()
         const png=await h.locator('#preview').evaluate(el=>el.toDataURL())
@@ -387,7 +394,7 @@ async function test(){
       if(!network)assert.equal(state.players.filter(p=>p.level===0).length,10)
     }
     await snap(host,mode+'-Lobby')
-    if(target){
+    if(tactical){
       assert.equal(state.friendlyFire,0)
       await change('friendlyFire',1)
       assert(await g.locator('#friendlyFire').isDisabled())
@@ -397,18 +404,51 @@ async function test(){
       await change('roundTime',45)
       assert(await g.locator('#winTarget').isDisabled())
       assert.equal(await h.locator('#fuse').isHidden(),target===4)
-    }else await change('duration',30)
+    }else if(target===0)await change('duration',30)
     await snap(host,mode+'-Regeln')
     await readyAll.socketPlayers(host,'triggerfriends',clients)
     await readyAll(browser)
     await h.locator('#start').click()
     await wait(()=>state.phase==='play')
-    if(target){
-      assert.equal(await h.locator('#shopItems section').count(),5)
-      assert.equal(await h.locator('#shopItems [data-order]').count(),20)
+    if(tactical){
+      assert.equal(await h.locator('#shopItems section').count(),3)
+      assert.equal(await h.locator('#shopItems [data-order]:visible').count(),target===3?10:9)
+      assert.equal(await h.locator('#shopItems canvas.pattern:visible').count(),5)
+      assert(await g.locator('#shop [data-order=buy14]').isVisible())
+      assert(await g.locator('#shop [data-order=buy4]').isHidden())
+      await g.locator('#packages button').first().waitFor()
+      assert.equal(await h.locator('#packages button').count(),3)
+      assert.match(await h.locator('#packages').textContent(),target===3?/Entschärfungskit/:/Blendgranate/)
+      assert.doesNotMatch(await g.locator('#packages').textContent(),/Entschärfungskit/)
+      await snap(host,mode+'-Auftrag')
+      if(network){
+        // Simulate a standard pad on the second client. Merely moving the
+        // selection must never trigger the purchase.
+        await g.locator('#packages').evaluate(async el=>{
+          const pad={connected:true,buttons:[],axes:[]}
+          Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]})
+          const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+          try{
+            for(const i of [15,14,0]){
+              pad.buttons[i]={pressed:true}
+              await frame();await frame()
+              if(i!==0&&document.activeElement!==el.children[i===15?1:0])throw Error('Missing pad focus')
+              pad.buttons[i].pressed=false
+              await frame()
+            }
+          }finally{delete navigator.getGamepads}
+        })
+      }else await g.locator('#packages button').first().click()
+      await g.locator('#packages').filter({hasText:'Ausgerüstet'}).waitFor()
+      assert.match(await g.locator('#wallet').textContent(),/\$0 /)
       if(target===4)assert(await h.locator('#shop [data-order=buy7]').isHidden())
       await h.locator('#shop [data-order=buy6]').click()
       await wait(()=>state.players[0].armor===100)
+      assert(state.players[0].helmet)
+      if(network){
+        await h.locator('#shop [data-order=buy9]').click()
+        await wait(()=>state.players[0].utility[0]===9)
+      }
       await h.locator('#shop [data-order=buy4]').hover()
       await h.locator('#shopDetail strong').filter({hasText:'M4A1'}).waitFor()
       assert.match(await h.locator('#shopDetail b').textContent(),/Fehlen/)
@@ -417,6 +457,15 @@ async function test(){
       assert.equal(state.radio.text,'Move out')
       if(network){
         const field=h.locator('#board')
+        const rect=await field.boundingBox()
+        await field.hover({position:{x:rect.width*(target===3?.34:.66),y:rect.height*.5}})
+        await host.keyboard.down('4')
+        await host.waitForTimeout(140)
+        assert.deepEqual(state.players[0].utility,[9])
+        await snap(host,mode+'-Wurf')
+        await host.keyboard.up('4')
+        await wait(()=>state.players[0].utility.length===0)
+        await wait(()=>state.zones.some(z=>z.k===9),2500)
         await field.hover()
         await host.mouse.wheel(0,-120)
         await h.locator('#notice').filter({hasText:'Kamera · 114 %'}).waitFor({timeout:3000})
@@ -430,6 +479,11 @@ async function test(){
         await host.mouse.wheel(0,180)
         await h.locator('#notice').filter({hasText:'Kamera · 100 %'}).waitFor({timeout:3000})
         await h.locator('#options').click()
+        const help=h.locator('#preferences #missionHelp')
+        for(const value of ['0','1']){
+          await help.selectOption(value)
+          assert.equal(await help.evaluate(el=>localStorage.getItem('htf.missionHelp')),value)
+        }
         const intensity=h.locator('#preferences #gore')
         await intensity.waitFor()
         assert.deepEqual(await intensity.locator('option').allTextContents(),['Keins','Normal','Lächerlich viel'])
@@ -448,6 +502,7 @@ async function test(){
       }
       assert.equal(await h.locator('#board').evaluate(el=>!!el.ownerDocument.defaultView.speechSynthesis?.speaking),false)
     }
+    if(!tactical)await wait(()=>state.t>=0)
     const startX=state.players[0].x
     await h.locator('#board').focus()
     let seq=0
@@ -487,10 +542,10 @@ async function test(){
     await host.keyboard.down(target===3?'a':'d')
     await host.waitForTimeout(1800)
     await host.keyboard.up(target===3?'a':'d')
-    if(target)assert((state.players[0].x-startX)*(target===3?-1:1)>1)
+    if(tactical)assert((state.players[0].x-startX)*(target===3?-1:1)>1)
     await snap(host,mode+'-Einsatz')
     await host.keyboard.press('Space')
-    if(target){
+    if(tactical){
       await host.keyboard.down('m')
       await snap(host,mode+'-Karte')
       await host.keyboard.up('m')
@@ -519,7 +574,7 @@ async function test(){
     await wait(()=>state.phase==='finished',102000)
     await host.waitForTimeout(1000)
     await snap(host,mode+'-Ergebnis')
-    if(target){
+    if(tactical){
       const clips=await h.locator('#board').evaluate(el=>el.ownerDocument.defaultView.startedClips)
       console.log('Audio starts',clips?.length,'distinct',new Set(clips).size)
       for(const file of ['locknload.wav','weapon_confirm.wav','moveout.wav','usp_unsil-1.wav',target===3?'lightwind.wav':'air_conditioner_loop_1.wav']){

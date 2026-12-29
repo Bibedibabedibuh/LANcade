@@ -1,4 +1,4 @@
-import {ally,distance,equip,fire,hit,itemFeedback,promote,racing,scoreHit,vulnerable} from './items.mjs'
+import {ally,distance,equip,fire,hit,itemFeedback,promote,racing,scoreHit,vulnerable,starBlock} from './items.mjs'
 import {blast} from './extra-items.mjs'
 import {dropCoins,landing} from './loose-coins.mjs'
 import {cancelDrift} from '../../public/kart95/track-core.js'
@@ -39,7 +39,7 @@ export function loseItem(r,p){
 export function canTouchDrop(r,p,o){
   if(o.land>r.tick||p.n===o.owner&&r.tick-o.land<90)return false
   if(!o.trap)return true
-  return !ally(p,r.players[o.owner-1])&&!p.itemGuard&&vulnerable(p)
+  return !ally(p,r.players[o.owner-1])&&(p.star&&!p.ghost&&o.kind!==26||!p.itemGuard&&vulnerable(p))
 }
 
 function detonate(r,o,owner){
@@ -55,6 +55,7 @@ function touch(r,p,o,owner){
     fire(r,p,false,k)
     p.groundPickup=r.tick
   }else if(k===10)detonate(r,o,owner)
+  else if(starBlock(r,p))return
   else if(k===26){
     p.cloud=480;p.cloudOwner=owner.n;p.cloudLock=r.tick+45
   }else if(k===16||k===2||k===30){

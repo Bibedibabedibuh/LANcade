@@ -92,6 +92,139 @@ async function run(){
     await phone.locator('#setup').waitFor()
   }else await host.click(open)
   await h.locator('#setup').waitFor()
+  if(mode==='graphics'){
+    const binding=await host.evaluate(()=>{
+      localStorage.setItem('lancade.keys.v1.pilot',JSON.stringify({
+        bindings:{jetpackjumble:{thrust:['KeyJ',null],ranks:['Tab',null]}},
+        padBindings:{jetpackjumble:{thrust:['Pad3',null]}}
+      }))
+      PARTY.keys.profile('Pilot')
+      return PARTY.keys.padLabel('jetpackjumble','thrust')
+    })
+    const help=await h.locator('#thrustHelp').textContent()
+    assert.ok(help.includes('J,')&&help.includes(binding+' am Controller'),help)
+    const gap=h.locator('input[data-personal=nearby]')
+    await gap.waitFor({state:'attached'})
+    assert.ok(await gap.isChecked())
+    for(const enabled of [false,true]){
+      await gap.evaluate(el=>el.click())
+      assert.equal(await h.locator('#nearby').isChecked(),enabled)
+      assert.equal(await host.evaluate(()=>JSON.parse(localStorage.getItem('jetpackjumble.v1')).nearby),enabled)
+    }
+    const frame=host.frames().find(f=>f.url().includes('/jetpackjumble/'))
+    const result=await frame.evaluate(async()=>{
+      const {runner}=await import('./rules.js'),{draw}=await import('./paint.js')
+      await document.fonts.load('800 12px "Barlow Condensed"')
+      await Promise.all(['sprites','poses','hall0'].map(name=>{
+        const img=new Image();img.src=name+'.png';return img.decode()
+      }))
+      const canvas=document.createElement('canvas')
+      canvas.width=1440;canvas.height=810
+      const c=canvas.getContext('2d')
+      const {fillText,fillRect,drawImage,fill,arc}=c
+      let trace
+      c.fillText=function(s,x,y,max){
+        trace.text.push([String(s),x,y,parseInt(this.font.split(' ')[1]),this.measureText(s).width,max,this.fillStyle])
+        return fillText.apply(this,arguments)
+      }
+      c.fillRect=function(x,y,w,h){
+        if(x===-1.5&&y===0&&w===3&&h===5)trace.core++
+        if(x===0&&y===35&&w===480&&this.fillStyle instanceof CanvasGradient)trace.wash++
+        return fillRect.apply(this,arguments)
+      }
+      c.fill=function(path){
+        if(path instanceof Path2D)trace.paths++
+        return fill.apply(this,arguments)
+      }
+      c.arc=function(x,y,r,start,end){
+        if(r===11.5&&start===-Math.PI/2)trace.charge.push([x,y,(end-start)/(2*Math.PI)])
+        return arc.apply(this,arguments)
+      }
+      c.drawImage=function(img,x,y,w,h){
+        if(img.src?.endsWith('sprites.png')&&x===5&&y===388&&arguments[7]===15)trace.rims++
+        if(arguments.length===5&&w===164&&h===156)trace.lamps++
+        if(arguments.length===5&&w===100&&h===72)trace.pipes++
+        if(img.src?.endsWith('sprites.png')&&this.globalAlpha<1)trace.other=this.globalAlpha
+        return drawImage.apply(this,arguments)
+      }
+      function scene(time,{ride=0,alarm=false,contrast=false,dx=12,opacity=95,follow=false,pipe=0,laser=false,
+        pilot={},reduced=true,gapLabel,rocket,stale,coinRow=false,danger=false}={}){
+        const p={...runner({id:'local',avatar:0},0),x:1234,y:10,ride,until:900,rideHelpUntil:550,...pilot}
+        const rival={...runner({id:'other',name:'Mia',avatar:1},1),x:p.x+dx,y:p.y}
+        const events=alarm?[{kind:'alarm',start:1,end:900}]:[]
+        const items=pipe?[{kind:'tube',x:p.x-pipe,y:11}]:[]
+        p.next=items.length
+        if(coinRow)for(const d of [11,12,13])items.push({kind:'coin',x:p.x+d,y:p.y})
+        const hazards=laser?[{kind:'switch',x:p.x+12,y:5,phase:0}]:[]
+        if(danger)hazards.push({kind:'bar',x:p.x+12,y:p.y,slope:0,phase:0})
+        trace={text:[],paths:0,wash:0,lamps:0,pipes:0,charge:[],core:0,rims:0}
+        draw(canvas,{items,hazards,events},[p,rival],p,time,{opacity,contrast,follow,reduced,gapLabel,rocket,stale})
+        return trace
+      }
+      const trail={source:1,chain:18},pass={lastPass:{slot:1,at:400}}
+      const conflict={ride:2,pilot:{...trail,...pass,shot:{at:530,y:10},bonusAt:465,bonus:5,coinAt:465}}
+      const thrust={pilot:{down:true,hit:493}},rocket={text:'Abgewehrt',alpha:1}
+      return {close:scene(500,{dx:.03}),countdown:scene(-60),start:scene(0),last:scene(41),gone:scene(42),
+        held:scene(500,thrust),recoil:scene(500,{...thrust,reduced:false}),
+        free:scene(500,{pilot:{hit:493}}),ceiling:scene(500,{pilot:{down:true,y:23}}),
+        stale:scene(500,{...thrust,stale:true}),car:scene(500,{...thrust,ride:2}),
+        tube:scene(500,{pilot:{down:true,tube:505}}),spectator:scene(500,{...thrust,follow:true,rocket}),
+        hidden:scene(500,{coinRow:true}),clear:scene(500,{coinRow:true,dx:25}),
+        danger:scene(500,{coinRow:true,danger:true}),receipt:scene(500,{rocket}),
+        suppressed:scene(500,{...conflict,rocket}),
+        trail:scene(500,{pilot:trail,reduced:false,gapLabel:'P7 · −3,4 m'}),compact:scene(500,{pilot:trail}),
+        target:scene(467,conflict),locked:scene(468,conflict),
+        pass:scene(471,{pilot:pass,dx:-2}),expired:scene(472,{pilot:pass,dx:-2}),
+        partial:scene(500,{pipe:23}),outside:scene(500,{pipe:35}),
+        lower:scene(32,{laser:true}),upper:scene(152,{laser:true}),live:scene(65,{laser:true}),
+        flight:scene(500),long:scene(500,{ride:2}),near:scene(500,{dx:4,follow:true}),
+        faint:scene(500,{dx:4,opacity:50}),alarm:scene(500,{alarm:true}),contrast:scene(500,{contrast:true})}
+    })
+    const label=(scene,s)=>scene.text.find(([text])=>text.startsWith(s))
+    assert.ok(label(result.close,'−3 cm'))
+    assert.equal(label(result.target,'ZIEL ERFASST')[6],'#ffd12c')
+    assert.equal(label(result.locked,'HÖHE WECHSELN!')[6],'#ff947d')
+    for(const k of ['held','recoil','ceiling'])assert.equal(result[k].core,1,k)
+    for(const k of ['free','stale','car','tube','spectator'])assert.equal(result[k].core,0,k)
+    assert.equal(result.hidden.rims,2) // at most two partial coin sprites
+    for(const k of ['clear','danger'])assert.equal(result[k].rims,0,k)
+    assert.ok(label(result.receipt,'ABGEWEHRT'))
+    for(const k of ['suppressed','spectator'])assert.equal(label(result[k],'ABGEWEHRT'),undefined)
+    assert.ok(label(result.trail,'Mia · S1'))
+    assert.ok(label(result.trail,'P7 · −3,4 m'))
+    assert.ok(label(result.compact,'STUFE 1'))
+    assert.equal(label(result.compact,'Mia ·'),undefined)
+    assert.ok(label(result.pass,'An Mia vorbei'))
+    assert.equal(label(result.expired,'An Mia vorbei'),undefined)
+    for(const [scene,expected] of [[result.target,'ZIEL ERFASST'],[result.locked,'HÖHE WECHSELN!']]){
+      assert.deepEqual(scene.text.map(row=>row[0]).filter(s=>/ZIEL ERFASST|HÖHE WECHSELN|Federbox|Spur verlassen|An Mia|NICE!|^\+/.test(s)),[expected])
+    }
+    assert.deepEqual(label(result.countdown,'1').slice(1,4),[240,124,32])
+    for(const frame of [result.start,result.last])assert.deepEqual(label(frame,'LOS!').slice(1,4),[240,43,16])
+    assert.equal(label(result.gone,'LOS!'),undefined)
+    assert.equal(label(result.start,'Loslassen')[3],12)
+    const long=label(result.long,'Federbox')
+    assert.equal(long[3],10)
+    assert.ok(long[4]<=long[5])
+    assert.equal(result.flight.wash,1)
+    assert.equal(result.alarm.wash,0)
+    assert.equal(result.contrast.wash,0)
+    assert.ok(result.flight.lamps>0)
+    assert.equal(result.alarm.lamps+result.contrast.lamps,0)
+    assert.equal(result.partial.pipes,1)
+    assert.equal(result.outside.pipes,0)
+    for(const frame of [result.lower,result.upper]){
+      assert.deepEqual(frame.charge.map(([x])=>x),[176.5,251.5])
+      assert.ok(frame.charge.every(([,,amount])=>Math.abs(amount-32/65)<1e-6))
+    }
+    assert.notEqual(result.lower.charge[0][1],result.upper.charge[0][1])
+    assert.equal(result.live.charge.length,0)
+    assert.ok(result.flight.paths>=15) // rank, distance, time, coins, runway
+    assert.ok(Math.abs(result.flight.other-.95)<.001)
+    assert.ok(Math.abs(result.near.other-.95*.44)<.001)
+    assert.ok(Math.abs(result.faint.other-.5*.44)<.001)
+    return
+  }
   if(mode==='feedback'){
     const frame=host.frames().find(f=>f.url().includes('/jetpackjumble/'))
     const checks=await frame.evaluate(async()=>{
@@ -134,12 +267,6 @@ async function run(){
     assert.equal(await host.evaluate(()=>localStorage.getItem('duesenchaos.v1')),null)
     assert.ok(await host.evaluate(()=>JSON.parse(localStorage.getItem('jetpackjumble.v1')).large))
   }
-  if(mode==='session'){
-    await phone.locator('#options').click()
-    assert.equal(await phone.locator('#reduced').count(),0)
-    assert.equal(await guest.evaluate(()=>JSON.parse(localStorage.getItem('jetpackjumble.v1')).reduced),true)
-    await phone.locator('#settings form button').click()
-  }
   await h.locator('#mode').waitFor()
   assert.equal(await h.locator('#mode').inputValue(),'party')
   await snap('modi')
@@ -149,21 +276,23 @@ async function run(){
   }
   if(mode!=='session'&&mode!=='solo'){
     if(mode==='full')await h.locator('#repeat').check()
-    await h.locator('#room-page-2').scrollIntoViewIfNeeded()
-    await h.locator('#level').selectOption('2')
-    await h.locator('#add').click()
+    // The shared room sets difficulty per seat. #level is a hidden template.
+    async function addBot(level){
+      const count=state.players.length
+      await h.locator('#add').click()
+      await until(()=>state.players.length===count+1)
+      const bot=state.players.at(-1)
+      await h.locator('select[data-bot="'+bot.id+'"]').selectOption(String(level))
+      await until(()=>state.players.at(-1).bot===level)
+    }
+    await addBot(2)
     await h.locator('#start:enabled').waitFor()
     await snap('menue')
     if(mode==='gruppe'){
-      for(let n=3;n<=8;n++){
-        await h.locator('#level').selectOption(n%2?'0':'1')
-        await h.locator('#add').click()
-        await until(()=>state.players.length===n)
-      }
+      for(let n=3;n<=8;n++)await addBot(n%2?0:1)
     }else if(mode==='full'){
-      await h.locator('#level').selectOption('0')
-      await h.locator('#add').click()
-      await h.locator('#level').selectOption('1')
+      await addBot(0)
+      await addBot(1)
       await h.locator('#fill').click()
       await until(()=>state?.players.length===12)
     }
@@ -193,6 +322,11 @@ async function run(){
   await frame.evaluate(()=>window.mockButtons=[])
   await until(()=>moves.at(-1)?.down===false)
   if(phone){
+    // The in-game options button is hidden until the shared lobby closes.
+    await phone.locator('#options').click()
+    assert.equal(await phone.locator('#reduced').count(),0)
+    assert.equal(await phone.locator('#race').evaluate(()=>LANcadeMotion.matches),true)
+    await phone.locator('#settings form button').click()
     await guest.focus('#game iframe')
     await guest.keyboard.down('Space')
     await until(()=>guestMoves.some(m=>m.down))
@@ -309,6 +443,12 @@ async function run(){
     await snap('endstand')
     await h.locator('#details').click()
     await h.locator('#statistics[open]').waitFor()
+    if(mode==='full'){
+      const me=state.players.find(p=>p.bot==null)
+      if(me.lesson)await h.locator('#statistics').getByText(/Erste Chance/).waitFor()
+      if(me.passes)await h.locator('#statistics').getByText(/Häufigstes Windduell/).waitFor()
+      await snap('flugstatistik')
+    }
     await h.locator('#statistics button').click()
     const seed=state.seed
     await readyAll(browser)

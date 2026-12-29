@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {
   HZ, LENGTH, RADIUS, checkpoints, ramps, obstacles, ground, slope,
-  createRider, step, botInput, score, compare, draft, bridges, multiplier, snowballs, ballX,
+  jumps as allJumps,water,secondRamp,tunnel,target,
+  createRider, step, botInput, score, compare, draft, bridges, multiplier, snowballs, ballX, settleWheelie,
 } from '../app/public/motocross/physics.js'
 
 const gas={gas:true}
@@ -35,7 +36,7 @@ test('a clean run takes about a minute, clears every gap and stops at the finish
     assert.ok(Number.isFinite(p.x+p.y+p.vx+p.vy+p.angle+p.spin))
   }
   assert.ok(p.finish>=45&&p.finish<=75)
-  assert.equal(jumps,ramps.length)
+  assert.equal(jumps,allJumps.length)
   assert.equal(p.x,LENGTH)
   assert.equal(p.checkpoint,checkpoints.at(-1))
   assert.equal(p.tricks,0)
@@ -146,9 +147,13 @@ test('missing a jump hits the log, a spinning landing resets at the last checkpo
   rideUntil(slow,p=>p.crash,p=>({gas:p.vx<7}))
   assert.ok(Math.abs(slow.x-obstacles[0].x)<2)
   assert.equal(slow.feedback,'crash')
+  assert.equal(slow.crashCause,'obstacle')
+  assert.equal(slow.crashRamp,1)
   const p=createRider({})
   rideUntil(p,p=>p.crash,p=>({gas:true,back:p.checkpoint>0&&!p.grounded}))
   assert.equal(p.checkpoint,checkpoints[1])
+  assert.equal(p.crashCause,'spin')
+  assert.equal(p.crashRamp,2)
   assert.equal(p.tricks,0)
   assert.deepEqual(p.rotations,[])
   assert.equal(p.combo,0)
@@ -175,6 +180,15 @@ test('classic uses the line, freestyle uses points, ties stay tied',()=>{
   assert.ok(compare({x:100},{x:80})<0)
 })
 
+test('one crash reason, prioritising contact over spin and spin over angle',()=>{
+  for(const [x,spin,cause] of [[obstacles[0].x,8,'obstacle'],[0,8,'spin'],[0,0,'angle']]){
+    const p={...createRider({}),grounded:false,x,y:ground(x),angle:1.6,spin}
+    step(p,{back:!!spin})
+    assert.equal(p.crashCause,cause)
+    assert.equal(p.crashes,1)
+  }
+})
+
 test('draft only replenishes nitro and cannot stack from multiple bikes',()=>{
   const p={...createRider({}),vx:20}
   const r={...p,x:2},s={...p,x:3}
@@ -198,6 +212,54 @@ test('wheelies earn points and nitro',()=>{
   for(let i=0;i<110;i++)step(wheelie,{gas:true,back:true})
   assert.equal(wheelie.tricks,25)
   assert.equal(wheelie.nitro,8)
+})
+
+test('Freestyle banks wheelies once after lowering the wheel or landing, with immediate nitro',()=>{
+  const wheelie={gas:true,back:true}
+  const p=createRider({})
+  for(let i=0;i<110;i++)step(p,wheelie,'freestyle')
+  assert.deepEqual([p.tricks,p.pending,p.nitro],[0,25,8])
+  const grounded={...p}
+  step(grounded,gas,'freestyle')
+  step(grounded,gas,'freestyle')
+  assert.deepEqual([grounded.tricks,grounded.pending,grounded.banked],[25,0,25])
+  for(let i=0;i<60&&p.grounded;i++)step(p,wheelie,'freestyle')
+  assert.ok(!p.grounded&&p.pending===25&&p.tricks===0)
+  const unsafe={...p,tricks:150}
+  for(let i=0;i<150&&!p.grounded;i++)step(p,gas,'freestyle')
+  assert.ok(p.grounded&&!p.crashes)
+  assert.deepEqual([p.tricks,p.pending,p.banked],[25,0,25])
+  for(let i=0;i<150&&!unsafe.crash;i++)step(unsafe,wheelie,'freestyle')
+  assert.equal(unsafe.crashes,1)
+  assert.deepEqual([unsafe.tricks,unsafe.pending,unsafe.banked],[150,0,0])
+})
+
+test('Freestyle resolves pending stars once at timeout and before resetting a lap',()=>{
+  for(const grounded of [false,true]){
+    const p={...createRider({}),pending:50,grounded,wheelie:grounded?120:0,tricks:100}
+    settleWheelie(p)
+    settleWheelie(p)
+    assert.equal(p.tricks,grounded?150:100)
+    assert.equal(p.pending,0)
+    const lap={...p,tricks:0,pending:25,x:LENGTH-.05,y:30,vx:15}
+    step(lap,{gas:true,back:true},'freestyle')
+    assert.equal(lap.lap,1)
+    assert.equal(lap.pending,0)
+    assert.equal(lap.tricks,grounded?25:0)
+  }
+})
+
+test('clean landing record counts good and perfect without flips, a poor landing or crash breaks the run',()=>{
+  const p=createRider({})
+  for(const [angle,steered,clean] of [[0,false,1],[0,true,2],[0,false,3],[.55,true,0],[0,false,1],[1.6,true,0]]){
+    Object.assign(p,{grounded:false,y:RADIUS,vx:15,angle,steered})
+    step(p)
+    assert.equal(p.clean,clean)
+  }
+  assert.equal(p.bestClean,3)
+  assert.equal(p.flips,0)
+  assert.equal(p.perfect,1)
+  assert.equal(p.crashes,1)
 })
 
 test('all ramps lead to one continuous surface regardless of lean or nitro',()=>{
@@ -252,6 +314,130 @@ test('a late correction slows a bike, a close trick earns 75 extra and a crash e
   }
 })
 
+test('the ford slows both tyres more than a sustained wheelie and leaves the air route alone',()=>{
+  function cross(back){
+    const p={...createRider({}),x:water.start-1,vx:23}
+    rideUntil(p,r=>r.x>=water.end,()=>({gas:true,back}))
+    return p
+  }
+  const flat=cross(false),raised=cross(true)
+  assert.ok(flat.vx<raised.vx&&raised.vx<23)
+  assert.ok(raised.elapsed<flat.elapsed)
+  const air={...createRider({}),x:water.start,y:5,vx:23,grounded:false}
+  rideUntil(air,r=>r.x>=water.end)
+  assert.equal(air.vx,23)
+  assert.equal(air.grounded,false)
+})
+
+test('the double can be jumped twice or cleared with a single nitro charge',()=>{
+  for(const nitro of [false,true]){
+    const p={...createRider({}),x:ramps[2].x,vx:23,nitro:30}
+    const lips=[]
+    rideUntil(p,r=>r.x>secondRamp.end&&r.grounded,r=>{
+      if(!r.grounded&&lips.at(-1)!==r.takeoff)lips.push(r.takeoff)
+      return {gas:true,nitro}
+    })
+    assert.equal(p.crashes,0)
+    assert.equal(lips.length,nitro?1:2)
+    assert.ok(Math.abs(lips[0]-ramps[2].end)<.5)
+    if(!nitro)assert.ok(Math.abs(lips[1]-secondRamp.end)<.5)
+    assert.equal(p.nitro,nitro?0:30)
+  }
+})
+
+test('a high launch hits the tunnel roof, braking clears it and a crash resets safely',()=>{
+  for(const brake of [false,true]){
+    const p={...createRider({}),x:ramps[4].x,checkpoint:checkpoints[4],vx:29,boost:1}
+    rideUntil(p,r=>r.crash||r.x>tunnel.end,()=>({brake,gas:!brake}))
+    assert.equal(p.crashes,brake?0:1)
+    if(brake)continue
+    assert.equal(p.crashCause,'ceiling')
+    assert.equal(p.crashRamp,6)
+    assert.ok(p.x>=tunnel.start-1&&p.x<tunnel.end)
+    rideUntil(p,r=>!r.crash)
+    assert.equal(p.x,checkpoints[4])
+    rideUntil(p,r=>r.x>tunnel.end)
+    assert.equal(p.crashes,1)
+  }
+})
+
+test('only touchdown counts in the precision zone, both gravel strips slow, a crash earns nothing',()=>{
+  for(const [x,zone] of [[target.start-.1,'gravel'],[target.start,'hit'],[target.end-.1,'hit'],[target.end,'gravel'],[target.end+target.margin,'']]){
+    const p={...createRider({}),x,y:ground(x),angle:slope(x),grounded:false}
+    step(p)
+    assert.equal(p.precision,zone)
+    assert.equal(p.nitro,zone==='hit'?target.reward:0)
+    assert.equal(p.slow>0,zone==='gravel')
+    for(let i=0;i<10;i++)step(p,gas)
+    assert.equal(p.nitro,zone==='hit'?target.reward:0)
+  }
+  const p={...createRider({}),x:target.start+1,y:ground(target.start),angle:Math.PI,grounded:false}
+  step(p)
+  assert.equal(p.crashes,1)
+  assert.equal(p.nitro,0)
+})
+
+test('landing limits are inclusive at 0.9 radians and 7 radians per second',()=>{
+  for(const kind of ['angle','spin'])for(const delta of [-1e-6,0,1e-6]){
+    const p={...createRider({}),grounded:false,y:RADIUS-.01,vy:.01,vx:12}
+    if(kind==='angle')p.angle=.9+delta
+    else p.spin=(7+delta)/.76
+    step(p)
+    assert.equal(p.crashCause,delta>0?kind:undefined)
+    assert.equal(p.grounded,delta<=0)
+  }
+})
+
+test('air nitro adds one impulse along the bike at ignition, independent of subsequent flips',()=>{
+  for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI,4*Math.PI+.6,-2*Math.PI-.6]){
+    const p={...createRider({}),grounded:false,x:8,y:16,vx:15,vy:1,angle,spin:4,nitro:60}
+    const control=structuredClone(p)
+    for(let i=1;i<=30;i++){
+      step(p,{nitro:true,back:true})
+      step(control,{back:true})
+      assert.ok(Math.abs(p.vx-control.vx-3.4*Math.cos(angle))<1e-8)
+      assert.ok(Math.abs(p.vy-control.vy-3.4*Math.sin(angle))<1e-8)
+      assert.equal(p.spin,control.spin)
+      assert.equal(p.nitro,30)
+    }
+  }
+})
+
+test('air nitro respects the brake, fuel, speed cap and forward-only course',()=>{
+  for(const [nitro,brake] of [[29,false],[30,true]]){
+    const p={...createRider({}),grounded:false,y:10,vx:10,nitro,angle:Math.PI/2}
+    const control=structuredClone(p)
+    step(p,{nitro:true,brake})
+    step(control,{brake})
+    assert.deepEqual(p,control)
+  }
+  for(const [vx,angle,expected] of [[31,0,32],[2,Math.PI,0]]){
+    const p={...createRider({}),grounded:false,y:10,vx,nitro:30,angle}
+    step(p,{nitro:true})
+    assert.equal(p.vx,expected)
+  }
+})
+
+test('boost immediately before, at and after takeoff affects only subsequent movement',()=>{
+  const landings=[]
+  for(const offset of [-1,0,1]){
+    const p={...createRider({}),nitro:30}
+    for(let tick=1;tick<=260&&!p.landedAt;tick++){
+      step(p,{gas:true,nitro:tick===149+offset})
+      if(tick===149){
+        assert.ok(!p.grounded)
+        assert.equal(p.nitro,offset===1?30:0)
+      }
+    }
+    assert.ok(p.landedAt&&p.grounded&&!p.crashes)
+    assert.equal(p.nitro,0)
+    landings.push(p.x)
+  }
+  // The two runway boosts keep their old trajectories. The first airborne
+  // tick now converts some of the impulse into height over the ford.
+  assert.deepEqual(landings.map(x=>+x.toFixed(2)),[69.37,68.53,73.09])
+})
+
 test('all 11 bot slots can finish on every level, with repeatable skill differences',()=>{
   function run(id,level){
     const p=createRider({id})
@@ -261,6 +447,7 @@ test('all 11 bot slots can finish on every level, with repeatable skill differen
   for(let n=1;n<12;n++){
     const id='motocross-bot-'+n
     const [easy,medium,hard]=[0,1,2].map(level=>run(id,level))
+    assert.equal(easy.crashes+medium.crashes+hard.crashes,0,id)
     assert.ok(easy.finish-hard.finish<25)
     assert.ok(compare(hard,medium)<0&&compare(medium,easy)<0)
     assert.ok(hard.flips>medium.flips&&medium.flips>easy.flips)

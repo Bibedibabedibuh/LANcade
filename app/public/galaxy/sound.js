@@ -1,3 +1,4 @@
+import {secondsRemaining} from './rules.js'
 import {playStep} from './score.js'
 import {localPlayer,trackFor} from './local-audio.js'
 let local,localTrack
@@ -82,6 +83,10 @@ function say(text,priority=false){
   speechSynthesis.speak(u)
 }
 export const sound={
+  blocked(){
+    if(enabled&&ctx?.state==='running'&&globalThis.LANcadeAudio?.effects!==false)
+      tone(330,.07,.019,'triangle',ctx.currentTime,125)
+  },
   reveal(done,bonus,index){
     if(!enabled||ctx?.state!=='running')return
     const notes=done?[0,4,7,12]:bonus?[7,12,16]:[index]
@@ -114,7 +119,7 @@ export const sound={
       for(const osc of hangarNotes)osc.stop(ctx.currentTime)
       hangarNotes.clear()
     }
-    const remaining=w&&settings&&settings.mode!=='endless'?Math.ceil(settings.minutes*60-time-1e-8):Infinity
+    const remaining=w&&settings?Math.ceil(secondsRemaining(settings,time)):Infinity
     combat=!!w?.boss||remaining<=30
     localTrack=localAudio?trackFor(mode,w?.stage,w?.boss,remaining<=30):null
     syncLocal()

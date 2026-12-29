@@ -3,17 +3,20 @@
 export function rankRows(rows,mode){
   const teams=[0,0]
   if(mode==='team')for(const p of rows)teams[p.team]+=p.score
-  for(const p of rows)p.value=mode==='team'?teams[p.team]:mode==='survival'?Math.floor(p.distance):mode==='boss'?p.bosses:p.score
-  rows.sort((a,b)=>b.value-a.value||(mode==='boss'?b.score-a.score:0)||a.slot-b.slot)
+  for(const p of rows)p.value=mode==='team'?teams[p.team]:mode==='survival'?p.lives:mode==='boss'?p.bosses:p.score
+  // Later eliminations always beat earlier ones, even after the award reveal.
+  const compare=(a,b)=>b.value-a.value||
+    (mode==='survival'?(b.outAt??0)-(a.outAt??0)||b.score-a.score:mode==='boss'?b.score-a.score:0)
+  rows.sort((a,b)=>compare(a,b)||a.slot-b.slot)
   rows.forEach((p,i)=>{
     const prev=rows[i-1]
-    const tied=prev&&prev.value===p.value&&(mode!=='boss'||prev.score===p.score)
+    const tied=prev&&compare(prev,p)===0
     p.rank=tied?prev.rank:mode==='team'&&i?2:i+1
   })
   return rows
 }
 
-// Use elapsed match time for scoring, including in Endless and when the host
+// Use elapsed match time for scoring, including in Survival and when the host
 // stops early. A tiny tolerance absorbs the clock's 60 Hz rounding error.
 export function achievementPoints(seconds){
   const played=Math.floor(seconds+1e-6)

@@ -56,7 +56,9 @@ export class Arena{
    const p={...b.active}
    while(p.i<this.grid.length&&(!fits(this.grid,p.i,p.d)||this.collides(b,p)))p.i+=this.width
    if(p.i>=this.grid.length){
-    b.index--;b.active=null;b.phase='waiting'
+    // A swapped pair need not be the last one dealt. Keep both its
+    // colours and its hold lock until it can safely re-enter.
+    b.displaced=[p.a,p.b];b.active=null;b.phase='waiting'
    }else b.active=p
   }
  }
@@ -67,8 +69,13 @@ export class Arena{
 export function sharedPlan(b,level,rng){
  const arena=b.arena,w=arena.width,grid=b.grid
  const seen=new Set(),q=[{p:b.active,path:[]}],options=[]
+ const entry=level&&b.opt.hold?b.holdEntry():null
+ if(entry!=null){
+  const [a,c]=b.reserve||b.pairAt(b.index)
+  q.push({p:{i:entry,d:0,a,b:c},path:['hold']})
+ }
  for(let n=0;n<q.length;n++){
-  const {p,path}=q[n],key=p.i*4+p.d
+  const {p,path}=q[n],key=(p.i*4+p.d)*2+Number(path[0]==='hold')
   if(seen.has(key)||path.length>9)continue
   seen.add(key)
   for(const a of ['left','right','cw','ccw']){
@@ -77,7 +84,7 @@ export function sharedPlan(b,level,rng){
   }
   const g=grid.slice()
   const pos=place(g,p)
-  let score=-path.length
+  let score=-path.length-(path[0]==='hold'?25:0)
   for(const i of pos){
    score-=Math.floor(i/w)**2
    for(const d of [1,w]){

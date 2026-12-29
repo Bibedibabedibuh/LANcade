@@ -45,3 +45,4 @@ for(const mirror of [false,true]){
   assert.equal(first,null)
   console.log({mirror,firstGroup,first,mean:total/(4*data.frames.length),max})
 }
+

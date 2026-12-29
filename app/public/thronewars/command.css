@@ -21,9 +21,6 @@
  padding:5px 10px;color:#ffe492;font:700 17px/1.1 Grenze,Georgia,serif;
  background:var(--tablet);border:1px solid var(--trim);box-shadow:var(--engraved)
 }
-@media(max-width:980px){
- #goldGain{position:fixed;top:62px;left:50%}
-}
 #match #top #controls{margin:0;gap:4px}
 #match #top button{min-height:0;font-size:1em}
 #match #top button[aria-pressed=false]{color:#e5a377}
@@ -61,7 +58,14 @@
 #match #hud button:disabled{filter:saturate(.6)}
 #match #hud option{background:#201a15;color:#ffebc5}
 #match #hud #orders{gap:3px}
-#match #hud #orders label{font:600 14px/1.1 var(--serif);letter-spacing:.035em;text-align:center;color:var(--gleam);text-transform:none}
+#match #battle #flagPreview{grid-column:1/-1;text-align:center;color:#e5cf9e;font:12px/1.3 "Segoe UI",sans-serif}
+#match #battle #courierPreview{color:#e5cf9e;padding:0 4px 3px;font-size:12px}
+#match #hud #battle #firstTiming{font:13px/1.35 "Segoe UI",sans-serif;color:#fff4d9}
+#match #hud #orders label{
+ display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap;
+ font:600 14px/1.1 var(--serif);letter-spacing:.035em;color:var(--gleam);text-transform:none
+}
+#match #marchBasis{font:12px/1.2 "Segoe UI",sans-serif;letter-spacing:normal;color:#e5cf9e}
 #match #hud #orders :is(button,select){min-height:29px;padding-block:2px}
 #match #hud #warTabs{gap:4px;background:var(--tablet);padding:2px 0}
 #match #warTabs button,#match #heroActions button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding-block:4px;font-size:14px}
@@ -121,6 +125,10 @@
 #match #treasure:hover{border-color:#ffe28c;filter:brightness(1.2)}
 #match #treasure img{width:52px;height:52px;margin-block:-6px;image-rendering:pixelated}
 #match #treasure small{display:block;color:#ffedc1;font:600 12px/1.3 'Segoe UI',sans-serif}
+#match #scrollPanel :is(#treasure,#treasureReward):not([hidden]){
+  position:static;width:100%;margin:0 0 6px;padding:6px;gap:6px
+}
+#match #scrollPanel #treasure img{width:40px;height:40px}
 #match #hud #battle :is(#firstBuild:not([hidden])~#blueprints .recommended,#heroCast,#upgrade,#itemAction,#visitShop,#magicPanel button):enabled{
  color:#ffedab;border-color:#e4b45c;background:linear-gradient(#873a21aa,#481b15c4),var(--stone)
 }
@@ -133,7 +141,8 @@
 #match #inventory :is(#gearSlots,#stock) button{font-size:13px;border:1px inset var(--trim);background:#100d0b;box-shadow:inset 0 2px 6px black;color:#efdfc2}
 #match #inventory :is(#gearSlots,#stock) button[aria-pressed=true]{border-color:#ffcd63;color:#ffda85}
 #match #inventory #itemDetail{border-color:var(--trim)}
-#match #standings button{border-left:5px solid var(--team)}
+#match #standings{grid-template-columns:minmax(0,1fr)}
+#match #standings button{min-width:0;border-left:5px solid var(--team)}
 #match #tools{bottom:10px;left:10px}
 #match #tools button{background:var(--tablet);font-size:22px;border:1px solid var(--trim);box-shadow:var(--engraved);color:var(--gleam)}
 #match :is(#heroHint,#captureHint,#overviewHint){font:600 16px/1.16 var(--serif);border-radius:0;border:1px solid var(--trim);background:var(--tablet);box-shadow:var(--engraved)}
@@ -141,6 +150,40 @@
 #match #captureHint{bottom:56px}
 #match #battleInfo{position:absolute;pointer-events:none;max-width:38%;width:clamp(200px,19vw,286px)}
 #match #battleInfo #notice{position:static;transform:none;border-radius:0;text-align:center;overflow-wrap:anywhere}
+#match #scrollPanel #overviewHint{
+ position:static;transform:none;width:100%;max-width:none;padding:.32em .45em;
+ font-size:14px;line-height:1.15;text-align:center;color:var(--gleam)
+}
+#match #scrollPanel #battleInfo{
+ position:static;max-width:none;width:100%;max-height:none;filter:none;margin:0 0 6px
+}
+#match #scrollPanel #battleInfo #notice{font-size:14px;padding:.3em}
+#match:has(#overviewHint:not([hidden])) #goldGain{
+ position:static;transform:none;white-space:nowrap;padding:1px 3px;font-size:.95em
+}
+#match #battleInfo :is(#wardReply,#fortEffects){
+ order:-3;background:var(--tablet);border:1px solid var(--trim);box-shadow:var(--engraved);
+ margin-top:-1px;padding:.42em .6em;color:var(--gleam);font-size:1.08em;text-shadow:1px 1px 2px #080604
+}
+#match #battleInfo #wardReply{order:-4;text-align:center;color:#c2f3ad;background:linear-gradient(#173620a8,#101f12b3),var(--stone)}
+#match #battleInfo #wardReply[data-tone=error]{color:#ffdcab;background:var(--cloth)}
+#match #battleInfo #wardReply[data-tone=pending]{color:#ffe7b0;background:var(--tablet)}
+#match #fortEffects>div:not([hidden]){display:flex;align-items:center;gap:.45em}
+#match #fortEffects .resource{flex:none;width:24px;height:24px}
+#match #exhaustState{color:#ffbc9b}
+#match #exhaustState span:last-child{white-space:pre-line}
+#match #wardState:not([hidden])+#exhaustState{margin-top:.35em;padding-top:.35em;border-top:1px solid #ac906456}
+#match #skillCopy{display:grid}
+#match #skillCopy>*{grid-area:1/1}
+#match #skillCopy:has(#skillError:not([hidden])) #heroInfo{visibility:hidden}
+#match #skillError{
+ display:grid;place-items:center;pointer-events:none;
+ text-align:center;color:#ffddad;background:#32140ff7;border:1px solid #da8956;
+ font:600 14px/1.2 'Segoe UI',sans-serif;padding:6px;box-shadow:0 2px 6px #0009
+}
+#match #skillError[hidden]{display:none}
+#match #hud #battle #heroCast.invalid{outline:2px solid #ff9967;outline-offset:-3px}
+#match #hud #battle button.awaiting{outline:2px dashed #ffdc84;outline-offset:-3px}
 #match #forecast h3{display:flex;margin:0 0 6px}
 #match #result{--lc-mint:var(--gleam);--lc-panel:var(--tablet);--lc-edge:var(--trim);--lc-display:var(--serif)}
 @media(max-height:760px){

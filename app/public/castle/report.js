@@ -57,6 +57,10 @@ function statistics(box,r,rows,paid,done){
   box.append(node('h3',name),wrap)
  }
  const initial=standings(r,0)
+ for(const {slot,helper,tick} of r.rescues??[]){
+  const name=s=>players.find(p=>p.slot===s).name
+  box.append(node('p','✓ Hilferuf erfüllt · '+clock(tick)+' · '+name(helper)+' hat '+name(slot)+' am Rufort wiederbelebt.'))
+ }
  const ranking=node('section','','placement')
  ranking.append(node('h3',done?'Plätze vor und nach den Auszeichnungen':'Plätze vor den Auszeichnungen und aktueller Stand'))
  for(const row of rows){
@@ -88,7 +92,7 @@ export function report(r,room,slot,send,play,soundtrack){
  view.root.querySelector('.lc-kicker').textContent='Castle Carnage · '+mapTitle(r.layout)
  view.update({count:entries.length,timing:r,host:room.host,send,canAdvance:!room.watch,
   awards:awards.map(a=>({...a,id:a.key,name:a.title,result:num(a.value),recipient:players.find(p=>p.slot===a.slot).name})),
-  meta:[settings.mode[1][mode],r.endless?'Endlos':'','Welle '+r.wave,clock(r.tick),r.early?'Vorzeitig beendet':''].filter(Boolean).join(' · '),
+  meta:[settings.mode[1][mode],r.lastFlag?'⚑ Letzte Fahne':r.endless?'Endlosrekord':'','Welle '+r.wave,clock(r.tick),r.early?'Vorzeitig beendet':''].filter(Boolean).join(' · '),
   finalUnit:!mode&&players.length>1?'Beste Einzelwertung':'Punkte',
   identity:mode===2?'Burg':'Held',columns:[mode?'Burg-LP':'Basis','Bonus','Punkte'],
   again:room.host&&(()=>send('reset',{round,step:r.step})),
@@ -98,7 +102,8 @@ export function report(r,room,slot,send,play,soundtrack){
    return {...row,id:row.key,partyId:mode===2?null:room.seats.find(s=>s.slot===p.slot)?.id,name:name(row),own:group.some(a=>a.slot===slot),icon:()=>portrait(p),detail,
      hint:row.fall?'Gefallen nach '+clock(row.fall):detail,values:[row.base,bonus(row.bonus),row.points]}
   }),
-  summary:([lead])=>r.endless&&!r.early?{label:'Endlos · Welle '+r.wave,name:mode?lead.name:'Gemeinsame Burg',info:'Durchgehalten · '+clock(r.tick)}:
+  summary:([lead])=>r.lastFlag&&!r.early&&lead.alive?{label:'⚑ Letzte Fahne',name:lead.name,info:'Letzte stehende Burg · Welle '+r.wave}:
+    r.endless&&!r.early?{label:'Endlosrekord · Welle '+r.wave,name:mode?lead.name:'Gemeinsame Burg',info:'Durchgehalten · '+clock(r.tick)}:
     !lead.alive?{label:'Niederlage',name:mode?'Alle Burgen gefallen':'Die Burg ist gefallen',info:'Beste Wertung · '+lead.name}:
     !mode?{label:'Heldenwertung',name:r.early?'Zwischenstand':players.length===1?'Sieg!':'Gemeinsamer Sieg',info:players.map(p=>p.name).join(' · ')}:null,
   stats:(box,rows,paid,done)=>statistics(box,r,rows,paid,done),

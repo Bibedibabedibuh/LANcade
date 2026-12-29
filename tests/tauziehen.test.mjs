@@ -311,6 +311,105 @@ test('bad packets, replay and burst protection, reconnect, explicit leave, remat
   assert.equal(results.length, 1)
 })
 
+test('a reconnect preserves the last sequence and rejects pulls queued before the pause', t => {
+  const {host, join, sockets, time, room, people, results} = setup(t, 3)
+  host.input({type: 'start', round: 0})
+  const epoch = host.state.epoch ?? 0
+  for (let seq = 1; seq <= 34; seq++) {
+    time.now = COUNTDOWN + seq * 100
+    host.input({type: 'tap', round: 1, seq, epoch})
+  }
+  time.now += 200
+  host.close()
+  assert.equal(sockets[1].state.pull, 17 / 18)
+  time.now += GRACE - 1
+  const back = join(0)
+  const fresh = back.state.epoch
+  back.input({type: 'tap', round: 1, seq: 34, epoch: fresh})
+  sockets[2].input({type: 'tap', round: 1, seq: 1, epoch})
+  room.updateUser(people[1])
+  assert.deepEqual(back.state.players.map(p => p.hits), [34, 0, 0, 17])
+  assert.equal(back.welcome.lastSeq, 34)
+  assert.notEqual(fresh, epoch)
+  back.input({type: 'tap', round: 1, seq: 35, epoch: fresh})
+  time.now += 160
+  back.press(36)
+  assert.equal(results.length, 1)
+  assert.deepEqual(results[0].places, [['p0', 'p2'], ['p1'], []])
+  back.input({type: 'lobby', round: 1})
+  back.input({type: 'start', round: 1})
+  time.now += COUNTDOWN
+  back.input({type: 'tap', round: 2, seq: 1, epoch: 0})
+  room.updateUser(people[1])
+  assert.equal(back.state.players[0].hits, 1)
+})
+
+test('a guest at or after the grace deadline can only watch the settled result', t => {
+  for (const delta of [-1, 0, 1]) {
+    const {host, join, sockets, time, results} = setup(t, 3)
+    host.input({type: 'start', round: 0})
+    time.now = COUNTDOWN
+    sockets[1].close()
+    time.now += GRACE + delta
+    const guest = join(1)
+    assert.equal(guest.welcome.watch, delta >= 0)
+    assert.equal(results.length, Number(delta >= 0))
+    if (delta >= 0) assert.deepEqual(results[0].dnfIds, ['p1'])
+    else assert(!guest.state.paused)
+  }
+})
+
+test('backpressure may drop intermediate frames but never the final state for late viewers', t => {
+  const {host, join, time} = setup(t, 2)
+  host.input({type: 'start', round: 0})
+  const late = join(2)
+  late.bufferedAmount = 65536
+  for (let seq = 1; seq <= LEAD; seq++) {
+    time.now = COUNTDOWN + seq * 100
+    host.press(seq)
+  }
+  time.now += 160
+  host.press(LEAD + 1)
+  assert.equal(late.state.phase, 'finished')
+  assert.deepEqual(late.state, host.state)
+})
+
+test('the rope lands at 160 active milliseconds even when the next tick arrives late', () => {
+  for (const delta of [159, 160, 161, 500]) {
+    const game = start(2)
+    let now = COUNTDOWN
+    for (let i = 0; i < LEAD; i++) tap(game, 'p0', now += 100)
+    connection(game, 'p1', false, now + 50)
+    connection(game, 'p1', true, now + 5050)
+    assert.equal(tap(game, 'p1', now + 5000 + delta), delta < 160)
+    advance(game, now + 6000)
+    if (delta < 160) assert.equal(game.state.phase, 'running')
+    else assert.equal(game.state.elapsed, now - COUNTDOWN + 160)
+  }
+})
+
+test('party departure between ticks respects the instant the knot reaches the post', t => {
+  for (const delay of [159, 160, 161]) {
+    const {host, room, time, people, results} = setup(t, 2, {session: true})
+    host.input({type: 'start', round: 0})
+    for (let seq = 1; seq <= LEAD; seq++) {
+      time.now = COUNTDOWN + seq * 100
+      host.press(seq)
+    }
+    time.now += delay
+    // The party layer checks this phase before adding a player to its DNF list.
+    room.beforeLeave?.()
+    assert.equal(room.status().phase, delay < 160 ? 'running' : 'finished')
+    room.leave(people[0])
+    if (delay < 160) assert.equal(results.length, 0)
+    else {
+      assert.equal(results.length, 1)
+      assert.deepEqual(results[0].places, [['p0'], ['p1'], []])
+      assert.deepEqual(results[0].dnfIds, [])
+    }
+  }
+})
+
 test('two session rounds, one result each, bot excluded, double only on second priority', async t => {
   const series = new PartySeries(['tauziehen', 'tauziehen'], new Set(['tauziehen']), 'p0')
   const humans = roster(3)

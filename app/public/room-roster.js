@@ -5,12 +5,12 @@ const rows={
   castle:'#lineup .slot',dagebaem:'#roomPlayers>.room-player',galaxy:'#pilots>.person',
   galopp:'#riders>li',hoehenrausch:'#roster>.person',jetoni:'#waiting>span',
   jetpackjumble:'#roster>.person',jumpprix:'#players>.player',kart95:'#players>div',
-  kickring:'#roster>.who',motocross:'#roster>.seat',panic:'#names>span,#botList>div',
+  kickring:'#roster>.who',funtracks:'#roster>.seat',motocross:'#roster>.seat',panic:'#names>span,#botList>div',
   rohrkrepierer:'#roster>.person',rtminigolf:'#roster>.who',tauziehen:'#teams .seat',
   thronewars:'#seats>.seat',toyboxtnt:'#players>.line',triggerfriends:'#players>.line'
 }
 const names={
-  galopp:'span',tauziehen:'strong',motocross:'span',kart95:'span',
+  galopp:'span',tauziehen:'strong',funtracks:'span',motocross:'span',kart95:'span',
   kickring:'#nick,.nick',thronewars:'b',toyboxtnt:'b',triggerfriends:'b',panic:'.bot-name'
 }
 
@@ -102,7 +102,7 @@ function decorate(row,id,party,t,votes,lineup,index){
       name.classList.add('room-bot-name')
     }
   }
-  seatControls(row,name,lineup,t,index)
+  if(!row.hasAttribute('data-room-inline'))seatControls(row,name,lineup,t,index)
   if(name&&!name.matches('input')&&!name.title)name.title=name.textContent
   const color=party.playerColor(player)
   if(color)row.style.setProperty('--room-color',color)

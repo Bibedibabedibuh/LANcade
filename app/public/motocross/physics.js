@@ -2,22 +2,25 @@
 // radians. Positive y is up. A positive rotation lifts the front wheel.
 export const HZ=60, WHEELBASE=1.5, RADIUS=.36
 const dt=1/HZ, turn=2*Math.PI, gravity=20, maxSpin=8.5
+// About the velocity gained by 1.35 s of normal airborne thrust at 2.5 m/s².
+const airImpulse=3.4
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
 const smooth=t=>t*t*(3-2*t)
 export const sector=90
 export const modes={classic:'Classic Race',freestyle:'Freestyle',elimination:'Elimination',sudden:'Sudden Death'}
 export const designs={alpine:'Alpenpass',canyon:'Red Rock Canyon',forest:'Schwarzwald',city:'Neon City',desert:'Wüste'}
 export const recovery=.82
+export const startMark=10,startWindow=6
 // Run-up, ramp length, rise, next pass height, approach rollers, hazard.
 const course=[
   [24,12,4,0,0,'log'],
   [15,14,6,-5,1,'rock'],
-  [22,13,5,1,2],
+  [24,11,2.6,1,0],
   [16,16,8,-3,1,'log'],
-  [25,10,3,-7,2,'rock'],
+  [25,10,3,-7,2],
   [19,12,5,-3,0,'log'],
   [13,15,8,2,1,'rock'],
-  [24,13,5,6,2],
+  [24,13,5,6,0],
   [16,13,6,1,1,'rock'],
   [22,12,4,-5,2,'log'],
   [13,16,8,-9,0,'rock'],
@@ -28,6 +31,12 @@ const course=[
 export const LENGTH=course.length*sector
 export const checkpoints=course.map((_,i)=>i*sector)
 export const ramps=course.map(([run,len],i)=>({x:i*sector+run,end:i*sector+run+len}))
+export const water={start:69,end:84}
+export const secondRamp={x:232,end:242,height:2.6}
+export const jumps=[...ramps,secondRamp].sort((a,b)=>a.x-b.x)
+export const tunnel={start:400,end:416,roof:5.35}
+export const target={start:780,end:787,margin:4,reward:20}
+export const between=(x,zone)=>x>=zone.start&&x<zone.end
 export const obstacles=course.flatMap(([,,,,,type],i)=>type?[{
   type,x:ramps[i].end+9+(i%4)*2,width:type==='rock'?2:1.55,height:type==='rock'?1.5:1.12,
 }]:[])
@@ -38,12 +47,25 @@ export function ground(x){
   const i=section(x), [run,len,height,next,bumps]=course[i]
   const base=i?course[i-1][3]:0
   const d=x-i*sector
+  if(between(x,water))return -.27*smooth(Math.min(1,(x-water.start)/2,(water.end-x)/2))
+  if(i===2){
+    if(d<run)return base+(next-base)*smooth(d/run)
+    const r=x<secondRamp.x?ramps[i]:secondRamp
+    const rise=r.height??height
+    return next+rise*(x<r.end?((x-r.x)/(r.end-r.x))**1.75:1-smooth(Math.min(1,(x-r.end)/7)))
+  }
   if(d<run){
     if(i===7)return base-3.6*Math.sin(Math.PI*d/run)**2
     return base+.42*(1-Math.cos(turn*bumps*d/run))
   }
   if(d<run+len)return base+height*((d-run)/len)**1.75
   const gap=d-run-len
+  // Keep the tunnel floor close to the takeoff height until the exit.
+  if(i===4){
+    const lip=base+height
+    if(x<tunnel.end)return lip-smooth(gap/(tunnel.end-ramps[i].end))
+    return lip-1+(next-lip+1)*smooth((x-tunnel.end)/(checkpoints[i+1]-tunnel.end))
+  }
   // Behind each lip the trail drops into a bowl and banks out to a flat
   // checkpoint. Both ends of the landing slope have zero grade.
   return base+height*(1-smooth(Math.min(1,gap/8)))+
@@ -78,7 +100,8 @@ export function createRider(player){
   return {...player,x:0,y:RADIUS,vx:0,vy:0,angle:0,spin:0,grounded:true,
     elapsed:0,finish:null,crash:0,crashes:0,checkpoint:0,tricks:0,flips:0,
     event:0,feedback:'',combo:0,rotations:[],flight:0,lap:0,
-    nitro:0,boost:0,turbo:0,draft:0,wheelie:0,wobble:0,slow:0,
+    nitro:0,boost:0,airBoost:false,turbo:0,draft:0,wheelie:0,pending:0,banked:0,wobble:0,slow:0,precision:'',
+    clean:0,bestClean:0,
     landedAt:0,snowTime:0,snowHit:-1,clearAt:0,near:false,closeCall:false,steered:false,
     landing:'',gain:0,streak:0,perfect:0,longest:0,airtime:0,best:0,
     takeoff:0,worst:1,comeback:0,bonus:0,out:null}
@@ -97,19 +120,35 @@ function signal(p,feedback){
   p.event++
   p.feedback=feedback
 }
-function crash(p){
+function crash(p,cause){
+  p.crashCause=cause
+  const origin=p.grounded?p.x:p.takeoff
+  p.crashRamp=Math.max(1,jumps.findLastIndex(r=>r.x<=origin)+1)
   p.rotations=[]
   p.combo=0
   p.crashes++
+  p.pending=p.clean=0
   p.crash=recovery
+  p.airBoost=false
   p.wheelie=p.turbo=p.boost=p.slow=p.wobble=p.draft=p.streak=0
   p.snowTime=0
   p.clearAt=0
   p.vx=p.vy=p.spin=0
   signal(p,'crash')
 }
-function ride(p,gas,brake,lean){
-  const i=section(p.x), lip=ramps[i].end
+// Wheelie stars remain provisional across takeoff. Consume them only once,
+// after the collision checks or when the authoritative round ends.
+export function settleWheelie(p){
+  if(!p.pending)return
+  if(p.grounded&&!p.crash&&!p.dnf){
+    p.tricks+=p.pending
+    p.banked+=p.pending
+  }
+  p.pending=0
+}
+function ride(p,gas,brake,lean,mode){
+  const i=section(p.x),second=i===2&&p.x>=secondRamp.x
+  const lip=second?secondRamp.end:ramps[i].end
   p.snowTime=bridges.some(b=>p.x>=b.start&&p.x<=b.end)?p.snowTime+dt:0
   if(p.snowTime>=1.15&&p.snowTime-dt<1.15){
     p.slow=.75
@@ -120,15 +159,21 @@ function ride(p,gas,brake,lean){
   const deep=deepSnow.some(x=>p.x>x&&p.x<x+7)
   const force=(brake?(ice?-7:-18):gas?(p.boost?24:13):-2.7)-7*Math.sin(angle)
   const cap=p.slow?15:p.boost?29:deep?18:p.turbo?23*1.15:23
-  const v=clamp(speed+force*dt,0,cap)
+  const drag=between(p.x,water)?speed*(p.wheelie>=10?.7:1.55):0
+  const v=clamp(speed+(force-drag)*dt,0,cap)
   p.wheelie=lean>0&&gas&&!brake&&v>9&&!p.wobble?p.wheelie+1:0
-  if(p.wheelie&&p.wheelie%HZ===0){p.tricks+=25;charge(p,8);signal(p,'wheelie')}
+  if(p.wheelie&&p.wheelie%HZ===0){
+    if(mode==='freestyle')p.pending+=25
+    else p.tricks+=25
+    charge(p,8)
+    signal(p,'wheelie')
+  }
   const oldX=p.x
   p.x+=v*Math.cos(angle)*dt
   p.angle=slope(p.x)+lean*.13+Math.min(1,p.wheelie/22)*.45+Math.sin(32*p.elapsed)*p.wobble*.32
   if(oldX<lip&&p.x>=lip&&v>3){
     const [,length,height]=course[i]
-    const takeoff=Math.atan(1.75*height/length)
+    const takeoff=Math.atan(1.75*(second?secondRamp.height/(secondRamp.end-secondRamp.x):height/length))
     p.angle=takeoff+lean*.13
     p.vx=v*Math.cos(takeoff)
     p.vy=v*Math.sin(takeoff)+(springs.includes(lip)?3:0)
@@ -137,6 +182,7 @@ function ride(p,gas,brake,lean){
     p.near=p.steered=p.closeCall=false
     p.wheelie=0
     p.landing=''
+    p.precision=''
     p.grounded=false
     p.rotations=[]
     p.combo=0
@@ -177,14 +223,25 @@ function fly(p,lean){
   // Releasing near level gently squares the wheels. A half-turn or a
   // full-speed rotation at touchdown still throws the rider.
   if(!lean&&p.vy<0&&Math.abs(tilt)<1.05)p.angle-=tilt*.055
-  p.vx=clamp(p.vx+(gust(p.x,p.elapsed)+(p.boost?2.5:0))*dt,0,p.takeoff>=ramps.at(-1).end?18:32)
+  const thrust=p.boost&&!p.airBoost?2.5:0
+  p.vx=clamp(p.vx+(gust(p.x,p.elapsed)+thrust)*dt,0,p.takeoff>=ramps.at(-1).end?18:32)
   p.x+=p.vx*dt
   p.y+=p.vy*dt-gravity*dt*dt/2
   p.vy-=gravity*dt
+  if(p.x>tunnel.start-2&&p.x<tunnel.end+2){
+    const c=Math.cos(p.angle),s=Math.sin(p.angle)
+    const hits=(x,y,r)=>x+r>tunnel.start&&x-r<tunnel.end&&y+r>tunnel.roof
+    if(hits(p.x+.24*c-1.23*s,p.y+.24*s+1.23*c,.26)||
+      hits(p.x+WHEELBASE/2*c,p.y+WHEELBASE/2*s,RADIUS)||
+      hits(p.x-WHEELBASE/2*c,p.y-WHEELBASE/2*s,RADIUS))return crash(p,'ceiling')
+  }
   if(p.vy>0)return
   if(p.y>support(p.x,p.angle))return
   const angle=slope(p.x),error=Math.abs(p.angle-level-angle),spin=Math.abs(p.spin)
-  if(error>.9||spin>7||hitObstacle(p))return crash(p)
+  // Give one actionable reason even when several limits were exceeded.
+  if(hitObstacle(p))return crash(p,'obstacle')
+  if(spin>7)return crash(p,'spin')
+  if(error>.9)return crash(p,'angle')
   p.longest=Math.max(p.longest,p.x-p.takeoff)
   p.landedAt=p.elapsed
   p.grounded=true
@@ -197,6 +254,8 @@ function fly(p,lean){
   const flips=p.rotations.reduce((sum,n)=>sum+Math.abs(n),0)
   p.landing=p.steered&&error<.135&&spin<1.6?'perfect':
     error<.4&&spin<3?'good':error<.67&&spin<5?'rough':'wobble'
+  p.clean=p.landing==='perfect'||p.landing==='good'?p.clean+1:0
+  p.bestClean=Math.max(p.bestClean,p.clean)
   if(p.landing==='perfect'){
     p.turbo=1.5
     p.perfect++
@@ -209,6 +268,13 @@ function fly(p,lean){
   p.tricks+=p.gain
   p.best=Math.max(p.best,p.gain)
   charge(p,flips*22)
+  if(between(p.x,target)){
+    p.precision='hit'
+    charge(p,target.reward)
+  }else if(p.x>=target.start-target.margin&&p.x<target.end+target.margin){
+    p.precision='gravel'
+    p.slow=.55
+  }
   if(flips){
     p.combo=Math.sign(p.rotations[0])*flips
     p.flips+=flips
@@ -246,9 +312,17 @@ export function step(p,input={},mode='classic'){
     return
   }
   for(const k of ['boost','turbo','slow','wobble'])p[k]=Math.max(0,p[k]-dt)
+  if(!p.boost||p.grounded)p.airBoost=false
   if(input.nitro&&!p.boost&&p.nitro>=30&&!input.brake){
     p.nitro-=30
     p.boost=1.35
+    // Sample the bike axis before this tick's steering. Do not also apply
+    // the forward thrust of a boost carried over from a ramp.
+    if(!p.grounded){
+      p.airBoost=true
+      p.vx+=airImpulse*Math.cos(p.angle)
+      p.vy+=airImpulse*Math.sin(p.angle)
+    }
   }
   if(p.grounded){
     for(const x of snowballs){
@@ -261,10 +335,11 @@ export function step(p,input={},mode='classic'){
     if(front>630&&front<900&&p.x<front&&p.x>front-5&&!p.boost)p.slow=.3
   }
   const lean=Number(!!input.back)-Number(!!input.forward),from=p.x,event=p.event
-  if(p.grounded)ride(p,input.gas,input.brake,lean)
+  if(p.grounded)ride(p,input.gas,input.brake,lean,mode)
   else fly(p,lean)
   if(p.crash)return
-  if(hitObstacle(p))return crash(p)
+  if(hitObstacle(p))return crash(p,'obstacle')
+  if(p.pending&&p.grounded&&!p.wheelie)settleWheelie(p)
   if(p.clearAt&&p.x>p.clearAt){
     charge(p,12)
     p.clearAt=0
@@ -272,6 +347,8 @@ export function step(p,input={},mode='classic'){
   }
   if(p.x>=LENGTH){
     if(mode==='freestyle'){
+      settleWheelie(p)
+      if(!p.grounded)p.clean=0
       p.lap++
       p.x=p.checkpoint=0
       p.y=RADIUS
@@ -297,7 +374,14 @@ export function botInput(p,level=1){
   const pace=[18.6,20.8,23][level]-.095*((7*style+section(p.x))%11)
   const input={gas:Math.hypot(p.vx,p.vy)<pace||p.boost>0,brake:false,back:false,forward:false,
     nitro:level>0&&p.grounded&&p.nitro>=30&&p.x%sector>5&&p.x%sector<18}
+  if(level>0&&p.grounded&&p.x>=water.start-4&&p.x<water.end)input.back=true
+  if(section(p.x)===8&&level===2)input.nitro=false
+  if(section(p.x)===4){
+    input.nitro=false
+    input.brake=p.grounded&&p.x<ramps[4].end&&p.vx>23
+  }
   if(level===0||p.grounded||p.crash||p.finish!=null)return input
+  if(section(p.takeoff)===2&&p.flight<1.15)return input
   if(level===1?index%2:index%4===0)return input
   const count=level===2&&p.flight*maxSpin>turn*3+2?3:level===2&&index%3&&p.flight*maxSpin>turn*2+1.6?2:1
   const target=(index%3?1:-1)*turn*count

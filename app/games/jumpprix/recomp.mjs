@@ -3,31 +3,23 @@ import {tileIndex} from '../../public/jumpprix/pixels.js'
 import {zones,zonePad,startZone,zoneStep} from '../../public/jumpprix/zones.js'
 import {areaFor} from '../../public/jumpprix/territories.js'
 import {lines} from './lines.mjs'
+import {approaches} from './approaches.mjs'
+import {regular} from './regular.mjs'
 import {navigator,routes} from './routes.mjs'
 import {controller,mapRoute} from './bot.mjs'
 import {Worker} from 'node:worker_threads'
-import {readFileSync,existsSync} from 'node:fs'
-import {getAsset,isSea,getAssetKeys} from 'node:sea'
+import {loadPack} from './pack.mjs'
 import {deflate} from 'node:zlib'
 import {promisify} from 'node:util'
-import {bootPad,machine,fields,tag} from '../../public/jumpprix/machine.js'
+import {machine,fields,tag} from '../../public/jumpprix/machine.js'
 
 // One independent verifier per active seat. The worker only ever consumes
 // a validated pad word and a server-owned, monotonically growing map.
-function verify(machine,bootPad,controller){
+function verify(machine,controller){
   const {parentPort:port,workerData}=require('node:worker_threads')
-  const {createHash}=require('node:crypto')
   const {deflateSync}=require('node:zlib')
-  const {module,rom,snapshot,area,difficulty}=workerData
-  const hash=data=>createHash('sha256').update(data).digest()
-  const game=machine(module,{rom,hash,snapshot})
-  if(!snapshot){
-    // Enable map rules after the intro skip, before the first map upload.
-    for(let i=1;i<=1990;i++)game.step(bootPad(i),i>1755?1:0)
-    if(game.ram()[256]!==14||game.ram()[0x13d9]!==3)throw Error('SMW start')
-    port.postMessage(game.memory())
-    return
-  }
+  const {module,snapshot,area,difficulty}=workerData
+  const game=machine(module,{snapshot})
   const stream=streamCodec(tileIndex)
   let initial=true
   const bot=difficulty==null?null:controller(difficulty,area,Math.random,machine(module,{snapshot}))
@@ -62,25 +54,16 @@ function verify(machine,bootPad,controller){
   })
 }
 const workerCode=[streamCodec,tileIndex,mapRoute,zonePad,startZone,zoneStep].join('\n')+
+  '\nconst approaches='+JSON.stringify(approaches)+';'+
+  '\nconst regular='+JSON.stringify(regular)+';'+
   '\nconst botNavigator='+navigator+',botRoutes='+JSON.stringify(routes)+',botLines='+JSON.stringify(lines)+
-  ';const fields='+JSON.stringify(fields)+';('+verify+')('+machine+','+bootPad+','+controller+')'
+  ';const fields='+JSON.stringify(fields)+';('+verify+')('+machine+','+controller+')'
 let cached
-function prepare(code,rom){
-  return WebAssembly.compile(code).then(module=>new Promise((resolve,reject)=>{
-    const task=new Worker(workerCode,{eval:true,execArgv:[],workerData:{module,rom}})
-    task.once('error',reject)
-    task.once('message',snapshot=>resolve({snapshot,module}))
-    task.once('exit',()=>reject(Error('WebAssembly startup failed')))
-  }))
-}
-export function localRecomp(rom){
-  const asset='jumpprix/world.wasm'
-  const path=new URL('../../../out/jumpprix/wasm/world.wasm',import.meta.url)
-  if(isSea()?!getAssetKeys().includes(asset):!existsSync(path))return
+export function localRecomp(){
   const core=(zone='all',difficulty,open=false,count=1)=>{
     if(!cached){
-      const code=isSea()?Buffer.from(getAsset(asset)):readFileSync(path)
-      cached={code,ready:prepare(code,rom)}
+      const {code,snapshot}=loadPack()
+      cached={code,ready:WebAssembly.compile(code).then(module=>({module,snapshot}))}
       cached.ready.catch(()=>{cached=null})
     }
     let worker,closed=false,failed=false

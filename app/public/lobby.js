@@ -14,6 +14,8 @@ genres.tauziehen='Teamduell'
 titles.cableclash='Cable Clash'
 genres.cableclash='Snake · Kabeljagd'
 titles.castle='Castle Carnage'
+titles.funtracks='Turbo Rally'
+genres.funtracks='Arcade-Rennen'
 titles.motocross='Mini Motocross'
 genres.motocross='Stuntrennen'
 titles.jetpackjumble='Jetpack Jumble'
@@ -109,13 +111,25 @@ const party=window.PARTY={
     const card=cards.find(el=>el.dataset.game===id)
     if(!card)return
     const canvas=card.querySelector('.art canvas')
-    return {title:titles[id],genre:genres[id],range:card.dataset.playerRange,
+    return {title:titles[id],genre:genres[id],range:card.dataset.playerRange??'1–12',
       wallpaper:canvas.dataset.wallpaper??(id==='thronewars'?'/thronewars/duel.png':'/'+canvas.id+'.webp')}
   },
   // Match this document's party socket to its game frames, even after
   // reconnects. A second tab shares the cookie, but gets its own tag.
   tabProtocol:'lancade.'+crypto.getRandomValues(new Uint32Array(4)).join('.'),
   get watching(){return watching},
+  // The Android companion reads this tab's public lobby data. No second socket or seat.
+  companion(){
+    const votes=party.roomVotes()
+    return {online:!!up,phase:state?.active?.[game]?.phase,game,host:!!me?.host,
+      players:(state?.users||[]).map(p=>({name:p.name,host:p.host,self:p.id===me?.id,
+        status:p.game?(p.watching?'Zuschauer · ':'')+titles[p.game]:'Lobby',ready:votes.get(p.id)})),
+      messages:chat.recent()}
+  },
+  get rating(){return roomView?.rating},
+  rateGame(stars){
+    if(game&&!watching&&roomView?.rating?.canRate&&roomView.received&&!roomView.displaced)send({type:'rateGame',game,stars})
+  },
   get roomSeats(){
     const room=state?.active?.[game]
     if(Number.isInteger(room?.count)&&Number.isInteger(room.max))return room.count+'/'+room.max
@@ -282,6 +296,14 @@ function renderInvites(){
   renderServer()
   if(!me||!state)return
   const url=party.url
+  const address=$('#handheldAddress')
+  if(address){
+    address.hidden=!me.host||!up||!state.chosen
+    if(!address.hidden){
+      address.querySelector('b').textContent=new URL(state.chosen).host
+      address.onclick=()=>party.invite()
+    }
+  }
   const internet=state.hostingMode==='internet'
   $('#hostingActions').hidden=!me.host||!up
   const remote=location.protocol==='https:'
@@ -325,11 +347,15 @@ function render(){
   const building=plan.render(state,me)
   for(const card of cards){
     const id=card.dataset.game,room=state.active[id]
+    if(card.hasAttribute('data-incompatible'))continue
     if(id==='castle'||id==='thronewars')card.hidden=building||!!state.series
     if(card.hidden)continue
     const btn=card.querySelector('.enter'),sub=card.querySelector('.facts span'),watch=card.querySelector('.watch')
     watch.hidden=true
     styleRoom(card,building?null:room)
+    const count=card.querySelector('.card-count')
+    count.hidden=!building&&!room
+    count.textContent=building?plan.count(id)+' ×':room?room.count+' / '+room.max:''
     if(building){
       card.classList.remove('open')
       card.querySelector('.end').hidden=true
@@ -337,14 +363,12 @@ function render(){
       btn.setAttribute('aria-label',titles[id]+' hinzufügen')
       btn.innerHTML=svg('plus')+'<span>Hinzufügen</span>'
       sub.textContent=genres[id]
-      card.querySelector('.facts b').textContent=plan.count(id)+' ×'
       continue
     }
     const running=room?.phase==='running',full=room?.count>=room?.max&&!room?.replaceable
     const own=room&&ownsSeat(room)
     card.classList.toggle('open',!!room)
     sub.textContent=room?running?'Runde läuft':room.phase==='finished'?'Runde beendet':full?'Voll':room.training?'Training · offen':'Offen':genres[id]
-    card.querySelector('.facts b').textContent=room?room.count+' / '+room.max:card.dataset.playerRange
     card.querySelector('.end').hidden=!room||!(me.host||room.leaderId===me.id)
     const viewOnly=room?.quitIds?.includes(me.id)||room?.watchOnly&&!own
     btn.toggleAttribute('data-watch',!!viewOnly)
@@ -701,10 +725,61 @@ window.onpopstate=()=>{
   else if(game&&requested()!==game){history.replaceState(null,'',gameUrl());back()}
   else if(!game&&requested()){pending=requested();render()}
 }
+const exitRating=$('#exitRating')
+$('#rateLater').onclick=()=>exitRating.close()
+exitRating.onchange=()=>{$('#sendRating').disabled=false}
+function offerRating(id,ws){
+  if(game||opening||document.querySelector('dialog[open]')){
+    send({type:'exitRating',game:id})
+    return
+  }
+  const form=exitRating.querySelector('form')
+  form.reset()
+  exitRating.returnValue=''
+  $('#exitRatingGame').textContent=titles[id]
+  $('#sendRating').disabled=true
+  exitRating.onclose=()=>{
+    if(ws!==socket||ws.readyState!==1)return
+    const stars=exitRating.returnValue==='send'?Number(form.elements.stars.value):undefined
+    send({type:'exitRating',game:id,stars})
+  }
+  show('exitRating')
+}
+const cardRatings=new Map()
+window.addEventListener('lancadelanguage',()=>{
+  for(const [card,rating] of cardRatings)showCardRating(card,rating)
+})
+function showCardRating(card,{average,count,global,cached,names}){
+  const badge=card.querySelector('.card-rating')
+  const en=document.documentElement.lang==='en'
+  const score=count?average.toFixed(1).replace('.',en?'.':','):'–'
+  badge.firstElementChild.textContent=score
+  badge.lastElementChild.textContent='('+count+')'
+  const label=count?score+(en?' out of 5 · ':' von 5 · ')+count+
+    (en?(count===1?' rating':' ratings'):(count===1?' Bewertung':' Bewertungen')):
+    (en?'No ratings yet':'Noch keine Bewertungen')
+  const source=global?(cached?(en?'LANdash · last update':'LANdash · letzter Stand'):'LANdash'):(en?'Local':'Lokal')
+  badge.ariaLabel=source+' · '+label
+  badge.dataset.tip=badge.ariaLabel+(names?.length?'\n'+(en?'Rated by ':'Bewertet von ')+names.join(', '):'')
+  badge.hidden=false
+}
 for(const card of cards){
   const id=card.dataset.game
-  // Keep the advertised player range when a room or the session planner closes.
-  card.dataset.playerRange=card.querySelector('.facts b').textContent
+  const rating=document.createElement('span')
+  rating.className='card-rating'
+  rating.translate=false
+  rating.hidden=true
+  rating.setAttribute('role','img')
+  rating.append(document.createElement('strong'),document.createElement('span'))
+  card.querySelector('.facts').append(rating)
+  if(card.hasAttribute('data-incompatible')){
+    card.title=card.querySelector('.facts span').textContent='Windows-Host erforderlich'
+    const button=card.querySelector('.enter')
+    button.disabled=true
+    button.textContent='Inkompatibel'
+    button.setAttribute('aria-label',titles[id]+' · Inkompatibel')
+    continue
+  }
   const watch=document.createElement('button')
   watch.hidden=true
   watch.className='watch soft'
@@ -715,8 +790,7 @@ for(const card of cards){
   const badge=document.createElement('span'),faces=document.createElement('div')
   badge.className='roomBadge';faces.className='roomFaces'
   badge.hidden=faces.hidden=true
-  card.querySelector('.art').append(badge)
-  card.querySelector('.facts span:last-child').prepend(faces)
+  card.querySelector('.art').append(badge,faces)
   card.querySelector('.enter').onclick=e=>plan.building()?plan.add(id):openGame(id,false,e.currentTarget.hasAttribute('data-watch'))
   card.querySelector('.art').onclick=()=>card.querySelector('.enter').click()
   card.querySelector('.end').onclick=()=>confirmClose(id)
@@ -837,6 +911,21 @@ function connect(){
       if(up&&(!me.name||state.users.some(u=>u.id===me.id)))render()
     }else if(['chat','chatHistory','chatError'].includes(m.type)){
       chat.receive(m)
+    }else if(m.type==='ratingOffer'){
+      if(m.game&&me?.linked)offerRating(m.game,ws)
+      else exitRating.close()
+    }else if(m.type==='cardRatings'){
+      for(const card of cards){
+        const rating=m.ratings[card.dataset.game]
+        if(rating){
+          cardRatings.set(card,rating)
+          showCardRating(card,rating)
+        }
+      }
+    }else if(m.type==='gameRating'&&roomView&&m.game===game){
+      roomView.rating=m
+      const target=roomView.frame.contentWindow
+      target.dispatchEvent(new target.Event('partyratingchange'))
     }else if(m.type==='dashboard'||m.type==='dashboardError'){
       dashboardUI.update(m,me)
     }else if(m.type==='accessTest'){
@@ -881,6 +970,7 @@ function connect(){
   }
   ws.onclose=e=>{
     if(socket!==ws||pageHidden)return
+    exitRating.close()
     dashboardUI.offline()
     inviteUI.offline()
     chat.offline()

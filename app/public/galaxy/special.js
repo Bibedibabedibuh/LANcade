@@ -4,6 +4,44 @@ const round=Math.round
 const cold='#98f9ff',hot='#ffbe54',white='#ffffff'
 export const lockColor='#70ffb2'
 
+// Local input feedback only. The server's existing launch effect remains
+// the sole source of successful shots and their sound.
+export function specialFeedback(){
+  let serial=0,held=false,pending,blocked
+  const reset=()=>{held=false;pending=blocked=null}
+  return {
+    reset,
+    input(down,now){
+      if(held===down)return
+      held=down
+      if(!down)return
+      pending={id:++serial,at:now}
+      return serial
+    },
+    update(state,now){
+      const w=state.world
+      if(!w||state.time<0||state.freeze!=null||w.startIn||state.rows.find(p=>p.slot===w.slot)?.dead){
+        pending=blocked=null
+        return
+      }
+      const left=reason=>reason==='jam'?(w.effect===1?w.afflicted:0):w.special
+      if(blocked&&(!left(blocked.reason)||now-blocked.at>=900))blocked=null
+      if(blocked)blocked.left=left(blocked.reason)
+      const result=pending&&state.specialResults?.find(r=>r.id===pending.id)
+      if(!result)return
+      pending=null
+      if(result.launch||!left(result.reason)){blocked=null;return}
+      const repeat=blocked?.reason===result.reason&&now-blocked.at<400
+      blocked={at:now,reason:result.reason,left:left(result.reason)}
+      return !repeat
+    },
+    current(now){
+      if(blocked&&now-blocked.at<900)return {...blocked,alpha:Math.min(1,(900+blocked.at-now)/150)}
+      if(pending&&now-pending.at<150)return {pending:true}
+    }
+  }
+}
+
 // Keep the lock clear of the target silhouette, even on large installations.
 export function seekerLock(c,x,y,w,h,time){
   const pad=4+round(1.5*Math.cos(time*14))

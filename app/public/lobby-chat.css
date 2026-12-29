@@ -70,6 +70,12 @@ body:has(>#chatPanel:not([inert])){--dock:var(--chat-width)}
 }
 #stage #chatToggle:hover{background:#233653}
 #stage #chatToggle span{display:none}
+/* In portrait the space below the Toybox board keeps the right lane clear. */
+@media(max-aspect-ratio:3/4){
+  #stage:has(iframe[src="/toyboxtnt/"]:not(.room-open)) #chatToggle{
+    top:auto;bottom:calc(var(--bar,0px) + 10px)
+  }
+}
 /* POGO RUSH has a full-height course map on the right. */
 #stage:has(iframe[src="/hoehenrausch/"]:not(.room-open)) #chatToggle{top:auto;height:min(40px,7vh)}
 /* Keep the score column on the right of the Cable Clash arena unobstructed. */

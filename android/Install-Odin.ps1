@@ -1,11 +1,13 @@
 param(
   [string]$Sdk = $env:ANDROID_HOME,
-  [string]$Serial
+  [string]$Serial,
+  [Alias('LocalRally')][switch]$Release
 )
 $ErrorActionPreference = 'Stop'
 $adb = if ($Sdk) { Join-Path $Sdk 'platform-tools\adb.exe' } else { (Get-Command adb.exe).Source }
 $version = (Get-Content -Raw "$PSScriptRoot\..\app\package.json" | ConvertFrom-Json).version
-$apk = (Resolve-Path -LiteralPath "$PSScriptRoot\..\out\android\LANcade-$version.apk").Path
+$suffix = if ($Release) { '-Android' } else { '' }
+$apk = (Resolve-Path -LiteralPath "$PSScriptRoot\..\out\android\LANcade-$version$suffix.apk").Path
 $target = if ($Serial) { @('-s', $Serial) } else { @('-d') }
 $state = & $adb @target get-state
 if ($LASTEXITCODE -or $state -ne 'device') {

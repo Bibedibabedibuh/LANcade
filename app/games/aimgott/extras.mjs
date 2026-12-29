@@ -23,6 +23,7 @@ export function applyItem(s,p,kind,random){
     return {points,kind}
   }
   const status={kind,start:s.now,until:s.endAt}
+  let sabotaged=false
   if(BUFFS.includes(kind)){
     // Keep each distinct power until finish() clears the current leg.
     if(p.buff){
@@ -37,9 +38,10 @@ export function applyItem(s,p,kind,random){
       if(q.dnf||!q.online||q.debuff?.until>s.now)continue
       if(unlucky?q!==p:!enemy)continue
       q.debuff=status
+      if(enemy)sabotaged=true
     }
   }
-  return {points:0,kind,self:unlucky}
+  return {points:0,kind,self:unlucky,sabotaged}
 }
 
 export class Extras {
@@ -112,7 +114,10 @@ export class Extras {
     const s=range.state
     if(s.nextStageAt||s.phase!=='running')return false
     const expired=s.extra&&s.now>=s.extra.until
-    if(expired)s.extra=null
+    if(expired){
+      range.rememberTarget(s.extra,s.extra.until)
+      s.extra=null
+    }
     if(s.now>=this.next&&s.endAt-s.now>400){
       return this.spawn(s,range.bots,levels,range.pending)||!!expired
     }

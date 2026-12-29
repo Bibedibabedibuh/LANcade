@@ -5,6 +5,8 @@ import {canTouchDrop} from './lightning-drops.mjs'
 import {collectLine} from './coin-line.mjs'
 import {threats,liveDriver} from '../../public/kart95/race-feedback.js'
 import {steeringError,approachBend} from './simulation.mjs'
+import {hornKartRadius} from '../../public/kart95/item-input.js'
+import {ally,vulnerable,distance} from './items.mjs'
 
 // Times are controller ticks. The levels share engines, tyres, hitboxes,
 // item ranges and coin pickups. Only perception and pad inputs differ.
@@ -13,7 +15,6 @@ const skill=[
   {reaction:14,scan:8,look:50,margin:8,reserve:125,pace:21},
   {reaction:7,scan:5,look:62,margin:12,reserve:210,pace:25}
 ]
-const distance=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2
 
 function outsideLine(p,r,level,rivals,hazards){
   const {line,road}=r
@@ -224,7 +225,10 @@ function useItem(p,r,level){
   if(p.spin||p.rescue||p.crush||p.water||p.waterExit||p.rocket)return 0
   p.itemAge=(p.itemAge||0)+1
   const cover=defend(p,r,level)
-  if(cover!=null)return cover
+  if(cover!=null){
+    if(cover&&p.item===15)p.itemAge=0
+    return cover
+  }
   if(p.trailing||p.held&(FIRE|BACK)||p.itemAge<18-p.bot*6)return 0
   const front=Math.cos(p.dir),across=Math.sin(p.dir)
   let ahead=false,behind=false,close=false
@@ -254,7 +258,12 @@ function useItem(p,r,level){
     case 3:case 5:case 9:case 14:action=ahead||expired?FIRE:behind?BACK:0;break
     case 6:case 17:action=save&&!ahead?0:FIRE;break
     case 1:case 7:case 11:action=!p.chasingLine&&(p.bend<.4||expired)?FIRE:0;break
-    case 15:action=!save&&(close||expired)?FIRE:0;break
+    case 15:
+      // Keep the defensive reserve against pursuers, but take an opening
+      // to pass. A timeout alone cannot make an empty blast useful.
+      action=r.players.some(q=>q!==p&&!ally(p,q)&&(!save||q.rank<p.rank)&&
+        vulnerable(q)&&!q.itemGuard&&distance(p,q)<hornKartRadius**2)?FIRE:0
+      break
   }
   if(action)p.itemAge=0
   return action
@@ -336,7 +345,7 @@ function steerKart(p,r,level){
   const target=jump||r.road.at(p.s+ahead,lane)
   const error=steeringError(p,target)
   const speed=jump?Math.min(21,level.pace+2):Math.max(8+p.bot*.5,Math.min(level.pace+r.settings.cc*2,(7+p.bot*.5)/Math.max(.1,p.bend),20+2*p.bot-Math.abs(error)*10))
-  const opening=(p.turbo||p.draftBoost)&&Math.abs(error)<.22&&p.bend<.47&&!p.skid
+  const opening=p.turbo&&Math.abs(error)<.22&&p.bend<.47&&!p.skid
   const steer=Math.abs(error)<.025?0:error>0?RIGHT:LEFT
   const drift=!jump&&p.driftTurbo&&p.bot>0&&!p.chasingLine&&p.bend>.6&&p.v>13&&steer&&Math.abs(error)>.48&&(!p.air||p.drift)
   return steer|(jump?.gas||opening||p.v<speed?GAS:p.v>speed+1?BRAKE:0)|(drift?DRIFT:0)

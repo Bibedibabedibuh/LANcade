@@ -37,6 +37,7 @@ class Checks {
                 max=Math.Max(max,h.players.Max(a=>a.field.Count));
             }
         }
+        for(int i=1;i<=130&&h.Active;i++)h.Tick(h.end+i*50);
         Console.WriteLine("5 min x12: elapsed {0} ms, max discs {1}, prizes {2}, transfers {3}, jackpots {4}",sw.ElapsedMilliseconds,max,prizes,flips,jacks);
         Check(h.mode=="done"&&max<220&&jacks>0&&prizes>0&&flips>0);
     }

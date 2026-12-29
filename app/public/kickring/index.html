@@ -68,7 +68,7 @@ body .padFocus{outline:3px solid #60e7ff;outline-offset:3px;border-radius:9px}
 .times{font-weight:900;color:#b9c9e6;font-style:italic}.hot{color:#ffdc43}.combo{margin-top:auto;padding:16px;background:linear-gradient(130deg,#283759,#172439);border-radius:12px}
 .combo .big{font-size:35px;color:var(--acid)}.bars{display:flex;gap:5px;transform:skew(-12deg);margin:7px 0 13px}
 .bars i{height:9px;flex:1;background:#0c1628}.bars i.on{background:var(--acid);box-shadow:0 0 9px #ceff0055}
-#ready{height:4px;background:var(--acid);margin-top:7px}#stat{font-size:13px;color:#d0d9ea}
+#stat{font-size:13px;color:#d0d9ea}
 #tip{line-height:1.55;color:#bbc8e1;font-size:14px}
 dialog{max-width:min(500px,92vw);max-height:90dvh;background:#142039;border:1px solid #455572;border-radius:16px;padding:24px;color:inherit;box-shadow:0 25px 100px #0008}
 dialog::backdrop{background:#040916c9;backdrop-filter:blur(5px)}dialog p{line-height:1.5;color:#d1dff6}dialog b{color:#fff}dialog .primary{margin-top:20px}
@@ -124,7 +124,38 @@ header button{width:37px;height:37px}.plate,#wide{top:8px}.plate{left:8px}#wide{
 .arena{container-type:inline-size}
 body:not(.playing) #pitch{height:calc(100% - 85px)}
 #fieldOptions{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:.78fr 1.1fr 1.12fr;gap:1.55cqw;height:85px;align-items:center;background:var(--card);border-top:1px solid var(--line);padding:0 1.8%}
-.lc-pre #fieldOptions>div:last-child{grid-column:1/-1}
+.lc-pre #fieldOptions>div:has(#obstacles),.lc-pre #goalOption{grid-column:1/-1}
+#mini{flex-direction:column;align-items:flex-start;gap:2px;line-height:1.25}
+#miniAction,#stat{font-weight:750}
+.comboKey{font-size:.87em;padding:1px 5px;margin-right:5px;border:1px solid #ffffff65;border-radius:4px;background:#0a1325;color:#fff}
+.usingPad .comboKey [data-key],body:not(.usingPad) .comboKey [data-pad]{display:none}
+.actionMeter{position:relative;display:block;margin:6px 2px 0;height:5px;border-radius:1px;background:#050d20;transform:skew(-22deg);color:var(--acid)}
+.actionMeter[hidden]{display:none}
+.actionMeter>i{position:absolute;inset:0 auto 0 0;background:currentColor}
+.actionMeter.charging{color:#fff;box-shadow:0 0 0 1px #98b3df60}
+.actionMeter.warm{color:#fff34d}
+.actionMeter.full{color:#ffc12f;box-shadow:0 0 7px #ffae3790}
+.actionMeter.full>i{background:linear-gradient(#fff28a 0 30%,currentColor 30%)}
+.actionMeter.full::before{content:"";position:absolute;right:4px;top:-4px;width:9px;height:13px;background:#fff;z-index:1;clip-path:polygon(40% 0,100% 0,59% 39%,100% 39%,11% 100%,34% 55%,0 55%)}
+.actionMeter.burst::after{content:"";position:absolute;inset:-1px 0;pointer-events:none;background:#fffbd8;transform-origin:right;animation:powerBurst .26s ease-out both}
+@keyframes powerBurst{0%{opacity:0;transform:scaleX(.08)}22%{opacity:1}100%{opacity:0;transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.actionMeter.burst::after{display:none}}
+#miniMeter{align-self:stretch;margin-top:3px}
+#stat.power,#miniAction.power{color:#ffdf46}
+.combo .seriesLabel{font-weight:700;font-size:14px}
+.combo .seriesLabel small{display:block;color:#bbc8e1;font:600 13px 'Segoe UI',sans-serif}
+@media(prefers-reduced-motion:no-preference){
+ .bars i.on{animation:seriesGain .3s ease-out}
+ @keyframes seriesGain{from{background:white;box-shadow:0 0 12px white}}
+}
+.lc-show #statTable .goalBalance caption{text-align:left;color:var(--lc-muted);padding:4px 0 12px}
+.lc-show #statTable .goalBalance td:nth-child(3){font-weight:800;color:var(--lc-mint)}
+@media(max-width:550px){
+ .lc-show #statTable table.goalBalance{font-size:13px}
+ .lc-show #statTable .goalBalance :is(th,td){padding:9px 4px}
+ .lc-show #statTable .goalBalance tr>:nth-child(4){display:none}
+ .lc-show #statTable .goalBalance td:nth-child(2){white-space:normal;overflow-wrap:anywhere;max-width:22vw}
+}
 .playing #fieldOptions{display:none}
 #fieldOptions .label{margin-bottom:6px;font-size:11px}
 #fieldOptions .steps{gap:4px}
@@ -149,7 +180,8 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 }
 @media(max-width:360px){#rankToggle{padding:0 6px;left:52%}.playing #mini{font-size:11px}}
 @media(orientation:landscape) and (max-height:520px){
- .playing #rankToggle{left:8px;top:56px;transform:none;padding:0 10px}
+ .playing #rankToggle{left:auto;right:58px;top:8px;transform:none;padding:0 10px}
+ .playing #mini{font-size:12px;padding:6px 9px}
 }
 @media(min-width:901px) and (min-height:521px){
  .playing #rankToggle{left:16px;top:65px;transform:none}
@@ -175,8 +207,9 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 <div><div class="label">Bälle</div><div class="steps" id="ballCount" role="group" aria-label="Bälle im Spiel"></div></div>
 <div><div class="label">Spielfeldgröße</div><div class="steps" id="size" role="group" aria-label="Spielfeldgröße"></div></div>
 <div><div class="label">Hindernisse</div><div class="steps" id="obstacles" role="group" aria-label="Hindernisse"></div></div>
+<div id="goalOption"><div class="label" id="goalLabel">Torjubel</div><div class="steps" id="goalMs" role="group" aria-labelledby="goalLabel"></div></div>
 </div>
-<div class="plate" id="mini"></div>
+<div class="plate" id="mini"><span id="miniTime"></span><span id="miniSeries"></span><span><span id="miniAction"></span></span><span id="miniMeter" class="actionMeter" hidden aria-labelledby="miniAction"><i></i></span></div>
 <button id="rankToggle" aria-expanded="false" aria-controls="rankPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 4h12v5a6 6 0 1 1-12 0zM6 6H2q0 7 6 7m10-7h4q0 7-6 7m-4 2v5m-5 1h10"/></svg>Rangliste</button>
 <div id="rankPanel" hidden><div class="row"><div class="label" id="rankTitle">Live-Rangliste</div><button id="rankClose" aria-label="Rangliste schließen">✕</button></div><div id="rankRows"></div></div>
 <div class="overlay" id="overlay" hidden><div><h2 id="winner"></h2><p id="result"></p><button id="resumePlay" class="primary"></button><button id="back">Kickring einrichten</button></div></div>
@@ -198,7 +231,7 @@ body:not(.playing) #pitch{height:calc(100% - 85px)}
 <div class="row"><div id="time"></div><button class="square" id="pause" title="Pause" aria-label="Pause" hidden></button></div>
 <div class="label row" style="margin:0"><span>Rangliste</span><span>Punkte</span></div>
 <div id="table"></div>
-<div class="combo"><div class="row"><b>Dein Multiplikator</b><span class="big" id="multi"></span></div><div class="bars"><i></i><i></i><i></i><i></i></div><span id="stat"></span><div id="ready"></div></div>
+<div class="combo"><div class="row"><div class="seriesLabel"><span>Serie</span> <span id="seriesCount"></span><small>Nächstes Tor</small></div><span class="big" id="multi"></span></div><div class="bars"><i></i><i></i><i></i><i></i></div><span id="stat"></span><div id="actionMeter" class="actionMeter" aria-labelledby="stat"><i id="ready"></i></div></div>
 <div id="tip"></div>
 </section></aside>
 </main>

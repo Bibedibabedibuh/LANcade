@@ -46,3 +46,4 @@ export function desertSuns(r){
     suns.push({dxRow:7,x:p.x-Math.sin(p.dir)*offset,y:p.y+Math.cos(p.dir)*offset,lift:z*.4/256})
   }
 }
+

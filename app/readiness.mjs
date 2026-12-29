@@ -6,7 +6,7 @@ const setupFirst=new Set(['brickstorm','castle','galaxy','jetoni','kart95','moto
 export function createReadiness(game,session,isLeader=u=>u.host){
   // Votes belong to a particular game connection. Replacing a tab, leaving
   // a seat or reconnecting must never transfer a vote to the new connection.
-  let phase,key;
+  let phase,key,revision;
   const seats=new Map(),votes=new Set();
   function reset(){
     phase=key=null;
@@ -19,9 +19,10 @@ export function createReadiness(game,session,isLeader=u=>u.host){
       reset();
       return null;
     }
-    if(phase!==status.phase){
+    if(phase!==status.phase||revision!==status.readyRevision){
       reset();
       phase=status.phase;
+      revision=status.readyRevision;
     }
     const live=new Map();
     for(const u of users){

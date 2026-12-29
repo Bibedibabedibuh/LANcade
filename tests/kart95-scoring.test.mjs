@@ -132,7 +132,7 @@ for(const [pack,points,limit] of [['classic',[9,6,3,1,0,0,0,0],4],['horizons',[9
   })
   for(let n=2;n<=12;n++)test(pack+' LAN tie '+n,()=>{
     const drivers=seats(n),cup=drivers.map(p=>({id:p.id,points:0,wins:0}))
-    const awards=n===8?points:[15,12,10,9,8,7,6,5,4,3,2,1]
+    const awards=[15,12,10,9,8,7,6,5,4,3,2,1]
     // Rotate the order to give each driver every place exactly once.
     for(let heat=0;heat<n;heat++){
       for(const p of drivers)p.rank=1+(p.id+heat)%n

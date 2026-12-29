@@ -51,8 +51,13 @@ export function roomRules(session){
       if(key==='seriesPick'&&!['host','random','vote'].includes(value))return false
       if(key==='seriesPack'&&value!=='all'&&!packs.some(p=>p.id===value&&p.cups.some(c=>selectableCup(c)&&!c.arena)))return false
       series[key]=settings[key]=value
+    }else if(key==='compactKnockout'){
+      if(session||settings.mode!=='race'||settings.format!==1||typeof value!=='boolean')return false
+      if(value)settings.compactKnockout=true
+      else delete settings.compactKnockout
     }else if(key==='format'){
       if(session||![0,1,2,3].includes(value))return false
+      if(value!==1)delete settings.compactKnockout
       if(value)settings.format=value
       else delete settings.format
     }else if(key==='weather'){

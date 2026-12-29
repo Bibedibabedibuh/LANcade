@@ -9,6 +9,7 @@ import {learn,specialize,autoSpecialize} from './hero-levels.mjs'
 import {trade,shopAt,supplyBot} from './merchant.mjs'
 import {bonus} from '../../public/thronewars/gear.js'
 
+export const rangeErrors=['Keine Feinde in Reichweite.','Keine Verwundeten in Reichweite.']
 const active=(w,p)=>w.units.find(u=>u.id===p.hero?.id&&u.hp)
 const enemy=(w,h,id)=>id==null?null:w.units.find(v=>v.id===id&&v.hp&&v.team!==h.team)
 
@@ -91,7 +92,7 @@ function skill(w,p,h,bot=false){
   const targets=nearby.filter(v=>(v.team===h.team)===friendly&&
     (s.effect!=='heal'||v.hp<v.max)&&
     (!bot||strength(v,s.effect,now)<stats.power))
-  if(!targets.length)return friendly?'Keine Verwundeten in Reichweite.':'Keine Feinde in Reichweite.'
+  if(!targets.length)return rangeErrors[friendly?1:0]
   // Bot casters reserve area skills for a group, an important opponent
   // or an emergency. Manual casts always remain the player's decision.
   if(bot&&h.hp>h.max/2&&targets.length===1){
@@ -220,3 +221,4 @@ export function fallenHero(w,h){
   hero.shop=null
   hero.id=hero.goal=hero.foe=hero.fort=null
 }
+

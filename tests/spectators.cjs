@@ -90,7 +90,7 @@ async function run(){
     const snapshot=await host.evaluate(id=>window.rooms[id],id)
     assert(!snapshot.names.includes('Ben'))
     assert(!snapshot.watchOnly)
-    if(id==='thronewars'){
+    if(id==='thronewars'&&await h.locator('#vision').count()){
       await h.selectOption('#vision','explore')
     }
     await readyAll(browser)
@@ -112,13 +112,16 @@ async function run(){
     await watch.click('#back')
     await watch.locator('#confirmText').filter({hasText:'Zuschauen'}).waitFor()
     await watch.click('#accept')
-    await watch.locator(card+'.enter').filter({hasText:'Zuschauen'}).waitFor()
+    // Games with late entry keep a separate watch button during play.
+    await watch.locator(card+'button:visible').filter({hasText:'Zuschauen'}).waitFor()
     await host.waitForFunction(id=>window.rooms[id].viewerKeys.length===0,id)
+    assert(!await watch.isVisible('#exitRating'),id+' spectator')
     await host.click('#back')
     await host.click('#accept')
     await host.click(card+'.end')
     await host.click('#accept')
     await player.locator('#home:visible').waitFor()
+    for(const page of [host,player])assert(!await page.isVisible('#exitRating'),id+' local profile')
     assert.deepEqual(errors.slice(0,3),[])
     console.log('PASS',id)
   }

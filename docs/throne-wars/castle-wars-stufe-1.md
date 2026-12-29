@@ -20,7 +20,9 @@ Alle Teams sehen Gebäude, Baustellen, Ausbaustufen und Händler auf der Karte. 
 
 Beim Bau und Ausbau wachsen Gebäude und Burgen von unten nach oben. Der goldene Balken zeigt den Baufortschritt. Die Kreise an den eigenen Gebäuden zählen die Sekunden bis zum Bauabschluss oder bis zur nächsten Einheit herunter.
 
-Über Einheiten und Helden zeigt die **Trefferfolge** jeden Treffer in Rot und jede Heilung in Grün. Der neueste Wert steht groß unten. Ältere Werte rücken nach oben, werden kleiner und verblassen. Auch gleichzeitige Treffer behalten eigene Zeilen. Goldprämien schweben separat auf.
+Über Einheiten und Helden zeigt die **Trefferfolge** den Schaden in Rot. Trifft der nächste Schlag dasselbe Ziel innerhalb von 500 Millisekunden, erhöht sich die angezeigte Summe. Nach einer längeren Pause beginnt eine neue Zahl. Ältere Werte rücken nach oben, werden kleiner und verblassen. Jede Heilung erscheint separat in Grün. Goldprämien schweben separat auf.
+
+Wenn du so weit herauszoomst, dass Truppen nur noch als Punkte zu sehen sind, verschwinden ihre Schadens- und Heilzahlen. Gold und Burgschaden bleiben sichtbar. Zoomst du wieder hinein, siehst du die noch laufenden Trefferfolgen. Verwundete Truppen tragen einen dunkel eingefassten Lebensbalken mit heller Oberkante.
 
 Über der Burg erscheint jeder Treffer nach Abzug des Belagerungsschutzes. In der Nahansicht zeigen die zugehörigen Gebäude und der Händler dieselbe Trefferfolge in kleinerer Schrift. Sie teilen sich die Lebenspunkte der Burg. Der Schaden zählt nur einmal.
 

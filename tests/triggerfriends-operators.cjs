@@ -144,12 +144,41 @@ const server=require('node:child_process').spawn(process.execPath,['app/server.m
        if(coverage())throw Error('Stale blood after toggle')
      }
    }
+   const pellets=bloodEffects()
+   for(let id=1;id<=8;id++)pellets.add({...impact,id,type:'hit'},[],2)
+   let particles=0
+   pellets.airborne(1,()=>particles++)
+   if(particles!==28)throw Error('One impact texture per pellet fan')
+   pellets.add(impact,[],2)
+   particles=0
+   pellets.airborne(1,()=>particles++)
+   if(particles!==39)throw Error('Lost fatal pellet impact')
    fx.add(impact,[{l:.35,r:.85,t:-10,b:10}],2)
+   const drops=[]
+   fx.airborne(2,(x,y,z)=>drops.push({x,y,z}))
+   if(!drops.length||drops.some(d=>d.x>.35||d.z<1))throw Error('Missing airborne impact')
    fx.draw(bloodCtx,33,2,-4,-4,8,8)
    if(!coverage()||coverage(143))throw Error('Stain crosses wall')
    clear()
    fx.draw(bloodCtx,1081,2,-4,-4,8,8)
-   if(coverage())throw Error('Expired stain')
+   if(!coverage()||coverage(143))throw Error('Lost or unclipped round stain')
+   fx.reset();clear()
+   for(const gore of [1,2]){
+     const sim=bloodEffects()
+     sim.add({...impact,type:'hit'},[],gore)
+     sim.draw(bloodCtx,2,gore,-4,-4,8,8)
+     if(coverage())throw Error('Spray landed before falling')
+     sim.draw(bloodCtx,34,gore,-4,-4,8,8)
+     const landed=coverage()
+     if(!landed)throw Error('Missing landed droplets')
+     sim.airborne(34,()=>{throw Error('A landed droplet remained airborne')})
+     for(let i=0;i<60;i++)sim.add({...impact,type:'hit',x:20,t:60+i,id:i+100},[],gore)
+     clear();sim.draw(bloodCtx,200,gore,16,-4,8,8)
+     clear();sim.draw(bloodCtx,7200,gore,-4,-4,8,8)
+     if(coverage()!==landed)throw Error('Old stain lost on return to the impact site')
+     sim.reset();clear();sim.draw(bloodCtx,7201,gore,-4,-4,8,8)
+     if(coverage()||sim.active(gore))throw Error('Previous round visible')
+   }
    // In tactical mode the same pool can transfer blood to shoes, but
    // neither unseen players nor a level change may leave a new trail.
    for(const gore of [0,1,2]){
@@ -199,6 +228,15 @@ const server=require('node:child_process').spawn(process.execPath,['app/server.m
     document.body.append(root)
     const c=document.createElement('canvas');root.append(c)
     const r=renderer(c),prefs={sound:0,gore:2}
+    const ctx=c.getContext('2d'),drawImage=ctx.drawImage
+    let surface,floor
+    ctx.drawImage=function(image,...args){
+      if(image instanceof HTMLCanvasElement){
+        if(args.length===8&&image.width>2000)floor=image
+        if(image.width===c.width&&image.height===c.height)surface=image
+      }
+      return drawImage.call(this,image,...args)
+    }
     const result=[]
     for(const mode of [0,1,2])for(let arena=0;arena<10;arena++){
       for(let j=0;j<3;j++){
@@ -206,8 +244,17 @@ const server=require('node:child_process').spawn(process.execPath,['app/server.m
         s.players=Array.from({length:12},(_,i)=>({id:'s'+i,avatar:i,hp:100,alive:true,x:18+i%4*3+.07*j,y:12+Math.floor(i/4)*4,a:i*.51,k:i%10,hit:-99,shot:i*2+100,walk:true,name:'Player'+i,shield:0,slide:0,team:i%2}))
         if(mode===2)s.zombies=Array.from({length:16},(_,i)=>({id:'z'+i,avatar:i%12,hp:50,maxHP:100,x:20+i%4*4,y:9+Math.floor(i/4)*3.9,a:2.6,walk:true}))
         r.accept(s,null,prefs,()=>{})
+        if(j===0&&floor?.width)throw Error('Stale arcade floor after map change')
         r.draw(s,null,r.prepare(s,null,j*16.667),prefs,0,false,null)
         if(c.dataset.actors!=='3d')throw Error('Missing arcade 3D pass')
+        if(j===2&&arena===0){
+          surface.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
+          r.draw(s,null,r.prepare(s,null,50),prefs,0,false,null)
+          if(c.dataset.renderer!=='2d'||!floor?.width)throw Error('Missing arcade 2D floor')
+          const cached=floor
+          r.draw(s,null,r.prepare(s,null,67),prefs,0,false,null)
+          if(floor!==cached)throw Error('Arcade fallback rebuilt every frame')
+        }
       }
       result.push(mode+"/"+arena)
     }

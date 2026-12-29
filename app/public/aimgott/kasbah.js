@@ -1,4 +1,5 @@
 import { DISTANCES } from './geometry.js'
+import { castBlock } from './daylight.js'
 
 // Original sandstone courtyard. Bake the stonework, worn plaster and shadows
 // once. Distance changes only reposition the planes beyond the firing lanes.
@@ -36,8 +37,17 @@ function stone(c,w,h,size=36){
     const tile=document.createElement('canvas')
     tile.width=Math.ceil(w/scale);tile.height=Math.ceil(h/scale)
     const brush=tile.getContext('2d')
-    for(let i=0;i<tile.width;i++)for(let j=0;j<tile.height;j++)
-      rect(brush,i,j,1,1,rand()<.5?'#794122':'#ffeeb1')
+    // Keep the original column-first seed order, but submit each layer in one pass.
+    const image=brush.createImageData(tile.width,tile.height)
+    const pixels=image.data
+    for(let i=0;i<tile.width;i++)for(let j=0;j<tile.height;j++){
+      const offset=4*(j*tile.width+i),dark=rand()<.5
+      pixels[offset]=dark?121:255
+      pixels[offset+1]=dark?65:238
+      pixels[offset+2]=dark?34:177
+      pixels[offset+3]=255
+    }
+    brush.putImageData(image,0,0)
     c.globalAlpha=scale===68?.24:.12
     c.drawImage(tile,0,0,w,h)
   }
@@ -174,6 +184,15 @@ function palm(c,w,h){
 function paving(c,w,h){
   stone(c,w,h,62)
   rect(c,0,0,w,h,'#ffe0a966')
+  // Glazed inlays on the near paving echo the upper cornices.
+  if(w===1536)for(const x of [w/2-154,w/2+126]){
+    rect(c,x,0,28,h,'#98582a94')
+    rect(c,x+3,0,22,h,'#41645dbe')
+    for(let y=0;y<h;y+=40){
+      polygon(c,'#f7d698b0',x+5,y+20,x+14,y+3,x+23,y+20,x+14,y+37)
+      rect(c,x,y,28,2,'#633b2675')
+    }
+  }
   polygon(c,'#48324377',0,0,w,0,w,262,1030,294,810,207,535,319,272,264,0,352)
   polygon(c,'#4734498f',w,0,w,h,920,h,966,1098,825,1043,877,929,1044,980,1100,714,911,656,1112,425)
   polygon(c,'#50354255',0,420,360,600,490,889,0,1008)
@@ -186,6 +205,11 @@ export function kasbah(face,material,crateBox,stage){
     planes.push(s=>face(tile,w*s,h*s,x*s,2.8-(base+h/2)*s,z*s,turn,shade))
   }
   const floor=material(1536,1536,paving,16)
+  for(const dir of [-1,1]){
+    castBlock(floor,42,7,dir*11.6,12,2.6,2.6,dir===1?5.2:2.6)
+    castBlock(floor,42,7,dir*8.6,9,2,2,2)
+    castBlock(floor,42,7,dir*7.2,6.8,1.8,1.8,1.8)
+  }
   let extension
   if(stage===3){
     wall(skyline,0,36,47,12,3)

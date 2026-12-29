@@ -37,6 +37,18 @@ export function tileDetail(c,p,x,y,s,id){
   c.restore()
 }
 export function personalPreview(id,p,node,local,party){
+  if(id==='funtracks'){
+    const element=node('div','race-cover')
+    const image=node('img',''),title=node('b','')
+    image.alt=''
+    element.append(image,title)
+    return {element,draw(){
+      const classic=p.graphicsSet===1
+      const src='/funtracks/cover/'+Number(classic)
+      if(image.getAttribute('src')!==src)image.src=src
+      title.textContent=classic?'Ignition':'Retro Mix'
+    }}
+  }
   if(['kickring','galopp','tauziehen','jetpackjumble','hoehenrausch'].includes(id)){
     const art=n=>{
       const i=n-1
@@ -80,6 +92,26 @@ export function personalPreview(id,p,node,local,party){
   if(!['triggerfriends','brickstorm','panic','jetoni','motocross','rtminigolf','toyboxtnt'].includes(id))return
   const el=node('canvas','personal-preview')
   el.width=600;el.height=168
+  if(id==='toyboxtnt'){
+    el.setAttribute('aria-label',local('Bombe, Explosion und Spielfigur|Bomb, blast and character'))
+    let paint
+    import('./toyboxtnt/board.js').then(async board=>{
+      await board.ready
+      paint=board.drawPreview
+      paint(el,p)
+    })
+    return {element:el,draw:()=>paint?.(el,p)}
+  }
+  if(id==='panic'||id==='brickstorm'){
+    el.setAttribute('aria-label',local('Spielfeldvorschau|Playfield preview'))
+    let paint
+    const renderer=id==='panic'?import('./panic/render.js'):import('./brickstorm/render.js')
+    renderer.then(({drawPreview})=>{
+      paint=drawPreview
+      paint(el,p)
+    })
+    return {element:el,draw:()=>paint?.(el,p)}
+  }
   if(id==='motocross'){
     el.id='racePreview'
     el.width*=2;el.height*=2
@@ -102,14 +134,6 @@ export function personalPreview(id,p,node,local,party){
     if(id==='triggerfriends'){
       for(const u of [140,460])for(const [r,color] of [[37,'#e45745'],[24,'#fcf5e6'],[12,'#dc4136']])circle(u,84,r,color)
       c.save();c.translate(x,y);c.scale(2,2);sight(c,p);c.restore()
-    }else if(id==='brickstorm'||id==='panic'){
-      const cells=id==='panic'?[[1,2,1],[2,2,2],[3,2,3],[2,1,1],[3,1,4],[4,2,4],[5,2,5],[6,2,6],[7,2,1]]:[[1,2,1],[2,2,1],[3,2,1],[2,1,1],[5,0,2],[6,0,2],[7,0,2],[7,1,2]]
-      if(id==='brickstorm'&&p.ghost){c.strokeStyle='#fff9';c.lineWidth=3;for(const u of [5,6,7])c.strokeRect(u*56+4,60,48,48);c.strokeRect(396,116,48,48)}
-      for(const [a,b,i] of cells){
-        c.fillStyle=['','#2c9bd9','#da5863','#f69f41','#a563ce','#31af8c','#426fe3'][i]
-        c.beginPath();c.roundRect(a*56+2,b*56+2,52,52,8);c.fill();tileDetail(c,p,a*56,b*56,56,i)
-      }
-      if(id==='panic'){c.strokeStyle=['#fff','#89ffee','#ffdf6e'][p.cursor];c.lineWidth=5;c.strokeRect(112,56,112,56)}
     }else if(id==='jetoni'){
       for(let i=0;i<5;i++){
         const u=100+i*100
@@ -125,10 +149,6 @@ export function personalPreview(id,p,node,local,party){
       text(['','○','★'][p.pattern],106,93,'#061025')
       if(p.mark)text('▼',106,39,accent)
       if(p.power)text('75 %',303,65)
-    }else{
-      const color=['#ffae46','#87ecff','#ed93ff'][p.blast]
-      for(const u of [160,220,280,340,400])circle(u,84,32,color)
-      circle(280,84,39,'#203050');text(['●','★','ϟ'][p.bomb],280,94)
     }
   }
   if(id==='triggerfriends'){

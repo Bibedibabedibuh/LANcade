@@ -9,14 +9,14 @@ export function exhaust(c,x,y,bank,ship,time){
   const thrust=(throttle(y)-.8)*2.5
   for(const d of sides){
     const a=x+rollX(d*jets[ship],5,bank)
-    const length=round(7+thrust*11+1.6*Math.sin(time*41+d)+bank*d*.56)
-    glow(c,a,y+15,6+thrust*5,'#73afff9d')
+    const length=round(10+thrust*13+1.35*Math.sin(time*33+d)+bank*d*.56)
+    glow(c,a,y+17,8+thrust*6,'#448affc0')
     const nozzle=ship===2?3:ship===1?1.5:2
     for(let i=0;i<length;i++){
       const t=i/length,radius=round(nozzle*(1-.83*t))
       const u=a-bank*t*t*1.35
-      rect(c,u-radius,y+14+i,radius*2+1,1,t<.18?'#c6edff':t<.44?'#79b9ffad':t<.74?'#a1cafa67':'#c7e7ff31')
-      if(t<.61)rect(c,u,y+14+i,1,1,t<.27?'#ffffff':'#d4f1ff9f')
+      rect(c,u-radius,y+14+i,radius*2+1,1,t<.18?'#beeeff':t<.44?'#5cbcffef':t<.74?'#378af7af':'#518ffa4c')
+      if(t<.65)rect(c,u,y+14+i,1,1,t<.34?'#ffffff':'#a5eaffc9')
     }
     if(thrust>.62){
       const phase=(time*6+d*.23)%1

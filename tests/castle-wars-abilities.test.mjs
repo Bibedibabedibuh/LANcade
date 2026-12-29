@@ -112,6 +112,41 @@ test('Schildblock nur beim ersten Geschoss, Erstschlag pro Ziel',()=>{
   strike(w,b,c)
   assert.equal(c.hp,c.max-24)
 })
+for(const race of [0,1])test(troops[0].name[race]+' · gemeinsamer Nahkampf nur gegen Ritter und Oger',()=>{
+  const w=game(),a=place(spawn(w,race,0),100),heavy=place(spawn(w,1-race,2),130)
+  const ally=place(spawn(w,2+race,0),195),extra=place(spawn(w,race,0),155)
+  const damage=target=>{
+    const hp=target.hp
+    strike(w,a,target)
+    return hp-target.hp
+  }
+  assert.equal(damage(heavy),race?38:26) // orc first strike, then one formation bonus
+  assert.equal(damage(heavy),26)
+  extra.hp=0
+  assert.equal(damage(heavy),26)
+  ally.x++
+  place(spawn(w,1-race,0),145)
+  place(spawn(w,race,1),155)
+  assert.equal(damage(heavy),16)
+  ally.x=135
+  assert.equal(damage(place(spawn(w,1-race,1),130)),race?24:16)
+  assert.equal(damage(w.byId.get(1-race)),16)
+})
+
+test('Bot kontert nur sichtbare schwere Angreifer auf die eigene Burg mit einer zweiten Kaserne',()=>{
+  for(const [difficulty,bot,to,kind,want] of [
+    [1,true,0,2,0],[2,true,0,2,0],[1,true,2,2,1],[1,true,0,1,1],
+    [0,true,0,2,1],[1,false,0,2,1]
+  ]){
+    const w=game(),p=w.players[0]
+    p.plots[0]={kind:0,level:1,ready:0}
+    p.gold=100
+    spawn(w,1,kind).to=to
+    w.bot(p,difficulty,bot)
+    assert.equal(p.plots[1].kind,want)
+    assert.equal(p.gold,0)
+  }
+})
 test('Weitschuss trifft auf Distanz stärker, Wurfaxt springt einmal und schont Verbündete',()=>{
   const w=game(),a=place(spawn(w,0,1),10),b=place(spawn(w,1,1),210)
   const c=place(spawn(w,2,1),80),d=place(spawn(w,3,1),25)

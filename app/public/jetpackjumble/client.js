@@ -3,6 +3,7 @@ import {displayTick,preview} from './motion.js'
 import {course,ranked,achievements,cm,modes,END,finishMs} from './rules.js'
 import {draw as paint,color} from './paint.js'
 import {musicBox} from './audio.js'
+import {RaceGap,RocketFeedback,mainDuel,lessonText,distance} from './guidance.js'
 import {gameReport,statistics} from '../ceremony.js'
 
 const party=parent.PARTY
@@ -11,11 +12,12 @@ const $=id=>document.getElementById(id)
 const display=(el,str)=>{if(el.textContent!==str)el.textContent=str}
 const element=(tag,str)=>{const el=document.createElement(tag);el.textContent=str;return el}
 const levels=['Leicht','Mittel','Schwer']
-const meters=(m,d=1)=>m.toFixed(d).replace('.',',')+' m'
+const meters=(m,d=1)=>m.toFixed(d).replace('.',english()?'.':',')+' m'
 const podium=gameReport('Jetpack Jumble'),sound=musicBox()
 const board=document.querySelector('.board')
 const symbols=['●','▲','✦','■','◆','✚','⬟','○','»','✖','▼','=']
-const options={music:true,contrast:false,large:false,opacity:95,audio:true}
+const english=()=>document.documentElement.lang==='en'
+const options={music:true,contrast:false,large:false,opacity:95,audio:true,nearby:true}
 const optionKey='jetpackjumble.v1'
 try{
   const legacy=localStorage.getItem('duesenchaos.v1')
@@ -32,7 +34,7 @@ function prefs(){
   $('audio').textContent=options.audio?'♫ Ton':'♫ Aus'
   try{localStorage.setItem(optionKey,JSON.stringify(options))}catch{}
 }
-for(const key of ['music','large','contrast','opacity']){
+for(const key of ['music','large','contrast','opacity','nearby']){
   const prop=key==='opacity'?'value':'checked'
   $(key)[prop]=options[key]
   $(key).oninput=()=>{options[key]=$(key)[prop];prefs()}
@@ -41,10 +43,31 @@ prefs()
 $('audio').onclick=()=>{options.audio=!options.audio;prefs();sound.unlock()}
 $('options').onclick=()=>$('settings').showModal()
 $('keys').onclick=()=>{$('settings').close();party.openKeys()}
-$('help').onclick=()=>$('guide').showModal()
+$('help').onclick=()=>{helpText();$('guide').showModal()}
+$('guide').addEventListener('close',()=>{if(state?.phase==='lobby')$('help').focus()})
+function helpText(){
+  const en=english()
+  const key=party.keys.label('jetpackjumble','thrust').split(' / ').map(s=>window.lancadeText?.(s)??s).join(' / ')
+  const pad=party.keys.padLabel('jetpackjumble','thrust')
+  $('thrustHelp').textContent=en?
+    `Hold ${key}, the left mouse button or ${pad} on your controller. Release to land. You run automatically on the ground.`:
+    `Halte ${key}, die linke Maustaste oder ${pad} am Controller gedrückt. Lass los, um zu landen. Am Boden läufst du automatisch.`
+  $('gapLabel').textContent=en?'Gap to next place from hall 2':'Ab Halle 2 Abstand zum nächsten Platz'
+  $('gapHelp').textContent=en?
+    'From hall 2, P7 −3.4 m means 3.4 m behind seventh place. A plus shows your lead. Turn this off in Options to track first place. The trail portrait shows whose slipstream you use.':
+    'Ab Halle 2 bedeutet P7 −3,4 m, dass dir 3,4 m auf Platz sieben fehlen. Ein Plus zeigt deinen Vorsprung. Schalte die Option aus, um wieder den Abstand zur Spitze zu sehen.'
+  $('exampleTitle').textContent=en?'Control example':'Steuerungsbeispiel'
+  $('example').textContent=en?
+    'In the spring box, hold to charge. While the rocket tracks you, wait for CHANGE HEIGHT, then release on the ground to jump.':
+    'Halte in der Federbox die Schubtaste zum Spannen. Warte bei der Zielerfassung auf „Höhe wechseln!“. Lass dann am Boden los, um zu springen.'
+}
+window.addEventListener('lancadelanguage',helpText)
+helpText()
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,sound.unlock)
 let ws,state,id,watch,follow,pads,received,seq=0,stopped=false,retry,noticeTimer,lastRank='',lastFrame=null,painted=0
 let pending=[],dir=false,lastSent=0,keys=new Set(),pad=new Set(),mouseButtons=new Map()
+let gap=new RaceGap(),gapLabel,standings
+let rockets=new RocketFeedback(),stale=false
 function notice(str,ms=0){
   clearTimeout(noticeTimer);$('notice').hidden=!str;display($('notice'),str)
   if(ms)noticeTimer=setTimeout(()=>notice(''),ms)
@@ -112,10 +135,31 @@ function finishText(list){
   const delta=cm(list[0])-cm(list[1])
   return delta===0?'Gleichstand!':delta<=100?'Fotofinish · '+delta+' cm Vorsprung':meters(delta/100,2)+' Vorsprung'
 }
+function flightStats(box,rows,duel){
+  const en=english(),p=rows.find(q=>q.own&&!q.dnf)
+  if(duel){
+    const text=en?'Most frequent slipstream duel':'Häufigstes Windduell'
+    const line=element('p',text+' · '+duel.name+' · '+(en?
+      'You passed '+duel.won+'×, were passed '+duel.lost+'×':
+      'Du hast '+duel.won+'× überholt und wurdest '+duel.lost+'× überholt'))
+    line.translate=false
+    box.append(line)
+  }
+  if(p?.lesson){
+    const tip=element('p',(en?'First opportunity':'Erste Chance')+' · '+lessonText(p.lesson,en))
+    tip.translate=false
+    box.append(tip)
+  }
+  box.append(statistics(['#','Name','Distanz','Münzen','Unfälle','Schub','Spuren',en?'Wind passes':'Windpässe','Fahrzeuge','Schrott','Unfallfrei','Knapp','Kombo','Items',...achievements.map(a=>a[0])],
+    rows.map(p=>({values:[p.rank||'–',p.name,p.values[2],p.coins,p.hits,p.boosts,p.drafts,p.passes,p.rides,p.broken,p.best+' m',
+      p.near,p.maxCombo,p.used||0,...achievements.map(([,goal,key,min])=>!p.dnf&&p[key]>=min?'✓':'–')]}))))
+}
 function report(elapsed=0){
   const host=id===state.hostId
+  const me=own(),duel=me&&!me.dnf&&mainDuel(me,state.players)
+  const hint=duel?(english()?'Slipstream duel · ':'Windduell · ')+duel.name:''
   const rows=ranked(state.players).map(p=>({...p,own:p.id===id,
-    hint:p.dnf?'Aufgegeben':levels[p.bot],detail:meters(cm(p)/100,2)+' · '+p.coins+' Münzen · '+p.hits+' Unfälle',
+    hint:p.dnf?'Aufgegeben':p.id===id?hint:levels[p.bot],detail:meters(cm(p)/100,2)+' · '+p.coins+' Münzen · '+p.hits+' Unfälle',
     values:[p.coins,p.hits,meters(cm(p)/100,2)]}))
   const timing={...state.report,elapsed:state.report.elapsed+elapsed}
   podium.present({host,rows,session:state.session,report:timing,canAdvance:!watch,send,
@@ -124,9 +168,7 @@ function report(elapsed=0){
     summary:()=>({label:rows.length===1?'Solo':'Zieleinlauf',info:finishText(rows.filter(p=>!p.dnf))}),
     again:host&&start,againLabel:'Revanche',back:host?()=>send({type:'lobby',round:state.round}):()=>party.back(),
     backLabel:host?'Startplätze':'Zur Lobby',
-    stats:box=>box.append(statistics(['#','Name','Distanz','Münzen','Unfälle','Schub','Spuren','Fahrzeuge','Schrott','Unfallfrei','Knapp','Kombo','Items',...achievements.map(a=>a[0])],
-      rows.map(p=>({values:[p.rank||'–',p.name,p.values[2],p.coins,p.hits,p.boosts,p.drafts,p.rides,p.broken,p.best+' m',
-        p.near,p.maxCombo,p.used||0,...achievements.map(([,goal,key,min])=>!p.dnf&&p[key]>=min?'✓':'–')]}))))})
+    stats:box=>flightStats(box,rows,duel)})
 }
 const own=()=>state?.players.find(p=>p.id===id)
 const watching=()=>watch||own()?.dnf||state?.phase==='running'&&!own()
@@ -165,7 +207,7 @@ function finish(){
     const u=Math.max(0,Math.min(1,1-(until-time)/finishMs))
     const tick=options.reduced?END:END-30+30*Math.min(1,u*2)
     const snap=replay.findLast(s=>s.tick<=tick)??state
-    const players=snap.players.map(p=>preview(p,snap.tick,Math.max(snap.tick,Math.min(snap.tick+4,tick))))
+    const players=snap.players.map(p=>preview(p,snap.tick,Math.max(snap.tick,Math.min(snap.tick+4,tick)),p.down,pads.hazards))
     const lead=players.find(p=>p.id===list[0]?.id)??players[0]
     paint($('race'),pads,players,lead,tick,{...options,follow:true,
       finish:{leaders,photo,info:finishText(list),line:list[0]?.x??lead.x,u}})
@@ -173,7 +215,7 @@ function finish(){
   }
   endFrame=requestAnimationFrame(show)
 }
-function receive(next){
+function receive(next,rocket){
   const old=state,changed=old?.phase!==next.phase||old?.round!==next.round
   state=next
   received=performance.now()
@@ -188,6 +230,8 @@ function receive(next){
     document.querySelector('header').hidden=next.phase==='finished'
     if(next.phase!=='finished')podium.stop()
     if(next.phase==='running'){
+      gap=new RaceGap()
+      rockets=new RocketFeedback()
       pads=course(next.seed,next.mode)
       replay=[]
       follow=own()?.id??state.players[0].id
@@ -215,6 +259,7 @@ function receive(next){
   }
   if(next.tick>=END-40)replay.push(next)
   const me=own()
+  rockets.receive(next,watching()?null:me,rocket)
   seq=Math.max(seq,me?.seq??0)
   pending=pending.filter(m=>m.seq>(me?.seq??0)&&next.tick-m.tick<20)
   const q=focus()
@@ -228,6 +273,8 @@ function receive(next){
 }
 function hud(){
   const q=focus(),list=ranked(state.players)
+  standings=list
+  gapLabel=gap.update(list,q.id,state.tick,options.nearby,english())
   display($('follow'),q.name)
   display($('jobs'),modes[state.mode]+' · Achievements\n'+achievements.filter(([,goal,key])=>key!=='passes'||list.length>1).map(([,goal,key,min])=>
     (key==='clean'?(q.clean?'○ ':'– '):q[key]>=min?'✓ ':'○ ')+goal).join('\n'))
@@ -253,9 +300,11 @@ function hud(){
   const lead=cm(list[0]),spread=Math.max(2000,lead-cm(list.findLast(p=>!p.dnf)??list[0]))
   list.forEach((p,i)=>{
     const row=$('ranking').children[i],gap=lead-cm(p)
-    display(row.querySelector('strong'),meters(cm(p)/100))
+    // Keep distinct places distinguishable even when the compact board hides gaps.
+    const close=[list[i-1],list[i+1]].some(o=>o&&!o.dnf&&Math.abs(cm(o)-cm(p))<10)
+    display(row.querySelector('strong'),meters(cm(p)/100,close?2:1))
     if(p.dnf)return
-    if(p.online&&p.rank!==1)display(row.lastChild,'−'+meters(gap/100))
+    if(p.online&&p.rank!==1)display(row.lastChild,'−'+distance(gap,english()))
     row.style.setProperty('--extent',(100-95*gap/spread).toFixed(1)+'%')
   })
 }
@@ -299,7 +348,7 @@ window.addEventListener('blur',clearInput)
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){clearInput();sound.quiet()}
 })
-window.addEventListener('lancade-keys',()=>{clearInput();if(state?.phase==='lobby')menu()})
+window.addEventListener('lancade-keys',()=>{clearInput();helpText();if(state?.phase==='lobby')menu()})
 const surface=$('surface')
 surface.onpointerdown=e=>{
   if(e.button!==0||watching()||e.target.closest('.board.open'))return
@@ -332,13 +381,20 @@ function draw(now){
   if(state?.phase!=='running'||document.hidden)return
   if(now-lastSent>200&&(dir||own()?.down))move(true)
   const frame=displayTick(state.tick,received,now,lastFrame,painted)
-  if(lastFrame===frame&&!pending.length)return
+  const interrupted=ws?.readyState!==1||now-received>250
+  if(lastFrame===frame&&!pending.length&&interrupted===stale)return
+  stale=interrupted
+  if(stale)rockets.current=null
   lastFrame=frame
   painted=now
-  const players=state.players.map(src=>preview(src,state.tick,frame,src.id===id&&pending.length?dir:src.down))
+  const players=state.players.map(src=>preview(src,state.tick,frame,src.id===id&&pending.length?dir:src.down,pads.hazards))
   const q=players.find(p=>p.id===follow)??players[0]
-  paint($('race'),pads,players,q,lastFrame,{...options,follow:watching()})
-  sound.play(Math.floor(lastFrame),q)
+  const followView=watching(),en=english()
+  const rocket=!followView&&!stale&&rockets.badge(frame,en)
+  paint($('race'),pads,players,q,lastFrame,{...options,follow:followView,standings,gapLabel,en,tick:state.tick,
+    localThrust:!stale&&dir&&q.down,stale,rocket})
+  if(stale)sound.quiet()
+  else sound.play(Math.floor(lastFrame),q)
 }
 function connect(){
   if(stopped||!party)return
@@ -349,10 +405,12 @@ function connect(){
     const m=JSON.parse(data)
     if(m.type==='welcome'){id=m.id;watch=!!m.watch;notice('');clearInput();pending=[]}
     if(m.type==='error')notice(m.message,3000)
-    if(m.type==='state')receive(m.state)
+    if(m.type==='state')receive(m.state,m.rocket)
   }
   socket.onclose=({code})=>{
     if(stopped||ws!==socket)return
+    rockets.current=null
+    clearInput();pending=[]
     sound.quiet()
     if(code>=4001&&code<=4004)return notice(code===4002?'In einem anderen Tab aktiv.':'Raum geschlossen.')
     notice('Verbindung wird wiederhergestellt …')

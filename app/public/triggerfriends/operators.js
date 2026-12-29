@@ -70,6 +70,20 @@ function tailored(rings){
 function batches(scene){
   const fabric=new T.MeshPhongMaterial({map:finishTexture('cloth'),shininess:7,specular:0x0b0c0d})
   const metal=new T.MeshPhongMaterial({map:finishTexture('brushed'),shininess:44,specular:0x4c5358})
+  // A soft sky return on grazing angles. Keep the existing depth test
+  // and do not draw an outline or a second copy of any actor.
+  for(const material of [fabric,metal]){
+    const steel=material===metal
+    material.customProgramCacheKey=()=>steel?'brushed':'weave'
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float edge=1.-clamp(normal.z,0.,1.);
+        float sky=clamp(.48+.48*normal.y-.24*normal.x,0.,1.);
+        outgoingLight+=vec3(.69,.85,1.)*edge*edge*sky*${steel?'.135':'.064'};
+        #include <opaque_fragment>
+      `)
+    }
+  }
   const bright=new T.MeshBasicMaterial()
   const shadow=new T.MeshBasicMaterial({map:finishTexture('footprint'),transparent:true,opacity:.68,depthWrite:false})
   // One depth-tested batch for the whole horde. Fade toward the silhouette
@@ -659,7 +673,7 @@ export function casualties(){
 
 export function company(scene,lighting){
   const draw=batches(scene),tracks=new Map()
-  function update(view,people,t,scale=1,elevation=()=>0,drops=[],grenades=[],bomb=null,tilt=.411){
+  function update(view,people,t,scale=1,elevation=()=>0,drops=[],grenades=[],bomb=null,tilt=.411,airborne){
     const visible=p=>p.x!=null&&p.x>view.x-2&&p.x<view.x+view.w+2&&p.y>view.y-2&&p.y<view.y+view.h+2
     for(const p of people){
       if(!visible(p))continue
@@ -669,6 +683,15 @@ export function company(scene,lighting){
       pose(draw,p,t,scale,elevation(p),track,tilt,!!lighting)
     }
     draw.light.setRGB(1,1,1)
+    // Reuse the depth-tested low-poly sphere batch. Airborne drops pass
+    // in front of the victim but are still occluded by walls and cover.
+    airborne?.(t,(x,y,z,size,a,pitch)=>{
+      if(x<view.x||x>view.x+view.w||y<view.y||y>view.y+view.h+2)return
+      const base=elevation({x,y})
+      const drop=draw.fork(identity,x,base+z,y+Math.tan(tilt)*base,a,pitch)
+      draw.details.fire(drop,0,0,0,5.8*size,1.48*size,1.48*size,0x740412)
+      draw.details.fire(drop,size*1.65,size*.21,0,2.5*size,1.6*size,1.6*size,size>.035?0xb60a18:0xdf1922)
+    })
     for(const [id,p] of tracks)if(t-p.t>90)tracks.delete(id)
     for(const p of drops)if(visible(p)){
       const item=forkDrop(p)

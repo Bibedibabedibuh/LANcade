@@ -2,7 +2,7 @@ import {installCircuitActors} from './gba-actors.js'
 import {circuitDriver,circuitSlip} from './gba-surfaces.js'
 import {themes} from './gba-materials.js'
 import {engineFor,integrate,vector,reflectWall,rebound,recover,recoilSpeed,clearMotion,turnUnit,unit,scale,enterWater,waterMotion,rampMotion} from './physics.js'
-import {navigation,planRecovery,moveRecovery,carryCrushed,flatRise,cloudAnchor,approachLift,rescueSprites} from './rescue.js'
+import {navigation,planRecovery,recoveryLanding,moveRecovery,carryCrushed,flatRise,cloudAnchor,approachLift,rescueSprites} from './rescue.js'
 import {installDeluxe} from './deluxe.js'
 import {ticks,coinGround,losses,trialGroups} from './rules.js'
 import {bufferCamera} from './camera.js'
@@ -351,8 +351,10 @@ function landing(p,road){
   }
   return pos
 }
-export function resetKart(p,road){
-  const pos=p.fall?.target||landing(p,road)
+export function resetKart(p,road,extensions){
+  const target=p.fall?.target||landing(p,road)
+  // Deluxe can flood a landing tile while the kart is in transit.
+  const pos=extensions&&(!p.fall||road.dxChanges?.length)?recoveryLanding(p,road,target):target
   cancelDrift(p);clearMotion(p)
   p.featherTurn=p.featherSpin=p.hopZ=p.hopV=p.hopping=0
   p.skipWall=false;p.rescueShield=0
@@ -373,8 +375,8 @@ export function rescuePose(remaining){
     arrive:phase(20,59),depart:phase(249,270)
   }
 }
-function beginRescue(p,road,tile,returnPoint){
-  const plan=returnPoint?null:planRecovery(p,road,tile)
+function beginRescue(p,road,tile,extensions,returnPoint){
+  const plan=returnPoint?null:planRecovery(p,road,tile,!!extensions)
   const {dx,dy}=p
   cancelDrift(p);clearMotion(p)
   // $1022/$1024 retain this tick's vector on entry into the void.
@@ -389,11 +391,12 @@ function beginRescue(p,road,tile,returnPoint){
     p.water=p.waterZ=p.waterV=p.waterExit=0
   }else if(returnPoint||tile===32||tile===40||tile===34||tile===36){
     p.rescue=recoveryTicks
-    p.fall={x:p.x,y:p.y,dir:p.dir,target:returnPoint??landing(p,road),water:tile===34,lava:tile===36}
+    const target=returnPoint??landing(p,road)
+    p.fall={x:p.x,y:p.y,dir:p.dir,target:extensions?recoveryLanding(p,road,target):target,water:tile===34,lava:tile===36}
     p.water=p.waterZ=p.waterV=p.waterExit=0
   }
 }
-function recoverKart(p,road,keys,cc){
+function recoverKart(p,road,keys,cc,extensions){
   p.dx=p.dy=0
   if(p.rescue===1){
     const hoisted=!!p.fall
@@ -403,7 +406,7 @@ function recoverKart(p,road,keys,cc){
     const abyssHit=p.fall?.abyss&&!!p.fall.rebound
     const reflected=!!p.fall?.rebound||!!p.waterRebound
     p.waterRebound=false
-    resetKart(p,road)
+    resetKart(p,road,extensions)
     p.rescueShield=p.shield
     p.releaseRebound=reflected
     if(abyssHit)p.shoreRebound=true
@@ -784,7 +787,7 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
   if(p.rocket&&extensions)return extensions.autopilot(p,road,keys)
   if(p.rescue){
     road.updateZone?.(p)
-    recoverKart(p,road,keys,cc)
+    recoverKart(p,road,keys,cc,extensions)
     p.held=keys
     return
   }
@@ -847,7 +850,7 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
       p.lakituExit=Math.max(0,p.exitTop+34)
     }
     if(!p.waterBump)p.swimSteer=0
-    if(p.water>=(gba?145:260)){p.heading=p.dir=facing;beginRescue(p,road,34)}
+    if(p.water>=(gba?145:260)){p.heading=p.dir=facing;beginRescue(p,road,34,extensions)}
     else if(!p.water&&!p.waterExit)p.waterRebound=false
     if(!p.water&&!p.waterExit&&!p.rescue){
       const pt=road.locate(p)
@@ -878,7 +881,7 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
       p.crush.hoist={...p.crush.hoist}
       carryCrushed(p,p.crush.hoist)
     }else if(!routed&&road.surface?.(p.x,p.y-probeOffset)===36){
-      const fall=planRecovery(p,road,36)
+      const fall=planRecovery(p,road,36,!!extensions)
       if(fall){
         const {tx,ty,rotation,flip,wait,height,travel}=fall
         p.crush.hoist={tx,ty,rotation,flip,wait,height,travel,elapsed:0}
@@ -1010,7 +1013,7 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
       // The first field outside the wall consumes the first lock
       // step. Recovery carries the reflected vector for eight more.
       p.impact=2
-      beginRescue(p,road,tile)
+      beginRescue(p,road,tile,extensions)
       return
     }
   }
@@ -1057,7 +1060,7 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
     // Only reflect axes crossed this tick. At a protruding corner both
     // projected axis probes remain clear, so both components reverse.
     const inside=!firstLow&&!p.feather&&!featherLanding&&road.surface(x,probe)>=128&&p.impact!==1
-    if(inside&&!p.rampZ){resetKart(p,road);return}
+    if(inside&&!p.rampZ){resetKart(p,road,extensions);return}
     const vertical=xFace||!yFace&&road.surface(p.x,probe)>=128
     const horizontal=yFace||!xFace&&road.surface(x,p.y-probeOffset)>=128
     wallContact(p,tile)
@@ -1119,7 +1122,7 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
   // No driving route out of this island. Lakitu returns any stranded
   // driver to a safe run-up behind them, with the usual recovery cost.
   if(road.rallySection&&!p.air&&!p.rampZ&&!p.hopZ&&!p.launch&&road.rallySection(p.x,p.y-probeOffset)===0){
-    beginRescue(p,road,tile,road.safe(p.s-24,0,true))
+    beginRescue(p,road,tile,extensions,road.safe(p.s-24,0,true))
     return
   }
   const gap=tile===32||tile===40
@@ -1127,7 +1130,7 @@ function advanceKart(p,keys,road,cc,onCoin,extensions){
   if(tile>=32&&tile<64&&grounded&&!p.launch&&!featherLanding&&!rampLanding){
     // Falling cancels this tick's steering, but keeps its displacement.
     p.heading=p.dir=dir
-    beginRescue(p,road,tile)
+    beginRescue(p,road,tile,extensions)
     return
   }
   const pt=road.locate(p)

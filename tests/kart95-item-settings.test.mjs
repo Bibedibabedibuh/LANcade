@@ -512,7 +512,10 @@ test('Mini mushroom drops behind, waits for an exposed kart and wears off after 
     assert.equal(trap.y,mirror?2.4:-2.4)
     Object.assign(q,{x:trap.x,y:trap.y,star:10})
     advance(r,2)
-    assert.ok(!q.mini&&r.objects.includes(trap))
+    assert.ok(!q.mini&&trap.flight>0)
+    r.objects=[]
+    equip(p,16)
+    interact(r,p,key,false)
     q.star=0;q.air=4
     advance(r,1)
     assert.ok(!q.mini)
@@ -576,3 +579,5 @@ test('A held throw does not relaunch the returning boomerang on any grid',()=>{
     assert.equal(r.objects.find(o=>o.kind===14).remaining,refill?2:1)
   }
 })
+
+

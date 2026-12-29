@@ -70,6 +70,13 @@ export function showPhoto(state,tone,id){
       c.fillStyle='#ffd492';c.fillRect(0,y+82,480,2)
       c.fillStyle=silkColor(p);c.fillRect(8,y+3,6,13)
       c.fillStyle='#fff9dd';c.font='bold 13px monospace';c.fillText(p.name,21,y+14,280)
+      // Even a decisive lead can be less than one pixel at this scale.
+      // Keep the measured positions and reveal the official rank per lane.
+      if(reveal){
+        c.fillStyle='#211330';c.fillRect(8,y+32,56,36)
+        c.fillStyle=p.place===1?'#ffe157':'#fff9dd'
+        c.font='bold 26px monospace';c.fillText('#'+p.place,20,y+59)
+      }
       gallop(c,397-(state.trackLength-position(points,time))*10,y+56,time/72+i,silkColor(p))
     })
     for(let i=0;i<36;i++){
@@ -78,7 +85,7 @@ export function showPhoto(state,tone,id){
     c.fillStyle='#ffec50';c.fillRect(397,0,1,180)
     const en=document.documentElement.lang==='en'
     root.querySelector('strong').textContent=!reveal?(fun?(en?'A joint finish?':'Gleichzeitig gekommen?'):en?'Slow motion':'Zeitlupe'):
-      delta<1?(en?'Dead heat!':'Gleichstand!'):winner.name+'  ·  '+Math.round(delta)+' ms '+(en?'ahead':'Vorsprung')
+      second.place===winner.place?(en?'Dead heat!':'Gleichstand!'):winner.name+'  ·  '+Math.round(delta)+' ms '+(en?'ahead':'Vorsprung')
     requestAnimationFrame(frame)
   }
   frame()

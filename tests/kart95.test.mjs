@@ -445,7 +445,7 @@ test('Placed banana and dropped banana use the same trap logic with delayed loss
     assert.equal(p.coins,7)
     if(protectedBy){
       assert.equal(p.spin,0)
-      assert.equal(o.flight,undefined)
+      assert.equal(o.flight,protectedBy==='star'?256:undefined)
       continue
     }
     assert.ok(p.banana)

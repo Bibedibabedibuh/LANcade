@@ -1,14 +1,16 @@
 import {W,bed,col,floor,G,HZ,clamp,ax,muzzle,charge,weapons,lengthFor,colors,ground,surface,steer,ranked,onFoam,
   available,remoteShot,inZone,RELOAD,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,TELEPORT,lead,BOUNTY,
-  allies,TEAMS,LIVES,ROULETTE} from '../../public/rohrkrepierer/rules.js'
+  allies,TEAMS,LIVES,ROULETTE,teleportLanding} from '../../public/rohrkrepierer/rules.js'
 import {beforeStep,afterStep,spin} from './finale.mjs'
-import {terrain,crater,build,settle,foamTick} from './terrain.mjs'
+import {terrain,materialAt,crater,build,settle,foamTick} from './terrain.mjs'
 import {supplies,detonate,storeWeapon} from './supply.mjs'
 import {bot} from './bots.mjs'
 import {deploy,advanceSquads} from './squads.mjs'
 import {records,recordHit} from './awards.mjs'
+import {teamPlan} from './lineup.mjs'
+import {launch,contact,finishSalvo,loss as recordLoss,knockout} from './recap.mjs'
 
-export function match(roster,{map=0,duration=180,wind=5,bounty=2,mode=0,teams=2,tiebreak=0}={},seed=123){
+export function match(roster,{map=0,duration=180,wind=5,bounty=2,mode=0,teams=2,tiebreak=0}={},seed=123,positions){
   let s=seed>>>0
   const random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
   const n=roster.length
@@ -17,12 +19,10 @@ export function match(roster,{map=0,duration=180,wind=5,bounty=2,mode=0,teams=2,
   const g={tick:-180,end:duration*HZ,wind:breeze,bounty,mode,tiebreak,
     map,seed,random,L:lengthFor(n),rev:0,changes:[],unstable:new Set(),columns,original:columns.map(a=>a[0]),
     packs:[],zones:[],squads:[],dropAt:60,contestAt:45*HZ,players:[],foam:[],shots:[],events:[],serial:0}
-  const slots=Array.from({length:n},(_,i)=>i)
-  // Spread neighbouring lobby seats across the landscape.
-  for(let i=1;i<n;i+=2)slots[i]=n-1-(i>>1)
-  for(let i=0;i<n;i+=2)slots[i]=i>>1
+  const plan=mode===TEAMS?teamPlan(roster,teams):null
   for(const [slot,user] of roster.entries()){
-    const x=(slots[slot]+.5)*W/n
+    const position=positions?.[slot]??(slot%2?n-1-(slot>>1):slot>>1)
+    const x=(position+.5)*W/n
     const p={...user,slot,color:user.profileColor||colors[slot],x,y:surface(g,x),vx:0,vy:0,tilt:0,dir:0,
       hp:100,shield:0,absorb:0,shieldReady:0,special:TELEPORT,reserve:[],lock:0,safe:0,dead:0,
       timer:3,approach:x<W/2?1:-1,
@@ -31,7 +31,7 @@ export function match(roster,{map=0,duration=180,wind=5,bounty=2,mode=0,teams=2,
       seq:0,last:0,think:Math.floor(random()*38),moveUntil:0,damage:new Map(),records:records()}
     if(mode===LIVES)p.lives=3
     if(mode===TEAMS){
-      p.team=slot%Math.min(n,teams)
+      p.team=plan.members[slot].team
       p.color=colors[p.team]
     }
     g.players.push(p)
@@ -40,9 +40,22 @@ export function match(roster,{map=0,duration=180,wind=5,bounty=2,mode=0,teams=2,
   return g
 }
 function event(g,type,p,x=p.x,y=p.y,extra={}){
-  g.events.push({id:++g.serial,t:g.tick,type,i:p.slot,x,y,...extra})
+  const e={id:++g.serial,t:g.tick,type,i:p.slot,x,y,...extra}
+  g.events.push(e)
+  return e
 }
-export function act(g,p,key){
+function recordBlock(g,p,h,n){
+  // The number belongs only to the defender. The shared event carries
+  // the side of the impact and identifies who should see a shield icon.
+  let block=p.block?.t===g.tick&&g.events.findLast(e=>e.type==='block'&&e.i===p.slot&&e.t===g.tick)
+  if(!block){
+    p.block={t:g.tick,n:0}
+    block=event(g,'block',p,p.x,p.y,{shooters:[],side:Math.sign(-h.dx||h.o.x-p.x)||1})
+  }
+  p.block.n+=n
+  if(!block.shooters.includes(h.o.slot))block.shooters.push(h.o.slot)
+}
+export function act(g,p,key,targetX){
   const t=g.tick
   if(t<0||p.dead||p.dnf||g.done||g.last)return
   if(g.sudden&&(key==='shield'||p.weapon!==0))return
@@ -54,19 +67,29 @@ export function act(g,p,key){
   if(key==='mode'&&p.weapon===STRIKE)p.approach*=-1
   if(key==='down'&&t>=p.lock&&p.since==null)p.since=t
   if(key==='cancel')p.since=null
-  if(key!=='up'||p.since==null)return
   const w=p.weapon
-  p.power=charge(p,t);p.since=null
+  let destination
+  if(key==='teleport'){
+    if(w!==TELEPORT||t<p.lock)return
+    destination=teleportLanding(g,p,targetX)
+    if(!destination)return
+  }else{
+    if(key!=='up'||p.since==null)return
+    p.power=charge(p,t)
+  }
+  p.since=null
   if(w>=4&&w!==g.roulette&&!available(p,w))return
-  const m=muzzle(p,g.L,p.power)
   if(w>=4&&w!==g.roulette){
     if(w===p.special)p.special=p.reserve.shift()??null
     else p.reserve.splice(p.reserve.indexOf(w),1)
     if(!available(p,w))p.weapon=g.roulette??0
   }
   p.lock=t+RELOAD;p.safe=t;p.shots++
+  if(destination)return warp(g,p,destination)
+  const m=muzzle(p,g.L,p.power)
   p.vx-=m.vx*.05
   const b={...m,id:++g.serial,owner:p.slot,w,born:t,origin:p.x,angle:p.angle,power:p.power,life:p.losses}
+  launch(p,b)
   if(w===BOUNCE)b.fuse=t+p.timer*HZ
   if(w===STRIKE)b.approach=p.approach
   g.shots.push(b)
@@ -84,14 +107,14 @@ export function input(g,p,m){
   if(g.tick<0)p.angle=p.goal
   if(m.adjust)p.power=clamp(Math.round(m.power),10,100)
   // A press sent during reload can arrive after the ready tick.
-  if(m.action==='down'&&m.tick<p.lock)return
+  if((m.action==='down'||m.action==='teleport')&&m.tick<p.lock)return
   if(m.action==='trigger'){
     p.since=null
     const b=remoteShot(g,p)
     if(b&&b.id===m.shot)b.trigger=true
     return
   }
-  act(g,p,m.action)
+  act(g,p,m.action,m.targetX)
 }
 // One combined announcement per gunner and simulation step, independent of points.
 function feat(g,p,tag){
@@ -106,6 +129,7 @@ function award(g,p,killer,collapse=false,weapon){
   if(g.beforeKO?.t!==t)g.beforeKO={t,...lead(g.players,g.bounty)}
   let paired=false
   p.dead=t+120;p.losses++;p.since=null;p.dir=0;p.hp=0
+  knockout(p,t,killer,g.sudden)
   if(g.sudden){
     p.out=true;p.tie=0
     event(g,'ko',p,p.x,p.y,{by:killer?.slot??p.slot})
@@ -136,7 +160,7 @@ function award(g,p,killer,collapse=false,weapon){
     if(collapse)feat(g,killer,'slide')
     const assist=[...p.damage].filter(([i,a])=>i!==killer.slot&&t-a.t<=300&&(a.n>=25||a.floor))
       .sort((a,b)=>b[1].n-a[1].n||a[0]-b[0])[0]
-    if(assist){const a=g.players[assist[0]];a.assists++;a.score++}
+    if(assist){const a=g.players[assist[0]];a.assists++;a.score++;p.lastKO.assist=a.slot}
   }else{p.self++;p.score--;feat(g,p,'self')}
   event(g,'ko',p,p.x,p.y,{by:killer?.slot??p.slot,paired})
 }
@@ -163,20 +187,25 @@ function respawn(g,p){
   }
   Object.assign(p,{x,y:surface(g,x),vx:0,vy:0,air:false,tilt:0,hp:100,shield:0,absorb:0,shieldReady:0,dead:0,fall:null,hit:null,safe:g.tick+90})
   p.damage.clear()
-  event(g,'spawn',p)
+  const spawn=event(g,'spawn',p)
+  // Only a real return on the last life restores a spent capsule.
+  if(g.mode===LIVES&&p.lives===1&&!g.sudden&&!available(p,TELEPORT)){
+    storeWeapon(p,TELEPORT)
+    spawn.teleportRestored=true
+  }
+}
+function warp(g,p,{x,y}){
+  event(g,'warp',p,x,y,{fromX:p.x,fromY:p.y})
+  p.salvo=p.comparison=null
+  Object.assign(p,{x,y,vx:0,vy:0,tilt:0,air:false,fall:null,hit:null})
 }
 function teleport(g,b,land){
   const p=g.players[b.owner],L=g.L
   if(land){
     for(let i=0;i<=2*L;i++){
       const x=b.x+(i%2?1:-1)*Math.ceil(i/2)*2
-      if(x<L/2||x>W-L/2||Math.abs(x-p.x)<L*.5)continue
-      const y=surface(g,x)
-      if(Math.abs(surface(g,x-L*.35)-surface(g,x+L*.35))>L*.55)continue
-      if(g.players.some(q=>q!==p&&!q.dead&&!q.dnf&&Math.abs(q.x-x)<L&&Math.abs(q.y-y)<L))continue
-      event(g,'warp',p,x,y,{fromX:p.x,fromY:p.y})
-      Object.assign(p,{x,y,vx:0,vy:0,tilt:0,air:false,fall:null,hit:null})
-      return
+      const destination=teleportLanding(g,p,x)
+      if(destination)return warp(g,p,destination)
     }
   }
   storeWeapon(p,TELEPORT)
@@ -248,6 +277,7 @@ function fly(g,b,live,impacts){
       Math.hypot(b.x-p.x,(b.y-p.y+g.L*.27)*1.32)<g.L*(p.shield>t?.91:.48))
     if(hit||ground(g.columns,g.foam,b.x,b.y,t)){
       if(b.w===SQUAD){
+        contact(g,b)
         deploy(g,b)
         event(g,'deploy',g.players[b.owner],b.x,b.y,{w:b.w,angle:b.angle,power:b.power})
         return
@@ -278,6 +308,7 @@ function fly(g,b,live,impacts){
         live.push(b);return
       }
       if(b.w===5&&!b.split){
+        contact(g,b)
         for(let k=-2;k<=2;k++)live.push({...b,id:++g.serial,split:true,vx:k*59,vy:-115+Math.abs(k)*17,y:b.y-5})
         event(g,'split',g.players[b.owner],b.x,b.y);return
       }
@@ -287,10 +318,11 @@ function fly(g,b,live,impacts){
       }
       if(weapons[b.w].zone&&!b.bomb){
         const {id,owner,x,y,w,origin,angle,power,approach}=b
-        const z={id,owner,x,y,w,origin,angle,power,approach,start:t,end:t+weapons[w].duration}
+        const z={id,owner,x,y,w,origin,angle,power,approach,salvo:b.salvo,start:t,end:t+weapons[w].duration}
         if(w===NAPALM)z.left=z.right=weapons[w].r
         g.zones.push(z)
         if(w!==NAPALM){
+          contact(g,b)
           event(g,'signal',g.players[owner],x,y,{w,angle,power})
           return
         }
@@ -332,16 +364,20 @@ export function resolve(g,impacts){
     for(const p of g.players){
       if(p.dead||p.dnf||p.safe>t||allies(p,g.players[z.owner])||!inZone(z,p.x))continue
       if(surface(g,p.x)-p.y>18)continue
-      hits[p.slot].push({o:g.players[z.owner],n:8,broken:false,dx:0,noImpulse:true})
+      hits[p.slot].push({o:g.players[z.owner],n:8,broken:false,dx:0,noImpulse:true,source:'fire'})
     }
   }
-  for(const b of impacts.sort((a,b)=>a.id-b.id)){
+  impacts.sort((a,b)=>a.id-b.id)
+  // Sample before digging. An earlier id cannot harden a simultaneous impact.
+  const materials=impacts.length>1?impacts.map(b=>b.w===SQUAD?undefined:materialAt(g,b.x)):null
+  for(const [index,b] of impacts.entries()){
     const o=g.players[b.owner],{r,damage}=weapons[b.w]
     if(b.w===TELEPORT)continue
     if(b.w===SQUAD){
-      hits[b.target].push({o,n:damage,broken:false,dx:0,noImpulse:true})
+      hits[b.target].push({o,n:damage,broken:false,dx:0,noImpulse:true,source:SQUAD})
       continue
     }
+    contact(g,b)
     event(g,'impact',o,b.x,b.y,{w:b.w,angle:b.angle,power:b.power})
     if(b.w===3){build(g,b);continue}
     for(const s of g.squads){
@@ -349,7 +385,7 @@ export function resolve(g,impacts){
     }
     g.squads=g.squads.filter(s=>s.units.length)
     const before=g.players.map(p=>surface(g,p.x))
-    crater(g,b,r)
+    crater(g,b,r,materials?.[index])
     for(const p of g.players){
       if(p.dead||p.dnf||p.safe>t||allies(p,o))continue
       const dx=p.x-b.x,dy=p.y-L*.25-b.y,d=Math.hypot(dx,dy),direct=p.slot===b.target
@@ -372,8 +408,11 @@ export function resolve(g,impacts){
       const absorbed=p.shield>t?Math.min(p.absorb,h.n):0
       p.absorb-=absorbed
       if(!p.absorb)p.shield=0
+      if(absorbed)recordBlock(g,p,h,absorbed)
       const n=h.n-absorbed
-      recordHit(p,h,Math.max(0,Math.min(p.hp,n)),absorbed)
+      const lost=Math.max(0,Math.min(p.hp,n))
+      recordHit(p,h,lost,absorbed)
+      recordLoss(p,t,lost,h.o.slot,h.source??h.shot.w)
       if(!n&&!h.broken)continue
       p.hp-=n
       if(!h.noImpulse){p.vx+=Math.sign(h.dx)*n*2.2;p.vy-=n*1.45}
@@ -423,12 +462,14 @@ export function tick(g){
     if(p.dnf||p.dead)continue
     const old=p.y
     steer(g,p)
+    finishSalvo(g,p)
     if(p.air)p.fall=Math.min(p.fall??old,p.y)
     else if(p.fall!=null){
       const n=clamp(Math.floor((p.y-p.fall-g.L)*.46),0,45)
       p.fall=null
       if(n&&p.safe<=t){
         const loss=Math.min(p.hp,n)
+        recordLoss(p,t,loss,undefined,'fall')
         p.hp-=loss
         event(g,'hit',p,p.x,p.y,{n:loss})
         if(p.hp<=0)award(g,p,p.hit&&t-p.hit.t<=240?g.players[p.hit.slot]:null,p.hit?.collapse,p.hit?.weapon)

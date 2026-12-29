@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Match} from '../app/games/bugbusters/match.mjs'
+import {example} from '../app/public/bugbusters/practice.js'
 import {lines,settle} from '../app/games/bugbusters/board.mjs'
 import {faces} from '../app/public/bugbusters/effects.js'
 import {ending} from '../app/public/bugbusters/finale.js'
@@ -13,6 +14,41 @@ function game(mode,n=3,opt={}){
  return m
 }
 function step(m,n=1){while(n-->0)m.step()}
+
+function lastBridge(time){
+ const m=game('swap'),[actor,...rest]=m.players
+ for(const p of rest){
+  p.board.grid.fill(0)
+  Object.assign(p.board,{active:null,left:0,finish:13000,phase:'settled'})
+  p.finished=true
+ }
+ Object.assign(actor.board,{grid:example(true).grid,left:6,active:{i:93,d:0,a:1,b:2}})
+ m.time=time
+ m.input(actor,{round:1,seq:1,pair:m.view().players[0].pair,action:'drop'})
+ step(m)
+ return m
+}
+test('Hot Swap credits both waves to the placement across the handover',()=>{
+ for(const time of [14590,14980,14990]){
+  const m=lastBridge(time)
+  step(m,100)
+  assert.equal(m.won,true)
+  assert.deepEqual(m.places,[['0','1','2']])
+  assert.deepEqual(m.view().players.map(p=>[p.field,p.used,p.kills,p.best]),[[2,1,6,2],[3,0,0,0],[1,0,0,0]])
+ }
+})
+test('Hot Swap finishes the last chain after departure, including at the deadline',()=>{
+ for(const end of [15000,60000]){
+  const m=lastBridge(14590)
+  m.end=end
+  m.players[0].quit=true
+  step(m,100)
+  assert.equal(m.won,true)
+  assert.deepEqual(m.places,[['1','2']])
+  assert.equal(m.view().progress.left,0)
+  assert.equal(m.players[0].rank,null)
+ }
+})
 
 test('Bot speed requires only bots left and resets at the end of the round',()=>{
  const m=game('last',4),[a,b,c,d]=m.players

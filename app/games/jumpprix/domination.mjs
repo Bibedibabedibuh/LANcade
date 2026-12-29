@@ -1,8 +1,11 @@
 import {fps} from '../../public/jumpprix/machine.js'
+import {approaches} from './approaches.mjs'
+import {regular} from './regular.mjs'
+import {ticks as clock,collectionLimit,allowance,compare,simultaneous,capturePoints,eventBonus} from '../../public/jumpprix/contest.js'
+export {allowance}
 import {areaFor,castles,houses,forts,awards} from '../../public/jumpprix/territories.js'
 
 const minute=60*fps
-const clock=t=>Math.round(t*fps)
 const score=r=>r[189]+256*r[190]+65536*r[191]
 const pick=(list,rng)=>list[Math.floor(rng()*list.length)]
 const order=(list,rng)=>{
@@ -25,22 +28,26 @@ function ruleFor(id,rng){
   if([39,41,38,5,6,9,12,13,15,16,28,34,55,66,78,81].includes(id))pool.push('tape')
   return pick(pool,rng)
 }
-export function allowance(t,site,p,count){
-  if(!site.owner||site.owner===p.id)return 0
-  const age=Math.floor((t-site.since)/minute)
-  const catchup=count>1?Math.floor(3*(p.rank-1)/(count-1)):0
-  return age+Math.min(3,Math.max(0,catchup))
-}
-const better=(a,b,credit=0)=>!b||a.value>b.value||a.value===b.value&&a.time-clock(credit)<b.time
-const profile=()=>({ticks:0,bonus:0,captures:0,longest:0,castles:0,peak:0,drop:1,deaths:0,personal:{},rivals:new Map(),improved:new Set(),failures:new Map()})
+const profile=()=>({ticks:0,bonus:0,captures:0,longest:0,castles:0,peak:0,drop:1,deaths:0,personal:{},rivals:new Map(),improved:new Set(),failures:new Map(),missedExit:new Map()})
 const strategies=['Entdecker','Jäger','Verteidiger','Opportunist','Rivale']
+// Reliable first choices, not a whitelist. Rotate entrances after an
+// unsuccessful run and allow a deliberate attempt outside this group.
+const familiar=new Set([1,2,4,10,13,15,19,21,28,29,33,35,36,38,41,42,43,45,51,55,56,57,60,62,65,66,67,68,70,71,75,76,81,84,86,88,
+  ...castles,...forts,5,6,16,17,34,39,47,58,59,61,73,74,80])
+// Approximate the commitment before picking a long castle near the end.
+// This only affects destination choice. Fades, misses and retries take extra time.
+const travelTime=Object.fromEntries(Object.entries(approaches).map(([id,rooms])=>[
+  id,rooms.reduce((sum,[,,moves])=>sum+moves.reduce((n,step)=>n+step[3],0),0)
+]))
+const keys=new Set([9,10,21,36,51,56,57,60,62,66,67,68,71,84,86,88,89,90])
+const alternatives=new Set([4,15,19,35,45,65,...keys])
 const pose=p=>({x:p.x,y:p.y,skin:p.skin,room:p.room,action:p.action,step:p.step,power:p.power,mounted:p.mounted,
   air:p.air,falling:p.falling,right:p.right,flight:p.flight,tongue:p.tongue})
 export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
   const area=areaFor(zone,count),ids=area.ids,end=clock(minutes*60)
   const sites=Object.fromEntries(ids.map(id=>[id,{rule:mode==='speed'?'speed':ruleFor(id,rng)}]))
   const match={domination:true,ids,sites,minutes,count,end,seconds:minutes*60,history:[],done:false,event:null}
-  const stats=new Map(),runs=new Map(),records=new Map(),plans=new Map(),firstCastle=new Set()
+  const stats=new Map(),runs=new Map(),records=new Map(),plans=new Map()
   let t=0,nextEvent=clock(180),cycle=[],serial=0
   const get=id=>{if(!stats.has(id))stats.set(id,profile());return stats.get(id)}
   const owner=id=>sites[id].owner
@@ -49,7 +56,6 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
     match.history.length=Math.min(5,match.history.length)
   }
   function changeEvent(players){
-    if(match.event?.until<=t)match.event=null
     if(end-t<=clock(120)){
       if(match.event?.kind!=='final'){
         const targets=order(ids,rng).sort((a,b)=>Number(!!owner(b))-Number(!!owner(a))).slice(0,3)
@@ -57,6 +63,7 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
       }
       return
     }
+    if(match.event?.until<=t)match.event=null
     if(!events||t<nextEvent)return
     nextEvent+=clock(180)
     if(!cycle.length)cycle=order(['rush','haunt','siege','bounty','border','stars'],rng)
@@ -76,54 +83,79 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
     if(!targets.length){kind='rush';targets=[pick(ids,rng)];bonus=20}
     match.event={kind,targets,bonus,until:Math.min(t+clock(90),end-clock(120)),leader:kind==='bounty'?leader?.id:undefined}
   }
-  function finishRun(p,run){
-    const {id,path}=run,s=sites[id],st=get(p.id),old=s.owner,prev=s.best
+  const arrivals=new Map()
+  const creditFor=(run,s)=>run.owner===s.owner&&run.since===s.since?run.credit:0
+  function collect(p,run){
+    const {id}=run,s=sites[id],st=get(p.id)
+    const result={value:run[s.rule]||0,time:t-run.start+1}
+    const attempt={...result,credit:creditFor(run,s)}
+    const report=p.lastFinish={id,t,attempt,reference:s.best,owner:s.owner}
+    delete p.missed
     if(s.rule==='ride'&&!run.mounted){
+      report.status='yoshi'
       p.missed={id,t,reason:'Yoshi fehlt am Ziel'}
       return
     }
-    const value=run[s.rule]||0,time=t-run.start+1
-    const result={value,time}
-    if(better(result,st.personal[id]))st.personal[id]=result
+    if(!st.personal[id]||compare(result,st.personal[id])<0)st.personal[id]=result
     p.personal=st.personal
-    const credit=run.owner===old&&run.since===s.since?run.credit:0
-    if(!better(result,prev,credit)){
-      p.missed={id,t,reason:'Rekord nicht überboten'}
+    if(s.best&&compare(attempt,s.best)>=0){
+      report.status='miss'
       return
     }
+    if(!arrivals.has(id))arrivals.set(id,[])
+    arrivals.get(id).push({p,run,attempt,result,report})
+  }
+  function resolve(id,group){
+    group.sort((a,b)=>simultaneous(a.attempt,b.attempt))
+    const {p,run,attempt,result,report}=group[0]
+    const tied=group.length>1&&!simultaneous(attempt,group[1].attempt)
+    for(const entry of group){
+      if(!tied&&entry===group[0])continue
+      entry.report.status=simultaneous(entry.attempt,attempt)?'outpaced':'tie'
+      entry.report.rival=attempt
+    }
+    if(tied)return
+    if(group.length>1)report.rival=group[1].attempt
+    const {value,time}=result,s=sites[id],st=get(p.id),old=s.owner,prev=s.best
     const own=old===p.id
     let points=0
     if(own){
       if((value>prev.value||time<=prev.time-clock(1))&&!st.improved.has(id)){
         st.improved.add(id);points=5
+        p.improved=[...st.improved]
       }
     }else{
-      points=old?35:20
+      // A captured site never becomes neutral again during this round.
+      points=capturePoints(id,old)
       if(old){
         const lost=get(old)
         lost.longest=Math.max(lost.longest,t-s.since)
         const n=(st.rivals.get(old)||0)+1
         st.rivals.set(old,n);lost.rivals.set(p.id,n)
       }
-      if(castles.includes(id)&&!firstCastle.has(id)){points+=30;firstCastle.add(id)}
-      const ev=match.event
-      if(ev?.targets.includes(id)&&(ev.kind!=='bounty'||old===ev.leader)&&(ev.kind!=='stars'||run.flawless))points+=ev.bonus
+      report.bonus=eventBonus(match.event,id,old,run.flawless)
+      points+=report.bonus
       s.owner=p.id;s.since=t
       st.captures++
     }
     s.best=result
-    records.set(id,path)
+    report.status=own?'improved':'capture'
+    report.points=points
+    records.set(id,run.path)
     st.bonus+=points
     announce({id,player:p.id,old,points})
+  }
+  function failedAttempt(p,id){
+    const st=get(p.id),plan=plans.get(p.id)
+    st.failures.set(id,(st.failures.get(id)||0)+1)
+    if(plan?.id===id&&alternatives.has(id)&&plan.goal!=='supply')
+      st.missedExit.set(id,plan.goal)
   }
   function observe(p,a,b,delta,players){
     let run=runs.get(p.id)
     const id=p.level,site=sites[id]
     if(p.scene==='map'){
-      if(run&&!run.done&&p.difficulty!=null){
-        const failures=get(p.id).failures
-        failures.set(run.id,(failures.get(run.id)||0)+1)
-      }
+      if(run&&!run.done&&p.difficulty!=null)failedAttempt(p,run.id)
       runs.delete(p.id);delete p.run;delete p.ghost
       return
     }
@@ -139,10 +171,16 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
     if(b[33]===9||b[21]<a[21]&&b[21]!==255&&p.scene==='level'){
       const st=get(p.id)
       st.deaths++
-      st.failures.set(id,(st.failures.get(id)||0)+1)
+      failedAttempt(p,id)
       run.done=true;delete p.run;delete p.ghost;return
     }
-    if(b[198]||a[0]===20&&b[0]===15)run.flawless=false
+    // retry_course restarts through mode 15, often at the same room address.
+    // Start a new visit without losing the previous best for this room.
+    if(a[0]===20&&b[0]===15){
+      run.flawless=false
+      run.room=undefined
+    }
+    if(b[198])run.flawless=false
     if(p.scene==='level'){
       if(a[7]&&!b[7]||a[23]&&!b[23])run.flawless=false
       const elapsed=t-run.start
@@ -151,7 +189,9 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
       if(ghost&&ghost.room===p.room&&site.owner!==p.id)p.ghost=ghost
       else delete p.ghost
       run.mounted=p.mounted
-      const collecting=elapsed<=clock(180)
+      const plan=plans.get(p.id)
+      if(plan?.next&&plan.id===id)plan.equipped=id===21?p.power===2:p.mounted
+      const collecting=elapsed<=collectionLimit
       if(collecting){
         run.score=Math.max(run.score,(score(b)-run.initial)*10)
         run.combo=Math.max(run.combo,b[192]||0,b[25]||0)
@@ -169,10 +209,11 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
         if(!run.seen.has(key)){run.items++;run.seen.add(key)}
       }
       if(delta.exit)run.tape=Math.max(0,Math.min(50,(b[193]||0)-(a[193]||0)))||Math.max(0,Math.min(50,Math.round((192-(p.y-p.cy+32))/3)))
-      p.run={id,start:run.start,flawless:run.flawless,credit:site.owner===run.owner&&site.since===run.since?run.credit:0,value:run[site.rule]||0}
+      p.run={id,start:run.start,flawless:run.flawless,credit:creditFor(run,site),value:run[site.rule]||0}
     }
     if(delta.exit||[1,2].includes(b[194])&&b[194]!==a[194]&&b[0]!==14){
-      run.done=true;finishRun(p,run);delete p.run;delete p.ghost
+      get(p.id).missedExit.delete(id)
+      run.done=true;collect(p,run);delete p.run;delete p.ghost
     }
   }
   function standings(players){
@@ -213,33 +254,66 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
     let plan=plans.get(p.id)
     if(p.scene!=='map')return plan||{id:p.level,goal:'exit'}
     if(plan&&!plan.entered&&t-plan.at<clock(15))return plan
-    const known=[1,4,10,13,15,19,21,29,35,36,42,43,51,55,56,60,61,65,66,67,68,71,81,86,88]
     const st=get(p.id)
+    if(plan?.next&&plan.entered&&plan.equipped){
+      const next={...plan.next,at:t}
+      st.last=next.id
+      plans.set(p.id,next)
+      return next
+    }
+    const explore=rng()<(p.personality==='Entdecker'?.32:.1)
     const choices=ids.map(id=>{
       const target=owner(id)
-      let weight=rng()*4+(known.includes(id)?4:0)+(target===p.id?-5:target?1:2)
+      let weight=rng()*4+(!explore&&familiar.has(id)?3:0)+(target===p.id?-5:target?1:2)
       if(!target&&p.personality==='Entdecker'||target&&target===match.leader&&p.personality==='Jäger'||
         p.personality==='Verteidiger'&&target===p.id||p.personality==='Opportunist'&&match.event?.targets.includes(id)||
         p.personality==='Rivale'&&target&&st.rivals.has(target))weight+=5
       weight-=Math.min(8,(st.failures.get(id)||0)*3)
       if(st.last===id)weight-=7
+      if(travelTime[id]>end-t)weight-=10
       return {id,weight}
     })
     const id=choices.sort((a,b)=>b.weight-a.weight)[0].id
-    const goal=sites[id].rule==='ride'?'berries':[21,84,88].includes(id)?'key':id===42?'spinCoins':'exit'
-    st.last=id
+    // Try the other branch after a miss, even if the first choice
+    // was the ordinary route. Remember it separately for each course.
+    const missed=st.missedExit.get(id)
+    const other=missed?missed!=='regular':
+      (regular[id]||[21,36,65,66,67,84,86].includes(id))&&rng()<.28
+    const goal=sites[id].rule==='ride'?'berries':id===42?'spinCoins':other?'regular':keys.has(id)?'key':'exit'
     plan={id,goal,at:t}
+    // Secure equipment in a real, permitted course. The preparation
+    // itself can score. A failed errand never chains into another one.
+    const wantsCape=goal==='key'&&id===9||goal==='exit'&&(
+      id===4&&p.personality==='Entdecker'||approaches[id]?.[0][1]===2)
+    if(wantsCape&&p.power!==2&&ids.includes(21))
+      plan={id:21,goal:'key',next:plan,at:t}
+    if(goal==='key'&&(id===89||id===90)&&!p.mounted&&ids.includes(84))
+      plan={id:84,goal:'supply',next:plan,at:t}
+    st.last=plan.id
     plans.set(p.id,plan)
     return plan
   }
   return {match,botPlan,forget(id){runs.delete(id);plans.delete(id)},tick(frame,players,updates){
     if(match.done)return false
-    t=frame
+    t=Math.min(frame,end)
     match.seconds=Math.max(0,Math.ceil((end-t)/fps))
     changeEvent(players)
-    for(const id of ids)if(owner(id))get(owner(id)).ticks++
     const before=serial
-    for(const row of updates)observe(...row,players)
+    // No writes to sites until every seat (including bots) saw the same snapshot.
+    if(frame<=end)for(const row of updates)observe(...row,players)
+    // Credit the elapsed interval to its original owner, then commit in map order.
+    for(const id of ids){
+      if(owner(id))get(owner(id)).ticks++
+      if(arrivals.has(id))resolve(id,arrivals.get(id))
+    }
+    arrivals.clear()
+    if(before!==serial)for(const p of players){
+      const run=runs.get(p.id)
+      if(!p.run||!run)continue
+      const site=sites[run.id]
+      p.run.credit=creditFor(run,site)
+      if(site.since===t)delete p.ghost
+    }
     if(before!==serial||t%30===1||t>=end){
       standings(players)
       match.leader=players.find(p=>p.rank===1)?.id

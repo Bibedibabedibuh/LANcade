@@ -6,11 +6,30 @@ import {tacticalMatch as match,tacticalTick as tick,tacticalView as view,tactica
 import {navigation} from '../app/games/triggerfriends/bots.mjs'
 import {createGame} from '../app/games/triggerfriends/index.mjs'
 import {hudHistory} from '../app/public/triggerfriends/hud-events.js'
-import {fits,trace} from '../app/public/triggerfriends/rules.js'
-import {equipment,available} from '../app/public/triggerfriends/operations.js'
+import {fits,trace,nearbySolids,solids} from '../app/public/triggerfriends/rules.js'
+import {equipment,catalogue,available,cone,reach} from '../app/public/triggerfriends/operations.js'
 
 const roster=n=>Array.from({length:n},(_,i)=>({id:'s'+i,team:i%2,name:'Unit'+i,avatar:i,online:true}))
 const game=(mode=3,n=2,options={})=>match(roster(n),100,0,{mode,...options})
+test('Tactical light rays match the full map with 12 players, zoom and destructible cover',()=>{
+  const touching=[{x:14,y:0,radius:1},{l:-15,r:-13,t:0,b:1}]
+  assert.deepEqual(nearbySolids(touching,0,0,13),touching)
+  for(const mode of [3,4])for(let arena=0;arena<5;arena++){
+    const s=match(roster(12),123,arena,{mode})
+    for(const mask of [0,-1]){
+      const all=solids(s.map,mask,mask)
+      for(const {x,y,a} of s.players)for(const zoom of [false,true]){
+        const range=reach({zoom}),near=nearbySolids(all,x,y,range)
+        assert(near.length<all.length)
+        for(let i=0;i<=300;i++){
+          const angle=i/300*2*Math.PI,dx=Math.cos(a-cone+angle),dy=Math.sin(a-cone+angle)
+          const d=angle<2*cone?range:2.2
+          assert.equal(trace(near,x,y,dx,dy,d),trace(all,x,y,dx,dy,d))
+        }
+      }
+    }
+  }
+})
 function run(s,n){for(let i=0;i<n;i++)tick(s)}
 function command(s,p,c){
   input(s,p,{seed:s.seed,tick:s.t,seq:p.seq+1,x:0,y:0,a:p.a,...c})
@@ -35,7 +54,10 @@ for(const mode of [3,4])for(let a=0;a<5;a++)test('Tactical '+mode+' / '+a+' · r
     const s=match(roster(n).map(p=>({...p,level:1})),87+a,a,{mode,winTarget:3,switchAt:2})
     const nav=navigation(s)
     assert.equal(s.targets.length,2)
-    for(const q of [...s.players,...s.targets,s.map.exit]){
+    // Even the smallest plant marker fits fully inside walkable space.
+    for(const q of s.targets)assert(fits(s.blocks,q.x,q.y,mode===3?1.5:.8),s.map.name+' target '+n)
+    assert.equal(s.map.entries.length,mode===4?2:0)
+    for(const q of [...s.players,...s.targets,...s.map.entries,s.map.exit]){
       assert(fits(s.blocks,q.x,q.y),s.map.name+' '+n)
       assert(nav.route(q)[nav.cell(s.map.exit)]<30000)
     }
@@ -182,16 +204,16 @@ test('Shop · prevent invalid or late orders, preserve survivors, rebuy after de
   command(s,b,{action:'buy7'});assert.equal(b.kit,false)
   command(s,a,{action:'buy6'});command(s,a,{action:'buy6'})
   assert.equal(a.cash,200);assert.equal(a.armor,100)
-  command(s,b,{action:'buy1'})
+  command(s,b,{action:'buy10'})
   run(s,600)
   command(s,a,{action:'buy10'});assert.equal(a.cash,200)
   b.alive=false;run(s,181);assert.equal(b.guns[0].k,11);assert.equal(a.armor,100)
-  command(s,b,{action:'rebuy'});assert.equal(b.guns[0].k,1)
+  command(s,b,{action:'rebuy'});assert.deepEqual(b.utility,[10])
   command(s,a,{action:'quick'});assert(a.guns[1]);assert(a.cash>=0)
   assert(!available(s,a,100))
 })
 test('Firearms and utility · all purchasable items, fire and reload, pickup and drop',()=>{
-  for(const w of equipment.filter(w=>w.price)){
+  for(const w of catalogue(3,0).map(k=>equipment[k])){
     const s=game(),[p]=s.players
     p.cash=16000;command(s,p,{action:'buy'+w.id})
     assert.equal(p.cash,16000-w.price)
@@ -421,4 +443,53 @@ test('Schrot · acht getrennte Flugbahnen mit nur einem Schussgeräusch',()=>{
   assert.equal(shots[0].pellets.length,7)
   assert.equal(data.cues.filter(e=>e[2]==='shot').length,1)
   assert(!view(s,b).events.some(e=>e.type==='shot'))
+})
+
+test('CS · separate approaches, direct support and role swap for all five maps',()=>{
+  for(let arena=0;arena<5;arena++)for(const n of [2,6,12]){
+    const s=match(roster(n).map(p=>({...p,level:1})),87+arena,arena,{mode:4,switchAt:1,winTarget:3})
+    for(let round=1;round<=2;round++){
+      assert.equal(s.round,round)
+      const ct=s.players.filter(p=>!p.role),defenders=s.players.filter(p=>p.role)
+      const [north,south]=s.map.entries
+      assert(north.y<s.map.H/2&&south.y>s.map.H/2)
+      const count=n===2?0:n===6?1:2
+      for(const entry of [north,south])assert.equal(ct.filter(p=>p.entry===entry).length,count)
+      assert(ct.some(p=>!p.entry))
+      assert(defenders.every(p=>!p.entry))
+      assert(view(s,ct[0]).players.every(p=>!('entry' in p)))
+      s.t=s.until-1;tick(s)
+      // No new route after contact with an objective or expiry of the opening.
+      if(n>2){
+        const [p,q]=ct
+        Object.assign(p,s.targets[0],{next:0})
+        tick(s)
+        assert(!p.entry)
+        s.t=s.liveAt+12*60;q.next=0
+        tick(s)
+        assert(!q.entry)
+      }
+      s.t=s.until-1;tick(s)
+      s.t=s.until-1;tick(s)
+    }
+  }
+})
+
+test('12 bots · both warehouse doors and all three market bridges get used',()=>{
+  for(const arena of [0,2])for(const level of [0,1,2]){
+    const s=match(roster(12).map(p=>({...p,level})),444,arena,{mode:4})
+    const crossing=new Map()
+    s.t=s.until-1
+    for(let i=0;i<1200&&crossing.size<6;i++){
+      tick(s)
+      for(const p of s.players)if(!p.role&&p.alive&&!crossing.has(p.id)&&p.x*56/s.map.W>(arena?27:23)){
+        crossing.set(p.id,p.y*28/s.map.H)
+      }
+    }
+    const doors=arena?[[4,7.4],[13,16.4],[22,25.4]]:[[9,12],[16,19]]
+    assert.equal(crossing.size,6)
+    for(const [a,b] of doors){
+      assert([...crossing.values()].filter(y=>y>a&&y<b).length>=2,s.map.name+' level '+level+' entry '+a)
+    }
+  }
 })

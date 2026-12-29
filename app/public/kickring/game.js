@@ -2,10 +2,12 @@ const TAU=Math.PI*2, hypot=Math.hypot, cos=Math.cos,sin=Math.sin, clamp=(x,l,h)=
 const names=['Blitz','Vulkan','Tiger','Phantom','Frost','Kobra','Nova','Orkan','Polar','Komet','Falke','Titan']
 const colors=['#3496ff','#ff4348','#ffce21','#c371ff','#36f5de','#ff822e','#ff71b0','#a2ef36','#f5f8ff','#614dff','#3ed76e','#b57143']
 export const MAX_TEAMS=names.length
+export const POWER_CHARGE=.54
 // Fixed wire order: one controllable player, followed by the automatic keeper.
 const TEAM_SIZE=2
 // Use whole milliseconds on the wire and seconds in the simulation.
 const TACKLE_STUN_MS=Object.freeze([820,1300,1900])
+export const CLASSIC_GOAL_MS=2050, SHORT_GOAL_MS=1050
 function ballStart(index,count){
  if(count==1)return {x:0,y:0}
  let a=index*TAU/count+(count==3?Math.PI/6:0)
@@ -40,10 +42,15 @@ function lineup(s){return at(s,0,s.d*.5)}
 const mult=t=>1+Math.floor(t.c/2)
 function empty(){return {x:0,y:0,a:false,run:false}}
 class Match{
- constructor(roster,sec,size=1,obstacles=0,ballCount=1,stunMs=TACKLE_STUN_MS[0]){
+ constructor(roster,sec,size=1,obstacles=0,ballCount=1,stunMs=TACKLE_STUN_MS[0],goalMs=CLASSIC_GOAL_MS){
   this.ballCount=ballCount
+  this.goalMs=goalMs===SHORT_GOAL_MS?SHORT_GOAL_MS:CLASSIC_GOAL_MS
+  this.firstGoal=true
+  this.step=0
+  this.contacts=[]
+  this.clashPriority=new Map()
   this.stunMs=TACKLE_STUN_MS.includes(stunMs)?stunMs:TACKLE_STUN_MS[0]
-  this.teams=roster.map(({name,id})=>({name,id,c:0,pts:0,cd:0,goals:0,hits:0,saves:0}))
+  this.teams=roster.map(({name,id})=>({name,id,c:0,pts:0,cd:0,goals:0,conceded:0,hits:0,saves:0}))
   this.n=roster.length;this.ar=arena(this.n,size,obstacles);this.time=sec;this.clock=0;this.ev=[];this.serial=0
   this.reset();this.delay=2.5
  }
@@ -54,7 +61,7 @@ class Match{
   this.b=this.balls[0]
   if(again){let a=Math.random()*TAU;this.b.vx=cos(a)*162;this.b.vy=sin(a)*162}
   this.teams.forEach((t,k)=>{
-   let s=this.ar.goals[k]; t.cd=0;t.old=empty();t.charge=0;t.request=null
+   let s=this.ar.goals[k]; t.cd=0;t.old=empty();t.charge=0;t.request=null;t.ack=null
    for(let i=0;i<TEAM_SIZE;i++){
     let keeper=i===1
     let home=keeper?at(s,0,15):lineup(s)
@@ -62,11 +69,19 @@ class Match{
    }
   })
  }
- event(type,p,k,extra=0){
-  this.ev.push([++this.serial,type,Math.round(p.x),Math.round(p.y),k,extra])
+ event(type,p,k,extra=0,detail){
+  const event=[++this.serial,type,Math.round(p.x),Math.round(p.y),k,extra]
+  if(detail!=null)event.push(detail)
+  this.ev.push(event)
   if(this.ev.length>12)this.ev.shift()
+  // Keep the entire contact burst for six broadcasts, even if a snapshot is skipped.
+  if(type==='dash'||type==='hit')this.contacts.push({event,until:this.step+12})
  }
- add(k,num){let t=this.teams[k];t.c=Math.min(4,t.c+num)}
+ add(k,num){
+  const t=this.teams[k],before=t.c
+  t.c=Math.min(4,before+num)
+  return t.c-before
+ }
  target(p,x,y){
   let best=Infinity,goal
   for(let s of this.ar.goals)if(s.t!=p.k){
@@ -76,6 +91,13 @@ class Match{
   return goal
  }
  held(p){return this.balls.find(b=>b.owner===p.id)}
+ releasePossession(b){
+  if(b.owner<0)return
+  const p=this.p[b.owner]
+  p.hold=0
+  this.teams[p.k].charge=0
+  b.owner=-1
+ }
  touch(k,b=this.b){if(b.last!=k){b.prev=b.last;b.last=k}}
  launch(p,d,speed,power,shot,b){
   this.touch(p.k,b)
@@ -89,7 +111,7 @@ class Match{
   let keeper=this.p[TEAM_SIZE*s.t+1],side=lateral(s,keeper)>0?-1:1
   if(Math.abs(lateral(s,keeper))<5)side=Math.random()<.5?-1:1
   let u=side*this.ar.g*(.52+.22*Math.random())
-  let d=vec(b,at(s,u,-4)),power=charge>=.54
+  let d=vec(b,at(s,u,-4)),power=charge>=POWER_CHARGE
   this.launch(p,d,power?1080:650+charge*360,power?1:0,s.t,b)
   if(power){this.event('super',p,p.k);if(this.ballCount==1)this.freeze=.32}
   this.event('kick',p,p.k)
@@ -105,6 +127,19 @@ class Match{
   else if(!x&&!y){let d=vec(p,this.nearest(p));x=d.x;y=d.y}
   p.dx=x;p.dy=y;p.dash=.215;p.vx=x*595;p.vy=y*595;t.cd=1.35
   this.event('dash',p,p.k)
+  return this.serial
+ }
+ clash(p,m){
+  // Both lunges are active and both players are vulnerable. Less remaining
+  // dash time means an earlier start. Never resolve a tie by roster order.
+  let first=p.dash<m.dash
+  if(p.dash===m.dash){
+   const pair=p.k+':'+m.k
+   first=this.clashPriority.get(pair)??(Math.random()<.5)
+   this.clashPriority.set(pair,!first)
+  }
+  if(first)this.hit(p,m)
+  else this.hit(m,p)
  }
  hit(p,m){
   let b=this.held(m),t=this.teams[p.k],v=this.teams[m.k],before=mult(v)
@@ -115,19 +150,26 @@ class Match{
    this.launch(m,{x:p.dx,y:p.dy},205,0,-1,b);this.touch(p.k,b)
   }
   v.c=0;v.charge=0
-  this.add(p.k,1);t.hits++;this.event('hit',m,p.k,before);this.freeze=Math.max(this.freeze,before>1?.17:.051)
+  this.add(p.k,1);t.hits++;this.event('hit',m,p.k,before,m.k);this.freeze=Math.max(this.freeze,before>1?.17:.051)
  }
  score(s,b=this.b){
   if(b.wait>0)return
+  this.releasePossession(b)
   let k=b.last==s.t?b.prev:b.last,points=0,reb=b.reb>0&&k!=b.rebounder&&k>=0&&b.last==k
   if(k>=0){
    let t=this.teams[k];if(reb)this.add(k,2)
    points=mult(t);t.pts+=points;t.goals++;t.c=0
   }
+  this.teams[s.t].conceded++
   this.teams[s.t].pts--
   let goal={k,against:s.t,points,reb,u:clamp(lateral(s,b),-this.ar.g+8,this.ar.g-8)}
   this.event('goal',b,k,points)
-  if(this.ballCount==1){this.goal=goal;this.delay=2.05}
+  if(this.ballCount==1){
+   // The active goal carries its own duration, including after a reconnect.
+   goal.duration=(this.firstGoal?CLASSIC_GOAL_MS:this.goalMs)/1000
+   this.firstGoal=false
+   this.goal=goal;this.delay=goal.duration
+  }
   else Object.assign(b,{goal,wait:1.15,owner:-1,pow:0,reb:0,shot:-1,vx:0,vy:0})
  }
  wall(p,r,ball){
@@ -165,7 +207,7 @@ class Match{
     let f=speed*(ball?1.82:p.stun>0?1.6:1)
     p.vx-=s.x*f;p.vy-=s.y*f
     if(ball){
-     if(s.t>=0&&Math.abs(u-this.ar.g)<19&&speed>150){p.reb=3.5;p.rebounder=p.last;this.event('post',p,s.t)}
+     if(s.t>=0&&Math.abs(u-this.ar.g)<19&&speed>150){p.reb=3.5;p.rebounder=p.last;this.event('post',p,s.t,0,p.index)}
      p.pow=0;p.shot=-1
     }
    }
@@ -214,9 +256,22 @@ class Match{
  }
  update(dt,inputs){
   if(this.ended)return
+  this.step++
+  while(this.contacts.length&&this.contacts[0].until<=this.step)this.contacts.shift()
   if(this.delay>0){
    this.delay-=dt
    if(this.delay<=0&&this.goal){this.reset();this.delay=.72}
+   else if(this.delay<=0){
+    // Keep movement at every kickoff, but consume actions from the countdown.
+    for(const t of this.teams){
+     const input=inputs[t.id]
+     if(!input)continue
+     input.tap=input.shotTap=input.tackle=false
+     input.press=0
+     delete input.probe
+     t.old.a=input.a
+    }
+   }
    return
   }
   if(this.freeze>0){this.freeze-=dt;return}
@@ -244,6 +299,11 @@ class Match{
    let possession=this.held(p)
    if(!possession)t.charge=0
    if(input){
+    if(input.probe&&!input.probe.step){
+     input.probe.step=this.step
+     input.probe.applied=performance.now()
+    }
+    let dashId=0
     if(p.stun<=0){
      if(input.shotTap)t.request=this.clock+.20
      if(t.request<this.clock)t.request=null
@@ -252,8 +312,12 @@ class Match{
       else if(t.charge>0||input.tap||t.request)this.kick(p,input,t.charge)
       t.request=null
      }else if(input.tackle||(input.a&&!t.old.a)||input.tap){
-      t.request=null;this.bash(p,input.x,input.y)
+      t.request=null;dashId=this.bash(p,input.x,input.y)||0
      }
+    }
+    if(input.press){
+     t.ack=[input.press,dashId]
+     input.press=0
     }
     t.old={...input};input.tap=input.shotTap=input.tackle=false
     this.move(p,input.x,input.y,(input.run?246:195)*(possession?.88:1),dt)
@@ -292,8 +356,10 @@ class Match{
     let m=this.p[j];if(m.keeper)continue
     let d=vec(p,m)
     if(d.d<31&&m.k!=p.k){
-     if(p.dash>0&&!m.immune)this.hit(p,m)
-     else if(m.dash>0&&!p.immune)this.hit(m,p)
+     const a=p.dash>0&&!m.immune,b=m.dash>0&&!p.immune
+     if(a&&b)this.clash(p,m)
+     else if(a)this.hit(p,m)
+     else if(b)this.hit(m,p)
     }
     if(d.d<24&&!p.stun&&!m.stun){
      let f=(24-d.d)*.5
@@ -321,7 +387,8 @@ class Match{
      if(this.held(m))continue
      if(b.shot>=0&&b.last==m.k&&b.age<.42)continue
      if(b.shot>=0&&m.k!=b.shot&&m.k!=b.last&&hypot(b.vx,b.vy)>270&&depth(this.ar.goals[b.shot],m)<175){
-      this.add(m.k,2);this.teams[m.k].saves++;this.event('save',m,m.k)
+      const gain=this.add(m.k,2)
+      this.teams[m.k].saves++;this.event('save',m,m.k,0,gain)
      }else if(b.pow&&m.k!=b.last&&!m.dash){
       m.vx=b.vx*.45;m.vy=b.vy*.45;m.stun=.49;m.immune=1;b.pow=0;this.event('blast',m,m.k);continue
      }
@@ -339,17 +406,32 @@ class Match{
   // A save at a dribbler's feet would otherwise be picked up again on the
   // very next tick. Leave other players and all other balls immediately free.
   b.blocked=b.owner;b.retakeAt=this.clock+.14
+  this.releasePossession(b)
   b.from=p.id
   b.reb=3.5;b.rebounder=b.last
   Object.assign(b,{owner:-1,shot:-1,pow:0,vx:-s.x*355-s.y*v*350,vy:-s.y*355+s.x*v*350})
-  p.no=.27;p.shot=.25;this.event('post',p,p.k)
+  p.no=.27;p.shot=.25;this.event('post',p,p.k,0,b.index)
+ }
+ tackleBlock(k){
+  if(this.delay>0||this.ended)return 'wait'
+  const p=this.p[k*TEAM_SIZE]
+  if(p.stun>0)return 'stun'
+  if(this.held(p))return 'ball'
+  return this.teams[k].cd>0?'cooldown':''
  }
  frame(){
-  let balls=this.balls.map(b=>[b.x|0,b.y|0,b.owner,b.pow,b.reb>0,b.last,b.shot,+b.wait.toFixed(3),b.goal])
-  return {time:this.time,delay:this.delay,goal:this.goal,ev:this.ev.slice(-6),end:this.ended,
+  let balls=this.balls.map(b=>[b.x|0,b.y|0,b.owner,b.pow,b.reb>0,b.last,b.shot,+b.wait.toFixed(3),b.goal,b.rebounder])
+  const ev=this.ev.slice(-6)
+  // The merged wire list stays ordered and each event ID occurs exactly once.
+  for(let i=this.contacts.length-1;i>=0;i--){
+   const {event}=this.contacts[i]
+   if(event[0]<ev[0][0])ev.unshift(event)
+  }
+  return {time:this.time,delay:this.delay,goal:this.goal,ev,end:this.ended,
    b:balls[0],balls,
    p:this.p.map(p=>[p.x|0,p.y|0,Math.round(p.dx*10),Math.round(p.dy*10),Math.round(p.stun*60),Math.round(p.dash*60),Math.round(hypot(p.vx,p.vy)),Math.round(p.shot*60)]),
-   teams:this.teams.map(t=>({id:t.id,name:t.name,f:0,c:t.c,a:0,pts:t.pts,cd:+t.cd.toFixed(2),charge:+t.charge.toFixed(2),goals:t.goals,hits:t.hits,saves:t.saves}))}
+   teams:this.teams.map((t,k)=>({id:t.id,name:t.name,f:0,c:t.c,a:0,pts:t.pts,cd:+t.cd.toFixed(2),
+    block:this.tackleBlock(k),ack:t.ack,charge:+t.charge.toFixed(2),goals:t.goals,conceded:t.conceded,hits:t.hits,saves:t.saves}))}
  }
 }
 

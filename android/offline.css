@@ -1,10 +1,20 @@
-#scene, #role, #status, #hostingActions, #other, #miniInvite, #hostingNotice, #dashboardBanner,
-#chatToggle, #share, #gameChat, #dashboardOpen, #modes, .accountLinks, .guestDivider, .accountHint,
-#rosterButton, #tip, #hint, .title .grow { display:none !important }
-#home .section { display:none }
+#hostingActions, #other, #externalSettings, #hostingNotice, #dashboardBanner, #dashboardHost,
+#hostSettings, #missingExternal { display:none !important }
+html[data-handheld=offline] :is(#dashboardOpen,.accountLinks,.guestDivider,.accountHint) { display:none !important }
+html[data-handheld=offline] :is(#scene,#role,#status,#miniInvite,#chatToggle,#share,#gameChat,#modes,
+  #rosterButton,#tip,#hint,.title .grow,#home .section) { display:none !important }
+#handheldAddress { gap:10px; padding:9px 14px; border:1px solid #34685f; background:#163432 }
+#handheldAddress span { color:#b5cbc9; font-size:14px }
+#handheldAddress b { color:#79ffd4; font:700 18px monospace; user-select:text }
+#gameCards article[data-incompatible] { filter:grayscale(1); border-color:#4b505b }
+#gameCards article[data-incompatible] .art { opacity:.54 }
+#gameCards article[data-incompatible] .enter:disabled { opacity:1; color:#e4e6ed; background:#343642; cursor:not-allowed }
+#gameCards article[data-incompatible] :is(.facts span:last-child,.card-rating) { display:none!important }
 #home .title { margin:18px 0 }
 #home .title h1 { font-size:26px }
-#home .games { grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; padding-bottom:28px }
+@media(min-width:1150px) {
+  #home .games { grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; padding-bottom:28px }
+}
 #home .card .bottom { padding:10px }
 #home .card:focus-within { outline:4px solid #50f5c6; outline-offset:3px }
 #home .card .enter { min-height:40px }

@@ -1,8 +1,10 @@
 import {botControls} from '../bot-controls.js'
 import {ceremony,statistics} from '../ceremony.js'
-import {LENGTH,score,compare,modes,designs,multiplier,snowballs,iceFields,springs,ramps,section,gust,avalanche} from './physics.js'
+import {LENGTH,score,compare,modes,designs,multiplier,snowballs,iceFields,springs,ramps,section,gust,avalanche,startMark,startWindow,
+  water,target} from './physics.js'
 import {createScene,riderColor} from './scene.js'
 import {bikeAudio} from './audio.js'
+import {boostStarted,nitroHint,interpolateRider,landingZoneText,tunnelSpeed,tunnelLimit} from './feedback.js'
 
 const party=parent.PARTY
 if(!party)location.replace('/')
@@ -16,7 +18,7 @@ const goals={
   classic:'Wer zuerst im Ziel ist, gewinnt. Nutze Tricks für Nitro und schnellere Landungen.',
   freestyle:'Sammle in 90 Sekunden die meisten Punkte. Nach dem Ziel geht es direkt weiter. Titel zählen mit.',
   elimination:'Erreicht die Spitze eine markierte Flagge, scheidet der Letzte aus. Bei Gleichstand bleiben beide im Rennen.',
-  sudden:'Der erste Sturz beendet deine Fahrt. Gewinne im Ziel oder bleib als Letzter auf dem Bike.'
+  sudden:'Erreiche 10 m in 6 Sekunden. Der erste Sturz beendet deine Fahrt. Gewinne im Ziel oder bleib als Letzter auf dem Bike.'
 }
 for(const option of $('raceMode').options)option.dataset.tip=goals[option.value]
 function previewRace(){
@@ -48,8 +50,14 @@ function ready(){
   $('start').disabled=alone||!host()||!party.ready?.all||ws?.readyState!==1
   text($('waiting'),watch?'Du schaust zu':alone?'Elimination braucht mindestens zwei Fahrer.':!party.ready?.all?'Warte, bis alle bereit sind.':host()?'':'Warte auf den Host')
 }
+let padActive=false
+function boostBinding(gamepad){
+  padActive=gamepad
+  const label=gamepad?party.keys.padLabel('motocross','nitro'):party.keys.label('motocross','nitro')
+  text($('boostKey'),label.split(' / ')[0])
+}
 function bindings(){
-  text($('boostKey'),party.keys.label('motocross','nitro'))
+  boostBinding(padActive)
   $('controls').replaceChildren(...Object.entries(actions).map(([k,label])=>{
     const item=node('span')
     item.append(node('kbd',party.keys.label('motocross',k)),' ',node('span',label))
@@ -112,7 +120,20 @@ function menu(){
   bindings()
   ready()
 }
-const outcome=p=>p.dnf?'Nicht im Ziel':p.out!=null?'KO · '+format(p.elapsed):p.survived?'Überlebt':format(p.finish??p.elapsed)
+const crashTips={
+  ceiling:['Tunneldecke getroffen','Vor der Rampe abbremsen'],
+  obstacle:['Hindernis getroffen','△ Mehr Anlauf nehmen'],
+  spin:['Drehung zu schnell','↻ Früher loslassen'],
+  angle:['Landewinkel zu steil','∠ Parallel zum Hang landen']
+}
+const tipsEnabled=()=>globalThis.lcPersonal?.crashTips!==false
+let crashNotice=null
+function crashSignal(p,label){
+  const tip=p.id===id&&tipsEnabled()&&p.crashOccurrence<=2&&crashTips[p.crashCause]
+  signal(tip?label+' · '+tip[1]:label,tip?1350:1100,true)
+  if(p.out==null)crashNotice={id:p.id,until:signalUntil,advice:tip?.[1]}
+}
+const outcome=p=>p.noStart?'Nicht gestartet':p.dnf?'Nicht im Ziel':p.out!=null?'KO · '+format(p.elapsed):p.survived?'Überlebt':format(p.finish??p.elapsed)
 function report(){
   const {players,mode,report:timing}=state
   const free=mode==='freestyle'
@@ -121,8 +142,8 @@ function report(){
     const rows=players.map(p=>({...p,bonus:earned.filter(a=>a.id===p.id).reduce((s,a)=>s+a.points,0)}))
     rows.sort((a,b)=>compare(a,b,mode))
     return rows.map((p,i)=>{
-      p.rank=i&&compare(p,rows[i-1],mode)===0?rows[i-1].rank:i+1
-      return {...p,own:p.id===id,hint:p.dnf?'Nicht im Ziel':levels[p.bot],
+      p.rank=p.dnf?null:i&&compare(p,rows[i-1],mode)===0?rows[i-1].rank:i+1
+      return {...p,own:p.id===id,hint:p.dnf&&free?outcome(p):levels[p.bot],
         values:free?[p.tricks,p.bonus,score(p)]:[score(p),p.bonus,outcome(p)],
         detail:free?score(p)+' ★':outcome(p)}
     })
@@ -131,15 +152,43 @@ function report(){
     send:(type,data)=>send({type,...data}),host:host(),session:state.session,canAdvance:host()||!watch&&!mine()?.dnf,
     columns:free?['Trickpunkte','Bonus','Punkte']:['Punkte','davon Bonus','Fahrzeit'],meta:modes[mode],
     description:goals[mode]+' Jeder eindeutige Titel bringt 50 Bonuspunkte.',
-    summary:()=>players.every(p=>p.dnf)?{label:'Runde beendet',name:'Kein Sieger',info:'Nicht im Ziel'}:null,
+    summary:()=>players.every(p=>p.dnf)?{label:'Runde beendet',name:'Kein Sieger',
+      info:players.every(p=>p.noStart)?'Niemand hat die Startmarke erreicht.':'Nicht im Ziel'}:null,
     again:host()&&(()=>send({type:'rematch',round:state.round})),againLabel:'Startplätze',
     back:()=>party.back(),backLabel:'Zur Lobby',
-    stats:(box,rows)=>box.append(statistics(['#','Name','Fahrzeit','Saltos','Stürze','Trickpunkte','Bonus','Punkte','Perfekt','Weite','Flugzeit'],
-      rows.map(p=>({values:[p.rank,p.name,outcome(p),p.flips,p.crashes,p.tricks,p.bonus,score(p),p.perfect,p.longest.toFixed(1)+' m',format(p.airtime)]}))))})
+    stats:(box,rows)=>{
+      if(state.tip&&tipsEnabled()){
+        const {cause,count,ramp}=state.tip
+        const [reason,advice]=crashTips[cause]
+        box.append(node('p',['Dein häufigster Fehler',count+' × '+reason,'Schanze '+ramp,advice].join(' · ')))
+      }
+      box.append(statistics(['#','Name','Fahrzeit','Saltos','Stürze','Trickpunkte','Bonus','Punkte','Perfekt','Weite','Flugzeit'],
+        rows.map(p=>({values:[p.rank??'–',p.name,outcome(p),p.flips,p.crashes,p.tricks,p.bonus,score(p),p.perfect,p.longest.toFixed(1)+' m',format(p.airtime)]}))))
+    }})
 }
 
 const keys=new Set()
 let pad=new Set(),lastInput='',lastSend=0
+let controls={},pressUntil=0,hintUntil=0
+function tankStatus(p){
+  if(p.boost)return 'NITRO!'
+  if(p.turbo)return 'TURBO'
+  if(p.draft>=.45)return 'Windschatten'
+  if(p.wheelie)return 'Wheelie'
+  if(p.near&&!p.grounded)return p.nitro>=100?(document.documentElement.lang==='en'?'Tank full':'Tank voll'):'+12 Nitro'
+  return p.nitro>=30?'Bereit':'30 / Boost'
+}
+function showControls(p,now){
+  const local=p.id===id&&!viewing()&&!p.crash
+  if(!local||p.boost)hintUntil=0
+  const gas=local&&controls.gas&&!controls.brake
+  $('play').classList.toggle('accelerating',!!gas)
+  $('boostKey').classList.toggle('pressed',local&&now<pressUntil)
+  const hint=now<hintUntil?nitroHint(p,controls.brake,document.documentElement.lang==='en'):''
+  $('charging').classList.toggle('blocked',!!hint)
+  text($('charging'),hint||tankStatus(p))
+  return gas
+}
 const blocked=()=>document.hidden||parent.document.querySelector('dialog[open]')
 function mode(){
   return 'motocross'+(state?.phase==='lobby'?'Menu':state?.phase==='finished'?'Report':viewing()?'Watch':'')
@@ -152,6 +201,14 @@ function drive(force=false){
   }
   const code=JSON.stringify(input),now=performance.now()
   if(!force&&code===lastInput&&(now-lastSend<190||!Object.values(input).some(Boolean)))return
+  if(input.nitro&&!controls.nitro&&!mine().crash){
+    pressUntil=now+120
+    hintUntil=now+450
+  }
+  // Braking after releasing nitro is a separate action.
+  if(!input.nitro&&input.brake!==controls.brake)hintUntil=0
+  controls=input
+  if(code!==lastInput)showControls(mine(),now)
   lastInput=code
   lastSend=now
   send({type:'input',round:state.round,...input})
@@ -159,6 +216,8 @@ function drive(force=false){
 function clear(){
   pad.clear()
   keys.clear()
+  controls={}
+  pressUntil=hintUntil=0
   lastInput=''
   drive(true)
 }
@@ -172,6 +231,7 @@ function cycle(delta){
   if(!all.length)return
   const index=all.findIndex(p=>p.id===focus().id)
   follow=all[(index+delta+all.length)%all.length].id
+  signal('')
   scene.reset()
 }
 $('prev').onclick=()=>cycle(-1)
@@ -192,7 +252,11 @@ window.addEventListener('keydown',e=>{
   if(!action)return
   e.preventDefault()
   if(e.repeat)return
-  if(racing()&&!viewing()&&Object.hasOwn(actions,action)){keys.add(e.code);drive()}
+  if(racing()&&!viewing()&&Object.hasOwn(actions,action)){
+    if(padActive)boostBinding(false)
+    keys.add(e.code)
+    drive()
+  }
   else press(action)
 })
 window.addEventListener('keyup',e=>{if(keys.delete(e.code))drive()})
@@ -208,12 +272,15 @@ function poll(){
   }
   let gp
   try{gp=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard')}catch{}
+  if(!gp&&padActive)boostBinding(false)
   if(gp||pad.size){
     const held=new Set(),context=mode()
     for(const [key,codes] of Object.entries(party.keys.padLayout(context))){
       if(gp&&codes.some(c=>c<32?gp.buttons[c]?.pressed:gp.axes[(c-32)>>1]*(c%2?1:-1)>(pad.has(key) ? .35 : .55))){
         held.add(key)
-        if(!pad.has(key)&&(!context.endsWith('Menu')||key==='add')&&!(context==='motocross'&&Object.hasOwn(actions,key)))press(key)
+        if(pad.has(key))continue
+        if(context==='motocross'&&Object.hasOwn(actions,key))boostBinding(true)
+        else if(!context.endsWith('Menu')||key==='add')press(key)
       }
     }
     pad=held
@@ -227,20 +294,28 @@ function ranking(){
     row.className='line'
     name.translate=false
     row.style.color=riderColor(p.id,focus().id)
-    row.append(node('b',p.rank+'.'),name,node('b',p.tricks+' ★'),node('span',p.dnf?'–':p.out!=null?'KO':p.finish==null?Math.floor(p.x+p.lap*LENGTH)+' m':format(p.finish)))
+    row.append(node('b',p.dnf?'–':p.rank+'.'),name,node('b',p.tricks+' ★'),node('span',p.dnf?outcome(p):p.out!=null?'KO':p.finish==null?Math.floor(p.x+p.lap*LENGTH)+' m':format(p.finish)))
     return row
   }))
 }
 function signal(value,duration=950,crash=false){
+  crashNotice=null
+  $('recoveryTip').hidden=true
   const el=$('signal')
   text(el,value)
   signalUntil=performance.now()+duration
   el.classList.toggle('crash',crash)
   el.hidden=!value
 }
-function warning(p){
+function warning(p,tunnelApproach){
+  if(state.mode==='sudden'&&p.id===id&&!p.started&&!p.dnf&&state.elapsed>=startWindow-3)
+    return 'Startmarke · '+Math.ceil(startMark-p.x)+' m · '+Math.ceil(startWindow-state.elapsed)+' s'
   const i=section(p.x),lip=ramps[i].end
   const ahead=x=>x-p.x>0&&x-p.x<31
+  if(p.grounded&&p.x>water.start-12&&p.x<water.end)return 'Wasser · Wheelie!'
+  if(i===2&&p.x<lip)return 'Doppelschanze · Nitro!'
+  if(tunnelApproach)return 'Felstunnel · Max. '+tunnelLimit+' km/h'
+  if(i===8&&p.x<target.end&&!p.precision)return 'Grün landen · +20 Nitro'
   if(p.snowTime>.35&&p.snowTime<1.15)return 'Bruchgefahr!'
   if(snowballs.some(ahead))return state.design==='alpine'?'Schneeball · Wheelie!':'Felsbrocken · Wheelie!'
   if(iceFields.some(x=>x-13<p.x&&p.x<x+16))return state.design==='alpine'?'Glatteis':'Rutschgefahr!'
@@ -258,6 +333,14 @@ function hud(old){
     if(next)follow=next.id
   }
   const p=focus(),was=old?.players.find(x=>x.id===p.id)
+  const now=performance.now()
+  if(crashNotice){
+    if(crashNotice.id!==p.id||now>=crashNotice.until)signal('')
+    else if(!p.crash)$('signal').hidden=true
+  }
+  const advice=!p.crash&&tipsEnabled()&&crashNotice?.advice
+  $('recoveryTip').hidden=!advice
+  if(advice)text($('recoveryTip'),advice)
   $('watch').hidden=!viewing()
   text($('focus'),p.name)
   $('focus').translate=false
@@ -267,13 +350,20 @@ function hud(old){
   text($('time'),free?Math.ceil(state.remaining)+' s':format(p.finish??p.elapsed))
   text($('total'),'×'+multiplier(p.streak).toFixed(1))
   text($('format'),modes[state.mode])
-  text($('warning'),warning(p))
+  const {kmh,approach,brake}=tunnelSpeed(p)
+  text($('warning'),warning(p,approach))
   text($('fuel'),Math.floor(p.nitro))
   $('tank').firstElementChild.style.width=p.nitro+'%'
   $('telemetry').classList.toggle('ready',p.nitro>=30)
-  text($('charging'),p.boost?'NITRO!':p.turbo?'TURBO':p.draft>=.45?'Windschatten':p.wheelie?'Wheelie':p.near&&!p.grounded?'+12 Nitro':p.nitro>=30?'Bereit':'30 / Boost')
+  const gas=showControls(p,now)
   text($('points'),p.tricks)
-  text($('speed').firstElementChild,Math.round(Math.hypot(p.vx,p.vy)*3.6))
+  $('pending').hidden=!free||!p.pending
+  if(free&&p.pending)text($('pending'),'+'+p.pending+' ☆')
+  const warn=state.phase==='running'&&!viewing()&&brake
+  $('brakeCue').hidden=!warn
+  if(warn)text($('brakeAction'),document.documentElement.lang==='en'?'Brake':'Bremsen')
+  const rounded=Math.round(kmh)
+  text($('speed').firstElementChild,warn&&rounded===tunnelLimit?'>'+tunnelLimit:rounded)
   $('distance').style.width=100*p.x/LENGTH+'%'
   for(const [i,dot] of [...$('dots').children].entries()){
     const r=state.players[i]
@@ -286,7 +376,7 @@ function hud(old){
   $('remaining').hidden=free||state.remaining>25
   if(state.remaining<=25)text($('remaining'),Math.ceil(state.remaining)+' s')
   if(!$('board').hidden)ranking()
-  audio.engine(state.phase==='running'?p:null,keys.size||pad.size)
+  audio.engine(state.phase==='running'?p:null,gas)
   if(state.phase==='countdown'){
     const n=Math.ceil(state.countdown)
     if(n!==Math.ceil(old?.countdown)){signal(String(n),1100);audio.cue('count')}
@@ -294,10 +384,17 @@ function hud(old){
     signal('Los!',700)
     audio.cue('go')
   }else if(was){
+    if(state.mode==='sudden'&&mine()?.noStart&&!old.players.find(r=>r.id===id)?.noStart){
+      signal('Nicht gestartet',1600,true)
+      return
+    }
+    if(state.mode==='sudden'&&p.id===id&&!p.started&&old.elapsed<startWindow-3&&state.elapsed>=startWindow-3)
+      audio.cue('startWarning')
     const dropped=state.players.filter(r=>r.out!=null).length-old.players.filter(r=>r.out!=null).length
     if(dropped>0)signal(state.players.filter(r=>!r.dnf&&r.out==null).length+' im Rennen',1100)
     if(mine()?.out!=null&&old.players.find(r=>r.id===id)?.out==null){
-      signal('Ausgeschieden',1500,true)
+      if(state.mode==='sudden')crashSignal(mine(),'Ausgeschieden')
+      else signal('Ausgeschieden',1500,true)
       audio.cue('crash')
       return
     }
@@ -306,27 +403,35 @@ function hud(old){
       audio.cue('finish')
       return
     }
-    if(p.boost&&!was.boost)audio.cue('boost')
+    if(boostStarted(p,was)&&p.id===lastFocus)audio.cue('boost')
+    const banked=p.banked-was.banked
+    if(free&&banked>0&&p.feedback!=='trick'){
+      audio.cue('bank')
+      signal('Wheelie +'+banked+' ★',700)
+    }
     if(was.grounded&&!p.grounded)audio.cue('jump')
     if(p.event===was.event)return
-    audio.cue(p.feedback)
+    if(p.feedback!=='land'&&p.feedback!=='trick')audio.cue(p.feedback)
     if(p.feedback==='trick'||p.feedback==='land'){
-      if(p.landing==='perfect')audio.cue('perfect')
-      else if(p.feedback==='trick')audio.cue('land')
+      if(p.feedback==='trick')audio.cue('trick')
+      audio.cue(p.landing==='perfect'?'perfect':'land')
       const mixed=p.rotations.length>1
       const moves=p.rotations.map(n=>(n<0?'Frontflip':'Backflip')+
         (mixed&&Math.abs(n)===1?'':' ×'+Math.abs(n)))
       const grade=p.closeCall?'Haarscharf!':{perfect:'Perfect!',good:'',rough:'Unsicher',wobble:'Wacklig!'}[p.landing]
-      if(moves.length||grade)signal([grade,moves.join(' → '),p.gain?'+'+p.gain+'\u00a0★':''].filter(Boolean).join('  '),mixed?1450:950)
+      const gain=p.gain+banked
+      const zone=landingZoneText(p,document.documentElement.lang==='en')
+      if(moves.length||grade||zone)signal([zone,grade,moves.join(' → '),gain?'+'+gain+'\u00a0★':''].filter(Boolean).join('  '),mixed?1450:950)
     }
-    if(p.feedback==='wheelie')signal('Wheelie +25 ★',600)
+    if(p.feedback==='wheelie')signal(free?'Wheelie +25 ☆':'Wheelie +25 ★',600)
     if(p.feedback==='snow')signal(state.design==='alpine'?'Schneeball!':'Felsbrocken!',650,true)
     if(p.feedback==='break')signal('Eingebrochen!',650,true)
     if(p.feedback==='lap')signal('Runde '+(p.lap+1))
-    if(p.feedback==='crash')signal('Sturz!',1100,true)
+    if(p.feedback==='crash')crashSignal(p,p.crashCause==='ceiling'?'Tunneldecke getroffen':'Sturz!')
     if(p.feedback==='finish')signal('Ziel! · '+format(p.finish),2400)
   }
 }
+let lastFocus
 function receive(next){
   const old=state
   state=next
@@ -362,6 +467,7 @@ function receive(next){
   previous=changed?null:old
   received=performance.now()
   hud(old)
+  lastFocus=focus().id
 }
 // Interpolate two server snapshots. Never interpolate a crash across a checkpoint.
 function draw(now){
@@ -381,15 +487,18 @@ function draw(now){
     }
   }
   if(racing()){
+    // Let local key feedback expire even if a snapshot arrives late.
+    if(pressUntil&&now>=pressUntil){
+      pressUntil=0
+      $('boostKey').classList.remove('pressed')
+    }
+    if(hintUntil&&now>=hintUntil){
+      hintUntil=0
+      showControls(focus(),now)
+    }
     const fraction=Math.min(1,Math.max(0,(now-received)/40))
-    const riders=state.players.map((p,i)=>{
-      const last=previous?.players[i]
-      if(!last||last.id!==p.id||p.x<last.x||p.x-last.x>4||fraction===1)return p
-      const value=k=>last[k]+fraction*(p[k]-last[k])
-      const angle=p.angle-last.angle
-      return {...p,x:value('x'),y:value('y'),angle:last.angle+fraction*Math.atan2(Math.sin(angle),Math.cos(angle))}
-    })
-    scene.draw(riders.filter(r=>!r.dnf&&r.out==null),focus().id,now,state.elapsed,state.cut)
+    const riders=state.players.map((p,i)=>interpolateRider(previous?.players[i],p,fraction))
+    scene.draw(riders.filter(r=>!r.dnf&&r.out==null),focus().id,now,state.elapsed,state.cut,false,state.mode==='sudden',!viewing())
     if(now>signalUntil)$('signal').hidden=true
   }
   requestAnimationFrame(draw)
@@ -401,7 +510,7 @@ function connect(){
   socket.onmessage=({data})=>{
     if(socket!==ws||stopped)return
     const m=JSON.parse(data)
-    if(m.type==='welcome'){id=m.id;watch=m.watch;notice('');clear()}
+    if(m.type==='welcome'){id=m.id;watch=m.watch;lastFocus=undefined;notice('');clear()}
     if(m.type==='state')receive(m.state)
     if(m.type==='error')notice(m.message,3000)
   }

@@ -6,7 +6,7 @@ const assert=require('node:assert/strict')
 const exe=process.argv[2]&&path.resolve(process.argv[2])
 const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{windowsHide:true})
 const errors=[]
-let browser,latest
+let browser,latest,held
 const ready=new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(Error('server timeout')),10000)
   server.stderr.on('data',d=>errors.push(String(d)))
@@ -27,6 +27,10 @@ async function run(){
     p.on('dialog',d=>d.accept())
   }
   host.on('websocket',ws=>{
+    if(ws.url().endsWith('/socket/galaxy'))ws.on('framesent',({payload})=>{
+      const m=JSON.parse(payload)
+      if(m.type==='input')held=m.keys
+    })
     if(ws.url().endsWith('/socket/galaxy'))ws.on('framereceived',({payload})=>latest=JSON.parse(payload))
   })
   await host.goto(url)
@@ -74,7 +78,8 @@ async function run(){
     }
   }
   const h=host.frameLocator('iframe'),g=guest.frameLocator('iframe')
-  assert.equal(await host.textContent('[data-game=galaxy] .facts b'),'1–12')
+  assert(await host.isHidden('[data-game=galaxy] .card-count'))
+  await host.locator('[data-game=galaxy] .facts .card-rating').waitFor()
   async function revealAwards(capture=false){
     const count=latest.report.awards.length
     if(!count)return
@@ -126,7 +131,7 @@ async function run(){
   await toggleAll()
   assert.equal(await h.locator('#settings select[data-tip],#flightRules select[data-tip]').count(),4)
   assert.equal(await h.locator('#sectorChoices button[data-tip]').count(),10)
-  assert.equal(await h.locator('#modeChoices button[data-tip]').count(),6)
+  assert.equal(await h.locator('#modeChoices button[data-tip]').count(),5)
   await h.locator('#ships button').first().hover()
   await h.locator('#lc-hint').filter({hasText:'neun Raketen'}).waitFor()
   await h.locator('#settings').getByLabel('Gegner',{exact:true}).hover()
@@ -145,7 +150,13 @@ async function run(){
   await h.locator('#stop:enabled').waitFor()
   await host.keyboard.down('ControlLeft')
   await host.waitForTimeout(900)
+  assert.ok(held.includes('fire'))
+  await h.locator('#guide').click()
   await host.keyboard.up('ControlLeft')
+  await host.keyboard.press('Escape')
+  await h.locator('#help').waitFor({state:'hidden'})
+  await h.locator('#game:focus').waitFor()
+  assert.deepEqual(held,[],'opening help releases held fire even if keyup goes to the dialog')
   await host.screenshot({path:'shots/galaxy-solo.png'})
   await h.locator('#stop').click()
   await h.locator('#skipReport').click()
@@ -159,10 +170,7 @@ async function run(){
   await guest.click('[data-game=galaxy] .enter')
   await fullSettings(g)
   await g.locator('.room-tab').nth(2).click()
-  await g.locator('#guide').click()
-  await g.locator('#hangarGuide summary').click()
-  await g.locator('#hangarGuide dd').filter({hasText:'Bots'}).first().waitFor()
-  await g.locator('#help button').click()
+  await g.locator('#room-page-help .room-quick-guide').waitFor()
   await g.locator('.room-tab').first().click()
   await g.locator('#ships button').last().click()
   for(const frame of [h,g])assert.equal(await frame.locator('#paints,#paintName,input[type=color]').count(),0)
@@ -170,6 +178,7 @@ async function run(){
   await h.locator('#room-page-0 #flightRules').waitFor()
   await h.locator('#flightRules').getByLabel('Aufholhilfe').selectOption('2')
   await h.locator('#room-page-2').scrollIntoViewIfNeeded()
+  await h.locator('.person:has([aria-label="Stufe Bot 1"])').locator('.room-seat-toggle').click()
   await h.getByLabel('Stufe Bot 1').selectOption('2')
   await h.locator('#bot').click()
   await h.locator('#bot').click()
@@ -177,7 +186,11 @@ async function run(){
   await h.locator('.room-tab').nth(0).click()
   await h.locator('#settings').getByLabel('Spielzeit').selectOption('20')
   for(const frame of [h,g])await frame.locator('#bonusPreview').filter({hasText:'5.000 Punkte pro Titel · bis zu 15.000 Punkte'}).waitFor({state:'attached'})
-  await h.locator('#modeChoices button[value=endless]').click()
+  assert.equal(await h.locator('#modeChoices button[value=endless]').count(),0)
+  await h.locator('#modeChoices button[value=survival]').click()
+  await g.locator('#modeChoices button[value=survival][aria-pressed=true]').waitFor()
+  await h.locator('#settings select[data-option=minutes]:disabled').waitFor()
+  assert.match(await h.locator('#objective').textContent(),/Drei Leben/)
   await h.locator('#bonusPreview').filter({hasText:'ab 500 Punkten'}).waitFor({state:'attached'})
   await h.locator('#modeChoices button[value=score]').click()
   await h.locator('#settings').getByLabel('Spielzeit').selectOption('5')
@@ -189,18 +202,23 @@ async function run(){
   assert.equal(new Set(automatic.values()).size,latest.rows.length)
   for(const shade of automatic.values())assert.match(shade,/^#[a-f0-9]{6}$/i)
   await h.locator('.room-tab').nth(2).click()
-  await h.locator('#guide').click()
+  await h.locator('#room-page-help .room-quick-guide').waitFor()
   assert.equal(await h.locator('#goals p').count(),13)
   assert.ok((await h.locator('#goals p').allTextContents()).every(text=>text.endsWith('(+1.250)')))
-  assert.equal(await h.locator('#help [data-pickup] canvas').count(),6)
-  await h.locator('[data-pickup="teleport"]').scrollIntoViewIfNeeded()
-  await host.screenshot({path:'shots/galaxy-items.png'})
-  await h.locator('#help button').click()
   await h.locator('.room-tab').first().click()
   await readyAll(browser)
   await h.locator('#start').click()
   await g.locator('#game').waitFor()
   await h.locator('#game').waitFor()
+  // The hangar shows the shared quick guide. The flight manual uses
+  // the current elapsed time instead of the planned five-minute preview.
+  await h.locator('#guide').click()
+  assert.ok((await h.locator('#goals p').allTextContents()).every(text=>text.endsWith('(+500)')))
+  assert.equal(await h.locator('#help [data-pickup] canvas').count(),6)
+  await h.locator('[data-pickup="teleport"]').scrollIntoViewIfNeeded()
+  await host.screenshot({path:'shots/galaxy-items.png'})
+  await h.locator('#help button').click()
+  await h.locator('#game').focus()
   await host.keyboard.down('ControlLeft')
   await host.waitForTimeout(1000)
   await host.screenshot({path:'shots/galaxy-countdown.png'})

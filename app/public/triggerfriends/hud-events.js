@@ -1,3 +1,14 @@
+// Simulation ticks at 60 Hz. Repeated snapshots never extend a signal.
+export const hitTicks=9,interruptionTicks=30
+
+// The server checks expiry before interaction. Compare ticks, not the two
+// independently rounded clocks. Securing a hostage still requires an escort.
+export function deadlineHint(s,p){
+  if(s.stage!=='live'||!p.work||!['Platzieren','Entschärfen'].includes(p.task))return ''
+  const margin=s.until-s.t-(p.total-p.work)
+  return margin<=0?'ZU SPÄT':margin<=60?'KNAPP':''
+}
+
 // The server supplies only the watched player's inventory and damage.
 // Retain visual transitions for that perspective and round alone.
 export function hudHistory(old,next,history){

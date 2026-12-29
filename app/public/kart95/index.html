@@ -39,7 +39,8 @@
     <label class="setting" hidden>Streckenpaket<select id="seriesPack"></select></label>
     <label class="setting">Streckenpaket<select id="world"></select></label>
     <button id="track">Strecke wählen</button>
-    <label class="setting" data-tip="Teams werden reihum verteilt. Bei Last Kart Driving scheidet nach 20 Sekunden und dann alle 15 Sekunden das letzte Kart aus.">Rennformat<select id="format"><option value="0">Einzelrennen</option><option value="2">Teamrennen · 2 Teams</option><option value="3">Teamrennen · 3 Teams</option><option value="1">Last Kart Driving</option></select></label>
+    <label class="setting" data-tip="Teams werden reihum verteilt. Bei Last Kart Driving scheiden nach 20 Sekunden und dann alle 15 Sekunden je nach Einstellung ein oder zwei Karts aus.">Rennformat<select id="format"><option value="0">Einzelrennen</option><option value="2">Teamrennen · 2 Teams</option><option value="3">Teamrennen · 3 Teams</option><option value="1">Last Kart Driving</option></select></label>
+    <label class="setting" hidden data-tip="Ab acht Startern scheiden nach 20 Sekunden und dann alle 15 Sekunden die letzten zwei Karts aus. Bei weniger als sechs verbleibenden Karts scheidet jeweils eines aus."><span>Kompaktes Ausscheiden · ab 8 Karts</span><input id="compactKnockout" type="checkbox"></label>
     <label class="setting">Rennregeln<select id="preset">
       <option value="custom">Eigene</option><option value="snes">SNES · 100 cc</option><option value="extended">Erweitert · 200 cc</option>
     </select></label>
@@ -57,7 +58,6 @@
     <label class="setting" data-tip="Bei größerem Abstand zur Spitze steigt die Chance auf Aufholitems."><span>Items nach Rückstand</span><input id="gapItems" type="checkbox"></label>
     <label class="setting" data-tip="Dasselbe Item wird bei der nächsten Auslosung seltener."><span>Wiederholungsschutz</span><input id="repeatGuard" type="checkbox"></label>
     <label class="setting" data-tip="Gib beim zweiten roten Licht Gas und halte es bis zum Start. Je genauer, desto stärker der Schub."><span>Start-Turbo</span><input id="startTurbo" type="checkbox"></label>
-    <label class="setting" data-tip="Bleib eine Sekunde dicht hinter einem Kart, dann schere mit Schub aus."><span>Windschatten</span><input id="slipstream" type="checkbox"></label>
     <label class="setting" data-tip="Jede Funkenfarbe hat ihren eigenen Ton."><span>Drift-Signale</span><input id="driftSounds" type="checkbox"></label>
     <label class="setting" data-tip="Bis zu sechs Auszeichnungen bringen je einen Rennpunkt."><span>Bonuspunkte</span><input id="bonusAwards" type="checkbox"></label>
     <label class="setting"><span>3-Stufen-Drift-Turbo</span><input id="driftTurbo" type="checkbox" checked></label>
@@ -77,7 +77,7 @@
 <dialog id="courses" class="retro" aria-labelledby="pickCup">
   <h2 id="pickCup">Cup wählen</h2>
   <div class="selectBody"><section><select id="pack" aria-label="Streckenpaket" hidden></select><div id="cupList"></div><canvas id="route" width="350" height="270"></canvas></section><div id="stages"></div></div>
-  <footer><button data-cmd="close">Zurück</button><strong id="spec"></strong><button id="confirmTrack">Bestätigen</button></footer>
+  <footer><button data-cmd="close">Zurück</button><strong id="spec"></strong><button id="abstainTrack" hidden title="Ohne eigenes Los an der Auslosung teilnehmen">Bin offen</button><button id="confirmTrack">Bestätigen</button></footer>
 </dialog>
 <dialog id="inventory" aria-labelledby="invTitle">
   <header><h2 id="invTitle">Items</h2><strong id="active"></strong><button id="done">Fertig</button></header>
@@ -97,13 +97,14 @@
   <div id="speed"></div>
   <canvas id="map" width="700" height="540"></canvas>
   <span id="lights" role="status"></span><strong id="signal"></strong><div id="info"></div>
-  <div id="viewOptions"><button id="tvCamera" title="Automatische Kamerafahrten" aria-pressed="false" hidden>TV</button><button id="camera">Kamera</button><button id="sound">Ton an</button><span id="seriesProgress" hidden></span></div>
-  <div id="watch" hidden><button id="prev">◀</button><select id="follow" aria-label="Fahrer verfolgen"></select><button id="next">▶</button><button id="autoDuel">Auto</button><span id="watchTime"></span></div>
-  <div id="rankOut" hidden>
-    <strong id="rankOutTitle"></strong>
-    <div id="rankOutCount" role="status"></div>
-    <button id="rankOutConfirm" type="button"></button>
+  <div id="viewOptions">
+    <button id="tvCamera" title="Automatische Kamerafahrten" aria-pressed="false" hidden>TV</button><button id="camera">Kamera</button><button id="sound">Ton an</button>
+    <div id="viewDetails">
+      <span id="seriesProgress" hidden></span>
+      <div id="networkInfo" hidden title="Antwort misst die Zeit vom Senden bis zum bestätigten Spielstand. Überholte Eingaben wurden gemeinsam mit einer neueren bestätigt. Der Sendepuffer gehört nur diesem Gerät."></div>
+    </div>
   </div>
+  <div id="watch" hidden><button id="prev">◀</button><select id="follow" aria-label="Fahrer verfolgen"></select><button id="next">▶</button><button id="autoDuel">Auto</button><span id="watchTime"></span></div>
   <div id="between" hidden></div>
   <div id="finishReel" hidden role="status">
     <strong id="reelTitle"></strong>

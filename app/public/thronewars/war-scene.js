@@ -1,9 +1,12 @@
 import {art,biome,effect} from '../castle/art.js'
 import {cameraMotion} from '../castle/camera-motion.js'
 import {readPitch,savePitch,wheelPitch,tiltCamera} from '../castle/perspective.js'
-import {lightsFor,lightSpill,dusk,lamps} from '../castle/lighting.js'
+import {lightsFor,lightSpill,dusk,lamps,groundLight} from '../castle/lighting.js'
+import {DetailLevel} from './war-detail.js'
+import {illuminate} from '../castle/daylight.js'
 import {lightGround,atmosphere} from '../castle/environment.js'
 import {waterSurface} from '../castle/water.js'
+import {GroundBuffer} from '../castle/tiles.js'
 import {castShadow} from '../castle/shadows.js'
 import {waveTicks as climateTicks} from '../castle/rules.js'
 import {troops,colors,buildTicks} from './kingdoms.js'
@@ -15,7 +18,8 @@ import {impactFlash,lights} from '../castle/motion.js'
 import {halo,burst,explosionLight} from '../castle/indicators.js'
 import {splatter,debris,deathPhase} from '../castle/gore.js'
 
-const flightMs=760,settleMs=480,numberMs=2210
+const flightMs=760,settleMs=480,numberMs=2210,damageWindowMs=500
+export const unitDetailZoom=.42
 
 // Fade fill and outline as one image so the dark stroke doesn't muddy the
 // colour. Common damage values reuse the same tile in large battles.
@@ -80,6 +84,8 @@ function sitesFor(f,state,fort){
 export class WarScene{
   constructor(view){
     this.canvas=view.canvas
+    this.detail=new DetailLevel()
+    this.groundBuffer=new GroundBuffer(2600000)
     this.map=view.map
     this.theme=biome(view.map.land)
     this.config={land:view.map.land,wait:0,gore:view.room.options.gore??0}
@@ -91,7 +97,7 @@ export class WarScene{
     this.prev=new Map()
     this.motion={unit:(c,atlas,a)=>view.sprite(c,a.u,a.t,0,0)}
   }
-  dispose(){this.renderer?.release()}
+  dispose(){this.groundBuffer.release();this.renderer?.release()}
   receive(state,previous,ms,speed){
     if(!state||!previous||state.tick<previous.tick){this.fx=[];this.fallen=[];this.numbers=[];this.shake=null}
     const ticks=Math.min(speed,Math.max(1,state?.tick-previous?.tick||1))
@@ -102,6 +108,10 @@ export class WarScene{
     if(!state||!previous||previous.tick>=state.tick)return
     const old=new Map(previous.units.map(u=>[u[0],u]))
     const heals=new Set()
+    const damage=new Map()
+    for(const b of this.numbers){
+      if(b.lastHit!=null&&ms-b.lastHit<=damageWindowMs)damage.set(b.unitId,b)
+    }
     for(const cue of state.cues??[]){
       const [type,id,x,y,amount]=cue
       if(type==='fortDamage'){
@@ -111,7 +121,18 @@ export class WarScene{
       if(type==='bounty')this.numbers.push({x,y,amount,start:ms,gold:true,duration:1800})
       if(type==='health'){
         if(amount>0)heals.add(id)
-        this.numbers.push({unitId:id,x,y,amount,start:ms,hero:old.get(id)?.[10]===5,duration:numberMs})
+        const recent=amount<0&&damage.get(id)
+        if(recent){
+          recent.amount+=amount
+          recent.x=x;recent.y=y
+          recent.lastHit=ms
+          // Extend the row without restarting its fade-in or upward drift.
+          recent.duration=ms-recent.start+numberMs
+          continue
+        }
+        const b={unitId:id,x,y,amount,start:ms,hero:old.get(id)?.[10]===5,duration:numberMs}
+        if(amount<0){b.lastHit=ms;damage.set(id,b)}
+        this.numbers.push(b)
       }
       if(type==='impact')this.fx.push({x,y,projectile:id,start:ms,duration:id==='shell'?620:240})
       if(type==='fallen'&&old.has(id)){
@@ -175,8 +196,8 @@ export class WarScene{
     const {map,state,room}=view
     c.setTransform(scale,0,0,scale,-left*scale,-top*scale)
     c.imageSmoothingEnabled=false
-    if(scale<.42)c.drawImage(view.terrain,0,0,map.W,map.H)
-    else view.layer.draw(c,left,top,w,h,view.clearings)
+    if(scale<unitDetailZoom)c.drawImage(view.terrain,0,0,map.W,map.H)
+    else this.groundBuffer.draw(view.layer,c,left,top,w,h,view.clearings)
     if(!state)return c
     this.state=skyTime(state.tick)
     this.time=this.reduced.matches?0:ms
@@ -198,15 +219,26 @@ export class WarScene{
     }
     const group={keeps,buildings,heroes:[],mobs:[],pets:[]}
     this.lights=lightsFor(this,group,ms)
+    if(this.detail.level>1&&!view.overview&&scale>=unitDetailZoom){
+      for(const {f,hp,width,sites} of items){
+        if(hp||!visible(f,460))continue
+        // The ruins already carry animated fires. Anchor their spill to
+        // the same ground as the masonry, before projection and weather.
+        const flicker=this.reduced.matches?1:1+.08*Math.sin(ms*.008+f.id)
+        const power=(.12+.32*this.night)*flicker
+        this.lights.push({x:f.x,y:f.y,r:width*.88,color:'#ff6d17',power})
+        for(const site of sites??[])this.lights.push({x:site.x,y:site.y-12,r:54,color:'#ff7219',power:power*.72})
+      }
+    }
     const chest=state.chest
     const treasure=chest&&state.tick>=chest.at&&state.tick<chest.expires
     if(treasure&&visible(chest,160))this.lights.push(chestLight(chest,this.time,this.night))
-    if(!view.overview&&[0,3,5].includes(map.land)){
-      this.reflect??=waterSurface(map)
+    if(this.detail.level===3&&!view.overview&&[0,3,5].includes(map.land)){
+      this.reflect??=waterSurface(map,{crop:true})
       for(const {u,px,py} of actors)group.heroes.push({id:u[0],x:px,y:py,u,t})
       this.reflect(c,this,group,ms,t,new Map(colors.entries()))
     }
-    if(scale>=.42)for(const s of this.fallen){
+    if(scale>=unitDetailZoom)for(const s of this.fallen){
       if(!visible(s,140))continue
       const age=Math.max(0,ms-s.start)
       c.save()
@@ -217,10 +249,14 @@ export class WarScene{
       if(this.reduced.matches||age>=flightMs)debris(c,s,1,this)
       c.restore()
     }
-    lightGround(c,this,ms)
+    if(this.detail.level>1)lightGround(c,this,ms)
+    else{
+      illuminate(c,this.state.tick)
+      groundLight(c,this)
+    }
     // At landing, blend the unlit pixels into the same tile underneath.
     // Both passes share the terrain projection, even on slopes and in torchlight.
-    if(!this.reduced.matches&&scale>=.42&&this.night>0){
+    if(!this.reduced.matches&&scale>=unitDetailZoom&&this.night>0){
       c.save()
       for(const s of this.fallen){
         const t=(ms-s.start-flightMs)/settleMs
@@ -262,10 +298,12 @@ export class WarScene{
       if(a.u)actors.set(a.u[0],a)
       else if(a.f)forts.set(a.f.id,a)
     }
-    // Preserve the server's event order, even for simultaneous hits. Keep
-    // stack anchors on the moving actor and at the final hit after death.
+    // Anchor each stack on the moving actor and at the final hit after death.
     for(const b of this.numbers){
       if(b.gold){gold.push(b);continue}
+      // Keep the events alive when zoomed out so returning to the fight
+      // restores any still visible rows. Castle damage stays on the map.
+      if(this.scale<unitDetailZoom&&b.fortId==null)continue
       const key=b.fortId!=null?'fort'+b.fortId:b.unitId
       if(!stacks.has(key))stacks.set(key,[])
       stacks.get(key).push(b)
@@ -280,6 +318,17 @@ export class WarScene{
     const column=(rows,x,base,small=false)=>{
       if(x< -32||x>c.canvas.width+32||base< -16||base>c.canvas.height+130)return
       const step=small?19:23
+      // Keep columns aligned to their unit. Reserve a higher row once
+      // when two distinct units are struck in the same patch of ground.
+      const last=rows.at(-1)
+      if(last.unitId!=null){
+        if(last.lift==null){
+          last.lift=0
+          if(base>step+8&&
+            placed.some(p=>Math.abs(p.x-x)<31&&Math.abs(p.y-base+last.lift)<18))last.lift=step
+        }
+        base-=last.lift
+      }
       let level=0
       for(let i=rows.length-1;i>=0;i--){
         const b=rows[i],age=Math.max(0,ms-b.start)
@@ -316,7 +365,7 @@ export class WarScene{
         const a=actors.get(b.unitId)
         const p=this.project(a?.px??b.x,a?.py??b.y)
         const marker=a?.u[14]||a?.u[19]
-        const height=b.hero?Math.max(18,50*p.k)+28:Math.max(25,(marker?49:36)*p.k+15)
+        const height=b.hero?Math.max(18,50*p.k)+28:Math.max(25,46*p.k+(marker?30:15))
         column(rows,p.x,p.y-height)
       }
     }
@@ -328,6 +377,12 @@ export class WarScene{
       const base=p.y-Math.max(24,38*p.k)
       if(b.offset==null){
         b.offset=0
+        // A taller health bar can leave the killing blow just above the
+        // starting row. Reserve the entire upward path, not only its start.
+        for(const a of placed){
+          const gap=base-a.y
+          if(Math.abs(a.x-p.x)<40&&gap> -23&&gap<79)b.offset=Math.max(b.offset,gap+23)
+        }
         while(b.offset<138&&placed.some(a=>Math.abs(a.x-p.x)<40&&Math.abs(a.y-base+b.offset)<23))b.offset+=23
       }
       const fade=Math.max(0,(t-.2)/.8)
@@ -336,7 +391,7 @@ export class WarScene{
     c.restore()
   }
   overlay(c,ms){
-    if(!this.reduced.matches&&this.scale>=.42)for(const s of this.fallen){
+    if(!this.reduced.matches&&this.scale>=unitDetailZoom)for(const s of this.fallen){
       const age=ms-s.start
       if(age>=0&&age<flightMs&&s.x>this.left-150&&s.x<this.left+this.w+150&&s.y>this.top-150&&s.y<this.top+this.h+200)
         debris(c,s,age/flightMs,this)
@@ -344,7 +399,7 @@ export class WarScene{
     for(const shot of this.shots)drawShot(c,shot)
     for(const f of this.fx){
       const age=ms-f.start
-      if(age<0||this.scale<.42||f.x<this.left-120||f.x>this.left+this.w+120||
+      if(age<0||this.scale<unitDetailZoom||f.x<this.left-120||f.x>this.left+this.w+120||
          f.y<this.top-120||f.y>this.top+this.h+120)continue
       if(explosive(f)){
         explosion(c,this,f,age)
@@ -368,6 +423,6 @@ export class WarScene{
       c.restore()
     }
     lightSpill(c,this)
-    atmosphere(c,this,ms)
+    if(this.detail.level>1)atmosphere(c,this,ms)
   }
 }

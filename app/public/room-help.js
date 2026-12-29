@@ -3,8 +3,8 @@ import {roomGuides} from './room-guides.js'
 // Move live descriptions with their original IDs. Updates from a mode,
 // course, language or controller change then reach the open guide directly.
 const topics={
-  aimgott:{play:'#rules',mode:'#modeInfo,#randomInfo,#customHint,#teamInfo',extra:'#guideItems'},
-  bugbusters:{play:'#playHint',mode:'#modeHint,#fuseHelp'},
+  aimgott:{play:'#rules',mode:'#modeInfo,#randomInfo,#customHint',extra:'#guideItems'},
+  bugbusters:{notice:'#practiceStart',play:'#playHint',mode:'#modeHint,#fuseHelp'},
   brickstorm:{mode:'#description,#objective,#handicapInfo,#chaosEmpty,#noPowers',extra:'#settingTips,.room-choice .help'},
   cableclash:{play:'.instructions',mode:'#rule'},
   castle:{play:'#guide'},
@@ -16,6 +16,7 @@ const topics={
   jetpackjumble:{play:'.intro>p,.room-page>.tip,#bind',mode:'#modeHint',extra:'#help'},
   jumpprix:{play:'#rules,#ghostHelp',mode:'#trackDetail',extra:'#panel details'},
   kickring:{mode:'#roles'},
+  funtracks:{},
   motocross:{play:'.room-page>ol',mode:'#objective'},
   rtminigolf:{mode:'.postcard p',extra:'#guide'},
   panic:{play:'#guide',mode:'#modeDetails,#balanceBody>p'},
@@ -30,7 +31,7 @@ const topics={
 export function buildRoomHelp({scope,id,make,t,help,options}){
   const result=make('div','room-help')
   const groups=topics[id]
-  const guide=roomGuides[id==='jumpprix'&&document.body.dataset.race?'jumpprixRace':id]
+  const guide=roomGuides[id]
   const [goal,first,next,score]=t(guide.de,guide.en)
   const intro=make('div','room-quick-guide')
   intro.translate=false

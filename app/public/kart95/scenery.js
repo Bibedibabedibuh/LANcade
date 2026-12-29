@@ -5,7 +5,9 @@ import {landscape} from './materials.js'
 export function layeredSky(source,road){
   // Ghost outlines and faces, like Alpine snow caps, span both palette
   // groups. Keep each panorama intact while the camera turns.
-  if(['wood','mountain'].includes(landscape(road).type))return ()=>source
+  // Super Circuit also supplies a flattened panorama. Bright castle
+  // highlights must rotate with their walls, never with a cloud layer.
+  if(road.art.grid||['wood','mountain'].includes(landscape(road).type))return ()=>source
   const copy=()=>{
     const el=document.createElement('canvas')
     el.width=source.width;el.height=source.height

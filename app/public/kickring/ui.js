@@ -1,8 +1,9 @@
 import {gameReport,statistics} from '../ceremony.js'
 import {botControls} from '../bot-controls.js'
 const podium=gameReport('Kickring')
-import { hypot, clamp, sizes, obstacleTypes, TEAM_SIZE, TACKLE_STUN_MS, MAX_TEAMS, colors, mult } from './game.js'
-import { $, scene, me, faces, setFrame, playEvents } from './render.js'
+import { hypot, clamp, sizes, obstacleTypes, TEAM_SIZE, TACKLE_STUN_MS, MAX_TEAMS, colors, mult, CLASSIC_GOAL_MS, SHORT_GOAL_MS, POWER_CHARGE } from './game.js'
+import { $, scene, me, faces, setFrame, playEvents, pressAction, tackleBlock, observeProbeDraw } from './render.js'
+import { createTiming } from './timing.js'
 import { readPad } from './gamepad.js'
 import {kickringPortraits,displayPortrait} from './portraits.js'
 
@@ -44,19 +45,23 @@ function noise(freq,dur,vol,attack=.006){
  source.connect(filter);filter.connect(amp);if(globalThis.LANcadeAudio?.effects!==false)amp.connect(audio.destination)
  source.start(now);source.stop(now+dur)
 }
-function audioFX(type){
+function audioFX(type,local=true){
+ const volume=local?1:.35
  if(type=='zap'){tone(300,1520,.17,.13,'triangle');tone(895,390,.15,.07,'sine',.065)}
  if(type=='bump')tone(155,57,.15,.145,'triangle')
- if(type=='goal'){noise(780,1.96,.32,.28);noise(1600,1.6,.18,.2)}
- if(type=='hit'||type=='blast')noise(900,.23,.55)
+ if(type=='goal'){
+  const short=scene.goal?.duration===SHORT_GOAL_MS/1000
+  noise(780,short ? .96 : 1.96,.32,.28);noise(1600,short ? .8 : 1.6,.18,.2)
+ }
+ if(type=='hit'||type=='blast')noise(900,.16,.32*volume)
  if(type=='super')noise(2600,.56,.14,.27)
  if(type=='kick')noise(480,.12,.43)
  if(type=='goal'){for(let i=0;i<6;i++)tone([330,392,523,659,784,1047][i],1175,.43,.105,'triangle',i*.085)}
  if(type=='super')tone(140,1730,.45,.085,'sawtooth')
- if(type=='hit'||type=='blast'){tone(122,28,.32,.28,'square');tone(490,55,.16,.13,'triangle')}
+ if(type=='hit'||type=='blast'){tone(122,28,.16,.18*volume,'square');tone(490,55,.12,.1*volume,'triangle')}
  if(type=='kick')tone(234,53,.13,.2)
  if(type=='post'||type=='save')tone(700,300,.24,.14,'triangle')
- if(type=='dash')tone(310,50,.12,.038,'sawtooth')
+ if(type=='dash')tone(310,50,.12,.038*volume,'sawtooth')
 }
 function modal(title,html){releaseControls();$('title').textContent=title;$('body').innerHTML=html;refreshKeyHints();$('modal').showModal()}
 $('close').onclick=$('ok').onclick=()=>$('modal').close()
@@ -71,6 +76,14 @@ $('wide').onclick=party?.toggleFullscreen||(()=>{
   (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>{})
 })
 const padLayouts={}
+const comboKeys=[]
+for(const id of ['stat','miniAction']){
+ const key=document.createElement('kbd')
+ key.className='comboKey'
+ key.innerHTML='<span data-key="play"></span><span data-pad="play"></span>'
+ $(id).before(key)
+ comboKeys.push(key)
+}
 function padDirections(phase,keys,compact){
  const arrows={up:'↑',down:'↓',left:'←',right:'→'}
  const defaults={up:'12,34',down:'13,35',left:'14,32',right:'15,33'}
@@ -106,6 +119,7 @@ $('help').onclick=()=>modal('So geht’s',`<p><b>Alle gegen alle.</b> Du steuers
 <p><b>Tastatur</b> · Laufe mit <b data-key="up"></b> ↑, <b data-key="left"></b> ←, <b data-key="down"></b> ↓ und <b data-key="right"></b> →. Halte <b data-key="sprint"></b> zum Sprinten.</p>
 <p>Mit <b data-key="shoot"></b> schießt du, mit <b data-key="tackle"></b> grätschst du in Laufrichtung. Die Kombitaste <b data-key="play"></b> schießt mit Ball und grätscht ohne Ball. Unter <b>F2 → Tastatur</b> kannst du alle drei Tasten ändern.</p>
 <p><b>Grätsche</b> · Wer getroffen wird, bleibt ${stunLabel(scene?.stunMs??TACKLE_STUN_MS[0])} liegen. Der Gastgeber wählt die Dauer vor dem Anpfiff. Nach dem Aufstehen bist du noch 0,63 s vor weiteren Grätschen geschützt.</p>
+<p>Treffen zwei Grätschen aufeinander, gewinnt die früher gestartete. Bei gleichzeitigem Start entscheidet beim ersten Mal das Los, danach wechseln sich die beiden ab.</p>
 <p><b>Gamepad</b> · Unter <b>F2 → Gamepad</b> kannst du Spiel, Menü, Zuschauen und Siegerehrung getrennt belegen. „Standard“ setzt nur den gewählten Bereich zurück. Nach oben läufst du mit <b data-pad="up"></b>, nach links mit <b data-pad="left"></b>, nach unten mit <b data-pad="down"></b> und nach rechts mit <b data-pad="right"></b>.</p>
 <p>Mit <b data-pad="sprint"></b> sprintest du. <b data-pad="play"></b> schießt mit Ball und grätscht ohne Ball. Für einen Schuss drückst du <b data-pad="shoot"></b>, für eine Grätsche <b data-pad="tackle"></b>. <b data-pad="ranks"></b> zeigt die Rangliste.</p>
 <p data-pad-phase="kickringMenu"><b>Menü</b> · ${host?'Mit <b data-pad="up"></b> und <b data-pad="down"></b> wählst du eine Einstellung, mit <b data-pad="left"></b> und <b data-pad="right"></b> änderst du sie. <b data-pad="start"></b> startet die Runde oder setzt sie fort. ':''}Mit <b data-pad="help"></b> öffnest du die Hilfe, mit <b data-pad="close"></b> schließt du sie. In der Pause zeigt <b data-pad="ranks"></b> die Rangliste.${host&&!party.session?' Halte <b data-pad="back"></b> in der Pause 0,9 Sekunden, um die Runde abzubrechen.':''}</p>
@@ -116,6 +130,7 @@ $('help').onclick=()=>modal('So geht’s',`<p><b>Alle gegen alle.</b> Du steuers
 <p><b>Mehrere Bälle</b> · Bei zwei oder drei Bällen läuft die Partie nach einem Tor weiter. Nur der versenkte Ball startet nach gut einer Sekunde neu. Jeder Treffer zählt. Du kannst einen Ball gleichzeitig führen.</p>
 <p><b>Arena</b> · Der Gastgeber wählt vor dem Anpfiff die Größe. Auf Klein sind die Wege 20 % kürzer, auf Groß 30 % länger als auf Mittel. Poller blockieren Laufwege und lassen den Ball abprallen. Flipper verstärken den Abprall und stoßen auch Spieler zurück.</p>
 <p><b>2 Grätschtreffer = ×2, 4 Treffer = ×3.</b> Du kannst auch Gegner ohne Ball umhauen. Wirst du umgegrätscht, verlierst du die ganze Serie.</p>
+<p>Ein Grätschtreffer füllt ein Serienfeld, eine Rettung bis zu zwei. Punkte bekommst du erst beim Tor. In der Statistik siehst du Tore plus Bonus minus Gegentore.</p>
 <p><b>Fremdes Tor retten</b> durch Abfangen eines Schusses vor dem Tor zählt wie zwei Grätschen. Verwandle den Abpraller eines anderen Teams nach einer Parade oder einem Pfostentreffer innerhalb von 3,5 Sekunden. Dieser <b>Abstauber</b> erhöht den Torwert sofort um einen Punkt, höchstens auf +3.</p>
 <p><b>Tor = +1 bis +3</b>, dann beginnt deine Serie neu. Gegentor immer −1. Bei Eigentoren punktet das letzte gegnerische Team. Gleichstand zählt als geteilter Sieg.</p>`)
 function send(m){if(socket?.readyState===1)socket.send(JSON.stringify(m))}
@@ -127,6 +142,7 @@ function buttonRow(el,options,field){
  })
 }
 buttonRow($('minutes'),[60,120,180,300].map(s=>[s,s/60+' Min.']),'sec')
+buttonRow($('goalMs'),[[CLASSIC_GOAL_MS,'Klassisch'],[SHORT_GOAL_MS,'Kurz']],'goalMs')
 buttonRow($('stunMs'),TACKLE_STUN_MS.map(ms=>[ms,stunLabel(ms)]),'stunMs')
 buttonRow($('size'),sizes.map((s,i)=>[i,s]),'size')
 buttonRow($('obstacles'),obstacleTypes.map((s,i)=>[i,s]),'obstacles')
@@ -196,15 +212,61 @@ function row(t,k,live){
  else d.insertAdjacentHTML('beforeend','<span class="tag '+(mine?'me':'')+'">'+(mine?'DU':t.id==-1?'BOT':'LAN')+'</span>')
  return d
 }
-let tableKey='',infoKey=''
+function roundStats(rows){
+ const result=statistics(['Platz','Team','Punkte','Tore','Checks','Rettungen'],
+  rows.map(t=>{
+   const bonus=t.pts+t.conceded-t.goals
+   const balance=Number.isInteger(t.conceded)?t.goals+' + '+bonus+' − '+t.conceded+' = '+String(t.pts).replace('-','−'):t.pts
+   return {values:[t.rank,t.name,balance,t.goals,t.hits,t.saves]}
+  }))
+ result.classList.add('goalBalance')
+ result.createCaption().textContent='Tore + Bonus − Gegentore = Punkte'
+ return result
+}
+let tableKey='',infoKey='',joining=false,timing
+const tackleLabels={'':'Grätsche bereit',stun:'Betäubt',ball:'Mit Ball · Schuss',cooldown:'Grätsche lädt …',wait:'Anstoß abwarten'}
+let meterState=''
+function updateMeters(mine,block){
+ const possession=!!mine&&block==='ball'
+ const progress=possession?Math.min(1,mine.charge/POWER_CHARGE):
+  block==='cooldown'?Math.min(.99,1-mine.cd/1.35):block?0:1
+ const full=possession&&progress===1
+ const percent=Math.round(progress*100)
+ const burst=full&&!globalThis.LANcadeMotion.matches
+ const state=[!!mine,possession,percent,full,burst].join()
+ if(state===meterState)return full
+ meterState=state
+ for(const meter of [$('actionMeter'),$('miniMeter')]){
+  meter.hidden=!mine||meter.id==='miniMeter'&&!possession
+  meter.classList.toggle('charging',possession)
+  meter.classList.toggle('warm',possession&&progress>=.5)
+  meter.classList.toggle('full',full)
+  meter.classList.toggle('burst',burst)
+  meter.firstElementChild.style.width=percent+'%'
+  meter.setAttribute('role','progressbar')
+  meter.setAttribute('aria-valuenow',percent)
+ }
+ return full
+}
 window.addEventListener('partyreadychange',()=>{
  if(host!==party.host){host=party.host;infoKey='';if(scene)receive(scene)}
 })
 function receive(s){
- if(s.id!=null){id=s.id;return}
+ if(s.id!=null){
+  id=s.id;joining=true
+  if(s.timing&&!timing){
+   timing=createTiming()
+   observeProbeDraw(timing.draw)
+   window.kickringTiming=timing.snapshot
+  }
+  timing?.reset()
+  return
+ }
  if(!s.teams)return
+ timing?.receive(s)
  let start=s.p&&scene?.round!=s.round
- setFrame(s,id,start||!s.p)
+ setFrame(s,id,start||!s.p||joining,joining)
+ joining=false
  publishFace()
  if(s.end){
   setRanks(false)
@@ -213,9 +275,8 @@ function receive(s){
     values:[t.goals,t.saves,t.pts],detail:t.goals+' Tore · '+t.hits+' Checks · '+t.saves+' Rettungen'
   })).sort((a,b)=>a.rank-b.rank)
   podium.present({rows,report:s.report,host,session:party.session,send,canAdvance:me>=0,
-    columns:['Tore','Paraden','Punkte'],again:host&&(()=>send({type:'start'})),back:host&&(()=>send({type:'lobby'})),
-    stats:box=>box.append(statistics(['Platz','Team','Tore','Checks','Rettungen','Punkte'],
-      rows.map(t=>({values:[t.rank,t.name,t.goals,t.hits,t.saves,t.pts]}))))})
+    columns:['Tore','Rettungen','Punkte'],again:host&&(()=>send({type:'start'})),back:host&&(()=>send({type:'lobby'})),
+    stats:box=>box.append(roundStats(rows))})
  }else if(!podium.root.hidden)podium.stop()
  if(me<0&&!host){
   $('alert').hidden=false;$('alert').textContent=s.p?'Du schaust zu. Freie Plätze gibt es in der nächsten Lobby.':'Alle Plätze sind belegt. Du rückst automatisch nach.'
@@ -256,7 +317,8 @@ function receive(s){
   $('humans').textContent=humans<s.num?(s.num-humans)+' '+(s.num-humans===1?'Bot':'Bots'):''
   let last=document.activeElement,editing=last?.id=='nick'
   if(!editing)$('roster').replaceChildren(...s.teams.map((t,k)=>row(t,k,false)))
-  for(let field of ['size','obstacles','ballCount','minutes','stunMs'])for(let b of $(field).children){
+  $('goalOption').hidden=s.ballCount!==1
+  for(let field of ['size','obstacles','ballCount','minutes','stunMs','goalMs'])for(let b of $(field).children){
    let active=Number(b.dataset.value)==s[field==='minutes'?'sec':field]
    b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));b.disabled=!host
   }
@@ -266,7 +328,14 @@ function receive(s){
  playEvents(audioFX)
  let sec=Math.ceil(s.time),clock=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
  $('time').textContent=clock;$('time').style.color=sec<=15?'#ff6461':'white'
- $('mini').textContent=clock+(mine?'  •  '+mine.pts+' Pkt.  ×'+mult(mine):'')
+ const tapIn=mine&&s.balls.some(b=>b[2]===me*TEAM_SIZE&&b[4]&&b[9]!=null&&b[9]!==me&&!b[8])
+ const value=mine&&Math.min(3,mult(mine)+(tapIn?1:0))
+ const block=mine?tackleBlock():''
+ const power=updateMeters(mine,block)
+ $('miniTime').textContent=clock+(mine?' • '+mine.pts+(document.documentElement.lang==='en'?' pts':' Pkt.'):'')
+ $('miniSeries').textContent=mine?mine.c+'/4 → +'+value:''
+ $('miniAction').hidden=!mine
+ for(const key of comboKeys)key.hidden=!mine||!!block&&block!=='ball'
  let sorted=s.teams.slice().sort((a,b)=>b.pts-a.pts)
  let tk=JSON.stringify(sorted.map(t=>[t.name,t.face,t.c,t.pts,t.goals,t.id,s.teams.indexOf(t)]))
  if(tk!==tableKey){
@@ -274,11 +343,15 @@ function receive(s){
   $('rankRows').replaceChildren(...sorted.map(rankLine))
  }
  if(mine){
-  $('multi').textContent='×'+mult(mine)
+  $('seriesCount').textContent=mine.c+'/4'
+  $('multi').textContent='+'+value
   document.querySelectorAll('.bars i').forEach((el,i)=>el.classList.toggle('on',i<mine.c))
-  $('ready').style.width=100*(1-mine.cd/1.35)+'%'
-  $('stat').textContent=mine.cd?'Grätsche lädt …':'Grätsche bereit'
-  $('tip').textContent=mine.c==4?'×3 aktiv! Jetzt ein Tor schießen, bevor dich jemand umhaut.':s.balls.some(b=>b[4])?'Abpraller! Staube den Schuss eines anderen Teams für einen Extrapunkt ab.':'2 Grätschtreffer für ×2, 4 für ×3. Ein fremdes Tor zu retten zählt wie 2 Treffer.'
+  const status=power?'Powerschuss bereit':tackleLabels[block]
+  for(const id of ['stat','miniAction']){
+   $(id).textContent=status
+   $(id).classList.toggle('power',power)
+  }
+  $('tip').textContent=mine.c==4?'×3 aktiv! Jetzt ein Tor schießen, bevor dich jemand umhaut.':tapIn?'Abstauber möglich! Schieß jetzt für einen Extrapunkt.':s.balls.some(b=>b[4]&&!b[8]&&b[9]!==me)?'Abpraller! Staube den Schuss eines anderen Teams für einen Extrapunkt ab.':'Ein Check füllt ein Feld, eine Rettung bis zu zwei. Punkte gibt es erst beim Tor.'
  }
  if(s.paused){
   $('winner').textContent='Pause'
@@ -287,8 +360,9 @@ function receive(s){
  }
 }
 let gp=null
+let lastPlay=false,lastShoot=false,inputSequence=0
 const heldCodes=new Map()
-function emit(tackle=false){
+function emit(tackle=false,device,at){
  if(!scene?.p||scene.end||scene.paused||me<0)return
  // Keep both aliases alive until both physical keys have been released.
  const held=new Set(heldCodes.values())
@@ -299,8 +373,22 @@ function emit(tackle=false){
  const shoot=held.has('shoot')||!!gp?.shoot
  const m={type:'input',a,x:+x.toFixed(2),y:+y.toFixed(2),run,shoot,tackle:false},str=JSON.stringify(m)
  // Tackles are taps. Keep the held shot and movement intact on both packets.
- if(tackle)send({...m,tackle:true})
- if(tackle||str!=prev){send(m);prev=str}
+ const action=tackle||a&&!lastPlay||shoot&&!lastShoot
+ const release=lastShoot&&!shoot||lastPlay&&!a
+ lastPlay=a;lastShoot=shoot
+ if(action&&scene.delay<=0&&socket?.readyState===1)m.press=pressAction(tackle)
+ if(tackle||str!=prev){
+  const packet={...m,tackle,round:scene.round,seq:++inputSequence}
+  if(timing&&device&&(action||release)&&scene.delay<=0&&socket?.readyState===1){
+   timing.start(packet,tackle?'tackle':action?'press':'release',device,at)
+  }
+  send(packet)
+  if(tackle){
+   delete m.press
+   send({...m,round:scene.round,seq:++inputSequence})
+  }
+  prev=str
+ }
 }
 window.onkeydown=e=>{
  if(!scene?.p||$('modal').open||e.defaultPrevented||e.isComposing||(e.ctrlKey&&!e.code.startsWith('Control'))||e.altKey||e.metaKey)return
@@ -316,12 +404,12 @@ window.onkeydown=e=>{
  if(action==='pause'){if(host&&!scene.end)send({type:'pause'});return}
  if(action==='ranks'){setRanks($('rankPanel').hidden);return}
  if(scene.end||scene.paused||me<0)return
- if(action==='tackle'){emit(true);return}
- heldCodes.set(e.code,action);emit()
+ if(action==='tackle'){emit(true,'keyboard',e.timeStamp);return}
+ heldCodes.set(e.code,action);emit(false,'keyboard',e.timeStamp)
 }
-window.onkeyup=e=>{if(heldCodes.delete(e.code))emit()}
+window.onkeyup=e=>{if(heldCodes.delete(e.code))emit(false,'keyboard',e.timeStamp)}
 function releaseControls(){
- heldCodes.clear();gp=null
+ heldCodes.clear();gp=null;lastPlay=lastShoot=false
  emit()
 }
 window.onblur=releaseControls
@@ -346,7 +434,8 @@ function showPad(active){
 window.addEventListener('keydown',()=>showPad(false))
 window.addEventListener('pointerdown',()=>showPad(false))
 function setupPad(dx,dy){
- const groups=['botControls','ballCount','size','obstacles','stunMs','minutes'].map($)
+ const groups=['botControls','ballCount','size','obstacles','goalMs','stunMs','minutes'].map($)
+  .filter(el=>el.id!=='goalMs'||!$('goalOption').hidden)
  let index=groups.indexOf(selection)
  if(index<0)index=dy<0?groups.length-1:0
  else index=(index+dy+groups.length)%groups.length
@@ -378,6 +467,7 @@ function pollPad(){
   padPhase=phase
  }
  let pad=null
+ const sampled=timing&&performance.now()
  try{pad=readPad(navigator.getGamepads?.()||[],previousPad,padLayouts[phase])}catch{/* Browser blocks gamepad access. */}
  const old=previousPad
  previousPad=pad
@@ -420,7 +510,7 @@ function pollPad(){
  if(host&&pressed('pause'))send({type:'pause'})
  if(me<0)return
  gp=pad
- emit(pressed('tackle'))
+ emit(pressed('tackle'),'gamepad',sampled)
 }
 setInterval(pollPad,16)
 // Refresh held controls so the server can release them on a Wi-Fi interruption.

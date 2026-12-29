@@ -1,13 +1,20 @@
 export const W=464,H=360, length=3600
 export const levelNumber=stage=>String(stage+1).padStart(2,'0')
 export const countdown=3
-export const secondsRemaining=(settings,time)=>settings.mode==='endless'?Infinity:Math.max(0,settings.minutes*60-time-1e-8)
+export const secondsRemaining=(settings,time)=>settings.mode==='survival'?Infinity:Math.max(0,settings.minutes*60-time-1e-8)
+export const reserveInterval=120, spectatorCooldown=30
+// A respawn already paid for counts as the current ship, even during its countdown.
+export function livesLeft(p,time){
+  if(p.outAt!=null)return 0
+  const expired=Math.floor((Math.max(0,time)+1e-8)/reserveInterval)
+  return Math.max(1,3-p.deaths.length-expired)
+}
 export const waveDistance=180,cashPoints=350
 export const warpDuration=.55,railMuzzle=16,railDuration=.25
 export const throttle=y=>1+Math.min(1,Math.max(-1,(180-y)/160))*.2
 export const speedPercent=speed=>Math.floor(100*speed+1e-8)
 export function speedBonus(mode,speed){
-  if(mode!=='score'&&mode!=='team'&&mode!=='endless')return 0
+  if(mode!=='score'&&mode!=='team')return 0
   const percent=speedPercent(speed)
   return percent>=115?10:percent>=105?5:0
 }
@@ -72,10 +79,9 @@ export const levels=[
 ]
 export const modes={
   score:['Score Attack','Sammle die meisten Punkte durch Abschüsse und Boni.'],
-  survival:['Survival','Die weiteste Strecke zählt. Jeder Tod kostet Flugzeit.'],
+  survival:['Survival','Drei Leben. Alle zwei Minuten verfällt ein Ersatzleben. Wer zuletzt übrig bleibt, gewinnt. Solo zählt die Überlebenszeit.'],
   team:['Team Battle','Die Gesamtpunkte deines Geschwaders zählen.'],
   boss:['Boss Rush','Besiege möglichst viele Bosse. Bei Gleichstand zählen Punkte.'],
-  endless:['Endless','Endlose Wellen mit steigendem Druck. Der Host beendet die Runde.'],
   sabotage:['Sabotage','Doppelte Laderate und 300 Punkte pro Störangriff.']
 }
 export const difficulties=['Gemütlich','Konsole','Veteran','Bullet Hell']

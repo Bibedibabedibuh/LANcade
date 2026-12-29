@@ -15,9 +15,8 @@ let browser
  await tab.click('#soloMode');await tab.click('[data-game=castle] .enter')
  const a=tab.frameLocator('iframe'),world=a.locator('#world')
  await a.locator('#roster button').first().waitFor()
- await a.locator('#players').click()
  await a.locator('#add').click()
- await a.locator('#rules').click()
+ await a.locator('#lineup .slot').nth(1).waitFor()
  await readyAll(browser)
  await world.evaluate(async()=>{
   const {Field}=await import('./field.js'),update=Field.prototype.update

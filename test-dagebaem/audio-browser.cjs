@@ -30,13 +30,18 @@ async function run() {
   await page.addInitScript(() => {
     if (window === top) return;
     const connect = AudioNode.prototype.connect;
+    // The shared lobby score has its own context. Meter the arena's two buses together.
+    const outputs = new Map();
     window.channels = [];
     AudioNode.prototype.connect = function (dest, ...args) {
       if (dest === this.context.destination && this.context instanceof AudioContext) {
         const meter = this.context.createAnalyser();
         meter.fftSize = 4096;
         connect.call(this, meter);
-        window.channels.push(meter);
+        if (!outputs.has(this.context)) outputs.set(this.context, []);
+        const meters = outputs.get(this.context);
+        meters.push(meter);
+        if (meters.length === 2) window.channels = meters;
       }
       return connect.call(this, dest, ...args);
     };
@@ -48,7 +53,7 @@ async function run() {
   const amplitudes = await canvas.evaluate(async () => {
     const { playCue, playSpecialSound } = await import("./effects-audio.js");
     const peaks = {};
-    for (const effect of ["countdown", "gong", "normal", "area", "hit", "block", "ko", "finish", "bear"]) {
+    for (const effect of ["countdown", "gong", "normal", "area", "hit", "block", "ko", "finish", "doubleKO", "bear"]) {
       const context = new OfflineAudioContext(1, 48000, 48000);
       if (effect === "bear") playSpecialSound(context, effect);
       else playCue(context, effect, .32, context.destination);
@@ -77,11 +82,8 @@ async function run() {
     }
     return result;
   }, frames);
-  await level("mixBtn").click();
-  await level("fxLevel").waitFor();
-  await setLevel("fxLevel", 60);
-  await setLevel("musicLevel", 55);
-  await game.locator('[popovertargetaction="hide"]').click();
+  await game.locator('.room-sound[aria-pressed="true"]').click();
+  await game.locator('.room-sound[aria-pressed="false"]').waitFor();
   await readyAll(page);
   await level("playBtn").click();
   await level("countdown").waitFor();
@@ -89,6 +91,13 @@ async function run() {
   assert(count[0] > .001 && count[1] === 0, "countdown " + count);
   await level("countdown").waitFor({ state: "hidden" });
   await level("fightMix").click();
+  await level("fxLevel").waitFor();
+  await setLevel("fxLevel", 60);
+  await setLevel("musicLevel", 55);
+  await game.locator('[popovertargetaction="hide"]').click();
+  await level("fightMix").click();
+  assert.equal(await level("fxLevel").inputValue(), "60");
+  assert.equal(await level("musicLevel").inputValue(), "55");
   await setLevel("fxLevel", 0);
   await page.waitForTimeout(250);
   const fight = await peak();
@@ -105,6 +114,8 @@ async function run() {
   await level("mixToggle").click();
   await page.reload();
   await level("gameCanvas").waitFor();
+  // The canvas exists before the game module restores the audio preferences.
+  await game.locator("#soundBtn[aria-pressed]").waitFor({ state: "attached" });
   assert.equal(await level("soundBtn").getAttribute("aria-pressed"), "false");
   assert.equal(await level("fxLevel").inputValue(), "65");
   assert.equal(await level("musicLevel").inputValue(), "0");

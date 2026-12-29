@@ -2,7 +2,7 @@ import {Presentation} from '../../presentation.mjs'
 import {existsSync} from 'node:fs'
 import {getAssetKeys,isSea} from 'node:sea'
 import {localFiles} from '../../public/galaxy/local-audio.js'
-import {createMatch,tick,standings,finalScores,dt,flightSpeed} from './engine.mjs'
+import {createMatch,tick,standings,finalScores,dt,flightSpeed,eliminate} from './engine.mjs'
 import {groundView} from './ground.mjs'
 import {defaults,modes,trackingTime,colors,canLaunch,seekerKind,secondsRemaining} from '../../public/galaxy/rules.js'
 
@@ -39,12 +39,13 @@ function pack(e){
 export function view(p){
   const {hp,cursor,up,weapon,nova,rocketReload,special,attack,boss,scroll,effect,noticeTime,notice,safe,slow,life,stage,sector}=p
   return {slot:p.slot,speed:flightSpeed(p),hp,cursor,up:[...up.slice(0,5),nova],weapon,nova,rocketReload,special,attack,boss,scroll,effect,notice:noticeTime&&!p.incoming?notice:'',safe,slow,life,stage,sector,
+    targetRefused:p.targetRefused?true:undefined,
     muzzle:p.lastVolley!=null&&life-p.lastVolley<.09?Math.round((1-(life-p.lastVolley)/.09)*100)/100:0,
     startIn:p.startIn,cause:p.dead?p.cause:undefined,afflicted:p.afflicted,attacker:p.effect>=0?p.attacker:'',shade:p.shade,
     shadePhase:p.shade?p.shadePhase:undefined,
     theft:p.theft?.text,reinforcements:p.enemies.filter(e=>e.reinforcement&&e.hp>0).length,
     missiles:p.bullets.filter(b=>b.homing).map(b=>Math.max(0,trackingTime-b.t)),
-    hint:p.hint,outgoing:p.outgoing,pending:p.pending,
+    hint:p.hint,outgoing:p.outgoing,pending:p.pending,gap:p.gap,
     pass:p.pass,alert:p.alert,ground:groundView(p),enemies:p.enemies.map(pack),bullets:p.bullets.map(position),shots:p.shots.map(packShot),
     trail:[9,18,27].slice(0,up[3]).map(i=>p.trail[i]||{x:p.x,y:p.y}),
     items:p.items,fx:p.fx}
@@ -88,15 +89,30 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     const report=podium.snapshot()
     if(report&&(podium.done||!report.awards.length))report.history=game.history
     const phase=status().phase,marks=game?.players.map(a=>a.deaths.slice(-48))
-    function frame(id){
-      const p=pilot(id)||game?.players[0]
-      return JSON.stringify({id,host:id===host.id,session,settings,rows,phase,localAudio,
-        time:game?.time,freeze:game?.freeze,report,world:running()?view(p):null,marks})
+    function frame(id,specialResults){
+      const owner=pilot(id)
+      let p=owner||game?.players[0]
+      const watching=running()&&p.outAt!=null
+      if(watching){
+        const selected=pilot(owner?.watch)
+        p=selected&&selected.outAt==null?selected:
+          pilot(rows.find(a=>!a.dead)?.id)??pilot(rows.find(a=>a.outAt==null)?.id)??p
+        if(owner)owner.watch=p.id
+      }
+      const world=running()?view(p):null
+      if(watching&&owner){
+        world.observer={attack:owner.attack,outgoing:owner.outgoing,targetRefused:!!owner.targetRefused}
+      }
+      return JSON.stringify({id,host:id===host.id,session,settings,rows,phase,localAudio,specialResults,
+        time:game?.time,freeze:game?.freeze,report,world,marks})
     }
     broadcastView?.(()=>frame('viewer'))
     for(const c of clients.values()){
       if(c.ws?.readyState!==1||running()&&c.ws.bufferedAmount>65536)continue
-      c.ws.send(frame(c.id))
+      // Private receipts stay queued across skipped broadcasts, never in the spectator view.
+      const p=running()?pilot(c.id):null
+      c.ws.send(frame(c.id,p?.specialResults))
+      if(p?.specialResults)p.specialResults=undefined
     }
   }
   function change(){if(!game)assignColors(roster());broadcast();onChange?.()}
@@ -132,19 +148,32 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     const owner=c.id===host.id
     if(running()){
       if(game.finished)return
-      if(m.type==='stop'&&owner&&game.time>0)return finish()
+      if(m.type==='stop'&&owner&&game.time>0&&(game.mode!=='survival'||game.players.length===1))return finish()
       const p=pilot(c.id)
       if(!p||m.type!=='input'||!Array.isArray(m.keys))return
+      if(p.outAt!=null){
+        const target=pilot(m.target)
+        if(target&&target.outAt==null)p.watch=target.id
+        const sabotage=m.keys.includes('sabotage')
+        if(sabotage&&!c.last?.sabotage&&p.attack>=100)p.actions={sabotage,target:m.target}
+        c.last={sabotage}
+        return
+      }
       p.keys={}
       for(const key of ['up','down','left','right','fire','special','upgrade','nova','sabotage','target']){
         if(!m.keys.includes(key))continue
         p.keys[key]=true
         if(!c.last?.[key]&&game.time>=0&&!p.startIn&&!p.dead){
           p.inputs++
+          // A release or a later cursor change may arrive before the next tick.
+          if(key==='sabotage'&&!p.actions.sabotage)p.actions.target=m.target
           if(key!=='target')p.actions[key]=true
+          if(key==='special'&&safeInt(m.specialId,Number.MAX_SAFE_INTEGER)){
+            const ids=p.actions.specialIds??=[]
+            if(ids.length<32)ids.push(m.specialId)
+          }
         }
       }
-      p.actions.target=m.target
       c.last=p.keys
       return
     }
@@ -191,7 +220,9 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     clearTimeout(c.timer)
     clients.delete(c.id)
     c.ws?.close(4004)
-    if(pilot(c.id))pilot(c.id).keys={}
+    const p=pilot(c.id)
+    if(p)p.keys={}
+    if(p&&running()&&!game.finished&&game.mode==='survival')eliminate(game,p)
     change()
   }
   function updateProfile(c,name,profileColor){
@@ -210,6 +241,11 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     const c=clients.get(id)||{id,name,ship:pilot(id)?.ship??0,color:pilot(id)?.color,bot:-1,team:humans().length%2}
     clearTimeout(c.timer)
     c.ws?.close(4002)
+    // The replacement socket owns a new set of input edges. Already queued
+    // one-shot actions still belong to the simulation, held keys do not.
+    c.last={}
+    const active=pilot(id)
+    if(active)active.keys={}
     c.ws=ws;clients.set(id,c)
     updateProfile(c,name,profileColor)
     if(humans().length+bots.length>12)bots.pop()

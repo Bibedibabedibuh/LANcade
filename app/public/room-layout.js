@@ -74,8 +74,12 @@ export const rooms={
     game:'#fieldOptions,#roles,#lobby > div:has(> #minutes)',rules:'#lobby > div:has(> #stunMs)',
     players:'#botControls,#lobby > div:has(> #roster)'
   },
+  funtracks:{
+    pane:'#setup',goal:'Fahre um den Sieg im Einzelrennen, im Team oder im Cup.',
+    game:'#raceOptions',choice:'#garage',players:'#countLine,#roster,#botControls',footer:'#waiting'
+  },
   motocross:{
-    base:'.grid',goal:'14 Schanzen in fünf Landschaften. Tricks und Windschatten laden Nitro.',
+    base:'.grid',goal:'15 Schanzen in fünf Landschaften. Tricks und Windschatten laden Nitro.',
     tip:'Lehn dich für einen Wheelie zurück. Lass vor der Landung los und richte das Motorrad zum Hang aus.',
     choice:'#bindings',game:'#raceOptions',rules:'.grid ol',
     players:'.grid .line,#bots,#roster',footer:'#waiting'
@@ -101,7 +105,7 @@ export const rooms={
     localTools:'header #settings',
     base:'.hangar',goal:'Triff die gegnerischen Panzer und bleibe im Spiel.',
     choice:'.brief',game:'.fields',rules:'.fields label:has(#wind,#bounty,#tiebreak),#help',
-    players:'.seats > .line:has(#count),#bots,#roster',footer:'#waiting'
+    players:'.seats > .line:has(#count),#lineup,#bots,#roster',footer:'#waiting'
   },
   thronewars:{
     pane:'main',visible:'body.setup',

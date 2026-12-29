@@ -1,0 +1,415 @@
+import {main,position,sectors,hazardNodes,traffic,slideStart,springStart,mobileCount} from './alpine.js'
+
+// Overlap the two ends of the original engine cycle. The last sample then
+// leads directly into the first unblended sample, at every playback rate.
+export function engineCycle(ctx,clip){
+  const n=clip.length,fade=Math.min(Math.round(clip.sampleRate*.035),Math.floor(n/5))
+  const output=ctx.createBuffer(clip.numberOfChannels,n-fade,clip.sampleRate)
+  for(let ch=0;ch<clip.numberOfChannels;ch++){
+    const src=clip.getChannelData(ch),dst=output.getChannelData(ch)
+    dst.set(src.subarray(fade))
+    for(let i=0;i<fade;i++){
+      const phase=i*Math.PI/(2*fade)
+      dst[n-2*fade+i]=src[n-fade+i]*Math.cos(phase)+src[i]*Math.sin(phase)
+    }
+  }
+  return output
+}
+
+// The disc mixes RIFF samples and signed Gravis patches. Preserve the source
+// playback clock even when Web Audio resamples WAV to the output device rate.
+export async function decodeVoice(ctx,data){
+  const view=new DataView(data)
+  let clip,rate
+  if(view.getUint32(0)===0x47463150){
+    const mode=view.getUint8(0x126),stride=1+(mode&1)
+    rate=view.getUint16(0x103,true)
+    const bytes=view.getUint32(0xf7,true),from=view.getUint32(0xfb,true),to=view.getUint32(0xff,true)||bytes
+    if(bytes+335>data.byteLength||from>=to||to>bytes||!rate)throw Error('Invalid GF1 loop')
+    clip=ctx.createBuffer(1,Math.floor((to-from)/stride),rate)
+    const ch=clip.getChannelData(0)
+    for(let i=0;i<ch.length;i++){
+      const p=335+from+i*stride
+      const value=stride===1?view.getUint8(p):view.getUint16(p,true)
+      const mid=stride===1?128:32768
+      ch[i]=((mode&2?value:value^mid)-mid)/mid
+    }
+  }else{
+    rate=view.getUint32(24,true)
+    clip=await ctx.decodeAudioData(data)
+  }
+  const cycle=engineCycle(ctx,clip),samples=cycle.getChannelData(0)
+  let sum=0
+  for(const sample of samples)sum+=sample*sample
+  return {cycle,rate,level:Math.min(.32,.021/Math.max(.001,Math.sqrt(sum/samples.length)))}
+}
+
+export function voiceCurve(table,index,part){
+  const i=Math.max(1,Math.min(index,199)),offset=part*400
+  return {hz:20000+600*table[offset+i],gain:Math.max(0,table[offset+199+i])*650/65536}
+}
+
+// The race banks contain standalone samples, delta-coded FastTracker
+// instruments and Gravis patches. Effects also need the non-looped attack.
+export async function decodeEffect(ctx,data){
+  const v=new DataView(data),format=v.getUint32(0)
+  if(format===0x52494646)return {rate:v.getUint32(24,true),clip:await ctx.decodeAudioData(data)}
+  const xi=format===0x45787465
+  if(!xi&&format!==0x47463150)throw Error('Unknown race sample')
+  const start=xi?338:335,mode=v.getUint8(xi?312:294)
+  const stride=1+Number(!!(mode&(xi?16:1)))
+  const bytes=v.getUint32(xi?298:247,true)
+  const rate=xi?Math.round(8363*2**((v.getInt8(314)+v.getInt8(311)/128)/12)):v.getUint16(259,true)
+  if(!rate||!bytes||bytes+start>data.byteLength)throw Error('Invalid sample size or rate')
+  const clip=ctx.createBuffer(1,Math.floor(bytes/stride),rate),out=clip.getChannelData(0)
+  const mid=stride===1?128:32768
+  let sum=0
+  for(let i=0;i<out.length;i++){
+    const p=start+stride*i
+    const raw=stride===1?v.getUint8(p):v.getUint16(p,true)
+    sum=xi?(sum+raw)&(2*mid-1):raw
+    out[i]=((!xi&&(mode&2)?sum:sum^mid)-mid)/mid
+  }
+  const from=v.getUint32(xi?302:251,true),end=v.getUint32(xi?306:255,true)+(xi?from:0)
+  const loop=(mode&(xi?3:4))&&end>from&&end<=bytes
+  return {clip,rate,from:loop?from/stride/rate:0,to:loop?end/stride/rate:0}
+}
+
+// Motion identifies the car even when multiple drivers share a model or position.
+// Keep the two layers of the listener's ignition and only the nearest other starts.
+export function turboStarts(){
+  let mask=0,listener=-1
+  const free=[0,0]
+  return (poses,slot,count,time)=>{
+    let next=0
+    for(let i=0;i<count;i++)if(poses[i*40+7]&8)next|=1<<i
+    const edges=listener===slot?next&~mask:0
+    mask=next
+    listener=slot
+    if(!edges)return []
+    const starts=[],n=slot*40
+    for(let i=0;i<count;i++)if(edges&(1<<i)){
+      const k=i*40,dx=poses[k+1]-poses[n+1],dz=poses[k+3]-poses[n+3]
+      const d=Math.hypot(dx,dz)
+      if(d<1875)starts.push({i,d,dx,dz})
+    }
+    const selected=[]
+    for(const start of starts.sort((a,b)=>a.d-b.d)){
+      if(start.i===slot)selected.push({...start,channel:0})
+      else{
+        const channel=free.findIndex(t=>time>=t)
+        if(channel<0)continue
+        free[channel]=time+.12
+        selected.push({...start,channel:2+channel})
+      }
+    }
+    return selected
+  }
+}
+
+export function raceAudio(){
+  let bottleDriver,bottles=0
+  const bank=new Map(),oneShots=new Set()
+  let ctx,score,engine=[],model=-1,track=-1,loading,closed=false,table,rpm=1,muted=false,followed
+  const report=e=>{if(!closed&&e.name!=='AbortError')console.warn('Turbo Rally audio',e)}
+  function ensure(){
+    ctx??=new AudioContext()
+    if(ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(report)
+  }
+  async function load(path,options){
+    const r=await fetch('/funtracks/'+path,options)
+    if(!r.ok)throw Error(path+' '+r.status)
+    return r.arrayBuffer()
+  }
+  function stop(voice){
+    if(!voice)return
+    voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.009)
+    voice.src.stop(ctx.currentTime+.05)
+  }
+  function play(clip,loop,volume,fx){
+    const src=ctx.createBufferSource(),gain=ctx.createGain()
+    src.lcEffect=!!fx
+    src.buffer=clip
+    if(loop&&fx?.to){src.loopStart=fx.from;src.loopEnd=fx.to}
+    if(fx)src.playbackRate.value=fx.speed
+    src.loop=loop
+    gain.gain.value=0
+    gain.gain.setTargetAtTime(volume,ctx.currentTime,.012)
+    src.connect(gain)
+    const pan=fx&&ctx.createStereoPanner()
+    if(pan){pan.pan.value=fx.pan;gain.connect(pan);pan.connect(ctx.destination)}
+    else gain.connect(ctx.destination)
+    const voice={src,gain,pan}
+    src.onended=()=>{src.disconnect();gain.disconnect();pan?.disconnect();oneShots.delete(voice)}
+    src.start(0,fx?.offset??0)
+    return voice
+  }
+  async function song(next){
+    if(next===track)return
+    track=next
+    stop(score);score=null
+    loading?.abort()
+    if(next<0)return
+    const request=loading=new AbortController()
+    try{
+      const data=await load('music/'+next,{signal:request.signal})
+      if(request.signal.aborted)return
+      // Decode the local CD track once. Both music and effects now use the
+      // same unlocked output, without a second HTML media autoplay gate.
+      const music=await ctx.decodeAudioData(data)
+      if(!closed&&!request.signal.aborted)score=play(music,true,.59)
+    }catch(e){if(request===loading)track=-1;report(e)}
+  }
+  function buffer(path){
+    if(!bank.has(path))bank.set(path,load(path).then(async data=>{
+      if(path.startsWith('fx/'))return decodeEffect(ctx,data)
+      if(!path.startsWith('engine/'))return ctx.decodeAudioData(data)
+      const cut=804+new DataView(data).getUint32(0,true)
+      const info=new Int8Array(data,4,800)
+      const parts=await Promise.all([data.slice(804,cut),data.slice(cut)].map(b=>decodeVoice(ctx,b)))
+      return {info,parts}
+    }).catch(e=>{bank.delete(path);throw e}))
+    return bank.get(path)
+  }
+  function tune(){
+    engine.forEach(({src,gain,rate,level},i)=>{
+      const curve=voiceCurve(table,rpm,i)
+      src.playbackRate.setTargetAtTime(curve.hz/rate,ctx.currentTime,.035)
+      gain.gain.setTargetAtTime(muted?0:curve.gain*level,ctx.currentTime,.025)
+    })
+  }
+  const loops=new Map()
+  let flattened,airborne,weatherLevel=0,weatherTime
+  let generation=0,course,round,serial=0,signal,mirrored
+  let starts=turboStarts()
+  const ignition=[]
+  function resetEffects(){
+    weatherLevel=0;weatherTime=undefined
+    generation++;serial=0;signal=undefined;followed=undefined;starts=turboStarts();ignition.length=0
+    oneShots.forEach(stop)
+    for(const entry of loops.values())stop(entry.voice)
+    loops.clear()
+  }
+  function sample(id,volume,pan=0,hz=0){
+    const stamp=generation
+    buffer('fx/'+id).then(fx=>{
+      if(closed||stamp!==generation||model<0)return
+      const speed=hz?Math.max(.35,Math.min(3,hz/fx.rate)):1
+      oneShots.add(play(fx.clip,false,volume,{...fx,pan,speed}))
+    }).catch(report)
+  }
+  function roll(key,id,volume,pan,speed,hz=0,elapsed=0){
+    let entry=loops.get(key)
+    if(entry?.id!==id){
+      stop(entry?.voice)
+      entry={id}
+      loops.set(key,entry)
+      const motor=typeof id==='string'
+      buffer(motor?id:'fx/'+id).then(data=>{
+        if(closed||loops.get(key)!==entry)return
+        const part=motor?data.parts[0]:data
+        entry.motor=motor?{info:data.info,level:part.level}:null
+        entry.rate=part.rate
+        // Native scenery loops start at race load, even out of earshot.
+        // Re-enter at the current phase instead of replaying the attack.
+        const initial=hz?hz/part.rate:1
+        const clip=motor?part.cycle:part.clip
+        const end=part.to||clip.duration,from=part.from||0
+        const at=elapsed*initial
+        const offset=at>=end?from+(at-from)%(end-from):at
+        entry.voice=play(clip,true,0,{...part,pan:entry.pan,speed:initial,offset})
+      }).catch(e=>{if(loops.get(key)===entry)loops.delete(key);report(e)})
+    }
+    Object.assign(entry,{pan,active:true})
+    if(!entry.voice)return
+    const {gain,src,pan:stereo}=entry.voice
+    if(entry.motor){
+      const curve=voiceCurve(entry.motor.info,speed,0)
+      volume*=curve.gain*entry.motor.level
+      hz=curve.hz
+    }
+    if(hz)speed=Math.min(4,Math.max(.25,hz/entry.rate))
+    gain.gain.setTargetAtTime(volume,ctx.currentTime,.06)
+    stereo.pan.setTargetAtTime(pan,ctx.currentTime,.05)
+    src.playbackRate.setTargetAtTime(speed,ctx.currentTime,.04)
+  }
+  function ignite(channel,path,volume,pan=0){
+    stop(ignition[channel]?.voice)
+    const request=ignition[channel]={}
+    buffer(path).then(data=>{
+      if(closed||model<0||request!==ignition[channel])return
+      request.voice=play(data.clip??data,false,volume,{pan,speed:1})
+      oneShots.add(request.voice)
+    }).catch(report)
+  }
+  function environment(poses,n,players,elapsed){
+    const flags=poses[n+7],velocity=(flags>>>16)&1023
+    const x=poses[n+1],z=poses[n+3],yaw=poses[n+5]*Math.PI/1800
+    const left=Math.sin(yaw),front=Math.cos(yaw),stereo=mirrored?-.84:.84
+    const count=poses[n+39]
+    if(signal!==undefined){
+      for(const limit of [100,150])if(signal<limit&&signal>=0&&count>=limit)sample(64,.27)
+      if(signal>=0&&count<0)sample(65,.32)
+    }
+    signal=count
+    for(const entry of loops.values())entry.active=false
+    if(!(flags&161)&&velocity>3){
+      const road=((flags>>>8)&255)%10
+      const index=road===9?4:road
+      const speed=Math.min(1,velocity/130)
+      const route=[16384,24576,0,24576,0][index]
+      if(route)roll('road',index,.16*Math.min(1,route*velocity*.01/65536),0,1,route+velocity*100)
+      if(index<=4&&(flags&2))roll('skid',16+index,.06+speed*.13,0,.86+.34*speed)
+    }
+    // update_weather_object.c fades the wind by 2500/30000 per tick.
+    // Rain intensity follows the slower build-up of precipitation.
+    if(course===0||course===1){
+      const inZone=!!(poses[n+31]&4)
+      const ticks=weatherTime===undefined?1:Math.max(0,(elapsed-weatherTime)/.028)
+      weatherTime=elapsed
+      if(followed!==n/40)weatherLevel=inZone?1:0
+      else weatherLevel=Math.max(0,Math.min(1,weatherLevel+(inZone?1:-1)*ticks/(course===1?12:50)))
+      if(weatherLevel)roll('weather',course===1?98:80,(course===1?.07:.145)*weatherLevel,0,1,0,elapsed)
+    }
+    // Only the two nearest audible rivals get a separate motor voice.
+    const rivals=[]
+    for(let i=0;i<players.length;i++){
+      const k=i*40,p=players[i]
+      if(k===n||p.withdrawn||p.dnf||p.outAt||poses[k+7]&160||poses[k+31]&1)continue
+      const dx=poses[k+1]-x,dz=poses[k+3]-z,d=Math.hypot(dx,dz)
+      if(d<1500)rivals.push({k,d,pan:(front*dz-left*dx)/Math.max(80,d)*stereo})
+    }
+    for(const {k,d,pan} of rivals.sort((a,b)=>a.d-b.d).slice(0,2))
+      roll('car'+k,'engine/'+(poses[k+7]>>>26),.56*(1-d/1500)**2,pan,poses[k+15]&255)
+    if(course===7){
+      const start=8*(5*players.length+sectors)
+      const base=start+8*hazardNodes.length
+      function near(key,id,sx,sz,range,volume,rate){
+        const dx=sx-x,dz=sz-z,d=Math.hypot(dx,dz)
+        if(d<range)roll(key,id,volume*(1-d/range),(front*dz-left*dx)/Math.max(d,128)*stereo,1,rate)
+      }
+      const [wx,,wz]=position(main[39],600)
+      near('cascade',84,wx,wz,1430,.29,11000)
+      if(poses[start+16]>=0)near('bell',87,poses[start+17],poses[start+19],1230,.21,11000)
+      for(let j=slideStart;j<mobileCount;j++){
+        const k=start+j*8,ms=poses[k+7]
+        if(poses[k]<0)continue
+        if(j===slideStart&&ms>=-1120&&ms<3100)near('slide',144,poses[k+1],poses[k+3],1520,.45,11000)
+        if(j>=springStart&&ms>=-950&&ms<1410)near('jet'+j,84,poses[k+1],poses[k+3],840,ms<0?.12:.35,ms<0?9000:16500)
+      }
+      for(let j=0;j<traffic.length;j++){
+        const k=base+j*8
+        if(poses[k]<0)continue
+        const dx=poses[k+1]-x,dz=poses[k+3]-z,d=Math.hypot(dx,dz)
+        if(d>1050)continue
+        const pan=(front*dz-left*dx)/Math.max(80,d)*stereo
+        const approach=(front*dx+left*dz)/Math.max(100,d)
+        roll('van'+j,'engine/5',.43*(1-d/1050)**2,pan,77+approach*14)
+      }
+    }
+    for(const {i,d,dx,dz,channel} of starts(poses,n/40,players.length,elapsed)){
+      if(channel===0){
+        if(course===7)ignite(0,'sound/6',.28)
+        else{
+          ignite(0,'fx/48',.145*.625)
+          ignite(1,'fx/'+(52+(poses[i*40+7]>>>26)),.145)
+        }
+      }else{
+        const pan=(front*dz-left*dx)/Math.max(128,d)*stereo
+        ignite(channel,course===7?'sound/6':'fx/48',.4*(course===7?.28:.145*.625)*(1-d/1875),pan)
+      }
+    }
+    const nearest=[],previous=serial
+    let paired,bursts
+    // Each native ignition emits a model burst immediately before sample 48.
+    // Preserve independent bursts (e.g. gear changes), including across slot wrap.
+    let avalanche=course===4,emitter=0
+    for(let i=0;i<poses.length;i+=8){
+      const tag=poses[i]
+      // The first avalanche segment carries AUSTRIA/00_LAVIN as it moves.
+      if(avalanche&&i>=players.length*40&&tag>=0&&poses[i+7]===357){
+        avalanche=false
+        const dx=poses[i+1]-x,dz=poses[i+3]-z,d=Math.hypot(dx,dz)
+        if(d<1500)nearest.push({i,id:144,d,emitter,pan:(front*dz-left*dx)/Math.max(128,d)*stereo})
+        emitter++
+      }
+      if(tag!==-801&&tag!==-802)continue
+      const dx=poses[i+1]-x,dz=poses[i+3]-z,d=Math.hypot(dx,dz)
+      const pan=(front*dz-left*dx)/Math.max(128,d)*stereo
+      const id=poses[i+2]
+      if(tag===-802){
+        const number=poses[i+6]
+        serial=Math.max(number,serial)
+        if(number<=previous||d>=1875)continue
+        if(id===48){(paired??=new Set()).add(number-1);continue}
+        const level=Math.min(1,poses[i+4]/65536)*(1-d/1875)
+        if(id>=52&&id<=62){(bursts??=[]).push({number,id,level,pan,hz:poses[i+5]});continue}
+        sample(id,(id===36?.215:id===67?.38:id===82?.205:id>=48?.145:.23)*level,pan,poses[i+5])
+      }else{
+        if(d<1500&&id!==136&&id!==183)nearest.push({i,id,d,pan,emitter})
+        emitter++
+      }
+    }
+    if(bursts)for(const {number,id,level,pan,hz} of bursts){
+      if(!paired?.has(number))sample(id,.145*level,pan,hz)
+    }
+    for(const {i,id,d,pan,emitter} of nearest.sort((a,b)=>a.d-b.d).slice(0,4))
+      roll(i,id,(course===4&&emitter<2?.37:.275)*(1-d/1500),pan,1,11000,elapsed)
+    for(const [key,entry] of loops)if(!entry.active){stop(entry.voice);loops.delete(key)}
+  }
+  function telemetry(poses,slot,blast,players=[],elapsed=0){
+    if(closed||model<0)return
+    const n=slot*40
+    environment(poses,n,players,elapsed)
+    if(course===7){
+      const flat=!!(poses[n+31]&2),air=!!(poses[n+7]&1)
+      if(slot===followed){
+        if(flat!==flattened)sample(flat?38:39,.27,0,22000)
+        if(airborne&&!air&&!blast)sample(41,.22,0,22000)
+      }
+      flattened=flat
+      airborne=air
+    }
+    followed=slot
+    rpm=poses[n+15]&255
+    muted=!!(poses[n+7]&160)
+    tune()
+  }
+  function update(next,p,stage,session,mirror,own=true){
+    mirrored=mirror
+    if(closed)return
+    if(next>=0||p)ensure()
+    if(course!==stage||round!==session||(!p&&model>=0)){
+      resetEffects()
+      course=stage;round=session
+    }
+    song(next)
+    const id=p?.model??-1
+    if(model!==id){
+      model=id
+      engine.forEach(stop);engine=[]
+      rpm=1;muted=false
+      if(id>=0){
+        followed=undefined
+        buffer(stage===7?'sound/6':'fx/'+(52+id)).catch(report)
+        for(const sound of [...(stage===4||stage===7?[144]:stage===0?[80,81,82]:stage===1?[98,104]:[]),32,33,35,36,37,38,39,40,41,48,64,65,67])buffer('fx/'+sound).catch(report)
+        buffer('engine/'+id).then(({parts,info})=>{
+          if(closed||model!==id||engine.length)return
+          table=info
+          engine=parts.map(({cycle,rate,level})=>({...play(cycle,true,0),rate,level}))
+          tune()
+        }).catch(e=>{if(model===id)model=-1;report(e)})
+      }else oneShots.forEach(stop)
+    }
+    const driver=p&&own?session+'-'+p.slot:null
+    if(driver&&driver===bottleDriver&&p.nitro>bottles)sample(50,.38,0,29000)
+    bottleDriver=driver
+    bottles=p?.nitro??0
+  }
+  return {update,telemetry,close(){
+    update(-1,null)
+    closed=true
+    bank.clear()
+    ctx?.close().catch(report)
+  }}
+}

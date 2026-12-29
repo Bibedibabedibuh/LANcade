@@ -2,6 +2,7 @@ import {shotSample} from './ultra-items.js'
 import {BRAKE,tyreSlip,booHidden,explosion} from './track-core.js'
 import {teamColors,turboColors,driftThresholds} from './item-catalog.js'
 import {screenPoint} from './scene3d.js'
+import {hornTile} from './flat-sprites.js'
 
 const tau=2*Math.PI
 const clamp=x=>Math.max(0,Math.min(1,x))
@@ -87,24 +88,20 @@ export function raceEffects(){
         c.beginPath();c.moveTo(l.u,l.v);c.lineTo(r.u,r.v);c.stroke()
       }
     }
-    if(focus.wake&&focus.tow){
-      const p=state.players.find(q=>q.n===focus.tow)
-      if(p&&visible(p,focus))for(const side of [-1,1])for(let i=0;i<10;i++){
-        const d=((t*.42+i*2.7)%27),width=side*(1.2+d*.11+Math.sin(d*.8)*.2)
-        const x=p.x-Math.cos(p.dir)*d-Math.sin(p.dir)*width,y=p.y-Math.sin(p.dir)*d+Math.cos(p.dir)*width
-        const a=screenPoint(cam,x,y,.5),b=screenPoint(cam,x-Math.cos(p.dir)*1.5,y-Math.sin(p.dir)*1.5,.5)
-        if(!a||!b||a.z<4||b.z<4)continue
-        c.globalAlpha=(.28+.5*focus.wake/60)*(1-d/27)
-        c.lineWidth=Math.max(1,a.scale*.07);c.strokeStyle='#a5faff'
-        c.beginPath();c.moveTo(a.u,a.v);c.lineTo(b.u,b.v);c.stroke()
-      }
-    }
     c.restore()
   }
   function particles(project,cam){
     for(const q of shots.values()){
       if(q.kind!==12&&(!cam.ultra||cam.light.reduced))continue
-      for(const pos of q.trail)project({...pos,age:cam.tick-pos.time},q.kind===12?'blueTrail':'ultraTrail')
+      for(const pos of q.trail){
+        const age=cam.tick-pos.time
+        if(q.kind===12){
+          // Don't fill the transparent space between the spikes when the
+          // shell pauses above its target. Only light the wake behind it.
+          const spread=clamp(Math.hypot(pos.x-q.x,pos.y-q.y)/1.5)
+          project({...pos,age,spread},'blueTrail')
+        }else project({...pos,age},'ultraTrail')
+      }
     }
     for(const q of bursts)project({...q,age:cam.tick-q.time},'shards')
   }
@@ -114,9 +111,11 @@ export function raceEffects(){
 export function paintParticle(c,kind,o){
   const age=Math.max(0,o.age)
   if(kind==='blueTrail'){
-    const r=clamp(1-age/13)
+    const r=clamp(1-age/13)*(o.spread??1)
+    if(!r)return
     c.globalAlpha=.72*r
-    pixel(c,-.7*r,-4.15-.7*r,1.4*r,1.4*r,'#1953ff')
+    pixel(c,-.7*r,-4.15-.39*r,1.4*r,.78*r,'#1953ff')
+    pixel(c,-.39*r,-4.15-.7*r,.78*r,1.4*r,'#1953ff')
     pixel(c,-.36*r,-4.15-.36*r,.72*r,.72*r,'#7effff')
     return
   }
@@ -129,8 +128,26 @@ export function paintParticle(c,kind,o){
     pixel(c,x-.12,y-.12,.24,.21,i%3?color:'#fffad9')
   }
 }
-export function sparkleCoin(c,tick,x){
-  for(let i=0;i<3;i++){
+// A loose coin can pass between the follow camera and the driver.
+// Bound its artwork in screen space while it flies past the lens.
+export function flyingCoinScale(scale,height,remaining){
+  if(!(remaining>0))return 1
+  const limit=Math.min(1,height*.09/(1.6*scale))
+  const t=clamp(remaining/6)
+  return 1+(limit-1)*t*t*(3-2*t)
+}
+// Count projected coins, not the global inventory or drops behind the camera.
+export function coinSparkles(list,tick,compact,reduced){
+  if(reduced)return 0
+  if(!compact)return 3
+  let airborne=0
+  for(const entry of list){
+    if(entry.kind==='drop'&&entry.o.land>tick&&++airborne===4)return 1
+  }
+  return 3
+}
+export function sparkleCoin(c,tick,x,count=3){
+  for(let i=0;i<count;i++){
     const a=tick*.105+x+i*tau/3,r=.13+.1*Math.sin(tick*.33+i*7)
     sparkle(c,Math.cos(a)*.89,Math.sin(a)*.82,r,'#ffe049')
   }
@@ -150,6 +167,24 @@ export function smoke(c,o,cam){
   }
   c.globalAlpha=1
 }
+// Retain the local wave and the nearest two visible horns in a crowded field.
+export function fullHorns(players,focus){
+  const active=players.filter(p=>p.horn&&visible(p,focus)&&!p.rescue&&!p.water)
+  if(active.length<=3)return null
+  const distance=p=>p===focus?-1:(p.x-focus.x)**2+(p.y-focus.y)**2
+  return new Set(active.sort((a,b)=>distance(a)-distance(b)).slice(0,3))
+}
+
+export function hornSprites(players,focus,anchor){
+  const full=fullHorns(players,focus),sprites=[]
+  for(const p of players){
+    if(!p.horn||!visible(p,focus)||p.rescue||p.water)continue
+    const centre=p===focus&&anchor?anchor:p
+    hornTile(sprites,centre.viewX??centre.x,centre.viewY??centre.y,p.horn,!full||full.has(p))
+  }
+  return sprites
+}
+
 export function kartFloor(c,p,t,rain,water){
   if(p.team&&teamColors[p.team]){
     const color=teamColors[p.team]
@@ -159,20 +194,6 @@ export function kartFloor(c,p,t,rain,water){
       pixel(c,side*1.33-.3,.10,.6,.14,color)
     }
     pixel(c,-1.16,.19,2.32,.11,color)
-  }
-  if(p.horn){
-    const age=24-p.horn
-    c.save()
-    for(const k of [0,1,2]){
-      const r=(age+1-k*4)*.47
-      if(r<=0)continue
-      c.globalAlpha=clamp(1-r/12)
-      for(let j=0;j<96;j++){
-        const a=tau*j/96
-        pixel(c,Math.cos(a)*r-.14,Math.sin(a)*r*.36-.15,.31,.26,['#fff3a8','#ff992d','#ff554f'][k])
-      }
-    }
-    c.restore()
   }
   if((rain||water)&&p.v>5&&!airborne(p)){
     const power=clamp(p.v/25)*(water?1:rain*.55)

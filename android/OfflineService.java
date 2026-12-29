@@ -2,9 +2,12 @@ package de.lancade.handheld;
 
 import android.app.Service;
 import android.content.Intent;
+import android.net.*;
 import android.os.*;
+import android.system.Os;
 import android.util.Log;
 import java.io.*;
+import java.net.Inet4Address;
 import java.nio.file.*;
 import java.util.Enumeration;
 import java.util.zip.*;
@@ -13,10 +16,40 @@ public final class OfflineService extends Service {
     private static native int runNode(String script);
     private final Binder binder = new Binder();
 
+    // Android supplies the actual Wi-Fi/Ethernet interface, even in a LAN without Internet.
+    private String address(Network network) {
+        ConnectivityManager manager = getSystemService(ConnectivityManager.class);
+        NetworkCapabilities caps = manager.getNetworkCapabilities(network);
+        LinkProperties link = manager.getLinkProperties(network);
+        if (caps == null || link == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+            !(caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+              caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) return null;
+        for (LinkAddress item : link.getLinkAddresses()) {
+            if (item.getAddress() instanceof Inet4Address && item.getAddress().isSiteLocalAddress())
+                return item.getAddress().getHostAddress();
+        }
+        return null;
+    }
+
     @Override public IBinder onBind(Intent intent) {
         ResultReceiver result = intent.getParcelableExtra("result");
         new Thread(() -> {
             try {
+                Network lan = null;
+                String ip = null;
+                if (intent.getBooleanExtra("lan", false)) {
+                    for (Network candidate : getSystemService(ConnectivityManager.class).getAllNetworks()) {
+                        ip = address(candidate);
+                        if (ip != null) { lan = candidate; break; }
+                    }
+                    if (lan == null) { result.send(2,null); return; }
+                    Os.setenv("LANCADE_HANDHELD_ADDRESS",ip,true);
+                } else Os.unsetenv("LANCADE_HANDHELD_ADDRESS");
+                Os.setenv("LANCADE_NATIVE_DIR",getApplicationInfo().nativeLibraryDir,true);
+                String model = Build.MODEL;
+                Os.setenv("LANCADE_HANDHELD_NAME",model.contains("Thor")?"Thor":
+                    model.contains("477V")?"RG477V":model.contains("Odin")?"Odin":"Handheld",true);
+                Os.setenv("TMPDIR",getCacheDir().getAbsolutePath(),true);
                 System.loadLibrary("lancade");
                 Path game = unpack();
                 Path ready = game.resolve("ready"), failed = game.resolve("failed");
@@ -35,6 +68,11 @@ public final class OfflineService extends Service {
                         info.putString("host","127.0.0.1:"+parts[0]);
                         info.putString("cookie","lcOffline="+parts[1]+"; Path=/; HttpOnly; SameSite=Strict");
                         result.send(1,info);
+                        while (lan != null && engine.isAlive()) {
+                            Thread.sleep(2000);
+                            if (!ip.equals(address(lan))) { result.send(3,null); return; }
+                        }
+                        if (lan != null) result.send(0,null);
                         return;
                     }
                     if (!engine.isAlive()) break;
@@ -42,7 +80,7 @@ public final class OfflineService extends Service {
                 }
                 throw new IOException("Engine did not start");
             } catch (Exception | LinkageError error) {
-                Log.e("LANcade", "Offline startup failed", error);
+                Log.e("LANcade", "Local session failed", error);
                 result.send(0,null);
             }
         }, "Prepare offline games").start();

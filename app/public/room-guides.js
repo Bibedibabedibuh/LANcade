@@ -65,11 +65,11 @@ export const roomGuides={
     de:['Fliege durch die Gegnerwellen und besiege die Bosse.',
       'Steuere deinen Jäger in freie Lücken und schieße auf die Schiffe vor dir.',
       'Sammle Verbesserungen ein. Setze die Spezialwaffe deines Jägers gegen starke Gegner ein.',
-      'Meist zählen deine Punkte oder die deines Teams. In Survival zählt die Strecke, in Boss Rush die Zahl besiegter Bosse.'],
+      'Meist zählen deine Punkte oder die deines Teams. In Survival gewinnt das letzte Schiff, in Boss Rush zählt die Zahl besiegter Bosse.'],
     en:['Fly through enemy waves and defeat the bosses.',
       'Steer your fighter into gaps between shots and fire at the ships ahead.',
       'Collect upgrades. Use your fighter’s special weapon against powerful enemies.',
-      'Most modes use individual or team points. Survival rewards distance and Boss Rush counts defeated bosses.']
+      'Most modes use individual or team points. The last ship wins Survival. Boss Rush counts defeated bosses.']
   },
   galopp:{
     de:['Bring dein Pferd im Takt auf Tempo.',
@@ -85,11 +85,11 @@ export const roomGuides={
     de:['Springe möglichst hoch und sammle unterwegs Uran.',
       'Deine Figur hüpft von selbst. Lenke sie in der Luft so, dass sie auf der nächsten Plattform landet.',
       'Ist die Feder voll geladen, kannst du in der Luft noch einmal springen und größere Lücken überwinden.',
-      'Jeder Meter deiner besten Höhe bringt 10 Punkte, jedes Stück Uran weitere 25. Die höchste Punktzahl gewinnt.'],
+      'Im Sprint zählt jeder Meter 35 Punkte, ohne Power-ups 40 (außer bei Aufholhilfe „Party“). Ab 120 s zählen 10 Punkte je Meter und 125 je Restsekunde beim Andocken. Uran bringt je 25 Punkte.'],
     en:['Climb as high as possible and collect uranium.',
       'You bounce automatically. Steer in mid-air to land on the next platform.',
       'When the spring is fully charged, jump again in mid-air to cross wider gaps.',
-      'Each metre of your best height earns 10 points. Each piece of uranium adds 25. Highest score wins.']
+      'Sprints award 35 points per metre, or 40 without power-ups unless catch-up is set to Party. From 120 s, earn 10 per metre and 125 per second left at docking. Uranium gives 25 each.']
   },
   jetoni:{
     de:['Schiebe Jetonis über die vordere Kante, um deinen Vorrat zu vergrößern.',
@@ -121,16 +121,6 @@ export const roomGuides={
       'Beat the record to claim the flag. If a rival takes it back, you can retry the level.',
       'Earn points for captures and 10 points per minute for each flag you hold. Highest score wins.']
   },
-  jumpprixRace:{
-    de:['Erreiche die Ziellinie vor den anderen.',
-      'Laufe nach rechts und springe über Lücken und Gegner. Halte die Sprungtaste länger gedrückt, um höher zu springen.',
-      'Sammle unterwegs Gegenstände ein und löse sie mit der Itemtaste aus. Nutze Abkürzungen, um Zeit zu sparen.',
-      'Die Reihenfolge im Ziel bestimmt die Plätze. Nach dem ersten Zieleinlauf bleiben höchstens 20 Sekunden.'],
-    en:['Reach the finish line before your rivals.',
-      'Run right and jump over gaps and enemies. Hold jump longer to jump higher.',
-      'Collect items along the way and use the item button to activate them. Take shortcuts to save time.',
-      'Finish order determines your place. Once the first player finishes, everyone else has at most 20 seconds left.']
-  },
   kart95:{
     de:['Überhole deine Rivalen auf der Strecke oder triff sie in der Arena.',
       'Gib Gas und lenke durch die Kurven. Halte beim Einlenken die Sprungtaste zum Driften.',
@@ -144,12 +134,22 @@ export const roomGuides={
   kickring:{
     de:['Schieße den Ball in fremde Tore und verteidige dein eigenes.',
       'Laufe zum Ball und ziele auf ein Tor. Halte die Schusstaste für mehr Kraft und lass sie zum Schießen los.',
-      'Grätsche, um den Ball zu erobern. Kehre rechtzeitig vor dein Tor zurück, um Schüsse abzuwehren.',
-      'Ein Tor bringt 1 bis 3 Punkte. Jedes Gegentor kostet dich einen Punkt. Wer am Ende die meisten Punkte hat, gewinnt.'],
+      'Ein Grätschtreffer füllt ein Serienfeld, die Rettung eines fremden Tors zwei. Wirst du umgegrätscht, verlierst du die Serie.',
+      'Dein Tor bringt einen Punkt plus einen je zwei Felder. Danach beginnt die Serie neu. Gegentore kosten je einen Punkt. Die höchste Punktzahl gewinnt.'],
     en:['Score against your rivals and defend your own goal.',
       'Run to the ball and aim at a goal. Hold the shoot button for more power and release to shoot.',
-      'Tackle to win the ball. Get back in front of your goal in time to block shots.',
-      'Scoring earns 1 to 3 points. Conceding costs 1 point. The highest score at the end wins.']
+      'A tackle fills one streak bar. Saving another goal fills two. Getting tackled clears your streak.',
+      'Scoring earns one point plus one per two bars and clears your streak. Each goal conceded costs one point. Highest score wins.']
+  },
+  funtracks:{
+    de:['Fahre Einzelrennen oder Cups solo oder im Team. Bei Last Car Driving scheidet regelmäßig der Letzte aus.',
+      'Wähle Auto und Grafikpaket. Starte bei Grün. Das Mausrad wechselt die Kamera.',
+      'In Expanded lädt der Turbo halb so schnell. N₂O × zählt gesammelte Flaschen. Bei vollem Tank oder aktivem Turbo füllen sie die blaue Reserve.',
+      'Platz und Boni zählen im Cup und Einzelrennen. Bei Sprints zählt die schnellste Runde.'],
+    en:['Race solo or in pairs. Last Car Driving periodically eliminates the last car.',
+      'Pick your car and graphics pack. Accelerate on green. Scroll to switch between top-down and first-person views.',
+      'Turbo recharges at half speed in Expanded. N₂O × counts collected bottles. With a full tank or active turbo, they fill the blue reserve.',
+      'Races and cups score position and awards. Your fastest lap wins in Sprints.']
   },
   motocross:{
     de:['Fahre über die Schanzen und lande sicher.',
@@ -183,11 +183,11 @@ export const roomGuides={
   },
   rtminigolf:{
     de:['Loche deinen Ball auf jeder Bahn ein. Du erkennst ihn am doppelten Ring.',
-      'Alle spielen gleichzeitig. Sobald dein Ball ruht, ziehe zum Zielen und lass zum Schlagen los.',
+      'Alle spielen gleichzeitig. Auf der Matte ziehst du den Ball. Bewege die Maus zum Zielen. Ein Linksklick außerhalb des Abschlags schlägt sofort.',
       'Nutze die Banden, um Hindernisse zu umspielen. Ziele am Loch genau und schlage mit wenig Kraft.',
       'Je nach Wertung gewinnt, wer für alle Bahnen die wenigsten Schläge oder die kürzeste Gesamtzeit braucht.'],
     en:['Sink your ball on every hole. Look for the double ring around it.',
-      'Everyone plays at once. When your ball stops, drag to aim and release to take the shot.',
+      'Everyone plays at once. Drag the ball on the mat. Move the mouse to aim. Left-click outside the tee to shoot immediately.',
       'Bounce off walls to get around obstacles. Near the hole, line up carefully and use a gentle shot.',
       'Depending on the scoring rule, the fewest strokes or the shortest total time across all holes wins.']
   },

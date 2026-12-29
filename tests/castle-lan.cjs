@@ -79,6 +79,22 @@ async function run(){
     if(i%3!==0)assert.deepEqual(c.state.team.signals,[])
     else assert.equal(c.state.team.signals[0].y,412)
   }
+  const rival=all[1],helper=all[3],slot=h.room.seats.find(s=>s.id===h.room.id).slot
+  const marker=c=>c.state.team.signals.find(p=>p.kind==='help')
+  h.send({type:'call',kind:'help',x:580,y:412})
+  await until(()=>marker(helper))
+  const id=marker(helper).id
+  rival.send({type:'view',slot})
+  await until(()=>rival.state.view===h.room.id)
+  assert.deepEqual(rival.state.team.signals,[])
+  rival.send({type:'acceptCall',slot,id})
+  rival.send({type:'view',slot:rival.room.seats.find(s=>s.id===rival.room.id).slot})
+  await until(()=>rival.state.view==null)
+  assert.equal(marker(h).helper,undefined)
+  helper.send({type:'acceptCall',slot,id})
+  await until(()=>marker(h)?.helper===h.room.seats.find(s=>s.id===helper.room.id).slot)
+  h.send({type:'cancelCall',slot,id})
+  await until(()=>!marker(helper))
   await until(()=>all.every(c=>c.state.wave===1))
   assert.equal(new Set(all.map(c=>c.state.team.mobs[0].skin)).size,1)
   const tick=h.state.tick

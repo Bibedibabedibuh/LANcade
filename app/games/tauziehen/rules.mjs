@@ -102,7 +102,11 @@ function travel(game, elapsed) {
   s.elapsed = elapsed
   const progress = Math.min(1, (s.elapsed - game.changed) / TRAVEL)
   s.pull = game.target + (game.from - game.target) * (1 - progress) ** 2
-  if (progress === 1 && Math.abs(game.target) === 1) finish(game, game.target < 0 ? 'left' : 'right', false)
+  if (progress === 1 && Math.abs(game.target) === 1) {
+    // The next input or ticker may arrive well after the knot reached the post.
+    s.elapsed = game.changed + TRAVEL
+    finish(game, game.target < 0 ? 'left' : 'right', false)
+  }
 }
 
 export function connection(game, id, online, now, quit = false) {

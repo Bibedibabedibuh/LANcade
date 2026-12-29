@@ -31,8 +31,10 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     if (closed) return
     const state = {...(game?.state ?? lobby(waiting, round)), hostId: host.id, session, report: show.snapshot()}
     const payload = JSON.stringify({type: 'state', state})
-    broadcastView?.(payload)
-    for (const ws of viewers) if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(payload)
+    // The ticker stops at the result. A skipped last frame has no successor.
+    const finalState = state.phase === 'finished'
+    broadcastView?.(payload, finalState)
+    for (const ws of viewers) if (ws.readyState === 1 && (finalState || ws.bufferedAmount < 65536)) ws.send(payload)
     for (const {ws} of seats.values()) {
       if (ws?.readyState === 1 && (!frame || ws.bufferedAmount < 65536)) ws.send(payload)
     }
@@ -43,6 +45,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     const frozen = s?.paused ?? false
     if (frozen !== paused) {
       paused = frozen
+      if (paused) s.epoch = (s.epoch ?? 0) + 1
       if (!practice()) onPause?.(paused)
     }
     if (s?.phase === 'finished' && reported !== round) {
@@ -103,6 +106,9 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
       return show.handle(msg, owner, !!rider&&!rider.dnf)
     }
     if (msg.type !== 'tap' || msg.round !== round || !Number.isSafeInteger(msg.seq) || msg.seq <= p.seq) return
+    // Old clients omit the pause generation. New clients stamp every press,
+    // including generation zero, so a delayed pre-pause tap cannot win.
+    if (msg.epoch !== undefined && msg.epoch !== (game.state.epoch ?? 0)) return
     p.seq = msg.seq
     tap(game, p.id, clock())
     if (!running()) publish()
@@ -117,6 +123,12 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     else if (quit) waiting = draw()
     else player(p.id).online = false
     publish()
+  }
+  function beforeLeave() {
+    // The party layer checks phase before recording a DNF, between ticks.
+    if (closed || !running()) return
+    advance(game, clock())
+    if (!running()) publish()
   }
   function leave(user) {
     const p = seats.get(user.id)
@@ -134,20 +146,21 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
   }
   function connect(ws, user) {
     if (closed) return ws.close(4001)
-    if (game) advance(game, clock())
+    const now = clock()
+    if (game) advance(game, now)
     const row = player(user.id)
     if ((game && (!row || row.replacement || row.dnf && user.id !== host.id)) || (!row && seats.size >= CAPACITY)) {
       return watch(ws, user, true)
     }
     const p = seats.get(user.id) ?? profile(user)
     const old = p.ws
-    Object.assign(p, profile(user), {ws, seq: -1, expires: undefined})
+    Object.assign(p, profile(user), {ws, expires: undefined})
     seats.set(p.id, p)
     if (old && old !== ws) old.close(4002)
     if (!row) waiting = draw()
     else {
       Object.assign(row, profile(user))
-      if (game) connection(game, p.id, true, clock())
+      if (game) connection(game, p.id, true, now)
       else row.online = true
     }
     const current = () => !closed && seats.get(p.id) === p && p.ws === ws
@@ -159,7 +172,8 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
       try { msg = JSON.parse(raw) } catch { return }
       if (typeof msg?.type === 'string') handle(p, ws, msg)
     })
-    send(ws, {type: 'welcome', id: p.id, watch: false, watching: false})
+    send(ws, {type: 'welcome', id: p.id, watch: false, watching: false,
+      lastSeq: running() ? p.seq : undefined})
     publish()
   }
   function watch(ws, user, local = false) {
@@ -192,5 +206,5 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     seats.clear()
     viewers.clear()
   }
-  return {connect, watch, status, leave, updateUser, close, presentationDone: show.finished}
+  return {connect, watch, status, beforeLeave, leave, updateUser, close, presentationDone: show.finished}
 }

@@ -173,7 +173,7 @@ function animateWheel(t){
 function syncBoss(old,d){
   timeReceived=performance.now();
   const r=d.raid,prevRaid=old?.raid;
-  const ready=d.bosses>0&&mode!=='done';
+  const ready=d.bosses>0&&mode!=='done'&&!d.lastPush;
   $('don').classList.toggle('ready',!!r||ready);
   $('bossTitle').textContent=r?'Pechrad':ready?'Boss schicken ×'+d.bosses:'Don Jetoni';
   $('bossInfo').textContent=r?(r.paidAt?'Beute ansehen':r.slot>=0?'Das Rad dreht sich':r.to===d.me?'Jetzt drehen!':'Duell ansehen'):ready?'Gegner auswählen':'Boss im Grünen fangen';

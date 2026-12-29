@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Plague • Ingame-Mockups</title>
+<link rel="stylesheet" href="../app/public/dagebaem/fonts.css">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e3edf8;background:#060917;font:600 16px Barlow,system-ui,sans-serif}
+main{width:min(100%,calc((100dvh - 92px)*16/9));margin:auto;min-width:min(100%,735px)}
+canvas{display:block;width:100%;height:auto;background:#0a0d26}
+nav{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:12px 4px 6px}
+button{color:#c7cfe9;background:#171e35;border:1px solid #2d3b59;border-radius:6px;padding:8px 13px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#b4fa52;border-color:#e4ffb5;color:#14251e}
+button:focus-visible,button:hover{outline:2px solid #ecf8ff;outline-offset:1px}
+p{text-align:center;color:#97a9c8;margin:5px 8px 12px;font-size:14px}
+@media(max-width:840px){main{width:100%}button{font-size:14px;padding:6px 9px}}
+:fullscreen{display:flex;align-items:center;justify-content:center;background:#040715;width:100%}
+:fullscreen canvas{width:min(100vw,177.7778vh);cursor:pointer}
+:fullscreen nav,:fullscreen p{display:none}
+</style>
+<main>
+<canvas id="screen" width="1536" height="864" role="img"></canvas>
+<nav aria-label="Ansicht"></nav>
+<p>Pixel Plague · Ingame-Entwürfe für LANcade · Mit ← und → wechseln oder auf das Bild klicken.</p>
+</main>
+<script src="pixel-plague/landscape.js"></script>
+<script src="pixel-plague/arcade.js"></script>
+<script src="pixel-plague/scenes.js"></script>
+</html>

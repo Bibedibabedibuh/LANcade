@@ -8,7 +8,10 @@ import {project} from './projection.js'
 // play, plus the small preview canvases that the lobby already caches.
 const photos=new Map()
 export const mechanisms=new Image()
-mechanisms.src='mechanisms.png'
+export function legacyProps(){
+  if(!mechanisms.src)mechanisms.src='mechanisms.png'
+  return mechanisms
+}
 function prop(g,index,x,y,w,h=w,angle=0,mirror=false){
   if(!mechanisms.naturalWidth)return
   const side=mechanisms.naturalWidth/3
@@ -30,6 +33,7 @@ export function site(scene){
 }
 let surface,painted
 export function backdrop(g,c){
+  legacyProps()
   const img=site(c.scene)
   if(!img.naturalWidth)return
   if(painted!==c){

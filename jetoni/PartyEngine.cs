@@ -3,7 +3,13 @@
 using System;
 using System.Text;
 using System.Threading;
+#if PORTABLE
+using System.Text.Json;
+using System.IO;
+using Microsoft.Win32.SafeHandles;
+#else
 using System.Web.Script.Serialization;
+#endif
 using System.Linq;
 using System.Diagnostics;
 using System.Reflection;
@@ -13,11 +19,21 @@ using System.Collections.Generic;
 [assembly: AssemblyProduct("LANcade")]
 
 class PartyEngine {
+#if ANDROID_WORKER
+    // Android's System.Console doesn't implement OpenStandardInput.
+    static class Console {
+        static readonly StreamReader input=new StreamReader(new FileStream(new SafeFileHandle(IntPtr.Zero,false),FileAccess.Read),Encoding.UTF8);
+        static readonly StreamWriter output=new StreamWriter(new FileStream(new SafeFileHandle(new IntPtr(1),false),FileAccess.Write),new UTF8Encoding(false)){AutoFlush=true};
+        public static string ReadLine(){return input.ReadLine();}
+        public static void WriteLine(string line){output.WriteLine(line);}
+    }
+#endif
     class Message {
         public string op,id,name,portraitKey;
         public bool session;
         public int channel;
         public long? ack;
+        public bool trayAck;
         public Input input;
         public string[] readyIds;
     }
@@ -25,10 +41,34 @@ class PartyEngine {
         public string id,name;
         public int channel,since,sent;
         public bool idle,watch;
+        // Correlation IDs are per connection, not necessarily consecutive.
+        // Bound memory even for a 24-hour game. Legacy clients omit the ID.
+        readonly Queue<long> orders=new Queue<long>();
+        int orderRound;
+        public bool AcceptOrder(int round,long? id){
+            if(!id.HasValue)return true;
+            if(orderRound!=round){orders.Clear();orderRound=round;}
+            if(orders.Contains(id.Value))return false;
+            if(orders.Count>=128)orders.Dequeue();
+            orders.Enqueue(id.Value);
+            return true;
+        }
     }
 
     static readonly Game game=new Game();
+    static readonly Stopwatch clock=Stopwatch.StartNew();
+    // Commands can arrive between two simulation ticks. Use the same monotonic clock.
+    static bool PastGong {get{return game.Active&&game.end!=0&&clock.ElapsedMilliseconds>=game.end;}}
+#if PORTABLE
+    // Keep the worker's field-based wire format on runtimes without System.Web.
+    static class json {
+        static readonly JsonSerializerOptions options=new JsonSerializerOptions{IncludeFields=true,MaxDepth=16};
+        public static string Serialize(object value){return JsonSerializer.Serialize(value,options);}
+        public static T Deserialize<T>(string line){return JsonSerializer.Deserialize<T>(line,options);}
+    }
+#else
     static readonly JavaScriptSerializer json=new JavaScriptSerializer {RecursionLimit=16};
+#endif
     static readonly Dictionary<string,Peer> clients=new Dictionary<string,Peer>();
     static readonly Dictionary<string,int> offline=new Dictionary<string,int>();
     // Dedicated public image keys keep internal party IDs out of browser frames.
@@ -80,6 +120,7 @@ class PartyEngine {
         if(session&&(h.mode=="done"||c.cmd=="demo"||c.cmd=="restart"||c.cmd=="regroup"||(boss&&c.cmd=="quit")))
             return "Die nächste Runde startet in der Party-Lobby.";
         if(c.round.HasValue&&c.round.Value!=h.round)return "Die Runde hat gewechselt.";
+        if(PastGong&&c.cmd!="tray")return "Letzter Schub – nur die Fangschale ist noch aktiv.";
         if(c.cmd!="spin"&&h.MustSpin(p))return "Don Jetoni wartet. Dreh zuerst das Pechrad.";
         if(c.cmd=="ready"){
             if(boss||h.mode!="done")return "Die Runde ist noch nicht beendet.";
@@ -105,6 +146,7 @@ class PartyEngine {
             if(p.cash<=0){p.auto=false;return "Pleite? Frag jemanden nach Jetonis.";}
             if(h.Blocked(p))return c.cmd=="auto"?"":"Die Lady ist noch da.";
             if(h.FlightCount(p)>=h.Cap(p))return c.cmd=="auto"?"":"Dein Fallraster ist voll.";
+            if(c.cmd=="drop"&&h.time-p.lastDrop<h.Delay(p))return "Bitte warte bis zum nächsten Einwurf.";
             h.Drop(p,c.lane);
             return "";
         }
@@ -176,6 +218,7 @@ class PartyEngine {
 
     static string Join(Peer peer) {
         if(Seat(peer.id)!=null)return "";
+        if(PastGong)return "Letzter Schub – warte auf die nächste Lobby.";
         if(game.mode=="demo"){
             game.players.RemoveAll(p=>p.bot);
             game.Reset("lobby");
@@ -200,11 +243,12 @@ class PartyEngine {
         // Lobby bots always yield to a returning player.
         if(p==null)return new {mode=h.mode,count=h.players.Count(a=>!a.bot),error,ack,h.startCash,h.rubberBand,minutes=h.duration};
         bool training=h.training;
-        int every=h.CatchEvery(p);
+        int every=h.LastPush?0:h.CatchEvery(p);
         return new {error,mode=h.mode,me=p.id,admin=peer.id==hostId,peer.watch,ack,round=h.round,training,minutes=h.duration,h.startCash,
             h.rubberBand,catchEvery=every,catchNext=every==0?0:Math.Max(1,every-p.catchCount),
             auto=p.auto,lane=p.lane,used=p.used,started=h.end!=0,
             left=h.end==0?h.duration*60000:Math.Max(0,h.end-h.time),clock=h.time,pot=h.pot,
+            lastPush=h.LastPush,movingBoards=h.LastPush?h.MovingBoards:0,
             p.bosses,raid=peer.watch?null:h.CurrentRaid(p),rates=Game.rates,spinMs=Game.SpinMs,occupied=h.FlightCount(p),
             h.bustEnd,h.survivor,p.trayAnchor,p.holdUntil,catchWidth=Game.TrayWidth,sweep=Game.Sweep,
             prices=Game.Prices,fx=h.ShopState(p),rest=Math.Max(0,h.Delay(p)+p.lastDrop-h.time),
@@ -341,6 +385,12 @@ class PartyEngine {
         Input c=m.input;
         peer.idle=c.cmd=="idle";
         var player=Seat(m.id);
+        // Reject repeated orders without letting a stale round reserve an ID.
+        if(player!=null&&(c.cmd=="buy"||c.cmd=="drop"||c.cmd=="auto")&&
+           (!c.round.HasValue||c.round==game.round)&&!peer.AcceptOrder(game.round,m.ack)){
+            Send(peer,"Diese Anfrage wurde bereits verarbeitet.",m.ack);
+            return true;
+        }
         string error=c.cmd=="join"?Join(peer):player==null?
             (c.cmd=="state"||c.cmd=="idle"?"":"Bitte der Runde beitreten."):Act(player,c,m.readyIds);
         bool quit=c.cmd=="quit"&&error=="";
@@ -348,6 +398,14 @@ class PartyEngine {
             Console.WriteLine("B "+json.Serialize(game.players.Where(a=>!a.bot&&!a.left).Select(a=>a.key).ToArray()));
         if(game.mode=="demo"){departed.Clear();offline.Clear();}
         TrimSeats();
+        // Drag updates can arrive more often than the board refresh. A partial
+        // reply must not advance peer.sent or consume events via peer.since.
+        if(m.trayAck&&m.ack.HasValue&&c.cmd=="tray"&&error==""&&player!=null){
+            Console.WriteLine(peer.channel+" "+json.Serialize(new {
+                trayAck=true,m.ack,game.round,clock=game.time,player.trayAnchor,player.holdUntil
+            }));
+            return true;
+        }
         Send(peer,error,m.ack,quit);
         if(quit&&m.id==hostId){Console.WriteLine("Q");return false;}
         if(error==""&&!new[]{"idle","state","lane","drop","auto","tray"}.Contains(c.cmd))Publish(peer);
@@ -355,15 +413,15 @@ class PartyEngine {
     }
 
     static void RunClock(){
-        var clock=Stopwatch.StartNew();
         try{
             while(true){
                 lock(game){
                     string previous=game.mode;
+                    bool settling=game.LastPush;
                     game.Tick((int)clock.ElapsedMilliseconds);
                     int before=game.players.Count;
                     TrimSeats();
-                    if(previous!=game.mode||before!=game.players.Count){
+                    if(previous!=game.mode||settling!=game.LastPush||before!=game.players.Count){
                         Publish();
                         if(previous=="run"&&game.mode=="done")Result();
                     }
@@ -379,8 +437,10 @@ class PartyEngine {
 
     static int Main(){
         // EOF immediately ends this worker even if the launcher is killed.
+#if !ANDROID_WORKER
         Console.InputEncoding=new UTF8Encoding(false);
         Console.OutputEncoding=new UTF8Encoding(false);
+#endif
         new Thread(RunClock){IsBackground=true}.Start();
         try{
             string line;
@@ -390,6 +450,12 @@ class PartyEngine {
                 }
             }
             return 0;
-        }catch(Exception){return 1;}
+        }
+#if PORTABLE
+        catch(Exception e){System.Console.Error.WriteLine(e);return 1;}
+#else
+        catch(Exception){return 1;}
+#endif
     }
 }
+

@@ -62,3 +62,4 @@ for(const track of control?[1,8,19,23,26,33,42,45]:[0,2,13,20,24,38,43,47])for(c
 }
 console.log({total,bad,max,active,remote})
 assert.equal(bad+active+remote,0)
+

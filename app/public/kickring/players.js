@@ -30,6 +30,7 @@ function leg(c,pose,skin,kit,shorts,trim){
  cel(c,'M-4 -1 Q-6 6 -4 11 L-3 19 H3 L4 9 4 0 Q0 -3 -4 -1Z',kit)
  cel(c,'M-4 2 H4 V5 H-4Z M-4 6 H4 V7 H-4Z',trim,null)
  cel(c,'M-4 0 L-1 0 -2 6 0 17 -3 18Z',shade,null)
+ cel(c,'M1 7 H4 L2 16Z','#d4f4ff99',null)
  c.translate(0,18);c.rotate(shin+toe)
  boot(c,kit)
  c.restore()
@@ -50,6 +51,7 @@ function arm(c,j,upper,lower,keeper,skin,col,kit,trim){
  cel(c,'M-4 0 H4 L3.7 14 Q0 19 -3.7 14Z',keeper?kit:skin)
  cel(c,'M-5 -2 Q-1 -7 5 -2 L6 9 Q0 12 -6 9Z',kit)
  cel(c,'M-5 -1L0 -3 -3 5 4 8 -6 9Z',shade,null)
+ cel(c,'M-3 -2 Q0 -5 4 -2 L5 4 2 0Z','#e2faffc4',null)
  cel(c,'M-5 6 Q0 8 6 6 V9 Q0 11 -5 9Z',trim,null)
  if(j===-1&&!keeper)cel(c,'M-6 3H6V6H-6Z','#ffde32','#733e0b',.6)
  c.translate(0,14);c.rotate(upper-lower)
@@ -66,7 +68,7 @@ function jersey(c,k,keeper,kit,trim,col,mirrored){
  cel(c,'M-12 -21 L-4 -14 -6 -9 5 -6 -5 -5 8 -1 -11 0 -9 -7Z',shade,null)
  cel(c,'M-12 -23 L-5 -27 1 -22 6 -27 11 -24 7 -22 1 -18 -6 -23 -12 -20Z',trim,null)
  cel(c,'M-6 -27 L0 -22 6 -27 4 -23 0 -20 -6 -25Z',ink,null)
- cel(c,'M7 -21 L9 -19 6 -17 3 -19Z M-9 -3 L-2 -1 -9 -1Z','#fff9',null)
+ cel(c,'M7 -21 L10 -20 7 -16 3 -19Z M-9 -3 L-2 -1 -9 -1Z M9 -12 L10 -3 4 -2 8 -5 5 -6Z','#e1faffaa',null)
  if(keeper)cel(c,'M-10 -18 L10 -18 9 -14 -10 -14Z',col,null)
  c.save()
  if(mirrored)c.scale(-1,1)
@@ -77,7 +79,7 @@ function jersey(c,k,keeper,kit,trim,col,mirrored){
 }
 
 // A single gait drives feet, hips, counter-swing and the shooting follow-through.
-export function athlete(c,p,k,keeper,charging,portrait,clock,dive,angle){
+export function athlete(c,p,k,keeper,charging,portrait,clock,dive,angle,protectHead){
  const [,,dx,dy,stun,dash,sp,kick]=p
  const head=headFor(portrait),col=colors[k],kit=keeper?'#102956':col
  const trim=keeper?white:[2,4,7,8].includes(k)?ink:white
@@ -126,6 +128,7 @@ export function athlete(c,p,k,keeper,charging,portrait,clock,dive,angle){
  cel(c,'M-4 -34 L5 -34 4 -27 0 -23 -4 -27Z',head.skin)
  swing(-1)
  c.translate(1,-30);c.rotate(-lean*.58+dy*.012-dive*angle*.32)
+ if(protectHead)protectHead(c.getTransform())
  drawHead(c,head,keeper?24:27)
  c.restore()
 }

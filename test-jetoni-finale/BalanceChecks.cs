@@ -59,10 +59,11 @@ class BalanceChecks {
         Check(h.Deal(b,new Input{cmd="give",target=0,sum=30})=="","Return gift rejected");
         Check(h.CatchEvery(a)==0&&h.CatchEvery(b)==0,"Return gift created artificial gap");
         h.Reset("run");Check(a.netGifts==0&&b.netGifts==0,"Gift balance persisted");
-        a.cash=0;b.cash=10;
-        Check(h.Deal(a,new Input{cmd="beg",target=1,sum=10})=="","Beg rejected");
+        a.cash=0;b.cash=12;
+        Check(h.Deal(a,new Input{cmd="beg",target=1,sum=12})!="","Beg would use the last token");
+        Check(h.Deal(a,new Input{cmd="beg",target=1,sum=11})=="","Beg rejected");
         Check(h.Deal(b,new Input{cmd="ok",id=h.notes.Single().id})=="","Beg acceptance");
-        Check(h.CatchEvery(b)==0,"Requested gift created artificial gap");
+        Check(a.cash-b.cash==10&&h.CatchEvery(b)==0,"Requested gift created artificial gap");
         h.Reset("run");
         Check(h.Deal(a,new Input{cmd="loan",target=1,sum=20})=="","Loan rejected");
         int id=h.notes.Single().id;

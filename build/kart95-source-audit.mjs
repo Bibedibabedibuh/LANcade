@@ -188,3 +188,4 @@ img{image-rendering:pixelated;display:block;margin:auto}span{font-size:12px;disp
 <div><table><thead><tr><th>Streckenthema</th>${panels.map(p=>'<th>'+p[0]+'</th>').join('')}</tr></thead><tbody>${table}</tbody></table></div>
 <p>Die Formen werden für alle Themen gemeinsam gespeichert. Eine ungenutzte Kombination kann deshalb genauso aussehen wie eine verwendete. Der Vergleich erfasst die Karten mit allen regulären Streckenobjekten. Er prüft keine dynamischen Änderungen während des Rennens.</p></html>`)
 console.log('Unused theme / panel combinations:',table.match(/class="free"/g)?.length)
+

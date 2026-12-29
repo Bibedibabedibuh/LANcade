@@ -65,14 +65,21 @@
     <div class="logo">PANEL <span>PANIC</span></div>
     <div class="stats">
       <h2 id="mode"></h2>
-      <div><small id="clockLabel">Zeit</small><strong id="clock"></strong></div>
+      <div><small id="clockLabel">Zeit</small><small id="rescue" role="status" hidden></small><strong id="clock"></strong></div>
       <div><small>Punkte</small><strong id="score"></strong></div>
       <div><small>Tempo</small><strong id="level"></strong></div>
       <div><small>Beste Kette</small><strong id="chain"></strong></div>
     </div>
-    <div id="links" hidden><div><span id="targetRole">Ziel</span> <b id="target"></b></div><div><span id="attackerRole">Angreifer</span> <b id="attacker"></b></div></div>
+    <div id="links" aria-live="polite" hidden>
+      <div><span>von</span> <b id="attacker"></b></div>
+      <strong id="direction"></strong>
+      <div><span>an</span> <b id="target"></b></div>
+    </div>
     <p id="rule"></p>
-    <button id="fast" hidden title="Bot-Finale vorspulen oder zum normalen Tempo zurückkehren"></button>
+    <div id="watchTools">
+      <button id="practice" hidden>Üben</button>
+      <button id="fast" hidden title="Bot-Finale vorspulen oder zum normalen Tempo zurückkehren"></button>
+    </div>
     <div class="controls">
       <button id="raise">↑ Anheben<small></small></button>
       <button id="swap">⇄ Tauschen<small></small></button>
@@ -84,7 +91,15 @@
       <button id="reset">Abbruch</button>
     </div>
   </aside>
-  <div id="boards"><canvas id="field" aria-label="Spielfeld"></canvas><div id="banner" hidden></div></div>
+  <div id="boards">
+    <canvas id="field" aria-label="Spielfeld"></canvas>
+    <div id="task" hidden>
+      <strong id="goal" role="status"></strong>
+      <p id="taskHelp"></p>
+      <button id="retry">Neu starten</button>
+    </div>
+    <div id="banner" hidden></div>
+  </div>
   <div id="rivals" hidden></div>
   <div id="flights" aria-hidden="true"></div>
 </section>

@@ -5,7 +5,7 @@ export function boostColor(p){
   if(p.finish!=null||p.eliminated||p.dnf||p.spin||p.crush||p.rescue||p.water||p.rocket)return 0
   if(p.boost>0)return 4
   if(p.turbo>0)return p.turboLevel||1
-  return p.draftBoost>0||p.snesBoost>0?1:0
+  return p.snesBoost>0?1:0
 }
 
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
@@ -60,7 +60,7 @@ export function boostAnimation(){
     history.dash=p.boost||0
     history.turbo=p.turbo||0
     const age=now-history.started
-    const left=Math.max(history.dash,history.turbo,p.draftBoost||0,p.snesBoost||0)
+    const left=Math.max(history.dash,history.turbo,p.snesBoost||0)
     return {color,age,sparks:now-history.burst,power:smooth((age+1)/5)*smooth(left/7)}
   }
 }

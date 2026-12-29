@@ -1,6 +1,6 @@
-import {shapes} from './pieces.js'
+import {shapes,FLOOR} from './pieces.js'
 
-const palette=['','16c5ff','ffb51f','b873ff','396fff','ff6d24','37de91','ff4366','f68cdb','20edd4','ff7c68','b4dc3e','a16556','7685ac','c83f25']
+export const palette=['','16c5ff','ffb51f','b873ff','396fff','ff6d24','37de91','ff4366','f68cdb','20edd4','ff7c68','b4dc3e','a16556','7685ac','c83f25']
 function shade(id,k){
   return 'rgb('+palette[id].match(/../g).map(s=>Math.round(parseInt(s,16)*k)).join(',')+')'
 }
@@ -15,30 +15,95 @@ export function tile(g,id,x,y,s){
   r(4,8,5,1,'#00003c36');r(8,6,1,2,'#00003c36')
   if(id>=12){r(4,4,4,4,'#19132b');r(5,5,3,2,'#ffffff62')}
 }
-// The dark rim keeps the light readable even on cyan pieces.
-const reduced=globalThis.LANcadeMotion
-export function magicCore(g,x,y,s){
-  const t=reduced?.matches?0:performance.now()/1000
-  const pulse=.5+.5*Math.sin(5.5*t)
-  g.save()
-  g.translate(x+s/2,y+s/2)
-  g.scale(s/16,s/16)
-  const glow=g.createRadialGradient(0,0,1,0,0,13+4*pulse)
+// Use the original 36 px game tiles as the source for smaller boards.
+const sets=new Map()
+export function spritesFor(size){
+  const n=size<=14?12:size<=26?24:36
+  if(!sets.has(n))sets.set(n,palette.map((color,id)=>id?makeTile(id,n):null))
+  return sets.get(n)
+}
+function makeTile(id,n){
+  const c=document.createElement('canvas')
+  c.width=c.height=n
+  const g=c.getContext('2d')
+  if(id<=12){
+    if(n===36)tile(g,id,0,0,n)
+    else g.drawImage(spritesFor(36)[id],0,0,n,n)
+    return c
+  }
+  const u=n/12,base='#'+palette[id]
+  const r=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)}
+  const ramp=(...colors)=>{
+    const grad=g.createLinearGradient(0,0,0,n)
+    colors.forEach((v,i)=>grad.addColorStop(i/(colors.length-1),v))
+    return grad
+  }
+  r(0,0,n,n,'#0a0c27')
+  r(1,1,n-2,n-2,base)
+  r(1,1,n-2,n-2,ramp('#ffffffbf','#ffffff25','#150c4cc4'))
+  for(let i=1;i<=u;i++){
+    r(i,i,n-2*i,1,'#ffffff6b')
+    r(i,n-i-1,n-2*i,1,'#0b0b3877')
+    r(n-i-1,i,1,n-2*i,'#100d4555')
+    r(i,i,1,n-2*i,'#fffffe55')
+  }
+  const b=u+1,w=n-2*b
+  r(b,b,w,w,base)
+  r(b,b,w,w,ramp('#ffffff49','#ffffff00','#10075952'))
+  if(id===FLOOR){
+    for(let y=4*u;y<8*u;y++)for(let x=b;x<n-b;x++){
+      r(x,y,1,1,Math.floor((x+y)/(2*u))%2?'#ffbf35':'#21102e')
+    }
+  }else{
+    // Recessed socket in the steel garbage blocks.
+    r(b,b,w,w,'#152043')
+    r(b+1,b+1,w-2,w-2,ramp('#0f103e',base))
+    if(n===12)r(b,b,w,w,'#8797ba')
+    r(4*u,4*u,4*u,4*u,'#111839')
+    r(5*u,5*u,2*u,2*u,'#c6def5')
+    if(n>12)for(const x of [b+1,n-b-u-1])for(const y of [b+1,n-b-u-1])r(x,y,u,u,'#9baccb')
+  }
+  return c
+}
+let coreArt
+function makeCore(){
+  const c=document.createElement('canvas')
+  c.width=c.height=64
+  const g=c.getContext('2d')
+  const glow=g.createRadialGradient(32,32,1,32,32,32)
   glow.addColorStop(0,'#aaffff')
   glow.addColorStop(.38,'#00edffbf')
   glow.addColorStop(.66,'#0077ff55')
   glow.addColorStop(1,'#003bff00')
   g.fillStyle=glow
-  g.fillRect(-17,-17,34,34)
+  g.fillRect(0,0,64,64)
+  const gem=document.createElement('canvas')
+  gem.width=gem.height=16
+  const ctx=gem.getContext('2d')
+  ctx.translate(8,8)
   const diamond=(r,color)=>{
-    g.fillStyle=color
-    for(let i=0;i<r;i++)g.fillRect(-1-i,i-r,2+i*2,2*(r-i))
+    ctx.fillStyle=color
+    for(let i=0;i<r;i++)ctx.fillRect(-1-i,i-r,2+i*2,2*(r-i))
   }
   diamond(8,'#03124e')
   diamond(7,'#77ffff')
   diamond(6,'#0860ff')
   diamond(5,'#09239d')
   diamond(3,'#00edff')
+  return {gem,halo:c}
+}
+const reduced=globalThis.LANcadeMotion
+export function magicCore(g,x,y,s){
+  const t=reduced?.matches?0:performance.now()/1000
+  const pulse=.5+.5*Math.sin(5.5*t)
+  const {gem,halo}=coreArt??=makeCore()
+  const r=13+4*pulse
+  g.save()
+  g.translate(x+s/2,y+s/2)
+  g.scale(s/16,s/16)
+  g.drawImage(halo,-r,-r,2*r,2*r)
+  g.imageSmoothingEnabled=true
+  g.drawImage(gem,-8,-8)
   g.fillStyle='#f3ffff'
   g.fillRect(-1,-4-pulse*2,2,8+pulse*4)
   g.fillRect(-4-pulse*2,-1,8+pulse*4,2)
@@ -127,12 +192,35 @@ export function sky(c){
         r(i,y,1,h,['#833977','#552966','#2d1c52'][l])
       }
     }
-    for(let i=0;i<w*.46;i+=10){
-      const y=h*(.7+rand()*.27)+i*.07
-      r(i,y,10,h,'#15133b');r(i+2,y-3,6,4,'#15133b')
-      if(rand()>.5)r(i+5,y-10,1,9,'#15133b')
-      r(i+8,y,2,h,'#352157')
-      for(let j=y+2;j<h;j+=5)if(rand()>.4)r(i+3,j,2,2,'#ff9461')
+    const light=g.createRadialGradient(w*.2,h*.75,0,w*.2,h*.75,h*.44)
+    light.addColorStop(0,'#ff738c70')
+    light.addColorStop(1,'#ff248300')
+    r(0,0,w*.5,h,light)
+    for(let i=0;i<w*.5;i+=6){
+      const y=h*(.77+rand()*.16)
+      r(i,y,6,h,'#4e2867')
+      r(i,y,1,h,'#ff88bb')
+    }
+    for(let i=0;i<w*.5;){
+      const width=9+Math.floor(rand()*11),y=h*(.63+rand()*.29)+i*.07
+      const neon=rand()>.5?'#5cddff':'#ff579f'
+      r(i,y,width,h,'#101138');r(i+2,y-3,width-4,4,'#191442')
+      if(rand()>.4){
+        r(i+5,y-14,1,13,'#15133b')
+        r(i+4,y-15,3,2,'#ff406b')
+        r(i+5,y-15,1,1,'#fff')
+      }
+      r(i+width-4,y,4,h,'#352157')
+      r(i+width-1,y,1,h,neon)
+      r(i,y,width,1,neon)
+      for(let j=y+4;j<h;j+=5){
+        for(let k=2;k<width-5;k+=4)if(rand()>.46)r(i+k,j,2,2,rand()>.5?'#ffac72':neon)
+      }
+      if(width>14){
+        r(i+2,y+7,4,22,neon)
+        for(let k=0;k<4;k++)r(i+3,y+9+k*5,2,3,'#fff4c2')
+      }
+      i+=width+1
     }
     g.restore()
   }

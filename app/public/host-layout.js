@@ -5,7 +5,7 @@ const layouts={
   hoehenrausch:'group',rohrkrepierer:'group',
   galopp:'inline',tauziehen:'fixed',
   bugbusters:'inline',dagebaem:'inline',galaxy:'inline',jetoni:'inline',jetpackjumble:'inline',
-  jumpprix:'inline',kickring:'inline',motocross:'inline',panic:'inline',rtminigolf:'inline',
+  jumpprix:'inline',kickring:'inline',funtracks:'inline',motocross:'inline',panic:'inline',rtminigolf:'inline',
   thronewars:'inline',toyboxtnt:'inline'
 }
 
@@ -54,11 +54,14 @@ export function hostLayout({id,scope,main,rules,lineup,make,t}){
     main.append(facts)
   }
   switch(id){
+    case 'funtracks':
+      main.prepend(title('Rennformat','Race format'))
+      break
     case 'galopp':
       main.prepend(title('Rennformat','Race format'))
       break
     case 'aimgott':
-      main.prepend(find('modes'),find('teamToggle'),find('teamWarning'))
+      main.prepend(find('modes'),find('teamToggle'),find('teamInfo'),find('teamWarning'))
       break
     case 'brickstorm':{
       main.prepend(find('modeSettings'))
@@ -102,8 +105,9 @@ export function hostLayout({id,scope,main,rules,lineup,make,t}){
       const summary=box.firstChild
       summary.append(find('sectorTitle'),selected)
       summary.translate=true
+      box.open=innerWidth>=1200
       sector.append(box)
-      main.prepend(find('modeSettings'))
+      main.prepend(sector,find('modeSettings'))
       view.refresh=()=>{
         const value=choices.querySelector('[aria-pressed=true]')?.getAttribute('aria-label')||''
         if(selected.textContent!==value)selected.textContent=value
@@ -127,7 +131,6 @@ export function hostLayout({id,scope,main,rules,lineup,make,t}){
       break
     case 'jumpprix':{
       const options=find('missionOptions')
-      if(!options)break // The alternate race uses a fixed track selector.
       find('distance').hidden=true
       for(const key of ['contest','zone','areaCount','minutes','targetCount','events','weather','daylight']){
         const select=find(key)
@@ -166,7 +169,7 @@ export function hostLayout({id,scope,main,rules,lineup,make,t}){
       caption('skyTrack','Strecke','Track')
       caption('localSky','Streckenwetter','Track weather')
       const extra=rules.querySelector('.extraRules')
-      const technique=group(...['mirror','coinLine','driftTurbo','startTurbo','slipstream','driftSounds'].map(field))
+      const technique=group(...['mirror','coinLine','driftTurbo','startTurbo','driftSounds'].map(field))
       extra.classList.add('host-fields')
       extra.before(title('Strecke und Fahrtechnik','Track and driving'),technique,title('Items','Items'))
       extra.after(find('items'),title('Wertung','Scoring'),field('bonusAwards'))

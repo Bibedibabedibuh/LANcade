@@ -1,4 +1,4 @@
-// Playwright + Chrome. Exercise all 22 rooms and their invitation dialog.
+// Playwright + Chrome. Exercise all 23 rooms and their invitation dialog.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const path=require('node:path')
@@ -28,7 +28,7 @@ async function run(){
   await host.fill('#nick','Mika')
   await host.click('#saveName')
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(e=>e.dataset.game))
-  assert.equal(new Set(ids).size,22)
+  assert.equal(new Set(ids).size,23)
   assert.ok(ids.includes('motocross'))
   for(const id of ids){
     console.log('Checking launcher',id)

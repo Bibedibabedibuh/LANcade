@@ -245,3 +245,4 @@ for(const p of [classic,pack]){
   console.log(p.id,json.length)
 }
 for(const p of [classic,pack])write(path+p.id+'.kart95',JSON.stringify(p))
+

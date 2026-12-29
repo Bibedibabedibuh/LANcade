@@ -1,4 +1,4 @@
-import {next,FIRE,FUSE,cell,finale,allied} from '../../public/toyboxtnt/rules.js'
+import {next,FIRE,FUSE,cell,finale,allied,gateExit} from '../../public/toyboxtnt/rules.js'
 import {drop,protect} from './items.mjs'
 import {haunt,comeback} from './revenge.mjs'
 
@@ -17,7 +17,7 @@ export function rays(s,b,turn=true){
       if((!b.pierce&&'+E'.includes(s.grid[k]))||s.bombs.some(other=>other.k===k))break
       const gate=s.gates[k]
       if(turn&&gate?.d===dir){
-        dir=(dir+3)%4
+        dir=gateExit(dir)
         operator=gate.by
       }
     }

@@ -70,8 +70,8 @@ async function run(){
  assert.deepEqual(await host.evaluate(()=>{
   const keys=window.LANcadeKeys
   return [keys.action('bugbusters','KeyC'),keys.action('bugbusters','Space'),
-   Object.hasOwn(keys.padLayout('bugbusters'),'split')]
- }),[null,'drop',false])
+   Object.hasOwn(keys.padLayout('bugbusters'),'split'),keys.codes('bugbusters','hold'),keys.padLayout('bugbusters').hold]
+ }),[null,'drop',false,['ShiftLeft','ShiftRight'],[2]])
  const checkTips=async room=>{
   const info=room.locator('#modeInfo'),hint=room.locator('#lc-hint')
   const field=room.locator('#ghost')
@@ -94,6 +94,156 @@ async function run(){
   await room.locator('.room-settings-title').hover()
  }
  await checkTips(h)
+ if(process.env.PIXEL_COOP){
+  const guest=await player('WWW')
+  await enter(guest)
+  const g=frame(guest)
+  assert.equal(await h.locator('#wins').inputValue(),'1')
+  assert.equal(await h.locator('#hold').isChecked(),false)
+  await h.locator('#wins').selectOption('3')
+  await h.locator('#hold').check()
+  await g.locator('#wins:disabled option[value="3"]:checked').waitFor({state:'attached'})
+  await g.locator('#hold:disabled:checked').waitFor({state:'attached'})
+  for(const id of ['hold','wins'])assert.ok((await g.locator('#'+id).getAttribute('aria-description'))?.length>30)
+  await h.locator('#bugs').selectOption('9')
+  await h.locator('#mode').selectOption('swap')
+  await h.locator('#seconds').selectOption('60')
+  await h.locator('[data-bot-action=fill]').click()
+  for(const room of [h,g]){
+   await room.locator('#teamLoad').filter({hasText:'108'}).waitFor({state:'attached'})
+   await room.locator('#seconds option:checked').filter({hasText:/3 (Wechsel|swaps)/}).waitFor({state:'attached'})
+   assert.match(await room.locator('#seconds option[value="120"]').textContent(),/7 (Wechsel|swaps)/)
+   assert.equal(await room.locator('#seconds').inputValue(),'60')
+  }
+  assert.ok(await g.locator('#seconds').isDisabled())
+  await shot('swap-time')
+  await h.locator('#mode').selectOption('shared')
+  await h.locator('#seconds').selectOption('120')
+  for(const room of [h,g]){
+   await room.locator('#seconds option:checked').filter({hasText:/54 (Viren|viruses)/}).waitFor({state:'attached'})
+   assert.equal(await room.locator('#seconds option').count(),7)
+  }
+  await shot('shared-time')
+  await h.locator('#seconds').selectOption('0')
+  await g.locator('#seconds option[value="0"]:checked').waitFor({state:'attached'})
+  await h.locator('#mode').selectOption('rush')
+  await g.locator('#seconds option[value="120"]:checked').waitFor({state:'attached'})
+  assert.equal(await h.locator('#teamLoad').isVisible(),false)
+  assert.doesNotMatch(await g.locator('#seconds option:checked').textContent(),/·/)
+  assert.deepEqual(errors,[])
+  return console.log('Coop clock, host, guest, 12 seats, endless, rush OK')
+ }
+ if(process.env.PIXEL_INPUTS){
+  await h.locator('#mode').selectOption('shared')
+  await h.locator('#hold').check()
+  const guest=await player('Probe')
+  const leaked=[]
+  guest.on('websocket',socket=>{
+   if(socket.url().includes('/socket/bugbusters'))socket.on('framereceived',({payload})=>{
+    const packet=JSON.parse(payload)
+    if(packet.replies)leaked.push(packet.replies)
+   })
+  })
+  await enter(guest)
+  await frame(guest).locator('#mode option[value=shared]:checked').waitFor({state:'attached'})
+  await readyAll(host,guest)
+  await h.locator('#start').click()
+  await h.locator('#field').waitFor()
+  await host.bringToFront()
+  await h.locator('#field').click()
+  await host.waitForTimeout(3300)
+  const status=h.locator('#inputStatus')
+  await status.evaluate(async()=>{
+   const pad={mapping:'standard',connected:true,axes:[],buttons:Array.from({length:16},()=>({pressed:false}))}
+   Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+   const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+   await tick();await tick()
+   pad.buttons[2].pressed=true
+   await tick();await tick()
+   pad.buttons[2].pressed=false
+  })
+  await h.locator('#feedback').filter({hasText:'GEHALTEN'}).waitFor({state:'attached'})
+  await host.keyboard.press('Shift')
+  await h.locator('#feedback').filter({hasText:'RESERVE GESPERRT'}).waitFor({state:'attached'})
+  await status.evaluate(el=>{
+   window.messages=[]
+   new MutationObserver(()=>{if(el.textContent)window.messages.push(el.textContent)}).observe(el,{childList:true})
+  })
+  for(const key of ['a','a','a','w']){
+   await host.keyboard.press(key)
+   await host.waitForTimeout(175)
+  }
+  await host.keyboard.press('Space')
+  await host.waitForTimeout(300)
+  const messages=await status.evaluate(()=>window.messages)
+  assert.deepEqual(messages,['Bewegung ausgeführt.','Bewegung ausgeführt.','Bewegung blockiert.','Drehung ausgeführt.'])
+  assert.deepEqual(leaked,[])
+  assert.deepEqual(errors,[])
+  return console.log('Shared Memory input feedback OK')
+ }
+ if(process.env.PIXEL_PRACTICE){
+  await h.locator('#mode').selectOption('short')
+  await h.locator('[aria-controls="room-page-help"]').click()
+  await shot('help')
+  await h.locator('#room-page-help [data-topic=mode] summary').click()
+  await h.locator('#modeHint').filter({hasText:/2,5 Sekunden|2.5 seconds/}).waitFor()
+  await h.locator('#modeHint').scrollIntoViewIfNeeded()
+  await shot('counter-help')
+  await h.locator('#practiceStart').click()
+  const prompt=h.locator('#practiceGoal')
+  await shot('pair')
+  await host.keyboard.press('Space')
+  await prompt.filter({hasText:/Versuch|Drehe|Turn the pair/}).waitFor()
+  await host.keyboard.press('Space')
+  for(const key of ['a','w','Space'])await host.keyboard.press(key)
+  await prompt.filter({hasText:/Geschafft|Four in a row!/}).waitFor()
+  await host.keyboard.press('Space')
+  await shot('bridge')
+  await host.setViewportSize({width:390,height:844})
+  await shot('practice-small')
+  await host.setViewportSize({width:1366,height:768})
+  for(const key of ['a','e','e','Space'])await host.keyboard.press(key)
+  await prompt.filter({hasText:/Zweierkette! Erst|Chain of two!/}).waitFor()
+  await host.keyboard.press('Escape')
+  await h.locator('#practice').waitFor({state:'hidden'})
+  await h.locator('#practiceStart').click()
+  await h.locator('#practice').evaluate(()=>{
+   window.LANcadeMotion.use(true)
+   const pad={mapping:'standard',connected:true,axes:[],buttons:Array.from({length:16},()=>({pressed:false}))}
+   Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+   window.pressPad=async n=>{
+    const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+    await tick();await tick()
+    pad.buttons[n].pressed=true
+    await tick();await tick()
+    pad.buttons[n].pressed=false
+    await tick()
+   }
+  })
+  const pad=async n=>h.locator('#practice').evaluate((_,n)=>window.pressPad(n),n)
+  for(const n of [3,14,0,1,1,1,12])await pad(n)
+  await host.waitForTimeout(850)
+  await prompt.filter({hasText:/Solange|One supported/}).waitFor()
+  for(let i=0;i<7;i++)await pad(12)
+  await prompt.filter({hasText:/Zweierkette! Erst|Chain of two!/}).waitFor()
+  await pad(8)
+  await h.locator('#practice').waitFor({state:'hidden'})
+  const guest=await player('Probe')
+  await enter(guest)
+  const g=frame(guest)
+  await readyAll(host,guest)
+  await g.locator('[aria-controls="room-page-help"]').click()
+  await g.locator('#practiceStart').click()
+  await g.locator('#practiceBridge').click()
+  await g.locator('#practiceNext').click()
+  await h.locator('#start').click()
+  await g.locator('#play').waitFor()
+  await g.locator('#practice').waitFor({state:'hidden'})
+  await host.waitForTimeout(3200)
+  await shot('shield')
+  assert.deepEqual(errors,[])
+  return console.log('Practice OK')
+ }
  if(process.env.PIXEL_FAST){
   const {plan}=await import('../app/games/bugbusters/cpu.mjs')
   const frames=[]
@@ -300,6 +450,7 @@ async function run(){
  }
  await shot('setup')
  await h.locator('#mode').selectOption('short')
+ await h.locator('#seconds').selectOption('60')
  await h.locator('#start:disabled').waitFor()
  await addBot('2')
  const guest=await player('Test Beta')
@@ -352,6 +503,7 @@ async function run(){
  if(process.env.PIXEL_FOCUS)assert.match(await h.locator('.lc-show').innerText(),/Restherde/i)
  await h.locator('#details').click()
  await h.locator('#statistics table').waitFor()
+ await shot('stats')
  await h.locator('#statistics button').click()
  await readyAll(host,guest)
  await h.locator('#again').click()

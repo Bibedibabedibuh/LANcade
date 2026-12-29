@@ -1,5 +1,5 @@
-LANcade 1.30.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
-22 Spiele mit bis zu zwölf Spielern
+LANcade 1.31.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+23 Spiele mit bis zu zwölf Spielern auf Windows und Android
 
 Updates für Windows und Android
 Windows prüft beim normalen Start auf Pflichtupdates. Beim Start über
@@ -22,6 +22,44 @@ Klicke unten in der Serverleiste auf „Gastfenster“ und melde dich dort
 mit einem anderen Namen oder Profil an. Wähle dafür LAN oder LAN + Internet.
 Ein weiterer Klick bringt das Fenster nach vorn. Die Tastatur steuert
 das aktive Fenster. Schließt du das Hauptfenster, endet die Party für alle.
+
+Turbo Rally · Acht Strecken und elf Fahrzeuge
+Bis zu zwölf Fahrer können starten und dasselbe Fahrzeug wählen.
+Dein Browser zeichnet mit WebGPU oder WebGL 2.
+Auf Alpine Overdrive führt die linke Rampe über die Schlucht.
+Springe mit mindestens 136 km/h oder nimm rechts die Holzbrücke.
+Auf dem Weg zum Gipfel und zurück führen drei weitere Pfade durchs Gelände.
+Bei aktiven Hindernissen achte auf Steinschlag, Bergbahn und Gegenverkehr.
+Retro Mix ist das Standardgrafikpaket. Unter Deine Einstellungen kannst
+du auf Ignition wechseln. Beide Pakete funktionieren im selben Rennen.
+Wähle Einzelrennen, Cup oder Last Car Driving und 1, 3 oder 5 Runden.
+Alle drei Modi kannst du auch in Zweierteams spielen. Im Cup zählen
+die Punkte beider Fahrer auf allen acht Strecken. Bei Last Car Driving
+entscheidet das beste Auto des Teams. In diesem Modus scheidet nach
+20 Sekunden der Letzte aus, danach alle acht Sekunden ein weiterer Fahrer.
+Tag → Nacht verteilt den Lichtwechsel auf alle Runden. Als Zuschauer
+schaltest du mit TV die Live-Plätze und Zeitabstände ein oder aus.
+Fahre auf Geraden dicht hinter einem Wagen, um Windschatten zu nutzen.
+Bei weniger als 0,2 Sekunden Abstand kannst du das Zielfoto anklicken.
+Rennpunkte und Auszeichnungen bestimmen die Plätze. Nach dem Rennen
+könnt ihr im freien Spiel ein Duell wählen und eine Revanche starten.
+Die Fahrzeugvorschau zeigt
+Tempo nach einer Sekunde, Beschleunigung und Gewicht.
+Deine LANcade-Profilfarbe bestimmt den Lack in Vorschau und Rennen.
+Schattenkaskaden und Bewegungsunschärfe sind ab Werk eingeschaltet.
+Unter Deine Einstellungen kannst du beide Effekte einzeln abschalten.
+Spiegelung, Tageszeit und Wetter gelten pro Strecke für alle Fahrer.
+Die Raumleitung wählt eine von acht Strecken,
+Hindernisse und die gemeinsame Bot-Stärke. Alle Menschen klicken „Bereit“.
+Gib mit W oder ↑ Gas, bremse mit S oder ↓ und lenke mit A/D oder ←/→.
+Leertaste zündet den Turbo, Q zeigt den Rückblick und Tab die Rangliste.
+Mausrad vorwärts wechselt bis zur Fahrerperspektive, zurück zur Draufsicht.
+Widescreen nutzt seitlich freien Platz automatisch. Die Rangliste
+steht rechts, die Karte links unten. Der weiße Ring zeigt dein Auto.
+Nach dem ersten Zieleinlauf bleiben höchstens 30 Sekunden. Das Zeitlimit
+beträgt bei fünf Runden zehn Minuten, sonst sechs. Aufgabe zählt als DNF.
+Allein trainierst du ohne LANdash-Wertung. Die Spieldaten sind nur für
+diesen lokalen Test bestimmt.
 
 Mini Motocross
 Unter Streckendesign wählt die Raumleitung den Alpenpass, Red Rock Canyon,
@@ -119,8 +157,15 @@ In CS eskortiert CT beide Geiseln zum grünen EVAC-Kreis. T verteidigt.
 Je fünf Karten pro Modus. Ein Leben pro Runde. Fünf Siege gewinnen das
 Match. Nach vier Runden wechseln die Seiten. Der Host kann die Zeiten,
 die Siegzahl und den Seitenwechsel unter Regeln ändern.
-B öffnet den Shop. Halte E im Stand am Ziel oder bei einer Waffe.
+B öffnet den Shop. „Erster Auftrag“ zeigt deine Aufgabe und schlägt
+bezahlbare Einkäufe vor. Die Hilfe lässt sich in deinen Einstellungen
+abschalten. Halte E (Gamepad RB) im Stand am Ziel, ohne zu schießen.
+Bei einem Abbruch zeigt die Hilfe kurz den Grund, auch beim Neustart.
+Tippe die Taste bei einer Waffe zum Aufnehmen an.
 WASD bewegt, die Maus zielt, Linksklick feuert, Rechtsklick zoomt.
+In allen Modi bestätigt ein blutroter Spritzer am Zielpunkt, dass du
+einen sichtbaren Gegner getroffen hast. Treffer durch Rauch oder Deckung
+bleiben unbestätigt.
 Umschalt schleicht, Strg duckt, Q wechselt, G legt die Primärwaffe ab.
 1 bis 3 wählen Waffen, 4 wirft eine Granate, 5 wechselt den Typ.
 R lädt nach, M zeigt die Karte und Tab die Wertung.
@@ -128,7 +173,8 @@ R lädt nach, M zeigt die Karte und Tab die Wertung.
 Arena und Koop
 Unter Spiel wählt der Host den Modus. Deathmatch und Last Tail Standing
 laufen einzeln oder in zwei Teams. Unter Spieler teilt der Host Blau und
-Orange ein. Verbündete verletzen sich nicht.
+Orange ein. Mit Friendly Fire unter Regeln können sich Verbündete
+verletzen. Das gilt auch für DE, CS und Zombie Survival.
 Last Tail Standing gibt jedem 1 bis 10 Leben. Wer als Letzter übrig bleibt,
 gewinnt allein oder mit seinem Team. Ohne Leben schaust du zu.
 Zombie Survival geht auch allein. Ihr habt je ein Leben. Der Host wählt
@@ -143,7 +189,7 @@ Empfindlichkeit anpassen oder mit „Mausrichtung“ wie bisher in die
 Richtung der letzten Mausbewegung zielen.
 Q zieht die neue Waffe oder wechselt, 1 bis 3 wählen direkt. Umschalt
 lässt dich rutschen und R lädt nach. C schleicht, G wirft eine vorhandene
-Granate. Der Host wählt aus fünf Karten mit je zwei Varianten.
+Granate. Der Host wählt aus zehn Karten mit je zwei Waffenverteilungen.
 Im Deathmatch stellt der Host die Dauer (30 Sekunden bis 5 Minuten) und das
 Abschusslimit (1 bis 50 oder ohne Limit) getrennt ein. „Auto“ passt die
 Werte an alle aktiven Plätze einschließlich Bots an. Die meisten Punkte
@@ -161,11 +207,8 @@ geben Schub. Wer nach 120 Sekunden am weitesten fliegt, gewinnt.
 Achievements bei der Siegerehrung geben keine zusätzlichen Punkte.
 
 Jump Mania
-Im Windows-Download startet das Rennen von Jump Prix. Wähle eine Strecke,
-springe mit der Leertaste und setze mit E ein Item ein. Die gemeinsame
-Welt ist eine optionale lokale Variante mit eigenen Voraussetzungen.
-
-Gemeinsame Welt (lokale Variante)
+Die gemeinsame Welt ist in der EXE und der Android-App enthalten.
+Wähle World Domination, Nur Bestzeiten oder Missionsrunde.
 Erobere Level in World Domination. Jedes Gebiet bringt zehn Punkte
 pro Minute. Über Stern oder Tab wählst du auf der Karte ein Reiseziel.
 Mit Q und R wechselst du Level, mit der Leertaste betrittst du sie.
@@ -198,15 +241,27 @@ Lenke mit A/D, Pfeiltasten oder Gamepad. Du hüpfst automatisch.
 Die Feder lädt in 2,4 Sekunden. Drücke bei voller Feder in der Luft die
 Leertaste oder Gamepad A für einen Doppelsprung. Das geht auch im Fallen.
 Mit E oder Gamepad X feuerst du die Kanone ab
-oder nutzt Jetpack und Taschenportal. Jeder Meter Besthöhe zählt 10 Punkte,
-jedes Uran 25. Rechts siehst du die Höhe aller Spieler. Ab 120 Sekunden
-springst du zum Andocken in den Lichtkegel unter dem UFO. Für eine Runde
+oder nutzt Jetpack und Taschenportal. Im Sprint zählt jeder Meter Besthöhe
+35 Punkte. Ohne Power-ups sind es 40, außer bei Aufholhilfe „Party“.
+Ab 120 Sekunden zählt jeder Meter 10 Punkte. Jedes Uran bringt 25 Punkte.
+Rechts siehst du die Höhe aller Spieler. Ab 120 Sekunden
+springst du zum Andocken in den Lichtkegel unter dem UFO. Dabei bekommst du
+125 Punkte pro Restsekunde. Für eine Runde
 allein füge einen Bot hinzu. Bei aktiver Aufholhilfe lädt die Feder schneller.
 Triff die türkisen Pfeile für Aufwind. Die Spielleitung wählt Aus, Normal oder Party.
+Im Modus Normal gibt es nach einer neuen Risikolandung mit Uran 3 Sekunden
+lang 20 % statt 33 % Ladebonus und keinen Aufwind. Ohne Power-ups sind es
+6 Sekunden und die Aufwindfelder erscheinen halb so oft. Nach einem Treffer
+oder der Rückkehr vom Sturz gilt bei Rückstand 4 Sekunden lang die volle Hilfe.
 Neue Höchstlandungen füllen den Flow. Ab 10 lädt die Feder schneller.
 Bei 20 folgt ein automatischer 7-m-Sprung. Haken markieren sichere Tritte,
 Ausrufezeichen zeigen riskante Wege mit mehr Uran. Superuran zählt 150 Punkte.
-Bei 120, 150 oder 180 Sekunden ist das Ziel mindestens 360, 450 oder 540 m hoch.
+An jeder zweiten Superuran-Gabelung beschleunigt ein Sprungpilz oder eine
+Boostplatte die sichere Route. Ohne Power-ups liegt an Gabelungen ohne
+Superuran ein zusätzlicher Kristall auf dem freien mittleren sicheren Tritt.
+Das gilt bei Aufholhilfe „Aus“ und „Normal“.
+Bei 120, 150 oder 180 Sekunden beträgt die
+Grundstrecke mit Power-ups 360, 450 oder 540 m und ohne 312, 390 oder 468 m.
 Zur Halbzeit steht die Höhe fest. Schnelle Gruppen bekommen mehr Strecke im All.
 Die Krone zeigt die Führung. In den letzten 15 Sekunden gibt es mehr Uran.
 Der Traktorstrahl am Ende und die sieben Ehrentitel ändern keine Punkte.
@@ -268,7 +323,7 @@ passt du die Empfindlichkeit mit Steuerkreuz links/rechts an.
 Fadenkreuze und Treffernamen haben die Farbe des jeweiligen Spielers.
 Wer in sechs Runden die meisten Punkte sammelt, gewinnt.
 
-SIEGEREHRUNG IN ALLEN 22 SPIELEN
+SIEGEREHRUNG IN ALLEN 23 SPIELEN
 Nach den Platzierungen deckt „Weiter“ die Titel für alle im Raum auf.
 „Statistik“ zeigt die Spielwerte. Im freien Spiel kann die Raumleitung
 die Platzierungen überspringen oder direkt zum Endstand wechseln.
@@ -283,7 +338,7 @@ Auf eine Aktion klicken und eine Taste drücken oder einen Stick bewegen.
 
 LANDASHBOARD · OPTIONAL
 
-LANdash kann die Ergebnisse aller 22 Einzelspiele und der 20 Spiele
+LANdash kann die Ergebnisse aller 23 Einzelspiele und der 21 Spiele
 für Party-Sessions übernehmen. Castle Carnage und Castle Wars sind
 nur als Einzelspiele verfügbar.
 
@@ -582,6 +637,8 @@ BRICKSTORM
 1. Zwei bis zwölf spielen mit. Füge bei Bedarf Bots hinzu. Kombiniere
    Klassisch, Battle oder Power-ups mit Last Man Standing, Score Attack
    oder Team Battle. Im Teamspiel teilt der Host Blau und Rot ein.
+   „Auffüllen“ verteilt neue Bots möglichst gleichmäßig auf beide Teams.
+   Bereits vergebene Plätze behalten ihr Team.
    Der Host wählt pro Spieler und Bot ein Handicap. Bei 0 startet das Feld
    leer. Bei 1 bis 15 starten unten so viele Reihen mit je einer Lücke.
    H3 neben dem Namen steht zum Beispiel für drei Startreihen.
@@ -666,10 +723,12 @@ PANEL PANIC
    Die Spielstufe regelt unabhängig davon die Zeit zum Reagieren.
    Auf Schwer gibt es sechs Farben. Im Training schiebst du selbst nach.
 4. Drei gleiche Symbole in einer Zeile oder Spalte platzen nacheinander.
-   Nutze Lücken sofort und fange fallende Steine mit einem Tausch ab.
-   Wenn nachrückende Steine treffen, verlängert sich deine Kette.
-   Jede weitere Kettenstufe lässt dir 0,1 Sekunden mehr zum Vorbereiten,
-   insgesamt bis zu 0,4 Sekunden. Licht und Musik steigern sich mit.
+   Bereite währenddessen weitere Treffer vor. Markierte Lücken werden
+   mit dem letzten Stein der Gruppe frei. Dann kannst du nachrückende
+   Steine abfangen. Eine Zahl zeigt die Größe der gleichzeitigen Kombo,
+   ein × die Kettenstufe durch Nachrutschen. Beides kann zusammen auftreten.
+   Auf Normal dauert ein Dreiertreffer im Einzelspiel 1,44 Sekunden,
+   im Battle Royale 1,48 Sekunden. Jede weitere Kettenstufe behält den Takt.
    Ketten und Gruppen ab vier Steinen stoppen den Anstieg und die Gefahr
    am oberen Rand für bis zu sechs Sekunden. „Anheben“ beendet den Stopp.
    Die zwei Minuten in Time Attack laufen weiter.
@@ -706,10 +765,11 @@ GALAXY BRAWL
 1. Wähle deinen Jäger. Die Lackierung kommt aus dem LANDashboard.
    Ohne Profilfarbe wird sie automatisch vergeben.
    Der Host stellt Modus, Startsektor,
-   Zeit, Gegner und Aufholhilfe ein. Allein? Füge mindestens einen Bot hinzu.
+   Zeit, Gegner und Aufholhilfe ein. Außer im Team Battle kannst du
+   auch ohne Bots allein starten.
 2. Fliege mit WASD oder den Pfeiltasten. Oben fliegst du schneller.
    Meide Minen, Asteroiden und rote Blockaden. Beim Tod ruht deine
-   Strecke bis zum Neustart. Du hast unbegrenzt viele Leben.
+   Strecke bis zum Neustart. Nur in Survival sind die Leben begrenzt.
 3. Halte Strg links oder die linke Maustaste für Dauerfeuer.
    Shift links oder die rechte Maustaste zündet die
    Spezialwaffe. Die Leertaste löst eine Nova aus.
@@ -732,12 +792,17 @@ GALAXY BRAWL
    Backspace einen zufälligen Störangriff aus. Eine Energiekugel kündigt
    ihn eine Sekunde vorher an. Weiche bei Schrottregen den Trümmern aus.
    Bei Fehlzündung schießt deine Hauptwaffe unregelmäßig.
-   In Score Attack, Endless und Team Battle bekommst du ab 105 % Tempo
+   In Score Attack und Team Battle bekommst du ab 105 % Tempo
    5 % mehr Kampfpunkte und ab 115 % Tempo 10 %.
    Im 30-Sekunden-Finale der Zeitrunden siehst du den Abstand zum Rivalen.
    Schieße die goldenen Bonusziele ab, um je 150 Extrapunkte zu erhalten.
-5. In Survival zählt die Strecke. Die Explosionen unter den
-   Namen zeigen Todesorte. Endless läuft, bis der Host die Runde beendet.
+5. Survival beginnt mit drei Leben. Alle zwei Minuten verfällt ein
+   ungenutztes Ersatzleben. Der Beschuss wird schneller und dichter.
+   Das letzte Schiff gewinnt. Bei gleichzeitigem Ausscheiden entscheiden
+   die Punkte inklusive Boni. Solo zählt die Zeit bis zum letzten Abschuss.
+   Nach dem Ausscheiden wechselst du mit Q oder einem Klick in der Liste
+   die Kamera. Alle 30 Sekunden kannst du den beobachteten Piloten
+   sabotieren, wenn das Ziel frei ist.
    Rechts unten kannst du die aktuelle Tastenbelegung aufklappen.
    Weitere Tipps findest du im Spiel unter Hilfe.
 

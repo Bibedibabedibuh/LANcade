@@ -36,15 +36,19 @@
           <label for="trackDesign" class="lc-heading">Streckendesign</label>
           <select id="trackDesign"></select>
           <canvas id="landscape" width="720" height="192" aria-hidden="true"></canvas>
-          <small>14 Schanzen · 1.260 m · Bis zu 12 Fahrer</small>
+          <small>15 Schanzen · 1.260 m · Bis zu 12 Fahrer</small>
         </div>
         <ol>
           <li>Landest du nach dem Drehen gerade, bekommst du 1,5 Sekunden Turbo. Lass vor dem Aufsetzen los.</li>
+          <li>↻ Zu schnell gedreht? Lass früher los. In der Statistik findest du deinen häufigsten Fehler und die Schanze dazu.</li>
           <li>Salto 100 ★ · Doppel 250 ★ · Richtungswechsel 300 ★ · Dreifach 450 ★ · Wheelie 25 ★ pro Sekunde.</li>
+          <li>Im Freestyle zählt ☆ erst nach dem Absetzen oder Landen. Beim Zeitablauf zählt ein Wheelie am Boden. Bei Sturz oder Rundenwechsel in der Luft verfällt nur ☆.</li>
           <li>Perfekt +50 ★, haarscharf +75 ★. Fünf Tricksprünge in Folge verdoppeln die Sprungpunkte.</li>
           <li>Tricks, knappe Hindernisse und Windschatten laden Nitro. Ein Schub kostet 30 und trägt dich weiter.</li>
           <li>Pass auf brüchigen Boden auf. Gegen rollende Hindernisse helfen Wheelies oder Nitro.</li>
+          <li>Im Wasser hilft ein Wheelie. Mit Nitro überspringst du die Doppelschanze. Drossle vor dem Felstunnel das Tempo. Lande zwischen den grünen Fahnen für 20 Nitro.</li>
           <li>Jeder eindeutige Titel bringt 50 Bonuspunkte. Bei Freestyle zählen sie für die Platzierung.</li>
+          <li>Saubere Serie gewinnt die längste Folge aus mindestens drei guten oder perfekten Landungen.</li>
         </ol>
         <button id="bindings"><span id="controls"></span><small>Tasten ändern</small></button>
       </div>
@@ -56,9 +60,18 @@
     <div id="hud">
       <button id="liveRanks" aria-controls="board" aria-expanded="false"><span>Platz</span><strong id="position"></strong></button>
       <div><span id="clockLabel">Fahrzeit</span><strong id="time"></strong></div>
-      <div><span>Trickpunkte</span><strong id="points"></strong></div>
+      <div id="trickScore"><span>Trickpunkte</span><strong id="points"></strong><small id="pending" hidden></small></div>
       <div><span>Combo</span><strong id="total"></strong></div>
-      <div id="speed"><strong></strong><span>km/h</span></div>
+      <div id="speed"><strong></strong><span>km/h</span>
+        <span id="brakeCue" hidden role="status">
+          <svg viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 5a14 14 0 0 0 0 18M27 5a14 14 0 0 1 0 18"/>
+            <circle cx="16" cy="14" r="10"/>
+            <path d="M16 9v6m0 4h0"/>
+          </svg>
+          <b id="brakeAction"></b>
+        </span>
+      </div>
       <div id="progress"><div id="distance"></div><div id="dots"></div></div>
     </div>
     <div id="telemetry">
@@ -66,7 +79,7 @@
       <div id="tank"><i></i></div>
       <small id="charging"></small>
     </div>
-    <div id="courseInfo"><b id="format"></b><span id="warning"></span></div>
+    <div id="courseInfo"><b id="format"></b><span id="warning"></span><small id="recoveryTip" hidden></small></div>
     <div id="remaining" hidden></div>
     <aside id="board" hidden>
       <div class="line"><b>Rangliste</b><button id="close" aria-label="Schließen">×</button></div>

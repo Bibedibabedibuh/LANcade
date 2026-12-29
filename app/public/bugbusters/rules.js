@@ -5,7 +5,7 @@ export const offset=[1,-W,-1,W],wire=[8,24,16,32]
 export const hues=four=>four?[1,2,3,GREEN]:[1,2,3]
 export const remaining=p=>p.targets?p.targets.filter(i=>p.grid[i]&BUG).length:p.left
 export const goal=o=>o.mode==='focus'?3:o.bugs
-export const warningMs=2500
+export const warningMs=2500,protectionMs=10000
 export const closingMs=3600,fuseMs=3000
 export const stride=grid=>grid.length/(H+2)
 export const delta=(d,w)=>d===1?-w:d===3?w:offset[d]
@@ -22,8 +22,8 @@ export function compareRace(a,b,mode){
  if(survival(mode))return (b.outAt??Infinity)-(a.outAt??Infinity)||b.kills-a.kills
  return (a.finish??Infinity)-(b.finish??Infinity)||remaining(a)-remaining(b)||(remaining(a)?a.faults-b.faults:0)
 }
-export const defaults={mode:'sprint',bugs:15,speed:650,seconds:120,four:false,repeat:false}
-export const choices={mode:['sprint','short','focus',...Object.keys(newModes)],bugs:[9,15,24],speed:[900,650,425],seconds:[60,120,180,300,420,600,0],four:[false,true],repeat:[false,true]}
+export const defaults={mode:'sprint',bugs:15,speed:650,seconds:120,wins:1,hold:false,four:false,repeat:false}
+export const choices={mode:['sprint','short','focus',...Object.keys(newModes)],bugs:[9,15,24],speed:[900,650,425],seconds:[60,120,180,300,420,600,0],wins:[1,2,3,4,5],hold:[false,true],four:[false,true],repeat:[false,true]}
 export function fits(grid,i,d){
  const W=stride(grid),j=i+delta(d,W)
  return i>=0&&i<grid.length&&j>=0&&j<grid.length&&Math.abs(i%W-j%W)<=1&&!grid[i]&&!grid[j]

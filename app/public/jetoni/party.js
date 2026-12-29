@@ -10,18 +10,31 @@ function pendingDrops(){
   for(const task of pending.values())if(task.cmd==='drop'&&task.round===S.round)count++;
   return count
 }
+// Keep the wallet authoritative. Only the controls subtract unresolved orders.
+function availableCash(){
+  let cash=me().cash;
+  for(const task of pending.values())if(task.round===S.round)cash-=task.cost;
+  return Math.max(0,cash)
+}
 
 function request(cmd='state',data={},after){
   if(party.watching)return;
   if(exited||suspended||socket?.readyState!==WebSocket.OPEN)return;
   const idRequest=++serial,round=S?.round;
-  if(after||cmd==='drop')pending.set(idRequest,{cmd,round,after});
-  socket.send(JSON.stringify({cmd,round,...data,idRequest}))
+  const cost=cmd==='drop'?1:cmd==='buy'?S.prices[data.item]:0;
+  if(after||cost)pending.set(idRequest,{cmd,round,after,cost});
+  socket.send(JSON.stringify({cmd,round,...data,idRequest}));
+  if(cost)syncShop(S)
 }
 
+function clearRequests(){
+  const refresh=S?.players&&pending.size;
+  pending.clear();
+  if(refresh)syncShop(S)
+}
 function stopSocket(){
   clearTimeout(retry);
-  pending.clear();
+  clearRequests();
   const ws=socket;
   socket=null;
   ws?.close()
@@ -40,14 +53,24 @@ function openSocket(){
     const d=JSON.parse(e.data);
     lastPacket=Date.now();
     $('connect').hidden=true;
+    if(d.trayAck){
+      // The board clock and coin interpolation belong to the last full frame.
+      if(S?.players&&S.round===d.round&&d.clock>=S.clock){
+        S.trayAnchor=d.trayAnchor;
+        S.holdUntil=d.holdUntil
+      }
+      return
+    }
     const task=pending.get(d.ack);
     pending.delete(d.ack);
+    if(S?.round!==d.round)pending.clear();
     sync(d);
-    if(!d.error&&task?.after&&d.players&&task.round===d.round&&!exited&&!mustSpin()&&d.mode!=='done')task.after()
+    if(d.error&&task?.cmd==='drop'&&task.round===d.round)markDropBlocked();
+    if(!d.error&&task?.after&&d.players&&task.round===d.round&&!exited&&!mustSpin()&&!d.lastPush&&d.mode!=='done')task.after()
   };
   ws.onclose=e=>{
     if(socket!==ws||exited||suspended)return;
-    pending.clear();
+    clearRequests();
     $('connect').hidden=false;
     if(e.code>=4001&&e.code<=4004){
       suspended=true;

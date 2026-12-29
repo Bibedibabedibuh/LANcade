@@ -32,7 +32,7 @@ export function faces(p,ms,still){
 
 export function sparks(art){
  const {g,line,white,accent,yellow,red,colors,box,glow,dot,center,piece}=art
- const duration={clear:550,drop:180,land:165,attack:450,block:470,infect:480,spawn:450,swap:1150,royale:650,repair:1050,mutation:800,reset:480}
+ const duration={clear:550,drop:180,land:165,attack:450,block:470,infect:480,swap:1150,royale:650,repair:1050,mutation:800,reset:480}
  let cues=[]
  function cue(kind,n,data={}){
   if(duration[kind])cues.push({kind,n,...data,at:performance.now()})
@@ -42,8 +42,31 @@ export function sparks(art){
   for(const e of cues)e.f=Math.max(0,(now-e.at)/duration[e.kind])
   return cues
  }
+ // Draw across the frame before the field clip and before any pieces.
+ // The endpoint follows both halves, including during a rotation or scroll.
+ function guide(v,x,y,s){
+  const a=v.p.active,age=v.now-v.guideStart
+  if(!a||age<0||age>=650||v.still||v.overview||v.spectating||v.p.intent?.status==='landing'||v.players.some(q=>q.fuse))return
+  const w=v.progress.width,j=a.i+delta(a.d,w)
+  const tx=x+((a.i%w+j%w+1)/2)*s
+  const ty=y+(H-Math.min(Math.floor(a.i/w),Math.floor(j/w)))*s
+  const [u,h]=v.preview
+  const bend=!v.compact&&w<=18?h:h+(ty-h)*.32
+  const path=[u,h,u,bend,tx,bend,tx,ty]
+  const f=Math.min(1,age/460)
+  g.save()
+  g.globalAlpha=Math.min(1,(650-age)/190)
+  line(path,'#031932cb',6)
+  line(path,accent,2.4)
+  const cx=u+(tx-u)*Math.max(0,Math.min(1,(f-.2)/.4))
+  const cy=f<.2?h+(bend-h)*f/.2:f<.6?bend:bend+(ty-bend)*(f-.6)/.4
+  glow(cx,cy,19,'#60ffdbde')
+  dot(cx,cy,4,white)
+  dot(tx,ty,5,white,art.ink,2)
+  g.restore()
+ }
  function paint(v,x,y,s){
-  const {p,still}=v,w=stride(p.grid),right=x+w*s,bottom=y+H*s
+  const {p,still}=v,w=stride(p.grid),right=x+w*s
   const X=i=>x+(i%w+.5)*s,Y=i=>y+(H-.5-Math.floor(i/w))*s
   const [bx,by]=v.origin||[x+w*s/2,y-14]
   const wire=(u,a,r,b,f,c)=>{
@@ -60,20 +83,12 @@ export function sparks(art){
     const a=p.active,b=a.i+delta(a.d,w)
     for(const i of [a.i,b])box(X(i)-s*.48,Y(i)-s*.48,s*.96,s*.96,null,s*.26,yellow,3)
    }
-   if(kind==='royale'||kind==='clear'&&n>=3){
-    const hue=kind==='royale'?red:n>=4?yellow:accent
-    for(const u of [x-10,right+10]){
-     line([u,y+25,u,bottom-25],hue,3)
-     if(!still)for(let k=0;k<6;k++){
-      const a=y+((f+k/6)%1)*(bottom-y-40)
-      glow(u,a,20,hue+'b0');box(u-3,a,6,26,white,2)
-     }
+   if(still){
+    if(kind==='drop'){
+     g.beginPath();g.rect(x,y,w*s,H*s);g.clip()
+     for(const i of cells)line([X(i)-s*.32,Y(i)+s*.41,X(i)+s*.32,Y(i)+s*.41],white,2)
     }
-    if(kind==='royale')box(x-10,y-10,w*s+20,H*s+20,null,22,hue,still?3:2+5*(1-f))
-   }
-   if(still){g.restore();continue}
-   if(kind==='spawn'&&p.active&&v.preview){
-    wire(...v.preview,X(p.active.i),Y(p.active.i),f,accent)
+    g.restore();continue
    }
    if(kind==='attack'||kind==='block'){
     const block=kind==='block'
@@ -82,17 +97,20 @@ export function sparks(art){
      const z=bx+(u-bx)*q,h=by+(a-by)*q-Math.sin(q*Math.PI)*Math.min(90,y*.7)
      glow(z,h,24,block?'#60ffdbdb':'#ff39649e')
      if(block)dot(z,h,5,white)
-     else piece(z-10,h-10,20,e.chips.find(chip=>chip.x===col).c)
+     else piece(z-10,h-10,20,e.chips.find(chip=>chip.x===col).c,0,v.prefs.shell)
     }
    }
    // Clip local feedback so even a scrolled twelve-player board is safe.
    g.beginPath();g.rect(x,y,w*s,H*s);g.clip()
    if(kind==='drop'||kind==='land'){
+    g.save()
+    g.globalAlpha=1-f
     for(const i of cells){
-     const u=X(i),a=Y(i)+s*.41
-     glow(u,a,s*.62*(1-f)+1,'#b1fffe96')
-     line([u-s*.36,a-s*.23*(1-f),u+s*.36,a],white,2)
+     const u=X(i),a=Y(i)+s*.42,r=s*(.12+.32*Math.sqrt(f))
+     glow(u,a,s*.52,'#b1fffe9c')
+     line([u-r,a-s*.08,u-r*.5,a,u+r*.5,a,u+r,a-s*.08],white,2)
     }
+    g.restore()
     if(kind==='land'&&e.next!=null)wire(X(cells[0]),Y(cells[0]),X(e.next),Y(e.next),f,'#ffffff')
    }
    if(kind==='infect')for(const i of cells){
@@ -115,11 +133,16 @@ export function sparks(art){
       const j=i+partner(value,w)
       if(!cells.some(([k])=>k===j))glow(X(j),Y(j),s*.77,c+'cf')
      }
-     if(n>=2)dot(u,a,s*(.36+f),null,c,2)
+     const travel=1-(1-f)**3
+     if(value&BUG){
+      glow(u,a,s*(.76-.45*f),c+'ba')
+      dot(u,a,s*(.21+.53*travel),null,white,s*.048*(1-f))
+     }else if(n>=2)dot(u,a,s*(.24+.52*travel),null,c,2)
      for(let j=0;j<(n>=4?11:5);j++){
-      const z=u+Math.cos(j*2.4+i)*s*f,h=a+Math.sin(j*2.4+i)*s*f-s*f
-      if(value&BUG)dot(z,h,2+j%4,null,j?c:white,2)
-      else box(z,h,6,6,j?c:white,1)
+      const z=u+Math.cos(j*2.4+i)*s*.77*travel,h=a+Math.sin(j*2.4+i)*s*.74*travel-s*f*f
+      const size=s*(.07+j%3*.02)*(1-f*.65)
+      if(value&BUG)dot(z,h,size,null,j?c:white,1.7)
+      else box(z-size/2,h-size/2,size,size,j?c:white,1)
      }
     }
    }
@@ -133,5 +156,5 @@ export function sparks(art){
    center('!',u,a+1,22,white)
   }
  }
- return {cue,live,paint,reset(){cues=[]}}
+ return {cue,live,paint,guide,reset(){cues=[]}}
 }

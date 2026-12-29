@@ -21,6 +21,9 @@ function glass(c,w,h){
   for(let x=0;x<w;x+=148){
     rect(c,x,0,13,h,'#263750');rect(c,x+2,0,2,h,'#c6e8f7')
     shape(c,'#ffffff25',x+13,h*.35,x+147,h*.19,x+147,h*.43,x+13,h*.59)
+    const glint=ramp(c,x+13,0,x+147,0,'#defaff62','#ffffff08','#a2cde627')
+    shape(c,glint,x+13,h*.7,x+147,h*.54,x+147,h*.58,x+13,h*.74)
+    rect(c,x+13,0,8,h,'#12263b2e')
   }
   for(const y of [0,h*.36,h*.77,h-14])rect(c,0,y,w,14,'#25344a')
   for(let i=0;i<5;i++)rect(c,0,h*.52+i*12,w,6,'#ebffff9f')
@@ -134,6 +137,15 @@ export function office({wall,block,horizontal,stage}){
   }
   return (c,w,h)=>{
     wash(c,w,h,'#8ca8ba','#384e66')
+    // Broad reflections from the two rows of luminaires. The central
+    // carpet is matte and is painted over them.
+    for(const x of [439,1161]){
+      for(let y=116;y<h;y+=166){
+        const reflection=ramp(c,x,y-46,x,y+46,'#91e6ff00','#d6ffff81','#b7efff00')
+        rect(c,x-71,y-46,142,92,reflection)
+        glow(c,x,y,187,'#acecff45')
+      }
+    }
     blocks(c,w,h,68,68)
     rect(c,625,0,350,h,'#243652af')
     for(const x of [625,967]){
@@ -141,5 +153,9 @@ export function office({wall,block,horizontal,stage}){
       glow(c,x,418,231,'#ceffff72')
     }
     for(let y=0;y<h;y+=11)rect(c,0,y,w,3,'#1b2b4338')
+    for(let y=0;y<h;y+=92)for(const x of [643,946]){
+      rect(c,x,y,11,32,'#21465f')
+      rect(c,x+2,y,7,28,'#a1ebffbc')
+    }
   }
 }

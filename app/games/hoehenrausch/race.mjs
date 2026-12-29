@@ -1,9 +1,13 @@
-import {HZ,V,DOCK,distance,tower,random,jumper,fly,bounce,ranked,delta,defaults,launch,goal,score,aids,compare} from '../../public/hoehenrausch/rules.js'
+import {HZ,V,DOCK,LANDING_TICKS,RECOVERY,distance,tower,random,jumper,fly,bounce,ranked,delta,defaults,launch,goal,score,aids,compare,timePoints,heightRate} from '../../public/hoehenrausch/rules.js'
 import {steer} from './bots.mjs'
 import {honors} from '../../presentation.mjs'
 
 export function race(roster,seed,settings={}){
   const players=roster.map(jumper),s={...defaults,...settings}
+  for(const p of players){
+    p.heightRate=heightRate(s)
+    if(s.assist===1&&s.powers===0)p.sparseWind=true
+  }
   return {seed,players,settings:s,pads:tower(seed,s),tick:-3*HZ,end:s.seconds*HZ,done:false,
     ahead:players.map(()=>new Set()),
     brains:players.map((_,i)=>({rnd:random(seed^Math.imul(i+1,9019))}))}
@@ -45,7 +49,10 @@ export function land(g,hits){
   const t=g.tick
   for(const [a,group] of hits){
     let tilt=0
-    for(const {p,gap} of group){
+    for(const {p,gap,offset=delta(p.x,a.x)} of group){
+      // The deck's latest hit is shared. Keep each confirmed touchdown
+      // independent of subsequent shoves, jumps and other riders.
+      p.foot={id:a.id,tick:t,x:Math.round(offset*100)/100}
       bounce(p,a,t,gap)
       if(a.kind==='mushroom')tilt-=delta(p.x,a.x)
     }
@@ -71,11 +78,15 @@ export function contacts({players,tick:t,settings:s}){
         if(low.vy>3&&low.type==='double'&&low.vy>top.vy){
           push(top,t,side*.8)
           low.shoves++
+          top.impact={kind:'lift',dir:side,hit:true}
+          low.impact={kind:'lift',dir:side,hit:false}
         }
         else if(top.vy<0&&top.vy<low.vy){
           launch(top,t,4.5,'head')
           top.heads++
           low.vy=Math.min(low.vy,2)
+          top.impact={kind:'head',hit:false}
+          low.impact={kind:'head',hit:true}
         }else continue
       }else{
         const speed=(low.vx-top.vx)*side
@@ -85,9 +96,17 @@ export function contacts({players,tick:t,settings:s}){
         // A head-on collision credits both if both were pushing inward.
         if(low.vx*side>0)low.shoves++
         if(top.vx*side<0)top.shoves++
+        // Directions are in world space, including across the wrap seam.
+        // In a head-on collision both riders receive a shove.
+        top.impact={kind:'side',dir:side,hit:low.vx*side>0}
+        low.impact={kind:'side',dir:-side,hit:top.vx*side<0}
       }
       a.immune=b.immune=t+48
       a.bump=b.bump=t
+      if(s.assist===1){
+        if(a.impact.hit)a.recoverUntil=t+RECOVERY
+        if(b.impact.hit)b.recoverUntil=t+RECOVERY
+      }
       break
     }
   }
@@ -119,8 +138,9 @@ function setDock(g){
   if(!heights.length||heights.at(-1)>=base-2*V)return
   const middle=heights[Math.floor((heights.length-1)/2)]
   const projected=2*(heights[0]*.65+middle*.35)
-  // Leave one six-metre block of leeway and cap the extension at 25%.
-  const target=6*Math.min(Math.round(projected/6)-1,Math.floor(base*1.25/6))
+  // Without pickups there is no jetpack or portal to recover a slow finish.
+  const reserve=s.powers===0?3:1
+  const target=6*Math.min(Math.round(projected/6)-reserve,Math.floor(base*1.25/6))
   if(target<=base)return
   s.target=target
   // Only rebuild the unseen approach, preserving live cracks, open tunnels
@@ -136,9 +156,13 @@ export function tick(g){
   updateAssists(g)
   const hits=new Map()
   for(const p of g.players){
+    if(p.foot&&t-p.foot.tick>=LANDING_TICKS)p.foot=null
     if(p.dnf||p.finish!=null)continue
     if(p.bot!=null&&p.reset==null)steer(g,p,g.brains[p.slot])
     const hit=fly(p,g.pads,t,g.settings)
+    // Prediction never credits a landing. Only the authoritative finish tick
+    // adds a fixed component, shared by live ranking, assists and final places.
+    if(p.finish===t)p.timeBonus=timePoints(g.settings,t)
     if(hit){
       if(!hits.has(hit.a))hits.set(hit.a,[])
       hits.get(hit.a).push(hit)

@@ -1,4 +1,4 @@
-import {relief,weathering,localLight} from './surface.js'
+import {relief,weathering,localLight,contactShade,floorFinish,partitionLights} from './surface.js'
 import {buildLandmarks} from './landmarks.js'
 import {finishGround} from './ground-detail.js'
 // Orthographic scenery. Game (x,y) is the ground plane (X,Z). The vertical
@@ -22,8 +22,8 @@ function crop(image,i){
   c.getContext('2d').drawImage(image,i%4*n+3,(i>>2)*n+3,n-6,n-6,0,0,256,256)
   return c
 }
-function normal(c,strength=.008){
-  const t=new T.DataTexture(relief(c,strength),c.width,c.height)
+function normal(c,strength=.008,finish){
+  const t=new T.DataTexture(relief(c,strength,finish),c.width,c.height)
   t.flipY=true;t.generateMipmaps=true;t.minFilter=T.LinearMipMapLinearFilter
   t.magFilter=T.LinearFilter;t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true
   return t
@@ -37,7 +37,9 @@ function floor(m,office,lighting){
   heights.width=(m.W+2*pad)*scale;heights.height=(m.H+2*pad)*scale
   const depth=heights.getContext('2d')
   depth.scale(scale,scale);depth.translate(pad,pad)
-  function tile(id,x,y,w,h,n){
+  const finish=floorFinish(heights.width,heights.height,scale)
+  function tile(id,x,y,w,h,n,water){
+    finish.paint(id,x+pad,y+pad,w,h,water)
     if(!cache.has(id))cache.set(id,crop(tiles,id))
     const img=cache.get(id)
     for(const ctx of [p,depth]){
@@ -89,13 +91,11 @@ function floor(m,office,lighting){
       p.font='900 1px Arial';p.fillText((y<13?'A':'B')+' ➜',0,0);p.restore()
     }
   }
-  p.shadowColor='#070812';p.shadowBlur=36;p.fillStyle='#171621c2'
-  for(const [x,y,w,h] of m.beams.slice(0,m.wallCount))p.fillRect(x-w/2,y-h/2,w,h)
-  p.shadowBlur=0
+  contactShade(m,p)
   for(const [x,y,w,h] of [[-pad,-pad,pad,m.H+34],[m.W,-pad,pad,m.H+34],[0,-pad,m.W,pad],[0,m.H,m.W,pad]]){
     p.fillStyle='#10172970';p.fillRect(x,y,w,h)
   }
-  return {map:texture(c),normalMap:normal(heights,office?.0034:theme?.metal?.0055:.0064)}
+  return {map:texture(c),normalMap:normal(heights,office?.0034:theme?.metal?.0055:.0064,finish.data)}
 }
 
 export function spatialScene(m){
@@ -121,6 +121,28 @@ export function spatialScene(m){
   // A small cutaway in foreground geometry keeps the local operator in
   // sight. Camera rotation and projection never depend on map position.
   const focus=new T.Vector4()
+  const water=m.name==='Mercato'||m.name==='Lost Temple',flow={value:0}
+  function floorShader(shader){
+    // Tangent-space normal and finish in one sample. Keep Three's shared
+    // lights, shadow filtering and final linear-to-sRGB conversion.
+    shader.uniforms.flow=flow
+    shader.fragmentShader='uniform float flow;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+      vec4 field=texture2D(normalMap,vNormalMapUv);
+      vec3 mapN=field.xyz*2.-1.;
+      mapN.xy*=normalScale;
+      specularStrength=field.a*(.52+.48*field.b);
+      ${water?`
+        if(field.a>.74){
+          vec2 pos=vNormalMapUv*vec2(${m.W+34}.,${m.H+34}.);
+          float drift=sin(pos.x*3.1+pos.y*1.6+flow);
+          float wave=sin(pos.y*12.+drift*2.-flow*1.6)+sin(pos.y*8.+pos.x*3.+flow);
+          mapN=vec3(drift*.065,wave*.078,1.);
+          specularStrength=.29;
+          totalEmissiveRadiance+=vec3(.022,.078,.096)*smoothstep(1.47,2.,wave);
+        }` : ''}
+      normal=normalize(tbn*mapN);
+    `)
+  }
   function cutaway(shader){
     shader.uniforms.actorFocus={value:focus}
     shader.vertexShader='varying vec3 worldPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',
@@ -138,8 +160,19 @@ export function spatialScene(m){
   function material(id){
     if(materials.has(id))return materials.get(id)
     const cfg={vertexColors:true}
-    if(id>=0&&id<16){
-      const c=crop(tiles,id)
+    if(id>=0&&id<16||id===tileRoof){
+      const c=crop(tiles,id===tileRoof?1:id)
+      if(id===tileRoof){
+        // Use the same fluted profile for the colour and the relief.
+        const p=c.getContext('2d')
+        for(let i=0;i<8;i++){
+          const x=i*32,g=p.createLinearGradient(x,0,x+32,0)
+          g.addColorStop(0,'#210e0ccc');g.addColorStop(.14,'#5e221980')
+          g.addColorStop(.39,'#ffb96a88');g.addColorStop(.62,'#ffd9a14d')
+          g.addColorStop(1,'#46150a99')
+          p.fillStyle=g;p.fillRect(x,0,32,256)
+        }
+      }
       cfg.map=texture(c);cfg.normalMap=normal(c)
     }else if(id>=16){
       cfg.map=texture(crop(props,id-16));cfg.alphaTest=.38;cfg.side=T.DoubleSide
@@ -158,14 +191,22 @@ export function spatialScene(m){
     }
     const gloss=id===4||id===5||id===6||id===14||id===-2&&industrial
     const mat=id===-3||id<=-5?new T.MeshBasicMaterial(cfg):new T.MeshPhongMaterial({...cfg,specular:gloss?0x282e31:0x0d0b09,shininess:gloss?26:9})
-    if(id!==-2&&id>-5)mat.onBeforeCompile=cutaway
+    if(id===-2){
+      mat.specular.setHex(0x536477);mat.shininess=32
+      mat.onBeforeCompile=floorShader
+    }else if(id>-5)mat.onBeforeCompile=cutaway
     materials.set(id,mat);return mat
   }
   // Batch static details per surface. Each door leaf and breakable object
   // has its own transform and can change without rebuilding the scene.
-  const cube=new T.BoxGeometry(),round=new T.CylinderGeometry(.5,.5,1,12),sheet=new T.PlaneGeometry()
+  const cube=new T.BoxGeometry(),rimmed=new T.BoxGeometry(1,1,1,1,2,1)
+  const round=new T.CylinderGeometry(.5,.5,1,12),sheet=new T.PlaneGeometry()
+  const tileRoof=32
   const col=new T.Color(),q=new T.Quaternion(),mat=new T.Matrix4(),v=new T.Vector3()
   function part(geo,x,y,z,w,d,h,color,id=-1,rot=0){
+    // One extra ring (eight triangles) on solid props. Preserve footprint and height.
+    const bevel=geo===cube&&id>=-1&&id<16&&w>.48&&d>.48&&h>.14?Math.min(.066,h*.22,w*.055,d*.055):0
+    if(bevel)geo=rimmed
     if(!batches.has(id))batches.set(id,{pos:[],norm:[],uv:[],rgb:[],idx:[]})
     const dst=batches.get(id),base=dst.pos.length/3,att=geo.attributes
     col.set(color)
@@ -173,15 +214,22 @@ export function spatialScene(m){
     else q.copy(rot)
     mat.compose(new T.Vector3(x,z+h/2,y),q,new T.Vector3(w,h,d))
     for(let i=0;i<att.position.count;i++){
-      v.fromBufferAttribute(att.position,i).applyMatrix4(mat)
+      v.fromBufferAttribute(att.position,i)
+      const cap=bevel&&v.y>0,shoulder=bevel&&v.y===0
+      if(cap){v.x*=1-2*bevel/w;v.z*=1-2*bevel/d}
+      if(shoulder)v.y=.5-bevel/h
+      v.applyMatrix4(mat)
       dst.pos.push(v.x,v.y,v.z)
       v.fromBufferAttribute(att.normal,i)
-      const su=id>=0&&id<16?(Math.abs(v.x)>.6?d:w)/3:1
-      const sv=id>=0&&id<16?(Math.abs(v.y)>.6?d:h)/3:1
-      dst.uv.push(att.uv.getX(i)*su,att.uv.getY(i)*sv)
+      const tiled=id>=0&&id<16||id===tileRoof
+      const su=tiled?(Math.abs(v.x)>.6?d:w)/3:1
+      const sv=tiled?(Math.abs(v.y)>.6?d:h)/3:1
+      dst.uv.push(att.uv.getX(i)*su,(shoulder?1-bevel/h:att.uv.getY(i))*sv)
+      if(cap&&v.y===0){v.y=1.6;v.normalize()}
+      if(shoulder){v.y=.36;v.normalize()}
       v.applyQuaternion(q)
       dst.norm.push(v.x,v.y,v.z);// Soft contact shading on walls and plinths, baked into the static batch.
-      const shade=id===-1||id>=0&&id<16?1-.27*Math.max(0,1-dst.pos[dst.pos.length-2]*1.35):1
+      const shade=shoulder?1.19:id===-1||tiled?1-.27*Math.max(0,1-dst.pos[dst.pos.length-2]*1.35):1
       dst.rgb.push(col.r*shade,col.g*shade,col.b*shade)
     }
     for(const i of geo.index.array)dst.idx.push(i+base)
@@ -208,6 +256,10 @@ export function spatialScene(m){
   const flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2)
   function decal(x,y,z,w,d,id,color=0xffffff){
     part(sheet,x,y,z-d/2,w,1,d,color,id,flat)
+  }
+  const guard=new T.RingGeometry(.485,.5,32)
+  function hoop(x,y,z,diameter,color){
+    part(guard,x,y,z-diameter/2,diameter,1,diameter,color,-1,flat)
   }
   decal(m.W/2,m.H/2,0,m.W+34,m.H+34,-2)
 
@@ -272,6 +324,10 @@ export function spatialScene(m){
       box(x-.42,y,h+.1,1.54,1.15,.42,0xc1ac96)
       // Roof services, exhaust shroud and drain pipe.
       decal(x-.42,y,h+.53,1.68,1.26,28)
+      for(const s of [-1,1])box(x-.42+s*.82,y,h+.11,.075,1.27,.46,0x806758)
+      for(let j=-3;j<=3;j++)box(x-.88,y+j*.123,h+.542,.43,.042,.048,0x63544a)
+      line(x+.33,y+.29,h+.24,x+w/2-.23,y+.29,h+.24,.087,0x785a40)
+      line(x+.33,y+.14,h+.24,x+w/2-.23,y+.14,h+.24,.059,0xb3835c)
       for(const side of [-1,1])box(x-.42,y+side*.61,h+.1,1.61,.058,.47,0x897562)
       if(i%2){
         line(x-.42,y-.52,h+.19,x-.42,y-d/2+.24,h+.19,.12,0x826550)
@@ -298,7 +354,8 @@ export function spatialScene(m){
   function desk(x,y,w,d,meeting){
     const top=meeting?d*.57:d
     for(const s of [-1,1])box(x+s*(w/2-.28),y,0,.32,top-.14,.8,black)
-    box(x,y,.8,w,top,.16,meeting?0xffdab2:0xe9ceb5,13)
+    box(x,y,.78,w,top,.18,meeting?0xffdab2:0xe9ceb5,13)
+    for(const s of [-1,1])box(x,y+s*(top/2-.09),.961,w-.17,.034,.008,0xc29463)
     for(const s of [-1,1]){
       if(meeting)for(const l of [-1,0,1])chair(x+w*.33*l,y+s*d*.39,0,s)
       const u=x+s*w*.223
@@ -371,16 +428,12 @@ export function spatialScene(m){
       if(w>d)box(x,y+s*(d/2-.05),2.29,w,.061,.034,steel)
       else box(x+s*(w/2-.05),y,2.29,.061,d,.034,steel)
     }
-    if(w>1.65){
-      const count=Math.ceil(w/6)
-      for(let j=0;j<count;j++){
-        const X=x+w*((j+.5)/count-.5),warm=X>42*a
-        box(X,front,1.61,1.68,.22,.22,black)
-        box(X,front+.14,1.66,1.52,.11,.09,warm?0xffbd63:0xccf7ff,-3)
-        decal(X,front+.75,2.95,3.62,1.28,-5,warm?0xff9947:0x9bdcff)
-        if(outer)for(const s of [-1,1])box(X+s*w/count*.45,front,.18,.09,.1,1.88,steel)
-      }
-    }
+    partitionLights(x,y,w,d,a,(X,Y,warm,span)=>{
+      box(X,Y,1.61,1.68,.22,.22,black)
+      box(X,Y+.14,1.66,1.52,.11,.09,warm?0xffbd63:0xccf7ff,-3)
+      decal(X,Y+.75,2.95,3.62,1.28,-5,warm?0xff9947:0x9bdcff)
+      if(outer)for(const s of [-1,1])box(X+s*span*.45,Y,.18,.09,.1,1.88,steel)
+    })
     if(d>3){
       for(const s of [-1,1])decal(x+s*(w/2+.11),y+.51,2.89,1.34,3.22,-5,0x86bede)
       for(const s of [-1,1])box(x+s*w/2,y,1.63,.085,1.29,.1,0xc5efff,-3)
@@ -390,7 +443,7 @@ export function spatialScene(m){
     const bulb=new T.PointLight(color,6.8,6,1.63)
     bulb.position.set(x,2.75,y);scene.add(bulb)
   }
-  if(theme)buildSite(m,{box,cyl,line,decal,vehicle,plant,light})
+  if(theme)buildSite(m,{box,cyl,line,decal,vehicle,plant,light,tileRoof,hoop})
   else buildPrototypes()
   buildLandmarks(m,{box,cyl,decal,plant})
   function buildPrototypes(){
@@ -641,10 +694,10 @@ export function spatialScene(m){
   }
   let lost=false
   surface.addEventListener('webglcontextlost',()=>{lost=true})
-  function paint(ctx,me,w,opened,broken,shot,people,t,drops,grenades,bomb,tilt=.411,stains=null){
+  function paint(ctx,me,w,opened,broken,shot,people,t,drops,grenades,bomb,tilt=.411,stains=null,airborne){
     if(lost||gl.isContextLost())return false
     const width=Math.min(1920,ctx.canvas.width)
-    rigs.update({x:me.x-w/2,y:me.y-w/4,w,h:w/2},people,t,1,elevation,drops,grenades,bomb,tilt)
+    rigs.update({x:me.x-w/2,y:me.y-w/4,w,h:w/2},people,t,1,elevation,drops,grenades,bomb,tilt,airborne)
     {
       if(surface.width!==width)renderer.setSize(width,width/2,false)
       focus.set(me.x,me.y,Math.tan(tilt),me.alive&&tilt>.01?1:0)
@@ -663,7 +716,10 @@ export function spatialScene(m){
         leaf.scale.x=Math.max(.012,1-opened[i])
         leaf.visible=opened[i]<.995
       }))
-      flash.intensity=shot&&!globalThis.LANcadeMotion?.matches?12:0
+      const reduced=globalThis.LANcadeMotion?.matches
+      const elapsed=shot?Math.max(0,t-(shot.t??t)):4
+      flash.intensity=reduced?0:12*Math.max(0,1-elapsed*.25)**2
+      flow.value=reduced?0:t*.013
       if(shot)flash.position.set(shot.x,1.25,shot.y)
       stainLayer(stains,me,w,tilt)
       renderer.render(scene,camera)

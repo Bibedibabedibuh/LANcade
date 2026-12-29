@@ -97,6 +97,25 @@
 #brief p,#brief>div{color:#fff;line-height:1.35;margin:0 0 1.25em}
 #brief section p{border-top:1px solid #ffffff25;padding-top:.8em;margin:0 0 .9em;font-size:.93em}
 #brief b{display:block;text-align:left}
+#adventure.domination #brief>p:empty{display:none}
+#adventure.domination #brief>strong{display:block;line-height:1.32;margin-bottom:.75em}
+#brief .target-action{display:block;color:var(--gold)}
+#brief .target-action:is([data-outcome=capture],[data-outcome=improved]){color:var(--mint)}
+#brief .target-action[data-outcome=tie]{border-bottom:3px double white;padding-bottom:.25em}
+#brief :is(.target-details,.target-progress,.target-time,.target-reward):not(:empty){display:block;font-size:.92em;margin-top:.32em}
+#brief .target-progress:not(:empty){border-top:1px solid #ffffff40;margin-top:.55em;padding-top:.45em}
+#brief .target-time{color:var(--mint)}
+#brief .target-reward{color:#9cceff}
+#points .attack-total{margin-left:4px;font:normal .85em/1.1 var(--pixel);white-space:nowrap;color:var(--gold)}
+#adventure #points:has(.attack-total:not([hidden])){flex:none}
+#brief .attack-list>span{display:block;color:#9cceff;font-size:.92em;line-height:1.35;padding:.38em .25em;margin-top:.4em;border-top:1px solid #ffffff40}
+#brief .attack-list>span>span{white-space:nowrap}
+#brief .attack-list .defend{color:var(--gold);border-left:3px solid currentColor;padding-left:.45em}
+#brief .attack-list .urgent,#points .attack-total.urgent{background:var(--gold);color:var(--ink)}
+#scores .attack-review{overflow-wrap:anywhere;line-height:1.35}
+#scores .attack-review strong{display:block;color:var(--gold);font-size:14px}
+#scores .target-review{display:none}
+#adventure.domination #scores .target-review{display:block;color:#ffdf42;white-space:pre-line;font-size:15px;line-height:1.45}
 #brief>div>b{margin:.65em 0 .25em}
 #brief>div>span{display:block;font-size:.92em}
 #brief>section:has([data-bonus]){max-height:10em;overflow:auto;scrollbar-width:thin;scrollbar-color:#decead #000}
@@ -130,6 +149,16 @@
 #scores section small{grid-column:1;font-size:12px;color:#c5daef}
 #scores section b{grid-column:2;grid-row:1/3;color:var(--gold)}
 #scores section span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#adventure #scores button[data-seat]{scroll-margin-block:58px 8px}
+#adventure #scores button[data-seat][aria-disabled=true]{cursor:default}
+#adventure #scores button[data-seat]:focus-visible{outline:2px solid #ffdf42;outline-offset:-2px}
+#adventure #scores button[data-seat]:is(:focus,:hover) :is(strong,span:not(.head)){
+  white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
+#jpTiming{margin-top:12px;border-top:1px solid #435877;padding-top:8px;font:14px/1.5 system-ui;color:#c5daef}
+#jpTiming summary{cursor:pointer;color:#a6f1db}
+#jpTiming :is(label,output,small){display:block;margin:6px 0}
+#jpTiming output{white-space:pre-line;font-variant-numeric:tabular-nums;color:white}
+#adventure #jpTiming button{font-size:13px;padding:5px 10px}
 #adventure.domination #objective strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #adventure.domination #objective b{color:var(--gold);font-size:1.15em}
 #adventure.rush header{background:#530810;box-shadow:inset 0 0 0 2px var(--gold)}
@@ -153,7 +182,7 @@
   display:grid;grid-template-columns:auto 32px minmax(0,1fr) auto;grid-template-rows:auto auto;
   align-items:center;border-left:3px solid var(--flag);padding:.5em;gap:2px 6px}
 #adventure.domination .flag-row :is(.head,small){grid-row:1/3}
-#adventure.domination .flag-row strong{color:var(--flag);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#adventure.domination .flag-row strong{color:var(--ink,var(--flag));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #adventure.domination :is(#board,#scores) .flag-row em{grid-area:2/3/3/5;color:#c3d7ee;font:500 .8em system-ui}
 #adventure.domination #brief #board .flag-row em{font:normal .85em/1.3 var(--pixel);color:#9cceff}
 @container (width < 280px){
@@ -172,6 +201,7 @@
 #adventure.animated #earned .challenge-icon{animation:jpBadgeBounce .78s steps(6) infinite}
 @keyframes jpBadgeBounce{0%,65%,100%{transform:translateY(0)}30%{transform:translateY(-.22em)}}
 #adventure.domination #earned{white-space:normal;max-width:90%}
+#adventure.domination.inLevel #earned[data-capture=true]{display:none}
 #adventure #scores #destinations small{grid-area:2/1/3/3;text-align:left;color:#c8daf1}
 #adventure #scores #destinations button:hover{background:#375575}
 #adventure #scores #destinations button.mine{box-shadow:inset 3px 0 #72ffdb}
@@ -185,6 +215,7 @@
 }
 @media (max-height:480px){
   #adventure{--bar:42px}
+  #adventure #points{height:30px}
   #objective{gap:3px}
   #objective>div{font-size:13px}
 }

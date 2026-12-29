@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readdirSync} from 'node:fs'
+import {available as funTracksAvailable} from '../app/games/funtracks/engine.mjs'
 import {partyClients} from './party-clients.mjs'
 import readyPlayers from './ready-players.cjs'
 
@@ -14,6 +15,7 @@ test('every game waits for all human players, including the host',async t=>{
   const [host,guest]=await Promise.all([join('Host',0),join('Lena',1)])
   const h=host.party
   for(const game of games)await t.test(game,async sub=>{
+    if(game==='funtracks'&&!funTracksAvailable)return sub.skip('Local Turbo Rally package required')
     if(game==='jetoni'&&(process.platform!=='win32'||!existsSync(engine)))return sub.skip('Build JetoniEngine first')
     const room=()=>h.state.active[game]
     h.send({type:'open',game})

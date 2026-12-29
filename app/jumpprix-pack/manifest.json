@@ -1,0 +1,10 @@
+{
+  "world.deflate": {
+    "length": 29906021,
+    "sha256": "d35180ce89084d8a820bc747f8c8da1cda7a793563ce8b27305664f28e629f43"
+  },
+  "start.deflate": {
+    "length": 19922944,
+    "sha256": "883cf25c973bcb81e0133995f5825f6df0e9b432396c154c558998829db9825f"
+  }
+}

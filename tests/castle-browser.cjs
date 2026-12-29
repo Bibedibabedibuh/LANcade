@@ -439,7 +439,17 @@ async function expansion(a,b,snap){
  await a.locator('[data-cmd=hero]').click()
  await a.locator('[data-cmd="open gear"]').click()
  await a.locator('[data-cmd="build 15"]:disabled').waitFor()
- await a.locator('#top [data-cmd="open castle"]').click()
+ // Hold the real pointer over a countdown update. Replacing the whole top bar
+ // during this interval used to lose both focus and the final click.
+ const castleButton=a.locator('#top [data-cmd="open castle"]')
+ await castleButton.focus()
+ await castleButton.hover()
+ await host.mouse.down()
+ try{
+  const time=await a.locator('#top .waveGroup').innerText()
+  await host.waitForFunction(old=>window.frames[0].document.querySelector('#top .waveGroup').innerText!==old,time)
+  assert.ok(await castleButton.evaluate(el=>document.activeElement===el),'Schloss verliert beim Taktwechsel den Fokus')
+ }finally{await host.mouse.up()}
  await a.locator('#panel [data-cmd="expand 1"]:disabled').waitFor()
  await snap('ausbauplan')
  await a.locator('[data-cmd="open curse"]').click()

@@ -20,7 +20,10 @@ async function test(){
   await page.goto(url)
   const pictures=await page.evaluate(async()=>{
     const {WarView}=await import('/thronewars/war-view.js')
-    const {formation,fortStages}=await import('/thronewars/kingdoms.js')
+    const {formation,fortStages,troops,colors}=await import('/thronewars/kingdoms.js')
+    const {champions}=await import('/thronewars/champions.js')
+    const {meleeFrames}=await import('/castle/melee.js')
+    const {GroundBuffer,groundTiles,tileMap}=await import('/castle/tiles.js')
     const {fighter}=await import('/thronewars/arsenal.js')
     const {chestSprite,drawChest}=await import('/thronewars/treasure.js')
     const {readPitch}=await import('/castle/perspective.js')
@@ -31,6 +34,26 @@ async function test(){
     const v=new WarView(canvas,mini,()=>{})
     const check=(test,msg)=>{if(!test)throw Error(msg)}
     const shots={}
+    // A changed view must redraw immediately. Only the next stationary frame
+    // populates the cache, preserving the map's static building clearings.
+    {
+      const target=document.createElement('canvas'),buffer=new GroundBuffer(256)
+      target.width=target.height=16
+      const c=target.getContext('2d')
+      let n=0,sites=[]
+      const tiles={draw(g,x,y,w,h,actual){
+        check(actual===sites,'Lichtungen bei der Kachelzeichnung')
+        n++;g.fillStyle='#ff0000';g.fillRect(2,2,3,3)
+      }}
+      const paint=()=>buffer.draw(tiles,c,0,0,16,16,sites)
+      paint();paint();c.clearRect(0,0,16,16);paint()
+      check(n===2&&c.getImageData(3,3,1,1).data[0]===255,'Warmer Geländecache')
+      sites=[{x:1,y:1}];paint()
+      c.translate(1,0);paint();paint()
+      check(n===5&&buffer.valid,'Neue Lichtung und Kamerabewegung')
+      target.width=17;paint();paint()
+      check(n===7&&!buffer.buffer,'Keine zweite Fläche oberhalb der Speichergrenze')
+    }
     const sheet=document.createElement('canvas'),tile=document.createElement('canvas')
     sheet.width=960;sheet.height=128*7
     tile.width=tile.height=160
@@ -72,6 +95,48 @@ async function test(){
       if(pose>=5)gallery.drawImage(tile,0,0,96,96,i*96,((row-40)*4+pose-5)*96,96,96)
     }
     shots.siege=sheet.toDataURL().split(',')[1]
+    // Compare actual cached frames to unbounded draws at the same foot point.
+    // The top of an axe or bow can extend well beyond half a sprite height.
+    function checkFrames(){
+      const full=document.createElement('canvas')
+      full.width=full.height=216
+      const ref=full.getContext('2d',{willReadFrequently:true})
+      ref.imageSmoothingEnabled=false
+      let box
+      const draw={beginPath(){},ellipse(){},fill(){},drawImage(img,x,y){
+        box={x,y,right:x+img.width,bottom:y+img.height}
+      }}
+      const figures=troops.flatMap((s,kind)=>s.row.map(row=>({row,kind})))
+      champions.forEach(({row},hero)=>figures.push({row,kind:5,hero}))
+      const previous=v.previous
+      let n=0
+      for(const {row,kind,hero} of figures){
+        const frames=meleeFrames(row)
+        const poses=new Set([0,1,2,3,4,...frames,...(champions[hero]?.cast??[])])
+        for(const pose of poses)for(let i=-4;i<4;i++){
+          const angle=i*Math.PI/4,index=frames.indexOf(pose)
+          const walk=pose>0&&pose<=4?9*(pose-1):0
+          const u=[-1,0,row,0,0,angle*100,walk,index<0?0:frames.length-1-index,100,0,kind,1,100,false,'',hero]
+          const old=[...u]
+          old[6]=pose>0&&pose<=4?walk-1:walk
+          old[7]=index===frames.length-1?1:0
+          v.previous=new Map([[-1,old]])
+          ref.clearRect(0,0,216,216);box=null
+          fighter(ref,row,pose,angle,108,108,kind===5?68:49,colors[v.room.slots[0].team],hero)
+          v.sprite(draw,u,1,108,108)
+          const a=ref.getImageData(0,0,216,216).data
+          let visible=false
+          for(let k=3;k<a.length;k+=4)if(a[k]){
+            const x=(k>>2)%216,y=Math.floor((k>>2)/216)
+            if(x<box.x||x>=box.right||y<box.y||y>=box.bottom)throw Error('Sprite-Grenze '+[row,hero,pose,i,x,y])
+            visible=true
+          }
+          check(visible,'Pose fehlt '+[row,hero,pose,i]);n++
+        }
+      }
+      v.previous=previous
+      check(n>=1120,'Alle Posen und Blickrichtungen')
+    }
     sheet.width=960
     for(const land of [0,1,2,3,4,5]){
       const slots=formation(land===0?12:2,2,false)
@@ -83,8 +148,33 @@ async function test(){
       const state={players,forts:v.map.castles.map(f=>({hp:f.max})),units,tick:100,shots:[]}
       v.update(state)
       v.home()
+      const grid=tileMap(v.map,land)
+      const standard=groundTiles(grid,v.clearings)
+      const varied=groundTiles(grid,v.clearings,true)
+      const repeat=groundTiles(grid,v.clearings,true)
+      check(varied.every((id,i)=>id===repeat[i]),'Reproduzierbare Kacheln '+land)
+      check(standard.some((id,i)=>id!==varied[i]),'Kachelvariation '+land)
       check(v.scene.depth,'WebGL2 '+land)
       if(!land){
+        checkFrames()
+        // The narrow buffer must sample the same shoreline even as ripple
+        // strips move across its limits. Compare real rendered pixels.
+        const {waterSurface}=await import('/castle/water.js')
+        const drawWater=crop=>{
+          const cv=document.createElement('canvas')
+          cv.width=600;cv.height=440
+          const c=cv.getContext('2d',{willReadFrequently:true})
+          const left=Math.round(v.map.W*.19)-300,top=360
+          c.translate(-left,-top)
+          c.fillStyle='#775631';c.fillRect(left,top,600,440)
+          const actors={heroes:[],mobs:[],pets:[],buildings:[]}
+          const view={left,top,w:600,h:440,reduced:{matches:false},lights:[]}
+          waterSurface(v.map,{crop})(c,view,actors,2830,1,new Map())
+          return c.getImageData(0,0,600,440).data
+        }
+        const original=drawWater(false),cropped=drawWater(true)
+        check(original.some((v,i)=>i%4===0&&v!==119),'Wasser im Bild')
+        check(original.every((v,i)=>Math.abs(v-cropped[i])<=1),'Reflexionen im schmalen Puffer')
         canvas.dispatchEvent(new WheelEvent('wheel',{shiftKey:true,deltaX:-160}))
         check(readPitch()===14,'Winkel speichern')
         for(let i=0;i<20;i++)v.scene.move(v,.06,null)
@@ -101,6 +191,21 @@ async function test(){
       }
       check(forecast(land,v.scene.state.wave).kind===['rain','snow','mist','embers','dust','ash'][land],'Wetter')
       const picture=()=>canvas.toDataURL().split(',')[1]
+      if(!land){
+        const remote=v.map.castles.find(b=>Math.abs(b.x-f.x)>1800)
+        const troop=[102,1,6,remote.x,remote.y,0,0,0,65,0,0,1,100]
+        v.update({...state,units:[...units,troop]})
+        const paint=v.paintFort,unit=v.unit
+        let fortSeen=false,unitSeen=false
+        v.paintFort=function(c,a){if(a.f===remote)fortSeen=true;paint.call(this,c,a)}
+        v.unit=function(c,a,...rest){if(a.u===troop)unitSeen=true;unit.call(this,c,a,...rest)}
+        v.draw(v.received+110)
+        check(!fortSeen&&!unitSeen&&v.current.has(102),'Entfernte Burg und Truppe nur aus der Ansicht auslassen')
+        v.focus(remote);v.draw(v.received+120)
+        check(fortSeen&&unitSeen,'Beim Kamerasprung sofort sichtbar')
+        delete v.paintFort;delete v.unit
+        v.update(state);v.home();v.draw(v.received+130)
+      }
       const fortBar=(level,fraction,color)=>{
         const {x,y,k}=v.scene.project(f.x,f.y)
         const foot=Math.round(y+fortStages[level-1].width*k*87/188)
@@ -136,6 +241,16 @@ async function test(){
       check(damage.map(b=>b.amount).join(',')==='-40,-16','Beide Burgtreffer bleiben einzeln')
       check(v.scene.numbers.length===3,'Gleich nummerierte Einheit bleibt getrennt')
       if(land<2)shots['fortDamage'+land]=picture()
+      if(!land){
+        const {x,y,z}=v
+        const calls=[]
+        const ink={canvas,save(){},restore(){},drawImage(tile){calls.push(tile)}}
+        v.fit()
+        v.scene.drawNumbers(ink,attackTime+200,[{f,width:156}])
+        check(calls.length===2,'Übersicht behält nur die beiden Burgtreffer')
+        v.focus({x,y});v.z=z;v.limit()
+        check(v.scene.numbers.length===3,'Zoom löscht keine Treffer')
+      }
       v.update(siege)
       check(v.scene.numbers.length===3,'Kein doppelter Burgschaden')
       v.draw(attackTime+2250)
@@ -224,7 +339,7 @@ async function test(){
         const hitTime=v.received
         v.draw(hitTime+270)
         shots.health=picture()
-        check(v.scene.numbers.map(b=>b.amount).join(',')==='-10,-8,18,24,-14,-76,2','Trefferfolge mit Schaden, Heilung und Gold')
+        check(v.scene.numbers.map(b=>b.amount).join(',')==='-18,18,24,-14,-76,2','Schaden je Einheit summiert, Heilung und Gold separat')
         const colorsAt=age=>{
           ink.clearRect(0,0,layer.width,layer.height)
           v.scene.drawNumbers(ink,hitTime+age)
@@ -236,11 +351,22 @@ async function test(){
           }
           return [red,green]
         }
-        const bright=colorsAt(270),faded=colorsAt(1950)
+        const bright=colorsAt(270)
+        const rowY=[]
+        v.scene.drawNumbers({canvas,save(){},restore(){},drawImage(tile,x,y){rowY.push(y)}},hitTime+275)
+        check(rowY.at(-1)<=rowY.at(-2)-23,'Gold bleibt über dem letzten Treffer')
+        const camera={x:v.x,y:v.y,z:v.z}
+        v.fit()
+        let visible=0
+        v.scene.drawNumbers({canvas,save(){},restore(){},drawImage(){visible++}},hitTime+320)
+        check(visible===1,'Gold bleibt in der Punktübersicht sichtbar')
+        v.focus(camera);v.z=camera.z;v.limit()
+        check(colorsAt(340).every(x=>x>0),'Schaden und Heilung nach Zoom wieder sichtbar')
+        const faded=colorsAt(1950)
         check(bright.every((value,i)=>value>faded[i]&&faded[i]>0),'Rot und Grün blenden aus '+bright+' / '+faded)
         v.draw(hitTime+2250)
         check(!v.scene.numbers.length,'Trefferfolge ausgeblendet')
-        // Record the actual glyph positions for two hits arriving in different packets.
+        // Check the actual glyphs, including hits split across network frames.
         const trace=ms=>{
           const output=[]
           const ctx={canvas,save(){},restore(){},drawImage(tile,x,y){
@@ -253,12 +379,24 @@ async function test(){
         v.update({...combat,tick:1204,cues:[['health',91,x,y,-15]]})
         const first=v.received
         const one=trace(first+220)
-        v.scene.receive({...combat,tick:1205,cues:[['health',91,x,y,-33]]},v.state,first+260,1)
-        const middle=trace(first+320),both=trace(first+510)
-        check(one.length===1&&both.length===2&&both[1].y<middle[1].y&&middle[1].y<one[0].y,'Älterer Treffer rückt nach oben')
-        check(both[0].font.includes('22px')&&both[1].font.includes('18px')&&both[0].alpha>both[1].alpha,'Neuster Treffer unten groß und hell')
+        const hit=(tick,ms,amount,dx=0)=>v.scene.receive(
+          {...combat,tick,cues:[['health',91,x+dx,y,amount]]},{...combat,tick:tick-1},first+ms,1)
+        hit(1205,260,-33)
+        const combined=trace(first+260)
+        check(combined.length===1&&combined[0].alpha===one[0].alpha&&v.scene.numbers[0].amount===-48,
+          'Schnelle Treffer ergeben eine durchgehend sichtbare Summe')
         v.draw(first+510)
         shots.sequence=picture()
+        hit(1206,760,-7,12)
+        check(v.scene.numbers.length===1&&v.scene.numbers[0].amount===-55&&v.scene.numbers[0].x===x+12,
+          '500 ms ab letztem Treffer und aktuelle Position')
+        hit(1207,1261,-4,12)
+        const middle=trace(first+1321),both=trace(first+1511)
+        check(v.scene.numbers.map(b=>b.amount).join(',')==='-55,-4','Nach 501 ms beginnt eine neue Summe')
+        check(one.length===1&&both.length===2&&both[1].y<middle[1].y&&middle[1].y<one[0].y,'Älterer Treffer rückt nach oben')
+        check(both[0].font.includes('22px')&&both[1].font.includes('18px')&&both[0].alpha>both[1].alpha,'Neuster Treffer unten groß und hell')
+        check(trace(first+2300).length===2,'Summe bleibt nach dem letzten Treffer lesbar')
+        check(trace(first+2971).length===1&&trace(first+3472).length===0,'Summen verblassen nach dem jeweils letzten Treffer')
         v.update({...state,chest,tick:200,units:[...units,hero]})
         const hp=v.scene.project(hero[3],hero[4])
         v.box={origin:{x:hp.x-65,y:hp.y-88},end:{x:hp.x+50,y:hp.y+15}}

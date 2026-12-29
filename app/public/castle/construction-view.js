@@ -1,6 +1,6 @@
 import {effect} from './art.js'
 
-export function meter(c,x,y,w,f,color){
+export function meter(c,x,y,w,f,color,wounded=false){
  const style=globalThis.lcPersonal?.bars
  if(style===2)w=Math.min(36,w*.8)
  if(style===1){
@@ -9,6 +9,13 @@ export function meter(c,x,y,w,f,color){
   return
  }
  if(w<40){
+  if(wounded&&!style){
+   const fill=Math.max(1,Math.round(w*f))
+   c.fillStyle='#100a10';c.fillRect(x-w/2-1,y-2,w+2,5)
+   c.fillStyle=color;c.fillRect(x-w/2,y-1,fill,3)
+   c.fillStyle='#fff5d982';c.fillRect(x-w/2,y-1,fill,1)
+   return
+  }
   c.fillStyle='#140d10';c.fillRect(x-w/2-1,y-1,w+2,4)
   c.fillStyle=color;c.fillRect(x-w/2,y,Math.round(w*Math.max(0,f)),2)
   return

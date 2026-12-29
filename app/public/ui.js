@@ -40,7 +40,8 @@ if(parent!==window)window.LANcadeAudio=parent.LANcadeAudio
 
 // The handheld also needs touch for game cards and room controls.
 if (!navigator.userAgent.includes('LANcadeHandheld/1')) {
-  const touchEnabled=e=>document.body.dataset.ui==='lobby'&&!e.target.closest?.('[data-game]')||
+  const touchEnabled=e=>e.target.closest?.('.room-rating')||document.body.dataset.ui==='jetoni'||
+    document.body.dataset.ui==='lobby'&&(!e.target.closest?.('[data-game]')||e.target.closest?.('[data-game="jetoni"] .enter'))||
     document.body.dataset.ui==='bugbusters'&&e.target.closest?.('#play:not([hidden]) :is([data-act],#switch)')
   const ignoreTouch=e=>{
     if(touchEnabled(e))return
@@ -78,9 +79,17 @@ if(parent!==window && parent.PARTY?.gameInfo){
   hint.popover='manual'
   document.body.append(hint)
   let current,timer,original
+  const liveTip=new MutationObserver(()=>{
+    if(current?.dataset.tip){
+      hint.textContent=current.dataset.tip
+      position(current)
+    }
+  })
   function hide(){
     clearTimeout(timer)
     if(!current)return
+    current.removeEventListener('wheel',scrollVoters)
+    liveTip.disconnect()
     if(hint.matches(':popover-open'))hint.hidePopover()
     if(original&&!current.hasAttribute('title'))current.title=original
     const ids=(current.getAttribute('aria-describedby')||'').split(' ').filter(id=>id&&id!==hint.id)
@@ -103,25 +112,44 @@ if(parent!==window && parent.PARTY?.gameInfo){
     timer=setTimeout(()=>{
       if(!el.isConnected||!el.getClientRects().length)return hide()
       el.setAttribute('aria-describedby',[(el.getAttribute('aria-describedby')||''),hint.id].join(' ').trim())
-      hint.textContent=text
-      hint.showPopover()
-      const box=el.getBoundingClientRect()
-      let x=box.left+(box.width-hint.offsetWidth)/2,y=box.top-9-hint.offsetHeight
-      // An open native picker is in the top layer. Leave its other rows readable.
-      if(el.tagName==='OPTION'){
-        const right=box.right+10,left=box.left-hint.offsetWidth-10
-        if(right+hint.offsetWidth<=innerWidth-6||left>=6){
-          x=right+hint.offsetWidth<=innerWidth-6?right:left
-          y=Math.max(6,Math.min(innerHeight-hint.offsetHeight-6,box.top+(box.height-hint.offsetHeight)/2))
-        }
+      const rating=!!el.closest('.room-rating,.card-rating')
+      hint.translate=!rating
+      hint.classList.toggle('rating-tip',rating)
+      hint.textContent=rating?el.dataset.tip:text
+      if(rating){
+        liveTip.observe(el,{attributes:true,attributeFilter:['data-tip']})
+        el.addEventListener('wheel',scrollVoters,{passive:false})
       }
-      hint.style.left=Math.max(6,Math.min(x,innerWidth-hint.offsetWidth-6))+'px'
-      hint.style.top=Math.max(6,y>=6?y:Math.min(innerHeight-hint.offsetHeight-6,box.bottom+9))+'px'
+      hint.showPopover()
+      hint.scrollTop=0
+      position(el)
     },e.type==='focusin'?80:360)
+  }
+  function position(el){
+    const box=el.getBoundingClientRect()
+    let x=box.left+(box.width-hint.offsetWidth)/2,y=box.top-9-hint.offsetHeight
+    // An open native picker is in the top layer. Leave its other rows readable.
+    if(el.tagName==='OPTION'||hint.classList.contains('rating-tip')&&hint.offsetHeight>innerHeight/3){
+      const right=box.right+10,left=box.left-hint.offsetWidth-10
+      if(right+hint.offsetWidth<=innerWidth-6||left>=6){
+        x=right+hint.offsetWidth<=innerWidth-6?right:left
+        y=Math.max(6,Math.min(innerHeight-hint.offsetHeight-6,box.top+(box.height-hint.offsetHeight)/2))
+      }
+    }
+    hint.style.left=Math.max(6,Math.min(x,innerWidth-hint.offsetWidth-6))+'px'
+    hint.style.top=Math.max(6,y>=6?y:Math.min(innerHeight-hint.offsetHeight-6,box.bottom+9))+'px'
   }
   for(const name of ['pointerover','focusin'])document.addEventListener(name,show)
   for(const name of ['pointerout','focusout'])document.addEventListener(name,e=>{
     if(current&&!current.contains(e.relatedTarget))hide()
   })
-  for(const name of ['scroll','resize','blur','pointerdown','keydown'])window.addEventListener(name,hide,true)
+  // Keep the pointer over the stars while scrolling a long list of voters.
+  function scrollVoters(e){
+    if(hint.scrollHeight<=hint.clientHeight||e.ctrlKey)return
+    e.preventDefault()
+    hint.scrollTop+=e.deltaY*(e.deltaMode===1?18:1)
+  }
+  for(const name of ['scroll','resize','blur','pointerdown','keydown'])window.addEventListener(name,e=>{
+    if(e.target!==hint)hide()
+  },true)
 })()

@@ -22,7 +22,7 @@ async function main(){
   const party=mode==='party'
   const games=party?schema.allOf.find(rule=>rule.if?.properties?.mode?.const==='single').else.properties.rounds.items.properties.gameId.enum
     :schema.$defs.round.properties.gameId.enum
-  check(games.length===(party?20:22)&&new Set(games).size===games.length)
+  check(games.length===(party?21:23)&&new Set(games).size===games.length)
   const players=profileTokens.map((_,i)=>({id:randomUUID(),device:randomUUID(),
     name:'Test '+(i+1),host:i===0,priority:i}))
   const ids=players.map(p=>p.id),sessions=[]

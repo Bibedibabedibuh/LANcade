@@ -9,11 +9,11 @@ const nativeFields={
   bugbusters:{shell:'prism',ghost:true},
   cableclash:{cableStyle:'classic',plugStyle:'rj45',highlight:'normal',nameTags:'own',gridStyle:'subtle'},
   kart95:{graphics:'deluxe',automatic:false},
-  triggerfriends:{gore:1,mouseAim:1,sensitivity:100},
+  triggerfriends:{gore:1,mouseAim:1,sensitivity:100,missionHelp:1},
   toyboxtnt:{gore:true}
 }
 const bridged={
- jetpackjumble:['contrast','large','opacity'],hoehenrausch:['contrast','landing','large','opacity'],rohrkrepierer:['say']
+ jetpackjumble:['contrast','large','opacity','nearby'],hoehenrausch:['contrast','landing','large','opacity'],rohrkrepierer:['say','compare']
 }
 const read=el=>el.type==='checkbox'?el.checked:el.tagName==='BUTTON'?el.ariaPressed==='true':el.value
 function apply(el,value){
@@ -165,7 +165,7 @@ export function personalSettings({id,party,personal,make,t}){
   }
   const headers={
     brickstorm:'Spielfeld|Playfield',triggerfriends:'Zieltest|Aim test',aimgott:'Fadenkreuz anpassen|Crosshair style',
-    jetoni:'Dein Automat|Your cabinet',panic:'Spielfeld|Playfield',motocross:'Rennansicht|Race view',
+    jetoni:'Dein Automat|Your cabinet',panic:'Spielfeld|Playfield',funtracks:'Rennansicht|Race view',motocross:'Rennansicht|Race view',
     rtminigolf:'Dein Ball|Your ball',rohrkrepierer:'Dein Panzer|Your tank',toyboxtnt:'Deine Bomben|Your bombs',
     kart95:'Rennansicht|Race view',jumpprix:'Darstellung|Display',castle:'Darstellung|Display',
     thronewars:'Darstellung|Display',bugbusters:'Darstellung|Display'

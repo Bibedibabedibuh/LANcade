@@ -1,4 +1,4 @@
-import {END,achievements,comboTiers,stageOf,trailAt,hallTicks,powerFor,sprintOpen} from '../../public/jetpackjumble/rules.js'
+import {END,achievements,comboTiers,stageOf,trailAt,hallTicks,powerFor,sprintOpen,lockTicks} from '../../public/jetpackjumble/rules.js'
 
 export function flash(p,t,text){
   p.flash=text;p.flashAt=t
@@ -56,14 +56,19 @@ export function projectile(p,t,impact){
   const shot=p.shot
   if(!shot)return
   // Track for 0.6 s, then lock the height for a full second to allow a dodge.
-  if(t<shot.at-62)shot.y=p.y
+  if(t<shot.at-lockTicks)shot.y=p.y
   if(t<shot.at)return
   p.shot=null
   if(Math.abs(p.y-shot.y)>2.35){
     p.dodges++;p.escapes++
     if(Math.abs(p.y-shot.y)<3.5&&p.guard<=t)closeCall(p,{kind:'rocket'},t)
     else flash(p,t,'AUSGEWICHEN!')
-  }else impact(p,t)
+    return 'dodged'
+  }else{
+    const outcome=impact(p,t)
+    if(p.hit===t)p.lesson??={at:t,kind:'rocket'}
+    return outcome
+  }
 }
 export function special(p,a,t){
   switch(a.kind){
@@ -145,6 +150,9 @@ export function draft(players,p,t){
     clear()
     return
   }
+  if(p.chain>=9&&source!==p.source&&players.some(o=>o.slot===p.source&&!o.dnf&&o.online!==false)){
+    p.lesson??={at:t,kind:'wake'}
+  }
   p.chain=source<0?0:source===p.source?p.chain+1:1
   p.source=source
   if(p.chain===18)p.drafts++
@@ -152,11 +160,16 @@ export function draft(players,p,t){
 export function milestones(players,p,t){
   if(p.wind>=t&&p.passTarget!=null){
     const other=players.find(o=>o.slot===p.passTarget)
-    if(other&&p.x>other.x){
+    if(other&&!other.dnf&&p.x>other.x){
       p.passes++;p.passTarget=null
-      flash(p,t,'ÜBERHOLT!')
+      // One immutable source per boost. Keep only the latest cue and at
+      // most one counter per opponent, including across reconnects.
+      p.lastPass={slot:other.slot,at:t}
+      const duels=p.duels??={}
+      duels[other.slot]=(duels[other.slot]??0)+1
     }
   }
+  if(p.ride&&p.shot&&p.rideHelpUntil>t)p.rideHelpUntil=p.shot.at+120
   if(p.y===0)p.landed=true
   if(t%hallTicks===0){
     if(!p.landed)p.airHalls++

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>LANcade · Party</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--mint:#50f5c6;--sub:#b3c2de;--line:#354160;font:clamp(14px,3.2vw,24px) system-ui;color:#f5f7ff}
+body{height:100vh;margin:0;padding:3.5vw;display:flex;flex-direction:column;gap:2.4vw;background:radial-gradient(ellipse at 92% -10%,#133b48,transparent 58%),linear-gradient(145deg,#191932,#090d1c 75%);user-select:none;overflow:hidden}
+header,.row,footer,nav,.line{display:flex;align-items:center;gap:2vw;min-width:0}
+header{height:7vw}
+header b{font-style:italic;letter-spacing:-.06em;font-size:1.55rem;font-weight:950}
+header b i{color:var(--mint)}
+#mode{margin-left:auto;font-size:.81rem;font-weight:750;color:var(--mint);letter-spacing:.06em;text-transform:uppercase}
+#mode:before{content:'';display:inline-block;width:.58em;height:.58em;background:currentColor;border-radius:100%;margin-right:.5em;box-shadow:0 0 .6em currentColor}
+#hero{border:1px solid #395574;background:linear-gradient(110deg,#223058,#113643);border-radius:1rem;padding:.85rem 1rem;position:relative;overflow:hidden}
+#hero:after{content:'';position:absolute;inset:0 0 0 63%;background:repeating-linear-gradient(120deg,transparent 0 11px,#5efedf12 12px 17px);pointer-events:none}
+#title{font-weight:850;font-size:1.42rem;line-height:1.18}
+#meta{font-weight:550;font-size:.92rem;margin-top:.32rem;color:#c3d6f1}
+#title,#meta,.name,.desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+button,a{flex:1;min-width:0;border:1px solid var(--line);border-radius:.7rem;display:flex;align-items:center;justify-content:center;text-decoration:none;background:#1a253e;color:#eef3ff;padding:.65rem .28rem;min-height:2.85rem;font:inherit;font-weight:700;touch-action:manipulation}
+button:active,a:active{background:#36476a}
+nav{gap:.35rem}
+nav button{background:transparent;color:var(--sub);border-color:transparent;font-size:.95rem}
+[aria-pressed=true],#ready{background:var(--mint);color:#071e22}
+main{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.line,.row{background:#151e35;border:1px solid #2d3956;border-radius:.76rem;padding:.6rem .76rem;min-height:3.45rem;margin-bottom:.4rem}
+.row{justify-content:flex-start}
+.initial{display:grid;place-items:center;flex:none;width:2.25rem;height:2.25rem;background:#28395a;color:#a6d7ff;font-weight:900;border-radius:.6rem}
+.self .initial{background:#264b49;color:var(--mint)}
+.info{flex:1;min-width:0}
+.name{font-weight:760}
+.desc,small{font-size:.84rem;color:var(--sub)}
+.tag{color:var(--mint);font-size:.88rem;font-weight:750}
+.wait{color:#ffd579}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+#list a{display:block;padding:.76rem;margin:0;background:linear-gradient(120deg,#1d2845,#151f37);border-left:3px solid #84bcff}
+#list a.open{border-left-color:var(--mint)}
+#list .desc{font-weight:550;margin-top:.25rem}
+a[aria-disabled=true]{opacity:.5;pointer-events:none}
+.msg{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.3}
+.key{color:var(--mint);margin-left:auto;font-weight:850;text-align:right}
+.empty{text-align:center;color:var(--sub);line-height:1.6;padding:6vw 4vw}
+footer:empty{display:none}
+footer a{background:#27375a}
+footer a:first-child{color:var(--mint)}
+#ready{color:#072321}
+#ready.done{color:var(--mint);background:#193b3d;border-color:#388575}
+@media(max-aspect-ratio:1/1){#list{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><b><i>LAN</i>cade</b><div id="mode">Verbinde …</div></header>
+<div id="hero"><div id="title">Party-Lobby</div><div id="meta">Warte auf den Hauptbildschirm …</div></div>
+<nav id="tabs"></nav>
+<main id="content"></main>
+<footer id="actions"></footer>
+<script>
+'use strict'
+const get=id=>document.getElementById(id)
+let data,tab='',lastGame,previous='',stamp='',buttons=''
+function node(tag,cls,text){
+  const n=document.createElement(tag)
+  n.className=cls
+  if(text!=null)n.textContent=text
+  return n
+}
+function action(id,label){
+  const a=node('a','',label)
+  a.href='https://panel.invalid/'+id
+  return a
+}
+function render(){
+  const d=data
+  const ingame=!!d.game
+  get('mode').textContent=d.offline?'Offline':!d.online?'Verbinde …':d.host?'LAN · Host':'LAN · Gast'
+  get('title').textContent=ingame?d.title:d.session?'Party-Session':d.offline?'Spiel auswählen':'Party-Lobby'
+  get('meta').textContent=d.locked?'Weiter auf dem Hauptbildschirm':ingame?
+    [d.watching?'Zuschauer':d.canReady?'Bereit '+d.count:d.phase==='finished'?'Runde beendet':d.phase==='running'?'Im Spiel':d.seats&&d.seats+' Plätze',d.leader&&'Raumleitung · '+d.leader].filter(Boolean).join('   /   ')||d.name:
+    d.offline?d.games.length+' Spiele · '+d.name:d.address?(d.host?'Gästeadresse   ':'Verbunden mit   ')+d.address:'Profil oben auswählen'
+  const tabs=[['people','Spieler '+d.players.length]]
+  if(ingame)tabs.push(['controls','Tasten'])
+  else if(d.games.length)tabs.push(['games','Spiele'])
+  if(!d.offline)tabs.push(['chat','Chat'])
+  if(d.game!==lastGame||!tabs.some(([key])=>key===tab))tab=d.offline?(ingame?'controls':'games'):'people'
+  if(d.phase==='running'&&previous!=='running'&&d.controls.length)tab='controls'
+  lastGame=d.game;previous=d.phase
+  const navKey=JSON.stringify([tabs,tab])
+  if(get('tabs').dataset.key!==navKey){
+    get('tabs').dataset.key=navKey
+    get('tabs').replaceChildren(...tabs.map(([key,title])=>{
+      const b=node('button','',title)
+      b.setAttribute('aria-pressed',String(tab===key))
+      b.onclick=()=>{tab=key;render()}
+      return b
+    }))
+  }
+  const main=get('content')
+  const rows=tab==='people'?d.players:tab==='chat'?d.messages:tab==='games'?d.games:d.controls
+  const key=JSON.stringify([tab,rows,d.locked])
+  if(stamp!==key){
+    const same=main.dataset.tab===tab
+    const scroll=same?main.scrollTop:0
+    stamp=key;main.dataset.tab=tab
+    const box=node('div','')
+    if(tab==='games')box.id='list'
+    for(const entry of rows){
+      if(tab==='controls'){
+        const line=node('div','line')
+        line.append(node('span','',entry[0]),node('span','key',entry[1]))
+        box.append(line)
+      }else if(tab==='games'){
+        const a=action('game-'+entry.id,'')
+        a.className=entry.open?'open':''
+        a.setAttribute('aria-disabled',String(d.locked||entry.disabled))
+        a.append(node('div','name',entry.title),node('div','desc',entry.open?entry.action:entry.info))
+        box.append(a)
+      }else if(tab==='chat'){
+        const row=node('div','row'),info=node('div','info')
+        info.append(node('div','tag',entry.name+' · '+(entry.room?'Raum':'Lobby')),node('div','msg',entry.text))
+        row.append(info);box.prepend(row)
+      }else{
+        const row=node('div',entry.self?'row self':'row'),info=node('div','info')
+        info.append(node('div','name',entry.name+(entry.self?'  ·  Du':'')),node('div','desc',entry.status))
+        row.append(node('span','initial',Array.from(entry.name||'?')[0].toUpperCase()),info)
+        if(entry.ready!=null)row.append(node('span',entry.ready?'tag':'tag wait',entry.ready?'✓ Bereit':'Wartet'))
+        else if(entry.host)row.append(node('span','tag','Host'))
+        box.append(row)
+      }
+    }
+    if(!rows.length)box.append(node('div','empty',tab==='chat'?'Noch keine Nachrichten':tab==='controls'?'Die Tastenbelegung kannst du oben öffnen.':'Warte auf Spieler …'))
+    main.replaceChildren(box);main.scrollTop=scroll
+  }
+  const footer=get('actions')
+  const foot=JSON.stringify([tab,d.locked,!!d.name,!!d.address,d.canReady,d.ready])
+  if(buttons!==foot){
+    buttons=foot;footer.replaceChildren()
+    if(!d.locked&&d.name){
+      if(tab==='chat')footer.append(action('chat','Chat oben öffnen'))
+      else if(d.address)footer.append(action('invite','Einladen'))
+      if(tab==='controls'||d.offline)footer.append(action('keys','Belegung'))
+      if(d.canReady){
+        const ready=action('ready',d.ready?'✓ Bereit':'Bereit')
+        ready.id='ready';ready.classList.toggle('done',d.ready)
+        footer.append(ready)
+      }
+    }
+    footer.hidden=!footer.childElementCount
+  }
+}
+window.update=value=>{data=value;render()}
+</script></body></html>

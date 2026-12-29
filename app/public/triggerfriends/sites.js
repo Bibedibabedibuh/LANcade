@@ -24,8 +24,12 @@ export function paintSite(m,c,tile,pool){
     for(let i=0;i<w-.18;i+=.38)rect('#192734',x+i,y,.17,d)
   }
   function stream(x,y,w,h){
-    area(9,x,y,w,h)
+    tile(9,x*a,y*b,w*a,h*b,3,true)
     rect('#0d6369dd',x,y,w,h)
+    const bank=c.createLinearGradient(x*a,0,(x+w)*a,0)
+    for(const [offset,color] of [[0,'#051324d9'],[.16,'#052a4688'],[.6,'#39d8be33'],[.9,'#0c354949'],[1,'#0b1720df']])
+      bank.addColorStop(offset,color)
+    rect(bank,x,y,w,h)
     for(let j=0;j<h*15;j++)rect('#87e8de45',x+(j*.653%1)*(w-.51),y+j/15,.12+(j%8)*.055,.029)
     for(let i=0;i<h*7;i++){
       const u=x+.12+(i*.728%1)*(w-.57)
@@ -60,7 +64,8 @@ export function paintSite(m,c,tile,pool){
       rect('#0e203c55',0,0,56,28)
       for(const y of [2.4,11.9,15.9,25.3])stripe(5,y,45,.21)
       for(const y of [7,21]){
-        pool(43*a,y*b,7,'#5cf5ff88')
+        const site=m.targets?.[y===7?0:1]
+        pool(site?.x??43*a,site?.y??y*b,7,'#5cf5ff88')
         stencil('CORE 0'+(y===7?1:2),28,y+1.6,.79)
       }
       break
@@ -144,7 +149,7 @@ export function paintSite(m,c,tile,pool){
 }
 
 export function buildSite(m,kit){
-  const {box,cyl,line,decal,vehicle,plant,light}=kit
+  const {box,cyl,line,decal,vehicle,plant,light,tileRoof,hoop}=kit
   const a=m.W/56,b=m.H/28,theme=sites[m.name]
   const coal=0x202c38,rust=0xb45531,steel=0x8294a0,cream=0xfff1d0,amber=0xffb539
   const sides=[-1,1],blues=[0x3f849b,0x53885f,0xbd5038,0xe29b38]
@@ -186,17 +191,24 @@ export function buildSite(m,kit){
     const n=Math.max(2,Math.ceil(d/.58))
     for(let j=0;j<n;j++){
       const dz=Math.min(j,n-1-j)*.16
-      box(x,y-d/2+(j+.5)*d/n,h,w+.23,d/n+.035,dz+.13,i%2?0xe19572:0xce7654,1)
+      box(x,y-d/2+(j+.5)*d/n,h,w+.23,d/n+.035,dz+.13,(i+j)%3?0xe5a888:0xd08b67,tileRoof)
       box(x,y-d/2+(j+1)*d/n,h+dz+.08,w+.24,.055,.06,0x98442b)
     }
-    box(x,y,h+.16*Math.floor((n-1)/2)+.13,w+.22,.19,.15,0xe49d73)
+    const ridge=h+.16*Math.floor((n-1)/2)+.13
+    box(x,y,ridge,w+.22,.19,.15,0xe49d73)
+    for(let edge=.42;edge<w;edge+=.6)box(x+edge-w/2,y,ridge,.043,.205,.157,0x964626)
     if(w>3&&d>2){
       for(const s of sides){
         box(x+s*(w/2-.14),Y,.02,.26,.21,h,cream,10)
         box(x+s*(w/2-.14),Y,.05,.33,.31,.23,cream,10)
       }
-      box(x+w*.28,y,h,.57,.53,1.28,cream,15)
-      box(x+w*.28,y,h+1.28,.73,.68,.13,rust)
+      const stack=x+w*.28
+      box(stack,y,h,.57,.53,ridge-h+.78,cream,15)
+      box(stack,y,ridge+.78,.73,.68,.13,rust)
+      for(const s of sides){
+        cyl(stack+s*.16,y,ridge+.91,.26,.26,.21,0xbb6a43)
+        cyl(stack+s*.16,y,ridge+1.12,.17,.17,.012,coal)
+      }
     }
   }
   function stall(x,y,w,d,i){
@@ -256,13 +268,26 @@ export function buildSite(m,kit){
       box(x,y,0,w,d,.38,steel,5)
       cyl(x,y,.38,size,size,h,0xaec4c7,4)
       for(const z of [.53,h-.16,h+.31])cyl(x,y,z,size+.1,size+.1,.125,coal)
-      cyl(x,y,h+.45,size*.89,size*.89,.14,0x68def8,-3)
-      cyl(x,y,h+.61,size*.79,size*.79,.09,coal)
+      cyl(x,y,h+.45,size*.94,size*.94,.14,0x445462,5)
+      cyl(x,y,h+.59,size*.84,size*.84,.034,0x68def8,-3)
+      cyl(x,y,h+.624,size*.79,size*.79,.078,0x142232)
+      for(let j=0;j<12;j++){
+        const angle=(j+.5)*Math.PI/6
+        const u=x+Math.cos(angle)*size*.443,v=y+Math.sin(angle)*size*.443
+        box(u,v,h+.594,size*.035,size*.146,.065,j%3?steel:amber,-1,-angle)
+      }
       for(let j=0;j<9;j++){
         const t=j*Math.PI*2/9
-        box(x+Math.cos(t)*size*.23,y+Math.sin(t)*size*.23,h+.71,size*.32,size*.089,.05,steel,-1,-t+.38)
+        const u=x+Math.cos(t)*size*.23,v=y+Math.sin(t)*size*.23
+        box(u,v,h+.71,size*.32,size*.089,.05,steel,-1,-t+.38)
+        box(u,v,h+.76,size*.31,size*.027,.02,0xc0d8dd,-1,-t+.46)
       }
       cyl(x,y,h+.75,size*.24,size*.24,.08,amber)
+      cyl(x,y,h+.83,size*.173,size*.173,.06,coal)
+      cyl(x,y,h+.89,size*.12,size*.12,.07,0x8eabb7,4)
+      // Thin guard hoops above the impeller, sharing the metal batch.
+      for(const diameter of [.45,.718])hoop(x,y,h+.97,size*diameter,coal)
+      for(const side of sides)box(x,y,h+.98,size*.83,.059,.054,coal,-1,side*.785)
     }else{
       box(x,y,0,w,d,1.94,0x9ca8af,4)
       box(x,y,.25,w+.07,d+.07,.28,i%2?amber:0x227ca0)
@@ -321,6 +346,10 @@ export function buildSite(m,kit){
         box(x,Y,.05,w,d/n-.075,.47,0x1e3657)
         box(x-w*.37,Y,.49,w*.22,d/n-.06,1.09,0x3c638b)
         box(x-w*.37,Y,1.54,w*.24,d/n-.23,.095,cream)
+        for(const s of sides){
+          box(x-w*.33,Y+s*d/n*.35,1.19,w*.27,.137,.37,0x29466a)
+          box(x+w*.2,Y+s*d/n*.29,.59,w*.35,.063,.065,0x355173)
+        }
         for(const s of sides)box(x,Y+s*(d/n*.46),.54,w*.82,.067,.24,steel)
       }
     }else{

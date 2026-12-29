@@ -1,17 +1,14 @@
 // Headless Chrome, local server or packaged EXE, simulated standard gamepads.
 const {chromium}=require('playwright')
-const {spawn}=require('node:child_process')
+const {startServer}=require('./kickring-server.cjs')
 const {setTimeout:wait}=require('node:timers/promises')
 const path=require('node:path')
 const assert=require('node:assert/strict')
 const file=process.argv.slice(2).find(arg=>arg.endsWith('.exe'))
 const exe=file&&path.resolve(file)
-const source=path.resolve(__dirname,'../app/server.mjs')
-const server=spawn(exe||process.execPath,exe?['--test']:[source,'--test'],{windowsHide:true})
-let browser,log=''
+const server=startServer(exe)
+let browser
 const errors=[]
-server.stdout.on('data',d=>log+=d)
-server.stderr.on('data',d=>log+=d)
 async function until(fn,label){
  for(let i=0;i<300;i++){
   if(errors.length)throw Error(errors.join('\n'))
@@ -19,7 +16,7 @@ async function until(fn,label){
   if(result)return result
   await wait(50)
  }
- throw Error('Timeout: '+label+' '+log)
+ throw Error('Timeout: '+label+' '+server.log())
 }
 async function player(url,name,host,watching=false){
  const page=await browser.newPage({viewport:{width:1440,height:900}})
@@ -46,7 +43,13 @@ async function player(url,name,host,watching=false){
  await page.click('[data-game=kickring] .enter')
  const frame=page.frameLocator('iframe')
  const el=id=>frame.locator('#'+id)
- await el(watching?'hud':host?'start:enabled':'start:disabled').waitFor()
+ if(watching||host)await el(watching?'hud':'start:enabled').waitFor()
+ else{
+  // The shared room dock hides the host action from guests once mounted.
+  await el('readyToggle:enabled').waitFor()
+  await el('start:disabled').waitFor({state:'attached'})
+  await el('start').waitFor({state:'hidden'})
+ }
  async function input(options={}){
   await el('pitch').evaluate((_,value)=>window.input(value),options)
   await wait(85)
@@ -200,18 +203,23 @@ async function rebind(h,g){
  console.log('PASS custom buttons, stick, swap, secondary, live hints, controls and guest isolation')
 }
 async function main(){
- const url=await until(()=>log.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0],'server')
+ const url=await server.ready
  browser=await chromium.launch({channel:'chrome',headless:true})
  const h=await player(url,'Anna',true)
  const g=await player(url.replace('127.0.0.1','localhost'),'Max',false)
  await g.tap(9)
  assert(!g.sent.some(m=>m.type==='start'))
  await configureMenus(h)
+ await h.el('goalMs [data-value="2050"].active').waitFor()
+ assert(await g.el('goalMs [data-value="1050"]').isDisabled())
+ await h.el('goalMs [data-value="1050"]').click()
+ await g.el('goalMs [data-value="1050"].active').waitFor()
  await h.tap(13)
  await h.tap(13)
  await h.input({axes:[0,0,1,0]})
  await h.input()
  await h.el('ballCount [data-value="2"].active').waitFor()
+ await h.el('goalOption').waitFor({state:'hidden'})
  await h.tap(12)
  await h.tap(12)
  await h.tap(14)
@@ -237,7 +245,9 @@ async function main(){
  await h.input({buttons:[1],axes:[.12,.1]})
  await wait(400)
  assert.equal(h.sent.filter(m=>m.tackle).length,1)
- assert.deepEqual(h.last(),{type:'input',x:0,y:0,a:false,shoot:false,tackle:false,run:false})
+ const packets=h.sent.filter(m=>m.type==='input')
+ assert(packets.every((m,i)=>Number.isSafeInteger(m.seq)&&m.seq>(packets[i-1]?.seq||0)))
+ assert.deepEqual(h.last(),{type:'input',round:1,seq:packets.at(-1).seq,x:0,y:0,a:false,shoot:false,tackle:false,run:false})
  await h.input({buttons:[0,7],axes:[1,0]})
  await h.input({connected:false})
  await until(()=>!h.last().a&&!h.last().run&&!h.last().x,'disconnect')
@@ -279,8 +289,19 @@ async function main(){
   await h.el('again').waitFor()
   await h.tap(0)
   await h.el('statistics').waitFor()
+  assert.equal(await h.el('statTable caption').textContent(),'Tore + Bonus − Gegentore = Punkte')
+  const balances=await h.el('statTable tbody tr').evaluateAll(rows=>rows.map(r=>r.cells[2].textContent))
+  assert(balances.length>=2)
+  for(const text of balances){
+   const parts=text.match(/^(\d+) \+ (\d+) − (\d+) = (−?\d+)$/)
+   assert(parts,text)
+   assert.equal(+parts[1]+Number(parts[2])-parts[3],Number(parts[4].replace('−','-')))
+  }
   await h.tap(7)
   await h.el('statistics').waitFor({state:'hidden'})
+  // The result screen starts a fresh readiness vote for the rematch.
+  await h.el('readyAll:enabled').click()
+  await h.page.waitForFunction(()=>PARTY.ready?.all)
   await h.tap(2)
   await h.el('results').waitFor({state:'hidden'})
   await h.el('hud').waitFor()
@@ -329,5 +350,5 @@ async function main(){
  assert.deepEqual(errors,[])
  console.log('PASS Kickring gamepad: setup, host/guest, movement, actions, disconnect, ranks, pause, help and keyboard')
 }
-main().catch(e=>{console.error(e,errors,log);process.exitCode=1})
- .finally(async()=>{await browser?.close();server.kill()})
+main().catch(e=>{console.error(e,errors,server.log());process.exitCode=1})
+ .finally(async()=>{await browser?.close();await server.close()})

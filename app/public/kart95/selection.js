@@ -305,7 +305,12 @@ export function selections(send){
   }
   picker.onchange=()=>showPack(packs.find(p=>p.id===picker.value))
   const current=()=>showPack(packs.find(p=>p.id===cupFor(s.track).pack),s.track)
-  function openCourses(title,confirm,canConfirm=host){
+  function openCourses(title,confirm,canConfirm=host,ballotRound=null){
+    $('abstainTrack').hidden=ballotRound==null
+    $('abstainTrack').onclick=ballotRound==null?null:()=>{
+      send({type:'seriesAbstain',round:ballotRound})
+      courses.close()
+    }
     $('pickCup').textContent=title
     $('confirmTrack').hidden=!canConfirm
     $('confirmTrack').textContent=confirm
@@ -323,7 +328,7 @@ export function selections(send){
       send({type:state.ballot?'seriesVote':'seriesTrack',round:state.round,track})
       courses.close()
     }
-    openCourses('Rennen '+(state.ballot?.raceNumber??state.heat+2)+' / '+s.seriesCount+' · Strecke wählen',state.ballot?'Vorschlagen':'Rennen starten',true)
+    openCourses('Rennen '+(state.ballot?.raceNumber??state.heat+2)+' / '+s.seriesCount+' · Strecke wählen',state.ballot?'Vorschlagen':'Rennen starten',true,state.ballot?state.round:null)
   }
   for(const b of document.querySelectorAll('[data-cmd=close]'))b.onclick=()=>b.closest('dialog').close()
   function updateSelections(settings,p,isHost,players){

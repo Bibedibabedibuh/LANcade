@@ -64,11 +64,16 @@ function relief(c,model,bank=0,palette=paints,flight=false){
     // the shaded sides, with a thin dark seam under raised armour.
     const lip=flight&&[i-1,i+1,i-n,i+n].some(j=>skin[j]>=0&&height[j]-z>1.65)
     const bounce=flight?(1-dot)*occlusion:0
+    // Broken sky band on polished panels and a sharper horizon on glass.
+    const band=flight&&metal?Math.max(0,1-Math.abs(dy+.12+dx*.17)*5)*occlusion:0
+    const glass=flight&&k===8?Math.max(0,1-Math.abs(dy+.33)*3.1):0
     for(let b=0;b<3;b++){
       let value=palette[k][b]*l+glint*(.97+b*.04)
       if(flight){
         if(!metal&&k!==8&&k!==10)value=palette[k][b]*(.26+.89*dot)*occlusion+glint*.48
         value=(value+bounce*(16+b*7))*(lip?.73:1)
+        if(!lip)value+=band*(10+8*b)+glass*(40+22*b)
+        if(lower&&metal)value+=bounce*(12+b*15)
       }
       out.data[i*4+b]=Math.round(value*(lower?.64:1)/5)*5
     }

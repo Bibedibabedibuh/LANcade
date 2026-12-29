@@ -4,6 +4,7 @@ import {trapImpact,rivalImpact} from '../../public/kart95/physics.js'
 import {addProjectile,moveHazard} from './rivals.mjs'
 import {advancePlaced,touchesPlaced} from './match.mjs'
 import {ticks} from '../../public/kart95/rules.js'
+import {itemLocked,canTrail} from '../../public/kart95/item-input.js'
 import {LEFT,RIGHT,FIRE,BACK,cancelDrift,classicOrder,classicItems,stolenIcon,explosion} from '../../public/kart95/track-core.js'
 
 export const distance=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2
@@ -13,6 +14,18 @@ export const racing=p=>onCourse(p)&&p.finish==null
 const unprotected=(p,rival=false)=>!p.crush&&!p.mega&&!p.rocket&&!p.star&&!p.ghost&&(!p.shield||rival&&p.rescueShield===p.shield)
 const exposed=p=>racing(p)&&unprotected(p)
 export const vulnerable=p=>exposed(p)&&!p.air
+// Hit.asm crash_win_star -> crash_lost_item. The weapon loses its
+// hitbox immediately. The kart keeps its trajectory, inventory and coins.
+export function starBlock(r,p,o){
+  if(!p.star||p.ghost)return false
+  p.blockHit=r.tick
+  if(o){
+    o.flight=o.z??0
+    o.vz=256
+    o.target=0
+  }
+  return true
+}
 const triple=k=>k>=4&&k<=7
 export const slotFree=p=>!p.item&&!p.pending&&p.cycle==null&&p.stolen==null
 // Rows in the GP table are midfield, first lap/leader and back half.
@@ -41,9 +54,10 @@ export function promote(r,p){
   if(p.reserveRoll>0){p.pending=p.reserve;p.roll=p.reserveRoll}
   else equip(p,p.reserve)
   p.promoted=r.tick
-  delete p.reserve;delete p.reserveRoll
+  delete p.reserve;delete p.reserveRoll;delete p.reserveRouletteAt
 }
 export function equip(p,kind){
+  delete p.rouletteAt
   const double=kind>=32&&kind<=35
   if(double)kind-=28
   p.trailing=0;p.item=kind;p.ammo=!kind?0:triple(kind)||kind===14&&!p.deluxeItems?3:kind===9?(p.deluxeItems?2:10):1;p.expiry=0
@@ -70,14 +84,14 @@ export function advanceItemGuard(p){
 }
 // Timestamp on both seats so a hit between LAN snapshots is audible
 // at the kart and to the firing player, including the last hit of a heat.
-export function itemFeedback(r,p,owner,kind){
+export function itemFeedback(r,p,owner,kind,thrown=false){
   const sound=[3,5,6,12,17,27].includes(kind)?'shellhit':'itemspin'
   p.itemHit=r.tick;p.hitSound=sound
   if(owner&&owner!==p){owner.strike=r.tick;owner.strikeSound=sound}
   if(!r.settings.preset)return
   recovery(r,p,owner)
   if(r.looseCoins&&(kind===16||p.cpuStart))p.shellLoss=true
-  if(r.settings.bonusAwards&&owner&&owner!==p&&[3,5,6,9,17].includes(kind))owner.directHits=(owner.directHits||0)+1
+  if(thrown&&r.settings.bonusAwards&&owner&&owner!==p&&countsAsThrow(kind))owner.directHits=(owner.directHits||0)+1
 }
 export function scoreHit(p,owner){
   if(p.balloons!=null){
@@ -86,11 +100,11 @@ export function scoreHit(p,owner){
   }
   if(owner&&owner!==p)owner.hits++
 }
-export function hit(p,owner,r){
+export function hit(p,owner,r,glance=0){
   if(ally(p,owner)||!vulnerable(p))return false
   cancelDrift(p)
   if(p.trailing)equip(p,0)
-  p.spin=38;p.shield=102;p.v*=.34;p.boost=0
+  p.spin=38-Math.round(30*glance);p.shield=102;p.v*=.34+.56*glance;p.boost=0
   if(owner&&r?.looseCoins)r.policy.spillCoins(r,p)
   else p.coins=Math.max(0,p.coins-4)
   scoreHit(p,owner)
@@ -139,10 +153,13 @@ export function startMushroom(r,p){
     p.heading=p.dir
   }
 }
+// Only launched items enter the ratio. Orbit contacts and lightning
+// traps share their item IDs but never consumed a throw.
+const countsAsThrow=kind=>[3,5,6,9,17].includes(kind)
 // Ground activations never borrow the inventory, even for one tick.
-export function fire(r,p,back,ground=0){
+export function fire(r,p,back,ground=0,horns){
   const k=ground||p.item
-  if(r.settings.bonusAwards&&[3,5,6,9,17].includes(k))p.shots=(p.shots||0)+1
+  if(r.settings.bonusAwards&&countsAsThrow(k))p.shots=(p.shots||0)+1
   if(k===1){
     // The step following item use consumes the first timer unit.
     startMushroom(r,p)
@@ -161,7 +178,10 @@ export function fire(r,p,back,ground=0){
     // Effect.asm muteki_entry only sets invincibility, leaving the
     // independent lightning timer at $84 intact in the original game.
     if(!p.lightning||r.settings.enabled!==classicItems){p.mini=0;p.lightning=false}
-    // Each activation restarts the shared theme, even during another star.
+    // Keep the SNES shared command for reference playback. LAN clients
+    // need the personal onset even when a second kart activates later.
+    p.starAt=r.tick
+    delete p.starEnd
     // Two simultaneous commands share an onset, two ticks later in the SPC.
     r.starMusic={tick:r.tick,delay:r.starMusic?.tick===r.tick?7:5,active:true}
     p.starClock=((r.starPhase??r.matchClock??r.road.art?.matchClock??0)+r.tick-1)&7
@@ -203,14 +223,14 @@ export function fire(r,p,back,ground=0){
       equip(q,0)
       return
     }
-  }else if(k===2||k===3||k===17){
+  }else if(canTrail(k)){
     const target=k!==17?null:r.settings.mode==='race'&&r.players.length===2?
       r.players.find(q=>q!==p&&!ally(p,q)&&racing(q)):ahead(r,p)
     addProjectile(r,launch(p,k,back&&k!==17,target))
-  }else return r.policy?.items?.fire(r,p,back,ground)
+  }else return r.policy?.items?.fire(r,p,back,ground,horns)
   if(!ground)consume(p)
 }
-export function interact(r,p,keys,collectNow=true){
+export function interact(r,p,keys,collectNow=true,horns){
   if(p.expiry&&r.tick>=p.expiry)equip(p,0)
   if(p.reserve)promote(r,p)
   const pressed=keys&~p.held&(FIRE|BACK)
@@ -253,11 +273,11 @@ export function interact(r,p,keys,collectNow=true){
     if(!--p.roll||pressed&&p.roll<=112){
       p.roll=0
       equip(p,p.pending);p.pending=0
+      if(p.item)p.rouletteAt=r.tick
     }
     return
   }
-  if(p.crush||p.rescue||p.water||p.waterExit||p.spin||p.rocket||p.balloonFlight)return
-  if(p.barrel)return
+  if(itemLocked(p))return
   if(p.tail&&!p.groundTail&&pressed){
     if(!p.tailCooldown){p.tailSwing=p.deluxeItems?48:24;p.tailCooldown=60;p.tailShot=r.tick}
     return
@@ -270,8 +290,8 @@ export function interact(r,p,keys,collectNow=true){
       fire(r,p,back)
     }
   }else if(pressed&&p.item){
-    if([2,3,17].includes(p.item)&&(r.settings.enabled!==classicItems||r.policy?.items?.canCover(r,p)))p.trailing=pressed&BACK?BACK:FIRE
-    else fire(r,p,!!(keys&BACK))
+    if(canTrail(p.item)&&(r.settings.enabled!==classicItems||r.policy?.items?.canCover(r,p)))p.trailing=pressed&BACK?BACK:FIRE
+    else fire(r,p,!!(keys&BACK),0,horns)
   }
   if(collectNow)collect(r,p)
 }
@@ -288,6 +308,15 @@ export function updateItemHud(r){
     if(((p.n-1)&1)!==r.panelPhase)continue
     r.hudQueue[p.n]=slotIcon(p)
   }
+}
+
+// Feedback timestamps coalesce within a tick. Award counters must not.
+export function pickupCoin(r,p){
+  delete p.coinLoss
+  p.coins++
+  p.coinPickup=r.tick
+  p.coinPulse=12
+  if(r.settings?.bonusAwards)p.collected=(p.collected||0)+1
 }
 
 // $81:B73E samples the ground tile after displacement. The two ports
@@ -336,13 +365,8 @@ export function collect(r,p,coinsOnly=false){
       else equip(p,k)
     }else{
       // $81:B7C1 replaces the previous lost-coin animation at $0FC0.
-      delete p.coinLoss
-      if(p.coinBoostLimit){
-        p.coins++
-        p.coinPickup=r.tick
-        // A small tapering pulse, independent of mushroom and drift timers.
-        p.coinPulse=12
-      }else p.coins=Math.min(99,p.coins+1)
+      if(p.coinBoostLimit)pickupCoin(r,p)
+      else {delete p.coinLoss;p.coins=Math.min(99,p.coins+1)}
     }
     if(item.box)road.setPanel?.(item.cell,false)
     else road.setCoin?.(item.cell,false)
@@ -427,7 +451,9 @@ export function weapons(r){
         // GP opponents can still hit a trap while coasting after
         // their finish. Their rank and time stay locked.
         // The overlap test reads altitude before this field's vertical step.
-        if(ally(p,owner)||p.itemGuard&&p!==owner||!onCourse(p)||p.finish!=null&&!p.cpuStart||!unprotected(p,true)||p.inLift>0x420||p.shellSpin||p.banana||p.contactLock>1||!rivalContact(r,p,o))continue
+        if(ally(p,owner)||!onCourse(p)||p.finish!=null&&!p.cpuStart||p.inLift>0x420||!rivalContact(r,p,o))continue
+        if(starBlock(r,p,o))break
+        if(p.itemGuard&&p!==owner||!unprotected(p,true)||p.shellSpin||p.banana||p.contactLock>1)continue
         if(evade(r,p,o,owner))break
         cancelDrift(p)
         delete p.lastBlock
@@ -450,23 +476,27 @@ export function weapons(r){
     if(o.projectile||o.placed){
       const trap=o.kind===2||o.projectile&&o.kind===3&&o.back
       if(o.flight==null&&!(o.armed>1))for(const p of players){
-        if(ally(p,owner)||p.itemGuard&&p!==owner||!exposed(p)||p.shellSpin||p.shellWait||p.banana||p.bananaWait||p.pendingTrap)continue
+        if(ally(p,owner)||!racing(p)||p.ghost)continue
+        if(!p.star&&(p.itemGuard&&p!==owner||!unprotected(p)||p.shellSpin||p.shellWait||p.banana||p.bananaWait||p.pendingTrap))continue
         if(p.air&&!(trap&&(p.bot==null||p.padBot)&&(p.hopping||p.rampZ>0&&p.rampZ<5*256)))continue
         if(p.cpuStart&&o.projectile&&r.views){
-          if(o.age<=8||o.z>0x420||p.inLift>0x420||p.contactLock>1||!rivalContact(r,p,o))continue
+          if(o.age<=8||o.z>0x420||p.inLift>0x420||!rivalContact(r,p,o))continue
+          if(starBlock(r,p,o))break
+          if(p.contactLock>1)continue
           if(evade(r,p,o,owner))break
           if(trap){
             rivalImpact(p,false,337+r.tick)
             o.vx=o.vy=64;o.flight=o.z||0;o.vz=256
           }else shellContact(r,p,o)
           o.armed=10
-          itemFeedback(r,p,owner,o.kind)
+          itemFeedback(r,p,owner,o.kind,true)
           if(owner!==p)owner.hits++
           break
         }
         if(o.projectile?!projectileContact(p,o):!touchesPlaced(p,o,r))continue
+        if(starBlock(r,p,o))break
         if(p.bot!=null&&!p.padBot){
-          if(hit(p,owner,r))itemFeedback(r,p,owner,o.kind)
+          if(hit(p,owner,r))itemFeedback(r,p,owner,o.kind,o.projectile)
           o.life=0
           break
         }
@@ -481,7 +511,7 @@ export function weapons(r){
         // kart attacks read shield instead. Consume this arena field
         // once even when the second attack uses the other hit path.
         if(road.arena)p.shield=Math.max(p.shield||0,1)
-        itemFeedback(r,p,owner,o.kind)
+        itemFeedback(r,p,owner,o.kind,o.projectile)
         scoreHit(p,owner)
         break
       }

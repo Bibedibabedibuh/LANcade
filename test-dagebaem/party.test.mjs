@@ -46,6 +46,45 @@ async function setup(t) {
   return {game, join};
 }
 
+test("release cannot erase a tap, cooldown consumes it, and only the sender gets a receipt", async t => {
+  const {join} = await setup(t);
+  const host = await join("host"), guest = await join("guest");
+  host.send({ type: "settings", bots: 0 });
+  host.send({ type: "start" });
+  await host.next("state", s => s.phase === "fight");
+  const viewer = await join("viewer");
+  const other = [];
+  for (const {ws} of [guest, viewer]) ws.on("message", data => {
+    if (JSON.parse(data).type === "strike") other.push(String(data));
+  });
+  const attack = () => {
+    host.send({type:"input", taps:{normal:true}});
+    host.send({type:"input"});
+  };
+  attack();
+  const receipt = await host.next("strike");
+  assert.deepEqual(receipt, {type:"strike", round:1, tick:receipt.tick,
+    action:"normal", hits:0, blocks:0, damage:0});
+  attack();
+  const later = (await host.next("state", s => s.tick >= receipt.tick + 18)).state;
+  assert.equal(later.players[0].cooldowns.normal, 0);
+  assert.equal(later.nextEffect, 2);
+  assert.deepEqual(other, []);
+});
+
+test("one packet without refresh cannot auto-fire a second attack", async t => {
+  const {join} = await setup(t);
+  const host = await join("host");
+  await join("guest");
+  host.send({type:"settings", bots:0});
+  host.send({type:"start"});
+  await host.next("state", s => s.phase === "fight");
+  host.send({type:"input", normal:true, taps:{normal:true}});
+  const first = await host.next("strike");
+  const {state} = await host.next("state", s => s.tick >= first.tick + 18);
+  assert.equal(state.nextEffect, 2);
+});
+
 test("12 active players, team size changes, host checks, spectators", async t => {
   const {game, join} = await setup(t);
   assert.deepEqual(game.status().names, ["Anne"]);

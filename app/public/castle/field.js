@@ -19,7 +19,12 @@ import {attackCue} from './combat.js'
 import {meter,constructionFrame} from './construction-view.js'
 import {spellCapacity,upgradeSeconds,castleStages,stagesFor,shopRadius,heroColor,range,mapFor,blocked,distance,radius,buildings,castRange,roles} from './rules.js'
 import {Motion,towerMotion,impactFlash} from './motion.js'
-import {tileLayer} from './tiles.js'
+import {tileLayer,GroundBuffer} from './tiles.js'
+import {GraphicsQuality} from './quality.js'
+import {openWater} from './water-detail.js'
+import {foundation,shadeFacade} from './facade.js'
+import {litTiles,unitShadow} from './terrain-light.js'
+import {heroLabel,drawHeroLabels} from './hero-labels.js'
 import {cameraX,landscape,margin} from './landscape.js'
 import {courtyardOnly,repairKit,CELL,buildSite,attackRange,inCourtyard,courtyardRadius} from './rules.js'
 import {updateAlerts,outline,fortFire,drawSignals,siegeWarning} from './feedback.js'
@@ -73,20 +78,26 @@ function oval(c,x,y,r,color,f=.5,stroke=0){
 }
 function terrain(map,land){
  const {W,H}=map
- const tiles=tileLayer(landscape(map),land),theme=biome(land)
- return (c,{left=0,top=0,w=W,h=H}={},groundEffects,overviewOnly=false,level=1,sites=[],closed=false,castleTint,time=0,destroyed=false,groundOnly=false)=>{
+ const ground=landscape(map),tiles=tileLayer(ground,land),theme=biome(land)
+ const lit=litTiles(ground,tiles)
+ return (c,{left=0,top=0,w=W,h=H,groundBuffer}={},groundEffects,overviewOnly=false,level=1,sites=[],closed=false,castleTint,time=0,destroyed=false,groundOnly=false)=>{
   const visible=(x,y,r)=>x+r>=left&&x-r<=left+w&&y+r>=top&&y-r<=top+h
   c.save()
   c.save()
   c.translate(-margin,0)
-  tiles.draw(c,left+margin,top,w,h)
+  if(groundBuffer&&!overviewOnly)groundBuffer.draw(lit,c,left+margin,top,w,h)
+  else (overviewOnly?tiles:lit).draw(c,left+margin,top,w,h)
   c.restore()
   groundEffects?.()
   if(overviewOnly){c.restore();return}
   // All shadows belong to the ground, including when two buildings overlap.
-  if(level&&visible(map.end.x,map.end.y,220))castShadow(c,art.forts,(level-1)*160,theme*160,160,map.end.x,map.end.y-134,188)
+  if(level&&!destroyed&&visible(map.end.x,map.end.y,220)){
+   foundation(c,map.end.x,map.end.y,172)
+   castShadow(c,art.forts,(level-1)*160,theme*160,160,map.end.x,map.end.y-134,188)
+  }
   for(const b of sites)if(visible(b.x,b.y,100)){
    const size=67+b.level*2
+   foundation(c,b.x,b.y,size)
    castShadow(c,art.structures,b.k*128,(theme*2+Number(!!b.time))*128,128,b.x,b.y-size*.8,size)
   }
   for(const line of map.paths){
@@ -126,10 +137,17 @@ export class Field{
  constructor(canvas,mini,config){
   this.canvas=canvas;this.mini=mini;this.ctx=canvas.getContext('2d');this.config=config
   this.map=mapFor(config.layout,config.land);this.terrain=background(config,this.map)
+  this.slopeLight=true
+  this.groundBuffer=new GroundBuffer()
+  this.cullDistant=true
+  this.graphics=new GraphicsQuality()
+  this.water=openWater(this.map)
   this.reflect=waterSurface(this.map)
   this.theme=biome(config.land);this.motion=new Motion()
   this.alerts=new Map()
   this.poses=new Map()
+  this.labelOffsets=new Map()
+  this.labelObstacles=[]
   this.numbers=new HealthNumbers()
   this.arrivals=new Map()
   this.fadingLoot=[]
@@ -169,27 +187,72 @@ export class Field{
   }
   c.restore()
  }
- markOrder(type,data){
-  this.marker={target:type==='attack'||type==='follow'?data.i:null,point:data,attack:type==='attack'||data.attack,start:performance.now()}
+ markOrder(type,data,seq,hero){
+  if(type==='stop'){this.marker=null;return}
+  const target=['attack','follow'].includes(type)?data.i:null
+  const p=type==='revive'?this.state.team.heroes.find(a=>a.id===data.i):
+   target!=null?this.poses.get(target):data.x!=null?data:hero
+  this.marker={target,point:p&&{x:p.x,y:p.y},attack:type==='attack'||data.attack,seq,
+   spell:type==='cast',status:seq==null?'accepted':'pending',start:performance.now()}
+ }
+ confirmOrder(result){
+  const m=this.marker
+  if(!m||m.seq!==result.seq||m.status!=='pending')return
+  Object.assign(m,{status:result.status,start:performance.now(),position:result.position,
+   reason:result.type==='build'?null:result.message==='Patrouillenziel zu nah'?'Zu nah':result.message})
  }
  drawOrder(now){
-  const {target,point,attack,start}=this.marker
-  const p=target===null?point:this.poses.get(target)
-  const u=Math.max(0,now-start)/(attack?780:620)
-  if(!p||u>=1){this.marker=null;return}
-  const c=this.ctx,unit=target!==null
+  const {target,point,attack,start,status,reason,position,spell}=this.marker
+  const pending=status==='pending',failed=status==='failed'
+  const unit=target!=null&&!failed
+  const p=unit?this.poses.get(target):point
+  const u=pending?0:Math.max(0,now-start)/(failed?800:attack||position?600:300)
+  if(!p||u>=1){if(!pending)this.marker=null;return}
+  const c=this.ctx
   // Follow the rendered sprite, including flight and interpolation between ticks.
   const size=unit?p.size:0,zoom=Math.min(1.25,Math.max(1,this.scale))
   const radius=unit?size*.45*this.scale/zoom:8
   const slide=this.reduced.matches?0:19*Math.max(0,1-u*2.6)**2
-  const color=attack?'#ff3429':'#58ff38',light=attack?'#ffdf97':'#eaff94'
+  const color=spell?'#6ecbff':attack?'#ff3429':'#58ff38',light=spell?'#e1ffff':attack?'#ffdf97':'#eaff94'
   c.save()
   this.depth?.anchor(c,p.x,p.y)
   c.translate(p.x,p.y-size*.33)
+  if(!pending&&this.traceSeq===this.marker.seq){
+   const {e:x,f:y}=c.getTransform()
+   if(x>=0&&x<c.canvas.width&&y>=0&&y<c.canvas.height&&
+      !this.labelObstacles.some(b=>x>=b.left&&x<b.left+b.w&&y>=b.top&&y<b.top+b.h))
+    this.drawnSeq=this.marker.seq
+  }
   c.scale(zoom/this.scale,zoom/this.scale)
-  c.globalAlpha=Math.min(1,(1-u)*2.5)
+  c.globalAlpha=Math.min(1,(1-u)*(failed?4:2.5))
   c.lineJoin='round'
-  if(unit)c.rotate(Math.PI/4)
+  if(pending||failed){
+   // Neutral open corners while waiting. The rejection is readable without color.
+   c.beginPath()
+   for(let i=0;i<4;i++){
+    const r=radius+5
+    if(failed){c.moveTo(1,1);c.lineTo(9,9);c.lineTo(12,9)}
+    else{c.moveTo(r-7,r);c.lineTo(r,r);c.lineTo(r,r-7)}
+    c.rotate(Math.PI/2)
+   }
+   c.strokeStyle='#1a1110';c.lineWidth=5;c.stroke()
+   c.strokeStyle=failed?'#ff9573':'#fff3c9';c.lineWidth=2.5;c.stroke()
+   if(failed&&!spell&&reason){
+    // Put the reason below the click, away from the name above the unit.
+    const {e:x,f:y}=c.getTransform()
+    c.resetTransform()
+    c.font='700 17px Grenze,Georgia,serif'
+    const pad=c.measureText(reason).width/2+8
+    label(c,reason,Math.max(pad,Math.min(c.canvas.width-pad,x)),y+38<c.canvas.height?y+31:y-21,'#ffb397',17)
+   }
+   c.restore();return
+  }
+  if(position)label(c,'+'+position,0,-radius-16,'#ffe9a8',17)
+  if(unit){
+   oval(c,0,0,radius,'#170e0a',1,4)
+   oval(c,0,0,radius,color,1,1.8)
+   c.rotate(Math.PI/4)
+  }
   else{
    c.scale(1,.75)
    oval(c,0,0,5,'#132314',1,5)
@@ -206,7 +269,7 @@ export class Field{
   }
   c.restore()
  }
- dispose(){this.renderer?.release()}
+ dispose(){this.groundBuffer.release();this.renderer?.release()}
  camera(){
   const {W,H}=this.map
   const {canvas}=this,w=canvas.clientWidth,h=canvas.clientHeight
@@ -261,7 +324,7 @@ export class Field{
    if(old&&(old.dead&&!a.dead||Math.hypot(old.x-a.x,old.y-a.y)>96))this.prev.delete(a.id)
   }
   this.state=state;this.time=performance.now()
-  this.numbers.update(state.tick,t.numbers,this.prev,this.time,t.heroes)
+  this.numbers.update(state.tick,t.numbers,this.prev,this.time,t.heroes,t.numberOwners,this.localSlot)
   if(before?.drops?.length){
    const same=(a,b)=>a.x===b.x&&a.y===b.y&&a.until===b.until&&a.artifact===b.artifact&&a.item===b.item&&a.gold===b.gold
    this.fadingLoot=this.fadingLoot.filter(d=>!t.drops.some(o=>same(d,o)))
@@ -277,7 +340,14 @@ export class Field{
   }
   const previous=this.previousTracks=this.motion.tracks
   this.motion.update(t,this.prev,this.time)
+  // One contact flash per target per network frame. Damage events remain separate.
+  const contacts=new Set()
   for(const f of t.fx){
+   if(f.type==='impact'&&f.victim!=null&&!f.r){
+    const key=f.victim+':'+(f.projectile==='heal')
+    if(contacts.has(key))continue
+    contacts.add(key)
+   }
    if(f.type==='cast'||f.type==='shot'&&f.projectile)continue
    if(f.type==='blood'||f.type==='bones'){
     const bones=f.type==='bones',owner=f.owner!=null&&t.heroes.find(h=>h.id===f.owner)
@@ -456,8 +526,15 @@ export class Field{
   this.shots=flyingShots(this,t,alpha)
   this.fx=this.fx.filter(f=>now-f.start<(explosive(f)?Math.max(900,f.duration):f.duration))
   this.lights=lightsFor(this,t,now)
+  if(night>.01)for(const l of this.lights){
+   if(l.color==='#ff8b23'){
+    l.r*=1.24
+    l.power*=1.65
+   }
+  }
   this.terrain(c,this,()=>{
-   this.reflect(c,this,t,now,alpha,colors)
+   if(this.graphics.level===2)this.reflect(c,this,t,now,alpha,colors)
+   if(this.graphics.level>0)this.water.draw(c,this,now)
    this.drawStains(c,now)
    lightGround(c,this,now)
    if(mode?.type!=='build')this.grid(c,t,mode,hero)
@@ -489,7 +566,10 @@ export class Field{
   }
   depth?.anchor(c,end.x,end.y)
   if(!depth&&t.hp&&mode?.type==='build'&&courtyardOnly(mode.i))rangeMark(c,end.x,end.y,courtyardRadius,'gold')
-  if(t.castle&&t.hp)lamps(c,end,t.castle,this.reduced.matches?0:now,night,this.theme)
+  if(t.castle&&t.hp){
+   shadeFacade(c,end,t.castle,this.theme,night)
+   lamps(c,end,t.castle,this.reduced.matches?0:now,night,this.theme)
+  }
   if(!t.hp)smoulder(c,end,this.reduced.matches?0:now)
   else fortFire(c,end,t.hp,(t.maxHp??this.config.base),this.reduced.matches?0:now)
   if(selected?.kind==='castle'||mode?.type==='build')outline(c,end.x,end.y-40,170,158,selected?.kind==='castle'?'#75ff60':'#f1e2b3',this.scale)
@@ -510,13 +590,19 @@ export class Field{
    meter(c,end.x,end.y-127,124,progress,'#ffc450')
    label(c,'Ausbau · '+Math.ceil(t.expansion)+' s',end.x,end.y-136,'#ffdf76')
   }
+  // The world bounds include the tilted frustum. Leave room for wings,
+  // effects and interpolation. Keep the complete team for the minimap.
+  const left=this.left-190,right=this.left+this.w+190,top=this.top-190,bottom=this.top+this.h+190
+  const distant=p=>this.cullDistant&&(p.x<left||p.x>right||p.y<top||p.y>bottom)
   for(const b of t.buildings){
-   const {x,y}=b,r=b.k===8?buildingSight(b,t):range(b,t)
+   if(distant(b)&&!same(selected,'buildings',b.id)&&!this.numbers.stacks.has(b.id))continue
+   const {x,y}=b
    depth?.anchor(c,x,y)
    supportAura(c,b,now,this.reduced.matches)
    if(b.boost)oval(c,x,y,40,'#ffb84c',.55,4)
    if(mode?.type==='build'&&b.owner===hero.id)outline(c,x,y,CELL,CELL,'#f1e2b3',this.scale)
    if(same(selected,'buildings',b.id)){
+    const r=b.k===8?buildingSight(b,t):range(b,t)
     outline(c,x,y-19,66,72,b.owner===hero.id?'#75ff60':'#ffdd45',this.scale)
     if(!depth&&isStore(b.k))rangeMark(c,x,y,shopRadius,'jade')
     if(!depth&&r)rangeMark(c,x,y,r,b.k===9?'jade':b.k===12?'mana':'gold')
@@ -527,8 +613,9 @@ export class Field{
     const progress=1-b.time*this.config.speed/(b.level>1?upgradeSeconds(b.level-1,t)*100:b.k>=13?500:300)
     structure(c,art.structures,this.theme,b.k,x,y,size,true,false,tint)
     constructionFrame(c,x,y,size,progress,now,()=>structure(c,art.structures,this.theme,b.k,x,y,size,false,false,tint))
-    meter(c,x,y-60,54,progress,'#ffc450')
+    this.poses.get(b.id).progress=progress
    }else towerMotion(c,art.structures,b,size,this.motion.tracks.get(b.id),now,this.theme,tint)
+   shadeFacade(c,b,null,this.theme,night)
    lamps(c,b,null,this.reduced.matches?0:now,night,this.theme)
    if(b.k===16&&!b.time){
     // Leave the crystal unobstructed. A blue track also identifies an empty pool.
@@ -542,11 +629,18 @@ export class Field{
   }
   // Draw over neighbouring roofs. The server counts the new level at upgrade start.
   for(const b of t.buildings){
+   if(!this.poses.has(b.id))continue
    const {x,y}=b,tint=colors.get(b.owner)
    depth?.anchor(c,x,y)
    if(b.k<13||b.k===17)gemBar(c,x,y+17,b.level-(b.time?1:0),tint,b.k===17?3:5)
    if(b.project)meter(c,x,y-37,62,1-b.project.time/b.project.total,'#ffcb51')
-   if(b.time||b.study||b.project)label(c,Math.ceil(b.time||b.study?.time||b.project.time)+' s',x,b.time&&b.level>1?y-34:y+24,tint)
+   if(b.time){
+    // Put the timer and the progress on the same roof, above all sprites.
+    const progress=this.poses.get(b.id).progress
+    c.fillStyle='#100d15cc';c.fillRect(x-18,y-35,36,18)
+    label(c,Math.ceil(b.time)+' s',x,y-22,'#ffe9ae',15)
+    meter(c,x,y-16,38,progress,'#ffc450')
+   }else if(b.study||b.project)label(c,Math.ceil(b.study?.time||b.project.time)+' s',x,y+24,tint)
    else if(b.k>=13&&b.k!==17)label(c,buildings[b.k][0],x,y+24,tint)
   }
   // Only reservations are translucent. They cannot fire or be selected.
@@ -638,6 +732,7 @@ export class Field{
    fireMark(c,x,y,time,now,this.reduced.matches)
    label(c,'Feuer · '+time.toFixed(1).replace('.',',')+' s',x,y+11,'#ffdd9b')
   }
+  const tags=[]
   const drawUnit=({a,kind,x,y})=>{
    depth?.anchor(c,x,y)
    const player=kind===0,enemy=kind===1,marked=same(selected,['heroes','mobs','pets'][kind],a.id)
@@ -655,7 +750,7 @@ export class Field{
    const py=y-(enemy&&a.k===4?flightHeight+Math.sin(now*.006+a.id)*3:0)
    const entry=enemy&&this.arrivals.get(a.id)
    if(entry)c.globalAlpha=emerging(now-entry.start)
-   oval(c,x,y,size*.48,'#150c189e')
+   unitShadow(c,x,y,size,enemy&&a.k===4)
    const sources=player&&!a.hidden&&this.regeneration.get(a.id)
    if(sources)regenerationLight(c,x,py,size,sources,a.slot,now,this.reduced.matches)
    if(!a.hidden){
@@ -696,9 +791,12 @@ export class Field{
     if(a.fury||a.raid===0)c.restore()
    classStatus(c,a,x,py)
    if((player||enemy||a.max)&&!a.hidden){
-    meter(c,x,py-size-1,player?28:Math.round(size*.92),a.hp/a.max,a.poison?'#abeb55':a.slow?'#79dbff':player?healthColor(a.hp,a.max):tint)
+    meter(c,x,py-size-1,player?28:Math.round(size*.92),a.hp/a.max,a.poison?'#abeb55':a.slow?'#79dbff':player?healthColor(a.hp,a.max):tint,!player&&a.hp<a.max)
     if(a.champion!=null)label(c,champions[a.champion].name,x,py-size-6,tint,15)
-    if(player)label(c,heroName(a)+' · '+a.level,x,py-size-6,tint,Math.max(15,13/this.scale))
+    if(player){
+     const tag=heroLabel(c,a,heroName(a),tint,this.poses.get(a.id),a.id===hero.id)
+     if(tag)tags.push(tag)
+    }
     if(enemy&&a.order){
      const u=x+size*.46+5,v=py-size-1
      c.fillStyle='#160d12';c.fillRect(u-4,v-4,9,9)
@@ -731,6 +829,10 @@ export class Field{
   const units=[]
   for(const [kind,list] of [t.heroes,t.mobs,t.pets].entries())for(const a of list){
    const p=groundPosition(a,this.prev,alpha)
+   if(kind===1&&distant(p)&&
+      !a.boss&&!a.rite&&a.titan==null&&a.raid==null&&!same(selected,'mobs',a.id)&&
+      hero.target!==a.id&&this.marker?.target!==a.id&&!this.numbers.stacks.has(a.id)&&
+      !hero.orders?.some(o=>o.target===a.id))continue
    units.push({a,kind,x:p.x,y:p.y,depth:p.y+(kind===1&&a.k===4?H:0)})
   }
   units.sort((a,b)=>a.depth-b.depth)
@@ -814,17 +916,41 @@ export class Field{
     }
    }finally{c.restore()}
   }
-  if(mode?.type==='build'&&this.pointer){
-   const p=buildSite(this.pointer)
+  const preview=mode?.type==='build'&&this.pointer?buildSite(this.pointer):null
+  const allowed=preview&&!blocked(this.map,t,preview,mode.i,hero)
+  if(allowed){
+   const p=preview
    depth?.anchor(c,p.x,p.y)
    c.globalAlpha=.76;structure(c,art.structures,this.theme,mode.i,p.x,p.y,70,false,false,colors.get(hero.id));c.globalAlpha=1
   }
   if(!depth)this.aim(c,t,mode,hero,origin,route)
   if(depth)c.setTransform(this.scale,0,0,this.scale,-this.left*this.scale,-this.top*this.scale)
   atmosphere(c,this,now)
+  let obstacles=this.labelObstacles
+  if(preview){
+   const {x,y}=depth?depth.project(preview.x,preview.y):{x:(preview.x-this.left)*this.scale,y:(preview.y-this.top)*this.scale}
+   const half=Math.ceil(CELL*this.scale/2)+6
+   obstacles=[...obstacles,{left:Math.floor(x)-half,top:Math.floor(y)-half,w:2*half,h:2*half}]
+  }
+  this.labels=drawHeroLabels(c,tags,obstacles,this.labelOffsets)
   this.numbers.draw(c,this,now)
   const tick=this.state.tick
   if(!depth)drawSignals(c,t,tick,false,1,1,this.reduced.matches)
+  if(preview){
+   // Anchor to the tile, after combat effects. Keep the centre clear for the cursor.
+   c.save()
+   depth?.anchor(c,preview.x,preview.y)
+   c.translate(preview.x-CELL*.34,preview.y+CELL*.34)
+   c.scale(1/this.scale,1/this.scale)
+   c.fillStyle='#160f0a';c.fillRect(-10,-10,20,20)
+   c.strokeStyle='#d2a964';c.lineWidth=1;c.strokeRect(-9.5,-9.5,19,19)
+   c.strokeStyle=allowed?'#aeff85':'#ff7162';c.lineWidth=3
+   c.beginPath()
+   if(allowed){c.moveTo(-6,0);c.lineTo(-2,4);c.lineTo(6,-5)}
+   else{c.moveTo(-5,-5);c.lineTo(5,5);c.moveTo(5,-5);c.lineTo(-5,5)}
+   c.stroke();c.restore()
+  }
+  this.drawnSeq=null
   if(this.marker)this.drawOrder(now)
   if(this.box?.active){
    if(this.cursor)this.box.end=this.position(this.cursor)

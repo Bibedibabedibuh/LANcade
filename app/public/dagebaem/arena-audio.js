@@ -147,7 +147,7 @@ export function arenaAudio() {
       if (phase === "fight" && previous === "countdown") cue("gong");
       if (phase === "finished") {
         document.getElementById("soundPanel").hidePopover?.();
-        if (previous === "fight") cue("finish");
+        if (previous === "fight") cue(state.simultaneousKO ? "doubleKO" : "finish");
       }
     }
     if (phase === "countdown" && countdown !== Math.ceil(state.countdown)) {
@@ -161,6 +161,7 @@ export function arenaAudio() {
       lastId = effect.id;
       if (effect.age > .2 || effect.type === "text") continue;
       const now = performance.now(), kind = effect.type;
+      if (state.simultaneousKO && kind === "ko") continue;
       if (now - (lastPlayed.get(kind) ?? -Infinity) < 55) continue;
       lastPlayed.set(kind, now);
       cue(kind, effect.specialId || effect.fighterId);

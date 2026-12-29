@@ -241,7 +241,36 @@ for(const track of [0,24])test('Last two drivers leave between heats with ten bo
   for(const [i,row] of bots.entries())places[i].push(row.id)
   assert.deepEqual(reports,[{participants:['host','guest'],places,dnfIds:['host','guest']}])
 })
-for(const [track,awards] of [[0,[9,6,3,1,0,0,0,0]],[24,[9,7,5,3,2,1,0,0]]]){
+for(const track of [0,24]){
+  const awards=[15,12,10,9,8,7,6,5]
+  test('Solo cup scores last place and advances without a retry '+track,t=>{
+    t.mock.timers.enable({apis:['setInterval','setTimeout']})
+    const host={id:'host',name:'P1'}
+    let now=0,state
+    const game=createGame({host,clock:()=>now,broadcastView:data=>{state=JSON.parse(data).state}})
+    t.after(()=>game.close())
+    const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,send(){},close(){}})
+    game.connect(ws,host)
+    const send=msg=>ws.emit('message',JSON.stringify(msg))
+    for(const [key,value] of Object.entries({mode:'cup',track,laps:1,enabled:0,bonusAwards:false}))
+      send({type:'option',key,value})
+    for(let i=0;i<7;i++)send({type:'bot',action:'add',level:2})
+    send({type:'start'})
+    assert.equal(state.players.length,8)
+    for(let i=0;i<420&&!state.next&&state.phase==='running';i++){
+      now+=1000;t.mock.timers.tick(1000)
+    }
+    const row=state.cup.find(p=>p.id===host.id)
+    assert.equal(row.last,8)
+    assert.equal(row.points,5)
+    assert.ok(state.next&&state.cupBoard&&!state.retry)
+    assert.equal(state.attempts,null)
+    assert.ok(state.players.every(p=>!p.gpDecision&&!p.gpOut))
+    now+=6500;t.mock.timers.tick(6500)
+    assert.equal(state.heat,1)
+    assert.equal(state.settings.track,track+1)
+    assert.equal(state.cup.find(p=>p.id===host.id).points,5)
+  })
   test('Eight-kart GP scoring across all five heats '+track,t=>{
     t.mock.timers.enable({apis:['setInterval','setTimeout']})
     const host={id:0,name:'P1'},total=Array(8).fill(0)

@@ -2,28 +2,22 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const path=require('node:path')
-const {spawn}=require('node:child_process')
+const {timing,launch,observe}=require('./motocross-timing.cjs')
 const readyAll=require('./ready-all.cjs')
 const exe=process.argv[2]&&path.resolve(process.argv[2])
-const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],
-  {cwd:path.resolve(__dirname,'..'),windowsHide:true})
 const errors=[],browsers=[]
-const address=new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(Error('server timeout')),20000)
-  server.on('error',reject)
-  server.stderr.on('data',d=>errors.push(String(d)))
-  server.stdout.on('data',d=>{
-    const url=String(d).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
-    if(url){clearTimeout(timer);resolve(url)}
-  })
-})
+const log=timing('browser')
+const {address,stop}=launch(exe,log,error=>errors.push(error))
 async function join(url,mobile=false){
+  const role=mobile?'guest':'host'
+  log.stage('join.'+role)
   // Two independently focused devices must be able to hold gas together.
   const browser=await chromium.launch({channel:'chrome',headless:true})
   browsers.push(browser)
   const page=await browser.newPage(mobile?{hasTouch:true,isMobile:true,viewport:{width:390,height:844}}:
     {viewport:{width:1366,height:840}})
   page.setDefaultTimeout(15000)
+  await observe(page,role,log)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
   await page.goto(mobile?url.replace('127.0.0.1','localhost'):url)
@@ -36,12 +30,14 @@ async function join(url,mobile=false){
   await page.click('[data-game=motocross] .enter')
   await page.frameLocator('#game iframe').locator('#readyToggle').waitFor()
   await page.waitForSelector('#roomLoad',{state:'hidden'})
+  log.mark('ready',{role})
   return page
 }
 async function run(){
   const url=await address
   const host=await join(url),phone=await join(url,true)
   const h=host.frames()[1],m=phone.frames()[1]
+  log.stage('lobby.options')
   assert(await m.isDisabled('#raceMode'))
   assert(await m.isDisabled('#trackDesign'))
   // Compare colours with a tolerance for differences in browser antialiasing.
@@ -79,11 +75,14 @@ async function run(){
   assert(await h.isDisabled('#start'))
   assert(await m.isHidden('#bots'))
   assert.equal(await phone.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Ready')
-  await h.selectOption('#level','2')
   await h.click('[data-bot-action=add]')
   await h.locator('.room-lobby-count').filter({hasText:'3/12'}).waitFor()
   await m.locator('#roster .seat').filter({hasText:'Bot 1'}).waitFor()
-  assert.equal(await h.inputValue('#roster select'),'2')
+  const bot=h.locator('#roster .seat').filter({hasText:'Bot 1'})
+  const details=bot.locator('.room-seat-toggle')
+  if(await details.isVisible())await details.click()
+  await bot.locator('select').selectOption('2')
+  await m.locator('#roster .seat').filter({hasText:'Bot 1'}).filter({hasText:'Hard'}).waitFor()
   await h.locator('.room-tabs .room-player-keys').click()
   const gas=host.locator('#keyRows [data-action="gas"] [data-slot="0"]')
   await gas.click()
@@ -92,6 +91,7 @@ async function run(){
   await host.keyboard.press('Escape')
   await readyAll(host,phone)
   assert.equal(await host.frameLocator('#game iframe').locator('#readyCount').textContent(),'2 / 2')
+  log.stage('classic.start')
   await h.click('#start')
   await h.waitForSelector('#play:visible')
   await m.waitForSelector('#play:visible')
@@ -100,14 +100,44 @@ async function run(){
   assert(choice,'Race should show one of the five landscapes')
   assert(matches(selected,await preview(h)),'Host and guest should see the same scenery')
   console.log('Shared random scenery',choice[0])
+  log.stage('classic.controls')
   assert.equal(await m.locator('#touch').count(),0)
   await phone.focus('#game iframe')
+  assert(await m.isVisible('#speed'))
+  const [hud,sound]=await Promise.all(['#hud','#audio'].map(id=>m.locator(id).boundingBox()))
+  assert(hud.x+hud.width<=sound.x,'The speed readout must fit alongside the sound button')
+  // Hold a standard controller brake, then change back to the keyboard.
+  await m.evaluate(()=>{
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[
+      {mapping:'standard',buttons:Array.from({length:16},(_,i)=>({pressed:i===6})),axes:[]}
+    ]})
+  })
+  await m.waitForFunction(()=>document.querySelector('#boostKey').textContent==='B')
+  await phone.keyboard.down('KeyS')
+  await m.waitForFunction(()=>document.querySelector('#boostKey').textContent==='Space')
+  await m.evaluate(async()=>{
+    delete navigator.getGamepads
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  })
+  await phone.keyboard.up('KeyS')
+  await phone.keyboard.press('Space')
+  await m.locator('#charging.blocked').filter({hasText:'30 more needed'}).waitFor()
+  assert.equal(await m.isVisible('#play.accelerating'),false)
+  assert.equal(await m.innerText('#fuel'),'0')
+  await phone.keyboard.down('KeyS')
+  assert.equal(await m.isVisible('#charging.blocked'),false)
+  await phone.keyboard.press('Space')
+  await m.locator('#charging.blocked').filter({hasText:'Release brake'}).waitFor()
+  await phone.keyboard.up('KeyS')
   await phone.keyboard.down('KeyW')
   await host.focus('#game iframe')
   await host.keyboard.down('KeyV')
   const progress=f=>f.waitForFunction(()=>parseFloat(document.querySelector('#distance').style.width)>1)
   await Promise.all([progress(h),progress(m)])
+  assert(await h.isVisible('#play.accelerating'))
+  assert(await m.isVisible('#play.accelerating'))
   console.log('Both riders moving on keyboard')
+  log.stage('classic.race')
   await host.keyboard.press('Tab')
   await h.waitForSelector('#board:visible')
   assert.equal(await h.locator('#rows .line').count(),3)
@@ -118,6 +148,7 @@ async function run(){
     await phone.screenshot({path:'shots/motocross-phone.png'})
   }
   await Promise.all([h,m].map(frame=>frame.waitForSelector('#results:visible',{timeout:115000})))
+  log.stage('classic.ceremony')
   await host.keyboard.up('KeyV')
   await phone.keyboard.up('KeyW')
   if(await h.isVisible('#skipReport'))await h.click('#skipReport')
@@ -141,6 +172,7 @@ async function run(){
     assert.equal(points+Number(bonus.replaceAll('.','')),Number(total.replaceAll('.','')))
   }
   await h.click('#statistics button')
+  log.stage('rematch.sudden')
   await h.click('#again')
   await host.frameLocator('#game iframe').locator('#readyToggle[aria-pressed=false]').waitFor()
   await phone.frameLocator('#game iframe').locator('#readyToggle[aria-pressed=false]').waitFor()
@@ -149,8 +181,59 @@ async function run(){
   assert.equal(await m.inputValue('#trackDesign'),'random')
   assert(matches(await preview(m),randomPreview))
   assert.equal(await h.locator('#roster .seat').count(),3)
+  await h.click('[data-bot-action=remove]')
+  await h.locator('.room-lobby-count').filter({hasText:'2/12'}).waitFor()
+  await h.selectOption('#raceMode','sudden')
+  await m.locator('#objective').filter({hasText:'Reach 10 m within 6 seconds'}).waitFor({state:'attached'})
+  await readyAll(host,phone)
+  await h.click('#start')
+  await h.locator('#warning').filter({hasText:'10 m'}).waitFor()
+  await m.locator('#warning').filter({hasText:'10 m'}).waitFor()
+  log.stage('sudden.noStart')
+  await h.waitForSelector('#again:visible')
+  assert.equal(await h.locator('#ranks .first').count(),0)
+  assert.match(await h.locator('.lc-hero').innerText(),/kein sieger/i)
+  assert.match(await m.locator('#ranks').innerText(),/did not start/i)
+  log.stage('rematch.freestyle')
+  await h.click('#again')
+  await h.waitForSelector('#readyToggle[aria-pressed=false]')
+  await m.waitForSelector('#readyToggle[aria-pressed=false]')
+  await h.selectOption('#raceMode','freestyle')
+  await h.locator('[data-personal=crashTips]').uncheck()
+  assert.equal(await m.locator('[data-personal=crashTips]').isChecked(),true)
+  await readyAll(host,phone)
+  await h.click('#start')
+  await Promise.all([h,m].map(frame=>frame.waitForSelector('#play:visible')))
+  log.stage('freestyle.wheelie')
+  for(const [page,key] of [[host,'KeyV'],[phone,'KeyW']]){
+    await page.focus('#game iframe')
+    await page.keyboard.down(key)
+    await page.keyboard.down('ArrowLeft')
+  }
+  // Each rider reacts to their own frame. Waiting for the other browser can
+  // keep the host leaning past takeoff when rendering is delayed.
+  await Promise.all([
+    h.waitForSelector('#pending:visible').then(()=>host.keyboard.up('ArrowLeft')),
+    m.waitForSelector('#pending:visible').then(async()=>{
+      assert.match(await m.innerText('#pending'),/25 ☆/)
+      assert.equal(await m.innerText('#points'),'0')
+    }),
+  ])
+  await h.waitForFunction(()=>document.querySelector('#points').textContent==='25')
+  log.stage('freestyle.recovery')
+  await m.locator('#signal:visible').filter({hasText:'Release earlier'}).waitFor()
+  assert.equal(await m.innerText('#points'),'0')
+  assert.equal(await m.isVisible('#pending'),false)
+  await m.locator('#recoveryTip:visible').filter({hasText:'Release earlier'}).waitFor()
+  assert.equal(await m.isVisible('#signal.crash'),false)
+  assert.equal(await h.isVisible('#recoveryTip'),false)
+  await m.locator('#recoveryTip').waitFor({state:'hidden'})
   assert.deepEqual(errors.slice(0,3),[])
-  console.log('PASS Mini Motocross, keyboard remap, phone, bot, ceremony, standings and rematch')
+  log.mark('passed')
+  console.log('PASS Mini Motocross, rematch, non-starters, personal tips and provisional wheelies')
 }
-run().catch(e=>{console.error(e,errors.slice(0,3));process.exitCode=1})
-  .finally(async()=>{await Promise.all(browsers.map(browser=>browser.close()));server.kill()})
+run().catch(e=>{log.fail(e);console.error(e,errors.slice(0,3));process.exitCode=1})
+  .finally(async()=>{
+    try{await Promise.all(browsers.map(browser=>browser.close()))}
+    finally{await stop();log.save()}
+  })

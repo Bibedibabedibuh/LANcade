@@ -55,7 +55,10 @@ export function botPlan(m,p){
   }
   const drag=c.parts?ground(c,{...p}):240
   const pendulums=c.parts?.filter(o=>o.k==='p')??[]
-  const nearAxle=pendulums.some(o=>distance(o,p)<130)
+  // The second pendulum can push a stopped ball back into the pocket
+  // behind the round post. Include side exits on recovery putts there.
+  const nearAxle=pendulums.some(o=>distance(o,p)<130)||
+    (retry>0&&c.plan===40&&p.x>pendulums[1].x&&distance(pendulums[1],p)<pendulums[1].r*.8)
   const random=()=>m.random()*2-1
   // Aim for the centre of a docked ferry, allowing time for the ball
   // to decelerate. Re-evaluate the timing after a bump or a missed trip.
@@ -138,6 +141,15 @@ export function botPlan(m,p){
     score+=holed?-10000:remaining(m.hole,ball)+ball.banks*(3-level)*9
     if(score<best){best=score;choice={angle,power}}
     if(holed&&score===-10000)break
+  }
+  // At the teeth, short attempts against the same closed face can spend
+  // the entire stroke allowance. Re-plan once the next slider retracts.
+  if(c.plan===45&&retry&&best>=remaining(m.hole,p)-2*R){
+    const tooth=c.parts.find(o=>o.k==='m'&&o.x>p.x&&o.x-p.x<o.w/2+5*R)
+    if(tooth&&m.limit-m.tick>(tooth.period+4)*HZ){
+      const phase=cycle(tooth,m.tick)
+      if(phase<.55||phase>.8)return {wait:Math.ceil(((1.62-phase)%1)*tooth.period*HZ)}
+    }
   }
   choice??={angle:Math.atan2(goals[0].y-p.y,goals[0].x-p.x)/deg,power:25}
   if(ramp||retry||nearAxle||c.plan===39)return choice

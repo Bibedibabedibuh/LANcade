@@ -87,7 +87,7 @@ export function think(s,p){
     for(let i=0;i<4;i++){
       const b=s.bombs.find(v=>v.k===next(s,k,i))
       if(!b||b.slide!=null||b.at-s.t<32)continue
-      const target=route(s,b.k,i,p.roll?4:Math.max(s.w,s.h)).at(-1)
+      const target=route(s,b.k,i,p.roll?4:Math.max(s.w,s.h),p.roll).at(-1)
       if(target==null)continue
       const shifted={...b,k:target},test={...s,bombs:s.bombs.map(v=>v===b?shifted:v)}
       if(!rays(test,shifted).cells.some(c=>s.players.some(v=>visible(p,v)&&cell(s,v)===c.k)))continue

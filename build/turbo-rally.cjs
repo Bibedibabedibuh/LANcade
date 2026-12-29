@@ -1,0 +1,49 @@
+// Runtime inputs live outside app/ so each build includes only its own worker.
+const fs=require('node:fs')
+const path=require('node:path')
+const {createHash}=require('node:crypto')
+const root=path.resolve(__dirname,'../resources/turbo-rally')
+const windows='windows-x64/fun_tracks_recomp.exe'
+const android='android-arm64/libturborally.so'
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
+
+function raceFiles(manifest){
+  const files=JSON.parse(manifest)
+  if(!Array.isArray(files)||files.length!==261||new Set(files).size!==files.length||
+    files.some(name=>typeof name!=='string'||!/^([A-Z0-9_-]+\/)*[A-Z0-9_-]+\.[A-Z0-9]+$/.test(name)))
+    throw Error('Turbo Rally: ungültige Spieldatenliste')
+  const names=['data.json',...files.map(name=>'data/'+name)]
+  for(const style of ['retro','ignition']){
+    names.push('previews/'+style+'-cover.jpg')
+    for(let i=0;i<8;i++)names.push('previews/'+style+'-'+i+'.jpg')
+  }
+  for(let i=0;i<11;i++)names.push('previews/car-'+i+'.png')
+  for(let i=2;i<=7;i++)names.push('music/'+i+'.ogg')
+  return names
+}
+
+function verifyPack(base=root){
+  const hashes=JSON.parse(fs.readFileSync(path.join(base,'sha256.json')))
+  const names=raceFiles(fs.readFileSync(path.join(base,'data.json')))
+  const all=[...names,windows,android,'NOTICES.txt']
+  if(Object.keys(hashes).length!==all.length)throw Error('Turbo Rally: unvollständiges Prüfverzeichnis')
+  for(const name of all){
+    const file=path.join(base,name)
+    const stat=fs.lstatSync(file)
+    if(!stat.isFile()||!stat.size)throw Error('Turbo Rally: '+name)
+    const bytes=fs.readFileSync(file)
+    if(sha(bytes)!==hashes[name])throw Error('Turbo Rally: SHA-256 stimmt nicht für '+name)
+    if(name===windows){
+      const pe=bytes.readUInt32LE(60)
+      if(bytes.toString('ascii',0,2)!=='MZ'||bytes.readUInt32LE(pe)!==0x4550||bytes.readUInt16LE(pe+4)!==0x8664)
+        throw Error('Turbo Rally: Windows x64 erwartet')
+    }
+    if(name===android&&(bytes.readUInt32BE(0)!==0x7f454c46||bytes[4]!==2||bytes[5]!==1||
+       bytes.readUInt16LE(16)!==3||bytes.readUInt16LE(18)!==183))
+      throw Error('Turbo Rally: Android ARM64 erwartet')
+  }
+  return {files:names.map(name=>[name,path.join(base,name)]),windows:path.join(base,windows),
+    android:path.join(base,android),notices:fs.readFileSync(path.join(base,'NOTICES.txt'),'utf8')}
+}
+module.exports={verifyPack,raceFiles,windows,android,root,sha}
+if(require.main===module)console.log('Turbo Rally:',verifyPack().files.length,'Ressourcen und beide Simulationen geprüft')

@@ -59,5 +59,4 @@ export function watch(state,focus){
     draw(b.children[1],p)
     label(b.lastChild,p.score.toLocaleString('de-DE')+' P.')
   })
-  return id=>$('pair').children[duelIds.indexOf(id)]?.children[1]
 }

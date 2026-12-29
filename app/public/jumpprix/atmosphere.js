@@ -29,6 +29,35 @@ const haze=rgb(187,218,255),sun=rgb(255,215,132),violet=rgb(122,99,211)
 const sine=Float32Array.from({length:256},(_,i)=>Math.sin(i*Math.PI/128))
 const wave=n=>sine[Math.floor(n)&255]
 const cloudRows=[4,6,7,9,13,16,17,21,22,22,21,18]
+const hudHeight=36
+const marine=rgb(15,24,95),lagoon=rgb(71,219,239),pine=rgb(13,57,64)
+const amber=rgb(255,178,91),dusk=rgb(110,81,170),twilight=rgb(128,133,204)
+const openings=[8,119,204]
+
+// Draw a few shafts as spans in the distant layer. Keep a penumbra
+// and a thin satellite ray, with distinct spacing for each opening.
+function shafts(s,f,deep,cave){
+  const {pixels,kind}=s,{cx,time,weather:w}=f
+  const strength=deep?.22:cave?.11:(.16+.07*w.warm)*(1-w.night)*(w.rain?.29:1)
+  if(!strength)return
+  const tint=deep||cave?blue:mix(white,sun,w.warm)
+  const origin=cx*.19+wave(time*.22)*5
+  for(let y=0;y<224;y++){
+    const z=1-y/240,row=y*256
+    const skew=Math.floor(y*(deep?.31:.43)+origin+(deep?wave(y*2+time*.6)*2:0))
+    for(let n=0;n<3;n++){
+      const start=wrap(openings[n]-skew,326)-40
+      const width=(n===1?10:17)+(y>>4)
+      const gain=strength*z*(.86+.14*wave(time*.5+81*n))
+      for(let d=Math.max(0,-start);d<width+8&&d+start<256;d++){
+        const i=row+start+d
+        if(kind[i]!==sky)continue
+        const k=d<width?Math.min(1,(d+1)/4,(width-d)/8):d>=width+4?.32:0
+        if(k)pixels[i]=mix(pixels[i],tint,gain*k)
+      }
+    }
+  }
+}
 function backdrop(s,{cx,cy,time,env,weather:w}){
   const {kind,pixels}=s
   const inside=!outdoors(env),cave=env==='cave'||env==='vanilla'
@@ -41,18 +70,7 @@ function backdrop(s,{cx,cy,time,env,weather:w}){
         s.dot(x+dx,y+j,j<9?white:haze,.13,true)
     }
   }
-  if(forest||deep||env==='island'||env==='donut'||cave){
-    for(let y=0;y<224;y++){
-      const offset=Math.floor(y*.43+cx*.19+wave(time*.22)*5)
-      for(let x=0;x<256;x++){
-        const i=y*256+x
-        if(kind[i]!==sky)continue
-        const dx=(x+offset)&127
-        if(dx<19||dx>24&&dx<29)
-          pixels[i]=mix(pixels[i],deep||cave?blue:white,(dx<14?.092:.046)*(1-y/265)*(deep||cave?1:1-w.night))
-      }
-    }
-  }
+  if(forest||deep||env==='island'||env==='donut'||cave)shafts(s,{cx,time,weather:w},deep,cave)
 }
 
 // Indexed palette ramps preserve hard pixel outlines and the exact HUD.
@@ -67,14 +85,35 @@ export function atmosphere(s,f){
   const tint=warm?rgb(255,139,71):white
   const flash=outside||env==='ghost'?w.flash:0
   const shadow=s.cloud||(s.cloud=new Float32Array(512))
-  for(let x=0;x<512;x++){
+  if(cloud)for(let x=0;x<512;x++){
     const z=x+cx*.4+time*(w.kind==='wind'?.4:.09)
     shadow[x]=cloud*(.5+.25*wave(z)+.25*wave(z*2.7))
   }
   const swap=env==='special'?mix(blue,violet,(wave(time*.28)+1)/2):0
+  const graded=ultra&&!map&&env!=='bonus'
+  const grove=env==='forest'||env==='island'
   for(let y=map?40:0;y<224;y++){
     const row=y*256,fogBand=fog*(.035+Math.max(0,y-135)*.0016+.032*wave(y*6+time*.35))
-    const depth=ultra&&!map&&env!=='bonus'?Math.floor((224-y)/28)*.009:0
+    // One tint per palette band, shared by every pixel on this scanline.
+    // The effect only touches the scenery behind the playable plane.
+    const z=(y>>3)/27
+    let dye=haze,depth=graded?Math.floor((224-y)/28)*.009:0
+    if(graded&&env==='deep'){
+      dye=z<.3?lagoon:marine
+      depth=z<.3?(.3-z)*.85:(z-.3)*.65
+    }else if(graded&&outside){
+      dye=grove?pine:haze
+      depth=grove?.32*z*z:.11*z
+      if(warm){
+        const setting=mix(dusk,amber,Math.min(1,z*1.6))
+        dye=mix(dye,setting,warm*(grove?.65:1))
+        depth+=warm*Math.abs(z-.3)*(grove?.20:.39)
+      }
+    }
+    const shade=Math.floor(y/6)*.3
+    const midnight=rgb(5+shade*3,11+shade*3,76+shade*5)
+    const horizon=graded&&night&&outside?mix(midnight,twilight,.27*z*z):midnight
+    let last=-1,dyed
     const stripe=32+Math.round(y*.25+wave(y*2+time*.12)*14+wave(y*3)*7)
     for(let x=0;x<256;x++){
       const i=row+x,k=kind[i]
@@ -82,13 +121,20 @@ export function atmosphere(s,f){
       const distant=k===sky,scale=k===actor?.19:distant?1:.68
       let c=pixels[i]
       if(!(c&0xffffff)&&!distant)continue
-      if(distant&&depth)c=mix(c,haze,depth)
-      if(distant&&swap)c=mix(c,swap,.09)
-      if(warm)c=mix(c,tint,warm*scale*.20)
-      if(night){
-        const shade=distant?Math.floor(y/6)*.3:0
-        c=mix(c,distant?rgb(5+shade*3,11+shade*3,76+shade*5):rgb(19,24,91),
-          night*scale*(distant?.885-shade*.017:.6))
+      // Reuse the palette transform across runs of identical background
+      // pixels. Cloud shadow varies with x and must stay outside the cache.
+      if(distant&&c===last)c=dyed
+      else{
+        const source=c
+        if(distant&&depth)c=mix(c,dye,depth)
+        if(distant&&swap)c=mix(c,swap,.09)
+        if(warm)c=mix(c,tint,warm*scale*.20)
+        if(night){
+          const weight=distant?1:map?.74:k===actor?.5:.84
+          c=mix(c,distant?horizon:rgb(19,24,91),
+            night*scale*weight*(distant?.885-shade*.017:.6))
+        }
+        if(distant){last=source;dyed=c}
       }
       if(cloud)c=mix(c,rgb(47,64,99),shadow[stripe+x]*scale)
       if(fogBand>0)c=mix(c,haze,scale*fogBand)
@@ -99,7 +145,7 @@ export function atmosphere(s,f){
   if(night>.2&&!map){
     for(let i=1;i<=(w.rain?11:53);i++){
       const x=wrap(i*73-cx*.12,256),y=wrap(i*i*13-cy*.1,115)
-      s.dot(x,y,white,night*(.66+.3*wave(i*87+time*2)),true)
+      if(y>=hudHeight)s.dot(x,y,white,night*(.66+.3*wave(i*87+time*2)),true)
     }
   }
   if(calm)return
@@ -127,6 +173,8 @@ export function motes(s,f){
       const speed=(.8+noise(i)*.45)*(calm?.45:1)
       const x=wrap(i*73+(ultra?w.drift*speed*(windy?1.5:snow?.82:1):time*speed*(windy?2.3:snow?.3:-.7))-cx+(snow?5*wave(i*99+time):0),256)
       const y=wrap(i*47+time*speed*(w.rain?3.5:snow?.74:.1)-cy,224)
+      // A streak extends up to three pixels above its anchor.
+      if(!map&&y<hudHeight+3)continue
       if(snow){
         s.dot(x,y,white,.84);if(i%3===0)s.dot(x+1,y,white,.55)
       }else if(windy){
@@ -186,6 +234,9 @@ export function motes(s,f){
 export function liquids(s,f){
   const {pixels,kind}=s,{time,ultra,env,map,cx,cy}=f
   const deep=env==='deep'
+  // Enhanced also draws caustics on solid tiles in submerged rooms.
+  const start=40*256
+  if((ultra||!deep)&&kind.indexOf(water,start)<0&&kind.indexOf(lava,start)<0)return
   for(let x=0;x<256;x++){
     let surface=-1
     for(let y=40;y<224;y++){

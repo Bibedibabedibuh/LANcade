@@ -1,5 +1,6 @@
 # Locally built Windows executables and temporary SEA files
 *.exe
+!/resources/turbo-rally/windows-x64/fun_tracks_recomp.exe
 *.dll
 *.pdb
 *.zip
@@ -20,9 +21,15 @@
 *.rom
 *.mpq
 /out/
+# Galaxy Brawl ships the converted audio only, never the source archive.
+/app/public/galaxy/raptor-local/*
+!/app/public/galaxy/raptor-local/mus*.ogg
+!/app/public/galaxy/raptor-local/fx*.wav
 /coverage/
 *.log
 *.tmp
+__pycache__/
+*.pyc
 
 # The offline build includes the pinned ws source and its license.
 node_modules/

@@ -24,6 +24,9 @@ Alle Aufrufe gehen als `POST` mit `Content-Type: application/json` an `https://l
 |---|---|---|
 | `{"action":"pair","code":"012345"}` | Einmalcode, kein Bearer-Token | `{profileToken, profile}` |
 | `{"action":"profile"}` | Profil-Token | `{profile}` |
+| `{"action":"ratings"}` | Profil-Token | `{ratingId, votes}` |
+| `{"action":"ratingSummary"}` | optionales Profil-Token | `{games}` mit `sum`, `count` und bei gültigem Token `names` je Spiel |
+| `{"action":"rateGame","game":"panic","stars":4}` | Profil-Token | `{ratingId, votes}` |
 | `{"action":"status"}` | Event-Schlüssel | `{eventId, connectionId, title, grant}` |
 | Vollständiger Spielstand direkt als JSON-Objekt | Event-Schlüssel | `{sessionId, storedRevision, result}` |
 
@@ -31,6 +34,20 @@ Alle Aufrufe gehen als `POST` mit `Content-Type: application/json` an `https://l
 - `grant` ist `null` oder enthält `grantId`, `mode`, `profileIds` und `fun`. Eine vorab freigegebene Spaßrunde verbraucht ihre Freigabe ebenfalls. Bei anderer Besetzung bleibt die Freigabe für eine passende Partie offen. Ohne passende Freigabe bleibt `grantId` für die gesamte Serie `null`, auch bei späterer Zustellung.
 - `connectionId`, `profileId` und `grantId` sind jeweils 32 kleine Hexadezimalzeichen. Das Profil-Token hat 64 Hexadezimalzeichen. Der Event-Schlüssel hat die Form `connectionId.geheimerTeil` mit 64 Hexadezimalzeichen im geheimen Teil. Die ID muss zur Statusantwort passen.
 - Die Antwort auf die Kopplung bleibt auf dem Host. Der Browser erhält ausschließlich die für die Profilanzeige nötigen Informationen. Der Host speichert die Zugangsdaten, verbrauchten Freigaben und ausstehenden Meldungen unter `%LOCALAPPDATA%\LANcade\Dashboard\state.bin`. Windows DPAPI schützt den Schlüssel der verschlüsselten Datei. Gäste werden über ein separates HttpOnly-Cookie wiedererkannt.
+
+### Persönliche Spielbewertungen
+
+LANdash ordnet die Stimme dem Konto des Profil-Tokens zu. Die zufällige `ratingId` aus 32 kleinen Hexadezimalzeichen bleibt auch bei neuer Kopplung erhalten. `votes` enthält ausschließlich die eigenen Bewertungen als Objekt, beispielsweise `{"panic":4,"galopp":5}`. Pro Spiel ersetzt eine neue ganze Zahl von 1 bis 5 die bisherige Stimme. LANdash akzeptiert nur bekannte Spielkennungen, bei den Bewertungen auch die lokale Kennung `funtracks`. Weder ein Event noch eine Cup-Freigabe ist erforderlich.
+
+Beim Laden des Profils gleicht der Host die eigenen Sterne mit LANdash ab. Ausstehende lokale Änderungen werden bei wieder verfügbarer Verbindung nachgesendet. Bereits vorhandene lokale Profilstimmen werden übernommen, wenn die ursprüngliche Kopplung noch besteht und LANdash dafür keine Stimme hat. Nur Spieler mit gültiger LANdash-Anmeldung können bewerten. Ältere lokale Gaststimmen bleiben in der Datei erhalten und zählen nicht mehr zum Durchschnitt. Der Browser erhält keine Profil- oder Bewertungskennung.
+
+### Gemeinsamer Bewertungsstand
+
+Der Windows-Host ruft beim Start, nach bestätigten Änderungen und bei verbundenen Clients alle 60 Sekunden `ratingSummary` ab. Pro Spiel liefert LANdash die Summe und die Anzahl der Stimmen aller bestehenden Konten. Bei drei Stimmen und zwölf Sternen enthält die Antwort zum Beispiel `"panic":{"sum":12,"count":3}`. LANcade zeigt den Quotienten mit einer Nachkommastelle an. Bei null Stimmen erscheint ein Strich. Auf den Spielkarten und im Spielraum gilt derselbe Stand. Lokale Stimmen werden dem Gesamtwert nie hinzugerechnet.
+
+Bei gültigem LANcade-Profil-Token liefert LANdash außerdem eine alphabetische Liste der Nicknames je Spiel. Angemeldete Spieler sehen diese Liste im Spielraum und auf den Spielkarten per Mouseover. Einzelne Sternzahlen anderer Konten werden nicht übertragen. Der Host hält die Namenslisten im Arbeitsspeicher. Unter `%LOCALAPPDATA%\LANcade\rating-summary.json` speichert er ausschließlich Summen und Anzahlen. Bei fehlender Verbindung oder ungültiger Antwort bleibt die letzte vollständige Übersicht mit dem Hinweis „LANdash · letzter Stand“ erhalten. Vor dem ersten erfolgreichen Abruf nutzt LANcade den lokalen Durchschnitt.
+
+Bei der Einführung zuerst die LANdash-Aktionen bereitstellen. Ein älteres Dashboard ohne `ratingSummary` unterstützt weiterhin die bisherige lokale Anzeige. Fehlt auch `rateGame`, bleibt die Übertragung ausstehend. Die Bewertungen verändern keine Ergebnis- oder Cup-Daten.
 
 ### Anmeldung über das Dashboard
 
@@ -54,10 +71,11 @@ Galaxy Brawl nutzt den Originalton für Jäger, Markierungen und Rangverlauf. De
 | Start | Erste Runde öffnen oder überspringen | Tatsächliche Partie starten |
 | Persönliche Prio | `priorityRound` ab 1 | `null` |
 | Podium | 5, 3, 1 Punkt, doppelt in der eigenen Prio-Runde | 5, 3, 1 Punkt |
-| Spiele | `kickring`, `dagebaem`, `jetoni`, `galopp`, `aimgott`, `galaxy`, `panic`, `bugbusters`, `brickstorm`, `toyboxtnt`, `kart95`, `motocross`, `cableclash`, `jetpackjumble`, `rtminigolf`, `tauziehen`, `rohrkrepierer`, `jumpprix`, `hoehenrausch`, `triggerfriends` | Dieselben sowie `castle` und `thronewars` |
+| Spiele | `kickring`, `dagebaem`, `jetoni`, `galopp`, `aimgott`, `galaxy`, `panic`, `bugbusters`, `brickstorm`, `toyboxtnt`, `kart95`, `motocross`, `funtracks`, `cableclash`, `jetpackjumble`, `rtminigolf`, `tauziehen`, `rohrkrepierer`, `jumpprix`, `hoehenrausch`, `triggerfriends` | Dieselben sowie `castle` und `thronewars` |
 
-LANdash prüft den vollständigen Spielplan schon beim ersten Import. Alle 22 Kennungen sind im Einzelspiel zulässig. Castle Carnage (`castle`) und Castle Wars (`thronewars`) sind die beiden Ausnahmen für Party-Sessions. Die Kennung bleibt bei einer Änderung des Anzeigenamens erhalten.
+LANdash prüft den vollständigen Spielplan schon beim ersten Import. Alle 23 Kennungen sind im Einzelspiel zulässig. Castle Carnage (`castle`) und Castle Wars (`thronewars`) sind die beiden Ausnahmen für Party-Sessions. Die Kennung bleibt bei einer Änderung des Anzeigenamens erhalten.
 
+Turbo Rally (vormals Fun Tracks, `funtracks`) meldet pro Partie ein Ergebnis. Das gilt für Einzelrennen, den gesamten Acht-Strecken-Cup und Last Car Driving, jeweils einzeln oder in Zweierteams mit 1, 3 oder 5 Runden pro Strecke. Im freien Rennmodus „Sprints“ entscheidet die schnellste vollständige Runde innerhalb von 3, 5 oder 8 Minuten. Auch hier wird nur die endgültige Platzierung gemeldet. Ohne vollständige Runde oder bei Aufgabe gilt DNF. Die sieben Cup-Zwischenstände lösen keine Meldung aus. Bei Aufgabe auf einer einzelnen Strecke bleiben andere Zielankünfte gültig. Im Ausscheidungsrennen ist reguläres Ausscheiden ein Platz, freiwillige Aufgabe ein DNF. Die lokalen Rennformate ändern weder den Session-Modus noch die Cup-Freigabe. Eine Session mit Turbo Rally hat bis zu zwölf aktive Fahrer. Die [Rennwertung](Fun-Tracks.md) rechnet alle Titel vor der Meldung einmalig ein. LANdash erhält ausschließlich die endgültigen Platzgruppen, Teilnehmer und DNF. Die Rennpunkte werden nicht zu Session- oder Cup-Punkten addiert. Gewertete Teammitglieder teilen sich den Teamrang. Im Cup werden die Rennpunkte des Teams addiert. Bei Last Car Driving zählt die beste Platzierung des Teams, auch für den bereits ausgeschiedenen Partner. Ein DNF bleibt ohne Platz. Gleichstände bleiben erhalten. Bots belegen Plätze ohne Profil. Aufgabe und Zeitüberschreitung zählen als DNF. Solotraining bleibt lokal. Eine direkte Revanche ist ein neues freies Rennen mit eigener Startprüfung. Ein persönliches Duell erzeugt keine weitere Meldung.
 
 Minigolf Mayhem meldet den gewählten Kurs mit einer, drei oder neun Bahnen als eine Ergebnisrunde. Die Aufgabe einer einzelnen Bahn bleibt eine reguläre Wertung. Nur der Ausstieg aus der ganzen Partie zählt als DNF. Bots belegen Plätze, erscheinen aber nicht als Teilnehmer. Einzeltraining mit nur einem Menschen bleibt lokal.
 

@@ -4,7 +4,7 @@ import {EventEmitter} from 'node:events'
 import {installPacks} from '../app/games/kart95/packs.mjs'
 import {roomRules,randomCourses} from '../app/games/kart95/room-rules.mjs'
 import {createGame} from '../app/games/kart95/index.mjs'
-import {tracks,cupFor,cupBoardMs,lanCupOrder,courseVoteMs,courseDrawMs} from '../app/public/kart95/track.js'
+import {tracks,cupFor,cupBoardMs,lanCupOrder,courseVoteMs,courseDrawMs,selectableCourse} from '../app/public/kart95/track.js'
 
 installPacks('app/kart95-packs',new Map())
 test('Series validation and random pools exclude arenas and exhaust all tracks before repeating',()=>{
@@ -44,7 +44,7 @@ test('Original GBA races and arenas remain selectable, Classic copies retain ina
   assert.equal(settings.track,48)
 })
 
-function series(t,pick,count,bots=0){
+function series(t,pick,count,bots=0,humans=2){
   t.mock.timers.enable({apis:['setInterval','setTimeout']})
   let now=0,state
   const reports=[],clients=[],starts=[]
@@ -58,7 +58,7 @@ function series(t,pick,count,bots=0){
     clients[i]=ws
     game.connect(ws,i?{id:'p'+i,name:'Driver '+i}:host)
   }
-  join(0);join(1)
+  for(let i=0;i<humans;i++)join(i)
   const send=(i,msg)=>clients[i].emit('message',JSON.stringify(msg))
   const option=(key,value)=>send(0,{type:'option',key,value})
   for(const [k,v] of Object.entries({format:1,mode:'series',seriesCount:count,seriesPick:pick,seriesPack:'super-circuit',
@@ -151,6 +151,48 @@ test('A handover at the track picker changes who may start the next race',t=>{
   assert.deepEqual(r.state.cup,cup)
 })
 
+test('Open choice counts once without a ticket, including opening ballot and reconnect',t=>{
+  const r=series(t,'vote',2,1)
+  const round=r.state.round
+  r.send(1,{type:'seriesAbstain',round:round-1})
+  assert.ok(!r.state.ballot.entries[1].abstained)
+  r.send(1,{type:'seriesAbstain',round})
+  r.clients[1].close();r.join(1)
+  assert.equal(r.clients[1].latest.ballot.entries[1].abstained,true)
+  r.send(1,{type:'seriesVote',round,track:24})
+  r.advance(courseVoteMs-1)
+  assert.equal(r.state.ballot.winner,null)
+  r.send(0,{type:'seriesVote',round,track:48})
+  assert.equal(r.state.ballot.entries[1].track,null)
+  assert.equal(r.state.ballot.winner,0)
+  assert.equal(r.state.nextTrack,48)
+  r.advance(courseDrawMs)
+  r.finish()
+  r.advance(cupBoardMs)
+  for(const i of [0,1])r.send(i,{type:'seriesAbstain',round:r.state.round})
+  assert.equal(r.state.ballot.winner,-1)
+  const pick=r.state.nextTrack
+  assert.ok(selectableCourse(pick)&&!tracks[pick].arena)
+  r.advance(courseDrawMs)
+  assert.equal(r.state.settings.track,pick)
+})
+test('Twelve voters keep duplicate proposals and each open choice closes one seat',t=>{
+  const r=series(t,'vote',2,0,12)
+  const round=r.state.round
+  for(const i of [1,6]){
+    r.send(i,{type:'seriesVote',round,track:24})
+    r.send(i,{type:'seriesAbstain',round})
+  }
+  for(let i=0;i<12;i++){
+    assert.equal(r.state.ballot.winner,null)
+    r.send(i,{type:'seriesAbstain',round})
+    r.send(i,{type:'seriesAbstain',round})
+  }
+  assert.ok([1,6].includes(r.state.ballot.winner))
+  assert.equal(r.state.ballot.entries.filter(e=>e.track===24).length,2)
+  assert.equal(r.state.nextTrack,24)
+  for(const ws of r.clients)assert.deepEqual(ws.latest.ballot,r.state.ballot)
+})
 test('Series vote takes one ticket per active human, survives rejoin and locks a shared draw',t=>{
   const r=series(t,'vote',3,1)
   const opening=r.state

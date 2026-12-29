@@ -185,7 +185,15 @@ export function mechanisms(c,p,t,ox,oy){
       p.vx=p.vy=p.slow=0;p.inside=true
       return 'load'
     }
+    const pinned=c.plan===2&&k==='m'&&!p.vx&&!p.vy
     if(('mpr'.includes(k)||k==='T'&&(o.period?cycle(o,t)<.5:!p.lit))&&repel(o,p,t)){
+      // The shutter closes flush against a solid post. Guide a resting
+      // ball towards the nearer side before the gap becomes narrower
+      // than its diameter, preserving the speed imparted by the shutter.
+      if(pinned&&!p.vx&&p.vy){
+        p.vx=(p.x<=o.x?-1:1)*Math.abs(p.vy)*.5
+        p.vy*=Math.sqrt(.75)
+      }
       if(!onTrack(c,p)){p.x=ox;p.y=oy}
       event=k==='T'?'blocked':'blade'
     }
@@ -198,7 +206,8 @@ export function mechanisms(c,p,t,ox,oy){
 export function wakeOnSurface(c,p,t){
   if(!c.parts||!p.shots||p.reset)return false
   for(const o of c.parts){
-    if(o.k==='r'&&dist(o,p)<o.r+14&&repel(o,{x:p.x,y:p.y,vx:0,vy:0},t))return true
+    const moving=o.k==='m'||o.k==='p'||o.k==='r'&&dist(o,p)<o.r+14
+    if(moving&&repel(o,{x:p.x,y:p.y,vx:0,vy:0},t))return true
     if(o.k==='l'&&c.plan===24&&cycle(o,t)<.25&&within(o,p))return true
     if(o.k==='c'&&unsupported(o,p,t))return true
     if(o.k==='w'&&c.plan===25&&within(o,p)&&!within(pose(c.parts.find(q=>q.k==='q'),t),p))return true

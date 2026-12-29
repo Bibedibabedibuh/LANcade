@@ -1,3 +1,8 @@
+import {Orders,OrderTiming,rescueProgress,rescueOutcome} from './order-feedback.js'
+import {BattlePad} from './gamepad.js'
+import {qualityControl} from './quality.js'
+import {lastFlag,flagGoal} from './rules.js'
+import {teamControls} from './team.js'
 import {saleLock} from './labyrinth.js'
 import {spellGrowth,champions,championCost,championCooldown,invaders,tempos,landingError,airWave,guardSeconds,invisibleWave} from './rules.js'
 import {rankCap,rankLimit} from './hero-kit.js'
@@ -9,7 +14,7 @@ import {pathLevels,bosses,commands as generals,traits,rescue,prizes,choices as h
 import {previewStrip} from './forecast.js'
 import {rosterBots} from '../bot-controls.js'
 import {reinforcements,bossName} from './reinforcements.js'
-import {pickupRadius,defaults,airDamage,canTarget,settings,botLevels,heroes,heroColor,mana,attributes,aimed,buildings,tech,upgradeLock,mineIncome,unlocked,upgrade,goods,curses,nextXP,enemyLabel,waveLeader,distance,blocked,equipment,equipped,inventoryItem,relicStart,activeSkills,passives,hotkeys,maxLevel,spellCapacity,spellSource,raidBoss,finalWave,counters,waveFor,bossPath,roles,mapTitle} from './rules.js'
+import {pickupRadius,defaults,airDamage,settings,botLevels,heroes,heroColor,mana,attributes,aimed,buildings,tech,upgradeLock,mineIncome,unlocked,upgrade,goods,curses,nextXP,enemyLabel,waveLeader,distance,blocked,equipment,equipped,inventoryItem,relicStart,activeSkills,passives,hotkeys,maxLevel,spellCapacity,spellSource,raidBoss,finalWave,counters,waveFor,bossPath,roles,mapTitle} from './rules.js'
 import {inside,waveTicks,upgradeSeconds,upgradeBenefits,skillValue,armory,apothecary,stores,isStore,vendorFor,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen,aura,supportPower,researchSeconds} from './rules.js'
 import {Field,heroName,ready} from './field.js'
 import {art,playerTile,setPortraitTheme} from './art.js'
@@ -30,6 +35,7 @@ import {enemyRange,petReach} from './units.js'
 import {groundHeight} from './enfos.js'
 const $=s=>document.getElementById(s)
 const bindings=parent.PARTY?.keys
+const pad=new BattlePad(bindings,$('padCursor'))
 const keyName=code=>(bindings?.label('castle',code)||code.replace(/^Key|^Digit/,'')).split(' / ')[0].replaceAll('&','&amp;').replaceAll('<','&lt;')
 let ws,room,state,h,t,field,mode,selected,panel='',toastTimer,drag=false
 let sound,audio,muted=false
@@ -75,23 +81,82 @@ $('match').append(paceMenu)
 document.addEventListener('pointerdown',e=>{
  if(!e.target.closest('#paceMenu,[data-cmd="tempo"]'))paceMenu.hidden=true
 })
-const send=(type,data={})=>{
+// DOM overlays sit above the canvas. Read their bounds only on layout changes.
+const labelPanels=['battleInfo','hint','outpost','titanBar','toast'].map($)
+let labelObstacles=[]
+const labelResize=new ResizeObserver(()=>{
+ const canvas=$('world').getBoundingClientRect()
+ labelObstacles=labelPanels.map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height)
+  .map(r=>({left:Math.floor(r.left-canvas.left),top:Math.floor(r.top-canvas.top),w:Math.ceil(r.width),h:Math.ceil(r.height)}))
+})
+for(const el of [$('world'),...labelPanels])labelResize.observe(el)
+const orders=new Orders(),timing=new OrderTiming()
+document.addEventListener('visibilitychange',()=>{timing.active=null})
+function afterFrame(done){
+ requestAnimationFrame(()=>{if(!document.hidden)done(performance.now())})
+}
+const notice=document.createElement('div')
+notice.id='orderNotice'
+notice.setAttribute('role','status')
+notice.hidden=true
+$('view').append(notice)
+let noticeTimer,seal
+function clearFeedback(){
+ orders.reset()
+ timing.active=null
+ notice.hidden=true
+ seal=null
+ clearTimeout(noticeTimer)
+ if(field)field.marker=null
+}
+function showFeedback(text,success,skill){
+ clearTimeout(noticeTimer)
+ seal={success,skill,animate:success&&skill==null&&!field.reduced.matches}
+ notice.textContent=(success?'✓ ':'× ')+text
+ notice.classList.toggle('success',success)
+ notice.hidden=false
+ noticeTimer=setTimeout(()=>{
+  seal=null;notice.hidden=true
+  if(field&&state&&!state.winners)hud()
+ },success?900:1100)
+}
+function receiveOrder(m){
+ const result=orders.receive(m)
+ if(!result||!field||state.view!=null||room.watch||m.round!=null&&m.round!==state.round)return
+ const {failed,type,voice,message,data,status}=result
+ if(result.current){
+  timing.receive(m,performance.now())
+  field.confirmOrder(result)
+ }
+ if(voice)acknowledge(voice)
+ if(type==='build'&&!failed)play('thunk')
+ if(failed){
+  audio?.play('error',.14,undefined,undefined,0,.15)
+  if(type==='build'&&mode?.type==='build'&&mode.i===data.i)rememberBuildError(message)
+  else if(type==='cast')showFeedback(message,false,data.i)
+  else if(type==='build'||type==='stop'||!result.current||!field.marker?.point)toast(message)
+ }else if(status==='cast')showFeedback(heroes[h.k][5][data.i]+' gewirkt',true,data.i)
+ if(type==='cast'&&(failed||status==='cast'))hud()
+}
+const send=(type,data={},input)=>{
  if(ws.readyState!==1||type!=='view'&&(room?.watch||state?.view!=null&&!['pause','resume','tempo','champion'].includes(type)))return
- if(type==='attack'){
-  const target=t.mobs.find(a=>a.id===data.i)
-  if(target&&!canTarget(h,target))return toast('Nahkämpfer können Flieger nicht direkt angreifen')
- }
- ws.send(JSON.stringify({type,...data}))
- if(type==='build')play('thunk')
- if(['move','attack','patrol','follow'].includes(type)){
-  field.markOrder(type,data)
-  acknowledge(type==='attack'||data.attack?'attack':'move')
- }
+ const seq=orders.begin(type,data)
+ if(seq)field.markOrder(type,data,seq,h)
+ const trace=seq&&timing.enabled&&timing.begin(seq,type,input,performance.now())
+ ws.send(JSON.stringify({type,...data,...(seq?{seq,round:state.round,trace:trace||undefined}:{})}))
 }
 function toast(msg){
  clearTimeout(toastTimer);$('toast').hidden=false;$('toast').textContent=msg
  toastTimer=setTimeout(()=>$('toast').hidden=true,2800)
 }
+const teamUI=teamControls(send,()=>audio,()=>{
+ if(!h||!t.hp||t.castle||t.expansion||h.dead||room.watch||state.view!=null)return
+ close()
+ selected={kind:'castle',id:0}
+ field.focus(field.map.end)
+ hud()
+ $('actions').querySelector('.expandAction')?.focus({preventScroll:true})
+})
 const battlePause=$('battlePause')
 battlePause.oncancel=e=>e.preventDefault()
 $('resumeBattle').onclick=()=>send('resume')
@@ -167,9 +232,15 @@ function syncClocks(){
   face.style.setProperty('--remaining',Math.min(1,(left||0)/total)*360+'deg')
  }
 }
-const actionLabel=(id,text,col,casting=false)=>(
- col==null?symbol(commandSymbols[id]):clockFace(icon(id,col,h.skills[col]),col,casting&&h.cd[col])
-)+'<span>'+text.replace(/^([A-Z]) · /,'<em>$1</em> ')+'</span>'
+function actionLabel(id,text,col,casting=false){
+ const image=col==null?symbol(commandSymbols[id]):clockFace(icon(id,col,h.skills[col]),col,casting&&h.cd[col])
+ if(pad.inUse){
+  const cmd=col==null?({build:'build',stop:'stop',level:'level',move:'order',attack:'order'})[id]:['first','second','ultimate'][col]
+  const key=cmd?'<em class="padKey">'+pad.label(cmd).replace('Kreuz ','')+'</em> ':''
+  return image+'<span>'+key+text.replace(/^([A-Z] · |<em>[QWR]<\/em> )/,'')+'</span>'
+ }
+ return image+'<span>'+text.replace(/^([A-Z]) · /,'<em>$1</em> ')+'</span>'
+}
 // A new snapshot can arrive between pointerdown and click. Keep the same
 // controls (and keyboard focus) while values, ranks and availability change.
 function updateProgressPanel(el,markup){
@@ -199,6 +270,32 @@ function updateProgressPanel(el,markup){
  }
  return true
 }
+// Resource and clock updates can arrive between pointerdown and click.
+// Keep top-bar buttons mounted while the available commands are unchanged.
+function updateTop(el,markup){
+ const template=document.createElement('template')
+ template.innerHTML=markup
+ const content=template.content
+ const buttons=[...el.querySelectorAll('button')]
+ const next=content.querySelectorAll('button')
+ if(!buttons.length||buttons.length!==next.length||buttons.some((b,i)=>b.dataset.cmd!==next[i].dataset.cmd))return false
+ buttons.forEach((b,i)=>{
+  const fresh=next[i]
+  if(b.isEqualNode(fresh))return
+  b.disabled=fresh.disabled
+  b.className=fresh.className
+  if(fresh.hasAttribute('data-tip'))b.dataset.tip=fresh.dataset.tip
+  else delete b.dataset.tip
+  if(b.innerHTML!==fresh.innerHTML)b.replaceChildren(...fresh.childNodes)
+ })
+ for(const selector of ['.economy > span','.waveGroup']){
+  const nodes=content.querySelectorAll(selector)
+  el.querySelectorAll(selector).forEach((node,i)=>{
+   if(!node.isEqualNode(nodes[i]))node.replaceWith(nodes[i])
+  })
+ }
+ return true
+}
 function html(id,value){
  const el=$(id)
  if(el.last!==value){
@@ -213,18 +310,25 @@ function html(id,value){
     .replace('>1–6<','>'+[1,2,3,4,5,6].map(i=>keyName('Digit'+i)).join(' ')+'<')
   }
   const stable=panel==='hero'||panel==='curse'||(panel==='service'&&markup.includes('class="studyStatus"')&&el.querySelector('.studyStatus'))
-  if(id!=='panel'||!stable||!updateProgressPanel(el,markup))el.innerHTML=markup
+  const updated=id==='top'?updateTop(el,markup):id==='panel'&&stable&&updateProgressPanel(el,markup)
+  if(!updated){
+   const focus=id==='panel'&&el.contains(document.activeElement)&&document.activeElement.dataset.cmd
+   el.innerHTML=markup
+   if(focus)el.querySelector('button:enabled[data-cmd="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true})
+  }
   el.last=value;el.scrollTop=scroll
  }
 }
 function battlefieldSetting([key,[label,list,,tip]]){
  const {host,config}=room
- const endless=key==='finale'&&config.waves===0
- if(endless)tip='Die letzte Burg spielt weiter, bis auch sie fällt. Es gibt keinen Endgegner.'
+ const flag=config.waves===lastFlag
+ const endless=key==='finale'&&config.waves<=0
+ if(endless)tip=flag?flagGoal:'Die letzte Burg spielt weiter, bis auch sie fällt. Es gibt keinen Endgegner.'
+ if(key==='waves'&&!config.mode)list=list.filter(n=>n!==lastFlag)
  return `<label data-tip="${tip}" ${host&&!endless?'':'tabindex="0"'}>
   ${label}
   <select data-key="${key}" ${host&&!endless?'data-tip="'+tip+'"':'disabled'}>
-   ${endless?'<option>Bis zur letzten Burg</option>':opts(list,config[key],typeof list[0]==='number',v=>key==='layout'?mapTitle(v):key==='waves'&&v===0?'Endlos':v)}
+   ${endless?'<option>'+(flag?'Letzte stehende Burg':'Bis alle Burgen fallen')+'</option>':opts(list,config[key],typeof list[0]==='number',v=>key==='layout'?mapTitle(v):key==='waves'&&v===0?'Endlosrekord':key==='waves'&&v===lastFlag?'Letzte Fahne':v)}
   </select>
  </label>`
 }
@@ -279,7 +383,10 @@ function setup(){
  const heroGuide='<h3>'+name+' · '+role+'</h3><dl class="room-option-help"><dt>'+attacks[k][0]+'</dt><dd>'+attacks[k][1]+'</dd>'+
   [...activeSkills,...passives].map(i=>'<dt>'+skills[i]+'</dt><dd>'+tips[i]+'</dd>').join('')+'</dl>'
  html('guide','<h3>Dein Auftrag</h3><p>'+['Schützt eure gemeinsame Burg vor allen Wellen.','Verteidige deine Burg länger als deine Rivalen.','Verteidigt eure Burg und schwächt andere Teams mit Flüchen.'][c.mode]+'</p><small>Held per Klick, Auswahlrechteck oder F1 wählen. Hero Respawn nach 30 s plus Heldenstufe. Fähigkeiten ab Stufe 2, 3, 5, 7 und 10. Wähle auf 4 und 16 je eine Variante. Ab 4 Stein den Vorposten bauen.</small>'+heroGuide)
- for(const [i,choice] of $('roster').querySelectorAll('[data-cmd^="choose "]').entries())choice.setAttribute('aria-pressed',String(i===k))
+ for(const [i,choice] of $('roster').querySelectorAll('[data-cmd^="choose "]').entries()){
+  choice.setAttribute('aria-label',heroes[i][0])
+  choice.setAttribute('aria-pressed',String(i===k))
+ }
  rosterBots($('add'),{host,players:seats,isBot:p=>p.bot,
    remove:id=>send('remove',{id}),fill:()=>send('bot',{fill:true})})
  const needsTeam=c.mode&&new Set(seats.map(p=>c.mode===1?p.slot:p.team)).size<2
@@ -295,8 +402,12 @@ function setup(){
  html('advancedSettings',sections.map(([de,en,keys])=>
   '<div class="host-title" role="heading" aria-level="3" translate="no">'+(document.documentElement.lang==='en'?en:de)+'</div>'+
   '<div class="host-fields">'+keys.map(k=>battlefieldSetting([k,settings[k]])).join('')+'</div>').join(''))
- html('settings','<div class="grid"><button id="enlarge" aria-haspopup="dialog" aria-label="'+mapTitle(c.layout)+' vergrößern" data-tip="Karte vergrößern"><canvas id="preview" width="416" height="896"></canvas></button>'+fields.filter(([k])=>basic.has(k)).map(battlefieldSetting).join('')+'</div>')
+ html('settings','<div class="grid"><button id="enlarge" aria-haspopup="dialog" aria-label="'+mapTitle(c.layout)+' vergrößern" data-tip="Karte vergrößern"><canvas id="preview" width="416" height="896"></canvas></button>'+fields.filter(([k])=>basic.has(k)).map(battlefieldSetting).join('')+'</div>'+
+  (host&&needsTeam&&seats.length===1?button('soloCastle','Alleine spielen · Gemeinsame Burg','Wechselt zum Koop-Modus für einen oder mehrere Spieler.'):'')+
+  (c.waves===lastFlag?'<small class="goalNote">'+flagGoal+'</small>':'')+
+  (c.mode!==1?'<small class="goalNote">Alt + Klick markiert einen Ort. Halten öffnet die Teamrufe. '+keyName('KeyG')+' springt zum Ruf.</small>':''))
  routePreview($('preview'),mapFor(c.layout,c.land))
+ if(c.waves!==lastFlag)$('flagConfirm').close('cancel')
  $('enlarge').onclick=()=>{
   $('tool').hidden=true
   showMap(c)
@@ -317,7 +428,16 @@ function showMap(c){
 }
 $('closeMap').onclick=()=>$('mapPreview').close()
 $('add').onclick=()=>send('bot')
-$('start').onclick=()=>send('start')
+const flagConfirm=$('flagConfirm')
+flagConfirm.querySelector('p').textContent=flagGoal+' Fallen die letzten Burgen gleichzeitig, gilt die reguläre Wertung.'
+flagConfirm.onclose=()=>{
+ if(flagConfirm.returnValue==='start'&&room.phase==='setup'&&room.config.waves===lastFlag&&room.host)send('start')
+}
+$('start').onclick=()=>{
+ if(room.config.waves!==lastFlag)return send('start')
+ flagConfirm.returnValue=''
+ flagConfirm.showModal()
+}
 $('settings').onchange=$('advancedSettings').onchange=$('lineup').onchange=e=>{
  const {key,hero,team,bot}=e.target.dataset,v=+e.target.value
  if(bot)send('botLevel',{id:bot,level:v})
@@ -329,9 +449,11 @@ const decision=$('decision')
 const battleEnd=$('battleEnd')
 function showBattleEnd(){
  const won=state.winners.includes(t.id)
+ const flagWinner=room.config.waves===lastFlag&&state.scores.filter(a=>a.hp).length===1
+ battleEnd.classList.toggle('lastFlag',flagWinner)
  battleEnd.dataset.result=room.watch?'watch':won?'won':'lost'
  battleEnd.querySelector('strong').textContent=room.watch?'Schlacht beendet':won?'Sieg':'Niederlage'
- battleEnd.querySelector('small').textContent='Welle '+state.wave+' · '+t.kills+' Abschüsse · '+(t.hp?t.hp+' Burg-LP':'Burg gefallen')
+ battleEnd.querySelector('small').textContent=(flagWinner?'Letzte Fahne · ':'')+'Welle '+state.wave+' · '+t.kills+' Abschüsse · '+(t.hp?t.hp+' Burg-LP':'Burg gefallen')
  // Keep the ruins visible until the camera arrives. The server's
  // five-second result timer continues independently.
  battleEnd.hidden=!!(!t.hp&&field.travel)
@@ -357,16 +479,20 @@ function connect(){
  if(!parent.PARTY)return location.replace('/?spiel=castle')
  ws=parent.PARTY.gameSocket(window)
  ws.onclose=e=>{
+  const unconfirmed=field?.marker?.status==='pending'
+  clearFeedback()
   audio?.stop()
   soundtrack('')
   if([4001,4002,4003,4004].includes(e.code)){toast(e.reason);return}
-  toast('Verbindung unterbrochen …');setTimeout(connect,1100)
+  toast(unconfirmed?'Verbindung unterbrochen · Befehl unbestätigt':'Verbindung unterbrochen …');setTimeout(connect,1100)
  }
  ws.onmessage=e=>{
   const m=JSON.parse(e.data)
   if(m.type==='decision')return chooseReport(m.round)
+  if(m.type==='receipt')return receiveOrder(m)
   if(m.type==='error'){play('error');return toast(m.message)}
   if(m.type==='report'){
+   clearFeedback()
    battleEnd.hidden=true
    syncPause(null)
    hideDecision()
@@ -384,6 +510,9 @@ function connect(){
    if(!waiting)$('mapPreview').close()
    $('setup').hidden=!waiting;$('match').hidden=waiting
    if(waiting){
+    timing.reset()
+    clearFeedback()
+    teamUI.reset(true)
     battleEnd.hidden=true
     raid=homeCamera=null;paceMenu.hidden=warning.hidden=true
     syncPause(null)
@@ -406,6 +535,7 @@ function connect(){
    const switching=m.view!==state?.view
    waveNotice(m.wave,state?.wave)
    if(switching){
+    teamUI.reset()
     close()
     field?.dispose()
     field=selected=null
@@ -444,6 +574,12 @@ function connect(){
    if(hero)view.style.setProperty('--view-color',heroColor(hero))
    else view.style.removeProperty('--view-color')
    if(!h)return
+   if(switching||m.winners||!t.hp)clearFeedback()
+   field.localSlot=other?undefined:h.slot
+   if(!other&&!switching&&!m.winners){
+    const outcome=rescueOutcome(previous?.team,t,h)
+    if(outcome)showFeedback(outcome.text,outcome.success)
+   }
    if(switching){
     if(m.view==null&&homeCamera){
      field.center(homeCamera);field.zoom=homeCamera.zoom;homeCamera=raid=null
@@ -456,6 +592,7 @@ function connect(){
    }
    for(const id of ['status','actions','bag'])$(id).inert=!!room.watch||m.view!=null||!t.hp
    soundtrack(battleMusic(room.config.land))
+   teamUI.update(m,h,room.watch)
    field.update(m)
    if(returned&&t.hp&&!m.winners)field.focus(h)
     if(raid&&m.view!=null&&(!t.hp||m.winners||!state.scores.some(a=>a.hp&&a.players.some(p=>p[3]===raid.home))))endRaid()
@@ -466,6 +603,8 @@ function connect(){
    audio?.frame(previous,m,h,field,room.watch||m.view!=null)
    hud()
    if(m.winners){
+    warning.hidden=true
+    if(previous&&!previous.winners&&room.phase!=='finished'&&room.config.waves===lastFlag&&m.scores.filter(a=>a.hp).length===1)audio?.play('hcapture',.36)
     if(!decision.open&&!previous?.winners&&room.phase!=='finished')showBattleEnd()
     close()
     cancelBox()
@@ -483,7 +622,7 @@ const ownSelected=()=>same(selected,'heroes',h?.id)
 const selectedBuilding=()=>selected?.kind==='buildings'?resolve(selected,t,field.map):null
 const heroButton=()=>button('hero',portrait(h.k)+'<span>F1 · Held</span>','Held auswählen · erneut drücken zum Zentrieren',false,'recall')
 const focusIcon=image=>button('focus',image+'<span class="srOnly">Auswahl zentrieren</span>','Ansicht auf die Auswahl zentrieren',false,'focusIcon')
-const patrolButton=()=>button('patrol','P · Patrouille','Zwischen deiner Position und dem Ziel patrouillieren',!!h.dead,h.patrol||mode?.type==='patrol'?'on':'')
+const patrolButton=()=>button('patrol',pad.inUse?'Patrouille':'P · Patrouille','Zwischen deiner Position und dem Ziel patrouillieren',!!h.dead,h.patrol||mode?.type==='patrol'?'on':'')
 const keep=i=>picture('tower stronghold'+(i===4&&portalsClosed(state,room.config)?' closed':''),position(i+5*(field?.theme??0),5,4))
 function progress(remaining,seconds){
  const fraction=1-remaining*room.config.speed/(seconds*100)
@@ -522,12 +661,23 @@ function passiveAuras(a){
  if(shrine&&distance(a,shrine)<=shrine.radius)effects.push(['Heilungsschrein · +'+fmt(shrine.rate*100)+' % LP/s',symbol(auraSymbols.shrine)])
  return effects.map(([tip,img])=>'<span data-tip="'+tip+'">'+img+'</span>').join('')
 }
+function orderBadge(a){
+ if(a!==h||state.view!=null||room.watch||!t.hp||state.winners)return ''
+ const progress=rescueProgress(t,a)
+ if(progress){
+  const remaining=Math.ceil(progress.time)
+  return '<span class="rescueClock" style="--saved:'+((10-progress.time)*10)+'%">'+(progress.approach?'…':remaining+' s')+'</span>'
+ }
+ const skill=a.castOrder??seal?.skill
+ return skill!=null?'<span class="spellSeal">'+icon(a.k,skill,a.skills[skill])+'</span>':
+  seal?'<span class="rescueSeal '+(seal.animate?'done pulse':seal.success?'done':'broken')+'">'+(seal.success?'✓':'×')+'</span>':''
+}
 function heroPortrait(a){
  const badges=passives.filter(i=>a.skills[i]).map(i=>{
   const tip='Passiv · '+heroes[a.k][5][i]+' · '+skillValue(a,i)
   return '<span data-tip="'+tip+'" aria-label="'+tip+'">'+icon(a.k,i,a.skills[i])+'<b>'+a.skills[i]+'</b></span>'
  })
- return '<section class="heroPortrait">'+focusIcon(a===h?clockFace(portrait(a.k),'respawn',a.dead):portrait(a.k))+'<div class="buffs">'+badges.join('')+'</div></section>'
+ return '<section class="heroPortrait">'+focusIcon(a===h?clockFace(portrait(a.k),'respawn',a.dead):portrait(a.k))+orderBadge(a)+'<div class="buffs">'+badges.join('')+'</div></section>'
 }
 function inspect(c,a){
  const kind=selected?.kind
@@ -643,8 +793,8 @@ function waveClock(c){
  const seconds=state.waveLeft
  const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
  const current=phaseFor(state.wave)
- const count=c.waves===0?current.name+' · Welle '+state.wave:state.finalBoss?'Endgegner':state.wave>c.waves?'Endlos +'+(state.wave-c.waves):(raidBoss(state.wave,c)?'Boss':waveFor(state.wave)[4]?'Bonus':'Welle')+' '+state.wave+' / '+c.waves
- const label=seconds?(c.waves===0?'Endlos':'Restzeit der aktuellen Welle')+' · '+current.name+' · '+current.hint+(state.wave>=100?' · '+attackGroups(state.wave)+' Gruppen in 50 s':''):'Portale geschlossen · Verbliebene Gegner besiegen'
+ const count=c.waves<=0?current.name+' · Welle '+state.wave:state.finalBoss?'Endgegner':state.wave>c.waves?'Endlos +'+(state.wave-c.waves):(raidBoss(state.wave,c)?'Boss':waveFor(state.wave)[4]?'Bonus':'Welle')+' '+state.wave+' / '+c.waves
+ const label=seconds?(c.waves===lastFlag?'Letzte Fahne':c.waves===0?'Endlosrekord':'Restzeit der aktuellen Welle')+' · '+current.name+' · '+current.hint+(state.wave>=100?' · '+attackGroups(state.wave)+' Gruppen in 50 s':''):'Portale geschlossen · Verbliebene Gegner besiegen'
  return '<span class="waveClock" data-tip="'+label+'">'+count+' <b id="waveTimer" class="'+(seconds<=10?'urgent':'')+'" style="--left:'+(seconds*1000/waveTicks)+'%">'+(seconds?time:'Restkampf')+'</b></span>'
 }
 function skillsWithBonuses(){
@@ -687,22 +837,33 @@ function hud(){
   close()
  }
  if(mode&&(!['champion','raid'].includes(mode.type)&&h.dead||!t.hp||mode.type==='build'&&buildingFunds(t,h,mode.i)<buildingCost(t,mode.i)))close()
+ const stopKey=pad.inUse?pad.label('stop'):keyName('KeyS')
+ const introHint=pad.inUse?pad.label('hero')+' Held · '+pad.label('build')+' Bauen · '+pad.label('fine')+' Präzision · '+pad.label('help')+' Hilfe':'Klick, Auswahlrechteck oder '+keyName('F1')+' · ? für Hilfe'
  if(mode?.type==='build'){
-  const name=buildings[mode.i][0],price=buildingCost(t,mode.i)
-  const action=courtyardOnly(mode.i)?'Burghof · grünes Feld im Goldkreis wählen':mode.repeat?'Mehrfachbau · '+Math.floor(h.gold/price)+' bezahlbar':'Bauplatz mit Linksklick wählen'
-  $('hint').textContent=name+' · '+price+' '+buildingCurrency(mode.i)+' · '+action+' · Esc oder Rechtsklick beendet'
+  buildHint(field.pointer&&blocked(field.map,t,field.pointer,mode.i,h))
  }else{
-  $('hint').textContent=h.constructing&&!mode&&t.hp?'Bau läuft · '+Math.ceil(t.buildings.find(b=>b.id===h.constructing).time)+' s · '+h.orders.length+' weitere Aufträge':h.site&&!mode&&t.hp?'Unterwegs · '+buildings[h.site.k][0]+' · '+(h.orders.length+1)+' geplant · '+keyName('KeyS')+' bricht ab':mode?(mode.type==='champion'?champions[mode.i].name+' · Rufort':mode.type==='cast'?skills[mode.i]+' · Ziel':mode.type==='move'?'Laufziel':mode.type==='patrol'?'Patrouillenziel':'Angriffsziel')+' mit Linksklick wählen · Esc bricht ab':h.channel?h.channel.approach?'Unterwegs zur Wiederbelebung':'Wiederbelebung · '+Math.ceil(h.channel.time)+' s':h.dead?'Gefallen · Rückkehr in '+Math.ceil(h.dead)+' s · kein Gold und keine EP':!t.hp?'Burg gefallen · Tab für die Bilanz':h.orders.length?h.orders.length+' weitere Aufträge · '+keyName('KeyS')+' bricht ab':state.tick<95?'Klick, Auswahlrechteck oder '+keyName('F1')+' · ? für Hilfe':''
+  $('hint').textContent=h.constructing&&!mode&&t.hp?'Bau läuft · '+Math.ceil(t.buildings.find(b=>b.id===h.constructing).time)+' s · '+h.orders.length+' weitere Aufträge':h.site&&!mode&&t.hp?'Unterwegs · '+buildings[h.site.k][0]+' · '+(h.orders.length+1)+' geplant · '+stopKey+' bricht ab':mode?(mode.type==='champion'?champions[mode.i].name+' · Rufort':mode.type==='cast'?skills[mode.i]+' · Ziel':mode.type==='move'?'Laufziel':mode.type==='patrol'?'Patrouillenziel':'Angriffsziel')+' mit '+(pad.active?pad.label('select'):'Linksklick')+' wählen · '+(pad.active?pad.label('cancel'):'Esc')+' bricht ab':h.channel?h.channel.approach?'Unterwegs zur Wiederbelebung':'Wiederbelebung · '+Math.ceil(h.channel.time)+' s':h.dead?'Gefallen · Rückkehr in '+Math.ceil(h.dead)+' s · kein Gold und keine EP':!t.hp?'Burg gefallen · Tab für die Bilanz':h.orders.length?h.orders.length+' weitere Aufträge · '+stopKey+' bricht ab':state.tick<95?introHint:''
  }
  if(!mode&&ownSelected()&&!h.dead&&t.hp){
   const leader=h.follow!=null&&t.heroes.find(a=>a.id===h.follow)
   const order=h.patrol?'Patrouille':leader?'Begleitschutz für '+leader.name:h.castOrder!=null?'Unterwegs · '+skills[h.castOrder]:h.hold?'Position halten':''
-  if(order)$('hint').textContent=order+' · '+keyName('KeyS')+' beendet den Befehl'
+  if(order)$('hint').textContent=order+' · '+stopKey+' beendet den Befehl'
  }
- if(t.hp&&!t.castle&&!h.dead&&!mode&&!panel&&!h.channel&&!h.orders.length&&!(ownSelected()&&(h.patrol||h.follow!=null||h.castOrder!=null||h.hold)))$('hint').textContent=t.expansion?'Vorposten im Bau · '+Math.ceil(t.expansion)+' s':(readyToExpand?'Vorposten bereit · '+keyName('KeyB')+' drücken und ausbauen':'Ruine · Noch '+Math.max(0,castleStages[0].cost-t.stone)+' Stein · '+t.stoneProgress+'/'+stoneQuota(t)+' Abschüsse')
+ teamUI.coach(state,h,room.watch,mode||panel||h.channel||h.castOrder!=null||h.orders.length)
+ if(t.hp&&!t.castle&&!mode&&!panel&&!h.channel&&h.castOrder==null&&!h.orders.length){
+  if(t.expansion){
+   const payer=t.heroes.find(a=>a.slot===t.outpostBy)
+   $('hint').textContent=(payer?heroName(payer)+' · ':'')+'Vorposten im Bau · '+Math.ceil(t.expansion)+' s'
+  }else if(!$('outpost').hidden&&state.tick<95)$('hint').textContent=''
+ }
+ const rescueNow=rescueProgress(t,h)
+ if(rescueNow&&!mode&&!state.winners){
+  const action=rescueNow.receiving?'Du wirst wiederbelebt':'Wiederbelebung'
+  $('hint').textContent=rescueNow.approach?(rescueNow.receiving?'Hilfe unterwegs':'Unterwegs zur Wiederbelebung'):action+' · '+Math.ceil(rescueNow.time)+' s'
+ }
  if(!t.hp&&!state.winners)$('hint').textContent='Burg gefallen · Über die Rangliste oder „Weiter“ zuschauen'
- if(state.view!=null||room.watch)$('hint').textContent='Zuschauen · '+h.name+' · '+keyName('Space')+' zentrieren'+(room.watch?'':' · '+keyName('F1')+' eigene Ansicht')
- if(raid)$('hint').textContent=invaders[raid.i].name+' · Landekachel außerhalb der 8 Felder wählen · Esc oder Rechtsklick bricht ab'
+ if(state.view!=null||room.watch)$('hint').textContent='Zuschauen · '+h.name+' · '+(pad.inUse?pad.label('hero')+(room.watch?' zentrieren':' eigene Ansicht'):keyName('Space')+' zentrieren'+(room.watch?'':' · '+keyName('F1')+' eigene Ansicht'))
+ if(raid)$('hint').textContent=invaders[raid.i].name+' · Landekachel außerhalb der 8 Felder wählen · '+(pad.inUse?pad.label('cancel'):'Esc oder Rechtsklick')+' bricht ab'
  const w=state.wave+(state.pause?1:0),[name,tip,,,hunt]=state.finalBoss?finalWave:waveFor(w)
  const lane=bossPath(w,c,field.map.paths.length)
  const direction=field.map.directions[lane]
@@ -893,7 +1054,7 @@ function showPanel(){
    const lock=serviceStatus(t,i,h)||buildingLock(t,i)
    const rule=i<6?' · Schaden gegen Flieger '+airDamage(i)*100+' %':i>=13?' · Einmal pro Team im Burghof · maximal 5 Felder vom Schloss':i===7?' · Eine Mine pro Held im Burghof':[9,12].includes(i)?' · Einmal pro Team, Heil- und Manaradien dürfen sich nicht berühren':i>7?' · Abstand 170':''
    return button('build '+i,portrait(i,'tower')+name+'<em>'+(lock||price+' '+buildingCurrency(i))+'</em>',tip+rule+' · '+price+' '+buildingCurrency(i),buildingFunds(t,h,i)<price||!!lock)
-  }).join('')+'</div><small><em>Shift + Klick</em> für mehrere Türme. Gold gehört deinem Helden. Stein teilt ihr für Schloss und gemeinsame Gebäude im Burghof.</small>'
+  }).join('')+'</div><small><em>'+(pad.inUse?pad.label('queue')+' beim Platzieren halten':'Shift + Klick')+'</em> für mehrere Türme. Gold gehört deinem Helden. Stein teilt ihr für Schloss und gemeinsame Gebäude im Burghof.</small>'
  }else if(panel==='hero'){
   title=heroes[h.k][0]+' · '+(h.level===maxLevel?'Meister · ':'Stufe ')+h.level+' / '+maxLevel
   const upcoming=nextUnlock(h,skills)
@@ -996,19 +1157,23 @@ function showPanel(){
  }else if(panel==='reset'){title='Schlacht beenden?';body='<p>Den bisherigen Stand mit Auszeichnungen auswerten oder ohne Wertung zur Heldenwahl zurückkehren?</p><div class="row">'+button('finish','Jetzt auswerten','',false,'primary')+button('reset','Partie verwerfen')+'</div>'}
  else if(panel==='help'){
   title='Verteidige die Burg'
-  body='<p><em>Gold</em> gehört dir und bezahlt Türme, Minen, Forschung, Ausrüstung und Gegenstände. <em>Stein</em> gehört der Burg. Für die ersten vier Steine braucht ihr je drei reguläre Abschüsse, danach zwei, im späteren Spiel wieder mehr. Ein Boss bringt zehn Stein. Beschwörungen, Kopien und Bonusjagden zählen nicht. Mit vier Stein errichtet ihr den Vorposten. Ab Schloss 2 fördert ein Steinbruch im Burghof zusätzlich Stein. Stein bezahlt alle Schlossstufen, Reparaturen, Steinbruch, Schmiede, Akademie, Waffenkammer, Apotheke, Arkanladen, Spellbringer und Halle der Ahnen. Welle 17 und danach einzelne Gruppen laufen mit 150 % Tempo. Alle 25 Wellen kommt ein Titan hinzu. Ab Welle 50 können Bosse ein legendäres Artefakt hinterlassen. In der Nähe über das Inventar tauschen. Ab Welle 75 gibt es Großzauber. Ab Welle 100 erscheinen häufiger Gegnergruppen. Überlebe alle Wellen oder verteidige die letzte Burg. Bei mehreren stehenden Burgen entscheiden Burgleben plus Auszeichnungen. Im Koop erhält jeder Held eine eigene Platzierung. Bei Gleichstand teilen sich die Teams den Sieg.</p><p><em>Linksklick</em> wählt Helden, Gegner, Gebäude und Portale. Ziehe mit der linken Maustaste ein Rechteck um deinen Helden. F1 wählt ihn, erneut F1 zentriert ihn. Das Schloss oben öffnet den Ausbauplan. Die Fähigkeiten schalten sich von Heldenstufe 2 bis 10 frei. Rechtsklick mit ausgewähltem Helden bewegt, greift an und belebt am Leichnam in 10 s mit einem Bosskristall wieder. Helden greifen automatisch an.</p><p><em>M</em> bewegen · <em>P</em> patrouillieren. Rechtsklick auf einen lebenden Mitspieler gibt Begleitschutz. Ein Klick auf das Porträt zentriert die Auswahl. Alt + Linksklick auf Karte oder Minikarte markiert eine Stelle fünf Sekunden für dein Team. <em>G</em> zeigt die letzte Angriffsmeldung oder Teammarkierung. Zauber mit Ziel lassen den Helden zuerst in Reichweite laufen.</p><p><em>B</em> bauen · <em>E</em> Heldenentwicklung · <em>Q W R</em> zaubern · <em>1–6</em> Gegenstand · <em>F1</em> Held wählen</p><p><em>A</em> vorrücken und angreifen · <em>S</em> stoppen · <em>H</em> halten · <em>Esc</em> abbrechen · <em>Tab</em> Bilanz</p><p>Leertaste zentriert den Helden. Pfeile, mittlere Maustaste oder Ziehen auf der Minikarte verschieben die Sicht. Rechtsklick auf die Minikarte schickt deinen Helden dorthin. Das Mausrad zoomt. Bewege die Maus an den Fensterrand, um zu scrollen. F2 → Maus ändert Tempo und Mausbindung.</p><p>Bei Neubauten bleibt dein Held bis zur Fertigstellung am Bauplatz. Ausbauen und Forschen geht von überall. Stopp oder ein neuer Lauf- oder Angriffsbefehl bricht den Bau ab und erstattet offene Aufträge. Halte Umschalt beim Bauen, Laufen oder Angreifen, um Aufträge in dieser Reihenfolge anzuhängen. Türme greifen automatisch das nächste sichtbare Ziel an, das sie treffen können. Schmiede, Akademie und Geschäfte dienen dem Team. Untote widerstehen Eis, Dämonen Feuer.</p>'
+  body='<p><em>Gold</em> gehört dir und bezahlt Türme, Minen, Forschung, Ausrüstung und Gegenstände. <em>Stein</em> gehört der Burg. Für die ersten vier Steine braucht ihr je drei reguläre Abschüsse, danach zwei, im späteren Spiel wieder mehr. Ein Boss bringt zehn Stein. Beschwörungen, Kopien und Bonusjagden zählen nicht. Mit vier Stein errichtet ihr den Vorposten. Ab Schloss 2 fördert ein Steinbruch im Burghof zusätzlich Stein. Stein bezahlt alle Schlossstufen, Reparaturen, Steinbruch, Schmiede, Akademie, Waffenkammer, Apotheke, Arkanladen, Spellbringer und Halle der Ahnen. Welle 17 und danach einzelne Gruppen laufen mit 150 % Tempo. Alle 25 Wellen kommt ein Titan hinzu. Ab Welle 50 können Bosse ein legendäres Artefakt hinterlassen. In der Nähe über das Inventar tauschen. Ab Welle 75 gibt es Großzauber. Ab Welle 100 erscheinen häufiger Gegnergruppen. Überlebe alle Wellen oder verteidige die letzte Burg. Bei mehreren stehenden Burgen entscheiden Burgleben plus Auszeichnungen. Im Koop erhält jeder Held eine eigene Platzierung. Bei Gleichstand teilen sich die Teams den Sieg.</p><p><em>Linksklick</em> wählt Helden, Gegner, Gebäude und Portale. Ziehe mit der linken Maustaste ein Rechteck um deinen Helden. F1 wählt ihn, erneut F1 zentriert ihn. Das Schloss oben öffnet den Ausbauplan. Die Fähigkeiten schalten sich von Heldenstufe 2 bis 10 frei. Rechtsklick mit ausgewähltem Helden bewegt, greift an und belebt am Leichnam in 10 s mit einem Bosskristall wieder. Helden greifen automatisch an.</p><p><em>M</em> bewegen · <em>P</em> patrouillieren. Rechtsklick auf einen lebenden Mitspieler gibt Begleitschutz. Ein Klick auf das Porträt zentriert die Auswahl. Alt + Linksklick markiert eine Stelle auf Karte oder Minikarte für fünf Sekunden. Halte die Maustaste für „Ich halte“, „Hilfe“ oder „Ich baue“. Ein Klick auf das Schild bestätigt einen Ruf oder zieht deinen eigenen zurück. Bis zu drei Rufe bleiben zwölf Spielsekunden sichtbar. Zwischen eigenen Rufen liegen drei Spielsekunden. <em>G</em> zeigt die letzte Angriffsmeldung oder Teammarkierung. Zauber mit Ziel lassen den Helden zuerst in Reichweite laufen.</p><p><em>B</em> bauen · <em>E</em> Heldenentwicklung · <em>Q W R</em> zaubern · <em>1–6</em> Gegenstand · <em>F1</em> Held wählen</p><p><em>A</em> vorrücken und angreifen · <em>S</em> stoppen · <em>H</em> halten · <em>Esc</em> abbrechen · <em>Tab</em> Bilanz</p><p>Leertaste zentriert den Helden. Pfeile, mittlere Maustaste oder Ziehen auf der Minikarte verschieben die Sicht. Rechtsklick auf die Minikarte schickt deinen Helden dorthin. Das Mausrad zoomt. Bewege die Maus an den Fensterrand, um zu scrollen. F2 → Maus ändert Tempo und Mausbindung.</p><p>Bei Neubauten bleibt dein Held bis zur Fertigstellung am Bauplatz. Ausbauen und Forschen geht von überall. Stopp oder ein neuer Lauf- oder Angriffsbefehl bricht den Bau ab und erstattet offene Aufträge. Halte Umschalt beim Bauen, Laufen oder Angreifen, um Aufträge in dieser Reihenfolge anzuhängen. Türme greifen automatisch das nächste sichtbare Ziel an, das sie treffen können. Schmiede, Akademie und Geschäfte dienen dem Team. Untote widerstehen Eis, Dämonen Feuer.</p>'
  }else return close()
  if(panel==='help'){
-  body=(field.noDepth?'<p>Die 3D-Ansicht braucht WebGL 2. Die Kamera bleibt in der Draufsicht.</p>':
+  body=pad.help()+qualityControl(field.graphics.mode)+(field.noDepth?'<p>Die 3D-Ansicht braucht WebGL 2. Die Kamera bleibt in der Draufsicht.</p>':
    '<label class="row"><strong>Kameraneigung</strong><input id="cameraPitch" type="range" min="0" max="'+maxPitch+'" step="1" style="flex:1;min-width:3em;accent-color:#e8bc66"><output id="tiltDegrees" for="cameraPitch"></output>'+button('flat','Draufsicht')+'</label><small>Umschalt + Mausrad kippt die Kamera. Mausrad allein zoomt.</small>')+body
   body='<p><em>Kriegsnebel · '+settings.fog[1][room.config.fog]+'</em> · '+(room.config.fog?'Nur die aktuelle Sicht eurer Einheiten und Gebäude zählt.':'Die ganze Karte ist sichtbar.')+' Die ersten unsichtbaren Geister kommen in Welle 23. Nur ein Wachauge deckt sie in seinem Radius auf. Es ist ab der Burg verfügbar.</p>'+body
-  body+='<p><em>Spielphasen</em> · Der Ausbau folgt immer dem 100-Wellen-Plan. Ein Wellenlimit beschleunigt ihn nicht.</p>'+phases.filter(p=>!room.config.waves||room.config.finale===2||p.from<=room.config.waves).map(p=>'<p><em>Ab Welle '+p.from+' · '+p.name+'</em> · '+p.hint+'</p>').join('')
-  if(room.config.waves===0)body+='<p><em>Endlos</em> · Alle Burgen spielen bis zu ihrem Fall. Die letzte Burg spielt weiter. Es zählt die Überlebenszeit. Heldentode erlauben weiterhin einen Respawn.</p>'
+  body+='<p><em>Spielphasen</em> · Der Ausbau folgt immer dem 100-Wellen-Plan. Ein Wellenlimit beschleunigt ihn nicht.</p>'+phases.filter(p=>room.config.waves<=0||room.config.finale===2||p.from<=room.config.waves).map(p=>'<p><em>Ab Welle '+p.from+' · '+p.name+'</em> · '+p.hint+'</p>').join('')
+  body+=teamUI.settings(button)
+  if(!room.watch)body='<div class="row">'+button('timing','Eingabezeit messen · '+(timing.enabled?'An':'Aus'))+'</div>'+
+   (timing.enabled?'<div id="orderTiming">'+timing.summary()+'</div><small>Die letzten 100 Zielbefehle auf diesem Gerät. Der nächste Bildtakt schätzt die Anzeigezeit. Beim Ausschalten werden die Messwerte gelöscht.</small>':'')+body
+  if(room.config.waves===lastFlag)body+='<p><em>Letzte Fahne</em> · '+flagGoal+'</p>'
+  else if(room.config.waves===0)body+='<p><em>Endlosrekord</em> · Alle Burgen spielen bis zu ihrem Fall. Die letzte Burg spielt weiter. Es zählt die Überlebenszeit. Heldentode erlauben weiterhin einen Respawn.</p>'
   else body+='<p><em>Endphase · '+settings.finale[1][room.config.finale]+'</em> · '+['Verbliebene Gegner besiegen und die Burgen werten.','Nach der letzten Gruppe kommt ein Belagerungsfürst.','Nach der letzten Welle steigt der Gegnerdruck bis zum Fall der Burg oder dem Sieg über die anderen Teams.'][room.config.finale]+'</p>'
   body+='<p><em>'+mapTitle(room.config.layout)+' · '+settings.gate[1][room.config.gate]+'</em><br>'+settings.gate[3]+'</p>'
   if(field.map.guide)body+='<p>'+field.map.guide+' Klicke auf die Minikarte, um den Blick zu versetzen.</p>'
   body+='<p>Welle 4 bringt leichte Wyvern. Ab Welle 24 kommen alle zehn Wellen Flieger, ab Welle 44 alle 20 Wellen ein Luftboss. Flugabwehr gibt es ab der Burg. Sie verursacht 150 % Schaden gegen Flieger, Kanonen 0 %, andere Angriffstürme 50 %. Fernkampf und Magie der Helden behalten ihre Wirkung.</p><p>Verlasse rote Feuerkreise oder unterbrich den Magier. Besiege Heiler und Beschwörer zuerst. Ab Welle 38 holen Seelenrufer Gefallene mit 35 % Leben zurück. Unterbrich das violette Ritual binnen zwei Sekunden mit Donnerkeil oder Betäubung. Orange markierte Gegner schlagen unter einem Sturmgeneral stärker zu. Blau markierte Truppen schützt ein Schildgeneral. Schalte den General zuerst aus. Die Bossroute wechselt bei jedem Boss. Neben dem Lebenskristall kann Beute fallen. Laufe mit einem freien Inventarplatz innerhalb von 90 Sekunden darüber. Treffen mehrere Schadenszauber innerhalb von zwei Sekunden, erleidet der Boss ab dem zweiten Treffer nur 55 % Zauberschaden. Nahkampftreffer geben drei Mana zurück.</p><p>Bis Stufe '+maxLevel+' gibt jeder Aufstieg +20 LP, +4 Mana, +'+([0,3].includes(h.k)?7:3)+' Angriff, +'+Math.round(100*spellGrowth(h.k))+' % Zauberkraft, drei freie Attributpunkte und ab Stufe 3 einen Fähigkeitspunkt. Auf Stufe 4 und 16 wählst du je eine Variante, die du einmal nahe der Burg wechseln kannst. Überschüssige EP bleiben erhalten. Nur lebende Helden teilen Gold und EP. Hero Respawn nach 30 Sekunden plus Heldenstufe. Das Inventar führt zu allen drei Geschäften. Waffen, Rüstungen und Söldner gibt es in der Waffenkammer, Tränke und Schriftrollen in der Apotheke, magische Ausrüstung, Heimkehrbuch und Seelenstein im Arkanladen. Schmiede, Geschäfte und Akademie baut ihr je einmal im Burghof, bis zu fünf Felder vom Schloss. Dort ist auch Platz für eine Goldmine pro Held. Mit <em>U</em> baut ihr die Auswahl aus, mit <em>V</em> verkauft ihr das gewählte Gebäude. Aufgesammeltes Werkzeug repariert bis zu 10 % der Burg.</p>'
-  body+='<p>Der Spellbringer ruft auch bei gefallenem Helden für 30 Sekunden einen verbündeten Boss. Die Bastion stellt alle zwölf Sekunden einen Krieger auf, bis ihre Wache vollständig ist. Persönliche Begleiter sterben mit ihrem Helden.</p>'
+  body+='<p>Der Spellbringer ruft auch bei gefallenem Helden einen verbündeten Boss. Die Bastion stellt alle zwölf Sekunden einen Krieger auf, bis ihre Wache vollständig ist. Persönliche Begleiter sterben mit ihrem Helden.</p>'
   body+='<p>Der Runenzauber macht die eigene Burg 15 s immun gegen Schaden und blockiert neue Flüche. Zeitspalte hält vorhandene Welleneinheiten 15 s an.</p>'
  }
  html('panel','<div class="spread"><h2>'+title+'</h2>'+button('close','×')+'</div>'+body)
@@ -1017,7 +1182,7 @@ function showPanel(){
 }
 function close(){swapFrom=null;mode=null;panel='';$('panel').hidden=true;$('tool').hidden=true;if(field)field.tip=null}
 function open(name){const was=panel;close();if(name!==was){panel=name;showPanel()}}
-function act(cmd,shift=false){
+function act(cmd,shift=false,input){
  cancelBox()
  const [key,arg,extra]=cmd.split(' '),i=+arg
  if(key==='randomHero'){
@@ -1027,8 +1192,15 @@ function act(cmd,shift=false){
   return send('choose',{id:room.id,k:(me.k+offset)%heroes.length})
  }
  if(key==='choose')return send(key,{id:room.id,k:i})
+ if(key==='soloCastle')return send('set',{key:'mode',value:0})
  if(key==='remove')return send(key,{id:arg})
  if(!h)return
+ if(key==='timing'&&panel==='help'){
+  timing.toggle()
+  showPanel()
+  $('panel').querySelector('[data-cmd="timing"]')?.focus()
+  return
+ }
  if(key==='pause')return send('pause')
  if(key==='tempo'&&room.host){
   if(arg){send('tempo',{value:i});paceMenu.hidden=true;return}
@@ -1036,6 +1208,12 @@ function act(cmd,shift=false){
   paceMenu.hidden=!paceMenu.hidden;return
  }
  if(key==='close'&&!paceMenu.hidden){paceMenu.hidden=true;return}
+ if(key==='close'&&teamUI.dismiss())return
+ if(key==='toggleCoach'||key==='toggleCalls'){
+  teamUI.toggle(key)
+  hud()
+  return
+ }
  if(raid&&['view','hero','close','open'].includes(key))return endRaid()
  if(key==='look'){
   const battle=t.mobs.find(a=>a.boss)??t.mobs.reduce((m,a)=>!m||distance(a,field.map.end)<distance(m,field.map.end)?a:m,null)
@@ -1064,7 +1242,8 @@ function act(cmd,shift=false){
   send(key,{i,b:+extra});close();return
  }
  if(key==='event'){
-  if(field.eventPoint)field.center(field.eventPoint)
+  const point=t.signals.at(-1)??field.eventPoint
+  if(point)field.center(point)
   else toast('Noch keine Meldung')
   return
  }
@@ -1121,7 +1300,7 @@ function act(cmd,shift=false){
  if(['hold','stop','patrol','move','attack','build','cast','champion'].includes(key)){
   close()
   if(key==='hold'||key==='stop')send('stop',{hold:key==='hold'})
-  else if(key==='cast'&&!aimed(h.k,i))send('cast',{i})
+  else if(key==='cast'&&!aimed(h.k,i))send('cast',{i},input)
   else mode={type:key,i,repeat:key==='build'&&i<13&&i!==7&&shift}
   if(key==='build'&&courtyardOnly(i))field.center(field.map.end)
  }
@@ -1130,7 +1309,7 @@ function act(cmd,shift=false){
 document.onclick=e=>{
  const b=e.target.closest('button[data-cmd]')
  if(e.target.closest('button:not(#setupSound):not([data-cmd="sound"])'))play('button')
- if(b&&!b.disabled){$('tool').hidden=true;act(b.dataset.cmd,e.shiftKey)}
+ if(b&&!b.disabled){$('tool').hidden=true;act(b.dataset.cmd,e.shiftKey,e.timeStamp)}
 }
 function tooltip(e,msg){
  const el=$('tool')
@@ -1140,19 +1319,42 @@ function tooltip(e,msg){
  el.style.left=Math.max(2,Math.min(innerWidth-el.offsetWidth-5,e.clientX+13))+'px'
  el.style.top=Math.max(3,Math.min(innerHeight-el.offsetHeight-6,e.clientY-el.offsetHeight-14))+'px'
 }
+function rememberBuildError(message){
+ mode.rejection={message,until:performance.now()+2400}
+ buildHint(field.pointer&&blocked(field.map,t,field.pointer,mode.i,h))
+}
+function buildHint(reason){
+ const i=mode.i,price=buildingCost(t,i),radius=buildings[i][3]?Math.round(range({k:i,level:1,owner:h.id},t)):0
+ const rejected=mode.rejection
+ if(rejected&&performance.now()>=rejected.until)mode.rejection=null
+ const action=reason&&mode.rejection?.message===reason?'Anderes Feld wählen':reason||(mode.repeat?'Mehrfachbau · '+Math.floor(buildingFunds(t,h,i)/price)+' bezahlbar':courtyardOnly(i)?'Im Burghof platzieren':pad.active?pad.label('select')+' zum Bauen':'Linksklick zum Bauen')
+ const text=buildings[i][0]+' · '+price+' '+buildingCurrency(i)+(radius?' · Radius '+radius:'')+' · '+action+' · '+(pad.active?pad.label('cancel'):'Esc oder Rechtsklick')+' beendet'
+ const hint=$('hint')
+ const last=mode.rejection?'× Letzter Versuch · '+mode.rejection.message:''
+ if(hint.textContent===last+text)return
+ hint.textContent=text
+ if(last){
+  const line=document.createElement('strong')
+  line.className='buildRejection'
+  line.textContent=last
+  hint.prepend(line)
+ }
+}
 function hover(){
  const e=field.cursor
  if(!e)return
  const p=field.position(e)
  field.pointer=p
- const target=pick(t,field.map,p,field.poses,field.depth)
- let action=context(target,ownSelected()&&!h.dead,t,field.map),msg=''
+ const active=ownSelected()&&!h.dead
+ const target=pick(t,field.map,p,field.poses,field.depth,active&&!mode?h.id:undefined)
+ let action=context(target,active,t,field.map),msg=''
  if(field.box?.active||!mode&&same(target,'heroes',h.id))action='select'
- else if(!inside(p,field.map))action='blocked'
  else if(mode?.type==='build'){
-  msg=blocked(field.map,t,p,mode.i,h)
-  action=msg?'blocked':'build'
- }else if(mode?.type==='raid'){
+  const reason=blocked(field.map,t,p,mode.i,h)
+  buildHint(reason)
+  action=reason?'blocked':'build'
+ }else if(!inside(p,field.map))action='blocked'
+ else if(mode?.type==='raid'){
   const error=landingError(field.map,t,buildSite(p))
   action=error?'blocked':'cast'
   msg=error||invaders[mode.i].name+' hier beschwören'
@@ -1184,7 +1386,7 @@ function hover(){
   field.canvas.style.cursor=cursors[action]
  }
  if(field.tip!==msg||field.tipX!==e.clientX||field.tipY!==e.clientY){
-  tooltip(e,msg)
+  tooltip(e,pad.active?msg.replaceAll('Rechtsklick',pad.label('order')).replaceAll('Linksklick',pad.label('select')):msg)
   field.tip=msg;field.tipX=e.clientX;field.tipY=e.clientY
  }
 }
@@ -1232,31 +1434,34 @@ $('world').onmousedown=e=>{
  }
  if(state.view!=null||room.watch||!t.hp)return
  if(field.box){cancelBox();return}
- const p=field.position(e),target=pick(t,field.map,p,field.poses,field.depth)
+ const p=field.position(e),target=pick(t,field.map,p,field.poses,field.depth,e.button===2?h.id:undefined)
  if(!inside(p,field.map)){
+  if(e.button===0&&mode?.type==='build')rememberBuildError(blocked(field.map,t,p,mode.i,h))
   if(e.button===2&&mode){close();hud()}
   return
  }
- if(e.altKey&&e.button===0){send('ping',p);return}
+ if(e.altKey&&e.button===0)return teamUI.press(e,p)
+ if(e.button===0&&!mode&&teamUI.hit(p,h.slot))return
  if(e.button===2){
   if(mode&&!(mode.type==='build'&&e.shiftKey)){close();hud();return}
-  if(!ownSelected()||h.dead||same(target,'heroes',h.id))return
+  if(!ownSelected()||h.dead)return
   const command=context(target,true,t,field.map)
   close()
-  if(['attack','revive','follow'].includes(command))send(command,{i:target.id,append:command!=='revive'&&e.shiftKey})
+  if(['attack','revive','follow'].includes(command))send(command,{i:target.id,append:command!=='revive'&&e.shiftKey},e.timeStamp)
   else if(command==='service'){selected=target;const shop=selectedBuilding();open(shop?.k===16?'curse':'service');if(isStore(shop?.k)&&!shop.time&&!canShop(h,shop))act('visit')}
-  else send('move',{...p,append:e.shiftKey})
+  else send('move',{...p,append:e.shiftKey},e.timeStamp)
  }else if(mode){
   if(mode.type==='build'){
    const error=blocked(field.map,t,p,mode.i,h)
-   if(error){play('error');toast(error);return}
+   if(error){play('error');rememberBuildError(error);return}
+   mode.rejection=null
    $('toast').hidden=true
   }
-  if(mode.type==='move'||mode.type==='patrol')send(mode.type,{...p,append:e.shiftKey})
+  if(mode.type==='move'||mode.type==='patrol')send(mode.type,{...p,append:e.shiftKey},e.timeStamp)
   else if(mode.type==='attack'){
-   if(target?.kind==='mobs')send('attack',{i:target.id,append:e.shiftKey})
-   else send('move',{...p,attack:true,append:e.shiftKey})
-  }else send(mode.type,{i:mode.i,...(mode.type==='build'?{...buildSite(p),append:mode.repeat||e.shiftKey}:{...p,append:e.shiftKey})})
+   if(target?.kind==='mobs')send('attack',{i:target.id,append:e.shiftKey},e.timeStamp)
+   else send('move',{...p,attack:true,append:e.shiftKey},e.timeStamp)
+  }else send(mode.type,{i:mode.i,...(mode.type==='build'?{...buildSite(p),append:mode.repeat||e.shiftKey}:{...p,append:e.shiftKey})},e.timeStamp)
   if(mode.type!=='build'||courtyardOnly(mode.i)||!(mode.repeat||e.shiftKey))close()
  }else if(e.button===0&&!drag){
   close()
@@ -1298,19 +1503,23 @@ function tilt(value){
  if(!panel)toast(preferredPitch?'Kameraneigung · '+preferredPitch+'°':'Draufsicht')
 }
 $('panel').addEventListener('input',e=>{
+ if(e.target.id==='castleGraphics')field.graphics.set(e.target.value,true)
  if(e.target.id==='cameraPitch')tilt(+e.target.value)
 })
 $('world').onwheel=e=>{
  e.preventDefault()
  if(!field)return
- field.travel=null
- field.camera()
- const p=field.position(e)
  const delta=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?field.canvas.clientHeight:1)
  if(e.shiftKey){
   if(e.deltaY||e.deltaX)tilt(wheelPitch(field,e))
   return
  }
+ zoomAt(e,delta)
+}
+function zoomAt(e,delta){
+ field.travel=null
+ field.camera()
+ const p=field.position(e)
  field.zoom=Math.min(1.98,Math.max(1,field.zoom*Math.exp(-delta*.0011)))
  field.camera()
  const q=field.position(e);field.x+=p.x-q.x;field.y+=p.y-q.y
@@ -1324,19 +1533,20 @@ function miniPoint(e){
  return {x:fraction(e.clientX-box.left,box.width)*field.map.W,y:fraction(e.clientY-box.top,box.height)*field.map.H}
 }
 mini.oncontextmenu=e=>e.preventDefault()
-mini.onpointerdown=e=>{
+mini.onpointerdown=minimapPress
+function minimapPress(e){
  if(!field||!h||e.button!==0&&e.button!==2)return
  if((state.view!=null||room.watch||!t.hp)&&(e.button!==0||e.altKey))return
  const p=miniPoint(e)
- if(e.button===0&&e.altKey){send('ping',p);return}
+ if(e.button===0&&e.altKey)return teamUI.press(e,p)
  if(e.button===2&&mode){close();hud();return}
  if(mode?.type==='champion'){send('champion',{...p,i:mode.i});close();hud();return}
  if(e.button===2||['attack','move','patrol','cast'].includes(mode?.type)){
   const type=mode?.type==='patrol'?'patrol':mode?.type==='cast'?'cast':'move'
-  if(ownSelected()&&!h.dead)send(type,{...p,i:mode?.i,attack:mode?.type==='attack',append:e.shiftKey})
+  if(ownSelected()&&!h.dead)send(type,{...p,i:mode?.i,attack:mode?.type==='attack',append:e.shiftKey},e.timeStamp)
   close();hud()
  }else{
-  mini.setPointerCapture(e.pointerId)
+  if(e.pointerId!=null)mini.setPointerCapture(e.pointerId)
   field.center(p)
  }
 }
@@ -1353,6 +1563,7 @@ const keys={KeyG:'event',KeyP:'patrol',KeyM:'move',KeyB:'open build',KeyE:'open 
 window.onkeydown=e=>{
  if(battlePause.open)return
  if(field&&e.code==='Escape'){field.vx=field.vy=0;field.travel=null}
+ if(e.target.id==='castleGraphics'&&e.code!=='Escape')return
  if(e.target.id==='cameraPitch'&&e.code.startsWith('Arrow'))return
  if(!h||state.winners||(e.ctrlKey&&!e.code.startsWith('Control'))||e.altKey||e.metaKey)return
  const code=bindings&&e.code!=='Escape'?bindings.action('castle',e.code):e.code
@@ -1365,21 +1576,92 @@ window.onkeydown=e=>{
   return
  }
  const cmd=keys[code]||(/^Digit[1-6]$/.test(code)?'item '+(+code.at(-1)-1):'')
- if(cmd){e.preventDefault();if(!e.repeat)act(cmd)}
+ if(cmd){e.preventDefault();if(!e.repeat)act(cmd,false,e.timeStamp)}
 }
 window.onkeyup=e=>field?.keys.delete(bindings?.action('castle',e.code)??e.code)
 window.onblur=()=>{if(field){field.keys.clear();field.vx=field.vy=0}drag=false;cancelBox()}
 window.addEventListener('lancade-keys',()=>{
+ releasePad()
+ pad.reload()
  field?.keys.clear()
  for(const id of ['identity','actions','bag','panel','status','guide'])$(id).last=null
  if(room&&!h)setup()
 })
+function padFrame(now){
+ const world=field?.canvas
+ const was=pad.active
+ const ready=world&&h&&!panel&&!state.pausedBy&&!state.winners&&!drag&&!field.box&&
+  !$('match').hidden&&$('result').hidden&&!document.querySelector('dialog[open]')
+ const input=pad.poll(now,ready&&world)
+ if(!input){
+  if(was&&field)world.onmouseleave()
+  return
+ }
+ const {point,target,pressed,pan,zoom}=input
+ const map=target===mini
+ const over=target===world
+ if(zoom){
+  const box=world.getBoundingClientRect()
+  zoomAt(over?point:{clientX:box.left+box.width/2,clientY:box.top+box.height/2},-zoom*860)
+ }
+ if(over){
+  field.cursor=point
+  hover()
+ }else if(field.cursor)world.onmouseleave()
+ const action=over?world.dataset.cursor:'select'
+ const order={move:'Laufen',follow:'Folgen',attack:'Angreifen',service:'Öffnen',revive:'Wiederbeleben'}[action]
+ const direct=order&&!mode&&!raid
+ pad.hint(action,direct?'order':'select',direct?order:map?'Minikarte':!over?'Wählen':
+  action==='blocked'?'Gesperrt':mode||raid?'Bestätigen':'Auswählen')
+ if(pressed('cancel'))act('close')
+ else if(pressed('pause')&&!room.watch)act('pause')
+ else if(pressed('help'))act('open help')
+ else if(pressed('hero')){
+  if(room.watch)act('home')
+  else{
+   act('hero')
+   if(state.view==null){
+    field.center(h)
+    pad.center(world)
+   }
+  }
+ }else if(pressed('select')||pressed('order')){
+  const right=pressed('order')&&!mode&&!raid
+  if(over||map){
+   if(right&&!ownSelected()&&!room.watch&&state.view==null)act('hero')
+   const e={...point,button:right?2:0,detail:1}
+   field.travel=null;field.vx=field.vy=0
+   if(map)minimapPress(e)
+   else {world.onmousedown(e);window.onmouseup(e)}
+  }else if(!right)pad.button?.click()
+ }else if(!raid&&state.view==null&&!room.watch){
+  const cmd=pressed('build')?'open build':pressed('level')?'open hero':pressed('stop')?'stop':
+   pressed('first')?'cast 0':pressed('second')?'cast 1':pressed('ultimate')?'cast 2':null
+  if(cmd){
+   if(!ownSelected())act('hero')
+   act(cmd,point.shiftKey,now)
+  }
+ }
+ return pan
+}
+function releasePad(){
+ if(!pad.inUse)return
+ pad.reset()
+ field?.canvas.onmouseleave()
+}
+for(const type of ['pointermove','pointerdown','keydown','wheel','blur'])window.addEventListener(type,releasePad,true)
 function frame(now){
+ const stick=padFrame(now)
  if(field&&h&&$('result').hidden&&(!state.pausedBy||!field.last)){
-  const pan=drag||mini.matches(':active')||panel||state.winners?false:parent.PARTY?.mouse?.velocity()||null
-  if(field.cursor&&!state.winners)hover()
-  if(pan)$('tool').hidden=true
+  const pan=drag||mini.matches(':active')||panel||state.winners||teamUI.choosing()?false:stick||parent.PARTY?.mouse?.velocity()||null
+  if(field.cursor&&!state.winners&&!stick)hover()
+  if(pan&&(pan.x||pan.y))$('tool').hidden=true
+  if(!document.hidden&&field.last)field.graphics.sample(now-field.last)
+  field.labelObstacles=labelObstacles
+  field.traceSeq=timing.active?.seq
   field.draw(h,mode,selected,now,pan)
+  if(field.drawnSeq&&!document.hidden&&!panel)timing.drawn(field.drawnSeq,performance.now(),afterFrame)
+  teamUI.position(field)
   if(state.winners&&battleEnd.hidden&&!field.travel&&!decision.open&&room.phase!=='finished')showBattleEnd()
  }
  requestAnimationFrame(frame)

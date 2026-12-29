@@ -59,7 +59,26 @@
 /* Attack previews replace the round caption in the same fixed-height slot. */
 #play nav{max-width:100%;flex-wrap:nowrap}
 .roundInfo{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;width:clamp(280px,38vw,410px);height:30px}
-.roundInfo:has(#counter:not([hidden])) :is(#mode,#round){visibility:hidden}
+.roundInfo:has(:is(#counter,#outcome):not([hidden])) :is(#mode,#round,#latency){visibility:hidden}
+.roundInfo:has(#latency:not([hidden])) :is(#mode,#round){visibility:hidden}
+#latency{position:absolute;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--blue);font-variant-numeric:tabular-nums}
+#diagnostics{clear:both;padding-top:10px}
+#diagnostics label{display:flex;align-items:center;justify-content:flex-start;gap:8px;cursor:pointer;color:var(--blue)}
+#timingPanel{margin-top:10px;font-size:14px;padding:10px;background:#0d162b;border:1px solid #38496a;border-radius:8px}
+#timingPanel p{margin:8px 0 0;font-size:14px}
+#timingTable{width:100%;font-variant-numeric:tabular-nums;margin-bottom:8px}
+#timingTable :is(th,td){text-align:right;padding:3px}
+#timingTable :is(th,td):first-child{text-align:left}
+#timingTable tbody tr:last-child{color:var(--gold);font-weight:bold}
+#timingTable tbody tr:last-child td{border-top:1px solid #38496a}
+#outcome{position:absolute;inset:0;text-align:center;align-content:center;overflow:hidden;text-overflow:ellipsis;border:2px solid currentColor;background:#0b3845;color:#8effeb;font:800 clamp(15px,1.8vw,19px)/1 var(--head)}
+#outcome[data-kind=hit]{background:#612236;color:#ffdd9b}
+#attackEdge,#sendEdge{position:absolute;pointer-events:none}
+#attackEdge{inset:auto 0 0;box-shadow:0 0 0 3px #68ffe6,0 0 9px #2cf5ff}
+#attackEdge[data-kind=warning]{right:auto;left:-6px;bottom:0;width:5px;background:#ff6357;box-shadow:0 0 0 1px #53172d}
+#attackEdge[data-kind=hit]{box-shadow:0 4px 0 #ff7849,0 6px 6px -3px #ff5f41}
+#sendEdge{top:-5px;left:0;width:20%;height:4px;background:#fff9b7;box-shadow:0 0 4px #ff962a}
+@media(max-width:700px){#sendEdge{display:none}}
 #counter{position:absolute;inset:0;display:grid;align-items:center;min-width:0;padding:0 6px 4px;background:#781842;color:white;border:2px solid #ff7477;font:800 clamp(15px,1.8vw,19px)/1 var(--head);font-variant-numeric:tabular-nums;text-align:center}
 #counter span,#play nav strong{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #timer::after{content:attr(data-speed);color:var(--lc-mint);font-size:.77em}
@@ -98,7 +117,8 @@
 #center>div{pointer-events:none}
 #center:has(.danger){box-shadow:0 0 0 4px #ff4d59,0 0 14px 5px #ff28388a}
 canvas.danger{animation:alarm .65s ease-in-out infinite alternate}
-canvas.shield{box-shadow:0 0 13px #18efffb0}
+canvas.shield,#field.shield{outline:2px solid #7efcff;box-shadow:0 0 13px #18efffb0}
+canvas.reflect{outline:2px solid #ffda50}
 @keyframes alarm{from{outline:2px solid #ff757780}to{outline:4px solid #ff394e}}
 #timer.sudden{color:#ff858e}
 #timer.sudden::before{content:'SUDDEN DEATH  ';font-size:.77em}

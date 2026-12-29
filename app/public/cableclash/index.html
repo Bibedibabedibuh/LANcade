@@ -31,13 +31,17 @@
       <label>Eigenes Kabel hervorheben<select id="highlight"></select></label>
       <label>Spielernamen anzeigen<select id="nameTags"></select></label>
       <label>Spielfeldraster<select id="gridStyle"></select></label>
+      <div class="localActions" translate="no">
+        <button id="openPractice">Wiedereinstieg üben</button>
+        <button id="openTiming">Eingabediagnose</button>
+      </div>
     </div>
     <div class="instructions">
-      <p><b>01</b><span><strong>Lenken</strong><br><span id="controls"></span> · Keine Kehrtwende.</span></p>
+      <p><b>01</b><span><strong>Lenken</strong><br><span id="controls"></span> · Keine Kehrtwende.<br><span id="turnHelp"></span></span></p>
       <p><b>02</b><span><strong>Glieder sammeln</strong>
         <span class="loot"><span><canvas width="44" height="44"></canvas>Chip +1</span><span><canvas width="44" height="44"></canvas>Kabelrolle +2</span><span><canvas width="44" height="44"></canvas>Goldstecker +3</span></span>
       </span></p>
-      <p><b>03</b><span><strong>Wiedereinstieg</strong><br><span id="returnInfo"></span> Nach dem Wiedereinstieg bist du 1,5 s geschützt. Deine Sammelsumme bleibt erhalten.</span></p>
+      <p><b>03</b><span><strong>Wiedereinstieg</strong><br><span id="returnInfo" translate="no"></span> Nach dem Wiedereinstieg bist du 1,5 s geschützt. Deine Sammelsumme bleibt erhalten.</span></p>
       <p id="arenaHelp" hidden><b>04</b><span><strong>Spielfeld</strong>
         <span id="wrapHelp">Nur Doppelpfeile öffnen den Rand. Du kommst genau gegenüber wieder heraus.</span>
         <span id="tunnelsHelp">Drei Wormhole-Paare verbinden gleichfarbige Öffnungen. Bei Gegenverkehr crashen beide.</span>
@@ -54,7 +58,7 @@
       <div id="parameterFields">
         <label>Dauer<select id="duration"><option value="60">60 s</option><option value="90">90 s</option><option value="120" selected>120 s</option><option value="180">180 s</option></select></label>
         <label>Tempo<select id="speed"><option value="0">Gemütlich</option><option value="1" selected>Normal</option><option value="2">Schnell</option></select></label>
-        <label>Siegbedingung<select id="mode">
+        <label class="winCondition">Siegbedingung<select id="mode">
           <option value="length">Endlänge</option>
           <option value="collected">Gesammelt</option>
           <option value="combined">Kombination</option>
@@ -84,21 +88,45 @@
     <header class="rail">
       <div class="badge"><strong>Cable <span>Clash</span></strong><small id="pace"></small></div>
       <div id="eventBox" hidden><strong id="eventName"></strong><small id="eventText"></small></div>
+      <div id="turns" role="img" hidden><i hidden></i><i hidden></i><i hidden></i></div>
       <b id="time">02:00</b>
       <button id="rank"><small>Platz</small><b id="place"></b><small>Punkte</small><b id="points"></b></button>
     </header>
     <div id="board"><canvas id="grid" aria-label="Patchfeld"></canvas>
       <div id="countdown" hidden></div>
       <div id="message" hidden></div>
+      <div id="crash" hidden translate="no">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12h3m0-4h3v8H5zM22 12h-3m0-4h-3v8h3zM12 3v3m0 12v3M9 10h2m-2 4h2"/>
+        </svg>
+        <span id="crashText" role="status"></span>
+        <b id="returnTime"></b>
+      </div>
       <ol id="table" aria-label="Rangliste" hidden></ol>
+      <div id="closing" hidden role="status" translate="no">
+        <div class="endBanner">
+          <strong id="endTitle"></strong>
+          <div class="linkUp" aria-hidden="true"><i></i><i></i></div>
+          <span id="endStats"></span>
+        </div>
+      </div>
     </div>
     <footer class="rail">
       <div id="lengthBox"><small>Länge</small><b id="length"></b></div>
-      <div id="scoringBox"><strong id="goal"></strong><span id="chase"></span></div>
+      <div id="scoringBox"><strong id="goal"></strong><span id="chase"></span><span id="speedNote" role="status" hidden></span></div>
       <div id="collectedBox"><small>Gesammelt</small><b id="collected"></b></div>
     </footer>
   </div>
   <div id="effects"></div>
+  <div id="finalDial" role="timer" hidden translate="no">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="44" fill="#081426" stroke="#334667" stroke-width="6"/>
+      <circle id="finalArc" cx="50" cy="50" r="44" stroke="currentColor" fill="none" stroke-width="6"
+        pathLength="15" stroke-dasharray="15" transform="rotate(-90 50 50)"/>
+      <text x="50" y="34" text-anchor="middle" fill="currentColor" id="dialTitle">FINALE</text>
+      <text x="50" y="75" text-anchor="middle" fill="#fff" id="dialValue"></text>
+    </svg>
+  </div>
   <section id="highscores" aria-label="Live-Rangliste">
     <header>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5c0 5-2 8-6 8S6 13 6 8zM6 5H2c0 5 1 7 5 7m11-7h4c0 5-1 7-5 7M12 16v5m-5 0h10"/></svg>
@@ -107,7 +135,34 @@
     <ol id="scoreRows"></ol>
   </section>
 </section>
-<div id="tools"><button id="sound" aria-label="Ton" title="Musik und Effekte">♫</button></div>
+<div id="tools"><button id="sound" aria-label="Ton" title="Musik und Effekte">♫</button><button id="liveTiming" hidden>ms</button></div>
+<dialog id="timing" class="localPanel" translate="no">
+  <header><h2>Eingabediagnose</h2><button class="dismiss">×</button></header>
+  <p id="timingInfo"></p>
+  <div class="localActions"><button id="record"></button><button id="clearTiming">Leeren</button></div>
+  <p id="timingSummary"></p>
+  <div class="logScroll"><table><thead><tr id="timingHead"></tr></thead><tbody id="timingRows"></tbody></table></div>
+</dialog>
+<dialog id="practice" class="localPanel" translate="no">
+  <header><h2>The Maze · <span id="practiceTitle">Feld 63</span></h2><button class="dismiss">×</button></header>
+  <p id="practiceHint"></p>
+  <div class="localActions">
+    <label><span id="previewLabel">Vorschau</span><select id="previewMs">
+      <option value="400">400 ms</option><option value="700" selected>700 ms</option><option value="1200">1 200 ms</option>
+    </select></label>
+    <label><span id="goalLabel">Erste Kurve</span><select id="practiceGoal">
+      <option value="0">↑ / ↓</option><option value="3">↑</option><option value="1">↓</option>
+    </select></label>
+    <button id="tryAgain">Start</button>
+  </div>
+  <div id="previewTrack"><div></div></div>
+  <canvas id="practiceGrid" tabindex="-1"></canvas>
+  <div class="localActions">
+    <strong id="practiceStatus" role="status"></strong>
+    <div id="practiceKeys"><button>←</button><button>↑</button><button>↓</button><button>→</button></div>
+  </div>
+  <p id="practiceScore"></p>
+</dialog>
 <div id="notice" role="status" hidden></div>
 <script type="module" src="./client.js"></script>
 </body></html>

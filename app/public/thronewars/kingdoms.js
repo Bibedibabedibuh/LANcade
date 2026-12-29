@@ -11,12 +11,14 @@ export const fortStages=castleStages.map(({name},i)=>({
 }))
 export const fortBuildTicks=100
 export const killGold={unit:2,hero:5}
+export const infantryPair={radius:65,bonus:60}
+const pairTip=' Zu zweit gegen denselben Ritter oder Oger: +'+infantryPair.bonus+' % Schaden pro Fußsoldat. Weitere Kämpfer erhöhen den Bonus nicht.'
 // The index is the production role in build orders. Each race has its own skill.
 export const troops=[
   {name:['Schwertkämpfer','Axtkrieger'],house:['Kaserne','Kriegerhütte'],row:[3,6],building:[10,'barr'],
     hp:116,range:39,damage:16,cost:100,speed:7.3,reload:11,
     ability:['Schildblock','Erstschlag'],
-    info:['Der Schild halbiert den ersten Geschosstreffer.','Der erste Hieb gegen jede gegnerische Truppe verursacht 50 % mehr Schaden.']},
+    info:['Der Schild halbiert den ersten Geschosstreffer.'+pairTip,'Der erste Hieb gegen jede gegnerische Truppe verursacht 50 % mehr Schaden.'+pairTip]},
   {name:['Bogenschütze','Axtwerfer'],house:['Schießplatz','Wurflager'],row:[4,10],building:[15,'lmill'],
     hp:57,range:178,damage:12,cost:100,speed:6.6,reload:14,projectile:38,
     ability:['Weitschuss','Springende Axt'],
@@ -136,3 +138,7 @@ export function arena(seed,slots,grouped){
 export function marchPath(map,p){
   return p.target===p.castle?map.paths[p.castle][p.castle]:map.flanks[p.id]??map.paths[p.castle][p.target]
 }
+
+// Keep the preview and War.advance on the same road and attack thresholds.
+export const waypointRadius=30
+export const fortAttackRange=(kind,range)=>range+105+(kind===4?190:0)

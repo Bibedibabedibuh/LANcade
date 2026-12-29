@@ -130,7 +130,7 @@ function mapDetails(s,f,state){
 export function remaster(){
   const s=new Surface(),motion=contacts(),hits=reactions(),travel=travelEffects(),overlay=new Uint8Array(256*224)
   const captures=new Map()
-  let lastRoom,previous,round,seen
+  let lastRoom,previous,round,seen,hasOverlay=false
   function remember(state){
     const {match,t}=state
     if(!match.domination)return
@@ -149,7 +149,9 @@ export function remaster(){
     seen=latest
   }
   function mark(rgba,used){
-    if(!used){overlay.fill(0);return}
+    // The next non-empty plane overwrites every entry, including transparent pixels.
+    hasOverlay=!!used
+    if(!hasOverlay)return
     for(let i=0;i<overlay.length;i++)overlay[i]=rgba[4*i+3]
   }
   function draw(data,pose,seq,state,game,setting=profile(),calm=reduced()){
@@ -174,7 +176,9 @@ export function remaster(){
     if(!map&&(r[0x1925]===14||r[0x1925]===15||r[0x1931]>=0xfe))return data
     s.rgba.set(data)
     materials(s,game.visibility(),r,map,cx,cy)
-    for(let i=0;i<overlay.length;i++)if(overlay[i]&&s.kind[i])s.kind[i]=actor
+    if(hasOverlay){
+      for(let i=0;i<overlay.length;i++)if(overlay[i]&&s.kind[i])s.kind[i]=actor
+    }
     // Effects work at nominal brightness. Reapply the game's light to
     // affected pixels only. Paper, status text and window cuts stay exact.
     const light=pose.light/15

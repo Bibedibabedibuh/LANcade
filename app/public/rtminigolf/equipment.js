@@ -94,9 +94,10 @@ export function sphere(g,r,color,number,q,airborne=false,rotation=0){
   g.drawImage(shell(color),-20,-20,40,40)
   surface(g,q,rotation)
   if(number){
-    ellipse(g,0,0,10.8,10.8,color)
-    ellipse(g,0,0,10.6,10.6,'#ffffff3b')
-    g.fillStyle='#15141b';g.font='900 '+(number>9?15:19)+'px Barlow, sans-serif'
+    g.globalAlpha=Math.sqrt(g.globalAlpha)
+    ellipse(g,0,0,12.4,12.4,'#10233bcc')
+    ellipse(g,0,0,11.3,11.3,'#fff7e2')
+    g.fillStyle='#102239';g.font='900 '+(number>9?17:20)+'px Barlow, sans-serif'
     g.textAlign='center';g.textBaseline='middle'
     g.fillText(number,0,1)
   }

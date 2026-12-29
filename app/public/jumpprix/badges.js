@@ -43,6 +43,23 @@ export function reorder(box,rows,active){
       {duration:255,easing:'ease-out'})
   }
 }
+// A live rank change must not switch the camera target under the keyboard.
+export function scoreRows(box,players,watching,view,render){
+  const old=new Map([...box.children].map(row=>[row.dataset.seat,row]))
+  const focus=box.contains(document.activeElement)?document.activeElement:null
+  for(const [i,p] of players.entries()){
+    const key=String(p.id),row=old.get(key)||document.createElement('button')
+    old.delete(key)
+    row.dataset.seat=key
+    render(row,p)
+    const selectable=watching&&p.online
+    row.setAttribute('aria-disabled',String(!selectable))
+    row.onclick=selectable?()=>view(p.id):null
+    if(box.children[i]!==row)box.insertBefore(row,box.children[i]||null)
+  }
+  for(const row of old.values())row.remove()
+  if(focus&&box.contains(focus)&&document.activeElement!==focus)focus.focus({preventScroll:true})
+}
 export function scoreCounter(button){
   let target,raf
   return (value,animate)=>{

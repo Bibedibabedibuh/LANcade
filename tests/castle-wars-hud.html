@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>body{margin:0}iframe{border:0}</style>
+<iframe></iframe>
+<script type="module">
+const frame=document.querySelector('iframe'),socket={readyState:1,send(){}}
+window.PARTY={keys:{label:()=>''},gameSocket:()=>socket}
+const report={checked:0,errors:[]}
+const finish=()=>fetch('/result',{method:'POST',body:JSON.stringify(report)})
+const fail=error=>{report.errors.push(error.stack||String(error));finish()}
+window.reportError=fail
+const receive=m=>socket.onmessage({data:JSON.stringify(m)})
+const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+async function check(){
+  const games=await (await fetch('/fixture')).json()
+  frame.onload=()=>run(games).catch(fail)
+  frame.src='/thronewars/index.html'
+}
+async function run(games){
+  const win=frame.contentWindow,doc=win.document
+  const el=id=>doc.getElementById(id)
+  while(!socket.onmessage)await next() // modules wait for the sprite sheets
+  const context=win.CanvasRenderingContext2D.prototype
+  const {strokeRect,fillText}=context
+  let box,labels=[]
+  // Capture the actual painted plate, including its font-dependent padding.
+  context.strokeRect=function(x,y,w,h){
+    if(this.canvas===el('world'))box={x,y,w,h}
+    return strokeRect.apply(this,arguments)
+  }
+  context.fillText=function(text){
+    if(this.canvas===el('world')&&/ · (Du|Ziel)\b/.test(text))labels.push({...box,text})
+    return fillText.apply(this,arguments)
+  }
+  await doc.fonts.ready
+  for(const {room,state} of games){
+    room.speed=room.round%2?1:2
+    receive(room)
+    const destinations=el('destination')
+    if(room.round===1){
+      const start=structuredClone(state)
+      start.players[0].plots[1]=null
+      start.forts[4].hp=0
+      start.units=[[500,1,9,500,500,0,0,0,185,0,2,1,185,true]]
+      receive(start)
+      const fallen=destinations.options[4]
+      if(!fallen.disabled||fallen.text.includes('≈'))throw Error('Marschdauer für gefallene Burg')
+      el('plots').children[1].click()
+      if(!el('buildHint').textContent.includes('zweite Kaserne'))throw Error('Konterhinweis fehlt')
+      start.units[0][9]=3
+      receive(start)
+      if(el('buildHint').textContent.includes('zweite Kaserne'))throw Error('Konterhinweis für fremde Burg')
+    }
+    for(const [width,height] of [[960,540],[1280,720],[1920,1080]]){
+      frame.width=width
+      frame.height=height-44 // Party bar
+      // Re-arm transient UI on every resize, even on a slow runner.
+      const current=structuredClone(state)
+      current.tick--
+      delete current.players[0].firstTrained
+      receive(current)
+      current.tick++
+      current.players[0].firstTrained=200
+      current.players[0].bounty+=2
+      if(room.round%2===0)current.chest={x:1200,y:1200,at:990,expires:1300}
+      else current.players[0].treasure={tick:current.tick,reward:50}
+      receive(current)
+      el('fit').click()
+      await next()
+      await next()
+      labels=[]
+      await next()
+      const key=room.seed+' · '+width
+      for(const option of destinations.options){
+        const fort=current.forts.find(f=>f.id===Number(option.value))
+        const hasTime=/≈\d+(–\d+)? s/.test(option.text)
+        if(option.disabled!==!fort.hp||hasTime!==(fort.hp>0&&fort.id!==current.players[0].castle))
+          throw Error(key+' · falsche Marschvorschau '+option.text)
+      }
+      if(destinations.value!=='2'||(room.speed===2&&!el('marchBasis').textContent.includes('Echtzeit')))
+        throw Error(key+' · Marschziel oder Zeitbasis')
+      const field=el('world').getBoundingClientRect()
+      const reward=el(room.round%2===0?'treasure':'treasureReward')
+      if(!reward.getBoundingClientRect().width||el('notice').hidden||el('goldGain').hidden)
+        throw Error(key+' · Truhenmeldung, Gold oder Hinweis fehlt')
+      if(el('overviewHint').hidden||!labels.some(b=>b.text.startsWith('B1 · T1 · Du'))||
+          !labels.some(b=>b.text.startsWith('B3 · T3 · Ziel')))throw Error(key+' · Beschriftungen fehlen '+JSON.stringify(labels))
+      for(const {x,y,w,h,text} of labels){
+        const left=field.left+x,top=field.top+y
+        if(x<0||y<0||x+w>field.width||y+h>field.height)throw Error(key+' · abgeschnitten '+text)
+        for(const id of ['overviewHint','battleInfo','tools','goldGain','treasure','treasureReward','heroHint','captureHint']){
+          const b=el(id).getBoundingClientRect()
+          const area=Math.max(0,Math.min(left+w,b.right)-Math.max(left,b.left))*
+            Math.max(0,Math.min(top+h,b.bottom)-Math.max(top,b.top))
+          if(area>0)report.errors.push(key+' · '+text+' / '+id+' · '+area+' px²')
+        }
+      }
+      report.checked++
+      el('navHome').click()
+      await next()
+      if(!el('overviewHint').hidden||el('mini').hidden||!el('field').contains(reward))throw Error(key+' · Rückkehr zur Burg')
+    }
+  }
+  await finish()
+}
+check().catch(fail)
+</script>

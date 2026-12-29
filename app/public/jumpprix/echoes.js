@@ -8,6 +8,43 @@ export const mapWindow={left:17,top:40,right:239,bottom:206}
 const footOffset=p=>p.scene==='map'?8:p.mounted?48:32
 export const footY=p=>p.y+footOffset(p)
 
+// Nameplates live on the 3x HUD, above the compositor's sprite protection.
+// Leave two native pixels of clearance around visible actors and pickups.
+export function labelCoversActor(visibility,center,top,width){
+  if(!visibility)return false
+  const left=Math.max(0,Math.floor((center-width/2)/3)-2)
+  const right=Math.min(256,Math.ceil((center+width/2)/3)+2)
+  const bottom=Math.min(224,Math.ceil((top+28)/3)+2)
+  for(let y=Math.max(0,Math.floor(top/3)-2);y<bottom;y++){
+    for(let i=y*256+left;i<y*256+right;i++){
+      if((visibility[i]&7)===4)return true
+    }
+  }
+  return false
+}
+
+// Local and streamed frames carry the same simulation sequence and remaining
+// stun. Anchor the cue to the actual release even if a frame was skipped.
+export function recoveryMark(){
+  let release,level,room,last
+  return (pose,seq,ram,calm)=>{
+    if(pose.scene!=='level'||pose.level!==level||pose.room!==room||seq<last)release=null
+    level=pose.level;room=pose.room;last=seq
+    if(pose.scene!=='level')return 0
+    if(pose.stun){
+      release=seq+pose.stun
+      return 0
+    }
+    if(release==null)return 0
+    const ms=(seq-release)*1000/fps
+    if(ms<0||ms>=130||ram[0x72]&&(ram[0x7d]&128)){
+      release=null
+      return 0
+    }
+    return calm||ms<=30?1:(130-ms)/100
+  }
+}
+
 // The verifier normally sends one sample every four ticks. Draw the other
 // seats on a continuous clock one packet behind. Never predict past a sample.
 export function motion(){

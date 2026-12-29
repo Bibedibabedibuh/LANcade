@@ -2,7 +2,7 @@ import {Board} from './board.mjs'
 import {botStep} from './cpu.mjs'
 import {Chaos} from './chaos.mjs'
 import {chaosOptions} from '../../public/brickstorm/chaos-options.js'
-import {powers,selfPowers,W,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,arenas} from '../../public/brickstorm/pieces.js'
+import {powers,selfPowers,W,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,RESULT_MS,arenas} from '../../public/brickstorm/pieces.js'
 import {awardRound,standings} from '../../public/brickstorm/standings.js'
 
 export const defaults={rules:'storm',arena:0,goal:'last',speed:2,minutes:3,wins:1,strength:1,
@@ -80,7 +80,7 @@ export class Match{
       p.target=pool.find(q=>this.players.indexOf(q)>i)||pool[0]||null
     }
   }
-  notice(p,message){p.message=message;p.notice=1800}
+  notice(p,message,ms=1800){p.message=message;p.notice=ms}
   credit(p,q){
     if(p.lastAttacker===q.id){p.board.anim.revenge=700;p.lastAttacker=null}
     q.lastAttacker=p.id
@@ -106,33 +106,43 @@ export class Match{
         &&event.start<=this.elapsed+FLIGHT_MS+durations[item]
       if(active>=(reserve?1:2))return false
     }
-    this.shots.push({n:++this.shotId,from:p.id,to:q.id,item,at:this.elapsed})
-    const attack={item,from:p.id,reflected,ms:rows?COUNTER_MS:FLIGHT_MS}
+    // Keep the same identity from warning to resolution, including instant blocks.
+    const attack={n:++this.shotId,from:p.id,to:q.id,item,at:this.elapsed,reflected,ms:rows?COUNTER_MS:FLIGHT_MS}
     if(rows)attack.rows=reflected?rows:Math.min(10,rows*this.options.strength)
+    this.shots.push(attack)
     b.effects.Schutz=attack.ms
     if(this.defend(p,q,attack))return true
     if(rows)b.incoming=attack
     else b.warning=attack
-    this.notice(p,item+' → '+q.name)
+    this.notice(p,(rows?attack.rows+(attack.rows===1?' Reihe':' Reihen'):item)+' → '+q.name,RESULT_MS)
     return true
   }
-  defend(p,q,{item,rows=0,reflected}){
+  resolve(attack,result){
+    attack.result=result
+    attack.ended=this.elapsed
+  }
+  defend(p,q,attack){
+    const {item,rows=0,reflected}=attack
     const b=q.board
     if(b.reflect&&!reflected){
+      this.resolve(attack,'reflect')
       p.streak=0
       b.effects.Schutz=COUNTER_MS
       b.reflect=false
       q.blocks++
-      if(!this.hit(q,item,rows,p,true))this.notice(p,'Rückwurf geblockt')
+      if(!this.hit(q,item,rows,p,true)){
+        attack.returnBlocked=true
+        this.notice(p,'Rückwurf geblockt')
+      }
       this.notice(q,'Bumerang!')
       return true
     }
     if(b.effects.Schild){
+      this.resolve(attack,'block')
       p.streak=0
       b.effects.Schutz=COUNTER_MS
       delete b.effects.Schild
       q.blocks++
-      b.anim.block=550
       this.notice(q,'Schild blockt '+item)
       this.notice(p,q.name+' blockt!')
       return true
@@ -142,10 +152,9 @@ export class Match{
   impact(p,q,item){
     const a=p.board,b=q.board
     if(item==='Tausch'){
-      if(!live(p))return
+      if(!live(p))return false
       ;[a.grid,b.grid]=[b.grid,a.grid]
       a.refit();b.refit()
-      a.anim.swap=b.anim.swap=600
       a.effects.Schutz=COUNTER_MS
     }else if(item==='Brocken')b.queue[0]=12
     else if(item==='Mutation'){
@@ -159,12 +168,14 @@ export class Match{
     }
     this.credit(p,q)
     this.notice(q,item+' von '+p.name)
+    return true
   }
   receive(p,dt){
     const b=p.board,attack=b.incoming||b.warning
     if(!attack)return
     const source=this.players.find(q=>q.id===attack.from)
     if(attack.rows===0){
+      this.resolve(attack,'counter')
       source.streak=0
       p.blocks++
       this.notice(p,'Gekontert!')
@@ -173,10 +184,11 @@ export class Match{
         attack.ms-=dt
         if(attack.ms>0)return
         b.effects.Schutz=COUNTER_MS
-        if(b.warning)this.impact(source,p,attack.item)
+        if(b.warning)this.resolve(attack,this.impact(source,p,attack.item)?'hit':'cancel')
         else{
           b.garbage(attack.rows)
           this.credit(source,p)
+          this.resolve(attack,'hit')
         }
       }
     }
@@ -249,7 +261,13 @@ export class Match{
     }
     this.elapsed+=dt
     if(this.elapsed<0)return
-    this.shots=this.shots.filter(s=>this.elapsed-s.at<700)
+    // Repeat confirmed results across snapshots so a skipped update loses no cue.
+    this.shots=this.shots.filter(s=>{
+      if(!s.result)return this.elapsed-s.at<=COUNTER_MS+dt
+      // Include instant shields in the final count of a multi-target shower.
+      const end=s.item==='Meteoritenschauer'&&!s.reflected?s.at+FLIGHT_MS:s.ended
+      return this.elapsed-end<RESULT_MS
+    })
     const {goal,minutes,sudden}=this.options
     const timeout=this.elapsed>=minutes*60000
     const finalTimeout=this.finalAt!==null&&this.elapsed>=this.finalAt
@@ -270,7 +288,11 @@ export class Match{
       if(!live(p))continue
       b.tick(dt,this.elapsed)
       if(!live(p))continue
-      this.receive(p,dt)
+      // The interval predates shots launched by a bot or reflected earlier
+      // in this same step. Give all seats the full response window.
+      const attack=b.incoming||b.warning
+      if(attack?.at===this.elapsed)b.effects.Schutz=attack.ms
+      else this.receive(p,dt)
     }
     // Raise every floor together, after any bot has swapped its grid.
     for(const p of this.players)if(live(p)){
@@ -311,12 +333,29 @@ export class Match{
       nerves:p.nerves,opponents:p.targets.size,bestStreak:p.bestStreak,
       duelLines:p.board.event==='Blitzduell'?p.board.lines-p.board.duelStart:undefined}
   }
+  roundResult(){
+    const goal=this.options.goal
+    const rows=this.players.map(p=>this.stats(p))
+    const awards=awardRound(rows,goal,this.elapsed)
+    return {awards,order:standings(rows,goal,awards)}
+  }
+  scoreLeader(){
+    if(this.options.goal!=='score'||this.phase!=='running'||this.elapsed<0)return
+    const remaining=this.players.filter(live)
+    if(remaining.length!==1||remaining[0].level!==undefined)return
+    const [p]=remaining
+    // Let the duel settle before opening the prompt. A later overtake also counts.
+    for(const other of this.players){
+      if(other===p)continue
+      if(this.elapsed-other.eliminated<900||!other.quit&&other.board.score>=p.board.score)return
+    }
+    return p.id
+  }
   finishRound(){
     const {goal,wins,auto}=this.options
     this.trackRanks()
-    const rows=this.players.map(p=>this.stats(p))
-    this.awards=awardRound(rows,goal,this.elapsed)
-    const order=standings(rows,goal,this.awards)
+    const {awards,order}=this.roundResult()
+    this.awards=awards
     const contested=order.some(r=>r.rank>1)
     for(const p of this.players){
       const r=order.find(r=>r.id===p.id)

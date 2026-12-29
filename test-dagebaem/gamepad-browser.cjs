@@ -159,6 +159,8 @@ async function run() {
   }
   await pad([], [0, 0, 0.9, 0]);
   await until(() => messages.some(m => m.type === "select" && m.fighterId === "khabib"), "fighter");
+  await game.locator('[aria-controls="room-page-help"]').click();
+  await game.locator('details[data-topic="play"] > summary').click();
   await game.locator("#padSetup").waitFor();
   async function press(button, target) {
     await pad([button]);
@@ -172,6 +174,7 @@ async function run() {
   assert.equal(await game.locator("#padHelpClose").textContent(), "L3");
   assert.equal(await game.locator('#helpDialog [data-bind="special"] + small').textContent(), "Gamepad · Y / RS ↑");
   await press(10, "#helpDialog:not([open])");
+  await game.locator('[aria-controls="room-page-0"]').click();
   await press(5, '[data-mode="2"].selected');
   await press(7, '[data-size="large"].selected');
   await press(12, '[data-count="6"].selected');
@@ -280,7 +283,7 @@ async function run() {
   await press(10, "#result[hidden]");
   assert(messages.some(m => m.type === "lobby"));
   await game.locator("#playBtn").waitFor();
-  await page.click("#gameKeys");
+  await game.locator(".room-player-keys").click();
   await page.click("#keyGamepad");
   await phase("Menu");
   await page.click("#keyReset");

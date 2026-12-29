@@ -7,6 +7,7 @@ function light(s,p,at){
 export function startPotato(s){
   // Keep the permanent posts as cover, open every route between them.
   s.grid=s.grid.map(v=>v==='#'?'#':'.')
+  s.bands={}
   const players=s.players.filter(p=>p.alive)
   if(players.length)light(s,players[(s.seed+s.round-1)%players.length],0)
   else s.hot=null
@@ -14,9 +15,11 @@ export function startPotato(s){
 export function passPotato(s,active){
   const hot=s.hot,p=s.players[hot.owner]
   delete hot.victim
+  // A withdrawal can settle the duel even on the expiry tick.
+  if(active.length<2){p.carrying=false;return}
   if(p.dnf||s.t>=hot.at){
     p.carrying=false
-    const rest=active.filter(q=>q!==p)
+    const rest=active.filter(q=>q!==p&&!q.dnf)
     if(rest.length>1)light(s,rest[Math.floor(s.random()*rest.length)],s.t)
     if(!p.dnf){
       s.hot.victim=p.slot
@@ -29,7 +32,7 @@ export function passPotato(s,active){
     return
   }
   if(s.t<hot.lock)return
-  const q=active.find(q=>q!==p&&Math.hypot(q.x-p.x,q.y-p.y)<=.64)
+  const q=active.find(q=>q!==p&&!q.dnf&&Math.hypot(q.x-p.x,q.y-p.y)<=.64)
   if(!q)return
   p.carrying=false;q.carrying=true
   hot.from=p.slot;hot.owner=q.slot;hot.lock=s.t+RATE

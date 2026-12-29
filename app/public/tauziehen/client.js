@@ -142,12 +142,18 @@ function hud(){
   $('track').firstElementChild.style.left=(50+50*state.pull)+'%'
   const spectator=!!watching()
   $('spectator').hidden=!spectator
-  $('pull').hidden=$('personal').hidden=$('yourTeam').hidden=spectator
+  $('pull').hidden=$('yourTeam').hidden=spectator
+  const options=globalThis.lcPersonal
+  $('personal').hidden=spectator||!(options?.pulls||options?.stats)
   $('pull').disabled=spectator||state.phase!=='running'||state.paused||state.countdown>0||ws?.readyState!==1
   if(!spectator){
     text($('yourTeam'),teamName(me().team))
     $('yourTeam').className=tint(me().team)
     text($('hits'),me().hits)
+    $('hits').hidden=$('personal').firstElementChild.hidden=options?.pulls===false
+    pullInfo.hidden=!options?.stats
+    // Server play time excludes both the countdown and all reconnect pauses.
+    if(options?.stats)text(pullInfo,(1000*me().hits/Math.max(1000,state.elapsed)).toFixed(1)+'/s')
   }
   $('pause').hidden=!state.paused
   if(state.paused)text($('seconds'),Math.ceil(state.reconnect/1000)+' s')
@@ -183,7 +189,6 @@ function report(received){
 }
 const pullInfo=document.createElement('small')
 $('personal').append(pullInfo)
-let pullStart
 function receive(next){
   const now=performance.now(),changed=state?.phase!==next.phase||state.round!==next.round
   const previousHits=state&&me()?.hits
@@ -192,7 +197,7 @@ function receive(next){
     clearTimeout(reportTimer)
     clearTimeout(goTimer)
     clearInput()
-    seq=0
+    if(state.phase==='lobby')seq=0
     digit=null
     showing=false
     podium.stop()
@@ -206,13 +211,7 @@ function receive(next){
     resize()
   }
   if(state.phase==='lobby')return menu()
-  if(changed)pullStart=now
-  const p=globalThis.lcPersonal,own=me()
   hud()
-  $('personal').hidden=!own||!(p?.pulls||p?.stats)
-  $('hits').hidden=$('personal').firstElementChild.hidden=p?.pulls===false
-  pullInfo.hidden=!own||!p?.stats
-  if(!pullInfo.hidden)text(pullInfo,(1000*own.hits/Math.max(1000,now-pullStart)).toFixed(1)+'/s')
   if(!changed&&me()?.hits>previousHits){
     // Only the server can confirm a pull. The button reacts immediately.
     tone(182,67,.12,.58)
@@ -236,7 +235,7 @@ function receive(next){
 
 function pull(){
   if(state?.phase!=='running'||$('pull').disabled||blocked()||watching())return
-  send({type:'tap',round:state.round,seq:++seq})
+  send({type:'tap',round:state.round,seq:++seq,epoch:state.epoch??0})
   const button=$('pull')
   button.classList.add('pressed')
   clearTimeout(flashTimer)
@@ -328,6 +327,7 @@ function connect(){
     if(msg.type==='welcome'){
       id=msg.id
       watch=!!msg.watch
+      seq=Math.max(0,msg.lastSeq??0)
       clearInput()
       notice('')
     }

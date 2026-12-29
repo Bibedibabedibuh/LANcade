@@ -36,7 +36,7 @@ export function camera(canvas){
   }
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);locate(e)}
   canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))locate(e)}
-  function update(g,p,mark,t,dt,reduced){
+  function update(g,p,mark,t,dt,reduced,comparison,showStart,targeting=false){
     const shot=g.shots.findLast(b=>b.owner===p.slot)||g.zones.findLast(z=>z.owner===p.slot&&z.w!==NAPALM)
     const target=mode==='track'&&!zoomed&&!reduced&&(shot||(mark&&t-mark.t<100&&mark))
     let w=mode==='track'&&!zoomed?clamp(normal*(globalThis.lcPersonal?.camera??100)/100,closest,W):width,x=p.x+(p.angle<90?1:-1)*w*.16,y=p.y-w*.35
@@ -49,14 +49,16 @@ export function camera(canvas){
       x=p.x+dx*.5
       y=Math.min(p.y-w*.35,target.y-w*.10)
     }
-    const a=instant||mode==='tanks'?1:1-Math.exp(-dt*8)
+    if(targeting){w=W;x=W/2}
+    const a=instant||targeting||mode==='tanks'?1:1-Math.exp(-dt*8)
     view.w+=(w-view.w)*a;view.h=view.w*9/16
     view.x+=(clamp(x-view.w/2,0,W-view.w)-view.x)*a
     view.x=clamp(view.x,0,W-view.w)
-    if(mode==='all')y=H-.82*view.h
+    if(targeting)y=H*.55-view.h*.5
+    else if(mode==='all')y=H-.82*view.h
     const nextY=view.y+(y-view.y)*a
-    view.y=mode==='track'?clamp(nextY,p.y-.75*view.h,p.y-.28*view.h):nextY
-    instant=false
+    view.y=!targeting&&mode==='track'?clamp(nextY,p.y-.75*view.h,p.y-.28*view.h):nextY
+    instant=targeting
     const sx=canvas.width/W,sy=canvas.height/H
     c.clearRect(0,0,canvas.width,canvas.height)
     c.beginPath();c.moveTo(0,canvas.height)
@@ -72,6 +74,17 @@ export function camera(canvas){
         c.strokeStyle='#ffcf56';c.lineWidth=4;c.strokeRect(x-14,y-18,28,28)
       }
       if(q===p){c.beginPath();c.arc(x,y-5,11,0,Math.PI*2);c.strokeStyle='#fff';c.stroke()}
+    }
+    if(comparison||showStart){
+      const x=(comparison?.origin??p.x)*sx
+      if(showStart){
+        c.fillStyle='#ffffff33'
+        c.fillRect(x-19,0,38,canvas.height)
+        c.font='bold 34px sans-serif';c.textAlign='center';c.fillStyle='white'
+        c.fillText(String(Math.floor(p.x*g.players.length/W)+1),x,canvas.height-4)
+      }
+      c.beginPath();c.moveTo(x-9,1);c.lineTo(x,14);c.lineTo(x+9,1)
+      c.fillStyle=comparison?'#ffda79':'white';c.fill()
     }
     for(const z of g.zones){
       const w=weapons[z.w]

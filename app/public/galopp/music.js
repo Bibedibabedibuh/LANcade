@@ -24,6 +24,7 @@ export class RaceMusic {
     this.section=0
     this.half=250
     this.beats=null
+    this.offset=0
   }
   setup(c){
     this.ctx=c
@@ -51,20 +52,23 @@ export class RaceMusic {
   // The audio thread owns note times. Network packets only tune the estimate
   // of the gate opening, never restart an already scheduled quarter note.
   sync(origin,interval,section,reset=false,beats=null){
-    if(reset||this.origin===null||Math.abs(origin-this.origin)>120)this.stop()
+    if(reset||this.origin===null||Math.abs(origin-this.origin)>120||interval!==2*this.half)this.clearQueue()
     this.origin=origin
     this.half=interval/2
     this.section=section
     this.beats=beats
     this.schedule()
   }
+  clearQueue(){
+    this.next=null
+    if(this.bus){this.bus.disconnect();this.bus=null}
+  }
   stop(){
+    this.clearQueue()
     this.origin=null
     this.intensity=0
     this.stage=0
     this.neon=false
-    this.next=null
-    if(this.bus){this.bus.disconnect();this.bus=null}
   }
   close(){
     this.stop()
@@ -75,18 +79,20 @@ export class RaceMusic {
   schedule(){
     const c=this.ctx
     if(!this.enabled||this.origin===null||c?.state!=='running'||document.hidden)return
-    const now=performance.now()
     const stamp=c.getOutputTimestamp?.()
-    const delay=stamp?.contextTime>0
-      ? c.currentTime-stamp.contextTime-(now-stamp.performanceTime)/1000
-      : (c.baseLatency||0)+(c.outputLatency||0)
-    const speaker=now+Math.max(0,Math.min(180,delay*1000))
-    const elapsed=speaker-this.origin
+    // Sample both clocks once. currentTime can advance a render quantum
+    // while building the nodes. Ignore stale timestamps after suspension.
+    const now=performance.now(), audioNow=c.currentTime
+    const age=now-stamp?.performanceTime
+    const measured=(audioNow-stamp?.contextTime)*1000-age
+    const delay=stamp?.contextTime>0&&age>=-20&&age<250&&measured>=0&&measured<=500
+      ? measured : Math.min(500,1000*((c.baseLatency||0)+(c.outputLatency||0)))
+    const elapsed=now+delay-this.origin-this.offset
     // Do not play catch-up notes after an interrupted tab or sleeping phone.
-    this.next=Math.max(this.next??-12,Math.ceil((elapsed-32)/this.half))
+    this.next=Math.max(this.next??-8,Math.ceil((elapsed-32)/this.half))
     while(this.next*this.half<elapsed+175){
       const offset=this.next*this.half-elapsed
-      this.step(this.next++,c.currentTime+Math.max(.002,offset/1000))
+      this.step(this.next++,audioNow+Math.max(.002,offset/1000))
     }
   }
   synth(bus,t,type,from,to,duration,volume,attack=.004){
@@ -143,13 +149,15 @@ export class RaceMusic {
       this.bus.connect(this.mix)
     }
     const tick=n%2===0,down=n%8===0,bar=Math.floor(n/8)%8,i=n%8,part=this.section
+    const unit=this.half/250
     const play=(...v)=>this.synth(this.bus,t,...v)
     // Keep the kick steady through rests. Only the count-in and playable
     // beats get the bright woodblock that carries on small speakers.
     if(tick){
-      play('sine',175,44,.205,.28,.002)
-      if(n<0||this.beats===null||this.beats.includes(n*this.half))
-        play('triangle',down?1568:1175,710,.07,(down ? .245 : .20)*(globalThis.lcPersonal?.beat??100)/100,.001)
+      const accent=n<0||this.beats===null||this.beats.includes(n*this.half)
+      play('sine',175,44,.205*unit,accent||n===0 ? .28 : .19,.002)
+      if(accent)
+        play('triangle',down?1568:1175,710,.07,(down ? .29 : .26)*(globalThis.lcPersonal?.beat??100)/100,.001)
       if(n<0)play('square',n%4===0?494:330,330,.11,.056)
     }
     if(n<0)return
@@ -167,26 +175,32 @@ export class RaceMusic {
     if(!tick)this.drum(t,6400,.045,.06)
     const [root,...voicing]=chords[bar]
     const bass=hz(root+[0,12,0,7,0,12,0,i===7&&bar===7?4:7][i])
-    this.note(t,'triangle',bass,tick ? .245 : .17,tick ? .146 : .087)
-    this.note(t,'triangle',bass*2,.15,.035)
+    this.note(t,'triangle',bass,(tick ? .245 : .17)*unit,tick ? .146 : .087)
+    this.note(t,'triangle',bass*2,.15*unit,.035)
     if(i===1||i===5||part>0&&!tick){
-      for(const note of voicing)this.note(t,'square',hz(note),.15,.016)
+      for(const note of voicing)this.note(t,'square',hz(note),.15*unit,.016)
     }
-    if(i===0||i===4)for(const note of voicing)this.note(t,'triangle',hz(note),.96,.024)
+    if(i===0||i===4)for(const note of voicing)this.note(t,'triangle',hz(note),.96*unit,.024)
     const melody=(Math.floor(n/64)%2===0?lead:bridge)[bar]
     const note=melody[i]
     if(note){
       const pitch=hz(note)
-      const length=i!==7&&!melody[i+1] ? .46 : .224
+      const length=(i!==7&&!melody[i+1] ? .46 : .224)*unit
       this.note(t,'triangle',pitch,length,.091)
       this.note(t,'square',pitch*1.004,length*.85,.028)
       if(part>0)this.note(t,'triangle',pitch/2,length,.056)
-      if(part>1)this.note(t+.122,'triangle',pitch*2,.114,.032)
+      if(part>1)this.note(t+.125*unit,'triangle',pitch*2,.114*unit,.032)
     }
-    if(part>0&&!tick)this.drum(t+.125,4800,.026,.043)
-    if(bar===7&&i===7)for(const d of [.075,.151])this.drum(t+d,1950,.055,.075)
+    if(part>0&&!tick)this.drum(t+.125*unit,4800,.026,.043)
+    if(bar===7&&i===7)for(const d of [.075,.15])this.drum(t+d*unit,1950,.055,.075*unit)
   }
-  stroke(grade,beatMs,index=0,t){
+  // Physical contact is local. The pitched judgement still requires a reply.
+  tap(t=this.ctx?.currentTime){
+    if(globalThis.LANcadeAudio?.effects===false||!this.enabled||t==null)return
+    this.snap(t)
+    this.synth(this.mix,t,'triangle',880,165,.082,.14,.001)
+  }
+  stroke(grade,beatMs,index=0,t,contact=true){
     if(globalThis.LANcadeAudio?.effects===false)return
     if(!this.enabled||!this.ctx)return
     if(t==null){
@@ -209,8 +223,7 @@ export class RaceMusic {
     const pitch=hz(voicing[index%3]+24)
     // The dry crack marks the impact. A bell climbs through the current
     // triad as the player completes a group.
-    this.snap(t)
-    this.synth(this.mix,t,'triangle',880,165,.082,.14,.001)
+    if(contact)this.tap(t)
     this.note(t+.008,'triangle',pitch,.14,.109,this.mix)
     if(high)this.synth(this.mix,t+.024,'sine',pitch*2,pitch*2,.24,.055)
     if(grade==='bonus'){

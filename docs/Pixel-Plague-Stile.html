@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Plague · 12 Stilrichtungen</title>
+<link rel="stylesheet" href="../app/public/dagebaem/fonts.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#eff4ff;background:#080d18;font:600 16px Barlow,system-ui,sans-serif}
+main{width:min(97vw,calc((100dvh - 219px)*16/9));min-width:min(97vw,820px);margin:auto}
+header,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header{padding:10px 0;justify-content:space-between}
+header b{font:800 24px "Barlow Condensed";letter-spacing:1px}
+header span{font-size:14px;color:#a9bbd5}
+nav{margin:0 0 12px;display:grid;grid-template-columns:repeat(6,1fr)}
+button{color:#d8e6ff;background:#172236;border:1px solid #33425a;border-radius:6px;padding:8px 11px;font:inherit;cursor:pointer}
+nav button{padding:8px 3px}
+nav button:nth-child(n+7){border-color:#5f9388}
+button[aria-pressed=true]{color:#111a2a;background:#95ffd1;border-color:#95ffd1}
+button:hover,button:focus-visible{outline:2px solid white}
+canvas{display:block;width:100%;height:auto;cursor:pointer}
+p{margin:10px 0;color:#bdcde0;line-height:1.4;font-weight:500}
+:fullscreen{display:flex;align-items:center;justify-content:center;background:#03060f;width:100%}
+:fullscreen canvas{width:min(100vw,177.7778vh)}
+:fullscreen header,:fullscreen nav,:fullscreen p{display:none}
+@media(max-width:850px){header span{display:none}button{font-size:14px}}
+@media(max-width:735px){nav{grid-template-columns:repeat(3,1fr)}}
+</style>
+<main>
+<header><b>PIXEL PLAGUE &nbsp; / &nbsp; STILSTUDIEN</b><span>Neu sind 7 bis 12 · Mit ← und → wechseln</span><button>Vollbild</button></header>
+<nav aria-label="Stil wählen"></nav>
+<canvas width="1440" height="810" role="img"></canvas>
+<p></p>
+</main>
+<script src="pixel-plague/series-two.js"></script>
+<script src="pixel-plague/styles.js"></script>
+</html>

@@ -1,39 +1,10 @@
-import {sprites,colors,sparkle,random} from './art.js'
+import {scaledArt,colors,sparkle,random} from './art.js'
+import {tileArt} from './tile-sets.js'
+import {tileDetail} from '../personal-preview.js'
+import {roomForCaption,matchBadges} from './feedback.js'
 import {MAX_STOP,LOSS_MS,popAt,RISK_MS,RESCUE_MS} from './rules.js'
 export {LOSS_MS}
 export const levels=['Leicht','Mittel','Schwer','Profi']
-
-export function scenery(canvas){
-  const w=canvas.width=innerWidth,h=canvas.height=innerHeight
-  const g=canvas.getContext('2d'),rand=random(2012)
-  const sky=g.createLinearGradient(0,0,0,h)
-  ;['#070e2f','#262064','#563da4','#d369ca','#311d58'].forEach((v,i)=>sky.addColorStop(i/4,v))
-  g.fillStyle=sky;g.fillRect(0,0,w,h)
-  for(let i=0;i<w*h/2400;i++){
-    const x=rand()*w,y=rand()*h*.74
-    if(i%11===0)sparkle(g,x,y,2+rand()*5,'#fff9ec')
-    else{g.fillStyle=i%2?'#ada9fe':'#fff';g.fillRect(x,y,1.7,1.7)}
-  }
-  g.save()
-  const r=Math.min(w*.1,h*.14)
-  g.translate(w*.89,h*.27);g.rotate(-.43)
-  const planet=g.createLinearGradient(-r,-r,r*.4,r)
-  planet.addColorStop(0,'#ffb5ce');planet.addColorStop(.4,'#a175e5');planet.addColorStop(.9,'#43228c')
-  g.fillStyle=planet;g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fill()
-  g.strokeStyle='#ffafdd99';g.lineWidth=r*.11;g.beginPath();g.ellipse(0,0,r*1.65,r*.24,0,-.93,Math.PI+.93);g.stroke()
-  g.restore()
-  for(let i=0;i<3;i++){
-    g.fillStyle=['#7b45a2','#432c7f','#191845'][i]
-    g.beginPath();g.moveTo(0,h)
-    for(let x=0;x<w+120;x+=60)g.lineTo(x,h*(.78+i*.056-rand()*.15))
-    g.lineTo(w,h);g.fill()
-  }
-  g.fillStyle='#100c30';g.fillRect(0,h*.85,w,h*.15)
-  g.strokeStyle='#8c5cfa66';g.lineWidth=1.5;g.beginPath()
-  for(let i=-16;i<=16;i++){g.moveTo(w/2+i*w*.036,.85*h);g.lineTo(w/2+i*w*.09,h)}
-  for(const y of [.85,.864,.885,.915,.96]){g.moveTo(0,h*y);g.lineTo(w,h*y)}
-  g.stroke()
-}
 
 function box(g,x,y,w,h,r,fill){
   g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill()
@@ -51,7 +22,8 @@ function attackRail(g,p,now){
     const x=20+i*slot,w=slot-7
     const metal=a.type===8
     const color=metal?'#ffbf54':a.chain?'#ff7292':'#80dfff'
-    const y=a.building?12+2*Math.sin(now/95):12
+    const moving=a.building&&!reduced.matches
+    const y=moving?12+2*Math.sin(now/95):12
     box(g,x,y,w,46,9,color)
     box(g,x+3,y+3,w-6,40,7,metal?'#563d35':a.chain?'#532549':'#20385a')
     if(a.chain||metal){
@@ -61,13 +33,66 @@ function attackRail(g,p,now){
       const step=Math.min(16,(w-10)/a.w)
       for(let j=0;j<a.w;j++)box(g,x+(w-a.w*step)/2+j*step,y+14,step-2,18,3,color)
     }
-    if(a.building)box(g,x+6,y+41,(w-12)*(.55+.45*Math.sin(now/150)),3,1,'white')
+    if(a.building)box(g,x+6,y+41,(w-12)*(moving ? .55+.45*Math.sin(now/150) : .75),3,1,'white')
   }
   if(p.overflow)label(g,'+'+p.overflow,367,49,36,'#fff','center',54)
 }
-// A single chassis spans empty columns. The seams are the layers that can
-// be released on successive hits, with a separate amber trim for metal.
-function barrier(g,b,offset,m,t){
+// The simulation only sends widths of 3–6 cells. Share the static metalwork
+// across players and layers, keeping joints and release lights independent.
+const rails=new Map()
+function rail(w,metal,style){
+  const key=metal?-w-(style||0)*1000:w
+  if(rails.has(key))return rails.get(key)
+  const canvas=document.createElement('canvas')
+  canvas.width=w*1.5;canvas.height=150
+  const g=canvas.getContext('2d')
+  g.scale(1.5,1.5)
+  const steel=g.createLinearGradient(0,3,0,95)
+  const stops=metal?['#fff9c5','#ffc545','#974421','#451f36','#ff9e28']:
+    ['#e1faff','#95abdc','#495880','#25294b','#748bc0']
+  stops.forEach((v,i)=>steel.addColorStop(i/4,v))
+  const trim=metal?'#ffbf3d':'#b8c5e1'
+  box(g,1,1,w-2,98,14,'#100d28')
+  box(g,4,4,w-8,90,12,steel)
+  box(g,13,16,w-26,67,9,trim)
+  box(g,13,13,w-26,67,9,metal?'#331b36':'#1a2143')
+  box(g,16,19,w-32,59,7,metal?'#532637':'#39486c')
+  const cx=w/2
+  for(const sign of [-1,1]){
+    g.save()
+    if(sign<0){g.translate(w,0);g.scale(-1,1)}
+    for(let d=45;d<cx-58;d+=32){
+      g.beginPath()
+      if(metal){
+        g.moveTo(d,72);g.lineTo(d+17,25);g.lineTo(d+33,25);g.lineTo(d+16,72)
+      }else{
+        g.moveTo(d,31);g.lineTo(d+13,31);g.lineTo(d+26,49)
+        g.lineTo(d+13,67);g.lineTo(d,67);g.lineTo(d+13,49)
+      }
+      g.fillStyle=metal?'#ffb32f':'#91abd5';g.fill()
+    }
+    box(g,10,9,27,79,6,steel)
+    for(const dy of [19,69]){
+      box(g,17,dy,13,13,6,'#171632')
+      box(g,19,dy+1,9,8,4,trim)
+    }
+    g.restore()
+  }
+  box(g,cx-51,8,102,80,22,steel)
+  box(g,cx-44,14,88,67,17,'#12132e')
+  if(metal)g.drawImage(tileArt(7,style,123),cx-41,7,82,82)
+  else{
+    g.shadowColor='#ff3057';g.shadowBlur=12
+    for(const dx of [-24,10]){
+      box(g,cx+dx,31,14,33,7,'#ff577b')
+      box(g,cx+dx+3,33,8,13,4,'#ffe0dd')
+    }
+  }
+  rails.set(key,canvas)
+  return canvas
+}
+
+function barrier(g,b,offset,m,t,px,style){
   const metal=b.type===8,w=b.w*100
   const x=b.i%6*100
   let y=Math.floor(b.i/6)*100-offset
@@ -75,33 +100,16 @@ function barrier(g,b,offset,m,t){
   if(active&&m.kind==='fall')y-=100*t
   if(active&&m.kind==='drop')y-=100*b.h*t
   const trim=metal?'#ffbf3d':'#b8c5e1'
+  const plate=scaledArt(rail(w,metal,style),px)
   g.save();g.translate(x,y)
   for(let row=b.h-1;row>=0;row--){
     g.save();g.translate(0,-100*row)
     if(!row&&active&&m.kind==='pop')g.globalAlpha=.55+.4*Math.cos(16*t)
-    const fill=g.createLinearGradient(0,0,0,100)
-    fill.addColorStop(0,metal?'#866441':'#8496bb')
-    fill.addColorStop(.4,metal?'#473752':'#495880')
-    fill.addColorStop(1,metal?'#251d34':'#25294b')
-    box(g,1,1,w-2,98,12,'#100d28')
-    box(g,5,4,w-10,89,10,trim)
-    box(g,8,10,w-16,79,9,fill)
-    for(const xx of [20,w-30])for(const yy of [18,69]){
-      box(g,xx,yy,11,11,6,'#161533');box(g,xx,yy,9,7,5,trim)
+    g.drawImage(plate,0,0,w,100)
+    if(active&&m.kind==='pop'){
+      if(!metal)for(const dx of [-24,10])box(g,w/2+dx,31,14,33,7,'#78ffd3')
+      if(!row)box(g,10,10,w-20,80,8,'#cfffff88')
     }
-    for(let d=46;d<w/2-52;d+=33){
-      for(const sign of [-1,1]){
-        const xx=sign===1?d:w-d
-        g.beginPath();g.moveTo(xx,33);g.lineTo(xx+sign*13,49);g.lineTo(xx,65)
-        g.lineWidth=9;g.strokeStyle=metal?trim:'#a2bbe077';g.stroke()
-      }
-    }
-    if(metal)g.drawImage(sprites[7],w/2-40,9,80,80)
-    else{
-      box(g,w/2-40,26,80,47,15,'#151834')
-      for(const dx of [-23,11])box(g,w/2+dx,35,12,25,6,active&&m.kind==='pop'?'#78ffd3':'#ff8294')
-    }
-    if(!row&&active&&m.kind==='pop')box(g,10,10,w-20,80,8,'#cfffff88')
     g.restore()
   }
   // Join layers visually so two separate attacks can be told apart.
@@ -112,6 +120,37 @@ function barrier(g,b,offset,m,t){
       box(g,xx-10,seam-32,20,58,5,trim)
       for(const dy of [-23,9])box(g,xx-6,seam+dy,12,10,4,'#495880')
     }
+  }
+  g.restore()
+}
+// Attach the count to its group, even when another match, a warning or a
+// rescue owns the caption. Prefer empty space, then a locked group member.
+function showBadges(g,p,m,elapsed,used){
+  if(elapsed<0||elapsed>=m.first)return
+  const badges=matchBadges(m)
+  if(!badges.length)return
+  const run=m.indices.slice(0,m.count)
+  const cursor=p.y*6+p.x
+  const free=i=>i>=0&&i!==cursor&&i!==cursor+1&&!used.has(i)&&Math.floor(i/6)>=p.rise
+  const above=run.map(i=>i-6).filter(i=>free(i)&&+p.cells[i]===0&&i>=18)
+  const places=above.concat(run.filter(free))
+  const t=elapsed/m.first
+  g.save()
+  g.globalAlpha=Math.min(1,(1-t)*5)
+  for(const badge of badges){
+    const i=places.shift()
+    if(i===undefined)break
+    used.add(i)
+    const x=(i%6)*100+50,y=(Math.floor(i/6)-p.rise)*100+50
+    const offset=reduced.matches?0:Math.round(9*(1-Math.min(1,t*3))**2)
+    const color=badge.startsWith('×')?'#7bffcf':'#ffce57'
+    g.save()
+    g.translate(x,y+offset)
+    box(g,-48,-44,96,88,17,'#120b32')
+    box(g,-43,-39,86,75,13,color)
+    box(g,-37,-33,74,63,9,'#231942')
+    label(g,badge,0,20,64,color,'center',70)
+    g.restore()
   }
   g.restore()
 }
@@ -126,23 +165,37 @@ function particles(g,c,p,now,age){
   for(const m of p.motions){
     if(m.kind!=='pop'||m.serial<=group.serial)continue
     group.serial=m.serial
-    const rand=random(m.serial),bits=[]
+    const rand=random(m.serial),bits=[],rings=[]
     for(let n=0;!reduced.matches&&n<m.count;n++){
       const i=m.indices[n]
-      const count=m.chain>=10?20:m.chain>=4?14:8
+      const count=m.chain>=10?20:m.chain>=4||m.count>=6?14:8
+      const x=i%6+.5,y=Math.floor(i/6)+.5-p.rise,at=popAt(m,n+1)
+      rings.push({x,y,at,color:colors[m.colors[n]]})
       for(let k=0;k<count;k++)bits.push({
-        x:i%6+.5,y:Math.floor(i/6)+.5-p.rise,
+        x,y,at,
         dx:(rand()-.5)*(k<8?1.8:3),dy:rand()*(k<8?-1.6:-2.2),
-        color:k>=8?'#ffdf67':k%2?'white':colors[m.colors[n]],
-        at:popAt(m,n+1)
+        color:k>=8?'#ffdf67':k%2?'white':colors[m.colors[n]]
       })
     }
-    group.bursts.push({bits,start:now-(m.duration-m.left+age),m})
+    group.bursts.push({bits,rings,start:now-(m.duration-m.left+age),m})
   }
   group.bursts=group.bursts.filter(f=>now-f.start<f.m.duration+500)
   let caption
   for(const fx of group.bursts){
     const elapsed=now-fx.start
+    // Trace the next tile, then let its rim dissolve on the actual pop beat.
+    // The vacant centre leaves the face and the incoming tile unobstructed.
+    if(!reduced.matches)for(const ring of fx.rings){
+      const dt=elapsed-ring.at
+      if(dt< -150||dt>=195)continue
+      const t=Math.max(0,dt/195)
+      const r=dt<0?46:32+24*t*(2-t)
+      g.globalAlpha=dt<0?(1+dt/150)*.95:1-t
+      g.lineWidth=dt<0?6:9-6*t
+      g.strokeStyle=dt<0?'#ffffdd':ring.color
+      g.beginPath();g.roundRect(100*ring.x-r,100*ring.y-r,2*r,2*r,19+25*t);g.stroke()
+      g.globalAlpha=1
+    }
     if(!reduced.matches)for(const b of fx.bits){
       const t=(elapsed-b.at)/350
       if(t<0||t>=1)continue
@@ -188,11 +241,19 @@ function feedback(g,p,fx,now,age){
     g.shadowBlur=0
   }
   if(!saved||saved.close){
-    if(p.y>=3&&!/[1-9]/.test(p.cells.slice(0,18))){
+    if(roomForCaption(p)){
       g.translate(310,181)
       g.scale(1+pulse*.09,1+pulse*.09)
-      g.shadowColor='#250f3e';g.shadowBlur=8
-      label(g,title,0,9,73,color,'center',516)
+      const flares=chain>=3||saved||m.shock
+      if(flares){
+        for(const side of [-1,1]){
+          sparkle(g,side*251,-15,21,color)
+          sparkle(g,side*269,-41,8,'#fff')
+        }
+      }
+      const span=flares?440:516
+      label(g,title,0,15,73,'#080620','center',span)
+      label(g,title,0,9,73,color,'center',span)
       if(details.length)label(g,details.join(' · '),0,61,42,'#abfff1','center',540)
     }else if(!p.warnings?.length){
       box(g,320,7,288,59,15,'#222054')
@@ -243,13 +304,103 @@ function tumble(g,i,ms,block){
   }
 }
 
+function cursor(g,pref,x,y){
+  g.lineJoin='round'
+  for(const [color,width] of [['#140b33',20],[['white','#89ffee','#ffcf4e'][pref.cursor||0],11]]){
+    g.beginPath();g.roundRect(x,y,196,96,14);g.strokeStyle=color;g.lineWidth=width;g.stroke()
+  }
+  for(const dx of [0,196])for(const dy of [0,96])box(g,x+dx-10,y+dy-10,20,20,5,'#fff16e')
+}
+
+// Draw on the seam of the submitted pair, independently of the cursor.
+// Status is conveyed by shape as well as colour, including with motion off.
+function swapMark(g,mark,offset){
+  const {index,status,age,duration}=mark
+  const pending=status==='pending',success=status==='swapped'
+  g.save()
+  g.translate(index%6*100+100,Math.floor(index/6)*100+50-offset)
+  g.lineJoin=g.lineCap='round'
+  if(!pending&&!reduced.matches){
+    const impulse=success?30:40
+    g.globalAlpha=Math.min(1,(duration-age)/(duration-impulse))
+  }
+  const color=pending?'#fff5b0':success?'#71ffdb':'#ff8295'
+  for(const [ink,width] of [['#120c31',16],[color,8]]){
+    g.strokeStyle=ink
+    g.lineWidth=width
+    g.beginPath()
+    if(pending){
+      for(const x of [-1,1])for(const y of [-1,1]){
+        g.moveTo(x*69,y*42);g.lineTo(x*91,y*42);g.lineTo(x*91,y*23)
+      }
+    }else{
+      g.moveTo(-17,success?-1:0)
+      if(success)g.lineTo(-5,12)
+      g.lineTo(17,success?-13:0)
+    }
+    g.stroke()
+  }
+  if(pending&&age>=250){
+    box(g,-25,-11,50,22,10,'#120c31')
+    for(const x of [-13,0,13])box(g,x-4,-4,8,8,4,color)
+  }
+  g.restore()
+}
+
+function makeGrid(columns,rows){
+  const paths=[new Path2D(),new Path2D()]
+  for(let y=0;y<rows;y++)for(let x=0;x<columns;x++)
+    paths[(x+y)%2].rect(x*100+1,y*100+1,98,98)
+  return paths
+}
+const boardGrid=makeGrid(6,14),previewGrid=makeGrid(12,3)
+function grid(g,pref,offset,paths=boardGrid){
+  if(pref.grid===2)return
+  g.save()
+  g.translate(0,-offset)
+  g.fillStyle='#111333';g.fill(paths[0])
+  g.fillStyle='#16193f';g.fill(paths[1])
+  g.restore()
+}
+
+// The shared overlays for Neon and Pixel are still used by Brickstorm.
+const symbolsOnly={symbols:true}
+function symbol(g,pref,x,y,size,id){
+  if(!pref.symbols)return
+  if(pref.block)tileDetail(g,symbolsOnly,x+size*.51,y+size*.51,size*.5,id)
+  else tileDetail(g,symbolsOnly,x,y,size,id)
+}
+
+// Show the player's actual tile, grid and cursor choices without starting a board.
+export function drawPreview(canvas,pref){
+  const g=canvas.getContext('2d')
+  const scale=canvas.height/300
+  g.save()
+  g.fillStyle=pref.grid===1?'#516398':'#0a0c28'
+  g.fillRect(0,0,canvas.width,canvas.height)
+  g.translate(canvas.width/2,0)
+  g.scale(scale,scale)
+  g.translate(-600,0)
+  grid(g,pref,0,previewGrid)
+  g.translate(300,0)
+  const tiles=[0,2,1,5,7,0,4,3,5,9,4,2]
+  for(const [i,id] of tiles.entries()){
+    if(!id)continue
+    const x=i%6*100,y=i<6?100:200
+    g.drawImage(tileArt(id,pref.block,100*scale),x,y,100,100)
+    symbol(g,pref,x,y,100,id)
+  }
+  cursor(g,pref,202,102)
+  g.restore()
+}
+
 // Logical board coordinates are in hundredths of a tile. The final 40 units
 // show the next row, with the whole row visible as the stack rises.
-import {tileDetail} from '../personal-preview.js'
-export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
+export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null,mark=null){
   const lost=loss!==null
   shake(canvas,loss)
-  const width=Math.round(canvas.clientWidth*Math.min(devicePixelRatio,2))
+  const cssWidth=canvas.clientWidth
+  const width=Math.round(cssWidth*Math.min(devicePixelRatio,2))
   if(!width)return
   const height=Math.round(width*1320/620)
   if(canvas.width!==width||canvas.height!==height){
@@ -260,7 +411,11 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
   const accent=lost||p.danger?'#ff5367':main?'#64ffd9':'#b199ff'
   box(g,0,0,620,1320,26,accent)
   box(g,5,5,610,1310,23,'#222054')
-  const compact=canvas.clientWidth<180
+  const compact=cssWidth<180
+  const miniature=cssWidth<130&&canvas.classList.contains('other')&&!canvas.closest('.finale')
+  const px=width/6.2
+  const pref=globalThis.lcPersonal||{}
+  const tile=id=>tileArt(id,pref.block,px,miniature)
   const alert=lost||p.out?'':p.freeze?'Stopp · '+seconds(p.freeze):p.danger?'Gefahr! '+seconds(p.grace-p.danger):
     p.riskRows&&!p.warnings?.length?'Risiko ×'+p.riskRows+' · '+seconds(p.riskLeft):''
   const title=p.cpuLevel===undefined||compact?p.name:p.name+' · '+levels[p.cpuLevel]
@@ -268,20 +423,18 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
     attackRail(g,p,now)
     const status=alert||(p.arrival?'↓ '+seconds(p.arrival):p.warnings[0].building?'Aufbau':'↓')
     label(g,status,598,51,43,p.danger?'#ff8596':'#ffdf67','right',190)
+  }else if(miniature&&cssWidth>=60){
+    const pad=Math.max(28,Math.round(3200/cssWidth))
+    label(g,title,pad,63,74,accent,'left',420-2*pad)
+    label(g,p.score,620-pad,63,69,'#ffdf67','right',185)
   }else{
     label(g,main&&alert?alert:title,22,55,compact?63:46,main&&alert?'#ffcd72':accent,'left',390)
     label(g,p.score,598,55,compact?58:45,'#ffdf67','right',185)
   }
   g.save();g.translate(10,70);g.beginPath();g.rect(0,0,600,1240);g.clip()
-  g.fillStyle='#0a0c28';g.fillRect(0,0,600,1240)
-  const pref=globalThis.lcPersonal||{}
   const offset=p.rise*100
-  if(pref.grid===1){g.fillStyle='#516398';g.fillRect(0,0,600,1240)}
-  if(pref.grid!==2)for(let i=0;i<78;i++){
-    const x=i%6*100,y=Math.floor(i/6)*100-offset
-    g.fillStyle=(i+Math.floor(i/6))%2?'#15173b':'#111233'
-    g.fillRect(x+1,y+1,98,98)
-  }
+  g.fillStyle=pref.grid===1?'#516398':'#0a0c28';g.fillRect(0,0,600,1240)
+  grid(g,pref,offset)
   const moving=Array(72)
   if(!lost)for(const m of p.motions){
     if(m.kind!=='hover')for(let n=m.cleared??0;n<m.indices.length;n++)moving[m.indices[n]]=m
@@ -296,7 +449,7 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
     const m=moving[i]
     if(m){
       const t=remaining(m)
-      if(m.kind==='swap')x+=100*t*(m.indices[0]===i?1:-1)
+      if(m.kind==='swap')x+=100*Math.max(0,(t*4-1)/3)*(m.indices[0]===i?1:-1)
       if(m.kind==='fall')y-=100*t
       if(m.kind==='drop')y-=200*t
       if(m.kind==='pop'){
@@ -307,7 +460,7 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
         s=reduced.matches?100:100*Math.min(1,Math.max(.55,until/40))
         x+=(100-s)/2;y+=(100-s)/2
         const flashing=elapsed<popAt(m,0)&&!reduced.matches
-        g.globalAlpha=flashing ? .8+.19*Math.cos(elapsed*.018) : .72
+        g.globalAlpha=flashing ? .82+.16*Math.cos(elapsed*.018) : .68
       }
     }else if(i<72&&jump[i%6]){
       // Compress the top tile slightly so the warning never hides it.
@@ -317,22 +470,47 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
     }
     if(i>=72)g.globalAlpha=.54
     if(lost){g.save();tumble(g,i,loss,false)}
-    g.drawImage(sprites[id],x,y,s,s)
-    tileDetail(g,pref,x,y,s,Number(id))
+    g.drawImage(tile(id),x,y,s,s)
+    symbol(g,pref,x,y,s,id)
     if(lost)g.restore()
     g.globalAlpha=1
+    if(m?.kind==='pop'){
+      const elapsed=m.duration-m.left+age
+      const marked=elapsed>=m.flash
+      const glow=reduced.matches?0:(1+Math.cos(elapsed*.018))*.5
+      g.beginPath();g.roundRect(x+4,y+4,s-8,s-8,14)
+      g.strokeStyle=marked?'#fff5b4':'#fff'
+      g.lineWidth=marked?5:3+glow*3;g.stroke()
+      if(!marked&&glow){
+        g.fillStyle='rgba(255,255,255,'+(.32*glow)+')'
+        g.fill()
+      }
+    }
+  }
+  // The earlier beats leave a short-lived blocked gap. Keep it visibly
+  // distinct from a free cell until the group releases on the final beat.
+  if(!cleared&&!lost)for(const m of p.motions)if(m.kind==='pop'){
+    for(let n=0;n<m.cleared;n++){
+      const i=m.indices[n],x=i%6*100,y=Math.floor(i/6)*100-offset
+      box(g,x+5,y+5,90,90,14,'#ffe39124')
+      sparkle(g,x+50,y+50,13,'#fff1c8')
+    }
   }
   if(!cleared)for(const block of p.blocks){
     g.save()
     if(lost)tumble(g,block.i,loss,true)
     const m=moving[block.i]
     const dy=m?0:Math.max(...jump.slice(block.i%6,block.i%6+block.w))
-    barrier(g,block,offset+dy,m,m?remaining(m):0)
+    barrier(g,block,offset+dy,m,m?remaining(m):0,px,pref.block)
     if(m?.revealed){
       const start=m.indices.indexOf(block.i)-m.count
       for(let x=0;x<block.w;x++){
         const color=m.revealed[start+x]
-        if(color)g.drawImage(sprites[color],(block.i%6+x)*100,Math.floor(block.i/6)*100-offset,100,100)
+        if(+color){
+          const xx=(block.i%6+x)*100,yy=Math.floor(block.i/6)*100-offset
+          g.drawImage(tile(+color),xx,yy,100,100)
+          symbol(g,pref,xx,yy,100,+color)
+        }
       }
     }
     g.restore()
@@ -352,14 +530,13 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
     g.fillStyle='#ffbf44';g.fillRect(0,1224,600*p.riskLeft/RISK_MS,10)
   }
   const fx=main&&!lost&&!p.out&&p.online?particles(g,canvas,p,now,age):null
-  if(!p.out&&!lost){
-    const x=p.x*100+2,y=p.y*100-offset+2
-    g.lineJoin='round'
-    for(const [color,width] of [['#140b33',20],[['white','#89ffee','#ffcf4e'][pref.cursor||0],11]]){
-      g.beginPath();g.roundRect(x,y,196,96,14);g.strokeStyle=color;g.lineWidth=width;g.stroke()
-    }
-    for(const dx of [0,196])for(const dy of [0,96])box(g,x+dx-10,y+dy-10,20,20,5,'#fff16e')
+  if(!lost&&!p.out&&p.online&&!miniature&&pref.chains!==false){
+    const used=new Set()
+    for(const m of p.motions)if(m.kind==='pop'&&(m.count>=4||m.chain>1))
+      showBadges(g,p,m,m.duration-m.left+age,used)
   }
+  if(!p.out&&!lost)cursor(g,pref,p.x*100+2,p.y*100-offset+2)
+  if(mark&&main&&p.online&&!p.out&&!lost)swapMark(g,mark,offset)
   if(lost||p.out||!p.online){
     if(lost)g.globalAlpha=Math.min(1,Math.max(0,(loss-650)/250))
     g.fillStyle='#0e0828a8';g.fillRect(0,0,600,1240)
@@ -370,5 +547,6 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null){
     g.beginPath();g.roundRect(7,7,606,1306,21)
     g.strokeStyle='#ff415d';g.lineWidth=7;g.stroke()
   }
-  if(main&&!lost&&!p.out&&p.online&&(pref.chains!==false||!(fx?.m?.chain>1)))feedback(g,p,fx,now,age)
+  if(main&&!lost&&!p.out&&p.online&&!p.practice)
+    feedback(g,p,pref.chains===false&&fx?.m?.chain>1?null:fx,now,age)
 }

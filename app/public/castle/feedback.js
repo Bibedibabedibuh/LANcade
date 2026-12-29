@@ -41,14 +41,17 @@ export function drawSignals(c,t,tick,small,sx,sy,reduced){
  c.save()
  for(const p of t.signals){
   const age=tick-p.tick
-  if(age<0||age>=50)continue
-  const owner=t.heroes.find(h=>h.slot===p.slot)
+  if(age<0||tick>=(p.until??p.tick+50))continue
+  const owner=t.heroes.find(h=>h.slot===(p.helper??p.slot))
   if(!owner)continue
   const phase=reduced?0:(age%10)/10
   const x=p.x*sx,y=p.y*sy,r=(small?6:23)*(1+phase)
   c.globalAlpha=reduced?1:1-phase*.65
   c.beginPath()
-  c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath()
+  if(p.kind==='help'){c.moveTo(x,y-r);c.lineTo(x+r,y+r);c.lineTo(x-r,y+r)}
+  else if(p.kind==='build')c.rect(x-r,y-r,2*r,2*r)
+  else{c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y)}
+  c.closePath()
   c.strokeStyle='#16120e';c.lineWidth=small?4:6;c.stroke()
   c.strokeStyle=heroColor(owner);c.lineWidth=small?2:4;c.stroke()
   c.fillStyle='#ffed87';c.fillRect(x-2,y-2,4,4)

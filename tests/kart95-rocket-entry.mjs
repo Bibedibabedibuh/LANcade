@@ -94,3 +94,5 @@ for(const [track,art] of tracks.entries())for(const mirror of [false,true]){
 assert.equal(finishes,80)
 assert.equal(battles,16)
 console.log({finishes,battles})
+
+

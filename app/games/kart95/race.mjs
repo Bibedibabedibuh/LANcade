@@ -34,6 +34,7 @@ export function makeRace(roster,settings,transitionSeed,retry=false){
   // replays (no room preset) retain the cartridge's fixed speed steps.
   if(settings.preset)for(const p of race.players){
     p.coinBoostLimit=10
+    if(race.road.arena)p.arenaGlide=true
     // Turning off bonus turbos in a custom room keeps the same controls.
     if(modern(settings)&&settings.driftTurbo===false)p.driftControl=true
   }
@@ -52,12 +53,17 @@ export function step(race,inputs){
   if(race.tick<0)gridThrottle(race,inputs)
   for(const p of race.players)if(p.itemGuard)advanceItemGuard(p)
   // Stamp transitions once, even when several simulation ticks share a packet.
-  const before=race.settings.preset&&race.tick>=-1?race.players.map(p=>[p.coins,p.item,p.reserve&&!p.reserveRoll]):null
+  const before=race.settings.preset&&race.tick>=-1?race.players.map(p=>[p.coins,p.item,p.reserve&&!p.reserveRoll,p.spark,p.turbo]):null
   if(race.road.updateDeluxe){
     if(race.road.art.dxSun)desertSuns(race)
     race.road.updateDeluxe(race.tick,deluxeStage(race),race.sun)
   }
   simulate(race,inputs)
+  // Capture the release before the outer coin line can award its own turbo.
+  if(before)for(const [i,p] of race.players.entries()){
+    const [,,,spark,turbo]=before[i]
+    if(spark&&!p.spark&&p.turboLevel===spark&&p.turbo>0&&p.turbo>=(turbo||0))p.driftBurst=race.tick
+  }
   if(race.cutAt&&race.tick>=0)knockout(race)
   if(race.line&&race.tick>=0)collectLine(race)
   if(race.looseCoins?.length)collectLooseCoins(race)

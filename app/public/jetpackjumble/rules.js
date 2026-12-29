@@ -4,7 +4,7 @@ export const HZ=60, END=120*HZ, TOP=23, BONUS_LIMIT=8
 export const rearView=20
 export const worlds=['Rohrpost 77','Spielzeuggießerei','Tiefenpost','Automatenwerk']
 export const rides=['Jetpack','Blitzkarren','Federbox','Luftrochen','Taktbrett']
-export const tips=['Halten zum Steigen','Halten zum Springen','Halten zum Spannen · loslassen zum Springen','Drücken für Auftrieb','Drücken zum Umdrehen']
+export const tips=['Halten zum Steigen','Drücken zum Springen','Halten zum Spannen · loslassen zum Springen','Drücken für Auftrieb','Drücken zum Umdrehen']
 export const hallTicks=END/worlds.length
 export const level=t=>Math.max(0,Math.min(worlds.length-1,Math.floor(t/hallTicks)))
 export function random(seed){
@@ -28,6 +28,10 @@ export const achievements=[
 ]
 export const finale=END-20*HZ
 export const finishMs=1850
+export const lockTicks=62
+export const shotPhase=(p,t)=>!p.shot?'':p.shot.at-t>lockTicks?'target':'locked'
+export const rocketReportTicks=39
+export const coinBoostTicks=121
 export const stageOf=n=>n>=72?3:n>=42?2:n>=18?1:0
 export const comboTiers=[5,10,20,30,50]
 export const eventAt=(track,t)=>track.events?.find(e=>t>=e.start-3*HZ&&t<e.end)
@@ -156,6 +160,17 @@ export function runner(user,slot){
     airHalls:0,landed:false,clean:1,passes:0,windLevel:0,catchup:0,
     drive:0,ghost:0,superUntil:0,route:0,belt:0,tube:0,turbo:0,rescue:0,deflect:false,
     flashAt:-300,flash:'',shot:null,immune:0,attacks:0,escapes:0}
+}
+export function eject(p,t){
+  p.ride=0;p.charge=0;p.invert=false;p.guard=Math.max(p.guard,t+90);p.boom=t
+  p.vy=Math.min(10,Math.max(-8,p.vy))
+}
+export function ventAt(p,hazards){
+  for(let i=p.passed;hazards[i]?.x<p.x+6;i++){
+    const a=hazards[i]
+    if(a.kind==='vent'&&Math.abs(a.x-p.x)<6)return a.high?14:-14
+  }
+  return 0
 }
 export function fly(p,t,vent=0){
   if(t<=0||p.dnf)return

@@ -22,9 +22,9 @@ export function updateDrift(p,keys,steer,landed=false){
       p.snesReady=false
     }
     if(p.spark&&grounded&&p.driftTurbo!==false){
-      if(p.gridS!=null)p.drifts=(p.drifts||0)+1
       const duration=[0,30,90,150][p.spark]
       if(duration>=p.turbo||!p.turbo){
+        if(p.gridS!=null)p.drifts=(p.drifts||0)+1
         p.turbo=duration;p.turboLevel=p.spark
       }
     }
@@ -91,10 +91,6 @@ function autopilot(p,road,keys){
 
 const extensions=Object.freeze({autopilot,updateDrift})
 export function drive(p,keys,road,cc,onCoin){
-  if(p.draftBoost){
-    if(!(keys&GAS)||keys&(BRAKE|REVERSE)||p.spin||p.impact||p.rescue||p.water||p.rocket||p.boost)p.draftBoost=0
-    else p.draftBoost--
-  }
   const backing=!!(keys&REVERSE)
   const speed=p.reverseSpeed||0
   // Keep the normal displacement, surface, contact and rescue pass. Reverse

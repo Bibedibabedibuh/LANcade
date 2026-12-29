@@ -12,7 +12,8 @@ function drawFlights(render,at){
       c.save();
       flightSpark(f,t,x,y,source);
       if(f.hit!==-1&&source&&t>=f.hitAt&&t-f.hitAt<230){
-        bumper(...bumps[f.hit],true);
+        const [bx,by]=bumps[f.hit];
+        c.drawImage(tex.bumperOn,bx-60,by-60);
         if(!pings.has(f.id)){if(pings.size>100)pings.clear();pings.add(f.id);tone(1260,.14)}
       }
       c.translate(x,y);glow(seatColor(f.src),12);c.rotate(t*.006);c.scale(1,1.3);

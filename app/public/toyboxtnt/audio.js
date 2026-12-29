@@ -26,16 +26,27 @@ function call(p){
   const [a,b,n]=calls[p.avatar]
   for(let i=0;i<n;i++)tone(a+i*23,b,.115,.22,.07+i*.107,'triangle')
 }
-function pickup(e){
-  if(e.capped){tone(250,160,.12);return}
+let lastPersonal=-Infinity
+function personal(){
+  if(!ctx||ctx.state!=='running'||ctx.currentTime-lastPersonal<.12)return false
+  lastPersonal=ctx.currentTime
+  return true
+}
+export function denied(){
+  if(personal())tone(265,115,.085,.096,0,'triangle')
+}
+function pickup(e,local){
+  if(local&&!personal())return
+  const volume=local ? .19 : .25
+  if(e.capped){tone(250,160,.12,volume);return}
   const notes=vices.includes(e.item)?[880,1100]:e.item==='skull'?[410,245,183]:
     ['life','refill','full','time'].includes(e.item)?[523,659,784,1047]:
     ['heart','suit','bombPass','wallPass'].includes(e.item)?[392,587,784]:
     ['kick','roll','glove','speed'].includes(e.item)?[660,880]:
     ['magnet','remote','decoy'].includes(e.item)?[740,554,988]:[494,659]
-  notes.forEach((v,i)=>tone(v,v*1.04,.15,.25,.073*i,'triangle'))
+  notes.forEach((v,i)=>tone(v,v*1.04,.15,volume,.073*i,'triangle'))
 }
-export function audio(s,previous){
+export function audio(s,previous,ownPickup){
   if(!s.events||!previous||s.seed!==previous.seed||previous.round!==s.round||s.phase==='finished')return
   const heard=new Set()
   for(const e of s.events){
@@ -46,8 +57,8 @@ export function audio(s,previous){
       case 'pass':tone(840,290,.14);call(s.players[e.slot]);break
       case 'cheer':call(s.players[e.slot]);break
       case 'push':tone(140,310,.16,.19,0,'triangle');break
-      case 'take':pickup(e);break
-      case 'gate':tone(950,230,.06);tone(740,190,.05,.22,.07);break
+      case 'take':pickup(ownPickup??e,!!ownPickup);break
+      case 'gate':tone(610,145,.055,.32,0,'triangle');tone(350,110,.045,.18,.06);break
       case 'throw':tone(920,330,.52,.21);break
       case 'comeback':for(const [i,n] of [392,494,587,784].entries())tone(n,n,.18,.32,i*.06,'triangle');break
       case 'blast':
@@ -76,6 +87,8 @@ export function audio(s,previous){
       [480,420,360,300,240,180,120,90,64,42,24,12,5].some(n=>b.at-s.t<=n&&b.at-previous.t>n))){
     tone(1120,790,.04,.16);tone(1400,950,.04,.15,.062)
   }
+  if(s.hot&&s.hot.at-s.t<=60&&s.hot.at-previous.t>60&&s.players.filter(p=>p.alive).length===2)
+    tone(380,85,.13,.55,0,'triangle')
   if(s.t>=finale(s)&&previous.t<finale(s))for(let i=0;i<3;i++)tone(480,380,.24,.32,i*.28,'triangle')
   if(s.t<=0&&Math.floor(previous.t/60)!==Math.floor(s.t/60))tone(500,400,.15)
   if(previous.t<0&&s.t>=0)tone(620,1100,.23)

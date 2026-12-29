@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turbo Rally · Streckenvergleich</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1524;color:#edf4fc;font:16px/1.5 "Segoe UI",sans-serif}main{max-width:1280px;width:94%;margin:30px auto 80px}
+header,.pair,.row,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #2f4254;padding-bottom:18px}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.03em}
+b,a,button[aria-pressed=true]{color:#79f9dc}b{font-size:13px;font-weight:800;letter-spacing:.14em}
+small,p{color:#bbcadc}label{color:#bfd2e5;font-size:14px;flex:1}
+button,select{cursor:pointer;background:#17283b;border:1px solid #405872;border-radius:6px;color:#f6fafc;font:600 16px "Segoe UI",sans-serif;padding:9px 14px;min-height:44px}
+button:hover,select:hover{border-color:#79f9dc}button[aria-pressed=true]{border-color:#79f9dc;background:#12423e}
+select{display:block;width:100%;margin-top:5px}label:nth-child(2){flex:1.55}.controls{align-items:flex-end;margin:19px 0}
+figure{min-width:0;flex:1}figcaption{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:700}
+img{width:100%;display:block;aspect-ratio:1.6;border-radius:6px;background:#030a13;image-rendering:pixelated}
+.row{margin:14px 0}input{flex:1;accent-color:#79f9dc}output{color:#ffdc76;font-variant-numeric:tabular-nums}
+#info{font-size:15px}details{margin-top:24px;padding-top:16px;border-top:1px solid #2f4254;max-width:1000px}summary{cursor:pointer;color:#79f9dc}p{margin-top:8px}
+section{margin-top:36px}section .pair{margin-top:14px}section img{image-rendering:auto}
+@media(max-width:780px){.pair,header,.controls{display:block}figure,label{display:block;margin-bottom:16px}.row{gap:7px}.row input{flex-basis:100%}button{padding:7px 10px}}
+</style>
+<main>
+<header><div><b>LANCADE &nbsp; / &nbsp; TURBO RALLY</b><h1>Fallen im Vergleich</h1></div><div><strong id="stats"></strong><br><small>7 CD-Strecken &nbsp; · &nbsp; <a href="#alpine">Alpine Overdrive</a></small></div></header>
+<div class="controls">
+<label>Strecke<select id="course"></select></label>
+<label>Ereignis und Objekt<select id="item"></select></label>
+<button id="prev" aria-label="Vorheriges Ereignis">←</button><button id="next" aria-label="Nächstes Ereignis">→</button>
+</div>
+<div class="pair">
+<figure><figcaption>Referenz · Recompilation <button id="left">▶ Ton A</button></figcaption><img id="a" alt="Software-Renderer der Recompilation"></figure>
+<figure><figcaption>Turbo Rally · Klassik <button id="right">▶ Ton B</button></figcaption><img id="b" alt="Spielszene aus Turbo Rally"></figure>
+</div>
+<div class="row"><button id="back" aria-label="Vorheriges Bild">−</button><input id="frame" type="range" min="0" aria-label="Bildpaar"><button id="forward" aria-label="Nächstes Bild">+</button><output id="time"></output></div>
+<p id="info"></p>
+<details><summary>Aufnahme und Auswertung</summary>
+<p>Links läuft der ursprüngliche Software-Renderer der lokalen Recompilation mit CD-Daten und dem Testadapter von LANcade. Rechts zeigt der Browser denselben Simulationslauf im Grafikset Ignition. Das HUD ist nur links eingeblendet. Das Fahrzeug wird gezielt an die jeweilige Kontaktstelle versetzt. Beim Blitz wurde der Trefferzeitpunkt im Testlauf ermittelt.</p>
+<p>Die Tonknöpfe starten ab dem Anfang der Aufnahme. Während der Wiedergabe wechselt ein Klick auf die andere Seite die Tonspur an derselben Stelle. Die Bilder folgen in einzelnen Messschritten. Der Zeitwert bezieht sich auf den Testimpuls. Es gibt 13 Messbilder je Falle und 3 je beweglichem Objekt.</p>
+<p>Verglichen werden die Effekte und Motoren ohne Musik. Beide Aufnahmen liegen in Mono mit 22.050 Hz vor. Die Browsermischung wurde offline aus beiden Stereokanälen gemittelt. Die Pegeldifferenz ist der Mittelwert der absoluten RMS-Abweichungen in fünf Zeitfenstern bis 3,64 Sekunden nach dem Testimpuls. Effekt-IDs stammen aus dem Ereignisprotokoll. Ortsfeste Geräusche und Motoren sind in der Mischung zusätzlich zu hören.</p>
+</details>
+<section id="alpine"><b>NEUE STRECKE</b><h2>Alpine Overdrive</h2><p>Für die eigene Strecke gibt es keine CD-Vorlage. Die Bilder zeigen die neuen Passagen in Turbo Rally.</p>
+<div class="pair"><figure><figcaption>Schneerutsch nach dem Tunnel</figcaption><img src="comparison/finalretro-7-1640-435-0.jpg" alt="Schneebrocken auf der Eisstraße"><p>Vier Brocken rollen nacheinander quer zur Fahrbahn. Ein Treffer bremst das Auto und drückt es kurz flach.</p></figure>
+<figure><figcaption>Heiße Quellen in der Talkehre</figcaption><img src="comparison/finalretro-7-2500-691-0.jpg" alt="Dampf über zwei versetzten Quellen"><p>Die Quellen brechen zeitversetzt aus. Wer dem ersten Dampf ausweicht, muss auf die zweite Spur achten.</p></figure></div>
+</section>
+</main>
+<script>
+const data=/*INVENTORY*/[]
+const names=['Moosebit Falls','Gold Rush ’88','Snakebyte Island','Lost Pixel Ruins','Yodel Peaks ’94','Cape Thor 16-Bit','Tokyo Bullet EX']
+const kind={300:'Zerstörung',301:'Blitz',302:'Wirbelsturm',303:'Rollstein',304:'Lawine',305:'Geysir'}
+const el=id=>document.getElementById(id)
+const audio=[new Audio(),new Audio()],buttons=[el('left'),el('right')]
+const pick=el('course'),item=el('item'),slider=el('frame')
+let current,playing=-1,request,dir,files
+const de=n=>n.toFixed(1).replace('.',',')
+el('stats').textContent=data.length+' Ereignisse · '+data.reduce((s,d)=>s+d.t.length,0)+' Bildpaare'
+names.forEach((v,i)=>pick.add(new Option(v,i)))
+function show(i){
+  const n=Math.max(0,Math.min(current.t.length-1,i))
+  slider.value=n
+  const t=current.t[n],dt=(t-current.wait)*28
+  el('time').textContent=(n+1)+' / '+current.t.length+'  ·  '+(dt>0?'+':'')+dt+' ms'
+  el('a').src=files[n][0]
+  el('b').src=files[n][1]
+}
+function stop(){
+  cancelAnimationFrame(request)
+  for(const s of audio)s.pause()
+  for(const [i,b] of buttons.entries()){b.textContent='▶ Ton '+(i?'B':'A');b.setAttribute('aria-pressed','false')}
+  playing=-1
+}
+function sync(){
+  if(playing<0)return
+  const s=audio[playing]
+  const n=Math.max(0,current.t.findLastIndex(t=>(t-current.wait+36)*.028<=s.currentTime))
+  if(+slider.value!==n)show(n)
+  if(s.ended)stop()
+  else request=requestAnimationFrame(sync)
+}
+buttons.forEach((b,i)=>b.onclick=()=>{
+  const pos=playing<0?0:audio[playing].currentTime,same=playing===i
+  stop()
+  if(same)return
+  playing=i
+  audio[i].currentTime=pos
+  audio[i].play().catch(e=>{if(e.name!=='AbortError'){stop();el('info').textContent=e.message}})
+  b.textContent='■ Stopp';b.setAttribute('aria-pressed','true')
+  sync()
+})
+function openCase(){
+  stop()
+  current=data.find(d=>d.key===item.value)
+  dir='pairs/'+current.key+'/'
+  audio[0].src=dir+'ref.wav';audio[1].src=dir+'mix.wav'
+  files=current.t.map(t=>[dir+'frame_'+String(t).padStart(6,'0')+'.bmp',dir+'web'+t+'.png'])
+  files.flat().forEach(src=>{new Image().src=src})
+  slider.max=current.t.length-1
+  show(current.kind===301?1:current.kind>=300?5:1)
+  el('info').textContent='Mittlere Pegeldifferenz '+de(current.delta)+' dB  ·  Effekt-IDs '+(current.sfx.join(', ')||'–')+'  ·  '+current.stars+' Funken beim Wiedereinsetzen'
+}
+function select(){
+  item.replaceChildren()
+  data.filter(d=>d.key[0]===pick.value).sort((a,b)=>b.kind-a.kind||a.key.localeCompare(b.key)).forEach(d=>{
+    item.add(new Option((kind[d.kind]||'Bewegliches Objekt')+' · '+d.key.split('-')[1]+'  (Typ '+d.kind+')',d.key))
+  })
+  openCase()
+}
+pick.onchange=select;item.onchange=openCase
+function change(d){
+  const i=item.selectedIndex+d
+  if(i<0||i>=item.length){
+    pick.selectedIndex=(pick.selectedIndex+d+names.length)%names.length;select()
+    item.selectedIndex=d>0?0:item.length-1
+  }else item.selectedIndex=i
+  openCase()
+}
+el('prev').onclick=()=>change(-1);el('next').onclick=()=>change(1)
+el('back').onclick=()=>{stop();show(+slider.value-1)}
+el('forward').onclick=()=>{stop();show(+slider.value+1)}
+slider.oninput=()=>{stop();show(+slider.value)}
+select()
+</script>
+</html>

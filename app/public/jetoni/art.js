@@ -1,8 +1,17 @@
+// Leave space on both sides of the seam where the pin board is inserted.
+function railLampY(i){return i===0?220:270+(i-1)*34}
+
 function cabinet(){
   const shell=(i,y,h,a,b,c)=>[450-a,y,450+a,y,450+a+31,y+23,450+b,y+h-17,450+b-17,y+h,450-b+17,y+h,450-b,y+h-17,450-a-31,y+23];
   const casing=gy(0,200,light,theme,dark,'#201449','#100d23',theme);
   poly([110,142,790,142,893,738,883,807,858,830,42,830,17,807,7,738],'#161126',theme,4);
   poly([107,190,793,190,868,751,32,751],gy(188,560,'#100d29','#410e42','#231439','#100b29'));
+  // Shallow recess below the pusher, visible as the bed empties.
+  poly([175,250,725,250,820,743,80,743],gy(250,493,'#090819','#2f234b','#161331','#341c38'));
+  for(let i=0;i<5;i++){
+    const x=235+i*107.5;
+    poly([x-38,250,x+38,250,x+50+(i-2)*28,462,x-50+(i-2)*28,462],gy(250,212,theme+'25',theme+'00'))
+  }
   for(let side of [0,1]){
     g.save();if(side){g.translate(900,0);g.scale(-1,1)}
     function rail(a,b,f){
@@ -11,7 +20,7 @@ function cabinet(){
     rail(-10,83,chrome);rail(-4,65,[dark,theme,dark,'#1b112e',theme,light]);rail(0,40,['#291343','#100d2b','#39154e']);
     rail(3,6,[light,theme]);rail(36,39,[theme,light]);rail(43,60,chrome);rail(60,79,['#1a1130',dark,'#0e061f']);rail(75,78,[light,theme]);
     for(let i=0;i<15;i++){
-      let y=220+35*i,x=132-(y-156)*.16;bulb(x,y,10,true,i%2?theme:'#ffbd2a')
+      let y=railLampY(i),x=132-(y-156)*.16;bulb(x,y,10,true,i%2?theme:'#ffbd2a')
     }
     g.restore()
   }
@@ -34,11 +43,29 @@ function cabinet(){
     word('7',0,0,9,['#fff799','#ff4c54','#fa0036','#aa0026'],'#790f24',.12);
     g.restore()
   }
+  // Reflected strip lights stay behind the jackpot numerals.
+  g.save();
+  poly(shell(0,30,138,305,325));g.clip();
+  poly([110,30,790,30,790,55,110,101],gy(30,71,'#ffffff3d','#ecd7ff06'));
+  for(const x of [180,694]){
+    for(const [a,w] of [[0,25],[34,6]]){
+      poly([x+a,30,x+a+w,30,x+a+w-75,168,x+a-75,168],'#e8faff16')
+    }
+  }
+  g.restore();
   rect(304,24,292,154,22,gy(24,153,...brass),'#290c21',4);
   rect(311,31,278,139,17,gy(31,139,'#6a1648','#260b25','#150a25'),'#391127',3);
   for(let j=0;j<20;j++)for(let i=0;i<46;i++)oval(316+i*6,39+j*6,1,1,'#ffb25433');
   word('JACKPOT',450,41,6,['#fffac9','#fff145','#ffac14','#ff6c09']);
-  for(let j=0;j<4;j++)rect(343+j*55,98,49,61,6,gy(98,61,'#13091b','#381223','#1e0816'),'#a86240',2);
+  for(let j=0;j<4;j++){
+    const x=343+j*55;
+    rect(x,98,49,61,6,gy(98,61,'#13091b','#501c28','#1e0816'),'#c37849',2);
+    rect(x+3,101,43,12,4,gy(101,12,'#ffc39938','#ffc39900'))
+  }
+  for(const x of [323,577])for(const y of [107,150]){
+    oval(x,y,5,5,gy(y-5,10,...brass),'#1c0925',2);
+    rect(x-3,y-1,6,2,1,'#812f1c')
+  }
   for(let i=0;i<21;i++)bulb(151+29.9*i,17,6,true,i%2?theme:'#ffb100');
   for(let i=0;i<5;i++){
     let x=235+i*107.5;
@@ -58,7 +85,13 @@ function cabinet(){
 function assets(col){
   theme=col;light=mix(col,.66);dark=mix(col,-.63);
   tex.wall=sprite(900,H,wall);tex.frame=sprite(900,835,cabinet);
-  tex.coins=[0,1,2].map(metalCoin);
+  tex.bumperOn??=sprite(120,120,()=>bumper(60,60,true));
+  tex.footprint??=sprite(120,54,()=>{
+    const shade=g.createRadialGradient(60,60,5,60,60,59);
+    shade.addColorStop(0,'#1b0828ed');shade.addColorStop(.63,'#321124be');shade.addColorStop(1,'#26091c00');
+    g.scale(1,.45);rect(0,0,120,120,0,shade)
+  });
+  tex.coins??=[0,1,2].map(i=>metalCoin(i));
   // Contact shadow cast by the upper layer onto the lower row, including a
   // fluted edge and a narrow reflected highlight on the coin directly below.
   tex.contact=sprite(160,146,()=>{
@@ -99,14 +132,33 @@ function assets(col){
     g.fillText(String(i),25,50)
   }));
   tex.lampOff=sprite(28,28,()=>bulb(14,14,10,false,theme));
-  tex.bar=sprite(604,116,()=>{
-    rect(2,2,600,108,5,gy(2,108,'#0b0819','#493862','#a299c6','#4b3b76','#191326'),'#171127',4);
-    for(let i=0;i<14;i++)rect(8+42*i,14,39,48,4,gy(14,48,'#150c24','#35234a','#816494'));
-    rect(1,63,602,49,5,gy(63,49,...chrome),'#0d081d',3);
-    rect(5,77,594,23,3,'#151020');
-    for(let i=0;i<27;i++)poly([9+i*21,97,19+i*21,80,31+i*21,80,21+i*21,97],gy(80,17,light,theme,dark));
-    rect(3,105,598,4,2,light)
-  })
+  tex.bar=sprite(604,124,pusher)
+}
+
+function pusher(){
+  rect(2,2,600,108,5,gy(2,108,'#0b0819','#493862','#a299c6','#4b3b76','#191326'),'#171127',4);
+  for(let i=0;i<14;i++){
+    const x=9+42*i;
+    rect(x,14,39,51,4,gy(14,51,'#150c24','#35234a','#816494'));
+    rect(x+5,15,29,48,3,gx(x+5,29,'#170f32','#5b5487','#21193d'))
+  }
+  rect(1,110,602,14,0,gy(110,14,'#110724bb','#11072400'));
+  rect(1,63,602,49,5,gy(63,49,...chrome),'#0d081d',3);
+  rect(6,73,592,29,4,'#0b0925','#a4a8d7',2);
+  for(const side of [-1,1]){
+    g.save();g.translate(302,0);g.scale(side,1);
+    for(let i=0;i<9;i++){
+      const x=53+i*22;
+      poly([x,97,x+10,78,x+22,78,x+12,97],gy(78,19,light,theme,dark))
+    }
+    oval(260,87,9,9,gy(78,18,...chrome),'#080519',2);
+    rect(255,85,10,4,2,'#141032');
+    g.restore()
+  }
+  poly([244,69,360,69,336,105,268,105],gy(69,36,...chrome),'#090722',2);
+  poly([253,74,351,74,333,100,271,100],gy(74,26,dark,'#160d31'));
+  for(const x of [277,302,327])star(x,87,x===302?13:8,gy(75,24,'#fff','#ffef79','#f88b15'));
+  rect(3,105,598,4,2,light)
 }
 
 // Animation state never influences the authoritative game state.
@@ -119,8 +171,8 @@ resetBoardFX();
 function boardEvent(e,self){
   if(document.hidden)return;
   const t=performance.now();
-  if(e.type==='jack')panelFx.jack=t;
   if(!self)return;
+  if(e.type==='jack')panelFx.jack=t;
   if(e.type==='drop'){panelFx.drop=t;panelFx.lane=e.b}
   if(e.type==='miss'){
     panelFx.miss=t;
@@ -135,7 +187,7 @@ function marquee(total){
   if(f.pot!==s){
     f.oldPot=f.pot||s;f.pot=s;f.change=now||-5000
   }
-  const jackpot=now&&now-f.jack>=0&&now-f.jack<2280;
+  const jackpot=now&&now-f.jack>=0&&now-f.jack<1800;
   for(let i=0;i<4;i++){
     const x=342.5+55*i;
     const u=Math.min(1,Math.max(0,(now-f.change)/(225+(3-i)*45)));
@@ -164,7 +216,7 @@ function marquee(total){
   for(const x of [214,686]){
     const r=80+Math.sin(beat)*14;
     g.globalAlpha=.4;g.drawImage(tex.goldHalo,x-r,100-r,r*2,r*2);
-    for(let i=0;i<14;i++){
+    for(let i=0;i<6;i++){
       const progress=((age+47*i)%820)/820;
       const u=x+85*Math.sin(i*2.7)*progress,v=96-220*progress+312*progress*progress;
       g.globalAlpha=1-progress*.75;
@@ -318,7 +370,12 @@ function drawBoard(ctx,state,t,lane,fx=[],calm=false){
   marquee(state.pot);wallFlow(now,dropAge);
   for(let i=0;i<5;i++){
     let x=235+107.5*i,active=i===lane&&globalThis.lcPersonal?.lane!==false;
-    if(active)rect(x-46,203,92,42,5,gy(203,42,light,theme,dark),light,2);
+    if(active){
+      rect(x-46,203,92,42,5,gy(203,42,light,theme,dark),light,2);
+      rect(x-47,202,94,44,6,null,'#fff6b4',4);
+      rect(x-25,252,50,8,4,'#fff4a8');
+      poly([x-16,265,x,276,x+16,265,x+16,273,x,285,x-16,273],'#ffed82','#351531',3)
+    }
     let y=224+(active?3*Math.sin(now/180):0);
     if(now&&panelFx.lane===i&&dropAge>=0&&dropAge<310){
       const d=Math.sin(pi*dropAge/310);
@@ -327,9 +384,9 @@ function drawBoard(ctx,state,t,lane,fx=[],calm=false){
     glow(theme,active?14:7);
     poly([x-18,y-5,x-8,y-5,x-8,y-13,x+8,y-13,x+8,y-5,x+18,y-5,x,y+12],active?'#fff':theme,active?dark:light,2);glow('transparent',0)
   }
-  const paying=now&&(now-panelFx.win<900||now-panelFx.jack<2200);
+  const paying=now&&(now-panelFx.win<900||now-panelFx.jack<1800);
   for(let i=0;i<15&&now;i++){
-    let y=220+35*i,x=132-(y-156)*.16;
+    let y=railLampY(i),x=132-(y-156)*.16;
     const phase=(i+(paying?1:-1)*Math.floor(now/(paying?95:162))+3000000)%5;
     y+=y>=250?H:0;
     for(const a of [x,900-x]){
@@ -344,6 +401,13 @@ function drawBoard(ctx,state,t,lane,fx=[],calm=false){
   // A full step puts the coin in front of every lower neighbour it overlaps.
   // Fractional heights let a token slide onto, and back off, the second tier.
   const list=state.coins.slice().sort((a,b)=>a[1]-b[1]+1.25*((a[4]||0)-(b[4]||0)));
+  const pref=globalThis.lcPersonal,stamp=pref?.token;
+  // Keep the selected die out of the per-coin text and font path.
+  if(stamp&&tex.stamp!==stamp){
+    tex.stamped=[0,1,2].map(i=>metalCoin(i,stamp));
+    tex.stamp=stamp
+  }
+  const metal=stamp?tex.stamped:tex.coins;
   for(let [x,y,k,id,z=0] of list){
     const u=X(x,y),v=Y(y)-coinLift(y,z),base=(40+y*.98)/110,s=base*(1+z*.088);
     if(v<245)continue;
@@ -352,13 +416,9 @@ function drawBoard(ctx,state,t,lane,fx=[],calm=false){
       g.drawImage(tex.contact,u-80*base,Y(y)-60*base,160*base,146*base);
       g.globalAlpha=1
     }
-    g.drawImage(tex.coins[id%3],u-62*s,v-48*s,124*s,116*s);
-    const pref=globalThis.lcPersonal
-    if(pref?.token||pref?.highlight&&state.ownDrops?.has(id)){
-      g.save()
-      if(pref.highlight&&state.ownDrops?.has(id)){g.strokeStyle=theme;g.lineWidth=3;g.beginPath();g.ellipse(u,v,48*s,37*s,0,0,7);g.stroke()}
-      if(pref.token){g.font='bold '+54*s+'px sans-serif';g.textAlign='center';g.fillStyle='#654112';g.fillText(pref.token===1?'★':'◆',u,v+14*s)}
-      g.restore()
+    g.drawImage(metal[id%3],u-62*s,v-48*s,124*s,116*s);
+    if(pref?.highlight&&state.ownDrops?.has(id)){
+      g.save();g.strokeStyle=theme;g.lineWidth=3;g.beginPath();g.ellipse(u,v,48*s,37*s,0,0,7);g.stroke();g.restore()
     }
     if(z>0){
       g.globalAlpha=z;
@@ -379,7 +439,7 @@ function drawBoard(ctx,state,t,lane,fx=[],calm=false){
       g.drawImage(tex.hotHalo,u-r,v-r-31,2*r,2*r);
       oval(u,v,52*s,17*s,'#7d134d88','#ffed74',3)
     }
-    oval(u,v,49*s,17*s,'#29132c99');
+    g.drawImage(tex.footprint,u-60*s,v-22*s,120*s,54*s);
     g.save();g.translate(u,v+Math.sin(now/340+id)*2);g.rotate(Math.sin(now/490+id)*.045);
     glow(k===5?'#ff4382':'#fff49d',9);g.drawImage(tex.fig[k],-55*s,-101*s,110*s,120*s);
     const phase=(now+id*259)%3700;

@@ -52,10 +52,14 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
   let phase='waiting',mode='time',players=[],elapsed=0,places=[],round=0,startLevel=1,gameLevel=1
   let paused=false,fast=false,closed=false,previous=performance.now(),carry=0
   const podium=new Presentation(session)
-  let duelAt=null
+  let duelAt=null,duelIds
   function retarget(){
     linkTargets(players)
-    if(players.filter(p=>!p.board.out).length===2)duelAt=Math.max(0,elapsed)
+    const live=players.filter(p=>!p.board.out)
+    if(live.length===2&&duelAt===null){
+      duelAt=Math.max(0,elapsed)
+      duelIds=live.map(p=>p.id)
+    }
   }
   const seats=()=>[...clients.values()].sort((a,b)=>Number(b.host)-Number(a.host))
   const battle=()=>mode==='royale'
@@ -89,6 +93,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     const report=podium.snapshot()
     return JSON.stringify({phase,mode,session,elapsed,paused,fast,round,places,startLevel,gameLevel,
       awards:report?.awards,duelAt:phase==='waiting'?undefined:duelAt,report,
+      duelIds:report?duelIds:undefined,
       spectators:clients.size-roster.filter(p=>clients.has(p.id)).length,
       players:roster.map(({id,name,avatar,board,quit,level,target,eliminated,handicap})=>({
         handicap:canBalance(roster.length)?handicap||0:0,
@@ -144,7 +149,8 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     })
     scoreHistory.length=0
     phase='running';elapsed=mode==='training'?0:-3000;round++
-    duelAt=null
+    for(const client of clients.values())client.lastSwap=0
+    duelAt=null;duelIds=undefined
     if(battle())retarget()
     if(mode!=='training')onStart?.(players.filter(p=>!p.cpu).map(p=>p.id),-elapsed)
     previous=performance.now();carry=0
@@ -200,7 +206,20 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     if(phase!=='running'||elapsed<0||paused)return
     const p=players.find(p=>p.id===client.id)
     if(!p||p.board.out)return
-    if(msg.type==='input')p.board.input(msg)
+    if(msg.type==='input'){
+      if(msg.round!==undefined&&msg.round!==round)return
+      if(msg.action==='swap'&&msg.swapId!==undefined){
+        const {swapId}=msg
+        if(msg.round!==round||!Number.isSafeInteger(swapId)||swapId<=client.lastSwap)return
+        client.lastSwap=swapId
+        p.board.input(msg,(status,index)=>{
+          // A receipt belongs to this socket only. Unlike a replaceable
+          // snapshot it must not be skipped when another frame is queued.
+          if(clients.get(client.id)!==client||client.ws.readyState!==1)return
+          client.ws.send(JSON.stringify({type:'swapResult',round,swapId,status,index,rowSeq:p.board.rowSeq,at:elapsed}))
+        })
+      }else p.board.input(msg)
+    }
     if(mode==='training'&&msg.type==='hint'&&!p.board.motion){
       const i=hint(p.board.cells,p.board.blocks)
       if(i>=0)p.board.input({action:'select',x:i%6,y:Math.floor(i/6)})
@@ -259,7 +278,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     connect(ws,user){
       const player=players.find(p=>p.id===user.id)
       const handicap=player?.handicap??clients.get(user.id)?.handicap??0
-      const client={...user,get host(){return user.id===host.id},ws,handicap}
+      const client={...user,get host(){return user.id===host.id},ws,handicap,lastSwap:0}
       if(player){player.offline=0;player.board.raising=false;player.board.cursorSeq=0}
       clients.set(user.id,client)
       if(phase==='waiting')trimBots()

@@ -699,7 +699,7 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
     p.v=(raw-64)*scale
   }
   if(p.pipePush&&(!p.push||Math.abs(p.slide)<=160||p.kartSpin||p.spin))p.pipePush=false
-  const powered=p.boost||p.turbo||p.draftBoost
+  const powered=p.boost||p.turbo
   // $80:AAFA switches to grip recovery before the engine runs, also
   // when braking through $0100 on a surface that still allows slip.
   const leavingSkid=p.skid&&(speed<256||!p.ink&&!hop&&!brake&&traction.surface[(tile-64)>>1]===0)
@@ -711,7 +711,7 @@ export function integrate(p,cc,steer,gas,brake,hop,tile,bump=false,theme,waterLa
   const limit=!dirt?top:gba?Math.min(top,limits[p.gbaDriver][(tile-84)>>1]*16+offsets[Math.min(2,cc)]):
     engine.terrain[(tile-84)>>1]*16+engineClasses[cc].terrain
   const pulse=!powered&&!dirt&&!p.star&&!p.mini&&!p.spin&&!p.impact&&!p.bump&&gas&&!brake?(p.coinPulse||0)/12:0
-  const cap=base*.015*pulse+limit*(p.mega?1.16:p.cloud?1.12:1)*(p.mini&&!p.lightning&&!p.rivalMini ? .62 : 1)*(p.draftBoost&&!p.boost?1.14:p.turbo&&!p.boost?1.1:1)+(p.boost?420:0)
+  const cap=base*.015*pulse+limit*(p.mega?1.16:p.cloud?1.12:1)*(p.mini&&!p.lightning&&!p.rivalMini ? .62 : 1)*(p.turbo&&!p.boost?1.1:1)+(p.boost?420:0)
   // $80:A74A masks the high byte to three bits. A final panel
   // impulse can carry speed past $07ff before the throttle is released.
   const band=(speed>>8)&7
@@ -1541,8 +1541,11 @@ export function recover(p,steer=0,strong=false,gas=true,featherLanding=false,bra
       p.lockSteer=p.lastSteer
       p.rack=0
     }
-    p.wallSpin=Math.abs(p.slide)>=8192||!(p.wallPad&32768)
-    if(!(p.wallPad&32768)&&Math.abs(p.slide)<8192&&!p.shellSpin){
+    // LAN battles: as long as recoil still carries the kart forward,
+    // keep the tangential velocity instead of entering spin deceleration.
+    // Head-on impacts and the reference core retain the original recoil.
+    p.wallSpin=p.arenaGlide?Math.abs(p.slide)>=16384:Math.abs(p.slide)>=8192||!(p.wallPad&32768)
+    if(!p.arenaGlide&&!(p.wallPad&32768)&&Math.abs(p.slide)<8192&&!p.shellSpin){
       const flip=p.mirror?-1:1
       p.slide=flip*(p.wallPad||0)
       p.heading=p.dir+p.slide*turnUnit
@@ -1568,7 +1571,7 @@ export function recover(p,steer=0,strong=false,gas=true,featherLanding=false,bra
     return false
   }
   if(frame===9&&!p.wallSpin){
-    p.pipePush=true
+    p.pipePush=!p.arenaGlide||gas&&!brake
     p.push=p.slide=wrap16(Math.round((p.heading-p.dir)/turnUnit))
     p.impact=0
     if(p.repeatImpact)p.keepImpulse=true

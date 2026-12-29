@@ -23,15 +23,18 @@ public final class MainActivity extends Activity {
     private static final Pattern ADDRESS = Pattern.compile(
         "(?:http://)?((?:[0-9]{1,3}\\.){3}[0-9]{1,3})(?::([0-9]{1,5}))?/?");
     private Updates updates;
+    private PartyDisplay companion;
     private WebView web;
     private Button offlineButton;
     private final Controller pad = new Controller();
     private String address;
     private ServiceConnection engine;
+    private boolean hosting;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         address = getPreferences(0).getString("address", "");
+        companion = new PartyDisplay(this);
         updates = new Updates(this);
         updates.check();
     }
@@ -59,9 +62,10 @@ public final class MainActivity extends Activity {
     }
 
     void home(String error) {
+        companion.detach();
         WebView previous = web;
         web = null;
-        stopOffline();
+        stopEngine();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -74,8 +78,8 @@ public final class MainActivity extends Activity {
         scroll.addView(panel);
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.controller);
-        panel.addView(icon, dp(64), dp(64));
-        TextView title = label("LANcade", 34, Color.WHITE);
+        panel.addView(icon, dp(54), dp(54));
+        TextView title = label("LANcade", 30, Color.WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD, Typeface.ITALIC);
         panel.addView(title);
         Button solo = offlineButton = new Button(this);
@@ -83,8 +87,14 @@ public final class MainActivity extends Activity {
         solo.setTextColor(NIGHT);
         solo.setTextSize(18);
         solo.setBackgroundTintList(android.content.res.ColorStateList.valueOf(MINT));
-        panel.addView(solo,dp(400),dp(60));
-        panel.addView(label("Oder einer LAN-Party auf dem PC beitreten", 15, SUB));
+        panel.addView(solo,dp(400),dp(54));
+        Button hostParty = new Button(this);
+        hostParty.setText("LAN-Party erstellen");
+        hostParty.setTextSize(17);
+        hostParty.setTextColor(NIGHT);
+        hostParty.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff91caff));
+        panel.addView(hostParty,dp(400),dp(54));
+        panel.addView(label("Einer LAN-Party beitreten", 15, SUB));
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER);
         row.setPadding(0,dp(4),0,dp(4));
@@ -104,23 +114,39 @@ public final class MainActivity extends Activity {
         join.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff26364e));
         row.addView(join,dp(145),dp(56));
         panel.addView(row);
-        TextView hint = label(error.isEmpty() ? "LAN  ·  Gästeadresse aus der Serverleiste am PC" : error,
+        TextView hint = label(error.isEmpty() ? "Für LAN-Spiele alle Geräte mit demselben Netzwerk verbinden." : error,
             14, error.isEmpty() ? SUB : 0xffffb891);
         panel.addView(hint);
-        solo.setOnClickListener(v -> {
+        Display secondary=companion.candidate();
+        if(secondary!=null){
+            CheckBox use=new CheckBox(this);
+            use.setText("Lobby und Chat auf "+secondary.getName());
+            use.setChecked(companion.enabled(secondary));
+            use.setTextColor(SUB);
+            use.setOnCheckedChangeListener((button,checked)->getPreferences(0).edit()
+                .putBoolean("second:"+secondary.getName(),checked).apply());
+            panel.addView(use);
+        }
+        View.OnClickListener start = v -> {
+            hosting = v == hostParty;
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(),0);
             solo.setEnabled(false);
+            hostParty.setEnabled(false);
             join.setEnabled(false);
             input.setEnabled(false);
-            solo.setText("Spiele werden geladen …");
-            hint.setText("Beim ersten Start werden die Spiele auf dem Odin eingerichtet.");
-            startOffline();
-        });
+            ((Button)v).setText(hosting ? "LAN-Party startet …" : "Spiele werden geladen …");
+            hint.setText(hosting ? "Gäste können über die Adresse in der Lobby beitreten." :
+                "Beim ersten Start werden die Spiele auf diesem Gerät eingerichtet.");
+            startEngine();
+        };
+        solo.setOnClickListener(start);
+        hostParty.setOnClickListener(start);
         join.setOnClickListener(v -> {
             address = input.getText().toString().trim();
             String host = guestHost(address);
             if (host == null) {
                 hint.setTextColor(0xffffb891);
-                hint.setText("Gib die lokale IPv4-Adresse des PCs ein, bei Bedarf mit Port.");
+                hint.setText("Gib die lokale IPv4-Adresse des Hosts ein, bei Bedarf mit Port.");
                 return;
             }
             getSystemService(InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(),0);
@@ -136,24 +162,29 @@ public final class MainActivity extends Activity {
         if (previous != null) previous.destroy();
     }
 
-    private void stopOffline() {
+    private void stopEngine() {
+        hosting = false;
         if (engine == null) return;
         unbindService(engine);
         engine = null;
     }
 
-    private void startOffline() {
+    private void startEngine() {
         ServiceConnection link = new ServiceConnection() {
             public void onServiceConnected(ComponentName name, IBinder binder) {}
             public void onServiceDisconnected(ComponentName name) {
-                if (engine == this) home("Offline-Spiel wurde beendet. Bitte erneut starten.");
+                if (engine == this) home("Die Spielsitzung wurde beendet. Bitte erneut starten.");
             }
         };
         Intent launch = new Intent(this,OfflineService.class);
+        launch.putExtra("lan", hosting);
         launch.putExtra("result",new ResultReceiver(new Handler(getMainLooper())) {
             @Override protected void onReceiveResult(int code, Bundle info) {
                 if (engine != link) return;
-                if (code != 1) { home("Offline-Start fehlgeschlagen. Bitte starte LANcade erneut."); return; }
+                if (code == 2) { home("Verbinde das Gerät mit einem WLAN oder LAN mit privater IPv4-Adresse."); return; }
+                if (code == 3) { home("Netzwerkverbindung geändert. Bitte erstelle die LAN-Party neu."); return; }
+                if (code != 1) { home(hosting ? "LAN-Party konnte nicht starten. Prüfe die Netzwerkverbindung." :
+                    "Offline-Start fehlgeschlagen. Bitte starte LANcade erneut."); return; }
                 String host = info.getString("host");
                 CookieManager.getInstance().setCookie("http://"+host+"/", info.getString("cookie"), ok -> {
                     if (engine != link) return;
@@ -163,7 +194,7 @@ public final class MainActivity extends Activity {
             }
         });
         if (bindService(launch,link,BIND_AUTO_CREATE)) engine = link;
-        else home("Offline-Modus konnte nicht gestartet werden.");
+        else home("Spielsitzung konnte nicht gestartet werden.");
     }
 
     static String guestHost(String text) {
@@ -204,11 +235,17 @@ public final class MainActivity extends Activity {
         view.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if(request.isForMainFrame()&&request.hasGesture()&&
+                    uri.toString().matches("https://landash[.]dg-media[.]com/[?]login#lancade=[0-9a-f]{32}")){
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}
+                    catch(ActivityNotFoundException e){Toast.makeText(MainActivity.this,"Browser fehlt. Bitte Kopplungscode nutzen.",Toast.LENGTH_LONG).show();}
+                    return true;
+                }
                 return !"http".equals(uri.getScheme()) || !host.equals(uri.getEncodedAuthority());
             }
             private void fail(WebResourceRequest r) {
                 if (r.isForMainFrame()) view.post(() -> {
-                    if (web == view) home(engine == null ? "Verbindung fehlgeschlagen. Prüfe WLAN, Gästeadresse und LAN-Modus am PC." : "Die lokale Lobby konnte nicht geladen werden.");
+                    if (web == view) home(engine == null ? "Verbindung fehlgeschlagen. Prüfe WLAN und Gästeadresse." : "Die lokale Lobby konnte nicht geladen werden.");
                 });
             }
             @Override public void onReceivedError(WebView w, WebResourceRequest r, WebResourceError e) { fail(r); }
@@ -217,6 +254,7 @@ public final class MainActivity extends Activity {
                 if (web == view && url.equals("http://" + host + "/")) {
                     if (engine == null) getPreferences(0).edit().putString("address", host).apply();
                     pad.reset(view);
+                    view.evaluateJavascript("document.getElementById('loginBrowser')?.setAttribute('target','_self')",null);
                 }
             }
         });
@@ -224,11 +262,13 @@ public final class MainActivity extends Activity {
         setContentView(view);
         view.requestFocus();
         view.loadUrl("http://" + host + "/");
+        if(!isFinishing()&&!isDestroyed()&&resumed)companion.attach(view);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (offlineButton != null && web == null && engine == null && e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_START) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) offlineButton.performClick();
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                (getCurrentFocus() instanceof Button ? getCurrentFocus() : offlineButton).performClick();
             return true;
         }
         return (web != null && pad.key(web,e)) || super.dispatchKeyEvent(e);
@@ -241,25 +281,31 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (web == null && engine != null) { home(""); return; }
         if (web == null) { super.onBackPressed(); return; }
-        new AlertDialog.Builder(this).setTitle(engine == null ? "Party verlassen?" : "Offline-Spiel beenden?")
+        new AlertDialog.Builder(this).setTitle(hosting ? "LAN-Party für alle beenden?" :
+                engine == null ? "Party verlassen?" : "Offline-Spiel beenden?")
             .setNegativeButton("Bleiben", null)
             .setPositiveButton(engine == null ? "Trennen" : "Beenden", (dialog, which) -> home("")).show();
     }
 
+    private boolean resumed;
     @Override protected void onPause() {
+        resumed=false;
+        companion.detach();
         if (web != null) { pad.reset(web); web.onPause(); }
         super.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        resumed=true;
         updates.resume();
-        if (web != null) web.onResume();
+        if (web != null) { web.onResume(); companion.attach(web); }
     }
 
     @Override protected void onDestroy() {
+        companion.detach();
         updates.close();
-        stopOffline();
+        stopEngine();
         if (web != null) {
             ((ViewGroup)web.getParent()).removeView(web);
             web.destroy();

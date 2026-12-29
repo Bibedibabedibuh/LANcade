@@ -7,10 +7,11 @@ function face(art,k,frame){
  const light=colors[k],dark='#030922',blink=frame===2,open=frame===1
  const mirror=fn=>{for(const side of [-1,1])group(0,0,1,()=>{g.scale(side,1);fn()})}
  if(k===1){
-  burst(0,0,9,33,49,light,dark,3,-Math.PI/2)
+  burst(0,0,9,33,49,grad(0,-49,0,49,'#ffb9cf',light,'#d9257b'),dark,3,-Math.PI/2)
   dot(0,0,37,grad(0,-37,0,38,white,light,light,'#361749'),light,2)
   oval(0,4,32,28,dark)
   mirror(()=>path(blink?'M4 -2 L25 -10 L8 0Z':'M2 0 L25 -16 Q23 10 2 0',light,light,2))
+  if(!blink)mirror(()=>poly([12,-6,17,-9,16,0],dark))
   path(open?'M-26 3 Q0 13 26 3 Q0 53 -26 3':'M-26 5 Q0 16 26 5 Q0 43 -26 5',white)
   for(let i=-2;i<=2;i++){
    const x=i*8,y=10-Math.abs(i)*1.6
@@ -19,7 +20,7 @@ function face(art,k,frame){
    else line([x-3,y,x,y+6,x+4,y],dark,1.8)
   }
  }else if(k===2){
-  around(8,()=>{line([0,0,0,39],light,9);dot(0,40,7,light)})
+  around(8,()=>{line([0,0,0,39],light,9);dot(0,40,7,light);dot(-2,42,2,white)})
   dot(0,0,37,grad(0,-38,0,37,white,light,'#1983e1'))
   dot(0,0,32,dark)
   oval(0,-8,23,blink?2:16,white)
@@ -30,7 +31,8 @@ function face(art,k,frame){
   path('M-21 10 Q-6 19 23 7 Q7 35 -21 10',light)
   poly([6,14,12,25,16,11],white)
  }else if(k===3){
-  poly([-45,-39,-12,-29,0,-49,12,-29,45,-39,33,2,46,34,11,30,0,46,-11,30,-46,34,-33,2],light,dark,3)
+  poly([-45,-39,-12,-29,0,-49,12,-29,45,-39,33,2,46,34,11,30,0,46,-11,30,-46,34,-33,2],grad(0,-40,0,38,'#fff6b8',light,'#ff9428'),dark,3)
+  mirror(()=>poly([42,-36,23,-25,33,-7],light))
   box(-34,-26,68,55,dark,16,light,3)
   mirror(()=>{
    path(blink?'M3 -4 L28 -11 L19 -3Z':'M3 -3 Q7 -22 27 -14 L22 -2Z',white)
@@ -40,10 +42,10 @@ function face(art,k,frame){
   line([-25,6,-7,11,7,11,25,6],light,4)
  }else if(k===GREEN){
   around(6,i=>{box(-6,-46,12,25,light,5);dot(0,-42,i%2?7:5,light)})
-  oval(0,0,39,35,light);oval(0,1,34,29,dark)
+  oval(0,0,39,35,grad(0,-33,0,36,'#efffad',light,'#30ae54'));oval(0,1,34,29,dark)
   for(const [x,y] of [[0,-14],[-20,-5],[20,-5]]){
    oval(x,y,9,blink?2:10,light)
-   if(!blink)dot(x+(open?2:-2),y,4,dark)
+   if(!blink){dot(x+(open?2:-2),y,4,dark);dot(x-4,y-4,2,white)}
   }
   path('M-25 9 Q0 17 24 6 Q7 37 -25 9',white)
   path(open?'M-1 16 Q13 12 16 33 Q7 46 -1 16':'M0 16 Q10 13 18 21 Q10 32 0 16','#ec3681')
@@ -51,9 +53,10 @@ function face(art,k,frame){
 }
 
 export function cast(art){
- const {g,colors,white,red,box,oval,dot,poly,line,group,grad,glow,path,around}=art
+ const {g,colors,white,red,box,oval,dot,poly,line,group,grad,glow,fixedPath:path,around}=art
  const sprites=new Map()
- function enemy(x,y,k,size,frame=0){
+ let crown
+ function enemy(x,y,k,size,frame=0,context=g){
   const key=k*32+frame
   if(!sprites.has(key)){
    const canvas=document.createElement('canvas')
@@ -64,7 +67,7 @@ export function cast(art){
    face(sprite,k,frame)
    sprites.set(key,canvas)
   }
-  g.drawImage(sprites.get(key),x,y,size,size)
+  context.drawImage(sprites.get(key),x,y,size,size)
  }
  function boss(pose,phase,tier=1,aim=0){
   const dark='#030922',jade=['','#72ffed','#a890ff','#ff587e'][tier]
@@ -73,6 +76,16 @@ export function cast(art){
   const shock=pose==='panic'||pose==='finish'||pose==='blocked'
   const laugh=phase||0
   glow(0,0,73,jade+'77')
+  // Broken telemetry arcs leave the profile and the reactor unobstructed.
+  group(0,0,1,()=>{
+   g.beginPath()
+   for(let j=0;j<12;j++){
+    const a=j*Math.PI/6,r=j%3?53:56
+    g.moveTo(Math.cos(a)*r,Math.sin(a)*r)
+    g.arc(0,0,r,a,a+(j%3?.38:.19))
+   }
+   g.lineWidth=.52;g.strokeStyle=jade+'74';g.stroke()
+  },phase*.035)
   if(cracked)around(7,i=>{
    if(exposed&&i===1)return
    const h=(charging?35:48)+phase*(i%3+1)
@@ -80,18 +93,32 @@ export function cast(art){
    line([0,-27,6,-36,6,-h,-1,-h-5],hot,1.1)
    dot(-1,-h-5,2,jade,white,.6)
   })
-  around(13,i=>{
-   if(exposed&&i<=3)return
-   const h=(charging?34:46)+Math.sin(i*8)*3
-   if(exposed){
+  if(exposed){
+   around(13,i=>{
+    if(i<=3)return
+    const h=(charging?34:46)+Math.sin(i*8)*3
     poly([-5,-29,1,-h-6,5,-29],jade,dark,.8)
     poly([0,-34,1,-h-4,4,-33],hot)
-    return
+   })
+  }else{
+   // Rebuild only on mutation or charge. Moving cables, eyes and jaw are live.
+   if(!crown||crown.tier!==tier||crown.charging!==charging){
+    const sheet=document.createElement('canvas')
+    sheet.width=sheet.height=512
+    const a=palette(sheet)
+    a.g.setTransform(4,0,0,4,256,256)
+    a.around(13,i=>{
+     const h=(charging?34:46)+Math.sin(i*8)*3
+     a.path('M-8 -25 Q-1 -33 -4 -'+h+' L4 -'+h+' Q0 -33 9 -26',a.grad(-6,-45,6,-29,jade,'#037790',dark),jade,.55)
+     a.line([-3,-h+2,-1,-h+5,1,-h+5,2,-h+7],jade,.7)
+     a.box(-4,-h-2,8,4,'#157da0',1,jade,.8)
+     a.box(-2,-h-1,4,1,white)
+     a.glow(0,-h,7,jade+'5c')
+    })
+    crown={sheet,tier,charging}
    }
-   path('M-8 -25 Q-1 -33 -4 -'+h+' L4 -'+h+' Q0 -33 9 -26',grad(-6,-45,6,-29,jade,'#037790',dark),jade,.55)
-   box(-4,-h-2,8,4,'#157da0',1,jade,.8)
-   box(-2,-h-1,4,1,white)
-  })
+   g.drawImage(crown.sheet,-64,-64,128,128)
+  }
   if(exposed){
    // A missing upper shell quadrant leaves the reactor and its leads exposed.
    line([5,-25,19,-39,33,-29,32,-9],hot,2)
@@ -121,10 +148,13 @@ export function cast(art){
    if(charging){
     oval(16,-8,9,7,'#fff5b9',red,1)
     oval(16+side*aim*5,-10,3.8,5.6,dark)
-   }else path('M13 -8 L17 -10 L15 -2Z',dark)
+   }else{
+    path('M13 -8 L17 -10 L15 -2Z',dark)
+    dot(17,-8.6,.92,white)
+   }
    }
    path('M4 -7 L21 -20 L15 -13 L31 -22 Q17 -10 4 -7','#9efeee')
-   path('M34 -6 L28 1 L36 -2 L28 8 L25 4Z','#00c6ba')
+   path('M34 -6 L28 1 L36 -2 L28 8 L25 4Z',cracked?jade:'#00c6ba')
    path('M33 8 L24 14 L28 13 L22 23 L34 14 L30 14Z',jade)
    for(let i=0;i<5;i++)box(9+i*3,-24+i%2*3,1.7,1.7,'#8effff88')
   })

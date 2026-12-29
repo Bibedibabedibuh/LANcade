@@ -2,12 +2,17 @@
 // The offline build never imports this module.
 import {flatten,trapImpact} from '../../public/kart95/physics.js'
 import {itemEnabled,cancelDrift,clamp,orbit,items,angle,behind,classicOrder,classicItems,explosion} from '../../public/kart95/track.js'
-import {ally,distance,racing,vulnerable,slotFree,equip,consume,hit,scoreHit,ahead,itemFeedback,startMushroom} from './items.mjs'
+import {ally,distance,racing,vulnerable,slotFree,equip,consume,hit,scoreHit,ahead,itemFeedback,startMushroom,starBlock} from './items.mjs'
 import {threats} from '../../public/kart95/race-feedback.js'
+import {hornRadius,hornKartRadius} from '../../public/kart95/item-input.js'
 import {touchesPlaced} from './match.mjs'
 import {shellAim} from './projectiles.mjs'
-function strike(r,p,owner,kind){
-  if((owner===p||!p.itemGuard)&&hit(p,owner,r))itemFeedback(r,p,owner,kind)
+function strike(r,p,owner,kind,thrown=false){
+  if((owner===p||!p.itemGuard)&&hit(p,owner,r))itemFeedback(r,p,owner,kind,thrown)
+}
+function parry(r,p){
+  p.parryTick=r.tick
+  if(r.settings?.bonusAwards)p.blocks=(p.blocks||0)+1
 }
 const spinyFlightTicks=1400
 const defend=p=>p.trailing||p.item>=4&&p.item<=6
@@ -117,7 +122,34 @@ function megaContact(r,a,b){
   return true
 }
 
-function fire(r,p,back,ground=0){
+// The outer wave is easier to ride out in the finishing sector. Ramp
+// the relief in over 60 units so crossing a sector never flips a hit.
+function hornGlance(r,p,q,d){
+  if(d<=6||r.cutAt||r.road.arena||!['race','cup','series'].includes(r.settings.mode))return 0
+  const {length}=r.road,laps=r.settings.laps
+  if(p.lap!==laps-1||q.lap!==laps-1||!Number.isFinite(p.s)||!Number.isFinite(q.s))return 0
+  const approach=clamp((Math.min(p.s,q.s)-(laps-.25)*length)/60,0,1)
+  const edge=(d-6)/(hornKartRadius-6)
+  return approach*edge*edge*(3-2*edge)
+}
+
+function soundHorn(r,p){
+  for(const q of r.players)if(q!==p&&!ally(q,p)&&racing(q)){
+    const d2=distance(q,p)
+    if(d2<hornKartRadius**2&&!q.itemGuard&&hit(q,p,r,hornGlance(r,p,q,Math.sqrt(d2))))itemFeedback(r,q,p,15)
+    if(defend(q))for(let i=q.ammo-1;i>=0;i--){
+      const shield=q.trailing?behind(q):orbit(q,r.tick,i)
+      if(distance(shield,p)<=hornRadius**2)consume(q,i)
+    }
+  }
+  r.objects=r.objects.filter(o=>{
+    if(ally(p,r.players[o.owner-1])||[27,explosion].includes(o.kind)||distance(o,p)>hornRadius**2)return true
+    if(o.flight==null&&[6,12,17].includes(o.kind)&&(o.lock||o.target)===p.n)parry(r,p)
+    return false
+  })
+}
+
+function fire(r,p,back,ground=0,horns){
   const k=ground||p.item
   if(k===14&&!ground&&r.objects.some(o=>o.kind===14&&o.owner===p.n))return
   if(k===28){
@@ -166,18 +198,8 @@ function fire(r,p,back,ground=0){
     p.rocket=290;p.shield=350;p.ink=p.mini=p.air=p.feather=p.hopping=p.hopZ=p.hopV=p.rampZ=p.rampV=p.launch=0
   }else if(k===15){
     p.horn=24;p.hornShot=r.tick
-    for(const q of r.players)if(q!==p&&!ally(q,p)&&racing(q)){
-      if(distance(q,p)<121)strike(r,q,p,k)
-      if(defend(q))for(let i=q.ammo-1;i>=0;i--){
-        const shield=q.trailing?behind(q):orbit(q,r.tick,i)
-        if(distance(shield,p)<=144)consume(q,i)
-      }
-    }
-    r.objects=r.objects.filter(o=>{
-      if(ally(p,r.players[o.owner-1])||[27,explosion].includes(o.kind)||distance(o,p)>144)return true
-      if(o.flight==null&&[6,12,17].includes(o.kind)&&(o.lock||o.target)===p.n)p.parryTick=r.tick
-      return false
-    })
+    if(horns)horns.push(p)
+    else soundHorn(r,p)
   }else{
     if(k===27)p.yellowShot=r.tick
     if(k===9){
@@ -323,7 +345,7 @@ function defendKarts(r){
         const tip={x:p.x+3*Math.cos(a),y:p.y+3*Math.sin(a)}
         for(const q of players)if(q!==p&&!ally(q,p)&&vulnerable(q)&&distance(q,tip)<7)strike(r,q,p,29)
         if(!dx)for(const o of r.objects)if(o.owner!==p.n&&o.life>0&&![27,explosion].includes(o.kind)&&!ally(p,players[o.owner-1])&&distance(o,tip)<7){
-          if([6,12,17].includes(o.kind))p.parryTick=r.tick
+          if(o.flight==null&&[6,12,17].includes(o.kind))parry(r,p)
           o.life=0
         }
       }
@@ -332,7 +354,7 @@ function defendKarts(r){
       if(dx&&p.tailCooldown>=11&&p.tailCooldown<=56){
         for(const o of r.objects)if(liveShot(o)&&!piercing(o)&&!ally(p,players[o.owner-1])&&
           shotHeight(o)<=0x420&&distance(p,o)<64){
-          if([6,17].includes(o.kind))p.parryTick=r.tick
+          if(o.owner!==p.n&&[6,17].includes(o.kind))parry(r,p)
           knockAway(o,64)
           p.dxSwat=r.tick
         }
@@ -351,12 +373,16 @@ function defendKarts(r){
       const shield=p.trailing?behind(p):orbit(p,r.tick,i)
       const missile=r.objects.find(o=>o.life>0&&o.flight==null&&o.owner!==p.n&&!ally(p,players[o.owner-1])&&![12,27,explosion].includes(o.kind)&&(!dx||shotHeight(o)<=0x420)&&distance(o,shield)<3)
       if(missile){
-        if([6,17].includes(missile.kind))p.parryTick=r.tick
+        if([6,17].includes(missile.kind))parry(r,p)
         p.blockHit=r.tick
         missile.life=0;consume(p,i);continue
       }
-      const q=players.find(q=>q!==p&&!ally(q,p)&&!q.itemGuard&&vulnerable(q)&&distance(q,shield)<3)
-      if(q){strike(r,q,p,p.item);consume(p,i)}
+      const q=players.find(q=>q!==p&&!ally(q,p)&&distance(q,shield)<3&&
+        (q.star&&!q.ghost&&!q.air&&racing(q)||!q.itemGuard&&vulnerable(q)))
+      if(q){
+        if(!starBlock(r,q))strike(r,q,p,p.item)
+        consume(p,i)
+      }
     }
   }
   if(dx&&r.objects.length>1)deluxeClashes(r)
@@ -474,7 +500,14 @@ function advance(r,o,owner){
   }else if(o.kind!==16&&o.speed)move(o,road,Math.abs(o.speed)*2.3)
   if(!o.life)return
   for(const p of players){
-    if(ally(p,owner)||p===owner&&(o.age<35||o.kind===14)||p!==owner&&p.itemGuard||!vulnerable(p)||(o.kind===24?Math.max(Math.abs(p.x-o.x),Math.abs(p.y-o.y))>2.2:distance(p,o)>3.6))continue
+    if(ally(p,owner)||p===owner&&(o.age<35||o.kind===14)||!racing(p)||p.air||
+      (o.kind===24?Math.max(Math.abs(p.x-o.x),Math.abs(p.y-o.y))>2.2:distance(p,o)>3.6))continue
+    if(starBlock(r,p)){
+      knockAway(o,256)
+      o.target=0
+      break
+    }
+    if(p!==owner&&p.itemGuard||!vulnerable(p))continue
     if(o.kind===30){
       cancelDrift(p);trapImpact(p,true,337+r.tick);p.shield=45
       itemFeedback(r,p,owner,30);scoreHit(p,owner)
@@ -486,7 +519,7 @@ function advance(r,o,owner){
       itemFeedback(r,p,owner,o.kind)
       scoreHit(p,owner)
     }
-    else strike(r,p,owner,o.kind)
+    else strike(r,p,owner,o.kind,true)
     if(o.kind!==14){o.life=0;break}
   }
 }
@@ -494,4 +527,4 @@ function advance(r,o,owner){
 function canCover(r,p){
   return r.settings.preset&&r.settings.preset!=='snes'&&threats(r.objects,p,r.road).some(a=>!a.blue)
 }
-export const extraItems=Object.freeze({draw,canCover,pool,fire,defendKarts,advance,passCloud,megaContact})
+export const extraItems=Object.freeze({draw,canCover,pool,fire,soundHorn,defendKarts,advance,passCloud,megaContact})

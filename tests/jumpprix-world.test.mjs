@@ -8,6 +8,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {createGame} from '../app/games/jumpprix/index.mjs'
 import {merge,gains,competition,rankWorld,position,createWorld} from '../app/games/jumpprix/world.mjs'
 import {localWorld,packet} from '../app/games/jumpprix/snes.mjs'
+import {inputTiming} from '../app/public/jumpprix/timing.js'
 
 test('Shared map keeps exits and late return paths, never midway flags or level data',()=>{
   const map=Buffer.alloc(115),r=Buffer.alloc(179)
@@ -125,7 +126,7 @@ test('Failure to boot a late SNES leaves the other seats running',async()=>{
 })
 
 const core=localWorld()
-test('Browser NTSC replay, lossless frame packets and second independent console',{skip:!core&&'Local WASM module and cartridge required'},async()=>{
+test('Browser NTSC replay, lossless frame packets and second independent console',async()=>{
   const a=core(),b=core(),map=Buffer.alloc(115)
   const video=createHash('sha256'),sound=createHash('sha256')
   const buttons='B Y SELECT START UP DOWN LEFT RIGHT A X L R'.split(' ')
@@ -222,3 +223,119 @@ test('Ten browser missions use game transitions, not standing inventory or pause
   b[38]=1
   assert.equal(gains(a,b).fly,0)
 })
+
+test('A blocked socket receives only the latest deferred frame once the queue drains',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,close(){}})
+  const snapshots=[],durations=[],view=[]
+  ws.send=data=>{
+    if(typeof data==='string')durations.push(...(JSON.parse(data).timings||[]))
+    const state=typeof data==='string'&&JSON.parse(data).state
+    if(state)snapshots.push(state.players[0].seq)
+  }
+  const host={id:'a',name:'A'}
+  const game=createGame({host,broadcastView:data=>view.push(JSON.parse(data)),worldCore:()=>({
+    async checkpoint(){return Buffer.of(1)},
+    async step(){const ram=Buffer.alloc(199);ram[0]=20;return {ram}},
+    close(){}
+  })})
+  t.after(()=>game.close())
+  game.connect(ws,host)
+  const send=(type,data={})=>ws.emit('message',JSON.stringify({type,round:1,epoch:1,...data}))
+  const advance=async ms=>{now+=ms;t.mock.timers.tick(ms);await new Promise(r=>setImmediate(r))}
+  send('start')
+  await advance(0)
+  send('copy')
+  await advance(10)
+  send('loaded')
+  ws.bufferedAmount=65536
+  send('steps',{seq:0,v:0,masks:[1,0,1,0,1],trace:true})
+  for(let i=0;i<5;i++)await advance(100)
+  assert.equal(snapshots.at(-1),0)
+  ws.bufferedAmount=0
+  await advance(41)
+  assert.deepEqual(snapshots.filter(Boolean),[5])
+  assert.deepEqual(durations.map(row=>row[0]),[1,2,3,4,5])
+  for(let seq=5;seq<105;seq+=5){
+    send('steps',{seq,v:0,masks:[0,1,0,1,0].map(v=>v^(seq%2?0:1)),trace:true})
+    for(let i=0;i<5;i++)await advance(45)
+  }
+  await advance(100)
+  assert.deepEqual(durations.map(row=>row[0]),Array.from({length:105},(_,i)=>i+1))
+  assert.ok(durations.every(row=>row.length===4&&row.every(n=>n>=0)))
+  assert.ok(view.length&&view.every(m=>!m.timings&&!m.state.timings))
+})
+
+test('Timing is optional, bounded and compares only durations across clocks',()=>{
+  let t=10
+  const probe=inputTiming(()=>t)
+  probe.sample(1);probe.receive([[1,1,1,1]],1)
+  assert.equal(probe.report().history.length,0)
+  probe.enable(true)
+  probe.change();t+=2;probe.change();t+=3;probe.sample(1)
+  t+=4;probe.sent(1,1);t+=31
+  probe.receive([[1,5,6,7]],1)
+  assert.deepEqual(probe.report().history[0],{seq:1,changed:true,wait:5,local:4,queue:5,worker:6,send:7,transport:13,total:40})
+  for(let i=2;i<302;i++){
+    probe.sample(i);probe.sent(i,i);probe.receive([[i,0,0,0]],i)
+  }
+  assert.equal(probe.report().history.length,256)
+  probe.sample(302);probe.sent(302,302);probe.receive([],302)
+  assert.equal(probe.report().missing,1)
+  probe.enable(false)
+  assert.equal(probe.report().history.length,0)
+})
+
+test('Confirmed frame survives a transient disconnect during verification exactly once',async t=>{
+  for(const territory of [false,true]){
+    const seat={id:'a',online:true}
+    let accept,started,finishCount=0
+    const began=new Promise(resolve=>{started=resolve})
+    const core=()=>({
+      close(){},async checkpoint(){return Buffer.of(1)},
+      async step(mask){
+        const ram=Buffer.alloc(199)
+        ram[0]=20;ram[3]=42
+        if(mask===5){
+          started()
+          await new Promise(resolve=>{accept=resolve})
+          ram[23]=1;ram[32]=1
+        }
+        return {ram}
+      }
+    })
+    let ready,committed
+    const loaded=new Promise(r=>{ready=r}),copy=new Promise(r=>{committed=r})
+    const world=createWorld({team:[seat],round:1,total:1,core,
+      seats:new Map([['a',{ws:{readyState:1,send:committed}}]]),
+      domination:territory?{mode:'speed',minutes:3,events:false}:null,
+      notify:()=>ready(),finish:()=>finishCount++,abort:assert.fail})
+    t.after(()=>world.stop())
+    const p=world.state.players[0]
+    const submit=(type,data={})=>world.replay('a',{type,round:1,epoch:p.epoch,...data})
+    await readyWithin(loaded)
+    submit('copy');await readyWithin(copy);submit('loaded')
+    submit('steps',{seq:0,v:0,masks:[0,5]})
+    await readyWithin(began)
+    const during=p.seq
+    world.leave('a')
+    accept()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.deepEqual([p.seq,p.mounted,p.points,finishCount,during],[2,true,territory?20:1,territory?0:1,1])
+    if(territory){
+      assert.equal(world.state.match.sites[42].owner,'a')
+      world.join(seat)
+      assert.equal(world.state.match.history.length,1)
+      assert.equal(p.seq,2)
+    }
+    world.stop()
+  }
+  async function readyWithin(promise){
+    let timer
+    try{return await Promise.race([promise,new Promise((_,fail)=>{timer=setTimeout(()=>fail(Error('missing verification step')),3000)})])}
+    finally{clearTimeout(timer)}
+  }
+})
+

@@ -79,18 +79,17 @@ export function navigator(skill,area,random,scratch,book,lines){
     }
     if(goal!=='exit')detour=false
     if(detour){detour=false;return 4}
-    // A small player cannot reach the attic. Fetch a cape from the
-    // Top Secret Area before attempting the alternative Donut exit.
-    if(goal==='exit'&&stops.includes(3)&&stops.includes(4)&&!attempt&&random()<[.1,.2,.35][skill]){
+    // Collect a cape on a permitted course before attempting the attic.
+    if(goal==='exit'&&(stops.includes(21)||stops.includes(3))&&stops.includes(4)&&!attempt&&random()<[.1,.2,.35][skill]){
       detour=true
-      return 3
+      return stops.includes(3)?3:21
     }
     const routes=stops.filter(n=>book[n]&&n!==24)
     const keys=routes.filter(n=>[9,10,21,60,62,66,67,68,71,36,51,56,57,84,86,88,89,90].includes(n))
     const pool=goal==='key'?keys:goal==='exit'?routes:[]
     const options={
       island:{lives:[42],coins:[38],set:[38],dragons:[38],halfway:[42],saddle:[42]},
-      donut:{dragons:[21,10,47],spinCoins:[21,5],halfway:[21,5],lives:[3]},
+      donut:{dragons:[21,10,47],spinCoins:[21,5],halfway:[21,5],lives:stops.includes(3)?[3]:[21]},
       vanilla:{sprint:[2],coins:[1],spinCoins:[1,60],dragons:[1,60],halfway:[1,2],lives:[1]},
       twin:{exit:[13,15],sprint:[13,12],coins:[13],spinCoins:[13,12],dragons:[13,12],halfway:[13,16],lives:[14]},
       forest:{sprint:[67,65,70],coins:[70],lives:[66],yoshi:[66,71],spinCoins:[70,67],dragons:[67,65,68],halfway:[71,66]},
@@ -117,7 +116,7 @@ export function navigator(skill,area,random,scratch,book,lines){
     const stage=choices[(offset+attempt)%choices.length]
     if(r&&goal==='key'){
       // Reach the prerequisite through a real course in this zone.
-      const prep=stage===9&&r[25]!==2?3:
+      const prep=stage===9&&r[25]!==2?(stops.includes(21)?21:3):
         (stage===89||stage===90)&&!r[0xdc1]?84:null
       if(prep&&stops.includes(prep)){pending=stage;return prep}
     }
@@ -242,7 +241,37 @@ export function navigator(skill,area,random,scratch,book,lines){
     if(id===4&&special&&r[25]!==2)return
     if(id===56&&room===0xde0f&&!special)list=[[896,224,'press'],[2128,352,'door']]
     if(id===19&&room===0xc9db&&!special)list=[[96,272,'carry'],[480,352,'press'],[608,304,'door']]
-    if(!special&&[62,60,66,68,67,71,35,15,51,89,90,84,86,10].includes(id)&&list===paths?.[room])list=null
+    if(!special&&[9,62,60,66,68,67,71,35,15,51,89,90,84,86,10].includes(id)&&list===paths?.[room])list=null
+    if(area?.ids){
+      // These pipes and doors aren't finish tapes. Approaching at a sprint
+      // leaves the player standing on top of the pipe or past the handle.
+      if(room===0xcebf&&x>3860&&y>=270)return 128
+      if(room===0xc5f4&&x>2600&&y>=275)return 128
+      if(room===0xca87&&goal==='regular'&&x>2070&&y>304)return 128
+      if(room===0xc751&&goal==='regular'&&x>2900&&y>220)return 128
+      if(room===0xd0d7&&x>1160&&x<1360&&y>245)return brake(x,v,1248,up)
+      if(room===0xc904&&x>635&&y<120)return brake(x,v,704,up)
+      if(room===0xcf06&&x>1880&&y>=225&&x<1965)return run|(age++%20<6?jump:0)
+      if(room===0xcf06&&x>1880)return brake(x,v,1984,down)
+      if(room===0xc422&&x>148&&x<304)return brake(x,v,208,up)
+      if(room===0xcd68&&x>1550&&x<1720&&y>235)return brake(x,v,1616,up)
+      if(room===0xdfb1&&x>1900&&y>300)return brake(x,v,1984,up)
+      if(room===0xdc61)return brake(x,v,y<3300?144:y<5400?248:352,0)
+      if(room===0xc593&&x<690)return run|(x<67||x>91&&x<158||x>273&&x<385||x>485&&x<600?jump:0)
+      if(room===0xd6d9&&x>2740&&x<2960&&y>=290){
+        if(x>2900&&v<10&&!r[0x72])dwell=38
+        return dwell>0&&--dwell?west:run
+      }
+      if(room===0xc751&&goal==='regular'&&x>650&&x<970)return run|(age++%38<26?jump:0)
+      if(room===0xd888&&x>700){
+        // A red shell may be picked up before the key. Drop it, double
+        // back and keep run held on both steps to the lock.
+        const key=actor(r,0x80,x)
+        if(key&&r[0x1470]&&r[0x14c8+key.slot]!==11)return up
+        if(key&&!r[0x1470]&&x>key.x+8)return west
+        if(r[0x1470])return run|(x>825&&x<928&&(r[0x72]||!(buttons&1))?jump:0)
+      }
+    }
     if(room===0xce14)return run|(age++%54<43?jump:0)
     if(room===0xc3f5||room===0xc40c||room===0xce0c)return run
     if(!list&&!scratch)return
@@ -460,7 +489,10 @@ export function navigator(skill,area,random,scratch,book,lines){
         rule==='big'&&r[25]&&S(r,148)<200||rule==='start'&&S(r,148)<200||rule==='back'&&S(r,148)>1900||
         rule==='foot'&&!r[0x187a]&&(id!==84||goal!=='key'||pending)||
         rule==='cape'&&r[25]===2||rule==='red'&&r[0x1f2a]
-      line=lines[id]?.find(([ptr,missions,,,rule])=>ptr===room&&missions.split(' ').includes(goal)&&match(rule))
+      const approach=area?.ids&&goal==='exit'?({1:'lives',5:'spinCoins',28:'spinCoins',34:'sprint',38:'set',58:'sprint',70:'coins',74:'dragons'})[id]:null
+      const common=goal==='regular'&&(id===36||id===19&&room===0xc9ca||id===56&&room===0xde01)
+      const routeGoal=approach||(common?'exit':goal)
+      line=lines[id]?.find(([ptr,missions,,,rule])=>ptr===room&&missions.split(' ').includes(routeGoal)&&match(rule))
       if(id===3&&r[0x187a]||id===4&&r[25]!==2)line=null
       // In an advanced save the switch palaces can open the lower path.
       // Keep the shell and step off the ledge before reaching the pipes.
@@ -468,7 +500,22 @@ export function navigator(skill,area,random,scratch,book,lines){
       if(line&&!line[4]&&random()<[.43,.17,0][skill])line=null
     }
     if(goal==='lives'&&room===0xc3ee&&[14,28,55].includes(id))return chamber(r)
+    // With all switches active the yellow and green bridges overlap.
+    // Stay below them on blue Yoshi, then climb at the gap in the blocks.
+    if(id===90&&(goal==='key'||goal==='exit')&&r[0x187a]&&S(r,148)>=2450){
+      line=null
+      const x=S(r,148),y=S(r,150)
+      const height=x<2970?172:x<3210?88:95
+      const flap=y>height&&F(r,125)>=0&&!(pad&1)
+      pad=run|(flap?jump:0)
+      // On a low ceiling a dismount can immediately land back on
+      // Yoshi. Release and retry rather than holding spin into the wall.
+      if(x>=3460)pad=run|(x<3473||r[20]%24<8?spin:0)
+      return pad
+    }
     if(!line)return
+    // Take the ordinary fork by arriving after the fast branch closes.
+    if(id===36&&goal==='regular'&&room===0xd825&&S(r,148)>1680&&r[0xf32]>=5)return 0
     if(id===84&&!line[4]&&r[0x9d]&&part)return pad
     if(!part&&line[2]===42&&r[20]>=32&&r[20]<42)return 0
     if(!part&&goal==='coins'&&[1,13,38,55].includes(id)&&(r[19]&1))return 0

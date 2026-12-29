@@ -187,7 +187,8 @@ export function drawFighter(ctx, player, x, y, scale = 1, time = 0) {
     Math.min(1, 1 - (player.actionTime || 0) / actionDuration),
   );
   const pulse = attack ? Math.sin(progress * Math.PI) : 0;
-  const breath = Math.sin(time * 3.1 + (player.x || 0) * 0.02);
+  const reduced = globalThis.LANcadeMotion?.matches;
+  const breath = reduced ? 0 : Math.sin(time * 3.1 + (player.x || 0) * 0.02);
   const base =
     ((id === "bear" ? 146 : id === "terminator" ? 125 : 120) * scale) / CH;
   const width = frame.width * base,
@@ -204,15 +205,13 @@ export function drawFighter(ctx, player, x, y, scale = 1, time = 0) {
   } else {
     ctx.translate(
       attack ? pulse * 8 * scale : 0,
-      walking
-        ? -Math.abs(Math.sin(time * 12)) * 5 * scale
-        : -Math.max(0, breath) * 1.3 * scale,
+      walking && !reduced ? -(Math.sin(time * 12) ** 2) * 2.5 * scale : 0,
     );
-    if (walking) ctx.rotate(Math.sin(time * 12) * 0.025);
+    if (walking && !reduced) ctx.rotate(Math.sin(time * 12) * 0.025);
     if (action === "hurt") {
       ctx.rotate(-0.16);
       ctx.translate(-5 * scale, 0);
-      ctx.globalAlpha = 0.65 + Math.sin(time * 70) * 0.25;
+      ctx.globalAlpha = reduced ? 1 : 1 - .3 * Math.min(1, (player.actionTime || 0) / .16);
     }
     if (crouch) ctx.scale(1.13, 0.66);
     else if (action === "jump") ctx.scale(0.95, 1.04);
@@ -227,7 +226,7 @@ export function drawFighter(ctx, player, x, y, scale = 1, time = 0) {
   }
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  if (action === "special") {
+  if (action === "special" && !reduced) {
     ctx.save();
     ctx.globalAlpha = 0.14;
     ctx.shadowColor = {

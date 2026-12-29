@@ -111,7 +111,7 @@ async function main(){
     await host.click('#keyGamepad')
     assert(await host.isVisible('#keyPadPhase'))
     const main=await readPad(game)
-    const menuOnly=game==='castle'||game==='thronewars'
+    const menuOnly=game==='thronewars'
     assert.equal(await host.getAttribute('#keyPadPhase [aria-pressed=true]','data-layout'),menuOnly?game+'Menu':game)
     if(menuOnly)assert.deepEqual(main,{})
     for(const phase of menuOnly?phases:[game,...phases]){

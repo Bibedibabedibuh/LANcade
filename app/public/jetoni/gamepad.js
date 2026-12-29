@@ -201,7 +201,8 @@ const pollJetoniPad=(()=>{
     }
     if(root){
       if(Math.abs(y)>.3){
-        const pane=stats?.open?$('statTable'):shown==='result'?$('ranks'):root.parentElement;
+        const pane=stats?.open?$('statTable'):shown==='result'?$('ranks'):
+          shown==='purchase'?root.querySelector('.recipientList'):root.parentElement;
         pane.scrollTop+=y*dt*.65
       }
       menuInput(root,dir,pressed);
@@ -211,6 +212,7 @@ const pollJetoniPad=(()=>{
       if(mode==='lobby'&&(pressed('confirm')||pressed('menu')))showLobby();
       return
     }
+    if(S.lastPush)return;
     if(pressed('menu'))padMenu();
     else if(pressed('help'))help();
     else if(pressed('shop'))pocketShop();

@@ -2,6 +2,9 @@
 // One-shot commands use port 0. Continuous sounds use port 1 with
 // engine revs on port 2. Shared by the ROM importer and both players.
 export const terrainSounds={
+  // Sub_sound.asm sound_star, enemy event on the two screen channels.
+  // The rendered waveform repeats after 12,288 samples at 32 kHz.
+  rivalStar:{command:0x4f,file:'rival-star',loopStart:.25,loopEnd:.634},
   // Sub_sound.asm sound_rankup / sound_rankdown, USA ROM $4D99B.
   passBowser:{command:0x51,file:'pass-bowser'},
   passDK:{command:0x5c,file:'pass-dk'},

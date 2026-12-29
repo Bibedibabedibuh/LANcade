@@ -179,6 +179,48 @@ function landmarks(c,s,{rect,cast,roof,dome,depot,pipe,heights}){
     }
   }
   if(s===3){
+    // Recessed service trenches. Carry the pipes between decks, then
+    // bridge them with short sections of slotted walkway.
+    for(let y=0;y<H;y+=48){
+      for(let x=0;x<W;x+=56){
+        const k=hash(x,y+47)
+        if(k<.34){
+          rect(x+7,y+6,44,35,'#171a20')
+          rect(x+8,y+7,42,33,'#393b42')
+          rect(x+9,y+8,40,31,'#282b32')
+          for(let j=0;j<3;j++){
+            rect(x+14+j*11,y+11,8,2,'#12151c')
+            rect(x+14+j*11,y+13,8,1,'#515359')
+          }
+          if(k<.18)for(let j=0;j<4;j++)rect(x+13+j*4,y+34,2,2,j===1?'#8f865a':'#55534c')
+        }
+        if(k>.82)for(let j=0;j<4;j++){
+          rect(x+5,y+29+j*3,15,2,'#141921')
+          rect(x+5,y+31+j*3,15,1,'#454752')
+        }
+      }
+      for(const x of [63,342]){
+        rect(x-6,y,16,48,'#11131a')
+        for(let j=0;j<3;j++){
+          rect(x-5+j*5,y,4,48,j===1?'#614238':'#353945')
+          rect(x-3+j*5,y,1,48,j===1?'#90654d':'#5c6872')
+        }
+        for(const v of [4,36]){
+          rect(x-9,y+v,22,6,'#151921')
+          rect(x-8,y+v,20,3,'#454753')
+          rect(x-8,y+v,20,1,'#73767c')
+        }
+      }
+      if(y%192===48){
+        rect(0,y+7,W,29,'#10121abd')
+        rect(0,y+5,W,24,'#484850')
+        for(let j=0;j<W;j+=5){
+          rect(j,y+8,4,17,'#171b22')
+          rect(j,y+8,1,17,'#5e646c')
+          if(j%55<25)rect(j,y+26,4,2,'#996e39')
+        }
+      }
+    }
     for(let i=0;i<9;i++){
       const y=360+i*360
       for(const x of [38,411]){
@@ -224,7 +266,13 @@ function landmarks(c,s,{rect,cast,roof,dome,depot,pipe,heights}){
       for(let k=0;k<20;k++)rect(x-10,y+13+3*k,21,2,'#737361')
       for(let j=0;j<90;j++){
         const a=j*2.4,r=48+j%29
-        dome(x+round(Math.cos(a)*r),y+round(Math.sin(a)*r),3+j%7,[54,76+j%39,35])
+        const u=x+round(Math.cos(a)*r),v=y+round(Math.sin(a)*r),size=3+j%7
+        cast(u-size+2,v-size+2,size*2-3,size*2-3,5)
+        dome(u,v,size,[37,63,29])
+        for(let k=0;k<8;k++){
+          const angle=k*2.4+j,d=size*Math.sqrt(k/9)
+          dome(u+round(Math.cos(angle)*d),v+round(Math.sin(angle)*d),2+size%3,[47+k*3,78+j%23+k*3,34])
+        }
       }
     }
   }
@@ -295,15 +343,17 @@ function planet(x,y,edge){
       noise(a,b+bend,93)*.18+noise(a,b,270)*.10
     return sat((mass-.501)*4)
   }
-  const mist=cloud(u,v),shade=cloud(u-7,v-5)
-  const air=Math.exp(edge/28),rim=Math.exp(edge/4)
-  const shine=sea?Math.pow(sat(.48*nx-.21*ny+.85*nz),42)*39:0
+  const mist=cloud(u,v),shade=cloud(u-10,v-7)
+  const air=Math.exp(edge/37),rim=Math.exp(edge/3)
+  const shine=sea?Math.pow(sat(.56*nx-.07*ny+.825*nz),52)*67:0
+  const shelf=sea?sat(1-(.49-h)*30):0
+  const ridge=noise(u+35,v,270)-.5
   const city=!sea&&h<.535&&hash(x,y)>.93&&noise(u,v,58)>.58?(1-daylight)*(1-mist):0
   return ground.map((k,b)=>{
-    const land=(k*(.82+h*.38)+shine)*(1-.35*shade)
-    const surface=land*(1-mist*.84)+mist*(164+b*10)
-    return surface*(.055+.16*daylight+.86*diffuse)+[4,9,23][b]+[221,135,49][b]*city+
-      ([17,72,131][b]*air+[66,108,124][b]*rim)*(.55+.45*daylight)
+    const land=(k*(.75+h*.36+ridge*(sea?.06:.34))+shine+[9,47,31][b]*shelf)*(1-.56*shade)
+    const surface=land*(1-mist*.92)+mist*(187+b*9+ridge*55-42*shade)
+    return surface*(.055+.12*daylight+.85*diffuse)+[3,9,24][b]+[221,135,49][b]*city+
+      ([14,65,136][b]*air+[106,165,166][b]*rim)*(.47+.53*daylight)
   })
 }
 function landscape(c,s){
@@ -331,13 +381,14 @@ function landscape(c,s){
       const edge=Math.hypot(x+470,y-1050)-813
       const nebula=[s===8?47:26,26,s===9?78:55]
       col=nebula;l=.16+Math.pow(h,3)*2.1
-      const dust=Math.max(0,1-Math.abs(h-.62+f*.08)*14)**2
-      col=col.map((k,b)=>k+[17,12,25][b]*dust)
+      const dust=Math.max(0,1-Math.abs(h-.62+f*.08)*10)**2
+      const filament=noise(x+f*10,y+65*h,72)
+      col=col.map((k,b)=>k+(s===8?[53,21,34]:[23,32,63])[b]*dust*filament)
       if(s===0&&edge<0){
         col=planet(x,y,edge)
         l=1
       }else if(s===0){
-        col=col.map((k,b)=>k*l+[49,101,156][b]*Math.exp(-edge/4)+[5,19,51][b]*Math.exp(-edge/14))
+        col=col.map((k,b)=>k*l+[89,153,220][b]*Math.exp(-edge/3)+[7,29,77][b]*Math.exp(-edge/15))
         l=1
       }
       if(s===9){
@@ -359,6 +410,8 @@ function landscape(c,s){
         col=s===4?[23,55,77]:[5,58,77]
         col=col.map((k,b)=>k+[18,57,55][b]*shelf+[75,79,73][b]*foam)
         l=.81+v*.12+f*.065+ripple*.13+sat((hash(x+42,y)-.967)*28)*.36
+        const crest=noise(x+12*f,y*5+13*f,165)
+        l+=sat((crest-.68)*6)*(.08+.17*shelf)+foam*.12
       }else{
         col=s===4?[129,148,160]:s===5?[57,70,34]:s===2?[109,73,61]:[122,70,59]
         const scrub=noise(x,y,32)*.68+f*.21+v*.29
@@ -372,14 +425,19 @@ function landscape(c,s){
         l=(.91+v*.135+f*.08+sat(delta*6)*.09)*(.5+.5*relief)
         l*=1+wall*(-.57+light*.54+.87*(grooves-.5))+lip*(.06+.21*light)
         l*=1+bank*(light*.65-.36)
+        // Erosion terraces break up smooth gradients on exposed slopes.
+        const step=(h*57+grooves*.6)%1
+        l*=1+(wall+.55*lip)*(step<.22?-.23:step>.79?.17:0)+near*(s===4?.42:.76)
         if(s!==4)col=col.map((k,b)=>k+[17,14,12][b]*lip*(.4+grooves))
       }
     }else if(s===3){
-      col=[41,42,45];l=.8+sand
+      col=[45,47,54];l=.8+sand
       if(x%56<2||y%48<2)l*=.5
       if(x%56===2||y%48===2)l*=1.24
       const u=x%56,vv=y%48,k=hash(x/56|0,y/48|0)
       l*=.87+.28*k
+      if(u===54||vv===46)l*=.62
+      if(u===4&&vv>9&&vv<40)l*=1.33
       if((u===5||u===52)&&(vv===5||vv===44))l*=1.9
       if(k<.24&&u>9&&u<48&&vv>7&&vv<41)l*=vv%4===0?.34:vv%4===1?1.4:.75
       if(k>.76&&u>30&&u<51&&vv>6&&vv<13)l*=u%5<3?.52:1.55
@@ -392,8 +450,8 @@ function landscape(c,s){
       if(s===7)l*=.89+.15*Math.sin(h*82+f*3)
       if(vein<.04){
         const a=sat(1-vein*25)
-        col=col.map((k,b)=>k+(s===6?[137,93,26]:[53,30,39])[b]*a)
-        l+=a*.38
+        col=col.map((k,b)=>k+(s===6?[105,64,23]:[53,30,39])[b]*a)
+        l+=a*(s===6?.21:.38)
       }
     }
     for(let b=0;b<3;b++)out.data[i*4+b]=Math.round(col[b]*l/3)*3

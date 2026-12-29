@@ -4,7 +4,63 @@ import {domination,allowance} from '../app/games/jumpprix/domination.mjs'
 import {areaFor,points,houses,castles,forts} from '../app/public/jumpprix/territories.js'
 import {fps} from '../app/public/jumpprix/machine.js'
 import {position,gains} from '../app/games/jumpprix/world.mjs'
-import {drawTerritories,eventTask} from '../app/public/jumpprix/flags.js'
+import {drawTerritories,eventTask,attackGroups} from '../app/public/jumpprix/flags.js'
+
+test('Attacks count online rivals once per site, with owned sites first',()=>{
+  const sites={42:{owner:'s0'},21:{owner:'s1'},39:{}}
+  const players=Array.from({length:8},(_,i)=>({id:'s'+i,online:true,run:{id:42}}))
+  const read=()=>attackGroups(players,sites,'s0').map(a=>[a.id,a.mine,a.players.length])
+  assert.deepEqual(read(),[[42,true,7]])
+  players[1].online=false
+  players[2].run=null
+  players[3].run.id=39
+  players[4].run.id=21
+  assert.deepEqual(read(),[[42,true,3],[21,false,1]])
+  sites[42].owner='s5'
+  assert.deepEqual(read(),[[21,false,1],[42,false,3]])
+  assert.deepEqual(attackGroups([players[5]],sites,'s5'),[])
+})
+
+test('Bots switch branches after a miss even when the first choice was the ordinary exit',()=>{
+  for(const [id,secret] of [[10,'key'],[19,'exit']])for(const first of ['regular',secret]){
+    let rolls=[]
+    const game=domination('all',{minutes:15,events:false,mode:'speed'},()=>rolls.shift()??.52)
+    const p={id:'a',online:true,scene:'map',personality:'Entdecker',rank:1,difficulty:1}
+    for(const n of game.match.ids)if(n!==id)game.match.sites[n].owner=p.id
+    function choose(){
+      rolls=[0,...game.match.ids.map(n=>n===id?.99:0),first==='regular'?.1:.9]
+      const plan=game.botPlan(p)
+      assert.equal(plan.id,id)
+      return plan.goal
+    }
+    assert.equal(choose(),first)
+    const b=Buffer.alloc(199)
+    b[0]=20;b[3]=id
+    Object.assign(p,{scene:'level',level:id})
+    game.tick(1,[p],[[p,b,b,{}]])
+    p.scene='map'
+    game.tick(2,[p],[[p,b,b,{}]])
+    assert.equal(choose(),first==='regular'?secret:'regular')
+  }
+})
+
+test('Explorers earn the cape or mount before following the second leg',()=>{
+  for(const [zone,target,prep] of [['donut',9,21],['donut',4,21],['star',89,84],['star',90,84],['all',39,21]]){
+    let roll=[]
+    const game=domination(zone,{minutes:15,events:false,mode:'speed'},()=>roll.shift()??.52)
+    const p={id:'a',online:true,scene:'map',personality:'Entdecker',rank:1,difficulty:2}
+    roll=[0,...game.match.ids.map(id=>id===target?.99:0)]
+    const plan=game.botPlan(p)
+    assert.equal(plan.id,prep)
+    assert.ok(game.match.ids.includes(prep))
+    const b=Buffer.alloc(199)
+    b[0]=20;b[3]=prep
+    Object.assign(p,{scene:'level',level:prep,power:prep===21?2:0,mounted:prep===84})
+    game.tick(1,[p],[[p,b,b,{}]])
+    Object.assign(p,{scene:'map',mounted:false})
+    assert.equal(game.botPlan(p).id,target)
+  }
+})
 
 function round(minutes=15,mode='speed'){
   const game=domination('all',{mode,minutes,events:true},()=>.5)
@@ -208,6 +264,18 @@ test('A bonus capture keeps the same income and self-improvements do not repeat 
   assert.equal(p.points,55)
 })
 
+test('A fall reloading the same room keeps only the best coin visit',()=>{
+  const {game,players:[p],move}=round(15,'mixed')
+  move(p,21,1)
+  move(p,21,1,{20:1})
+  move(p,21,1,{0:15,20:1})
+  move(p,21,63,{20:1})
+  move(p,21,1,{20:2})
+  assert.equal(p.run.value,1)
+  assert.equal(p.run.flawless,false)
+  move(p,21,1,{20:3,32:255})
+  assert.equal(game.match.sites[21].best.value,2)
+})
 test('A room reload cannot double the coin score, and the higher score beats a faster exit',()=>{
   const {game,players:[p,q],move}=round(15,'mixed')
   move(p,21,1)

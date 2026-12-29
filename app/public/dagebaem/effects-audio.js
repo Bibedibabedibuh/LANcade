@@ -122,6 +122,14 @@ export function playCue(audioCtx, id, loudness, output, start = audioCtx.current
       tone(510, 490, { duration: .17, peak: .5, wave: "triangle" });
       tone(1020, 980, { duration: .07, peak: .19 });
       break;
+    case "doubleKO":
+      // One shared ending, even when several fighters go down together.
+      for (const at of [0, .095]) {
+        noise({ at, duration: .075, filter: 4200, filterEnd: 480, peak: .48 });
+        tone(206, 47, { at, duration: .12, attack: .003, peak: .55, wave: "triangle" });
+      }
+      playCue(audioCtx, "gong", loudness, output, start + .21);
+      break;
     case "gong":
     case "finish":
       // Inharmonic partials and a short striker transient for the ring bell.

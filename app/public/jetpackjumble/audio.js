@@ -1,24 +1,29 @@
-import {level,END,stageOf,finale,eventAt} from './rules.js'
+import {level,END,stageOf,finale,eventAt,shotPhase} from './rules.js'
 
 // Compare authoritative snapshots. Several pickups in one packet produce one
 // chord and the end of a timed vehicle never plays a crash sound.
 export function signals(was,p,t,before=t-1){
   const out=[]
+  const alarm=shotPhase(p,t)
+  // Skip straight to lock-on if a packet spans both warning phases.
+  if(alarm&&(was.shot?.at!==p.shot.at||shotPhase(was,before)!==alarm))return [alarm]
   if(was.hit!==p.hit)out.push('hit')
   else if(was.broken<p.broken)out.push('wreck')
   else if(was.boom!==p.boom)out.push(was.ride?'exit':'pop')
-  else if(was.nearAt!==p.nearAt)out.push('near')
+  if(alarm)return out
+  if(!out.length&&p.ride&&p.until!==was.until)return ['car']
+  if(!out.length&&p.wind>was.wind)return ['draft']
+  if(!out.length&&stageOf(p.chain)>stageOf(was.chain))return ['charge']
+  // The host may queue a boost behind another one. Only the actual start
+  // replaces the pickup chord, even if a combo or a bag crossed the threshold.
+  if(p.boosts>was.boosts&&p.boost>t)return out.length?out:['boost']
+  if(!out.length&&was.nearAt!==p.nearAt)out.push('near')
   if(was.extraAt!==p.extraAt)out.push(p.extra)
   if(was.coins<p.coins&&p.extraAt!==p.coinAt)out.push('coin')
-  if(p.wind>was.wind)out.push('draft')
-  if(stageOf(p.chain)>stageOf(was.chain))out.push('charge')
-  if(p.shot&&!was.shot)out.push('target')
-  if(p.shot&&p.shot.at-t<=62&&p.shot.at-before>62)out.push('locked')
   if(p.adrenaline>was.adrenaline)out.push('power')
   if(p.bonusAt!==was.bonusAt)out.push('combo')
   if(p.warpAt!==was.warpAt||p.tube>was.tube)out.push('warp')
   else if(p.used!==was.used||p.route>was.route)out.push('power')
-  if(p.boosts>was.boosts)out.push('boost')
   if(was.ride===p.ride&&p.ride){
     if(p.ride===4&&p.invert!==was.invert)out.push('flip')
     if(p.ride===3&&p.vy>was.vy+2)out.push('flap')
@@ -53,7 +58,7 @@ export function musicBox(){
     }
     if(ctx.state==='suspended')ctx.resume().catch(()=>{})
   }
-  function note(hz,len=.1,volume=.04,type='triangle',delay=0,to=hz,output=bus){
+  function note(hz,len=.1,volume=.04,type='triangle',delay=0,to=hz,output=bus,attack=.005){
     if(output===bus&&globalThis.LANcadeAudio?.effects===false)return
     if(!ctx||!enabled||ctx.state!=='running')return
     const gain=ctx.createGain(),t=ctx.currentTime+delay
@@ -64,7 +69,7 @@ export function musicBox(){
       source.buffer=noise;voice.type='bandpass';voice.Q.value=.8;source.connect(voice)
     }else source.type=type
     voice.frequency.setValueAtTime(hz,t);voice.frequency.exponentialRampToValueAtTime(to,t+len)
-    gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(volume,t+.005)
+    gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(volume,t+attack)
     gain.gain.exponentialRampToValueAtTime(.0001,t+len)
     voice.connect(gain);gain.connect(output);source.start(t);source.stop(t+len)
   }
@@ -74,7 +79,7 @@ export function musicBox(){
   function cue(key,p={}){
     if(!ctx||!enabled)return
     const t=ctx.currentTime
-    if(['hit','wreck','boost','car','end','pop'].includes(key)){
+    if(['hit','wreck','boost','car','end','pop','target','locked'].includes(key)){
       musicBus.gain.cancelScheduledValues(t)
       musicBus.gain.setTargetAtTime(.33,t,.012)
       musicBus.gain.setTargetAtTime(1,t+.21,.13)
@@ -97,7 +102,7 @@ export function musicBox(){
       case 'combo':chime(p.bonus===50?[580,870,1160,1740]:[580,870],.06,.06);break
       case 'power':note(165,.28,.09,'triangle',0,1100);note(320,.31,.05,'sine',.04,1560);break
       case 'draft':note(320,.44,.28,'noise',0,4300);chime([523,1046]);break
-      case 'boost':note(160,.35,.12,'triangle',0,1280);chime([659,988,1318],.05);break
+      case 'boost':note(160,.24,.12,'triangle',0,1280,bus,.02);break
       case 'near':note(3500,.25,.19,'noise',0,450);note(1450,.12,.038,'sine',0,750);break
       case 'pop':note(1560,.19,.16,'sine',0,145);chime([2093,1568,1175],.034,.058);break
       case 'wreck':note(2200,.38,.38,'noise',0,175);chime([335,238,172],.065,.13);break
@@ -119,11 +124,17 @@ export function musicBox(){
     if(t<0&&Math.ceil(t/60)!==Math.ceil(before/60))note(440,.18,.06,'square')
     if(t>=0&&before<0)note(880,.38,.07)
     if(before<0||follow!==p.id){rocket=-1;follow=p.id}
-    if(t-before>15||t<0)return
+    if(t<0)return
+    if(t-before>15){
+      if(p.shot&&(was.shot?.at!==p.shot.at||shotPhase(was,before)!==shotPhase(p,t)))cue(shotPhase(p,t),p)
+      return
+    }
     const e=eventAt(track,t)
-    if(e&&before<e.start-180)note(450,.4,.06,'triangle',0,900)
-    if((e&&t>=e.start&&before<e.start)||(t>=finale&&before<finale))cue('power')
-    if(t>=END-600&&Math.floor(t/60)!==Math.floor(before/60))note(t>=END-180?1300:920,.16,.06)
+    if(!p.shot){
+      if(e&&before<e.start-180)note(450,.4,.06,'triangle',0,900)
+      if((e&&t>=e.start&&before<e.start)||(t>=finale&&before<finale))cue('power')
+      if(t>=END-600&&Math.floor(t/60)!==Math.floor(before/60))note(t>=END-180?1300:920,.16,.06)
+    }
     for(const key of signals(was,p,t,before))cue(key,p)
     for(let i=p.passed;track.hazards[i]?.x<p.x+31;i++){
       const a=track.hazards[i]

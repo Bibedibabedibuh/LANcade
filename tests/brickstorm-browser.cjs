@@ -16,6 +16,97 @@ const ready=new Promise((resolve,reject)=>{
   })
 })
 const snap=(p,name)=>p.screenshot({path:'shots/brickstorm-'+name+'.png',fullPage:true})
+async function checkRendering(page,player){
+  await page.evaluate(async player=>{
+    const {draw,queue,drawPreview}=await import('./render.js')
+    const {spritesFor}=await import('./art.js')
+    const {CORE}=await import('./pieces.js')
+    const check=(ok,message)=>{if(!ok)throw Error(message)}
+    check(getComputedStyle(document.querySelector('#sky')).objectFit==='cover','arena keeps its aspect ratio')
+    for(const size of [12,24,36]){
+      const sheet=spritesFor(size)
+      check(sheet===spritesFor(size)&&sheet.length===15,'reuse all tile materials')
+      check(sheet.slice(1).every(t=>t.width===size&&t.height===size),'native sprite resolution')
+    }
+    const preview=document.createElement('canvas')
+    preview.width=600;preview.height=168
+    drawPreview(preview,{ghost:false})
+    const plain=preview.toDataURL()
+    drawPreview(preview,{ghost:true})
+    check(plain!==preview.toDataURL(),'settings preview shows landing position')
+    drawPreview(preview,{ghost:false,symbols:true})
+    check(plain!==preview.toDataURL(),'settings preview shows symbols')
+    const c=document.createElement('canvas'),g=c.getContext('2d')
+    c.width=120;c.height=240
+    let stamps=0,clears=0
+    const stamp=g.drawImage.bind(g),clear=g.clearRect.bind(g)
+    g.drawImage=(...args)=>{stamps++;stamp(...args)}
+    g.clearRect=(...args)=>{clears++;clear(...args)}
+    const redraw=(p,main=false)=>{stamps=0;draw(c,p,main);return stamps>0}
+    player.core=-1
+    check(redraw(player)&&!redraw({...player}),'idle rival should reuse the canvas')
+    c.dispatchEvent(new Event('contextrestored'))
+    check(redraw(player),'restored rival needs pixels')
+    check(redraw({...player,x:player.x+1}),'moving rival')
+    const magic={...player,grid:btoa(atob(player.grid).slice(0,-1)+String.fromCharCode(CORE|1))}
+    check(redraw(magic)&&redraw(magic),'buried core must keep pulsing')
+    const shield={...player,effects:{Schild:1000}}
+    check(redraw(shield)&&redraw(shield)&&redraw(player)&&!redraw(player),'shield transition')
+    check(redraw(player,true)&&redraw(player,true),'always redraw main')
+    queue(c,[1,2]);queue(c,[1,2])
+    check(clears===1,'reuse preview')
+    queue(c,[1,2],1,0);queue(c,[1,2],1,0);queue(c,[])
+    check(clears===4,'animated preview and blackout')
+    queue(c,[1,2],1,-1,true)
+    check(c.width===600&&clears===5,'portrait finale')
+    const arcs=[],arc=g.arc.bind(g)
+    g.arc=(x,y,r,...args)=>{arcs.push([r,g.getLineDash().length]);arc(x,y,r,...args)}
+    for(const width of [120,360]){
+      c.width=width;c.height=width*2
+      arcs.length=0
+      draw(c,{...player,blast:{x:0,y:19,time:42}})
+      const [[inner,solid],[outer,dashed]]=arcs.slice(-2)
+      check(Math.abs(inner-width*.3)<.1&&outer===2*inner,'blast radii must scale with cells')
+      check(!solid&&dashed&&!g.getLineDash().length,'only the settling wave is dashed')
+    }
+    const old=window.lcPersonal
+    try{
+      window.lcPersonal={...old,ghost:false}
+      draw(c,player,true)
+      const pixel=()=>g.getImageData((player.x+1)*36+18,player.ghost*36+18,1,1).data[2]
+      const empty=pixel()
+      window.lcPersonal.ghost=true
+      draw(c,player,true)
+      check(pixel()>empty,'ghost interior is brighter only when enabled')
+      const samples=()=>[player.y,player.ghost].map(y=>
+        Array.from(g.getImageData(player.x*36,y*36,144,36).data).join())
+      const clear=samples()
+      const tiles=btoa(String.fromCharCode(6).repeat(20))
+      draw(c,{...player,flash:{time:480,rows:[player.y,player.ghost],tiles}},true)
+      check(samples().every((row,i)=>row===clear[i]),'clear flash must spare active piece and landing cells')
+      const {fallingRows}=await import('./row-clear.js')
+      const flash={rows:[16,18],tiles}
+      const source=fallingRows(flash,40)
+      check(source[17]===15&&source[18]===17&&source[19]===19,'non-adjacent rows slide independently')
+      check(fallingRows(flash,250)[17]>15&&fallingRows(flash,250)[17]<17,'stack in motion')
+      check(!fallingRows(flash,300)&&!fallingRows({...flash,chain:true},40),'no stale shift or fake cascade')
+      const green=(age,x)=>{
+        draw(c,{...player,flash:{...flash,time:520-age}},true)
+        return g.getImageData(x*36+18,16*36+8,1,1).data[1]
+      }
+      check(green(40,4)>150,'filled line is visible')
+      check(green(156,4)<green(156,0)-60,'middle clears before the ends')
+      check(green(400,0)<100,'no stale line after the flash')
+      const grid=mode=>{
+        window.lcPersonal.grid=mode
+        draw(c,player,true)
+        return g.getImageData(36,8*36+10,1,1).data[2]
+      }
+      const off=grid(2),dim=grid(0),high=grid(1)
+      check(high>dim&&dim>off&&grid(2)===off,'cached well tracks grid contrast and off')
+    }finally{window.lcPersonal=old}
+  },{...player,type:1,x:3,y:1,rotation:0,ghost:12})
+}
 // Replay real simulation frames at a fixed moment to check the otherwise random attacks.
 async function preview(url){
   const {Match,defaults}=await import('../app/games/brickstorm/match.mjs')
@@ -47,10 +138,14 @@ async function preview(url){
       return connect.call(this,node,...args)
     }
   })
-  let send
+  let send,decision
   await page.routeWebSocket('**/socket/brickstorm',ws=>{
-    send=()=>ws.send(JSON.stringify({...m.view(),options:m.options}))
+    send=(game=m,scoreChoice)=>ws.send(JSON.stringify({...game.view(),options:game.options,gameNo:1,scoreChoice}))
     ws.onMessage(raw=>{
+      if(JSON.parse(raw).type==='scoreChoice'){
+        decision=JSON.parse(raw)
+        return send(decisionGame)
+      }
       const {action,column}=JSON.parse(raw)
       m.input(a,action,undefined,column)
       send()
@@ -60,6 +155,7 @@ async function preview(url){
   })
   await page.goto(url+'brickstorm/')
   await page.locator('#field').waitFor()
+  await checkRendering(page,m.view().players[0])
   await page.locator('nav .sound').click()
   assert.equal(await page.locator('#track').inputValue(),'-4')
   await page.locator('#audio form button').click()
@@ -80,6 +176,28 @@ async function preview(url){
   await page.keyboard.press('2')
   await page.locator('#aim').waitFor()
   await snap(page,'laser')
+  await page.setViewportSize({width:390,height:844})
+  // The responsive leaderboard applies its media-query change on the next state.
+  const mediaFrame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  await mediaFrame()
+  send()
+  await page.locator('#playingRanks').waitFor({state:'hidden'})
+  const portraitField=await page.locator('#field').boundingBox()
+  a.board.chance={ms:40,rows:1}
+  send()
+  await page.locator('#chance').filter({hasText:'0,1 s'}).waitFor()
+  for(const id of ['chance','aim']){
+    const hint=page.locator('#'+id)
+    assert.ok(await hint.isVisible())
+    assert.ok(await hint.evaluate(el=>el.scrollWidth<=el.clientWidth))
+  }
+  assert.deepEqual(await page.locator('#field').boundingBox(),portraitField)
+  a.board.chance=null
+  send()
+  await page.setViewportSize({width:1280,height:760})
+  await mediaFrame()
+  send()
+  await page.locator('#playingRanks').waitFor()
   await page.keyboard.press('Escape')
   assert.equal(a.board.inventory[1],'Laser')
   await page.keyboard.press('2')
@@ -199,8 +317,14 @@ async function preview(url){
   await page.locator('#coreHint').filter({hasText:'Magischer Kern'}).waitFor()
   await snap(page,'core')
   await page.evaluate(()=>window.fxNotes=0)
+  // Observe the short pickup flight immediately, before the audio and DOM checks.
+  const pickupFlight=page.waitForFunction(()=>{
+    const c=document.querySelector('#trails')
+    return c.width===innerWidth&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(n=>n>0)
+  })
   board.input('drop')
   send()
+  await pickupFlight
   await page.locator('#callout').filter({hasText:'COMBO ×2'}).waitFor()
   await page.locator('#notice').filter({hasText:'2 Extras'}).waitFor()
   assert.equal(await page.locator('#slots .charged').count(),2)
@@ -213,7 +337,6 @@ async function preview(url){
   assert.ok(notes>3,'unique core chime replaces the regular row sound')
   board.tick(160,m.elapsed+160)
   send()
-  await page.waitForFunction(()=>document.querySelector('#trails').getContext('2d').getImageData(0,0,innerWidth,innerHeight).data.some(n=>n>0))
   await snap(page,'combo')
   assert.equal(await page.evaluate(()=>window.fxNotes),notes,'pickup plays once per event')
   assert.deepEqual(await measure(),fieldBefore)
@@ -229,6 +352,17 @@ async function preview(url){
   board.resolve()
   send()
   await page.locator('#slots button.charged').last().waitFor()
+  await page.evaluate(async player=>{
+    const {draw}=await import('./render.js')
+    const c=document.createElement('canvas')
+    c.width=240;c.height=480
+    const g=c.getContext('2d')
+    const pixels=x=>g.getImageData(x,468,1,1).data.join()
+    draw(c,{...player,flash:null})
+    const edge=pixels(1),center=pixels(120)
+    draw(c,player)
+    if(edge===pixels(1)||center!==pixels(120))throw Error('reduced motion needs a steady edge marker only')
+  },{...board.view(),id:'reduced'})
   assert.equal(await page.evaluate(()=>window.fxNotes),notes,'muted pickup')
   assert.equal(await page.locator('#slots .charged').evaluate(el=>el.getAnimations().length),0)
   assert.equal(await page.locator('#center :is(#callout,#notice,#aim)').count(),0)
@@ -273,6 +407,119 @@ async function preview(url){
     if(width===390)await snap(page,'final-phone')
   }
   console.log('BRICKSTORM preview, rewind, audio signal and Sudden Death OK')
+  await page.setViewportSize({width:1366,height:768})
+  for(const reduced of [false,true]){
+    await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
+    const game=new Match(Array.from({length:8},(_,i)=>({id:'p'+i,name:'Test '+i})),defaults)
+    game.round=reduced?3:2
+    game.elapsed=0
+    const [me,target]=game.players
+    send(game)
+    await page.locator('.rival').nth(6).waitFor()
+    const bounds=await page.locator('#field').boundingBox()
+    for(const p of game.players)game.hit(p,'Störreihen',2)
+    send(game)
+    await page.locator('#counter').filter({hasText:'Störreihen ×2'}).waitFor()
+    assert.equal(await page.locator('.rival .player-name').filter({hasText:'◷'}).count(),7)
+    assert.equal(await page.locator('#sendEdge').isVisible(),!reduced)
+    const edge=await page.locator('#attackEdge').boundingBox()
+    assert.ok(edge.x+edge.width<=bounds.x)
+    for(let i=0;i<5;i++)game.step(40)
+    target.board.inventory[0]='Schild'
+    game.input(target,'slot1')
+    me.board.grid.fill(4,190)
+    me.board.resolve()
+    game.step(40)
+    send(game)
+    await page.locator('#counter').filter({hasText:'Störreihen ×1'}).waitFor()
+    await page.locator('#notice').filter({hasText:'Test 1 blockt!'}).waitFor()
+    assert.equal(await page.locator('#sendEdge').isVisible(),false)
+    assert.equal(await page.locator('#outcome').isVisible(),false)
+    assert.equal(await page.locator('#attackEdge').evaluate(el=>el.style.height),'5%')
+    await page.waitForTimeout(460)
+    assert.equal(await page.locator('#trails').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(n=>n>0)),false)
+    for(let i=0;i<69;i++)game.step(40)
+    send(game)
+    await page.locator('#outcome').filter({hasText:'Treffer · +1 Reihe'}).waitFor()
+    assert.equal(await page.locator('#counter').isVisible(),false)
+    assert.deepEqual(await page.locator('#field').boundingBox(),bounds)
+    if(reduced)assert.equal(await page.locator('#attackEdge').evaluate(el=>el.getAnimations().length),0)
+    for(let i=0;i<75;i++)game.step(40)
+    game.hit(target,'Frost',0,me)
+    send(game)
+    await page.locator('#counter').filter({hasText:'Frost'}).waitFor()
+    me.board.inventory[0]='Schild'
+    game.input(me,'slot1')
+    game.step(40)
+    send(game)
+    await page.locator('#outcome').filter({hasText:'Abgewehrt'}).waitFor()
+    assert.equal(await page.locator('#attackEdge').getAttribute('data-kind'),'block')
+    assert.equal(await page.locator('#counter').isVisible(),false)
+    assert.deepEqual(await page.locator('#field').boundingBox(),bounds)
+  }
+  console.log('BRICKSTORM eight simultaneous attacks, partial counter, shield and reduced effects OK')
+  // Score Attack continues after the last opponent falls. Seek the actual
+  // CSS transitions so the assertions do not depend on screenshot timing.
+  let round=10,decisionGame
+  for(const [width,height,reduced=false] of [...screens,[1280,760,true]]){
+    await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
+    await page.setViewportSize({width,height})
+    if(width===1024||width===390)await page.locator('#showRanks').click()
+    const game=new Match([{id:'p0',name:'Ada'},{id:'p1',name:'Mika'}],{...defaults,goal:'score'})
+    game.round=round++
+    game.elapsed=1200
+    send(game)
+    await page.locator('#arena.finale:not(.solo) #east canvas').waitFor()
+    const mine=await page.locator('#field').boundingBox()
+    const other=await page.locator('#east canvas').boundingBox()
+    const opponent=await page.locator('#east canvas').elementHandle()
+    game.players[1].board.out=true
+    game.step(40)
+    send(game)
+    await page.locator('#arena.solo').waitFor()
+    assert.ok(await opponent.evaluate(c=>c.isConnected),'retain the rival canvas for the fade')
+    const frames=await page.evaluate(()=>{
+      const field=document.querySelector('#field'),east=document.querySelector('#east')
+      const animations=document.querySelector('#arena').getAnimations({subtree:true})
+        .filter(a=>['translate','visibility','opacity'].includes(a.transitionProperty))
+      return [0,240,610,920].map(ms=>{
+        for(const a of animations){a.pause();a.currentTime=ms}
+        const {x,y,width,height}=field.getBoundingClientRect()
+        return {x,y,width,height,opacity:Number(getComputedStyle(east).opacity)}
+      })
+    })
+    const [start,fade,move,end]=frames
+    assert.ok(frames.every(f=>f.y===mine.y&&Math.abs(f.width-mine.width)<.001&&f.height===mine.height),'fixed size at '+width)
+    assert.equal(start.x,mine.x)
+    assert.equal(fade.x,mine.x)
+    assert.equal(end.opacity,0)
+    if(reduced)assert.ok(frames.every(f=>f.x===mine.x))
+    else{
+      assert.ok(fade.opacity>0&&fade.opacity<1)
+      assert.ok(move.x>start.x&&move.x<end.x)
+      assert.ok(Math.abs(end.x-(mine.x+other.x)/2)<1,JSON.stringify({width,mine,other,frames}))
+    }
+    game.input(game.players[0],'drop')
+    send(game)
+    await page.locator('#score').filter({hasText:/[1-9]/}).waitFor()
+    assert.ok(Math.abs((await page.locator('#field').boundingBox()).x-end.x)<.001)
+    if(width===1280&&!reduced)await snap(page,'duel-won')
+    if(width===1280||width===390){
+      decisionGame=game
+      send(game,{id:'p0',win:!reduced,ms:10000})
+      await page.locator('#scorePrompt').waitFor()
+      assert.equal(await page.locator('#continueScore').evaluate(b=>b===document.activeElement),true)
+      if(reduced)await page.keyboard.press('Escape')
+      else if(width===390)await page.locator('#finishScore').click()
+      else{
+        await snap(page,'score-choice')
+        await page.keyboard.press('Enter')
+      }
+      await page.locator('#scorePrompt').waitFor({state:'hidden'})
+      assert.deepEqual(decision,{type:'scoreChoice',finish:width===390,round:game.round,gameNo:1})
+    }
+  }
+  console.log('BRICKSTORM duel fade, smooth centering, next drop and reduced motion OK')
   await page.close()
 }
 async function run(){
@@ -285,8 +532,11 @@ async function run(){
     p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)})
     p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
   }
+  let roomSocket
   host.on('websocket',ws=>{
-    if(ws.url().endsWith('/socket/brickstorm'))ws.on('framereceived',({payload})=>{
+    if(!ws.url().endsWith('/socket/brickstorm'))return
+    roomSocket=ws
+    ws.on('framereceived',({payload})=>{
       const m=JSON.parse(payload)
       if(m.phase)state=m
     })
@@ -496,20 +746,26 @@ async function run(){
     return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))
   },[button,pressed])
   const tapPad=async i=>{await pad(i);await pad(i,false)}
-  // Navigate to the bot level, change it and add the first bot by controller.
+  // The shared lobby exposes bot settings on each seat.
+  async function seatField(label){
+    const select=h.getByLabel(label,{exact:true})
+    if(!await select.isVisible())await select.locator('..').locator('.room-seat-toggle').click()
+    return select
+  }
+  const seat=async(label,value)=>(await seatField(label)).selectOption(value)
   await host.bringToFront()
   await tab(h,2)
-  await h.locator('#difficulty').focus()
+  await h.locator('#add').focus()
   await pad(15,false)
-  await tapPad(15)
-  assert.equal(await h.locator('#difficulty').inputValue(),'2')
-  await tapPad(13)
   await tapPad(0)
   await host.waitForTimeout(100)
   assert.equal(await h.locator('#count').textContent(),'1 / 12')
   await tapPad(3)
   await h.locator('.room-lobby-count').filter({hasText:'2/12'}).waitFor()
-  await h.locator('#difficulty').selectOption('1')
+  const botLevel=await seatField('Stufe Bot 1')
+  await botLevel.focus()
+  await tapPad(15)
+  await botLevel.locator('option:checked[value="2"]').waitFor({state:'attached'})
   await h.locator('#add').click()
   await h.locator('.room-lobby-count').filter({hasText:'3/12'}).waitFor()
   await tab(h,0)
@@ -545,9 +801,13 @@ async function run(){
   await h.locator('#spectator').waitFor()
   await tapPad(3)
   await h.locator('#timer[data-speed*="60×"]').waitFor()
-  const before=state.elapsed
-  await host.waitForTimeout(210)
-  assert.ok(state.elapsed-before>=2400)
+  // Wait for the authoritative fast-forward snapshot even if rendering stalls.
+  // The deterministic room test separately checks the exact 60x simulation rate.
+  const {elapsed:before,gameNo,round}=state
+  await roomSocket.waitForEvent('framereceived',{timeout:1500,predicate:({payload})=>{
+    const frame=JSON.parse(payload)
+    return frame.gameNo===gameNo&&frame.round===round&&frame.fast&&frame.elapsed-before>=2400
+  }})
   await h.locator('#fast').filter({hasText:'Normaltempo'}).click()
   await h.locator('#timer[data-speed=""]').waitFor()
   await h.locator('#abort').click()
@@ -589,7 +849,7 @@ async function run(){
   await snap(guest,'arenas-mobile')
   await tab(h,2)
   await tab(g,2)
-  await h.getByLabel('Handicap von Host').selectOption('3')
+  await seat('Handicap von Host','3')
   assert.ok(await g.getByLabel('Handicap von Mika').isDisabled())
   await g.locator('.handicap:has(option[value="3"]:checked)').waitFor()
   await g.locator('#start').waitFor({state:'hidden'})
@@ -611,9 +871,10 @@ async function run(){
   await tab(h,2)
   await h.locator('#fill').click()
   await h.locator('.room-lobby-count').filter({hasText:'12/12'}).waitFor()
-  await h.getByLabel('Stufe Bot 1',{exact:true}).selectOption('2')
-  await h.getByLabel('Handicap von Bot 1',{exact:true}).selectOption('5')
-  await h.getByLabel('Handicap von Mika').selectOption('1')
+  for(const team of [0,1])assert.equal(state.players.filter(p=>p.team===team).length,6)
+  await seat('Stufe Bot 1','2')
+  await seat('Handicap von Bot 1','5')
+  await seat('Handicap von Mika','1')
   await snap(host,'team')
   const startBox=await h.locator('#start').boundingBox()
   assert.ok(startBox.y+startBox.height<=800,'Start button outside viewport')
@@ -695,8 +956,8 @@ async function run(){
   await tab(h,1)
   for(const [id] of rules)await h.locator('#'+id).check()
   await tab(h,2)
-  await h.getByLabel('Handicap von Host').selectOption('0')
-  await h.getByLabel('Handicap von Mika').selectOption('0')
+  await seat('Handicap von Host','0')
+  await seat('Handicap von Mika','0')
   for(let i=1;i<=10;i++)await h.getByLabel('Bot '+i+' entfernen',{exact:true}).click()
   await tab(h,0)
   await h.locator('[value=last]').click()
@@ -744,8 +1005,13 @@ async function run(){
   const stoppedX=state.players[0].x
   await host.waitForTimeout(200)
   assert.equal(state.players[0].x,stoppedX)
+  await h.locator('nav .help').click()
+  assert.equal(await h.locator('#diagnosticsEnabled').isChecked(),false)
+  await h.locator('#diagnosticsEnabled').check()
+  await h.locator('#close').click()
+  await h.locator('#field').click()
   await host.keyboard.press('w')
-  await host.waitForTimeout(140)
+  await h.locator('#latency').filter({hasText:/#\d+ · \d+ ms · Netz ≈ \d+ ms/}).waitFor()
   assert.equal(state.players[0].rotation,1)
   await host.keyboard.press('ArrowUp')
   await h.locator('#score').filter({hasText:/[1-9]/}).waitFor()
@@ -759,6 +1025,18 @@ async function run(){
   assert.equal(state.players[0].grid,droppedGrid)
   assert.ok(Buffer.from(droppedGrid,'base64').filter(Boolean).length===8)
   await pad(6,false)
+  await h.locator('nav .help').click()
+  await h.locator('#timingCount').filter({hasText:'3 Züge · 0 blockiert · 0 unbestätigt'}).waitFor()
+  assert.equal(await h.locator('#timingTable tbody tr').count(),5)
+  assert.equal(await h.locator('#timingTable').getByText('–',{exact:true}).count(),0)
+  await snap(host,'diagnostics')
+  await h.locator('#diagnosticsEnabled').uncheck()
+  assert.equal(await h.locator('#latency').isHidden(),true)
+  await h.locator('#diagnosticsEnabled').check()
+  await h.locator('#timingCount').filter({hasText:'0 Züge'}).waitFor()
+  await h.locator('#diagnosticsEnabled').uncheck()
+  await h.locator('#close').click()
+  await h.locator('#field').click()
   for(let i=0;i<20;i++)await host.keyboard.press('ArrowUp')
   await ceremony(h,true)
   await h.locator('.champ').filter({hasText:'Mika'}).waitFor()
@@ -780,8 +1058,8 @@ async function run(){
   await tab(h,1)
   await h.locator('#sudden:disabled').waitFor()
   await tab(h,2)
-  await h.getByLabel('Handicap von Host').selectOption('9')
-  await h.getByLabel('Handicap von Mika').selectOption('0')
+  await seat('Handicap von Host','9')
+  await seat('Handicap von Mika','0')
   await readyAll(browser)
   await h.locator('#start').click()
   await h.locator('#field').waitFor()
@@ -793,6 +1071,12 @@ async function run(){
   await h.locator('#spectator').waitFor()
   await host.waitForTimeout(2800)
   for(let i=0;i<20;i++)await guest.keyboard.press('ArrowUp')
+  await g.locator('#roundFinish:visible,#scorePrompt[open]').first().waitFor()
+  if(await g.locator('#scorePrompt').isVisible()){
+    await g.locator('#continueScore').click()
+    await g.locator('#scorePrompt').waitFor({state:'hidden'})
+    for(let i=0;i<20;i++)await guest.keyboard.press('ArrowUp')
+  }
   await Promise.all([h,g].map(frame=>frame.locator('#roundFinish').waitFor()))
   await host.waitForTimeout(500)
   await snap(host,'round-finish')

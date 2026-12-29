@@ -1,9 +1,12 @@
 import {Presentation,honors} from '../../presentation.mjs'
+import { createTrace, localTrace } from "./trace.mjs";
 import {
   ARENAS,
   FIGHTERS,
   MAX_PLAYERS,
   createMatch,
+  compareScore,
+  fightStandings,
   normalizeRoster,
   resolveFighterId,
   tickMatch,
@@ -14,7 +17,7 @@ import {
 function seat(user) {
   return {
     id: user.id, name: user.name, fighterId: "mcgregor", ws: null,
-    input: {}, inputAt: 0, timeout: null,
+    input: {}, taps: new Map(), inputAt: 0, timeout: null,
   };
 }
 function send(ws, data) {
@@ -22,42 +25,43 @@ function send(ws, data) {
 }
 const axis = value => Number.isFinite(value) ? Math.min(1, Math.max(-1, value)) : 0;
 const step = 1000 / 30;
+// Attacks need a fresh held state. A single packet must not survive the
+// shortest repeat interval (380 ms) when the client stops sending.
+const attackHoldMs = 200;
+const impulses = ["normal", "area", "special", "jump"];
 
 // A team occupies one rank, including its bots and knocked-out members.
 // The engine's timeout criteria apply to surviving contenders. Teams that
 // went out earlier are ranked by the tick of their final knockout.
 export function fightResult(state, eliminated, seats, ranks = new Map()) {
-  const groups = new Map(), participants = [], places = [[], [], []];
+  const participants = [], places = [[], [], []];
+  for (const { key, rank } of fightStandings(state, eliminated)) ranks.set(key, rank);
   for (const p of state.players) {
-    const key = state.mode === "teams" ? p.teamId : p.id;
-    if (!groups.has(key)) groups.set(key, { ids: [], size: 0, health: 0, kills: 0, damage: 0, out: 0 });
-    const group = groups.get(key);
-    group.size++;
-    group.health += p.hp / p.maxHp;
-    group.kills += p.kills;
-    group.damage += p.damage;
-    group.out = Math.max(group.out, eliminated.get(p.id) ?? 0);
-    if (!p.bot && seats.has(p.id)) {
-      group.ids.push(p.id);
-      participants.push(p.id);
-    }
-  }
-  const contenders = [...groups.values()];
-  const compare = (a, b) => b.health / b.size - a.health / a.size ||
-    (a.health ? b.kills - a.kills || b.damage - a.damage : b.out - a.out);
-  for (const [key,group] of groups) {
-    const rank = contenders.filter(other => compare(other, group) < 0).length;
-    ranks.set(key,rank+1);
-    places[rank]?.push(...group.ids);
+    if (p.bot || !seats.has(p.id)) continue;
+    participants.push(p.id);
+    const rank = ranks.get(state.mode === "teams" ? p.teamId : p.id);
+    places[rank - 1]?.push(p.id);
   }
   return { places, participants };
 }
 
-export function createGame({broadcastView,beforeStart,onStart, host, session = false, onResult }) {
+export function fightHonors(players) {
+  // Decide the title before formatting fractional shares for the screen.
+  const metrics = [["kills", "K.o.-König", "Meiste K.o."]];
+  const best = Math.max(...players.map(p => p.damage));
+  if (players.filter(p => compareScore(p.damage, best) === 0).length === 1)
+    metrics.push(["damage", "Schlagkraft", "Höchster Schaden"]);
+  return honors(players, metrics);
+}
+
+export function createGame({broadcastView,beforeStart,onStart, host, session = false, onResult,
+  trace = localTrace(), clock = performance, timers = globalThis }) {
+  const log = trace && createTrace(trace);
   const podium=new Presentation(session)
   const players = new Map([[host.id, seat(host)]]);
   const waiting = new Map();
   const eliminated = new Map();
+  let round = 0;
   let settings = { size: "medium", mode: "ffa", teamSize: 2, bots: 3 };
   let state = null, closed = false, previous = 0, accumulated = 0;
   const running = () => state && state.phase !== "finished";
@@ -82,6 +86,7 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
     return normalizeRoster([...humans, ...bots], s);
   }
   function broadcast(message, droppable = false) {
+    if (log && message.type === "state") message.round = round;
     const data = JSON.stringify(message);
     broadcastView?.(data);
     for (const list of [players, waiting]) {
@@ -121,7 +126,7 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
     }
   }
   function remove(client) {
-    clearTimeout(client.timeout);
+    timers.clearTimeout(client.timeout);
     if (waiting.delete(client.id)) return;
     if (!players.has(client.id)) return;
     const previousTotal = roster().length;
@@ -138,14 +143,16 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
     admit();
   }
   function disconnect(client, explicit) {
+    if (state && players.has(client.id)) log?.disconnect(client, state.tick);
     client.ws = null;
     client.input = {};
-    clearTimeout(client.timeout);
+    client.taps.clear();
+    timers.clearTimeout(client.timeout);
     if (client.id !== host.id) {
       if (explicit || waiting.has(client.id)) remove(client);
       else {
         // A short interruption or phone reload should not forfeit a match.
-        client.timeout = setTimeout(() => {
+        client.timeout = timers.setTimeout(() => {
           if (!closed && !client.ws) {
             remove(client);
             announce();
@@ -169,6 +176,7 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
     const error = message => send(client.ws, { type: "error", message });
     if (data.type === "leave") return leave(client);
     if (!players.has(client.id)) return;
+    if (log && state && data.type === "frame") return log.frame(client, state.tick, data);
     if (data.type === "input") {
       if (state?.phase !== "fight") return;
       client.input = {
@@ -176,7 +184,17 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
         crouch: data.crouch === true, normal: data.normal === true,
         area: data.area === true, special: data.special === true,
       };
-      client.inputAt = performance.now();
+      client.inputAt = clock.now();
+      // A release packet may arrive before the first simulation step.
+      // Only explicit cancellation (e.g. blur) discards an unconsumed tap.
+      if (data.cancel === true) {
+        client.input = {};
+        client.taps.clear();
+      } else {
+        for (const action of impulses)
+          if (data.taps?.[action] === true) client.taps.set(action, client.inputAt);
+      }
+      log?.input(client, state.tick, data);
       return;
     }
     if (locked()) return;
@@ -206,8 +224,13 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
       state = createMatch(next, settings);
       eliminated.clear();
       onStart?.(next.filter(p=>!p.bot).map(p=>p.id),3000);
-      for (const client of players.values()) client.input = {};
-      previous = performance.now();
+      round++;
+      log?.begin(round, state, settings, players);
+      for (const client of players.values()) {
+        client.input = {};
+        client.taps.clear();
+      }
+      previous = clock.now();
       accumulated = 0;
       announce();
       broadcast({ type: "state", state });
@@ -227,16 +250,18 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
     if (closed) return ws.close(4001);
     const client = players.get(user.id) || waiting.get(user.id) || seat(user);
     const old = client.ws;
-    clearTimeout(client.timeout);
+    timers.clearTimeout(client.timeout);
+    log?.reset(client);
     client.ws = ws;
     client.name = user.name;
     client.input = {};
+    client.taps.clear();
     if (old && old !== ws) old.close(4002);
-    let rateAt = performance.now(), messages = 0;
+    let rateAt = clock.now(), messages = 0;
     ws.on("error", () => {});
     ws.on("message", raw => {
       if (closed || client.ws !== ws || raw.length > 2048) return;
-      const now = performance.now();
+      const now = clock.now();
       if (now - rateAt >= 1000) { rateAt = now; messages = 0; }
       if (++messages > 100) return;
       let data;
@@ -247,24 +272,47 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
     ws.on("close", () => {
       if (!closed && client.ws === ws) disconnect(client, false);
     });
-    send(ws, { type: "welcome", id: user.id });
+    send(ws, { type: "welcome", id: user.id, trace: log ? true : undefined });
     if (!players.has(user.id)) {
       waiting.set(user.id, client);
       admit();
     }
     announce();
-    if (state) send(ws, { type: "state", state: {...state,report:podium.snapshot()} });
+    if (state) send(ws, { type: "state", round: log ? round : undefined, state: {...state,report:podium.snapshot()} });
   }
-  const timer = setInterval(() => {
+  function confirmAttack(id, receipt) {
+    const client = players.get(id), ws = client?.ws;
+    const sent = ws?.readyState === 1 && ws.bufferedAmount < 128 * 1024;
+    const seq = log?.strike(client, state.tick, receipt, sent);
+    if (sent) send(ws, { type: "strike", round, tick: state.tick, ...receipt, seq });
+  }
+  const timer = timers.setInterval(() => {
     if (!running()) return;
-    const now = performance.now();
+    const now = clock.now();
     accumulated += Math.min(4 * step, now - previous);
     previous = now;
     if (accumulated < step) return;
     const inputs = new Map();
-    for (const p of players.values()) if (now - p.inputAt < 500) inputs.set(p.id, p.input);
     while (accumulated >= step && running()) {
-      tickMatch(state, inputs, 1 / 30);
+      for (const p of players.values()) {
+        const age = now - p.inputAt;
+        const held = age < attackHoldMs ? p.input : age < 500
+          ? { x: p.input.x, y: p.input.y, crouch: p.input.crouch } : {};
+        if (!p.taps.size) inputs.set(p.id, held);
+        else {
+          // Consume even when stunned or on cooldown. Never replay a tap on
+          // the next catch-up tick or wait for an attack to become available.
+          const input = { ...held };
+          for (const [action, at] of p.taps) {
+            if (now - at < 100) input[action] = true;
+            else log?.expire(p, action);
+          }
+          p.taps.clear();
+          inputs.set(p.id, input);
+        }
+      }
+      tickMatch(state, inputs, 1 / 30, confirmAttack, log?.random);
+      log?.step(state, players, inputs);
       for (const p of state.players) {
         if (p.hp <= 0 && !eliminated.has(p.id)) eliminated.set(p.id, state.tick);
       }
@@ -275,10 +323,9 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
       const ranks=new Map();
       const result=fightResult(state,eliminated,players,ranks);
       for(const p of state.players)p.rank=ranks.get(state.mode==='teams'?p.teamId:p.id);
+      log?.end(state);
       const publish=()=>broadcast({type:'state',state:{...state,report:podium.snapshot()}});
-      podium.begin(state.players.length,honors(state.players.map(p=>({...p,damage:Math.round(p.damage)})),[
-        ['kills','K.o.-König','Meiste K.o.'],['damage','Schlagkraft','Höchster Schaden']
-      ]),publish);
+      podium.begin(state.players.length, fightHonors(state.players), publish);
       publish();
       admit();
       announce();
@@ -291,10 +338,10 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
   function close() {
     podium.stop()
     closed = true;
-    clearInterval(timer);
+    timers.clearInterval(timer);
     for (const list of [players, waiting]) {
       for (const client of list.values()) {
-        clearTimeout(client.timeout);
+        timers.clearTimeout(client.timeout);
         client.ws?.close(4001);
       }
       list.clear();
