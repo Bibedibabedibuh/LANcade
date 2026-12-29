@@ -32,7 +32,7 @@ jobs:
       - name: Audio und Turbo Rally in der Windows-EXE prüfen
         run: |
           $env:LANCADE_TEST_EXE = (Resolve-Path runtime/LANcade.exe).Path
-          node --test tests/release-audio.test.mjs tests/turbo-rally-release.test.mjs
+          node --test --test-concurrency=1 tests/release-audio.test.mjs tests/turbo-rally-release.test.mjs
       - name: Spiele, Lobby und Veröffentlichungslogik testen
         run: node --test tests/*.test.mjs test-dagebaem/*.test.mjs test-kickring/*.cjs test-kickring/network.mjs
       - name: Updater und Jetoni-Engine testen

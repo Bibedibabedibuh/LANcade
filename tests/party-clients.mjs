@@ -17,8 +17,8 @@ export async function partyClients(t,{exe,ratings=false}={}){
   server.stdout.on('data',data=>{log+=data})
   server.stderr.on('data',data=>errors.push(String(data)))
   server.on('error',e=>errors.push(e.message))
-  async function until(check){
-    for(let i=0;i<500;i++){
+  async function until(check,attempts=500){
+    for(let i=0;i<attempts;i++){
       assert.deepEqual(errors,[])
       const value=check()
       if(value)return value
@@ -26,7 +26,9 @@ export async function partyClients(t,{exe,ratings=false}={}){
     }
     assert.fail('Timeout '+check)
   }
-  const url=await until(()=>log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0])
+  // A fresh Windows runner can spend several seconds scanning the packaged EXE.
+  // Only extend the initial launch budget, not the in-game response checks.
+  const url=await until(()=>log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0],exe?3000:1000)
   async function join(name,priority){
     const origin=priority===0?url:url.replace('127.0.0.1','localhost')
     const res=await fetch(origin)
