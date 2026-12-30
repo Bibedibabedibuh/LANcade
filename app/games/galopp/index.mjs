@@ -7,8 +7,9 @@ import { makeRace, ride, rival } from './race.mjs';
 import { raceClock, validLevel } from './bots.mjs';
 
 const CAPACITY = 12;
+const REJOIN_MS = 15000;
 const online = client => client.ws?.readyState === 1;
-const seat = ({id, name, avatar}) => ({id, name, avatar, ws: null, timeout: null, rtt: 0});
+const seat = ({id, name, avatar}) => ({id, name, avatar, ws: null, expiresAt: Infinity, rtt: 0});
 const send = (client, message) => {
   if (online(client)) client.ws.send(JSON.stringify(message));
 };
@@ -52,7 +53,7 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     return {
       phase: running() ? 'running' : race ? 'finished' : 'lobby',
       count: players.length, max: CAPACITY, names: players.map(p => p.name), spectate: true,
-      playerIds: players.filter(p => p.botLevel == null).map(p => p.id),
+      playerIds: players.filter(p => p.botLevel == null && !p.dnf).map(p => p.id),
       replaceable: !race && bots.length > 0,
     };
   }
@@ -88,7 +89,21 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     onChange?.();
   }
   function step(now) {
-    if (!running() || !advanceTo(now)) return;
+    // Check before scoring, including a delayed frame or a reconnect between frames.
+    // Leadership can change while a rider is offline. The deadline must not.
+    let finished = false, expired;
+    for (const c of clients.values()) {
+      if (c.expiresAt <= now) (expired ??= []).push(c);
+    }
+    if (expired) {
+      // Resolve crossings up to each deadline in order, even after a slow frame.
+      for (const c of expired.sort((a,b) => a.expiresAt - b.expiresAt)) {
+        if (running() && advanceTo(c.expiresAt)) finished = true;
+        remove(c);
+      }
+      if (!finished && !running()) changed();
+    }
+    if (!finished && (!running() || !advanceTo(now))) return;
     podium.begin(race.players.length,raceAwards(race),()=>broadcast(),race.photo?3800:0)
     // Send the photo finish before the party changes rooms. A race cannot
     // transition to finished a second time on another input, tick or close.
@@ -107,24 +122,29 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     changed();
   }
   function remove(client) {
-    clearTimeout(client.timeout);
-    if (closed || client.ws || !clients.delete(client.id)) return;
+    clients.delete(client.id);
     const p = rider(client.id);
     if (running() && p && p.finishAt === null) {
       p.dnf = true;
       p.speed = 0;
-      if (step(clock())) return;
+      // An audience alone must not keep an abandoned bot race running.
+      if (!race.players.some(q => q.botLevel == null && !q.dnf)) {
+        for (const q of race.players) if (q.finishAt === null) {
+          q.dnf = true;
+          q.speed = 0;
+        }
+      }
     }
-    changed();
   }
   function disconnect(client, explicit) {
     const p = rider(client.id);
     client.ws = null;
     if (p) p.online = false;
-    if (client.id !== host.id) {
-      // Reloading keeps the same horse and remaining charges.
-      if (explicit || (race && !p) || (!race && !seats().includes(client))) return remove(client);
-      client.timeout = setTimeout(() => remove(client), 15000).unref();
+    if (explicit || (race && !p) || (!race && !seats().includes(client))) {
+      remove(client);
+      if (step(clock())) return;
+    } else {
+      client.expiresAt = clock() + REJOIN_MS;
     }
     changed();
   }
@@ -152,7 +172,7 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
         send(client,{type:'rehearsed',seq:msg.seq,ping:client.lastPing})
       return
     }
-    podium.handle(msg,client.id===host.id,!!rider(client.id))
+    podium.handle(msg,client.id===host.id,rider(client.id)?.dnf === false)
     if (msg.type === 'leave') return leave(client);
     if(msg.type==='react')return react(client,msg);
     if(msg.type==='course'){
@@ -216,9 +236,11 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
   }
   function connect(ws, user) {
     if (closed) return ws.close(4001);
+    const now = clock();
+    if (clients.get(user.id)?.expiresAt <= now) step(now);
     const client = clients.get(user.id) ?? seat(user);
     const old = client.ws;
-    clearTimeout(client.timeout);
+    client.expiresAt = Infinity;
     client.ws = ws;
     client.rtt = 0;
     client.lastPing = null;
@@ -254,7 +276,7 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     updateUser(user);
   }
   const frames = setInterval(() => {
-    if (running() && !step(clock())) broadcast(true);
+    if (!step(clock()) && running()) broadcast(true);
   }, 40).unref();
   const probes = setInterval(() => {
     for (const c of clients.values()) probe(c);
@@ -265,7 +287,6 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     clearInterval(frames);
     clearInterval(probes);
     for (const c of clients.values()) {
-      clearTimeout(c.timeout);
       c.ws?.close(4001);
     }
     clients.clear();

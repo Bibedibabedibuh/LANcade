@@ -1,7 +1,7 @@
 import {ruleMs} from './timing.js'
 
 // All boundaries are milliseconds before crossing the hurdle. The HUD
-// predicts from current speed, only the server grades the actual crossing.
+// predicts from known pace changes, only the server grades the actual crossing.
 export const jump = Object.freeze({duration:760, early:640, late:125, cooldown:1100})
 const perfectStart=440, perfectEnd=320, riskStart=195
 

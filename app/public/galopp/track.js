@@ -1,5 +1,6 @@
 import { drawHorse, silkColor, tile, stridePhase } from './sprites.js'
-import { jumpGrade } from './jump.js'
+import { clearsJump, jumpGrade } from './jump.js'
+import { distanceAfter, timeToFence, recovering } from './pace.js'
 import { noise, panorama } from './panorama.js'
 import { beatCue, beatDistance } from './timing.js'
 
@@ -520,17 +521,16 @@ export class Track {
       label(c,english?'FINISH':'ZIEL',ink,center,beam+scale,(english?19:22)*scale)
     }
     const aimed=!focus.dnf&&focus.finishAt==null&&phase!=='finished'
-    const speed=Math.max(focus.speed,focus.cruise)
     const next=state.hurdles[focus.nextHurdle]
-    const eta=(next-distance)*1000/speed
-    const canJump=aimed&&focus.speed>=speed&&eta>=state.jump.late&&eta<=state.jump.early&&
+    const eta=timeToFence(focus,now,next)
+    const canJump=aimed&&!recovering(focus,now)&&clearsJump(eta)&&
       (focus.jumpAt==null||now-focus.jumpAt>=state.jump.cooldown)
     if(aimed){
       if(eta>0&&eta<2800){
         // The narrow edge bands bracket the actual takeoff window. They meet
         // the rider at its leading edge and slide past at the last safe jump.
-        const far=Z(next-speed*state.jump.late/1000)
-        const near=Z(Math.max(distance-3,next-speed*state.jump.early/1000))
+        const far=Z(distanceAfter(focus,now,eta-state.jump.late))
+        const near=Z(Math.max(distance-3,distanceAfter(focus,now,eta-state.jump.early)))
         const grade=canJump&&jumpGrade(eta)
         const color=!canJump?'#fc4381':grade==='perfect'?'#6affdd':grade==='risk'?'#ff9864':'#ffe157'
         for(const sign of [-1,1]){

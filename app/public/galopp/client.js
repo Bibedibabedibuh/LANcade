@@ -8,7 +8,8 @@ import { raceCommentary } from './commentary.js'
 import {showPhoto} from './photo.js'
 import {personas,personaLabel} from './personas.js'
 import {courses} from './courses.js'
-import {jumpGrade,jumpPosition,jumpStops} from './jump.js'
+import {clearsJump,jumpGrade,jumpPosition,jumpStops} from './jump.js'
+import {distanceAfter,pace,timeToFence} from './pace.js'
 import {ruleMs,samePlace,beatCue} from './timing.js'
 import {timingStats} from './practice.js'
 import {samplePad,sampleBetweenFrames} from './pad.js'
@@ -856,15 +857,15 @@ function controls(focus,now,hot,group){
   text(buttons.crop,stun?'Aus dem Takt':kick?'Austritt!':struck?'+'+(focus.bonusAt===focus.lastHitAt?2:1)+' Tempo':
     group.done?'Ausreiten':group.rest?'Pause':(group.index+1)+' / '+group.count)
   const obstacle=state.hurdles[focus.nextHurdle], jump=$('jump')
-  const toFence=obstacle-focus.distance, ms=1000*toFence/Math.max(1,focus.speed)
+  const toFence=obstacle-focus.distance, ms=timeToFence(focus,now,obstacle)
   const available=!blocked&&age(now,focus.jumpAt)>=state.jump.cooldown
-  const takeOff=available&&ms>=state.jump.late&&ms<=state.jump.early
+  const takeOff=available&&clearsJump(ms)
   const cleared=age(now,focus.clearAt)<1100
   const crash=age(now,focus.crashAt)<800
   jump.disabled=!available
   jump.classList.toggle('now',takeOff)
   jump.classList.toggle('near',ms<1900)
-  const approaching=ms<1650&&ms>=state.jump.late&&available&&(takeOff||group.rest)
+  const approaching=available&&(takeOff||group.rest&&ms<1650&&ms>=state.jump.late)
   text(buttons.jump,cleared?jumpLabels[focus.jumpGrade]:crash?(en?'Missed!':'Gerissen!'):age(now,focus.jumpAt)<state.jump.duration?(en?'Airborne':'In der Luft'):
     takeOff?(en?'Jump!':'Spring!'):toFence<80?'In '+Math.ceil(toFence)+' m':focus.nextHurdle===0?(en?'From ':'Ab ')+state.hurdles[0]+' m':focus.cleared+' / '+state.hurdles.length)
   visible(jumpCue,approaching)
@@ -897,7 +898,7 @@ function fenceFeedback(focus,now,victim){
   const parried=age(now,focus.parryAt)<650
   const counter=parried&&focus.counterAt===focus.parryAt
   const playing=!$('actions').hidden
-  const near=state.hurdles[focus.nextHurdle]-focus.distance<1.65*Math.max(focus.speed,focus.cruise)
+  const near=timeToFence(focus,now,state.hurdles[focus.nextHurdle])<1650
   if(playing&&near&&(warning||parried||victim||age(now,focus.stunAt)<800))
     duelFence=focus.nextHurdle
 
@@ -1036,8 +1037,8 @@ function render(t){
   const elapsed=active?display-origin:state.startAt==null?-3000:state.now-state.startAt
   const dt=Math.max(0,Math.min(active?105:Infinity,active?elapsed+state.startAt-state.now:t-received))
   const now=state.now+dt
-  const frame={...state,players:state.players.map(p=>({...p,
-    distance:Math.max(0,Math.min(state.trackLength,p.distance+p.speed*dt/1000))}))}
+  const frame={...state,players:state.players.map(p=>state.phase!=='race'?{...p}:{...p,
+    speed:pace(p,now),distance:Math.min(state.trackLength,distanceAfter(p,state.now,dt))})}
   const focus=frame.players.find(p=>p.id===focusId)??frame.players[0]
   if(active){
     // The leading hoof plants on frame 6 of 18. Only the followed horse

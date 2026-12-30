@@ -155,11 +155,30 @@ async function webgpu(canvas,device,lost){
   return {draw,upload,reset,close(){device.destroy()}}
 }
 
+// A busy adapter can leave a late spectator waiting indefinitely. Choose the
+// fallback before binding the canvas, then release any device that arrives late.
+export async function raceDevice(gpu){
+  if(!gpu)return null
+  let expired=false,timer
+  const timeout=new Promise(resolve=>{
+    timer=setTimeout(()=>{expired=true;resolve(null)},3000)
+  })
+  async function acquire(){
+    const adapter=await gpu.requestAdapter({powerPreference:'high-performance'})
+    if(!adapter||expired)return null
+    const device=await adapter.requestDevice()
+    if(!expired)return device
+    device.destroy()
+    return null
+  }
+  try{return await Promise.race([acquire().catch(()=>null),timeout])}
+  finally{clearTimeout(timer)}
+}
+
 export async function createRenderer(canvas,lost){
   canvas.width=width
   canvas.height=height
-  const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'}).catch(()=>null)
-  const device=await adapter?.requestDevice().catch(()=>null)
+  const device=await raceDevice(navigator.gpu)
   if(device){
     const gpu=await webgpu(canvas,device,lost)
     canvas.dataset.renderer='webgpu'

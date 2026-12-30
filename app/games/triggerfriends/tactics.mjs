@@ -112,14 +112,17 @@ function end(s,role,reason,announcement){
   if(s.score[team]>=s.winTarget||[0,1].some(t=>!s.players.some(p=>!p.dnf&&p.team===t))){
     s.verdict=(team?'Orange':'Blau')+' gewinnt · '+s.score[team]+' : '+s.score[1-team]
     s.winner=team
+    // Reserve the winning places at the verdict. Quitting during the announcement
+    // forfeits the quitter's points without moving the other team up.
+    s.winningPlaces=Math.max(1,s.players.filter(p=>!p.dnf&&p.team===team).length)
   }
 }
 function finish(s){
   s.phase='finished'
-  const winners=s.players.filter(p=>!p.dnf&&p.team===s.winner)
-  s.places=s.players.filter(p=>!p.dnf).map(()=>[])
+  const runnersUp=s.players.filter(p=>!p.dnf&&p.team!==s.winner)
+  s.places=Array.from({length:s.winningPlaces+runnersUp.length},()=>[])
   for(const p of s.players)if(!p.dnf){
-    p.rank=p.team===s.winner?1:1+winners.length
+    p.rank=p.team===s.winner?1:1+s.winningPlaces
     s.places[p.rank-1].push(p.id)
   }
 }

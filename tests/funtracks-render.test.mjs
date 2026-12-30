@@ -6,6 +6,36 @@ import {instanceBatches,staticSectors,occlusion,blockers} from '../app/public/fu
 import {sectors,hazardNodes,main,position,tunnel} from '../app/public/funtracks/alpine.js'
 import {tunnelArt,tunnelBake,tunnelLights,tunnelLightOffset,uniformFloats} from '../app/public/funtracks/alpine-tunnel.js'
 import {trafficLights} from '../app/public/funtracks/alpine-traffic.js'
+import {raceDevice} from '../app/public/funtracks/gpu.js'
+
+test('Turbo Rally uses a ready GPU and falls back when a device is unavailable',async()=>{
+  const device={}
+  assert.equal(await raceDevice({requestAdapter:async()=>({requestDevice:async()=>device})}),device)
+  assert.equal(await raceDevice(undefined),null)
+  assert.equal(await raceDevice({requestAdapter:async()=>null}),null)
+  assert.equal(await raceDevice({requestAdapter:async()=>({requestDevice:async()=>{throw Error('busy')}})}),null)
+})
+
+test('Turbo Rally drops a late adapter and releases a late device after the WebGL fallback',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const pendingAdapter=Promise.withResolvers()
+  const first=raceDevice({requestAdapter:()=>pendingAdapter.promise})
+  t.mock.timers.tick(3000)
+  assert.equal(await first,null)
+  let requests=0,destroyed=0
+  pendingAdapter.resolve({requestDevice(){requests++}})
+  await Promise.resolve()
+  assert.equal(requests,0)
+  const pendingDevice=Promise.withResolvers()
+  const second=raceDevice({requestAdapter:async()=>({requestDevice(){requests++;return pendingDevice.promise}})})
+  await Promise.resolve()
+  assert.equal(requests,1)
+  t.mock.timers.tick(3000)
+  assert.equal(await second,null)
+  pendingDevice.resolve({destroy(){destroyed++}})
+  await Promise.resolve()
+  assert.equal(destroyed,1)
+})
 
 test('Opaque instance batches preserve order, gaps and independent shadow draws',()=>{
   const first={first:0,count:12,instance:1}

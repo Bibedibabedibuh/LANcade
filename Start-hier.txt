@@ -1,4 +1,4 @@
-LANcade 1.31.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+LANcade 1.31.1 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 23 Spiele mit bis zu zwölf Spielern auf Windows und Android
 
 Updates für Windows und Android

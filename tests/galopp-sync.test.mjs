@@ -3,7 +3,60 @@ import assert from 'node:assert/strict'
 import {RaceMusic} from '../app/public/galopp/music.js'
 import {beatCue,beatDistance} from '../app/public/galopp/timing.js'
 import {courses} from '../app/public/galopp/courses.js'
-import {makeRace} from '../app/games/galopp/race.mjs'
+import {makeRace,advance,ride} from '../app/games/galopp/race.mjs'
+import {clearsJump,jumpGrade} from '../app/public/galopp/jump.js'
+import {distanceAfter,timeToFence} from '../app/public/galopp/pace.js'
+
+test('a fading turbo never advertises an early jump at the first hurdle on any course',()=>{
+  // With 13 opening hits these timings put the old, constant-speed cue about 60 ms too early.
+  const cases={quick:[9500,13430],classic:[37300,41240],long:[52700,56640],rails:[17700,21660],
+    night:[26300,30240],party:[37300,41240],hell:[39000,42950],photo:[15100,19070]}
+  for(const {id} of courses){
+    const [boost,approach]=cases[id]
+    const race=makeRace([{id:'rider'}],0,true,id),p=race.players[0],fence=race.hurdles[0]
+    for(const beat of p.beats.slice(0,13)){
+      advance(race,race.startAt+beat)
+      ride(race,p.id,{type:'hit'})
+    }
+    advance(race,race.startAt+boost)
+    ride(race,p.id,{type:'turbo'})
+    const now=race.startAt+approach
+    advance(race,now)
+    assert.ok(p.turboUntil>now&&p.turboUntil<now+105,id)
+    assert.ok(clearsJump((fence-p.distance)*1000/p.speed),id+' old cue')
+    const eta=timeToFence(p,now,fence)
+    assert.ok(eta>race.jump.early,id+' wait for approach')
+    const distance=distanceAfter(p,now,105)
+    advance(race,now+105)
+    assert.ok(Math.abs(distance-p.distance)<1e-6,id+' turbo ended between snapshots')
+    const left=timeToFence(p,race.now,fence)
+    assert.ok(clearsJump(left),id+' jump now')
+    ride(race,p.id,{type:'jump'})
+    advance(race,now+800)
+    assert.equal(p.cleared,1,id)
+    assert.equal(p.jumpGrade,jumpGrade(left),id)
+    assert.ok(Math.abs(p.clearAt-now-eta)<1e-6,id+' actual crossing')
+  }
+})
+
+test('jump grade and track markers account for both expiring boosts',()=>{
+  const race=makeRace([{id:'rider'}],0),p=race.players[0],now=race.startAt
+  advance(race,now)
+  // 20 ms of both boosts, 50 ms more at turbo speed, then cruise to the hurdle.
+  p.riskUntil=now+20
+  p.turboUntil=now+70
+  const fence=race.hurdles[0]
+  p.distance=fence-p.cruise*(20*1.06*1.2+50*1.2+385)/1000
+  const eta=timeToFence(p,now,fence)
+  assert.ok(Math.abs(eta-455)<1e-6)
+  assert.equal(jumpGrade(eta),'safe')
+  const last=distanceAfter(p,now,eta-race.jump.late)
+  assert.ok(Math.abs(last-(fence-p.cruise*race.jump.late/1000))<1e-6)
+  ride(race,p.id,{type:'jump'})
+  advance(race,now+500)
+  assert.equal(p.jumpGrade,'safe')
+  assert.equal(timeToFence(p,now,undefined),Infinity)
+})
 
 test('only the onset lights the target, independent of the scoring window',()=>{
   for(const {interval} of courses){

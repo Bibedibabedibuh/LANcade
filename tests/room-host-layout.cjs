@@ -139,6 +139,28 @@ async function run(){
       assert.equal(new Set(tips).size,count,id+' distinct mode tooltips')
     }
   }
+  if(id==='kickring'){
+    await host.setViewportSize({width:1366,height:768})
+    for(const frame of [h,g]){
+      const sizes=frame.locator('#size button')
+      assert.equal(await sizes.count(),3)
+      assert(await sizes.evaluateAll(buttons=>buttons.every(button=>{
+        const label=document.createRange()
+        label.selectNodeContents(button)
+        return label.getClientRects().length===1&&button.scrollWidth<=button.clientWidth+1
+      })),'pitch sizes fit on one line')
+      assert(await frame.locator('#stunMs').evaluate(el=>{
+        const area=el.closest('.room-content')
+        return area.scrollTop===0&&el.getBoundingClientRect().bottom<=area.getBoundingClientRect().bottom+1
+      }),'tackle recovery visible before scrolling')
+    }
+    for(const ms of [1300,1900,820]){
+      const selector='#stunMs button[data-value="'+ms+'"]'
+      await h.locator(selector).click()
+      await g.locator(selector+'[aria-pressed=true]:disabled').waitFor()
+    }
+    await host.setViewportSize(viewport)
+  }
   if(id==='funtracks'){
     const mode=h.locator('#raceMode'),hint=h.locator('#lc-hint')
     await mode.click()

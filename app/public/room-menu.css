@@ -591,8 +591,11 @@ body.lc-pre[data-ui=galopp] #riders .room-colored{--silk:var(--room-color)!impor
 /* The same map summary is already displayed in #composition. */
 body.lc-ui.lc-pre[data-ui=thronewars] #seed{display:none!important}
 body.lc-ui.lc-pre[data-ui=dagebaem] .room-help #controlsHelp{width:auto;height:auto;padding:6px 12px}
-@media (max-width:1300px){
-  body.lc-ui.lc-pre[data-ui=kickring] .room-page #fieldOptions{grid-template-columns:minmax(0,1fr);padding:0}
+/* Keep all Kickring rules above the pitch. Size labels need more room than ball counts. */
+body.lc-ui.lc-pre[data-ui=kickring] .room-page>.room-map{order:1}
+body.lc-ui.lc-pre[data-ui=kickring] .room-page #fieldOptions{
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr);padding:0;
+  @media (max-width:1300px){grid-template-columns:minmax(0,1fr)}
 }
 
 /* Game styles also target IDs and inline layouts. Keep the shared control
@@ -929,6 +932,7 @@ body.lc-pre[data-ui] .room-choice :is(#lookPreview,#sample,.preview img,.stage){
     & .host-fields label:has(>input[type=checkbox])>span{min-width:0!important;white-space:normal!important}
     & .host-fold>summary+.host-fields:not([hidden]){margin-top:10px!important}
     & .host-fields.extraRules:not(:has(label:not([hidden]))){display:none!important}
+    & #fieldOptions #size button{padding-inline:3px!important}
     & #warModes button[data-layout]{
       padding-inline:2px!important;text-wrap:balance;overflow-wrap:normal!important;
       font-size:clamp(12px,5cqi,15px)!important

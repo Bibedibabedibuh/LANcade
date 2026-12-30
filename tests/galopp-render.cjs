@@ -46,17 +46,27 @@ async function test(){
   await checkTiming(game,page,socket,base)
   const cue=game.locator('#jumpCue')
   let startAt=10000
-  async function send(ms,jumping=false){
+  async function send(ms,jumping=false,boost=0){
     const state=structuredClone(base)
     startAt+=10000
     Object.assign(state,{phase:'race',startAt,now:startAt+2000,endAt:startAt+100000})
     // Let the client's 105 ms prediction cap settle at the requested distance.
-    const distance=state.hurdles[0]-20*(ms+105)/1000
-    Object.assign(state.players[0],{speed:20,cruise:20,distance,jumpAt:jumping?state.now:null})
+    const distance=state.hurdles[0]-(20*(ms+105)+4*boost)/1000
+    Object.assign(state.players[0],{speed:boost?24:20,turboUntil:boost?state.now+boost:0,
+      cruise:20,distance,jumpAt:jumping?state.now:null})
     socket.send(JSON.stringify({type:'state',state}))
     await game.waitForFunction(pct=>Math.abs(parseFloat(document.querySelector('#markers .you')?.style.left)-pct)<.0001,
       distance/state.trackLength*100)
   }
+  // 70 ms of turbo left after the prediction cap. Constant-speed cues would
+  // falsely report "jump" at 700 ms and "perfect" at 455 ms.
+  await send(700,false,175)
+  await game.waitForFunction(m=>parseInt(document.querySelector('#metres').textContent)>=m,base.hurdles[0]-15)
+  assert.equal(await game.locator('#turbo.boost').count(),1)
+  assert.equal(await game.locator('#jump.now, #jumpCue.now:visible').count(),0)
+  await send(455,false,175)
+  await game.waitForFunction(()=>Math.abs(parseFloat(document.querySelector('#jumpCue.now')?.style.getPropertyValue('--pin'))-185*100/515)<.001)
+  assert.equal(await game.locator('#jumpCue.sweet').count(),0)
   for(const [width,height] of [[320,640],[375,760],[844,390],[832,328],[1280,800],[1920,1080]]){
     await page.setViewportSize({width,height})
     for(const [ms,grade] of [[570,'safe'],[380,'sweet'],[250,'safe'],[160,'risk']]){

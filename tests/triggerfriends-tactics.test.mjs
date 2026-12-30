@@ -2,6 +2,7 @@ import {cameraWheel,cameraStep,inFrame} from '../app/public/triggerfriends/camer
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
+import {PartySeries} from '../app/series.mjs'
 import {tacticalMatch as match,tacticalTick as tick,tacticalView as view,tacticalInput as input} from '../app/games/triggerfriends/tactics.mjs'
 import {navigation} from '../app/games/triggerfriends/bots.mjs'
 import {createGame} from '../app/games/triggerfriends/index.mjs'
@@ -244,13 +245,68 @@ test('Visibility · no enemy coordinates behind walls, smoke, closed doors or fl
   q.y=y+20;tick(s);assert(!sees());assert(view(s,p).marks.length)
   run(s,100);assert.equal(view(s,p).marks.length,0)
 })
-test('Room · host-only settings, session result once after match, no practice points',()=>{
-  class Socket extends EventEmitter{
-    readyState=1
-    send(s){this.state=JSON.parse(s).state}
-    cmd(type,value){this.emit('message',JSON.stringify({type,value}))}
-    close(){this.readyState=3}
+class Socket extends EventEmitter{
+  readyState=1
+  send(s){this.state=JSON.parse(s).state}
+  cmd(type,value){this.emit('message',JSON.stringify({type,value}))}
+  close(){this.readyState=3}
+}
+test('CS · ein Ausstieg während der Siegansage verbessert den Platz der Gegenseite nicht',()=>{
+  for(const [size,quit,loserPoints] of [[2,1,3],[4,1,1],[4,2,1],[6,3,0]]){
+    const players=roster(size),host=players[0],a=new Socket(),left=new Set()
+    const series=new PartySeries(['triggerfriends','galopp'],new Set(['triggerfriends','galopp']),host.id)
+    for(const p of players)series.choose(p,1)
+    series.start()
+    let now=0
+    const results=[],room=createGame({host,session:true,clock:()=>now,onResult:r=>results.push(r)})
+    try{
+      for(const p of players)room.connect(p===host?a:new Socket(),p)
+      a.cmd('mode',4);a.cmd('winTarget',1);a.cmd('buyTime',5);a.cmd('roundTime',45);a.cmd('start')
+      now=50500;a.cmd('input')
+      for(const p of players.filter(p=>p.team===1).slice(0,quit)){
+        left.add(p.id)
+        room.leave(p)
+      }
+      assert.equal(a.state.stage,'result')
+      assert.match(a.state.verdict,/Orange gewinnt/)
+      assert.equal(results.length,0)
+      now=54000;a.cmd('input');a.cmd('input')
+      assert.equal(results.length,1)
+      const [result]=results
+      assert.deepEqual(result.dnfIds,[...left])
+      assert(!result.places.flat().some(id=>left.has(id)))
+      series.finish(result,players.map(p=>p.id),left)
+      for(const p of players){
+        const row=series.history[0].results.find(r=>r.id===p.id)
+        assert.equal(row.status,left.has(p.id)?'quit':'finished')
+        assert.equal(row.points,left.has(p.id)?0:p.team===1?5:loserPoints)
+        if(p.team===0)assert.equal(row.place,1+size/2)
+      }
+    }finally{room.close()}
   }
+})
+test('DE · Vorzeitige Aufgabe, Bot und kurze Unterbrechung beim Sieg zählen unterschiedlich',()=>{
+  const players=roster(8)
+  players[2].level=1
+  const s=match(players,100,0,{mode:3,winTarget:1,roundTime:45})
+  const [leaver,bot,offline,late]=s.players.filter(p=>p.team===0)
+  leaver.dnf=true;leaver.alive=false
+  run(s,s.buyTime*60)
+  s.t=s.until-1;tick(s)
+  assert.equal(s.winner,0)
+  offline.online=false;late.dnf=true
+  run(s,180)
+  assert.deepEqual(s.places,[[bot.id,offline.id],[],[],['s1','s3','s5','s7'],[],[],[]])
+})
+test('DE · gewinnt die Bombe nach dem Ausstieg des letzten Angreifers, bleibt Platz eins frei',()=>{
+  const s=game(3,2,{winTarget:1})
+  plant(s)
+  s.players[1].alive=false;s.players[1].dnf=true
+  run(s,2100+180)
+  assert.equal(s.winner,1)
+  assert.deepEqual(s.places,[[],['s0']])
+})
+test('Room · host-only settings, session result once after match, no practice points',()=>{
   for(const practice of [false,true]){
     let now=0
     const [host,guest]=roster(2),a=new Socket(),b=new Socket(),results=[]

@@ -548,15 +548,89 @@ class Socket extends EventEmitter {
 function room(t, session, onStart) {
   const results = [];
   let now = 0;
-  const game = createGame({host: user('host'), session, onStart, clock: () => now, onResult: r => results.push(r)});
+  const leader = user('host');
+  const game = createGame({host: leader, session, onStart, clock: () => now, onResult: r => results.push(r)});
   t.after(() => game.close());
   const join = id => {
     const ws = new Socket();
     game.connect(ws, user(id));
     return ws;
   };
-  return {game, results, join, host: join('host'), tick: t => now = 3000 + t};
+  return {game, results, join, leader, host: join('host'), tick: t => now = 3000 + t};
 }
+
+test('Galopp: leader transfer never extends the 15 s reconnect window or grants offline priority points', t => {
+  const {game, host, leader, join, tick, results} = room(t, true);
+  const next = join('a'), guest = join('b');
+  host.command('start');
+  tick(0);
+  host.close(1006);
+  guest.close(1006);
+  tick(5000);
+  Object.assign(leader, user('a'));
+  tick(15000);
+  const late = join('b');
+  assert.equal(late.state.players[2].dnf, true);
+  assert.equal(late.state.players[0].dnf, true);
+  assert.deepEqual(game.status().playerIds, ['a']);
+  tick(LIMIT);
+  next.command('hit');
+  assert.equal(results.length, 1);
+  assert.deepEqual(results[0].dnfIds, ['host','b']);
+  const series = new PartySeries(['galopp','galopp'], new Set(['galopp']), 'host');
+  for (const id of ['host','a','b']) series.choose(user(id), id === 'host' ? 0 : 1);
+  series.start();
+  series.finish(results[0], results[0].participants, new Set(), new Set(['host']));
+  assert.deepEqual(series.history[0].awards, [{id:'a', place:1, points:5, bonus:false}]);
+});
+
+test('Galopp: returning before expiry keeps the seat even after handover and a slow frame', t => {
+  const {host, leader, join, tick, results} = room(t, true);
+  const next = join('a');
+  host.command('start');
+  tick(0);
+  host.close(1006);
+  Object.assign(leader, user('a'));
+  tick(14999);
+  const back = join('host');
+  assert.equal(back.state.players[0].dnf, false);
+  next.close(1006);
+  tick(LIMIT);
+  back.command('hit');
+  assert.deepEqual(results[0].places, [['host'],[],[]]);
+  assert.deepEqual(results[0].dnfIds, ['a']);
+});
+
+test('Galopp: crossing just before the reconnect deadline counts even on a late frame', t => {
+  const ref = raceFor('a');
+  at(ref, LIMIT);
+  const finish = ref.players[0].finishAt - ref.startAt;
+  for (const margin of [-10, 10]) {
+    const {host, join, tick, results} = room(t, true);
+    const other = join('a');
+    host.command('start');
+    tick(finish - 15000 + margin);
+    host.close(1006);
+    tick(finish + 20);
+    other.command('hit');
+    assert.deepEqual(results[0].places[0], margin > 0 ? ['host','a'] : ['a']);
+  }
+});
+
+test('Galopp: last rider leaving with spectators ends the race even during countdown', t => {
+  for (const started of [false, true]) {
+    const {host, game, results, tick} = room(t, false);
+    if (started) host.command('bot', {action:'add',level:1});
+    host.command('start');
+    const spectator = new Socket();
+    game.watch(spectator, user('viewer'));
+    if (started) { tick(500); host.command('hit'); }
+    game.leave(user('host'));
+    game.leave(user('host'));
+    assert.equal(game.status().phase, 'finished');
+    assert.deepEqual(results, [{participants:['host'], places:[[],[],[]], dnfIds:['host']}]);
+  }
+});
 
 test('one press across alternate buttons, release hysteresis and short taps',()=>{
   const layout=[['crop',[0,33]]],pad={buttons:[{pressed:false}],axes:[0]}

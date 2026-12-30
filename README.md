@@ -1,12 +1,18 @@
-# LANcade 1.31.0 · 23 Spiele für eure LAN-Party
+# LANcade 1.31.1 · 23 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.31.0?](docs/releases/1.31.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.31.1?](docs/releases/1.31.1.md) · [So startet ihr](#so-startet-ihr)
 
 **Android ab 9 (ARM64)** · Im gemeinsamen Release findet ihr die signierte Android-APK neben dem Windows-ZIP. Die App prüft beim Start GitHub und lädt erforderliche Updates selbst. Bestätigt die Installation in Android. [Installation, Testversionen und Offline-Modus](android/README.md)
 
 Ein Windows-PC oder ein Android-Handheld kann die Lobby hosten. Bis zu zwölf Leute spielen im selben Netzwerk mit. Gäste öffnen den Einladungslink auf einem PC oder Laptop im Browser. Bei erkannten Smartphones erscheint ein Hinweis zum Wechsel an den PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
+
+## Neu in 1.31.1
+
+In **Galopp Blitz** haben alle nach einem Verbindungsabbruch 15 Sekunden Zeit für die Rückkehr. Der Sprunghinweis berücksichtigt das Ende des Turbos. In **Trigger Squad** bleiben die Plätze nach der Siegansage fest. In **Kickring** seht ihr die Feldgröße und die Grätschenzeit vor der Spielfeldvorschau.
+
+**Turbo Rally** wechselt beim Einstieg automatisch zu WebGL 2, falls die Anfrage an die Grafikkarte über WebGPU hängen bleibt.
 
 ## Neu in 1.31.0
 
@@ -68,7 +74,7 @@ Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Mania, Minigolf Mayhem, POGO
 
 **Zweiter Spieler am selben Windows-PC** · Klicke als Host unten auf **Gastfenster**. Wähle im zweiten Fenster einen eigenen Namen oder ein anderes Profil und tritt demselben Spiel bei. Dafür reicht **LAN** oder **LAN + Internet**. Du brauchst keine IP-Adresse einzugeben. Ein weiterer Klick aktiviert das vorhandene Gastfenster. Tastatureingaben gehen an das aktive Fenster. Du kannst den Gast separat schließen. Beim Beenden des Hauptfensters endet die Party für beide.
 
-1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** das Vollpaket `Windows-LANcade-1.31.0-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
+1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** das Vollpaket `Windows-LANcade-1.31.1-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
 2. Klicke in der Lobby auf **Einladen**. Gäste im selben privaten Netzwerk öffnen die **Gästeadresse** samt Port im Browser. Du kannst die Adresse unten im LANcade-Fenster per Klick kopieren.
 3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Als Gast spielen**. Im freien Spiel kann jeder mit **Spiel öffnen** einen Raum leiten. Weitere Spieler wählen **Beitreten** oder **Zuschauen**.
 4. Direkt über dem Startknopf bestätigt ihr einzeln mit **Bereit** oder die Raumleitung wählt **Alle bereitstellen**. Jeder kann seine Zusage vor dem Start zurücknehmen. Neue und wiederverbundene Spieler brauchen eine neue Bestätigung. Bots und Zuschauer stimmen nicht ab. Sobald alle bereit sind und die Mindestbesetzung stimmt, kann die Raumleitung starten.
@@ -294,6 +300,8 @@ Nach der Schlacht erscheinen die Plätze vom letzten bis zum ersten. Mit „Weit
 - Wie in Galaxy Brawl und BRICKSTORM ist ein Titel 250 Punkte je gespielter Minute wert, mindestens 500. Der erste Titel je Held im Koop oder je Burg im Wettkampf bringt Punkte. Für jeden vollen Titelwert unter dem Median der Basiswertung zählt ein weiterer verdienter Titel, maximal zwei zusätzlich. Weitere Auszeichnungen bleiben als Titel sichtbar.
 
 ## Trigger Squad
+
+**Teamwertung** · Im taktischen Modus stehen die Plätze mit der letzten Siegansage fest. Wer während der Ansage aussteigt, verzichtet auf seine Punkte. Das andere Team rückt dadurch nicht auf.
 
 **DE · Bomb Defusal** ist der Standard. Die Terroristen (T) platzieren die Bombe auf Sandstorm, Bellavista, Reactor, Lost Temple oder Freight. Die Counter-Terroristen (CT) gewinnen, wenn die Zeit vor dem Platzieren abläuft oder sie die Bombe entschärfen. Eine aktive Bombe läuft auch nach dem letzten Abschuss der T weiter. Ein T kann die verlorene Bombe beim Darüberlaufen übernehmen.
 
@@ -911,6 +919,8 @@ Für **eigene Pakete** kannst du neben der EXE einen Ordner `kart95-packs` anleg
 Nach dem ersten Zieleinlauf bleiben 20 Sekunden. Wer dann noch fährt, wird nach Streckenfortschritt gewertet. Eine kurze Unterbrechung reserviert das Kart 15 Sekunden. Wer den Raum verlässt, scheidet aus. Bots belegen Plätze, bekommen aber keine Session-Punkte.
 
 ## Galopp Blitz
+
+**Zurück ins Rennen** · Bei einem Verbindungsabbruch bleibt dein Platz 15 Sekunden für dich frei, auch wenn jemand anderes die Raumleitung übernimmt. Danach kannst du dem laufenden Rennen nur noch zuschauen. Wer freiwillig zur Lobby zurückkehrt, gibt sofort auf. Geben alle auf, endet das Rennen auch mit Zuschauern.
 
 Unter **Deine Einstellungen → Dein Rennporträt** wählst du auch die Figur im Sattel. Die zwölf neuen Reiterinnen tragen eigene Frisuren und Helmdetails in Kombination mit deiner Spielerfarbe. Für sie lassen sich die zweideutigen Filmkommentare unter „Deine Einstellungen“ abschalten. Mit „Profil“ und den historischen Porträts reitest du ohne diese Kommentare.
 

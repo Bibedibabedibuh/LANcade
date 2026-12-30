@@ -1,9 +1,10 @@
 // Distances in metres, all times on the server's monotonic clock in ms.
 import {getCourse} from '../../public/galopp/courses.js';
 import {jump, jumpGrade, clearsJump, jumpEnergy} from '../../public/galopp/jump.js';
+import {active, until, pace, nextPaceChange, recovering} from '../../public/galopp/pace.js';
 import {ruleMs,samePlace} from '../../public/galopp/timing.js';
 const BASE=17;
-const KICK = 600, RECOIL = 200, STUN = 800, SHIELD = 2000;
+const SHIELD = 2000;
 const TURBO=4000;
 const draft=(race,p)=>{
   const gap=race.players.reduce((d,q)=>q.dnf?d:Math.max(d,q.distance-p.distance),0);
@@ -84,15 +85,6 @@ export function makeRace(roster, now, start = true, course='classic') {
   };
 }
 
-const active = p => p.finishAt === null && !p.dnf;
-const until = (at, duration) => at === null ? -Infinity : at + duration;
-function pace(p, now) {
-  if (!active(p)) return 0;
-  if (now < until(p.kickAt, RECOIL)) return -8;
-  return p.cruise * (now<p.turboUntil?1.2:1)*(now<p.riskUntil?1.06:1) *
-    (now < until(p.kickAt, KICK) || now < until(p.stunAt, STUN) ? 0.5 : 1);
-}
-
 function buck(p,now,penalty=true){
   p.combo=0;
   p.perfectRun=0;
@@ -106,10 +98,7 @@ function buck(p,now,penalty=true){
 // interpolated within the update so the order never depends on seat or tick.
 function move(p,from,to,{trackLength:TRACK,hurdles}) {
   while (active(p) && from < to) {
-    const recoil = until(p.kickAt, RECOIL), kick = until(p.kickAt, KICK), stun = until(p.stunAt, STUN);
-    const end = Math.min(to, from < recoil ? recoil : from < kick ? kick : Infinity,
-      from<p.turboUntil?p.turboUntil:Infinity,from<p.riskUntil?p.riskUntil:Infinity,
-      from < stun ? stun : Infinity);
+    const end = Math.min(to, nextPaceChange(p,from));
     const speed = pace(p, from);
     const next = p.distance + (end - from) * speed / 1000;
     const fence = hurdles[p.nextHurdle];
@@ -153,7 +142,11 @@ export function advance(race, now) {
   if (race.phase === 'finished' || race.phase === 'lobby') return false;
   let from = Math.max(race.now, race.startAt);
   race.now = Math.max(now, race.now);
-  if (race.now < race.startAt) return false;
+  if (race.now < race.startAt) {
+    if (race.players.some(active)) return false;
+    race.phase = 'finished';
+    return true;
+  }
   race.phase = 'race';
   const stop=Math.min(race.now,race.endAt);
   // Sample the field together at fixed times, independent of lane or frame order.
@@ -229,7 +222,7 @@ export function ride(race, id, action, roundTrip = 0) {
   if (race.phase !== 'race') return;
   const p = race.players.find(player => player.id === id);
   const now = race.now;
-  if (!p?.online || !active(p) || now < until(p.kickAt, KICK) || now < until(p.stunAt, STUN)) return;
+  if (!p?.online || !active(p) || recovering(p,now)) return;
   const lag = Math.max(0, Math.min(80, roundTrip));
   if(action.type==='turbo'){
     if(p.energy<100||now<p.turboUntil)return;
