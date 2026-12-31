@@ -1,6 +1,6 @@
 # LANcade 1.32.0 · 25 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.32.0?](docs/releases/1.32.0.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.32.0?](docs/releases/1.32.0.md) · [So startet ihr](#so-startet-ihr) · [Allein spielen](#allein-spielen)
 
 **Android ab 9 (ARM64)** · Im gemeinsamen Release findet ihr die signierte Android-APK neben dem Windows-ZIP. Die App prüft beim Start GitHub und lädt erforderliche Updates selbst. Bestätigt die Installation in Android. [Installation, Testversionen und Offline-Modus](android/README.md)
 
@@ -64,6 +64,17 @@ Minigolf Mayhem bringt 42 Bahnen in drei Themenkursen. Mit **F4** passt ihr die 
 Beim Einladen wählt ihr zwischen LAN, Internet und beiden Zugängen. Tank Tantrum bietet neue Spielmodi, Brickstorm einen Chaosmodus und Cable Clash neue Ereignisse. Auch langsame Updates laufen weiter, solange Daten eintreffen.
 
 [Alle Änderungen in 1.26.0](docs/releases/1.26.0.md)
+
+## Allein spielen
+
+Klicke beim gewünschten Spiel auf **Spiel öffnen**. Wähle die Einstellungen, drücke **Bereit** und dann **Runde starten**. Bleibt der Startknopf grau, prüfe, ob dem gewählten Modus noch ein Gegner fehlt.
+
+| Spiel | So klappt der Solostart |
+| --- | --- |
+| Galopp Blitz | Wähle **Quickie** für 600 Meter mit zwei Hürden. Du kannst ohne Bots reiten. |
+| Turbo Rally | Wähle **Einzelrennen**, **Jeder für sich** und eine Runde. Du kannst die Strecke ohne Bots üben. |
+| Kickring | Wenn du allein bist, tritt automatisch ein Bot gegen dich an. Vor dem Anpfiff kannst du die Grätschenzeit auf 0,82, 1,3 oder 1,9 Sekunden stellen. |
+| Trigger Squad | Wähle unter **Einstellungen → Spielmodus** den Modus **Zombie Survival** für eine Runde ohne Bots. Für **Bomb Defusal** und **Hostage Rescue** holst du mit **+ Bot** einen Gegner dazu. |
 
 ## Spielräume
 
@@ -282,7 +293,7 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 
 Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei Dagestan Octagon zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
 
-Es gibt 22 Session-Spiele. In einer Session können bis zu zwölf Personen mitspielen. Castle Carnage bleibt ein Einzelspiel. Auch allein kannst du eine Session öffnen und vor dem Rundenstart Bots hinzufügen. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
+Für eine Party-Session mit bis zu zwölf Personen stehen 23 der 25 Spiele zur Wahl. Castle Carnage und Chaos & Conquer könnt ihr nur als Einzelspiel öffnen. Auch allein kannst du eine Session öffnen und vor dem Rundenstart Bots hinzufügen. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
 
 - **Prio ändern.** Wer in der Pause einsteigt, kann die Wahl bis zum Öffnen der nächsten Runde ändern. Überspringt der Host deine Prio, rückt sie automatisch auf die nächste Runde. Du kannst sie in dieser Pause noch verschieben. Nach dem Finale gibt es keine Ersatzrunde.
 - **Platz freigeben.** Bei der Priowahl und in Pausen kann der Host den Platz eines Offline-Gasts freigeben. Bisherige Punkte bleiben in der Tabelle. Im selben Browser ist bei freiem Platz ein Wiedereinstieg mit der bisherigen Wertung möglich. Fehlt vor dem Spielstart jemand im Spielraum, fragt LANcade beim Host nach.
